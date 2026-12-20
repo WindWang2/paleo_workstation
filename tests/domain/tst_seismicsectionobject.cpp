@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 
 #include "domain/seismic/seismicsectionexport.h"
@@ -330,5 +331,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TstSeismicSectionObject)
+PALEO_QTEST_MAIN( TstSeismicSectionObject )
 #include "tst_seismicsectionobject.moc"

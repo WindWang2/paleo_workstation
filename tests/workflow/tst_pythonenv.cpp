@@ -1,6 +1,7 @@
 // tst_pythonenv — PythonEnvService（路径契约 / 真实建 venv / 空 requirements
 // 安装）与 MamclTool（路径推导 / 旗标 / 缺包失败链）。MAMCL 全链（解包 +
 // 真实依赖 + GUI 启动）体量超出单测范畴，由手动验证兜底。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QTemporaryDir>
 #include <QSignalSpy>
@@ -250,5 +251,5 @@ class TestPythonEnv : public QObject
     }
 };
 
-QTEST_GUILESS_MAIN(TestPythonEnv)
+PALEO_QTEST_GUILESS_MAIN( TestPythonEnv )
 #include "tst_pythonenv.moc"

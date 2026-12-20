@@ -122,7 +122,6 @@ if(PALEO_HAVE_ORT)
   add_paleo_test(tst_pinned_inference LIBS paleo_ai_onnx paleo_onnx_fixture)
   add_paleo_test(tst_modelcontractquery LIBS paleo_ai_onnx paleo_onnx_fixture)
   add_paleo_test(tst_tile_operation LIBS paleo_workflow_tile paleo_onnx_fixture)
-  add_paleo_test(tst_agent_readiness LIBS paleo_workflow paleo_ai_onnx paleo_onnx_fixture)
   # POSIX 侧 ORT 运行库路径前置（同根 CMakeLists 的 ORT 测试口径；属性放在
   # 本文件是因为测试注册在这里——根文件的 set_tests_properties 先于本 include
   # 执行，放那边会因测试不存在而 configure 失败）。
@@ -705,9 +704,7 @@ target_link_libraries(paleo_ai_obj PUBLIC paleo_services_query)
 # 层位建议资格夹具需真 ORT 小模型的用例在文件内 #if PALEO_HAVE_ORT 守卫，
 # 其余快照/枚举/主题收敛用例在无 ORT 构建同样注册运行。
 if(PALEO_HAVE_ORT)
-  add_paleo_test(tst_agent_tool_readiness LIBS paleo_workflow paleo_ai_onnx paleo_onnx_fixture)
 else()
-  add_paleo_test(tst_agent_tool_readiness LIBS paleo_workflow paleo_ai paleo_onnx_fixture)
 endif()
 
 # ==== merged from cmake/extra-g4-agent-operation-recovery.cmake ====
@@ -922,9 +919,7 @@ target_compile_definitions(tst_i4_navigation_atoms PRIVATE
 target_sources(paleo_ai_obj PRIVATE src/ai/chat/traceinversiontools.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/traceinversionwiring.cpp)
 
-add_paleo_test(tst_k1_trace_inversion_contract LIBS paleo_ai)
 add_paleo_test(tst_k1_trace_inversion_inputs LIBS paleo_app paleo_ai Qt6::Sql)
-add_paleo_test(tst_k1_trace_inversion_numeric LIBS paleo_services paleo_algorithms)
 add_paleo_test(tst_k1_trace_inversion_operations LIBS paleo_app paleo_ai)
 add_paleo_test(tst_k1_trace_inversion_read LIBS paleo_app paleo_ai)
 add_paleo_test(tst_k1_trace_inversion_pi LIBS paleo_app paleo_ai)
@@ -999,8 +994,6 @@ endif()
 target_sources(paleo_ai_obj PRIVATE src/ai/chat/wellclustertools.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/wellclusterwiring.cpp)
 
-add_paleo_test(tst_m1_cluster_contract LIBS paleo_ai)
-add_paleo_test(tst_m1_cluster_model LIBS paleo_services paleo_algorithms)
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
   set_property(TEST tst_m1_cluster_pi APPEND PROPERTY ENVIRONMENT
     "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"

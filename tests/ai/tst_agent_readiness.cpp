@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include "workflow/aichatcontroller.h"
 #include "workflow/capabilityhost.h"
@@ -172,5 +173,5 @@ private slots:
     QCOMPARE(tile.readiness({{"publish_intent","prepare"}},false),QString("tile_source_provider_unavailable"));
   }
 };
-QTEST_GUILESS_MAIN(TestAgentReadiness)
+PALEO_QTEST_GUILESS_MAIN( TestAgentReadiness )
 #include "tst_agent_readiness.moc"

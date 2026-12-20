@@ -623,7 +623,6 @@ add_paleo_test(tst_deviatedseismic LIBS paleo_ui_seismic paleo_workflow)
 target_sources(paleo_algorithms_obj PRIVATE src/algorithms/velocitymodel.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 
-add_paleo_test(tst_timedepthperf LIBS paleo_workflow)
 
 # ==== merged from cmake/extra-well-logset.cmake ====
 # goal/well-logset — 多文件井曲线并集读面。
@@ -763,7 +762,6 @@ target_sources(paleo_ai_obj PRIVATE src/ai/chat/petrophystools.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/petrophysatomwiring.cpp)
 
 # 合同/解码/单位/冻结计划往返/工具 schema 投影一致性（纯值，无模型 I/O、无 QGIS 运行时）。
-add_paleo_test(tst_j1_petrophys_contract LIBS paleo_ai)
 # SDK 有界读窗 + 轴对齐 + 冻结快照 + LAS/QC 写出反读：真实 DataService 模型目录
 #（documentsourcefixture 的会话/目录夹具需 workflow/store 面，同 tst_wellbore_curve_window）。
 add_paleo_test(tst_j1_petrophys_inputs LIBS paleo_workflow paleo_services paleo_store paleo_algorithms

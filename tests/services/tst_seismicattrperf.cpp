@@ -5,6 +5,7 @@
 //  · 真机实测（PALEO_REAL_PROJECT_AREA 门控）：966MB 体中段 IL 切片的
 //    包络/RMS/相干延迟，输出 BASELINE 行（手工誊 docs/progress/
 //    seismic-attributes.md）；未设 env 时整套跳过。只读契约：源目录不动。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -262,5 +263,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestSeismicAttrPerf)
+PALEO_QTEST_MAIN( TestSeismicAttrPerf )
 #include "tst_seismicattrperf.moc"

@@ -1,6 +1,7 @@
 // algo-atom P0/P0-fill：AlgorithmSpec 与 initAlgorithm / AlgorithmParamSchema 对齐。
 // 故意不引导 QgsApplication——12 个 Processing 算法全部直接实例化 spec 生成的定义；
 // 复杂算法的冻结顺序 oracle 作为兼容契约继续直接反射运行时。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest/QtTest>
 
 #include "services/algorithmspec.h"
@@ -616,5 +617,5 @@ void AlgorithmSpecTests::portSummaryTextForConstraintIdw()
   QVERIFY( AlgorithmSpecRegistry::portSummaryText( QStringLiteral( "nope" ) ).isEmpty() );
 }
 
-QTEST_MAIN( AlgorithmSpecTests )
+PALEO_QTEST_MAIN( AlgorithmSpecTests )
 #include "tst_algorithm_spec.moc"

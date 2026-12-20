@@ -747,8 +747,6 @@ target_sources(paleo_algorithms_obj PRIVATE
 add_paleo_test(tst_geostat_workflow LIBS paleo_workflow)
 # 性能：规模线性度比率门（TEST-02 禁绝对墙钟）；绝对门在 tst_geostat_realarea
 #（PALEO_REAL_PROJECT_AREA env 门控真机口径）。
-add_paleo_test(tst_geostat_perf LIBS paleo_algorithms)
-add_paleo_test(tst_geostat_realarea LIBS paleo_algorithms paleo_io) # skips unless PALEO_REAL_PROJECT_AREA
 
 # ==== merged from cmake/extra-algorithm-registry.cmake ====
 # issue-986 — Processing 算法契约单一元数据源。
@@ -927,7 +925,6 @@ target_sources(paleo_ui_shell_obj PRIVATE
   src/ui/dialogs/griddingdialog.cpp     # 网格化/面运算参数表 + 体积报告（视图件）
 )
 
-add_paleo_test(tst_gridding_realarea LIBS paleo_algorithms paleo_io) # 真机 8 层位耗时（PALEO_REAL_PROJECT_AREA 门控，未设跳过）
 
 # ==== merged from cmake/extra-p5-edit-lifecycle.cmake ====
 # P5 edit-lifecycle —— 约束编辑生命周期、复制身份与撤销一致性

@@ -10,6 +10,7 @@
 //
 // 另有 correctness 面：结果与参照实现逐位比对（memcmp 浮点位），
 // 保证「提速不换语义」。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 
 #include <QDir>
@@ -26,7 +27,7 @@
 
 #include "../src/io/lasparser.h"
 #include "../src/io/perffixtures.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 namespace
 {
@@ -282,5 +283,5 @@ void LasPerfTests::concurrentMultiFileReadIsFasterThanSerial()
            qPrintable(QStringLiteral("parallel read %1ms sanity").arg(parallelMs)));
 }
 
-QTEST_MAIN(LasPerfTests)
+PALEO_QTEST_MAIN( LasPerfTests )
 #include "tst_lasperf.moc"

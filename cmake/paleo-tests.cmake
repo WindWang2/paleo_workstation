@@ -10,7 +10,6 @@ add_paleo_test(tst_portableenvironment LIBS paleo_app)
 # tst_document_relations / tst_document_relation_session / tst_welltracksourcesession
 # 已并入下方 #980 第五批 tst_document_workflow_batch。
 add_paleo_test(tst_document_relation_reader LIBS paleo_workflow Qt6::Sql)
-add_paleo_test(tst_welltracksource LIBS paleo_services)
 add_paleo_test(tst_dataservice_prepared_import LIBS Paleo::paleo_data_service Qt6::Sql)
 add_paleo_test(tst_dataservice_horizon_semantics LIBS Paleo::paleo_data_service Qt6::Sql)
 add_paleo_test(tst_dataservice_objects LIBS Paleo::paleo_data_service Qt6::Sql)
@@ -113,7 +112,6 @@ add_paleo_test_batch(tst_domain_sbm_batch
 target_compile_definitions(tst_domain_sbm_batch PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy")
 add_paleo_test(tst_jobrunner LIBS paleo_services paleo_qgis_core_deps Qt6::Widgets)  # 方向20：JobRunner 三段式框架断言
-add_paleo_test(tst_algorithm_spec LIBS paleo_services paleo_algorithms)  # algo-atom P0/#986：Spec ↔ 生成的 initAlgorithm / schema 对齐
 # tst_algorithm_contract 已并入 extra-domain-core.cmake 的 #980 第四十五批 runner。
 # #980 第十五批：4 个 depth/seisattr/dsp/contour 纯数值核 QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
@@ -442,7 +440,6 @@ add_paleo_test_batch(tst_stratigraphy_service_batch
     tests/stratigraphy_service/tst_stratigraphy_endpoint_extrapolation.cpp
     tests/stratigraphy_service/tst_stratigraphy_template_guidance.cpp)
 
-add_paleo_test(tst_wellsiting_kernel_perf LIBS paleo_algorithms)  # #965：井网辅助吞吐比率门（拆出挂 perf + RUN_SERIAL）
 # tst_singlefactor_faultpath / tst_singlefactor_buffer / tst_singlefactor_regional / tst_singlefactor_avoidance 已并入上方 #980 第三批 batch。
 add_paleo_test(tst_constraint_draw LIBS paleo_qgis_map paleo_store paleo_ui_edittools paleo_ui_mapping paleo_workflow_mapping)
 add_paleo_test(tst_singlefactor_perf LIBS paleo_algorithms)
@@ -455,10 +452,9 @@ add_paleo_test(tst_singlefactor_parity LIBS paleo_algorithms)
 add_paleo_test(tst_singlefactor_structural LIBS paleo_workflow)
 add_paleo_test(tst_singlefactor_parity_completion LIBS paleo_algorithms)
 # tst_singlefactor_samples 已并入上方 #980 第三批 batch。
-add_paleo_test(tst_result LIBS paleo_domain)                   # #982：统一 Result<T> 错误码/原因链
+
 add_paleo_test(tst_sequenceframework LIBS paleo_services)  # 方向28：格架 CRUD/诊断/建议（零写入）断言
 add_paleo_test(tst_symbolpicker LIBS paleo_qgis_map paleo_ui_shell paleo_qgis paleo_domain) # 方向31：符号选择器面板（缩略/过滤/patternPicked）
-add_paleo_test(tst_boundaryeditrules LIBS paleo_workflow) # 方向39：相界类型编辑规则（纯语义面）
 add_paleo_test(tst_mappingworkbench LIBS paleo_ai paleo_app paleo_domain paleo_io paleo_linkage paleo_qgis_attribute_table paleo_qgis_edit paleo_qgis_map paleo_services_core paleo_services_runtime paleo_services_stratigraphy paleo_store paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_mapping paleo_ui_shell paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_mapping paleo_workflow_ops paleo_workflow_seismic) # 伞式 + #410 属性表宿主回归
 target_compile_definitions(tst_mappingworkbench PRIVATE PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # H1：命令登记表 ↔ 分派源码一致性
 if(WIN32)
@@ -567,7 +563,6 @@ add_paleo_test_batch(tst_welllog_format_batch
     tests/io/tst_dlisparser.cpp
     tests/io/tst_lisparser.cpp
     tests/io/tst_io_laswriter.cpp)
-add_paleo_test(tst_lasperf LIBS paleo_io)    # 方向21：LAS 读面比率门探针（同进程参照实现）
 add_paleo_test(tst_constraintediting LIBS paleo_algorithms_qgs paleo_qgis_edit paleo_qgis_map paleo_store paleo_ui_edittools paleo_workflow_mapping)
 add_paleo_test(tst_attributetablehost LIBS paleo_qgis paleo_qgis_attribute_table) # FD-004/R2-SF-04：ask seam 契约（独立文件避开 PR #521 冲突面）
 add_paleo_test(tst_faciespartition LIBS paleo_qgis)
@@ -587,7 +582,6 @@ target_compile_definitions(tst_segy_lines PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # tst_seismic_index 已并入 extra-domain-seismic.cmake 的 #980 第四十三批 runner。
 # tst_seismic_reads 已并入 #980 批 tst_services_misc_batch（rebase 语义合并：不再独立注册）。
-add_paleo_test(tst_dataperf_index LIBS paleo_services) # 方向21：索引缓存发布修复回归面
 add_paleo_test(tst_seismic_3d LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismic_3d PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy"
@@ -1349,3 +1343,103 @@ add_paleo_test_batch(tst_edtool_grp_batch
     tests/ui/tst_edittools.cpp
 )
 target_sources(tst_edtool_grp_batch PRIVATE tests/support/paleo_qtest_qgsapp_shell.cpp)
+
+# #980 标准 main 波：26 个 QTEST_MAIN/GUILESS/APPLESS 干净件入 7 个 runner
+# （PALEO_QTEST_MAIN/GUILESS/APPLESS 批次宏承载），ctest 逻辑名/逐项进程/沙箱/label 不变。
+
+add_paleo_test_batch(tst_wfmisc_grp_batch
+  MODULE workflow
+  LIBS paleo_workflow
+  TESTS
+    tst_boundaryeditrules
+    tst_pythonenv
+    tst_timedepthperf
+  SOURCES
+    tests/workflow/tst_boundaryeditrules.cpp
+    tests/workflow/tst_pythonenv.cpp
+    tests/workflow/tst_timedepthperf.cpp
+)
+
+add_paleo_test_batch(tst_svcperf_grp_batch
+  MODULE services
+  LIBS paleo_services
+  TESTS
+    tst_dataperf_index
+    tst_horizontracksvc
+    tst_pythonrepl
+    tst_seismicattrperf
+    tst_welltracksource
+  SOURCES
+    tests/services/tst_dataperf_index.cpp
+    tests/services/tst_horizontracksvc.cpp
+    tests/services/tst_pythonrepl.cpp
+    tests/services/tst_seismicattrperf.cpp
+    tests/services/tst_welltracksource.cpp
+)
+
+add_paleo_test_batch(tst_svcalgo_grp_batch
+  MODULE services
+  LIBS paleo_services paleo_algorithms
+  TESTS
+    tst_algorithm_spec
+    tst_k1_trace_inversion_numeric
+    tst_m1_cluster_model
+  SOURCES
+    tests/services/tst_algorithm_spec.cpp
+    tests/services/tst_k1_trace_inversion_numeric.cpp
+    tests/services/tst_m1_cluster_model.cpp
+)
+
+add_paleo_test_batch(tst_aicontract_grp_batch
+  MODULE ai
+  LIBS paleo_ai
+  TESTS
+    tst_j1_petrophys_contract
+    tst_k1_trace_inversion_contract
+    tst_m1_cluster_contract
+  SOURCES
+    tests/ai/tst_j1_petrophys_contract.cpp
+    tests/ai/tst_k1_trace_inversion_contract.cpp
+    tests/ai/tst_m1_cluster_contract.cpp
+)
+
+add_paleo_test_batch(tst_agentready_grp_batch
+  MODULE ai
+  LIBS paleo_workflow paleo_ai_onnx paleo_onnx_fixture
+  TESTS
+    tst_agent_readiness
+    tst_agent_tool_readiness
+  SOURCES
+    tests/ai/tst_agent_readiness.cpp
+    tests/ai/tst_agent_tool_readiness.cpp
+)
+
+add_paleo_test_batch(tst_algoperf_grp_batch
+  MODULE algorithms
+  LIBS paleo_algorithms paleo_io
+  TESTS
+    tst_geostat_perf
+    tst_wellsiting_kernel_perf
+    tst_geostat_realarea
+    tst_gridding_realarea
+    tst_lasperf
+    tst_perf_catalog
+  SOURCES
+    tests/algorithms/tst_geostat_perf.cpp
+    tests/algorithms/tst_wellsiting_kernel_perf.cpp
+    tests/algorithms/tst_geostat_realarea.cpp
+    tests/algorithms/tst_gridding_realarea.cpp
+    tests/algorithms/tst_lasperf.cpp
+    tests/algorithms/tst_perf_catalog.cpp
+)
+
+add_paleo_test_batch(tst_domobj_grp_batch
+  MODULE domain
+  LIBS paleo_domain
+  TESTS
+    tst_result
+    tst_seismicsectionobject
+  SOURCES
+    tests/domain/tst_result.cpp
+    tests/domain/tst_seismicsectionobject.cpp
+)

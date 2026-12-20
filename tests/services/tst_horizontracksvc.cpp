@@ -7,6 +7,7 @@
 //  · 直接成格保留空洞（不 IDW 填洞）
 //  · 内存比率门（VmHWM 增量 ≤ 工作集上界倍数，不测绝对值）+
 //    计算比率门（传播 ≤ N×(剖面数×切片提取基线)，禁绝对墙钟）
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QCoreApplication>
 #include <QTemporaryDir>
@@ -588,5 +589,5 @@ private slots:
 #endif // PALEO_HZ3D_PERF_LANE
 };
 
-QTEST_MAIN(TestHorizonTrackSvc)
+PALEO_QTEST_MAIN( TestHorizonTrackSvc )
 #include "tst_horizontracksvc.moc"

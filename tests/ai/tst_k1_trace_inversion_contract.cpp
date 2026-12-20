@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include "ai/chat/domaintools.h"
 #include "ai/chat/traceinversiontools.h"
 #include "services/algorithmcontract.h"
@@ -260,5 +261,5 @@ private slots:
   }
 };
 
-QTEST_MAIN( TestK1TraceInversionContract )
+PALEO_QTEST_MAIN( TestK1TraceInversionContract )
 #include "tst_k1_trace_inversion_contract.moc"

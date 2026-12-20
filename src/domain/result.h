@@ -11,7 +11,7 @@ namespace paleo {
 // 统一错误值类型：稳定 code + 用户可读 message + 结构化 context。
 // 不替代既有 QString* 出参；用于新边界和逐步迁移，避免把展示文案当错误码。
 // canonical 位置在 domain（最叶数据层）：catalog/services/workflow 都可消费，
-// 避免 catalog→services 反向 include 造成模块环。services/result.h 是兼容转发头。
+// 避免 catalog→services 反向 include 造成模块环。
 template <typename T>
 class Result
 {

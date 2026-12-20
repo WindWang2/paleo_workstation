@@ -568,14 +568,11 @@ target_sources(paleo_services_runtime_obj PRIVATE
 target_sources(paleo_services_runtime_obj PRIVATE
   src/services/faciesdisplaysettings.h
   src/services/futuretask.h
-  src/services/agentnavigationaccess.h
-  src/services/canonicalfilepath.h
   src/services/fspathutils.h
   src/services/dataopsstores.h
   src/services/jsonsidecar.h
   src/services/mapobservationcontract.h
   src/services/parallelfor.h
-  src/services/result.h
   src/services/singlefactordef.h
   src/services/workerexceptionsink.h
 )

@@ -16,7 +16,7 @@
 
 #include "seismic3d/seismic3dviewpanel.h"
 #include "seismic3d/seismic3dviewportwidget_agent.h"
-#include "services/agentnavigationaccess.h"
+#include "domain/agentnavigationaccess.h"
 #include "workspacedockdocuments.h"
 
 namespace s3d = paleo::agent::seismic3ddisplay;

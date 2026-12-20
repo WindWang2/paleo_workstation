@@ -8,7 +8,7 @@
 #include "mappingimpactanalyzer.h"
 #include "mappingcomposeservice.h"
 #include "mappingexplanationservice.h"
-#include "../services/canonicalfilepath.h"
+#include "../domain/canonicalfilepath.h"
 #include "../services/faciesdisplaysettings.h"
 #include "mapversionvalidation_internal.h"
 #include "../algorithms/faciesmapping/formationdominance.h"

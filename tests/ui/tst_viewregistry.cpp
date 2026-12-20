@@ -3,6 +3,7 @@
 
 #include "ui/host/ipaleoview.h"
 #include "ui/host/viewregistry.h"
+#include "ui/workspace/builtinviewfactories.h"
 
 #include <QSignalSpy>
 #include <QWidget>
@@ -204,6 +205,49 @@ private slots:
     const auto nullRes = reg.createView(nullReq, &parent);
     QVERIFY(!nullRes);
     QCOMPARE(nullRes.code(), QStringLiteral("view.create_failed"));
+  }
+
+  void testPlaceholderHostViewAndOpenInHostContract() {
+    ViewRegistry reg;
+    QString lastPreferred;
+    bool allowOpen = true;
+    BuiltinViewCallbacks cb;
+    cb.openInHost = [&](const ViewOpenRequest &req) {
+      lastPreferred = req.preferredViewTypeId;
+      return allowOpen;
+    };
+
+    registerBuiltinViewFactories(&reg, cb);
+    const int initialCount = reg.count();
+    QVERIFY(initialCount >= 9);
+    // Idempotent re-registration must not duplicate factories.
+    registerBuiltinViewFactories(&reg, cb);
+    QCOMPARE(reg.count(), initialCount);
+
+    const DataItemRef secItem{QString::fromLatin1(DataItemKinds::kSeismicSectionObject),
+                              QStringLiteral("sec-99"), {}, {}};
+    ViewOpenRequest req;
+    req.primaryItem = secItem;
+    req.preferredViewTypeId = QString::fromLatin1(ViewTypeIds::kSeismicSection);
+
+    QWidget parent;
+    const auto okRes = reg.createView(req, &parent);
+    QVERIFY2(okRes.hasValue(), qPrintable(okRes.message()));
+    QCOMPARE(lastPreferred, QString::fromLatin1(ViewTypeIds::kSeismicSection));
+    std::unique_ptr<IPaleoView> view(okRes.value());
+    QCOMPARE(view->widget()->objectName(),
+             QStringLiteral("viewHostPlaceholder.") + QString::fromLatin1(ViewTypeIds::kSeismicSection));
+    QCOMPARE(view->primaryItem(), secItem);
+
+    const DataItemRef rebound{QString::fromLatin1(DataItemKinds::kSeismicSectionObject),
+                              QStringLiteral("sec-100"), {}, {}};
+    QVERIFY(view->bindPrimary(rebound).hasValue());
+    QCOMPARE(view->primaryItem(), rebound);
+
+    allowOpen = false;
+    const auto declined = reg.createView(req, &parent);
+    QVERIFY(!declined);
+    QCOMPARE(declined.code(), QStringLiteral("view.host_open_failed"));
   }
 };
 

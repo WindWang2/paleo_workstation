@@ -893,13 +893,13 @@ bool PaleoMainWindow::resolveDirtyLayerEdits()
 // clear() 静默丢失（标题栏 [*] 曾是唯一线索）。收口成三选一：保存
 //（writeProject 原子落盘）/ 放弃（照常关闭或切换）/ 取消（原地不动）。
 // 返回 false = 取消。offscreen 且无 seam 时直接放行（无头自动化旧行为）。
-bool PaleoMainWindow::maybeSaveProject()
+bool PaleoMainWindow::maybeSaveProjectChain(bool *wellSectionDiscard)
 {
   if (!resolveClusterDrafts()) return false;
   if (!resolveFaciesDrafts()) return false;
   if (!resolveCompositeEdits()) return false;
   if (!resolveInterpretationEdits()) return false;
-  if (!resolveWellSectionEdits()) return false;
+  if (!resolveWellSectionEdits(wellSectionDiscard)) return false;
   if (m_shellHooks && !m_shellHooks->runUnsavedGuards()) return false;
   if(m_stratigraphy&&m_stratigraphy->isRunning()) {
     PaleoNotify::warning(this,tr("地层对比仍在计算"),tr("请等待计算完成或取消计算后再关闭或切换工程。"));return false;

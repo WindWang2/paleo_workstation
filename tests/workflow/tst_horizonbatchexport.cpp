@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QDir>
 #include <QFile>
@@ -513,16 +514,7 @@ class TestHorizonBatchExport : public QObject
     }
 };
 
-int main( int argc, char *argv[] )
-{
-  if ( qgetenv( "QT_QPA_PLATFORM" ).isEmpty() )
-    qputenv( "QT_QPA_PLATFORM", "offscreen" );
-  if ( !QgisRuntime::initialize( QStringLiteral( "/usr" ) ) )
-    qFatal( "QgisRuntime::initialize failed" );
-  TestHorizonBatchExport tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestHorizonBatchExport )
+
 
 #include "tst_horizonbatchexport.moc"

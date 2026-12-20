@@ -6,6 +6,7 @@
 //   · 部分失败——单行失败只落行不传染，修复后重跑补齐；
 //   · 快照——CatalogReadSnapshot 构建的 plan 与活对象逐项一致；worker 线程
 //     经快照构建不再 BlockingQueuedConnection 依赖 GUI 事件循环。
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QElapsedTimer>
 #include <QTemporaryDir>
@@ -25,7 +26,7 @@
 #include "../src/qgis/qgislayerservice.h"
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/qgis/qgisruntime.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 class TestIngestPlan : public QObject
 {
@@ -443,17 +444,7 @@ private slots:
   }
 };
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestIngestPlan tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestIngestPlan )
+
 
 #include "tst_ingestplan.moc"

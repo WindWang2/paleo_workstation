@@ -2,6 +2,7 @@
 #include "dashboardsurveymap.h"
 #include "previewmapcanvas.h"
 #include "../catalog/datacatalog_types.h"
+#include "../metadata/localgridcrs.h"
 #include <qgscoordinatereferencesystem.h>
 
 #include <qgscategorizedsymbolrenderer.h>
@@ -76,11 +77,18 @@ namespace DashboardSurveyMap
     pan->setParent( c );
     c->setMapTool( pan );
 
+    // #1391：surfaceX/Y 是局部测网米（无基准工程坐标），不是 EPSG:32650——
+    // 层与画布钉死 datum-free 局部网格 CRS，与 PreviewMapCanvas 同口径。
+    const QgsCoordinateReferenceSystem local =
+        QgsCoordinateReferenceSystem::fromWkt( paleo::metadata::localGridCrsWkt() );
     auto *vl = new QgsVectorLayer(
-        QStringLiteral( "Point?crs=EPSG:32650&field=name:string(64)&field=role:string(16)&field=entity_id:string(128)&index=yes" ),
+        QStringLiteral( "Point?field=name:string(64)&field=role:string(16)&field=entity_id:string(128)&index=yes" ),
         style.wellsLayerName, QStringLiteral( "memory" ) );
+    if ( local.isValid() )
+      vl->setCrs( local );
     vl->setParent( map ); // 画布只引用裸指针，层归宿主
-    c->setDestinationCrs( QgsCoordinateReferenceSystem( QStringLiteral( "EPSG:32650" ) ) );
+    if ( local.isValid() )
+      c->setDestinationCrs( local );
     vl->setObjectName( QString::fromLatin1( kWells ) );
     styleWells( vl, style );
     c->setLayers( { vl } );
@@ -119,6 +127,8 @@ namespace DashboardSurveyMap
     auto *m = qobject_cast<PreviewMapCanvas *>( map );
     if ( !m )
       return;
+    const QgsCoordinateReferenceSystem local =
+        QgsCoordinateReferenceSystem::fromWkt( paleo::metadata::localGridCrsWkt() );
     QgsMapCanvas *c = m->canvas();
     auto *vl = m->findChild<QgsVectorLayer *>( QString::fromLatin1( kWells ) );
     if ( !vl )
@@ -141,7 +151,8 @@ namespace DashboardSurveyMap
     }
     vl->updateExtents();
 
-    c->setDestinationCrs( QgsCoordinateReferenceSystem( QStringLiteral( "EPSG:32650" ) ) );
+    if ( local.isValid() )
+      c->setDestinationCrs( local );
 
     // 取景范围：数据服务三视图（工区 merged）优先；无服务范围时回退
     // 角点 → 井位并集 → 10 km 默认（角点兜底与全景页同口径，见

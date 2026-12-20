@@ -2409,8 +2409,12 @@
         "src/ui/ribbontitlefit.cpp",
         "src/ui/symbols/symbolpickerpanel.cpp",
         "src/ui/taskpanel.cpp",
+        "src/ui/workspace/datatableview.cpp",
+        "src/ui/workspace/datatableview.h",
         "src/ui/workspace/map2dview.cpp",
         "src/ui/workspace/map2dview.h",
+        "src/ui/workspace/workspaceviewloaders.cpp",
+        "src/ui/workspace/workspaceviewloaders.h",
         "src/ui/workspacefocus.cpp"
       ],
       "links": [

@@ -83,6 +83,10 @@ add_library(paleo_ui_shell_obj OBJECT
   src/ui/paleomainwindow_undogroup.cpp           # #748 主窗口撤销组
   src/ui/workspace/map2dview.cpp
   src/ui/workspace/map2dview.h
+  src/ui/workspace/datatableview.cpp
+  src/ui/workspace/datatableview.h
+  src/ui/workspace/workspaceviewloaders.cpp
+  src/ui/workspace/workspaceviewloaders.h
   src/ui/paleomainwindow_workbench_editflow.cpp
   # #740：后台影响/对比终态文案（纯函数）
   # #749：制图工作台命令控制器（原 #473 _commands.cpp）

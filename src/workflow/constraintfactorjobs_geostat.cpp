@@ -1311,19 +1311,19 @@ bool ConstraintWorkflow::prepareGeostatJob( const QString &horizon, const QStrin
     // 仍逐条 unused，不冻结任何线）。
     if ( method == QLatin1String( "sgs" ) )
     {
-      for ( int i = 0; i < plan.decisions.size() && i < plan.partGeometries.size(); ++i )
+      for ( int i = 0; i < plan.decisions.size() && i < plan.partPolylines.size(); ++i )
       {
         const paleo::singlefactor::ConstraintUseDecision &decision = plan.decisions.at( i );
         if ( !decision.consumed || decision.role != QLatin1String( "hard_barrier" ) )
           continue;
-        const QgsGeometry part = plan.partGeometries.at( i );
-        if ( part.isNull() || part.isEmpty() )
+        const QVector<QPointF> &part = plan.partPolylines.at( i );
+        if ( part.isEmpty() )
           continue;
         paleo::singlefactor::ConstraintLine line;
         line.stableId = decision.id.toStdString();
         line.semantic = paleo::singlefactor::Semantic::HardBarrier;
         line.enabled = true;
-        for ( const QgsPointXY &point : part.asPolyline() )
+        for ( const QPointF &point : part )
           line.points.push_back( paleo::singlefactor::Point2{ point.x(), point.y() } );
         if ( line.points.size() < 2 )
           continue; // 计划已过滤短/零长部件；防御保持（不静默进核）

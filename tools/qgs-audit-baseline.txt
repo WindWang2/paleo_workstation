@@ -123,8 +123,6 @@ src/workflow/constraintfactorjobs_geostat.cpp
 src/workflow/constraintfactorjobs_interpretive.cpp
 src/workflow/constraintfactorjobs_localdirection.cpp
 src/workflow/constraintimport.cpp
-src/workflow/constraintuseplan.cpp
-src/workflow/constraintuseplan.h
 src/workflow/constraintwellfactors.cpp
 src/workflow/constraintworkflow.cpp
 src/workflow/evidenceinteraction.cpp
@@ -146,7 +144,6 @@ src/workflow/mapversionvalidation_internal.h
 src/workflow/predictionworkflow.cpp
 src/workflow/realizationworkflow.cpp
 src/workflow/registration.cpp
-src/workflow/surfacegridding.cpp
 src/workflow/wellfaciesworkflow.cpp
 src/workflow/wellpredictionreview.cpp
 src/workflow/wellsitingworkflow.cpp

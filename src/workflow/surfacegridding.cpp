@@ -13,9 +13,6 @@
 #include "derivedassets.h"
 #include "../io/pathsegment.h"
 
-#include <qgsgeometry.h>
-#include <qgspointxy.h>
-
 #include <gdal.h>
 #include <cpl_conv.h>
 #include <ogr_srs_api.h>
@@ -607,16 +604,16 @@ QString SurfaceGriddingWorkflow::buildBarrierMask(const QString &horizon,
                             geom.cols * geom.dx, geom.rows * geom.dy);
   }
   const auto plan = paleo::singlefactor::planConstraintUse(rows, context);
-  QVector<QVector<QgsPointXY>> lines;
+  QVector<QVector<QPointF>> lines;
   QVector<int> lineDecision; // lines[i] 对应的 plan.decisions 下标
   QVector<QVariantMap> decisionMaps;
   for (int i = 0; i < plan.decisions.size(); ++i)
   {
     decisionMaps << plan.decisions.at(i).toVariant();
     if (plan.decisions.at(i).consumed && plan.decisions.at(i).role == QLatin1String("hard_barrier") &&
-        !plan.partGeometries.at(i).isNull())
+        !plan.partPolylines.at(i).isEmpty())
     {
-      lines.append(plan.partGeometries.at(i).asPolyline());
+      lines.append(plan.partPolylines.at(i));
       lineDecision.append(i);
     }
   }
@@ -639,12 +636,8 @@ QString SurfaceGriddingWorkflow::buildBarrierMask(const QString &horizon,
   // 点漏格（#488 已定性为 P1 缺陷），且贴边屏障回执与三引擎闭契约相反。
   for (int li = 0; li < lines.size(); ++li)
   {
-    const QVector<QgsPointXY> &pl = lines.at(li);
+    const QVector<QPointF> &vertices = lines.at(li);
     bool marked = false;
-    QVector<QPointF> vertices;
-    vertices.reserve(pl.size());
-    for (const QgsPointXY &point : pl)
-      vertices.append(point.toQPointF());
     paleo::algorithms::supercoverPolylineCells(
         vertices, geom.originX, geom.originY, geom.dx, -geom.dy, geom.cols,
         geom.rows,

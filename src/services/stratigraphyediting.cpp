@@ -121,9 +121,12 @@ void remove(InterpretationDocument& d,long long id,const std::string& target) {
  a->bottomBoundaryId=z->bottomBoundaryId;if(a->direction!=z->direction)a->direction=0;
  a->templateIdentity.clear();a->templateVersion.clear();a->source="manual";a->status="review";const auto segment=a->segmentId;
  const auto removedCycleId=z->id;
+ // #1383：erase(z) 使被删元素及其后的迭代器失效——z 排在 a 前时 a 悬空，
+ // 合并旋回 id 必须先取出，否则链接复核打到错误对象。
+ const auto mergedCycleId=a->id;
  w.cycles.erase(z);std::erase_if(w.boundaries,[&](const auto& x){return x.id==target;});
  paleo::stratigraphy::markLinksDangling(d,id,{target,removedCycleId},"endpoint objects removed by cycle merge");
- paleo::stratigraphy::reviewLinksForGeometryChange(d,id,{a->id},"cycle merged with neighbor");
+ paleo::stratigraphy::reviewLinksForGeometryChange(d,id,{mergedCycleId},"cycle merged with neighbor");
  paleo::stratigraphy::reconcileLinkEndpoints(d);
  staleCdmt(w,segment);audit(d,target,"merge_adjacent_cycles");
 }

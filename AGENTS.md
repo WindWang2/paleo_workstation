@@ -40,7 +40,7 @@ Deferred work lives in `TODOS.md`.
 | `tools/layering-baseline.txt`（层违规残留） | 归零纪律 | 红（`--strict` 非空即红） | 已归零，永不再涨 |
 | `tools/qgs-audit-baseline.txt` / `tools/qgis-spread-baseline.txt`（Qgs 直连/散布，`--qgs-audit` / `check_qgis_spread.py`） | **初冻基线** | 否（现状冻结） | 按计划分批缩到零 |
 | `tools/transitive-baseline.txt`（`--transitive` 四指标） | 初冻 + 计数口径 | 超基线才红 | 删 include 边后同步下调 |
-| `tools/file-budget-baseline.txt` / `tools/ui-size-baseline.txt`（规模闸） | 初冻 + 冻结值 | 超冻结值才红 | 拆分后删行/下调冻结值 |
+| `tools/file-budget-baseline.txt`（规模闸；`ui-size-baseline.txt` 已退役） | 初冻 + 冻结值 | 超冻结值才红 | 拆分后删行/下调冻结值 |
 | `tools/giant-lib-sources-baseline.json`（巨库源冻结，`check_giant_lib_sources.py`） | **初冻基线** | 新增源进裸 `paleo_ui`/`paleo_workflow`/`paleo_services` 即红 | 迁出后 `--write-baseline` 只缩不涨 |
 
 裁决要点：
@@ -51,7 +51,7 @@ Deferred work lives in `TODOS.md`.
    `--strict` 下「可收缩」即红（强制删行）。不改检查器计数语义：增量计数
    要把「已册文件内的新增 include/符号」也打红，等价于把初冻时 149+116
    （full-audit-20261021 E-2 扫描面扩到全部非视图模块后一度为 172+137；
-   2026-12-02 实测 `grep -vc '^#'`：qgs-audit 136、qgis-spread 169，
+   2026-12-20 清理后实测 `grep -vc '^#'`：qgs-audit 130、qgis-spread 166，
    见两基线头注）个存量文件全部判红，闸门失去可行动性（风险可控性
    优先）；已册文件内的增量靠
    review 纪律 + 本表的收敛计划兜底。
@@ -129,7 +129,7 @@ NativeFormat 走注册表不受 env 控制，Windows 侧保持串行）。
 PALEO_UNITY_BUILD）见 BUILDING.md。
 源码闸门（Python 检查器）统一注册为无标签 ctest 项，随 `ctest -LE 'core|perf'`
 在 linux/windows 车道跑：layering 族（含 `layering_qgs_audit`）、
-qgis_spread 族、ui_invariants / ui_size / **file_budget**（#538 函数体规模闸）、
+qgis_spread 族、ui_invariants / **file_budget**（#538 文件+函数体规模闸，替代已退役 `ui_size`）、
 i18n、ui_tokens、qgis_versions、docs_drift、ci_known_reds 等；另有 C++ 主线
 边界闸 `cpp_mainline`/`cpp_mainline_selftest`（`cmake/verify-cpp-mainline.cmake`，
 cmake -P 零 Python 依赖；口径见 docs/CPP_PRIMARY_BOUNDARY.md）。

@@ -256,9 +256,10 @@ private slots:
       QCOMPARE(lut.size(), std::size_t(256));
       luts.push_back(lut);
     }
-    // 预设互异（至少 LUT 首尾不同组合）
-    for (std::size_t i = 1; i < luts.size(); ++i)
-      QVERIFY(luts[i][0] != luts[0][0] || luts[i][255] != luts[0][255]);
+    // 预设互异（含中点检查：彩虹谱与红白蓝首尾同为蓝→红，但中点分别为绿与白）
+    for (std::size_t i = 0; i < luts.size(); ++i)
+      for (std::size_t j = i + 1; j < luts.size(); ++j)
+        QVERIFY(luts[i] != luts[j]);
 
     // 自定义控制点 + 反转
     Seismic3DColorMap custom;

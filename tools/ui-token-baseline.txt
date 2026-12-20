@@ -35,4 +35,5 @@
 #           → 332（#1001：闪烁定位与剖面路径橡皮筋改走主题 primary，
 #             删除 paleomainwindow.cpp / paleomainwindow_sections.cpp 三条例外）。
 #           → 331 458（C2-1c：删 horizonmarkers.cpp，移除其 1 条 hex 例外）。
-331 458
+#           → 318 436（C2-4c：3D 地震色标 7 套预设改为复用 SampleColorMap 单源，移除 13 条 / 22 处重复 RGB 例外）。
+318 436

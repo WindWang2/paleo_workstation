@@ -2,6 +2,7 @@
 // token 例外：DESIGN 数据符号例外：地震振幅/属性色带预设（包含白色中点），主题不得改写数值映射。（tools/ui-token-exceptions.json 精确计数）。
 #include "seismic3dcolormap.h"
 #include "seismic3d_internal.h"
+#include "../seismicsection/seismiccolormap.h"
 
 #include <QColor>
 #include <algorithm>
@@ -10,6 +11,21 @@
 namespace seismic {
 
 namespace {
+// 复用 2D 地震色标单一事实源（SampleColorMap），按 9 点采样转为控制点列表，
+// 使 3D 切片与 2D 剖面在 7 套共享预设上保持一致（同时修复原“黑-白-蓝”负端误白）。
+QVector<Seismic3DColorStop> sampleSectionStops(SectionColorMapType type)
+{
+    constexpr int kSamples = 9;
+    QVector<Seismic3DColorStop> out;
+    out.reserve(kSamples);
+    for (int i = 0; i < kSamples; ++i)
+    {
+        const float pos = static_cast<float>(i) / static_cast<float>(kSamples - 1);
+        const float t = pos * 2.0f - 1.0f;
+        out.push_back(Seismic3DColorStop{pos, SampleColorMap(type, t)});
+    }
+    return out;
+}
 } // namespace
 
 QStringList Seismic3DColorMap::presetNames()
@@ -33,40 +49,33 @@ Seismic3DColorMap Seismic3DColorMap::preset(const QString &name)
     };
     if (name == QStringLiteral("红白蓝"))
     {
-        cmap.setStops({stop(0.0f, QColor(25, 118, 210)), stop(0.5f, QColor(255, 255, 255)),
-                       stop(1.0f, QColor(220, 38, 38))});
+        cmap.setStops(sampleSectionStops(SectionColorMapType::RedWhiteBlue));
     }
     else if (name == QStringLiteral("蓝白红"))
     {
-        cmap.setStops({stop(0.0f, QColor(220, 38, 38)), stop(0.5f, QColor(255, 255, 255)),
-                       stop(1.0f, QColor(25, 118, 210))});
+        cmap.setStops(sampleSectionStops(SectionColorMapType::BlueWhiteRed));
     }
     else if (name == QStringLiteral("灰度"))
     {
-        cmap.setStops({stop(0.0f, QColor(255, 255, 255)), stop(1.0f, QColor(0, 0, 0))});
+        cmap.setStops(sampleSectionStops(SectionColorMapType::Grayscale));
     }
     else if (name == QStringLiteral("彩虹谱"))
     {
-        cmap.setStops({stop(0.0f, QColor(21, 101, 192)), stop(0.25f, QColor(0, 172, 193)),
-                       stop(0.5f, QColor(56, 142, 60)), stop(0.75f, QColor(251, 192, 45)),
-                       stop(1.0f, QColor(220, 38, 38))});
+        cmap.setStops(sampleSectionStops(SectionColorMapType::Rainbow));
     }
     else if (name == QStringLiteral("黑-白-蓝"))
     {
-        cmap.setStops({stop(0.0f, QColor(255, 255, 255)), stop(0.5f, QColor(255, 255, 255)),
-                       stop(1.0f, QColor(20, 20, 24))});
+        cmap.setStops(sampleSectionStops(SectionColorMapType::BlackWhiteBlue));
     }
     else if (name == QStringLiteral("绿-白-品红"))
     {
-        cmap.setStops({stop(0.0f, QColor(216, 27, 216)), stop(0.5f, QColor(255, 255, 255)),
-                       stop(1.0f, QColor(46, 160, 67))});
+        cmap.setStops(sampleSectionStops(SectionColorMapType::GreenWhiteMagenta));
     }
     else if (name == QStringLiteral("青-白-橙"))
     {
-        cmap.setStops({stop(0.0f, QColor(255, 138, 25)), stop(0.5f, QColor(255, 255, 255)),
-                       stop(1.0f, QColor(0, 172, 193))});
+        cmap.setStops(sampleSectionStops(SectionColorMapType::CyanWhiteOrange));
     }
-    else // 发热体（黑-红-黄-白）
+    else // 3D 独有：发热体（黑-红-黄-白）
     {
         cmap.setStops({stop(0.0f, QColor(10, 10, 30)), stop(0.35f, QColor(183, 28, 28)),
                        stop(0.7f, QColor(251, 192, 45)), stop(1.0f, QColor(255, 255, 255))});

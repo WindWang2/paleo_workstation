@@ -10,8 +10,8 @@
 #include "../domain/singlefactorrequest.h" // 制图工作场不进跨期对比
 #include "../io/faciescoveragereader.h"
 #include "../metadata/layermanifest.h"
+#include "../qgis/facieslayerops.h"
 #include "../qgis/qgislayerservice.h"
-#include "../qgis/qgisstyleservice.h"
 #include "derivedassets.h"
 
 #include <QFile>
@@ -26,9 +26,6 @@
 #include <gdal.h>
 #include <ogr_api.h>
 #include <ogr_srs_api.h>
-
-#include <qgsmaplayer.h>
-#include <qgsvectorlayer.h>
 
 // workflow/evolutionworkflow — 方向35 编排体。
 // 声明链：facies.<early>/facies.<late>（05_PaleoMap）→ readFaciesCoverage
@@ -474,14 +471,7 @@ bool EvolutionWorkflow::analyzePair( const QString &earlierHorizon, const QStrin
 
   // 样式应用 best-effort：声明已成立，实例化/样式失败不回滚产物（下回
   // 打开工程重挂）。不借 *error 出口——避免「成功但 error 非空」的歧义。
-  if ( QgsMapLayer *layer = layers->instantiate( vectorDecl.layerId, nullptr ) )
-  {
-    if ( auto *vector = qobject_cast<QgsVectorLayer *>( layer ) )
-    {
-      QgisStyleService::applyMigrationVectorStyle( vector );
-      vector->triggerRepaint();
-    }
-  }
+  paleo::qgis::applyMigrationVectorStyleToLayer( layers, vectorDecl.layerId );
 
   QVariantMap metricsExtra;
   metricsExtra.insert( QStringLiteral( "earlier_horizon" ), earlierHorizon );

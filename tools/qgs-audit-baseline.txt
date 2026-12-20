@@ -126,11 +126,9 @@ src/workflow/constraintimport.cpp
 src/workflow/constraintwellfactors.cpp
 src/workflow/constraintworkflow.cpp
 src/workflow/evidenceinteraction.cpp
-src/workflow/evolutionworkflow.cpp
 src/workflow/faciesmappingworkflow.cpp
 src/workflow/faultinterpretationcontroller.cpp
 src/workflow/mappingevidencereview.cpp
-src/workflow/mappinghierarchy.cpp
 src/workflow/mappingworkbench.cpp
 src/workflow/mappingworkbench_compose.cpp
 src/workflow/mappingworkbench_consistency.cpp
@@ -145,7 +143,6 @@ src/workflow/predictionworkflow.cpp
 src/workflow/realizationworkflow.cpp
 src/workflow/registration.cpp
 src/workflow/wellfaciesworkflow.cpp
-src/workflow/wellpredictionreview.cpp
 src/workflow/wellsitingworkflow.cpp
 src/workflow/workflows.cpp
 src/workflow/workflows_internal.h

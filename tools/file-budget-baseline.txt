@@ -384,7 +384,7 @@ src/workflow/constraintworkflow.cpp:file:1802
 src/workflow/constraintworkflow.cpp:fn:addConstraintInternal:210
 src/workflow/documentsession_bindings.cpp:long:1
 src/workflow/evidenceinteraction.cpp:long:3
-src/workflow/evolutionworkflow.cpp:fn:analyzePair:283
+src/workflow/evolutionworkflow.cpp:fn:analyzePair:276
 src/workflow/faciesclassify.cpp:fn:write:216
 src/workflow/geologicalexport.cpp:fn:start:207
 src/workflow/geologicalexport.cpp:long:3

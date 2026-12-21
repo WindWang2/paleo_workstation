@@ -47,9 +47,7 @@
 #include <functional>
 #include <memory>
 #include <utility>
-#include <qgsmapcanvas.h>
-#include <qgsmaplayer.h>
-#include <qgsvectorlayer.h>
+#include "../../qgis/qgisuiutils.h"
 
 namespace {
 // #998：翻译上下文固定 PaleoMainWindow（与迁出前主窗 tr 一致），.ts 不因类名丢失。
@@ -123,9 +121,9 @@ WbCmdStep interpretClusters(const CommandContext &d, const QString &action, cons
   QVariantMap choice;
   if (manual) {
     if (!d.show(id, &error)) { ok = false; return WbCmdStep::Handled; }
-    QPointer<QgsVectorLayer> patches = qobject_cast<QgsVectorLayer *>(d.layerSvc->layer(id));
+    QPointer<QObject> patches = paleo::qgis::layerObject(d.layerSvc, id);
     const auto highlight = [patches](const QList<qint64> &ids) {
-      if (patches) patches->selectByIds(QgsFeatureIds(ids.cbegin(), ids.cend()));
+      paleo::qgis::selectVectorFeatures(patches, ids);
     };
     choice = SeismicClusterInterpretation::chooseManual(d.workbench, id, highlight, d.dialogParent, &error);
     if (choice.isEmpty() && error.isEmpty()) return WbCmdStep::Return;
@@ -267,7 +265,7 @@ bool activateDraftDrawing(const CommandContext &d, const QString &draft, int cod
     *error = WorkbenchText::tr("工作副本已打开，无法启动相面绘制：%1").arg(paint->toolTip());
     return false;
   }
-  if (d.canvasCtl && d.canvasCtl->canvas()) d.canvasCtl->canvas()->setFocus(Qt::OtherFocusReason);
+  if (d.canvasCtl && d.canvasCtl->canvasWidget()) d.canvasCtl->canvasWidget()->setFocus(Qt::OtherFocusReason);
   return true;
 }
 
@@ -318,9 +316,9 @@ WbCmdStep runWorkbenchEditFamily(const CommandContext &d,
       ok = d.workbench->changeEvidence(id, d.workbench->selectedFeatures(id), change, parameters, &error);
     }
   } else if (action == "assignFacies") {
-    auto *v =
-        qobject_cast<QgsVectorLayer *>(d.layerSvc->instantiate(id));
-    if (!v || v->selectedFeatureIds().isEmpty()) {
+    QObject *v = paleo::qgis::instantiateLayerObject(d.layerSvc, id);
+    const QList<qint64> selectedIds = paleo::qgis::selectedVectorFeatureIds(v);
+    if (!v || selectedIds.isEmpty()) {
       ok = false;
       error = WorkbenchText::tr("请先用画布选择工具选中要素");
     } else if (!d.beginEdit(id)) {
@@ -328,7 +326,7 @@ WbCmdStep runWorkbenchEditFamily(const CommandContext &d,
       error = WorkbenchText::tr("请先结束其他图层的编辑");
     } else
       ok = d.workbench->assignHierarchy(
-          id, v->selectedFeatureIds().values(), p.value("code").toInt(),
+          id, selectedIds, p.value("code").toInt(),
           p.value("edit_level", "micro_facies").toString(), &error);
   } else if (action == "referencePanel") {
     ok = d.compare(QString(), &error);
@@ -340,9 +338,7 @@ WbCmdStep runWorkbenchEditFamily(const CommandContext &d,
       }
     }
   } else if (action == "compare") {
-    auto *canvas = d.canvasCtl ? d.canvasCtl->canvas() : nullptr;
-    const auto *layer = canvas ? canvas->currentLayer() : nullptr;
-    const bool primary = layer && layer->customProperty("paleoLayerId").toString() == id;
+    const bool primary = paleo::qgis::canvasCurrentLayerPaleoId(d.canvasCtl) == id;
     ok = (primary && d.comparePrimary ? d.comparePrimary : d.compare)(id, &error);
   } else if (action == "consistency") {
     ok = d.workbench->startFaciesConsistency(id, &error);
@@ -355,19 +351,19 @@ WbCmdStep runWorkbenchEditFamily(const CommandContext &d,
       error = WorkbenchText::tr("该相面工作副本已不可用，请重新选择。");
       ok = false;
     } else {
-      const bool active = d.edit && d.edit->isEditing() && d.edit->currentLayer() &&
-          d.edit->currentLayer()->customProperty("paleoLayerId").toString() == id;
+      const bool active = d.edit && d.edit->isEditing() &&
+          d.edit->currentLayerPaleoId() == id;
       if (!active) {
         d.workbench->suppressNextProductZoom();
         ok = d.show(id, &error) && d.beginEdit(id);
         d.workbench->clearSuppressedProductZoom();
         if (ok) ok = activateDraftDrawing(d, id, 0, &error);
-      } else if (d.canvasCtl && d.canvasCtl->canvas() && !d.canvasCtl->canvas()->mapTool()) {
+      } else if (d.canvasCtl && !d.canvasCtl->activeTool()) {
         ok = activateDraftDrawing(d, id, 0, &error);
       }
       if (ok) {
         d.page->selectLayer(id);
-        if (d.canvasCtl && d.canvasCtl->canvas()) d.canvasCtl->canvas()->setFocus(Qt::OtherFocusReason);
+        if (d.canvasCtl && d.canvasCtl->canvasWidget()) d.canvasCtl->canvasWidget()->setFocus(Qt::OtherFocusReason);
         d.page->showMessage(WorkbenchText::tr("正在编辑 %1").arg(declaration.title));
         return WbCmdStep::Return;
       }
@@ -385,10 +381,9 @@ WbCmdStep runWorkbenchEditFamily(const CommandContext &d,
         error = WorkbenchText::tr("副本已创建，请先结束其他图层的编辑");
     }
   } else if (action == "save") {
-    auto *vector =
-        qobject_cast<QgsVectorLayer *>(d.layerSvc->layer(id));
-    if (vector && vector->isEditable()) {
-      if (d.edit && d.edit->currentLayer() == vector) {
+    QObject *vector = paleo::qgis::layerObject(d.layerSvc, id);
+    if (paleo::qgis::isVectorLayerEditable(vector)) {
+      if (d.edit && d.edit->currentLayerObj() == vector) {
         if (d.edit->saveEditing())
           return WbCmdStep::Return;
         ok = false;
@@ -483,12 +478,11 @@ WbCmdStep runWorkbenchLifecycleFamily(const CommandContext &d,
       if (error.isEmpty()) error = WorkbenchText::tr("图件或来源记录已变化，请重新确认删除");
     }
     else {
-      auto *deleteCanvas = d.canvasCtl->canvas();
-      const bool wasFrozen = deleteCanvas->isFrozen();
-      deleteCanvas->freeze(true);
+      const bool wasFrozen = paleo::qgis::isCanvasFrozen(d.canvasCtl);
+      paleo::qgis::setCanvasFrozen(d.canvasCtl, true);
       ok = d.workbench->removeProduct(id, &error, true);
-      deleteCanvas->freeze(wasFrozen);
-      if (!wasFrozen) deleteCanvas->refresh();
+      paleo::qgis::setCanvasFrozen(d.canvasCtl, wasFrozen);
+      if (!wasFrozen) paleo::qgis::refreshCanvas(d.canvasCtl);
       if (ok) {
         if (d.referencePanels)
           for (auto *view : d.referencePanels->panels())
@@ -502,10 +496,8 @@ WbCmdStep runWorkbenchLifecycleFamily(const CommandContext &d,
         for (auto it = d.shown->begin(); it != d.shown->end();)
           if (d.workbench->declaration(it.value()).layerId.isEmpty()) it = d.shown->erase(it);
           else ++it;
-        auto *canvas = d.canvasCtl->canvas();
-        d.legend(canvas->currentLayer()
-                     ? canvas->currentLayer()->customProperty("paleoLayerId").toString() : QString());
-        canvas->refresh();
+        d.legend(paleo::qgis::canvasCurrentLayerPaleoId(d.canvasCtl));
+        paleo::qgis::refreshCanvas(d.canvasCtl);
       }
     }
   } else if (action == "import") {
@@ -568,9 +560,7 @@ WbCmdStep runWorkbenchLifecycleFamily(const CommandContext &d,
   else if (action == "schema") {
     ok = d.workbench->saveFacies(h, p.value("facies").toList(), &error);
     if (ok) d.page->markFaciesSaved();
-    auto *layer = d.canvasCtl->canvas()->currentLayer();
-    d.legend(layer ? layer->customProperty("paleoLayerId").toString()
-                   : QString());
+    d.legend(paleo::qgis::canvasCurrentLayerPaleoId(d.canvasCtl));
   } else
     return WbCmdStep::Skip;
   return WbCmdStep::Handled;
@@ -687,8 +677,7 @@ bool runMappingEditFlow(const CommandContext &d, const QString &action,
       notify(WorkbenchText::tr("请先保存编辑，再输出图件。"));
       return true;
     }
-    auto *layer = d.layerSvc->layer(id);
-    if (!layer || !d.canvasCtl->canvas()->layers().contains(layer)) {
+    if (!paleo::qgis::canvasContainsLayer(d.canvasCtl, d.layerSvc, id)) {
       notify(WorkbenchText::tr("请先显示所选图件，再输出当前地图范围和显示层级"));
       return true;
     }
@@ -817,15 +806,16 @@ void MappingWorkbenchCommandController::handleCommand(const QString &action, con
   const auto inputs = p.value("inputs").toStringList();
   const bool entersDraft = action == "newMap" || action == "copy" || action == "resumeEdit";
   if (entersDraft && d.edit && d.edit->isEditing()) {
-    QPointer<QgsVectorLayer> previous = d.edit->currentLayer();
-    const auto previousId = previous ? previous->customProperty("paleoLayerId").toString() : QString();
+    QPointer<QObject> previous = d.edit->currentLayerObj();
+    const auto previousId = d.edit->currentLayerPaleoId();
+    const auto previousName = d.edit->currentLayerName();
     if (action != "resumeEdit" || previousId != id) {
       const auto session = d.projectSession ? d.projectSession() : 0;
       const auto choice = PaleoNotify::askSaveDiscard(d.dialogParent, PaleoNotify::AskIcon::Question,
-          WorkbenchText::tr("切换编辑图层"), WorkbenchText::tr("当前正在编辑「%1」。如何处理本次编辑？").arg(previous ? previous->name() : QString()),
+          WorkbenchText::tr("切换编辑图层"), WorkbenchText::tr("当前正在编辑「%1」。如何处理本次编辑？").arg(previousName),
           WorkbenchText::tr("保存并继续"), WorkbenchText::tr("放弃并继续"), WorkbenchText::tr("返回当前副本"));
       if (choice == PaleoNotify::SaveChoice::Cancel || !previous || !postModalUsable(d, action, &error) ||
-          !d.edit || !d.edit->isEditing() || previous != d.edit->currentLayer() ||
+          !d.edit || !d.edit->isEditing() || previous != d.edit->currentLayerObj() ||
           (d.projectSession && session != d.projectSession()) || d.page->horizon() != h) return;
       if (choice == PaleoNotify::SaveChoice::Save) {
         if (!d.edit->saveEditing() || !d.workbench || d.workbench->hasUnpublishedChanges(previousId)) return;

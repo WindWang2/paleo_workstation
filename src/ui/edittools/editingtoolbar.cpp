@@ -249,6 +249,9 @@ QgsVectorLayer *PaleoEditingToolbar::currentLayer() const
       return selected;
   return nullptr;
 }
+QObject *PaleoEditingToolbar::currentLayerObj() const { return currentLayer(); }
+QString PaleoEditingToolbar::currentLayerPaleoId() const { auto *l = currentLayer(); return l ? l->customProperty(QStringLiteral("paleoLayerId")).toString() : QString(); }
+QString PaleoEditingToolbar::currentLayerName() const { auto *l = currentLayer(); return l ? l->name() : QString(); }
 
 void PaleoEditingToolbar::setCurrentLayer( QgsVectorLayer *layer )
 {

@@ -42,7 +42,6 @@ src/algorithms/singlefactor/singlefactor_internal.h
 src/algorithms/singlefactor/structuralalgorithm.cpp
 src/algorithms/welldist.cpp
 src/algorithms/welldistance_internal.h
-src/ui/workbench/mappingworkbenchcommandcontroller.cpp
 src/ui/paleomainwindow_workbench_wells.cpp
 src/ui/attributetablepanel.cpp
 src/ui/constraintdrawcontroller.cpp
@@ -100,7 +99,6 @@ src/ui/paleomainwindow_attach_predict.cpp
 src/ui/paleomainwindow_attach_shell.cpp
 src/ui/paleomainwindow_docks.cpp
 src/ui/paleomainwindow_sections.cpp
-src/ui/paleomainwindow_status.cpp
 src/ui/paleomainwindow_workbench.cpp
 src/ui/ribbonpanels.cpp
 src/ui/typedconstraintdrawcontroller.cpp

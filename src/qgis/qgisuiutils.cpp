@@ -1,12 +1,20 @@
 // 层：QGIS 封装
 #include "qgisuiutils.h"
 
+#include "coordinateformat.h"
+#include "projectmapreference.h"
+#include "qgiscanvascontroller.h"
+#include "qgislayerservice.h"
+#include "qgisprojectservice.h"
 #include "wellsectionmapband.h"
 
 #include <qgscoordinatereferencesystem.h>
+#include <qgsfeatureid.h>
 #include <qgis.h>
+#include <qgsmapcanvas.h>
 #include <qgsmaplayer.h>
 #include <qgsmessagelog.h>
+#include <qgspointxy.h>
 #include <qgsproject.h>
 #include <qgsvectorlayer.h>
 
@@ -56,6 +64,118 @@ void setBandWellLayerByPaleoId(WellSectionMapBand *band, const QString &paleoId,
     }
   }
   band->setWellLayer(found, idField);
+}
+
+QObject *layerObject(QgisLayerService *layers, const QString &id)
+{
+  return layers ? layers->layer(id) : nullptr;
+}
+
+QObject *instantiateLayerObject(QgisLayerService *layers, const QString &id)
+{
+  return layers ? layers->instantiate(id) : nullptr;
+}
+
+void selectVectorFeatures(QObject *layer, const QList<qint64> &ids)
+{
+  if (auto *vector = qobject_cast<QgsVectorLayer *>(layer))
+    vector->selectByIds(QgsFeatureIds(ids.cbegin(), ids.cend()));
+}
+
+QList<qint64> selectedVectorFeatureIds(QObject *layer)
+{
+  if (auto *vector = qobject_cast<QgsVectorLayer *>(layer))
+    return vector->selectedFeatureIds().values();
+  return {};
+}
+
+bool isVectorLayerEditable(QObject *layer)
+{
+  auto *vector = qobject_cast<QgsVectorLayer *>(layer);
+  return vector && vector->isEditable();
+}
+
+QString canvasCurrentLayerPaleoId(QgisCanvasController *canvasCtl)
+{
+  QgsMapCanvas *canvas = canvasCtl ? canvasCtl->canvas() : nullptr;
+  QgsMapLayer *layer = canvas ? canvas->currentLayer() : nullptr;
+  return layer ? layer->customProperty(QStringLiteral("paleoLayerId")).toString() : QString();
+}
+
+void refreshCanvas(QgisCanvasController *canvasCtl)
+{
+  if (QgsMapCanvas *canvas = canvasCtl ? canvasCtl->canvas() : nullptr)
+    canvas->refresh();
+}
+
+bool isCanvasFrozen(QgisCanvasController *canvasCtl)
+{
+  QgsMapCanvas *canvas = canvasCtl ? canvasCtl->canvas() : nullptr;
+  return canvas && canvas->isFrozen();
+}
+
+void setCanvasFrozen(QgisCanvasController *canvasCtl, bool frozen)
+{
+  if (QgsMapCanvas *canvas = canvasCtl ? canvasCtl->canvas() : nullptr)
+    canvas->freeze(frozen);
+}
+
+bool canvasContainsLayer(QgisCanvasController *canvasCtl, QgisLayerService *layers,
+                         const QString &id)
+{
+  QgsMapCanvas *canvas = canvasCtl ? canvasCtl->canvas() : nullptr;
+  QgsMapLayer *layer = layers ? layers->layer(id) : nullptr;
+  return canvas && layer && canvas->layers().contains(layer);
+}
+
+void connectCanvasStatus(QgisCanvasController *canvasCtl, QgisProjectService *projectSvc,
+                         QObject *owner, const QString &engineeringCrsText,
+                         CanvasStatusHandlers handlers)
+{
+  if (!canvasCtl || !owner)
+    return;
+  QgsMapCanvas *cv = canvasCtl->canvas();
+  if (!cv)
+    return;
+  if (handlers.coords)
+  {
+    QObject::connect(cv, &QgsMapCanvas::xyCoordinates, owner,
+                     [cv, projectSvc, cb = std::move(handlers.coords)](const QgsPointXY &p) {
+                       cb(paleo::coordinates::mapReadout(
+                              p, cv->mapSettings().destinationCrs(),
+                              cv->mapSettings().transformContext(),
+                              projectSvc ? projectSvc->project() : nullptr),
+                          p.x(), p.y());
+                     });
+  }
+  if (handlers.scale)
+  {
+    const auto updateScale = [cv, cb = std::move(handlers.scale)] { cb(cv->scale()); };
+    QObject::connect(cv, &QgsMapCanvas::scaleChanged, owner,
+                     [updateScale](double) { updateScale(); });
+    QObject::connect(cv, &QgsMapCanvas::extentsChanged, owner, updateScale);
+    updateScale();
+  }
+  if (handlers.crs)
+  {
+    const auto updateCrs = [cv, engineeringCrsText, cb = std::move(handlers.crs)] {
+      const auto crs = cv->mapSettings().destinationCrs();
+      const QString text = crs.type() == Qgis::CrsType::Engineering
+                               ? engineeringCrsText
+                               : (crs.authid().isEmpty() ? crs.description() : crs.authid());
+      cb(text, crs.description());
+    };
+    updateCrs();
+    QObject::connect(cv, &QgsMapCanvas::destinationCrsChanged, owner, updateCrs);
+  }
+  if (handlers.sources)
+  {
+    const auto updateSources = [cv, cb = std::move(handlers.sources)] {
+      cb(paleo::mapreference::attribution(cv));
+    };
+    QObject::connect(cv, &QgsMapCanvas::layersChanged, owner, updateSources);
+    updateSources();
+  }
 }
 
 } // namespace paleo::qgis

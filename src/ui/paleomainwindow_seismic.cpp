@@ -49,7 +49,6 @@
 #include "domain/seismic/sgyvolume.h"
 #include "metadata/paleoprojectstore.h"
 #include "qgis/projectmapreference.h" // restoreCanvasExtent 的跨 CRS 范围换算
-#include <qgis.h> // Qgis::MapToolUnit / MessageLevel
 #include <QCloseEvent>
 #include <QDir>
 #include <QDockWidget>

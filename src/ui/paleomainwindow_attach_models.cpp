@@ -21,14 +21,13 @@
 #include "../catalog/datacatalog.h"
 #include "../qgis/qgisprojectservice.h"
 
-#include <qgsproject.h>
+#include "../qgis/qgisuiutils.h"
 #include "../services/paleotaskservice.h"
 #include "ui/seismicsection/seismicsectiondockwidget.h"
 #include "ui/seismic3d/seismic3dviewpanel.h"
 #include "services/seismictaskservice.h"
 #include "domain/seismic/sgyvolume.h"
 
-#include <qgsmessagelog.h>
 
 #include <QDockWidget>
 #include <QFileInfo>
@@ -48,8 +47,8 @@ void PaleoMainWindow::attachDepthConversion(DepthConversionWorkflow *depth)
   connect(m_layerPanel, &LayerTreePanel::depthConversionRequested, this,
           [this, depth](const QString &layerId) {
     const auto status = [this](const QString &text, bool warn) {
-      QgsMessageLog::logMessage(text, QStringLiteral("Paleo"),
-                                warn ? Qgis::MessageLevel::Warning : Qgis::MessageLevel::Info);
+      paleo::qgis::logMessage(text, QStringLiteral("Paleo"),
+                              warn ? paleo::qgis::LogLevel::Warning : paleo::qgis::LogLevel::Info);
       if (statusBar())
         statusBar()->showMessage(text, 8000);
     };
@@ -79,8 +78,8 @@ void PaleoMainWindow::attachDepthConversion(DepthConversionWorkflow *depth)
     status(tr("深度域转换已在后台执行，进度见底栏任务中心。"), false);
   });
   const auto report = [this](const QString &text, bool warn) {
-    QgsMessageLog::logMessage(text, QStringLiteral("Paleo"),
-                              warn ? Qgis::MessageLevel::Warning : Qgis::MessageLevel::Info);
+    paleo::qgis::logMessage(text, QStringLiteral("Paleo"),
+                            warn ? paleo::qgis::LogLevel::Warning : paleo::qgis::LogLevel::Info);
     if (statusBar())
       statusBar()->showMessage(text, 8000);
   };
@@ -163,8 +162,7 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
             request.minRegionArea = minRegionArea;
             request.minIslandArea = minIslandArea;
             request.wellCoverageRadius = wellCoverageRadius;
-            if (QgsProject *proj = QgsProject::instance(); proj && proj->crs().isValid())
-              request.crsWkt = proj->crs().toWkt();
+            request.crsWkt = paleo::qgis::currentProjectCrsWkt();
             if (request.crsWkt.isEmpty())
               request.crsWkt = DataCatalog::localGridCrsWkt();
 

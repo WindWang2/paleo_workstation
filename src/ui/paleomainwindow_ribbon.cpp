@@ -26,7 +26,7 @@
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/onlinebasemap.h"
 
-#include <qgis.h> // Qgis::version()（方向63 关于框）
+#include "../qgis/qgisuiutils.h"
 
 #include <QAction>
 #include <QTabWidget>
@@ -380,7 +380,7 @@ void PaleoMainWindow::buildRibbonRightGroup(SARibbonBar *bar)
   // 方向63 帮助面骨架：「帮助」菜单（快捷键总表 / 这是什么？ / 关于）挂在右侧
   // 按钮组；F1、Shift+F1 动作挂在主窗上，菜单收起时同样生效。
   auto *help = new paleo::help::HelpSurface(this);
-  help->setAboutDetails({tr("QGIS：%1").arg(Qgis::version())});
+  help->setAboutDetails({tr("QGIS：%1").arg(paleo::qgis::qgisVersion())});
   auto *helpBtn = new QToolButton(right);
   helpBtn->setObjectName(QStringLiteral("helpMenuButton"));
   helpBtn->setText(tr("帮助"));

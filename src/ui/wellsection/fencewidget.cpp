@@ -21,7 +21,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
-#include <qgsmessagelog.h>
+#include <QDebug>
 
 #include <algorithm>
 #include <cmath>
@@ -594,9 +594,7 @@ void WellSectionFenceWidget::saveToStore()
         const int sep = cur.lastIndexOf(QStringLiteral(" · 上次落库失败"));
         m_hint->setText((sep > 0 ? cur.left(sep) : cur) + QStringLiteral(" · ") +
                         m_storeNote);
-        QgsMessageLog::logMessage(
-            tr("栅状图剖面保存失败：%1").arg(firstErr),
-            QStringLiteral("Paleo"));
+        qWarning().noquote() << tr("栅状图剖面保存失败：%1").arg(firstErr);
         return;
     }
     m_persistedIds = m_wellIds;

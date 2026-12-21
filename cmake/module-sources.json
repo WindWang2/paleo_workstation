@@ -1019,6 +1019,8 @@
         "src/qgis/qgisprojectservice_map.cpp",
         "src/qgis/qgisruntime.cpp",
         "src/qgis/qgisstyleservice.cpp",
+        "src/qgis/qgisuiutils.cpp",
+        "src/qgis/qgisuiutils.h",
         "src/qgis/referenceview.h",
         "src/qgis/samplepointstyle.cpp",
         "src/qgis/samplepointstyle.h",

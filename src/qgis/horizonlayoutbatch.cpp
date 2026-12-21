@@ -1,5 +1,7 @@
 // 层：QGIS 封装
 #include "horizonlayoutbatch.h"
+#include "layoutexport.h"
+#include "qgislayerservice.h"
 
 #include <QPointer>
 #include <QVariant>
@@ -72,14 +74,34 @@ QgsRectangle combinedExtent( const QList<QgsMapLayer *> &layers, QgsLayoutItemMa
 
 } // namespace
 
+QObject *instantiateLayerObj( QgisLayerService *layers, const QString &layerId )
+{
+  return layers ? layers->instantiate( layerId ) : nullptr;
+}
+
+QObject *layoutHandleObj( const PaleoLayoutExport::LayoutHandle *handle )
+{
+  return handle ? handle->layout() : nullptr;
+}
+
 QgsProject *layoutProject( const QgsPrintLayout *layout )
 {
   return layout ? layout->project() : nullptr;
 }
 
+QgsProject *layoutProjectObj( const QObject *layout )
+{
+  return layoutProject( qobject_cast<const QgsPrintLayout *>( layout ) );
+}
+
 bool isLayoutBusy( const QgsPrintLayout *layout, const char *propName )
 {
   return layout && propName && layout->property( propName ).toBool();
+}
+
+bool isLayoutBusyObj( const QObject *layout, const char *propName )
+{
+  return isLayoutBusy( qobject_cast<const QgsPrintLayout *>( layout ), propName );
 }
 
 void setLayoutBusy( QgsPrintLayout *layout, const char *propName, bool busy )
@@ -89,11 +111,21 @@ void setLayoutBusy( QgsPrintLayout *layout, const char *propName, bool busy )
   layout->setProperty( propName, busy ? QVariant( true ) : QVariant() );
 }
 
+void setLayoutBusyObj( QObject *layout, const char *propName, bool busy )
+{
+  setLayoutBusy( qobject_cast<QgsPrintLayout *>( layout ), propName, busy );
+}
+
 std::shared_ptr<GuardedLayout> guardLayout( QgsPrintLayout *layout )
 {
   auto out = std::make_shared<GuardedLayout>();
   out->layout = layout;
   return out;
+}
+
+std::shared_ptr<GuardedLayout> guardLayoutObj( QObject *layout )
+{
+  return guardLayout( qobject_cast<QgsPrintLayout *>( layout ) );
 }
 
 void setGuardedLayoutBusy( GuardedLayout *guarded, const char *propName, bool busy )
@@ -112,6 +144,16 @@ QStringList layerIds( const QList<QgsMapLayer *> &layers )
   return ids;
 }
 
+QStringList layerIdsObj( const QList<QObject *> &layers )
+{
+  QList<QgsMapLayer *> typed;
+  typed.reserve( layers.size() );
+  for ( QObject *obj : layers )
+    if ( auto *layer = qobject_cast<QgsMapLayer *>( obj ) )
+      typed.append( layer );
+  return layerIds( typed );
+}
+
 QList<QgsMapLayer *> resolveProjectLayers( QgsProject *project, const QStringList &ids )
 {
   QList<QgsMapLayer *> out;
@@ -123,12 +165,30 @@ QList<QgsMapLayer *> resolveProjectLayers( QgsProject *project, const QStringLis
   return out;
 }
 
+QList<QObject *> resolveProjectLayerObjs( QgsProject *project, const QStringList &ids )
+{
+  QList<QObject *> out;
+  for ( QgsMapLayer *layer : resolveProjectLayers( project, ids ) )
+    out.append( layer );
+  return out;
+}
+
 std::shared_ptr<GuardedLayerList> guardLayers( const QList<QgsMapLayer *> &layers )
 {
   auto out = std::make_shared<GuardedLayerList>();
   for ( QgsMapLayer *layer : layers )
     out->layers.append( layer );
   return out;
+}
+
+std::shared_ptr<GuardedLayerList> guardLayersObj( const QList<QObject *> &layers )
+{
+  QList<QgsMapLayer *> typed;
+  typed.reserve( layers.size() );
+  for ( QObject *obj : layers )
+    if ( auto *layer = qobject_cast<QgsMapLayer *>( obj ) )
+      typed.append( layer );
+  return guardLayers( typed );
 }
 
 bool hasAliveLayers( const GuardedLayerList *guarded )
@@ -148,6 +208,11 @@ bool serializeLayoutXml( QgsPrintLayout *layout, QDomDocument &outDoc )
   QgsReadWriteContext context;
   outDoc.appendChild( layout->writeXml( outDoc, context ) );
   return true;
+}
+
+bool serializeLayoutXmlObj( QObject *layout, QDomDocument &outDoc )
+{
+  return serializeLayoutXml( qobject_cast<QgsPrintLayout *>( layout ), outDoc );
 }
 
 std::shared_ptr<SavedState> captureState( QgsPrintLayout *layout )
@@ -172,6 +237,11 @@ std::shared_ptr<SavedState> captureState( QgsPrintLayout *layout )
       qobject_cast<QgsLayoutItemLabel *>( layout->itemById( QStringLiteral( "title" ) ) );
   state->titleBackup = state->title ? state->title->text() : QString();
   return state;
+}
+
+std::shared_ptr<SavedState> captureStateObj( QObject *layout )
+{
+  return captureState( qobject_cast<QgsPrintLayout *>( layout ) );
 }
 
 bool isLayoutAlive( const SavedState *state )

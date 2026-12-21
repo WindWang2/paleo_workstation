@@ -29,12 +29,12 @@ PaleoMapBookController::PaleoMapBookController( PaleoMapBookPanel *panel, PaleoT
   }
 }
 
-void PaleoMapBookController::setProjectProvider( const std::function<QgsProject *()> &provider )
+void PaleoMapBookController::setProjectProvider( const std::function<QObject *()> &provider )
 {
   m_projectProvider = provider;
 }
 
-void PaleoMapBookController::setLayersProvider( const std::function<QList<QgsMapLayer *>()> &provider )
+void PaleoMapBookController::setLayersProvider( const std::function<QList<QObject *>()> &provider )
 {
   m_layersProvider = provider;
 }
@@ -75,7 +75,7 @@ bool PaleoMapBookController::startBatch()
     log( tr( "任务服务未接入——无法批量导出地图册" ) );
     return false;
   }
-  QgsProject *project = m_projectProvider ? m_projectProvider() : nullptr;
+  QObject *project = m_projectProvider ? m_projectProvider() : nullptr;
   const QString projectDir = m_projectDirProvider ? m_projectDirProvider() : QString();
   if ( !project || projectDir.isEmpty() )
   {
@@ -91,7 +91,7 @@ bool PaleoMapBookController::startBatch()
     log( tr( "参数不可用：%1" ).arg( gridError.isEmpty() ? tr( "格序列为空" ) : gridError ) );
     return false;
   }
-  request.layers = m_layersProvider ? m_layersProvider() : QList<QgsMapLayer *>();
+  request.layers = m_layersProvider ? m_layersProvider() : QList<QObject *>();
   if ( request.layers.isEmpty() )
   {
     log( tr( "画布没有可出图的图层——先在画布上显示要出图的图层" ) );

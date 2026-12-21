@@ -14,8 +14,6 @@
 class DataCatalog;
 class PaleoTask;
 class PaleoTaskService;
-class QgsMapLayer;
-class QgsProject;
 
 // workflow/mapbookqueue — 地图册批量导出队列（功能层编排）。
 //
@@ -121,7 +119,7 @@ struct Request
     QVector<PaleoMapBook::Tile> tiles;    //!< 格序列（workflow/mapbook 产出）
     QString titlePattern;                 //!< 版面标题模板（%{...} 变量）
     QString footerPattern;                //!< 页脚模板（格号/中心坐标/CRS）
-    QList<QgsMapLayer *> layers;          //!< 每版地图项图层（同源，逐版只换范围）
+    QList<QObject *> layers;              //!< 每版地图项图层（同源，逐版只换范围）
     double dpi = 300.0;
     Format format = Format::Png;
     bool withIndexPage = false;           //!< 报告装配：出目录索引页
@@ -179,7 +177,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT Exporter : public QObject
     Q_OBJECT
 
   public:
-    explicit Exporter( PaleoTaskService *tasks, QgsProject *project, QObject *parent = nullptr );
+    explicit Exporter( PaleoTaskService *tasks, QObject *project, QObject *parent = nullptr );
     ~Exporter() override;
 
     // 异步：任务中心后台出图，所属线程只做快照与成果登记。
@@ -208,7 +206,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT Exporter : public QObject
     void finishRun( RunState &state, PaleoTask *task );
 
     PaleoTaskService *m_tasks = nullptr;
-    QgsProject *m_project = nullptr;
+    QObject *m_project = nullptr;
     Result m_last;
     std::shared_ptr<AsyncRun> m_async; // 仅所属线程读写
 };

@@ -81,8 +81,6 @@ src/ui/layout/layouttemplates.cpp
 src/ui/layout/layouttemplates.h
 src/ui/layout/layoutundostack.cpp
 src/ui/layout/layoutundostack.h
-src/ui/layout/mapbookcontroller.cpp
-src/ui/layout/mapbookcontroller.h
 src/ui/layoutdesignershell.cpp
 src/ui/layoutdesignershell.h
 src/ui/locator/paleolocatorfilters.cpp
@@ -119,10 +117,6 @@ src/ui/symbols/symbolpickerpanel.cpp
 src/ui/typedconstraintdrawcontroller.cpp
 src/ui/typedconstraintdrawcontroller.h
 src/ui/wellsection/fencewidget.cpp
-src/workflow/horizonbatchexport.cpp
-src/workflow/horizonbatchexport.h
-src/workflow/mapbookqueue.cpp
-src/workflow/mapbookqueue.h
 src/algorithms/constraintbarriers.cpp
 src/algorithms/constraintbarriers.h
 src/algorithms/distancetransform.cpp

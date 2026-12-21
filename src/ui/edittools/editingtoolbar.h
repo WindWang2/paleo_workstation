@@ -83,6 +83,9 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     void bindStatusMessages(QStatusBar *status);
 
     QgsVectorLayer *currentLayer() const;
+    QObject *currentLayerObj() const;
+    QString currentLayerPaleoId() const;
+    QString currentLayerName() const;
     // Selects \a layer in the combo (null clears; otherwise a listed candidate) and makes
     // it the canvas current layer.
     void setCurrentLayer( QgsVectorLayer *layer );

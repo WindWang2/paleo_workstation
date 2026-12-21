@@ -12,11 +12,7 @@
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../linkage/selectioncontext.h"
-#include "qgis/projectmapreference.h" // 底图来源标注
-#include "qgis/coordinateformat.h"
-
-#include <qgsmapcanvas.h>
-#include <qgspointxy.h>
+#include "../qgis/qgisuiutils.h"
 
 #include <QApplication>
 #include <QEvent>
@@ -106,56 +102,45 @@ void PaleoMainWindow::buildStatusBar()
   // widgets are app-only in 4.2 — plain labels fed by canvas signals instead).
   if (m_canvasCtl)
   {
-    QgsMapCanvas *cv = m_canvasCtl->canvas();
     auto *coordLabel = new QLabel(this);
     coordLabel->setObjectName(QStringLiteral("statusCoords"));
     coordLabel->setFont(PaleoTheme::monoFont()); // T32：坐标读数是数字面
     auto *scaleLabel = new QLabel(this);
     scaleLabel->setObjectName(QStringLiteral("statusScale"));
     scaleLabel->setFont(PaleoTheme::monoFont()); // T32：比例尺读数是数字面
-    connect(cv, &QgsMapCanvas::xyCoordinates, this,
-            [this, coordLabel, cv](const QgsPointXY &p) {
-              coordLabel->setText(paleo::coordinates::mapReadout(
-                  p, cv->mapSettings().destinationCrs(), cv->mapSettings().transformContext(),
-                  m_projectSvc ? m_projectSvc->project() : nullptr));
-              coordLabel->setProperty("mapX", p.x());
-              coordLabel->setProperty("mapY", p.y());
-            });
-    auto updateScale = [scaleLabel, cv] {
-      scaleLabel->setText(QStringLiteral("1:%1").arg(static_cast<qlonglong>(cv->scale())));
-    };
-    connect(cv, &QgsMapCanvas::scaleChanged, this, [updateScale](double) { updateScale(); });
-    connect(cv, &QgsMapCanvas::extentsChanged, this, updateScale);
-    updateScale();
     statusBar()->addPermanentWidget(coordLabel);
     buildCoordinateTools(coordLabel);
     statusBar()->addPermanentWidget(scaleLabel);
 
-    // §4 预览壳：坐标读数旁标明坐标系——与 PDF 页脚（mapexport.cpp）同一句
-    // 「工程坐标 · 米 · 未投影」（DESIGN.md 状态文字 #5D6E80，次级文案同色）。
     auto *crsLabel = new QLabel(this);
     crsLabel->setObjectName(QStringLiteral("statusCrs"));
-    const auto updateCrs = [crsLabel, cv] {
-      const auto crs = cv->mapSettings().destinationCrs();
-      crsLabel->setText(crs.type() == Qgis::CrsType::Engineering ? tr("工程坐标 · 米 · 未投影")
-          : crs.authid().isEmpty() ? crs.description() : crs.authid());
-      crsLabel->setToolTip(crs.description());
-    };
-    updateCrs();
-    connect(cv, &QgsMapCanvas::destinationCrsChanged, this, updateCrs);
     PaleoTheme::applyThemedStyleSheet(
         crsLabel, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
     statusBar()->addPermanentWidget(crsLabel);
     auto *sources = new QLabel(this);
     sources->setObjectName(QStringLiteral("basemapAttribution"));
     PaleoTheme::applyThemedStyleSheet(sources, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
-    const auto updateSources = [sources, cv] {
-      sources->setText(paleo::mapreference::attribution(cv));
-      sources->setVisible(!sources->text().isEmpty());
-    };
-    connect(cv, &QgsMapCanvas::layersChanged, this, updateSources);
-    updateSources();
     statusBar()->addWidget(sources, 1);
+
+    paleo::qgis::CanvasStatusHandlers handlers;
+    handlers.coords = [coordLabel](const QString &text, double mapX, double mapY) {
+      coordLabel->setText(text);
+      coordLabel->setProperty("mapX", mapX);
+      coordLabel->setProperty("mapY", mapY);
+    };
+    handlers.scale = [scaleLabel](double scale) {
+      scaleLabel->setText(QStringLiteral("1:%1").arg(static_cast<qlonglong>(scale)));
+    };
+    handlers.crs = [crsLabel](const QString &text, const QString &tooltip) {
+      crsLabel->setText(text);
+      crsLabel->setToolTip(tooltip);
+    };
+    handlers.sources = [sources](const QString &attr) {
+      sources->setText(attr);
+      sources->setVisible(!attr.isEmpty());
+    };
+    paleo::qgis::connectCanvasStatus(m_canvasCtl, m_projectSvc, this,
+                                     tr("工程坐标 · 米 · 未投影"), std::move(handlers));
   }
   if (m_selection)
   {

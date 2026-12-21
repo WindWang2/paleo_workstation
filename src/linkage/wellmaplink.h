@@ -5,12 +5,11 @@
 #include <QPointer>
 #include <QString>
 #include <QStringList>
-#include <QHash>
-#include <qgsfeatureid.h>
 
-class QgsMapCanvas;
-class QgsVectorLayer;
+#include <memory>
+
 class SelectionContext;
+namespace paleo::maplink { class LayerSelectionLink; }
 
 // linkage/ — WellMapLink keeps map-canvas selection and well-panel selection
 // in sync for a well point layer (§31 well–map linkage; seismic analog is
@@ -21,10 +20,11 @@ class PALEO_DOMAIN_SERVICES_EXPORT WellMapLink : public QObject
 {
   Q_OBJECT
   public:
-    WellMapLink(QgsMapCanvas *canvas, SelectionContext *ctx, QObject *parent = nullptr);
+    WellMapLink(QObject *canvas, SelectionContext *ctx, QObject *parent = nullptr);
+    ~WellMapLink() override;
 
-    void setWellLayer(QgsVectorLayer *layer, const QString &idField = QStringLiteral("id"));
-    QgsVectorLayer *wellLayer() const;
+    void setWellLayer(QObject *layer, const QString &idField = QStringLiteral("id"));
+    QObject *wellLayer() const;
     // I4：井层原生选中集计数（Agent 井选择回读事实；-1 = 层未绑定）。
     // ui 侧经此只读出口取数，不直连 qgs* 头（qgs-audit/qgis-spread 闸）。
     int selectedWellFeatureCount() const;
@@ -33,12 +33,7 @@ class PALEO_DOMAIN_SERVICES_EXPORT WellMapLink : public QObject
     void onContextSelection(const QStringList &ids, const QString &origin);
 
   private:
-    QPointer<QgsMapCanvas> m_canvas;
+    QPointer<QObject> m_canvas;
     QPointer<SelectionContext> m_ctx;
-    QPointer<QgsVectorLayer> m_layer;
-    QString m_idField;
-    QHash<QString, QgsFeatureIds> m_identityIndex;
-    bool m_indexDirty = true, m_restorePending = false;
-    void invalidateIndex();
-    void rebuildIndex();
+    std::unique_ptr<paleo::maplink::LayerSelectionLink> m_layerLink;
 };

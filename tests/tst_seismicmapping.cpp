@@ -327,12 +327,12 @@ private slots:
     QSignalSpy extractSpy(&link, &SeismicMapLink::sectionExtractedFromMap);
 
     // Single point -> rejected
-    link.triggerSectionFromMapPolyline({QgsPointXY(100.0, 100.0)});
+    link.triggerSectionFromMapPolyline({QPointF(100.0, 100.0)});
     QCOMPARE(extractSpy.count(), 1);
     QCOMPARE(extractSpy.takeFirst().at(0).toBool(), false);
 
     // Points outside grid -> rejected
-    link.triggerSectionFromMapPolyline({QgsPointXY(-5000.0, -5000.0), QgsPointXY(-6000.0, -6000.0)});
+    link.triggerSectionFromMapPolyline({QPointF(-5000.0, -5000.0), QPointF(-6000.0, -6000.0)});
     QCOMPARE(extractSpy.count(), 1);
     QCOMPARE(extractSpy.takeFirst().at(0).toBool(), false);
   }
@@ -372,8 +372,11 @@ private slots:
         });
     const auto capture=[&](const Path &vertices,const QStringList &wellIds,const QStringList &vertexIds) {
       result.clear();
-      QVector<QgsPointXY> points;
-      for (const auto &p:vertices) points << toMap.transform(QgsPointXY(p.x,p.y));
+      QVector<QPointF> points;
+      for (const auto &p:vertices) {
+        const auto m = toMap.transform(QgsPointXY(p.x,p.y));
+        points << QPointF(m.x(), m.y());
+      }
       link.onSectionPathCaptured(points,wellIds,vertexIds);
     };
     const Path heads{{200,200},{400,200}};
@@ -417,7 +420,9 @@ private slots:
     link.triggerSectionFromMapPolyline({{130,60},{570,190}},"selected",{"one","two"});QCOMPARE(calls,1);QCOMPARE(selected,QStringList({"one","two"}));
     canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:4326"));canvas.setExtent(QgsRectangle(-.01,-.01,.01,.01));link.setSourceCrs("EPSG:3857");
     QgsCoordinateTransform transform(QgsCoordinateReferenceSystem("EPSG:3857"),canvas.mapSettings().destinationCrs(),canvas.mapSettings().transformContext());
-    link.onSectionPathCaptured({transform.transform(QgsPointXY(130,60)),transform.transform(QgsPointXY(570,190))});
+    const auto p0 = transform.transform(QgsPointXY(130,60));
+    const auto p1 = transform.transform(QgsPointXY(570,190));
+    link.onSectionPathCaptured({QPointF(p0.x(),p0.y()),QPointF(p1.x(),p1.y())});
     QCOMPARE(calls,2);link.onSectionTraceClicked(0,50,0,1,200,0);
     QVERIFY2(std::abs(canvas.center().x()-.001796630568239043)<1e-9,qPrintable(QString::number(canvas.center().x(),'g',17)));
     QVERIFY(std::abs(canvas.center().y())<1e-9);

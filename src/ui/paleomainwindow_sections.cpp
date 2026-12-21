@@ -127,7 +127,15 @@ void wireCapturedSection(SeismicSectionTool *tool, SeismicMapLink *link, Section
   // A subsequent freehand route can dispatch immediately while a snapped route is still loading its wells.
   QObject::connect(tool, &SeismicSectionTool::sectionPathCaptured, workbench,
       [workbench](const auto &, const QStringList &ids) { if (ids.size() < 2) workbench->cancelPreviewData(); });
-  QObject::connect(tool, &SeismicSectionTool::sectionPathCaptured, link, &SeismicMapLink::onSectionPathCaptured);
+  QObject::connect(tool, &SeismicSectionTool::sectionPathCaptured, link,
+      [link](const QVector<QgsPointXY> &points, const QStringList &wellIds,
+             const QStringList &vertexWellIds) {
+        QVector<QPointF> pts;
+        pts.reserve(points.size());
+        for (const auto &p : points)
+          pts.append(QPointF(p.x(), p.y()));
+        link->onSectionPathCaptured(pts, wellIds, vertexWellIds);
+      });
   QObject::connect(link, &SeismicMapLink::snappedWellRouteCaptured, tool,
       [link, workbench](const auto &route, const QStringList &ids, const QStringList &vertexIds) {
     const auto volume = link->activeVolume();
@@ -421,11 +429,11 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
               return;
             }
             refresh();
-            QVector<QgsPointXY> line;
+            QVector<QPointF> line;
             for (const auto &v : state.value("route").toList()) {
               auto p = v.toMap();
-              line << QgsPointXY(p.value("x").toDouble(),
-                                 p.value("y").toDouble());
+              line << QPointF(p.value("x").toDouble(),
+                              p.value("y").toDouble());
             }
             link->triggerSectionFromMapPolyline(line,
                                                 QObject::tr("恢复的剖面版本"),state.value("well_ids").toStringList());

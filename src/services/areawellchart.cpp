@@ -348,7 +348,7 @@ void appendInterval(const paleo::data::IntervalTrack &track, const paleo::data::
     if (name.contains(QStringLiteral("砂层"))) out.sandIntervals.append(item);
     else if (name.contains(QStringLiteral("层序"))) out.sequenceIntervals.append(item);
     else {
-      if (name.contains(QStringLiteral("地震小层"))) {
+      if (name.contains(QStringLiteral("二级层位")) || name.contains(QStringLiteral("地震小层"))) {
         item.color = QColor(QStringLiteral("#B3E5FC"));
         out.seismicSubIntervals.append(item);
       } else if (name.contains(QStringLiteral("地震层位"))) {

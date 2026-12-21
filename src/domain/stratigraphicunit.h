@@ -24,10 +24,21 @@ struct UnitSelection
   // 仅作历史图层键桥接（constraints.<top>）；身份仍是 intervalId。
   QString topBoundary;
   QString bottomBoundary;
+  // 可选：一级层段内的二级实测地震层段（来自 horizon_charisma 等 TWT 有序界面对）。
+  // 两者同时为空 = 一级整段；两者同时非空 = 该一级层段内的二级层段。
+  // 严禁借用已退役的 subIntervalId / subIndex 字段。
+  QString secondaryTop;
+  QString secondaryBottom;
 
+  bool isSecondaryInterval() const
+  {
+    return !secondaryTop.isEmpty() && !secondaryBottom.isEmpty();
+  }
   bool isValid() const
   {
     if ( schemeId.isEmpty() || intervalId.isEmpty() )
+      return false;
+    if ( secondaryTop.isEmpty() != secondaryBottom.isEmpty() )
       return false;
     return aggregate && subIntervalId.isEmpty() && subIndex == 0;
   }
@@ -35,7 +46,8 @@ struct UnitSelection
   {
     return schemeId == o.schemeId && revision == o.revision && intervalId == o.intervalId &&
            subIntervalId == o.subIntervalId && aggregate == o.aggregate &&
-           subIndex == o.subIndex;
+           subIndex == o.subIndex && secondaryTop == o.secondaryTop &&
+           secondaryBottom == o.secondaryBottom;
   }
 };
 

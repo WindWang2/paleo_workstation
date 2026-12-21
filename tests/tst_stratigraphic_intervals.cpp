@@ -94,6 +94,23 @@ private slots:
     QCOMPARE( fromMap( m ), unit );
     QCOMPARE( analysisLayerKey( unit ), layerToken( unit ) );
     QCOMPARE( analysisLayerKey( {}, QStringLiteral( "T70" ) ), QStringLiteral( "T70" ) );
+
+    // 二级层段选择：保持 L1 键不变，二级层段拥有独立 token/cacheKey 并拒收半填边界
+    UnitSelection sec = unit;
+    sec.secondaryTop = QStringLiteral( "T70" );
+    QVERIFY( !sec.isValid() );
+    sec.secondaryBottom = QStringLiteral( "(70-72)1_charisma" );
+    QVERIFY( sec.isValid() );
+    QVERIFY( sec.isSecondaryInterval() );
+    QVERIFY( !( sec == unit ) );
+    QVERIFY( layerToken( sec ) != layerToken( unit ) );
+    QVERIFY( layerToken( sec ).startsWith( layerToken( unit ) + QStringLiteral( "-s2-" ) ) );
+    QVERIFY( cacheKey( sec, "fp", "sha" ) != cacheKey( unit, "fp", "sha" ) );
+    const QVariantMap secMap = toMap( sec );
+    QCOMPARE( fromMap( secMap ), sec );
+    QVariantMap badMap = secMap;
+    badMap.insert( QStringLiteral( "secondaryTop" ), 42 );
+    QVERIFY( !fromMap( badMap ).isValid() );
   }
 
   void retiredResultIdentityUsesStoredAnalysisProvenance()

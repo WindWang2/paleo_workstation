@@ -170,7 +170,9 @@ static WellFaciesInput prepareGroupInput(const ComprehensiveWellData &data,
   if (data.lithologyIntervals.isEmpty())
     return fail(tr("缺少岩性井道"));
   const auto isSeismicTrack = [](const FormationInterval &f) {
-    return f.unitType == QStringLiteral("地震小层") || f.unitType == QStringLiteral("地震层位");
+    return f.unitType == QStringLiteral("二级层位") ||
+           f.unitType == QStringLiteral("地震小层") ||
+           f.unitType == QStringLiteral("地震层位");
   };
   QVector<FormationInterval> segments;
   for (const auto &f : data.formationIntervals)

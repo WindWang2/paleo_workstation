@@ -264,18 +264,83 @@ bool DataListPanel::appendAreaModelWellSeismic(QVector<NavNodeSpec> &tops) const
     seismicRoot.children.append(item);
   }
   NavNodeSpec horizonRoot;
+  const auto groupedHorizons = paleo::inventory::groupHorizonsByLevel(horizons);
   horizonRoot.text0 = tr("层位 (%1)").arg(int(horizons.size()));
-  horizonRoot.text1 = tr("数据基座中的解释层位");
+  horizonRoot.text1 = tr("一级 %1 / 二级 %2")
+                          .arg(int(groupedHorizons.primary.size()))
+                          .arg(int(horizons.size() - groupedHorizons.primary.size()));
   horizonRoot.type = QStringLiteral("category");
   horizonRoot.icon = QStringLiteral("mActionOpenTable.svg");
-  for (const auto &entry : horizons) {
+
+  NavNodeSpec primaryGroup;
+  primaryGroup.text0 = tr("一级层位 (%1)").arg(int(groupedHorizons.primary.size()));
+  primaryGroup.text1 = tr("区域主层序界面");
+  primaryGroup.type = QStringLiteral("category");
+  primaryGroup.sub = QStringLiteral("horizons_primary");
+  primaryGroup.icon = QStringLiteral("mActionOpenTable.svg");
+  primaryGroup.expanded = !groupedHorizons.primary.isEmpty();
+  for (const auto &entry : groupedHorizons.primary) {
     NavNodeSpec item;
     item.text0 = entry.name;
     item.text1 = tr("%1 点").arg(entry.pointCount);
     item.id = entry.asset;
     item.type = QStringLiteral("horizon");
     item.icon = QStringLiteral("mActionOpenTable.svg");
-    horizonRoot.children.append(item);
+    primaryGroup.children.append(item);
+  }
+  if (!primaryGroup.children.isEmpty())
+    horizonRoot.children.append(primaryGroup);
+
+  const int secondaryTotal = int(horizons.size() - groupedHorizons.primary.size());
+  if (secondaryTotal > 0) {
+    NavNodeSpec secondaryRoot;
+    secondaryRoot.text0 = tr("二级层位 (%1)").arg(secondaryTotal);
+    secondaryRoot.text1 = tr("按一级层段分组（如 horizon_charisma）");
+    secondaryRoot.type = QStringLiteral("category");
+    secondaryRoot.sub = QStringLiteral("horizons_secondary");
+    secondaryRoot.icon = QStringLiteral("mActionFolder.svg");
+    secondaryRoot.expanded = false;
+    const auto makeSecondaryLeaf = [](const paleo::inventory::Horizon &entry) {
+      NavNodeSpec item;
+      item.text0 = entry.displayName();
+      item.text1 = entry.twtOrder >= 0
+                       ? tr("序 %1 · #%2 · %3 点").arg(entry.twtOrder + 1).arg(entry.sourceIndex).arg(entry.pointCount)
+                       : (entry.sourceIndex > 0
+                              ? tr("#%1 · %2 点").arg(entry.sourceIndex).arg(entry.pointCount)
+                              : tr("%1 点").arg(entry.pointCount));
+      item.tooltip0 = tr("%1\n所属层段：%2\n来源尾号：%3\n点数：%4")
+                          .arg(entry.name,
+                               entry.parentInterval.isEmpty() ? tr("未匹配") : entry.parentInterval)
+                          .arg(entry.sourceIndex)
+                          .arg(entry.pointCount);
+      item.id = entry.asset;
+      item.type = QStringLiteral("horizon");
+      item.icon = QStringLiteral("mIconLineLayer.svg");
+      return item;
+    };
+    for (const auto &group : groupedHorizons.secondaryGroups) {
+      NavNodeSpec grpNode;
+      grpNode.text0 = tr("%1 (%2)").arg(group.parentInterval).arg(int(group.horizons.size()));
+      grpNode.text1 = tr("二级解释层位");
+      grpNode.type = QStringLiteral("category");
+      grpNode.sub = QStringLiteral("horizons_secondary:") + group.parentInterval;
+      grpNode.icon = QStringLiteral("mActionFolder.svg");
+      for (const auto &entry : group.horizons)
+        grpNode.children.append(makeSecondaryLeaf(entry));
+      secondaryRoot.children.append(grpNode);
+    }
+    if (!groupedHorizons.unresolvedSecondary.isEmpty()) {
+      NavNodeSpec unk;
+      unk.text0 = tr("未匹配父层段 (%1)").arg(int(groupedHorizons.unresolvedSecondary.size()));
+      unk.text1 = tr("需核对一级界面命名");
+      unk.type = QStringLiteral("category");
+      unk.sub = QStringLiteral("horizons_secondary_unresolved");
+      unk.icon = QStringLiteral("mActionFolder.svg");
+      for (const auto &entry : groupedHorizons.unresolvedSecondary)
+        unk.children.append(makeSecondaryLeaf(entry));
+      secondaryRoot.children.append(unk);
+    }
+    horizonRoot.children.append(secondaryRoot);
   }
   seismicRoot.children.append(horizonRoot);
   appendSeismicSectionsNavBranch(seismicRoot);

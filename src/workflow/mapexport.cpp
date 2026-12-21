@@ -24,11 +24,11 @@ using paleo::workflow_detail::setError;
 
 } // namespace
 
-QgsPrintLayout *buildHorizonMapLayout( QgisLayerService *layers, QgisProjectService *projectSvc,
-                                       const QString &horizon, QString *error,
-                                       QStringList *warnings )
+QObject *buildHorizonMapLayout( QgisLayerService *layers, QgisProjectService *projectSvc,
+                                const QString &horizon, QString *error,
+                                QStringList *warnings )
 {
-  return PaleoLayoutExport::buildHorizonMapLayout( layers, projectSvc, horizon, error, warnings );
+  return PaleoLayoutExport::buildHorizonMapLayoutObj( layers, projectSvc, horizon, error, warnings );
 }
 
 QString exportHorizonMapPdf( QgisLayerService *layers, QgisProjectService *projectSvc,
@@ -43,17 +43,17 @@ QString exportHorizonMapPdf( QgisLayerService *layers, QgisProjectService *proje
     return fail( QObject::tr( "导出路径为空" ) );
 
   QStringList warnings;
-  QgsPrintLayout *layout = buildHorizonMapLayout( layers, projectSvc, horizon, error, &warnings );
+  QObject *layout = buildHorizonMapLayout( layers, projectSvc, horizon, error, &warnings );
   if ( !layout )
     return QString();
   // 图上缺层（如相面层实例化失败）不阻断导出，但必须可见——与 startMapLayoutExport
   // 的快照缺源警告同一入账口径（#77）。
   paleo::workflow_detail::reportSnapshotWarnings( warnings );
 
-  const auto outcome = PaleoLayoutExport::exportLayout(
+  const auto outcome = PaleoLayoutExport::exportLayoutObj(
       layout, outPath, PaleoLayoutExport::Format::Pdf, 300.0,
       PaleoLayoutExport::PageRange() );
-  PaleoLayoutExport::deleteLayout( layout );
+  PaleoLayoutExport::deleteLayoutObj( layout );
   if ( !outcome.ok )
     return fail( outcome.error );
   return outcome.files.value( 0 );
@@ -446,7 +446,7 @@ PaleoTask *startMapProductExport(MapProducer produce, PaleoTaskService *tasks,
 }
 } // namespace
 
-PaleoTask *startMapLayoutExport(QgsLayout *layout, PaleoTaskService *tasks,
+PaleoTask *startMapLayoutExport(QObject *layout, PaleoTaskService *tasks,
                                 DataCatalog *catalog, const QString &directory,
                                 const QString &pdfPath, QObject *receiver,
                                 MapProductExportDone done, QString *error) {
@@ -455,7 +455,7 @@ PaleoTask *startMapLayoutExport(QgsLayout *layout, PaleoTaskService *tasks,
     return nullptr;
   }
   PaleoLayoutExport::LayoutSnapshot snapshot;
-  if (!PaleoLayoutExport::captureLayout(layout, snapshot, error))
+  if (!PaleoLayoutExport::captureLayoutObj(layout, snapshot, error))
     return nullptr;
   return startMapProductExport(
       [snapshot](const QString &path, QString *error) {

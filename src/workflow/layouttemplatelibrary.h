@@ -6,7 +6,7 @@
 #include "../metadata/layouttemplatestore.h"
 
 class DataCatalog;
-class QgsLayout;
+class QObject;
 
 // workflow/layouttemplatelibrary — 版式模板库编排（方向 25 M1b）。
 //
@@ -42,14 +42,14 @@ class Library
     Library( DataCatalog *catalog, LayoutTemplateStore *store, const QString &projectDir );
 
     //! 另存为新模板（库内名字唯一）。
-    SaveOutcome saveAs( QgsLayout *layout, const QString &name, const QString &kind,
+    SaveOutcome saveAs( QObject *layout, const QString &name, const QString &kind,
                         const QString &pageSize, bool landscape );
 
     //! 重存既有模板（同资产新版本）。
-    SaveOutcome save( QgsLayout *layout, const QString &templateId );
+    SaveOutcome save( QObject *layout, const QString &templateId );
 
     //! 套用模板到版面（清现有内容项，页面/绑定按模板恢复）。
-    bool apply( QgsLayout *layout, const LayoutTemplateInfo &tpl, QString *error = nullptr );
+    bool apply( QObject *layout, const LayoutTemplateInfo &tpl, QString *error = nullptr );
 
     //! 模板当前内容的受管文件路径（空 = 解析失败）。
     QString contentPath( const LayoutTemplateInfo &tpl ) const;
@@ -60,7 +60,7 @@ class Library
     bool remove( const QString &templateId, QString *error = nullptr );
 
   private:
-    SaveOutcome registerContent( QgsLayout *layout, const QString &assetId, const QString &versionHint );
+    SaveOutcome registerContent( QObject *layout, const QString &assetId, const QString &versionHint );
 
     DataCatalog *m_catalog = nullptr;
     LayoutTemplateStore *m_store = nullptr;

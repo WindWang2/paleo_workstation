@@ -13,7 +13,12 @@
 // Windows：execinfo 不存在（__has_include 探测）；sigaction 换 CRT signal()
 // 最佳努力（OS 级访问违抗不一定走 CRT 处理器），落盘核心同一套 fd 代码。
 
-#include <qgsconfig.h> // _QGIS_VERSION
+#if __has_include("paleo_runtime_qgis_ver.h")
+#include "paleo_runtime_qgis_ver.h"
+#endif
+#ifndef PALEO_QGIS_VERSION_STR
+#define PALEO_QGIS_VERSION_STR "unknown"
+#endif
 
 #include "metadata/processprobe.h" // paleo::proc::probeProcess（旗标属主存活探测）
 
@@ -378,7 +383,7 @@ void renderHeader()
                            "project: %4\n"
                            "pid: %5\n")
                            .arg(QLatin1String(__DATE__), QLatin1String(qVersion()),
-                                QLatin1String(_QGIS_VERSION),
+                                QLatin1String(PALEO_QGIS_VERSION_STR),
                                 s_project.isEmpty() ? QStringLiteral("(none)") : s_project)
                            .arg(currentPid());
   const QByteArray utf8 = head.toUtf8();

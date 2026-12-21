@@ -47,6 +47,14 @@ void deleteLayout(QgsPrintLayout *layout) {
   delete layout;
 }
 
+bool captureLayoutObj(QObject *layout, LayoutSnapshot &out, QString *error) {
+  return captureLayout(qobject_cast<QgsLayout *>(layout), out, error);
+}
+
+void deleteLayoutObj(QObject *layout) {
+  delete qobject_cast<QgsLayout *>(layout);
+}
+
 std::unique_ptr<LayoutHandle> rebuildLayout(QgsProject *project, const QDomDocument &xml,
                                             QString *error) {
   if (!project) {
@@ -112,6 +120,21 @@ bool loadLayoutTemplate(QgsLayout *layout, const QDomDocument &doc, bool clearEx
     return false;
   }
   return true;
+}
+
+bool saveLayoutTemplateObj(QObject *layout, const QString &path, QString *error) {
+  return saveLayoutTemplate(qobject_cast<QgsLayout *>(layout), path, error);
+}
+
+bool loadLayoutTemplateObj(QObject *layout, const QDomDocument &doc, bool clearExisting,
+                           QString *error) {
+  return loadLayoutTemplate(qobject_cast<QgsLayout *>(layout), doc, clearExisting, error);
+}
+
+ExportOutcome exportLayoutObj(QObject *layout, const QString &outPath, Format format,
+                              double dpi, const PageRange &range,
+                              const ExportOptions &options) {
+  return exportLayout(qobject_cast<QgsLayout *>(layout), outPath, format, dpi, range, options);
 }
 
 } // namespace PaleoLayoutExport

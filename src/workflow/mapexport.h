@@ -6,13 +6,11 @@
 #include <functional>
 class QObject;
 class QImage;
-class QgsLayout;
 class PaleoTask;
 class PaleoTaskService;
 struct CatalogOp;
 
 class DataCatalog;
-class QgsPrintLayout;
 class QgisLayerService;
 class QgisProjectService;
 
@@ -39,9 +37,9 @@ QString exportHorizonMapPdf( QgisLayerService *layers, QgisProjectService *proje
 // delete；失败 → nullptr + *error。
 // \a warnings（可空）：不阻断出图的降级项（如相面层实例化失败 → 图上缺相面），
 // 调用方需如实上报（reportSnapshotWarnings 同档，#77）。
-QgsPrintLayout *buildHorizonMapLayout( QgisLayerService *layers, QgisProjectService *projectSvc,
-                                       const QString &horizon, QString *error = nullptr,
-                                       QStringList *warnings = nullptr );
+QObject *buildHorizonMapLayout( QgisLayerService *layers, QgisProjectService *projectSvc,
+                                const QString &horizon, QString *error = nullptr,
+                                QStringList *warnings = nullptr );
 
 // 阶段E — 导出产物登记：把已写出的 PDF 复制进 catalog 受管 OUTPUT 区
 // （artifacts/output/<asset_id>/<version_id>/<filename>，落盘只读），登记
@@ -82,7 +80,7 @@ struct MapProductExportOutcome {
 };
 using MapProductExportDone =
     std::function<void(const MapProductExportOutcome &)>;
-PaleoTask *startMapLayoutExport(QgsLayout *layout, PaleoTaskService *tasks,
+PaleoTask *startMapLayoutExport(QObject *layout, PaleoTaskService *tasks,
                                 DataCatalog *catalog, const QString &directory,
                                 const QString &pdfPath, QObject *receiver,
                                 MapProductExportDone done,

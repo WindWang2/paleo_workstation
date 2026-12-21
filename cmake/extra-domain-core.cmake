@@ -553,6 +553,17 @@ target_sources(paleo_services_runtime_obj PRIVATE
   src/services/startuptrace.cpp
   src/services/synctaskexecutor.cpp
 )
+set(_paleo_qgis_ver "unknown")
+if(EXISTS "${QGIS_INCLUDE_DIR}/qgsconfig.h")
+  file(READ "${QGIS_INCLUDE_DIR}/qgsconfig.h" _paleo_qgis_cfg)
+  if(_paleo_qgis_cfg MATCHES "#define[ \t]+_QGIS_VERSION[ \t]+\"([^\"]+)\"")
+    set(_paleo_qgis_ver "${CMAKE_MATCH_1}")
+  endif()
+endif()
+file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/generated")
+file(WRITE "${CMAKE_BINARY_DIR}/generated/paleo_runtime_qgis_ver.h"
+  "#pragma once\n#define PALEO_QGIS_VERSION_STR \"${_paleo_qgis_ver}\"\n")
+target_include_directories(paleo_services_runtime_obj PRIVATE "${CMAKE_BINARY_DIR}/generated")
 target_sources(paleo_services_runtime_obj PRIVATE
   src/services/crashreport.h
   src/services/toolavailability.h

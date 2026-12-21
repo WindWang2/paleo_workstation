@@ -121,13 +121,8 @@ src/ui/typedconstraintdrawcontroller.h
 src/ui/wellsection/fencewidget.cpp
 src/workflow/horizonbatchexport.cpp
 src/workflow/horizonbatchexport.h
-src/workflow/layouttemplatelibrary.cpp
-src/workflow/layouttemplatelibrary.h
 src/workflow/mapbookqueue.cpp
 src/workflow/mapbookqueue.h
-src/workflow/mapexport.cpp
-src/workflow/mapexport.h
-src/workflow/workflows.h
 src/algorithms/constraintbarriers.cpp
 src/algorithms/constraintbarriers.h
 src/algorithms/distancetransform.cpp
@@ -150,6 +145,5 @@ src/linkage/seismicmaplink.cpp
 src/linkage/seismicmaplink.h
 src/linkage/wellmaplink.cpp
 src/linkage/wellmaplink.h
-src/services/crashreport.cpp
 src/ui/paleomainwindow_ribbon.cpp
 src/ui/paleomainwindow_seismic.cpp

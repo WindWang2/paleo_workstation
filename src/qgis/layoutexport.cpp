@@ -762,6 +762,13 @@ QgsPrintLayout *buildHorizonMapLayout( QgisLayerService *layers, QgisProjectServ
   return layout;
 }
 
+QObject *buildHorizonMapLayoutObj( QgisLayerService *layers, QgisProjectService *projectSvc,
+                                   const QString &horizon, QString *error,
+                                   QStringList *warnings )
+{
+  return buildHorizonMapLayout( layers, projectSvc, horizon, error, warnings );
+}
+
 LayoutHandle::LayoutHandle(std::unique_ptr<QgsPrintLayout> layout) : m_layout(std::move(layout)) {}
 LayoutHandle::~LayoutHandle() = default;
 

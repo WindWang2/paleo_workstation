@@ -94,6 +94,7 @@ struct LayoutSnapshot {
 };
 bool captureLayout(QgsPrintLayout *layout, LayoutSnapshot &out, QString *error = nullptr);
 bool captureLayout(QgsLayout *layout, LayoutSnapshot &out, QString *error = nullptr);
+bool captureLayoutObj(QObject *layout, LayoutSnapshot &out, QString *error = nullptr);
 // 在已重建的私有工程上按 XML 还原版面（readXml 失败 → nullptr + *error）。
 // 版面所有权装进 LayoutHandle：功能层只见句柄，QgsPrintLayout 的析构留在
 // 封装层（同 ProjectHandle 口径，否则不完整类型销毁即 C2338）。
@@ -101,6 +102,7 @@ std::unique_ptr<LayoutHandle> rebuildLayout(QgsProject *project, const QDomDocum
                                             QString *error = nullptr);
 // 销毁由封装层返回的 QgsPrintLayout*，避免调用方依赖完整 QGIS 头文件。
 void deleteLayout(QgsPrintLayout *layout);
+void deleteLayoutObj(QObject *layout);
 // rebuildProject 的句柄化入口（#531）：error/warnings 口径与 rebuildProject
 // 一致，只是把 QgsProject 所有权装进 ProjectHandle 交给功能层。
 std::unique_ptr<ProjectHandle> rebuildProjectHandle(const ProjectSnapshot &snapshot,
@@ -112,8 +114,11 @@ bool validateLayoutLayers(QgsPrintLayout *layout, const QStringList &requiredLay
 // 版面模板落盘/套用（QgsReadWriteContext 由封装层管）。
 bool saveLayoutTemplate(QgsPrintLayout *layout, const QString &path, QString *error = nullptr);
 bool saveLayoutTemplate(QgsLayout *layout, const QString &path, QString *error = nullptr);
+bool saveLayoutTemplateObj(QObject *layout, const QString &path, QString *error = nullptr);
 bool loadLayoutTemplate(QgsLayout *layout, const QDomDocument &doc, bool clearExisting = true,
                         QString *error = nullptr);
+bool loadLayoutTemplateObj(QObject *layout, const QDomDocument &doc, bool clearExisting = true,
+                           QString *error = nullptr);
 // QGIS 运行库版本串（metadata.json 的 qgis_version 字段来源；功能层不再
 // 直接 include <qgis.h> 取 Qgis::version()）。
 QString qgisVersion();
@@ -169,12 +174,18 @@ ExportOutcome exportLayout( QgsLayout *layout, const QString &outPath, Format fo
 ExportOutcome exportLayout( QgsPrintLayout *layout, const QString &outPath, Format format,
                             double dpi, const PageRange &range,
                             const ExportOptions &options = {} );
+ExportOutcome exportLayoutObj( QObject *layout, const QString &outPath, Format format,
+                               double dpi, const PageRange &range,
+                               const ExportOptions &options = {} );
 // Builds the thickness map print layout on project (A4 landscape with map, title, legend, scalebar, north arrow, CRS caption).
 // \a warnings（可空）：不阻断出图的降级项（如相面层声明在案却实例化失败——
 // 图上会少相面，必须让用户看见，而不是静默跳过，#77）。
 QgsPrintLayout *buildHorizonMapLayout( QgisLayerService *layers, QgisProjectService *projectSvc,
                                        const QString &horizon, QString *error = nullptr,
                                        QStringList *warnings = nullptr );
+QObject *buildHorizonMapLayoutObj( QgisLayerService *layers, QgisProjectService *projectSvc,
+                                   const QString &horizon, QString *error = nullptr,
+                                   QStringList *warnings = nullptr );
 
 // ---- 版面预览小部件（#531 薄壳的工厂面）----
 // PaleoLayoutPreview（layoutpreview.h）是 QgsLayoutView 的 QWidget 薄壳，其

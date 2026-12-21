@@ -25,7 +25,6 @@
 
 class QgisProcessingService;
 class QgisLayerService;
-class QgsVectorLayer;
 class QgisEditingService;
 class SelectionContext;
 class PaleoOnnxService;

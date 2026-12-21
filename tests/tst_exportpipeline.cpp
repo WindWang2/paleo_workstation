@@ -364,7 +364,7 @@ private slots:
     auto layout = PaleoGeologicalMapLayout::buildHandle(&project, {layer}, QgsRectangle(0, 0, 1000, 1000), settings);
     auto *page = new QgsLayoutItemPage(layout->layout()); page->setPageSize("A4"); layout->layout()->pageCollection()->addPage(page);
     PaleoHorizonBatchExport::Request request; request.layout = layout->layout(); request.catalog = &cat; request.projectDir = tmp.path();
-    request.horizonLayers.insert("C6", {layer}); request.dpi = 72; request.outputDirectory = tmp.filePath("batch");
+    request.horizonLayers.insert("C6", QList<QObject *>{layer}); request.dpi = 72; request.outputDirectory = tmp.filePath("batch");
     bool called = false; PaleoHorizonBatchExport::Result result;
     QVERIFY(PaleoHorizonBatchExport::startAsync(request, &tasks, [&](const auto &r, bool) { result = r; called = true; }));
     QTRY_VERIFY_WITH_TIMEOUT(called, 30000);

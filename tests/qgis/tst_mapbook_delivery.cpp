@@ -114,7 +114,7 @@ class TestMapBookDelivery : public QObject
       request.outputDir = dir.path();
       request.tiles = grid( 1, 1 );
       request.dpi = 96.0;
-      request.layers = { valid, missing };
+      request.layers = QList<QObject *>{ valid, missing };
       QVERIFY( exporter.start( request ) );
       QTRY_COMPARE_WITH_TIMEOUT( finished.count(), 1, 60000 );
 
@@ -371,7 +371,7 @@ class TestMapBookDelivery : public QObject
       request.outputDir = dir.path();
       request.tiles = grid( 2, 1 );
       request.dpi = 96.0;
-      request.layers = { &managedLayer, &plainLayer };
+      request.layers = QList<QObject *>{ &managedLayer, &plainLayer };
       request.horizon = QStringLiteral( "T70" );
       request.catalog = &catalog;      // 受管身份 + sha 解析需要 catalog 事实
       request.projectDir = dir.path();

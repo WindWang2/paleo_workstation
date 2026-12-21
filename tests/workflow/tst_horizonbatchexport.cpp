@@ -97,7 +97,7 @@ class TestHorizonBatchExport : public QObject
       std::unique_ptr<QgsPrintLayout> layout( makeFigureLayout() );
 
       // 三个层位组（各带图层）。
-      QMap<QString, QList<QgsMapLayer *>> groups;
+      QMap<QString, QList<QObject *>> groups;
       QList<QgsMapLayer *> keepAlive; // 内存层生命周期：批处理期间必须存活
       for ( const QString &h : { QStringLiteral( "SB1" ), QStringLiteral( "SB2" ),
                                  QStringLiteral( "SB3" ) } )
@@ -177,7 +177,7 @@ class TestHorizonBatchExport : public QObject
 
       std::unique_ptr<QgsPrintLayout> layout( makeFigureLayout() );
 
-      QMap<QString, QList<QgsMapLayer *>> groups;
+      QMap<QString, QList<QObject *>> groups;
       QList<QgsMapLayer *> keepAlive;
       for ( const QString &h : { QStringLiteral( "SB1" ), QStringLiteral( "SB2" ) } )
       {
@@ -257,7 +257,7 @@ class TestHorizonBatchExport : public QObject
 
       // 无版面：整体失败，逐层位入账。
       {
-        QMap<QString, QList<QgsMapLayer *>> groups;
+        QMap<QString, QList<QObject *>> groups;
         groups.insert( QStringLiteral( "SB1" ), {} );
         PaleoHorizonBatchExport::Request request;
         request.layout = nullptr;
@@ -274,8 +274,8 @@ class TestHorizonBatchExport : public QObject
       {
         std::unique_ptr<QgsPrintLayout> layout( makeFigureLayout() );
         auto *layer = makeLayer( QStringLiteral( "only" ) );
-        QMap<QString, QList<QgsMapLayer *>> groups;
-        groups.insert( QStringLiteral( "SB1" ), QList<QgsMapLayer *>() ); // 空
+        QMap<QString, QList<QObject *>> groups;
+        groups.insert( QStringLiteral( "SB1" ), QList<QObject *>() ); // 空
         groups.insert( QStringLiteral( "SB2" ), { layer } );
         PaleoHorizonBatchExport::Request request;
         request.layout = layout.get();
@@ -370,7 +370,7 @@ class TestHorizonBatchExport : public QObject
       QVERIFY2( catalog.open( projectDir.path() ), qPrintable( catalog.openError() ) );
 
       std::unique_ptr<QgsPrintLayout> layout( makeFigureLayout() );
-      QMap<QString, QList<QgsMapLayer *>> groups;
+      QMap<QString, QList<QObject *>> groups;
       QList<QgsMapLayer *> keepAlive;
       for ( const QString &h : { QStringLiteral( "K1/q" ), QStringLiteral( "K1 q" ) } )
       {
@@ -463,7 +463,7 @@ class TestHorizonBatchExport : public QObject
       QVERIFY2( catalog.open( projectDir.path() ), qPrintable( catalog.openError() ) );
 
       std::unique_ptr<QgsPrintLayout> layout( makeFigureLayout() );
-      QMap<QString, QList<QgsMapLayer *>> groups;
+      QMap<QString, QList<QObject *>> groups;
       QList<QgsMapLayer *> keepAlive;
       auto *good = makeLayer( QStringLiteral( "good" ) );
       keepAlive.append( good );

@@ -10,8 +10,7 @@
 #include "../qgis/layoutexport.h"
 
 class DataCatalog;
-class QgsMapLayer;
-class QgsPrintLayout;
+class QObject;
 class QgisLayerService;
 class PaleoTask;
 class PaleoTaskService;
@@ -33,9 +32,9 @@ using Format = PaleoLayoutExport::Format;
 
 struct Request
 {
-  QgsPrintLayout *layout = nullptr;  //!< 版面骨架（地图项 + 标题标签 id="title"）
+  QObject *layout = nullptr;         //!< 版面骨架（地图项 + 标题标签 id="title"）
   QString projectName;               //!< 文件名/标题用工程名（空 = "project"）
-  QMap<QString, QList<QgsMapLayer *>> horizonLayers; //!< 层位 → 图层集（快照源）
+  QMap<QString, QList<QObject *>> horizonLayers; //!< 层位 → 图层集（快照源）
   DataCatalog *catalog = nullptr;    //!< 必填：成品只落 catalog 受管区（不产游离文件）
   QString projectDir;                //!< catalog 受管区根（必填）
   double dpi = 300.0;
@@ -68,8 +67,8 @@ struct Result
 //! 从图层清单解析层位 → 实例化图层集（horizon 非空的声明分组实例化）。
 //! 返回层位名单（按声明序）；layers 为空时回空 map。实例化失败的声明跳过
 //! （该层位图层集可能因此为空——run 会如实入账为失败）。
-QMap<QString, QList<QgsMapLayer *>> resolveHorizonLayers( QgisLayerService *layers,
-                                                          QStringList *horizonsOut = nullptr );
+QMap<QString, QList<QObject *>> resolveHorizonLayers( QgisLayerService *layers,
+                                                       QStringList *horizonsOut = nullptr );
 
 //! 同步核心：逐层位导出 + 登记。layout/catalog 缺失 → 整体失败（total=0）。
 Result run( const Request &request );

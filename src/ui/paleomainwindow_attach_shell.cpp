@@ -609,7 +609,7 @@ void PaleoMainWindow::attachMapBookSurface()
   m_mapBookDock->hide();
   m_mapBookCtl = new PaleoMapBookController(m_mapBookPanel, m_taskSvc, this);
   m_mapBookCtl->setObjectName(QStringLiteral("mapBookController"));
-  m_mapBookCtl->setProjectProvider([this]() -> QgsProject * {
+  m_mapBookCtl->setProjectProvider([this]() -> QObject * {
     return m_projectSvc && !m_projectSvc->projectPath().isEmpty() ? m_projectSvc->project() : nullptr;
   });
   m_mapBookCtl->setProjectDirProvider([this]() {
@@ -617,8 +617,12 @@ void PaleoMainWindow::attachMapBookSurface()
                ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
   });
   m_mapBookCtl->setLayersProvider([this]() {
-    return m_canvasCtl && m_canvasCtl->canvas() ? m_canvasCtl->canvas()->layers()
-                                                : QList<QgsMapLayer *>();
+    QList<QObject *> out;
+    if (m_canvasCtl && m_canvasCtl->canvas()) {
+      for (QgsMapLayer *layer : m_canvasCtl->canvas()->layers())
+        out.append(layer);
+    }
+    return out;
   });
   m_mapBookCtl->setCrsTextProvider([this]() {
     return m_canvasCtl && m_canvasCtl->canvas()

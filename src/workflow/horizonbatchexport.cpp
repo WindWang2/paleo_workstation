@@ -115,10 +115,10 @@ namespace
 namespace PaleoHorizonBatchExport
 {
 
-QMap<QString, QList<QgsMapLayer *>> resolveHorizonLayers( QgisLayerService *layers,
-                                                          QStringList *horizonsOut )
+QMap<QString, QList<QObject *>> resolveHorizonLayers( QgisLayerService *layers,
+                                                       QStringList *horizonsOut )
 {
-  QMap<QString, QList<QgsMapLayer *>> out;
+  QMap<QString, QList<QObject *>> out;
   if ( horizonsOut )
     horizonsOut->clear();
   if ( !layers )
@@ -133,7 +133,7 @@ QMap<QString, QList<QgsMapLayer *>> resolveHorizonLayers( QgisLayerService *laye
   {
     if ( d.horizon.isEmpty() )
       continue; // 与层位无关的图层不进批量出图
-    auto *layer = layers->instantiate( d.layerId );
+    QObject *layer = PaleoHorizonLayoutBatch::instantiateLayerObj( layers, d.layerId );
     if ( !layer )
       continue; // 实例化失败如实少一层；整层位空集由 run 入账
     out[d.horizon].append( layer );
@@ -189,7 +189,7 @@ struct Batch
     horizons = request.horizonLayers.keys();
     catalog = request.catalog;
     for ( auto it = request.horizonLayers.cbegin(); it != request.horizonLayers.cend(); ++it )
-      guarded[it.key()] = PaleoHorizonLayoutBatch::guardLayers( it.value() );
+      guarded[it.key()] = PaleoHorizonLayoutBatch::guardLayersObj( it.value() );
     if ( !request.layout )
     {
       failRemaining( QObject::tr( "未提供版面" ) );
@@ -202,7 +202,7 @@ struct Batch
     }
     if ( horizons.isEmpty() )
       return true; // total=0：没有层位组，不是错误
-    layoutState = PaleoHorizonLayoutBatch::captureState( request.layout );
+    layoutState = PaleoHorizonLayoutBatch::captureStateObj( request.layout );
     const auto naming = batchNaming( request );
     project = naming.project;
     date = naming.date;
@@ -267,8 +267,8 @@ struct Batch
     const QString tmpPath = scratch && scratch->isValid()
                                 ? scratch->filePath( baseName + QLatin1Char( '.' ) + ext )
                                 : QDir::temp().filePath( baseName + QLatin1Char( '.' ) + ext );
-    const auto exported = PaleoLayoutExport::exportLayout( request.layout, tmpPath, request.format,
-                                                           request.dpi, PaleoLayoutExport::PageRange() );
+    const auto exported = PaleoLayoutExport::exportLayoutObj( request.layout, tmpPath, request.format,
+                                                              request.dpi, PaleoLayoutExport::PageRange() );
     if ( !exported.ok )
     {
       fail( horizon, exported.error );
@@ -324,7 +324,7 @@ PaleoTask *startAsync(const Request &request, PaleoTaskService *tasks,
     return reject(QObject::tr("任务中心不可用"));
   if (!request.layout || !request.catalog || request.projectDir.isEmpty())
     return reject(QObject::tr("未提供版面或工程数据目录"));
-  if (PaleoHorizonLayoutBatch::isLayoutBusy(request.layout, kBusy))
+  if (PaleoHorizonLayoutBatch::isLayoutBusyObj(request.layout, kBusy))
     return reject(
         QObject::tr("该版面已有批量出图在进行，请等待完成或在任务中心取消"));
   struct Job {
@@ -346,16 +346,16 @@ PaleoTask *startAsync(const Request &request, PaleoTaskService *tasks,
   job->request.layout = nullptr;
   job->request.catalog = nullptr;
   job->request.horizonLayers.clear();
-  job->ownerLayout = PaleoHorizonLayoutBatch::guardLayout(request.layout);
+  job->ownerLayout = PaleoHorizonLayoutBatch::guardLayoutObj(request.layout);
   job->ownerCatalog = request.catalog;
   for (auto it = request.horizonLayers.cbegin();
        it != request.horizonLayers.cend(); ++it)
-    job->layerIds[it.key()] = PaleoHorizonLayoutBatch::layerIds(it.value());
+    job->layerIds[it.key()] = PaleoHorizonLayoutBatch::layerIdsObj(it.value());
   if (!PaleoLayoutExport::captureProjectSnapshot(
-          PaleoHorizonLayoutBatch::layoutProject(request.layout),
+          PaleoHorizonLayoutBatch::layoutProjectObj(request.layout),
           job->project, &job->error))
     return reject(job->error);
-  PaleoHorizonLayoutBatch::serializeLayoutXml(request.layout, job->layout);
+  PaleoHorizonLayoutBatch::serializeLayoutXmlObj(request.layout, job->layout);
   // 崩溃残留的隐藏暂存根（.horizon-export-* / .paleo-batch-*）无清扫器（#540）：
   // 入口先扫一遍再建自己的暂存目录。
   paleo::exporting::sweepStaleStagingRoots(request.projectDir);
@@ -374,7 +374,7 @@ PaleoTask *startAsync(const Request &request, PaleoTaskService *tasks,
   }
   job->catalog = request.catalog->createStagingCopy(job->staging->path());
   job->result.total = job->layerIds.size();
-  PaleoHorizonLayoutBatch::setLayoutBusy(request.layout, kBusy, true);
+  PaleoHorizonLayoutBatch::setLayoutBusyObj(request.layout, kBusy, true);
   auto *task = tasks->start(
       QObject::tr("按层位批量出图 · %1 个层位").arg(job->layerIds.size()),
       [job](PaleoTask *task) -> QString {
@@ -391,13 +391,13 @@ PaleoTask *startAsync(const Request &request, PaleoTaskService *tasks,
           return job->error = QObject::tr("版面快照重建失败");
         Batch batch;
         batch.request = job->request;
-        batch.request.layout = layout->layout();
+        batch.request.layout = PaleoHorizonLayoutBatch::layoutHandleObj(layout.get());
         batch.request.catalog = job->catalog.get();
         batch.request.projectDir = job->staging->path();
         for (auto it = job->layerIds.cbegin(); it != job->layerIds.cend();
              ++it)
           batch.request.horizonLayers[it.key()] =
-              PaleoHorizonLayoutBatch::resolveProjectLayers(project->project(), it.value());
+              PaleoHorizonLayoutBatch::resolveProjectLayerObjs(project->project(), it.value());
         if (batch.begin()) {
           while (!batch.done()) {
             if (task->cancelRequested()) {

@@ -57,15 +57,15 @@ namespace
   // P5-W3：owner/调用线程上冻结输入说明（图层顺序 = Request.layers 顺序）。
   // managed 口径 = 图层带可用的 paleoVersionId 声明（记录的是图层声明身份）；
   // catalog 缺席或解析不到对应版本时 sha 如实留空，不伪造内容摘要。
-  FrozenInputs captureInputs( const QList<QgsMapLayer *> &layers, QgsProject *project,
+  FrozenInputs captureInputs( const QList<QObject *> &layers, QObject *project,
                               const DataCatalog *catalog )
   {
     FrozenInputs inputs;
-    inputs.projectCrs = PaleoMapBookRender::projectCrsAuthid( project );
+    inputs.projectCrs = PaleoMapBookRender::projectCrsAuthidObj( project );
     inputs.qgisRuntime = PaleoLayoutExport::qgisVersion();
-    for ( QgsMapLayer *layer : layers )
+    for ( QObject *layer : layers )
     {
-      const PaleoMapBookRender::LayerSummary summary = PaleoMapBookRender::summarizeLayer( layer );
+      const PaleoMapBookRender::LayerSummary summary = PaleoMapBookRender::summarizeLayerObj( layer );
       LayerInputRecord record;
       record.qgisId = summary.id;
       record.paleoId = summary.paleoId;
@@ -418,7 +418,7 @@ struct Exporter::AsyncRun {
   QString error;
 };
 
-Exporter::Exporter(PaleoTaskService *tasks, QgsProject *project,
+Exporter::Exporter(PaleoTaskService *tasks, QObject *project,
                    QObject *parent)
     : QObject(parent), m_tasks(tasks), m_project(project) {}
 Exporter::~Exporter() {
@@ -433,15 +433,15 @@ PaleoTask *Exporter::start(const Request &request) {
   job->request = request;
   for (auto *layer : request.layers)
     if (layer)
-      job->layerIds.append( PaleoMapBookRender::layerStableId( layer ) );
+      job->layerIds.append( PaleoMapBookRender::layerStableIdObj( layer ) );
   // P5-W3：输入冻结说明必须在 owner 线程、layers/catalog 被清空前捕获——
   // 受管身份/CRS/摘要都是「提交时刻」的事实，worker 重建的私有工程与
   // owner catalog 不再回读。
   job->request.inputs = captureInputs(request.layers, m_project, request.catalog);
   job->request.layers.clear();
   job->request.catalog = nullptr;
-  if (!PaleoLayoutExport::captureProjectSnapshot(m_project, job->snapshot,
-                                                 &job->error)) {
+  if (!PaleoMapBookRender::captureProjectSnapshotObj(m_project, job->snapshot,
+                                                     &job->error)) {
     // Isolation failure is an explicit failed job, never a synchronous
     // fallback.
   } else if (request.catalog && !request.projectDir.isEmpty()) {
@@ -488,13 +488,13 @@ PaleoTask *Exporter::start(const Request &request) {
         paleo::workflow_detail::reportSnapshotWarnings(snapshotWarnings);
         Request work = job->request;
         for (const auto &id : job->layerIds)
-          if (auto *layer = PaleoMapBookRender::projectLayerById(projectHandle->project(), id))
+          if (auto *layer = PaleoMapBookRender::projectLayerByIdObj(projectHandle->project(), id))
             work.layers.append(layer);
         if (job->catalog) {
           work.catalog = job->catalog.get();
           work.projectDir = job->staging->path();
         }
-        Exporter worker(nullptr, projectHandle->project());
+        Exporter worker(nullptr, PaleoMapBookRender::projectObj(projectHandle->project()));
         job->state.request = work;
         const bool ready = worker.prepareRun(job->state, task);
         job->state.result.warnings = snapshotWarnings;
@@ -743,7 +743,7 @@ bool Exporter::exportTileAt( RunState &state, int i, PaleoTask *task )
 
   // P5-W6：建版/渲染/销毁全在 qgis/mapbookrender facade 内完成——本层只
   // 描述任务、收 RenderOutcome 记账。
-  PaleoMapBookRender::TileJob job;
+  PaleoMapBookRender::TileJobObj job;
   job.title = title;
   job.footer = footer;
   job.xMin = tile.extent.xMin;
@@ -752,9 +752,9 @@ bool Exporter::exportTileAt( RunState &state, int i, PaleoTask *task )
   job.yMax = tile.extent.yMax;
   job.layers = request.layers;
   job.landscape = request.landscape;
-  const auto rendered = PaleoMapBookRender::renderTile( m_project, job,
-                                                         pagePath( request, tile ),
-                                                         state.qgisFormat, request.dpi );
+  const auto rendered = PaleoMapBookRender::renderTileObj( m_project, job,
+                                                            pagePath( request, tile ),
+                                                            state.qgisFormat, request.dpi );
   if ( !rendered.ok )
   {
     // stage 语义保留：建版失败 layout、渲染/校验失败 export（facade 已标注）。
@@ -826,9 +826,9 @@ void Exporter::finishRun( RunState &state, PaleoTask *task )
     job.title = QObject::tr( "%1 目录（%2 版）" ).arg( request.book ).arg( entries.size() );
     job.entries = entries;
     job.landscape = false; // 目录页默认竖版（IndexSpec 同口径）
-    const auto rendered = PaleoMapBookRender::renderIndex( m_project, job,
-                                                           indexPath( request ),
-                                                           state.qgisFormat, request.dpi );
+    const auto rendered = PaleoMapBookRender::renderIndexObj( m_project, job,
+                                                               indexPath( request ),
+                                                               state.qgisFormat, request.dpi );
     if ( rendered.ok )
     {
       result.indexPage = rendered.path;

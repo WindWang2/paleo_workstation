@@ -14,8 +14,6 @@ class DataCatalog;
 class PaleoMapBookPanel;
 class PaleoTask;
 class PaleoTaskService;
-class QgsMapLayer;
-class QgsProject;
 
 // ui/layout — PaleoMapBookController：地图册面板 ↔ 批量导出队列的接线（#148）。
 //
@@ -35,9 +33,9 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoMapBookController : public QObject
     PaleoMapBookController( PaleoMapBookPanel *panel, PaleoTaskService *tasks,
                             QObject *parent = nullptr );
 
-    void setProjectProvider( const std::function<QgsProject *()> &provider );
+    void setProjectProvider( const std::function<QObject *()> &provider );
     //! 每版地图项的图层（缺省口径：画布当前图层集）。
-    void setLayersProvider( const std::function<QList<QgsMapLayer *>()> &provider );
+    void setLayersProvider( const std::function<QList<QObject *>()> &provider );
     //! 产物登记：catalog 非空且 projectDir 非空时逐版登记。
     void setCatalog( DataCatalog *catalog );
     void setProjectDirProvider( const std::function<QString()> &provider );
@@ -69,8 +67,8 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoMapBookController : public QObject
     QPointer<PaleoMapBookPanel> m_panel;
     PaleoTaskService *m_tasks = nullptr;
     DataCatalog *m_catalog = nullptr; // AppContext 所有，生命周期长于主窗
-    std::function<QgsProject *()> m_projectProvider;
-    std::function<QList<QgsMapLayer *>()> m_layersProvider;
+    std::function<QObject *()> m_projectProvider;
+    std::function<QList<QObject *>()> m_layersProvider;
     std::function<QString()> m_projectDirProvider;
     std::function<QString()> m_crsProvider;
     std::function<QString()> m_horizonProvider;

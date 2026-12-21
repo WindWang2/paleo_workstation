@@ -7,6 +7,7 @@
 #include "layoutexport.h"   // PaleoLayoutExport::Format
 #include "mapbooklayout.h"  // PaleoMapBookLayout::RenderOutcome
 
+class QObject;
 class QgsMapLayer;
 class QgsProject;
 
@@ -51,18 +52,43 @@ struct IndexJob
 };
 
 // 建版面 → 渲染 → 逐文件校验 → 销毁，一步完成；版面对象不出封装层。
+struct TileJobObj
+{
+    QString title;
+    QString footer;
+    double xMin = 0.0;
+    double yMin = 0.0;
+    double xMax = 0.0;
+    double yMax = 0.0;
+    QList<QObject *> layers;
+    bool landscape = true;
+    bool legend = true;
+    bool scaleBar = true;
+    bool northArrow = true;
+    bool crsCaption = true;
+};
+
 PaleoMapBookLayout::RenderOutcome renderTile( QgsProject *project, const TileJob &job,
                                               const QString &outPath,
                                               PaleoLayoutExport::Format format, double dpi );
+PaleoMapBookLayout::RenderOutcome renderTileObj( QObject *project, const TileJobObj &job,
+                                                 const QString &outPath,
+                                                 PaleoLayoutExport::Format format, double dpi );
 PaleoMapBookLayout::RenderOutcome renderIndex( QgsProject *project, const IndexJob &job,
                                                const QString &outPath,
                                                PaleoLayoutExport::Format format, double dpi );
+PaleoMapBookLayout::RenderOutcome renderIndexObj( QObject *project, const IndexJob &job,
+                                                  const QString &outPath,
+                                                  PaleoLayoutExport::Format format, double dpi );
 
 // ---- 图层/工程句柄最小包装（workflow 去 qgs*.h include 后仍能取 id/找层）----
 
 QString layerStableId( const QgsMapLayer *layer );
+QString layerStableIdObj( const QObject *layer );
 
 QgsMapLayer *projectLayerById( QgsProject *project, const QString &id );
+QObject *projectLayerByIdObj( QgsProject *project, const QString &id );
+QObject *projectObj( QgsProject *project );
 
 // P5-W3：图层次序快照（纯值）——id/显示名/类型/CRS authid/受管身份属性/
 // 数据源 URI。无效 CRS 与缺失属性如实留空，不填默认值。
@@ -78,8 +104,13 @@ struct LayerSummary
     QString source;   //!< 数据源 URI
 };
 LayerSummary summarizeLayer( const QgsMapLayer *layer );
+LayerSummary summarizeLayerObj( const QObject *layer );
 
 // 工程有效 CRS 的 authid（空 = 无效/未知）。
 QString projectCrsAuthid( const QgsProject *project );
+QString projectCrsAuthidObj( const QObject *project );
+bool captureProjectSnapshotObj( const QObject *project,
+                                PaleoLayoutExport::ProjectSnapshot &out,
+                                QString *reason = nullptr );
 
 } // namespace PaleoMapBookRender

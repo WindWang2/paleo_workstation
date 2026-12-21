@@ -736,7 +736,7 @@ class TestMapBook : public QObject
       ctl.setProjectProvider( [&project]() { return &project; } );
       const QString projectDir = dir.path();
       ctl.setProjectDirProvider( [projectDir]() { return projectDir; } );
-      ctl.setLayersProvider( [mem]() { return QList<QgsMapLayer *>{ mem }; } );
+      ctl.setLayersProvider( [mem]() { return QList<QObject *>{ mem }; } );
 
       panel.setBookName( QStringLiteral( "book_ctl" ) );
       panel.setOutputDir( dir.path() );

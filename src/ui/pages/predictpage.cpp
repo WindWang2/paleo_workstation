@@ -239,7 +239,7 @@ PredictPage::PredictPage(PredictionWorkflow *wf, QgisLayerService *layers, QWidg
                sel && !sel->activeUnit().isValid())
       {
         if (auto *st = child<QLabel>(this, "statusLabel"))
-          st->setText(tr("不可运行：请先在顶部层段选择器选定子层段（S1–S4 或父单元综合）"));
+          st->setText(tr("不可运行：请先在顶部层段选择器选定分析层段（一级层段或二级层段）"));
         return;
       }
     }

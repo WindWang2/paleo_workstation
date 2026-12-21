@@ -29,6 +29,7 @@ target_sources(paleo_io_obj PRIVATE src/io/areamodel.cpp src/io/areamodel_crs.cp
   src/io/areamodel_import.cpp src/io/areamodel_log.cpp src/io/modelhorizonpreview.cpp src/io/areamodel_conventions.cpp)
 # P4c：well 源已迁 paleo_services_well
 target_sources(paleo_services_core_obj PRIVATE src/services/areainventory.cpp)
+add_paleo_test(tst_areainventory LIBS paleo_services_core paleo_domain Qt6::Core SOURCES tests/services/tst_areainventory.cpp MODULE services)
 target_link_libraries(paleo_ui_shell_obj PRIVATE Paleo::paleo_data_service)
 add_paleo_test(tst_dataserviceimportwizard LIBS paleo_domain paleo_io paleo_qgis_map paleo_store paleo_ui_common paleo_ui_data paleo_workflow_project paleo_workflow)
 target_link_libraries(paleo_services_core_obj PRIVATE Paleo::paleo_data_service)

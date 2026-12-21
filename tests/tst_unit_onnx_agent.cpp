@@ -363,7 +363,7 @@ private slots:
     rejected(prepare(QJsonObject{{"model", "seg3"}, {"seismic_version_id", 7}, {"unit_selection", unit}}));
     rejected(prepare(QJsonObject{{"model", "seg3"}, {"seismic_version_id", ""}, {"unit_selection", unit}}));
     rejected(prepare(QJsonObject{{"model", "seg3"}, {"seismic_version_id", "v1"}, {"unit_selection", "T70"}}));
-    // 单元形状：必须是方案内具体 S1–S4 子段；声称已核验/给图层键都不构成证据。
+    // 单元形状：必须是方案内有效层段（一级整段或二级实测层段）；声称已核验/给图层键都不构成证据。
     accepted(prepare(withUnit({{"aggregate", true}})));
     rejected(prepare(withUnit({{"intervalId", ""}})));
     accepted(prepare(withUnit({{"subIndex", 0}})));

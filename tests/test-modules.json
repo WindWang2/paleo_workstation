@@ -369,6 +369,7 @@
     "tst_algorithm_contract",
     "tst_algorithm_spec",
     "tst_analysisunitcontext",
+    "tst_areainventory",
     "tst_cache_async",
     "tst_canvas_tools",
     "tst_cataloghealth",

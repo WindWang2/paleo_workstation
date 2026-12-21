@@ -4,8 +4,68 @@
 #include "io/areamodel.h"
 #include <paleo_data/service.h>
 #include <QFileInfo>
+#include <algorithm>
 
 namespace paleo::inventory {
+namespace {
+
+void populateHorizonHierarchy(QVector<Horizon> &horizons) {
+  QStringList primaryNames;
+  for (Horizon &h : horizons) {
+    h.level = horizon::classifyHorizonLevel(h.name, h.sourcePath);
+    if (h.level == horizon::HorizonLevel::Primary && !primaryNames.contains(h.name))
+      primaryNames.append(h.name);
+  }
+  for (Horizon &h : horizons) {
+    if (h.level != horizon::HorizonLevel::Secondary)
+      continue;
+    const auto parsed = horizon::parseSecondaryHorizonName(h.name, primaryNames);
+    if (parsed.matched) {
+      h.sourceIndex = parsed.sourceIndex;
+      h.parentInterval = parsed.parentIntervalKey();
+    }
+  }
+}
+
+} // namespace
+
+GroupedHorizons groupHorizonsByLevel(const QVector<Horizon> &horizons) {
+  GroupedHorizons out;
+  QMap<QString, QVector<Horizon>> byParent;
+  QStringList parentOrder;
+  for (const Horizon &h : horizons) {
+    if (h.level == horizon::HorizonLevel::Primary) {
+      out.primary.append(h);
+      continue;
+    }
+    if (h.parentInterval.isEmpty()) {
+      out.unresolvedSecondary.append(h);
+      continue;
+    }
+    if (!byParent.contains(h.parentInterval))
+      parentOrder.append(h.parentInterval);
+    byParent[h.parentInterval].append(h);
+  }
+  const auto compareSecondary = [](const Horizon &a, const Horizon &b) {
+    const bool aHas = a.twtOrder >= 0;
+    const bool bHas = b.twtOrder >= 0;
+    if (aHas != bHas)
+      return aHas;
+    if (aHas && a.twtOrder != b.twtOrder)
+      return a.twtOrder < b.twtOrder;
+    if (a.sourceIndex != b.sourceIndex)
+      return a.sourceIndex < b.sourceIndex;
+    return a.name < b.name;
+  };
+  for (const QString &key : parentOrder) {
+    auto list = byParent.value(key);
+    std::stable_sort(list.begin(), list.end(), compareSecondary);
+    out.secondaryGroups.append({key, std::move(list)});
+  }
+  std::stable_sort(out.unresolvedSecondary.begin(), out.unresolvedSecondary.end(), compareSecondary);
+  return out;
+}
+
 std::optional<Area> readAreaInventory(const DataCatalog &catalog) {
   const auto root = area_model::directory(catalog.projectDir());
   if (!QFileInfo::exists(root + "/data.sqlite")) return {};
@@ -44,8 +104,16 @@ std::optional<Area> readAreaInventory(const DataCatalog &catalog) {
     }
     out.volumes.append(row);
   }
-  for (const auto &entry : horizons)
-    out.horizons.append({assets.value(entry.sourceId), QString::fromUtf8(entry.name), entry.count});
+  for (const auto &entry : horizons) {
+    Horizon row;
+    row.id = entry.id;
+    row.asset = assets.value(entry.sourceId);
+    row.name = QString::fromUtf8(entry.name);
+    row.pointCount = entry.count;
+    row.sourcePath = QString::fromUtf8(entry.detail);
+    out.horizons.append(std::move(row));
+  }
+  populateHorizonHierarchy(out.horizons);
   return out;
 }
 }

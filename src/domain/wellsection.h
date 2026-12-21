@@ -125,7 +125,7 @@ struct Well {
   double totalDepth = qQNaN();
   QVector<Top> tops;
   // Current seismic major boundaries for correlation only. An engaged empty
-  // list means no usable major picks; never borrow formation or S1–S4 tops.
+  // list means no usable major picks; never borrow formation or retired auto-subdivision tops.
   std::optional<QVector<Top>> correlationTops;
   QString correlationRevision; // Invalidates sampled seismic horizons after a scheme edit.
   QVector<Curve> curves;

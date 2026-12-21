@@ -57,6 +57,7 @@ struct RenderState {
   wellsection::SeismicStrip strip;
   bool seismicOn = false;
   bool seismicHorizonsOn=false;
+  bool seismicSecondaryHorizonsOn=false;
   // 缝内地震色标：-1 = 跟随主题（seismicGray→灰度，否则红白蓝）；
   // >=0 = seismic::SectionColorMapType 显式预设（与剖面画布同一 LUT）。
   int seismicCmap = -1;

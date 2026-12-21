@@ -68,6 +68,8 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionPanel : public QWidget
     bool seismicEnabled() const { return m_seismicOn; }
     void setSeismicHorizonsEnabled(bool on);
     bool seismicHorizonsEnabled()const{return m_st.seismicHorizonsOn;}
+    void setSeismicSecondaryHorizonsEnabled(bool on);
+    bool seismicSecondaryHorizonsEnabled()const{return m_st.seismicSecondaryHorizonsOn;}
     void setSeismicEnabled(bool on); // on + ≥2 井 → seismicRequested
     // 缝内地震色标：-1 = 跟随主题；0..7 = 剖面画布同款预设（QSettings 持久化）。
     int seismicColorMap() const { return m_seismicCmap; }

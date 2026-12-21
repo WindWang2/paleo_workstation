@@ -348,9 +348,18 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
         m_extraction.clear();
     }
 
-    // 同型同号在途时去抖（滑杆吸附重入 / slider 与 spin 双发同值）。
-    if (m_sliceTask && m_sliceType == type && m_sliceIndex == index)
+    // 同型同号同层级在途时去抖（滑杆吸附重入 / slider 与 spin 双发同值）。
+    const bool wantSecondary = (type != SgySliceType::Time) &&
+                               m_secondaryHorizonToggle &&
+                               m_secondaryHorizonToggle->isChecked();
+    if (m_sliceTask && m_sliceType == type && m_sliceIndex == index &&
+        m_sliceIncludeSecondary == wantSecondary)
         return;
+    if (m_sliceType != type || m_sliceIndex != index)
+        m_secondaryFetchAttempted = false;
+    m_sliceIncludeSecondary = wantSecondary;
+    if (wantSecondary)
+        m_secondaryFetchAttempted = true;
     // 走到这里必然是顶替或新请求：推进世代号作废被取消的任意线迟到回调，
     // 再顶替旧切片在途（协作取消——worker 逐线检查点退出，不再占并发闸）。
     // 先摘牌再启新：服务的立即失败路径会同步回调，此时请求号守卫以
@@ -485,7 +494,7 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
             guard->agentDisplayOnContentLoaded(request); // L2
             guard->refreshInterpretationOverlay();
             guard->notifySectionExtractionFinished(true, QString());
-        }, sliceLimit.maxValues > 0 ? &sliceLimit : nullptr);
+        }, sliceLimit.maxValues > 0 ? &sliceLimit : nullptr, wantSecondary);
     m_sliceTask = rawTask;
 
     // 进度条由任务字节进度驱动（quiet 任务照常 reportBytes；直读后端逐线

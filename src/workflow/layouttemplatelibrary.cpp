@@ -59,7 +59,7 @@ bool Library::remove( const QString &templateId, QString *error )
 
 // 序列化 → 受管字节落位 → catalog 版本登记。assetId 为空 = 新资产；否则挂
 // 同资产的新版本（versionHint = 该资产当前最高版本号）。
-SaveOutcome Library::registerContent( QgsLayout *layout, const QString &assetId, const QString &versionHint )
+SaveOutcome Library::registerContent( QObject *layout, const QString &assetId, const QString &versionHint )
 {
   SaveOutcome out;
   const auto fail = [&out]( const QString &msg ) {
@@ -79,7 +79,7 @@ SaveOutcome Library::registerContent( QgsLayout *layout, const QString &assetId,
     return fail( QObject::tr( "无法创建临时目录" ) );
   const QString tmpPath = dir.filePath( QStringLiteral( "template.qpt" ) );
   QString saveErr;
-  if ( !PaleoLayoutExport::saveLayoutTemplate( layout, tmpPath, &saveErr ) )
+  if ( !PaleoLayoutExport::saveLayoutTemplateObj( layout, tmpPath, &saveErr ) )
     return fail( saveErr.isEmpty() ? QObject::tr( "版面序列化失败" ) : saveErr );
   QFile tmp( tmpPath );
   if ( !tmp.open( QIODevice::ReadOnly ) )
@@ -178,7 +178,7 @@ SaveOutcome Library::registerContent( QgsLayout *layout, const QString &assetId,
   return out;
 }
 
-SaveOutcome Library::saveAs( QgsLayout *layout, const QString &name, const QString &kind,
+SaveOutcome Library::saveAs( QObject *layout, const QString &name, const QString &kind,
                              const QString &pageSize, bool landscape )
 {
   SaveOutcome out;
@@ -210,7 +210,7 @@ SaveOutcome Library::saveAs( QgsLayout *layout, const QString &name, const QStri
   return out;
 }
 
-SaveOutcome Library::save( QgsLayout *layout, const QString &templateId )
+SaveOutcome Library::save( QObject *layout, const QString &templateId )
 {
   SaveOutcome out;
   if ( !m_store )
@@ -260,7 +260,7 @@ QString Library::contentPath( const LayoutTemplateInfo &tpl ) const
   return DataCatalog::resolvedVersionPath( m_projectDir, ver );
 }
 
-bool Library::apply( QgsLayout *layout, const LayoutTemplateInfo &tpl, QString *error )
+bool Library::apply( QObject *layout, const LayoutTemplateInfo &tpl, QString *error )
 {
   if ( !layout )
   {
@@ -287,7 +287,7 @@ bool Library::apply( QgsLayout *layout, const LayoutTemplateInfo &tpl, QString *
   }
   file.close();
   QString loadErr;
-  if ( !PaleoLayoutExport::loadLayoutTemplate( layout, doc, /*clearExisting=*/true, &loadErr ) )
+  if ( !PaleoLayoutExport::loadLayoutTemplateObj( layout, doc, /*clearExisting=*/true, &loadErr ) )
   {
     setError( error, QObject::tr( "模板套用失败: %1" ).arg( tpl.name ) );
     return false;

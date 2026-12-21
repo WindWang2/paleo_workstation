@@ -1485,9 +1485,9 @@ class TestMapping : public QObject
         // 栅格垫底，井位/相面在上）+ 米制图例 + 比例尺 + 指北针 + CRS 说明。
         {
             QString layoutErr;
-            QgsPrintLayout *layout =
+            QgsPrintLayout *layout = qobject_cast<QgsPrintLayout *>(
                 buildHorizonMapLayout( &f.layers, &f.projectSvc, QStringLiteral( "D61" ),
-                                       &layoutErr );
+                                       &layoutErr ) );
             QVERIFY2( layout != nullptr, qPrintable( layoutErr ) );
             QCOMPARE( layout->project(), f.projectSvc.project() ); // 服务工程，非单例
             {   // #822：缺 CRS 厚度栅格回落后，图框范围仍按工程网格米覆盖栅格 (0,0)-(1000,800)。
@@ -1532,9 +1532,9 @@ class TestMapping : public QObject
             sigVars.insert( QStringLiteral( "paleoAuthor" ), QStringLiteral( "张三" ) );
             sigVars.insert( QStringLiteral( "paleoReviewer" ), QStringLiteral( "李四" ) );
             f.projectSvc.project()->setCustomVariables( sigVars );
-            QgsPrintLayout *authored =
+            QgsPrintLayout *authored = qobject_cast<QgsPrintLayout *>(
                 buildHorizonMapLayout( &f.layers, &f.projectSvc, QStringLiteral( "D61" ),
-                                       &layoutErr );
+                                       &layoutErr ) );
             QVERIFY2( authored != nullptr, qPrintable( layoutErr ) );
             auto *sigAuthored = qobject_cast<QgsLayoutItemLabel *>(
                 authored->itemById( "signatureBlock" ) );
@@ -1647,8 +1647,9 @@ class TestMapping : public QObject
         QgsPrintLayout *layout = nullptr;
         {
             QString layoutErr;
-            layout = buildHorizonMapLayout( &f.layers, &f.projectSvc,
-                                            QStringLiteral( "D61" ), &layoutErr );
+            layout = qobject_cast<QgsPrintLayout *>(
+                buildHorizonMapLayout( &f.layers, &f.projectSvc,
+                                       QStringLiteral( "D61" ), &layoutErr ) );
             QVERIFY2( layout != nullptr, qPrintable( layoutErr ) );
 
             // 布局存活期间：出图专用改写在场（地图项渲染靠它们）。

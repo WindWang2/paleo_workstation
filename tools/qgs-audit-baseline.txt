@@ -42,10 +42,6 @@ src/algorithms/singlefactor/singlefactor_internal.h
 src/algorithms/singlefactor/structuralalgorithm.cpp
 src/algorithms/welldist.cpp
 src/algorithms/welldistance_internal.h
-src/linkage/seismicmaplink.cpp
-src/linkage/seismicmaplink.h
-src/linkage/wellmaplink.cpp
-src/linkage/wellmaplink.h
 src/ui/workbench/mappingworkbenchcommandcontroller.cpp
 src/ui/paleomainwindow_workbench_wells.cpp
 src/ui/attributetablepanel.cpp

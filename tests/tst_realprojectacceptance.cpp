@@ -342,7 +342,7 @@ private slots:
     QVERIFY(link.gridGeometry().valid);QCOMPARE(link.sourceCrs(),QStringLiteral("EPSG:32650"));
     const auto grid=link.gridGeometry();const auto il=volume->InlineValues()[volume->InlineValues().size()/2];
     const auto &lines=volume->XlineValues();QVERIFY(lines.size()>2);const auto middle=lines.size()/2;
-    QVector<QgsPointXY> points;for(auto index:{middle,middle+1}){double x=0,y=0;grid.inlineXlineToXy(il,lines[index],&x,&y);points.append(QgsPointXY(x,y));}
+    QVector<QPointF> points;for(auto index:{middle,middle+1}){double x=0,y=0;grid.inlineXlineToXy(il,lines[index],&x,&y);points.append(QPointF(x,y));}
     std::vector<glm::ivec2> route;
     connect(&link,&SeismicMapLink::sectionExtractRequested,&link,[&](auto,std::vector<glm::ivec2> path,QString,auto){route=std::move(path);});
     QSignalSpy extracted(&link,&SeismicMapLink::sectionExtractedFromMap);link.triggerSectionFromMapPolyline(points,"native-geometry");

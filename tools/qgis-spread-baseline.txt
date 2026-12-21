@@ -135,9 +135,5 @@ src/algorithms/singlefactor/structuralalgorithm.cpp
 src/algorithms/singlefactor/structuralalgorithm.h
 src/algorithms/welldist.cpp
 src/algorithms/welldistance_internal.h
-src/linkage/seismicmaplink.cpp
-src/linkage/seismicmaplink.h
-src/linkage/wellmaplink.cpp
-src/linkage/wellmaplink.h
 src/ui/paleomainwindow_ribbon.cpp
 src/ui/paleomainwindow_seismic.cpp

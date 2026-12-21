@@ -971,6 +971,8 @@
         "src/qgis/mapextentwidget.cpp",
         "src/qgis/mapfeaturepicker.cpp",
         "src/qgis/mapfeatureselection.cpp",
+        "src/qgis/maplinkops.cpp",
+        "src/qgis/maplinkops.h",
         "src/qgis/mappingartifactwriter.cpp",
         "src/qgis/mappingeditops.cpp",
         "src/qgis/mappingeditops.h",

@@ -328,9 +328,9 @@ private slots:
     SectionWorkbench reopened(&catalog);
     const auto restore = [&]{
       const auto state=reopened.restore(version,&restoreError,path);QVERIFY2(!state.isEmpty(),qPrintable(restoreError));
-      QVector<QgsPointXY> route;
+      QVector<QPointF> route;
       for(const auto &entry:state.value("route").toList()){
-        const auto point=entry.toMap();route.append(QgsPointXY(point.value("x").toDouble(),point.value("y").toDouble()));
+        const auto point=entry.toMap();route.append(QPointF(point.value("x").toDouble(),point.value("y").toDouble()));
       }
       link.triggerSectionFromMapPolyline(route,"saved",state.value("well_ids").toStringList());
     };
@@ -525,8 +525,8 @@ private slots:
     QgsMapCanvas map;
     SeismicMapLink link(&map, nullptr);
     link.setActiveVolume(volume);
-    QVector<QgsPointXY> line;
-    for (const auto &p : points) line << QgsPointXY(p.x, p.y);
+    QVector<QPointF> line;
+    for (const auto &p : points) line << QPointF(p.x, p.y);
     std::vector<glm::ivec2> pathPoints;
     std::vector<glm::dvec2> mapPolyline;
     connect(&link, &SeismicMapLink::sectionExtractRequested, [&](std::shared_ptr<const seismic::SgyVolume>, std::vector<glm::ivec2> p, QString, std::vector<glm::dvec2> l) {

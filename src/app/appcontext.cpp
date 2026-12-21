@@ -48,6 +48,7 @@
 #include "../services/startuptrace.h" // goal/perf-systematize 簇1：启动分段打点
 #include "../services/crashreport.h" // wave4：projectOpened → 报告头工程路径
 #include "../domain/arearules.h"         // wave4 接线点：projectOpened → setProjectDir
+#include "../qgis/maplinkops.h"
 #include "../linkage/selectioncontext.h"
 #include "../linkage/seismicmaplink.h"
 #include "../linkage/wellmaplink.h"
@@ -265,12 +266,12 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   // center stack. The link holds the context via its constructor — the
   // "paleo.seismic.ctx" dynamic property existed for SeismicPreviewPanel,
   // which is retired (T30); nothing else reads it.
-  m_seismicLink = new SeismicMapLink(m_canvasCtl->canvas(), m_selection, this);
+  m_seismicLink = new SeismicMapLink(paleo::maplink::canvasAsObject(m_canvasCtl->canvas()), m_selection, this);
 
   // 井—地图联动（§31，预览壳重排接入）：与地震同一模式——画布拾取 ⇄
   // SelectionContext。wells 图层在项目打开时由 catalog 井点 GeoJSON
   // 声明/实例化后绑定（refreshWellsLayer），图层对象出现前链接静默空转。
-  m_wellLink = new WellMapLink(m_canvasCtl->canvas(), m_selection, this);
+  m_wellLink = new WellMapLink(paleo::maplink::canvasAsObject(m_canvasCtl->canvas()), m_selection, this);
   // catalog 每次变更（井新增/井口重挂/关联撤销）都重写井点 GeoJSON 并
   // 刷新图层——稳定指针（catalog 由 importSvc 持有，open 原地重绑）。
   // D6：导入使井点范围变大时 zoom-to-content（无关变更只重写同一份

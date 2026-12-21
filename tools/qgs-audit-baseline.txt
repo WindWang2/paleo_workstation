@@ -1,3 +1,4 @@
+# 2026-12-21 D4 显式裁决：algorithms(14) + ui 原生控件(47) 移入 qgs_audit_whitelist；余 13 个主窗宿主接线文件如实留册。
 # 2026-10-27 +3：qgis.h 头此前对 QGS_HEADER_RE 隐形（盲区修复入册，非新增直连）——
 # paleomainwindow_ribbon/_seismic、evidencerecord 为存量 <qgis.h> 直连。
 # qgs-audit-baseline —— Qgs 直连现状冻结清单（#472，tools/check_layering.py --qgs-audit）。
@@ -28,67 +29,7 @@
 # paleoalgorithms.h 继承 spec-driven 基类，不再有 basename qgs*.h 直连；删 2 行，134→132。
 # 2026-12-13 #976 批2：constraintfactorjobs.cpp 随 startConstraintJob 死栈删除；删 1 行，132→131。
 
-src/algorithms/constraintbarriers.cpp
-src/algorithms/constraintbarriers.h
-src/algorithms/distancetransform.cpp
-src/algorithms/faciespolygonize.cpp
-src/algorithms/mincurvature.cpp
-src/algorithms/paleoalgorithms.cpp
-src/algorithms/paleoalgorithms.h
-src/algorithms/singlefactor/cartographicworkfile.h
-src/algorithms/singlefactor/constraintparse.cpp
-src/algorithms/singlefactor/localdirectionalgorithm.cpp
-src/algorithms/singlefactor/singlefactor_internal.h
-src/algorithms/singlefactor/structuralalgorithm.cpp
-src/algorithms/welldist.cpp
-src/algorithms/welldistance_internal.h
 src/ui/paleomainwindow_workbench_wells.cpp
-src/ui/attributetablepanel.cpp
-src/ui/constraintdrawcontroller.cpp
-src/ui/datapreview/datapreviewtabgeojson.cpp
-src/ui/datapreview/datapreviewtabhorizon.cpp
-src/ui/datapreview/datapreviewtabimage.cpp
-src/ui/datapreview/datapreviewtabmapproduct.cpp
-src/ui/datapreview/datapreviewtabs.cpp
-src/ui/datapreview/datapreviewtabs_internal.h
-src/ui/datapreview/datapreviewtabs_overlay.cpp
-src/ui/datapreview/datapreviewtabs_survey.cpp
-src/ui/datapreview/datapreviewtabs_well.cpp
-src/ui/datapreview/previewidentifypanel.cpp
-src/ui/datapreview/previewmappage.cpp
-src/ui/datapreview/previewmappage.h
-src/ui/datapreview/previewmapstates.h
-src/ui/datapreview/previewprofilepanel.h
-src/ui/datapreview/previewtocpanel.cpp
-src/ui/decorations/paleodecorations.cpp
-src/ui/decorations/paleodecorations.h
-src/ui/edittools/editingtoolbar.cpp
-src/ui/edittools/editingtools.cpp
-src/ui/edittools/editingtools.h
-src/ui/edittools/editingundostack.cpp
-src/ui/edittools/vertexeditortools.cpp
-src/ui/edittools/vertexeditortools.h
-src/ui/faults/faultmanagerpanel.cpp
-src/ui/layers/layerpropertiesdialog.cpp
-src/ui/layers/layertreepanel.cpp
-src/ui/layout/layoutexportactions.cpp
-src/ui/layout/layoutexportactions.h
-src/ui/layout/layoutitempalette.cpp
-src/ui/layout/layoutitempanel.cpp
-src/ui/layout/layoutitemtree.cpp
-src/ui/layout/layouttemplates.cpp
-src/ui/layout/layoutundostack.cpp
-src/ui/layoutdesignershell.cpp
-src/ui/layoutdesignershell.h
-src/ui/locator/paleolocatorfilters.cpp
-src/ui/locator/paleolocatorfilters.h
-src/ui/maptools/capturehelpers.h
-src/ui/maptools/paleomaptools.cpp
-src/ui/maptools/paleomaptools.h
-src/ui/maptools/paleoshapetools.cpp
-src/ui/maptools/paleoshapetools.h
-src/ui/maptools/shapepreview.h
-src/ui/paleoicons.cpp
 src/ui/paleomainwindow.cpp
 src/ui/paleomainwindow_attach.cpp
 src/ui/paleomainwindow_attach_compose.cpp
@@ -101,4 +42,3 @@ src/ui/paleomainwindow_docks.cpp
 src/ui/paleomainwindow_sections.cpp
 src/ui/paleomainwindow_workbench.cpp
 src/ui/ribbonpanels.cpp
-src/ui/typedconstraintdrawcontroller.cpp

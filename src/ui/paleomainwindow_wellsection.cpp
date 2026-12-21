@@ -32,9 +32,7 @@
 
 #include <QInputDialog>
 #include <QTimer>
-#include <qgsmessagelog.h>
-#include <qgsproject.h>
-#include <qgsvectorlayer.h>
+#include "../qgis/qgisuiutils.h"
 
 #include <memory>
 
@@ -137,7 +135,7 @@ bool PaleoMainWindow::bindWellSectionStores(PaleoProjectStore *store, QString *b
   QString error;
   // 打开校验保持旧语义（open 幂等）：库打不开即绑定失败，不把失败读成「无存档」。
   if (!m_wellSectionStore->open(&error) || !m_wellSectionFaultStore->open(&error)) {
-    QgsMessageLog::logMessage(tr("连井剖面编辑库打开失败：%1").arg(error), QStringLiteral("Paleo"));
+    paleo::qgis::logMessage(tr("连井剖面编辑库打开失败：%1").arg(error), QStringLiteral("Paleo"));
     clearWellSectionStores(); boundPath->clear(); return false;
   }
   *boundPath = store->metaDbPath();
@@ -145,16 +143,9 @@ bool PaleoMainWindow::bindWellSectionStores(PaleoProjectStore *store, QString *b
   paleo::fault::FaultSet probe;
   const bool has = m_wellSectionFaultStore->load(probe, &error) && probe.faultCount() > 0;
   m_wellSectionPanel->setFaultsAvailable(has, has ? QString() : tr("工程内无断层解释"));
-  if (m_wellSectionBand) {
-    QgsVectorLayer *wells = nullptr;
-    const auto layers = QgsProject::instance()->mapLayers();
-    for (auto it = layers.cbegin(); it != layers.cend(); ++it)
-      if (auto *layer = qobject_cast<QgsVectorLayer *>(it.value()))
-        if (layer->customProperty(QStringLiteral("paleoLayerId")).toString() == QStringLiteral("wells")) {
-          wells = layer; break;
-        }
-    m_wellSectionBand->setWellLayer(wells, QStringLiteral("id"));
-  }
+  if (m_wellSectionBand)
+    paleo::qgis::setBandWellLayerByPaleoId(m_wellSectionBand, QStringLiteral("wells"),
+                                           QStringLiteral("id"));
   if (m_wellSectionFence) m_wellSectionFence->setStore(m_wellSectionStore, m_wellSectionFaultStore);
   // #213：剖面页的解释岩性资产选择（含整表恢复）→ 推给测井预测服务，预测输入
   // 的岩性与界面展示同源。连接只需建一次；恢复路径由
@@ -273,7 +264,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
             panel->setWarnings(warnings);
             panel->setMnemonicChoices(wf->availableMnemonics(panel->wellIds()));
             for (const QString &w : warnings)
-              QgsMessageLog::logMessage(w, QStringLiteral("Paleo"));
+              paleo::qgis::logMessage(w, QStringLiteral("Paleo"));
           });
 
   connect(panel, &WellSectionPanel::seismicRequested, this,
@@ -335,7 +326,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
       wf->setLithoAssetSelections(
           m_wellSectionStore->loadInterpretationSelections(&selErr));
       if (!selErr.isEmpty())
-        QgsMessageLog::logMessage(
+        paleo::qgis::logMessage(
             tr("解释岩性来源读回失败：%1").arg(selErr),
             QStringLiteral("Paleo"));
     }
@@ -461,7 +452,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
             const auto choices = wf->lithoSourceChoices(wellId);
             if (choices.isEmpty())
             {
-              QgsMessageLog::logMessage(
+              paleo::qgis::logMessage(
                   tr("井 %1 无解释岩性资产（岩屑/GR 推断兜底是正常态）")
                       .arg(wellId),
                   QStringLiteral("Paleo"));
@@ -493,7 +484,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
               QString storeErr;
               if (!m_wellSectionStore->saveInterpretationSelection(
                       wellId, assetId, &storeErr))
-                QgsMessageLog::logMessage(
+                paleo::qgis::logMessage(
                     tr("解释岩性来源保存失败：%1").arg(storeErr),
                     QStringLiteral("Paleo"));
             }
@@ -579,8 +570,8 @@ bool PaleoMainWindow::saveWellSectionEdits(QString *error)
     m_wellSectionEditsDirty = true;
     if (error)
       *error = why;
-    QgsMessageLog::logMessage(tr("连井剖面编辑保存失败：%1").arg(why),
-                              QStringLiteral("Paleo"));
+    paleo::qgis::logMessage(tr("连井剖面编辑保存失败：%1").arg(why),
+                            QStringLiteral("Paleo"));
     PaleoNotify::warning(this, tr("连井剖面保存失败"),
                          why.isEmpty() ? tr("井序或连线改接未能写入。") : why);
     return false;

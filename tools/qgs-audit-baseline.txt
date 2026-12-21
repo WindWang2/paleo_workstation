@@ -55,8 +55,6 @@ src/ui/datapreview/datapreviewtabs_internal.h
 src/ui/datapreview/datapreviewtabs_overlay.cpp
 src/ui/datapreview/datapreviewtabs_survey.cpp
 src/ui/datapreview/datapreviewtabs_well.cpp
-src/ui/datapreview/datapreviewtabseismic.cpp
-src/ui/datapreview/datapreviewtabwelllog.cpp
 src/ui/datapreview/previewidentifypanel.cpp
 src/ui/datapreview/previewmappage.cpp
 src/ui/datapreview/previewmappage.h
@@ -98,18 +96,11 @@ src/ui/paleomainwindow_attach_compose.cpp
 src/ui/paleomainwindow_attach_constraint.cpp
 src/ui/paleomainwindow_attach_data.cpp
 src/ui/paleomainwindow_attach_mapping.cpp
-src/ui/paleomainwindow_attach_models.cpp
 src/ui/paleomainwindow_attach_predict.cpp
 src/ui/paleomainwindow_attach_shell.cpp
 src/ui/paleomainwindow_docks.cpp
 src/ui/paleomainwindow_sections.cpp
 src/ui/paleomainwindow_status.cpp
-src/ui/paleomainwindow_wellsection.cpp
 src/ui/paleomainwindow_workbench.cpp
 src/ui/ribbonpanels.cpp
-src/ui/seismic3d/seismic3dviewpanel.cpp
-src/ui/symbols/symbolpickerpanel.cpp
 src/ui/typedconstraintdrawcontroller.cpp
-src/ui/wellsection/fencewidget.cpp
-src/ui/paleomainwindow_ribbon.cpp
-src/ui/paleomainwindow_seismic.cpp

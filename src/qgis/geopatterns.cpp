@@ -421,4 +421,21 @@ QgsLineSymbol *lineSymbolFor(const QString &lineId)
   return nullptr;
 }
 
+QImage previewImage(PreviewFamily family, const QString &id)
+{
+  constexpr auto flags = Qgis::SymbolPreviewFlag::FlagIncludeCrosshairsForMarkerSymbols;
+  if (family == PreviewFamily::Lithology)
+  {
+    std::unique_ptr<QgsFillSymbol> sym(lithologyFillSymbol(id));
+    return sym ? sym->bigSymbolPreviewImage(nullptr, flags) : QImage();
+  }
+  if (family == PreviewFamily::Facies)
+  {
+    std::unique_ptr<QgsFillSymbol> sym(faciesFillSymbol(id));
+    return sym ? sym->bigSymbolPreviewImage(nullptr, flags) : QImage();
+  }
+  std::unique_ptr<QgsLineSymbol> sym(lineSymbolFor(id));
+  return sym ? sym->bigSymbolPreviewImage(nullptr, flags) : QImage();
+}
+
 } // namespace GeoPatterns

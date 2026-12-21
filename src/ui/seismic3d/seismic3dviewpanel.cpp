@@ -37,7 +37,7 @@
 #include <QShowEvent>
 #include <QTimer>
 
-#include <qgsmessagelog.h>
+#include "../../qgis/qgisuiutils.h"
 
 #if defined(Q_OS_UNIX)
 #include <unistd.h>
@@ -581,8 +581,8 @@ void Seismic3DViewPanel::requestSliceUpdate(SeismicSliceSlot slot, SgySliceType 
                                             .arg(static_cast<int>(slot))
                                             .arg(index)
                                             .arg(error);
-                    QgsMessageLog::logMessage(
-                        why, QStringLiteral("Seismic3D"), Qgis::MessageLevel::Warning);
+                    paleo::qgis::logMessage(
+                        why, QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
                     if (guard)
                         QMetaObject::invokeMethod(
                             guard.data(), [guard, why] { guard->showInlineWarning(why); },
@@ -819,8 +819,8 @@ void Seismic3DViewPanel::buildRenderControls(QHBoxLayout *lay, QWidget *bar) {
             btnFence_->setChecked(false);
             if (!enterObliqueSectionPick()) {
                 btnOblique_->setChecked(false);
-                QgsMessageLog::logMessage(tr("斜剖面拾取需要先加载地震体"),
-                                          QStringLiteral("Seismic3D"), Qgis::MessageLevel::Info);
+                paleo::qgis::logMessage(tr("斜剖面拾取需要先加载地震体"),
+                                        QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Info);
             }
         } else if (viewport_ && viewport_->isSectionPickMode()) {
             viewport_->setSectionPickMode(false);
@@ -831,8 +831,8 @@ void Seismic3DViewPanel::buildRenderControls(QHBoxLayout *lay, QWidget *bar) {
             btnOblique_->setChecked(false);
             if (!enterFenceSectionPick()) {
                 btnFence_->setChecked(false);
-                QgsMessageLog::logMessage(tr("栅栏剖面拾取需要先加载地震体"),
-                                          QStringLiteral("Seismic3D"), Qgis::MessageLevel::Info);
+                paleo::qgis::logMessage(tr("栅栏剖面拾取需要先加载地震体"),
+                                        QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Info);
             }
         } else if (viewport_ && viewport_->isSectionPickMode()) {
             viewport_->setSectionPickMode(false);
@@ -953,9 +953,9 @@ void Seismic3DViewPanel::buildSweepControls(QHBoxLayout *lay, QWidget *bar) {
         if (dir.isEmpty())
             return;
         setSweepExportDir(dir);
-        QgsMessageLog::logMessage(
+        paleo::qgis::logMessage(
             tr("扫掠序列将导出到：%1（frame_NNNNN.png，播放期间逐帧落盘）").arg(dir),
-            QStringLiteral("Seismic3D"), Qgis::MessageLevel::Info);
+            QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Info);
     });
 }
 
@@ -1232,14 +1232,14 @@ void Seismic3DViewPanel::requestLineSection(const std::vector<glm::ivec2> &pathP
                     guard->cachedLineReady_ = true;
                     guard->viewport_->updateLineSlice(pathPoints, *image);
                 } else if (success) {
-                    QgsMessageLog::logMessage(
+                    paleo::qgis::logMessage(
                         QObject::tr("任意剖面提取列数不足（路径可能全部落空）：%1 列")
                             .arg(stats.columns),
-                        QStringLiteral("Seismic3D"), Qgis::MessageLevel::Warning);
+                        QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
                 } else {
-                    QgsMessageLog::logMessage(
+                    paleo::qgis::logMessage(
                         QObject::tr("任意剖面提取失败：%1").arg(error),
-                        QStringLiteral("Seismic3D"), Qgis::MessageLevel::Warning);
+                        QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
                 }
             });
         return;
@@ -1255,8 +1255,8 @@ void Seismic3DViewPanel::requestLineSection(const std::vector<glm::ivec2> &pathP
         cachedLineReady_ = true;
         viewport_->updateLineSlice(pathPoints, image);
     } else {
-        QgsMessageLog::logMessage(tr("任意剖面提取失败：%1").arg(QString::fromStdString(err)),
-                                  QStringLiteral("Seismic3D"), Qgis::MessageLevel::Warning);
+        paleo::qgis::logMessage(tr("任意剖面提取失败：%1").arg(QString::fromStdString(err)),
+                                QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
     }
 }
 
@@ -1419,9 +1419,9 @@ void Seismic3DViewPanel::requestStackLayers() {
                     QCoreApplication::translate("SeismicTaskService", "体素窗口读取已取消");
                 if (!ok || window.empty()) {
                     if (error != cancelledMark) {
-                        QgsMessageLog::logMessage(
+                        paleo::qgis::logMessage(
                             QObject::tr("体窗堆叠取数失败，回落逐层切片：%1").arg(error),
-                            QStringLiteral("Seismic3D"), Qgis::MessageLevel::Warning);
+                            QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
                         guard->requestStackLayersPerLayer(samples); // 如实回落（非取消态）
                     }
                     return;
@@ -1555,8 +1555,8 @@ void Seismic3DViewPanel::activateFallback() {
     for (int slot = 0; slot < 3; ++slot)
         if (cachedReady_[static_cast<std::size_t>(slot)])
             recolorizeSlice(static_cast<SeismicSliceSlot>(slot));
-    QgsMessageLog::logMessage(tr("三维视口 GL 不可用，已切换 2D 切片拼接回退视图"),
-                              QStringLiteral("Seismic3D"), Qgis::MessageLevel::Warning);
+    paleo::qgis::logMessage(tr("三维视口 GL 不可用，已切换 2D 切片拼接回退视图"),
+                            QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
 }
 
 // ---- D3.8 内存预算 ----
@@ -1599,7 +1599,7 @@ void Seismic3DViewPanel::checkMemoryBudget() {
     }
     memoryHintLabel_->setText(hint);
     memoryHintLabel_->setVisible(true);
-    QgsMessageLog::logMessage(hint, QStringLiteral("Seismic3D"), Qgis::MessageLevel::Warning);
+    paleo::qgis::logMessage(hint, QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
 }
 
 // goal/ui-experience-polish：非阻塞行内告警（切片提取失败等）——复用内存

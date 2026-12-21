@@ -5,10 +5,6 @@
 
 #include "../../qgis/geopatterns.h"
 
-#include <qgsfillsymbol.h>
-#include <qgslinesymbol.h>
-#include <qgssymbol.h>
-
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QImage>
@@ -26,29 +22,13 @@ namespace
 {
   QIcon swatchIconFor(const QString &id, SymbolPickerPanel::Family family)
   {
-    QImage image;
-    if (family == SymbolPickerPanel::Family::Lithology)
-    {
-      std::unique_ptr<QgsFillSymbol> sym(GeoPatterns::lithologyFillSymbol(id));
-      image = sym ? sym->bigSymbolPreviewImage(
-                        nullptr, Qgis::SymbolPreviewFlag::FlagIncludeCrosshairsForMarkerSymbols)
-                  : QImage();
-    }
-    else if (family == SymbolPickerPanel::Family::Facies)
-    {
-      std::unique_ptr<QgsFillSymbol> sym(GeoPatterns::faciesFillSymbol(id));
-      image = sym ? sym->bigSymbolPreviewImage(
-                        nullptr, Qgis::SymbolPreviewFlag::FlagIncludeCrosshairsForMarkerSymbols)
-                  : QImage();
-    }
-    else
-    {
-      std::unique_ptr<QgsLineSymbol> sym(GeoPatterns::lineSymbolFor(id));
-      image = sym ? sym->bigSymbolPreviewImage(
-                        nullptr, Qgis::SymbolPreviewFlag::FlagIncludeCrosshairsForMarkerSymbols)
-                  : QImage();
-    }
-    return QIcon(QPixmap::fromImage(image));
+    const auto previewFamily =
+        family == SymbolPickerPanel::Family::Lithology
+            ? GeoPatterns::PreviewFamily::Lithology
+            : family == SymbolPickerPanel::Family::Facies
+                  ? GeoPatterns::PreviewFamily::Facies
+                  : GeoPatterns::PreviewFamily::LineStyle;
+    return QIcon(QPixmap::fromImage(GeoPatterns::previewImage(previewFamily, id)));
   }
 
   QVariantList definitionsFor(SymbolPickerPanel::Family family)

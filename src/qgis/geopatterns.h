@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #pragma once
 #include <QColor>
+#include <QImage>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
@@ -66,5 +67,8 @@ QgsLineSymbol *lineSymbolFor(const QString &lineId);
 QgsLineSymbol *faciesBoundaryLineSymbol(const QString &kind);
 // 测区边界线型：墨色 0.6mm 实线 + 圆端头（DESIGN.md 地图域例外条款）。
 QgsLineSymbol *surveyBoundaryLineSymbol();
+
+enum class PreviewFamily { Lithology, Facies, LineStyle };
+QImage previewImage(PreviewFamily family, const QString &id);
 
 } // namespace GeoPatterns

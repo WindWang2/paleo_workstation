@@ -3,8 +3,14 @@
 #include "catalog/datacatalog.h"
 #include "io/areamodel.h"
 #include <paleo_data/service.h>
+#include <QCache>
+#include <QDateTime>
 #include <QFileInfo>
+#include <QHash>
+#include <QMutex>
+#include <QMutexLocker>
 #include <algorithm>
+#include <cmath>
 
 namespace paleo::inventory {
 namespace {
@@ -70,6 +76,158 @@ void resolveRawParentIntervals(QVector<Horizon> &horizons, const QStringList &ex
     if (parsed.resolvedParents())
       h.parentInterval = parsed.parentIntervalKey();
   }
+}
+
+QMutex &twtOrderCacheMutex() {
+  static QMutex mutex;
+  return mutex;
+}
+
+QCache<QString, QHash<qlonglong, int>> &twtOrderCache() {
+  static QCache<QString, QHash<qlonglong, int>> cache(16);
+  return cache;
+}
+
+QString twtOrderCacheKey(const QString &root) {
+  const QFileInfo db(root + QStringLiteral("/data.sqlite"));
+  const QFileInfo wal(db.filePath() + QStringLiteral("-wal"));
+  return QStringLiteral("%1|%2|%3|%4|%5|%6|%7")
+      .arg(db.absoluteFilePath())
+      .arg(db.size())
+      .arg(db.lastModified().toMSecsSinceEpoch())
+      .arg(db.metadataChangeTime().toMSecsSinceEpoch())
+      .arg(wal.size())
+      .arg(wal.lastModified().toMSecsSinceEpoch())
+      .arg(wal.metadataChangeTime().toMSecsSinceEpoch());
+}
+
+void populateSecondaryTwtOrders(const data::DataService &service,
+                                const QString &root,
+                                QVector<Horizon> &horizons) {
+  bool hasGroupedSecondary = false;
+  for (const Horizon &h : horizons) {
+    if (h.level == horizon::HorizonLevel::Secondary && !h.parentInterval.isEmpty()) {
+      hasGroupedSecondary = true;
+      break;
+    }
+  }
+  if (!hasGroupedSecondary)
+    return;
+
+  const QString cacheKey = twtOrderCacheKey(root);
+  {
+    QMutexLocker lock(&twtOrderCacheMutex());
+    if (const auto *hit = twtOrderCache().object(cacheKey)) {
+      for (Horizon &h : horizons) {
+        if (h.level == horizon::HorizonLevel::Secondary && hit->contains(h.id))
+          h.twtOrder = hit->value(h.id);
+      }
+      return;
+    }
+  }
+
+  std::vector<data::DataEntry> volumes;
+  std::string why;
+  if (!service.listData("volumes", 0, volumes, why) || volumes.empty())
+    return;
+
+  long long volumeId = 0;
+  data::SeismicVolume volumeMeta;
+  for (const auto &entry : volumes) {
+    data::SeismicVolume candidate;
+    if (service.readVolume(entry.id, candidate, why) &&
+        candidate.geometry.inlineMax > candidate.geometry.inlineMin &&
+        candidate.geometry.crosslineMax > candidate.geometry.crosslineMin) {
+      volumeId = entry.id;
+      volumeMeta = std::move(candidate);
+      break;
+    }
+  }
+  if (!volumeId)
+    return;
+
+  constexpr int kSamplesPerAxis = 16;
+  const auto &g = volumeMeta.geometry;
+  data::SectionHorizonQuery query;
+  query.volumeId = volumeId;
+  query.includeSecondary = true;
+  // 二级 Charisma 常见步距为 IL=2 / XL=4，有限邻域避免采样栅格全落空。
+  query.interpolationRadius = 4;
+  query.undeclaredTimeUnit = "ms";
+  query.undeclaredTimeType = "TWT";
+  query.columns.reserve(kSamplesPerAxis * kSamplesPerAxis);
+  for (int r = 0; r < kSamplesPerAxis; ++r) {
+    const int il = g.inlineMin + qRound(double(g.inlineMax - g.inlineMin) * r / (kSamplesPerAxis - 1));
+    for (int c = 0; c < kSamplesPerAxis; ++c) {
+      const int xl = g.crosslineMin + qRound(double(g.crosslineMax - g.crosslineMin) * c / (kSamplesPerAxis - 1));
+      query.columns.push_back({il, xl, true});
+    }
+  }
+
+  data::SectionHorizonResult sample;
+  if (!service.readSectionHorizons(query, sample, why))
+    return;
+
+  QHash<qlonglong, QVector<horizon::HorizonGridPoint>> samplesById;
+  QHash<qlonglong, double> meanById;
+  for (const auto &curve : sample.curves) {
+    if (curve.level != 2 || curve.timesMs.size() != query.columns.size())
+      continue;
+    QVector<horizon::HorizonGridPoint> pts;
+    double sum = 0.0;
+    for (size_t i = 0; i < curve.timesMs.size(); ++i) {
+      const double t = curve.timesMs[i];
+      if (!std::isfinite(t))
+        continue;
+      pts.append({query.columns[i].inlineNumber, query.columns[i].crosslineNumber, t});
+      sum += t;
+    }
+    if (!pts.isEmpty()) {
+      meanById.insert(curve.horizonId, sum / double(pts.size()));
+      samplesById.insert(curve.horizonId, std::move(pts));
+    }
+  }
+
+  QMap<QString, QVector<const Horizon *>> groups;
+  for (const Horizon &h : horizons) {
+    if (h.level == horizon::HorizonLevel::Secondary && !h.parentInterval.isEmpty())
+      groups[h.parentInterval].append(&h);
+  }
+
+  QHash<qlonglong, int> computed;
+  for (auto it = groups.cbegin(); it != groups.cend(); ++it) {
+    QVector<horizon::HorizonOrderInput> inputs;
+    QHash<QString, qlonglong> idByName;
+    for (const Horizon *h : it.value()) {
+      if (!samplesById.contains(h->id))
+        continue;
+      horizon::HorizonOrderInput input;
+      input.name = h->name;
+      input.fallbackIndex = h->sourceIndex;
+      input.meanTwtMs = meanById.value(h->id);
+      input.hasMeanTwt = true;
+      input.samples = samplesById.value(h->id);
+      inputs.append(std::move(input));
+      idByName.insert(h->name, h->id);
+    }
+    if (inputs.size() < 2)
+      continue;
+    const auto ordered = horizon::orderHorizonsByColocatedTwt(inputs);
+    for (int rank = 0; rank < ordered.orderedNames.size(); ++rank) {
+      const qlonglong id = idByName.value(ordered.orderedNames.at(rank), 0);
+      if (id > 0)
+        computed.insert(id, rank);
+    }
+  }
+
+  if (computed.isEmpty())
+    return;
+  for (Horizon &h : horizons) {
+    if (h.level == horizon::HorizonLevel::Secondary && computed.contains(h.id))
+      h.twtOrder = computed.value(h.id);
+  }
+  QMutexLocker lock(&twtOrderCacheMutex());
+  twtOrderCache().insert(cacheKey, new QHash<qlonglong, int>(computed));
 }
 
 } // namespace
@@ -161,6 +319,7 @@ std::optional<Area> readAreaInventory(const DataCatalog &catalog) {
   }
   populateHorizonHierarchy(out.horizons);
   resolveRawParentIntervals(out.horizons);
+  populateSecondaryTwtOrders(service, root, out.horizons);
   return out;
 }
 
@@ -191,6 +350,7 @@ QMap<QString, QStringList> secondaryHorizonsByParent(const QString &projectDir,
   }
   populateHorizonHierarchy(horizons, primaryBoundaries);
   resolveRawParentIntervals(horizons, primaryBoundaries);
+  populateSecondaryTwtOrders(service, root, horizons);
   const auto grouped = groupHorizonsByLevel(horizons);
   for (const auto &g : grouped.secondaryGroups) {
     QStringList names;

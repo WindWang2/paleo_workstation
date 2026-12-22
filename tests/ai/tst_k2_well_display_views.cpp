@@ -447,6 +447,9 @@ void TestK2WellDisplayViews::userOpenedViewIsReusableWithoutRebuild()
   WellComposite::WellCompositePanel *const userPanel = fixture.panelOf(fixture.ids.las);
   QVERIFY(userPanel);
 
+  // #1170 接上真实任务服务后 openAsset 的 LAS 数据行在任务池异步解析：等真实就绪后再核对原 ready 断言（期望值不变）。
+  QTRY_VERIFY_WITH_TIMEOUT(viewEntry(fixture.call(kList, {}), fixture.ids.las)
+                               .value(QStringLiteral("state")).toString() == QStringLiteral("ready"), 15000);
   Outcome list = fixture.call(kList, {});
   QVERIFY(list.ok());
   const QJsonObject entry = viewEntry(list, fixture.ids.las);

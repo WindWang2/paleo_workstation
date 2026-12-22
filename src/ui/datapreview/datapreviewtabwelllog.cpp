@@ -310,13 +310,13 @@ QWidget *DataPreviewTabs::buildWellLogContent(
               ++colorIndex;
             }
           }
-          compFill->loadLasCurves(wellTitle, compCurves, displayedFormations(formationIntervals, compCurves));
-          noteWellCurveSources(compFill, wellCurves, compositeFromWell, currentBasis);
           if (hintFill && !axisWarnings.isEmpty())
           {
             hintFill->setText(axisWarnings.join(QLatin1Char('\n')));
-            hintFill->show();
+            hintFill->show(); // 须先于 loadLasCurves 落位：其内部同步发 agentAssemblyFinished 供观察方读 pageWarnings
           }
+          compFill->loadLasCurves(wellTitle, compCurves, displayedFormations(formationIntervals, compCurves));
+          noteWellCurveSources(compFill, wellCurves, compositeFromWell, currentBasis);
           if (!compFill)
             return;
           if (!lithology.isEmpty())

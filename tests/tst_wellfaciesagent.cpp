@@ -12,6 +12,7 @@
 #include "metadata/paleoprojectstore.h"
 #include <QProcess>
 #include <cstdlib>
+#include <cmath>
 
 namespace {
 QByteArray encoded(const QJsonObject &json){return QJsonDocument(json).toJson(QJsonDocument::Compact);}
@@ -166,7 +167,24 @@ private slots:
     }while(page.value("hasMore").toBool());
     const auto artifact=QJsonDocument::fromJson(artifactBytes).object();
     QCOMPARE(artifact.value("contract").toString(),"paleo.well-facies.output.v2");QCOMPARE(artifact.value("depthAxis").toString(),"MD");
-    QCOMPARE(artifact.value("predictions").toArray().size(),10);
+    // 契约：predictions 点数严格等于本子段提交的 input.rows 行数（parseWellFaciesResult 逐段 1:1 校验）。
+    // 产物项深度键为 depthMdMetres（wellfaciesagentrun_predict.cpp）；按首点深度在 server.raw 定位本子段对应的
+    // /predict 请求体实算提交行数，替代 #1163 完整 occurrence 分段前的旧硬编码行数常数。
+    const auto predArr = artifact.value(QStringLiteral("predictions")).toArray();
+    QVERIFY(!predArr.isEmpty());
+    const double firstPredDepth = predArr.first().toObject().value(QStringLiteral("depthMdMetres")).toDouble();
+    QJsonArray matchedSegRows;
+    for (const QByteArray &req : server.raw) {
+      const int hdrEnd = req.indexOf("\r\n\r\n"); if (hdrEnd < 0) continue;
+      const QByteArray reqPath = req.left(hdrEnd).split(' ').value(1);
+      if (!reqPath.endsWith("/predict")) continue;
+      const auto body = QJsonDocument::fromJson(req.mid(hdrEnd + 4)).object();
+      const auto rows = body.value(QStringLiteral("wells")).toArray().first().toObject().value(QStringLiteral("rows")).toArray();
+      if (!rows.isEmpty() && std::abs(rows.first().toObject().value(QStringLiteral("深度")).toDouble() - firstPredDepth) <= 0.001)
+        matchedSegRows = rows;
+    }
+    QVERIFY(!matchedSegRows.isEmpty() && matchedSegRows.size() >= 10);
+    QCOMPARE(static_cast<qsizetype>(matchedSegRows.size()), predArr.size());
     QCOMPARE(artifact.value("predictions").toArray().first().toObject().value("confidence").toDouble(),.9);
     const auto otherScope=f.host.callerScope(paleo::host::Caller::Agent,"other-chat");
     QCOMPARE(f.host.recovery()->lookup(otherScope,"request").code,"not_found");

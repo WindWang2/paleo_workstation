@@ -568,6 +568,8 @@ target_sources(paleo_app_agentproviders_obj PRIVATE src/app/pythoninputbinding_i
 add_paleo_test(tst_pythonnumerictableoperations LIBS paleo_workflow Qt6::Concurrent MODULE workflow)
 option(PALEO_TEST_PYTHON_NUMERIC_TABLE_NATIVE "Register real managed numeric table and legacy-v1 business acceptance" OFF)
 if(PALEO_TEST_PYTHON_NUMERIC_TABLE_NATIVE)
+  add_paleo_test(tst_pythonnumerictable_native LIBS paleo_app_agentproviders Qt6::Concurrent)
+  add_paleo_test(tst_pythontableoutput_native LIBS paleo_app_agentproviders Qt6::Concurrent)
 endif()
 
 # ==== merged from cmake/extra-agent-python-seismic-trace.cmake ====
@@ -582,6 +584,7 @@ target_sources(paleo_app_agentproviders_obj PRIVATE src/app/pythonseismictracewi
 # tst_pythonseismictrace 已并入 extra-agent-python-generated.cmake 的 #980 第四十一批 runner。
 option(PALEO_TEST_PYTHON_SEISMIC_TRACE_NATIVE "Register real managed authenticated seismic-trace business acceptance" OFF)
 if(PALEO_TEST_PYTHON_SEISMIC_TRACE_NATIVE)
+  add_paleo_test(tst_pythonseismictrace_native LIBS paleo_app_agentproviders Qt6::Concurrent)
 endif()
 
 # ==== merged from cmake/extra-agent-python-outputs.cmake ====

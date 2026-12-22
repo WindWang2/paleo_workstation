@@ -193,6 +193,7 @@ bool EvidenceMapAdapter::showFeature(const QString &featureUid, bool locate, QSt
     if (m_layer->crs() != m_canvas->mapSettings().destinationCrs()) {
       QgsCoordinateTransform transform(m_layer->crs(), m_canvas->mapSettings().destinationCrs(),
                                        m_canvas->mapSettings().transformContext());
+      if (!transform.isValid()) return fail(error, tr("关联图元坐标转换失败"));
       if (geometry.transform(transform) != Qgis::GeometryOperationResult::Success)
         return fail(error, tr("关联图元坐标转换失败"));
     }
@@ -231,6 +232,8 @@ bool EvidenceMapAdapter::showExtent(bool locate, QString *error) {
       if (sourceCrs != m_canvas->mapSettings().destinationCrs()) {
         QgsCoordinateTransform transform(sourceCrs, m_canvas->mapSettings().destinationCrs(),
                                          m_canvas->mapSettings().transformContext());
+        if (!transform.isValid()) return fail(error, tr("来源图层空间范围坐标转换失败"));
+        if (!transform.isValid()) return fail(error, tr("版本地图范围坐标转换失败"));
         extent = transform.transformBoundingBox(extent);
       }
     } catch (const QgsCsException &) { return fail(error, tr("版本地图范围坐标转换失败")); }
@@ -260,6 +263,7 @@ bool EvidenceMapAdapter::showLayer(QgsMapLayer *layer, bool locate, QString *err
       if (sourceCrs != m_canvas->mapSettings().destinationCrs()) {
         QgsCoordinateTransform transform(sourceCrs, m_canvas->mapSettings().destinationCrs(),
                                          m_canvas->mapSettings().transformContext());
+        if (!transform.isValid()) return fail(error, tr("来源图层空间范围坐标转换失败"));
         extent = transform.transformBoundingBox(extent);
       }
     } catch (const QgsCsException &) { return fail(error, tr("来源图层空间范围坐标转换失败")); }
@@ -284,6 +288,7 @@ bool EvidenceMapAdapter::showPoint(double x, double y, const QString &sourceCrsW
   try {
     if (source != destination) {
       QgsCoordinateTransform transform(source, destination, m_canvas->mapSettings().transformContext());
+      if (!transform.isValid()) return fail(error, tr("来源井点坐标转换失败"));
       if (geometry.transform(transform) != Qgis::GeometryOperationResult::Success)
         return fail(error, tr("来源井点坐标转换失败"));
     }
@@ -354,6 +359,7 @@ QVariantMap EvidenceMapAdapter::spatialCandidates(QgsMapLayer *source, const QVa
   try {
     if (targetCrs != sourceCrs) {
       QgsCoordinateTransform transform(targetCrs, sourceCrs, source->transformContext());
+      if (!transform.isValid()) return invalid("unknown", tr("目标与来源坐标转换失败"));
       if (geometry.transform(transform) != Qgis::GeometryOperationResult::Success)
         return invalid("unknown", tr("目标与来源坐标转换失败"));
     }

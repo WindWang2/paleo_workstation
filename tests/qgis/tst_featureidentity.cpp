@@ -17,6 +17,7 @@
 #include "../src/qgis/mappingfeatureidentity.h"
 #include "../src/qgis/mappingartifactwriter.h"
 #include "../src/qgis/evidencemapadapter.h"
+#include "../src/metadata/localgridcrs.h"
 #include "../src/domain/interpretationevidence.h"
 
 using namespace MappingFeatureIdentity;
@@ -591,14 +592,24 @@ private slots:
     QVERIFY2(adapter.showLayer(&source, true, &error), qPrintable(error));
     QVERIFY(!canvas.currentLayer()); QVERIFY(!adapter.layer());
     QVERIFY(canvas.extent().width() > 0); QVERIFY(canvas.extent().width() < 1);
-    // #822 口径：缺坐标系（空 CRS）回落 EPSG:32650 且可定位，不再拒收。
+    // #1392（commit 51dfc78b）口径：来源图层缺坐标系按工程局部测网米（datum-free localGrid）回落判读，
+    // 绝不 setCrs 回写图层冒名 EPSG:32650；画布同为局部网格时按局部米原样定位。
     source.setCrs(QgsCoordinateReferenceSystem()); error.clear();
+    QVERIFY(!source.crs().isValid());
+    canvas.setDestinationCrs(QgsCoordinateReferenceSystem::fromWkt(paleo::metadata::localGridCrsWkt()));
     QVERIFY2(adapter.showLayer(&source, true, &error), qPrintable(error)); QVERIFY(error.isEmpty());
-    QCOMPARE(source.crs().authid(), QString("EPSG:32650"));
+    QVERIFY(!source.crs().isValid()); // #1392 核心：绝不改写来源图层 CRS
     QVERIFY(!canvas.currentLayer()); QVERIFY(!adapter.layer());
-    const auto fallback = canvas.extent().center(); // UTM50N 东距 0..20m ≈ 112.5°E, 赤道
-    QVERIFY(canvas.extent().width() > 0); QVERIFY(fallback.x() > 110 && fallback.x() < 115);
-    QVERIFY(std::abs(fallback.y()) < 1);
+    // QGIS setExtent 按画布宽高比对目标框对称外扩：外扩框完整包含来源局部范围且中心一致，不改写来源 CRS。
+    QVERIFY(canvas.extent().contains(source.extent()));
+    QVERIFY(std::abs(canvas.extent().center().x() - source.extent().center().x()) < 1e-6);
+    QVERIFY(std::abs(canvas.extent().center().y() - source.extent().center().y()) < 1e-6);
+    // 画布为外部基准 EPSG:4326 时局部 ENGCRS 无合法坐标变换：诚实失败，绝不静默把局部米当经纬度透传。
+    canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:4326"));
+    error.clear();
+    QVERIFY(!adapter.showLayer(&source, true, &error));
+    QVERIFY(!error.isEmpty());
+    QVERIFY(!source.crs().isValid());
   }
   void pointNavigationRejectsUnavailableOrDestroyedCanvas() {
     const auto wkt = QgsCoordinateReferenceSystem("EPSG:3857").toWkt(); QString error;
@@ -621,10 +632,20 @@ private slots:
     QVERIFY(!error.isEmpty());
     error.clear(); QVERIFY(!adapter.showPoint(10, 20, "PROJCS[\"broken\"", true, &error));
     QVERIFY(!error.isEmpty());
-    error.clear(); QVERIFY2(adapter.showPoint(500000, 0, QString(), true, &error), qPrintable(error));
-    QVERIFY(error.isEmpty()); // 缺失 → EPSG:32650：UTM50N (500000,0) = 117°E 赤道
-    const auto missingCenter = canvas.extent().center();
-    QVERIFY(std::abs(missingCenter.x() - 13024380.42) < 1000); QVERIFY(std::abs(missingCenter.y()) < 1000);
+    // #1392：空 sourceCrsWkt 回落局部网格（datum-free ENGCRS）——画布同为局部网格时按局部米精确落点。
+    QgsMapCanvas localCanvas;
+    localCanvas.setDestinationCrs(QgsCoordinateReferenceSystem::fromWkt(paleo::metadata::localGridCrsWkt()));
+    localCanvas.setExtent(QgsRectangle(-1000, -1000, 1000, 1000));
+    EvidenceMapAdapter localAdapter(&localCanvas);
+    error.clear(); QVERIFY2(localAdapter.showPoint(500000, 0, QString(), true, &error), qPrintable(error));
+    QVERIFY(error.isEmpty());
+    const auto localCenter = localCanvas.extent().center();
+    QVERIFY(std::abs(localCenter.x() - 500000.0) < 1e-6);
+    QVERIFY(std::abs(localCenter.y()) < 1e-6);
+    // 画布目标为外部基准 EPSG:3857：局部 ENGCRS 无合法变换须诚实失败，绝不把局部米静默透传成 3857 米。
+    error.clear();
+    QVERIFY(!adapter.showPoint(500000, 0, QString(), true, &error));
+    QVERIFY(!error.isEmpty());
     const auto wkt = QgsCoordinateReferenceSystem("EPSG:4326").toWkt();
     QVERIFY(adapter.showPoint(1, 1, wkt, true, &error));
     const auto center = canvas.extent().center();
@@ -726,10 +747,22 @@ private slots:
     QCOMPARE(adapter.spatialCandidates(target, "fictional-fid").value("state").toString(), QString("missing"));
     const auto legacyRow = adapter.spatialCandidates(target).value("features").toList().first().toMap();
     QCOMPARE(legacyRow.value("identity_state").toString(), QString("legacy_missing"));
-    // #822 口径：来源图层缺坐标系回落 EPSG:32650 并给出确定判定（3857 的 (1,1) 远离 UTM50N 原点附近要素）。
+    // #1392（commit 51dfc78b）口径：来源图层缺坐标系按局部测网米回落判读且不 setCrs 回写图层；
+    // 目标也在局部网格时可给出确定空间判定（局部米坐标直接比较）。
     legacy->setCrs(QgsCoordinateReferenceSystem());
+    target.insert("crs_wkt", paleo::metadata::localGridCrsWkt());
+    target.insert("wkb", QgsGeometry::fromWkt("POINT(500 500)").asWkb()); // legacy 图元在 (0..20) 局部米之外
     QCOMPARE(adapter.spatialCandidates(target).value("state").toString(), QString("disjoint"));
-    QCOMPARE(legacy->crs().authid(), QString("EPSG:32650"));
+    target.insert("wkb", QgsGeometry::fromWkt("POINT(5 5)").asWkb()); // 落在 legacy 首多边形 (0..10) 内
+    QCOMPARE(adapter.spatialCandidates(target).value("state").toString(), QString("intersects"));
+    QVERIFY(!legacy->crs().isValid()); // 核查后图层 CRS 仍无效，绝不被盖成 EPSG:32650
+    // 目标在异基准 EPSG:3857 与局部 ENGCRS 间无合法坐标操作：如实 unknown，绝不编造相交/相离。
+    target.insert("crs_wkt", QgsCoordinateReferenceSystem("EPSG:3857").toWkt());
+    target.insert("wkb", QgsGeometry::fromWkt("POINT(1 1)").asWkb());
+    error.clear();
+    QCOMPARE(adapter.spatialCandidates(target, {}, 200, &error).value("state").toString(), QString("unknown"));
+    QVERIFY(!error.isEmpty());
+    QVERIFY(!legacy->crs().isValid());
     target.insert("crs_wkt", "invalid crs"); // 目标侧非法坐标系仍判 unknown
     QCOMPARE(adapter.spatialCandidates(target).value("state").toString(), QString("unknown"));
   }

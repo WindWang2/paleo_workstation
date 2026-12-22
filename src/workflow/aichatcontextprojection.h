@@ -41,8 +41,8 @@ namespace paleo::chat {
 //自己的常量，tst_h1_contextprojection 钉两者相等防漂移）。
 struct ContextProjectionLimits {
   int maxHistoryTurns = 12;
-  int historyTokenBudget = 6000;
-  // 请求体字节闸默认 256 KiB：历史窗 6000 估算 token（≤ ~24 KiB 字节）、
+  int historyTokenBudget = 32768;
+  // 请求体字节闸默认 256 KiB：历史窗默认 32768 估算 token（M3 按需声明后 schema 亦占本窗，含 core4 ~3454 + 领域工具 ~1.2k–2.6k/个；仍受 256 KiB 请求体字节硬闸约束）——
   // 单工具实参 ≤16 KiB×16、envelope ≤8 KiB/条且总量被 token 预算压住、
   // 内置工具表实测几十 KiB——256 KiB 是合法组合的 ≥8 倍余量，仍远小于
   // 8 MiB 应答上限（应答限额不是请求额度）。

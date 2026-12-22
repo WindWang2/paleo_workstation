@@ -310,7 +310,10 @@ void TestI3MapDisplayAtoms::registryAndDispatchIsolation() {
   QVERIFY(!isMapDisplayTool(QStringLiteral("paleo.map_layers_v2")));
   QVERIFY(!isMapDisplayTool(QStringLiteral("paleo.map_")));
   const auto locate = dispatchAiTool(QStringLiteral("paleo.map_locate"), {});
-  QCOMPARE(locate.status, AiToolDispatchStatus::NotFound);
+  // I4 已正式登记 paleo.map_locate（navigationtools::isNavigationTool 含 kMapLocateTool）：
+  // I3 不吞它由上方 !isMapDisplayTool 钉住；{} 缺必填参数在 validateParameters 处如实报 Disabled（非 NotFound）。
+  QVERIFY(!aiToolSpec(QStringLiteral("paleo.map_locate")).name.isEmpty());
+  QCOMPARE(locate.status, AiToolDispatchStatus::Disabled);
   for (const char *name : {"paleo.map_layers", "paleo.map_layer_get"}) {
     const auto dispatch = dispatchAiTool(QString::fromLatin1(name), {});
     if (QLatin1String(name) == QLatin1String("paleo.map_layer_get"))

@@ -139,8 +139,9 @@ struct ViewsFixture
   }
   QString wellName(const QString &asset) const { return catalog()->entityById(soleWell(asset)).name; }
 
-  // async=true 接上任务服务（LAS 数据行走任务池）；false 保持同步旧路径。
-  bool open(bool async = false) {
+  // async=true 接上任务服务（LAS 数据行走任务池）；#1170 起缺任务服务拒绝界面线程兜底读数，
+  // 默认接上真实任务服务；显式传 false 仅用于验证缺任务服务拒绝路径。
+  bool open(bool async = true) {
     if (!tmp.isValid())
       return false;
     stack = paleo::tests::preview::makeStack(tmp.filePath(QStringLiteral("proj")));

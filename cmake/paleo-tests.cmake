@@ -950,19 +950,14 @@ add_paleo_test_batch(tst_vdbui_grp_batch
     tests/ui/tst_vdbuploadwiring.cpp
 )
 
+# #955：3 个 opt-in native 验收已归还 extra-domain-ai-agent.cmake 的 option(OFF) 守卫（恢复 baae46e2 前条件语义，不删测试不加 skip）。
 add_paleo_test_batch(tst_agentproviders_grp_batch
   MODULE services
   LIBS paleo_app_agentproviders Qt6::Concurrent
   TESTS
-    tst_pythonnumerictable_native
-    tst_pythonseismictrace_native
     tst_pythonseismictracewiring
-    tst_pythontableoutput_native
   SOURCES
-    tests/services/tst_pythonnumerictable_native.cpp
-    tests/services/tst_pythonseismictrace_native.cpp
     tests/services/tst_pythonseismictracewiring.cpp
-    tests/services/tst_pythontableoutput_native.cpp
 )
 
 add_paleo_test_batch(tst_workflowsvc_grp_batch

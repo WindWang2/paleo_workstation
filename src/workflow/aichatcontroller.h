@@ -129,7 +129,7 @@ public:
   // token/字符、其余（CJK 为主）记 1 token/字符；只求保守不求对齐词表）。
   static int estimateTokens(const QString &text);
   static constexpr int kMaxHistoryTurns = 12;      // 近 N 轮开窗
-  static constexpr int kHistoryTokenBudget = 6000; // 历史估算 token 上限
+  static constexpr int kHistoryTokenBudget = 32768; // 历史估算 token 上限
   // H2：每用户轮的轮次形状上限单点登记在 ai/chat/chatsessionarchive.h
   //（档案容量预留推导与之共用；此处仅引用，不另立第二份取值）。
   static constexpr int kMaxToolRounds = paleo::chat::kArchiveMaxToolRounds;

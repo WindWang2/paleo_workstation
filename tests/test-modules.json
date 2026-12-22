@@ -160,7 +160,10 @@
   "app_agentproviders": [
     "tst_pigeneratedoutputs_native",
     "tst_pythonanalysiswiring",
-    "tst_pythongeneratedoutputs_native"
+    "tst_pythongeneratedoutputs_native",
+    "tst_pythonnumerictable_native",
+    "tst_pythonseismictrace_native",
+    "tst_pythontableoutput_native"
   ],
   "batchjobpanel": [
     "tst_batchjobpanel"
@@ -407,11 +410,8 @@
     "tst_projectdata",
     "tst_python_linux_unavailable",
     "tst_python_windows_unavailable",
-    "tst_pythonnumerictable_native",
     "tst_pythonrepl",
-    "tst_pythonseismictrace_native",
     "tst_pythonseismictracewiring",
-    "tst_pythontableoutput_native",
     "tst_scriptprocessscope",
     "tst_scriptprotocol",
     "tst_scriptrunner",

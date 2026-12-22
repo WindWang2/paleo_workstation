@@ -7,6 +7,8 @@
 // 读页不重新执行原查询（catalog 读取计数不变），也不签发新引用。
 #include "../support/paleo_qtest_batch.h"
 #include "workflow/aichatcontroller.h"
+#include "workflow/aichatcontextprojection.h"
+#include "workflow/chattoolselection.h"
 #include "workflow/aichattoolrunner.h"
 #include "workflow/chatresultstore.h"
 #include "services/toolresultprotocol.h"
@@ -735,7 +737,20 @@ void TestH7ResultWire::multiCallFrameKeepsIndependentQuotas() {
   controller.setConfig(config);
   QSignalSpy started(&controller, &AiChatController::toolExecutionStarted);
   QSignalSpy errors(&controller, &AiChatController::errorOccurred);
-  controller.sendUserText(QStringLiteral("同一帧查两次，再读第二个结果"));
+  // #955：默认历史预算调为 32768 后小负载下两次调用配额都顶满 8KiB 上限而相等；
+  // 本测试验证两次独立次上限配额，把本轮已用预算垫到非饱和窗口中部（单次配额约 4.8 KB），
+  // 原 quotas.at(0) != quotas.at(1) 与上下界断言全部保留。
+  paleo::chat::ContextProjectionLimits limits;
+  limits.maxHistoryTurns = AiChatController::kMaxHistoryTurns;
+  limits.historyTokenBudget = AiChatController::kHistoryTokenBudget;
+  const auto promptBuilder = [&controller](const QVector<AiToolSpec> &) { return controller.systemPrompt(); };
+  const auto initPlan = paleo::chat::buildInitialSnapshot(controller.tools(), controller.session(), config, promptBuilder, limits);
+  QVERIFY(initPlan.ok);
+  const int schemaTokens = paleo::chat::toolSchemaTokens(initPlan.snapshot.specs());
+  const QString baseText = QStringLiteral("同一帧查两次，再读第二个结果");
+  const int targetUsedTokens = AiChatController::kHistoryTokenBudget - 3000;
+  const int asciiPadChars = qMax(0, (targetUsedTokens - schemaTokens - AiChatController::estimateTokens(baseText)) * 4);
+  controller.sendUserText(baseText + QString(asciiPadChars, QLatin1Char('x')));
   QTRY_VERIFY_WITH_TIMEOUT(!controller.streaming(), 30000);
   QVERIFY2(errors.isEmpty(), errors.isEmpty() ? "" : qPrintable(errors.first().first().toString()));
   QVERIFY(!refA.isEmpty());

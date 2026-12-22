@@ -4,9 +4,9 @@
 #include <QFile>
 #include <QTemporaryDir>
 
-#include "../src/algorithms/stratgrid/stratgrid.h"
-#include "../src/algorithms/stratgrid/upscale.h"
-#include "../src/io/lasparser.h"
+#include "../../src/algorithms/stratgrid/stratgrid.h"
+#include "../../src/algorithms/stratgrid/upscale.h"
+#include "../../src/io/lasparser.h"
 
 #include <cmath>
 #include <limits>

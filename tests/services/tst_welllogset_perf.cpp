@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QDebug>
 #include <QDir>
@@ -302,5 +303,5 @@ void TestWellLogSetPerf::realArea_headerIndexOrSkip()
   QVERIFY(curves > 0);
 }
 
-QTEST_MAIN(TestWellLogSetPerf)
+PALEO_QTEST_MAIN( TestWellLogSetPerf )
 #include "tst_welllogset_perf.moc"

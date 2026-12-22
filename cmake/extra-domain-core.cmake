@@ -953,7 +953,9 @@ target_sources(paleo_algorithms_obj PRIVATE
   src/algorithms/stratgrid/objectmodel.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 # P4c：源已迁出 paleo_ui
-add_paleo_test(tst_upscale LIBS paleo_algorithms paleo_io)
+add_paleo_test(tst_upscale LIBS paleo_algorithms paleo_io
+  SOURCES tests/algorithms/tst_upscale.cpp
+)
 target_compile_definitions(tst_upscale PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 add_paleo_test(tst_propworkflow LIBS paleo_workflow)

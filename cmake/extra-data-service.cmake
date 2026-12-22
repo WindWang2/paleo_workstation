@@ -31,7 +31,9 @@ target_sources(paleo_io_obj PRIVATE src/io/areamodel.cpp src/io/areamodel_crs.cp
 target_sources(paleo_services_core_obj PRIVATE src/services/areainventory.cpp)
 add_paleo_test(tst_areainventory LIBS paleo_services_core paleo_domain Qt6::Core SOURCES tests/services/tst_areainventory.cpp MODULE services)
 target_link_libraries(paleo_ui_shell_obj PRIVATE Paleo::paleo_data_service)
-add_paleo_test(tst_dataserviceimportwizard LIBS paleo_domain paleo_io paleo_qgis_map paleo_store paleo_ui_common paleo_ui_data paleo_workflow_project paleo_workflow)
+add_paleo_test(tst_dataserviceimportwizard LIBS paleo_domain paleo_io paleo_qgis_map paleo_store paleo_ui_common paleo_ui_data paleo_workflow_project paleo_workflow
+  SOURCES tests/domain/tst_dataserviceimportwizard.cpp
+)
 target_link_libraries(paleo_services_core_obj PRIVATE Paleo::paleo_data_service)
 target_link_libraries(paleo_workflow_session_obj PRIVATE Paleo::paleo_data_service)
 # paleo_ui_link_reason: 依赖 wellsectionpanel（裸 paleo_ui）；地震 canvas 已在 seismic

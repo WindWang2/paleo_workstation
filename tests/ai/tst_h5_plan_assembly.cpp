@@ -2,15 +2,15 @@
 #include <QtTest>
 #include "app/aiconversationwiring.h"
 #include "app/capabilityhostwiring.h"
-#include "../src/ai/chat/llmclient.h"
-#include "../src/app/appcontext.h"
-#include "../src/ui/ai/aiconversationcard.h"
-#include "../src/ui/ai/aiassistdock.h"
-#include "../src/ui/ai/aiplanreviewwidget.h"
-#include "../src/ui/paleomainwindow.h"
-#include "../src/workflow/aichatcontroller.h"
-#include "../src/workflow/aiplanpresentation.h"
-#include "../src/workflow/aioperationpresentation.h"
+#include "../../src/ai/chat/llmclient.h"
+#include "../../src/app/appcontext.h"
+#include "../../src/ui/ai/aiconversationcard.h"
+#include "../../src/ui/ai/aiassistdock.h"
+#include "../../src/ui/ai/aiplanreviewwidget.h"
+#include "../../src/ui/paleomainwindow.h"
+#include "../../src/workflow/aichatcontroller.h"
+#include "../../src/workflow/aiplanpresentation.h"
+#include "../../src/workflow/aioperationpresentation.h"
 #include <QApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -32,8 +32,8 @@
 #include <QTranslator>
 #include <QListWidget>
 #include <QTableWidget>
-#include "../src/ui/paleotheme.h"
-#include "../src/ai/chat/chatsession.h"
+#include "../../src/ui/paleotheme.h"
+#include "../../src/ai/chat/chatsession.h"
 
 // H5 W9：真实装配路径验证——AppContext + PaleoMainWindow + attachAiAssistant +
 // installConversationPresentation（内部追加 installPlanWorkbench）全链。

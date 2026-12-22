@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include "algorithms/inversion/wavelet.h"
 // goal/seismic-inversion — 性能门：263k 级合成体全量带限反演墙钟预算 + 道并行
 // 加速比。RUN_SERIAL（perf 类本机负载敏感）。真工区实测在
@@ -11,8 +12,8 @@
 
 #include <cmath>
 
-#include "../src/algorithms/inversion/wavelet.h"
-#include "../src/workflow/inversionworkflow.h"
+#include "../../src/algorithms/inversion/wavelet.h"
+#include "../../src/workflow/inversionworkflow.h"
 
 using namespace paleo::inv;
 using paleo::inversion::Wavelet;
@@ -185,5 +186,5 @@ void TestInversionPerf::parallelSpeedup()
                           .arg(QString::number(speedup, 'f', 2))));
 }
 
-QTEST_MAIN(TestInversionPerf)
+PALEO_QTEST_MAIN( TestInversionPerf )
 #include "tst_inversion_perf.moc"

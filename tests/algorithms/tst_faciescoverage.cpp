@@ -15,7 +15,7 @@
 #include <gdal.h>
 #include <cpl_conv.h>
 #include <ogr_spatialref.h>
-#include "../src/algorithms/paleoalgorithms.h"
+#include "../../src/algorithms/paleoalgorithms.h"
 
 class TestFaciesCoverage : public QObject {
   Q_OBJECT

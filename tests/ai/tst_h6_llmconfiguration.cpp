@@ -23,14 +23,14 @@
 #include <QTimer>
 #include <functional>
 
-#include "../src/ai/chat/llmclient.h"
-#include "../src/ui/ai/aiassistdock.h"
-#include "../src/ui/ai/aiconfigurationwiring.h"
-#include "../src/ui/ai/llmconfigdialog.h"
-#include "../src/ui/ai/llmdiagnosticspanel.h"
-#include "../src/ui/paleotheme.h"
-#include "../src/workflow/aichatcontroller.h"
-#include "../src/workflow/llmconnectiondiagnostics.h"
+#include "../../src/ai/chat/llmclient.h"
+#include "../../src/ui/ai/aiassistdock.h"
+#include "../../src/ui/ai/aiconfigurationwiring.h"
+#include "../../src/ui/ai/llmconfigdialog.h"
+#include "../../src/ui/ai/llmdiagnosticspanel.h"
+#include "../../src/ui/paleotheme.h"
+#include "../../src/workflow/aichatcontroller.h"
+#include "../../src/workflow/llmconnectiondiagnostics.h"
 
 // H6 配置面回归：真实 LlmConfigDialog + openAiConfiguration 闭环（视图意图
 // 与功能层协调器对接），覆盖 W1 表单往返（totalTimeoutMs 保留、maxTokens

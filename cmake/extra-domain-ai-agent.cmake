@@ -424,7 +424,9 @@ add_paleo_test(tst_h6_modeldiagnostics LIBS paleo_workflow_llmdiagnostics paleo_
 # 配置对话框诊断接缝与草稿字段一致性（真实 LlmConfigDialog +
 # openAiConfiguration 闭环；totalTimeoutMs 保留、maxTokens 域守卫、
 # 凭据来源判定、模型选择只填草稿）。
-add_paleo_test(tst_h6_llmconfiguration LIBS paleo_ai paleo_ui_ai paleo_ui_theme paleo_workflow_aichat paleo_workflow_llmdiagnostics paleo_workflow)
+add_paleo_test(tst_h6_llmconfiguration LIBS paleo_ai paleo_ui_ai paleo_ui_theme paleo_workflow_aichat paleo_workflow_llmdiagnostics paleo_workflow
+  SOURCES tests/ai/tst_h6_llmconfiguration.cpp
+)
 
 # deb 闭包路线（Linux）：传递依赖（QGIS/Qt 全链）按前缀序解析——只注入测试
 # 进程（ENVIRONMENT_MODIFICATION），ctest 本体不带该 LD_LIBRARY_PATH（系统
@@ -715,7 +717,9 @@ target_sources(paleo_store_obj PRIVATE
 target_sources(paleo_workflow_session_obj PRIVATE
   src/workflow/operationprivatedir.cpp)
 add_paleo_test(tst_agent_operation_namespace LIBS paleo_store)
-add_paleo_test(tst_agent_operation_integrity LIBS paleo_workflow paleo_services paleo_store)
+add_paleo_test(tst_agent_operation_integrity LIBS paleo_workflow paleo_services paleo_store
+  SOURCES tests/workflow/tst_agent_operation_integrity.cpp
+)
 
 # ==== merged from cmake/extra-g5-agent-conversation-workbench.cmake ====
 # 并行方向挂点：G5 agent-conversation-workbench（2026-11-21 批次）
@@ -797,7 +801,9 @@ add_paleo_test(tst_h5_plan_presentation LIBS paleo_workflow paleo_services paleo
 # tst_h5_plan_workbench 已并入 extra-ai-chat.cmake 的 #980 第四十七批 runner。
 # H5 真实装配测试：AppContext + PaleoMainWindow + installConversationPresentation
 # → 计划 presenter/dock/面板接线（真实主窗证据，W9）。
-add_paleo_test(tst_h5_plan_assembly LIBS paleo_ai paleo_app paleo_ui_ai paleo_ui_shell paleo_ui_theme paleo_workflow_aichat)
+add_paleo_test(tst_h5_plan_assembly LIBS paleo_ai paleo_app paleo_ui_ai paleo_ui_shell paleo_ui_theme paleo_workflow_aichat
+  SOURCES tests/ai/tst_h5_plan_assembly.cpp
+)
 
 # ==== merged from cmake/extra-h2-agent-session-archive.cmake ====
 # H2（agent-session-archive，2026-11-22）：私有会话档案有界读写、容量准入
@@ -904,9 +910,6 @@ target_sources(paleo_app_obj PRIVATE
 # 导航原子覆盖真实选择总线/主画布/预览页与 runner 分派：链 paleo_ui +
 # paleo_qgis + paleo_workflow（offscreen 断言；真实可见窗口验证走手动
 # PALEO_I4_GUI_EVIDENCE_DIR 流程，同 I3 先例）。
-add_paleo_test(tst_i4_navigation_atoms LIBS paleo_workflow paleo_qgis paleo_ai paleo_io paleo_linkage paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_preview paleo_workflow_capability)
-target_compile_definitions(tst_i4_navigation_atoms PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 
 # ==== merged from cmake/extra-k1-agent-trace-inversion-atoms.cmake ====
 # 并行方向挂点：codex/paleo-k1-agent-trace-inversion-atoms-20261129（K1 受管单道相对阻抗反演原子）

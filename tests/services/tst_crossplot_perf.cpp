@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include "catalog/datacatalog.h"
 #include "io/lasparser.h"
 #include "metadata/paleoprojectstore.h"
@@ -188,5 +189,5 @@ void TestPerf::realArea() {
   if (!logs.samples.rows())
     QVERIFY(!FaciesClassificationService::classify(logs.samples, o).ok);
 }
-QTEST_APPLESS_MAIN(TestPerf)
+PALEO_QTEST_APPLESS_MAIN( TestPerf )
 #include "tst_crossplot_perf.moc"

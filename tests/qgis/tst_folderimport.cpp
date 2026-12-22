@@ -2,33 +2,34 @@
 // 覆盖：previewFolder 只列不导、importFolder 同步路径 + importActiveChanged
 // 双发、importFolderRow 重试、importFile 同步路径、importedWellHeadAsset
 // 文件名回查、projectopen 的 stampSourceArea 目录门控。
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QSet>
 #include <QTemporaryDir>
-#include "support/paleo_test_tempdir.h"
+#include "../support/paleo_test_tempdir.h"
 #include <QSignalSpy>
 #include <QSemaphore>
 #include <QScopeGuard>
 
-#include "../src/catalog/datacatalog.h"
-#include "../src/io/dataimportservice.h"
-#include "../src/metadata/layermanifest.h"
-#include "../src/metadata/paleoprojectfile.h"
-#include "../src/metadata/paleoprojectstore.h"
-#include "../src/qgis/qgislayerservice.h"
-#include "../src/qgis/qgisprojectservice.h"
-#include "../src/qgis/qgisruntime.h"
-#include "../src/workflow/folderimport.h"
-#include "../src/catalog/importledger.h"
-#include "../src/services/paleotaskservice.h"
-#include "../src/ui/dialogs/folderconfirm.h"
-#include "perfbudget_relax.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/io/dataimportservice.h"
+#include "../../src/metadata/layermanifest.h"
+#include "../../src/metadata/paleoprojectfile.h"
+#include "../../src/metadata/paleoprojectstore.h"
+#include "../../src/qgis/qgislayerservice.h"
+#include "../../src/qgis/qgisprojectservice.h"
+#include "../../src/qgis/qgisruntime.h"
+#include "../../src/workflow/folderimport.h"
+#include "../../src/catalog/importledger.h"
+#include "../../src/services/paleotaskservice.h"
+#include "../../src/ui/dialogs/folderconfirm.h"
+#include "../perfbudget_relax.h"
 
 #include <QDialog>
 #include <QElapsedTimer>
 #include <QLabel>
 #include <QPushButton>
-#include "../src/workflow/projectopen.h"
+#include "../../src/workflow/projectopen.h"
 
 class TestFolderImport : public QObject
 {
@@ -1508,17 +1509,7 @@ void folderConfirmEstimateForceImportAndErrorReport()
   }
 };
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestFolderImport tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestFolderImport )
+
 
 #include "tst_folderimport.moc"

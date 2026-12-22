@@ -1,12 +1,13 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <cmath>
 #include <QFile>
 #include <QTemporaryDir>
 
-#include "../src/domain/projectclassifier.h"
-#include "../src/io/wellfileparsers.h"
-#include "../src/io/lasparser.h"
-#include "../src/io/segytextheader.h"
+#include "../../src/domain/projectclassifier.h"
+#include "../../src/io/wellfileparsers.h"
+#include "../../src/io/lasparser.h"
+#include "../../src/io/segytextheader.h"
 
 // plan §3 分类表 + §3 解析列契约：
 // 井位/井分层/时深/层位 路径段、扩展名表、XML 内容判定；
@@ -308,5 +309,5 @@ void TestProjectParsers::segyTextHeaderCodecRoundTrip()
            QString::fromLatin1(text));
 }
 
-QTEST_MAIN(TestProjectParsers)
+PALEO_QTEST_MAIN( TestProjectParsers )
 #include "tst_projectparsers.moc"

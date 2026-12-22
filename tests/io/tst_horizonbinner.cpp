@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QTemporaryDir>
 #include <QElapsedTimer>
@@ -7,7 +8,7 @@
 #include <QDir>
 #include <cmath>
 
-#include "../src/io/horizonbinner.h"
+#include "../../src/io/horizonbinner.h"
 
 #include <gdal.h>
 #include <gdal_priv.h>
@@ -535,5 +536,5 @@ void TestHorizonBinner::writeGeoTiffRejectsNonInlineCrsForms()
   }
 }
 
-QTEST_MAIN(TestHorizonBinner)
+PALEO_QTEST_MAIN( TestHorizonBinner )
 #include "tst_horizonbinner.moc"

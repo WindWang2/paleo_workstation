@@ -367,7 +367,7 @@ target_sources(paleo_io_obj PRIVATE src/io/originalpackage.cpp src/io/checkshote
 target_sources(paleo_io_parse_obj PRIVATE src/io/horizongridexchange.cpp)
 # #1027 批4：剖面分层交换 CSV 只依赖纯 WellTable 记录类型，编入 paleo_io_parse。
 target_sources(paleo_io_parse_obj PRIVATE src/io/sectiontopscsv.h src/io/sectiontopscsv.cpp)
-add_paleo_test(tst_originalpackage LIBS paleo_services paleo_io)
+add_paleo_test(tst_originalpackage LIBS paleo_services paleo_io MODULE services)
 target_compile_definitions(tst_originalpackage PRIVATE PALEO_ORIGINAL_FIXTURES="${CMAKE_SOURCE_DIR}")
 
 # #980 第三十五批：5 个 Data_service-backed workflow QTest 共享一个 runner；
@@ -394,7 +394,7 @@ add_paleo_test_batch(tst_dataworkflow_batch
 # ==== merged from cmake/extra-data-asset-deepening.cmake ====
 # 任务 A（数据/资产/图谱深化 2026-10-13）：资料图谱契约/性能回归
 # （tst_datagraph：#424 交付的 datagraph 家族首个直接测试）。
-add_paleo_test(tst_dataopssidecar LIBS paleo_store)  # sidecar 原子写/损坏告警
+add_paleo_test(tst_dataopssidecar LIBS paleo_store MODULE store)  # sidecar 原子写/损坏告警
 # opt-01（2026-10-16）：资料图谱页返回栈页面级契约。
 # tst_datagraphpage 已并入 paleo-tests.cmake 的 #980 第四十九批 runner。
 
@@ -411,7 +411,7 @@ add_paleo_test(tst_dataopssidecar LIBS paleo_store)  # sidecar 原子写/损坏�
 # goal/perf-systematize 簇5：真工区内存预算门（RSS 上限 + 开/放循环泄漏
 # 嗅探；同款 env 门控未设即 QSKIP）。RSS 计量面挂串行（malloc_trim 采样
 # 对并发堆扰动敏感）。
-add_paleo_test(tst_mem_budget LIBS paleo_sbm)
+add_paleo_test(tst_mem_budget LIBS paleo_sbm MODULE sbm)
 set_tests_properties(tst_mem_budget PROPERTIES RUN_SERIAL TRUE)
 
 # ==== merged from cmake/extra-deepen-b.cmake ====
@@ -422,13 +422,14 @@ set_tests_properties(tst_mem_budget PROPERTIES RUN_SERIAL TRUE)
 # ---- B1：correlation 大 LAS 异步化（quiet 任务 + 世代号回填）----
 
 # ---- B2：导入队列真进度条（整体进度/ETA/取消钩子 + 生产 runner 适配器）----
-add_paleo_test(tst_importqueue_progress LIBS paleo_services_runtime paleo_ui_data paleo_services)
+add_paleo_test(tst_importqueue_progress LIBS paleo_services_runtime paleo_ui_data paleo_services MODULE services_runtime)
 
 # ---- B3：栅格金字塔消费侧（Lazy 批量接线 + GDAL .ovr + 大图读块对照）----
 
 # ---- B4：catalog.sqlite 触发条件实测（PALEO_CATALOG_SCALE 按需；默认 SKIP）----
 add_paleo_test(tst_catalog_scale LIBS paleo_io paleo_store
   SOURCES tests/io/tst_catalog_scale.cpp
+  MODULE io
 )
 
 # ==== merged from cmake/extra-deepen-c.cmake ====
@@ -443,12 +444,12 @@ add_paleo_test(tst_catalog_scale LIBS paleo_io paleo_store
 # 周期回归；D3 打印对话框原生接线。
 
 # 伞式（app 面全栈）：AppContext + PaleoMainWindow 真实壳驱动剖面生命周期
-add_paleo_test(tst_sectionlifecycle LIBS paleo_app paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_projectdata paleo_services_runtime paleo_services_seismic paleo_store paleo_ui_notify paleo_ui_seismic paleo_ui_shell paleo_ui_wellcomposite paleo_ui_wellsection paleo_workflow_seismic)
+add_paleo_test(tst_sectionlifecycle LIBS paleo_app paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_projectdata paleo_services_runtime paleo_services_seismic paleo_store paleo_ui_notify paleo_ui_seismic paleo_ui_shell paleo_ui_wellcomposite paleo_ui_wellsection paleo_workflow_seismic MODULE app)
 
 # ==== merged from cmake/extra-derivation-graph.cmake ====
 # 方向 36：版本衍生血缘图，服务取数 / 视图纯绘制。
 target_sources(paleo_services_core_obj PRIVATE src/services/derivationgraph.cpp)
-add_paleo_test(tst_derivationgraph LIBS paleo_io paleo_qgis_map paleo_services_core paleo_services_preview paleo_store paleo_ui_data paleo_ui_preview paleo_ui_shell paleo_ui_theme paleo_workflow_ops)
+add_paleo_test(tst_derivationgraph LIBS paleo_io paleo_qgis_map paleo_services_core paleo_services_preview paleo_store paleo_ui_data paleo_ui_preview paleo_ui_shell paleo_ui_theme paleo_workflow_ops MODULE io)
 
 # ==== merged from cmake/extra-p2-data-query.cmake ====
 # P2 data-query —— 统一筛选、列漏斗与批操作选区（docs/progress/p2-data-query-20261108.md）。
@@ -456,7 +457,6 @@ add_paleo_test(tst_derivationgraph LIBS paleo_io paleo_qgis_map paleo_services_c
 # 根 CMakeLists 的模块源列表）。
 
 # 不实例化 DataListPanel，直接锁 CompiledQuery/DataQuery 行为。
-add_paleo_test(tst_dataquery LIBS paleo_ui_data)
 
 # 端到端：真实临时工程 + DataListPanel 五视图/分页/选区/漏斗提交面。
 # RUN_SERIAL：含 300+ 资产刷新与 stat 走查断言（tst_assetpaging 同先例）。
@@ -480,7 +480,7 @@ target_sources(paleo_io_parse_obj PRIVATE
   src/io/xmlstreamsafety.cpp
 )
 
-add_paleo_test(tst_p1_import_integrity LIBS paleo_workflow ZLIB::ZLIB)
+add_paleo_test(tst_p1_import_integrity LIBS paleo_workflow ZLIB::ZLIB MODULE workflow)
 
 # ==== merged from cmake/extra-a-async-previews.cmake ====
 # A｜异步预览与交会数据读取（#961/#974）：闭环测试（预算适配器随

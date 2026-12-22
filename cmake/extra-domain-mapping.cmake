@@ -271,11 +271,6 @@ target_link_libraries(paleo_workflow_mapping_obj PUBLIC
 
 target_link_libraries(paleo_workflow INTERFACE paleo_workflow_mapping)
 
-add_paleo_test(tst_mappingpredictionmetadata
-  LIBS paleo_workflow_mapping Qt6::Core
-  SOURCES tests/workflow/tst_mappingpredictionmetadata.cpp
-  MODULE workflow
-)
 
 # ==== merged from cmake/extra-workflow-capability.cmake ====
 # P3e：paleo_workflow_capability —— capability host / recovery / agent display 编排（workflow-ai）。
@@ -640,13 +635,10 @@ endforeach()
 target_sources(paleo_algorithms_obj PRIVATE src/algorithms/cluster/cluster.cpp)
 target_sources(paleo_services_core_obj PRIVATE src/services/crossplotsamples.cpp)
 # tst_crossplot_samples 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
-add_paleo_test(tst_crossplotpanel LIBS paleo_services_core paleo_services_well paleo_ui_theme paleo_ui_wellcomposite
-  SOURCES tests/services/tst_crossplotpanel.cpp
-)
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/crossplotmaplink.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/crossplotcontroller.cpp)
 set_tests_properties(tst_crossplot_perf PROPERTIES RUN_SERIAL TRUE)
-add_paleo_test(tst_crossplot_controller LIBS paleo_app)
+add_paleo_test(tst_crossplot_controller LIBS paleo_app MODULE app)
 
 # ==== merged from cmake/extra-evolution.cmake ====
 # goal/sedimentary-evolution（方向35）— 沉积体系多期演化分析。
@@ -665,8 +657,8 @@ target_sources(paleo_io_obj PRIVATE
 # P4c：源已迁出 paleo_ui
 # extra-evolution.cmake 的 include 点在 add_paleo_test 定义之后（根
 # CMakeLists 模块表区），测试可直接注册。
-add_paleo_test(tst_evolution_workflow LIBS paleo_workflow paleo_io)
-add_paleo_test(tst_evolutionplayer LIBS paleo_domain paleo_linkage paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme)
+add_paleo_test(tst_evolution_workflow LIBS paleo_workflow paleo_io MODULE workflow)
+add_paleo_test(tst_evolutionplayer LIBS paleo_domain paleo_linkage paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme MODULE domain)
 
 # ==== merged from cmake/extra-faultinterp.cmake ====
 # goal/fault-interpretation — 断层解释数据框架与拾取工具
@@ -701,13 +693,13 @@ target_link_libraries(paleo_workflow INTERFACE paleo_linkage Qt6::Gui)
 
 # 编排：原语逐拍 undo/redo、SelectionContext 载荷/回声、多层位切割独立
 # 存取、写队列落盘重开、catalog fault 角色链接、切割镜像层
-add_paleo_test(tst_faultinterp LIBS paleo_workflow paleo_linkage paleo_store)
 
 # 剖面 UI：IL 拾取落账+回显、时间切片拒拾、任意线身份稳定、联动高亮、
 # 面板树/切割意图、保存重开全闭环还原（offscreen）
 # paleo_ui_link_reason: 依赖 ui/faults/faultmanagerpanel（仍在裸 paleo_ui；剖面 dock 已在 seismic）
 add_paleo_test(tst_faultsectionui LIBS paleo_linkage paleo_services_runtime paleo_services_seismic paleo_store paleo_ui_seismic paleo_workflow_seismic paleo_workflow
   SOURCES tests/linkage/tst_faultsectionui.cpp
+  MODULE linkage
 )
 
 # ==== merged from cmake/extra-fault-surface.cmake ====
@@ -721,14 +713,14 @@ target_sources(paleo_algorithms_obj PRIVATE
 target_link_libraries(paleo_workflow INTERFACE paleo_algorithms)
 
 # 成面几何、断距、剖面交线、体域阻断、100×200 墙钟。主体是功能断言，串行防抖动。
-add_paleo_test(tst_faultsurface LIBS paleo_algorithms)
+add_paleo_test(tst_faultsurface LIBS paleo_algorithms MODULE algorithms)
 set_tests_properties(tst_faultsurface PROPERTIES RUN_SERIAL TRUE)
 
 
 # C2a：faultsurfacerenderer → paleo_ui_seismic
 
 # C3 第二撮：faultsurfacerenderer + 3D/剖面视口均在 paleo_ui_seismic
-add_paleo_test(tst_faultsurfaceview LIBS paleo_ui_seismic)
+add_paleo_test(tst_faultsurfaceview LIBS paleo_ui_seismic MODULE ui_seismic)
 
 # ==== merged from cmake/extra-geostat.cmake ====
 # goal/geostat — 地质统计学方法包（变差函数 / 克里金 / SGS / 断层绕距）。
@@ -764,7 +756,7 @@ target_sources(paleo_algorithms_obj PRIVATE
 # 等价性功能断言在 tst_algorithms（preparedHullMatchesUnpreparedContains /
 # constraintIdwHullClipPreparedIdentical）；这里只放墙钟对比，打 perf 标签
 #（见 cmake/paleo-test-labels.cmake 的 _paleo_perf_tests）。
-add_paleo_test(tst_idw_hullclip_perf LIBS paleo_algorithms paleo_algorithms_qgs paleo_qgis_core_deps Qt6::Widgets)
+add_paleo_test(tst_idw_hullclip_perf LIBS paleo_algorithms paleo_algorithms_qgs paleo_qgis_core_deps Qt6::Widgets MODULE algorithms)
 
 # ==== merged from cmake/extra-mapping.cmake ====
 # cmake/extra-mapping.cmake — wave/mapping-editing 新增源文件/测试挂载点
@@ -772,7 +764,7 @@ add_paleo_test(tst_idw_hullclip_perf LIBS paleo_algorithms paleo_algorithms_qgs 
 
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/topologicalindex.cpp src/qgis/mapfeaturepicker.cpp src/qgis/mapfeatureselection.cpp)
 
-add_paleo_test(tst_mapping_async_explanation LIBS paleo_ai paleo_domain paleo_qgis_edit paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_mapping paleo_workflow_aichat paleo_workflow_mapping paleo_workflow Qt6::Network)
+add_paleo_test(tst_mapping_async_explanation LIBS paleo_ai paleo_domain paleo_qgis_edit paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_mapping paleo_workflow_aichat paleo_workflow_mapping paleo_workflow Qt6::Network MODULE ai)
 
 # ==== merged from cmake/extra-p5-mapbook-delivery.cmake ====
 # P5 mapbook-delivery（方向三：编图表达与成果交付）——井点数值表达与地图册
@@ -800,12 +792,12 @@ target_link_libraries(paleo_qgis_map_obj PRIVATE paleo_domain)
 # 六个 facies/evidence 纯 domain 测试已并入 #980 第十批 tst_domain_batch，保留 ctest 逻辑名不变。
 
 
-add_paleo_test(tst_composeattribution LIBS paleo_workflow)  # G03/G10a：图斑级冻结输入归因重放 + 融合/转面回执
-add_paleo_test(tst_impactrecompute LIBS paleo_workflow)  # G05/G09：空间影响分析 + 受控重算闭环
-add_paleo_test(tst_workbench_impactoutcome LIBS paleo_ui_mapping)  # #740：后台影响/对比终态文案
+add_paleo_test(tst_composeattribution LIBS paleo_workflow MODULE workflow)  # G03/G10a：图斑级冻结输入归因重放 + 融合/转面回执
+add_paleo_test(tst_impactrecompute LIBS paleo_workflow MODULE workflow)  # G05/G09：空间影响分析 + 受控重算闭环
+add_paleo_test(tst_workbench_impactoutcome LIBS paleo_ui_mapping MODULE ui_mapping)  # #740：后台影响/对比终态文案
 set_tests_properties(tst_workbench_impactoutcome PROPERTIES TIMEOUT 30)
 # tst_evidenceindex（G08/G12 证据反向索引）已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
-add_paleo_test(tst_mappingconstraintimportjob LIBS paleo_workflow)  # #978 批 2：约束导入作业组件窄依赖契约
+add_paleo_test(tst_mappingconstraintimportjob LIBS paleo_workflow MODULE workflow)  # #978 批 2：约束导入作业组件窄依赖契约
 # #980 第二十六批：5 个 MappingWorkbench 已抽离组件契约 QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 5 份
 # paleo_workflow 静态闭包。合并资格已审计：测试类名唯一；helper 均在
@@ -831,13 +823,15 @@ add_paleo_test_batch(tst_mapping_components_batch
     tests/workflow/tst_mappingreadcache.cpp)
 target_compile_definitions(tst_mapping_components_batch PRIVATE
   PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-add_paleo_test(tst_evidencee2e LIBS paleo_workflow)  # G14/G11：端到端场景 + 点击路径有界性与 BASELINE
+add_paleo_test(tst_evidencee2e LIBS paleo_workflow MODULE workflow)  # G14/G11：端到端场景 + 点击路径有界性与 BASELINE
 
 add_paleo_test(tst_evidenceselection LIBS paleo_linkage paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme paleo_workflow_mapping
   SOURCES tests/linkage/tst_evidenceselection.cpp
+  MODULE linkage
 )
 add_paleo_test(tst_evidencesourcevalidation LIBS paleo_workflow
   SOURCES tests/workflow/tst_evidencesourcevalidation.cpp
+  MODULE workflow
 )
 
 # ==== merged from cmake/extra-qgis-ui-deepening.cmake ====
@@ -846,7 +840,7 @@ add_paleo_test(tst_evidencesourcevalidation LIBS paleo_workflow
 # B 任务（QGIS/UI 工作流深化）：层位状态一致性壳级回归
 #（AppContext + PaleoMainWindow + attachWorkflows/attachMapping 真实壳）。
 
-add_paleo_test(tst_shell_horizonstate LIBS paleo_app paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_store paleo_ui_data paleo_ui_edittools paleo_ui_shell) # 伞式（app 面全栈，tst_shell_projectlifecycle 模式）
+add_paleo_test(tst_shell_horizonstate LIBS paleo_app paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_store paleo_ui_data paleo_ui_edittools paleo_ui_shell MODULE app) # 伞式（app 面全栈，tst_shell_projectlifecycle 模式）
 
 # ==== merged from cmake/extra-realization.cmake ====
 # 方向 47：多 realization / 不确定性——集合契约（catalog）+ 逐像元统计核
@@ -866,7 +860,7 @@ target_sources(paleo_algorithms_obj PRIVATE src/algorithms/ensemblestats.cpp)
 # P2j：mapping UI 源已迁 paleo_ui_mapping
 # 编排：成员栅格→集合登记→统计派生→两集合差值 + provenance 断言。
 # 面板：intent 信号参数/不重复发射、缺号/单成员诚实态、动画帧序。
-add_paleo_test(tst_realizationpanel LIBS paleo_store paleo_ui_mapping)
+add_paleo_test(tst_realizationpanel LIBS paleo_store paleo_ui_mapping MODULE store)
 
 # #980 第三十四批：realization/raster workflow 两个 QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 2 份
@@ -914,9 +908,11 @@ target_sources(paleo_qgis_map_obj PRIVATE
 # P3f：mapping 编排已迁 paleo_workflow_mapping
 add_paleo_test(tst_p3_factor_identity LIBS paleo_workflow paleo_qgis
   SOURCES tests/workflow/tst_p3_factor_identity.cpp
+  MODULE workflow
 )
 add_paleo_test(tst_p3_factor_evidence LIBS paleo_workflow paleo_qgis
   SOURCES tests/workflow/tst_p3_factor_evidence.cpp
+  MODULE workflow
 )
 
 # ==== merged from cmake/extra-surfaceops.cmake ====
@@ -949,7 +945,7 @@ target_sources(paleo_ui_shell_obj PRIVATE
 # 编辑器一次绑定（#1015）、失败分支一致性（#1017）、复制身份映射（#990）。
 # 真实 GPKG + 生产 session starter + ClosureEditStack + 计数 oracle。
 #（Paleo::paleo_data_service 同 tst_workflows：workflow 头面所需的链接集。）
-add_paleo_test(tst_p5_edit_lifecycle LIBS paleo_workflow)
+add_paleo_test(tst_p5_edit_lifecycle LIBS paleo_workflow MODULE workflow)
 set_tests_properties(tst_p5_edit_lifecycle PROPERTIES TIMEOUT 600)
 
 # ==== merged from cmake/extra-ui-cmdregistry.cmake ====
@@ -962,7 +958,6 @@ target_sources(paleo_workflow_capability_obj PRIVATE
 )
 
 # tst_commandregistry（登记表自检）已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
-add_paleo_test(tst_capability_host LIBS paleo_app paleo_workflow)
 target_sources(paleo_qgis_map_obj PRIVATE
   src/qgis/commandlocatorfilter.cpp       # QGIS 封装：Ctrl+K 命令搜索过滤器（禁用带原因）
 )
@@ -970,7 +965,7 @@ target_sources(paleo_ui_shell_obj PRIVATE
   src/ui/commandactionbinder.cpp          # 视图层：QAction ↔ 命令（route / mirror / native 三种绑定）
   src/ui/paleomainwindow_commands.cpp     # 视图层：主窗命令处理器（工程/视图）+ Ctrl+K 命令过滤器挂接
 )
-add_paleo_test(tst_commandshell LIBS paleo_app paleo_io paleo_qgis_map paleo_services_capability paleo_store paleo_ui_mapping paleo_ui_shell paleo_ui_shortcuts paleo_workflow_capability paleo_workflow_project)                                                      # 真实主窗：入口全收编 + Ctrl+K + 源码闸
+add_paleo_test(tst_commandshell LIBS paleo_app paleo_io paleo_qgis_map paleo_services_capability paleo_store paleo_ui_mapping paleo_ui_shell paleo_ui_shortcuts paleo_workflow_capability paleo_workflow_project MODULE app)                                                      # 真实主窗：入口全收编 + Ctrl+K + 源码闸
 target_compile_definitions(tst_commandshell PRIVATE PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 if(TARGET paleo_lrelease)
   target_compile_definitions(tst_commandshell PRIVATE PALEO_TEST_HAS_TRANSLATIONS)
@@ -980,12 +975,12 @@ endif()
 # P6 地图版本保存保护与空间编辑增量历史。
 # P3f：mapping 编排已迁 paleo_workflow_mapping
 # P2j：mapping UI 源已迁 paleo_ui_mapping
-add_paleo_test(tst_p6_mapsave LIBS paleo_workflow paleo_qgis_edit paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_mapping paleo_workflow_mapping)
+add_paleo_test(tst_p6_mapsave LIBS paleo_workflow paleo_qgis_edit paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_mapping paleo_workflow_mapping MODULE workflow)
 
 # ==== merged from cmake/extra-c-workbench-commands.cmake ====
 # C｜工作台命令资格、页面反馈与绑定生命周期（codex/paleo-c-workbench-commands-20261120）
 # 新增源文件与专属测试挂点：单份动作目录、统一准入适配器与命令一致性回归。
 # P4：mapping/workbench 源已迁 paleo_ui_mapping
 
-add_paleo_test(tst_c_workbench_commands LIBS paleo_ai paleo_io paleo_linkage paleo_qgis_map paleo_services_preview paleo_store paleo_ui_common paleo_ui_data paleo_ui_mapping paleo_ui_shell paleo_workflow_capability paleo_workflow_dataops paleo_workflow_mapping paleo_workflow_ops)
+add_paleo_test(tst_c_workbench_commands LIBS paleo_ai paleo_io paleo_linkage paleo_qgis_map paleo_services_preview paleo_store paleo_ui_common paleo_ui_data paleo_ui_mapping paleo_ui_shell paleo_workflow_capability paleo_workflow_dataops paleo_workflow_mapping paleo_workflow_ops MODULE ai)
 

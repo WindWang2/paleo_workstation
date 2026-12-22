@@ -1,11 +1,11 @@
 // 层：测试壳
 #include <QtTest>
 
-#include "../src/services/commandspec.h"
-#include "../src/services/host/ipaleoappcontext.h"
-#include "../src/services/host/ipaleofeatureplugin.h"
-#include "../src/services/host/paleohostregistry.h"
-#include "../src/ui/host/shellhookregistry.h"
+#include "../../src/services/commandspec.h"
+#include "../../src/services/host/ipaleoappcontext.h"
+#include "../../src/services/host/ipaleofeatureplugin.h"
+#include "../../src/services/host/paleohostregistry.h"
+#include "../../src/ui/host/shellhookregistry.h"
 
 #include <QWidget>
 
@@ -162,5 +162,6 @@ private slots:
   }
 };
 
-QTEST_MAIN(TstHostContracts)
+#include "../support/paleo_qtest_batch.h"
+PALEO_QTEST_MAIN(TstHostContracts)
 #include "tst_host_contracts.moc"

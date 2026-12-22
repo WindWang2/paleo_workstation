@@ -23,8 +23,10 @@
     "tst_m4_curveexpression_contract",
     "tst_mapping_async_explanation",
     "tst_mappingworkbench",
+    "tst_modelcontractquery",
     "tst_onnx",
     "tst_onnxsessions",
+    "tst_pinned_inference",
     "tst_predict_challenger_r2",
     "tst_remotepredictrouter",
     "tst_tileinference",
@@ -36,9 +38,7 @@
   ],
   "ai_onnx": [
     "tst_mappingpages",
-    "tst_modelcontractquery",
-    "tst_modelregistry",
-    "tst_pinned_inference"
+    "tst_modelregistry"
   ],
   "algorithms": [
     "tst_algorithm_harness",
@@ -145,12 +145,14 @@
     "tst_m4_curveexpression_operations",
     "tst_m4_curveexpression_pi",
     "tst_portableenvironment",
+    "tst_pythonnumerictablewiring",
     "tst_sectionlifecycle",
     "tst_shell_chrome",
     "tst_shell_horizonstate",
     "tst_shell_projectlifecycle",
     "tst_shortcuts_shell",
     "tst_startupdatabases",
+    "tst_tracking_input",
     "tst_unit_onnx_agent",
     "tst_vdbshellwiring",
     "tst_wellfaciesagent"
@@ -158,9 +160,7 @@
   "app_agentproviders": [
     "tst_pigeneratedoutputs_native",
     "tst_pythonanalysiswiring",
-    "tst_pythongeneratedoutputs_native",
-    "tst_pythonnumerictablewiring",
-    "tst_tracking_input"
+    "tst_pythongeneratedoutputs_native"
   ],
   "batchjobpanel": [
     "tst_batchjobpanel"
@@ -377,6 +377,7 @@
     "tst_crashreport",
     "tst_crossplot_perf",
     "tst_crossplot_samples",
+    "tst_crossplotpanel",
     "tst_dataperf_index",
     "tst_errorhub",
     "tst_errorhub_storm",
@@ -439,9 +440,6 @@
   ],
   "services_artifactreader": [
     "tst_authenticatedartifactreader"
-  ],
-  "services_core": [
-    "tst_crossplotpanel"
   ],
   "services_fusion": [
     "tst_seismicattributefusion"
@@ -534,6 +532,7 @@
     "tst_dataops_incremental",
     "tst_dataops_ui_receipts",
     "tst_datapreview_documents",
+    "tst_dataquery",
     "tst_decorations",
     "tst_dockmanager",
     "tst_dragtop_render",
@@ -566,6 +565,7 @@
     "tst_notifications",
     "tst_offlinebasemap",
     "tst_paleomaplibrary",
+    "tst_petrophyspanel",
     "tst_previewmap_canvas",
     "tst_previewmap_identify",
     "tst_previewmap_page",
@@ -574,7 +574,9 @@
     "tst_project_paleomaps",
     "tst_projectsetup",
     "tst_projectsvc",
+    "tst_propmodelpanel",
     "tst_pyramid_consume",
+    "tst_pythonenvironmentdialog",
     "tst_qgisruntime",
     "tst_rehydrate",
     "tst_releasepanel",
@@ -608,12 +610,10 @@
     "tst_wellcomposite_multiwell",
     "tst_wellcomposite_shell",
     "tst_welllog_defaultview",
+    "tst_wellsection_imagetrack",
     "tst_wellsiting_panel",
     "tst_workspacecontextbar",
     "tst_workspacedocuments"
-  ],
-  "ui_ai": [
-    "tst_pythonenvironmentdialog"
   ],
   "ui_common": [
     "tst_curvescale",
@@ -622,11 +622,7 @@
     "tst_uxtheme",
     "tst_webviewpanel"
   ],
-  "ui_data": [
-    "tst_dataquery"
-  ],
   "ui_mapping": [
-    "tst_propmodelpanel",
     "tst_workbench_impactoutcome"
   ],
   "ui_seismic": [
@@ -648,11 +644,7 @@
     "tst_locator",
     "tst_ribbontitlefit"
   ],
-  "ui_stratigraphy": [
-    "tst_petrophyspanel"
-  ],
   "ui_wellsection": [
-    "tst_wellsection_imagetrack",
     "tst_wellsection_ui"
   ],
   "workflow": [
@@ -723,6 +715,7 @@
     "tst_h4_operation_list_tool",
     "tst_h5_plan_presentation",
     "tst_h5_plan_preview",
+    "tst_h6_modeldiagnostics",
     "tst_h7_resultbudget",
     "tst_h7_resultwire",
     "tst_horizonbatchexport",
@@ -802,9 +795,13 @@
     "tst_smoke_realdata",
     "tst_snapshotquery",
     "tst_storagegovernance",
+    "tst_stratigraphy_model",
+    "tst_stratigraphy_web_adapter",
     "tst_surfacegridding_thread",
+    "tst_tile_operation",
     "tst_timedepthperf",
     "tst_unit_onnx_noort",
+    "tst_unit_onnx_operation",
     "tst_versions",
     "tst_wellattachmentops",
     "tst_wellbore_curve_window",
@@ -822,19 +819,8 @@
     "tst_dataops_commands",
     "tst_dataops_receipts"
   ],
-  "workflow_llmdiagnostics": [
-    "tst_h6_modeldiagnostics"
-  ],
   "workflow_stratigraphy": [
-    "tst_stratigraphy_model",
-    "tst_stratigraphy_web_adapter",
     "tst_stratigraphy_web_workflow"
-  ],
-  "workflow_tile": [
-    "tst_tile_operation"
-  ],
-  "workflow_unitonnx": [
-    "tst_unit_onnx_operation"
   ],
   "workflow_vdb": [
     "tst_vdbexchangeworkflow",

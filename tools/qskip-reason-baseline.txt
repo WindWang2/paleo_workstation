@@ -37,8 +37,8 @@ tests/tst_j1_petrophys_pi.cpp:50ab018762fdfb66:1
 tests/tst_j2_map_observation_pi_wire.cpp:52630e92f9cd54d7:1
 tests/qgis/tst_labelzorder.cpp:114dbf3c99ff07e5:2
 tests/ui/tst_llmconfigdialog.cpp:5fe7b28e18d515b3:1
-tests/tst_m3_tool_selection_pi_e2e.cpp:a73448af43422d3b:1
-tests/tst_m3_tool_selection_pi_protocol.cpp:5151a30b18d2457b:3
+tests/workflow/tst_m3_tool_selection_pi_e2e.cpp:a73448af43422d3b:1
+tests/workflow/tst_m3_tool_selection_pi_protocol.cpp:5151a30b18d2457b:3
 tests/tst_m5_seismic3d_render.cpp:e4d136178a43bcf1:1
 tests/tst_mappingpages.cpp:5cbdcb10cf67f992:2
 tests/tst_mappingworkbench.cpp:2530c3f0e7f1392d:5
@@ -50,7 +50,7 @@ tests/services/tst_perfbudget.cpp:19bc06ad48b40cdf:1
 tests/services/tst_petrophysperf.cpp:7414f2a2208a5e3f:2
 tests/tst_previewmap_assets.cpp:2b7db2160db4104f:3
 tests/tst_projectboundarylayer.cpp:9d856128eac725b6:1
-tests/tst_propmodelpanel.cpp:3444b49dbc5439e4:4
+tests/ui/tst_propmodelpanel.cpp:3444b49dbc5439e4:4
 tests/tst_propmodelperf.cpp:acc43d561c0a6b0b:2
 tests/tst_pythonconsole.cpp:8b402283ea6225cb:1
 tests/services/tst_pythondelivery.cpp:190006bab4fbac08:1
@@ -59,7 +59,7 @@ tests/services/tst_pythonrepl.cpp:670067172daddd45:4
 tests/tst_realprojectacceptance.cpp:0dbaa6f2eb5035b6:4
 tests/tst_ribbontitlefit.cpp:4156cc3f9701b535:1
 tests/tst_scriptrunner.cpp:df37c2b3c463d776:4
-tests/tst_sectionhorizons.cpp:b4ba75f7ba59d464:1
+tests/domain/tst_sectionhorizons.cpp:b4ba75f7ba59d464:1
 tests/tst_sectionlifecycle.cpp:6b5030a914592441:1
 tests/tst_sections_alignment.cpp:6110b5541d7631c2:1
 tests/tst_seismic_3d.cpp:3994146492ee498c:4

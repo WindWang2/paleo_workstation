@@ -1,13 +1,13 @@
 // 层：测试壳
 #include <QtTest>
 
-#include "ui/host/ipaleoview.h"
-#include "ui/host/viewregistry.h"
-#include "ui/paleotheme.h"
-#include "ui/workspace/builtinviewfactories.h"
-#include "ui/workspace/viewinteractionbanner.h"
-#include "ui/workspace/workspacecontextbar.h"
-#include "ui/workspacedockdocuments.h"
+#include "../../src/ui/host/ipaleoview.h"
+#include "../../src/ui/host/viewregistry.h"
+#include "../../src/ui/paleotheme.h"
+#include "../../src/ui/workspace/builtinviewfactories.h"
+#include "../../src/ui/workspace/viewinteractionbanner.h"
+#include "../../src/ui/workspace/workspacecontextbar.h"
+#include "../../src/ui/workspacedockdocuments.h"
 
 #include <QLabel>
 #include <QSignalSpy>
@@ -249,5 +249,6 @@ private slots:
   }
 };
 
-QTEST_MAIN(TstWorkspaceContextBar)
+#include "../support/paleo_qtest_batch.h"
+PALEO_QTEST_MAIN(TstWorkspaceContextBar)
 #include "tst_workspacecontextbar.moc"

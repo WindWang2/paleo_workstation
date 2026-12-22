@@ -9,9 +9,9 @@
 #include <QTextStream>
 #include <paleo_data/service.h>
 
-#include "catalog/datacatalog.h"
-#include "io/areamodel.h"
-#include "services/areainventory.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/io/areamodel.h"
+#include "../../src/services/areainventory.h"
 
 using namespace paleo::inventory;
 using paleo::horizon::HorizonLevel;
@@ -341,5 +341,6 @@ private slots:
   }
 };
 
-QTEST_MAIN(AreaInventoryTest)
+#include "../support/paleo_qtest_batch.h"
+PALEO_QTEST_MAIN(AreaInventoryTest)
 #include "tst_areainventory.moc"

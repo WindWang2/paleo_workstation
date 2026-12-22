@@ -129,7 +129,7 @@ if(PALEO_TEST_PI_NATIVE)
   elseif(NOT IS_DIRECTORY "${PALEO_TEST_PI_NATIVE_ROOT}" OR NOT PALEO_TEST_PI_NATIVE_SHA256 STREQUAL _paleo_pi_anchor)
     message(FATAL_ERROR "Explicit Pi acceptance fixtures must provide a runtime directory and the pinned ${PALEO_PI_PLATFORM} SHA-256")
   endif()
-  add_paleo_test(tst_piprocess_native LIBS paleo_services_piagent)
+  add_paleo_test(tst_piprocess_native LIBS paleo_services_piagent MODULE services_piagent)
   set_property(TEST tst_piprocess_native APPEND PROPERTY ENVIRONMENT
     "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
     "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")

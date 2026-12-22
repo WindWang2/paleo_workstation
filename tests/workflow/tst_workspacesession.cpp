@@ -1,8 +1,8 @@
 // 层：测试壳
 #include <QtTest>
 
-#include "services/workspace/viewdescriptor.h"
-#include "workflow/workspace/workspacesessionservice.h"
+#include "../../src/services/workspace/viewdescriptor.h"
+#include "../../src/workflow/workspace/workspacesessionservice.h"
 
 #include <QDir>
 #include <QFile>
@@ -199,5 +199,6 @@ private slots:
   }
 };
 
-QTEST_MAIN(TstWorkspaceSession)
+#include "../support/paleo_qtest_batch.h"
+PALEO_QTEST_MAIN(TstWorkspaceSession)
 #include "tst_workspacesession.moc"

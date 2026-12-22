@@ -35,7 +35,7 @@ bool MappingWorkbench::requireAnalysisUnitHorizon(const QString &horizon,
 bool MappingWorkbench::readyForAnalysisResult(const QString &horizon, QString *error,
                                               const paleo::strat::UnitSelection *sourceUnit) const
 {
-  const auto &unit = sourceUnit ? *sourceUnit : m_analysisUnit;
+  const auto &unit = sourceUnit ? *sourceUnit : m_as->unit();
   return ready(horizon, error, &unit) && requireAnalysisUnitHorizon(horizon, unit, error);
 }
 
@@ -56,9 +56,9 @@ bool MappingWorkbench::prepareRecordUnit(const QString &horizon, const QString &
     extra.insert(QStringLiteral("unitSelection"), paleo::strat::toMap(derivedUnit));
   if (extra.contains("unitSelection") && extra.value("unitSelection").toMap().isEmpty())
     extra.remove("unitSelection");
-  if (!extra.contains("unitSelection") && parents.isEmpty() && m_analysisUnit.isValid() &&
-      horizon == paleo::strat::analysisLayerKey(m_analysisUnit))
-    extra.insert("unitSelection", paleo::strat::toMap(m_analysisUnit));
+  if (!extra.contains("unitSelection") && parents.isEmpty() && m_as->unit().isValid() &&
+      horizon == paleo::strat::analysisLayerKey(m_as->unit()))
+    extra.insert("unitSelection", paleo::strat::toMap(m_as->unit()));
   paleo::strat::UnitSelection declared;
   if (extra.contains("unitSelection")) {
     declared = paleo::strat::fromMap(extra.value("unitSelection").toMap());

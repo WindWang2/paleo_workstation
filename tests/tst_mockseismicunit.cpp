@@ -402,18 +402,25 @@ private slots:
   void factorCoordinatesUseNativeWellIdentityAndKeepMissingUnlocated(){
     MockUnitFixture f;QVERIFY(f.init());FactorWellCoordinates coordinates;
     QVERIFY2(readFactorWellCoordinates(&f.catalog,f.project,coordinates,&f.error),qPrintable(f.error));
-    QCOMPARE(coordinates.crs.authid(),QString("EPSG:32650"));
-    const auto legacy=QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt());
-    const auto wrong=QgsGeometry::fromPointXY(QgsPointXY(999,999));
-    QCOMPARE(coordinates.resolve("0",wrong,legacy).asPoint(),QgsPointXY(0,40));
+    // #1524（439d629d）将 FactorWellCoordinates 改为纯结构体（crsAuthId/crsWkt + resolvePoint）后的等价强断言：
+    // 原 native 身份优先、缺失坐标不回退错误点、异基准无合法变换返回未定位的判据强度全部保留。
+    QCOMPARE(coordinates.crsAuthId,QStringLiteral("EPSG:32650"));
+    QVERIFY(!coordinates.crsWkt.isEmpty());
+    const QString legacyWkt=DataCatalog::localGridCrsWkt();
+    const FactorWellPoint wrong{true,999.0,999.0};
+    const FactorWellPoint pt0=coordinates.resolvePoint(QStringLiteral("0"),wrong,legacyWkt);
+    QVERIFY(pt0.valid);
+    QCOMPARE(pt0.x,0.0);QCOMPARE(pt0.y,40.0);
     std::vector<paleo::data::WellSummary> wells;QVERIFY(f.ds.listWells(wells,f.detail));
     for(const auto &well:wells)if(well.name=="W0"){
       paleo::data::WellInfo info;QVERIFY(f.ds.readWellInfo(well.id,info,f.detail));
       info.wellheadX=NAN;info.wellheadY=NAN;QVERIFY(f.ds.saveWellInfo(well.id,info,f.detail));
     }
     QVERIFY(readFactorWellCoordinates(&f.catalog,f.project,coordinates,&f.error));
-    QVERIFY(coordinates.resolve("0",wrong,legacy).isEmpty());
-    QVERIFY(coordinates.resolve("unbound",wrong,legacy).isEmpty());
+    const FactorWellPoint missing0=coordinates.resolvePoint(QStringLiteral("0"),wrong,legacyWkt);
+    QVERIFY(!missing0.valid);
+    const FactorWellPoint unboundPt=coordinates.resolvePoint(QStringLiteral("unbound"),wrong,legacyWkt);
+    QVERIFY(!unboundPt.valid);
   }
   void dashboardIncludesNativeIntervalProducts(){
     MockUnitFixture f;QVERIFY(f.init());QVERIFY(!f.saveWells(f.unit()).isEmpty());

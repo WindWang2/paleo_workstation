@@ -19,51 +19,49 @@
 #include <QUuid>
 
 void MappingWorkbench::setRetiredAnalysisHorizons(const QSet<QString> &horizons) {
-  if (m_retiredAnalysisHorizons == horizons) return;
-  m_retiredAnalysisHorizons = horizons;
-  m_readCache->invalidateProducts();
+  if (!m_readCache->setRetiredHorizons(horizons)) return;
   emit changed();
 }
 
 void MappingWorkbench::setAnalysisUnit(const paleo::strat::UnitSelection &unit) {
-  if (m_analysisUnit == unit)
+  if (m_as->unit() == unit)
     return;
   cancelClusterWellPreview();
-  if (!m_predictionSession.request.id.isEmpty() || !m_readinessId.isEmpty())
+  if (!m_ps->session().request.id.isEmpty() || !m_ps->readyId().isEmpty())
     cancelPrediction();
-  m_analysisUnit = unit;
+  m_as->unit() = unit;
   clearEditEvidence();
 }
 
 void MappingWorkbench::setManualEvidenceRequired(bool required) {
-  if (m_manualEvidenceRequired == required)
+  if (m_es->manual() == required)
     return;
-  m_manualEvidenceRequired = required;
+  m_es->manual() = required;
   if (!required) {
-    m_draftEvidence.clear();
+    m_es->draft().clear();
     clearEditEvidence();
   }
 }
 
 void MappingWorkbench::clearEditEvidence(const QString &layerId) {
-  if (!layerId.isEmpty()) m_draftEvidence.remove(layerId);
-  m_editEvidence.clear();
+  if (!layerId.isEmpty()) m_es->draft().remove(layerId);
+  m_es->edit().clear();
   emit editEvidenceChanged();
 }
 
 QVariantMap MappingWorkbench::editEvidence(const QString &horizon) const {
-  return m_editEvidence.value("horizon").toString() == horizon ? m_editEvidence : QVariantMap{};
+  return m_es->edit().value("horizon").toString() == horizon ? m_es->edit() : QVariantMap{};
 }
 
 QVariantMap MappingWorkbench::editEvidenceForLayer(const QString &layerId) const {
-  const auto it = m_draftEvidence.constFind(layerId);
-  return it == m_draftEvidence.cend() ? editEvidence(declaration(layerId).horizon) : it.value();
+  const auto it = m_es->draft().constFind(layerId);
+  return it == m_es->draft().cend() ? editEvidence(declaration(layerId).horizon) : it.value();
 }
 
 bool MappingWorkbench::needsEditEvidence(const QString &layerId) const {
   // 编图过程不必需预先填写解释说明；仅当调用方显式开启严格手动依据模式
   // (setManualEvidenceRequired(true)) 时才要求先设置本次依据。
-  return m_manualEvidenceRequired && editEvidenceForLayer(layerId).isEmpty();
+  return m_es->manual() && editEvidenceForLayer(layerId).isEmpty();
 }
 
 bool MappingWorkbench::setEditEvidence(const QString &horizon, const QVariantMap &context, QString *error) {
@@ -109,43 +107,43 @@ bool MappingWorkbench::setEditEvidence(const QString &horizon, const QVariantMap
                     {"reason", reason},
                     {"references", references},
                     {"source_versions", context.value("source_versions")}};
-  if (layerId.isEmpty()) m_editEvidence = note;
-  else m_draftEvidence.insert(layerId, note);
+  if (layerId.isEmpty()) m_es->edit() = note;
+  else m_es->draft().insert(layerId, note);
   emit editEvidenceChanged();
   return true;
 }
 
 void MappingWorkbench::setLlmConfig(const LlmConfig &config) {
-  if (m_explanationSvc)
-    m_explanationSvc->setLlmConfig(config);
+  if (m_xs->service())
+    m_xs->service()->setLlmConfig(config);
 }
 
 bool MappingWorkbench::aiExplanationAvailable() const {
-  return m_explanationSvc && m_explanationSvc->aiAvailable();
+  return m_xs->service() && m_xs->service()->aiAvailable();
 }
 
 void MappingWorkbench::setAutoExplainEnabled(bool enabled) {
-  if (!m_explanationSvc)
+  if (!m_xs->service())
     return;
   if (!enabled)
-    m_pendingExplanations.clear();
-  m_explanationSvc->setEnabled(enabled);
+    m_xs->pending().clear();
+  m_xs->service()->setEnabled(enabled);
 }
 
 bool MappingWorkbench::autoExplainEnabled() const {
-  return m_explanationSvc && m_explanationSvc->enabled();
+  return m_xs->service() && m_xs->service()->enabled();
 }
 
 bool MappingWorkbench::explanationBusy() const {
-  return m_explanationSvc && m_explanationSvc->busy();
+  return m_xs->service() && m_xs->service()->busy();
 }
 
 QString MappingWorkbench::explanationStatus() const {
-  return m_explanationSvc ? m_explanationSvc->statusText() : QString();
+  return m_xs->service() ? m_xs->service()->statusText() : QString();
 }
 
 QVariantMap MappingWorkbench::lastAutoExplanation(const QString &horizon) const {
-  return m_lastAutoExplanations.value(horizon);
+  return m_xs->lastAuto().value(horizon);
 }
 
 QString MappingWorkbench::draftExplanationsPath(const QString &layerId) const {
@@ -164,10 +162,10 @@ QString MappingWorkbench::draftExplanationsPath(const QString &layerId) const {
 }
 
 QHash<QString, QVariantMap> MappingWorkbench::loadDraftExplanations(const QString &layerId) const {
-  if (m_loadedDraftExplanations.contains(layerId))
-    return m_generatedExplanations.value(layerId);
-  m_loadedDraftExplanations.insert(layerId);
-  QHash<QString, QVariantMap> loaded = m_generatedExplanations.value(layerId);
+  if (m_xs->loaded().contains(layerId))
+    return m_xs->generated().value(layerId);
+  m_xs->loaded().insert(layerId);
+  QHash<QString, QVariantMap> loaded = m_xs->generated().value(layerId);
   const QString sidecar = draftExplanationsPath(layerId);
   if (!sidecar.isEmpty()) {
     QFile file(sidecar);
@@ -186,7 +184,7 @@ QHash<QString, QVariantMap> MappingWorkbench::loadDraftExplanations(const QStrin
     if (!loaded.contains(it.key()) && it.value().typeId() == QMetaType::QVariantMap)
       loaded.insert(it.key(), it.value().toMap());
   if (!loaded.isEmpty())
-    m_generatedExplanations.insert(layerId, loaded);
+    m_xs->generated().insert(layerId, loaded);
   return loaded;
 }
 
@@ -194,7 +192,7 @@ bool MappingWorkbench::saveDraftExplanations(const QString &layerId, QString *er
   const QString sidecar = draftExplanationsPath(layerId);
   if (sidecar.isEmpty() || !m_catalog || m_catalog->refusesWrites())
     return true;
-  const auto entries = m_generatedExplanations.value(layerId);
+  const auto entries = m_xs->generated().value(layerId);
   QVariantMap serialized;
   for (auto it = entries.cbegin(); it != entries.cend(); ++it)
     serialized.insert(it.key(), it.value());
@@ -245,7 +243,7 @@ bool MappingWorkbench::adoptExplanation(const QString &id, const QString &featur
   if (!m_catalog || m_catalog->refusesWrites() || !id.startsWith("draft.") || requestId.isEmpty()) return false;
   const auto current = explanationForTarget(id, featureUid);
   if (current.value("request_id").toString() != requestId) return false;
-  auto &record = m_generatedExplanations[id][featureUid.isEmpty() ? QStringLiteral("__map__") : featureUid];
+  auto &record = m_xs->generated()[id][featureUid.isEmpty() ? QStringLiteral("__map__") : featureUid];
   const QVariantMap previous = record;
   record.remove("pending_adoption");
   record.insert("adopted", true);
@@ -270,14 +268,14 @@ bool MappingWorkbench::hasPendingExplanationAdoption(const QString &id) const {
 }
 
 void MappingWorkbench::refreshLastExplanation(const QString &layerId) {
-  if (m_lastAutoExplanations.isEmpty())
+  if (m_xs->lastAuto().isEmpty())
     return;
   const auto horizon = declaration(layerId).horizon;
-  const auto record = m_lastAutoExplanations.value(horizon);
+  const auto record = m_xs->lastAuto().value(horizon);
   if (record.value(QStringLiteral("layer_id")).toString() == layerId &&
       !record.value(QStringLiteral("feature_uid")).toString().isEmpty() &&
       !explanationTargetMatches(MappingExplanationResult::fromVariantMap(record))) {
-    m_lastAutoExplanations.remove(horizon);
+    m_xs->lastAuto().remove(horizon);
     emit explanationStatusChanged();
   }
 }
@@ -291,7 +289,7 @@ void MappingWorkbench::scheduleAutoExplanation(const QString &layerId,
   const auto horizon = declaration(layerId).horizon;
   if (horizon.isEmpty() || !editEvidenceForLayer(layerId).isEmpty())
     return;
-  for (auto &existing : m_pendingExplanations) {
+  for (auto &existing : m_xs->pending()) {
     if (existing.layerId == layerId && existing.featureUid == featureUid) {
       existing.kind = kind;
       if (beforeCode != 0)
@@ -299,26 +297,26 @@ void MappingWorkbench::scheduleAutoExplanation(const QString &layerId,
       break;
     }
   }
-  const bool found = std::any_of(m_pendingExplanations.cbegin(), m_pendingExplanations.cend(),
+  const bool found = std::any_of(m_xs->pending().cbegin(), m_xs->pending().cend(),
                                  [&](const PendingExplainItem &item) {
                                    return item.layerId == layerId && item.featureUid == featureUid;
                                  });
   if (!found)
-    m_pendingExplanations.append({layerId, featureUid, kind, beforeCode});
-  if (!m_explainFlushQueued) {
-    m_explainFlushQueued = true;
+    m_xs->pending().append({layerId, featureUid, kind, beforeCode});
+  if (!m_xs->flushFlag()) {
+    m_xs->flushFlag() = true;
     QTimer::singleShot(0, this, &MappingWorkbench::flushPendingExplanations);
   }
 }
 
 void MappingWorkbench::flushPendingExplanations() {
-  m_explainFlushQueued = false;
-  if (!m_explanationSvc || !m_explanationSvc->enabled()) {
-    m_pendingExplanations.clear();
+  m_xs->flushFlag() = false;
+  if (!m_xs->service() || !m_xs->service()->enabled()) {
+    m_xs->pending().clear();
     return;
   }
-  const auto items = std::move(m_pendingExplanations);
-  m_pendingExplanations.clear();
+  const auto items = std::move(m_xs->pending());
+  m_xs->pending().clear();
   // #1092：同一批刷新按层位只读一次 Formations 全表，再交给各图斑快照。
   QHash<QString, QHash<QString, QVariantMap>> formationsByHorizon;
   QSet<QString> formationsLoaded;
@@ -343,7 +341,7 @@ void MappingWorkbench::flushPendingExplanations() {
                                     item.beforeCode, {}, false, &request, nullptr,
                                     &formationsByHorizon[horizon]))
       continue;
-    m_explanationSvc->enqueue(std::move(request));
+    m_xs->service()->enqueue(std::move(request));
   }
 }
 
@@ -353,7 +351,7 @@ bool MappingWorkbench::requestBackgroundExplanation(const QString &horizon,
                                                     const QStringList &referenceVersionIds,
                                                     bool applyToEditBasis,
                                                     QString *error) {
-  if (!m_explanationSvc) {
+  if (!m_xs->service()) {
     if (error)
       *error = tr("后台解释服务尚未初始化");
     return false;
@@ -373,14 +371,14 @@ bool MappingWorkbench::requestBackgroundExplanation(const QString &horizon,
                                   QStringLiteral("manual_request"), 0,
                                   referenceVersionIds, applyToEditBasis, &request, error))
     return false;
-  m_explanationSvc->enqueue(std::move(request));
+  m_xs->service()->enqueue(std::move(request));
   return true;
 }
 
 void MappingWorkbench::cancelBackgroundExplanation() {
-  m_pendingExplanations.clear();
-  if (m_explanationSvc)
-    m_explanationSvc->cancelAll();
+  m_xs->pending().clear();
+  if (m_xs->service())
+    m_xs->service()->cancelAll();
 }
 
 void MappingWorkbench::onBackgroundExplanationReady(const MappingExplanationResult &result) {
@@ -408,7 +406,7 @@ void MappingWorkbench::onBackgroundExplanationReady(const MappingExplanationResu
   const QString key = result.featureUid.isEmpty() ? QStringLiteral("__map__") : result.featureUid;
   if (!result.layerId.isEmpty()) {
     loadDraftExplanations(result.layerId);
-    auto &entries = m_generatedExplanations[result.layerId];
+    auto &entries = m_xs->generated()[result.layerId];
     const bool hadPrevious = entries.contains(key);
     const QVariantMap previous = entries.value(key);
     entries.insert(key, record);
@@ -423,7 +421,7 @@ void MappingWorkbench::onBackgroundExplanationReady(const MappingExplanationResu
     }
   }
   if (!result.horizon.isEmpty())
-    m_lastAutoExplanations.insert(result.horizon, record);
+    m_xs->lastAuto().insert(result.horizon, record);
   emit autoExplanationReady(result.horizon, record);
   emit explanationStatusChanged();
   if (!result.layerId.isEmpty())

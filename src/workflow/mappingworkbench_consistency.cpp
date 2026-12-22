@@ -238,8 +238,8 @@ QVariantMap MappingWorkbench::faciesConsistency(const QString &id,
 bool MappingWorkbench::startFaciesConsistency(const QString &id, QString *error,
                                               const QString &other) {
   const auto result = consistencyImpl(id, error, other, true);
-  m_consistencyQueued = result.value("queued").toBool();
-  if (!result.isEmpty() && !m_consistencyQueued)
+  m_as->consFlag() = result.value("queued").toBool();
+  if (!result.isEmpty() && !m_as->consFlag())
     emit consistencyReady(result);
   return !result.isEmpty();
 }

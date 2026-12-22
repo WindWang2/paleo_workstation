@@ -98,7 +98,7 @@ QString MappingWorkbench::copyForEditing(const QString &id,
                                          QString *error, bool requireEvidence,
                                          CopyFeatureIdentity *identity) {
   // 输入快照、版本登记和工作副本都可能同步上图；整个编辑转换保留视图。
-  QScopedValueRollback<bool> preserveView(m_preserveEditingView, true);
+  QScopedValueRollback<bool> preserveView(m_vs->presFlag(), true);
   auto d = declaration(id);
   if (!readyForAnalysisResult(d.horizon, error))
     return {};
@@ -466,8 +466,8 @@ bool MappingWorkbench::registerEditingVersion(const QString &id, const QString &
       continue;
     staleDraftKeys.insert(it.key());
   }
-  if (!staleDraftKeys.isEmpty() && m_generatedExplanations.contains(id)) {
-    auto &stored = m_generatedExplanations[id];
+  if (!staleDraftKeys.isEmpty() && m_xs->generated().contains(id)) {
+    auto &stored = m_xs->generated()[id];
     for (auto it = stored.begin(); it != stored.end(); ) {
       if (staleDraftKeys.contains(it.key()))
         it = stored.erase(it);
@@ -475,7 +475,7 @@ bool MappingWorkbench::registerEditingVersion(const QString &id, const QString &
         ++it;
     }
     if (stored.isEmpty())
-      m_generatedExplanations.remove(id);
+      m_xs->generated().remove(id);
     saveDraftExplanations(id, nullptr);
   }
   extra.insert("feature_identity", QStringLiteral("paleo_feature_uid"));

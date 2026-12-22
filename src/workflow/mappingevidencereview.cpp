@@ -340,9 +340,9 @@ std::shared_ptr<QObject> MappingWorkbench::attributionLayerObj(
     const QString &versionId) const {
   if (!m_catalog || versionId.isEmpty())
     return nullptr;
-  if (const auto cached = m_attributionLayers.value(versionId)) {
-    m_attributionLru.removeAll(versionId);
-    m_attributionLru.append(versionId);
+  if (const auto cached = m_es->layers().value(versionId)) {
+    m_es->lru().removeAll(versionId);
+    m_es->lru().append(versionId);
     return cached;
   }
   const auto v = m_catalog->versionById(versionId);
@@ -351,10 +351,10 @@ std::shared_ptr<QObject> MappingWorkbench::attributionLayerObj(
   auto layer = openVersionLayerObj(m_dir, v);
   if (!layer)
     return nullptr;
-  while (m_attributionLru.size() >= 8)
-    m_attributionLayers.remove(m_attributionLru.takeFirst());
-  m_attributionLayers.insert(versionId, layer);
-  m_attributionLru.append(versionId);
+  while (m_es->lru().size() >= 8)
+    m_es->layers().remove(m_es->lru().takeFirst());
+  m_es->layers().insert(versionId, layer);
+  m_es->lru().append(versionId);
   return layer;
 }
 namespace {
@@ -585,17 +585,17 @@ QVariantMap MappingWorkbench::resolveEvidenceSource(const QVariantMap &record,
     return row;
   }
   if (spatialSources) spatialSources->insert(sourceLayer);
-  QObject *cachedAdapter = m_evidenceSpatialAdapters.value(sourceLayer).data();
-  if (!cachedAdapter && m_evidenceSpatialAdapters.size() >= 16) {
-    const auto first = m_evidenceSpatialAdapters.begin();
+  QObject *cachedAdapter = m_es->adapters().value(sourceLayer).data();
+  if (!cachedAdapter && m_es->adapters().size() >= 16) {
+    const auto first = m_es->adapters().begin();
     delete first.value().data();
-    m_evidenceSpatialAdapters.erase(first);
+    m_es->adapters().erase(first);
   }
   QObject *createdAdapter = nullptr;
   const auto result = paleo::qgis::queryEvidenceSpatialCandidates(
       m_layers, sourceLayer, false, spatialTarget, pinnedUid, 20,
       cachedAdapter, &createdAdapter, const_cast<MappingWorkbench *>(this));
-  if (createdAdapter) m_evidenceSpatialAdapters.insert(sourceLayer, createdAdapter);
+  if (createdAdapter) m_es->adapters().insert(sourceLayer, createdAdapter);
   applySpatial(sourceLayer, result);
   if (spatialResults && spatialResults->size() < 1024)
     spatialResults->insert(spatialKey, {{"layer_id", sourceLayer}, {"result", result}});
@@ -887,9 +887,9 @@ bool MappingWorkbench::appendEditEvidence(const QString &id, qint64 fid, QString
   const auto version = versionForLayer(id);
   const auto horizon = declaration(id).horizon;
   // A note entered before creating a map belongs to the first draft that uses it.
-  if (!m_draftEvidence.contains(id) && !editEvidence(horizon).isEmpty()) {
-    m_draftEvidence.insert(id, m_editEvidence);
-    m_editEvidence.clear();
+  if (!m_es->draft().contains(id) && !editEvidence(horizon).isEmpty()) {
+    m_es->draft().insert(id, m_es->edit());
+    m_es->edit().clear();
   }
   const auto context = editEvidenceForLayer(id);
   if (context.isEmpty())
@@ -955,8 +955,8 @@ bool MappingWorkbench::captureExplanationSnapshot(
   MappingExplanationRequest req;
   req.projectDir = m_dir;
   req.horizon = horizon;
-  req.unitDisplayName = m_analysisUnit.isValid() && !m_analysisUnit.displayName.isEmpty()
-                            ? m_analysisUnit.displayName
+  req.unitDisplayName = m_as->unit().isValid() && !m_as->unit().displayName.isEmpty()
+                            ? m_as->unit().displayName
                             : horizon;
   req.layerId = layerId;
   req.operationKind = kind;
@@ -1076,15 +1076,15 @@ void MappingWorkbench::materializePendingExplanations(QObject *layer, const QStr
       },
       tr("后台自动生成编图解释草稿"));
   // #1090：提交成功前不把 sidecar 标为 materialized，避免回滚后解释静默丢失。
-  m_pendingMaterializedUids.insert(layerId, pendingUids);
+  m_xs->pendingUids().insert(layerId, pendingUids);
 }
 
 void MappingWorkbench::confirmMaterializedExplanations(const QString &layerId) {
-  const QStringList uids = m_pendingMaterializedUids.take(layerId);
+  const QStringList uids = m_xs->pendingUids().take(layerId);
   if (uids.isEmpty())
     return;
   loadDraftExplanations(layerId);
-  auto &entries = m_generatedExplanations[layerId];
+  auto &entries = m_xs->generated()[layerId];
   QHash<QString, QVariantMap> previous;
   for (const QString &uid : uids) {
     if (!entries.contains(uid))
@@ -1107,5 +1107,5 @@ void MappingWorkbench::confirmMaterializedExplanations(const QString &layerId) {
 }
 
 void MappingWorkbench::abortPendingMaterializedExplanations(const QString &layerId) {
-  m_pendingMaterializedUids.remove(layerId);
+  m_xs->pendingUids().remove(layerId);
 }

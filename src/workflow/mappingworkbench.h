@@ -12,6 +12,11 @@
 #include "../qgis/composeattribution.h"
 #include "closureeditstack.h"
 #include "derivedassets.h"
+#include "mappingviewstate.h"
+#include "mappinganalysisunitstate.h"
+#include "mappingevidencestate.h"
+#include "mappingexplanationstate.h"
+#include "mappingpredictionstate.h"
 #include "wellpredictionservice.h" // QPointer<WellPredictionService> 需完整类型
 #include <QObject>
 #include <QPointer>
@@ -45,33 +50,6 @@ struct MappingExplanationResult;
 #include "mappingworkbench_types.h"
 
 
-// 预测会话状态：请求、参数和取消令牌同生命周期。MappingWorkbench 只做 façade，
-// 具体预测路径通过该组件读写会话，避免继续把状态散落在 god class 字段中。
-struct MappingPredictionSession
-{
-  RemotePredictionRequest request;
-  QVariantMap parameters;
-  std::shared_ptr<std::atomic_bool> mockCancelled;
-  std::shared_ptr<std::atomic_bool> prepareCancelled;
-
-  bool busy() const { return !request.id.isEmpty(); }
-  bool current(const QString &id) const { return !id.isEmpty() && request.id == id; }
-  void cancel()
-  {
-    if (mockCancelled)
-      mockCancelled->store(true);
-    if (prepareCancelled)
-      prepareCancelled->store(true);
-  }
-  void reset()
-  {
-    request = {};
-    parameters.clear();
-    mockCancelled.reset();
-    prepareCancelled.reset();
-  }
-};
-
 // One project-bound catalog writer; all QGIS/catalog mutations run on its GUI
 // thread.
 struct ClusterWellPreview;
@@ -85,19 +63,19 @@ public:
   void bindCatalog(DataCatalog *catalog, const QString &projectDir);
   void setAnalysisUnit(const paleo::strat::UnitSelection &unit);
   void setRetiredAnalysisHorizons(const QSet<QString> &horizons);
-  paleo::strat::UnitSelection analysisUnit() const { return m_analysisUnit; }
+  paleo::strat::UnitSelection analysisUnit() const { return m_as->unit(); }
   // 只读目录访问（影响分析/反查等 UI 编排用）。
   DataCatalog *catalog() const;
   void setPredictionService(RemotePredictionService *service);
   void setWellPredictionService(WellPredictionService *service);
-  WellPredictionService *wellPredictionService() const { return m_wellRemote.data(); }
+  WellPredictionService *wellPredictionService() const { return m_ps->wellRemote().data(); }
   QString wellPredictionStatusHint() const;
   // 预测专项 P0：所选井的批量准备检查（干跑，异步，不阻塞 GUI）。与
   // predict(h, "wells", ids) 用同一份请求组装（wellRequestEntry）与同一条
   // WellPredictionService 规则链；结果经 wellReadinessReady 回传。
   bool checkWellReadiness(const QString &horizon, const QStringList &ids,
                           QString *error = nullptr);
-  RemotePredictionService *predictionService() const { return m_remote.data(); }
+  RemotePredictionService *predictionService() const { return m_ps->remote().data(); }
   // 智能预测进任务中心：每次预测一行（进度/取消/终态），装配根注入；
   // 未注入时预测照常运行，只是不出任务行。
   void setTaskService(PaleoTaskService *tasks);
@@ -105,9 +83,9 @@ public:
   // UI 必须能显示「远端预测未配置，走本地引擎」，不许静默跑替身）。
   void setPredictionStatusHint(const QString &hint);
   QString predictionStatusHint() const {
-    return m_predictionHint.isEmpty() && !m_remote
+    return m_ps->hint().isEmpty() && !m_ps->remote()
                ? tr("远端预测未配置，走本地引擎")
-               : m_predictionHint;
+               : m_ps->hint();
   }
   QVariantList facies(const QString &horizon) const;
   bool saveFacies(const QString &horizon, const QVariantList &items,
@@ -132,7 +110,7 @@ public:
                const QStringList &ids, QString *error,
                const QString &horizonFile = {}, int clusterCount = 4);
   void cancelPrediction();
-  bool busy() const { return m_predictionSession.busy(); }
+  bool busy() const { return m_ps->session().busy(); }
   // 同步转面（无任务服务的壳/测试；自动编图在未注入任务服务时也走这里）。
   QString polygonize(const QString &layerId, QString *error);
   QVariantList clusterPatchChoices(const QString &layerId, QString *error, qint64 firstFid = 0, int limit = 129) const;
@@ -183,7 +161,7 @@ public:
   bool needsEditEvidence(const QString &layerId) const;
   void clearEditEvidence(const QString &layerId = {});
   void setManualEvidenceRequired(bool required);
-  bool manualEvidenceRequired() const { return m_manualEvidenceRequired; }
+  bool manualEvidenceRequired() const { return m_es->manual(); }
   // 编图后台自动解释（独立工作线程；配置可用 AI 时优先调用 AI，否则自动生成本地事实摘要）。
   void setLlmConfig(const LlmConfig &config);
   bool aiExplanationAvailable() const;
@@ -210,9 +188,9 @@ public:
   EditSaveStage pendingEditSave(const QString &draftId) const;
   bool saveEditingVersion(const QString &draftId, QString *error);
   // 编辑副本创建过程及保存版本后的上图保持视图；主动显示图件仍缩放定位。
-  void suppressNextProductZoom() { m_suppressNextProductZoom = true; }
-  void clearSuppressedProductZoom() { m_suppressNextProductZoom = false; }
-  bool consumeSuppressedProductZoom() { const bool v = m_suppressNextProductZoom || m_preserveEditingView; m_suppressNextProductZoom = false; return v; }
+  void suppressNextProductZoom() { m_vs->supFlag() = true; }
+  void clearSuppressedProductZoom() { m_vs->supFlag() = false; }
+  bool consumeSuppressedProductZoom() { const bool v = m_vs->supFlag() || m_vs->presFlag(); m_vs->supFlag() = false; return v; }
   // 永久删除生成的图件/编辑副本（product.*/draft.* 才受理）：下架该资产
   // 全部图层声明、删 catalog 资产与受管文件、清草稿工作目录。
   // 未登记的残留图件仅移除声明和工程图层，保留所有数据文件。
@@ -246,7 +224,7 @@ public:
                               const QString &counterpartId = {});
   // #751：最近一次 startFaciesConsistency 是否转后台（queued）。同步路径当场
   // 发 consistencyReady 出报告，后台路径稍后经任务中心产出——消息文案据此分流。
-  bool consistencyQueued() const { return m_consistencyQueued; }
+  bool consistencyQueued() const { return m_as->consFlag(); }
   QString compose(const QString &horizon, const QStringList &layerIds,
                   const QVariantMap &params, QString *error);
   QString snapshotConstraints(const QString &horizon,
@@ -279,7 +257,7 @@ public:
                       QString *error);
   // #741/#742：工作台图层属性与会话外约束绘制的撤销栈（编辑会话内的要素修改
   // 仍走图层原生撤销栈）。重开工程（bindCatalog）时清空。
-  paleo::workflow::ClosureEditStack *propertyEditStack() { return &m_propertyEdits; }
+  paleo::workflow::ClosureEditStack *propertyEditStack() { return &m_vs->edits(); }
   void updateDisplayScale(double scale);
   FaciesHierarchy::ScaleThresholds displayThresholds() const;
   bool setDisplayThresholds(double facies, double micro, QString *error);
@@ -545,41 +523,27 @@ private:
                                     const QString &jobId = {}) const;
   // #741：写入固定层级原始属性串（空 QVariant = 无属性），刷新样式并通知视图。
   bool applyPinnedRaw(const QString &id, const QVariant &raw);
-  paleo::workflow::ClosureEditStack m_propertyEdits;
   QgisLayerService *m_layers;
   QgisProcessingService *m_processing;
   QgisProjectService *m_project;
   // 约束工作流可空：构造时允许不注入；空指针时约束/单因素/导入入口均拒绝。
   ConstraintWorkflow *m_constraints;
   QPointer<DataCatalog> m_catalog;
-  QPointer<RemotePredictionService> m_remote;
-  QPointer<WellPredictionService> m_wellRemote;
-  std::shared_ptr<ClusterWellPreview> m_clusterPreview;
-  QString m_readinessId, m_readinessHorizon;
-  QStringList m_readinessMissing; // 勾选但不在可用输入中的井
   // 测井请求的单井条目（predict 与 checkWellReadiness 共用，口径单一）。
   QVariantMap wellRequestEntry(const QVariantMap &row, const QString &horizon) const;
   QString m_dir;
-  paleo::strat::UnitSelection m_analysisUnit;
-  QSet<QString> m_retiredAnalysisHorizons;
-  double m_displayScale = 0;
-  bool m_suppressNextProductZoom = false;
-  QHash<QString, QVariantMap> m_draftEvidence;
-  QVariantMap m_editEvidence; // 会话依据：冻结版本；切层位或工程即清空。
-  bool m_manualEvidenceRequired = false;
-  bool m_catalogSyncQueued = false;
-  bool m_consistencyQueued = false; // #751：见 consistencyQueued()
-  MappingPredictionSession m_predictionSession;
   QPointer<PaleoTaskService> m_taskSvc;
-  QPointer<PaleoTask> m_task;
-  QString m_predictionHint;
   std::unique_ptr<MappingReadCache> m_readCache;
+  // #978 状态组件持有者（默认初始化器在构造期生成，行数不增入 .cpp；m_vs=ViewState, m_as=AnalysisUnitState,
+  // m_es=EvidenceState, m_xs=ExplanationState, m_ps=PredictionState；各自拥有独立 generation 与状态归属）。
+  std::unique_ptr<MappingViewState> m_vs = std::make_unique<MappingViewState>();
+  std::unique_ptr<MappingAnalysisUnitState> m_as = std::make_unique<MappingAnalysisUnitState>();
+  std::unique_ptr<MappingEvidenceState> m_es = std::make_unique<MappingEvidenceState>();
+  std::unique_ptr<MappingExplanationState> m_xs = std::make_unique<MappingExplanationState>();
+  std::unique_ptr<MappingPredictionState> m_ps = std::make_unique<MappingPredictionState>();
   // Owner-thread QGIS adapters; bounded and reset with the catalog context.
-  mutable QHash<QString, QPointer<QObject>> m_evidenceSpatialAdapters;
   // 冻结输入版本的采样图层（图斑归因用；有界 LRU，bindCatalog 重置）。
   // 缓存只占一份引用；重放期间的有效期由 ResolvedInput::hold 保证。
-  mutable QHash<QString, std::shared_ptr<QObject>> m_attributionLayers;
-  mutable QStringList m_attributionLru;
   // G08 反向检索索引同步子系统（#978 提取）：索引 sidecar 只读连接、后台
   // 同步 JobRunner 与修订对账状态全部收进组件；bindCatalog 经组件重置。
   std::unique_ptr<MappingEvidenceIndexSync> m_evidenceIndexSync;
@@ -598,19 +562,6 @@ private:
   // 编辑版本保存/恢复子系统（#978 批 5）：EditSaveJournal 两阶段状态机与
   // 保存重入互斥归组件；Qgs 工作图层能力经类型擦除 hook 注入。
   std::unique_ptr<MappingEditingVersionService> m_editingVersionService;
-  bool m_preserveEditingView = false; // 覆盖一次编辑副本创建中的全部同步上图通知。
-  MappingExplanationService *m_explanationSvc = nullptr;
-  struct PendingExplainItem {
-    QString layerId;
-    QString featureUid;
-    QString kind;
-    int beforeCode = 0;
-  };
-  QList<PendingExplainItem> m_pendingExplanations;
-  bool m_explainFlushQueued = false;
-  mutable QHash<QString, QHash<QString, QVariantMap>> m_generatedExplanations;
-  mutable QSet<QString> m_loadedDraftExplanations;
+  using PendingExplainItem = MappingPendingExplainItem;
   // #1090：beforeCommit 只写入编辑缓冲，确认提交成功后再把 sidecar 标为已物化。
-  QHash<QString, QStringList> m_pendingMaterializedUids;
-  QHash<QString, QVariantMap> m_lastAutoExplanations;
 };

@@ -760,6 +760,7 @@
     "tst_mappingimpactanalyzer",
     "tst_mappingpolygonizeservice",
     "tst_mappingpredictionmetadata",
+    "tst_mappingreadcache",
     "tst_mapsnapshot_scale",
     "tst_nativeevidenceguard",
     "tst_onnxworkflow",

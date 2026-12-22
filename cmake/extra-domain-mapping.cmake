@@ -143,6 +143,7 @@ target_sources(paleo_workflow_mapping_obj PRIVATE
   src/workflow/mappingimpactanalyzer.cpp
   src/workflow/mappingcomposeservice.cpp
   src/workflow/mappingeditingversionservice.cpp
+  src/workflow/mappingreadcache.cpp
   src/workflow/mappingpolygonizeservice.cpp
   src/workflow/mappingexplanationservice.cpp
   src/workflow/mappingbasemaps.cpp
@@ -178,6 +179,7 @@ target_sources(paleo_workflow_mapping_obj PRIVATE
   src/workflow/mappingimpactanalyzer.h
   src/workflow/mappingpolygonizeservice.h
   src/workflow/mappingeditingversionservice.h
+  src/workflow/mappingreadcache.h
   src/workflow/mappingconstraintimportjob.h
   src/workflow/mappingexplanationservice.h
   src/workflow/mappingevidenceindexsync.h
@@ -816,12 +818,14 @@ add_paleo_test_batch(tst_mapping_components_batch
     tst_mappingeditingversionservice
     tst_mappingpolygonizeservice
     tst_mappingevidenceindexsync
+    tst_mappingreadcache
   SOURCES
     tests/workflow/tst_mappingimpactanalyzer.cpp
     tests/workflow/tst_mappingcomposeservice.cpp
     tests/workflow/tst_mappingeditingversionservice.cpp
     tests/workflow/tst_mappingpolygonizeservice.cpp
-    tests/workflow/tst_mappingevidenceindexsync.cpp)
+    tests/workflow/tst_mappingevidenceindexsync.cpp
+    tests/workflow/tst_mappingreadcache.cpp)
 target_compile_definitions(tst_mapping_components_batch PRIVATE
   PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_paleo_test(tst_evidencee2e LIBS paleo_workflow)  # G14/G11：端到端场景 + 点击路径有界性与 BASELINE

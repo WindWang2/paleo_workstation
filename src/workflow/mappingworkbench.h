@@ -8,7 +8,6 @@
 #include "../domain/stratigraphicunit.h"
 #include "../ai/remotepredictionservice.h"
 #include "../catalog/datacatalog_api.h"
-#include "../io/lasdoc.h"
 #include "../metadata/layermanifest.h"
 #include "../qgis/composeattribution.h"
 #include "closureeditstack.h"
@@ -22,6 +21,8 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+class MappingReadCache;
+struct LasDoc;
 class QgisLayerService;
 class QgisProcessingService;
 class QgisProjectService;
@@ -572,12 +573,7 @@ private:
   QPointer<PaleoTaskService> m_taskSvc;
   QPointer<PaleoTask> m_task;
   QString m_predictionHint;
-  mutable QString m_logVersion;
-  mutable LasDoc m_logCache;
-  mutable bool m_versionIndexValid = false, m_productsValid = false;
-  mutable quint64 m_versionIndexSeq = 0;
-  mutable int m_versionIndexRevision = 0;
-  mutable QHash<QString, CatalogVersion> m_aliasVersions, m_pathVersions;
+  std::unique_ptr<MappingReadCache> m_readCache;
   // Owner-thread QGIS adapters; bounded and reset with the catalog context.
   mutable QHash<QString, QPointer<QObject>> m_evidenceSpatialAdapters;
   // 冻结输入版本的采样图层（图斑归因用；有界 LRU，bindCatalog 重置）。
@@ -602,7 +598,6 @@ private:
   // 编辑版本保存/恢复子系统（#978 批 5）：EditSaveJournal 两阶段状态机与
   // 保存重入互斥归组件；Qgs 工作图层能力经类型擦除 hook 注入。
   std::unique_ptr<MappingEditingVersionService> m_editingVersionService;
-  mutable QVariantList m_productsCache;
   bool m_preserveEditingView = false; // 覆盖一次编辑副本创建中的全部同步上图通知。
   MappingExplanationService *m_explanationSvc = nullptr;
   struct PendingExplainItem {

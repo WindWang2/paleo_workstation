@@ -3052,6 +3052,8 @@
         "src/workflow/mappingpolygonizeservice.h",
         "src/workflow/mappingpredictionmetadata.cpp",
         "src/workflow/mappingpredictionmetadata.h",
+        "src/workflow/mappingreadcache.cpp",
+        "src/workflow/mappingreadcache.h",
         "src/workflow/mappingsamples.h",
         "src/workflow/mappingworkbench.cpp",
         "src/workflow/mappingworkbench.h",

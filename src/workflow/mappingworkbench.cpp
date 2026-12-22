@@ -1,5 +1,6 @@
 // 层：功能
 #include "mappingworkbench.h"
+#include "mappingreadcache.h"
 #include "../catalog/datacatalog.h"
 #include "domain/mapproductcaption.h"
 #include "../domain/seismicclusterproduct.h"
@@ -88,7 +89,7 @@ MappingWorkbench::MappingWorkbench(QgisLayerService *layers,
                                    ConstraintWorkflow *constraints,
                                    QObject *parent)
     : QObject(parent), m_layers(layers), m_processing(processing),
-      m_project(project), m_constraints(constraints) {
+      m_project(project), m_constraints(constraints), m_readCache(std::make_unique<MappingReadCache>()) {
   if (m_constraints) // #742：会话外绘制约束与固定层级共用工作台撤销栈
     m_constraints->setPropertyEditStack(&m_propertyEdits);
   m_explanationSvc = new MappingExplanationService(this);
@@ -146,7 +147,7 @@ MappingWorkbench::MappingWorkbench(QgisLayerService *layers,
             },
             Qt::QueuedConnection);
   connect(m_layers, &QgisLayerService::layerDeclared, this,
-          [this] { m_productsValid = false; emit changed(); });
+          [this] { m_readCache->invalidateProducts(); emit changed(); });
   connect(this, &MappingWorkbench::predictionProgress, this, [this](int p) {
     if (m_task)
       m_task->reportBytes(std::clamp(p, 0, 100), 100);
@@ -197,8 +198,7 @@ void MappingWorkbench::bindCatalog(DataCatalog *catalog, const QString &dir) {
   m_catalog = catalog;
   m_catalogSyncQueued = false;
   m_dir = dir;
-  m_versionIndexValid = m_productsValid = false;
-  m_aliasVersions.clear(); m_pathVersions.clear(); m_productsCache.clear();
+  m_readCache->resetAll();
   for (const auto &adapter : std::as_const(m_evidenceSpatialAdapters)) delete adapter.data();
   m_evidenceSpatialAdapters.clear();
   m_attributionLayers.clear(); // shared_ptr 缓存：清表即释放缓存引用
@@ -208,11 +208,9 @@ void MappingWorkbench::bindCatalog(DataCatalog *catalog, const QString &dir) {
   m_evidenceIndexSync->bind(catalog, dir);
   m_constraintImportJob->bind(catalog, dir); // 重绑作废跨工程晚到 commit
   if (m_wellRemote) m_wellRemote->bindCatalog(catalog, dir);
-  m_logVersion.clear();
-  m_logCache = {};
   if (catalog)
     connect(catalog, &DataCatalog::changed, this, [this] {
-      m_versionIndexValid = m_productsValid = false;
+      m_readCache->invalidateIndexAndProducts();
       if (m_catalogSyncQueued)
         return;
       m_catalogSyncQueued = true;
@@ -559,22 +557,14 @@ LayerDeclaration MappingWorkbench::declaration(const QString &id) const {
 }
 void MappingWorkbench::ensureVersionIndex() const {
   if (!m_catalog) return;
-  if (m_versionIndexValid && m_versionIndexSeq == m_catalog->mutationSeq() &&
-      m_versionIndexRevision == m_catalog->catalogRevision()) return;
-  m_aliasVersions.clear(); m_pathVersions.clear(); m_productsValid = false;
-  const auto insert = [](auto &index, const QString &key, const CatalogVersion &v) {
-    if (key.isEmpty()) return;
-    auto it = index.find(key);
-    if (it == index.end() || it->versionNumber < v.versionNumber) index.insert(key, v);
-  };
+  if (m_readCache->isIndexFresh(m_catalog->mutationSeq(), m_catalog->catalogRevision())) return;
+  m_readCache->beginIndexRebuild();
   for (const auto &v : m_catalog->versions()) {
-    insert(m_aliasVersions, v.extra.value("layer_id").toString(), v);
-    insert(m_aliasVersions, v.extra.value("draft_id").toString(), v);
-    insert(m_pathVersions, versionPathKey(DataCatalog::resolvedVersionPath(m_dir, v)), v);
+    m_readCache->insertAliasMax(v.extra.value("layer_id").toString(), v);
+    m_readCache->insertAliasMax(v.extra.value("draft_id").toString(), v);
+    m_readCache->insertPathMax(versionPathKey(DataCatalog::resolvedVersionPath(m_dir, v)), v);
   }
-  m_versionIndexSeq = m_catalog->mutationSeq();
-  m_versionIndexRevision = m_catalog->catalogRevision();
-  m_versionIndexValid = true;
+  m_readCache->markIndexFresh(m_catalog->mutationSeq(), m_catalog->catalogRevision());
 }
 CatalogVersion MappingWorkbench::versionForLayer(const QString &id) const {
   if (!m_catalog || id.isEmpty()) return {};
@@ -583,8 +573,8 @@ CatalogVersion MappingWorkbench::versionForLayer(const QString &id) const {
     if (!exact.id.isEmpty()) return exact;
   }
   ensureVersionIndex();
-  auto found = m_aliasVersions.value(id);
-  const auto byPath = m_pathVersions.value(versionPathKey(declaration(id).source));
+  auto found = m_readCache->aliasVersion(id);
+  const auto byPath = m_readCache->pathVersion(versionPathKey(declaration(id).source));
   if (found.id.isEmpty() || byPath.versionNumber > found.versionNumber) found = byPath;
   return found;
 }
@@ -599,7 +589,7 @@ QVariantList MappingWorkbench::products(const QString &h) const {
     }
     return out;
   };
-  if (m_productsValid) return filter(m_productsCache);
+  if (m_readCache->productsValid()) return filter(m_readCache->productsCache());
   QHash<QString, QStringList> children;
   if (m_catalog)
     for (const auto &v : m_catalog->versions()) {
@@ -651,8 +641,7 @@ QVariantList MappingWorkbench::products(const QString &h) const {
                         {"parameters", e},
                         {"draft", d.layerId.startsWith("draft.")}};
   }
-  m_productsCache = rows;
-  m_productsValid = true;
+  m_readCache->setProductsCache(rows);
   return filter(rows);
 }
 QString MappingWorkbench::record(const QString &path, const QString &h,

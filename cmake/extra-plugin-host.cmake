@@ -47,23 +47,8 @@ target_sources(paleo_app_obj PRIVATE
 )
 target_link_libraries(paleo_app_obj PUBLIC paleo_ui_shell_host_obj paleo_services_host)
 
-add_paleo_test(tst_host_contracts
-  LIBS paleo_ui_host paleo_services_host paleo_services_capability paleo_services_runtime Qt6::Widgets
-  SOURCES tests/services/tst_host_contracts.cpp
-  MODULE services
-)
 
-add_paleo_test(tst_dataitemref
-  LIBS paleo_domain paleo_services_host Qt6::Core
-  SOURCES tests/domain/tst_dataitemref.cpp
-  MODULE domain
-)
 
-add_paleo_test(tst_viewregistry
-  LIBS paleo_ui_common paleo_ui_host paleo_services_host paleo_domain Qt6::Widgets
-  SOURCES tests/ui/tst_viewregistry.cpp
-  MODULE ui
-)
 
 paleo_add_feature_plugin(tst_plugin_alpha
   OUTPUT_DIR "${PALEO_TEST_PLUGIN_OUTPUT_DIR}"

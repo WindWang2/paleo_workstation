@@ -137,7 +137,7 @@ file(MAKE_DIRECTORY "${PALEO_QTEST_FIRST_RUN_DIR}")
 # ---- 跨方向契约：add_paleo_test(name LIBS ... [SOURCES ...] [MODULE m]) ----
 # 全部调用方均已迁移到显式最小 LIBS（paleo_core 伞回退已退役）；缺 LIBS 立即报错，
 # 避免新测试无声回链巨伞。显式 MODULE 决定 ctest LABEL/测试模块 owner；未给
-# MODULE 的调用按依赖序首个 paleo_<module> 推导（CI -L 分步用，不拆 job）。
+# LABEL 取自被测模块 MODULE（CI -L 分步用，不拆 job；仓库调用均已显式 MODULE）。
 # 注册行保持单行；并行合并冲突时保留双方行。
 function(add_paleo_test name)
   cmake_parse_arguments(PARSE_ARGV 1 apt "" "MODULE" "LIBS;SOURCES")
@@ -155,19 +155,10 @@ function(add_paleo_test name)
   add_test(NAME ${name} COMMAND ${name}
            -o "${PALEO_QTEST_FIRST_RUN_DIR}/${name}.txt,txt")
   paleo_test_sandbox(${name})
+  # #980 收口：LABELS 来自被测模块 MODULE（不再依赖 LIBS 顺序/首项推导）。
   set(_label core)
   if(apt_MODULE)
     set(_label "${apt_MODULE}")
-  else()
-    foreach(_l IN LISTS _libs)
-      # #484 P3：带下划线的模块子库（paleo_qgis_attribute_table/paleo_ui_deps 等）
-      # 原正则 ^paleo_[a-z]+$ 匹配不到 → 静默回落 core（tst_mappingworkbench 实例）。
-      # 取首段（qgis/ui/…）与「首模块决定 LABEL」契约一致；paleo_core 伞仍排除。
-      if(_l MATCHES "^paleo_([a-z][a-z0-9_]*)$" AND NOT _l STREQUAL "paleo_core")
-        string(REGEX REPLACE "^paleo_([a-z]+).*$" "\\1" _label "${_l}")
-        break()
-      endif()
-    endforeach()
   endif()
   set_tests_properties(${name} PROPERTIES LABELS "${_label}")
 endfunction()

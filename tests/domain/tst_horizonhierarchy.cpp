@@ -1,7 +1,7 @@
 // 层：测试壳
 #include <QtTest>
 
-#include "domain/horizonhierarchy.h"
+#include "../../src/domain/horizonhierarchy.h"
 
 using namespace paleo::horizon;
 
@@ -156,5 +156,6 @@ private slots:
   }
 };
 
-QTEST_MAIN(HorizonHierarchyTest)
+#include "../support/paleo_qtest_batch.h"
+PALEO_QTEST_MAIN(HorizonHierarchyTest)
 #include "tst_horizonhierarchy.moc"

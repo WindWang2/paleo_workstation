@@ -1,10 +1,10 @@
 // 层：测试壳
 #include <QtTest>
 
-#include "domain/workspace/dataitemref.h"
-#include "domain/workspace/viewlayoutnode.h"
-#include "domain/workspace/viewlinkageevent.h"
-#include "services/workspace/viewdescriptor.h"
+#include "../../src/domain/workspace/dataitemref.h"
+#include "../../src/domain/workspace/viewlayoutnode.h"
+#include "../../src/domain/workspace/viewlinkageevent.h"
+#include "../../src/services/workspace/viewdescriptor.h"
 
 #include <QHash>
 
@@ -198,5 +198,6 @@ private slots:
   }
 };
 
-QTEST_MAIN(TstDataItemRef)
+#include "../support/paleo_qtest_batch.h"
+PALEO_QTEST_MAIN(TstDataItemRef)
 #include "tst_dataitemref.moc"

@@ -437,5 +437,6 @@ void TestH6LlmConfiguration::realUiClosedLoopViaOpenAiConfiguration() {
   QCOMPARE(server.requestCount(), 2); // 1 GET + 1 POST（零多余请求）
 }
 
-QTEST_MAIN(TestH6LlmConfiguration)
+#include "../support/paleo_qtest_batch.h"
+PALEO_QTEST_MAIN(TestH6LlmConfiguration)
 #include "tst_h6_llmconfiguration.moc"

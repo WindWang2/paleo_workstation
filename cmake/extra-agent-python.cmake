@@ -94,10 +94,10 @@ add_paleo_test_batch(tst_python_delivery_services_batch
     tests/services/tst_pythonsandboxreadiness.cpp)
 target_compile_definitions(tst_python_delivery_services_batch PRIVATE
   PALEO_DELIVERY_SOURCE_ROOT="${CMAKE_SOURCE_DIR}")
-add_paleo_test(tst_pythonenvironmentconfig LIBS paleo_services_pythonruntime)
-add_paleo_test(tst_pythonenvironmentoperation LIBS paleo_workflow)
-add_paleo_test(tst_pythonenvironmentcontroller LIBS paleo_workflow)
-add_paleo_test(tst_pythonprocess LIBS paleo_services_pythonruntime)
+add_paleo_test(tst_pythonenvironmentconfig LIBS paleo_services_pythonruntime MODULE services_pythonruntime)
+add_paleo_test(tst_pythonenvironmentoperation LIBS paleo_workflow MODULE workflow)
+add_paleo_test(tst_pythonenvironmentcontroller LIBS paleo_workflow MODULE workflow)
+add_paleo_test(tst_pythonprocess LIBS paleo_services_pythonruntime MODULE services_pythonruntime)
 # #980 第三十九批：4 个 Python runtime/input/readiness/journal services QTest
 # 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再
 # 重复链接 4 份 paleo_services_pythonruntime 静态闭包。合并资格：测试类名唯一；
@@ -117,7 +117,7 @@ add_paleo_test_batch(tst_pythonruntime_services_batch
     tests/services/tst_pythontrustedreadiness.cpp
     tests/services/tst_pythonsandbox_view_journal.cpp)
 if(WIN32)
-  add_paleo_test(tst_python_windows_sandbox LIBS paleo_services_pythonruntime)
+  add_paleo_test(tst_python_windows_sandbox LIBS paleo_services_pythonruntime MODULE services_pythonruntime)
   # AppContainer profiles are registered in the native user hive by Windows.
   # These probes use the real profile; neither suite uses application QSettings.
   set_property(TEST tst_pythonruntime tst_python_windows_sandbox APPEND PROPERTY
@@ -126,7 +126,7 @@ if(WIN32)
 else()
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND Qt6_VERSION VERSION_GREATER_EQUAL "6.7")
-  add_paleo_test(tst_pythonsandbox_linux LIBS paleo_services_pythonruntime)
+  add_paleo_test(tst_pythonsandbox_linux LIBS paleo_services_pythonruntime MODULE services_pythonruntime)
 else()
 endif()
 option(PALEO_TEST_PYTHON_LINUX_NATIVE "Register native Linux sandbox acceptance with an explicit locked fixture" OFF)
@@ -141,7 +141,7 @@ if(PALEO_TEST_PYTHON_LINUX_NATIVE)
       NOT _paleo_native_sha_length EQUAL 64 OR NOT PALEO_TEST_PYTHON_LINUX_NATIVE_SHA256 MATCHES "^[0-9a-f]+$")
     message(FATAL_ERROR "Native Linux sandbox acceptance requires a runtime directory and host SHA-256")
   endif()
-  add_paleo_test(tst_pythonsandbox_linux_native LIBS paleo_services_pythonruntime)
+  add_paleo_test(tst_pythonsandbox_linux_native LIBS paleo_services_pythonruntime MODULE services_pythonruntime)
   set_property(TEST tst_pythonsandbox_linux_native APPEND PROPERTY ENVIRONMENT
     "PALEO_TEST_PYTHON_LINUX_NATIVE_ROOT=${PALEO_TEST_PYTHON_LINUX_NATIVE_ROOT}"
     "PALEO_TEST_PYTHON_LINUX_NATIVE_SHA256=${PALEO_TEST_PYTHON_LINUX_NATIVE_SHA256}")
@@ -163,10 +163,10 @@ endif()
 target_sources(paleo_ui_shell_obj PRIVATE
   src/ui/paleomainwindow_attach_python.cpp)
 
-add_paleo_test(tst_scriptrunner LIBS paleo_services)
+add_paleo_test(tst_scriptrunner LIBS paleo_services MODULE services)
 target_compile_definitions(tst_scriptrunner PRIVATE
   SCRIPT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/scripts")
-add_paleo_test(tst_pythonconsole LIBS paleo_services_pythonruntime paleo_ui_ai paleo_ui_theme paleo_workflow_python paleo_workflow paleo_services)
+add_paleo_test(tst_pythonconsole LIBS paleo_services_pythonruntime paleo_ui_ai paleo_ui_theme paleo_workflow_python paleo_workflow paleo_services MODULE services_pythonruntime)
 target_compile_definitions(tst_pythonconsole PRIVATE
   SCRIPT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/scripts")
 # 方向81：configure 钉了 PALEO_TEST_PYTHON → 两个进程级测试断言 ctest 注入的

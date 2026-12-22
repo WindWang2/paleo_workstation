@@ -1,7 +1,7 @@
-#include "services/crossplotsamples.h"
-#include "services/faciestraining.h"
-#include "ui/crossplot/crossplotpanel.h"
-#include "ui/paleotheme.h"
+#include "../../src/services/crossplotsamples.h"
+#include "../../src/services/faciestraining.h"
+#include "../../src/ui/crossplot/crossplotpanel.h"
+#include "../../src/ui/paleotheme.h"
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QElapsedTimer>
@@ -507,5 +507,6 @@ void TestPanel::hiddenCanvasCacheFollowsThemeChange() {
   QTest::qWait(10);
   QCOMPARE(background(), PaleoTheme::tokens().surface.rgb());
 }
-QTEST_MAIN(TestPanel)
+#include "../support/paleo_qtest_batch.h"
+PALEO_QTEST_MAIN(TestPanel)
 #include "tst_crossplotpanel.moc"

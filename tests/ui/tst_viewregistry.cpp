@@ -1,9 +1,9 @@
 // 层：测试壳
 #include <QtTest>
 
-#include "ui/host/ipaleoview.h"
-#include "ui/host/viewregistry.h"
-#include "ui/workspace/builtinviewfactories.h"
+#include "../../src/ui/host/ipaleoview.h"
+#include "../../src/ui/host/viewregistry.h"
+#include "../../src/ui/workspace/builtinviewfactories.h"
 
 #include <QSignalSpy>
 #include <QWidget>
@@ -251,5 +251,6 @@ private slots:
   }
 };
 
-QTEST_MAIN(TstViewRegistry)
+#include "../support/paleo_qtest_batch.h"
+PALEO_QTEST_MAIN(TstViewRegistry)
 #include "tst_viewregistry.moc"

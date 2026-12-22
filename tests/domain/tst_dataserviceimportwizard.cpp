@@ -1,17 +1,17 @@
 #include <QtTest>
 #include <QTemporaryDir>
-#include "ui/dialogs/dataserviceimportwizard.h"
-#include "ui/decorations/paleodecorations.h"
-#include "workflow/projectsetup.h"
-#include "workflow/folderimport.h"
-#include "qgis/qgisprojectservice.h"
-#include "qgis/qgiscanvascontroller.h"
-#include "qgis/dashboardsurveymap.h"
-#include "qgis/crsselector.h"
-#include "io/dataimportservice.h"
-#include "io/areamodel.h"
-#include "domain/mappinghorizons.h"
-#include "metadata/paleoprojectstore.h"
+#include "../../src/ui/dialogs/dataserviceimportwizard.h"
+#include "../../src/ui/decorations/paleodecorations.h"
+#include "../../src/workflow/projectsetup.h"
+#include "../../src/workflow/folderimport.h"
+#include "../../src/qgis/qgisprojectservice.h"
+#include "../../src/qgis/qgiscanvascontroller.h"
+#include "../../src/qgis/dashboardsurveymap.h"
+#include "../../src/qgis/crsselector.h"
+#include "../../src/io/dataimportservice.h"
+#include "../../src/io/areamodel.h"
+#include "../../src/domain/mappinghorizons.h"
+#include "../../src/metadata/paleoprojectstore.h"
 #include <paleo_data/service.h>
 #include <qgsapplication.h>
 #include <qgsmapcanvas.h>
@@ -303,5 +303,6 @@ private slots:
     QVERIFY2(projErrors.isEmpty(), qPrintable(projErrors.join(QLatin1Char('\n'))));
   }
 };
-QTEST_MAIN(TestDataServiceImportWizard)
+#include "../support/paleo_qtest_batch.h"
+PALEO_QTEST_MAIN(TestDataServiceImportWizard)
 #include "tst_dataserviceimportwizard.moc"

@@ -1,13 +1,13 @@
 // 层：测试壳
 #include <QtTest>
 
-#include "linkage/viewlinkagehub.h"
-#include "services/workspace/viewdescriptor.h"
-#include "ui/paleotheme.h"
-#include "ui/workspace/compositeviewtab.h"
-#include "ui/workspace/dragsplitoverlay.h"
-#include "ui/workspace/workspacefloatingwindow.h"
-#include "ui/workspacedockdocuments.h"
+#include "../../src/linkage/viewlinkagehub.h"
+#include "../../src/services/workspace/viewdescriptor.h"
+#include "../../src/ui/paleotheme.h"
+#include "../../src/ui/workspace/compositeviewtab.h"
+#include "../../src/ui/workspace/dragsplitoverlay.h"
+#include "../../src/ui/workspace/workspacefloatingwindow.h"
+#include "../../src/ui/workspacedockdocuments.h"
 
 #include <QLabel>
 #include <QSignalSpy>
@@ -210,5 +210,6 @@ private slots:
   }
 };
 
-QTEST_MAIN(TstCompositeViewTab)
+#include "../support/paleo_qtest_batch.h"
+PALEO_QTEST_MAIN(TstCompositeViewTab)
 #include "tst_compositeviewtab.moc"

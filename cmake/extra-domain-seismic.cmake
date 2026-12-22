@@ -212,7 +212,7 @@ target_include_directories(paleo_services_fusion_obj PUBLIC "${_paleo_fusion_inc
 if(TARGET paleo_services)
   target_link_libraries(paleo_services INTERFACE paleo_services_fusion)
 endif()
-add_paleo_test(tst_seismicattributefusion LIBS paleo_services_fusion)
+add_paleo_test(tst_seismicattributefusion LIBS paleo_services_fusion MODULE services_fusion)
 target_compile_definitions(tst_seismicattributefusion PRIVATE
   PALEO_FUSION_TEST_PYTHON="${PALEO_PYTHON3}")
 
@@ -337,7 +337,7 @@ target_compile_definitions(tst_seismic_services_batch PRIVATE
 
 # 主线7 性能闸门：make_segy_fixture.py --mb 合成 ≥200MB 生产形状体（一次性
 # 生成缓存在构建目录，不入库）；QuickOpen/首剖面/时间片/任意剖面延迟预算。
-add_paleo_test(tst_seismic_perf LIBS paleo_sbm)
+add_paleo_test(tst_seismic_perf LIBS paleo_sbm MODULE sbm)
 # RUN_SERIAL：切片/索引墙钟基线在并行负载下偶发超限（tst_perf 先例）。
 set_tests_properties(tst_seismic_perf PROPERTIES RUN_SERIAL TRUE)
 # 沿用源码闸门的解释器。Windows 的 OSGeo4W bin/python3.exe 单独启动找不到标准库。
@@ -349,7 +349,7 @@ target_compile_definitions(tst_seismic_perf PRIVATE
 # P5 Phase 0 基线实测：索引冷/热、切片冷/热、双通道转码、体素、离屏 3D
 # 帧率、峰值 RSS（输出 = docs/seismic/BASELINE.md 数据源；共享夹具目录）。
 # C3 第一撮：下列纯地震 UI 测例改链 paleo_ui_seismic（勿回退伞式 paleo_ui）。
-add_paleo_test(tst_seismic_baseline LIBS paleo_ui_seismic)
+add_paleo_test(tst_seismic_baseline LIBS paleo_ui_seismic MODULE ui_seismic)
 # RUN_SERIAL：BASELINE 墙钟量测在并行负载下失真（tst_perf 先例）。
 set_tests_properties(tst_seismic_baseline PROPERTIES RUN_SERIAL TRUE)
 target_compile_definitions(tst_seismic_baseline PRIVATE
@@ -367,30 +367,29 @@ target_compile_definitions(tst_seismic_baseline PRIVATE
 
 # P5 Phase 3 三维：colormap/堆叠体渲染/拖面联动/井位/多体/相机书签/回退/fps
 # paleo_ui_link_reason: 依赖 ui/datapreview/timeslicereadcontrols（仍在裸 paleo_ui）
-add_paleo_test(tst_seismic_3dui LIBS paleo_domain paleo_sbm paleo_services_runtime paleo_services_seismic paleo_ui_preview paleo_ui_seismic)
 
 # wave/seismic-3d-viz：传递函数实时性/任意斜剖面栅栏/层位面井轨迹/动画扫掠
-add_paleo_test(tst_seismic_3dviz LIBS paleo_ui_seismic)
+add_paleo_test(tst_seismic_3dviz LIBS paleo_ui_seismic MODULE ui_seismic)
 target_compile_definitions(tst_seismic_3dviz PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy"
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 
 # goal/highdpi-20261007：高 DPI 验收（QT_SCALE_FACTOR=2 子进程重入 + FBO 直渲
 # + 拾取 dpr 无关对拍；DESIGN.md「High DPI」）
-add_paleo_test(tst_seismic_highdpi LIBS paleo_ui_seismic)
+add_paleo_test(tst_seismic_highdpi LIBS paleo_ui_seismic MODULE ui_seismic)
 target_compile_definitions(tst_seismic_highdpi PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy")
 
 # C2a：seismicpickpanel → paleo_ui_seismic
 
 # P5 Phase 4 解释：追踪/网格化/会话/资产登记全链路/undo/CSV
-add_paleo_test(tst_seismic_interpret LIBS paleo_ui_seismic)
+add_paleo_test(tst_seismic_interpret LIBS paleo_ui_seismic MODULE ui_seismic)
 
 # P5 Phase 5 井震：合成记录/任意线缓存/井轨迹/多井开关/任意线提取
 
 # P5 Phase 6 性能与可靠性：时延/帧率预算入基线、错误分类、内存评估、
 # 并发闸 ≤4、取消无悬挂、自动保存点
-add_paleo_test(tst_seismic_budgets LIBS paleo_ui_seismic)
+add_paleo_test(tst_seismic_budgets LIBS paleo_ui_seismic MODULE ui_seismic)
 # RUN_SERIAL：时延/帧率墙钟预算在 -j8 并行负载下偶发超限（tst_perf 先例：
 # 计时抖动关回串行基线）。
 set_tests_properties(tst_seismic_budgets PROPERTIES RUN_SERIAL TRUE)
@@ -416,7 +415,7 @@ target_sources(paleo_algorithms_obj PRIVATE src/algorithms/horizontrack.cpp)
 # goal/horizon-autotrack — 追踪性能面：比率门（≤8× 切片提取基线）+
 # 966MB 生产形状（411×641×901@2ms）逐道追踪速率实测（BASELINE 行誊
 # docs/progress/horizon-autotrack.md；夹具一次性生成缓存在构建目录）
-add_paleo_test(tst_horizontrackperf LIBS paleo_services)
+add_paleo_test(tst_horizontrackperf LIBS paleo_services MODULE services)
 target_compile_definitions(tst_horizontrackperf PRIVATE
   PALEO_SEGY_FIXTURE_TOOL="${CMAKE_SOURCE_DIR}/tools/make_segy_fixture.py"
   PALEO_SEISMIC_PERF_DIR="${CMAKE_CURRENT_BINARY_DIR}/seismic_perf"
@@ -497,8 +496,8 @@ target_sources(paleo_io_parse_obj PRIVATE
   src/io/outsourceworkbook.cpp)
 
 # tst_singlefactor_variogram_barrier 已并入 #980 第三批 tst_wellsiting_algorithms_batch（cmake/paleo-tests.cmake），ctest 逻辑名不变。
-add_paleo_test(tst_io_sfpkg LIBS paleo_io_parse)
-add_paleo_test(tst_io_outsource LIBS paleo_io_parse)
+add_paleo_test(tst_io_sfpkg LIBS paleo_io_parse MODULE io_parse)
+add_paleo_test(tst_io_outsource LIBS paleo_io_parse MODULE io_parse)
 
 target_sources(paleo_domain_obj PRIVATE
   src/domain/singlefactorstrategy.cpp)
@@ -519,7 +518,7 @@ target_sources(paleo_algorithms_obj PRIVATE
 target_sources(paleo_io_parse_obj PRIVATE
   src/io/sfpkgwriter.h
   src/io/sfpkgwriter.cpp)
-add_paleo_test(tst_io_outsource_stats LIBS paleo_io_parse)
+add_paleo_test(tst_io_outsource_stats LIBS paleo_io_parse MODULE io_parse)
 
 # ==== merged from cmake/extra-sf-deep.cmake ====
 # goal/singlefactor-deep — 单因素纵深（P1：约束语义统一 + QGIS 绘编一致 + CRS 契约）。
@@ -538,7 +537,7 @@ target_sources(paleo_domain_obj PRIVATE
 # 约束使用计划（UI/工作流口径；QgsGeometry 拆部件后调 domain 判定）。
 # P3f：mapping 编排已迁 paleo_workflow_mapping
 # H1（引擎侧）：真实 Processing 引擎回执 == 统一计划。
-add_paleo_test(tst_singlefactor_constraintreceipts LIBS paleo_workflow paleo_algorithms Qt6::Widgets)
+add_paleo_test(tst_singlefactor_constraintreceipts LIBS paleo_workflow paleo_algorithms Qt6::Widgets MODULE workflow)
 
 # P1-C：约束库 CRS 契约（画布 → 本地工程网格显式变换；无 SRS 库层补 CRS）。
 target_sources(paleo_qgis_map_obj PRIVATE
@@ -610,9 +609,8 @@ target_sources(paleo_app_obj PRIVATE
   src/app/agentseismic3ddisplaywiring.cpp)
 
 # paleo_ui_link_reason: 依赖 ui/agentseismic3ddisplayadapter（adapter 仍在裸 paleo_ui）
-add_paleo_test(tst_m5_seismic3d_native LIBS paleo_domain paleo_services_runtime paleo_services_seismic paleo_ui_common paleo_ui_seismic paleo_workflow paleo_services)
 # paleo_ui_link_reason: 依赖 ui/agentseismic3ddisplayadapter（adapter 仍在裸 paleo_ui）
-add_paleo_test(tst_m5_seismic3d_render LIBS paleo_domain paleo_services_runtime paleo_services_seismic paleo_ui_seismic paleo_workflow paleo_services)
+add_paleo_test(tst_m5_seismic3d_render LIBS paleo_domain paleo_services_runtime paleo_services_seismic paleo_ui_seismic paleo_workflow paleo_services MODULE domain)
 target_compile_definitions(tst_m5_seismic3d_render PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # paleo_ui_link_reason: Pi 回合依赖 paleo_app/qgis + agentseismic3ddisplayadapter（裸 paleo_ui）
@@ -671,10 +669,6 @@ add_paleo_test(tst_seismicsectionobjectstore
   MODULE metadata
 )
 
-add_paleo_test(tst_seismicsectionobjectcontroller
-  LIBS paleo_workflow_seismic paleo_store paleo_domain
-  MODULE workflow
-)
 
 add_paleo_test(tst_seismicsectionobjectui
   LIBS paleo_ui_seismic paleo_qgis_map paleo_workflow_seismic paleo_store paleo_domain

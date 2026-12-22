@@ -46,11 +46,10 @@ if(WIN32)
   target_link_libraries(paleo_services_vdb INTERFACE $<LINK_ONLY:crypt32>)
 endif()
 
-add_paleo_test(tst_vdbtransferstore LIBS paleo_services_vdb paleo_store)
 
 # 契约测试默认起仓库钉住的模拟器子模块；PALEO_VDB_SIMULATOR_DIR 可以指到别的 checkout。
 # PR-D Task 3：上传链路的用例从模拟器的状态库（sqlite）里数“平台上只有一份”，所以还链 Qt6::Sql。
-add_paleo_test(tst_vdbgateway_contract LIBS paleo_services_vdb Qt6::Sql)
+add_paleo_test(tst_vdbgateway_contract LIBS paleo_services_vdb Qt6::Sql MODULE services_vdb)
 target_compile_definitions(tst_vdbgateway_contract PRIVATE
   PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")
 
@@ -61,7 +60,7 @@ target_sources(paleo_io_obj PRIVATE src/io/vdbwellrecords.cpp)
 
 # 上传方向（PR-D Task 1）的尺子是真正的编解码器（VdbGateway::encode / decode），所以除了 paleo_io
 # 还链 paleo_services_vdb：适配器本身仍然不认识引擎，只有测试拿它当尺子。
-add_paleo_test(tst_vdbwellrecords LIBS paleo_io paleo_services_vdb)
+add_paleo_test(tst_vdbwellrecords LIBS paleo_io paleo_services_vdb MODULE io)
 
 # PR-C Task 4：下载并导入编排。独立子库避免 paleo_workflow 回链成环。
 # PR-D Task 2：上传编排在同库的两个文件里（_prefill 读工程、_upload 作业引擎），编排类不拆。
@@ -253,7 +252,7 @@ install(TARGETS paleo_plugin_vdb
 
 # 真实壳上的装配回归：AppContext + PaleoMainWindow + VDB 宿主装配，不替换任何落点。
 # PR-D Task 6：上传的端到端验收要数平台侧收到了几份（只读打开模拟器的状态库，同网关契约测试）。
-add_paleo_test(tst_vdbshellwiring LIBS paleo_app paleo_vdb_wiring paleo_ui_vdb paleo_workflow_vdb paleo_services_vdb Qt6::Sql)
+add_paleo_test(tst_vdbshellwiring LIBS paleo_app paleo_vdb_wiring paleo_ui_vdb paleo_workflow_vdb paleo_services_vdb Qt6::Sql MODULE app)
 # 最后两个用例对着仓库钉住的模拟器下载（Plan C Task 7 行为验收的无头版）；缺模拟器明确失败（设计 §9）。
 target_compile_definitions(tst_vdbshellwiring PRIVATE
   PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")

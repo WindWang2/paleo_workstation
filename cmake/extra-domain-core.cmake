@@ -18,8 +18,8 @@ add_library(paleo_batchjobpanel_obj OBJECT
   src/ui/batchjobpanel.cpp)
 target_link_libraries(paleo_batchjobpanel_obj PUBLIC paleo_ui_theme paleo_batchqueue)
 
-add_paleo_test(tst_batchjobqueue LIBS paleo_batchqueue)  # 幂等/恢复/隔离/取消/熔断/报告
-add_paleo_test(tst_batchjobpanel LIBS paleo_batchjobpanel paleo_batchqueue paleo_services_runtime)  # 面板只观察信号
+add_paleo_test(tst_batchjobqueue LIBS paleo_batchqueue MODULE batchqueue)  # 幂等/恢复/隔离/取消/熔断/报告
+add_paleo_test(tst_batchjobpanel LIBS paleo_batchjobpanel paleo_batchqueue paleo_services_runtime MODULE batchjobpanel)  # 面板只观察信号
 
 # ==== merged from cmake/extra-ui-theme.cmake ====
 # C2a-theme：paleo_ui_theme —— 薄拆 DESIGN token 真源（paleotheme + fonts.qrc）。
@@ -139,11 +139,6 @@ target_link_libraries(paleo_ui_common_obj PUBLIC
 # 壳仍 PUBLIC 可见 common（兼容既有 include）
 target_link_libraries(paleo_ui INTERFACE paleo_ui_common)
 
-add_paleo_test(tst_workspacecontextbar
-  LIBS paleo_ui_common paleo_ui_host paleo_services_host paleo_domain Qt6::Widgets
-  SOURCES tests/ui/tst_workspacecontextbar.cpp
-  MODULE ui
-)
 
 add_paleo_test(tst_viewlinkagehub
   LIBS paleo_linkage paleo_services_host paleo_domain Qt6::Core
@@ -151,23 +146,8 @@ add_paleo_test(tst_viewlinkagehub
   MODULE linkage
 )
 
-add_paleo_test(tst_multiview_isolation
-  LIBS paleo_ui_common paleo_linkage paleo_ui_host paleo_services_host paleo_domain Qt6::Widgets
-  SOURCES tests/ui/tst_multiview_isolation.cpp
-  MODULE ui
-)
 
-add_paleo_test(tst_workspacesession
-  LIBS paleo_workflow_project paleo_services_host paleo_domain Qt6::Core
-  SOURCES tests/workflow/tst_workspacesession.cpp
-  MODULE workflow
-)
 
-add_paleo_test(tst_compositeviewtab
-  LIBS paleo_ui_common paleo_linkage paleo_ui_host paleo_services_host paleo_domain Qt6::Widgets
-  SOURCES tests/ui/tst_compositeviewtab.cpp
-  MODULE ui
-)
 
 # ==== merged from cmake/extra-ui-icons.cmake ====
 # E8-0b：paleo_ui_icons —— 薄拆 PaleoIcons（ribbon/命令图标出口）。
@@ -526,9 +506,9 @@ target_sources(paleo_ui_shortcuts_obj PRIVATE
 # P4b：whatsThis 清单仍可后续迁入；快捷键总表/帮助面已入 shortcuts 子库
 
 # tst_shortcutregistry（注册/查重/上下文优先级）已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
-add_paleo_test(tst_shortcuthelp LIBS paleo_ui_common paleo_ui_data paleo_ui_shortcuts)           # 目录零冲突+变异/R0 收编/总表/帮助面（offscreen）
+add_paleo_test(tst_shortcuthelp LIBS paleo_ui_common paleo_ui_data paleo_ui_shortcuts MODULE ui_common)           # 目录零冲突+变异/R0 收编/总表/帮助面（offscreen）
 target_compile_definitions(tst_shortcuthelp PRIVATE PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # 源码闸
-add_paleo_test(tst_shortcuts_shell LIBS paleo_app paleo_qgis_map paleo_ui_common paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_ui_shortcuts paleo_ui_wellcomposite)                      # 真实主窗：键位行为回归 + F1/Shift+F1 + whatsThis 落点
+add_paleo_test(tst_shortcuts_shell LIBS paleo_app paleo_qgis_map paleo_ui_common paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_ui_shortcuts paleo_ui_wellcomposite MODULE app)                      # 真实主窗：键位行为回归 + F1/Shift+F1 + whatsThis 落点
 
 # ==== merged from cmake/extra-services-runtime.cmake ====
 # P4b：paleo_services_runtime —— 任务/错误/命令与快捷键治理生产 STATIC 切分。
@@ -739,7 +719,7 @@ target_link_libraries(paleo_services INTERFACE paleo_services_capability)
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/unitraster.cpp)
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
 # paleo_ui_link_reason: 依赖 PaleoMainWindow / mappingworkbench / layertreepanel 壳侧粘合
-add_paleo_test(tst_mockseismicunit LIBS paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_runtime paleo_services_seismic paleo_services_stratigraphy paleo_store paleo_ui_mapping paleo_ui_seismic paleo_ui_shell paleo_workflow_mapping paleo_workflow_ops paleo_workflow_project paleo_workflow_seismic paleo_workflow)
+add_paleo_test(tst_mockseismicunit LIBS paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_runtime paleo_services_seismic paleo_services_stratigraphy paleo_store paleo_ui_mapping paleo_ui_seismic paleo_ui_shell paleo_workflow_mapping paleo_workflow_ops paleo_workflow_project paleo_workflow_seismic paleo_workflow MODULE domain)
 
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/clusterassignmentgrid.cpp)
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
@@ -911,7 +891,7 @@ set_tests_properties(tst_cache_las PROPERTIES RUN_SERIAL TRUE)
 # 由 cmake/paleo-test-labels.cmake 统一登记）——功能测试只留字节一致性与命中计数
 # 等语义断言，-LE perf 不再丢瓦片金字塔的功能覆盖。
 # tst_cache_async 已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
-add_paleo_test(tst_perf_regress LIBS paleo_io paleo_store)
+add_paleo_test(tst_perf_regress LIBS paleo_io paleo_store MODULE io)
 # 审计 01 M5：基线按源码树绝对路径找（构建目录在源码树外也能命中）。
 target_compile_definitions(tst_perf_regress PRIVATE PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
@@ -955,13 +935,13 @@ target_sources(paleo_algorithms_obj PRIVATE
 # P4c：源已迁出 paleo_ui
 add_paleo_test(tst_upscale LIBS paleo_algorithms paleo_io
   SOURCES tests/algorithms/tst_upscale.cpp
+  MODULE algorithms
 )
 target_compile_definitions(tst_upscale PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_propworkflow LIBS paleo_workflow)
+add_paleo_test(tst_propworkflow LIBS paleo_workflow MODULE workflow)
 # paleo_ui_link_reason: 主测 propertymodelpanel；虽用 seismic3d 视口，面板仍在裸 paleo_ui
-add_paleo_test(tst_propmodelpanel LIBS paleo_ui_mapping paleo_ui_seismic)
-add_paleo_test(tst_propmodelperf LIBS paleo_workflow)
+add_paleo_test(tst_propmodelperf LIBS paleo_workflow MODULE workflow)
 target_compile_definitions(tst_propmodelperf PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 
@@ -969,9 +949,9 @@ target_compile_definitions(tst_propmodelperf PRIVATE
 # cmake/extra-shell-lifecycle.cmake — issue 批次：工程生命周期 × 组装根接线
 # （#275 UIS-07 / #282 UIS-09 / #236 工程切换残留批）壳级回归。
 # 伞式（app 面全栈）：AppContext + PaleoMainWindow + attachWorkflows 真实壳驱动。
-add_paleo_test(tst_shell_projectlifecycle LIBS paleo_app paleo_domain paleo_io paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_common paleo_ui_data paleo_ui_mapping paleo_ui_notify paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_workflow_aichat paleo_workflow_capability paleo_workflow_mapping paleo_workflow_ops paleo_workflow_project paleo_workflow_seismic)
+add_paleo_test(tst_shell_projectlifecycle LIBS paleo_app paleo_domain paleo_io paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_common paleo_ui_data paleo_ui_mapping paleo_ui_notify paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_workflow_aichat paleo_workflow_capability paleo_workflow_mapping paleo_workflow_ops paleo_workflow_project paleo_workflow_seismic MODULE app)
 # review M1：drainTasks 超时后 ~AppContext 不得在仍运行的 worker 脚下析构服务。
-add_paleo_test(tst_appcontext_drain LIBS paleo_app paleo_services_runtime paleo_workflow_ops)
+add_paleo_test(tst_appcontext_drain LIBS paleo_app paleo_services_runtime paleo_workflow_ops MODULE app)
 
 # ==== merged from cmake/extra-ux.cmake ====
 # wave/ux-polish — UX 方向新源文件/测试/翻译挂点（CMakeLists 模块表禁改，见
@@ -1056,7 +1036,7 @@ endif()
 
 # tst_dockmanager 已并入 paleo-tests.cmake 的 #980 第四十八批 runner。
 # tst_workspacedocuments 已并入 paleo-tests.cmake 的 #980 第四十九批 runner。
-add_paleo_test(tst_shell_chrome LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_preview paleo_ui_shell)   # goal7/ui-shell：真实主窗 dock 策略在保存/恢复/重置布局后保持（伞式，同 tst_ui 模式）
+add_paleo_test(tst_shell_chrome LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_preview paleo_ui_shell MODULE app)   # goal7/ui-shell：真实主窗 dock 策略在保存/恢复/重置布局后保持（伞式，同 tst_ui 模式）
 add_paleo_test(tst_shell_redesign_budget
   LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_preview paleo_ui_shell paleo_linkage paleo_ui_host paleo_services_host paleo_domain
   SOURCES tests/ui/tst_shell_redesign_budget.cpp

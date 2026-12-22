@@ -95,6 +95,19 @@ foreach(_t IN LISTS _paleo_heavy_tests)
   endif()
 endforeach()
 
+# #980 LABELS 来自 MODULE 后显式保留 core 测试车道标签（CI -L core 车道非空且与 -LE core 互斥；仅 APPEND 不改模块主标签）。
+set(_paleo_explicit_core_lane_tests
+  tst_dataservice_coordinates tst_dataservice_correlation_inputs tst_dataservice_curve_windows tst_dataservice_formats tst_dataservice_framework tst_dataservice_gridtile
+  tst_dataservice_horizon_semantics tst_dataservice_model_changes tst_dataservice_objects tst_dataservice_preferences tst_dataservice_prepared_import tst_dataservice_sectionhorizons
+  tst_dataservice_seismic tst_dataservice_snapshot tst_dataservice_wellbores tst_dataservice_wellplot tst_dataservice_xml tst_stratigraphy_quick_workflow
+  tst_stratigraphy_storage tst_stratigraphy_time_depth_selection
+)
+foreach(_t IN LISTS _paleo_explicit_core_lane_tests)
+  if(TEST ${_t})
+    set_property(TEST ${_t} APPEND PROPERTY LABELS core)
+  endif()
+endforeach()
+
 # ---- #965：配置期生成注册测试清单与 perf 标签快照，供 CTest 前只缩必红对账 ----
 get_directory_property(_paleo_registered_tests TESTS)
 list(SORT _paleo_registered_tests)

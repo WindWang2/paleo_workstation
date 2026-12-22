@@ -1,8 +1,8 @@
 // 层：测试壳
 #include <QtTest>
 
-#include "../src/workflow/mappingpredictionmetadata.h"
-#include "../src/workflow/mappingworkbench.h"
+#include "../../src/workflow/mappingpredictionmetadata.h"
+#include "../../src/workflow/mappingworkbench.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -101,5 +101,6 @@ private slots:
   }
 };
 
-QTEST_MAIN(TstMappingPredictionMetadata)
+#include "../support/paleo_qtest_batch.h"
+PALEO_QTEST_MAIN(TstMappingPredictionMetadata)
 #include "tst_mappingpredictionmetadata.moc"

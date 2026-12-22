@@ -72,7 +72,6 @@ else()
   target_link_libraries(paleo_workflow_tile_obj PUBLIC paleo_ai)
 endif()
 target_link_libraries(paleo_workflow INTERFACE paleo_workflow_tile)
-add_paleo_test(tst_tracking_input LIBS paleo_app_agentproviders paleo_workflow)
 
 # 视图层：助手 dock + 配置对话框（方向62）+ 工具结果结构化视图（方向93）。
 target_sources(paleo_ui_shell_obj PRIVATE
@@ -82,15 +81,15 @@ target_sources(paleo_ui_shell_obj PRIVATE
 # ---- 测试 ----
 # 刻意不走 ORT 门：异步路由/降级语义用桩 LocalPredictor 即可覆盖，
 # 有无 ONNX 运行库的构建都跑同一套断言。
-add_paleo_test(tst_aichat LIBS paleo_ai)
+add_paleo_test(tst_aichat LIBS paleo_ai MODULE ai)
 # 方向77：工程上下文只读工具（query_project / asset_lineage）——纯 catalog 面，
 # 无 ORT 依赖，有无运行库的构建都跑同一套断言。
-add_paleo_test(tst_aichatprojectquery LIBS paleo_workflow paleo_ai)
+add_paleo_test(tst_aichatprojectquery LIBS paleo_workflow paleo_ai MODULE workflow)
 # tst_project_query 已并入 extra-agent-python-analysis.cmake 的 #980 第四十二批 services_query runner；
 # 其 embedded well-query 附加源与 compile definition 在该 runner 上原样保留。
 # 装配断言：产品与测试同源（app/aiwiring.cpp）。用 paleo_app 最小链接集，
 # 绕开伞式 paleo_core 在本机的 0xc0000139（见 ledger「宿主红项」）。
-add_paleo_test(tst_aiwiring LIBS paleo_app)
+add_paleo_test(tst_aiwiring LIBS paleo_app MODULE app)
 # 方向95：换工程重绑段吃 mkproject mini 夹具（QProcess 全链产物）——第二源
 # + 生成器表达式对齐 tst_mkprojectfixture 口径；RUN_SERIAL 同先例（QProcess
 # 子进程 + QGIS init 资源面防抖）。
@@ -100,7 +99,7 @@ target_compile_definitions(tst_aiwiring PRIVATE
   MKPROJECT_MINI_DIR="${CMAKE_SOURCE_DIR}/tools/reference/mkproject/mini")
 add_dependencies(tst_aiwiring paleo_mkproject)
 set_tests_properties(tst_aiwiring PROPERTIES RUN_SERIAL TRUE)
-add_paleo_test(tst_aichatcontroller LIBS paleo_workflow paleo_ai)
+add_paleo_test(tst_aichatcontroller LIBS paleo_workflow paleo_ai MODULE workflow)
 # #980 第四十七批：4 个 AI 助手/会话/计划/配置 UI QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
 # paleo_ui 静态闭包。合并资格：测试类名唯一；helper 均在 anonymous namespace
@@ -111,17 +110,13 @@ add_paleo_test(tst_aichatcontroller LIBS paleo_workflow paleo_ai)
 # tst_g5_conversation_workbench 在独立对照二进制下也有既有失败，保持独立不纳入。
 add_paleo_test_batch(tst_ai_ui_batch MODULE ui LIBS paleo_ai paleo_services_hostcontext paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_theme paleo_workflow_aichat paleo_workflow_capability TESTS tst_aiassistdock tst_h2_sessioncombo tst_h5_plan_workbench tst_llmconfigdialog SOURCES tests/ui/tst_aiassistdock.cpp tests/ui/tst_h2_sessioncombo.cpp tests/ui/tst_h5_plan_workbench.cpp tests/ui/tst_llmconfigdialog.cpp)
 # 方向93：工具结果结构化视图（分派/表格/键值对/血缘小图/兜底折叠）。
-add_paleo_test(tst_aitoolresultview LIBS paleo_ai paleo_services_toolresults paleo_store paleo_ui_ai paleo_ui_data paleo_ui_theme paleo_workflow_aichat)
+add_paleo_test(tst_aitoolresultview LIBS paleo_ai paleo_services_toolresults paleo_store paleo_ui_ai paleo_ui_data paleo_ui_theme paleo_workflow_aichat MODULE ai)
 # 方向62：markdown 转换器（纯逻辑，无 UI）。
-add_paleo_test(tst_pythonenvironmentdialog LIBS paleo_ui_ai)
 
 # 方向61：工具调用闭环（tools 上送→tool_calls 执行→role=tool 回灌→终答）。
 # 真 ORT 执行面（夹具小模型 + catalog 声明断言），只在 ORT 构建跑。
 if(PALEO_HAVE_ORT)
-  add_paleo_test(tst_aichattoolloop LIBS paleo_workflow paleo_ai paleo_onnx_fixture)
-  add_paleo_test(tst_pinned_inference LIBS paleo_ai_onnx paleo_onnx_fixture)
-  add_paleo_test(tst_modelcontractquery LIBS paleo_ai_onnx paleo_onnx_fixture)
-  add_paleo_test(tst_tile_operation LIBS paleo_workflow_tile paleo_onnx_fixture)
+  add_paleo_test(tst_aichattoolloop LIBS paleo_workflow paleo_ai paleo_onnx_fixture MODULE workflow)
   # POSIX 侧 ORT 运行库路径前置（同根 CMakeLists 的 ORT 测试口径；属性放在
   # 本文件是因为测试注册在这里——根文件的 set_tests_properties 先于本 include
   # 执行，放那边会因测试不存在而 configure 失败）。
@@ -353,8 +348,7 @@ add_paleo_test_batch(tst_services_query_batch
     tests/services/tst_pythonanalysisquery.cpp)
 target_sources(tst_services_query_batch PRIVATE vendor/Data_service/tests/well_query_tests.cpp)
 target_compile_definitions(tst_services_query_batch PRIVATE PALEO_EMBED_WELL_QUERY_TEST)
-add_paleo_test(tst_wellbore_curve_window LIBS paleo_workflow paleo_services_pythonanalysis Qt6::Sql)
-add_paleo_test(tst_pythonanalysiswiring LIBS paleo_app_agentproviders)
+add_paleo_test(tst_pythonanalysiswiring LIBS paleo_app_agentproviders MODULE app_agentproviders)
 target_compile_definitions(tst_pythonanalysiswiring PRIVATE
   PALEO_TEST_PYTHON_ANALYSIS_TEMPLATES="${CMAKE_SOURCE_DIR}/vendor/agent-python/templates")
 # #980 第二十九批：4 个 Python 执行/环境 workflow QTest 共享一个 runner；
@@ -420,13 +414,9 @@ target_link_libraries(paleo_workflow INTERFACE paleo_workflow_llmdiagnostics)
 
 # 诊断服务回归（QTcpServer 假服务器：目录/文本/流式/工具往返/取消/迟到/
 # 凭据防回显/重定向/预算；真实生产入口，无外部账号）。
-add_paleo_test(tst_h6_modeldiagnostics LIBS paleo_workflow_llmdiagnostics paleo_ai)
 # 配置对话框诊断接缝与草稿字段一致性（真实 LlmConfigDialog +
 # openAiConfiguration 闭环；totalTimeoutMs 保留、maxTokens 域守卫、
 # 凭据来源判定、模型选择只填草稿）。
-add_paleo_test(tst_h6_llmconfiguration LIBS paleo_ai paleo_ui_ai paleo_ui_theme paleo_workflow_aichat paleo_workflow_llmdiagnostics paleo_workflow
-  SOURCES tests/ai/tst_h6_llmconfiguration.cpp
-)
 
 # deb 闭包路线（Linux）：传递依赖（QGIS/Qt 全链）按前缀序解析——只注入测试
 # 进程（ENVIRONMENT_MODIFICATION），ctest 本体不带该 LD_LIBRARY_PATH（系统
@@ -477,13 +467,12 @@ target_sources(paleo_app_obj PRIVATE src/app/unitonnxwiring.cpp)
 
 # 契约/物化/推理的单元级回归：真实 SeismicUnitInput + 受控 ORT 夹具模型，
 # 不依赖 QGIS 视图/宿主。两种构建都注册（无 ORT 构建断言 ort_unavailable）。
-add_paleo_test(tst_unit_onnx_operation LIBS paleo_workflow_unitonnx paleo_onnx_fixture)
 
 # Agent 级回归：真实工具解码 → 宿主适配器 → 持久 operation 链
 # （prepare/compute-only/publish/重放/冲突/取消/恢复；documentsourcefixture
 # + 单元/地震夹具，走生产 bindChatToolRunner 装配）。
 if(PALEO_HAVE_ORT)
-  add_paleo_test(tst_unit_onnx_agent LIBS paleo_app paleo_ai_onnx paleo_onnx_fixture Paleo::paleo_data_service)
+  add_paleo_test(tst_unit_onnx_agent LIBS paleo_app paleo_ai_onnx paleo_onnx_fixture Paleo::paleo_data_service MODULE app)
   set_tests_properties(tst_unit_onnx_operation tst_unit_onnx_agent PROPERTIES ENVIRONMENT_MODIFICATION
     "LD_LIBRARY_PATH=path_list_prepend:${CMAKE_SOURCE_DIR}/vendor/onnxruntime/lib")
 else()
@@ -518,7 +507,7 @@ target_sources(paleo_app_obj PRIVATE src/app/geostaticwiring.cpp)
 # W3-W8：生产链端到端——真实 tool decode → Host adapter（capture）→
 # TaskService → NativeCppAdapter 数值核 → OperationRecovery/receipt/发布。
 # 与 tst_capability_recovery_native 同口径的模块面。
-add_paleo_test(tst_geostat_atom_operation LIBS paleo_workflow paleo_services paleo_store paleo_algorithms)
+add_paleo_test(tst_geostat_atom_operation LIBS paleo_workflow paleo_services paleo_store paleo_algorithms MODULE workflow)
 
 # ==== merged from cmake/extra-agent-python-generated.cmake ====
 # Generated programs use the same SDK input, task/operation and publication contracts.
@@ -576,8 +565,7 @@ target_sources(paleo_services_query_obj PRIVATE src/services/projectquery_numeri
 target_link_libraries(paleo_services_query_obj PUBLIC paleo_services_pythonanalysis_obj)
 target_sources(paleo_app_agentproviders_obj PRIVATE src/app/pythoninputbinding_internal.cpp src/app/pythonnumerictablewiring.cpp)
 # tst_pythonnumerictable 已并入 extra-agent-python-generated.cmake 的 #980 第四十一批 runner。
-add_paleo_test(tst_pythonnumerictablewiring LIBS paleo_app_agentproviders)
-add_paleo_test(tst_pythonnumerictableoperations LIBS paleo_workflow Qt6::Concurrent)
+add_paleo_test(tst_pythonnumerictableoperations LIBS paleo_workflow Qt6::Concurrent MODULE workflow)
 option(PALEO_TEST_PYTHON_NUMERIC_TABLE_NATIVE "Register real managed numeric table and legacy-v1 business acceptance" OFF)
 if(PALEO_TEST_PYTHON_NUMERIC_TABLE_NATIVE)
 endif()
@@ -604,11 +592,11 @@ target_link_libraries(paleo_services_pythonanalysis_obj PRIVATE Qt6::Gui)
 # tst_pythonimageoutput 已并入 extra-agent-python-generated.cmake 的 #980 第四十一批 runner。
 option(PALEO_TEST_PYTHON_GENERATED_OUTPUTS_NATIVE "Register real SDK/Python three-port output acceptance" OFF)
 if(PALEO_TEST_PYTHON_GENERATED_OUTPUTS_NATIVE)
-  add_paleo_test(tst_pythongeneratedoutputs_native LIBS paleo_app_agentproviders Qt6::Concurrent Qt6::Gui)
+  add_paleo_test(tst_pythongeneratedoutputs_native LIBS paleo_app_agentproviders Qt6::Concurrent Qt6::Gui MODULE app_agentproviders)
 endif()
 option(PALEO_TEST_PI_GENERATED_OUTPUTS_NATIVE "Register actual Pi/Host/SDK/Python output acceptance" OFF)
 if(PALEO_TEST_PI_GENERATED_OUTPUTS_NATIVE)
-  add_paleo_test(tst_pigeneratedoutputs_native LIBS paleo_app_agentproviders Qt6::Concurrent Qt6::Gui Qt6::Network)
+  add_paleo_test(tst_pigeneratedoutputs_native LIBS paleo_app_agentproviders Qt6::Concurrent Qt6::Gui Qt6::Network MODULE app_agentproviders)
   if(WIN32)
     # AppContainer creates its ephemeral profile in the real per-user registry.
     set_property(TEST tst_pigeneratedoutputs_native APPEND PROPERTY
@@ -631,11 +619,11 @@ target_sources(paleo_ai_obj PRIVATE
 )
 
 # 直连 LlmClient 的传输回归（QTcpServer 假服务器 + QNetworkReply 替身）。
-add_paleo_test(tst_g1_modeltransport LIBS paleo_ai)
+add_paleo_test(tst_g1_modeltransport LIBS paleo_ai MODULE ai)
 # 配置提交协议（注入式存储钩子）与 applyConfig 接线。
-add_paleo_test(tst_g1_configcommit LIBS paleo_workflow paleo_ai)
+add_paleo_test(tst_g1_configcommit LIBS paleo_workflow paleo_ai MODULE workflow)
 # 凭据边界：runFaciesModels 两出口 + LlmClient 诊断脱敏（真实 HTTP 夹具）。
-add_paleo_test(tst_g1_credentialboundary LIBS paleo_app)
+add_paleo_test(tst_g1_credentialboundary LIBS paleo_app MODULE app)
 
 # ==== merged from cmake/extra-g2-agent-turn-execution.cmake ====
 # G2（agent-turn-execution，2026-11-21）：回合执行闭环专属测试接线。
@@ -687,7 +675,7 @@ if(TARGET paleo_ai_onnx)
   target_sources(paleo_ai_onnx PRIVATE src/ai/onnxruntimeprobe.cpp)
 endif()
 # P3f：mapping 编排已迁 paleo_workflow_mapping
-add_paleo_test(tst_p4_onnx_prediction LIBS paleo_workflow paleo_onnx_fixture)
+add_paleo_test(tst_p4_onnx_prediction LIBS paleo_workflow paleo_onnx_fixture MODULE workflow)
 if(PALEO_HAVE_ORT)
   # 与 paleo-tests.cmake 的 onnx 族同口径：受控 ORT 运行库前置进
   # LD_LIBRARY_PATH（path_list_prepend 不吞 paleo-dev 注入的 deb 前缀）。
@@ -716,9 +704,10 @@ target_sources(paleo_store_obj PRIVATE
   src/metadata/operationnamespace.cpp)
 target_sources(paleo_workflow_session_obj PRIVATE
   src/workflow/operationprivatedir.cpp)
-add_paleo_test(tst_agent_operation_namespace LIBS paleo_store)
+add_paleo_test(tst_agent_operation_namespace LIBS paleo_store MODULE store)
 add_paleo_test(tst_agent_operation_integrity LIBS paleo_workflow paleo_services paleo_store
   SOURCES tests/workflow/tst_agent_operation_integrity.cpp
+  MODULE workflow
 )
 
 # ==== merged from cmake/extra-g5-agent-conversation-workbench.cmake ====
@@ -737,10 +726,10 @@ target_sources(paleo_app_obj PRIVATE
 # 工程（tst_capability_recovery 的 Host 夹具口径），覆盖门禁/去重/代次。
 # G5 dock 级测试（FakeLlmServer loopback）：历史卡恢复、草稿/键盘生命周期、
 # 上下文条、有界卡窗口（paleo_ui 最小链接集）。
-add_paleo_test(tst_g5_conversation_workbench LIBS paleo_ai paleo_services_toolresults paleo_ui_ai paleo_ui_theme paleo_workflow_aichat paleo_workflow_capability)
+add_paleo_test(tst_g5_conversation_workbench LIBS paleo_ai paleo_services_toolresults paleo_ui_ai paleo_ui_theme paleo_workflow_aichat paleo_workflow_capability MODULE ai)
 # G5 真实装配测试：AppContext + PaleoMainWindow + attachAiAssistant +
 # installConversationPresentation 全链（真实主窗 AI 页签证据，W9）。
-add_paleo_test(tst_g5_assembly LIBS paleo_ai paleo_app paleo_io paleo_qgis_map paleo_ui_ai paleo_ui_common paleo_ui_shell paleo_ui_theme paleo_workflow_aichat)
+add_paleo_test(tst_g5_assembly LIBS paleo_ai paleo_app paleo_io paleo_qgis_map paleo_ui_ai paleo_ui_common paleo_ui_shell paleo_ui_theme paleo_workflow_aichat MODULE ai)
 if(TARGET paleo_lrelease)
   target_compile_definitions(tst_g5_assembly PRIVATE PALEO_TEST_HAS_TRANSLATIONS)
 endif()
@@ -796,13 +785,14 @@ target_sources(paleo_app_obj PRIVATE
 # H5 adapter 单测：真实 CapabilityHost/CapabilityRecovery/OperationLog 本地
 # 工程（tst_capability_recovery_native 的 Host 夹具口径），覆盖门禁/幂等/
 # accept 后调度失败 lookup/已知身份恢复/取消矩阵。
-add_paleo_test(tst_h5_plan_presentation LIBS paleo_workflow paleo_services paleo_store)
+add_paleo_test(tst_h5_plan_presentation LIBS paleo_workflow paleo_services paleo_store MODULE workflow)
 # H5 面板级测试：审阅面板打开/编辑/重新预检/按钮判定（paleo_ui 最小链接集）。
 # tst_h5_plan_workbench 已并入 extra-ai-chat.cmake 的 #980 第四十七批 runner。
 # H5 真实装配测试：AppContext + PaleoMainWindow + installConversationPresentation
 # → 计划 presenter/dock/面板接线（真实主窗证据，W9）。
 add_paleo_test(tst_h5_plan_assembly LIBS paleo_ai paleo_app paleo_ui_ai paleo_ui_shell paleo_ui_theme paleo_workflow_aichat
   SOURCES tests/ai/tst_h5_plan_assembly.cpp
+  MODULE ai
 )
 
 # ==== merged from cmake/extra-h2-agent-session-archive.cmake ====
@@ -850,7 +840,7 @@ target_sources(paleo_app_obj PRIVATE
   src/app/agentmapdisplaywiring.cpp)
 # GUI 证据走真实 LayerTreePanel/属性业务页（手动 PALEO_I3_GUI_EVIDENCE_DIR
 # 触发；offscreen 车道只跑断言），故链接 paleo_ui。
-add_paleo_test(tst_i3_map_display_atoms LIBS paleo_workflow paleo_qgis paleo_ai paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_shell paleo_workflow_aichat paleo_workflow_capability)
+add_paleo_test(tst_i3_map_display_atoms LIBS paleo_workflow paleo_qgis paleo_ai paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_shell paleo_workflow_aichat paleo_workflow_capability MODULE workflow)
 
 # ==== merged from cmake/extra-j2-agent-map-observation-atoms.cmake ====
 # J2：受管地图只读观测与空间证据原子（paleo.map_observation_schema /
@@ -865,8 +855,8 @@ target_sources(paleo_qgis_map_obj PRIVATE
 target_sources(paleo_app_obj PRIVATE
   src/app/agentmapobservationwiring.cpp)
 
-add_paleo_test(tst_j2_map_observation_atoms LIBS paleo_workflow paleo_qgis paleo_ai paleo_linkage paleo_qgis_map paleo_services_hostcontext paleo_services_runtime paleo_store paleo_workflow_aichat paleo_workflow_capability)
-add_paleo_test(tst_j2_map_observation_pi_wire LIBS paleo_workflow paleo_qgis paleo_ai paleo_app paleo_qgis_map paleo_services_hostcontext paleo_services_piagent paleo_services_runtime paleo_store paleo_workflow_aichat paleo_workflow_capability)
+add_paleo_test(tst_j2_map_observation_atoms LIBS paleo_workflow paleo_qgis paleo_ai paleo_linkage paleo_qgis_map paleo_services_hostcontext paleo_services_runtime paleo_store paleo_workflow_aichat paleo_workflow_capability MODULE workflow)
+add_paleo_test(tst_j2_map_observation_pi_wire LIBS paleo_workflow paleo_qgis paleo_ai paleo_app paleo_qgis_map paleo_services_hostcontext paleo_services_piagent paleo_services_runtime paleo_store paleo_workflow_aichat paleo_workflow_capability MODULE workflow)
 target_sources(tst_j2_map_observation_pi_wire PRIVATE src/app/agentmapobservationwiring.cpp)
 if(PALEO_TEST_PI_NATIVE)
   target_compile_definitions(tst_j2_map_observation_pi_wire PRIVATE PALEO_TEST_PI_NATIVE=1)
@@ -892,7 +882,7 @@ target_sources(paleo_ai_obj PRIVATE
 # I5 接线测试：runner 精确分支/readiness 纯路径/availableTools 登记/预算与
 # 世代守卫；真实 controller + loopback 模型端点上的 list→describe→check→
 # 显式原工具调用闭环（检查阶段零执行计数，最后真实执行走原链）。
-add_paleo_test(tst_i5_capabilityinspection_wire LIBS paleo_workflow paleo_ai paleo_services paleo_store)
+add_paleo_test(tst_i5_capabilityinspection_wire LIBS paleo_workflow paleo_ai paleo_services paleo_store MODULE workflow)
 
 # ==== merged from cmake/extra-i4-agent-semantic-navigation-atoms.cmake ====
 # I4：基于业务身份的井、地震与地图导航原子（六个 paleo.navigation*/
@@ -920,10 +910,10 @@ target_sources(paleo_app_obj PRIVATE
 target_sources(paleo_ai_obj PRIVATE src/ai/chat/traceinversiontools.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/traceinversionwiring.cpp)
 
-add_paleo_test(tst_k1_trace_inversion_inputs LIBS paleo_app paleo_ai Qt6::Sql)
-add_paleo_test(tst_k1_trace_inversion_operations LIBS paleo_app paleo_ai)
-add_paleo_test(tst_k1_trace_inversion_read LIBS paleo_app paleo_ai)
-add_paleo_test(tst_k1_trace_inversion_pi LIBS paleo_app paleo_ai)
+add_paleo_test(tst_k1_trace_inversion_inputs LIBS paleo_app paleo_ai Qt6::Sql MODULE app)
+add_paleo_test(tst_k1_trace_inversion_operations LIBS paleo_app paleo_ai MODULE app)
+add_paleo_test(tst_k1_trace_inversion_read LIBS paleo_app paleo_ai MODULE app)
+add_paleo_test(tst_k1_trace_inversion_pi LIBS paleo_app paleo_ai MODULE app)
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
   set_property(TEST tst_k1_trace_inversion_pi APPEND PROPERTY ENVIRONMENT
     "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
@@ -941,7 +931,7 @@ target_sources(paleo_algorithms_obj PRIVATE
 target_sources(paleo_ai_obj PRIVATE src/ai/chat/synthetictools.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/synthetictracewiring.cpp)
 
-add_paleo_test(tst_l1_synthetic_kernel LIBS paleo_algorithms paleo_services)
+add_paleo_test(tst_l1_synthetic_kernel LIBS paleo_algorithms paleo_services MODULE algorithms)
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
   set_property(TEST tst_l1_synthetic_pi APPEND PROPERTY ENVIRONMENT
     "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
@@ -956,9 +946,6 @@ target_sources(paleo_ai_obj PRIVATE
   src/ai/chat/toolselectiontools.cpp)
 # P3b/P3d：原 paleo_workflow 源已迁子库（此处不再 target_sources）
 # P2e：ai UI 源已迁 paleo_ui_ai
-add_paleo_test(tst_m3_tool_selection_controller LIBS paleo_ai paleo_services_runtime paleo_store paleo_ui_ai paleo_workflow_aichat paleo_workflow_capability paleo_workflow_results paleo_workflow paleo_services Qt6::Widgets Qt6::Network)
-add_paleo_test(tst_m3_tool_selection_pi_protocol LIBS paleo_workflow paleo_ai paleo_services paleo_services_piagent)
-add_paleo_test(tst_m3_tool_selection_pi_e2e LIBS paleo_workflow paleo_ai paleo_services paleo_store paleo_services_piagent Qt6::Network)
 
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
   set_property(TEST tst_m3_tool_selection_pi_protocol tst_m3_tool_selection_pi_e2e APPEND PROPERTY ENVIRONMENT
@@ -976,10 +963,8 @@ endif()
 target_sources(paleo_ai_obj PRIVATE src/ai/chat/curveexpressiontools.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/curveexpressionwiring.cpp)
 
-add_paleo_test(tst_m4_curveexpression_contract LIBS paleo_ai paleo_services paleo_algorithms Qt6::Sql)
-add_paleo_test(tst_m4_curveexpression_compiler LIBS paleo_ai paleo_services paleo_algorithms)
-add_paleo_test(tst_m4_curveexpression_operations LIBS paleo_app paleo_ai Qt6::Sql)
-add_paleo_test(tst_m4_curveexpression_pi LIBS paleo_app paleo_ai Qt6::Sql)
+add_paleo_test(tst_m4_curveexpression_operations LIBS paleo_app paleo_ai Qt6::Sql MODULE app)
+add_paleo_test(tst_m4_curveexpression_pi LIBS paleo_app paleo_ai Qt6::Sql MODULE app)
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
   set_property(TEST tst_m4_curveexpression_pi APPEND PROPERTY ENVIRONMENT
     "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
@@ -1063,6 +1048,6 @@ add_paleo_test_batch(tst_agent_display_atoms_batch
 # NOORT 档登记（#980：批次 runner 无条件构建，noort 测试只在 PALEO_HAVE_ORT=OFF
 # 档存在，必须留条件注册，不进批）
 if(NOT PALEO_HAVE_ORT)
-  add_paleo_test(tst_agent_noort LIBS paleo_workflow)
-  add_paleo_test(tst_unit_onnx_noort LIBS paleo_workflow)
+  add_paleo_test(tst_agent_noort LIBS paleo_workflow MODULE workflow)
+  add_paleo_test(tst_unit_onnx_noort LIBS paleo_workflow MODULE workflow)
 endif()

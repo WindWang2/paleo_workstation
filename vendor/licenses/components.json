@@ -4,7 +4,7 @@
   "statusLegend": {
     "conditional-redistribution": "License/notice evidence exists, but shipment is lawful only when the stated obligations and the artifact-level blockers are satisfied.",
     "blocked-no-license": "No verifiable copyright license/grant; must not enter a formal outgoing artifact.",
-    "blocked-owner-decision": "License text exists or is partly known, but the owner/product/legal decision required by #967 is not recorded.",
+    "blocked-owner-decision": "Owner/product decision for #967 keeps the component internal-only: it must not enter formal outgoing artifacts; PALEO_ALLOW_UNLICENSED=1 is for internal diagnostic builds only.",
     "blocked-proprietary-unreviewed": "Contains proprietary or unresolved rows; must not enter a formal outgoing artifact.",
     "needs-license-review": "Evidence is incomplete or internally uncertain; do not treat as cleared.",
     "needs-owner-validation": "Redistribution depends on owner-controlled proprietary/toolchain/service terms.",
@@ -62,7 +62,7 @@
         "vendor/sbm/README.md",
         "vendor/sbm/PATCHES.md"
       ],
-      "notes": "Upstream publishes no top-level license. The code is compiled into paleo_sbm and therefore into shipped executables."
+      "notes": "Upstream publishes no top-level license. The code is compiled into paleo_sbm and therefore into shipped executables. Owner decision for #967 (2026-12-22): SBM is internal-only (仅内部使用) and must not enter formal outgoing artifacts; PALEO_ALLOW_UNLICENSED=1 is internal-diagnostic only."
     },
     {
       "id": "segyio",
@@ -317,7 +317,7 @@
       "version": "v0.0.6 / 82cb9f68617383c1b3a00865a5880069cbdf2d92",
       "license": "AGPL-3.0",
       "copyleft": "strong-copyleft-network",
-      "releaseStatus": "conditional-redistribution",
+      "releaseStatus": "blocked-owner-decision",
       "modifications": "",
       "evidence": [
         "vendor/office-editor-required.txt",
@@ -325,7 +325,7 @@
         "vendor/ONLYOFFICE-AGPL-3.0.txt",
         "vendor/ONLYOFFICE-NOTICE.txt"
       ],
-      "notes": "Upstream package metadata and LICENSE identify AGPL-3.0. Shipment is conditional on preserving AGPL/ONLYOFFICE notices, Section 7 logo/trademark constraints, corresponding source, and clearing the separate font/Web-JS review rows."
+      "notes": "Upstream package metadata and LICENSE identify AGPL-3.0. Owner decision for #967 (2026-12-22): keep the ranuts editor payload (including its embedded OnlyOffice WASM, font and Web JS closures) internal-only; formal outgoing packages containing an office-editor or libexec/office-editor payload are refused by check_release_licenses.py. External distribution requires a separate explicit owner clearance of obligations and third-party rows."
     },
     {
       "id": "onlyoffice-x2t-wasm",
@@ -421,7 +421,7 @@
         "vendor/licenses/mamcl/index.json",
         "vendor/mamcl/MAMCL_software_W04_v0.2.1_20260924.zip"
       ],
-      "notes": "ZIP SHA-256 5650a172ce3054da17e9703c38822d85625843c9db4ce6d56b292017dfb8ce5a. 75 archive entries contain no LICENSE/COPYING/NOTICE."
+      "notes": "ZIP SHA-256 5650a172ce3054da17e9703c38822d85625843c9db4ce6d56b292017dfb8ce5a. 75 archive entries contain no LICENSE/COPYING/NOTICE. Owner decision for #967 (2026-12-22): MAMCL is internal-only (仅内部使用) and must not enter formal outgoing artifacts; PALEO_ALLOW_UNLICENSED=1 is internal-diagnostic only."
     },
     {
       "id": "mamcl-python-dependencies",

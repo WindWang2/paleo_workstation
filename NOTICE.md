@@ -18,6 +18,12 @@
 
 - `Data_service`、`sbm`、`mamcl` 没有可核验的本体再分发许可；未取得书面授权、
   替换或责任人明确裁决前，按**仅内部使用**处理，不进入正式外发产物。
+  2026-12-22 #967 责任人裁决再次确认 `sbm` 与 `mamcl` **仅内部使用**（`PALEO_ALLOW_UNLICENSED=1`
+  仅限内部诊断构建，正式外发产物一律不得使用）。
+- `ranuts-document`（Ranuts 文档编辑器及 `office-editor` 载荷，上游标 AGPL-3.0）：
+  按 #967 责任人 2026-12-22 裁决为**仅内部使用**（`blocked-owner-decision`），正式
+  外发包一律拒绝携带 `office-editor` 或 `libexec/office-editor` 载荷；开发构建内的
+  Office 预览能力不受影响。源码仓声明与正式二进制包内容一致：正式包不含这些内部组件。
 - MAMCL Python 闭包含专有/`NOASSERTION` NVIDIA/CUDA 行；不能把多数依赖是
   BSD/MIT/Apache 误写成整个闭包可再分发。
 - Office 字体（`office-fonts`）与 Web JS 传递闭包（`office-webjs`）仍有
@@ -41,7 +47,7 @@
 | delaunator-cpp | `vendor/Data_service/vendor/delaunator/` | https://github.com/delfrrr/delaunator-cpp | MIT | 同目录 `LICENSE`、`NOTICE.txt`、`THIRD-PARTY-NOTICES` |
 | paleo_io ZIP 读取器 | `vendor/Data_service/vendor/paleo_io/` | paleo_workstation 历史拷贝 | AGPL-3.0-only（项目自有代码）；保留 provenance | `vendor/Data_service/vendor/paleo_io/NOTICE.txt` |
 | zstd | 构建依赖/嵌入库证据 | https://github.com/facebook/zstd | BSD-3-Clause 或 GPL-2.0-only；paleo 使用 BSD 路径 | `vendor/licenses/embedded/zstd/LICENSE` 与 `COPYING` |
-| Ranuts 文档编辑器 | `vendor/ranuts-document/`（gitignored 构建产物） | https://github.com/ranuts/document v0.0.6 | **AGPL-3.0**；嵌入 OnlyOffice WASM 同为 AGPL-3.0 且带 Section 7 附加条款 | `vendor/fetch-ranuts-document.sh`、`vendor/office-editor-NOTICE.txt`、`vendor/ONLYOFFICE-AGPL-3.0.txt`、`vendor/ONLYOFFICE-NOTICE.txt` |
+| Ranuts 文档编辑器 | `vendor/ranuts-document/`（gitignored 构建产物） | https://github.com/ranuts/document v0.0.6 | **AGPL-3.0**（上游标注）；#967 裁决**仅内部使用**（`blocked-owner-decision`，不进正式外发包）；嵌入 OnlyOffice WASM 同为 AGPL-3.0 且带 Section 7 附加条款 | `vendor/fetch-ranuts-document.sh`、`vendor/office-editor-NOTICE.txt`、`vendor/ONLYOFFICE-AGPL-3.0.txt`、`vendor/ONLYOFFICE-NOTICE.txt` |
 | OnlyOffice 字体闭包 | `vendor/ranuts-document/fonts/`、`ran-fonts/` | 多上游字体项目 | OFL/GPL-font-exception/Ubuntu/IPA/Liberation/其他混合；review-needed 行未清 | `vendor/licenses/office-fonts/index.json` 与 `texts/` |
 | SheetJS CE 0.20.1 | `vendor/ranuts-document/libs/sheetjs/` | https://sheetjs.com/ / https://github.com/SheetJS/sheetjs | Apache-2.0 | `vendor/licenses/embedded/sheetjs/LICENSE`、`ATTRIBUTION.txt` |
 | Monaco Editor | `vendor/ranuts-document/web-apps/vendor/monaco/` | Microsoft Monaco Editor | MIT + third-party notices | editor payload 内 `monaco/monaco/LICENSE`、`monaco/monaco/ThirdPartyNotices.txt`（另有 monaco-for-ie 副本） |

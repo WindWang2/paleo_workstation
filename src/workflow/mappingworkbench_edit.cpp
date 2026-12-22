@@ -109,9 +109,11 @@ QString MappingWorkbench::copyForEditing(const QString &id,
   QString partitionFootprint;
   bool topologyFailed = false;
   const auto info = paleo::qgis::prepareFaciesEditCopySource(
-      m_layers, id, identity != nullptr, &partitionFootprint, &topologyFailed, error);
-  if (!info.valid)
+      m_layers, id, identity != nullptr, &partitionFootprint, &topologyFailed);
+  if (!info.valid) {
+    if (!info.error.isEmpty()) fail(error, info.error);
     return {};
+  }
   if (!info.hasFaciesCode) {
     fail(error,
          tr("编辑底图需要 facies_code 相编码字段；请选择相面或预测相点"));
@@ -139,8 +141,14 @@ QString MappingWorkbench::copyForEditing(const QString &id,
   const auto source = m_catalog->versionById(parent);
   QVariantList schema;
   if (!FaciesTaxonomy::normalize(source.extra.value("facies", facies(d.horizon)).toList(), &schema, error)) return {};
-  if (topologyFailed) return {};
-  if (info.isPolygon && partitionFootprint.isEmpty() && info.featureCount != 0) return {};
+  if (topologyFailed) {
+    if (!info.error.isEmpty()) fail(error, info.error);
+    return {};
+  }
+  if (info.isPolygon && partitionFootprint.isEmpty() && info.featureCount != 0) {
+    if (!info.error.isEmpty()) fail(error, info.error);
+    return {};
+  }
   const auto draft = QStringLiteral("draft.%1").arg(uid());
   const auto relative =
       QStringLiteral("artifacts/working/%1/features.gpkg").arg(draft);
@@ -149,10 +157,11 @@ QString MappingWorkbench::copyForEditing(const QString &id,
   auto dropWorkingFiles = [&] {
     QDir(QFileInfo(path).absolutePath()).removeRecursively();
   };
-  if (!paleo::qgis::snapshotAndSyncEditCopy(
+  if (const auto r = paleo::qgis::snapshotAndSyncEditCopy(
           m_layers, id, path, schema, info.sourceOrder, info.ambiguousSourceUids,
           identity ? &identity->copyFidBySourceFid : nullptr,
-          identity ? &identity->copyFidBySourceUid : nullptr, error)) {
+          identity ? &identity->copyFidBySourceUid : nullptr); !r) {
+    fail(error, r.message());
     dropWorkingFiles();
     return {};
   }
@@ -224,7 +233,8 @@ bool MappingWorkbench::checkEditingTopology(const QString &id, QString *error) {
     return false;
   }
   bool empty = false;
-  if (!paleo::qgis::checkWorkingLayerTopology(m_layers, id, &empty, error)) {
+  if (const auto r = paleo::qgis::checkWorkingLayerTopology(m_layers, id, &empty); !r) {
+    fail(error, r.message());
     if (empty)
       fail(error, tr("空白图尚无相面，请先绘制首个闭合相面"));
     else if (error && error->isEmpty())
@@ -243,8 +253,8 @@ bool MappingWorkbench::registerEditingVersion(const QString &id, const QString &
   if (!readyForAnalysisResult(d.horizon, error))
     return false;
   paleo::qgis::EditingVersionLayerState state;
-  if (!paleo::qgis::inspectEditingVersionLayer(m_layers, id, &state, error))
-    return false;
+  const auto inspected = paleo::qgis::inspectEditingVersionLayer(m_layers, id, &state);
+  if (!inspected) { fail(error, inspected.message()); return false; }
   if (state.editable) {
     fail(error, tr("请先点击“保存编辑”提交当前编辑，再保存图件版本"));
     return false;
@@ -290,9 +300,9 @@ bool MappingWorkbench::registerEditingVersion(const QString &id, const QString &
       ? extra.value(QString::fromLatin1(FaciesPartitionState::kLegacyFootprintWkbKey)).toString()
       : QString();
   QString computedFootprint, revision;
-  if (!paleo::qgis::finalizeEditingVersionLayer(
-          m_layers, id, schema, needFootprint && legacyFootprint.isEmpty(), &computedFootprint, &revision, error))
-    return false;
+  const auto finalized = paleo::qgis::finalizeEditingVersionLayer(
+      m_layers, id, schema, needFootprint && legacyFootprint.isEmpty(), &computedFootprint, &revision);
+  if (!finalized) { fail(error, finalized.message()); return false; }
   if (needFootprint) {
     const auto footprint = legacyFootprint.isEmpty() ? computedFootprint : legacyFootprint;
     if (footprint.isEmpty()) return false;
@@ -483,8 +493,7 @@ bool MappingWorkbench::registerEditingVersion(const QString &id, const QString &
   if (!QDir().mkpath(QFileInfo(snapshotPath).absolutePath())) {
     fail(error, tr("无法创建编图版本暂存目录")); return false;
   }
-  if (!paleo::qgis::snapshotEditingVersionLayer(m_layers, id, snapshotPath, error))
-    return false;
+  if (const auto r = paleo::qgis::snapshotEditingVersionLayer(m_layers, id, snapshotPath); !r) { fail(error, r.message()); return false; }
   // record() 同步发 productReady → 重新上图；用户正看着这张图，保持尺度。
   suppressNextProductZoom();
   const auto output =
@@ -765,10 +774,12 @@ QString MappingWorkbench::snapshotConstraints(const QString &h,
   }
   QDir().mkpath(m_dir + "/artifacts/staging");
   const auto path = m_dir + "/artifacts/staging/" + uid() + ".gpkg";
-  if (!paleo::qgis::snapshotConstraintsToGpkg(
+  if (const auto r = paleo::qgis::snapshotConstraintsToGpkg(
           store->gpkgPath() + "|layername=constraints" + subsetSuffix,
-          DataCatalog::localGridCrsWkt(), path, error))
+          DataCatalog::localGridCrsWkt(), path); !r) {
+    fail(error, r.message());
     return {};
+  }
   int auditEvents = 0;
   if (!store->copyAudit(path, h, error, &auditEvents)) {
     QFile::remove(path);
@@ -816,22 +827,24 @@ bool MappingWorkbench::importBoundaryLayer(const QString &path,
   QDir().mkpath(m_dir + "/artifacts/layers");
   const QString copy = QDir(m_dir).filePath(
       QStringLiteral("artifacts/layers/boundary-%1.gpkg").arg(uid().left(8)));
-  const auto status = paleo::qgis::importAndSnapshotBoundary(
-      path, DataCatalog::localGridCrsWkt(), copy, error);
-  if (status == paleo::qgis::BoundaryImportError::Unreadable) {
+  const auto imported = paleo::qgis::importAndSnapshotBoundary(
+      path, DataCatalog::localGridCrsWkt(), copy);
+  switch (imported.status) {
+  case paleo::qgis::BoundaryImportError::Unreadable:
     fail(error, tr("边界文件无法读取：%1").arg(path));
     return false;
-  }
-  if (status == paleo::qgis::BoundaryImportError::NotPolygon) {
+  case paleo::qgis::BoundaryImportError::NotPolygon:
     fail(error, tr("测区边界必须是面图层（多边形）"));
     return false;
-  }
-  if (status == paleo::qgis::BoundaryImportError::BadCrs) {
+  case paleo::qgis::BoundaryImportError::BadCrs:
     fail(error, tr("测区边界必须采用本工程的局部米制坐标；请先完成配准"));
     return false;
-  }
-  if (status == paleo::qgis::BoundaryImportError::SnapshotFailed)
+  case paleo::qgis::BoundaryImportError::SnapshotFailed:
+    fail(error, imported.message);
     return false;
+  case paleo::qgis::BoundaryImportError::None:
+    break;
+  }
 
   QString stem = QFileInfo(path).completeBaseName();
   stem.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_-]")),
@@ -848,8 +861,10 @@ bool MappingWorkbench::importBoundaryLayer(const QString &path,
     decl.title = tr("测区边界");
   if (!m_layers->declare(decl, error))
     return false;
-  if (!paleo::qgis::styleAndRepaintBoundaryLayer(m_layers, decl.layerId, error))
+  if (const auto r = paleo::qgis::styleAndRepaintBoundaryLayer(m_layers, decl.layerId); !r) {
+    fail(error, r.message());
     return false;
+  }
   emit changed();
   if (m_project && !m_project->projectPath().isEmpty() &&
       !m_project->writeProject())

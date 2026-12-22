@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "../domain/result.h"
 
 #include <QString>
 #include <QVariantList>
@@ -17,29 +18,26 @@ class QgisLayerService;
 
 namespace paleo::qgis {
 
-PALEO_DATA_GIS_EXPORT bool checkLayerGridBudget(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult checkLayerGridBudget(
     QgisLayerService *layers,
     const QString &layerId,
     double cellSize,
-    bool *overBudgetOut,
-    QString *error);
+    bool *overBudgetOut);
 
-PALEO_DATA_GIS_EXPORT bool insertLayerParam(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult insertLayerParam(
     QgisLayerService *layers,
     const QString &layerId,
     const QString &paramKey,
     QVariantMap *runParams,
-    QString *sourcePathOut,
-    QString *error);
+    QString *sourcePathOut);
 
-PALEO_DATA_GIS_EXPORT bool insertRasterLayerParam(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult insertRasterLayerParam(
     QgisLayerService *layers,
     const QString &layerId,
     const QString &paramKey,
     QVariantMap *runParams,
     bool *notRasterOut,
-    QString *sourcePathOut,
-    QString *error);
+    QString *sourcePathOut);
 
 enum class BoundaryLayerCheck {
   Ok,
@@ -48,29 +46,26 @@ enum class BoundaryLayerCheck {
   Empty,
 };
 
-PALEO_DATA_GIS_EXPORT BoundaryLayerCheck insertBoundaryLayerParam(
+PALEO_DATA_GIS_EXPORT paleo::Result<BoundaryLayerCheck> insertBoundaryLayerParam(
     QgisLayerService *layers,
     const QString &layerId,
     const QString &paramKey,
     QVariantMap *runParams,
     QString *labelOut,
     QString *sourcePathOut,
-    QString *crsWktOut,
-    QString *error);
+    QString *crsWktOut);
 
-PALEO_DATA_GIS_EXPORT bool insertFrozenVectorLayerParam(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult insertFrozenVectorLayerParam(
     const QString &gpkgLayerUri,
     const QString &layerName,
     const QString &paramKey,
     QVariantMap *runParams,
-    std::shared_ptr<QObject> *ownerOut,
-    QString *error);
+    std::shared_ptr<QObject> *ownerOut);
 
-PALEO_DATA_GIS_EXPORT bool writeStructuralSamplesGpkg(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult writeStructuralSamplesGpkg(
     const QString &path,
     const QVariantList &wells,
-    const QString &crsWkt,
-    QString *error);
+    const QString &crsWkt);
 
 struct FactorLayerSourceSnapshot {
   QString key;
@@ -84,12 +79,11 @@ struct FactorLayerSourceSnapshot {
   qint64 rasterMtimeMs = -1;
 };
 
-PALEO_DATA_GIS_EXPORT bool snapshotFactorAlgorithmParams(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult snapshotFactorAlgorithmParams(
     const QVariantMap &params,
     std::vector<FactorLayerSourceSnapshot> *sourcesOut,
     QVariantMap *optionsOut,
-    QString *multiLayerRejectedKeyOut,
-    QString *error);
+    QString *multiLayerRejectedKeyOut);
 
 PALEO_DATA_GIS_EXPORT QString materializeFactorLayerSources(
     const std::vector<FactorLayerSourceSnapshot> &sources,

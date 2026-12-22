@@ -29,7 +29,7 @@ struct Map2DViewHooks {
 
 // 多实例 2D 地图视图（实现 IPaleoView，可嵌入 CompositeViewTab 分屏与主标签页）。
 // 仅依赖 src/qgis/map2dviewhost.h 无头接口，不直接包含任何 qgs*.h。
-class PALEO_SHELL_EXPORT Map2DView final
+class PALEO_DOMAIN_UI_WELLS_EXPORT Map2DView final
     : public QWidget,
       public paleo::workspace::IPaleoView {
   Q_OBJECT
@@ -80,5 +80,5 @@ private:
   bool m_applyingRemoteViewport = false;
 };
 
-PALEO_SHELL_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>
+PALEO_DOMAIN_UI_WELLS_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>
 createMap2DViewFactory(Map2DViewHooks hooks = {});

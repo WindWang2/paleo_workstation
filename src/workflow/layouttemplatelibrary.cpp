@@ -78,9 +78,9 @@ SaveOutcome Library::registerContent( QObject *layout, const QString &assetId, c
   if ( !dir.isValid() )
     return fail( QObject::tr( "无法创建临时目录" ) );
   const QString tmpPath = dir.filePath( QStringLiteral( "template.qpt" ) );
-  QString saveErr;
-  if ( !PaleoLayoutExport::saveLayoutTemplateObj( layout, tmpPath, &saveErr ) )
-    return fail( saveErr.isEmpty() ? QObject::tr( "版面序列化失败" ) : saveErr );
+  const auto saveR = PaleoLayoutExport::saveLayoutTemplateObj( layout, tmpPath );
+  if ( !saveR )
+    return fail( saveR.message().isEmpty() ? QObject::tr( "版面序列化失败" ) : saveR.message() );
   QFile tmp( tmpPath );
   if ( !tmp.open( QIODevice::ReadOnly ) )
     return fail( QObject::tr( "无法读取序列化结果" ) );
@@ -286,8 +286,7 @@ bool Library::apply( QObject *layout, const LayoutTemplateInfo &tpl, QString *er
     return false;
   }
   file.close();
-  QString loadErr;
-  if ( !PaleoLayoutExport::loadLayoutTemplateObj( layout, doc, /*clearExisting=*/true, &loadErr ) )
+  if ( !PaleoLayoutExport::loadLayoutTemplateObj( layout, doc, /*clearExisting=*/true ) )
   {
     setError( error, QObject::tr( "模板套用失败: %1" ).arg( tpl.name ) );
     return false;

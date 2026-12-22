@@ -231,13 +231,18 @@ bool readLayerEvidenceFeatures(QObject *layerObj,
   return true;
 }
 
-VectorLayerSummary inspectVectorLayer(QgisLayerService *layers,
-                                      const QString &layerId,
-                                      bool instantiate,
-                                      QString *error) {
-  if (!layers) return {};
-  QgsMapLayer *ml = instantiate ? layers->instantiate(layerId, error) : layers->layer(layerId);
-  return summarizeVector(qobject_cast<QgsVectorLayer *>(ml));
+paleo::Result<VectorLayerSummary> inspectVectorLayer(QgisLayerService *layers,
+                                                     const QString &layerId,
+                                                     bool instantiate) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("inspectVectorLayer")}};
+  QString instErr;
+  QgsMapLayer *ml = (layers && instantiate) ? layers->instantiate(layerId, &instErr)
+                                            : (layers ? layers->layer(layerId) : nullptr);
+  auto *vl = qobject_cast<QgsVectorLayer *>(ml);
+  if (!vl)
+    return paleo::Result<VectorLayerSummary>::error(
+        QStringLiteral("mapping_layer_unavailable"), instErr, ctx);
+  return paleo::Result<VectorLayerSummary>::ok(summarizeVector(vl));
 }
 
 VectorLayerSummary inspectVectorLayerObj(const QObject *layerObj) {
@@ -254,11 +259,17 @@ QString layerNativeId(QgisLayerService *layers, const QString &layerId) {
   return layer ? layer->id() : QString();
 }
 
-bool commitVectorLayerViaEditService(QgisEditingService *editSvc,
-                                     QObject *layerObj,
-                                     QString *error) {
+paleo::VoidResult commitVectorLayerViaEditService(QgisEditingService *editSvc,
+                                                  QObject *layerObj) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("commitVectorLayerViaEditService")}};
   auto *vl = qobject_cast<QgsVectorLayer *>(layerObj);
-  return editSvc && vl && editSvc->commitEdit(vl, error);
+  if (!editSvc || !vl)
+    return paleo::VoidResult::error(
+        QStringLiteral("mapping_layer_unavailable"), QString(), ctx);
+  QString errorText;
+  if (!editSvc->commitEdit(vl, &errorText))
+    return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 bool commitVectorLayerChanges(QObject *layerObj,
@@ -277,13 +288,18 @@ void clearVectorLayerUndoStack(QObject *layerObj) {
   if (vl && vl->undoStack()) vl->undoStack()->clear();
 }
 
-bool snapshotVectorLayerById(QgisLayerService *layers,
-                             const QString &layerId,
-                             const QString &destPath,
-                             QString *error) {
+paleo::VoidResult snapshotVectorLayerById(QgisLayerService *layers,
+                                          const QString &layerId,
+                                          const QString &destPath) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("snapshotVectorLayerById")}};
   auto *vector = layers ? qobject_cast<QgsVectorLayer *>(layers->layer(layerId)) : nullptr;
-  if (!vector) return false;
-  return MappingArtifactWriter::vectorSnapshot(vector, destPath, error);
+  if (!vector)
+    return paleo::VoidResult::error(
+        QStringLiteral("mapping_layer_unavailable"), QString(), ctx);
+  QString errorText;
+  if (!MappingArtifactWriter::vectorSnapshot(vector, destPath, &errorText))
+    return paleo::VoidResult::error(QStringLiteral("mapping_io_failed"), errorText, ctx);
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 QVector<QMetaObject::Connection> watchLayerMutations(
@@ -349,18 +365,18 @@ bool captureVectorSnapshot(
   return true;
 }
 
-bool exportCapturedVectorSnapshot(
+paleo::VoidResult exportCapturedVectorSnapshot(
     const CapturedVectorSnapshot &vector,
     const QString &path,
     const std::function<bool()> &cancelled,
     const std::function<void(qint64 done, qint64 total)> &onProgress,
-    bool *cancelledOut,
-    QString *error) {
+    bool *cancelledOut) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("exportCapturedVectorSnapshot")}};
   if (cancelledOut) *cancelledOut = false;
   const auto *impl = static_cast<const SnapshotSourceImpl *>(vector.impl.get());
   if (!impl || !impl->source) {
-    if (error) *error = QStringLiteral("无法创建矢量快照写入器");
-    return false;
+    return paleo::VoidResult::error(
+        QStringLiteral("mapping_io_failed"), QStringLiteral("无法创建矢量快照写入器"), ctx);
   }
   QgsVectorFileWriter::SaveVectorOptions options;
   options.driverName = QStringLiteral("GPKG");
@@ -383,8 +399,9 @@ bool exportCapturedVectorSnapshot(
       path, writerFields, impl->geometryType, impl->source->crs(),
       QgsCoordinateTransformContext(), options));
   if (!writer || writer->hasError() != QgsVectorFileWriter::NoError) {
-    if (error) *error = writer ? writer->errorMessage() : QStringLiteral("无法创建矢量快照写入器");
-    return false;
+    return paleo::VoidResult::error(
+        QStringLiteral("mapping_io_failed"),
+        writer ? writer->errorMessage() : QStringLiteral("无法创建矢量快照写入器"), ctx);
   }
   auto features = impl->source->getFeatures();
   QgsFeature feature;
@@ -392,7 +409,8 @@ bool exportCapturedVectorSnapshot(
   while (features.nextFeature(feature)) {
     if (cancelled && cancelled()) {
       if (cancelledOut) *cancelledOut = true;
-      return false;
+      return paleo::VoidResult::error(
+          QStringLiteral("mapping_operation_failed"), QString(), ctx);
     }
     bool added = false;
     if (vector.dropFid) {
@@ -406,8 +424,8 @@ bool exportCapturedVectorSnapshot(
       added = writer->addFeature(feature);
     }
     if (!added) {
-      if (error) *error = writer->lastError();
-      return false;
+      return paleo::VoidResult::error(
+          QStringLiteral("mapping_io_failed"), writer->lastError(), ctx);
     }
     if (++count % 256 == 0 && onProgress) {
       onProgress(count, qMax<qint64>(1, vector.count));
@@ -418,7 +436,10 @@ bool exportCapturedVectorSnapshot(
   QgsVectorLayer generated(path + QStringLiteral("|layername=features"),
                            QStringLiteral("snapshot"),
                            QStringLiteral("ogr"));
-  return MappingFeatureIdentity::ensure(&generated, error);
+  QString errorText;
+  if (!MappingFeatureIdentity::ensure(&generated, &errorText))
+    return paleo::VoidResult::error(QStringLiteral("mapping_io_failed"), errorText, ctx);
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 } // namespace paleo::qgis

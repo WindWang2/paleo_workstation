@@ -57,7 +57,7 @@ bool MappingWorkbench::setDisplayMode(const QString &id, const QString &mode,
   if (!supportsFaciesDisplay(id))
     return reject(error, tr("请选择相图件"));
   if (!paleo::qgis::setLayerCustomProperty(
-          m_layers, id, QStringLiteral("paleo/faciesDisplayMode"), mode, error))
+          m_layers, id, QStringLiteral("paleo/faciesDisplayMode"), mode))
     return reject(error, tr("请选择相图件"));
   paleo::qgis::markProjectDirty(m_project);
   styleLayer(id);
@@ -115,8 +115,8 @@ bool MappingWorkbench::setPinnedLevel(const QString &id, const QString &nodeKey,
 }
 bool MappingWorkbench::applyPinnedRaw(const QString &id, const QVariant &raw) {
   const bool ok = raw.isValid()
-                      ? paleo::qgis::setLayerCustomProperty(
-                            m_layers, id, QStringLiteral("paleo/faciesPinnedLevels"), raw)
+                      ? static_cast<bool>(paleo::qgis::setLayerCustomProperty(
+                            m_layers, id, QStringLiteral("paleo/faciesPinnedLevels"), raw))
                       : paleo::qgis::removeLayerCustomProperty(
                             m_layers, id, QStringLiteral("paleo/faciesPinnedLevels"));
   if (!ok)
@@ -141,8 +141,10 @@ bool MappingWorkbench::setFeatureDisplayMode(const QString &id, const QList<qint
   if (!id.startsWith("draft.") || ids.isEmpty() ||
       versionForLayer(id).extra.value("facies").toList().isEmpty())
     return reject(error, tr("请在相面编辑副本中选择要锁定的面"));
-  return paleo::qgis::setVectorFeatureDisplayMode(
-      m_layers, id, ids, mode, tr("设置选中相面的显示层级"), error);
+  if (const auto r = paleo::qgis::setVectorFeatureDisplayMode(
+          m_layers, id, ids, mode, tr("设置选中相面的显示层级")); !r)
+    return reject(error, r.message());
+  return true;
 }
 void MappingWorkbench::updateDisplayScale(double scale) {
   m_displayScale = scale;
@@ -172,13 +174,14 @@ bool MappingWorkbench::selectHierarchyMembers(const QString &id,
             schema, paleo::qgis::readFeatureStringAttribute(
                         m_layers, id, fid, QStringLiteral("facies_code"))),
         level));
-  return paleo::qgis::selectMatchingFeatures(
-      m_layers, id, {},
-      [&keys, &schema, &level](const QVariantMap &attrs) {
-        return keys.contains(FaciesHierarchy::key(
-            FaciesCatalog::find(schema, attrs.value(QStringLiteral("facies_code"))), level));
-      },
-      error);
+  if (const auto r = paleo::qgis::selectMatchingFeatures(
+          m_layers, id, {},
+          [&keys, &schema, &level](const QVariantMap &attrs) {
+            return keys.contains(FaciesHierarchy::key(
+                FaciesCatalog::find(schema, attrs.value(QStringLiteral("facies_code"))), level));
+          }); !r)
+    return reject(error, r.message());
+  return true;
 }
 bool MappingWorkbench::assignHierarchy(const QString &id,
                                        const QList<qint64> &ids, int code,
@@ -193,8 +196,8 @@ bool MappingWorkbench::assignHierarchy(const QString &id,
     defined |= f.toMap().value("code").toInt() == code;
   if (!defined)
     return reject(error, tr("请选择当前图件分类中的目标类别"));
-  if (!paleo::qgis::checkEditableVectorLayer(m_layers, id, ids, false, error))
-    return false;
+  if (const auto r = paleo::qgis::checkEditableVectorLayer(m_layers, id, ids, false); !r)
+    return reject(error, r.message());
   // Parent edits apply to the entire selected parent class, including
   // unselected leaves.
   QSet<QString> selected;
@@ -204,51 +207,56 @@ bool MappingWorkbench::assignHierarchy(const QString &id,
             schema, paleo::qgis::readFeatureStringAttribute(
                         m_layers, id, fid, QStringLiteral("facies_code"))),
         level));
-  const bool edited = paleo::qgis::editVectorFeatures(
-      m_layers, id, ids, tr("同步相、亚相、微相分类"), false,
-      [&ids, &selected, &schema, &level, code](const QVariantMap &attrs, qint64 fid,
-                                               bool *skip, QVariantMap *updates, QString *) {
-        const int oldCode = attrs.value(QStringLiteral("facies_code")).toInt();
-        const bool match = (level == QLatin1String("micro_facies"))
-                               ? ids.contains(fid)
-                               : selected.contains(FaciesHierarchy::key(
-                                     FaciesCatalog::find(schema, oldCode), level));
-        if (!match) {
-          *skip = true;
-          return true;
-        }
-        const int newCode = FaciesHierarchy::reassignedCode(schema, oldCode, code, level);
-        if (newCode != oldCode) {
-          for (const auto &field : {"value_min", "value_max", "confidence", "probability"})
-            if (attrs.contains(QLatin1String(field)))
-              updates->insert(QLatin1String(field), QVariant());
-        }
-        updates->insert(QStringLiteral("facies_code"), newCode);
-        const auto catAttrs = FaciesCatalog::attributes(schema, newCode);
-        for (auto a = catAttrs.cbegin(); a != catAttrs.cend(); ++a)
-          updates->insert(a.key(), a.value());
-        if (attrs.contains(QStringLiteral("facies_intervals"))) {
-          auto intervals = decode(attrs.value(QStringLiteral("facies_intervals")));
-          for (auto &interval : intervals) {
-            auto value = interval.toMap();
-            value.insert(QStringLiteral("code"), newCode);
-            interval = value;
-          }
-          updates->insert(QStringLiteral("facies_intervals"), encode(intervals));
-        }
-        return true;
-      },
-      [this, &id](const QVariantMap &beforeAttrs, const QVariantMap &updates,
-                  qint64 fid, QString *err) {
-        return recordInterpretationEdit(
-            id, fid, beforeAttrs.value(QStringLiteral("facies_code")).toInt(),
-            updates.value(QStringLiteral("facies_code")).toInt(), err);
-      },
-      true, false, error);
-  if (!edited)
+  if (const auto r = paleo::qgis::editVectorFeatures(
+          m_layers, id, ids, tr("同步相、亚相、微相分类"), false,
+          [&ids, &selected, &schema, &level, code](const QVariantMap &attrs, qint64 fid,
+                                                   bool *skip, QVariantMap *updates) {
+            const int oldCode = attrs.value(QStringLiteral("facies_code")).toInt();
+            const bool match = (level == QLatin1String("micro_facies"))
+                                   ? ids.contains(fid)
+                                   : selected.contains(FaciesHierarchy::key(
+                                         FaciesCatalog::find(schema, oldCode), level));
+            if (!match) {
+              *skip = true;
+              return paleo::VoidResult::ok(paleo::Unit{});
+            }
+            const int newCode = FaciesHierarchy::reassignedCode(schema, oldCode, code, level);
+            if (newCode != oldCode) {
+              for (const auto &field : {"value_min", "value_max", "confidence", "probability"})
+                if (attrs.contains(QLatin1String(field)))
+                  updates->insert(QLatin1String(field), QVariant());
+            }
+            updates->insert(QStringLiteral("facies_code"), newCode);
+            const auto catAttrs = FaciesCatalog::attributes(schema, newCode);
+            for (auto a = catAttrs.cbegin(); a != catAttrs.cend(); ++a)
+              updates->insert(a.key(), a.value());
+            if (attrs.contains(QStringLiteral("facies_intervals"))) {
+              auto intervals = decode(attrs.value(QStringLiteral("facies_intervals")));
+              for (auto &interval : intervals) {
+                auto value = interval.toMap();
+                value.insert(QStringLiteral("code"), newCode);
+                interval = value;
+              }
+              updates->insert(QStringLiteral("facies_intervals"), encode(intervals));
+            }
+            return paleo::VoidResult::ok(paleo::Unit{});
+          },
+          [this, &id](const QVariantMap &beforeAttrs, const QVariantMap &updates, qint64 fid) {
+            QString editError;
+            if (recordInterpretationEdit(
+                    id, fid, beforeAttrs.value(QStringLiteral("facies_code")).toInt(),
+                    updates.value(QStringLiteral("facies_code")).toInt(), &editError))
+              return paleo::VoidResult::ok(paleo::Unit{});
+            return paleo::VoidResult::error(
+                QStringLiteral("mapping_edit_failed"), editError,
+                QVariantMap{{QStringLiteral("operation"), QStringLiteral("assignHierarchy")}});
+          },
+          true, false); !r) {
+    if (error) *error = r.message();
     return reject(error, error && !error->isEmpty()
                              ? tr("已撤销本次修改：%1").arg(*error)
                              : tr("三级相分类更新失败，已撤销本次修改"));
+  }
   emit faciesEdited(id);
   return true;
 }

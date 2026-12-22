@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "../domain/result.h"
 
 #include <QMetaObject>
 #include <QString>
@@ -85,27 +86,24 @@ struct VectorLayerSummary {
   QString customVersionId;
 };
 
-PALEO_DATA_GIS_EXPORT VectorLayerSummary inspectVectorLayer(QgisLayerService *layers,
-                                                            const QString &layerId,
-                                                            bool instantiate = false,
-                                                            QString *error = nullptr);
+PALEO_DATA_GIS_EXPORT paleo::Result<VectorLayerSummary> inspectVectorLayer(
+    QgisLayerService *layers,
+    const QString &layerId,
+    bool instantiate = false);
 PALEO_DATA_GIS_EXPORT VectorLayerSummary inspectVectorLayerObj(const QObject *layerObj);
 PALEO_DATA_GIS_EXPORT QString layerCustomVersionId(QgisLayerService *layers,
                                                    const QString &layerId);
 PALEO_DATA_GIS_EXPORT QString layerNativeId(QgisLayerService *layers,
                                             const QString &layerId);
 
-PALEO_DATA_GIS_EXPORT bool commitVectorLayerViaEditService(QgisEditingService *editSvc,
-                                                           QObject *layerObj,
-                                                           QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult commitVectorLayerViaEditService(
+    QgisEditingService *editSvc, QObject *layerObj);
 PALEO_DATA_GIS_EXPORT bool commitVectorLayerChanges(QObject *layerObj,
                                                     QString *nativeIdOut,
                                                     QStringList *commitErrorsOut);
 PALEO_DATA_GIS_EXPORT void clearVectorLayerUndoStack(QObject *layerObj);
-PALEO_DATA_GIS_EXPORT bool snapshotVectorLayerById(QgisLayerService *layers,
-                                                   const QString &layerId,
-                                                   const QString &destPath,
-                                                   QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult snapshotVectorLayerById(
+    QgisLayerService *layers, const QString &layerId, const QString &destPath);
 
 // ---- 图层变更监听（统一 10 信号 + destroyed）----
 PALEO_DATA_GIS_EXPORT QVector<QMetaObject::Connection> watchLayerMutations(
@@ -133,12 +131,11 @@ PALEO_DATA_GIS_EXPORT bool captureVectorSnapshot(
     const std::function<QString(const QVariantMap &)> &fingerprintFn,
     CapturedVectorSnapshot *out);
 
-PALEO_DATA_GIS_EXPORT bool exportCapturedVectorSnapshot(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult exportCapturedVectorSnapshot(
     const CapturedVectorSnapshot &vector,
     const QString &path,
     const std::function<bool()> &cancelled,
     const std::function<void(qint64 done, qint64 total)> &onProgress,
-    bool *cancelledOut,
-    QString *error);
+    bool *cancelledOut);
 
 } // namespace paleo::qgis

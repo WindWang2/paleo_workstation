@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "../domain/result.h"
 
 #include <QList>
 #include <QString>
@@ -85,14 +86,13 @@ PALEO_DATA_GIS_EXPORT bool locateImpactFeaturesAtCenters(
     bool *cancelledOut);
 
 // 对比两个栅格版本层，返回像元统计与转移矩阵（不含 polygon_counts / note）。
-PALEO_DATA_GIS_EXPORT bool compareVersionRasterLayers(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult compareVersionRasterLayers(
     const std::shared_ptr<QObject> &beforeHold,
     const std::shared_ptr<QObject> &afterHold,
     qint64 maxCells,
     const std::function<bool()> &cancel,
     const std::function<void(double, const QString &)> &progress,
-    QVariantMap *statsOut,
-    QString *errorKeyOut);
+    QVariantMap *statsOut);
 
 PALEO_DATA_GIS_EXPORT int vectorLayerFeatureCountObj(const std::shared_ptr<QObject> &hold);
 

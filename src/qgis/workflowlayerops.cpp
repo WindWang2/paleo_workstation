@@ -20,19 +20,17 @@
 
 namespace paleo::qgis {
 
-bool applyProvisionalVectorStyle(QgisLayerService *layers,
-                                 const QString &layerId,
-                                 QString *error) {
+paleo::VoidResult applyProvisionalVectorStyle(QgisLayerService *layers,
+                                              const QString &layerId) {
   QString derr;
   QgsMapLayer *ml = layers ? layers->instantiate(layerId, &derr) : nullptr;
   auto *vl = qobject_cast<QgsVectorLayer *>(ml);
   if (!vl) {
-    if (error) {
-      *error = derr.isEmpty()
-                   ? QCoreApplication::translate("RegistrationWorkflow", "图层实例化失败")
-                   : derr;
-    }
-    return false;
+    return paleo::VoidResult::error(
+        QStringLiteral("mapping_layer_unavailable"),
+        derr.isEmpty() ? QCoreApplication::translate("RegistrationWorkflow", "图层实例化失败") : derr,
+        QVariantMap{{QStringLiteral("operation"), QStringLiteral("applyProvisionalVectorStyle")},
+                    {QStringLiteral("layerId"), layerId}});
   }
   QVariantMap symProps;
   symProps.insert(QStringLiteral("color"),
@@ -61,7 +59,7 @@ bool applyProvisionalVectorStyle(QgisLayerService *layers,
   if (sym) {
     vl->setRenderer(new QgsSingleSymbolRenderer(sym));
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 void *createFloatRasterNoCrs(const QString &outPath,
@@ -73,22 +71,30 @@ void *createFloatRasterNoCrs(const QString &outPath,
       outPath, nCols, nRows, geoTransform, QgsCoordinateReferenceSystem(), nodata);
 }
 
-QObject *openWellAttributeLayer(DataCatalog *catalog,
-                                const QString &dir,
-                                QgisLayerService *layers,
-                                bool factors,
-                                bool create,
-                                QString *error) {
-  return WellAttributeStore::open(catalog, dir, layers, factors, create, error);
+paleo::Result<QObject *> openWellAttributeLayer(DataCatalog *catalog,
+                                                const QString &dir,
+                                                QgisLayerService *layers,
+                                                bool factors,
+                                                bool create) {
+  QString errorText;
+  QObject *const layer = WellAttributeStore::open(catalog, dir, layers, factors, create, &errorText);
+  if (layer) return paleo::Result<QObject *>::ok(layer);
+  return paleo::Result<QObject *>::error(
+      QStringLiteral("mapping_layer_unavailable"), errorText,
+      QVariantMap{{QStringLiteral("operation"), QStringLiteral("openWellAttributeLayer")}});
 }
 
-bool openWellFormationLayer(DataCatalog *catalog,
-                            const QString &dir,
-                            QgisLayerService *layers,
-                            bool create,
-                            QString *error) {
-  return WellAttributeStore::open(
-             catalog, dir, layers, WellAttributeStore::Table::Formations, create, error) != nullptr;
+paleo::VoidResult openWellFormationLayer(DataCatalog *catalog,
+                                         const QString &dir,
+                                         QgisLayerService *layers,
+                                         bool create) {
+  QString errorText;
+  QObject *const layer = WellAttributeStore::open(
+      catalog, dir, layers, WellAttributeStore::Table::Formations, create, &errorText);
+  if (layer) return paleo::VoidResult::ok(paleo::Unit{});
+  return paleo::VoidResult::error(
+      QStringLiteral("mapping_layer_unavailable"), errorText,
+      QVariantMap{{QStringLiteral("operation"), QStringLiteral("openWellFormationLayer")}});
 }
 
 bool isVectorLayerEditable(const QObject *layerObj) {
@@ -114,13 +120,17 @@ bool observeVectorLayerEdits(QObject *layerObj,
   return true;
 }
 
-bool refreshAndStyleWellSitingLayer(QgisLayerService *layers,
-                                    const QString &layerId,
-                                    WellSitingLayerStyle style,
-                                    QString *error) {
+paleo::VoidResult refreshAndStyleWellSitingLayer(QgisLayerService *layers,
+                                                 const QString &layerId,
+                                                 WellSitingLayerStyle style) {
+  QString errorText;
+  QString *const error = &errorText;
   auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
   if (!layer) {
-    return false;
+    return paleo::VoidResult::error(
+        QStringLiteral("mapping_layer_unavailable"), errorText,
+        QVariantMap{{QStringLiteral("operation"), QStringLiteral("refreshAndStyleWellSitingLayer")},
+                    {QStringLiteral("layerId"), layerId}});
   }
   layer->reload();
   layer->updateExtents(true);
@@ -130,7 +140,7 @@ bool refreshAndStyleWellSitingLayer(QgisLayerService *layers,
     QgisStyleService::applyPlannedWellLayerStyle(layer);
   }
   layer->triggerRepaint();
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 } // namespace paleo::qgis

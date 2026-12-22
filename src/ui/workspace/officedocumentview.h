@@ -37,7 +37,7 @@ struct OfficeDocumentViewHooks {
 
 // 多实例 Office 与文档视图（实现 IPaleoView，替代 kOffice 占位视图）。
 // 复用既有 OfficePreviewWidget；未绑定文档时显示诚实空态说明。
-class PALEO_SHELL_EXPORT OfficeDocumentView final
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT OfficeDocumentView final
     : public QWidget,
       public paleo::workspace::IPaleoView {
   Q_OBJECT
@@ -81,5 +81,5 @@ private:
   paleo::workspace::ViewStatusReadout m_statusReadout;
 };
 
-PALEO_SHELL_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>
+PALEO_DOMAIN_UI_WORKSPACE_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>
 createOfficeDocumentViewFactory(OfficeDocumentViewHooks hooks = {});

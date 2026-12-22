@@ -1,6 +1,7 @@
 // 层：视图
 #pragma once
 
+#include "domain/paleoexport.h"
 #include "domain/workspace/dataitemref.h"
 #include "ui/workspace/datatableview.h"
 #include "ui/workspace/imagerefview.h"
@@ -20,22 +21,22 @@ class DocumentSession;
 namespace paleo::workspace_shell {
 
 // 单井综合柱状图异步装载器：处理 model_well 与 catalog_asset（LAS / XML / areaModelSourceId）。
-void loadWellCompositeItem(WellComposite::WellCompositePanel *panel,
+PALEO_DOMAIN_UI_WORKSPACE_EXPORT void loadWellCompositeItem(WellComposite::WellCompositePanel *panel,
                            const paleo::workspace::DataItemRef &item,
                            PreviewDocService *previewDoc,
                            PaleoTaskService *taskSvc,
                            paleo::document::DocumentSession *docSession);
 
 // 数据与属性表同步载荷装载器：支持 well_head / well_stratification / time_depth 与工作簿。
-TableDataPayload loadTablePayload(const paleo::workspace::DataItemRef &item,
+PALEO_DOMAIN_UI_WORKSPACE_EXPORT TableDataPayload loadTablePayload(const paleo::workspace::DataItemRef &item,
                                   PreviewDocService *previewDoc);
 
 // 参考图像文件解析器：定位受管/外链 image_reference 资产绝对路径与标题。
-ImageRefPayload resolveImageRef(const paleo::workspace::DataItemRef &item,
+PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImageRefPayload resolveImageRef(const paleo::workspace::DataItemRef &item,
                                 PreviewDocService *previewDoc);
 
 // Office 文档资产解析器：定位 document / outsource_workbook 绝对路径、指纹与工程目录。
-OfficeDocumentPayload resolveOfficeDocument(const paleo::workspace::DataItemRef &item,
+PALEO_DOMAIN_UI_WORKSPACE_EXPORT OfficeDocumentPayload resolveOfficeDocument(const paleo::workspace::DataItemRef &item,
                                             PreviewDocService *previewDoc);
 
 } // namespace paleo::workspace_shell

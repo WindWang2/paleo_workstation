@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "../domain/result.h"
 
 #include <QPointF>
 #include <QString>
@@ -36,23 +37,21 @@ struct DraftFaciesPolygonRow {
 };
 
 // 将草稿相图多边形写出为 GPKG（memory 图层 + QgsVectorFileWriter，头文件零 qgs*.h）。
-PALEO_DATA_GIS_EXPORT bool writeDraftFaciesGpkg(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult writeDraftFaciesGpkg(
     const QString &path,
     const QString &crsWkt,
-    const QVector<DraftFaciesPolygonRow> &rows,
-    QString *error);
+    const QVector<DraftFaciesPolygonRow> &rows);
 
 // 解析 WKT 面/多面（含内环；multipart 展开，仅保留 >= 3 顶点外环）。
 PALEO_DATA_GIS_EXPORT QVector<QVector<QVector<QPointF>>> parsePolygonWktWithHoles(
     const QString &wkt);
 
-using ConsistencyComputeFn = std::function<QVariantMap(
+using ConsistencyComputeFn = std::function<paleo::Result<QVariantMap>(
     const std::function<bool()> &cancel,
-    const std::function<void(int)> &progress,
-    QString *error)>;
+    const std::function<void(int)> &progress)>;
 
 // 在 GUI 线程抓取井/地震相图层快照与坐标变换，返回可在 worker 线程执行的取样计算闭包。
-PALEO_DATA_GIS_EXPORT ConsistencyComputeFn prepareFaciesConsistencyCompute(
+PALEO_DATA_GIS_EXPORT paleo::Result<ConsistencyComputeFn> prepareFaciesConsistencyCompute(
     QgisLayerService *layers,
     QgisProjectService *project,
     const QString &wellId,
@@ -60,8 +59,7 @@ PALEO_DATA_GIS_EXPORT ConsistencyComputeFn prepareFaciesConsistencyCompute(
     const QVariantList &schema,
     const QVariantMap &metadata,
     const std::function<QVariantMap(const QVector<paleo::facies::ConsistencySample> &samples,
-                                    const QVariantList &schema)> &buildReport,
-    QString *error);
+                                    const QVariantList &schema)> &buildReport);
 
 // QgsProject entry 读写封装。
 PALEO_DATA_GIS_EXPORT bool writeProjectEntry(QgisProjectService *project,
@@ -86,7 +84,7 @@ PALEO_DATA_GIS_EXPORT void bindEvidenceLayer(EvidenceMapAdapter *adapter,
                                              const QString &layerId);
 
 // 解析并可选高亮证据目标要素（*missingFeatureOut = true 表示 featureUid 未命中）。
-PALEO_DATA_GIS_EXPORT bool resolveAndShowEvidenceTarget(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult resolveAndShowEvidenceTarget(
     EvidenceMapAdapter *primary,
     QgisLayerService *layers,
     const QString &layerId,
@@ -94,37 +92,33 @@ PALEO_DATA_GIS_EXPORT bool resolveAndShowEvidenceTarget(
     bool showOnMap,
     bool *hasVectorLayerOut,
     bool *missingFeatureOut,
-    qint64 *featureIdOut,
-    QString *error);
+    qint64 *featureIdOut);
 
 // 显示图层树节点并高亮来源要素或整个图层。
-PALEO_DATA_GIS_EXPORT bool revealAndShowEvidenceSource(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult revealAndShowEvidenceSource(
     QgisProjectService *project,
     QgisLayerService *layers,
     EvidenceMapAdapter *source,
     const QString &layerId,
     const QString &featureUid,
-    bool locate,
-    QString *error);
+    bool locate);
 
 // 显示图层树节点并高亮命中目标矢量要素。
-PALEO_DATA_GIS_EXPORT bool revealAndShowEvidenceTarget(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult revealAndShowEvidenceTarget(
     QgisProjectService *project,
     QgisLayerService *layers,
     EvidenceMapAdapter *primary,
     const QString &layerId,
     const QString &featureUid,
-    bool locate,
-    QString *error);
+    bool locate);
 
 // 实例化图层并高亮图谱节点对应的矢量图斑（非矢量时置 *notVectorOut = true）。
-PALEO_DATA_GIS_EXPORT bool showGraphVectorFeature(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult showGraphVectorFeature(
     QgisLayerService *layers,
     EvidenceMapAdapter *primary,
     const QString &layerId,
     const QString &featureUid,
     bool locate,
-    bool *notVectorOut,
-    QString *error);
+    bool *notVectorOut);
 
 } // namespace paleo::qgis

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "../domain/result.h"
 
 #include <QByteArray>
 #include <QList>
@@ -26,22 +27,20 @@ namespace paleo::qgis {
 
 // 按作业快照打开栅格/矢量来源并调用 MappingArtifactWriter::composeRaster
 // （头文件零 qgs*.h 暴露）。
-PALEO_DATA_GIS_EXPORT bool composeRasterFromSources(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult composeRasterFromSources(
     const QString &outputPath,
     const QVariantList &sources,
     const QVariantList &facies,
     const QList<double> &thresholds,
-    QString *error,
     const std::function<bool()> &cancel = {},
     const std::function<void(double)> &progress = {},
     MappingArtifactWriter::ComposeReceipt *receipt = nullptr);
 
 // 为聚类面产物补齐稳定要素身份字段（cluster_patches 图层）。
-PALEO_DATA_GIS_EXPORT bool ensureClusterPatchIdentity(const QString &outputPath,
-                                                      QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult ensureClusterPatchIdentity(const QString &outputPath);
 
 // 执行 paleo:paleo_facies_polygonize 并补齐身份字段与相属性同步。
-PALEO_DATA_GIS_EXPORT bool runFaciesPolygonize(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult runFaciesPolygonize(
     const QString &rasterUri,
     const QString &crsWkt,
     const QString &outputPath,
@@ -50,8 +49,7 @@ PALEO_DATA_GIS_EXPORT bool runFaciesPolygonize(
     QgisProcessingService *processing,
     const std::function<bool()> &cancelled,
     const std::function<void(double)> &progress,
-    QVariant *provenanceOut,
-    QString *error);
+    QVariant *provenanceOut);
 
 // 查询图层是否处于编辑态（layerId 经 QgisLayerService 解析，非矢量或不存在返回 false）。
 PALEO_DATA_GIS_EXPORT bool isLayerEditable(QgisLayerService *layers,
@@ -66,11 +64,10 @@ PALEO_DATA_GIS_EXPORT bool rasterLayerExtent(QgisLayerService *layers,
                                              QRectF *extentOut);
 
 // 实例化图层；若为矢量层则创建父目录并写出 GPKG 快照（*isVectorOut = true）。
-PALEO_DATA_GIS_EXPORT bool snapshotIfVectorLayer(QgisLayerService *layers,
-                                                 const QString &layerId,
-                                                 const QString &snapshotPath,
-                                                 bool *isVectorOut,
-                                                 QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult snapshotIfVectorLayer(QgisLayerService *layers,
+                                                              const QString &layerId,
+                                                              const QString &snapshotPath,
+                                                              bool *isVectorOut);
 
 // 持有独立栅格/矢量层的不透明 RAII 句柄（供 worker 线程隔离使用，零 qgs*.h 暴露）。
 class PALEO_DATA_GIS_EXPORT OwnedMapLayer {
@@ -102,10 +99,9 @@ struct LayerInputSnapshot {
 };
 
 // 实例化图层并打包为 Processing 输入参数 QVariant（可选返回 source）。
-PALEO_DATA_GIS_EXPORT QVariant instantiateLayerInputParam(QgisLayerService *layers,
-                                                          const QString &layerId,
-                                                          QString *sourceOut = nullptr,
-                                                          QString *error = nullptr);
+PALEO_DATA_GIS_EXPORT paleo::Result<QVariant> instantiateLayerInputParam(QgisLayerService *layers,
+                                                                         const QString &layerId,
+                                                                         QString *sourceOut = nullptr);
 
 // 从已声明图层中查找首个 layerId 前缀匹配且类型为 raster 的图层并打包为输入参数。
 PALEO_DATA_GIS_EXPORT QVariant findFirstRasterInputParam(QgisLayerService *layers,

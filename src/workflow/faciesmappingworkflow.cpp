@@ -84,7 +84,13 @@ bool writeDraftGpkg( const QString &path, const QString &crsWkt,
     out.voteCount = row ? row->voteCount : 0;
     rows.append( std::move( out ) );
   }
-  return paleo::qgis::writeDraftFaciesGpkg( path, crsWkt, rows, error );
+  const auto r = paleo::qgis::writeDraftFaciesGpkg( path, crsWkt, rows );
+  if ( !r )
+  {
+    paleo::workflow_detail::setError( error, r.message() );
+    return false;
+  }
+  return true;
 }
 
 QJsonObject issueToJson( const paleo::faciesmapping::FaciesQaIssue &issue )

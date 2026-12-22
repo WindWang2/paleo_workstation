@@ -10,11 +10,12 @@
 bool MappingComposeService::computeCompose(
     ComposeJob &job, const std::function<bool()> &cancel,
     const std::function<void(double)> &progress) {
-  if (!paleo::qgis::composeRasterFromSources(job.outputPath, job.sources,
-                                             job.facies, job.thresholds,
-                                             &job.error, cancel, progress,
-                                             &job.receipt))
+  if (const auto r = paleo::qgis::composeRasterFromSources(job.outputPath, job.sources,
+                                                           job.facies, job.thresholds,
+                                                           cancel, progress, &job.receipt); !r) {
+    job.error = r.message();
     return false;
+  }
   job.fingerprint =
       DerivedFileFingerprint::read(job.outputPath, cancel, &job.error);
   return !job.fingerprint.sha256.isEmpty();

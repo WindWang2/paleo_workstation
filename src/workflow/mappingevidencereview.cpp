@@ -96,7 +96,7 @@ QVariantMap MappingWorkbench::featureEvidenceSummary(const QString &id, const QL
   if (ids.isEmpty()) return out;
   const auto snap = paleo::qgis::readEvidenceFeatureSnapshot(
       m_layers, id, ids.first(), horizon, version.id, version.assetId,
-      version.extra.value("facies"), false, nullptr);
+      version.extra.value("facies"), false);
   if (!snap.layerLoaded) return out;
   if (!snap.featureValid) { out.insert("error", tr("选中要素已不存在")); return out; }
   for (auto it = snap.identity.cbegin(); it != snap.identity.cend(); ++it) out.insert(it.key(), it.value());
@@ -161,10 +161,10 @@ QVariantMap MappingWorkbench::featureEvidence(const QString &id, const QList<qin
   const auto snap = ids.isEmpty()
                         ? paleo::qgis::readEvidenceFeatureSnapshot(m_layers, id, -1, horizon, version.id,
                                                                    version.assetId, version.extra.value("facies"),
-                                                                   false, nullptr)
+                                                                   false)
                         : paleo::qgis::readEvidenceFeatureSnapshot(m_layers, id, ids.first(), horizon, version.id,
                                                                    version.assetId, version.extra.value("facies"),
-                                                                   false, nullptr);
+                                                                   false);
   if (!snap.layerLoaded || ids.isEmpty()) {
     out.insert("message", snap.layerLoaded ? tr("请在地图选择图斑以查看局部证据；以下为成果生成来源")
                                            : tr("地图要素暂不可用；可查看已保存的成果来源"));
@@ -430,7 +430,7 @@ QVariantMap MappingWorkbench::composeAttribution(const QString &id,
             {"message", tr("该图斑没有综合编图计算血统（人工绘制或独立转面），"
                            "依据以人工解释记录为准")}};
   const auto snap = paleo::qgis::readEvidenceFeatureSnapshot(
-      m_layers, id, fid, {}, {}, {}, {}, false, nullptr);
+      m_layers, id, fid, {}, {}, {}, {}, false);
   if (!snap.featureValid)
     return {{"status", "unresolved"}, {"message", tr("选中要素已不存在")}};
   QVariantMap composedExtra;
@@ -443,11 +443,11 @@ QVariantMap MappingWorkbench::composeAttribution(const QString &id,
     return {{"status", "unresolved"},
             {"calculation_version", composedId},
             {"message", tr("早期成果缺少输入冻结记录（ordered_inputs），无法重放决策")}};
-  QString error;
-  auto attribution = paleo::qgis::replayFrozenComposePolygon(
-      snap.geometryWkb, snap.faciesCode, inputs, composedExtra, &error);
-  if (!error.isEmpty())
-    attribution.insert("message", error);
+  const auto replayResult = paleo::qgis::replayFrozenComposePolygon(
+      snap.geometryWkb, snap.faciesCode, inputs, composedExtra);
+  auto attribution = replayResult.valueOr(QVariantMap{});
+  if (!replayResult)
+    attribution.insert("message", replayResult.message());
   QVariantList enrichedInputs;
   for (const auto &rowValue : attribution.value("inputs").toList()) {
     auto row = rowValue.toMap();
@@ -490,9 +490,9 @@ QVariantMap MappingWorkbench::composeAttributionAt(const QString &id,
       &composedExtra, &unresolved);
   if (inputs.isEmpty())
     return out;
-  QString error;
-  auto attribution = paleo::qgis::replayFrozenComposePoint(
-      point, faciesCode, inputs, composedExtra, &error);
+  const auto replayResult = paleo::qgis::replayFrozenComposePoint(
+      point, faciesCode, inputs, composedExtra);
+  auto attribution = replayResult.valueOr(QVariantMap{});
   if (!unresolved.isEmpty())
     attribution.insert("unresolved", unresolved);
   attribution.insert("calculation_version", composedId);
@@ -614,7 +614,7 @@ bool MappingWorkbench::removeEvidence(const QString &id, const QList<qint64> &id
 bool MappingWorkbench::changeEvidence(const QString &id, const QList<qint64> &ids, const QString &action, const QVariantMap &p, QString *error) {
   if (!id.startsWith("draft.") || !ready(declaration(id).horizon, error)) return reject(error, tr("请先创建可写的编辑副本"));
   bool readOnly = true;
-  if (!paleo::qgis::inspectEditableEvidenceLayer(m_layers, id, &readOnly, error) || readOnly || ids.isEmpty() || ids.size() > 10000)
+  if (!paleo::qgis::inspectEditableEvidenceLayer(m_layers, id, &readOnly) || readOnly || ids.isEmpty() || ids.size() > 10000)
     return reject(error, tr("请选择 1–10000 个编辑副本要素"));
   const auto version = versionForLayer(id); const auto horizon = declaration(id).horizon;
   if (p.contains("target_version") && p.value("target_version").toString() != version.id)
@@ -645,7 +645,7 @@ bool MappingWorkbench::changeEvidence(const QString &id, const QList<qint64> &id
   for (auto fid : ids) {
     if (seen.contains(fid)) continue; seen.insert(fid);
     const auto snap = paleo::qgis::readEvidenceFeatureSnapshot(
-        m_layers, id, fid, horizon, version.id, version.assetId, version.extra.value("facies"), false, nullptr);
+        m_layers, id, fid, horizon, version.id, version.assetId, version.extra.value("facies"), false);
     if (!snap.featureValid) return reject(error, tr("选中要素已不存在"));
     if (!snap.readError.isEmpty()) { if (error) *error = snap.readError; return false; }
     QVariantList records = snap.records; QVariantMap interpretation = snap.interpretation;
@@ -679,10 +679,10 @@ bool MappingWorkbench::changeEvidence(const QString &id, const QList<qint64> &id
       const auto sourceUid = candidate.value("source_feature_uid").toString().trimmed();
       if (!sourceUid.isEmpty()) {
         if (!unsavedSource.isEmpty()) {
-          QString srcErr;
-          const auto result = paleo::qgis::queryUnsavedEvidenceSpatialCandidates(
-              m_layers, unsavedSource, spatialTarget, sourceUid, &srcErr);
-          if (result.isEmpty() && !srcErr.isEmpty()) { if (error) *error = srcErr; return false; }
+          const auto queryResult = paleo::qgis::queryUnsavedEvidenceSpatialCandidates(
+              m_layers, unsavedSource, spatialTarget, sourceUid);
+          if (!queryResult) { if (error) *error = queryResult.message(); return false; }
+          const auto result = queryResult.value();
           candidate.insert("spatial_state", result.value("state"));
           candidate.insert("spatial_message", result.value("message"));
           candidate.insert("source_feature_horizon", result.value("pinned_feature").toMap().value("horizon"));
@@ -733,15 +733,15 @@ bool MappingWorkbench::changeEvidence(const QString &id, const QList<qint64> &id
     auto resolved = p; resolved.insert("source_layer", savedLayer);
     return changeEvidence(id, ids, action, resolved, error);
   }
-  if (!paleo::qgis::applyEvidenceRevisions(m_layers, id, rows, tr("修订解释证据与审核记录"), error))
-    return false;
+  if (const auto r = paleo::qgis::applyEvidenceRevisions(m_layers, id, rows, tr("修订解释证据与审核记录")); !r)
+    return reject(error, r.message());
   emit faciesEdited(id); return true;
 }
 bool MappingWorkbench::recordInterpretationEdit(const QString &id, qint64 fid, int beforeCode, int afterCode, QString *error) {
   if (beforeCode == afterCode) return true;
   const auto snap = paleo::qgis::readEvidenceFeatureSnapshot(
       m_layers, id, fid, declaration(id).horizon, versionForLayer(id).id, versionForLayer(id).assetId,
-      versionForLayer(id).extra.value("facies"), false, nullptr);
+      versionForLayer(id).extra.value("facies"), false);
   if (!snap.layerLoaded || !snap.editable) return reject(error, tr("解释修改需要当前 QGIS 编辑事务"));
   if (!snap.readError.isEmpty()) { if (error) *error = snap.readError; return false; }
   paleo::evidence::Revision r;
@@ -756,7 +756,7 @@ bool MappingWorkbench::recordSpatialInterpretationEdit(const QString &id, qint64
   const auto version = versionForLayer(id);
   const auto snap = paleo::qgis::readEvidenceFeatureSnapshot(
       m_layers, id, fid, declaration(id).horizon, version.id, version.assetId,
-      version.extra.value("facies"), false, nullptr);
+      version.extra.value("facies"), false);
   if (!id.startsWith("draft.") || !snap.layerLoaded || !snap.editable || snap.readOnly) return reject(error, tr("空间解释修订需要可写工作副本"));
   if (!snap.featureValid) return false;
   if (!snap.readError.isEmpty()) { if (error) *error = snap.readError; return false; }
@@ -771,10 +771,10 @@ bool MappingWorkbench::recordSpatialInterpretationEdit(const QString &id, qint64
   QVariantMap before;
   QVariantList parentUids, observerChanges;
   bool hasObserver = false;
-  if (!paleo::qgis::syncSpatialInterpretationFeature(
+  if (const auto r = paleo::qgis::syncSpatialInterpretationFeature(
           m_layers, id, fid, kind, faciesAttrs, kind == "classification",
-          &before, &parentUids, &observerChanges, &hasObserver, error))
-    return false;
+          &before, &parentUids, &observerChanges, &hasObserver); !r)
+    return reject(error, r.message());
   QVariantMap change{{"spatial_change", kind}, {"facies_code", snap.faciesCode}, {"geometry_hash", snap.geometryHash}};
   if (hasObserver) change.insert("before", before);
   auto fresh = [] { return QUuid::createUuid().toString(QUuid::WithoutBraces); };
@@ -896,7 +896,7 @@ bool MappingWorkbench::appendEditEvidence(const QString &id, qint64 fid, QString
     return !needsEditEvidence(id) ||
         reject(error, tr("请先设置本次解释说明，再绘制或修改相面"));
   const auto snap = paleo::qgis::readEvidenceFeatureSnapshot(
-      m_layers, id, fid, horizon, version.id, version.assetId, version.extra.value("facies"), false, nullptr);
+      m_layers, id, fid, horizon, version.id, version.assetId, version.extra.value("facies"), false);
   if (!snap.layerLoaded || !snap.editable) return reject(error, tr("解释依据需要当前编辑事务"));
   if (!snap.readError.isEmpty()) { if (error) *error = snap.readError; return false; }
   QVariantList records = snap.records; QVariantMap interpretation = snap.interpretation;

@@ -17,11 +17,9 @@
 namespace paleo::qgis {
 namespace {
 
-bool reject(QString *error, const QString &message) {
-  if (error) {
-    *error = message;
-  }
-  return false;
+paleo::VoidResult opError(const QString &code, const QString &message, const char *operation) {
+  return paleo::VoidResult::error(
+      code, message, QVariantMap{{QStringLiteral("operation"), QString::fromLatin1(operation)}});
 }
 
 QVariantMap featureToMap(const QgsFeature &feature) {
@@ -60,15 +58,19 @@ QVariant layerCustomProperty(QgisLayerService *layers,
   return layer ? layer->customProperty(key, fallback) : fallback;
 }
 
-bool setLayerCustomProperty(QgisLayerService *layers,
-                            const QString &layerId,
-                            const QString &key,
-                            const QVariant &value,
-                            QString *error) {
-  QgsMapLayer *layer = layers ? layers->instantiate(layerId, error) : nullptr;
-  if (!layer) return false;
+paleo::VoidResult setLayerCustomProperty(QgisLayerService *layers,
+                                         const QString &layerId,
+                                         const QString &key,
+                                         const QVariant &value) {
+  QString errorText;
+  QgsMapLayer *layer = layers ? layers->instantiate(layerId, &errorText) : nullptr;
+  if (!layer) {
+    return opError(QStringLiteral("mapping_layer_unavailable"),
+                   errorText.isEmpty() ? QCoreApplication::translate("FaciesLayerOps", "图层不可用") : errorText,
+                   "setLayerCustomProperty");
+  }
   layer->setCustomProperty(key, value);
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 bool removeLayerCustomProperty(QgisLayerService *layers,
@@ -116,27 +118,31 @@ QList<qint64> selectedVectorFeatureIds(QgisLayerService *layers, const QString &
   return layer ? layer->selectedFeatureIds().values() : QList<qint64>();
 }
 
-bool findFeatureIdByStringAttribute(QgisLayerService *layers,
-                                    const QString &layerId,
-                                    const QString &fieldName,
-                                    const QString &value,
-                                    bool requireFaciesIntervals,
-                                    qint64 *outFeatureId,
-                                    QString *error) {
-  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
+paleo::VoidResult findFeatureIdByStringAttribute(QgisLayerService *layers,
+                                                 const QString &layerId,
+                                                 const QString &fieldName,
+                                                 const QString &value,
+                                                 bool requireFaciesIntervals,
+                                                 qint64 *outFeatureId) {
+  QString errorText;
+  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, &errorText)) : nullptr;
   if (!layer || layer->readOnly() ||
       (requireFaciesIntervals && layer->fields().indexOf(QStringLiteral("facies_intervals")) < 0)) {
-    return reject(error, QCoreApplication::translate("FaciesLayerOps", "请选择测井相工作副本"));
+    return opError(QStringLiteral("mapping_spatial_query_failed"),
+                   QCoreApplication::translate("FaciesLayerOps", "请选择测井相工作副本"),
+                   "findFeatureIdByStringAttribute");
   }
   QgsFeatureIterator it = layer->getFeatures();
   QgsFeature f;
   while (it.nextFeature(f)) {
     if (f.attribute(fieldName).toString() == value) {
       if (outFeatureId) *outFeatureId = f.id();
-      return true;
+      return paleo::VoidResult::ok(paleo::Unit{});
     }
   }
-  return reject(error, QCoreApplication::translate("FaciesLayerOps", "该井不在当前预测结果中"));
+  return opError(QStringLiteral("mapping_spatial_query_failed"),
+                 QCoreApplication::translate("FaciesLayerOps", "该井不在当前预测结果中"),
+                 "findFeatureIdByStringAttribute");
 }
 
 QVariantList readWellPredictionRows(
@@ -155,16 +161,17 @@ QVariantList readWellPredictionRows(
   return out;
 }
 
-bool selectMatchingFeatures(
+paleo::VoidResult selectMatchingFeatures(
     QgisLayerService *layers,
     const QString &layerId,
     const std::function<QVariantMap(qint64 featureId)> &selectedAttrs,
-    const std::function<bool(const QVariantMap &attrs)> &matches,
-    QString *error) {
+    const std::function<bool(const QVariantMap &attrs)> &matches) {
   Q_UNUSED(selectedAttrs);
   auto *v = layers ? qobject_cast<QgsVectorLayer *>(layers->layer(layerId)) : nullptr;
   if (!v || v->selectedFeatureIds().isEmpty()) {
-    return reject(error, QCoreApplication::translate("FaciesLayerOps", "请先在画布选中相要素"));
+    return opError(QStringLiteral("mapping_spatial_query_failed"),
+                   QCoreApplication::translate("FaciesLayerOps", "请先在画布选中相要素"),
+                   "selectMatchingFeatures");
   }
   QgsFeatureIds members;
   QgsFeatureIterator it = v->getFeatures();
@@ -175,86 +182,104 @@ bool selectMatchingFeatures(
     }
   }
   v->selectByIds(members);
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool setVectorFeatureDisplayMode(QgisLayerService *layers,
-                                 const QString &layerId,
-                                 const QList<qint64> &ids,
-                                 const QString &mode,
-                                 const QString &commandText,
-                                 QString *error) {
-  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
+paleo::VoidResult setVectorFeatureDisplayMode(QgisLayerService *layers,
+                                              const QString &layerId,
+                                              const QList<qint64> &ids,
+                                              const QString &mode,
+                                              const QString &commandText) {
+  QString errorText;
+  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, &errorText)) : nullptr;
   if (!layer || layer->readOnly() || layer->geometryType() != Qgis::GeometryType::Polygon || ids.isEmpty()) {
-    return reject(error, QCoreApplication::translate("FaciesLayerOps", "请在相面编辑副本中选择要锁定的面"));
+    return opError(QStringLiteral("mapping_edit_failed"),
+                   QCoreApplication::translate("FaciesLayerOps", "请在相面编辑副本中选择要锁定的面"),
+                   "setVectorFeatureDisplayMode");
   }
   for (qint64 fid : ids) {
     if (!layer->getFeature(fid).isValid()) {
-      return reject(error, QCoreApplication::translate("FaciesLayerOps", "选中要素已不存在"));
+      return opError(QStringLiteral("mapping_edit_failed"),
+                     QCoreApplication::translate("FaciesLayerOps", "选中要素已不存在"),
+                     "setVectorFeatureDisplayMode");
     }
   }
   if (!layer->isEditable() && !layer->startEditing()) {
-    return reject(error, QCoreApplication::translate("FaciesLayerOps", "无法开始编辑"));
+    return opError(QStringLiteral("mapping_edit_failed"),
+                   QCoreApplication::translate("FaciesLayerOps", "无法开始编辑"),
+                   "setVectorFeatureDisplayMode");
   }
   layer->beginEditCommand(commandText);
   int field = layer->fields().indexOf(QStringLiteral("facies_display_level"));
   if (field < 0) {
     if (!layer->addAttribute(QgsField(QStringLiteral("facies_display_level"), QMetaType::Type::QString))) {
       layer->destroyEditCommand();
-      return reject(error, QCoreApplication::translate("FaciesLayerOps", "无法添加相面显示层级字段"));
+      return opError(QStringLiteral("mapping_edit_failed"),
+                     QCoreApplication::translate("FaciesLayerOps", "无法添加相面显示层级字段"),
+                     "setVectorFeatureDisplayMode");
     }
     field = layer->fields().indexOf(QStringLiteral("facies_display_level"));
   }
   for (qint64 fid : ids) {
     if (!layer->changeAttributeValue(fid, field, mode)) {
       layer->destroyEditCommand();
-      return reject(error, QCoreApplication::translate("FaciesLayerOps", "相面显示层级更新失败，已撤销本次修改"));
+      return opError(QStringLiteral("mapping_edit_failed"),
+                     QCoreApplication::translate("FaciesLayerOps", "相面显示层级更新失败，已撤销本次修改"),
+                     "setVectorFeatureDisplayMode");
     }
   }
   layer->endEditCommand();
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool editVectorFeatures(
+paleo::VoidResult editVectorFeatures(
     QgisLayerService *layers,
     const QString &layerId,
     const QList<qint64> &ids,
     const QString &commandText,
     bool requirePolygon,
-    const std::function<bool(const QVariantMap &attrs,
-                             qint64 featureId,
-                             bool *skip,
-                             QVariantMap *updates,
-                             QString *error)> &computeUpdates,
-    const std::function<bool(const QVariantMap &beforeAttrs,
-                             const QVariantMap &updates,
-                             qint64 featureId,
-                             QString *error)> &afterRow,
+    const std::function<paleo::VoidResult(const QVariantMap &attrs,
+                                          qint64 featureId,
+                                          bool *skip,
+                                          QVariantMap *updates)> &computeUpdates,
+    const std::function<paleo::VoidResult(const QVariantMap &beforeAttrs,
+                                          const QVariantMap &updates,
+                                          qint64 featureId)> &afterRow,
     bool allFeatures,
-    bool triggerRepaint,
-    QString *error) {
-  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
+    bool triggerRepaint) {
+  QString errorText;
+  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, &errorText)) : nullptr;
   if (!layer || layer->readOnly()) {
-    return reject(error, QCoreApplication::translate("FaciesLayerOps", "此图件不可编辑，请先创建编辑副本"));
+    return opError(QStringLiteral("mapping_edit_failed"),
+                   QCoreApplication::translate("FaciesLayerOps", "此图件不可编辑，请先创建编辑副本"),
+                   "editVectorFeatures");
   }
   if (requirePolygon && layer->geometryType() != Qgis::GeometryType::Polygon) {
-    return reject(error, QCoreApplication::translate("FaciesLayerOps", "请在相面编辑副本中选择要素"));
+    return opError(QStringLiteral("mapping_edit_failed"),
+                   QCoreApplication::translate("FaciesLayerOps", "请在相面编辑副本中选择要素"),
+                   "editVectorFeatures");
   }
   for (qint64 fid : ids) {
     if (!layer->getFeature(fid).isValid()) {
-      return reject(error, QCoreApplication::translate("FaciesLayerOps", "选中要素已不存在"));
+      return opError(QStringLiteral("mapping_edit_failed"),
+                     QCoreApplication::translate("FaciesLayerOps", "选中要素已不存在"),
+                     "editVectorFeatures");
     }
   }
   if (!layer->isEditable() && !layer->startEditing()) {
-    return reject(error, QCoreApplication::translate("FaciesLayerOps", "无法开始编辑"));
+    return opError(QStringLiteral("mapping_edit_failed"),
+                   QCoreApplication::translate("FaciesLayerOps", "无法开始编辑"),
+                   "editVectorFeatures");
   }
   layer->beginEditCommand(commandText);
   bool ok = true;
+  QString failureMessage;
   auto processFeature = [&](const QgsFeature &f) -> bool {
     const QVariantMap beforeAttrs = featureToMap(f);
     bool skip = false;
     QVariantMap updates;
-    if (!computeUpdates(beforeAttrs, f.id(), &skip, &updates, error)) {
+    if (const auto r = computeUpdates(beforeAttrs, f.id(), &skip, &updates); !r) {
+      failureMessage = r.message();
       return false;
     }
     if (skip) return true;
@@ -266,8 +291,11 @@ bool editVectorFeatures(
       }
     }
     if (!ok) return false;
-    if (afterRow && !afterRow(beforeAttrs, updates, f.id(), error)) {
-      return false;
+    if (afterRow) {
+      if (const auto r = afterRow(beforeAttrs, updates, f.id()); !r) {
+        failureMessage = r.message();
+        return false;
+      }
     }
     return true;
   };
@@ -291,33 +319,39 @@ bool editVectorFeatures(
   }
   if (!ok) {
     layer->destroyEditCommand();
-    return false;
+    return opError(QStringLiteral("mapping_edit_failed"), failureMessage, "editVectorFeatures");
   }
   layer->endEditCommand();
   if (triggerRepaint) {
     layer->triggerRepaint();
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool checkEditableVectorLayer(QgisLayerService *layers,
-                              const QString &layerId,
-                              const QList<qint64> &ids,
-                              bool requirePolygon,
-                              QString *error) {
-  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
+paleo::VoidResult checkEditableVectorLayer(QgisLayerService *layers,
+                                           const QString &layerId,
+                                           const QList<qint64> &ids,
+                                           bool requirePolygon) {
+  QString errorText;
+  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, &errorText)) : nullptr;
   if (!layer || layer->readOnly()) {
-    return reject(error, QCoreApplication::translate("FaciesLayerOps", "此图件不可编辑，请先创建编辑副本"));
+    return opError(QStringLiteral("mapping_edit_failed"),
+                   QCoreApplication::translate("FaciesLayerOps", "此图件不可编辑，请先创建编辑副本"),
+                   "checkEditableVectorLayer");
   }
   if (requirePolygon && layer->geometryType() != Qgis::GeometryType::Polygon) {
-    return reject(error, QCoreApplication::translate("FaciesLayerOps", "请在相面编辑副本中选择要素"));
+    return opError(QStringLiteral("mapping_edit_failed"),
+                   QCoreApplication::translate("FaciesLayerOps", "请在相面编辑副本中选择要素"),
+                   "checkEditableVectorLayer");
   }
   for (qint64 fid : ids) {
     if (!layer->getFeature(fid).isValid()) {
-      return reject(error, QCoreApplication::translate("FaciesLayerOps", "选中要素已不存在"));
+      return opError(QStringLiteral("mapping_edit_failed"),
+                     QCoreApplication::translate("FaciesLayerOps", "选中要素已不存在"),
+                     "checkEditableVectorLayer");
     }
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 } // namespace paleo::qgis

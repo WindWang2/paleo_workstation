@@ -447,10 +447,10 @@ bool MappingImpactAnalyzer::computeVersionCompareWith(
     const std::function<void(double, const QString &)> &progress,
     const VersionLayerOpener &opener) {
   QVariantMap stats;
-  QString errorKey;
-  if (!paleo::qgis::compareVersionRasterLayers(
+  if (const auto r = paleo::qgis::compareVersionRasterLayers(
           opener(job.oldVersion), opener(job.newVersion), kImpactMaxGridCells,
-          cancel, progress, &stats, &errorKey)) {
+          cancel, progress, &stats); !r) {
+    const QString errorKey = r.context().value(QStringLiteral("errorKey")).toString();
     if (errorKey == QLatin1String("need_raster"))
       job.error = tr("对比需要两个可读的栅格成果版本");
     else if (errorKey == QLatin1String("crs_mismatch"))

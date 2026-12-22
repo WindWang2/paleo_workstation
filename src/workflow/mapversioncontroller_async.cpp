@@ -82,13 +82,13 @@ bool computeSnapshot(SnapshotJob &job, const paleo::jobs::CancelFn &cancel,
         path = job.temporary->filePath(QString::number(n) + ".gpkg");
         bool wasCancelled = false;
         ++job.exports;
-        const bool ok = paleo::qgis::exportCapturedVectorSnapshot(
+        const auto res = paleo::qgis::exportCapturedVectorSnapshot(
             vector, path, cancel,
             [&](qint64 done, qint64 total) {
               progress(20.0 * (n + double(done) / qMax<qint64>(1, total)) / qMax<qsizetype>(1, job.vectors.size()), "encode");
             },
-            &wasCancelled, &job.error);
-        if (!ok) { job.cancelled = wasCancelled; return false; }
+            &wasCancelled);
+        if (!res) { job.cancelled = wasCancelled; job.error = res.message(); return false; }
         ++job.identityNormalizations;
         if (sourceChanged()) { job.error = QStringLiteral("矢量来源在导出期间已变化，请重试"); return false; }
         exported.insert(vector.identity, path);
@@ -218,8 +218,7 @@ bool MapVersionController::startSaveVersion(const QString &horizon, const QVaria
     // #480：实例化失败用局部 err——此前写 *error 后继续，返回 true 却带着
     // 非空 *error（自相矛盾态）。幽灵层保持容忍（后续 launchSaveSnapshot
     // →captureVersion 会再次尝试并记入 provenance 的 dropped_layers）。
-    QString instErr;
-    const auto info = paleo::qgis::inspectVectorLayer(m_layers, decl.layerId, true, &instErr);
+    const auto info = paleo::qgis::inspectVectorLayer(m_layers, decl.layerId, true).valueOr({});
     if (!info.layer) continue; // Missing optional layers are recorded by the store.
     SavePreparation::Layer captured; captured.id = decl.layerId; captured.nativeId = info.nativeId; captured.vector = info.layer;
     preparation->layers << captured;

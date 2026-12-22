@@ -59,7 +59,6 @@
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgislayerprofile.h"
 #include "../qgis/qgiseditingservice.h" // resolveDirtyLayerEdits 走编辑服务提交/回滚
-#include "../qgis/seismicsectiontool.h" // 剖面捕获工具壳持有（R4 信号化）：析构需完整类型
 
 #include "../services/paleotaskservice.h"
 #include "../services/toolavailability.h" // 全局门控（无工程置灰导入命令）
@@ -238,16 +237,7 @@ PaleoMainWindow::~PaleoMainWindow()
   {
     delete m_horizonFlashBand.data();
   }
-  // R4 信号化（方向 49）：剖面捕获工具壳持有，随壳析构。画布存活时先摘
-  // 当前工具再拆（直接 delete 活动工具会把画布 mTool 留成悬空指针）；画布
-  // 若先死，destroyed 接线已把指针置空，这里自然跳过。
-  if (m_sectionCaptureTool)
-  {
-    if (m_canvasCtl && m_canvasCtl->canvas())
-      m_canvasCtl->canvas()->unsetMapTool(m_sectionCaptureTool);
-    delete m_sectionCaptureTool;
-    m_sectionCaptureTool = nullptr;
-  }
+  teardownSectionCaptureTool();
   // #1003/#973 第二批：剖面编辑/断层两库归组装根（AppContext 值成员），本窗
   // 只持非拥有指针，换工程由组装根值重绑；析构无需处理。
 }

@@ -195,11 +195,10 @@ EvidenceFeatureSnapshot readEvidenceFeatureSnapshot(QgisLayerService *layers,
                                                     const QString &versionId,
                                                     const QString &assetId,
                                                     const QVariant &faciesRaw,
-                                                    bool instantiateIfNeeded,
-                                                    QString *errorOut) {
+                                                    bool instantiateIfNeeded) {
   EvidenceFeatureSnapshot out;
   auto *layer = layers ? qobject_cast<QgsVectorLayer *>(
-                             instantiateIfNeeded ? layers->instantiate(layerId, errorOut)
+                             instantiateIfNeeded ? layers->instantiate(layerId, &out.readError)
                                                  : layers->layer(layerId))
                        : nullptr;
   if (!layer) return out;
@@ -237,11 +236,10 @@ QVariantList filterWellsInsidePolygonWkb(const QByteArray &polygonWkb,
   return out;
 }
 
-QVariantMap replayFrozenComposePolygon(const QByteArray &polygonWkb,
-                                       int faciesCode,
-                                       const QList<ReplayInputSpec> &inputs,
-                                       const QVariantMap &composedExtra,
-                                       QString *errorOut) {
+paleo::Result<QVariantMap> replayFrozenComposePolygon(const QByteArray &polygonWkb,
+                                                      int faciesCode,
+                                                      const QList<ReplayInputSpec> &inputs,
+                                                      const QVariantMap &composedExtra) {
   const auto facies = composedExtra.value(QStringLiteral("facies")).toList();
   QList<double> thresholds;
   for (const auto &t : composedExtra.value(QStringLiteral("thresholds")).toList()) {
@@ -251,15 +249,21 @@ QVariantMap replayFrozenComposePolygon(const QByteArray &polygonWkb,
   paleo::attribution::ReplayRequest request;
   request.polygon.fromWkb(polygonWkb);
   request.faciesCode = faciesCode;
-  return paleo::attribution::replay(toAttributionInputs(inputs), facies, thresholds,
-                                    request, errorOut, grid);
+  QString errorText;
+  auto out = paleo::attribution::replay(toAttributionInputs(inputs), facies, thresholds,
+                                        request, &errorText, grid);
+  if (!errorText.isEmpty()) {
+    return paleo::Result<QVariantMap>::error(
+        QStringLiteral("mapping_operation_failed"), errorText,
+        QVariantMap{{QStringLiteral("operation"), QStringLiteral("replayFrozenComposePolygon")}});
+  }
+  return paleo::Result<QVariantMap>::ok(out);
 }
 
-QVariantMap replayFrozenComposePoint(const QPointF &point,
-                                     int faciesCode,
-                                     const QList<ReplayInputSpec> &inputs,
-                                     const QVariantMap &composedExtra,
-                                     QString *errorOut) {
+paleo::Result<QVariantMap> replayFrozenComposePoint(const QPointF &point,
+                                                    int faciesCode,
+                                                    const QList<ReplayInputSpec> &inputs,
+                                                    const QVariantMap &composedExtra) {
   const auto facies = composedExtra.value(QStringLiteral("facies")).toList();
   QList<double> thresholds;
   for (const auto &t : composedExtra.value(QStringLiteral("thresholds")).toList()) {
@@ -270,8 +274,15 @@ QVariantMap replayFrozenComposePoint(const QPointF &point,
   request.usePoint = true;
   request.point = point;
   request.faciesCode = faciesCode;
-  return paleo::attribution::replay(toAttributionInputs(inputs), facies, thresholds,
-                                    request, errorOut, grid);
+  QString errorText;
+  auto out = paleo::attribution::replay(toAttributionInputs(inputs), facies, thresholds,
+                                        request, &errorText, grid);
+  if (!errorText.isEmpty()) {
+    return paleo::Result<QVariantMap>::error(
+        QStringLiteral("mapping_operation_failed"), errorText,
+        QVariantMap{{QStringLiteral("operation"), QStringLiteral("replayFrozenComposePoint")}});
+  }
+  return paleo::Result<QVariantMap>::ok(out);
 }
 
 bool isLayerReadOnlyAlias(QgisLayerService *layers, const QString &layerId) {
@@ -306,50 +317,57 @@ QVariantMap queryEvidenceSpatialCandidates(QgisLayerService *layers,
   return adapter->spatialCandidates(loaded, spatialTarget, pinnedUid, limit);
 }
 
-QVariantMap queryUnsavedEvidenceSpatialCandidates(QgisLayerService *layers,
-                                                  const QString &sourceLayer,
-                                                  const QVariantMap &spatialTarget,
-                                                  const QString &pinnedUid,
-                                                  QString *errorOut) {
-  auto *source = layers ? layers->instantiate(sourceLayer, errorOut) : nullptr;
-  if (!source) return {};
+paleo::Result<QVariantMap> queryUnsavedEvidenceSpatialCandidates(QgisLayerService *layers,
+                                                                 const QString &sourceLayer,
+                                                                 const QVariantMap &spatialTarget,
+                                                                 const QString &pinnedUid) {
+  QString errorText;
+  auto *source = layers ? layers->instantiate(sourceLayer, &errorText) : nullptr;
+  if (!source) {
+    return paleo::Result<QVariantMap>::error(
+        QStringLiteral("mapping_layer_unavailable"), errorText,
+        QVariantMap{{QStringLiteral("operation"), QStringLiteral("queryUnsavedEvidenceSpatialCandidates")}});
+  }
   EvidenceMapAdapter locator(nullptr);
-  return locator.spatialCandidates(source, spatialTarget, pinnedUid, 1);
+  return paleo::Result<QVariantMap>::ok(locator.spatialCandidates(source, spatialTarget, pinnedUid, 1));
 }
-
-bool inspectEditableEvidenceLayer(QgisLayerService *layers,
-                                  const QString &layerId,
-                                  bool *readOnlyOut,
-                                  QString *errorOut) {
-  auto *v = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, errorOut)) : nullptr;
-  if (!v) return false;
+paleo::VoidResult inspectEditableEvidenceLayer(QgisLayerService *layers,
+                                               const QString &layerId,
+                                               bool *readOnlyOut) {
+  QString errorText;
+  auto *v = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, &errorText)) : nullptr;
+  if (!v) {
+    return paleo::VoidResult::error(
+        QStringLiteral("mapping_layer_unavailable"), errorText,
+        QVariantMap{{QStringLiteral("operation"), QStringLiteral("inspectEditableEvidenceLayer")}});
+  }
   if (readOnlyOut) *readOnlyOut = v->readOnly();
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
-
-bool applyEvidenceRevisions(QgisLayerService *layers,
-                            const QString &layerId,
-                            const QVector<QPair<qint64, QPair<QVariantList, QVariantMap>>> &revisions,
-                            const QString &commandLabel,
-                            QString *errorOut) {
-  auto *v = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, errorOut)) : nullptr;
-  if (!v) return false;
+paleo::VoidResult applyEvidenceRevisions(
+    QgisLayerService *layers,
+    const QString &layerId,
+    const QVector<QPair<qint64, QPair<QVariantList, QVariantMap>>> &revisions,
+    const QString &commandLabel) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("applyEvidenceRevisions")}};
+  QString errorText;
+  auto *v = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, &errorText)) : nullptr;
+  if (!v) {
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
+  }
   if (!v->isEditable() && !v->startEditing()) {
-    if (errorOut) *errorOut = QObject::tr("无法开始编辑");
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), QObject::tr("无法开始编辑"), ctx);
   }
   v->beginEditCommand(commandLabel);
   for (const auto &row : revisions) {
     if (!storeEvidence(v, row.first, row.second.first, row.second.second)) {
       v->destroyEditCommand();
-      if (errorOut) *errorOut = QObject::tr("证据修订失败，本次修改已撤销");
-      return false;
+      return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), QObject::tr("证据修订失败，本次修改已撤销"), ctx);
     }
   }
   v->endEditCommand();
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
-
 bool writeSingleEvidenceRevision(QgisLayerService *layers,
                                  const QString &layerId,
                                  qint64 fid,
@@ -359,36 +377,39 @@ bool writeSingleEvidenceRevision(QgisLayerService *layers,
   return v && storeEvidence(v, fid, records, interpretation);
 }
 
-bool syncSpatialInterpretationFeature(QgisLayerService *layers,
-                                      const QString &layerId,
-                                      qint64 fid,
-                                      const QString &kind,
-                                      const QVariantMap &faciesAttrs,
-                                      bool clearQuantitative,
-                                      QVariantMap *beforeOut,
-                                      QVariantList *parentUidsOut,
-                                      QVariantList *observerChangesOut,
-                                      bool *hasObserverOut,
-                                      QString *errorOut) {
+paleo::VoidResult syncSpatialInterpretationFeature(
+    QgisLayerService *layers,
+    const QString &layerId,
+    qint64 fid,
+    const QString &kind,
+    const QVariantMap &faciesAttrs,
+    bool clearQuantitative,
+    QVariantMap *beforeOut,
+    QVariantList *parentUidsOut,
+    QVariantList *observerChangesOut,
+    bool *hasObserverOut) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("syncSpatialInterpretationFeature")}};
   if (hasObserverOut) *hasObserverOut = false;
   auto *v = layers ? qobject_cast<QgsVectorLayer *>(layers->layer(layerId)) : nullptr;
-  if (!v) return false;
+  if (!v) {
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), QString(), ctx);
+  }
   const auto f = v->getFeature(fid);
-  if (!f.isValid()) return false;
+  if (!f.isValid()) {
+    return paleo::VoidResult::error(QStringLiteral("mapping_invalid_argument"), QString(), ctx);
+  }
   if (clearQuantitative) {
     for (auto a = faciesAttrs.cbegin(); a != faciesAttrs.cend(); ++a) {
       if (const int index = v->fields().indexOf(a.key()); index >= 0) {
         if (!v->changeAttributeValue(fid, index, a.value())) {
-          if (errorOut) *errorOut = QObject::tr("无法同步三级相属性");
-          return false;
+          return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), QObject::tr("无法同步三级相属性"), ctx);
         }
       }
     }
     for (const auto &field : {"value_min", "value_max", "confidence", "probability"}) {
       if (const int index = v->fields().indexOf(QLatin1String(field)); index >= 0) {
         if (!v->changeAttributeValue(fid, index, QVariant())) {
-          if (errorOut) *errorOut = QObject::tr("无法清除失效的定量属性");
-          return false;
+          return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), QObject::tr("无法清除失效的定量属性"), ctx);
         }
       }
     }
@@ -404,8 +425,7 @@ bool syncSpatialInterpretationFeature(QgisLayerService *layers,
         for (const auto &field : {"confidence", "probability", "boundary_kind", "transition_width"}) {
           if (const int index = v->fields().indexOf(QLatin1String(field)); index >= 0) {
             if (!v->changeAttributeValue(fid, index, QVariant())) {
-              if (errorOut) *errorOut = QObject::tr("无法清除几何修改前的置信度");
-              return false;
+              return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), QObject::tr("无法清除几何修改前的置信度"), ctx);
             }
           }
         }
@@ -421,9 +441,8 @@ bool syncSpatialInterpretationFeature(QgisLayerService *layers,
       if (observerChangesOut) *observerChangesOut = observer->changes();
     }
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
-
 void readEditingVersionLayerState(QgisLayerService *layers,
                                   const QString &layerId,
                                   bool *editableOut,

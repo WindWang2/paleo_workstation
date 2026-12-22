@@ -254,20 +254,20 @@ bool hasMapItems( const SavedState *state )
   return state && !state->states.isEmpty();
 }
 
-ApplyStatus applyHorizon( SavedState *state, const GuardedLayerList *guarded,
-                          const QString &titleText, QString *error )
+paleo::Result<ApplyStatus> applyHorizon( SavedState *state, const GuardedLayerList *guarded,
+                                         const QString &titleText )
 {
   if ( !state || !state->layout )
-    return ApplyStatus::LayoutGone;
+    return paleo::Result<ApplyStatus>::ok( ApplyStatus::LayoutGone );
   QList<QgsMapLayer *> layers;
   if ( guarded )
     for ( const QPointer<QgsMapLayer> &layer : guarded->layers )
       if ( layer )
         layers.append( layer.data() );
   if ( layers.isEmpty() )
-    return ApplyStatus::NoLayers;
+    return paleo::Result<ApplyStatus>::ok( ApplyStatus::NoLayers );
   if ( state->states.isEmpty() )
-    return ApplyStatus::NoMapItems;
+    return paleo::Result<ApplyStatus>::ok( ApplyStatus::NoMapItems );
   for ( const SavedState::MapState &ms : std::as_const( state->states ) )
   {
     QgsLayoutItemMap *map = ms.map;
@@ -283,14 +283,14 @@ ApplyStatus applyHorizon( SavedState *state, const GuardedLayerList *guarded,
     }
     catch ( const QgsCsException &ex )
     {
-      if ( error )
-        *error = ex.what();
-      return ApplyStatus::Error;
+      return paleo::Result<ApplyStatus>::error(
+          QStringLiteral( "layout_snapshot_failed" ), ex.what(),
+          QVariantMap{{ QStringLiteral( "operation" ), QStringLiteral( "applyHorizon" ) }} );
     }
   }
   if ( state->title )
     state->title->setText( titleText );
-  return ApplyStatus::Ok;
+  return paleo::Result<ApplyStatus>::ok( ApplyStatus::Ok );
 }
 
 void restoreState( SavedState *state )

@@ -597,9 +597,8 @@ bool ConstraintWorkflow::generateCartographicWork( const QString &horizon, const
     return false;
   }
 
-  const QVariant rasterParam = paleo::qgis::instantiateLayerInputParam( layers, factorLayerId, nullptr, error );
-  if ( !rasterParam.isValid() )
-    return false;
+  const auto rasterResult = paleo::qgis::instantiateLayerInputParam( layers, factorLayerId );
+  if ( !rasterResult ) { paleo::workflow_detail::setError( error, rasterResult.message() ); return false; }
 
   QStringList levelText;
   QVariantList levelList;
@@ -610,7 +609,7 @@ bool ConstraintWorkflow::generateCartographicWork( const QString &horizon, const
   }
   QStringList parentPaths{ rasterPath };
   QVariantMap runParams;
-  runParams.insert( QStringLiteral( "INPUT" ), rasterParam );
+  runParams.insert( QStringLiteral( "INPUT" ), rasterResult.value() );
   runParams.insert( QStringLiteral( "LEVELS" ), levelText.join( QLatin1Char( ',' ) ) );
   runParams.insert( QStringLiteral( "TRANSITION" ), 0.0 );
   runParams.insert( QStringLiteral( "OUTPUT" ), st.absolutePath );
@@ -622,8 +621,8 @@ bool ConstraintWorkflow::generateCartographicWork( const QString &horizon, const
   paleo::qgis::OwnedMapLayer frozenConstraints;
   if ( hasConstraints )
   {
-    QString constraintErr, constraintSource;
-    QVariant constraintParam = paleo::qgis::instantiateLayerInputParam( layers, constraintLayerId, &constraintSource, &constraintErr );
+    const auto constraintResult = paleo::qgis::instantiateLayerInputParam( layers, constraintLayerId );
+    QVariant constraintParam = constraintResult.valueOr( QVariant() );
     const auto frozenPath = constraintSnapshotPath( horizon ); // L-01：typed 通道替代动态属性
     if ( !frozenPath.isEmpty() )
     {
@@ -634,15 +633,14 @@ bool ConstraintWorkflow::generateCartographicWork( const QString &horizon, const
         return false;
       }
       constraintParam = frozenConstraints.asInputParam();
-      constraintSource = frozenConstraints.source();
     }
     if ( !constraintParam.isValid() )
     {
-      paleo::workflow_detail::setError( error, constraintErr.isEmpty() ? tr( "无法加载约束图层 %1" ).arg( constraintLayerId ) : constraintErr );
+      paleo::workflow_detail::setError( error, constraintResult.message().isEmpty() ? tr( "无法加载约束图层 %1" ).arg( constraintLayerId ) : constraintResult.message() );
       return false;
     }
     runParams.insert( QStringLiteral( "CONSTRAINTS" ), constraintParam );
-    parentPaths.append( constraintSource.section( QLatin1Char( '|' ), 0, 0 ) );
+    parentPaths.append( paleo::qgis::snapshotLayerInputParam( constraintParam ).uri.section( QLatin1Char( '|' ), 0, 0 ) );
   }
 
   // algo-atom P2：cartographic_work 经 ProcessingAlgorithmAdapter

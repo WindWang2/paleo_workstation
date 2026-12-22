@@ -1,4 +1,5 @@
 # transitive-baseline —— --transitive 防增长闸基线（#474，tools/check_layering.py --transitive）。
+# 2026-12-22 收缩：补直接 include 移除 4 条间接出闸链，heavy_edges 45→43、heavy_tus 36→35（值只缩不涨）。
 # 格式：每行 `<metric>: <int>`（`#` 开头为注释）。
 # 语义（只缩不涨）：当前值 > 基线 → FAIL（exit 1）；< 基线 → NOTE 可收缩
 #（--strict 下红，强制收缩后更新基线）；指标缺登记 → FAIL（不许无基线指标）。
@@ -59,8 +60,8 @@ ui_qtwidgets_notes: 4
 # cachebudget 公共头不扇出 largeallocationaudit。实测 46/39→45/37，只缩下调。
 # 2026-12-13 #976 批2：constraintfactorjobs.cpp 随 startConstraintJob 死栈删除，
 # constraintjobs.h 的受染 TU 少 1；heavy_tus 37→36，只缩下调。
-heavy_edges: 45
-heavy_tus: 36
+heavy_edges: 43
+heavy_tus: 35
 # ---- 2026-10-19 审计第三轮 G1-06（已被 #578 超越）----
 # 本轮曾按 #474 先例带归因 re-pin 87→88（+1 TU 归因 #562 拆分
 # ui/paleomainwindow_paleomaps.cpp，出闸边恒 52）；#578 削掉两条头扇出根后

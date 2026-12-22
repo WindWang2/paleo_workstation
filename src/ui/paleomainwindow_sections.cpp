@@ -444,3 +444,16 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
     refresh();
   }
 }
+void PaleoMainWindow::teardownSectionCaptureTool()
+{
+  // R4 信号化（方向 49）：剖面捕获工具壳持有，随壳析构。画布存活时先摘
+  // 当前工具再拆（直接 delete 活动工具会把画布 mTool 留成悬空指针）；画布
+  // 若先死，destroyed 接线已把指针置空，这里自然跳过。
+  if (m_sectionCaptureTool)
+  {
+    if (m_canvasCtl && m_canvasCtl->canvas())
+      m_canvasCtl->canvas()->unsetMapTool(m_sectionCaptureTool);
+    delete m_sectionCaptureTool;
+    m_sectionCaptureTool = nullptr;
+  }
+}

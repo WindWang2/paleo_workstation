@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "../domain/result.h"
 
 #include <QHash>
 #include <QString>
@@ -35,23 +36,21 @@ PALEO_DATA_GIS_EXPORT void applyFaciesBoundaryStyleAndRepaint(
     QgisLayerService *layers,
     const QString &layerId);
 
-PALEO_DATA_GIS_EXPORT bool resolveCompositionLayerInput(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult resolveCompositionLayerInput(
     QgisLayerService *layers,
     const QString &layerId,
     QVariant *layerHandleOut,
-    QString *sourcePathOut,
-    QString *error);
+    QString *sourcePathOut);
 
-PALEO_DATA_GIS_EXPORT bool snapshotCompositionLayerSource(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult snapshotCompositionLayerSource(
     QgisLayerService *layers,
     const QString &layerId,
     QString *uriOut,
     QString *crsWktOut,
     QString *providerOut,
-    QString *sourcePathOut,
-    QString *error);
+    QString *sourcePathOut);
 
-PALEO_DATA_GIS_EXPORT bool runFaciesPolygonizeWithOwnedLayers(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult runFaciesPolygonizeWithOwnedLayers(
     QgisProcessingService *proc,
     const QString &rasterLayerId,
     const QString &rasterUri,
@@ -61,22 +60,19 @@ PALEO_DATA_GIS_EXPORT bool runFaciesPolygonizeWithOwnedLayers(
     const QVariantMap &algParams,
     const std::function<bool()> &cancelled,
     const std::function<void(double)> &progress,
-    QString *outputPathOut,
-    QString *error);
+    QString *outputPathOut);
 
-PALEO_DATA_GIS_EXPORT bool saveFaciesAttributesOnLayer(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult saveFaciesAttributesOnLayer(
     QgisLayerService *layers,
     const QString &layerId,
     const QVariantMap &attrs,
     const std::function<QString(QString *)> &prepareEditing,
-    const std::function<bool(const FaciesBoundaryFacts &, QString *)> &validateBoundary,
-    QString *error);
+    const std::function<bool(const FaciesBoundaryFacts &, QString *)> &validateBoundary);
 
-PALEO_DATA_GIS_EXPORT bool extractFaciesMapUnits(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult extractFaciesMapUnits(
     QgisLayerService *layers,
     const QString &layerId,
     std::vector<paleo::faciesmapping::FaciesMapUnit> *unitsOut,
-    QHash<QString, std::size_t> *unitIndexOut,
-    QString *error);
+    QHash<QString, std::size_t> *unitIndexOut);
 
 } // namespace paleo::qgis

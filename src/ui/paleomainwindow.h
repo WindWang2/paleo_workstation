@@ -400,6 +400,8 @@ signals:
     void projectReadOnlyChanged(bool readOnly);
 
 private:
+    void teardownSectionCaptureTool(); // R4：在 sections TU 实现，避免主 cpp 引工具头
+
     // A-W1 的装配分步（attachWorkflows/attachSections 已超函数体预算，只减不增）：
     // 预览门面共享优先/窗口兜底，任务服务只取注入；dock 服务注入先于 link 早退，守卫在助手内。
     void resolvePreviewServices();

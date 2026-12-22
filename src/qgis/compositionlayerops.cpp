@@ -109,55 +109,75 @@ void applyFaciesBoundaryStyleAndRepaint(QgisLayerService *layers, const QString 
   }
 }
 
-bool resolveCompositionLayerInput(QgisLayerService *layers,
-                                    const QString &layerId,
-                                    QVariant *layerHandleOut,
-                                    QString *sourcePathOut,
-                                    QString *error) {
-  if (!layers) return false;
+paleo::VoidResult resolveCompositionLayerInput(QgisLayerService *layers,
+                                               const QString &layerId,
+                                               QVariant *layerHandleOut,
+                                               QString *sourcePathOut) {
+  QString errorText;
+  QString *const error = &errorText;
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("resolveCompositionLayerInput")}, {QStringLiteral("layerId"), layerId}};
+  if (!layers) {
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"),
+                                    QObject::tr("composition workflow is not bound to services"), ctx);
+  }
   QgsMapLayer *layer = layers->instantiate(layerId, error);
-  if (!layer) return false;
+  if (!layer) {
+    return paleo::VoidResult::error(
+        QStringLiteral("mapping_layer_unavailable"),
+        errorText.isEmpty() ? QObject::tr("layer '%1' is not a vector layer").arg(layerId) : errorText, ctx);
+  }
   if (layerHandleOut) *layerHandleOut = QVariant::fromValue(layer);
   if (sourcePathOut) *sourcePathOut = layer->source().section(QLatin1Char('|'), 0, 0);
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool snapshotCompositionLayerSource(QgisLayerService *layers,
-                                      const QString &layerId,
-                                      QString *uriOut,
-                                      QString *crsWktOut,
-                                      QString *providerOut,
-                                      QString *sourcePathOut,
-                                      QString *error) {
-  if (!layers) return false;
+paleo::VoidResult snapshotCompositionLayerSource(QgisLayerService *layers,
+                                                 const QString &layerId,
+                                                 QString *uriOut,
+                                                 QString *crsWktOut,
+                                                 QString *providerOut,
+                                                 QString *sourcePathOut) {
+  QString errorText;
+  QString *const error = &errorText;
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("snapshotCompositionLayerSource")}, {QStringLiteral("layerId"), layerId}};
+  if (!layers) {
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"),
+                                    QObject::tr("composition workflow is not bound to services"), ctx);
+  }
   QgsMapLayer *layer = layers->instantiate(layerId, error);
-  if (!layer) return false;
+  if (!layer) {
+    return paleo::VoidResult::error(
+        QStringLiteral("mapping_layer_unavailable"),
+        errorText.isEmpty() ? QObject::tr("failed to instantiate raster '%1'").arg(layerId) : errorText, ctx);
+  }
   if (uriOut) *uriOut = layer->source();
   if (crsWktOut) *crsWktOut = layer->crs().toWkt();
   if (providerOut) *providerOut = layer->providerType();
   if (sourcePathOut) *sourcePathOut = layer->source().section(QLatin1Char('|'), 0, 0);
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool runFaciesPolygonizeWithOwnedLayers(QgisProcessingService *proc,
-                                        const QString &rasterLayerId,
-                                        const QString &rasterUri,
-                                        const QString &rasterCrsWkt,
-                                        const QString &constraintUri,
-                                        const QString &constraintProvider,
-                                        const QVariantMap &algParams,
-                                        const std::function<bool()> &cancelled,
-                                        const std::function<void(double)> &progress,
-                                        QString *outputPathOut,
-                                        QString *error) {
+paleo::VoidResult runFaciesPolygonizeWithOwnedLayers(QgisProcessingService *proc,
+                                                     const QString &rasterLayerId,
+                                                     const QString &rasterUri,
+                                                     const QString &rasterCrsWkt,
+                                                     const QString &constraintUri,
+                                                     const QString &constraintProvider,
+                                                     const QVariantMap &algParams,
+                                                     const std::function<bool()> &cancelled,
+                                                     const std::function<void(double)> &progress,
+                                                     QString *outputPathOut) {
+  QString errorText;
+  QString *const error = &errorText;
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("runFaciesPolygonizeWithOwnedLayers")}};
   if (!proc) {
     setErr(error, QObject::tr("composition workflow is not bound to services"));
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_polygonize_invalid_argument"), errorText, ctx);
   }
   QgsRasterLayer raster(rasterUri, QStringLiteral("facies"), QStringLiteral("gdal"));
   if (!raster.isValid()) {
     setErr(error, QObject::tr("failed to instantiate raster '%1'").arg(rasterLayerId));
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   }
   if (!raster.crs().isValid() && !rasterCrsWkt.isEmpty()) {
     raster.setCrs(QgsCoordinateReferenceSystem::fromWkt(rasterCrsWkt));
@@ -171,7 +191,7 @@ bool runFaciesPolygonizeWithOwnedLayers(QgisProcessingService *proc,
         constraintProvider.isEmpty() ? QStringLiteral("ogr") : constraintProvider);
     if (!constraints->isValid()) {
       setErr(error, QObject::tr("failed to instantiate constraints '%1'").arg(constraintUri));
-      return false;
+      return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
     }
     alg.insert(QStringLiteral("CONSTRAINTS"),
                QVariant::fromValue(static_cast<QgsMapLayer *>(constraints.get())));
@@ -184,55 +204,59 @@ bool runFaciesPolygonizeWithOwnedLayers(QgisProcessingService *proc,
       proc->run(QStringLiteral("paleo:paleo_facies_polygonize"), alg, &runErr, hooks);
   if (results.isEmpty()) {
     setErr(error, !runErr.isEmpty() ? runErr : QObject::tr("facies polygonize produced no results"));
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_polygonize_failed"), errorText, ctx);
   }
   const QString outputPath = results.value(QStringLiteral("OUTPUT")).toString();
   if (outputPath.isEmpty()) {
     setErr(error, QObject::tr("facies polygonize returned no output path"));
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_polygonize_failed"), errorText, ctx);
   }
   QgsVectorLayer generated(outputPath + QStringLiteral("|layername=facies_polygons"),
                            QStringLiteral("facies"), QStringLiteral("ogr"));
-  if (!MappingFeatureIdentity::ensure(&generated, error)) return false;
+  if (!MappingFeatureIdentity::ensure(&generated, error)) {
+    return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
+  }
   if (outputPathOut) *outputPathOut = outputPath;
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool saveFaciesAttributesOnLayer(
+paleo::VoidResult saveFaciesAttributesOnLayer(
     QgisLayerService *layers,
     const QString &layerId,
     const QVariantMap &attrs,
     const std::function<QString(QString *)> &prepareEditing,
-    const std::function<bool(const FaciesBoundaryFacts &, QString *)> &validateBoundary,
-    QString *error) {
+    const std::function<bool(const FaciesBoundaryFacts &, QString *)> &validateBoundary) {
+  QString errorText;
+  QString *const error = &errorText;
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("saveFaciesAttributesOnLayer")}, {QStringLiteral("layerId"), layerId}};
   auto *vl = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
   if (!vl) {
-    if (!error || error->isEmpty()) setErr(error, QObject::tr("layer '%1' is not a vector layer").arg(layerId));
-    return false;
+    if (error->isEmpty()) setErr(error, QObject::tr("layer '%1' is not a vector layer").arg(layerId));
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   }
   QgsFeatureIds selected = vl->selectedFeatureIds();
   if (selected.isEmpty()) {
     setErr(error, QObject::tr("先在地图上选中要改相属性的要素（%1）").arg(layerId));
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_invalid_argument"), errorText, ctx);
   }
   if (!vl->isEditable() && !vl->startEditing()) {
     QString prepErr;
     const QString prepared = prepareEditing ? prepareEditing(&prepErr) : QString();
     if (prepared.isEmpty()) {
       setErr(error, QObject::tr("cannot start editing on '%1'（%2）").arg(layerId, prepErr));
-      return false;
+      return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
     }
     vl = qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error));
     if (!vl) {
-      if (!error || error->isEmpty()) {
+      if (error->isEmpty()) {
         setErr(error, QObject::tr("failed to re-instantiate '%1' after preparing edit copy").arg(layerId));
       }
-      return false;
+      return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
     }
     vl->select(selected);
     if (!vl->startEditing()) {
       setErr(error, QObject::tr("cannot start editing on '%1'").arg(layerId));
-      return false;
+      return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
     }
   }
 
@@ -254,7 +278,9 @@ bool saveFaciesAttributesOnLayer(
     for (const QgsFeatureId fid : selected) {
       const QgsFeature current = vl->getFeature(fid);
       const FaciesBoundaryFacts facts = collectBoundaryFacts(vl, current);
-      if (!validateBoundary(facts, error)) return false;
+      if (!validateBoundary(facts, error)) {
+        return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
+      }
     }
   }
 
@@ -267,7 +293,7 @@ bool saveFaciesAttributesOnLayer(
       const int code = value.toInt(&ok);
       if (!ok) {
         setErr(error, QObject::tr("相代码须是整数：%1").arg(value.toString()));
-        return false;
+        return paleo::VoidResult::error(QStringLiteral("mapping_invalid_argument"), errorText, ctx);
       }
       value = code;
     }
@@ -275,12 +301,12 @@ bool saveFaciesAttributesOnLayer(
     if (idx < 0) {
       if (!vl->addAttribute(QgsField(QLatin1String(f.name), f.type))) {
         setErr(error, QObject::tr("cannot add field '%1' to %2").arg(QLatin1String(f.name), layerId));
-        return false;
+        return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
       }
       idx = vl->fields().lookupField(QLatin1String(f.name));
       if (idx < 0) {
         setErr(error, QObject::tr("field '%1' not visible after add").arg(QLatin1String(f.name), layerId));
-        return false;
+        return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
       }
     }
     writes.append(qMakePair(idx, value));
@@ -299,28 +325,33 @@ bool saveFaciesAttributesOnLayer(
     QgisStyleService::applyFaciesBoundaryStyle(vl);
   }
   vl->triggerRepaint();
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool extractFaciesMapUnits(QgisLayerService *layers,
-                           const QString &layerId,
-                           std::vector<paleo::faciesmapping::FaciesMapUnit> *unitsOut,
-                           QHash<QString, std::size_t> *unitIndexOut,
-                           QString *error) {
+paleo::VoidResult extractFaciesMapUnits(QgisLayerService *layers,
+                                        const QString &layerId,
+                                        std::vector<paleo::faciesmapping::FaciesMapUnit> *unitsOut,
+                                        QHash<QString, std::size_t> *unitIndexOut) {
   using paleo::faciesmapping::FaciesMapUnit;
-  if (!unitsOut || !unitIndexOut) return false;
+  QString errorText;
+  QString *const error = &errorText;
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("extractFaciesMapUnits")}, {QStringLiteral("layerId"), layerId}};
+  if (!unitsOut || !unitIndexOut) {
+    return paleo::VoidResult::error(QStringLiteral("mapping_invalid_argument"),
+                                    QStringLiteral("map unit output pointers are required"), ctx);
+  }
   unitsOut->clear();
   unitIndexOut->clear();
   auto *vl = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
   if (!vl) {
-    if (!error || error->isEmpty()) {
+    if (error->isEmpty()) {
       setErr(error, QObject::tr("层 '%1' 不是矢量层，无法核查相界").arg(layerId));
     }
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   }
   if (vl->geometryType() != Qgis::GeometryType::Polygon) {
     setErr(error, QObject::tr("层 '%1' 不是面层——相界核查面向相多边形").arg(layerId));
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   }
   const int codeIdx = vl->fields().lookupField(QStringLiteral("facies_code"));
   const int kindIdx = vl->fields().lookupField(QStringLiteral("boundary_kind"));
@@ -369,7 +400,7 @@ bool extractFaciesMapUnits(QgisLayerService *layers,
       appendPart(qgsgeometry_cast<const QgsPolygon *>(g), baseId);
     }
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 } // namespace paleo::qgis

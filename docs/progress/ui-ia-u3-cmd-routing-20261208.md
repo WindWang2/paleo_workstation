@@ -92,7 +92,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `命令处理器` | `bindCommand` / `bindActionCommand` 在分派器登记的处理器（非镜像、非原生动作） |
 <!-- u3-vocab-routes:end -->
 
-## 三、命令登记表（CommandSpec 全量 126 条）
+## 三、命令登记表（CommandSpec 全量 130 条）
 
 来源：`src/services/commandspec.cpp` 的 `kRows`。按 CommandSpec 自身的分组顺序排列。「命令面入口」写 Ribbon 页签 › 组 › 按钮（或文件菜单 / Ctrl+K / 快捷键）。证据列为 `路径::代码片段`，由 `tools/check_command_view_routing.py` 核对片段仍在该文件中。
 
@@ -110,15 +110,15 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `project.basemap.online` | 工程 | 文件菜单在线底图预设 | `不切换中央` | `原生态 / 外观设置` | 当前预览地图优先，否则加入工程图层树 | `src/ui/paleomainwindow_commands.cpp::applyOnlineBasemapPreset(` |
 | `project.home` | 工程 | 文件菜单 | `起始页` | `showStartup` | `showStartup()`：中央栈回到起始页 | `src/ui/paleomainwindow_commands.cpp::showStartup();` |
 | `app.quit` | 工程 | 文件菜单 | `不切换中央` | `原生态 / 外观设置` | 关闭主窗 | — |
-| `view.stage.data` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `ribbonBar()->raiseCategory(...)`，不调 `showPage`，中央不变 | `src/ui/paleomainwindow_commands.cpp::ribbonBar()->raiseCategory(categoryForPage(page));` |
-| `view.stage.correlation` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `ribbonBar()->raiseCategory(...)`，不调 `showPage`，中央不变 | `src/ui/paleomainwindow_commands.cpp::ribbonBar()->raiseCategory(categoryForPage(page));` |
-| `view.stage.predict` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `ribbonBar()->raiseCategory(...)`，不调 `showPage`，中央不变 | `src/ui/paleomainwindow_commands.cpp::ribbonBar()->raiseCategory(categoryForPage(page));` |
-| `view.stage.seismic` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `ribbonBar()->raiseCategory(...)`，不调 `showPage`，中央不变 | `src/ui/paleomainwindow_commands.cpp::ribbonBar()->raiseCategory(categoryForPage(page));` |
-| `view.stage.compose` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `ribbonBar()->raiseCategory(...)`，不调 `showPage`，中央不变 | `src/ui/paleomainwindow_commands.cpp::ribbonBar()->raiseCategory(categoryForPage(page));` |
+| `view.stage.data` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `bar->raiseCategory(categoryForPage(page))`，不调 `showPage`，中央不变；紧凑弹层态临时切 `setNormalMode()` 避免 Qt::Popup 抢键盘（#1507） | `src/ui/paleomainwindow_commands.cpp::bar->raiseCategory(categoryForPage(page));` |
+| `view.stage.correlation` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `bar->raiseCategory(categoryForPage(page))`，不调 `showPage`，中央不变；紧凑弹层态临时切 `setNormalMode()` 避免 Qt::Popup 抢键盘（#1507） | `src/ui/paleomainwindow_commands.cpp::bar->raiseCategory(categoryForPage(page));` |
+| `view.stage.predict` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `bar->raiseCategory(categoryForPage(page))`，不调 `showPage`，中央不变；紧凑弹层态临时切 `setNormalMode()` 避免 Qt::Popup 抢键盘（#1507） | `src/ui/paleomainwindow_commands.cpp::bar->raiseCategory(categoryForPage(page));` |
+| `view.stage.seismic` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `bar->raiseCategory(categoryForPage(page))`，不调 `showPage`，中央不变；紧凑弹层态临时切 `setNormalMode()` 避免 Qt::Popup 抢键盘（#1507） | `src/ui/paleomainwindow_commands.cpp::bar->raiseCategory(categoryForPage(page));` |
+| `view.stage.compose` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `bar->raiseCategory(categoryForPage(page))`，不调 `showPage`，中央不变；紧凑弹层态临时切 `setNormalMode()` 避免 Qt::Popup 抢键盘（#1507） | `src/ui/paleomainwindow_commands.cpp::bar->raiseCategory(categoryForPage(page));` |
 | `view.open.data` | 打开任务视图 | 数据管理 › 视图「打开数据视图」 | `数据页中央（当前文档优先）` | `showPage` | `showPage("data")`：标签条为空或当前是地层对比面 → 退回「QGIS 视图」面；否则中央保持当前文档 | `src/ui/paleomainwindow_ribbon.cpp::showPage(page);` |
-| `view.open.vdbDownload` | 打开任务视图 | 数据管理 › 数据导入「VDB 下载」（入口开关默认关着，按钮不露；Ctrl+K / 命令壳可达） | `对话框` | `对话框 / 向导` | 独立非模态下载对话框；首次显示才连平台；入口开关 `vdb/entryEnabled` 随连接设置保存后才露出功能区按钮；没有工程时资源表可看、下载按钮禁用 | `src/ui/paleomainwindow_vdb.cpp::bindCommand(QStringLiteral("view.open.vdbDownload"),` |
-| `view.open.vdbUpload` | 打开任务视图 | 数据管理 › 数据导入「VDB 上传」（入口开关默认关着，按钮不露；Ctrl+K / 命令壳可达） | `对话框` | `对话框 / 向导` | 独立非模态上传对话框；可与下载对话框并行打开，共享目录与传输记录状态 | `src/ui/paleomainwindow_vdb.cpp::bindCommand(QStringLiteral("view.open.vdbUpload"),` |
-| `view.open.vdbTransfers` | 打开任务视图 | Ctrl+K / 命令壳 / 下载与上传对话框顶部「传输记录」按钮 | `对话框` | `对话框 / 向导` | 独立非模态传输记录对话框；展示全部下载与上传历史记录 | `src/ui/paleomainwindow_vdb.cpp::bindCommand(QStringLiteral("view.open.vdbTransfers"),` |
+| `view.open.vdbDownload` | 打开任务视图 | 数据管理 › 数据导入「VDB 下载」（入口开关默认关着，按钮不露；Ctrl+K / 命令壳可达） | `对话框` | `对话框 / 向导` | 独立非模态下载对话框；首次显示才连平台；入口开关 `vdb/entryEnabled` 随连接设置保存后才露出功能区按钮；没有工程时资源表可看、下载按钮禁用 | `src/app/plugins/vdbhostwiring.cpp::QStringLiteral("view.open.vdbDownload"),` `src/app/plugins/vdbhostwiring.cpp::presentVdbDialog(safeDl);` |
+| `view.open.vdbUpload` | 打开任务视图 | 数据管理 › 数据导入「VDB 上传」（入口开关默认关着，按钮不露；Ctrl+K / 命令壳可达） | `对话框` | `对话框 / 向导` | 独立非模态上传对话框；可与下载对话框并行打开，共享目录与传输记录状态 | `src/app/plugins/vdbhostwiring.cpp::QStringLiteral("view.open.vdbUpload"),` `src/app/plugins/vdbhostwiring.cpp::presentVdbDialog(safeUl);` |
+| `view.open.vdbTransfers` | 打开任务视图 | Ctrl+K / 命令壳 / 下载与上传对话框顶部「传输记录」按钮 | `对话框` | `对话框 / 向导` | 独立非模态传输记录对话框；展示全部下载与上传历史记录 | `src/app/plugins/vdbhostwiring.cpp::QStringLiteral("view.open.vdbTransfers"),` `src/app/plugins/vdbhostwiring.cpp::presentVdbDialog(safeRec);` |
 | `view.open.correlation` | 打开任务视图 | 地层对比 › 视图「打开地层对比」 | `面:地层对比` | `showPage→showSurface` | `showPage("correlation")` → `showSurface("correlation")`；进入时收起停靠面板 | `src/ui/paleomainwindow_ribbon.cpp::showPage(page);` |
 | `view.open.wellPrediction` | 打开任务视图 | 单井相分析 › 分析任务「井预测」 | `面:QGIS视图` | `showPage→showSurface` | `showPage("predict")` → `showSurface("compose")`；退出专注并显示右栏（预测任务页） | `src/ui/paleomainwindow_ribbon.cpp::showPage(page);` `src/ui/paleomainwindow_ribbon.cpp::m_rightDock->show();` |
 | `view.open.singleFactor` | 打开任务视图 | 单井相分析 › 分析任务「编制单因素图」 | `面:QGIS视图` | `showPage→showSurface` | `showPage("constraint")` → `showSurface("compose")`；退出专注并显示右栏（单因素任务页） | `src/ui/paleomainwindow_ribbon.cpp::showPage(page);` |
@@ -144,7 +144,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `view.sectionWorkbench` | 窗格 / 面板 | 数据管理 / 单井相分析 / 古地理编图 › 井震剖面「连井 / 时深对齐」；单因素「更多」 | `对话框` | `对话框 / 向导` | `bindNative` → `sectionWorkbenchAction` → `SectionSetupDialog::show()` | `src/ui/ribbonpanels.cpp::QStringLiteral("view.sectionWorkbench")` `src/ui/paleomainwindow_sections.cpp::return [setup,prepare]{setup->show();` |
 | `view.seismic3d` | 窗格 / 面板 | 数据管理 › 地震视口「三维视口」；地震相分析 › 地震浏览与对照「三维地震」 | `文档:三维地震` | `openDock` | `WorkspaceDockDocuments::open(this, m_seismic3dDock)`：同上契约；**浮动时禁止提升**（`workspaceAllowFloatingPromotion=false`） | `src/ui/ribbonpanels.cpp::WorkspaceDockDocuments::open(this, m_seismic3dDock);` `src/ui/paleomainwindow_docks.cpp::setProperty("workspaceAllowFloatingPromotion", false)` |
 | `view.seismic2d` | 窗格 / 面板 | 数据管理 › 地震视口「地震剖面」；地震相分析 › 地震浏览与对照「地震剖面」 | `文档:地震剖面` | `openDock` | `WorkspaceDockDocuments::open(this, m_seismicSectionDock)`：同上契约 | `src/ui/ribbonpanels.cpp::WorkspaceDockDocuments::open(this, m_seismicSectionDock);` |
-| `view.seismicSectionObjects` | 窗格 / 面板 | 地震相分析 › 地震浏览与对照「剖面对象」；Ctrl+K / 命令壳 | `右栏` | `停靠面板显隐` | 显示右区地震剖面对象 dock（与右栏 tabify），管理剖面元数据、地层属性、平面测线与双向点位联动 | `src/app/seismicsectionobjectwiring.cpp::dispatcher->bind(QStringLiteral("view.seismicSectionObjects"),` |
+| `view.seismicSectionObjects` | 窗格 / 面板 | 地震相分析 › 地震浏览与对照「剖面对象」；Ctrl+K / 命令壳 | `右栏` | `停靠面板显隐` | 显示右区地震剖面对象 dock（与右栏 tabify），管理剖面元数据、地层属性、平面测线与双向点位联动 | `src/app/plugins/seismicfeatureplugin_wiring.cpp::QStringLiteral("view.seismicSectionObjects"),` `src/app/plugins/seismicfeatureplugin_wiring.cpp::safeDock->show();` |
 | `view.errorHistory` | 窗格 / 面板 | 布局右键菜单 | `底栏` | `停靠面板显隐` | `showErrorHistory()` 显示底部错误历史 dock | `src/ui/paleomainwindow_commands.cpp::showErrorHistory();` |
 | `view.theme.dark` | 窗格 / 面板 | 布局右键菜单 | `不切换中央` | `原生态 / 外观设置` | 切主题 | — |
 | `view.density.compact` | 窗格 / 面板 | 布局右键菜单 | `不切换中央` | `原生态 / 外观设置` | 切密度 | — |
@@ -154,6 +154,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `map.zoomOut` | 地图导航 | 各页签 › 地图（单因素在「更多」）「缩小」 | `不切换中央` | `原生动作` | 作用于 QGIS 主画布；若中央正显示停靠/预览文档，不会切回「QGIS 视图」面 | — |
 | `map.zoomFull` | 地图导航 | 各页签 › 地图（单因素在「更多」）「全图」 | `不切换中央` | `原生动作` | 作用于 QGIS 主画布；若中央正显示停靠/预览文档，不会切回「QGIS 视图」面 | — |
 | `map.identify` | 地图导航 | 各页签 › 地图（单因素在「更多」）「识别」 | `不切换中央` | `原生动作` | 作用于 QGIS 主画布；若中央正显示停靠/预览文档，不会切回「QGIS 视图」面 | — |
+| `map.drawSeismicSection` | 地图导航 | 地震相分析 › 地震浏览与对照「绘制剖面」（`ribbonPanel.predict.compare`）；Ctrl+K / 命令壳 | `面:QGIS视图` | `showPage→showSurface` | `shell.showPage("constraint")` → `showSurface("compose")` 切回地图面，再调 `startSectionLineDraw` 开始绘制剖面线 | `src/app/plugins/seismicfeatureplugin_datalist_draw.cpp::shell.showPage(QStringLiteral("constraint"));` `src/app/plugins/seismicfeatureplugin_datalist_draw.cpp::safeOverlay->startSectionLineDraw(snapWells, srcCrs);` |
 | `data.import.paleomap` | 资料导入 | 数据管理 › 数据导入（离线底图另在文件菜单） | `不切换中央` | `镜像页面按钮` | 镜像数据页导入按钮 → 导入对话框；导入成功后 `assetImported` → `openAsset` 可开 `preview:<资产>` 预览文档（间接） | — |
 | `data.import.offlineBasemap` | 资料导入 | 数据管理 › 数据导入（离线底图另在文件菜单） | `不切换中央` | `镜像页面按钮` | 镜像数据页导入按钮 → 导入对话框；导入成功后 `assetImported` → `openAsset` 可开 `preview:<资产>` 预览文档（间接） | — |
 | `data.import.paleomapFolder` | 资料导入 | 数据管理 › 数据导入（离线底图另在文件菜单） | `不切换中央` | `镜像页面按钮` | 镜像数据页导入按钮 → 导入对话框；导入成功后 `assetImported` → `openAsset` 可开 `preview:<资产>` 预览文档（间接） | — |
@@ -257,7 +258,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | 打开任务视图 `view.open.*` | 7 | 面「地层对比」1；面「QGIS 视图」4（predict / constraint / seismicFacies / validate）；数据页中央（当前文档优先）1；停靠文档 1（VDB 数据交换） |
 | 地层对比流程 / 编辑 / 视图与工具 `stratigraphy.*` | 13 | 全部面「地层对比」（先 `showPage("correlation")`） |
 | 窗格 / 面板 `view.*`（params / attributeTable / releases / wellSection / sectionWorkbench / seismic3d / seismic2d / errorHistory / theme / density / more） | 11 | 停靠文档 3（连井剖面、地震剖面、三维地震）；底栏 3（属性表、发布记录、错误历史）；右栏 1（参数）；对话框 1（井震剖面设置）；不切换中央 3（深色模式、紧凑密度、更多菜单） |
-| 地图导航 `map.*` | 5 | 不切换中央 |
+| 地图导航 `map.*` | 6 | 不切换中央 5；面「QGIS 视图」1（`map.drawSeismicSection` 先 `showPage("constraint")` 再画剖面） |
 | 资料导入 / 列表 / 预览 `data.*` | 13 | 预览文档 2（资料图谱、最大化预览）；其余不切换中央（导入成功后可间接开预览文档） |
 | 预测 / 单因素 | 10 | 不切换中央（镜像右栏任务页按钮） |
 | 编图 / 图件输出 | 11 | `compose.editBasis` → 面「QGIS 视图」；设计器独立窗口；地图册右栏；参考证据底栏；其余不切换中央 |
@@ -272,7 +273,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | 1 | **功能区页签 ≠ 中央文档** | `view.stage.*`（Ctrl+1..5）只 `raiseCategory`；Ctrl+Tab 才循环中央标签。快捷键注释已写明二者不是同一对象 | 保持；命令面板里 `view.stage.*` 标题已是「切到…页签」 |
 | 2 | **打开任务视图会把中央切回「QGIS 视图」面** | `view.open.wellPrediction` / `singleFactor` / `seismicFacies` / `validate` 调 `showPage(predict/constraint/validate)` → `showSurface("compose")`。若用户中央正看着连井 / 地震文档，会被切回地图面 | 与设计稿「执行明确的显示动作才切换中央文档」一致（这些是明确显示动作）；若产品希望保留当前文档，另立项 |
 | 3 | **停靠文档空条契约** | `view.wellSection` / `view.seismic2d` / `view.seismic3d` 在标签条为空时只显示 dock，不进中央（P1 选项，近程不做） | 保持契约 |
-| 4 | **地图 / 编辑命令不回地图面** | `map.*`、`edit.*` 作用于 QGIS 主画布；中央若是停靠 / 预览文档，工具激活但画面不可见 | 后续可评估是否在激活地图工具时切回「QGIS 视图」面；本 PR 不改 |
+| 4 | **地图 / 编辑命令一般不回地图面** | `map.pan/zoomIn/zoomOut/zoomFull/identify` 与 `edit.*` 作用于 QGIS 主画布（例外：`map.drawSeismicSection` 显式 `showPage("constraint")` 切回地图面）；中央若是停靠 / 预览文档，工具激活但画面不可见 | 后续可评估是否在激活地图工具时切回「QGIS 视图」面；本 PR 不改 |
 | 5 | **镜像命令不切中央** | 预测 / 单因素 / 编图链镜像右栏任务页按钮；从 Ctrl+K 触发时也不保证右栏可见 | 仅记录 |
 | 6 | **预览最大化跳到最后一个预览** | `data.preview.maximize` 先 `activateLastPreview()`（U0/E11 跟进项 1） | 沿用 U0 建议，另议 |
 | 7 | **Agent 显示适配器不在本登记** | Agent 通过显示适配器观察 / 应用已打开的停靠文档（`WorkspaceDockDocuments::stateFor`），不以 CommandSpec 命令开中央文档 | 未覆盖项，见第七节 |

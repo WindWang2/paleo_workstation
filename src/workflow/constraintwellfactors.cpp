@@ -114,10 +114,9 @@ Source sourceFor(ConstraintWorkflow *wf, const QString &horizon, const QVariantM
     QString sourceUri;
     QVector<paleo::qgis::RawWellPointFeature> rawRows;
     bool notPoint = false;
-    if (!paleo::qgis::readWellPointLayer(layers, pointsId, &out.crsWkt, &out.crsAuthId,
-                                          &sourceUri, &rawRows, &notPoint, error)) {
-      if (notPoint && error)
-        *error = ConstraintWorkflow::tr("井点图层 %1 不是点几何图层").arg(pointsId);
+    if (const auto r = paleo::qgis::readWellPointLayer(layers, pointsId, &out.crsWkt, &out.crsAuthId,
+                                                       &sourceUri, &rawRows, &notPoint); !r) {
+      if (error) *error = notPoint ? ConstraintWorkflow::tr("井点图层 %1 不是点几何图层").arg(pointsId) : r.message();
       return out;
     }
     out.paths << sourceUri.section(QLatin1Char('|'), 0, 0);
@@ -640,8 +639,8 @@ bool computeExtraction(const Source &source, const QVariantMap &params, FactorEx
   }
   if (sampleRows.isEmpty())
     return failure(result.message);
-  if (!paleo::qgis::writeWellFactorSamplesGpkg(result.path, source.crsWkt, sampleRows, error))
-    return false;
+  const auto sampleWrite = paleo::qgis::writeWellFactorSamplesGpkg(result.path, source.crsWkt, sampleRows);
+  if (!sampleWrite) { if (error) *error = sampleWrite.message(); return false; }
   result.sourcePaths = source.paths;
   result.fingerprint = DerivedFileFingerprint::read(result.path, cancelled, error);
   return !result.fingerprint.sha256.isEmpty();
@@ -1063,7 +1062,7 @@ bool ConstraintWorkflow::extractWellFactors(const QString &horizon, const QStrin
 }
 
 void ConstraintWorkflow::watchWellFactorAttributes() {
-  QObject *layer = paleo::qgis::openWellAttributeLayer(catalog(), projectDir(), layerService(), true, false);
+  QObject *const layer = paleo::qgis::openWellAttributeLayer(catalog(), projectDir(), layerService(), true, false).valueOr(nullptr);
   if (!layer || layer == m_wellFactorAttributeLayer) return;
   if (m_wellFactorAttributeLayer) disconnect(m_wellFactorAttributeLayer, nullptr, this, nullptr);
   m_wellFactorAttributeLayer = layer;

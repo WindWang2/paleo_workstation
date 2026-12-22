@@ -60,6 +60,8 @@
 
 using namespace paleo::constraint_detail;
 
+static bool toLegacyBool(const paleo::VoidResult &r, QString *out) { if (!r && out) *out = r.message(); return static_cast<bool>(r); }
+
 // ---- m2(B) 单因素图页：generateFactor / generateContours ---------------------
 bool ConstraintWorkflow::generateFactor( const QString &horizon, const QString &factorId,
                                          const QVariantMap &inputParams, QString *error )
@@ -120,7 +122,7 @@ bool ConstraintWorkflow::generateFactor( const QString &horizon, const QString &
     const double cell =
         params.value("cellSize", def.defaultParams.value("cellSize", 1.0)).toDouble();
     bool overBudget = false;
-    if (!paleo::qgis::checkLayerGridBudget(layers, pointsId, cell, &overBudget, error))
+    if (!toLegacyBool(paleo::qgis::checkLayerGridBudget(layers, pointsId, cell, &overBudget), error))
       return false;
     if (overBudget) {
       paleo::workflow_detail::setError(
@@ -227,7 +229,7 @@ bool ConstraintWorkflow::generateFactor( const QString &horizon, const QString &
   }
   QVariantMap runParams = effective;
   QString pointsPath;
-  if ( !paleo::qgis::insertLayerParam( layers, pointsId, QStringLiteral( "INPUT" ), &runParams, &pointsPath, error ) )
+  if ( !toLegacyBool(paleo::qgis::insertLayerParam( layers, pointsId, QStringLiteral( "INPUT" ), &runParams, &pointsPath ), error ) )
     return false;
   QStringList parentPaths{ pointsPath };
   runParams.insert( QStringLiteral( "FIELD" ), field );
@@ -255,14 +257,14 @@ bool ConstraintWorkflow::generateFactor( const QString &horizon, const QString &
     const auto frozenPath = constraintSnapshotPath( factorConstraintHorizonKey( horizon, params ) );
     if ( !frozenPath.isEmpty() )
     {
-      if ( !paleo::qgis::insertFrozenVectorLayerParam(
+      if ( !toLegacyBool(paleo::qgis::insertFrozenVectorLayerParam(
                frozenPath + QStringLiteral( "|layername=features" ), QStringLiteral( "constraints" ),
-               QStringLiteral( "CONSTRAINTS" ), &runParams, &frozenConstraintsOwner, error ) )
+               QStringLiteral( "CONSTRAINTS" ), &runParams, &frozenConstraintsOwner), error ) )
         return false;
       parentPaths.append( frozenPath );
     }
-    else if ( !paleo::qgis::insertLayerParam(
-                  layers, constraintLayerId, QStringLiteral( "CONSTRAINTS" ), &runParams, &constraintPath, &constraintErr ) )
+    else if ( !toLegacyBool(paleo::qgis::insertLayerParam(
+                  layers, constraintLayerId, QStringLiteral( "CONSTRAINTS" ), &runParams, &constraintPath ), &constraintErr ) )
     {
       paleo::workflow_detail::setError( error, constraintErr.isEmpty()
                            ? tr( "无法加载约束图层 %1" ).arg( constraintLayerId )
@@ -378,13 +380,13 @@ bool ConstraintWorkflow::generateIsopachFactor( const QString &horizon, const QS
   QVariantMap runParams;
   QString topPath, basePath;
   bool notRaster = false;
-  if ( !paleo::qgis::insertRasterLayerParam( layers, topId, QStringLiteral( "INPUT_TOP" ), &runParams, &notRaster, &topPath, error ) )
+  if ( !toLegacyBool(paleo::qgis::insertRasterLayerParam( layers, topId, QStringLiteral( "INPUT_TOP" ), &runParams, &notRaster, &topPath ), error ) )
   {
     if ( notRaster )
       paleo::workflow_detail::setError( error, tr( "顶/底输入必须是栅格图层：%1 / %2" ).arg( topId, baseId ) );
     return false;
   }
-  if ( !paleo::qgis::insertRasterLayerParam( layers, baseId, QStringLiteral( "INPUT_BASE" ), &runParams, &notRaster, &basePath, error ) )
+  if ( !toLegacyBool(paleo::qgis::insertRasterLayerParam( layers, baseId, QStringLiteral( "INPUT_BASE" ), &runParams, &notRaster, &basePath ), error ) )
   {
     if ( notRaster )
       paleo::workflow_detail::setError( error, tr( "顶/底输入必须是栅格图层：%1 / %2" ).arg( topId, baseId ) );
@@ -507,8 +509,7 @@ bool ConstraintWorkflow::generateDistanceFactor( const QString &horizon, const Q
   }
   QVariantMap runParams;
   QString pointsPath;
-  if ( !paleo::qgis::insertLayerParam( layers, pointsId, QStringLiteral( "INPUT" ), &runParams, &pointsPath, error ) )
-    return false;
+  if ( !toLegacyBool(paleo::qgis::insertLayerParam( layers, pointsId, QStringLiteral( "INPUT" ), &runParams, &pointsPath ), error ) ) return false;
 
   QString regErr;
   DerivedAssetRegistrar registrar = paleo::workflow_detail::derivedRegistrarOf( this, &regErr );
@@ -547,8 +548,8 @@ bool ConstraintWorkflow::generateDistanceFactor( const QString &horizon, const Q
   {
     QString constraintErr;
     QString constraintPath;
-    if ( !paleo::qgis::insertLayerParam(
-             layers, constraintLayerId, QStringLiteral( "CONSTRAINTS" ), &runParams, &constraintPath, &constraintErr ) )
+    if ( !toLegacyBool(paleo::qgis::insertLayerParam(
+             layers, constraintLayerId, QStringLiteral( "CONSTRAINTS" ), &runParams, &constraintPath ), &constraintErr ) )
     {
       paleo::workflow_detail::setError( error, constraintErr.isEmpty()
                            ? tr( "无法加载约束图层 %1" ).arg( constraintLayerId )
@@ -677,13 +678,13 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
 
   QVariantMap runParams;
   QString pointsPath, boundaryPath, boundaryLabel, boundaryCrsWkt, interpPath;
-  if ( !paleo::qgis::insertLayerParam( layers, pointsId, QStringLiteral( "WELLS" ), &runParams, &pointsPath, error ) )
+  if ( !toLegacyBool(paleo::qgis::insertLayerParam( layers, pointsId, QStringLiteral( "WELLS" ), &runParams, &pointsPath ), error ) )
     return false;
-  const auto bCheck = paleo::qgis::insertBoundaryLayerParam(
+  const auto bRes = paleo::qgis::insertBoundaryLayerParam(
       layers, boundaryId, QStringLiteral( "BOUNDARY" ), &runParams,
-      &boundaryLabel, &boundaryPath, &boundaryCrsWkt, error );
-  if ( bCheck == paleo::qgis::BoundaryLayerCheck::LoadFailed )
-    return false;
+      &boundaryLabel, &boundaryPath, &boundaryCrsWkt );
+  if ( !bRes ) { paleo::workflow_detail::setError( error, bRes.message() ); return false; }
+  const auto bCheck = bRes.value();
   if ( bCheck == paleo::qgis::BoundaryLayerCheck::IsPoint )
   {
     paleo::workflow_detail::setError(
@@ -701,8 +702,8 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
   }
   const QString interpId = params.value( QStringLiteral( "interpolationAreaLayerId" ) ).toString();
   const bool hasInterp = !interpId.isEmpty();
-  if ( hasInterp && !paleo::qgis::insertLayerParam(
-                        layers, interpId, QStringLiteral( "INTERPOLATION_AREA" ), &runParams, &interpPath, error ) )
+  if ( hasInterp && !toLegacyBool(paleo::qgis::insertLayerParam(
+                        layers, interpId, QStringLiteral( "INTERPOLATION_AREA" ), &runParams, &interpPath ), error ) )
     return false;
 
   QVector<LayerDeclaration> declared;
@@ -729,16 +730,16 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
     const QString frozenPath = constraintSnapshotPath( factorConstraintHorizonKey( horizon, params ) );
     if ( !frozenPath.isEmpty() )
     {
-      if ( !paleo::qgis::insertFrozenVectorLayerParam(
+      if ( !toLegacyBool(paleo::qgis::insertFrozenVectorLayerParam(
                frozenPath + QStringLiteral( "|layername=features" ),
                QStringLiteral( "constraints" ), QStringLiteral( "CONSTRAINTS" ),
-               &runParams, &frozenConstraintsOwner, error ) )
+               &runParams, &frozenConstraintsOwner), error ) )
         return false;
       parentPaths << frozenPath;
     }
-    else if ( !paleo::qgis::insertLayerParam(
+    else if ( !toLegacyBool(paleo::qgis::insertLayerParam(
                   layers, constraintLayerId, QStringLiteral( "CONSTRAINTS" ),
-                  &runParams, &constraintPath, &constraintErr ) )
+                  &runParams, &constraintPath ), &constraintErr ) )
     {
       paleo::workflow_detail::setError( error, constraintErr.isEmpty()
                            ? tr( "无法加载约束图层 %1" ).arg( constraintLayerId )
@@ -981,7 +982,7 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
             if (!samplesReady)
               samplesErr = results.value(QStringLiteral("_structural_samples_error")).toString();
           } else {
-            samplesReady = paleo::qgis::writeStructuralSamplesGpkg(samplesPath, wells, boundaryCrsWkt, &samplesErr);
+            samplesReady = toLegacyBool(paleo::qgis::writeStructuralSamplesGpkg(samplesPath, wells, boundaryCrsWkt), &samplesErr);
           }
           // #1018：sidecar 写失败进入结果错误，不能只警告后继续宣称因素成功。
           if (!samplesReady) {
@@ -1274,7 +1275,7 @@ bool ConstraintWorkflow::runFactorAlgorithm(
   std::vector<paleo::qgis::FactorLayerSourceSnapshot> sources;
   QVariantMap options;
   QString rejectedKey;
-  if (!paleo::qgis::snapshotFactorAlgorithmParams(params, &sources, &options, &rejectedKey, error)) {
+  if (!toLegacyBool(paleo::qgis::snapshotFactorAlgorithmParams(params, &sources, &options, &rejectedKey), error)) {
     if (!rejectedKey.isEmpty())
       paleo::workflow_detail::setError(
           error, tr("参数 %1 含多图层输入，异步单因素路径不支持").arg(rejectedKey));
@@ -1349,8 +1350,7 @@ bool ConstraintWorkflow::runFactorAlgorithm(
           if (!cancel() && !wells.isEmpty()) {
             QString sampleError;
             const QString samplesPath = stem + ".samples.gpkg";
-            if (!paleo::qgis::writeStructuralSamplesGpkg(
-                    samplesPath, wells, boundaryCrsWkt, &sampleError)) {
+            if (!toLegacyBool(paleo::qgis::writeStructuralSamplesGpkg(samplesPath, wells, boundaryCrsWkt), &sampleError)) {
               QFile::remove(samplesPath);
               results->insert("_structural_samples_ok", false);
               results->insert("_structural_samples_error", sampleError);

@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #pragma once
 
+#include "../domain/result.h"
 #include <QDomDocument>
 #include <QHash>
 #include <QString>
@@ -93,8 +94,8 @@ struct LayoutSnapshot {
   QStringList requiredLayerIds;
 };
 bool captureLayout(QgsPrintLayout *layout, LayoutSnapshot &out, QString *error = nullptr);
-bool captureLayout(QgsLayout *layout, LayoutSnapshot &out, QString *error = nullptr);
-bool captureLayoutObj(QObject *layout, LayoutSnapshot &out, QString *error = nullptr);
+paleo::VoidResult captureLayout(QgsLayout *layout, LayoutSnapshot &out);
+paleo::VoidResult captureLayoutObj(QObject *layout, LayoutSnapshot &out);
 // 在已重建的私有工程上按 XML 还原版面（readXml 失败 → nullptr + *error）。
 // 版面所有权装进 LayoutHandle：功能层只见句柄，QgsPrintLayout 的析构留在
 // 封装层（同 ProjectHandle 口径，否则不完整类型销毁即 C2338）。
@@ -113,12 +114,10 @@ bool validateLayoutLayers(QgsPrintLayout *layout, const QStringList &requiredLay
                           QString *error = nullptr);
 // 版面模板落盘/套用（QgsReadWriteContext 由封装层管）。
 bool saveLayoutTemplate(QgsPrintLayout *layout, const QString &path, QString *error = nullptr);
-bool saveLayoutTemplate(QgsLayout *layout, const QString &path, QString *error = nullptr);
-bool saveLayoutTemplateObj(QObject *layout, const QString &path, QString *error = nullptr);
-bool loadLayoutTemplate(QgsLayout *layout, const QDomDocument &doc, bool clearExisting = true,
-                        QString *error = nullptr);
-bool loadLayoutTemplateObj(QObject *layout, const QDomDocument &doc, bool clearExisting = true,
-                           QString *error = nullptr);
+paleo::VoidResult saveLayoutTemplate(QgsLayout *layout, const QString &path);
+paleo::VoidResult saveLayoutTemplateObj(QObject *layout, const QString &path);
+paleo::VoidResult loadLayoutTemplate(QgsLayout *layout, const QDomDocument &doc, bool clearExisting = true);
+paleo::VoidResult loadLayoutTemplateObj(QObject *layout, const QDomDocument &doc, bool clearExisting = true);
 // QGIS 运行库版本串（metadata.json 的 qgis_version 字段来源；功能层不再
 // 直接 include <qgis.h> 取 Qgis::version()）。
 QString qgisVersion();
@@ -183,9 +182,9 @@ ExportOutcome exportLayoutObj( QObject *layout, const QString &outPath, Format f
 QgsPrintLayout *buildHorizonMapLayout( QgisLayerService *layers, QgisProjectService *projectSvc,
                                        const QString &horizon, QString *error = nullptr,
                                        QStringList *warnings = nullptr );
-QObject *buildHorizonMapLayoutObj( QgisLayerService *layers, QgisProjectService *projectSvc,
-                                   const QString &horizon, QString *error = nullptr,
-                                   QStringList *warnings = nullptr );
+paleo::Result<QObject*> buildHorizonMapLayoutObj( QgisLayerService *layers, QgisProjectService *projectSvc,
+                                                   const QString &horizon,
+                                                   QStringList *warnings = nullptr );
 
 // ---- 版面预览小部件（#531 薄壳的工厂面）----
 // PaleoLayoutPreview（layoutpreview.h）是 QgsLayoutView 的 QWidget 薄壳，其

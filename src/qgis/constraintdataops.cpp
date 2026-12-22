@@ -209,29 +209,43 @@ ConstraintVectorProbeResult probeConstraintVectorFile(const QString &path,
   return probe;
 }
 
-bool copyConstraintVectorToGpkg(const QString &sourcePath,
-                                const QString &destPath,
-                                QString *error) {
+paleo::VoidResult copyConstraintVectorToGpkg(const QString &sourcePath,
+                                             const QString &destPath) {
+  QString errorText;
+  QString *const error = &errorText;
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("copyConstraintVectorToGpkg")}};
   QgsVectorLayer source(sourcePath, QStringLiteral("constraints"), QStringLiteral("ogr"));
   if (!source.isValid()) {
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("constraint_invalid_argument"),
+                                    QStringLiteral("invalid constraint source vector"), ctx);
   }
   QgsVectorFileWriter::SaveVectorOptions options;
   options.driverName = QStringLiteral("GPKG");
   options.layerName = QStringLiteral("features");
-  return QgsVectorFileWriter::writeAsVectorFormatV3(
-             &source, destPath, QgsCoordinateTransformContext(), options, error) ==
-         QgsVectorFileWriter::NoError;
+  const auto wr = QgsVectorFileWriter::writeAsVectorFormatV3(
+      &source, destPath, QgsCoordinateTransformContext(), options, error);
+  if (wr == QgsVectorFileWriter::NoError) return paleo::VoidResult::ok(paleo::Unit{});
+  return paleo::VoidResult::error(
+      QStringLiteral("constraint_io_failed"),
+      errorText.isEmpty() ? QStringLiteral("failed to write constraint GeoPackage") : errorText, ctx);
 }
 
-bool snapshotConstraintVectorFile(const QString &sourcePath,
-                                  const QString &destPath,
-                                  QString *error) {
+paleo::VoidResult snapshotConstraintVectorFile(const QString &sourcePath,
+                                               const QString &destPath) {
+  QString errorText;
+  QString *const error = &errorText;
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("snapshotConstraintVectorFile")}};
   QgsVectorLayer source(sourcePath, QStringLiteral("constraints"), QStringLiteral("ogr"));
   if (!source.isValid()) {
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("constraint_invalid_argument"),
+                                    QStringLiteral("invalid constraint source vector"), ctx);
   }
-  return MappingArtifactWriter::vectorSnapshot(&source, destPath, error);
+  if (MappingArtifactWriter::vectorSnapshot(&source, destPath, error)) {
+    return paleo::VoidResult::ok(paleo::Unit{});
+  }
+  return paleo::VoidResult::error(
+      QStringLiteral("constraint_io_failed"),
+      errorText.isEmpty() ? QStringLiteral("failed to snapshot constraint vector") : errorText, ctx);
 }
 
 ConstraintVectorReadStatus readConstraintVectorFeatures(
@@ -294,22 +308,28 @@ ConstraintVectorReadStatus readConstraintVectorFeatures(
   return status;
 }
 
-bool readWellPointLayer(QgisLayerService *layers,
-                        const QString &pointsId,
-                        QString *crsWktOut,
-                        QString *crsAuthIdOut,
-                        QString *sourceOut,
-                        QVector<RawWellPointFeature> *rowsOut,
-                        bool *notPointOut,
-                        QString *error) {
+paleo::VoidResult readWellPointLayer(QgisLayerService *layers,
+                                     const QString &pointsId,
+                                     QString *crsWktOut,
+                                     QString *crsAuthIdOut,
+                                     QString *sourceOut,
+                                     QVector<RawWellPointFeature> *rowsOut,
+                                     bool *notPointOut) {
+  QString errorText;
+  QString *const error = &errorText;
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("readWellPointLayer")},
+                        {QStringLiteral("layerId"), pointsId}};
   if (notPointOut) *notPointOut = false;
   auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(pointsId, error)) : nullptr;
   if (!layer) {
-    return false;
+    return paleo::VoidResult::error(
+        QStringLiteral("mapping_layer_unavailable"),
+        errorText.isEmpty() ? QStringLiteral("failed to instantiate well point layer") : errorText, ctx);
   }
   if (layer->geometryType() != Qgis::GeometryType::Point) {
     if (notPointOut) *notPointOut = true;
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("constraint_invalid_argument"),
+                                    QStringLiteral("well layer is not a point layer"), ctx);
   }
   const QgsCoordinateReferenceSystem crs = layer->crs();
   if (crsWktOut) *crsWktOut = crs.toWkt();
@@ -333,17 +353,18 @@ bool readWellPointLayer(QgisLayerService *layers,
       rowsOut->append(std::move(row));
     }
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 QString crsAuthIdFromWkt(const QString &wkt) {
   return wkt.isEmpty() ? QString() : QgsCoordinateReferenceSystem::fromWkt(wkt).authid();
 }
 
-bool writeWellFactorSamplesGpkg(const QString &path,
-                                const QString &crsWkt,
-                                const QVector<WellFactorSampleRow> &rows,
-                                QString *error) {
+paleo::VoidResult writeWellFactorSamplesGpkg(const QString &path,
+                                             const QString &crsWkt,
+                                             const QVector<WellFactorSampleRow> &rows) {
+  QString errorText;
+  QString *const error = &errorText;
   QgsVectorLayer samples(QStringLiteral("Point"),
                          QStringLiteral("well_factors"),
                          QStringLiteral("memory"));
@@ -373,9 +394,13 @@ bool writeWellFactorSamplesGpkg(const QString &path,
   QgsVectorFileWriter::SaveVectorOptions options;
   options.driverName = QStringLiteral("GPKG");
   options.layerName = QStringLiteral("samples");
-  return QgsVectorFileWriter::writeAsVectorFormatV3(
-             &samples, path, QgsCoordinateTransformContext(), options, error) ==
-         QgsVectorFileWriter::NoError;
+  const auto wr = QgsVectorFileWriter::writeAsVectorFormatV3(
+      &samples, path, QgsCoordinateTransformContext(), options, error);
+  if (wr == QgsVectorFileWriter::NoError) return paleo::VoidResult::ok(paleo::Unit{});
+  return paleo::VoidResult::error(
+      QStringLiteral("constraint_io_failed"),
+      errorText.isEmpty() ? QStringLiteral("failed to write well factor samples GeoPackage") : errorText,
+      QVariantMap{{QStringLiteral("operation"), QStringLiteral("writeWellFactorSamplesGpkg")}});
 }
 
 bool isVectorLayerModified(const QObject *layerObj) {

@@ -228,6 +228,10 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void openColumnConfig();             // D7.2
     void openGroupConfig();              // D7.6 分组维度
 
+    // #989：外部菜单回调请求本面板发出 openAssetWithViewRequested 时走此方法，
+    // 由所有者自身 emit，外部不直接 emit panel-> 信号。
+    void notifyOpenAssetWithViewRequested(const QString &assetId, const QString &viewTypeId);
+
   signals:
     void assetAssociationChanged(const QString &assetId);
     void graphRequested(const QString &assetId);

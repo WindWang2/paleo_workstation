@@ -163,8 +163,11 @@ bool CompositionWorkflow::fuseFactors( const QString &horizon, const QStringList
     }
     QVariant handle;
     QString sourcePath;
-    if ( !paleo::qgis::resolveCompositionLayerInput( layers, layerId, &handle, &sourcePath, error ) )
+    if ( const auto r = paleo::qgis::resolveCompositionLayerInput( layers, layerId, &handle, &sourcePath ); !r )
+    {
+      paleo::workflow_detail::setError( error, r.message() );
       return false;
+    }
     inputs.append( handle );
     parentPaths.append( sourcePath );
   }
@@ -272,11 +275,11 @@ bool CompositionWorkflow::prepareFaciesPolygons( const QString &horizon, const Q
     return fail( tr( "cannot derive facies polygons without a horizon" ) );
 
   QString rasterUri, rasterCrsWkt, rasterProvider, rasterPath;
-  if ( !paleo::qgis::snapshotCompositionLayerSource(
-           layers, rasterLayerId, &rasterUri, &rasterCrsWkt, &rasterProvider, &rasterPath, error ) )
+  if ( const auto r = paleo::qgis::snapshotCompositionLayerSource(
+           layers, rasterLayerId, &rasterUri, &rasterCrsWkt, &rasterProvider, &rasterPath ); !r )
   {
-    return fail( ( error && !error->isEmpty() )
-                     ? *error
+    return fail( !r.message().isEmpty()
+                     ? r.message()
                      : tr( "failed to instantiate raster '%1'" ).arg( rasterLayerId ) );
   }
 
@@ -329,11 +332,11 @@ bool CompositionWorkflow::prepareFaciesPolygons( const QString &horizon, const Q
   if ( !constraintId.isEmpty() )
   {
     QString cUri, cCrs, cProvider, cPath;
-    if ( !paleo::qgis::snapshotCompositionLayerSource(
-             layers, constraintId, &cUri, &cCrs, &cProvider, &cPath, error ) )
+    if ( const auto r = paleo::qgis::snapshotCompositionLayerSource(
+             layers, constraintId, &cUri, &cCrs, &cProvider, &cPath ); !r )
     {
-      return fail( ( error && !error->isEmpty() )
-                       ? *error
+      return fail( !r.message().isEmpty()
+                       ? r.message()
                        : tr( "failed to instantiate constraints '%1'" ).arg( constraintId ) );
     }
     job->constraintUri = cUri;
@@ -347,9 +350,11 @@ bool CompositionWorkflow::computeFaciesPolygons( FaciesPolygonJob &job, QgisProc
                                                 const std::function<bool()> &cancelled,
                                                 const std::function<void( double )> &progress )
 {
-  return paleo::qgis::runFaciesPolygonizeWithOwnedLayers(
+  const auto r = paleo::qgis::runFaciesPolygonizeWithOwnedLayers(
       proc, job.rasterLayerId, job.rasterUri, job.rasterCrsWkt, job.constraintUri,
-      job.constraintProvider, job.algParams, cancelled, progress, &job.outputPath, &job.error );
+      job.constraintProvider, job.algParams, cancelled, progress, &job.outputPath );
+  if ( !r ) job.error = r.message();
+  return static_cast<bool>( r );
 }
 
 bool CompositionWorkflow::commitFaciesPolygons( FaciesPolygonJob &job, QString *error )
@@ -640,7 +645,10 @@ bool CompositionWorkflow::saveFaciesAttributes( const QString &layerId, const QV
     }
     return true;
   };
-  return paleo::qgis::saveFaciesAttributesOnLayer( layers, layerId, attrs, prepareFn, validateFn, error );
+  if ( const auto r = paleo::qgis::saveFaciesAttributesOnLayer(
+           layers, layerId, attrs, prepareFn, validateFn ); !r )
+    return fail( r.message() );
+  return true;
 }
 
 // ---- 方向 39：相界边界核查（faciesqa 只接不重写）---------------------------
@@ -662,8 +670,11 @@ QVariantList CompositionWorkflow::runFaciesBoundaryQa( const QString &layerId, Q
     return fail( tr( "composition workflow is not bound to services" ) );
   std::vector<FaciesMapUnit> units;
   QHash<QString, std::size_t> unitIndex;
-  if ( !paleo::qgis::extractFaciesMapUnits( layers, layerId, &units, &unitIndex, error ) )
+  if ( const auto r = paleo::qgis::extractFaciesMapUnits( layers, layerId, &units, &unitIndex ); !r )
+  {
+    paleo::workflow_detail::setError( error, r.message() );
     return QVariantList();
+  }
 
   if ( units.empty() )
     return fail( tr( "层 '%1' 没有可核查的面要素" ).arg( layerId ) );

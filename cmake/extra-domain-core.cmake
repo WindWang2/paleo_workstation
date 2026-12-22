@@ -83,6 +83,9 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/compositeviewtab.cpp
   src/ui/workspace/workspacefloatingwindow.cpp
   src/ui/workspace/builtinviewfactories.cpp
+  src/ui/workspace/datatableview.cpp
+  src/ui/workspace/imagerefview.cpp
+  src/ui/workspace/map2dview.cpp
 )
 
 target_sources(paleo_ui_common_obj PRIVATE
@@ -111,6 +114,9 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/compositeviewtab.h
   src/ui/workspace/workspacefloatingwindow.h
   src/ui/workspace/builtinviewfactories.h
+  src/ui/workspace/datatableview.h
+  src/ui/workspace/imagerefview.h
+  src/ui/workspace/map2dview.h
 )
 
 target_include_directories(paleo_ui_common_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)

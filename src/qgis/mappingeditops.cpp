@@ -25,9 +25,9 @@ EditCopySourceInfo prepareFaciesEditCopySource(
     const QString &layerId,
     bool collectOrder,
     QString *partitionFootprintOut,
-    bool *topologyFailedOut,
-    QString *error) {
+    bool *topologyFailedOut) {
   EditCopySourceInfo info;
+  QString *const error = &info.error;
   if (topologyFailedOut) *topologyFailedOut = false;
   auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
   if (!layer) return info;
@@ -64,7 +64,7 @@ EditCopySourceInfo prepareFaciesEditCopySource(
   return info;
 }
 
-bool snapshotAndSyncEditCopy(
+paleo::VoidResult snapshotAndSyncEditCopy(
     QgisLayerService *layers,
     const QString &sourceLayerId,
     const QString &destPath,
@@ -72,16 +72,22 @@ bool snapshotAndSyncEditCopy(
     const QVector<QPair<qint64, QString>> &sourceOrder,
     const QStringList &ambiguousSourceUids,
     QHash<qint64, qint64> *copyFidBySourceFidOut,
-    QHash<QString, qint64> *copyFidBySourceUidOut,
-    QString *error) {
+    QHash<QString, qint64> *copyFidBySourceUidOut) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("snapshotAndSyncEditCopy")}};
+  QString errorText;
+  QString *const error = &errorText;
   auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(sourceLayerId, error)) : nullptr;
-  if (!layer) return false;
-  if (!MappingArtifactWriter::vectorSnapshot(layer, destPath, error)) return false;
+  if (!layer)
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
+  if (!MappingArtifactWriter::vectorSnapshot(layer, destPath, error))
+    return paleo::VoidResult::error(QStringLiteral("mapping_io_failed"), errorText, ctx);
   QgsVectorLayer copy(destPath + QStringLiteral("|layername=features"),
                       QStringLiteral("copy"),
                       QStringLiteral("ogr"));
-  if (!MappingFeatureIdentity::ensure(&copy, error)) return false;
-  if (!MappingArtifactWriter::syncFaciesAttributes(&copy, schema, error)) return false;
+  if (!MappingFeatureIdentity::ensure(&copy, error))
+    return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
+  if (!MappingArtifactWriter::syncFaciesAttributes(&copy, schema, error))
+    return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
   if (copyFidBySourceFidOut || copyFidBySourceUidOut) {
     QVector<qint64> copyOrder;
     auto it = copy.getFeatures();
@@ -101,7 +107,7 @@ bool snapshotAndSyncEditCopy(
       }
     }
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 QString committedWorkingLayerRevision(QgisLayerService *layers,
@@ -114,33 +120,44 @@ QString committedWorkingLayerRevision(QgisLayerService *layers,
   return committed.isValid() ? MappingFeatureIdentity::layerRevision(&committed) : QString();
 }
 
-bool checkWorkingLayerTopology(QgisLayerService *layers,
-                               const QString &layerId,
-                               bool *emptyFeaturesOut,
-                               QString *error) {
+paleo::VoidResult checkWorkingLayerTopology(QgisLayerService *layers,
+                                            const QString &layerId,
+                                            bool *emptyFeaturesOut) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("checkWorkingLayerTopology")}};
+  QString errorText;
+  QString *const error = &errorText;
   if (emptyFeaturesOut) *emptyFeaturesOut = false;
   auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
-  if (!layer) return false;
+  if (!layer)
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   if (!layer->featureCount()) {
     if (emptyFeaturesOut) *emptyFeaturesOut = true;
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_invalid_argument"), QString(), ctx);
   }
-  return FaciesPartitionEditor::validate(layer, error);
+  if (!FaciesPartitionEditor::validate(layer, error))
+    return paleo::VoidResult::error(QStringLiteral("mapping_invalid_argument"), errorText, ctx);
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool inspectEditingVersionLayer(QgisLayerService *layers,
-                                const QString &layerId,
-                                EditingVersionLayerState *out,
-                                QString *error) {
-  if (!out) return false;
+paleo::VoidResult inspectEditingVersionLayer(QgisLayerService *layers,
+                                             const QString &layerId,
+                                             EditingVersionLayerState *out) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("inspectEditingVersionLayer")}};
+  QString errorText;
+  QString *const error = &errorText;
+  if (!out)
+    return paleo::VoidResult::error(QStringLiteral("mapping_invalid_argument"), QString(), ctx);
   *out = {};
   auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
-  if (!layer) return false;
+  if (!layer)
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   out->valid = true;
   out->editable = layer->isEditable();
-  if (out->editable) return true;
-  if (!MappingFeatureIdentity::ensure(layer, error)) return false;
-  if (!FaciesHierarchyRenderer::validateTopology(layer, error)) return false;
+  if (out->editable) return paleo::VoidResult::ok(paleo::Unit{});
+  if (!MappingFeatureIdentity::ensure(layer, error))
+    return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
+  if (!FaciesHierarchyRenderer::validateTopology(layer, error))
+    return paleo::VoidResult::error(QStringLiteral("mapping_invalid_argument"), errorText, ctx);
   out->isPolygon = layer->geometryType() == Qgis::GeometryType::Polygon;
   out->featureCount = layer->featureCount();
   const auto prop = layer->customProperty(QStringLiteral("paleo/faciesPinnedLevels"));
@@ -169,34 +186,44 @@ bool inspectEditingVersionLayer(QgisLayerService *layers,
     if (hasInterp) row.interpretationRaw = f.attribute(QStringLiteral("paleo_interpretation")).toString();
     out->features.append(std::move(row));
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool finalizeEditingVersionLayer(QgisLayerService *layers,
-                                 const QString &layerId,
-                                 const QVariantList &schema,
-                                 bool computeFootprint,
-                                 QString *footprintOut,
-                                 QString *revisionOut,
-                                 QString *error) {
+paleo::VoidResult finalizeEditingVersionLayer(QgisLayerService *layers,
+                                              const QString &layerId,
+                                              const QVariantList &schema,
+                                              bool computeFootprint,
+                                              QString *footprintOut,
+                                              QString *revisionOut) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("finalizeEditingVersionLayer")}};
+  QString errorText;
+  QString *const error = &errorText;
   auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
-  if (!layer) return false;
-  if (!MappingArtifactWriter::syncFaciesAttributes(layer, schema, error)) return false;
+  if (!layer)
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
+  if (!MappingArtifactWriter::syncFaciesAttributes(layer, schema, error))
+    return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
   if (computeFootprint && footprintOut) {
     *footprintOut = FaciesPartitionEditor::footprint(layer, error);
-    if (footprintOut->isEmpty()) return false;
+    if (footprintOut->isEmpty())
+      return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
   }
   if (revisionOut) *revisionOut = MappingFeatureIdentity::layerRevision(layer);
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool snapshotEditingVersionLayer(QgisLayerService *layers,
-                                 const QString &layerId,
-                                 const QString &destPath,
-                                 QString *error) {
+paleo::VoidResult snapshotEditingVersionLayer(QgisLayerService *layers,
+                                              const QString &layerId,
+                                              const QString &destPath) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("snapshotEditingVersionLayer")}};
+  QString errorText;
+  QString *const error = &errorText;
   auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
-  if (!layer) return false;
-  return MappingArtifactWriter::vectorSnapshot(layer, destPath, error);
+  if (!layer)
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
+  if (!MappingArtifactWriter::vectorSnapshot(layer, destPath, error))
+    return paleo::VoidResult::error(QStringLiteral("mapping_io_failed"), errorText, ctx);
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 void acknowledgeEditingVersionObserver(QgisLayerService *layers,
@@ -244,22 +271,25 @@ bool anyEditableProjectLayerIn(QgisProjectService *project,
   return false;
 }
 
-bool snapshotConstraintsToGpkg(const QString &sourceUri,
-                               const QString &localGridCrsWkt,
-                               const QString &destPath,
-                               QString *error) {
+paleo::VoidResult snapshotConstraintsToGpkg(const QString &sourceUri,
+                                            const QString &localGridCrsWkt,
+                                            const QString &destPath) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("snapshotConstraintsToGpkg")}};
   QgsVectorLayer layer(sourceUri, QStringLiteral("constraints"), QStringLiteral("ogr"));
   layer.setCrs(QgsCoordinateReferenceSystem::fromWkt(localGridCrsWkt));
-  return MappingArtifactWriter::vectorSnapshot(&layer, destPath, error);
+  QString errorText;
+  if (!MappingArtifactWriter::vectorSnapshot(&layer, destPath, &errorText))
+    return paleo::VoidResult::error(QStringLiteral("mapping_io_failed"), errorText, ctx);
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-BoundaryImportError importAndSnapshotBoundary(const QString &path,
-                                              const QString &localGridCrsWkt,
-                                              const QString &destPath,
-                                              QString *error) {
+BoundaryImportOutcome importAndSnapshotBoundary(const QString &path,
+                                                const QString &localGridCrsWkt,
+                                                const QString &destPath) {
   QgsVectorLayer source(path, QStringLiteral("boundary"), QStringLiteral("ogr"));
-  if (!source.isValid()) return BoundaryImportError::Unreadable;
-  if (source.geometryType() != Qgis::GeometryType::Polygon) return BoundaryImportError::NotPolygon;
+  if (!source.isValid()) return {BoundaryImportError::Unreadable, QString()};
+  if (source.geometryType() != Qgis::GeometryType::Polygon)
+    return {BoundaryImportError::NotPolygon, QString()};
   const QgsCoordinateReferenceSystem c = source.crs();
   const QgsCoordinateReferenceSystem local = QgsCoordinateReferenceSystem::fromWkt(localGridCrsWkt);
   const bool isProjectLocal =
@@ -267,20 +297,23 @@ BoundaryImportError importAndSnapshotBoundary(const QString &path,
   const bool isLocalGrid = c.isValid() && !c.isGeographic() &&
                            c.mapUnits() == Qgis::DistanceUnit::Meters &&
                            c.type() == Qgis::CrsType::Engineering;
-  if (!isProjectLocal && !isLocalGrid) return BoundaryImportError::BadCrs;
-  return MappingArtifactWriter::vectorSnapshot(&source, destPath, error)
-             ? BoundaryImportError::None
-             : BoundaryImportError::SnapshotFailed;
+  if (!isProjectLocal && !isLocalGrid) return {BoundaryImportError::BadCrs, QString()};
+  QString errorText;
+  if (!MappingArtifactWriter::vectorSnapshot(&source, destPath, &errorText))
+    return {BoundaryImportError::SnapshotFailed, errorText};
+  return {BoundaryImportError::None, QString()};
 }
 
-bool styleAndRepaintBoundaryLayer(QgisLayerService *layers,
-                                  const QString &layerId,
-                                  QString *error) {
-  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
-  if (!layer) return false;
+paleo::VoidResult styleAndRepaintBoundaryLayer(QgisLayerService *layers,
+                                               const QString &layerId) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("styleAndRepaintBoundaryLayer")}};
+  QString errorText;
+  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, &errorText)) : nullptr;
+  if (!layer)
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   QgisStyleService::applyBoundaryLayerStyle(layer);
   layer->triggerRepaint();
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 } // namespace paleo::qgis

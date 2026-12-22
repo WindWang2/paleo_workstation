@@ -230,11 +230,13 @@ target_sources(paleo_ui_stratigraphy_obj PRIVATE
   src/ui/sequenceframeworkpanel.cpp
   src/ui/subintervalselectorbar.cpp
   src/ui/subintervalselectorbar_wrap.cpp
+  src/ui/workspace/stratigraphycorrview.cpp
 )
 target_sources(paleo_ui_stratigraphy_obj PRIVATE
   src/ui/sequenceframeworkcolumn.h
   src/ui/sequenceframeworkpanel.h
   src/ui/subintervalselectorbar.h
+  src/ui/workspace/stratigraphycorrview.h
 )
 target_include_directories(paleo_ui_stratigraphy_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
@@ -245,6 +247,7 @@ target_link_libraries(paleo_ui_stratigraphy_obj PUBLIC
     paleo_ui_notify
     paleo_ui_deps
     paleo_workflow_stratigraphy
+    paleo_linkage
     paleo_services_preview
     paleo_store
     paleo_domain

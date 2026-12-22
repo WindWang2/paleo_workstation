@@ -13,6 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_gate_common as cmake_scan
 
 ROOT = Path(__file__).resolve().parents[1]

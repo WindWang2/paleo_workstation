@@ -39,9 +39,11 @@ on:
   merge_group:
   workflow_dispatch:
 
-# #75：只有 PR 分支「新 push 取消旧运行」；master/main 的每个 push 都必须
-# 跑完（连续合并时旧逻辑会互相取消，master 拿不到任何完整结果）。
-# master 的 group 带上 sha，避免同 ref 的运行彼此排队等待。
+# #75 原策略（master 不取消 + 按 sha 分组）在 master 直推密集时产生 ≥197 个
+# queued run 积压（#955 实测：同 run 仅部分 job 抢到 runner，其余在 24h queued
+# 整点超时被杀，master 最后一次 success 停在 2026-10-15）。改为按 ref 分组并
+# 取消同 ref 旧运行：新 master 提交包含旧提交，最新一次跑完比积压全跑更有价值；
+# merge_group 每批 ref 唯一且不取消，保证合并队列批次完整出结论（#955）。
 # #237：job 超时上限按实测时长（lint≈30m / linux≈35m / perf≈31m / windows≈84m）
 # 留 2-3 倍余量，挂起不再吃默认 360 分钟。
 # #237：GITHUB_TOKEN 最小权限——各 job 只需读源码（artifact/cache 走独立 runtime token）。
@@ -51,9 +53,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
-  # merge_group 的 ref 每批唯一（gh-readonly-queue/...），按 sha 分组、不取消。
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.ref }}
+  # merge_group 的 ref 每批唯一（gh-readonly-queue/...），不取消；其余事件取消同 ref 旧运行。
+  cancel-in-progress: ${{ github.event_name != 'merge_group' }}
 
 # #76（方向 71）：Linux 侧 QGIS/GDAL/PROJ/GEOS 一律 vendored（deb 闭包），
 # apt 只装政策例外面（Qt6 发行版包、qtkeychain、工具链）；QGIS 头经

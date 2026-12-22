@@ -41,6 +41,10 @@ last_failed_log="$build_dir/Testing/Temporary/LastTestsFailed.log"
 first_run_dir="$build_dir/Testing/qtest-first-run"
 unexpected_file="$build_dir/Testing/env-redset-unexpected.txt"
 redset="$script_dir/check_env_redset.py"
+lane_slug="$(printf '%s' "$*" | tr -c 'A-Za-z0-9_.-' '_')"
+lane_slug="${lane_slug:-default}"
+evidence_dir="$build_dir/Testing/ci-gate-evidence/$lane_slug"
+mkdir -p -- "$evidence_dir" || exit 1
 
 # 只用本轮结果作为豁免和重跑的证据。CTest 启动失败时会留下上轮文件。
 rm -f -- "$junit" "$unexpected_file" || exit 1
@@ -64,6 +68,25 @@ fi
 # #230：并行度交给 paleo-dev 的 min(核数, 8) 缺省（AGENTS.md -j8 上限）。
 ./paleo-dev test "$@" --no-tests=error 2>&1 | tee "$log"
 rc=${PIPESTATUS[0]}
+# #955：在崩溃早退、redset 退出或下一轮覆盖前快照首轮完整证据（JUnit / 完整 ctest 日志 /
+# 失败清单 / qtest 输出），并维护 FirstRunFailed.log 与 ctest-junit-initial.xml 供 triage 读取。
+cp -- "$log" "$evidence_dir/first-run-ctest.log" || exit 1
+if [ -f "$junit" ]; then
+  cp -- "$junit" "$evidence_dir/first-run-junit.xml" || exit 1
+  cp -f -- "$junit" "$build_dir/Testing/ctest-junit-initial.xml" 2>/dev/null || true
+fi
+if [ "$rc" -eq 8 ] && [ -f "$last_failed_log" ]; then
+  cp -f -- "$last_failed_log" "$evidence_dir/first-run-failed.log" || exit 1
+  cp -f -- "$last_failed_log" "$first_failed_log" 2>/dev/null || true
+else
+  rm -f -- "$first_failed_log"
+fi
+if [ -d "$first_run_dir" ]; then
+  rm -rf -- "$evidence_dir/qtest-first-run" || exit 1
+  cp -a -- "$first_run_dir" "$evidence_dir/qtest-first-run" || exit 1
+  rm -rf -- "$build_dir/Testing/qtest-first-run-initial" 2>/dev/null || true
+  cp -a -- "$first_run_dir" "$build_dir/Testing/qtest-first-run-initial" 2>/dev/null || true
+fi
 # goal/perf-maintenance-20261027：选择器命中 0 个测试时 ctest 退出 0——
 # 「没跑任何测试」不等于「通过」（注册/发现漂移会静默变绿）。正常注册的
 # 树在车道选择器下非空；空集在此判红。
@@ -200,8 +223,13 @@ rerun_re="^($(printf '%s\n' "$rerun_names" | sed -E 's/[][\\.^$*+?(){}|]/\\&/g' 
 # 不同条件：加载 flake 变硬红、栅格类静默丢驱动。
 # #760：用 -R 显式点名（替代 --rerun-failed）——重跑集 = 非豁免的失败项，
 # 豁免项既不重跑也不入台账。
-./paleo-dev test -j1 -R "$rerun_re" -LE perf --no-tests=error
-rc2=$?
+rerun_log="$evidence_dir/rerun-ctest.log"
+./paleo-dev test -j1 -R "$rerun_re" -LE perf --no-tests=error 2>&1 | tee "$rerun_log"
+rc2=${PIPESTATUS[0]}
+cp -f -- "$junit" "$evidence_dir/rerun-junit.xml" 2>/dev/null || true
+if [ -f "$last_failed_log" ]; then
+  cp -f -- "$last_failed_log" "$evidence_dir/rerun-failed.log" 2>/dev/null || true
+fi
 if [ "$rc2" -eq 0 ]; then
   mapfile -t selected_tests <<< "$rerun_names"
   if ! python3 "$redset" --junit "$junit" --require-pass "${selected_tests[@]}"; then

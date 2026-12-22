@@ -39,7 +39,8 @@ public:
                     std::string& error,const paleo::data::CancelCheck& cancel={});
  seismic::SectionHorizons sectionHorizons(const paleo::data::SeismicSectionResult& section,
                                          const paleo::data::CancelCheck& cancel={},
-                                         const document::InterpretationContext *context=nullptr);
+                                         const document::InterpretationContext *context=nullptr,
+                                         bool includeSecondary=false);
 private:
  paleo::data::DataService m_service;
  long long m_volume=0;

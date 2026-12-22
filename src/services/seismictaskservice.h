@@ -62,6 +62,7 @@ struct SeismicDataSectionQuery {
   int maxColumns=1000;
   qlonglong maxValues=8000000;
   bool fullResolution=false;
+  bool includeSecondary=false;
 };
 
 // 秒级首屏快照（QuickOpenSegyPreview 的主线程可消费副本）：
@@ -296,7 +297,7 @@ public:
   PaleoTask *startDataInfo(const QString& path,std::function<void(bool,const SeismicNativeInfo&,const QString&)> done);
   PaleoTask *startDataPlane(const QString& path,SgySliceType type,int index,
       std::function<void(bool,std::shared_ptr<const SgySliceImage>,const SeismicNativeInfo&,const QString&)> done,
-      const DataPlaneReadLimit *limit=nullptr);
+      const DataPlaneReadLimit *limit=nullptr,bool includeSecondary=false);
   PaleoTask *startDataSection(const QString& path,const std::vector<std::pair<double,double>>& points,
       const QString& timeReference,std::function<void(bool,std::shared_ptr<const SeismicSectionData>,const QString&)> done,
       const SeismicDataSectionQuery *query=nullptr);

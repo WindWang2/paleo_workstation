@@ -189,6 +189,51 @@ private slots:
     WellSectionPanel wells(nullptr);auto *wellButton=wells.findChild<QToolButton *>("sectionHorizonToggle");QVERIFY(wellButton);
     wellButton->setChecked(true);QVERIFY(wells.seismicHorizonsEnabled());
     wellButton->setChecked(false);QVERIFY(!wells.seismicHorizonsEnabled());
+    auto *wellSecondary=wells.findChild<QToolButton *>("secondaryHorizonToggle");QVERIFY(wellSecondary);
+    QVERIFY(!wellSecondary->isChecked());
+    wellSecondary->setChecked(true);QVERIFY(wells.seismicSecondaryHorizonsEnabled());
+    QVERIFY(wells.seismicHorizonsEnabled());
+    wellSecondary->setChecked(false);QVERIFY(!wells.seismicSecondaryHorizonsEnabled());
+  }
+  void secondaryHorizonsHiddenByDefaultAndDashedWhenEnabled(){
+    seismic::SectionHorizons data;
+    data.curves.push_back({"top","T70",{40,40,40,40,40},1,{}});
+    data.curves.push_back({"sub","(70-72)1_charisma",{80,80,80,80,80},2,"T70–T72"});
+    data.curves.push_back({"base","T72",{120,120,120,120,120},1,{}});
+    QCOMPARE(data.primaryCount(),size_t(2));
+    QCOMPARE(data.secondaryCount(),size_t(1));
+    const auto render=[&](bool showSecondary){
+      QImage img(320,160,QImage::Format_ARGB32);img.fill(Qt::white);
+      QPainter p(&img);
+      seismic::paintSectionHorizons(p,img.rect(),data,[](int c,double t){return QPointF(20+60*c,t);},showSecondary);
+      p.end();return img;
+    };
+    const auto l1Only=render(false);
+    const auto withL2=render(true);
+    QVERIFY(withL2!=l1Only);
+    // 二级层位默认隐藏（y=80 纯白），开启后出现虚线（部分像素非白、部分间隙仍白）。
+    int l1OnlyNonWhite=0,withL2NonWhite=0,withL2White=0;
+    for(int x=40;x<240;++x){
+      if(l1Only.pixelColor(x,80)!=QColor(Qt::white))++l1OnlyNonWhite;
+      if(withL2.pixelColor(x,80)!=QColor(Qt::white))++withL2NonWhite;
+      else ++withL2White;
+    }
+    QCOMPARE(l1OnlyNonWhite,0);
+    QVERIFY(withL2NonWhite>0);
+    QVERIFY(withL2White>0);
+    seismic::SeismicSectionDockWidget dock;
+    QCoreApplication::processEvents();
+    auto *primaryBtn=dock.findChild<QToolButton *>("sectionHorizonToggle");QVERIFY(primaryBtn);
+    auto *secondaryBtn=dock.findChild<QToolButton *>("secondaryHorizonToggle");QVERIFY(secondaryBtn);
+    QVERIFY(!secondaryBtn->isChecked());
+    dock.canvas()->setHorizonOverlays(data);
+    QVERIFY(primaryBtn->toolTip().contains(QStringLiteral("一级 2 条 / 二级 1 条")));
+    QVERIFY(secondaryBtn->toolTip().contains(QStringLiteral("1 条")));
+    secondaryBtn->setChecked(true);
+    QVERIFY(dock.canvas()->secondaryHorizonsVisible());
+    QVERIFY(dock.canvas()->horizonOverlaysVisible());
+    secondaryBtn->setChecked(false);
+    QVERIFY(!dock.canvas()->secondaryHorizonsVisible());
   }
   void realProjectPreviewWhenRequested(){
     const auto project=qEnvironmentVariable("PALEO_ACCEPTANCE_PROJECT"),output=qEnvironmentVariable("PALEO_ACCEPTANCE_SECTION_PREVIEW");

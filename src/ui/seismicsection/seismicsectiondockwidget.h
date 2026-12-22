@@ -276,7 +276,10 @@ private:
     // 0 = 既有合同）
     qint64 m_nextSliceLimit = 0;
     QPointer<QToolButton> m_horizonOverlayToggle;
+    QPointer<QToolButton> m_secondaryHorizonToggle;
     bool m_horizonVisibilityChosen = false;
+    bool m_sliceIncludeSecondary = false;
+    bool m_secondaryFetchAttempted = false;
     std::shared_ptr<const SgyVolume> m_volume;
     bool m_wellTraceBusy = false; // PW-100：井旁道异步提取在途
     // 井旁道单线提取在途任务（SeismicTaskService 通道，#773）：退出/销毁时

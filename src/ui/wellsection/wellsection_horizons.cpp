@@ -25,10 +25,18 @@ void WellSectionPanel::setupSeismicControls(QWidget *toolbar){
 
   auto *button=new seismic::SectionHorizonButton(toolbar);toolbar->layout()->addWidget(button);
   connect(button,&QToolButton::toggled,this,&WellSectionPanel::setSeismicHorizonsEnabled);
+  auto *secondaryButton=new seismic::SecondaryHorizonButton(toolbar);toolbar->layout()->addWidget(secondaryButton);
+  connect(secondaryButton,&QToolButton::toggled,this,&WellSectionPanel::setSeismicSecondaryHorizonsEnabled);
 }
 void WellSectionPanel::setSeismicHorizonsEnabled(bool on){
   m_st.seismicHorizonsOn=on;
   if(auto *button=findChild<QToolButton *>("sectionHorizonToggle"))button->setChecked(on);
+  m_scene->update();
+}
+void WellSectionPanel::setSeismicSecondaryHorizonsEnabled(bool on){
+  m_st.seismicSecondaryHorizonsOn=on;
+  if(auto *button=findChild<QToolButton *>("secondaryHorizonToggle"))button->setChecked(on);
+  if(on&&!m_st.seismicHorizonsOn)setSeismicHorizonsEnabled(true);
   m_scene->update();
 }
 int WellSectionPanel::linkCount()const{
@@ -38,21 +46,24 @@ int WellSectionPanel::linkCount()const{
   return count;
 }
 void WellSectionPanel::updateHorizonOverlayStatus(){
-  seismic::SectionHorizons merged;size_t count=0;
+  seismic::SectionHorizons merged;
   for(const auto& gap:m_st.strip.gaps){
-    count+=gap.horizons.curves.size();
+    for(const auto& curve:gap.horizons.curves)
+      merged.curves.push_back({curve.id,curve.name,{},curve.level,curve.parentInterval});
     merged.warnings.append(gap.horizons.warnings);
   }
-  merged.curves.resize(count);
   merged.warnings.removeDuplicates();
-  if(auto *button=findChild<QToolButton *>("sectionHorizonToggle"))static_cast<seismic::SectionHorizonButton *>(button)->setOverlayStatus(merged);
+  if(auto *button=findChild<QToolButton *>("sectionHorizonToggle"))
+    static_cast<seismic::SectionHorizonButton *>(button)->setOverlayStatus(merged);
+  if(auto *secondaryButton=findChild<QToolButton *>("secondaryHorizonToggle"))
+    static_cast<seismic::SecondaryHorizonButton *>(secondaryButton)->setOverlayStatus(merged,true);
 }
 namespace wellsectionui {
 std::optional<QPainterPath> GapItem::seismicLinkPath(const QString &name)const{
   if(m_index>=m_st->strip.gaps.size())return {};
   const auto &gap=m_st->strip.gaps[m_index];
   for(const auto &curve:gap.horizons.curves){
-    if(curve.name!=name)continue;
+    if(curve.level==2||curve.name!=name)continue;
     QPainterPath path;bool connected=false;
     const auto &a=m_st->wells[m_index],&b=m_st->wells[m_index+1];
     for(size_t col=0;col<curve.timesMs.size();++col){
@@ -80,6 +91,6 @@ void GapItem::paintSeismicHorizons(QPainter *p,const QRectF& exposed,const wells
     const double depth=wellsection::gapDisplayDepthAtTwt(a,m_st->offsets.value(m_index),b,m_st->offsets.value(m_index+1),
       f,time,m_st->window.top,m_st->window.base,m_st->domain);
     return QPointF(x0+f*width,std::isfinite(depth)?m_st->yForDisplay(depth):qQNaN());
-  });
+  },m_st->seismicSecondaryHorizonsOn);
 }
 }

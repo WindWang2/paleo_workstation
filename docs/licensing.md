@@ -164,7 +164,7 @@ MIT、BSD、Apache-2.0、Zlib、PostgreSQL、curl 等许可通常允许再分发
 
 | 组件 | 许可 | 分发条件与状态 |
 |---|---|---|
-| ranuts/document editor | AGPL-3.0 | 方向兼容；必须满足 §1.3 全部义务 |
+| ranuts/document editor | AGPL-3.0（上游标注） | #967 裁决**仅内部使用**（**blocked-owner-decision**）：`office-editor` / `libexec/office-editor` 载荷进入正式外发包即被 `check_release_licenses.py` 阻断；内部诊断包用 `PALEO_ALLOW_UNLICENSED=1`（不得用于正式发布）；外发须另获责任人书面放行并履行 §1.3 全部义务 |
 | OnlyOffice x2t/WASM、sdkjs、web-apps | AGPL-3.0 + Section 7 附加条款 | 保留 Logo、Appropriate Legal Notices、商标限制、修改说明和对应源码 |
 | ONLYOFFICE GUI/图标/技术文字 | CC BY-SA 4.0 | attribution + share-alike；`CC-BY-SA-4.0.txt` 随包 |
 | SheetJS CE 0.20.1 | Apache-2.0 | 保留版权/许可；`share/paleo/licenses/office-editor/sheetjs-Apache-2.0.txt` 随包 |

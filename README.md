@@ -69,7 +69,8 @@ pwsh -File scripts/build.ps1 -Test                                              
 本项目采用 [AGPL-3.0-only](LICENSE)；第三方组件归属与再分发条件见
 [NOTICE.md](NOTICE.md) 和 [许可合规文档](docs/licensing.md)。随包许可文件位于
 `share/paleo/licenses/`。当前正式外发仍受 Data_service/SBM/MAMCL 等未授权
-组件阻断，详见合规文档的当前结论。
+组件阻断；Ranuts 文档编辑器（`office-editor` 载荷）按 #967 裁决仅内部使用、
+同样不进正式外发包（`PALEO_ALLOW_UNLICENSED=1` 仅限内部诊断构建），详见合规文档的当前结论。
 
 ## 文档
 

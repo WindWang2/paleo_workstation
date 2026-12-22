@@ -5,6 +5,8 @@
 - MAMCL 归档内无许可文本，默认阻断正式打包；
 - SBM 与 Data_service 均会被静态编入 paleo 二进制，但当前没有可核验的
   再分发许可，默认阻断正式打包；
+- Ranuts 文档编辑器（office-editor / libexec/office-editor 载荷）按 #967
+  责任人裁决仅内部使用（blocked-owner-decision），默认阻断正式外发包；
 - 项目自身 LICENSE/NOTICE 以及随包组件所需的许可文本必须随包；
 - 详细许可索引必须是有效 JSON，其引用的证据文本必须存在且 hash 匹配；
 - Windows/Linux 运行时装载的 Qt/QGIS/ONNX/FreeXL/Pi 等组件按实际载荷
@@ -70,6 +72,8 @@ ONNX_REQUIRED = (
 BLOCKED_PATHS = {
     "share/paleo/mamcl": "MAMCL 归档内无许可文本，且 Python 依赖含有专有/未核验组件",
     "share/paleo-external/mamcl": "MAMCL Python 运行时含有未核验及专有 NVIDIA/CUDA 组件",
+    "office-editor": "Ranuts 文档编辑器载荷仅内部使用（#967 blocked-owner-decision），不得正式外发",
+    "libexec/office-editor": "Ranuts 文档编辑器载荷仅内部使用（#967 blocked-owner-decision），不得正式外发",
 }
 
 PROGRAM_FILES = (
@@ -483,6 +487,30 @@ def selftest():
             assert "LICENSE" in str(error), error
         else:
             raise AssertionError("缺少项目 LICENSE 必须阻断")
+
+    # Ranuts office-editor payload is internal-only (#967 owner decision).
+    for payload_rel in ("office-editor", "libexec/office-editor", "usr/libexec/office-editor"):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base = root / "usr" if payload_rel.startswith("usr/") else root
+            for path in PROJECT_REQUIRED + OFFICE_REQUIRED:
+                write_fixture(base, path)
+            write_corpus_fixtures(base)
+            (root / payload_rel).mkdir(parents=True)
+            try:
+                check_release_licenses(root)
+            except ReleaseLicenseError as error:
+                assert "Ranuts" in str(error), error
+            else:
+                raise AssertionError(f"{payload_rel} 载荷必须阻断正式外发包")
+            check_release_licenses(root, allow_unlicensed=True)
+            (base / "share/paleo/licenses/office-editor/NOTICE.txt").unlink()
+            try:
+                check_release_licenses(root, allow_unlicensed=True)
+            except ReleaseLicenseError as error:
+                assert "许可" in str(error), error
+            else:
+                raise AssertionError("内部豁免不得豁免缺失的许可文件")
 
     # AppDir-style trees use usr/ as their payload base.
     with tempfile.TemporaryDirectory() as tmp:

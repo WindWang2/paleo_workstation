@@ -140,14 +140,20 @@ class MakeAppImageTests(unittest.TestCase):
 
             appdir = root / "Paleo.AppDir"
             populate_valid_appdir(appdir, exe, plugin)
-            # First confirm the clean AppDir passes.
-            ok = self.run_script("--verify-appdir", str(appdir))
+            # Formal --verify-appdir without the internal escape must reject a tree containing
+            # a paleo binary (compiled-in unresolved SBM/Data_service blockers still enforced).
+            formal = self.run_script("--verify-appdir", str(appdir))
+            self.assertNotEqual(formal.returncode, 0, formal.stdout + formal.stderr)
+            self.assertIn("SBM", formal.stdout + formal.stderr)
+
+            # First confirm the clean AppDir passes under internal diagnostic mode.
+            ok = self.run_script("--verify-appdir", str(appdir), "--allow-unlicensed")
             self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
 
             # Now swap in the ELF with a missing shared dependency.
             shutil.copy2(broken_exe, appdir / "usr/bin/paleo")
             (appdir / "usr/bin/paleo").chmod(0o755)
-            bad = self.run_script("--verify-appdir", str(appdir))
+            bad = self.run_script("--verify-appdir", str(appdir), "--allow-unlicensed")
             self.assertNotEqual(bad.returncode, 0, "unresolved dependency must fail non-zero")
             self.assertIn("MISSING", bad.stderr)
             self.assertIn("libpaleo_ghost_956.so", bad.stderr)
@@ -170,7 +176,7 @@ class MakeAppImageTests(unittest.TestCase):
                 appdir = root / f"appdir_{victim.replace('/', '_')}"
                 populate_valid_appdir(appdir, exe, plugin)
                 (appdir / victim).unlink()
-                res = self.run_script("--verify-appdir", str(appdir))
+                res = self.run_script("--verify-appdir", str(appdir), "--allow-unlicensed")
                 self.assertNotEqual(res.returncode, 0, f"missing {victim} must fail")
                 self.assertIn("PROBE MISSING", res.stderr, f"missing {victim} lacked probe error")
 
@@ -229,6 +235,13 @@ class MakeAppImageTests(unittest.TestCase):
             # Valid vendored prefix stages all license evidence, but the formal gate still
             # blocks unresolved SBM/Data_service components unless the explicit internal
             # diagnostic escape is used.
+            # Debian prefix layout: make_appimage.sh copies <prefix>/share/doc/<pkg>/copyright
+            # into share/paleo/licenses/deb/<pkg>/copyright via its real copy path.
+            (prefix / "share/doc/qgis").mkdir(parents=True)
+            (prefix / "share/doc/qgis/copyright").write_text(
+                "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n",
+                encoding="utf-8")
+
             strict = self.run_script(
                 "--build-dir", str(build),
                 "--prefix", str(prefix),
@@ -237,6 +250,8 @@ class MakeAppImageTests(unittest.TestCase):
             )
             self.assertNotEqual(strict.returncode, 0, strict.stdout + strict.stderr)
             self.assertIn("SBM", strict.stdout + strict.stderr)
+            self.assertIn("Data_service", strict.stdout + strict.stderr)
+            self.assertIn("Ranuts", strict.stdout + strict.stderr)
 
             res = self.run_script(
                 "--build-dir", str(build),
@@ -248,7 +263,8 @@ class MakeAppImageTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
             appdir = build / "appimage/PaleoWorkstation.AppDir"
             self.assertTrue((appdir / "usr/lib/libpaleo_helper_956.so").is_file())
-            verify = self.run_script("--verify-appdir", str(appdir))
+            # Verify the internally staged tree under the same internal diagnostic flag.
+            verify = self.run_script("--verify-appdir", str(appdir), "--allow-unlicensed")
             self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
 
 

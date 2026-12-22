@@ -285,6 +285,8 @@ target_sources(paleo_io_parse_obj PRIVATE src/io/segyformat.h src/io/segytexthea
 # #1027 批8：规范化 .dat 层底界的文件级读取是 io 自写格式的逆操作（有界整读 + parse
 # 转换核组合），补上 bytes 层 round-trip 缺位的 file 层 parse 半边；容器分派仍留 paleo_io。
 target_sources(paleo_io_parse_obj PRIVATE src/io/welllayerintervals.h src/io/welllayerintervals.cpp)
+# #1027 批11：SEG-Y 样点/IBM 浮点/道 ns 判据/EndText 标记纯字节 codec（脱离缓存索引与磁盘扫描门面）。
+target_sources(paleo_io_parse_obj PRIVATE src/io/segydecode.h src/io/segydecode.cpp)
 target_sources(paleo_io_obj PRIVATE src/io/projectsetupmaps.cpp)
 target_sources(paleo_ui_shell_obj PRIVATE src/ui/dialogs/projectsetupdialog.cpp src/ui/paleomainwindow_projectsetup.cpp)
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/offlinebasemapvalidation.cpp)

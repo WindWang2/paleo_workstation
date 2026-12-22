@@ -49,7 +49,8 @@ private slots:
     std::vector<long long> wells;QVERIFY(ds.listSourceWells(source,wells,detail));QCOMPARE(wells.size(),size_t(1));
     paleo::data::StratigraphicScheme scheme;scheme.id="ct-scheme";scheme.name="CT";
     for(int i=0;i<3;++i){
-      paleo::data::StratigraphicBoundary boundary;boundary.name=(const char*[]){"Top","Mid","Base"}[i];boundary.order=i;
+      const char *const kBoundaryNames[3] = {"Top", "Mid", "Base"};
+      paleo::data::StratigraphicBoundary boundary;boundary.name=kBoundaryNames[i];boundary.order=i;
       scheme.boundaries.push_back(boundary);
     }
     paleo::data::framework::deriveUnits(scheme);

@@ -142,3 +142,15 @@ services 单点授权迁移（照批7 先例，范围只此一件、仅 include 
 收口后 `segyindexvalidate.cpp` 不再经 `segyreader.h` 取样点字节口径，`segyindexstore.cpp` 的陈旧 `segyreader.h` include 整个删除，`projectcoordinates.cpp` 也不再为字节序判定反向包含 reader。这样既有的 `segyindex* -> segyreader` 实现级反向 include 边清零；`projectcoordinates` 投影编排只依赖 parse 字节口径。行为无变化，`tst_segy_endian` 的样点格式钉点改直测 parse 函数，既有大小端文件打开矩阵继续覆盖字节序判定。
 
 剩余阻塞不变且更明确：`segyreader.cpp` 仍直接实现 `openCached/snapshot/restore/resumeScan` 并 include `segyindexstore/segyindexvalidate`，公有 API 面缓存化与 checkpoint 状态所有权未切断。下一批应拆分纯扫描 reader 与磁盘缓存编排，而不是继续移动无关格式 helper。
+
+
+## SEG-Y 纯样点/判据 codec 抽离与 vdbwellrecords 复核（#1027 第十一批）
+
+批10 之后 `segyreader.cpp` 的剩余阻塞是公有缓存门面与磁盘扫描耦合（`openCached/snapshot/restore/resumeScan`），本批按批10 指定的「先抽纯字节/样点 codec」路径推进，不宣称已迁完 reader：
+
+- 新增 `segydecode.{h,cpp}` 并编入 `paleo_io_parse`（头 8 行声明 `// io 角色：解析`）：`ibmToIeeeFloat`、`isEndTextHeaderRecord`（ASCII/EBCDIC `((SEG: ENDTEXT))` 判据）、`classifyTraceNsValue`（PW-070/071/125 判据）、`decodeSampleBytes`（格式 1/2/3/5/8 大小端样点解码 + 非有限值归一为 quiet_NaN、计数与前 32 个下标截断，行为逐字节继承原 `SegyReader::decodeTrace` 循环）、`cornerSlotIndex`（64 位比较防 32 位溢出）。
+- 新接口全部值/`paleo::Result` 返回，不新增 mutable `QString*` 出参（`error_api` 冻结面零增量），错误码 `segy_decode_failed` 已登记 `docs/ERROR_CODES.md`。
+- `segyreader.cpp` 只做委托：`decodeTrace` 的样点 switch 与异常样点循环、`classifyTraceNs`、`isEndTextRecord` 调用点、`cornerSlot` 均委托 `paleo::segycodec::*`；`segyreader.h` 公共签名与 `SegyReader` 行为零改动。`segyreader.cpp` 因 `openCached/snapshot/restore/resumeScan` 仍在 `paleo_io`（`paleo_runtime.dll`）而保留在 `paleo_io_obj`。
+- `vdbwellrecords.cpp` 审计裁决：保留在 `paleo_io` 不迁 `paleo_io_parse`。批3 表中未点名它，本批核查其依赖：`vdbwellrecords.cpp:498/:509` 调用 `welltable.h` 的 `projectWellCoordinates` 坐标投影编排（实现在 `paleo_io_obj` 的 `welltableprojection` 族，位于 `paleo_runtime.dll`），若迁进 `paleo_io_parse`（`paleo_core_sdk.dll`）会引入 `paleo_core_sdk -> paleo_runtime` 的逆向 DLL 依赖边，故保留原归属、原 include 不动。
+- 直测：新增 `tests/io/tst_segydecode.cpp` 并入既有纯 parse 批次 `tst_io_parse_format_batch`（`LIBS paleo_io_parse Qt6::Core ZLIB::ZLIB`，不新增物理测试可执行文件，模块归属 `io_parse`），直接覆盖 IBM 浮点与 1/2/3/5/8 格式大小端、短缓冲 `segy_decode_failed` code 与 message 区分、非有限值计数与 32 下标截断、道 ns 分类矩阵、ASCII/EBCDIC EndText 与极值 qint32 四角槽位；既有 `tst_segy_endian` / `tst_segy` / SEG-Y 读取测试继续钉 `SegyReader` 委托链零行为漂移。
+- 剩余后续项不变：拆 `segyreader` 纯扫描门面与磁盘索引缓存编排（`openCached/snapshot/restore/resumeScan` 出 `paleo_io`）、`checkshotexchange`/`horizonnativegrid`/`lasalias`/`partialread` 按批3 原裁决处理，GPKG schema 与导入回滚契约不在本批触碰面。

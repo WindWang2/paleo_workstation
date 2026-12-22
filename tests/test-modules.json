@@ -311,6 +311,7 @@
     "tst_las",
     "tst_lisparser",
     "tst_projectparsers",
+    "tst_segydecode",
     "tst_timedeptool",
     "tst_welllogtext"
   ],

@@ -7,6 +7,7 @@
 #include "../qgis/wellattributestore.h"
 #include "mappingexplanationservice.h"
 #include "mappingworkbench.h"
+#include "mappingreadcache.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -20,7 +21,7 @@
 void MappingWorkbench::setRetiredAnalysisHorizons(const QSet<QString> &horizons) {
   if (m_retiredAnalysisHorizons == horizons) return;
   m_retiredAnalysisHorizons = horizons;
-  m_productsValid = false;
+  m_readCache->invalidateProducts();
   emit changed();
 }
 

@@ -7,14 +7,15 @@
 #include "../qgis/mappingartifactwriter.h"
 #include "../qgis/qgislayerservice.h"
 #include "mappingworkbench.h"
+#include "mappingreadcache.h"
 #include <QFileInfo>
 
 LasDoc MappingWorkbench::predictionLog(const QString &versionId) const {
   LasDoc result;
   if (!m_catalog || !m_catalog->isOpen() || versionId.isEmpty())
     return result;
-  if (m_logVersion == versionId)
-    return m_logCache;
+  if (m_readCache->cachedLogVersion() == versionId)
+    return m_readCache->cachedLog();
   const auto path = DataCatalog::resolvedVersionPath(
       m_dir, m_catalog->versionById(versionId));
   LasHeaderInfo header;
@@ -41,8 +42,7 @@ LasDoc MappingWorkbench::predictionLog(const QString &versionId) const {
       result.curves.first().unit = QStringLiteral("m");
     }
   }
-  m_logVersion = versionId;
-  m_logCache = result;
+  m_readCache->setCachedLog(versionId, result);
   return result;
 }
 bool MappingWorkbench::isWellPrediction(const QString &id) const {

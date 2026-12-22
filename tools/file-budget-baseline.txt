@@ -391,7 +391,7 @@ src/workflow/horizonbatchexport.cpp:fn:startAsync:225
 src/workflow/inversionworkflow.cpp:fn:computeInversionJob:228
 src/workflow/mappingevidencereview.cpp:file:1111
 src/workflow/mappingevidencereview.cpp:long:1
-src/workflow/mappingworkbench.cpp:file:1057
+src/workflow/mappingworkbench.cpp:file:1046
 src/workflow/mappingworkbench_edit.cpp:fn:registerEditingVersion:268
 src/workflow/mappingworkbench_predict.cpp:fn:finishPrediction:298
 src/workflow/mappingworkbench_predict.cpp:fn:predict:424

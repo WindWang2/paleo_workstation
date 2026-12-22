@@ -251,7 +251,6 @@ src/io/outsourceworkbook.cpp:file:1613
 src/io/perffixtures.cpp:long:1
 src/io/projectsetupmaps.cpp:long:1
 src/io/projectsetupscan.cpp:long:1
-src/io/segyreader.cpp:file:1668
 src/io/sfpkgreader.cpp:fn:readSfPackage:211
 src/io/streaming.cpp:fn:feed:207
 src/io/wellcompositexml.cpp:file:1135

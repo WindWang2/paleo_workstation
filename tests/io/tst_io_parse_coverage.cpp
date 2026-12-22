@@ -7,6 +7,7 @@
 #include "io/largeallocationaudit.h"
 #include "io/sattrio.h"
 #include "io/segyformat.h"
+#include "io/segyreader.h"
 #include "io/sourceprobe.h"
 #include "io/wellcompositexml.h"
 #include "io/wellfactorfile.h"
@@ -20,6 +21,64 @@
 #include <QtEndian>
 
 #include <cstring>
+
+namespace
+{
+void segyPurePut16(uchar *p, quint16 v, bool le)
+{
+  if (le) qToLittleEndian<quint16>(v, p); else qToBigEndian<quint16>(v, p);
+}
+void segyPurePut32(uchar *p, quint32 v, bool le)
+{
+  if (le) qToLittleEndian<quint32>(v, p); else qToBigEndian<quint32>(v, p);
+}
+float segyPureAmp(int t, int k)
+{
+  return static_cast<float>((t % 50) + k);
+}
+QByteArray segyPureBuildSegy()
+{
+  const bool le = false;
+  QByteArray out(3600, '\0');
+  uchar *bin = reinterpret_cast<uchar *>(out.data()) + 3200;
+  segyPurePut16(bin + 16, 2000, le);
+  segyPurePut16(bin + 20, 16, le);
+  segyPurePut16(bin + 24, 5, le);
+  int t = 0;
+  for (int il = 0; il < 3; ++il)
+  {
+    for (int xl = 0; xl < 4; ++xl, ++t)
+    {
+      QByteArray tr(240 + 16 * 4, '\0');
+      uchar *h = reinterpret_cast<uchar *>(tr.data());
+      segyPurePut16(h + 114, 16, le);
+      segyPurePut16(h + 116, 2000, le);
+      segyPurePut32(h + 188, static_cast<quint32>(10 + il), le);
+      segyPurePut32(h + 192, static_cast<quint32>(100 + xl), le);
+      segyPurePut32(h + 72, static_cast<quint32>(1000 + 25 * xl), le);
+      segyPurePut32(h + 76, static_cast<quint32>(5000 + 25 * il), le);
+      uchar *p = h + 240;
+      for (int k = 0; k < 16; ++k)
+      {
+        const float a = segyPureAmp(t, k);
+        quint32 b = 0;
+        std::memcpy(&b, &a, 4);
+        segyPurePut32(p + 4 * k, b, le);
+      }
+      out.append(tr);
+    }
+  }
+  return out;
+}
+QString segyPureWriteFile(const QTemporaryDir &d, const QString &name, const QByteArray &bytes)
+{
+  const QString p = d.filePath(name);
+  QFile f(p);
+  if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size())
+    return QString();
+  return p;
+}
+} // namespace
 
 class TstIoParseCoverage : public QObject {
   Q_OBJECT
@@ -314,6 +373,90 @@ private slots:
     QVERIFY2(WellComposite::writeComprehensiveWellXmlFile(src, roundtripFile, {}, &err), qPrintable(err));
     QVector<WellComposite::XmlDeviationStation> emptyDevs;
     QVERIFY(!WellComposite::parseDeviationSurvey(roundtripFile, emptyDevs, &err));
+  }
+
+  void testSegyReaderPureOpenAndLineReads() {
+    // 只调用纯 open/读线/坐标接口（不调用 openCached/snapshot/restore/indexStats）。
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = segyPureWriteFile(dir, QStringLiteral("pure.sgy"), segyPureBuildSegy());
+    QVERIFY(!path.isEmpty());
+
+    SegyReader reader;
+    QString err;
+    QVERIFY2(reader.open(path, &err), qPrintable(err));
+    QCOMPARE(reader.traceCount(), 12);
+    QCOMPARE(reader.samplesPerTrace(), 16);
+    QCOMPARE(reader.sampleIntervalUs(), 2000.0f);
+    QCOMPARE(reader.geometry().inlineMin, 10);
+    QCOMPARE(reader.geometry().inlineMax, 12);
+    QCOMPARE(reader.geometry().xlineMin, 100);
+    QCOMPARE(reader.geometry().xlineMax, 103);
+
+    const QVector<qint32> expectedInlines{10, 11, 12};
+    const QVector<qint32> expectedCrosslines{100, 101, 102, 103};
+    QCOMPARE(reader.inlineNumbers(), expectedInlines);
+    QCOMPARE(reader.crosslineNumbers(), expectedCrosslines);
+
+    const QVector<SegyTrace> all = reader.traces();
+    QCOMPARE(all.size(), 12);
+    for (int t = 0; t < 12; ++t) {
+      QCOMPARE(all.at(t).lineNo, 10 + t / 4);
+      QCOMPARE(all.at(t).xlineNo, 100 + t % 4);
+      QCOMPARE(all.at(t).samples.size(), 16);
+      for (int k = 0; k < 16; ++k)
+        QCOMPARE(all.at(t).samples.at(k), segyPureAmp(t, k));
+    }
+
+    QVector<SegyTrace> line;
+    QVERIFY2(reader.readInline(11, &line, &err), qPrintable(err));
+    QCOMPARE(line.size(), 4);
+    for (int xl = 0; xl < 4; ++xl) {
+      QCOMPARE(line.at(xl).xlineNo, 100 + xl);
+      for (int k = 0; k < 16; ++k)
+        QCOMPARE(line.at(xl).samples.at(k), segyPureAmp(4 + xl, k));
+    }
+
+    QVector<SegyTrace> cross;
+    QVERIFY2(reader.readCrossline(102, &cross, &err), qPrintable(err));
+    QCOMPARE(cross.size(), 3);
+    for (int il = 0; il < 3; ++il) {
+      QCOMPARE(cross.at(il).lineNo, 10 + il);
+      for (int k = 0; k < 16; ++k)
+        QCOMPARE(cross.at(il).samples.at(k), segyPureAmp(4 * il + 2, k));
+    }
+
+    QHash<qint32, SegyReader::TraceCoordinate> coords;
+    QVERIFY2(reader.readInlineCoordinates(11, &coords, &err), qPrintable(err));
+    QCOMPARE(coords.size(), 4);
+    QVERIFY(coords.contains(100) && coords.contains(103));
+    const double dx = coords.value(101).x - coords.value(100).x;
+    QVERIFY(qAbs(dx - 25.0) < 1e-6);
+  }
+
+  void testSegyReaderPureOpenFailureIsHonest() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    SegyReader reader;
+    QString err;
+    QVERIFY(!reader.open(dir.filePath(QStringLiteral("missing.sgy")), &err));
+    QVERIFY(!err.isEmpty());
+    QCOMPARE(reader.traceCount(), 0);
+
+    const QString shortPath = segyPureWriteFile(dir, QStringLiteral("short.sgy"), QByteArray(100, '\0'));
+    QVERIFY(!shortPath.isEmpty());
+    err.clear();
+    QVERIFY(!reader.open(shortPath, &err));
+    QVERIFY(!err.isEmpty());
+    QCOMPARE(reader.traceCount(), 0);
+
+    // 失败后在同一实例上重开合法文件须无残留状态。
+    const QString goodPath = segyPureWriteFile(dir, QStringLiteral("good.sgy"), segyPureBuildSegy());
+    QVERIFY(!goodPath.isEmpty());
+    err.clear();
+    QVERIFY2(reader.open(goodPath, &err), qPrintable(err));
+    QCOMPARE(reader.traceCount(), 12);
+    QCOMPARE(reader.samplesPerTrace(), 16);
   }
 };
 

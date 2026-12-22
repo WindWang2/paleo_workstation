@@ -319,7 +319,6 @@ add_library(paleo_io_obj OBJECT
   src/io/dataimport_folder.cpp                      # 方向57：文件夹导入/预览/plan 执行面
   src/io/dataimport_pyramids.cpp                    # 方向57：栅格金字塔/概览族
   src/io/dataimport_document.cpp                    # 外链源重定位（relocateVersionSource）
-  src/io/segyreader.cpp                             # wave/segy
   src/io/wellsitinglayerstore.cpp
   src/io/horizonbinner.cpp                          # horizon scatter -> binned time raster
   src/io/attrgridout.cpp                            # goal/attr-volume：时间切片属性网格 → 地理参考 GeoTIFF

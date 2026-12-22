@@ -174,11 +174,26 @@
       "lrucache.h",
       "lascache.h",
       "catalog/",
-      "metadata/"
+      "metadata/",
+      "segyindexstore.h",
+      "segyindexvalidate.h",
+      "shacache.h",
+      "welltable.h",
+      "checkshotexchange.h",
+      "horizonbinner.h",
+      "rasterpyramid.h",
+      "paleoprojectstore.h",
+      "mapversionstore.h",
+      "layermanifest.h",
+      "metastore.h",
+      "datacatalog.h",
+      "importledger.h"
     ],
     "持久化": [
       "dataimportservice.h",
-      "ingestplan.h"
+      "ingestplan.h",
+      "dataimport_internal.h",
+      "welltableimport.h"
     ],
     "导入编排": []
   },

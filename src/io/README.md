@@ -32,7 +32,7 @@
 
 `paleo_io_parse` 是可独立链接的纯格式解析/字节读写子库：LAS/LIS/DLIS 与统一井曲线分派、井文本记录、Strict/SpreadsheetML 井曲线、岩屑表、ZIP/SFPKG、外委工作簿、XML 安全策略、编码识别、有界读取与大对象分配审计。它直接依赖 Qt 与 `paleo_domain` 的记录/数值类型，不编进 catalog/metadata 持久化、`DataImportService`/`ingestplan` 导入编排、缓存索引或 `areamodel`。本批的「独立」口径是脱离 `paleo_io` 的编排/持久化/缓存闭包；更细的 domain-records 依赖瘦身是后续项。`paleo_io` 继续承载这些剩余编排/持久化/缓存适配并 `PUBLIC` 依赖 `paleo_io_parse`，所以既有消费方不必改 include。
 
-解析 focused 测试直接链接 `paleo_io_parse`（如 `tst_las`、`tst_dlisparser`、`tst_lisparser`、`tst_welllogtext`、`tst_io_workbook_edges`、`tst_io_ziparchive_unit`、`tst_io_sfpkg*`、`tst_boundedread`、`tst_projectparsers`、`tst_io_laswriter`、`tst_import_geoaffine`），用来锁住纯解析面可以脱离导入编排与持久化库独立构建/测试。`tools/layering_vocab.json` 的 io 角色禁表同步禁止「解析」文件 include catalog/metadata 目录。
+解析 focused 测试直接链接 `paleo_io_parse`（如 `tst_las`、`tst_dlisparser`、`tst_lisparser`、`tst_welllogtext`、`tst_io_workbook_edges`、`tst_io_ziparchive_unit`、`tst_io_sfpkg*`、`tst_boundedread`、`tst_io_parse_coverage / tst_welllog_format_batch`、`tst_io_laswriter`、`tst_import_geoaffine`），用来锁住纯解析面可以脱离导入编排与持久化库独立构建/测试。`tools/layering_vocab.json` 的 io 角色禁表同步禁止「解析」文件 include catalog/metadata 目录。
 
 ## 格式交换读写族迁入与解析面裁决闭环（#1027 第三批）
 
@@ -92,7 +92,7 @@
 - `segyTextHeaderIsEbcdic` / `segyTextHeaderEncodeEbcdic` 承接投影写回所需的源编码判定与 Latin-1→cp037 写回；反向表初始化改为 C++11 magic static，保持未映射字节写 0 的原语义同时不携带旧静态初始化竞态；
 - `isEndText` 仍只是投影编排扫描 decoded text 的本地标记判断，不扩大 parse API。
 
-`projectcoordinates.h` 不再声明 `segyTextHeaderToString`：该符号原有消费方只有 io 内 `dataimport_coordinates.cpp` 与 `tests/tst_projectcoordinates.cpp`，二者已直接 include `segytextheader.h`；无 workflow/services/ui 消费，因此本批完整退出投影门面，不增设兼容转发。既有瘦链 `tst_projectparsers`（`paleo_io_parse`）补 cp037/Latin-1 识别、编码钉点与 round-trip 直通覆盖；`tst_projectcoordinates` 继续覆盖投影编排真实使用链。`projectSegyFile` 的道头坐标转换、扩展文本头扫描、`.partial` 发布和 C38/EPSG 行写回语义不变。此件不是 `segyreader` 迁移：reader、缓存索引与索引校验仍按既有阻塞裁决不动。
+`projectcoordinates.h` 不再声明 `segyTextHeaderToString`：该符号原有消费方只有 io 内 `dataimport_coordinates.cpp` 与 `tests/tst_projectcoordinates.cpp`，二者已直接 include `segytextheader.h`；无 workflow/services/ui 消费，因此本批完整退出投影门面，不增设兼容转发。既有瘦链 `tst_io_parse_coverage / tst_welllog_format_batch`（`paleo_io_parse`）补 cp037/Latin-1 识别、编码钉点与 round-trip 直通覆盖；`tst_projectcoordinates` 继续覆盖投影编排真实使用链。`projectSegyFile` 的道头坐标转换、扩展文本头扫描、`.partial` 发布和 C38/EPSG 行写回语义不变。此件不是 `segyreader` 迁移：reader、缓存索引与索引校验仍按既有阻塞裁决不动。
 
 ## welltable.h 兼容门面残余完整收口（#1027 第七批）
 
@@ -154,3 +154,16 @@ services 单点授权迁移（照批7 先例，范围只此一件、仅 include 
 - `vdbwellrecords.cpp` 审计裁决：保留在 `paleo_io` 不迁 `paleo_io_parse`。批3 表中未点名它，本批核查其依赖：`vdbwellrecords.cpp:498/:509` 调用 `welltable.h` 的 `projectWellCoordinates` 坐标投影编排（实现在 `paleo_io_obj` 的 `welltableprojection` 族，位于 `paleo_runtime.dll`），若迁进 `paleo_io_parse`（`paleo_core_sdk.dll`）会引入 `paleo_core_sdk -> paleo_runtime` 的逆向 DLL 依赖边，故保留原归属、原 include 不动。
 - 直测：新增 `tests/io/tst_segydecode.cpp` 并入既有纯 parse 批次 `tst_io_parse_format_batch`（`LIBS paleo_io_parse Qt6::Core ZLIB::ZLIB`，不新增物理测试可执行文件，模块归属 `io_parse`），直接覆盖 IBM 浮点与 1/2/3/5/8 格式大小端、短缓冲 `segy_decode_failed` code 与 message 区分、非有限值计数与 32 下标截断、道 ns 分类矩阵、ASCII/EBCDIC EndText 与极值 qint32 四角槽位；既有 `tst_segy_endian` / `tst_segy` / SEG-Y 读取测试继续钉 `SegyReader` 委托链零行为漂移。
 - 剩余后续项不变：拆 `segyreader` 纯扫描门面与磁盘索引缓存编排（`openCached/snapshot/restore/resumeScan` 出 `paleo_io`）、`checkshotexchange`/`horizonnativegrid`/`lasalias`/`partialread` 按批3 原裁决处理，GPKG schema 与导入回滚契约不在本批触碰面。
+
+## 批 12（#1027 最终收口：切断 `segyreader` 纯扫描与磁盘索引缓存）
+
+1. **`segyreader` 三向拆分（公共类 `SegyReader` 签名与 `segyreader.h` 零改动）**：
+   - `src/io/segyreader.cpp`（`// io 角色：解析`，移入 `paleo_io_parse_obj` → `paleo_core_sdk.dll`）：头解析 `parseSegyHeaders`、方言探针 `probeDialect`、顺序扫描 `scanTracesSequential`、ordinal 收尾 `finalizeOrdinalIndexing`、纯 `open` 编排及共享几何/行哈希状态维护，1668 → 682 行（`file-budget` 对应 `1668` 行删除回阈值内）。不再引用 `segyindexstore.h` / `segyindexvalidate.h`。
+   - `src/io/segyreader_traces.cpp`（`// io 角色：解析`，入 `paleo_io_parse_obj`）：纯道/线读取 `readInlineCoordinates` / `decodeTrace` / `readByIndexList` / `traces` / `readInline` / `readCrossline` 与行号枚举（267 行）。
+   - `src/io/segyreadercache.cpp`（`// io 角色：持久化`，留 `paleo_io_obj` → `paleo_runtime.dll`）：`openCached` / `snapshot` / `restore` / `indexStats` / `scanParallel` / `resumeScan` 及索引采用辅助函数，唯一依赖 `SegyIndexStore`/`SegyIndexAudit` 的 TU；通过既有 `.def` 导出跨 DLL 调用纯扫描私有成员（`paleo_runtime` PUBLIC 链 `paleo_core_sdk`）。9 个文件内辅助函数提取为 `segyreader_internal.h` 中 `namespace segydetail` 的 `inline` 函数（0 `QString*` 出参），函数体逐字未改。
+2. **`io 角色` 禁表收紧（堵 `segyreader.cpp` 曾带 `解析` 却引 `segyindexstore.h` 的规则漏洞）**：
+   - `解析` 禁表新增：`segyindexstore.h`、`segyindexvalidate.h`、`shacache.h`、`welltable.h`、`checkshotexchange.h`、`horizonbinner.h`、`rasterpyramid.h`、`paleoprojectstore.h`、`mapversionstore.h`、`layermanifest.h`、`metastore.h`、`datacatalog.h`、`importledger.h`。
+   - `持久化` 禁表补齐 `dataimport_internal.h`、`welltableimport.h`；`segyindexstore.{h,cpp}`、`segyindexvalidate.{h,cpp}` 标 `// io 角色：持久化`。
+   - 不变量机械成立：`paleo_io_parse_obj` 全部 `.cpp` 标 `解析`（32/32）；`paleo_io_obj` 中 `解析` 标签 `.cpp` 数为 **0**（纯解析全在 `paleo_io_parse_obj`）。
+3. **批 3 原裁决保留项的最终归属（不是未完成的 parser 迁移债）**：`checkshotexchange`（经 `managedpath` 写工程临时目录 + vendor parser）、`horizonnativegrid`（绑定 catalog/GDAL `horizonbinner` 网格门面）、`partialread`（部分读取混合 `.tmp/.partial` 清扫与 PID `.wlock` 锁等 OS 文件卫生）、`lasalias`（助记符字符串归一，非格式字节解析）、`vdbwellrecords`（依赖 `projectWellCoordinates` 投影编排，迁 `paleo_core_sdk` 会引入逆向 DLL 环）——均为 `io` 职责内的文件/路径/缓存与工程适配器，按本 README 边界章程留在 `paleo_io`，不强行塞进纯解析子库，也不进 `src/metadata` store。
+4. **纯解析直测**：在只链 `paleo_io_parse`（`paleo_core_sdk`，无 `paleo_runtime`）的既有 `tst_io_parse_format_batch` 内的 `tests/io/tst_io_parse_coverage.cpp` 增 2 个槽 `testSegyReaderPureOpenAndLineReads` / `testSegyReaderPureOpenFailureIsHonest`（自造合成 SEG-Y 字节夹具，直调 `SegyReader::open` 与道/线读取、坐标与失败重开）。不新增逻辑测试名、不新增物理 exe，覆盖 `segyreader` 纯读 + 既有 LAS/LIS/DLIS/outsource/wellcompositexml 等 16 个 `io_parse` 逻辑测试。

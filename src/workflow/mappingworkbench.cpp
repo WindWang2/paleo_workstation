@@ -91,22 +91,22 @@ MappingWorkbench::MappingWorkbench(QgisLayerService *layers,
     : QObject(parent), m_layers(layers), m_processing(processing),
       m_project(project), m_constraints(constraints), m_readCache(std::make_unique<MappingReadCache>()) {
   if (m_constraints) // #742：会话外绘制约束与固定层级共用工作台撤销栈
-    m_constraints->setPropertyEditStack(&m_propertyEdits);
-  m_explanationSvc = new MappingExplanationService(this);
+    m_constraints->setPropertyEditStack(&m_vs->edits());
+  m_xs->service() = new MappingExplanationService(this);
   // G08/X9 证据索引同步子系统（#978 提取）：终态信号原样外发，公共 API
   // evidenceReverseQuery/startEvidenceIndexSync 由 impactadapter.cpp 委托组件。
   m_evidenceIndexSync = std::make_unique<MappingEvidenceIndexSync>(this);
   connect(m_evidenceIndexSync.get(), &MappingEvidenceIndexSync::synced, this,
           &MappingWorkbench::evidenceIndexSynced);
   wireJobComponents();
-  connect(m_explanationSvc, &MappingExplanationService::statusChanged, this,
+  connect(m_xs->service(), &MappingExplanationService::statusChanged, this,
           &MappingWorkbench::explanationStatusChanged);
-  connect(m_explanationSvc, &MappingExplanationService::busyChanged, this,
+  connect(m_xs->service(), &MappingExplanationService::busyChanged, this,
           [this](bool, const QString &) { emit explanationStatusChanged(); });
-  connect(m_explanationSvc, &MappingExplanationService::explanationReady, this,
+  connect(m_xs->service(), &MappingExplanationService::explanationReady, this,
           &MappingWorkbench::onBackgroundExplanationReady);
   connect(&FaciesDisplaySettings::instance(), &FaciesDisplaySettings::thresholdsChanged,
-      this, [this] { updateDisplayScale(m_displayScale); emit changed(); });
+      this, [this] { updateDisplayScale(m_vs->scale()); emit changed(); });
   // 方向51：不再自装测试替身（原先这里 setPredictionService(new <替身>(this))，
   // 产品里的远端预测就这样悄悄跑着假数据）。
   // 远端预测由装配根显式注入（app/aiwiring.cpp）；本地层位窗聚类是用户
@@ -149,11 +149,11 @@ MappingWorkbench::MappingWorkbench(QgisLayerService *layers,
   connect(m_layers, &QgisLayerService::layerDeclared, this,
           [this] { m_readCache->invalidateProducts(); emit changed(); });
   connect(this, &MappingWorkbench::predictionProgress, this, [this](int p) {
-    if (m_task)
-      m_task->reportBytes(std::clamp(p, 0, 100), 100);
+    if (m_ps->task())
+      m_ps->task()->reportBytes(std::clamp(p, 0, 100), 100);
   });
   connect(this, &MappingWorkbench::predictionDetailChanged, this, [this](const QString &detail) {
-    if (m_task) m_task->reportDetail(detail);
+    if (m_ps->task()) m_ps->task()->reportDetail(detail);
   });
   // 不在 constraintAdded 上自动快照：每画一条线出一个「约束过程·vN」版本
   // 会刷屏图层树。快照只在使用点做——generateFactor/importConstraints
@@ -163,18 +163,18 @@ MappingWorkbench::MappingWorkbench(QgisLayerService *layers,
 MappingWorkbench::~MappingWorkbench() {
   cancelClusterWellPreview();
   cancelBackgroundExplanation();
-  delete m_explanationSvc;
-  m_explanationSvc = nullptr;
+  delete m_xs->service();
+  m_xs->service() = nullptr;
   if (m_constraints)
     m_constraints->setPropertyEditStack(nullptr);
-  if (m_predictionSession.mockCancelled)
-    m_predictionSession.mockCancelled->store(true);
-  if (m_predictionSession.prepareCancelled)
-    m_predictionSession.prepareCancelled->store(true);
+  if (m_ps->session().mockCancelled)
+    m_ps->session().mockCancelled->store(true);
+  if (m_ps->session().prepareCancelled)
+    m_ps->session().prepareCancelled->store(true);
 }
 void MappingWorkbench::bindCatalog(DataCatalog *catalog, const QString &dir) {
   cancelClusterWellPreview();
-  m_propertyEdits.clear(); // #741：旧工程的属性撤销历史随工程切换作废
+  m_vs->resetForProject(); // #741：旧工程的属性撤销历史随工程切换作废（并推进组件代次）
   cancelPrediction();
   // 综合编图的在飞取消与代次作废由组件 bind 按旧 inline runner 同序收口。
   m_composeService->bind(catalog, dir);
@@ -188,39 +188,39 @@ void MappingWorkbench::bindCatalog(DataCatalog *catalog, const QString &dir) {
     disconnect(m_catalog, nullptr, this, nullptr);
   m_constraints->clearConstraintSnapshots(); // L-01：替代动态属性前缀清理暗道
   cancelBackgroundExplanation();
-  m_generatedExplanations.clear();
-  m_loadedDraftExplanations.clear();
-  m_lastAutoExplanations.clear();
-  m_editEvidence.clear();
-  m_draftEvidence.clear();
+  m_xs->generated().clear();
+  m_xs->loaded().clear();
+  m_xs->lastAuto().clear();
+  m_es->edit().clear();
+  m_es->draft().clear();
   emit editEvidenceChanged();
   emit explanationStatusChanged();
   m_catalog = catalog;
-  m_catalogSyncQueued = false;
+  m_as->resetForProject();
   m_dir = dir;
   m_readCache->resetAll();
-  for (const auto &adapter : std::as_const(m_evidenceSpatialAdapters)) delete adapter.data();
-  m_evidenceSpatialAdapters.clear();
-  m_attributionLayers.clear(); // shared_ptr 缓存：清表即释放缓存引用
-  m_attributionLru.clear();
+  for (const auto &adapter : std::as_const(m_es->adapters())) delete adapter.data();
+  m_es->adapters().clear();
+  m_es->layers().clear(); // shared_ptr 缓存：清表即释放缓存引用
+  m_es->lru().clear();
   // G08：反向索引 sidecar 绑定工程目录——切工程必须重置，否则反查打到
   // 旧工程的索引（头文件注释承诺的行为）。#978：重置与新上下文一并委托组件。
   m_evidenceIndexSync->bind(catalog, dir);
   m_constraintImportJob->bind(catalog, dir); // 重绑作废跨工程晚到 commit
-  if (m_wellRemote) m_wellRemote->bindCatalog(catalog, dir);
+  if (m_ps->wellRemote()) m_ps->wellRemote()->bindCatalog(catalog, dir);
   if (catalog)
     connect(catalog, &DataCatalog::changed, this, [this] {
       m_readCache->invalidateIndexAndProducts();
-      if (m_catalogSyncQueued)
+      if (m_as->syncFlag())
         return;
-      m_catalogSyncQueued = true;
+      m_as->syncFlag() = true;
       const QPointer<DataCatalog> bound = m_catalog;
       QMetaObject::invokeMethod(
           this,
           [this, bound] {
             if (m_catalog != bound)
               return;
-            m_catalogSyncQueued = false;
+            m_as->syncFlag() = false;
             synchronizeCatalogLayers();
             emit changed();
           },
@@ -275,7 +275,7 @@ void MappingWorkbench::synchronizeCatalogLayers() {
       const auto title = e.value("title", a.displayName).toString();
       const auto unit = e.value("unitSelection").toMap();
       const auto legacyTitle = title + tr(" · v%1").arg(v.versionNumber);
-      d.title = paleo::mapcaption::productTitle(title, d.horizon, unit, m_analysisUnit, v.versionNumber, true);
+      d.title = paleo::mapcaption::productTitle(title, d.horizon, unit, m_as->unit(), v.versionNumber, true);
       d.title.replace(QStringLiteral("测井优势相"), QStringLiteral("测井相"));
       if (e.value("kind") == "constraint_snapshot" &&
           m_catalog->currentVersion(a.id).id != v.id) {
@@ -297,7 +297,7 @@ void MappingWorkbench::synchronizeCatalogLayers() {
           d.layerId = draftId;
           d.source = wp + QStringLiteral("|layername=features");
           const auto legacyDraft = e.value("title").toString() + tr(" · 工作副本");
-          d.title = paleo::mapcaption::productTitle(legacyDraft, d.horizon, unit, m_analysisUnit, 0, true);
+          d.title = paleo::mapcaption::productTitle(legacyDraft, d.horizon, unit, m_as->unit(), 0, true);
           d.title.replace(QStringLiteral("测井优势相"), QStringLiteral("测井相"));
           declareMissing(d, legacyDraft);
         }
@@ -332,31 +332,31 @@ QString MappingWorkbench::layerForVersion(const QString &versionId,
 }
 void MappingWorkbench::setPredictionService(RemotePredictionService *service) {
   cancelPrediction();
-  if (m_remote)
-    disconnect(m_remote, nullptr, this, nullptr);
-  m_remote = service;
+  if (m_ps->remote())
+    disconnect(m_ps->remote(), nullptr, this, nullptr);
+  m_ps->remote() = service;
   connectPredictionService(service);
 }
 void MappingWorkbench::setWellPredictionService(WellPredictionService *service) {
   cancelPrediction();
-  if (m_wellRemote) disconnect(m_wellRemote, nullptr, this, nullptr);
-  m_wellRemote = service;
+  if (m_ps->wellRemote()) disconnect(m_ps->wellRemote(), nullptr, this, nullptr);
+  m_ps->wellRemote() = service;
   if (service) {
     service->setTaskService(m_taskSvc);
     service->bindCatalog(m_catalog, m_dir);
     connect(service, &WellPredictionService::detailChanged, this,
             [this](const QString &id, const QString &detail) {
-      if (id != m_predictionSession.request.id) return;
+      if (id != m_ps->session().request.id) return;
       emit predictionDetailChanged(detail);
     });
     connect(service, &WellPredictionService::readinessReady, this,
             [this](const QString &id, const QVariantList &wells, const QString &error) {
-      if (id.isEmpty() || id != m_readinessId) return; // 迟到/被取代的检查不回显
-      const QString horizon = m_readinessHorizon;
-      const QStringList missing = m_readinessMissing;
-      m_readinessId.clear();
-      m_readinessHorizon.clear();
-      m_readinessMissing.clear();
+      if (id.isEmpty() || id != m_ps->readyId()) return; // 迟到/被取代的检查不回显
+      const QString horizon = m_ps->readyHor();
+      const QStringList missing = m_ps->missing();
+      m_ps->readyId().clear();
+      m_ps->readyHor().clear();
+      m_ps->missing().clear();
       QVariantList rows = wells;
       if (error.isEmpty())
         for (const auto &idMissing : missing)
@@ -369,7 +369,7 @@ void MappingWorkbench::setWellPredictionService(WellPredictionService *service) 
   emit predictionStatusChanged();
 }
 QString MappingWorkbench::wellPredictionStatusHint() const {
-  return m_wellRemote ? m_wellRemote->statusHint() : predictionStatusHint();
+  return m_ps->wellRemote() ? m_ps->wellRemote()->statusHint() : predictionStatusHint();
 }
 void MappingWorkbench::connectPredictionService(RemotePredictionService *service) {
   if (!service)
@@ -378,27 +378,27 @@ void MappingWorkbench::connectPredictionService(RemotePredictionService *service
           &MappingWorkbench::finishPrediction);
   connect(service, &RemotePredictionService::progress, this,
           [this](const QString &id, int p) {
-            if (id == m_predictionSession.request.id)
+            if (id == m_ps->session().request.id)
               emit predictionProgress(p);
           });
   connect(service, &RemotePredictionService::failed, this,
           [this](const QString &id, const QString &message) {
-            if (id != m_predictionSession.request.id)
+            if (id != m_ps->session().request.id)
               return;
-            m_predictionSession.request = {};
+            m_ps->session().request = {};
             endPredictionTask(message);
             emit predictionBusyChanged(false);
             emit errorOccurred(message);
           });
 }
 void MappingWorkbench::setPredictionStatusHint(const QString &hint) {
-  if (m_predictionHint == hint)
+  if (m_ps->hint() == hint)
     return;
-  m_predictionHint = hint;
+  m_ps->hint() = hint;
   emit predictionStatusChanged();
 }
 bool MappingWorkbench::ready(const QString &h, QString *error, const paleo::strat::UnitSelection *sourceUnit) const {
-  const auto &unit = sourceUnit ? *sourceUnit : m_analysisUnit;
+  const auto &unit = sourceUnit ? *sourceUnit : m_as->unit();
   if (!m_catalog || !m_catalog->isOpen() || m_dir.isEmpty()) {
     fail(error, tr("请先打开可写工程"));
     return false;
@@ -441,7 +441,7 @@ QVariantList MappingWorkbench::facies(const QString &h) const {
 }
 bool MappingWorkbench::saveFacies(const QString &h, const QVariantList &items,
                                   QString *error) {
-  return saveFaciesForUnit(h, items, m_analysisUnit, error);
+  return saveFaciesForUnit(h, items, m_as->unit(), error);
 }
 bool MappingWorkbench::saveFaciesForUnit(const QString &h, const QVariantList &items,
                                          const paleo::strat::UnitSelection &unit, QString *error) {
@@ -603,7 +603,7 @@ QVariantList MappingWorkbench::products(const QString &h) const {
     // 无层位声明（井位/测区/底图）在任何视图都保留。
     const auto v = versionForLayer(d.layerId);
     const auto e = v.extra;
-    if (m_retiredAnalysisHorizons.contains(d.horizon) || paleo::strat::isRetiredLayerHorizon(d.horizon) ||
+    if (m_readCache->isProductHorizonRetired(d.horizon) || paleo::strat::isRetiredLayerHorizon(d.horizon) ||
         paleo::strat::isRetiredAnalysisResult(e)) continue;
     // Current aliases remain in the layer tree; the result list shows one row
     // per immutable version plus each writable draft.
@@ -753,7 +753,7 @@ QString MappingWorkbench::record(const QString &path, const QString &h,
   d.source = registeredPath + suffix;
   d.group = group;
   d.title = paleo::mapcaption::productTitle(title, h, registered.extra.value("unitSelection").toMap(),
-                                           m_analysisUnit, registered.versionNumber, true);
+                                           m_as->unit(), registered.versionNumber, true);
   if (!m_layers->declare(d, error)) {
     discardStagingInput();
     return {};
@@ -919,8 +919,8 @@ bool MappingWorkbench::generateFactor(const QString &h, const QString &factor,
   // P3：正式单因素生成携带冻结单元上下文——引擎入口（ConstraintWorkflow::
   // generateFactor）已按 DS 实体核验并统一派生成果/约束双键；映射层位界面名
   // 不再单独驱动成果键。无有效单元时由引擎按工程方案存在性明确拒绝。
-  if (m_analysisUnit.isValid() && h == paleo::strat::analysisLayerKey(m_analysisUnit))
-    options.insert(QStringLiteral("unitSelection"), paleo::strat::toMap(m_analysisUnit));
+  if (m_as->unit().isValid() && h == paleo::strat::analysisLayerKey(m_as->unit()))
+    options.insert(QStringLiteral("unitSelection"), paleo::strat::toMap(m_as->unit()));
   if (!points.isEmpty()) {
     auto parent = ensureInputVersion(points, error);
     if (parent.isEmpty())

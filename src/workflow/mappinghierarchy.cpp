@@ -31,7 +31,7 @@ QString MappingWorkbench::displayMode(const QString &id) const {
           .toString());
 }
 QString MappingWorkbench::resolvedLevel(const QString &id) const {
-  return FaciesHierarchy::resolveLevel(displayMode(id), m_displayScale, displayThresholds());
+  return FaciesHierarchy::resolveLevel(displayMode(id), m_vs->scale(), displayThresholds());
 }
 FaciesHierarchy::ScaleThresholds MappingWorkbench::displayThresholds() const {
   return FaciesDisplaySettings::instance().thresholds();
@@ -108,7 +108,7 @@ bool MappingWorkbench::setPinnedLevel(const QString &id, const QString &nodeKey,
   const QVariant after = encoded.isEmpty() ? QStringLiteral("{}") : encoded;
   if (!applyPinnedRaw(id, after))
     return refused(tr("请选择相图件"));
-  m_propertyEdits.record(remove ? tr("取消相类固定显示层级") : tr("固定相类显示层级"),
+  m_vs->edits().record(remove ? tr("取消相类固定显示层级") : tr("固定相类显示层级"),
                          [this, id, before] { return applyPinnedRaw(id, before); },
                          [this, id, after] { return applyPinnedRaw(id, after); });
   return true;
@@ -147,7 +147,7 @@ bool MappingWorkbench::setFeatureDisplayMode(const QString &id, const QList<qint
   return true;
 }
 void MappingWorkbench::updateDisplayScale(double scale) {
-  m_displayScale = scale;
+  m_vs->scale() = scale;
   for (const auto &d : m_layers->declared()) {
     const QVariant curResolved = paleo::qgis::layerCustomProperty(
         m_layers, d.layerId, QStringLiteral("paleo/faciesResolvedLevel"));

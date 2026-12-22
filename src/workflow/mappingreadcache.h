@@ -5,6 +5,7 @@
 #include "../io/lasdoc.h"
 
 #include <QHash>
+#include <QSet>
 #include <QString>
 #include <QVariantList>
 #include <QtGlobal>
@@ -39,6 +40,13 @@ class MappingReadCache
     LasDoc cachedLog() const { return m_logCache; }
     void setCachedLog(const QString &versionId, const LasDoc &doc);
 
+    // #978：已退役分析层位过滤集（原门面 m_retiredAnalysisHorizons 迁入）。
+    // setRetiredHorizons 返回是否变化；变化时内部调用 invalidateProducts() 推进代次并失效产品缓存。
+    // 注意：与原门面语义一致，resetAll() 不清 m_retiredHorizons（bindCatalog 原不清该集合）。
+    bool setRetiredHorizons(const QSet<QString> &horizons);
+    bool isProductHorizonRetired(const QString &horizon) const;
+    QSet<QString> retiredHorizons() const { return m_retiredHorizons; }
+
   private:
     static void insertMax(QHash<QString, CatalogVersion> &index,
                           const QString &key, const CatalogVersion &v);
@@ -52,5 +60,6 @@ class MappingReadCache
     bool m_productsValid = false;
     QString m_logVersion;
     LasDoc m_logCache;
+    QSet<QString> m_retiredHorizons;
     quint64 m_generation = 0;
 };

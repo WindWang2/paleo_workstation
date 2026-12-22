@@ -804,6 +804,20 @@ add_paleo_test(tst_mappingconstraintimportjob LIBS paleo_workflow MODULE workflo
 # anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
 # 夹具依赖、perf/RUN_SERIAL 属性或自定义 main。`PALEO_SOURCE_DIR` 窄依赖源码闸
 # 原样挂到 runner，保持四个消费测试的源码树判定不变。
+# #978 收口：5 个工作台窄状态组件（各自拥有 generation 与状态容器）入既有 paleo_workflow_mapping_obj。
+target_sources(paleo_workflow_mapping_obj PRIVATE
+  src/workflow/mappingviewstate.h
+  src/workflow/mappingviewstate.cpp
+  src/workflow/mappinganalysisunitstate.h
+  src/workflow/mappinganalysisunitstate.cpp
+  src/workflow/mappingevidencestate.h
+  src/workflow/mappingevidencestate.cpp
+  src/workflow/mappingexplanationstate.h
+  src/workflow/mappingexplanationstate.cpp
+  src/workflow/mappingpredictionstate.h
+  src/workflow/mappingpredictionstate.cpp
+)
+
 add_paleo_test_batch(tst_mapping_components_batch
   MODULE workflow
   LIBS paleo_workflow
@@ -814,13 +828,23 @@ add_paleo_test_batch(tst_mapping_components_batch
     tst_mappingpolygonizeservice
     tst_mappingevidenceindexsync
     tst_mappingreadcache
+    tst_mappingviewstate
+    tst_mappinganalysisunitstate
+    tst_mappingevidencestate
+    tst_mappingexplanationstate
+    tst_mappingpredictionstate
   SOURCES
     tests/workflow/tst_mappingimpactanalyzer.cpp
     tests/workflow/tst_mappingcomposeservice.cpp
     tests/workflow/tst_mappingeditingversionservice.cpp
     tests/workflow/tst_mappingpolygonizeservice.cpp
     tests/workflow/tst_mappingevidenceindexsync.cpp
-    tests/workflow/tst_mappingreadcache.cpp)
+    tests/workflow/tst_mappingreadcache.cpp
+    tests/workflow/tst_mappingviewstate.cpp
+    tests/workflow/tst_mappinganalysisunitstate.cpp
+    tests/workflow/tst_mappingevidencestate.cpp
+    tests/workflow/tst_mappingexplanationstate.cpp
+    tests/workflow/tst_mappingpredictionstate.cpp)
 target_compile_definitions(tst_mapping_components_batch PRIVATE
   PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_paleo_test(tst_evidencee2e LIBS paleo_workflow MODULE workflow)  # G14/G11：端到端场景 + 点击路径有界性与 BASELINE

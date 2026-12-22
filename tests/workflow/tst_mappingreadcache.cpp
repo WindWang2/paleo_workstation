@@ -122,6 +122,29 @@ private slots:
     c.resetAll();
     QVERIFY(c.generation() > g3);
   }
+
+  void retiredHorizonsChangeInvalidatesWithGenerationAndUnchangedSetNoop()
+  {
+    MappingReadCache c;
+    const quint64 g0 = c.generation();
+    QVERIFY(c.setRetiredHorizons(QSet<QString>{QStringLiteral("H1")}));
+    QVERIFY(c.generation() > g0);
+    QVERIFY(c.isProductHorizonRetired(QStringLiteral("H1")));
+    QVERIFY(!c.isProductHorizonRetired(QStringLiteral("H2")));
+    const quint64 g1 = c.generation();
+    QVERIFY(!c.setRetiredHorizons(QSet<QString>{QStringLiteral("H1")}));
+    QCOMPARE(c.generation(), g1);
+  }
+
+  void retiredHorizonsSurviveResetAllMatchingBindCatalogSemantics()
+  {
+    MappingReadCache c;
+    QVERIFY(c.setRetiredHorizons(QSet<QString>{QStringLiteral("H7")}));
+    const quint64 g1 = c.generation();
+    c.resetAll();
+    QVERIFY(c.generation() > g1);
+    QVERIFY(c.isProductHorizonRetired(QStringLiteral("H7")));
+  }
 };
 
 PALEO_QTEST_MAIN(TestMappingReadCache)

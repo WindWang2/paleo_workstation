@@ -138,7 +138,7 @@ QString MappingWorkbench::saveClusterAssignments(const QString &id, const QVaria
   }
   // Multiple synchronous layer-tree and product notifications can present the same version.
   // Preserve the view for the entire registration, just like an editing working copy.
-  QScopedValueRollback<bool> preserveViewport(m_preserveEditingView, true);
+  QScopedValueRollback<bool> preserveViewport(m_vs->presFlag(), true);
   const auto output = record(path, h, "edited_facies", tr("%1 · 聚类面人工解释").arg(h),
                              "vector", parents, extra, error, "|layername=cluster_patches");
   if (!output.isEmpty()) {

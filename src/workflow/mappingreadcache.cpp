@@ -75,3 +75,17 @@ void MappingReadCache::setCachedLog(const QString &versionId, const LasDoc &doc)
   m_logVersion = versionId;
   m_logCache = doc;
 }
+
+bool MappingReadCache::setRetiredHorizons(const QSet<QString> &horizons)
+{
+  if (m_retiredHorizons == horizons)
+    return false;
+  m_retiredHorizons = horizons;
+  invalidateProducts();
+  return true;
+}
+
+bool MappingReadCache::isProductHorizonRetired(const QString &horizon) const
+{
+  return m_retiredHorizons.contains(horizon);
+}

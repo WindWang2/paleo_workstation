@@ -178,23 +178,23 @@ bool MappingWorkbench::previewClusterWells(const QString &id,const QStringList &
   auto *watcher=new QFutureWatcher<void>(this);
   connect(watcher,&QFutureWatcher<void>::finished,this,[this,watcher,job] {
     watcher->deleteLater();
-    if(job!=m_clusterPreview || job->cancelled.load()) return;
-    if(!job->error.isEmpty()) { m_clusterPreview.reset(); emit errorOccurred(job->error); return; }
+    if(job!=m_ps->cluster() || job->cancelled.load()) return;
+    if(!job->error.isEmpty()) { m_ps->cluster().reset(); emit errorOccurred(job->error); return; }
     job->ready=true;
     emit clusterWellPreviewReady(job->patchLayer,job->summary);
   });
-  m_clusterPreview=job;
+  m_ps->cluster()=job;
   watcher->setFuture(QtConcurrent::run(paleo::tasks::pool(m_taskSvc),[job,context]{prepareOutputs(*job,context);}));
   return true;
 }
 
 void MappingWorkbench::cancelClusterWellPreview() {
-  if(m_clusterPreview) m_clusterPreview->cancelled.store(true);
-  m_clusterPreview.reset();
+  if(m_ps->cluster()) m_ps->cluster()->cancelled.store(true);
+  m_ps->cluster().reset();
 }
 
 bool MappingWorkbench::applyClusterWellPreview(const QString &id,QString *error) {
-  auto job=m_clusterPreview;
+  auto job=m_ps->cluster();
   const auto patch=versionForLayer(id);
   if(!job || !job->ready || job->patchLayer!=id || job->projectDir!=m_dir ||
      job->patches.id!=patch.id || !job->summary.value("voting_wells").toInt())
@@ -235,7 +235,7 @@ bool MappingWorkbench::applyClusterWellPreview(const QString &id,QString *error)
   if(!registrar.commitSet(assignmentSpec(),job->outputs,parents,assignmentSpec().id,extra,receipt))
     return fail(error,receipt.error);
   job->published=true;
-  m_clusterPreview.reset();
+  m_ps->cluster().reset();
   synchronizeCatalogLayers();
   emit changed();
   emit productReady(job->horizon,QStringLiteral("product.")+job->outputs.id);

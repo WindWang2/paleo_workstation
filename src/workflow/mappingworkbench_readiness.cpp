@@ -29,7 +29,7 @@ bool MappingWorkbench::checkWellReadiness(const QString &h, const QStringList &i
     return false;
   if (busy())
     return reject(tr("预测运行中，完成后再检查"));
-  if (!m_wellRemote)
+  if (!m_ps->wellRemote())
     return reject(tr("测井远端预测未装配"));
   if (ids.isEmpty())
     return reject(tr("请至少勾选一口井"));
@@ -37,9 +37,9 @@ bool MappingWorkbench::checkWellReadiness(const QString &h, const QStringList &i
   request.id = QStringLiteral("readiness-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
   request.horizon = h;
   request.kind = QStringLiteral("wells");
-  if(m_analysisUnit.isValid()){
+  if(m_as->unit().isValid()){
     paleo::strat::UnitSelection frozen;
-    if(!paleo::strat::freezeAnalysisUnit(m_dir,m_analysisUnit,frozen,error))return false;
+    if(!paleo::strat::freezeAnalysisUnit(m_dir,m_as->unit(),frozen,error))return false;
     request.unitSelection=paleo::strat::toMap(frozen);
   }
   QSet<QString> seen;
@@ -50,15 +50,15 @@ bool MappingWorkbench::checkWellReadiness(const QString &h, const QStringList &i
     request.wells << wellRequestEntry(row, h);
   }
   // 勾选了但不在可用输入里的井（缺曲线/源文件）同样如实计入不可预测。
-  m_readinessMissing.clear();
+  m_ps->missing().clear();
   for (const auto &id : ids)
-    if (!seen.contains(id)) m_readinessMissing << id;
-  m_readinessId = request.id;
-  m_readinessHorizon = h;
+    if (!seen.contains(id)) m_ps->missing() << id;
+  m_ps->readyId() = request.id;
+  m_ps->readyHor() = h;
   if (request.wells.isEmpty()) {
-    m_readinessId.clear();
+    m_ps->readyId().clear();
     return reject(tr("所选井均缺少可读源文件或测井曲线"));
   }
-  m_wellRemote->check(request);
+  m_ps->wellRemote()->check(request);
   return true;
 }

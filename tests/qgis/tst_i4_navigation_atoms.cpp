@@ -16,19 +16,19 @@
 #include <QTemporaryDir>
 
 #include "../helpers/previewfixture.h"
-#include "../src/ai/chat/domaintools.h"
-#include "../src/ai/chat/navigationtools.h"
-#include "../src/catalog/datacatalog.h"
-#include "../src/linkage/seismicmaplink.h"
-#include "../src/linkage/selectioncontext.h"
-#include "../src/linkage/wellmaplink.h"
-#include "../src/qgis/agentmapnavigation.h"
-#include "../src/qgis/qgiscanvascontroller.h"
-#include "../src/services/paleotaskservice.h"
-#include "../src/ui/agentnavigationadapter.h"
-#include "../src/workflow/agentnavigation.h"
+#include "../../src/ai/chat/domaintools.h"
+#include "../../src/ai/chat/navigationtools.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/linkage/seismicmaplink.h"
+#include "../../src/linkage/selectioncontext.h"
+#include "../../src/linkage/wellmaplink.h"
+#include "../../src/qgis/agentmapnavigation.h"
+#include "../../src/qgis/qgiscanvascontroller.h"
+#include "../../src/services/paleotaskservice.h"
+#include "../../src/ui/agentnavigationadapter.h"
+#include "../../src/workflow/agentnavigation.h"
 
-#include "../src/qgis/qgisruntime.h"
+#include "../../src/qgis/qgisruntime.h"
 #include <qgsfeature.h>
 #include <qgsgeometry.h>
 #include <qgsmapcanvas.h>

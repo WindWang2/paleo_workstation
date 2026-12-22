@@ -618,7 +618,9 @@ target_sources(paleo_ui_shell_obj PRIVATE src/ui/paleomainwindow_timedepth.cpp)
 target_sources(paleo_ui_shell_obj PRIVATE src/ui/paleomainwindow_sections.cpp)
 add_paleo_test(tst_sections_alignment LIBS paleo_ui_seismic)
 # C3 第二撮：Theme 经 seismic PUBLIC；canvas 在 paleo_ui_seismic
-add_paleo_test(tst_deviatedseismic LIBS paleo_ui_seismic paleo_workflow)
+add_paleo_test(tst_deviatedseismic LIBS paleo_ui_seismic paleo_workflow
+  SOURCES tests/ui/tst_deviatedseismic.cpp
+)
 
 # ==== merged from cmake/extra-time-depth.cmake ====
 # goal/time-depth-velocity：时深转换与速度建模（algorithms 核 / workflow 执行器 / 测试）

@@ -1,5 +1,5 @@
 // 层：视图（测试壳位于 tests/，被测对象为 QGIS 封装层的属性表宿主）
-#include "../src/qgis/nativeattributetablehost.h"
+#include "../../src/qgis/nativeattributetablehost.h"
 
 #include <QtTest>
 
@@ -10,7 +10,7 @@
 #include <qgspointxy.h>
 #include <qgsvectorlayer.h>
 
-#include "../src/qgis/qgisruntime.h"
+#include "../../src/qgis/qgisruntime.h"
 
 // FD-004/R2-SF-04：PaleoAttributeTableHost 的破坏性确认 ask seam——注入后
 // 三分支（保存/放弃/取消）真实驱动编辑结局；未注入时 offscreen 保持直存

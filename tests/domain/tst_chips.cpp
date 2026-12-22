@@ -4,13 +4,13 @@
 #include <QSet>
 #include <QToolButton>
 
-#include "../src/domain/mappinghorizons.h"
-#include "../src/linkage/selectioncontext.h"
-#include "../src/metadata/layermanifest.h"
-#include "../src/qgis/qgislayerservice.h"
-#include "../src/qgis/qgisprojectservice.h"
-#include "../src/ui/horizonchipbar.h"
-#include "../src/ui/wellsection/wellsectionstyle.h"
+#include "../../src/domain/mappinghorizons.h"
+#include "../../src/linkage/selectioncontext.h"
+#include "../../src/metadata/layermanifest.h"
+#include "../../src/qgis/qgislayerservice.h"
+#include "../../src/qgis/qgisprojectservice.h"
+#include "../../src/ui/horizonchipbar.h"
+#include "../../src/ui/wellsection/wellsectionstyle.h"
 #include <qgsapplication.h>
 #include <qgsvectorlayer.h>
 

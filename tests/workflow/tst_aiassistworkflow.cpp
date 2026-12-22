@@ -23,15 +23,15 @@
 #include <gdal.h>
 #include <cpl_conv.h>
 
-#include "support/onnxfixture.h"
-#include "../src/ai/onnxpredictionservice.h"
-#include "../src/catalog/datacatalog.h"
-#include "../src/metadata/layermanifest.h"
-#include "../src/qgis/qgislayerservice.h"
-#include "../src/qgis/qgisprojectservice.h"
-#include "../src/qgis/qgisruntime.h"
-#include "../src/services/paleotaskservice.h"
-#include "../src/workflow/aiassistworkflow.h"
+#include "../support/onnxfixture.h"
+#include "../../src/ai/onnxpredictionservice.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/metadata/layermanifest.h"
+#include "../../src/qgis/qgislayerservice.h"
+#include "../../src/qgis/qgisprojectservice.h"
+#include "../../src/qgis/qgisruntime.h"
+#include "../../src/services/paleotaskservice.h"
+#include "../../src/workflow/aiassistworkflow.h"
 
 // goal/ai-geological-assist 轮3+5：AI 辅助工作流落地面。
 // · tile 分类产品三件套（相/掩膜/置信度）——低置信像素被处理是硬断言；

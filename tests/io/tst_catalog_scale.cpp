@@ -13,8 +13,8 @@
 #include <QHash>
 #include <QTemporaryDir>
 
-#include "../src/catalog/datacatalog.h"
-#include "../src/io/perffixtures.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/io/perffixtures.h"
 
 class TestCatalogScale : public QObject
 {

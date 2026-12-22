@@ -11,25 +11,25 @@
 #include <QSemaphore>
 #include <QScopeGuard>
 
-#include "../src/catalog/datacatalog.h"
-#include "../src/io/dataimportservice.h"
-#include "../src/metadata/layermanifest.h"
-#include "../src/metadata/paleoprojectfile.h"
-#include "../src/metadata/paleoprojectstore.h"
-#include "../src/qgis/qgislayerservice.h"
-#include "../src/qgis/qgisprojectservice.h"
-#include "../src/qgis/qgisruntime.h"
-#include "../src/workflow/folderimport.h"
-#include "../src/catalog/importledger.h"
-#include "../src/services/paleotaskservice.h"
-#include "../src/ui/dialogs/folderconfirm.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/io/dataimportservice.h"
+#include "../../src/metadata/layermanifest.h"
+#include "../../src/metadata/paleoprojectfile.h"
+#include "../../src/metadata/paleoprojectstore.h"
+#include "../../src/qgis/qgislayerservice.h"
+#include "../../src/qgis/qgisprojectservice.h"
+#include "../../src/qgis/qgisruntime.h"
+#include "../../src/workflow/folderimport.h"
+#include "../../src/catalog/importledger.h"
+#include "../../src/services/paleotaskservice.h"
+#include "../../src/ui/dialogs/folderconfirm.h"
 #include "../perfbudget_relax.h"
 
 #include <QDialog>
 #include <QElapsedTimer>
 #include <QLabel>
 #include <QPushButton>
-#include "../src/workflow/projectopen.h"
+#include "../../src/workflow/projectopen.h"
 
 class TestFolderImport : public QObject
 {

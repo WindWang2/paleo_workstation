@@ -8,7 +8,7 @@
 #include <QDir>
 #include <cmath>
 
-#include "../src/io/horizonbinner.h"
+#include "../../src/io/horizonbinner.h"
 
 #include <gdal.h>
 #include <gdal_priv.h>

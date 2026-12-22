@@ -427,7 +427,9 @@ add_paleo_test(tst_importqueue_progress LIBS paleo_services_runtime paleo_ui_dat
 # ---- B3：栅格金字塔消费侧（Lazy 批量接线 + GDAL .ovr + 大图读块对照）----
 
 # ---- B4：catalog.sqlite 触发条件实测（PALEO_CATALOG_SCALE 按需；默认 SKIP）----
-add_paleo_test(tst_catalog_scale LIBS paleo_io paleo_store)
+add_paleo_test(tst_catalog_scale LIBS paleo_io paleo_store
+  SOURCES tests/io/tst_catalog_scale.cpp
+)
 
 # ==== merged from cmake/extra-deepen-c.cmake ====
 # cmake/extra-deepen-c.cmake — wave/deepen-perf Track C（编图域功能深化）

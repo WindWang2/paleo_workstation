@@ -15,14 +15,14 @@
 #include <cstring>
 #include <memory>
 
-#include "../src/linkage/selectioncontext.h"
-#include "../src/metadata/faultsetstore.h"
-#include "../src/metadata/paleoprojectstore.h"
-#include "../src/services/paleotaskservice.h"
-#include "../src/services/seismictaskservice.h"
-#include "../src/ui/faults/faultmanagerpanel.h"
-#include "../src/ui/seismicsection/seismicsectiondockwidget.h"
-#include "../src/workflow/faultinterpretationcontroller.h"
+#include "../../src/linkage/selectioncontext.h"
+#include "../../src/metadata/faultsetstore.h"
+#include "../../src/metadata/paleoprojectstore.h"
+#include "../../src/services/paleotaskservice.h"
+#include "../../src/services/seismictaskservice.h"
+#include "../../src/ui/faults/faultmanagerpanel.h"
+#include "../../src/ui/seismicsection/seismicsectiondockwidget.h"
+#include "../../src/workflow/faultinterpretationcontroller.h"
 
 #include <qgsapplication.h>
 

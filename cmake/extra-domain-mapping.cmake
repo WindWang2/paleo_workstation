@@ -640,7 +640,9 @@ endforeach()
 target_sources(paleo_algorithms_obj PRIVATE src/algorithms/cluster/cluster.cpp)
 target_sources(paleo_services_core_obj PRIVATE src/services/crossplotsamples.cpp)
 # tst_crossplot_samples 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
-add_paleo_test(tst_crossplotpanel LIBS paleo_services_core paleo_services_well paleo_ui_theme paleo_ui_wellcomposite)
+add_paleo_test(tst_crossplotpanel LIBS paleo_services_core paleo_services_well paleo_ui_theme paleo_ui_wellcomposite
+  SOURCES tests/services/tst_crossplotpanel.cpp
+)
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/crossplotmaplink.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/crossplotcontroller.cpp)
 set_tests_properties(tst_crossplot_perf PROPERTIES RUN_SERIAL TRUE)
@@ -704,7 +706,9 @@ add_paleo_test(tst_faultinterp LIBS paleo_workflow paleo_linkage paleo_store)
 # 剖面 UI：IL 拾取落账+回显、时间切片拒拾、任意线身份稳定、联动高亮、
 # 面板树/切割意图、保存重开全闭环还原（offscreen）
 # paleo_ui_link_reason: 依赖 ui/faults/faultmanagerpanel（仍在裸 paleo_ui；剖面 dock 已在 seismic）
-add_paleo_test(tst_faultsectionui LIBS paleo_linkage paleo_services_runtime paleo_services_seismic paleo_store paleo_ui_seismic paleo_workflow_seismic paleo_workflow)
+add_paleo_test(tst_faultsectionui LIBS paleo_linkage paleo_services_runtime paleo_services_seismic paleo_store paleo_ui_seismic paleo_workflow_seismic paleo_workflow
+  SOURCES tests/linkage/tst_faultsectionui.cpp
+)
 
 # ==== merged from cmake/extra-fault-surface.cmake ====
 # goal/fault-surface — 断棒成面、断距与体域阻断。
@@ -829,8 +833,12 @@ target_compile_definitions(tst_mapping_components_batch PRIVATE
   PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_paleo_test(tst_evidencee2e LIBS paleo_workflow)  # G14/G11：端到端场景 + 点击路径有界性与 BASELINE
 
-add_paleo_test(tst_evidenceselection LIBS paleo_linkage paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme paleo_workflow_mapping)
-add_paleo_test(tst_evidencesourcevalidation LIBS paleo_workflow)
+add_paleo_test(tst_evidenceselection LIBS paleo_linkage paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme paleo_workflow_mapping
+  SOURCES tests/linkage/tst_evidenceselection.cpp
+)
+add_paleo_test(tst_evidencesourcevalidation LIBS paleo_workflow
+  SOURCES tests/workflow/tst_evidencesourcevalidation.cpp
+)
 
 # ==== merged from cmake/extra-qgis-ui-deepening.cmake ====
 # cmake/extra-qgis-ui-deepening.cmake — goal/qgis-ui-deepening-20261012 挂载点
@@ -904,8 +912,12 @@ target_sources(paleo_qgis_map_obj PRIVATE
 #  - 测试：tst_p3_factor_identity（单元身份/血缘矩阵）、tst_p3_factor_evidence
 #   （证据确认/失败注入/幂等恢复）。
 # P3f：mapping 编排已迁 paleo_workflow_mapping
-add_paleo_test(tst_p3_factor_identity LIBS paleo_workflow paleo_qgis)
-add_paleo_test(tst_p3_factor_evidence LIBS paleo_workflow paleo_qgis)
+add_paleo_test(tst_p3_factor_identity LIBS paleo_workflow paleo_qgis
+  SOURCES tests/workflow/tst_p3_factor_identity.cpp
+)
+add_paleo_test(tst_p3_factor_evidence LIBS paleo_workflow paleo_qgis
+  SOURCES tests/workflow/tst_p3_factor_evidence.cpp
+)
 
 # ==== merged from cmake/extra-surfaceops.cmake ====
 # cmake/extra-surfaceops.cmake —— goal/gridding-surface-ops（网格化算法与面运算）

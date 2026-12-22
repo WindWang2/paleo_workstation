@@ -15,8 +15,8 @@
 #include <ogr_api.h>
 #include <ogr_srs_api.h>
 
-#include "../src/qgis/factorcontour.h"
-#include "../src/services/paleotaskservice.h"
+#include "../../src/qgis/factorcontour.h"
+#include "../../src/services/paleotaskservice.h"
 
 namespace
 {

@@ -12,8 +12,8 @@
 
 #include <cmath>
 
-#include "../src/algorithms/inversion/wavelet.h"
-#include "../src/workflow/inversionworkflow.h"
+#include "../../src/algorithms/inversion/wavelet.h"
+#include "../../src/workflow/inversionworkflow.h"
 
 using namespace paleo::inv;
 using paleo::inversion::Wavelet;

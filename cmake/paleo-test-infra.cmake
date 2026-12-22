@@ -241,7 +241,7 @@ function(add_paleo_test_batch batch_name)
       message(FATAL_ERROR "add_paleo_test_batch(${batch_name}) 源 ${_src} 没有对应 TESTS 项 ${_test_name}")
     endif()
     file(READ "${_src_abs}" _src_text)
-    if(NOT _src_text MATCHES "PALEO_QTEST_(MAIN|GUILESS_MAIN|APPLESS_MAIN|QGIS_MAIN|QGISPREFIX_MAIN|QGSAPP_MAIN|QGSAPPGUI_MAIN)")
+    if(NOT _src_text MATCHES "PALEO_QTEST_(MAIN|GUILESS_MAIN|APPLESS_MAIN|QGIS_MAIN|QGISPREFIX_MAIN|QGSAPP_MAIN)")
       message(FATAL_ERROR "add_paleo_test_batch(${batch_name}) ${_src} 未使用 PALEO_QTEST_* 宏")
     endif()
     # 同一源在 runner 里只编译一次；按源文件属性注入它代表的 ctest 名称。

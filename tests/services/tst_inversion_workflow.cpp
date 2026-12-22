@@ -18,11 +18,11 @@
 #include <random>
 #include <optional>
 
-#include "../src/io/segyreader.h"
-#include "../src/catalog/datacatalog.h"
-#include "../src/services/paleotaskservice.h"
-#include "../src/workflow/derivedassets.h"
-#include "../src/workflow/inversionworkflow.h"
+#include "../../src/io/segyreader.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/services/paleotaskservice.h"
+#include "../../src/workflow/derivedassets.h"
+#include "../../src/workflow/inversionworkflow.h"
 
 using namespace paleo::inv;
 using paleo::inversion::ReflSpike;

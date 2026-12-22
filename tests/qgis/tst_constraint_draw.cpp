@@ -11,15 +11,15 @@
 #include <qgssnappingconfig.h>
 #include <qgssnappingutils.h>
 
-#include "../src/metadata/layermanifest.h"
-#include "../src/qgis/qgiscanvascontroller.h"
-#include "../src/qgis/qgislayerservice.h"
-#include "../src/qgis/qgisprojectservice.h"
-#include "../src/qgis/qgisruntime.h"
-#include "../src/ui/maptools/paleomaptools.h"
-#include "../src/ui/typedconstraintdrawcontroller.h"
-#include "../src/ui/pages/constraintpage.h"
-#include "../src/workflow/workflows.h"
+#include "../../src/metadata/layermanifest.h"
+#include "../../src/qgis/qgiscanvascontroller.h"
+#include "../../src/qgis/qgislayerservice.h"
+#include "../../src/qgis/qgisprojectservice.h"
+#include "../../src/qgis/qgisruntime.h"
+#include "../../src/ui/maptools/paleomaptools.h"
+#include "../../src/ui/typedconstraintdrawcontroller.h"
+#include "../../src/ui/pages/constraintpage.h"
+#include "../../src/workflow/workflows.h"
 
 // 方向23 验收——类型化约束绘制链闭环：五个语义入口 → 捕获工具 →
 // TypedConstraintDrawController::onDrawn 确定性提交 → ConstraintStore

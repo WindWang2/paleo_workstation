@@ -37,11 +37,11 @@
 #include <cstring>
 #endif
 
-#include "../src/io/dataimportservice.h"
-#include "../src/services/previewdoc.h"
-#include "../src/ui/pages/datalist.h"
-#include "../src/ui/paleotheme.h"
-#include "../src/workflow/storagegovernancecontroller.h"
+#include "../../src/io/dataimportservice.h"
+#include "../../src/services/previewdoc.h"
+#include "../../src/ui/pages/datalist.h"
+#include "../../src/ui/paleotheme.h"
+#include "../../src/workflow/storagegovernancecontroller.h"
 
 #ifdef Q_OS_LINUX
 namespace {

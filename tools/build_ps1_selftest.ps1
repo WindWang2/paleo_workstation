@@ -38,21 +38,26 @@ $tree = Join-Path $tmp 'tree'
 $other = Join-Path $tmp 'not-a-build-tree'
 New-Item -ItemType Directory -Force (Join-Path $target 'nested'), (Join-Path $tree 'deep'), $other | Out-Null
 Set-Content -LiteralPath (Join-Path $target 'a.txt') -Value 'keep'
-Set-Content -LiteralPath (Join-Path $target 'nested\inner.txt') -Value 'keep'
+Set-Content -LiteralPath (Join-Path (Join-Path $target 'nested') 'inner.txt') -Value 'keep'
 Set-Content -LiteralPath (Join-Path $tree 'CMakeCache.txt') -Value '# cache'
-Set-Content -LiteralPath (Join-Path $tree 'deep\x.obj') -Value 'obj'
+Set-Content -LiteralPath (Join-Path (Join-Path $tree 'deep') 'x.obj') -Value 'obj'
 Set-Content -LiteralPath (Join-Path $other 'user-file.txt') -Value 'keep'
-# Junctions need no privilege (file / directory symlinks do).
-$null = & cmd.exe /d /c mklink /J "$tree\link_top" "$target"
-if ($LASTEXITCODE -ne 0) { throw 'fixture: could not create the top-level junction' }
-$null = & cmd.exe /d /c mklink /J "$tree\deep\link_nested" "$target"
-if ($LASTEXITCODE -ne 0) { throw 'fixture: could not create the nested junction' }
+# Windows junctions need no privilege; non-Windows pwsh uses directory symlinks (no cmd.exe).
+if ($env:OS -eq 'Windows_NT') {
+  $null = & cmd.exe /d /c mklink /J "$tree\link_top" "$target"
+  if ($LASTEXITCODE -ne 0) { throw 'fixture: could not create the top-level junction' }
+  $null = & cmd.exe /d /c mklink /J "$tree\deep\link_nested" "$target"
+  if ($LASTEXITCODE -ne 0) { throw 'fixture: could not create the nested junction' }
+} else {
+  $null = New-Item -ItemType SymbolicLink -Path (Join-Path $tree 'link_top') -Target $target
+  $null = New-Item -ItemType SymbolicLink -Path (Join-Path (Join-Path $tree 'deep') 'link_nested') -Target $target
+}
 
 Write-Host '[1] CMake build tree holding a top-level and a nested junction'
 Remove-BuildTree $tree
 Check (-not (Test-Path -LiteralPath $tree)) 'build tree removed'
 Check (Test-Path -LiteralPath (Join-Path $target 'a.txt')) 'junction target: a.txt kept'
-Check (Test-Path -LiteralPath (Join-Path $target 'nested\inner.txt')) 'junction target: nested\inner.txt kept'
+Check (Test-Path -LiteralPath (Join-Path (Join-Path $target 'nested') 'inner.txt')) 'junction target: nested\inner.txt kept'
 Check (@(Get-ChildItem -LiteralPath $target -Recurse -Force -File).Count -eq 2) 'junction target still holds exactly its 2 files'
 
 Write-Host '[2] directory that is not a CMake build tree is refused'

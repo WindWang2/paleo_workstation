@@ -105,7 +105,15 @@ function Remove-BuildTree([string]$Path) {
   Write-Step "clean: removing $Path"
   foreach ($link in (Get-ReparsePoints $Path)) {
     # rmdir without /s removes the link itself and nothing below its target.
-    if (Test-Path -LiteralPath $link -PathType Container) {
+    # Non-Windows pwsh has no cmd.exe; .NET non-recursive Delete unlinks the
+    # directory symlink itself and never enters the target (#955).
+    if ($env:OS -ne 'Windows_NT') {
+      if (Test-Path -LiteralPath $link -PathType Container) {
+        [IO.Directory]::Delete($link)
+      } else {
+        [IO.File]::Delete($link)
+      }
+    } elseif (Test-Path -LiteralPath $link -PathType Container) {
       & cmd.exe /d /c rmdir /q "$link" | Out-Null
     } else {
       Remove-Item -LiteralPath $link -Force

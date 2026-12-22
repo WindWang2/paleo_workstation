@@ -6,8 +6,10 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_env_redset import results_from_junit
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -17,6 +19,7 @@ FILES = (
     "tools/ci_gate_rules.py",
     "tools/ci-gate-rules.json",
     "tools/check_env_redset.py",
+    "tools/build_gate_common.py",
     "tools/env_redset.json",
     "tools/documented_redset.json",
     "tools/check_flaky_ledger.py",
@@ -82,6 +85,18 @@ def main():
         flaky = run_gate(root)
         assert flaky.returncode == 0, flaky.stdout
         assert "sample_130" in (root / "tools" / "flaky-ledger.jsonl").read_text(encoding="utf-8")
+
+        # #955：首轮 JUnit/完整 ctest 日志与重跑 JUnit/日志在独立目录留存，不被覆盖。
+        evidence_dirs = [p for p in (build / "Testing" / "ci-gate-evidence").iterdir() if p.is_dir()]
+        assert len(evidence_dirs) == 1, evidence_dirs
+        ev = evidence_dirs[0]
+        first_map = results_from_junit(ev / "first-run-junit.xml")
+        rerun_map = results_from_junit(ev / "rerun-junit.xml")
+        assert first_map.get("sample_130") == "fail" and first_map.get("sample_002") == "pass", first_map.get("sample_130")
+        assert rerun_map.get("sample_130") == "pass", rerun_map
+        first_log = (ev / "first-run-ctest.log").read_text(encoding="utf-8")
+        assert "sample_130" in first_log
+        assert (ev / "rerun-ctest.log").is_file() and (ev / "rerun-ctest.log").stat().st_size > 0
 
         testfile.write_text('add_test(broken "true"\n', encoding="utf-8")
         broken = run_gate(root)

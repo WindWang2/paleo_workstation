@@ -85,34 +85,40 @@ bool MappingWorkbench::assignFacies(const QString &id, const QList<qint64> &ids,
   if (!defined)
     return reject(tr("请选择图件所属分类中的相"));
   const auto horizon = declaration(id).horizon;
-  const bool edited = paleo::qgis::editVectorFeatures(
-      m_layers, id, ids, tr("更改相类别"), false,
-      [code, &schema, &horizon](const QVariantMap &beforeAttrs, qint64, bool *,
-                                QVariantMap *updates, QString *) {
-        updates->insert(QStringLiteral("facies_code"), code);
-        const auto values = FaciesCatalog::attributes(schema, code);
-        for (auto it = values.cbegin(); it != values.cend(); ++it)
-          updates->insert(it.key(), it.value());
-        if (beforeAttrs.contains(QStringLiteral("facies_intervals"))) {
-          QVariantMap source = beforeAttrs;
-          for (auto it = updates->cbegin(); it != updates->cend(); ++it)
-            source.insert(it.key(), it.value());
-          source.insert(QStringLiteral("prediction_status"), QStringLiteral("已修订"));
-          source.insert(QStringLiteral("prediction_reason"), QString());
-          const auto final = FaciesCatalog::formationPrediction(source, schema, horizon);
-          for (auto a = final.cbegin(); a != final.cend(); ++a)
-            if (beforeAttrs.contains(a.key())) updates->insert(a.key(), a.value());
-        }
-        return true;
-      },
-      [this, &id, code](const QVariantMap &beforeAttrs, const QVariantMap &,
-                        qint64 fid, QString *err) {
-        return recordInterpretationEdit(
-            id, fid, beforeAttrs.value(QStringLiteral("facies_code")).toInt(), code, err);
-      },
-      false, true, error);
-  if (!edited)
+  if (const auto r = paleo::qgis::editVectorFeatures(
+          m_layers, id, ids, tr("更改相类别"), false,
+          [code, &schema, &horizon](const QVariantMap &beforeAttrs, qint64, bool *,
+                                    QVariantMap *updates) {
+            updates->insert(QStringLiteral("facies_code"), code);
+            const auto values = FaciesCatalog::attributes(schema, code);
+            for (auto it = values.cbegin(); it != values.cend(); ++it)
+              updates->insert(it.key(), it.value());
+            if (beforeAttrs.contains(QStringLiteral("facies_intervals"))) {
+              QVariantMap source = beforeAttrs;
+              for (auto it = updates->cbegin(); it != updates->cend(); ++it)
+                source.insert(it.key(), it.value());
+              source.insert(QStringLiteral("prediction_status"), QStringLiteral("已修订"));
+              source.insert(QStringLiteral("prediction_reason"), QString());
+              const auto final = FaciesCatalog::formationPrediction(source, schema, horizon);
+              for (auto a = final.cbegin(); a != final.cend(); ++a)
+                if (beforeAttrs.contains(a.key())) updates->insert(a.key(), a.value());
+            }
+            return paleo::VoidResult::ok(paleo::Unit{});
+          },
+          [this, &id, code](const QVariantMap &beforeAttrs, const QVariantMap &,
+                            qint64 fid) {
+            QString editError;
+            if (recordInterpretationEdit(
+                    id, fid, beforeAttrs.value(QStringLiteral("facies_code")).toInt(), code, &editError))
+              return paleo::VoidResult::ok(paleo::Unit{});
+            return paleo::VoidResult::error(
+                QStringLiteral("mapping_edit_failed"), editError,
+                QVariantMap{{QStringLiteral("operation"), QStringLiteral("assignFacies")}});
+          },
+          false, true); !r) {
+    if (error) *error = r.message();
     return error && !error->isEmpty() ? false : reject(tr("相属性更新失败，已撤销本次修改"));
+  }
   emit faciesEdited(id);
   return true;
 }
@@ -133,9 +139,9 @@ bool MappingWorkbench::reviseWellInterval(const QString &id,
   if (!defined)
     return reject(tr("请选择图件所属分类中的相"));
   qint64 fid = -1;
-  if (!paleo::qgis::findFeatureIdByStringAttribute(
-          m_layers, id, QStringLiteral("id"), wellId, true, &fid, error))
-    return false;
+  if (const auto r = paleo::qgis::findFeatureIdByStringAttribute(
+          m_layers, id, QStringLiteral("id"), wellId, true, &fid); !r)
+    return reject(r.message());
   if (index != 0)
     return reject(tr("每井每地层只有一条预测相，请选择该结果"));
   return assignFacies(id, {fid}, code, error);

@@ -17,6 +17,8 @@
 #include "../src/qgis/qgisruntime.h"
 #include "../src/qgis/mapbooklayout.h"
 #include "../src/qgis/standardelements.h"
+#include "../src/qgis/layoutexport.h"
+#include "../src/qgis/horizonlayoutbatch.h"
 
 #include <qgslayout.h>
 #include <qgslayoutitem.h>
@@ -50,6 +52,32 @@ class TestLayoutExport : public QObject
   private slots:
     // 渲染回归稳定化（wave3）：PDF 文本走 vendor 字体，跨平台可比。
     void initTestCase() { PaleoTheme::pinRenderEnvironment(); }
+
+    void qgisWrapperResultCodesSeparateErrorsFromBusinessStatuses()
+    {
+      const QDomDocument doc;
+      const auto tpl = PaleoLayoutExport::loadLayoutTemplate(nullptr, doc);
+      QVERIFY(!tpl);
+      QCOMPARE(tpl.code(), QStringLiteral("layout_template_failed"));
+      QCOMPARE(tpl.message(), QObject::tr("图件版面缺失"));
+      QVERIFY(tpl.context().value(QStringLiteral("operation")).toString().isEmpty()
+              || tpl.context().value(QStringLiteral("operation")).toString() == QStringLiteral("loadLayoutTemplate"));
+
+      PaleoLayoutExport::LayoutSnapshot snap;
+      const auto cap = PaleoLayoutExport::captureLayoutObj(nullptr, snap);
+      QVERIFY(!cap);
+      QCOMPARE(cap.code(), QStringLiteral("layout_snapshot_failed"));
+
+      const auto built = PaleoLayoutExport::buildHorizonMapLayoutObj(nullptr, nullptr, QStringLiteral("T70"));
+      QVERIFY(!built);
+      QCOMPARE(built.code(), QStringLiteral("layout_snapshot_failed"));
+      QCOMPARE(built.message(), QObject::tr("未绑定图层服务"));
+
+      const auto gone = PaleoHorizonLayoutBatch::applyHorizon(nullptr, nullptr, QString());
+      QVERIFY(gone.hasValue());
+      QCOMPARE(gone.value(), PaleoHorizonLayoutBatch::ApplyStatus::LayoutGone);
+      QVERIFY(gone.code().isEmpty());
+    }
 
     void actionsAndBuiltinMetadata()
     {

@@ -49,6 +49,11 @@ CovariateSampleDiag copyDiag(const paleo::geostat::CovariateSampleDiagnostics &d
   return out;
 }
 
+paleo::VoidResult geostatError(const QString &code, const QString &message, const char *operation) {
+  return paleo::VoidResult::error(
+      code, message, QVariantMap{{QStringLiteral("operation"), QString::fromLatin1(operation)}});
+}
+
 } // namespace
 
 paleo::RasterCrs rasterCrsFromWkt(const QString &wkt) {
@@ -81,45 +86,47 @@ bool resolveCovariateRasterPath(QgisLayerService *layers,
   return true;
 }
 
-bool sampleGeostatWellsFromUri(const QString &wellUri,
-                               const QString &fallbackCrsWkt,
-                               const QString &field,
-                               const QString &horizon,
-                               const QVariant &wellInputVersionIds,
-                               const std::function<bool()> &cancelled,
-                               std::vector<paleo::geostat::Sample> *samplesOut,
-                               QVariantList *supportingWellsOut,
-                               QVariantList *skippedWellsOut,
-                               QString *crsWktOut,
-                               QString *errorOut) {
-  if (!samplesOut || !supportingWellsOut || !skippedWellsOut) return false;
+paleo::VoidResult sampleGeostatWellsFromUri(const QString &wellUri,
+                                            const QString &fallbackCrsWkt,
+                                            const QString &field,
+                                            const QString &horizon,
+                                            const QVariant &wellInputVersionIds,
+                                            const std::function<bool()> &cancelled,
+                                            std::vector<paleo::geostat::Sample> *samplesOut,
+                                            QVariantList *supportingWellsOut,
+                                            QVariantList *skippedWellsOut,
+                                            QString *crsWktOut) {
+  if (!samplesOut || !supportingWellsOut || !skippedWellsOut) {
+    return geostatError(QStringLiteral("mapping_invalid_argument"),
+                        QObject::tr("井点采样输出参数为空"), "sampleGeostatWellsFromUri");
+  }
   auto wells = std::make_unique<QgsVectorLayer>(wellUri, QStringLiteral("wells"), QStringLiteral("ogr"));
   if (!wells || !wells->isValid()) {
-    if (errorOut) *errorOut = QObject::tr("井点图层无法读取");
-    return false;
+    return geostatError(QStringLiteral("mapping_layer_unavailable"),
+                        QObject::tr("井点图层无法读取"), "sampleGeostatWellsFromUri");
   }
   if (!wells->crs().isValid() && !fallbackCrsWkt.isEmpty()) {
     wells->setCrs(QgsCoordinateReferenceSystem::fromWkt(fallbackCrsWkt));
   }
   if (!wells->crs().isValid()) {
-    if (errorOut) {
-      *errorOut = QObject::tr("井点图层没有可识别的坐标系：距离/变差函数的单位无法核实，"
-                              "请先为井点层声明 CRS（本地工程网格或投影坐标系）");
-    }
-    return false;
+    return geostatError(
+        QStringLiteral("mapping_invalid_argument"),
+        QObject::tr("井点图层没有可识别的坐标系：距离/变差函数的单位无法核实，"
+                    "请先为井点层声明 CRS（本地工程网格或投影坐标系）"),
+        "sampleGeostatWellsFromUri");
   }
   if (wells->crs().isGeographic()) {
-    if (errorOut) {
-      *errorOut = QObject::tr("井点图层坐标系为地理坐标（%1，单位是度）：地质统计需要米制投影坐标，"
-                              "请先把井位投影（例如本地工程网格或投影坐标系）")
-                      .arg(wells->crs().userFriendlyIdentifier());
-    }
-    return false;
+    return geostatError(
+        QStringLiteral("mapping_invalid_argument"),
+        QObject::tr("井点图层坐标系为地理坐标（%1，单位是度）：地质统计需要米制投影坐标，"
+                    "请先把井位投影（例如本地工程网格或投影坐标系）")
+            .arg(wells->crs().userFriendlyIdentifier()),
+        "sampleGeostatWellsFromUri");
   }
   const int fieldIndex = wells->fields().lookupField(field);
   if (fieldIndex < 0) {
-    if (errorOut) *errorOut = QObject::tr("井点图层没有字段 %1").arg(field);
-    return false;
+    return geostatError(QStringLiteral("mapping_invalid_argument"),
+                        QObject::tr("井点图层没有字段 %1").arg(field), "sampleGeostatWellsFromUri");
   }
   QgsAttributeList fields{fieldIndex};
   for (const auto &name : {"well_id", "id", "well_name", "name", "paleo_feature_uid"}) {
@@ -136,8 +143,8 @@ bool sampleGeostatWellsFromUri(const QString &wellUri,
   };
   while (it.nextFeature(feature)) {
     if (cancelled && cancelled()) {
-      if (errorOut) *errorOut = QObject::tr("已取消");
-      return false;
+      return geostatError(QStringLiteral("geostat_sample_failed"),
+                          QObject::tr("已取消"), "sampleGeostatWellsFromUri");
     }
     QVariantMap observation{
         {"well_id", attribute("well_id", "id")},
@@ -184,22 +191,25 @@ bool sampleGeostatWellsFromUri(const QString &wellUri,
   }
   if (crsWktOut) *crsWktOut = wells->crs().toWkt();
   if (samplesOut->empty()) {
-    if (errorOut) *errorOut = QObject::tr("井点图层没有可用样本（字段 %1）").arg(field);
-    return false;
+    return geostatError(QStringLiteral("geostat_sample_failed"),
+                        QObject::tr("井点图层没有可用样本（字段 %1）").arg(field),
+                        "sampleGeostatWellsFromUri");
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool runDegradedGeostatIdwWithSamples(QgisProcessingService *proc,
-                                      const std::vector<paleo::geostat::Sample> &samples,
-                                      const QString &crsWkt,
-                                      const QString &field,
-                                      double cellSize,
-                                      const QString &outputPath,
-                                      const std::function<bool()> &cancelled,
-                                      const std::function<void(double)> &progress,
-                                      QString *errorOut) {
-  if (!proc) return false;
+paleo::VoidResult runDegradedGeostatIdwWithSamples(QgisProcessingService *proc,
+                                                   const std::vector<paleo::geostat::Sample> &samples,
+                                                   const QString &crsWkt,
+                                                   const QString &field,
+                                                   double cellSize,
+                                                   const QString &outputPath,
+                                                   const std::function<bool()> &cancelled,
+                                                   const std::function<void(double)> &progress) {
+  if (!proc) {
+    return geostatError(QStringLiteral("geostat_sample_failed"),
+                        QObject::tr("处理服务不可用"), "runDegradedGeostatIdwWithSamples");
+  }
   QgsVectorLayer admitted(QStringLiteral("Point"), QStringLiteral("admitted_geostat_samples"),
                           QStringLiteral("memory"));
   if (!crsWkt.isEmpty()) admitted.setCrs(QgsCoordinateReferenceSystem::fromWkt(crsWkt));
@@ -226,37 +236,42 @@ bool runDegradedGeostatIdwWithSamples(QgisProcessingService *proc,
   const QVariantMap results =
       proc->run(QStringLiteral("paleo:paleo_constraint_idw"), runParams, &runErr, hooks);
   if (results.isEmpty() || !QFile::exists(outputPath)) {
-    if (errorOut) *errorOut = runErr;
-    return false;
+    return geostatError(QStringLiteral("geostat_sample_failed"),
+                        runErr.isEmpty() ? QObject::tr("降级 IDW 未返回输出") : runErr,
+                        "runDegradedGeostatIdwWithSamples");
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool sampleCovariateWellAndGrid(const QString &rasterUri,
-                                const QString &computeCrsWkt,
-                                const QVector<QPointF> &wellPoints,
-                                const QVector<QPointF> &gridPoints,
-                                const std::function<bool()> &cancelled,
-                                std::vector<double> *wellValuesOut,
-                                CovariateSampleDiag *wellDiagOut,
-                                std::vector<double> *gridValuesOut,
-                                CovariateSampleDiag *gridDiagOut,
-                                bool *invalidRasterOut,
-                                QString *errorOut) {
+paleo::VoidResult sampleCovariateWellAndGrid(const QString &rasterUri,
+                                             const QString &computeCrsWkt,
+                                             const QVector<QPointF> &wellPoints,
+                                             const QVector<QPointF> &gridPoints,
+                                             const std::function<bool()> &cancelled,
+                                             std::vector<double> *wellValuesOut,
+                                             CovariateSampleDiag *wellDiagOut,
+                                             std::vector<double> *gridValuesOut,
+                                             CovariateSampleDiag *gridDiagOut,
+                                             bool *invalidRasterOut) {
   if (invalidRasterOut) *invalidRasterOut = false;
   auto ownedRaster = std::make_unique<QgsRasterLayer>(rasterUri, QStringLiteral("covariate"));
   if (!ownedRaster || !ownedRaster->isValid()) {
     if (invalidRasterOut) *invalidRasterOut = true;
-    return false;
+    return geostatError(QStringLiteral("geostat_sample_failed"),
+                        QObject::tr("协变量栅格无法读取"), "sampleCovariateWellAndGrid");
   }
   const QgsCoordinateReferenceSystem crs = QgsCoordinateReferenceSystem::fromWkt(computeCrsWkt);
   std::vector<QgsPointXY> wPts;
   wPts.reserve(static_cast<std::size_t>(wellPoints.size()));
   for (const auto &p : wellPoints) wPts.emplace_back(p.x(), p.y());
   paleo::geostat::CovariateSampleDiagnostics wellDiag;
+  QString errorOutText;
+  QString *const errorOut = &errorOutText;
   if (!paleo::geostat::sampleCovariateRaster(ownedRaster.get(), crs, wPts, cancelled,
                                               wellValuesOut, &wellDiag, errorOut)) {
-    return false;
+    return geostatError(QStringLiteral("geostat_sample_failed"),
+                        errorOutText.isEmpty() ? QObject::tr("井点协变量采样失败") : errorOutText,
+                        "sampleCovariateWellAndGrid");
   }
   if (wellDiagOut) *wellDiagOut = copyDiag(wellDiag);
 
@@ -266,10 +281,12 @@ bool sampleCovariateWellAndGrid(const QString &rasterUri,
   paleo::geostat::CovariateSampleDiagnostics gridDiag;
   if (!paleo::geostat::sampleCovariateRaster(ownedRaster.get(), crs, gPts, cancelled,
                                               gridValuesOut, &gridDiag, errorOut)) {
-    return false;
+    return geostatError(QStringLiteral("geostat_sample_failed"),
+                        errorOutText.isEmpty() ? QObject::tr("网格协变量采样失败") : errorOutText,
+                        "sampleCovariateWellAndGrid");
   }
   if (gridDiagOut) *gridDiagOut = copyDiag(gridDiag);
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 TransformLinesError transformConstraintLinesCrs(

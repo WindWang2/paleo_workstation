@@ -52,6 +52,7 @@
 | `objectId` / `sourceId` | int64 | 模型增量日志中的对象/来源标识（sourceId 可为 0 表示未单独给出）。 |
 | `itemKind` | string | 模型增量 after-image 条目类型（如 `source`、`well`）。 |
 | `timeUnit` | string | 输入声明的时间单位原样值。 |
+| `errorKey` | string | QGIS 封装层返回的业务分流键（如栅格对比失败原因键）；它不是展示文案，调用方分支只读该键，不解析 message。 |
 
 ## catalog 写链（#982 批2/批4；全部 `internal`）
 
@@ -221,3 +222,52 @@ internal 码在批3随唯一生产边界迁移退役，当前不再产生。保�
 `inputStatus` 当前是 `DepthInputStatus` 的 int 值。它是 internal context；
 消费方如需展示原因，必须继续走 `WellAttachmentOps::reasonText()`/结构化
 status，不得解析 message。
+
+## QGIS 图层 / 约束 / 版面封装边界（#982 批9；全部 `internal`）
+
+适用接口（全部 `src/qgis` 纯签名替换、不留 legacy shim；用户可见 `message` 原样保留
+旧 `*error` 文案，`code` 在各自返回分支写死、绝不解析 `message`）：
+
+- 组一：`compositionlayerops`、`constraintdataops`、`workflowlayerops` 原 `bool + QString *error`
+  函数改为 `paleo::VoidResult`；`openWellAttributeLayer` 改为 `paleo::Result<QObject*>`。
+- 组二：`constraintlayerops`、`factorjobops`、`facieslayerops`、`geostatjobops` 对应函数改为
+  `paleo::VoidResult`；`editVectorFeatures` 的 `computeUpdates`/`afterRow` 回调同步改为返回
+  `paleo::VoidResult`（参数表内不再带 `QString *error`）；`insertBoundaryLayerParam` 返回
+  `paleo::Result<BoundaryLayerCheck>`（`IsPoint`/`Empty`/`Ok` 等业务状态走 `ok`，加载失败走 `error`）。
+- 组三：`faciesanalysisops`（`ConsistencyComputeFn` 回调改为返回 `paleo::Result<QVariantMap>`，
+  `prepareFaciesConsistencyCompute` 返回 `paleo::Result<ConsistencyComputeFn>`）、
+  `mapversionlayerops`、`mappingeditops` 对应函数改为 `paleo::VoidResult` / `paleo::Result<T>`；
+  保留枚举多路分流的接口用枚举字段结构化返回，不压扁成单一展示文案。
+- 组四：`mappingevidenceops`、`mappingimpactops`、`mappingstyleops`、`mappingjobops` 对应函数；
+  `compareVersionRasterLayers` 原 `errorKeyOut` 业务分流键移入 `context["errorKey"]`（`message`
+  不再充当 key）；`runFaciesPolygonize` 失败码复用下表相邻章节已登记的 `mapping_polygonize_failed`。
+- 组五（协调收口）：`horizonlayoutbatch::applyHorizon` 改为 `paleo::Result<ApplyStatus>`
+  （`Ok`/`LayoutGone`/`NoLayers`/`NoMapItems` 走 `ok`，只有版面异常 `catch` 走 `error` 并带
+  `layout_snapshot_failed`）；`layoutexport` 的 `QgsLayout*` / `Obj` 版
+  `captureLayout`、`saveLayoutTemplate`、`loadLayoutTemplate` 改为 `paleo::VoidResult`，
+  `buildHorizonMapLayoutObj` 改为 `paleo::Result<QObject*>`（`layoutexport.h` 其余 7 个冻结
+  legacy 点位不动、不补登不改动 `layoutexport.h:7` 基线行）。
+
+context：各失败分支均携带 `operation`（公有函数名，如 `captureLayout`、`readWellPointLayer`），
+并在现场已有局部变量时附带 `layerId`、`path` 或 `errorKey`；`message` 只供展示/日志，流程恢复
+按本表宽分类码与 `context` 键分支。
+
+| code | 语义 | 典型 context 键 | 引入 |
+|---|---|---|---|
+| `mapping_invalid_argument` | 图层/几何操作输入或前置条件不成立：空出参、缺图层 id、CRS/坐标单位不符、相代码非整数、输入格式或模式不支持。 | `operation`、`layerId`、`path` | #982 批9 |
+| `mapping_layer_unavailable` | 图层服务缺失、图层无法实例化、图层类型不符（非矢量/非面）、画布不可用或图层只读不可编辑。 | `operation`、`layerId` | #982 批9 |
+| `mapping_io_failed` | 图层/样本/快照类本地文件或 GeoPackage 读取、写出、复制失败。 | `operation`、`layerId`、`path` | #982 批9 |
+| `mapping_edit_failed` | 图层编辑会话启动/提交失败、要素属性或样式写入失败、字段添加或证据修订失败。 | `operation`、`layerId` | #982 批9 |
+| `mapping_spatial_query_failed` | 图元属性/空间查询、相面单元提取查询失败。 | `operation`、`layerId` | #982 批9 |
+| `constraint_invalid_argument` | 约束/井点输入前置不成立：图层缺失、坐标系非投影米制或不可识别、几何类型不符。 | `operation`、`layerId` | #982 批9 |
+| `constraint_io_failed` | 约束矢量快照/图层 GeoPackage 复制、写入失败。 | `operation`、`path` | #982 批9 |
+| `constraint_edit_failed` | 约束图层编辑会话开始/提交、会话内要素增删改失败。 | `operation`、`layerId` | #982 批9 |
+| `geostat_sample_failed` | 地质统计井样/协变量采样、退化 IDW 计算或输入采样字段缺失失败（非 CRS 前置错误）。 | `operation` | #982 批9 |
+| `layout_snapshot_failed` | 版面快照捕获、版面重建对象获取、批量版面应用阶段异常失败（`message` 保留版面/工程/异常原文）。 | `operation` | #982 批9 |
+| `layout_template_failed` | 版面模板写出或 XML 模板套用失败。 | `operation` | #982 批9 |
+| `mapping_operation_failed` | 上述宽分类不能进一步区分的图层组合/对比/一致性计算/重放失败。 | `operation`、`errorKey` | #982 批9 |
+
+`mapping_polygonize_failed`（已登记于「mapping polygonize 组件边界」节）在本批同时用于
+`paleo::qgis::runFaciesPolygonize` 与 `runFaciesPolygonizeWithOwnedLayers` 的 compute/写出失败
+（`operation` 为函数名），其输入图层缺失前置用 `mapping_invalid_argument` 或已登记的
+`mapping_polygonize_invalid_argument`（按现场分支写定，不解析 message）。

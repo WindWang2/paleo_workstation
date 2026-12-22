@@ -949,9 +949,9 @@ bool MappingWorkbench::generateFactor(const QString &h, const QString &factor,
   if (!structural) {
     const double cell = options.value("cellSize", 100).toDouble();
     bool overBudget = false;
-    if (!paleo::qgis::checkLayerExtentCellBudget(
-            m_layers, options.value("pointsLayerId").toString(), cell, &overBudget, error))
-      return false;
+    const auto budgetCheck = paleo::qgis::checkLayerExtentCellBudget(
+        m_layers, options.value("pointsLayerId").toString(), cell, &overBudget);
+    if (!budgetCheck) { fail(error, budgetCheck.message()); return false; }
     if (overBudget) {
       fail(error,
            tr("单因素网格超过 400 万像元，请增大网格间距或缩小输入范围"));

@@ -127,6 +127,12 @@ QVariantMap barrierParams( const sf::FeatureAttributes &attrs )
   return params;
 }
 
+bool toLegacyBool( const paleo::VoidResult &r, QString *out )
+{
+  if ( !r && out ) *out = r.message();
+  return static_cast<bool>( r );
+}
+
 } // namespace
 
 ConstraintImportFileProbe probeConstraintImportFile(const QString &path) {
@@ -141,12 +147,12 @@ ConstraintImportFileProbe probeConstraintImportFile(const QString &path) {
 
 bool copyConstraintImportFeatures(const QString &sourcePath, const QString &destPath,
                                   QString *error) {
-  return qgis::copyConstraintVectorToGpkg(sourcePath, destPath, error);
+  return toLegacyBool(qgis::copyConstraintVectorToGpkg(sourcePath, destPath), error);
 }
 
 bool snapshotConstraintImportFile(const QString &sourcePath, const QString &destPath,
                                   QString *error) {
-  return qgis::snapshotConstraintVectorFile(sourcePath, destPath, error);
+  return toLegacyBool(qgis::snapshotConstraintVectorFile(sourcePath, destPath), error);
 }
 
 QVector<ImportedConstraintRecord>

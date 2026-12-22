@@ -291,7 +291,7 @@ void WellFaciesWorkflow::refreshAttributes() {
   m_data = m_sourceData;
   WellAttributeStore::apply(WellAttributeStore::rows(projectDir(), m_layers, false, ids.first()), &m_data);
   emit attributesReady(m_data);
-  QObject *layer = paleo::qgis::openWellAttributeLayer(m_catalog, projectDir(), m_layers, false, false);
+  QObject *const layer = paleo::qgis::openWellAttributeLayer(m_catalog, projectDir(), m_layers, false, false).valueOr(nullptr);
   if (layer && layer != m_attributeLayer) {
     if (m_attributeLayer) disconnect(m_attributeLayer, nullptr, this, nullptr);
     m_attributeLayer = layer;
@@ -311,8 +311,10 @@ void WellFaciesWorkflow::refreshAttributes() {
 }
 void WellFaciesWorkflow::requestAttributeTable(bool factors) {
   if (factors) { emit factorMaintenanceRequested(); return; }
-  QString error;
-  if (!paleo::qgis::openWellAttributeLayer(m_catalog, projectDir(), m_layers, factors, true, &error)) { emit statusChanged(error.isEmpty() ? tr("请先打开工程并绑定当前井") : error); return; }
+  if (const auto r = paleo::qgis::openWellAttributeLayer(m_catalog, projectDir(), m_layers, factors, true); !r) {
+    emit statusChanged(r.message().isEmpty() ? tr("请先打开工程并绑定当前井") : r.message());
+    return;
+  }
   emit attributeTableRequested(factors ? WellAttributeStore::factorLayerId() : WellAttributeStore::intervalLayerId());
 }
 WellFaciesResult WellFaciesWorkflow::withDominance(WellFaciesResult result) const {
@@ -323,9 +325,8 @@ WellFaciesResult WellFaciesWorkflow::withDominance(WellFaciesResult result) cons
   return result;
 }
 void WellFaciesWorkflow::requestFormationTable() {
-  QString error;
-  if (!paleo::qgis::openWellFormationLayer(m_catalog, projectDir(), m_layers, true, &error)) {
-    emit statusChanged(error.isEmpty() ? tr("请先打开工程并绑定当前井") : error);
+  if (const auto r = paleo::qgis::openWellFormationLayer(m_catalog, projectDir(), m_layers, true); !r) {
+    emit statusChanged(r.message().isEmpty() ? tr("请先打开工程并绑定当前井") : r.message());
     return;
   }
   emit attributeTableRequested(WellAttributeStore::formationLayerId());

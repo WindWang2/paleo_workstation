@@ -269,14 +269,18 @@ void renameLayerIfMatching(QgisLayerService *layers,
   }
 }
 
-bool checkLayerExtentCellBudget(QgisLayerService *layers,
-                                const QString &layerId,
-                                double cellSize,
-                                bool *overBudgetOut,
-                                QString *error) {
+paleo::VoidResult checkLayerExtentCellBudget(QgisLayerService *layers,
+                                             const QString &layerId,
+                                             double cellSize,
+                                             bool *overBudgetOut) {
   if (overBudgetOut) *overBudgetOut = false;
-  auto *samples = layers ? layers->instantiate(layerId, error) : nullptr;
-  if (!samples) return false;
+  QString errorText;
+  auto *samples = layers ? layers->instantiate(layerId, &errorText) : nullptr;
+  if (!samples) {
+    return paleo::VoidResult::error(
+        QStringLiteral("mapping_layer_unavailable"), errorText,
+        QVariantMap{{QStringLiteral("operation"), QStringLiteral("checkLayerExtentCellBudget")}});
+  }
   const auto extent = samples->extent();
   const bool overBudget =
       !std::isfinite(cellSize) || cellSize <= 0 ||
@@ -284,7 +288,7 @@ bool checkLayerExtentCellBudget(QgisLayerService *layers,
               std::ceil(std::max(extent.height() * 1.2, cellSize * 2) / cellSize) >
           4 * 1024 * 1024;
   if (overBudgetOut) *overBudgetOut = overBudget;
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 void applyWellFaciesStyles(QgisLayerService *layers, DataCatalog *catalog) {

@@ -926,8 +926,10 @@ QString MappingWorkbench::ensureInputVersion(const QString &layerId,
   QString path = filePath(d.source), suffix;
   const QString snapshotPath = m_dir + "/artifacts/staging/" + uid() + ".gpkg";
   bool isVector = false;
-  if (!paleo::qgis::snapshotIfVectorLayer(m_layers, id, snapshotPath, &isVector, error))
+  if (const auto r = paleo::qgis::snapshotIfVectorLayer(m_layers, id, snapshotPath, &isVector); !r) {
+    if (error) *error = r.message();
     return {};
+  }
   if (isVector) {
     path = snapshotPath;
     suffix = "|layername=features";

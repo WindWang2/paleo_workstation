@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "../domain/result.h"
 
 #include <QHash>
 #include <QRectF>
@@ -22,10 +23,9 @@ enum class ConstraintGeomKind {
 
 PALEO_DATA_GIS_EXPORT QString crsWktFromDefinition(const QString &crsStr);
 
-PALEO_DATA_GIS_EXPORT bool writeProjectAreaRangeGpkg(const QString &path,
-                                                     const QRectF &extent,
-                                                     const QString &crsStr,
-                                                     QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult writeProjectAreaRangeGpkg(const QString &path,
+                                                                   const QRectF &extent,
+                                                                   const QString &crsStr);
 
 PALEO_DATA_GIS_EXPORT void inspectConstraintWkt(const QString &wkt,
                                                 ConstraintGeomKind *kindOut,
@@ -55,45 +55,39 @@ PALEO_DATA_GIS_EXPORT void constraintLayerEditState(QgisLayerService *layers,
                                                     bool *editableOut,
                                                     bool *hasSessionFlagOut);
 
-PALEO_DATA_GIS_EXPORT bool beginConstraintLayerEdit(QgisEditingService *editing,
-                                                    QgisLayerService *layers,
-                                                    const QString &layerId,
-                                                    QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult beginConstraintLayerEdit(QgisEditingService *editing,
+                                                                 QgisLayerService *layers,
+                                                                 const QString &layerId);
 
-PALEO_DATA_GIS_EXPORT bool commitConstraintLayerEdit(QgisEditingService *editing,
-                                                     QgisLayerService *layers,
-                                                     const QString &layerId,
-                                                     QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult commitConstraintLayerEdit(QgisEditingService *editing,
+                                                                  QgisLayerService *layers,
+                                                                  const QString &layerId);
 
-PALEO_DATA_GIS_EXPORT bool applyConstraintLayerStyleAndRepaint(QgisLayerService *layers,
-                                                               const QString &layerId,
-                                                               QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult applyConstraintLayerStyleAndRepaint(QgisLayerService *layers,
+                                                                            const QString &layerId);
 
 PALEO_DATA_GIS_EXPORT void reloadAndRepaintVectorLayer(QgisLayerService *layers,
                                                        const QString &layerId);
 
-PALEO_DATA_GIS_EXPORT bool addConstraintFeatureInSession(QgisLayerService *layers,
-                                                         const QString &layerId,
-                                                         const QString &horizon,
-                                                         const QString &id,
-                                                         const QString &wkt,
-                                                         const QString &storedType,
-                                                         int faciesCode,
-                                                         const QString &paramsJson,
-                                                         bool extended,
-                                                         QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult addConstraintFeatureInSession(QgisLayerService *layers,
+                                                                      const QString &layerId,
+                                                                      const QString &horizon,
+                                                                      const QString &id,
+                                                                      const QString &wkt,
+                                                                      const QString &storedType,
+                                                                      int faciesCode,
+                                                                      const QString &paramsJson,
+                                                                      bool extended);
 
-PALEO_DATA_GIS_EXPORT bool updateConstraintFeaturesInSession(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult updateConstraintFeaturesInSession(
     QgisLayerService *layers,
     const QString &layerId,
     const QHash<QString, QVariantMap> &updates,
-    bool updateGeometry,
-    QString *error);
+    bool updateGeometry);
 
-PALEO_DATA_GIS_EXPORT bool deleteConstraintFeatureInSession(QgisLayerService *layers,
-                                                            const QString &layerId,
-                                                            qint64 fid,
-                                                            QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult deleteConstraintFeatureInSession(QgisLayerService *layers,
+                                                                         const QString &layerId,
+                                                                         qint64 fid);
 
 PALEO_DATA_GIS_EXPORT bool paddedVectorLayerExtent(QgisLayerService *layers,
                                                    const QString &layerId,

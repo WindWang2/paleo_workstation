@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "../domain/result.h"
 
 #include <QString>
 #include <QVariantList>
@@ -21,11 +22,10 @@ PALEO_DATA_GIS_EXPORT void renameLayerIfMatching(QgisLayerService *layers,
                                                  const QString &legacyTitle,
                                                  const QString &newTitle);
 
-PALEO_DATA_GIS_EXPORT bool checkLayerExtentCellBudget(QgisLayerService *layers,
-                                                      const QString &layerId,
-                                                      double cellSize,
-                                                      bool *overBudgetOut,
-                                                      QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult checkLayerExtentCellBudget(QgisLayerService *layers,
+                                                                   const QString &layerId,
+                                                                   double cellSize,
+                                                                   bool *overBudgetOut);
 
 PALEO_DATA_GIS_EXPORT void applyWellFaciesStyles(QgisLayerService *layers,
                                                  DataCatalog *catalog);

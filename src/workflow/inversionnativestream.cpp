@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include "algorithms/inversion/wavelet.h"
 
 namespace paleo::inv {
 namespace {

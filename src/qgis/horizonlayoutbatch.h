@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #pragma once
 
+#include "../domain/result.h"
 #include <QDomDocument>
 #include <QList>
 #include <QString>
@@ -65,8 +66,8 @@ enum class ApplyStatus
   Error,
 };
 
-ApplyStatus applyHorizon( SavedState *state, const GuardedLayerList *layers,
-                          const QString &titleText, QString *error = nullptr );
+paleo::Result<ApplyStatus> applyHorizon( SavedState *state, const GuardedLayerList *layers,
+                                         const QString &titleText );
 
 void restoreState( SavedState *state );
 

@@ -49,16 +49,18 @@ void revealLayerInTree(QgisProjectService *project, QgsMapLayer *layer) {
 
 } // namespace
 
-bool writeDraftFaciesGpkg(const QString &path,
-                          const QString &crsWkt,
-                          const QVector<DraftFaciesPolygonRow> &rows,
-                          QString *error) {
+paleo::VoidResult writeDraftFaciesGpkg(const QString &path,
+                                       const QString &crsWkt,
+                                       const QVector<DraftFaciesPolygonRow> &rows) {
+  QString errorText;
+  QString *const error = &errorText;
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("writeDraftFaciesGpkg")}};
   QgsVectorLayer layer(QStringLiteral("Polygon"),
                        QStringLiteral("facies_draft"),
                        QStringLiteral("memory"));
   if (!layer.isValid()) {
     setErr(error, QCoreApplication::translate("FaciesMappingWorkflow", "草稿相图内存图层无法创建"));
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   }
   if (!crsWkt.isEmpty()) {
     const QgsCoordinateReferenceSystem crs = QgsCoordinateReferenceSystem::fromWkt(crsWkt);
@@ -81,7 +83,7 @@ bool writeDraftFaciesGpkg(const QString &path,
   for (const auto &[name, type] : fields) {
     if (!layer.addAttribute(QgsField(name, type))) {
       setErr(error, QCoreApplication::translate("FaciesMappingWorkflow", "草稿相图字段创建失败：%1").arg(name));
-      return false;
+      return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
     }
   }
   layer.updateFields();
@@ -109,12 +111,12 @@ bool writeDraftFaciesGpkg(const QString &path,
     feature.setAttribute(QStringLiteral("vote_count"), row.voteCount);
     if (!layer.addFeature(feature)) {
       setErr(error, QCoreApplication::translate("FaciesMappingWorkflow", "草稿相图要素写入失败：%1").arg(row.regionId));
-      return false;
+      return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
     }
   }
   if (!layer.commitChanges()) {
     setErr(error, QCoreApplication::translate("FaciesMappingWorkflow", "草稿相图内存图层提交失败"));
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
   }
 
   QgsVectorFileWriter::SaveVectorOptions options;
@@ -122,9 +124,12 @@ bool writeDraftFaciesGpkg(const QString &path,
   options.layerName = QStringLiteral("facies_draft");
   options.fileEncoding = QStringLiteral("UTF-8");
   options.actionOnExistingFile = QgsVectorFileWriter::CreateOrOverwriteFile;
-  return QgsVectorFileWriter::writeAsVectorFormatV3(
-             &layer, path, QgsCoordinateTransformContext(), options, error) ==
-         QgsVectorFileWriter::NoError;
+  if (QgsVectorFileWriter::writeAsVectorFormatV3(
+          &layer, path, QgsCoordinateTransformContext(), options, error) !=
+      QgsVectorFileWriter::NoError) {
+    return paleo::VoidResult::error(QStringLiteral("mapping_io_failed"), errorText, ctx);
+  }
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 QVector<QVector<QVector<QPointF>>> parsePolygonWktWithHoles(const QString &wkt) {
@@ -155,7 +160,7 @@ QVector<QVector<QVector<QPointF>>> parsePolygonWktWithHoles(const QString &wkt) 
   return out;
 }
 
-ConsistencyComputeFn prepareFaciesConsistencyCompute(
+paleo::Result<ConsistencyComputeFn> prepareFaciesConsistencyCompute(
     QgisLayerService *layers,
     QgisProjectService *project,
     const QString &wellId,
@@ -163,12 +168,15 @@ ConsistencyComputeFn prepareFaciesConsistencyCompute(
     const QVariantList &schema,
     const QVariantMap &metadata,
     const std::function<QVariantMap(const QVector<paleo::facies::ConsistencySample> &samples,
-                                    const QVariantList &schema)> &buildReport,
-    QString *error) {
+                                    const QVariantList &schema)> &buildReport) {
+  QString errorText;
+  QString *const error = &errorText;
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("prepareFaciesConsistencyCompute")}};
   auto *wells = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(wellId, error)) : nullptr;
   auto *seismic = layers ? layers->instantiate(seismicId, error) : nullptr;
   if (!wells || !seismic) {
-    return {};
+    return paleo::Result<ConsistencyComputeFn>::error(
+        QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   }
   QgsCoordinateTransform toSeismic(
       wells->crs(), seismic->crs(),
@@ -177,24 +185,26 @@ ConsistencyComputeFn prepareFaciesConsistencyCompute(
   auto *rasterLayer = qobject_cast<QgsRasterLayer *>(seismic);
   auto *polygons = qobject_cast<QgsVectorLayer *>(seismic);
   if (polygons && polygons->fields().indexOf("facies_code") < 0) {
-    setErr(error, QCoreApplication::translate("MappingWorkbench", "地震相矢量缺少 facies_code 相编码字段"));
-    return {};
+    return paleo::Result<ConsistencyComputeFn>::error(
+        QStringLiteral("mapping_invalid_argument"),
+        QCoreApplication::translate("MappingWorkbench", "地震相矢量缺少 facies_code 相编码字段"), ctx);
   }
   auto wellSource = std::make_shared<QgsVectorLayerFeatureSource>(wells);
   auto polygonSource = polygons ? std::make_shared<QgsVectorLayerFeatureSource>(polygons) : nullptr;
   const QString rasterUri = rasterLayer ? rasterLayer->source() : QString();
   const auto rasterCrs = seismic->crs();
   const qint64 total = wells->featureCount();
-  return [wellSource, polygonSource, rasterUri, rasterCrs, toSeismic, schema, metadata, total,
-          buildReport](const std::function<bool()> &cancel,
-                       const std::function<void(int)> &progress,
-                       QString *err) mutable -> QVariantMap {
+  ConsistencyComputeFn fn = [wellSource, polygonSource, rasterUri, rasterCrs, toSeismic, schema, metadata,
+                             total, buildReport, ctx](const std::function<bool()> &cancel,
+                                                      const std::function<void(int)> &progress) mutable
+      -> paleo::Result<QVariantMap> {
     std::unique_ptr<QgsRasterLayer> raster;
     if (!rasterUri.isEmpty()) {
       raster = std::make_unique<QgsRasterLayer>(rasterUri, "consistency", "gdal");
       if (!raster->isValid()) {
-        setErr(err, QCoreApplication::translate("MappingWorkbench", "无法读取地震相栅格"));
-        return {};
+        return paleo::Result<QVariantMap>::error(
+            QStringLiteral("mapping_operation_failed"),
+            QCoreApplication::translate("MappingWorkbench", "无法读取地震相栅格"), ctx);
       }
       raster->setCrs(rasterCrs);
     }
@@ -204,8 +214,9 @@ ConsistencyComputeFn prepareFaciesConsistencyCompute(
     qint64 done = 0;
     while (it.nextFeature(f)) {
       if (cancel && cancel()) {
-        setErr(err, QCoreApplication::translate("MappingWorkbench", "已取消"));
-        return {};
+        return paleo::Result<QVariantMap>::error(
+            QStringLiteral("mapping_operation_failed"),
+            QCoreApplication::translate("MappingWorkbench", "已取消"), ctx);
       }
       if (progress && (++done % 32 == 0 || done == total)) {
         progress(total > 0 ? int(95 * done / total) : 0);
@@ -252,7 +263,8 @@ ConsistencyComputeFn prepareFaciesConsistencyCompute(
         const QgsGeometry probe = QgsGeometry::fromPointXY(pt);
         while (pit.nextFeature(pf)) {
           if (cancel && cancel()) {
-            return {};
+            return paleo::Result<QVariantMap>::error(
+                QStringLiteral("mapping_operation_failed"), QString(), ctx);
           }
           if (!pf.hasGeometry() || !pf.geometry().intersects(probe)) {
             continue;
@@ -268,16 +280,18 @@ ConsistencyComputeFn prepareFaciesConsistencyCompute(
       samples << s;
     }
     if (samples.isEmpty()) {
-      setErr(err, QCoreApplication::translate("MappingWorkbench", "测井相结果没有井点"));
-      return {};
+      return paleo::Result<QVariantMap>::error(
+          QStringLiteral("mapping_operation_failed"),
+          QCoreApplication::translate("MappingWorkbench", "测井相结果没有井点"), ctx);
     }
     QVariantMap out = buildReport ? buildReport(samples, schema) : QVariantMap{};
     for (auto itMeta = metadata.cbegin(); itMeta != metadata.cend(); ++itMeta) {
       out.insert(itMeta.key(), itMeta.value());
     }
     out.insert("created_at", QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
-    return out;
+    return paleo::Result<QVariantMap>::ok(out);
   };
+  return paleo::Result<ConsistencyComputeFn>::ok(fn);
 }
 
 bool writeProjectEntry(QgisProjectService *project,
@@ -339,15 +353,17 @@ void bindEvidenceLayer(EvidenceMapAdapter *adapter,
   adapter->bindLayer(layers ? qobject_cast<QgsVectorLayer *>(layers->layer(layerId)) : nullptr);
 }
 
-bool resolveAndShowEvidenceTarget(EvidenceMapAdapter *primary,
-                                  QgisLayerService *layers,
-                                  const QString &layerId,
-                                  const QString &featureUid,
-                                  bool showOnMap,
-                                  bool *hasVectorLayerOut,
-                                  bool *missingFeatureOut,
-                                  qint64 *featureIdOut,
-                                  QString *error) {
+paleo::VoidResult resolveAndShowEvidenceTarget(EvidenceMapAdapter *primary,
+                                               QgisLayerService *layers,
+                                               const QString &layerId,
+                                               const QString &featureUid,
+                                               bool showOnMap,
+                                               bool *hasVectorLayerOut,
+                                               bool *missingFeatureOut,
+                                               qint64 *featureIdOut) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("resolveAndShowEvidenceTarget")}};
+  QString errorText;
+  QString *const error = &errorText;
   if (hasVectorLayerOut) *hasVectorLayerOut = false;
   if (missingFeatureOut) *missingFeatureOut = false;
   if (featureIdOut) *featureIdOut = -1;
@@ -355,91 +371,105 @@ bool resolveAndShowEvidenceTarget(EvidenceMapAdapter *primary,
   if (!layer || featureUid.isEmpty()) {
     if (primary) primary->clear();
     if (hasVectorLayerOut) *hasVectorLayerOut = (layer != nullptr);
-    return true;
+    return paleo::VoidResult::ok(paleo::Unit{});
   }
   if (hasVectorLayerOut) *hasVectorLayerOut = true;
   if (!primary) {
-    return true;
+    return paleo::VoidResult::ok(paleo::Unit{});
   }
   primary->bindLayer(layer);
   const QgsFeatureId fid = primary->featureId(featureUid, error);
   if (fid == FID_NULL) {
     primary->clear();
     if (missingFeatureOut) *missingFeatureOut = true;
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), errorText, ctx);
   }
   if (featureIdOut) *featureIdOut = fid;
-  if (showOnMap) {
-    return primary->showFeature(featureUid, false, error);
+  if (showOnMap && !primary->showFeature(featureUid, false, error)) {
+    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), errorText, ctx);
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool revealAndShowEvidenceSource(QgisProjectService *project,
-                                 QgisLayerService *layers,
-                                 EvidenceMapAdapter *source,
-                                 const QString &layerId,
-                                 const QString &featureUid,
-                                 bool locate,
-                                 QString *error) {
+paleo::VoidResult revealAndShowEvidenceSource(QgisProjectService *project,
+                                              QgisLayerService *layers,
+                                              EvidenceMapAdapter *source,
+                                              const QString &layerId,
+                                              const QString &featureUid,
+                                              bool locate) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("revealAndShowEvidenceSource")}};
+  QString errorText;
+  QString *const error = &errorText;
   auto *layer = layers ? layers->instantiate(layerId, error) : nullptr;
   if (!layer) {
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   }
   revealLayerInTree(project, layer);
   if (!source) {
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), QString(), ctx);
   }
   if (!featureUid.isEmpty()) {
     if (auto *vector = qobject_cast<QgsVectorLayer *>(layer)) {
       source->bindLayer(vector);
-      return source->showFeature(featureUid, locate, error);
+      if (!source->showFeature(featureUid, locate, error))
+        return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), errorText, ctx);
+      return paleo::VoidResult::ok(paleo::Unit{});
     }
   }
-  return source->showLayer(layer, locate, error);
+  if (!source->showLayer(layer, locate, error))
+    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), errorText, ctx);
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool revealAndShowEvidenceTarget(QgisProjectService *project,
-                                 QgisLayerService *layers,
-                                 EvidenceMapAdapter *primary,
-                                 const QString &layerId,
-                                 const QString &featureUid,
-                                 bool locate,
-                                 QString *error) {
+paleo::VoidResult revealAndShowEvidenceTarget(QgisProjectService *project,
+                                              QgisLayerService *layers,
+                                              EvidenceMapAdapter *primary,
+                                              const QString &layerId,
+                                              const QString &featureUid,
+                                              bool locate) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("revealAndShowEvidenceTarget")}};
+  QString errorText;
+  QString *const error = &errorText;
   auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
   if (!layer) {
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   }
   revealLayerInTree(project, layer);
   if (!primary) {
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), QString(), ctx);
   }
   primary->bindLayer(layer);
-  return primary->showFeature(featureUid, locate, error);
+  if (!primary->showFeature(featureUid, locate, error))
+    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), errorText, ctx);
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool showGraphVectorFeature(QgisLayerService *layers,
-                            EvidenceMapAdapter *primary,
-                            const QString &layerId,
-                            const QString &featureUid,
-                            bool locate,
-                            bool *notVectorOut,
-                            QString *error) {
+paleo::VoidResult showGraphVectorFeature(QgisLayerService *layers,
+                                         EvidenceMapAdapter *primary,
+                                         const QString &layerId,
+                                         const QString &featureUid,
+                                         bool locate,
+                                         bool *notVectorOut) {
+  const QVariantMap ctx{{QStringLiteral("operation"), QStringLiteral("showGraphVectorFeature")}};
+  QString errorText;
+  QString *const error = &errorText;
   if (notVectorOut) *notVectorOut = false;
   auto *layer = layers ? layers->instantiate(layerId, error) : nullptr;
   if (!layer) {
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   }
   auto *vector = qobject_cast<QgsVectorLayer *>(layer);
   if (!vector) {
     if (notVectorOut) *notVectorOut = true;
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), QString(), ctx);
   }
   if (!primary) {
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), QString(), ctx);
   }
   primary->bindLayer(vector);
-  return primary->showFeature(featureUid, locate, error);
+  if (!primary->showFeature(featureUid, locate, error))
+    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), errorText, ctx);
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 } // namespace paleo::qgis

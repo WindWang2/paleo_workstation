@@ -35,8 +35,9 @@ ConstraintGeomKind toGeomKind(Qgis::GeometryType t) {
   }
 }
 
-void setErr(QString *error, const QString &message) {
-  if (error) *error = message;
+paleo::VoidResult opError(const QString &code, const QString &message, const char *operation) {
+  return paleo::VoidResult::error(
+      code, message, QVariantMap{{QStringLiteral("operation"), QString::fromLatin1(operation)}});
 }
 
 } // namespace
@@ -45,13 +46,18 @@ QString crsWktFromDefinition(const QString &crsStr) {
   return QgsCoordinateReferenceSystem(crsStr).toWkt();
 }
 
-bool writeProjectAreaRangeGpkg(const QString &path,
-                               const QRectF &extent,
-                               const QString &crsStr,
-                               QString *error) {
+paleo::VoidResult writeProjectAreaRangeGpkg(const QString &path,
+                                            const QRectF &extent,
+                                            const QString &crsStr) {
+  QString errorText;
   const QgsRectangle rect(extent.left(), extent.top(), extent.right(), extent.bottom());
   const QgsCoordinateReferenceSystem crs(crsStr);
-  return paleo::mapreference::writeAreaRange(path, rect, crs, error);
+  if (!paleo::mapreference::writeAreaRange(path, rect, crs, &errorText)) {
+    return opError(QStringLiteral("constraint_io_failed"),
+                   errorText.isEmpty() ? QObject::tr("工区范围写入失败") : errorText,
+                   "writeProjectAreaRangeGpkg");
+  }
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 void inspectConstraintWkt(const QString &wkt,
@@ -120,36 +126,55 @@ void constraintLayerEditState(QgisLayerService *layers,
   }
 }
 
-bool beginConstraintLayerEdit(QgisEditingService *editing,
-                              QgisLayerService *layers,
-                              const QString &layerId,
-                              QString *error) {
-  if (!editing || !layers) return false;
-  auto *layer = qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error));
-  return layer && editing->beginEdit(layer, error);
-}
-
-bool commitConstraintLayerEdit(QgisEditingService *editing,
-                               QgisLayerService *layers,
-                               const QString &layerId,
-                               QString *error) {
-  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->layer(layerId)) : nullptr;
-  if (!layer || !layer->isEditable()) return true;
-  if (!editing || !layer->property("paleoConstraintEditSession").toBool()) {
-    setErr(error, QObject::tr("约束图层未接入工程编辑服务，无法保存当前修改"));
-    return false;
+paleo::VoidResult beginConstraintLayerEdit(QgisEditingService *editing,
+                                           QgisLayerService *layers,
+                                           const QString &layerId) {
+  if (!editing || !layers) {
+    return opError(QStringLiteral("constraint_invalid_argument"),
+                   QObject::tr("约束编辑服务或图层服务不可用"), "beginConstraintLayerEdit");
   }
-  return editing->commitEdit(layer, error);
+  QString errorText;
+  auto *layer = qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, &errorText));
+  if (!layer || !editing->beginEdit(layer, &errorText)) {
+    return opError(layer ? QStringLiteral("constraint_edit_failed")
+                         : QStringLiteral("mapping_layer_unavailable"),
+                   errorText.isEmpty() ? QObject::tr("无法开始约束图层编辑") : errorText,
+                   "beginConstraintLayerEdit");
+  }
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool applyConstraintLayerStyleAndRepaint(QgisLayerService *layers,
-                                         const QString &layerId,
-                                         QString *error) {
-  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, error)) : nullptr;
-  if (!layer) return false;
+paleo::VoidResult commitConstraintLayerEdit(QgisEditingService *editing,
+                                            QgisLayerService *layers,
+                                            const QString &layerId) {
+  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->layer(layerId)) : nullptr;
+  if (!layer || !layer->isEditable()) return paleo::VoidResult::ok(paleo::Unit{});
+  if (!editing || !layer->property("paleoConstraintEditSession").toBool()) {
+    return opError(QStringLiteral("constraint_edit_failed"),
+                   QObject::tr("约束图层未接入工程编辑服务，无法保存当前修改"),
+                   "commitConstraintLayerEdit");
+  }
+  QString errorText;
+  if (!editing->commitEdit(layer, &errorText)) {
+    return opError(QStringLiteral("constraint_edit_failed"),
+                   errorText.isEmpty() ? QObject::tr("保存约束图层修改失败") : errorText,
+                   "commitConstraintLayerEdit");
+  }
+  return paleo::VoidResult::ok(paleo::Unit{});
+}
+
+paleo::VoidResult applyConstraintLayerStyleAndRepaint(QgisLayerService *layers,
+                                                      const QString &layerId) {
+  QString errorText;
+  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->instantiate(layerId, &errorText)) : nullptr;
+  if (!layer) {
+    return opError(QStringLiteral("mapping_layer_unavailable"),
+                   errorText.isEmpty() ? QObject::tr("约束图层不可用") : errorText,
+                   "applyConstraintLayerStyleAndRepaint");
+  }
   QgisStyleService::applyConstraintLayerStyle(layer);
   layer->triggerRepaint();
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 void reloadAndRepaintVectorLayer(QgisLayerService *layers, const QString &layerId) {
@@ -159,20 +184,19 @@ void reloadAndRepaintVectorLayer(QgisLayerService *layers, const QString &layerI
   }
 }
 
-bool addConstraintFeatureInSession(QgisLayerService *layers,
-                                   const QString &layerId,
-                                   const QString &horizon,
-                                   const QString &id,
-                                   const QString &wkt,
-                                   const QString &storedType,
-                                   int faciesCode,
-                                   const QString &paramsJson,
-                                   bool extended,
-                                   QString *error) {
+paleo::VoidResult addConstraintFeatureInSession(QgisLayerService *layers,
+                                                const QString &layerId,
+                                                const QString &horizon,
+                                                const QString &id,
+                                                const QString &wkt,
+                                                const QString &storedType,
+                                                int faciesCode,
+                                                const QString &paramsJson,
+                                                bool extended) {
   auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->layer(layerId)) : nullptr;
   if (!layer) {
-    setErr(error, QObject::tr("约束编辑缓冲区不可用"));
-    return false;
+    return opError(QStringLiteral("mapping_layer_unavailable"),
+                   QObject::tr("约束编辑缓冲区不可用"), "addConstraintFeatureInSession");
   }
   QgsFeature feature(layer->fields());
   const auto set = [&](const QString &name, const QVariant &value) {
@@ -184,8 +208,8 @@ bool addConstraintFeatureInSession(QgisLayerService *layers,
       !set(QStringLiteral("type"), storedType) ||
       (extended && (!set(QStringLiteral("params_json"), paramsJson) ||
                     !set(QStringLiteral("schema_version"), 1)))) {
-    setErr(error, QObject::tr("约束编辑缓冲区缺少身份或语义字段"));
-    return false;
+    return opError(QStringLiteral("constraint_edit_failed"),
+                   QObject::tr("约束编辑缓冲区缺少身份或语义字段"), "addConstraintFeatureInSession");
   }
   set(QStringLiteral("facies_code"), faciesCode);
   set(QStringLiteral("weight"), 1.0);
@@ -193,20 +217,22 @@ bool addConstraintFeatureInSession(QgisLayerService *layers,
   layer->beginEditCommand(QObject::tr("绘制约束"));
   if (!layer->addFeature(feature)) {
     layer->destroyEditCommand();
-    setErr(error, QObject::tr("约束写入编辑缓冲区失败"));
-    return false;
+    return opError(QStringLiteral("constraint_edit_failed"),
+                   QObject::tr("约束写入编辑缓冲区失败"), "addConstraintFeatureInSession");
   }
   layer->endEditCommand();
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool updateConstraintFeaturesInSession(QgisLayerService *layers,
-                                       const QString &layerId,
-                                       const QHash<QString, QVariantMap> &updates,
-                                       bool updateGeometry,
-                                       QString *error) {
+paleo::VoidResult updateConstraintFeaturesInSession(QgisLayerService *layers,
+                                                    const QString &layerId,
+                                                    const QHash<QString, QVariantMap> &updates,
+                                                    bool updateGeometry) {
   auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->layer(layerId)) : nullptr;
-  if (!layer) return false;
+  if (!layer) {
+    return opError(QStringLiteral("mapping_layer_unavailable"),
+                   QObject::tr("约束图层不可用"), "updateConstraintFeaturesInSession");
+  }
   layer->beginEditCommand(QObject::tr("批量修改约束参数"));
   for (const QVariantMap &row : updates) {
     const qlonglong fid = row.value(QStringLiteral("fid")).toLongLong();
@@ -214,37 +240,39 @@ bool updateConstraintFeaturesInSession(QgisLayerService *layers,
       QgsGeometry geometry = QgsGeometry::fromWkt(row.value(QStringLiteral("wkt")).toString());
       if (!layer->changeGeometry(fid, geometry)) {
         layer->destroyEditCommand();
-        setErr(error, QObject::tr("修改约束方向角失败"));
-        return false;
+        return opError(QStringLiteral("constraint_edit_failed"),
+                       QObject::tr("修改约束方向角失败"), "updateConstraintFeaturesInSession");
       }
     }
     for (const QString &key :
          {QStringLiteral("type"), QStringLiteral("params_json"), QStringLiteral("schema_version")}) {
       if (!layer->changeAttributeValue(fid, layer->fields().indexFromName(key), row.value(key))) {
         layer->destroyEditCommand();
-        setErr(error, QObject::tr("修改约束编辑缓冲区失败"));
-        return false;
+        return opError(QStringLiteral("constraint_edit_failed"),
+                       QObject::tr("修改约束编辑缓冲区失败"), "updateConstraintFeaturesInSession");
       }
     }
   }
   layer->endEditCommand();
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool deleteConstraintFeatureInSession(QgisLayerService *layers,
-                                      const QString &layerId,
-                                      qint64 fid,
-                                      QString *error) {
+paleo::VoidResult deleteConstraintFeatureInSession(QgisLayerService *layers,
+                                                   const QString &layerId,
+                                                   qint64 fid) {
   auto *layer = layers ? qobject_cast<QgsVectorLayer *>(layers->layer(layerId)) : nullptr;
-  if (!layer) return false;
+  if (!layer) {
+    return opError(QStringLiteral("mapping_layer_unavailable"),
+                   QObject::tr("约束图层不可用"), "deleteConstraintFeatureInSession");
+  }
   layer->beginEditCommand(QObject::tr("删除约束"));
   if (!layer->deleteFeature(fid)) {
     layer->destroyEditCommand();
-    setErr(error, QObject::tr("删除约束失败"));
-    return false;
+    return opError(QStringLiteral("constraint_edit_failed"),
+                   QObject::tr("删除约束失败"), "deleteConstraintFeatureInSession");
   }
   layer->endEditCommand();
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 bool paddedVectorLayerExtent(QgisLayerService *layers,

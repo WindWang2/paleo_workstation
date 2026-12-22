@@ -120,15 +120,17 @@ QVariantMap MappingWorkbench::consistencyImpl(const QString &layerId,
       {"seismic_layer", seismicId},
       {"seismic_title", declaration(seismicId).title},
       {"seismic_version", versionForLayer(seismicId).id}};
-  auto compute = paleo::qgis::prepareFaciesConsistencyCompute(
+  auto prepared = paleo::qgis::prepareFaciesConsistencyCompute(
       m_layers, m_project, wellId, seismicId, schema, metadata,
       [](const QVector<paleo::facies::ConsistencySample> &samples,
          const QVariantList &s) {
         return paleo::facies::computeConsistency(samples, s).toVariant(s);
-      },
-      error);
-  if (!compute)
+      });
+  if (!prepared) {
+    fail(error, prepared.message());
     return {};
+  }
+  const auto compute = prepared.value();
   if (background && m_taskSvc) {
     auto report = std::make_shared<QVariantMap>();
     // C-2（full-audit-20261021）：暂存目录建在目标目录内（同文件系统）——
@@ -153,12 +155,12 @@ QVariantMap MappingWorkbench::consistencyImpl(const QString &layerId,
     auto *task = m_taskSvc->start(
         tr("%1 测井相与地震相一致性比较").arg(d.horizon),
         [compute, report, temporary, tempPath](PaleoTask *running) mutable {
-          QString error;
-          *report = compute(
+          const auto res = compute(
               [running] { return running->cancelRequested(); },
-              [running](int p) { running->reportStage("build", p); }, &error);
-          if (!error.isEmpty() || running->cancelRequested())
-            return error;
+              [running](int p) { running->reportStage("build", p); });
+          *report = res.valueOr(QVariantMap{});
+          if (!res || running->cancelRequested())
+            return res.message();
           if (report->isEmpty())
             return QObject::tr("一致性比较未返回结果");
           QSaveFile file(tempPath);
@@ -200,7 +202,12 @@ QVariantMap MappingWorkbench::consistencyImpl(const QString &layerId,
             });
     return {{"queued", true}};
   }
-  QVariantMap out = compute({}, {}, error);
+  const auto computed = compute({}, {});
+  if (!computed) {
+    fail(error, computed.message());
+    return {};
+  }
+  QVariantMap out = computed.value();
   if (out.isEmpty())
     return {};
   const QString dir = m_dir + "/artifacts/reports";

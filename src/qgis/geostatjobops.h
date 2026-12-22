@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "../domain/result.h"
 
 #include <QPointF>
 #include <QString>
@@ -51,7 +52,7 @@ PALEO_DATA_GIS_EXPORT bool resolveCovariateRasterPath(QgisLayerService *layers,
                                                       const QString &covariateLayerId,
                                                       QString *sourcePathOut);
 
-PALEO_DATA_GIS_EXPORT bool sampleGeostatWellsFromUri(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult sampleGeostatWellsFromUri(
     const QString &wellUri,
     const QString &fallbackCrsWkt,
     const QString &field,
@@ -61,10 +62,9 @@ PALEO_DATA_GIS_EXPORT bool sampleGeostatWellsFromUri(
     std::vector<paleo::geostat::Sample> *samplesOut,
     QVariantList *supportingWellsOut,
     QVariantList *skippedWellsOut,
-    QString *crsWktOut,
-    QString *errorOut);
+    QString *crsWktOut);
 
-PALEO_DATA_GIS_EXPORT bool runDegradedGeostatIdwWithSamples(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult runDegradedGeostatIdwWithSamples(
     QgisProcessingService *proc,
     const std::vector<paleo::geostat::Sample> &samples,
     const QString &crsWkt,
@@ -72,10 +72,9 @@ PALEO_DATA_GIS_EXPORT bool runDegradedGeostatIdwWithSamples(
     double cellSize,
     const QString &outputPath,
     const std::function<bool()> &cancelled,
-    const std::function<void(double)> &progress,
-    QString *errorOut);
+    const std::function<void(double)> &progress);
 
-PALEO_DATA_GIS_EXPORT bool sampleCovariateWellAndGrid(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult sampleCovariateWellAndGrid(
     const QString &rasterUri,
     const QString &computeCrsWkt,
     const QVector<QPointF> &wellPoints,
@@ -85,8 +84,7 @@ PALEO_DATA_GIS_EXPORT bool sampleCovariateWellAndGrid(
     CovariateSampleDiag *wellDiagOut,
     std::vector<double> *gridValuesOut,
     CovariateSampleDiag *gridDiagOut,
-    bool *invalidRasterOut,
-    QString *errorOut);
+    bool *invalidRasterOut);
 
 enum class TransformLinesError {
   None,

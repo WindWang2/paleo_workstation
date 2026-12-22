@@ -9133,7 +9133,258 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <source>选择另一工程导出的原件包目录，校验并保存 LAS 或 SEG-Y，再确认导入</source>
             <translation>Select an original-file package from another project, verify and save the LAS or SEG-Y files, then confirm the import</translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="166"/>
+        <source>新名称：</source>
+        <translation>New name:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="311"/>
+        <source>%1
+所属层段：%2
+来源尾号：%3
+点数：%4</source>
+        <translation>%1
+Parent interval: %2
+Source suffix: %3
+Points: %4</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="156"/>
+        <source>显示平面测线</source>
+        <translation>Show plan line</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="112"/>
+        <source>在地图上绘制地震剖面…</source>
+        <translation>Draw seismic section on map…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="185"/>
+        <source>在地图上绘制新剖面…</source>
+        <translation>Draw new section on map…</translation>
+    </message>
+    <message>
+        <source>打开方式</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="91"/>
+        <source>未绑定</source>
+        <translation>Unbound</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="75"/>
+        <source>%1 km</source>
+        <translation>%1 km</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="297"/>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="107"/>
+        <source>二级层位 (%1)</source>
+        <translation>Secondary Horizons (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="166"/>
+        <source>重命名地震剖面</source>
+        <translation>Rename seismic section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="61"/>
+        <source>双击或右键开始绘制</source>
+        <translation>Double-click or right-click to start drawing</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="76"/>
+        <source>无平面线</source>
+        <translation>No plan line</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="176"/>
+        <source>删除剖面…</source>
+        <translation>Delete section…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="298"/>
+        <source>按一级层段分组（如 horizon_charisma）</source>
+        <translation>Grouped by primary interval (e.g. horizon_charisma)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist.cpp" line="63"/>
+        <source>数据目录打开失败 — 导入暂不可用（见状态栏）</source>
+        <translation>Failed to open data catalog — import is unavailable (see status bar)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="335"/>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="144"/>
+        <source>需核对一级界面命名</source>
+        <translation>Check primary boundary naming</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="313"/>
+        <source>未匹配</source>
+        <translation>Unmatched</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="152"/>
+        <source>在平面图定位</source>
+        <translation>Locate on plan map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="80"/>
+        <source>隐藏 · %1 · %2</source>
+        <translation>Hidden · %1 · %2</translation>
+    </message>
+    <message>
+        <source>%1（默认）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="162"/>
+        <source>重命名…</source>
+        <translation>Rename…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="60"/>
+        <source>在地图上绘制剖面新建…</source>
+        <translation>Draw section on map to create new…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="324"/>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="133"/>
+        <source>二级解释层位</source>
+        <translation>Secondary interpreted horizons</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="123"/>
+        <source>#%1 · 二级层位</source>
+        <translation>#%1 · Secondary horizon</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="178"/>
+        <source>删除地震剖面</source>
+        <translation>Delete seismic section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="123"/>
+        <source>二级层位</source>
+        <translation>Secondary horizons</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="309"/>
+        <source>#%1 · %2 点</source>
+        <translation>#%1 · %2 pts</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="156"/>
+        <source>隐藏平面测线</source>
+        <translation>Hide plan line</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="147"/>
+        <source>三维地震幕帘</source>
+        <translation>3D seismic curtain</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="108"/>
+        <source>按一级层段分组</source>
+        <translation>Grouped by primary interval</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="179"/>
+        <source>确定删除剖面「%1」及其全部标注吗？</source>
+        <translation>Delete section "%1" and all its annotations?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="82"/>
+        <source>%1
+类型：%2
+长度：%3 · 方位：%4°
+道数：%5 · 地层：%6 · 标注：%7 点 / %8 带
+来源：%9</source>
+        <translation>%1
+Type: %2
+Length: %3 · Azimuth: %4°
+Traces: %5 · Strata: %6 · Annotations: %7 pts / %8 bands
+Source: %9</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="334"/>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="143"/>
+        <source>未匹配父层段 (%1)</source>
+        <translation>Unmatched parent intervals (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="143"/>
+        <source>左地图 + 右剖面分屏</source>
+        <translation>Left map + right section split</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="139"/>
+        <source>独立剖面标签</source>
+        <translation>Standalone section tab</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="172"/>
+        <source>复制为新剖面</source>
+        <translation>Duplicate as new section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="323"/>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="132"/>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="77"/>
+        <source>%1 点 · %2 带</source>
+        <translation>%1 points · %2 bands</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="52"/>
+        <source>工区一级剖面对象与标注</source>
+        <translation>Project primary section objects and annotations</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="269"/>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="67"/>
+        <source>一级 %1 / 二级 %2</source>
+        <translation>Primary %1 / Secondary %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="81"/>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="100"/>
+        <source>一级层位</source>
+        <translation>Primary horizons</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="51"/>
+        <source>地震剖面 (%1)</source>
+        <translation>Seismic Sections (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="276"/>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="88"/>
+        <source>一级层位 (%1)</source>
+        <translation>Primary Horizons (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="277"/>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="89"/>
+        <source>区域主层序界面</source>
+        <translation>Regional main sequence boundaries</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="133"/>
+        <source>打开剖面视图</source>
+        <translation>Open Section View</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="307"/>
+        <source>序 %1 · #%2 · %3 点</source>
+        <translation>Order %1 · #%2 · %3 pts</translation>
+    </message>
+</context>
     <context>
         <name>DataPage</name>
         <message>
@@ -10328,7 +10579,12 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <source>该预览有未保存的 TOP 编辑；请先在原生界面保存或放弃，再切换版本</source>
             <translation>This preview has unsaved TOP edits. Save or discard them in the native UI before switching versions</translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_documents.cpp" line="111"/>
+        <source>资料图谱</source>
+        <translation>Data graph</translation>
+    </message>
+</context>
     <context>
         <name>DataServiceImportWizard</name>
         <message>
@@ -13231,7 +13487,27 @@ Crossline: %3 ~ %4</source>
             <source>输出准备已取消</source>
             <translation>Output preparation cancelled</translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/qgis/faciesanalysisops.cpp" line="116"/>
+        <source>草稿相图内存图层提交失败</source>
+        <translation>Failed to commit draft facies map in-memory layer</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/faciesanalysisops.cpp" line="83"/>
+        <source>草稿相图字段创建失败：%1</source>
+        <translation>Failed to create draft facies map fields: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/faciesanalysisops.cpp" line="60"/>
+        <source>草稿相图内存图层无法创建</source>
+        <translation>Cannot create in-memory layer for draft facies map</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/faciesanalysisops.cpp" line="111"/>
+        <source>草稿相图要素写入失败：%1</source>
+        <translation>Failed to write draft facies map features: %1</translation>
+    </message>
+</context>
     <context>
         <name>FaciesPartitionTool</name>
         <message>
@@ -18197,7 +18473,17 @@ Crossline: %3 ~ %4</source>
             <source>工程已启用分析层段，正式分析成果必须绑定有效分析层段并使用分析层段键，不能使用界线名</source>
             <translation type="unfinished" />
         </message>
-    </context>
+        <message>
+        <location filename="../src/qgis/faciesanalysisops.cpp" line="196"/>
+        <source>无法读取地震相栅格</source>
+        <translation>Cannot read seismic facies grid</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/faciesanalysisops.cpp" line="207"/>
+        <source>已取消</source>
+        <translation>Cancelled</translation>
+    </message>
+</context>
     <context>
         <name>MappingWorkbenchPage</name>
         <message>
@@ -25652,11 +25938,7 @@ PDF：%3
             <source>（%1）</source>
             <translation type="unfinished" />
         </message>
-        <message>
-            <location filename="../src/ui/paleomainwindow_attach.cpp" line="573" />
-            <source>%1/%2 井完成，%3 条曲线并入曲线集%4</source>
-            <translation type="unfinished" />
-        </message>
+        
         <message>
             <location filename="../src/ui/paleomainwindow_attach.cpp" line="622" />
             <source>先打开工程再网格化（派生产物需要受管目录）</source>
@@ -26900,7 +27182,308 @@ PDF：%3
             <source>打开 VDB 数据上传对话框，把当前工程的井筒数据上传到 VDB。</source>
             <translation>Open the VDB Upload dialog to upload project wellbore data to VDB.</translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="198"/>
+        <source>重做已撤销的编辑。</source>
+        <translation>Redo the undone edit.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_datalist_draw.cpp" line="201"/>
+        <source>保存剖面对象失败</source>
+        <translation>Failed to save seismic section object</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_datalist_draw.cpp" line="122"/>
+        <source>复制剖面失败</source>
+        <translation>Failed to duplicate section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="170"/>
+        <source>第三步：按统一模板在框架内划分旋回层序。</source>
+        <translation>Step 3: Subdivide cyclic sequences within the framework using a unified template.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="114"/>
+        <source>工程已保存（剖面对象改动已实时写入工程库）</source>
+        <translation>Project saved (section object changes are written to project database in real time)</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_wiring.cpp" line="278"/>
+        <source>地震剖面对象</source>
+        <translation>Seismic Section Objects</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_undogroup.cpp" line="344"/>
+        <source>单井柱状图</source>
+        <translation>Single-Well Composite Log</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_datalist_draw.cpp" line="244"/>
+        <source>在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象</source>
+        <translation>Draw a polyline or snap along wells on the map to create a seismic section data object</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="690"/>
+        <source>联动频道 独立</source>
+        <translation>Link channel Independent</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="200"/>
+        <source>保存分层版本</source>
+        <translation>Save layering version</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_undogroup.cpp" line="549"/>
+        <source>该视图当前在独立主标签页中运行</source>
+        <translation>This view is currently hosted in a standalone main tab</translation>
+    </message>
+    <message>
+        <source>栅状图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="685"/>
+        <source>当前视图 %1</source>
+        <translation>Current view %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="164"/>
+        <source>第一步：按相似性把井分组（人工旋回+GR+PACE）——同组的井才可以连井对比。</source>
+        <translation>Step 1: Group wells by similarity (manual cycles + GR + PACE) — only wells in the same group can be correlated.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="205"/>
+        <source>加载井道图</source>
+        <translation>Load well tracks</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="691"/>
+        <source>联动频道 %1</source>
+        <translation>Link channel %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="212"/>
+        <source>显示/隐藏界线结果表。</source>
+        <translation>Show/hide boundary result table.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="169"/>
+        <source>③框架内层序</source>
+        <translation>③ Intra-Framework Sequence</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_datalist_draw.cpp" line="130"/>
+        <source>删除剖面失败</source>
+        <translation>Failed to delete section</translation>
+    </message>
+    <message>
+        <source>当前固定视图不支持移至独立窗口</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="178"/>
+        <source>连井编辑</source>
+        <translation>Edit correlations</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="163"/>
+        <source>①井群聚类</source>
+        <translation>① Well Clustering</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="204"/>
+        <source>视图与工具</source>
+        <translation>View &amp; Tools</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="218"/>
+        <source>查看计算任务结果。</source>
+        <translation>View computation task results.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ribbonpanels.cpp" line="807"/>
+        <source>按数据类型导入：离线底图、图件文件夹、单文件、井/测井/地震/边界数据</source>
+        <translation>Import by data type: offline basemap, map folders, single file, well/log/seismic/boundary data</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="166"/>
+        <source>②大层框架</source>
+        <translation>② Regional Framework</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="196"/>
+        <source>撤销</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_datalist_draw.cpp" line="106"/>
+        <source>重命名剖面失败</source>
+        <translation>Failed to rename section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_undogroup.cpp" line="425"/>
+        <source>二维地图</source>
+        <translation>2D Map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_projectsetup.cpp" line="17"/>
+        <source>工程资料设置</source>
+        <translation>Project data sources</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="684"/>
+        <source>（组合分屏聚焦窗格）</source>
+        <translation>(Composite split focused pane)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="172"/>
+        <source>④多井连井</source>
+        <translation>④ Multi-Well Correlation</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="173"/>
+        <source>第四步：自动生成井间连接（L3/L4 多层级），结果持久化并画到剖面上。</source>
+        <translation>Step 4: Automatically generate inter-well ties (L3/L4 multi-level); results are persisted and drawn on the section.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_undogroup.cpp" line="332"/>
+        <source>工区看板</source>
+        <translation>Project Dashboard</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_docks.cpp" line="483"/>
+        <source>视图内容</source>
+        <translation>View Content</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="196"/>
+        <source>撤销上一步编辑（含连井连接创建/弯折/删除）。</source>
+        <translation>Undo last edit (including tie creation, bending, or deletion).</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="167"/>
+        <source>第二步：计算区域界面（T70/T72/T73/T80），建立大层框架。</source>
+        <translation>Step 2: Compute regional boundaries (T70/T72/T73/T80) to build the regional framework.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_undogroup.cpp" line="552"/>
+        <source>打开「%1」</source>
+        <translation>Open "%1"</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="162"/>
+        <source>对比流程</source>
+        <translation>Correlation Workflow</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="217"/>
+        <source>计算结果…</source>
+        <translation>Computation Results…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_docks.cpp" line="379"/>
+        <source>工区数据</source>
+        <translation>Project Data</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_datalist_draw.cpp" line="178"/>
+        <source>剖面 %1</source>
+        <translation>Section %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="198"/>
+        <source>重做</source>
+        <translation>Redo</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="176"/>
+        <source>改接与编辑</source>
+        <translation>Re-tie &amp; Edit</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="184"/>
+        <source>数据预览服务未注入，数据页导入与预览不可用</source>
+        <translation>Data preview service is not injected; data page import and preview are unavailable</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="201"/>
+        <source>把当前分层与连井连接整体保存为版本。</source>
+        <translation>Save current stratification and well ties together as a version.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="181"/>
+        <source>人工改接模态：剖面内拖画人工连接、拖动弯折、右键删除/重置。</source>
+        <translation>Manual re-tie mode: drag to draw manual ties in the section, drag to bend, right-click to delete/reset.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="215"/>
+        <source>输入资料选择、井序、模板、版本历史等高级面板。</source>
+        <translation>Advanced panels for input data selection, well order, templates, version history, etc.</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_datalist_draw.cpp" line="243"/>
+        <source>绘制剖面</source>
+        <translation>Draw Section</translation>
+    </message>
+    <message>
+        <source>当前标签页不支持移至独立窗口</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach.cpp" line="573"/>
+        <source>%1/%2 井完成，%3 条曲线已登记派生资产%4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_undogroup.cpp" line="645"/>
+        <source>检查器</source>
+        <translation>Inspector</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_datalist_draw.cpp" line="120"/>
+        <source>%1（副本）</source>
+        <translation>%1 (Copy)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="211"/>
+        <source>界线列表</source>
+        <translation>Boundary list</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_datalist_draw.cpp" line="234"/>
+        <source>地图画布不可用</source>
+        <translation>Map canvas is unavailable</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="209"/>
+        <source>缩放到完整剖面。</source>
+        <translation>Zoom to full section.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ribbonpanels.cpp" line="805"/>
+        <source>专项导入</source>
+        <translation>Specialized Import</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="214"/>
+        <source>更多设置与历史</source>
+        <translation>More settings &amp; history</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_datalist_draw.cpp" line="159"/>
+        <source>绘制剖面：已绘 %1 点 · 长 %2 km · 方位 %3°</source>
+        <translation>Drawing section: %1 points drawn · length %2 km · azimuth %3°</translation>
+    </message>
+    <message>
+        <source>数据视图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="206"/>
+        <source>把勾选井的道图加载到对比剖面。</source>
+        <translation>Load selected wells' tracks into the correlation section.</translation>
+    </message>
+</context>
     <context>
         <name>PaleoMapBookController</name>
         <message>
@@ -28154,7 +28737,17 @@ PDF：%3
             <source>打开 AI Agent</source>
             <translation>Open AI Agent</translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/shortcuts/shortcutcatalog.cpp" line="160"/>
+        <source>打开右侧「检查器」面板</source>
+        <translation>Open the right-hand "Inspector" panel</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/shortcuts/shortcutcatalog.cpp" line="162"/>
+        <source>关闭当前可关闭的视图页签</source>
+        <translation>Close the current closable view tab</translation>
+    </message>
+</context>
     <context>
         <name>PaleoStartupScreen</name>
         <message>
@@ -29406,7 +29999,22 @@ PDF：%3
             <source>请先在顶部层段选择器中选择预测范围。</source>
             <translation>Select a prediction interval above the canvas first.</translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/pages/predictpage.cpp" line="242"/>
+        <source>不可运行：请先在顶部层段选择器选定分析层段（一级层段或二级层段）</source>
+        <translation>Cannot run: select an analysis interval (primary or secondary) in the top interval selector first</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/predictpage.cpp" line="121"/>
+        <source>显示顶部层段选择器选定的预测范围。</source>
+        <translation>Show the prediction range selected in the top interval selector.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/predictpage.cpp" line="814"/>
+        <source>请在顶部选择相邻地震界限之间的层段</source>
+        <translation>Select an interval between adjacent seismic boundaries above the canvas</translation>
+    </message>
+</context>
     <context>
         <name>PredictionWorkflow</name>
         <message>
@@ -44702,6 +45310,418 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>资产类型过滤（如 well_log/horizon/seismic）</source>
         <translation>Asset type filter (for example well_log/horizon/seismic)</translation>
     </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="240"/>
+        <source>删除约束</source>
+        <translation>Delete Constraint</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="289"/>
+        <source>编辑相属性</source>
+        <translation>Edit Facies Attributes</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/mappingevidenceops.cpp" line="407"/>
+        <source>无法清除几何修改前的置信度</source>
+        <translation>Cannot clear confidence values from before the geometry change</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="215"/>
+        <source>先在地图上选中要改相属性的要素（%1）</source>
+        <translation>Select the features to edit facies attributes on the map first (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="196"/>
+        <source>约束写入编辑缓冲区失败</source>
+        <translation>Failed to write constraint into edit buffer</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/sectionhorizoncontrols.h" line="43"/>
+        <source>显示或隐藏二级地震层位（虚线细线，当前剖面 %1 条）。</source>
+        <translation>Show or hide secondary seismic horizons (thin dashed lines; %1 on current section).</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/seismicsectiongispublisher.cpp" line="197"/>
+        <source>GeoPackage 输出路径为空</source>
+        <translation>GeoPackage output path is empty</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="282"/>
+        <source>field '%1' not visible after add</source>
+        <translation>Field '%1' not visible after adding</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/seismicsectiongispublisher.cpp" line="266"/>
+        <source>地震剖面测线</source>
+        <translation>Seismic section line</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/sectionhorizoncontrols.h" line="33"/>
+        <source>二级层位</source>
+        <translation>Secondary horizons</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingevidencereview.cpp" line="394"/>
+        <source>输入版本 %1 已从目录删除</source>
+        <translation>Input version %1 has been deleted from catalog</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingevidencereview.cpp" line="404"/>
+        <source>冻结输入文件缺失（版本 %1）</source>
+        <translation>Frozen input file is missing (version %1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdockwiring.cpp" line="75"/>
+        <source>地震剖面</source>
+        <translation>Seismic section</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="159"/>
+        <source>缺少有效井点坐标</source>
+        <translation>Missing valid well point coordinates</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/factorjobops.cpp" line="122"/>
+        <source>约束快照无法读取</source>
+        <translation>Cannot read constraint snapshot</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="193"/>
+        <source>绘制约束</source>
+        <translation>Draw constraint</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="171"/>
+        <source>字段 %1 缺失或不是有限数值</source>
+        <translation>Field %1 is missing or not a finite number</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="106"/>
+        <source>井点图层没有可识别的坐标系：距离/变差函数的单位无法核实，请先为井点层声明 CRS（本地工程网格或投影坐标系）</source>
+        <translation>Well point layer has no recognizable CRS: distance/variogram units cannot be verified. Declare a CRS for the well point layer first (local project grid or projected CRS)</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="121"/>
+        <source>井点图层没有字段 %1</source>
+        <translation>Well point layer has no field %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/mappingstyleops.cpp" line="253"/>
+        <source>图层提交已被证据或图元身份校验拒绝，请修复或撤销修改</source>
+        <translation>Layer commit was rejected by evidence or feature identity validation; fix or undo the changes</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/mappingevidenceops.cpp" line="390"/>
+        <source>无法清除失效的定量属性</source>
+        <translation>Cannot clear stale quantitative attributes</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="187"/>
+        <source>井点图层没有可用样本（字段 %1）</source>
+        <translation>Well point layer has no usable samples (field %1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/wellsection/wellsectionscene.cpp" line="218"/>
+        <location filename="../src/ui/wellsection/wellsectionscene.cpp" line="230"/>
+        <source>三级</source>
+        <translation>3rd order</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="154"/>
+        <source>composition workflow is not bound to services</source>
+        <translation>Composition workflow is not bound to services</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="174"/>
+        <source>约束编辑缓冲区不可用</source>
+        <translation>Constraint edit buffer is unavailable</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingevidencereview.cpp" line="409"/>
+        <source>冻结输入无法按保存时状态打开（版本 %1）</source>
+        <translation>Frozen input cannot be opened in its saved state (version %1)</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="210"/>
+        <source>批量修改约束参数</source>
+        <translation>Batch Edit Constraint Parameters</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/sectionhorizoncontrols.h" line="22"/>
+        <source>当前剖面：一级 %1 条 / 二级 %2 条。</source>
+        <translation>Current section: %1 primary / %2 secondary.</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="163"/>
+        <source>井点坐标不是有限数值</source>
+        <translation>Well point coordinates are not finite numbers</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingevidencereview.cpp" line="374"/>
+        <source>成果缺少 ordered_inputs 冻结记录，无法重放</source>
+        <translation>Artifact lacks the ordered_inputs freeze record and cannot be replayed</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="269"/>
+        <source>相代码须是整数：%1</source>
+        <translation>Facies code must be an integer: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="277"/>
+        <source>cannot add field '%1' to %2</source>
+        <translation>Cannot add field '%1' to %2</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="234"/>
+        <source>cannot start editing on '%1'</source>
+        <translation>Cannot start editing on '%1'</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="217"/>
+        <source>修改约束方向角失败</source>
+        <translation>Failed to change constraint azimuth</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/mappingevidenceops.cpp" line="382"/>
+        <source>无法同步三级相属性</source>
+        <translation>Cannot sync level-3 facies attributes</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/wellsection/wellsectionscene.cpp" line="220"/>
+        <location filename="../src/ui/wellsection/wellsectionscene.cpp" line="230"/>
+        <source>四级</source>
+        <translation>4th order</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="322"/>
+        <source>层 '%1' 不是面层——相界核查面向相多边形</source>
+        <translation>Layer '%1' is not a polygon layer — facies boundary validation targets facies polygons</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphysectionlinks.cpp" line="122"/>
+        <source>端点对应顺序冲突，连线留待复核；解释点未移动</source>
+        <translation>端点对应顺序冲突，连线留待复核；解释点未移动</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/sectionhorizoncontrols.h" line="38"/>
+        <source>水平时间切片不支持叠加二级地震层位。</source>
+        <translation>Horizontal time slices do not support overlaying secondary seismic horizons.</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/seismicsectiongispublisher.cpp" line="252"/>
+        <source>工程目录或图层服务不可用，无法发布 GIS 剖面图层</source>
+        <translation>Project directory or layer service unavailable; cannot publish GIS section layer</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/mappingevidenceops.cpp" line="345"/>
+        <source>证据修订失败，本次修改已撤销</source>
+        <translation>Evidence revision failed; the change has been rolled back</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/layoutexport_template.cpp" line="119"/>
+        <source>模板套用失败</source>
+        <translation>Failed to apply template</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="98"/>
+        <source>井点图层无法读取</source>
+        <translation>Cannot read well point layer</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="187"/>
+        <source>约束编辑缓冲区缺少身份或语义字段</source>
+        <translation>Constraint edit buffer lacks identity or semantic fields</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="43"/>
+        <location filename="../src/ui/wellsection/wellsectionstyle.cpp" line="35"/>
+        <source>旋回</source>
+        <translation>Cycle</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/sectionhorizoncontrols.h" line="33"/>
+        <source>叠加二级地震层位</source>
+        <translation>Overlay secondary seismic horizons</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="743"/>
+        <source>多井连井完成：新增 %1 条（大层 %2 / 三级 %3 / 四级 %4），保留人工 %5 条，冲突 %6 条</source>
+        <translation>多井连井完成：新增 %1 条（大层 %2 / 三级 %3 / 四级 %4），保留人工 %5 条，冲突 %6 条</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="139"/>
+        <source>约束图层未接入工程编辑服务，无法保存当前修改</source>
+        <translation>Constraint layer is not connected to project edit service; cannot save current changes</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="186"/>
+        <source>facies polygonize produced no results</source>
+        <translation>Facies polygonize produced no results</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="191"/>
+        <source>facies polygonize returned no output path</source>
+        <translation>Facies polygonize returned no output path</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="222"/>
+        <source>cannot start editing on '%1'（%2）</source>
+        <translation>Cannot start editing on '%1' (%2)</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/mappingevidenceops.cpp" line="338"/>
+        <source>无法开始编辑</source>
+        <translation>Cannot start editing</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/mappingstyleops.cpp" line="237"/>
+        <source>无法写入版本登记记录，图层修改保留在编辑缓冲区。请恢复工程目录的写入权限后重试。</source>
+        <translation>The version registration record could not be written. Your edits are still in the layer buffer. Restore write access to the project folder and try again.</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="210"/>
+        <source>layer '%1' is not a vector layer</source>
+        <translation>Layer '%1' is not a vector layer</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="317"/>
+        <source>层 '%1' 不是矢量层，无法核查相界</source>
+        <translation>Layer '%1' is not a vector layer; cannot validate facies boundaries</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="173"/>
+        <source>failed to instantiate constraints '%1'</source>
+        <translation>Failed to instantiate constraints '%1'</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="159"/>
+        <source>failed to instantiate raster '%1'</source>
+        <translation>Failed to instantiate raster '%1'</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="225"/>
+        <source>修改约束编辑缓冲区失败</source>
+        <translation>Failed to modify constraint edit buffer</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/sectionhorizoncontrols.h" line="44"/>
+        <source>按需加载并叠加二级地震层位（虚线细线）；若当前剖面无二级层位数据则保持为空。</source>
+        <translation>Load and overlay secondary seismic horizons on demand (thin dashed lines); remains empty if current section has no secondary horizon data.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/analysispagehorizon.h" line="26"/>
+        <location filename="../src/ui/pages/analysispagehorizon.h" line="53"/>
+        <source>当前地震层段</source>
+        <translation>Current seismic interval</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="113"/>
+        <source>井点图层坐标系为地理坐标（%1，单位是度）：地质统计需要米制投影坐标，请先把井位投影（例如本地工程网格或投影坐标系）</source>
+        <translation>Well point layer uses geographic coordinates (%1, in degrees): geostatistics requires metric projected coordinates. Project the well locations first (e.g. local project grid or projected CRS)</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/seismicsectiongispublisher.cpp" line="283"/>
+        <source>地震剖面标注点</source>
+        <translation>Seismic section annotation points</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/seismicsectiongispublisher.cpp" line="208"/>
+        <source>当前没有含有效平面几何且可见的地震剖面测线</source>
+        <translation>No visible seismic section line with valid plan geometry currently exists</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/compositionlayerops.cpp" line="228"/>
+        <source>failed to re-instantiate '%1' after preparing edit copy</source>
+        <translation>Failed to re-instantiate '%1' after preparing edit copy</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/factorjobops.cpp" line="52"/>
+        <source>井点图层无法加载</source>
+        <translation>Cannot load well point layer</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/factorjobops.cpp" line="78"/>
+        <location filename="../src/qgis/factorjobops.cpp" line="97"/>
+        <source>图层无法加载</source>
+        <translation>Cannot load layer</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/factorjobops.cpp" line="103"/>
+        <source>输入图层不是栅格图层</source>
+        <translation>Input layer is not a raster layer</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/factorjobops.cpp" line="122"/>
+        <source>边界图层无法加载</source>
+        <translation>Cannot load boundary layer</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/factorjobops.cpp" line="214"/>
+        <source>内部参数错误</source>
+        <translation>Internal parameter error</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/factorjobops.cpp" line="225"/>
+        <source>参数含多图层输入</source>
+        <translation>Parameter contains multi-layer input</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="57"/>
+        <source>工区范围写入失败</source>
+        <translation>Failed to write project area range</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="134"/>
+        <source>约束编辑服务或图层服务不可用</source>
+        <translation>Constraint editing service or layer service is unavailable</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="141"/>
+        <source>无法开始约束图层编辑</source>
+        <translation>Cannot start editing constraint layer</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="160"/>
+        <source>保存约束图层修改失败</source>
+        <translation>Failed to save constraint layer changes</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="172"/>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="234"/>
+        <location filename="../src/qgis/constraintlayerops.cpp" line="266"/>
+        <source>约束图层不可用</source>
+        <translation>Constraint layer is unavailable</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="101"/>
+        <source>井点采样输出参数为空</source>
+        <translation>Well sample output parameter is null</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="211"/>
+        <source>处理服务不可用</source>
+        <translation>Processing service is unavailable</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="240"/>
+        <source>降级 IDW 未返回输出</source>
+        <translation>Degraded IDW returned no output</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="261"/>
+        <source>协变量栅格无法读取</source>
+        <translation>Cannot read covariate raster</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="273"/>
+        <source>井点协变量采样失败</source>
+        <translation>Well covariate sampling failed</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/geostatjobops.cpp" line="285"/>
+        <source>网格协变量采样失败</source>
+        <translation>Grid covariate sampling failed</translation>
+    </message>
 </context>
     <context>
         <name>QgisCanvasController</name>
@@ -47090,7 +48110,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>仅井位：%1</source>
             <translation>Location only: %1</translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/seismicsection/seismicsectioncanvas_interact.cpp" line="254"/>
+        <source>相交剖面：%1</source>
+        <translation>Intersecting sections: %1</translation>
+    </message>
+</context>
     <context>
         <name>SeismicSectionDockWidget</name>
         <message>
@@ -47825,7 +48850,63 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>｜拟合相关较低，请复核井震标定后再用于解释</source>
             <translation>| Low fit correlation; review the well-to-seismic calibration before interpretation</translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/seismicsection/seismicsectiondock_setup.cpp" line="242"/>
+        <source>适应</source>
+        <translation>Fit</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectiondock_setup.cpp" line="230"/>
+        <source>放大</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="126"/>
+        <source>剖面拾取未能写入磁盘。切换地震体前是否重试保存？</source>
+        <translation>Section picks could not be written to disk. Retry saving before switching seismic volume?</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="130"/>
+        <source>保存</source>
+        <translation>Save</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="130"/>
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="125"/>
+        <source>地震解释尚未保存</source>
+        <translation>Seismic interpretation not saved</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="137"/>
+        <source>解释拾取仍未写入，地震体未切换。</source>
+        <translation>Interpretation picks are still not saved; seismic volume was not switched.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="130"/>
+        <source>放弃</source>
+        <translation>Discard</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="136"/>
+        <source>会话保存失败</source>
+        <translation>Failed to save session</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectiondock_setup.cpp" line="255"/>
+        <location filename="../src/ui/seismicsection/seismicsectiondock_setup.cpp" line="430"/>
+        <source>TWT (ms)</source>
+        <translation>TWT (ms)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectiondock_setup.cpp" line="236"/>
+        <source>缩小</source>
+        <translation>Zoom out</translation>
+    </message>
+</context>
     <context>
         <name>SeismicTaskService</name>
         <message>
@@ -49925,7 +51006,487 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>未发现路由交叉冲突。</source>
             <translation type="unfinished" />
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/pages/stratigraphypage_settings.cpp" line="102"/>
+        <source>仍有资料无法自动匹配，请检查数据管理。</source>
+        <translation>Some data still cannot be matched automatically; please check Data Management.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="67"/>
+        <source>多井连井结果与路由冲突</source>
+        <translation>多井连井结果与路由冲突</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage.cpp" line="48"/>
+        <source>全选</source>
+        <translation>Select All</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="334"/>
+        <source>请先在左侧勾选参与框架内层序划分的井</source>
+        <translation>Select wells for intra-framework sequence division on the left first</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_settings.cpp" line="107"/>
+        <source>；</source>
+        <translation>; </translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="447"/>
+        <source>无</source>
+        <translation>None</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="166"/>
+        <source>请至少加载或勾选两口井再运行多井连井</source>
+        <translation>请至少加载或勾选两口井再运行多井连井</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="207"/>
+        <source>三级 + 四级旋回</source>
+        <translation>三级 + 四级旋回</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="239"/>
+        <source>完成后弹出匹配与路由冲突明细表</source>
+        <translation>完成后弹出匹配与路由冲突明细表</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="184"/>
+        <source>左侧列表已勾选井（%1 口）</source>
+        <translation>左侧列表已勾选井（%1 口）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="41"/>
+        <source>③划分层序</source>
+        <translation>③ Subdivide Sequence</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="233"/>
+        <source>自动载入工区已有人工旋回（支持未划分井直接参与连井）</source>
+        <translation>自动载入工区已有人工旋回（支持未划分井直接参与连井）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="201"/>
+        <source>自上而下序位对应（直接对齐旋回序号）</source>
+        <translation>自上而下序位对应（直接对齐旋回序号）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="197"/>
+        <source>自动优选（有 GR 走特征序贯匹配，缺曲线走序位对应）</source>
+        <translation>自动优选（有 GR 走特征序贯匹配，缺曲线走序位对应）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="257"/>
+        <source>大层界线</source>
+        <translation>大层界线</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="300"/>
+        <source>无GR</source>
+        <translation>无GR</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="266"/>
+        <source>查看上次连井报告…</source>
+        <translation>查看上次连井报告…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="182"/>
+        <source>当前剖面已加载井（%1 口）</source>
+        <translation>当前剖面已加载井（%1 口）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="356"/>
+        <source>按段规范序列（6/4/4 曲线事件解码）</source>
+        <translation>Segment Canonical Sequence (6/4/4 curve event decoding)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="126"/>
+        <source>连线</source>
+        <translation>连线</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage.cpp" line="50"/>
+        <source>按分组选择</source>
+        <translation>Select by Group</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="353"/>
+        <source>标准井匹配（半马尔可夫 + 小波融合）</source>
+        <translation>Reference-Well Matching (semi-Markov + wavelet fusion)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="398"/>
+        <source>已有旋回</source>
+        <translation>Existing Cycles</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="61"/>
+        <source>开启后在剖面上拖画人工连接：从一口井道拖入相邻井道创建连接；
+拖动既有连接横向弯折；右键连接删除或重置弯折。退出恢复界线编辑。</source>
+        <translation>When enabled, drag to draw manual ties on the section: drag from one well track into an adjacent well track to create a tie;
+drag an existing tie laterally to bend it; right-click a tie to delete or reset its bend. Exiting restores boundary editing.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="218"/>
+        <source>特征相似阈值</source>
+        <translation>特征相似阈值</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="373"/>
+        <source>目标层段</source>
+        <translation>Target Interval</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage.cpp" line="174"/>
+        <source>相似聚类 组 %1——同组的井才可以连井对比</source>
+        <translation>Similarity cluster Group %1 — only wells in the same group can be correlated</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage.cpp" line="49"/>
+        <source>反选</source>
+        <translation>Invert Selection</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="300"/>
+        <source>无坐标</source>
+        <translation>无坐标</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_preview.cpp" line="62"/>
+        <source>重置弯折</source>
+        <translation>Reset Bend</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_view.cpp" line="24"/>
+        <source>PNG 图像 (*.png);;PDF 文档 (*.pdf);;SVG 矢量图 (*.svg);;层位井深表 CSV (*.csv)</source>
+        <translation>PNG Images (*.png);;PDF Documents (*.pdf);;SVG Vector Graphics (*.svg);;Horizon Well-Depth CSV (*.csv)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="42"/>
+        <source>第三步：按统一模板在框架内划分旋回层序。</source>
+        <translation>Step 3: Subdivide cyclic sequences within the framework using a unified template.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="257"/>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="398"/>
+        <source>井名</source>
+        <translation>Well name</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="434"/>
+        <source>（自动选择标准井 / 模板）</source>
+        <translation>(Auto-select reference well / template)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="203"/>
+        <source>匹配方式</source>
+        <translation>匹配方式</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_preview.cpp" line="57"/>
+        <source>确认并采用为人工连线</source>
+        <translation>确认并采用为人工连线</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_editors.cpp" line="84"/>
+        <location filename="../src/ui/pages/stratigraphypage_settings.cpp" line="105"/>
+        <location filename="../src/ui/pages/stratigraphypage_settings.cpp" line="106"/>
+        <source>、</source>
+        <translation>, </translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="42"/>
+        <source>新增 %1 条（大层 %2 / 三级 %3 / 四级 %4） · 保留人工 %5 条 · 路由通过 %6 · 冲突 %7 · 未配对 %8</source>
+        <translation>新增 %1 条（大层 %2 / 三级 %3 / 四级 %4） · 保留人工 %5 条 · 路由通过 %6 · 冲突 %7 · 未配对 %8</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage.cpp" line="163"/>
+        <source>（尚未保存聚类分组）</source>
+        <translation>(Cluster groups not saved yet)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="257"/>
+        <source>三级 / 四级</source>
+        <translation>三级 / 四级</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="295"/>
+        <source>计划连井顺序：%1</source>
+        <translation>计划连井顺序：%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="78"/>
+        <source>冲突只报告，不自动移动端点。人工连线及确认连线始终保持最高路由优先级。</source>
+        <translation>冲突只报告，不自动移动端点。人工连线及确认连线始终保持最高路由优先级。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="86"/>
+        <source>右井 MD (m)</source>
+        <translation>右井 MD (m)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="85"/>
+        <source>右对象</source>
+        <translation>右对象</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="126"/>
+        <source>井对</source>
+        <translation>井对</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="398"/>
+        <source>就绪层段</source>
+        <translation>Ready Intervals</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="377"/>
+        <source>标准井 / 模板</source>
+        <translation>Reference Well / Template</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_settings.cpp" line="101"/>
+        <source>没有可计算的井——所选井全部缺少测井曲线资料，请先在数据管理补齐。</source>
+        <translation>No wells available to compute — all selected wells lack log curves; please add them in Data Management first.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="300"/>
+        <source>坐标✓</source>
+        <translation>坐标✓</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="172"/>
+        <source>④ 多井连井</source>
+        <translation>④ 多井连井</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="210"/>
+        <source>连井层级</source>
+        <translation>连井层级</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="265"/>
+        <source>开始连井</source>
+        <translation>开始连井</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="340"/>
+        <source>③ 框架内层序</source>
+        <translation>③ Intra-Framework Sequence</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_editors.cpp" line="84"/>
+        <source>【%1 口井】%2——%3</source>
+        <translation>[%1 wells] %2 — %3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="49"/>
+        <source>第三步（Web 复现口径）：锚点分段编排+小波路径重选的层序划分。</source>
+        <translation>Step 3 (Web reproduction): sequence division via anchor-segment orchestration and wavelet-path re-selection.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="359"/>
+        <source>统一模板传播（保留 L3/L4 层次）</source>
+        <translation>Unified Template Propagation (preserving L3/L4 hierarchy)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_settings.cpp" line="105"/>
+        <source>%1 口井有多份曲线候选，已默认采用第一份（更多设置→选择输入资料…可改选重算）：%2</source>
+        <translation>%1 wells have multiple curve candidates; the first is used by default (change via More Settings → Select Input Data… to recompute): %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="51"/>
+        <source>第四步：自动生成井间连接（L3/L4 多层级+MST 井序），结果持久化。</source>
+        <translation>Step 4: Automatically generate inter-well ties (L3/L4 multi-level + MST well order); results are persisted.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_editors.cpp" line="82"/>
+        <source>（无资料或计算警告）</source>
+        <translation>(No data or computation warning)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="59"/>
+        <source>连井编辑</source>
+        <translation>Edit correlations</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="221"/>
+        <source>同步追踪同名大层界面（T70 / T72 / T73 / T80）</source>
+        <translation>同步追踪同名大层界面（T70 / T72 / T73 / T80）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="406"/>
+        <source>开始划分</source>
+        <translation>Start Division</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="368"/>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="369"/>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="370"/>
+        <source>%1（%2–%3）</source>
+        <translation>%1 (%2–%3)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="37"/>
+        <source>①井群聚类…</source>
+        <translation>① Well Clustering…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="58"/>
+        <source>
+井序：%1</source>
+        <translation>
+井序：%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="38"/>
+        <source>第一步：按相似性把井分组——同组的井才可以连井对比。 依据可选人工旋回+GR+PACE 混合、人工旋回、GR 形态或 PACE。</source>
+        <translation>Step 1: Group wells by similarity — only wells in the same group can be correlated. Basis can be manual cycle + GR + PACE blend, manual cycle, GR shape, or PACE.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="39"/>
+        <source>②大层框架</source>
+        <translation>② Regional Framework</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="189"/>
+        <source>保持当前剖面井序（连线与相邻井柱严格对齐）</source>
+        <translation>保持当前剖面井序（连线与相邻井柱严格对齐）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="86"/>
+        <source>匹配分 / 方式</source>
+        <translation>匹配分 / 方式</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="209"/>
+        <source>仅三级旋回</source>
+        <translation>仅三级旋回</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="50"/>
+        <source>④多井连井</source>
+        <translation>④ Multi-Well Correlation</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="85"/>
+        <source>左井 MD (m)</source>
+        <translation>左井 MD (m)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage.cpp" line="72"/>
+        <source>单击井道拾取 MD，拖动界线修改解释；带 * 的派生曲线需重算相应段。</source>
+        <translation>Click a track to pick MD; drag boundaries to edit interpretation; derived curves marked * require recomputing the corresponding interval.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_settings.cpp" line="106"/>
+        <source>%1 口井无测井曲线资料，已自动排除：%2</source>
+        <translation>%1 wells have no log curves and were automatically excluded: %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="257"/>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="398"/>
+        <source>检查说明</source>
+        <translation>Check notes</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="300"/>
+        <source>GR✓</source>
+        <translation>GR✓</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="199"/>
+        <source>GR 曲线特征序贯匹配（互相关 DP）</source>
+        <translation>GR 曲线特征序贯匹配（互相关 DP）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="85"/>
+        <source>左对象 / 级别</source>
+        <translation>左对象 / 级别</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="208"/>
+        <source>仅四级旋回</source>
+        <translation>仅四级旋回</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="43"/>
+        <source>③Web 层序</source>
+        <translation>③ Web Sequence</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="257"/>
+        <source>GR / 井位</source>
+        <translation>GR / 井位</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_options.cpp" line="30"/>
+        <source>%1 层位面</source>
+        <translation>%1 horizon surfaces</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="40"/>
+        <source>第二步：计算区域界面（T70/T72/T73/T80），建立大层框架。</source>
+        <translation>Step 2: Compute regional boundaries (T70/T72/T73/T80) to build the regional framework.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="193"/>
+        <source>井序模式</source>
+        <translation>井序模式</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="386"/>
+        <source>优先载入工区已有人工旋回（保留人工解释并作标准参考井）</source>
+        <translation>Prefer loading existing manual cycles in the project (preserve manual interpretation and use as reference wells)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="361"/>
+        <source>划分方式</source>
+        <translation>Division Method</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_preview.cpp" line="59"/>
+        <source>删除连接</source>
+        <translation>Delete Tie</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage.cpp" line="160"/>
+        <source>组 %1（%2 口）——仅选中本组</source>
+        <translation>Group %1 (%2 wells) — select only this group</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="227"/>
+        <source>缺失大层界线时从工区层位自动补齐（不覆盖已有界线）</source>
+        <translation>缺失大层界线时从工区层位自动补齐（不覆盖已有界线）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="350"/>
+        <source>自动优选（有标准井优先标准井匹配，否则按恩平 6/4/4 规范事件解码）</source>
+        <translation>Auto-select (prefer reference-well matching when a standard well exists, otherwise Enping 6/4/4 canonical event decoding)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="365"/>
+        <source>全部完整段（E12 / E3 / E4）</source>
+        <translation>All complete intervals (E12 / E3 / E4)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="191"/>
+        <source>按井位空间邻近重排井序 (Spatial MST)</source>
+        <translation>按井位空间邻近重排井序 (Spatial MST)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="185"/>
+        <source>参与连井范围</source>
+        <translation>参与连井范围</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="380"/>
+        <source>缺失 T70/T72/T73/T80 时从本井层位/标志层补齐框架（不覆盖已有界线）</source>
+        <translation>Fill missing T70/T72/T73/T80 from this well's horizons/markers (do not overwrite existing boundaries)</translation>
+    </message>
+</context>
     <context>
         <name>StratigraphyWorkflow</name>
         <message>
@@ -50069,7 +51630,254 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>请先保存当前人工修订，再运行 Web 连井</source>
             <translation type="unfinished" />
         </message>
-    </context>
+        <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="919"/>
+        <source>请至少加载或勾选两口井再运行多井连井</source>
+        <translation>请至少加载或勾选两口井再运行多井连井</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="840"/>
+        <source>缺少 %1 边界，其余段可划分</source>
+        <translation>Missing %1 boundary; remaining intervals can still be divided</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="868"/>
+        <source>无旋回；将从工区层位补齐 %1 个大层仅连大层</source>
+        <translation>无旋回；将从工区层位补齐 %1 个大层仅连大层</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="869"/>
+        <source>%1 · 就绪 %2/%3 口井</source>
+        <translation>%1 · %2/%3 wells ready</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="776"/>
+        <source>工区已有人工旋回（%1 四级 / %2 三级），将载入并保护</source>
+        <translation>Project has existing manual cycles (%1 4th-order / %2 3rd-order); they will be loaded and protected</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="849"/>
+        <source>本井不含恩平组 T70/T72/T73/T80 框架（需先建立大层框架或选择恩平组井）</source>
+        <translation>This well lacks the Enping Formation T70/T72/T73/T80 framework (build the regional framework first or select an Enping well)</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="842"/>
+        <source>就绪（%1）</source>
+        <translation>Ready (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_web.cpp" line="123"/>
+        <source>聚类准备：正在读取井资料 %1/%2…</source>
+        <translation>Preparing clustering: reading well data %1/%2…</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="734"/>
+        <source>%1（工区人工标准井 · %2 四级 / %3 三级）</source>
+        <translation>%1 (project manual reference well · %2 4th-order / %3 3rd-order)</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="979"/>
+        <source>无法启动多井连井任务</source>
+        <translation>无法启动多井连井任务</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="873"/>
+        <source>补齐大层</source>
+        <translation>补齐大层</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="872"/>
+        <source>自动载入工区人工旋回</source>
+        <translation>自动载入工区人工旋回</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="844"/>
+        <source>缺少可用 GR 测井曲线</source>
+        <translation>No usable GR log curve</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="786"/>
+        <source>作为标准参考井保留</source>
+        <translation>Keep as reference well</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="864"/>
+        <source>恩平组规范固定序列（E12 6 / E3 4 / E4 4 曲线事件解码）</source>
+        <translation>Enping Formation Canonical Fixed Sequence (E12 6 / E3 4 / E4 4 curve event decoding)</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_web.cpp" line="169"/>
+        <source>可聚类的井不足（%1 口有曲线资料，至少需要 2 口）——请检查所选井是否已导入测井曲线%2</source>
+        <translation>Not enough wells for clustering (%1 have curve data, at least 2 required) — check whether selected wells have imported log curves%2</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="914"/>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="875"/>
+        <source>请打开可写工程并等待当前任务完成</source>
+        <translation>Open a writable project and wait for the current task to finish</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="650"/>
+        <source>标准井匹配</source>
+        <translation>Reference-Well Matching</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="675"/>
+        <source>未生成旋回（%1）%2</source>
+        <translation>No cycles generated (%1)%2</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="878"/>
+        <source>就绪</source>
+        <translation>Ready</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="869"/>
+        <source>无旋回；仅按 %1 个大层界面连井</source>
+        <translation>无旋回；仅按 %1 个大层界面连井</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="875"/>
+        <source>无 GR（序位匹配）</source>
+        <translation>无 GR（序位匹配）</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="846"/>
+        <source>目标层段底界超出 GR 观测（%1 m），请改用「标准井匹配」或检查框架</source>
+        <translation>Target interval bottom exceeds GR observation (%1 m); switch to "Reference-Well Matching" or check the framework</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="968"/>
+        <source>多井连井</source>
+        <translation>Multi-well correlation</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="815"/>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="826"/>
+        <source>(开放底)</source>
+        <translation>(open bottom)</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="865"/>
+        <source>无大层界线且无旋回，需先划分或导入层位</source>
+        <translation>无大层界线且无旋回，需先划分或导入层位</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="903"/>
+        <source>已选 %1 口井（%2 组相邻井对） · %3 口有旋回 · %4 口有大层 · 将保留 %5 条人工/已确认连线</source>
+        <translation>已选 %1 口井（%2 组相邻井对） · %3 口有旋回 · %4 口有大层 · 将保留 %5 条人工/已确认连线</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="906"/>
+        <source>无法启动框架内层序任务</source>
+        <translation>Cannot start intra-framework sequence task</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="867"/>
+        <source>%1 · 所选井 0/%2 就绪（工区另有 %3 口恩平组人工标准井可选）</source>
+        <translation>%1 · 0/%2 selected wells ready (%3 Enping manual reference wells available elsewhere in project)</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="877"/>
+        <source>GR+旋回就绪</source>
+        <translation>GR+旋回就绪</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="727"/>
+        <source>%1 · %2（已登记模板）</source>
+        <translation>%1 · %2 (registered template)</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="783"/>
+        <source>请至少选择或加载两口井</source>
+        <translation>请至少选择或加载两口井</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="691"/>
+        <source>（含载入人工 %1 个）</source>
+        <translation>(including %1 loaded manual cycles)</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_crosswell.cpp" line="878"/>
+        <source> · </source>
+        <translation> · </translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="688"/>
+        <source>框架内层序完成（%1）：%2 口井共 %3 个旋回%4；请复核并保存分层版本</source>
+        <translation>Intra-framework sequence division completed (%1): %2 wells, %3 cycles in total%4; please review and save a stratification version</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_web.cpp" line="168"/>
+        <source>；捕获失败：</source>
+        <translation>; capture failed: </translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="711"/>
+        <source>%1（当前方案 %2 个四级旋回）</source>
+        <translation>%1 (current scheme has %2 4th-order cycles)</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="895"/>
+        <source>框架内层序</source>
+        <translation>Intra-framework sequences</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="647"/>
+        <source>统一模板</source>
+        <translation>Unified Template</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="862"/>
+        <source>标准井匹配（半马尔可夫 + 小波融合）</source>
+        <translation>Reference-Well Matching (semi-Markov + wavelet fusion)</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="880"/>
+        <source>请先勾选参与框架内层序划分的井</source>
+        <translation>Select wells for intra-framework sequence division first</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_web.cpp" line="168"/>
+        <source>、</source>
+        <translation>, </translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_web.cpp" line="114"/>
+        <source>无法打开工区数据存储：%1</source>
+        <translation>Cannot open project data store: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="693"/>
+        <source>（部分跳过 %1 项）</source>
+        <translation>(%1 items skipped)</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="838"/>
+        <source>将从工区层位补齐 %1</source>
+        <translation>Will be filled from project horizons: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="859"/>
+        <source>统一模板传播</source>
+        <translation>Unified Template Propagation</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="584"/>
+        <source>所选井均缺少可用曲线资料：%1</source>
+        <translation>All selected wells lack usable curve data: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="836"/>
+        <source>支持开放底（观测到 %1 m）</source>
+        <translation>Supports open bottom (observed down to %1 m)</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/stratigraphyworkflow_sequence.cpp" line="655"/>
+        <source>恩平规范序列 (6/4/4)</source>
+        <translation>Enping Canonical Sequence (6/4/4)</translation>
+    </message>
+</context>
     <context>
         <name>SubIntervalSelectorBar</name>
         <message>
@@ -50240,7 +52048,64 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>选择相邻两条地震界限之间的层段。</source>
             <translation>Choose an interval between adjacent seismic boundaries.</translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="339"/>
+        <source>二级层段</source>
+        <translation>Secondary interval</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="344"/>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="669"/>
+        <source>当前一级层段暂无二级地震层位（如 horizon_charisma），使用一级整段。</source>
+        <translation>Current primary interval has no secondary seismic horizons (e.g. horizon_charisma); using the full primary interval.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="115"/>
+        <source>层段</source>
+        <translation>Interval</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="704"/>
+        <source>草稿</source>
+        <translation>Draft</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="665"/>
+        <source>整段（%1）</source>
+        <translation>Full interval (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="701"/>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="707"/>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="699"/>
+        <source>界限不足</source>
+        <translation>Insufficient boundaries</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="697"/>
+        <source>未加载界限</source>
+        <translation>Boundaries not loaded</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="683"/>
+        <source>选择一级整段，或由二级地震层位切分的相邻二级层段（按 TWT 顺序）。</source>
+        <translation>Select the full primary interval or adjacent secondary intervals bounded by secondary seismic horizons (in TWT order).</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="706"/>
+        <source>%1 · 未选层段</source>
+        <translation>%1 · No interval selected</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="665"/>
+        <source>整段</source>
+        <translation>Full interval</translation>
+    </message>
+</context>
     <context>
         <name>SurveyTimeSectionWidget</name>
         <message>
@@ -52797,7 +54662,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>选择单井相预测的地层道与单元范围（支持地震层位和实测地层道）</source>
             <translation>Choose the stratigraphic track and unit range for single-well facies prediction (seismic horizons and measured stratigraphy tracks are supported).</translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/wellcomposite/paneledit.cpp" line="74"/>
+        <source>派生版本登记失败：%1</source>
+        <translation>Failed to register derived version: %1</translation>
+    </message>
+</context>
     <context>
         <name>WellComposite::WellLegendDialog</name>
         <message>
@@ -54353,7 +56223,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>井间距未随剖面存档（旧工程文件），沿用当前主面板设置</source>
             <translation type="unfinished" />
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/wellsection/fencewidget.cpp" line="369"/>
+        <source>连井剖面编排工厂未注入</source>
+        <translation>Well-section workflow factory is not injected</translation>
+    </message>
+</context>
     <context>
         <name>WellSectionPanel</name>
         <message>
@@ -62366,7 +64241,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>从剖面移除</source>
             <translation type="unfinished" />
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/wellsection/wellsectionscene.cpp" line="287"/>
+        <source>←/→ 选井，Ctrl+←/→ 移动井</source>
+        <translation>←/→ Select well, Ctrl+←/→ Move well</translation>
+    </message>
+</context>
     <context>
         <name>WellCompositePanel</name>
         <message>
@@ -65679,7 +67559,24 @@ Well-based suggestion: %1</translation>
             <source>显示或收起左侧『图层』</source>
             <translation>Show or hide the left “Layers”</translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/workspacefocus.cpp" line="183"/>
+        <source>显示或收起左侧『工区数据 / 视图内容』</source>
+        <translation>Show or collapse the left "Project Data / View Content" panel</translation>
+    </message>
+    <message>
+        <source>组合</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>移至独立窗口</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>打开预设组合分屏视图或将当前标签移至独立窗口</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
     <context>
         <name>AgentMapObservationAdapter</name>
         <message>
@@ -68505,4 +70402,3611 @@ net_gross=0.62</translation></message>
         <name>FenceWidget</name>
         <message><source>连井剖面编排工厂未注入</source><translation>Well-section workflow factory is not injected</translation></message>
     </context>
+<context>
+    <name>BuiltinViewFactories</name>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="47"/>
+        <source>图像参考视图</source>
+        <translation>Reference Image View</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/officedocumentview.cpp" line="23"/>
+        <source>Office 与文档视图</source>
+        <translation>Office &amp; Document View</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismic3d/seismic3dview.cpp" line="24"/>
+        <source>三维地震视口</source>
+        <translation>3D Seismic Viewport</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/wellsection/wellsectionview.cpp" line="23"/>
+        <source>连井剖面</source>
+        <translation>Well correlation section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/stratigraphycorrview.cpp" line="23"/>
+        <source>地层对比</source>
+        <translation>Stratigraphic Correlation</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="138"/>
+        <source>地震剖面视图</source>
+        <translation>Seismic Section View</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/datatableview.cpp" line="49"/>
+        <source>数据与属性表</source>
+        <translation>Data &amp; Attribute Table</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/wellcomposite/wellcompositeview.cpp" line="103"/>
+        <source>单井柱状图</source>
+        <translation>Single-Well Composite Log</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="64"/>
+        <source>2D 地图视图</source>
+        <translation>2D Map View</translation>
+    </message>
+</context>
+<context>
+    <name>CompositeViewTab</name>
+    <message>
+        <source>不支持叠加该类型，拖至边缘可拆分</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/compositeviewtab.cpp" line="66"/>
+        <source>三维地震</source>
+        <translation>3D Seismic</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/compositeviewtab.cpp" line="75"/>
+        <source>连井剖面</source>
+        <translation>Well correlation section</translation>
+    </message>
+    <message>
+        <source>最大化或还原此窗格</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>2D 地图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>向下拆分打开</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>单井柱状图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>向上拆分打开</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>叠加到当前视图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/compositeviewtab.cpp" line="69"/>
+        <source>地震剖面</source>
+        <translation>Seismic section</translation>
+    </message>
+    <message>
+        <source>向右拆分打开</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>从组合中移除此窗格</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/compositeviewtab.cpp" line="81"/>
+        <source>属性表</source>
+        <translation>Attribute table</translation>
+    </message>
+    <message>
+        <source>向左拆分打开</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/compositeviewtab.cpp" line="78"/>
+        <source>地层对比</source>
+        <translation>Stratigraphic Correlation</translation>
+    </message>
+</context>
+<context>
+    <name>DataTableView</name>
+    <message>
+        <location filename="../src/ui/workspace/datatableview.cpp" line="310"/>
+        <source>%1 行 · %2 列</source>
+        <translation>%1 rows · %2 columns</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="238"/>
+        <source>未找到资产文件</source>
+        <translation>Asset file not found</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/datatableview.cpp" line="116"/>
+        <source>将选中行复制到剪贴板（制表符分隔）</source>
+        <translation>Copy selected rows to clipboard (tab-separated)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="272"/>
+        <source>层名</source>
+        <translation>Layer name</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/datatableview.cpp" line="316"/>
+        <source>已选 %1 行</source>
+        <translation>%1 rows selected</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/datatableview.cpp" line="184"/>
+        <source>无法读取表格数据</source>
+        <translation>Cannot read table data</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="303"/>
+        <source>暂不支持预览该文件格式</source>
+        <translation>Preview of this file format is not supported yet</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="224"/>
+        <source>工程数据目录未就绪</source>
+        <translation>Project data catalog is not ready</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="251"/>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="271"/>
+        <source>井名</source>
+        <translation>Well name</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="230"/>
+        <source>未找到数据资产</source>
+        <translation>Data asset not found</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/datatableview.cpp" line="108"/>
+        <source>未绑定数据表</source>
+        <translation>No data table bound</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="254"/>
+        <source>井型</source>
+        <translation>Well type</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/datatableview.cpp" line="233"/>
+        <source>数据与属性表</source>
+        <translation>Data &amp; Attribute Table</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/datatableview.cpp" line="115"/>
+        <source>复制选区</source>
+        <translation>Copy Selection</translation>
+    </message>
+</context>
+<context>
+    <name>FaciesLayerOps</name>
+    <message>
+        <location filename="../src/qgis/facieslayerops.cpp" line="238"/>
+        <location filename="../src/qgis/facieslayerops.cpp" line="310"/>
+        <source>此图件不可编辑，请先创建编辑副本</source>
+        <translation>This layer is not editable; create an edit copy first</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/facieslayerops.cpp" line="193"/>
+        <location filename="../src/qgis/facieslayerops.cpp" line="245"/>
+        <location filename="../src/qgis/facieslayerops.cpp" line="317"/>
+        <source>选中要素已不存在</source>
+        <translation>The selected feature no longer exists</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/facieslayerops.cpp" line="197"/>
+        <location filename="../src/qgis/facieslayerops.cpp" line="249"/>
+        <source>无法开始编辑</source>
+        <translation>Cannot start editing</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/facieslayerops.cpp" line="204"/>
+        <source>无法添加相面显示层级字段</source>
+        <translation>Cannot add facies display-level field</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/facieslayerops.cpp" line="167"/>
+        <source>请先在画布选中相要素</source>
+        <translation>Select a facies feature on the canvas first</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/facieslayerops.cpp" line="139"/>
+        <source>该井不在当前预测结果中</source>
+        <translation>This well is not in the current prediction results</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/facieslayerops.cpp" line="241"/>
+        <location filename="../src/qgis/facieslayerops.cpp" line="313"/>
+        <source>请在相面编辑副本中选择要素</source>
+        <translation>Select a feature in the facies edit copy</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/facieslayerops.cpp" line="211"/>
+        <source>相面显示层级更新失败，已撤销本次修改</source>
+        <translation>Failed to update facies display level; the change has been rolled back</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/facieslayerops.cpp" line="129"/>
+        <source>请选择测井相工作副本</source>
+        <translation>Select a facies working copy</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/facieslayerops.cpp" line="189"/>
+        <source>请在相面编辑副本中选择要锁定的面</source>
+        <translation>Select the polygon to lock in the facies edit copy</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/facieslayerops.cpp" line="69"/>
+        <source>图层不可用</source>
+        <translation>Layer is unavailable</translation>
+    </message>
+</context>
+<context>
+    <name>ImageRefView</name>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="317"/>
+        <source>工程数据目录未就绪</source>
+        <translation>Project data catalog is not ready</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="112"/>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="256"/>
+        <source>未绑定参考图像</source>
+        <translation>No reference image bound</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="108"/>
+        <source>适应</source>
+        <translation>Fit</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="331"/>
+        <source>未找到图像文件</source>
+        <translation>Image file not found</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="111"/>
+        <source>−</source>
+        <translation>−</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="202"/>
+        <source>未找到参考图像文件</source>
+        <translation>Reference image file not found</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="252"/>
+        <source>%1×%2 · %3%</source>
+        <translation>%1×%2 · %3%</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="215"/>
+        <source>图像参考视图</source>
+        <translation>Reference Image View</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="111"/>
+        <source>缩小图像</source>
+        <translation>Zoom out image</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="171"/>
+        <source>无法解码图像文件</source>
+        <translation>Cannot decode image file</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="323"/>
+        <source>未找到参考图像资产</source>
+        <translation>Reference image asset not found</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="108"/>
+        <source>缩放以适应窗口</source>
+        <translation>Zoom to fit window</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="110"/>
+        <source>放大图像</source>
+        <translation>Zoom in image</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="109"/>
+        <source>原始像素比例</source>
+        <translation>Original pixel scale</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="109"/>
+        <source>1:1</source>
+        <translation>1:1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/imagerefview.cpp" line="110"/>
+        <source>+</source>
+        <translation>+</translation>
+    </message>
+</context>
+<context>
+    <name>LinkageChannelPill</name>
+    <message>
+        <source>频道 C</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>频道 B</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>联动 A</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>视图联动频道：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>联动 B</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>独立</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>独立浏览：不接收也不发送同频道光标/视口同步</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>与同属「%1」的其他视图同步光标、定位与选择</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>频道 A</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>联动 C</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Map2DView</name>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="163"/>
+        <source>全图</source>
+        <translation>Zoom to full extent</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="163"/>
+        <source>缩放至全图范围</source>
+        <translation>Zoom to full extent</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="161"/>
+        <source>缩小</source>
+        <translation>Zoom out</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="157"/>
+        <source>拖动平移地图视图</source>
+        <translation>Drag to pan map view</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="159"/>
+        <source>+</source>
+        <translation>+</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="157"/>
+        <source>平移</source>
+        <translation>Pan</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="166"/>
+        <source>与同频道二维地图同步显示范围</source>
+        <translation>Sync display extent with 2D maps on the same channel</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="215"/>
+        <source>2D 地图视图</source>
+        <translation>2D Map View</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="161"/>
+        <source>−</source>
+        <translation>−</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="364"/>
+        <source>%1 层</source>
+        <translation>%1 layers</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="159"/>
+        <source>放大</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="165"/>
+        <source>同步视野</source>
+        <translation>Sync extent</translation>
+    </message>
+</context>
+<context>
+    <name>OfficeDocumentView</name>
+    <message>
+        <location filename="../src/ui/workspace/officedocumentview.cpp" line="130"/>
+        <source>Office 与文档视图</source>
+        <translation>Office &amp; Document View</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/officedocumentview.cpp" line="71"/>
+        <source>请从资料树选择 Office 文档以打开编辑预览</source>
+        <translation>Select an Office document in the data tree to open edit preview</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/officedocumentview.cpp" line="109"/>
+        <source>未能定位文档文件</source>
+        <translation>Cannot locate document file</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="342"/>
+        <source>工程数据目录未就绪</source>
+        <translation>Project data catalog is not ready</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="348"/>
+        <source>未找到文档资产</source>
+        <translation>Document asset not found</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/officedocumentview.cpp" line="83"/>
+        <source>未打开文档</source>
+        <translation>No document open</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="358"/>
+        <source>未找到文档文件</source>
+        <translation>Document file not found</translation>
+    </message>
+</context>
+<context>
+    <name>SectionPlanarEditDialog</name>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="312"/>
+        <source>平面测线坐标点</source>
+        <translation>Planar Vertices</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="280"/>
+        <source>任意线 / 折线剖面</source>
+        <translation>Arbitrary / Polyline Section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="294"/>
+        <source>逗号分隔的关联井名/ID</source>
+        <translation>Comma-separated associated well names/IDs</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="263"/>
+        <source>编辑地震剖面对象与平面测线</source>
+        <translation>Edit Seismic Section Object and Planar Line</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="292"/>
+        <source>留空默认工程局部坐标系，或填 EPSG:xxxx</source>
+        <translation>Leave empty for project local CRS, or specify EPSG:xxxx</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="309"/>
+        <source>源地震体路径</source>
+        <translation>Source Seismic Volume</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="308"/>
+        <source>线号 / 切片序号</source>
+        <translation>Line / Slice Index</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="307"/>
+        <source>剖面类型</source>
+        <translation>Section Type</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="297"/>
+        <source>平面测线顶点列表，每行 X, Y（至少 2 个点），例如：
+500.0, 1200.0
+2500.0, 1800.0</source>
+        <translation>Planar line vertices, one X, Y pair per line (at least 2 points), e.g.:
+500.0, 1200.0
+2500.0, 1800.0</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="311"/>
+        <source>关联井位</source>
+        <translation>Associated Wells</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="278"/>
+        <source>Inline 测线</source>
+        <translation>Inline Section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="279"/>
+        <source>Crossline 测线</source>
+        <translation>Crossline Section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="263"/>
+        <source>新建地震剖面对象</source>
+        <translation>New Seismic Section Object</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="310"/>
+        <source>平面坐标系</source>
+        <translation>Planar CRS</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="274"/>
+        <source>例如：Inline 108 关键剖面</source>
+        <translation>e.g. Key Section Inline 108</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="282"/>
+        <source>时间切片</source>
+        <translation>Time Slice</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="281"/>
+        <source>连井地震剖面</source>
+        <translation>Well-Tie Seismic Section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="306"/>
+        <source>说明备注</source>
+        <translation>Description</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="305"/>
+        <source>剖面名称*</source>
+        <translation>Section Name*</translation>
+    </message>
+</context>
+<context>
+    <name>SectionPointMarkerEditDialog</name>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="227"/>
+        <source>平面坐标 Y</source>
+        <translation>Planar Coordinate Y</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="224"/>
+        <source>双程走时 TWT</source>
+        <translation>Two-Way Time (TWT)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="221"/>
+        <source>点位名称*</source>
+        <translation>Marker Name*</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="168"/>
+        <source>亮点</source>
+        <translation>Bright Spot</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="222"/>
+        <source>点位类别</source>
+        <translation>Category</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="225"/>
+        <source>估算深度</source>
+        <translation>Estimated Depth</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="223"/>
+        <source>剖面位置比例 (0-1)</source>
+        <translation>Trace Fraction (0-1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="168"/>
+        <source>断层点</source>
+        <translation>Fault Point</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="229"/>
+        <source>标注颜色</source>
+        <translation>Marker Color</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="230"/>
+        <source>地质备注</source>
+        <translation>Geological Note</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="168"/>
+        <source>构造高点</source>
+        <translation>Structural High</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="228"/>
+        <source>所属地层</source>
+        <translation>Stratum</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="226"/>
+        <source>平面坐标 X</source>
+        <translation>Planar Coordinate X</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="164"/>
+        <source>例如：F1 断层断点 / 亮点 A</source>
+        <translation>e.g. F1 Fault Break / Bright Spot A</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="208"/>
+        <source>在剖面与平面图同步显示该点位</source>
+        <translation>Show this marker on both section and map views</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="168"/>
+        <source>井震标定点</source>
+        <translation>Well-Tie Point</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="168"/>
+        <source>自定义</source>
+        <translation>Custom</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="151"/>
+        <source>编辑特殊点位标注</source>
+        <translation>Edit Special Point Marker</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="168"/>
+        <source>异常点</source>
+        <translation>Anomaly</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="214"/>
+        <source>选择标注颜色</source>
+        <translation>Select Marker Color</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="151"/>
+        <source>新增特殊点位标注</source>
+        <translation>Add Special Point Marker</translation>
+    </message>
+</context>
+<context>
+    <name>SectionQuickCreateDialog</name>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="377"/>
+        <source>长度 %1 km · 方位 %2° · 顶点 %3 个 · 吸附井 %4 口</source>
+        <translation>Length %1 km · Azimuth %2° · %3 vertices · %4 snapped wells</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="372"/>
+        <source>测线代号</source>
+        <translation>Line code</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="353"/>
+        <source>新建地震剖面</source>
+        <translation>New Seismic Section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="386"/>
+        <source>创建后以「左地图 + 右剖面」分屏打开</source>
+        <translation>Open in left map + right section split after creation</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="365"/>
+        <source>例如：HZ19 井震联测</source>
+        <translation>e.g. HZ19 Well-Seismic Survey</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="367"/>
+        <source>剖面名称</source>
+        <translation>Section name</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="393"/>
+        <source>创建剖面</source>
+        <translation>Create Section</translation>
+    </message>
+</context>
+<context>
+    <name>SectionStratumEditDialog</name>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="99"/>
+        <source>地层名称*</source>
+        <translation>Stratum Name*</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="44"/>
+        <source>新增剖面地层属性</source>
+        <translation>Add Section Stratum Attribute</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="104"/>
+        <source>沉积相</source>
+        <translation>Facies</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="109"/>
+        <source>扩展属性</source>
+        <translation>Extended Properties</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="106"/>
+        <source>时间厚度</source>
+        <translation>Time Thickness</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="100"/>
+        <source>层位 ID</source>
+        <translation>Horizon ID</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="102"/>
+        <source>底界面</source>
+        <translation>Bottom Horizon</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="57"/>
+        <source>例如：K1s1 砂砾岩段</source>
+        <translation>e.g. K1s1 Conglomerate Member</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="107"/>
+        <source>地层厚度</source>
+        <translation>Stratum Thickness</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="105"/>
+        <source>平均 TWT</source>
+        <translation>Average TWT</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="108"/>
+        <source>显示颜色</source>
+        <translation>Display Color</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="103"/>
+        <source>岩性</source>
+        <translation>Lithology</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="85"/>
+        <source>选择地层颜色</source>
+        <translation>Select Stratum Color</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="44"/>
+        <source>编辑剖面地层属性</source>
+        <translation>Edit Section Stratum Attribute</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="93"/>
+        <source>扩展属性，每行 key=value，例如：
+porosity=0.14
+net_gross=0.62</source>
+        <translation>Extended properties (one key=value per line), e.g.:
+porosity=0.14
+net_gross=0.62</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="101"/>
+        <source>顶界面</source>
+        <translation>Top Horizon</translation>
+    </message>
+</context>
+<context>
+    <name>Seismic3DView</name>
+    <message>
+        <location filename="../src/ui/seismic3d/seismic3dview.cpp" line="201"/>
+        <source>三维地震</source>
+        <translation>3D Seismic</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismic3d/seismic3dview.cpp" line="201"/>
+        <source>2D 回退</source>
+        <translation>2D Fallback</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismic3d/seismic3dview.cpp" line="196"/>
+        <source>IL %1 · XL %2 · Z %3</source>
+        <translation>IL %1 · XL %2 · Z %3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismic3d/seismic3dview.cpp" line="132"/>
+        <source>TWT %1 ms</source>
+        <translation>TWT %1 ms</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismic3d/seismic3dview.cpp" line="116"/>
+        <source>三维地震视口</source>
+        <translation>3D Seismic Viewport</translation>
+    </message>
+</context>
+<context>
+    <name>SeismicSectionInspectorWidget</name>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="129"/>
+        <source>统计</source>
+        <translation>Statistics</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="480"/>
+        <source>编辑区间</source>
+        <translation>Edit Intervals</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="199"/>
+        <source>新增</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="224"/>
+        <source>在剖面画布点选标注或区间后可在此就地编辑</source>
+        <translation>Click an annotation or interval on the section canvas to edit it here inline</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="207"/>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="280"/>
+        <source>范围</source>
+        <translation>Range</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="158"/>
+        <source>汇报出图…</source>
+        <translation>Export Report Map…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="40"/>
+        <source>岩性异常</source>
+        <translation>Lithology anomaly</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="207"/>
+        <source>厚度</source>
+        <translation>Thickness</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="252"/>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="283"/>
+        <source>应用</source>
+        <translation>Apply</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="136"/>
+        <source>定位测线</source>
+        <translation>Locate Line</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="250"/>
+        <source>证据</source>
+        <translation>Evidence</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="146"/>
+        <source>从层位刷新</source>
+        <translation>Refresh from Horizons</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="59"/>
+        <source>断块区</source>
+        <translation>Fault Block Zone</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="222"/>
+        <source>标注详情</source>
+        <translation>Annotation Details</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="354"/>
+        <source>%1 · %2 · %3 点位 / %4 区间</source>
+        <translation>%1 · %2 · %3 points / %4 intervals</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="41"/>
+        <source>断层断点</source>
+        <translation>Fault break</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="156"/>
+        <source>导出 GeoJSON/CSV</source>
+        <translation>Export GeoJSON/CSV</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="60"/>
+        <source>储层目标段</source>
+        <translation>Reservoir Target Interval</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="247"/>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="279"/>
+        <source>分类</source>
+        <translation>Category</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="126"/>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="207"/>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="246"/>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="278"/>
+        <source>名称</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="125"/>
+        <source>编号</source>
+        <translation>ID</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="248"/>
+        <source>符号</source>
+        <translation>Symbol</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="254"/>
+        <source>定位</source>
+        <translation>Locate</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="57"/>
+        <source>河道砂体</source>
+        <translation>Channel Sand Body</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="98"/>
+        <source>剖面对象</source>
+        <translation>Section Objects</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="58"/>
+        <source>亮点带</source>
+        <translation>Bright Spot Zone</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="42"/>
+        <source>井位标志</source>
+        <translation>Well marker</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="48"/>
+        <source>三角</source>
+        <translation>Triangle</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="38"/>
+        <source>亮点</source>
+        <translation>Bright Spot</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="49"/>
+        <source>星形</source>
+        <translation>Star</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="56"/>
+        <source>异常带</source>
+        <translation>Anomaly Zone</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="432"/>
+        <source>编辑剖面元信息</source>
+        <translation>Edit Section Metadata</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="392"/>
+        <source>未挂接解释证据</source>
+        <translation>No interpretation evidence attached</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="43"/>
+        <source>自定义</source>
+        <translation>Custom</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="200"/>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="257"/>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="284"/>
+        <source>删除</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="198"/>
+        <source>地层属性</source>
+        <translation>Strata Attributes</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="39"/>
+        <source>构造高点</source>
+        <translation>Structural High</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="393"/>
+        <source>已挂接证据 · %1</source>
+        <translation>Evidence attached · %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="120"/>
+        <source>在平面图显示测线</source>
+        <translation>Show Line on Plan Map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="466"/>
+        <source>编辑点位</source>
+        <translation>Edit Points</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="47"/>
+        <source>菱形</source>
+        <translation>Diamond</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="134"/>
+        <source>保存</source>
+        <translation>Save</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="207"/>
+        <source>均TWT</source>
+        <translation>Mean TWT</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="343"/>
+        <source>尚未选择剖面对象</source>
+        <translation>No section object selected</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="154"/>
+        <source>发布 GIS 图层</source>
+        <translation>Publish GIS Layer</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="144"/>
+        <source>投影到 3D</source>
+        <translation>Project to 3D</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="249"/>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="281"/>
+        <source>备注</source>
+        <translation>Notes</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="51"/>
+        <source>图钉</source>
+        <translation>Pin</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="50"/>
+        <source>靶心</source>
+        <translation>Bullseye</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="127"/>
+        <source>端标</source>
+        <translation>End Labels</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="255"/>
+        <source>记为证据</source>
+        <translation>Record as Evidence</translation>
+    </message>
+</context>
+<context>
+    <name>SeismicSectionObjectPanel</name>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="312"/>
+        <source>地震道 × 样点</source>
+        <translation>Traces × Samples</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="75"/>
+        <source>测线位置</source>
+        <translation>Line position</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="98"/>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="245"/>
+        <source>地层</source>
+        <translation>Strata</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="137"/>
+        <source>捕获当前剖面</source>
+        <translation>Capture Section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="320"/>
+        <source>测线长度 / 方位角</source>
+        <translation>Length / Azimuth</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="400"/>
+        <source>只读工程模式下禁止修改</source>
+        <translation>Editing disabled in read-only project mode</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="245"/>
+        <source>位置%</source>
+        <translation>Pos %</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="262"/>
+        <source>点位标注</source>
+        <translation>Point Markers</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="209"/>
+        <source>岩性</source>
+        <translation>Lithology</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="233"/>
+        <source>联动定位</source>
+        <translation>Sync Locate</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="468"/>
+        <source>新增地层属性失败</source>
+        <translation>Failed to add stratum attribute</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="319"/>
+        <source>平面坐标系</source>
+        <translation>Planar CRS</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="98"/>
+        <source>类型</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="514"/>
+        <source>更新点位标注失败</source>
+        <translation>Failed to update point marker</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="218"/>
+        <source>地层属性</source>
+        <translation>Strata Attributes</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="460"/>
+        <source>删除剖面对象失败</source>
+        <translation>Failed to delete section object</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="231"/>
+        <source>新增点位</source>
+        <translation>Add Marker</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="230"/>
+        <source>剖面拾取标注</source>
+        <translation>Pick Markers</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="66"/>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="126"/>
+        <source>剖面 ⇄ 平面联动就绪（悬停或点击即可同步定位）</source>
+        <translation>Section ⇄ Map sync ready (hover or click to locate)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="76"/>
+        <source>已双向定位：%1 · 位置 %2% · 累计 %3 m</source>
+        <translation>Synced locate: %1 · %2% · %3 m</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="144"/>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="200"/>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="234"/>
+        <source>删除</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="521"/>
+        <source>删除点位标注失败</source>
+        <translation>Failed to remove point marker</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="141"/>
+        <source>定位平面</source>
+        <translation>Focus Map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="75"/>
+        <source>标注点 %1</source>
+        <translation>Marker %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="186"/>
+        <source>剖面与平面信息</source>
+        <translation>Profile &amp; Planar Info</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="500"/>
+        <source>新增点位标注失败</source>
+        <translation>Failed to add point marker</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="245"/>
+        <source>类别</source>
+        <translation>Category</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="324"/>
+        <source>说明备注</source>
+        <translation>Description</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="98"/>
+        <source>线长(m)</source>
+        <translation>Length (m)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="309"/>
+        <source>剖面名称</source>
+        <translation>Section name</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="68"/>
+        <source>剖面光标 → 平面 (%1, %2) %3</source>
+        <translation>Section cursor → Map (%1, %2) %3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="319"/>
+        <source>工程局部坐标系</source>
+        <translation>Project Local CRS</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="98"/>
+        <source>点位</source>
+        <translation>Markers</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="138"/>
+        <source>新建</source>
+        <translation>New</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="98"/>
+        <source>名称</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="139"/>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="199"/>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="232"/>
+        <source>编辑</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="311"/>
+        <source>线号 / 切片</source>
+        <translation>Line / Slice</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="317"/>
+        <source>源地震体</source>
+        <translation>Source Volume</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="308"/>
+        <source>对象 ID</source>
+        <translation>Object ID</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="313"/>
+        <source>时间窗 (TWT)</source>
+        <translation>TWT Window</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="209"/>
+        <source>沉积相</source>
+        <translation>Facies</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="182"/>
+        <source>值</source>
+        <translation>Value</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="245"/>
+        <source>TWT(ms)</source>
+        <translation>TWT (ms)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="209"/>
+        <source>TWT/厚度</source>
+        <translation>TWT / Thickness</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="209"/>
+        <source>顶/底界面</source>
+        <translation>Top / Bottom</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="198"/>
+        <source>新增地层</source>
+        <translation>Add Stratum</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="453"/>
+        <source>更新剖面对象失败</source>
+        <translation>Failed to update section object</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="209"/>
+        <source>地层名</source>
+        <translation>Stratum</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="310"/>
+        <source>剖面类型</source>
+        <translation>Section Type</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="318"/>
+        <source>关联井位</source>
+        <translation>Associated Wells</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="445"/>
+        <source>创建剖面对象失败</source>
+        <translation>Failed to create section object</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="245"/>
+        <source>平面(X,Y)</source>
+        <translation>Planar (X, Y)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="489"/>
+        <source>删除地层属性失败</source>
+        <translation>Failed to remove stratum attribute</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="323"/>
+        <source>平面顶点数</source>
+        <translation>Planar Vertices</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="481"/>
+        <source>更新地层属性失败</source>
+        <translation>Failed to update stratum attribute</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="140"/>
+        <source>打开剖面</source>
+        <translation>Open Section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="245"/>
+        <source>点位名称</source>
+        <translation>Marker</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="182"/>
+        <source>属性项</source>
+        <translation>Property</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="142"/>
+        <source>地图叠加</source>
+        <translation>Map Overlay</translation>
+    </message>
+</context>
+<context>
+    <name>SeismicSectionOutlineController</name>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionoutlinecontroller.cpp" line="176"/>
+        <source>地层分层</source>
+        <translation>Stratigraphic Layers</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionoutlinecontroller.cpp" line="183"/>
+        <source>区间标注 (%1)</source>
+        <translation>Interval Annotations (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionoutlinecontroller.cpp" line="174"/>
+        <source>投影井道</source>
+        <translation>Projected Well Tracks</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionoutlinecontroller.cpp" line="186"/>
+        <source>相交剖面 (%1)</source>
+        <translation>Intersecting Sections (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionoutlinecontroller.cpp" line="178"/>
+        <source>断层棒</source>
+        <translation>Fault Sticks</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionoutlinecontroller.cpp" line="169"/>
+        <source>振幅底图</source>
+        <translation>Amplitude Basemap</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionoutlinecontroller.cpp" line="180"/>
+        <source>点位标注 (%1)</source>
+        <translation>Point Annotations (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionoutlinecontroller.cpp" line="171"/>
+        <source>地层交线</source>
+        <translation>Formation Intersections</translation>
+    </message>
+</context>
+<context>
+    <name>SeismicSectionS1</name>
+    <message>
+        <source>打开剖面视图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>显示平面测线</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>新名称：</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>在地图上绘制新剖面…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>剖面 %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>未绑定</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>重命名地震剖面</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>双击或右键开始绘制</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 km</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>绘制剖面</source>
+        <translation>Draw Section</translation>
+    </message>
+    <message>
+        <source>无平面线</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1（副本）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>长度 %1 km · 方位 %2° · 顶点 %3 个 · 吸附井 %4 口</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>删除地震剖面</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>测线代号</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>地图画布不可用</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>删除剖面…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>绘制剖面：已绘 %1 点 · 长 %2 km · 方位 %3°</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>新建地震剖面</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>左键添加节点（自动吸附井口），Backspace 撤回，右键/双击完成，Esc 取消</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>复制为新剖面</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>绘制地震剖面</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>隐藏 · %1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>重命名…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>复制剖面失败</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>创建后以「左地图 + 右剖面」分屏打开</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>在地图上绘制剖面新建…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象</source>
+        <translation>Draw a polyline or snap along wells on the map to create a seismic section data object</translation>
+    </message>
+    <message>
+        <source>三维地震幕帘</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>确定删除剖面「%1」及其全部标注吗？</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>隐藏平面测线</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1
+类型：%2
+长度：%3 · 方位：%4°
+道数：%5 · 地层：%6 · 标注：%7 点 / %8 带
+来源：%9</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>删除剖面失败</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>在地图上绘制地震剖面…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>例如：HZ19 井震联测</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>左地图 + 右剖面分屏</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>独立剖面标签</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>剖面名称</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>工区一级剖面对象与标注</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>在平面图定位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 点 · %2 带</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>重命名剖面失败</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>地震剖面 (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>创建剖面</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SeismicSectionS2</name>
+    <message>
+        <source>点标</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>红白蓝</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>绿白品红</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>相交剖面：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>缩小</source>
+        <translation>Zoom out</translation>
+    </message>
+    <message>
+        <source>蓝白红</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>显示地震层位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>删除点位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>黑白蓝</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>相交剖面：%1（点击跳转）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>区间标注</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>编辑标注详情…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>波形</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>适应</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>地震剖面视图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>点位标注</source>
+        <translation>Point Markers</translation>
+    </message>
+    <message>
+        <source>放大</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
+        <source>灰度</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>移动点位 %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>红白黑</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>彩虹</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>更多 ▾</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>标注点 %1</source>
+        <translation>Marker %1</translation>
+    </message>
+    <message>
+        <source>增益：</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>区标</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>编辑点位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>更多</source>
+        <translation>More</translation>
+    </message>
+    <message>
+        <source>添加点位 %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>添加区间 %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>双击「工区数据」中的剖面或载入地震体以提取「%1」</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>相交剖面：%1 · 层位闭合差</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>删除标注</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>尚未选择地震剖面：在平面图点击「绘制剖面」或在「工区数据」双击剖面</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>异常带 %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>TWT (ms)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>显示井轨迹</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>青白橙</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SeismicSectionS3</name>
+    <message>
+        <source>投影井道</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>在平面图显示测线</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>符号</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>河道砂体</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>请先载入三维地震体并选择含平面几何的剖面对象</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>剖面对象</source>
+        <translation>Section Objects</translation>
+    </message>
+    <message>
+        <source>当前地震体缺少有效道头坐标仿射关系，无法投影剖面</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>尚未选择剖面对象</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>三角</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>编辑剖面元信息</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>图钉</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>靶心</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>编辑区间</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>端标</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>相交剖面 (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>已将剖面「%1」投影为 3D 幕帘切片</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>地层分层</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>新增</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>地层属性</source>
+        <translation>Strata Attributes</translation>
+    </message>
+    <message>
+        <source>区间标注 (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>岩性异常</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>点位标注 (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>定位测线</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>振幅底图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>投影到 3D 幕帘</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>投影到 3D</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>均TWT</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>剖面测线在当前地震体范围内有效点数不足</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>菱形</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>统计</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>在剖面画布点选标注或区间后可在此就地编辑</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>断块区</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>标注详情</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · %2 · %3 点位 / %4 区间</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>储层目标段</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前剖面尚未叠加工程地震层位，无法刷新</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>亮点带</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>井位标志</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>地层交线</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>已从 %1 条层位刷新地层属性</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>星形</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>从层位刷新</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>断层断点</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>异常带</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>编号</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>断层棒</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SeismicSectionS4</name>
+    <message>
+        <source>无平面坐标</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>请先选择要导出的地震剖面对象</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>已导出汇报图件：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>地震剖面标注点</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>汇报导出</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>平面 X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>证据</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>未挂接解释证据</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>类型</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>分类</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>长度：%1  ·  CRS：%2  ·  点位：%3  ·  区间：%4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>只读工程不允许发布受管 GIS 图层</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>GeoPackage 输出路径为空</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>证据 / 备注</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>已导出：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>测线位置示意图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>地震剖面测线</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前没有含有效平面几何且可见的地震剖面测线</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>已发布 %1 条剖面测线、%2 个标注点到「06_Reference」</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>已为点位「%1」挂接解释证据：%2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前剖面暂无点位或区间标注</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>记为解释证据</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>工程目录或图层服务不可用，无法发布 GIS 剖面图层</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>只读工程不允许修改证据挂接</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>暂无剖面图像</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>汇报出图…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>GeoJSON (*.geojson);;点位标注 CSV (*.csv);;地层属性 CSV (*.csv);;区间标注 CSV (*.csv)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>已挂接证据 · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>平面 Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>区间</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>发布 GIS 图层</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>点位</source>
+        <translation>Markers</translation>
+    </message>
+    <message>
+        <source>记为证据</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>导出 GeoJSON/CSV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PNG 汇报图 (*.png);;SVG 矢量图 (*.svg);;PDF 汇报稿 (*.pdf)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>汇报导出 (PNG/SVG/PDF)…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionpresentationexport.cpp" line="149"/>
+        <source>名称</source>
+        <translation>Name</translation>
+    </message>
+</context>
+<context>
+    <name>SeismicSectionTool</name>
+    <message>
+        <location filename="../src/qgis/seismicsectiontool.cpp" line="25"/>
+        <source>左键添加节点（自动吸附井口），Backspace 撤回，右键/双击完成，Esc 取消</source>
+        <translation>Left-click to add vertices (auto-snaps to wellheads), Backspace to undo vertex, right-click/double-click to finish, Esc to cancel</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/seismicsectiontool.cpp" line="23"/>
+        <source>绘制地震剖面</source>
+        <translation>Draw Seismic Section</translation>
+    </message>
+</context>
+<context>
+    <name>SeismicSectionView</name>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="298"/>
+        <source>密度</source>
+        <translation>Density</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="291"/>
+        <source>红白黑</source>
+        <translation>Red-White-Black</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_wiring.cpp" line="104"/>
+        <source>请先载入三维地震体，再打开「%1」提取剖面波形</source>
+        <translation>Load a 3D seismic volume first before opening "%1" to extract section waveforms</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="305"/>
+        <source>区标</source>
+        <translation>Zones</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="582"/>
+        <source>移动点位 %1</source>
+        <translation>Move Point %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="553"/>
+        <source>标注点 %1</source>
+        <translation>Marker %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="325"/>
+        <source>增益：</source>
+        <translation>Gain:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="618"/>
+        <source>编辑点位</source>
+        <translation>Edit Points</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="319"/>
+        <source>更多</source>
+        <translation>More</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="652"/>
+        <source>添加区间 %1</source>
+        <translation>Add Interval %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="346"/>
+        <source>投影到 3D 幕帘</source>
+        <translation>Project to 3D Curtain</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="563"/>
+        <source>添加点位 %1</source>
+        <translation>Add Point %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="339"/>
+        <source>显示地层分层</source>
+        <translation>Show Stratigraphic Layers</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="311"/>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="716"/>
+        <source>撤销</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="304"/>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="701"/>
+        <source>点位标注</source>
+        <translation>Point Markers</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="181"/>
+        <source>尚未选择地震剖面：在平面图点击「绘制剖面」或在「工区数据」双击剖面</source>
+        <translation>No seismic section selected: click "Draw Section" on the plan map or double-click a section in "Project Data"</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="599"/>
+        <source>记为解释证据</source>
+        <translation>Record as Interpretation Evidence</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_wiring.cpp" line="141"/>
+        <source>地震任务服务未就绪，无法提取「%1」</source>
+        <translation>Seismic task service is not ready; cannot extract "%1"</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="694"/>
+        <source>只读工程不允许编辑剖面标注</source>
+        <translation>Read-only projects do not allow editing section annotations</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="115"/>
+        <source>相交剖面：%1 · 层位闭合差</source>
+        <translation>Intersecting section: %1 · Horizon closure error</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="601"/>
+        <source>只读工程不允许修改证据挂接</source>
+        <translation>Read-only projects do not allow modifying evidence links</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="336"/>
+        <source>显示井轨迹</source>
+        <translation>Show Well Trajectories</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="290"/>
+        <source>彩虹</source>
+        <translation>Rainbow</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="646"/>
+        <source>异常带 %1</source>
+        <translation>Anomaly Zone %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="290"/>
+        <source>蓝白红</source>
+        <translation>Blue-White-Red</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="313"/>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="720"/>
+        <source>重做</source>
+        <translation>Redo</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_wiring.cpp" line="151"/>
+        <source>正在提取「%1」剖面波形…</source>
+        <translation>Extracting waveforms for section "%1"…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="684"/>
+        <source>地震剖面</source>
+        <translation>Seismic section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="290"/>
+        <source>红白蓝</source>
+        <translation>Red-White-Blue</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="282"/>
+        <source>缩小</source>
+        <translation>Zoom out</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="342"/>
+        <source>显示地震层位</source>
+        <translation>Show Seismic Horizons</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_wiring.cpp" line="134"/>
+        <source>剖面「%1」测线在当前地震体范围内有效点数不足</source>
+        <translation>Section "%1" line has too few valid points within the current seismic volume extent</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="298"/>
+        <source>混合</source>
+        <translation>Blend</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="112"/>
+        <source>相交剖面：%1（点击跳转）</source>
+        <translation>Intersecting section: %1 (click to jump)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="291"/>
+        <source>黑白蓝</source>
+        <translation>Black-White-Blue</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="306"/>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="709"/>
+        <source>区间标注</source>
+        <translation>Interval Annotations</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="632"/>
+        <source>删除点位</source>
+        <translation>Delete Points</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="620"/>
+        <source>删除标注</source>
+        <translation>Delete Annotation</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="347"/>
+        <source>汇报导出 (PNG/SVG/PDF)…</source>
+        <translation>Report Export (PNG/SVG/PDF)…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="605"/>
+        <source>编辑标注详情…</source>
+        <translation>Edit Annotation Details…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="607"/>
+        <source>只读工程不允许编辑标注</source>
+        <translation>Read-only projects do not allow editing annotations</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_wiring.cpp" line="166"/>
+        <source>剖面「%1」提取失败：%2</source>
+        <translation>Failed to extract section "%1": %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="303"/>
+        <source>点标</source>
+        <translation>Points</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="291"/>
+        <source>绿白品红</source>
+        <translation>Green-White-Magenta</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="291"/>
+        <source>青白橙</source>
+        <translation>Cyan-White-Orange</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="283"/>
+        <source>适应</source>
+        <translation>Fit</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="290"/>
+        <source>灰度</source>
+        <translation>Grayscale</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="298"/>
+        <source>波形</source>
+        <translation>Waveform</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="280"/>
+        <source>放大</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="595"/>
+        <source>在平面图定位</source>
+        <translation>Locate on plan map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="554"/>
+        <source>亮点</source>
+        <translation>Bright Spot</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="622"/>
+        <source>只读工程不允许删除标注</source>
+        <translation>Read-only projects do not allow deleting annotations</translation>
+    </message>
+</context>
+<context>
+    <name>ShellPolishSPre</name>
+    <message>
+        <source>实体与关系网络</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>工区概览</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>井与地震资产概览</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>工区统计卡片</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前选中实体关联</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>井集合与地震测区</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>各层段预测与编图状态</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>节点详情与追溯</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>StratigraphyCorrView</name>
+    <message>
+        <location filename="../src/ui/workspace/stratigraphycorrview.cpp" line="74"/>
+        <source>地层对比已就绪</source>
+        <translation>Stratigraphic correlation is ready</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/stratigraphycorrview.cpp" line="83"/>
+        <source>工作流未就绪</source>
+        <translation>Workflow is not ready</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/stratigraphycorrview.cpp" line="113"/>
+        <source>地层对比</source>
+        <translation>Stratigraphic Correlation</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/stratigraphycorrview.cpp" line="76"/>
+        <source>地层对比工作流未初始化</source>
+        <translation>Stratigraphic correlation workflow is not initialized</translation>
+    </message>
+</context>
+<context>
+    <name>StratigraphySectionView</name>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_links.cpp" line="351"/>
+        <source>大层</source>
+        <translation>大层</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_overlay.cpp" line="397"/>
+        <source>%1 · %2（%3 · %4）%5–%6 m</source>
+        <translation>%1 · %2 (%3 · %4) %5–%6 m</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_overlay.cpp" line="145"/>
+        <source>%1 m · 自由</source>
+        <translation>%1 m · Free</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_overlay.cpp" line="393"/>
+        <source>四级</source>
+        <translation>4th order</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="942"/>
+        <source> · 连井编辑</source>
+        <translation> · Correlation editing</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="947"/>
+        <source> · 未定位井 %1（按等距绘制）</source>
+        <translation> · Unlocated wells %1 (drawn at equal spacing)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_links.cpp" line="352"/>
+        <source>三级旋回</source>
+        <translation>3rd-order cycle</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="232"/>
+        <source>剖面显示主题（彩色分层 / 经典 / 简洁）</source>
+        <translation>Section display theme (color stratification / classic / minimal)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_overlay.cpp" line="395"/>
+        <source>反旋回</source>
+        <translation>Reverse cycle</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_overlay.cpp" line="396"/>
+        <source>方向待定</source>
+        <translation>Trend TBD</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="939"/>
+        <source>（冲突 %1）</source>
+        <translation>（冲突 %1）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="937"/>
+        <source> · 连线 %1</source>
+        <translation> · 连线 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="276"/>
+        <source>导出连井剖面图（PNG / PDF / SVG / CSV）</source>
+        <translation>Export well-tie section (PNG / PDF / SVG / CSV)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="279"/>
+        <source>导出当前连井图</source>
+        <translation>Export Current Well-Tie Section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="282"/>
+        <source>导出失败</source>
+        <translation>Export failed</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_links.cpp" line="362"/>
+        <source>左 %1–%2 m ↔ 右 %3–%4 m</source>
+        <translation>左 %1–%2 m ↔ 右 %3–%4 m</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_links.cpp" line="358"/>
+        <source>已确认</source>
+        <translation>Confirmed</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="66"/>
+        <source>地层对比连井剖面画布</source>
+        <translation>Stratigraphic correlation well-tie section canvas</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="280"/>
+        <source>PNG 图片 (*.png);;PDF 文档 (*.pdf);;SVG 矢量图 (*.svg);;层位井深表 CSV (*.csv)</source>
+        <translation>PNG Images (*.png);;PDF Documents (*.pdf);;SVG Vector Graphics (*.svg);;Horizon Well-Depth CSV (*.csv)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_overlay.cpp" line="394"/>
+        <source>正旋回</source>
+        <translation>Normal cycle</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="283"/>
+        <source>写入失败，请检查路径与写入权限：%1</source>
+        <translation>Write failed; check path and write permissions: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_links.cpp" line="377"/>
+        <source> · 相似分 %1</source>
+        <translation> · 相似分 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_links.cpp" line="357"/>
+        <source>顺序冲突·待复核</source>
+        <translation>顺序冲突·待复核</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_overlay.cpp" line="76"/>
+        <source>候选 %1</source>
+        <translation>Candidate %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="272"/>
+        <source>适应窗口（Ctrl+滚轮纵向缩放，Ctrl+Shift+滚轮调整井间距）</source>
+        <translation>Fit to window (Ctrl+wheel for vertical zoom, Ctrl+Shift+wheel to adjust well spacing)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="86"/>
+        <source>请在左侧勾选井并点击「加载井道图」</source>
+        <translation>Select wells on the left and click "Load Well Tracks"</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="228"/>
+        <source>设置显示的井道与参与连井的分层</source>
+        <translation>Configure visible tracks and stratification used for correlation</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="926"/>
+        <source>%1 口井</source>
+        <translation>%1 wells</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_links.cpp" line="350"/>
+        <source>人工</source>
+        <translation>Manual</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="264"/>
+        <source>等距</source>
+        <translation>Equal Spacing</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_links.cpp" line="353"/>
+        <source>四级旋回</source>
+        <translation>4th-order cycle</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_links.cpp" line="374"/>
+        <source>连线 %1（%2 · %3） · %4</source>
+        <translation>连线 %1（%2 · %3） · %4</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_links.cpp" line="359"/>
+        <source>待复核</source>
+        <translation>Awaiting review</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="265"/>
+        <source>按井口距离比例</source>
+        <translation>Proportional to Wellhead Distance</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_overlay.cpp" line="311"/>
+        <source>拖动 %1 · MD %2 m</source>
+        <translation>Drag %1 · MD %2 m</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_links.cpp" line="368"/>
+        <source>左 %1 m ↔ 右 %2 m</source>
+        <translation>左 %1 m ↔ 右 %2 m</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_links.cpp" line="356"/>
+        <source>端点缺失</source>
+        <translation>端点缺失</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="683"/>
+        <source>地层对比连井剖面</source>
+        <translation>Stratigraphic Correlation Well-Tie Section</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="928"/>
+        <source> · 拉平于 %1</source>
+        <translation> · Flattened at %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview_overlay.cpp" line="393"/>
+        <source>三级</source>
+        <translation>3rd order</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/stratigraphysectionview.cpp" line="252"/>
+        <source>井距：等距 / 按井口距离比例</source>
+        <translation>Well spacing: equal spacing / proportional to wellhead distance</translation>
+    </message>
+</context>
+<context>
+    <name>ViewCentricShell</name>
+    <message>
+        <source>地震交切线</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>断层棒与标注点位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>层段：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>大层界线拾取</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>特殊点位标注</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>视图内容</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>选中图层</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>三维层位面</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>视图内容大纲</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>常规测井曲线</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>储层解释标记</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>岩性填充与沉积相</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>自动与手工改接</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>工区数据</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>打开右侧「检查器」面板</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>层位追踪面</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>打开资料图谱</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MD / TVD 深度尺</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>二维地图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>断层面</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>顶底界线控制</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>内容 · 二维地图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前地层界限上下文</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>视图实例</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>显示或收起左侧『工区数据 / 视图内容』</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>内容 · 组合 / %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>主数据项</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>选中井位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>在任意视图中点选井位、层位、图斑或剖面点位查看属性</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>同频道联动视图数</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>井位：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前井组排序</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>闭合层位网格</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前界限</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>振幅剖面底图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>可编辑</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>多井连线拓扑</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>显示与过滤属性</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前视图对象</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前分析层段上下文</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>对比井序</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>层段与取心结论</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>活动断层解释</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>区域大层界线</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>测线几何与道集</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>栅状剖面网络</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前过滤条件</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前解释层位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>内容 · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>已选中井位对象，可展开下方详情定位或查看图谱</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>井间连线与旋回</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>工区井位轨迹</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>视图类型</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>体数据与切片</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>检查器</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>岩性与相分类道</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>已选中图层对象</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inline 测线切片</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>活动视图：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>数据未加载时显示视图占位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>解释层位拾取</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>图层：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>三维井轨迹</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>定位到主地图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>联动频道</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>投影井道</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前视图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>交汇测线</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>缓冲区投影井曲线</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Crossline 测线切片</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>深度与地层界限道</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ViewInteractionBanner</name>
+    <message>
+        <source>结束当前工具操作，保留尚未保存的编辑</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewinteractionbanner.cpp" line="49"/>
+        <source>%1 · %2 — %3</source>
+        <translation>%1 · %2 — %3</translation>
+    </message>
+    <message>
+        <source>当前没有活动工具</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewinteractionbanner.cpp" line="29"/>
+        <source>结束工具</source>
+        <translation>Finish Tool</translation>
+    </message>
+</context>
+<context>
+    <name>ViewOutlineHost</name>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="221"/>
+        <source>区域大层界线</source>
+        <translation>Regional Boundaries</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="226"/>
+        <source>栅状剖面网络</source>
+        <translation>Fence Diagram Network</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="223"/>
+        <source>井间连线与旋回</source>
+        <translation>Inter-Well Ties &amp; Cycles</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="216"/>
+        <source>层段与取心结论</source>
+        <translation>Intervals &amp; Coring Conclusions</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="246"/>
+        <source>当前过滤条件</source>
+        <translation>Active Filter Conditions</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="224"/>
+        <source>自动与手工改接</source>
+        <translation>Automatic &amp; Manual Re-ties</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="194"/>
+        <source>当前解释层位</source>
+        <translation>Active Interpreted Horizons</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="189"/>
+        <source>体数据与切片</source>
+        <translation>Volume Data &amp; Slices</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="190"/>
+        <source>Inline 测线切片</source>
+        <translation>Inline Slices</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="213"/>
+        <source>岩性与相分类道</source>
+        <translation>Lithology &amp; Facies Track</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="240"/>
+        <source>节点详情与追溯</source>
+        <translation>Node Details &amp; Provenance</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="234"/>
+        <source>井与地震资产概览</source>
+        <translation>Well &amp; Seismic Asset Overview</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="202"/>
+        <source>解释层位拾取</source>
+        <translation>Interpreted Horizon Picks</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="160"/>
+        <source>内容 · 组合 / %1</source>
+        <translation>Content · Composite / %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="209"/>
+        <source>深度与地层界限道</source>
+        <translation>Depth &amp; Stratigraphic Boundary Track</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="72"/>
+        <source>视图内容大纲</source>
+        <translation>View Content Outline</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="228"/>
+        <source>交汇测线</source>
+        <translation>Intersecting Lines</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="238"/>
+        <source>实体与关系网络</source>
+        <translation>Entities &amp; Relation Network</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="200"/>
+        <source>测线几何与道集</source>
+        <translation>Line Geometry &amp; Gathers</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="161"/>
+        <source>内容 · %1</source>
+        <translation>Content · %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="207"/>
+        <source>缓冲区投影井曲线</source>
+        <translation>Buffer-Projected Well Curves</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="198"/>
+        <source>工区井位轨迹</source>
+        <translation>Project Well Trajectories</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="204"/>
+        <source>断层棒与标注点位</source>
+        <translation>Fault Sticks &amp; Annotated Points</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="222"/>
+        <source>顶底界线控制</source>
+        <translation>Top/Bottom Boundary Control</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="192"/>
+        <source>时间切片</source>
+        <translation>Time Slice</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="206"/>
+        <source>投影井道</source>
+        <translation>Projected Well Tracks</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="203"/>
+        <source>大层界线拾取</source>
+        <translation>Regional Boundary Picks</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="205"/>
+        <source>特殊点位标注</source>
+        <translation>Special Point Annotations</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="211"/>
+        <source>测井曲线道</source>
+        <translation>Log Curve Track</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="241"/>
+        <source>当前选中实体关联</source>
+        <translation>Links of Selected Entities</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="214"/>
+        <source>岩性填充与沉积相</source>
+        <translation>Lithology Fill &amp; Depositional Facies</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="191"/>
+        <source>Crossline 测线切片</source>
+        <translation>Crossline Slices</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="193"/>
+        <source>三维层位面</source>
+        <translation>3D Horizon Surfaces</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="230"/>
+        <source>层位追踪面</source>
+        <translation>Horizon Tracking Surface</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="210"/>
+        <source>MD / TVD 深度尺</source>
+        <translation>MD / TVD Depth Scale</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="45"/>
+        <source>内容 · 二维地图</source>
+        <translation>Content · 2D Map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="154"/>
+        <source>二维地图</source>
+        <translation>2D Map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="195"/>
+        <source>断层面</source>
+        <translation>Fault Surfaces</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="244"/>
+        <source>主数据项</source>
+        <translation>Primary Data Items</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="235"/>
+        <source>分层位进度</source>
+        <translation>Progress by Horizon</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="229"/>
+        <source>地震交切线</source>
+        <translation>Seismic Crossings</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="231"/>
+        <source>闭合层位网格</source>
+        <translation>Closed Horizon Grid</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="63"/>
+        <source>未打开工程</source>
+        <translation>No project open</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="227"/>
+        <source>多井连线拓扑</source>
+        <translation>Multi-Well Tie Topology</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="233"/>
+        <source>工区统计卡片</source>
+        <translation>Project Summary Cards</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="212"/>
+        <source>常规测井曲线</source>
+        <translation>Standard Log Curves</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="201"/>
+        <source>振幅剖面底图</source>
+        <translation>Amplitude Section Basemap</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="197"/>
+        <source>三维井轨迹</source>
+        <translation>3D Well Trajectories</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="219"/>
+        <source>对比井序</source>
+        <translation>Correlation Well Order</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="239"/>
+        <source>井集合与地震测区</source>
+        <translation>Well Sets &amp; Seismic Surveys</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="236"/>
+        <source>各层段预测与编图状态</source>
+        <translation>Prediction &amp; Mapping Status by Interval</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="245"/>
+        <source>显示与过滤属性</source>
+        <translation>Display &amp; Filter Properties</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="243"/>
+        <source>当前视图对象</source>
+        <translation>Current View Objects</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="220"/>
+        <source>当前井组排序</source>
+        <translation>Current Well Group Order</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="215"/>
+        <source>储层解释标记</source>
+        <translation>Reservoir Interpretation Markers</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="196"/>
+        <source>活动断层解释</source>
+        <translation>Active Fault Interpretations</translation>
+    </message>
+</context>
+<context>
+    <name>WellCompositeView</name>
+    <message>
+        <location filename="../src/ui/wellcomposite/wellcompositeview.cpp" line="65"/>
+        <source>柱状图视图已销毁</source>
+        <translation>Well composite view has been destroyed</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/wellcomposite/wellcompositeview.cpp" line="284"/>
+        <source>编辑</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/wellcomposite/wellcompositeview.cpp" line="284"/>
+        <source>只读</source>
+        <translation>Read-only</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="177"/>
+        <source>井 %1</source>
+        <translation>Well %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="123"/>
+        <source>曲线装载失败：头/整份曲线数不一致</source>
+        <translation>Curve loading failed: curve count mismatch between header and data</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/wellcomposite/wellcompositeview.cpp" line="69"/>
+        <location filename="../src/ui/wellcomposite/wellcompositeview.cpp" line="88"/>
+        <source>当前工程为只读状态</source>
+        <translation>Current project is read-only</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="83"/>
+        <source>井道图无法读取：%1</source>
+        <translation>Cannot read well track panel: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/wellcomposite/wellcompositeview.cpp" line="278"/>
+        <source>MD %1 %2</source>
+        <translation>MD %1 %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/wellcomposite/wellcompositeview.cpp" line="197"/>
+        <location filename="../src/ui/wellcomposite/wellcompositeview.cpp" line="283"/>
+        <source>单井柱状图</source>
+        <translation>Single-Well Composite Log</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="148"/>
+        <source>曲线装载失败：%1</source>
+        <translation>Curve loading failed: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/wellcomposite/wellcompositeview.cpp" line="75"/>
+        <source>派生井柱状图保存未完成</source>
+        <translation>Derived well composite save did not complete</translation>
+    </message>
+</context>
+<context>
+    <name>WellSectionView</name>
+    <message>
+        <location filename="../src/ui/wellsection/wellsectionview.cpp" line="109"/>
+        <source>连井剖面 (%1 井)</source>
+        <translation>Well-Tie Section (%1 wells)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/wellsection/wellsectionview.cpp" line="111"/>
+        <location filename="../src/ui/wellsection/wellsectionview.cpp" line="220"/>
+        <source>连井剖面</source>
+        <translation>Well correlation section</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceContextBar</name>
+    <message>
+        <location filename="../src/ui/workspace/workspacecontextbar.cpp" line="163"/>
+        <source>只读</source>
+        <translation>Read-only</translation>
+    </message>
+    <message>
+        <source>编辑中</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前工程为只读状态，视图写入工具已禁用</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前视图处于编辑状态，按 Ctrl+S 保存修改</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceDockDocuments</name>
+    <message>
+        <source>有未保存修改</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> [只读]</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前文档为只读状态</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceFloatingWindow</name>
+    <message>
+        <source>将此独立视图重新停回主窗口标签栏</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>停回主窗</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceInspectorPanel</name>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="282"/>
+        <source>当前分析层段上下文</source>
+        <translation>Current analysis interval context</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="81"/>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="290"/>
+        <source>未选中对象</source>
+        <translation>Nothing selected</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="272"/>
+        <source>已选中井位对象，可展开下方详情定位或查看图谱</source>
+        <translation>Well object selected; expand details below to locate it or view its lineage graph</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="29"/>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="31"/>
+        <source>独立</source>
+        <translation>Independent</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="171"/>
+        <source>视图类型</source>
+        <translation>View Type</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="275"/>
+        <source>图层：%1</source>
+        <translation>Layer: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="285"/>
+        <source>界限：%1</source>
+        <translation>Boundary: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="180"/>
+        <source>定位到主地图</source>
+        <translation>Locate on Main Map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="125"/>
+        <source>联动频道</source>
+        <translation>Link Channel</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="146"/>
+        <source>更多详情与核验</source>
+        <translation>More Details &amp; Verification</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="124"/>
+        <source>当前视图</source>
+        <translation>Current View</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="277"/>
+        <source>已选中图层对象</source>
+        <translation>Layer object selected</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="280"/>
+        <source>层段：%1</source>
+        <translation>Interval: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="27"/>
+        <source>频道 C</source>
+        <translation>Channel C</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="25"/>
+        <source>频道 B</source>
+        <translation>Channel B</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="129"/>
+        <source>选中图层</source>
+        <translation>Selected Layer</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="183"/>
+        <source>打开资料图谱</source>
+        <translation>Open Data Lineage Graph</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="130"/>
+        <source>编辑状态</source>
+        <translation>Edit Status</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="23"/>
+        <source>频道 A</source>
+        <translation>Channel A</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="273"/>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="278"/>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="283"/>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="288"/>
+        <source>活动视图：%1</source>
+        <translation>Active view: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="287"/>
+        <source>当前地层界限上下文</source>
+        <translation>Current stratigraphic boundary context</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="170"/>
+        <source>视图实例</source>
+        <translation>View Instance</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="245"/>
+        <source>只读</source>
+        <translation>Read-only</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="172"/>
+        <source>同频道联动视图数</source>
+        <translation>Views on Same Channel</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="270"/>
+        <source>井位：%1</source>
+        <translation>Well: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="126"/>
+        <source>当前界限</source>
+        <translation>Current Boundary</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="245"/>
+        <source>可编辑</source>
+        <translation>Editable</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="128"/>
+        <source>选中井位</source>
+        <translation>Selected Well</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="127"/>
+        <source>分析层段</source>
+        <translation>Analysis interval</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="90"/>
+        <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="292"/>
+        <source>在任意视图中点选井位、层位、图斑或剖面点位查看属性</source>
+        <translation>Click a well, horizon, polygon, or section point in any view to inspect its properties</translation>
+    </message>
+</context>
+<context>
+    <name>WorkspaceStatusBarController</name>
+    <message>
+        <source>X %1 · Y %2 · TWT %3 ms</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>已选 0 行</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>道 %1 · TWT %2 ms · Map X %3, Y %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>只读 / 文档视图</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspacestatusbar.cpp" line="200"/>
+        <source>资料图谱</source>
+        <translation>Data graph</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspacestatusbar.cpp" line="197"/>
+        <source>工区概览</source>
+        <translation>Project Overview</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspacestatusbar.cpp" line="299"/>
+        <source>撤销：%1</source>
+        <translation>Undo: %1</translation>
+    </message>
+    <message>
+        <source>IL — · XL — · TWT — ms · 3D 视口 %1/%2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspacestatusbar.cpp" line="271"/>
+        <source>位置 %1 · TWT %2 ms · Map X %3, Y %4</source>
+        <translation>Pos %1 · TWT %2 ms · Map X %3, Y %4</translation>
+    </message>
+    <message>
+        <source>MD — m · TVDSS — m</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MD %1 m</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>道 — · TWT — ms · Map X —, Y —</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/workspacestatusbar.cpp" line="188"/>
+        <source>位置 — · TWT — ms · Map X —, Y —</source>
+        <translation>Pos — · TWT — ms · Map X —, Y —</translation>
+    </message>
+</context>
 </TS>

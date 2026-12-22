@@ -38,7 +38,7 @@ struct DataTableViewHooks {
 
 // 多实例数据与属性表视图（实现 IPaleoView，替代 kTable 占位视图）。
 // 零 QGIS 依赖：数据通过钩子以纯 Qt 表格载荷注入，支持排序、行选择联动、状态栏读数与状态持久化。
-class PALEO_SHELL_EXPORT DataTableView final
+class PALEO_DOMAIN_UI_WELLS_EXPORT DataTableView final
     : public QWidget,
       public paleo::workspace::IPaleoView {
   Q_OBJECT
@@ -91,5 +91,5 @@ private:
   bool m_applyingRemoteSelection = false;
 };
 
-PALEO_SHELL_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>
+PALEO_DOMAIN_UI_WELLS_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>
 createDataTableViewFactory(DataTableViewHooks hooks = {});

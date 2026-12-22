@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "../domain/result.h"
 
 #include <QHash>
 #include <QPair>
@@ -29,6 +30,7 @@ struct EditCopySourceInfo {
   bool hasPinnedLevelsProp = false;
   QVector<QPair<qint64, QString>> sourceOrder;
   QStringList ambiguousSourceUids;
+  QString error;
 };
 
 // 直接在内部调 FaciesHierarchyRenderer::validateTopology（零 qgs*.h 暴露）。
@@ -37,10 +39,9 @@ PALEO_DATA_GIS_EXPORT EditCopySourceInfo prepareFaciesEditCopySource(
     const QString &layerId,
     bool collectOrder,
     QString *partitionFootprintOut,
-    bool *topologyFailedOut,
-    QString *error);
+    bool *topologyFailedOut);
 
-PALEO_DATA_GIS_EXPORT bool snapshotAndSyncEditCopy(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult snapshotAndSyncEditCopy(
     QgisLayerService *layers,
     const QString &sourceLayerId,
     const QString &destPath,
@@ -48,17 +49,14 @@ PALEO_DATA_GIS_EXPORT bool snapshotAndSyncEditCopy(
     const QVector<QPair<qint64, QString>> &sourceOrder,
     const QStringList &ambiguousSourceUids,
     QHash<qint64, qint64> *copyFidBySourceFidOut,
-    QHash<QString, qint64> *copyFidBySourceUidOut,
-    QString *error);
+    QHash<QString, qint64> *copyFidBySourceUidOut);
 
 PALEO_DATA_GIS_EXPORT QString committedWorkingLayerRevision(QgisLayerService *layers,
                                                             const QString &layerId,
                                                             const QString &fallbackSource);
 
-PALEO_DATA_GIS_EXPORT bool checkWorkingLayerTopology(QgisLayerService *layers,
-                                                     const QString &layerId,
-                                                     bool *emptyFeaturesOut,
-                                                     QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult checkWorkingLayerTopology(
+    QgisLayerService *layers, const QString &layerId, bool *emptyFeaturesOut);
 
 struct EditingVersionFeatureRow {
   QString uid;
@@ -85,26 +83,23 @@ struct EditingVersionLayerState {
   QString footprint;
 };
 
-PALEO_DATA_GIS_EXPORT bool inspectEditingVersionLayer(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult inspectEditingVersionLayer(
     QgisLayerService *layers,
     const QString &layerId,
-    EditingVersionLayerState *out,
-    QString *error);
+    EditingVersionLayerState *out);
 
-PALEO_DATA_GIS_EXPORT bool finalizeEditingVersionLayer(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult finalizeEditingVersionLayer(
     QgisLayerService *layers,
     const QString &layerId,
     const QVariantList &schema,
     bool computeFootprint,
     QString *footprintOut,
-    QString *revisionOut,
-    QString *error);
+    QString *revisionOut);
 
-PALEO_DATA_GIS_EXPORT bool snapshotEditingVersionLayer(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult snapshotEditingVersionLayer(
     QgisLayerService *layers,
     const QString &layerId,
-    const QString &destPath,
-    QString *error);
+    const QString &destPath);
 
 PALEO_DATA_GIS_EXPORT void acknowledgeEditingVersionObserver(
     QgisLayerService *layers,
@@ -117,10 +112,8 @@ PALEO_DATA_GIS_EXPORT bool readWellSnapshotPoints(const QString &gpkgPath,
 PALEO_DATA_GIS_EXPORT bool anyEditableProjectLayerIn(QgisProjectService *project,
                                                      const QSet<QString> &declaredIds);
 
-PALEO_DATA_GIS_EXPORT bool snapshotConstraintsToGpkg(const QString &sourceUri,
-                                                     const QString &localGridCrsWkt,
-                                                     const QString &destPath,
-                                                     QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult snapshotConstraintsToGpkg(
+    const QString &sourceUri, const QString &localGridCrsWkt, const QString &destPath);
 
 enum class BoundaryImportError {
   None,
@@ -130,14 +123,17 @@ enum class BoundaryImportError {
   SnapshotFailed,
 };
 
-PALEO_DATA_GIS_EXPORT BoundaryImportError importAndSnapshotBoundary(
+struct BoundaryImportOutcome {
+  BoundaryImportError status = BoundaryImportError::None;
+  QString message;
+};
+
+PALEO_DATA_GIS_EXPORT BoundaryImportOutcome importAndSnapshotBoundary(
     const QString &path,
     const QString &localGridCrsWkt,
-    const QString &destPath,
-    QString *error);
+    const QString &destPath);
 
-PALEO_DATA_GIS_EXPORT bool styleAndRepaintBoundaryLayer(QgisLayerService *layers,
-                                                        const QString &layerId,
-                                                        QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult styleAndRepaintBoundaryLayer(
+    QgisLayerService *layers, const QString &layerId);
 
 } // namespace paleo::qgis

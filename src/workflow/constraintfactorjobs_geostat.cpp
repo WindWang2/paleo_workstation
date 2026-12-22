@@ -172,10 +172,10 @@ bool sampleGeostatWells( ConstraintWorkflow::GeostatJob *job,
                          std::vector<paleo::geostat::Sample> &samples, QVariantList &supportingWells,
                          QVariantList &skippedWells, QString &crsWkt )
 {
-  return paleo::qgis::sampleGeostatWellsFromUri(
+  const auto r = paleo::qgis::sampleGeostatWellsFromUri(
       job->wellUri, job->wellCrsFallbackWkt, job->field, job->horizon,
-      job->params.value( QStringLiteral( "well_input_version_ids" ) ),
-      cancelled, &samples, &supportingWells, &skippedWells, &crsWkt, &job->error );
+      job->params.value( QStringLiteral( "well_input_version_ids" ) ), cancelled, &samples, &supportingWells, &skippedWells, &crsWkt );
+  if ( !r ) job->error = r.message(); return static_cast<bool>( r );
 }
 
 // 降级段：样本不足阈值 → 约束 IDW，method_actual 如实标注（成功即任务完成，
@@ -187,13 +187,13 @@ bool runDegradedGeostatIdw( QgisProcessingService *proc, ConstraintWorkflow::Geo
                             const std::function<bool()> &cancelled,
                             const std::function<void( double )> &progress )
 {
-  QString runErr;
-  if ( !paleo::qgis::runDegradedGeostatIdwWithSamples(
-           proc, samples, crsWkt, job->field, job->cellSize, job->outputPath,
-           cancelled, progress, &runErr ) )
+  const auto idwResult = paleo::qgis::runDegradedGeostatIdwWithSamples(
+      proc, samples, crsWkt, job->field, job->cellSize, job->outputPath,
+      cancelled, progress );
+  if ( !idwResult )
   {
     job->outputPath.clear();
-    job->error = runErr.isEmpty() ? ConstraintWorkflow::tr( "降级 IDW 未返回输出" ) : runErr;
+    job->error = idwResult.message().isEmpty() ? ConstraintWorkflow::tr( "降级 IDW 未返回输出" ) : idwResult.message();
     return false;
   }
   job->degraded = true;
@@ -567,14 +567,14 @@ bool runGeostatCokriging( const GeostatRunContext &ctx, const std::vector<paleo:
   paleo::qgis::CovariateSampleDiag wellDiag;
   paleo::qgis::CovariateSampleDiag gridDiag;
   bool invalidRaster = false;
-  QString sampleErr;
-  if ( !paleo::qgis::sampleCovariateWellAndGrid(
-           job->parentPaths.last(), crsWkt, wellPoints, gridPoints, cancelled,
-           &wellValues, &wellDiag, &gridValues, &gridDiag, &invalidRaster, &sampleErr ) )
+  const auto covResult = paleo::qgis::sampleCovariateWellAndGrid(
+      job->parentPaths.last(), crsWkt, wellPoints, gridPoints, cancelled,
+      &wellValues, &wellDiag, &gridValues, &gridDiag, &invalidRaster );
+  if ( !covResult )
   {
     job->error = invalidRaster
                      ? ConstraintWorkflow::tr( "协克里金方法需要有效的次级协变量图层 (covariateLayerId)" )
-                     : sampleErr;
+                     : covResult.message();
     return false;
   }
   std::vector<double> primaryZ;

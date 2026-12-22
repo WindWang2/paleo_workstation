@@ -172,17 +172,17 @@ void EvidenceInteraction::receive(const SelectionTarget &target, const QString &
   bool hasLayer = false;
   bool missingFeature = false;
   qint64 resolvedFid = -1;
-  QString navError;
-  const bool navOk = paleo::qgis::resolveAndShowEvidenceTarget(
+  const auto navRes = paleo::qgis::resolveAndShowEvidenceTarget(
       m_primary, m_layers, target.layerId, target.featureUid, origin != "map",
-      &hasLayer, &missingFeature, &resolvedFid, &navError);
+      &hasLayer, &missingFeature, &resolvedFid);
+  const QString navError = navRes.message();
   if (missingFeature) {
     m_snapshot = {{"project_id", target.projectId}, {"layer_id", target.layerId}, {"version_id", target.versionId},
       {"feature_uid", target.featureUid}, {"horizon", target.horizon}, {"error", navError}, {"missing_feature", true}};
     emit detailsChanged(m_snapshot, generation); emit navigationFailed(navError); return;
   }
   if (resolvedFid >= 0) ids << resolvedFid;
-  if (!navOk) emit navigationFailed(navError);
+  if (!navRes) emit navigationFailed(navError);
   m_snapshot = m_detailsEnabled ? m_workbench->featureEvidence(target.layerId, ids) : m_workbench->featureEvidenceSummary(target.layerId, ids);
   m_snapshot.insert("project_id", projectId()); m_snapshot.insert("project_session", m_project ? QVariant(m_project->sessionId()) : QVariant());
   if (!m_snapshot.contains("error") && hasLayer) {
@@ -227,7 +227,7 @@ void EvidenceInteraction::navigate(const QVariantMap &evidence, bool locate) {
   if (!sourceVersion.isEmpty()) layerId = m_workbench->layerForVersion(sourceVersion, &error);
   if (layerId.isEmpty()) { emit navigationFailed(error.isEmpty() ? tr("该证据没有可定位的已保存空间来源；可从数据管理查看原始资料") : error); return; }
   const auto uid = evidence.value("source_feature_uid").toString();
-  if (!paleo::qgis::revealAndShowEvidenceSource(m_project, m_layers, m_source, layerId, uid, locate, &error)) { emit navigationFailed(error); return; }
+  if (const auto r = paleo::qgis::revealAndShowEvidenceSource(m_project, m_layers, m_source, layerId, uid, locate); !r) { emit navigationFailed(r.message()); return; }
   auto selected = m_selection->target();
   selected.evidenceId = evidence.value("evidence_id", evidence.value("id")).toString();
   m_selection->setTarget(selected, "evidence");
@@ -244,7 +244,7 @@ void EvidenceInteraction::navigateFeature(const QVariantMap &hit) {
   const QString layerId = m_workbench->layerForVersion(version, &error);
   if (layerId.isEmpty()) { emit navigationFailed(error.isEmpty() ? tr("命中图斑所在版本已不可定位") : error); return; }
   const auto uid = hit.value("feature_uid").toString();
-  if (!paleo::qgis::revealAndShowEvidenceTarget(m_project, m_layers, m_primary, layerId, uid, true, &error)) { emit navigationFailed(error); return; }
+  if (const auto r = paleo::qgis::revealAndShowEvidenceTarget(m_project, m_layers, m_primary, layerId, uid, true); !r) { emit navigationFailed(r.message()); return; }
   SelectionTarget target;
   target.projectId = projectId();
   target.horizon = h.isEmpty() ? m_workbench->declaration(layerId).horizon : h;
@@ -289,8 +289,8 @@ void EvidenceInteraction::navigateGraphNode(const QVariantMap &node) {
   const auto uid = node.value("feature_uid").toString();
   if (uid.isEmpty()) { navigate({{"source_version", version}}); return; }
   bool notVector = false;
-  if (!paleo::qgis::showGraphVectorFeature(m_layers, m_primary, layerId, uid, true, &notVector, &error)) {
-    emit navigationFailed(notVector ? tr("该节点没有矢量图斑") : error);
+  if (const auto r = paleo::qgis::showGraphVectorFeature(m_layers, m_primary, layerId, uid, true, &notVector); !r) {
+    emit navigationFailed(notVector ? tr("该节点没有矢量图斑") : r.message());
     return;
   }
   SelectionTarget t;

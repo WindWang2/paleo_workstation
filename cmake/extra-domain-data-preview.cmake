@@ -40,6 +40,8 @@ target_sources(paleo_ui_preview_obj PRIVATE
   src/ui/datapreview/datapreviewtabs_navigation.cpp
   src/ui/datapreview/datapreviewtabs_welldisplay.cpp
   src/ui/datapreview/previewmapcoordinates.cpp
+  src/ui/workspace/officedocumentview.cpp
+  src/ui/workspace/workspaceviewloaders.cpp
 )
 
 target_sources(paleo_ui_preview_obj PRIVATE
@@ -52,7 +54,11 @@ target_sources(paleo_ui_preview_obj PRIVATE
   src/ui/datapreview/previewprofilepanel.h
   src/ui/datapreview/projectstatisticspage.h
   src/ui/datapreview/previewmappage.h
+  src/ui/workspace/officedocumentview.h
+  src/ui/workspace/workspaceviewloaders.h
 )
+
+target_link_libraries(paleo_ui_preview_obj PRIVATE paleo_services_well paleo_workflow_project)
 
 target_include_directories(paleo_ui_preview_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 

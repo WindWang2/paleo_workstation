@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include "../algorithms/faultsurface/faultsurface.h"
 
 namespace paleo::faultsurf {
 namespace {

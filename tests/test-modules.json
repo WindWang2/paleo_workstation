@@ -333,7 +333,6 @@
     "tst_labelzorder",
     "tst_layerorganizer",
     "tst_layerplatform",
-    "tst_layerservice",
     "tst_manifestproj",
     "tst_onlinebasemap",
     "tst_perf",
@@ -343,9 +342,6 @@
     "tst_semanticlegend",
     "tst_services2",
     "tst_singlefactor_contours"
-  ],
-  "qgis_edit": [
-    "tst_edittools"
   ],
   "qgis_layout": [
     "tst_layoutexport"
@@ -392,6 +388,7 @@
     "tst_io_seismicquality",
     "tst_jobrunner",
     "tst_k1_trace_inversion_numeric",
+    "tst_layerservice",
     "tst_layoutpersistence",
     "tst_m1_cluster_model",
     "tst_originalpackage",
@@ -531,9 +528,11 @@
     "tst_dataops_incremental",
     "tst_dataops_ui_receipts",
     "tst_datapreview_documents",
+    "tst_decorations",
     "tst_dockmanager",
     "tst_dragtop_render",
     "tst_drawctl",
+    "tst_edittools",
     "tst_geologyux",
     "tst_h2_sessioncombo",
     "tst_h5_plan_workbench",
@@ -556,6 +555,7 @@
     "tst_m5_seismic3d_pi",
     "tst_mapbook",
     "tst_mapbook_delivery",
+    "tst_maptools",
     "tst_multiview_isolation",
     "tst_notifications",
     "tst_offlinebasemap",
@@ -580,6 +580,7 @@
     "tst_seismic_welltie",
     "tst_seismicattrui",
     "tst_seismicclusterpatches",
+    "tst_shapetools",
     "tst_shell_redesign_budget",
     "tst_singlefactor_constraintcrs",
     "tst_staleness",
@@ -610,7 +611,6 @@
   ],
   "ui_common": [
     "tst_curvescale",
-    "tst_decorations",
     "tst_r6_uiviews",
     "tst_shortcuthelp",
     "tst_uxtheme",
@@ -618,10 +618,6 @@
   ],
   "ui_data": [
     "tst_dataquery"
-  ],
-  "ui_edittools": [
-    "tst_maptools",
-    "tst_shapetools"
   ],
   "ui_mapping": [
     "tst_propmodelpanel",

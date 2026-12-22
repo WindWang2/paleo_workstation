@@ -762,11 +762,11 @@ QgsPrintLayout *buildHorizonMapLayout( QgisLayerService *layers, QgisProjectServ
   return layout;
 }
 
-QObject *buildHorizonMapLayoutObj( QgisLayerService *layers, QgisProjectService *projectSvc,
-                                   const QString &horizon, QString *error,
-                                   QStringList *warnings )
-{
-  return buildHorizonMapLayout( layers, projectSvc, horizon, error, warnings );
+paleo::Result<QObject*> buildHorizonMapLayoutObj( QgisLayerService *layers, QgisProjectService *projectSvc,
+                                                   const QString &horizon, QStringList *warnings )
+{ QString error; QObject *layout = buildHorizonMapLayout( layers, projectSvc, horizon, &error, warnings );
+  if ( layout ) return paleo::Result<QObject*>::ok( layout );
+  return paleo::Result<QObject*>::error( QStringLiteral( "layout_snapshot_failed" ), error.isEmpty() ? QObject::tr( "图件版面缺失" ) : error );
 }
 
 LayoutHandle::LayoutHandle(std::unique_ptr<QgsPrintLayout> layout) : m_layout(std::move(layout)) {}

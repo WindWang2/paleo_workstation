@@ -24,6 +24,7 @@
 #include <gdal_alg.h>
 #include <ogr_api.h>
 #include <ogr_srs_api.h>
+#include "../algorithms/singlefactor/types.h"
 
 // 层：QGIS 封装
 

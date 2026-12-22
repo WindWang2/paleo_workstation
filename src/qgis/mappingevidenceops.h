@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "../domain/result.h"
 
 #include <QByteArray>
 #include <QHash>
@@ -85,8 +86,7 @@ PALEO_DATA_GIS_EXPORT EvidenceFeatureSnapshot readEvidenceFeatureSnapshot(
     const QString &versionId,
     const QString &assetId,
     const QVariant &faciesRaw,
-    bool instantiateIfNeeded,
-    QString *errorOut);
+    bool instantiateIfNeeded);
 
 PALEO_DATA_GIS_EXPORT QVariantList filterWellsInsidePolygonWkb(
     const QByteArray &polygonWkb,
@@ -94,19 +94,17 @@ PALEO_DATA_GIS_EXPORT QVariantList filterWellsInsidePolygonWkb(
     int limit,
     bool *truncatedOut);
 
-PALEO_DATA_GIS_EXPORT QVariantMap replayFrozenComposePolygon(
+PALEO_DATA_GIS_EXPORT paleo::Result<QVariantMap> replayFrozenComposePolygon(
     const QByteArray &polygonWkb,
     int faciesCode,
     const QList<ReplayInputSpec> &inputs,
-    const QVariantMap &composedExtra,
-    QString *errorOut);
+    const QVariantMap &composedExtra);
 
-PALEO_DATA_GIS_EXPORT QVariantMap replayFrozenComposePoint(
+PALEO_DATA_GIS_EXPORT paleo::Result<QVariantMap> replayFrozenComposePoint(
     const QPointF &point,
     int faciesCode,
     const QList<ReplayInputSpec> &inputs,
-    const QVariantMap &composedExtra,
-    QString *errorOut);
+    const QVariantMap &composedExtra);
 
 PALEO_DATA_GIS_EXPORT bool isLayerReadOnlyAlias(QgisLayerService *layers,
                                                 const QString &layerId);
@@ -122,25 +120,22 @@ PALEO_DATA_GIS_EXPORT QVariantMap queryEvidenceSpatialCandidates(
     QObject **createdAdapterOut,
     QObject *adapterOwner);
 
-PALEO_DATA_GIS_EXPORT QVariantMap queryUnsavedEvidenceSpatialCandidates(
+PALEO_DATA_GIS_EXPORT paleo::Result<QVariantMap> queryUnsavedEvidenceSpatialCandidates(
     QgisLayerService *layers,
     const QString &sourceLayer,
     const QVariantMap &spatialTarget,
-    const QString &pinnedUid,
-    QString *errorOut);
+    const QString &pinnedUid);
 
-PALEO_DATA_GIS_EXPORT bool inspectEditableEvidenceLayer(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult inspectEditableEvidenceLayer(
     QgisLayerService *layers,
     const QString &layerId,
-    bool *readOnlyOut,
-    QString *errorOut);
+    bool *readOnlyOut);
 
-PALEO_DATA_GIS_EXPORT bool applyEvidenceRevisions(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult applyEvidenceRevisions(
     QgisLayerService *layers,
     const QString &layerId,
     const QVector<QPair<qint64, QPair<QVariantList, QVariantMap>>> &revisions,
-    const QString &commandLabel,
-    QString *errorOut);
+    const QString &commandLabel);
 
 PALEO_DATA_GIS_EXPORT bool writeSingleEvidenceRevision(
     QgisLayerService *layers,
@@ -149,7 +144,7 @@ PALEO_DATA_GIS_EXPORT bool writeSingleEvidenceRevision(
     const QVariantList &records,
     const QVariantMap &interpretation);
 
-PALEO_DATA_GIS_EXPORT bool syncSpatialInterpretationFeature(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult syncSpatialInterpretationFeature(
     QgisLayerService *layers,
     const QString &layerId,
     qint64 fid,
@@ -159,8 +154,7 @@ PALEO_DATA_GIS_EXPORT bool syncSpatialInterpretationFeature(
     QVariantMap *beforeOut,
     QVariantList *parentUidsOut,
     QVariantList *observerChangesOut,
-    bool *hasObserverOut,
-    QString *errorOut);
+    bool *hasObserverOut);
 
 PALEO_DATA_GIS_EXPORT void readEditingVersionLayerState(
     QgisLayerService *layers,

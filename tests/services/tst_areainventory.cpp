@@ -177,7 +177,7 @@ private slots:
   {
     const QString dataRoot = qEnvironmentVariable("PALEO_REAL_HORIZON_VALIDATION_DIR");
     if (dataRoot.isEmpty())
-      QSKIP("Set PALEO_REAL_HORIZON_VALIDATION_DIR to run read-only D: validation");
+      QSKIP("[data] Set PALEO_REAL_HORIZON_VALIDATION_DIR to run read-only D: validation");
 
     const QString l1Dir = dataRoot + QStringLiteral("/New_horizom");
     const QString l2Dir = dataRoot + QStringLiteral("/horizon_charisma");

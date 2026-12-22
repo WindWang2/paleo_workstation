@@ -133,14 +133,14 @@ bool MapVersionController::captureVersion(const QString &horizon, const QVariant
       {
         if ( d.horizon == horizon && d.type.compare( QStringLiteral( "vector" ), Qt::CaseInsensitive ) == 0 )
         {
-          QString instErr;
-          const auto info = paleo::qgis::inspectVectorLayer( m_layers, d.layerId, true, &instErr );
+          const auto inspected = paleo::qgis::inspectVectorLayer( m_layers, d.layerId, true );
+          const auto info = inspected.valueOr( paleo::qgis::VectorLayerSummary{} );
           if ( !info.layer )
           {
             droppedLayers << d.layerId;
             qWarning( "MapVersionController: declared layer '%s' failed to instantiate,"
                       " the version snapshot will not contain it: %s",
-                      qPrintable( d.layerId ), qPrintable( instErr ) );
+                      qPrintable( d.layerId ), qPrintable( inspected.message() ) );
           }
           horizonVectorLayers.append( { d.layerId, info.layer } );
         }
@@ -370,7 +370,10 @@ bool MapVersionController::commitCapturedEdits(QString *error) {
     }
     bool layerCommitted = true;
     if (m_editSvc) {
-      if (!paleo::qgis::commitVectorLayerViaEditService(m_editSvc, info.layer, error)) layerCommitted = false;
+      if (const auto r = paleo::qgis::commitVectorLayerViaEditService(m_editSvc, info.layer); !r) {
+        setError(error, r.message());
+        layerCommitted = false;
+      }
     } else if (m_projectStore) {
       const auto res = m_projectStore->enqueueWrite([vl = info.layer]() -> PaleoProjectStore::WriteResult {
         QString nativeId;
@@ -424,7 +427,7 @@ void MapVersionController::releaseSnapshotTokens(const QString &horizon) {
   if (!m_projectStore || !m_layers) return;
   for (const auto &decl : m_layers->declared()) {
     if (decl.horizon != horizon || decl.type != "vector") continue;
-    const auto info = paleo::qgis::inspectVectorLayer(m_layers, decl.layerId);
+    const auto info = paleo::qgis::inspectVectorLayer(m_layers, decl.layerId).valueOr({});
     if (info.layer && info.editable) continue;
     m_projectStore->releaseLayerBusy(decl.layerId, QStringLiteral("edit"));
     if (info.layer) m_projectStore->releaseLayerBusy(info.nativeId, QStringLiteral("edit"));
@@ -443,7 +446,7 @@ void MapVersionController::setSaveFaultForTest(SaveFault fault) {
 }
 bool MapVersionController::tryReuseImmutable(const QString &layerId, LayerDeclaration *declaration) {
   if (!m_layers || !m_store || !declaration) return false;
-  const auto info = paleo::qgis::inspectVectorLayer(m_layers, layerId);
+  const auto info = paleo::qgis::inspectVectorLayer(m_layers, layerId).valueOr({});
   if (!info.layer || info.editable) return false;
   const QString source = QFileInfo(info.source.section(QLatin1Char('|'), 0, 0)).canonicalFilePath();
   const auto reuse = m_reuseBySource.constFind(source);
@@ -472,7 +475,7 @@ void MapVersionController::rememberImmutableAssets(const MapVersion &version,
   }
   for (const auto &decl : declared) {
     if (decl.horizon != version.horizon || !saved.contains(decl.layerId)) continue;
-    const auto info = paleo::qgis::inspectVectorLayer(m_layers, decl.layerId);
+    const auto info = paleo::qgis::inspectVectorLayer(m_layers, decl.layerId).valueOr({});
     if (!info.layer || info.editable) continue;
     const QString source = QFileInfo(info.source.section(QLatin1Char('|'), 0, 0)).canonicalFilePath();
     const auto snapshot = saved.value(decl.layerId);
@@ -520,8 +523,9 @@ MapVersion MapVersionController::saveVersion( const QString &horizon, const QVar
     if (!m_layers) continue;
     if (tryReuseImmutable(decl.layerId, &decl)) continue;
     const QString path = vectorStaging.filePath(QString::number(&decl - snapshotDeclarations.data()) + ".gpkg");
-    if (!paleo::qgis::inspectVectorLayer(m_layers, decl.layerId).layer) continue;
-    if (!paleo::qgis::snapshotVectorLayerById(m_layers, decl.layerId, path, error)) {
+    if (!paleo::qgis::inspectVectorLayer(m_layers, decl.layerId).valueOr({}).layer) continue;
+    if (const auto r = paleo::qgis::snapshotVectorLayerById(m_layers, decl.layerId, path); !r) {
+      setError(error, r.message());
       clearAllTokens();
       noteOutcome(SaveOutcome::Kind::Rejected, 0, horizon, error ? *error : QString(), QStringLiteral("export"));
       return {};

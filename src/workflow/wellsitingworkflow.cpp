@@ -527,15 +527,14 @@ void WellSitingWorkflow::writeHolesLayer( const paleo::wellsiting::CoverageRepor
                                              tr( "井网覆盖空洞层声明失败" ), declareError );
     return;
   }
-  QString instantiateError;
-  if ( !paleo::qgis::refreshAndStyleWellSitingLayer(
-           d->layers, layerId, paleo::qgis::WellSitingLayerStyle::Holes, &instantiateError ) )
+  if ( const auto r = paleo::qgis::refreshAndStyleWellSitingLayer(
+           d->layers, layerId, paleo::qgis::WellSitingLayerStyle::Holes ); !r )
   {
-    qWarning() << "WellSitingWorkflow: holes layer instantiate failed:" << instantiateError;
+    qWarning() << "WellSitingWorkflow: holes layer instantiate failed:" << r.message();
     paleo::workflow_detail::raiseToErrorHub( ErrorHub::Level::Error,
                                              QStringLiteral( "wellsiting" ),
                                              tr( "井网覆盖空洞层已声明，但实例化失败" ),
-                                             instantiateError );
+                                             r.message() );
   }
 }
 
@@ -953,15 +952,14 @@ void WellSitingWorkflow::refreshPlannedLayer()
                                              tr( "计划井层声明失败" ), declareError );
     return;
   }
-  QString instantiateError;
-  if ( !paleo::qgis::refreshAndStyleWellSitingLayer(
-           d->layers, layerId, paleo::qgis::WellSitingLayerStyle::PlannedWells, &instantiateError ) )
+  if ( const auto r = paleo::qgis::refreshAndStyleWellSitingLayer(
+           d->layers, layerId, paleo::qgis::WellSitingLayerStyle::PlannedWells ); !r )
   {
-    qWarning() << "WellSitingWorkflow: planned wells layer instantiate failed:" << instantiateError;
+    qWarning() << "WellSitingWorkflow: planned wells layer instantiate failed:" << r.message();
     paleo::workflow_detail::raiseToErrorHub( ErrorHub::Level::Error,
                                              QStringLiteral( "wellsiting" ),
                                              tr( "计划井层已声明，但实例化失败" ),
-                                             instantiateError );
+                                             r.message() );
   }
 }
 

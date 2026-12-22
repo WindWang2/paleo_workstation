@@ -28,7 +28,9 @@ QObject *buildHorizonMapLayout( QgisLayerService *layers, QgisProjectService *pr
                                 const QString &horizon, QString *error,
                                 QStringList *warnings )
 {
-  return PaleoLayoutExport::buildHorizonMapLayoutObj( layers, projectSvc, horizon, error, warnings );
+  const auto r = PaleoLayoutExport::buildHorizonMapLayoutObj( layers, projectSvc, horizon, warnings );
+  if ( !r ) { setError( error, r.message() ); return nullptr; }
+  return r.value();
 }
 
 QString exportHorizonMapPdf( QgisLayerService *layers, QgisProjectService *projectSvc,
@@ -455,8 +457,8 @@ PaleoTask *startMapLayoutExport(QObject *layout, PaleoTaskService *tasks,
     return nullptr;
   }
   PaleoLayoutExport::LayoutSnapshot snapshot;
-  if (!PaleoLayoutExport::captureLayoutObj(layout, snapshot, error))
-    return nullptr;
+  const auto capR = PaleoLayoutExport::captureLayoutObj(layout, snapshot);
+  if (!capR) { setError(error, capR.message()); return nullptr; }
   return startMapProductExport(
       [snapshot](const QString &path, QString *error) {
         QStringList warnings;

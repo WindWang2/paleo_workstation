@@ -65,12 +65,17 @@ void addOpenWithViewSubmenu(QMenu *menu,
     act->setObjectName(QStringLiteral("openWithView.") + desc.viewTypeId);
     const QString viewTypeId = desc.viewTypeId;
     QObject::connect(act, &QAction::triggered, panel, [panel, assetId, viewTypeId] {
-      emit panel->openAssetWithViewRequested(assetId, viewTypeId);
+      panel->notifyOpenAssetWithViewRequested(assetId, viewTypeId);
     });
   }
   menu->addSeparator();
 }
 } // namespace
+
+void DataListPanel::notifyOpenAssetWithViewRequested(const QString &assetId, const QString &viewTypeId)
+{
+  emit openAssetWithViewRequested(assetId, viewTypeId);
+}
 
 void DataListPanel::setViewRegistry(paleo::workspace::ViewRegistry *registry)
 {

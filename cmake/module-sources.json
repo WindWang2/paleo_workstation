@@ -1838,8 +1838,14 @@
         "src/ui/workspace/builtinviewfactories.h",
         "src/ui/workspace/compositeviewtab.cpp",
         "src/ui/workspace/compositeviewtab.h",
+        "src/ui/workspace/datatableview.cpp",
+        "src/ui/workspace/datatableview.h",
         "src/ui/workspace/dragsplitoverlay.cpp",
         "src/ui/workspace/dragsplitoverlay.h",
+        "src/ui/workspace/imagerefview.cpp",
+        "src/ui/workspace/imagerefview.h",
+        "src/ui/workspace/map2dview.cpp",
+        "src/ui/workspace/map2dview.h",
         "src/ui/workspace/viewinstancebudget.cpp",
         "src/ui/workspace/viewinstancebudget.h",
         "src/ui/workspace/viewinteractionbanner.cpp",
@@ -2245,7 +2251,11 @@
         "src/ui/datapreview/projectstatisticspage.cpp",
         "src/ui/datapreview/projectstatisticspage.h",
         "src/ui/datapreview/timeslicereadcontrols.cpp",
-        "src/ui/datapreview/wellboresourcebutton.cpp"
+        "src/ui/datapreview/wellboresourcebutton.cpp",
+        "src/ui/workspace/officedocumentview.cpp",
+        "src/ui/workspace/officedocumentview.h",
+        "src/ui/workspace/workspaceviewloaders.cpp",
+        "src/ui/workspace/workspaceviewloaders.h"
       ],
       "links": [
         "paleo_domain",
@@ -2254,6 +2264,7 @@
         "paleo_qgis_map",
         "paleo_services_preview",
         "paleo_services_seismic",
+        "paleo_services_well",
         "paleo_store",
         "paleo_ui_common",
         "paleo_ui_deps",
@@ -2262,6 +2273,7 @@
         "paleo_ui_seismic",
         "paleo_ui_theme",
         "paleo_ui_wellcomposite",
+        "paleo_workflow_project",
         "paleo_workflow_seismic",
         "paleo_workflow_session"
       ]
@@ -2446,18 +2458,6 @@
         "src/ui/ribbontitlefit.cpp",
         "src/ui/symbols/symbolpickerpanel.cpp",
         "src/ui/taskpanel.cpp",
-        "src/ui/workspace/datatableview.cpp",
-        "src/ui/workspace/datatableview.h",
-        "src/ui/workspace/imagerefview.cpp",
-        "src/ui/workspace/imagerefview.h",
-        "src/ui/workspace/map2dview.cpp",
-        "src/ui/workspace/map2dview.h",
-        "src/ui/workspace/officedocumentview.cpp",
-        "src/ui/workspace/officedocumentview.h",
-        "src/ui/workspace/stratigraphycorrview.cpp",
-        "src/ui/workspace/stratigraphycorrview.h",
-        "src/ui/workspace/workspaceviewloaders.cpp",
-        "src/ui/workspace/workspaceviewloaders.h",
         "src/ui/workspacefocus.cpp"
       ],
       "links": [
@@ -2546,11 +2546,14 @@
         "src/ui/sequenceframeworkpanel.h",
         "src/ui/subintervalselectorbar.cpp",
         "src/ui/subintervalselectorbar.h",
-        "src/ui/subintervalselectorbar_wrap.cpp"
+        "src/ui/subintervalselectorbar_wrap.cpp",
+        "src/ui/workspace/stratigraphycorrview.cpp",
+        "src/ui/workspace/stratigraphycorrview.h"
       ],
       "links": [
         "Qt6::Widgets",
         "paleo_domain",
+        "paleo_linkage",
         "paleo_services_preview",
         "paleo_store",
         "paleo_ui_deps",

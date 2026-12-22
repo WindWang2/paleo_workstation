@@ -229,9 +229,14 @@ struct Batch
             .arg( request.projectName.isEmpty() ? QStringLiteral( "project" )
                                                 : request.projectName,
                   horizon );
-    QString applyError;
-    const auto status = PaleoHorizonLayoutBatch::applyHorizon(
-        layoutState.get(), guarded.value( horizon ).get(), titleText, &applyError );
+    const auto applied = PaleoHorizonLayoutBatch::applyHorizon(
+        layoutState.get(), guarded.value( horizon ).get(), titleText );
+    if ( !applied )
+    {
+      fail( horizon, applied.message() );
+      return;
+    }
+    const auto status = applied.value();
     if ( status == PaleoHorizonLayoutBatch::ApplyStatus::LayoutGone )
     {
       fail( horizon, QObject::tr( "版面或工程已关闭" ) );
@@ -245,11 +250,6 @@ struct Batch
     if ( status == PaleoHorizonLayoutBatch::ApplyStatus::NoMapItems )
     {
       fail( horizon, QObject::tr( "版面中没有地图项" ) );
-      return;
-    }
-    if ( status == PaleoHorizonLayoutBatch::ApplyStatus::Error )
-    {
-      fail( horizon, applyError );
       return;
     }
     // ---- 导出到临时文件（文件名即最终受管文件名）--------------------------

@@ -23,7 +23,10 @@ bool MappingPolygonizeService::computePolygonize(
       job.error = tr("聚类栅格在转面期间已改变，请重新生成");
       return false;
     }
-    if (!paleo::qgis::ensureClusterPatchIdentity(job.outputPath, &job.error)) return false;
+    if (const auto r = paleo::qgis::ensureClusterPatchIdentity(job.outputPath); !r) {
+      job.error = r.message();
+      return false;
+    }
     job.fingerprint = DerivedFileFingerprint::read(job.outputPath, cancelled, &job.error);
     return !job.fingerprint.sha256.isEmpty();
   }
@@ -35,10 +38,12 @@ bool MappingPolygonizeService::computePolygonize(
   // 噪声图斑（用户要求——「一定要做平滑和聚合，不然太细了」）。MIN_FRACTION
   // 按有效区占比吸收小斑块进最大邻斑——大栅格上固定像元数兜不住的碎斑
   // 都能并掉（2026-10-11 用户反馈相面小斑块太多）。
-  if (!paleo::qgis::runFaciesPolygonize(job.rasterUri, job.crsWkt, job.outputPath,
-                                        job.valueRanges, job.facies, processing,
-                                        cancelled, progress, &job.provenance, &job.error))
+  if (const auto r = paleo::qgis::runFaciesPolygonize(job.rasterUri, job.crsWkt, job.outputPath,
+                                                      job.valueRanges, job.facies, processing,
+                                                      cancelled, progress, &job.provenance); !r) {
+    job.error = r.message();
     return false;
+  }
   job.fingerprint =
       DerivedFileFingerprint::read(job.outputPath, cancelled, &job.error);
   if (job.fingerprint.sha256.isEmpty())

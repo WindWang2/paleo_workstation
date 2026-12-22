@@ -174,9 +174,9 @@ void RegistrationWorkflow::applyProvisionalRegistration(
     fail(derr);
     return;
   }
-  if (!paleo::qgis::applyProvisionalVectorStyle(m_layerSvc, decl.layerId, &derr))
+  if (const auto r = paleo::qgis::applyProvisionalVectorStyle(m_layerSvc, decl.layerId); !r)
   {
-    fail(derr.isEmpty() ? tr("图层实例化失败") : derr);
+    fail(r.message().isEmpty() ? tr("图层实例化失败") : r.message());
     return;
   }
 

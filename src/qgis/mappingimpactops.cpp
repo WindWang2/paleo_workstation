@@ -183,51 +183,50 @@ bool locateImpactFeaturesAtCenters(
   return true;
 }
 
-bool compareVersionRasterLayers(
+paleo::VoidResult compareVersionRasterLayers(
     const std::shared_ptr<QObject> &beforeHold,
     const std::shared_ptr<QObject> &afterHold,
     qint64 maxCells,
     const std::function<bool()> &cancel,
     const std::function<void(double, const QString &)> &progress,
-    QVariantMap *statsOut,
-    QString *errorKeyOut) {
+    QVariantMap *statsOut) {
+  const auto failKey = [](const QString &key) {
+    return paleo::VoidResult::error(
+        QStringLiteral("mapping_operation_failed"), QString(),
+        QVariantMap{{QStringLiteral("operation"), QStringLiteral("compareVersionRasterLayers")},
+                    {QStringLiteral("errorKey"), key}});
+  };
   const auto bHold = asMapLayer(beforeHold);
   const auto aHold = asMapLayer(afterHold);
   auto *before = qobject_cast<QgsRasterLayer *>(bHold.get());
   auto *after = qobject_cast<QgsRasterLayer *>(aHold.get());
   if (!before || !after) {
-    if (errorKeyOut) *errorKeyOut = QStringLiteral("need_raster");
-    return false;
+    return failKey(QStringLiteral("need_raster"));
   }
   if (before->crs() != after->crs()) {
-    if (errorKeyOut) *errorKeyOut = QStringLiteral("crs_mismatch");
-    return false;
+    return failKey(QStringLiteral("crs_mismatch"));
   }
   if (before->width() != after->width() || before->height() != after->height() ||
       before->extent() != after->extent()) {
-    if (errorKeyOut) *errorKeyOut = QStringLiteral("grid_mismatch");
-    return false;
+    return failKey(QStringLiteral("grid_mismatch"));
   }
   const int cols = before->width(), rows = before->height();
   if (qint64(cols) * rows > maxCells) {
-    if (errorKeyOut) *errorKeyOut = QStringLiteral("grid_too_large");
-    return false;
+    return failKey(QStringLiteral("grid_too_large"));
   }
   std::unique_ptr<QgsRasterBlock> beforeBlock(
       before->dataProvider()->block(1, before->extent(), cols, rows));
   std::unique_ptr<QgsRasterBlock> afterBlock(
       after->dataProvider()->block(1, after->extent(), cols, rows));
   if (!beforeBlock || !beforeBlock->isValid() || !afterBlock || !afterBlock->isValid()) {
-    if (errorKeyOut) *errorKeyOut = QStringLiteral("read_failed");
-    return false;
+    return failKey(QStringLiteral("read_failed"));
   }
   qint64 changed = 0, unchanged = 0, total = 0;
   QHash<QString, qint64> matrix;
   const qint64 blockCells = qint64(beforeBlock->width()) * beforeBlock->height();
   for (qint64 i = 0; i < blockCells; ++i) {
     if (cancel && ((i & 0xFFFF) == 0) && cancel()) {
-      if (errorKeyOut) *errorKeyOut = QStringLiteral("cancelled");
-      return false;
+      return failKey(QStringLiteral("cancelled"));
     }
     if ((i & 0x3FFFF) == 0 && progress) {
       progress(blockCells > 0 ? 100.0 * i / blockCells : 0.0, QStringLiteral("scan"));
@@ -256,7 +255,7 @@ bool compareVersionRasterLayers(
     statsOut->insert(QStringLiteral("total_cells"), QVariant::fromValue(total));
     statsOut->insert(QStringLiteral("code_matrix"), codeMatrix);
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 int vectorLayerFeatureCountObj(const std::shared_ptr<QObject> &hold) {

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "../domain/result.h"
 
 #include <QList>
 #include <QPair>
@@ -49,12 +50,10 @@ struct ConstraintVectorProbeResult {
 PALEO_DATA_GIS_EXPORT ConstraintVectorProbeResult probeConstraintVectorFile(
     const QString &path,
     const QString &localGridCrsWkt);
-PALEO_DATA_GIS_EXPORT bool copyConstraintVectorToGpkg(const QString &sourcePath,
-                                                      const QString &destPath,
-                                                      QString *error);
-PALEO_DATA_GIS_EXPORT bool snapshotConstraintVectorFile(const QString &sourcePath,
-                                                        const QString &destPath,
-                                                        QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult copyConstraintVectorToGpkg(const QString &sourcePath,
+                                                                    const QString &destPath);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult snapshotConstraintVectorFile(const QString &sourcePath,
+                                                                      const QString &destPath);
 
 struct RawConstraintVectorFeature {
   QVector<QPair<QString, QVariant>> attributes;
@@ -85,14 +84,13 @@ struct RawWellPointFeature {
   QVariantMap attributes;
 };
 
-PALEO_DATA_GIS_EXPORT bool readWellPointLayer(QgisLayerService *layers,
-                                              const QString &pointsId,
-                                              QString *crsWktOut,
-                                              QString *crsAuthIdOut,
-                                              QString *sourceOut,
-                                              QVector<RawWellPointFeature> *rowsOut,
-                                              bool *notPointOut,
-                                              QString *error);
+PALEO_DATA_GIS_EXPORT paleo::VoidResult readWellPointLayer(QgisLayerService *layers,
+                                                           const QString &pointsId,
+                                                           QString *crsWktOut,
+                                                           QString *crsAuthIdOut,
+                                                           QString *sourceOut,
+                                                           QVector<RawWellPointFeature> *rowsOut,
+                                                           bool *notPointOut);
 
 PALEO_DATA_GIS_EXPORT QString crsAuthIdFromWkt(const QString &wkt);
 
@@ -104,11 +102,10 @@ struct WellFactorSampleRow {
   double y = 0.0;
 };
 
-PALEO_DATA_GIS_EXPORT bool writeWellFactorSamplesGpkg(
+PALEO_DATA_GIS_EXPORT paleo::VoidResult writeWellFactorSamplesGpkg(
     const QString &path,
     const QString &crsWkt,
-    const QVector<WellFactorSampleRow> &rows,
-    QString *error);
+    const QVector<WellFactorSampleRow> &rows);
 
 PALEO_DATA_GIS_EXPORT bool isVectorLayerModified(const QObject *layerObj);
 

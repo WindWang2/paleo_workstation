@@ -35,7 +35,7 @@ struct ImageRefViewHooks {
 
 // 多实例图像参考视图（实现 IPaleoView，替代 kImageGeoref 占位视图）。
 // 复用 FittedImageView（ZoomAndPan），零 QGIS 依赖，支持适应窗口/1:1/缩放与视图状态持久化。
-class PALEO_SHELL_EXPORT ImageRefView final
+class PALEO_DOMAIN_UI_WELLS_EXPORT ImageRefView final
     : public QWidget,
       public paleo::workspace::IPaleoView {
   Q_OBJECT
@@ -85,5 +85,5 @@ private:
   paleo::workspace::ViewStatusReadout m_statusReadout;
 };
 
-PALEO_SHELL_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>
+PALEO_DOMAIN_UI_WELLS_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>
 createImageRefViewFactory(ImageRefViewHooks hooks = {});

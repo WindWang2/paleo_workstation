@@ -399,6 +399,7 @@
         "src/domain/faciestaxonomy.cpp",
         "src/domain/faultset.cpp",
         "src/domain/frameworkdiagnostics.cpp",
+        "src/domain/horizonhierarchy.cpp",
         "src/domain/interpretationevidence.cpp",
         "src/domain/litholexicon.cpp",
         "src/domain/lithologystyle.cpp",

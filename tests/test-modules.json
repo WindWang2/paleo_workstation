@@ -209,6 +209,7 @@
     "tst_faciesconsistency",
     "tst_faultset",
     "tst_fspath",
+    "tst_horizonhierarchy",
     "tst_interpretationevidence",
     "tst_m5_seismic3d_native",
     "tst_m5_seismic3d_render",

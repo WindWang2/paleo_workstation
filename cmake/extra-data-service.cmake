@@ -71,7 +71,9 @@ add_paleo_test(tst_stratigraphy_model LIBS paleo_workflow_stratigraphy paleo_ser
 
 # 地震层段体系（docs/STRATIGRAPHIC_SUBINTERVALS.md）：选择/分类值类型 + Data Service 适配
 target_sources(paleo_domain_obj PRIVATE src/domain/stratigraphicunit.cpp)
+target_sources(paleo_domain_obj PRIVATE src/domain/horizonhierarchy.cpp)
 add_paleo_test(tst_stratigraphic_intervals LIBS paleo_services paleo_linkage)
+add_paleo_test(tst_horizonhierarchy LIBS paleo_domain Qt6::Core SOURCES tests/domain/tst_horizonhierarchy.cpp MODULE domain)
 
 # 层段砂地比 / 井相 / 地震相成果与编图证据（docs/STRATIGRAPHIC_SUBINTERVALS.md §井相地震相）
 target_sources(paleo_domain_obj PRIVATE src/domain/subintervalfacies.cpp)

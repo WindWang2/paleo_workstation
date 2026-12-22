@@ -2,6 +2,7 @@
 #pragma once
 
 #include "workerexceptionsink.h"
+#include "../domain/paleoexport.h"
 
 #include <QThreadPool>
 
@@ -14,6 +15,25 @@
 #include <type_traits>
 
 namespace paleo::tasks {
+
+// 当前 worker 所属池查询（导出符号：TLS 槽仅在 paleo_runtime.dll 的
+// paleotaskservice.cpp 存一份。MSVC 下 inline 函数的局部 static thread_local
+// 按二进制模块各生成一份，跨 DLL 时调用方会读不到 TaskRunner 写入的池）。
+PALEO_RUNTIME_EXPORT QThreadPool *currentWorkerPool();
+
+// RAII 标记/恢复当前 worker 所属池（构造/析构在 paleotaskservice.cpp 导出，
+// 与 currentWorkerPool() 共享同一 TLS 变量；作用域嵌套时恢复旧值）。
+class PALEO_RUNTIME_EXPORT CurrentWorkerPoolScope
+{
+public:
+  explicit CurrentWorkerPoolScope(QThreadPool *pool);
+  ~CurrentWorkerPoolScope();
+  CurrentWorkerPoolScope(const CurrentWorkerPoolScope &) = delete;
+  CurrentWorkerPoolScope &operator=(const CurrentWorkerPoolScope &) = delete;
+
+private:
+  QThreadPool *m_previous = nullptr;
+};
 
 // #976：任务内并行只能向同一个 PaleoTaskService 池「借」当前空位，不再裸开
 // std::thread。tryStart 失败就在调用线程本地执行——绝不 pool->start 后同步等
@@ -75,7 +95,10 @@ void parallelFor(QThreadPool *pool, Index count, int maxWorkers, RangeFn &&fn)
     }
   };
   const auto runSpawned = [&] {
-    runParts();
+    {
+      CurrentWorkerPoolScope laneScope(pool);
+      runParts();
+    }
     {
       std::lock_guard<std::mutex> lock(sync.mutex);
       ++sync.finished;
@@ -114,42 +137,5 @@ void parallelFor(QThreadPool *pool, Index count, int maxWorkers, RangeFn &&fn)
   }
   errors.rethrowIfAny();
 }
-
-namespace detail {
-inline QThreadPool *&currentWorkerPoolSlot()
-{
-  static thread_local QThreadPool *pool = nullptr;
-  return pool;
-}
-} // namespace detail
-
-// PaleoTaskService 在 worker 入口标记当前任务所属池，供 workflow 这类不持有
-// service 指针的三段式 compute 复用同一预算。只读查询本身不赋予并行权限：
-// 池外线程返回 nullptr，调用方必须接受 parallelFor 的调用线程本地退化。
-inline QThreadPool *currentWorkerPool()
-{
-  return detail::currentWorkerPoolSlot();
-}
-
-// RAII 标记/恢复当前 worker 所属池。作用域嵌套时恢复旧值；正常路径由
-// PaleoTaskService::TaskRunner 独占使用，业务代码不应手写。
-class CurrentWorkerPoolScope
-{
-public:
-  explicit CurrentWorkerPoolScope(QThreadPool *pool)
-      : m_previous(detail::currentWorkerPoolSlot())
-  {
-    detail::currentWorkerPoolSlot() = pool;
-  }
-  ~CurrentWorkerPoolScope()
-  {
-    detail::currentWorkerPoolSlot() = m_previous;
-  }
-  CurrentWorkerPoolScope(const CurrentWorkerPoolScope &) = delete;
-  CurrentWorkerPoolScope &operator=(const CurrentWorkerPoolScope &) = delete;
-
-private:
-  QThreadPool *m_previous = nullptr;
-};
 
 } // namespace paleo::tasks

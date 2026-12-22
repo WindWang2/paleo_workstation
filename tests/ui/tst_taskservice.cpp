@@ -593,6 +593,46 @@ private slots:
       QCOMPARE(cell.load(), 0b11); // 两个外层任务各覆盖每个元素恰好一次
   }
 
+  // #976：借来的 parallelFor lane 与外层任务同样携带所属池 TLS 上下文；嵌套并行
+  // 仍借用同一池且分区内每个元素恰好覆盖一次（跨二进制模块调用导出接口）。
+  void parallelForNestedLanesCarryPoolContext()
+  {
+    PaleoTaskService svc;
+    svc.setMaxWorkerThreads(4);
+    constexpr int kOuterCells = 6;
+    constexpr int kInnerCells = 3;
+    std::array<std::atomic<int>, kOuterCells> outerSeen{};
+    std::atomic<int> innerCovered{0};
+    std::atomic_bool allPoolThreads{true};
+    std::atomic_bool allPoolContext{true};
+
+    auto *task = svc.start(QStringLiteral("nested-pool-context"), [&](PaleoTask *) {
+      paleo::tasks::parallelFor(svc.workerPool(), kOuterCells, 2,
+                                [&](int, int first, int last) {
+        if (paleo::tasks::currentWorkerPool() != svc.workerPool())
+          allPoolContext.store(false);
+        for (int i = first; i < last; ++i)
+          outerSeen[static_cast<std::size_t>(i)].fetch_add(1);
+        paleo::tasks::parallelFor(paleo::tasks::currentWorkerPool(), kInnerCells, 2,
+                                  [&](int, int innerFirst, int innerLast) {
+          innerCovered.fetch_add(innerLast - innerFirst);
+          for (int j = innerFirst; j < innerLast; ++j)
+            (void)j;
+          if (!svc.workerPool()->contains(QThread::currentThread()))
+            allPoolThreads.store(false);
+        });
+      });
+      return QString();
+    });
+    QVERIFY(task);
+    // outer parts = min(6, 2) = 2 次外层 fn 调用，每次 inner 覆盖 3 个元素 → 共覆盖 6 个内层单元。
+    QTRY_COMPARE_WITH_TIMEOUT(innerCovered.load(), 2 * kInnerCells, 10000);
+    QVERIFY(allPoolContext.load());
+    QVERIFY(allPoolThreads.load());
+    for (const auto &n : outerSeen)
+      QCOMPARE(n.load(), 1);
+  }
+
   void parallelForLaneExceptionBecomesTaskFailure()
   {
     PaleoTaskService svc;

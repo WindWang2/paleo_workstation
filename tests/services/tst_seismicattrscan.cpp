@@ -858,6 +858,81 @@ private slots:
     QVERIFY(p[std::size_t(2 * 9 + 4)] > 0.99f);
   }
 
+  // #976：工程会话切换（beginNewSession）使在途切片/整体属性扫描回调被 stale 守卫拦截，
+  // 走明确的会话错误文案而非被静默丢弃、误报普通取消或以 Succeeded 成功发布到新会话。
+  // 不调 svc.resetForProject()，避免 superseded 顶替守卫先行静默 return。
+  void timeSliceStaleSessionRejected()
+  {
+    seismic::SeismicTaskService svc;
+    auto *tasks = new PaleoTaskService(nullptr, &svc);
+    svc.setTaskService(tasks);
+    const SeismicTaskService::SeismicAttrParams params{};
+    const QString outDir = tempDir_.filePath(QStringLiteral("ts_stale_session"));
+
+    TsOutcome out;
+    int callCount = 0;
+    PaleoTask *task = svc.startTimeSliceAttribute(
+        bigVol_, K::Envelope, params, 512, outDir,
+        [&out, &callCount](bool ok,
+                           const SeismicTaskService::SeismicAttrTimeSliceResult &r) {
+          ++callCount;
+          out.finished = true;
+          out.ok = ok;
+          out.result = r;
+        });
+    QVERIFY(task);
+    QVERIFY(task->belongsToSession(tasks));
+    tasks->beginNewSession();
+    QVERIFY(!task->belongsToSession(tasks));
+
+    QTRY_VERIFY_WITH_TIMEOUT(out.finished, 60000);
+    QCoreApplication::processEvents();
+    QCOMPARE(callCount, 1);
+    QVERIFY(!out.ok);
+    QVERIFY(!out.result.ok);
+    QCOMPARE(out.result.error, QStringLiteral("工程会话已切换，属性结果已丢弃"));
+
+    const TsOutcome nextOut = runTimeSlice(svc, sineVol_, K::Envelope, params, 64,
+                                           tempDir_.filePath(QStringLiteral("ts_after_session")));
+    QVERIFY(nextOut.finished && nextOut.ok);
+  }
+
+  void attributeVolumeStaleSessionRejected()
+  {
+    seismic::SeismicTaskService svc;
+    auto *tasks = new PaleoTaskService(nullptr, &svc);
+    svc.setTaskService(tasks);
+    const SeismicTaskService::SeismicAttrParams params{};
+    const QString outDir = tempDir_.filePath(QStringLiteral("vol_stale_session"));
+
+    VolOutcome out;
+    int callCount = 0;
+    PaleoTask *task = svc.startAttributeVolume(
+        bigVol_, K::Envelope, params, outDir,
+        [&out, &callCount](bool ok,
+                           const SeismicTaskService::SeismicAttrVolumeResult &r) {
+          ++callCount;
+          out.finished = true;
+          out.ok = ok;
+          out.result = r;
+        });
+    QVERIFY(task);
+    QVERIFY(task->belongsToSession(tasks));
+    tasks->beginNewSession();
+    QVERIFY(!task->belongsToSession(tasks));
+
+    QTRY_VERIFY_WITH_TIMEOUT(out.finished, 60000);
+    QCoreApplication::processEvents();
+    QCOMPARE(callCount, 1);
+    QVERIFY(!out.ok);
+    QVERIFY(!out.result.ok);
+    QCOMPARE(out.result.error, QStringLiteral("工程会话已切换，属性结果已丢弃"));
+
+    const VolOutcome nextOut = runVolume(svc, sineVol_, K::Envelope, params,
+                                         tempDir_.filePath(QStringLiteral("vol_after_session")));
+    QVERIFY(nextOut.finished && nextOut.ok);
+  }
+
   void cancelLeavesNoPartialArtifact()
   {
     seismic::SeismicTaskService svc;

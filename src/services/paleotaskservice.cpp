@@ -16,6 +16,27 @@
 
 namespace
 {
+thread_local QThreadPool *g_currentWorkerPool = nullptr;
+}
+
+QThreadPool *paleo::tasks::currentWorkerPool()
+{
+  return g_currentWorkerPool;
+}
+
+paleo::tasks::CurrentWorkerPoolScope::CurrentWorkerPoolScope(QThreadPool *pool)
+    : m_previous(g_currentWorkerPool)
+{
+  g_currentWorkerPool = pool;
+}
+
+paleo::tasks::CurrentWorkerPoolScope::~CurrentWorkerPoolScope()
+{
+  g_currentWorkerPool = m_previous;
+}
+
+namespace
+{
 // ETA window: only samples inside the trailing 10 s count toward the rate —
 // matches the D2 spec (「10s byte-linear ETA」).
 constexpr qint64 kEtaWindowMs = 10 * 1000;

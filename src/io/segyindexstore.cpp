@@ -1,4 +1,5 @@
 // 层：数据
+// io 角色：持久化
 #include "segyindexstore.h"
 #include "segyindexvalidate.h" // P2/#1026：三口共用的边界/布局审计
 

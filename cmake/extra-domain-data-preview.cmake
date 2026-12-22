@@ -486,3 +486,12 @@ add_paleo_test(tst_p1_import_integrity LIBS paleo_workflow ZLIB::ZLIB)
 # A｜异步预览与交会数据读取（#961/#974）：闭环测试（预算适配器随
 # seismictaskservice.cpp 编进 paleo_services，无单独源文件）。
 
+# #1027 批12 最终收口：segyreader 纯扫描/纯道读入 paleo_io_parse；磁盘索引缓存留 paleo_io（io 角色：持久化）。
+target_sources(paleo_io_parse_obj PRIVATE
+  src/io/segyreader.cpp
+  src/io/segyreader_traces.cpp
+  src/io/segyreader_internal.h
+)
+target_sources(paleo_io_obj PRIVATE
+  src/io/segyreadercache.cpp
+)

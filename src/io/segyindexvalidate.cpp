@@ -1,4 +1,5 @@
 // 层：数据
+// io 角色：持久化
 #include "segyindexvalidate.h"
 #include "segyindexstore.h"
 #include "segyformat.h"

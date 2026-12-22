@@ -855,13 +855,15 @@ add_paleo_test_batch(tst_io_parse_format_batch
     tst_io_ziparchive_unit
     tst_boundedread
     tst_timedeptool
+    tst_segydecode
   SOURCES
     tests/io/tst_import_geoaffine.cpp
     tests/io/tst_io_parse_coverage.cpp
     tests/io/tst_io_sfpkg_write.cpp
     tests/io/tst_io_ziparchive_unit.cpp
     tests/io/tst_boundedread.cpp
-    tests/io/tst_timedeptool.cpp)
+    tests/io/tst_timedeptool.cpp
+    tests/io/tst_segydecode.cpp)
 # #980 第二十二/二十四批：14 个 io 核心格式/容器/并发边界 QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 10 份
 # paleo_io 静态闭包。合并资格已审计：测试类名唯一；helper 均在 anonymous

@@ -3,6 +3,7 @@
 #include "segyreader.h"
 #include "segyindexstore.h" // StoredIndex/IndexStats 完整类型（segyreader.h 仅前向声明）
 #include "segyformat.h"
+#include "segydecode.h"
 #include "segyindexvalidate.h" // P2/#1026：restore() 与 store 两口共用的边界审计
 
 #include "../domain/arearules.h"
@@ -23,25 +24,6 @@
 
 namespace
 {
-// Convert IBM 370 single-precision (format 1) to IEEE 754 float — 保留自旧实现。
-float ibmToIeee(quint32 ibm)
-{
-  if ((ibm & 0x7fffffff) == 0)
-    return 0.0f;
-
-  const int sign = (ibm & 0x80000000) ? -1 : 1;
-  const int exponent = static_cast<int>((ibm >> 24) & 0x7f);
-  const quint32 mantissa = ibm & 0x00ffffff;
-
-  // Value = sign * (mantissa / 16777216.0) * 16^(exponent - 64)
-  //       = sign * mantissa * 2^(4 * (exponent - 64) - 24)
-  const double val = std::ldexp(static_cast<double>(mantissa), 4 * (exponent - 64) - 24);
-  if (val > static_cast<double>(std::numeric_limits<float>::max()))
-    return (sign > 0) ? std::numeric_limits<float>::infinity() : -std::numeric_limits<float>::infinity();
-
-  return static_cast<float>(sign * val);
-}
-
 // PW-070：字节序感知读字（le=true 为小端 SEG-Y）。
 qint32 rdI32(const uchar *p, bool le)
 {
@@ -69,41 +51,14 @@ SegyReader::TraceNsInfo traceNsOf(const uchar *h, bool le, int binNs)
   return SegyReader::classifyTraceNs(rdU16(h + 114, le), binNs);
 }
 
-bool isEndTextRecord(const QByteArray &record)
-{
-  const QByteArray marker = QByteArrayLiteral("((SEG: ENDTEXT))");
-  if (record.toUpper().contains(marker))
-    return true;
-  // SEG-Y textual headers may be encoded in EBCDIC. Decode only the bytes
-  // needed for the EndText marker; other bytes cannot accidentally match it.
-  QByteArray ascii;
-  ascii.reserve(record.size());
-  for (unsigned char ch : record)
-  {
-    if (ch >= 0xc1 && ch <= 0xc9) ascii.append('A' + ch - 0xc1);
-    else if (ch >= 0xd1 && ch <= 0xd9) ascii.append('J' + ch - 0xd1);
-    else if (ch >= 0xe2 && ch <= 0xe9) ascii.append('S' + ch - 0xe2);
-    else if (ch >= 0x81 && ch <= 0x89) ascii.append('A' + ch - 0x81);
-    else if (ch >= 0x91 && ch <= 0x99) ascii.append('J' + ch - 0x91);
-    else if (ch >= 0xa2 && ch <= 0xa9) ascii.append('S' + ch - 0xa2);
-    else if (ch == 0x4d) ascii.append('(');
-    else if (ch == 0x5d) ascii.append(')');
-    else if (ch == 0x7a) ascii.append(':');
-    else if (ch == 0x40) ascii.append(' ');
-    else ascii.append('?');
-  }
-  return ascii.contains(marker);
-}
-
 // 四角 slot：(inlMin,xlMin)=0 (inlMin,xlMax)=1 (inlMax,xlMax)=2 (inlMax,xlMin)=3。
 // 中点二分近似——对整齐测网（inline/xline 单调）即精确四角。
 // #83：inline/xline 是不可信道头里的任意 qint32——`n * 2` 与 `min + max`
 // 在 32 位下会有符号溢出（UB），一律提升到 64 位比较。
 int cornerSlot(qint32 inlineNo, qint32 xlineNo, const SegyGeometry &g)
 {
-  const bool iLo = qint64(inlineNo) * 2 <= qint64(g.inlineMin) + qint64(g.inlineMax);
-  const bool xLo = qint64(xlineNo) * 2 <= qint64(g.xlineMin) + qint64(g.xlineMax);
-  return iLo ? (xLo ? 0 : 1) : (xLo ? 3 : 2);
+  return paleo::segycodec::cornerSlotIndex(inlineNo, xlineNo,
+                                           g.inlineMin, g.inlineMax, g.xlineMin, g.xlineMax);
 }
 
 // ── 道头方言探针：open() 顺序扫描与 openCached() 并行扫描共用同一判据 ──
@@ -234,7 +189,7 @@ bool SegyReader::parseSegyHeaders(QFile &file, const QString &path, qint64 fileS
       const QByteArray record = file.read(3200);
       if (record.size() != 3200) break;
       offset += 3200;
-      if (isEndTextRecord(record))
+      if (paleo::segycodec::isEndTextHeaderRecord(record))
       {
         foundEnd = true;
         break;
@@ -779,47 +734,14 @@ bool SegyReader::decodeTrace(QFile &file, const IndexEntry &e, SegyTrace *out,
   const quint16 traceDt = rdU16(trHdr + 116, le);
   t.sampleIntervalUs = traceDt > 0 ? traceDt : m_sampleIntervalUs;
   t.startTimeMs = rdI16(trHdr + 108, m_littleEndian);
-  t.samples.resize(ns);
-  const uchar *p = reinterpret_cast<const uchar *>(raw.constData());
-  switch (m_formatCode)
-  {
-  case 5:
-    for (int i = 0; i < ns; ++i)
-    {
-      const quint32 bits = rdU32(p + i * 4, le);
-      float v;
-      std::memcpy(&v, &bits, sizeof(float));
-      t.samples[i] = v;
-    }
-    break;
-  case 2:
-    for (int i = 0; i < ns; ++i)
-      t.samples[i] = static_cast<float>(rdI32(p + i * 4, le));
-    break;
-  case 3:
-    for (int i = 0; i < ns; ++i)
-      t.samples[i] = static_cast<float>(rdI16(p + i * 2, le));
-    break;
-  case 8:
-    for (int i = 0; i < ns; ++i)
-      t.samples[i] = static_cast<float>(static_cast<qint8>(p[i]));
-    break;
-  default: // 1：IBM fp32
-    for (int i = 0; i < ns; ++i)
-      t.samples[i] = ibmToIeee(rdU32(p + i * 4, le));
-    break;
-  }
+  const auto decoded = paleo::segycodec::decodeSampleBytes(raw, ns, m_formatCode, le);
+  if (!decoded.hasValue())
+    return false;
+  t.samples = decoded.value().samples;
   *issue = SegySampleIssue{};
   issue->traceOffset = e.offset;
-  for (int i = 0; i < ns; ++i)
-  {
-    if (!std::isfinite(t.samples[i]))
-    {
-      t.samples[i] = std::numeric_limits<float>::quiet_NaN();
-      ++issue->sampleCount;
-      if (issue->sampleIndices.size() < 32) issue->sampleIndices.append(i);
-    }
-  }
+  issue->sampleCount = decoded.value().nonFiniteCount;
+  issue->sampleIndices = decoded.value().nonFiniteIndices;
   *out = t;
   return true;
 }
@@ -1733,12 +1655,14 @@ bool SegyReader::freezeCornersFromFile(QFile &file, bool fromCdpXY)
 // ---- PW-070/071/125：共用道 ns 判定 ----
 SegyReader::TraceNsInfo SegyReader::classifyTraceNs(quint16 rawTraceNs, int binNs)
 {
-  if (rawTraceNs == 0)
-    return {TraceNsClass::UseBinary, binNs};
-  // 显式损坏判据：最高位置位（老读者的「负 ns」）而文件级 ns 是常规值。
-  if (rawTraceNs >= 0x8000 && binNs < 0x8000)
-    return {TraceNsClass::Corrupt, binNs};
-  if (static_cast<int>(rawTraceNs) == binNs)
-    return {TraceNsClass::Normal, binNs};
-  return {TraceNsClass::Variable, static_cast<int>(rawTraceNs)};
+  const auto v = paleo::segycodec::classifyTraceNsValue(rawTraceNs, binNs);
+  TraceNsClass cls = TraceNsClass::Normal;
+  switch (v.kind)
+  {
+  case paleo::segycodec::TraceNsKind::UseBinary: cls = TraceNsClass::UseBinary; break;
+  case paleo::segycodec::TraceNsKind::Normal: cls = TraceNsClass::Normal; break;
+  case paleo::segycodec::TraceNsKind::Variable: cls = TraceNsClass::Variable; break;
+  case paleo::segycodec::TraceNsKind::Corrupt: cls = TraceNsClass::Corrupt; break;
+  }
+  return {cls, v.ns};
 }

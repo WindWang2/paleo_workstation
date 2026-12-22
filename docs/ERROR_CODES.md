@@ -271,3 +271,12 @@ context：各失败分支均携带 `operation`（公有函数名，如 `captureL
 `paleo::qgis::runFaciesPolygonize` 与 `runFaciesPolygonizeWithOwnedLayers` 的 compute/写出失败
 （`operation` 为函数名），其输入图层缺失前置用 `mapping_invalid_argument` 或已登记的
 `mapping_polygonize_invalid_argument`（按现场分支写定，不解析 message）。
+
+## SEG-Y 纯样点解码边界（#1027 批11；internal）
+
+`paleo::segycodec::decodeSampleBytes`（`src/io/segydecode.h`，`paleo_io_parse` 内纯解析函数）
+不接收 mutable `QString*` 出参，以 `paleo::Result<DecodedSampleBlock>` 值返回结果。
+
+| code | 语义 | 典型 context 键 | 引入 |
+|---|---|---|---|
+| `segy_decode_failed` | 输入样点字节缓冲长度不足以按格式码与样点数解码（`ns < 0` 或 `raw.size() < ns*sampleBytes`）。 | 无（参数直接判定） | #1027 批11 |

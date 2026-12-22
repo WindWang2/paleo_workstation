@@ -43,7 +43,7 @@
 
 1. **CMake 复配与属性/逻辑名对账**：显式 `cmake -S <w> -B <w>/.build/win-dev` rc=0（wall **42.7s**）；`pr6_verify_props.py` 核对 34 个迁移逻辑测试的 `LABELS`(集合)/`TIMEOUT`/`RUN_SERIAL` 与 `pr6-before.json` 100% 一致，且全量 `tst_` 逻辑名集合前后相等（通过）。
 2. **Python 静态源码闸 71/71 PASS**：`run_all_static_gates.py <w> pr6-static` rc=0（ci.yml Source gates 全量 + `error_api --strict` + `signal_ownership` + `giant_lib --strict` + `module_sources --check` + `test_modules --check` + `ui_target_sources` + `test_link_policy` + `l10n` + `file_budget --strict` + `transitive --strict` + `ci_gate_rules` 等共 71 项，`71/71` 通过）。
-3. **真 ctest 脚本闸 97/97 PASS**：`run_script_ctests_generic.py` 跑全部非 `tst_` 脚本闸（`ctest -N` 匹配 97/97，`ctest -j1 --output-on-failure --timeout 300`）→ **100 passed / 0 failed out of 97**（Total Test time **145.70s**），含 `test_manifest`、`test_modules`、`qskip_reasons`（含 `--strict` 0 可收缩）、`layering*`、`file_budget` 等。
+3. **真 ctest 脚本闸 97/97 PASS**：`run_script_ctests_generic.py` 跑全部非 `tst_` 脚本闸（`ctest -N` 匹配 97/97，`ctest -j1 --output-on-failure --timeout 300`）→ **97 passed / 0 failed out of 97**（Total Test time **145.70s**），含 `test_manifest`、`test_modules`、`qskip_reasons`（含 `--strict` 0 可收缩）、`layering*`、`file_budget` 等。
 4. **增量编译**：受影响物理测试目标（全部移动件所在批次/独立目标与恢复根路径 4 件的物理目标）`cmake --build .build/win-dev --parallel 8` 最终 rc=0，wall **51.69s**（日志 `artifacts/cleanup-20261215/pr6-build.log`）。
 5. **移动逻辑测试实跑（`ctest -j1 -LE perf`）**：31 个非 perf 迁移逻辑测试（`ctest -N` 核实匹配数 == 请求数）→ **31 passed / 0 failed**（rc=0，wall **263.32s**，100% tests passed, 0 tests failed out of 31）：
    - `080ef0b3` 10 个迁移件中非 perf 的 **7 个全部通过**（另 3 个 `perf` 标签测试 tst_inversion_perf、tst_petrophysperf、tst_welllogset_perf 按 CI `-LE perf` 口径不混入功能测试批）；

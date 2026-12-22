@@ -13,7 +13,9 @@ QString cacheKey( const UnitSelection &selection, const QString &unitFingerprint
 {
   if ( !selection.isValid() )
     return {};
-  const QString unit = QStringLiteral( "agg:" ) + selection.intervalId;
+  QString unit = QStringLiteral( "agg:" ) + selection.intervalId;
+  if ( selection.isSecondaryInterval() )
+    unit += QStringLiteral( "|sec:" ) + selection.secondaryTop + QChar( 0x1e ) + selection.secondaryBottom;
   const QByteArray text = QStringList{ selection.schemeId, selection.revision, unit, unitFingerprint, parameterSha256 }
                             .join( QChar( 0x1f ) )
                             .toUtf8();
@@ -24,7 +26,12 @@ QString layerToken( const UnitSelection &selection )
 {
   if ( !selection.isValid() )
     return {};
-  return QStringLiteral( "agg-" ) + selection.intervalId;
+  const QString base = QStringLiteral( "agg-" ) + selection.intervalId;
+  if ( !selection.isSecondaryInterval() )
+    return base;
+  const QByteArray secKey = ( selection.secondaryTop + QChar( 0x1f ) + selection.secondaryBottom ).toUtf8();
+  const QString hash8 = QString::fromLatin1( QCryptographicHash::hash( secKey, QCryptographicHash::Sha256 ).toHex().left( 8 ) );
+  return base + QStringLiteral( "-s2-" ) + hash8;
 }
 
 bool isRetiredLayerHorizon( const QString &horizon )
@@ -108,13 +115,18 @@ QVariantMap toMap( const UnitSelection &selection )
     m.insert( QStringLiteral( "topBoundary" ), selection.topBoundary );
   if ( !selection.bottomBoundary.isEmpty() )
     m.insert( QStringLiteral( "bottomBoundary" ), selection.bottomBoundary );
+  if ( selection.isSecondaryInterval() )
+  {
+    m.insert( QStringLiteral( "secondaryTop" ), selection.secondaryTop );
+    m.insert( QStringLiteral( "secondaryBottom" ), selection.secondaryBottom );
+  }
   return m;
 }
 
 UnitSelection fromMap( const QVariantMap &map )
 {
   UnitSelection s;
-  for ( const auto name : { "schemeId", "intervalId", "revision", "subIntervalId" } )
+  for ( const auto name : { "schemeId", "intervalId", "revision", "subIntervalId", "secondaryTop", "secondaryBottom" } )
   {
     const QLatin1String key( name );
     if ( map.contains( key ) && map.value( key ).metaType().id() != QMetaType::QString )
@@ -138,6 +150,8 @@ UnitSelection fromMap( const QVariantMap &map )
   s.displayName = map.value( QStringLiteral( "displayName" ) ).toString();
   s.topBoundary = map.value( QStringLiteral( "topBoundary" ) ).toString();
   s.bottomBoundary = map.value( QStringLiteral( "bottomBoundary" ) ).toString();
+  s.secondaryTop = map.value( QStringLiteral( "secondaryTop" ) ).toString();
+  s.secondaryBottom = map.value( QStringLiteral( "secondaryBottom" ) ).toString();
   if ( !s.isValid() )
     return {};
   return s;

@@ -2,6 +2,8 @@
 #include "subintervalselectorbar.h"
 
 #include "../linkage/selectioncontext.h"
+#include "../domain/horizonhierarchy.h"
+#include "../services/areainventory.h"
 #include "../services/stratigraphicsubintervals.h"
 #include "../services/subintervalfactors.h"
 #include "paleoicons.h"
@@ -227,6 +229,7 @@ SubIntervalSelectorBar::SubIntervalSelectorBar( SelectionContext *selection, QWi
   connect( m_parent, QOverload<int>::of( &QComboBox::currentIndexChanged ), this,
            &SubIntervalSelectorBar::onParentChanged );
   lay->addWidget( m_parent );
+  buildSecondaryCombo( row, lay );
 
   m_status = new QLabel( row );
   m_status->setObjectName( QStringLiteral( "subIntervalStatus" ) );
@@ -304,6 +307,10 @@ void SubIntervalSelectorBar::reloadFromProject( const QString &projectDir,
   if ( !projectDir.isEmpty()
        && paleo::strat::loadProjectSchemeFromDir( projectDir, {}, {}, loaded, nullptr, &err, &choices ) )
   {
+    QStringList primaries;
+    for ( const auto &b : loaded.boundaries )
+      primaries.append( QString::fromStdString( b.name ) );
+    m_secondaryByParent = paleo::inventory::secondaryHorizonsByParent( projectDir, primaries );
     m_fromDataService = true;
     applyLoadedScheme( loaded, true ); // 写入 SelectionContext（含 schemeId/revision）
     rebuildSchemeCombo( &choices );
@@ -313,9 +320,31 @@ void SubIntervalSelectorBar::reloadFromProject( const QString &projectDir,
                                      shortRevision( QString::fromStdString( loaded.revision.value ) ) ) );
     return;
   }
+  m_secondaryByParent.clear();
   if ( !err.isEmpty() )
     emit readinessMessage( err );
   reloadFromBoundaries( fallbackBoundaries );
+}
+
+void SubIntervalSelectorBar::setSecondaryHorizons( const QMap<QString, QStringList> &secondaryByParent )
+{
+  m_secondaryByParent = secondaryByParent;
+  rebuildSecondaryCombo();
+}
+
+void SubIntervalSelectorBar::buildSecondaryCombo( QWidget *row, QHBoxLayout *lay )
+{
+  m_secondary = new QComboBox( row );
+  m_secondary->setObjectName( QStringLiteral( "subIntervalSecondaryCombo" ) );
+  m_secondary->setAccessibleName( tr( "二级层段" ) );
+  m_secondary->setMinimumContentsLength( 6 );
+  m_secondary->setSizeAdjustPolicy( QComboBox::AdjustToMinimumContentsLengthWithIcon );
+  m_secondary->setMaximumWidth( fontMetrics().horizontalAdvance( QStringLiteral( "地" ) ) * 12 );
+  m_secondary->setEnabled( false );
+  m_secondary->setToolTip( tr( "当前一级层段暂无二级地震层位（如 horizon_charisma），使用一级整段。" ) );
+  connect( m_secondary, QOverload<int>::of( &QComboBox::currentIndexChanged ), this,
+           &SubIntervalSelectorBar::onSecondaryChanged );
+  lay->addWidget( m_secondary );
 }
 
 void SubIntervalSelectorBar::refreshProjectResults()
@@ -613,6 +642,53 @@ void SubIntervalSelectorBar::rebuildParentCombo()
   if ( idx >= 0 )
     m_parent->setCurrentIndex( idx );
   m_block = false;
+  rebuildSecondaryCombo();
+}
+
+void SubIntervalSelectorBar::rebuildSecondaryCombo()
+{
+  if ( !m_secondary )
+    return;
+  const QString parentId = m_parent ? m_parent->currentData().toString() : QString();
+  const UnitSelection parentSel = paleo::strat::makeSelection( m_scheme, parentId );
+  const QString parentKey = parentSel.isValid() && !parentSel.topBoundary.isEmpty() && !parentSel.bottomBoundary.isEmpty()
+                                ? ( parentSel.topBoundary + QStringLiteral( "–" ) + parentSel.bottomBoundary )
+                                : QString();
+  const QStringList secs = parentKey.isEmpty() ? QStringList{} : m_secondaryByParent.value( parentKey );
+  const auto pairs = parentKey.isEmpty()
+                         ? QVector<paleo::horizon::HorizonBoundaryPair>{}
+                         : paleo::horizon::deriveSecondaryIntervals( parentSel.topBoundary,
+                                                                     parentSel.bottomBoundary, secs );
+  const bool prevBlock = m_block;
+  m_block = true;
+  m_secondary->clear();
+  m_secondary->addItem( parentKey.isEmpty() ? tr( "整段" ) : tr( "整段（%1）" ).arg( parentKey ), QString() );
+  if ( pairs.isEmpty() )
+  {
+    m_secondary->setEnabled( false );
+    m_secondary->setToolTip( tr( "当前一级层段暂无二级地震层位（如 horizon_charisma），使用一级整段。" ) );
+  }
+  else
+  {
+    for ( const auto &p : pairs )
+    {
+      const QString shortLabel = paleo::horizon::shortHorizonDisplayName( p.top )
+                                 + QStringLiteral( "–" )
+                                 + paleo::horizon::shortHorizonDisplayName( p.bottom );
+      const QString payload = p.top + QChar( 0x1f ) + p.bottom;
+      m_secondary->addItem( shortLabel, payload );
+      m_secondary->setItemData( m_secondary->count() - 1, p.displayLabel(), Qt::ToolTipRole );
+    }
+    m_secondary->setEnabled( true );
+    m_secondary->setToolTip( tr( "选择一级整段，或由二级地震层位切分的相邻二级层段（按 TWT 顺序）。" ) );
+    if ( m_current.isSecondaryInterval() && m_current.intervalId == parentId )
+    {
+      const int hit = m_secondary->findData( m_current.secondaryTop + QChar( 0x1f ) + m_current.secondaryBottom );
+      if ( hit >= 0 )
+        m_secondary->setCurrentIndex( hit );
+    }
+  }
+  m_block = prevBlock;
 }
 
 QString SubIntervalSelectorBar::readinessText() const
@@ -689,7 +765,31 @@ void SubIntervalSelectorBar::onParentChanged( int index )
 {
   if ( m_block ) return;
   const QString id = m_parent->itemData( index ).toString();
+  rebuildSecondaryCombo();
   applySelection( paleo::strat::makeSelection( m_scheme, id ), true );
+}
+
+void SubIntervalSelectorBar::onSecondaryChanged( int index )
+{
+  if ( m_block || !m_secondary || !m_parent ) return;
+  const QString parentId = m_parent->currentData().toString();
+  UnitSelection sel = paleo::strat::makeSelection( m_scheme, parentId );
+  if ( !sel.isValid() )
+    return;
+  const QString payload = m_secondary->itemData( index ).toString();
+  if ( !payload.isEmpty() )
+  {
+    const QStringList parts = payload.split( QChar( 0x1f ) );
+    if ( parts.size() == 2 )
+    {
+      sel.secondaryTop = parts[0];
+      sel.secondaryBottom = parts[1];
+      sel.displayName = paleo::horizon::shortHorizonDisplayName( parts[0] )
+                        + QStringLiteral( "–" )
+                        + paleo::horizon::shortHorizonDisplayName( parts[1] );
+    }
+  }
+  applySelection( sel, true );
 }
 
 void SubIntervalSelectorBar::applySelection( const UnitSelection &sel, bool broadcast )
@@ -711,6 +811,7 @@ void SubIntervalSelectorBar::syncFromContext( const UnitSelection &unit )
     m_block = true;
     m_parent->setCurrentIndex( unit.isValid() ? m_parent->findData( unit.intervalId ) : -1 );
     m_block = false;
+    rebuildSecondaryCombo();
   }
   setStatusText( readinessText() );
 }

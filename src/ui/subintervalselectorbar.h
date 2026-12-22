@@ -1,6 +1,7 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
+#include <QMap>
 #include <QStringList>
 #include <QVector>
 #include <QWidget>
@@ -46,6 +47,9 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT SubIntervalSelectorBar : public QWidget
     // 直接注入方案快照。
     void setSchemeSnapshot( const paleo::data::StratigraphicScheme &scheme );
 
+    // 注入各一级层段（如 "T70–T72"）下按 TWT 排好序的二级地震层位名列表。
+    void setSecondaryHorizons( const QMap<QString, QStringList> &secondaryByParent );
+
     // 把壳侧「界限」入口（地震层位 = 地层界限）放到本条最左端并加分隔线，
     // 画布顶部不再单独占一行。
     void insertLeadingWidget( QWidget *widget );
@@ -71,12 +75,15 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT SubIntervalSelectorBar : public QWidget
     void refillSchemeComboPage();
     void refillRevisionComboPage();
     void rebuildParentCombo();
+    void rebuildSecondaryCombo();
+    void buildSecondaryCombo( QWidget *row, QHBoxLayout *lay );
     void updateSchemePageChrome();
     void updateRevisionPageChrome();
     void applySelection( const paleo::strat::UnitSelection &sel, bool broadcast );
     void onSchemeChanged( int index );
     void onRevisionChanged( int index );
     void onParentChanged( int index );
+    void onSecondaryChanged( int index );
     void onSchemeFilterEdited( const QString &text );
     void onRevisionFilterEdited( const QString &text );
     void syncFromContext( const paleo::strat::UnitSelection &unit );
@@ -89,6 +96,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT SubIntervalSelectorBar : public QWidget
     QComboBox *m_schemeCombo = nullptr;
     QComboBox *m_revisionCombo = nullptr;
     QComboBox *m_parent = nullptr;
+    QComboBox *m_secondary = nullptr;
     QLabel *m_modeLabel = nullptr;
     QLabel *m_schemeIcon = nullptr;
     QLabel *m_revisionIcon = nullptr;
@@ -113,6 +121,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT SubIntervalSelectorBar : public QWidget
     int m_revisionPage = 0;
     QString m_projectDir;
     QStringList m_fallbackBoundaries;
+    QMap<QString, QStringList> m_secondaryByParent;
     paleo::strat::UnitSelection m_current;
     bool m_block = false;
     bool m_fromDataService = false;

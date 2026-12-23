@@ -5,6 +5,8 @@
 #include "domain/result.h"
 #include "domain/seismic/seismicsectionintersection.h"
 #include "domain/seismic/seismicsectionobject.h"
+#include "domain/seismic/sectionmarkerstrat.h"
+#include "domain/sequenceframework.h"
 #include <QObject>
 #include <QString>
 #include <QVector>
@@ -64,6 +66,16 @@ public:
   paleo::VoidResult removeMarker(const QString &sectionId, const QString &markerId);
   void selectMarker(const QString &sectionId, const QString &markerId);
   void locateMarker(const QString &sectionId, const QString &markerId);
+
+  // 点位地层格架绑定：组装根取样后传入；控制器不依赖视图/QGIS。
+  paleo::VoidResult rebindMarkerStratigraphy(const QString &sectionId, const QString &markerId,
+                                             const QVector<MarkerHorizonColumnSample> &columnHorizons,
+                                             const MarkerStratInferInput &ctxBase);
+  paleo::VoidResult refreshMarkersStratigraphy(const QString &sectionId,
+                                              const QVector<HorizonProfileSample> &horizons,
+                                              const MarkerStratInferInput &ctxBase);
+  paleo::VoidResult bindMarkerStratigraphyManual(const QString &sectionId, const QString &markerId,
+                                                 SectionPointStratPosition strat);
 
   // 区间/异常带标注 CRUD
   paleo::Result<QString> addZone(const QString &sectionId, SectionZoneAnnotation zone);

@@ -50,7 +50,8 @@ public:
     if (m_controller) (void)m_controller->applySectionSnapshot(m_before);
   }
   void redo() override {
-    if (m_controller) (void)m_controller->applySectionSnapshot(m_after);
+    // 编辑/重做：按点位移动规则重算 Auto 地层绑定或标记待复核。
+    if (m_controller) (void)m_controller->applySectionSnapshot(m_after, QString(), true);
   }
 
 private:
@@ -97,13 +98,21 @@ private:
 };
 
 void normalizeMarkerCoords(const SeismicSectionObject &sec, SectionPointMarker &m) {
+  // 与控制器 Auto 域对齐：始终回写 tracePos；缺平面则补齐；有平面则刷新 distanceM。
   m.traceFrac = std::clamp(m.traceFrac, 0.0, 1.0);
   if (sec.profile.traceCount > 1) {
     m.tracePos = m.traceFrac * double(sec.profile.traceCount - 1);
   }
-  if (sec.planar.isValid() && (!std::isfinite(m.mapX) || !std::isfinite(m.mapY))) {
-    sec.planar.pointAtFraction(m.traceFrac, &m.mapX, &m.mapY, &m.distanceM);
+  if (!sec.planar.isValid()) return;
+  double x = qQNaN();
+  double y = qQNaN();
+  double d = 0.0;
+  if (!sec.planar.pointAtFraction(m.traceFrac, &x, &y, &d)) return;
+  if (!std::isfinite(m.mapX) || !std::isfinite(m.mapY)) {
+    m.mapX = x;
+    m.mapY = y;
   }
+  m.distanceM = d;
 }
 
 QString formatTieSummary(const paleo::seismicobj::SectionIntersection &it) {

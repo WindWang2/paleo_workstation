@@ -1,10 +1,14 @@
 // 层：视图
 #include "ui/seismicsection/seismicsectionobjectdialogs.h"
 #include "ui/paleotheme.h"
+#include <utility>
+#include <vector>
 
 #include <QCheckBox>
 #include <QColor>
 #include <QColorDialog>
+#include <QtNumeric>
+#include <cmath>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
@@ -144,6 +148,14 @@ SectionStratumAttribute SectionStratumEditDialog::result() const {
   return out;
 }
 
+namespace {
+SectionPointMarkerEditDialog::FrameworkUnitChoiceProvider g_unitChoiceProvider;
+} // namespace
+
+void SectionPointMarkerEditDialog::setFrameworkUnitChoiceProvider(FrameworkUnitChoiceProvider provider) {
+  g_unitChoiceProvider = std::move(provider);
+}
+
 SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMarker &initial,
                                                            const QStringList &stratumChoices,
                                                            QWidget *parent)
@@ -180,21 +192,43 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
   m_spinTwtMs->setSuffix(QStringLiteral(" ms"));
   m_spinTwtMs->setValue(initial.twtMs);
 
+  m_depthUnknown = !std::isfinite(initial.depthM);
+  m_mapXUnknown = !std::isfinite(initial.mapX);
+  m_mapYUnknown = !std::isfinite(initial.mapY);
+
   m_spinDepthM = new QDoubleSpinBox(this);
   m_spinDepthM->setRange(-5000.0, 50000.0);
   m_spinDepthM->setDecimals(2);
   m_spinDepthM->setSuffix(QStringLiteral(" m"));
-  m_spinDepthM->setValue(std::isfinite(initial.depthM) ? initial.depthM : 0.0);
+  m_spinDepthM->setSpecialValueText(tr("未知"));
+  m_spinDepthM->blockSignals(true);
+  m_spinDepthM->setValue(m_depthUnknown ? m_spinDepthM->minimum() : initial.depthM);
+  m_spinDepthM->blockSignals(false);
+  connect(m_spinDepthM, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double) {
+    m_depthUnknown = false;
+  });
 
   m_spinMapX = new QDoubleSpinBox(this);
   m_spinMapX->setRange(-1e12, 1e12);
   m_spinMapX->setDecimals(2);
-  m_spinMapX->setValue(std::isfinite(initial.mapX) ? initial.mapX : 0.0);
+  m_spinMapX->setSpecialValueText(tr("未知"));
+  m_spinMapX->blockSignals(true);
+  m_spinMapX->setValue(m_mapXUnknown ? m_spinMapX->minimum() : initial.mapX);
+  m_spinMapX->blockSignals(false);
+  connect(m_spinMapX, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double) {
+    m_mapXUnknown = false;
+  });
 
   m_spinMapY = new QDoubleSpinBox(this);
   m_spinMapY->setRange(-1e12, 1e12);
   m_spinMapY->setDecimals(2);
-  m_spinMapY->setValue(std::isfinite(initial.mapY) ? initial.mapY : 0.0);
+  m_spinMapY->setSpecialValueText(tr("未知"));
+  m_spinMapY->blockSignals(true);
+  m_spinMapY->setValue(m_mapYUnknown ? m_spinMapY->minimum() : initial.mapY);
+  m_spinMapY->blockSignals(false);
+  connect(m_spinMapY, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double) {
+    m_mapYUnknown = false;
+  });
 
   m_cboStratum = new QComboBox(this);
   m_cboStratum->setEditable(true);
@@ -226,6 +260,51 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
   form->addRow(tr("平面坐标 X"), m_spinMapX);
   form->addRow(tr("平面坐标 Y"), m_spinMapY);
   form->addRow(tr("所属地层"), m_cboStratum);
+
+  m_lblStratStatus = new QLabel(this);
+  // 手动指定格架单元：下拉列出格架叶子单元（显示 unitPath）。
+  m_cboStratUnit = new QComboBox(this);
+  m_cboStratUnit->setObjectName(QStringLiteral("spmStratUnitCombo"));
+  m_cboStratUnit->addItem(tr("（不指定）"), QString());
+  {
+    if (g_unitChoiceProvider) {
+      const auto choices = g_unitChoiceProvider();
+      for (const auto &c : choices)
+        m_cboStratUnit->addItem(c.second.isEmpty() ? c.first : c.second, c.first);
+    }
+    if (!initial.strat.unitId.isEmpty()) {
+      int idx = m_cboStratUnit->findData(initial.strat.unitId);
+      if (idx < 0) {
+        m_cboStratUnit->addItem(initial.strat.unitId, initial.strat.unitId);
+        idx = m_cboStratUnit->count() - 1;
+      }
+      m_cboStratUnit->setCurrentIndex(idx);
+    }
+  }
+  m_editStratTop = new QLineEdit(initial.strat.topHorizonName, this);
+  m_editStratBottom = new QLineEdit(initial.strat.bottomHorizonName, this);
+  m_spinStratRel = new QDoubleSpinBox(this);
+  m_spinStratRel->setRange(0.0, 1.0);
+  m_spinStratRel->setDecimals(3);
+  m_spinStratRel->setSingleStep(0.05);
+  if (std::isfinite(initial.strat.relativePosition))
+    m_spinStratRel->setValue(initial.strat.relativePosition);
+  else
+    m_spinStratRel->setValue(0.0);
+  {
+    QString status = tr("未绑定");
+    if (initial.strat.mode == StratBindingMode::Auto)
+      status = initial.strat.stale ? tr("自动 · 待复核") : tr("自动");
+    else if (initial.strat.mode == StratBindingMode::Manual)
+      status = initial.strat.stale ? tr("手动 · 待复核") : tr("手动");
+    m_lblStratStatus->setText(status);
+  }
+  form->addRow(tr("格架绑定状态"), m_lblStratStatus);
+  form->addRow(tr("格架单元"), m_cboStratUnit);
+  form->addRow(tr("上界面"), m_editStratTop);
+  form->addRow(tr("下界面"), m_editStratBottom);
+  form->addRow(tr("相对位置 (0顶-1底)"), m_spinStratRel);
+
   form->addRow(tr("标注颜色"), m_btnColor);
   form->addRow(tr("地质备注"), m_editNote);
   form->addRow(QString(), m_chkVisible);
@@ -235,6 +314,11 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
   connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
   root->addWidget(buttons);
+}
+
+void SectionPointMarkerEditDialog::addFrameworkUnitChoice(const QString &unitId, const QString &unitPath) {
+  if (!m_cboStratUnit || unitId.isEmpty() || m_cboStratUnit->findData(unitId) >= 0) return;
+  m_cboStratUnit->addItem(unitPath.isEmpty() ? unitId : unitPath, unitId);
 }
 
 void SectionPointMarkerEditDialog::updateColorPreview() {
@@ -247,13 +331,48 @@ SectionPointMarker SectionPointMarkerEditDialog::result() const {
   out.category = m_cboCategory->currentText().trimmed();
   out.traceFrac = m_spinTraceFrac->value();
   out.twtMs = m_spinTwtMs->value();
-  out.depthM = m_spinDepthM->value();
-  out.mapX = m_spinMapX->value();
-  out.mapY = m_spinMapY->value();
+  // 未知值保持 NaN，避免 spinbox 展示用的占位值污染数据。
+  if (m_depthUnknown) {
+    out.depthM = qQNaN();
+  } else {
+    out.depthM = m_spinDepthM->value();
+    out.depthSource = DepthSource::Manual;
+  }
+  out.mapX = m_mapXUnknown ? qQNaN() : m_spinMapX->value();
+  out.mapY = m_mapYUnknown ? qQNaN() : m_spinMapY->value();
+  // 用户只改了剖面位置时，清空平面坐标，交给控制器按 Section 域重算。
+  if (!qFuzzyCompare(out.traceFrac, m_seed.traceFrac)) {
+    const bool mapEdited = !m_mapXUnknown && !m_mapYUnknown &&
+                           (out.mapX != m_seed.mapX || out.mapY != m_seed.mapY);
+    if (!mapEdited) {
+      out.mapX = qQNaN();
+      out.mapY = qQNaN();
+    }
+  }
   out.stratumName = m_cboStratum->currentText().trimmed();
   out.note = m_editNote->toPlainText().trimmed();
   out.visible = m_chkVisible->isChecked();
   out.colorHex = m_colorHex;
+  {
+    const QString unitId = m_cboStratUnit->currentData().toString().trimmed();
+    const QString top = m_editStratTop->text().trimmed();
+    const QString bottom = m_editStratBottom->text().trimmed();
+    const bool touched = !unitId.isEmpty() || !top.isEmpty() || !bottom.isEmpty() ||
+                         (std::isfinite(m_seed.strat.relativePosition)
+                              ? !qFuzzyCompare(m_spinStratRel->value(), m_seed.strat.relativePosition)
+                              : m_spinStratRel->value() > 0.0);
+    if (touched) {
+      out.strat = m_seed.strat;
+      out.strat.mode = StratBindingMode::Manual;
+      out.strat.stale = false;
+      out.strat.unitId = unitId;
+      out.strat.unitPath = unitId.isEmpty() ? QString() : m_cboStratUnit->currentText();
+      out.strat.topHorizonName = top;
+      out.strat.bottomHorizonName = bottom;
+      out.strat.relativePosition = m_spinStratRel->value();
+      if (!unitId.isEmpty() && out.stratumName.isEmpty()) out.stratumName = unitId;
+    }
+  }
   return out;
 }
 

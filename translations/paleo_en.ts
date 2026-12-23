@@ -9384,6 +9384,48 @@ Source: %9</translation>
         <source>序 %1 · #%2 · %3 点</source>
         <translation>Order %1 · #%2 · %3 pts</translation>
     </message>
+        <message>
+            <source>剖面特殊点位</source>
+            <translation>Special points on the section</translation>
+        </message>
+        <message>
+            <source>%1
+类别：%2
+剖面位置：%3
+TWT：%4 ms
+平面：(%5, %6)
+地层：%7</source>
+            <translation>%1
+Category: %2
+Section position: %3
+TWT: %4 ms
+Map: (%5, %6)
+Stratigraphy: %7</translation>
+        </message>
+        <message>
+            <source>定位到点位</source>
+            <translation>Locate point</translation>
+        </message>
+        <message>
+            <source>重命名点位</source>
+            <translation>Rename point</translation>
+        </message>
+        <message>
+            <source>编辑属性…</source>
+            <translation>Edit properties…</translation>
+        </message>
+        <message>
+            <source>在平面图隐藏</source>
+            <translation>Hide on map</translation>
+        </message>
+        <message>
+            <source>在平面图显示</source>
+            <translation>Show on map</translation>
+        </message>
+        <message>
+            <source>重新推断地层位置</source>
+            <translation>Re-infer stratigraphic position</translation>
+        </message>
 </context>
     <context>
         <name>DataPage</name>
@@ -27483,6 +27525,30 @@ PDF：%3
         <source>把勾选井的道图加载到对比剖面。</source>
         <translation>Load selected wells' tracks into the correlation section.</translation>
     </message>
+        <message>
+            <source>重命名点位失败</source>
+            <translation>Failed to rename point</translation>
+        </message>
+        <message>
+            <source>编辑点位失败</source>
+            <translation>Failed to edit point</translation>
+        </message>
+        <message>
+            <source>更新点位显隐失败</source>
+            <translation>Failed to update point visibility</translation>
+        </message>
+        <message>
+            <source>重新推断地层位置</source>
+            <translation>Re-infer stratigraphic position</translation>
+        </message>
+        <message>
+            <source>请打开该剖面并叠加工程地震层位后，再重新推断点位地层位置。</source>
+            <translation>Open this section and overlay the project seismic horizons before re-inferring the point stratigraphic position.</translation>
+        </message>
+        <message>
+            <source>删除点位失败</source>
+            <translation>Failed to delete point</translation>
+        </message>
 </context>
     <context>
         <name>PaleoMapBookController</name>
@@ -45722,6 +45788,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>网格协变量采样失败</source>
         <translation>Grid covariate sampling failed</translation>
     </message>
+        <message>
+            <source> · 待复核</source>
+            <translation> · needs review</translation>
+        </message>
+        <message>
+            <source>隐藏</source>
+            <translation>Hidden</translation>
+        </message>
 </context>
     <context>
         <name>QgisCanvasController</name>
@@ -70302,6 +70376,42 @@ net_gross=0.62</translation></message>
         <message><source>所属地层</source><translation>Stratum</translation></message>
         <message><source>标注颜色</source><translation>Marker Color</translation></message>
         <message><source>地质备注</source><translation>Geological Note</translation></message>
+        <message>
+            <source>格架单元 id，如 sfu-2</source>
+            <translation>Framework unit id, e.g. sfu-2</translation>
+        </message>
+        <message>
+            <source>自动 · 待复核</source>
+            <translation>Auto · needs review</translation>
+        </message>
+        <message>
+            <source>手动 · 待复核</source>
+            <translation>Manual · needs review</translation>
+        </message>
+        <message>
+            <source>格架绑定状态</source>
+            <translation>Framework binding status</translation>
+        </message>
+        <message>
+            <source>格架单元 ID</source>
+            <translation>Framework unit ID</translation>
+        </message>
+        <message>
+            <source>上界面</source>
+            <translation>Top horizon</translation>
+        </message>
+        <message>
+            <source>下界面</source>
+            <translation>Bottom horizon</translation>
+        </message>
+        <message>
+            <source>相对位置 (0顶-1底)</source>
+            <translation>Relative position (0 top - 1 bottom)</translation>
+        </message>
+        <message>
+            <source>（不指定）</source>
+            <translation>(not specified)</translation>
+        </message>
     </context>
     <context>
         <name>paleo::seismicobj::SectionPlanarEditDialog</name>
@@ -70377,6 +70487,10 @@ net_gross=0.62</translation></message>
         <message><source>新增点位标注失败</source><translation>Failed to add point marker</translation></message>
         <message><source>更新点位标注失败</source><translation>Failed to update point marker</translation></message>
         <message><source>删除点位标注失败</source><translation>Failed to remove point marker</translation></message>
+        <message>
+            <source> · 待复核</source>
+            <translation> · needs review</translation>
+        </message>
     </context>
     <context>
         <name>PaleoMainWindow</name>
@@ -74009,4 +74123,23 @@ net_gross=0.62</translation>
         <translation>Pos — · TWT — ms · Map X —, Y —</translation>
     </message>
 </context>
+    <context>
+        <name>seismic::SeismicSectionInspectorWidget</name>
+        <message>
+            <source>地层格架</source>
+            <translation>Stratigraphic framework</translation>
+        </message>
+        <message>
+            <source> · 手动</source>
+            <translation> · manual</translation>
+        </message>
+        <message>
+            <source> · 自动</source>
+            <translation> · auto</translation>
+        </message>
+        <message>
+            <source> · 待复核</source>
+            <translation> · needs review</translation>
+        </message>
+    </context>
 </TS>

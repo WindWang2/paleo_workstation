@@ -35,6 +35,51 @@ enum class MarkerSymbolShape {
 QString markerSymbolShapeToString(MarkerSymbolShape shape);
 MarkerSymbolShape markerSymbolShapeFromString(const QString &text);
 
+// 深度值来源（剖面点位 depthM）。
+enum class DepthSource {
+  Unknown = 0,
+  TimeDepthModel = 1,
+  ConstantVelocity = 2,
+  Manual = 3
+};
+
+// 点位坐标归一化时，以哪一域为权威输入。
+enum class MarkerCoordDomain {
+  Auto = 0,     // 同步 tracePos；缺平面则由剖面推；有平面则保留并刷新 distanceM
+  Section = 1,  // 以 traceFrac 为准，重算平面坐标
+  Map = 2       // 以 mapX/mapY 为准，反投影到剖面
+};
+
+enum class StratBindingMode {
+  Unbound = 0,
+  Auto = 1,
+  Manual = 2
+};
+
+// 点在地层格架中的位置（保存绑定结果 + 来源指纹）。
+struct SectionPointStratPosition {
+  QString frameworkAssetId;
+  QString frameworkVersionId;
+  QString unitId;
+  QString unitPath;  // 绑定时的格架单元路径（SequenceFramework::unitPath），供导出 unit_path
+  QString markerBedId;
+  QString topHorizonName;
+  QString bottomHorizonName;
+  double topTwtMs = qQNaN();
+  double bottomTwtMs = qQNaN();
+  double relativePosition = qQNaN();
+  QString schemeId;
+  QString revision;
+  StratBindingMode mode = StratBindingMode::Unbound;
+  bool stale = false;
+  QString boundUtc;
+
+  QJsonObject toJsonObject() const;
+  static SectionPointStratPosition fromJsonObject(const QJsonObject &obj);
+  bool operator==(const SectionPointStratPosition &other) const;
+  bool isBound() const { return mode != StratBindingMode::Unbound; }
+};
+
 // 剖面上的特殊点位标注（构造高点、岩性异常、井位标志、断层断点或自定义点位）。
 // 同时携带剖面坐标（tracePos / traceFrac / distanceM / twtMs / depthM）与平面坐标（mapX / mapY）。
 struct SectionPointMarker {
@@ -55,7 +100,10 @@ struct SectionPointMarker {
   MarkerSymbolShape symbolShape = MarkerSymbolShape::Diamond;
   QString wellId;
   QString evidenceId;
+  QString createdUtc;
   QString updatedUtc;
+  DepthSource depthSource = DepthSource::Unknown;
+  SectionPointStratPosition strat;
 
   QJsonObject toJsonObject() const;
   static SectionPointMarker fromJsonObject(const QJsonObject &obj);
@@ -180,7 +228,7 @@ struct SectionProfileMeta {
 
 // 地震剖面一级数据对象：整合剖面基本信息、平面测线信息、地层属性集合、点位与区间标注集合。
 struct SeismicSectionObject {
-  int schemaVersion = 2;
+  int schemaVersion = 3;
   QString id;
   QString name;
   QString lineCode;

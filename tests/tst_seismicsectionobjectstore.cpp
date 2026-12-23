@@ -155,7 +155,7 @@ private slots:
 
     const auto *modern = col.findById(QStringLiteral("sec-v2"));
     QVERIFY(modern != nullptr);
-    QCOMPARE(modern->schemaVersion, 2);
+    QCOMPARE(modern->schemaVersion, 3);  // P1：点位地层格架字段引入后 schemaVersion 升为 3
     QCOMPARE(modern->lineCode, QStringLiteral("A-A'"));
     QCOMPARE(modern->profile.displayDefaults.gain, 1.8);
     QCOMPARE(modern->zones.size(), 1);

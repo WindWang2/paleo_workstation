@@ -1,7 +1,13 @@
+#include "ui/seismicsection/seismicsectionobjectdialogs.h"
 // 层：组装根
 #include "seismicfeatureplugin_wiring.h"
 
 #include "../../domain/fspathutils.h"
+#include "../../domain/mappinghorizons.h"
+#include "../../services/frameworkservice.h"
+#include "../../ui/seismicsection/seismicsectioncanvas.h"
+#include "../../ui/seismicsection/seismicsectiondockwidget.h"
+#include "../../ui/seismicsection/seismicsectionview.h"
 #include "../../domain/seismic/sgyvolume.h"
 #include "../../linkage/seismicmaplink.h"
 #include "../../qgis/seismicsectionmapoverlay.h"
@@ -17,7 +23,12 @@
 #include "../../workflow/seismicsectionobjectcontroller.h"
 #include "../../workflow/workspace/workspacesessionservice.h"
 
+#include <algorithm>
+#include <cmath>
 #include <QAction>
+#include <QChildEvent>
+#include <QEvent>
+#include <QSet>
 #include <QCoreApplication>
 #include <QDialog>
 #include <QMainWindow>
@@ -26,6 +37,278 @@
 #include <QWidget>
 
 namespace paleo::app::plugins::detail {
+
+// 层位叠加变化 / 格架新版本 → 点位地层格架绑定刷新（Auto 重算，Manual 标待复核）。
+QString sectionIdForCanvas(QWidget *mw, seismic::SeismicSectionCanvas *canvas,
+                           paleo::seismicobj::SeismicSectionObjectController *ctl) {
+  for (auto *view : mw->findChildren<seismic::SeismicSectionView *>()) {
+    if (view && view->canvas() == canvas) return view->sectionId();
+  }
+  if (auto *dock = mw->findChild<seismic::SeismicSectionDockWidget *>(QStringLiteral("seismicSectionDock"))) {
+    if (dock->canvas() == canvas && ctl) return ctl->activeSectionId();
+  }
+  return QString();
+}
+
+QVector<paleo::seismicobj::HorizonProfileSample> horizonProfilesFromCanvas(seismic::SeismicSectionCanvas *canvas) {
+  QVector<paleo::seismicobj::HorizonProfileSample> out;
+  for (const auto &c : canvas->horizonOverlays().curves) {
+    paleo::seismicobj::HorizonProfileSample s;
+    s.horizonId = c.id;
+    s.name = c.name;
+    for (double t : c.timesMs) s.twtMsSamples.append(t);
+    out.append(std::move(s));
+  }
+  return out;
+}
+
+paleo::seismicobj::MarkerStratInferInput stratContextFor(QWidget *mw, seismic::SeismicSectionCanvas *canvas) {
+  paleo::seismicobj::MarkerStratInferInput ctx;
+  ctx.mappingHorizons = mappingHorizons();
+  if (canvas) {
+    ctx.schemeId = canvas->horizonOverlays().schemeId;
+    ctx.revision = canvas->horizonOverlays().revision;
+  }
+  if (auto *fw = mw->findChild<SequenceFramework::FrameworkService *>()) {
+    ctx.framework = fw->framework();
+    SequenceFramework::FrameworkStore store(fw->catalog(), fw->projectDir());
+    ctx.frameworkAssetId = store.assetId();
+    if (fw->catalog() && !ctx.frameworkAssetId.isEmpty())
+      ctx.frameworkVersionId = fw->catalog()->currentVersion(ctx.frameworkAssetId).id;
+  }
+  return ctx;
+}
+
+void refreshSectionMarkerStratFromCanvas(QWidget *mw, paleo::seismicobj::SeismicSectionObjectController *ctl,
+                                         seismic::SeismicSectionCanvas *canvas) {
+  if (!mw || !ctl || !canvas) return;
+  const QString sectionId = sectionIdForCanvas(mw, canvas, ctl);
+  if (sectionId.isEmpty() || !ctl->sectionById(sectionId)) return;
+  const auto profiles = horizonProfilesFromCanvas(canvas);
+  if (profiles.isEmpty()) {
+    (void)ctl->markMarkersStratigraphyStale(sectionId);
+    return;
+  }
+  (void)ctl->refreshMarkersStratigraphy(sectionId, profiles, stratContextFor(mw, canvas));
+}
+
+class MarkerStratCanvasWatcher final : public QObject {
+public:
+  MarkerStratCanvasWatcher(QWidget *mw, paleo::seismicobj::SeismicSectionObjectController *ctl)
+      : QObject(mw), m_mw(mw), m_ctl(ctl) {}
+
+  void watchTree(QObject *obj) {
+    if (!obj || m_watched.contains(obj)) return;
+    m_watched.insert(obj);
+    obj->installEventFilter(this);
+    if (auto *canvas = qobject_cast<seismic::SeismicSectionCanvas *>(obj)) hookCanvas(canvas);
+    for (auto *child : obj->children()) watchTree(child);
+  }
+
+protected:
+  bool eventFilter(QObject *obj, QEvent *event) override {
+    if (event->type() == QEvent::ChildAdded) {
+      if (auto *child = static_cast<QChildEvent *>(event)->child()) watchTree(child);
+    }
+    if (event->type() == QEvent::Destroy) m_watched.remove(obj);
+    return QObject::eventFilter(obj, event);
+  }
+
+private:
+  void hookCanvas(seismic::SeismicSectionCanvas *canvas) {
+    QObject::connect(canvas, &seismic::SeismicSectionCanvas::horizonOverlaysChanged, this, [this, canvas] {
+      if (m_mw && m_ctl) refreshSectionMarkerStratFromCanvas(m_mw, m_ctl, canvas);
+    });
+  }
+  QPointer<QWidget> m_mw;
+  QPointer<paleo::seismicobj::SeismicSectionObjectController> m_ctl;
+  QSet<QObject *> m_watched;
+};
+
+void wireMarkerStratigraphyAutoRefresh(QWidget *mw,
+                                       paleo::seismicobj::SeismicSectionObjectController *controller) {
+  if (!mw || !controller) return;
+  paleo::seismicobj::SectionPointMarkerEditDialog::setFrameworkUnitChoiceProvider([mw] {
+    std::vector<std::pair<QString, QString>> out;
+    if (auto *fw = mw->findChild<SequenceFramework::FrameworkService *>()) {
+      const auto f = fw->framework();
+      for (const auto &u : SequenceFramework::leavesOf(f)) out.emplace_back(u.id, SequenceFramework::unitPath(f, u.id));
+    }
+    return out;
+  });
+  auto *watcher = new MarkerStratCanvasWatcher(mw, controller);
+  watcher->watchTree(mw);
+  const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtl(controller);
+  // 已打开的剖面：登记当前层位曲线，供点位移动后自动重算。
+  for (auto *view : mw->findChildren<seismic::SeismicSectionView *>()) {
+    if (!view || !view->canvas() || view->sectionId().isEmpty()) continue;
+    const auto profiles = horizonProfilesFromCanvas(view->canvas());
+    controller->setMarkerStratigraphySource(view->sectionId(), profiles, stratContextFor(mw, view->canvas()));
+  }
+  if (auto *fw = mw->findChild<SequenceFramework::FrameworkService *>()) {
+    QObject::connect(fw, &SequenceFramework::FrameworkService::frameworkChanged, mw, [mw, safeCtl] {
+      if (!safeCtl) return;
+      for (const auto &sec : safeCtl->collection().sections) {
+        seismic::SeismicSectionCanvas *canvas = nullptr;
+        for (auto *view : mw->findChildren<seismic::SeismicSectionView *>()) {
+          if (view && view->sectionId() == sec.id && view->canvas()) {
+            canvas = view->canvas();
+            break;
+          }
+        }
+        if (!canvas && safeCtl->activeSectionId() == sec.id) {
+          if (auto *dock = mw->findChild<seismic::SeismicSectionDockWidget *>(QStringLiteral("seismicSectionDock")))
+            canvas = dock->canvas();
+        }
+        if (!canvas || canvas->horizonOverlays().curves.empty()) {
+          (void)safeCtl->markMarkersStratigraphyStale(sec.id);
+          continue;
+        }
+        (void)safeCtl->refreshMarkersStratigraphy(sec.id, horizonProfilesFromCanvas(canvas), stratContextFor(mw, canvas));
+      }
+    });
+  }
+}
+
+// 数据列表树中剖面点位叶子的选中/双击/右键信号 → 控制器（从 wireDataListSeismicSections 拆出，函数预算 ≤200 行）。
+void wireDataListSeismicSectionMarkers(
+    QWidget *mw,
+    paleo::host::IPaleoShellHost &shell,
+    DataListPanel *dataList,
+    paleo::seismicobj::SeismicSectionObjectController *controller) {
+  if (!mw || !dataList || !controller) return;
+  const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtl(controller);
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerSelected, controller,
+                   [safeCtl](const QString &sectionId, const QString &markerId) {
+                     if (safeCtl) safeCtl->selectMarker(sectionId, markerId);
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerActivated, controller,
+                   [safeCtl](const QString &sectionId, const QString &markerId) {
+                     if (safeCtl) safeCtl->locateMarker(sectionId, markerId);
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerLocateRequested, controller,
+                   [safeCtl](const QString &sectionId, const QString &markerId) {
+                     if (safeCtl) safeCtl->locateMarker(sectionId, markerId);
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerRenameRequested, mw,
+                   [mw, safeCtl](const QString &sectionId, const QString &markerId, const QString &newName) {
+                     if (!safeCtl) return;
+                     const auto *sec = safeCtl->sectionById(sectionId);
+                     if (!sec) return;
+                     const auto *mk = sec->findMarker(markerId);
+                     if (!mk) return;
+                     auto next = *mk;
+                     next.name = newName;
+                     if (const auto res = safeCtl->updateMarker(sectionId, next); !res) {
+                       PaleoNotify::warning(mw, QCoreApplication::translate("PaleoMainWindow", "重命名点位失败"),
+                                            res.message());
+                     }
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerEditRequested, mw,
+                   [mw, safeCtl](const QString &sectionId, const QString &markerId) {
+                     if (!safeCtl) return;
+                     const auto *sec = safeCtl->sectionById(sectionId);
+                     if (!sec) return;
+                     const auto *mk = sec->findMarker(markerId);
+                     if (!mk) return;
+                     QStringList strata;
+                     for (const auto &s : sec->strata) strata << s.name;
+                     paleo::seismicobj::SectionPointMarkerEditDialog dlg(*mk, strata, mw);
+                     if (dlg.exec() != QDialog::Accepted) return;
+                     if (const auto res = safeCtl->updateMarkerFromSection(sectionId, dlg.result()); !res) {
+                       PaleoNotify::warning(mw, QCoreApplication::translate("PaleoMainWindow", "编辑点位失败"),
+                                            res.message());
+                     }
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerToggleVisibleRequested, mw,
+                   [mw, safeCtl](const QString &sectionId, const QString &markerId, bool visible) {
+                     if (!safeCtl) return;
+                     const auto *sec = safeCtl->sectionById(sectionId);
+                     if (!sec) return;
+                     const auto *mk = sec->findMarker(markerId);
+                     if (!mk) return;
+                     auto next = *mk;
+                     next.visible = visible;
+                     if (const auto res = safeCtl->updateMarker(sectionId, next); !res) {
+                       PaleoNotify::warning(mw, QCoreApplication::translate("PaleoMainWindow", "更新点位显隐失败"),
+                                            res.message());
+                     }
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerReinferStratRequested, mw,
+                   [mw, safeCtl](const QString &sectionId, const QString &markerId) {
+                     if (!safeCtl) return;
+                     const auto *sec = safeCtl->sectionById(sectionId);
+                     const auto *mk = sec ? sec->findMarker(markerId) : nullptr;
+                     if (!mk) return;
+                     seismic::SeismicSectionCanvas *canvas = nullptr;
+                     for (auto *view : mw->findChildren<seismic::SeismicSectionView *>()) {
+                       if (view && view->sectionId() == sectionId && view->canvas()) {
+                         canvas = view->canvas();
+                         break;
+                       }
+                     }
+                     if (!canvas && safeCtl->activeSectionId() == sectionId) {
+                       if (auto *dock = mw->findChild<seismic::SeismicSectionDockWidget *>(
+                               QStringLiteral("seismicSectionDock"))) {
+                         canvas = dock->canvas();
+                       }
+                     }
+                     if (!canvas || canvas->horizonOverlays().curves.empty()) {
+                       PaleoNotify::information(
+                           mw,
+                           QCoreApplication::translate("PaleoMainWindow", "重新推断地层位置"),
+                           QCoreApplication::translate(
+                               "PaleoMainWindow",
+                               "请打开该剖面并叠加工程地震层位后，再重新推断点位地层位置。"));
+                       return;
+                     }
+                     const int traceCount = std::max(1, sec->profile.traceCount);
+                     const int col = std::clamp(
+                         int(std::lround(mk->traceFrac * double(std::max(1, traceCount - 1)))), 0,
+                         traceCount - 1);
+                     QVector<paleo::seismicobj::MarkerHorizonColumnSample> column;
+                     for (const auto &c : canvas->horizonOverlays().curves) {
+                       paleo::seismicobj::MarkerHorizonColumnSample sample;
+                       sample.horizonName = c.name.isEmpty() ? c.id : c.name;
+                       if (col >= 0 && col < static_cast<int>(c.timesMs.size()))
+                         sample.twtMs = c.timesMs[static_cast<size_t>(col)];
+                       column.push_back(sample);
+                     }
+                     paleo::seismicobj::MarkerStratInferInput ctx;
+                     ctx.mappingHorizons = mappingHorizons();
+                     ctx.schemeId = canvas->horizonOverlays().schemeId;
+                     ctx.revision = canvas->horizonOverlays().revision;
+                     if (auto *fw = mw->findChild<SequenceFramework::FrameworkService *>()) {
+                       ctx.framework = fw->framework();
+                       SequenceFramework::FrameworkStore store(fw->catalog(), fw->projectDir());
+                       ctx.frameworkAssetId = store.assetId();
+                       if (fw->catalog() && !ctx.frameworkAssetId.isEmpty())
+                         ctx.frameworkVersionId = fw->catalog()->currentVersion(ctx.frameworkAssetId).id;
+                     }
+                     safeCtl->setMarkerStratigraphySource(sectionId, horizonProfilesFromCanvas(canvas), ctx);
+                     const auto res = safeCtl->rebindMarkerStratigraphy(sectionId, markerId, column, ctx);
+                     if (!res) {
+                       PaleoNotify::warning(mw,
+                                            QCoreApplication::translate("PaleoMainWindow", "重新推断地层位置"),
+                                            res.message());
+                     }
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerLinkEvidenceRequested, mw,
+                   [&shell](const QString &sectionId, const QString &markerId) {
+                     shell.triggerCommand(QStringLiteral("seismic.linkMarkerAsEvidence"),
+                                          QVariantMap{{QStringLiteral("sectionId"), sectionId},
+                                                      {QStringLiteral("markerId"), markerId}});
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerDeleteRequested, mw,
+                   [mw, safeCtl](const QString &sectionId, const QString &markerId) {
+                     if (!safeCtl) return;
+                     if (const auto res = safeCtl->removeMarker(sectionId, markerId); !res) {
+                       PaleoNotify::warning(mw, QCoreApplication::translate("PaleoMainWindow", "删除点位失败"),
+                                            res.message());
+                     }
+                   });
+}
+
 
 void wireDataListSeismicSections(
     QWidget *mw,
@@ -133,6 +416,9 @@ void wireDataListSeismicSections(
                    });
   QObject::connect(dataList, &DataListPanel::seismicSectionDrawNewRequested, mw,
                    [&shell] { shell.triggerCommand(QStringLiteral("map.drawSeismicSection")); });
+  wireDataListSeismicSectionMarkers(mw, shell, dataList, controller);
+  wireMarkerStratigraphyAutoRefresh(mw, controller);
+
 }
 
 void wireOneStepSectionDraw(

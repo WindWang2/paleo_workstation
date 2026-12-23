@@ -1,5 +1,8 @@
 // 层：视图
 #pragma once
+#include <functional>
+#include <utility>
+#include <vector>
 #include "domain/paleoexport.h"
 
 #include "domain/seismic/seismicsectionobject.h"
@@ -9,6 +12,7 @@
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
+class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
 class QPushButton;
@@ -50,6 +54,11 @@ public:
                                         const QStringList &stratumChoices = {},
                                         QWidget *parent = nullptr);
   SectionPointMarker result() const;
+  // 追加可选的格架叶子单元（id, unitPath）；供无 FrameworkService 的场景与测试使用。
+  void addFrameworkUnitChoice(const QString &unitId, const QString &unitPath);
+  // 组装根注册：返回格架叶子单元 (id, unitPath) 列表，视图层不直接依赖格架服务。
+  using FrameworkUnitChoiceProvider = std::function<std::vector<std::pair<QString, QString>>()>;
+  static void setFrameworkUnitChoiceProvider(FrameworkUnitChoiceProvider provider);
 
 private:
   void updateColorPreview();
@@ -67,6 +76,14 @@ private:
   QCheckBox *m_chkVisible = nullptr;
   QPushButton *m_btnColor = nullptr;
   QString m_colorHex;
+  bool m_depthUnknown = false;
+  bool m_mapXUnknown = false;
+  bool m_mapYUnknown = false;
+  QComboBox *m_cboStratUnit = nullptr;
+  QLineEdit *m_editStratTop = nullptr;
+  QLineEdit *m_editStratBottom = nullptr;
+  QDoubleSpinBox *m_spinStratRel = nullptr;
+  QLabel *m_lblStratStatus = nullptr;
 };
 
 // 剖面对象元信息与平面测线编辑对话框

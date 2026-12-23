@@ -371,7 +371,17 @@ void SeismicSectionObjectPanel::refreshMarkersTable(const SeismicSectionObject *
                                                           QString::number(m.mapY, 'f', 1))
                            : QString();
     m_markersTable->setItem(i, 4, new QTableWidgetItem(xy));
-    m_markersTable->setItem(i, 5, new QTableWidgetItem(m.stratumName));
+    QString stratTxt = m.stratumName;
+    if (m.strat.mode != StratBindingMode::Unbound) {
+      if (stratTxt.isEmpty() && !m.strat.unitId.isEmpty()) stratTxt = m.strat.unitId;
+      if (stratTxt.isEmpty() && (!m.strat.topHorizonName.isEmpty() || !m.strat.bottomHorizonName.isEmpty()))
+        stratTxt = QStringLiteral("%1–%2").arg(m.strat.topHorizonName, m.strat.bottomHorizonName);
+      if (m.strat.stale)
+        stratTxt = stratTxt.isEmpty() ? tr("待复核") : (stratTxt + tr(" · 待复核"));
+    } else if (stratTxt.isEmpty()) {
+      stratTxt = tr("未绑定");
+    }
+    m_markersTable->setItem(i, 5, new QTableWidgetItem(stratTxt));
     if (m.id == activeMarker) activeRow = i;
   }
   if (activeRow >= 0) m_markersTable->selectRow(activeRow);

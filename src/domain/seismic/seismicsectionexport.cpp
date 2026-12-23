@@ -146,9 +146,14 @@ QByteArray exportSectionToGeoJson(const SeismicSectionObject &section) {
 
 QByteArray exportMarkersToCsv(const SeismicSectionCollection &collection) {
   QStringList rows;
-  rows << QStringLiteral("section_id,line_code,section_name,marker_id,name,category,symbol,trace_frac,twt_ms,depth_m,map_x,map_y,stratum,evidence_id,visible,note");
+  rows << (QStringLiteral("section_id,line_code,section_name,marker_id,name,category,symbol,")
+            + QStringLiteral("trace_frac,twt_ms,depth_m,map_x,map_y,stratum,evidence_id,visible,note,")
+            + QStringLiteral("unit_path,top_horizon,bottom_horizon,relative_position,strat_mode,strat_stale"));
   for (const auto &sec : collection.sections) {
     for (const auto &mk : sec.markers) {
+      QString modeTxt = QStringLiteral("unbound");
+      if (mk.strat.mode == StratBindingMode::Auto) modeTxt = QStringLiteral("auto");
+      else if (mk.strat.mode == StratBindingMode::Manual) modeTxt = QStringLiteral("manual");
       QStringList fields = {
           sec.id, sec.lineCode, sec.name, mk.id, mk.name, mk.category,
           markerSymbolShapeToString(mk.symbolShape),
@@ -156,7 +161,10 @@ QByteArray exportMarkersToCsv(const SeismicSectionCollection &collection) {
           fmtNum(mk.mapX, 3), fmtNum(mk.mapY, 3),
           mk.stratumName, mk.evidenceId,
           mk.visible ? QStringLiteral("true") : QStringLiteral("false"),
-          mk.note};
+          mk.note,
+          mk.strat.unitPath.isEmpty() ? mk.strat.unitId : mk.strat.unitPath, mk.strat.topHorizonName, mk.strat.bottomHorizonName,
+          fmtNum(mk.strat.relativePosition, 4), modeTxt,
+          mk.strat.stale ? QStringLiteral("true") : QStringLiteral("false")};
       for (auto &f : fields) f = csvEscape(f);
       rows << fields.join(QLatin1Char(','));
     }

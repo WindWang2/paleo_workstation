@@ -1,5 +1,6 @@
 // 层：功能
 #include "workflow/seismicsectionobjectcontroller.h"
+#include "domain/seismic/sectionmarkerstrat.h"
 
 #include "metadata/seismicsectionobjectstore.h"
 
@@ -180,6 +181,7 @@ paleo::VoidResult SeismicSectionObjectController::updateSection(const SeismicSec
   updated.planar.recomputeMetrics();
   for (auto &m : updated.markers) normalizeMarkerCoordinates(updated, m);
   for (auto &z : updated.zones) z = z.normalized();
+  reconcileMarkerStratAfterMove(*existing, updated);
 
   const auto saved = persistSection(updated);
   if (!saved) return saved;
@@ -237,7 +239,7 @@ paleo::VoidResult SeismicSectionObjectController::setSectionMapVisible(
 }
 
 paleo::VoidResult SeismicSectionObjectController::applySectionSnapshot(
-    const SeismicSectionObject &snapshot, const QString &undoLabel) {
+    const SeismicSectionObject &snapshot, const QString &undoLabel, bool reconcileMarkerStrat) {
   const auto *existing = m_collection.findById(snapshot.id);
   std::optional<SeismicSectionObject> before =
       existing ? std::optional<SeismicSectionObject>(*existing) : std::nullopt;
@@ -246,6 +248,7 @@ paleo::VoidResult SeismicSectionObjectController::applySectionSnapshot(
   copy.planar.recomputeMetrics();
   for (auto &m : copy.markers) normalizeMarkerCoordinates(copy, m);
   for (auto &z : copy.zones) z = z.normalized();
+  if (reconcileMarkerStrat && existing) reconcileMarkerStratAfterMove(*existing, copy);
 
   const auto saved = persistSection(copy);
   if (!saved) return saved;
@@ -428,8 +431,10 @@ paleo::Result<QString> SeismicSectionObjectController::addMarker(
   if (marker.name.trimmed().isEmpty()) {
     marker.name = QStringLiteral("标注点_%1").arg(copy.markers.size() + 1);
   }
-  marker.updatedUtc = utcNow();
-  normalizeMarkerCoordinates(copy, marker);
+  const QString now = utcNow();
+  if (marker.createdUtc.isEmpty()) marker.createdUtc = now;
+  marker.updatedUtc = now;
+  normalizeMarkerCoordinates(copy, marker, MarkerCoordDomain::Auto);
   copy.markers.append(marker);
   copy.updatedUtc = marker.updatedUtc;
   const auto saved = persistSection(copy);
@@ -447,7 +452,7 @@ paleo::Result<QString> SeismicSectionObjectController::addMarker(
 }
 
 paleo::VoidResult SeismicSectionObjectController::updateMarker(
-    const QString &sectionId, const SectionPointMarker &marker) {
+    const QString &sectionId, const SectionPointMarker &marker, MarkerCoordDomain domain) {
   auto *existing = m_collection.findById(sectionId);
   if (!existing) {
     return paleo::VoidResult::error(
@@ -458,11 +463,18 @@ paleo::VoidResult SeismicSectionObjectController::updateMarker(
   SeismicSectionObject copy = before;
   SectionPointMarker normalized = marker;
   normalized.updatedUtc = utcNow();
-  normalizeMarkerCoordinates(copy, normalized);
+  normalizeMarkerCoordinates(copy, normalized, domain);
 
   bool found = false;
   for (auto &m : copy.markers) {
     if (m.id == normalized.id) {
+      const bool posChanged = m.traceFrac != normalized.traceFrac ||
+                              !(m.twtMs == normalized.twtMs || (!std::isfinite(m.twtMs) && !std::isfinite(normalized.twtMs)));
+      if (!posChanged) {
+        // 非位置编辑保留既有 strat（调用方未带 strat 时）。
+        if (normalized.strat.mode == StratBindingMode::Unbound && m.strat.mode != StratBindingMode::Unbound)
+          normalized.strat = m.strat;
+      }
       m = normalized;
       found = true;
       break;
@@ -473,6 +485,7 @@ paleo::VoidResult SeismicSectionObjectController::updateMarker(
         QStringLiteral("seismic.marker_not_found"),
         QStringLiteral("未找到点位标注：%1").arg(marker.id));
   }
+  reconcileMarkerStratAfterMove(before, copy);
   copy.updatedUtc = normalized.updatedUtc;
   const auto saved = persistSection(copy);
   if (!saved) return saved;
@@ -481,6 +494,17 @@ paleo::VoidResult SeismicSectionObjectController::updateMarker(
   emit sectionUpdated(copy.id);
   emit collectionChanged();
   return okUnit();
+}
+
+
+paleo::VoidResult SeismicSectionObjectController::updateMarkerFromSection(
+    const QString &sectionId, const SectionPointMarker &marker) {
+  return updateMarker(sectionId, marker, MarkerCoordDomain::Section);
+}
+
+paleo::VoidResult SeismicSectionObjectController::updateMarkerFromMap(
+    const QString &sectionId, const SectionPointMarker &marker) {
+  return updateMarker(sectionId, marker, MarkerCoordDomain::Map);
 }
 
 paleo::VoidResult SeismicSectionObjectController::removeMarker(
@@ -874,36 +898,46 @@ paleo::VoidResult SeismicSectionObjectController::persistSection(const SeismicSe
 }
 
 void SeismicSectionObjectController::normalizeMarkerCoordinates(const SeismicSectionObject &section,
-                                                                SectionPointMarker &marker) const {
-  if (section.profile.traceCount > 1 && marker.traceFrac <= 0.0 && marker.tracePos > 0.0) {
-    marker.traceFrac = std::clamp(marker.tracePos / double(section.profile.traceCount - 1), 0.0, 1.0);
-  }
-  marker.traceFrac = std::clamp(marker.traceFrac, 0.0, 1.0);
-  if (section.profile.traceCount > 1 && marker.tracePos <= 0.0 && marker.traceFrac > 0.0) {
-    marker.tracePos = marker.traceFrac * double(section.profile.traceCount - 1);
-  }
-  if (!section.planar.isValid()) return;
-
-  if (!std::isfinite(marker.mapX) || !std::isfinite(marker.mapY)) {
-    double x = qQNaN();
-    double y = qQNaN();
-    double d = 0.0;
-    if (section.planar.pointAtFraction(marker.traceFrac, &x, &y, &d)) {
-      marker.mapX = x;
-      marker.mapY = y;
-      if (marker.distanceM <= 0.0) marker.distanceM = d;
-    }
-  } else if (marker.distanceM <= 0.0 && marker.traceFrac <= 0.0) {
+                                                                SectionPointMarker &marker,
+                                                                MarkerCoordDomain domain) const {
+  // 先处理 Map 域：平面坐标是权威输入，反投影得到 traceFrac。
+  if (domain == MarkerCoordDomain::Map && section.planar.isValid() &&
+      std::isfinite(marker.mapX) && std::isfinite(marker.mapY)) {
     double frac = 0.0;
     double d = 0.0;
     if (section.planar.projectMapPoint(marker.mapX, marker.mapY, &frac, &d)) {
       marker.traceFrac = frac;
       marker.distanceM = d;
-      if (section.profile.traceCount > 1) {
-        marker.tracePos = frac * double(section.profile.traceCount - 1);
-      }
     }
+  } else if (section.profile.traceCount > 1 && marker.traceFrac <= 0.0 && marker.tracePos > 0.0) {
+    marker.traceFrac = std::clamp(marker.tracePos / double(section.profile.traceCount - 1), 0.0, 1.0);
   }
+
+  marker.traceFrac = std::clamp(marker.traceFrac, 0.0, 1.0);
+  // 始终以 traceFrac 回写 tracePos，避免拖动后 tracePos 陈旧。
+  if (section.profile.traceCount > 1) {
+    marker.tracePos = marker.traceFrac * double(section.profile.traceCount - 1);
+  }
+
+  if (!section.planar.isValid()) return;
+
+  if (domain == MarkerCoordDomain::Map) {
+    return; // 平面权威路径已完成反投影
+  }
+
+  double x = qQNaN();
+  double y = qQNaN();
+  double d = 0.0;
+  const bool havePlanar = section.planar.pointAtFraction(marker.traceFrac, &x, &y, &d);
+  if (!havePlanar) return;
+
+  if (domain == MarkerCoordDomain::Section || !std::isfinite(marker.mapX) ||
+      !std::isfinite(marker.mapY)) {
+    marker.mapX = x;
+    marker.mapY = y;
+  }
+  // 无论是否保留画布逐道坐标，distanceM 都按当前 frac 对齐。
+  marker.distanceM = d;
 }
 
 } // namespace paleo::seismicobj

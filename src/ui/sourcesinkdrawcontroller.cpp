@@ -1,0 +1,639 @@
+// 层：视图
+#include "sourcesinkdrawcontroller.h"
+
+#include "../catalog/datacatalog.h"
+#include "../qgis/qgiscanvascontroller.h"
+#include "../qgis/sourcesinklayerops.h"
+
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QInputDialog>
+#include <QMessageBox>
+
+namespace SourceSink
+{
+
+SourceSinkDrawController::SourceSinkDrawController( SourceSinkWorkflow *workflow, QObject *parent )
+  : QObject( parent )
+  , m_wf( workflow )
+  , m_toolHost( new SourceSinkCanvasToolHost( this ) )
+{
+  if ( m_wf )
+  {
+    connect( m_wf, &SourceSinkWorkflow::statusMessage, this, &SourceSinkDrawController::statusMessage );
+    connect( m_wf, &SourceSinkWorkflow::documentChanged, this, &SourceSinkDrawController::documentChanged );
+    connect( m_wf, &SourceSinkWorkflow::documentChanged, this, [this]() { syncEditSources(); } );
+    connect( m_wf, &SourceSinkWorkflow::versionCommitted, this, &SourceSinkDrawController::versionCommitted );
+  }
+
+  connect( m_toolHost, &SourceSinkCanvasToolHost::sourceCaptured, this,
+           [this]( const QPointF &localPt, double azimuthDeg ) {
+             if ( !m_wf )
+               return;
+             const auto res = m_wf->addSource( localPt, azimuthDeg );
+             if ( !res && !res.message().isEmpty() )
+               emit statusMessage( res.message() );
+           } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::sinkCaptured, this,
+           [this]( const QPolygonF &localPoly ) {
+             if ( !m_wf )
+               return;
+             const auto res = m_wf->addSink( localPoly );
+             if ( !res && !res.message().isEmpty() )
+               emit statusMessage( res.message() );
+           } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::captureAborted, this, [this]() {
+    emit drawingStateChanged( false );
+    emit statusMessage( tr( "已结束源汇绘制" ) );
+    resumeEditModeAfterDrawing();
+  } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::editAzimuthChanged, this,
+           [this]( const QString &sourceId, double azimuthDeg ) {
+             const auto res = editSourceAzimuth( sourceId, azimuthDeg );
+             if ( !res && !res.message().isEmpty() )
+               emit statusMessage( res.message() );
+           } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::editNumericAzimuthRequested, this,
+           [this]( const QString &sourceId ) {
+             promptEditSourceAzimuthFor( sourceId, nullptr );
+           } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::editSelectionChanged, this,
+           [this]( const QString &sourceId ) {
+             if ( !m_wf || sourceId.isEmpty() )
+               return;
+             for ( const SourceFeature &s : m_wf->document().sources )
+             {
+               if ( s.id == sourceId )
+               {
+                 emit statusMessage( tr( "已选中源点 %1（方位角 %2°）：拖曳黄色旋转手柄调整方向，双击手柄或度数标签输入度数，←/→ 微调 1°" )
+                                         .arg( s.name ).arg( s.azimuthDeg, 0, 'f', 1 ) );
+                 break;
+               }
+             }
+           } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::editSessionEnded, this, [this]() {
+    if ( m_editModeWanted && !isDrawing() )
+    {
+      m_editModeWanted = false;
+      emit editModeChanged( false );
+    }
+  } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::captureError, this, [this]( const QString &msg ) {
+    emit statusMessage( msg );
+  } );
+}
+
+SourceSinkDrawController::~SourceSinkDrawController()
+{
+  stopDrawing();
+}
+
+void SourceSinkDrawController::bindProject( DataCatalog *catalog, const QString &projectDir,
+                                            QgisCanvasController *canvasCtl )
+{
+  stopDrawing();
+  leaveEditMode();
+  m_canvasCtl = canvasCtl;
+  if ( m_wf )
+  {
+    m_wf->setCanvasController( canvasCtl );
+    m_wf->bindProject( catalog, projectDir );
+  }
+}
+
+void SourceSinkDrawController::setReadOnly( bool readOnly )
+{
+  if ( m_wf )
+    m_wf->setReadOnly( readOnly );
+  if ( readOnly )
+  {
+    stopDrawing();
+    // 只读期间暂停画布编辑工具，但保留编辑意图，恢复可写后回到编辑模式。
+    const bool was = m_toolHost && m_toolHost->isEditSessionActive();
+    if ( m_toolHost )
+      m_toolHost->stopEditSession();
+    if ( was )
+      emit editModeChanged( false );
+  }
+  else if ( m_wf && m_wf->hasActiveDocument() )
+  {
+    resumeEditModeAfterDrawing();
+  }
+}
+
+bool SourceSinkDrawController::isReadOnly() const
+{
+  return !m_wf || m_wf->isReadOnly();
+}
+
+void SourceSinkDrawController::setFrameworkUnitProvider( std::function<QString()> provider )
+{
+  m_unitProvider = std::move( provider );
+}
+
+paleo::VoidResult SourceSinkDrawController::createOrOpenForUnit( const QString &unitId )
+{
+  if ( !m_wf )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                     QStringLiteral( "源汇工作流未初始化" ) );
+  const paleo::VoidResult res = m_wf->createOrOpenForUnit( unitId );
+  if ( res )
+    (void)enterEditMode();
+  return res;
+}
+
+paleo::VoidResult SourceSinkDrawController::openAsset( const QString &assetId )
+{
+  if ( !m_wf )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                     QStringLiteral( "源汇工作流未初始化" ) );
+  const paleo::VoidResult res = m_wf->openAsset( assetId );
+  if ( res )
+    (void)enterEditMode();
+  return res;
+}
+
+paleo::VoidResult SourceSinkDrawController::startDrawSource()
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止绘制源点" );
+    emit statusMessage( msg );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.read_only" ), msg );
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+  {
+    const QString msg = tr( "请先选择地层格架单元并新建或打开源汇系统" );
+    emit statusMessage( msg );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_document" ), msg );
+  }
+  const paleo::VoidResult res = m_toolHost->startSourceCapture( m_canvasCtl.data() );
+  if ( !res )
+  {
+    if ( !res.message().isEmpty() )
+      emit statusMessage( res.message() );
+    return res;
+  }
+  emit drawingStateChanged( true );
+  emit statusMessage( tr( "绘制源：左键落点并拖曳确定方位（写入 azimuthDeg 属性），右键或 Esc 退出" ) );
+  return paleo::VoidResult::ok( {} );
+}
+
+paleo::VoidResult SourceSinkDrawController::startDrawSink()
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止绘制汇多边形" );
+    emit statusMessage( msg );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.read_only" ), msg );
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+  {
+    const QString msg = tr( "请先选择地层格架单元并新建或打开源汇系统" );
+    emit statusMessage( msg );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_document" ), msg );
+  }
+  const paleo::VoidResult res = m_toolHost->startSinkCapture( m_canvasCtl.data() );
+  if ( !res )
+  {
+    if ( !res.message().isEmpty() )
+      emit statusMessage( res.message() );
+    return res;
+  }
+  emit drawingStateChanged( true );
+  emit statusMessage( tr( "绘制汇：左键逐点绘制多边形，右键完成，Esc 退出" ) );
+  return paleo::VoidResult::ok( {} );
+}
+
+void SourceSinkDrawController::stopDrawing()
+{
+  if ( m_toolHost && m_toolHost->isCapturing() )
+  {
+    m_toolHost->stopCapture();
+    emit drawingStateChanged( false );
+    resumeEditModeAfterDrawing();
+  }
+}
+
+bool SourceSinkDrawController::isDrawing() const
+{
+  return m_toolHost && m_toolHost->isCapturing();
+}
+
+paleo::VoidResult SourceSinkDrawController::editSourceAzimuth( const QString &sourceId, double azimuthDeg )
+{
+  if ( !m_wf )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                     QStringLiteral( "源汇工作流未初始化" ) );
+  return m_wf->updateSourceAzimuth( sourceId, azimuthDeg );
+}
+
+
+paleo::VoidResult SourceSinkDrawController::enterEditMode()
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，源汇系统以只读方式打开，不显示旋转手柄" );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.read_only" ), msg );
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_document" ),
+                                     tr( "请先打开或新建一个源汇系统" ) );
+  m_editModeWanted = true;
+  if ( isDrawing() || !m_canvasCtl )
+    return paleo::VoidResult::ok( {} ); // 绘制中稍后恢复；无画布（测试/无界面）时仅记录编辑意图
+  const bool wasActive = m_toolHost->isEditSessionActive();
+  const paleo::VoidResult res = m_toolHost->startEditSession( m_canvasCtl.data() );
+  if ( !res )
+  {
+    m_editModeWanted = false;
+    return res;
+  }
+  syncEditSources();
+  if ( !wasActive )
+  {
+    emit editModeChanged( true );
+    emit statusMessage( tr( "源汇编辑模式：点击源点显示旋转手柄，拖曳手柄调整方向，双击手柄或度数标签输入度数" ) );
+  }
+  return paleo::VoidResult::ok( {} );
+}
+
+void SourceSinkDrawController::leaveEditMode()
+{
+  const bool was = m_editModeWanted;
+  m_editModeWanted = false;
+  if ( m_toolHost && m_toolHost->isEditSessionActive() )
+    m_toolHost->stopEditSession();
+  if ( was )
+    emit editModeChanged( false );
+}
+
+bool SourceSinkDrawController::isEditMode() const
+{
+  return m_editModeWanted && m_toolHost && m_toolHost->isEditSessionActive();
+}
+
+bool SourceSinkDrawController::isRotationHandleVisible() const
+{
+  return m_toolHost && m_toolHost->rotationHandleVisible();
+}
+
+QString SourceSinkDrawController::selectedEditSourceId() const
+{
+  return m_toolHost ? m_toolHost->selectedEditSourceId() : QString();
+}
+
+void SourceSinkDrawController::selectEditSource( const QString &sourceId )
+{
+  if ( m_toolHost )
+    m_toolHost->selectEditSource( sourceId );
+}
+
+void SourceSinkDrawController::syncEditSources()
+{
+  if ( !m_toolHost || !m_wf )
+    return;
+  QVector<QPair<QString, QPointF>> pts;
+  QVector<double> azs;
+  if ( m_wf->hasActiveDocument() )
+  {
+    for ( const SourceFeature &s : m_wf->document().sources )
+    {
+      pts.append( qMakePair( s.id, s.point ) );
+      azs.append( s.azimuthDeg );
+    }
+  }
+  m_toolHost->setEditSources( pts, azs );
+}
+
+void SourceSinkDrawController::resumeEditModeAfterDrawing()
+{
+  if ( !m_editModeWanted || isDrawing() || isReadOnly() || !m_wf || !m_wf->hasActiveDocument() )
+    return;
+  if ( !m_canvasCtl )
+    return;
+  if ( m_toolHost->startEditSession( m_canvasCtl.data() ) )
+  {
+    syncEditSources();
+    emit editModeChanged( true );
+  }
+}
+
+bool SourceSinkDrawController::promptEditSourceAzimuthFor( const QString &sourceId, QWidget *parent )
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止修改源方位角" );
+    QMessageBox::warning( parent, tr( "编辑源方位角" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+    return false;
+  for ( const SourceFeature &s : m_wf->document().sources )
+  {
+    if ( s.id != sourceId )
+      continue;
+    bool okAz = false;
+    const double newAz = QInputDialog::getDouble(
+        parent, tr( "编辑源方位角" ),
+        tr( "源点「%1」方位角属性 azimuthDeg（0°–360°，正北 0° 顺时针）：" ).arg( s.name ),
+        s.azimuthDeg, -360.0, 720.0, 1, &okAz );
+    if ( !okAz )
+      return false;
+    const paleo::VoidResult res = editSourceAzimuth( s.id, newAz );
+    if ( !res )
+    {
+      QMessageBox::warning( parent, tr( "编辑源方位角失败" ), res.message() );
+      emit statusMessage( res.message() );
+      return false;
+    }
+    return true;
+  }
+  emit statusMessage( tr( "未找到源点：%1" ).arg( sourceId ) );
+  return false;
+}
+
+paleo::Result<CommitResult> SourceSinkDrawController::commitVersion()
+{
+  if ( !m_wf )
+    return paleo::Result<CommitResult>::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                               QStringLiteral( "源汇工作流未初始化" ) );
+  return m_wf->commitVersion();
+}
+
+paleo::Result<CommitResult> SourceSinkDrawController::publishVersion( bool registerMapExport )
+{
+  if ( !m_wf )
+    return paleo::Result<CommitResult>::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                               QStringLiteral( "源汇工作流未初始化" ) );
+  return m_wf->publishVersion( registerMapExport );
+}
+
+paleo::Result<QStringList> SourceSinkDrawController::exportVector( const QString &destPath,
+                                                                   const QString &format ) const
+{
+  if ( !m_wf )
+    return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                              QStringLiteral( "源汇工作流未初始化" ) );
+  return m_wf->exportVector( destPath, format );
+}
+
+QString SourceSinkDrawController::chooseFrameworkUnitInteractive( QWidget *parent )
+{
+  if ( m_unitProvider )
+  {
+    const QString preset = m_unitProvider().trimmed();
+    if ( !preset.isEmpty() )
+      return preset;
+  }
+  if ( !m_wf )
+    return QString();
+  const auto units = m_wf->availableUnits();
+  if ( units.isEmpty() )
+    return QString();
+  if ( units.size() == 1 )
+    return units.first().id;
+
+  QStringList labels;
+  QStringList ids;
+  for ( const auto &u : units )
+  {
+    const QString path = m_wf->unitDisplayPath( u.id );
+    labels.append( path.isEmpty() ? u.name : path );
+    ids.append( u.id );
+  }
+  bool ok = false;
+  const QString picked = QInputDialog::getItem(
+      parent, tr( "选择地层格架单元" ),
+      tr( "源汇系统归属在具体地层格架单元下，请选择单元：" ),
+      labels, 0, false, &ok );
+  if ( !ok )
+    return QString();
+  const int idx = labels.indexOf( picked );
+  return ( idx >= 0 && idx < ids.size() ) ? ids[idx] : QString();
+}
+
+bool SourceSinkDrawController::ensureFrameworkAndDocument( QWidget *parent )
+{
+  if ( !m_wf || !m_wf->hasFramework() )
+  {
+    const QString msg = tr( "当前工程还没有地层格架，请先在「地层对比 / 地层格架」中创建地层格架并划分单元。" );
+    QMessageBox::information( parent, tr( "需要先建立地层格架" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  const QString unitId = chooseFrameworkUnitInteractive( parent );
+  if ( unitId.isEmpty() )
+    return false;
+  const paleo::VoidResult res = createOrOpenForUnit( unitId );
+  if ( !res )
+  {
+    QMessageBox::warning( parent, tr( "源汇系统" ), res.message() );
+    emit statusMessage( res.message() );
+    return false;
+  }
+  return true;
+}
+
+bool SourceSinkDrawController::promptNewOrOpen( QWidget *parent )
+{
+  return ensureFrameworkAndDocument( parent );
+}
+
+bool SourceSinkDrawController::promptOpenExisting( QWidget *parent )
+{
+  const DataCatalog *cat = m_wf ? m_wf->catalog() : nullptr;
+  if ( !cat )
+  {
+    emit statusMessage( tr( "请先打开工程" ) );
+    return false;
+  }
+  QStringList labels;
+  QStringList assetIds;
+  for ( const CatalogAsset &a : cat->assets() )
+  {
+    if ( a.type != QLatin1String( kAssetType ) )
+      continue;
+    const CatalogVersion v = cat->currentVersion( a.id );
+    const QString unitPath = v.extra.value( QStringLiteral( "unitPath" ) ).toString();
+    labels.append( unitPath.isEmpty() ? a.displayName : QStringLiteral( "%1（%2）" ).arg( a.displayName, unitPath ) );
+    assetIds.append( a.id );
+  }
+  if ( assetIds.isEmpty() )
+    return ensureFrameworkAndDocument( parent );
+
+  bool ok = false;
+  const QString picked = QInputDialog::getItem(
+      parent, tr( "打开 / 编辑源汇系统" ),
+      tr( "选择要打开编辑的源汇系统：" ),
+      labels, 0, false, &ok );
+  if ( !ok )
+    return false;
+  const int idx = labels.indexOf( picked );
+  if ( idx < 0 || idx >= assetIds.size() )
+    return false;
+  const paleo::VoidResult res = openAsset( assetIds[idx] );
+  if ( !res )
+  {
+    QMessageBox::warning( parent, tr( "打开源汇系统失败" ), res.message() );
+    emit statusMessage( res.message() );
+    return false;
+  }
+  return true;
+}
+
+bool SourceSinkDrawController::promptEditSourceAzimuth( QWidget *parent )
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止修改源方位角" );
+    QMessageBox::warning( parent, tr( "编辑源方位角" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+  {
+    const QString msg = tr( "请先打开或新建一个源汇系统" );
+    QMessageBox::information( parent, tr( "编辑源方位角" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  const auto &sources = m_wf->document().sources;
+  if ( sources.isEmpty() )
+  {
+    const QString msg = tr( "当前源汇系统尚无源点，请先点击「绘制源」添加源点" );
+    QMessageBox::information( parent, tr( "编辑源方位角" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+
+  int idx = 0;
+  if ( sources.size() > 1 )
+  {
+    QStringList labels;
+    for ( const auto &s : sources )
+    {
+      labels.append( tr( "%1 · %2（当前 %3°）" )
+                         .arg( s.id, s.name )
+                         .arg( s.azimuthDeg, 0, 'f', 1 ) );
+    }
+    bool okPick = false;
+    const QString picked = QInputDialog::getItem(
+        parent, tr( "选择要编辑方位的源点" ),
+        tr( "源方向作为点属性 azimuthDeg 存储，请选择源点：" ),
+        labels, 0, false, &okPick );
+    if ( !okPick )
+      return false;
+    idx = labels.indexOf( picked );
+    if ( idx < 0 || idx >= sources.size() )
+      return false;
+  }
+
+  const SourceFeature &target = sources[idx];
+  bool okAz = false;
+  const double newAz = QInputDialog::getDouble(
+      parent, tr( "编辑源方位角" ),
+      tr( "源点「%1」方位角属性 azimuthDeg（0°–360°，正北 0° 顺时针）：" ).arg( target.name ),
+      target.azimuthDeg, -360.0, 720.0, 1, &okAz );
+  if ( !okAz )
+    return false;
+
+  const paleo::VoidResult res = editSourceAzimuth( target.id, newAz );
+  if ( !res )
+  {
+    QMessageBox::warning( parent, tr( "编辑源方位角失败" ), res.message() );
+    emit statusMessage( res.message() );
+    return false;
+  }
+  return true;
+}
+
+bool SourceSinkDrawController::promptCommitVersion( QWidget *parent )
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止保存源汇版本" );
+    QMessageBox::warning( parent, tr( "保存源汇版本" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+  {
+    const QString msg = tr( "请先打开或新建一个源汇系统" );
+    QMessageBox::information( parent, tr( "保存源汇版本" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  const auto res = commitVersion();
+  if ( !res )
+  {
+    QMessageBox::warning( parent, tr( "保存源汇版本失败" ), res.message() );
+    emit statusMessage( res.message() );
+    return false;
+  }
+  return true;
+}
+
+bool SourceSinkDrawController::promptPublishVersion( QWidget *parent )
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止发布源汇成果" );
+    QMessageBox::warning( parent, tr( "发布源汇成果" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+  {
+    const QString msg = tr( "请先打开或新建一个源汇系统" );
+    QMessageBox::information( parent, tr( "发布源汇成果" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  const auto res = publishVersion( true );
+  if ( !res )
+  {
+    QMessageBox::warning( parent, tr( "发布源汇成果失败" ), res.message() );
+    emit statusMessage( res.message() );
+    return false;
+  }
+  return true;
+}
+
+bool SourceSinkDrawController::promptExportVector( QWidget *parent )
+{
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+  {
+    emit statusMessage( tr( "请先打开或新建一个源汇系统" ) );
+    return false;
+  }
+  QString selectedFilter;
+  const QString path = QFileDialog::getSaveFileName(
+      parent, tr( "导出源汇系统矢量" ), QStringLiteral( "source_sink.gpkg" ),
+      tr( "GeoPackage (*.gpkg);;GeoJSON (*.geojson);;ESRI Shapefile (*.shp)" ),
+      &selectedFilter );
+  if ( path.isEmpty() )
+    return false;
+  QString fmt = QFileInfo( path ).suffix().toLower();
+  if ( fmt.isEmpty() )
+  {
+    if ( selectedFilter.contains( QStringLiteral( "geojson" ), Qt::CaseInsensitive ) )
+      fmt = QStringLiteral( "geojson" );
+    else if ( selectedFilter.contains( QStringLiteral( "shp" ), Qt::CaseInsensitive ) )
+      fmt = QStringLiteral( "shp" );
+    else
+      fmt = QStringLiteral( "gpkg" );
+  }
+  const auto res = m_wf->exportVector( path, fmt );
+  if ( !res )
+  {
+    QMessageBox::warning( parent, tr( "导出源汇矢量失败" ), res.message() );
+    emit statusMessage( res.message() );
+    return false;
+  }
+  emit statusMessage( tr( "已导出源汇矢量：%1" ).arg( res.value().join( QStringLiteral( ", " ) ) ) );
+  return true;
+}
+
+} // namespace SourceSink

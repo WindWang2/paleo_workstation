@@ -64,7 +64,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT SequenceFrameworkPanel : public QWidget
     void refreshDiagnostics();
     bool exportReport( const QString &path, QString *error = nullptr ) const;
 
-    QString currentUnitId() const;
+    Q_INVOKABLE QString currentUnitId() const;
     void setCurrentUnit( const QString &unitId );
 
     SequenceFrameworkColumnView *columnView() const { return m_column; }

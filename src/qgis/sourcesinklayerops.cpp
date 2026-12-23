@@ -1,0 +1,686 @@
+// 层：QGIS 封装
+#include "sourcesinklayerops.h"
+#include "constraintcrs.h"
+#include "qgiscanvascontroller.h"
+#include "sourcesinkrotationedit.h"
+#include "constraintcrs.h"
+#include "../domain/sourcesink/sourcesinksystem.h"
+
+#include <qgis.h>
+#include <qgscoordinatereferencesystem.h>
+#include <qgscoordinatetransform.h>
+#include <qgsexception.h>
+#include <qgsfillsymbol.h>
+#include <qgsfillsymbollayer.h>
+#include <qgsmapcanvas.h>
+#include <qgsmapmouseevent.h>
+#include <qgsmaprenderersequentialjob.h>
+#include <qgsmapsettings.h>
+#include <qgsmaptool.h>
+#include <qgsmarkersymbol.h>
+#include <qgsmarkersymbollayer.h>
+#include <qgsproject.h>
+#include <qgsproperty.h>
+#include <qgsrubberband.h>
+#include <qgssinglesymbolrenderer.h>
+#include <qgssymbollayer.h>
+#include <qgsvectorlayer.h>
+
+#include <QColor>
+#include <QImage>
+#include <QKeyEvent>
+#include <QPointer>
+#include <cmath>
+#include <memory>
+
+namespace SourceSink
+{
+
+namespace
+{
+
+QString layerKeySources( const QString &unitId )
+{
+  return QStringLiteral( "source_sink.%1.sources" ).arg( unitId );
+}
+
+QString layerKeySinks( const QString &unitId )
+{
+  return QStringLiteral( "source_sink.%1.sinks" ).arg( unitId );
+}
+
+void applySourceArrowStyle( QgsVectorLayer *layer )
+{
+  if ( !layer )
+    return;
+  auto *arrow = new QgsSimpleMarkerSymbolLayer( Qgis::MarkerShape::Arrow );
+  arrow->setSize( 8.0 );
+  arrow->setSizeUnit( Qgis::RenderUnit::Millimeters );
+  arrow->setColor( QColor( QStringLiteral( "#D94E28" ) ) );
+  arrow->setStrokeColor( QColor( QStringLiteral( "#6E220E" ) ) );
+  arrow->setStrokeWidth( 0.45 );
+  arrow->setDataDefinedProperty( QgsSymbolLayer::Property::Angle,
+                                 QgsProperty::fromField( QStringLiteral( "azimuthDeg" ) ) );
+
+  auto *anchor = new QgsSimpleMarkerSymbolLayer( Qgis::MarkerShape::Circle );
+  anchor->setSize( 2.6 );
+  anchor->setSizeUnit( Qgis::RenderUnit::Millimeters );
+  anchor->setColor( QColor( QStringLiteral( "#FFFFFF" ) ) );
+  anchor->setStrokeColor( QColor( QStringLiteral( "#6E220E" ) ) );
+  anchor->setStrokeWidth( 0.5 );
+
+  QgsSymbolLayerList layers;
+  layers.append( arrow );
+  layers.append( anchor );
+  auto *symbol = new QgsMarkerSymbol( layers );
+  layer->setRenderer( new QgsSingleSymbolRenderer( symbol ) );
+}
+
+void applySinkPolygonStyle( QgsVectorLayer *layer )
+{
+  if ( !layer )
+    return;
+  auto *fill = new QgsSimpleFillSymbolLayer();
+  fill->setColor( QColor( 43, 124, 179, 72 ) );
+  fill->setStrokeColor( QColor( QStringLiteral( "#1B5E8A" ) ) );
+  fill->setStrokeWidth( 0.7 );
+  fill->setStrokeWidthUnit( Qgis::RenderUnit::Millimeters );
+
+  QgsSymbolLayerList layers;
+  layers.append( fill );
+  auto *symbol = new QgsFillSymbol( layers );
+  layer->setRenderer( new QgsSingleSymbolRenderer( symbol ) );
+}
+
+void assignCrsIfMissing( QgsVectorLayer *layer )
+{
+  if ( !layer )
+    return;
+  if ( !layer->crs().isValid() )
+    layer->setCrs( paleo::constraintcrs::storeCrs() );
+}
+
+// 源绘制工具：左键落点，拖曳定方位（写入 azimuthDeg 属性），松开即完成；Esc/右键取消。
+class SourcePointAzimuthTool : public QgsMapTool
+{
+  public:
+    using DoneCb = std::function<void( const QPointF &, double )>;
+    using AbortCb = std::function<void()>;
+
+    SourcePointAzimuthTool( QgsMapCanvas *canvas, DoneCb onDone, AbortCb onAbort )
+      : QgsMapTool( canvas ), m_onDone( std::move( onDone ) ), m_onAbort( std::move( onAbort ) )
+    {
+      setCursor( Qt::CrossCursor );
+    }
+
+    ~SourcePointAzimuthTool() override { clearRubber(); }
+
+    void deactivate() override
+    {
+      clearRubber();
+      QgsMapTool::deactivate();
+    }
+
+    void canvasPressEvent( QgsMapMouseEvent *e ) override
+    {
+      if ( !e )
+        return;
+      if ( e->button() == Qt::RightButton )
+      {
+        clearRubber();
+        if ( m_onAbort )
+          m_onAbort();
+        return;
+      }
+      if ( e->button() == Qt::LeftButton )
+      {
+        const QgsPointXY pt = toMapCoordinates( e->pos() );
+        m_origin = QPointF( pt.x(), pt.y() );
+        m_dragging = true;
+        clearRubber();
+        m_rubber = new QgsRubberBand( mCanvas, Qgis::GeometryType::Line );
+        m_rubber->setColor( QColor( QStringLiteral( "#D94E28" ) ) );
+        m_rubber->setWidth( 2 );
+        m_rubber->addPoint( pt, false );
+        m_rubber->addPoint( pt, true );
+      }
+    }
+
+    void canvasMoveEvent( QgsMapMouseEvent *e ) override
+    {
+      if ( !m_dragging || !e || !m_rubber )
+        return;
+      const QgsPointXY pt = toMapCoordinates( e->pos() );
+      m_rubber->movePoint( 1, pt );
+    }
+
+    void canvasReleaseEvent( QgsMapMouseEvent *e ) override
+    {
+      if ( !m_dragging || !e || e->button() != Qt::LeftButton )
+        return;
+      const QgsPointXY endPt = toMapCoordinates( e->pos() );
+      const QPointF target( endPt.x(), endPt.y() );
+      const double dist = std::hypot( target.x() - m_origin.x(), target.y() - m_origin.y() );
+      const double az = dist > 1e-6 ? azimuthFromPoints( m_origin, target ) : 0.0;
+      m_dragging = false;
+      clearRubber();
+      if ( m_onDone )
+        m_onDone( m_origin, az );
+    }
+
+    void keyPressEvent( QKeyEvent *e ) override
+    {
+      if ( e && e->key() == Qt::Key_Escape )
+      {
+        m_dragging = false;
+        clearRubber();
+        if ( m_onAbort )
+          m_onAbort();
+        e->accept();
+        return;
+      }
+      QgsMapTool::keyPressEvent( e );
+    }
+
+  private:
+    void clearRubber()
+    {
+      if ( m_rubber )
+      {
+        delete m_rubber;
+        m_rubber = nullptr;
+      }
+    }
+
+    DoneCb m_onDone;
+    AbortCb m_onAbort;
+    QPointF m_origin;
+    bool m_dragging = false;
+    QgsRubberBand *m_rubber = nullptr;
+};
+
+// 汇绘制工具：左键逐点绘多边形，右键结束（≥3 顶点），Esc 取消。
+class SinkPolygonTool : public QgsMapTool
+{
+  public:
+    using DoneCb = std::function<void( const QPolygonF & )>;
+    using AbortCb = std::function<void()>;
+
+    SinkPolygonTool( QgsMapCanvas *canvas, DoneCb onDone, AbortCb onAbort )
+      : QgsMapTool( canvas ), m_onDone( std::move( onDone ) ), m_onAbort( std::move( onAbort ) )
+    {
+      setCursor( Qt::CrossCursor );
+    }
+
+    ~SinkPolygonTool() override { clearRubber(); }
+
+    void deactivate() override
+    {
+      clearRubber();
+      m_points.clear();
+      QgsMapTool::deactivate();
+    }
+
+    void canvasReleaseEvent( QgsMapMouseEvent *e ) override
+    {
+      if ( !e )
+        return;
+      if ( e->button() == Qt::LeftButton )
+      {
+        const QgsPointXY pt = toMapCoordinates( e->pos() );
+        m_points.append( QPointF( pt.x(), pt.y() ) );
+        if ( !m_rubber )
+        {
+          m_rubber = new QgsRubberBand( mCanvas, Qgis::GeometryType::Polygon );
+          m_rubber->setColor( QColor( 27, 94, 138, 180 ) );
+          m_rubber->setFillColor( QColor( 43, 124, 179, 72 ) );
+          m_rubber->setWidth( 2 );
+        }
+        m_rubber->addPoint( pt, true );
+      }
+      else if ( e->button() == Qt::RightButton )
+      {
+        if ( m_points.size() >= 3 )
+        {
+          const QPolygonF poly = closedRing( m_points );
+          m_points.clear();
+          clearRubber();
+          if ( m_onDone )
+            m_onDone( poly );
+        }
+        else
+        {
+          m_points.clear();
+          clearRubber();
+          if ( m_onAbort )
+            m_onAbort();
+        }
+      }
+    }
+
+    void keyPressEvent( QKeyEvent *e ) override
+    {
+      if ( e && e->key() == Qt::Key_Escape )
+      {
+        m_points.clear();
+        clearRubber();
+        if ( m_onAbort )
+          m_onAbort();
+        e->accept();
+        return;
+      }
+      QgsMapTool::keyPressEvent( e );
+    }
+
+  private:
+    void clearRubber()
+    {
+      if ( m_rubber )
+      {
+        delete m_rubber;
+        m_rubber = nullptr;
+      }
+    }
+
+    DoneCb m_onDone;
+    AbortCb m_onAbort;
+    QPolygonF m_points;
+    QgsRubberBand *m_rubber = nullptr;
+};
+
+} // namespace
+
+
+paleo::Result<QPointF> transformPointToLocalGrid( const QPointF &srcPoint, const QString &sourceCrsWkt )
+{
+  if ( !isValidPoint( srcPoint ) )
+    return paleo::Result<QPointF>::error( QStringLiteral( "sourcesink.invalid_point" ),
+                                          QStringLiteral( "源点坐标无效" ) );
+  const QgsCoordinateReferenceSystem srcCrs = QgsCoordinateReferenceSystem::fromWkt( sourceCrsWkt );
+  const QString wktIn = pointToWkt( srcPoint );
+  QString wktOut;
+  QString crsErr;
+  const QgsCoordinateTransformContext ctx = QgsProject::instance()
+                                                ? QgsProject::instance()->transformContext()
+                                                : QgsCoordinateTransformContext();
+  if ( !paleo::constraintcrs::toStoreWkt( wktIn, srcCrs, ctx, &wktOut, &crsErr ) )
+    return paleo::Result<QPointF>::error( QStringLiteral( "sourcesink.crs_transform_failed" ), crsErr );
+  return wktToPoint( wktOut );
+}
+
+paleo::Result<QPolygonF> transformPolygonToLocalGrid( const QPolygonF &srcPoly, const QString &sourceCrsWkt )
+{
+  const paleo::VoidResult v = validatePolygon( srcPoly );
+  if ( !v )
+    return paleo::Result<QPolygonF>::error( v.code(), v.message() );
+  const QgsCoordinateReferenceSystem srcCrs = QgsCoordinateReferenceSystem::fromWkt( sourceCrsWkt );
+  const QString wktIn = polygonToWkt( srcPoly );
+  QString wktOut;
+  QString crsErr;
+  const QgsCoordinateTransformContext ctx = QgsProject::instance()
+                                                ? QgsProject::instance()->transformContext()
+                                                : QgsCoordinateTransformContext();
+  if ( !paleo::constraintcrs::toStoreWkt( wktIn, srcCrs, ctx, &wktOut, &crsErr ) )
+    return paleo::Result<QPolygonF>::error( QStringLiteral( "sourcesink.crs_transform_failed" ), crsErr );
+  return wktToPolygon( wktOut );
+}
+
+paleo::Result<QPointF> transformPointFromCanvas( QgisCanvasController *canvasCtl, const QPointF &canvasPoint )
+{
+  if ( !canvasCtl || !canvasCtl->canvas() )
+    return paleo::Result<QPointF>::error( QStringLiteral( "sourcesink.no_canvas" ),
+                                          QStringLiteral( "地图画布未就绪" ) );
+  const QgsCoordinateReferenceSystem crs = canvasCtl->canvas()->mapSettings().destinationCrs();
+  return transformPointToLocalGrid( canvasPoint, crs.toWkt() );
+}
+
+paleo::Result<QPolygonF> transformPolygonFromCanvas( QgisCanvasController *canvasCtl, const QPolygonF &canvasPoly )
+{
+  if ( !canvasCtl || !canvasCtl->canvas() )
+    return paleo::Result<QPolygonF>::error( QStringLiteral( "sourcesink.no_canvas" ),
+                                            QStringLiteral( "地图画布未就绪" ) );
+  const QgsCoordinateReferenceSystem crs = canvasCtl->canvas()->mapSettings().destinationCrs();
+  return transformPolygonToLocalGrid( canvasPoly, crs.toWkt() );
+}
+
+static QgsProject *resolveTargetProject( QgisCanvasController *canvasCtl )
+{
+  if ( canvasCtl )
+  {
+    if ( QgsMapCanvas *c = canvasCtl->canvas() )
+    {
+      if ( QgsProject *p = c->project() )
+        return p;
+    }
+  }
+  return QgsProject::instance();
+}
+
+paleo::Result<LoadedLayerIds> loadIntoProject( const QString &gpkgPath, const QString &title,
+                                               const QString &unitId, QgisCanvasController *canvasCtl )
+{
+  QgsProject *proj = resolveTargetProject( canvasCtl );
+  if ( !proj )
+    return paleo::Result<LoadedLayerIds>::error( QStringLiteral( "sourcesink.no_qgs_project" ),
+                                                 QStringLiteral( "QgsProject 未初始化" ) );
+
+  removeFromProject( unitId, canvasCtl );
+
+  const QString baseTitle = title.trimmed().isEmpty() ? QStringLiteral( "源汇系统" ) : title.trimmed();
+  const QString sinkUri = gpkgPath + QStringLiteral( "|layername=sinks" );
+  const QString srcUri = gpkgPath + QStringLiteral( "|layername=sources" );
+
+  auto sinksLayer = std::make_unique<QgsVectorLayer>( sinkUri, baseTitle + QStringLiteral( " · 汇" ), QStringLiteral( "ogr" ) );
+  auto sourcesLayer = std::make_unique<QgsVectorLayer>( srcUri, baseTitle + QStringLiteral( " · 源" ), QStringLiteral( "ogr" ) );
+
+  if ( !sourcesLayer->isValid() || !sinksLayer->isValid() )
+    return paleo::Result<LoadedLayerIds>::error(
+        QStringLiteral( "sourcesink.layer_load_failed" ),
+        QStringLiteral( "无法从 GPKG 加载源汇图层：%1" ).arg( gpkgPath ) );
+
+  assignCrsIfMissing( sinksLayer.get() );
+  assignCrsIfMissing( sourcesLayer.get() );
+  applySinkPolygonStyle( sinksLayer.get() );
+  applySourceArrowStyle( sourcesLayer.get() );
+
+  sinksLayer->setCustomProperty( QStringLiteral( "paleoLayerId" ), layerKeySinks( unitId ) );
+  sourcesLayer->setCustomProperty( QStringLiteral( "paleoLayerId" ), layerKeySources( unitId ) );
+
+  LoadedLayerIds ids;
+  ids.sinksLayerId = sinksLayer->id();
+  ids.sinksLayerName = sinksLayer->name();
+  ids.sourcesLayerId = sourcesLayer->id();
+  ids.sourcesLayerName = sourcesLayer->name();
+
+  // 先加汇（面），再加源（点箭头），保证源箭头压在汇多边形之上可见。
+  proj->addMapLayer( sinksLayer.release() );
+  proj->addMapLayer( sourcesLayer.release() );
+
+  if ( canvasCtl )
+  {
+    if ( QgsMapCanvas *c = canvasCtl->canvasIfCreated() )
+      c->refresh();
+  }
+
+  return paleo::Result<LoadedLayerIds>::ok( std::move( ids ) );
+}
+
+bool removeFromProject( const QString &unitId, QgisCanvasController *canvasCtl )
+{
+  QgsProject *proj = resolveTargetProject( canvasCtl );
+  if ( !proj || unitId.trimmed().isEmpty() )
+    return false;
+  const QString keySrc = layerKeySources( unitId );
+  const QString keySnk = layerKeySinks( unitId );
+  QStringList toRemove;
+  const auto layers = proj->mapLayers();
+  for ( auto it = layers.constBegin(); it != layers.constEnd(); ++it )
+  {
+    if ( !it.value() )
+      continue;
+    const QString pid = it.value()->customProperty( QStringLiteral( "paleoLayerId" ) ).toString();
+    if ( pid == keySrc || pid == keySnk )
+      toRemove.append( it.key() );
+  }
+  if ( !toRemove.isEmpty() )
+    proj->removeMapLayers( toRemove );
+  return !toRemove.isEmpty();
+}
+
+bool verifySourceArrowSymbolBinding( const QString &sourcesLayerId, QString *boundFieldOut )
+{
+  QgsProject *proj = QgsProject::instance();
+  if ( !proj )
+    return false;
+  auto *vl = qobject_cast<QgsVectorLayer *>( proj->mapLayer( sourcesLayerId ) );
+  if ( !vl )
+    return false;
+  auto *renderer = dynamic_cast<QgsSingleSymbolRenderer *>( vl->renderer() );
+  if ( !renderer || !renderer->symbol() || renderer->symbol()->symbolLayerCount() < 1 )
+    return false;
+  QgsSymbolLayer *sl = renderer->symbol()->symbolLayer( 0 );
+  if ( !sl )
+    return false;
+  const QgsProperty prop = sl->dataDefinedProperties().property( QgsSymbolLayer::Property::Angle );
+  if ( !prop.isActive() )
+    return false;
+  if ( boundFieldOut )
+    *boundFieldOut = prop.field();
+  return prop.field() == QLatin1String( "azimuthDeg" );
+}
+
+paleo::VoidResult renderGpkgPreviewPng( const QString &gpkgPath, const QString &outPngPath,
+                                        int width, int height )
+{
+  auto sinksLayer = std::make_unique<QgsVectorLayer>( gpkgPath + QStringLiteral( "|layername=sinks" ),
+                                                      QStringLiteral( "sinks" ), QStringLiteral( "ogr" ) );
+  auto sourcesLayer = std::make_unique<QgsVectorLayer>( gpkgPath + QStringLiteral( "|layername=sources" ),
+                                                        QStringLiteral( "sources" ), QStringLiteral( "ogr" ) );
+  if ( !sourcesLayer->isValid() || !sinksLayer->isValid() )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.render_invalid_gpkg" ),
+                                     QStringLiteral( "渲染预览失败：GPKG 图层无效" ) );
+  assignCrsIfMissing( sinksLayer.get() );
+  assignCrsIfMissing( sourcesLayer.get() );
+  applySinkPolygonStyle( sinksLayer.get() );
+  applySourceArrowStyle( sourcesLayer.get() );
+
+  QgsRectangle extent = sinksLayer->extent();
+  if ( !sourcesLayer->extent().isEmpty() )
+    extent.combineExtentWith( sourcesLayer->extent() );
+  if ( extent.isEmpty() )
+    extent = QgsRectangle( 0, 0, 1000, 1000 );
+  extent.scale( 1.25 );
+
+  QgsMapSettings settings;
+  settings.setDestinationCrs( paleo::constraintcrs::storeCrs() );
+  settings.setOutputSize( QSize( width, height ) );
+  settings.setBackgroundColor( QColor( QStringLiteral( "#FAF8F5" ) ) );
+  settings.setExtent( extent );
+  // 渲染序：列表顶部先绘于最上层 → sources 在 sinks 之上
+  settings.setLayers( { sourcesLayer.get(), sinksLayer.get() } );
+
+  QgsMapRendererSequentialJob job( settings );
+  job.start();
+  job.waitForFinished();
+  const QImage img = job.renderedImage();
+  if ( img.isNull() || !img.save( outPngPath, "PNG" ) )
+    return paleo::VoidResult::error(
+        QStringLiteral( "sourcesink.render_save_failed" ),
+        QStringLiteral( "保存源汇渲染预览 PNG 失败：%1" ).arg( outPngPath ) );
+  return paleo::VoidResult::ok( {} );
+}
+
+struct SourceSinkCanvasToolHost::Impl
+{
+  QPointer<QgisCanvasController> canvasCtl;
+  QPointer<QgsMapTool> tool;
+  SourceSinkRotationEditSession *edit = nullptr;
+  QPointer<QgisCanvasController> editCanvasCtl;
+};
+
+SourceSinkCanvasToolHost::SourceSinkCanvasToolHost( QObject *parent )
+  : QObject( parent ), m_impl( new Impl() )
+{
+}
+
+SourceSinkCanvasToolHost::~SourceSinkCanvasToolHost()
+{
+  stopCapture();
+  stopEditSession();
+  delete m_impl;
+  m_impl = nullptr;
+}
+
+paleo::VoidResult SourceSinkCanvasToolHost::startSourceCapture( QgisCanvasController *canvasCtl )
+{
+  if ( !canvasCtl || !canvasCtl->canvas() )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_canvas" ),
+                                     QStringLiteral( "地图画布未就绪" ) );
+  stopEditSession();
+  stopCapture();
+  m_impl->canvasCtl = canvasCtl;
+  auto *tool = new SourcePointAzimuthTool(
+      canvasCtl->canvas(),
+      [this, ctl = QPointer<QgisCanvasController>( canvasCtl )]( const QPointF &pt, double az ) {
+        const auto res = transformPointFromCanvas( ctl.data(), pt );
+        if ( !res )
+        {
+          emit captureError( res.message() );
+          return;
+        }
+        emit sourceCaptured( res.value(), normalizeAzimuthDeg( az ) );
+      },
+      [this]() {
+        stopCapture();
+        emit captureAborted();
+      } );
+  m_impl->tool = tool;
+  canvasCtl->setMapTool( tool );
+  return paleo::VoidResult::ok( {} );
+}
+
+paleo::VoidResult SourceSinkCanvasToolHost::startSinkCapture( QgisCanvasController *canvasCtl )
+{
+  if ( !canvasCtl || !canvasCtl->canvas() )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_canvas" ),
+                                     QStringLiteral( "地图画布未就绪" ) );
+  stopEditSession();
+  stopCapture();
+  m_impl->canvasCtl = canvasCtl;
+  auto *tool = new SinkPolygonTool(
+      canvasCtl->canvas(),
+      [this, ctl = QPointer<QgisCanvasController>( canvasCtl )]( const QPolygonF &poly ) {
+        const auto res = transformPolygonFromCanvas( ctl.data(), poly );
+        if ( !res )
+        {
+          emit captureError( res.message() );
+          return;
+        }
+        emit sinkCaptured( res.value() );
+      },
+      [this]() {
+        stopCapture();
+        emit captureAborted();
+      } );
+  m_impl->tool = tool;
+  canvasCtl->setMapTool( tool );
+  return paleo::VoidResult::ok( {} );
+}
+
+void SourceSinkCanvasToolHost::stopCapture()
+{
+  if ( !m_impl )
+    return;
+  if ( m_impl->canvasCtl && m_impl->tool && m_impl->canvasCtl->activeTool() == m_impl->tool )
+    m_impl->canvasCtl->deactivateTool();
+  if ( m_impl->tool )
+  {
+    m_impl->tool->deleteLater();
+    m_impl->tool = nullptr;
+  }
+}
+
+bool SourceSinkCanvasToolHost::isCapturing() const
+{
+  return m_impl && m_impl->canvasCtl && m_impl->tool && m_impl->canvasCtl->activeTool() == m_impl->tool;
+}
+
+
+paleo::VoidResult SourceSinkCanvasToolHost::startEditSession( QgisCanvasController *canvasCtl )
+{
+  if ( !canvasCtl || !canvasCtl->canvas() )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_canvas" ),
+                                     QStringLiteral( "地图画布未就绪" ) );
+  stopCapture();
+  if ( !m_impl->edit )
+  {
+    m_impl->edit = new SourceSinkRotationEditSession( this );
+    connect( m_impl->edit, &SourceSinkRotationEditSession::azimuthEdited,
+             this, &SourceSinkCanvasToolHost::editAzimuthChanged );
+    connect( m_impl->edit, &SourceSinkRotationEditSession::numericAzimuthRequested,
+             this, &SourceSinkCanvasToolHost::editNumericAzimuthRequested );
+    connect( m_impl->edit, &SourceSinkRotationEditSession::selectionChanged,
+             this, &SourceSinkCanvasToolHost::editSelectionChanged );
+    connect( m_impl->edit, &SourceSinkRotationEditSession::sessionEnded, this, [this]() {
+      // 工具被其它地图工具替换：会话自然结束（不在此删除工具，稍后惰性清理）。
+      emit editSessionEnded();
+    } );
+  }
+  m_impl->editCanvasCtl = canvasCtl;
+  if ( !m_impl->edit->start( canvasCtl->canvas() ) )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.edit_tool_failed" ),
+                                     QStringLiteral( "无法进入源汇编辑模式" ) );
+  return paleo::VoidResult::ok( {} );
+}
+
+void SourceSinkCanvasToolHost::stopEditSession()
+{
+  if ( m_impl && m_impl->edit )
+  {
+    m_impl->edit->stop();
+  }
+}
+
+bool SourceSinkCanvasToolHost::isEditSessionActive() const
+{
+  return m_impl && m_impl->edit && m_impl->edit->isActive();
+}
+
+void SourceSinkCanvasToolHost::setEditSources( const QVector<QPair<QString, QPointF>> &idsAndLocalPoints,
+                                              const QVector<double> &azimuths )
+{
+  if ( !m_impl || !m_impl->edit )
+    return;
+  QVector<RotationEditSource> out;
+  QgsMapCanvas *canvas = m_impl->editCanvasCtl ? m_impl->editCanvasCtl->canvasIfCreated() : nullptr;
+  const QgsCoordinateReferenceSystem canvasCrs = canvas ? canvas->mapSettings().destinationCrs()
+                                                        : QgsCoordinateReferenceSystem();
+  const QgsCoordinateReferenceSystem storeCrs = paleo::constraintcrs::storeCrs();
+  const bool needXform = canvas && canvasCrs.isValid() && storeCrs.isValid() &&
+                         !( canvasCrs == storeCrs || canvasCrs.toWkt() == storeCrs.toWkt() );
+  for ( int i = 0; i < idsAndLocalPoints.size(); ++i )
+  {
+    RotationEditSource s;
+    s.id = idsAndLocalPoints[i].first;
+    s.canvasPoint = idsAndLocalPoints[i].second;
+    if ( needXform )
+    {
+      try
+      {
+        QgsCoordinateTransform xf( storeCrs, canvasCrs, QgsProject::instance() );
+        const QgsPointXY p = xf.transform( QgsPointXY( s.canvasPoint.x(), s.canvasPoint.y() ) );
+        s.canvasPoint = QPointF( p.x(), p.y() );
+      }
+      catch ( const QgsCsException & )
+      {
+        continue;
+      }
+    }
+    s.azimuthDeg = i < azimuths.size() ? normalizeAzimuthDeg( azimuths[i] ) : 0.0;
+    out.append( s );
+  }
+  m_impl->edit->setSources( out );
+}
+
+QString SourceSinkCanvasToolHost::selectedEditSourceId() const
+{
+  return ( m_impl && m_impl->edit ) ? m_impl->edit->selectedSourceId() : QString();
+}
+
+void SourceSinkCanvasToolHost::selectEditSource( const QString &sourceId )
+{
+  if ( m_impl && m_impl->edit )
+    m_impl->edit->selectSource( sourceId );
+}
+
+bool SourceSinkCanvasToolHost::rotationHandleVisible() const
+{
+  return m_impl && m_impl->edit && m_impl->edit->handleVisible();
+}
+
+QPointF SourceSinkCanvasToolHost::rotationHandlePixelPosition() const
+{
+  return ( m_impl && m_impl->edit ) ? m_impl->edit->handlePixelPosition() : QPointF();
+}
+
+} // namespace SourceSink

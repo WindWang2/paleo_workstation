@@ -9467,6 +9467,42 @@ TWT：%4 ms
         <source>请先选择井或资料，再添加到 VDB 上传清单</source>
         <translation>请先选择井或资料，再添加到 VDB 上传清单</translation>
     </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="91"/>
+        <source>0 项 · 按格架单元管理</source>
+        <translation>0 项 · 按格架单元管理</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="113"/>
+        <source>v%1 · 源 %2 / 汇 %3%4</source>
+        <translation>v%1 · 源 %2 / 汇 %3%4</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="117"/>
+        <source> · 格架已变更</source>
+        <translation> · 格架已变更</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="119"/>
+        <source>格架单元：%1
+层位范围：%2 ~ %3
+源：%4 · 汇：%5
+%6</source>
+        <translation>格架单元：%1
+层位范围：%2 ~ %3
+源：%4 · 汇：%5
+%6</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="120"/>
+        <source>未指定格架单元</source>
+        <translation>未指定格架单元</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="140"/>
+        <source>%1 项 · 按格架单元管理</source>
+        <translation>%1 项 · 按格架单元管理</translation>
+    </message>
 </context>
 <context>
     <name>DataPage</name>
@@ -27587,6 +27623,46 @@ PDF：%3
     <message>
         <source>删除点位失败</source>
         <translation>删除点位失败</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ribbonpanels.cpp" line="818"/>
+        <source>源汇</source>
+        <translation>源汇</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ribbonpanels.cpp" line="826"/>
+        <source>新建源汇系统</source>
+        <translation>新建源汇系统</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ribbonpanels.cpp" line="827"/>
+        <source>绘制源</source>
+        <translation>绘制源</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ribbonpanels.cpp" line="828"/>
+        <source>绘制汇</source>
+        <translation>绘制汇</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ribbonpanels.cpp" line="829"/>
+        <source>打开 / 编辑</source>
+        <translation>打开 / 编辑</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ribbonpanels.cpp" line="830"/>
+        <source>编辑源方位</source>
+        <translation>编辑源方位</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ribbonpanels.cpp" line="832"/>
+        <source>发布成果</source>
+        <translation>发布成果</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ribbonpanels.cpp" line="833"/>
+        <source>导出矢量</source>
+        <translation>导出矢量</translation>
     </message>
 </context>
 <context>
@@ -65598,6 +65674,81 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象</source>
         <translation>在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象</translation>
     </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="216"/>
+        <source>在选中地层格架单元下新建源汇系统文档</source>
+        <translation>在选中地层格架单元下新建源汇系统文档</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="219"/>
+        <source>在平面画布落点并设置方位角属性 azimuthDeg</source>
+        <translation>在平面画布落点并设置方位角属性 azimuthDeg</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="221"/>
+        <source>在平面画布绘制汇多边形</source>
+        <translation>在平面画布绘制汇多边形</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="223"/>
+        <source>打开或编辑已有源汇系统</source>
+        <translation>打开或编辑已有源汇系统</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="225"/>
+        <source>修改已有源点的方位角属性 azimuthDeg</source>
+        <translation>修改已有源点的方位角属性 azimuthDeg</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="228"/>
+        <source>将当前源汇系统工作副本提交为目录受管版本</source>
+        <translation>将当前源汇系统工作副本提交为目录受管版本</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="231"/>
+        <source>发布源汇系统 OUTPUT 成果并登记到工区图件输出</source>
+        <translation>发布源汇系统 OUTPUT 成果并登记到工区图件输出</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="234"/>
+        <source>导出源汇系统为 GPKG/SHP/GeoJSON 并保留点几何与 azimuthDeg</source>
+        <translation>导出源汇系统为 GPKG/SHP/GeoJSON 并保留点几何与 azimuthDeg</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="216"/>
+        <source>新建源汇系统</source>
+        <translation>新建源汇系统</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="218"/>
+        <source>绘制源</source>
+        <translation>绘制源</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="221"/>
+        <source>绘制汇</source>
+        <translation>绘制汇</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="223"/>
+        <source>打开 / 编辑</source>
+        <translation>打开 / 编辑</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="225"/>
+        <source>编辑源方位</source>
+        <translation>编辑源方位</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="231"/>
+        <source>发布成果</source>
+        <translation>发布成果</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="234"/>
+        <source>导出矢量</source>
+        <translation>导出矢量</translation>
+    </message>
 </context>
 
   <context>
@@ -73592,6 +73743,199 @@ net_gross=0.62</translation>
     <message>
         <source> · 待复核</source>
         <translation> · 待复核</translation>
+    </message>
+</context>
+<context>
+    <name>SourceSink::SourceSinkDrawController</name>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="46"/>
+        <source>已取消源汇绘制</source>
+        <translation>已取消源汇绘制</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="105"/>
+        <source>工程处于只读状态，禁止绘制源点</source>
+        <translation>工程处于只读状态，禁止绘制源点</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="111"/>
+        <source>请先选择地层格架单元并新建或打开源汇系统</source>
+        <translation>请先选择地层格架单元并新建或打开源汇系统</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="123"/>
+        <source>绘制源：左键落点并拖曳确定方位（写入 azimuthDeg 属性），右键或 Esc 退出</source>
+        <translation>绘制源：左键落点并拖曳确定方位（写入 azimuthDeg 属性），右键或 Esc 退出</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="131"/>
+        <source>工程处于只读状态，禁止绘制汇多边形</source>
+        <translation>工程处于只读状态，禁止绘制汇多边形</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="149"/>
+        <source>绘制汇：左键逐点绘制多边形，右键完成，Esc 退出</source>
+        <translation>绘制汇：左键逐点绘制多边形，右键完成，Esc 退出</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="226"/>
+        <source>选择地层格架单元</source>
+        <translation>选择地层格架单元</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="227"/>
+        <source>源汇系统归属在具体地层格架单元下，请选择单元：</source>
+        <translation>源汇系统归属在具体地层格架单元下，请选择单元：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="239"/>
+        <source>当前工程还没有地层格架，请先在「地层对比 / 地层格架」中创建地层格架并划分单元。</source>
+        <translation>当前工程还没有地层格架，请先在「地层对比 / 地层格架」中创建地层格架并划分单元。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="240"/>
+        <source>需要先建立地层格架</source>
+        <translation>需要先建立地层格架</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="250"/>
+        <source>源汇系统</source>
+        <translation>源汇系统</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="286"/>
+        <source>打开 / 编辑源汇系统</source>
+        <translation>打开 / 编辑源汇系统</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="287"/>
+        <source>选择要打开编辑的源汇系统：</source>
+        <translation>选择要打开编辑的源汇系统：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="297"/>
+        <source>打开源汇系统失败</source>
+        <translation>打开源汇系统失败</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="308"/>
+        <source>请先打开或新建一个源汇系统</source>
+        <translation>请先打开或新建一个源汇系统</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="313"/>
+        <source>导出源汇系统矢量</source>
+        <translation>导出源汇系统矢量</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="314"/>
+        <source>GeoPackage (*.gpkg);;GeoJSON (*.geojson);;ESRI Shapefile (*.shp)</source>
+        <translation>GeoPackage (*.gpkg);;GeoJSON (*.geojson);;ESRI Shapefile (*.shp)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="331"/>
+        <source>导出源汇矢量失败</source>
+        <translation>导出源汇矢量失败</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="335"/>
+        <source>已导出源汇矢量：%1</source>
+        <translation>已导出源汇矢量：%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="316"/>
+        <source>工程处于只读状态，禁止修改源方位角</source>
+        <translation>工程处于只读状态，禁止修改源方位角</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="317"/>
+        <source>编辑源方位角</source>
+        <translation>编辑源方位角</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="331"/>
+        <source>当前源汇系统尚无源点，请先点击「绘制源」添加源点</source>
+        <translation>当前源汇系统尚无源点，请先点击「绘制源」添加源点</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="343"/>
+        <source>%1 · %2（当前 %3°）</source>
+        <translation>%1 · %2（当前 %3°）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="349"/>
+        <source>选择要编辑方位的源点</source>
+        <translation>选择要编辑方位的源点</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="350"/>
+        <source>源方向作为点属性 azimuthDeg 存储，请选择源点：</source>
+        <translation>源方向作为点属性 azimuthDeg 存储，请选择源点：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="363"/>
+        <source>源点「%1」方位角属性 azimuthDeg（0°–360°，正北 0° 顺时针）：</source>
+        <translation>源点「%1」方位角属性 azimuthDeg（0°–360°，正北 0° 顺时针）：</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="371"/>
+        <source>编辑源方位角失败</source>
+        <translation>编辑源方位角失败</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="382"/>
+        <source>工程处于只读状态，禁止保存源汇版本</source>
+        <translation>工程处于只读状态，禁止保存源汇版本</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="383"/>
+        <source>保存源汇版本</source>
+        <translation>保存源汇版本</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="397"/>
+        <source>保存源汇版本失败</source>
+        <translation>保存源汇版本失败</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="408"/>
+        <source>工程处于只读状态，禁止发布源汇成果</source>
+        <translation>工程处于只读状态，禁止发布源汇成果</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="409"/>
+        <source>发布源汇成果</source>
+        <translation>发布源汇成果</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="423"/>
+        <source>发布源汇成果失败</source>
+        <translation>发布源汇成果失败</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="47"/>
+        <source>已结束源汇绘制</source>
+        <translation>已结束源汇绘制</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="68"/>
+        <source>已选中源点 %1（方位角 %2°）：拖曳黄色旋转手柄调整方向，双击手柄或度数标签输入度数，←/→ 微调 1°</source>
+        <translation>已选中源点 %1（方位角 %2°）：拖曳黄色旋转手柄调整方向，双击手柄或度数标签输入度数，←/→ 微调 1°</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="231"/>
+        <source>工程处于只读状态，源汇系统以只读方式打开，不显示旋转手柄</source>
+        <translation>工程处于只读状态，源汇系统以只读方式打开，不显示旋转手柄</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="251"/>
+        <source>源汇编辑模式：点击源点显示旋转手柄，拖曳手柄调整方向，双击手柄或度数标签输入度数</source>
+        <translation>源汇编辑模式：点击源点显示旋转手柄，拖曳手柄调整方向，双击手柄或度数标签输入度数</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="348"/>
+        <source>未找到源点：%1</source>
+        <translation>未找到源点：%1</translation>
     </message>
 </context>
 </TS>

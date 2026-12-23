@@ -1,0 +1,735 @@
+// 层：数据
+#include "sourcesinkstore.h"
+#include "datacatalog.h"
+#include "frameworkstore.h"
+
+#include "../metadata/gdalreg_internal.h"
+#include "../metadata/localgridcrs.h"
+
+#include <gdal.h>
+#include <ogr_api.h>
+#include <ogr_srs_api.h>
+#include <cpl_conv.h>
+#include <cpl_error.h>
+
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+#include <memory>
+
+namespace SourceSink
+{
+
+namespace
+{
+
+using paleo::io_detail::ensureGdalRegistered;
+
+struct DatasetDeleter
+{
+  void operator()( GDALDatasetH ds ) const
+  {
+    if ( ds )
+      GDALClose( ds );
+  }
+};
+using DatasetPtr = std::unique_ptr<void, DatasetDeleter>;
+
+struct SrsDeleter
+{
+  void operator()( OGRSpatialReferenceH srs ) const
+  {
+    if ( srs )
+      OSRDestroySpatialReference( srs );
+  }
+};
+using SrsPtr = std::unique_ptr<void, SrsDeleter>;
+
+struct FeatureDeleter
+{
+  void operator()( OGRFeatureH f ) const
+  {
+    if ( f )
+      OGR_F_Destroy( f );
+  }
+};
+using FeaturePtr = std::unique_ptr<void, FeatureDeleter>;
+
+struct GeomDeleter
+{
+  void operator()( OGRGeometryH g ) const
+  {
+    if ( g )
+      OGR_G_DestroyGeometry( g );
+  }
+};
+using GeomPtr = std::unique_ptr<void, GeomDeleter>;
+
+SrsPtr makeSrsFromWkt( const QString &wkt )
+{
+  const QString effective = wkt.trimmed().isEmpty() ? paleo::metadata::localGridCrsWkt() : wkt.trimmed();
+  OGRSpatialReferenceH srs = OSRNewSpatialReference( nullptr );
+  if ( !srs )
+    return nullptr;
+  const QByteArray utf8 = effective.toUtf8();
+  const char *wktPtr = utf8.constData();
+  if ( OSRImportFromWkt( srs, const_cast<char **>( &wktPtr ) ) != OGRERR_NONE )
+  {
+    OSRDestroySpatialReference( srs );
+    return nullptr;
+  }
+  return SrsPtr( srs );
+}
+
+bool createField( OGRLayerH layer, const char *name, OGRFieldType type )
+{
+  OGRFieldDefnH fld = OGR_Fld_Create( name, type );
+  if ( !fld )
+    return false;
+  const OGRErr err = OGR_L_CreateField( layer, fld, TRUE );
+  OGR_Fld_Destroy( fld );
+  return err == OGRERR_NONE;
+}
+
+QString sha256OfFile( const QString &path )
+{
+  QFile f( path );
+  if ( !f.open( QIODevice::ReadOnly ) )
+    return QString();
+  QCryptographicHash h( QCryptographicHash::Sha256 );
+  while ( !f.atEnd() )
+    h.addData( f.read( 65536 ) );
+  return QString::fromLatin1( h.result().toHex() );
+}
+
+bool removeIfExists( const QString &path )
+{
+  if ( !QFileInfo::exists( path ) )
+    return true;
+  return QFile::remove( path );
+}
+
+QString readStringField( OGRFeatureH f, const char *name )
+{
+  const int idx = OGR_F_GetFieldIndex( f, name );
+  if ( idx < 0 || !OGR_F_IsFieldSetAndNotNull( f, idx ) )
+    return QString();
+  return QString::fromUtf8( OGR_F_GetFieldAsString( f, idx ) );
+}
+
+double readDoubleField( OGRFeatureH f, const char *name, double fallback )
+{
+  const int idx = OGR_F_GetFieldIndex( f, name );
+  if ( idx < 0 || !OGR_F_IsFieldSetAndNotNull( f, idx ) )
+    return fallback;
+  return OGR_F_GetFieldAsDouble( f, idx );
+}
+
+bool writeSourcesLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
+                        const QVector<SourceFeature> &sources,
+                        const char *layerName, QString *error )
+{
+  OGRLayerH layer = GDALDatasetCreateLayer( ds, layerName, srs, wkbPoint, nullptr );
+  if ( !layer )
+  {
+    if ( error )
+      *error = QStringLiteral( "创建 sources 点图层失败：%1" ).arg( QString::fromUtf8( CPLGetLastErrorMsg() ) );
+    return false;
+  }
+  if ( !createField( layer, "feature_id", OFTString ) ||
+       !createField( layer, "name", OFTString ) ||
+       !createField( layer, "azimuthDeg", OFTReal ) ||
+       !createField( layer, "link_id", OFTString ) ||
+       !createField( layer, "note", OFTString ) ||
+       !createField( layer, "color_hex", OFTString ) )
+  {
+    if ( error )
+      *error = QStringLiteral( "创建 sources 字段失败" );
+    return false;
+  }
+
+  OGRFeatureDefnH defn = OGR_L_GetLayerDefn( layer );
+  for ( const SourceFeature &s : sources )
+  {
+    FeaturePtr feat( OGR_F_Create( defn ) );
+    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "feature_id" ), s.id.toUtf8().constData() );
+    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "name" ), s.name.toUtf8().constData() );
+    OGR_F_SetFieldDouble( feat.get(), OGR_F_GetFieldIndex( feat.get(), "azimuthDeg" ), normalizeAzimuthDeg( s.azimuthDeg ) );
+    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "link_id" ), s.linkId.toUtf8().constData() );
+    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "note" ), s.note.toUtf8().constData() );
+    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "color_hex" ), s.colorHex.toUtf8().constData() );
+
+    GeomPtr pt( OGR_G_CreateGeometry( wkbPoint ) );
+    OGR_G_SetPoint_2D( pt.get(), 0, s.point.x(), s.point.y() );
+    OGR_F_SetGeometry( feat.get(), pt.get() );
+    if ( OGR_L_CreateFeature( layer, feat.get() ) != OGRERR_NONE )
+    {
+      if ( error )
+        *error = QStringLiteral( "写入源要素失败：%1" ).arg( s.id );
+      return false;
+    }
+  }
+  return true;
+}
+
+bool writeSinksLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
+                      const QVector<SinkFeature> &sinks,
+                      const char *layerName, QString *error )
+{
+  OGRLayerH layer = GDALDatasetCreateLayer( ds, layerName, srs, wkbPolygon, nullptr );
+  if ( !layer )
+  {
+    if ( error )
+      *error = QStringLiteral( "创建 sinks 面图层失败：%1" ).arg( QString::fromUtf8( CPLGetLastErrorMsg() ) );
+    return false;
+  }
+  if ( !createField( layer, "feature_id", OFTString ) ||
+       !createField( layer, "name", OFTString ) ||
+       !createField( layer, "link_id", OFTString ) ||
+       !createField( layer, "note", OFTString ) ||
+       !createField( layer, "fill_hex", OFTString ) ||
+       !createField( layer, "stroke_hex", OFTString ) )
+  {
+    if ( error )
+      *error = QStringLiteral( "创建 sinks 字段失败" );
+    return false;
+  }
+
+  OGRFeatureDefnH defn = OGR_L_GetLayerDefn( layer );
+  for ( const SinkFeature &k : sinks )
+  {
+    FeaturePtr feat( OGR_F_Create( defn ) );
+    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "feature_id" ), k.id.toUtf8().constData() );
+    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "name" ), k.name.toUtf8().constData() );
+    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "link_id" ), k.linkId.toUtf8().constData() );
+    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "note" ), k.note.toUtf8().constData() );
+    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "fill_hex" ), k.fillColorHex.toUtf8().constData() );
+    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "stroke_hex" ), k.strokeColorHex.toUtf8().constData() );
+
+    const QPolygonF ring = closedRing( k.polygon );
+    GeomPtr poly( OGR_G_CreateGeometry( wkbPolygon ) );
+    OGRGeometryH lr = OGR_G_CreateGeometry( wkbLinearRing );
+    for ( const QPointF &pt : ring )
+      OGR_G_AddPoint_2D( lr, pt.x(), pt.y() );
+    OGR_G_AddGeometryDirectly( poly.get(), lr );
+    OGR_F_SetGeometry( feat.get(), poly.get() );
+    if ( OGR_L_CreateFeature( layer, feat.get() ) != OGRERR_NONE )
+    {
+      if ( error )
+        *error = QStringLiteral( "写入汇要素失败：%1" ).arg( k.id );
+      return false;
+    }
+  }
+  return true;
+}
+
+} // namespace
+
+SourceSinkStore::SourceSinkStore( DataCatalog *catalog, const QString &projectDir )
+  : m_catalog( catalog ), m_projectDir( projectDir )
+{
+}
+
+
+paleo::VoidResult SourceSinkStore::writeGpkg( const QString &gpkgPath, const SystemDocument &doc )
+{
+  const paleo::VoidResult v = validateDocument( doc );
+  if ( !v )
+    return v;
+
+  ensureGdalRegistered();
+  const QFileInfo fi( gpkgPath );
+  if ( !QDir().mkpath( fi.absolutePath() ) )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.mkdir_failed" ),
+                                     QStringLiteral( "无法创建目录：%1" ).arg( fi.absolutePath() ) );
+
+  // 原子写：先写临时文件再替换，避免半截 GPKG。
+  const QString tmpPath = gpkgPath + QStringLiteral( ".tmp" );
+  removeIfExists( tmpPath );
+
+  GDALDriverH drv = GDALGetDriverByName( "GPKG" );
+  if ( !drv )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.missing_gpkg_driver" ),
+                                     QStringLiteral( "GDAL 缺少 GPKG 驱动" ) );
+
+  CPLErrorReset();
+  DatasetPtr ds( GDALCreate( drv, tmpPath.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr ) );
+  if ( !ds )
+    return paleo::VoidResult::error(
+        QStringLiteral( "sourcesink.gpkg_create_failed" ),
+        QStringLiteral( "无法创建源汇 GPKG：%1" ).arg( QString::fromUtf8( CPLGetLastErrorMsg() ) ) );
+
+  SrsPtr srs = makeSrsFromWkt( doc.crsWkt );
+
+  QString layerErr;
+  if ( !writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr ) ||
+       !writeSinksLayer( ds.get(), srs.get(), doc.sinks, "sinks", &layerErr ) )
+  {
+    ds.reset();
+    removeIfExists( tmpPath );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.gpkg_layer_write_failed" ), layerErr );
+  }
+
+  // 元数据表：保存文档标题、格架绑定与 schemaVersion。
+  OGRLayerH metaLayer = GDALDatasetCreateLayer( ds.get(), "source_sink_meta", nullptr, wkbNone, nullptr );
+  if ( !metaLayer || !createField( metaLayer, "meta_key", OFTString ) || !createField( metaLayer, "meta_val", OFTString ) )
+  {
+    ds.reset();
+    removeIfExists( tmpPath );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.gpkg_meta_failed" ),
+                                     QStringLiteral( "创建 source_sink_meta 表失败" ) );
+  }
+  const QByteArray metaBytes = QJsonDocument( toJson( doc ) ).toJson( QJsonDocument::Compact );
+  FeaturePtr mf( OGR_F_Create( OGR_L_GetLayerDefn( metaLayer ) ) );
+  OGR_F_SetFieldString( mf.get(), OGR_F_GetFieldIndex( mf.get(), "meta_key" ), "document_json" );
+  OGR_F_SetFieldString( mf.get(), OGR_F_GetFieldIndex( mf.get(), "meta_val" ), metaBytes.constData() );
+  if ( OGR_L_CreateFeature( metaLayer, mf.get() ) != OGRERR_NONE )
+  {
+    ds.reset();
+    removeIfExists( tmpPath );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.gpkg_meta_failed" ),
+                                     QStringLiteral( "写入 source_sink_meta 失败" ) );
+  }
+
+  ds.reset(); // flush & close before rename
+
+  removeIfExists( gpkgPath );
+  if ( !QFile::rename( tmpPath, gpkgPath ) )
+  {
+    removeIfExists( tmpPath );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.gpkg_rename_failed" ),
+                                     QStringLiteral( "替换目标 GPKG 失败：%1" ).arg( gpkgPath ) );
+  }
+  return paleo::VoidResult::ok( {} );
+}
+
+paleo::Result<SystemDocument> SourceSinkStore::readGpkg( const QString &gpkgPath )
+{
+  if ( !QFileInfo::exists( gpkgPath ) )
+    return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.gpkg_missing" ),
+                                                 QStringLiteral( "源汇 GPKG 不存在：%1" ).arg( gpkgPath ) );
+
+  ensureGdalRegistered();
+  CPLErrorReset();
+  DatasetPtr ds( GDALOpenEx( gpkgPath.toUtf8().constData(), GDAL_OF_VECTOR | GDAL_OF_READONLY, nullptr, nullptr, nullptr ) );
+  if ( !ds )
+    return paleo::Result<SystemDocument>::error(
+        QStringLiteral( "sourcesink.gpkg_open_failed" ),
+        QStringLiteral( "无法打开源汇 GPKG：%1" ).arg( QString::fromUtf8( CPLGetLastErrorMsg() ) ) );
+
+  SystemDocument doc;
+  // 先读元数据表恢复绑定/标题/CRS
+  if ( OGRLayerH metaLayer = GDALDatasetGetLayerByName( ds.get(), "source_sink_meta" ) )
+  {
+    OGR_L_ResetReading( metaLayer );
+    while ( OGRFeatureH raw = OGR_L_GetNextFeature( metaLayer ) )
+    {
+      FeaturePtr feat( raw );
+      if ( readStringField( feat.get(), "meta_key" ) == QLatin1String( "document_json" ) )
+      {
+        const QByteArray bytes = readStringField( feat.get(), "meta_val" ).toUtf8();
+        QJsonParseError pe;
+        const QJsonDocument jdoc = QJsonDocument::fromJson( bytes, &pe );
+        if ( pe.error == QJsonParseError::NoError && jdoc.isObject() )
+        {
+          const auto metaRes = fromJson( jdoc.object() );
+          if ( metaRes )
+          {
+            const SystemDocument &metaDoc = metaRes.value();
+            doc.schemaVersion = metaDoc.schemaVersion;
+            doc.title = metaDoc.title;
+            doc.crsWkt = metaDoc.crsWkt;
+            doc.binding = metaDoc.binding;
+          }
+        }
+      }
+    }
+  }
+
+  if ( OGRLayerH srcLayer = GDALDatasetGetLayerByName( ds.get(), "sources" ) )
+  {
+    if ( doc.crsWkt.isEmpty() )
+    {
+      if ( OGRSpatialReferenceH srs = OGR_L_GetSpatialRef( srcLayer ) )
+      {
+        char *wkt = nullptr;
+        if ( OSRExportToWkt( srs, &wkt ) == OGRERR_NONE && wkt )
+        {
+          doc.crsWkt = QString::fromUtf8( wkt );
+          CPLFree( wkt );
+        }
+      }
+    }
+    OGR_L_ResetReading( srcLayer );
+    while ( OGRFeatureH raw = OGR_L_GetNextFeature( srcLayer ) )
+    {
+      FeaturePtr feat( raw );
+      OGRGeometryH geom = OGR_F_GetGeometryRef( feat.get() );
+      if ( !geom || wkbFlatten( OGR_G_GetGeometryType( geom ) ) != wkbPoint )
+        continue;
+      SourceFeature s;
+      s.id = readStringField( feat.get(), "feature_id" );
+      if ( s.id.isEmpty() )
+        s.id = nextSourceId( doc );
+      s.name = readStringField( feat.get(), "name" );
+      s.point = QPointF( OGR_G_GetX( geom, 0 ), OGR_G_GetY( geom, 0 ) );
+      const int azIdx = OGR_F_GetFieldIndex( feat.get(), "azimuthDeg" );
+      const double rawAz = azIdx >= 0
+                               ? readDoubleField( feat.get(), "azimuthDeg", 0.0 )
+                               : readDoubleField( feat.get(), "azimuth_deg", 0.0 );
+      s.azimuthDeg = normalizeAzimuthDeg( rawAz );
+      s.linkId = readStringField( feat.get(), "link_id" );
+      s.note = readStringField( feat.get(), "note" );
+      s.colorHex = readStringField( feat.get(), "color_hex" );
+      doc.sources.append( s );
+    }
+  }
+
+  if ( OGRLayerH snkLayer = GDALDatasetGetLayerByName( ds.get(), "sinks" ) )
+  {
+    OGR_L_ResetReading( snkLayer );
+    while ( OGRFeatureH raw = OGR_L_GetNextFeature( snkLayer ) )
+    {
+      FeaturePtr feat( raw );
+      OGRGeometryH geom = OGR_F_GetGeometryRef( feat.get() );
+      if ( !geom || wkbFlatten( OGR_G_GetGeometryType( geom ) ) != wkbPolygon )
+        continue;
+      OGRGeometryH ring = OGR_G_GetGeometryRef( geom, 0 );
+      if ( !ring )
+        continue;
+      SinkFeature k;
+      k.id = readStringField( feat.get(), "feature_id" );
+      if ( k.id.isEmpty() )
+        k.id = nextSinkId( doc );
+      k.name = readStringField( feat.get(), "name" );
+      const int nPts = OGR_G_GetPointCount( ring );
+      for ( int i = 0; i < nPts; ++i )
+        k.polygon.append( QPointF( OGR_G_GetX( ring, i ), OGR_G_GetY( ring, i ) ) );
+      k.polygon = closedRing( k.polygon );
+      k.linkId = readStringField( feat.get(), "link_id" );
+      k.note = readStringField( feat.get(), "note" );
+      k.fillColorHex = readStringField( feat.get(), "fill_hex" );
+      k.strokeColorHex = readStringField( feat.get(), "stroke_hex" );
+      doc.sinks.append( k );
+    }
+  }
+
+  return paleo::Result<SystemDocument>::ok( std::move( doc ) );
+}
+
+paleo::Result<QStringList> SourceSinkStore::exportVector( const SystemDocument &doc,
+                                                          const QString &destPath,
+                                                          const QString &format )
+{
+  const paleo::VoidResult v = validateDocument( doc );
+  if ( !v )
+    return paleo::Result<QStringList>::error( v.code(), v.message() );
+
+  const QString fmt = format.trimmed().toLower();
+  if ( fmt == QLatin1String( "gpkg" ) )
+  {
+    const paleo::VoidResult w = writeGpkg( destPath, doc );
+    if ( !w )
+      return paleo::Result<QStringList>::error( w.code(), w.message() );
+    return paleo::Result<QStringList>::ok( QStringList{ destPath } );
+  }
+
+  ensureGdalRegistered();
+  const QFileInfo fi( destPath );
+  if ( !QDir().mkpath( fi.absolutePath() ) )
+    return paleo::Result<QStringList>::error(
+        QStringLiteral( "sourcesink.mkdir_failed" ),
+        QStringLiteral( "无法创建导出目录：%1" ).arg( fi.absolutePath() ) );
+
+  SrsPtr srs = makeSrsFromWkt( doc.crsWkt );
+
+  if ( fmt == QLatin1String( "shp" ) )
+  {
+    GDALDriverH drv = GDALGetDriverByName( "ESRI Shapefile" );
+    if ( !drv )
+      return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.missing_shp_driver" ),
+                                                QStringLiteral( "GDAL 缺少 ESRI Shapefile 驱动" ) );
+    const QString stem = fi.absolutePath() + QLatin1Char( '/' ) + fi.completeBaseName();
+    const QString srcShp = stem + QStringLiteral( "_sources.shp" );
+    const QString snkShp = stem + QStringLiteral( "_sinks.shp" );
+    QStringList written;
+    QString layerErr;
+
+    if ( !doc.sources.isEmpty() )
+    {
+      GDALDeleteDataset( drv, srcShp.toUtf8().constData() );
+      DatasetPtr ds( GDALCreate( drv, srcShp.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr ) );
+      if ( !ds || !writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr ) )
+        return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.shp_write_failed" ), layerErr );
+      written.append( srcShp );
+    }
+    if ( !doc.sinks.isEmpty() )
+    {
+      GDALDeleteDataset( drv, snkShp.toUtf8().constData() );
+      DatasetPtr ds( GDALCreate( drv, snkShp.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr ) );
+      if ( !ds || !writeSinksLayer( ds.get(), srs.get(), doc.sinks, "sinks", &layerErr ) )
+        return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.shp_write_failed" ), layerErr );
+      written.append( snkShp );
+    }
+    if ( written.isEmpty() )
+    {
+      // 空文档也导出空 sources 层，保证输出可追踪。
+      GDALDeleteDataset( drv, srcShp.toUtf8().constData() );
+      DatasetPtr ds( GDALCreate( drv, srcShp.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr ) );
+      if ( !ds || !writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr ) )
+        return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.shp_write_failed" ), layerErr );
+      written.append( srcShp );
+    }
+    return paleo::Result<QStringList>::ok( std::move( written ) );
+  }
+
+  if ( fmt == QLatin1String( "geojson" ) )
+  {
+    // GeoJSON 原生支持混合 Point + Polygon FeatureCollection，并保留 azimuthDeg 字段。
+    QJsonObject fc;
+    fc.insert( QStringLiteral( "type" ), QStringLiteral( "FeatureCollection" ) );
+    fc.insert( QStringLiteral( "name" ), doc.title.isEmpty() ? doc.binding.unitPath : doc.title );
+    QJsonArray features;
+
+    for ( const SourceFeature &s : doc.sources )
+    {
+      QJsonObject geom;
+      geom.insert( QStringLiteral( "type" ), QStringLiteral( "Point" ) );
+      QJsonArray coords;
+      coords.append( s.point.x() );
+      coords.append( s.point.y() );
+      geom.insert( QStringLiteral( "coordinates" ), coords );
+
+      QJsonObject props;
+      props.insert( QStringLiteral( "kind" ), QStringLiteral( "source" ) );
+      props.insert( QStringLiteral( "feature_id" ), s.id );
+      props.insert( QStringLiteral( "name" ), s.name );
+      props.insert( QStringLiteral( "azimuthDeg" ), normalizeAzimuthDeg( s.azimuthDeg ) );
+      props.insert( QStringLiteral( "unitId" ), doc.binding.unitId );
+      props.insert( QStringLiteral( "unitPath" ), doc.binding.unitPath );
+      if ( !s.linkId.isEmpty() )
+        props.insert( QStringLiteral( "link_id" ), s.linkId );
+      if ( !s.note.isEmpty() )
+        props.insert( QStringLiteral( "note" ), s.note );
+
+      QJsonObject f;
+      f.insert( QStringLiteral( "type" ), QStringLiteral( "Feature" ) );
+      f.insert( QStringLiteral( "geometry" ), geom );
+      f.insert( QStringLiteral( "properties" ), props );
+      features.append( f );
+    }
+
+    for ( const SinkFeature &k : doc.sinks )
+    {
+      QJsonObject geom;
+      geom.insert( QStringLiteral( "type" ), QStringLiteral( "Polygon" ) );
+      QJsonArray ringArr;
+      const QPolygonF ring = closedRing( k.polygon );
+      for ( const QPointF &pt : ring )
+      {
+        QJsonArray xy;
+        xy.append( pt.x() );
+        xy.append( pt.y() );
+        ringArr.append( xy );
+      }
+      QJsonArray rings;
+      rings.append( ringArr );
+      geom.insert( QStringLiteral( "coordinates" ), rings );
+
+      QJsonObject props;
+      props.insert( QStringLiteral( "kind" ), QStringLiteral( "sink" ) );
+      props.insert( QStringLiteral( "feature_id" ), k.id );
+      props.insert( QStringLiteral( "name" ), k.name );
+      props.insert( QStringLiteral( "unitId" ), doc.binding.unitId );
+      props.insert( QStringLiteral( "unitPath" ), doc.binding.unitPath );
+      if ( !k.linkId.isEmpty() )
+        props.insert( QStringLiteral( "link_id" ), k.linkId );
+      if ( !k.note.isEmpty() )
+        props.insert( QStringLiteral( "note" ), k.note );
+
+      QJsonObject f;
+      f.insert( QStringLiteral( "type" ), QStringLiteral( "Feature" ) );
+      f.insert( QStringLiteral( "geometry" ), geom );
+      f.insert( QStringLiteral( "properties" ), props );
+      features.append( f );
+    }
+
+    fc.insert( QStringLiteral( "features" ), features );
+    QFile f( destPath );
+    if ( !f.open( QIODevice::WriteOnly | QIODevice::Truncate ) )
+      return paleo::Result<QStringList>::error(
+          QStringLiteral( "sourcesink.geojson_write_failed" ),
+          QStringLiteral( "无法写入 GeoJSON：%1" ).arg( destPath ) );
+    f.write( QJsonDocument( fc ).toJson( QJsonDocument::Indented ) );
+    f.close();
+    return paleo::Result<QStringList>::ok( QStringList{ destPath } );
+  }
+
+  return paleo::Result<QStringList>::error(
+      QStringLiteral( "sourcesink.unsupported_format" ),
+      QStringLiteral( "不支持的矢量导出格式：%1" ).arg( format ) );
+}
+
+QString SourceSinkStore::workingCopyPath( const QString &draftId ) const
+{
+  const QString safe = draftId.trimmed().isEmpty() ? QStringLiteral( "draft" ) : draftId.trimmed();
+  return QDir( m_projectDir )
+      .filePath( QStringLiteral( "artifacts/working/source_sink/%1/%2" ).arg( safe, payloadFileName() ) );
+}
+
+QStringList SourceSinkStore::assetIds() const
+{
+  QStringList out;
+  if ( m_catalog == nullptr )
+    return out;
+  for ( const CatalogAsset &a : m_catalog->assets() )
+    if ( a.type == assetType() )
+      out.append( a.id );
+  return out;
+}
+
+QString SourceSinkStore::assetIdForUnit( const QString &unitId ) const
+{
+  if ( m_catalog == nullptr || unitId.trimmed().isEmpty() )
+    return QString();
+  for ( const CatalogAsset &a : m_catalog->assets() )
+  {
+    if ( a.type != assetType() )
+      continue;
+    const CatalogVersion v = m_catalog->currentVersion( a.id );
+    if ( v.extra.value( QStringLiteral( "unitId" ) ).toString() == unitId )
+      return a.id;
+  }
+  return QString();
+}
+
+paleo::Result<SystemDocument> SourceSinkStore::load( const QString &assetId ) const
+{
+  if ( m_catalog == nullptr )
+    return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.no_catalog" ),
+                                                 QStringLiteral( "catalog 未接线" ) );
+  const CatalogAsset asset = m_catalog->assetById( assetId );
+  if ( asset.id.isEmpty() || asset.type != assetType() )
+    return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.asset_not_found" ),
+                                                 QStringLiteral( "未找到源汇系统资产：%1" ).arg( assetId ) );
+  const CatalogVersion ver = m_catalog->currentVersion( assetId );
+  if ( ver.id.isEmpty() )
+    return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.version_missing" ),
+                                                 QStringLiteral( "源汇系统资产缺少当前版本：%1" ).arg( assetId ) );
+  const QString abs = DataCatalog::resolvedVersionPath( m_projectDir, ver );
+  if ( abs.isEmpty() )
+    return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_path" ),
+                                                 QStringLiteral( "源汇版本路径不合法：%1" ).arg( ver.path ) );
+
+  auto docRes = readGpkg( abs );
+  if ( !docRes )
+    return docRes;
+  SystemDocument doc = docRes.value();
+
+  if ( !doc.binding.isBound() )
+    doc.binding = bindingFromCatalogExtra( ver.extra );
+  if ( doc.title.isEmpty() )
+    doc.title = asset.displayName;
+
+  // 对照当前地层格架检测单元改名/删除（保留原 unitPath 供显示并标记 stale）。
+  SequenceFramework::FrameworkStore fwStore( m_catalog, m_projectDir );
+  SequenceFramework::Framework currentFw;
+  QString fwErr;
+  const QString currentFwAssetId = fwStore.assetId();
+  const QString currentFwVerId = currentFwAssetId.isEmpty()
+                                     ? QString()
+                                     : m_catalog->currentVersion( currentFwAssetId ).id;
+  if ( fwStore.load( &currentFw, &fwErr ) )
+    refreshFrameworkBinding( &doc.binding, currentFw, currentFwAssetId, currentFwVerId );
+
+  return paleo::Result<SystemDocument>::ok( std::move( doc ) );
+}
+
+paleo::Result<SaveResult> SourceSinkStore::saveVersion( const QString &existingAssetId,
+                                                        const SystemDocument &doc,
+                                                        const QString &stage,
+                                                        const QVariantList &mapExports )
+{
+  if ( m_catalog == nullptr )
+    return paleo::Result<SaveResult>::error( QStringLiteral( "sourcesink.no_catalog" ),
+                                             QStringLiteral( "catalog 未接线" ) );
+  if ( m_catalog->refusesWrites() )
+    return paleo::Result<SaveResult>::error( QStringLiteral( "sourcesink.read_only" ),
+                                             QStringLiteral( "工程处于只读状态，拒绝写入源汇系统" ) );
+  if ( m_projectDir.isEmpty() )
+    return paleo::Result<SaveResult>::error( QStringLiteral( "sourcesink.empty_project_dir" ),
+                                             QStringLiteral( "工程目录为空，源汇系统未保存" ) );
+
+  SystemDocument toSave = doc;
+  if ( toSave.crsWkt.trimmed().isEmpty() )
+    toSave.crsWkt = DataCatalog::localGridCrsWkt();
+  if ( toSave.title.trimmed().isEmpty() )
+  {
+    const QString label = toSave.binding.unitPath.isEmpty() ? toSave.binding.unitId : toSave.binding.unitPath;
+    toSave.title = QStringLiteral( "%1 源汇系统" ).arg( label );
+  }
+
+  const paleo::VoidResult v = validateDocument( toSave );
+  if ( !v )
+    return paleo::Result<SaveResult>::error( v.code(), v.message() );
+
+  const QString effectiveStage = stage.trimmed().isEmpty() ? QStringLiteral( "DERIVED" ) : stage.trimmed().toUpper();
+  DataCatalog::BatchSave batch( m_catalog );
+
+  QString aid = existingAssetId.trimmed();
+  if ( aid.isEmpty() )
+    aid = assetIdForUnit( toSave.binding.unitId );
+
+  if ( aid.isEmpty() )
+  {
+    CatalogAsset asset;
+    asset.id = m_catalog->nextAssetId();
+    asset.type = assetType();
+    asset.format = QStringLiteral( "gpkg" );
+    asset.displayName = toSave.title;
+    QString aerr;
+    if ( !m_catalog->addAsset( asset, &aerr ) )
+      return paleo::Result<SaveResult>::error( QStringLiteral( "sourcesink.catalog_add_asset" ), aerr );
+    aid = asset.id;
+  }
+
+  const QString vid = m_catalog->nextVersionId();
+  const QString rel = DataCatalog::managedPath( effectiveStage, aid, vid, payloadFileName() );
+  const QString abs = QDir( m_projectDir ).filePath( rel );
+  const paleo::VoidResult w = writeGpkg( abs, toSave );
+  if ( !w )
+    return paleo::Result<SaveResult>::error( w.code(), w.message() );
+
+  const CatalogVersion prev = m_catalog->currentVersion( aid );
+  CatalogVersion ver;
+  ver.id = vid;
+  ver.assetId = aid;
+  ver.stage = effectiveStage;
+  ver.versionNumber = prev.id.isEmpty() ? 1 : prev.versionNumber + 1;
+  ver.managed = true;
+  ver.path = rel;
+  ver.fileName = payloadFileName();
+  ver.sha256 = sha256OfFile( abs );
+  if ( !prev.id.isEmpty() )
+    ver.parentVersionIds = { prev.id };
+
+  QVariantMap extra = bindingToCatalogExtra( toSave );
+  if ( !toSave.binding.topHorizon.isEmpty() )
+    extra.insert( QStringLiteral( "horizon" ), toSave.binding.topHorizon );
+  if ( !mapExports.isEmpty() )
+    extra.insert( QStringLiteral( "map_exports" ), mapExports );
+  ver.extra = extra;
+
+  QString vErr;
+  if ( !m_catalog->addVersion( ver, &vErr ) )
+    return paleo::Result<SaveResult>::error( QStringLiteral( "sourcesink.catalog_add_version" ), vErr );
+
+  return paleo::Result<SaveResult>::ok( SaveResult{ aid, vid } );
+}
+
+} // namespace SourceSink

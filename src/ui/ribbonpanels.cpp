@@ -392,7 +392,7 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
                        "ribbonSaveVersion", true)));
     addSmall(op, mirrored(compose, "publishButton", "compose.publish", tr("发布"), icon("mActionSharing.svg"),
                        "ribbonPublish"));
-    addSmall(op, toValidate);
+    addSmall(op, toValidate); buildSourceSinkRibbonPanel(cat);
   }
 
   // ================= 验证 =================
@@ -810,4 +810,25 @@ void PaleoMainWindow::addDataImportRibbon(SARibbonCategory *category, DataPage *
     moreAction->setMenu(moreMenu);
     panel->addLargeAction(moreAction, QToolButton::InstantPopup);
   }
+}
+
+void PaleoMainWindow::buildSourceSinkRibbonPanel(SARibbonCategory *cat)
+{
+  if (!cat) return;
+  SARibbonPanel *ss = cat->addPanel(tr("源汇"));
+  ss->setObjectName(QStringLiteral("ribbonPanel.compose.sourcesink"));
+  const auto makeAct = [this](const QString &cmdId, const QString &text, const char *iconName, const char *objName) {
+    auto *act = new QAction(PaleoIcons::qgisTheme(iconName), text, this);
+    act->setObjectName(QString::fromLatin1(objName));
+    routeCommand(act, cmdId);
+    return registerProjectGateAction(act);
+  };
+  ss->addLargeAction(makeAct(QStringLiteral("compose.sourcesink.new"), tr("新建源汇系统"), "mActionNewMap.svg", "ribbonSourceSinkNew"));
+  ss->addSmallAction(makeAct(QStringLiteral("compose.sourcesink.drawSource"), tr("绘制源"), "mActionCapturePoint.svg", "ribbonSourceSinkDrawSource"));
+  ss->addSmallAction(makeAct(QStringLiteral("compose.sourcesink.drawSink"), tr("绘制汇"), "mActionCapturePolygon.svg", "ribbonSourceSinkDrawSink"));
+  ss->addSmallAction(makeAct(QStringLiteral("compose.sourcesink.open"), tr("打开 / 编辑"), "mActionToggleEditing.svg", "ribbonSourceSinkOpen"));
+  ss->addSmallAction(makeAct(QStringLiteral("compose.sourcesink.editAzimuth"), tr("编辑源方位"), "mActionPropertiesWidget.svg", "ribbonSourceSinkEditAzimuth"));
+  ss->addSmallAction(makeAct(QStringLiteral("compose.sourcesink.saveVersion"), tr("保存版本"), "mActionFileSave.svg", "ribbonSourceSinkSaveVersion"));
+  ss->addSmallAction(makeAct(QStringLiteral("compose.sourcesink.publish"), tr("发布成果"), "mActionSaveMapAsImage.svg", "ribbonSourceSinkPublish"));
+  ss->addSmallAction(makeAct(QStringLiteral("compose.sourcesink.exportVector"), tr("导出矢量"), "mActionFileSaveAs.svg", "ribbonSourceSinkExportVector"));
 }

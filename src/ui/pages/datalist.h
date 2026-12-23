@@ -248,6 +248,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void importRequested(const QString &kind);   // "wells" | "seismic" | "boundary" | ...
     void versionActivated(const QString &versionId); // 体检 stale 版本定位
     void assetActivated(const QString &assetId); // 列表选中 → 预览标签打开
+    void sourceSinkActivated(const QString &assetId); // 双击源汇系统 → 打开平面矢量编辑
     void openAssetWithViewRequested(const QString &assetId, const QString &viewTypeId);
     // goal/gridding-surface-ops：层位散点 → 网格化参数表（壳接线异步任务）。
     void gridHorizonRequested(const QString &assetId);
@@ -320,6 +321,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void applyAssetNameVdbDecoration(QTableWidgetItem *nameItem, const CatalogAsset &asset,
                                      const CatalogVersion &version) const;
     QVector<NavNodeSpec> buildPaleomapNavSpec() const;
+    NavNodeSpec buildSourceSinkNavSpec() const;
     NavNodeSpec buildOverviewNavSpec() const;
     // E.4/E.5：层位分组分支（buildNavTreeSpec 拆出——巨型文件与函数体规模
     // 双闸；定义在 datalist_navspec_internal.h，保持 tr() 上下文不变）。

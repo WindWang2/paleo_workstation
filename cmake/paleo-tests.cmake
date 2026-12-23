@@ -459,6 +459,11 @@ add_paleo_test(tst_singlefactor_parity LIBS paleo_algorithms MODULE algorithms)
 add_paleo_test(tst_singlefactor_parity_completion LIBS paleo_algorithms MODULE algorithms)
 # tst_singlefactor_samples 已并入上方 #980 第三批 batch。
 
+add_paleo_test(tst_sourcesink_model LIBS paleo_domain MODULE domain)
+add_paleo_test(tst_sourcesink_store LIBS paleo_store paleo_domain MODULE store)
+add_paleo_test(tst_sourcesink_qgis LIBS paleo_qgis_map paleo_store paleo_domain MODULE qgis)
+add_paleo_test(tst_sourcesink_workflow LIBS paleo_workflow_mapping paleo_qgis_map paleo_store paleo_domain MODULE workflow)
+add_paleo_test(tst_sourcesink_ui LIBS paleo_ui_mapping paleo_ui_data paleo_workflow_mapping paleo_services_core paleo_qgis_map paleo_store paleo_domain MODULE ui)  # 源汇系统 P3/P4/P5 绘制控制器/Ribbon命令/数据列表「源汇系统」  # 源汇系统 P3/P6 工作流/发布/导出/只读门闩  # 源汇系统 P2 QGIS 图层/箭头符号/CRS/渲染  # 源汇系统 P1 受管 GPKG 读写/工程往返/矢量导出  # 源汇系统 P0 模型/方位属性/格架绑定/WKT/JSON
 add_paleo_test(tst_sequenceframework LIBS paleo_services MODULE services)  # 方向28：格架 CRUD/诊断/建议（零写入）断言
 add_paleo_test(tst_symbolpicker LIBS paleo_qgis_map paleo_ui_shell paleo_qgis paleo_domain MODULE qgis_map) # 方向31：符号选择器面板（缩略/过滤/patternPicked）
 add_paleo_test(tst_mappingworkbench LIBS paleo_ai paleo_app paleo_domain paleo_io paleo_linkage paleo_qgis_attribute_table paleo_qgis_edit paleo_qgis_map paleo_services_core paleo_services_runtime paleo_services_stratigraphy paleo_store paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_mapping paleo_ui_shell paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_mapping paleo_workflow_ops paleo_workflow_seismic MODULE ai) # 伞式 + #410 属性表宿主回归

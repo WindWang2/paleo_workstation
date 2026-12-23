@@ -82,6 +82,12 @@ void DataListPanel::setDocService(PreviewDocService *doc)
 
 // #973：控制器由组装根/测试夹具注入。未注入时不再本地自建；依赖它的
 // 存储治理与物理删除入口在使用点明确失败（见 datalist_undo.cpp）。
+static bool isSourceSinkNavAsset(const QString &t, PreviewDocService *doc, const QString &id) {
+  return t == QLatin1String("source_sink") ||
+         (t == QLatin1String("map_output") && doc && doc->catalog() &&
+          doc->catalog()->assetById(id).type == QLatin1String("source_sink_system"));
+}
+
 DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *storageController)
   : QWidget(parent), m_storageController(storageController)
 {
@@ -403,7 +409,7 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
     }
     if (!assetId.isEmpty())
     {
-      emit assetActivated(assetId);
+      if (isSourceSinkNavAsset(nodeType, m_doc, assetId)) emit sourceSinkActivated(assetId); else emit assetActivated(assetId);
       return;
     }
     if (nodeType == QLatin1String("well"))

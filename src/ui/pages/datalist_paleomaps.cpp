@@ -33,7 +33,9 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildPaleomapNavSpec() const 
     if (m_recycle.isRemoved(asset.id)) continue;
     const auto version = cat->currentVersion(asset.id);
     if (version.stage != "OUTPUT" || version.extra.value("map_exports").toList().isEmpty()) continue;
-    const auto h = version.extra.value("horizon").toString(); NavNodeSpec leaf;
+    QString h = version.extra.value("horizon").toString();
+    if (h.isEmpty()) h = version.extra.value("unitPath").toString();
+    NavNodeSpec leaf;
     const QString title = paleo::ui_detail::mapOutputTitle(version);
     leaf.id = asset.id; leaf.type = "map_output";
     leaf.text0 = title.isEmpty() ? asset.displayName : title;
@@ -77,4 +79,66 @@ void DataListPanel::normalizeSelectedPaleomaps()
   if (ids.isEmpty()) { emit statusMessage(tr("请先选择现有古地理图")); return; }
   ids.sort();
   emit normalizePaleomapsRequested(ids);
+}
+
+DataListPanel::NavNodeSpec DataListPanel::buildSourceSinkNavSpec() const
+{
+  NavNodeSpec root;
+  root.text0 = tr("源汇系统");
+  root.type = QStringLiteral("category");
+  root.sub = QStringLiteral("source_sink_systems");
+  root.icon = QStringLiteral("mIconPointLayer.svg");
+  if (!m_doc || !m_doc->catalog())
+  {
+    root.text1 = tr("0 项 · 按格架单元管理");
+    return root;
+  }
+  auto *cat = m_doc->catalog();
+  QMap<QString, QVector<NavNodeSpec>> byUnit;
+  int count = 0;
+  for (const auto &asset : cat->assets())
+  {
+    if (asset.type != QLatin1String("source_sink_system") || m_recycle.isRemoved(asset.id))
+      continue;
+    const auto v = cat->currentVersion(asset.id);
+    const QString unitPath = v.extra.value(QStringLiteral("unitPath")).toString();
+    const int srcCount = v.extra.value(QStringLiteral("source_count")).toInt();
+    const int snkCount = v.extra.value(QStringLiteral("sink_count")).toInt();
+    const bool stale = v.extra.value(QStringLiteral("stale")).toBool();
+    const QString topH = v.extra.value(QStringLiteral("topHorizon")).toString();
+    const QString baseH = v.extra.value(QStringLiteral("baseHorizon")).toString();
+
+    NavNodeSpec leaf;
+    leaf.id = asset.id;
+    leaf.type = QStringLiteral("source_sink");
+    leaf.text0 = asset.displayName;
+    leaf.text1 = tr("v%1 · 源 %2 / 汇 %3%4")
+                     .arg(v.versionNumber)
+                     .arg(srcCount)
+                     .arg(snkCount)
+                     .arg(stale ? tr(" · 格架已变更") : QString());
+    leaf.icon = QStringLiteral("mIconPointLayer.svg");
+    leaf.tooltip0 = tr("格架单元：%1\n层位范围：%2 ~ %3\n源：%4 · 汇：%5\n%6")
+                        .arg(unitPath.isEmpty() ? tr("未指定格架单元") : unitPath,
+                             topH.isEmpty() ? QStringLiteral("-") : topH,
+                             baseH.isEmpty() ? QStringLiteral("-") : baseH)
+                        .arg(srcCount)
+                        .arg(snkCount)
+                        .arg(v.path);
+    byUnit[unitPath].append(leaf);
+    ++count;
+  }
+  for (auto it = byUnit.constBegin(); it != byUnit.constEnd(); ++it)
+  {
+    NavNodeSpec group;
+    group.type = QStringLiteral("category");
+    group.sub = QStringLiteral("source_sink_unit_") + it.key();
+    group.text0 = it.key().isEmpty() ? tr("未指定格架单元") : it.key();
+    group.text1 = tr("%1 项").arg(it.value().size());
+    group.icon = QStringLiteral("mActionFolder.svg");
+    group.children = it.value();
+    root.children.append(group);
+  }
+  root.text1 = tr("%1 项 · 按格架单元管理").arg(count);
+  return root;
 }

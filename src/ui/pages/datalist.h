@@ -26,11 +26,13 @@
 
 class PreviewDocService;
 struct CatalogAsset;
+struct CatalogVersion;
 class QComboBox;
 class QHBoxLayout;
 class QVBoxLayout;
 class QStackedWidget;
 class QTableWidget;
+class QTableWidgetItem;
 class CatalogHealthDialog;
 class StorageGovernanceController;
 class StorageGovernanceDialog;
@@ -102,6 +104,12 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     {
       m_projectOpen = std::move(open);
     }
+
+    // VDB 结合处：宿主（VDB 插件接线）注入后，右键才出现「添加到 VDB 上传清单」。
+    // 回调只收井/资产 id；真正 listUploadable/addItems 仍在 VDB 宿主侧。
+    void setVdbUploadHandler(
+        std::function<void(const QStringList &wellIds, const QStringList &assetIds)> handler);
+    void requestVdbUploadForSelection();
 
     // ---- D1/D5 共享面（DataPage 转发给 EntityPanel，实体侧操作共用栈/存储） ----
     paleo::dataops::DataOpsUndoStack *opStack() const { return m_opStack; }
@@ -306,6 +314,11 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void describeWellAssetNode(NavNodeSpec &node, const CatalogAsset &asset,
                                const EntityAssetLink &link) const;
     QVector<NavNodeSpec> buildNavTreeSpec() const;
+    // 在蓝图上叠加 version.extra["vdb"] 徽标/tooltip（datalist_vdb.cpp）。
+    QVector<NavNodeSpec> navTreeSpecsWithVdb() const;
+    QStringList wellIdsForVdbUploadIntent() const;
+    void applyAssetNameVdbDecoration(QTableWidgetItem *nameItem, const CatalogAsset &asset,
+                                     const CatalogVersion &version) const;
     QVector<NavNodeSpec> buildPaleomapNavSpec() const;
     NavNodeSpec buildOverviewNavSpec() const;
     // E.4/E.5：层位分组分支（buildNavTreeSpec 拆出——巨型文件与函数体规模
@@ -398,6 +411,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     // ---- P3 dataops 状态 ----
     paleo::dataops::DataOpsContext m_ctx;              // catalog + stores 指针包
     std::function<bool()> m_projectOpen;               // 壳注入的工程态探针（可空）
+    std::function<void(const QStringList &, const QStringList &)> m_vdbUpload; // VDB 上传意图
     paleo::dataops::TagStore m_tags;                   // D2.4
     paleo::dataops::AssetOverrideStore m_typeOv;       // D1.5
     paleo::dataops::EntityOverrideStore m_entityOv;    // D4.1/D4.2

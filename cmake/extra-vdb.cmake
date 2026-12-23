@@ -194,6 +194,7 @@ target_link_libraries(paleo_vdb_wiring_obj
     paleo_ui_host
     paleo_services_host
     paleo_ui_common
+    paleo_ui_data
     paleo_ui_icons
     paleo_ui_notify
     paleo_qgis_map
@@ -208,6 +209,7 @@ target_link_libraries(paleo_vdb_wiring INTERFACE
   paleo_ui_host
   paleo_services_host
   paleo_ui_common
+  paleo_ui_data
   paleo_ui_icons
   paleo_ui_notify
   paleo_qgis_map

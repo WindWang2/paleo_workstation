@@ -575,6 +575,12 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
     exportData->setData("exportData");
     menu.addSeparator();
   }
+  if (m_vdbUpload && (!mix.assetIds.isEmpty() || !mix.entityIds.isEmpty())) {
+    auto *vdbUpload = menu.addAction(tr("添加到 VDB 上传清单"));
+    vdbUpload->setObjectName(QStringLiteral("addToVdbUploadAction"));
+    vdbUpload->setData(QStringLiteral("addToVdbUpload"));
+    menu.addSeparator();
+  }
   bool hasPaleomap = false;
   if (m_doc && m_doc->catalog()) for (const auto &id : mix.assetIds)
     hasPaleomap |= m_doc->catalog()->assetById(id).type == "paleogeographic_map";
@@ -652,6 +658,8 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
   const QString key = picked->data().toString();
   if (key == QLatin1String("exportData"))
     batchExportData();
+  else if (key == QLatin1String("addToVdbUpload"))
+    requestVdbUploadForSelection();
   else if (key == QLatin1String("openPreview") || key == QLatin1String("openPreviewAll"))
     batchOpenPreview();
   else if (key == QLatin1String("renameAsset"))

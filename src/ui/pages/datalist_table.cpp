@@ -138,11 +138,9 @@ void DataListPanel::renderAssetPage()
     table->insertRow(r);
     auto *nameItem = new QTableWidgetItem(a.displayName);
     nameItem->setData(Qt::UserRole, a.id);
-    // 「来源」并入名称 tooltip：受管相对路径 / 外链绝对路径（§4）。
+    // 「来源」tooltip + VDB provenance（装饰实现见 datalist_vdb.cpp，控 file_budget）。
     const CatalogVersion v = cat->currentVersion(a.id);
-    if (!v.id.isEmpty())
-      nameItem->setToolTip(v.managed ? tr("受管 %1").arg(v.path)
-                                     : tr("外部链接 %1").arg(v.path));
+    applyAssetNameVdbDecoration(nameItem, a, v);
     table->setItem(r, 0, nameItem);
     const QString shownType = m_typeOv.overriddenType(a.id).isEmpty()
                                   ? a.type

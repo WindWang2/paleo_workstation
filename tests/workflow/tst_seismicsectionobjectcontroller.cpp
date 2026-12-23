@@ -373,10 +373,119 @@ private slots:
     QVERIFY(ctl.refreshMarkersStratigraphy(secId, profiles, ctx).hasValue());
     QCOMPARE(ctl.sectionById(secId)->findMarker(mkId)->strat.mode, StratBindingMode::Manual);
     QCOMPARE(ctl.sectionById(secId)->findMarker(mkId)->strat.unitId, QStringLiteral("sfu-2"));
+    // 来源刷新：手动绑定不覆盖，只标待复核。
+    QVERIFY(ctl.sectionById(secId)->findMarker(mkId)->strat.stale);
 
-    QVERIFY(ctl.undo().hasValue());
+    QVERIFY(ctl.undo().hasValue());  // 撤销刷新：手动绑定恢复为未待复核
+    QCOMPARE(ctl.sectionById(secId)->findMarker(mkId)->strat.mode, StratBindingMode::Manual);
+    QVERIFY(!ctl.sectionById(secId)->findMarker(mkId)->strat.stale);
+    QVERIFY(ctl.undo().hasValue());  // 撤销手动指定：恢复 Auto
     QCOMPARE(ctl.sectionById(secId)->findMarker(mkId)->strat.mode, StratBindingMode::Auto);
     QCOMPARE(ctl.sectionById(secId)->findMarker(mkId)->strat.unitId, QStringLiteral("sfu-3"));
+  }
+
+  void autoRecomputesAfterMoveWhenSourceKnown() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    metadata::SeismicSectionObjectStore store(tmp.filePath(QStringLiteral("strat-move.sqlite")), nullptr);
+    QVERIFY(store.open().hasValue());
+    SeismicSectionObjectController ctl;
+    ctl.setStore(&store);
+
+    SeismicSectionObject sec;
+    sec.name = QStringLiteral("MV");
+    sec.profile.traceCount = 101;
+    sec.planar.polyline = {{0.0, 0.0}, {1000.0, 0.0}};
+    sec.planar.recomputeMetrics();
+    const QString secId = ctl.createSection(sec).value();
+    SectionPointMarker mk;
+    mk.name = QStringLiteral("A");
+    mk.traceFrac = 0.5;
+    mk.twtMs = 1100.0;
+    const QString mkId = ctl.addMarker(secId, mk).value();
+    const QString mk2Id = [&] {
+      SectionPointMarker m2;
+      m2.name = QStringLiteral("M");
+      m2.traceFrac = 0.5;
+      m2.twtMs = 1100.0;
+      return ctl.addMarker(secId, m2).value();
+    }();
+
+    SequenceFramework::Framework fw;
+    SequenceFramework::FrameworkUnit sq; sq.id = QStringLiteral("sfu-1"); sq.name = QStringLiteral("SQ1");
+    sq.level = SequenceFramework::UnitLevel::Sequence; sq.topBoundary = QStringLiteral("T1"); sq.baseBoundary = QStringLiteral("T3");
+    SequenceFramework::FrameworkUnit tst; tst.id = QStringLiteral("sfu-2"); tst.parentId = sq.id; tst.name = QStringLiteral("TST");
+    tst.level = SequenceFramework::UnitLevel::SystemsTract; tst.topBoundary = QStringLiteral("T1"); tst.baseBoundary = QStringLiteral("T2");
+    SequenceFramework::FrameworkUnit hst; hst.id = QStringLiteral("sfu-3"); hst.parentId = sq.id; hst.name = QStringLiteral("HST");
+    hst.level = SequenceFramework::UnitLevel::SystemsTract; hst.topBoundary = QStringLiteral("T2"); hst.baseBoundary = QStringLiteral("T3");
+    fw.units = {sq, tst, hst};
+    MarkerStratInferInput ctx;
+    ctx.framework = fw;
+    ctx.mappingHorizons = QStringList{QStringLiteral("T1"), QStringLiteral("T2"), QStringLiteral("T3")};
+
+    QVector<HorizonProfileSample> profiles;
+    HorizonProfileSample t1; t1.name = QStringLiteral("T1"); t1.twtMsSamples = QVector<double>(101, 1000.0);
+    HorizonProfileSample t2; t2.name = QStringLiteral("T2"); t2.twtMsSamples = QVector<double>(101, 1200.0);
+    HorizonProfileSample t3; t3.name = QStringLiteral("T3"); t3.twtMsSamples = QVector<double>(101, 1400.0);
+    profiles = {t1, t2, t3};
+    QVERIFY(ctl.refreshMarkersStratigraphy(secId, profiles, ctx).hasValue());
+    QCOMPARE(ctl.sectionById(secId)->findMarker(mkId)->strat.unitId, QStringLiteral("sfu-2"));
+    const SectionPointStratPosition autoBefore = ctl.sectionById(secId)->findMarker(mkId)->strat;
+
+    // Auto：移动后立即按缓存层位重算，落入 HST。
+    SectionPointMarker moved = *ctl.sectionById(secId)->findMarker(mkId);
+    moved.twtMs = 1300.0;
+    QVERIFY(ctl.updateMarkerFromSection(secId, moved).hasValue());
+    const auto *afterMove = ctl.sectionById(secId)->findMarker(mkId);
+    QCOMPARE(afterMove->strat.mode, StratBindingMode::Auto);
+    QCOMPARE(afterMove->strat.unitId, QStringLiteral("sfu-3"));
+    QVERIFY(!afterMove->strat.stale);
+
+    // 撤销恢复移动前的 strat。
+    QVERIFY(ctl.undo().hasValue());
+    const auto *undone = ctl.sectionById(secId)->findMarker(mkId);
+    QCOMPARE(undone->twtMs, 1100.0);
+    QVERIFY(undone->strat == autoBefore);
+
+    // 独立标签路径（快照编辑）同样重算。
+    {
+      const SeismicSectionObject snap = *ctl.sectionById(secId);
+      SeismicSectionObject next = snap;
+      next.findMarker(mkId)->twtMs = 1300.0;
+      QVERIFY(ctl.applySectionSnapshot(next, QString(), true).hasValue());
+      QCOMPARE(ctl.sectionById(secId)->findMarker(mkId)->strat.unitId, QStringLiteral("sfu-3"));
+      // 撤销/重做恢复原样：不重算。
+      QVERIFY(ctl.applySectionSnapshot(snap).hasValue());
+      QVERIFY(ctl.sectionById(secId)->findMarker(mkId)->strat == autoBefore);
+    }
+
+    // Manual：移动只标待复核，不被覆盖。
+    SectionPointStratPosition manual;
+    manual.unitId = QStringLiteral("sfu-2");
+    QVERIFY(ctl.bindMarkerStratigraphyManual(secId, mk2Id, manual).hasValue());
+    SectionPointMarker movedManual = *ctl.sectionById(secId)->findMarker(mk2Id);
+    movedManual.twtMs = 1300.0;
+    QVERIFY(ctl.updateMarkerFromSection(secId, movedManual).hasValue());
+    const auto *mm = ctl.sectionById(secId)->findMarker(mk2Id);
+    QCOMPARE(mm->strat.mode, StratBindingMode::Manual);
+    QCOMPARE(mm->strat.unitId, QStringLiteral("sfu-2"));
+    QVERIFY(mm->strat.stale);
+
+    // 层位叠加变化：Auto 重算，Manual 标待复核。
+    QVERIFY(ctl.undo().hasValue()); // 回到 manual 未 stale
+    QVERIFY(!ctl.sectionById(secId)->findMarker(mk2Id)->strat.stale);
+    QVector<HorizonProfileSample> shifted = profiles;
+    shifted[1].twtMsSamples = QVector<double>(101, 1050.0); // T2 上移，1100 落入 T2–T3
+    QVERIFY(ctl.refreshMarkersStratigraphy(secId, shifted, ctx).hasValue());
+    QCOMPARE(ctl.sectionById(secId)->findMarker(mkId)->strat.unitId, QStringLiteral("sfu-3"));
+    QVERIFY(ctl.sectionById(secId)->findMarker(mk2Id)->strat.stale);
+    QCOMPARE(ctl.sectionById(secId)->findMarker(mk2Id)->strat.unitId, QStringLiteral("sfu-2"));
+
+    // 层位曲线不可用：只标待复核，不臆造绑定。
+    const QString unitBefore = ctl.sectionById(secId)->findMarker(mkId)->strat.unitId;
+    QVERIFY(ctl.markMarkersStratigraphyStale(secId).hasValue());
+    QCOMPARE(ctl.sectionById(secId)->findMarker(mkId)->strat.unitId, unitBefore);
+    QVERIFY(ctl.sectionById(secId)->findMarker(mkId)->strat.stale);
   }
 
 };

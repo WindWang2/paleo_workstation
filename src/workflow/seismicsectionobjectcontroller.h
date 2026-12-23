@@ -10,6 +10,7 @@
 #include <QObject>
 #include <QString>
 #include <QVector>
+#include <QHash>
 #include <QtNumeric>
 
 #include <optional>
@@ -46,8 +47,10 @@ public:
   paleo::VoidResult updateSection(const SeismicSectionObject &section);
   paleo::VoidResult deleteSection(const QString &sectionId);
   paleo::VoidResult setSectionMapVisible(const QString &sectionId, bool visible);
+  // reconcileMarkerStrat=true：编辑路径，按移动规则重算/置 stale；撤销/重做恢复原样时传 false。
   paleo::VoidResult applySectionSnapshot(const SeismicSectionObject &snapshot,
-                                         const QString &undoLabel = QString());
+                                         const QString &undoLabel = QString(),
+                                         bool reconcileMarkerStrat = false);
   void setActiveSection(const QString &sectionId);
   void activateSectionView(const QString &sectionId);
 
@@ -76,6 +79,12 @@ public:
                                               const MarkerStratInferInput &ctxBase);
   paleo::VoidResult bindMarkerStratigraphyManual(const QString &sectionId, const QString &markerId,
                                                  SectionPointStratPosition strat);
+  // 层位曲线不可用（剖面未打开等）时：相关绑定只标 stale，不臆造绑定。
+  paleo::VoidResult markMarkersStratigraphyStale(const QString &sectionId);
+  // 记录某剖面最近一次可用的层位曲线 + 推断上下文，供点位移动后自动重算 Auto 绑定。
+  void setMarkerStratigraphySource(const QString &sectionId,
+                                   const QVector<HorizonProfileSample> &horizons,
+                                   const MarkerStratInferInput &ctxBase);
 
   // 区间/异常带标注 CRUD
   paleo::Result<QString> addZone(const QString &sectionId, SectionZoneAnnotation zone);
@@ -132,6 +141,8 @@ private:
                   std::optional<SeismicSectionObject> before,
                   std::optional<SeismicSectionObject> after);
   QString generateUniqueLineCode() const;
+  // 对比编辑前后的点位：位置（traceFrac/twtMs）变化时，Auto 用缓存层位重算，否则标 stale；Manual 只标 stale。
+  void reconcileMarkerStratAfterMove(const SeismicSectionObject &before, SeismicSectionObject &after) const;
   void normalizeMarkerCoordinates(const SeismicSectionObject &section, SectionPointMarker &marker,
                                  MarkerCoordDomain domain = MarkerCoordDomain::Auto) const;
 
@@ -142,6 +153,11 @@ private:
   QString m_activeZoneId;
   QVector<UndoEntry> m_undoStack;
   QVector<UndoEntry> m_redoStack;
+  struct MarkerStratSource {
+    QVector<HorizonProfileSample> horizons;
+    MarkerStratInferInput ctx;
+  };
+  QHash<QString, MarkerStratSource> m_markerStratSources;
 };
 
 } // namespace paleo::seismicobj

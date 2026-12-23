@@ -34,10 +34,6 @@ paleo::VoidResult SeismicSectionObjectController::rebindMarkerStratigraphy(
     return paleo::VoidResult::error(QStringLiteral("seismic.marker_not_found"),
                                     QStringLiteral("未找到点位标注：%1").arg(markerId));
   }
-  if (oldMk->strat.mode == StratBindingMode::Manual && !oldMk->strat.stale) {
-    // 手动绑定且未要求复核时，自动重算不覆盖。
-    return okUnitLocal();
-  }
 
   const SeismicSectionObject before = *existing;
   SeismicSectionObject copy = before;
@@ -48,8 +44,31 @@ paleo::VoidResult SeismicSectionObjectController::rebindMarkerStratigraphy(
   if (in.boundUtc.isEmpty()) in.boundUtc = utcNowLocal();
 
   if (mk->strat.mode == StratBindingMode::Manual) {
-    // stale 手动：只刷新上下界面/相对位置指纹，保留 unitId 等手动字段？
-    // 按设计：手动不被自动覆盖；此处仅清除 stale 需用户确认——保持 Manual 原样。
+    // 手动绑定不被自动覆盖；重新推断视为来源复核，标记待复核。
+    if (mk->strat.stale) return okUnitLocal();
+    mk->strat.stale = true;
+    mk->updatedUtc = utcNowLocal();
+    copy.updatedUtc = mk->updatedUtc;
+    const auto savedManual = persistSection(copy);
+    if (!savedManual) return savedManual;
+    m_collection.upsert(copy);
+    recordUndo(QStringLiteral("点位地层位置待复核 %1").arg(mk->name), copy.id, before, copy);
+    emit sectionUpdated(copy.id);
+    emit collectionChanged();
+    return okUnitLocal();
+  }
+  if (columnHorizons.isEmpty()) {
+    // 没有层位曲线：不臆造绑定，只标待复核。
+    if (mk->strat.stale || mk->strat.mode == StratBindingMode::Unbound) return okUnitLocal();
+    mk->strat.stale = true;
+    mk->updatedUtc = utcNowLocal();
+    copy.updatedUtc = mk->updatedUtc;
+    const auto savedNoCurve = persistSection(copy);
+    if (!savedNoCurve) return savedNoCurve;
+    m_collection.upsert(copy);
+    recordUndo(QStringLiteral("点位地层位置待复核 %1").arg(mk->name), copy.id, before, copy);
+    emit sectionUpdated(copy.id);
+    emit collectionChanged();
     return okUnitLocal();
   }
 
@@ -77,6 +96,7 @@ paleo::VoidResult SeismicSectionObjectController::refreshMarkersStratigraphy(
     return paleo::VoidResult::error(QStringLiteral("seismic.section_not_found"),
                                     QStringLiteral("未找到目标剖面对象：%1").arg(sectionId));
   }
+  if (!horizons.isEmpty()) setMarkerStratigraphySource(sectionId, horizons, ctxBase);
   if (existing->markers.isEmpty()) return okUnitLocal();
 
   const SeismicSectionObject before = *existing;
@@ -86,8 +106,18 @@ paleo::VoidResult SeismicSectionObjectController::refreshMarkersStratigraphy(
 
   for (auto &mk : copy.markers) {
     if (mk.strat.mode == StratBindingMode::Manual) {
-      if (!mk.strat.stale) continue;
-      // 手动且 stale：不自动覆盖，保持待复核。
+      // 层位/格架来源变化：手动绑定不覆盖，只标待复核。
+      if (!mk.strat.stale) {
+        mk.strat.stale = true;
+        any = true;
+      }
+      continue;
+    }
+    if (horizons.isEmpty()) {
+      if (mk.strat.mode == StratBindingMode::Auto && !mk.strat.stale) {
+        mk.strat.stale = true;
+        any = true;
+      }
       continue;
     }
     QVector<MarkerHorizonColumnSample> column;
@@ -157,5 +187,88 @@ paleo::VoidResult SeismicSectionObjectController::bindMarkerStratigraphyManual(
   return okUnitLocal();
 }
 
+
+
+void SeismicSectionObjectController::setMarkerStratigraphySource(
+    const QString &sectionId, const QVector<HorizonProfileSample> &horizons,
+    const MarkerStratInferInput &ctxBase) {
+  if (horizons.isEmpty()) return;
+  MarkerStratSource src;
+  src.horizons = horizons;
+  src.ctx = ctxBase;
+  m_markerStratSources.insert(sectionId, src);
+}
+
+void SeismicSectionObjectController::reconcileMarkerStratAfterMove(
+    const SeismicSectionObject &before, SeismicSectionObject &after) const {
+  const auto srcIt = m_markerStratSources.constFind(after.id);
+  const bool haveSource = srcIt != m_markerStratSources.constEnd() && !srcIt->horizons.isEmpty();
+  const int traceCount = std::max(1, after.profile.traceCount);
+  auto same = [](double a, double b) {
+    if (!std::isfinite(a) && !std::isfinite(b)) return true;
+    return a == b;
+  };
+  for (auto &mk : after.markers) {
+    const auto *old = before.findMarker(mk.id);
+    if (!old) continue;
+    const bool posChanged = !same(old->traceFrac, mk.traceFrac) || !same(old->twtMs, mk.twtMs);
+    if (!posChanged) continue;
+    if (old->strat.mode == StratBindingMode::Manual) {
+      // 用户在同一次编辑里重新手动指定了地层位置：尊重手动结果。
+      const bool manualReassigned = mk.strat.mode == StratBindingMode::Manual && mk.strat != old->strat && !mk.strat.stale;
+      if (manualReassigned) continue;
+      mk.strat = old->strat;
+      mk.strat.stale = true;
+    } else if (old->strat.mode == StratBindingMode::Auto) {
+      if (mk.strat.mode == StratBindingMode::Manual && mk.strat != old->strat) continue;
+      if (haveSource) {
+        QVector<MarkerHorizonColumnSample> column;
+        const int col = std::clamp(int(std::lround(mk.traceFrac * double(std::max(1, traceCount - 1)))),
+                                   0, traceCount - 1);
+        for (const auto &hz : srcIt->horizons) {
+          MarkerHorizonColumnSample sample;
+          sample.horizonName = hz.name.isEmpty() ? hz.horizonId : hz.name;
+          if (col >= 0 && col < hz.twtMsSamples.size()) sample.twtMs = hz.twtMsSamples.at(col);
+          column.push_back(sample);
+        }
+        MarkerStratInferInput in = srcIt->ctx;
+        in.twtMs = mk.twtMs;
+        in.columnHorizons = column;
+        in.boundUtc = utcNowLocal();
+        mk.strat = inferMarkerStratPosition(in);
+        const QString display = stratDisplayName(in.framework, mk.strat, old->stratumName);
+        if (!display.isEmpty()) mk.stratumName = display;
+      } else {
+        mk.strat = old->strat;
+        mk.strat.stale = true;
+      }
+    }
+  }
+}
+
+paleo::VoidResult SeismicSectionObjectController::markMarkersStratigraphyStale(const QString &sectionId) {
+  auto *existing = m_collection.findById(sectionId);
+  if (!existing) {
+    return paleo::VoidResult::error(QStringLiteral("seismic.section_not_found"),
+                                    QStringLiteral("未找到目标剖面对象：%1").arg(sectionId));
+  }
+  const SeismicSectionObject before = *existing;
+  SeismicSectionObject copy = before;
+  bool any = false;
+  for (auto &mk : copy.markers) {
+    if (mk.strat.mode == StratBindingMode::Unbound || mk.strat.stale) continue;
+    mk.strat.stale = true;
+    any = true;
+  }
+  if (!any) return okUnitLocal();
+  copy.updatedUtc = utcNowLocal();
+  const auto saved = persistSection(copy);
+  if (!saved) return saved;
+  m_collection.upsert(copy);
+  recordUndo(QStringLiteral("点位地层格架位置待复核"), copy.id, before, copy);
+  emit sectionUpdated(copy.id);
+  emit collectionChanged();
+  return okUnitLocal();
+}
 
 } // namespace paleo::seismicobj

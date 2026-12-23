@@ -181,6 +181,7 @@ paleo::VoidResult SeismicSectionObjectController::updateSection(const SeismicSec
   updated.planar.recomputeMetrics();
   for (auto &m : updated.markers) normalizeMarkerCoordinates(updated, m);
   for (auto &z : updated.zones) z = z.normalized();
+  reconcileMarkerStratAfterMove(*existing, updated);
 
   const auto saved = persistSection(updated);
   if (!saved) return saved;
@@ -238,7 +239,7 @@ paleo::VoidResult SeismicSectionObjectController::setSectionMapVisible(
 }
 
 paleo::VoidResult SeismicSectionObjectController::applySectionSnapshot(
-    const SeismicSectionObject &snapshot, const QString &undoLabel) {
+    const SeismicSectionObject &snapshot, const QString &undoLabel, bool reconcileMarkerStrat) {
   const auto *existing = m_collection.findById(snapshot.id);
   std::optional<SeismicSectionObject> before =
       existing ? std::optional<SeismicSectionObject>(*existing) : std::nullopt;
@@ -247,6 +248,7 @@ paleo::VoidResult SeismicSectionObjectController::applySectionSnapshot(
   copy.planar.recomputeMetrics();
   for (auto &m : copy.markers) normalizeMarkerCoordinates(copy, m);
   for (auto &z : copy.zones) z = z.normalized();
+  if (reconcileMarkerStrat && existing) reconcileMarkerStratAfterMove(*existing, copy);
 
   const auto saved = persistSection(copy);
   if (!saved) return saved;
@@ -466,17 +468,9 @@ paleo::VoidResult SeismicSectionObjectController::updateMarker(
   bool found = false;
   for (auto &m : copy.markers) {
     if (m.id == normalized.id) {
-      const bool posChanged =
-          !qFuzzyCompare(m.traceFrac, normalized.traceFrac) ||
-          !qFuzzyCompare(m.twtMs, normalized.twtMs);
-      if (posChanged && m.strat.mode == StratBindingMode::Manual) {
-        normalized.strat = m.strat;
-        normalized.strat.stale = true;
-      } else if (posChanged && m.strat.mode == StratBindingMode::Auto) {
-        // 位置变了：保留旧结果但标 stale，等组装根调用 refresh/rebind。
-        normalized.strat = m.strat;
-        normalized.strat.stale = true;
-      } else if (!posChanged) {
+      const bool posChanged = m.traceFrac != normalized.traceFrac ||
+                              !(m.twtMs == normalized.twtMs || (!std::isfinite(m.twtMs) && !std::isfinite(normalized.twtMs)));
+      if (!posChanged) {
         // 非位置编辑保留既有 strat（调用方未带 strat 时）。
         if (normalized.strat.mode == StratBindingMode::Unbound && m.strat.mode != StratBindingMode::Unbound)
           normalized.strat = m.strat;
@@ -491,6 +485,7 @@ paleo::VoidResult SeismicSectionObjectController::updateMarker(
         QStringLiteral("seismic.marker_not_found"),
         QStringLiteral("未找到点位标注：%1").arg(marker.id));
   }
+  reconcileMarkerStratAfterMove(before, copy);
   copy.updatedUtc = normalized.updatedUtc;
   const auto saved = persistSection(copy);
   if (!saved) return saved;

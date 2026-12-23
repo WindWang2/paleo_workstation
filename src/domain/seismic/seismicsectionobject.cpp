@@ -146,6 +146,7 @@ QJsonObject SectionPointStratPosition::toJsonObject() const
   if (!frameworkAssetId.isEmpty()) obj.insert(QStringLiteral("frameworkAssetId"), frameworkAssetId);
   if (!frameworkVersionId.isEmpty()) obj.insert(QStringLiteral("frameworkVersionId"), frameworkVersionId);
   if (!unitId.isEmpty()) obj.insert(QStringLiteral("unitId"), unitId);
+  if (!unitPath.isEmpty()) obj.insert(QStringLiteral("unitPath"), unitPath);
   if (!markerBedId.isEmpty()) obj.insert(QStringLiteral("markerBedId"), markerBedId);
   if (!topHorizonName.isEmpty()) obj.insert(QStringLiteral("topHorizonName"), topHorizonName);
   if (!bottomHorizonName.isEmpty()) obj.insert(QStringLiteral("bottomHorizonName"), bottomHorizonName);
@@ -167,6 +168,7 @@ SectionPointStratPosition SectionPointStratPosition::fromJsonObject(const QJsonO
   s.frameworkAssetId = obj.value(QStringLiteral("frameworkAssetId")).toString();
   s.frameworkVersionId = obj.value(QStringLiteral("frameworkVersionId")).toString();
   s.unitId = obj.value(QStringLiteral("unitId")).toString();
+  s.unitPath = obj.value(QStringLiteral("unitPath")).toString();
   s.markerBedId = obj.value(QStringLiteral("markerBedId")).toString();
   s.topHorizonName = obj.value(QStringLiteral("topHorizonName")).toString();
   s.bottomHorizonName = obj.value(QStringLiteral("bottomHorizonName")).toString();
@@ -185,7 +187,7 @@ bool SectionPointStratPosition::operator==(const SectionPointStratPosition &othe
 {
   return frameworkAssetId == other.frameworkAssetId &&
          frameworkVersionId == other.frameworkVersionId &&
-         unitId == other.unitId && markerBedId == other.markerBedId &&
+         unitId == other.unitId && unitPath == other.unitPath && markerBedId == other.markerBedId &&
          topHorizonName == other.topHorizonName &&
          bottomHorizonName == other.bottomHorizonName &&
          optDoubleEqual(topTwtMs, other.topTwtMs) &&

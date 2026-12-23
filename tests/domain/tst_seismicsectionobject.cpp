@@ -483,8 +483,8 @@ private slots:
     const QList<QByteArray> lines = csv.split('\n');
     QVERIFY(lines.size() >= 2);
     const QByteArray header = lines.first();
-    QVERIFY(header.contains("note,unit_id,top_horizon,bottom_horizon,relative_position,strat_mode,strat_stale"));
-    QVERIFY(header.indexOf("section_id") < header.indexOf("unit_id"));
+    QVERIFY(header.contains("note,unit_path,top_horizon,bottom_horizon,relative_position,strat_mode,strat_stale"));
+    QVERIFY(header.indexOf("section_id") < header.indexOf("unit_path"));
     QVERIFY(lines.at(1).contains("sfu-2"));
     QVERIFY(lines.at(1).contains("auto"));
   }

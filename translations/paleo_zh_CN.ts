@@ -70428,6 +70428,10 @@ net_gross=0.62</translation></message>
         <source>相对位置 (0顶-1底)</source>
         <translation>相对位置 (0顶-1底)</translation>
     </message>
+    <message>
+        <source>（不指定）</source>
+        <translation>（不指定）</translation>
+    </message>
 </context>
 <context>
     <name>paleo::seismicobj::SectionPlanarEditDialog</name>

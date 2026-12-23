@@ -484,7 +484,7 @@ void SeismicSectionInspectorWidget::applyMarkerEdits() {
   mk->category = m_cboMarkerCategory->currentText().trimmed();
   mk->symbolShape = static_cast<MarkerSymbolShape>(m_cboMarkerShape->currentData().toInt());
   mk->note = m_editMarkerNote->text().trimmed();
-  (void)m_controller->applySectionSnapshot(next, tr("编辑点位"));
+  (void)m_controller->applySectionSnapshot(next, tr("编辑点位"), true);
 }
 
 void SeismicSectionInspectorWidget::applyZoneEdits() {

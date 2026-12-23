@@ -1,6 +1,8 @@
 // 层：视图
 #include "ui/seismicsection/seismicsectionobjectdialogs.h"
 #include "ui/paleotheme.h"
+#include <utility>
+#include <vector>
 
 #include <QCheckBox>
 #include <QColor>
@@ -146,6 +148,14 @@ SectionStratumAttribute SectionStratumEditDialog::result() const {
   return out;
 }
 
+namespace {
+SectionPointMarkerEditDialog::FrameworkUnitChoiceProvider g_unitChoiceProvider;
+} // namespace
+
+void SectionPointMarkerEditDialog::setFrameworkUnitChoiceProvider(FrameworkUnitChoiceProvider provider) {
+  g_unitChoiceProvider = std::move(provider);
+}
+
 SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMarker &initial,
                                                            const QStringList &stratumChoices,
                                                            QWidget *parent)
@@ -252,8 +262,25 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
   form->addRow(tr("所属地层"), m_cboStratum);
 
   m_lblStratStatus = new QLabel(this);
-  m_editStratUnitId = new QLineEdit(initial.strat.unitId, this);
-  m_editStratUnitId->setPlaceholderText(tr("格架单元 id，如 sfu-2"));
+  // 手动指定格架单元：下拉列出格架叶子单元（显示 unitPath）。
+  m_cboStratUnit = new QComboBox(this);
+  m_cboStratUnit->setObjectName(QStringLiteral("spmStratUnitCombo"));
+  m_cboStratUnit->addItem(tr("（不指定）"), QString());
+  {
+    if (g_unitChoiceProvider) {
+      const auto choices = g_unitChoiceProvider();
+      for (const auto &c : choices)
+        m_cboStratUnit->addItem(c.second.isEmpty() ? c.first : c.second, c.first);
+    }
+    if (!initial.strat.unitId.isEmpty()) {
+      int idx = m_cboStratUnit->findData(initial.strat.unitId);
+      if (idx < 0) {
+        m_cboStratUnit->addItem(initial.strat.unitId, initial.strat.unitId);
+        idx = m_cboStratUnit->count() - 1;
+      }
+      m_cboStratUnit->setCurrentIndex(idx);
+    }
+  }
   m_editStratTop = new QLineEdit(initial.strat.topHorizonName, this);
   m_editStratBottom = new QLineEdit(initial.strat.bottomHorizonName, this);
   m_spinStratRel = new QDoubleSpinBox(this);
@@ -273,7 +300,7 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
     m_lblStratStatus->setText(status);
   }
   form->addRow(tr("格架绑定状态"), m_lblStratStatus);
-  form->addRow(tr("格架单元 ID"), m_editStratUnitId);
+  form->addRow(tr("格架单元"), m_cboStratUnit);
   form->addRow(tr("上界面"), m_editStratTop);
   form->addRow(tr("下界面"), m_editStratBottom);
   form->addRow(tr("相对位置 (0顶-1底)"), m_spinStratRel);
@@ -287,6 +314,11 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
   connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
   root->addWidget(buttons);
+}
+
+void SectionPointMarkerEditDialog::addFrameworkUnitChoice(const QString &unitId, const QString &unitPath) {
+  if (!m_cboStratUnit || unitId.isEmpty() || m_cboStratUnit->findData(unitId) >= 0) return;
+  m_cboStratUnit->addItem(unitPath.isEmpty() ? unitId : unitPath, unitId);
 }
 
 void SectionPointMarkerEditDialog::updateColorPreview() {
@@ -322,7 +354,7 @@ SectionPointMarker SectionPointMarkerEditDialog::result() const {
   out.visible = m_chkVisible->isChecked();
   out.colorHex = m_colorHex;
   {
-    const QString unitId = m_editStratUnitId->text().trimmed();
+    const QString unitId = m_cboStratUnit->currentData().toString().trimmed();
     const QString top = m_editStratTop->text().trimmed();
     const QString bottom = m_editStratBottom->text().trimmed();
     const bool touched = !unitId.isEmpty() || !top.isEmpty() || !bottom.isEmpty() ||
@@ -334,6 +366,7 @@ SectionPointMarker SectionPointMarkerEditDialog::result() const {
       out.strat.mode = StratBindingMode::Manual;
       out.strat.stale = false;
       out.strat.unitId = unitId;
+      out.strat.unitPath = unitId.isEmpty() ? QString() : m_cboStratUnit->currentText();
       out.strat.topHorizonName = top;
       out.strat.bottomHorizonName = bottom;
       out.strat.relativePosition = m_spinStratRel->value();

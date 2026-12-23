@@ -50,7 +50,8 @@ public:
     if (m_controller) (void)m_controller->applySectionSnapshot(m_before);
   }
   void redo() override {
-    if (m_controller) (void)m_controller->applySectionSnapshot(m_after);
+    // 编辑/重做：按点位移动规则重算 Auto 地层绑定或标记待复核。
+    if (m_controller) (void)m_controller->applySectionSnapshot(m_after, QString(), true);
   }
 
 private:

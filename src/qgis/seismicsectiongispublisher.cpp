@@ -150,7 +150,7 @@ std::unique_ptr<QgsVectorLayer> buildMarkersLayer(const SeismicSectionCollection
       QgsField(QStringLiteral("stratum"), QMetaType::Type::QString),
       QgsField(QStringLiteral("evidence_id"), QMetaType::Type::QString),
       QgsField(QStringLiteral("note"), QMetaType::Type::QString),
-      QgsField(QStringLiteral("unit_id"), QMetaType::Type::QString),
+      QgsField(QStringLiteral("unit_path"), QMetaType::Type::QString),
       QgsField(QStringLiteral("top_horizon"), QMetaType::Type::QString),
       QgsField(QStringLiteral("bottom_horizon"), QMetaType::Type::QString),
       QgsField(QStringLiteral("relative_position"), QMetaType::Type::Double),
@@ -182,7 +182,7 @@ std::unique_ptr<QgsVectorLayer> buildMarkersLayer(const SeismicSectionCollection
       f.setAttribute(7, mk.stratumName);
       f.setAttribute(8, mk.evidenceId);
       f.setAttribute(9, mk.note);
-      f.setAttribute(10, mk.strat.unitId);
+      f.setAttribute(10, mk.strat.unitPath.isEmpty() ? mk.strat.unitId : mk.strat.unitPath);
       f.setAttribute(11, mk.strat.topHorizonName);
       f.setAttribute(12, mk.strat.bottomHorizonName);
       f.setAttribute(13, mk.strat.relativePosition);

@@ -97,6 +97,8 @@ SectionPointStratPosition inferMarkerStratPosition(const MarkerStratInferInput &
     if (!out.markerBedId.isEmpty()) break;
   }
 
+  if (!out.unitId.isEmpty())
+    out.unitPath = SequenceFramework::unitPath(in.framework, out.unitId);
   return out;
 }
 

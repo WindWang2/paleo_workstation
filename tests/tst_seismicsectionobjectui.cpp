@@ -613,16 +613,13 @@ private slots:
     seed.traceFrac = 0.3;
     seed.twtMs = 1100.0;
     SectionPointMarkerEditDialog dlg(seed, {});
-    const auto edits = dlg.findChildren<QLineEdit *>();
-    QLineEdit *unitEdit = nullptr;
-    for (auto *e : edits) {
-      if (e->placeholderText().contains(QStringLiteral("sfu-"))) {
-        unitEdit = e;
-        break;
-      }
-    }
-    QVERIFY(unitEdit != nullptr);
-    unitEdit->setText(QStringLiteral("sfu-9"));
+    auto *unitCombo = dlg.findChild<QComboBox *>(QStringLiteral("spmStratUnitCombo"));
+    QVERIFY(unitCombo != nullptr);
+    dlg.addFrameworkUnitChoice(QStringLiteral("sfu-9"), QStringLiteral("SQ1 / HST"));
+    const int idx = unitCombo->findData(QStringLiteral("sfu-9"));
+    QVERIFY(idx > 0);
+    QCOMPARE(unitCombo->itemText(idx), QStringLiteral("SQ1 / HST"));
+    unitCombo->setCurrentIndex(idx);
     const SectionPointMarker out = dlg.result();
     QCOMPARE(out.strat.mode, StratBindingMode::Manual);
     QCOMPARE(out.strat.unitId, QStringLiteral("sfu-9"));

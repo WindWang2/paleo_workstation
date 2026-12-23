@@ -149,6 +149,49 @@ private slots:
     QCOMPARE(selection.selectedIds(), QStringList{QStringLiteral("L-09")});
     QCOMPARE(received.size(), 2);
   }
+  void testSectionMarkerSelectionBroadcastsUnitId() {
+    ViewLinkageHub hub;
+    const auto caps = ViewCapability::SupportsSelectionSync |
+                      ViewCapability::SupportsStratigraphicContext;
+    QList<ViewLinkageEvent> stratView, otherChannel;
+    QVERIFY(hub.registerView(QStringLiteral("strat.column"), LinkageChannel::A, caps,
+                             [&](const ViewLinkageEvent &e) { stratView.append(e); }));
+    QVERIFY(hub.registerView(QStringLiteral("map.b"), LinkageChannel::B, caps,
+                             [&](const ViewLinkageEvent &e) { otherChannel.append(e); }));
+    QVERIFY(hub.registerView(QStringLiteral("seismic.section_marker"), LinkageChannel::A, caps,
+                             [&](const ViewLinkageEvent &) {}));
+
+    // 与 seismicfeatureplugin_wiring.cpp 中 activeMarkerChanged 发布的事件一致。
+    ViewLinkageEvent ev;
+    ev.kind = LinkageEventKind::SelectionSync;
+    ev.channel = LinkageChannel::A;
+    ev.originViewId = QStringLiteral("seismic.section_marker");
+    ev.sectionId = QStringLiteral("sec-1");
+    ev.markerId = QStringLiteral("mk-7");
+    ev.traceFraction = 0.42;
+    ev.twtMs = 1520.0;
+    ev.hasTwtMs = true;
+    ev.worldX = 100.0;
+    ev.worldY = 200.0;
+    ev.unitId = QStringLiteral("sfu-2");
+    ev.unitDisplayName = QStringLiteral("SQ1 / TST");
+    ev.selectionDomain = QStringLiteral("seismic.section_marker");
+    ev.selectedIds = QStringList{QStringLiteral("sec-1#marker:mk-7")};
+    QCOMPARE(hub.publish(ev), 1);
+    QCOMPARE(stratView.size(), 1);
+    QCOMPARE(otherChannel.size(), 0);
+    const auto &got = stratView.first();
+    QCOMPARE(got.kind, LinkageEventKind::SelectionSync);
+    QCOMPARE(got.sectionId, QStringLiteral("sec-1"));
+    QCOMPARE(got.markerId, QStringLiteral("mk-7"));
+    QCOMPARE(got.unitId, QStringLiteral("sfu-2"));
+    QCOMPARE(got.unitDisplayName, QStringLiteral("SQ1 / TST"));
+    QCOMPARE(got.traceFraction, 0.42);
+    QVERIFY(got.hasTwtMs);
+    QCOMPARE(got.twtMs, 1520.0);
+    QCOMPARE(got.selectedIds, QStringList{QStringLiteral("sec-1#marker:mk-7")});
+  }
+
 };
 
 QTEST_MAIN(TstViewLinkageHub)

@@ -61,6 +61,7 @@ struct SectionPointStratPosition {
   QString frameworkAssetId;
   QString frameworkVersionId;
   QString unitId;
+  QString unitPath;  // 绑定时的格架单元路径（SequenceFramework::unitPath），供导出 unit_path
   QString markerBedId;
   QString topHorizonName;
   QString bottomHorizonName;

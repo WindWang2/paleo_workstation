@@ -148,7 +148,7 @@ QByteArray exportMarkersToCsv(const SeismicSectionCollection &collection) {
   QStringList rows;
   rows << (QStringLiteral("section_id,line_code,section_name,marker_id,name,category,symbol,")
             + QStringLiteral("trace_frac,twt_ms,depth_m,map_x,map_y,stratum,evidence_id,visible,note,")
-            + QStringLiteral("unit_id,top_horizon,bottom_horizon,relative_position,strat_mode,strat_stale"));
+            + QStringLiteral("unit_path,top_horizon,bottom_horizon,relative_position,strat_mode,strat_stale"));
   for (const auto &sec : collection.sections) {
     for (const auto &mk : sec.markers) {
       QString modeTxt = QStringLiteral("unbound");
@@ -162,7 +162,7 @@ QByteArray exportMarkersToCsv(const SeismicSectionCollection &collection) {
           mk.stratumName, mk.evidenceId,
           mk.visible ? QStringLiteral("true") : QStringLiteral("false"),
           mk.note,
-          mk.strat.unitId, mk.strat.topHorizonName, mk.strat.bottomHorizonName,
+          mk.strat.unitPath.isEmpty() ? mk.strat.unitId : mk.strat.unitPath, mk.strat.topHorizonName, mk.strat.bottomHorizonName,
           fmtNum(mk.strat.relativePosition, 4), modeTxt,
           mk.strat.stale ? QStringLiteral("true") : QStringLiteral("false")};
       for (auto &f : fields) f = csvEscape(f);

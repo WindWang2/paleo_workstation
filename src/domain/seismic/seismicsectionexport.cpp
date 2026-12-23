@@ -146,7 +146,9 @@ QByteArray exportSectionToGeoJson(const SeismicSectionObject &section) {
 
 QByteArray exportMarkersToCsv(const SeismicSectionCollection &collection) {
   QStringList rows;
-  rows << QStringLiteral("section_id,line_code,section_name,marker_id,name,category,symbol,trace_frac,twt_ms,depth_m,map_x,map_y,stratum,evidence_id,visible,note,unit_id,top_horizon,bottom_horizon,relative_position,strat_mode,strat_stale");
+  rows << (QStringLiteral("section_id,line_code,section_name,marker_id,name,category,symbol,")
+            + QStringLiteral("trace_frac,twt_ms,depth_m,map_x,map_y,stratum,evidence_id,visible,note,")
+            + QStringLiteral("unit_id,top_horizon,bottom_horizon,relative_position,strat_mode,strat_stale"));
   for (const auto &sec : collection.sections) {
     for (const auto &mk : sec.markers) {
       QString modeTxt = QStringLiteral("unbound");

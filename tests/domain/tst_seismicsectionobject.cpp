@@ -187,7 +187,7 @@ private slots:
     bool ok = false;
     const SeismicSectionObject parsed = SeismicSectionObject::fromJson(obj.toJson(), &ok);
     QVERIFY(ok);
-    QCOMPARE(parsed.schemaVersion, 2);
+    QCOMPARE(parsed.schemaVersion, 3);
     QCOMPARE(parsed.lineCode, QStringLiteral("B-B'"));
     QCOMPARE(parsed.planar.startLabel, QStringLiteral("B"));
     QCOMPARE(parsed.planar.endLabel, QStringLiteral("B'"));
@@ -461,6 +461,32 @@ private slots:
     const SectionPointStratPosition gap = inferMarkerStratPosition(in);
     QCOMPARE(gap.topHorizonName, QStringLiteral("T1"));
     QCOMPARE(gap.bottomHorizonName, QStringLiteral("T3"));
+  }
+
+
+  void markerCsvAppendsStratColumns() {
+    SeismicSectionObject s;
+    s.id = QStringLiteral("sec-csv");
+    s.name = QStringLiteral("CSV");
+    SectionPointMarker mk;
+    mk.id = QStringLiteral("m1");
+    mk.name = QStringLiteral("A");
+    mk.strat.mode = StratBindingMode::Auto;
+    mk.strat.unitId = QStringLiteral("sfu-2");
+    mk.strat.topHorizonName = QStringLiteral("T1");
+    mk.strat.bottomHorizonName = QStringLiteral("T2");
+    mk.strat.relativePosition = 0.25;
+    s.markers.append(mk);
+    SeismicSectionCollection col;
+    col.sections.append(s);
+    const QByteArray csv = exportMarkersToCsv(col);
+    const QList<QByteArray> lines = csv.split('\n');
+    QVERIFY(lines.size() >= 2);
+    const QByteArray header = lines.first();
+    QVERIFY(header.contains("note,unit_id,top_horizon,bottom_horizon,relative_position,strat_mode,strat_stale"));
+    QVERIFY(header.indexOf("section_id") < header.indexOf("unit_id"));
+    QVERIFY(lines.at(1).contains("sfu-2"));
+    QVERIFY(lines.at(1).contains("auto"));
   }
 
 };

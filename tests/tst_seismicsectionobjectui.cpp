@@ -10,6 +10,11 @@
 #include "qgis/seismicsectiontool.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "ui/seismicsection/seismicsectioninspectorwidget.h"
+#include "ui/pages/datalist.h"
+#include "io/perffixtures.h"
+#include "io/dataimportservice.h"
+#include "services/previewdoc.h"
+#include <QTemporaryDir>
 #include "ui/seismicsection/seismicsectionobjectdialogs.h"
 #include "ui/seismicsection/seismicsectionobjectpanel.h"
 #include "ui/seismicsection/seismicsectionoutlinecontroller.h"
@@ -599,6 +604,83 @@ private slots:
     QVERIFY(!std::isfinite(out.mapX));
     QVERIFY(!std::isfinite(out.mapY));
     QCOMPARE(out.traceFrac, 0.4);
+  }
+
+
+  void markerEditDialogManualStrat() {
+    SectionPointMarker seed;
+    seed.name = QStringLiteral("Manual");
+    seed.traceFrac = 0.3;
+    seed.twtMs = 1100.0;
+    SectionPointMarkerEditDialog dlg(seed, {});
+    const auto edits = dlg.findChildren<QLineEdit *>();
+    QLineEdit *unitEdit = nullptr;
+    for (auto *e : edits) {
+      if (e->placeholderText().contains(QStringLiteral("sfu-"))) {
+        unitEdit = e;
+        break;
+      }
+    }
+    QVERIFY(unitEdit != nullptr);
+    unitEdit->setText(QStringLiteral("sfu-9"));
+    const SectionPointMarker out = dlg.result();
+    QCOMPARE(out.strat.mode, StratBindingMode::Manual);
+    QCOMPARE(out.strat.unitId, QStringLiteral("sfu-9"));
+    QVERIFY(!out.strat.stale);
+  }
+
+
+  void dataListShowsMarkerChildren() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QVERIFY(PerfFixtures::makeSyntheticCatalogDir(dir.path(), 4));
+    DataImportService importer;
+    importer.setProjectDir(dir.path());
+    PreviewDocService doc(&importer);
+    DataListPanel panel(nullptr, nullptr);
+    panel.setDocService(&doc);
+    panel.setViewMode(0);
+    panel.refreshAssetTable();
+    SeismicSectionObject sec;
+    sec.id = QStringLiteral("sec-tree");
+    sec.name = QStringLiteral("TreeSec");
+    SectionPointMarker mk;
+    mk.id = QStringLiteral("mk-tree");
+    mk.name = QStringLiteral("亮点 A");
+    mk.traceFrac = 0.42;
+    mk.twtMs = 1520.0;
+    sec.markers.append(mk);
+    panel.setSeismicSections({sec});
+    auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
+    QVERIFY(tree != nullptr);
+    bool found = false;
+    const auto items = tree->findItems(QStringLiteral("*"), Qt::MatchWildcard | Qt::MatchRecursive);
+    for (auto *item : items) {
+      if (item->data(0, Qt::UserRole + 2).toString() == QLatin1String("seismic_section_marker") &&
+          item->data(0, Qt::UserRole + 3).toString() == sec.id &&
+          item->data(0, Qt::UserRole + 4).toString() == mk.id) {
+        found = true;
+        QVERIFY(item->text(0).contains(QStringLiteral("亮点")));
+      }
+    }
+    QVERIFY2(found, "marker leaf missing from data list tree");
+    QTreeWidgetItem *leaf = nullptr;
+    for (auto *item : items) {
+      if (item->data(0, Qt::UserRole + 2).toString() == QLatin1String("seismic_section_marker"))
+        leaf = item;
+    }
+    QVERIFY(leaf != nullptr);
+    QSignalSpy spy(&panel, &DataListPanel::seismicSectionMarkerSelected);
+    tree->setCurrentItem(leaf);
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.at(0).at(0).toString(), sec.id);
+    QCOMPARE(spy.at(0).at(1).toString(), mk.id);
+    bool zoneLeaf = false;
+    for (auto *item : items) {
+      const QString kind = item->data(0, Qt::UserRole + 2).toString();
+      if (kind.contains(QLatin1String("zone"))) zoneLeaf = true;
+    }
+    QVERIFY(!zoneLeaf);
   }
 
 };

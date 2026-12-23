@@ -25,6 +25,7 @@ namespace {
 
 using paleo::seismicobj::MarkerSymbolShape;
 using paleo::seismicobj::SeismicSectionObject;
+using paleo::seismicobj::StratBindingMode;
 using paleo::seismicobj::SeismicSectionObjectController;
 
 QLabel *makeSectionHeading(const QString &text, QWidget *parent) {
@@ -248,6 +249,10 @@ void SeismicSectionInspectorWidget::buildSelectionSection(QWidget *parent) {
   mForm->addRow(tr("符号"), m_cboMarkerShape);
   mForm->addRow(tr("备注"), m_editMarkerNote);
   mForm->addRow(tr("证据"), m_lblMarkerEvidence);
+  m_lblMarkerStrat = new QLabel(QStringLiteral("—"), m_markerBox);
+  m_lblMarkerStrat->setObjectName(QStringLiteral("ssiMarkerStrat"));
+  m_lblMarkerStrat->setWordWrap(true);
+  mForm->addRow(tr("地层格架"), m_lblMarkerStrat);
   auto *mBtns = new QHBoxLayout;
   m_btnApplyMarker = new QPushButton(tr("应用"), m_markerBox);
   m_btnApplyMarker->setObjectName(QStringLiteral("ssiApplyMarker"));
@@ -391,6 +396,22 @@ void SeismicSectionInspectorWidget::refreshSelectionEditor(const QString &secId)
           mk->evidenceId.isEmpty()
               ? tr("未挂接解释证据")
               : tr("已挂接证据 · %1").arg(mk->evidenceId.left(18)));
+      QString stratTxt;
+      if (mk->strat.mode == StratBindingMode::Unbound) {
+        stratTxt = mk->stratumName.isEmpty() ? tr("未绑定") : mk->stratumName;
+      } else {
+        stratTxt = !mk->strat.unitId.isEmpty() ? mk->strat.unitId : mk->stratumName;
+        if (stratTxt.isEmpty())
+          stratTxt = QStringLiteral("%1–%2").arg(mk->strat.topHorizonName, mk->strat.bottomHorizonName);
+        if (!mk->strat.topHorizonName.isEmpty() || !mk->strat.bottomHorizonName.isEmpty()) {
+          stratTxt += QStringLiteral(" · %1–%2").arg(mk->strat.topHorizonName, mk->strat.bottomHorizonName);
+        }
+        if (std::isfinite(mk->strat.relativePosition))
+          stratTxt += QStringLiteral(" · %1").arg(QString::number(mk->strat.relativePosition, 'f', 2));
+        stratTxt += mk->strat.mode == StratBindingMode::Manual ? tr(" · 手动") : tr(" · 自动");
+        if (mk->strat.stale) stratTxt += tr(" · 待复核");
+      }
+      m_lblMarkerStrat->setText(stratTxt);
       m_markerBox->setVisible(true);
       m_zoneBox->setVisible(false);
       m_lblEmptyAnnotation->setVisible(false);

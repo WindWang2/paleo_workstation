@@ -148,12 +148,7 @@ void DataListPanel::appendSeismicSectionsNavBranch(NavNodeSpec &seismicRoot) con
           leaf.text0 = mk.name.isEmpty() ? mk.id : mk.name;
           leaf.text1 = markerNavDetailText(mk);
           leaf.tooltip0 =
-              tr("%1
-类别：%2
-剖面位置：%3
-TWT：%4 ms
-平面：(%5, %6)
-地层：%7")
+              tr("%1\n类别：%2\n剖面位置：%3\nTWT：%4 ms\n平面：(%5, %6)\n地层：%7")
                   .arg(leaf.text0, mk.category, QString::number(mk.traceFrac, 'f', 4))
                   .arg(std::isfinite(mk.twtMs) ? QString::number(mk.twtMs, 'f', 1) : tr("未知"))
                   .arg(std::isfinite(mk.mapX) ? QString::number(mk.mapX, 'f', 1) : tr("未知"),

@@ -9415,6 +9415,48 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</translati
         <source>二级层位</source>
         <translation>二级层位</translation>
     </message>
+    <message>
+        <source>剖面特殊点位</source>
+        <translation>剖面特殊点位</translation>
+    </message>
+    <message>
+        <source>%1
+类别：%2
+剖面位置：%3
+TWT：%4 ms
+平面：(%5, %6)
+地层：%7</source>
+        <translation>%1
+类别：%2
+剖面位置：%3
+TWT：%4 ms
+平面：(%5, %6)
+地层：%7</translation>
+    </message>
+    <message>
+        <source>定位到点位</source>
+        <translation>定位到点位</translation>
+    </message>
+    <message>
+        <source>重命名点位</source>
+        <translation>重命名点位</translation>
+    </message>
+    <message>
+        <source>编辑属性…</source>
+        <translation>编辑属性…</translation>
+    </message>
+    <message>
+        <source>在平面图隐藏</source>
+        <translation>在平面图隐藏</translation>
+    </message>
+    <message>
+        <source>在平面图显示</source>
+        <translation>在平面图显示</translation>
+    </message>
+    <message>
+        <source>重新推断地层位置</source>
+        <translation>重新推断地层位置</translation>
+    </message>
 </context>
 <context>
     <name>DataPage</name>
@@ -27511,6 +27553,30 @@ PDF：%3
         <location filename="../src/app/plugins/seismicfeatureplugin_datalist_draw.cpp" line="244"/>
         <source>在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象</source>
         <translation>在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象</translation>
+    </message>
+    <message>
+        <source>重命名点位失败</source>
+        <translation>重命名点位失败</translation>
+    </message>
+    <message>
+        <source>编辑点位失败</source>
+        <translation>编辑点位失败</translation>
+    </message>
+    <message>
+        <source>更新点位显隐失败</source>
+        <translation>更新点位显隐失败</translation>
+    </message>
+    <message>
+        <source>重新推断地层位置</source>
+        <translation>重新推断地层位置</translation>
+    </message>
+    <message>
+        <source>请打开该剖面并叠加工程地震层位后，再重新推断点位地层位置。</source>
+        <translation>请打开该剖面并叠加工程地震层位后，再重新推断点位地层位置。</translation>
+    </message>
+    <message>
+        <source>删除点位失败</source>
+        <translation>删除点位失败</translation>
     </message>
 </context>
 <context>
@@ -45698,6 +45764,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../src/qgis/geostatjobops.cpp" line="285"/>
         <source>网格协变量采样失败</source>
         <translation>网格协变量采样失败</translation>
+    </message>
+    <message>
+        <source> · 待复核</source>
+        <translation> · 待复核</translation>
+    </message>
+    <message>
+        <source>隐藏</source>
+        <translation>隐藏</translation>
     </message>
 </context>
 <context>
@@ -70322,6 +70396,38 @@ net_gross=0.62</translation></message>
     <message><source>所属地层</source><translation>所属地层</translation></message>
     <message><source>标注颜色</source><translation>标注颜色</translation></message>
     <message><source>地质备注</source><translation>地质备注</translation></message>
+    <message>
+        <source>格架单元 id，如 sfu-2</source>
+        <translation>格架单元 id，如 sfu-2</translation>
+    </message>
+    <message>
+        <source>自动 · 待复核</source>
+        <translation>自动 · 待复核</translation>
+    </message>
+    <message>
+        <source>手动 · 待复核</source>
+        <translation>手动 · 待复核</translation>
+    </message>
+    <message>
+        <source>格架绑定状态</source>
+        <translation>格架绑定状态</translation>
+    </message>
+    <message>
+        <source>格架单元 ID</source>
+        <translation>格架单元 ID</translation>
+    </message>
+    <message>
+        <source>上界面</source>
+        <translation>上界面</translation>
+    </message>
+    <message>
+        <source>下界面</source>
+        <translation>下界面</translation>
+    </message>
+    <message>
+        <source>相对位置 (0顶-1底)</source>
+        <translation>相对位置 (0顶-1底)</translation>
+    </message>
 </context>
 <context>
     <name>paleo::seismicobj::SectionPlanarEditDialog</name>
@@ -70397,6 +70503,10 @@ net_gross=0.62</translation></message>
     <message><source>新增点位标注失败</source><translation>新增点位标注失败</translation></message>
     <message><source>更新点位标注失败</source><translation>更新点位标注失败</translation></message>
     <message><source>删除点位标注失败</source><translation>删除点位标注失败</translation></message>
+    <message>
+        <source> · 待复核</source>
+        <translation> · 待复核</translation>
+    </message>
 </context>
 <context>
     <name>PaleoMainWindow</name>
@@ -73449,6 +73559,25 @@ net_gross=0.62</translation>
         <location filename="../src/ui/workspace/workspaceinspectorpanel.cpp" line="287"/>
         <source>当前地层界限上下文</source>
         <translation>当前地层界限上下文</translation>
+    </message>
+</context>
+<context>
+    <name>seismic::SeismicSectionInspectorWidget</name>
+    <message>
+        <source>地层格架</source>
+        <translation>地层格架</translation>
+    </message>
+    <message>
+        <source> · 手动</source>
+        <translation> · 手动</translation>
+    </message>
+    <message>
+        <source> · 自动</source>
+        <translation> · 自动</translation>
+    </message>
+    <message>
+        <source> · 待复核</source>
+        <translation> · 待复核</translation>
     </message>
 </context>
 </TS>

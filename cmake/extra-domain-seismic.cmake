@@ -639,6 +639,7 @@ target_sources(paleo_store_obj PRIVATE
 target_sources(paleo_workflow_seismic_obj PRIVATE
   src/workflow/seismicsectionobjectcontroller.h
   src/workflow/seismicsectionobjectcontroller.cpp
+  src/workflow/seismicsectionobjectcontroller_strat.cpp
 )
 
 target_sources(paleo_qgis_map_obj PRIVATE
@@ -672,7 +673,7 @@ add_paleo_test(tst_seismicsectionobjectstore
 
 
 add_paleo_test(tst_seismicsectionobjectui
-  LIBS paleo_ui_seismic paleo_qgis_map paleo_workflow_seismic paleo_store paleo_domain
+  LIBS paleo_ui_seismic paleo_ui_data paleo_qgis_map paleo_workflow_seismic paleo_store paleo_domain
   MODULE ui_seismic
 )
 

@@ -325,8 +325,7 @@ void SeismicSectionMapOverlay::setSections(const paleo::seismicobj::SeismicSecti
         } else if (!m.stratumName.isEmpty()) {
           tip << m.stratumName;
         }
-        vm->setToolTip(tip.join(QLatin1Char('
-')));
+        vm->setToolTip(tip.join(QLatin1Char('\n')));
       }
       m_markerItems.append(vm);
 

@@ -94,6 +94,7 @@ private:
   QComboBox *m_cboMarkerShape = nullptr;
   QLineEdit *m_editMarkerNote = nullptr;
   QLabel *m_lblMarkerEvidence = nullptr;
+  QLabel *m_lblMarkerStrat = nullptr;
   QPushButton *m_btnApplyMarker = nullptr;
   QPushButton *m_btnLocateMarker = nullptr;
   QPushButton *m_btnMarkEvidence = nullptr;

@@ -61,7 +61,10 @@ void SourceSinkDrawController::bindProject( DataCatalog *catalog, const QString 
   stopDrawing();
   m_canvasCtl = canvasCtl;
   if ( m_wf )
+  {
+    m_wf->setCanvasController( canvasCtl );
     m_wf->bindProject( catalog, projectDir );
+  }
 }
 
 void SourceSinkDrawController::setReadOnly( bool readOnly )
@@ -295,6 +298,124 @@ bool SourceSinkDrawController::promptOpenExisting( QWidget *parent )
   if ( !res )
   {
     QMessageBox::warning( parent, tr( "打开源汇系统失败" ), res.message() );
+    emit statusMessage( res.message() );
+    return false;
+  }
+  return true;
+}
+
+bool SourceSinkDrawController::promptEditSourceAzimuth( QWidget *parent )
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止修改源方位角" );
+    QMessageBox::warning( parent, tr( "编辑源方位角" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+  {
+    const QString msg = tr( "请先打开或新建一个源汇系统" );
+    QMessageBox::information( parent, tr( "编辑源方位角" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  const auto &sources = m_wf->document().sources;
+  if ( sources.isEmpty() )
+  {
+    const QString msg = tr( "当前源汇系统尚无源点，请先点击「绘制源」添加源点" );
+    QMessageBox::information( parent, tr( "编辑源方位角" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+
+  int idx = 0;
+  if ( sources.size() > 1 )
+  {
+    QStringList labels;
+    for ( const auto &s : sources )
+    {
+      labels.append( tr( "%1 · %2（当前 %3°）" )
+                         .arg( s.id, s.name )
+                         .arg( s.azimuthDeg, 0, 'f', 1 ) );
+    }
+    bool okPick = false;
+    const QString picked = QInputDialog::getItem(
+        parent, tr( "选择要编辑方位的源点" ),
+        tr( "源方向作为点属性 azimuthDeg 存储，请选择源点：" ),
+        labels, 0, false, &okPick );
+    if ( !okPick )
+      return false;
+    idx = labels.indexOf( picked );
+    if ( idx < 0 || idx >= sources.size() )
+      return false;
+  }
+
+  const SourceFeature &target = sources[idx];
+  bool okAz = false;
+  const double newAz = QInputDialog::getDouble(
+      parent, tr( "编辑源方位角" ),
+      tr( "源点「%1」方位角属性 azimuthDeg（0°–360°，正北 0° 顺时针）：" ).arg( target.name ),
+      target.azimuthDeg, -360.0, 720.0, 1, &okAz );
+  if ( !okAz )
+    return false;
+
+  const paleo::VoidResult res = editSourceAzimuth( target.id, newAz );
+  if ( !res )
+  {
+    QMessageBox::warning( parent, tr( "编辑源方位角失败" ), res.message() );
+    emit statusMessage( res.message() );
+    return false;
+  }
+  return true;
+}
+
+bool SourceSinkDrawController::promptCommitVersion( QWidget *parent )
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止保存源汇版本" );
+    QMessageBox::warning( parent, tr( "保存源汇版本" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+  {
+    const QString msg = tr( "请先打开或新建一个源汇系统" );
+    QMessageBox::information( parent, tr( "保存源汇版本" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  const auto res = commitVersion();
+  if ( !res )
+  {
+    QMessageBox::warning( parent, tr( "保存源汇版本失败" ), res.message() );
+    emit statusMessage( res.message() );
+    return false;
+  }
+  return true;
+}
+
+bool SourceSinkDrawController::promptPublishVersion( QWidget *parent )
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止发布源汇成果" );
+    QMessageBox::warning( parent, tr( "发布源汇成果" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+  {
+    const QString msg = tr( "请先打开或新建一个源汇系统" );
+    QMessageBox::information( parent, tr( "发布源汇成果" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  const auto res = publishVersion( true );
+  if ( !res )
+  {
+    QMessageBox::warning( parent, tr( "发布源汇成果失败" ), res.message() );
     emit statusMessage( res.message() );
     return false;
   }

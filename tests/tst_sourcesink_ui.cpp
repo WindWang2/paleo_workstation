@@ -43,6 +43,10 @@ class TstSourceSinkUi : public QObject
           QStringLiteral( "compose.sourcesink.drawSource" ),
           QStringLiteral( "compose.sourcesink.drawSink" ),
           QStringLiteral( "compose.sourcesink.open" ),
+          QStringLiteral( "compose.sourcesink.editAzimuth" ),
+          QStringLiteral( "compose.sourcesink.saveVersion" ),
+          QStringLiteral( "compose.sourcesink.publish" ),
+          QStringLiteral( "compose.sourcesink.exportVector" ),
       };
       for ( const QString &id : ids )
       {
@@ -93,6 +97,21 @@ class TstSourceSinkUi : public QObject
 
       const auto openRes = ctl.createOrOpenForUnit( QStringLiteral( "sfu-2" ) );
       QVERIFY2( openRes.hasValue(), qPrintable( openRes.message() ) );
+      QVERIFY( !ctl.workflow()->activeAssetId().isEmpty() );
+
+      // Immediately visible in DataListPanel 「源汇系统」 right after create (before manual commit)
+      {
+        PreviewDocService immediateDoc( &importSvc );
+        DataListPanel immediatePanel( nullptr, nullptr );
+        immediatePanel.setDocService( &immediateDoc );
+        immediatePanel.refreshAssetTable();
+        auto *immediateTree = immediatePanel.findChild<QTreeWidget *>( QStringLiteral( "dataTree" ) );
+        QVERIFY( immediateTree != nullptr );
+        QTreeWidgetItem *immediateRoot = findItemByText( immediateTree, QStringLiteral( "源汇系统" ) );
+        QVERIFY( immediateRoot != nullptr );
+        QCOMPARE( immediateRoot->childCount(), 1 );
+        QCOMPARE( immediateRoot->child( 0 )->text( 0 ), QStringLiteral( "SQ1 / HST" ) );
+      }
       const auto sRes = ctl.workflow()->addSource( QPointF( 200.0, 750.0 ), 135.0,
                                                    QStringLiteral( "北西物源" ) );
       QVERIFY2( sRes.hasValue(), qPrintable( sRes.message() ) );
@@ -106,10 +125,19 @@ class TstSourceSinkUi : public QObject
           QStringLiteral( "中央湖盆汇" ) );
       QVERIFY2( kRes.hasValue(), qPrintable( kRes.message() ) );
 
-      const auto pubRes = ctl.publishVersion( true );
-      QVERIFY2( pubRes.hasValue(), qPrintable( pubRes.message() ) );
-      const QString assetId = pubRes.value().assetId;
+      // Exercise user-facing commit & publish & vector export entries
+      QVERIFY( ctl.promptCommitVersion( nullptr ) );
+      const QString assetId = ctl.workflow()->activeAssetId();
       QVERIFY( !assetId.isEmpty() );
+      QCOMPARE( cat->currentVersion( assetId ).stage, QStringLiteral( "DERIVED" ) );
+
+      QVERIFY( ctl.promptPublishVersion( nullptr ) );
+      QCOMPARE( cat->currentVersion( assetId ).stage, QStringLiteral( "OUTPUT" ) );
+
+      const QString exportGeoJson = tmp.filePath( QStringLiteral( "ui_export.geojson" ) );
+      const auto expRes = ctl.exportVector( exportGeoJson, QStringLiteral( "geojson" ) );
+      QVERIFY2( expRes.hasValue(), qPrintable( expRes.message() ) );
+      QVERIFY( !expRes.value().isEmpty() );
 
       // Read-only gate refuses drawing and azimuth edits
       ctl.setReadOnly( true );
@@ -147,10 +175,20 @@ class TstSourceSinkUi : public QObject
       QCOMPARE( spy.count(), 1 );
       QCOMPARE( spy.first().first().toString(), assetId );
 
-      // Published version with map_exports also appears under 「工区图件输出」
+      // Published version with map_exports also appears under 「工区图件输出」 with title & activates source-sink
       QTreeWidgetItem *outRoot = findItemByText( tree, QStringLiteral( "工区图件输出" ) );
       QVERIFY( outRoot != nullptr );
       QVERIFY( outRoot->childCount() >= 1 );
+      QTreeWidgetItem *outGroup = outRoot->child( 0 );
+      QCOMPARE( outGroup->text( 0 ), QStringLiteral( "T1" ) );
+      QCOMPARE( outGroup->childCount(), 1 );
+      QTreeWidgetItem *outLeaf = outGroup->child( 0 );
+      QCOMPARE( outLeaf->text( 0 ), QStringLiteral( "SQ1 / HST 源汇系统" ) );
+      QCOMPARE( outLeaf->data( 0, Qt::UserRole ).toString(), assetId );
+      QSignalSpy outSpy( &panel, &DataListPanel::sourceSinkActivated );
+      emit tree->itemActivated( outLeaf, 0 );
+      QCOMPARE( outSpy.count(), 1 );
+      QCOMPARE( outSpy.first().first().toString(), assetId );
     }
 };
 

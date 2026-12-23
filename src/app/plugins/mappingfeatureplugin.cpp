@@ -129,13 +129,46 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
                     [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {
                       if (m_sourceSinkCtl) m_sourceSinkCtl->promptOpenExisting(mwPtr.data());
                     });
+  shell.bindCommand(QStringLiteral("compose.sourcesink.editAzimuth"),
+                    [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &params) {
+                      if (!m_sourceSinkCtl) return;
+                      if (params.contains(QStringLiteral("sourceId")) &&
+                          params.contains(QStringLiteral("azimuthDeg"))) {
+                        (void)m_sourceSinkCtl->editSourceAzimuth(
+                            params.value(QStringLiteral("sourceId")).toString(),
+                            params.value(QStringLiteral("azimuthDeg")).toDouble());
+                        return;
+                      }
+                      m_sourceSinkCtl->promptEditSourceAzimuth(mwPtr.data());
+                    });
+  shell.bindCommand(QStringLiteral("compose.sourcesink.saveVersion"),
+                    [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {
+                      if (m_sourceSinkCtl) m_sourceSinkCtl->promptCommitVersion(mwPtr.data());
+                    });
+  shell.bindCommand(QStringLiteral("compose.sourcesink.publish"),
+                    [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {
+                      if (m_sourceSinkCtl) m_sourceSinkCtl->promptPublishVersion(mwPtr.data());
+                    });
+  shell.bindCommand(QStringLiteral("compose.sourcesink.exportVector"),
+                    [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &params) {
+                      if (!m_sourceSinkCtl) return;
+                      const QString destPath = params.value(QStringLiteral("path")).toString();
+                      if (!destPath.isEmpty()) {
+                        const QString fmt = params.value(QStringLiteral("format"), QStringLiteral("gpkg")).toString();
+                        (void)m_sourceSinkCtl->exportVector(destPath, fmt);
+                        return;
+                      }
+                      m_sourceSinkCtl->promptExportVector(mwPtr.data());
+                    });
 
   if (auto *listPanel = mw->findChild<DataListPanel *>()) {
     connect(listPanel, &DataListPanel::sourceSinkActivated, this,
-            [this, mwPtr](const QString &assetId) {
+            [this, mwPtr, shellPtr = &shell](const QString &assetId) {
               if (!m_sourceSinkCtl) return;
               const paleo::VoidResult res = m_sourceSinkCtl->openAsset(assetId);
-              if (!res && !res.message().isEmpty()) {
+              if (res) {
+                shellPtr->showPage(QStringLiteral("compose"));
+              } else if (!res.message().isEmpty()) {
                 if (auto *mainWin = qobject_cast<QMainWindow *>(mwPtr.data())) {
                   if (mainWin->statusBar()) mainWin->statusBar()->showMessage(res.message(), 8000);
                 }

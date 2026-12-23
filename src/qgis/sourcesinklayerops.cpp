@@ -339,14 +339,28 @@ paleo::Result<QPolygonF> transformPolygonFromCanvas( QgisCanvasController *canva
   return transformPolygonToLocalGrid( canvasPoly, crs.toWkt() );
 }
 
-paleo::Result<LoadedLayerIds> loadIntoProject( const QString &gpkgPath, const QString &title, const QString &unitId )
+static QgsProject *resolveTargetProject( QgisCanvasController *canvasCtl )
 {
-  QgsProject *proj = QgsProject::instance();
+  if ( canvasCtl )
+  {
+    if ( QgsMapCanvas *c = canvasCtl->canvas() )
+    {
+      if ( QgsProject *p = c->project() )
+        return p;
+    }
+  }
+  return QgsProject::instance();
+}
+
+paleo::Result<LoadedLayerIds> loadIntoProject( const QString &gpkgPath, const QString &title,
+                                               const QString &unitId, QgisCanvasController *canvasCtl )
+{
+  QgsProject *proj = resolveTargetProject( canvasCtl );
   if ( !proj )
     return paleo::Result<LoadedLayerIds>::error( QStringLiteral( "sourcesink.no_qgs_project" ),
                                                  QStringLiteral( "QgsProject 未初始化" ) );
 
-  removeFromProject( unitId );
+  removeFromProject( unitId, canvasCtl );
 
   const QString baseTitle = title.trimmed().isEmpty() ? QStringLiteral( "源汇系统" ) : title.trimmed();
   const QString sinkUri = gpkgPath + QStringLiteral( "|layername=sinks" );
@@ -378,12 +392,18 @@ paleo::Result<LoadedLayerIds> loadIntoProject( const QString &gpkgPath, const QS
   proj->addMapLayer( sinksLayer.release() );
   proj->addMapLayer( sourcesLayer.release() );
 
+  if ( canvasCtl )
+  {
+    if ( QgsMapCanvas *c = canvasCtl->canvasIfCreated() )
+      c->refresh();
+  }
+
   return paleo::Result<LoadedLayerIds>::ok( std::move( ids ) );
 }
 
-bool removeFromProject( const QString &unitId )
+bool removeFromProject( const QString &unitId, QgisCanvasController *canvasCtl )
 {
-  QgsProject *proj = QgsProject::instance();
+  QgsProject *proj = resolveTargetProject( canvasCtl );
   if ( !proj || unitId.trimmed().isEmpty() )
     return false;
   const QString keySrc = layerKeySources( unitId );

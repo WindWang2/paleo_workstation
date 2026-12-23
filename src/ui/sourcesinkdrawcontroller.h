@@ -56,6 +56,9 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
     // UI 交互入口（Ribbon 按钮调用）
     bool promptNewOrOpen( QWidget *parent = nullptr );
     bool promptOpenExisting( QWidget *parent = nullptr );
+    bool promptEditSourceAzimuth( QWidget *parent = nullptr );
+    bool promptCommitVersion( QWidget *parent = nullptr );
+    bool promptPublishVersion( QWidget *parent = nullptr );
     bool promptExportVector( QWidget *parent = nullptr );
 
   signals:

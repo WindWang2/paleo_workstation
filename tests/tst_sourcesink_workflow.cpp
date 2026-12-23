@@ -3,6 +3,7 @@
 #include "catalog/datacatalog.h"
 #include "catalog/frameworkstore.h"
 #include "domain/sequenceframework.h"
+#include "catalog/sourcesinkstore.h"
 #include "workflow/sourcesinkworkflow.h"
 
 #include <QDir>
@@ -57,12 +58,14 @@ class TstSourceSinkWorkflow : public QObject
       QCOMPARE( wf.availableUnits().size(), 1 );
       QCOMPARE( wf.availableUnits()[0].id, QStringLiteral( "sfu-2" ) );
 
-      // 3. Create blank working copy for unit sfu-2
+      // 3. Create for unit sfu-2 -> immediately registers catalog asset + working copy
       const auto createRes = wf.createOrOpenForUnit( QStringLiteral( "sfu-2" ) );
       QVERIFY2( createRes.hasValue(), qPrintable( createRes.message() ) );
       QVERIFY( wf.hasActiveDocument() );
+      QVERIFY( !wf.activeAssetId().isEmpty() );
+      QCOMPARE( cat.assetById( wf.activeAssetId() ).type, QStringLiteral( "source_sink_system" ) );
       QVERIFY( QFileInfo::exists( wf.activeWorkingCopyPath() ) );
-      QVERIFY( wf.isDirty() );
+      QVERIFY( !wf.isDirty() );
 
       // 4. Draw source (Point + azimuthDeg attribute), update azimuth (same attribute), draw sink (Polygon)
       const auto srcRes = wf.addSource( QPointF( 500.0, 900.0 ), 120.0, QStringLiteral( "西北物源" ) );
@@ -80,6 +83,30 @@ class TstSourceSinkWorkflow : public QObject
       QVERIFY2( snkRes.hasValue(), qPrintable( snkRes.message() ) );
       QCOMPARE( wf.document().sinks.size(), 1 );
 
+      // 4b. Uncommitted edits in working copy survive reopening via openAsset and createOrOpenForUnit
+      QVERIFY( wf.isDirty() );
+      {
+        SourceSink::SourceSinkWorkflow wfReopen;
+        wfReopen.setAutoSyncLayers( false );
+        wfReopen.bindProject( &cat, projDir );
+        const auto reOpenRes = wfReopen.openAsset( wf.activeAssetId() );
+        QVERIFY2( reOpenRes.hasValue(), qPrintable( reOpenRes.message() ) );
+        QCOMPARE( wfReopen.document().sources.size(), 1 );
+        QCOMPARE( wfReopen.document().sources[0].azimuthDeg, 165.5 );
+        QCOMPARE( wfReopen.document().sinks.size(), 1 );
+        QVERIFY( wfReopen.isDirty() );
+      }
+      {
+        SourceSink::SourceSinkWorkflow wfReopenUnit;
+        wfReopenUnit.setAutoSyncLayers( false );
+        wfReopenUnit.bindProject( &cat, projDir );
+        const auto reUnitRes = wfReopenUnit.createOrOpenForUnit( QStringLiteral( "sfu-2" ) );
+        QVERIFY2( reUnitRes.hasValue(), qPrintable( reUnitRes.message() ) );
+        QCOMPARE( wfReopenUnit.document().sources.size(), 1 );
+        QCOMPARE( wfReopenUnit.document().sinks.size(), 1 );
+        QVERIFY( wfReopenUnit.isDirty() );
+      }
+
       // 5. Commit version (DERIVED)
       const auto commitRes = wf.commitVersion();
       QVERIFY2( commitRes.hasValue(), qPrintable( commitRes.message() ) );
@@ -92,6 +119,10 @@ class TstSourceSinkWorkflow : public QObject
       const auto pubRes = wf.publishVersion( true );
       QVERIFY2( pubRes.hasValue(), qPrintable( pubRes.message() ) );
       const CatalogVersion pubVer = cat.currentVersion( pubRes.value().assetId );
+      QVERIFY( !pubVer.extra.value( QStringLiteral( "map_exports" ) ).toList().isEmpty() );
+      const QVariantMap firstExport = pubVer.extra.value( QStringLiteral( "map_exports" ) ).toList().first().toMap();
+      QCOMPARE( firstExport.value( QStringLiteral( "context" ) ).toMap().value( QStringLiteral( "horizon" ) ).toString(),
+                QStringLiteral( "T1" ) );
       QCOMPARE( pubVer.stage, QStringLiteral( "OUTPUT" ) );
       QVERIFY( !pubVer.extra.value( QStringLiteral( "map_exports" ) ).toList().isEmpty() );
 
@@ -108,6 +139,58 @@ class TstSourceSinkWorkflow : public QObject
       QVERIFY( roAdd.message().contains( QStringLiteral( "只读" ) ) );
       QVERIFY( !wf.updateSourceAzimuth( srcId, 10.0 ).hasValue() );
       QVERIFY( !wf.commitVersion().hasValue() );
+    }
+
+    void orphanedWorkingCopyIsRecoveredInsteadOfOverwritten()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString projDir = tmp.path();
+
+      DataCatalog cat;
+      QVERIFY( cat.open( projDir ) );
+
+      SequenceFramework::Framework fw;
+      fw.name = QStringLiteral( "默认格架" );
+      SequenceFramework::FrameworkUnit u;
+      u.id = QStringLiteral( "sfu-draft" );
+      u.name = QStringLiteral( "SQ2" );
+      u.level = SequenceFramework::UnitLevel::Sequence;
+      u.topBoundary = QStringLiteral( "T2" );
+      u.baseBoundary = QStringLiteral( "T3" );
+      fw.units = { u };
+
+      QString err;
+      SequenceFramework::FrameworkStore fwStore( &cat, projDir );
+      QVERIFY2( fwStore.save( fw, &err ), qPrintable( err ) );
+
+      // Pre-create an uncommitted working copy on disk with no catalog asset yet
+      SourceSink::SourceSinkStore store( &cat, projDir );
+      const QString workingPath = store.workingCopyPath( u.id );
+      SourceSink::SystemDocument draft;
+      draft.title = QStringLiteral( "SQ2 源汇系统" );
+      draft.crsWkt = DataCatalog::localGridCrsWkt();
+      draft.binding.unitId = u.id;
+      draft.binding.unitPath = QStringLiteral( "SQ2" );
+      SourceSink::SourceFeature s;
+      s.id = QStringLiteral( "src-1" );
+      s.name = QStringLiteral( "草稿源" );
+      s.point = QPointF( 123.0, 456.0 );
+      s.azimuthDeg = 77.5;
+      draft.sources.append( s );
+      QVERIFY2( SourceSink::SourceSinkStore::writeGpkg( workingPath, draft ).hasValue(),
+                "pre-existing draft write failed" );
+
+      // createOrOpenForUnit must recover the draft rather than overwrite it with an empty document
+      SourceSink::SourceSinkWorkflow wf;
+      wf.setAutoSyncLayers( false );
+      wf.bindProject( &cat, projDir );
+      const auto res = wf.createOrOpenForUnit( u.id );
+      QVERIFY2( res.hasValue(), qPrintable( res.message() ) );
+      QVERIFY( !wf.activeAssetId().isEmpty() );
+      QCOMPARE( wf.document().sources.size(), 1 );
+      QCOMPARE( wf.document().sources[0].name, QStringLiteral( "草稿源" ) );
+      QCOMPARE( wf.document().sources[0].azimuthDeg, 77.5 );
     }
 };
 

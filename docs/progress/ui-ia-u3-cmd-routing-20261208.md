@@ -182,6 +182,10 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `compose.sourcesink.drawSource` | 源汇 | 古地理编图 › 源汇「绘制源」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::startDrawSource`（点 + `azimuthDeg` 属性） | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.drawSink` | 源汇 | 古地理编图 › 源汇「绘制汇」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::startDrawSink`（汇多边形） | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.open` | 源汇 | 古地理编图 › 源汇「打开 / 编辑」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptOpenExisting` | `src/app/plugins/mappingfeatureplugin.cpp` |
+| `compose.sourcesink.editAzimuth` | 源汇 | 古地理编图 › 源汇「编辑源方位」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptEditSourceAzimuth`（修改 `azimuthDeg` 属性） | `src/app/plugins/mappingfeatureplugin.cpp` |
+| `compose.sourcesink.saveVersion` | 源汇 | 古地理编图 › 源汇「保存版本」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptCommitVersion`（提交 DERIVED 版本） | `src/app/plugins/mappingfeatureplugin.cpp` |
+| `compose.sourcesink.publish` | 源汇 | 古地理编图 › 源汇「发布成果」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptPublishVersion`（发布 OUTPUT + `map_exports`） | `src/app/plugins/mappingfeatureplugin.cpp` |
+| `compose.sourcesink.exportVector` | 源汇 | 古地理编图 › 源汇「导出矢量」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptExportVector`（导出 GPKG/SHP/GeoJSON） | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.newMap` | 编图链 | 古地理编图 › 编图链「新建空白相图」 | `不切换中央` | `命令处理器` | `bindActionCommand`：发出 `commandRequested("newMap")`，交编图工作台命令控制器；不切中央 | — |
 | `compose.thicknessChain` | 编图链 | 古地理编图 › 编图链「生成等厚图」 | `不切换中央` | `镜像页面按钮` | `bindActionCommand`：发出 `commandRequested("newMap")`，交编图工作台命令控制器；不切中央 | — |
 | `compose.fuse` | 编图链 | 古地理编图 › 编图链「合成编图」 | `不切换中央` | `镜像页面按钮` | `bindActionCommand`：发出 `commandRequested("newMap")`，交编图工作台命令控制器；不切中央 | — |

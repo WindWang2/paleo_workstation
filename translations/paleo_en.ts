@@ -27620,6 +27620,21 @@ PDF：%3
             <source>打开 / 编辑</source>
             <translation>Open / Edit</translation>
         </message>
+    <message>
+        <location filename="../src/ui/ribbonpanels.cpp" line="830"/>
+        <source>编辑源方位</source>
+        <translation>Edit Source Azimuth</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ribbonpanels.cpp" line="832"/>
+        <source>发布成果</source>
+        <translation>Publish Output</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ribbonpanels.cpp" line="833"/>
+        <source>导出矢量</source>
+        <translation>Export Vector</translation>
+    </message>
 </context>
     <context>
         <name>PaleoMapBookController</name>
@@ -65642,6 +65657,26 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
             <source>打开或编辑已有源汇系统</source>
             <translation>Open or edit an existing source-sink system</translation>
         </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="225"/>
+        <source>修改已有源点的方位角属性 azimuthDeg</source>
+        <translation>Edit the azimuthDeg direction attribute of an existing source point</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="228"/>
+        <source>将当前源汇系统工作副本提交为目录受管版本</source>
+        <translation>Commit the current source-sink working copy as a managed catalog version</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="231"/>
+        <source>发布源汇系统 OUTPUT 成果并登记到工区图件输出</source>
+        <translation>Publish a source-sink OUTPUT version and register it in project map outputs</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="234"/>
+        <source>导出源汇系统为 GPKG/SHP/GeoJSON 并保留点几何与 azimuthDeg</source>
+        <translation>Export source-sink system to GPKG/SHP/GeoJSON preserving Point geometry and azimuthDeg</translation>
+    </message>
 </context>
     <context>
         <name>WellTrackSource</name>
@@ -74330,5 +74365,75 @@ net_gross=0.62</translation>
             <source>已导出源汇矢量：%1</source>
             <translation>Exported source-sink vector: %1</translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="316"/>
+        <source>工程处于只读状态，禁止修改源方位角</source>
+        <translation>Project is read-only; editing source azimuth is disabled</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="317"/>
+        <source>编辑源方位角</source>
+        <translation>Edit Source Azimuth</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="331"/>
+        <source>当前源汇系统尚无源点，请先点击「绘制源」添加源点</source>
+        <translation>No source points exist in the current source-sink system; click "Draw Source" first</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="343"/>
+        <source>%1 · %2（当前 %3°）</source>
+        <translation>%1 · %2 (current %3°)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="349"/>
+        <source>选择要编辑方位的源点</source>
+        <translation>Select Source Point to Edit Azimuth</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="350"/>
+        <source>源方向作为点属性 azimuthDeg 存储，请选择源点：</source>
+        <translation>Source direction is stored as the point attribute azimuthDeg. Select a source point:</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="363"/>
+        <source>源点「%1」方位角属性 azimuthDeg（0°–360°，正北 0° 顺时针）：</source>
+        <translation>Azimuth attribute azimuthDeg for source "%1" (0°–360°, clockwise from North):</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="371"/>
+        <source>编辑源方位角失败</source>
+        <translation>Failed to Edit Source Azimuth</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="382"/>
+        <source>工程处于只读状态，禁止保存源汇版本</source>
+        <translation>Project is read-only; saving source-sink versions is disabled</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="383"/>
+        <source>保存源汇版本</source>
+        <translation>Save Source-Sink Version</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="397"/>
+        <source>保存源汇版本失败</source>
+        <translation>Failed to Save Source-Sink Version</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="408"/>
+        <source>工程处于只读状态，禁止发布源汇成果</source>
+        <translation>Project is read-only; publishing source-sink outputs is disabled</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="409"/>
+        <source>发布源汇成果</source>
+        <translation>Publish Source-Sink Output</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="423"/>
+        <source>发布源汇成果失败</source>
+        <translation>Failed to Publish Source-Sink Output</translation>
+    </message>
+</context>
 </TS>

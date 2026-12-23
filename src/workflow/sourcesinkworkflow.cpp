@@ -107,12 +107,48 @@ paleo::VoidResult SourceSinkWorkflow::persistWorkingCopy()
   return paleo::VoidResult::ok( {} );
 }
 
+namespace
+{
+bool samePoint( const QPointF &a, const QPointF &b )
+{
+  return std::abs( a.x() - b.x() ) <= 1e-6 && std::abs( a.y() - b.y() ) <= 1e-6;
+}
+
+bool sameDocumentContent( const SystemDocument &a, const SystemDocument &b )
+{
+  if ( a.title != b.title || a.sources.size() != b.sources.size() || a.sinks.size() != b.sinks.size() )
+    return false;
+  for ( int i = 0; i < a.sources.size(); ++i )
+  {
+    const auto &sa = a.sources[i];
+    const auto &sb = b.sources[i];
+    if ( sa.id != sb.id || sa.name != sb.name || !samePoint( sa.point, sb.point ) ||
+         std::abs( sa.azimuthDeg - sb.azimuthDeg ) > 1e-6 || sa.linkId != sb.linkId ||
+         sa.note != sb.note || sa.colorHex != sb.colorHex )
+      return false;
+  }
+  for ( int i = 0; i < a.sinks.size(); ++i )
+  {
+    const auto &ka = a.sinks[i];
+    const auto &kb = b.sinks[i];
+    if ( ka.id != kb.id || ka.name != kb.name || ka.polygon.size() != kb.polygon.size() ||
+         ka.linkId != kb.linkId || ka.note != kb.note ||
+         ka.fillColorHex != kb.fillColorHex || ka.strokeColorHex != kb.strokeColorHex )
+      return false;
+    for ( int j = 0; j < ka.polygon.size(); ++j )
+      if ( !samePoint( ka.polygon[j], kb.polygon[j] ) )
+        return false;
+  }
+  return true;
+}
+} // namespace
+
 paleo::VoidResult SourceSinkWorkflow::syncWorkingCopyToLayers()
 {
   if ( !m_hasDocument || m_workingCopyPath.isEmpty() )
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_working_copy" ),
                                      QStringLiteral( "没有已打开的源汇系统工作副本" ) );
-  const auto r = loadIntoProject( m_workingCopyPath, m_doc.title, m_doc.binding.unitId );
+  const auto r = loadIntoProject( m_workingCopyPath, m_doc.title, m_doc.binding.unitId, m_canvasCtl );
   if ( !r )
     return paleo::VoidResult::error( r.code(), r.message() );
   return paleo::VoidResult::ok( {} );
@@ -147,15 +183,34 @@ paleo::VoidResult SourceSinkWorkflow::createOrOpenForUnit( const QString &unitId
     return paleo::VoidResult::error( bindRes.code(), bindRes.message() );
 
   const FrameworkBinding binding = bindRes.value();
+  const QString workingPath = store.workingCopyPath( unitId );
   SystemDocument doc;
+  bool recoveredDraft = false;
+  if ( QFileInfo::exists( workingPath ) )
+  {
+    const auto draftRes = SourceSinkStore::readGpkg( workingPath );
+    if ( draftRes && ( draftRes.value().binding.unitId.isEmpty() ||
+                       draftRes.value().binding.unitId == unitId ) )
+    {
+      doc = draftRes.value();
+      recoveredDraft = true;
+    }
+  }
   doc.schemaVersion = kSchemaVersion;
-  doc.title = QStringLiteral( "%1 源汇系统" ).arg( binding.unitPath );
-  doc.crsWkt = DataCatalog::localGridCrsWkt();
+  if ( doc.title.trimmed().isEmpty() )
+    doc.title = QStringLiteral( "%1 源汇系统" ).arg( binding.unitPath );
+  if ( doc.crsWkt.trimmed().isEmpty() )
+    doc.crsWkt = DataCatalog::localGridCrsWkt();
   doc.binding = binding;
 
+  // 立即登记 catalog 资产（对齐 MappingWorkbench::createBlankMap），使其立刻出现在数据列表「源汇系统」。
+  const auto saveRes = store.saveVersion( QString(), doc, QStringLiteral( "DERIVED" ) );
+  if ( !saveRes )
+    return paleo::VoidResult::error( saveRes.code(), saveRes.message() );
+
   m_doc = doc;
-  m_activeAssetId.clear();
-  m_workingCopyPath = store.workingCopyPath( unitId );
+  m_activeAssetId = saveRes.value().assetId;
+  m_workingCopyPath = workingPath;
   m_hasDocument = true;
 
   const paleo::VoidResult pr = persistWorkingCopy();
@@ -164,9 +219,12 @@ paleo::VoidResult SourceSinkWorkflow::createOrOpenForUnit( const QString &unitId
     m_hasDocument = false;
     return pr;
   }
-  setDirty( true );
+  setDirty( false );
   emit documentChanged();
-  emit statusMessage( QStringLiteral( "已新建源汇系统工作副本：%1" ).arg( m_doc.title ) );
+  emit versionCommitted( saveRes.value().assetId, saveRes.value().versionId );
+  emit statusMessage( recoveredDraft
+                          ? QStringLiteral( "已恢复草稿并登记源汇系统：%1" ).arg( m_doc.title )
+                          : QStringLiteral( "已新建并登记源汇系统：%1" ).arg( m_doc.title ) );
   return paleo::VoidResult::ok( {} );
 }
 
@@ -175,22 +233,70 @@ paleo::VoidResult SourceSinkWorkflow::openAsset( const QString &assetId )
   if ( !m_catalog || m_projectDir.isEmpty() )
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_project" ),
                                      QStringLiteral( "请先打开工程" ) );
+  if ( m_hasDocument && m_activeAssetId == assetId && !m_workingCopyPath.isEmpty() )
+  {
+    if ( m_autoSyncLayers )
+      (void)syncWorkingCopyToLayers();
+    return paleo::VoidResult::ok( {} );
+  }
+
   SourceSinkStore store( m_catalog, m_projectDir );
   const auto loadRes = store.load( assetId );
   if ( !loadRes )
     return paleo::VoidResult::error( loadRes.code(), loadRes.message() );
 
-  m_doc = loadRes.value();
+  const SystemDocument committedDoc = loadRes.value();
+  const QString draftKey = committedDoc.binding.unitId.isEmpty() ? assetId : committedDoc.binding.unitId;
+  const QString workingPath = store.workingCopyPath( draftKey );
+
+  // 若存在未提交的工作副本且内容与已提交版本不同，优先保留工作副本，避免覆盖用户未保存编辑。
+  if ( QFileInfo::exists( workingPath ) )
+  {
+    const auto draftRes = SourceSinkStore::readGpkg( workingPath );
+    if ( draftRes && !sameDocumentContent( draftRes.value(), committedDoc ) )
+    {
+      SystemDocument draftDoc = draftRes.value();
+      draftDoc.binding = committedDoc.binding;
+      m_doc = draftDoc;
+      m_activeAssetId = assetId;
+      m_workingCopyPath = workingPath;
+      m_hasDocument = true;
+      if ( m_autoSyncLayers )
+        (void)syncWorkingCopyToLayers();
+      setDirty( true );
+      emit documentChanged();
+      emit statusMessage( QStringLiteral( "已恢复未提交的源汇系统工作副本：%1" ).arg( m_doc.title ) );
+      return paleo::VoidResult::ok( {} );
+    }
+  }
+
+  m_doc = committedDoc;
   m_activeAssetId = assetId;
-  const QString draftKey = m_doc.binding.unitId.isEmpty() ? assetId : m_doc.binding.unitId;
-  m_workingCopyPath = store.workingCopyPath( draftKey );
   m_hasDocument = true;
 
-  const paleo::VoidResult pr = persistWorkingCopy();
-  if ( !pr )
+  if ( isReadOnly() )
   {
-    m_hasDocument = false;
-    return pr;
+    const CatalogVersion ver = m_catalog->currentVersion( assetId );
+    m_workingCopyPath = DataCatalog::resolvedVersionPath( m_projectDir, ver );
+    if ( m_autoSyncLayers && !m_workingCopyPath.isEmpty() )
+      (void)syncWorkingCopyToLayers();
+  }
+  else
+  {
+    m_workingCopyPath = workingPath;
+    if ( !QFileInfo::exists( workingPath ) )
+    {
+      const paleo::VoidResult pr = persistWorkingCopy();
+      if ( !pr )
+      {
+        m_hasDocument = false;
+        return pr;
+      }
+    }
+    else if ( m_autoSyncLayers )
+    {
+      (void)syncWorkingCopyToLayers();
+    }
   }
   setDirty( false );
   emit documentChanged();
@@ -420,11 +526,17 @@ paleo::Result<CommitResult> SourceSinkWorkflow::publishVersion( bool registerMap
   QVariantList mapExports;
   if ( registerMapExport )
   {
+    QVariantMap context;
+    if ( !m_doc.binding.topHorizon.isEmpty() )
+      context.insert( QStringLiteral( "horizon" ), m_doc.binding.topHorizon );
+    if ( !m_doc.binding.unitPath.isEmpty() )
+      context.insert( QStringLiteral( "unitPath" ), m_doc.binding.unitPath );
     QVariantMap entry;
     entry.insert( QStringLiteral( "kind" ), QStringLiteral( "source_sink_system" ) );
     entry.insert( QStringLiteral( "title" ), m_doc.title );
     entry.insert( QStringLiteral( "unitPath" ), m_doc.binding.unitPath );
     entry.insert( QStringLiteral( "format" ), QStringLiteral( "gpkg" ) );
+    entry.insert( QStringLiteral( "context" ), context );
     mapExports.append( entry );
   }
 

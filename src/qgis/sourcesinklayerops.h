@@ -41,9 +41,11 @@ PALEO_DATA_GIS_EXPORT paleo::Result<QPolygonF> transformPolygonFromCanvas(
 
 // 加载 GPKG 的 sources（点 + azimuthDeg 驱动箭头符号）与 sinks（半透明多边形样式）到 QgsProject。
 PALEO_DATA_GIS_EXPORT paleo::Result<LoadedLayerIds> loadIntoProject(
-    const QString &gpkgPath, const QString &title, const QString &unitId );
+    const QString &gpkgPath, const QString &title, const QString &unitId,
+    QgisCanvasController *canvasCtl = nullptr );
 
-PALEO_DATA_GIS_EXPORT bool removeFromProject( const QString &unitId );
+PALEO_DATA_GIS_EXPORT bool removeFromProject( const QString &unitId,
+                                              QgisCanvasController *canvasCtl = nullptr );
 
 // 查询已加载 sources 图层符号是否已将 azimuthDeg 字段绑定到箭头旋转属性（供测试与诊断验证）。
 PALEO_DATA_GIS_EXPORT bool verifySourceArrowSymbolBinding(

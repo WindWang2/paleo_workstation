@@ -2,9 +2,11 @@
 
 #include "catalog/datacatalog.h"
 #include "catalog/sourcesinkstore.h"
+#include "qgis/qgiscanvascontroller.h"
 #include "qgis/sourcesinklayerops.h"
 
 #include <qgsapplication.h>
+#include <qgsmapcanvas.h>
 #include <qgsproject.h>
 
 #include <QFile>
@@ -110,6 +112,56 @@ class TstSourceSinkQgis : public QObject
       }
 
       QVERIFY( SourceSink::removeFromProject( doc.binding.unitId ) );
+    }
+
+    void layersLoadedIntoCanvasControllerAppearOnPlanarCanvas()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString gpkg = tmp.filePath( QStringLiteral( "canvas_ss.gpkg" ) );
+
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "画布同步验证源汇" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+      doc.binding.unitId = QStringLiteral( "sfu-canvas" );
+      doc.binding.unitPath = QStringLiteral( "SQ1 / TST" );
+      SourceSink::SourceFeature s;
+      s.id = QStringLiteral( "src-1" );
+      s.name = QStringLiteral( "源 1" );
+      s.point = QPointF( 300.0, 400.0 );
+      s.azimuthDeg = 90.0;
+      doc.sources.append( s );
+      SourceSink::SinkFeature k;
+      k.id = QStringLiteral( "snk-1" );
+      k.name = QStringLiteral( "汇 1" );
+      k.polygon = QPolygonF{ { 450, 300 }, { 700, 300 }, { 700, 500 }, { 450, 500 } };
+      doc.sinks.append( k );
+
+      QVERIFY( SourceSink::SourceSinkStore::writeGpkg( gpkg, doc ).hasValue() );
+
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *canvas = canvasCtl.canvas();
+      QVERIFY( canvas != nullptr );
+
+      const auto loadRes = SourceSink::loadIntoProject( gpkg, doc.title, doc.binding.unitId, &canvasCtl );
+      QVERIFY2( loadRes.hasValue(), qPrintable( loadRes.message() ) );
+      QCoreApplication::processEvents();
+
+      QStringList canvasLayerIds;
+      for ( QgsMapLayer *l : canvas->layers() )
+        if ( l ) canvasLayerIds.append( l->id() );
+      QVERIFY2( canvasLayerIds.contains( loadRes.value().sourcesLayerId ),
+                "sources layer must be shown on the planar QgsMapCanvas" );
+      QVERIFY2( canvasLayerIds.contains( loadRes.value().sinksLayerId ),
+                "sinks layer must be shown on the planar QgsMapCanvas" );
+
+      QVERIFY( SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl ) );
+      QCoreApplication::processEvents();
+      canvasLayerIds.clear();
+      for ( QgsMapLayer *l : canvas->layers() )
+        if ( l ) canvasLayerIds.append( l->id() );
+      QVERIFY( !canvasLayerIds.contains( loadRes.value().sourcesLayerId ) );
+      QVERIFY( !canvasLayerIds.contains( loadRes.value().sinksLayerId ) );
     }
 };
 

@@ -33,7 +33,9 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildPaleomapNavSpec() const 
     if (m_recycle.isRemoved(asset.id)) continue;
     const auto version = cat->currentVersion(asset.id);
     if (version.stage != "OUTPUT" || version.extra.value("map_exports").toList().isEmpty()) continue;
-    const auto h = version.extra.value("horizon").toString(); NavNodeSpec leaf;
+    QString h = version.extra.value("horizon").toString();
+    if (h.isEmpty()) h = version.extra.value("unitPath").toString();
+    NavNodeSpec leaf;
     const QString title = paleo::ui_detail::mapOutputTitle(version);
     leaf.id = asset.id; leaf.type = "map_output";
     leaf.text0 = title.isEmpty() ? asset.displayName : title;

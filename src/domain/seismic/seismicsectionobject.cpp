@@ -121,6 +121,80 @@ MarkerSymbolShape markerSymbolShapeFromString(const QString &text) {
   return MarkerSymbolShape::Diamond;
 }
 
+
+QString stratBindingModeToString(StratBindingMode mode)
+{
+  switch (mode) {
+  case StratBindingMode::Auto: return QStringLiteral("auto");
+  case StratBindingMode::Manual: return QStringLiteral("manual");
+  case StratBindingMode::Unbound:
+  default: return QStringLiteral("unbound");
+  }
+}
+
+StratBindingMode stratBindingModeFromString(const QString &text)
+{
+  const QString t = text.trimmed().toLower();
+  if (t == QLatin1String("auto")) return StratBindingMode::Auto;
+  if (t == QLatin1String("manual")) return StratBindingMode::Manual;
+  return StratBindingMode::Unbound;
+}
+
+QJsonObject SectionPointStratPosition::toJsonObject() const
+{
+  QJsonObject obj;
+  if (!frameworkAssetId.isEmpty()) obj.insert(QStringLiteral("frameworkAssetId"), frameworkAssetId);
+  if (!frameworkVersionId.isEmpty()) obj.insert(QStringLiteral("frameworkVersionId"), frameworkVersionId);
+  if (!unitId.isEmpty()) obj.insert(QStringLiteral("unitId"), unitId);
+  if (!markerBedId.isEmpty()) obj.insert(QStringLiteral("markerBedId"), markerBedId);
+  if (!topHorizonName.isEmpty()) obj.insert(QStringLiteral("topHorizonName"), topHorizonName);
+  if (!bottomHorizonName.isEmpty()) obj.insert(QStringLiteral("bottomHorizonName"), bottomHorizonName);
+  writeOptDouble(obj, QStringLiteral("topTwtMs"), topTwtMs);
+  writeOptDouble(obj, QStringLiteral("bottomTwtMs"), bottomTwtMs);
+  writeOptDouble(obj, QStringLiteral("relativePosition"), relativePosition);
+  if (!schemeId.isEmpty()) obj.insert(QStringLiteral("schemeId"), schemeId);
+  if (!revision.isEmpty()) obj.insert(QStringLiteral("revision"), revision);
+  if (mode != StratBindingMode::Unbound)
+    obj.insert(QStringLiteral("mode"), stratBindingModeToString(mode));
+  if (stale) obj.insert(QStringLiteral("stale"), true);
+  if (!boundUtc.isEmpty()) obj.insert(QStringLiteral("boundUtc"), boundUtc);
+  return obj;
+}
+
+SectionPointStratPosition SectionPointStratPosition::fromJsonObject(const QJsonObject &obj)
+{
+  SectionPointStratPosition s;
+  s.frameworkAssetId = obj.value(QStringLiteral("frameworkAssetId")).toString();
+  s.frameworkVersionId = obj.value(QStringLiteral("frameworkVersionId")).toString();
+  s.unitId = obj.value(QStringLiteral("unitId")).toString();
+  s.markerBedId = obj.value(QStringLiteral("markerBedId")).toString();
+  s.topHorizonName = obj.value(QStringLiteral("topHorizonName")).toString();
+  s.bottomHorizonName = obj.value(QStringLiteral("bottomHorizonName")).toString();
+  s.topTwtMs = readOptDouble(obj, QStringLiteral("topTwtMs"));
+  s.bottomTwtMs = readOptDouble(obj, QStringLiteral("bottomTwtMs"));
+  s.relativePosition = readOptDouble(obj, QStringLiteral("relativePosition"));
+  s.schemeId = obj.value(QStringLiteral("schemeId")).toString();
+  s.revision = obj.value(QStringLiteral("revision")).toString();
+  s.mode = stratBindingModeFromString(obj.value(QStringLiteral("mode")).toString());
+  s.stale = obj.value(QStringLiteral("stale")).toBool(false);
+  s.boundUtc = obj.value(QStringLiteral("boundUtc")).toString();
+  return s;
+}
+
+bool SectionPointStratPosition::operator==(const SectionPointStratPosition &other) const
+{
+  return frameworkAssetId == other.frameworkAssetId &&
+         frameworkVersionId == other.frameworkVersionId &&
+         unitId == other.unitId && markerBedId == other.markerBedId &&
+         topHorizonName == other.topHorizonName &&
+         bottomHorizonName == other.bottomHorizonName &&
+         optDoubleEqual(topTwtMs, other.topTwtMs) &&
+         optDoubleEqual(bottomTwtMs, other.bottomTwtMs) &&
+         optDoubleEqual(relativePosition, other.relativePosition) &&
+         schemeId == other.schemeId && revision == other.revision &&
+         mode == other.mode && stale == other.stale && boundUtc == other.boundUtc;
+}
+
 QJsonObject SectionPointMarker::toJsonObject() const {
   QJsonObject obj;
   obj.insert(QStringLiteral("id"), id);
@@ -144,6 +218,11 @@ QJsonObject SectionPointMarker::toJsonObject() const {
   if (!updatedUtc.isEmpty()) obj.insert(QStringLiteral("updatedUtc"), updatedUtc);
   if (depthSource != DepthSource::Unknown)
     obj.insert(QStringLiteral("depthSource"), depthSourceToString(depthSource));
+  if (strat.mode != StratBindingMode::Unbound || strat.stale ||
+      !strat.unitId.isEmpty() || !strat.topHorizonName.isEmpty() ||
+      !strat.bottomHorizonName.isEmpty() || !strat.frameworkAssetId.isEmpty()) {
+    obj.insert(QStringLiteral("strat"), strat.toJsonObject());
+  }
   return obj;
 }
 
@@ -169,6 +248,9 @@ SectionPointMarker SectionPointMarker::fromJsonObject(const QJsonObject &obj) {
   m.createdUtc = obj.value(QStringLiteral("createdUtc")).toString();
   m.updatedUtc = obj.value(QStringLiteral("updatedUtc")).toString();
   m.depthSource = depthSourceFromString(obj.value(QStringLiteral("depthSource")).toString());
+  if (obj.contains(QStringLiteral("strat")) && obj.value(QStringLiteral("strat")).isObject()) {
+    m.strat = SectionPointStratPosition::fromJsonObject(obj.value(QStringLiteral("strat")).toObject());
+  }
   return m;
 }
 
@@ -185,7 +267,8 @@ bool SectionPointMarker::operator==(const SectionPointMarker &other) const {
          colorHex == other.colorHex && visible == other.visible &&
          symbolShape == other.symbolShape && wellId == other.wellId &&
          evidenceId == other.evidenceId && createdUtc == other.createdUtc &&
-         updatedUtc == other.updatedUtc && depthSource == other.depthSource;
+         updatedUtc == other.updatedUtc && depthSource == other.depthSource &&
+         strat == other.strat;
 }
 
 SectionZoneAnnotation SectionZoneAnnotation::normalized() const {
@@ -602,7 +685,7 @@ SectionStratumAttribute *SeismicSectionObject::findStratum(const QString &stratu
 
 QJsonObject SeismicSectionObject::toJsonObject() const {
   QJsonObject obj;
-  obj.insert(QStringLiteral("schemaVersion"), schemaVersion);
+  obj.insert(QStringLiteral("schemaVersion"), schemaVersion < 3 ? 3 : schemaVersion);
   obj.insert(QStringLiteral("id"), id);
   obj.insert(QStringLiteral("name"), name);
   if (!lineCode.isEmpty()) obj.insert(QStringLiteral("lineCode"), lineCode);

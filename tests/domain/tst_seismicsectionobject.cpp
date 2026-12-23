@@ -5,6 +5,7 @@
 #include "domain/seismic/seismicsectionexport.h"
 #include "domain/seismic/seismicsectionintersection.h"
 #include "domain/seismic/seismicsectionobject.h"
+#include "domain/seismic/sectionmarkerstrat.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -353,6 +354,113 @@ private slots:
     QCOMPARE(oldMk.depthSource, DepthSource::Unknown);
     QVERIFY(oldMk.createdUtc.isEmpty());
     QVERIFY(!std::isfinite(oldMk.depthM));
+  }
+
+
+  void stratPositionLegacyJsonIsUnbound() {
+    QJsonObject legacy;
+    legacy.insert(QStringLiteral("id"), QStringLiteral("m-legacy"));
+    legacy.insert(QStringLiteral("name"), QStringLiteral("old"));
+    legacy.insert(QStringLiteral("traceFrac"), 0.2);
+    legacy.insert(QStringLiteral("stratumName"), QStringLiteral("N1y"));
+    const SectionPointMarker m = SectionPointMarker::fromJsonObject(legacy);
+    QCOMPARE(m.strat.mode, StratBindingMode::Unbound);
+    QVERIFY(!m.strat.stale);
+    QVERIFY(m.strat.unitId.isEmpty());
+    QCOMPARE(m.stratumName, QStringLiteral("N1y"));
+  }
+
+  void stratPositionRoundTrip() {
+    SectionPointMarker m;
+    m.id = QStringLiteral("m-strat");
+    m.name = QStringLiteral("亮点");
+    m.traceFrac = 0.4;
+    m.strat.mode = StratBindingMode::Auto;
+    m.strat.frameworkAssetId = QStringLiteral("fw-1");
+    m.strat.frameworkVersionId = QStringLiteral("v1");
+    m.strat.unitId = QStringLiteral("sfu-2");
+    m.strat.topHorizonName = QStringLiteral("T1");
+    m.strat.bottomHorizonName = QStringLiteral("T2");
+    m.strat.topTwtMs = 1000.0;
+    m.strat.bottomTwtMs = 1200.0;
+    m.strat.relativePosition = 0.25;
+    m.strat.schemeId = QStringLiteral("schemeA");
+    m.strat.revision = QStringLiteral("r3");
+    m.strat.boundUtc = QStringLiteral("2026-12-23T02:00:00Z");
+    const QJsonObject obj = m.toJsonObject();
+    QVERIFY(obj.contains(QStringLiteral("strat")));
+    const SectionPointMarker back = SectionPointMarker::fromJsonObject(obj);
+    QCOMPARE(back.strat, m.strat);
+  }
+
+  void inferMarkerStratPositionBetweenHorizons() {
+    using SequenceFramework::Framework;
+    using SequenceFramework::FrameworkUnit;
+    using SequenceFramework::UnitLevel;
+
+    Framework fw;
+    FrameworkUnit sq;
+    sq.id = QStringLiteral("sfu-1");
+    sq.name = QStringLiteral("SQ1");
+    sq.level = UnitLevel::Sequence;
+    sq.topBoundary = QStringLiteral("T1");
+    sq.baseBoundary = QStringLiteral("T3");
+    FrameworkUnit tst;
+    tst.id = QStringLiteral("sfu-2");
+    tst.parentId = sq.id;
+    tst.name = QStringLiteral("TST");
+    tst.level = UnitLevel::SystemsTract;
+    tst.topBoundary = QStringLiteral("T1");
+    tst.baseBoundary = QStringLiteral("T2");
+    FrameworkUnit hst;
+    hst.id = QStringLiteral("sfu-3");
+    hst.parentId = sq.id;
+    hst.name = QStringLiteral("HST");
+    hst.level = UnitLevel::SystemsTract;
+    hst.topBoundary = QStringLiteral("T2");
+    hst.baseBoundary = QStringLiteral("T3");
+    fw.units = {sq, tst, hst};
+
+    MarkerStratInferInput in;
+    in.twtMs = 1100.0;
+    in.columnHorizons = {
+        {QStringLiteral("T1"), 1000.0},
+        {QStringLiteral("T2"), 1200.0},
+        {QStringLiteral("T3"), 1400.0},
+    };
+    in.framework = fw;
+    in.mappingHorizons = QStringList{QStringLiteral("T1"), QStringLiteral("T2"), QStringLiteral("T3")};
+    in.frameworkAssetId = QStringLiteral("fw");
+    in.boundUtc = QStringLiteral("now");
+
+    const SectionPointStratPosition mid = inferMarkerStratPosition(in);
+    QCOMPARE(mid.mode, StratBindingMode::Auto);
+    QCOMPARE(mid.topHorizonName, QStringLiteral("T1"));
+    QCOMPARE(mid.bottomHorizonName, QStringLiteral("T2"));
+    QVERIFY(std::abs(mid.relativePosition - 0.5) < 1e-6);
+    QCOMPARE(mid.unitId, QStringLiteral("sfu-2"));
+
+    in.twtMs = 900.0; // above all
+    const SectionPointStratPosition above = inferMarkerStratPosition(in);
+    QVERIFY(above.topHorizonName.isEmpty());
+    QCOMPARE(above.bottomHorizonName, QStringLiteral("T1"));
+    QVERIFY(!std::isfinite(above.relativePosition));
+
+    in.twtMs = 1500.0; // below all
+    const SectionPointStratPosition below = inferMarkerStratPosition(in);
+    QCOMPARE(below.topHorizonName, QStringLiteral("T3"));
+    QVERIFY(below.bottomHorizonName.isEmpty());
+
+    // missing column value for T2
+    in.twtMs = 1100.0;
+    in.columnHorizons = {
+        {QStringLiteral("T1"), 1000.0},
+        {QStringLiteral("T2"), qQNaN()},
+        {QStringLiteral("T3"), 1400.0},
+    };
+    const SectionPointStratPosition gap = inferMarkerStratPosition(in);
+    QCOMPARE(gap.topHorizonName, QStringLiteral("T1"));
+    QCOMPARE(gap.bottomHorizonName, QStringLiteral("T3"));
   }
 
 };

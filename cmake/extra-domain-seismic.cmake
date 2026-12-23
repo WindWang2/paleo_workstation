@@ -629,6 +629,7 @@ target_sources(paleo_domain_obj PRIVATE
   src/domain/seismic/seismicsectionexport.cpp
   src/domain/seismic/seismicsectionintersection.cpp
   src/domain/seismic/seismicsectionobject.cpp
+  src/domain/seismic/sectionmarkerstrat.cpp
 )
 
 target_sources(paleo_store_obj PRIVATE

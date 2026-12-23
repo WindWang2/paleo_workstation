@@ -9,6 +9,7 @@
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
+class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
 class QPushButton;
@@ -70,6 +71,11 @@ private:
   bool m_depthUnknown = false;
   bool m_mapXUnknown = false;
   bool m_mapYUnknown = false;
+  QLineEdit *m_editStratUnitId = nullptr;
+  QLineEdit *m_editStratTop = nullptr;
+  QLineEdit *m_editStratBottom = nullptr;
+  QDoubleSpinBox *m_spinStratRel = nullptr;
+  QLabel *m_lblStratStatus = nullptr;
 };
 
 // 剖面对象元信息与平面测线编辑对话框

@@ -250,6 +250,34 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
   form->addRow(tr("平面坐标 X"), m_spinMapX);
   form->addRow(tr("平面坐标 Y"), m_spinMapY);
   form->addRow(tr("所属地层"), m_cboStratum);
+
+  m_lblStratStatus = new QLabel(this);
+  m_editStratUnitId = new QLineEdit(initial.strat.unitId, this);
+  m_editStratUnitId->setPlaceholderText(tr("格架单元 id，如 sfu-2"));
+  m_editStratTop = new QLineEdit(initial.strat.topHorizonName, this);
+  m_editStratBottom = new QLineEdit(initial.strat.bottomHorizonName, this);
+  m_spinStratRel = new QDoubleSpinBox(this);
+  m_spinStratRel->setRange(0.0, 1.0);
+  m_spinStratRel->setDecimals(3);
+  m_spinStratRel->setSingleStep(0.05);
+  if (std::isfinite(initial.strat.relativePosition))
+    m_spinStratRel->setValue(initial.strat.relativePosition);
+  else
+    m_spinStratRel->setValue(0.0);
+  {
+    QString status = tr("未绑定");
+    if (initial.strat.mode == StratBindingMode::Auto)
+      status = initial.strat.stale ? tr("自动 · 待复核") : tr("自动");
+    else if (initial.strat.mode == StratBindingMode::Manual)
+      status = initial.strat.stale ? tr("手动 · 待复核") : tr("手动");
+    m_lblStratStatus->setText(status);
+  }
+  form->addRow(tr("格架绑定状态"), m_lblStratStatus);
+  form->addRow(tr("格架单元 ID"), m_editStratUnitId);
+  form->addRow(tr("上界面"), m_editStratTop);
+  form->addRow(tr("下界面"), m_editStratBottom);
+  form->addRow(tr("相对位置 (0顶-1底)"), m_spinStratRel);
+
   form->addRow(tr("标注颜色"), m_btnColor);
   form->addRow(tr("地质备注"), m_editNote);
   form->addRow(QString(), m_chkVisible);
@@ -293,6 +321,25 @@ SectionPointMarker SectionPointMarkerEditDialog::result() const {
   out.note = m_editNote->toPlainText().trimmed();
   out.visible = m_chkVisible->isChecked();
   out.colorHex = m_colorHex;
+  {
+    const QString unitId = m_editStratUnitId->text().trimmed();
+    const QString top = m_editStratTop->text().trimmed();
+    const QString bottom = m_editStratBottom->text().trimmed();
+    const bool touched = !unitId.isEmpty() || !top.isEmpty() || !bottom.isEmpty() ||
+                         (std::isfinite(m_seed.strat.relativePosition)
+                              ? !qFuzzyCompare(m_spinStratRel->value(), m_seed.strat.relativePosition)
+                              : m_spinStratRel->value() > 0.0);
+    if (touched) {
+      out.strat = m_seed.strat;
+      out.strat.mode = StratBindingMode::Manual;
+      out.strat.stale = false;
+      out.strat.unitId = unitId;
+      out.strat.topHorizonName = top;
+      out.strat.bottomHorizonName = bottom;
+      out.strat.relativePosition = m_spinStratRel->value();
+      if (!unitId.isEmpty() && out.stratumName.isEmpty()) out.stratumName = unitId;
+    }
+  }
   return out;
 }
 

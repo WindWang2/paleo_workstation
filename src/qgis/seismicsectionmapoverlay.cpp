@@ -310,6 +310,24 @@ void SeismicSectionMapOverlay::setSections(const paleo::seismicobj::SeismicSecti
       vm->setPenWidth(selected ? 3 : 2);
       vm->setCenter(QgsPointXY(cx, cy));
       vm->setVisible(m_visible);
+      {
+        QStringList tip;
+        tip << (m.name.isEmpty() ? m.id : m.name);
+        tip << QStringLiteral("%1% / %2 ms")
+                   .arg(QString::number(m.traceFrac * 100.0, 'f', 1),
+                        std::isfinite(m.twtMs) ? QString::number(m.twtMs, 'f', 0) : QStringLiteral("?"));
+        if (m.strat.mode != paleo::seismicobj::StratBindingMode::Unbound) {
+          QString strat = m.stratumName;
+          if (strat.isEmpty())
+            strat = QStringLiteral("%1–%2").arg(m.strat.topHorizonName, m.strat.bottomHorizonName);
+          if (m.strat.stale) strat += QStringLiteral(" (待复核)");
+          tip << strat;
+        } else if (!m.stratumName.isEmpty()) {
+          tip << m.stratumName;
+        }
+        vm->setToolTip(tip.join(QLatin1Char('
+')));
+      }
       m_markerItems.append(vm);
 
       if (!m.name.isEmpty() && (fromActive || selected)) {

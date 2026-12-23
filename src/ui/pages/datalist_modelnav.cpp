@@ -8,10 +8,40 @@
 #include "../notifications/paleonotify.h"
 #include <QAction>
 #include <QInputDialog>
+#include <QLineEdit>
 #include <QMenu>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <cmath>
+
+
+namespace {
+QString markerNavDetailText(const paleo::seismicobj::SectionPointMarker &mk)
+{
+  QStringList parts;
+  parts << QStringLiteral("%1%").arg(QString::number(mk.traceFrac * 100.0, 'f', 1));
+  if (std::isfinite(mk.twtMs))
+    parts << QStringLiteral("%1 ms").arg(QString::number(mk.twtMs, 'f', 0));
+  if (std::isfinite(mk.mapX) && std::isfinite(mk.mapY))
+    parts << QStringLiteral("(%1, %2)").arg(QString::number(mk.mapX, 'f', 0), QString::number(mk.mapY, 'f', 0));
+  QString stratTxt;
+  if (mk.strat.mode != paleo::seismicobj::StratBindingMode::Unbound) {
+    if (!mk.stratumName.isEmpty()) stratTxt = mk.stratumName;
+    else if (!mk.strat.topHorizonName.isEmpty() || !mk.strat.bottomHorizonName.isEmpty())
+      stratTxt = QStringLiteral("%1–%2").arg(mk.strat.topHorizonName, mk.strat.bottomHorizonName);
+    else if (!mk.strat.unitId.isEmpty()) stratTxt = mk.strat.unitId;
+    if (mk.strat.stale)
+      stratTxt = stratTxt.isEmpty() ? QObject::tr("待复核") : (stratTxt + QObject::tr(" · 待复核"));
+  } else if (!mk.stratumName.isEmpty()) {
+    stratTxt = mk.stratumName;
+  } else {
+    stratTxt = QObject::tr("未绑定");
+  }
+  parts << stratTxt;
+  if (!mk.visible) parts << QObject::tr("隐藏");
+  return parts.join(QStringLiteral(" · "));
+}
+} // namespace
 
 void DataListPanel::setSeismicSections(
     const QVector<paleo::seismicobj::SeismicSectionObject> &sections) {
@@ -31,6 +61,11 @@ void DataListPanel::wireSeismicSectionTree() {
     if (nodeType == QLatin1String("seismic_section_object")) {
       const QString sectionId = sel.front()->data(0, Qt::UserRole + 3).toString();
       if (!sectionId.isEmpty()) emit seismicSectionSelected(sectionId);
+    } else if (nodeType == QLatin1String("seismic_section_marker")) {
+      const QString sectionId = sel.front()->data(0, Qt::UserRole + 3).toString();
+      const QString markerId = sel.front()->data(0, Qt::UserRole + 4).toString();
+      if (!sectionId.isEmpty() && !markerId.isEmpty())
+        emit seismicSectionMarkerSelected(sectionId, markerId);
     }
   });
   connect(m_tree, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem *item, int) {
@@ -39,6 +74,11 @@ void DataListPanel::wireSeismicSectionTree() {
     if (nodeType == QLatin1String("seismic_section_object")) {
       const QString sectionId = item->data(0, Qt::UserRole + 3).toString();
       if (!sectionId.isEmpty()) emit seismicSectionActivated(sectionId);
+    } else if (nodeType == QLatin1String("seismic_section_marker")) {
+      const QString sectionId = item->data(0, Qt::UserRole + 3).toString();
+      const QString markerId = item->data(0, Qt::UserRole + 4).toString();
+      if (!sectionId.isEmpty() && !markerId.isEmpty())
+        emit seismicSectionMarkerActivated(sectionId, markerId);
     } else if (nodeType == QLatin1String("seismic_section_create_hint")) {
       emit seismicSectionDrawNewRequested();
     }
@@ -92,6 +132,40 @@ void DataListPanel::appendSeismicSectionsNavBranch(NavNodeSpec &seismicRoot) con
       item.icon = sec.profile.kind == paleo::seismicobj::SectionKind::WellLine
                       ? QStringLiteral("mActionAddPolyline.svg")
                       : QStringLiteral("mIconLineLayer.svg");
+      if (!sec.markers.isEmpty()) {
+        NavNodeSpec mkGroup;
+        mkGroup.text0 = tr("点位标注 (%1)").arg(sec.markers.size());
+        mkGroup.text1 = tr("剖面特殊点位");
+        mkGroup.type = QStringLiteral("category");
+        mkGroup.sub = QStringLiteral("seismic_section_marker_group:%1").arg(sec.id);
+        mkGroup.icon = QStringLiteral("mIconPointLayer.svg");
+        mkGroup.expanded = true;
+        for (const auto &mk : sec.markers) {
+          NavNodeSpec leaf;
+          leaf.type = QStringLiteral("seismic_section_marker");
+          leaf.sub = sec.id;
+          leaf.role4 = mk.id;
+          leaf.text0 = mk.name.isEmpty() ? mk.id : mk.name;
+          leaf.text1 = markerNavDetailText(mk);
+          leaf.tooltip0 =
+              tr("%1
+类别：%2
+剖面位置：%3
+TWT：%4 ms
+平面：(%5, %6)
+地层：%7")
+                  .arg(leaf.text0, mk.category, QString::number(mk.traceFrac, 'f', 4))
+                  .arg(std::isfinite(mk.twtMs) ? QString::number(mk.twtMs, 'f', 1) : tr("未知"))
+                  .arg(std::isfinite(mk.mapX) ? QString::number(mk.mapX, 'f', 1) : tr("未知"),
+                       std::isfinite(mk.mapY) ? QString::number(mk.mapY, 'f', 1) : tr("未知"),
+                       leaf.text1);
+          leaf.icon = QStringLiteral("mIconPointLayer.svg");
+          if (mk.strat.stale) leaf.status1 = 2;
+          if (!mk.visible) leaf.warning = true;
+          mkGroup.children.append(leaf);
+        }
+        item.children.append(mkGroup);
+      }
       secRoot.children.append(item);
     }
   }
@@ -111,6 +185,55 @@ bool DataListPanel::tryShowSeismicSectionContextMenu(const QPoint &pos) {
     menu.setObjectName(QStringLiteral("seismicSectionGroupContextMenu"));
     auto *drawAct = menu.addAction(tr("在地图上绘制地震剖面…"));
     connect(drawAct, &QAction::triggered, this, &DataListPanel::seismicSectionDrawNewRequested);
+    menu.exec(m_tree->viewport()->mapToGlobal(pos));
+    return true;
+  }
+
+  if (nodeType == QLatin1String("seismic_section_marker")) {
+    const QString sectionId = sub;
+    const QString markerId = item->data(0, Qt::UserRole + 4).toString();
+    if (sectionId.isEmpty() || markerId.isEmpty()) return false;
+    const paleo::seismicobj::SectionPointMarker *mkPtr = nullptr;
+    for (const auto &s : m_seismicSections) {
+      if (s.id != sectionId) continue;
+      mkPtr = s.findMarker(markerId);
+      break;
+    }
+    if (!mkPtr) return false;
+    QMenu menu(this);
+    menu.setObjectName(QStringLiteral("seismicSectionMarkerContextMenu"));
+    auto *locateAct = menu.addAction(tr("定位到点位"));
+    connect(locateAct, &QAction::triggered, this, [this, sectionId, markerId] {
+      emit seismicSectionMarkerLocateRequested(sectionId, markerId);
+    });
+    auto *renameAct = menu.addAction(tr("重命名…"));
+    connect(renameAct, &QAction::triggered, this, [this, sectionId, markerId, name = mkPtr->name] {
+      bool ok = false;
+      const QString next = QInputDialog::getText(this, tr("重命名点位"), tr("名称"), QLineEdit::Normal, name, &ok).trimmed();
+      if (ok && !next.isEmpty()) emit seismicSectionMarkerRenameRequested(sectionId, markerId, next);
+    });
+    auto *editAct = menu.addAction(tr("编辑属性…"));
+    connect(editAct, &QAction::triggered, this, [this, sectionId, markerId] {
+      emit seismicSectionMarkerEditRequested(sectionId, markerId);
+    });
+    const bool visible = mkPtr->visible;
+    auto *visAct = menu.addAction(visible ? tr("在平面图隐藏") : tr("在平面图显示"));
+    connect(visAct, &QAction::triggered, this, [this, sectionId, markerId, visible] {
+      emit seismicSectionMarkerToggleVisibleRequested(sectionId, markerId, !visible);
+    });
+    auto *reinferAct = menu.addAction(tr("重新推断地层位置"));
+    connect(reinferAct, &QAction::triggered, this, [this, sectionId, markerId] {
+      emit seismicSectionMarkerReinferStratRequested(sectionId, markerId);
+    });
+    auto *evAct = menu.addAction(tr("记为解释证据"));
+    connect(evAct, &QAction::triggered, this, [this, sectionId, markerId] {
+      emit seismicSectionMarkerLinkEvidenceRequested(sectionId, markerId);
+    });
+    menu.addSeparator();
+    auto *delAct = menu.addAction(tr("删除点位"));
+    connect(delAct, &QAction::triggered, this, [this, sectionId, markerId] {
+      emit seismicSectionMarkerDeleteRequested(sectionId, markerId);
+    });
     menu.exec(m_tree->viewport()->mapToGlobal(pos));
     return true;
   }

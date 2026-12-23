@@ -1,3 +1,4 @@
+#include "ui/seismicsection/seismicsectionobjectdialogs.h"
 // 层：组装根
 #include "seismicfeatureplugin_wiring.h"
 
@@ -133,6 +134,86 @@ void wireDataListSeismicSections(
                    });
   QObject::connect(dataList, &DataListPanel::seismicSectionDrawNewRequested, mw,
                    [&shell] { shell.triggerCommand(QStringLiteral("map.drawSeismicSection")); });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerSelected, controller,
+                   [safeCtl](const QString &sectionId, const QString &markerId) {
+                     if (safeCtl) safeCtl->selectMarker(sectionId, markerId);
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerActivated, controller,
+                   [safeCtl](const QString &sectionId, const QString &markerId) {
+                     if (safeCtl) safeCtl->locateMarker(sectionId, markerId);
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerLocateRequested, controller,
+                   [safeCtl](const QString &sectionId, const QString &markerId) {
+                     if (safeCtl) safeCtl->locateMarker(sectionId, markerId);
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerRenameRequested, mw,
+                   [mw, safeCtl](const QString &sectionId, const QString &markerId, const QString &newName) {
+                     if (!safeCtl) return;
+                     const auto *sec = safeCtl->sectionById(sectionId);
+                     if (!sec) return;
+                     const auto *mk = sec->findMarker(markerId);
+                     if (!mk) return;
+                     auto next = *mk;
+                     next.name = newName;
+                     if (const auto res = safeCtl->updateMarker(sectionId, next); !res) {
+                       PaleoNotify::warning(mw, QCoreApplication::translate("PaleoMainWindow", "重命名点位失败"),
+                                            res.message());
+                     }
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerEditRequested, mw,
+                   [mw, safeCtl](const QString &sectionId, const QString &markerId) {
+                     if (!safeCtl) return;
+                     const auto *sec = safeCtl->sectionById(sectionId);
+                     if (!sec) return;
+                     const auto *mk = sec->findMarker(markerId);
+                     if (!mk) return;
+                     QStringList strata;
+                     for (const auto &s : sec->strata) strata << s.name;
+                     paleo::seismicobj::SectionPointMarkerEditDialog dlg(*mk, strata, mw);
+                     if (dlg.exec() != QDialog::Accepted) return;
+                     if (const auto res = safeCtl->updateMarkerFromSection(sectionId, dlg.result()); !res) {
+                       PaleoNotify::warning(mw, QCoreApplication::translate("PaleoMainWindow", "编辑点位失败"),
+                                            res.message());
+                     }
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerToggleVisibleRequested, mw,
+                   [mw, safeCtl](const QString &sectionId, const QString &markerId, bool visible) {
+                     if (!safeCtl) return;
+                     const auto *sec = safeCtl->sectionById(sectionId);
+                     if (!sec) return;
+                     const auto *mk = sec->findMarker(markerId);
+                     if (!mk) return;
+                     auto next = *mk;
+                     next.visible = visible;
+                     if (const auto res = safeCtl->updateMarker(sectionId, next); !res) {
+                       PaleoNotify::warning(mw, QCoreApplication::translate("PaleoMainWindow", "更新点位显隐失败"),
+                                            res.message());
+                     }
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerReinferStratRequested, mw,
+                   [mw](const QString &, const QString &) {
+                     PaleoNotify::information(
+                         mw,
+                         QCoreApplication::translate("PaleoMainWindow", "重新推断地层位置"),
+                         QCoreApplication::translate(
+                             "PaleoMainWindow",
+                             "请打开该剖面视图后，系统将按当前层位叠加自动刷新点位地层位置。"));
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerLinkEvidenceRequested, mw,
+                   [&shell](const QString &sectionId, const QString &markerId) {
+                     shell.triggerCommand(QStringLiteral("seismic.linkMarkerAsEvidence"),
+                                          QVariantMap{{QStringLiteral("sectionId"), sectionId},
+                                                      {QStringLiteral("markerId"), markerId}});
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionMarkerDeleteRequested, mw,
+                   [mw, safeCtl](const QString &sectionId, const QString &markerId) {
+                     if (!safeCtl) return;
+                     if (const auto res = safeCtl->removeMarker(sectionId, markerId); !res) {
+                       PaleoNotify::warning(mw, QCoreApplication::translate("PaleoMainWindow", "删除点位失败"),
+                                            res.message());
+                     }
+                   });
+
 }
 
 void wireOneStepSectionDraw(

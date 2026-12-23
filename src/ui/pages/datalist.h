@@ -259,6 +259,15 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void seismicSectionDuplicateRequested(const QString &sectionId);
     void seismicSectionDeleteRequested(const QString &sectionId);
     void seismicSectionDrawNewRequested();
+    void seismicSectionMarkerSelected(const QString &sectionId, const QString &markerId);
+    void seismicSectionMarkerActivated(const QString &sectionId, const QString &markerId);
+    void seismicSectionMarkerLocateRequested(const QString &sectionId, const QString &markerId);
+    void seismicSectionMarkerRenameRequested(const QString &sectionId, const QString &markerId, const QString &newName);
+    void seismicSectionMarkerEditRequested(const QString &sectionId, const QString &markerId);
+    void seismicSectionMarkerToggleVisibleRequested(const QString &sectionId, const QString &markerId, bool visible);
+    void seismicSectionMarkerReinferStratRequested(const QString &sectionId, const QString &markerId);
+    void seismicSectionMarkerLinkEvidenceRequested(const QString &sectionId, const QString &markerId);
+    void seismicSectionMarkerDeleteRequested(const QString &sectionId, const QString &markerId);
     void wellSelected(const QString &wellId); // 树中选中井 → 地图高亮
     void projectDashboardActivated();
     void surveyAreaActivated();               // 双击测区 → 测区全景地图

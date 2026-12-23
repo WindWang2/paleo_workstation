@@ -235,6 +235,7 @@
     "tst_singlefactor_constraintuse",
     "tst_singlefactor_contract",
     "tst_singlefactor_strategy",
+    "tst_sourcesink_model",
     "tst_test_sandbox",
     "tst_threeway",
     "tst_timedepthmodel",
@@ -347,7 +348,8 @@
     "tst_runtime",
     "tst_semanticlegend",
     "tst_services2",
-    "tst_singlefactor_contours"
+    "tst_singlefactor_contours",
+    "tst_sourcesink_qgis"
   ],
   "qgis_layout": [
     "tst_layoutexport"
@@ -509,6 +511,7 @@
     "tst_realizationset",
     "tst_release",
     "tst_roles",
+    "tst_sourcesink_store",
     "tst_stratigraphy_web_store",
     "tst_vdbprovenance",
     "tst_wellattachmentpanel"
@@ -592,6 +595,7 @@
     "tst_shapetools",
     "tst_shell_redesign_budget",
     "tst_singlefactor_constraintcrs",
+    "tst_sourcesink_ui",
     "tst_staleness",
     "tst_taskpanel",
     "tst_taskservice",
@@ -800,6 +804,7 @@
     "tst_singlefactor_structural",
     "tst_smoke_realdata",
     "tst_snapshotquery",
+    "tst_sourcesink_workflow",
     "tst_storagegovernance",
     "tst_stratigraphy_model",
     "tst_stratigraphy_web_adapter",

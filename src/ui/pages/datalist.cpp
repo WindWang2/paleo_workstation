@@ -403,7 +403,7 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
     }
     if (!assetId.isEmpty())
     {
-      emit assetActivated(assetId);
+      if (nodeType == QLatin1String("source_sink")) emit sourceSinkActivated(assetId); else emit assetActivated(assetId);
       return;
     }
     if (nodeType == QLatin1String("well"))

@@ -35,6 +35,7 @@ target_sources(paleo_ui_mapping_obj PRIVATE
   src/ui/pages/predictpage_seismic.cpp
   src/ui/pages/validatepage.cpp
   src/ui/realization/realizationpanel.cpp
+  src/ui/sourcesinkdrawcontroller.cpp
   src/ui/typedconstraintdrawcontroller.cpp
 )
 
@@ -53,6 +54,7 @@ target_sources(paleo_ui_mapping_obj PRIVATE
   src/ui/pages/validatepage.h
   src/ui/pages/wellpredictionpanel.h
   src/ui/realization/realizationpanel.h
+  src/ui/sourcesinkdrawcontroller.h
   src/ui/typedconstraintdrawcontroller.h
 )
 
@@ -134,6 +136,8 @@ add_library(paleo_workflow_mapping_obj OBJECT)
 
 target_sources(paleo_workflow_mapping_obj PRIVATE
   src/workflow/geologicalexport.cpp
+  src/workflow/sourcesinkworkflow.cpp
+  src/workflow/sourcesinkworkflow.h
   src/workflow/evidenceinteraction.cpp
   src/workflow/workflows.cpp
   # ---- 原 paleo-modules-ui.cmake（paleo_workflow 基座）----

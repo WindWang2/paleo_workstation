@@ -437,6 +437,7 @@ public:
     void attachPredictPage(PredictPage *predictPage, PredictionWorkflow *pred);
     void attachConstraintMapSelection(ConstraintPage *constraintPage);
     void attachConstraintPage(ConstraintPage *constraintPage, ConstraintWorkflow *constraint);
+    void buildSourceSinkRibbonPanel(SARibbonCategory *cat);
     void attachComposePage(ComposePage *composePage, CompositionWorkflow *compose,
                            QgisLayoutService *layoutSvc);
     void attachValidatePage(ValidatePage *validatePage, ValidationWorkflow *validate,

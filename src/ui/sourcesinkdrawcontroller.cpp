@@ -1,0 +1,339 @@
+// 层：视图
+#include "sourcesinkdrawcontroller.h"
+
+#include "../catalog/datacatalog.h"
+#include "../qgis/qgiscanvascontroller.h"
+#include "../qgis/sourcesinklayerops.h"
+
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QInputDialog>
+#include <QMessageBox>
+
+namespace SourceSink
+{
+
+SourceSinkDrawController::SourceSinkDrawController( SourceSinkWorkflow *workflow, QObject *parent )
+  : QObject( parent )
+  , m_wf( workflow )
+  , m_toolHost( new SourceSinkCanvasToolHost( this ) )
+{
+  if ( m_wf )
+  {
+    connect( m_wf, &SourceSinkWorkflow::statusMessage, this, &SourceSinkDrawController::statusMessage );
+    connect( m_wf, &SourceSinkWorkflow::documentChanged, this, &SourceSinkDrawController::documentChanged );
+    connect( m_wf, &SourceSinkWorkflow::versionCommitted, this, &SourceSinkDrawController::versionCommitted );
+  }
+
+  connect( m_toolHost, &SourceSinkCanvasToolHost::sourceCaptured, this,
+           [this]( const QPointF &localPt, double azimuthDeg ) {
+             if ( !m_wf )
+               return;
+             const auto res = m_wf->addSource( localPt, azimuthDeg );
+             if ( !res && !res.message().isEmpty() )
+               emit statusMessage( res.message() );
+           } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::sinkCaptured, this,
+           [this]( const QPolygonF &localPoly ) {
+             if ( !m_wf )
+               return;
+             const auto res = m_wf->addSink( localPoly );
+             if ( !res && !res.message().isEmpty() )
+               emit statusMessage( res.message() );
+           } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::captureAborted, this, [this]() {
+    emit drawingStateChanged( false );
+    emit statusMessage( tr( "已取消源汇绘制" ) );
+  } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::captureError, this, [this]( const QString &msg ) {
+    emit statusMessage( msg );
+  } );
+}
+
+SourceSinkDrawController::~SourceSinkDrawController()
+{
+  stopDrawing();
+}
+
+void SourceSinkDrawController::bindProject( DataCatalog *catalog, const QString &projectDir,
+                                            QgisCanvasController *canvasCtl )
+{
+  stopDrawing();
+  m_canvasCtl = canvasCtl;
+  if ( m_wf )
+    m_wf->bindProject( catalog, projectDir );
+}
+
+void SourceSinkDrawController::setReadOnly( bool readOnly )
+{
+  if ( m_wf )
+    m_wf->setReadOnly( readOnly );
+  if ( readOnly )
+    stopDrawing();
+}
+
+bool SourceSinkDrawController::isReadOnly() const
+{
+  return !m_wf || m_wf->isReadOnly();
+}
+
+void SourceSinkDrawController::setFrameworkUnitProvider( std::function<QString()> provider )
+{
+  m_unitProvider = std::move( provider );
+}
+
+paleo::VoidResult SourceSinkDrawController::createOrOpenForUnit( const QString &unitId )
+{
+  if ( !m_wf )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                     QStringLiteral( "源汇工作流未初始化" ) );
+  return m_wf->createOrOpenForUnit( unitId );
+}
+
+paleo::VoidResult SourceSinkDrawController::openAsset( const QString &assetId )
+{
+  if ( !m_wf )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                     QStringLiteral( "源汇工作流未初始化" ) );
+  return m_wf->openAsset( assetId );
+}
+
+paleo::VoidResult SourceSinkDrawController::startDrawSource()
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止绘制源点" );
+    emit statusMessage( msg );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.read_only" ), msg );
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+  {
+    const QString msg = tr( "请先选择地层格架单元并新建或打开源汇系统" );
+    emit statusMessage( msg );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_document" ), msg );
+  }
+  const paleo::VoidResult res = m_toolHost->startSourceCapture( m_canvasCtl.data() );
+  if ( !res )
+  {
+    if ( !res.message().isEmpty() )
+      emit statusMessage( res.message() );
+    return res;
+  }
+  emit drawingStateChanged( true );
+  emit statusMessage( tr( "绘制源：左键落点并拖曳确定方位（写入 azimuthDeg 属性），右键或 Esc 退出" ) );
+  return paleo::VoidResult::ok( {} );
+}
+
+paleo::VoidResult SourceSinkDrawController::startDrawSink()
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止绘制汇多边形" );
+    emit statusMessage( msg );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.read_only" ), msg );
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+  {
+    const QString msg = tr( "请先选择地层格架单元并新建或打开源汇系统" );
+    emit statusMessage( msg );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_document" ), msg );
+  }
+  const paleo::VoidResult res = m_toolHost->startSinkCapture( m_canvasCtl.data() );
+  if ( !res )
+  {
+    if ( !res.message().isEmpty() )
+      emit statusMessage( res.message() );
+    return res;
+  }
+  emit drawingStateChanged( true );
+  emit statusMessage( tr( "绘制汇：左键逐点绘制多边形，右键完成，Esc 退出" ) );
+  return paleo::VoidResult::ok( {} );
+}
+
+void SourceSinkDrawController::stopDrawing()
+{
+  if ( m_toolHost && m_toolHost->isCapturing() )
+  {
+    m_toolHost->stopCapture();
+    emit drawingStateChanged( false );
+  }
+}
+
+bool SourceSinkDrawController::isDrawing() const
+{
+  return m_toolHost && m_toolHost->isCapturing();
+}
+
+paleo::VoidResult SourceSinkDrawController::editSourceAzimuth( const QString &sourceId, double azimuthDeg )
+{
+  if ( !m_wf )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                     QStringLiteral( "源汇工作流未初始化" ) );
+  return m_wf->updateSourceAzimuth( sourceId, azimuthDeg );
+}
+
+paleo::Result<CommitResult> SourceSinkDrawController::commitVersion()
+{
+  if ( !m_wf )
+    return paleo::Result<CommitResult>::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                               QStringLiteral( "源汇工作流未初始化" ) );
+  return m_wf->commitVersion();
+}
+
+paleo::Result<CommitResult> SourceSinkDrawController::publishVersion( bool registerMapExport )
+{
+  if ( !m_wf )
+    return paleo::Result<CommitResult>::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                               QStringLiteral( "源汇工作流未初始化" ) );
+  return m_wf->publishVersion( registerMapExport );
+}
+
+paleo::Result<QStringList> SourceSinkDrawController::exportVector( const QString &destPath,
+                                                                   const QString &format ) const
+{
+  if ( !m_wf )
+    return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                              QStringLiteral( "源汇工作流未初始化" ) );
+  return m_wf->exportVector( destPath, format );
+}
+
+QString SourceSinkDrawController::chooseFrameworkUnitInteractive( QWidget *parent )
+{
+  if ( m_unitProvider )
+  {
+    const QString preset = m_unitProvider().trimmed();
+    if ( !preset.isEmpty() )
+      return preset;
+  }
+  if ( !m_wf )
+    return QString();
+  const auto units = m_wf->availableUnits();
+  if ( units.isEmpty() )
+    return QString();
+  if ( units.size() == 1 )
+    return units.first().id;
+
+  QStringList labels;
+  QStringList ids;
+  for ( const auto &u : units )
+  {
+    const QString path = m_wf->unitDisplayPath( u.id );
+    labels.append( path.isEmpty() ? u.name : path );
+    ids.append( u.id );
+  }
+  bool ok = false;
+  const QString picked = QInputDialog::getItem(
+      parent, tr( "选择地层格架单元" ),
+      tr( "源汇系统归属在具体地层格架单元下，请选择单元：" ),
+      labels, 0, false, &ok );
+  if ( !ok )
+    return QString();
+  const int idx = labels.indexOf( picked );
+  return ( idx >= 0 && idx < ids.size() ) ? ids[idx] : QString();
+}
+
+bool SourceSinkDrawController::ensureFrameworkAndDocument( QWidget *parent )
+{
+  if ( !m_wf || !m_wf->hasFramework() )
+  {
+    const QString msg = tr( "当前工程还没有地层格架，请先在「地层对比 / 地层格架」中创建地层格架并划分单元。" );
+    QMessageBox::information( parent, tr( "需要先建立地层格架" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  const QString unitId = chooseFrameworkUnitInteractive( parent );
+  if ( unitId.isEmpty() )
+    return false;
+  const paleo::VoidResult res = m_wf->createOrOpenForUnit( unitId );
+  if ( !res )
+  {
+    QMessageBox::warning( parent, tr( "源汇系统" ), res.message() );
+    emit statusMessage( res.message() );
+    return false;
+  }
+  return true;
+}
+
+bool SourceSinkDrawController::promptNewOrOpen( QWidget *parent )
+{
+  return ensureFrameworkAndDocument( parent );
+}
+
+bool SourceSinkDrawController::promptOpenExisting( QWidget *parent )
+{
+  const DataCatalog *cat = m_wf ? m_wf->catalog() : nullptr;
+  if ( !cat )
+  {
+    emit statusMessage( tr( "请先打开工程" ) );
+    return false;
+  }
+  QStringList labels;
+  QStringList assetIds;
+  for ( const CatalogAsset &a : cat->assets() )
+  {
+    if ( a.type != QLatin1String( kAssetType ) )
+      continue;
+    const CatalogVersion v = cat->currentVersion( a.id );
+    const QString unitPath = v.extra.value( QStringLiteral( "unitPath" ) ).toString();
+    labels.append( unitPath.isEmpty() ? a.displayName : QStringLiteral( "%1（%2）" ).arg( a.displayName, unitPath ) );
+    assetIds.append( a.id );
+  }
+  if ( assetIds.isEmpty() )
+    return ensureFrameworkAndDocument( parent );
+
+  bool ok = false;
+  const QString picked = QInputDialog::getItem(
+      parent, tr( "打开 / 编辑源汇系统" ),
+      tr( "选择要打开编辑的源汇系统：" ),
+      labels, 0, false, &ok );
+  if ( !ok )
+    return false;
+  const int idx = labels.indexOf( picked );
+  if ( idx < 0 || idx >= assetIds.size() )
+    return false;
+  const paleo::VoidResult res = m_wf->openAsset( assetIds[idx] );
+  if ( !res )
+  {
+    QMessageBox::warning( parent, tr( "打开源汇系统失败" ), res.message() );
+    emit statusMessage( res.message() );
+    return false;
+  }
+  return true;
+}
+
+bool SourceSinkDrawController::promptExportVector( QWidget *parent )
+{
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+  {
+    emit statusMessage( tr( "请先打开或新建一个源汇系统" ) );
+    return false;
+  }
+  QString selectedFilter;
+  const QString path = QFileDialog::getSaveFileName(
+      parent, tr( "导出源汇系统矢量" ), QStringLiteral( "source_sink.gpkg" ),
+      tr( "GeoPackage (*.gpkg);;GeoJSON (*.geojson);;ESRI Shapefile (*.shp)" ),
+      &selectedFilter );
+  if ( path.isEmpty() )
+    return false;
+  QString fmt = QFileInfo( path ).suffix().toLower();
+  if ( fmt.isEmpty() )
+  {
+    if ( selectedFilter.contains( QStringLiteral( "geojson" ), Qt::CaseInsensitive ) )
+      fmt = QStringLiteral( "geojson" );
+    else if ( selectedFilter.contains( QStringLiteral( "shp" ), Qt::CaseInsensitive ) )
+      fmt = QStringLiteral( "shp" );
+    else
+      fmt = QStringLiteral( "gpkg" );
+  }
+  const auto res = m_wf->exportVector( path, fmt );
+  if ( !res )
+  {
+    QMessageBox::warning( parent, tr( "导出源汇矢量失败" ), res.message() );
+    emit statusMessage( res.message() );
+    return false;
+  }
+  emit statusMessage( tr( "已导出源汇矢量：%1" ).arg( res.value().join( QStringLiteral( ", " ) ) ) );
+  return true;
+}
+
+} // namespace SourceSink

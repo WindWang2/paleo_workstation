@@ -9436,6 +9436,42 @@ Stratigraphy: %7</translation>
             <source>请先选择井或资料，再添加到 VDB 上传清单</source>
             <translation>Please select a well or data item before adding to the VDB upload list</translation>
         </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="91" />
+            <source>0 项 · 按格架单元管理</source>
+            <translation>0 items · Organized by framework unit</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="113" />
+            <source>v%1 · 源 %2 / 汇 %3%4</source>
+            <translation>v%1 · Sources %2 / Sinks %3%4</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="117" />
+            <source> · 格架已变更</source>
+            <translation> · Framework changed</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="119" />
+            <source>格架单元：%1
+层位范围：%2 ~ %3
+源：%4 · 汇：%5
+%6</source>
+            <translation>Framework unit: %1
+Horizon range: %2 ~ %3
+Sources: %4 · Sinks: %5
+%6</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="120" />
+            <source>未指定格架单元</source>
+            <translation>Unspecified framework unit</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="140" />
+            <source>%1 项 · 按格架单元管理</source>
+            <translation>%1 items · Organized by framework unit</translation>
+        </message>
 </context>
     <context>
         <name>DataPage</name>
@@ -27558,6 +27594,31 @@ PDF：%3
         <message>
             <source>删除点位失败</source>
             <translation>Failed to delete point</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ribbonpanels.cpp" line="818" />
+            <source>源汇</source>
+            <translation>Source-Sink</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ribbonpanels.cpp" line="826" />
+            <source>新建源汇系统</source>
+            <translation>New Source-Sink System</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ribbonpanels.cpp" line="827" />
+            <source>绘制源</source>
+            <translation>Draw Source</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ribbonpanels.cpp" line="828" />
+            <source>绘制汇</source>
+            <translation>Draw Sink</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ribbonpanels.cpp" line="829" />
+            <source>打开 / 编辑</source>
+            <translation>Open / Edit</translation>
         </message>
 </context>
     <context>
@@ -65561,7 +65622,27 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
             <source>打开 VDB 传输记录对话框，查看下载与上传历史并处理重试或核对。</source>
             <translation>Open the VDB Transfer Records dialog to inspect transfer history and handle retries or reviews.</translation>
         </message>
-    </context>
+            <message>
+            <location filename="../src/services/commandspec.cpp" line="216" />
+            <source>在选中地层格架单元下新建源汇系统文档</source>
+            <translation>Create a source-sink system document under the selected framework unit</translation>
+        </message>
+        <message>
+            <location filename="../src/services/commandspec.cpp" line="219" />
+            <source>在平面画布落点并设置方位角属性 azimuthDeg</source>
+            <translation>Place a source point on the map canvas and set its azimuthDeg attribute</translation>
+        </message>
+        <message>
+            <location filename="../src/services/commandspec.cpp" line="221" />
+            <source>在平面画布绘制汇多边形</source>
+            <translation>Draw a sink polygon on the map canvas</translation>
+        </message>
+        <message>
+            <location filename="../src/services/commandspec.cpp" line="223" />
+            <source>打开或编辑已有源汇系统</source>
+            <translation>Open or edit an existing source-sink system</translation>
+        </message>
+</context>
     <context>
         <name>WellTrackSource</name>
         <message>
@@ -74150,6 +74231,104 @@ net_gross=0.62</translation>
         <message>
             <source> · 待复核</source>
             <translation> · needs review</translation>
+        </message>
+    </context>
+    <context>
+        <name>SourceSink::SourceSinkDrawController</name>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="46" />
+            <source>已取消源汇绘制</source>
+            <translation>Source-sink drawing cancelled</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="105" />
+            <source>工程处于只读状态，禁止绘制源点</source>
+            <translation>Project is read-only; drawing source points is disabled</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="111" />
+            <source>请先选择地层格架单元并新建或打开源汇系统</source>
+            <translation>Please select a stratigraphic framework unit and create or open a source-sink system first</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="123" />
+            <source>绘制源：左键落点并拖曳确定方位（写入 azimuthDeg 属性），右键或 Esc 退出</source>
+            <translation>Draw source: left-click to place point and drag for azimuth (writes azimuthDeg), right-click or Esc to exit</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="131" />
+            <source>工程处于只读状态，禁止绘制汇多边形</source>
+            <translation>Project is read-only; drawing sink polygons is disabled</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="149" />
+            <source>绘制汇：左键逐点绘制多边形，右键完成，Esc 退出</source>
+            <translation>Draw sink: left-click vertices to draw polygon, right-click to finish, Esc to exit</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="226" />
+            <source>选择地层格架单元</source>
+            <translation>Select Stratigraphic Framework Unit</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="227" />
+            <source>源汇系统归属在具体地层格架单元下，请选择单元：</source>
+            <translation>A source-sink system belongs to a specific stratigraphic framework unit. Select a unit:</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="239" />
+            <source>当前工程还没有地层格架，请先在「地层对比 / 地层格架」中创建地层格架并划分单元。</source>
+            <translation>This project has no stratigraphic framework yet. Please create one and define units under Stratigraphy / Framework first.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="240" />
+            <source>需要先建立地层格架</source>
+            <translation>Stratigraphic Framework Required</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="250" />
+            <source>源汇系统</source>
+            <translation>Source-Sink System</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="286" />
+            <source>打开 / 编辑源汇系统</source>
+            <translation>Open / Edit Source-Sink System</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="287" />
+            <source>选择要打开编辑的源汇系统：</source>
+            <translation>Select a source-sink system to open for editing:</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="297" />
+            <source>打开源汇系统失败</source>
+            <translation>Failed to Open Source-Sink System</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="308" />
+            <source>请先打开或新建一个源汇系统</source>
+            <translation>Please open or create a source-sink system first</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="313" />
+            <source>导出源汇系统矢量</source>
+            <translation>Export Source-Sink System Vector</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="314" />
+            <source>GeoPackage (*.gpkg);;GeoJSON (*.geojson);;ESRI Shapefile (*.shp)</source>
+            <translation>GeoPackage (*.gpkg);;GeoJSON (*.geojson);;ESRI Shapefile (*.shp)</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="331" />
+            <source>导出源汇矢量失败</source>
+            <translation>Failed to Export Source-Sink Vector</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="335" />
+            <source>已导出源汇矢量：%1</source>
+            <translation>Exported source-sink vector: %1</translation>
         </message>
     </context>
 </TS>

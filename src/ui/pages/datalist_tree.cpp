@@ -95,7 +95,7 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildNavTreeSpec() const
   if (!cat)
     return tops;
 
-  tops.append(buildOverviewNavSpec());
+  tops << buildOverviewNavSpec() << buildSourceSinkNavSpec();
   tops += buildPaleomapNavSpec();
 
   const paleo::dataops::EntityOverrideStore *ovStore = &m_entityOv;

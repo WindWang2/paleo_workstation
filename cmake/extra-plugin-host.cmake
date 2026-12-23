@@ -154,7 +154,10 @@ paleo_add_feature_plugin(paleo_plugin_mapping
     src/app/plugins/mappingfeatureplugin.h
     src/app/plugins/mappingfeatureplugin.cpp
   LINK_PRIVATE
+    paleo_ui_mapping
+    paleo_ui_data
     paleo_workflow_mapping
+    paleo_qgis_map
     paleo_ui_host
     paleo_services_host
     paleo_ui_kit

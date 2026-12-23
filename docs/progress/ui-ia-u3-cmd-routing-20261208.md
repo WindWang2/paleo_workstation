@@ -178,6 +178,10 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `constraint.importBarrier` | 预测 / 单因素 | 单因素图 › 2. 约束线「导入间隔线」 | `不切换中央` | `镜像页面按钮` | `bindMirror` 镜像右栏任务页按钮；成果落到地图图层，不切中央 | — |
 | `constraint.importDirection` | 预测 / 单因素 | 单因素图 › 2. 约束线「导入方向线」 | `不切换中央` | `镜像页面按钮` | `bindMirror` 镜像右栏任务页按钮；成果落到地图图层，不切中央 | — |
 | `singlefactor.contours` | 预测 / 单因素 | 单因素图 › 4. 等值线「提取等值线」 | `不切换中央` | `镜像页面按钮` | `bindMirror` 镜像右栏任务页按钮；成果落到地图图层，不切中央 | — |
+| `compose.sourcesink.new` | 源汇 | 古地理编图 › 源汇「新建源汇系统」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptNewOrOpen`（需先选格架单元） | `src/app/plugins/mappingfeatureplugin.cpp` |
+| `compose.sourcesink.drawSource` | 源汇 | 古地理编图 › 源汇「绘制源」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::startDrawSource`（点 + `azimuthDeg` 属性） | `src/app/plugins/mappingfeatureplugin.cpp` |
+| `compose.sourcesink.drawSink` | 源汇 | 古地理编图 › 源汇「绘制汇」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::startDrawSink`（汇多边形） | `src/app/plugins/mappingfeatureplugin.cpp` |
+| `compose.sourcesink.open` | 源汇 | 古地理编图 › 源汇「打开 / 编辑」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptOpenExisting` | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.newMap` | 编图链 | 古地理编图 › 编图链「新建空白相图」 | `不切换中央` | `命令处理器` | `bindActionCommand`：发出 `commandRequested("newMap")`，交编图工作台命令控制器；不切中央 | — |
 | `compose.thicknessChain` | 编图链 | 古地理编图 › 编图链「生成等厚图」 | `不切换中央` | `镜像页面按钮` | `bindActionCommand`：发出 `commandRequested("newMap")`，交编图工作台命令控制器；不切中央 | — |
 | `compose.fuse` | 编图链 | 古地理编图 › 编图链「合成编图」 | `不切换中央` | `镜像页面按钮` | `bindActionCommand`：发出 `commandRequested("newMap")`，交编图工作台命令控制器；不切中央 | — |

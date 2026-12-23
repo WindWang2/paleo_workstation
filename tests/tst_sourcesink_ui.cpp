@@ -4,7 +4,10 @@
 #include "catalog/frameworkstore.h"
 #include "domain/sequenceframework.h"
 #include "io/dataimportservice.h"
+#include "qgis/qgiscanvascontroller.h"
 #include "qgis/sourcesinklayerops.h"
+#include "qgis/sourcesinkrotationedit.h"
+#include "catalog/sourcesinkstore.h"
 #include "services/commandspec.h"
 #include "services/previewdoc.h"
 #include "ui/pages/datalist.h"
@@ -14,6 +17,12 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTreeWidget>
+
+#include <qgsmapcanvas.h>
+#include <qgsmapmouseevent.h>
+#include <qgsmaptool.h>
+#include <qgsmaptopixel.h>
+#include <qgsrectangle.h>
 
 namespace
 {
@@ -28,6 +37,29 @@ QTreeWidgetItem *findItemByText( QTreeWidget *tree, const QString &text )
     ++it;
   }
   return nullptr;
+}
+
+} // namespace
+
+
+namespace
+{
+
+void sendCanvasMouse( QgsMapCanvas *canvas, QEvent::Type type, const QPoint &px, Qt::MouseButton button,
+                      Qt::MouseButtons buttons )
+{
+  QgsMapTool *tool = canvas->mapTool();
+  if ( !tool )
+    return;
+  QgsMapMouseEvent e( canvas, type, px, button, buttons, Qt::NoModifier );
+  switch ( type )
+  {
+    case QEvent::MouseButtonPress: tool->canvasPressEvent( &e ); break;
+    case QEvent::MouseMove: tool->canvasMoveEvent( &e ); break;
+    case QEvent::MouseButtonRelease: tool->canvasReleaseEvent( &e ); break;
+    case QEvent::MouseButtonDblClick: tool->canvasDoubleClickEvent( &e ); break;
+    default: break;
+  }
 }
 
 } // namespace
@@ -189,6 +221,125 @@ class TstSourceSinkUi : public QObject
       emit tree->itemActivated( outLeaf, 0 );
       QCOMPARE( outSpy.count(), 1 );
       QCOMPARE( outSpy.first().first().toString(), assetId );
+    }
+
+    void editModeRotationHandleWritesAzimuthThroughControllerAndPersists()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString projDir = tmp.path();
+      DataImportService importSvc;
+      importSvc.setProjectDir( projDir );
+      DataCatalog *cat = importSvc.catalog();
+      QVERIFY( cat != nullptr );
+
+      SequenceFramework::Framework fw;
+      fw.name = QStringLiteral( "主格架" );
+      SequenceFramework::FrameworkUnit sq;
+      sq.id = QStringLiteral( "sfu-1" );
+      sq.name = QStringLiteral( "SQ1" );
+      sq.level = SequenceFramework::UnitLevel::Sequence;
+      sq.topBoundary = QStringLiteral( "T1" );
+      sq.baseBoundary = QStringLiteral( "T3" );
+      fw.units = { sq };
+      SequenceFramework::FrameworkStore fwStore( cat, projDir );
+      QString err;
+      QVERIFY2( fwStore.save( fw, &err ), qPrintable( err ) );
+
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *canvas = canvasCtl.canvas();
+      QVERIFY( canvas != nullptr );
+      canvas->resize( 800, 600 );
+
+      SourceSink::SourceSinkWorkflow wf;
+      SourceSink::SourceSinkDrawController ctl( &wf );
+      ctl.bindProject( cat, projDir, &canvasCtl );
+      QVERIFY( !ctl.isEditMode() );
+
+      QVERIFY2( ctl.createOrOpenForUnit( QStringLiteral( "sfu-1" ) ).hasValue(), "create" );
+      QVERIFY2( ctl.isEditMode(), "opening/creating a source-sink system must enter edit mode" );
+      const auto addRes = wf.addSource( QPointF( 500.0, 500.0 ), 0.0, QStringLiteral( "源 1" ) );
+      QVERIFY( addRes.hasValue() );
+      const QString sid = addRes.value();
+      canvas->setExtent( QgsRectangle( 0, 0, 1000, 1000 ) );
+      canvas->refresh();
+      QCoreApplication::processEvents();
+      QVERIFY( !ctl.isRotationHandleVisible() );
+
+      const QString shot = qEnvironmentVariable( "PALEO_SS_ROTATION_SHOT" );
+      if ( !shot.isEmpty() )
+      {
+        canvas->show();
+        QCoreApplication::processEvents();
+        canvas->setExtent( QgsRectangle( 0, 0, 1000, 1000 ) );
+        canvas->refresh();
+        QTest::qWait( 500 );
+      }
+      const QPoint srcPx = canvas->getCoordinateTransform()->transform( 500.0, 500.0 ).toQPointF().toPoint();
+      sendCanvasMouse( canvas, QEvent::MouseButtonPress, srcPx, Qt::LeftButton, Qt::LeftButton );
+      sendCanvasMouse( canvas, QEvent::MouseButtonRelease, srcPx, Qt::LeftButton, Qt::NoButton );
+      QCOMPARE( ctl.selectedEditSourceId(), sid );
+      QVERIFY2( ctl.isRotationHandleVisible(), "selecting an existing source in edit mode shows the rotation handle" );
+      if ( !shot.isEmpty() )
+      {
+        QTest::qWait( 500 );
+        QVERIFY( canvas->grab().save( shot ) );
+      }
+
+      // 拖曳手柄到源点正下方 → 180°（正南）
+      const QPoint h = ctl.selectedEditSourceId().isEmpty() ? srcPx : QPoint( srcPx.x(), srcPx.y() - 30 );
+      Q_UNUSED( h );
+      // 手柄实际像素位置由半径决定：从源点向上搜索不到，直接用「源点正上方 radius」按下。
+      // 通过在源点上方不同距离尝试按下，命中手柄即可开始拖曳。
+      bool dragged = false;
+      for ( int dy = 12; dy <= 60 && !dragged; ++dy )
+      {
+        const QPoint cand( srcPx.x(), srcPx.y() - dy );
+        sendCanvasMouse( canvas, QEvent::MouseButtonPress, cand, Qt::LeftButton, Qt::LeftButton );
+        sendCanvasMouse( canvas, QEvent::MouseMove, QPoint( srcPx.x(), srcPx.y() + 80 ), Qt::NoButton, Qt::LeftButton );
+        sendCanvasMouse( canvas, QEvent::MouseButtonRelease, QPoint( srcPx.x(), srcPx.y() + 80 ), Qt::LeftButton, Qt::NoButton );
+        dragged = std::abs( wf.document().sources[0].azimuthDeg - 180.0 ) < 1e-6;
+        if ( !dragged )
+        {
+          // 未命中手柄时按下可能改变选择；重新选中源点
+          sendCanvasMouse( canvas, QEvent::MouseButtonPress, srcPx, Qt::LeftButton, Qt::LeftButton );
+          sendCanvasMouse( canvas, QEvent::MouseButtonRelease, srcPx, Qt::LeftButton, Qt::NoButton );
+        }
+      }
+      QVERIFY2( dragged, "dragging the rotation handle downward must write azimuthDeg = 180" );
+      QVERIFY( ctl.isRotationHandleVisible() );
+
+      // 度数设置路径写同一属性：控制器 editSourceAzimuth（「编辑源方位」对话框 / 双击度数标签共用）
+      QVERIFY( ctl.editSourceAzimuth( sid, 370.0 ).hasValue() );
+      QCOMPARE( wf.document().sources[0].azimuthDeg, 10.0 );
+
+      // 保存版本 + 导出保留 azimuthDeg
+      const auto commit = ctl.commitVersion();
+      QVERIFY2( commit.hasValue(), qPrintable( commit.message() ) );
+      const QString out = tmp.filePath( QStringLiteral( "rot_export.geojson" ) );
+      QVERIFY( ctl.exportVector( out, QStringLiteral( "geojson" ) ).hasValue() );
+      QFile f( out );
+      QVERIFY( f.open( QIODevice::ReadOnly ) );
+      const QByteArray bytes = f.readAll();
+      QVERIFY2( bytes.contains( "\"azimuthDeg\": 10" ) || bytes.contains( "\"azimuthDeg\":10" ), bytes.constData() );
+
+      // 工作副本重新读取仍为 10°
+      const auto rr = SourceSink::SourceSinkStore::readGpkg( wf.activeWorkingCopyPath() );
+      QVERIFY( rr.hasValue() );
+      QCOMPARE( rr.value().sources.size(), 1 );
+      QCOMPARE( rr.value().sources[0].azimuthDeg, 10.0 );
+
+      // 绘制源期间暂停编辑手柄，结束绘制后恢复编辑模式
+      QVERIFY( ctl.startDrawSource().hasValue() );
+      QVERIFY( !ctl.isEditMode() );
+      QVERIFY( !ctl.isRotationHandleVisible() );
+      ctl.stopDrawing();
+      QVERIFY2( ctl.isEditMode(), "edit mode must resume after drawing ends" );
+
+      // 只读：退出编辑模式，不显示手柄
+      ctl.setReadOnly( true );
+      QVERIFY( !ctl.isEditMode() );
+      QVERIFY( !ctl.isRotationHandleVisible() );
     }
 };
 

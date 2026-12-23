@@ -1047,6 +1047,8 @@
         "src/qgis/semanticlegend.cpp",
         "src/qgis/sourcesinklayerops.cpp",
         "src/qgis/sourcesinklayerops.h",
+        "src/qgis/sourcesinkrotationedit.cpp",
+        "src/qgis/sourcesinkrotationedit.h",
         "src/qgis/standardelements_text.cpp",
         "src/qgis/standardelements_text.h",
         "src/qgis/topologicalindex.cpp",

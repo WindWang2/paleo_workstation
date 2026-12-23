@@ -7,6 +7,8 @@
 #include <QObject>
 #include <QPointF>
 #include <QPolygonF>
+#include <QVector>
+#include <QPair>
 #include <QString>
 
 class QgisCanvasController;
@@ -69,11 +71,28 @@ class PALEO_DATA_GIS_EXPORT SourceSinkCanvasToolHost : public QObject
     void stopCapture();
     bool isCapturing() const;
 
+    // 编辑模式旋转手柄：进入后画布装上源汇编辑工具；点击已有源点显示手柄，
+    // 拖曳手柄或双击度数标签修改该源点的 azimuthDeg（由控制器写回工作流）。
+    paleo::VoidResult startEditSession( QgisCanvasController *canvasCtl );
+    void stopEditSession();
+    bool isEditSessionActive() const;
+    // 以本地工程网格坐标给出当前文档的源点；内部转换到画布坐标系。
+    void setEditSources( const QVector<QPair<QString, QPointF>> &idsAndLocalPoints,
+                         const QVector<double> &azimuths );
+    QString selectedEditSourceId() const;
+    void selectEditSource( const QString &sourceId );
+    bool rotationHandleVisible() const;
+    QPointF rotationHandlePixelPosition() const;
+
   signals:
     void sourceCaptured( const QPointF &localPoint, double azimuthDeg );
     void sinkCaptured( const QPolygonF &localPolygon );
     void captureAborted();
     void captureError( const QString &message );
+    void editAzimuthChanged( const QString &sourceId, double azimuthDeg );
+    void editNumericAzimuthRequested( const QString &sourceId );
+    void editSelectionChanged( const QString &sourceId );
+    void editSessionEnded();
 
   private:
     struct Impl;

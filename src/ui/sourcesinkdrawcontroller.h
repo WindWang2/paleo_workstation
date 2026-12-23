@@ -47,6 +47,17 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
     void stopDrawing();
     bool isDrawing() const;
 
+    // 编辑模式：打开/新建源汇系统后进入，画布上点击已有源点出现旋转手柄；
+    // 拖曳手柄改方位，「绘制源/绘制汇」期间暂停，绘制结束（右键/Esc）后恢复。只读工程不进入。
+    paleo::VoidResult enterEditMode();
+    void leaveEditMode();
+    bool isEditMode() const;
+    bool isRotationHandleVisible() const;
+    QString selectedEditSourceId() const;
+    void selectEditSource( const QString &sourceId );
+    // 度数输入（手柄旁度数标签双击、或程序化调用）：与「编辑源方位」对话框写同一 azimuthDeg。
+    bool promptEditSourceAzimuthFor( const QString &sourceId, QWidget *parent = nullptr );
+
     // 无论通过属性面板还是画布拖曳/旋转手柄改方向，最终都写同一 azimuthDeg 点属性。
     paleo::VoidResult editSourceAzimuth( const QString &sourceId, double azimuthDeg );
     paleo::Result<CommitResult> commitVersion();
@@ -66,15 +77,19 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
     void documentChanged();
     void versionCommitted( const QString &assetId, const QString &versionId );
     void drawingStateChanged( bool active );
+    void editModeChanged( bool active );
 
   private:
     bool ensureFrameworkAndDocument( QWidget *parent );
     QString chooseFrameworkUnitInteractive( QWidget *parent );
+    void syncEditSources();
+    void resumeEditModeAfterDrawing();
 
     SourceSinkWorkflow *m_wf = nullptr;
     SourceSinkCanvasToolHost *m_toolHost = nullptr;
     QPointer<QgisCanvasController> m_canvasCtl;
     std::function<QString()> m_unitProvider;
+    bool m_editModeWanted = false;
 };
 
 } // namespace SourceSink

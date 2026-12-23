@@ -22,6 +22,7 @@ SourceSinkDrawController::SourceSinkDrawController( SourceSinkWorkflow *workflow
   {
     connect( m_wf, &SourceSinkWorkflow::statusMessage, this, &SourceSinkDrawController::statusMessage );
     connect( m_wf, &SourceSinkWorkflow::documentChanged, this, &SourceSinkDrawController::documentChanged );
+    connect( m_wf, &SourceSinkWorkflow::documentChanged, this, [this]() { syncEditSources(); } );
     connect( m_wf, &SourceSinkWorkflow::versionCommitted, this, &SourceSinkDrawController::versionCommitted );
   }
 
@@ -43,7 +44,39 @@ SourceSinkDrawController::SourceSinkDrawController( SourceSinkWorkflow *workflow
            } );
   connect( m_toolHost, &SourceSinkCanvasToolHost::captureAborted, this, [this]() {
     emit drawingStateChanged( false );
-    emit statusMessage( tr( "已取消源汇绘制" ) );
+    emit statusMessage( tr( "已结束源汇绘制" ) );
+    resumeEditModeAfterDrawing();
+  } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::editAzimuthChanged, this,
+           [this]( const QString &sourceId, double azimuthDeg ) {
+             const auto res = editSourceAzimuth( sourceId, azimuthDeg );
+             if ( !res && !res.message().isEmpty() )
+               emit statusMessage( res.message() );
+           } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::editNumericAzimuthRequested, this,
+           [this]( const QString &sourceId ) {
+             promptEditSourceAzimuthFor( sourceId, nullptr );
+           } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::editSelectionChanged, this,
+           [this]( const QString &sourceId ) {
+             if ( !m_wf || sourceId.isEmpty() )
+               return;
+             for ( const SourceFeature &s : m_wf->document().sources )
+             {
+               if ( s.id == sourceId )
+               {
+                 emit statusMessage( tr( "已选中源点 %1（方位角 %2°）：拖曳黄色旋转手柄调整方向，双击手柄或度数标签输入度数，←/→ 微调 1°" )
+                                         .arg( s.name ).arg( s.azimuthDeg, 0, 'f', 1 ) );
+                 break;
+               }
+             }
+           } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::editSessionEnded, this, [this]() {
+    if ( m_editModeWanted && !isDrawing() )
+    {
+      m_editModeWanted = false;
+      emit editModeChanged( false );
+    }
   } );
   connect( m_toolHost, &SourceSinkCanvasToolHost::captureError, this, [this]( const QString &msg ) {
     emit statusMessage( msg );
@@ -59,6 +92,7 @@ void SourceSinkDrawController::bindProject( DataCatalog *catalog, const QString 
                                             QgisCanvasController *canvasCtl )
 {
   stopDrawing();
+  leaveEditMode();
   m_canvasCtl = canvasCtl;
   if ( m_wf )
   {
@@ -72,7 +106,19 @@ void SourceSinkDrawController::setReadOnly( bool readOnly )
   if ( m_wf )
     m_wf->setReadOnly( readOnly );
   if ( readOnly )
+  {
     stopDrawing();
+    // 只读期间暂停画布编辑工具，但保留编辑意图，恢复可写后回到编辑模式。
+    const bool was = m_toolHost && m_toolHost->isEditSessionActive();
+    if ( m_toolHost )
+      m_toolHost->stopEditSession();
+    if ( was )
+      emit editModeChanged( false );
+  }
+  else if ( m_wf && m_wf->hasActiveDocument() )
+  {
+    resumeEditModeAfterDrawing();
+  }
 }
 
 bool SourceSinkDrawController::isReadOnly() const
@@ -90,7 +136,10 @@ paleo::VoidResult SourceSinkDrawController::createOrOpenForUnit( const QString &
   if ( !m_wf )
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
                                      QStringLiteral( "源汇工作流未初始化" ) );
-  return m_wf->createOrOpenForUnit( unitId );
+  const paleo::VoidResult res = m_wf->createOrOpenForUnit( unitId );
+  if ( res )
+    (void)enterEditMode();
+  return res;
 }
 
 paleo::VoidResult SourceSinkDrawController::openAsset( const QString &assetId )
@@ -98,7 +147,10 @@ paleo::VoidResult SourceSinkDrawController::openAsset( const QString &assetId )
   if ( !m_wf )
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
                                      QStringLiteral( "源汇工作流未初始化" ) );
-  return m_wf->openAsset( assetId );
+  const paleo::VoidResult res = m_wf->openAsset( assetId );
+  if ( res )
+    (void)enterEditMode();
+  return res;
 }
 
 paleo::VoidResult SourceSinkDrawController::startDrawSource()
@@ -159,6 +211,7 @@ void SourceSinkDrawController::stopDrawing()
   {
     m_toolHost->stopCapture();
     emit drawingStateChanged( false );
+    resumeEditModeAfterDrawing();
   }
 }
 
@@ -173,6 +226,132 @@ paleo::VoidResult SourceSinkDrawController::editSourceAzimuth( const QString &so
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
                                      QStringLiteral( "源汇工作流未初始化" ) );
   return m_wf->updateSourceAzimuth( sourceId, azimuthDeg );
+}
+
+
+paleo::VoidResult SourceSinkDrawController::enterEditMode()
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，源汇系统以只读方式打开，不显示旋转手柄" );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.read_only" ), msg );
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_document" ),
+                                     tr( "请先打开或新建一个源汇系统" ) );
+  m_editModeWanted = true;
+  if ( isDrawing() || !m_canvasCtl )
+    return paleo::VoidResult::ok( {} ); // 绘制中稍后恢复；无画布（测试/无界面）时仅记录编辑意图
+  const bool wasActive = m_toolHost->isEditSessionActive();
+  const paleo::VoidResult res = m_toolHost->startEditSession( m_canvasCtl.data() );
+  if ( !res )
+  {
+    m_editModeWanted = false;
+    return res;
+  }
+  syncEditSources();
+  if ( !wasActive )
+  {
+    emit editModeChanged( true );
+    emit statusMessage( tr( "源汇编辑模式：点击源点显示旋转手柄，拖曳手柄调整方向，双击手柄或度数标签输入度数" ) );
+  }
+  return paleo::VoidResult::ok( {} );
+}
+
+void SourceSinkDrawController::leaveEditMode()
+{
+  const bool was = m_editModeWanted;
+  m_editModeWanted = false;
+  if ( m_toolHost && m_toolHost->isEditSessionActive() )
+    m_toolHost->stopEditSession();
+  if ( was )
+    emit editModeChanged( false );
+}
+
+bool SourceSinkDrawController::isEditMode() const
+{
+  return m_editModeWanted && m_toolHost && m_toolHost->isEditSessionActive();
+}
+
+bool SourceSinkDrawController::isRotationHandleVisible() const
+{
+  return m_toolHost && m_toolHost->rotationHandleVisible();
+}
+
+QString SourceSinkDrawController::selectedEditSourceId() const
+{
+  return m_toolHost ? m_toolHost->selectedEditSourceId() : QString();
+}
+
+void SourceSinkDrawController::selectEditSource( const QString &sourceId )
+{
+  if ( m_toolHost )
+    m_toolHost->selectEditSource( sourceId );
+}
+
+void SourceSinkDrawController::syncEditSources()
+{
+  if ( !m_toolHost || !m_wf )
+    return;
+  QVector<QPair<QString, QPointF>> pts;
+  QVector<double> azs;
+  if ( m_wf->hasActiveDocument() )
+  {
+    for ( const SourceFeature &s : m_wf->document().sources )
+    {
+      pts.append( qMakePair( s.id, s.point ) );
+      azs.append( s.azimuthDeg );
+    }
+  }
+  m_toolHost->setEditSources( pts, azs );
+}
+
+void SourceSinkDrawController::resumeEditModeAfterDrawing()
+{
+  if ( !m_editModeWanted || isDrawing() || isReadOnly() || !m_wf || !m_wf->hasActiveDocument() )
+    return;
+  if ( !m_canvasCtl )
+    return;
+  if ( m_toolHost->startEditSession( m_canvasCtl.data() ) )
+  {
+    syncEditSources();
+    emit editModeChanged( true );
+  }
+}
+
+bool SourceSinkDrawController::promptEditSourceAzimuthFor( const QString &sourceId, QWidget *parent )
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止修改源方位角" );
+    QMessageBox::warning( parent, tr( "编辑源方位角" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  if ( !m_wf || !m_wf->hasActiveDocument() )
+    return false;
+  for ( const SourceFeature &s : m_wf->document().sources )
+  {
+    if ( s.id != sourceId )
+      continue;
+    bool okAz = false;
+    const double newAz = QInputDialog::getDouble(
+        parent, tr( "编辑源方位角" ),
+        tr( "源点「%1」方位角属性 azimuthDeg（0°–360°，正北 0° 顺时针）：" ).arg( s.name ),
+        s.azimuthDeg, -360.0, 720.0, 1, &okAz );
+    if ( !okAz )
+      return false;
+    const paleo::VoidResult res = editSourceAzimuth( s.id, newAz );
+    if ( !res )
+    {
+      QMessageBox::warning( parent, tr( "编辑源方位角失败" ), res.message() );
+      emit statusMessage( res.message() );
+      return false;
+    }
+    return true;
+  }
+  emit statusMessage( tr( "未找到源点：%1" ).arg( sourceId ) );
+  return false;
 }
 
 paleo::Result<CommitResult> SourceSinkDrawController::commitVersion()
@@ -247,7 +426,7 @@ bool SourceSinkDrawController::ensureFrameworkAndDocument( QWidget *parent )
   const QString unitId = chooseFrameworkUnitInteractive( parent );
   if ( unitId.isEmpty() )
     return false;
-  const paleo::VoidResult res = m_wf->createOrOpenForUnit( unitId );
+  const paleo::VoidResult res = createOrOpenForUnit( unitId );
   if ( !res )
   {
     QMessageBox::warning( parent, tr( "源汇系统" ), res.message() );
@@ -294,7 +473,7 @@ bool SourceSinkDrawController::promptOpenExisting( QWidget *parent )
   const int idx = labels.indexOf( picked );
   if ( idx < 0 || idx >= assetIds.size() )
     return false;
-  const paleo::VoidResult res = m_wf->openAsset( assetIds[idx] );
+  const paleo::VoidResult res = openAsset( assetIds[idx] );
   if ( !res )
   {
     QMessageBox::warning( parent, tr( "打开源汇系统失败" ), res.message() );

@@ -2,10 +2,14 @@
 #include "sourcesinklayerops.h"
 #include "constraintcrs.h"
 #include "qgiscanvascontroller.h"
+#include "sourcesinkrotationedit.h"
+#include "constraintcrs.h"
 #include "../domain/sourcesink/sourcesinksystem.h"
 
 #include <qgis.h>
 #include <qgscoordinatereferencesystem.h>
+#include <qgscoordinatetransform.h>
+#include <qgsexception.h>
 #include <qgsfillsymbol.h>
 #include <qgsfillsymbollayer.h>
 #include <qgsmapcanvas.h>
@@ -490,6 +494,8 @@ struct SourceSinkCanvasToolHost::Impl
 {
   QPointer<QgisCanvasController> canvasCtl;
   QPointer<QgsMapTool> tool;
+  SourceSinkRotationEditSession *edit = nullptr;
+  QPointer<QgisCanvasController> editCanvasCtl;
 };
 
 SourceSinkCanvasToolHost::SourceSinkCanvasToolHost( QObject *parent )
@@ -500,6 +506,7 @@ SourceSinkCanvasToolHost::SourceSinkCanvasToolHost( QObject *parent )
 SourceSinkCanvasToolHost::~SourceSinkCanvasToolHost()
 {
   stopCapture();
+  stopEditSession();
   delete m_impl;
   m_impl = nullptr;
 }
@@ -509,6 +516,7 @@ paleo::VoidResult SourceSinkCanvasToolHost::startSourceCapture( QgisCanvasContro
   if ( !canvasCtl || !canvasCtl->canvas() )
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_canvas" ),
                                      QStringLiteral( "地图画布未就绪" ) );
+  stopEditSession();
   stopCapture();
   m_impl->canvasCtl = canvasCtl;
   auto *tool = new SourcePointAzimuthTool(
@@ -536,6 +544,7 @@ paleo::VoidResult SourceSinkCanvasToolHost::startSinkCapture( QgisCanvasControll
   if ( !canvasCtl || !canvasCtl->canvas() )
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_canvas" ),
                                      QStringLiteral( "地图画布未就绪" ) );
+  stopEditSession();
   stopCapture();
   m_impl->canvasCtl = canvasCtl;
   auto *tool = new SinkPolygonTool(
@@ -574,6 +583,104 @@ void SourceSinkCanvasToolHost::stopCapture()
 bool SourceSinkCanvasToolHost::isCapturing() const
 {
   return m_impl && m_impl->canvasCtl && m_impl->tool && m_impl->canvasCtl->activeTool() == m_impl->tool;
+}
+
+
+paleo::VoidResult SourceSinkCanvasToolHost::startEditSession( QgisCanvasController *canvasCtl )
+{
+  if ( !canvasCtl || !canvasCtl->canvas() )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_canvas" ),
+                                     QStringLiteral( "地图画布未就绪" ) );
+  stopCapture();
+  if ( !m_impl->edit )
+  {
+    m_impl->edit = new SourceSinkRotationEditSession( this );
+    connect( m_impl->edit, &SourceSinkRotationEditSession::azimuthEdited,
+             this, &SourceSinkCanvasToolHost::editAzimuthChanged );
+    connect( m_impl->edit, &SourceSinkRotationEditSession::numericAzimuthRequested,
+             this, &SourceSinkCanvasToolHost::editNumericAzimuthRequested );
+    connect( m_impl->edit, &SourceSinkRotationEditSession::selectionChanged,
+             this, &SourceSinkCanvasToolHost::editSelectionChanged );
+    connect( m_impl->edit, &SourceSinkRotationEditSession::sessionEnded, this, [this]() {
+      // 工具被其它地图工具替换：会话自然结束（不在此删除工具，稍后惰性清理）。
+      emit editSessionEnded();
+    } );
+  }
+  m_impl->editCanvasCtl = canvasCtl;
+  if ( !m_impl->edit->start( canvasCtl->canvas() ) )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.edit_tool_failed" ),
+                                     QStringLiteral( "无法进入源汇编辑模式" ) );
+  return paleo::VoidResult::ok( {} );
+}
+
+void SourceSinkCanvasToolHost::stopEditSession()
+{
+  if ( m_impl && m_impl->edit )
+  {
+    m_impl->edit->stop();
+  }
+}
+
+bool SourceSinkCanvasToolHost::isEditSessionActive() const
+{
+  return m_impl && m_impl->edit && m_impl->edit->isActive();
+}
+
+void SourceSinkCanvasToolHost::setEditSources( const QVector<QPair<QString, QPointF>> &idsAndLocalPoints,
+                                              const QVector<double> &azimuths )
+{
+  if ( !m_impl || !m_impl->edit )
+    return;
+  QVector<RotationEditSource> out;
+  QgsMapCanvas *canvas = m_impl->editCanvasCtl ? m_impl->editCanvasCtl->canvasIfCreated() : nullptr;
+  const QgsCoordinateReferenceSystem canvasCrs = canvas ? canvas->mapSettings().destinationCrs()
+                                                        : QgsCoordinateReferenceSystem();
+  const QgsCoordinateReferenceSystem storeCrs = paleo::constraintcrs::storeCrs();
+  const bool needXform = canvas && canvasCrs.isValid() && storeCrs.isValid() &&
+                         !( canvasCrs == storeCrs || canvasCrs.toWkt() == storeCrs.toWkt() );
+  for ( int i = 0; i < idsAndLocalPoints.size(); ++i )
+  {
+    RotationEditSource s;
+    s.id = idsAndLocalPoints[i].first;
+    s.canvasPoint = idsAndLocalPoints[i].second;
+    if ( needXform )
+    {
+      try
+      {
+        QgsCoordinateTransform xf( storeCrs, canvasCrs, QgsProject::instance() );
+        const QgsPointXY p = xf.transform( QgsPointXY( s.canvasPoint.x(), s.canvasPoint.y() ) );
+        s.canvasPoint = QPointF( p.x(), p.y() );
+      }
+      catch ( const QgsCsException & )
+      {
+        continue;
+      }
+    }
+    s.azimuthDeg = i < azimuths.size() ? normalizeAzimuthDeg( azimuths[i] ) : 0.0;
+    out.append( s );
+  }
+  m_impl->edit->setSources( out );
+}
+
+QString SourceSinkCanvasToolHost::selectedEditSourceId() const
+{
+  return ( m_impl && m_impl->edit ) ? m_impl->edit->selectedSourceId() : QString();
+}
+
+void SourceSinkCanvasToolHost::selectEditSource( const QString &sourceId )
+{
+  if ( m_impl && m_impl->edit )
+    m_impl->edit->selectSource( sourceId );
+}
+
+bool SourceSinkCanvasToolHost::rotationHandleVisible() const
+{
+  return m_impl && m_impl->edit && m_impl->edit->handleVisible();
+}
+
+QPointF SourceSinkCanvasToolHost::rotationHandlePixelPosition() const
+{
+  return ( m_impl && m_impl->edit ) ? m_impl->edit->handlePixelPosition() : QPointF();
 }
 
 } // namespace SourceSink

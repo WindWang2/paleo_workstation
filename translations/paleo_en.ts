@@ -74435,5 +74435,30 @@ net_gross=0.62</translation>
         <source>发布源汇成果失败</source>
         <translation>Failed to Publish Source-Sink Output</translation>
     </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="47"/>
+        <source>已结束源汇绘制</source>
+        <translation>Source-sink drawing finished</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="68"/>
+        <source>已选中源点 %1（方位角 %2°）：拖曳黄色旋转手柄调整方向，双击手柄或度数标签输入度数，←/→ 微调 1°</source>
+        <translation>Selected source %1 (azimuth %2°): drag the yellow rotation handle to change direction, double-click the handle or degree label to type degrees, ←/→ nudges by 1°</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="231"/>
+        <source>工程处于只读状态，源汇系统以只读方式打开，不显示旋转手柄</source>
+        <translation>Project is read-only; the source-sink system opens read-only and the rotation handle is hidden</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="251"/>
+        <source>源汇编辑模式：点击源点显示旋转手柄，拖曳手柄调整方向，双击手柄或度数标签输入度数</source>
+        <translation>Source-sink edit mode: click a source to show its rotation handle, drag the handle to change direction, double-click the handle or degree label to type degrees</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="348"/>
+        <source>未找到源点：%1</source>
+        <translation>Source point not found: %1</translation>
+    </message>
 </context>
 </TS>

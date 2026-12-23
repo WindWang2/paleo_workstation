@@ -257,6 +257,42 @@ void wireMapOverlayLinkage(
     ev.cursorVisible = false;
     safeHub->publish(ev);
   });
+  QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::activeMarkerChanged,
+                   overlay, [safeHub, safeCtl](const QString &sectionId, const QString &markerId) {
+                     if (!safeHub || !safeCtl || markerId.isEmpty()) return;
+                     const auto ch = safeHub->viewChannel(QStringLiteral("surface.compose"));
+                     // fall back to map overlay channel if compose not set
+                     const auto channel = (ch == paleo::workspace::LinkageChannel::None)
+                                             ? safeHub->viewChannel(QStringLiteral("seismic.map_overlay"))
+                                             : ch;
+                     if (channel == paleo::workspace::LinkageChannel::None) return;
+                     const auto *sec = safeCtl->sectionById(sectionId);
+                     const auto *mk = sec ? sec->findMarker(markerId) : nullptr;
+                     paleo::workspace::ViewLinkageEvent ev;
+                     ev.kind = paleo::workspace::LinkageEventKind::SelectionSync;
+                     ev.channel = channel;
+                     ev.originViewId = QStringLiteral("seismic.section_marker");
+                     ev.sectionId = sectionId;
+                     ev.markerId = markerId;
+                     if (mk) {
+                       ev.traceFraction = mk->traceFrac;
+                       if (std::isfinite(mk->twtMs)) {
+                         ev.twtMs = mk->twtMs;
+                         ev.hasTwtMs = true;
+                       }
+                       if (std::isfinite(mk->mapX) && std::isfinite(mk->mapY)) {
+                         ev.worldX = mk->mapX;
+                         ev.worldY = mk->mapY;
+                       }
+                       ev.unitId = mk->strat.unitId;
+                       ev.unitDisplayName = mk->stratumName;
+                     }
+                     ev.selectionDomain = QStringLiteral("seismic.section_marker");
+                     ev.selectedIds = QStringList{
+                         sectionId + QLatin1Char('#') + QStringLiteral("marker:") + markerId};
+                     safeHub->publish(ev);
+                   });
+
   QObject::connect(overlay, &QObject::destroyed, overlay, [safeHub, mapEndpointId] {
     if (safeHub) safeHub->unregisterView(mapEndpointId);
   });

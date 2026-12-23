@@ -99,11 +99,15 @@ paleo::VoidResult SourceSinkWorkflow::persistWorkingCopy()
   if ( !m_hasDocument || m_workingCopyPath.isEmpty() )
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_working_copy" ),
                                      QStringLiteral( "没有已打开的源汇系统工作副本" ) );
+  // Windows 下 writeGpkg 原子替换目标文件前必须先卸下占用该 GPKG 的已同步图层，否则文件句柄未释放导致删除/改名失败。
+  if ( m_autoSyncLayers )
+    (void)removeFromProject( m_doc.binding.unitId, m_canvasCtl );
   const paleo::VoidResult w = SourceSinkStore::writeGpkg( m_workingCopyPath, m_doc );
+  // 写后按既有 autoSyncLayers 语义重载图层（写失败则把磁盘原工作副本挂回，避免画布残留空窗）。
+  if ( m_autoSyncLayers && ( w || QFileInfo::exists( m_workingCopyPath ) ) )
+    (void)syncWorkingCopyToLayers();
   if ( !w )
     return w;
-  if ( m_autoSyncLayers )
-    (void)syncWorkingCopyToLayers();
   return paleo::VoidResult::ok( {} );
 }
 

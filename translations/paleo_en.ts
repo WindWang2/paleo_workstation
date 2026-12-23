@@ -65677,6 +65677,41 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
         <source>导出源汇系统为 GPKG/SHP/GeoJSON 并保留点几何与 azimuthDeg</source>
         <translation>Export source-sink system to GPKG/SHP/GeoJSON preserving Point geometry and azimuthDeg</translation>
     </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="216"/>
+        <source>新建源汇系统</source>
+        <translation>New Source-Sink System</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="218"/>
+        <source>绘制源</source>
+        <translation>Draw Source</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="221"/>
+        <source>绘制汇</source>
+        <translation>Draw Sink</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="223"/>
+        <source>打开 / 编辑</source>
+        <translation>Open / Edit</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="225"/>
+        <source>编辑源方位</source>
+        <translation>Edit Source Azimuth</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="231"/>
+        <source>发布成果</source>
+        <translation>Publish Output</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="234"/>
+        <source>导出矢量</source>
+        <translation>Export Vector</translation>
+    </message>
 </context>
     <context>
         <name>WellTrackSource</name>

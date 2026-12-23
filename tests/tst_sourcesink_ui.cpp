@@ -259,7 +259,7 @@ class TstSourceSinkUi : public QObject
       QVERIFY2( ctl.createOrOpenForUnit( QStringLiteral( "sfu-1" ) ).hasValue(), "create" );
       QVERIFY2( ctl.isEditMode(), "opening/creating a source-sink system must enter edit mode" );
       const auto addRes = wf.addSource( QPointF( 500.0, 500.0 ), 0.0, QStringLiteral( "源 1" ) );
-      QVERIFY( addRes.hasValue() );
+      QVERIFY2( addRes.hasValue(), qPrintable( addRes.message() ) );
       const QString sid = addRes.value();
       canvas->setExtent( QgsRectangle( 0, 0, 1000, 1000 ) );
       canvas->refresh();

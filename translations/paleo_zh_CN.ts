@@ -65714,6 +65714,41 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>导出源汇系统为 GPKG/SHP/GeoJSON 并保留点几何与 azimuthDeg</source>
         <translation>导出源汇系统为 GPKG/SHP/GeoJSON 并保留点几何与 azimuthDeg</translation>
     </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="216"/>
+        <source>新建源汇系统</source>
+        <translation>新建源汇系统</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="218"/>
+        <source>绘制源</source>
+        <translation>绘制源</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="221"/>
+        <source>绘制汇</source>
+        <translation>绘制汇</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="223"/>
+        <source>打开 / 编辑</source>
+        <translation>打开 / 编辑</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="225"/>
+        <source>编辑源方位</source>
+        <translation>编辑源方位</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="231"/>
+        <source>发布成果</source>
+        <translation>发布成果</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="234"/>
+        <source>导出矢量</source>
+        <translation>导出矢量</translation>
+    </message>
 </context>
 
   <context>

@@ -223,6 +223,7 @@ set(_paleo_vdb_plugin_private
   paleo_data_gis
   paleo_ui_kit
   paleo_ui_host
+  paleo_ui_data
   paleo_services_host
   paleo_services_projectdata
   paleo_services_well

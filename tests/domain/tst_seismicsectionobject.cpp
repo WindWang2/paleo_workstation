@@ -329,6 +329,32 @@ private slots:
     QVERIFY(znCsv.startsWith("\xEF\xBB\xBF"));
     QVERIFY(znCsv.contains("Channel"));
   }
+
+  void depthSourceAndCreatedUtcRoundTrip() {
+    SectionPointMarker m;
+    m.id = QStringLiteral("m1");
+    m.name = QStringLiteral("n");
+    m.traceFrac = 0.3;
+    m.depthM = 1200.0;
+    m.depthSource = DepthSource::Manual;
+    m.createdUtc = QStringLiteral("2026-12-23T01:00:00Z");
+    const QJsonObject obj = m.toJsonObject();
+    QCOMPARE(obj.value(QStringLiteral("depthSource")).toString(), QStringLiteral("manual"));
+    QCOMPARE(obj.value(QStringLiteral("createdUtc")).toString(), m.createdUtc);
+    const SectionPointMarker back = SectionPointMarker::fromJsonObject(obj);
+    QCOMPARE(back.depthSource, DepthSource::Manual);
+    QCOMPARE(back.createdUtc, m.createdUtc);
+
+    QJsonObject legacy;
+    legacy.insert(QStringLiteral("id"), QStringLiteral("m2"));
+    legacy.insert(QStringLiteral("name"), QStringLiteral("old"));
+    legacy.insert(QStringLiteral("traceFrac"), 0.1);
+    const SectionPointMarker oldMk = SectionPointMarker::fromJsonObject(legacy);
+    QCOMPARE(oldMk.depthSource, DepthSource::Unknown);
+    QVERIFY(oldMk.createdUtc.isEmpty());
+    QVERIFY(!std::isfinite(oldMk.depthM));
+  }
+
 };
 
 PALEO_QTEST_MAIN( TstSeismicSectionObject )

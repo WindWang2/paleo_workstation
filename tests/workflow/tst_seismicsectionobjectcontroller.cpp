@@ -195,6 +195,104 @@ private slots:
     QCOMPARE(reader.sectionById(id1)->zones.size(), 1);
     QVERIFY(!reader.canUndo());
   }
+
+  void markerDragSyncsTracePosAndMap() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    metadata::SeismicSectionObjectStore store(tmp.filePath(QStringLiteral("drag.sqlite")), nullptr);
+    QVERIFY(store.open().hasValue());
+    SeismicSectionObjectController ctl;
+    ctl.setStore(&store);
+
+    SeismicSectionObject sec;
+    sec.name = QStringLiteral("IL-10");
+    sec.profile.traceCount = 101;
+    sec.planar.crs = QStringLiteral("EPSG:32650");
+    sec.planar.polyline = {{1000.0, 2000.0}, {2000.0, 2000.0}};
+    sec.planar.recomputeMetrics();
+    const QString secId = ctl.createSection(sec).value();
+
+    SectionPointMarker mk;
+    mk.name = QStringLiteral("P0");
+    mk.traceFrac = 0.20;
+    mk.twtMs = 1000.0;
+    const QString mkId = ctl.addMarker(secId, mk).value();
+    QCOMPARE(ctl.sectionById(secId)->findMarker(mkId)->tracePos, 20.0);
+
+    SectionPointMarker moved = *ctl.sectionById(secId)->findMarker(mkId);
+    moved.traceFrac = 0.80;
+    moved.twtMs = 1100.0;
+    moved.mapX = 1200.0;
+    moved.mapY = 2000.0;
+    QVERIFY(ctl.updateMarkerFromSection(secId, moved).hasValue());
+    const auto *after = ctl.sectionById(secId)->findMarker(mkId);
+    QVERIFY(after != nullptr);
+    QCOMPARE(after->tracePos, 80.0);
+    QVERIFY(std::abs(after->mapX - 1800.0) < 1e-6);
+    QVERIFY(std::abs(after->mapY - 2000.0) < 1e-6);
+    QVERIFY(std::abs(after->distanceM - 800.0) < 1e-6);
+  }
+
+  void updateMarkerFromMapProjectsToSection() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    metadata::SeismicSectionObjectStore store(tmp.filePath(QStringLiteral("map.sqlite")), nullptr);
+    QVERIFY(store.open().hasValue());
+    SeismicSectionObjectController ctl;
+    ctl.setStore(&store);
+
+    SeismicSectionObject sec;
+    sec.name = QStringLiteral("IL-11");
+    sec.profile.traceCount = 101;
+    sec.planar.polyline = {{1000.0, 2000.0}, {2000.0, 2000.0}};
+    sec.planar.recomputeMetrics();
+    const QString secId = ctl.createSection(sec).value();
+
+    SectionPointMarker mk;
+    mk.name = QStringLiteral("MapP");
+    mk.traceFrac = 0.10;
+    mk.twtMs = 900.0;
+    const QString mkId = ctl.addMarker(secId, mk).value();
+
+    SectionPointMarker edited = *ctl.sectionById(secId)->findMarker(mkId);
+    edited.mapX = 1500.0;
+    edited.mapY = 2000.0;
+    QVERIFY(ctl.updateMarkerFromMap(secId, edited).hasValue());
+    const auto *after = ctl.sectionById(secId)->findMarker(mkId);
+    QVERIFY(std::abs(after->traceFrac - 0.50) < 1e-6);
+    QCOMPARE(after->tracePos, 50.0);
+    QVERIFY(std::abs(after->distanceM - 500.0) < 1e-6);
+  }
+
+  void autoDomainKeepsCanvasMapButRefreshesDistance() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    metadata::SeismicSectionObjectStore store(tmp.filePath(QStringLiteral("auto.sqlite")), nullptr);
+    QVERIFY(store.open().hasValue());
+    SeismicSectionObjectController ctl;
+    ctl.setStore(&store);
+
+    SeismicSectionObject sec;
+    sec.name = QStringLiteral("IL-12");
+    sec.profile.traceCount = 101;
+    sec.planar.polyline = {{1000.0, 2000.0}, {2000.0, 2000.0}};
+    sec.planar.recomputeMetrics();
+    const QString secId = ctl.createSection(sec).value();
+
+    SectionPointMarker mk;
+    mk.name = QStringLiteral("Canvas");
+    mk.traceFrac = 0.50;
+    mk.twtMs = 1000.0;
+    mk.mapX = 1505.0;
+    mk.mapY = 2001.0;
+    const QString mkId = ctl.addMarker(secId, mk).value();
+    const auto *saved = ctl.sectionById(secId)->findMarker(mkId);
+    QVERIFY(std::abs(saved->mapX - 1505.0) < 1e-9);
+    QVERIFY(std::abs(saved->mapY - 2001.0) < 1e-9);
+    QVERIFY(std::abs(saved->distanceM - 500.0) < 1e-6);
+    QCOMPARE(saved->tracePos, 50.0);
+  }
+
 };
 
 #include "../support/paleo_qtest_batch.h"

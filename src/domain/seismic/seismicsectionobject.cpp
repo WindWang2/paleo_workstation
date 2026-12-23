@@ -78,6 +78,29 @@ QString sectionKindDisplayName(SectionKind kind) {
   return QStringLiteral("任意折线");
 }
 
+
+QString depthSourceToString(DepthSource src)
+{
+  switch (src) {
+  case DepthSource::TimeDepthModel: return QStringLiteral("timeDepthModel");
+  case DepthSource::ConstantVelocity: return QStringLiteral("constantVelocity");
+  case DepthSource::Manual: return QStringLiteral("manual");
+  case DepthSource::Unknown:
+  default: return QStringLiteral("unknown");
+  }
+}
+
+DepthSource depthSourceFromString(const QString &text)
+{
+  const QString t = text.trimmed().toLower();
+  if (t == QLatin1String("timedepthmodel") || t == QLatin1String("time_depth_model"))
+    return DepthSource::TimeDepthModel;
+  if (t == QLatin1String("constantvelocity") || t == QLatin1String("constant_velocity"))
+    return DepthSource::ConstantVelocity;
+  if (t == QLatin1String("manual")) return DepthSource::Manual;
+  return DepthSource::Unknown;
+}
+
 QString markerSymbolShapeToString(MarkerSymbolShape shape) {
   switch (shape) {
     case MarkerSymbolShape::Diamond: return QStringLiteral("diamond");
@@ -117,7 +140,10 @@ QJsonObject SectionPointMarker::toJsonObject() const {
   obj.insert(QStringLiteral("symbolShape"), markerSymbolShapeToString(symbolShape));
   if (!wellId.isEmpty()) obj.insert(QStringLiteral("wellId"), wellId);
   if (!evidenceId.isEmpty()) obj.insert(QStringLiteral("evidenceId"), evidenceId);
+  if (!createdUtc.isEmpty()) obj.insert(QStringLiteral("createdUtc"), createdUtc);
   if (!updatedUtc.isEmpty()) obj.insert(QStringLiteral("updatedUtc"), updatedUtc);
+  if (depthSource != DepthSource::Unknown)
+    obj.insert(QStringLiteral("depthSource"), depthSourceToString(depthSource));
   return obj;
 }
 
@@ -140,7 +166,9 @@ SectionPointMarker SectionPointMarker::fromJsonObject(const QJsonObject &obj) {
   m.symbolShape = markerSymbolShapeFromString(obj.value(QStringLiteral("symbolShape")).toString());
   m.wellId = obj.value(QStringLiteral("wellId")).toString();
   m.evidenceId = obj.value(QStringLiteral("evidenceId")).toString();
+  m.createdUtc = obj.value(QStringLiteral("createdUtc")).toString();
   m.updatedUtc = obj.value(QStringLiteral("updatedUtc")).toString();
+  m.depthSource = depthSourceFromString(obj.value(QStringLiteral("depthSource")).toString());
   return m;
 }
 
@@ -156,7 +184,8 @@ bool SectionPointMarker::operator==(const SectionPointMarker &other) const {
          stratumName == other.stratumName && note == other.note &&
          colorHex == other.colorHex && visible == other.visible &&
          symbolShape == other.symbolShape && wellId == other.wellId &&
-         evidenceId == other.evidenceId && updatedUtc == other.updatedUtc;
+         evidenceId == other.evidenceId && createdUtc == other.createdUtc &&
+         updatedUtc == other.updatedUtc && depthSource == other.depthSource;
 }
 
 SectionZoneAnnotation SectionZoneAnnotation::normalized() const {

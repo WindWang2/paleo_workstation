@@ -10,6 +10,7 @@
 #include "qgis/seismicsectiontool.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "ui/seismicsection/seismicsectioninspectorwidget.h"
+#include "ui/seismicsection/seismicsectionobjectdialogs.h"
 #include "ui/seismicsection/seismicsectionobjectpanel.h"
 #include "ui/seismicsection/seismicsectionoutlinecontroller.h"
 #include "ui/seismicsection/seismicsectionpresentationexport.h"
@@ -583,6 +584,23 @@ private slots:
     QCOMPARE(presSpy.count(), 1);
     QCOMPARE(evSpy.count(), 1);
   }
+
+  void markerEditDialogPreservesUnknownAsNaN() {
+    SectionPointMarker seed;
+    seed.name = QStringLiteral("NaN-keep");
+    seed.traceFrac = 0.4;
+    seed.twtMs = 1500.0;
+    seed.depthM = qQNaN();
+    seed.mapX = qQNaN();
+    seed.mapY = qQNaN();
+    SectionPointMarkerEditDialog dlg(seed, {});
+    const SectionPointMarker out = dlg.result();
+    QVERIFY(!std::isfinite(out.depthM));
+    QVERIFY(!std::isfinite(out.mapX));
+    QVERIFY(!std::isfinite(out.mapY));
+    QCOMPARE(out.traceFrac, 0.4);
+  }
+
 };
 
 int main(int argc, char *argv[]) {

@@ -67,6 +67,9 @@ private:
   QCheckBox *m_chkVisible = nullptr;
   QPushButton *m_btnColor = nullptr;
   QString m_colorHex;
+  bool m_depthUnknown = false;
+  bool m_mapXUnknown = false;
+  bool m_mapYUnknown = false;
 };
 
 // 剖面对象元信息与平面测线编辑对话框

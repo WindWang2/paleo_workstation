@@ -57,7 +57,10 @@ public:
 
   // 特殊点位标注 CRUD（自动补齐剖面分数位置 ↔ 平面 XY）
   paleo::Result<QString> addMarker(const QString &sectionId, SectionPointMarker marker);
-  paleo::VoidResult updateMarker(const QString &sectionId, const SectionPointMarker &marker);
+  paleo::VoidResult updateMarker(const QString &sectionId, const SectionPointMarker &marker,
+                                 MarkerCoordDomain domain = MarkerCoordDomain::Auto);
+  paleo::VoidResult updateMarkerFromSection(const QString &sectionId, const SectionPointMarker &marker);
+  paleo::VoidResult updateMarkerFromMap(const QString &sectionId, const SectionPointMarker &marker);
   paleo::VoidResult removeMarker(const QString &sectionId, const QString &markerId);
   void selectMarker(const QString &sectionId, const QString &markerId);
   void locateMarker(const QString &sectionId, const QString &markerId);
@@ -117,7 +120,8 @@ private:
                   std::optional<SeismicSectionObject> before,
                   std::optional<SeismicSectionObject> after);
   QString generateUniqueLineCode() const;
-  void normalizeMarkerCoordinates(const SeismicSectionObject &section, SectionPointMarker &marker) const;
+  void normalizeMarkerCoordinates(const SeismicSectionObject &section, SectionPointMarker &marker,
+                                 MarkerCoordDomain domain = MarkerCoordDomain::Auto) const;
 
   ::metadata::SeismicSectionObjectStore *m_store = nullptr;
   SeismicSectionCollection m_collection;

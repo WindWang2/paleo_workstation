@@ -18,6 +18,8 @@
 #include "../../ui/vdb/vdbresulttext.h"
 #include "../../ui/vdb/vdbtransferspage.h"
 #include "../../ui/vdb/vdbuploadpage.h"
+#include "../../ui/pages/datalist.h"
+#include "../../ui/pages/datapage.h"
 #include "../../workflow/folderimport.h"
 #include "../../workflow/vdbexchangeworkflow.h"
 
@@ -26,6 +28,7 @@
 #include <QDebug>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QScrollArea>
 #include <QWidget>
 
@@ -243,6 +246,43 @@ void attachVdbExchangeWindow(paleo::host::IPaleoAppContext &app, paleo::host::IP
     connectVdbDialogs(
         {downloadDialog, uploadDialog, recordsDialog, downloadPage, uploadPage, recordsPage},
         workflow, host, mw);
+
+    // 系统侧结合处：DataList 右键「添加到 VDB 上传清单」→ 现有 listUploadable/prepareUpload/addItems。
+    // 不改上传页文案或灌入逻辑；只把工程列表选中的井映射进既有 API。
+    DataListPanel *dataList = mw->findChild<DataListPanel *>();
+    if (!dataList) {
+      if (auto *dp = mw->findChild<DataPage *>())
+        dataList = dp->listPanel();
+    }
+    if (dataList) {
+      const QPointer<VdbUploadPage> safeUploadPage(uploadPage);
+      const QPointer<VdbExchangeDialog> safeUploadDialog(uploadDialog);
+      const QPointer<VdbExchangeWorkflow> safeWorkflow(workflow);
+      dataList->setVdbUploadHandler(
+          [safeUploadPage, safeUploadDialog, safeWorkflow](const QStringList &wellIds,
+                                                           const QStringList & /*assetIds*/) {
+            if (!safeUploadPage || !safeUploadDialog || !safeWorkflow)
+              return;
+            const auto listed = safeWorkflow->listUploadable();
+            const auto all = listed.valueOr(QVector<VdbExchangeWorkflow::Uploadable>());
+            QSet<QString> want;
+            for (const QString &id : wellIds)
+              if (!id.isEmpty())
+                want.insert(id);
+            if (want.isEmpty())
+              return;
+            QVector<VdbExchangeWorkflow::Uploadable> chosen;
+            for (const auto &item : all) {
+              if (want.contains(item.wellId))
+                chosen.append(item);
+            }
+            if (chosen.isEmpty())
+              return;
+            const auto prep = safeWorkflow->prepareUpload(chosen);
+            safeUploadPage->addItems(prep.items, prep.refused + prep.blockers);
+            presentVdbDialog(safeUploadDialog);
+          });
+    }
   }
 
   if (!mw->findChild<QAction *>(QStringLiteral("ribbonOpenTask.data.vdbDownload"))) {

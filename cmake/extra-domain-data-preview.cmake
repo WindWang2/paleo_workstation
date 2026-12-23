@@ -111,6 +111,7 @@ target_sources(paleo_ui_data_obj PRIVATE
   src/ui/pages/datalist_table.cpp
   src/ui/pages/datalist_tree.cpp
   src/ui/pages/datalist_undo.cpp
+  src/ui/pages/datalist_vdb.cpp
   src/ui/pages/datalistops.h
   src/ui/pages/datapage.cpp
   src/ui/pages/entitypanel.cpp
@@ -395,6 +396,7 @@ add_paleo_test_batch(tst_dataworkflow_batch
 # 任务 A（数据/资产/图谱深化 2026-10-13）：资料图谱契约/性能回归
 # （tst_datagraph：#424 交付的 datagraph 家族首个直接测试）。
 add_paleo_test(tst_dataopssidecar LIBS paleo_store MODULE store)  # sidecar 原子写/损坏告警
+add_paleo_test(tst_vdbprovenance LIBS paleo_store paleo_ui_data MODULE store)  # DataList×VDB provenance
 # opt-01（2026-10-16）：资料图谱页返回栈页面级契约。
 # tst_datagraphpage 已并入 paleo-tests.cmake 的 #980 第四十九批 runner。
 

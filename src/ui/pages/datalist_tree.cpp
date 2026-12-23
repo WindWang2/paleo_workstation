@@ -879,7 +879,7 @@ void DataListPanel::refreshAssetTree()
   if (m_viewStack && m_viewStack->currentIndex() != 0) { m_treeStale = true; return; }
   m_treeStale = false;
   const paleo::pagesinternal::PagePerfStage perf("refreshAssetTree");
-  const QVector<NavNodeSpec> specs = buildNavTreeSpec();
+  const QVector<NavNodeSpec> specs = navTreeSpecsWithVdb();
   if (reconcileNavTree(specs))
     return;
   rebuildNavTree(specs);

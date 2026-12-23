@@ -36,6 +36,7 @@
 #include "../../../catalog/datacatalog.h"
 #include "../../../services/dataopsstores.h"
 #include "../../../services/jsonsidecar.h"
+#include "vdbprovenance.h"
 
 namespace paleo::dataops
 {
@@ -59,6 +60,10 @@ struct AssetRowInfo
   QDateTime lastModified;      // 文件 mtime；stat 不到 = 无效
   int versionCount = 0;
   int currentVersionNo = 1;
+  // 当前版本 extra["vdb"] 解读（下载导入 provenance；非 VDB 资产为默认空）。
+  bool fromVdb = false;
+  QString vdbTypeCode;
+  QString vdbResourceId;
 
   bool matchesStatus(const QString &s) const { return status == s; }
 };
@@ -86,6 +91,12 @@ inline AssetRowInfo buildAssetRow(DataCatalog *cat, const CatalogAsset &a,
   row.fileName = v.fileName.isEmpty() ? a.displayName : v.fileName;
   row.currentVersionNo = v.versionNumber > 0 ? v.versionNumber : 1;
   row.versionCount = cat->versionsForAsset(a.id).size();
+  {
+    const VdbProvenance vp = vdbProvenanceFromExtra(v.extra);
+    row.fromVdb = vp.present;
+    row.vdbTypeCode = vp.typeCode;
+    row.vdbResourceId = vp.resourceId;
+  }
   if (!statFile)
     row.sizeBytes = -1; // 未读取文件大小，不能显示成零；表视/导出一律按空值呈现。
   if (statFile && !v.path.isEmpty())

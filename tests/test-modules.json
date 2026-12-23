@@ -510,6 +510,7 @@
     "tst_release",
     "tst_roles",
     "tst_stratigraphy_web_store",
+    "tst_vdbprovenance",
     "tst_wellattachmentpanel"
   ],
   "stratigraphy_service": [

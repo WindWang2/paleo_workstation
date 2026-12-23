@@ -9457,6 +9457,16 @@ TWT：%4 ms
         <source>重新推断地层位置</source>
         <translation>重新推断地层位置</translation>
     </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_batch.cpp" line="579"/>
+        <source>添加到 VDB 上传清单</source>
+        <translation>添加到 VDB 上传清单</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_vdb.cpp" line="93"/>
+        <source>请先选择井或资料，再添加到 VDB 上传清单</source>
+        <translation>请先选择井或资料，再添加到 VDB 上传清单</translation>
+    </message>
 </context>
 <context>
     <name>DataPage</name>

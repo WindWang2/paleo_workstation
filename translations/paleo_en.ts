@@ -9426,6 +9426,16 @@ Stratigraphy: %7</translation>
             <source>重新推断地层位置</source>
             <translation>Re-infer stratigraphic position</translation>
         </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_batch.cpp" line="579" />
+            <source>添加到 VDB 上传清单</source>
+            <translation>Add to VDB Upload List</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_vdb.cpp" line="93" />
+            <source>请先选择井或资料，再添加到 VDB 上传清单</source>
+            <translation>Please select a well or data item before adding to the VDB upload list</translation>
+        </message>
 </context>
     <context>
         <name>DataPage</name>

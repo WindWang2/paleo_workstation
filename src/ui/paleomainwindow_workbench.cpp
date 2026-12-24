@@ -734,6 +734,13 @@ PaleoMainWindow::WorkbenchShowFn PaleoMainWindow::makeWorkbenchShow(
     const std::shared_ptr<QHash<QString, QString>> &shown) {
   return [this, workbench, legend, shown](const QString &id,
                                           QString *error) {
+    if (id.startsWith(QLatin1String("sourcesink."))) {
+      if (!workbench->overlaySourceSinkReference(id, error))
+        return false;
+      if (m_canvasCtl && m_canvasCtl->canvasIfCreated())
+        m_canvasCtl->canvasIfCreated()->refresh();
+      return true;
+    }
     const auto d = workbench->declaration(id);
     if (!d.horizon.isEmpty() && !matchesWorkbenchHorizon(m_selection,d.horizon)) {
       if (error)

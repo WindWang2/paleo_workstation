@@ -5,6 +5,8 @@
 #include "metadata/layermanifest.h"
 #include "qgis/layervocabulary.h"
 #include "qgis/map2dviewhost.h"
+#include "qgis/mappingreferencecanvas.h"
+#include "qgis/mappingreferenceloader.h"
 #include "qgis/qgisauxiliarylayerhelper.h"
 #include "qgis/qgiscanvascontroller.h"
 #include "qgis/qgislayerorganizer.h"
@@ -852,6 +854,56 @@ class TstSourceSinkQgis : public QObject
       QVERIFY( std::abs( origin.depthM - 2100.0 ) < 1e-6 );
       QCOMPARE( origin.horizonName, QStringLiteral( "T2" ) );
       host.stopCapture();
+    }
+
+    void referenceLoaderAndCanvasRenderBothSourceArrowAndSinkPolygon()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString gpkg = tmp.filePath( QStringLiteral( "ss_ref.gpkg" ) );
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "SQ1 源汇参考" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+      doc.binding.unitId = QStringLiteral( "sfu-ref" );
+      doc.binding.unitPath = QStringLiteral( "SQ1" );
+      SourceSink::SourceFeature s;
+      s.id = QStringLiteral( "src-1" );
+      s.name = QStringLiteral( "北西物源" );
+      s.point = QPointF( 200.0, 400.0 );
+      s.azimuthDeg = 135.0;
+      doc.sources.append( s );
+      SourceSink::SinkFeature k;
+      k.id = QStringLiteral( "snk-1" );
+      k.name = QStringLiteral( "湖盆汇" );
+      k.polygon = QPolygonF{ { 300, 100 }, { 500, 100 }, { 500, 300 }, { 300, 300 } };
+      doc.sinks.append( k );
+      QVERIFY2( SourceSink::SourceSinkStore::writeGpkg( gpkg, doc ).hasValue(), "writeGpkg" );
+
+      LayerDeclaration decl;
+      decl.layerId = QStringLiteral( "sourcesink.asset-ref" );
+      decl.type = QStringLiteral( "vector" );
+      decl.source = gpkg + QStringLiteral( "|layername=sources" );
+      decl.title = doc.title;
+      decl.group = PaleoLayerVocabulary::kSourceSinkRefGroup;
+
+      QgsMapLayer *loaded = MappingReferenceLoader::load( decl, nullptr, QString() );
+      QVERIFY( loaded != nullptr );
+      QVERIFY( loaded->customProperty( QStringLiteral( "paleo.sourceSinkRef" ) ).toBool() );
+
+      QgsMapCanvas mainCanvas;
+      MappingReferenceCanvas refCanvas( &mainCanvas, QgsProject::instance() );
+      QSignalSpy legendSpy( &refCanvas, &MappingReferenceCanvas::legendChanged );
+      QVariantMap meta;
+      meta.insert( QStringLiteral( "kind" ), QStringLiteral( "source_sink_system" ) );
+      refCanvas.setReference( loaded, meta );
+      QVERIFY( refCanvas.hasReference() );
+      QCOMPARE( refCanvas.canvas()->layers().size(), 2 );
+      QVERIFY( !legendSpy.isEmpty() );
+      QCOMPARE( legendSpy.last().first().toList().size(), 2 );
+
+      refCanvas.clearReference();
+      QVERIFY( !refCanvas.hasReference() );
+      QCOMPARE( refCanvas.canvas()->layers().size(), 0 );
     }
 };
 

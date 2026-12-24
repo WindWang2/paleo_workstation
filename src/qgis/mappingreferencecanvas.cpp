@@ -4,6 +4,7 @@
 #include "facieshierarchyrenderer.h"
 #include "faciesmaplegend.h"
 #include "factorstylewriter.h"
+#include "layervocabulary.h"
 #include "mapcanvaslink.h"
 #include "mappingartifactwriter.h"
 #include "qgisstyleservice.h"
@@ -12,14 +13,56 @@
 #include "../domain/singlefactorrequest.h"
 #include "../domain/seismicclusterproduct.h"
 #include <memory>
+#include <QColor>
 #include <QResizeEvent>
+#include <qgis.h>
+#include <qgsfillsymbol.h>
+#include <qgsfillsymbollayer.h>
 #include <qgsmapcanvas.h>
 #include <qgsmaplayer.h>
 #include <qgsmaptoolpan.h>
+#include <qgsmarkersymbol.h>
+#include <qgsmarkersymbollayer.h>
 #include <qgsproject.h>
+#include <qgsproperty.h>
 #include <qgsrasterlayer.h>
 #include <qgsrasterrenderer.h>
+#include <qgssinglesymbolrenderer.h>
+#include <qgssymbollayer.h>
 #include <qgsvectorlayer.h>
+
+namespace {
+void applySourceArrowRefStyle(QgsVectorLayer *layer) {
+  if (!layer) return;
+  auto *arrow = new QgsSimpleMarkerSymbolLayer(Qgis::MarkerShape::Arrow);
+  arrow->setSize(8.0);
+  arrow->setSizeUnit(Qgis::RenderUnit::Millimeters);
+  arrow->setColor(QColor(QStringLiteral("#D94E28")));
+  arrow->setStrokeColor(QColor(QStringLiteral("#6E220E")));
+  arrow->setStrokeWidth(0.45);
+  arrow->setDataDefinedProperty(QgsSymbolLayer::Property::Angle,
+                                QgsProperty::fromField(QStringLiteral("azimuthDeg")));
+  auto *anchor = new QgsSimpleMarkerSymbolLayer(Qgis::MarkerShape::Circle);
+  anchor->setSize(2.6);
+  anchor->setSizeUnit(Qgis::RenderUnit::Millimeters);
+  anchor->setColor(QColor(QStringLiteral("#FFFFFF")));
+  anchor->setStrokeColor(QColor(QStringLiteral("#6E220E")));
+  anchor->setStrokeWidth(0.5);
+  QgsSymbolLayerList layers{arrow, anchor};
+  layer->setRenderer(new QgsSingleSymbolRenderer(new QgsMarkerSymbol(layers)));
+}
+
+void applySinkPolygonRefStyle(QgsVectorLayer *layer) {
+  if (!layer) return;
+  auto *fill = new QgsSimpleFillSymbolLayer();
+  fill->setColor(QColor(43, 124, 179, 72));
+  fill->setStrokeColor(QColor(QStringLiteral("#1B5E8A")));
+  fill->setStrokeWidth(0.7);
+  fill->setStrokeWidthUnit(Qgis::RenderUnit::Millimeters);
+  QgsSymbolLayerList layers{fill};
+  layer->setRenderer(new QgsSingleSymbolRenderer(new QgsFillSymbol(layers)));
+}
+} // namespace
 
 MappingReferenceCanvas::MappingReferenceCanvas(QgsMapCanvas *mainCanvas,
                                                QgsProject *project, QWidget *parent)
@@ -72,6 +115,12 @@ QgsMapLayer *MappingReferenceLoader::load(const LayerDeclaration &declaration, Q
     styles.setStylesRoot(stylesRoot);
     styles.applyStyle(layer.get(), declaration.styleRef);
   }
+  if (declaration.layerId.startsWith(QLatin1String("sourcesink.")) ||
+      (declaration.group == PaleoLayerVocabulary::kSourceSinkRefGroup &&
+       declaration.source.endsWith(QLatin1String("|layername=sources")))) {
+    applySourceArrowRefStyle(qobject_cast<QgsVectorLayer *>(layer.get()));
+    layer->setCustomProperty(QStringLiteral("paleo.sourceSinkRef"), true);
+  }
   return layer.release();
 }
 
@@ -85,6 +134,33 @@ void MappingReferenceCanvas::setReference(QgsMapLayer *layer, const QVariantMap 
   setLayers({layer});
   m_schema = metadata.value("facies").toList();
   const auto kind = metadata.value("kind").toString();
+  if (kind == QLatin1String("source_sink_system") ||
+      layer->customProperty(QStringLiteral("paleo.sourceSinkRef")).toBool()) {
+    layer->setCustomProperty(QStringLiteral("paleo.sourceSinkRef"), true);
+    applySourceArrowRefStyle(qobject_cast<QgsVectorLayer *>(layer));
+    const QString srcPath = layer->source();
+    const int pipePos = srcPath.indexOf(QLatin1String("|layername="));
+    const QString gpkgPath = pipePos >= 0 ? srcPath.left(pipePos) : srcPath;
+    auto sinks = std::make_unique<QgsVectorLayer>(
+        gpkgPath + QStringLiteral("|layername=sinks"), QStringLiteral("sinks"), QStringLiteral("ogr"));
+    if (sinks && sinks->isValid()) {
+      MappingArtifactWriter::restoreVectorCrs(sinks.get());
+      applySinkPolygonRefStyle(sinks.get());
+      sinks->setParent(canvas());
+      m_companionLayer = sinks.release();
+      setLayers({layer, m_companionLayer.data()});
+    }
+    m_facies = false;
+    m_schema = {
+      QVariantMap{{"name", tr("物源点（方位箭头）")}, {"color", QStringLiteral("#D94E28")}},
+      QVariantMap{{"name", tr("汇多边形")}, {"color", QStringLiteral("#2B7CB3")}},
+    };
+    zoomToFullExtent();
+    m_link = new MapCanvasLink(m_mainCanvas, canvas(), this, false);
+    updateLink();
+    updateLegend();
+    return;
+  }
   // Keep explicit display choices; prediction products retain microfacies
   // when older versions still store the generic automatic mode.
   layer->setCustomProperty("paleo/faciesDisplayMode", FaciesHierarchy::productDisplayMode(kind,
@@ -127,6 +203,8 @@ void MappingReferenceCanvas::clearReference()
   m_link = nullptr;
   cancelRendering();
   setLayers({});
+  delete m_companionLayer.data();
+  m_companionLayer = nullptr;
   delete m_layer.data();
   m_layer = nullptr;
   m_schema.clear();
@@ -146,7 +224,8 @@ void MappingReferenceCanvas::updateLegend()
     entries = FaciesHierarchyRenderer::apply(m_layer, m_schema, level);
     m_legendLevel = level;
   }
-  if (!entries.isEmpty() && entries.first().toMap().contains("cluster_id"))
+  if (!entries.isEmpty() && (entries.first().toMap().contains("cluster_id") ||
+                             m_layer->customProperty(QStringLiteral("paleo.sourceSinkRef")).toBool()))
     emit legendChanged(entries);
   else
     emit legendChanged(FaciesMapLegend::symbolEntries(m_layer, entries));

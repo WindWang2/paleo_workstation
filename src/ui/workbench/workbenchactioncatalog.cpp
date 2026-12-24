@@ -96,6 +96,8 @@ const ActionSpec kActions[] = {
      QT_TRANSLATE_NOOP("PaleoMainWindow", "已请求取消预测。")},
     {"show", Family::Query, Effect::Read, Outcome::Standard, kShow,
      QT_TRANSLATE_NOOP("PaleoMainWindow", "已在画布显示并定位选中图件。")},
+    {"overlaySourceSinkRef", Family::Query, Effect::Read, Outcome::Standard, kLayerService,
+     QT_TRANSLATE_NOOP("PaleoMainWindow", "已将源汇系统以只读参考图层叠加至当前地图。")},
     {"graph", Family::Query, Effect::Read, Outcome::Standard, kNavGraph, kSharedDefault},
     {"catalog", Family::Query, Effect::Read, Outcome::Standard, kNavCatalog,
      QT_TRANSLATE_NOOP("PaleoMainWindow", "已在数据管理中定位图件的保存版本和来源谱系。")},

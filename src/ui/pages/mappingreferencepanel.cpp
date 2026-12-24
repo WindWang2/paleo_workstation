@@ -150,6 +150,8 @@ QString MappingReferencePanel::category(const QVariantMap &row)
   const auto kind = row.value("kind").toString();
   const auto id = row.value("id").toString();
   const auto metadata = row.value("parameters").toMap();
+  if (kind == QLatin1String("source_sink_system") || id.startsWith(QLatin1String("sourcesink.")))
+    return QStringLiteral("source_sink");
   if (kind.startsWith(QLatin1String("single_factor")) || kind == QLatin1String("contour_lines") ||
       !metadata.value("factor_id").toString().isEmpty() || id.startsWith(QLatin1String("wellfactor."))) return QStringLiteral("factor");
   if (kind.contains(QLatin1String("well")) || id.startsWith(QLatin1String("welllog.")) ||
@@ -184,7 +186,8 @@ void MappingReferencePanel::refreshSources()
     const auto row = entry.toMap();
     if (row.value("type") != "vector" && row.value("type") != "raster") continue;
     const auto family = category(row);
-    const auto familyName = family == QLatin1String("seismic") ? tr("地震相")
+    const auto familyName = family == QLatin1String("source_sink") ? tr("源汇系统")
+        : family == QLatin1String("seismic") ? tr("地震相")
         : family == QLatin1String("well") ? tr("测井相")
         : family == QLatin1String("factor") ? tr("单因素图") : tr("参考图");
     const auto title = tr("%1 · %2").arg(familyName, row.value("name").toString());
@@ -255,6 +258,10 @@ void MappingReferencePanel::updateCaption()
   const auto row = selectedSource();
   const auto horizon = row.value("horizon").toString();
   QStringList labels{tr("只读参考"), horizon.isEmpty() ? tr("共享资料") : horizon};
+  if (row.value("kind").toString() == QLatin1String("source_sink_system")) {
+    const auto unitPath = row.value("unit_path").toString();
+    if (!unitPath.isEmpty()) labels << unitPath;
+  }
   const auto resultKind = row.value("parameters").toMap().value("result_kind").toString();
   if (paleo::seismic::isRawClusterProduct(row.value("kind").toString())) labels << tr("原始簇");
   else if (resultKind.startsWith(QLatin1String("well_assigned_cluster"))) labels << tr("井建议");

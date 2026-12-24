@@ -186,7 +186,7 @@ void MappingWorkbench::bindCatalog(DataCatalog *catalog, const QString &dir) {
   m_impactAnalyzer->bind(catalog, dir);
   if (m_catalog)
     disconnect(m_catalog, nullptr, this, nullptr);
-  m_constraints->clearConstraintSnapshots(); // L-01：替代动态属性前缀清理暗道
+  if (m_constraints) m_constraints->clearConstraintSnapshots(); // L-01：替代动态属性前缀清理暗道
   cancelBackgroundExplanation();
   m_xs->generated().clear();
   m_xs->loaded().clear();
@@ -551,6 +551,7 @@ QVariantList MappingWorkbench::inputs(const QString &kind) const {
   return out;
 }
 LayerDeclaration MappingWorkbench::declaration(const QString &id) const {
+  if (id.startsWith(QLatin1String("sourcesink."))) return sourceSinkDeclaration(id);
   auto result = m_layers->declaration(id);
   result.title.replace(QStringLiteral("测井优势相"), QStringLiteral("测井相"));
   return result;
@@ -568,6 +569,7 @@ void MappingWorkbench::ensureVersionIndex() const {
 }
 CatalogVersion MappingWorkbench::versionForLayer(const QString &id) const {
   if (!m_catalog || id.isEmpty()) return {};
+  if (id.startsWith(QLatin1String("sourcesink."))) return sourceSinkVersionForLayer(id);
   if (id.startsWith("product.")) {
     const auto exact = m_catalog->versionById(id.mid(8));
     if (!exact.id.isEmpty()) return exact;
@@ -584,8 +586,9 @@ QVariantList MappingWorkbench::products(const QString &h) const {
     if (h.isEmpty()) return all;
     QVariantList out;
     for (const auto &v : all) {
-      const auto horizon = v.toMap().value("horizon").toString();
-      if (horizon.isEmpty() || horizon == h) out << v;
+      const auto m = v.toMap(); const auto horizon = m.value("horizon").toString();
+      if (horizon.isEmpty() || horizon == h || m.value("top_horizon").toString() == h ||
+          m.value("base_horizon").toString() == h) out << v;
     }
     return out;
   };
@@ -599,48 +602,30 @@ QVariantList MappingWorkbench::products(const QString &h) const {
     }
   QVariantList rows;
   for (const auto &d : m_layers->declared()) {
-    // h 为空 = 不按层位圈定（全部层位的成果都列出）；有 h 时精确匹配，
-    // 无层位声明（井位/测区/底图）在任何视图都保留。
-    const auto v = versionForLayer(d.layerId);
-    const auto e = v.extra;
+    const auto v = versionForLayer(d.layerId); const auto e = v.extra;
+    if (d.layerId.startsWith(QLatin1String("source_sink."))) continue;
     if (m_readCache->isProductHorizonRetired(d.horizon) || paleo::strat::isRetiredLayerHorizon(d.horizon) ||
         paleo::strat::isRetiredAnalysisResult(e)) continue;
-    // Current aliases remain in the layer tree; the result list shows one row
-    // per immutable version plus each writable draft.
-    if (e.value("mapping_product").toBool() &&
-        d.layerId != QStringLiteral("product.%1").arg(v.id) &&
-        !d.layerId.startsWith("draft."))
-      continue;
+    if (e.value("mapping_product").toBool() && d.layerId != QStringLiteral("product.%1").arg(v.id) &&
+        !d.layerId.startsWith("draft.")) continue;
     QStringList parentNames, childNames;
     if (m_catalog) {
       for (const auto &parentId : v.parentVersionIds) {
-        const auto p = m_catalog->versionById(parentId);
-        const auto asset = m_catalog->assetById(p.assetId);
-        parentNames
-            << tr("%1 · v%2")
-                   .arg(p.extra.value("title", asset.displayName).toString())
-                   .arg(p.versionNumber);
+        const auto p = m_catalog->versionById(parentId); const auto asset = m_catalog->assetById(p.assetId);
+        parentNames << tr("%1 · v%2").arg(p.extra.value("title", asset.displayName).toString()).arg(p.versionNumber);
       }
       childNames = children.value(v.id);
     }
     rows << QVariantMap{{"id", d.layerId},
                         {"name", d.title.isEmpty() ? d.layerId : QString(d.title).replace(QStringLiteral("测井优势相"), QStringLiteral("测井相"))},
-                        {"horizon", d.horizon},
-                        {"type", d.type},
-                        {"version", v.id.isEmpty() ? 0 : v.versionNumber},
+                        {"horizon", d.horizon}, {"type", d.type}, {"version", v.id.isEmpty() ? 0 : v.versionNumber},
                         {"unregistered_product", v.id.isEmpty() && (d.layerId.startsWith("product.") || d.layerId.startsWith("draft."))},
-                        {"version_id", v.id},
-                        {"asset_id", v.assetId},
-                        {"parents", v.parentVersionIds},
-                        {"parent_names", parentNames},
-                        {"children", childNames},
-                        {"kind", e.value("kind")},
-                        {"mock", e.value("mock")},
-                        {"path", d.source},
-                        {"method", v.sourceUri},
-                        {"parameters", e},
-                        {"draft", d.layerId.startsWith("draft.")}};
+                        {"version_id", v.id}, {"asset_id", v.assetId}, {"parents", v.parentVersionIds},
+                        {"parent_names", parentNames}, {"children", childNames}, {"kind", e.value("kind")},
+                        {"mock", e.value("mock")}, {"path", d.source}, {"method", v.sourceUri},
+                        {"parameters", e}, {"draft", d.layerId.startsWith("draft.")}};
   }
+  rows += sourceSinkProductRows();
   m_readCache->setProductsCache(rows);
   return filter(rows);
 }

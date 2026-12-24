@@ -170,6 +170,10 @@ WbCmdStep runWorkbenchQueryFamily(const CommandContext &d,
     d.workbench->cancelPrediction();
   else if (action == "show")
     ok = d.show(id, &error);
+  else if (action == "overlaySourceSinkRef") {
+    ok = d.workbench->overlaySourceSinkReference(id, &error);
+    if (ok) paleo::qgis::refreshCanvas(d.canvasCtl);
+  }
   else if (action == "graph") {
     const auto version = d.workbench->versionForLayer(id);
     if (version.id.isEmpty()) { ok = false; error = WorkbenchText::tr("所选图件尚未登记到数据管理"); }

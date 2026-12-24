@@ -74841,4 +74841,52 @@ net_gross=0.62</translation>
         <translation type="unfinished"></translation>
     </message>
 </context>
+<context>
+    <name>MappingWorkbench</name>
+    <message>
+        <source>工程目录或图层服务未就绪，无法叠加源汇参考。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>未找到指定的源汇系统资产。</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>源汇系统数据文件不存在或版本无效。</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>MappingReferenceCanvas</name>
+    <message>
+        <source>物源点（方位箭头）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>汇多边形</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>MappingWorkbenchPage</name>
+    <message>
+        <source>将当前层段/单元的源汇系统以只读参考图层叠加到 06_Reference/SourceSink，不打断相面编辑</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>已叠加源汇参考 · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>叠加源汇参考 · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>PaleoMainWindow</name>
+    <message>
+        <source>已将源汇系统以只读参考图层叠加至当前地图。</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
 </TS>

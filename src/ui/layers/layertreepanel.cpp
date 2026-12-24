@@ -1,5 +1,7 @@
 // 层：视图
 #include "layertreepanel.h"
+#include "layertreeitembar.h"
+#include "../../qgis/qgisauxiliarylayerhelper.h"
 
 #include "../paleoemptystate.h"
 #include "../paleoicons.h"
@@ -127,6 +129,17 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
   connect(m_moreTools, &QToolButton::toggled, tools, &QWidget::setVisible);
   layout->addWidget(tools);
   layout->addWidget(m_view, 1);
+  m_itemBar = new LayerTreeItemBar(this); layout->addWidget(m_itemBar);
+  connect(m_itemBar, &LayerTreeItemBar::opacityChanged, this, [this](const QString &k, int p) {
+    QgisAuxiliaryLayerHelper::setLayerOpacity(m_project, m_canvas, k, p); });
+  connect(m_itemBar, &LayerTreeItemBar::blendModeChanged, this, [this](const QString &k, int m) {
+    QgisAuxiliaryLayerHelper::setLayerBlendMode(m_project, m_canvas, k, m); });
+  connect(m_itemBar, &LayerTreeItemBar::lockToggled, this, [this](const QString &k, bool on) {
+    QString err; if (!QgisAuxiliaryLayerHelper::setLayerLocked(m_project, k, on, &err) && !err.isEmpty()) emit layerActionFeedback(err);
+    refreshIndicators(); updatePaleoActionStates(); });
+  connect(m_itemBar, &LayerTreeItemBar::snapToggled, this, [this](const QString &k, bool on) {
+    if (QgisAuxiliaryLayerHelper::setLayerSnapParticipation(m_project, m_canvas, k, on)) emit snapParticipationChanged(k, on); });
+  connect(m_itemBar, &LayerTreeItemBar::pinCompanionRequested, this, &LayerTreePanel::pinCompanionLayerRequested);
 
   buildContextMenu();
   connect(m_view, &QWidget::customContextMenuRequested, this, [this](const QPoint &p) {
@@ -321,6 +334,14 @@ QWidget *LayerTreePanel::buildFilterRow()
   m_filterEdit->setClearButtonEnabled(true);
   connect(m_filterEdit, &QLineEdit::textChanged, this, &LayerTreePanel::setFilterText);
   lay->addWidget(m_filterEdit, 1);
+  auto *addBtn = new QToolButton(bar);
+  addBtn->setObjectName(QStringLiteral("layerTreeAddLayerButton"));
+  addBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionAddLayer.svg")));
+  addBtn->setIconSize(PaleoIcons::toolbarSize()); addBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+  addBtn->setAutoRaise(true); addBtn->setToolTip(tr("引入辅助 / 参考图层…"));
+  addBtn->setAccessibleName(tr("引入图层"));
+  connect(addBtn, &QToolButton::clicked, this, &LayerTreePanel::addLayerRequested);
+  lay->addWidget(addBtn);
   m_moreTools = new QToolButton(bar);
   m_moreTools->setObjectName(QStringLiteral("layerTreeToolsToggle"));
   m_moreTools->setText(QStringLiteral("⋯"));
@@ -337,6 +358,9 @@ QWidget *LayerTreePanel::buildFilterRow()
 void LayerTreePanel::buildContextMenu()
 {
   m_menu = new QMenu(m_view);
+  m_addLayerAction = m_menu->addAction(PaleoIcons::qgisTheme(QStringLiteral("mActionAddLayer.svg")), tr("引入辅助 / 参考图层…"));
+  m_addLayerAction->setObjectName(QStringLiteral("layerTreeAddLayerAction"));
+  connect(m_addLayerAction, &QAction::triggered, this, &LayerTreePanel::addLayerRequested); m_menu->addSeparator();
   auto *acts = m_view->defaultActions();
 
   // QGIS 默认组：缩放两项在 canvas 为 null 时隐藏（照壳内守卫写法）。
@@ -564,6 +588,8 @@ void LayerTreePanel::flushCustomOrderSync()
 void LayerTreePanel::updatePaleoActionStates()
 {
   QgsMapLayer *layer = m_view->layerTreeModel() ? m_view->currentLayer() : nullptr;
+  if (m_itemBar) m_itemBar->setLayerState(layer ? layer->id() : QString(),
+      QgisAuxiliaryLayerHelper::inspectLayer(m_project, layer ? layer->id() : QString()));
   int siblingCount = 0;
   const int nodeIndex = currentNodeIndex(&siblingCount);
   const bool hasNode = nodeIndex >= 0;
@@ -916,6 +942,15 @@ void LayerTreePanel::refreshIndicators()
       ind->setToolTip(tr("图层源不可用"));
       m_view->addIndicator(node, ind);
     }
+    const auto addInd = [&](const QIcon &ic, const QString &tip) {
+      auto *ind = new QgsLayerTreeViewIndicator(m_view); ind->setIcon(ic); ind->setToolTip(tip); m_view->addIndicator(node, ind);
+    };
+    if (layer->customProperty(QStringLiteral("paleo.locked")).toBool()) {
+      const QIcon li = PaleoIcons::qgisTheme(QStringLiteral("locked.svg"));
+      addInd(li.isNull() ? PaleoIcons::qgisTheme(QStringLiteral("mIconInfo.svg")) : li, tr("已锁定只读（辅助参考）"));
+    }
+    if (layer->customProperty(QStringLiteral("paleo.companionLayer")).toBool())
+      addInd(PaleoIcons::qgisTheme(QStringLiteral("mActionSharing.svg")), tr("随打开视图自动同步的伴生参考层"));
     const QString paleoId =
         layer->customProperty(QStringLiteral("paleoLayerId")).toString();
     if (m_layerService && !paleoId.isEmpty())

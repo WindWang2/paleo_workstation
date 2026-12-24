@@ -10,6 +10,10 @@
 #include "paleotheme.h"
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgisprojectservice.h"
+#include "../qgis/qgisauxiliarylayerhelper.h"
+#include "layers/layertreeadddialog.h"
+#include "layers/layertreepanel.h"
+#include "notifications/paleonotify.h"
 #include "../services/toolavailability.h"  // 导入门控取禁令理由需完整类型
 #include "../qgis/qgislayerservice.h"
 #include "../linkage/selectioncontext.h"
@@ -145,6 +149,37 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
     dataPage->listPanel()->setViewRegistry(viewRegistry());
     connect(dataPage->listPanel(), &DataListPanel::openAssetWithViewRequested,
             this, &PaleoMainWindow::openAssetWithView, Qt::UniqueConnection);
+    connect(dataPage->listPanel(), &DataListPanel::overlayAssetOnMapRequested,
+            this, [this](const QString &assetId) {
+      DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+      const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+      QString err;
+      if (!QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(
+              m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, assetId, true, &err))
+      {
+        if (!err.isEmpty())
+          PaleoNotify::warning(this, tr("叠加辅助图层"), err);
+      }
+      else if (statusBar())
+        statusBar()->showMessage(tr("已将资产叠加到当前地图（只读辅助参考）"), 5000);
+    }, Qt::UniqueConnection);
+  }
+  if (m_layerPanel) {
+    connect(m_layerPanel, &LayerTreePanel::addLayerRequested, this, [this] {
+      DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+      const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+      const QString activeH = m_selection ? m_selection->activeHorizon() : QString();
+      const QString activeU = m_selection ? m_selection->activeUnit().intervalId : QString();
+      QString status;
+      const int n = LayerTreeAddDialog::promptAndAddLayers(
+          this, m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, activeH, activeU, &status);
+      if (n > 0 && statusBar() && !status.isEmpty())
+        statusBar()->showMessage(status, 5000);
+    }, Qt::UniqueConnection);
+    connect(m_layerPanel, &LayerTreePanel::layerActionFeedback, this, [this](const QString &msg) {
+      if (statusBar())
+        statusBar()->showMessage(msg, 6000);
+    }, Qt::UniqueConnection);
   }
   if (!m_projectSvc) return;
   dataPage->setProjectService(m_projectSvc);

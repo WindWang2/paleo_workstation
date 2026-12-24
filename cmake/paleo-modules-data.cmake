@@ -188,6 +188,8 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/qgislayerprofile.cpp                     # 页面档案：QgsMapThemeCollection 封装 + 组档案表
   src/qgis/qgislabelzorder.cpp                      # 标注随图层 z 序：给每层钉 rendering/labelsWithLayer（vendored QGIS 补丁）
   src/qgis/qgislayerorganizer.cpp                   # 图层树布局器：00_Data 置顶共享 + 层位组 + 组秩归位
+  src/qgis/qgisauxiliarylayerhelper.cpp             # 图层控制栏与统一辅助/参考图层引入封装
+  src/qgis/qgisauxiliarylayerhelper.h
   src/qgis/previewmapcanvas.cpp                     # P2 D1.1 预览画布封装（私有层容器+CRS+历史栈+渐进渲染）
   src/qgis/map2dviewhost.cpp
   src/qgis/map2dviewhost.h

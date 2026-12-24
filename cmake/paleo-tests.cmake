@@ -824,6 +824,7 @@ set_tests_properties(tst_ui_blocking PROPERTIES RUN_SERIAL TRUE)
 # 档案工具条。QgsLayerTree/主题是唯一图层可见性状态源，Paleo 只做业务接线。
 add_paleo_test(tst_projectboundarylayer LIBS paleo_qgis MODULE qgis) # 工区范围单实例/旧工程去重/注册重入
 add_paleo_test(tst_layertreepanel LIBS paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_icons paleo_ui_shell paleo_ui_theme MODULE qgis_map)    # 筛选/组级显隐/复制图层/objectName 兼容
+add_paleo_test(tst_layertree_auxiliary LIBS paleo_linkage paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_common paleo_ui_icons paleo_ui_mapping paleo_ui_shell paleo_ui_theme paleo_workflow_mapping MODULE qgis_map)    # 辅助图层控制/引入对话框/锁定磁吸徽标/源汇叠加/非破坏性展示
 add_paleo_test(tst_layerproperties LIBS paleo_qgis_map paleo_store paleo_ui_shell MODULE qgis_map)   # 矢量/栅格/缺源三类 + 业务页字段
 add_paleo_test(tst_r6_uiviews LIBS paleo_ui_common paleo_ui_seismic paleo_ui_stratigraphy paleo_ui_theme paleo_ui_wellcomposite MODULE ui_common)                # R6 ui-views：尺寸约束/滚轮缩放/预览曲线回归
 

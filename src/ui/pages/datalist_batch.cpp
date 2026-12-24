@@ -70,7 +70,36 @@ void addOpenWithViewSubmenu(QMenu *menu,
   }
   menu->addSeparator();
 }
+
+void addOverlayOnMapAction(QMenu *menu,
+                           DataListPanel *panel,
+                           const QString &assetId,
+                           const QString &effectiveType)
+{
+  static const QSet<QString> kOverlayTypes{
+      QStringLiteral("source_sink_system"),   QStringLiteral("paleogeographic_map"),
+      QStringLiteral("existing_paleomap"),    QStringLiteral("facies_polygons"),
+      QStringLiteral("edited_facies"),        QStringLiteral("composed_facies"),
+      QStringLiteral("single_factor_raster"), QStringLiteral("contour_lines"),
+      QStringLiteral("seismic_prediction"),   QStringLiteral("facies_fusion_raster"),
+      QStringLiteral("horizon"),              QStringLiteral("boundary"),
+      QStringLiteral("fault_set"),            QStringLiteral("well_head"),
+      QStringLiteral("geojson"),              QStringLiteral("vector"),
+      QStringLiteral("raster"),               QStringLiteral("shapefile")};
+  if (!menu || !panel || assetId.isEmpty() || !kOverlayTypes.contains(effectiveType))
+    return;
+  auto *overlayAct = menu->addAction(DataListPanel::tr("叠加到当前地图（辅助参考）"));
+  overlayAct->setObjectName(QStringLiteral("overlayAssetOnMapAction"));
+  QObject::connect(overlayAct, &QAction::triggered, panel, [panel, assetId] {
+    panel->notifyOverlayAssetOnMapRequested(assetId);
+  });
+}
 } // namespace
+
+void DataListPanel::notifyOverlayAssetOnMapRequested(const QString &assetId)
+{
+  emit overlayAssetOnMapRequested(assetId);
+}
 
 void DataListPanel::notifyOpenAssetWithViewRequested(const QString &assetId, const QString &viewTypeId)
 {
@@ -597,6 +626,7 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
     for (const AssetRowInfo &r : m_rows)
       if (r.assetId == singleId) { effType = r.effectiveType; break; }
     addOpenWithViewSubmenu(&menu, this, m_viewRegistry.data(), singleId, effType);
+    addOverlayOnMapAction(&menu, this, singleId, effType);
     auto *graph = menu.addAction(tr("查看资料关联图谱"));
     connect(graph, &QAction::triggered, this, [this, id = *mix.assetIds.constBegin()] { emit graphRequested(id); });
     auto *association = menu.addAction(tr("调整资料归属（井 / 地震）…"));

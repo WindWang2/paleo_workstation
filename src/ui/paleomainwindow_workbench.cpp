@@ -773,9 +773,16 @@ PaleoMainWindow::WorkbenchShowFn PaleoMainWindow::makeWorkbenchShow(
              other.layerId.startsWith("contours.") ||
              other.layerId.startsWith("cartographic.") ||
              other.layerId.startsWith("draft."))) {
-          if (auto *old = m_layerSvc->layer(other.layerId))
+          if (auto *old = m_layerSvc->layer(other.layerId)) {
+            if (old->customProperty(QStringLiteral("paleo.auxiliaryOverlay")).toBool() ||
+                old->customProperty(QStringLiteral("paleo.companionLayer")).toBool() ||
+                other.group == QLatin1String("06_Reference") ||
+                other.group.startsWith(QLatin1String("06_Reference/")) ||
+                other.layerId.startsWith(QLatin1String("source_sink.")))
+              continue;
             if (auto *node = treeRoot->findLayer(old->id()))
               node->setItemVisibilityChecked(false);
+          }
         }
       if (auto *node = treeRoot->findLayer(layer->id()))
         node->setItemVisibilityCheckedParentRecursive(true);

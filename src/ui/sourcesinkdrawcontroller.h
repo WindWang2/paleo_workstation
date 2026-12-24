@@ -40,6 +40,10 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
 
     // 注入当前选中的地层格架单元查询器（例如来自 SequenceFrameworkPanel::currentUnitId）。
     void setFrameworkUnitProvider( std::function<QString()> provider );
+    void setSeismicMarkerProvider( std::function<QVector<SeismicMarkerSeed>()> provider );
+    void setOriginJumpHandler(
+        std::function<void( const QString &sectionId, const QString &markerId,
+                            const QPointF &localPoint, double twtMs )> handler );
 
     // 程序化入口（按钮与测试共用）
     paleo::VoidResult createOrOpenForUnit( const QString &unitId );
@@ -62,6 +66,12 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
 
     // 无论通过属性面板还是画布拖曳/旋转手柄改方向，最终都写同一 azimuthDeg 点属性。
     paleo::VoidResult editSourceAzimuth( const QString &sourceId, double azimuthDeg );
+    paleo::Result<QString> addSourceFromSeismicMarker( const QString &sectionId,
+                                                       const QString &markerId,
+                                                       QWidget *parent = nullptr );
+    int refreshOriginStaleStates();
+    paleo::VoidResult realignSourceToOrigin( const QString &sourceId );
+    paleo::VoidResult jumpToSourceOrigin( const QString &sourceId );
     paleo::Result<CommitResult> commitVersion();
     paleo::Result<CommitResult> publishVersion( bool registerMapExport = true );
     paleo::Result<QStringList> exportVector( const QString &destPath, const QString &format ) const;
@@ -69,6 +79,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
     // UI 交互入口（Ribbon 按钮调用）
     bool promptNewOrOpen( QWidget *parent = nullptr );
     bool promptOpenExisting( QWidget *parent = nullptr );
+    bool promptImportFromSeismicMarkers( QWidget *parent = nullptr );
     bool promptEditSourceAzimuth( QWidget *parent = nullptr );
     bool promptCommitVersion( QWidget *parent = nullptr );
     bool promptPublishVersion( QWidget *parent = nullptr );
@@ -80,6 +91,8 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
     void versionCommitted( const QString &assetId, const QString &versionId );
     void drawingStateChanged( bool active );
     void editModeChanged( bool active );
+    void originJumpRequested( const QString &sectionId, const QString &markerId,
+                              const QPointF &localPoint, double twtMs );
 
   private:
     bool ensureFrameworkAndDocument( QWidget *parent );
@@ -91,7 +104,10 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
     SourceSinkCanvasToolHost *m_toolHost = nullptr;
     QPointer<QgisCanvasController> m_canvasCtl;
     std::function<QString()> m_unitProvider;
+    std::function<QVector<SeismicMarkerSeed>()> m_markerProvider;
+    std::function<void( const QString &, const QString &, const QPointF &, double )> m_originJumpHandler;
     bool m_editModeWanted = false;
+    bool m_refreshingOrigins = false;
 };
 
 } // namespace SourceSink

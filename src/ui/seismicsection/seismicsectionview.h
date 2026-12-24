@@ -76,6 +76,7 @@ signals:
   void projectTo3DRequested(const QString &sectionId);
   void exportPresentationRequested(const QString &sectionId);
   void markAsEvidenceRequested(const QString &sectionId, const QString &markerId);
+  void addMarkerAsSourceRequested(const QString &sectionId, const QString &markerId);
 
 private:
   void buildToolbar();
@@ -121,6 +122,7 @@ struct SeismicSectionViewFactoryHooks {
   std::function<void(const QString &sectionId)> projectTo3D;
   std::function<void(const QString &sectionId)> exportPresentation;
   std::function<void(const QString &sectionId, const QString &markerId)> markAsEvidence;
+  std::function<void(const QString &sectionId, const QString &markerId)> addMarkerAsSource;
   paleo::workspace::ViewLinkageHub *linkageHub = nullptr;
   std::function<bool()> isReadOnly;
   std::function<void(SeismicSectionView *)> onViewCreated;

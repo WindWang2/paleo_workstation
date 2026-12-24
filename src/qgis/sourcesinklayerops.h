@@ -3,6 +3,7 @@
 
 #include "../domain/paleoexport.h"
 #include "../domain/result.h"
+#include "../domain/sourcesink/sourcesinksystem.h"
 
 #include <QObject>
 #include <QPointF>
@@ -91,6 +92,8 @@ class PALEO_DATA_GIS_EXPORT SourceSinkCanvasToolHost : public QObject
 
   signals:
     void sourceCaptured( const QPointF &localPoint, double azimuthDeg );
+    void sourceCapturedWithOrigin( const QPointF &localPoint, double azimuthDeg,
+                                   const SourceSink::SourceOriginProvenance &origin );
     void sinkCaptured( const QPolygonF &localPolygon );
     void captureAborted();
     void captureError( const QString &message );

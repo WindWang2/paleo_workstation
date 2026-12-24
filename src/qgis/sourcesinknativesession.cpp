@@ -7,6 +7,7 @@
 #include <QScopedValueRollback>
 #include <QUndoStack>
 #include <cmath>
+#include <limits>
 #include <optional>
 
 #include <qgis.h>
@@ -77,9 +78,82 @@ double readDoubleAttr(const QgsFeature &f, const char *name, double fallback)
   const int idx = f.fields().indexOf(QLatin1String(name));
   if (idx < 0)
     return fallback;
+  const QVariant v = f.attribute(idx);
+  if (!v.isValid() || v.isNull())
+    return fallback;
   bool ok = false;
-  const double d = f.attribute(idx).toDouble(&ok);
+  const double d = v.toDouble(&ok);
   return ok && std::isfinite(d) ? d : fallback;
+}
+
+int readIntAttr(const QgsFeature &f, const char *name, int fallback)
+{
+  const int idx = f.fields().indexOf(QLatin1String(name));
+  if (idx < 0)
+    return fallback;
+  const QVariant v = f.attribute(idx);
+  if (!v.isValid() || v.isNull())
+    return fallback;
+  bool ok = false;
+  const int n = v.toInt(&ok);
+  return ok ? n : fallback;
+}
+
+QVariant optionalDoubleVar(double val)
+{
+  return std::isfinite(val) ? QVariant(val) : QVariant();
+}
+
+void applyOriginToFeature(QgsFeature &feat, const SourceOriginProvenance &o)
+{
+  setFieldIfPresent(feat, "origin_kind", originKindToString(o.kind));
+  setFieldIfPresent(feat, "origin_section_id", o.sectionId);
+  setFieldIfPresent(feat, "origin_section_title", o.sectionTitle);
+  setFieldIfPresent(feat, "origin_marker_id", o.markerId);
+  setFieldIfPresent(feat, "origin_marker_label", o.markerLabel);
+  setFieldIfPresent(feat, "origin_twt_ms", optionalDoubleVar(o.twtMs));
+  setFieldIfPresent(feat, "origin_depth_m", optionalDoubleVar(o.depthM));
+  setFieldIfPresent(feat, "origin_horizon", o.horizonName);
+  setFieldIfPresent(feat, "origin_stale", o.originStale ? 1 : 0);
+  setFieldIfPresent(feat, "origin_stale_reason", o.staleReason);
+}
+
+void applyOriginChanges(QgsVectorLayer *vl, qint64 fid, const SourceOriginProvenance &o)
+{
+  const auto apply = [vl, fid](const char *field, const QVariant &val) {
+    const int idx = vl->fields().indexOf(QLatin1String(field));
+    if (idx >= 0)
+      vl->changeAttributeValue(fid, idx, val);
+  };
+  apply("origin_kind", originKindToString(o.kind));
+  apply("origin_section_id", o.sectionId);
+  apply("origin_section_title", o.sectionTitle);
+  apply("origin_marker_id", o.markerId);
+  apply("origin_marker_label", o.markerLabel);
+  apply("origin_twt_ms", optionalDoubleVar(o.twtMs));
+  apply("origin_depth_m", optionalDoubleVar(o.depthM));
+  apply("origin_horizon", o.horizonName);
+  apply("origin_stale", o.originStale ? 1 : 0);
+  apply("origin_stale_reason", o.staleReason);
+}
+
+SourceOriginProvenance readOriginFromFeature(const QgsFeature &f)
+{
+  SourceOriginProvenance o;
+  if (f.fields().indexOf(QStringLiteral("origin_kind")) < 0)
+    return o;
+  const double kNan = std::numeric_limits<double>::quiet_NaN();
+  o.kind = originKindFromString(readStrAttr(f, "origin_kind"));
+  o.sectionId = readStrAttr(f, "origin_section_id");
+  o.sectionTitle = readStrAttr(f, "origin_section_title");
+  o.markerId = readStrAttr(f, "origin_marker_id");
+  o.markerLabel = readStrAttr(f, "origin_marker_label");
+  o.twtMs = readDoubleAttr(f, "origin_twt_ms", kNan);
+  o.depthM = readDoubleAttr(f, "origin_depth_m", kNan);
+  o.horizonName = readStrAttr(f, "origin_horizon");
+  o.originStale = readIntAttr(f, "origin_stale", 0) != 0;
+  o.staleReason = readStrAttr(f, "origin_stale_reason");
+  return o;
 }
 
 QPolygonF extractExteriorPolygon(const QgsGeometry &geom)
@@ -328,6 +402,7 @@ paleo::VoidResult SourceSinkNativeSession::addSourceFeature(const SourceFeature 
   setFieldIfPresent(feat, "link_id", source.linkId);
   setFieldIfPresent(feat, "note", source.note);
   setFieldIfPresent(feat, "color_hex", source.colorHex);
+  applyOriginToFeature(feat, source.origin);
   feat.setGeometry(QgsGeometry::fromPointXY(QgsPointXY(source.point.x(), source.point.y())));
 
   QScopedValueRollback<bool> guard(m_impl->internalWrite, true);
@@ -400,9 +475,63 @@ paleo::VoidResult SourceSinkNativeSession::updateSourceAttributes(const SourceFe
   apply("link_id", source.linkId);
   apply("note", source.note);
   apply("color_hex", source.colorHex);
+  applyOriginChanges(vl, fid, source.origin);
   vl->endEditCommand();
   vl->triggerRepaint();
   return paleo::VoidResult::ok({});
+}
+
+paleo::VoidResult SourceSinkNativeSession::updateSourceProvenance(const QString &sourceId,
+                                                                  const SourceOriginProvenance &origin)
+{
+  if (!isAttached() || !m_impl->ensureEditable(m_impl->sourcesLayer))
+    return paleo::VoidResult::error(QStringLiteral("sourcesink.layer_not_editable"),
+                                    QStringLiteral("源图层未就绪或只读"));
+  QgsVectorLayer *vl = m_impl->sourcesLayer;
+  const auto fidOpt = findFeatureByKey(vl, sourceId);
+  if (!fidOpt)
+    return paleo::VoidResult::error(QStringLiteral("sourcesink.feature_not_found"),
+                                    QStringLiteral("未找到源点：%1").arg(sourceId));
+  QScopedValueRollback<bool> guard(m_impl->internalWrite, true);
+  vl->beginEditCommand(tr("更新源点溯源状态"));
+  applyOriginChanges(vl, *fidOpt, origin);
+  vl->endEditCommand();
+  vl->triggerRepaint();
+  return paleo::VoidResult::ok({});
+}
+
+paleo::VoidResult SourceSinkNativeSession::updateSourceGeometryAndProvenance(const SourceFeature &source)
+{
+  if (!isAttached() || !m_impl->ensureEditable(m_impl->sourcesLayer))
+    return paleo::VoidResult::error(QStringLiteral("sourcesink.layer_not_editable"),
+                                    QStringLiteral("源图层未就绪或只读"));
+  QgsVectorLayer *vl = m_impl->sourcesLayer;
+  const auto fidOpt = findFeatureByKey(vl, source.id);
+  if (!fidOpt)
+    return paleo::VoidResult::error(QStringLiteral("sourcesink.feature_not_found"),
+                                    QStringLiteral("未找到源点：%1").arg(source.id));
+  const qint64 fid = *fidOpt;
+  QScopedValueRollback<bool> guard(m_impl->internalWrite, true);
+  vl->beginEditCommand(tr("对齐源点到地震标注"));
+  QgsGeometry newGeom = QgsGeometry::fromPointXY(QgsPointXY(source.point.x(), source.point.y()));
+  if (!vl->changeGeometry(fid, newGeom))
+  {
+    vl->destroyEditCommand();
+    return paleo::VoidResult::error(QStringLiteral("sourcesink.update_geometry_failed"),
+                                    QStringLiteral("更新源点几何失败"));
+  }
+  const int nameIdx = vl->fields().indexOf(QStringLiteral("name"));
+  if (nameIdx >= 0)
+    vl->changeAttributeValue(fid, nameIdx, source.name);
+  applyOriginChanges(vl, fid, source.origin);
+  vl->endEditCommand();
+  vl->triggerRepaint();
+  return paleo::VoidResult::ok({});
+}
+
+bool SourceSinkNativeSession::hasProvenanceFields() const
+{
+  return isAttached() && m_impl->sourcesLayer->fields().indexOf(QStringLiteral("origin_kind")) >= 0;
 }
 
 paleo::VoidResult SourceSinkNativeSession::addSinkFeature(const SinkFeature &sink)
@@ -495,6 +624,7 @@ bool SourceSinkNativeSession::readLiveFeatures(QVector<SourceFeature> *sourcesOu
       s.linkId = readStrAttr(f, "link_id");
       s.note = readStrAttr(f, "note");
       s.colorHex = readStrAttr(f, "color_hex");
+      s.origin = readOriginFromFeature(f);
       sourcesOut->append(s);
     }
   }

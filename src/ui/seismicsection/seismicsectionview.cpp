@@ -207,6 +207,10 @@ public:
       QObject::connect(view, &SeismicSectionView::markAsEvidenceRequested, view,
                        m_hooks.markAsEvidence);
     }
+    if (m_hooks.addMarkerAsSource) {
+      QObject::connect(view, &SeismicSectionView::addMarkerAsSourceRequested, view,
+                       m_hooks.addMarkerAsSource);
+    }
     return paleo::Result<IPaleoView *>::ok(view);
   }
 
@@ -705,6 +709,12 @@ void SeismicSectionView::handlePointMarkerContextMenu(const QString &markerId,
   if (m_readOnly) evAct->setToolTip(tr("只读工程不允许修改证据挂接"));
   connect(evAct, &QAction::triggered, this, [this, markerId] {
     emit markAsEvidenceRequested(m_sectionId, markerId);
+  });
+  auto *srcAct = menu.addAction(tr("添加为源汇系统「源」…"));
+  srcAct->setEnabled(!m_readOnly);
+  if (m_readOnly) srcAct->setToolTip(tr("只读工程不允许添加源汇源点"));
+  connect(srcAct, &QAction::triggered, this, [this, markerId] {
+    emit addMarkerAsSourceRequested(m_sectionId, markerId);
   });
   auto *editAct = menu.addAction(tr("编辑标注详情…"));
   editAct->setEnabled(!m_readOnly);

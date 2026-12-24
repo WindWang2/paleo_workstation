@@ -136,7 +136,9 @@ bool sameDocumentContent( const SystemDocument &a, const SystemDocument &b )
     const auto &sb = b.sources[i];
     if ( sa.id != sb.id || sa.name != sb.name || !samePoint( sa.point, sb.point ) ||
          std::abs( sa.azimuthDeg - sb.azimuthDeg ) > 1e-6 || sa.linkId != sb.linkId ||
-         sa.note != sb.note || sa.colorHex != sb.colorHex )
+         sa.note != sb.note || sa.colorHex != sb.colorHex ||
+         sa.origin.kind != sb.origin.kind || sa.origin.sectionId != sb.origin.sectionId ||
+         sa.origin.markerId != sb.origin.markerId || sa.origin.originStale != sb.origin.originStale )
       return false;
   }
   for ( int i = 0; i < a.sinks.size(); ++i )
@@ -363,7 +365,8 @@ paleo::VoidResult SourceSinkWorkflow::openAsset( const QString &assetId )
 
 paleo::Result<QString> SourceSinkWorkflow::addSource( const QPointF &localPoint, double azimuthDeg,
                                                       const QString &name, const QString &linkId,
-                                                      const QString &note )
+                                                      const QString &note,
+                                                      const SourceOriginProvenance &origin )
 {
   const paleo::VoidResult wr = ensureWritable();
   if ( !wr )
@@ -379,12 +382,18 @@ paleo::Result<QString> SourceSinkWorkflow::addSource( const QPointF &localPoint,
   s.azimuthDeg = normalizeAzimuthDeg( azimuthDeg );
   s.linkId = linkId.trimmed();
   s.note = note.trimmed();
+  s.origin = origin;
 
   const paleo::VoidResult vr = validateSource( s );
   if ( !vr )
     return paleo::Result<QString>::error( vr.code(), vr.message() );
 
   m_doc.sources.append( s );
+  const bool needSchemaUpgrade =
+      origin.hasOrigin() && m_nativeSession && m_nativeSession->isAttached() &&
+      !m_nativeSession->hasProvenanceFields();
+  if ( needSchemaUpgrade )
+    m_nativeSession->detach( false );
   const paleo::VoidResult pr = ( m_autoSyncLayers && m_nativeSession && m_nativeSession->isAttached() )
       ? m_nativeSession->addSourceFeature( s )
       : persistWorkingCopy();
@@ -397,6 +406,194 @@ paleo::Result<QString> SourceSinkWorkflow::addSource( const QPointF &localPoint,
   emit documentChanged();
   emit statusMessage( QStringLiteral( "已添加源点 %1（方位角 %2°）" ).arg( s.name ).arg( s.azimuthDeg, 0, 'f', 1 ) );
   return paleo::Result<QString>::ok( s.id );
+}
+
+namespace
+{
+paleo::Result<QPointF> markerSeedToLocalPoint( const SeismicMarkerSeed &seed )
+{
+  if ( !isValidPoint( seed.mapPoint ) )
+    return paleo::Result<QPointF>::error( QStringLiteral( "sourcesink.invalid_marker_point" ),
+                                          QStringLiteral( "地震标注点缺少有效的平面坐标" ) );
+  const QString crs = seed.crsWkt.trimmed();
+  const QString localCrs = DataCatalog::localGridCrsWkt().trimmed();
+  if ( crs.isEmpty() || crs == localCrs )
+    return paleo::Result<QPointF>::ok( seed.mapPoint );
+  return transformPointToLocalGrid( seed.mapPoint, crs );
+}
+} // namespace
+
+paleo::Result<QString> SourceSinkWorkflow::addSourceFromSeismicMarker( const SeismicMarkerSeed &seed,
+                                                                       double azimuthDeg )
+{
+  if ( seed.sectionId.trimmed().isEmpty() || seed.markerId.trimmed().isEmpty() )
+    return paleo::Result<QString>::error( QStringLiteral( "sourcesink.invalid_marker_origin" ),
+                                          QStringLiteral( "地震标注点缺少剖面或标注标识" ) );
+  const auto ptRes = markerSeedToLocalPoint( seed );
+  if ( !ptRes )
+    return paleo::Result<QString>::error( ptRes.code(), ptRes.message() );
+  SourceOriginProvenance origin;
+  origin.kind = OriginKind::SeismicMarker;
+  origin.sectionId = seed.sectionId.trimmed();
+  origin.sectionTitle = seed.sectionTitle.trimmed();
+  origin.markerId = seed.markerId.trimmed();
+  origin.markerLabel = seed.markerLabel.trimmed();
+  origin.twtMs = seed.twtMs;
+  origin.depthM = seed.depthM;
+  origin.horizonName = seed.horizonName.trimmed().isEmpty() ? seed.unitPath.trimmed()
+                                                            : seed.horizonName.trimmed();
+  return addSource( ptRes.value(), azimuthDeg, seed.markerLabel, QString(), QString(), origin );
+}
+
+paleo::Result<QStringList> SourceSinkWorkflow::addSourcesFromSeismicMarkers(
+    const QVector<SeismicMarkerSeed> &seeds,
+    double defaultAzimuthDeg,
+    bool skipAlreadyLinked )
+{
+  const paleo::VoidResult wr = ensureWritable();
+  if ( !wr )
+    return paleo::Result<QStringList>::error( wr.code(), wr.message() );
+  if ( !m_hasDocument )
+    return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.no_document" ),
+                                              QStringLiteral( "请先新建或打开一个源汇系统" ) );
+  QStringList created;
+  int skipped = 0;
+  for ( const SeismicMarkerSeed &seed : seeds )
+  {
+    if ( skipAlreadyLinked )
+    {
+      bool exists = false;
+      for ( const SourceFeature &s : m_doc.sources )
+      {
+        if ( s.origin.isSeismicMarker() &&
+             s.origin.sectionId == seed.sectionId.trimmed() &&
+             s.origin.markerId == seed.markerId.trimmed() )
+        {
+          exists = true;
+          break;
+        }
+      }
+      if ( exists )
+      {
+        ++skipped;
+        continue;
+      }
+    }
+    const auto r = addSourceFromSeismicMarker( seed, defaultAzimuthDeg );
+    if ( !r )
+      return paleo::Result<QStringList>::error( r.code(), r.message() );
+    created.append( r.value() );
+  }
+  emit statusMessage( QStringLiteral( "已从地震标注点引入 %1 个源点%2" )
+                          .arg( created.size() )
+                          .arg( skipped > 0 ? QStringLiteral( "（跳过已关联 %1 个）" ).arg( skipped ) : QString() ) );
+  return paleo::Result<QStringList>::ok( std::move( created ) );
+}
+
+int SourceSinkWorkflow::refreshOriginStaleStates( const OriginMarkerLookup &lookup )
+{
+  if ( !m_hasDocument || !lookup )
+    return 0;
+  bool anyChanged = false;
+  int staleCount = 0;
+  for ( SourceFeature &s : m_doc.sources )
+  {
+    if ( !s.origin.isSeismicMarker() )
+      continue;
+    const auto opt = lookup( s.origin.sectionId, s.origin.markerId );
+    bool changed = false;
+    if ( !opt )
+    {
+      changed = refreshSourceOrigin( &s, nullptr, QString(), QString(), false );
+    }
+    else
+    {
+      const auto ptRes = markerSeedToLocalPoint( *opt );
+      const QPointF *ptPtr = ptRes.hasValue() ? &ptRes.value() : nullptr;
+      const QPointF localPt = ptPtr ? *ptPtr : QPointF();
+      changed = refreshSourceOrigin( &s, ptPtr ? &localPt : nullptr,
+                                     opt->sectionTitle, opt->markerLabel, true );
+    }
+    if ( changed )
+    {
+      anyChanged = true;
+      if ( !isReadOnly() && m_autoSyncLayers && m_nativeSession &&
+           m_nativeSession->isAttached() && m_nativeSession->hasProvenanceFields() )
+        (void)m_nativeSession->updateSourceProvenance( s.id, s.origin );
+    }
+    if ( s.origin.originStale )
+      ++staleCount;
+  }
+  if ( anyChanged )
+    emit documentChanged();
+  return staleCount;
+}
+
+paleo::VoidResult SourceSinkWorkflow::realignSourceToOrigin( const QString &sourceId,
+                                                             const OriginMarkerLookup &lookup )
+{
+  const paleo::VoidResult wr = ensureWritable();
+  if ( !wr )
+    return wr;
+  if ( !m_hasDocument )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_document" ),
+                                     QStringLiteral( "没有已打开的源汇系统" ) );
+  if ( !lookup )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_marker_lookup" ),
+                                     QStringLiteral( "未接线地震标注查询器" ) );
+  for ( SourceFeature &s : m_doc.sources )
+  {
+    if ( s.id != sourceId )
+      continue;
+    if ( !s.origin.isSeismicMarker() )
+      return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_seismic_origin" ),
+                                       QStringLiteral( "该源点未关联地震标注点" ) );
+    const auto opt = lookup( s.origin.sectionId, s.origin.markerId );
+    if ( !opt )
+      return paleo::VoidResult::error( QStringLiteral( "sourcesink.origin_marker_missing" ),
+                                       QStringLiteral( "上游地震标注点已不存在，无法对齐" ) );
+    const auto ptRes = markerSeedToLocalPoint( *opt );
+    if ( !ptRes )
+      return paleo::VoidResult::error( ptRes.code(), ptRes.message() );
+    const SourceFeature backup = s;
+    SourceSink::realignSourceToOrigin( &s, ptRes.value(), opt->sectionTitle, opt->markerLabel );
+    const paleo::VoidResult pr = ( m_autoSyncLayers && m_nativeSession &&
+                                   m_nativeSession->isAttached() &&
+                                   m_nativeSession->hasProvenanceFields() )
+        ? m_nativeSession->updateSourceGeometryAndProvenance( s )
+        : persistWorkingCopy();
+    if ( !pr )
+    {
+      s = backup;
+      return pr;
+    }
+    setDirty( true );
+    emit documentChanged();
+    emit statusMessage( QStringLiteral( "已将源点 %1 对齐到上游地震标注「%2」" )
+                            .arg( s.name, s.origin.markerLabel ) );
+    return paleo::VoidResult::ok( {} );
+  }
+  return paleo::VoidResult::error( QStringLiteral( "sourcesink.feature_not_found" ),
+                                   QStringLiteral( "未找到源点：%1" ).arg( sourceId ) );
+}
+
+paleo::VoidResult SourceSinkWorkflow::requestJumpToSourceOrigin( const QString &sourceId )
+{
+  if ( !m_hasDocument )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_document" ),
+                                     QStringLiteral( "没有已打开的源汇系统" ) );
+  for ( const SourceFeature &s : m_doc.sources )
+  {
+    if ( s.id != sourceId )
+      continue;
+    if ( !s.origin.isSeismicMarker() )
+      return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_seismic_origin" ),
+                                       QStringLiteral( "该源点未关联地震标注点" ) );
+    emit originJumpRequested( s.origin.sectionId, s.origin.markerId, s.point, s.origin.twtMs );
+    return paleo::VoidResult::ok( {} );
+  }
+  return paleo::VoidResult::error( QStringLiteral( "sourcesink.feature_not_found" ),
+                                   QStringLiteral( "未找到源点：%1" ).arg( sourceId ) );
 }
 
 paleo::VoidResult SourceSinkWorkflow::updateSourceAzimuth( const QString &sourceId, double azimuthDeg )

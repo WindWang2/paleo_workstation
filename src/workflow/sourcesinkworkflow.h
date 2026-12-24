@@ -13,6 +13,10 @@
 #include <QStringList>
 #include <QVector>
 
+#include <functional>
+#include <limits>
+#include <optional>
+
 class DataCatalog;
 class QgisCanvasController;
 class QgisLayerService;
@@ -34,6 +38,25 @@ struct PALEO_DOMAIN_MAPPING_WF_EXPORT CommitResult
   QString assetId;
   QString versionId;
 };
+
+struct PALEO_DOMAIN_MAPPING_WF_EXPORT SeismicMarkerSeed
+{
+  QString sectionId;
+  QString sectionTitle;
+  QString markerId;
+  QString markerLabel;
+  QString category;
+  QPointF mapPoint;
+  QString crsWkt;
+  double twtMs = std::numeric_limits<double>::quiet_NaN();
+  double depthM = std::numeric_limits<double>::quiet_NaN();
+  QString horizonName;
+  QString unitId;
+  QString unitPath;
+};
+
+using OriginMarkerLookup = std::function<std::optional<SeismicMarkerSeed>(
+    const QString &sectionId, const QString &markerId )>;
 
 class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
 {
@@ -70,7 +93,17 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
     paleo::Result<QString> addSource( const QPointF &localPoint, double azimuthDeg,
                                       const QString &name = QString(),
                                       const QString &linkId = QString(),
-                                      const QString &note = QString() );
+                                      const QString &note = QString(),
+                                      const SourceOriginProvenance &origin = {} );
+    paleo::Result<QString> addSourceFromSeismicMarker( const SeismicMarkerSeed &seed,
+                                                       double azimuthDeg = 0.0 );
+    paleo::Result<QStringList> addSourcesFromSeismicMarkers( const QVector<SeismicMarkerSeed> &seeds,
+                                                             double defaultAzimuthDeg = 0.0,
+                                                             bool skipAlreadyLinked = true );
+    int refreshOriginStaleStates( const OriginMarkerLookup &lookup );
+    paleo::VoidResult realignSourceToOrigin( const QString &sourceId,
+                                             const OriginMarkerLookup &lookup );
+    paleo::VoidResult requestJumpToSourceOrigin( const QString &sourceId );
     paleo::VoidResult updateSourceAzimuth( const QString &sourceId, double azimuthDeg );
     paleo::VoidResult updateSourceAttributes( const QString &sourceId, const QString &name,
                                               double azimuthDeg, const QString &linkId,
@@ -99,6 +132,8 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
     void documentChanged();
     void dirtyChanged( bool dirty );
     void versionCommitted( const QString &assetId, const QString &versionId );
+    void originJumpRequested( const QString &sectionId, const QString &markerId,
+                              const QPointF &localPoint, double twtMs );
     void statusMessage( const QString &text );
 
   private:

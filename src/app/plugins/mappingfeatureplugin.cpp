@@ -1,6 +1,8 @@
 // 层：组装根
 #include "mappingfeatureplugin.h"
 
+#include "../../domain/workspace/viewlinkageevent.h"
+#include "../../linkage/viewlinkagehub.h"
 #include "../../qgis/qgiscanvascontroller.h"
 #include "../../qgis/qgislayerservice.h"
 #include "../../services/host/ipaleoappcontext.h"
@@ -8,14 +10,134 @@
 #include "../../ui/pages/datalist.h"
 #include "../../ui/sourcesinkdrawcontroller.h"
 #include "../../workflow/mappingworkbench.h"
+#include "../../workflow/seismicsectionobjectcontroller.h"
 #include "../../workflow/sourcesinkworkflow.h"
 
 #include <QMainWindow>
 #include <QMetaObject>
 #include <QStatusBar>
 #include <QWidget>
+#include <cmath>
+#include <limits>
 
 namespace paleo::app::plugins {
+
+namespace {
+
+QVector<SourceSink::SeismicMarkerSeed> collectSeismicMarkerSeeds(
+    const paleo::seismicobj::SeismicSectionObjectController *ctl )
+{
+  QVector<SourceSink::SeismicMarkerSeed> out;
+  if ( !ctl )
+    return out;
+  for ( const auto &sec : ctl->collection().sections )
+  {
+    const QString secTitle = sec.lineCode.isEmpty()
+                                 ? sec.name
+                                 : QStringLiteral( "%1 (%2)" ).arg( sec.name, sec.lineCode );
+    for ( const auto &mk : sec.markers )
+    {
+      double mx = mk.mapX;
+      double my = mk.mapY;
+      if ( !( std::isfinite( mx ) && std::isfinite( my ) ) && sec.planar.isValid() )
+        (void)sec.planar.pointAtFraction( mk.traceFrac, &mx, &my );
+      SourceSink::SeismicMarkerSeed seed;
+      seed.sectionId = sec.id;
+      seed.sectionTitle = secTitle;
+      seed.markerId = mk.id;
+      seed.markerLabel = mk.name;
+      seed.category = mk.category;
+      seed.mapPoint = ( std::isfinite( mx ) && std::isfinite( my ) )
+                            ? QPointF( mx, my )
+                            : QPointF( std::numeric_limits<double>::quiet_NaN(),
+                                       std::numeric_limits<double>::quiet_NaN() );
+      seed.crsWkt = sec.planar.crs;
+      seed.twtMs = mk.twtMs;
+      seed.depthM = mk.depthM;
+      seed.horizonName = mk.stratumName;
+      seed.unitId = mk.strat.unitId;
+      seed.unitPath = mk.strat.unitPath;
+      out.append( std::move( seed ) );
+    }
+  }
+  return out;
+}
+
+void wireSeismicOriginLinkage(
+    paleo::host::IPaleoAppContext *app,
+    paleo::host::IPaleoShellHost &shell,
+    SourceSink::SourceSinkDrawController *sourceSinkCtl )
+{
+  if ( !app || !sourceSinkCtl )
+    return;
+  auto *seismicCtl = app->findService<paleo::seismicobj::SeismicSectionObjectController>(
+      QString::fromLatin1( paleo::host::ServiceIds::kSeismicSectionObjectController ) );
+  const auto safeSeismicCtl = QPointer<paleo::seismicobj::SeismicSectionObjectController>( seismicCtl );
+  sourceSinkCtl->setSeismicMarkerProvider( [safeSeismicCtl]() {
+    return collectSeismicMarkerSeeds( safeSeismicCtl.data() );
+  } );
+  if ( seismicCtl )
+  {
+    QObject::connect( seismicCtl, &paleo::seismicobj::SeismicSectionObjectController::sectionUpdated,
+                      sourceSinkCtl, [sourceSinkCtl]( const QString & ) {
+                        (void)sourceSinkCtl->refreshOriginStaleStates();
+                      } );
+    QObject::connect( seismicCtl, &paleo::seismicobj::SeismicSectionObjectController::collectionChanged,
+                      sourceSinkCtl, [sourceSinkCtl]() {
+                        (void)sourceSinkCtl->refreshOriginStaleStates();
+                      } );
+  }
+  sourceSinkCtl->setOriginJumpHandler(
+      [safeSeismicCtl, shellPtr = &shell]( const QString &sectionId, const QString &markerId,
+                                           const QPointF &localPoint, double twtMs ) {
+        shellPtr->triggerCommand( QStringLiteral( "view.openSeismicSectionTab" ),
+                                  QVariantMap{ { QStringLiteral( "sectionId" ), sectionId } } );
+        double traceFrac = -1.0;
+        double worldX = localPoint.x();
+        double worldY = localPoint.y();
+        double useTwt = twtMs;
+        if ( safeSeismicCtl )
+        {
+          if ( const auto *sec = safeSeismicCtl->sectionById( sectionId ) )
+          {
+            if ( const auto *mk = sec->findMarker( markerId ) )
+            {
+              traceFrac = mk->traceFrac;
+              if ( std::isfinite( mk->mapX ) && std::isfinite( mk->mapY ) )
+              {
+                worldX = mk->mapX;
+                worldY = mk->mapY;
+              }
+              if ( std::isfinite( mk->twtMs ) ) useTwt = mk->twtMs;
+            }
+          }
+          safeSeismicCtl->locateMarker( sectionId, markerId );
+        }
+        if ( auto *hub = shellPtr->linkageHub() )
+        {
+          auto ch = hub->viewChannel( QStringLiteral( "surface.compose" ) );
+          if ( ch == paleo::workspace::LinkageChannel::None )
+            ch = paleo::workspace::LinkageChannel::A;
+          paleo::workspace::ViewLinkageEvent ev;
+          ev.kind = paleo::workspace::LinkageEventKind::LocationFocus;
+          ev.channel = ch;
+          ev.originViewId = QStringLiteral( "sourcesink.origin_jump" );
+          ev.sectionId = sectionId;
+          ev.markerId = markerId;
+          ev.traceFraction = traceFrac;
+          if ( std::isfinite( useTwt ) )
+          {
+            ev.twtMs = useTwt;
+            ev.hasTwtMs = true;
+          }
+          ev.worldX = worldX;
+          ev.worldY = worldY;
+          hub->publish( ev );
+        }
+      } );
+}
+
+} // namespace
 
 MappingFeaturePlugin::MappingFeaturePlugin(QObject *parent) : QObject(parent) {}
 
@@ -106,6 +228,8 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
   }
 
   const auto mwPtr = QPointer<QWidget>(mw);
+  wireSeismicOriginLinkage(m_app, shell, m_sourceSinkCtl.data());
+
   shell.bindCommand(QStringLiteral("compose.sourcesink.new"),
                     [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {
                       if (m_sourceSinkCtl) m_sourceSinkCtl->promptNewOrOpen(mwPtr.data());
@@ -127,6 +251,31 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
                         return;
                       }
                       (void)m_sourceSinkCtl->startDrawSink();
+                    });
+  shell.bindCommand(QStringLiteral("compose.sourcesink.importFromSeismic"),
+                    [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {
+                      if (m_sourceSinkCtl) m_sourceSinkCtl->promptImportFromSeismicMarkers(mwPtr.data());
+                    });
+  shell.bindCommand(QStringLiteral("compose.sourcesink.addFromSeismicMarker"),
+                    [this, mwPtr, shellPtr = &shell](const paleo::command::CommandContext &,
+                                                     const QVariantMap &params) {
+                      if (!m_sourceSinkCtl) return;
+                      const QString secId = params.value(QStringLiteral("sectionId")).toString();
+                      const QString mkId = params.value(QStringLiteral("markerId")).toString();
+                      const auto res = m_sourceSinkCtl->addSourceFromSeismicMarker(secId, mkId, mwPtr.data());
+                      if (res) shellPtr->showPage(QStringLiteral("compose"));
+                    });
+  shell.bindCommand(QStringLiteral("compose.sourcesink.jumpToOrigin"),
+                    [this](const paleo::command::CommandContext &, const QVariantMap &params) {
+                      if (!m_sourceSinkCtl) return;
+                      (void)m_sourceSinkCtl->jumpToSourceOrigin(
+                          params.value(QStringLiteral("sourceId")).toString());
+                    });
+  shell.bindCommand(QStringLiteral("compose.sourcesink.realignOrigin"),
+                    [this](const paleo::command::CommandContext &, const QVariantMap &params) {
+                      if (!m_sourceSinkCtl) return;
+                      (void)m_sourceSinkCtl->realignSourceToOrigin(
+                          params.value(QStringLiteral("sourceId")).toString());
                     });
   shell.bindCommand(QStringLiteral("compose.sourcesink.open"),
                     [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {

@@ -12,9 +12,15 @@
 #include "services/commandspec.h"
 #include "services/previewdoc.h"
 #include "ui/pages/datalist.h"
+#include "ui/seismicsection/seismicsectionview.h"
 #include "ui/sourcesinkdrawcontroller.h"
+#include "ui/sourcesinkmarkerimportdialog.h"
 
+#include <QCheckBox>
+#include <QComboBox>
 #include <QDir>
+#include <QDoubleSpinBox>
+#include <QLineEdit>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTreeWidget>
@@ -77,6 +83,7 @@ class TstSourceSinkUi : public QObject
           QStringLiteral( "compose.sourcesink.new" ),
           QStringLiteral( "compose.sourcesink.drawSource" ),
           QStringLiteral( "compose.sourcesink.drawSink" ),
+          QStringLiteral( "compose.sourcesink.importFromSeismic" ),
           QStringLiteral( "compose.sourcesink.open" ),
           QStringLiteral( "compose.sourcesink.editAzimuth" ),
           QStringLiteral( "compose.sourcesink.saveVersion" ),
@@ -428,6 +435,103 @@ class TstSourceSinkUi : public QObject
       QVERIFY( ctl.commitVersion().hasValue() );
       QCOMPARE( proj->mapLayer( srcLayerId ), srcLayerPtr );
       QCOMPARE( proj->mapLayer( snkLayerId ), snkLayerPtr );
+    }
+
+    void markerImportDialogAndReverseOriginJumpAndSeismicMenu()
+    {
+      SourceSink::SeismicMarkerSeed m1;
+      m1.sectionId = QStringLiteral( "sec-1" );
+      m1.sectionTitle = QStringLiteral( "IL-100" );
+      m1.markerId = QStringLiteral( "mk-1" );
+      m1.markerLabel = QStringLiteral( "亮点甲" );
+      m1.category = QStringLiteral( "亮点" );
+      m1.mapPoint = QPointF( 100.0, 200.0 );
+      m1.twtMs = 1300.0;
+      m1.horizonName = QStringLiteral( "T1" );
+
+      SourceSink::SeismicMarkerSeed m2 = m1;
+      m2.sectionId = QStringLiteral( "sec-2" );
+      m2.sectionTitle = QStringLiteral( "XL-200" );
+      m2.markerId = QStringLiteral( "mk-2" );
+      m2.markerLabel = QStringLiteral( "构造高点乙" );
+      m2.category = QStringLiteral( "构造高点" );
+      m2.mapPoint = QPointF( 300.0, 400.0 );
+
+      const QSet<QString> linked{ SourceSink::SourceSinkMarkerImportDialog::originKey( m1.sectionId, m1.markerId ) };
+      SourceSink::SourceSinkMarkerImportDialog dlg( { m1, m2 }, linked );
+      QCOMPARE( dlg.visibleRowCount(), 2 );
+      // m1 is already linked so only m2 is checked by default
+      QCOMPARE( dlg.selectedSeeds().size(), 1 );
+      QCOMPARE( dlg.selectedSeeds().first().markerId, QStringLiteral( "mk-2" ) );
+
+      auto *hideLinked = dlg.findChild<QCheckBox *>( QStringLiteral( "ssImportHideLinkedCheck" ) );
+      auto *filterEdit = dlg.findChild<QLineEdit *>( QStringLiteral( "ssImportFilterEdit" ) );
+      auto *azSpin = dlg.findChild<QDoubleSpinBox *>( QStringLiteral( "ssImportAzimuthSpin" ) );
+      QVERIFY( hideLinked && filterEdit && azSpin );
+      hideLinked->setChecked( true );
+      QCOMPARE( dlg.visibleRowCount(), 1 );
+      filterEdit->setText( QStringLiteral( "不存在" ) );
+      QCOMPARE( dlg.visibleRowCount(), 0 );
+      filterEdit->clear();
+      hideLinked->setChecked( false );
+      QCOMPARE( dlg.visibleRowCount(), 2 );
+      azSpin->setValue( 135.0 );
+      QCOMPARE( dlg.defaultAzimuthDeg(), 135.0 );
+
+      // Controller addSourceFromSeismicMarker + reverse jump + realign
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      DataImportService importSvc;
+      importSvc.setProjectDir( tmp.path() );
+      DataCatalog *cat = importSvc.catalog();
+      SequenceFramework::Framework fw;
+      fw.name = QStringLiteral( "主格架" );
+      SequenceFramework::FrameworkUnit u;
+      u.id = QStringLiteral( "sfu-ui-mk" );
+      u.name = QStringLiteral( "SQ1" );
+      u.level = SequenceFramework::UnitLevel::Sequence;
+      u.topBoundary = QStringLiteral( "T1" );
+      u.baseBoundary = QStringLiteral( "T2" );
+      fw.units = { u };
+      QString err;
+      SequenceFramework::FrameworkStore fwStore( cat, tmp.path() );
+      QVERIFY2( fwStore.save( fw, &err ), qPrintable( err ) );
+
+      SourceSink::SourceSinkWorkflow wf;
+      wf.setAutoSyncLayers( false );
+      SourceSink::SourceSinkDrawController ctl( &wf );
+      ctl.bindProject( cat, tmp.path(), nullptr );
+      QVERIFY( ctl.createOrOpenForUnit( u.id ).hasValue() );
+
+      QVector<SourceSink::SeismicMarkerSeed> liveSeeds{ m1, m2 };
+      ctl.setSeismicMarkerProvider( [&liveSeeds]() { return liveSeeds; } );
+      QString jumpedSec, jumpedMk;
+      double jumpedTwt = 0.0;
+      ctl.setOriginJumpHandler( [&]( const QString &secId, const QString &mkId, const QPointF &, double twt ) {
+        jumpedSec = secId;
+        jumpedMk = mkId;
+        jumpedTwt = twt;
+      } );
+
+      const auto addRes = ctl.addSourceFromSeismicMarker( m1.sectionId, m1.markerId );
+      QVERIFY2( addRes.hasValue(), qPrintable( addRes.message() ) );
+      const QString srcId = addRes.value();
+      QVERIFY( ctl.jumpToSourceOrigin( srcId ).hasValue() );
+      QCOMPARE( jumpedSec, QStringLiteral( "sec-1" ) );
+      QCOMPARE( jumpedMk, QStringLiteral( "mk-1" ) );
+      QCOMPARE( jumpedTwt, 1300.0 );
+
+      liveSeeds[0].mapPoint = QPointF( 180.0, 260.0 );
+      QCOMPARE( ctl.refreshOriginStaleStates(), 1 );
+      QVERIFY( wf.document().sources[0].origin.originStale );
+      QVERIFY( ctl.realignSourceToOrigin( srcId ).hasValue() );
+      QCOMPARE( wf.document().sources[0].point, QPointF( 180.0, 260.0 ) );
+      QVERIFY( !wf.document().sources[0].origin.originStale );
+
+      // SeismicSectionView exposes addMarkerAsSourceRequested signal
+      const int sigIdx = seismic::SeismicSectionView::staticMetaObject.indexOfSignal(
+          "addMarkerAsSourceRequested(QString,QString)" );
+      QVERIFY( sigIdx >= 0 );
     }
 };
 

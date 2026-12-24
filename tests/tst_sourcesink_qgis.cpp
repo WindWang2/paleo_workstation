@@ -772,6 +772,87 @@ class TstSourceSinkQgis : public QObject
       host.stopCapture();
       SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
     }
+
+    void snapOntoCompanionSeismicMarkerAutoAttachesOriginProvenance()
+    {
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *canvas = canvasCtl.canvas();
+      QVERIFY( canvas != nullptr );
+      canvas->resize( 500, 500 );
+      const QgsCoordinateReferenceSystem crs = QgsCoordinateReferenceSystem::fromWkt( DataCatalog::localGridCrsWkt() );
+      canvas->setDestinationCrs( crs );
+      QgsProject *proj = canvas->project() ? canvas->project() : QgsProject::instance();
+      const auto cleanupProj = qScopeGuard( [&] { proj->removeAllMapLayers(); } );
+
+      auto *mkLayer = new QgsVectorLayer( QStringLiteral( "Point" ), QStringLiteral( "companion_markers" ),
+                                          QStringLiteral( "memory" ) );
+      mkLayer->setCrs( crs );
+      QVERIFY( mkLayer->isValid() );
+      QList<QgsField> fields;
+      fields.append( QgsField( QStringLiteral( "featureKey" ), QMetaType::QString ) );
+      fields.append( QgsField( QStringLiteral( "label" ), QMetaType::QString ) );
+      fields.append( QgsField( QStringLiteral( "role" ), QMetaType::QString ) );
+      fields.append( QgsField( QStringLiteral( "sectionId" ), QMetaType::QString ) );
+      fields.append( QgsField( QStringLiteral( "markerId" ), QMetaType::QString ) );
+      fields.append( QgsField( QStringLiteral( "twtMs" ), QMetaType::Double ) );
+      fields.append( QgsField( QStringLiteral( "extraJson" ), QMetaType::QString ) );
+      mkLayer->dataProvider()->addAttributes( fields );
+      mkLayer->updateFields();
+
+      QgsFeature feat( mkLayer->fields() );
+      feat.setGeometry( QgsGeometry::fromPointXY( QgsPointXY( 500.0, 500.0 ) ) );
+      feat.setAttribute( QStringLiteral( "featureKey" ), QStringLiteral( "mk-9" ) );
+      feat.setAttribute( QStringLiteral( "label" ), QStringLiteral( "亮点9" ) );
+      feat.setAttribute( QStringLiteral( "role" ), QStringLiteral( "seismic_marker" ) );
+      feat.setAttribute( QStringLiteral( "sectionId" ), QStringLiteral( "sec-9" ) );
+      feat.setAttribute( QStringLiteral( "markerId" ), QStringLiteral( "mk-9" ) );
+      feat.setAttribute( QStringLiteral( "twtMs" ), 1412.5 );
+      feat.setAttribute( QStringLiteral( "extraJson" ),
+                         QStringLiteral( R"({"sectionName":"IL-200","markerName":"亮点9","depthM":2100.0,"stratumName":"T2"})" ) );
+      QgsFeatureList fl{ feat };
+      mkLayer->dataProvider()->addFeatures( fl );
+      mkLayer->updateExtents();
+      proj->addMapLayer( mkLayer );
+
+      canvas->setExtent( QgsRectangle( 0, 0, 1000, 1000 ) );
+      canvas->refresh();
+
+      QgsSnappingConfig cfg( proj );
+      cfg.setEnabled( true );
+      cfg.setMode( Qgis::SnappingMode::AllLayers );
+      cfg.setTypeFlag( Qgis::SnappingType::Vertex );
+      cfg.setTolerance( 20.0 );
+      cfg.setUnits( Qgis::MapToolUnit::Pixels );
+      proj->setSnappingConfig( cfg );
+      canvas->snappingUtils()->setConfig( cfg );
+
+      QgsPointLocator::Match warm;
+      for ( int i = 0; i < 200 && !warm.isValid(); ++i )
+      {
+        warm = canvas->snappingUtils()->snapToMap( QgsPointXY( 500.0, 500.0 ) );
+        if ( !warm.isValid() ) QTest::qWait( 10 );
+      }
+      QVERIFY2( warm.isValid(), "companion marker snap locator ready" );
+
+      SourceSink::SourceSinkCanvasToolHost host;
+      QVERIFY( host.startSourceCapture( &canvasCtl ).hasValue() );
+      qRegisterMetaType<SourceSink::SourceOriginProvenance>( "SourceSink::SourceOriginProvenance" );
+      QSignalSpy originSpy( &host, &SourceSink::SourceSinkCanvasToolHost::sourceCapturedWithOrigin );
+      const QPoint nearMarker = canvasPxOf( canvas, QPointF( 504.0, 496.0 ) );
+      const QPoint eastTarget = canvasPxOf( canvas, QPointF( 700.0, 500.0 ) );
+      dragMouse( canvas, nearMarker, eastTarget );
+      QCOMPARE( originSpy.count(), 1 );
+      const auto origin = originSpy.first().at( 2 ).value<SourceSink::SourceOriginProvenance>();
+      QCOMPARE( origin.kind, SourceSink::OriginKind::SeismicMarker );
+      QCOMPARE( origin.sectionId, QStringLiteral( "sec-9" ) );
+      QCOMPARE( origin.sectionTitle, QStringLiteral( "IL-200" ) );
+      QCOMPARE( origin.markerId, QStringLiteral( "mk-9" ) );
+      QCOMPARE( origin.markerLabel, QStringLiteral( "亮点9" ) );
+      QVERIFY( std::abs( origin.twtMs - 1412.5 ) < 1e-6 );
+      QVERIFY( std::abs( origin.depthM - 2100.0 ) < 1e-6 );
+      QCOMPARE( origin.horizonName, QStringLiteral( "T2" ) );
+      host.stopCapture();
+    }
 };
 
 QTEST_MAIN( TstSourceSinkQgis )

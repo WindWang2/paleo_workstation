@@ -20,6 +20,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
+#include <cmath>
+#include <limits>
 #include <memory>
 
 namespace SourceSink
@@ -130,9 +132,25 @@ double readDoubleField( OGRFeatureH f, const char *name, double fallback )
   return OGR_F_GetFieldAsDouble( f, idx );
 }
 
+int readIntField( OGRFeatureH f, const char *name, int fallback )
+{
+  const int idx = OGR_F_GetFieldIndex( f, name );
+  if ( idx < 0 || !OGR_F_IsFieldSetAndNotNull( f, idx ) )
+    return fallback;
+  return OGR_F_GetFieldAsInteger( f, idx );
+}
+
+void setOptionalDoubleField( OGRFeatureH f, const char *name, double val )
+{
+  const int idx = OGR_F_GetFieldIndex( f, name );
+  if ( idx >= 0 && std::isfinite( val ) )
+    OGR_F_SetFieldDouble( f, idx, val );
+}
+
 bool writeSourcesLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
                         const QVector<SourceFeature> &sources,
-                        const char *layerName, QString *error )
+                        const char *layerName, QString *error,
+                        bool includeProvenance = true )
 {
   OGRLayerH layer = GDALDatasetCreateLayer( ds, layerName, srs, wkbPoint, nullptr );
   if ( !layer )
@@ -152,6 +170,24 @@ bool writeSourcesLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
       *error = QStringLiteral( "创建 sources 字段失败" );
     return false;
   }
+  if ( includeProvenance )
+  {
+    if ( !createField( layer, "origin_kind", OFTString ) ||
+         !createField( layer, "origin_section_id", OFTString ) ||
+         !createField( layer, "origin_section_title", OFTString ) ||
+         !createField( layer, "origin_marker_id", OFTString ) ||
+         !createField( layer, "origin_marker_label", OFTString ) ||
+         !createField( layer, "origin_twt_ms", OFTReal ) ||
+         !createField( layer, "origin_depth_m", OFTReal ) ||
+         !createField( layer, "origin_horizon", OFTString ) ||
+         !createField( layer, "origin_stale", OFTInteger ) ||
+         !createField( layer, "origin_stale_reason", OFTString ) )
+    {
+      if ( error )
+        *error = QStringLiteral( "创建 sources 溯源字段失败" );
+      return false;
+    }
+  }
 
   OGRFeatureDefnH defn = OGR_L_GetLayerDefn( layer );
   for ( const SourceFeature &s : sources )
@@ -163,6 +199,28 @@ bool writeSourcesLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
     OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "link_id" ), s.linkId.toUtf8().constData() );
     OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "note" ), s.note.toUtf8().constData() );
     OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "color_hex" ), s.colorHex.toUtf8().constData() );
+    if ( includeProvenance )
+    {
+      const SourceOriginProvenance &o = s.origin;
+      OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "origin_kind" ),
+                            originKindToString( o.kind ).toUtf8().constData() );
+      OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "origin_section_id" ),
+                            o.sectionId.toUtf8().constData() );
+      OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "origin_section_title" ),
+                            o.sectionTitle.toUtf8().constData() );
+      OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "origin_marker_id" ),
+                            o.markerId.toUtf8().constData() );
+      OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "origin_marker_label" ),
+                            o.markerLabel.toUtf8().constData() );
+      setOptionalDoubleField( feat.get(), "origin_twt_ms", o.twtMs );
+      setOptionalDoubleField( feat.get(), "origin_depth_m", o.depthM );
+      OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "origin_horizon" ),
+                            o.horizonName.toUtf8().constData() );
+      OGR_F_SetFieldInteger( feat.get(), OGR_F_GetFieldIndex( feat.get(), "origin_stale" ),
+                             o.originStale ? 1 : 0 );
+      OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "origin_stale_reason" ),
+                            o.staleReason.toUtf8().constData() );
+    }
 
     GeomPtr pt( OGR_G_CreateGeometry( wkbPoint ) );
     OGR_G_SetPoint_2D( pt.get(), 0, s.point.x(), s.point.y() );
@@ -386,6 +444,20 @@ paleo::Result<SystemDocument> SourceSinkStore::readGpkg( const QString &gpkgPath
       s.linkId = readStringField( feat.get(), "link_id" );
       s.note = readStringField( feat.get(), "note" );
       s.colorHex = readStringField( feat.get(), "color_hex" );
+      if ( OGR_F_GetFieldIndex( feat.get(), "origin_kind" ) >= 0 )
+      {
+        const double kNan = std::numeric_limits<double>::quiet_NaN();
+        s.origin.kind = originKindFromString( readStringField( feat.get(), "origin_kind" ) );
+        s.origin.sectionId = readStringField( feat.get(), "origin_section_id" );
+        s.origin.sectionTitle = readStringField( feat.get(), "origin_section_title" );
+        s.origin.markerId = readStringField( feat.get(), "origin_marker_id" );
+        s.origin.markerLabel = readStringField( feat.get(), "origin_marker_label" );
+        s.origin.twtMs = readDoubleField( feat.get(), "origin_twt_ms", kNan );
+        s.origin.depthM = readDoubleField( feat.get(), "origin_depth_m", kNan );
+        s.origin.horizonName = readStringField( feat.get(), "origin_horizon" );
+        s.origin.originStale = readIntField( feat.get(), "origin_stale", 0 ) != 0;
+        s.origin.staleReason = readStringField( feat.get(), "origin_stale_reason" );
+      }
       doc.sources.append( s );
     }
   }
@@ -464,7 +536,7 @@ paleo::Result<QStringList> SourceSinkStore::exportVector( const SystemDocument &
     {
       GDALDeleteDataset( drv, srcShp.toUtf8().constData() );
       DatasetPtr ds( GDALCreate( drv, srcShp.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr ) );
-      if ( !ds || !writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr ) )
+      if ( !ds || !writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr, false ) )
         return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.shp_write_failed" ), layerErr );
       written.append( srcShp );
     }
@@ -481,7 +553,7 @@ paleo::Result<QStringList> SourceSinkStore::exportVector( const SystemDocument &
       // 空文档也导出空 sources 层，保证输出可追踪。
       GDALDeleteDataset( drv, srcShp.toUtf8().constData() );
       DatasetPtr ds( GDALCreate( drv, srcShp.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr ) );
-      if ( !ds || !writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr ) )
+      if ( !ds || !writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr, false ) )
         return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.shp_write_failed" ), layerErr );
       written.append( srcShp );
     }
@@ -516,6 +588,19 @@ paleo::Result<QStringList> SourceSinkStore::exportVector( const SystemDocument &
         props.insert( QStringLiteral( "link_id" ), s.linkId );
       if ( !s.note.isEmpty() )
         props.insert( QStringLiteral( "note" ), s.note );
+      if ( s.origin.hasOrigin() )
+      {
+        props.insert( QStringLiteral( "originKind" ), originKindToString( s.origin.kind ) );
+        if ( !s.origin.sectionId.isEmpty() ) props.insert( QStringLiteral( "originSectionId" ), s.origin.sectionId );
+        if ( !s.origin.sectionTitle.isEmpty() ) props.insert( QStringLiteral( "originSectionTitle" ), s.origin.sectionTitle );
+        if ( !s.origin.markerId.isEmpty() ) props.insert( QStringLiteral( "originMarkerId" ), s.origin.markerId );
+        if ( !s.origin.markerLabel.isEmpty() ) props.insert( QStringLiteral( "originMarkerLabel" ), s.origin.markerLabel );
+        if ( std::isfinite( s.origin.twtMs ) ) props.insert( QStringLiteral( "originTwtMs" ), s.origin.twtMs );
+        if ( std::isfinite( s.origin.depthM ) ) props.insert( QStringLiteral( "originDepthM" ), s.origin.depthM );
+        if ( !s.origin.horizonName.isEmpty() ) props.insert( QStringLiteral( "originHorizon" ), s.origin.horizonName );
+        props.insert( QStringLiteral( "originStale" ), s.origin.originStale );
+        if ( !s.origin.staleReason.isEmpty() ) props.insert( QStringLiteral( "originStaleReason" ), s.origin.staleReason );
+      }
 
       QJsonObject f;
       f.insert( QStringLiteral( "type" ), QStringLiteral( "Feature" ) );

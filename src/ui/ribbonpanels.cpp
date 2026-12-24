@@ -830,6 +830,7 @@ void PaleoMainWindow::buildSourceSinkRibbonPanel(SARibbonCategory *cat)
   ss->addLargeAction(makeAct(QStringLiteral("compose.sourcesink.new"), tr("新建源汇系统"), "mActionNewMap.svg", "ribbonSourceSinkNew"));
   ss->addSmallAction(makeAct(QStringLiteral("compose.sourcesink.drawSource"), tr("绘制源"), "mActionCapturePoint.svg", "ribbonSourceSinkDrawSource"));
   ss->addSmallAction(makeAct(QStringLiteral("compose.sourcesink.drawSink"), tr("绘制汇"), "mActionCapturePolygon.svg", "ribbonSourceSinkDrawSink"));
+  ss->addSmallAction(makeAct(QStringLiteral("compose.sourcesink.importFromSeismic"), tr("引入地震源点"), "mActionAddLayer.svg", "ribbonSourceSinkImportSeismic"));
   ss->addSmallAction(makeAct(QStringLiteral("compose.sourcesink.open"), tr("打开 / 编辑"), "mActionToggleEditing.svg", "ribbonSourceSinkOpen"));
   ss->addSmallAction(makeAct(QStringLiteral("compose.sourcesink.editAzimuth"), tr("编辑源方位"), "mActionPropertiesWidget.svg", "ribbonSourceSinkEditAzimuth"));
   ss->addSmallAction(makeAct(QStringLiteral("compose.sourcesink.saveVersion"), tr("保存版本"), "mActionFileSave.svg", "ribbonSourceSinkSaveVersion"));

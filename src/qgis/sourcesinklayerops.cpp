@@ -43,9 +43,12 @@
 
 #include <QColor>
 #include <QImage>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QPointer>
 #include <cmath>
+#include <limits>
 #include <memory>
 
 namespace SourceSink
@@ -143,12 +146,56 @@ QgsVectorLayer *findSourceSinkLayer( QgsProject *proj, const QString &unitId, bo
   return nullptr;
 }
 
+SourceOriginProvenance extractSeismicMarkerOrigin( const QgsPointLocator::Match &match )
+{
+  SourceOriginProvenance origin;
+  if ( !match.isValid() || !match.layer() )
+    return origin;
+  QgsVectorLayer *vl = match.layer();
+  if ( vl->fields().indexOf( QStringLiteral( "role" ) ) < 0 ||
+       vl->fields().indexOf( QStringLiteral( "sectionId" ) ) < 0 ||
+       vl->fields().indexOf( QStringLiteral( "markerId" ) ) < 0 )
+    return origin;
+  const QgsFeature feat = vl->getFeature( match.featureId() );
+  if ( !feat.isValid() || feat.attribute( QStringLiteral( "role" ) ).toString() != QLatin1String( "seismic_marker" ) )
+    return origin;
+  origin.kind = OriginKind::SeismicMarker;
+  origin.sectionId = feat.attribute( QStringLiteral( "sectionId" ) ).toString();
+  origin.markerId = feat.attribute( QStringLiteral( "markerId" ) ).toString();
+  if ( feat.fields().indexOf( QStringLiteral( "label" ) ) >= 0 )
+    origin.markerLabel = feat.attribute( QStringLiteral( "label" ) ).toString();
+  if ( feat.fields().indexOf( QStringLiteral( "twtMs" ) ) >= 0 )
+  {
+    bool ok = false;
+    const double twt = feat.attribute( QStringLiteral( "twtMs" ) ).toDouble( &ok );
+    if ( ok && std::isfinite( twt ) ) origin.twtMs = twt;
+  }
+  if ( feat.fields().indexOf( QStringLiteral( "extraJson" ) ) >= 0 )
+  {
+    const QJsonObject extra = QJsonDocument::fromJson(
+        feat.attribute( QStringLiteral( "extraJson" ) ).toString().toUtf8() ).object();
+    const QString secName = extra.value( QStringLiteral( "sectionName" ) ).toString();
+    if ( !secName.isEmpty() ) origin.sectionTitle = secName;
+    const QString mkName = extra.value( QStringLiteral( "markerName" ) ).toString();
+    if ( !mkName.isEmpty() ) origin.markerLabel = mkName;
+    if ( extra.contains( QStringLiteral( "depthM" ) ) && extra.value( QStringLiteral( "depthM" ) ).isDouble() )
+    {
+      const double d = extra.value( QStringLiteral( "depthM" ) ).toDouble();
+      if ( std::isfinite( d ) ) origin.depthM = d;
+    }
+    origin.horizonName = extra.value( QStringLiteral( "stratumName" ) ).toString();
+    if ( origin.horizonName.isEmpty() )
+      origin.horizonName = extra.value( QStringLiteral( "unitPath" ) ).toString();
+  }
+  return origin;
+}
+
 // 源绘制工具：基于 QgsMapToolCapture(CapturePoint) 复用原生磁吸与 QgsSnapIndicator；
 // 左键落点拖曳定方位（写入 azimuthDeg 属性），松开完成；Esc/右键取消。
 class SourcePointAzimuthTool : public QgsMapToolCapture
 {
   public:
-    using DoneCb = std::function<void( const QPointF &, double )>;
+    using DoneCb = std::function<void( const QPointF &, double, const SourceOriginProvenance & )>;
     using AbortCb = std::function<void()>;
 
     SourcePointAzimuthTool( QgsMapCanvas *canvas, DoneCb onDone, AbortCb onAbort )
@@ -192,6 +239,7 @@ class SourcePointAzimuthTool : public QgsMapToolCapture
       if ( e->button() == Qt::LeftButton )
       {
         const QgsPointXY pt = e->snapPoint();
+        m_capturedOrigin = extractSeismicMarkerOrigin( e->mapPointMatch() );
         m_origin = QPointF( pt.x(), pt.y() );
         m_dragging = true;
         clearRubber();
@@ -220,10 +268,12 @@ class SourcePointAzimuthTool : public QgsMapToolCapture
       const QPointF target( endPt.x(), endPt.y() );
       const double dist = std::hypot( target.x() - m_origin.x(), target.y() - m_origin.y() );
       const double az = dist > 1e-6 ? azimuthFromPoints( m_origin, target ) : 0.0;
+      const SourceOriginProvenance capturedOrigin = m_capturedOrigin;
+      m_capturedOrigin = {};
       m_dragging = false;
       clearRubber();
       if ( m_onDone )
-        m_onDone( m_origin, az );
+        m_onDone( m_origin, az, capturedOrigin );
     }
 
     void keyPressEvent( QKeyEvent *e ) override
@@ -251,6 +301,7 @@ class SourcePointAzimuthTool : public QgsMapToolCapture
     DoneCb m_onDone;
     AbortCb m_onAbort;
     QPointF m_origin;
+    SourceOriginProvenance m_capturedOrigin;
     bool m_dragging = false;
     QgsRubberBand *m_rubber = nullptr;
 };
@@ -738,14 +789,17 @@ paleo::VoidResult SourceSinkCanvasToolHost::startSourceCapture( QgisCanvasContro
     canvasCtl->canvas()->setCurrentLayer( vl );
   auto *tool = new SourcePointAzimuthTool(
       canvasCtl->canvas(),
-      [this, ctl = QPointer<QgisCanvasController>( canvasCtl )]( const QPointF &pt, double az ) {
+      [this, ctl = QPointer<QgisCanvasController>( canvasCtl )]( const QPointF &pt, double az,
+                                                                 const SourceOriginProvenance &origin ) {
         const auto res = transformPointFromCanvas( ctl.data(), pt );
         if ( !res )
         {
           emit captureError( res.message() );
           return;
         }
-        emit sourceCaptured( res.value(), normalizeAzimuthDeg( az ) );
+        const double normAz = normalizeAzimuthDeg( az );
+        emit sourceCaptured( res.value(), normAz );
+        emit sourceCapturedWithOrigin( res.value(), normAz, origin );
       },
       [this]() {
         stopCapture();

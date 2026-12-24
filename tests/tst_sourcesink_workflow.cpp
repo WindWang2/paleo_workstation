@@ -192,6 +192,95 @@ class TstSourceSinkWorkflow : public QObject
       QCOMPARE( wf.document().sources[0].name, QStringLiteral( "草稿源" ) );
       QCOMPARE( wf.document().sources[0].azimuthDeg, 77.5 );
     }
+
+    void seismicMarkerImportStaleTrackingAndOneClickRealign()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString projDir = tmp.path();
+      DataCatalog cat;
+      QVERIFY( cat.open( projDir ) );
+
+      SequenceFramework::Framework fw;
+      fw.name = QStringLiteral( "主格架" );
+      SequenceFramework::FrameworkUnit u;
+      u.id = QStringLiteral( "sfu-mk" );
+      u.name = QStringLiteral( "SQ1" );
+      u.level = SequenceFramework::UnitLevel::Sequence;
+      u.topBoundary = QStringLiteral( "T1" );
+      u.baseBoundary = QStringLiteral( "T2" );
+      fw.units = { u };
+      QString err;
+      SequenceFramework::FrameworkStore fwStore( &cat, projDir );
+      QVERIFY2( fwStore.save( fw, &err ), qPrintable( err ) );
+
+      SourceSink::SourceSinkWorkflow wf;
+      wf.setAutoSyncLayers( false );
+      wf.bindProject( &cat, projDir );
+      QVERIFY2( wf.createOrOpenForUnit( u.id ).hasValue(), "create" );
+
+      SourceSink::SeismicMarkerSeed m1;
+      m1.sectionId = QStringLiteral( "sec-1" );
+      m1.sectionTitle = QStringLiteral( "IL-100" );
+      m1.markerId = QStringLiteral( "mk-1" );
+      m1.markerLabel = QStringLiteral( "高点1" );
+      m1.mapPoint = QPointF( 100.0, 200.0 );
+      m1.twtMs = 1200.0;
+      m1.depthM = 1800.0;
+      m1.horizonName = QStringLiteral( "T1" );
+
+      SourceSink::SeismicMarkerSeed m2 = m1;
+      m2.markerId = QStringLiteral( "mk-2" );
+      m2.markerLabel = QStringLiteral( "高点2" );
+      m2.mapPoint = QPointF( 300.0, 400.0 );
+
+      const auto singleRes = wf.addSourceFromSeismicMarker( m1, 90.0 );
+      QVERIFY2( singleRes.hasValue(), qPrintable( singleRes.message() ) );
+      const QString src1Id = singleRes.value();
+
+      // Batch import skips already-linked m1 and adds m2
+      const auto batchRes = wf.addSourcesFromSeismicMarkers( { m1, m2 }, 45.0, true );
+      QVERIFY2( batchRes.hasValue(), qPrintable( batchRes.message() ) );
+      QCOMPARE( batchRes.value().size(), 1 );
+      QCOMPARE( wf.document().sources.size(), 2 );
+
+      // Jump signal emits sectionId/markerId/twtMs
+      QSignalSpy jumpSpy( &wf, &SourceSink::SourceSinkWorkflow::originJumpRequested );
+      QVERIFY( wf.requestJumpToSourceOrigin( src1Id ).hasValue() );
+      QCOMPARE( jumpSpy.count(), 1 );
+      QCOMPARE( jumpSpy.first().at( 0 ).toString(), QStringLiteral( "sec-1" ) );
+      QCOMPARE( jumpSpy.first().at( 1 ).toString(), QStringLiteral( "mk-1" ) );
+      QCOMPARE( jumpSpy.first().at( 3 ).toDouble(), 1200.0 );
+
+      // Move m1 upstream -> refresh marks originStale without overwriting point
+      SourceSink::SeismicMarkerSeed m1Moved = m1;
+      m1Moved.mapPoint = QPointF( 160.0, 240.0 );
+      const auto lookupMoved = [&]( const QString &secId, const QString &mkId )
+          -> std::optional<SourceSink::SeismicMarkerSeed> {
+        if ( secId == QLatin1String( "sec-1" ) && mkId == QLatin1String( "mk-1" ) ) return m1Moved;
+        if ( secId == QLatin1String( "sec-1" ) && mkId == QLatin1String( "mk-2" ) ) return m2;
+        return std::nullopt;
+      };
+      QCOMPARE( wf.refreshOriginStaleStates( lookupMoved ), 1 );
+      QCOMPARE( wf.document().sources[0].point, QPointF( 100.0, 200.0 ) );
+      QVERIFY( wf.document().sources[0].origin.originStale );
+      QCOMPARE( wf.document().sources[0].origin.staleReason, QStringLiteral( "marker_moved" ) );
+
+      // Delete m1 upstream -> staleReason becomes marker_deleted
+      const auto lookupDeleted = [&]( const QString &secId, const QString &mkId )
+          -> std::optional<SourceSink::SeismicMarkerSeed> {
+        if ( secId == QLatin1String( "sec-1" ) && mkId == QLatin1String( "mk-2" ) ) return m2;
+        return std::nullopt;
+      };
+      QCOMPARE( wf.refreshOriginStaleStates( lookupDeleted ), 1 );
+      QCOMPARE( wf.document().sources[0].origin.staleReason, QStringLiteral( "marker_deleted" ) );
+
+      // Realign updates point and clears originStale
+      QVERIFY2( wf.realignSourceToOrigin( src1Id, lookupMoved ).hasValue(), "realign" );
+      QCOMPARE( wf.document().sources[0].point, QPointF( 160.0, 240.0 ) );
+      QVERIFY( !wf.document().sources[0].origin.originStale );
+      QVERIFY( wf.document().sources[0].origin.staleReason.isEmpty() );
+    }
 };
 
 QTEST_MAIN( TstSourceSinkWorkflow )

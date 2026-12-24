@@ -222,6 +222,8 @@ class TestLayerTreeAuxiliary : public QObject
       auto *addBtn = panel.findChild<QToolButton *>(QStringLiteral("layerTreeAddLayerButton"));
       QVERIFY(addBtn);
       QVERIFY(addBtn->isVisibleTo(&panel));
+      QVERIFY(!addBtn->text().isEmpty());
+      QCOMPARE(addBtn->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
       QSignalSpy addSpy(&panel, &LayerTreePanel::addLayerRequested);
       addBtn->click();
       QCOMPARE(addSpy.count(), 1);

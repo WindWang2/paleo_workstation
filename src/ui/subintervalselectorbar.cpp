@@ -134,16 +134,16 @@ SubIntervalSelectorBar::SubIntervalSelectorBar( SelectionContext *selection, QWi
   m_schemeCombo->setToolTip( tr( "地层解释方案。可输入关键字过滤；列表超过一页时可翻页。"
                                  "切换后分析选择写入该方案稳定 ID；无提交方案时显示工程草稿。" ) );
   // whatsThis 留给 help::applyWhatsThis 目录回填，避免构造期文案遮蔽目录真值。
-  const int maxComboW = fontMetrics().horizontalAdvance( QStringLiteral( "地" ) ) * 10;
-  m_schemeCombo->setMinimumContentsLength( 6 ); // 可编辑+清除钮占位，留足中文方案名
+  const int cjkW = fontMetrics().horizontalAdvance( QStringLiteral( "地" ) );
+  const int maxComboW = cjkW * 16 + 64;
+  m_schemeCombo->setMinimumContentsLength( 8 ); // 可编辑+清除钮占位，留足中文方案名
   m_schemeCombo->setIconSize( PaleoIcons::toolbarSize() );
   m_schemeCombo->setSizeAdjustPolicy( QComboBox::AdjustToMinimumContentsLengthWithIcon );
   m_schemeCombo->setMaximumWidth( maxComboW );
   if ( QAbstractItemView *v = m_schemeCombo->view() )
-    v->setMinimumWidth( fontMetrics().horizontalAdvance( QStringLiteral( "地" ) ) * 20 );
-  // 宽度足够时按内容展开；画布变窄时先让方案框收缩（全名在 tooltip/下拉里），
-  // 不去挤「界限」按钮与层段选择框。
-  m_schemeCombo->setMinimumWidth( fontMetrics().horizontalAdvance( QStringLiteral( "M" ) ) * 5 );
+    v->setMinimumWidth( cjkW * 20 );
+  // 可编辑框内置清除钮与下拉箭头，留足最小宽度以免方案名被挤成 1–2 字。
+  m_schemeCombo->setMinimumWidth( cjkW * 8 + 64 );
   enableSearchableCombo( m_schemeCombo );
   connect( m_schemeCombo, QOverload<int>::of( &QComboBox::currentIndexChanged ), this,
            &SubIntervalSelectorBar::onSchemeChanged );
@@ -181,13 +181,13 @@ SubIntervalSelectorBar::SubIntervalSelectorBar( SelectionContext *selection, QWi
   m_revisionCombo->setToolTip( tr( "方案修订快照（不可变）。可输入关键字过滤；超多修订时分页。"
                                    "选择后 UnitSelection.revision 写入该修订；分析成果按修订对齐。" ) );
   // whatsThis 留给 help::applyWhatsThis 目录回填，避免构造期文案遮蔽目录真值。
-  m_revisionCombo->setMinimumContentsLength( 6 );
+  m_revisionCombo->setMinimumContentsLength( 7 );
   m_revisionCombo->setIconSize( PaleoIcons::toolbarSize() );
   m_revisionCombo->setSizeAdjustPolicy( QComboBox::AdjustToMinimumContentsLengthWithIcon );
-  m_revisionCombo->setMaximumWidth( maxComboW );
+  m_revisionCombo->setMaximumWidth( cjkW * 14 + 64 );
   if ( QAbstractItemView *v = m_revisionCombo->view() )
-    v->setMinimumWidth( fontMetrics().horizontalAdvance( QStringLiteral( "地" ) ) * 28 );
-  m_revisionCombo->setMinimumWidth( fontMetrics().horizontalAdvance( QStringLiteral( "M" ) ) * 5 );
+    v->setMinimumWidth( cjkW * 28 );
+  m_revisionCombo->setMinimumWidth( cjkW * 7 + 64 );
   enableSearchableCombo( m_revisionCombo );
   connect( m_revisionCombo, QOverload<int>::of( &QComboBox::currentIndexChanged ), this,
            &SubIntervalSelectorBar::onRevisionChanged );
@@ -337,9 +337,9 @@ void SubIntervalSelectorBar::buildSecondaryCombo( QWidget *row, QHBoxLayout *lay
   m_secondary = new QComboBox( row );
   m_secondary->setObjectName( QStringLiteral( "subIntervalSecondaryCombo" ) );
   m_secondary->setAccessibleName( tr( "二级层段" ) );
-  m_secondary->setMinimumContentsLength( 6 );
-  m_secondary->setSizeAdjustPolicy( QComboBox::AdjustToMinimumContentsLengthWithIcon );
-  m_secondary->setMaximumWidth( fontMetrics().horizontalAdvance( QStringLiteral( "地" ) ) * 12 );
+  m_secondary->setMinimumContentsLength( 10 );
+  m_secondary->setSizeAdjustPolicy( QComboBox::AdjustToContents );
+  m_secondary->setMaximumWidth( fontMetrics().horizontalAdvance( QStringLiteral( "地" ) ) * 16 + 32 );
   m_secondary->setEnabled( false );
   m_secondary->setToolTip( tr( "当前一级层段暂无二级地震层位（如 horizon_charisma），使用一级整段。" ) );
   connect( m_secondary, QOverload<int>::of( &QComboBox::currentIndexChanged ), this,

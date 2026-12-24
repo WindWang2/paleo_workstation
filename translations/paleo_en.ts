@@ -1422,7 +1422,29 @@ Tools declared in the current round (interpret results and side effects faithful
             <source>请将新工程保存到可用的数据盘 %1。</source>
             <translation>Save the new project to the available data drive %1.</translation>
         </message>
-    </context>
+        <message>
+        <source>无法写入工程目录</source>
+        <translation>Cannot Write to Project Directory</translation>
+    </message>
+    <message>
+        <source>无法在工程目录创建写锁（可能是目录只读或无写入权限）：
+%1
+
+是否以只读模式继续打开？</source>
+        <translation>Cannot create a write lock in the project directory (it may be read-only or lack write permission):
+%1
+
+Continue opening in read-only mode?</translation>
+    </message>
+    <message>
+        <source>已取消打开：无法写入工程目录（%1）</source>
+        <translation>Open cancelled: cannot write to project directory (%1)</translation>
+    </message>
+    <message>
+        <source>无法写入工程目录（%1），当前以只读模式打开——导入/保存/图层清单/版本登记都会被拒绝</source>
+        <translation>Cannot write to project directory (%1); opened in read-only mode — imports, saves, layer manifests, and version registrations will be rejected</translation>
+    </message>
+</context>
     <context>
         <name>AttributeTablePanel</name>
         <message>
@@ -14864,7 +14886,11 @@ Crossline: %3 ~ %4</source>
             <source>展开或收起图层工具</source>
             <translation>Show or hide layer tools</translation>
         </message>
-    </context>
+        <message>
+        <source>引入</source>
+        <translation>Add</translation>
+    </message>
+</context>
     <context>
         <name>LlmDiagnosticsPanel</name>
         <message>
@@ -27642,6 +27668,10 @@ PDF：%3
         <location filename="../src/ui/ribbonpanels.cpp" line="833"/>
         <source>导出矢量</source>
         <translation>Export Vector</translation>
+    </message>
+    <message>
+        <source>测区全景地图</source>
+        <translation>Survey Overview Map</translation>
     </message>
 </context>
     <context>
@@ -75606,6 +75636,22 @@ net_gross=0.62</translation>
     <message>
         <source>发现 %1 项拓扑问题（双击定位）</source>
         <translation>Found %1 topology issue(s) (double-click to locate)</translation>
+    </message>
+    <message>
+        <source>在地图上点击绘制源点并拖拽设定物源方位</source>
+        <translation>Click on the map to place a source point and drag to set its azimuth</translation>
+    </message>
+    <message>
+        <source>在地图上绘制汇水区多边形</source>
+        <translation>Draw a sink polygon on the map</translation>
+    </message>
+    <message>
+        <source>引入源点</source>
+        <translation>Import Sources</translation>
+    </message>
+    <message>
+        <source>从地震剖面标注点批量引入源点</source>
+        <translation>Batch import source points from seismic section markers</translation>
     </message>
 </context>
 </TS>

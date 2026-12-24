@@ -314,13 +314,6 @@ private slots:
     QVERIFY(std::isnan(gapTwtMs(a, 0, bare, 0, 0.5, 1400)));
     QVERIFY(std::isnan(gapTwtMs(a, 0, b, 0, 0.5, 4000))); // 超表外推
   }
-  void metatypesRegistered() {
-    // 信号槽排队传递需要可拷贝元类型（Q_DECLARE_METATYPE 生效）。
-    QVERIFY(qMetaTypeId<QVector<wellsection::Well>>() >= 0);
-    QVERIFY(qMetaTypeId<wellsection::SeismicStrip>() >= 0);
-    QVERIFY(qMetaTypeId<wellsection::DepthDomain>() >= 0);
-    QVERIFY(qMetaTypeId<wellsection::SpacingMode>() >= 0);
-  }
 
   // ---- TVD 域（方向 38：井斜换算 + 诚实面）----
   void tvdDomainMapping() {

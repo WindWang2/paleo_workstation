@@ -61,7 +61,8 @@ private slots:
     QVERIFY(QFileInfo::exists(paleo::area_model::directory(project) + "/data.sqlite"));
   }
   void retryFailedWorkbooksWhenExplicitlyRequested() {
-    if (qEnvironmentVariable("PALEO_ACCEPTANCE_RETRY_XLS") != "1") return;
+    if (qEnvironmentVariable("PALEO_ACCEPTANCE_RETRY_XLS") != "1")
+    QSKIP("Set PALEO_ACCEPTANCE_RETRY_XLS=1 to retry failed workbooks.");
     ProjectDirLock lock(project); QString detail;
     QVERIFY2(lock.tryLock(&detail), qPrintable(detail));
     paleo::data::DataService ds; std::string error;
@@ -522,7 +523,7 @@ private slots:
     report.insert("selectedWellAlignment",QJsonObject{{"wells",details},{"seismicValid",true},{"overlayWells",visible},{"curvePoints",curvePoints}});
   }
   void wholeWellPreviewInputs() {
-    const auto name=qEnvironmentVariable("PALEO_ACCEPTANCE_PREDICT_WELL");if(name.isEmpty())return;
+    const auto name=qEnvironmentVariable("PALEO_ACCEPTANCE_PREDICT_WELL");if(name.isEmpty())QSKIP("Set PALEO_ACCEPTANCE_PREDICT_WELL to preview one well.");
     paleo::data::DataService ds;std::string error;
     QVERIFY2(ds.openProjectReadOnly(u(paleo::area_model::directory(project)),error),error.c_str());
     std::vector<paleo::data::WellSummary> wells;QVERIFY(ds.listWells(wells,error));qlonglong id=0;
@@ -584,7 +585,8 @@ private slots:
   }
   void createSourceFormationFrameworkWhenExplicitlyRequested() {
     const QString formation = qEnvironmentVariable("PALEO_ACCEPTANCE_FORMATION");
-    if (qEnvironmentVariable("PALEO_ACCEPTANCE_CREATE_FRAMEWORK") != "1") return;
+    if (qEnvironmentVariable("PALEO_ACCEPTANCE_CREATE_FRAMEWORK") != "1")
+    QSKIP("Set PALEO_ACCEPTANCE_CREATE_FRAMEWORK=1 to create a source formation framework.");
     QVERIFY(!formation.isEmpty());
     ProjectDirLock lock(project); QString detail;
     QVERIFY2(lock.tryLock(&detail), qPrintable(detail));
@@ -614,7 +616,8 @@ private slots:
     report["createdSourceFormationFramework"] = QJsonObject{{"formation", formation}, {"wells", tops.size()}, {"revision", QString::fromStdString(stored.revision.value)}};
   }
   void confirmSeismicConventionsWhenExplicitlyRequested() {
-    if (qEnvironmentVariable("PALEO_ACCEPTANCE_CONFIRM_SEISMIC") != "1") return;
+    if (qEnvironmentVariable("PALEO_ACCEPTANCE_CONFIRM_SEISMIC") != "1")
+    QSKIP("Set PALEO_ACCEPTANCE_CONFIRM_SEISMIC=1 to confirm seismic conventions.");
     const auto crs = u(qEnvironmentVariable("PALEO_ACCEPTANCE_CRS"));
     const auto timeType = u(qEnvironmentVariable("PALEO_ACCEPTANCE_TIME_TYPE"));
     const auto timeUnit = u(qEnvironmentVariable("PALEO_ACCEPTANCE_TIME_UNIT"));

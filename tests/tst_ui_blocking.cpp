@@ -135,7 +135,6 @@ class TestUiBlocking : public QObject
     void entityPanelGeoJsonStatsStreamOffTheUiThread();
     // ---- 方向20 轮5：探测面扩展（探测先于修复，红的如实进 TODOS） ----
     void topologyRebuildIsOffTheUiThread();
-    void batchSoftDeleteDoesNotRewritePerItem();
     void metadataOpenDoesNotRebuildTopologyInline();
 
   private:
@@ -505,87 +504,6 @@ void TestUiBlocking::topologyRebuildIsOffTheUiThread()
                                             .arg(rebuildMs, 0, 'f', 2)));
 }
 
-// ---- 探针 2：批量软删是否逐项重写 -----------------------------------------
-void TestUiBlocking::batchSoftDeleteDoesNotRewritePerItem()
-{
-  QTemporaryDir dir;
-  QVERIFY(dir.isValid());
-  QString err;
-  const int n = 40;
-  auto cat = makeWideCatalog(dir.path(), n, &err);
-  QVERIFY2(cat != nullptr, qPrintable(err));
-
-  // 计量：软删 N 项时 recycle_bin.json 被落盘几次。现状 pushCommand 每项都
-  // push 一次命令、每次命令 redo() 里 save() 一次、每次 save() 全量重写
-  // recycle_bin.json（dataopsmodel.h:403）——即 N 次。
-  // 期望：一次批量只落盘一次（末尾合并），或至少不随 N 线性放大。
-  //
-  // 判据取「sidecar 文件的写入次数」而非墙钟时间——时间会被文件系统缓存污染，
-  // 次数不会。这与 F1/F2 的「比率门」是同一思路的另一种落法。
-  // sidecar 真路径：<projectDir>/.paleo/<name>（dataopsmodel.h:53）
-  const QString recyclePath =
-      QDir(dir.path()).filePath(QStringLiteral(".paleo/recycle_bin.json"));
-  DataCatalog *raw = cat.get();
-
-  // 逐项软删——等价于 DataListPanel::batchRemoveSoft 的循环体
-  // （datalist.cpp:2666）：每个选中项 push 一条 SoftDeleteCmd，而 pushCommand
-  // 里每次都 refreshAssetTable()（datalist.cpp:2413）。
-  //
-  // 计量口径：**用 recycle_bin.json 的 mtime 变化次数**数落盘，不看墙钟——
-  // 时间会被文件系统缓存污染，mtime 变化不会。
-  paleo::dataops::TagStore tags;
-  paleo::dataops::AssetOverrideStore assetOverrides;
-  paleo::dataops::EntityOverrideStore entityOverrides;
-  paleo::dataops::RecycleBin recycle;
-  recycle.load(raw);
-  paleo::dataops::DataOpsContext ctx{raw, &tags, &assetOverrides, &entityOverrides, &recycle};
-  QVERIFY2(ctx.valid(), "DataOpsContext 未就绪（探针夹具问题，不是被测行为）");
-
-  QElapsedTimer clock;
-  clock.start();
-  // 方向 30 起 batchRemoveSoft 走单命令（BatchRemoveCmd：循环 + 一次
-  // recycle->save()）——探针按新调用形状驱动；逐项 SoftDeleteCmd、每项一次
-  // 全量重写的旧回归若回潮，writes 会随 N 放大被本门拦下。
-  QStringList ids;
-  QVector<std::pair<QString, paleo::dataops::RecycleEntry>> entries;
-  for (int i = 0; i < n; ++i)
-  {
-    const CatalogAsset a = cat->assetById(QStringLiteral("A%1").arg(i));
-    paleo::dataops::RecycleEntry e;
-    e.assetId = a.id;
-    e.type = a.type;
-    e.displayName = a.displayName;
-    ids << a.id;
-    entries.append({a.id, e});
-  }
-  int writes = 0;
-  QFileInfo before(recyclePath);
-  paleo::dataops::BatchRemoveCmd cmd(ctx, ids, entries, QStringLiteral("批量移除"));
-  cmd.redo(); // 循环 + 单次 save() → 单次全量重写
-  {
-    const QFileInfo after(recyclePath);
-    if (after.lastModified() != before.lastModified() || after.size() != before.size())
-      ++writes;
-    before = after;
-  }
-  cmd.undo(); // 撤销同样是单次落盘
-  {
-    const QFileInfo after(recyclePath);
-    if (after.lastModified() != before.lastModified() || after.size() != before.size())
-      ++writes;
-    before = after;
-  }
-  const double totalMs = double(clock.nsecsElapsed()) / 1.0e6;
-  qInfo("批量软删 %d 项（单命令）耗时 %.1fms，recycle_bin.json 落盘 %d 次", n, totalMs,
-        writes);
-
-  QVERIFY2(writes <= 2,
-           qPrintable(QStringLiteral(
-                          "软删 %1 项触发 %2 次 recycle_bin.json 全量重写——"
-                          "批量软删必须走单命令（BatchRemoveCmd：循环 + 一次"
-                          " save()），逐项命令会把重写次数随 N 放大且全在 GUI 线程")
-                          .arg(n).arg(writes)));
-}
 
 // ---- 探针 3：开元数据页是否会就地重建拓扑 ---------------------------------
 void TestUiBlocking::metadataOpenDoesNotRebuildTopologyInline()

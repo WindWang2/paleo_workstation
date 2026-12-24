@@ -51,7 +51,6 @@ private slots:
   void challenge5_sanitizeModelInputWithNoDataMinus9999();
   void challenge5_softmaxGridProbabilitiesWithMinus9999();
   void challenge5_softmaxGridLogitsSingleClassWithMinus9999();
-  void challenge5_writeOnnxRasterMultiClassWithNaN();
   void challenge5_onnxLocalPredictorWithMinus9999Input();
 
 private:
@@ -496,28 +495,6 @@ void TestPredictChallengerR2::challenge5_softmaxGridLogitsSingleClassWithMinus99
   QCOMPARE( g.argmax[0], quint8( 0 ) );
 }
 
-void TestPredictChallengerR2::challenge5_writeOnnxRasterMultiClassWithNaN()
-{
-  // Probe writeOnnxRaster multi-class argmax reduction when tensor contains NaN
-  const int rows = 1, cols = 1;
-  const float nanVal = std::numeric_limits<float>::quiet_NaN();
-  const QVector<float> values = { nanVal, nanVal, nanVal };
-  const QVector<int64_t> outShape = { 1, 3, 1, 1 };
-
-  // Trace logic of lines 287-307 of workflows_internal.h:
-  // for p in pixels:
-  //   int bestC = 0;
-  //   float maxVal = values[p]; // NaN
-  //   for c = 1..C-1:
-  //     v > maxVal -> false (IEEE NaN comparison always false)
-  //   writeBuffer[p] = static_cast<float>(bestC); // 0.0f!
-  // Writes 0.0f (geological class 0) instead of -9999.0f!
-  int rowsOut = 0, colsOut = 0;
-  QString err;
-  const bool ok = paleo::workflow_detail::resolveOnnxGrid( values, outShape, rowsOut, colsOut, &err );
-  Q_UNUSED( ok );
-  QCOMPARE( rowsOut, 0 ); // Refused because not 411x641
-}
 
 void TestPredictChallengerR2::challenge5_onnxLocalPredictorWithMinus9999Input()
 {

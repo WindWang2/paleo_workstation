@@ -269,6 +269,7 @@ void SeismicSectionView::setLinkageHub(ViewLinkageHub *hub) {
         ViewCapability::SupportsCursorSync | ViewCapability::SupportsDepthTimeSync |
             ViewCapability::SupportsStratigraphicContext,
         [this](const ViewLinkageEvent &ev) { onLinkageEvent(ev); });
+    publishCompanionFootprints();
   }
 }
 
@@ -501,6 +502,98 @@ void SeismicSectionView::bindSectionId(const QString &sectionId) {
   emit titleChanged(title());
 }
 
+void SeismicSectionView::publishCompanionFootprints() {
+  if (!m_linkageHub) return;
+  const auto *sec = (m_controller && !m_sectionId.isEmpty())
+                        ? m_controller->sectionById(m_sectionId)
+                        : nullptr;
+  if (!sec) {
+    m_linkageHub->clearViewFootprints(m_instanceId);
+    return;
+  }
+
+  if (!sec->planar.isValid() || !sec->planar.visibleOnMap) {
+    m_linkageHub->removeFootprint(m_instanceId, QStringLiteral("section_line"));
+  } else {
+    QVector<QPointF> lineVerts;
+    lineVerts.reserve(sec->planar.polyline.size());
+    for (const auto &pt : sec->planar.polyline) {
+      if (std::isfinite(pt.first) && std::isfinite(pt.second)) {
+        lineVerts.append(QPointF(pt.first, pt.second));
+      }
+    }
+    if (lineVerts.size() >= 2) {
+      SpatialCompanionFootprint lineFp;
+      lineFp.viewInstanceId = m_instanceId;
+      lineFp.footprintId = QStringLiteral("section_line");
+      lineFp.title = tr("地震剖面 · %1").arg(sec->name);
+      lineFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismicSection);
+      lineFp.channel = m_channel;
+      lineFp.geometryKind = CompanionGeometryKind::Polyline;
+      lineFp.crsWktOrAuthId = sec->planar.crs;
+      lineFp.strokeWidthMm = 0.85;
+      lineFp.dashed = false;
+      lineFp.snappable = true;
+      CompanionFeature lineFeat;
+      lineFeat.featureKey = sec->id;
+      lineFeat.label = sec->lineCode.isEmpty() ? sec->name : sec->lineCode;
+      lineFeat.vertices = std::move(lineVerts);
+      lineFeat.role = QStringLiteral("seismic_section_line");
+      lineFeat.attributes.insert(QStringLiteral("sectionId"), sec->id);
+      lineFeat.attributes.insert(QStringLiteral("sectionName"), sec->name);
+      lineFeat.attributes.insert(QStringLiteral("lineCode"), sec->lineCode);
+      lineFp.features.append(std::move(lineFeat));
+      m_linkageHub->publishFootprint(lineFp);
+    } else {
+      m_linkageHub->removeFootprint(m_instanceId, QStringLiteral("section_line"));
+    }
+  }
+
+  QVector<CompanionFeature> mkFeatures;
+  for (const auto &mk : sec->markers) {
+    if (!mk.visible) continue;
+    double mx = mk.mapX;
+    double my = mk.mapY;
+    if (!(std::isfinite(mx) && std::isfinite(my))) {
+      if (!sec->planar.pointAtFraction(mk.traceFrac, &mx, &my)) continue;
+    }
+    if (!(std::isfinite(mx) && std::isfinite(my))) continue;
+    CompanionFeature f;
+    f.featureKey = mk.id;
+    f.label = mk.name;
+    f.vertices = {QPointF(mx, my)};
+    f.role = QStringLiteral("seismic_marker");
+    f.attributes.insert(QStringLiteral("sectionId"), sec->id);
+    f.attributes.insert(QStringLiteral("sectionName"), sec->name);
+    f.attributes.insert(QStringLiteral("markerId"), mk.id);
+    f.attributes.insert(QStringLiteral("markerName"), mk.name);
+    f.attributes.insert(QStringLiteral("category"), mk.category);
+    f.attributes.insert(QStringLiteral("traceFrac"), mk.traceFrac);
+    f.attributes.insert(QStringLiteral("twtMs"), mk.twtMs);
+    if (std::isfinite(mk.depthM)) f.attributes.insert(QStringLiteral("depthM"), mk.depthM);
+    f.attributes.insert(QStringLiteral("unitId"), mk.strat.unitId);
+    f.attributes.insert(QStringLiteral("unitPath"), mk.strat.unitPath);
+    f.attributes.insert(QStringLiteral("stratumName"), mk.stratumName);
+    f.attributes.insert(QStringLiteral("wellId"), mk.wellId);
+    mkFeatures.append(std::move(f));
+  }
+  if (!mkFeatures.isEmpty() && sec->planar.visibleOnMap) {
+    SpatialCompanionFootprint mkFp;
+    mkFp.viewInstanceId = m_instanceId;
+    mkFp.footprintId = QStringLiteral("section_markers");
+    mkFp.title = tr("剖面标注点 · %1").arg(sec->name);
+    mkFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismicSection);
+    mkFp.channel = m_channel;
+    mkFp.geometryKind = CompanionGeometryKind::Point;
+    mkFp.crsWktOrAuthId = sec->planar.crs;
+    mkFp.snappable = true;
+    mkFp.features = std::move(mkFeatures);
+    m_linkageHub->publishFootprint(mkFp);
+  } else {
+    m_linkageHub->removeFootprint(m_instanceId, QStringLiteral("section_markers"));
+  }
+}
+
 void SeismicSectionView::syncFromController() {
   if (!m_controller || !m_canvas) return;
   const auto *sec = m_controller->sectionById(m_sectionId);
@@ -508,6 +601,7 @@ void SeismicSectionView::syncFromController() {
     m_canvas->setPointMarkerOverlays({});
     m_canvas->setZoneOverlays({});
     m_canvas->setIntersectionOverlays({});
+    publishCompanionFootprints();
     return;
   }
 
@@ -541,6 +635,7 @@ void SeismicSectionView::syncFromController() {
                    h.thisFrac, h.otherFrac, formatTieSummary(h)});
   }
   m_canvas->setIntersectionOverlays(inters);
+  publishCompanionFootprints();
 }
 
 void SeismicSectionView::applySectionSnapshotEdit(const QString &label,

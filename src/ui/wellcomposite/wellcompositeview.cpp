@@ -187,6 +187,7 @@ paleo::VoidResult WellCompositeView::bindPrimary(const DataItemRef &item) {
   m_primaryItem = item;
   if (m_panel && m_hooks.loadWellData)
     m_hooks.loadWellData(m_panel, item);
+  publishCompanionFootprint();
   emit titleChanged(title());
   return paleo::VoidResult::ok({});
 }
@@ -251,8 +252,42 @@ paleo::VoidResult WellCompositeView::restoreViewState(const QVariantMap &state) 
     m_panel->setGapThresholdMeters(state.value(QStringLiteral("gapThresholdM")).toDouble());
   if (!m_readOnly && state.contains(QStringLiteral("editMode")))
     m_panel->setEditMode(state.value(QStringLiteral("editMode")).toBool());
+  publishCompanionFootprint();
   emit titleChanged(title());
   return paleo::VoidResult::ok({});
+}
+
+void WellCompositeView::publishCompanionFootprint() {
+  if (!m_hooks.linkageHub)
+    return;
+  QString wellId;
+  QString wellName;
+  QPointF pt;
+  const bool ok = m_hooks.resolveWellLocation &&
+                  m_hooks.resolveWellLocation(m_primaryItem, &wellId, &wellName, &pt) &&
+                  std::isfinite(pt.x()) && std::isfinite(pt.y());
+  if (!ok) {
+    m_hooks.linkageHub->removeFootprint(m_instanceId, QStringLiteral("well_anchor"));
+    return;
+  }
+  const QString displayWell = wellName.trimmed().isEmpty() ? title() : wellName.trimmed();
+  SpatialCompanionFootprint fp;
+  fp.viewInstanceId = m_instanceId;
+  fp.footprintId = QStringLiteral("well_anchor");
+  fp.title = tr("当前井位 · %1").arg(displayWell);
+  fp.sourceViewType = QString::fromLatin1(ViewTypeIds::kWellComposite);
+  fp.channel = m_channel;
+  fp.geometryKind = CompanionGeometryKind::Point;
+  fp.snappable = true;
+  CompanionFeature feat;
+  feat.featureKey = wellId.isEmpty() ? m_primaryItem.id : wellId;
+  feat.label = displayWell;
+  feat.vertices = {pt};
+  feat.role = QStringLiteral("well_composite_anchor");
+  feat.attributes.insert(QStringLiteral("wellId"), wellId);
+  feat.attributes.insert(QStringLiteral("wellName"), displayWell);
+  fp.features.append(std::move(feat));
+  m_hooks.linkageHub->publishFootprint(fp);
 }
 
 void WellCompositeView::wirePanelSignals() {

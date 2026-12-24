@@ -26,6 +26,8 @@ struct WellCompositeViewHooks {
   QPointer<paleo::workspace::ViewLinkageHub> linkageHub;
   std::function<bool()> isReadOnly;
   std::function<void(WellCompositePanel *, const paleo::workspace::DataItemRef &)> loadWellData;
+  std::function<bool(const paleo::workspace::DataItemRef &, QString *wellId,
+                     QString *wellName, QPointF *mapPoint)> resolveWellLocation;
   std::function<void(class WellCompositeView *)> onViewCreated;
 };
 
@@ -42,6 +44,7 @@ public:
   ~WellCompositeView() override;
 
   WellCompositePanel *panel() const { return m_panel; }
+  void publishCompanionFootprint();
   bool isReadOnly() const { return m_readOnly; }
   void setReadOnly(bool readOnly);
 

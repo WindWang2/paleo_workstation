@@ -124,6 +124,8 @@ struct WorkspaceFactoryRefs {
   std::function<bool(const QString &)> openPreviewDoc;
   std::function<void(const QString &, const QVariantMap &)> triggerCmd;
   std::function<void(const QStringList &, const QStringList &, const QStringList &)> onMapOverlayDropped;
+  std::function<bool(const paleo::workspace::DataItemRef &, QString *, QString *, QPointF *)>
+      resolveWellLocation;
 };
 
 void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
@@ -151,6 +153,7 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   wellHooks.linkageHub = refs.hub;
   wellHooks.isReadOnly = std::move(refs.isReadOnly);
   wellHooks.loadWellData = std::move(refs.loadWellData);
+  wellHooks.resolveWellLocation = std::move(refs.resolveWellLocation);
   wellHooks.onViewCreated = std::move(refs.onWellViewCreated);
   (void)registry->registerFactory(WellComposite::createWellCompositeViewFactory(std::move(wellHooks)));
 
@@ -164,6 +167,7 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
     view->panel()->setProjectScope(srcWellSection->projectScope());
     const auto currentWells = srcWellSection->wells();
     if (!currentWells.isEmpty()) view->panel()->setSection(currentWells);
+    view->publishCompanionFootprint();
   };
   (void)registry->registerFactory(createWellSectionViewFactory(std::move(sectionHooks)));
 
@@ -175,6 +179,7 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   s3dHooks.onViewCreated = [src3d](seismic::Seismic3DView *view) {
     if (!view || !view->panel() || !src3d) return;
     if (auto vol = src3d->volume()) view->panel()->setVolume(std::move(vol));
+    view->publishCompanionFootprints();
   };
   (void)registry->registerFactory(seismic::createSeismic3DViewFactory(std::move(s3dHooks)));
 
@@ -324,6 +329,13 @@ void PaleoMainWindow::wireCompanionRegistry()
   connect(m_linkageHub.data(), &paleo::workspace::ViewLinkageHub::footprintRemoved,
           m_companionRegistry.data(), &SpatialCompanionLayerRegistry::removeFootprint,
           Qt::UniqueConnection);
+  connect(m_linkageHub.data(), &paleo::workspace::ViewLinkageHub::viewChannelChanged,
+          m_companionRegistry.data(),
+          [reg = m_companionRegistry](const QString &viewId, paleo::workspace::LinkageChannel ch) {
+            if (reg && viewId == QLatin1String("surface.compose"))
+              reg->setTargetChannel(ch);
+          },
+          Qt::UniqueConnection);
   m_companionRegistry->syncFromFootprints(m_linkageHub->allFootprints());
 }
 
@@ -417,6 +429,11 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     };
     refs.loadWellData = [this](WellComposite::WellCompositePanel *panel, const DataItemRef &item) {
       paleo::workspace_shell::loadWellCompositeItem(panel, item, m_previewDoc, m_taskSvc, m_documentSession);
+    };
+    refs.resolveWellLocation = [this](const DataItemRef &item, QString *wId, QString *wName, QPointF *pt) {
+      const auto loc = paleo::workspace_shell::resolveWellAnchorLocation(item, m_previewDoc);
+      if (loc.valid) { if (wId) *wId = loc.wellId; if (wName) *wName = loc.wellName; if (pt) *pt = {loc.mapX, loc.mapY}; }
+      return loc.valid;
     };
     refs.loadTableData = [this](const DataItemRef &item) {
       return paleo::workspace_shell::loadTablePayload(item, m_previewDoc);

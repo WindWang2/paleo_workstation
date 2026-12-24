@@ -28,6 +28,8 @@ public:
 
   // 剖面线（井序连线，坐标 = 井位层 CRS）。空 → 隐藏。
   void setSectionPath(const QVector<QPair<double, double>> &points);
+  void setCompanionLayerMode(bool enabled);
+  bool companionLayerMode() const { return m_companionLayerMode; }
 
   // 反向定位：well id → 闪烁（3 × 500 ms，主色渐隐）。
   void flashWell(const QString &wellId);
@@ -37,4 +39,5 @@ private:
   QPointer<QgsRubberBand> m_band;
   QPointer<QgsVectorLayer> m_layer;
   QString m_idField;
+  bool m_companionLayerMode = false;
 };

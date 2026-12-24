@@ -6,8 +6,11 @@
 #include "metadata/seismicsectionobjectstore.h"
 #include "qgis/seismicsectiongispublisher.h"
 #include "qgis/seismicsectionmapoverlay.h"
+#include "qgis/qgisprojectservice.h"
+#include "qgis/spatialcompanionlayerregistry.h"
 #include "linkage/viewlinkagehub.h"
 #include "qgis/seismicsectiontool.h"
+#include "ui/seismic3d/seismic3dview.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "ui/seismicsection/seismicsectioninspectorwidget.h"
 #include "ui/pages/datalist.h"
@@ -37,6 +40,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTableWidget>
 #include <QTemporaryDir>
@@ -680,6 +684,124 @@ private slots:
     QVERIFY(!zoneLeaf);
   }
 
+  void sectionAnd3DViewsPublishCompanionFootprintsAndSlimOverlay() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QgisProjectService projectSvc;
+    QVERIFY(projectSvc.createProject(tmp.filePath(QStringLiteral("comp_sec.qgz"))));
+    const auto cleanupProj = qScopeGuard([&] { projectSvc.project()->clear(); });
+
+    paleo::workspace::ViewLinkageHub hub;
+    SpatialCompanionLayerRegistry reg(&projectSvc);
+    connect(&hub, &paleo::workspace::ViewLinkageHub::footprintUpserted,
+            &reg, &SpatialCompanionLayerRegistry::upsertFootprint);
+    connect(&hub, &paleo::workspace::ViewLinkageHub::footprintRemoved,
+            &reg, &SpatialCompanionLayerRegistry::removeFootprint);
+
+    metadata::SeismicSectionObjectStore store(
+        tmp.filePath(QStringLiteral("sec_comp.sqlite")), nullptr);
+    const auto opened = store.open();
+    QVERIFY2(opened.hasValue(), qPrintable(opened.message()));
+    SeismicSectionObjectController ctl;
+    ctl.setStore(&store);
+
+    SeismicSectionObject sec1;
+    sec1.id = QStringLiteral("sec-c1");
+    sec1.name = QStringLiteral("联测 L1");
+    sec1.lineCode = QStringLiteral("L1");
+    sec1.planar.polyline = {{100.0, 200.0}, {1100.0, 200.0}};
+    sec1.planar.recomputeMetrics();
+    SectionPointMarker mk;
+    mk.id = QStringLiteral("mk-c1");
+    mk.name = QStringLiteral("物源点");
+    mk.mapX = 600.0;
+    mk.mapY = 200.0;
+    mk.traceFrac = 0.5;
+    mk.twtMs = 1480.0;
+    mk.strat.unitId = QStringLiteral("sfu-9");
+    sec1.markers.append(mk);
+    const auto r1 = ctl.createSection(sec1);
+    QVERIFY2(r1.hasValue(), qPrintable(r1.message()));
+
+    SeismicSectionObject sec2 = sec1;
+    sec2.id = QStringLiteral("sec-c2");
+    sec2.name = QStringLiteral("联测 L2");
+    sec2.lineCode = QStringLiteral("L2");
+    sec2.planar.polyline = {{100.0, 500.0}, {1100.0, 500.0}};
+    sec2.planar.recomputeMetrics();
+    const auto r2 = ctl.createSection(sec2);
+    QVERIFY2(r2.hasValue(), qPrintable(r2.message()));
+
+    QString lineLayerId;
+    {
+      seismic::SeismicSectionView view(QStringLiteral("ssv-test-1"), &ctl);
+      view.setLinkageHub(&hub);
+      view.bindSectionId(sec1.id);
+
+      lineLayerId = reg.companionLayerId(QStringLiteral("ssv-test-1"),
+                                         QStringLiteral("section_line"));
+      const QString mkLayerId = reg.companionLayerId(QStringLiteral("ssv-test-1"),
+                                                     QStringLiteral("section_markers"));
+      QVERIFY(!lineLayerId.isEmpty() && !mkLayerId.isEmpty());
+      auto *lineVl = qobject_cast<QgsVectorLayer *>(projectSvc.project()->mapLayer(lineLayerId));
+      auto *mkVl = qobject_cast<QgsVectorLayer *>(projectSvc.project()->mapLayer(mkLayerId));
+      QVERIFY(lineVl && lineVl->featureCount() == 1);
+      QVERIFY(mkVl && mkVl->featureCount() == 1);
+
+      QgsFeature f;
+      QVERIFY(mkVl->getFeatures().nextFeature(f));
+      QCOMPARE(f.attribute(QStringLiteral("sectionId")).toString(), sec1.id);
+      QCOMPARE(f.attribute(QStringLiteral("markerId")).toString(), mk.id);
+      QCOMPARE(f.attribute(QStringLiteral("unitId")).toString(), QStringLiteral("sfu-9"));
+      QCOMPARE(f.attribute(QStringLiteral("twtMs")).toDouble(), 1480.0);
+
+      // Update marker in place without recreating layer.
+      sec1.markers[0].twtMs = 1525.0;
+      const auto ru = ctl.updateSection(sec1);
+      QVERIFY2(ru.hasValue(), qPrintable(ru.message()));
+      QCOMPARE(reg.companionLayerId(QStringLiteral("ssv-test-1"),
+                                    QStringLiteral("section_markers")),
+               mkLayerId);
+      QVERIFY(mkVl->getFeatures().nextFeature(f));
+      QCOMPARE(f.attribute(QStringLiteral("twtMs")).toDouble(), 1525.0);
+    }
+    // View destruction clears live companion layers.
+    QVERIFY(projectSvc.project()->mapLayer(lineLayerId) == nullptr);
+
+    // Overlay suppression checks (selective section id & full companion mode).
+    QgsMapCanvas mapCanvas;
+    mapCanvas.resize(600, 400);
+    mapCanvas.setDestinationCrs(QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt()));
+    mapCanvas.setExtent(QgsRectangle(0.0, 0.0, 1500.0, 1000.0));
+    SeismicSectionMapOverlay overlay(&mapCanvas);
+    overlay.setCompanionSectionIds({sec1.id});
+    overlay.setSections(ctl.collection(), sec1.id);
+    QCOMPARE(overlay.sectionBandCount(), 1); // only sec2 rendered statically
+
+    overlay.setCompanionLayerMode(true);
+    overlay.setSections(ctl.collection(), sec1.id);
+    QCOMPARE(overlay.sectionBandCount(), 0);
+    QCOMPARE(overlay.markerItemCount(), 0);
+    overlay.setSectionCursor(true, 600.0, 200.0, sec1.planar.crs);
+    QVERIFY(overlay.cursorMarkerVisible());
+
+    // Seismic3DView survey_bbox polygon footprint lifecycle.
+    QString bboxLayerId;
+    {
+      seismic::Seismic3DViewHooks s3dHooks;
+      s3dHooks.linkageHub = &hub;
+      seismic::Seismic3DView v3d(QStringLiteral("s3d-test-1"), s3dHooks);
+      v3d.setCustomSurveyFootprint({{0, 0}, {500, 0}, {500, 400}, {0, 400}},
+                                   QStringLiteral("3D 工区"));
+      bboxLayerId = reg.companionLayerId(QStringLiteral("s3d-test-1"),
+                                         QStringLiteral("survey_bbox"));
+      QVERIFY(!bboxLayerId.isEmpty());
+      auto *bVl = qobject_cast<QgsVectorLayer *>(projectSvc.project()->mapLayer(bboxLayerId));
+      QVERIFY(bVl && bVl->geometryType() == Qgis::GeometryType::Polygon &&
+              bVl->featureCount() == 1);
+    }
+    QVERIFY(projectSvc.project()->mapLayer(bboxLayerId) == nullptr);
+  }
 };
 
 int main(int argc, char *argv[]) {

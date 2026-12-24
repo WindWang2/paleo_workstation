@@ -91,6 +91,9 @@ QString memoryUriFor(CompanionGeometryKind kind, const QgsCoordinateReferenceSys
 }
 
 QString defaultStrokeColor(const SpatialCompanionFootprint &fp) {
+  if (fp.footprintId == QLatin1String("section_line")) {
+    return QStringLiteral("#1B73D0");
+  }
   const QString low = fp.sourceViewType.toLower();
   if (low.contains(QStringLiteral("well"))) {
     return QStringLiteral("#1B73D0");

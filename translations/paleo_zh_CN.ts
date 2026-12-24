@@ -72723,6 +72723,14 @@ net_gross=0.62</translation>
 <context>
     <name>SeismicSectionView</name>
     <message>
+        <source>地震剖面 · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>剖面标注点 · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../src/app/plugins/seismicfeatureplugin_wiring.cpp" line="104"/>
         <source>请先载入三维地震体，再打开「%1」提取剖面波形</source>
         <translation>请先载入三维地震体，再打开「%1」提取剖面波形</translation>
@@ -74293,6 +74301,24 @@ net_gross=0.62</translation>
     </message>
     <message>
         <source>创建固定参考图层失败</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>seismic::Seismic3DView</name>
+    <message>
+        <source>三维地震工区</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>三维切片线 · IL %1 / XL %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>WellComposite::WellCompositeView</name>
+    <message>
+        <source>当前井位 · %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

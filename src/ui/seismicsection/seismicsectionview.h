@@ -46,6 +46,7 @@ public:
   void bindSectionId(const QString &sectionId);
   void syncFromController();
   void setLinkageHub(paleo::workspace::ViewLinkageHub *hub);
+  void publishCompanionFootprints();
 
   // IPaleoView contract
   QString viewInstanceId() const override { return m_instanceId; }

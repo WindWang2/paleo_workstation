@@ -1,6 +1,7 @@
 // 层：视图
 #include "ui/seismic3d/seismic3dview.h"
 
+#include "domain/seismic/sgycoordinatemapper.h"
 #include "linkage/viewlinkagehub.h"
 #include "services/seismictaskservice.h"
 #include "ui/seismic3d/seismic3dviewpanel.h"
@@ -108,6 +109,7 @@ QList<DataItemRef> Seismic3DView::boundItems() const {
 
 paleo::VoidResult Seismic3DView::bindPrimary(const DataItemRef &item) {
   m_primaryItem = item;
+  publishCompanionFootprints();
   emit titleChanged(title());
   return paleo::VoidResult::ok({});
 }
@@ -173,15 +175,115 @@ paleo::VoidResult Seismic3DView::restoreViewState(const QVariantMap &state) {
     }
   }
   publishSliceReadout();
+  publishCompanionFootprints();
   return paleo::VoidResult::ok({});
+}
+
+void Seismic3DView::setCustomSurveyFootprint(const QVector<QPointF> &corners,
+                                             const QString &label) {
+  m_customCorners = corners;
+  m_customSurveyLabel = label;
+  publishCompanionFootprints();
+}
+
+void Seismic3DView::publishCompanionFootprints() {
+  if (!m_hooks.linkageHub || !m_panel) {
+    return;
+  }
+  auto vol = m_panel->volume();
+  if (vol && vol->Index()) {
+    const auto *idx = vol->Index().get();
+    const auto mapper = SgyCoordinateMapper::Fit(*idx);
+    if (mapper.valid()) {
+      const double ilMin = idx->inlineValues.empty() ? idx->inlineMin : idx->inlineValues.front();
+      const double ilMax = idx->inlineValues.empty() ? idx->inlineMax : idx->inlineValues.back();
+      const double xlMin = idx->xlineValues.empty() ? idx->xlineMin : idx->xlineValues.front();
+      const double xlMax = idx->xlineValues.empty() ? idx->xlineMax : idx->xlineValues.back();
+      auto mapPt = [&mapper](double il, double xl, QPointF *out) -> bool {
+        double x = 0.0, y = 0.0;
+        if (!mapper.MapInlineXline(il, xl, x, y) || !std::isfinite(x) || !std::isfinite(y)) {
+          return false;
+        }
+        *out = QPointF(x, y);
+        return true;
+      };
+      QPointF c0, c1, c2, c3;
+      if (mapPt(ilMin, xlMin, &c0) && mapPt(ilMax, xlMin, &c1) &&
+          mapPt(ilMax, xlMax, &c2) && mapPt(ilMin, xlMax, &c3)) {
+        SpatialCompanionFootprint bboxFp;
+        bboxFp.viewInstanceId = m_instanceId;
+        bboxFp.footprintId = QStringLiteral("survey_bbox");
+        bboxFp.title = tr("三维地震工区");
+        bboxFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismic3D);
+        bboxFp.channel = m_channel;
+        bboxFp.geometryKind = CompanionGeometryKind::Polygon;
+        bboxFp.strokeWidthMm = 0.65;
+        bboxFp.snappable = true;
+        bboxFp.features.append({m_instanceId, bboxFp.title, {c0, c1, c2, c3},
+                                QStringLiteral("seismic_3d_bbox"), {}});
+        m_hooks.linkageHub->publishFootprint(bboxFp);
+      }
+      const int curIl = m_panel->currentInline();
+      const int curXl = m_panel->currentCrossline();
+      QVector<CompanionFeature> slices;
+      QPointF s0, s1;
+      if (mapPt(curIl, xlMin, &s0) && mapPt(curIl, xlMax, &s1)) {
+        slices.append({QStringLiteral("il"), QStringLiteral("IL %1").arg(curIl), {s0, s1},
+                       QStringLiteral("seismic_3d_inline"), {}});
+      }
+      if (mapPt(ilMin, curXl, &s0) && mapPt(ilMax, curXl, &s1)) {
+        slices.append({QStringLiteral("xl"), QStringLiteral("XL %1").arg(curXl), {s0, s1},
+                       QStringLiteral("seismic_3d_crossline"), {}});
+      }
+      if (!slices.isEmpty()) {
+        SpatialCompanionFootprint sliceFp;
+        sliceFp.viewInstanceId = m_instanceId;
+        sliceFp.footprintId = QStringLiteral("active_slices");
+        sliceFp.title = tr("三维切片线 · IL %1 / XL %2").arg(curIl).arg(curXl);
+        sliceFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismic3D);
+        sliceFp.channel = m_channel;
+        sliceFp.geometryKind = CompanionGeometryKind::Polyline;
+        sliceFp.strokeWidthMm = 0.55;
+        sliceFp.dashed = true;
+        sliceFp.snappable = true;
+        sliceFp.features = std::move(slices);
+        m_hooks.linkageHub->publishFootprint(sliceFp);
+      }
+      return;
+    }
+  }
+  if (m_customCorners.size() >= 3) {
+    SpatialCompanionFootprint bboxFp;
+    bboxFp.viewInstanceId = m_instanceId;
+    bboxFp.footprintId = QStringLiteral("survey_bbox");
+    bboxFp.title = m_customSurveyLabel.isEmpty() ? tr("三维地震工区") : m_customSurveyLabel;
+    bboxFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismic3D);
+    bboxFp.channel = m_channel;
+    bboxFp.geometryKind = CompanionGeometryKind::Polygon;
+    bboxFp.strokeWidthMm = 0.65;
+    bboxFp.snappable = true;
+    bboxFp.features.append({m_instanceId, bboxFp.title, m_customCorners,
+                            QStringLiteral("seismic_3d_bbox"), {}});
+    m_hooks.linkageHub->publishFootprint(bboxFp);
+    m_hooks.linkageHub->removeFootprint(m_instanceId, QStringLiteral("active_slices"));
+    return;
+  }
+  m_hooks.linkageHub->removeFootprint(m_instanceId, QStringLiteral("survey_bbox"));
+  m_hooks.linkageHub->removeFootprint(m_instanceId, QStringLiteral("active_slices"));
 }
 
 void Seismic3DView::wirePanelSignals() {
   if (!m_panel) {
     return;
   }
-  connect(m_panel, &Seismic3DViewPanel::inlineChanged, this, [this](int) { publishSliceReadout(); });
-  connect(m_panel, &Seismic3DViewPanel::crosslineChanged, this, [this](int) { publishSliceReadout(); });
+  connect(m_panel, &Seismic3DViewPanel::inlineChanged, this, [this](int) {
+    publishSliceReadout();
+    publishCompanionFootprints();
+  });
+  connect(m_panel, &Seismic3DViewPanel::crosslineChanged, this, [this](int) {
+    publishSliceReadout();
+    publishCompanionFootprints();
+  });
   connect(m_panel, &Seismic3DViewPanel::timeChanged, this, [this](int) { publishSliceReadout(); });
   connect(m_panel, &Seismic3DViewPanel::lodChanged, this, [this](const QString &quality) {
     m_statusReadout.primaryMetrics = quality;

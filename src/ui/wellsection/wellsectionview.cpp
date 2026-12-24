@@ -11,6 +11,8 @@
 #include <QUuid>
 #include <QVBoxLayout>
 
+#include <cmath>
+
 namespace {
 
 using namespace paleo::workspace;
@@ -180,8 +182,45 @@ paleo::VoidResult WellSectionView::restoreViewState(const QVariantMap &state) {
     m_panel->setWellIds(wellIds);
   }
   refreshMetricsReadout();
+  publishCompanionFootprint();
   emit titleChanged(title());
   return paleo::VoidResult::ok({});
+}
+
+void WellSectionView::publishCompanionFootprint() {
+  if (!m_hooks.linkageHub || !m_panel) {
+    return;
+  }
+  QVector<QPointF> points;
+  QStringList wellIds;
+  for (const wellsection::Well &w : m_panel->wells()) {
+    if (w.hasCoordinates() && std::isfinite(w.x) && std::isfinite(w.y)) {
+      points.append(QPointF(w.x, w.y));
+      wellIds.append(w.id);
+    }
+  }
+  if (points.size() < 2) {
+    m_hooks.linkageHub->removeFootprint(m_instanceId, QStringLiteral("well_section_line"));
+    return;
+  }
+  SpatialCompanionFootprint fp;
+  fp.viewInstanceId = m_instanceId;
+  fp.footprintId = QStringLiteral("well_section_line");
+  fp.title = title();
+  fp.sourceViewType = QString::fromLatin1(ViewTypeIds::kWellSection);
+  fp.channel = m_channel;
+  fp.geometryKind = CompanionGeometryKind::Polyline;
+  fp.strokeWidthMm = 0.7;
+  fp.dashed = true;
+  fp.snappable = true;
+  CompanionFeature feat;
+  feat.featureKey = m_instanceId;
+  feat.label = title();
+  feat.vertices = std::move(points);
+  feat.role = QStringLiteral("well_section_line");
+  feat.attributes.insert(QStringLiteral("wellIds"), wellIds.join(QLatin1Char(',')));
+  fp.features.append(std::move(feat));
+  m_hooks.linkageHub->publishFootprint(fp);
 }
 
 void WellSectionView::wirePanelSignals() {
@@ -208,6 +247,7 @@ void WellSectionView::wirePanelSignals() {
   });
   connect(m_panel, &WellSectionPanel::wellIdsChanged, this, [this](const QStringList &) {
     refreshMetricsReadout();
+    publishCompanionFootprint();
     emit titleChanged(title());
   });
 }

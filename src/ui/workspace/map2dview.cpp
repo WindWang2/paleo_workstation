@@ -78,10 +78,11 @@ public:
         QStringLiteral("boundary"), QStringLiteral("contour_lines"),
         QStringLiteral("single_factor_raster"), QStringLiteral("seismic_prediction"),
         QStringLiteral("facies_fusion_raster"), QStringLiteral("horizon"),
-        QStringLiteral("paleogeographic_map")};
+        QStringLiteral("paleogeographic_map"), QStringLiteral("source_sink_system")};
     for (const QString &t : primaryAssetTypes) {
       m_desc.bindings.append({kAsset, t, ViewBindingRole::Primary, 10});
     }
+    m_desc.bindings.append({kAsset, QStringLiteral("source_sink_system"), ViewBindingRole::Overlay, 15});
     m_desc.bindings.append({kQgisLayer, {}, ViewBindingRole::Primary, 10});
     m_desc.bindings.append({kMapVersion, {}, ViewBindingRole::Primary, 10});
     m_desc.bindings.append({kAsset, QStringLiteral("well_head"), ViewBindingRole::Secondary, 5});

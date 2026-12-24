@@ -35,11 +35,24 @@ void WellSectionMapBand::setWellLayer(QgsVectorLayer *layer,
   m_idField = idField;
 }
 
+void WellSectionMapBand::setCompanionLayerMode(bool enabled)
+{
+  m_companionLayerMode = enabled;
+  if (m_companionLayerMode && m_band)
+    m_band->hide();
+}
+
 void WellSectionMapBand::setSectionPath(
     const QVector<QPair<double, double>> &points)
 {
   if (!m_canvas)
     return;
+  if (m_companionLayerMode)
+  {
+    if (m_band)
+      m_band->hide();
+    return;
+  }
   if (points.size() < 2)
   {
     if (m_band)

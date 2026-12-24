@@ -72832,6 +72832,14 @@ net_gross=0.62</translation>
 <context>
     <name>SeismicSectionView</name>
     <message>
+        <source>地震剖面 · %1</source>
+        <translation>Seismic Section · %1</translation>
+    </message>
+    <message>
+        <source>剖面标注点 · %1</source>
+        <translation>Section Markers · %1</translation>
+    </message>
+    <message>
         <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="298"/>
         <source>密度</source>
         <translation>Density</translation>
@@ -74852,6 +74860,24 @@ net_gross=0.62</translation>
     <message>
         <source>创建固定参考图层失败</source>
         <translation>Failed to create pinned reference layer</translation>
+    </message>
+</context>
+<context>
+    <name>seismic::Seismic3DView</name>
+    <message>
+        <source>三维地震工区</source>
+        <translation>3D Seismic Survey</translation>
+    </message>
+    <message>
+        <source>三维切片线 · IL %1 / XL %2</source>
+        <translation>3D Slice Lines · IL %1 / XL %2</translation>
+    </message>
+</context>
+<context>
+    <name>WellComposite::WellCompositeView</name>
+    <message>
+        <source>当前井位 · %1</source>
+        <translation>Active Well · %1</translation>
     </message>
 </context>
 </TS>

@@ -169,7 +169,8 @@ paleo::VoidResult SourceSinkDrawController::startDrawSource()
     emit statusMessage( msg );
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_document" ), msg );
   }
-  const paleo::VoidResult res = m_toolHost->startSourceCapture( m_canvasCtl.data() );
+  const paleo::VoidResult res =
+      m_toolHost->startSourceCapture( m_canvasCtl.data(), m_wf->document().binding.unitId );
   if ( !res )
   {
     if ( !res.message().isEmpty() )
@@ -195,7 +196,8 @@ paleo::VoidResult SourceSinkDrawController::startDrawSink()
     emit statusMessage( msg );
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_document" ), msg );
   }
-  const paleo::VoidResult res = m_toolHost->startSinkCapture( m_canvasCtl.data() );
+  const paleo::VoidResult res =
+      m_toolHost->startSinkCapture( m_canvasCtl.data(), m_wf->document().binding.unitId );
   if ( !res )
   {
     if ( !res.message().isEmpty() )

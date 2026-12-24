@@ -11,6 +11,7 @@
 #include "qgis/qgislayerservice.h"
 #include "qgis/qgisprojectservice.h"
 #include "qgis/sourcesinklayerops.h"
+#include "qgis/sourcesinknativesession.h"
 #include "qgis/sourcesinkrotationedit.h"
 
 #include <QDragEnterEvent>
@@ -25,8 +26,11 @@
 #include <qgsmapcanvas.h>
 #include <qgsmapmouseevent.h>
 #include <qgsmaptool.h>
+#include <qgsmaptoolcapture.h>
 #include <qgsmaptopixel.h>
 #include <qgsproject.h>
+#include <qgssnappingconfig.h>
+#include <qgssnappingutils.h>
 
 #include <QFile>
 #include <QFileInfo>
@@ -571,6 +575,202 @@ class TstSourceSinkQgis : public QObject
           {}, {}, { gj }, true, &errs );
       QCOMPARE( added, 1 );
       QVERIFY( errs.isEmpty() );
+    }
+
+    void nativeSessionLiveEditsPreserveLayerIdentityAndNativeUndo()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString gpkg = tmp.filePath( QStringLiteral( "live_ss.gpkg" ) );
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "活编辑源汇" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+      doc.binding.unitId = QStringLiteral( "sfu-live" );
+      doc.binding.unitPath = QStringLiteral( "SQ1 / HST" );
+      SourceSink::SourceFeature s1;
+      s1.id = QStringLiteral( "src-1" );
+      s1.name = QStringLiteral( "初始源" );
+      s1.point = QPointF( 100.0, 200.0 );
+      s1.azimuthDeg = 45.0;
+      doc.sources.append( s1 );
+      QVERIFY( SourceSink::SourceSinkStore::writeGpkg( gpkg, doc ).hasValue() );
+
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *canvas = canvasCtl.canvas();
+      QVERIFY( canvas != nullptr );
+      const auto loaded = SourceSink::loadIntoProject( gpkg, doc.title, doc.binding.unitId, &canvasCtl );
+      QVERIFY2( loaded.hasValue(), qPrintable( loaded.message() ) );
+
+      QgsProject *proj = canvas->project() ? canvas->project() : QgsProject::instance();
+      auto *srcLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sourcesLayerId ) );
+      auto *snkLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sinksLayerId ) );
+      QVERIFY( srcLayer && snkLayer );
+      srcLayer->setOpacity( 0.42 );
+      snkLayer->setOpacity( 0.55 );
+      const QString srcIdBefore = srcLayer->id();
+      const QString snkIdBefore = snkLayer->id();
+
+      SourceSink::SourceSinkNativeSession session;
+      QVERIFY( session.attach( doc.binding.unitId, srcIdBefore, snkIdBefore, &canvasCtl, false ) );
+      QVERIFY( srcLayer->isEditable() && snkLayer->isEditable() );
+      QSignalSpy liveSpy( &session, &SourceSink::SourceSinkNativeSession::liveFeaturesChanged );
+
+      SourceSink::SourceFeature s2;
+      s2.id = QStringLiteral( "src-2" );
+      s2.name = QStringLiteral( "新源" );
+      s2.point = QPointF( 300.0, 400.0 );
+      s2.azimuthDeg = 90.0;
+      QVERIFY2( session.addSourceFeature( s2 ).hasValue(), "addSourceFeature" );
+      QVERIFY2( session.updateSourceAzimuth( QStringLiteral( "src-2" ), 180.0 ).hasValue(), "updateAzimuth" );
+
+      SourceSink::SinkFeature k1;
+      k1.id = QStringLiteral( "snk-1" );
+      k1.name = QStringLiteral( "新汇" );
+      k1.polygon = QPolygonF{ { 200, 200 }, { 400, 200 }, { 400, 350 }, { 200, 350 } };
+      QVERIFY2( session.addSinkFeature( k1 ).hasValue(), "addSinkFeature" );
+
+      // Exact same layer pointer, ID, and user opacity — ZERO rebuild!
+      QCOMPARE( proj->mapLayer( srcIdBefore ), srcLayer );
+      QCOMPARE( proj->mapLayer( snkIdBefore ), snkLayer );
+      QVERIFY( std::abs( srcLayer->opacity() - 0.42 ) < 1e-6 );
+      QVERIFY( std::abs( snkLayer->opacity() - 0.55 ) < 1e-6 );
+      QCOMPARE( srcLayer->featureCount(), 2LL );
+      QCOMPARE( snkLayer->featureCount(), 1LL );
+
+      // Native QGIS undo reverts azimuth & added features and notifies liveFeaturesChanged
+      QVERIFY( session.undoSources() );
+      QVector<SourceSink::SourceFeature> curSrc;
+      QVector<SourceSink::SinkFeature> curSnk;
+      QVERIFY( session.readLiveFeatures( &curSrc, &curSnk ) );
+      QCOMPARE( curSrc.size(), 2 );
+      double az2 = -1.0;
+      for ( const auto &sf : curSrc )
+        if ( sf.id == QLatin1String( "src-2" ) ) az2 = sf.azimuthDeg;
+      QVERIFY( std::abs( az2 - 90.0 ) < 1e-6 );
+      QVERIFY( liveSpy.count() >= 1 );
+
+      QVERIFY2( session.flushToGpkg( true ).hasValue(), "flushToGpkg" );
+      QVERIFY( srcLayer->isEditable() && snkLayer->isEditable() );
+      QCOMPARE( proj->mapLayer( srcIdBefore ), srcLayer );
+      const auto disk = SourceSink::SourceSinkStore::readGpkg( gpkg );
+      QVERIFY2( disk.hasValue(), qPrintable( disk.message() ) );
+      QCOMPARE( disk.value().sources.size(), 2 );
+      QCOMPARE( disk.value().sinks.size(), 1 );
+
+      session.detach( false );
+      SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
+    }
+
+    void nativeCaptureToolsSupportSnappingAvoidIntersectionsAndValidation()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString gpkg = tmp.filePath( QStringLiteral( "capture_ss.gpkg" ) );
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "原生捕获源汇" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+      doc.binding.unitId = QStringLiteral( "sfu-cap" );
+      SourceSink::SourceFeature s;
+      s.id = QStringLiteral( "src-1" );
+      s.name = QStringLiteral( "锚点源" );
+      s.point = QPointF( 500.0, 500.0 );
+      s.azimuthDeg = 0.0;
+      doc.sources.append( s );
+      SourceSink::SinkFeature k;
+      k.id = QStringLiteral( "snk-1" );
+      k.name = QStringLiteral( "已有汇" );
+      k.polygon = QPolygonF{ { 100, 100 }, { 400, 100 }, { 400, 400 }, { 100, 400 } };
+      doc.sinks.append( k );
+      QVERIFY( SourceSink::SourceSinkStore::writeGpkg( gpkg, doc ).hasValue() );
+
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *canvas = canvasCtl.canvas();
+      QVERIFY( canvas != nullptr );
+      canvas->resize( 500, 500 );
+      canvas->setDestinationCrs( QgsCoordinateReferenceSystem::fromWkt( DataCatalog::localGridCrsWkt() ) );
+      const auto loaded = SourceSink::loadIntoProject( gpkg, doc.title, doc.binding.unitId, &canvasCtl );
+      QVERIFY2( loaded.hasValue(), qPrintable( loaded.message() ) );
+      canvas->setExtent( QgsRectangle( 0, 0, 1000, 1000 ) );
+      canvas->refresh();
+
+      QgsProject *proj = canvas->project() ? canvas->project() : QgsProject::instance();
+      QgsSnappingConfig cfg( proj );
+      cfg.setEnabled( true );
+      cfg.setMode( Qgis::SnappingMode::AllLayers );
+      cfg.setTypeFlag( Qgis::SnappingType::Vertex );
+      cfg.setTolerance( 20.0 );
+      cfg.setUnits( Qgis::MapToolUnit::Pixels );
+      proj->setSnappingConfig( cfg );
+      canvas->snappingUtils()->setConfig( cfg );
+
+      QgsPointLocator::Match warm;
+      for ( int i = 0; i < 200 && !warm.isValid(); ++i )
+      {
+        warm = canvas->snappingUtils()->snapToMap( QgsPointXY( 500.0, 500.0 ) );
+        if ( !warm.isValid() ) QTest::qWait( 10 );
+      }
+      QVERIFY2( warm.isValid(), "snap locator ready" );
+
+      SourceSink::SourceSinkCanvasToolHost host;
+      QVERIFY( host.startSourceCapture( &canvasCtl, doc.binding.unitId ).hasValue() );
+      QVERIFY( qobject_cast<QgsMapToolCapture *>( canvas->mapTool() ) != nullptr );
+      QSignalSpy srcSpy( &host, &SourceSink::SourceSinkCanvasToolHost::sourceCaptured );
+      const QPoint nearAnchor = canvasPxOf( canvas, QPointF( 504.0, 496.0 ) );
+      const QPoint eastTarget = canvasPxOf( canvas, QPointF( 700.0, 500.0 ) );
+      dragMouse( canvas, nearAnchor, eastTarget );
+      QCOMPARE( srcSpy.count(), 1 );
+      const QPointF snappedPt = srcSpy.first().at( 0 ).toPointF();
+      QVERIFY2( std::abs( snappedPt.x() - 500.0 ) < 1e-4 && std::abs( snappedPt.y() - 500.0 ) < 1e-4,
+                "SourcePointAzimuthTool must snap to nearby vertex via QgsMapToolCapture" );
+      host.stopCapture();
+
+      // Disable snapping for polygon area tests
+      cfg.setEnabled( false );
+      proj->setSnappingConfig( cfg );
+      canvas->snappingUtils()->setConfig( cfg );
+
+      QVERIFY( host.startSinkCapture( &canvasCtl, doc.binding.unitId ).hasValue() );
+      QVERIFY( qobject_cast<QgsMapToolCapture *>( canvas->mapTool() ) != nullptr );
+      QSignalSpy snkSpy( &host, &SourceSink::SourceSinkCanvasToolHost::sinkCaptured );
+      QSignalSpy errSpy( &host, &SourceSink::SourceSinkCanvasToolHost::captureError );
+
+      auto drawPoly = [&]( const QVector<QPointF> &pts ) {
+        for ( const QPointF &p : pts )
+        {
+          const QPoint px = canvasPxOf( canvas, p );
+          sendMouse( canvas, QEvent::MouseButtonPress, px, Qt::LeftButton, Qt::LeftButton );
+          sendMouse( canvas, QEvent::MouseButtonRelease, px, Qt::LeftButton, Qt::NoButton );
+        }
+        const QPoint lastPx = canvasPxOf( canvas, pts.last() );
+        sendMouse( canvas, QEvent::MouseButtonPress, lastPx, Qt::RightButton, Qt::RightButton );
+        sendMouse( canvas, QEvent::MouseButtonRelease, lastPx, Qt::RightButton, Qt::NoButton );
+      };
+
+      // 1. Default AllowIntersections: full overlapping rectangle captured
+      proj->setAvoidIntersectionsMode( Qgis::AvoidIntersectionsMode::AllowIntersections );
+      drawPoly( { { 300, 100 }, { 600, 100 }, { 600, 400 }, { 300, 400 } } );
+      QCOMPARE( snkSpy.count(), 1 );
+      const QPolygonF allowPoly = snkSpy.last().at( 0 ).value<QPolygonF>();
+      QVERIFY( allowPoly.boundingRect().width() > 280.0 );
+
+      // 2. AvoidIntersectionsCurrentLayer: clipped to [400..600]
+      proj->setAvoidIntersectionsMode( Qgis::AvoidIntersectionsMode::AvoidIntersectionsCurrentLayer );
+      QVERIFY( host.startSinkCapture( &canvasCtl, doc.binding.unitId ).hasValue() );
+      drawPoly( { { 300, 100 }, { 600, 100 }, { 600, 400 }, { 300, 400 } } );
+      QCOMPARE( snkSpy.count(), 2 );
+      const QPolygonF clippedPoly = snkSpy.last().at( 0 ).value<QPolygonF>();
+      QVERIFY2( clippedPoly.boundingRect().left() >= 395.0,
+                "AvoidIntersectionsCurrentLayer must clip overlap against existing sink" );
+
+      // 3. Self-intersecting bowtie sink is refused with captureError
+      proj->setAvoidIntersectionsMode( Qgis::AvoidIntersectionsMode::AllowIntersections );
+      QVERIFY( host.startSinkCapture( &canvasCtl, doc.binding.unitId ).hasValue() );
+      drawPoly( { { 650, 650 }, { 850, 850 }, { 850, 650 }, { 650, 850 } } );
+      QCOMPARE( snkSpy.count(), 2 );
+      QVERIFY( errSpy.count() >= 1 );
+
+      host.stopCapture();
+      SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
     }
 };
 

@@ -1054,6 +1054,8 @@
         "src/qgis/semanticlegend.cpp",
         "src/qgis/sourcesinklayerops.cpp",
         "src/qgis/sourcesinklayerops.h",
+        "src/qgis/sourcesinknativesession.cpp",
+        "src/qgis/sourcesinknativesession.h",
         "src/qgis/sourcesinkrotationedit.cpp",
         "src/qgis/sourcesinkrotationedit.h",
         "src/qgis/spatialcompanionlayerregistry.cpp",

@@ -226,6 +226,8 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/sourcesinklayerops.h
   src/qgis/sourcesinkrotationedit.cpp
   src/qgis/sourcesinkrotationedit.h
+  src/qgis/sourcesinknativesession.cpp
+  src/qgis/sourcesinknativesession.h
   src/qgis/mappinglocalgrid.cpp
   src/qgis/mappinglocalgrid.h
   src/qgis/mappingstyleops.cpp

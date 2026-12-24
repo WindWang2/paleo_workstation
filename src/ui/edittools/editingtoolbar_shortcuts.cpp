@@ -1,10 +1,14 @@
 // 层：视图
 // PaleoEditingToolbar：画布撤销/重做快捷键（file-budget 拆分自 editingtoolbar.cpp）。
 #include "editingtoolbar.h"
+#include "../../qgis/qgissnappingservice.h"
+#include "../../qgis/qgistopologyguard.h"
 #include "../../qgis/topologygesture.h"
 #include "../shortcuts/shortcutcatalog.h"
 #include <QAction>
+#include <QSettings>
 #include <QShortcut>
+#include <QSpinBox>
 #include <QStatusBar>
 
 void PaleoEditingToolbar::installCanvasUndoShortcuts(QWidget *canvas)
@@ -17,7 +21,82 @@ void PaleoEditingToolbar::installCanvasUndoShortcuts(QWidget *canvas)
     auto *scRedo = paleo::shortcuts::bindShortcut( QStringLiteral( "map.edit.redo" ), canvas );
     scRedo->setObjectName( QStringLiteral( "scMapEditRedo" ) );
     connect( scRedo, &QShortcut::activated, mActionRedo, &QAction::trigger );
+    auto *scSnap = paleo::shortcuts::bindShortcut( QStringLiteral( "map.edit.toggleSnap" ), canvas );
+    scSnap->setObjectName( QStringLiteral( "scMapEditToggleSnap" ) );
+    connect( scSnap, &QShortcut::activated, this, [this] {
+      if ( mSnappingService )
+        mSnappingService->toggleEnabled();
+    } );
+    auto *scTrace = paleo::shortcuts::bindShortcut( QStringLiteral( "map.edit.toggleTracing" ), canvas );
+    scTrace->setObjectName( QStringLiteral( "scMapEditToggleTracing" ) );
+    connect( scTrace, &QShortcut::activated, this, [this] {
+      if ( mSnappingService )
+        mSnappingService->toggleTracing();
+    } );
   }
+}
+
+void PaleoEditingToolbar::setSnappingService( QgisSnappingService *service )
+{
+  if ( mSnappingService == service )
+    return;
+  if ( mSnappingService )
+    disconnect( mSnappingService, nullptr, this, nullptr );
+  mSnappingService = service;
+  if ( !mSnappingService )
+    return;
+  auto syncSpin = [this] {
+    if ( !mSnappingService || !mSnapTolerance )
+      return;
+    if ( mSnappingService->unit() == paleo::editing::SnappingUnit::Pixels )
+    {
+      const QSignalBlocker b( mSnapTolerance );
+      mSnapTolerance->setValue( qRound( mSnappingService->tolerance() ) );
+    }
+  };
+  connect( mSnappingService, &QgisSnappingService::configChanged, this, syncSpin );
+  syncSpin();
+}
+
+QgisSnappingService *PaleoEditingToolbar::snappingService() const
+{
+  return mSnappingService;
+}
+
+void PaleoEditingToolbar::setTopologyGuard( QgisTopologyGuard *guard )
+{
+  if ( mTopologyGuard == guard )
+    return;
+  if ( mTopologyGuard )
+    disconnect( mTopologyGuard, nullptr, this, nullptr );
+  mTopologyGuard = guard;
+  if ( !mTopologyGuard )
+    return;
+  auto syncTopo = [this]( bool on ) {
+    if ( !mActionTopological )
+      return;
+    const QSignalBlocker b( mActionTopological );
+    mActionTopological->setChecked( on );
+    updateActionStates();
+  };
+  connect( mTopologyGuard, &QgisTopologyGuard::topologicalEditingChanged, this, syncTopo );
+  syncTopo( mTopologyGuard->topologicalEditing() );
+}
+
+QgisTopologyGuard *PaleoEditingToolbar::topologyGuard() const
+{
+  return mTopologyGuard;
+}
+
+void PaleoEditingToolbar::onSnapToleranceSpinChanged( int px )
+{
+  if ( mSnappingService )
+  {
+    mSnappingService->setUnit( paleo::editing::SnappingUnit::Pixels );
+    mSnappingService->setTolerance( px );
+    return;
+  }
+  applyFallbackSnapTolerance( px );
 }
 
 void PaleoEditingToolbar::setSecondaryUndo( PaleoUndoTarget target )

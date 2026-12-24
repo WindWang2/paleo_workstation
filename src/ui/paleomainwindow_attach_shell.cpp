@@ -32,6 +32,9 @@
 #include "taskpanel.h"
 #include "attributetablepanel.h"
 #include "edittools/editingtoolbar.h"
+#include "edittools/editingsnappingstrip.h"
+#include "../qgis/qgissnappingservice.h"
+#include "../qgis/qgistopologyguard.h"
 #include "layout/mapbookpanel.h"
 #include "layout/mapbookcontroller.h"
 #include "layoutdesignershell.h"
@@ -901,4 +904,57 @@ void PaleoMainWindow::wireWorkspaceTaskStatus(PaleoTaskService *taskSvc)
     connect(taskSvc, &PaleoTaskService::taskAdded, this, watch);
     connect(taskSvc, &PaleoTaskService::tasksChanged, this, &PaleoMainWindow::syncTaskStatus);
   }
+}
+
+void PaleoMainWindow::setEditingServices(QgisSnappingService *snappingSvc,
+                                         QgisTopologyGuard *topologyGuard)
+{
+  m_snappingSvc = snappingSvc;
+  m_topologyGuard = topologyGuard;
+  if (m_snappingSvc && m_canvasCtl)
+    m_snappingSvc->bindCanvas(m_canvasCtl->canvas());
+
+  auto *editTb = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar"));
+  if (editTb)
+  {
+    editTb->setSnappingService(m_snappingSvc);
+    editTb->setTopologyGuard(m_topologyGuard);
+  }
+
+  auto *canvasPane = findChild<QWidget *>(QStringLiteral("canvasPane"));
+  if (!canvasPane)
+    return;
+  if (!m_snappingStrip)
+  {
+    m_snappingStrip = new EditingSnappingStrip(canvasPane);
+    if (auto *lay = qobject_cast<QVBoxLayout *>(canvasPane->layout()))
+      lay->insertWidget(0, m_snappingStrip);
+    if (editTb)
+    {
+      connect(editTb, &PaleoEditingToolbar::stateChanged, m_snappingStrip, [this, editTb] {
+        if (!m_snappingStrip)
+          return;
+        auto *layer = editTb->currentLayer();
+        m_snappingStrip->setActiveLayerId(layer ? layer->id() : QString());
+      });
+      connect(m_snappingStrip, &EditingSnappingStrip::topologicalToggled, editTb,
+              [editTb](bool on) {
+                if (editTb->actionTopological() &&
+                    editTb->actionTopological()->isChecked() != on)
+                  editTb->actionTopological()->setChecked(on);
+              });
+    }
+    connect(m_snappingStrip, &EditingSnappingStrip::topologyIssuesFound, this,
+            [this](const QString &, const QList<paleo::editing::TopologyIssue> &issues) {
+              if (!statusBar())
+                return;
+              const QString msg = issues.isEmpty()
+                  ? tr("拓扑质检通过：未发现无效几何或重叠")
+                  : tr("拓扑质检发现 %1 处问题").arg(issues.size());
+              statusBar()->showMessage(msg, 8000);
+            });
+  }
+  m_snappingStrip->bindServices(m_snappingSvc, m_topologyGuard);
+  if (editTb && editTb->currentLayer())
+    m_snappingStrip->setActiveLayerId(editTb->currentLayer()->id());
 }

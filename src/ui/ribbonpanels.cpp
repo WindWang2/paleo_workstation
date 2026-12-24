@@ -477,6 +477,8 @@ void PaleoMainWindow::bindEditingCommands(PaleoEditingToolbar *editTb)
   const std::pair<QAction *, const char *> natives[] = {
       {editTb->actionSelect(), "edit.select"},       {editTb->actionAddFeature(), "edit.addFeature"},
       {editTb->actionReshape(), "edit.reshape"},     {editTb->actionMove(), "edit.move"},
+      {editTb->actionSplitFeature(), "edit.splitFeature"},
+      {editTb->actionAddRing(), "edit.addRing"},
       {editTb->actionVertexEdit(), "edit.vertex"},
       {editTb->actionDeleteSelection(), "edit.deleteSelection"},
       {editTb->actionFaciesOperations(), "edit.faciesOperations"},
@@ -552,6 +554,8 @@ void PaleoMainWindow::addEditingPanel(SARibbonCategory *category, PaleoEditingTo
   p->addLargeAction(editTb->actionAddFeature(), QToolButton::MenuButtonPopup);
   p->addSmallAction(editTb->actionReshape());
   p->addSmallAction(editTb->actionMove());
+  p->addSmallAction(editTb->actionSplitFeature());
+  p->addSmallAction(editTb->actionAddRing());
   p->addSmallAction(editTb->actionDeleteFeatures(), QToolButton::MenuButtonPopup);
   p->addSmallAction(editTb->actionVertexEdit());
   auto *partition = addPartitionPanel(category, editTb);

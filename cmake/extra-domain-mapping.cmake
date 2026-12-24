@@ -413,6 +413,8 @@ add_library(paleo_qgis_edit_obj OBJECT)
 
 target_sources(paleo_qgis_edit_obj PRIVATE
   src/qgis/qgiseditingservice.cpp
+  src/qgis/qgissnappingservice.cpp
+  src/qgis/qgistopologyguard.cpp
   src/qgis/qgisconstrainteditsession.cpp
   src/qgis/faciespartitioneditor.cpp
   src/qgis/faciespartitiontool.cpp
@@ -422,6 +424,8 @@ target_sources(paleo_qgis_edit_obj PRIVATE
 
 target_sources(paleo_qgis_edit_obj PRIVATE
   src/qgis/qgiseditingservice.h
+  src/qgis/qgissnappingservice.h
+  src/qgis/qgistopologyguard.h
   src/qgis/qgisconstrainteditsession.h
   src/qgis/faciespartitioneditor.h
   src/qgis/faciespartitiontool.h
@@ -541,6 +545,7 @@ add_library(paleo_ui_edittools_obj OBJECT)
 
 target_sources(paleo_ui_edittools_obj PRIVATE
   src/ui/edittools/editingtoolbar.cpp
+  src/ui/edittools/editingsnappingstrip.cpp
   src/ui/edittools/editingtoolbar_partition.cpp
   src/ui/edittools/editingtoolbar_shortcuts.cpp
   src/ui/edittools/editingtools.cpp
@@ -553,6 +558,7 @@ target_sources(paleo_ui_edittools_obj PRIVATE
 
 target_sources(paleo_ui_edittools_obj PRIVATE
   src/ui/edittools/editingtoolbar.h
+  src/ui/edittools/editingsnappingstrip.h
   src/ui/edittools/editingtools.h
   src/ui/edittools/editingundostack.h
   src/ui/edittools/vertexeditortools.h

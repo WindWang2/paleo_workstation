@@ -5,10 +5,12 @@
 #include <QString>
 #include <QHash>
 #include <QPointer>
+#include <QSet>
 #include <memory>
 
 #include "layereditrollback.h"
 
+class QgsProject;
 class QgsVectorLayer;
 class QgsGeometry;
 class PaleoProjectStore;
@@ -46,6 +48,12 @@ class PALEO_DATA_GIS_EXPORT QgisEditingService : public QObject, public LayerEdi
     // 返回，合法/几何为空时回空串。不静默 makeValid：自动修形的结果必须
     // 由人看见再入库，否则编辑结果与用户笔画脱节。
     static QString geometryCommitError(const QgsGeometry &geometry, const QString &what);
+
+    // 避免重叠裁切门：按工程 AvoidIntersectionsMode 调用原生 avoidIntersectionsV2；
+    // 允许重叠/非面几何/无交集时返回空串；裁切失败或完全覆盖时返回中文提示。
+    static QString applyAvoidIntersections(QgsProject *project, QgsVectorLayer *targetLayer,
+                                           QgsGeometry *geometry,
+                                           const QSet<qint64> &ignoreFeatureIds = {});
 
   signals:
     void editStarted(const QString &layerId);

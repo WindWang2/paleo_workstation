@@ -880,6 +880,10 @@
         "src/qgis/qgisconstrainteditsession.h",
         "src/qgis/qgiseditingservice.cpp",
         "src/qgis/qgiseditingservice.h",
+        "src/qgis/qgissnappingservice.cpp",
+        "src/qgis/qgissnappingservice.h",
+        "src/qgis/qgistopologyguard.cpp",
+        "src/qgis/qgistopologyguard.h",
         "src/qgis/topologygesture.cpp",
         "src/qgis/topologygesture.h"
       ],
@@ -1987,6 +1991,8 @@
     "paleo_ui_edittools_obj": {
       "kind": "object",
       "sources": [
+        "src/ui/edittools/editingsnappingstrip.cpp",
+        "src/ui/edittools/editingsnappingstrip.h",
         "src/ui/edittools/editingtoolbar.cpp",
         "src/ui/edittools/editingtoolbar.h",
         "src/ui/edittools/editingtoolbar_partition.cpp",

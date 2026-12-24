@@ -30,6 +30,7 @@
 #include <qgsvectorlayer.h>
 
 #include "../../qgis/qgiseditingservice.h"
+#include "../../qgis/qgistopologyguard.h"
 #include "../paleoicons.h"
 #include "../paleotheme.h"
 #include "editingtools.h"
@@ -252,6 +253,20 @@ QgsVectorLayer *PaleoEditingToolbar::currentLayer() const
 QObject *PaleoEditingToolbar::currentLayerObj() const { return currentLayer(); }
 QString PaleoEditingToolbar::currentLayerPaleoId() const { auto *l = currentLayer(); return l ? l->customProperty(QStringLiteral("paleoLayerId")).toString() : QString(); }
 QString PaleoEditingToolbar::currentLayerName() const { auto *l = currentLayer(); return l ? l->name() : QString(); }
+int PaleoEditingToolbar::currentLayerGeometryKind() const {
+  auto *l = currentLayer(); if (!l) return -1;
+  const auto t = l->geometryType();
+  return t == Qgis::GeometryType::Point ? 0 : t == Qgis::GeometryType::Line ? 1 : t == Qgis::GeometryType::Polygon ? 2 : -1;
+}
+void PaleoEditingToolbar::applyFallbackSnapTolerance(int px) {
+  auto *p = mProject ? mProject.data() : QgsProject::instance();
+  auto c = mCanvas->snappingUtils()->config();
+  if (p && c.project() != p) c.setProject(p);
+  c.setEnabled(true); c.setMode(Qgis::SnappingMode::AllLayers); c.setUnits(Qgis::MapToolUnit::Pixels);
+  c.setTypeFlag(Qgis::SnappingType::Vertex | Qgis::SnappingType::Segment); c.setTolerance(px);
+  mCanvas->snappingUtils()->setConfig(c); if (p) p->setSnappingConfig(c);
+  QSettings().setValue(QStringLiteral("editing/snapTolerancePx"), px);
+}
 
 void PaleoEditingToolbar::setCurrentLayer( QgsVectorLayer *layer )
 {
@@ -361,6 +376,7 @@ void PaleoEditingToolbar::buildUi()
   mActionVertexEdit = newToolAction( tr( "节点" ), tr( "编辑所选要素的节点" ),
                                      QStringLiteral( "mActionVertexTool.svg" ) );
   buildPartitionControls();
+  buildAdvancedGeometryActions();
   buildDeleteSelectionAction();
   // Mode toggle (checkable, NOT in the exclusive tool group): same-layer
   // topological editing for the vertex tool — coincident vertices move/insert/
@@ -370,7 +386,9 @@ void PaleoEditingToolbar::buildUi()
                                       QStringLiteral( "mIconTopologicalEditing.svg" ) );
   connect( mActionTopological, &QAction::toggled, this, [this]( bool on ) {
     QgsProject *project = mProject ? mProject.data() : QgsProject::instance();
-    if ( project && project->topologicalEditing() != on )
+    if ( mTopologyGuard )
+      mTopologyGuard->setTopologicalEditing( on );
+    else if ( project && project->topologicalEditing() != on )
       project->setTopologicalEditing( on );
     if ( auto *vt = qobject_cast<PaleoVertexTool *>( mActiveEditTool.data() ) )
       vt->setTopologicalEditingEnabled( on || FaciesPartitionEditor::isPartition( currentLayer() ) );
@@ -430,50 +448,26 @@ void PaleoEditingToolbar::buildUi()
   } );
 
   auto *layout = new QHBoxLayout( this );
-  layout->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm); // spacing sm (panel padding)
+  layout->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm);
   layout->setSpacing(PaleoTheme::tokens().spacingSm);
-  layout->addWidget( mLayerCombo );
-  layout->addWidget( mToolBar );
-  layout->addStretch( 1 );
-  layout->addWidget( mStateLabel );
+  layout->addWidget( mLayerCombo ); layout->addWidget( mToolBar ); layout->addStretch( 1 ); layout->addWidget( mStateLabel );
   mSnapTolerance = new QSpinBox(this);
-  mSnapTolerance->setObjectName(QStringLiteral("editingSnapToleranceSpin"));
-  mSnapTolerance->setRange(1, 100);
-  mSnapTolerance->setFont(PaleoTheme::monoFont());
-  mSnapTolerance->setSuffix(tr(" px"));
+  mSnapTolerance->setObjectName(QStringLiteral("editingSnapToleranceSpin")); mSnapTolerance->setRange(1, 100);
+  mSnapTolerance->setFont(PaleoTheme::monoFont()); mSnapTolerance->setSuffix(tr(" px"));
   mSnapTolerance->setAccessibleName(tr("捕捉容差"));
   mSnapTolerance->setToolTip(tr("井点、层位边界与既有约束顶点/线段的屏幕捕捉容差"));
   mSnapTolerance->setValue(QSettings().value(QStringLiteral("editing/snapTolerancePx"), 10).toInt());
   mToolBar->addWidget(mSnapTolerance);
-  connect(mSnapTolerance, &QSpinBox::valueChanged, this, [this](int px) {
-    auto *project = mProject ? mProject.data() : QgsProject::instance();
-    auto config = mCanvas->snappingUtils()->config();
-    if (project && config.project() != project) config.setProject(project);
-    config.setEnabled(true);
-    config.setMode(Qgis::SnappingMode::AllLayers);
-    config.setTypeFlag(Qgis::SnappingType::Vertex | Qgis::SnappingType::Segment);
-    config.setTolerance(px);
-    config.setUnits(Qgis::MapToolUnit::Pixels);
-    mCanvas->snappingUtils()->setConfig(config);
-    if (project) project->setSnappingConfig(config);
-    QSettings().setValue(QStringLiteral("editing/snapTolerancePx"), px);
-  });
-  auto config = mCanvas->snappingUtils()->config();
-  config.setTolerance(mSnapTolerance->value());
-  config.setUnits(Qgis::MapToolUnit::Pixels);
-  mCanvas->snappingUtils()->setConfig(config);
+  connect(mSnapTolerance, &QSpinBox::valueChanged, this, &PaleoEditingToolbar::onSnapToleranceSpinChanged);
   mUndoDepth = new QSpinBox(this);
-  mUndoDepth->setObjectName(QStringLiteral("editingUndoDepthSpin"));
-  mUndoDepth->setRange(1, 10000);
-  mUndoDepth->setFont(PaleoTheme::monoFont());
+  mUndoDepth->setObjectName(QStringLiteral("editingUndoDepthSpin")); mUndoDepth->setRange(1, 10000);
+  mUndoDepth->setFont(PaleoTheme::monoFont()); mUndoDepth->setAccessibleName(tr("撤销栈深度"));
   mUndoDepth->setValue(QSettings().value(QStringLiteral("editing/undoDepth"), 100).toInt());
-  mUndoDepth->setAccessibleName(tr("撤销栈深度"));
   mUndoDepth->setToolTip(tr("下一段编辑会话的最大撤销命令数；放弃编辑仍恢复整段起始快照"));
   mToolBar->addWidget(mUndoDepth);
   connect(mUndoDepth, &QSpinBox::valueChanged, this, [this](int depth) {
     QSettings().setValue(QStringLiteral("editing/undoDepth"), depth);
-    if (mEditingService)
-      mEditingService->setUndoDepth(depth);
+    if (mEditingService) mEditingService->setUndoDepth(depth);
   });
 
 }
@@ -598,6 +592,7 @@ void PaleoEditingToolbar::updateActionStates()
   refreshUndoActions();
 
   updatePartitionControls(noEdit);
+  updateAdvancedGeometryActions(noEdit);
   updateDeleteSelectionAction();
   updateStateLabel();
   emit stateChanged();
@@ -701,6 +696,10 @@ void PaleoEditingToolbar::onEditToolTriggered()
     tool = wireAborted( new PaleoReshapeTool( mCanvas, cadDock, target ) );
   else if ( action == mActionMove )
     tool = wireAborted( new PaleoMoveTool( mCanvas, target ) );
+  else if ( action == mActionSplitFeature )
+    tool = wireAborted( new PaleoSplitFeatureTool( mCanvas, cadDock, target ) );
+  else if ( action == mActionAddRing )
+    tool = wireAborted( new PaleoRingTool( mCanvas, cadDock, target ) );
   else if ( action == mActionDeleteFeatures )
     tool = wireAborted( new PaleoDeleteFeatureTool( mCanvas, target ) );
   else if ( action == mActionVertexEdit )
@@ -980,6 +979,7 @@ void PaleoEditingToolbar::buildAddFeatureControl()
     QAction *active = tool ? tool->action() : nullptr;
     for ( QAction *action : { mActionSelect, mActionAddPoint, mActionAddLine,
                               mActionAddPolygon, mActionReshape, mActionMove,
+                              mActionSplitFeature, mActionAddRing,
                               mActionDeleteFeatures, mActionVertexEdit, mActionSplitFacies, mActionPaintFacies } )
       action->setChecked( action == active );
     const bool capture = active == mActionAddPoint || active == mActionAddLine || active == mActionAddPolygon;

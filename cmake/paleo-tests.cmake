@@ -463,6 +463,7 @@ add_paleo_test(tst_sourcesink_model LIBS paleo_domain MODULE domain)
 add_paleo_test(tst_sourcesink_store LIBS paleo_store paleo_domain MODULE store)
 add_paleo_test(tst_sourcesink_qgis LIBS paleo_qgis_map paleo_store paleo_domain MODULE qgis)
 add_paleo_test(tst_spatialcompanionregistry LIBS paleo_linkage paleo_qgis_map paleo_store paleo_domain MODULE qgis)
+add_paleo_test(tst_snapping_topology_tools LIBS paleo_ui_edittools paleo_qgis_edit paleo_qgis_map paleo_ui_common paleo_ui_theme paleo_store paleo_domain MODULE ui)
 add_paleo_test(tst_sourcesink_workflow LIBS paleo_workflow_mapping paleo_qgis_map paleo_store paleo_domain MODULE workflow)
 add_paleo_test(tst_sourcesink_ui LIBS paleo_ui_mapping paleo_ui_data paleo_workflow_mapping paleo_services_core paleo_qgis_map paleo_store paleo_domain MODULE ui)  # 源汇系统 P3/P4/P5 绘制控制器/Ribbon命令/数据列表「源汇系统」  # 源汇系统 P3/P6 工作流/发布/导出/只读门闩  # 源汇系统 P2 QGIS 图层/箭头符号/CRS/渲染  # 源汇系统 P1 受管 GPKG 读写/工程往返/矢量导出  # 源汇系统 P0 模型/方位属性/格架绑定/WKT/JSON
 add_paleo_test(tst_sequenceframework LIBS paleo_services MODULE services)  # 方向28：格架 CRUD/诊断/建议（零写入）断言

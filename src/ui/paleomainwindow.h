@@ -137,6 +137,9 @@ class SeismicSectionTool; // R4 信号化（方向 49）：剖面捕获工具壳
 class QgisProcessingService;
 class QgisLayoutService;
 class QgisEditingService;
+class QgisSnappingService;
+class QgisTopologyGuard;
+class EditingSnappingStrip;
 class PaleoProjectStore;
 class PaleoTaskService;
 namespace paleo::document {class DocumentSession;}
@@ -267,6 +270,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     paleo::workspace::ViewRegistry *viewRegistry();
     paleo::workspace::ViewLinkageHub *linkageHub();
     void setCompanionLayerRegistry(SpatialCompanionLayerRegistry *registry);
+  void setEditingServices(QgisSnappingService *snappingSvc, QgisTopologyGuard *topologyGuard);
     void syncWorkspaceContextBar();
     void openAssetWithView(const QString &assetId, const QString &viewTypeId);
     void openCompositePreset(const QString &presetId);
@@ -919,6 +923,9 @@ public:
     QPointer<paleo::workspace::ViewRegistry> m_viewRegistry;
     QPointer<paleo::workspace::ViewLinkageHub> m_linkageHub;
     QPointer<SpatialCompanionLayerRegistry> m_companionRegistry;
+  QPointer<QgisSnappingService> m_snappingSvc;
+  QPointer<QgisTopologyGuard> m_topologyGuard;
+  QPointer<EditingSnappingStrip> m_snappingStrip;
     QPointer<WorkspaceContextBar> m_workspaceContextBar;
     QPointer<WorkspaceStatusBarController> m_statusController;
 };

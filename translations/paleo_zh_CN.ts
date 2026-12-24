@@ -74322,4 +74322,319 @@ net_gross=0.62</translation>
         <translation type="unfinished"></translation>
     </message>
 </context>
+<context>
+    <name>EditingSnappingStrip</name>
+    <message>
+        <source>%1 [联动]</source>
+        <translation>%1 [联动]</translation>
+    </message>
+    <message>
+        <source>%1 处问题</source>
+        <translation>%1 处问题</translation>
+    </message>
+    <message>
+        <source>px</source>
+        <translation>px</translation>
+    </message>
+    <message>
+        <source>中点</source>
+        <translation>中点</translation>
+    </message>
+    <message>
+        <source>交点捕捉</source>
+        <translation>交点捕捉</translation>
+    </message>
+    <message>
+        <source>允许重叠</source>
+        <translation>允许重叠</translation>
+    </message>
+    <message>
+        <source>全部层</source>
+        <translation>全部层</translation>
+    </message>
+    <message>
+        <source>切换磁吸捕捉 (S)</source>
+        <translation>切换磁吸捕捉 (S)</translation>
+    </message>
+    <message>
+        <source>勾选需要避让重叠的多边形图层</source>
+        <translation>勾选需要避让重叠的多边形图层</translation>
+    </message>
+    <message>
+        <source>当前层</source>
+        <translation>当前层</translation>
+    </message>
+    <message>
+        <source>当前没有可捕捉矢量图层</source>
+        <translation>当前没有可捕捉矢量图层</translation>
+    </message>
+    <message>
+        <source>当前没有多边形图层</source>
+        <translation>当前没有多边形图层</translation>
+    </message>
+    <message>
+        <source>拓扑正常</source>
+        <translation>拓扑正常</translation>
+    </message>
+    <message>
+        <source>拓扑编辑：共边节点同步移动/增删</source>
+        <translation>拓扑编辑：共边节点同步移动/增删</translation>
+    </message>
+    <message>
+        <source>拓扑质检</source>
+        <translation>拓扑质检</translation>
+    </message>
+    <message>
+        <source>按图层开启或关闭磁吸捕捉</source>
+        <translation>按图层开启或关闭磁吸捕捉</translation>
+    </message>
+    <message>
+        <source>按层配置</source>
+        <translation>按层配置</translation>
+    </message>
+    <message>
+        <source>捕捉层</source>
+        <translation>捕捉层</translation>
+    </message>
+    <message>
+        <source>新绘制或整形面要素的重叠避让策略</source>
+        <translation>新绘制或整形面要素的重叠避让策略</translation>
+    </message>
+    <message>
+        <source>检查当前编辑图层的几何有效性与重叠</source>
+        <translation>检查当前编辑图层的几何有效性与重叠</translation>
+    </message>
+    <message>
+        <source>沿已有矢量边界自动追踪绘制 (T)</source>
+        <translation>沿已有矢量边界自动追踪绘制 (T)</translation>
+    </message>
+    <message>
+        <source>磁吸作用图层范围</source>
+        <translation>磁吸作用图层范围</translation>
+    </message>
+    <message>
+        <source>磁吸捕捉容差单位</source>
+        <translation>磁吸捕捉容差单位</translation>
+    </message>
+    <message>
+        <source>磁吸捕捉容差数值</source>
+        <translation>磁吸捕捉容差数值</translation>
+    </message>
+    <message>
+        <source>端点</source>
+        <translation>端点</translation>
+    </message>
+    <message>
+        <source>线段</source>
+        <translation>线段</translation>
+    </message>
+    <message>
+        <source>自捕捉</source>
+        <translation>自捕捉</translation>
+    </message>
+    <message>
+        <source>质心</source>
+        <translation>质心</translation>
+    </message>
+    <message>
+        <source>追踪</source>
+        <translation>追踪</translation>
+    </message>
+    <message>
+        <source>选择磁吸捕捉几何类型</source>
+        <translation>选择磁吸捕捉几何类型</translation>
+    </message>
+    <message>
+        <source>避让层</source>
+        <translation>避让层</translation>
+    </message>
+    <message>
+        <source>避让当前层</source>
+        <translation>避让当前层</translation>
+    </message>
+    <message>
+        <source>避让指定层</source>
+        <translation>避让指定层</translation>
+    </message>
+    <message>
+        <source>顶点</source>
+        <translation>顶点</translation>
+    </message>
+</context>
+<context>
+    <name>PaleoEditTools</name>
+    <message>
+        <source>内环与现有环相交，无法挖孔</source>
+        <translation>内环与现有环相交，无法挖孔</translation>
+    </message>
+    <message>
+        <source>内环几何无效</source>
+        <translation>内环几何无效</translation>
+    </message>
+    <message>
+        <source>内环必须完全位于已有面要素内部</source>
+        <translation>内环必须完全位于已有面要素内部</translation>
+    </message>
+    <message>
+        <source>内环未闭合</source>
+        <translation>内环未闭合</translation>
+    </message>
+    <message>
+        <source>分割后的要素</source>
+        <translation>分割后的要素</translation>
+    </message>
+    <message>
+        <source>分割新增的要素</source>
+        <translation>分割新增的要素</translation>
+    </message>
+    <message>
+        <source>分割线未穿过任何可分割要素</source>
+        <translation>分割线未穿过任何可分割要素</translation>
+    </message>
+    <message>
+        <source>分割要素失败</source>
+        <translation>分割要素失败</translation>
+    </message>
+    <message>
+        <source>挖孔</source>
+        <translation>挖孔</translation>
+    </message>
+    <message>
+        <source>挖孔后的要素</source>
+        <translation>挖孔后的要素</translation>
+    </message>
+    <message>
+        <source>整形后的要素</source>
+        <translation>整形后的要素</translation>
+    </message>
+    <message>
+        <source>无法分割：%1 不可编辑或为点图层</source>
+        <translation>无法分割：%1 不可编辑或为点图层</translation>
+    </message>
+    <message>
+        <source>无法分割：没有目标图层</source>
+        <translation>无法分割：没有目标图层</translation>
+    </message>
+    <message>
+        <source>无法添加内环：%1 不可编辑或不是面图层</source>
+        <translation>无法添加内环：%1 不可编辑或不是面图层</translation>
+    </message>
+    <message>
+        <source>无法添加内环：没有目标图层</source>
+        <translation>无法添加内环：没有目标图层</translation>
+    </message>
+    <message>
+        <source>添加内环失败</source>
+        <translation>添加内环失败</translation>
+    </message>
+    <message>
+        <source>移动后的要素</source>
+        <translation>移动后的要素</translation>
+    </message>
+    <message>
+        <source>绘制的内环</source>
+        <translation>绘制的内环</translation>
+    </message>
+</context>
+<context>
+    <name>PaleoEditingToolbar</name>
+    <message>
+        <source>分割仅适用于线或面图层</source>
+        <translation>分割仅适用于线或面图层</translation>
+    </message>
+    <message>
+        <source>在已有面要素内部绘制内环挖孔</source>
+        <translation>在已有面要素内部绘制内环挖孔</translation>
+    </message>
+    <message>
+        <source>挖孔仅适用于面图层</source>
+        <translation>挖孔仅适用于面图层</translation>
+    </message>
+    <message>
+        <source>画线分割当前可编辑的线或面要素</source>
+        <translation>画线分割当前可编辑的线或面要素</translation>
+    </message>
+    <message>
+        <source>相面分区请使用「分割所选相面」以保持共边</source>
+        <translation>相面分区请使用「分割所选相面」以保持共边</translation>
+    </message>
+    <message>
+        <source>相面分区须保持完整无缝覆盖，不支持挖孔</source>
+        <translation>相面分区须保持完整无缝覆盖，不支持挖孔</translation>
+    </message>
+</context>
+<context>
+    <name>PaleoMainWindow</name>
+    <message>
+        <source>拓扑质检发现 %1 处问题</source>
+        <translation>拓扑质检发现 %1 处问题</translation>
+    </message>
+    <message>
+        <source>拓扑质检通过：未发现无效几何或重叠</source>
+        <translation>拓扑质检通过：未发现无效几何或重叠</translation>
+    </message>
+</context>
+<context>
+    <name>PaleoRingTool</name>
+    <message>
+        <source>添加内环</source>
+        <translation>添加内环</translation>
+    </message>
+</context>
+<context>
+    <name>PaleoShortcuts</name>
+    <message>
+        <source>开关地图编辑磁吸捕捉</source>
+        <translation>开关地图编辑磁吸捕捉</translation>
+    </message>
+    <message>
+        <source>开关地图编辑边缘追踪</source>
+        <translation>开关地图编辑边缘追踪</translation>
+    </message>
+</context>
+<context>
+    <name>PaleoSplitFeatureTool</name>
+    <message>
+        <source>分割</source>
+        <translation>分割</translation>
+    </message>
+    <message>
+        <source>分割要素</source>
+        <translation>分割要素</translation>
+    </message>
+</context>
+<context>
+    <name>QgisEditingService</name>
+    <message>
+        <source>与存在无效几何的要素相交，无法自动裁切重叠，请先修复已有几何</source>
+        <translation>与存在无效几何的要素相交，无法自动裁切重叠，请先修复已有几何</translation>
+    </message>
+    <message>
+        <source>执行避免重叠裁切失败</source>
+        <translation>执行避免重叠裁切失败</translation>
+    </message>
+    <message>
+        <source>新绘制的面被已有面完全覆盖，裁切后几何为空</source>
+        <translation>新绘制的面被已有面完全覆盖，裁切后几何为空</translation>
+    </message>
+</context>
+<context>
+    <name>QgisTopologyGuard</name>
+    <message>
+        <source>要素 #%1 与 #%2 存在面重叠（面积 %3）</source>
+        <translation>要素 #%1 与 #%2 存在面重叠（面积 %3）</translation>
+    </message>
+    <message>
+        <source>要素 #%1 为细碎微面（面积 %2）</source>
+        <translation>要素 #%1 为细碎微面（面积 %2）</translation>
+    </message>
+    <message>
+        <source>要素 #%1 缺少有效几何</source>
+        <translation>要素 #%1 缺少有效几何</translation>
+    </message>
+    <message>
+        <source>要素 #%1：%2</source>
+        <translation>要素 #%1：%2</translation>
+    </message>
+</context>
 </TS>

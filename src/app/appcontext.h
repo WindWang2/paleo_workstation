@@ -27,6 +27,8 @@ class QgisLayerOrganizer;
 class SpatialCompanionLayerRegistry;
 class QgisProcessingService;
 class QgisEditingService;
+class QgisSnappingService;
+class QgisTopologyGuard;
 class QgisStyleService;
 class ToolAvailabilityService;
 class ErrorHub;
@@ -90,6 +92,8 @@ class PALEO_SHELL_EXPORT AppContext : public QObject
     QgisCanvasController *canvasCtl() const { return m_canvasCtl; }
     QgisProcessingService *processingSvc() const { return m_procSvc; }
     QgisEditingService *editingSvc() const { return m_editSvc; }
+    QgisSnappingService *snappingSvc() const { return m_snappingSvc; }
+    QgisTopologyGuard *topologyGuard() const { return m_topologyGuard; }
     QgisStyleService *styleSvc() const { return m_styleSvc; }
     ToolAvailabilityService *toolSvc() const { return m_toolSvc; }
     // 方向64：统一错误通道（构造即 installGlobal，析构自动摘除）。
@@ -265,6 +269,8 @@ class PALEO_SHELL_EXPORT AppContext : public QObject
     QgisCanvasController *m_canvasCtl = nullptr;
     QgisProcessingService *m_procSvc = nullptr;
     QgisEditingService *m_editSvc = nullptr;
+    QgisSnappingService *m_snappingSvc = nullptr;
+    QgisTopologyGuard *m_topologyGuard = nullptr;
     QgisStyleService *m_styleSvc = nullptr;
     ToolAvailabilityService *m_toolSvc = nullptr;
     ErrorHub *m_errorHub = nullptr;

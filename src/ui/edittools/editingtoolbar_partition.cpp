@@ -41,15 +41,59 @@ void PaleoEditingToolbar::buildPartitionControls() {
 void PaleoEditingToolbar::wireToolActions() {
   auto *group = new QActionGroup(this); group->setExclusive(true);
   for (auto *action : {mActionSelect, mActionAddPoint, mActionAddLine, mActionAddPolygon,
-       mActionReshape, mActionMove, mActionDeleteFeatures, mActionVertexEdit, mActionSplitFacies, mActionPaintFacies}) {
+       mActionReshape, mActionMove, mActionSplitFeature, mActionAddRing,
+       mActionDeleteFeatures, mActionVertexEdit, mActionSplitFacies, mActionPaintFacies}) {
+    if (!action) continue;
     group->addAction(action);
     connect(action, &QAction::triggered, this, &PaleoEditingToolbar::onEditToolTriggered);
   }
 }
 void PaleoEditingToolbar::uncheckTools() {
   for (auto *action : {mActionSelect, mActionAddPoint, mActionAddLine, mActionAddPolygon,
-       mActionReshape, mActionMove, mActionDeleteFeatures, mActionVertexEdit, mActionSplitFacies, mActionPaintFacies})
-    action->setChecked(false);
+       mActionReshape, mActionMove, mActionSplitFeature, mActionAddRing,
+       mActionDeleteFeatures, mActionVertexEdit, mActionSplitFacies, mActionPaintFacies})
+    if (action) action->setChecked(false);
+}
+void PaleoEditingToolbar::buildAdvancedGeometryActions() {
+  auto addAct = [this](const QString &name, const QString &text,
+                       const QString &hint, const QString &iconName) {
+    auto *a = new QAction(PaleoIcons::qgisTheme(iconName), text, this);
+    a->setObjectName(name);
+    a->setProperty("hint", hint);
+    a->setToolTip(hint);
+    a->setCheckable(true);
+    mToolBar->addAction(a);
+    return a;
+  };
+  mActionSplitFeature = addAct(
+      QStringLiteral("actionSplitFeature"), tr("分割"),
+      tr("画线分割当前可编辑的线或面要素"),
+      QStringLiteral("mActionSplitFeatures.svg"));
+  mActionAddRing = addAct(
+      QStringLiteral("actionAddRing"), tr("挖孔"),
+      tr("在已有面要素内部绘制内环挖孔"),
+      QStringLiteral("mActionAddRing.svg"));
+}
+void PaleoEditingToolbar::updateAdvancedGeometryActions(const QString &noEdit) {
+  auto *target = currentLayer();
+  const bool partition = FaciesPartitionEditor::isPartition(target);
+  auto gate = [](QAction *a, const QString &why) {
+    if (!a) return;
+    a->setEnabled(why.isEmpty());
+    a->setToolTip(why.isEmpty() ? a->property("hint").toString() : why);
+    a->setStatusTip(a->toolTip());
+  };
+  const int geomKind = currentLayerGeometryKind(); // 0=Point, 1=Line, 2=Polygon
+  const QString splitWhy = !noEdit.isEmpty() ? noEdit
+      : partition ? tr("相面分区请使用「分割所选相面」以保持共边")
+      : geomKind == 0 ? tr("分割仅适用于线或面图层")
+      : QString();
+  const QString ringWhy = !noEdit.isEmpty() ? noEdit
+      : partition ? tr("相面分区须保持完整无缝覆盖，不支持挖孔")
+      : geomKind != 2 ? tr("挖孔仅适用于面图层")
+      : QString();
+  gate(mActionSplitFeature, splitWhy);
+  gate(mActionAddRing, ringWhy);
 }
 void PaleoEditingToolbar::updatePartitionControls(const QString &noEdit) {
   auto *layer = currentLayer();

@@ -86,6 +86,14 @@ QList<ShortcutEntry> mapEditUndoEntries()
       << make("map.edit.redo", QKeySequence(QKeySequence::StandardKey::Redo), "main/map", S, "map",
               QT_TRANSLATE_NOOP("PaleoShortcuts", "重做被撤销的地图要素编辑"),
               QT_TRANSLATE_NOOP("PaleoShortcuts", "地图画布"), "src/ui/edittools/editingtoolbar_shortcuts.cpp",
+              Qt::WidgetWithChildrenShortcut)
+      << make("map.edit.toggleSnap", QKeySequence(Qt::Key_S), "main/map", S, "map",
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "开关地图编辑磁吸捕捉"),
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "地图画布"), "src/ui/edittools/editingtoolbar_shortcuts.cpp",
+              Qt::WidgetWithChildrenShortcut)
+      << make("map.edit.toggleTracing", QKeySequence(Qt::Key_T), "main/map", S, "map",
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "开关地图编辑边缘追踪"),
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "地图画布"), "src/ui/edittools/editingtoolbar_shortcuts.cpp",
               Qt::WidgetWithChildrenShortcut);
   return out;
 }

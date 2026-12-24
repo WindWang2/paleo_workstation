@@ -15,6 +15,8 @@
 #include "../qgis/qgislayerorganizer.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgislayerprofile.h"
+#include "../qgis/qgissnappingservice.h"
+#include "../qgis/qgistopologyguard.h"
 #include "../qgis/spatialcompanionlayerregistry.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/qgisstyleservice.h"
@@ -24,6 +26,7 @@
 #include <QDir>
 #include <QTimer>
 #include <qgsfillsymbol.h>
+#include <qgsproject.h>
 #include <qgsrectangle.h>
 #include <qgssinglesymbolrenderer.h>
 #include <qgsvectorlayer.h>
@@ -34,6 +37,10 @@ void AppContext::createLayerProfileService()
   m_layerProfileSvc = new QgisLayerProfileService(m_projectSvc->project(), this);
   m_layerProfileSvc->setLayerService(m_layerSvc);
   m_companionRegistry = new SpatialCompanionLayerRegistry(m_projectSvc, nullptr, this);
+  m_snappingSvc = new QgisSnappingService(this);
+  m_snappingSvc->bindProject(m_projectSvc->project());
+  m_topologyGuard = new QgisTopologyGuard(this);
+  m_topologyGuard->bindProject(m_projectSvc->project());
 }
 
 void AppContext::rebindWellSectionStores(const QString &metaPath, bool writable)

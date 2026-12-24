@@ -597,6 +597,7 @@
     "tst_shapetools",
     "tst_shell_redesign_budget",
     "tst_singlefactor_constraintcrs",
+    "tst_snapping_topology_tools",
     "tst_sourcesink_ui",
     "tst_staleness",
     "tst_taskpanel",

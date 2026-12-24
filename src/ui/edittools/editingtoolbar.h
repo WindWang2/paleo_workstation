@@ -19,6 +19,8 @@ class QComboBox;
 class QLabel;
 class QAction;
 class QgisEditingService;
+class QgisSnappingService;
+class QgisTopologyGuard;
 class QSpinBox;
 class QgsRubberBand;
 class QgsAdvancedDigitizingDockWidget;
@@ -80,6 +82,10 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     // QgisEditingService (busy-marking + serialized commit). nullptr →
     // direct startEditing/commitChanges/rollBack.
     void setEditingService( QgisEditingService *service );
+    void setSnappingService( QgisSnappingService *service );
+    void setTopologyGuard( QgisTopologyGuard *guard );
+    QgisSnappingService *snappingService() const;
+    QgisTopologyGuard *topologyGuard() const;
     void bindStatusMessages(QStatusBar *status);
 
     QgsVectorLayer *currentLayer() const;
@@ -102,6 +108,8 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     QAction *actionAddPolygon() const { return mActionAddPolygon; }
     QAction *actionReshape() const { return mActionReshape; }
     QAction *actionMove() const { return mActionMove; }
+    QAction *actionSplitFeature() const { return mActionSplitFeature; }
+    QAction *actionAddRing() const { return mActionAddRing; }
     QAction *actionDeleteFeatures() const { return mActionDeleteFeatures; }
     QAction *actionDeleteSelection() const { return mDeleteSelection; }
     QAction *actionVertexEdit() const { return mActionVertexEdit; }
@@ -154,6 +162,11 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
   private:
     void buildUi();
     void buildPartitionControls();
+    void buildAdvancedGeometryActions();
+    void updateAdvancedGeometryActions(const QString &noEdit);
+    int currentLayerGeometryKind() const;
+    void applyFallbackSnapTolerance(int px);
+    void onSnapToleranceSpinChanged(int px);
     void buildAddFeatureControl();
     void buildDeleteSelectionAction();
     void updateDeleteSelectionAction();
@@ -185,6 +198,8 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     LayerFilter mLayerFilter;                   // default: accept all
     LayerFilter mMutationGuard;
     QgisEditingService *mEditingService = nullptr; // not owned, optional
+    QPointer<QgisSnappingService> mSnappingService;
+    QPointer<QgisTopologyGuard> mTopologyGuard;
     QPointer<QgsVectorLayer> mEditLayer;       // not owned; layer in session
 
     QToolBar *mToolBar = nullptr;
@@ -202,6 +217,8 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     QAction *mActionAddPolygon = nullptr;
     QAction *mActionReshape = nullptr;
     QAction *mActionMove = nullptr;
+    QAction *mActionSplitFeature = nullptr;
+    QAction *mActionAddRing = nullptr;
     QAction *mActionDeleteFeatures = nullptr;
     QAction *mDeleteSelection = nullptr;
     QAction *mActionVertexEdit = nullptr;

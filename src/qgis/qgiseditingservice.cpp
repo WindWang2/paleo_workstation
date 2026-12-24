@@ -269,6 +269,51 @@ QString QgisEditingService::geometryCommitError( const QgsGeometry &geometry,
   return tr( "%1 is invalid: %2%3" ).arg( what, first.what(), where );
 }
 
+QString QgisEditingService::applyAvoidIntersections(QgsProject *project,
+                                                    QgsVectorLayer *targetLayer,
+                                                    QgsGeometry *geometry,
+                                                    const QSet<qint64> &ignoreFeatureIds)
+{
+  if (!project || !targetLayer || !geometry || geometry->isNull() ||
+      geometry->type() != Qgis::GeometryType::Polygon)
+    return QString();
+
+  const Qgis::AvoidIntersectionsMode mode = project->avoidIntersectionsMode();
+  if (mode == Qgis::AvoidIntersectionsMode::AllowIntersections)
+    return QString();
+
+  QList<QgsVectorLayer *> layers;
+  if (mode == Qgis::AvoidIntersectionsMode::AvoidIntersectionsCurrentLayer)
+    layers.append(targetLayer);
+  else
+    layers = project->avoidIntersectionsLayers();
+  if (layers.isEmpty())
+    return QString();
+
+  QHash<QgsVectorLayer *, QSet<QgsFeatureId>> ignore;
+  if (!ignoreFeatureIds.isEmpty())
+  {
+    QSet<QgsFeatureId> fids;
+    for (qint64 id : ignoreFeatureIds)
+      fids.insert(id);
+    ignore.insert(targetLayer, fids);
+  }
+
+  const Qgis::GeometryOperationResult res = geometry->avoidIntersectionsV2(layers, ignore);
+  if (res == Qgis::GeometryOperationResult::InvalidBaseGeometry)
+    return tr("与存在无效几何的要素相交，无法自动裁切重叠，请先修复已有几何");
+  if (res == Qgis::GeometryOperationResult::GeometryTypeHasChanged)
+    return tr("新绘制的面被已有面完全覆盖，裁切后几何为空");
+  if (res == Qgis::GeometryOperationResult::Success ||
+      res == Qgis::GeometryOperationResult::NothingHappened)
+  {
+    if (geometry->isEmpty())
+      return tr("新绘制的面被已有面完全覆盖，裁切后几何为空");
+    return QString();
+  }
+  return tr("执行避免重叠裁切失败");
+}
+
 bool QgisEditingService::rollbackEditById(const QString &layerId)
 {
   if (layerId.isEmpty())

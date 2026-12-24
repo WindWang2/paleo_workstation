@@ -24,9 +24,12 @@
 #include <qgsmapcanvas.h>
 #include <qgsmapmouseevent.h>
 #include <qgspolygon.h>
+#include <qgsproject.h>
 #include <qgsrubberband.h>
+#include <qgssnapindicator.h>
 #include <qgstolerance.h>
 #include <qgsvectorlayer.h>
+#include <qgsvectorlayereditbuffer.h>
 #include <qgswkbtypes.h>
 
 namespace {
@@ -183,6 +186,16 @@ bool PaleoAddFeatureTool::commitFeature( QgsGeometry geometry )
     return false;
   }
 
+  // 避免重叠门（按工程 AvoidIntersectionsMode 原生裁切；默认 AllowIntersections 无副作用）。
+  QgsProject *proj = vl->project() ? vl->project() : QgsProject::instance();
+  const QString avoidErr =
+      QgisEditingService::applyAvoidIntersections( proj, vl, &geometry );
+  if ( !avoidErr.isEmpty() )
+  {
+    emit messageEmitted( avoidErr, Qgis::MessageLevel::Warning );
+    return false;
+  }
+
   // 拓扑提交门（QGIS_NATIVE_ADOPTION）：非法几何（自相交环等）如实拒入
   // edit buffer——原生 QgsGeometryValidator 错误文本，不静默修形。
   const QString geomErr =
@@ -298,8 +311,10 @@ void PaleoReshapeTool::lineCaptured( const QgsCurve *line )
   const std::unique_ptr<QgsLineString> reshapeLine( ownedLine->curveToLine() );
   const QgsRectangle lineBBox = reshapeLine->boundingBox();
 
+  QgsProject *proj = vl->project() ? vl->project() : QgsProject::instance();
   vl->beginEditCommand( tr( "整形要素" ) );
   int changed = 0;
+  QString firstError;
   for ( QgsFeatureId fid : selected )
   {
     const QgsFeature feature = vl->getFeature( fid );
@@ -307,33 +322,50 @@ void PaleoReshapeTool::lineCaptured( const QgsCurve *line )
     if ( original.isNull() )
       continue;
 
-    // Cheap bbox pre-filter: skip features the reshape line cannot touch —
-    // reshapeGeometry() on a non-intersecting pair would waste a GEOS pass
-    // (and in QGIS 4.2 reports it as an operation failure, not a change).
     if ( !original.boundingBoxIntersects( lineBBox ) )
       continue;
 
-    // QgsGeometry is implicitly shared: the copy is a cheap ref-count clone and
-    // reshapeGeometry() detaches before mutating, leaving the snapshot intact.
     QgsGeometry updated( original );
-    if ( updated.reshapeGeometry( *reshapeLine ) == Qgis::GeometryOperationResult::Success
-         && vl->changeGeometry( fid, updated ) )
+    if ( updated.reshapeGeometry( *reshapeLine ) != Qgis::GeometryOperationResult::Success )
+      continue;
+
+    const QString avoidErr =
+        QgisEditingService::applyAvoidIntersections( proj, vl, &updated, { fid } );
+    if ( !avoidErr.isEmpty() )
     {
-      ++changed; // Success ⇒ the geometry was actually reshaped (QGIS 4.2)
+      if ( firstError.isEmpty() )
+        firstError = avoidErr;
+      continue;
     }
+
+    const QString geomErr =
+        QgisEditingService::geometryCommitError( updated, tr( "整形后的要素" ) );
+    if ( !geomErr.isEmpty() )
+    {
+      if ( firstError.isEmpty() )
+        firstError = geomErr;
+      continue;
+    }
+
+    if ( vl->changeGeometry( fid, updated ) )
+      ++changed;
   }
 
   if ( changed > 0 )
   {
-    vl->endEditCommand(); // whole batch = one edit command = one native undo step
+    vl->endEditCommand();
     mReshapedCount += changed;
     emit featureEdited( vl->id() );
+    if ( !firstError.isEmpty() )
+      emit messageEmitted( firstError, Qgis::MessageLevel::Warning );
   }
   else
   {
-    vl->destroyEditCommand(); // nothing intersected — leave the edit buffer clean
+    vl->destroyEditCommand();
+    if ( !firstError.isEmpty() )
+      emit messageEmitted( firstError, Qgis::MessageLevel::Warning );
   }
-  stopCapturing(); // clean capture state/rubber band (idempotent; base also calls it)
+  stopCapturing();
 }
 
 // ---------------------------------------------------------------------------
@@ -344,6 +376,7 @@ PaleoMoveTool::PaleoMoveTool( QgsMapCanvas *canvas, QgsVectorLayer *layer )
   : QgsMapToolEdit( canvas ) // NOT QgsMapToolAdvancedDigitizing: events arrive at the plain canvas* hooks
   , mLayer( layer )
   , mBoundToLayer( layer != nullptr )
+  , mSnapIndicator( canvas ? std::make_unique<QgsSnapIndicator>( canvas ) : nullptr )
 {
   setToolName( tr( "移动要素" ) );
   setCursor( QCursor( Qt::SizeAllCursor ) );
@@ -404,7 +437,10 @@ void PaleoMoveTool::canvasPressEvent( QgsMapMouseEvent *e )
   // the commit translate copies of these; the edit buffer only ever sees
   // changeGeometry() results, so an aborted drag leaves no trace.
   clearDragState(); // paranoia: gestures never stack
-  mStartPoint = new QgsPointXY( toLayerCoordinates( vl, e->mapPoint() ) );
+  const QgsPointXY snappedMap = e->snapPoint();
+  if ( mSnapIndicator )
+    mSnapIndicator->setMatch( e->mapPointMatch() );
+  mStartPoint = new QgsPointXY( toLayerCoordinates( vl, snappedMap ) );
   mLastPoint = new QgsPointXY( *mStartPoint );
   for ( QgsFeatureId fid : selected )
   {
@@ -432,7 +468,10 @@ void PaleoMoveTool::canvasPressEvent( QgsMapMouseEvent *e )
 
 void PaleoMoveTool::canvasMoveEvent( QgsMapMouseEvent *e )
 {
-  QgsMapToolEdit::canvasMoveEvent( e ); // empty base hook; chained for parity
+  QgsMapToolEdit::canvasMoveEvent( e );
+  const QgsPointXY snappedMap = e->snapPoint();
+  if ( mSnapIndicator )
+    mSnapIndicator->setMatch( e->mapPointMatch() );
   if ( !mDragging )
     return;
 
@@ -440,34 +479,32 @@ void PaleoMoveTool::canvasMoveEvent( QgsMapMouseEvent *e )
   if ( !vl )
     return;
 
-  *mLastPoint = toLayerCoordinates( vl, e->mapPoint() );
+  *mLastPoint = toLayerCoordinates( vl, snappedMap );
   const double dx = mLastPoint->x() - mStartPoint->x();
   const double dy = mLastPoint->y() - mStartPoint->y();
 
-  // Native preview only: translated snapshot clones painted through the
-  // QgsRubberBand from createRubberBand(). For a single-feature selection
-  // reset()+addGeometry() is setToGeometry() with one extra step; the loop
-  // keeps one band painting a whole multi-feature selection.
   mPreviewBand->reset( vl->geometryType() );
   for ( const QPair<qint64, QgsGeometry *> &snapshot : std::as_const( mSnapshots ) )
   {
-    QgsGeometry translated( *snapshot.second ); // COW clone; translate() detaches
-    translated.translate( dx, dy );             // native mutator, no hand-rolled math
+    QgsGeometry translated( *snapshot.second );
+    translated.translate( dx, dy );
     mPreviewBand->addGeometry( translated, vl );
   }
 }
 
 void PaleoMoveTool::canvasReleaseEvent( QgsMapMouseEvent *e )
 {
-  QgsMapToolEdit::canvasReleaseEvent( e ); // empty base hook; chained for parity
+  QgsMapToolEdit::canvasReleaseEvent( e );
   if ( !mDragging || e->button() != Qt::LeftButton )
     return;
+
+  const QgsPointXY snappedMap = e->snapPoint();
+  if ( mSnapIndicator )
+    mSnapIndicator->setMatch( QgsPointLocator::Match() );
 
   QgsVectorLayer *vl = targetLayer();
   if ( !vl || !vl->isEditable() )
   {
-    // Layer left edit mode mid-drag: drop the gesture without an edit command
-    // (warning, not abort — the drag itself was never committed).
     emit messageEmitted( vl ? tr( "无法移动要素：%1 已不在编辑状态" ).arg( vl->name() )
                             : tr( "无法移动要素：没有目标图层" ),
                          Qgis::MessageLevel::Warning );
@@ -475,34 +512,47 @@ void PaleoMoveTool::canvasReleaseEvent( QgsMapMouseEvent *e )
     return;
   }
 
-  const QgsPointXY end = toLayerCoordinates( vl, e->mapPoint() );
+  const QgsPointXY end = toLayerCoordinates( vl, snappedMap );
   const double dx = end.x() - mStartPoint->x();
   const double dy = end.y() - mStartPoint->y();
   if ( qgsDoubleNear( dx, 0.0 ) && qgsDoubleNear( dy, 0.0 ) )
   {
-    clearDragState(); // a click without displacement is not a move gesture
+    clearDragState();
     return;
   }
 
   vl->beginEditCommand( tr( "移动要素" ) );
   int moved = 0;
+  QString firstError;
   for ( const QPair<qint64, QgsGeometry *> &snapshot : std::as_const( mSnapshots ) )
   {
-    QgsGeometry translated( *snapshot.second ); // COW clone; translate() detaches
+    QgsGeometry translated( *snapshot.second );
     translated.translate( dx, dy );
+    const QString geomErr =
+        QgisEditingService::geometryCommitError( translated, tr( "移动后的要素" ) );
+    if ( !geomErr.isEmpty() )
+    {
+      if ( firstError.isEmpty() )
+        firstError = geomErr;
+      continue;
+    }
     if ( vl->changeGeometry( snapshot.first, translated ) )
       ++moved;
   }
 
   if ( moved > 0 )
   {
-    vl->endEditCommand(); // one edit command per drag → one native undo step
+    vl->endEditCommand();
     mMovedCount += moved;
     emit featureEdited( vl->id() );
+    if ( !firstError.isEmpty() )
+      emit messageEmitted( firstError, Qgis::MessageLevel::Warning );
   }
   else
   {
-    vl->destroyEditCommand(); // every changeGeometry refused — stay clean
+    vl->destroyEditCommand();
+    if ( !firstError.isEmpty() )
+      emit messageEmitted( firstError, Qgis::MessageLevel::Warning );
   }
   clearDragState();
 }
@@ -531,6 +581,8 @@ void PaleoMoveTool::clearDragState()
   delete mPreviewBand; // caller-owned per createRubberBand(); delete, not hide
   mPreviewBand = nullptr;
   mDragging = false;
+  if ( mSnapIndicator )
+    mSnapIndicator->setMatch( QgsPointLocator::Match() );
 }
 
 // ---------------------------------------------------------------------------
@@ -613,4 +665,287 @@ void PaleoDeleteFeatureTool::keyPressEvent( QKeyEvent *e )
   if ( e->key() == Qt::Key_Escape )
     emit editAborted(); // §42.15: owner deactivates the tool via unsetMapTool()
   QgsMapToolEdit::keyPressEvent( e );
+}
+
+// ---------------------------------------------------------------------------
+// PaleoSplitFeatureTool
+// ---------------------------------------------------------------------------
+
+PaleoSplitFeatureTool::PaleoSplitFeatureTool( QgsMapCanvas *canvas,
+                                              QgsAdvancedDigitizingDockWidget *cadDock,
+                                              QgsVectorLayer *layer )
+  : QgsMapToolCapture( canvas, CaptureHelpers::resolveCadDock( canvas, cadDock ), CaptureLine )
+  , mLayer( layer )
+  , mBoundToLayer( layer != nullptr )
+{
+  setToolName( tr( "分割要素" ) );
+  setCursor( QCursor( Qt::CrossCursor ) );
+  setCurrentCaptureTechnique( Qgis::CaptureTechnique::StraightSegments );
+  if ( layer )
+  {
+    connect( layer, &QObject::destroyed, this, [this] {
+      mLayer = nullptr;
+      if ( isActive() )
+        stopCapturing();
+    } );
+  }
+}
+
+PaleoSplitFeatureTool::~PaleoSplitFeatureTool() = default;
+
+void PaleoSplitFeatureTool::activate()
+{
+  QgsMapToolCapture::activate();
+  startCapturing();
+}
+
+void PaleoSplitFeatureTool::deactivate()
+{
+  stopCapturing();
+  QgsMapToolCapture::deactivate();
+}
+
+QgsVectorLayer *PaleoSplitFeatureTool::targetLayer() const
+{
+  return resolvedTargetLayer( mLayer, mBoundToLayer, canvas() );
+}
+
+void PaleoSplitFeatureTool::keyPressEvent( QKeyEvent *e )
+{
+  if ( e->key() == Qt::Key_Escape )
+    emit editAborted();
+  QgsMapToolCapture::keyPressEvent( e );
+}
+
+void PaleoSplitFeatureTool::cadCanvasReleaseEvent( QgsMapMouseEvent *e )
+{
+  const bool cancelClick = e->button() == Qt::RightButton && size() < 2;
+  QgsMapToolCapture::cadCanvasReleaseEvent( e );
+  if ( cancelClick )
+    emit editAborted();
+}
+
+void PaleoSplitFeatureTool::lineCaptured( const QgsCurve *line )
+{
+  const std::unique_ptr<const QgsCurve> ownedLine( line );
+  if ( !line || line->isEmpty() )
+    return;
+
+  QgsVectorLayer *vl = targetLayer();
+  if ( !vl || !vl->isEditable() || vl->geometryType() == Qgis::GeometryType::Point )
+  {
+    emit messageEmitted( vl ? tr( "无法分割：%1 不可编辑或为点图层" ).arg( vl->name() )
+                            : tr( "无法分割：没有目标图层" ),
+                         Qgis::MessageLevel::Warning );
+    stopCapturing();
+    return;
+  }
+
+  QgsProject *proj = vl->project() ? vl->project() : QgsProject::instance();
+  const bool topo = proj && proj->topologicalEditing();
+  QgsFeatureMap preAdded;
+  QgsGeometryMap preChanged;
+  if ( QgsVectorLayerEditBuffer *buf = vl->editBuffer() )
+  {
+    preAdded = buf->addedFeatures();
+    preChanged = buf->changedGeometries();
+  }
+
+  vl->beginEditCommand( tr( "分割要素" ) );
+  QgsPointSequence topoPoints;
+  const Qgis::GeometryOperationResult res =
+      vl->splitFeatures( ownedLine.get(), topoPoints, false, topo );
+  if ( res != Qgis::GeometryOperationResult::Success )
+  {
+    vl->destroyEditCommand();
+    const QString msg = ( res == Qgis::GeometryOperationResult::NothingHappened )
+        ? tr( "分割线未穿过任何可分割要素" )
+        : tr( "分割要素失败" );
+    emit messageEmitted( msg, Qgis::MessageLevel::Warning );
+    stopCapturing();
+    return;
+  }
+
+  if ( QgsVectorLayerEditBuffer *buf = vl->editBuffer() )
+  {
+    const QgsGeometryMap afterChanged = buf->changedGeometries();
+    for ( auto it = afterChanged.cbegin(); it != afterChanged.cend(); ++it )
+    {
+      if ( preChanged.contains( it.key() ) &&
+           preChanged.value( it.key() ).equals( it.value() ) )
+        continue;
+      const QString err = QgisEditingService::geometryCommitError( it.value(), tr( "分割后的要素" ) );
+      if ( !err.isEmpty() )
+      {
+        vl->destroyEditCommand();
+        emit messageEmitted( err, Qgis::MessageLevel::Warning );
+        stopCapturing();
+        return;
+      }
+    }
+    const QgsFeatureMap afterAdded = buf->addedFeatures();
+    for ( auto it = afterAdded.cbegin(); it != afterAdded.cend(); ++it )
+    {
+      if ( preAdded.contains( it.key() ) )
+        continue;
+      const QString err =
+          QgisEditingService::geometryCommitError( it.value().geometry(), tr( "分割新增的要素" ) );
+      if ( !err.isEmpty() )
+      {
+        vl->destroyEditCommand();
+        emit messageEmitted( err, Qgis::MessageLevel::Warning );
+        stopCapturing();
+        return;
+      }
+    }
+  }
+
+  vl->endEditCommand();
+  ++mSplitCount;
+  emit featureEdited( vl->id() );
+  stopCapturing();
+}
+
+// ---------------------------------------------------------------------------
+// PaleoRingTool
+// ---------------------------------------------------------------------------
+
+PaleoRingTool::PaleoRingTool( QgsMapCanvas *canvas,
+                              QgsAdvancedDigitizingDockWidget *cadDock,
+                              QgsVectorLayer *layer )
+  : QgsMapToolCapture( canvas, CaptureHelpers::resolveCadDock( canvas, cadDock ), CapturePolygon )
+  , mLayer( layer )
+  , mBoundToLayer( layer != nullptr )
+{
+  setToolName( tr( "添加内环" ) );
+  setCursor( QCursor( Qt::CrossCursor ) );
+  setCurrentCaptureTechnique( Qgis::CaptureTechnique::StraightSegments );
+  if ( layer )
+  {
+    connect( layer, &QObject::destroyed, this, [this] {
+      mLayer = nullptr;
+      if ( isActive() )
+        stopCapturing();
+    } );
+  }
+}
+
+PaleoRingTool::~PaleoRingTool() = default;
+
+void PaleoRingTool::activate()
+{
+  QgsMapToolCapture::activate();
+  startCapturing();
+}
+
+void PaleoRingTool::deactivate()
+{
+  stopCapturing();
+  QgsMapToolCapture::deactivate();
+}
+
+QgsVectorLayer *PaleoRingTool::targetLayer() const
+{
+  return resolvedTargetLayer( mLayer, mBoundToLayer, canvas() );
+}
+
+void PaleoRingTool::keyPressEvent( QKeyEvent *e )
+{
+  if ( e->key() == Qt::Key_Escape )
+    emit editAborted();
+  QgsMapToolCapture::keyPressEvent( e );
+}
+
+void PaleoRingTool::cadCanvasReleaseEvent( QgsMapMouseEvent *e )
+{
+  const bool cancelClick = e->button() == Qt::RightButton && size() < 3;
+  QgsMapToolCapture::cadCanvasReleaseEvent( e );
+  if ( cancelClick )
+    emit editAborted();
+}
+
+void PaleoRingTool::polygonCaptured( const QgsCurvePolygon *polygon )
+{
+  if ( !polygon || polygon->isEmpty() || !polygon->exteriorRing() )
+    return;
+
+  QgsVectorLayer *vl = targetLayer();
+  if ( !vl || !vl->isEditable() || vl->geometryType() != Qgis::GeometryType::Polygon )
+  {
+    emit messageEmitted( vl ? tr( "无法添加内环：%1 不可编辑或不是面图层" ).arg( vl->name() )
+                            : tr( "无法添加内环：没有目标图层" ),
+                         Qgis::MessageLevel::Warning );
+    stopCapturing();
+    return;
+  }
+
+  std::unique_ptr<QgsLineString> ringLine( polygon->exteriorRing()->curveToLine() );
+  if ( !ringLine || ringLine->isEmpty() )
+  {
+    stopCapturing();
+    return;
+  }
+  ringLine->close();
+
+  auto candidatePoly = std::make_unique<QgsPolygon>();
+  candidatePoly->setExteriorRing( ringLine->clone() );
+  const QString candErr =
+      QgisEditingService::geometryCommitError( QgsGeometry( candidatePoly.release() ),
+                                               tr( "绘制的内环" ) );
+  if ( !candErr.isEmpty() )
+  {
+    emit messageEmitted( candErr, Qgis::MessageLevel::Warning );
+    stopCapturing();
+    return;
+  }
+
+  QgsPointSequence ringPts;
+  ringLine->points( ringPts );
+  vl->beginEditCommand( tr( "添加内环" ) );
+  QgsFeatureId affectedFid = -1;
+  const Qgis::GeometryOperationResult res = vl->addRing( ringPts, &affectedFid );
+  if ( res != Qgis::GeometryOperationResult::Success )
+  {
+    vl->destroyEditCommand();
+    QString msg;
+    switch ( res )
+    {
+      case Qgis::GeometryOperationResult::AddRingNotInExistingFeature:
+        msg = tr( "内环必须完全位于已有面要素内部" );
+        break;
+      case Qgis::GeometryOperationResult::AddRingCrossesExistingRings:
+        msg = tr( "内环与现有环相交，无法挖孔" );
+        break;
+      case Qgis::GeometryOperationResult::AddRingNotClosed:
+        msg = tr( "内环未闭合" );
+        break;
+      case Qgis::GeometryOperationResult::AddRingNotValid:
+        msg = tr( "内环几何无效" );
+        break;
+      default:
+        msg = tr( "添加内环失败" );
+        break;
+    }
+    emit messageEmitted( msg, Qgis::MessageLevel::Warning );
+    stopCapturing();
+    return;
+  }
+
+  if ( affectedFid >= 0 )
+  {
+    const QgsGeometry updated = vl->getFeature( affectedFid ).geometry();
+    const QString err = QgisEditingService::geometryCommitError( updated, tr( "挖孔后的要素" ) );
+    if ( !err.isEmpty() )
+    {
+      vl->destroyEditCommand();
+      emit messageEmitted( err, Qgis::MessageLevel::Warning );
+      stopCapturing();
+      return;
+    }
+  }
+
+  vl->endEditCommand();
+  ++mRingCount;
+  emit featureEdited( vl->id() );
+  stopCapturing();
 }

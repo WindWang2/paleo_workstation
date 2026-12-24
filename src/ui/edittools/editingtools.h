@@ -13,6 +13,8 @@ class QgsVectorLayer;
 class QgsCurve;
 class QgsCurvePolygon;
 class QgsMapMouseEvent;
+class QgsPointXY;
+class QgsSnapIndicator;
 class QgsPoint;
 class QKeyEvent;
 
@@ -184,6 +186,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoMoveTool : public QgsMapToolEdit
     class QgsRubberBand *mPreviewBand = nullptr;    // canvas-owned visual
     // fid → snapshot geometry in layer CRS (pre-drag originals).
     QList<QPair<qint64, class QgsGeometry *>> mSnapshots;
+    std::unique_ptr<QgsSnapIndicator> mSnapIndicator;
 };
 
 // Delete: click chooses one feature UNDER the cursor on the target layer —
@@ -218,4 +221,68 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoDeleteFeatureTool : public QgsMapToolEdi
     bool mBoundToLayer = false;
     std::unique_ptr<class MapFeaturePicker> mPicker;
     int mDeletedCount = 0;
+};
+
+// Split: draw a line across existing line/polygon features; native
+// QgsVectorLayer::splitFeatures() performs the split inside one edit command.
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoSplitFeatureTool : public QgsMapToolCapture
+{
+    Q_OBJECT
+  public:
+    explicit PaleoSplitFeatureTool( QgsMapCanvas *canvas,
+                                    QgsAdvancedDigitizingDockWidget *cadDock = nullptr,
+                                    QgsVectorLayer *layer = nullptr );
+    ~PaleoSplitFeatureTool() override;
+
+    void activate() override;
+    void deactivate() override;
+
+    QgsVectorLayer *targetLayer() const;
+    int splitCount() const { return mSplitCount; }
+
+  signals:
+    void featureEdited( const QString &layerId );
+    void editAborted();
+
+  protected:
+    void lineCaptured( const QgsCurve *line ) override;
+    void keyPressEvent( QKeyEvent *e ) override;
+    void cadCanvasReleaseEvent( QgsMapMouseEvent *e ) override;
+
+  private:
+    QPointer<QgsVectorLayer> mLayer;
+    bool mBoundToLayer = false;
+    int mSplitCount = 0;
+};
+
+// Ring: draw a closed polygon inside an existing polygon feature; native
+// QgsVectorLayer::addRing() carves an interior hole inside one edit command.
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoRingTool : public QgsMapToolCapture
+{
+    Q_OBJECT
+  public:
+    explicit PaleoRingTool( QgsMapCanvas *canvas,
+                            QgsAdvancedDigitizingDockWidget *cadDock = nullptr,
+                            QgsVectorLayer *layer = nullptr );
+    ~PaleoRingTool() override;
+
+    void activate() override;
+    void deactivate() override;
+
+    QgsVectorLayer *targetLayer() const;
+    int ringCount() const { return mRingCount; }
+
+  signals:
+    void featureEdited( const QString &layerId );
+    void editAborted();
+
+  protected:
+    void polygonCaptured( const QgsCurvePolygon *polygon ) override;
+    void keyPressEvent( QKeyEvent *e ) override;
+    void cadCanvasReleaseEvent( QgsMapMouseEvent *e ) override;
+
+  private:
+    QPointer<QgsVectorLayer> mLayer;
+    bool mBoundToLayer = false;
+    int mRingCount = 0;
 };

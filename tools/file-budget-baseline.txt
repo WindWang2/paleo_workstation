@@ -320,7 +320,6 @@ src/ui/dialogs/dataserviceimportwizard.cpp:long:1
 src/ui/dialogs/geologicalexportdialog.cpp:long:1
 src/ui/dialogs/importsourcedialog.cpp:long:6
 src/ui/dialogs/projectsetupdialog.cpp:long:10
-src/ui/edittools/editingtoolbar.cpp:long:1
 src/ui/evolution/evolutionplayerpanel.cpp:long:1
 src/ui/help/whatsthiscatalog.cpp:long:1
 src/ui/layers/layerpropertiesdialog.cpp:long:1

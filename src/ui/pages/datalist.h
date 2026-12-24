@@ -239,6 +239,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     // #989：外部菜单回调请求本面板发出 openAssetWithViewRequested 时走此方法，
     // 由所有者自身 emit，外部不直接 emit panel-> 信号。
     void notifyOpenAssetWithViewRequested(const QString &assetId, const QString &viewTypeId);
+    void notifyOverlayAssetOnMapRequested(const QString &assetId);
 
   signals:
     void assetAssociationChanged(const QString &assetId);
@@ -249,6 +250,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void versionActivated(const QString &versionId); // 体检 stale 版本定位
     void assetActivated(const QString &assetId); // 列表选中 → 预览标签打开
     void sourceSinkActivated(const QString &assetId); // 双击源汇系统 → 打开平面矢量编辑
+    void overlayAssetOnMapRequested(const QString &assetId);
     void openAssetWithViewRequested(const QString &assetId, const QString &viewTypeId);
     // goal/gridding-surface-ops：层位散点 → 网格化参数表（壳接线异步任务）。
     void gridHorizonRequested(const QString &assetId);

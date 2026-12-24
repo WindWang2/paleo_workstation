@@ -24,6 +24,7 @@ class QLineEdit;
 class QToolButton;
 class QAction;
 class QMenu;
+class LayerTreeItemBar;
 
 // 图层管理面板 —— 替换壳里裸 QgsLayerTreeView 的挂接（paleomainwindow 只
 // new 这个面板）。objectName 兼容（tst_ui 依赖）：view="layerTreeView"、
@@ -60,6 +61,10 @@ class PALEO_SHELL_EXPORT LayerTreePanel : public QWidget
     void refreshIndicators();
 
   signals:
+    void addLayerRequested();
+    void pinCompanionLayerRequested(const QString &layerId);
+    void snapParticipationChanged(const QString &layerId, bool enabled);
+    void layerActionFeedback(const QString &message);
     // 「属性…」→ 壳接 LayerPropertiesDialog::openLayerProperties
     void propertiesRequested(const QString &layerId);
     // 「属性表」→ 壳接底部属性表面板，打开该矢量图层的要素表。
@@ -121,8 +126,10 @@ class PALEO_SHELL_EXPORT LayerTreePanel : public QWidget
     QgsLayerTreeView *m_view = nullptr;
     QLineEdit *m_filterEdit = nullptr;
     QToolButton *m_moreTools = nullptr;
+    LayerTreeItemBar *m_itemBar = nullptr;
     QLabel *m_emptyState = nullptr; // PaleoEmptyStateLabel（共享空态组件）
     QMenu *m_menu = nullptr;
+    QAction *m_addLayerAction = nullptr;
     QAction *m_addGroupAction = nullptr;       // 复用 defaultActions()
     QAction *m_removeAction = nullptr;         // 编辑守卫包装版（工具条+菜单共用）
     QAction *m_moveUpAction = nullptr;         // objectName: layerTreeMoveUpAction

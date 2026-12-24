@@ -358,6 +358,7 @@
     "tst_basemap_rendering",
     "tst_constraint_draw",
     "tst_layerproperties",
+    "tst_layertree_auxiliary",
     "tst_layertreepanel",
     "tst_layoutdesigner_full",
     "tst_symbolpicker",

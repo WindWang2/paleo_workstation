@@ -74496,4 +74496,327 @@ net_gross=0.62</translation>
         <translation>Source point not found: %1</translation>
     </message>
 </context>
+<context>
+    <name>LayerTreeAuxiliary</name>
+    <message>
+        <source> · 汇（参考）</source>
+        <translation> · Sinks (Ref)</translation>
+    </message>
+    <message>
+        <source> · 源（参考）</source>
+        <translation> · Sources (Ref)</translation>
+    </message>
+    <message>
+        <source>Esri 影像底图</source>
+        <translation>Esri Imagery Basemap</translation>
+    </message>
+    <message>
+        <source>OpenStreetMap 标准</source>
+        <translation>OpenStreetMap Standard</translation>
+    </message>
+    <message>
+        <source>XYZ 在线底图</source>
+        <translation>XYZ Online Basemap</translation>
+    </message>
+    <message>
+        <source>XYZ 底图地址必须以 http:// 或 https:// 开头</source>
+        <translation>XYZ basemap URL must start with http:// or https://</translation>
+    </message>
+    <message>
+        <source>XYZ 瓦片模板地址</source>
+        <translation>XYZ tile URL template</translation>
+    </message>
+    <message>
+        <source>https://example.com/{z}/{x}/{y}.png</source>
+        <translation>https://example.com/{z}/{x}/{y}.png</translation>
+    </message>
+    <message>
+        <source>仅矢量图层支持磁吸</source>
+        <translation>Snapping is only supported for vector layers</translation>
+    </message>
+    <message>
+        <source>以只读参考方式引入（防误编辑）</source>
+        <translation>Add as read-only reference (prevent accidental edits)</translation>
+    </message>
+    <message>
+        <source>例如：区域影像底图</source>
+        <translation>e.g. Regional Imagery Basemap</translation>
+    </message>
+    <message>
+        <source>先在上方图层树中选择一个图层</source>
+        <translation>Select a layer in the tree above first</translation>
+    </message>
+    <message>
+        <source>参与编辑磁吸</source>
+        <translation>Participate in editing snapping</translation>
+    </message>
+    <message>
+        <source>叠加到当前地图（辅助参考）</source>
+        <translation>Overlay on current map (auxiliary reference)</translation>
+    </message>
+    <message>
+        <source>叠加辅助图层</source>
+        <translation>Overlay Auxiliary Layer</translation>
+    </message>
+    <message>
+        <source>古地理 / 相图</source>
+        <translation>Paleogeography / Facies</translation>
+    </message>
+    <message>
+        <source>固定为常驻参考层</source>
+        <translation>Pin as persistent reference layer</translation>
+    </message>
+    <message>
+        <source>固定参考</source>
+        <translation>Pin Ref</translation>
+    </message>
+    <message>
+        <source>图层「%1」正在编辑，请先保存或放弃编辑后再锁定</source>
+        <translation>Layer "%1" is being edited; save or discard edits before locking</translation>
+    </message>
+    <message>
+        <source>图层服务或目标图层标识无效</source>
+        <translation>Invalid layer service or target layer ID</translation>
+    </message>
+    <message>
+        <source>图层混合模式</source>
+        <translation>Layer blend mode</translation>
+    </message>
+    <message>
+        <source>图层透明度</source>
+        <translation>Layer opacity</translation>
+    </message>
+    <message>
+        <source>在线底图 (XYZ)</source>
+        <translation>Online Basemap (XYZ)</translation>
+    </message>
+    <message>
+        <source>在线底图预设</source>
+        <translation>Online basemap preset</translation>
+    </message>
+    <message>
+        <source>地震 / 剖面</source>
+        <translation>Seismic / Section</translation>
+    </message>
+    <message>
+        <source>外部图层文件路径</source>
+        <translation>External layer file paths</translation>
+    </message>
+    <message>
+        <source>外部文件</source>
+        <translation>External Files</translation>
+    </message>
+    <message>
+        <source>多个文件用分号 ; 分隔</source>
+        <translation>Separate multiple files with semicolons (;)</translation>
+    </message>
+    <message>
+        <source>将随视图同步的伴生层固定为常驻参考层</source>
+        <translation>Pin view-linked companion layer as a persistent reference layer</translation>
+    </message>
+    <message>
+        <source>工程图层与资产</source>
+        <translation>Project Layers &amp; Assets</translation>
+    </message>
+    <message>
+        <source>工程图层与资产列表</source>
+        <translation>Project layers and assets list</translation>
+    </message>
+    <message>
+        <source>工程未就绪</source>
+        <translation>Project is not ready</translation>
+    </message>
+    <message>
+        <source>工程未就绪或文件路径为空</source>
+        <translation>Project is not ready or file path is empty</translation>
+    </message>
+    <message>
+        <source>已将资产叠加到当前地图（只读辅助参考）</source>
+        <translation>Asset overlaid onto current map (read-only auxiliary reference)</translation>
+    </message>
+    <message>
+        <source>已引入 %1 个辅助 / 参考图层</source>
+        <translation>Added %1 auxiliary / reference layer(s)</translation>
+    </message>
+    <message>
+        <source>已锁定只读（辅助参考）</source>
+        <translation>Locked read-only (auxiliary reference)</translation>
+    </message>
+    <message>
+        <source>底图名称</source>
+        <translation>Basemap title</translation>
+    </message>
+    <message>
+        <source>引入</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <source>引入图层</source>
+        <translation>Add Layer</translation>
+    </message>
+    <message>
+        <source>引入辅助 / 参考图层</source>
+        <translation>Add Auxiliary / Reference Layer</translation>
+    </message>
+    <message>
+        <source>引入辅助 / 参考图层…</source>
+        <translation>Add Auxiliary / Reference Layer…</translation>
+    </message>
+    <message>
+        <source>引入辅助图层</source>
+        <translation>Add Auxiliary Layer</translation>
+    </message>
+    <message>
+        <source>当前单元暂无推荐图层，可切换到「工程图层与资产」或「外部文件」引入。</source>
+        <translation>No recommended layers for the current unit; switch to "Project Layers &amp; Assets" or "External Files".</translation>
+    </message>
+    <message>
+        <source>找不到文件：%1</source>
+        <translation>File not found: %1</translation>
+    </message>
+    <message>
+        <source>找不到源汇系统文件：%1</source>
+        <translation>Source-sink file not found: %1</translation>
+    </message>
+    <message>
+        <source>按名称、层位或类别筛选…</source>
+        <translation>Filter by name, horizon, or category…</translation>
+    </message>
+    <message>
+        <source>按类别过滤</source>
+        <translation>Filter by category</translation>
+    </message>
+    <message>
+        <source>搜索工程图层与资产</source>
+        <translation>Search project layers and assets</translation>
+    </message>
+    <message>
+        <source>支持格式：GeoPackage (.gpkg)、Shapefile (.shp)、GeoJSON (.geojson/.json)、GeoTIFF (.tif/.tiff)、影像 (.png/.jpg) 等；引入后归入 06_Reference 参考组。</source>
+        <translation>Supported: GeoPackage (.gpkg), Shapefile (.shp), GeoJSON (.geojson/.json), GeoTIFF (.tif/.tiff), images (.png/.jpg); added to 06_Reference.</translation>
+    </message>
+    <message>
+        <source>数据目录或资产标识无效</source>
+        <translation>Invalid data catalog or asset ID</translation>
+    </message>
+    <message>
+        <source>无法创建 XYZ 在线底图图层：%1</source>
+        <translation>Failed to create XYZ basemap layer: %1</translation>
+    </message>
+    <message>
+        <source>无法加载辅助图层文件：%1</source>
+        <translation>Failed to load auxiliary layer file: %1</translation>
+    </message>
+    <message>
+        <source>无法读取源汇 GeoPackage 图层：%1</source>
+        <translation>Failed to read source-sink GeoPackage layers: %1</translation>
+    </message>
+    <message>
+        <source>显示名称</source>
+        <translation>Display name</translation>
+    </message>
+    <message>
+        <source>暂不支持的辅助图层格式：.%1</source>
+        <translation>Unsupported auxiliary layer format: .%1</translation>
+    </message>
+    <message>
+        <source>最大缩放</source>
+        <translation>Max Zoom</translation>
+    </message>
+    <message>
+        <source>最大缩放级别</source>
+        <translation>Maximum zoom level</translation>
+    </message>
+    <message>
+        <source>未引入新图层</source>
+        <translation>No new layers added</translation>
+    </message>
+    <message>
+        <source>未找到目标图层</source>
+        <translation>Target layer not found</translation>
+    </message>
+    <message>
+        <source>未找到资产：%1</source>
+        <translation>Asset not found: %1</translation>
+    </message>
+    <message>
+        <source>本单元推荐</source>
+        <translation>Recommended</translation>
+    </message>
+    <message>
+        <source>本单元推荐参考图层列表</source>
+        <translation>Recommended reference layers for current unit</translation>
+    </message>
+    <message>
+        <source>栅格图层</source>
+        <translation>Raster Layer</translation>
+    </message>
+    <message>
+        <source>根据当前地层格架单元 / 层位筛选的推荐辅助层（源汇系统、单因素图、古地理图、地震标注点）：</source>
+        <translation>Recommended auxiliary layers for the active stratigraphic unit / horizon (source-sink, single-factor, paleomap, seismic markers):</translation>
+    </message>
+    <message>
+        <source>瓦片 URL</source>
+        <translation>Tile URL</translation>
+    </message>
+    <message>
+        <source>留空则使用文件名（仅单文件时生效）</source>
+        <translation>Leave empty to use filename (single file only)</translation>
+    </message>
+    <message>
+        <source>矢量图层</source>
+        <translation>Vector Layer</translation>
+    </message>
+    <message>
+        <source>磁吸</source>
+        <translation>Snap</translation>
+    </message>
+    <message>
+        <source>空间数据 (*.gpkg *.shp *.geojson *.json *.tif *.tiff *.img *.asc *.vrt *.png *.jpg);;所有文件 (*.*)</source>
+        <translation>Spatial Data (*.gpkg *.shp *.geojson *.json *.tif *.tiff *.img *.asc *.vrt *.png *.jpg);;All Files (*.*)</translation>
+    </message>
+    <message>
+        <source>编辑时允许磁吸到该矢量图层</source>
+        <translation>Allow snapping to this vector layer while editing</translation>
+    </message>
+    <message>
+        <source>自定义 URL</source>
+        <translation>Custom URL</translation>
+    </message>
+    <message>
+        <source>调整当前图层不透明度（0–100%）</source>
+        <translation>Adjust current layer opacity (0–100%)</translation>
+    </message>
+    <message>
+        <source>调整当前图层叠加混合模式</source>
+        <translation>Adjust current layer blend mode</translation>
+    </message>
+    <message>
+        <source>资产「%1」没有可叠加的空间文件路径</source>
+        <translation>Asset "%1" has no spatial file path to overlay</translation>
+    </message>
+    <message>
+        <source>选择要叠加的矢量或栅格文件</source>
+        <translation>Select vector or raster files to overlay</translation>
+    </message>
+    <message>
+        <source>透明</source>
+        <translation>Opacity</translation>
+    </message>
+    <message>
+        <source>锁定</source>
+        <translation>Lock</translation>
+    </message>
+    <message>
+        <source>锁定为只读辅助参考，防止误编辑</source>
+        <translation>Lock as read-only auxiliary reference to prevent accidental edits</translation>
+    </message>
+    <message>
+        <source>锁定图层</source>
+        <translation>Lock layer</translation>
+    </message>
+    <message>
+        <source>随打开视图自动同步的伴生参考层</source>
+        <translation>Companion reference layer synced with open views</translation>
+    </message>
+</context>
 </TS>

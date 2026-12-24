@@ -73938,4 +73938,327 @@ net_gross=0.62</translation>
         <translation>未找到源点：%1</translation>
     </message>
 </context>
+<context>
+    <name>LayerTreeAuxiliary</name>
+    <message>
+        <source> · 汇（参考）</source>
+        <translation> · 汇（参考）</translation>
+    </message>
+    <message>
+        <source> · 源（参考）</source>
+        <translation> · 源（参考）</translation>
+    </message>
+    <message>
+        <source>Esri 影像底图</source>
+        <translation>Esri 影像底图</translation>
+    </message>
+    <message>
+        <source>OpenStreetMap 标准</source>
+        <translation>OpenStreetMap 标准</translation>
+    </message>
+    <message>
+        <source>XYZ 在线底图</source>
+        <translation>XYZ 在线底图</translation>
+    </message>
+    <message>
+        <source>XYZ 底图地址必须以 http:// 或 https:// 开头</source>
+        <translation>XYZ 底图地址必须以 http:// 或 https:// 开头</translation>
+    </message>
+    <message>
+        <source>XYZ 瓦片模板地址</source>
+        <translation>XYZ 瓦片模板地址</translation>
+    </message>
+    <message>
+        <source>https://example.com/{z}/{x}/{y}.png</source>
+        <translation>https://example.com/{z}/{x}/{y}.png</translation>
+    </message>
+    <message>
+        <source>仅矢量图层支持磁吸</source>
+        <translation>仅矢量图层支持磁吸</translation>
+    </message>
+    <message>
+        <source>以只读参考方式引入（防误编辑）</source>
+        <translation>以只读参考方式引入（防误编辑）</translation>
+    </message>
+    <message>
+        <source>例如：区域影像底图</source>
+        <translation>例如：区域影像底图</translation>
+    </message>
+    <message>
+        <source>先在上方图层树中选择一个图层</source>
+        <translation>先在上方图层树中选择一个图层</translation>
+    </message>
+    <message>
+        <source>参与编辑磁吸</source>
+        <translation>参与编辑磁吸</translation>
+    </message>
+    <message>
+        <source>叠加到当前地图（辅助参考）</source>
+        <translation>叠加到当前地图（辅助参考）</translation>
+    </message>
+    <message>
+        <source>叠加辅助图层</source>
+        <translation>叠加辅助图层</translation>
+    </message>
+    <message>
+        <source>古地理 / 相图</source>
+        <translation>古地理 / 相图</translation>
+    </message>
+    <message>
+        <source>固定为常驻参考层</source>
+        <translation>固定为常驻参考层</translation>
+    </message>
+    <message>
+        <source>固定参考</source>
+        <translation>固定参考</translation>
+    </message>
+    <message>
+        <source>图层「%1」正在编辑，请先保存或放弃编辑后再锁定</source>
+        <translation>图层「%1」正在编辑，请先保存或放弃编辑后再锁定</translation>
+    </message>
+    <message>
+        <source>图层服务或目标图层标识无效</source>
+        <translation>图层服务或目标图层标识无效</translation>
+    </message>
+    <message>
+        <source>图层混合模式</source>
+        <translation>图层混合模式</translation>
+    </message>
+    <message>
+        <source>图层透明度</source>
+        <translation>图层透明度</translation>
+    </message>
+    <message>
+        <source>在线底图 (XYZ)</source>
+        <translation>在线底图 (XYZ)</translation>
+    </message>
+    <message>
+        <source>在线底图预设</source>
+        <translation>在线底图预设</translation>
+    </message>
+    <message>
+        <source>地震 / 剖面</source>
+        <translation>地震 / 剖面</translation>
+    </message>
+    <message>
+        <source>外部图层文件路径</source>
+        <translation>外部图层文件路径</translation>
+    </message>
+    <message>
+        <source>外部文件</source>
+        <translation>外部文件</translation>
+    </message>
+    <message>
+        <source>多个文件用分号 ; 分隔</source>
+        <translation>多个文件用分号 ; 分隔</translation>
+    </message>
+    <message>
+        <source>将随视图同步的伴生层固定为常驻参考层</source>
+        <translation>将随视图同步的伴生层固定为常驻参考层</translation>
+    </message>
+    <message>
+        <source>工程图层与资产</source>
+        <translation>工程图层与资产</translation>
+    </message>
+    <message>
+        <source>工程图层与资产列表</source>
+        <translation>工程图层与资产列表</translation>
+    </message>
+    <message>
+        <source>工程未就绪</source>
+        <translation>工程未就绪</translation>
+    </message>
+    <message>
+        <source>工程未就绪或文件路径为空</source>
+        <translation>工程未就绪或文件路径为空</translation>
+    </message>
+    <message>
+        <source>已将资产叠加到当前地图（只读辅助参考）</source>
+        <translation>已将资产叠加到当前地图（只读辅助参考）</translation>
+    </message>
+    <message>
+        <source>已引入 %1 个辅助 / 参考图层</source>
+        <translation>已引入 %1 个辅助 / 参考图层</translation>
+    </message>
+    <message>
+        <source>已锁定只读（辅助参考）</source>
+        <translation>已锁定只读（辅助参考）</translation>
+    </message>
+    <message>
+        <source>底图名称</source>
+        <translation>底图名称</translation>
+    </message>
+    <message>
+        <source>引入</source>
+        <translation>引入</translation>
+    </message>
+    <message>
+        <source>引入图层</source>
+        <translation>引入图层</translation>
+    </message>
+    <message>
+        <source>引入辅助 / 参考图层</source>
+        <translation>引入辅助 / 参考图层</translation>
+    </message>
+    <message>
+        <source>引入辅助 / 参考图层…</source>
+        <translation>引入辅助 / 参考图层…</translation>
+    </message>
+    <message>
+        <source>引入辅助图层</source>
+        <translation>引入辅助图层</translation>
+    </message>
+    <message>
+        <source>当前单元暂无推荐图层，可切换到「工程图层与资产」或「外部文件」引入。</source>
+        <translation>当前单元暂无推荐图层，可切换到「工程图层与资产」或「外部文件」引入。</translation>
+    </message>
+    <message>
+        <source>找不到文件：%1</source>
+        <translation>找不到文件：%1</translation>
+    </message>
+    <message>
+        <source>找不到源汇系统文件：%1</source>
+        <translation>找不到源汇系统文件：%1</translation>
+    </message>
+    <message>
+        <source>按名称、层位或类别筛选…</source>
+        <translation>按名称、层位或类别筛选…</translation>
+    </message>
+    <message>
+        <source>按类别过滤</source>
+        <translation>按类别过滤</translation>
+    </message>
+    <message>
+        <source>搜索工程图层与资产</source>
+        <translation>搜索工程图层与资产</translation>
+    </message>
+    <message>
+        <source>支持格式：GeoPackage (.gpkg)、Shapefile (.shp)、GeoJSON (.geojson/.json)、GeoTIFF (.tif/.tiff)、影像 (.png/.jpg) 等；引入后归入 06_Reference 参考组。</source>
+        <translation>支持格式：GeoPackage (.gpkg)、Shapefile (.shp)、GeoJSON (.geojson/.json)、GeoTIFF (.tif/.tiff)、影像 (.png/.jpg) 等；引入后归入 06_Reference 参考组。</translation>
+    </message>
+    <message>
+        <source>数据目录或资产标识无效</source>
+        <translation>数据目录或资产标识无效</translation>
+    </message>
+    <message>
+        <source>无法创建 XYZ 在线底图图层：%1</source>
+        <translation>无法创建 XYZ 在线底图图层：%1</translation>
+    </message>
+    <message>
+        <source>无法加载辅助图层文件：%1</source>
+        <translation>无法加载辅助图层文件：%1</translation>
+    </message>
+    <message>
+        <source>无法读取源汇 GeoPackage 图层：%1</source>
+        <translation>无法读取源汇 GeoPackage 图层：%1</translation>
+    </message>
+    <message>
+        <source>显示名称</source>
+        <translation>显示名称</translation>
+    </message>
+    <message>
+        <source>暂不支持的辅助图层格式：.%1</source>
+        <translation>暂不支持的辅助图层格式：.%1</translation>
+    </message>
+    <message>
+        <source>最大缩放</source>
+        <translation>最大缩放</translation>
+    </message>
+    <message>
+        <source>最大缩放级别</source>
+        <translation>最大缩放级别</translation>
+    </message>
+    <message>
+        <source>未引入新图层</source>
+        <translation>未引入新图层</translation>
+    </message>
+    <message>
+        <source>未找到目标图层</source>
+        <translation>未找到目标图层</translation>
+    </message>
+    <message>
+        <source>未找到资产：%1</source>
+        <translation>未找到资产：%1</translation>
+    </message>
+    <message>
+        <source>本单元推荐</source>
+        <translation>本单元推荐</translation>
+    </message>
+    <message>
+        <source>本单元推荐参考图层列表</source>
+        <translation>本单元推荐参考图层列表</translation>
+    </message>
+    <message>
+        <source>栅格图层</source>
+        <translation>栅格图层</translation>
+    </message>
+    <message>
+        <source>根据当前地层格架单元 / 层位筛选的推荐辅助层（源汇系统、单因素图、古地理图、地震标注点）：</source>
+        <translation>根据当前地层格架单元 / 层位筛选的推荐辅助层（源汇系统、单因素图、古地理图、地震标注点）：</translation>
+    </message>
+    <message>
+        <source>瓦片 URL</source>
+        <translation>瓦片 URL</translation>
+    </message>
+    <message>
+        <source>留空则使用文件名（仅单文件时生效）</source>
+        <translation>留空则使用文件名（仅单文件时生效）</translation>
+    </message>
+    <message>
+        <source>矢量图层</source>
+        <translation>矢量图层</translation>
+    </message>
+    <message>
+        <source>磁吸</source>
+        <translation>磁吸</translation>
+    </message>
+    <message>
+        <source>空间数据 (*.gpkg *.shp *.geojson *.json *.tif *.tiff *.img *.asc *.vrt *.png *.jpg);;所有文件 (*.*)</source>
+        <translation>空间数据 (*.gpkg *.shp *.geojson *.json *.tif *.tiff *.img *.asc *.vrt *.png *.jpg);;所有文件 (*.*)</translation>
+    </message>
+    <message>
+        <source>编辑时允许磁吸到该矢量图层</source>
+        <translation>编辑时允许磁吸到该矢量图层</translation>
+    </message>
+    <message>
+        <source>自定义 URL</source>
+        <translation>自定义 URL</translation>
+    </message>
+    <message>
+        <source>调整当前图层不透明度（0–100%）</source>
+        <translation>调整当前图层不透明度（0–100%）</translation>
+    </message>
+    <message>
+        <source>调整当前图层叠加混合模式</source>
+        <translation>调整当前图层叠加混合模式</translation>
+    </message>
+    <message>
+        <source>资产「%1」没有可叠加的空间文件路径</source>
+        <translation>资产「%1」没有可叠加的空间文件路径</translation>
+    </message>
+    <message>
+        <source>选择要叠加的矢量或栅格文件</source>
+        <translation>选择要叠加的矢量或栅格文件</translation>
+    </message>
+    <message>
+        <source>透明</source>
+        <translation>透明</translation>
+    </message>
+    <message>
+        <source>锁定</source>
+        <translation>锁定</translation>
+    </message>
+    <message>
+        <source>锁定为只读辅助参考，防止误编辑</source>
+        <translation>锁定为只读辅助参考，防止误编辑</translation>
+    </message>
+    <message>
+        <source>锁定图层</source>
+        <translation>锁定图层</translation>
+    </message>
+    <message>
+        <source>随打开视图自动同步的伴生参考层</source>
+        <translation>随打开视图自动同步的伴生参考层</translation>
+    </message>
+</context>
 </TS>

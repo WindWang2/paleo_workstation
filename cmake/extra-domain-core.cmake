@@ -66,6 +66,8 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/decorations/paleodecorations.cpp
   src/ui/edittools/undogrouprouter.cpp
   src/ui/help/whatsthiscatalog.cpp
+  src/ui/layers/layertreeadddialog.cpp
+  src/ui/layers/layertreeitembar.cpp
   src/ui/paleoemptystate.cpp
   src/ui/workspacedockdocuments.cpp
   src/ui/workspacedockdocuments_session.cpp
@@ -94,6 +96,8 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/dialogs/provisionalregistrationdialog.h
   src/ui/edittools/undogrouprouter.h
   src/ui/help/whatsthiscatalog.h
+  src/ui/layers/layertreeadddialog.h
+  src/ui/layers/layertreeitembar.h
   src/ui/paleodockmanager.h
   src/ui/paleodockwidget.h
   src/ui/common/screenfit.h

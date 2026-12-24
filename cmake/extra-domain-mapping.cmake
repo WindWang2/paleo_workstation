@@ -36,6 +36,7 @@ target_sources(paleo_ui_mapping_obj PRIVATE
   src/ui/pages/validatepage.cpp
   src/ui/realization/realizationpanel.cpp
   src/ui/sourcesinkdrawcontroller.cpp
+  src/ui/sourcesinkinspectorwidget.cpp
   src/ui/sourcesinkmarkerimportdialog.cpp
   src/ui/typedconstraintdrawcontroller.cpp
 )
@@ -56,6 +57,7 @@ target_sources(paleo_ui_mapping_obj PRIVATE
   src/ui/pages/wellpredictionpanel.h
   src/ui/realization/realizationpanel.h
   src/ui/sourcesinkdrawcontroller.h
+  src/ui/sourcesinkinspectorwidget.h
   src/ui/sourcesinkmarkerimportdialog.h
   src/ui/typedconstraintdrawcontroller.h
 )

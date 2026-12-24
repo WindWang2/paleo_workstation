@@ -905,6 +905,59 @@ class TstSourceSinkQgis : public QObject
       QVERIFY( !refCanvas.hasReference() );
       QCOMPARE( refCanvas.canvas()->layers().size(), 0 );
     }
+
+    void multiMap2DViewHostIndependentMapThemesDoNotInterfere()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      QgisProjectService projectSvc;
+      QVERIFY( projectSvc.createProject( tmp.filePath( QStringLiteral( "themes.qgz" ) ) ) );
+      QgsProject *proj = projectSvc.project();
+      const auto cleanupProj = qScopeGuard( [&] { proj->clear(); } );
+
+      auto *l1 = new QgsVectorLayer( QStringLiteral( "Point" ), QStringLiteral( "L1" ), QStringLiteral( "memory" ) );
+      auto *l2 = new QgsVectorLayer( QStringLiteral( "Point" ), QStringLiteral( "L2" ), QStringLiteral( "memory" ) );
+      QVERIFY( l1->isValid() && l2->isValid() );
+      proj->addMapLayer( l1 );
+      proj->addMapLayer( l2 );
+
+      Map2DViewHost hostA( &projectSvc );
+      Map2DViewHost hostB( &projectSvc );
+      QCoreApplication::processEvents();
+      QCOMPARE( hostA.layerCount(), 2 );
+      QCOMPARE( hostB.layerCount(), 2 );
+
+      // Pin hostA to "ThemeBoth" (L1 + L2)
+      QCOMPARE( hostA.captureCurrentVisibilityAsTheme( QStringLiteral( "ThemeBoth" ) ),
+                QStringLiteral( "ThemeBoth" ) );
+      QCOMPARE( hostA.activeMapTheme(), QStringLiteral( "ThemeBoth" ) );
+
+      // Hide L2 in project layer tree -> hostA keeps 2 layers, hostB (live) drops to 1
+      auto *n1 = proj->layerTreeRoot()->findLayer( l1->id() );
+      auto *n2 = proj->layerTreeRoot()->findLayer( l2->id() );
+      QVERIFY( n1 && n2 );
+      n2->setItemVisibilityChecked( false );
+      QCoreApplication::processEvents();
+      QCOMPARE( hostA.layerCount(), 2 );
+      QCOMPARE( hostB.layerCount(), 1 );
+
+      // Pin hostB to "ThemeOnlyL1" (L1 only), then flip global tree to L2 only
+      QCOMPARE( hostB.captureCurrentVisibilityAsTheme( QStringLiteral( "ThemeOnlyL1" ) ),
+                QStringLiteral( "ThemeOnlyL1" ) );
+      n1->setItemVisibilityChecked( false );
+      n2->setItemVisibilityChecked( true );
+      QCoreApplication::processEvents();
+      QCOMPARE( hostA.layerCount(), 2 );
+      QCOMPARE( hostB.layerCount(), 1 );
+
+      // Switch hostB back to following the live tree -> sees only L2 (1 layer)
+      QVERIFY( hostB.setMapTheme( QString() ) );
+      QVERIFY( hostB.activeMapTheme().isEmpty() );
+      QCOMPARE( hostB.layerCount(), 1 );
+      QCOMPARE( hostA.layerCount(), 2 );
+      QVERIFY( hostA.availableMapThemes().contains( QStringLiteral( "ThemeBoth" ) ) );
+      QVERIFY( hostA.availableMapThemes().contains( QStringLiteral( "ThemeOnlyL1" ) ) );
+    }
 };
 
 QTEST_MAIN( TstSourceSinkQgis )

@@ -17,10 +17,13 @@
 #include <qgscoordinatereferencesystem.h>
 #include <qgscoordinatetransform.h>
 #include <qgsexception.h>
+#include <qgslayertree.h>
 #include <qgslayertreemapcanvasbridge.h>
+#include <qgslayertreemodel.h>
 #include <qgsmapcanvas.h>
 #include <qgsmaplayer.h>
 #include <qgsmapsettings.h>
+#include <qgsmapthemecollection.h>
 #include <qgsmaptoolpan.h>
 #include <qgspointxy.h>
 #include <qgsproject.h>
@@ -120,6 +123,10 @@ Map2DViewHost::Map2DViewHost(QgisProjectService *projectSvc,
 
 Map2DViewHost::~Map2DViewHost() {
   m_teardown = true;
+  if (m_themesConn) {
+    QObject::disconnect(m_themesConn);
+    m_themesConn = {};
+  }
   if (m_projectSvc) {
     disconnect(m_projectSvc, nullptr, this, nullptr);
   }
@@ -223,6 +230,7 @@ void Map2DViewHost::bindProject() {
     delete m_bridge;
     m_bridge = new QgsLayerTreeMapCanvasBridge(proj->layerTreeRoot(), m_canvas, this);
     m_bridge->setAutoSetupOnFirstLayer(false);
+    connectThemeCollection(proj);
     applyInitialExtent(proj);
   }
 
@@ -238,12 +246,17 @@ void Map2DViewHost::bindProject() {
       return;
     }
     clearRemoteCursor();
+    m_activeTheme.clear();
+    m_canvas->setTheme(QString());
+    m_canvas->setLayerStyleOverrides({});
     applyProjectCrs(p);
     m_canvas->setProject(p);
     delete m_bridge;
     m_bridge = new QgsLayerTreeMapCanvasBridge(p->layerTreeRoot(), m_canvas, this);
     m_bridge->setAutoSetupOnFirstLayer(false);
+    connectThemeCollection(p);
     applyInitialExtent(p);
+    emit mapThemeChanged(QString());
     emit stateChanged();
   });
   connect(m_projectSvc, &QgisProjectService::projectClosed, this, [this] {
@@ -251,9 +264,16 @@ void Map2DViewHost::bindProject() {
       return;
     }
     clearRemoteCursor();
+    m_activeTheme.clear();
+    if (m_themesConn) {
+      QObject::disconnect(m_themesConn);
+      m_themesConn = {};
+    }
     delete m_bridge;
     m_bridge = nullptr;
+    m_canvas->setTheme(QString());
     m_canvas->setLayers({});
+    emit mapThemeChanged(QString());
     emit stateChanged();
   });
   connect(m_projectSvc, &QgisProjectService::mapConfigurationChanged, this,
@@ -515,4 +535,114 @@ bool Map2DViewHost::eventFilter(QObject *watched, QEvent *event) {
     }
   }
   return QWidget::eventFilter(watched, event);
+}
+
+void Map2DViewHost::connectThemeCollection(QgsProject *project) {
+  if (m_themesConn) {
+    QObject::disconnect(m_themesConn);
+    m_themesConn = {};
+  }
+  QgsMapThemeCollection *themes = project ? project->mapThemeCollection() : nullptr;
+  if (!themes) {
+    return;
+  }
+  m_themesConn = connect(themes, &QgsMapThemeCollection::mapThemesChanged, this, [this, project, themes] {
+    if (m_teardown || !m_canvas) {
+      return;
+    }
+    emit availableMapThemesChanged();
+    if (m_activeTheme.isEmpty()) {
+      return;
+    }
+    if (themes->hasMapTheme(m_activeTheme)) {
+      applyThemeLayers(project, m_activeTheme);
+    } else {
+      (void)setMapTheme(QString());
+    }
+  });
+}
+
+void Map2DViewHost::applyThemeLayers(QgsProject *project, const QString &themeName) {
+  if (!project || !m_canvas) {
+    return;
+  }
+  QgsMapThemeCollection *themes = project->mapThemeCollection();
+  if (!themes || !themes->hasMapTheme(themeName)) {
+    return;
+  }
+  m_canvas->setTheme(themeName);
+  m_canvas->setLayers(themes->mapThemeVisibleLayers(themeName));
+  m_canvas->setLayerStyleOverrides(themes->mapThemeStyleOverrides(themeName));
+  m_canvas->refresh();
+}
+
+QStringList Map2DViewHost::availableMapThemes() const {
+  QgsProject *proj = m_projectSvc ? m_projectSvc->project() : QgsProject::instance();
+  QgsMapThemeCollection *themes = proj ? proj->mapThemeCollection() : nullptr;
+  if (!themes) {
+    return {};
+  }
+  QStringList out;
+  for (const QString &name : themes->mapThemes()) {
+    if (!name.startsWith(QLatin1String("page:"))) {
+      out.append(name);
+    }
+  }
+  return out;
+}
+
+bool Map2DViewHost::setMapTheme(const QString &themeName) {
+  QgsProject *proj = m_projectSvc ? m_projectSvc->project() : QgsProject::instance();
+  if (!proj || !m_canvas) {
+    return false;
+  }
+  const QString clean = themeName.trimmed();
+  if (clean.isEmpty()) {
+    m_activeTheme.clear();
+    m_canvas->setTheme(QString());
+    m_canvas->setLayerStyleOverrides({});
+    delete m_bridge;
+    m_bridge = new QgsLayerTreeMapCanvasBridge(proj->layerTreeRoot(), m_canvas, this);
+    m_bridge->setAutoSetupOnFirstLayer(false);
+    m_bridge->setCanvasLayers();
+    m_canvas->refresh();
+    emit mapThemeChanged(QString());
+    emit stateChanged();
+    return true;
+  }
+  QgsMapThemeCollection *themes = proj->mapThemeCollection();
+  if (!themes || !themes->hasMapTheme(clean)) {
+    return false;
+  }
+  delete m_bridge;
+  m_bridge = nullptr;
+  m_activeTheme = clean;
+  applyThemeLayers(proj, clean);
+  emit mapThemeChanged(m_activeTheme);
+  emit stateChanged();
+  return true;
+}
+
+QString Map2DViewHost::captureCurrentVisibilityAsTheme(const QString &themeName) {
+  QgsProject *proj = m_projectSvc ? m_projectSvc->project() : QgsProject::instance();
+  QgsMapThemeCollection *themes = proj ? proj->mapThemeCollection() : nullptr;
+  if (!proj || !themes || !proj->layerTreeRoot()) {
+    return {};
+  }
+  QString name = themeName.trimmed();
+  if (name.isEmpty()) {
+    int seq = 1;
+    do {
+      name = tr("视图组合 %1").arg(seq++);
+    } while (themes->hasMapTheme(name));
+  }
+  QgsLayerTreeModel model(proj->layerTreeRoot());
+  const auto rec = QgsMapThemeCollection::createThemeFromCurrentState(proj->layerTreeRoot(), &model);
+  if (themes->hasMapTheme(name)) {
+    themes->update(name, rec);
+  } else {
+    themes->insert(name, rec);
+  }
+  (void)setMapTheme(name);
+  return name;
 }

@@ -5,10 +5,14 @@
 #include "../../linkage/viewlinkagehub.h"
 #include "../../qgis/qgiscanvascontroller.h"
 #include "../../qgis/qgislayerservice.h"
+#include "../../qgis/qgistopologyguard.h"
 #include "../../services/host/ipaleoappcontext.h"
+#include "../../services/workspace/viewdescriptor.h"
 #include "../../ui/host/ipaleoshellhost.h"
 #include "../../ui/pages/datalist.h"
 #include "../../ui/sourcesinkdrawcontroller.h"
+#include "../../ui/sourcesinkinspectorwidget.h"
+#include "../../ui/workspace/workspaceinspectorpanel.h"
 #include "../../workflow/mappingworkbench.h"
 #include "../../workflow/seismicsectionobjectcontroller.h"
 #include "../../workflow/sourcesinkworkflow.h"
@@ -137,6 +141,37 @@ void wireSeismicOriginLinkage(
       } );
 }
 
+void attachSourceSinkInspector(
+    paleo::host::IPaleoAppContext *app,
+    paleo::host::IPaleoShellHost &shell,
+    QWidget *mw,
+    SourceSink::SourceSinkDrawController *sourceSinkCtl )
+{
+  if ( !app || !mw || !sourceSinkCtl )
+    return;
+  auto *inspector = mw->findChild<WorkspaceInspectorPanel *>( QStringLiteral( "workspaceInspectorPanel" ) );
+  if ( !inspector )
+    return;
+  auto *ssInsp = new SourceSink::SourceSinkInspectorWidget( sourceSinkCtl, inspector );
+  QgisTopologyGuard *guard = app->asQObject() ? app->asQObject()->findChild<QgisTopologyGuard *>() : nullptr;
+  if ( !guard )
+    guard = mw->findChild<QgisTopologyGuard *>();
+  ssInsp->setTopologyGuard( guard );
+  ssInsp->setReadOnly( shell.isProjectReadOnly() );
+  const QPointer<SourceSink::SourceSinkInspectorWidget> safeInsp( ssInsp );
+  shell.registerReadOnlyHook( [safeInsp]( bool ro ) {
+    if ( safeInsp ) safeInsp->setReadOnly( ro );
+  } );
+  inspector->registerViewExtensionWidget(
+      QString::fromLatin1( paleo::workspace::ViewTypeIds::kMap2D ), ssInsp );
+  QObject::connect( ssInsp, &SourceSink::SourceSinkInspectorWidget::locateMapPointRequested,
+                    ssInsp, [app]( double x, double y ) {
+                      if ( auto *ctl = app->findService<QgisCanvasController>(
+                               QString::fromLatin1( paleo::host::ServiceIds::kQgisCanvasController ) ) )
+                        ctl->zoomToPoint( x, y );
+                    } );
+}
+
 } // namespace
 
 MappingFeaturePlugin::MappingFeaturePlugin(QObject *parent) : QObject(parent) {}
@@ -229,6 +264,7 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
 
   const auto mwPtr = QPointer<QWidget>(mw);
   wireSeismicOriginLinkage(m_app, shell, m_sourceSinkCtl.data());
+  attachSourceSinkInspector(m_app, shell, mw, m_sourceSinkCtl.data());
 
   shell.bindCommand(QStringLiteral("compose.sourcesink.new"),
                     [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {

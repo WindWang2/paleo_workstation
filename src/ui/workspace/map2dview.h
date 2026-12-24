@@ -14,6 +14,7 @@
 class Map2DViewHost;
 class QgisCanvasController;
 class QgisProjectService;
+class QMenu;
 class QToolButton;
 
 namespace paleo::workspace {
@@ -69,11 +70,15 @@ private:
   QWidget *buildMiniToolbar(QWidget *parent);
   void wireHostSignals();
   void refreshMetricsReadout();
+  void rebuildThemeMenu();
+  void syncThemeButtonText();
 
   QString m_instanceId;
   Map2DViewHooks m_hooks;
   paleo::workspace::DataItemRef m_primaryItem;
   Map2DViewHost *m_host = nullptr;
+  QToolButton *m_themeBtn = nullptr;
+  QMenu *m_themeMenu = nullptr;
   QToolButton *m_syncBtn = nullptr;
   paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
   paleo::workspace::ViewStatusReadout m_statusReadout;

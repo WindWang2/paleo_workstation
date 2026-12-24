@@ -1,14 +1,18 @@
 // 层：视图
 #include "sourcesinkdrawcontroller.h"
+#include "sourcesinkmarkerimportdialog.h"
 
 #include "../catalog/datacatalog.h"
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/sourcesinklayerops.h"
 
+#include <QDialog>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QMessageBox>
+#include <QScopedValueRollback>
+#include <QSet>
 
 namespace SourceSink
 {
@@ -24,15 +28,26 @@ SourceSinkDrawController::SourceSinkDrawController( SourceSinkWorkflow *workflow
     connect( m_wf, &SourceSinkWorkflow::documentChanged, this, &SourceSinkDrawController::documentChanged );
     connect( m_wf, &SourceSinkWorkflow::documentChanged, this, [this]() { syncEditSources(); } );
     connect( m_wf, &SourceSinkWorkflow::versionCommitted, this, &SourceSinkDrawController::versionCommitted );
+    connect( m_wf, &SourceSinkWorkflow::originJumpRequested, this,
+             [this]( const QString &sectionId, const QString &markerId,
+                     const QPointF &localPoint, double twtMs ) {
+               if ( m_originJumpHandler )
+                 m_originJumpHandler( sectionId, markerId, localPoint, twtMs );
+               emit originJumpRequested( sectionId, markerId, localPoint, twtMs );
+             } );
   }
 
-  connect( m_toolHost, &SourceSinkCanvasToolHost::sourceCaptured, this,
-           [this]( const QPointF &localPt, double azimuthDeg ) {
+  connect( m_toolHost, &SourceSinkCanvasToolHost::sourceCapturedWithOrigin, this,
+           [this]( const QPointF &localPt, double azimuthDeg, const SourceOriginProvenance &origin ) {
              if ( !m_wf )
                return;
-             const auto res = m_wf->addSource( localPt, azimuthDeg );
+             const QString name = origin.isSeismicMarker() ? origin.markerLabel : QString();
+             const auto res = m_wf->addSource( localPt, azimuthDeg, name, QString(), QString(), origin );
              if ( !res && !res.message().isEmpty() )
                emit statusMessage( res.message() );
+             else if ( res && origin.isSeismicMarker() )
+               emit statusMessage( tr( "已从地震标注点「%1」创建源点并记录溯源（方位角 %2°）" )
+                                       .arg( origin.markerLabel ).arg( azimuthDeg, 0, 'f', 1 ) );
            } );
   connect( m_toolHost, &SourceSinkCanvasToolHost::sinkCaptured, this,
            [this]( const QPolygonF &localPoly ) {
@@ -133,6 +148,18 @@ void SourceSinkDrawController::setFrameworkUnitProvider( std::function<QString()
   m_unitProvider = std::move( provider );
 }
 
+void SourceSinkDrawController::setSeismicMarkerProvider(
+    std::function<QVector<SeismicMarkerSeed>()> provider )
+{
+  m_markerProvider = std::move( provider );
+}
+
+void SourceSinkDrawController::setOriginJumpHandler(
+    std::function<void( const QString &, const QString &, const QPointF &, double )> handler )
+{
+  m_originJumpHandler = std::move( handler );
+}
+
 paleo::VoidResult SourceSinkDrawController::createOrOpenForUnit( const QString &unitId )
 {
   if ( !m_wf )
@@ -140,7 +167,10 @@ paleo::VoidResult SourceSinkDrawController::createOrOpenForUnit( const QString &
                                      QStringLiteral( "源汇工作流未初始化" ) );
   const paleo::VoidResult res = m_wf->createOrOpenForUnit( unitId );
   if ( res )
+  {
+    (void)refreshOriginStaleStates();
     (void)enterEditMode();
+  }
   return res;
 }
 
@@ -151,7 +181,10 @@ paleo::VoidResult SourceSinkDrawController::openAsset( const QString &assetId )
                                      QStringLiteral( "源汇工作流未初始化" ) );
   const paleo::VoidResult res = m_wf->openAsset( assetId );
   if ( res )
+  {
+    (void)refreshOriginStaleStates();
     (void)enterEditMode();
+  }
   return res;
 }
 
@@ -230,6 +263,148 @@ paleo::VoidResult SourceSinkDrawController::editSourceAzimuth( const QString &so
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
                                      QStringLiteral( "源汇工作流未初始化" ) );
   return m_wf->updateSourceAzimuth( sourceId, azimuthDeg );
+}
+
+paleo::Result<QString> SourceSinkDrawController::addSourceFromSeismicMarker( const QString &sectionId,
+                                                                             const QString &markerId,
+                                                                             QWidget *parent )
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止添加源点" );
+    emit statusMessage( msg );
+    return paleo::Result<QString>::error( QStringLiteral( "sourcesink.read_only" ), msg );
+  }
+  if ( !m_wf )
+    return paleo::Result<QString>::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                          QStringLiteral( "源汇工作流未初始化" ) );
+  if ( !m_wf->hasActiveDocument() && !ensureFrameworkAndDocument( parent ) )
+    return paleo::Result<QString>::error( QStringLiteral( "sourcesink.no_document" ),
+                                          tr( "请先选择地层格架单元并新建或打开源汇系统" ) );
+  if ( !m_markerProvider )
+    return paleo::Result<QString>::error( QStringLiteral( "sourcesink.no_marker_provider" ),
+                                          tr( "未接线地震标注数据源" ) );
+  const QVector<SeismicMarkerSeed> seeds = m_markerProvider();
+  for ( const SeismicMarkerSeed &seed : seeds )
+  {
+    if ( seed.sectionId == sectionId && seed.markerId == markerId )
+    {
+      const auto res = m_wf->addSourceFromSeismicMarker( seed, 0.0 );
+      if ( res )
+      {
+        (void)enterEditMode();
+        selectEditSource( res.value() );
+      }
+      else if ( !res.message().isEmpty() )
+      {
+        emit statusMessage( res.message() );
+      }
+      return res;
+    }
+  }
+  const QString msg = tr( "未找到对应的地震剖面标注点" );
+  emit statusMessage( msg );
+  return paleo::Result<QString>::error( QStringLiteral( "sourcesink.origin_marker_missing" ), msg );
+}
+
+int SourceSinkDrawController::refreshOriginStaleStates()
+{
+  if ( !m_wf || !m_wf->hasActiveDocument() || !m_markerProvider || m_refreshingOrigins )
+    return 0;
+  QScopedValueRollback<bool> guard( m_refreshingOrigins, true );
+  const QVector<SeismicMarkerSeed> seeds = m_markerProvider();
+  const auto lookup = [&seeds]( const QString &secId,
+                                const QString &mkId ) -> std::optional<SeismicMarkerSeed> {
+    for ( const SeismicMarkerSeed &seed : seeds )
+      if ( seed.sectionId == secId && seed.markerId == mkId )
+        return seed;
+    return std::nullopt;
+  };
+  return m_wf->refreshOriginStaleStates( lookup );
+}
+
+paleo::VoidResult SourceSinkDrawController::realignSourceToOrigin( const QString &sourceId )
+{
+  if ( !m_wf )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                     QStringLiteral( "源汇工作流未初始化" ) );
+  if ( !m_markerProvider )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_marker_provider" ),
+                                     tr( "未接线地震标注数据源" ) );
+  const QVector<SeismicMarkerSeed> seeds = m_markerProvider();
+  const auto lookup = [&seeds]( const QString &secId,
+                                const QString &mkId ) -> std::optional<SeismicMarkerSeed> {
+    for ( const SeismicMarkerSeed &seed : seeds )
+      if ( seed.sectionId == secId && seed.markerId == mkId )
+        return seed;
+    return std::nullopt;
+  };
+  const paleo::VoidResult res = m_wf->realignSourceToOrigin( sourceId, lookup );
+  if ( !res && !res.message().isEmpty() )
+    emit statusMessage( res.message() );
+  return res;
+}
+
+paleo::VoidResult SourceSinkDrawController::jumpToSourceOrigin( const QString &sourceId )
+{
+  if ( !m_wf )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                     QStringLiteral( "源汇工作流未初始化" ) );
+  const paleo::VoidResult res = m_wf->requestJumpToSourceOrigin( sourceId );
+  if ( !res && !res.message().isEmpty() )
+    emit statusMessage( res.message() );
+  return res;
+}
+
+bool SourceSinkDrawController::promptImportFromSeismicMarkers( QWidget *parent )
+{
+  if ( isReadOnly() )
+  {
+    const QString msg = tr( "工程处于只读状态，禁止引入地震源点" );
+    QMessageBox::warning( parent, tr( "引入地震源点" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  if ( !m_wf || ( !m_wf->hasActiveDocument() && !ensureFrameworkAndDocument( parent ) ) )
+    return false;
+  if ( !m_markerProvider )
+  {
+    emit statusMessage( tr( "未接线地震标注数据源" ) );
+    return false;
+  }
+  const QVector<SeismicMarkerSeed> candidates = m_markerProvider();
+  if ( candidates.isEmpty() )
+  {
+    const QString msg = tr( "当前工程尚无可供引入的地震剖面标注点" );
+    QMessageBox::information( parent, tr( "引入地震源点" ), msg );
+    emit statusMessage( msg );
+    return false;
+  }
+  QSet<QString> linked;
+  for ( const SourceFeature &s : m_wf->document().sources )
+  {
+    if ( s.origin.isSeismicMarker() )
+      linked.insert( SourceSinkMarkerImportDialog::originKey( s.origin.sectionId, s.origin.markerId ) );
+  }
+  SourceSinkMarkerImportDialog dlg( candidates, linked, m_wf->document().binding.unitId, parent );
+  if ( dlg.exec() != QDialog::Accepted )
+    return false;
+  const QVector<SeismicMarkerSeed> chosen = dlg.selectedSeeds();
+  if ( chosen.isEmpty() )
+    return false;
+  const auto res = m_wf->addSourcesFromSeismicMarkers( chosen, dlg.defaultAzimuthDeg(), true );
+  if ( !res )
+  {
+    QMessageBox::warning( parent, tr( "引入地震源点失败" ), res.message() );
+    emit statusMessage( res.message() );
+    return false;
+  }
+  if ( !res.value().isEmpty() )
+  {
+    (void)enterEditMode();
+    selectEditSource( res.value().first() );
+  }
+  return true;
 }
 
 

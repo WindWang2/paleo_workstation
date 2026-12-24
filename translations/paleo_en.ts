@@ -75249,4 +75249,154 @@ net_gross=0.62</translation>
         <translation type="unfinished"></translation>
     </message>
 </context>
+<context>
+    <name>PaleoCommands</name>
+    <message>
+        <source>分割要素</source>
+        <translation>Split Feature</translation>
+    </message>
+    <message>
+        <source>添加环</source>
+        <translation>Add Ring</translation>
+    </message>
+    <message>
+        <source>引入地震源点</source>
+        <translation>Import Seismic Sources</translation>
+    </message>
+    <message>
+        <source>从工程地震剖面标注点批量引入源点并保留溯源</source>
+        <translation>Batch import source points from seismic section markers with provenance</translation>
+    </message>
+</context>
+<context>
+    <name>PaleoMainWindow</name>
+    <message>
+        <source>引入地震源点</source>
+        <translation>Import Seismic Sources</translation>
+    </message>
+</context>
+<context>
+    <name>seismic::SeismicSectionView</name>
+    <message>
+        <source>添加为源汇系统「源」…</source>
+        <translation>Add as Source-Sink Source…</translation>
+    </message>
+    <message>
+        <source>只读工程不允许添加源汇源点</source>
+        <translation>Cannot add source-sink sources in a read-only project</translation>
+    </message>
+</context>
+<context>
+    <name>SourceSink::SourceSinkNativeSession</name>
+    <message>
+        <source>更新源点溯源状态</source>
+        <translation>Update Source Provenance</translation>
+    </message>
+    <message>
+        <source>对齐源点到地震标注</source>
+        <translation>Realign Source to Seismic Marker</translation>
+    </message>
+</context>
+<context>
+    <name>SourceSink::SourceSinkDrawController</name>
+    <message>
+        <source>已从地震标注点「%1」创建源点并记录溯源（方位角 %2°）</source>
+        <translation>Created source with provenance from seismic marker "%1" (azimuth %2°)</translation>
+    </message>
+    <message>
+        <source>工程处于只读状态，禁止添加源点</source>
+        <translation>Project is read-only; adding source points is disabled</translation>
+    </message>
+    <message>
+        <source>未接线地震标注数据源</source>
+        <translation>Seismic marker provider is not wired</translation>
+    </message>
+    <message>
+        <source>未找到对应的地震剖面标注点</source>
+        <translation>Matching seismic section marker was not found</translation>
+    </message>
+    <message>
+        <source>工程处于只读状态，禁止引入地震源点</source>
+        <translation>Project is read-only; importing seismic sources is disabled</translation>
+    </message>
+    <message>
+        <source>引入地震源点</source>
+        <translation>Import Seismic Sources</translation>
+    </message>
+    <message>
+        <source>当前工程尚无可供引入的地震剖面标注点</source>
+        <translation>No seismic section markers are available to import</translation>
+    </message>
+    <message>
+        <source>引入地震源点失败</source>
+        <translation>Failed to Import Seismic Sources</translation>
+    </message>
+</context>
+<context>
+    <name>SourceSink::SourceSinkMarkerImportDialog</name>
+    <message>
+        <source>从地震标注点批量引入源</source>
+        <translation>Import Sources from Seismic Markers</translation>
+    </message>
+    <message>
+        <source>所属剖面：</source>
+        <translation>Section:</translation>
+    </message>
+    <message>
+        <source>按标注名、类别或层位筛选…</source>
+        <translation>Filter by marker name, category, or horizon…</translation>
+    </message>
+    <message>
+        <source>隐藏已引入</source>
+        <translation>Hide linked</translation>
+    </message>
+    <message>
+        <source>标注点</source>
+        <translation>Marker</translation>
+    </message>
+    <message>
+        <source>所属剖面</source>
+        <translation>Section</translation>
+    </message>
+    <message>
+        <source>层位 / 单元</source>
+        <translation>Horizon / Unit</translation>
+    </message>
+    <message>
+        <source>平面坐标</source>
+        <translation>Map Coords</translation>
+    </message>
+    <message>
+        <source>全选可见</source>
+        <translation>Select Visible</translation>
+    </message>
+    <message>
+        <source>默认方位角：</source>
+        <translation>Default azimuth:</translation>
+    </message>
+    <message>
+        <source>引入所选源点</source>
+        <translation>Import Selected Sources</translation>
+    </message>
+    <message>
+        <source>全部剖面</source>
+        <translation>All Sections</translation>
+    </message>
+    <message>
+        <source>缺平面坐标</source>
+        <translation>Missing Map Coords</translation>
+    </message>
+    <message>
+        <source>已引入</source>
+        <translation>Linked</translation>
+    </message>
+    <message>
+        <source>可引入</source>
+        <translation>Ready</translation>
+    </message>
+    <message>
+        <source>引入所选源点 (%1)</source>
+        <translation>Import Selected Sources (%1)</translation>
+    </message>
+</context>
 </TS>

@@ -74691,4 +74691,154 @@ net_gross=0.62</translation>
         <translation>源 %1</translation>
     </message>
 </context>
+<context>
+    <name>PaleoCommands</name>
+    <message>
+        <source>分割要素</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>添加环</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>引入地震源点</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>从工程地震剖面标注点批量引入源点并保留溯源</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>PaleoMainWindow</name>
+    <message>
+        <source>引入地震源点</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>seismic::SeismicSectionView</name>
+    <message>
+        <source>添加为源汇系统「源」…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>只读工程不允许添加源汇源点</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SourceSink::SourceSinkNativeSession</name>
+    <message>
+        <source>更新源点溯源状态</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>对齐源点到地震标注</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SourceSink::SourceSinkDrawController</name>
+    <message>
+        <source>已从地震标注点「%1」创建源点并记录溯源（方位角 %2°）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>工程处于只读状态，禁止添加源点</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>未接线地震标注数据源</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>未找到对应的地震剖面标注点</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>工程处于只读状态，禁止引入地震源点</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>引入地震源点</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>当前工程尚无可供引入的地震剖面标注点</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>引入地震源点失败</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SourceSink::SourceSinkMarkerImportDialog</name>
+    <message>
+        <source>从地震标注点批量引入源</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>所属剖面：</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>按标注名、类别或层位筛选…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>隐藏已引入</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>标注点</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>所属剖面</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>层位 / 单元</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>平面坐标</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>全选可见</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>默认方位角：</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>引入所选源点</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>全部剖面</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>缺平面坐标</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>已引入</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>可引入</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>引入所选源点 (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
 </TS>

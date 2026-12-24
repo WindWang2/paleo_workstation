@@ -42,9 +42,12 @@ public:
   paleo::VoidResult addSourceFeature(const SourceFeature &source);
   paleo::VoidResult updateSourceAzimuth(const QString &sourceId, double azimuthDeg);
   paleo::VoidResult updateSourceAttributes(const SourceFeature &source);
+  paleo::VoidResult updateSourceProvenance(const QString &sourceId, const SourceOriginProvenance &origin);
+  paleo::VoidResult updateSourceGeometryAndProvenance(const SourceFeature &source);
   paleo::VoidResult addSinkFeature(const SinkFeature &sink);
   paleo::VoidResult removeFeature(const QString &featureId);
 
+  bool hasProvenanceFields() const;
   bool readLiveFeatures(QVector<SourceFeature> *sourcesOut,
                         QVector<SinkFeature> *sinksOut) const;
   paleo::VoidResult flushToGpkg(bool keepEditable = true);

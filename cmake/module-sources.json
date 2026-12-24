@@ -2175,6 +2175,8 @@
         "src/ui/realization/realizationpanel.h",
         "src/ui/sourcesinkdrawcontroller.cpp",
         "src/ui/sourcesinkdrawcontroller.h",
+        "src/ui/sourcesinkmarkerimportdialog.cpp",
+        "src/ui/sourcesinkmarkerimportdialog.h",
         "src/ui/typedconstraintdrawcontroller.cpp",
         "src/ui/typedconstraintdrawcontroller.h",
         "src/ui/workbench/clusterpatchinspector.cpp",

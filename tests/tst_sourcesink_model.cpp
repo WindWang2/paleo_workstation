@@ -149,6 +149,82 @@ class TstSourceSinkModel : public QObject
       QCOMPARE( parsed.sinks.size(), 1 );
       QCOMPARE( parsed.sinks[0].polygon.size(), 5 );
     }
+
+    void originProvenanceJsonV2AndV1BackwardCompatAndRefreshRealign()
+    {
+      QCOMPARE( SourceSink::kSchemaVersion, 2 );
+
+      SourceSink::SystemDocument doc;
+      doc.binding.unitId = QStringLiteral( "sfu-1" );
+      doc.binding.unitPath = QStringLiteral( "SQ1" );
+
+      SourceSink::SourceFeature s;
+      s.id = QStringLiteral( "src-1" );
+      s.name = QStringLiteral( "亮点物源" );
+      s.point = QPointF( 100.0, 200.0 );
+      s.azimuthDeg = 45.0;
+      s.origin.kind = SourceSink::OriginKind::SeismicMarker;
+      s.origin.sectionId = QStringLiteral( "sec-1" );
+      s.origin.sectionTitle = QStringLiteral( "IL-100" );
+      s.origin.markerId = QStringLiteral( "mk-1" );
+      s.origin.markerLabel = QStringLiteral( "构造高点A" );
+      s.origin.twtMs = 1520.5;
+      s.origin.depthM = 2350.0;
+      s.origin.horizonName = QStringLiteral( "T2" );
+      doc.sources.append( s );
+
+      // v2 round-trip preserves full provenance
+      const auto v2Res = SourceSink::fromJson( SourceSink::toJson( doc ) );
+      QVERIFY2( v2Res.hasValue(), qPrintable( v2Res.message() ) );
+      const auto &o = v2Res.value().sources[0].origin;
+      QCOMPARE( o.kind, SourceSink::OriginKind::SeismicMarker );
+      QVERIFY( o.isSeismicMarker() );
+      QCOMPARE( o.sectionId, QStringLiteral( "sec-1" ) );
+      QCOMPARE( o.sectionTitle, QStringLiteral( "IL-100" ) );
+      QCOMPARE( o.markerId, QStringLiteral( "mk-1" ) );
+      QCOMPARE( o.markerLabel, QStringLiteral( "构造高点A" ) );
+      QCOMPARE( o.twtMs, 1520.5 );
+      QCOMPARE( o.depthM, 2350.0 );
+      QCOMPARE( o.horizonName, QStringLiteral( "T2" ) );
+      QVERIFY( !o.originStale );
+
+      // v1 JSON without "origin" parses cleanly as Manual
+      QJsonObject legacy = SourceSink::toJson( doc );
+      legacy.insert( QStringLiteral( "schemaVersion" ), 1 );
+      QJsonArray arr = legacy.value( QStringLiteral( "sources" ) ).toArray();
+      QJsonObject sObj = arr[0].toObject();
+      sObj.remove( QStringLiteral( "origin" ) );
+      arr[0] = sObj;
+      legacy.insert( QStringLiteral( "sources" ), arr );
+      const auto v1Res = SourceSink::fromJson( legacy );
+      QVERIFY2( v1Res.hasValue(), qPrintable( v1Res.message() ) );
+      QCOMPARE( v1Res.value().schemaVersion, 1 );
+      QCOMPARE( v1Res.value().sources[0].origin.kind, SourceSink::OriginKind::Manual );
+      QVERIFY( !v1Res.value().sources[0].origin.hasOrigin() );
+
+      // refreshSourceOrigin marks moved without overwriting src.point
+      const QPointF movedPt( 125.0, 210.0 );
+      QVERIFY( SourceSink::refreshSourceOrigin( &s, &movedPt, QStringLiteral( "IL-100 新" ),
+                                                QStringLiteral( "构造高点A'" ), true ) );
+      QCOMPARE( s.point, QPointF( 100.0, 200.0 ) );
+      QVERIFY( s.origin.originStale );
+      QCOMPARE( s.origin.staleReason, QStringLiteral( "marker_moved" ) );
+      QCOMPARE( s.origin.sectionTitle, QStringLiteral( "IL-100 新" ) );
+      QCOMPARE( s.origin.markerLabel, QStringLiteral( "构造高点A'" ) );
+
+      // Deleted upstream marker marks marker_deleted without touching src.point
+      QVERIFY( SourceSink::refreshSourceOrigin( &s, nullptr, QString(), QString(), false ) );
+      QCOMPARE( s.point, QPointF( 100.0, 200.0 ) );
+      QVERIFY( s.origin.originStale );
+      QCOMPARE( s.origin.staleReason, QStringLiteral( "marker_deleted" ) );
+
+      // Realign updates point and clears stale flags
+      QVERIFY( SourceSink::realignSourceToOrigin( &s, movedPt, QStringLiteral( "IL-100" ),
+                                                  QStringLiteral( "构造高点A" ) ) );
+      QCOMPARE( s.point, movedPt );
+      QVERIFY( !s.origin.originStale );
+      QVERIFY( s.origin.staleReason.isEmpty() );
+    }
 };
 
 QTEST_MAIN( TstSourceSinkModel )

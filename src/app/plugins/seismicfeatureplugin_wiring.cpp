@@ -446,6 +446,11 @@ void attachWindowSeismicSectionObjects(
                            QVariantMap{{QStringLiteral("sectionId"), sectionId},
                                        {QStringLiteral("markerId"), markerId}});
     };
+    hooks.addMarkerAsSource = [&shell](const QString &sectionId, const QString &markerId) {
+      shell.triggerCommand(QStringLiteral("compose.sourcesink.addFromSeismicMarker"),
+                           QVariantMap{{QStringLiteral("sectionId"), sectionId},
+                                       {QStringLiteral("markerId"), markerId}});
+    };
     (void)registry->registerFactory(seismic::createSeismicSectionViewFactory(controller, hooks));
   }
   wireSeismicOutlineAndInspector(mw, shell, controller, secDock, overlay);

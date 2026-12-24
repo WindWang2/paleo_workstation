@@ -162,6 +162,100 @@ class TstSourceSinkStore : public QObject
       QCOMPARE( staleDoc.binding.staleReason, QStringLiteral( "unit_missing" ) );
       QCOMPARE( staleDoc.binding.unitPath, QStringLiteral( "SQ1 / HST" ) );
     }
+
+    void provenanceRoundTripInGpkgGeoJsonAndLegacyV1GpkgRead()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString gpkgV2 = tmp.filePath( QStringLiteral( "ss_v2.gpkg" ) );
+
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "溯源测试" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+      doc.binding.unitId = QStringLiteral( "sfu-1" );
+      doc.binding.unitPath = QStringLiteral( "SQ1" );
+
+      SourceSink::SourceFeature s;
+      s.id = QStringLiteral( "src-1" );
+      s.name = QStringLiteral( "剖面物源" );
+      s.point = QPointF( 300.0, 400.0 );
+      s.azimuthDeg = 210.0;
+      s.origin.kind = SourceSink::OriginKind::SeismicMarker;
+      s.origin.sectionId = QStringLiteral( "sec-42" );
+      s.origin.sectionTitle = QStringLiteral( "ARB-01" );
+      s.origin.markerId = QStringLiteral( "mk-7" );
+      s.origin.markerLabel = QStringLiteral( "异常亮点7" );
+      s.origin.twtMs = 1380.2;
+      s.origin.depthM = 2045.5;
+      s.origin.horizonName = QStringLiteral( "T1" );
+      s.origin.originStale = true;
+      s.origin.staleReason = QStringLiteral( "marker_moved" );
+      doc.sources.append( s );
+
+      QVERIFY2( SourceSink::SourceSinkStore::writeGpkg( gpkgV2, doc ).hasValue(), "writeGpkg v2" );
+      const auto readV2 = SourceSink::SourceSinkStore::readGpkg( gpkgV2 );
+      QVERIFY2( readV2.hasValue(), qPrintable( readV2.message() ) );
+      QCOMPARE( readV2.value().sources.size(), 1 );
+      const auto &o = readV2.value().sources[0].origin;
+      QCOMPARE( o.kind, SourceSink::OriginKind::SeismicMarker );
+      QCOMPARE( o.sectionId, QStringLiteral( "sec-42" ) );
+      QCOMPARE( o.sectionTitle, QStringLiteral( "ARB-01" ) );
+      QCOMPARE( o.markerId, QStringLiteral( "mk-7" ) );
+      QCOMPARE( o.markerLabel, QStringLiteral( "异常亮点7" ) );
+      QVERIFY( std::abs( o.twtMs - 1380.2 ) < 1e-6 );
+      QVERIFY( std::abs( o.depthM - 2045.5 ) < 1e-6 );
+      QCOMPARE( o.horizonName, QStringLiteral( "T1" ) );
+      QVERIFY( o.originStale );
+      QCOMPARE( o.staleReason, QStringLiteral( "marker_moved" ) );
+
+      // GeoJSON export carries provenance properties
+      const QString gjPath = tmp.filePath( QStringLiteral( "v2.geojson" ) );
+      QVERIFY( SourceSink::SourceSinkStore::exportVector( doc, gjPath, QStringLiteral( "geojson" ) ).hasValue() );
+      QFile gj( gjPath );
+      QVERIFY( gj.open( QIODevice::ReadOnly ) );
+      const QJsonObject props = QJsonDocument::fromJson( gj.readAll() ).object()
+                                    .value( QStringLiteral( "features" ) ).toArray().first().toObject()
+                                    .value( QStringLiteral( "properties" ) ).toObject();
+      QCOMPARE( props.value( QStringLiteral( "originKind" ) ).toString(), QStringLiteral( "seismic_marker" ) );
+      QCOMPARE( props.value( QStringLiteral( "originSectionId" ) ).toString(), QStringLiteral( "sec-42" ) );
+      QCOMPARE( props.value( QStringLiteral( "originMarkerId" ) ).toString(), QStringLiteral( "mk-7" ) );
+      QCOMPARE( props.value( QStringLiteral( "originStale" ) ).toBool(), true );
+
+      // Synthetic legacy v1 GPKG without origin_* columns reads cleanly as Manual
+      const QString gpkgV1 = tmp.filePath( QStringLiteral( "ss_v1.gpkg" ) );
+      GDALDriverH drv = GDALGetDriverByName( "GPKG" );
+      QVERIFY( drv != nullptr );
+      GDALDatasetH ds = GDALCreate( drv, gpkgV1.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr );
+      QVERIFY( ds != nullptr );
+      OGRLayerH layer = GDALDatasetCreateLayer( ds, "sources", nullptr, wkbPoint, nullptr );
+      QVERIFY( layer != nullptr );
+      for ( const char *fn : { "feature_id", "name", "link_id", "note", "color_hex" } )
+      {
+        OGRFieldDefnH fd = OGR_Fld_Create( fn, OFTString );
+        QVERIFY( OGR_L_CreateField( layer, fd, TRUE ) == OGRERR_NONE );
+        OGR_Fld_Destroy( fd );
+      }
+      OGRFieldDefnH azFd = OGR_Fld_Create( "azimuthDeg", OFTReal );
+      QVERIFY( OGR_L_CreateField( layer, azFd, TRUE ) == OGRERR_NONE );
+      OGR_Fld_Destroy( azFd );
+      OGRFeatureH feat = OGR_F_Create( OGR_L_GetLayerDefn( layer ) );
+      OGR_F_SetFieldString( feat, OGR_F_GetFieldIndex( feat, "feature_id" ), "src-1" );
+      OGR_F_SetFieldString( feat, OGR_F_GetFieldIndex( feat, "name" ), "旧源" );
+      OGR_F_SetFieldDouble( feat, OGR_F_GetFieldIndex( feat, "azimuthDeg" ), 88.0 );
+      OGRGeometryH pt = OGR_G_CreateGeometry( wkbPoint );
+      OGR_G_SetPoint_2D( pt, 0, 10.0, 20.0 );
+      OGR_F_SetGeometryDirectly( feat, pt );
+      QVERIFY( OGR_L_CreateFeature( layer, feat ) == OGRERR_NONE );
+      OGR_F_Destroy( feat );
+      GDALClose( ds );
+
+      const auto readV1 = SourceSink::SourceSinkStore::readGpkg( gpkgV1 );
+      QVERIFY2( readV1.hasValue(), qPrintable( readV1.message() ) );
+      QCOMPARE( readV1.value().sources.size(), 1 );
+      QCOMPARE( readV1.value().sources[0].azimuthDeg, 88.0 );
+      QCOMPARE( readV1.value().sources[0].origin.kind, SourceSink::OriginKind::Manual );
+      QVERIFY( !readV1.value().sources[0].origin.originStale );
+    }
 };
 
 QTEST_MAIN( TstSourceSinkStore )

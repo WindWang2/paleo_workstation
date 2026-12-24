@@ -11,6 +11,7 @@
 #include <QString>
 #include <QVariantMap>
 #include <QVector>
+#include <limits>
 
 // domain/sourcesink/ — 源汇沉积系统平面矢量模型（纯数据，无 QtWidgets/QGIS）。
 //
@@ -24,8 +25,39 @@
 namespace SourceSink
 {
 
-inline constexpr int kSchemaVersion = 1;
+inline constexpr int kSchemaVersion = 2;
 inline constexpr const char *kAssetType = "source_sink_system";
+
+enum class OriginKind
+{
+  Manual = 0,
+  SeismicMarker = 1,
+  Well = 2,
+  Imported = 3,
+};
+
+PALEO_CORE_SDK_EXPORT QString originKindToString( OriginKind kind );
+PALEO_CORE_SDK_EXPORT OriginKind originKindFromString( const QString &text );
+
+struct PALEO_CORE_SDK_EXPORT SourceOriginProvenance
+{
+  OriginKind kind = OriginKind::Manual;
+  QString sectionId;
+  QString sectionTitle;
+  QString markerId;
+  QString markerLabel;
+  double twtMs = std::numeric_limits<double>::quiet_NaN();
+  double depthM = std::numeric_limits<double>::quiet_NaN();
+  QString horizonName;
+  bool originStale = false;
+  QString staleReason; // "", "marker_moved", "marker_deleted"
+
+  bool isSeismicMarker() const
+  {
+    return kind == OriginKind::SeismicMarker && !sectionId.isEmpty() && !markerId.isEmpty();
+  }
+  bool hasOrigin() const { return kind != OriginKind::Manual; }
+};
 
 struct PALEO_CORE_SDK_EXPORT FrameworkBinding
 {
@@ -50,6 +82,7 @@ struct PALEO_CORE_SDK_EXPORT SourceFeature
   QString linkId;          // 可选关联标识（不强制源汇成对）
   QString note;
   QString colorHex;
+  SourceOriginProvenance origin;
 };
 
 struct PALEO_CORE_SDK_EXPORT SinkFeature
@@ -100,6 +133,21 @@ PALEO_CORE_SDK_EXPORT void refreshFrameworkBinding(
     const SequenceFramework::Framework &fw,
     const QString &currentFrameworkAssetId,
     const QString &currentFrameworkVersionId );
+
+// ---- 源点溯源漂移检测与一键对齐（不反向改写上游地震标注）----
+PALEO_CORE_SDK_EXPORT bool refreshSourceOrigin(
+    SourceFeature *src,
+    const QPointF *latestLocalPoint,
+    const QString &latestSectionTitle,
+    const QString &latestMarkerLabel,
+    bool markerExists,
+    double moveEpsilon = 1e-2 );
+
+PALEO_CORE_SDK_EXPORT bool realignSourceToOrigin(
+    SourceFeature *src,
+    const QPointF &latestLocalPoint,
+    const QString &latestSectionTitle = QString(),
+    const QString &latestMarkerLabel = QString() );
 
 // ---- ID 分配 ----
 PALEO_CORE_SDK_EXPORT QString nextSourceId( const SystemDocument &doc );

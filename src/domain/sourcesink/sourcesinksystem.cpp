@@ -34,6 +34,87 @@ QString formatCoord( double v )
 
 } // namespace
 
+QString originKindToString( OriginKind kind )
+{
+  switch ( kind )
+  {
+    case OriginKind::SeismicMarker: return QStringLiteral( "seismic_marker" );
+    case OriginKind::Well: return QStringLiteral( "well" );
+    case OriginKind::Imported: return QStringLiteral( "imported" );
+    case OriginKind::Manual: break;
+  }
+  return QStringLiteral( "manual" );
+}
+
+OriginKind originKindFromString( const QString &text )
+{
+  const QString k = text.trimmed().toLower();
+  if ( k == QLatin1String( "seismic_marker" ) )
+    return OriginKind::SeismicMarker;
+  if ( k == QLatin1String( "well" ) )
+    return OriginKind::Well;
+  if ( k == QLatin1String( "imported" ) )
+    return OriginKind::Imported;
+  return OriginKind::Manual;
+}
+
+bool refreshSourceOrigin( SourceFeature *src,
+                          const QPointF *latestLocalPoint,
+                          const QString &latestSectionTitle,
+                          const QString &latestMarkerLabel,
+                          bool markerExists,
+                          double moveEpsilon )
+{
+  if ( !src || !src->origin.isSeismicMarker() )
+    return false;
+  const SourceOriginProvenance before = src->origin;
+  if ( !markerExists )
+  {
+    src->origin.originStale = true;
+    src->origin.staleReason = QStringLiteral( "marker_deleted" );
+  }
+  else if ( latestLocalPoint && isValidPoint( *latestLocalPoint ) )
+  {
+    if ( !latestSectionTitle.trimmed().isEmpty() )
+      src->origin.sectionTitle = latestSectionTitle.trimmed();
+    if ( !latestMarkerLabel.trimmed().isEmpty() )
+      src->origin.markerLabel = latestMarkerLabel.trimmed();
+    const double dist = std::hypot( latestLocalPoint->x() - src->point.x(),
+                                    latestLocalPoint->y() - src->point.y() );
+    if ( dist > moveEpsilon )
+    {
+      src->origin.originStale = true;
+      src->origin.staleReason = QStringLiteral( "marker_moved" );
+    }
+    else
+    {
+      src->origin.originStale = false;
+      src->origin.staleReason.clear();
+    }
+  }
+  return before.sectionTitle != src->origin.sectionTitle ||
+         before.markerLabel != src->origin.markerLabel ||
+         before.originStale != src->origin.originStale ||
+         before.staleReason != src->origin.staleReason;
+}
+
+bool realignSourceToOrigin( SourceFeature *src,
+                            const QPointF &latestLocalPoint,
+                            const QString &latestSectionTitle,
+                            const QString &latestMarkerLabel )
+{
+  if ( !src || !isValidPoint( latestLocalPoint ) )
+    return false;
+  src->point = latestLocalPoint;
+  if ( !latestSectionTitle.trimmed().isEmpty() )
+    src->origin.sectionTitle = latestSectionTitle.trimmed();
+  if ( !latestMarkerLabel.trimmed().isEmpty() )
+    src->origin.markerLabel = latestMarkerLabel.trimmed();
+  src->origin.originStale = false;
+  src->origin.staleReason.clear();
+  return true;
+}
+
 double normalizeAzimuthDeg( double deg )
 {
   if ( !std::isfinite( deg ) )
@@ -352,6 +433,21 @@ QJsonObject toJson( const SystemDocument &doc )
     if ( !s.linkId.isEmpty() ) o.insert( QStringLiteral( "linkId" ), s.linkId );
     if ( !s.note.isEmpty() ) o.insert( QStringLiteral( "note" ), s.note );
     if ( !s.colorHex.isEmpty() ) o.insert( QStringLiteral( "colorHex" ), s.colorHex );
+    if ( s.origin.hasOrigin() )
+    {
+      QJsonObject orig;
+      orig.insert( QStringLiteral( "kind" ), originKindToString( s.origin.kind ) );
+      if ( !s.origin.sectionId.isEmpty() ) orig.insert( QStringLiteral( "sectionId" ), s.origin.sectionId );
+      if ( !s.origin.sectionTitle.isEmpty() ) orig.insert( QStringLiteral( "sectionTitle" ), s.origin.sectionTitle );
+      if ( !s.origin.markerId.isEmpty() ) orig.insert( QStringLiteral( "markerId" ), s.origin.markerId );
+      if ( !s.origin.markerLabel.isEmpty() ) orig.insert( QStringLiteral( "markerLabel" ), s.origin.markerLabel );
+      if ( std::isfinite( s.origin.twtMs ) ) orig.insert( QStringLiteral( "twtMs" ), s.origin.twtMs );
+      if ( std::isfinite( s.origin.depthM ) ) orig.insert( QStringLiteral( "depthM" ), s.origin.depthM );
+      if ( !s.origin.horizonName.isEmpty() ) orig.insert( QStringLiteral( "horizonName" ), s.origin.horizonName );
+      orig.insert( QStringLiteral( "originStale" ), s.origin.originStale );
+      if ( !s.origin.staleReason.isEmpty() ) orig.insert( QStringLiteral( "staleReason" ), s.origin.staleReason );
+      o.insert( QStringLiteral( "origin" ), orig );
+    }
     sourcesArr.append( o );
   }
   root.insert( QStringLiteral( "sources" ), sourcesArr );
@@ -417,6 +513,29 @@ paleo::Result<SystemDocument> fromJson( const QJsonObject &obj )
     s.linkId = o.value( QStringLiteral( "linkId" ) ).toString();
     s.note = o.value( QStringLiteral( "note" ) ).toString();
     s.colorHex = o.value( QStringLiteral( "colorHex" ) ).toString();
+    const QJsonValue origVal = o.value( QStringLiteral( "origin" ) );
+    if ( origVal.isObject() )
+    {
+      const QJsonObject orig = origVal.toObject();
+      s.origin.kind = originKindFromString( orig.value( QStringLiteral( "kind" ) ).toString() );
+      s.origin.sectionId = orig.value( QStringLiteral( "sectionId" ) ).toString();
+      s.origin.sectionTitle = orig.value( QStringLiteral( "sectionTitle" ) ).toString();
+      s.origin.markerId = orig.value( QStringLiteral( "markerId" ) ).toString();
+      s.origin.markerLabel = orig.value( QStringLiteral( "markerLabel" ) ).toString();
+      if ( orig.contains( QStringLiteral( "twtMs" ) ) && orig.value( QStringLiteral( "twtMs" ) ).isDouble() )
+      {
+        const double v = orig.value( QStringLiteral( "twtMs" ) ).toDouble();
+        if ( std::isfinite( v ) ) s.origin.twtMs = v;
+      }
+      if ( orig.contains( QStringLiteral( "depthM" ) ) && orig.value( QStringLiteral( "depthM" ) ).isDouble() )
+      {
+        const double v = orig.value( QStringLiteral( "depthM" ) ).toDouble();
+        if ( std::isfinite( v ) ) s.origin.depthM = v;
+      }
+      s.origin.horizonName = orig.value( QStringLiteral( "horizonName" ) ).toString();
+      s.origin.originStale = orig.value( QStringLiteral( "originStale" ) ).toBool( false );
+      s.origin.staleReason = orig.value( QStringLiteral( "staleReason" ) ).toString();
+    }
     const auto vr = validateSource( s );
     if ( !vr )
       return paleo::Result<SystemDocument>::error( vr.code(), vr.message() );

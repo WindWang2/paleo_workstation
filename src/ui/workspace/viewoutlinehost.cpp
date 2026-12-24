@@ -19,7 +19,7 @@ namespace {
 QTreeWidgetItem *addGroup(QTreeWidget *tree, const QString &title, const char *iconName) {
   auto *item = new QTreeWidgetItem(tree, QStringList{title});
   item->setIcon(0, PaleoIcons::qgisTheme(QLatin1String(iconName)));
-  item->setFlags(item->flags() & ~Qt::ItemIsEditable);
+  item->setFlags(item->flags() & ~(Qt::ItemIsEditable | Qt::ItemIsUserCheckable));
   return item;
 }
 

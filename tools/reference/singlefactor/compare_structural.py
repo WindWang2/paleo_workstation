@@ -39,12 +39,17 @@ def _grid_stats(gold, cand):
     rmse = math.sqrt(sum(e * e for e in errors) / len(errors)) if errors else 0.0
     axes = max([abs(a - b) for a, b in zip(gold["grid"]["x"], cand["grid"]["x"])] +
                [abs(a - b) for a, b in zip(gold["grid"]["y"], cand["grid"]["y"])], default=0.0)
+    axes_ok = axes <= 1e-9 * scale
     ok = (mask_diff == 0 and max_abs <= 1e-9 * scale and rmse <= 1e-10 * scale
-          and len(gold["grid"]["x"]) == len(cand["grid"]["x"]) and len(gold["grid"]["y"]) == len(cand["grid"]["y"]))
+          and len(gold["grid"]["x"]) == len(cand["grid"]["x"]) and len(gold["grid"]["y"]) == len(cand["grid"]["y"])
+          and axes_ok)
     vm = sum(1 for ra, rb in zip(gold["grid"]["valid_mask"], cand["grid"].get("valid_mask", gold["grid"]["valid_mask"]))
              for a, b in zip(ra, rb) if a != b)
-    return dict(ok=ok and vm == 0, mask_diff=mask_diff, valid_mask_diff=vm, max_abs=max_abs, rmse=rmse,
-                scale=scale, axes_max_abs=axes)
+    stats = dict(ok=ok and vm == 0, mask_diff=mask_diff, valid_mask_diff=vm, max_abs=max_abs, rmse=rmse,
+                 scale=scale, axes_max_abs=axes, axes_ok=axes_ok)
+    if not ok and not axes_ok and mask_diff == 0 and max_abs <= 1e-9 * scale and rmse <= 1e-10 * scale:
+        stats["reason"] = "grid x/y axes differ"
+    return stats
 
 
 def _seg_dist(p, a, b):
@@ -76,12 +81,19 @@ def _closed(line):
 def _contour_stats(gold_map, cand_map, tol):
     report = {}
     ok = True
+    matched_cand = set()
     for level, gold_lines in gold_map.items():
         cand_lines = cand_map.get(level)
+        cand_key = level
         if cand_lines is None:
             # tolerate float formatting differences in keys
             match = [k for k in cand_map if abs(float(k) - float(level)) <= 1e-12]
-            cand_lines = cand_map[match[0]] if match else []
+            if match:
+                cand_key = match[0]
+                cand_lines = cand_map[cand_key]
+            else:
+                cand_lines = []
+        matched_cand.add(cand_key)
         entry = dict(gold=len(gold_lines), cand=len(cand_lines))
         if len(gold_lines) != len(cand_lines):
             entry["ok"] = False
@@ -103,7 +115,7 @@ def _contour_stats(gold_map, cand_map, tol):
         entry.update(hausdorff_max=worst, closed_mismatch=closed_mismatch, ok=worst <= tol and closed_mismatch == 0)
         ok &= entry["ok"]
         report[level] = entry
-    extra = sorted(set(cand_map) - set(gold_map))
+    extra = sorted(set(cand_map) - set(gold_map) - matched_cand)
     if extra:
         ok = False
         report["extra_levels"] = extra

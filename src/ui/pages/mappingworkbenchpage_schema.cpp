@@ -207,6 +207,22 @@ void MappingWorkbenchPage::wireFaciesUpdates() {
   });
 }
 
+// 从分析键（agg-<intervalId>[-s2-<hash8>]）与当前单元恢复草稿所属
+// UnitSelection：方案/修订沿用当前单元（同一工程方案）；二级层段哈希不可逆。
+static paleo::strat::UnitSelection unitForDraftHorizon(
+    const paleo::strat::UnitSelection &current, const QString &horizon) {
+  if (current.isValid() && horizon == paleo::strat::analysisLayerKey(current))
+    return current;
+  if (!current.isValid() || !horizon.startsWith(QLatin1String("agg-")))
+    return {};
+  const QString rest = horizon.mid(4);
+  if (rest.isEmpty() || rest.contains(QLatin1String("-s2-")))
+    return {};
+  paleo::strat::UnitSelection unit = current;
+  unit.intervalId = rest;
+  return unit;
+}
+
 bool MappingWorkbenchPage::resolveFaciesDrafts() {
   if (!m_facies)
     return true;
@@ -224,14 +240,25 @@ bool MappingWorkbenchPage::resolveFaciesDrafts() {
     return true;
   const QString restore = m_horizon;
   const auto horizons = m_faciesDrafts.keys();
+  const auto activeUnit = m_workbench->analysisUnit();
+  bool saved = true;
   for (const auto &horizon : horizons) {
     if (m_horizon != horizon)
       setHorizon(horizon);
+    // 草稿可能属于非当前层段：保存前临时切换工作台分析单元（验证按单元键）。
+    const auto unit = unitForDraftHorizon(activeUnit, horizon);
+    const bool switched = unit.isValid() && !(unit == activeUnit);
+    if (switched)
+      m_workbench->setAnalysisUnit(unit);
     issue(QStringLiteral("schema"));
-    if (m_faciesDirty || m_faciesDrafts.contains(horizon))
-      return false;
+    if (switched)
+      m_workbench->setAnalysisUnit(activeUnit);
+    if (m_faciesDirty || m_faciesDrafts.contains(horizon)) {
+      saved = false;
+      break;
+    }
   }
   if (m_horizon != restore)
-    setHorizon(restore);
-  return !m_faciesDirty && m_faciesDrafts.isEmpty();
+    setHorizon(restore); // 失败也恢复层位，避免页面与顶部层段不一致
+  return saved && !m_faciesDirty && m_faciesDrafts.isEmpty();
 }

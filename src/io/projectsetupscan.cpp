@@ -26,14 +26,21 @@ QStringList collect(const QString &path, ProjectSetupPreview &out, const std::fu
   const QFileInfo info(path);
   if (info.isFile()) return {info.absoluteFilePath()};
   QStringList result, queue{path};
+  QSet<QString> visited;
   while (!queue.isEmpty()) {
     if (cancelled && cancelled()) return {};
     const QDir directory(queue.takeFirst());
+    // IO-04-F02：junction 与 symlink 同为重解析点；canonical 访问集防环。
+    const QString canon = QFileInfo(directory.absolutePath()).canonicalFilePath();
+    if (!canon.isEmpty()) {
+      if (visited.contains(canon)) continue;
+      visited.insert(canon);
+    }
     if (!QFileInfo(directory.absolutePath()).isReadable()) {
       out.sourceProblems.insert(directory.absolutePath(), QObject::tr("目录不可读，未扫描其中的资料")); continue;
     }
     for (const auto &f : directory.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-      if (f.isSymLink() || excluded(f.fileName())) {
+      if (f.isSymLink() || f.isJunction() || excluded(f.fileName())) {
         out.notes << QObject::tr("已排除旧工程、缓存或链接：%1").arg(f.absoluteFilePath()); continue;
       }
       if (f.isDir()) queue << f.absoluteFilePath();
@@ -83,7 +90,7 @@ ProjectSetupSources discoverProjectSources(const QString &root)
       QStringLiteral("测井数据"), QStringLiteral("测井资料"), "well_logs"};
   QStringList matchedWells;
   for (const auto &folder : d.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
-    if (wellFolders.contains(folder.fileName(), Qt::CaseInsensitive) && !folder.isSymLink()) matchedWells << folder.absoluteFilePath();
+    if (wellFolders.contains(folder.fileName(), Qt::CaseInsensitive) && !folder.isSymLink() && !folder.isJunction()) matchedWells << folder.absoluteFilePath();
   // The scanner classifies and deduplicates recursively, so a mixed root retains
   // both the old per-well tree and the additional flat log directory.
   if (matchedWells.size() > 1 || !d.entryList({"*.las", "*.dlis", "*.lis", "*.xml"}, QDir::Files).isEmpty()) s.wells = d.absolutePath();

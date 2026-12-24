@@ -219,19 +219,18 @@ QVariantList filterWellsInsidePolygonWkb(const QByteArray &polygonWkb,
   QVariantList out;
   QgsGeometry geom;
   geom.fromWkb(polygonWkb);
-  if (geom.isEmpty()) return out;
+  if (geom.isEmpty() || limit <= 0) return out;
   const QgsRectangle bbox = geom.boundingBox();
-  int matches = 0;
   for (const auto &w : wells) {
     if (!bbox.contains(w.x, w.y) || !geom.contains(w.x, w.y)) continue;
+    if (out.size() >= limit) {
+      if (truncatedOut) *truncatedOut = true;
+      break;
+    }
     out << QVariantMap{{QStringLiteral("entity_id"), w.entityId},
                        {QStringLiteral("well_name"), w.wellName},
                        {QStringLiteral("x"), w.x},
                        {QStringLiteral("y"), w.y}};
-    if (++matches >= limit) {
-      if (truncatedOut) *truncatedOut = true;
-      break;
-    }
   }
   return out;
 }
@@ -355,13 +354,15 @@ paleo::VoidResult applyEvidenceRevisions(
   if (!v) {
     return paleo::VoidResult::error(QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   }
-  if (!v->isEditable() && !v->startEditing()) {
+  const bool ownEditing = !v->isEditable();
+  if (ownEditing && !v->startEditing()) {
     return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), QObject::tr("无法开始编辑"), ctx);
   }
   v->beginEditCommand(commandLabel);
   for (const auto &row : revisions) {
     if (!storeEvidence(v, row.first, row.second.first, row.second.second)) {
       v->destroyEditCommand();
+      if (ownEditing) v->rollBack();
       return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), QObject::tr("证据修订失败，本次修改已撤销"), ctx);
     }
   }

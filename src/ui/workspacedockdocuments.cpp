@@ -577,9 +577,27 @@ bool WorkspaceDockDocuments::adoptDocument(const QString &name, QWidget *content
 {
   if (name.isEmpty() || !content)
     return false;
+  // 撕下再停回的文档沿用撕下前的所有权标志（停回调用方固定传 owned=true）。
+  const QVariant rememberedOwned = content->property("paleo.documentOwned");
+  if (rememberedOwned.isValid()) {
+    owned = rememberedOwned.toBool();
+    content->setProperty("paleo.documentOwned", QVariant());
+  }
   int index = indexOf(name);
-  if (index >= 0)
-    return selectAndActivate(index);
+  if (index >= 0) {
+    if (m_documents.value(name).content == content)
+      return selectAndActivate(index);
+    // 同名文档已由另一实例占用：旧实例按所有权释放，新内容接管（不留孤儿）。
+    {
+      const QSignalBlocker block(m_tabs);
+      release(index, false);
+      if (index < m_tabs->count() && key(index) == name)
+        m_tabs->removeTab(index);
+    }
+    if (m_documents.contains(name))
+      return false;
+    index = indexOf(name);
+  }
   if (m_documents.contains(name))
     return false;
   nextGeneration(content);
@@ -752,6 +770,7 @@ bool WorkspaceDockDocuments::detachDocument(const QString &name, QWidget **outCo
   const QString title = doc.baseTitle.isEmpty() ? m_tabs->tabText(index) : doc.baseTitle;
   const bool wasActive = m_tabs->currentIndex() == index;
   QWidget *detached = doc.content.data();
+  detached->setProperty("paleo.documentOwned", doc.owned);
   {
     const QSignalBlocker block(m_tabs);
     m_documents.remove(name);

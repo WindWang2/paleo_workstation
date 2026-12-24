@@ -320,6 +320,7 @@ void VdbDownloadPage::updateRowStatus(int row) {
   auto *statusItem = m_resources->item(row, kColStatus);
   if (!m_stages.contains(id)) {
     statusItem->setText(tr("未下载"));
+    statusItem->setToolTip(QString()); // 清掉上一轮失败原因残留
     PaleoTheme::setItemTextColor(statusItem, PaleoTheme::ItemTextColor::Muted);
   } else {
     statusItem->setText(statusLabel(stage));
@@ -499,6 +500,8 @@ void VdbDownloadPage::updatePager() {
 void VdbDownloadPage::setPage(int page) {
   if (page < 1) return;
   if (m_pageCount > 0 && page > m_pageCount) return;
+  // 平台未给总数时只允许第 1 页或已知满页的下一页，避免跳到无界页号。
+  if (m_pageCount == 0 && page > 1 && !(m_fullPage && page == m_page + 1)) return;
   m_page = page;
   updatePager();
   emitResourceQueries();

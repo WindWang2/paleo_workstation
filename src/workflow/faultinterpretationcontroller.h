@@ -146,6 +146,8 @@ signals:
 private:
     // 命令内部无 undo 原语：改模型 → 落盘 → 发信号。返回落盘是否成功。
     bool commitModel();
+    // 落盘失败回滚模型/活动态的事务式提交（编辑原语统一走此入口）。
+    bool commitMutation(const std::function<void()> &mutate);
     void refreshMapLayer();
     void ensureFaultRoleLink();
     void onContextSelection(const QStringList &ids, const QString &origin);

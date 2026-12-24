@@ -13,8 +13,9 @@
 #include <memory>
 
 // #978：编辑依据（draft/session evidence）与证据解析缓存（空间适配器缓存、归因图层 LRU）状态组件。
-// generation（工程/缓存上下文代次）在 resetForProject() 清空缓存与依据时递增；
-// basisRevision（依据修订号）只在依据内容实际改变时递增，LRU 命中/写入不推进 basisRevision。
+// 代次语义（现状口径）：generation/basisRevision 仅由本组件的 resetForProject()/clearBasis()
+// 推进；宿主 MappingWorkbench 目前直接经 draft()/edit()/manual() 可变引用改容器并自行清空，
+// 因此生产路径上这两个代次不保证反映编辑/切工程（消费方不得据此做缓存失效）。
 class PALEO_DOMAIN_MAPPING_WF_EXPORT MappingEvidenceState
 {
   public:

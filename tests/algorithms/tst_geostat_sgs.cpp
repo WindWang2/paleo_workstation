@@ -755,7 +755,54 @@ void GeostatSgsTests::refitOnNormalScoresOptional()
   params.refitVariogramOnNormalScores = false;
   const SgsResult c = sgs( samples, grid, model, params );
   QCOMPARE( c.status, Status::Ok );
+  int finiteC = 0;
+  for ( const double v : c.realizations.front() )
+    finiteC += std::isfinite( v ) ? 1 : 0;
+  QVERIFY( finiteC > 0 );
+  // 开关必须生效：refit=true 与 refit=false 的实现场存在可观测差异。
+  bool differs = false;
+  for ( std::size_t i = 0; i < a.realizations.front().size(); ++i )
+  {
+    const double va = a.realizations.front()[i];
+    const double vc = c.realizations.front()[i];
+    if ( std::isfinite( va ) != std::isfinite( vc ) ||
+         ( std::isfinite( va ) &&
+           std::fabs( va - vc ) > 1e-9 * std::max( 1.0, std::fabs( va ) ) ) )
+    {
+      differs = true;
+      break;
+    }
+  }
+  QVERIFY2( differs, "refitVariogramOnNormalScores 开关必须产生可观测差异" );
 
+  // 条件格契约：格心与样本重合时（refit 路径同样成立）实现值 = 样本值。
+  std::vector<Sample> aligned;
+  for ( int row = 0; row < 6; ++row )
+    for ( int column = 0; column < 6; ++column )
+      aligned.push_back( Sample{ 20.0 * column, 20.0 * row,
+                                 std::exp( 0.5 * std::sin( 0.7 * column + 0.3 * row ) ) } );
+  SgsParams alignedParams;
+  alignedParams.seed = 5;
+  alignedParams.maxPoints = 12;
+  alignedParams.refitVariogramOnNormalScores = true;
+  const GridSpec alignedGrid = makeGrid( 24, 24, -10, 130, 20 );
+  const SgsResult conditioned = sgs( aligned, alignedGrid, model, alignedParams );
+  QCOMPARE( conditioned.status, Status::Ok );
+  for ( const Sample &sample : aligned )
+  {
+    const int column = static_cast<int>( std::lround( ( sample.x - ( -10 + 10 ) ) / 20 ) );
+    const int row = static_cast<int>( std::lround( ( sample.y - ( 130 - 10 ) ) / -20 ) );
+    QVERIFY2( column >= 0 && column < 24 && row >= 0 && row < 24, "sample must fall on a cell" );
+    const double value = conditioned.realizations[0][static_cast<std::size_t>( row ) * 24 + column];
+    QVERIFY2( std::fabs( value - sample.value ) <= 1e-9 * std::max( 1.0, std::fabs( sample.value ) ),
+              QStringLiteral( "refit cell(%1,%2)=%3 z=%4" )
+                  .arg( column )
+                  .arg( row )
+                  .arg( value )
+                  .arg( sample.value )
+                  .toUtf8()
+                  .constData() );
+  }
 }
 
 

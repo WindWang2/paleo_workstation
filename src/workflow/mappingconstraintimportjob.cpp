@@ -246,6 +246,13 @@ bool MappingConstraintImportJob::commitImport(ImportJob &job, QString *error,
     }
     return false;
   }
+  if (!publishError.isEmpty()) {
+    // 已保存但呈现未完成（如约束已入库、图层声明失败）：warning 不是静默
+    // 成功——回写调用方 error 并经既有警告通道上报，不丢弃。
+    fail(error, publishError);
+    if (reportFailure)
+      emit importFailed(publishError);
+  }
   // 成功 publish 后 staging 所有权已移交宿主（生产 record() 会按 fingerprint
   // rename 或复制后丢弃输入）；组件只负责失败/取消/过期路径的清理。
   cleanup.dismiss();
@@ -297,6 +304,8 @@ bool MappingConstraintImportJob::importPreparedConstraints(
     fail(error, commitError);
     return false;
   }
+  if (!commitError.isEmpty())
+    fail(error, commitError); // 已保存、呈现未完成的警告如实回写
   cleanupOnFailure.dismiss();
   return true;
 }

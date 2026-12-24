@@ -42,9 +42,7 @@ void clampKrigingParams( geostat::KrigingParams *params )
     params->searchRadius = 0;
 }
 
-// P2 诚实回执：克里金邻域 K 在引擎内钳到 [1,64]（clampKrigingParams 同一规则），
-// 数值行为不变——只在请求值 != 钳后值时把「请求->生效」如实写进 issues。
-// QC parameters 侧另记 kriging_max_points_effective（localdirectionalgorithm.cpp）。
+// P2 诚实回执：克里金邻域 K 在引擎内钳到 [1,64]（clampKrigingParams 同一规则），数值行为不变——只在请求值 != 钳后值时把「请求->生效」如实写进 issues。QC parameters 侧另记 kriging_max_points_effective（localdirectionalgorithm.cpp）。
 void appendKrigingNeighbourhoodClampReceipt( const ResolvedParameters &params,
                                              std::vector<std::string> &issues )
 {
@@ -105,18 +103,15 @@ struct Engine
   std::vector<SoftTerm> soft;
   ClusterModel clusters;
   ResolvedParameters params;
-  // 方向41：methodActual=="kriging" 时 krigingValid 为真——evaluateBatch 用
-  // krigingSamples/krigingIndex 自组 OK 方程组（含 MLA/软边界改造），不经过
-  // geostat::KrigingSolver（其内部 dedupe+建索引对每分量引擎是纯重复计算，
-  // 方向04 D12 移除了该从未被消费的构造）。
+  // 方向41：methodActual=="kriging" 时 krigingValid 为真——evaluateBatch 用 krigingSamples/krigingIndex 自组 OK 方程组（含 MLA/软边界改造），不经过
+  // geostat::KrigingSolver（其内部 dedupe+建索引对每分量引擎是纯重复计算，方向04 D12 移除了该从未被消费的构造）。
 
   std::vector<geostat::Sample> krigingSamples;
   geostat::detail::NeighborIndex krigingIndex;
   geostat::VariogramModel variogramModel;
   geostat::KrigingParams krigingParams;
   bool krigingValid = false;
-  // PW-079：全样本模式（maxPoints<=0 且无半径）下、无方向线改造度量的格子
-  // 方程组矩阵与待估点无关——构造时一次分解，逐格只回代。
+  // PW-079：全样本模式（maxPoints<=0 且无半径）下、无方向线改造度量的格子方程组矩阵与待估点无关——构造时一次分解，逐格只回代。
   bool krigingGlobal = false;
   bool krigingGlobalOk = false;
   geostat::LuWorkspace krigingGlobalLu;
@@ -126,8 +121,7 @@ struct Engine
   std::optional<FaultPathMetric> krigingPathMetric;
 };
 
-  // 变差函数参数 → geostat 模型（各向异性 ratio<1 = 主轴给反，PW-037；
-  // 不设方位/ratio 即各向同性）。
+  // 变差函数参数 → geostat 模型（各向异性 ratio<1 = 主轴给反，PW-037；不设方位/ratio 即各向同性）。
   geostat::VariogramModel variogramModelOf( const ResolvedParameters &params )
   {
     geostat::VariogramModel model;
@@ -140,8 +134,7 @@ struct Engine
     model.nugget = params.nugget;
     model.sill = params.sill;
     model.range = params.range;
-    // ratio<1 透传（VariogramModel 内部按 1/ratio + 方位 +90° 处理）：旧式一律
-    // 钳到 1，把 krigingsurface R3-8 拟合出的各向异性静默丢成各向同性。
+    // ratio<1 透传（VariogramModel 内部按 1/ratio + 方位 +90° 处理）：旧式一律钳到 1，把 krigingsurface R3-8 拟合出的各向异性静默丢成各向同性。
     const double ratio = params.variogramAnisotropyRatio;
     model.anisotropyRatio = ( ratio > 0.0 && std::isfinite( ratio ) ) ? ratio : 1.0;
     model.azimuthDeg = params.variogramAzimuthDeg >= 0.0 ? params.variogramAzimuthDeg : 0.0;
@@ -258,14 +251,25 @@ bool attachPathMetrics( Engine *engine, const std::vector<FaultLine> &lines, std
   return true;
 }
 
-double combineDistance2( double metricD2, double pathDistance )
+double combineDistance2( double metricD2, double euclid2, double pathDistance )
 {
   if ( !std::isfinite( pathDistance ) )
     return std::numeric_limits<double>::infinity();
   const double path2 = pathDistance * pathDistance;
-  if ( path2 > metricD2 * ( 1.0 + 1e-12 ) )
-    return path2;
+  if ( euclid2 > 0.0 && path2 > euclid2 * ( 1.0 + 1e-12 ) )
+    return metricD2 * ( path2 / euclid2 );
   return metricD2;
+}
+
+template <typename Result>
+bool rejectKrigingOverBudget( const Engine &engine, Result *result )
+{
+  if ( !engine.krigingValid || engine.krigingGlobal || engine.krigingParams.maxPoints > 0 ||
+       engine.krigingParams.searchRadius > 0 )
+    return false;
+  result->status = Status::BudgetExceeded;
+  result->message = "全样本克里金井数超分解预算（请设置 KRIGING_MAX_POINTS 或搜索半径）";
+  return true;
 }
 
 Engine makeEngine( const std::vector<Sample> &wells, const ResolvedParameters &params )
@@ -335,8 +339,7 @@ Engine makeEngine( const std::vector<Sample> &wells, const ResolvedParameters &p
     {
       engine.krigingIndex = geostat::detail::NeighborIndex::build( engine.krigingSamples );
       engine.krigingValid = true;
-      // #802：上限按矩阵内存预算推导（geostat/kriging.h：kMaxGlobalFactorSamples），
-      // 与 geostat 侧同一数量级口径（旧魔数 4000 → 峰值 ≈256 MiB）。
+      // #802：上限按矩阵内存预算推导（geostat/kriging.h：kMaxGlobalFactorSamples），与 geostat 侧同一数量级口径（旧魔数 4000 → 峰值 ≈256 MiB）。
       if ( engine.krigingParams.maxPoints <= 0 && !( engine.krigingParams.searchRadius > 0 ) &&
            engine.krigingSamples.size() <=
                static_cast<std::size_t>( geostat::kMaxGlobalFactorSamples ) )
@@ -358,10 +361,7 @@ Engine makeEngine( const std::vector<Sample> &wells, const ResolvedParameters &p
           a[static_cast<std::size_t>( i ) * n1 + n] = 1.0;
           a[static_cast<std::size_t>( n ) * n1 + i] = 1.0;
         }
-        // #720：分解前按物理块尺度归一化（Lagrange 边不动）——Γ 块随基台值缩放
-        // 而 Lagrange 边固定为 1，LU 末主元 ~n/sill 会掉到列主元下限被误判奇异
-        // （整幅 NumericalFailure）。尺度记进 engine，回代时右端按同尺度缩放、
-        // 方差乘回（λ 与 estimate 不变）。
+        // #720：分解前按物理块尺度归一化（Lagrange 边不动）——Γ 块随基台值缩放而 Lagrange 边固定为 1，LU 末主元 ~n/sill 会掉到列主元下限被误判奇异（整幅 NumericalFailure）。尺度记进 engine，回代时右端按同尺度缩放、方差乘回（λ 与 estimate 不变）。
         engine.krigingGlobalScale =
             geostat::scaleKrigingSystemRows( a, n1, n );
         engine.krigingGlobalOk = geostat::luFactor( a, n1, engine.krigingGlobalLu );
@@ -380,7 +380,7 @@ Engine makeEngine( const std::vector<Sample> &wells, const ResolvedParameters &p
 
 void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, std::vector<double> &values,
                     std::vector<double> &influence, int *krigingCells = nullptr,
-                    int *idwFallbackCells = nullptr )
+                    int *idwFallbackCells = nullptr, const Control *control = nullptr )
 {
   const int nQuery = static_cast<int>( queries.size() );
   const int nWell = static_cast<int>( engine.wells.size() );
@@ -415,6 +415,8 @@ void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, st
   std::vector<double> weights( static_cast<std::size_t>( nWell ) );
   for ( int q = 0; q < nQuery; ++q )
   {
+    if ( control && control->cancelled && control->cancelled() )
+      break;
     const Point2 query = queries[static_cast<std::size_t>( q )];
     for ( std::size_t d = 0; d < engine.directions.size(); ++d )
     {
@@ -449,8 +451,8 @@ void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, st
       // 数（超预算取最近 K 点；全样本语义在大井数下本就不可行）。显式
       // maxPoints 同闸：UI 旋钮限 4–64，但脚本/批处理参数无上界校验。
       const std::size_t kMatrixBudgetElems = ( 512u << 20 ) / sizeof( double );
-      const int kMaxByMatrixBudget = static_cast<int>(
-          std::min( std::sqrt( static_cast<double>( kMatrixBudgetElems ) ), 2.0e9 ) );
+      const int kMaxByMatrixBudget = static_cast<int>( std::min(
+          std::sqrt( static_cast<double>( kMatrixBudgetElems ) ), static_cast<double>( geostat::kMaxGlobalFactorSamples ) ) );
       const int k = std::min( engine.krigingParams.maxPoints > 0
                                   ? engine.krigingParams.maxPoints
                                   : static_cast<int>( engine.krigingIndex.size() ),
@@ -498,8 +500,8 @@ void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, st
           for ( std::size_t i = 0; i < engine.krigingSamples.size(); ++i )
           {
             const geostat::Sample &sample = engine.krigingSamples[i];
-            double d2 = metricDistance2ForSearch( sample.x - query.x, sample.y - query.y );
-            d2 = combineDistance2( d2, pathD[i] );
+            const double dx = sample.x - query.x, dy = sample.y - query.y;
+            const double d2 = combineDistance2( metricDistance2ForSearch( dx, dy ), dx * dx + dy * dy, pathD[i] );
             if ( !std::isfinite( d2 ) )
               continue;
             if ( cutoff > 0 && d2 > cutoff * cutoff )
@@ -695,6 +697,9 @@ void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, st
         }
       }
     }
+    const std::vector<double> pathD = engine.pathMetric
+                                          ? engine.pathMetric->distances( { &query, 1 } )
+                                          : std::vector<double>();
     double nearest = std::numeric_limits<double>::infinity();
     for ( int w = 0; w < nWell; ++w )
     {
@@ -720,18 +725,13 @@ void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, st
           influence[static_cast<std::size_t>( q )] =
               std::max( influence[static_cast<std::size_t>( q )], dirGate[d][static_cast<std::size_t>( q )] );
       }
-      distance2[static_cast<std::size_t>( w )] = std::max( euclidean2 - adjustment / std::max( total, 1.0 ), 0.0 );
-      nearest = std::min( nearest, distance2[static_cast<std::size_t>( w )] );
-    }
-    if ( engine.pathMetric )
-    {
-      const std::vector<double> pathD = engine.pathMetric->distances( { &query, 1 } );
-      for ( int w = 0; w < nWell; ++w )
-        distance2[static_cast<std::size_t>( w )] =
-            combineDistance2( distance2[static_cast<std::size_t>( w )], pathD[static_cast<std::size_t>( w )] );
-      nearest = std::numeric_limits<double>::infinity();
-      for ( int w = 0; w < nWell; ++w )
-        nearest = std::min( nearest, distance2[static_cast<std::size_t>( w )] );
+      double d2 = std::max( euclidean2 - adjustment / std::max( total, 1.0 ), 0.0 );
+      // 仅真正绕障时按 (path/euclid)^2 等比放大各向异性度量，可见井对保留方向线压缩。
+      if ( !pathD.empty() )
+        d2 = combineDistance2( d2, euclidean2,
+                               pathD[static_cast<std::size_t>( w )] );
+      distance2[static_cast<std::size_t>( w )] = d2;
+      nearest = std::min( nearest, d2 );
     }
     if ( !std::isfinite( nearest ) )
       nearest = 1;
@@ -950,6 +950,8 @@ QueryResult evaluateAt( const PreparedInput &input, std::span<const Point2> quer
     }
   }
   Engine engine = makeEngine( input.samples, effectiveParams );
+  if ( rejectKrigingOverBudget( engine, &result ) )
+    return result;
   std::string pathError;
   if ( !attachPathMetrics( &engine, hardBarrierLines( input.constraints ), &pathError ) )
   {
@@ -972,15 +974,13 @@ QueryResult evaluateAt( const PreparedInput &input, std::span<const Point2> quer
       return result;
     }
     const std::size_t count = std::min( static_cast<std::size_t>( kBatch ), queryPoints.size() - start );
-    std::vector<Point2> batch( queryPoints.begin() + static_cast<std::ptrdiff_t>( start ),
-                               queryPoints.begin() + static_cast<std::ptrdiff_t>( start + count ) );
+    std::vector<Point2> batch( queryPoints.begin() + static_cast<std::ptrdiff_t>( start ), queryPoints.begin() + static_cast<std::ptrdiff_t>( start + count ) );
     std::vector<double> values;
     std::vector<double> influence;
-    // 点查询面也给克里金回落计数：QueryResult 没有专门字段，落进 issues 如实说明
-    //（否则带 kriging 标签的调用方拿到「部分克里金 + 部分 IDW」的混合值而无标记）。
+    // 点查询面也给克里金回落计数：QueryResult 没有专门字段，落进 issues 如实说明（否则带 kriging 标签的调用方拿到「部分克里金 + 部分 IDW」的混合值而无标记）。
     int krigingCells = 0;
     int idwFallbackCells = 0;
-    evaluateBatch( engine, batch, values, influence, &krigingCells, &idwFallbackCells );
+    evaluateBatch( engine, batch, values, influence, &krigingCells, &idwFallbackCells, &control );
     result.krigingCells += krigingCells;
     result.idwFallbackCells += idwFallbackCells;
     for ( std::size_t i = 0; i < count; ++i )
@@ -1058,8 +1058,7 @@ SurfaceResult evaluateLocalIdw( const PreparedInput &input, const GridSpec &grid
   BarrierGrid barriers;
   if ( useBarriers )
   {
-    // 屏障模型分派：grid_connectivity_v1（默认，有限端可绕行）或
-    // interpretation_partition_v1（自由端延界 + node-safe 洪泛，两侧不共享井）。
+    // 屏障模型分派：grid_connectivity_v1（默认，有限端可绕行）或 interpretation_partition_v1（自由端延界 + node-safe 洪泛，两侧不共享井）。
     barriers = parameters.hardBarrierModel == "interpretation_partition_v1"
                    ? labelInterpretationPartition( grid, input.constraints, input.samples,
                                                    parameters.tolerance, &control )
@@ -1067,8 +1066,7 @@ SurfaceResult evaluateLocalIdw( const PreparedInput &input, const GridSpec &grid
                                         parameters.tolerance, &control );
     if ( !barriers.error.empty() )
     {
-      // #417：栅格化/预算失败——如实报输入错误，不再把空 component
-      // 当成功结果逐格下标（越界）。
+      // #417：栅格化/预算失败——如实报输入错误，不再把空 component 当成功结果逐格下标（越界）。
       result.status = Status::InvalidInput;
       result.message = barriers.error;
       result.values.clear();
@@ -1125,6 +1123,8 @@ SurfaceResult evaluateLocalIdw( const PreparedInput &input, const GridSpec &grid
     for ( int index : wellsOf[static_cast<std::size_t>( comp )] )
       subset.push_back( input.samples[static_cast<std::size_t>( index )] );
     engines.push_back( makeEngine( subset, parameters ) );
+    if ( rejectKrigingOverBudget( engines.back(), &result ) )
+      return result;
   }
   const std::vector<FaultLine> barrierLines = hardBarrierLines( input.constraints );
   if ( !barrierLines.empty() )
@@ -1224,7 +1224,7 @@ SurfaceResult evaluateLocalIdw( const PreparedInput &input, const GridSpec &grid
       }
       std::vector<double> values;
       std::vector<double> influence;
-      evaluateBatch( engine, batch, values, influence, &result.krigingCells, &result.idwFallbackCells );
+      evaluateBatch( engine, batch, values, influence, &result.krigingCells, &result.idwFallbackCells, &control );
       for ( std::size_t i = 0; i < count; ++i )
       {
         const std::size_t index = static_cast<std::size_t>( indices[start + i] );

@@ -104,7 +104,7 @@ QString StratigraphyWorkflow::documentLoadError() const {return d->documentError
 QList<StratigraphyWell> StratigraphyWorkflow::wells() const {return d->wells;}
 bool StratigraphyWorkflow::canEdit() const {return !d->path.isEmpty()&&!d->readOnly&&!d->task&&!isWebRunning();}
 void StratigraphyWorkflow::refreshWells() {
- if(d->task||d->path.isEmpty())return;
+ if(isRunning()||d->path.isEmpty())return;
  if(cachedCurveWells(d->project,d->wells)){emit changed();return;}
  DataService service;std::string error;std::vector<WellSummary> wells;
  if(!service.openProjectReadOnly(d->path.toStdString(),error)||!service.listWells(wells,error)){emit statusChanged(text(error));return;}
@@ -146,7 +146,7 @@ void StratigraphyWorkflow::loadWells(const QList<qlonglong>& wells){runCalculati
 void StratigraphyWorkflow::derive(const QString& segment){runCalculation({},3,segment);}
 void StratigraphyWorkflow::propagate(const QList<StratigraphyAssignment>& assignments,const QString& segment){runCalculation({},4,segment,assignments);}
 void StratigraphyWorkflow::runCalculation(const QList<qlonglong> &wells,int mode,const QString& segment,const QList<StratigraphyAssignment>& assignments) {
- if(d->task||!d->tasks||d->path.isEmpty()||d->readOnly||(wells.isEmpty()&&mode<3)) {emit statusChanged(tr("请打开可写工程并选择井，等待当前任务完成"));return;}
+ if(isRunning()||!d->tasks||d->path.isEmpty()||d->readOnly||(wells.isEmpty()&&mode<3)) {emit statusChanged(tr("请打开可写工程并选择井，等待当前任务完成"));return;}
  const auto path=d->path.toStdString();const auto generation=d->generation;
  auto result=std::make_shared<InterpretationDocument>(d->document);const auto preferred=d->preferred;
  auto *task=d->tasks->start(tr("地层对比"),[path,wells,mode,segment,assignments,result,preferred](PaleoTask *task)->QString {
@@ -259,7 +259,7 @@ void StratigraphyWorkflow::runCalculation(const QList<qlonglong> &wells,int mode
  });
 }
 void StratigraphyWorkflow::save() {
- if(d->readOnly||d->task||d->document.wells.empty())return;
+ if(d->readOnly||isRunning()||d->document.wells.empty())return;
  DataService service;std::string error;InterpretationCommitResult result;
  for(const auto& well:d->document.wells){const auto issues=validateInterpretation(well);if(!issues.empty()){emit statusChanged(QString::fromStdString(issues.front()));return;}}
  InterpretationCommitOptions options;options.expectedHeadRevision=d->document.revision;
@@ -269,14 +269,18 @@ void StratigraphyWorkflow::save() {
  emit statusChanged(tr("分层版本已保存到工区数据服务"));emit saved();
 }
 void StratigraphyWorkflow::activateClassification(qlonglong wellId) {
- if(d->readOnly||d->task||d->dirty||d->document.revision.empty()) {emit statusChanged(tr("请先保存分层版本"));return;}
+ if(d->readOnly||isRunning()||d->dirty||d->document.revision.empty()) {emit statusChanged(tr("请先保存分层版本"));return;}
  const auto it=std::find_if(d->document.wells.begin(),d->document.wells.end(),[&](const auto &well){return well.wellId==wellId;});
  if(it==d->document.wells.end())return;
  auto boundaries=it->boundaries;
  boundaries.erase(std::remove_if(boundaries.begin(),boundaries.end(),[](const auto &b){return !std::isfinite(b.md);}),boundaries.end());
  std::sort(boundaries.begin(),boundaries.end(),[](const auto &a,const auto &b){return a.md<b.md;});
- QStringList names;for(const auto &b:boundaries)
-  if(std::isfinite(b.md)&&!b.role.starts_with("candidate:")&&b.status!="stale"&&!names.contains(text(b.name)))names.append(text(b.name));
+ QStringList names;for(const auto &b:boundaries) {
+  const QString name=text(b.name).trimmed();
+  if(!std::isfinite(b.md)||b.role.starts_with("candidate:")||b.status=="stale"||name.isEmpty()||
+     (b.role=="cycle"&&b.status!="confirmed")||b.role=="observed_limit")continue;
+  if(!names.contains(name))names.append(name);
+ }
  if(names.size()<2){emit statusChanged(tr("至少需要两个有效地层界面"));return;}
  const QString path=AreaRules::configFilePath(d->project);QJsonObject configuration;QFile input(path);
  if(input.exists()) {
@@ -287,6 +291,10 @@ void StratigraphyWorkflow::activateClassification(qlonglong wellId) {
  }
  configuration["sequence_boundaries"]=QJsonArray::fromStringList(names);
  if(!names.contains(configuration.value("target_horizon").toString()))configuration["target_horizon"]=names.first();
+ const QString target=configuration.value("target_horizon").toString();
+ if(names.isEmpty()||target.trimmed().isEmpty()||!names.contains(target)){
+  emit statusChanged(tr("工程参数校验失败：地层界面名称或目标层位无效，未写入"));return;
+ }
  const QByteArray payload=QJsonDocument(configuration).toJson();
  QSaveFile output(path);
  output.setDirectWriteFallback(false);

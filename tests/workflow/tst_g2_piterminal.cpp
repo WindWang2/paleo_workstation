@@ -37,20 +37,20 @@ public:
   std::atomic<int> modelCallsReceived{0};    // model_call 帧数
   std::atomic<int> modelDeltasReceived{0};   // model_delta 帧数（含分片）
   std::atomic<int> idleFramesSent{0};
+  QVector<QString> roundOrder; // 帧序断言：deltas < calls < end（终态后主线程读取）
   std::atomic<bool> proceedAfterHold{false}; // Backpressure：恢复消费
   // 工具轮第一项结果后、第二项 tool_request 前的宿主侧门（磁盘断言用）。
   std::function<bool()> beforeSecondToolRequest;
 
   QString run(PaleoTask *task, const std::shared_ptr<paleo::pi::ConversationChannel> &channel,
               const std::function<void()> &notify) {
-    QElapsedTimer clock, stopClock, spamClock, holdClock;
+    QElapsedTimer clock, stopClock, spamClock;
     clock.start();
     bool stopping = false, idleSent = false, closedSeen = false, closeSeen = false;
     bool holding = false, heldOnce = false;
     int round = 0, callsDone = 0;
     QString activeRev = QStringLiteral("1"), activeDigest, pendingRev, pendingDigest;
     QStringList pendingCalls;
-    QVector<QString> roundOrder; // 帧序断言：deltas < calls < end
     QByteArray buffer;
     quint64 peerSequence = 0;
     const auto peer = [&](const QString &type, const QJsonObject &payload) {
@@ -84,7 +84,7 @@ public:
       }
       // Backpressure：握手后暂停消费 outgoing，等宿主放行（一次性）。
       if (script == Script::Backpressure && holding && !heldOnce && proceedAfterHold.load()) {
-        holding = false; heldOnce = true; holdClock.start();
+        holding = false; heldOnce = true;
       }
       if (!holding) {
         const auto outgoing = channel->takeOutgoing();
@@ -125,7 +125,7 @@ public:
                                         {"revision", activeRev},
                                         {"digest", activeDigest}}))
               return channel->error();
-            if (script == Script::Backpressure) { holding = true; holdClock.start(); }
+            if (script == Script::Backpressure) holding = true;
           } else if (type == QLatin1String("model_delta")) {
             ++modelDeltasReceived; roundOrder.append(QStringLiteral("delta:%1").arg(payload.value("round").toString()));
           } else if (type == QLatin1String("model_call")) {
@@ -323,6 +323,12 @@ private slots:
     QVERIFY(failed.isEmpty()); QVERIFY(cleanups.isEmpty());
     QCOMPARE(modelRequested.size(), 2); QCOMPARE(toolRequested.size(), 2);
     QCOMPARE(node.toolResultsReceived.load(), 2); QCOMPARE(node.modelCallsReceived.load(), 2);
+    QCOMPARE(node.roundOrder, (QVector<QString>{QStringLiteral("delta:1"),
+                                                QStringLiteral("call:1"),
+                                                QStringLiteral("call:1"),
+                                                QStringLiteral("end:1"),
+                                                QStringLiteral("delta:2"),
+                                                QStringLiteral("end:2")}));
     QVERIFY(!bridge.busy());
     tasks.shutdown(10000, true);
   }
@@ -362,6 +368,7 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 15000);
     QCOMPARE(finished.first().first().toString(), QString("cancelled"));
     QCOMPARE(cleanups.size(), 1); QCOMPARE(cleanups.first().first().toString(), QString("pi_process_reap_failed"));
+    QCOMPARE(node.idleFramesSent.load(), 1); // 取消停机发且仅发一帧 idle
     QVERIFY(failed.isEmpty()); QVERIFY(!bridge.busy());
     tasks.shutdown(10000, true);
   }
@@ -430,6 +437,11 @@ private slots:
     QCOMPARE(node.modelDeltasReceived.load(), 17); // 第一轮 16 分片一片不丢 + 第二轮终答 1 片
     QCOMPARE(node.modelCallsReceived.load(), 2);
     QCOMPARE(node.toolResultsReceived.load(), 2);
+    QVector<QString> expectedOrder;
+    for (int i = 0; i < 16; ++i) expectedOrder.append(QStringLiteral("delta:1"));
+    expectedOrder << QStringLiteral("call:1") << QStringLiteral("call:1") << QStringLiteral("end:1")
+                  << QStringLiteral("delta:2") << QStringLiteral("end:2");
+    QCOMPARE(node.roundOrder, expectedOrder); // 背压恢复后帧序不丢不乱
     tasks.shutdown(10000, true);
   }
   // W6：重复在途/已完成 tool_request 只等待或重发结果——控制阶段不被无进展

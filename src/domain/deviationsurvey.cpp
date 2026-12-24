@@ -406,7 +406,9 @@ double WellDeviationSurvey::tvdToMd(double tvd) const
   if (std::fabs(cFirst) > 1e-9)
   {
     const double anchorMd = tvd / cFirst;
-    if (anchorMd <= fp.md)
+    // 首站井斜 >90°（cFirst<0）时正 TVD 落不到锚段，anchorMd<0 须走扫描/最深点回退；
+    // cFirst>0 的负 TVD 保留历史外推语义（与 legacy parity 测试一致）。
+    if (anchorMd <= fp.md && !(cFirst < 0.0 && anchorMd < 0.0))
       return anchorMd; // 表前：井口锚直线
   }
 

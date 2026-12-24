@@ -280,14 +280,13 @@ Phase 4 Pilot #2：将 `paleomainwindow_vdb.cpp` 与 `app/vdbwiring.cpp` 整体�
 层位和成果版本决定重算是否可用。参考窗口的证据加载由
 `MappingReferenceController` 维护，主窗口装配停靠面和导航入口（#749）。
 
-家族全表（`src/ui/paleomainwindow_*.cpp` 42 TU + 本体 1 行 = 表 43 行，平铺不
+家族全表（`src/ui/paleomainwindow_*.cpp` 41 TU + 本体 1 行 = 表 42 行，平铺不
 建子目录；行数为 2026-10-20 实测，#312 落点至今随各批次增长——漂移护栏按
-±20% 容差盯本行）：
+±20% 容差盯本行；`_vdb.cpp` 已于 2026-12-19 Phase 4 迁入独立插件，不在此表）：
 
 | TU | 行数 | 域（各 TU 头注释口径） |
 |---|---|---|
 | `paleomainwindow.cpp` | 932 | 本体：壳生命周期域——构造/析构/关窗、buildShell 六段编排 |
-| `_vdb.cpp` | 87 | VDB 数据交换的壳接线：面板 dock、命令、功能区入口、结果通知与定位（2026-12-12） |
 | `_unsaved.cpp` | 68 | 未保存编辑收口：簇/相/复合/解释四个草稿收口函数自 `_workbench.cpp` 平移（2026-12-09） |
 | `_agent_navigation.cpp` | 26 | 助手导航与预览、地图选择联动 |
 | `_agent_welldisplay.cpp` | 22 | 助手井曲线视图适配器工厂（K2，2026-11-30） |

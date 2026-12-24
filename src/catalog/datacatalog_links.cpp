@@ -102,7 +102,11 @@ paleo::VoidResult DataCatalog::addLinkResult(const EntityAssetLink &l)
   // WP2：同 addVersion——全表快照换精确 undo（O(命中集)），失败回退路径
   // 语义不变：新链接摘除、被降级主关联复原。
   // 词表诊断先落 note（诚实降级——不拒收，见 invalidRoleLinks()）。
+  // 未决链接不得为主关联（与 updateLink/setLinkUnresolved 同口径）；导入侧
+  // 构造未决链接依赖 isPrimary 默认值 true，这里统一归一化后再持久化。
   EntityAssetLink stored = l;
+  if (stored.unresolved)
+    stored.isPrimary = false;
   annotateRoleDiagnostics(stored, m_roles);
   m_links.append(stored);
   // §3：新的已决主关联入库后，同一 (entityType, entityId, role) 只保留这一条

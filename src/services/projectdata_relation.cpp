@@ -154,7 +154,19 @@ QHash<QString,QVector<WellTop>> ProjectDataFacade::pinnedMappingTops(
   for(auto it=result.begin();it!=result.end();++it) {
     if(cancelled&&cancelled())return fail(QStringLiteral("已取消分层读取"));
     const auto survey=trajectoryFor(it.key());
-    const auto names=conflicts.value(it.key());
+    auto &names=conflicts[it.key()];
+    for(const auto &top:it.value()) {
+      if(!std::isfinite(top.md) || !std::isfinite(top.tvd))continue;
+      // 异型 MD/TVD 出现合并后必须换算到同一基准复核；无测斜仅接受数值一致（直井）。
+      bool consistent=false;
+      if(survey) {
+        const double tvdFromMd=survey->tvdAt(top.md);
+        consistent=std::isfinite(tvdFromMd) && std::abs(tvdFromMd-top.tvd)<=1e-6;
+      } else {
+        consistent=std::abs(top.md-top.tvd)<=1e-6;
+      }
+      if(!consistent)names.insert(top.horizon);
+    }
     it.value().removeIf([&](const WellTop &top){return names.contains(top.horizon);});
     if(survey)for(auto &top:it.value())if(std::isfinite(top.md))top.tvd=survey->tvdAt(top.md);
   }

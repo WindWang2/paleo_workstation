@@ -2,9 +2,9 @@
   "schema": 1,
   "doc": "#965 注册测试总数与条件注册清单对账基线（只缩必红纪律）。配置期由 cmake/paleo-test-labels.cmake 输出 <build>/Testing/registered-tests.json；CTest 前及 test_manifest 闸门经 tools/check_test_manifest.py 核对：1) 注册总数不得低于对应平台基线下限；2) 必需测试与 ORT 条件测试（在 --require-ort / have_ort=true 时）不得静默消失；3) 功能 Oracle 测试（如 tst_wellsiting_kernel）不得被重新挂回 perf 标签。",
   "min_count": {
-    "linux": 691,
-    "windows": 690,
-    "default": 688
+    "linux": 841,
+    "windows": 840,
+    "default": 838
   },
   "required_tests": [
     "tst_runtime",

@@ -173,6 +173,9 @@ QJsonObject AgentMapNavigation::locateWells(
   if (!canvas)
     return merged(base, {{QStringLiteral("code"),
                                 QStringLiteral("map_canvas_unavailable")}});
+  if (m_layerSvc.isNull())
+    return merged(base, {{QStringLiteral("code"),
+                                QStringLiteral("map_provider_unavailable")}});
   if (wells.isEmpty())
     return merged(base, {{QStringLiteral("code"), QStringLiteral("no_targets")}});
   const QgsCoordinateReferenceSystem local =

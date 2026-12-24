@@ -1,4 +1,5 @@
 #include <QtTest>
+#include <algorithm>
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -272,7 +273,7 @@ private slots:
     QVERIFY(all.value("complete").toBool());
     QStringList ids;
     for (const auto &entry : all.value("events").toList()) ids << entry.toMap().value("event_id").toString();
-    QCOMPARE(ids, QStringList({"c0", "c1", "c2", "c3", "c4", "d2", "d4"}));
+    QCOMPARE(ids, QStringList({"d4", "d2", "c4", "c3", "c2", "c1", "c0"})); // 新→旧
     query.pageSize = 2;
     QStringList paged;
     QString cursor;
@@ -284,14 +285,13 @@ private slots:
       QVERIFY(rows.size() <= 2);
       QVERIFY(page.value("visited_versions").toInt() > 0);
       if (pages == 0 && !rows.isEmpty())
-        QCOMPARE(rows.last().toMap().value("event_id").toString(), QString("d4"));
+        QCOMPARE(rows.first().toMap().value("event_id").toString(), QString("d4"));
       for (const auto &entry : rows) paged << entry.toMap().value("event_id").toString();
       cursor = page.value("next_cursor").toString();
       ++pages;
     } while (!cursor.isEmpty() && pages < 10);
     paged.removeDuplicates();
-    QCOMPARE(paged.size(), ids.size());
-    for (const auto &id : ids) QVERIFY2(paged.contains(id), qPrintable(id));
+    QCOMPARE(paged, ids); // 跨页拼接与单页同为 新→旧 单调序
     QVERIFY(pages > 1);
     query.featureUid = "gone";
     query.cursor.clear();
@@ -763,7 +763,9 @@ private slots:
     QCOMPARE(rows.size(), eventIds.size());
     QStringList rebuilt;
     for (const auto &row : rows) rebuilt << row.toMap().value(QStringLiteral("event_id")).toString();
-    QCOMPARE(rebuilt, eventIds);
+    QStringList expected = eventIds;
+    std::reverse(expected.begin(), expected.end()); // 历史接口新→旧
+    QCOMPARE(rebuilt, expected);
     QVERIFY2(history.value(QStringLiteral("complete")).toBool(),
              qPrintable(history.value(QStringLiteral("diagnostics")).toStringList().join(QStringLiteral(" | "))));
   }

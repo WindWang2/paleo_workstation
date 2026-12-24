@@ -9,7 +9,6 @@
 #include <QTransform>
 #include <memory>
 #include <qgsgeometry.h>
-#include <qgsvectordataprovider.h>
 #include <qgsvectorfilewriter.h>
 #include <qgsvectorlayer.h>
 
@@ -26,17 +25,17 @@ QTransform affineMatrix(GeoAffineParams params)
 }
 
 bool writeFeatures(QgsVectorLayer &layer, const QString &destination,
-                   const QTransform &affine, bool sourceIsPackage,
+                   const QTransform &affine,
                    int *featureCount, QString *error)
 {
-  const auto keys = sourceIsPackage ? layer.dataProvider()->pkAttributeIndexes() : QgsAttributeList{};
+  // 不按 pkAttributeIndexes() 丢弃属性列（QG-06-F02）：主键为数据列（如 TEXT
+  // code PRIMARY KEY）的 GPKG 会把主键列作为普通字段返回，丢弃即整列属性丢失。
+  // 输出 GPKG 的内部列冲突由下方 FID=/GEOMETRY_NAME= + freeName 处理。
   const auto sourceFields = layer.fields();
   QgsFields fields;
   QgsAttributeList sourceIndexes;
   for (int i = 0; i < sourceFields.size(); ++i)
   {
-    if (keys.contains(i))
-      continue;
     fields.append(sourceFields.at(i));
     sourceIndexes.append(i);
   }
@@ -126,7 +125,6 @@ bool ProvisionalVector::write(const QString &source, const QString &destination,
     return false;
   }
   const bool ok = writeFeatures(layer, destination, affineMatrix(params),
-                                sourceFile.suffix().compare(QLatin1String("gpkg"), Qt::CaseInsensitive) == 0,
                                 featureCount, error);
   if (!ok)
     QFile::remove(destination);

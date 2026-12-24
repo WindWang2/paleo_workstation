@@ -186,6 +186,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `compose.sourcesink.saveVersion` | 源汇 | 古地理编图 › 源汇「保存版本」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptCommitVersion`（提交 DERIVED 版本） | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.publish` | 源汇 | 古地理编图 › 源汇「发布成果」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptPublishVersion`（发布 OUTPUT + `map_exports`） | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.exportVector` | 源汇 | 古地理编图 › 源汇「导出矢量」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptExportVector`（导出 GPKG/SHP/GeoJSON） | `src/app/plugins/mappingfeatureplugin.cpp` |
+| `compose.sourcesink.importFromSeismic` | 源汇 | 古地理编图 › 源汇「从地震导入」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin` 绑定 → `promptImportFromSeismicMarkers` | `src/app/plugins/mappingfeatureplugin.cpp::promptImportFromSeismicMarkers` |
 | `compose.newMap` | 编图链 | 古地理编图 › 编图链「新建空白相图」 | `不切换中央` | `命令处理器` | `bindActionCommand`：发出 `commandRequested("newMap")`，交编图工作台命令控制器；不切中央 | — |
 | `compose.thicknessChain` | 编图链 | 古地理编图 › 编图链「生成等厚图」 | `不切换中央` | `镜像页面按钮` | `bindActionCommand`：发出 `commandRequested("newMap")`，交编图工作台命令控制器；不切中央 | — |
 | `compose.fuse` | 编图链 | 古地理编图 › 编图链「合成编图」 | `不切换中央` | `镜像页面按钮` | `bindActionCommand`：发出 `commandRequested("newMap")`，交编图工作台命令控制器；不切中央 | — |
@@ -204,6 +205,8 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `edit.addPoint` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.addLine` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.addPolygon` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
+| `edit.splitFeature` | 矢量编辑 | 编图链三页 › 编辑工具条「分割要素」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionSplitFeature` | `src/ui/ribbonpanels.cpp::actionSplitFeature(), "edit.splitFeature"` |
+| `edit.addRing` | 矢量编辑 | 编图链三页 › 编辑工具条「添加环」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionAddRing` | `src/ui/ribbonpanels.cpp::actionAddRing(), "edit.addRing"` |
 | `edit.reshape` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.move` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.deleteFeatures` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |

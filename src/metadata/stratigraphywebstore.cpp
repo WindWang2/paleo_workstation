@@ -4,23 +4,54 @@
 #include "paleoprojectstore.h"
 #include "storeerrors_internal.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QCryptographicHash>
 #include <QJsonDocument>
+#include <QSet>
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QThread>
+
+#include <atomic>
+#include <utility>
 
 namespace metadata {
 namespace {
 
 using paleo::store_detail::setError;
 
+// 与 layermanifest 同口径：连接名用进程内单调递增的线程序号（不取 QThread*
+// 地址，避免池线程地址复用后跨线程复用旧连接）；非主线程退出时移除本线程
+// 建立的连接，不再随池线程过期泄漏。
+std::atomic<quint64> s_threadSerial{0};
+
+struct ThreadConnections {
+  quint64 serial = ++s_threadSerial;
+  bool mainThread = QCoreApplication::instance() &&
+                    QThread::currentThread() == QCoreApplication::instance()->thread();
+  QSet<QString> names;
+  ~ThreadConnections() {
+    if (mainThread)
+      return;
+    for (const QString &name : std::as_const(names))
+      QSqlDatabase::removeDatabase(name);
+  }
+};
+
+ThreadConnections &threadConnections() {
+  thread_local ThreadConnections tc;
+  return tc;
+}
+
 QString connectionName(const QString &path, bool readOnly) {
-  return QStringLiteral("paleo_stratigraphy_web_") + QString::number(qHash(path)) +
-         (readOnly ? QStringLiteral("_ro") : QString()) +
-         QStringLiteral("_") + QString::number(reinterpret_cast<quintptr>(QThread::currentThread()));
+  ThreadConnections &tc = threadConnections();
+  const QString name = QStringLiteral("paleo_stratigraphy_web_") + QString::number(qHash(path)) +
+                       (readOnly ? QStringLiteral("_ro") : QString()) +
+                       QStringLiteral("_t") + QString::number(tc.serial);
+  tc.names.insert(name);
+  return name;
 }
 
 bool ensureSchema(QSqlDatabase &db, QString *error) {

@@ -61,6 +61,6 @@ void StratigraphyWorkflow::saveClustering(const InterpretationClustering& value)
  DataService service;std::string error;if(!service.openProject(d->path.toStdString(),error)||!service.saveClustering(groups,error)){emit statusChanged(QString::fromStdString(error));return;}
  d->document.clusterings.push_back(groups);
  d->document.activeClusteringId=groups.id;
- emit changed(); // 分组已随 saveClustering 独立持久化——不算方案修改，不弄脏文档
+ d->dirty=true;emit changed(); // 分组随方案修订保存（独立表不读回），保存前保持脏标记
  emit statusChanged(tr("已保存井群分组及人工修订记录"));
 }

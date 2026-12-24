@@ -312,7 +312,7 @@ void StratigraphyPage::showCrosswellDialog() {
   connect(orderCombo, &QComboBox::currentIndexChanged, &dialog, refreshPreflight);
   connect(methodCombo, &QComboBox::currentIndexChanged, &dialog, refreshPreflight);
   connect(levelsCombo, &QComboBox::currentIndexChanged, &dialog, refreshPreflight);
-  connect(minScoreSpin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), &dialog, refreshPreflight);
+  // 特征相似阈值不参与预检（preflightCrosswell 不读 minimumScore），不连 refreshPreflight。
   connect(horizonsCheck, &QCheckBox::toggled, &dialog, refreshPreflight);
   connect(seedCheck, &QCheckBox::toggled, &dialog, refreshPreflight);
   connect(manualCheck, &QCheckBox::toggled, &dialog, refreshPreflight);

@@ -31,7 +31,6 @@ namespace seqref = paleo::stratigraphy_seqref;
 namespace {
 
 constexpr const char *kRegionalRoles[] = {"T70", "T72", "T73", "T80"};
-constexpr const char *kSegmentNames[] = {"E12", "E3", "E4"};
 
 const InterpretationBoundary *boundaryById(const WellInterpretation &well, const std::string &id) {
   for (const auto &b : well.boundaries)
@@ -259,13 +258,7 @@ std::vector<CycleRow> collectLevelRows(const WellInterpretation &well, int level
                                        const std::string &segmentFilter) {
   std::vector<CycleRow> rows;
   for (const auto &c : well.cycles) {
-    if (c.level != level) continue;
-    if (segmentFilter == "__OTHER__") {
-      if (c.segmentId == "E12" || c.segmentId == "E3" || c.segmentId == "E4")
-        continue;
-    } else if (!segmentFilter.empty() && c.segmentId != segmentFilter) {
-      continue;
-    }
+    if (c.level != level || c.segmentId != segmentFilter) continue;
     const auto *top = boundaryById(well, c.topBoundaryId);
     const auto *bot = boundaryById(well, c.bottomBoundaryId);
     if (!top || !bot || !(bot->md > top->md))
@@ -483,32 +476,23 @@ void matchCyclesBetweenPair(const WellInterpretation &left, const WellInterpreta
                             const std::optional<cw::FeatureBank> &rightBank,
                             int leftTrack, int rightTrack, int level,
                             CorrelateContext &ctx) {
-  std::vector<std::string> buckets;
-  for (const char *seg : kSegmentNames) {
-    if (!collectLevelRows(left, level, seg).empty() &&
-        !collectLevelRows(right, level, seg).empty()) {
-      buckets.emplace_back(seg);
-    }
-  }
-  if (!buckets.empty()) {
-    for (const auto &seg : buckets) {
-      matchCycleBucket(left, right, leftBank, rightBank,
-                       collectLevelRows(left, level, seg),
-                       collectLevelRows(right, level, seg),
+  std::set<std::string> segments;
+  for (const auto &c : left.cycles)
+    if (c.level == level) segments.insert(c.segmentId);
+  for (const auto &c : right.cycles)
+    if (c.level == level) segments.insert(c.segmentId);
+  const std::string levelStr = level == 3 ? "L3" : "L4";
+  for (const auto &seg : segments) {
+    const auto leftRows = collectLevelRows(left, level, seg);
+    const auto rightRows = collectLevelRows(right, level, seg);
+    if (!leftRows.empty() && !rightRows.empty()) {
+      matchCycleBucket(left, right, leftBank, rightBank, leftRows, rightRows,
                        leftTrack, rightTrack, level, ctx);
+      continue;
     }
-    const auto leftOther = collectLevelRows(left, level, "__OTHER__");
-    const auto rightOther = collectLevelRows(right, level, "__OTHER__");
-    if (!leftOther.empty() && !rightOther.empty()) {
-      matchCycleBucket(left, right, leftBank, rightBank,
-                       leftOther, rightOther, leftTrack, rightTrack, level, ctx);
-    }
-    return;
+    for (const auto &row : leftRows) recordUnmatchedCycle(left, row, levelStr, ctx);
+    for (const auto &row : rightRows) recordUnmatchedCycle(right, row, levelStr, ctx);
   }
-  matchCycleBucket(left, right, leftBank, rightBank,
-                   collectLevelRows(left, level, {}),
-                   collectLevelRows(right, level, {}),
-                   leftTrack, rightTrack, level, ctx);
 }
 
 void appendPreservedManualRoutes(const InterpretationDocument &doc,

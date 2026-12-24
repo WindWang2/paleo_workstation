@@ -6,8 +6,12 @@
 #include "../services/host/ilocalonnxbackend.h"
 #include "../services/host/ipaleoappcontext.h"
 
+#include <atomic>
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QPointer>
+#include <QThreadPool>
 
 namespace paleo::ai {
 
@@ -71,18 +75,41 @@ paleo::VoidResult PaleoOnnxPlugin::initialize(paleo::host::IPaleoAppContext &app
       QString::fromLatin1(paleo::host::ServiceIds::kLocalOnnxBackend),
       m_backend.get());
 
-  m_projectOpenedHandle = app.registerProjectOpenedHook([this](const QString &qgzPath) {
+  // 项目打开钩子在 GUI 线程同步槽链中执行：只做轻量换根，整文件哈希扫描
+  // （ModelRegistry::scan → boundedFingerprint，单文件上限 512 MiB）放全局池，
+  // 完成后再排队回本线程写注册表；代号保证只有最新一轮扫描生效。
+  const auto scanGeneration = std::make_shared<std::atomic<quint64>>(0);
+  const auto scheduleModelScan = [this, scanGeneration](const QString &modelsDir) {
+    if (!m_service)
+      return;
+    m_service->setModelRoot(modelsDir);
+    const quint64 generation = ++(*scanGeneration);
+    const QPointer<PaleoOnnxPlugin> self(this);
+    const QPointer<PaleoOnnxService> service(m_service.get());
+    QThreadPool::globalInstance()->start([self, service, scanGeneration, generation, modelsDir] {
+      const ModelRegistryScan scan = ModelRegistry::scan(modelsDir);
+      QCoreApplication *app = QCoreApplication::instance();
+      if (!app)
+        return;
+      QMetaObject::invokeMethod(
+          app,
+          [self, service, scanGeneration, generation, scan] {
+            if (!self || !service || *scanGeneration != generation)
+              return;
+            service->setModelRegistry(scan);
+          },
+          Qt::QueuedConnection);
+    });
+  };
+
+  m_projectOpenedHandle = app.registerProjectOpenedHook([this, scheduleModelScan](const QString &qgzPath) {
     if (!m_service || qgzPath.isEmpty()) return;
     const QString projectDir = QFileInfo(qgzPath).absolutePath();
-    const QString modelsDir = QDir(projectDir).filePath(QStringLiteral("models"));
-    m_service->setModelRoot(modelsDir);
-    m_service->setModelRegistry(ModelRegistry::scan(modelsDir));
+    scheduleModelScan(QDir(projectDir).filePath(QStringLiteral("models")));
   });
 
   if (!app.currentProjectDir().isEmpty()) {
-    const QString modelsDir = QDir(app.currentProjectDir()).filePath(QStringLiteral("models"));
-    m_service->setModelRoot(modelsDir);
-    m_service->setModelRegistry(ModelRegistry::scan(modelsDir));
+    scheduleModelScan(QDir(app.currentProjectDir()).filePath(QStringLiteral("models")));
   }
 
   return paleo::VoidResult::ok({});

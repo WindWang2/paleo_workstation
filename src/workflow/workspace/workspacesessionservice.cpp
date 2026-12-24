@@ -13,6 +13,8 @@
 #include <QSaveFile>
 #include <QVariantList>
 
+#include <cmath>
+
 namespace paleo::workspace {
 
 namespace {
@@ -69,6 +71,11 @@ paleo::Result<QJsonDocument> readJsonDocument(const QString &filePath) {
     return paleo::Result<QJsonDocument>::error(
         QStringLiteral("workspace.invalid_json"),
         QStringLiteral("JSON parse error: %1").arg(parseError.errorString()));
+  }
+  if (!doc.isObject()) {
+    return paleo::Result<QJsonDocument>::error(
+        QStringLiteral("workspace.invalid_schema"),
+        QStringLiteral("JSON root must be an object: %1").arg(filePath));
   }
   return paleo::Result<QJsonDocument>::ok(doc);
 }
@@ -196,7 +203,20 @@ paleo::Result<QList<CompositePreset>> WorkspaceSessionService::loadCustomPresets
     return paleo::Result<QList<CompositePreset>>::error(docRes.code(), docRes.message(), docRes.context());
   }
   const QJsonObject root = docRes.value().object();
-  const QJsonArray arr = root.value(QStringLiteral("presets")).toArray();
+  const QJsonValue versionValue = root.value(QStringLiteral("version"));
+  if (!versionValue.isUndefined() &&
+      (!versionValue.isDouble() || versionValue.toDouble() != double(kSessionSchemaVersion))) {
+    return paleo::Result<QList<CompositePreset>>::error(
+        QStringLiteral("workspace.unsupported_version"),
+        QStringLiteral("Unsupported presets file version in %1").arg(jsonFilePath));
+  }
+  const QJsonValue presetsValue = root.value(QStringLiteral("presets"));
+  if (!presetsValue.isArray()) {
+    return paleo::Result<QList<CompositePreset>>::error(
+        QStringLiteral("workspace.invalid_schema"),
+        QStringLiteral("Presets file requires an array 'presets' field: %1").arg(jsonFilePath));
+  }
+  const QJsonArray arr = presetsValue.toArray();
   QList<CompositePreset> out;
   for (const QJsonValue &val : arr) {
     auto parsed = presetFromMap(val.toObject().toVariantMap());
@@ -210,15 +230,18 @@ paleo::Result<QList<CompositePreset>> WorkspaceSessionService::loadCustomPresets
 
 paleo::VoidResult WorkspaceSessionService::saveCustomPreset(const QString &jsonFilePath,
                                                             const CompositePreset &preset) {
-  if (preset.id.trimmed().isEmpty() || preset.name.trimmed().isEmpty() || !preset.rootLayout.isValid()) {
+  CompositePreset norm = preset;
+  norm.id = preset.id.trimmed();
+  norm.name = preset.name.trimmed();
+  if (norm.id.isEmpty() || norm.name.isEmpty() || !norm.rootLayout.isValid()) {
     return paleo::VoidResult::error(
         QStringLiteral("preset.invalid"),
         QStringLiteral("Preset requires non-empty id, name, and valid layout tree"));
   }
-  if (isBuiltinId(preset.id)) {
+  if (isBuiltinId(norm.id)) {
     return paleo::VoidResult::error(
         QStringLiteral("preset.builtin_protected"),
-        QStringLiteral("Cannot overwrite built-in composite preset: %1").arg(preset.id));
+        QStringLiteral("Cannot overwrite built-in composite preset: %1").arg(norm.id));
   }
   auto existingRes = loadCustomPresets(jsonFilePath);
   if (!existingRes) {
@@ -227,15 +250,15 @@ paleo::VoidResult WorkspaceSessionService::saveCustomPreset(const QString &jsonF
   QList<CompositePreset> list = existingRes.value();
   bool replaced = false;
   for (CompositePreset &item : list) {
-    if (item.id == preset.id) {
-      item = preset;
+    if (item.id == norm.id) {
+      item = norm;
       item.builtin = false;
       replaced = true;
       break;
     }
   }
   if (!replaced) {
-    CompositePreset copy = preset;
+    CompositePreset copy = norm;
     copy.builtin = false;
     list.append(std::move(copy));
   }
@@ -309,13 +332,29 @@ bool migrateSessionMap(int fromVersion, QVariantMap &map) {
 
 paleo::Result<WorkspaceSessionSnapshot> WorkspaceSessionService::fromVariantMap(const QVariantMap &map) {
   QVariantMap working = map;
-  const int rawVersion = working.value(QStringLiteral("version"), 0).toInt();
+  const QVariant versionValue = working.value(QStringLiteral("version"));
+  int rawVersion = 0;
+  if (versionValue.isValid() && !versionValue.isNull()) {
+    const int type = versionValue.typeId();
+    const bool numeric = type == QMetaType::Double || type == QMetaType::Int ||
+                         type == QMetaType::UInt || type == QMetaType::LongLong ||
+                         type == QMetaType::ULongLong || type == QMetaType::Float;
+    bool ok = false;
+    const double numericValue = versionValue.toDouble(&ok);
+    if (!numeric || !ok || !std::isfinite(numericValue) ||
+        numericValue != std::floor(numericValue)) {
+      return paleo::Result<WorkspaceSessionSnapshot>::error(
+          QStringLiteral("workspace.invalid_version"),
+          QStringLiteral("Workspace session version must be an integer: %1").arg(versionValue.toString()));
+    }
+    rawVersion = static_cast<int>(numericValue);
+  }
   if (!migrateSessionMap(rawVersion, working)) {
     return paleo::Result<WorkspaceSessionSnapshot>::error(
         QStringLiteral("workspace.unsupported_version"),
         QStringLiteral("Unsupported workspace session version: %1").arg(rawVersion));
   }
-  const int version = working.value(QStringLiteral("version")).toInt();
+  const int version = rawVersion == 0 ? kSessionSchemaVersion : rawVersion;
   WorkspaceSessionSnapshot snap;
   snap.version = version;
   snap.projectPath = working.value(QStringLiteral("projectPath")).toString();

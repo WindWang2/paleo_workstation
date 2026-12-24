@@ -27,7 +27,9 @@
 #include <qgsgeometry.h>
 #include <qgsmaplayer.h>
 #include <qgspointxy.h>
+#include <qgsproject.h>
 #include <qgsrasterlayer.h>
+#include <qgsunittypes.h>
 #include <qgsvectordataprovider.h>
 #include <qgsvectorlayer.h>
 
@@ -123,6 +125,14 @@ paleo::VoidResult sampleGeostatWellsFromUri(const QString &wellUri,
             .arg(wells->crs().userFriendlyIdentifier()),
         "sampleGeostatWellsFromUri");
   }
+  if (wells->crs().mapUnits() != Qgis::DistanceUnit::Meters) {
+    return geostatError(
+        QStringLiteral("geostat_reader_crs_units_unsupported"),
+        QObject::tr("井点图层坐标系单位非米制（%1）：地质统计需要米制投影坐标，"
+                    "请先把井位投影到米制坐标系")
+            .arg(wells->crs().userFriendlyIdentifier()),
+        "sampleGeostatWellsFromUri");
+  }
   const int fieldIndex = wells->fields().lookupField(field);
   if (fieldIndex < 0) {
     return geostatError(QStringLiteral("mapping_invalid_argument"),
@@ -164,6 +174,8 @@ paleo::VoidResult sampleGeostatWellsFromUri(const QString &wellUri,
     QgsPointXY point;
     if (geometry.isNull() || geometry.isEmpty()) {
       reason = QObject::tr("缺少有效井点坐标");
+    } else if (geometry.type() != Qgis::GeometryType::Point) {
+      reason = QObject::tr("井点几何类型不是点");
     } else {
       point = geometry.isMultipart() ? geometry.asMultiPoint().value(0) : geometry.asPoint();
       if (!std::isfinite(point.x()) || !std::isfinite(point.y())) {
@@ -301,7 +313,10 @@ TransformLinesError transformConstraintLinesCrs(
   if (!barrierCrs.isValid()) return TransformLinesError::BadBarrierCrs;
   const QgsCoordinateReferenceSystem sampleCrs = QgsCoordinateReferenceSystem::fromWkt(sampleCrsWkt);
   if (barrierCrs.toWkt() == sampleCrs.toWkt()) return TransformLinesError::None;
-  const QgsCoordinateTransform transform(barrierCrs, sampleCrs, QgsCoordinateTransformContext());
+  QgsProject *project = QgsProject::instance();
+  const QgsCoordinateTransform transform(
+      barrierCrs, sampleCrs,
+      project ? project->transformContext() : QgsCoordinateTransformContext());
   if (!transform.isValid()) {
     if (barrierCrsIdOut) *barrierCrsIdOut = barrierCrs.userFriendlyIdentifier();
     if (sampleCrsIdOut) *sampleCrsIdOut = sampleCrs.userFriendlyIdentifier();

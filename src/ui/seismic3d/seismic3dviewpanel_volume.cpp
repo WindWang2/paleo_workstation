@@ -30,7 +30,7 @@ void seismic::Seismic3DViewportWidget::clearStackLayers() {
 namespace seismic {
 
 void Seismic3DViewportWidget::restoreCamera(const SeismicCameraController::CameraState &state) {
-    camera_.setState(state);initialFitDone_=true;update();
+    camera_.setExactNativeState(state);initialFitDone_=true;update();
 }
 
 void Seismic3DViewPanel::updateQualityLabel(const QString &quality) {
@@ -100,6 +100,19 @@ void Seismic3DViewPanel::setVolume(std::shared_ptr<SgyVolume> volume) {
             w->setToolTip(sliceReason);
         }
     if (!loaded) {
+        // 清到无体后旧体的质量/内存告警/时间读数与分页 LOD 状态一并复位。
+        updateQualityLabel(QString());
+        if (memoryHintLabel_) {
+            memoryHintLabel_->clear();
+            memoryHintLabel_->hide();
+        }
+        if (timeMsLabel_)
+            timeMsLabel_->clear();
+        pagedPath_.clear();
+        activeLod_ = 0;
+        coarsestLod_ = 0;
+        if (lodRefineTimer_)
+            lodRefineTimer_->stop();
         return;
     }
 

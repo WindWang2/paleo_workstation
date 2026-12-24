@@ -300,8 +300,12 @@ void EntityPanel::beginDeleteEntity(const QString &entityId)
   parts.append(new SoftDeleteCmd(m_ctx, e.id, e.name, e.entityType, true));
   // PW-049：删除实体 = 一条宏命令，一次撤销完整复原。
   if (!m_stack)
+  {
     qDeleteAll(parts);
-  else if (!m_stack->push(new DataOpMacro(tr("删除实体 %1").arg(e.name), parts)))
+    emit statusMessage(tr("删除实体失败：撤销栈未接线，无法执行可撤销删除"));
+    return;
+  }
+  if (!m_stack->push(new DataOpMacro(tr("删除实体 %1").arg(e.name), parts)))
   {
     emit statusMessage(tr("删除实体失败：%1").arg(m_stack->lastError()));
     refresh();

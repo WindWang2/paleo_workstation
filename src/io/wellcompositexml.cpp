@@ -38,6 +38,17 @@ static void appendCurveChunk(QVector<CurveData> &target, const CurveData &source
   target.append(source);
 }
 
+// 同一工作表内的重复表头名（如两列 GR）不能合并进同一条曲线：按出现次序加后缀。
+static QString uniqueCurveName(const QVector<CurveData> &curves, const QString &base)
+{
+  QString name = base;
+  for (int n = 2;; ++n) {
+    bool taken = false;
+    for (const CurveData &c : curves) if (c.name == name) { taken = true; break; }
+    if (!taken) return name;
+    name = base + QStringLiteral(" (%1)").arg(n);
+  }
+}
 // 值列同款哨兵过滤：>-900 且有限。深度/TWT 列必须过同一道闸——-9999 深度
 // 样本和 "nan"/"inf"（Qt toFloat/toDouble 对 nan/inf 置 ok=true）会静默进入
 // 曲线数据污染深度轴，与同循环里值列滤 -900 的口径不对称。
@@ -175,7 +186,6 @@ bool parseComprehensiveWellXml(const QString &filePath, ComprehensiveWellData &o
   outData = std::move(parsed);
   return true;
 }
-
 bool parseComprehensiveWellXmlData(const QByteArray &content, ComprehensiveWellData &outData, QString *errorMsg)
 {
   QBuffer buffer;
@@ -186,7 +196,6 @@ bool parseComprehensiveWellXmlData(const QByteArray &content, ComprehensiveWellD
   outData = std::move(parsed);
   return true;
 }
-
 static bool parseComprehensiveWellDevice(QIODevice *device, const QString &path, ComprehensiveWellData &outData, QString *errorMsg)
 {
   if (errorMsg) errorMsg->clear();
@@ -221,7 +230,7 @@ static bool parseComprehensiveWellDevice(QIODevice *device, const QString &path,
           continue;
 
         CurveData cd;
-        cd.name = header.at(c).trimmed();
+        cd.name = uniqueCurveName(curves, header.at(c).trimmed());
         cd.unit = pickUnitForMnemonic(cd.name);
         cd.color = pickWellCurveColor(cd.name, curves.size());
         cd.mode = CurveDisplayMode::Continuous;
@@ -311,7 +320,7 @@ static bool parseComprehensiveWellDevice(QIODevice *device, const QString &path,
           continue;
 
         CurveData cd;
-        cd.name = header.at(c).trimmed();
+        cd.name = uniqueCurveName(curves, header.at(c).trimmed());
         cd.unit = pickUnitForMnemonic(cd.name);
         cd.color = pickWellCurveColor(cd.name, curves.size() + 4);
         cd.mode = CurveDisplayMode::Discrete;
@@ -938,7 +947,6 @@ QByteArray writeComprehensiveWellXml(const ComprehensiveWellData &data, const QS
   xml += QStringLiteral("</Workbook>\n");
   return xml.toUtf8();
 }
-
 bool writeComprehensiveWellXmlFile(const ComprehensiveWellData &data, const QString &filePath,
                                    const QStringList &auditLines, QString *errorMsg)
 {
@@ -960,7 +968,6 @@ bool writeComprehensiveWellXmlFile(const ComprehensiveWellData &data, const QStr
   }
   return true;
 }
-
 // D6.1/D6.5：从 XML 抽取指定工作表的行（复用流式行收集器）
 namespace {
 bool collectSheetRows(const QString &filePath, const QString &sheetNamePrefix,
@@ -989,7 +996,6 @@ bool collectSheetRows(const QString &filePath, const QString &sheetNamePrefix,
   QVector<QStringList> sheetRows;
   qint64 cellBudget = kMaxSheetCells; // FA-001：累计格数预算（列填充放大闸）
   bool found = false;
-
   while (!xml.atEnd())
   {
     const auto token = xml.readNext();
@@ -1039,22 +1045,21 @@ bool collectSheetRows(const QString &filePath, const QString &sheetNamePrefix,
             {
               xml.readNext();
               if (xml.isStartElement() && xml.name() == QLatin1String("Data"))
-                cellText = xml.readElementText();
+                cellText = xml.readElementText(QXmlStreamReader::IncludeChildElements);
             }
-            if (!skipCell)
+            if (colIndex >= kMaxSpreadsheetColumns) skipCell = true;
+            if (!skipCell && rowCells.size() >= cellBudget)
             {
-              rowCells.append(cellText);
-              ++colIndex;
+              if (errorMsg) *errorMsg = QStringLiteral("工作表「%1」累计单元格超预算（%2）——文件疑似畸形，整簿拒收").arg(currentSheetName).arg(kMaxSheetCells);
+              return false;
             }
+            if (!skipCell) { rowCells.append(cellText); ++colIndex; }
           }
         }
         cellBudget -= rowCells.size();
         if (cellBudget < 0)
         {
-          if (errorMsg)
-            *errorMsg = QStringLiteral("工作表「%1」累计单元格超预算（%2）——文件疑似畸形，整簿拒收")
-                            .arg(currentSheetName)
-                            .arg(kMaxSheetCells);
+          if (errorMsg) *errorMsg = QStringLiteral("工作表「%1」累计单元格超预算（%2）——文件疑似畸形，整簿拒收").arg(currentSheetName).arg(kMaxSheetCells);
           return false;
         }
         sheetRows.append(rowCells);
@@ -1082,14 +1087,12 @@ bool collectSheetRows(const QString &filePath, const QString &sheetNamePrefix,
   return found;
 }
 } // namespace
-
 bool parseDeviationSurvey(const QString &filePath, QVector<XmlDeviationStation> &out, QString *errorMsg)
 {
   out.clear();
   QVector<QStringList> rows;
   if (!collectSheetRows(filePath, QStringLiteral("井斜"), rows, errorMsg))
     return false;
-
   // 列：测深/MD | 井斜角 | 方位角（表头行自动跳过）
   for (const auto &row : rows)
   {
@@ -1107,14 +1110,12 @@ bool parseDeviationSurvey(const QString &filePath, QVector<XmlDeviationStation> 
   }
   return !out.isEmpty();
 }
-
 bool parseTimeDepthTable(const QString &filePath, QVector<XmlTimeDepthPair> &out, QString *errorMsg)
 {
   out.clear();
   QVector<QStringList> rows;
   if (!collectSheetRows(filePath, QStringLiteral("时深"), rows, errorMsg))
     return false;
-
   for (const auto &row : rows)
   {
     if (row.size() < 2)
@@ -1131,5 +1132,4 @@ bool parseTimeDepthTable(const QString &filePath, QVector<XmlTimeDepthPair> &out
   }
   return !out.isEmpty();
 }
-
 } // namespace WellComposite

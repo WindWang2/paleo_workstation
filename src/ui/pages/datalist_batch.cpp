@@ -755,7 +755,9 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
   }
   else if (key == QLatin1String("renameEntity"))
     emit entityRenameRequested(mix.entityIds.isEmpty() ? QString() : mix.entityIds.front());
-  else if (key == QLatin1String("editCoords") || key == QLatin1String("deleteEntity"))
+  else if (key == QLatin1String("editCoords"))
+    emit entityRenameRequested(mix.entityIds.isEmpty() ? QString() : mix.entityIds.front());
+  else if (key == QLatin1String("deleteEntity"))
     emit entityDeleteRequested(mix.entityIds.isEmpty() ? QString() : mix.entityIds.front());
   else if (key == QLatin1String("focusEntities"))
     emit entitiesFocusRequested(mix.entityIds);

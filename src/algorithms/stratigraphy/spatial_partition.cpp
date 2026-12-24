@@ -150,6 +150,8 @@ SpatialPartitionResult spatialCells(const Polygon &polygon,
   const std::size_t n = wells.size();
   if (labels.size() != n || matrix.size() != n)
     throw std::invalid_argument("wells, labels and matrix size mismatch");
+  if (n == 0)
+    throw std::invalid_argument("wells must not be empty");
   for (const auto &row : matrix)
     if (row.size() != n)
       throw std::invalid_argument("distance matrix must be square");

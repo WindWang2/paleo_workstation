@@ -44,9 +44,9 @@ struct LlmConfig;
 struct SeismicClusterResult;
 struct MappingExplanationRequest;
 struct MappingExplanationResult;
-// X16 统一冻结输入解析结果：三处旧实现（composeAttribution / At / impact）
-// 已合一，口径见 resolveFrozenCompose。unresolved 为 {layer_id,version_id,
-// reason} 列表；inputs 带保活句柄，持有一整次重放/对比期间缓存不驱逐。
+// X16 冻结输入解析结果：归因（mappingevidencereview collectReplaySpecs）与
+// 影响分析（mappingworkbench_impact resolveInputs）各自组装；unresolved 为
+// {layer_id,version_id,reason} 列表；inputs 带保活句柄，持有一整次重放/对比期间缓存不驱逐。
 #include "mappingworkbench_types.h"
 
 
@@ -410,13 +410,11 @@ private:
   // 返回 shared_ptr 保活：LRU 驱逐只丢缓存引用，调用方持有的句柄仍有效
   //（X1：旧裸指针 + QHash 任意驱逐会在一次操作中途悬垂）。
   std::shared_ptr<QObject> attributionLayerObj(const QString &versionId) const;
-  // 统一冻结输入解析（X16）：substitute 提供 versionId→新版本替换（影响
-  // 分析注入变化后的版本）。填充 grid/inputs/unresolved；返回是否全部可解。
-  bool resolveFrozenCompose(const QString &composedVersionId,
-                            const QHash<QString, QString> &substitute,
-                            FrozenCompose *out) const;
   void connectPredictionService(RemotePredictionService *service);
   void publishFactorAlias(const QString &horizon, const QString &id);
+  // 同步信号链里 publishFactorAlias 的声明失败记录（generateFactor/
+  // generateContours 收口据此如实失败，避免 success 文案覆盖 errorOccurred）。
+  QString m_factorAliasError;
   void synchronizeCatalogLayers();
   void wireJobComponents();
   void wireConstraintImportJob();

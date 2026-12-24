@@ -590,23 +590,6 @@ bool ConstraintWorkflow::publishInterpretiveContourJob( const InterpretiveContou
         job.factorId, st.absolutePath, QDir( registrar.projectDir() ).filePath( QStringLiteral( "styles" ) ), &styleErr );
   }
 
-  LayerDeclaration workDecl;
-  workDecl.layerId = workLayerId;
-  workDecl.horizon = job.horizon;
-  workDecl.type = QStringLiteral( "raster" );
-  workDecl.source = st.absolutePath;
-  workDecl.group = QStringLiteral( "04_SingleFactor/Cartographic" );
-  workDecl.styleRef = !versionedStyle.isEmpty() ? QFileInfo( versionedStyle ).completeBaseName()
-                                      : ( knownFactor ? def.styleRef : QString() );
-  workDecl.title = tr( "制图工作场·%1" ).arg( title );
-  if ( !layers->declare( workDecl, error ) )
-  {
-    discardTemp();
-    return false;
-  }
-  paleo::workflow_detail::stampLayerAssetLink( layers, workDecl.layerId, st.assetId );
-  emit cartographicWorkGenerated( job.horizon, job.factorLayerId, workDecl.layerId );
-
   const QString contourTitle = tr( "解释性等值线·%1" ).arg( title );
   const QString contourLayerId = QStringLiteral( "cartographic.%1.%2.contours" ).arg( job.horizon, job.factorId );
   const DerivedStaging contourSt = registrar.stage(
@@ -660,6 +643,22 @@ bool ConstraintWorkflow::publishInterpretiveContourJob( const InterpretiveContou
     return false;
   }
 
+  LayerDeclaration workDecl;
+  workDecl.layerId = workLayerId;
+  workDecl.horizon = job.horizon;
+  workDecl.type = QStringLiteral( "raster" );
+  workDecl.source = st.absolutePath;
+  workDecl.group = QStringLiteral( "04_SingleFactor/Cartographic" );
+  workDecl.styleRef = !versionedStyle.isEmpty() ? QFileInfo( versionedStyle ).completeBaseName()
+                                      : ( knownFactor ? def.styleRef : QString() );
+  workDecl.title = tr( "制图工作场·%1" ).arg( title );
+  if ( !layers->declare( workDecl, error ) )
+  {
+    discardTemp();
+    return false;
+  }
+  paleo::workflow_detail::stampLayerAssetLink( layers, workDecl.layerId, st.assetId );
+
   LayerDeclaration contourDecl;
   contourDecl.layerId = contourLayerId;
   contourDecl.horizon = job.horizon;
@@ -673,6 +672,7 @@ bool ConstraintWorkflow::publishInterpretiveContourJob( const InterpretiveContou
     return false;
   }
   paleo::workflow_detail::stampLayerAssetLink( layers, contourDecl.layerId, contourSt.assetId );
+  emit cartographicWorkGenerated( job.horizon, job.factorLayerId, workDecl.layerId );
   emit interpretiveContoursGenerated( job.horizon, job.factorLayerId, contourDecl.layerId );
   discardTemp();
   return true;

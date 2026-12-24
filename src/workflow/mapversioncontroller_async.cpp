@@ -95,6 +95,7 @@ bool computeSnapshot(SnapshotJob &job, const paleo::jobs::CancelFn &cancel,
       }
       for (auto &entry : job.input.files) {
         auto record = entry.toMap();
+        if (record.contains(QStringLiteral("sidecar_of"))) continue; // 伴生记录按真实 sidecar 源冻结
         if (record.value("layer_id").toString() != vector.layerId) continue;
         record.insert("source", path); record.insert("source_suffix", "|layername=features"); entry = record;
       }
@@ -318,6 +319,7 @@ bool MapVersionController::launchSaveSnapshot(const QString &horizon, const QVar
   for (auto &entry : job->input.files) {
     auto record = entry.toMap();
     if (record.value(QStringLiteral("pdf")).toBool()) continue;
+    if (record.contains(QStringLiteral("sidecar_of"))) continue; // 伴生记录不得改写成主文件
     LayerDeclaration reused;
     reused.layerId = record.value(QStringLiteral("layer_id")).toString();
     reused.horizon = horizon;

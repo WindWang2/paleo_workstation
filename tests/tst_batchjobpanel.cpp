@@ -18,6 +18,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThread>
+#include <QTimer>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 
@@ -291,14 +292,18 @@ void TestBatchJobPanel::pollTimerRunsOnlyWhileVisible()
   setUp();
   QTreeWidget *list = listOf(m_panel.get());
   QVERIFY(list);
+  QTimer *poll = m_panel->findChild<QTimer *>();
+  QVERIFY(poll);
 
   // 初始未 show → 轮询未启
   QVERIFY(!m_panel->isVisible());
+  QVERIFY(!poll->isActive());
   QVERIFY(pumpUntil([list] { return list->topLevelItemCount() == 0; }));
 
   // show 后轮询启
   m_panel->show();
   QVERIFY(pumpUntil([this] { return m_panel->isVisible(); }));
+  QVERIFY(pumpUntil([poll] { return poll->isActive(); }));
   // 停到批中，让行在无显式 refresh 下随轮询出现
   const BatchSpec s = makeSpec(QStringLiteral("p5"),
                                {QStringLiteral("H1")}, {QStringLiteral("m1")}, 1);
@@ -309,6 +314,7 @@ void TestBatchJobPanel::pollTimerRunsOnlyWhileVisible()
   m_gate->store(true);
   QVERIFY(pumpUntil([this] { return !m_queue->busy(); }));
   m_panel->hide();
+  QVERIFY(pumpUntil([poll] { return !poll->isActive(); }));
 }
 
 int main(int argc, char *argv[])
@@ -342,6 +348,12 @@ int main(int argc, char *argv[])
 void TestBatchJobPanel::taskProgressClampsOverflow()
 {
   std::unique_ptr<PaleoTask> task( PaleoTask::forTesting( QStringLiteral("clamp") ) );
+  // 先发一次小进度并泵事件，让 m_etaSamples 有两条且间隔>0——否则单次
+  // reportBytes 后速率仍为 -1，etaText 走「速率未知」早退分支，测不到
+  // remaining<=0 的溢出保护（旧实现会显示「约 1s」）。
+  task->reportBytes( 10, 100 );
+  QTRY_COMPARE( task->percent(), 10 );
+  QTest::qWait( 20 );
   task->reportBytes( 120, 100 );
   // reportBytes 经 QueuedConnection 派发到对象线程——泵事件后再生效。
   QTRY_COMPARE( task->percent(), 100 );

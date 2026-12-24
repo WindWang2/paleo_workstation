@@ -170,9 +170,11 @@ void Seismic3DTfEditorWidget::paintEvent(QPaintEvent * /*event*/)
                    QBrush(interpolatedColor(pos).darker(220)));
     }
     p.setPen(Qt::NoPen);
+    p.setBrush(t.primary); // drawPath 需显式画刷：此前 NoBrush 致填充从不绘制
     p.setOpacity(0.35);
     p.drawPath(fillPath);
     p.setOpacity(1.0);
+    p.setBrush(Qt::NoBrush);
 
     // 折线 + 停靠点（悬停/拖拽/选中 = primary 高亮，其余 text 色；选中 chip 语义）
     QPolygonF poly;
@@ -264,8 +266,8 @@ void Seismic3DTfEditorWidget::mouseDoubleClickEvent(QMouseEvent *event)
         return; // 已有停靠点：不叠加
     const float posF = std::clamp(float(pos.x() - cr.left()) / float(std::max(1, cr.width())), 0.0f, 1.0f);
     const float alphaF = std::clamp(float(cr.bottom() - pos.y()) / float(std::max(1, cr.height())), 0.0f, 1.0f);
-    tf_.addStop(posF, interpolatedColor(posF).rgba(), alphaF);
-    selectedStop_ = tf_.stops().size() - 1; // 新点即选中（键盘可续调）
+    selectedStop_ = tf_.addStop(posF, interpolatedColor(posF).rgba(), alphaF);
+    hoverStop_ = -1; // 新点即选中（键盘可续调）；插入会移位旧 hover 索引
     emitChanged();
 }
 

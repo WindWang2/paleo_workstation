@@ -71,6 +71,14 @@ PaleoAddFeatureTool::PaleoAddFeatureTool( QgsMapCanvas *canvas,
       if ( isActive() )
         stopCapturing();
     } );
+    // 捕获用画布当前层 CRS 转坐标：中途换层即中止，避免几何落错坐标。
+    connect( canvas, &QgsMapCanvas::currentLayerChanged, this, [this]( QgsMapLayer *current ) {
+      if ( isActive() && current != targetLayer() )
+      {
+        stopCapturing();
+        emit editAborted();
+      }
+    } );
   }
 }
 
@@ -185,6 +193,11 @@ bool PaleoAddFeatureTool::commitFeature( QgsGeometry geometry )
                          Qgis::MessageLevel::Warning );
     return false;
   }
+  if ( canvas() && canvas()->currentLayer() != vl )
+  {
+    emit messageEmitted( tr( "无法添加要素：画布当前图层已切换" ), Qgis::MessageLevel::Warning );
+    return false;
+  }
 
   // 避免重叠门（按工程 AvoidIntersectionsMode 原生裁切；默认 AllowIntersections 无副作用）。
   QgsProject *proj = vl->project() ? vl->project() : QgsProject::instance();
@@ -241,6 +254,13 @@ PaleoReshapeTool::PaleoReshapeTool( QgsMapCanvas *canvas,
       if ( isActive() )
         stopCapturing();
     } );
+    connect( canvas, &QgsMapCanvas::currentLayerChanged, this, [this]( QgsMapLayer *current ) {
+      if ( isActive() && current != targetLayer() )
+      {
+        stopCapturing();
+        emit editAborted();
+      }
+    } );
   }
 }
 
@@ -295,6 +315,11 @@ void PaleoReshapeTool::lineCaptured( const QgsCurve *line )
     emit messageEmitted( vl ? tr( "无法整形：%1 不在编辑状态" ).arg( vl->name() )
                             : tr( "无法整形：没有目标图层" ),
                          Qgis::MessageLevel::Warning );
+    return;
+  }
+  if ( canvas() && canvas()->currentLayer() != vl )
+  {
+    emit messageEmitted( tr( "无法整形：画布当前图层已切换" ), Qgis::MessageLevel::Warning );
     return;
   }
 
@@ -658,6 +683,8 @@ void PaleoDeleteFeatureTool::canvasReleaseEvent( QgsMapMouseEvent *e )
   });
   if (result == MapFeaturePicker::Result::Empty)
     emit messageEmitted(tr("点击位置没有可删除的要素"), Qgis::MessageLevel::Warning);
+  else if (result == MapFeaturePicker::Result::Failed && canvas() && canvas()->currentLayer() != vl)
+    emit messageEmitted(tr("无法删除要素：画布当前图层已切换"), Qgis::MessageLevel::Warning);
 }
 
 void PaleoDeleteFeatureTool::keyPressEvent( QKeyEvent *e )

@@ -198,7 +198,9 @@ class LruCache final : public EvictableCache
     qint64 evictLRUEntries(qint64 targetBytes) override
     {
       QMutexLocker lock(&m_mutex);
-      return evictLocked(targetBytes);
+      // IO-03-F03：预算治理语义的 target<=0 = 逐出全部非 pinned 条目（清空），
+      // 与 insert/setCapacity 的 capacity<=0「不限容量」区分开。
+      return evictLocked(targetBytes, /*zeroMeansClear=*/true);
     }
 
     // 容量变更：收缩立即执行。
@@ -236,11 +238,17 @@ class LruCache final : public EvictableCache
     }
 
     // 从 LRU 端（最久未用）逐出直到 bytes <= limit；pinned 跳过；全部 pinned
-    // 或已到限即停。返回释放量。调用方必须已持锁。
-    qint64 evictLocked(qint64 limit)
+    // 或已到限即停。返回释放量。调用方必须已持锁。limit<=0 默认视为「不限
+    // 容量」（capacity<=0 的 insert/setCapacity 口径）；zeroMeansClear 时
+    // limit<=0 表示清空全部非 pinned 条目（预算 enforce 的 target=0 口径）。
+    qint64 evictLocked(qint64 limit, bool zeroMeansClear = false)
     {
       if (limit <= 0)
-        return 0;
+      {
+        if (!zeroMeansClear)
+          return 0;
+        limit = 0;
+      }
       qint64 freed = 0;
       while (m_bytes > limit)
       {

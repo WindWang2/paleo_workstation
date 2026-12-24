@@ -38,6 +38,10 @@ QStringList versionFiles(const QString &project, const CatalogVersion &version)
     const auto path = DataCatalog::resolvedVersionPath(project, member);
     if (!path.isEmpty()) paths << path;
   }
+  // 同主名附属件（.shx/.dbf/.prj/.cpg/.qix/.qml 与 .aux.xml/.tfw 等）未必写入
+  // bundle_members：物理删除时按 sidecarvocab 族一并纳入，避免主件删掉而附属件
+  // 残留（WF-13-F11）。主件缺失时 members 返回空，保持仅主件行为。
+  paths << PaleoMapFiles::members(primary, nullptr);
   paths.removeDuplicates(); return paths;
 }
 

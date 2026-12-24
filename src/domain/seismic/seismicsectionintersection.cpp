@@ -100,19 +100,24 @@ QVector<SectionHorizonTieDiff> computeHorizonTieDiffs(
   QVector<SectionHorizonTieDiff> out;
   for (const auto &ts : thisStrata) {
     if (!std::isfinite(ts.avgTwtMs)) continue;
-    for (const auto &os : otherStrata) {
-      if (!std::isfinite(os.avgTwtMs)) continue;
-      const bool idMatch = !ts.horizonId.isEmpty() && ts.horizonId == os.horizonId;
-      const bool nameMatch = !ts.name.isEmpty() && ts.name == os.name;
-      if (!idMatch && !nameMatch) continue;
-      SectionHorizonTieDiff diff;
-      diff.horizonName = !ts.name.isEmpty() ? ts.name : os.name;
-      diff.thisTwtMs = ts.avgTwtMs;
-      diff.otherTwtMs = os.avgTwtMs;
-      diff.deltaMs = os.avgTwtMs - ts.avgTwtMs;
-      out.append(diff);
-      break;
+    const SectionStratumAttribute *match = nullptr;
+    if (!ts.horizonId.isEmpty()) {
+      for (const auto &os : otherStrata) {
+        if (std::isfinite(os.avgTwtMs) && ts.horizonId == os.horizonId) { match = &os; break; }
+      }
     }
+    if (!match && !ts.name.isEmpty()) {
+      for (const auto &os : otherStrata) {
+        if (std::isfinite(os.avgTwtMs) && ts.name == os.name) { match = &os; break; }
+      }
+    }
+    if (!match) continue;
+    SectionHorizonTieDiff diff;
+    diff.horizonName = !ts.name.isEmpty() ? ts.name : match->name;
+    diff.thisTwtMs = ts.avgTwtMs;
+    diff.otherTwtMs = match->avgTwtMs;
+    diff.deltaMs = match->avgTwtMs - ts.avgTwtMs;
+    out.append(diff);
   }
   return out;
 }
@@ -176,7 +181,7 @@ QVector<SectionIntersection> computeSectionIntersections(
 
   std::sort(out.begin(), out.end(), [](const SectionIntersection &lhs,
                                        const SectionIntersection &rhs) {
-    if (std::abs(lhs.thisFrac - rhs.thisFrac) > kEps) return lhs.thisFrac < rhs.thisFrac;
+    if (lhs.thisFrac != rhs.thisFrac) return lhs.thisFrac < rhs.thisFrac;
     return lhs.otherSectionId < rhs.otherSectionId;
   });
   return out;

@@ -78,9 +78,27 @@ bool MappingWorkbench::publishConstraintImport(
   // addConstraint 造成 N 次全量扫描与 N 个事务）。
   QStringList created;
   bool ok = m_constraints->importConstraintBatch(h, records, error, &created);
+  // 「已保存、呈现未完成」警告（importConstraintBatch 的 true + *error 契约）：
+  // 立即快照并清空 error，避免被后续 snapshot/flush 覆盖或残留，收口时如实回写。
+  const QString importWarning = (ok && error) ? *error : QString();
+  if (ok && error)
+    error->clear();
   const auto rollback = [&] {
+    QStringList leftovers;
     if (auto *store = m_constraints->constraintStore())
-      for (const auto &cid : created) store->remove(cid);
+    {
+      for (const auto &cid : created)
+        if (!store->remove(cid))
+          leftovers << cid;
+    }
+    else
+    {
+      // 内存兜底模式：importConstraintBatch 经 addConstraint 写进内存列表，
+      // 回滚必须同步移除，否则「失败回滚」后约束仍留在内存。
+      for (const auto &cid : created)
+        if (!m_constraints->removeConstraint(cid, nullptr))
+          leftovers << cid;
+    }
     transaction.abort();
     m_constraints->setConstraintSnapshotPath(h, previousSnapshot);
     m_layers->removeDeclaration(inputId);
@@ -90,6 +108,9 @@ bool MappingWorkbench::publishConstraintImport(
     QFile::setPermissions(sourcePath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     QFile::remove(sourcePath);
     m_constraints->loadConstraints(h);
+    if (!leftovers.isEmpty() && error)
+      *error = tr("约束导入回滚未删除全部已写入约束（残留 %1 条：%2），请检查约束库")
+                   .arg(leftovers.size()).arg(leftovers.join(QStringLiteral(", ")));
   };
   if (!ok) { rollback(); return false; }
   const auto snapshot = snapshotConstraints(h, {source.id}, error);
@@ -106,6 +127,8 @@ bool MappingWorkbench::publishConstraintImport(
   }
   const bool saved = true;
   batchCommitted = true;
+  if (!importWarning.isEmpty() && error)
+    *error = importWarning;
   emit changed();
   return saved;
 }

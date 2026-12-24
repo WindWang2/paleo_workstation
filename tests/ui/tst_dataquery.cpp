@@ -532,6 +532,7 @@ private slots:
     QVERIFY(!broken.diagnostic.isEmpty());
     // 存储还是同一份（没有第二套配置系统）。
     QVERIFY(savedFilterNames().contains(QStringLiteral("p2-预设")));
+    QVERIFY(deleteFilterPreset(QStringLiteral("坏预设")));
     QVERIFY(deleteFilterPreset(QStringLiteral("p2-预设")));
     QVERIFY(deleteFilterPreset(QStringLiteral("p1-旧预设")));
   }

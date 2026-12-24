@@ -541,7 +541,7 @@ private slots:
     const QString outPathAniso = mDir.filePath( QStringLiteral( "idw_singularity_aniso.tif" ) );
     QVariantMap paramsAniso = params;
     paramsAniso.insert( QStringLiteral( "CONSTRAINTS" ), QVariant::fromValue( lines ) );
-    paramsAniso.insert( QStringLiteral( "ANISOTROPY_RATIO" ), 2.5 );
+    paramsAniso.insert( QStringLiteral( "ANISO_RATIO" ), 2.5 );
     paramsAniso.insert( QStringLiteral( "OUTPUT" ), outPathAniso );
     const QVariantMap resAniso = QgsApplication::processingRegistry()
                                      ->algorithmById( QStringLiteral( "paleo:paleo_constraint_idw" ) )
@@ -549,6 +549,14 @@ private slots:
     QVERIFY( !resAniso.isEmpty() );
     QVector<float> pxAniso;
     QVERIFY( readRaster( outPathAniso, w, h, pxAniso ) );
+
+    // 参数名必须是算法声明的 ANISO_RATIO，且确实被读取生效（写入元数据）。
+    GDALDatasetH anisoDs = GDALOpen( outPathAniso.toUtf8().constData(), GA_ReadOnly );
+    QVERIFY( anisoDs );
+    const char *ratioMeta = GDALGetMetadataItem( anisoDs, "PALEO_ANISO_RATIO", nullptr );
+    QVERIFY2( ratioMeta != nullptr, "PALEO_ANISO_RATIO metadata missing" );
+    QVERIFY2( qAbs( QString::fromLatin1( ratioMeta ).toDouble() - 2.5 ) < 1e-9, ratioMeta );
+    GDALClose( anisoDs );
 
     // Cell with d2 == 0 remains exact 100.0f under anisotropy
     QCOMPARE( pxAniso[10 * 12 + 1], 100.0f );

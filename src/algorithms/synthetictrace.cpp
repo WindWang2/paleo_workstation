@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace paleo::algorithms::synthetic
 {
@@ -21,6 +22,32 @@ void mergeCurveDepths( const std::vector<double> &acDepthsM, const std::vector<d
   depths->erase( std::unique( depths->begin(), depths->end() ), depths->end() );
 }
 
+// 深度轴预处理：过滤非有限深度、按深度稳定排序并合并同深点（LAS 允许递减 DEPT）。
+bool prepareCurveAxis( const std::vector<double> &depths, const std::vector<float> &values,
+                       std::vector<double> *xs, std::vector<float> *ys )
+{
+  std::vector<std::pair<double, float>> pairs;
+  pairs.reserve( depths.size() );
+  for( std::size_t i = 0; i < depths.size(); ++i )
+  {
+    if( !std::isfinite( depths[i] ) )
+      continue;
+    pairs.emplace_back( depths[i], values[i] );
+  }
+  std::stable_sort( pairs.begin(), pairs.end(),
+                    []( const auto &a, const auto &b ) { return a.first < b.first; } );
+  xs->clear();
+  ys->clear();
+  for( const auto &p : pairs )
+  {
+    if( !xs->empty() && !( p.first > xs->back() ) )
+      continue;
+    xs->push_back( p.first );
+    ys->push_back( p.second );
+  }
+  return xs->size() >= 2;
+}
+
 float curveInterp( const std::vector<double> &xs, const std::vector<float> &ys, double x )
 {
   if( x <= xs.front() )
@@ -30,7 +57,10 @@ float curveInterp( const std::vector<double> &xs, const std::vector<float> &ys, 
   const auto it = std::lower_bound( xs.begin(), xs.end(), x );
   const std::size_t hi = std::size_t( it - xs.begin() );
   const std::size_t lo = hi - 1;
-  const double t = ( x - xs[lo] ) / std::max( 1e-9, xs[hi] - xs[lo] );
+  const double span = xs[hi] - xs[lo];
+  if( !( span > 0.0 ) )
+    return ys[lo];
+  const double t = ( x - xs[lo] ) / span;
   return float( ys[lo] + t * ( ys[hi] - ys[lo] ) );
 }
 
@@ -62,6 +92,12 @@ PreparedReflectivity prepareReflectivity( const std::vector<double> &acDepthsM,
     return fail( SyntheticError::InvalidDen );
   if( !twtAt )
     return fail( SyntheticError::InvalidTd );
+  std::vector<double> acDepth, denDepth;
+  std::vector<float> acVal, denVal;
+  if( !prepareCurveAxis( acDepthsM, acUsPerM, &acDepth, &acVal ) )
+    return fail( SyntheticError::InvalidAc );
+  if( !prepareCurveAxis( denDepthsM, denValues, &denDepth, &denVal ) )
+    return fail( SyntheticError::InvalidDen );
 
   if( options.strictValidation )
   {
@@ -74,7 +110,7 @@ PreparedReflectivity prepareReflectivity( const std::vector<double> &acDepthsM,
   }
 
   std::vector<double> depths;
-  mergeCurveDepths( acDepthsM, denDepthsM, &depths );
+  mergeCurveDepths( acDepth, denDepth, &depths );
   out.diag.mergedDepthCount = static_cast<std::int64_t>( depths.size() );
   if( depths.size() < 2 )
     return fail( SyntheticError::EmptyReflectivity );
@@ -90,8 +126,8 @@ PreparedReflectivity prepareReflectivity( const std::vector<double> &acDepthsM,
     if( ( idx & 4095U ) == 0U && options.cancelled && options.cancelled() )
       return fail( SyntheticError::Cancelled );
     const double d = depths[idx];
-    const float dtUs = curveInterp( acDepthsM, acUsPerM, d );
-    const float rho = curveInterp( denDepthsM, denValues, d );
+    const float dtUs = curveInterp( acDepth, acVal, d );
+    const float rho = curveInterp( denDepth, denVal, d );
     const bool sampleValid =
         std::isfinite( dtUs ) && dtUs > 1e-6f && std::isfinite( rho ) && rho > 0.0f;
     const double v = sampleValid ? 1e6 / double( dtUs ) : 0.0;

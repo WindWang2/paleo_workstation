@@ -764,11 +764,11 @@ ExecuteResult executeSeismic(const ExecuteRequest &request, const ValidatedParam
     add(QStringLiteral("PHASE"), floatBytes(computed.phase));
   if (wantCoherence && coherenceValues.empty() && !coherencePath.isEmpty()) {
     QFile tiled(coherencePath);
-    if (tiled.open(QIODevice::ReadOnly)) {
-      const QByteArray bytes = tiled.readAll();
-      if (bytes.size() == tiled.size() && !bytes.isEmpty())
-        add(QStringLiteral("COHERENCE"), bytes);
-    }
+    const bool opened = tiled.open(QIODevice::ReadOnly);
+    const QByteArray bytes = opened ? tiled.readAll() : QByteArray();
+    if (!opened || bytes.isEmpty() || bytes.size() != tiled.size()) // 读失败不能跳过 COHERENCE 仍报 committed（WF-03-F03）
+      return finish(log, record, rejected(QStringLiteral("result_unavailable")), false, {});
+    add(QStringLiteral("COHERENCE"), bytes);
   } else if (wantCoherence) {
     add(QStringLiteral("COHERENCE"), floatBytes(coherenceValues));
   }

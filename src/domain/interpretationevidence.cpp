@@ -134,6 +134,10 @@ bool revise(const QVariantList &records, const QVariantMap &interpretation,
   if (action == "link") {
     auto r = change;
     const auto key = recordId(r).isEmpty() ? id() : recordId(r);
+    const auto text = r.value("text").toString().trimmed();
+    r.insert("text", text);
+    r.insert("role", r.value("role", "REFERENCES"));
+    r.insert("type", r.value("type", "manual"));
     for (const auto &value : next) {
       const auto existing = value.toMap();
       if (recordId(existing) == key) return fail(error, tr("证据身份重复"));
@@ -142,10 +146,8 @@ bool revise(const QVariantList &records, const QVariantMap &interpretation,
           existing.value("role", "REFERENCES") == r.value("role", "REFERENCES") && existing.value("text") == r.value("text"))
         return fail(error, tr("相同来源和作用的证据关联已存在"));
     }
-    const auto text = r.value("text").toString().trimmed();
     if (text.isEmpty() || text.size() > 10000) return fail(error, tr("证据说明须为 1–10000 字"));
-    r.insert("id", key); r.insert("evidence_id", key); r.insert("text", text);
-    r.insert("role", r.value("role", "REFERENCES")); r.insert("type", r.value("type", "manual"));
+    r.insert("id", key); r.insert("evidence_id", key);
     r.insert("verification", "Unverified"); r.insert("revision", 1);
     if (r.value("origin").toString().trimmed().isEmpty())
       r.insert("origin", "manual_interpretation");

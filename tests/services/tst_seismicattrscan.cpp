@@ -1231,7 +1231,8 @@ private slots:
     QVERIFY2((after - before) * 1024 < 2 * inputBytes + qint64(96) * 1024 * 1024,
              qPrintable(QStringLiteral("VmHWM 增量 %1 KiB 越界")
                             .arg(after - before)));
-    // 扫描时长 vs 纯直算比门（读+写开销有界，不做绝对墙钟断言）
+    // 复跑一次 InstFreq 体扫描确认重复扫描正常收尾（本槽只守 VmHWM 内存门，
+    // 不做任何耗时/墙钟断言）。
     VolOutcome again = runVolume(svc, bigVol_, K::InstFreq, params, outDir);
     QVERIFY2(again.ok, qPrintable(again.result.error));
   }

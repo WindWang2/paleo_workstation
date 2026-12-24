@@ -105,7 +105,19 @@ int absorbSmallParts( QVector<int> &grid, int cols, int rows, double cellArea,
                       const std::function<bool()> &cancelled,
                       const std::unordered_map<int, int> *minCellsByCode )
 {
-  if ( !( minArea > 0.0 ) && minCells <= 1 )
+  bool perClassThreshold = false;
+  if ( minCellsByCode )
+  {
+    for ( const auto &entry : *minCellsByCode )
+    {
+      if ( entry.second > 1 )
+      {
+        perClassThreshold = true;
+        break;
+      }
+    }
+  }
+  if ( !( minArea > 0.0 ) && minCells <= 1 && !perClassThreshold )
     return 0;
   const qsizetype total = static_cast<qsizetype>( cols ) * rows;
   if ( cols <= 0 || rows <= 0 || grid.size() != total )

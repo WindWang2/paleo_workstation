@@ -202,6 +202,8 @@ QPainterPath GapItem::linkPath(const wellsection::Link &lk) const
 // 连线命中：路径上采样最近距离（贝塞尔重几何不必精确解析），阈值 6px。
 QString GapItem::hitLink(const QPointF &pt) const
 {
+  if (m_st->customLinkGaps.contains(m_index))
+    return {}; // 自定义连线接管的缝隙不绘制旧连线，也不参与命中
   QString best;
   double bestDist = 6.0;
   for (const auto &lk : m_st->linksForGap(m_index))

@@ -278,7 +278,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataPreviewTabs : public QWidget
     QWidget *buildSurveyAreaContent(QWidget *page);
     QgsRectangle loadSurveyWells(class QgsVectorLayer *wellsVl); // 井位灌层 + 并集范围
     QWidget *attachOnlineBasemap(QWidget *content); // #14 井位类页 GIS 底图挂载（datapreviewtabs_basemap.cpp）
-    void rebuildAssetTab(const QString &assetId); // 重试或切换版本后重建内容
+    bool rebuildAssetTab(const QString &assetId); // 重试或切换版本后重建内容；false = 未保存编辑询问被取消
     // buildContent 在途时收到的重建请求（服务层转换失败信号在 ensure* 内
     // 同步发射会重入到这里）——外层 buildContent 读到的已是最终态，顺延到
     // 外层收尾后统一重建，避免一页挂两份内容。

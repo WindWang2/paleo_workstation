@@ -120,18 +120,18 @@ bool fillSgs(const ZoneGrid &grid, const std::vector<Seed> &seeds,
   }
 
   const int R = std::clamp(params.nRealizations, 1, 64);
-  // FB-003：聚合输出闸——每带 sgs3 各自过 #468 输出闸，但 fillSgs 最终驻留
-  // R × 总格数 × 4B float，无组合闸时多带合规参数叠加仍可 OOM（最坏 128GB）。
-  // 口径同 geostat kMaxRealizationBytes（4GiB，sgs_internal.h——内部头不外扩）。
+  // FB-003：聚合输出闸——每带 sgs3 各自过 #468 输出闸，但 fillSgs 最终驻留 R 份（values + grid 副本 + columnBlock），无组合闸时可 OOM（最坏 128GB）。口径同 geostat kMaxRealizationBytes（4GiB，sgs_internal.h）。
   constexpr std::int64_t kMaxAggregateBytes = std::int64_t(4) * 1024 * 1024 * 1024;
-  const std::int64_t cellCount64 =
-      static_cast<std::int64_t>(grid.ni) * grid.nj * grid.nk;
-  if (static_cast<std::int64_t>(R) * cellCount64 *
-          static_cast<std::int64_t>(sizeof(float)) >
-      kMaxAggregateBytes)
+  const std::int64_t cellCount64 = static_cast<std::int64_t>(grid.ni) * grid.nj * grid.nk;
+  const std::int64_t columns64 = static_cast<std::int64_t>(grid.ni) * grid.nj;
+  // 每实现还深拷贝 ZoneGrid（topZ/botZ 4B×2、live 1B）与 columnBlock（4B）。
+  const std::int64_t perRealization = cellCount64 * static_cast<std::int64_t>(sizeof(float)) +
+                                      columns64 * (2 * static_cast<std::int64_t>(sizeof(float)) + 1 +
+                                                   static_cast<std::int64_t>(sizeof(int)));
+  if (static_cast<std::int64_t>(R) * perRealization > kMaxAggregateBytes)
   {
     setError(error,
-             QStringLiteral("SGS 充填聚合输出超内存预算（%1 实现 × %2 格 × 4B > 4GiB）"
+             QStringLiteral("SGS 充填聚合输出超内存预算（%1 实现 × %2 格 × 4B + 网格副本 > 4GiB）"
                             "——减少实现数或格架规模")
                  .arg(R)
                  .arg(cellCount64));

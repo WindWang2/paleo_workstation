@@ -408,12 +408,7 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
 {
   if (!taskService_)
   {
-    if (onFinished)
-    {
-      SeismicAttrResult r;
-      r.error = QStringLiteral("PaleoTaskService not set");
-      onFinished(false, r);
-    }
+    if (onFinished) { SeismicAttrResult r; r.error = QStringLiteral("PaleoTaskService not set"); onFinished(false, r); }
     return nullptr;
   }
   if (!volume || !volume->IsLoaded())
@@ -576,6 +571,11 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
     if (task->cancelRequested())
       return QString();
 
+    if (qint64(sliceCount) * width * height > std::numeric_limits<int>::max())
+    {
+      result->error = QStringLiteral("属性剖面过大（%1×%2×%3）——拒绝分配越界缓冲").arg(sliceCount).arg(width).arg(height);
+      return result->error;
+    }
     const qint64 sliceUnits = qint64(width) * height;
     const qint64 totalUnits = sliceUnits * sliceCount + sliceUnits; // 读 + 算
     qint64 done = 0;
@@ -643,15 +643,15 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
       // 法向半窗 normalHalf，恰覆 2·normalHalf+1 线）；沿剖轴的半窗按剖向
       // 映射：IL 剖→XL 向，XL 剖→IL 向。法向/沿向半窗与加权档全部兑现
       // 面板参数（与时间切片/属性体路径同语义；SATR 登记值自此可信）。
-      std::vector<float> vol3(static_cast<std::size_t>(sliceCount * width * height));
+      std::vector<float> vol3(std::size_t(sliceCount) * width * height);
       // 切片是 [row][x] 行主序，必须转置拷入（内核按「道连续」读，平铺
       // 拷贝会把行列搅混——轮2 实测教训：S=1/3 恒定假象）。
       for (int li = 0; li < sliceCount; ++li)
         for (int x = 0; x < width; ++x)
           for (int row = 0; row < height; ++row)
-            vol3[static_cast<std::size_t>((li * width + x) * height + row)] =
+            vol3[(std::size_t(li) * width + x) * height + row] =
                 slices[static_cast<std::size_t>(li)]
-                    .values[static_cast<std::size_t>(row * width + x)];
+                    .values[std::size_t(row) * width + x];
       std::vector<float> coh(vol3.size(),
                              std::numeric_limits<float>::quiet_NaN());
       const int alongHalf =
@@ -669,8 +669,8 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
       // 与组装侧对称的第二次转置（平铺拷贝会行列互换——轮2 教训二连）。
       for (int x = 0; x < width; ++x)
         for (int row = 0; row < height; ++row)
-          out->values[static_cast<std::size_t>(row * width + x)] =
-              coh[static_cast<std::size_t>((normalHalf * width + x) * height + row)];
+          out->values[std::size_t(row) * width + x] =
+              coh[(std::size_t(normalHalf) * width + x) * height + row];
       task->reportBytes(totalUnits, totalUnits);
     }
     else
@@ -687,7 +687,7 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
         std::vector<float> attr(static_cast<std::size_t>(height));
         for (int row = 0; row < height; ++row)
           trace[static_cast<std::size_t>(height - 1 - row)] =
-              src.values[static_cast<std::size_t>(row * width + x)];
+              src.values[std::size_t(row) * width + x];
 
         if (kind != SeismicAttrKind::Coherence)
         {
@@ -710,7 +710,7 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
         }
 
         for (int row = 0; row < height; ++row)
-          out->values[static_cast<std::size_t>(row * width + x)] =
+          out->values[std::size_t(row) * width + x] =
               attr[static_cast<std::size_t>(height - 1 - row)];
       };
 
@@ -723,9 +723,8 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
         {
           processColumn(x);
           const int n = columnsDone.fetch_add(1, std::memory_order_relaxed) + 1;
-          if (((n & 15) == 0 || n == width) && x0 == 0)
-            task->reportBytes(totalUnits - sliceUnits +
-                                  qint64(n) * height,
+          if ((n & 15) == 0 || n == width)
+            task->reportBytes(qMin(totalUnits - sliceUnits + qint64(n) * height, totalUnits),
                               totalUnits);
         }
       };

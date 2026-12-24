@@ -10,6 +10,7 @@
 
 #include "Data/Sgy/SgyVolume.h"
 
+#include "../src/domain/fspathutils.h"
 #include "support/onnxfixture.h"
 #include "../src/ai/onnxpredictionservice.h"
 #include "../src/ai/tileinference.h"
@@ -209,7 +210,7 @@ void TestAiAssistPerf::realAreaTileThroughput()
 
   seismic::SgyVolume volume;
   std::string err;
-  QVERIFY2( volume.Load( realSgy.toStdString(), err ), err.c_str() );
+  QVERIFY2( volume.Load( paleo::toFsPath( realSgy ), err ), err.c_str() );
   const auto &inlines = volume.InlineValues();
   QVERIFY( !inlines.empty() );
   const int midIl = inlines[inlines.size() / 2];

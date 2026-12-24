@@ -178,7 +178,7 @@ void TestVdbWellRecords::wellHeadTableParsesBack() {
   const QVector<VdbWireRecord> records = {
       record({txt("Well_Name", "A-1"), num("X", 500000.1234), num("Y", 4123456.789), num("KB", 30.5),
               num("Drilled_MD", 2450.25), num("Bottom_X", 500100.5), num("Bottom_Y", 4123500.25),
-              txt("Well_type", "DEV")}),
+              txt("Well_Path_Type", "DEV")}),
       // 第二口井只给经纬度（X/Y 缺），KB、TD、井底、井型都缺；井名带空格。
       record({txt("Well_Name", "B 2"), num("Longitude", 120.123456), num("Latitude", 30.654321)})};
   QVector<WellHeadRow> rows;
@@ -450,7 +450,7 @@ void TestVdbWellRecords::outputIsDeterministic() {
   const QVector<VdbWireRecord> records = {
       // 数字都只有一位小数：下面按一位小数改写不改变数值；VdbWireValue 只存 double，
       // “1”与“1.0”进不到类型里，验证的是值与字段顺序无关。
-      record({txt("Well_Name", "A-1"), txt("Well_type", "DEV"), num("X", 500000.1), num("Y", 4000000.5),
+      record({txt("Well_Name", "A-1"), txt("Well_Path_Type", "DEV"), num("X", 500000.1), num("Y", 4000000.5),
               num("KB", 30), num("Drilled_MD", 2450), num("Bottom_X", 500000.3), num("Bottom_Y", 4000100.5),
               txt("Strata_Name", "S3S"), num("MD", 1), num("Bottom_MD", 2.5), num("INCL", 0.5),
               num("AZIM", 1), num("TWT", 100.5), num("TVDSS", -1200), num("TVD", 1200)}),
@@ -615,10 +615,10 @@ void TestVdbWellRecords::namesTheTablesCannotCarryAreRejected() {
       record({txt("Well_Name", "#A-1"), num("X", 1), num("Y", 2)}),
       record({txt("Well_Name", "\"A-1\""), num("X", 1), num("Y", 2)}),
       record({txt("Well_Name", "\"A-1"), num("X", 1), num("Y", 2)}),
-      record({txt("Well_Name", "A-1"), num("X", 1), num("Y", 2), txt("Well_type", "DEV\tEVIL")}),
+      record({txt("Well_Name", "A-1"), num("X", 1), num("Y", 2), txt("Well_Path_Type", "DEV\tEVIL")}),
       record({txt("Well_Name", "A-1"), num("X", 1), num("Y", 2),
-              txt("Well_type", "DEV\nEVIL\t1\t2\t3\t4\t5\t6\t8")}),
-      record({txt("Well_Name", "A-1"), num("X", 1), num("Y", 2), txt("Well_type", "\"DEV")}),
+              txt("Well_Path_Type", "DEV\nEVIL\t1\t2\t3\t4\t5\t6\t8")}),
+      record({txt("Well_Name", "A-1"), num("X", 1), num("Y", 2), txt("Well_Path_Type", "\"DEV")}),
       record({txt("Well_Name", "A 1"), num("X", 1), num("Y", 2)})};
   QVERIFY(wellHeadRows(headRecords, &heads, &rejected));
   QCOMPARE(heads.size(), 2);
@@ -627,9 +627,9 @@ void TestVdbWellRecords::namesTheTablesCannotCarryAreRejected() {
                                   QStringLiteral("第 4 条：Well_Name 以 # 开头"),
                                   QStringLiteral("第 5 条：Well_Name 以引号开头"),
                                   QStringLiteral("第 6 条：Well_Name 以引号开头"),
-                                  QStringLiteral("第 7 条：Well_type 含制表符"),
-                                  QStringLiteral("第 8 条：Well_type 含换行"),
-                                  QStringLiteral("第 9 条：Well_type 以引号开头")}));
+                                  QStringLiteral("第 7 条：Well_Path_Type 含制表符"),
+                                  QStringLiteral("第 8 条：Well_Path_Type 含换行"),
+                                  QStringLiteral("第 9 条：Well_Path_Type 以引号开头")}));
   QCOMPARE(heads[1].name, QString("A 1"));
 
   // 测斜、时深的井名写在“# Well :”行里（一个文件一口井，按井分组由编排做）：换行会把后半截变成数据行。
@@ -745,7 +745,7 @@ void TestVdbWellRecords::nullTokensAreDropped() {
   QVector<WellHeadRow> heads;
   QStringList rejected;
   QVERIFY(wellHeadRows({record({txt("Well_Name", "A-1"), num("X", 1), num("Y", 2), nil("KB"),
-                               nil("Drilled_MD"), nil("Bottom_X"), nil("Bottom_Y"), nil("Well_type")})},
+                               nil("Drilled_MD"), nil("Bottom_X"), nil("Bottom_Y"), nil("Well_Path_Type")})},
                        &heads, &rejected));
   QCOMPARE(rejected, QStringList());
   QCOMPARE(heads.size(), 1);
@@ -917,11 +917,11 @@ void TestVdbWellRecords::wellHeadRecordsCarryRequiredFields() {
   QCOMPARE(number(records[0], "Drilled_MD"), 2450.25);
   QCOMPARE(number(records[0], "Bottom_X"), 500100.57);
   QCOMPARE(number(records[0], "Bottom_Y"), 4123500.25);
-  QCOMPARE(text(records[0], "Well_type"), QString("DEV"));
+  QCOMPARE(text(records[0], "Well_Path_Type"), QString("DEV"));
   QCOMPARE(text(records[0], "Horizontal_coordinate_system"), QString("EPSG:32650"));
   QCOMPARE(text(records[0], "Coord_Units"), QString("m"));
   // 可选项没有就不写：不留 null 占位（必填检查把 null 当缺失，可选项的 null 没有意义）
-  for (const char *code : {"KB", "Drilled_MD", "Bottom_X", "Bottom_Y", "Well_type"})
+  for (const char *code : {"KB", "Drilled_MD", "Bottom_X", "Bottom_Y", "Well_Path_Type"})
     QVERIFY2(!field(records[1], code), code);
   QCOMPARE(records[1].fields.size(), 7); // 井名、经纬度、X/Y、坐标系、单位
   QVERIFY(!field(records[2], "X"));

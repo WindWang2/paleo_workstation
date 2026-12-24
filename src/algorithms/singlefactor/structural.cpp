@@ -247,15 +247,15 @@ StructuralResult buildStructuralSurface( const std::vector<AcquiredWell> &wells,
     if ( !domain )
       return fail( Status::NumericalFailure, "GEOS 插值区相交失败" );
   }
-  // 空域防御：求交/联合可能产出合法的 empty 几何（插值区与边界不相交、
-  // 直调传空 boundaries），GEOS 某些版本对 empty 的 getExtent 成功返回零值
-  // → span=0 → step=0 → NaN 换算 UB。空几何按 InvalidInput 如实拒绝。
+  // 空域防御：求交/联合可能产出合法的 empty 几何（插值区与边界不相交、直调传空 boundaries），GEOS 某些版本对 empty 的 getExtent 成功返回零值 → span=0 → step=0 → NaN 换算 UB。空几何按 InvalidInput 如实拒绝。
   if ( GEOSisEmpty_r( geos.handle, domain.get() ) == 1 )
     return fail( Status::InvalidInput, "成图边界/插值区求交后为空几何" );
   double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
   if ( !GEOSGeom_getExtent_r( geos.handle, domain.get(), &x0, &y0, &x1, &y1 ) )
     return fail( Status::NumericalFailure, "GEOS 范围读取失败" );
   const double span = std::max( x1 - x0, y1 - y0 );
+  if ( !( span > 0.0 ) || !std::isfinite( span ) )
+    return fail( Status::InvalidInput, "成图边界/插值区求交后为零延展域" );
   const double step = span / std::max( 19, request.resolution - 1 );
   // numpy.linspace 等价：i*delta + start，末元素即终点
   const auto linspace = []( double start, double stop, int count ) {

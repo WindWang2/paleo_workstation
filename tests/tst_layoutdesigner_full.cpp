@@ -6,6 +6,7 @@
 #include <QLabel>
 #include <QMenuBar>
 #include <QMenu>
+#include <QScopeGuard>
 #include <QSpinBox>
 #include <QStatusBar>
 #include <QTemporaryDir>
@@ -469,6 +470,15 @@ class TestLayoutDesignerFull : public QObject
 
       // Builtins resolve through $PALEO_LAYOUT_TEMPLATES_DIR when the app dir
       // has no docs/templates ancestor (the case for the test binaries).
+      const QByteArray previousTemplates = qgetenv( "PALEO_LAYOUT_TEMPLATES_DIR" );
+      const bool hadTemplates = qEnvironmentVariableIsSet( "PALEO_LAYOUT_TEMPLATES_DIR" );
+      const auto restoreTemplates = qScopeGuard( [&] {
+        if ( hadTemplates )
+          qputenv( "PALEO_LAYOUT_TEMPLATES_DIR", previousTemplates );
+        else
+          qunsetenv( "PALEO_LAYOUT_TEMPLATES_DIR" );
+      } );
+      Q_UNUSED( restoreTemplates );
       qputenv( "PALEO_LAYOUT_TEMPLATES_DIR", templatesDir().toLocal8Bit() );
 
       QAction *a0 = shell.findChild<QAction *>( QStringLiteral( "actionApplyBuiltin_a0_landscape" ) );

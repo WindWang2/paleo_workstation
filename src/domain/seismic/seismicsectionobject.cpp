@@ -311,7 +311,7 @@ SectionZoneAnnotation SectionZoneAnnotation::fromJsonObject(const QJsonObject &o
   z.endFrac = obj.value(QStringLiteral("endFrac")).toDouble();
   z.topTwtMs = readOptDouble(obj, QStringLiteral("topTwtMs"));
   z.bottomTwtMs = readOptDouble(obj, QStringLiteral("bottomTwtMs"));
-  z.colorHex = obj.value(QStringLiteral("colorHex")).toString(QStringLiteral("#1B73D0"));
+  z.colorHex = obj.value(QStringLiteral("colorHex")).toString(QStringLiteral("#D97706"));
   z.stratumName = obj.value(QStringLiteral("stratumName")).toString();
   z.note = obj.value(QStringLiteral("note")).toString();
   z.visible = obj.value(QStringLiteral("visible")).toBool(true);
@@ -365,7 +365,7 @@ SectionStratumAttribute SectionStratumAttribute::fromJsonObject(const QJsonObjec
   s.sampleCoverage = readOptDouble(obj, QStringLiteral("sampleCoverage"));
   s.thicknessMs = readOptDouble(obj, QStringLiteral("thicknessMs"));
   s.thicknessM = readOptDouble(obj, QStringLiteral("thicknessM"));
-  s.colorHex = obj.value(QStringLiteral("colorHex")).toString(QStringLiteral("#1B73D0"));
+  s.colorHex = obj.value(QStringLiteral("colorHex")).toString(QStringLiteral("#2E7D32"));
   if (obj.value(QStringLiteral("properties")).isObject()) {
     s.properties = obj.value(QStringLiteral("properties")).toObject().toVariantMap();
   }

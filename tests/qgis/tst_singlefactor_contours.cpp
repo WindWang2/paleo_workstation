@@ -355,9 +355,8 @@ void SingleFactorContourTests::intervalContoursIgnoreNodata()
 }
 
 // #588 B.13：等值线 GPKG 落盘是「同目录临时文件 + 成功后原子替换」。目标
-// 路径被占用（此处为目录）导致替换失败时必须报错、清理临时文件、且不毁既有
-// 内容——修复前先 QFile::remove 旧产物再 GDALCreate，创建/替换失败即
-// 「两边都没有输出」。
+// 路径被目录占据时命中入口 isDir 守卫（报错、既有内容保留、无 .tmp）；
+// 下方再用 .bak 路径被目录占据制造 commitStagingGpkg 的 rename 失败分支。
 void SingleFactorContourTests::blockedOutputLeavesPreviousContentIntact()
 {
   QTemporaryDir dir;
@@ -383,6 +382,24 @@ void SingleFactorContourTests::blockedOutputLeavesPreviousContentIntact()
   kept.close();
   QVERIFY2( !QFileInfo::exists( dir.filePath( QStringLiteral( "contours.gpkg.tmp" ) ) ),
             "失败路径不得残留临时文件" );
+
+  // commitStagingGpkg 失败分支：已有产物 + .bak 路径被目录占据 → 旧产物改名
+  // 让位失败，必须报错且旧产物原样保留（staging 按 #74 约定保留供排查）。
+  const QString output = dir.filePath( QStringLiteral( "contours2.gpkg" ) );
+  {
+    QFile prev( output );
+    QVERIFY( prev.open( QIODevice::WriteOnly ) );
+    QCOMPARE( prev.write( "previous-output" ), qint64( 15 ) );
+    prev.close();
+  }
+  QVERIFY( QDir().mkpath( output + QStringLiteral( ".bak" ) ) );
+  QString err2;
+  QVERIFY( !FactorContourService::generateContours( raster, output, 1.0, &err2 ) );
+  QVERIFY2( err2.contains( QStringLiteral( "cannot move existing contour output aside" ) ),
+            qPrintable( err2 ) );
+  QFile prevOut( output );
+  QVERIFY( prevOut.open( QIODevice::ReadOnly ) );
+  QCOMPARE( prevOut.readAll(), QByteArray( "previous-output" ) );
 }
 
 // #588 B.13：异步入口的失败/取消路径同样不许删正式输出。等值线落盘已是

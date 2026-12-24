@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <cmath>
 #include <QAction>
+#include <QApplication>
 #include <QChildEvent>
 #include <QEvent>
 #include <QSet>
@@ -37,6 +38,11 @@
 #include <QWidget>
 
 namespace paleo::app::plugins::detail {
+
+namespace {
+// 记录当前安装全局 provider 的主窗（裸指针仅作身份比较，不用于解引用）。
+QWidget *g_markerUnitProviderOwner = nullptr;
+}
 
 // 层位叠加变化 / 格架新版本 → 点位地层格架绑定刷新（Auto 重算，Manual 标待复核）。
 QString sectionIdForCanvas(QWidget *mw, seismic::SeismicSectionCanvas *canvas,
@@ -128,13 +134,27 @@ private:
 void wireMarkerStratigraphyAutoRefresh(QWidget *mw,
                                        paleo::seismicobj::SeismicSectionObjectController *controller) {
   if (!mw || !controller) return;
-  paleo::seismicobj::SectionPointMarkerEditDialog::setFrameworkUnitChoiceProvider([mw] {
+  const QPointer<QWidget> safeMw(mw);
+  g_markerUnitProviderOwner = mw;
+  paleo::seismicobj::SectionPointMarkerEditDialog::setFrameworkUnitChoiceProvider([safeMw] {
     std::vector<std::pair<QString, QString>> out;
-    if (auto *fw = mw->findChild<SequenceFramework::FrameworkService *>()) {
+    if (!safeMw) return out;
+    // 另一主窗的对话框不返回本窗格架单位（静态 provider 的跨窗串台防线）。
+    if (QWidget *active = QApplication::activeWindow();
+        active && active != safeMw && !safeMw->isAncestorOf(active))
+      return out;
+    if (auto *fw = safeMw->findChild<SequenceFramework::FrameworkService *>()) {
       const auto f = fw->framework();
       for (const auto &u : SequenceFramework::leavesOf(f)) out.emplace_back(u.id, SequenceFramework::unitPath(f, u.id));
     }
     return out;
+  });
+  // 主窗销毁时清理全局 provider（仅当它仍属于本窗，避免误清后附着的新窗）。
+  QObject::connect(mw, &QObject::destroyed, [mw] {
+    if (g_markerUnitProviderOwner == mw) {
+      g_markerUnitProviderOwner = nullptr;
+      paleo::seismicobj::SectionPointMarkerEditDialog::setFrameworkUnitChoiceProvider({});
+    }
   });
   auto *watcher = new MarkerStratCanvasWatcher(mw, controller);
   watcher->watchTree(mw);

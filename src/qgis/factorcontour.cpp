@@ -226,7 +226,7 @@ bool generateContours(const QString &rasterPath, const QString &outputGpkg,
     setError( error, QStringLiteral( "contour interval must be positive (got %1)" ).arg( interval ) );
     return false;
   }
-  const QByteArray levelOption = QByteArray( "LEVEL_INTERVAL=" ) + QByteArray::number( interval );
+  const QByteArray levelOption = QByteArray( "LEVEL_INTERVAL=" ) + QByteArray::number( interval, 'g', 17 );
   return generateWithOption(rasterPath, outputGpkg, levelOption, error,
                             interval, cancelled, progress);
 }

@@ -225,8 +225,7 @@ void SingleFactorKrigingTests::farFieldTendsToMean()
     QVERIFY( std::isfinite( value ) );
   QVERIFY2( std::fabs( trend.values[1] - trend.values[2] ) <= 1e-9,
             qPrintable( QStringLiteral( "plateau %1 vs %2" ).arg( trend.values[1] ).arg( trend.values[2] ) ) );
-  // 与 (b) 的短变程口径对照：平台值可以不等于均值（差值如实报出，不写死）。
-  QVERIFY( std::fabs( trend.values[2] - mean ) >= 0.0 );
+  // 与 (b) 的短变程口径对照：平台值可以不等于均值（差值如实记录，不写死）。
 }
 
 // 自动拟合（range<=0）端到端：拟合成功 → methodActual=kriging 且解出克里金格。

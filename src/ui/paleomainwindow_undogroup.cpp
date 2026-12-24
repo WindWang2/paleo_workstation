@@ -23,6 +23,7 @@
 #include "workspace/stratigraphycorrview.h"
 #include "workspace/workspaceviewloaders.h"
 #include "wellcomposite/wellcompositeview.h"
+#include "wellcomposite/derivedsink.h"
 #include "wellsection/wellsectionpanel.h"
 #include "wellsection/wellsectionview.h"
 #include "seismic3d/seismic3dview.h"
@@ -155,6 +156,11 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   wellHooks.loadWellData = std::move(refs.loadWellData);
   wellHooks.resolveWellLocation = std::move(refs.resolveWellLocation);
   wellHooks.onViewCreated = std::move(refs.onWellViewCreated);
+  PaleoMainWindow *derivedWin = refs.window;
+  wellHooks.watchDerivedSink = [derivedWin](WellComposite::WellCompositePanel *panel) {
+    if (derivedWin && panel && derivedWin->wellCompositeDerivedSink())
+      derivedWin->wellCompositeDerivedSink()->watchPanel(panel);
+  };
   (void)registry->registerFactory(WellComposite::createWellCompositeViewFactory(std::move(wellHooks)));
 
   registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kWellSection));

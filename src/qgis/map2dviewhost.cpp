@@ -191,12 +191,12 @@ void Map2DViewHost::applyInitialExtent(QgsProject *project) {
       if (validFiniteExtent(refExt)) {
         const auto srcCrs = mainCanvas->mapSettings().destinationCrs();
         const auto dstCrs = m_canvas->mapSettings().destinationCrs();
-        if (srcCrs.isValid() && dstCrs.isValid() && srcCrs != dstCrs) {
+        if (!srcCrs.isValid() || !dstCrs.isValid()) {
+          refExt = QgsRectangle();
+        } else if (srcCrs != dstCrs) {
           try {
             QgsCoordinateTransform xform(srcCrs, dstCrs, m_canvas->mapSettings().transformContext());
-            if (xform.isValid()) {
-              refExt = xform.transformBoundingBox(refExt);
-            }
+            refExt = xform.isValid() ? xform.transformBoundingBox(refExt) : QgsRectangle();
           } catch (const QgsCsException &) {
             refExt = QgsRectangle();
           }
@@ -381,12 +381,14 @@ void Map2DViewHost::setExtentRect(double minX,
   if (!crsAuthId.isEmpty()) {
     const QgsCoordinateReferenceSystem srcCrs(crsAuthId);
     const QgsCoordinateReferenceSystem dstCrs = m_canvas->mapSettings().destinationCrs();
-    if (srcCrs.isValid() && dstCrs.isValid() && srcCrs != dstCrs) {
+    if (!srcCrs.isValid() || !dstCrs.isValid())
+      return;
+    if (srcCrs != dstCrs) {
       try {
         QgsCoordinateTransform xform(srcCrs, dstCrs, m_canvas->mapSettings().transformContext());
-        if (xform.isValid()) {
-          rect = xform.transformBoundingBox(rect);
-        }
+        if (!xform.isValid())
+          return;
+        rect = xform.transformBoundingBox(rect);
       } catch (const QgsCsException &) {
         return;
       }
@@ -426,12 +428,14 @@ void Map2DViewHost::centerOnPoint(double x, double y, const QString &crsAuthId) 
   if (!crsAuthId.isEmpty()) {
     const QgsCoordinateReferenceSystem srcCrs(crsAuthId);
     const QgsCoordinateReferenceSystem dstCrs = m_canvas->mapSettings().destinationCrs();
-    if (srcCrs.isValid() && dstCrs.isValid() && srcCrs != dstCrs) {
+    if (!srcCrs.isValid() || !dstCrs.isValid())
+      return;
+    if (srcCrs != dstCrs) {
       try {
         QgsCoordinateTransform xform(srcCrs, dstCrs, m_canvas->mapSettings().transformContext());
-        if (xform.isValid()) {
-          pt = xform.transform(pt);
-        }
+        if (!xform.isValid())
+          return;
+        pt = xform.transform(pt);
       } catch (const QgsCsException &) {
         return;
       }
@@ -454,13 +458,20 @@ void Map2DViewHost::showRemoteCursor(double x, double y, const QString &crsAuthI
   if (!crsAuthId.isEmpty()) {
     const QgsCoordinateReferenceSystem srcCrs(crsAuthId);
     const QgsCoordinateReferenceSystem dstCrs = m_canvas->mapSettings().destinationCrs();
-    if (srcCrs.isValid() && dstCrs.isValid() && srcCrs != dstCrs) {
+    if (!srcCrs.isValid() || !dstCrs.isValid()) {
+      clearRemoteCursor();
+      return;
+    }
+    if (srcCrs != dstCrs) {
       try {
         QgsCoordinateTransform xform(srcCrs, dstCrs, m_canvas->mapSettings().transformContext());
-        if (xform.isValid()) {
-          pt = xform.transform(pt);
+        if (!xform.isValid()) {
+          clearRemoteCursor();
+          return;
         }
+        pt = xform.transform(pt);
       } catch (const QgsCsException &) {
+        clearRemoteCursor();
         return;
       }
     }

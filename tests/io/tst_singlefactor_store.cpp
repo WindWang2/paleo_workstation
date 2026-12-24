@@ -13,6 +13,7 @@
 #include <ogr_spatialref.h>
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
@@ -338,10 +339,21 @@ void SingleFactorStoreTests::migrationAbortsWhenWalCheckpointBusy()
     QVERIFY2( cli.waitForStarted( 10000 ), "sqlite3 start failed" );
     cli.write( QStringLiteral( "UPDATE gpkg_contents SET last_change = '2001-01-01T00:00:00.000Z';\n" ).toUtf8() );
     cli.waitForBytesWritten( 10000 );
-    QThread::msleep( 300 );
-    QVERIFY2( QFileInfo::exists( path + QStringLiteral( "-wal" ) ) &&
-                  QFileInfo( path + QStringLiteral( "-wal" ) ).size() > 0,
-              "CLI 提交应留下滞留 WAL 帧" );
+    // 轮询 -wal 出现且非空（带超时），不靠固定 msleep 猜 CLI 提交完成。
+    QElapsedTimer walWait;
+    walWait.start();
+    qint64 walSize = 0;
+    while ( walWait.elapsed() < 10000 )
+    {
+      const QFileInfo walInfo( path + QStringLiteral( "-wal" ) );
+      if ( walInfo.exists() && walInfo.size() > 0 )
+      {
+        walSize = walInfo.size();
+        break;
+      }
+      QThread::msleep( 20 );
+    }
+    QVERIFY2( walSize > 0, "CLI 提交应留下滞留 WAL 帧" );
 
     ConstraintStore store( path );
     QString migrateError;

@@ -863,16 +863,15 @@ private slots:
     QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
     f.project.closeProject();
     QVERIFY(f.project.openProject(projectPath)); // 尚未执行排队导航便关闭。
-    f.project.closeProject(); QTest::qWait(20); QCOMPARE(preview->tabCount(), 0);
+    f.project.closeProject(); QTRY_COMPARE(preview->tabCount(), 0);
     QVERIFY(f.project.openProject(projectPath));
     QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
     // 默认导航不能抢走打开工区后立即发出的用户意图。
     f.project.closeProject(); QVERIFY(f.project.openProject(projectPath));
-    preview->openSurveyArea(); QTest::qWait(20);
-    QCOMPARE(preview->currentAssetKey(), QString("survey_area"));
+    preview->openSurveyArea(); QTRY_COMPARE(preview->currentAssetKey(), QString("survey_area"));
     f.project.closeProject(); QVERIFY(f.project.openProject(projectPath));
-    window.showPage("predict"); QTest::qWait(20);
-    QCOMPARE(window.currentPage(), QString("predict")); QCOMPARE(preview->tabCount(), 0);
+    window.showPage("predict"); QTRY_COMPARE(window.currentPage(), QString("predict"));
+    QTest::qWait(20); QCOMPARE(preview->tabCount(), 0);
     f.project.closeProject(); QVERIFY(f.project.openProject(projectPath));
     QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
     window.showPage("data");

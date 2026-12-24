@@ -61,19 +61,19 @@ struct Candidate {
 
 double peakProminence(const std::vector<double> &values, int peak) {
   const double height = values[static_cast<std::size_t>(peak)];
-  double leftMinimum = values.front();
+  double leftMinimum = height;
   for (int i = peak - 1; i >= 0; --i) {
     const double value = values[static_cast<std::size_t>(i)];
+    leftMinimum = std::min(leftMinimum, value);
     if (value > height)
       break;
-    leftMinimum = std::min(leftMinimum, value);
   }
-  double rightMinimum = values.back();
+  double rightMinimum = height;
   for (int i = peak + 1; i < static_cast<int>(values.size()); ++i) {
     const double value = values[static_cast<std::size_t>(i)];
+    rightMinimum = std::min(rightMinimum, value);
     if (value > height)
       break;
-    rightMinimum = std::min(rightMinimum, value);
   }
   return height - std::max(leftMinimum, rightMinimum);
 }

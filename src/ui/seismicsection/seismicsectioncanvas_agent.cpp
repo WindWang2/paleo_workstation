@@ -13,7 +13,6 @@ namespace {
 
 // 与既有 setter 的判定容差一致（setGain/setContrast 1e-4，setAmplitudeThreshold 1e-3）
 constexpr float kFloatTolerance = 1e-4f;
-constexpr int kMaxBatchGainCurveNodes = 32;
 
 bool gainCurvesEqual(const std::vector<SectionGainNode> &a,
                      const std::vector<SectionGainNode> &b) {
@@ -85,8 +84,8 @@ bool SeismicSectionCanvas::applyGainBatch(float gain, bool polarityInverted, boo
         return false;
     if (agcWindowMs < 20 || agcWindowMs > 5000)
         return false;
-    if (gainCurve.size() > static_cast<std::size_t>(kMaxBatchGainCurveNodes))
-        return false;
+    // 节点数上限由 Agent 工具边界（seismicdisplaytools）把关；画布层不得因
+    // 既有用户曲线 >32 节点而整批拒绝（否则 set_gain/归还基线都会静默失效）。
     for (const SectionGainNode &node : gainCurve) {
         if (!std::isfinite(node.twtMs) || !std::isfinite(node.gain) ||
             node.gain < 0.01 || node.gain > 100.0)

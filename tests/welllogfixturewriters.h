@@ -199,15 +199,15 @@ namespace dlisfix
     return lrs;
   }
   // 带段尾（pad/checksum/trailing-length）的 LRS：attrs 置相应位。
-  // RP66 尾部顺序：填充（含 padcount）→ 校验和 → 尾长。校验和按 Appendix E
-  // 覆盖段头+体+填充（不含校验和与尾长），以大端 UNORM 写入。
+  // RP66 尾部顺序：填充（pad 字节后跟 padcount）→ 校验和 → 尾长。校验和按
+  // Appendix E 覆盖段头+体+填充（不含校验和与尾长），以大端 UNORM 写入。
   inline QByteArray logicalRecordSegmentTrailer(uchar type, quint8 attrs,
                                          const QByteArray &body, int padCount,
                                          bool withTrailLen, bool withChecksum)
   {
     QByteArray pad;
-    pad.append(char(uchar(padCount + 1))); // 计数含自身：1 计数字节 + padCount 个 pad
-    pad.append(QByteArray(padCount, '\0'));
+    pad.append(QByteArray(padCount, '\0')); // padcount 位于填充区最后：pad 字节 + 1 计数字节
+    pad.append(char(uchar(padCount + 1)));
     const int total = 4 + body.size() + pad.size() + (withChecksum ? 2 : 0) +
                       (withTrailLen ? 2 : 0);
     QByteArray covered;
@@ -580,7 +580,8 @@ namespace lisfix
     }
     else if (d.absentReprc)
     {
-      entry(12, 2, d.absentReprc, u16be(quint64(d.absentValue))); // 缺席值
+      entry(12, 2, d.absentReprc,
+            u16be(quint64(quint16(qint16(d.absentValue))))); // 缺席值（i16 补码位模式）
     }
     entry(0, 0, 0, QByteArray()); // 终止条目
     for (const LisSpec &sp : d.specs)

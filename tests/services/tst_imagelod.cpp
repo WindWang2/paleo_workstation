@@ -174,11 +174,22 @@ class TestImageLod : public QObject
       for (int i = 0; i < LodPolicy::kFullCacheEntries; ++i)
         QVERIFY(!cache.acquire(QStringLiteral("k%1").arg(i), files.at(i)).isNull());
       QCOMPARE(cache.size(), LodPolicy::kFullCacheEntries);
-      // 第 9 张进 → 最旧 k0 逐出。
+      // 命中刷新 LRU：再 acquire k0 把它移到最近使用端。
+      QVERIFY(!cache.acquire(QStringLiteral("k0"), files.at(0)).isNull());
+      QCOMPARE(cache.size(), LodPolicy::kFullCacheEntries);
+      // 第 9 张进 → 最旧 k1（而非刚命中的 k0）逐出。
       QVERIFY(!cache.acquire(QStringLiteral("k9"), files.at(9)).isNull());
       QCOMPARE(cache.size(), LodPolicy::kFullCacheEntries);
-      QVERIFY(cache.peek(QStringLiteral("k0")).isNull());
+      QVERIFY(!cache.peek(QStringLiteral("k0")).isNull());
+      QVERIFY(cache.peek(QStringLiteral("k1")).isNull());
       QVERIFY(!cache.peek(QStringLiteral("k9")).isNull());
+      // peek 不刷新使用序：重新装填后只 peek k0，再进一张仍逐出 k0。
+      cache.clear();
+      for (int i = 0; i < LodPolicy::kFullCacheEntries; ++i)
+        QVERIFY(!cache.acquire(QStringLiteral("k%1").arg(i), files.at(i)).isNull());
+      QVERIFY(!cache.peek(QStringLiteral("k0")).isNull());
+      QVERIFY(!cache.acquire(QStringLiteral("k9"), files.at(9)).isNull());
+      QVERIFY(cache.peek(QStringLiteral("k0")).isNull());
       // 坏路径装载失败不占额。
       QVERIFY(cache.acquire(QStringLiteral("bad"),
                             dir.filePath(QStringLiteral("nope.jpg")))

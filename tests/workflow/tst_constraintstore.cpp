@@ -94,10 +94,24 @@ private slots:
     QThread *b = QThread::create( [&] { worker( QStringLiteral( "b-" ), &okB, &errB ); } );
     a->start();
     b->start();
-    a->wait( 60000 );
-    b->wait( 60000 );
+    const bool joinedA = a->wait( 60000 );
+    const bool joinedB = b->wait( 60000 );
+    if ( !joinedA )
+    {
+      a->requestInterruption();
+      a->terminate();
+      a->wait();
+    }
+    if ( !joinedB )
+    {
+      b->requestInterruption();
+      b->terminate();
+      b->wait();
+    }
     delete a;
     delete b;
+    QVERIFY2( joinedA, "worker A deadlocked (60s wait timeout)" );
+    QVERIFY2( joinedB, "worker B deadlocked (60s wait timeout)" );
     QCOMPARE( okA, 5 );
     QCOMPARE( okB, 5 );
 

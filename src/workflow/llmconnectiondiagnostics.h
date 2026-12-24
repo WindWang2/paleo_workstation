@@ -70,6 +70,7 @@ private:
     ChatToolCall frame; // 严格匹配后的真实调用帧（回放原样，不重建）
     int callCount = 0;
     bool observed = false;
+    int deltaAtFollowUp = 0; // 第二请求发出前的文本增量计数（核对第二跳文本产出）
   };
 
   // 本地规则（W1）

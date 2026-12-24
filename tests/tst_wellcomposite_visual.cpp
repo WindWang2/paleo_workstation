@@ -475,8 +475,8 @@ private slots:
   {
     QTemporaryDir dir;
     WellCompositePanel panel;
-    panel.setProjectName(QStringLiteral("LegendCase"));
     panel.setProjectName(QStringLiteral("ExportPngCase"));
+    QCOMPARE(panel.projectName(), QStringLiteral("ExportPngCase"));
     panel.resize(900, 600);
     panel.show();
     QApplication::processEvents();

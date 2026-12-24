@@ -5,7 +5,9 @@
 
 namespace paleo::wellfacies {
 bool UnitScope::valid() const {
-  if (!unit.isValid() || unit.revision.isEmpty() || occurrenceKeys.size() > 32) return false;
+  // 二级层段尚未贯通 JSON/schema 与 occurrence 窗口解析，明确拒绝以免退化为一级整段。
+  if (!unit.isValid() || unit.isSecondaryInterval() || unit.revision.isEmpty() ||
+      occurrenceKeys.size() > 32) return false;
   QSet<QString> keys;
   for (const auto &key : occurrenceKeys) {
     if (key.isEmpty() || key.toUtf8().size() > 256 || keys.contains(key)) return false;

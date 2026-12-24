@@ -17,9 +17,44 @@ set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythondelivery_manifest.cp
   PALEO_DELIVERY_SUMMARY_SHA="${_paleo_python_summary_sha}"
   PALEO_DELIVERY_QUALITY_SHA="${_paleo_delivery_quality_sha}"
   PALEO_DELIVERY_CORRELATION_SHA="${_paleo_delivery_correlation_sha}")
-# Deployment-only native installer; neither a default install nor an Agent tool.
+# 离线部署工具只依赖 Qt6::Core 的最小闭包：环境/交付源独立编译进本 exe，
+# 不链 paleo_runtime DLL（DLL 化后 paleo_services_pythonruntime INTERFACE 会
+# 拖入整条 QGIS/GDAL 栈）。目标名不带 paleo_ 前缀：源码 owner 仍是
+# paleo_services_pythonruntime_obj（module-sources 单一归属，不重复登记）。
+add_library(pythonenv_core_obj OBJECT
+  src/services/pythonruntime.cpp
+  src/services/pythonruntime_probe.cpp
+  src/services/pythondelivery.cpp src/services/pythondelivery_manifest.cpp
+  src/services/pythondelivery_files.cpp src/services/pythondelivery_store.cpp
+  src/services/pythonenvironmentconfig.cpp src/services/pythonenvironmentconfig_io.cpp
+  src/services/pythonenvironmentconfig_validate.cpp src/services/pythonenvironmentregistry.cpp
+  src/services/pythoninputbundle.cpp src/services/pythonprocess.cpp
+  src/services/pythonsandboxprovider.cpp src/services/pythontrustedreadiness.cpp)
+if(WIN32)
+  target_sources(pythonenv_core_obj PRIVATE
+    src/services/pythonprocess_windows.cpp src/services/pythonprocess_windows_job.cpp
+    src/services/pythonprocess_windows_launch.cpp src/services/pythonsandbox_windows_security.cpp
+    src/services/pythonsandbox_windows_journal.cpp src/services/pythonsandbox_windows_snapshot.cpp)
+  target_link_libraries(pythonenv_core_obj PRIVATE advapi32 ole32)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND Qt6_VERSION VERSION_GREATER_EQUAL "6.7")
+  target_sources(pythonenv_core_obj PRIVATE
+    src/services/pythonprocess_linux.cpp src/services/pythonprocess_linux_helpers.cpp
+    src/services/pythonsandbox_linux.cpp src/services/pythonsandbox_linux_image.cpp)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_sources(pythonenv_core_obj PRIVATE src/services/pythonprocess_linux_unsupported.cpp)
+endif()
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR Qt6_VERSION VERSION_LESS "6.7")
+  target_sources(pythonenv_core_obj PRIVATE src/services/pythonsandbox_linux_unsupported.cpp)
+endif()
+target_include_directories(pythonenv_core_obj PUBLIC "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(pythonenv_core_obj PUBLIC Qt6::Core)
 add_executable(paleo_python_environment EXCLUDE_FROM_ALL src/app/pythonenvironment_main.cpp)
-target_link_libraries(paleo_python_environment PRIVATE paleo_services_pythonruntime)
+target_link_libraries(paleo_python_environment PRIVATE pythonenv_core_obj)
+if(NOT WIN32)
+  set_target_properties(paleo_python_environment PROPERTIES
+    INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}"
+    INSTALL_RPATH_USE_LINK_PATH FALSE)
+endif()
 install(TARGETS paleo_python_environment RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
   COMPONENT AgentPythonDeployment EXCLUDE_FROM_ALL)
 target_sources(paleo_services_pythonruntime_obj PRIVATE src/services/pythoninputbundle.cpp src/services/pythonprocess.cpp

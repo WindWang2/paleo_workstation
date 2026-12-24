@@ -629,9 +629,11 @@ void TestAiAssistDock::sessionSwitchRoundTripsContentAndScroll() {
   dock.show();
   controller.loadSession(longSession.id);
   QScrollBar *scroll = transcript->verticalScrollBar();
+  QTRY_VERIFY_WITH_TIMEOUT(scroll->maximum() > 0, 3000); // 等布局撑开，避免 0==0 假绿
   const int stored = qMax(1, scroll->maximum() / 2);
   scroll->setValue(stored);
-  const int effective = scroll->value(); // 布局未撑开时为 0（断言仍成立）
+  const int effective = scroll->value();
+  QVERIFY2(effective > 0, "scroll position must be non-zero before switching sessions");
   controller.loadSession(idA);
   controller.loadSession(longSession.id);
   QCOMPARE(scroll->value(), effective);

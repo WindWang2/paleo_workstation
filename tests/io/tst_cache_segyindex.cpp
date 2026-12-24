@@ -31,7 +31,7 @@ class CacheSegyIndexTests : public QObject
     void versionReject();
     void openCachedHitEqualsColdScan();
     void checkpointResumeAfterCancel();
-    void incrementalRescanOnAppend();
+    void appendRebuildsAndCompleteIndexNotResumable();
     void checkpointAuditRejectsTampered();
     void badTraceSkipKeepsIndex();
     void gapStatsReportMissing();
@@ -263,12 +263,13 @@ void CacheSegyIndexTests::checkpointResumeAfterCancel()
   QVERIFY(!done.lastScanPartial());
 }
 
-void CacheSegyIndexTests::incrementalRescanOnAppend()
+void CacheSegyIndexTests::appendRebuildsAndCompleteIndexNotResumable()
 {
   const QString sgy = m_dir.filePath("h.sgy");
   QVERIFY(PerfFixtures::makeSyntheticSegy(sgy, 40, 40, 20) > 0);
-  // 4MB 以上才会走并行/续扫路径——40×40×20 太小（~1.3MB），直接用顺序
-  // openCached 也行：这里验证 loadForResume 的前缀判据。
+  // 40×40×20 太小（~1.3MB）不走并行/续扫；这里验证两件事：
+  // ① 完整索引（非 checkpoint）loadForResume 拒绝并给出原因；
+  // ② 追加改变身份后 openCached 全量重建索引。
   const QString idx = cacheDir();
   SegyReader r;
   QString err;
@@ -289,7 +290,8 @@ void CacheSegyIndexTests::incrementalRescanOnAppend()
   SegyIndexStore store(idx);
   QString reason;
   const auto resumable = store.loadForResume(QFileInfo(sgy), &reason);
-  Q_UNUSED(resumable); // 完整索引（非 checkpoint）不可续扫——load 只认完整身份
+  QVERIFY(!resumable.has_value());
+  QCOMPARE(reason, QStringLiteral("not a checkpoint")); // 完整索引不可续扫
   // 追加后完整索引身份失配 → openCached 重建。
   SegyReader r2;
   QVERIFY(r2.openCached(sgy, idx, &err));
@@ -655,15 +657,20 @@ void CacheSegyIndexTests::parallelDialectMatchesSequential()
   QVERIFY2(par.openCached(sgy, m_dir.filePath("idxA"), &err), qPrintable(err));
   QVERIFY2(sameIndexAs(par, seq, &err), qPrintable(err));
 
-  // 路径 2：checkpoint 续扫——首遍立刻取消落 checkpoint，第二遍 resumeScan。
+  // 路径 2：checkpoint 续扫——首遍计数取消（越过首批检查点后）落 checkpoint，
+  // 第二遍 resumeScan 续扫。
   const QString idxB = m_dir.filePath("idxB");
   {
     SegyReader r;
     SegyOptions opts;
-    opts.cancel = [] { return true; };
+    std::atomic<int> checks{0};
+    opts.cancel = [&checks] { return checks.fetch_add(1) >= 2; };
     QVERIFY(!r.openCached(sgy, idxB, &err, &opts));
     QVERIFY(r.lastScanPartial());
+    QVERIFY(r.traceCount() > 0); // 分片已收道——checkpoint 非空
+    QVERIFY(r.traceCount() < seq.traceCount());
   }
+  QVERIFY(!QDir(idxB).entryList({QStringLiteral("*.psx")}, QDir::Files).isEmpty());
   SegyReader resumed;
   QVERIFY2(resumed.openCached(sgy, idxB, &err), qPrintable(err));
   QVERIFY2(sameIndexAs(resumed, seq, &err), qPrintable(err));

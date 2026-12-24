@@ -498,7 +498,11 @@ paleo::Result<SystemDocument> fromJson( const QJsonObject &obj )
   doc.binding.stale = b.value( QStringLiteral( "stale" ) ).toBool( false );
   doc.binding.staleReason = b.value( QStringLiteral( "staleReason" ) ).toString();
 
-  for ( const QJsonValue &val : obj.value( QStringLiteral( "sources" ) ).toArray() )
+  const QJsonValue sourcesVal = obj.value( QStringLiteral( "sources" ) );
+  if ( !sourcesVal.isArray() )
+    return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_json" ),
+                                                 QStringLiteral( "sources 缺失或不是数组" ) );
+  for ( const QJsonValue &val : sourcesVal.toArray() )
   {
     if ( !val.isObject() )
       return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_json" ),
@@ -542,7 +546,11 @@ paleo::Result<SystemDocument> fromJson( const QJsonObject &obj )
     doc.sources.append( s );
   }
 
-  for ( const QJsonValue &val : obj.value( QStringLiteral( "sinks" ) ).toArray() )
+  const QJsonValue sinksVal = obj.value( QStringLiteral( "sinks" ) );
+  if ( !sinksVal.isArray() )
+    return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_json" ),
+                                                 QStringLiteral( "sinks 缺失或不是数组" ) );
+  for ( const QJsonValue &val : sinksVal.toArray() )
   {
     if ( !val.isObject() )
       return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_json" ),
@@ -554,7 +562,7 @@ paleo::Result<SystemDocument> fromJson( const QJsonObject &obj )
     for ( const QJsonValue &ptVal : o.value( QStringLiteral( "polygon" ) ).toArray() )
     {
       const QJsonArray xy = ptVal.toArray();
-      if ( xy.size() < 2 )
+      if ( xy.size() < 2 || !xy[0].isDouble() || !xy[1].isDouble() )
         return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_json" ),
                                                      QStringLiteral( "sink 多边形顶点格式错误" ) );
       k.polygon.append( QPointF( xy[0].toDouble(), xy[1].toDouble() ) );

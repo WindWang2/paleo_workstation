@@ -269,7 +269,6 @@ namespace
       return QStringLiteral("seismic_volume");
     return QStringLiteral("reference");
   }
-
   // 与 resolveWell 同口径：按序尝试候选名——恰好 1 个匹配即绑定；0 个换下
   // 一个名字；≥2 个标 entityAmbiguous 不再往后试（歧义不猜）。
   void proposeWell(PlannedItem &item, const QStringList &tried,
@@ -303,7 +302,6 @@ namespace
     if (!names.isEmpty())
       item.entityName = names.front(); // 零匹配：名字留作未决展示，不建井
   }
-
   // 多井文件（井分层）：每个井名一条匹配——任一名字双候选 → 歧义；恰好一个
   // 唯一命中 → entityId；多命中 → entityId 留空、entityName 记已决名集合。
   void proposeWellMulti(PlannedItem &item, const QStringList &names,
@@ -355,7 +353,7 @@ namespace
     if (prefix.isEmpty())
       return; // 读不了：导入期如实失败，plan 不猜
     const QVector<WellHeadRecord> rows = paleo::io::isWellTableContainer(path)
-        ? paleo::io::readWellTable(path).heads : parseWellHeadText(prefix);
+        ? paleo::io::previewWellTable(path).heads : parseWellHeadText(prefix);
     QHash<QString, int> normCount;
     for (const WellHeadRecord &r : rows)
       normCount[DataCatalog::normalizeWellName(r.name)] += 1;
@@ -434,7 +432,7 @@ namespace
     QStringList names;
     const QByteArray prefix = readFilePrefix(item.path, kIdentityPeekBytes);
     const auto tops = paleo::io::isWellTableContainer(item.path)
-        ? paleo::io::readWellTable(item.path).tops : parseWellTopsText(prefix);
+        ? paleo::io::previewWellTable(item.path).tops : parseWellTopsText(prefix);
     for (const WellTopRecord &t : tops)
       if (!names.contains(t.wellName))
         names.append(t.wellName);
@@ -542,7 +540,6 @@ namespace
       if (!scanProgress(seen, path))
         cancelled = true;
     };
-
     // ---- plan 期 sha256：≤200MB 才算；SEG-Y 留空、永不因 plan 去重拦截。
     // 哈希是 plan 期的主要重活——每个待哈希文件回调一次扫描进度（枚举本身
     // 只 stat，不报；>200MB 不哈希的文件无回调，重活在执行段另有行进度）。
@@ -568,11 +565,9 @@ namespace
       plan.issues.append(QStringLiteral("已取消"));
       return plan;
     }
-
     // ---- 身份匹配（只读 catalog；歧义/零匹配如实未决，不猜）----
     for (PlannedItem &item : plan.items)
       proposeIdentity(item, catalog);
-
     // ---- sha 去重：catalog.versionBySha256 命中 → duplicateOf + decision=skip
     // （确认框可改；同一 sha 只查一次）。快照路径下重哈希发生在调用线程
     // （worker）——这正是 plan 期要搬出 GUI 的重活。
@@ -610,7 +605,6 @@ namespace
             QStringLiteral("重复：与已注册版本 %1 字节相同").arg(vid);
       }
     }
-
     // ---- 主关联建议：同 (entity,role) 首成员 → true；该角色槽在 catalog 已被
     // 已决链接占用的项不建议（首个占用者保持其主关联）。
     QSet<QString> seen;
@@ -907,36 +901,42 @@ namespace paleo::dataimport_detail
 void rollbackFailedRow(ImportSession &session,
                        const DataCatalog::StagingCheckpoint &cp)
 {
+  if (!cp.isValid()) return;
   DataCatalog *cat = session.cat.get();
-  QStringList stagedDirs;
+  QStringList stagedDirs, rolledBackAssets, rolledBackPaths;
   // resolvedVersionPath 出来的路径经 canonicalFilePath 规范化；stagingRoot
   // 原串可能含符号链接前缀——两端统一 canonical 再比，否则 startsWith 恒假、
   // 暂存文件漏删（随后被 moveStagedFiles 当孤儿搬进工程）。
   const QString rootCanon = QFileInfo(session.stagingRoot).canonicalFilePath();
-  if (!rootCanon.isEmpty())
-  {
-    const QVector<CatalogOp> ops = cat->journal();
-    for (int i = cp.journalSize; i < ops.size(); ++i)
-    {
-      const CatalogOp &op = ops.at(i);
-      if (op.kind == CatalogOp::Kind::AddVersion) {
-        const auto version = cat->versionById(op.version.id);
-        if (version.managed) {
-          const QString abs = cat->versionFilePath(version);
-          if (abs.startsWith(rootCanon + QLatin1Char('/')))
-            stagedDirs.append(QFileInfo(abs).absolutePath());
-        }
-        CatalogVersion model; model.managed = true;
-        model.path = version.extra.value("nativeModel").toMap().value("path").toString();
-        if (!model.path.isEmpty()) {
-          const auto path = DataCatalog::resolvedVersionPath(session.stagingRoot, model);
-          if (path.startsWith(rootCanon + QLatin1Char('/')))
-            stagedDirs.append(QFileInfo(path).absolutePath());
-        }
+  const QVector<CatalogOp> ops = cat->journal();
+  for (int i = cp.journalSize; i < ops.size(); ++i) {
+    const CatalogOp &op = ops.at(i);
+    if (op.kind == CatalogOp::Kind::AddAsset) rolledBackAssets.append(op.asset.id);
+    if (op.kind == CatalogOp::Kind::AddVersion) {
+      const auto version = cat->versionById(op.version.id);
+      rolledBackPaths.append(DataCatalog::resolvedVersionPath(session.projectDir, version));
+      if (!rootCanon.isEmpty() && version.managed) {
+        const QString abs = cat->versionFilePath(version);
+        if (abs.startsWith(rootCanon + QLatin1Char('/'))) stagedDirs.append(QFileInfo(abs).absolutePath());
+      }
+      CatalogVersion model; model.managed = true;
+      model.path = version.extra.value("nativeModel").toMap().value("path").toString();
+      if (!model.path.isEmpty()) {
+        const auto path = DataCatalog::resolvedVersionPath(session.stagingRoot, model);
+        if (!rootCanon.isEmpty() && path.startsWith(rootCanon + QLatin1Char('/')))
+          stagedDirs.append(QFileInfo(path).absolutePath());
       }
     }
   }
   cat->rollbackStaging(cp);
+  // IO-01-F05：失败行已记的 Imported/LayerDeclared 事件随回滚一并剔除——
+  // 资产/版本已撤销，提交后不得再发射指向它们的事件。
+  for (int i = session.events.size() - 1; i >= 0; --i) {
+    const ImportEvent &e = session.events.at(i);
+    if ((e.kind == ImportEvent::Kind::Imported && rolledBackAssets.contains(e.assetId)) ||
+        (e.kind == ImportEvent::Kind::LayerDeclared && rolledBackPaths.contains(e.decl.source)))
+      session.events.removeAt(i);
+  }
   for (const QString &dir : std::as_const(stagedDirs))
   {
     QDir d(dir);

@@ -201,10 +201,10 @@ bool collectSegmentAnchors(const WellInterpretation &target,
                            const std::string &endId, double effectiveEnd,
                            int templateCount, bool isOpen,
                            std::vector<paleo::stratigraphy_web::SequenceAnchor> &anchors,
-                           std::map<int, const InterpretationBoundary *> &pinned) {
+                           std::map<int, std::string> &pinned) {
   anchors = {{0, topMd}, {templateCount, effectiveEnd}};
-  pinned[0] = boundaryById(target, topId);
-  pinned[templateCount] = boundaryById(target, endId);
+  pinned[0] = topId;
+  pinned[templateCount] = endId;
 
   std::vector<const InterpretationBoundary *> locks;
   for (const auto &b : target.boundaries)
@@ -239,7 +239,7 @@ bool collectSegmentAnchors(const WellInterpretation &target,
     const int idx = int(pos - chain.begin());
     if (idx > 0 && idx < templateCount) {
       anchors.push_back({idx, lock->md});
-      pinned[idx] = lock;
+      pinned[idx] = lock->id;
     }
   }
   std::sort(anchors.begin(), anchors.end(),
@@ -257,6 +257,12 @@ bool runWebSemimarkovSegment(WellInterpretation &target, const WellInterpretatio
   const auto *rBot = boundaryNamed(reference, bottomName);
   if (!tTop || !tBot || !(tBot->md > tTop->md) || !rTop || !rBot || !(rBot->md > rTop->md))
     return false;
+  // Boundary pointers dangle once cycles/boundaries are erased or pushed back
+  // below; keep the endpoint identity by value for the whole rebuild.
+  const std::string topBoundaryId = tTop->id;
+  const std::string bottomBoundaryId = tBot->id;
+  const double topMd = tTop->md;
+  const double bottomMd = tBot->md;
   if (hasManualSegmentCycles(target, segment))
     return false;
 
@@ -282,12 +288,12 @@ bool runWebSemimarkovSegment(WellInterpretation &target, const WellInterpretatio
     return false;
   }
   const double obsMin = normTarget.depth.front(), obsMax = normTarget.depth.back();
-  if (tTop->md < obsMin - 1e-6 || tTop->md >= obsMax - 2.0) {
+  if (topMd < obsMin - 1e-6 || topMd >= obsMax - 2.0) {
     if (warnOut) *warnOut = QStringLiteral("顶界超出有效测井观测范围");
     return false;
   }
-  const bool isOpen = tBot->md > obsMax + 1e-6;
-  const double effectiveEnd = isOpen ? obsMax : tBot->md;
+  const bool isOpen = bottomMd > obsMax + 1e-6;
+  const double effectiveEnd = isOpen ? obsMax : bottomMd;
 
   paleo::stratigraphy_web::CurveSeries targetCurve;
   targetCurve.depth = normTarget.depth;
@@ -305,8 +311,8 @@ bool runWebSemimarkovSegment(WellInterpretation &target, const WellInterpretatio
   }
 
   std::vector<paleo::stratigraphy_web::SequenceAnchor> anchors;
-  std::map<int, const InterpretationBoundary *> pinned;
-  if (!collectSegmentAnchors(target, tTop->id, tTop->md, tBot->id, effectiveEnd,
+  std::map<int, std::string> pinned;
+  if (!collectSegmentAnchors(target, topBoundaryId, topMd, bottomBoundaryId, effectiveEnd,
                              int(refModel.cycles.size()), isOpen, anchors, pinned)) {
     if (warnOut) *warnOut = QStringLiteral("内部保护点与参考模板数量不兼容");
     return false;
@@ -336,8 +342,8 @@ bool runWebSemimarkovSegment(WellInterpretation &target, const WellInterpretatio
 
   const auto evidenceByPos = buildPositionalEvidence(orchestrated);
   std::vector<std::string> boundIds(orchestrated.depths.size());
-  boundIds.front() = tTop->id;
-  boundIds.back() = tBot->id;
+  boundIds.front() = topBoundaryId;
+  boundIds.back() = bottomBoundaryId;
   if (isOpen) {
     InterpretationBoundary endB;
     endB.id = "webseq-" + runId.toStdString() + "-" + segment + "-end";
@@ -354,8 +360,8 @@ bool runWebSemimarkovSegment(WellInterpretation &target, const WellInterpretatio
     for (const auto &anc : anchors) {
       if (anc.templateIndex > 0 && anc.templateIndex < int(refModel.cycles.size()) &&
           std::abs(orchestrated.depths[i] - anc.depth) < 1e-6 && pinned.count(anc.templateIndex) &&
-          pinned[anc.templateIndex]) {
-        boundIds[i] = pinned[anc.templateIndex]->id;
+          !pinned[anc.templateIndex].empty()) {
+        boundIds[i] = pinned[anc.templateIndex];
         isPinned = true;
         break;
       }
@@ -375,6 +381,7 @@ bool runWebSemimarkovSegment(WellInterpretation &target, const WellInterpretatio
   }
 
   const size_t nCycles = boundIds.size() - 1;
+  int created = 0;
   for (size_t i = 0; i < nCycles; ++i) {
     InterpretationCycle c;
     c.id = "webseq-" + runId.toStdString() + "-" + segment + "-c" + std::to_string(i);
@@ -389,7 +396,7 @@ bool runWebSemimarkovSegment(WellInterpretation &target, const WellInterpretatio
     c.source = "algorithm";
     c.status = "review";
     target.cycles.push_back(std::move(c));
-    if (createdOut) ++(*createdOut);
+    ++created;
   }
   if (!isOpen && nCycles == refL4.size())
     attachL3HierarchyFromReference(target, reference, refL4, segment, rTop->md, rBot->md, boundIds, runId);
@@ -400,6 +407,7 @@ bool runWebSemimarkovSegment(WellInterpretation &target, const WellInterpretatio
     if (warnOut) *warnOut = QString::fromStdString(issues.front());
     return false;
   }
+  if (createdOut) *createdOut += created;
   return true;
 }
 
@@ -499,20 +507,36 @@ QString runWebSemimarkovDivision(DataService &service, InterpretationDocument &d
     if (!anySeg && !hasManualSegmentCycles(*targetIt, "E12"))
       wholeFallbackIds.push_back(id);
   }
-  if (!wholeFallbackIds.empty() && totalCreated == 0) {
+  bool addedExternalRef = false;
+  if (!wholeFallbackIds.empty() &&
+      std::none_of(doc.wells.begin(), doc.wells.end(),
+                   [resolvedRefId](const auto &w) { return w.wellId == resolvedRefId; })) {
+    doc.wells.push_back(refCopy);
+    addedExternalRef = true;
+  }
+  for (long long id : wholeFallbackIds) {
     if (std::none_of(doc.wells.begin(), doc.wells.end(),
-                     [resolvedRefId](const auto &w) { return w.wellId == resolvedRefId; }))
-      return {};
-    const auto payload = paleo::stratigraphy_web::computeSequence(
-        doc, wholeFallbackIds, resolvedRefId, runId);
-    for (const auto &rowVal : payload.value("wells").toArray()) {
-      const auto rowObj = rowVal.toObject();
-      if (rowObj.contains("error"))
-        skipped.append(rowObj.value("error").toString());
-      else
-        totalCreated += std::max(0, int(rowObj.value("boundaries").toArray().size()) - 1);
+                     [resolvedRefId](const auto &w) { return w.wellId == resolvedRefId; })) {
+      skipped.append(QString::number(id) + QStringLiteral(": 标准井未载入文档，无法整井回退"));
+      continue;
+    }
+    try {
+      const auto payload = paleo::stratigraphy_web::computeSequence(
+          doc, {id}, resolvedRefId, runId);
+      for (const auto &rowVal : payload.value("wells").toArray()) {
+        const auto rowObj = rowVal.toObject();
+        if (rowObj.contains("error"))
+          skipped.append(rowObj.value("error").toString());
+        else
+          totalCreated += std::max(0, int(rowObj.value("boundaries").toArray().size()) - 1);
+      }
+    } catch (const std::exception &e) {
+      skipped.append(QString::number(id) + QLatin1Char(':') + QString::fromUtf8(e.what()));
     }
   }
+  if (addedExternalRef)
+    doc.wells.erase(std::remove_if(doc.wells.begin(), doc.wells.end(),
+        [resolvedRefId](const auto &w) { return w.wellId == resolvedRefId; }), doc.wells.end());
   paleo::stratigraphy::reconcileLinkEndpoints(doc);
   return {};
 }

@@ -49,13 +49,16 @@ QJsonObject verifiedHelpers() {
   return {};
 }
 QString linuxHelperLockReason() {
-  if (!verifiedHelpers().isEmpty())
-    return {};
-  const bool bwrap = QFileInfo::exists(QStringLiteral("/usr/bin/bwrap"));
-  const bool systemd = QFileInfo::exists(QStringLiteral("/usr/bin/systemctl")) &&
-                       QFileInfo::exists(QStringLiteral("/usr/bin/systemd-run"));
-  const bool seccomp = QFileInfo::exists(QStringLiteral("/usr/lib/libseccomp.so.2.6.0"));
-  return linuxHelperLockReasonFromPresence(bwrap, systemd, seccomp, false);
+  if (verifiedHelpers().isEmpty()) {
+    const bool bwrap = QFileInfo::exists(QStringLiteral("/usr/bin/bwrap"));
+    const bool systemd = QFileInfo::exists(QStringLiteral("/usr/bin/systemctl")) &&
+                         QFileInfo::exists(QStringLiteral("/usr/bin/systemd-run"));
+    const bool seccomp = QFileInfo::exists(QStringLiteral("/usr/lib/libseccomp.so.2.6.0"));
+    return linuxHelperLockReasonFromPresence(bwrap, systemd, seccomp, false);
+  }
+  if (helperEnvironment().isEmpty())
+    return QStringLiteral("python_linux_user_manager_missing");
+  return {};
 }
 QJsonObject linuxHelperLockDiagnostics() {
   const bool bwrap = QFileInfo::exists(QStringLiteral("/usr/bin/bwrap"));

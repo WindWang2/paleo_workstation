@@ -15,6 +15,7 @@
 #include "qgis/coordinatemaptool.h"
 #include "../workflow/wellsitingworkflow.h"
 #include "../workflow/workflows.h"
+#include "../services/errorhub.h"
 
 #include <QFileDialog>
 #include "notifications/paleonotify.h"
@@ -89,9 +90,15 @@ void PaleoMainWindow::attachValidatePage(ValidatePage *validatePage,
                   candidates.insert(l.assetId);
               }
               if (candidates.size() != 1) {
-                statusBar()->showMessage(candidates.isEmpty()
+                const QString msg = candidates.isEmpty()
                     ? tr("没有匹配该剖面的地震资料，请在数据管理中检查测区与资料关联")
-                    : tr("多个地震资料包含该测线，无法唯一定位；请在数据管理中选择对应资料"), 12000);
+                    : tr("多个地震资料包含该测线，无法唯一定位；请在数据管理中选择对应资料");
+                if (ErrorHub *hub = ErrorHub::global())
+                  hub->raise(ErrorHub::Level::Warning, QStringLiteral("validate"),
+                             tr("地震剖面跳转失败"),
+                             tr("%1（inline=%2，候选 %3 个）")
+                                 .arg(msg).arg(line).arg(candidates.size()));
+                statusBar()->showMessage(msg, 12000);
                 return;
               }
               const QString assetId = *candidates.cbegin();

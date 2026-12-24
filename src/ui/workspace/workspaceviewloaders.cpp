@@ -196,7 +196,11 @@ void loadWellCompositeItem(WellComposite::WellCompositePanel *panel,
                            PaleoTaskService *taskSvc,
                            paleo::document::DocumentSession *docSession) {
   using namespace paleo::workspace;
-  if (!panel || !item.isValid() || !previewDoc || !previewDoc->catalogQuery()) {
+  if (!panel)
+    return;
+  if (!item.isValid() || !previewDoc || !previewDoc->catalogQuery()) {
+    panel->setPreviewSummary(
+        QCoreApplication::translate("WellCompositeView", "工程数据目录未就绪"));
     return;
   }
   const CatalogQuery cat = previewDoc->catalogQuery();
@@ -206,7 +210,11 @@ void loadWellCompositeItem(WellComposite::WellCompositePanel *panel,
   if (item.kind == QLatin1String(DataItemKinds::kModelWell)) {
     bool ok = false;
     const qlonglong modelWellId = item.id.toLongLong(&ok);
-    if (!ok || modelWellId <= 0) return;
+    if (!ok || modelWellId <= 0) {
+      panel->setPreviewSummary(
+          QCoreApplication::translate("WellCompositeView", "井标识无效：%1").arg(item.id));
+      return;
+    }
     const QString wellEntityId = previewDoc->entityIdForModelWell(modelWellId);
     QString wellName = !wellEntityId.isEmpty() ? cat->entityById(wellEntityId).name : QString();
     if (wellName.isEmpty()) {
@@ -218,15 +226,26 @@ void loadWellCompositeItem(WellComposite::WellCompositePanel *panel,
     return;
   }
   if (item.kind != QLatin1String(DataItemKinds::kCatalogAsset)) {
+    panel->setPreviewSummary(
+        QCoreApplication::translate("WellCompositeView", "不支持的数据类型：%1").arg(item.kind));
     return;
   }
   const CatalogAsset asset = cat->assetById(item.id);
-  if (asset.id.isEmpty()) return;
+  if (asset.id.isEmpty()) {
+    panel->setPreviewSummary(QCoreApplication::translate("WellCompositeView", "未找到数据资产"));
+    return;
+  }
   const CatalogVersion currentVer = cat->currentVersion(item.id);
   const CatalogVersion version = item.versionId.isEmpty() ? currentVer : cat->versionById(item.versionId);
-  if (version.id.isEmpty()) return;
+  if (version.id.isEmpty()) {
+    panel->setPreviewSummary(QCoreApplication::translate("WellCompositeView", "未找到资产版本"));
+    return;
+  }
   const QString absPath = previewDoc->absolutePathForVersion(version);
-  if (absPath.isEmpty()) return;
+  if (absPath.isEmpty()) {
+    panel->setPreviewSummary(QCoreApplication::translate("WellCompositeView", "未找到资产文件"));
+    return;
+  }
   const QString wellEntityId = previewDoc->entityIdForAsset(item.id);
   QString wellName = !wellEntityId.isEmpty() ? cat->entityById(wellEntityId).name : QString();
   if (wellName.isEmpty()) wellName = asset.displayName;
@@ -291,7 +310,8 @@ TableDataPayload loadTablePayload(const paleo::workspace::DataItemRef &item,
     out.rows.reserve(recs.size());
     for (const auto &r : recs) {
       out.rows.append({r.name, QString::number(r.x, 'f', 2), QString::number(r.y, 'f', 2),
-                       QString::number(r.kb, 'f', 2), QString::number(r.td, 'f', 2), r.wellType});
+                       std::isfinite(r.kb) ? QString::number(r.kb, 'f', 2) : QString(),
+                       std::isfinite(r.td) ? QString::number(r.td, 'f', 2) : QString(), r.wellType});
     }
     return out;
   }
@@ -327,7 +347,8 @@ TableDataPayload loadTablePayload(const paleo::workspace::DataItemRef &item,
                    QStringLiteral("TVD"), QStringLiteral("MD")};
     out.rows.reserve(td.rows.size());
     for (const auto &r : td.rows) {
-      out.rows.append({QString::number(r.timeMs, 'f', 2), QString::number(r.tvdss, 'f', 2),
+      out.rows.append({QString::number(r.timeMs, 'f', 2),
+                       std::isfinite(r.tvdss) ? QString::number(r.tvdss, 'f', 2) : QString(),
                        r.hasTvd ? QString::number(r.tvd, 'f', 2) : QString(),
                        r.hasMd ? QString::number(r.md, 'f', 2) : QString()});
     }

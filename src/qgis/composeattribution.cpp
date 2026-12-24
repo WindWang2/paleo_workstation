@@ -784,13 +784,16 @@ QVariantMap replay(const QList<ResolvedInput> &inputs, const QVariantList &facie
     out.insert(QStringLiteral("status"), QStringLiteral("unresolved"));
     out.insert(QStringLiteral("message"),
                QStringLiteral("图斑范围内所有采样点均为 nodata"));
-  } else if (unresolved.size() > unresolvedBeforeCodes) {
-    // 输入缺失：已用可打开的冻结输入重放，缺失者如实列出。
-    out.insert(QStringLiteral("message"),
-               unresolvedBeforeCodes > 0
-                   ? QStringLiteral("部分输入缺失，重放结果仅覆盖可用的冻结输入")
-                   : QStringLiteral("重放用的冻结数据含当前相分类之外的相编码，"
-                                    "统计仅覆盖可用像元"));
+  } else if (unresolvedBeforeCodes > 0 || rejectedCodeCells > 0) {
+    // 输入缺失与/或编码出谱：已用可打开的冻结输入重放，问题如实列出。
+    QString message;
+    if (unresolvedBeforeCodes > 0)
+      message = QStringLiteral("部分输入缺失，重放结果仅覆盖可用的冻结输入");
+    if (rejectedCodeCells > 0)
+      message += (message.isEmpty() ? QString() : QStringLiteral("；")) +
+                 QStringLiteral("重放用的冻结数据含当前相分类之外的相编码，"
+                                "统计仅覆盖可用像元");
+    out.insert(QStringLiteral("message"), message);
   }
   return out;
 }

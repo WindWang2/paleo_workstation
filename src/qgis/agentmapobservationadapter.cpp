@@ -586,9 +586,11 @@ void AgentMapObservationAdapter::execute(const QString &toolName,
 
   const QPointer<AgentMapObservationAdapter> guard(this);
   auto callback = std::make_shared<Completion>(std::move(done));
+  auto delivered = std::make_shared<std::atomic_bool>(false);
 
-  auto finishOnOwner = [guard, reqId, snap, env, cacheKey, callback](const WorkerOutcome &res) {
-    if (!guard || guard->d->activeRequestId != reqId)
+  auto finishOnOwner = [guard, reqId, snap, env, cacheKey, callback,
+                        delivered](const WorkerOutcome &res) {
+    if (!guard || guard->d->activeRequestId != reqId || delivered->exchange(true))
       return;
     guard->d->activeTask.clear();
     if (!res.ok) {
@@ -622,20 +624,46 @@ void AgentMapObservationAdapter::execute(const QString &toolName,
     WorkerOutcome out = (snap.layerKind == QLatin1String("vector"))
                             ? executeVectorObservation(snap, cancelled)
                             : executeRasterObservation(snap, cancelled);
-    if (cancelled() && out.errorCode.isEmpty() && !out.ok)
+    const bool userCancelled = cancelFlag->load() || (task && task->cancelRequested());
+    if ((cancelled() && !out.ok && out.errorCode.isEmpty()) || (userCancelled && out.ok))
       out = failOutcome(QStringLiteral("observation_cancelled"));
 
     if (app && !cancelFlag->load()) {
+      QPointer<PaleoTask> taskPtr(task);
       QMetaObject::invokeMethod(
-          app, [finishOnOwner, out]() { finishOnOwner(out); }, Qt::QueuedConnection);
+          app,
+          [finishOnOwner, out, taskPtr]() {
+            if (taskPtr && taskPtr->cancelRequested() && out.ok)
+              finishOnOwner(failOutcome(QStringLiteral("observation_cancelled")));
+            else
+              finishOnOwner(out);
+          },
+          Qt::QueuedConnection);
     }
     return out.ok ? QString() : out.errorCode;
   };
 
   if (d->tasks) {
-    d->activeTask = d->tasks->start(
+    PaleoTask *task = d->tasks->start(
         tr("地图只读观测：%1").arg(snap.layerId), runWorker, snap.layerId,
         PaleoTask::Priority::Normal, /*quiet=*/true);
+    d->activeTask = task;
+    if (task) {
+      // 排队期取消/宿主中断：work 不执行，worker 不会回调；终态统一经 finished
+      // 投递一次 done（delivered 单发守卫与 worker 回调互斥）。
+      QPointer<PaleoTask> taskPtr(task);
+      QObject::connect(task, &PaleoTask::finished, this,
+                       [guard, reqId, taskPtr, finishOnOwner, delivered]() {
+                         if (!guard || guard->d->activeRequestId != reqId || delivered->load())
+                           return;
+                         WorkerOutcome out = failOutcome(QStringLiteral("observation_cancelled"));
+                         if (taskPtr && taskPtr->state() == PaleoTask::State::Failed &&
+                             !taskPtr->errorText().isEmpty())
+                           out = failOutcome(QStringLiteral("observation_failed"), QString(),
+                                             taskPtr->errorText());
+                         finishOnOwner(out);
+                       });
+    }
   } else {
     QThreadPool::globalInstance()->start([runWorker]() { (void)runWorker(nullptr); });
   }

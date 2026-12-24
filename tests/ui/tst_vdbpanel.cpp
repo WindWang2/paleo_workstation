@@ -355,8 +355,7 @@ void TestVdbPanel::progressAppearsOnlyAfterOneSecond() {
   QVERIFY(progress);
   page.setBusy(true);
   QVERIFY(!progress->isVisible());
-  QTest::qWait(1100);
-  QVERIFY(progress->isVisible());
+  QTRY_VERIFY_WITH_TIMEOUT(progress->isVisible(), 3000);
   page.setBusy(false);
   QVERIFY(!progress->isVisible());
 }

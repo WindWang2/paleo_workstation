@@ -558,7 +558,7 @@ WellSectionTracksDialog::WellSectionTracksDialog(
               m_formRow = remapFormRow(start, to, m_formRow); // 表单随平移走
             }
             ++m_loading; // 重建列表不打回写
-            refreshList();
+            refreshList(); if (m_formRow >= 0 && m_formRow < m_trackList->count()) m_trackList->setCurrentRow(m_formRow); // 恢复选中行防丢表单
             --m_loading;
           });
   connect(removeBtn, &QToolButton::clicked, this,

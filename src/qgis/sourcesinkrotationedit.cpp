@@ -265,7 +265,12 @@ class SourceSinkRotationEditTool : public QgsMapTool
       const int sel = indexOf( m_selectedId );
       m_dragging = false;
       if ( sel < 0 )
+      {
+        // 拖曳中选中源被 setSources 移除：回滚已改的图层编辑缓冲（QG-07-F06）。
+        rollbackPreview();
+        refreshOverlay();
         return;
+      }
       const double az = normalizeAzimuthDeg( m_dragAzimuth );
       const QString id = m_sources[sel].id;
       const bool changed = std::abs( az - m_sources[sel].azimuthDeg ) > 1e-9;
@@ -671,6 +676,8 @@ bool SourceSinkRotationEditSession::start( QgsMapCanvas *canvas )
 
 void SourceSinkRotationEditSession::stop()
 {
+  // m_tool 是 QPointer：画布先销毁时 QGIS 已把工具（画布子对象）删除并置空，
+  // 这里不再二次释放（QG-07-F05）。
   if ( !m_tool )
   {
     m_canvas = nullptr;

@@ -289,6 +289,7 @@ void AiPlanReviewWidget::openProposal(const QJsonObject &payload, const QString 
     return;
   }
   m_draftId = draftId;
+  m_clearedParams.clear();
   rebuild();
   show();
   raise();
@@ -296,6 +297,7 @@ void AiPlanReviewWidget::openProposal(const QJsonObject &payload, const QString 
 
 void AiPlanReviewWidget::showRefusal(const QString &code, const QString &detail) {
   m_draftId.clear();
+  m_clearedParams.clear();
   m_rebuilding = true;
   m_title->setText(tr("计划审阅（只读）"));
   m_steps->clear();
@@ -326,8 +328,8 @@ void AiPlanReviewWidget::rebuild() {
   const QString selectedNode = m_steps->currentRow() >= 0 && m_steps->currentItem()
       ? m_steps->currentItem()->data(Qt::UserRole).toString() : QString();
   m_title->setText(tr("计划审阅 — %1（修订 %2）")
-                       .arg(view.title.isEmpty() ? tr("未命名计划") : view.title)
-                       .arg(view.revision));
+                       .arg(view.title.isEmpty() ? tr("未命名计划") : view.title,
+                            QString::number(view.revision)));
   m_steps->clear();
   const auto nodes = view.currentGraph.value(QStringLiteral("nodes")).toArray();
   const auto order = view.lastPayload.value(QStringLiteral("order")).toArray();
@@ -471,12 +473,13 @@ void AiPlanReviewWidget::rebuildNodeDetail() {
     proposalItem->setFlags(proposalItem->flags() & ~Qt::ItemIsEditable);
     m_params->setItem(row, 1, proposalItem);
     // 当前值 = 实际会提交的值：用户改过用 current，否则算法默认（effective）
-    // ——空串留给 truly-unknown（两侧都缺）的键。
+    // ——空串留给 truly-unknown（两侧都缺）或用户显式清空的键。
     const auto effectiveValue = effective.value(key);
+    const bool cleared = m_clearedParams.contains(nodeId + QLatin1Char('\x1f') + key);
     m_params->setItem(row, 2, new QTableWidgetItem(
-      current.contains(key) ? valueText(current.value(key))
-                            : (effective.contains(key) ? valueText(effectiveValue)
-                                                       : QString())));
+      cleared ? QString()
+              : current.contains(key) ? valueText(current.value(key))
+              : (effective.contains(key) ? valueText(effectiveValue) : QString())));
     auto *sourceItem = new QTableWidgetItem(paramSourceText(nodeId, key));
     sourceItem->setFlags(sourceItem->flags() & ~Qt::ItemIsEditable);
     m_params->setItem(row, 3, sourceItem);
@@ -550,7 +553,7 @@ QString AiPlanReviewWidget::paramSourceText(const QString &nodeId, const QString
   return tr("提案");
 }
 
-QJsonObject AiPlanReviewWidget::buildEditedGraph() const {
+QJsonObject AiPlanReviewWidget::buildEditedGraph() {
   const auto view = m_presenter ? m_presenter->draft(m_draftId)
                                 : paleo::chat::AiPlanPresentation::DraftView{};
   QJsonObject graph;
@@ -566,18 +569,32 @@ QJsonObject AiPlanReviewWidget::buildEditedGraph() const {
     if (node.value(QStringLiteral("id")).toString() != nodeId)
       continue;
     // 参数：当前值列 → 按提案/生效值的类型回写（数值有限性在此把关）。
-    auto parameters = node.value(QStringLiteral("parameters")).toObject();
+    const auto current = node.value(QStringLiteral("parameters")).toObject();
+    const auto effective = view.lastPayload.value(QStringLiteral("effective_parameters")).toObject()
+                               .value(nodeId).toObject();
+    auto parameters = current;
+    QSet<QString> cleared = m_clearedParams;
     for (int row = 0; row < m_params->rowCount(); ++row) {
       const auto key = m_params->item(row, 0)->text();
       const auto text = m_params->item(row, 2)->text();
-      const auto reference = parameters.contains(key)
-          ? parameters.value(key)
-          : view.lastPayload.value(QStringLiteral("effective_parameters")).toObject()
-                .value(nodeId).toObject().value(key);
+      const QString id = nodeId + QLatin1Char('\x1f') + key;
+      const QString shown = cleared.contains(id) ? QString()
+          : current.contains(key) ? valueText(current.value(key))
+          : (effective.contains(key) ? valueText(effective.value(key)) : QString());
+      if (text == shown) {
+        if (cleared.contains(id))
+          parameters.remove(key);
+        continue; // 未改动：不把 effective-only 默认写成显式参数
+      }
       if (text.trimmed().isEmpty()) {
         parameters.remove(key); // 清空 = 回退算法默认（不提交显式值）
+        cleared.insert(id); // 记录清除意图，避免 lastPayload 回显旧值
         continue;
       }
+      cleared.remove(id);
+      const auto reference = parameters.contains(key)
+          ? parameters.value(key)
+          : effective.value(key);
       if (reference.isDouble()) {
         bool ok = false;
         const double number = text.trimmed().toDouble(&ok);
@@ -613,6 +630,7 @@ QJsonObject AiPlanReviewWidget::buildEditedGraph() const {
       inputs.insert(QStringLiteral("interval_id"), m_interval->text().trimmed());
       node.insert(QStringLiteral("inputs"), inputs);
     }
+    m_clearedParams = cleared;
     nodes.replace(i, node);
     break;
   }

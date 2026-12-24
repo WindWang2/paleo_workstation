@@ -131,6 +131,7 @@ public:
         // compute 聚合 QC
         int processedTraces = 0;
         int failedTraces = 0;
+        int decodeFailedTraces = 0; // 解码失败道（含在 failedTraces/processedTraces 内）
         double meanResidualEnergyRatio = 0.0; // sparse
         double meanLowFreqVarianceFraction = 0.0; // bandlimited
         QString tempVolumePath;

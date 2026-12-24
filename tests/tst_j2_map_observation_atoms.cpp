@@ -762,16 +762,16 @@ void TestJ2MapObservationAtoms::rasterSchemaAndSamplingOracleAndRejectedGeometri
   QVERIFY(!ok);
   QCOMPARE(rotOut.value(QStringLiteral("code")).toString(), QStringLiteral("unsupported_raster_geotransform"));
 
+  // 仅缺 CRS、geotransform 有效：精确命中 invalid_layer_crs（旋转/无仿射由上一例覆盖）
   const QString noCrsPath = fx.root.filePath(QStringLiteral("ras_nocrs.tif"));
-  QVERIFY(writeAxisAlignedGeoTiff(noCrsPath, QString(), false, true, false));
+  QVERIFY(writeAxisAlignedGeoTiff(noCrsPath, QString(), false, false, false));
   LayerDeclaration noCrsDecl{QStringLiteral("ras-nocrs"), QStringLiteral("D61"), QStringLiteral("raster"), noCrsPath};
   QVERIFY(fx.layerSvc->declare(noCrsDecl, &err) && fx.layerSvc->instantiate(noCrsDecl.layerId, &err));
   QJsonObject noCrsOut;
   QVERIFY(fx.runTool(QStringLiteral("paleo.map_observation_schema"),
                      {{QStringLiteral("layer_id"), noCrsDecl.layerId}}, &ok, &noCrsOut));
   QVERIFY(!ok);
-  QVERIFY(noCrsOut.value(QStringLiteral("code")).toString() == QLatin1String("invalid_layer_crs") ||
-          noCrsOut.value(QStringLiteral("code")).toString() == QLatin1String("unsupported_raster_geotransform"));
+  QCOMPARE(noCrsOut.value(QStringLiteral("code")).toString(), QStringLiteral("invalid_layer_crs"));
 }
 
 void TestJ2MapObservationAtoms::cacheInvalidationReadOnlyInvarianceAndCancel() {
@@ -797,12 +797,49 @@ void TestJ2MapObservationAtoms::cacheInvalidationReadOnlyInvarianceAndCancel() {
   QCOMPARE(s2.value(QStringLiteral("code")).toString(), QStringLiteral("layer_dirty_editing"));
   QVERIFY(vlayer->rollBack());
 
-  // 取消在途请求不崩溃
+  // 提交真实属性修改：旧 observation_token 失效，重新观测得到新值
+  QVERIFY(vlayer->startEditing());
+  const int nameIdx = vlayer->fields().indexOf(QStringLiteral("name"));
+  QVERIFY(nameIdx >= 0);
+  QgsFeatureIterator featIt = vlayer->getFeatures();
+  QgsFeature feat;
+  QVERIFY(featIt.nextFeature(feat));
+  QVERIFY(vlayer->changeAttributeValue(feat.id(), nameIdx, QStringLiteral("Renamed")));
+  QVERIFY(vlayer->commitChanges());
+  QJsonObject stale;
+  QVERIFY(fx.runTool(QStringLiteral("paleo.map_observation_schema"),
+                     {{QStringLiteral("layer_id"), fx.vecLayerId},
+                      {QStringLiteral("observation_token"), oldToken}},
+                     &ok, &stale));
+  QVERIFY(!ok);
+  QCOMPARE(stale.value(QStringLiteral("code")).toString(), QStringLiteral("stale_observation_token"));
+  QJsonObject fresh;
+  QVERIFY(fx.runTool(QStringLiteral("paleo.map_observation_schema"),
+                     {{QStringLiteral("layer_id"), fx.vecLayerId}}, &ok, &fresh));
+  QVERIFY(ok);
+  const QString newToken = fresh.value(QStringLiteral("observation_token")).toString();
+  QVERIFY(!newToken.isEmpty());
+  QVERIFY(newToken != oldToken);
+  QJsonObject renamed;
+  QVERIFY(fx.runTool(QStringLiteral("paleo.map_feature_get"),
+                     {{QStringLiteral("layer_id"), fx.vecLayerId},
+                      {QStringLiteral("feature_uid"), QStringLiteral("patch-alpha")},
+                      {QStringLiteral("fields"), QJsonArray{QStringLiteral("name")}},
+                      {QStringLiteral("observation_token"), newToken}},
+                     &ok, &renamed));
+  QVERIFY(ok);
+  QCOMPARE(renamed.value(QStringLiteral("attributes")).toObject()
+               .value(QStringLiteral("name")).toString(),
+           QStringLiteral("Renamed"));
+
+  // 取消在途请求不崩溃，且不迟到 toolFinished、runner 立即恢复空闲
   QSignalSpy done(&fx.runner, &AiChatToolRunner::toolFinished);
   fx.runner.run({QStringLiteral("call-cancel"), QStringLiteral("paleo.map_identify_features"),
                  QStringLiteral(R"({"layer_id":"vec-utm","mode":"bbox","crs":"EPSG:32650","bbox":{"xmin":500000,"ymin":3900000,"xmax":500500,"ymax":3900500}})")});
   fx.runner.cancel();
   QTest::qWait(50);
+  QCOMPARE(done.count(), 0);
+  QVERIFY(!fx.runner.busy());
 
   QCOMPARE(fx.catalog.catalogRevision(), catRevBefore);
   QVERIFY(!fx.layerSvc->layer(fx.vecLayerId)->isModified());
@@ -858,7 +895,7 @@ void TestJ2MapObservationAtoms::cacheInvalidationReadOnlyInvarianceAndCancel() {
 
 int main(int argc, char *argv[]) {
   QTemporaryDir profile;
-  qputenv("QGIS_CUSTOM_CONFIGPATH", profile.path().toUtf8());
+  qputenv("QGIS_CUSTOM_CONFIG_PATH", profile.path().toUtf8());
   QgsApplication app(argc, argv, false);
   app.setPrefixPath(QString::fromLatin1(qgetenv("QGIS_PREFIX_PATH")), true);
   app.initQgis();

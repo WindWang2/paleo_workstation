@@ -74,6 +74,7 @@ class FolderImportQueueAdapter
         ImportFn fn; // 可空：空则每次现取 doc->importSingleFile（QPointer 防悬空）
         ImportRetryQueue *queue = nullptr; // 面板成员（面板在场即有效）
         bool busy = false;
+        quint64 run = 0; // 当前任务代数：旧任务迟到终态不得改写新队列
 
         // Runner 入口：串行——忙时不动（条目留 Queued，泵会捡）；闲时启动。
         static void start(const std::shared_ptr<Hub> &hub, int index,
@@ -98,6 +99,7 @@ class FolderImportQueueAdapter
             }
             hub->busy = true;
             hub->queue = queue;
+            const quint64 run = ++hub->run;
             queue->markRunning(index);
             const QString kind = item.type;
             const QString path = item.path;
@@ -136,7 +138,7 @@ class FolderImportQueueAdapter
                     task->requestCancel();
             };
             QObject::connect(task, &PaleoTask::finished, hub->panel,
-                             [hub, path, outId, outErr, task, job] {
+                             [hub, run, path, outId, outErr, task, job] {
                                  PaleoTask::State st = task->state();
                                  if (job && st == PaleoTask::State::Succeeded)
                                  {
@@ -146,16 +148,18 @@ class FolderImportQueueAdapter
                                      if (outId->isEmpty())
                                          st = PaleoTask::State::Failed;
                                  }
-                                 finish(hub, path, st, task->errorText(), *outId,
+                                 finish(hub, run, path, st, task->errorText(), *outId,
                                         *outErr);
                              });
         }
 
         // 终态回写 + 泵下一项（PaleoTask::finished 已排队回面板线程）。
-        static void finish(const std::shared_ptr<Hub> &hub, const QString &path,
+        static void finish(const std::shared_ptr<Hub> &hub, quint64 run, const QString &path,
                            PaleoTask::State st, const QString &errText,
                            const QString &id, const QString &err)
         {
+            if (run != hub->run)
+                return; // 旧任务迟到终态（切工程/新一轮）：不得改写当前队列
             hub->busy = false;
             ImportQueuePanel *panel = hub->panel;
             ImportRetryQueue *queue = hub->queue;
@@ -169,6 +173,10 @@ class FolderImportQueueAdapter
                 if (stNow == ImportItemState::Canceled)
                 {
                     // 用户取消先落了态：不改写（取消 ≠ 失败，不进重试）。
+                }
+                else if (stNow != ImportItemState::Running)
+                {
+                    // 非 Running（如切工程后新入队的 Queued 同路径行）不是本次任务的行。
                 }
                 else if (st == PaleoTask::State::Succeeded && !id.isEmpty())
                 {

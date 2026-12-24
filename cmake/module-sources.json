@@ -490,7 +490,6 @@
       "sources": [],
       "links": [
         "Qt6::Widgets",
-        "paleo_batchjobpanel_obj",
         "paleo_core_sdk",
         "paleo_data_gis",
         "paleo_domain_services",
@@ -533,7 +532,6 @@
       "sources": [],
       "links": [
         "${_paleo_domain_workflow_public}",
-        "paleo_batchqueue_obj",
         "paleo_workflow_dataops_obj",
         "paleo_workflow_llmdiagnostics_obj",
         "paleo_workflow_ops_obj",
@@ -3550,7 +3548,7 @@
         "src/app/pythonenvironment_main.cpp"
       ],
       "links": [
-        "paleo_services_pythonruntime"
+        "pythonenv_core_obj"
       ]
     },
     "paleo_selfcheck": {

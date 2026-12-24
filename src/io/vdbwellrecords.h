@@ -41,12 +41,14 @@ struct StratigraphyRow {
 
 struct SurveyStation {
   double md = 0, incl = 0, azim = 0;
+  QString wellName; // surveyRows 记录井名；surveyTable 优先用它（空则用调用方传入的井名）
 };
 
 struct TimeDepthRow {
   double twtMs = 0, tvdss = 0;
   double tvd = 0, md = 0;
   bool hasTvd = false, hasMd = false;
+  QString wellName; // timeDepthRows 记录井名；timeDepthTable 优先用它
 };
 
 // ---- 取值：缺失、类型不符、JSON null 一律当缺失 ----

@@ -393,7 +393,8 @@ bool PetrophysCurvePlan::fromJson( const QJsonObject &json, PetrophysCurvePlan *
   if( !json.value( QStringLiteral( "window" ) ).isObject() || window.size() != 3 ||
       !isDecimalId( window.value( QStringLiteral( "first_sample" ) ).toString(), &first, true ) ||
       !window.value( QStringLiteral( "first_sample" ) ).isString() || !count.isDouble() ||
-      !std::isfinite( count.toDouble() ) || count.toDouble() != std::floor( count.toDouble() ) )
+      !std::isfinite( count.toDouble() ) || count.toDouble() < 0.0 ||
+      count.toDouble() != std::floor( count.toDouble() ) )
     return fail( invalid );
   out.firstSample = first;
   if( count.toDouble() > double( kMaxSamplesPerRole ) ) // 先限域再转换：越界 double→int 是 UB

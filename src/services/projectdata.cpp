@@ -8,6 +8,7 @@
 #include "../io/wellcompositexml.h"
 #include "../io/wellfileparsers.h"
 #include "../io/wellfileread.h"
+#include "../io/lasparser.h"
 #include "../io/nativemodel.h"
 #include "../io/areamodel.h"
 #include <paleo_data/service.h>
@@ -421,10 +422,18 @@ ProjectDataFacade::trajectoryFor(const QString &wellId, QString *error) const
   std::optional<paleo::WellDeviationSurvey> nativeSurvey;QString nativeError;
   const auto nativeState=readProjectDeviation(projectDir(),entity.extra.value("areaModelWellId").toLongLong(),source,nativeSurvey,&nativeError);
   if(nativeState==ProjectDeviationRead::Failed){m_lastError=nativeError;if(error)*error=nativeError;return std::nullopt;}
-  if(nativeState==ProjectDeviationRead::Ready)return nativeSurvey;
+  if(nativeState==ProjectDeviationRead::Ready && nativeSurvey)return nativeSurvey;
   const QString path = assetFilePathFor(wellId, QStringLiteral("trajectory"));
-  if (path.isEmpty() || !QFile::exists(path))
-    return std::nullopt; // 无链接 = 直井（显式语义，不告警；与 topsFor/tdTableFor 同口径）
+  if (path.isEmpty())
+    return std::nullopt; // 无链接且模型无测斜 = 直井（显式语义，不告警）
+  if (!QFile::exists(path))
+  {
+    // 有链接但文件丢失：不是直井，如实记因（与 previewwelltops 同口径）。
+    m_lastError = tr("测斜文件不存在：%1").arg(path);
+    if (error)
+      *error = m_lastError;
+    return std::nullopt;
+  }
 
   QVector<paleo::DeviationStation> stations;
   DeviationTable native;
@@ -440,6 +449,15 @@ ProjectDataFacade::trajectoryFor(const QString &wellId, QString *error) const
     if (!f.open(QIODevice::ReadOnly))
     {
       m_lastError = tr("测斜文件无法读取：%1").arg(path);
+      if (error)
+        *error = m_lastError;
+      return std::nullopt;
+    }
+    if (f.size() > LasParser::fileSizeLimit())
+    {
+      m_lastError = tr("测斜文件超过大小上限（%1 MB）：%2")
+                        .arg(LasParser::fileSizeLimit() / (1024 * 1024))
+                        .arg(path);
       if (error)
         *error = m_lastError;
       return std::nullopt;

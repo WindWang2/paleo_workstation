@@ -139,9 +139,9 @@ void parseWellTableSheet(WellTable &out, const WorkbookSheet &sheet, const QVari
       if (out.crs.isEmpty() && (h.value(x).contains(QStringLiteral("经度")) || h.value(x).compare("LONGITUDE", Qt::CaseInsensitive) == 0)) out.crs = "EPSG:4326";
     }
   }
-  int line = sheet.headerRowNumber;
-  for (const auto &r : sheet.rows) {
-    ++line;
+  for (int i = 0; i < sheet.rows.size(); ++i) {
+    const QStringList &r = sheet.rows.at(i);
+    const int line = sheet.rowNumbers.value(i, sheet.headerRowNumber + i + 1);
     if (r.join(QString()).trimmed().isEmpty()) continue;
     QString well = name >= 0 ? r.value(name).trimmed() : sheet.name.trimmed();
     double xVal = 0, yVal = 0, measuredDepth = 0, tvdVal = 0;
@@ -202,6 +202,11 @@ QVector<WellTopRecord> parseWellLayerIntervalsText(const QByteArray &bytes)
     const QString key = t.wellName + QLatin1Char('\x1f') + t.topName;
     if (!topIndex.contains(key)) topIndex.insert(key, &t);
   }
+  const auto numeric = [](const QJsonObject &row, const char *key, bool *has, double *value) {
+    const QJsonValue v = row.value(QLatin1String(key));
+    *has = v.isDouble() && std::isfinite(v.toDouble());
+    if (*has) *value = v.toDouble();
+  };
   QVector<WellTopRecord> out;
   for (const auto &line : bytes.split('\n')) {
     const QByteArray prefix("# PaleoLayerInterval: "); if (!line.startsWith(prefix)) continue;
@@ -209,12 +214,16 @@ QVector<WellTopRecord> parseWellLayerIntervalsText(const QByteArray &bytes)
     const auto found = topIndex.constFind(row.value("well").toString() + QLatin1Char('\x1f') + row.value("layer").toString());
     if (found == topIndex.constEnd()) continue;
     const WellTopRecord *current = found.value();
-    if (current->hasMd != row.contains("topMd") || current->hasTvd != row.contains("topTvd")) continue;
-    if ((current->hasMd && std::abs(current->md - row.value("topMd").toDouble()) >= .001) ||
-        (current->hasTvd && std::abs(current->tvd - row.value("topTvd").toDouble()) >= .001)) continue;
+    bool topHasMd = false, topHasTvd = false;
+    double topMd = 0, topTvd = 0;
+    numeric(row, "topMd", &topHasMd, &topMd);
+    numeric(row, "topTvd", &topHasTvd, &topTvd);
+    if (current->hasMd != topHasMd || current->hasTvd != topHasTvd) continue;
+    if ((current->hasMd && std::abs(current->md - topMd) >= .001) ||
+        (current->hasTvd && std::abs(current->tvd - topTvd) >= .001)) continue;
     WellTopRecord base; base.wellName = current->wellName; base.topName = current->topName;
-    base.hasMd = row.contains("baseMd"); base.md = row.value("baseMd").toDouble();
-    base.hasTvd = row.contains("baseTvd"); base.tvd = row.value("baseTvd").toDouble();
+    numeric(row, "baseMd", &base.hasMd, &base.md);
+    numeric(row, "baseTvd", &base.hasTvd, &base.tvd);
     if (base.hasMd || base.hasTvd) out << base;
   }
   return out;

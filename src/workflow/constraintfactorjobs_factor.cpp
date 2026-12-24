@@ -346,8 +346,8 @@ bool ConstraintWorkflow::generateFactor( const QString &horizon, const QString &
         // 色带样式落盘
         // <projectDir>/styles/factor_<factorId>.qml（best-effort）与
         // 声明/盖章/通知收尾见 declareFactorResult（三引擎共用）。
-        return declareFactorResult(layers, factorResultHorizonKey( horizon, params ), factorId, def, outPath,
-                                   registrar.projectDir(), st.assetId, error);
+        const auto placed=registrar.committedPlacement(st,outPath); // 归并后以 catalog 实际落位为准（WF-06-F05）
+        return declareFactorResult(layers, factorResultHorizonKey(horizon, params), factorId, def, placed.absolutePath, registrar.projectDir(), placed.assetId, error);
       },
       error);
 }
@@ -461,9 +461,8 @@ bool ConstraintWorkflow::generateIsopachFactor( const QString &horizon, const QS
         }
         // P3/W6：受管版本已提交——立即核验权威证据绑定并持久化未完成步骤。
         finalizeFactorEvidence( st.versionId, params );
-
-        return declareFactorResult(layers, factorResultHorizonKey( horizon, params ), factorId, def, outPath,
-                                   registrar.projectDir(), st.assetId, error);
+        const auto placed=registrar.committedPlacement(st,outPath);
+        return declareFactorResult(layers, factorResultHorizonKey(horizon, params), factorId, def, placed.absolutePath, registrar.projectDir(), placed.assetId, error);
       },
       error);
 }
@@ -610,8 +609,8 @@ bool ConstraintWorkflow::generateDistanceFactor( const QString &horizon, const Q
 
         // 色带样式落盘（welldist 绿→灰预设已备；best-effort）与收尾同 IDW 路径
         // （declareFactorResult，三引擎共用）。
-        return declareFactorResult(layers, factorResultHorizonKey( horizon, params ), factorId, def, outPath,
-                                   registrar.projectDir(), st.assetId, error);
+        const auto placed=registrar.committedPlacement(st,outPath);
+        return declareFactorResult(layers, factorResultHorizonKey(horizon, params), factorId, def, placed.absolutePath, registrar.projectDir(), placed.assetId, error);
       },
       error);
 }
@@ -968,13 +967,14 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
         }
         // P3/W6：受管版本已提交——立即核验权威证据绑定并持久化未完成步骤。
         finalizeFactorEvidence( st.versionId, params );
+        const auto placed=registrar.committedPlacement(st,st.absolutePath); const QString committedPath=placed.absolutePath;
 
         // 参与井点（非控制点）→ samples.<层位>.<因素>
         // 点图层（样式在后续工作流）。
         const QVariantList wells = qc.value(QStringLiteral("wells")).toList();
         if (!wells.isEmpty()) {
           const QString samplesPath =
-              fileStem(st.absolutePath) + QStringLiteral(".samples.gpkg");
+              fileStem(committedPath) + QStringLiteral(".samples.gpkg");
           QString samplesErr;
           bool samplesReady = false;
           if (m_factorTasks) {
@@ -1003,9 +1003,7 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
           }
         }
 
-        return declareFactorResult(layers, factorResultHorizonKey( horizon, params ), factorId, def,
-                                   st.absolutePath, registrar.projectDir(),
-                                   st.assetId, error);
+        return declareFactorResult(layers, factorResultHorizonKey(horizon, params), factorId, def, committedPath, registrar.projectDir(), placed.assetId, error);
       },
       error);
 }

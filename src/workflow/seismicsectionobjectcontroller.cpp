@@ -74,9 +74,11 @@ SeismicSectionObjectController::SeismicSectionObjectController(QObject *parent)
 
 void SeismicSectionObjectController::setStore(::metadata::SeismicSectionObjectStore *store) {
   m_store = store;
+  m_markerStratSources.clear();
 }
 
 paleo::VoidResult SeismicSectionObjectController::loadFromStore() {
+  m_markerStratSources.clear();
   if (!m_store) {
     clear();
     return okUnit();
@@ -109,6 +111,7 @@ paleo::VoidResult SeismicSectionObjectController::loadFromStore() {
 
 void SeismicSectionObjectController::clear() {
   m_collection = SeismicSectionCollection{};
+  m_markerStratSources.clear(); // 跨工程隔离：层位曲线缓存不随控制器存活
   m_activeSectionId.clear();
   m_activeMarkerId.clear();
   m_activeZoneId.clear();
@@ -364,9 +367,14 @@ paleo::VoidResult SeismicSectionObjectController::refreshStrataFromHorizons(
 
     SectionStratumAttribute *target = nullptr;
     for (auto &s : copy.strata) {
-      const bool idMatch = !h.horizonId.isEmpty() && s.horizonId == h.horizonId;
-      const bool nameMatch = !h.name.isEmpty() && s.name == h.name;
-      if (idMatch || nameMatch) {
+      // 匹配以 horizonId 为唯一键；仅对无 id 的手工行按名匹配（避免同名不同
+      // id 的层位把统计写进已绑另一 horizonId 的行）。
+      bool match = false;
+      if (!h.horizonId.isEmpty() && !s.horizonId.isEmpty())
+        match = (s.horizonId == h.horizonId);
+      else if (s.horizonId.isEmpty() && !h.name.isEmpty())
+        match = (s.topHorizonName == h.name || s.name == h.name);
+      if (match) {
         target = &s;
         break;
       }
@@ -400,11 +408,22 @@ paleo::VoidResult SeismicSectionObjectController::refreshStrataFromHorizons(
   std::sort(order.begin(), order.end(), [&](int a, int b) {
     return copy.strata.at(a).avgTwtMs < copy.strata.at(b).avgTwtMs;
   });
+  // 按平均 TWT 排序后同步重写相邻层位底界与估算时差厚度（邻居变化时旧值
+  // 必须更新，末位与无有限统计项显式清空厚度）。
   for (int k = 0; k + 1 < order.size(); ++k) {
     auto &upper = copy.strata[order.at(k)];
     const auto &lower = copy.strata.at(order.at(k + 1));
     upper.thicknessMs = lower.avgTwtMs - upper.avgTwtMs;
-    if (upper.bottomHorizonName.isEmpty()) upper.bottomHorizonName = lower.name;
+    upper.bottomHorizonName = lower.name;
+  }
+  if (!order.isEmpty()) {
+    auto &deepest = copy.strata[order.last()];
+    deepest.thicknessMs = qQNaN();
+    deepest.bottomHorizonName.clear();
+  }
+  for (auto &s : copy.strata) {
+    if (!std::isfinite(s.avgTwtMs))
+      s.thicknessMs = qQNaN();
   }
 
   copy.updatedUtc = utcNow();

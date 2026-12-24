@@ -916,30 +916,26 @@ bool MappingWorkbench::generateFactor(const QString &h, const QString &factor,
     if (!snapshot.isEmpty())
       options.insert("pointsLayerId", snapshot);
   }
-  // structural_idw 按格网分辨率成图，没有 cellSize 契约——跳过像元数闸门
-  //（其域规模由边界多边形 + GRID_RESOLUTION 控制，引擎自限）。
-  const bool structural =
-      options.value("method").toString() == QLatin1String("structural_idw");
-  if (!structural) {
-    const double cell = options.value("cellSize", 100).toDouble();
-    bool overBudget = false;
-    const auto budgetCheck = paleo::qgis::checkLayerExtentCellBudget(
-        m_layers, options.value("pointsLayerId").toString(), cell, &overBudget);
-    if (!budgetCheck) { fail(error, budgetCheck.message()); return false; }
-    if (overBudget) {
-      fail(error,
-           tr("单因素网格超过 400 万像元，请增大网格间距或缩小输入范围"));
-      return false;
-    }
-  }
+  // 像元数预算统一由引擎 generateFactor 的 checkLayerGridBudget 闸门判定。
+  m_factorAliasError.clear();
   if (!m_constraints->generateFactor(h, factor, options, error))
     return false;
   // 在途任务由 factorGenerated→publishFactorAlias 收尾；同步路径同一条
   // 信号链已在调用内发射，这里不再自行 declare/productReady（否则双发）。
   if (m_constraints->factorBusy())
     return true;
-  if (m_project && !m_project->projectPath().isEmpty())
-    m_project->writeProject();
+  if (!m_factorAliasError.isEmpty()) {
+    fail(error, m_factorAliasError);
+    m_factorAliasError.clear();
+    return false;
+  }
+  // 同步信号链已在调用内执行 publishFactorAlias：别名声明失败时按失败收口，
+  // 避免控制器用成功文案覆盖 errorOccurred；工程视图保存失败同样如实报错。
+
+  if (m_project && !m_project->projectPath().isEmpty() && !m_project->writeProject()) {
+    fail(error, tr("图件已生成，但工程视图保存失败：%1").arg(m_project->lastErrors().join(tr("；"))));
+    return false;
+  }
   return true;
 }
 bool MappingWorkbench::generateContours(const QString &h, const QString &id,
@@ -964,14 +960,18 @@ bool MappingWorkbench::generateContours(const QString &h, const QString &id,
     fail(error, tr("请选择连续单因素栅格，类别相图不能生成等值线"));
     return false;
   }
+  m_factorAliasError.clear();
   if (!m_constraints->generateContours(h, id, interval, error))
     return false;
   // 在途任务由 contoursGenerated→publishFactorAlias 收尾；同步路径同一条
   // 信号链已在调用内发射，这里不再自行 declare/productReady（否则双发）。
   if (m_constraints->factorBusy())
     return true;
-  if (m_project && !m_project->projectPath().isEmpty())
-    m_project->writeProject();
+  if (!m_factorAliasError.isEmpty()) { fail(error, m_factorAliasError); m_factorAliasError.clear(); return false; }
+  if (m_project && !m_project->projectPath().isEmpty() && !m_project->writeProject()) {
+    fail(error, tr("等值线已生成，但工程视图保存失败：%1").arg(m_project->lastErrors().join(tr("；"))));
+    return false;
+  }
   return true;
 }
 int MappingWorkbench::labelMode(const QString &id) const {

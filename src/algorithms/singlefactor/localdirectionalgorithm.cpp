@@ -630,7 +630,7 @@ QVariantMap LocalDirectionIdwAlgorithm::processAlgorithm( const QVariantMap &par
   resolved.requireFullCoverage = parameterAsBool( parameters, QStringLiteral( "REQUIRE_FULL_COVERAGE" ), context );
   resolved.minPoints = parameterAsInt( parameters, QStringLiteral( "MIN_POINTS" ), context );
   resolved.maxPoints = parameterAsInt( parameters, QStringLiteral( "MAX_POINTS" ), context );
-  resolved.valueUnit = request.valueUnit;
+  resolved.valueUnit = prepared.input.valueUnit; // prepareSamples 归一后的生效单位（percentToFraction → fraction）
   // 方向41：克里金请求与变差参数（METHOD=kriging 时生效）。
   const QString methodText = parameterAsString( parameters, QStringLiteral( "METHOD" ), context );
   bool krigingRequested = false;

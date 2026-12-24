@@ -54,6 +54,13 @@ VdbConnectionDialog::VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings
   m_environment->setCurrentIndex(host == QLatin1String("127.0.0.1") || host == QLatin1String("localhost")
                                      ? 2
                                      : (settings.trustAnchorFile.isEmpty() ? 0 : 1));
+  setProperty("vdbPresetActive", m_environment->currentIndex());
+  if (m_environment->currentIndex() != 2) {
+    setProperty("vdbSavedBaseUrl", settings.baseUrl);
+    setProperty("vdbSavedSoftware", settings.software);
+    setProperty("vdbSavedSoftwareVersion", settings.softwareVersion);
+    setProperty("vdbSavedHelperPort", settings.helperPort);
+  }
 
   auto *form = new QFormLayout;
   form->setSpacing(tokens.spacingSm);
@@ -137,14 +144,32 @@ paleo::vdb::VdbConnectionSettings VdbConnectionDialog::settings() const {
 }
 
 void VdbConnectionDialog::applyPreset(int index) {
-  if (index != 2) return;
+  const int prev = property("vdbPresetActive").toInt();
+  setProperty("vdbPresetActive", index);
   const QString baseUrl = QStringLiteral("http://127.0.0.1:19877/vdb/sim");
   const QString software = QStringLiteral("paleo-vdb-fixture");
   const QString softwareVersion = QStringLiteral("1.0.0");
-  m_baseUrl->setText(baseUrl);
-  m_software->setText(software);
-  m_softwareVersion->setText(softwareVersion);
-  m_helperPort->setValue(19876);
+  if (index == 2) {
+    if (prev != 2) {
+      setProperty("vdbSavedBaseUrl", m_baseUrl->text());
+      setProperty("vdbSavedSoftware", m_software->text());
+      setProperty("vdbSavedSoftwareVersion", m_softwareVersion->text());
+      setProperty("vdbSavedHelperPort", m_helperPort->value());
+    }
+    m_baseUrl->setText(baseUrl);
+    m_software->setText(software);
+    m_softwareVersion->setText(softwareVersion);
+    m_helperPort->setValue(19876);
+    return;
+  }
+  if (prev == 2) {
+    // 离开本地模拟器：还原进入前快照，避免把 localhost/fixture 当生产/现场配置提交。
+    m_baseUrl->setText(property("vdbSavedBaseUrl").toString());
+    m_software->setText(property("vdbSavedSoftware").toString());
+    m_softwareVersion->setText(property("vdbSavedSoftwareVersion").toString());
+    const int port = property("vdbSavedHelperPort").toInt();
+    if (port > 0) m_helperPort->setValue(port);
+  }
 }
 
 void VdbConnectionDialog::setBusy(bool busy) {

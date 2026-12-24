@@ -96,4 +96,8 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ComposePage : public QWidget
     void updateFaciesTargetUi(const QString &layerId);
 
     QListWidget *m_layoutList = nullptr;
+    bool m_outputGateOpen = true; // 工程闸门态：setSnapshotBusy/setVersionState 叠加其上
+    QString m_outputGateReason;
+    int m_versionNumber = 0;
+    bool m_versionPublished = false;
 };

@@ -80,7 +80,7 @@ bool integrateLinear(const std::vector<CurvePoint> &curve, double a, double b, d
   return *covered > 0.0;
 }
 
-void addGridCrossings(double u0, double du, std::vector<double> *ts)
+void addGridCrossings(double u0, double du, int limit, std::vector<double> *ts)
 {
   if (std::fabs(du) < 1e-15)
     return;
@@ -98,9 +98,11 @@ void addGridCrossings(double u0, double du, std::vector<double> *ts)
              u0, du);
     return;
   }
+  // 只取落在网格列/行范围内的格线（±1e9 界内仍可含 2e9 条格线）：越界区间
+  // 会被 columnAt 丢弃，裁到 [0, limit] 后每段迭代数与网格规模相称。
   const int lo = static_cast<int>(loD);
   const int hi = static_cast<int>(hiD);
-  for (int n = lo + 1; n <= hi; ++n)
+  for (int n = std::max(lo + 1, 0); n <= std::min(hi, limit); ++n)
   {
     const double t = (static_cast<double>(n) - u0) / du;
     if (t > 1e-12 && t < 1.0 - 1e-12)
@@ -168,8 +170,8 @@ void accumulateWell(const ZoneGrid &grid, const WellCurve &well, std::vector<Acc
     const double du = (b.x - a.x) / grid.dx;
     const double v0 = (a.y - grid.originY) / grid.dy;
     const double dv = (b.y - a.y) / grid.dy;
-    addGridCrossings(u0, du, &ts);
-    addGridCrossings(v0, dv, &ts);
+    addGridCrossings(u0, du, grid.ni, &ts);
+    addGridCrossings(v0, dv, grid.nj, &ts);
     std::sort(ts.begin(), ts.end());
     ts.erase(std::unique(ts.begin(), ts.end(),
                          [](double p, double q) { return std::fabs(p - q) < 1e-12; }),

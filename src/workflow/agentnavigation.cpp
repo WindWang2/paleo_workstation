@@ -427,8 +427,8 @@ void AgentNavigation::run(const QString &name, const QJsonObject &args,
       return;
     }
     // 当前共享选择已切到其他域（含非井目标）时不动用户的其他工作。
-    bool foreign = false;
-    for (const QString &id : current) {
+    bool foreign = false; for (const QString &id : current) {
+      if (id.startsWith(QStringLiteral("…(")) && id.endsWith(QLatin1Char(')'))) continue; // 截断哨兵不是井 ID（WF-01-F04）
       const CatalogEntity entity = env.catalog->entityById(id);
       if (entity.id.isEmpty() || entity.entityType != QLatin1String("well")) {
         foreign = true;

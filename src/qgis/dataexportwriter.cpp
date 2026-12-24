@@ -5,6 +5,7 @@
 #include <gdal.h>
 #include <ogr_api.h>
 #include <qgscoordinatetransform.h>
+#include <qgscoordinatetransformcontext.h>
 #include <qgsproject.h>
 #include <qgsrasterdataprovider.h>
 #include <qgsrasterfilewriter.h>
@@ -14,6 +15,12 @@
 #include <qgsvectorlayer.h>
 
 namespace PaleoDataExportWriter {
+namespace {
+QgsCoordinateTransformContext projectTransformContext() {
+  const QgsProject *project = QgsProject::instance();
+  return project ? project->transformContext() : QgsCoordinateTransformContext();
+}
+}
 bool writeLayer(QgsMapLayer *layer, const QString &directory, QStringList *files,
                 QVariantMap *description, QString *error) {
   if (!layer || !layer->isValid()) { if (error) *error = QObject::tr("图层数据不可用"); return false; }
@@ -22,7 +29,7 @@ bool writeLayer(QgsMapLayer *layer, const QString &directory, QStringList *files
   if (auto *vector = qobject_cast<QgsVectorLayer *>(layer)) {
     QgsVectorFileWriter::SaveVectorOptions options;
     options.driverName = "GPKG"; options.layerName = "data"; options.fileEncoding = "UTF-8";
-    if (QgsVectorFileWriter::writeAsVectorFormatV3(vector, path, QgsCoordinateTransformContext(), options, error) != QgsVectorFileWriter::NoError) return false;
+    if (QgsVectorFileWriter::writeAsVectorFormatV3(vector, path, projectTransformContext(), options, error) != QgsVectorFileWriter::NoError) return false;
     QgsVectorLayer check(path, "check", "ogr");
     if (!check.isValid() || check.featureCount() != vector->featureCount()) {
       if (error) *error = QObject::tr("图层数据回读校验失败"); return false;
@@ -121,6 +128,20 @@ bool write(const QString &source, const QString &destination,
       format == F::Csv ? "CSV" : "GPKG";
   const QString extension = format == F::GeoJson ? ".geojson" : format == F::Shapefile ? ".shp" :
       format == F::Csv ? ".csv" : ".gpkg";
+  const QString stemBase = QFileInfo(stem).fileName();
+  const QStringList driverExts =
+      driver == "ESRI Shapefile" ? QStringList{".shp", ".shx", ".dbf", ".prj", ".cpg"}
+      : driver == "CSV" ? QStringList{".csv", ".csvt"}
+      : driver == "GeoJSON" ? QStringList{".geojson"} : QStringList{".gpkg"};
+  const auto isProducedName = [&](const QString &file) {
+    if (driver == "GPKG")
+      return file == stemBase + ".gpkg";
+    for (const QString &ext : driverExts)
+      for (int i = 1; i <= names.size(); ++i)
+        if (file == stemBase + "_" + QString::number(i) + ext)
+          return true;
+    return false;
+  };
   QVariantList layers;
   for (int i = 0; i < names.size(); ++i) {
     if (cancel && cancel()) return fail(QObject::tr("导出已取消"));
@@ -133,7 +154,7 @@ bool write(const QString &source, const QString &destination,
     if (driver == "CSV") options.layerOptions = {"GEOMETRY=AS_WKT", "CREATE_CSVT=YES"};
     if (driver == "GeoJSON") {
       const QgsCoordinateReferenceSystem wgs84("EPSG:4326");
-      options.ct = QgsCoordinateTransform(layer.crs(), wgs84, QgsCoordinateTransformContext());
+      options.ct = QgsCoordinateTransform(layer.crs(), wgs84, projectTransformContext());
       if (!layer.crs().isValid() || !options.ct.isValid())
         return fail(QObject::tr("GeoJSON 需要有效的经纬度变换；未配准数据请选择 GeoPackage"));
       options.datasourceOptions = {"RFC7946=YES"};
@@ -142,7 +163,7 @@ bool write(const QString &source, const QString &destination,
     if (driver == "GPKG" && i > 0)
       options.actionOnExistingFile = QgsVectorFileWriter::CreateOrOverwriteLayer;
     QString detail;
-    if (QgsVectorFileWriter::writeAsVectorFormatV3(&layer, path, QgsCoordinateTransformContext(), options, &detail) != QgsVectorFileWriter::NoError)
+    if (QgsVectorFileWriter::writeAsVectorFormatV3(&layer, path, projectTransformContext(), options, &detail) != QgsVectorFileWriter::NoError)
       return fail(QObject::tr("%1 写出失败：%2").arg(names[i], detail));
     QgsVectorLayer check(driver == "GPKG" ? path + "|layername=" + names[i] : path, "check", "ogr");
     if (!check.isValid() || check.featureCount() != layer.featureCount())
@@ -158,9 +179,10 @@ bool write(const QString &source, const QString &destination,
   description->insert("format", driver);
   description->insert("layers", layers);
   // Includes .dbf/.shx/.prj/.cpg and other files actually written by the driver.
-  // 复用目录里预置的文件不是本次产物，排除（B.12）。
+  // 复用目录里预置的文件不是本次产物，排除（B.12）；但与本次输出同 stem 的
+  // 驱动侧车即使预置也会被覆盖写出，仍须进入 files。
   for (const auto &file : destinationDir.entryList(QDir::Files)) {
-    if (preexisting.contains(file))
+    if (preexisting.contains(file) && !isProducedName(file))
       continue;
     const auto path = destinationDir.filePath(file);
     if (!files->contains(path)) *files << path;

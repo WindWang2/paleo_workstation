@@ -25,7 +25,6 @@
 # --strict 下 baseline 非空即红（防回升）；非 strict 命中 baseline 降级提示。
 
 import re
-import shutil
 import tempfile
 import sys
 from pathlib import Path
@@ -138,40 +137,40 @@ def scan(root: Path):
 
 def selftest():
     # 规则自检：正例/反例各一，扫描器自身坏掉不能静默变绿。
-    # Windows CI：无 /tmp、默认编码 cp1252——用系统临时目录 + 显式 utf-8。
-    fake = Path(tempfile.gettempdir()) / "uipolish_selftest" / "src" / "ui"
-    if fake.parent.parent.exists():
-        shutil.rmtree(fake.parent.parent)
-    fake.mkdir(parents=True)
-    (fake / "ok.cpp").write_text(
-        'l->setStyleSheet(PaleoTheme::mutedCaptionStyleSheet());\n'
-        'c.setPen(QPen(QColor("#DFE5EC"), 1.0));  // 数据符号色不在规则面\n'
-        'void V::resizeGL(int w, int h) {\n'
-        '    glViewport(0, 0, qRound(w * devicePixelRatioF()),\n'
-        '              qRound(h * devicePixelRatioF()));\n'
-        '}\n',
-        encoding="utf-8")
-    (fake / "bad.cpp").write_text(
-        'w->setStyleSheet(\n    QStringLiteral("color: #5D6E80;"));\n'
-        'auto *a = new QPropertyAnimation(w, "pos");\n'
-        'tree->setAnimated(true);\n'
-        'void B::resizeGL(int w, int h) { glViewport(0, 0, w, h); }\n'
-        # 注释绕过反例：只提词不真乘——剥注释后无 devicePixelRatio 必须打红
-        'void C::resizeGL(int w, int h) {\n'
-        '    // devicePixelRatio 已在上层处理\n'
-        '    glViewport(0, 0, w, h);\n'
-        '}\n',
-        encoding="utf-8")
-    # #232：头文件内联实现同样在扫描面内。
-    (fake / "badinline.h").write_text(
-        'inline void f(QWidget *w) { w->setStyleSheet("color:#ABCDEF"); }\n',
-        encoding="utf-8")
-    v = scan(fake.parent.parent)
-    keys = sorted(k for k, _ in v)
-    ok = keys == ["src/ui/bad.cpp:gl-dpr", "src/ui/bad.cpp:gl-dpr",
-                  "src/ui/bad.cpp:motion", "src/ui/bad.cpp:motion",
-                  "src/ui/bad.cpp:qss-hex", "src/ui/badinline.h:qss-hex"]
-    shutil.rmtree(fake.parent.parent)
+    # Windows CI：无 /tmp、默认编码 cp1252——用系统临时目录 + 显式 utf-8；
+    # 每次唯一目录（TemporaryDirectory），并行 worktree/ctest 互不踩。
+    with tempfile.TemporaryDirectory(prefix="ui-invariants-selftest-") as td:
+        root = Path(td)
+        fake = root / "src" / "ui"
+        fake.mkdir(parents=True)
+        (fake / "ok.cpp").write_text(
+            'l->setStyleSheet(PaleoTheme::mutedCaptionStyleSheet());\n'
+            'c.setPen(QPen(QColor("#DFE5EC"), 1.0));  // 数据符号色不在规则面\n'
+            'void V::resizeGL(int w, int h) {\n'
+            '    glViewport(0, 0, qRound(w * devicePixelRatioF()),\n'
+            '              qRound(h * devicePixelRatioF()));\n'
+            '}\n',
+            encoding="utf-8")
+        (fake / "bad.cpp").write_text(
+            'w->setStyleSheet(\n    QStringLiteral("color: #5D6E80;"));\n'
+            'auto *a = new QPropertyAnimation(w, "pos");\n'
+            'tree->setAnimated(true);\n'
+            'void B::resizeGL(int w, int h) { glViewport(0, 0, w, h); }\n'
+            # 注释绕过反例：只提词不真乘——剥注释后无 devicePixelRatio 必须打红
+            'void C::resizeGL(int w, int h) {\n'
+            '    // devicePixelRatio 已在上层处理\n'
+            '    glViewport(0, 0, w, h);\n'
+            '}\n',
+            encoding="utf-8")
+        # #232：头文件内联实现同样在扫描面内。
+        (fake / "badinline.h").write_text(
+            'inline void f(QWidget *w) { w->setStyleSheet("color:#ABCDEF"); }\n',
+            encoding="utf-8")
+        v = scan(root)
+        keys = sorted(k for k, _ in v)
+        ok = keys == ["src/ui/bad.cpp:gl-dpr", "src/ui/bad.cpp:gl-dpr",
+                      "src/ui/bad.cpp:motion", "src/ui/bad.cpp:motion",
+                      "src/ui/bad.cpp:qss-hex", "src/ui/badinline.h:qss-hex"]
     print("selftest:", "PASS" if ok else "FAIL", keys)
     return 0 if ok else 1
 

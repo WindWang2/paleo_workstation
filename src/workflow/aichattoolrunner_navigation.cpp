@@ -20,8 +20,8 @@ void AiChatToolRunner::setNavigation(paleo::agent::navigation::AgentNavigation *
     navigation = nullptr;
   if (m_navigation == navigation && m_navigationOwner == owner)
     return;
-  if (m_navigation)
-    m_navigation->cancel(); // 旧供给的在途导航请求作废（不回调）
+  if (m_navigation && !m_navigationOwner.isNull())
+    m_navigation->cancel(); // 旧供给的在途导航请求作废（不回调；owner 已销毁则指针悬垂不触碰）
   m_navigation = navigation;
   m_navigationOwner = owner;
   ++m_bindingRevision;

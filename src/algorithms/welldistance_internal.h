@@ -32,7 +32,16 @@ inline std::vector<QgsPointXY> gatherWellPoints(QgsProcessingFeatureSource *sour
       if ( !f.hasGeometry() || f.geometry().isEmpty() )
         continue;
       const QgsGeometry g = f.geometry();
-      wells.push_back( g.isMultipart() ? g.asMultiPoint().value( 0 ) : g.asPoint() );
+      if ( g.isMultipart() )
+      {
+        const QgsMultiPointXY points = g.asMultiPoint();
+        for ( const QgsPointXY &point : points )
+          wells.push_back( point );
+      }
+      else
+      {
+        wells.push_back( g.asPoint() );
+      }
     }
   }
   if ( wells.empty() )

@@ -86,6 +86,10 @@ namespace
 QString upsertWellFromHead(DataCatalog *cat, const ImportSession &s, const WellHeadRecord &r,
                            const QStringList &matches, QString *widOut, QString *error)
 {
+  // IO-02-F05：规范化后为空的井名（"-"/"___"/全空白）永远匹配不到任何井——
+  // 拒绝建实体，与 dataimport_log 的 ensureWell F6 同口径。
+  if (DataCatalog::normalizeWellName(r.name).isEmpty())
+    return QStringLiteral("井名 %1 不是有效名称（缺少字母或数字），请检查文件的井名字段。").arg(r.name);
   QString wid;
   if (matches.size() == 1)
   {
@@ -183,6 +187,14 @@ QString importWellHeadFamily(FamilyContext &ctx)
       link.entityType = QStringLiteral("well");
       link.assetId = assetId;
       link.role = QStringLiteral("well_head");
+      if (norm.isEmpty())
+      {
+        link.unresolved = true;
+        link.note = QStringLiteral("井名缺少字母或数字: %1").arg(r.name);
+        if (!cat->addLink(link, error))
+          return *error;
+        continue;
+      }
       if (normRowCount.value(norm) >= 2)
       {
         link.unresolved = true;

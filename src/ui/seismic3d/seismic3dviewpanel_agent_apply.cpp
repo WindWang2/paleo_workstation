@@ -371,9 +371,12 @@ void AgentSeismic3DPanelBridge::syncControls() const {
     }
     if (panel_->cboColorMap_) {
         const QSignalBlocker blocker(panel_->cboColorMap_);
-        int index = panel_->cboColorMap_->findText(panel_->cmap_.name());
-        if (index < 0)
-            index = panel_->cboColorMap_->count() - 1;
+        int index = 0; // 默认（引擎）
+        if (panel_->customCmapActive_) {
+            index = panel_->cboColorMap_->findText(panel_->cmap_.name());
+            if (index < 0)
+                index = panel_->cboColorMap_->count() - 1; // 自定义…
+        }
         panel_->cboColorMap_->setCurrentIndex(index);
     }
 }

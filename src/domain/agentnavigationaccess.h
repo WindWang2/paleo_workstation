@@ -1,6 +1,7 @@
 // 层：数据
 #pragma once
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -19,22 +20,20 @@
 
 namespace paleo::agent::navigation {
 
-// 工具回执 detail 的净化：绝对路径 token 一律折叠为 [path]（任务书 W9
+// 工具回执 detail 的净化：绝对路径一律折叠为 [path]（任务书 W9
 // 「不含源路径」——错误原文可能携带 QFile::errorString 的宿主绝对路径）。
+// 覆盖 Windows 盘符/UNC（含中间目录段带空格的形态）与 POSIX 路径（含空格
+// 路径的后续目录段，末段到空白为止，不吞后面的句子）。
 inline QString sanitizeModelText(const QString &text)
 {
-  QString out;
-  const QStringList tokens = text.split(QLatin1Char(' '));
-  for (int i = 0; i < tokens.size(); ++i) {
-    const QString &token = tokens.at(i);
-    if (token.startsWith(QLatin1Char('/')) && token.size() > 1)
-      out += QStringLiteral("[path]");
-    else
-      out += token;
-    if (i + 1 < tokens.size())
-      out += QLatin1Char(' ');
-  }
-  return out;
+  static const QRegularExpression windowsPath(QStringLiteral(
+      R"((?:[A-Za-z]:[\\/]|\\\\)(?:[^\\/:\x22<>|\n]*?[\\/])*[^\\/\s\x22<>|\n]*)"));
+  static const QRegularExpression posixPath(QStringLiteral(
+      R"((?<!\S)/(?:[^/\x22<>|\n]*/)*[^/\s\x22<>|\n]+)"));
+  QString folded = text;
+  folded.replace(windowsPath, QStringLiteral("[path]"));
+  folded.replace(posixPath, QStringLiteral("[path]"));
+  return folded;
 }
 
 // 当前业务选井的读/替换/清除（实现：ui/agentnavigationadapter）。

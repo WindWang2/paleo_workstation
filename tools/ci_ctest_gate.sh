@@ -197,14 +197,15 @@ if [ -f "$unexpected_file" ] && { [ "$redset_rc" -eq 0 ] || [ -s "$unexpected_fi
     rerun_names=""
   fi
 fi
+# D2-AI-01：documented_redset 中的功能/黄金图失败不是必过车道的绿灯。
+# 它们仍不进 flaky 重跑（不是墙钟抖动），但必须让本 gate 判红——放在重跑
+# 分支之前无条件检查，避免同轮另有可重跑失败时被 rerun 放行掩盖。
+documented_hits="$(printf '%s\n' "$redset_out" | sed -nE 's/^DOCUMENTED[[:space:]]+([^:]+):.*/\1/p' | sort -u)"
+if [ -n "$documented_hits" ]; then
+  echo "::error::documented_redset 功能/黄金图失败不得在必过车道放行（D2-AI-01）：$documented_hits"
+  exit 1
+fi
 if [ -z "$rerun_names" ]; then
-  # D2-AI-01：documented_redset 中的功能/黄金图失败不是必过车道的绿灯。
-  # 它们仍不进 flaky 重跑（不是墙钟抖动），但必须让本 gate 判红。
-  documented_hits="$(printf '%s\n' "$redset_out" | sed -nE 's/^DOCUMENTED[[:space:]]+([^:]+):.*/\1/p' | sort -u)"
-  if [ -n "$documented_hits" ]; then
-    echo "::error::documented_redset 功能/黄金图失败不得在必过车道放行（D2-AI-01）：$documented_hits"
-    exit 1
-  fi
   echo "env_redset: 本轮失败项均为名单内豁免——不进重跑集、不记 flaky 台账（#760）"
   exit 0
 fi

@@ -91,7 +91,8 @@ PreparedMapSnapshot prepareMapSnapshot(const MapSnapshotInput &input,
   };
   const auto token = QUuid::createUuid().toString(QUuid::WithoutBraces);
   if (input.operation == "publish") {
-    out.finalDirectory = QDir(input.projectDirectory).filePath(QStringLiteral("result/%1/v%2").arg(input.horizon).arg(input.versionNumber));
+    out.finalDirectory = QDir(input.projectDirectory).filePath(QStringLiteral("result/") + input.horizon +
+        QStringLiteral("/v") + QString::number(input.versionNumber));
     out.directory = out.finalDirectory + ".staging-" + token;
   } else out.directory = QDir(input.projectDirectory).filePath("artifacts/map-versions/" + token);
   if (!QDir().mkpath(out.directory)) { out.error = QStringLiteral("无法创建地图快照目录"); return out; }

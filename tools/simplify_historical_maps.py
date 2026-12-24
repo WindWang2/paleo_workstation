@@ -73,7 +73,12 @@ def simplify(geometries, tolerance):
         if new.is_empty or topology_counts(old) != topology_counts(new):
             raise ValueError("Simplification changed polygon components or holes")
     drift = shapely.hausdorff_distance(geometries, result)
-    area_change = abs(shapely.area(result) - shapely.area(geometries)) / shapely.area(geometries)
+    base_area = shapely.area(geometries)
+    if not bool(np.isfinite(base_area).all()) or bool((base_area <= 0).any()):
+        raise ValueError("Source contains zero-area or non-finite feature area")
+    area_change = abs(shapely.area(result) - base_area) / base_area
+    if not bool(np.isfinite(area_change).all()) or not bool(np.isfinite(drift).all()):
+        raise ValueError("Simplification produced non-finite displacement/area metrics")
     if float(drift.max()) > tolerance * 1.25 or float(area_change.max()) > .0025:
         raise ValueError("Simplification exceeds displacement or per-feature area budget")
     return result, {"features": len(result), "vertices_before": shapely.count_coordinates(geometries),
@@ -193,7 +198,7 @@ def run(root, tolerance, backup=None, resume=False):
             raise
     report["before_sha256"] = hashes
     report["after_sha256"] = {p.name: digest(p) for p in originals}
-    (root / "图件边界简化记录.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    (root / "图件边界简化记录.json").write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
     return report
 
 

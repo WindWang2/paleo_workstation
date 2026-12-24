@@ -791,30 +791,28 @@ bool mergeIntervalsAndFormations(DataCatalog *catalog, const QString &dir,
     bool ok = doomed.isEmpty() || layer->deleteFeatures(doomed);
     if (ok)
       for (const auto &v : previous) {
-        auto next = featureFor(layer, catalog, v.toMap());
-        ok = layer->addFeature(next) && ok;
+        auto next = featureFor(layer, catalog, v.toMap()); ok = layer->addFeature(next) && ok;
       }
-    if (ok) {
-      // QGS-16：必须检查 commitChanges；失败时回滚并如实报告未能恢复。
-      if (!layer->commitChanges()) {
-        const QString commitErr = layer->commitErrors().join(QLatin1Char(';'));
-        layer->rollBack();
-        ok = false;
-        return fail(error,
-                    (firstErr.isEmpty() ? tr("分层沉积相更新失败") : firstErr)
-                        + tr("；井段补偿提交失败，未能恢复")
-                        + (commitErr.isEmpty() ? QString() : tr("：%1").arg(commitErr)));
-      }
-    } else {
+    if (!ok) {
       layer->rollBack();
+      return fail(error, (firstErr.isEmpty() ? tr("分层沉积相更新失败") : firstErr) + tr("；井段补偿失败，未能恢复"));
     }
-  } else if (layer && layer->isValid() && layer->isEditable()) {
+    // QGS-16：必须检查 commitChanges；失败时回滚并如实报告未能恢复。
+    if (!layer->commitChanges()) {
+      const QString commitErr = layer->commitErrors().join(QLatin1Char(';')); layer->rollBack();
+      return fail(error,
+                  (firstErr.isEmpty() ? tr("分层沉积相更新失败") : firstErr)
+                      + tr("；井段补偿提交失败，未能恢复")
+                      + (commitErr.isEmpty() ? QString() : tr("：%1").arg(commitErr)));
+    }
     return fail(error,
-                (firstErr.isEmpty() ? tr("分层沉积相更新失败") : firstErr)
-                    + tr("；井段表正在编辑，已提交的第一批未能恢复"));
+                firstErr.isEmpty() ? tr("分层沉积相更新失败，井段已恢复") : firstErr);
+  } else if (layer && layer->isValid() && layer->isEditable()) {
+    return fail(error, (firstErr.isEmpty() ? tr("分层沉积相更新失败") : firstErr) + tr("；井段表正在编辑，已提交的第一批未能恢复"));
+  } else {
+    // 补偿会话起不来（startEditing 失败）同样不能当已恢复（QG-08-F02）。
+    return fail(error, (firstErr.isEmpty() ? tr("分层沉积相更新失败") : firstErr) + tr("；井段补偿失败，未能恢复"));
   }
-  return fail(error,
-              firstErr.isEmpty() ? tr("分层沉积相更新失败，井段已恢复") : firstErr);
 }
 bool seedFactors(DataCatalog *catalog, const QString &dir,
                  QgisLayerService *layers, const QVariantList &updates,
@@ -929,6 +927,7 @@ bool seed(DataCatalog *catalog, const QString &dir, QgisLayerService *layers,
     return false;
   if (mergeIntervals(catalog, dir, layers, faciesRows, error, true))
     return true;
+  const QString firstErr = error ? *error : QString();
   if (layer && layer->isValid() && !layer->isEditable() &&
       layer->startEditing()) {
     QgsFeatureIds doomed;
@@ -940,22 +939,23 @@ bool seed(DataCatalog *catalog, const QString &dir, QgisLayerService *layers,
     bool ok = doomed.isEmpty() || layer->deleteFeatures(doomed);
     if (ok)
       for (const auto &v : previous) {
-        auto next = featureFor(layer, catalog, v.toMap());
-        ok = layer->addFeature(next) && ok;
+        auto next = featureFor(layer, catalog, v.toMap()); ok = layer->addFeature(next) && ok;
       }
-    if (ok) {
-      // QGS-16：必须检查 commitChanges；失败时回滚，避免半更新被当成已恢复。
-      if (!layer->commitChanges()) {
-        const QString commitErr = layer->commitErrors().join(QLatin1Char(';'));
-        layer->rollBack();
-        return fail(error, tr("第二批井段更新失败，且井段补偿提交失败，未能恢复%1")
-                               .arg(commitErr.isEmpty() ? QString() : tr("：%1").arg(commitErr)));
-      }
-    } else {
+    if (!ok) {
       layer->rollBack();
+      return fail(error, (firstErr.isEmpty() ? tr("第二批井段更新失败") : firstErr) + tr("，且井段补偿失败，未能恢复"));
+    }
+    // QGS-16：必须检查 commitChanges；失败时回滚，避免半更新被当成已恢复。
+    if (!layer->commitChanges()) {
+      const QString commitErr = layer->commitErrors().join(QLatin1Char(';'));
+      layer->rollBack();
+      return fail(error, tr("第二批井段更新失败，且井段补偿提交失败，未能恢复%1")
+                             .arg(commitErr.isEmpty() ? QString() : tr("：%1").arg(commitErr)));
     }
   } else if (layer && layer->isValid() && layer->isEditable()) {
     return fail(error, tr("第二批井段更新失败，且井段表正在编辑，已提交的第一批未能恢复"));
+  } else {
+    return fail(error, (firstErr.isEmpty() ? tr("第二批井段更新失败") : firstErr) + tr("，且井段补偿失败，未能恢复"));
   }
   return false;
 }

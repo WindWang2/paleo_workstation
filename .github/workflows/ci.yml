@@ -125,7 +125,7 @@ jobs:
           fi
           echo "tidy base: $base ($(git rev-parse --short "$base" 2>/dev/null || echo '?'))"
           python3 tools/check_tidy.py --base "$base"
-      - name: Source gates (layering / qgs-audit / ui invariants / ui size / ui tokens / file budget / i18n / QGIS 版本口径 / docs drift / cpp mainline，按脚本位置定位源码根)
+      - name: Source gates (layering / qgs-audit / ui invariants / ui tokens / file budget / i18n / ts-stale / QGIS 版本口径 / docs drift / cpp mainline，按脚本位置定位源码根)
         env:
           # #474：--transitive 的 QGIS 头目录探测约定名（vendor deb 闭包前缀，
           # 与上面 compile_commands 的 QGIS_PREFIX_PATH 同源）——func/ui 两指标

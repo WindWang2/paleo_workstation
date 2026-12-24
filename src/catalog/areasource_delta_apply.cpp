@@ -118,8 +118,9 @@ paleo::VoidResult ensureSurvey(DataCatalog &catalog,Cache &cache,const QJsonObje
   const auto sampling=QJsonDocument::fromJson(row.value("sampling").toString().toUtf8()).object();
   entity.inlineMin=geometry.value("inlineMin").toDouble();entity.inlineMax=geometry.value("inlineMax").toDouble();
   entity.xlineMin=geometry.value("crosslineMin").toDouble();entity.xlineMax=geometry.value("crosslineMax").toDouble();
-  const auto axis=assignSurveyTimeAxis(sampling.value("timeUnit").toString(),sampling.value("sampleInterval").toDouble(),
-      sampling.value("firstTime").toDouble(),&entity.sampleIntervalUs,&entity.startTimeMs);
+  const auto samplingNumber=[&](const char *key){const auto value=sampling.value(QLatin1String(key));return value.isDouble()?value.toDouble():qQNaN();};
+  const auto axis=assignSurveyTimeAxis(sampling.value("timeUnit").toString(),samplingNumber("sampleInterval"),
+      samplingNumber("firstTime"),&entity.sampleIntervalUs,&entity.startTimeMs);
   if(!axis)return axis;
   entity.extra["areaModelGeometry"]=geometry.toVariantMap();entity.extra["areaModelSampling"]=sampling.toVariantMap();
   const auto write=exists?catalog.updateEntityResult(entity):catalog.addEntityResult(entity);
@@ -219,6 +220,10 @@ paleo::VoidResult prepareItem(DataCatalog &catalog,Cache &cache,const paleo::dat
   const auto document=QJsonDocument::fromJson(QByteArray::fromStdString(item.metadataJson));
   if(!document.isObject() || document.object().value("schema").toInt()!=1)
     return invalid(QStringLiteral("来源日志格式无效"),QStringLiteral("prepareItem"),itemFacts(item));
+  const auto source=document.object().value("source").toObject();
+  const bool active=source.value("active").isBool() && source.value("active").toBool() &&
+      source.value("status").toString()!=QLatin1String("failed") && source.value("status").toString()!=QLatin1String("ignored");
+  if(!active)return ok();
   for(const auto &value:document.object().value("volumes").toArray())
     if(const auto ensured=ensureSurvey(catalog,cache,value.toObject(),QStringLiteral("prepareItem"));!ensured)return ensured;
   return ok();

@@ -358,11 +358,7 @@ int WellSectionWorkflow::request(const QStringList &wellIds,
   collectCoreImages(*shared);
   shared->curves.resize(shared->entries.size());
   if(!shared->selectedTimeDepth.isEmpty())shared->catalog=m_data.catalogSnapshot();
-  if (!m_tasks) {
-    loadCurveBodies(*shared, nullptr);
-    emit sectionReady(generation, shared->wells, shared->warnings);
-    return generation;
-  }
+  if (!m_tasks) { loadCurveBodies(*shared, nullptr); emit sectionReady(generation, shared->wells, shared->warnings); return generation; }
   QPointer<WellSectionWorkflow> guard(this);
   PaleoTask *task = m_tasks->start(
       tr("连井剖面取数"),
@@ -372,11 +368,10 @@ int WellSectionWorkflow::request(const QStringList &wellIds,
       },
       QString(), PaleoTask::Priority::High, /*quiet=*/true);
   m_sectionTask = task;
+  if (!task) { loadCurveBodies(*shared, nullptr); emit sectionReady(generation, shared->wells, shared->warnings); return generation; }
   connect(task, &PaleoTask::finished, this,
           [guard, generation, shared, task]() {
-            if (!guard || guard->m_generation != generation ||
-                guard->m_sectionTask != task)
-              return;
+            if (!guard || guard->m_generation != generation || guard->m_sectionTask != task) return;
             if (task->state() == PaleoTask::State::Succeeded)
               emit guard->sectionReady(generation, shared->wells,
                                        shared->warnings);
@@ -614,20 +609,21 @@ void WellSectionWorkflow::attachFaciesSegments(
   if (cached == m_interpParseCache.constEnd() || !cached->parsed) {
     QFile file(DataCatalog::resolvedVersionPath(projectDir(), best));
     InterpParseCacheEntry entry;
-    if (file.open(QIODevice::ReadOnly)) {
-      const QJsonObject root =
-          QJsonDocument::fromJson(file.readAll()).object();
-      file.close();
-      for (const QJsonValue &iv : root.value(QLatin1String("intervals")).toArray()) {
-        const QJsonObject o = iv.toObject();
-        wellsection::FaciesSegment seg;
-        seg.topMd = o.value(QLatin1String("top")).toDouble();
-        seg.baseMd = o.value(QLatin1String("base")).toDouble();
-        seg.classId = o.value(QLatin1String("classId")).toInt(-1);
-        if (seg.classId < 0 || !(seg.baseMd > seg.topMd))
-          continue;
-        entry.faciesByWell[o.value(QLatin1String("wellId")).toString()].push_back(seg);
-      }
+    if (!file.open(QIODevice::ReadOnly)) return; // 读失败不缓存（review S5-1）
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
+    file.close();
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject() || !doc.object().value(QLatin1String("intervals")).isArray()) return;
+    const QJsonObject root = doc.object();
+    for (const QJsonValue &iv : root.value(QLatin1String("intervals")).toArray()) {
+      const QJsonObject o = iv.toObject();
+      wellsection::FaciesSegment seg;
+      seg.topMd = o.value(QLatin1String("top")).toDouble();
+      seg.baseMd = o.value(QLatin1String("base")).toDouble();
+      seg.classId = o.value(QLatin1String("classId")).toInt(-1);
+      if (seg.classId < 0 || !(seg.baseMd > seg.topMd))
+        continue;
+      entry.faciesByWell[o.value(QLatin1String("wellId")).toString()].push_back(seg);
     }
     entry.parsed = true;
     if (!m_interpParseCache.contains(key) &&
@@ -1270,6 +1266,10 @@ int WellSectionWorkflow::requestSeismic(
         },pinned?&query:nullptr);
     if (task)
       m_gapTasks << task;
+    else {
+      gap.reason = tr("地震剖面任务启动失败");
+      finishOne();
+    }
   }
   batch->armed = true;
   if (batch->pending == 0)

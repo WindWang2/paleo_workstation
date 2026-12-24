@@ -26,6 +26,8 @@ double quantileOfSorted( const std::vector<double> &sorted, double q )
 {
   if ( sorted.empty() )
     return kNaN;
+  if ( !std::isfinite( q ) )
+    return kNaN; // std::clamp 对 NaN 不生效，floor(NaN) 转 size_t 是 UB
   q = std::clamp( q, 0.0, 1.0 );
   const double h = q * static_cast<double>( sorted.size() - 1 );
   const std::size_t lo = static_cast<std::size_t>( std::floor( h ) );

@@ -525,22 +525,24 @@ void TestVdbEngine::interruptibleWait() {
   QVERIFY(Clock::now() - atOnce < std::chrono::milliseconds(100));
 
   // 超大的毫秒数：等待内部的算术不能溢出成一个负数、再变成一次睡不到头的 msleep——取消照样打得断它。
-  std::atomic_bool hugeCancel{false};
-  std::atomic_bool hugeReturned{false}, hugeInterrupted{false};
-  std::thread hugeWait([&hugeCancel, &hugeReturned, &hugeInterrupted] {
-    hugeInterrupted = !vdbWaitFor([&hugeCancel] { return hugeCancel.load(); }, (std::numeric_limits<int>::max)());
-    hugeReturned = true;
+  // 状态经 shared_ptr 共享：失败分支 detach 后线程仍持有一份，不悬垂栈引用。
+  auto hugeCancel = std::make_shared<std::atomic_bool>(false);
+  auto hugeReturned = std::make_shared<std::atomic_bool>(false);
+  auto hugeInterrupted = std::make_shared<std::atomic_bool>(false);
+  std::thread hugeWait([hugeCancel, hugeReturned, hugeInterrupted] {
+    hugeInterrupted->store(!vdbWaitFor([hugeCancel] { return hugeCancel->load(); }, (std::numeric_limits<int>::max)()));
+    hugeReturned->store(true);
   });
   QTest::qWait(50); // 让它真的等进去
-  hugeCancel = true;
+  hugeCancel->store(true);
   const auto cancellingAt = Clock::now();
-  while (!hugeReturned.load() && Clock::now() - cancellingAt < std::chrono::seconds(3)) QThread::msleep(5);
-  if (!hugeReturned.load()) {
+  while (!hugeReturned->load() && Clock::now() - cancellingAt < std::chrono::seconds(3)) QThread::msleep(5);
+  if (!hugeReturned->load()) {
     hugeWait.detach(); // 它还睡在里面：join 会挂住，而带活线程的 std::thread 析构会让进程被 terminate
     QFAIL("vdbWaitFor ignored the cancel for a huge timeout");
   }
   hugeWait.join();
-  QVERIFY(hugeInterrupted.load());
+  QVERIFY(hugeInterrupted->load());
 }
 
 // 投递之后不等通道线程接到就叫停机：请求也必须有交代。请求进的是带锁的队列，不靠通道线程的事件循环

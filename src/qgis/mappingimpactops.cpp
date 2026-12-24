@@ -231,12 +231,14 @@ paleo::VoidResult compareVersionRasterLayers(
     if ((i & 0x3FFFF) == 0 && progress) {
       progress(blockCells > 0 ? 100.0 * i / blockCells : 0.0, QStringLiteral("scan"));
     }
-    const bool nodataBefore = beforeBlock->isNoData(i);
-    const bool nodataAfter = afterBlock->isNoData(i);
+    const double rawBefore = beforeBlock->value(i);
+    const double rawAfter = afterBlock->value(i);
+    const bool nodataBefore = beforeBlock->isNoData(i) || !std::isfinite(rawBefore);
+    const bool nodataAfter = afterBlock->isNoData(i) || !std::isfinite(rawAfter);
     if (nodataBefore && nodataAfter) continue;
     ++total;
-    const int codeBefore = nodataBefore ? -9999 : int(std::round(beforeBlock->value(i)));
-    const int codeAfter = nodataAfter ? -9999 : int(std::round(afterBlock->value(i)));
+    const int codeBefore = nodataBefore ? -9999 : int(std::round(rawBefore));
+    const int codeAfter = nodataAfter ? -9999 : int(std::round(rawAfter));
     if (codeBefore == codeAfter) {
       ++unchanged;
       continue;

@@ -3,6 +3,7 @@
 
 #include <QDate>
 #include <QLatin1String>
+#include <QSet>
 
 namespace PaleoMapBook
 {
@@ -56,6 +57,50 @@ namespace
     *out = result;
     return true;
   }
+
+  // 命名模板在格序列生成阶段不可用「上下文/自引用」变量（其值为空或未定），
+  // 引用即整批拒绝，绝不静默替换为空。
+  bool rejectUnavailableNameVariables( const QString &pattern, QString *error )
+  {
+    const QStringList contextOnly = { QStringLiteral( "book" ), QStringLiteral( "horizon" ),
+                                      QStringLiteral( "crs" ), QStringLiteral( "tile_name" ) };
+    QString refErr;
+    const QStringList refs = referencedVariables( pattern, &refErr );
+    if ( !refErr.isEmpty() )
+    {
+      if ( error )
+        *error = refErr;
+      return false;
+    }
+    for ( const QString &name : refs )
+    {
+      if ( contextOnly.contains( name ) )
+      {
+        if ( error )
+          *error = QObject::tr( "命名模板变量 %1 在格序列生成阶段不可用"
+                                "（仅版面标题/页脚或导出阶段可用）" ).arg( name );
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // 格名即落盘文件名：须为非空单路径段（无分隔符/`..`/控制字符）。
+  bool isSafeTileName( const QString &name )
+  {
+    if ( name.isEmpty() || name == QLatin1String( "." ) ||
+         name.contains( QStringLiteral( ".." ) ) )
+      return false;
+    for ( const QChar c : name )
+    {
+      if ( c == QLatin1Char( '/' ) || c == QLatin1Char( '\\' ) )
+        return false;
+      const ushort u = c.unicode();
+      if ( u < 0x20 || u == 0x7F )
+        return false;
+    }
+    return true;
+  }
 } // namespace
 
 QString Area::extentText() const
@@ -75,12 +120,16 @@ QVector<Tile> buildGrid( const GridRequest &request, QString *error )
   if ( request.cols < 1 || request.rows < 1 )
     return fail( QObject::tr( "网格行列数必须 ≥1（cols=%1, rows=%2）" )
                    .arg( request.cols ).arg( request.rows ) );
+  QString patternErr;
+  if ( !rejectUnavailableNameVariables( request.namePattern, &patternErr ) )
+    return fail( patternErr );
 
   const double cellW = request.area.width() / request.cols;
   const double cellH = request.area.height() / request.rows;
 
   QVector<Tile> tiles;
   tiles.reserve( request.cols * request.rows );
+  QSet<QString> seenNames;
   // 生成次序 = 遍历次序（列主序时外层走列），index 因此天然连续。
   const int outer = ( request.order == Order::RowMajor ) ? request.rows : request.cols;
   const int inner = ( request.order == Order::RowMajor ) ? request.cols : request.rows;
@@ -108,6 +157,13 @@ QVector<Tile> buildGrid( const GridRequest &request, QString *error )
           tileVariables( TileContext{ tile, QString(), QString(), QString(), QString() } );
       if ( !substitute( request.namePattern, vars, &name, &nameErr ) )
         return fail( nameErr );
+      if ( !isSafeTileName( name ) )
+        return fail( QObject::tr( "命名模板产出非法格名（空/路径分隔符/..）：%1" )
+                       .arg( name.isEmpty() ? QStringLiteral( "(空)" ) : name ) );
+      if ( seenNames.contains( name ) )
+        return fail( QObject::tr( "命名模板产出重复格名：%1（模板须含可区分格的变量）" )
+                       .arg( name ) );
+      seenNames.insert( name );
       tile.name = name;
       tiles.append( tile );
     }
@@ -127,6 +183,7 @@ QVector<Tile> tilesFromAreas( const QVector<Area> &areas, QString *error )
 
   QVector<Tile> tiles;
   tiles.reserve( areas.size() );
+  QSet<QString> seenNames;
   for ( int i = 0; i < areas.size(); ++i )
   {
     if ( !areas.at( i ).valid() )
@@ -140,9 +197,17 @@ QVector<Tile> tilesFromAreas( const QVector<Area> &areas, QString *error )
                                                          : areas.at( i ).name;
     QString nameErr;
     QString name;
+    if ( !rejectUnavailableNameVariables( pattern, &nameErr ) )
+      return fail( nameErr );
     QVariantMap vars = tileVariables( TileContext{ tile, QString(), QString(), QString(), QString() } );
     if ( !substitute( pattern, vars, &name, &nameErr ) )
       return fail( nameErr );
+    if ( !isSafeTileName( name ) )
+      return fail( QObject::tr( "分区名产出非法格名（空/路径分隔符/..）：%1" )
+                     .arg( name.isEmpty() ? QStringLiteral( "(空)" ) : name ) );
+    if ( seenNames.contains( name ) )
+      return fail( QObject::tr( "分区格名重复：%1（会互相覆写成品）" ).arg( name ) );
+    seenNames.insert( name );
     tile.name = name;
     tiles.append( tile );
   }

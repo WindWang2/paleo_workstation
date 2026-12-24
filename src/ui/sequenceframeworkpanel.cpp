@@ -30,6 +30,33 @@ namespace
   constexpr int kRoleMarkerId = Qt::UserRole + 2;
   constexpr int kRoleCandidateRow = Qt::UserRole + 3;
   constexpr int kRoleDiagnosticRow = Qt::UserRole + 4;
+
+  // 同级 ordinal 取 max+1，避免删除留空洞后 size() 与现存 ordinal 碰撞。
+  int nextSiblingOrdinal( const SequenceFramework::Framework &fw, const QString &parentId )
+  {
+    int maxOrdinal = -1;
+    for ( const SequenceFramework::FrameworkUnit &u : fw.units )
+      if ( u.parentId == parentId )
+        maxOrdinal = std::max( maxOrdinal, u.ordinal );
+    return maxOrdinal + 1;
+  }
+
+  // 按当前可见序（ordinal/name）把同级 ordinal 规范化为 0..n-1，消掉删除空洞。
+  void normalizeSiblingOrdinals( QVector<SequenceFramework::FrameworkUnit> &units,
+                                 const QString &parentId )
+  {
+    QVector<int> rows;
+    for ( int i = 0; i < units.size(); ++i )
+      if ( units.at( i ).parentId == parentId )
+        rows.append( i );
+    std::stable_sort( rows.begin(), rows.end(), [&units]( int a, int b ) {
+      if ( units.at( a ).ordinal != units.at( b ).ordinal )
+        return units.at( a ).ordinal < units.at( b ).ordinal;
+      return units.at( a ).name.localeAwareCompare( units.at( b ).name ) < 0;
+    } );
+    for ( int k = 0; k < rows.size(); ++k )
+      units[rows[k]].ordinal = k;
+  }
 }
 
 SequenceFrameworkPanel::SequenceFrameworkPanel( QWidget *parent )
@@ -210,7 +237,7 @@ bool SequenceFrameworkPanel::addSequence( const QString &name, const QString &to
   u.id = SequenceFramework::nextUnitId( m_draft );
   u.name = name.trimmed();
   u.level = SequenceFramework::UnitLevel::Sequence;
-  u.ordinal = SequenceFramework::rootsOf( m_draft ).size();
+  u.ordinal = nextSiblingOrdinal( m_draft, QString() );
   u.topBoundary = topBoundary.trimmed();
   u.baseBoundary = baseBoundary.trimmed();
   u.thickness = thickness;
@@ -234,7 +261,7 @@ bool SequenceFrameworkPanel::addSystemsTract( const QString &parentId, const QSt
   u.parentId = parentId;
   u.name = name.trimmed();
   u.level = SequenceFramework::UnitLevel::SystemsTract;
-  u.ordinal = SequenceFramework::childrenOf( m_draft, parentId ).size();
+  u.ordinal = nextSiblingOrdinal( m_draft, parentId );
   u.topBoundary = topBoundary.trimmed();
   u.baseBoundary = baseBoundary.trimmed();
   u.thickness = thickness;
@@ -271,6 +298,7 @@ bool SequenceFrameworkPanel::removeUnit( const QString &unitId )
     }
   if ( index < 0 )
     return false;
+  const QString removedParent = m_draft.units.at( index ).parentId;
   // 级联删除集合 = 被删单元自身 + 其直接子单元（二级格架不悬空）。标志层
   // 挂在集合内任一单元上都如实清空归属（opt-02：旧实现只查被删单元自身，
   // 级联删掉的体系域名下标志层残留悬空 unitId，保存后诊断报
@@ -285,6 +313,7 @@ bool SequenceFrameworkPanel::removeUnit( const QString &unitId )
     if ( !removedIds.contains( u.id ) )
       kept.append( u );
   m_draft.units = kept;
+  normalizeSiblingOrdinals( m_draft.units, removedParent ); // 删除后同级重排 0..n-1
   for ( SequenceFramework::MarkerBed &m : m_draft.markers )
     if ( removedIds.contains( m.unitId ) )
       m.unitId.clear();
@@ -303,6 +332,7 @@ bool SequenceFrameworkPanel::moveUnit( const QString &unitId, int delta )
       self = &u;
   if ( self == nullptr || delta == 0 )
     return false;
+  normalizeSiblingOrdinals( m_draft.units, self->parentId );
   const int target = self->ordinal - delta;
   // 同级内换位（ordinal 互换），越界不动。
   for ( SequenceFramework::FrameworkUnit &u : m_draft.units )

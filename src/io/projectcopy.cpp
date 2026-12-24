@@ -107,7 +107,11 @@ QString copyVerified(const QString &entry, const QString &parent, const QString 
   QSet<QString> members{QFileInfo(manifestPath).fileName(), manifest.qgz, manifest.manifest, manifest.catalog,
                         manifest.gpkg, manifest.areaRules, manifest.basemapTopo, manifest.basemapHillshade,
                         manifest.qgz + QStringLiteral(".project.sqlite"), owned(qgisMember.completeBaseName() + ".gpkg"),
-                        owned("project_area.json"), owned("litho_lexicon.json"), owned(".paleo/import_ledger.json")};
+                        owned("project_area.json"), owned("litho_lexicon.json"), owned(".paleo/import_ledger.json"),
+                        // IO-04-F01：.paleo 用户 sidecar（标签/改写/回收站/undo）随工程复制。
+                        owned(".paleo/asset_tags.json"), owned(".paleo/asset_overrides.json"),
+                        owned(".paleo/entity_overrides.json"), owned(".paleo/recycle_bin.json"),
+                        owned(".paleo/undo_stack.json")};
   members.unite(trees);
   Snapshot snapshot;
   if (!listProject(root, members, trees, snapshot, cancelled, error)) return {};

@@ -67,8 +67,12 @@ QString exportTrackCsv(const WellTrack &track)
         if (it != c.depths.cend() && *it == d)
         {
           const qsizetype idx = it - c.depths.cbegin();
-          if (idx < c.values.size() && std::isfinite(c.values.at(idx)))
-            val = QString::number(c.values.at(idx), 'g', 6);
+          if (idx < c.values.size())
+          {
+            const float v = c.values.at(idx);
+            if (std::isfinite(v) && v > -900.0f)
+              val = QString::number(v, 'g', 6);
+          }
         }
         row << val;
       }

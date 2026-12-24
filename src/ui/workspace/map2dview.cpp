@@ -67,9 +67,8 @@ public:
     m_desc.iconName = QStringLiteral("mIconPolygonLayer.svg");
     m_desc.capabilities = ViewCapability::Editable | ViewCapability::MultiInstance |
                           ViewCapability::SupportsOverlayDrop | ViewCapability::SupportsCursorSync |
-                          ViewCapability::SupportsViewportSync | ViewCapability::SupportsSelectionSync |
-                          ViewCapability::SupportsUndoRedo | ViewCapability::SupportsExport |
-                          ViewCapability::SupportsStratigraphicContext;
+                          ViewCapability::SupportsViewportSync |
+                          ViewCapability::SupportsUndoRedo | ViewCapability::SupportsExport;
     const QString kAsset = QString::fromLatin1(DataItemKinds::kCatalogAsset);
     const QString kQgisLayer = QString::fromLatin1(DataItemKinds::kQgisLayer);
     const QString kMapVersion = QString::fromLatin1(DataItemKinds::kFaciesMapVersion);
@@ -135,8 +134,7 @@ Map2DView::Map2DView(const QString &instanceId, Map2DViewHooks hooks, QWidget *p
     m_hooks.linkageHub->registerView(
         m_instanceId,
         m_channel,
-        ViewCapability::SupportsCursorSync | ViewCapability::SupportsViewportSync |
-            ViewCapability::SupportsSelectionSync | ViewCapability::SupportsStratigraphicContext,
+        ViewCapability::SupportsCursorSync | ViewCapability::SupportsViewportSync,
         [this](const ViewLinkageEvent &ev) { onLinkageEvent(ev); });
   }
   wireHostSignals();

@@ -5,6 +5,7 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QCoreApplication>
+#include <QPointer>
 #include <QTimer>
 
 #include <paleo_data/service.h>
@@ -136,7 +137,6 @@ struct Fixture {
 class TestStratigraphyWebWorkflow : public QObject {
   Q_OBJECT
 private slots:
-  void initTestCase();
   void rejectsMissingTaskService();
   void rejectsEmptyProject();
   void persistsClusteringRevision();
@@ -146,13 +146,6 @@ private slots:
   void invalidatesPreviousProject();
   void repeatedRunsCreateDistinctRevisions();
 };
-
-void TestStratigraphyWebWorkflow::initTestCase() {
-  const QByteArray temp = QCoreApplication::applicationDirPath().toUtf8();
-  qputenv("TMPDIR", temp);
-  qputenv("TEMP", temp);
-  qputenv("TMP", temp);
-}
 
 void TestStratigraphyWebWorkflow::rejectsMissingTaskService() {
   StratigraphyWebWorkflow workflow(nullptr);
@@ -276,7 +269,9 @@ void TestStratigraphyWebWorkflow::invalidatesPreviousProject() {
                       fixture.directory.filePath("artifacts/metadata/project.sqlite"), false);
   QSignalSpy results(&workflow, &StratigraphyWebWorkflow::resultReady);
   QSignalSpy documents(&workflow, &StratigraphyWebWorkflow::documentChanged);
-  connect(&tasks, &PaleoTaskService::taskAdded, &workflow, [&] {
+  QPointer<PaleoTask> previousTask;
+  connect(&tasks, &PaleoTaskService::taskAdded, &workflow, [&](PaleoTask *task) {
+    previousTask = task;
     QTimer::singleShot(0, &workflow, [&] {
       workflow.setProject(QStringLiteral("other-project"), QStringLiteral("other.sqlite"), false);
     });
@@ -286,6 +281,11 @@ void TestStratigraphyWebWorkflow::invalidatesPreviousProject() {
     repeated.append(fixture.first);
   workflow.runCrosswell(repeated);
   QTRY_VERIFY_WITH_TIMEOUT(!workflow.isRunning(), 30000);
+  // setProject 同步清空 d->task 使 isRunning 立即为假，但旧 worker 仍在跑；
+  // 等旧任务真正进入终态并泵完事件后再断言，才能守住 generation 竞态。
+  QVERIFY(previousTask);
+  QTRY_VERIFY_WITH_TIMEOUT(previousTask.isNull() || previousTask->isFinished(), 30000);
+  QCoreApplication::processEvents();
   QCOMPARE(results.count(), 0);
   QCOMPARE(documents.count(), 0);
 }

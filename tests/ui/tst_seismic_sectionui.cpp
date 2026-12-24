@@ -244,8 +244,7 @@ private slots:
   {
     SeismicSectionDockWidget dock;
     auto *pickTable = dock.findChild<QTableWidget *>();
-    if (!pickTable)
-      QSKIP("[known] 该构造路径未挂拾取面板");
+    QVERIFY2(pickTable, "拾取面板未挂载");
     // goal/ui-experience-polish：空拾取不静默——指引标签可见。
     auto *pickHint = dock.findChild<QLabel *>(QStringLiteral("pickEmptyHint"));
     QVERIFY2(pickHint, "拾取面板空态指引应在位");
@@ -526,10 +525,12 @@ private slots:
     SeismicSectionCanvas canvas;
     canvas.resize(800, 600);
     canvas.setSectionData(makeSection(100, 50), 2.0f);
+    const float raw = canvas.displayValueAt(0, 25);
     canvas.setAgcEnabled(true, 200);
-    // 剖面显示缓冲已建立（AGC 后值与原始值不同）
-    QVERIFY(std::abs(canvas.displayValueAt(0, 25) -
-                     canvas.displayValueAt(0, 25)) < 1e30f); // 不 NaN、可读
+    // 剖面显示缓冲已建立：AGC 开启后显示值必须与原始值不同（非 NaN）。
+    const float agc = canvas.displayValueAt(0, 25);
+    QVERIFY(std::isfinite(agc));
+    QVERIFY2(std::abs(agc - raw) > 1e-4f, "AGC 开启后显示值应与原始值不同");
 
     // 已知图案时间切片：100(XL) × 200(IL)，常量 0.5
     SgySliceImage slice;

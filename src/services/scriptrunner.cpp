@@ -130,9 +130,13 @@ qint64 ScriptRunnerService::start(const RunRequest &request, QString *error)
   if (m_running.size() >= m_maxConcurrent)
   {
     m_queue.append(run);
+    // 入队后 run 归队列所有：updateBusy()/runQueued 的槽可能同步 cancel 并删除 run。
+    const qint64 runId = run->id;
+    const QString scriptPath = run->request.scriptPath;
     updateBusy();
-    emit runQueued(run->id, run->request.scriptPath);
-    return run->id;
+    if (isQueued(runId))
+      emit runQueued(runId, scriptPath);
+    return runId;
   }
   m_running.append(run);
   launch(run);

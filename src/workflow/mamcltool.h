@@ -15,6 +15,7 @@ class PALEO_DOMAIN_WORKFLOW_EXPORT MamclTool : public QObject
   Q_OBJECT
   public:
     explicit MamclTool(PythonEnvService *env, QObject *parent = nullptr);
+    ~MamclTool() override; // 析构回收本次 UUID 解包暂存（中断不留残目录）
 
     void setPackageZip(const QString &zipPath);
     // PALEO_MAMCL_ZIP 环境变量 > setPackageZip > 编译期 PALEO_MAMCL_PACKAGE。

@@ -456,6 +456,7 @@ void LlmConnectionDiagnostics::sendToolFollowUp() {
   // 帧，不重建）；只属于本诊断对象，不写会话、不执行模型提供的任何内容。
   m_tool.phase = ToolProbe::Phase::ResultSent;
   m_report.toolRoundTrip.toolResultSentBack = true;
+  m_tool.deltaAtFollowUp = m_report.toolRoundTrip.deltaCount;
   ChatMessage assistant;
   assistant.role = ChatRole::Assistant;
   assistant.toolCalls.append(m_tool.frame);
@@ -482,7 +483,18 @@ void LlmConnectionDiagnostics::onToolFinished(const QString &reason,
   m_report.toolRoundTrip.completionTokens = completionTokens;
   if (m_tool.phase == ToolProbe::Phase::AwaitingFrame) {
     if (m_tool.observed && m_tool.callCount == 1) {
-      // 首请求完整成功且恰好一个严格匹配帧：最多一次后续请求（回放真实帧）。
+      // 首请求完整成功（非 length/content_filter 截断）且恰好一个严格匹配帧：
+      // 最多一次后续请求（回放真实帧）。
+      if (reason == QLatin1String("length") ||
+          reason == QLatin1String("content_filter")) {
+        m_report.toolRoundTrip.status = LlmDiagnosticStatus::Indeterminate;
+        m_report.toolRoundTrip.detail = QObject::tr(
+          "首请求以 finish=%1 截断（工具帧虽出现但回复不完整）——不发后续"
+          "请求，不冒充完整通过")
+          .arg(reason);
+        completeAction(LlmDiagnosticsAction::Tool);
+        return;
+      }
       sendToolFollowUp();
       return;
     }
@@ -501,6 +513,17 @@ void LlmConnectionDiagnostics::onToolFinished(const QString &reason,
     m_report.toolRoundTrip.status = LlmDiagnosticStatus::Indeterminate;
     m_report.toolRoundTrip.detail = QObject::tr(
       "后续请求再次要求工具（已忽略；零第三轮）——不冒充完整通过");
+  } else if (reason == QLatin1String("length") ||
+             reason == QLatin1String("content_filter") ||
+             reason == QLatin1String("tool_calls") ||
+             m_report.toolRoundTrip.deltaCount <= m_tool.deltaAtFollowUp) {
+    // 第二请求被截断/过滤、仍要求工具，或零文本增量：不算文本终态完成。
+    m_report.toolRoundTrip.status = LlmDiagnosticStatus::Indeterminate;
+    m_report.toolRoundTrip.detail = QObject::tr(
+      "后续请求未产生有效文本终局（finish=%1，文本增量 %2）——不冒充完整"
+      "通过")
+      .arg(reason.isEmpty() ? QStringLiteral("未知") : reason)
+      .arg(m_report.toolRoundTrip.deltaCount - m_tool.deltaAtFollowUp);
   } else {
     m_report.toolRoundTrip.status = LlmDiagnosticStatus::Passed;
     m_report.toolRoundTrip.followUpTextCompleted = true;

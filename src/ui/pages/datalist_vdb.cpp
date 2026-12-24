@@ -93,6 +93,11 @@ void DataListPanel::requestVdbUploadForSelection()
     emit statusMessage(tr("请先选择井或资料，再添加到 VDB 上传清单"));
     return;
   }
+  if (wells.isEmpty())
+  {
+    emit statusMessage(tr("所选资料未关联井，无法加入 VDB 上传清单"));
+    return;
+  }
   m_vdbUpload(wells, assets);
 }
 

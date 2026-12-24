@@ -23,6 +23,7 @@
 #include <qgslayoutobject.h>
 #include <qgslayertree.h>
 #include <qgsmaplayer.h>
+#include <qgsmapthemecollection.h>
 #include <qgspanelwidgetstack.h>
 #include <qgsfillsymbol.h>
 #include <qgslinesymbol.h>
@@ -323,20 +324,27 @@ bool PaleoLayoutItemPanel::applyMapContentBinding( bool snapshot )
     return true;
   }
 
-  // 快照：当前有效层集钉为显式层集。存储层集为空（跟随态）时从工程图层树
-  // 取勾选层——layout() 给不出工程时回退 QgsProject 单例（隔离测试壳同款）。
-  QList<QgsMapLayer *> pin = map->layers();
-  if ( pin.isEmpty() )
+  // 快照：当前有效层集钉为显式层集。跟随主题时 stored layer set 可能过期，
+  // 按当前可见层集（主题/工程图层树）解析；空集也写回清掉旧 stored 集。
+  QgsProject *project = map->layout() && map->layout()->project()
+                            ? map->layout()->project()
+                            : QgsProject::instance();
+  QList<QgsMapLayer *> pin;
+  if ( map->followVisibilityPreset() )
   {
-    QgsProject *project = map->layout() && map->layout()->project()
-                              ? map->layout()->project()
-                              : QgsProject::instance();
-    if ( project && project->layerTreeRoot() )
-      pin = project->layerTreeRoot()->checkedLayers();
+    const QString preset = map->followVisibilityPresetName();
+    if ( !preset.isEmpty() && project && project->mapThemeCollection() )
+      pin = project->mapThemeCollection()->mapThemeVisibleLayers( preset );
   }
+  else
+  {
+    pin = map->layers();
+  }
+  if ( pin.isEmpty() && project && project->layerTreeRoot() )
+    pin = project->layerTreeRoot()->checkedLayers();
   map->setFollowVisibilityPreset( false );
-  if ( !pin.isEmpty() )
-    map->setLayers( pin );
+  map->setLayers( pin ); // 空集写回：不保留上一快照的过期层集
+  map->setKeepLayerSet( !pin.isEmpty() );
   emit itemChanged( m_item.data() );
   return true;
 }

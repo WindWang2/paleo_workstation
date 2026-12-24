@@ -155,6 +155,10 @@ WellCompositeView::WellCompositeView(const QString &instanceId,
   lay->setSpacing(0);
   m_panel = new WellCompositePanel(this);
   m_panel->setMinimumSize(0, 0);
+  // 视图内面板的 TOP/marker 编辑必须经派生 sink 登记：无接收者时 saveDerived 如实失败。
+  m_panel->setProperty("paleo.requireDerivedSink", true);
+  if (m_hooks.watchDerivedSink)
+    m_hooks.watchDerivedSink(m_panel);
   if (m_hooks.selection)
     m_panel->bindSelectionContext(m_hooks.selection);
   lay->addWidget(m_panel, 1);
@@ -294,14 +298,27 @@ void WellCompositeView::wirePanelSignals() {
   if (!m_panel)
     return;
   connect(m_panel, &WellCompositePanel::wellLoaded, this, [this](const QString &) {
+    reapplyReadOnlyToPanel();
     emit titleChanged(title());
   });
+  // 装配完成（含 LAS 路径）会新建 EditSession：只读工程须重新灌入只读态。
+  connect(m_panel, &WellCompositePanel::faciesDataChanged, this,
+          [this](const ComprehensiveWellData &) { reapplyReadOnlyToPanel(); });
   if (auto *canvas = m_panel->canvas()) {
     connect(canvas, &WellCompositeCanvas::depthHovered, this,
             [this](double depth) { publishDepthReadout(depth); });
     connect(canvas, &WellCompositeCanvas::depthClicked, this,
             [this](double depth) { publishDepthReadout(depth); });
   }
+}
+
+void WellCompositeView::reapplyReadOnlyToPanel() {
+  if (!m_panel || !m_readOnly)
+    return;
+  m_panel->setEditMode(false);
+  if (auto *session = m_panel->editSession())
+    session->setReadOnly(true,
+                         QCoreApplication::translate("WellCompositeView", "当前工程为只读状态"));
 }
 
 void WellCompositeView::publishDepthReadout(double depth) {

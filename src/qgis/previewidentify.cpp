@@ -165,35 +165,44 @@ QVector<PreviewIdentifyResult> PreviewIdentifyCore::identifyPoint(
       if ( QgsSpatialIndex *index = ensureIndex( vl ) )
       {
         // 空间索引先粗筛（bbox），再按几何精筛（点容差与真实相交）。
-        QList<QgsFeatureId> ids = index->intersects( layerFilter );
-        // 每层上限先截断候选再取要素：D.20 之前这里逐 fid 各发一次
-        // provider 查询（密要素区 = N 次往返）且无每层上限（单层吃满全局
-        // 200 条预算）——悬停识别一次停顿就把 GUI 线程堵死。
-        if ( perLayerCapped && ids.size() > maxPerLayer )
-          ids = ids.mid( 0, maxPerLayer );
-        QgsFeatureIds wanted;
-        wanted.reserve( static_cast<int>( ids.size() ) );
-        for ( QgsFeatureId fid : ids )
-          wanted.insert( fid );
-        // 合成一次 setFilterFids 请求取回全部候选（替代逐 fid 单独查询）。
-        QgsFeatureRequest req;
-        req.setFilterFids( wanted );
-        QgsFeatureIterator it = vl->getFeatures( req );
-        QgsFeature full;
-        while ( it.nextFeature( full ) )
+        const QList<QgsFeatureId> ids = index->intersects( layerFilter );
+        // 每层上限在几何精筛之后截断（QG-05-F11：bbox-only 候选不得挤掉真实
+        // 命中）；候选仍分批取，保持 D.20 的有限 provider 往返。
+        const int batchSize = perLayerCapped ? qMax( 1, maxPerLayer )
+                                             : qMax( 1, int( ids.size() ) );
+        int taken = 0;
+        for ( int offset = 0; offset < ids.size(); offset += batchSize )
         {
-          const QgsGeometry geom = full.geometry();
-          if ( !geom.isNull() && !geom.intersects( layerFilter ) )
-            continue;
-          PreviewIdentifyResult r;
-          r.layer = vl;
-          r.layerName = vl->name();
-          r.featureId = full.id();
-          r.attributes = attributesToMap( vl, full );
-          r.geometry = geom;
-          out.append( r );
-          if ( out.size() >= 200 )
-            return out; // 防极端密度
+          const QList<QgsFeatureId> chunk = ids.mid( offset, batchSize );
+          QgsFeatureIds wanted;
+          wanted.reserve( static_cast<int>( chunk.size() ) );
+          for ( QgsFeatureId fid : chunk )
+            wanted.insert( fid );
+          // 合成一次 setFilterFids 请求取回本批候选（替代逐 fid 单独查询）。
+          QgsFeatureRequest req;
+          req.setFilterFids( wanted );
+          QgsFeatureIterator it = vl->getFeatures( req );
+          QgsFeature full;
+          while ( it.nextFeature( full ) )
+          {
+            const QgsGeometry geom = full.geometry();
+            if ( !geom.isNull() && !geom.intersects( layerFilter ) )
+              continue;
+            PreviewIdentifyResult r;
+            r.layer = vl;
+            r.layerName = vl->name();
+            r.featureId = full.id();
+            r.attributes = attributesToMap( vl, full );
+            r.geometry = geom;
+            out.append( r );
+            ++taken;
+            if ( out.size() >= 200 )
+              return out; // 防极端密度
+            if ( perLayerCapped && taken >= maxPerLayer )
+              break;
+          }
+          if ( perLayerCapped && taken >= maxPerLayer )
+            break;
         }
       }
       else
@@ -238,7 +247,9 @@ QVector<PreviewIdentifyResult> PreviewIdentifyCore::identifyPoint(
 }
 
 QVector<PreviewIdentifyResult> PreviewIdentifyCore::identifyRect(
-    const QList<QgsMapLayer *> &layers, const QgsRectangle &rect, int maxPerLayer )
+    const QList<QgsMapLayer *> &layers, const QgsRectangle &rect, int maxPerLayer,
+    const QgsCoordinateReferenceSystem &sourceCrs,
+    const QgsCoordinateTransformContext &context )
 {
   QVector<PreviewIdentifyResult> out;
   if ( rect.isEmpty() )
@@ -248,10 +259,17 @@ QVector<PreviewIdentifyResult> PreviewIdentifyCore::identifyRect(
     auto *vl = qobject_cast<QgsVectorLayer *>( ml );
     if ( !vl || !vl->isValid() )
       continue;
+    // #72/QG-05-F03：框选矩形同样逐层变换到图层 CRS（混 CRS 预览下直接拿
+    // 画布坐标问图层 = 命中错位或整体漏识别）；变换不可得的层跳过。
+    QgsPointXY layerPoint;
+    QgsRectangle layerRect;
+    if ( !toLayerCrs( sourceCrs, context, ml->crs(), rect.center(), rect,
+                      &layerPoint, &layerRect ) )
+      continue;
     int taken = 0;
     if ( QgsSpatialIndex *index = ensureIndex( vl ) )
     {
-      const QList<QgsFeatureId> ids = index->intersects( rect );
+      const QList<QgsFeatureId> ids = index->intersects( layerRect );
       for ( QgsFeatureId fid : ids )
       {
         if ( taken >= maxPerLayer )
@@ -259,7 +277,7 @@ QVector<PreviewIdentifyResult> PreviewIdentifyCore::identifyRect(
         QgsFeature f;
         if ( !vl->getFeatures( QgsFeatureRequest( fid ) ).nextFeature( f ) )
           continue;
-        if ( !f.geometry().isNull() && !f.geometry().intersects( rect ) )
+        if ( !f.geometry().isNull() && !f.geometry().intersects( layerRect ) )
           continue;
         PreviewIdentifyResult r;
         r.layer = vl;
@@ -274,7 +292,7 @@ QVector<PreviewIdentifyResult> PreviewIdentifyCore::identifyRect(
     else
     {
       QgsFeatureRequest req;
-      req.setFilterRect( rect );
+      req.setFilterRect( layerRect );
       req.setLimit( maxPerLayer );
       QgsFeatureIterator it = vl->getFeatures( req );
       QgsFeature f;
@@ -299,9 +317,15 @@ bool PreviewIdentifyCore::sampleRaster( QgsRasterLayer *layer, const QgsPointXY 
 {
   if ( !layer || !layer->isValid() || !layer->dataProvider() )
     return false;
+  QgsRasterDataProvider *provider = layer->dataProvider();
   bool ok = false;
-  const double v = layer->dataProvider()->sample( point, band, &ok );
+  const double v = provider->sample( point, band, &ok );
   if ( !ok || !std::isfinite( v ) )
+    return false;
+  // QgsRasterDataProvider::sample 对 nodata 像元照常返回哨兵且 ok=true
+  // （qgsrasterdataprovider.h sample 文档），需按源 nodata 自行屏蔽
+  // （与 previewrasteranalysis::sampleProfile 同口径，QG-05-F04）。
+  if ( provider->sourceHasNoDataValue( band ) && v == provider->sourceNoDataValue( band ) )
     return false;
   if ( nearest )
     *nearest = v;

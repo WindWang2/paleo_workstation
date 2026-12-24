@@ -77,7 +77,7 @@ DiffSummary diff(const QVector<WellTopRecord> &oldRows, const QVector<WellTopRec
 // ---- 批量修正（跨井，纯变换；调用方拿返回计数做预览/确认）------------
 
 // 层名重命名/统一：topName 规范化相等（去空白、忽略大小写）的行改名为 to。
-// 返回改名行数。to 为空或与 from 规范化相等 → 0（不改）。
+// 返回改名行数。to 为空 → 0；规范化键相同仅统一显示形并计入改名行数。
 int applyRename(QVector<WellTopRecord> *rows, const QString &from, const QString &to);
 
 // 基准整体位移：MD/TVD 加 delta；Z 为海拔（向上为正），深度正增量让 Z

@@ -316,6 +316,10 @@ def main() -> int:
                       "crosswellPairs": len(golden["crosswell"]),
                       "acceptedRoutes": golden["routing"]["acceptedRouteCount"],
                       "conflicts": len(golden["routing"]["conflicts"])}, ensure_ascii=False))
+    if golden["sequenceFailures"]:
+        print(f"FAIL: {len(golden['sequenceFailures'])} well(s) failed sequence generation; "
+              "golden is incomplete (see sequenceFailures)", file=sys.stderr)
+        return 1
     return 0
 
 

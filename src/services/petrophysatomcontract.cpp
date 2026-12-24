@@ -626,7 +626,8 @@ QString decodeCurveRequest( const QJsonObject &arguments, CurveRequest *request 
       firstNumber != std::floor( firstNumber ) || countNumber != std::floor( countNumber ) )
     return fail( QStringLiteral( "petrophysics_invalid_window" ) );
   // 先限域再转换：整值检查挡不住 1e300，越界 double→int 是 UB。
-  if( firstNumber < -9.0e15 || firstNumber > 9.0e15 || countNumber > double( kMaxSamplesPerRole ) )
+  if( firstNumber < -9.0e15 || firstNumber > 9.0e15 || countNumber < 0 ||
+      countNumber > double( kMaxSamplesPerRole ) )
     return fail( QStringLiteral( "petrophysics_window_out_of_range" ) );
   request->firstSample = qlonglong( firstNumber );
   request->sampleCount = int( countNumber );

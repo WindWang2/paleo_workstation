@@ -485,7 +485,14 @@ bool waveletFromJson(const QByteArray &bytes, Wavelet *wavelet, QJsonObject *ext
   w.samples.resize(std::size_t(arr.size()));
   for (int i = 0; i < arr.size(); ++i)
   {
-    const double v = arr.at(i).toDouble();
+    const QJsonValue item = arr.at(i);
+    if (!item.isDouble())
+    {
+      if (error)
+        *error = QStringLiteral("wavelet.json 样本含非数值元素");
+      return false;
+    }
+    const double v = item.toDouble();
     if (!std::isfinite(v))
     {
       if (error)

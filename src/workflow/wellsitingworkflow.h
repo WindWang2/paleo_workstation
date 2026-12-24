@@ -9,6 +9,7 @@
 #include <QVariantMap>
 
 #include "../algorithms/wellsiting/wellsiting.h"
+#include "../domain/wellsitingplan.h"
 
 #include <atomic>
 #include <functional>
@@ -204,9 +205,10 @@ class PALEO_DOMAIN_WORKFLOW_EXPORT WellSitingWorkflow : public QObject
     void writeHolesLayer( const paleo::wellsiting::CoverageReport &report );
     // planned_wells 图层（00_Data）刷新。
     void refreshPlannedLayer();
-    void retirePlannedWell( const QString &entityId );
-    void ensureScenariosLoaded() const;
-    bool saveScenarioSet( QString *error ) const;
+    bool ensureScenariosLoaded() const;
+    bool ensureScenariosForWrite() const;
+    QString scenariosWriteError() const;
+    bool saveScenarioSet( const paleo::siting::ScenarioSet &set, QString *error ) const;
 
     QVariantMap m_lastDiagnosis;
     QList<QVariantMap> m_lastHoles;

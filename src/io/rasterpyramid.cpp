@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <mutex>
 
 namespace
@@ -35,12 +36,6 @@ using paleo::io_detail::ensureGdalRegistered;
   constexpr qint64 kHeaderBytes = 28;
   constexpr quint32 kLevelFormatVersion = 2;
   constexpr qint64 kDefaultTileBudget = 128LL * 1024 * 1024;
-
-  qint64 headerSizeFor(int tilesX, int tilesY)
-  {
-    return kHeaderBytes + static_cast<qint64>(tilesX) * tilesY +      // state bytes
-           static_cast<qint64>(tilesX) * tilesY * 8;        // offset table
-  }
 
   // #215：瓦片 payload 偏移合法 = 落在 payload 追加区（头 + state + offset 表
   // 之后）且整块 samples*4 字节不越过文件尾。offset=0（崩溃残片）必判非法。
@@ -86,9 +81,9 @@ QString RasterPyramidService::dirFor(const QString &rasterPath) const
 void RasterPyramidService::levelGrid(const PyramidMeta &meta, int z, int *lw, int *lh,
                                      int *tilesX, int *tilesY)
 {
-  const int shift = 1 << z;
-  *lw = qMax(1, (meta.width + shift - 1) / shift);
-  *lh = qMax(1, (meta.height + shift - 1) / shift);
+  const qint64 shift = qint64(1) << qBound(0, z, 62);
+  *lw = static_cast<int>(qMax<qint64>(1, (qint64(meta.width) + shift - 1) / shift));
+  *lh = static_cast<int>(qMax<qint64>(1, (qint64(meta.height) + shift - 1) / shift));
   *tilesX = (*lw + kTileSize - 1) / kTileSize;
   *tilesY = (*lh + kTileSize - 1) / kTileSize;
 }
@@ -126,7 +121,15 @@ bool RasterPyramidService::loadMeta(const QString &rasterPath, PyramidMeta *out)
   const QJsonArray gt = o.value(QStringLiteral("gt")).toArray();
   for (int i = 0; i < 6 && i < gt.size(); ++i)
     m.gt[i] = gt.at(i).toDouble();
-  if (m.width <= 0 || m.height <= 0 || m.levels <= 0 || m.sourcePath.isEmpty())
+  if (m.width <= 0 || m.height <= 0 || m.levels <= 0 || m.levels > 31 || m.sourcePath.isEmpty())
+    return false;
+  const qint64 coarseShift = qint64(1) << (m.levels - 1);
+  const qint64 maxDim = qMax(qint64(m.width), qint64(m.height));
+  if ((maxDim + coarseShift - 1) / coarseShift > kTileSize)
+    return false;
+  const qint64 baseTilesX = (qint64(m.width) + kTileSize - 1) / kTileSize;
+  const qint64 baseTilesY = (qint64(m.height) + kTileSize - 1) / kTileSize;
+  if (baseTilesX * baseTilesY > std::numeric_limits<int>::max())
     return false;
   *out = m;
   return true;
@@ -405,9 +408,11 @@ bool RasterPyramidService::buildTile(const QString &rasterPath, const PyramidMet
     return false;
   }
   bool allNodata = true;
+  const bool nodataIsNaN = meta.hasNodata && std::isnan(meta.nodata);
   for (float v : buf)
   {
-    if (!meta.hasNodata || v != meta.nodata)
+    const bool isNoData = meta.hasNodata && (nodataIsNaN ? std::isnan(v) : v == meta.nodata);
+    if (!isNoData)
     {
       allNodata = false;
       break;

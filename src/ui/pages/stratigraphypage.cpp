@@ -223,7 +223,7 @@ void StratigraphyPage::refresh() {
   QSet<qlonglong> persist;bool hasPersist=false;
   const auto viewObj=QJsonDocument::fromJson(QByteArray::fromStdString(m_workflow->document().viewStateJson)).object();
   const auto stored=viewObj["checkedWells"].toString();
-  if(!stored.isEmpty()){hasPersist=true;for(const auto& part:stored.split(','))persist.insert(part.toLongLong());}
+  if(viewObj.contains("checkedWells")){hasPersist=true;for(const auto& part:stored.split(',',Qt::SkipEmptyParts))persist.insert(part.toLongLong());}
   QSignalBlocker blocker(m_wells);m_wells->clear();
   for(const auto& well:wells){auto* item=new QListWidgetItem(well.name,m_wells);item->setData(Qt::UserRole,well.id);
    const bool on=hasPersist?persist.contains(well.id):(checked.isEmpty()||checked.contains(well.id));

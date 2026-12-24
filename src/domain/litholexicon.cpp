@@ -12,6 +12,12 @@
 namespace paleo::domain
 {
 
+namespace
+{
+// 工程侧车随工程目录分发，属不可信输入：整读+DOM 前先设字节上限（GH#588 口径）。
+constexpr qint64 kMaxLexiconSidecarBytes = 16 * 1024 * 1024;
+}
+
 QVariantMap LithoRule::toMap() const
 {
   QVariantMap m;
@@ -213,11 +219,33 @@ LithoLexicon LithoLexicon::fromMap(const QVariantMap &map, QString *error)
   LithoLexicon lex;
   lex.setName(map.value(QStringLiteral("name"), QStringLiteral("custom")).toString());
   const QVariantList list = map.value(QStringLiteral("rules")).toList();
-  for (const QVariant &item : list)
+  for (int i = 0; i < list.size(); ++i)
   {
-    const QVariantMap rm = item.toMap();
-    if (!rm.isEmpty())
-      lex.addRule(LithoRule::fromMap(rm));
+    const QVariantMap rm = list.at(i).toMap();
+    if (rm.isEmpty())
+      continue;
+    const QString pattern = rm.value(QStringLiteral("pattern")).toString().trimmed();
+    if (pattern.isEmpty())
+    {
+      if (error)
+        *error = QStringLiteral("litho rule %1: empty pattern").arg(i + 1);
+      return defaultLexicon();
+    }
+    const QString groupText = rm.value(QStringLiteral("group")).toString();
+    if (parseGroup(groupText) == LithoGroup::Unknown)
+    {
+      if (error)
+        *error = QStringLiteral("litho rule %1: unknown group '%2'").arg(i + 1).arg(groupText);
+      return defaultLexicon();
+    }
+    const QString matchText = rm.value(QStringLiteral("matchType")).toString().trimmed().toLower();
+    if (matchText != QStringLiteral("exact") && matchText != QStringLiteral("contains"))
+    {
+      if (error)
+        *error = QStringLiteral("litho rule %1: unknown matchType '%2'").arg(i + 1).arg(matchText);
+      return defaultLexicon();
+    }
+    lex.addRule(LithoRule::fromMap(rm));
   }
   return lex;
 }
@@ -233,10 +261,11 @@ LithoLexicon LithoLexicon::fromJson(const QByteArray &json, QString *error)
 {
   QJsonParseError parseErr;
   const QJsonDocument doc = QJsonDocument::fromJson(json, &parseErr);
-  if (doc.isNull())
+  if (doc.isNull() || !doc.isObject())
   {
     if (error)
-      *error = parseErr.errorString();
+      *error = doc.isNull() ? parseErr.errorString()
+                            : QStringLiteral("litho lexicon JSON is not an object");
     return defaultLexicon();
   }
   return fromMap(doc.object().toVariantMap(), error);
@@ -257,8 +286,16 @@ LithoLexicon LithoLexicon::fromProject(const QString &projectDir, QString *error
     QFile f(jsonPath);
     if (f.open(QIODevice::ReadOnly))
     {
+      const QByteArray raw = f.read(kMaxLexiconSidecarBytes + 1);
+      if (raw.size() > kMaxLexiconSidecarBytes)
+      {
+        if (error)
+          *error = QStringLiteral("litho_lexicon.json 超过大小上限（%1 字节）")
+                       .arg(kMaxLexiconSidecarBytes);
+        return lex;
+      }
       QString err;
-      const LithoLexicon custom = fromJson(f.readAll(), &err);
+      const LithoLexicon custom = fromJson(raw, &err);
       if (err.isEmpty())
       {
         // 存在工程级自定义词表：把自定义词表的高优规则与默认词表合并
@@ -289,8 +326,16 @@ LithoLexicon LithoLexicon::fromProject(const QString &projectDir, QString *error
     QFile f(areaJsonPath);
     if (f.open(QIODevice::ReadOnly))
     {
+      const QByteArray raw = f.read(kMaxLexiconSidecarBytes + 1);
+      if (raw.size() > kMaxLexiconSidecarBytes)
+      {
+        if (error)
+          *error = QStringLiteral("project_area.json 超过大小上限（%1 字节）")
+                       .arg(kMaxLexiconSidecarBytes);
+        return lex;
+      }
       QJsonParseError parseErr;
-      const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &parseErr);
+      const QJsonDocument doc = QJsonDocument::fromJson(raw, &parseErr);
       if (doc.isNull())
       {
         // 坏 JSON 不外露就等于把 project_area.json 里坏掉的内嵌词表当成没有
@@ -313,7 +358,14 @@ LithoLexicon LithoLexicon::fromProject(const QString &projectDir, QString *error
               *error = QStringLiteral("project_area.json 的 litho_lexicon 不是对象");
             return lex;
           }
-          LithoLexicon custom = fromMap(lexValue.toObject().toVariantMap());
+          QString mapErr;
+          LithoLexicon custom = fromMap(lexValue.toObject().toVariantMap(), &mapErr);
+          if (!mapErr.isEmpty())
+          {
+            if (error)
+              *error = mapErr;
+            return lex;
+          }
           LithoLexicon merged = defaultLexicon();
           merged.setName(QStringLiteral("area_custom"));
           for (const LithoRule &r : custom.rules())

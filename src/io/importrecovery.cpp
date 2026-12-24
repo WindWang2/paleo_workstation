@@ -87,7 +87,12 @@ bool isImportScratchPath(const QString &relativePath, const QSet<QString> &versi
 
 bool writeImportIntent(ImportSession &session, QString *error)
 {
-  if (!QDir(session.stagingRoot).exists()) { session.intentPrepared = true; return true; }
+  // IO-02-F06：空 stagingRoot 不得当当前目录（QDir("") 恒存在）并写盘符根。
+  if (session.stagingRoot.trimmed().isEmpty() || !QDir(session.stagingRoot).exists())
+  {
+    session.intentPrepared = true;
+    return true;
+  }
   const auto versionPaths = stagedManagedVersionPaths(session);
   const QDir staging(session.stagingRoot);
   QJsonArray records;
@@ -106,6 +111,7 @@ bool writeImportIntent(ImportSession &session, QString *error)
   }
   if (records.isEmpty()) { session.intentPrepared = true; return true; }
   QSaveFile out(session.stagingRoot + QLatin1Char('/') + kIntent);
+  out.setDirectWriteFallback(false); // IO-02-F04：rename 失败不回落截断旧 intent
   const auto bytes = QJsonDocument(records).toJson(QJsonDocument::Compact);
   if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit())
     return fail(error, out.fileName());

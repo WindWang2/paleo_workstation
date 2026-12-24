@@ -117,9 +117,15 @@ bool locateHorizonAsset(PaleoMainWindow *win, DataCatalog *catalog,
 // 整文件读。空文件算成功（勘察报「散点为空」）。不弹窗，工作线程可调。
 QString readHorizonFile(const QString &src, QByteArray *out)
 {
+  constexpr qint64 kMaxHorizonFileBytes = 256LL * 1024 * 1024; // 与井文件闸同口径，防整读 OOM
   QFile f(src);
   if (!f.open(QIODevice::ReadOnly))
     return QObject::tr("无法读取层位文件：%1").arg(src);
+  if (f.size() > kMaxHorizonFileBytes)
+    return QObject::tr("层位文件过大（%1 字节，上限 %2 字节）：%3")
+        .arg(f.size())
+        .arg(kMaxHorizonFileBytes)
+        .arg(src);
   *out = f.readAll();
   if (f.error() != QFile::NoError)
   {

@@ -340,7 +340,15 @@ bool QgisProjectService::openProject( const QString &qgzPath )
       embedGeoreferenceProperty(m_project, *m_georeference);
     else
       m_project->removeEntry(kGeoScope, kGeoKey);
+    const int mapErrorsBefore = m_errors.size();
     applyMapConfiguration();
+    if ( m_errors.size() > mapErrorsBefore )
+    {
+      // QG-06-F03：配准配置失败（地图配准未启用）不得报打开成功——工程 CRS
+      // 与自定义转换上下文未建立，依赖转换的图层叠加不可用且用户无感知。
+      failAfterClose();
+      return false;
+    }
   }
 
   // 成功读完后才收养裸 QGZ，并将其已恢复的配准/底图一起写入权威清单。
@@ -530,6 +538,7 @@ bool QgisProjectService::writeProject()
   {
     const QString err = m_project->error();
     m_errors << ( err.isEmpty() ? tr( "写入工程失败：%1" ).arg( tmpPath ) : err );
+    m_project->setFileName( m_path ); // write() 失败前可能已把 fileName 指到 tmpPath
     QFile::remove( tmpPath );
     return false;
   }
@@ -544,6 +553,9 @@ bool QgisProjectService::writeProject()
   if ( !paleoReplaceFile( tmpPath, m_path ) )
   {
     m_errors << tr( "无法用 %2 替换工程文件 %1" ).arg( m_path, tmpPath );
+    // write() 成功已清脏标；磁盘仍是旧版，恢复脏态避免关窗/切换静默丢改动（QG-06-F01）。
+    m_project->setDirty( true );
+    QFile::remove( tmpPath );
     return false;
   }
 

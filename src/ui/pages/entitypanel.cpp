@@ -465,7 +465,7 @@ void EntityPanel::buildD4Ui()
       nl.role = dlg.newRole();
       nl.isPrimary = false;
       QString err;
-      if (paleo::assetassociation::apply(cat, {nl.assetId, nl.entityId, nl.role, 0, -1, false}, &err))
+      if (paleo::assetassociation::apply(cat, {nl.assetId, nl.entityId, nl.role, cat->mutationSeq(), -1, false}, &err))
       {
         if (m_history)
           m_history->push(tr("角色变更 %1：%2→%3")

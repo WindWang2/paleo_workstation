@@ -587,7 +587,7 @@ target_sources(paleo_app_obj PRIVATE
 # paleo_ui_link_reason: Pi 回合依赖 paleo_app/qgis + agentseismicdisplayadapter（裸 paleo_ui）
 set_property(SOURCE tests/ai/tst_l2_seismic_display_pi.cpp APPEND PROPERTY COMPILE_DEFINITIONS
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
+if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256 AND TEST tst_l2_seismic_display_pi)
   set_property(TEST tst_l2_seismic_display_pi APPEND PROPERTY ENVIRONMENT
     "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
     "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")
@@ -616,7 +616,7 @@ target_compile_definitions(tst_m5_seismic3d_render PRIVATE
 # paleo_ui_link_reason: Pi 回合依赖 paleo_app/qgis + agentseismic3ddisplayadapter（裸 paleo_ui）
 set_property(SOURCE tests/ai/tst_m5_seismic3d_pi.cpp APPEND PROPERTY COMPILE_DEFINITIONS
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
+if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256 AND TEST tst_m5_seismic3d_pi)
   set_property(TEST tst_m5_seismic3d_pi APPEND PROPERTY ENVIRONMENT
     "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
     "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")

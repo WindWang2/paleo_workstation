@@ -63,7 +63,7 @@ class BarrierVariogramTests : public QObject
     void fitConsumesBarrierAwareExperimental();
     void rejectsSampleBudget();
     void cancelledInsideBarrierFieldPropagates();
-    void oversizeBarrierGridShrinksToCellBudget();
+    void highAspectRatioBarrierGridCompletes();
 };
 
 // Oracle 2：封死隔断两侧样本对不进累积（计数断言）。
@@ -195,9 +195,9 @@ void BarrierVariogramTests::cancelledInsideBarrierFieldPropagates()
   QCOMPARE( result.status, Status::Cancelled );
 }
 
-// 隔断档格网总单元数 ≤ 4×10⁶ 预算闸：极端长宽比 + 最大分辨率时按 √ 比例
-// 缩格仍能完成（修复前后行为一致，钉住缩格路径不被回归破坏）。
-void BarrierVariogramTests::oversizeBarrierGridShrinksToCellBudget()
+// 极端长宽比 + 最大分辨率（1024）时格网仍能完成（实际 ~1026×3 格，远低于
+// 4×10⁶ 预算；公开 resolution 钳制使预算缩格分支不可达，此处仅验证长宽比格网）。
+void BarrierVariogramTests::highAspectRatioBarrierGridCompletes()
 {
   std::vector<Sample> samples;
   for ( int i = 0; i < 16; ++i )
@@ -205,10 +205,11 @@ void BarrierVariogramTests::oversizeBarrierGridShrinksToCellBudget()
   VariogramBarriers barriers;
   barriers.enabled = true;
   barriers.polygons = { wall( 480.0, 2.0, -20.0, 20.0 ) };
-  barriers.gridResolution = 1024; // 1024×~5 格名义上无碍，钳制链路完整走一遍
+  barriers.gridResolution = 1024;
   const ExperimentalVariogram result = experimentalVariogram( samples, 120.0, 4, {}, barriers );
   QVERIFY2( result.status == Status::Ok, result.message.c_str() );
   QVERIFY( result.barrierAware );
+  QVERIFY( totalPairs( result ) > 0 );
 }
 
 PALEO_QTEST_MAIN( BarrierVariogramTests )

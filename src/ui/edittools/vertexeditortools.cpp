@@ -208,7 +208,7 @@ struct PaleoVertexTool::DragState
 
 PaleoVertexTool::PaleoVertexTool( QgsMapCanvas *canvas, QgsVectorLayer *layer )
   : QgsMapToolEdit( canvas )
-  , mLayer( layer )
+  , mLayer( layer ), mBoundToLayer( layer != nullptr )
 {
   setToolName( tr( "编辑节点" ) );
   setCursor( QCursor( Qt::CrossCursor ) );
@@ -223,8 +223,8 @@ PaleoVertexTool::~PaleoVertexTool()
 
 void PaleoVertexTool::activate()
 {
-  // A null ctor layer defers to the canvas' current layer until here.
-  if ( !mLayer )
+  // A null ctor layer defers to the canvas' current layer until here; a bound layer that died must NOT fall back.
+  if ( !mLayer && !mBoundToLayer )
     mLayer = qobject_cast<QgsVectorLayer *>( mCanvas->currentLayer() );
 
   // Live marker rebuild on selection changes, undo/redo, rollback, and geometry mutations.

@@ -33,7 +33,10 @@ inline bool transformToCanvas(QgsAbstractGeometry &geometry,
   {
     const QgsCoordinateTransformContext context = layer->project()
         ? layer->project()->transformContext() : QgsProject::instance()->transformContext();
-    geometry.transform(QgsCoordinateTransform(layerCrs, canvasCrs, context));
+    const QgsCoordinateTransform xform(layerCrs, canvasCrs, context);
+    if (!xform.isValid())
+      return false;
+    geometry.transform(xform);
     return true;
   }
   catch (QgsCsException &)

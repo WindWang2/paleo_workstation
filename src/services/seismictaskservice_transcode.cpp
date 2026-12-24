@@ -759,6 +759,7 @@ SeismicWorkspaceProbe SeismicTaskService::probePagedWorkspace(const QString &sf3
       probe.inlines = qint64(reader.Info().inlineAxis.count);
       probe.xlines = qint64(reader.Info().xlineAxis.count);
       probe.samples = qint64(reader.Info().samples);
+      probe.chunksTotal = qint64(reader.Info().ChunkCount());
     }
     else
     {
@@ -781,6 +782,7 @@ SeismicWorkspaceProbe SeismicTaskService::probePagedWorkspace(const QString &sf3
       probe.inlines = qint64(reader.Info().inlineAxis.count);
       probe.xlines = qint64(reader.Info().xlineAxis.count);
       probe.samples = qint64(reader.Info().samples);
+      probe.chunksTotal = qint64(reader.Info().ChunkCount());
     }
     else
     {
@@ -798,6 +800,9 @@ QString SeismicWorkspaceProbe::stateText() const
     return QObject::tr("已完成");
   if (!readable)
     return QObject::tr("不可读（%1）").arg(error.isEmpty() ? QObject::tr("格式版本不支持") : error);
+  // 引擎不暴露已完成块数（sf3p 恒 0）：没有计数时不显示 0/0。
+  if (chunksDone <= 0 || chunksTotal <= 0)
+    return QObject::tr("未完成（可续跑）");
   return QObject::tr("已完成 %1/%2 块（可续跑）").arg(chunksDone).arg(chunksTotal);
 }
 
@@ -927,6 +932,9 @@ SeismicTraceHeaderInfo SeismicTaskService::readTraceHeader(const QString &sgyPat
   const auto be16 = [&](int at) -> int {
     return qint16((quint8(hdr[at]) << 8) | quint8(hdr[at + 1]));
   };
+  const auto be16u = [&](int at) -> int {
+    return (quint8(hdr[at]) << 8) | quint8(hdr[at + 1]);
+  };
   const auto be32 = [&](int at) -> qint32 {
     return qint32((quint32(quint8(hdr[at])) << 24) | (quint32(quint8(hdr[at + 1])) << 16) |
                    (quint32(quint8(hdr[at + 2])) << 8) | quint32(quint8(hdr[at + 3])));
@@ -936,8 +944,10 @@ SeismicTraceHeaderInfo SeismicTaskService::readTraceHeader(const QString &sgyPat
   info.cdpEnsemble = be32(20);   // 21-24
   info.inlineNo = be32(188);     // 189-192 INLINE
   info.xlineNo = be32(192);      // 193-196 CROSSLINE
-  info.sampleCount = be16(114);  // 115-116 ns
-  info.sampleIntervalUs = dtUs > 0 ? int(dtUs) : be16(116); // 117-118 dt(μs)
+  info.sampleCount = be16u(114);  // 115-116 ns（UINT2；0 回退已解析值）
+  if (info.sampleCount == 0)
+    info.sampleCount = sampleCount;
+  info.sampleIntervalUs = dtUs > 0 ? int(dtUs) : be16u(116); // 117-118 dt(μs)，UINT2
   // 71-72 比例因子（负值 = 除以 |v|）
   double scalar = be16(70);
   if (scalar == 0.0)

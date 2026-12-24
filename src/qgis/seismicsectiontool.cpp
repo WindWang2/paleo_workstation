@@ -5,11 +5,15 @@
 #include <QCursor>
 #include <QKeyEvent>
 #include <QtMath>
+#include <qgscoordinatereferencesystem.h>
 #include <qgscoordinatetransform.h>
+#include <qgsdistancearea.h>
+#include <qgsexception.h>
 #include <qgsmapcanvas.h>
 #include <qgsmapmouseevent.h>
 #include <qgssnappingconfig.h>
 #include <qgssnappingutils.h>
+#include <qgsunittypes.h>
 #include <qgsvertexmarker.h>
 
 #include <cmath>
@@ -63,7 +67,11 @@ void SeismicSectionTool::setSnapWells(const QVector<wellsection::Well> &wells,co
   // 无效，或无大地基准的工程网格且建不出坐标操作）原样直通。有真实转换时只
   // 丢掉该井自己转换失败的点，不因一口井失败清空其余井。
   const auto destination = canvas()->mapSettings().destinationCrs();
-  const auto source = sourceCrs.isEmpty()?QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt()):QgsCoordinateReferenceSystem(sourceCrs);
+  // 井口坐标固定是局部测网米制值（DataCatalog::localGridCrsWkt）；sourceCrs
+  // 是调用方传的 SEG-Y 体测网 CRS，不是井坐标的源 CRS，不能拿它变换局部网格
+  // 米值（QG-07-F02）。参数保留只为签名兼容既有调用方。
+  Q_UNUSED(sourceCrs);
+  const auto source = QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt());
   if (!destination.isValid() || destination == source ||
       destination.toWkt() == source.toWkt())
   {
@@ -73,8 +81,8 @@ void SeismicSectionTool::setSnapWells(const QVector<wellsection::Well> &wells,co
   const QgsCoordinateTransform transform(source, destination, canvas()->mapSettings().transformContext());
   if (!transform.isValid())
   {
-    if (destination.type() == Qgis::CrsType::Engineering)
-      m_snapWells = wells;
+    // 变换不可得时不清空全部井（QG-07-F02）：保留原井集，避免吸附整体失效。
+    m_snapWells = wells;
     return;
   }
   for (const auto &well : wells)
@@ -229,18 +237,51 @@ void SeismicSectionTool::emitLiveMetrics(const QgsPointXY *hover)
   if (hover)
     pts.append(*hover);
   double totalLen = 0.0;
-  for (int i = 1; i < pts.size(); ++i)
-  {
-    const double seg = std::hypot(pts.at(i).x() - pts.at(i - 1).x(),
-                                  pts.at(i).y() - pts.at(i - 1).y());
-    if (std::isfinite(seg))
-      totalLen += seg;
-  }
   double azimuthDeg = 0.0;
+  const QgsMapCanvas *cv = canvas();
+  const QgsCoordinateReferenceSystem crs =
+      cv ? cv->mapSettings().destinationCrs() : QgsCoordinateReferenceSystem();
   if (pts.size() >= 2)
   {
-    const double dx = pts.last().x() - pts.first().x();
+    if (crs.isValid())
+    {
+      // 长度按 CRS 单位换算为米（X-CRS-01-F05）：地理画布下直接 hypot 得到
+      // 度数被当米，量级差数个数量级。地理 CRS 走椭球测距，投影/工程 CRS
+      // 用平面测距后按 CRS mapUnits 换算到米。
+      try
+      {
+        QgsDistanceArea da;
+        da.setSourceCrs(crs, cv->mapSettings().transformContext());
+        if (crs.isGeographic())
+          da.setEllipsoid(QStringLiteral("WGS84"));
+        totalLen = da.measureLine(pts);
+        if (!crs.isGeographic())
+        {
+          const double factor = QgsUnitTypes::fromUnitToUnitFactor(
+              crs.mapUnits(), Qgis::DistanceUnit::Meters);
+          if (factor > 0.0 && std::isfinite(factor))
+            totalLen *= factor;
+        }
+      }
+      catch (const QgsCsException &)
+      {
+        totalLen = 0.0;
+      }
+    }
+    else
+    {
+      for (int i = 1; i < pts.size(); ++i)
+      {
+        const double seg = std::hypot(pts.at(i).x() - pts.at(i - 1).x(),
+                                      pts.at(i).y() - pts.at(i - 1).y());
+        if (std::isfinite(seg))
+          totalLen += seg;
+      }
+    }
+    double dx = pts.last().x() - pts.first().x();
     const double dy = pts.last().y() - pts.first().y();
+    if (crs.isValid() && crs.isGeographic())
+      dx *= std::cos(qDegreesToRadians((pts.first().y() + pts.last().y()) / 2.0));
     if (std::hypot(dx, dy) > 1e-12)
     {
       azimuthDeg = qRadiansToDegrees(std::atan2(dx, dy));

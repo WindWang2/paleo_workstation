@@ -103,20 +103,38 @@ class PaleoSelectTool : public QgsMapTool
       QgsMapToolSelectUtils::setRubberBand(canvas(), rect, mRubberBand);
       QgsRectangle layerRect = mRubberBand->asGeometry().boundingBox(); // map CRS
       const QgsCoordinateReferenceSystem mapCrs = canvas()->mapSettings().destinationCrs();
-      if ( mapCrs.isValid() && vl->crs().isValid() && mapCrs != vl->crs() )
+      const auto failTransform = [this]() {
+        emit messageEmitted( QCoreApplication::translate( "PaleoEditingToolbar",
+                                   "无法将选择矩形转换到图层坐标系" ),
+                             Qgis::MessageLevel::Warning );
+        mRubberBand->reset( Qgis::GeometryType::Polygon );
+      };
+      if ( !mapCrs.isValid() || !vl->crs().isValid() )
+      {
+        failTransform();
+        return;
+      }
+      if ( mapCrs != vl->crs() )
       {
         try
         {
-          layerRect = QgsCoordinateTransform( mapCrs, vl->crs(),
-                                              canvas()->mapSettings().transformContext() )
-                          .transformBoundingBox( layerRect );
+          const QgsCoordinateTransform transform( mapCrs, vl->crs(),
+                                                  canvas()->mapSettings().transformContext() );
+          if ( !transform.isValid() )
+          {
+            failTransform();
+            return;
+          }
+          layerRect = transform.transformBoundingBox( layerRect );
+          if ( layerRect.isEmpty() || !layerRect.isFinite() )
+          {
+            failTransform();
+            return;
+          }
         }
         catch ( QgsCsException & )
         {
-          emit messageEmitted( QCoreApplication::translate( "PaleoEditingToolbar",
-                                     "无法将选择矩形转换到图层坐标系" ),
-                               Qgis::MessageLevel::Warning );
-          mRubberBand->reset( Qgis::GeometryType::Polygon );
+          failTransform();
           return;
         }
       }

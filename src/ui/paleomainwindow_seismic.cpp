@@ -81,9 +81,15 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
   if (!selection.error.isEmpty() || (pinned && !selection.context->targetVolume))
     return;
   const auto assets=pinned ? QVector<CatalogAsset>{cat->assetById(target.assetId)} : cat->assets();
+  // 「打开方式」可临时指定目标资产（openAssetWithView 同步调用期间经动态属性传入）：
+  // 只装载该资产，已装载时不再跳到其它体。
+  const QString targetAssetId = property("paleo.seismicTargetAsset").toString();
+  const bool targeted = !pinned && !targetAssetId.isEmpty();
   for (const CatalogAsset &asset : assets)
   {
     if (asset.type != QLatin1String("seismic"))
+      continue;
+    if (targeted && asset.id != targetAssetId)
       continue;
     const auto version = pinned ? cat->versionById(target.versionId) : cat->currentVersion(asset.id);
     // #226：解释登记链生产接线——dock 注入 catalog + 源体资产/版本 +
@@ -151,7 +157,7 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
     const QPointer<QProgressBar> progressGuard(progress);
     m_seismicOpenTask = m_seismicTaskSvc->startVolumeLoad(path,
         [guard, generation, session, origin, statusGuard, progressGuard, includeLargeVolumes, path,
-         assetId = asset.id, versionId = version.id](bool ok,
+         assetId = asset.id, versionId = version.id, targeted](bool ok,
               std::shared_ptr<seismic::SgyVolume> volume, const QString &error) {
       if (!guard || generation != guard->m_seismicOpenGeneration ||
           (guard->m_projectSvc && session != guard->m_projectSvc->sessionId()))
@@ -166,7 +172,7 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
         return;
       if (!ok || !volume) {
         guard->statusBar()->showMessage(error, 10000);
-        if (!current.context)
+        if (!current.context && !targeted)
           guard->syncSeismicVolumeToDocks(includeLargeVolumes); // #481 P3-8：失败终态同样推进余体
         return;
       }
@@ -191,19 +197,29 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
           guard->m_seismic3dPanel->viewport()->fitToBounds();
         }
       }
+      bool sectionSwitched = true;
       if (guard->m_seismicSectionDock) {
+        const double prevOrigin = guard->m_seismicSectionDock->timeOriginMs();
         guard->m_seismicSectionDock->setTimeOriginMs(origin);
         if (guard->m_sectionLink)
           paleo::mainwindow_internal::setSectionLinkVolume(guard->m_sectionLink, volume);
         else
           guard->m_seismicSectionDock->setVolume(volume);
-        // L2：宿主绑定来源（资产/版本）在体装载成功后登记——与切体时的重置成对
-        if (guard->m_seismicSectionDock->agentDisplay())
+        // LNK-06 / 未保存取消：link 拒绝切体或 dock 早退时保持旧体状态，
+        // 不得改写时间原点、绑定 Agent 来源或报成功。
+        sectionSwitched = guard->m_seismicSectionDock->volume().get() == volume.get();
+        if (!sectionSwitched)
+          guard->m_seismicSectionDock->setTimeOriginMs(prevOrigin);
+        else if (guard->m_seismicSectionDock->agentDisplay())
           guard->m_seismicSectionDock->agentDisplay()->bindSource(assetId, versionId);
       }
-      guard->statusBar()->showMessage(QObject::tr("地震体加载完成"), 5000);
+      if (sectionSwitched)
+        guard->statusBar()->showMessage(QObject::tr("地震体加载完成"), 5000);
+      else
+        guard->statusBar()->showMessage(QObject::tr("地震剖面未切换地震体（当前体保留）"), 8000);
       // #481 P3-8 后半：终态后重扫余体（多体串行装载，已记账路径不重试）；循环尾 return 保单在途体。
-      if (!current.context)
+      // 「打开方式」只装载指定资产，不推进其它体。
+      if (!current.context && !targeted)
         guard->syncSeismicVolumeToDocks(includeLargeVolumes);
     }, /*quiet=*/true); // 状态栏已有进度；自动加载不反复展开/收起底栏。
     if (m_seismicOpenTask) {

@@ -44,6 +44,9 @@ public:
   // 与远端 PW-124 的逐像元口径一致，255 只是模型内部未分类哨兵，不外泄）。
   virtual bool predict(const RemotePredictionRequest &request,
                        QVector<int> &cells, QString *error) = 0;
+  // 可选协作取消：router 析构时通知在飞降级尽快返回；默认空实现（实现方可
+  // 覆写检查取消位，避免退出被长推理阻塞）。
+  virtual void cancel() {}
 };
 
 // ---------------------------------------------------------------------------
@@ -161,7 +164,8 @@ private:
   std::unique_ptr<LocalPredictor> m_ownedLocal; // setLocalFallback 建的引擎
   // 重绑后等池排空再释放的旧引擎（在飞降级持其快照；析构序在池之后清空）。
   std::vector<std::unique_ptr<LocalPredictor>> m_retiredLocals;
-  QThreadPool m_fallbackPool;                    // 降级推理专用（≤1 线程）
+  // 降级推理专用池（≤1 线程）；堆持有以便析构超时时放弃等待（见 .cpp）。
+  std::unique_ptr<QThreadPool> m_fallbackPool;
   bool m_fallbackEnabled = true;
   int m_healthTimeoutMs = 2000;
   int m_predictTimeoutMs = 10000;

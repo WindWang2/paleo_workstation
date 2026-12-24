@@ -122,7 +122,9 @@ private slots:
   void setDiskFileDuringHashDoesNotClobberNewShaJson()
   {
 #if !defined(Q_OS_UNIX)
-    QSKIP("POSIX fifo is required to overlap sha256Hex and setDiskFile");
+    // 已知覆盖缺口：该代次竞态守卫仅 POSIX 可测（fifo 制造 hash 阻塞），
+    // Windows 车道本契约未验证（sha.json 换代落盘门在 Windows 无回归保护）。
+    QSKIP("[platform] POSIX fifo is required to overlap sha256Hex and setDiskFile (Windows: contract unverified)");
 #else
     QTemporaryDir dir;
     QVERIFY(dir.isValid());

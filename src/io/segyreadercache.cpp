@@ -203,12 +203,13 @@ bool SegyReader::scanParallel(QFile &file, qint64 firstTraceOffset, qint64 trace
 
   std::atomic_bool cancelled{false};
   std::mutex progressMutex;
+  std::mutex cancelMutex; // SegyOptions::cancel 未承诺线程安全：所有调用串行化
   QThreadPool pool;
   pool.setMaxThreadCount(maxThreads);
   for (int s = 0; s < shardCount; ++s)
   {
     Shard &sh = shards[static_cast<size_t>(s)];
-    auto scan = [&sh, &cancelled, &progressMutex, data, path, firstTraceOffset, traceSize, traceCount, &sidx, ns, le,
+    auto scan = [&sh, &cancelled, &progressMutex, &cancelMutex, data, path, firstTraceOffset, traceSize, traceCount, &sidx, ns, le,
                 xlineOff, coordXOff, coordYOff, opts]() {
       QFile local(path);
       const auto mode = traceSize > 4096 ? QIODevice::ReadOnly | QIODevice::Unbuffered : QIODevice::ReadOnly;
@@ -220,13 +221,21 @@ bool SegyReader::scanParallel(QFile &file, qint64 firstTraceOffset, qint64 trace
       uchar header[240];
       for (qint64 i = sh.from; i < sh.to; ++i)
       {
-        if ((i & 127) == 0 &&
-            (cancelled.load() || (opts && opts->cancel && opts->cancel())))
+        if ((i & 127) == 0)
         {
-          cancelled.store(true);
-          sh.cancelled = true;
-          sh.err = QStringLiteral("cancelled");
-          return;
+          bool stop = cancelled.load();
+          if (!stop && opts && opts->cancel)
+          {
+            std::lock_guard<std::mutex> cLock(cancelMutex);
+            stop = opts->cancel();
+          }
+          if (stop)
+          {
+            cancelled.store(true);
+            sh.cancelled = true;
+            sh.err = QStringLiteral("cancelled");
+            return;
+          }
         }
         const qint64 offset = firstTraceOffset + i * traceSize;
         const uchar *h = data ? data + i * traceSize : header;
@@ -281,8 +290,8 @@ bool SegyReader::scanParallel(QFile &file, qint64 firstTraceOffset, qint64 trace
   }
   while (!pool.waitForDone(50))
   {
-    if (opts && opts->cancel && opts->cancel())
-      cancelled.store(true);
+    std::lock_guard<std::mutex> cLock(cancelMutex);
+    if (opts && opts->cancel && opts->cancel()) cancelled.store(true);
   }
 
   // 合并（分片连续有序 → 文件道序保持）。

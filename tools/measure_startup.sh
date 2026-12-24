@@ -26,8 +26,10 @@ fail=0
 for i in $(seq 1 "$RUNS"); do
   trace="$TMPDIR_RUN/run$i.json"
   export PALEO_STARTUP_TRACE="$trace"
-  if ! "$BIN" >/dev/null 2>"$TMPDIR_RUN/run$i.err"; then
-    echo "run $i: 进程异常退出（exit $?）——stderr 摘要：" >&2
+  rc=0
+  "$BIN" >/dev/null 2>"$TMPDIR_RUN/run$i.err" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "run $i: 进程异常退出（exit $rc）——stderr 摘要：" >&2
     tail -3 "$TMPDIR_RUN/run$i.err" >&2 || true
     # offscreen 崩溃也可能是脏退出旗标残留（.running）——文件在就继续汇总
     if [ ! -s "$trace" ]; then fail=$((fail+1)); continue; fi

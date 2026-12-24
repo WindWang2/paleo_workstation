@@ -219,6 +219,7 @@ void QgisCanvasController::bindProject()
           if (!context.hasTransform(oldCrs, newCrs)) context = m_canvas->mapSettings().transformContext();
           QgsCoordinateTransform transform(oldCrs, newCrs, context);
           if (transform.isValid()) extent = transform.transformBoundingBox(extent);
+          else extent = {}; // 转换无效时不得把旧 CRS 范围当新坐标应用（QG-06-F04）
         } catch (const QgsCsException &) { extent = {}; }
       }
       applyProjectCrs(svc->project());

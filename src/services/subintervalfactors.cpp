@@ -678,7 +678,7 @@ bool listProjectStratigraphicTracks( const QString &projectDir,
 {
   out.clear();
   paleo::data::DataService ds;
-  if ( !openProjectDataService( projectDir, ds, error ) )
+  if ( !openProjectDataServiceReadOnly( projectDir, ds, error ) )
     return false;
   std::string err;
   if ( !ds.listAvailableStratigraphicTracks( out, err ) )
@@ -697,7 +697,7 @@ bool queryProjectWellLogsByStratigraphy( const QString &projectDir,
 {
   out.clear();
   paleo::data::DataService ds;
-  if ( !openProjectDataService( projectDir, ds, error ) )
+  if ( !openProjectDataServiceReadOnly( projectDir, ds, error ) )
     return false;
   std::string err;
   if ( !ds.queryWellLogsByStratigraphy( query, out, err ) )

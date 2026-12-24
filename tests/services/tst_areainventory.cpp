@@ -284,8 +284,8 @@ private slots:
     const qint64 fwMs = timer.elapsed();
     qInfo() << "FRAMEWORK ok=" << fwOk << "ms=" << fwMs << "err=" << QString::fromStdString(err)
             << "boundaries=" << fwReport.horizonCount << "intervals=" << fwReport.intervalCount;
-    if (fwOk)
-      QCOMPARE(fwReport.horizonCount, expectedL1);
+    QVERIFY2(fwOk, err.c_str());
+    QCOMPARE(fwReport.horizonCount, expectedL1);
 
     timer.restart();
     DataCatalog catalog;

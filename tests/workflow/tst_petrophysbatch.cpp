@@ -444,6 +444,7 @@ void TestPetroPhysBatch::testProgressMonotonic()
   }
   r.formula = Formula::VshGrLinear; // auto 基线（合成 GR 有分布）
   r.outputMnemonic = QStringLiteral("VSH");
+  r.writeProduct = false; // 不落产物：本用例只验证进度单调
 
   PaleoProjectStore store;
   PaleoTaskService tasks(&store);
@@ -451,9 +452,13 @@ void TestPetroPhysBatch::testProgressMonotonic()
 
   QVector<int> percents;
   bool done = false;
+  PetroPhysTaskService::BatchResult batch;
   PaleoTask *task = svc.startBatch(r, nullptr, QString(),
-                                   [&](bool, const PetroPhysTaskService::BatchResult &)
-                                   { done = true; });
+                                   [&](bool, const PetroPhysTaskService::BatchResult &res)
+                                   {
+                                     done = true;
+                                     batch = res;
+                                   });
   QVERIFY(task);
   QObject::connect(task, &PaleoTask::changed, [&]()
   {
@@ -471,6 +476,12 @@ void TestPetroPhysBatch::testProgressMonotonic()
                             .arg(percents.at(i))));
   QCOMPARE(task->state(), PaleoTask::State::Succeeded);
   QCOMPARE(task->percent(), 100);
+  QVERIFY(batch.ok);
+  QCOMPARE(batch.wells.size(), 6);
+  QCOMPARE(batch.succeeded, 6);
+  QCOMPARE(batch.failed, 0);
+  for (const auto &w : batch.wells)
+    QVERIFY2(w.ok, qPrintable(w.error));
 }
 
 void TestPetroPhysBatch::testCancelCooperative()
@@ -1091,9 +1102,20 @@ void TestPetroPhysBatch::timeDomainLasDriverFailsWithoutTdTable()
   r.expression = QStringLiteral("GR + 0");
   r.writeProduct = false;
   PetroPhysTaskService::BatchResult res;
-  // 规划阶段直接拒绝（startBatch 返回空）或井计算失败都算明确报错。
-  if (!runBatch(svc, r, &catalog, QString(), &res))
-    return;
+  bool done = false;
+  // 规划阶段直接拒绝（startBatch 返回空）或井计算失败都算明确报错；
+  // 但任务创建后挂死/终态丢失必须判红，不能当成功提前返回。
+  PaleoTask *task = svc.startBatch(r, &catalog, QString(),
+                                   [&](bool, const PetroPhysTaskService::BatchResult &batch)
+                                   {
+                                     done = true;
+                                     res = batch;
+                                   });
+  if (!task)
+    return; // 规划阶段明确拒绝（无时深表不建任务）
+  QSignalSpy finishedSpy(task, &PaleoTask::finished);
+  QVERIFY2(finishedSpy.wait(30000), "batch hung or finished missing");
+  QVERIFY(done);
   QVERIFY(!res.ok);
   QCOMPARE(res.wells.size(), 1);
   QVERIFY(!res.wells.at(0).ok);

@@ -66,6 +66,17 @@ MamclTool::MamclTool( PythonEnvService *env, QObject *parent )
   connect( m_env, &PythonEnvService::stepFinished, this, &MamclTool::onStepFinished );
 }
 
+MamclTool::~MamclTool()
+{
+  // 解包在途析构/中断：只回收本对象 UUID 路径，避免 pkg/ 永久残留。
+  discardVerifiedZipCopy();
+  if ( !m_extractTmpDir.isEmpty() )
+  {
+    QDir( m_extractTmpDir ).removeRecursively();
+    m_extractTmpDir.clear();
+  }
+}
+
 void MamclTool::setPackageZip( const QString &zipPath )
 {
   m_zipPath = zipPath;
@@ -363,6 +374,13 @@ void MamclTool::advance()
 
     case Launch:
     {
+      // 启动前显式闸：app.py 不存在时 startDetached 照样成功但 python 秒退，
+      // 会把假成功报给用户。
+      if ( !QFileInfo( appScript() ).isFile() )
+      {
+        finish( false, tr( "程序包布局不符，未找到 %1" ).arg( appScript() ) );
+        return;
+      }
       const QString py = m_env->pythonExecutable( venvName() );
       // app.py 以 MAMCL_PYTHON 为默认解释器（GUI 内「本地 Python 环境」一栏），
       // 钉成同一 venv，避免用户在界面里再选一次。
@@ -444,16 +462,39 @@ void MamclTool::onStepFinished( const QString &step, bool ok, const QString &mes
       finish( false, tr( "MAMCL 程序包解包失败：%1" ).arg( message ) );
       return;
     }
-    // zip 内含同名顶层目录 → 解出的唯一顶层目录才是 packageDir 的内容；
-    // 否则（根级散落文件）整棵临时目录即 packageDir。
+    // zip 可能含单层包裹目录（macOS 压缩还常伴根级 __MACOSX/.DS_Store）：
+    // 优先取「恰好一个含 app.py 的顶层目录」，不再只看顶层条目数；否则
+    // （根级散落文件）整棵临时目录即 packageDir。
     QString contentRoot = m_extractTmpDir;
     if ( !m_extractTmpDir.isEmpty() )
     {
+      auto hasApp = []( const QString &dir )
+      {
+        return QFileInfo( QDir( dir ).filePath( QStringLiteral( "app.py" ) ) ).isFile();
+      };
       const QStringList entries =
           QDir( m_extractTmpDir ).entryList( QDir::AllEntries | QDir::NoDotAndDotDot );
-      if ( entries.size() == 1 &&
-           QFileInfo( QDir( m_extractTmpDir ).filePath( entries.first() ) ).isDir() )
-        contentRoot = QDir( m_extractTmpDir ).filePath( entries.first() );
+      if ( !hasApp( m_extractTmpDir ) )
+      {
+        QString found;
+        int candidates = 0;
+        for ( const QString &entry : entries )
+        {
+          if ( entry.startsWith( '.' ) || entry == QLatin1String( "__MACOSX" ) )
+            continue;
+          const QString child = QDir( m_extractTmpDir ).filePath( entry );
+          if ( QFileInfo( child ).isDir() && hasApp( child ) )
+          {
+            found = child;
+            ++candidates;
+          }
+        }
+        if ( candidates == 1 )
+          contentRoot = found;
+        else if ( entries.size() == 1 &&
+                  QFileInfo( QDir( m_extractTmpDir ).filePath( entries.first() ) ).isDir() )
+          contentRoot = QDir( m_extractTmpDir ).filePath( entries.first() );
+      }
     }
     if ( contentRoot.isEmpty() )
     {
@@ -474,6 +515,15 @@ void MamclTool::onStepFinished( const QString &step, bool ok, const QString &mes
     if ( !m_extractTmpDir.isEmpty() )
       QDir( m_extractTmpDir ).removeRecursively();
     m_extractTmpDir.clear();
+    // 落位后、写旗标前强制校验布局：缺 app.py 视为布局不符，不写旗标
+    // （否则 extractMarkerValid 永远失效、下次又重解包陷入死循环）。
+    if ( !QFileInfo( appScript() ).isFile() )
+    {
+      QDir( packageDir() ).removeRecursively();
+      discardVerifiedZipCopy();
+      finish( false, tr( "程序包布局不符，未找到 %1" ).arg( appScript() ) );
+      return;
+    }
     discardVerifiedZipCopy();
     QString markerErr;
     if ( !writeExtractMarker( &markerErr ) )

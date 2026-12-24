@@ -8,7 +8,7 @@
 namespace seismic {
 
 double NiceStep::Calculate(double range, int targetTicks) {
-    if (range <= 0.0 || targetTicks <= 0)
+    if (!std::isfinite(range) || range <= 0.0 || targetTicks <= 0)
         return 1.0;
 
     const double rawStep = range / static_cast<double>(targetTicks);
@@ -38,20 +38,25 @@ std::vector<AxisTick> NiceStep::GenerateTicks(
     bool includeMinor)
 {
     std::vector<AxisTick> ticks;
-    if (minVal >= maxVal || std::abs(pixelMax - pixelMin) < 1.0)
+    if (!std::isfinite(minVal) || !std::isfinite(maxVal) ||
+        !std::isfinite(pixelMin) || !std::isfinite(pixelMax) ||
+        minVal >= maxVal || std::abs(pixelMax - pixelMin) < 1.0)
         return ticks;
 
     const double range = maxVal - minVal;
     const double majorStep = Calculate(range, targetTicks);
-    if (majorStep <= 0.0)
+    if (!std::isfinite(majorStep) || majorStep <= 0.0)
         return ticks;
 
     const double firstMajor = std::floor(minVal / majorStep) * majorStep;
     const double lastMajor = std::ceil(maxVal / majorStep) * majorStep;
     const double valToPix = (pixelMax - pixelMin) / range;
     const double minorStep = majorStep / 5.0;
+    const double stepSpan = (lastMajor - firstMajor) / minorStep;
+    if (!std::isfinite(stepSpan) || stepSpan < 0.0 || stepSpan > 1.0e6)
+        return ticks;
 
-    const int stepCount = static_cast<int>(std::round((lastMajor - firstMajor) / minorStep)) + 1;
+    const int stepCount = static_cast<int>(std::round(stepSpan)) + 1;
     for (int i = 0; i <= stepCount; ++i) {
         const double v = firstMajor + i * minorStep;
         if (v < minVal - 1e-9 || v > maxVal + 1e-9)

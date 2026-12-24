@@ -120,7 +120,9 @@ void SeismicSectionDockWidget::invalidateInterpretation() {
 void SeismicSectionDockWidget::setVolume(std::shared_ptr<const SgyVolume> volume) {
   // #1390：会话落盘失败的拾取在换体前必须有出路——保存/放弃/取消三选一
   //（取消 = 不换体，拾取与旧体都保留）；offscreen 无 seam 保持无头放行旧行为。
-  if (m_interpretationUnsaved &&
+  // 程序化清空（volume==nullptr，工程关闭/切换的 resetProjectScopedState）
+  // 已由 maybeSaveProjectChain→resolveInterpretationEdits 问过，不再二次弹框。
+  if (volume && m_interpretationUnsaved &&
       (m_volumeSwitchAsk || QApplication::platformName() != QStringLiteral("offscreen"))) {
     const QString title = tr("地震解释尚未保存");
     const QString text = tr("剖面拾取未能写入磁盘。切换地震体前是否重试保存？");
@@ -141,6 +143,12 @@ void SeismicSectionDockWidget::setVolume(std::shared_ptr<const SgyVolume> volume
   }
   if (m_extraction)
     m_extraction->requestCancel();
+  // 切体即作废在途属性体 3D 预览（旧体属性预览不得灌进新体 3D 视口）
+  if (m_attrPreviewTask) {
+    m_attrPreviewTask->requestCancel();
+    m_attrPreviewTask.clear();
+  }
+  ++m_attrPreviewGen;
   // 切片/卷帘在途任务一并取消并摘牌：切体后旧体的读取不再占并发闸，
   // 迟到的结果由世代号+任务身份双重守卫丢弃（不出错、不闪旧图）。
   if (m_sliceTask) {
@@ -670,6 +678,8 @@ void SeismicSectionDockWidget::extractSectionFromVolumeAsync(
                const SeismicSectionExtractionStats &stats, const QString &error) {
         if (!guard || guard->m_generation != generation)
           return;
+        if (guard->m_extraction && !guard->m_extraction->running())
+          guard->m_extraction.clear(); // 终态摘牌：Agent taskBusy 不长期为真
         guard->m_progressBar->hide();
         if (!ok) {
           guard->setLineTitle(guard->tr("剖面提取失败：%1").arg(error));

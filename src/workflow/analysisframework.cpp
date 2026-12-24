@@ -2,6 +2,7 @@
 #include "analysisresultsync.h"
 #include "../catalog/datacatalog.h"
 #include "../catalog/datacatalog_api.h"
+#include "../io/areamodel.h"
 #include "services/projectdata.h"
 #include "services/stratigraphicsubintervals.h"
 #include "services/subintervalfactors.h"
@@ -13,7 +14,7 @@
 
 QString ensureProjectAnalysisScheme(DataCatalog *catalog, const QString &projectDir, const QStringList &boundaries) {
   if (!catalog || catalog->refusesWrites() || boundaries.size() < 2 ||
-      !QFileInfo::exists(projectDir + "/artifacts/metadata/area-model/data.sqlite")) return {};
+      !QFileInfo::exists(paleo::area_model::directory(projectDir) + QStringLiteral("/data.sqlite"))) return {};
   paleo::data::DataService ds;
   QString error;
   if (!paleo::strat::openProjectDataService(projectDir, ds, &error)) return error;

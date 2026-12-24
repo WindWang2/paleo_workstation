@@ -174,6 +174,7 @@ private slots:
     const auto fRel2 = readF32File( dir2.filePath( QStringLiteral( "RELATIVE.f32" ) ) );
     QCOMPARE( int( fRefl1.size() ), n );
     QCOMPARE( int( fRel1.size() ), n );
+    QCOMPARE( int( fRel2.size() ), n );
 
     // Independent oracle: log-relative impedance must have ~0 mean and step in sign matching spikes
     double meanRel = 0.0;
@@ -221,6 +222,8 @@ private slots:
 
     const auto spRefl = readF32File( dir1.filePath( QStringLiteral( "REFLECTIVITY.f32" ) ) );
     const auto spRel = readF32File( dir1.filePath( QStringLiteral( "RELATIVE.f32" ) ) );
+    QCOMPARE( int( spRefl.size() ), n );
+    QCOMPARE( int( spRel.size() ), n );
     // Independent seed-1.0 recursion oracle check（契约 Z(i+1)=Z(i)(1+r)/(1-r)：
     // 先写当前样再施加跳变——#1376 前 oracle 错按实现固化，已纠正）
     double z = 1.0;
@@ -276,6 +279,8 @@ private slots:
               QString() );
     const auto outRefl = readF32File( dir1.filePath( QStringLiteral( "REFLECTIVITY.f32" ) ) );
     const auto outRel = readF32File( dir1.filePath( QStringLiteral( "RELATIVE.f32" ) ) );
+    QCOMPARE( int( outRefl.size() ), n );
+    QCOMPARE( int( outRel.size() ), n );
     QVERIFY( std::isnan( outRefl[5] ) );
     QVERIFY( std::isnan( outRel[5] ) );
     QCOMPARE( rNan.summary.value( QStringLiteral( "missing_count" ) ).toInt(), 1 );

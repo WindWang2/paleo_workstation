@@ -896,8 +896,7 @@ PaleoTask *RealizationWorkflow::deriveAllStatisticsAsync( const QString &setId, 
 
   cb.compute = []( RealizationJob &j, const paleo::jobs::CancelFn &cancel,
                    const paleo::jobs::ProgressFn &progress ) -> bool {
-    if ( !j.want.mean && !j.want.stddev && !j.want.p10 && !j.want.p90 )
-      return true;
+    if ( !j.want.mean && !j.want.stddev && !j.want.p10 && !j.want.p90 ) return true;
     if ( cancel() )
       return false;
 
@@ -1028,6 +1027,7 @@ PaleoTask *RealizationWorkflow::deriveAllStatisticsAsync( const QString &setId, 
   };
 
   cb.commit = [this]( RealizationJob &j, QString *err ) -> bool {
+    if ( j.outputs.isEmpty() ) { const QString msg = j.error.isEmpty() ? tr( "计算失败，无产物" ) : j.error; setError( err, msg ); emit errorOccurred( msg ); return false; }
     DerivedAssetRegistrar registrar( m_catalog.data(), m_projectDir );
     QStringList tokens;
     for ( const auto &out : j.outputs )

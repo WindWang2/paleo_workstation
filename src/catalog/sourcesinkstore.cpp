@@ -3,6 +3,7 @@
 #include "datacatalog.h"
 #include "frameworkstore.h"
 
+#include "../metadata/atomicfile.h"
 #include "../metadata/gdalreg_internal.h"
 #include "../metadata/localgridcrs.h"
 
@@ -41,6 +42,22 @@ struct DatasetDeleter
   }
 };
 using DatasetPtr = std::unique_ptr<void, DatasetDeleter>;
+
+// 显式关闭并检查 GDALClose 结果（DatasetPtr 的 deleter 吞掉关闭错误）。
+bool closeDataset( DatasetPtr &ds, QString *error )
+{
+  if ( !ds )
+    return true;
+  GDALDatasetH raw = ds.release();
+  CPLErrorReset();
+  if ( GDALClose( raw ) != CE_None )
+  {
+    if ( error )
+      *error = QString::fromUtf8( CPLGetLastErrorMsg() );
+    return false;
+  }
+  return true;
+}
 
 struct SrsDeleter
 {
@@ -114,6 +131,58 @@ bool removeIfExists( const QString &path )
   if ( !QFileInfo::exists( path ) )
     return true;
   return QFile::remove( path );
+}
+
+QString uniqueTmpPath( const QString &path )
+{
+  // 保留扩展名：GDAL Shapefile 驱动按扩展名识别 .shp，临时 stem 需可被
+  // commitShpFamily 用 completeBaseName 还原。
+  const QFileInfo fi( path );
+  const QString suffix = fi.suffix();
+  const QString base = suffix.isEmpty() ? fi.fileName() : fi.completeBaseName();
+  const QString tmp = fi.dir().filePath(
+      base + QStringLiteral( ".tmp.%1" ).arg( QRandomGenerator::global()->generate64(), 0, 16 ) +
+      ( suffix.isEmpty() ? QString() : QStringLiteral( "." ) + suffix ) );
+  return tmp;
+}
+
+void removeShpFamily( const QString &shpPath )
+{
+  const QFileInfo fi( shpPath );
+  const QString stem = fi.dir().filePath( fi.completeBaseName() );
+  for ( const char *ext : { ".shp", ".shx", ".dbf", ".prj", ".cpg", ".qix", ".sbn", ".sbx" } )
+    QFile::remove( stem + QLatin1String( ext ) );
+}
+
+// Shapefile 是多文件数据集：先在唯一临时 stem 写完并关闭，再逐件原子替换
+// 目标 stem（替换成功前旧文件保持完好）；临时 stem 多出的旧扩展名一并清掉。
+bool commitShpFamily( const QString &tmpShp, const QString &finalShp, QString *error )
+{
+  const QFileInfo tmpInfo( tmpShp );
+  const QFileInfo finalInfo( finalShp );
+  const QString tmpStem = tmpInfo.dir().filePath( tmpInfo.completeBaseName() );
+  const QString finalStem = finalInfo.dir().filePath( finalInfo.completeBaseName() );
+  for ( const char *ext : { ".shp", ".shx", ".dbf", ".prj", ".cpg" } )
+  {
+    const QString src = tmpStem + QLatin1String( ext );
+    const QString dst = finalStem + QLatin1String( ext );
+    if ( QFileInfo::exists( src ) )
+    {
+      if ( !paleoReplaceFile( src, dst ) )
+      {
+        if ( error )
+          *error = QStringLiteral( "替换 %1 失败" ).arg( dst );
+        removeShpFamily( tmpShp );
+        return false;
+      }
+    }
+    else
+    {
+      QFile::remove( dst );
+    }
+  }
+  removeShpFamily( tmpShp );
+  return true;
 }
 
 QString readStringField( OGRFeatureH f, const char *name )
@@ -306,8 +375,9 @@ paleo::VoidResult SourceSinkStore::writeGpkg( const QString &gpkgPath, const Sys
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.mkdir_failed" ),
                                      QStringLiteral( "无法创建目录：%1" ).arg( fi.absolutePath() ) );
 
-  // 原子写：先写临时文件再替换，避免半截 GPKG。
-  const QString tmpPath = gpkgPath + QStringLiteral( ".tmp" );
+  // 原子写：先写唯一临时文件，关闭/刷盘成功后再原子替换目标，旧成果在替换
+  // 成功前保持完好（不再先删旧文件再改名）。
+  const QString tmpPath = uniqueTmpPath( gpkgPath );
   removeIfExists( tmpPath );
 
   GDALDriverH drv = GDALGetDriverByName( "GPKG" );
@@ -354,10 +424,23 @@ paleo::VoidResult SourceSinkStore::writeGpkg( const QString &gpkgPath, const Sys
                                      QStringLiteral( "写入 source_sink_meta 失败" ) );
   }
 
-  ds.reset(); // flush & close before rename
-
-  removeIfExists( gpkgPath );
-  if ( !QFile::rename( tmpPath, gpkgPath ) )
+  QString closeErr;
+  if ( !closeDataset( ds, &closeErr ) )
+  {
+    removeIfExists( tmpPath );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.gpkg_close_failed" ),
+                                     QStringLiteral( "关闭源汇 GPKG 失败：%1" ).arg( closeErr ) );
+  }
+  {
+    QFile tmpFile( tmpPath );
+    if ( !tmpFile.open( QIODevice::ReadWrite ) || !paleoSyncFile( tmpFile ) )
+    {
+      removeIfExists( tmpPath );
+      return paleo::VoidResult::error( QStringLiteral( "sourcesink.gpkg_sync_failed" ),
+                                       QStringLiteral( "源汇 GPKG 刷盘失败：%1" ).arg( tmpPath ) );
+    }
+  }
+  if ( !paleoReplaceFile( tmpPath, gpkgPath ) )
   {
     removeIfExists( tmpPath );
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.gpkg_rename_failed" ),
@@ -531,30 +614,52 @@ paleo::Result<QStringList> SourceSinkStore::exportVector( const SystemDocument &
     const QString snkShp = stem + QStringLiteral( "_sinks.shp" );
     QStringList written;
     QString layerErr;
+    const auto writeShp = [&]( const QString &shpPath, bool sourcesLayer ) {
+      const QString tmpShp = uniqueTmpPath( shpPath );
+      removeShpFamily( tmpShp );
+      DatasetPtr ds( GDALCreate( drv, tmpShp.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr ) );
+      const bool wrote = ds && ( sourcesLayer
+                                     ? writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr, false )
+                                     : writeSinksLayer( ds.get(), srs.get(), doc.sinks, "sinks", &layerErr ) );
+      if ( !wrote )
+      {
+        ds.reset();
+        removeShpFamily( tmpShp );
+        return false;
+      }
+      QString closeErr;
+      if ( !closeDataset( ds, &closeErr ) )
+      {
+        removeShpFamily( tmpShp );
+        if ( layerErr.isEmpty() )
+          layerErr = closeErr;
+        return false;
+      }
+      return commitShpFamily( tmpShp, shpPath, &layerErr );
+    };
+    const auto shpFailed = [&]() {
+      return paleo::Result<QStringList>::error(
+          QStringLiteral( "sourcesink.shp_write_failed" ),
+          layerErr.isEmpty() ? QStringLiteral( "写入 Shapefile 失败" ) : layerErr );
+    };
 
     if ( !doc.sources.isEmpty() )
     {
-      GDALDeleteDataset( drv, srcShp.toUtf8().constData() );
-      DatasetPtr ds( GDALCreate( drv, srcShp.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr ) );
-      if ( !ds || !writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr, false ) )
-        return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.shp_write_failed" ), layerErr );
+      if ( !writeShp( srcShp, true ) )
+        return shpFailed();
       written.append( srcShp );
     }
     if ( !doc.sinks.isEmpty() )
     {
-      GDALDeleteDataset( drv, snkShp.toUtf8().constData() );
-      DatasetPtr ds( GDALCreate( drv, snkShp.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr ) );
-      if ( !ds || !writeSinksLayer( ds.get(), srs.get(), doc.sinks, "sinks", &layerErr ) )
-        return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.shp_write_failed" ), layerErr );
+      if ( !writeShp( snkShp, false ) )
+        return shpFailed();
       written.append( snkShp );
     }
     if ( written.isEmpty() )
     {
       // 空文档也导出空 sources 层，保证输出可追踪。
-      GDALDeleteDataset( drv, srcShp.toUtf8().constData() );
-      DatasetPtr ds( GDALCreate( drv, srcShp.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr ) );
-      if ( !ds || !writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr, false ) )
-        return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.shp_write_failed" ), layerErr );
+      if ( !writeShp( srcShp, true ) )
+        return shpFailed();
       written.append( srcShp );
     }
     return paleo::Result<QStringList>::ok( std::move( written ) );
@@ -645,13 +750,12 @@ paleo::Result<QStringList> SourceSinkStore::exportVector( const SystemDocument &
     }
 
     fc.insert( QStringLiteral( "features" ), features );
-    QFile f( destPath );
-    if ( !f.open( QIODevice::WriteOnly | QIODevice::Truncate ) )
+    QString writeErr;
+    if ( !paleoWriteFileAtomic( destPath, QJsonDocument( fc ).toJson( QJsonDocument::Indented ),
+                                &writeErr ) )
       return paleo::Result<QStringList>::error(
           QStringLiteral( "sourcesink.geojson_write_failed" ),
-          QStringLiteral( "无法写入 GeoJSON：%1" ).arg( destPath ) );
-    f.write( QJsonDocument( fc ).toJson( QJsonDocument::Indented ) );
-    f.close();
+          QStringLiteral( "无法写入 GeoJSON：%1（%2）" ).arg( destPath, writeErr ) );
     return paleo::Result<QStringList>::ok( QStringList{ destPath } );
   }
 
@@ -779,8 +883,17 @@ paleo::Result<SaveResult> SourceSinkStore::saveVersion( const QString &existingA
     asset.displayName = toSave.title;
     QString aerr;
     if ( !m_catalog->addAsset( asset, &aerr ) )
+    {
+      batch.abort();
       return paleo::Result<SaveResult>::error( QStringLiteral( "sourcesink.catalog_add_asset" ), aerr );
+    }
     aid = asset.id;
+  }
+  else if ( m_catalog->assetById( aid ).id.isEmpty() )
+  {
+    batch.abort();
+    return paleo::Result<SaveResult>::error( QStringLiteral( "sourcesink.asset_missing" ),
+                                             QStringLiteral( "源汇系统资产不存在：%1" ).arg( aid ) );
   }
 
   const QString vid = m_catalog->nextVersionId();
@@ -788,7 +901,10 @@ paleo::Result<SaveResult> SourceSinkStore::saveVersion( const QString &existingA
   const QString abs = QDir( m_projectDir ).filePath( rel );
   const paleo::VoidResult w = writeGpkg( abs, toSave );
   if ( !w )
+  {
+    batch.abort();
     return paleo::Result<SaveResult>::error( w.code(), w.message() );
+  }
 
   const CatalogVersion prev = m_catalog->currentVersion( aid );
   CatalogVersion ver;
@@ -812,8 +928,20 @@ paleo::Result<SaveResult> SourceSinkStore::saveVersion( const QString &existingA
 
   QString vErr;
   if ( !m_catalog->addVersion( ver, &vErr ) )
+  {
+    batch.abort();
+    QFile::remove( abs ); // 版本未入库：刚写的受管文件就地清掉
     return paleo::Result<SaveResult>::error( QStringLiteral( "sourcesink.catalog_add_version" ), vErr );
+  }
 
+  QString fErr;
+  if ( !batch.flush( &fErr ) )
+  {
+    QFile::remove( abs ); // 批次未落库：不留孤儿受管文件
+    return paleo::Result<SaveResult>::error(
+        QStringLiteral( "sourcesink.catalog_commit" ),
+        fErr.isEmpty() ? QStringLiteral( "源汇系统版本落盘失败" ) : fErr );
+  }
   return paleo::Result<SaveResult>::ok( SaveResult{ aid, vid } );
 }
 

@@ -21,7 +21,7 @@ class BatchQueue;
 // 把逐作业状态（状态/进度/耗时/失败原因）摊成一张表，批后出汇总行。
 // 轮询随可见性启停（showEvent/hideEvent）——批次状态本身不发的低频变化
 // （如暂停）靠它兜底，与 TaskPanel 同一口径。
-class PALEO_DOMAIN_UI_WELLS_EXPORT BatchJobPanel : public QWidget
+class BatchJobPanel : public QWidget
 {
   Q_OBJECT
   public:

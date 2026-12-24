@@ -280,13 +280,13 @@ QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
   }
   for (const AiToolParamSpec &parameter : parameters) {
     const bool present = arguments.contains(parameter.name);
-    // 地统计 publish 的契约文本只要求 source_operation_id。parameters 在 schema
-    // 里仍是必填（prepare 不能省），但 publish 省略时必须能进宿主，不能在这里被拒。
-    const bool geostatPublishOmitsParameters =
-        paleo::geostat_atom::isGeostatAtomTool(name) &&
-        arguments.value(QStringLiteral("publish_intent")).toString() == QLatin1String("publish") &&
-        parameter.name == QLatin1String("parameters");
-    if (parameter.required && !present && !geostatPublishOmitsParameters)
+    const bool geostatAtom = paleo::geostat_atom::isGeostatAtomTool(name); const QString geostatIntent = arguments.value(QStringLiteral("publish_intent")).toString();
+    const QJsonObject geostatInputs = arguments.value(QStringLiteral("inputs")).toObject();
+    // publish 或 compute-only 继承（inputs 仅 source_operation_id）可省略 parameters。
+    const bool geostatOmitsParameters = geostatAtom && parameter.name == QLatin1String("parameters") &&
+        (geostatIntent == QLatin1String("publish") || ((geostatIntent.isEmpty() || geostatIntent == QLatin1String("compute-only")) &&
+         arguments.value(QStringLiteral("inputs")).isObject() && geostatInputs.size() == 1 && geostatInputs.value(QStringLiteral("source_operation_id")).isString()));
+    if (parameter.required && !present && !geostatOmitsParameters)
       return QObject::tr("缺少必填参数 %1").arg(parameter.name);
     if (!present)
       continue;

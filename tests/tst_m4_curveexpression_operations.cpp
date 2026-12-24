@@ -92,9 +92,13 @@ private slots:
     const paleo::storage::OperationRetention ret = paleo::storage::operationRetention( f.project );
     const QDir snapDir( f.operationDir() + QStringLiteral( "/curveexpr-snapshots" ) );
     const QStringList subDirs = snapDir.entryList( QDir::Dirs | QDir::NoDotAndDotDot );
-    QVERIFY( !subDirs.isEmpty() );
-    const QString snapAbs = snapDir.filePath( subDirs.first() + QStringLiteral( "/snapshot.bin" ) );
-    QVERIFY2( ret.complete && ret.protectsPath( snapAbs ), qPrintable( snapAbs ) );
+    QVERIFY( subDirs.size() >= 2 ); // 已发布 op-prep-1 + 活动 prepare op-const-prep 各一份
+    // 逐目录断言（含活动 prepare 记录的快照），不依赖按名称排序的首项。
+    for( const QString &sub : subDirs )
+    {
+      const QString snapAbs = snapDir.filePath( sub + QStringLiteral( "/snapshot.bin" ) );
+      QVERIFY2( ret.complete && ret.protectsPath( snapAbs ), qPrintable( snapAbs ) );
+    }
 
     // Simulate host restart (fresh CapabilityHost + AiChatController wired to same persistent directory)
     auto restarted = std::make_unique<paleo::capability::CapabilityHost>();

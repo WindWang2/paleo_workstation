@@ -2,6 +2,7 @@
 #include "ui/seismicsection/seismicsectioninspectorwidget.h"
 
 #include "domain/seismic/seismicsectionobject.h"
+#include "ui/notifications/paleonotify.h"
 #include "ui/paleotheme.h"
 #include "ui/seismicsection/seismicsectionobjectdialogs.h"
 #include "workflow/seismicsectionobjectcontroller.h"
@@ -27,6 +28,13 @@ using paleo::seismicobj::MarkerSymbolShape;
 using paleo::seismicobj::SeismicSectionObject;
 using paleo::seismicobj::StratBindingMode;
 using paleo::seismicobj::SeismicSectionObjectController;
+
+template <typename R>
+bool checkResult(QWidget *parent, const QString &action, const R &res) {
+  if (res.hasValue()) return true;
+  PaleoNotify::warning(parent, action, res.message());
+  return false;
+}
 
 QLabel *makeSectionHeading(const QString &text, QWidget *parent) {
   auto *lbl = new QLabel(text, parent);
@@ -401,9 +409,12 @@ void SeismicSectionInspectorWidget::refreshSelectionEditor(const QString &secId)
         stratTxt = mk->stratumName.isEmpty() ? tr("未绑定") : mk->stratumName;
       } else {
         stratTxt = !mk->strat.unitId.isEmpty() ? mk->strat.unitId : mk->stratumName;
-        if (stratTxt.isEmpty())
-          stratTxt = QStringLiteral("%1–%2").arg(mk->strat.topHorizonName, mk->strat.bottomHorizonName);
-        if (!mk->strat.topHorizonName.isEmpty() || !mk->strat.bottomHorizonName.isEmpty()) {
+        const bool hasRange = !mk->strat.topHorizonName.isEmpty() ||
+                              !mk->strat.bottomHorizonName.isEmpty();
+        if (stratTxt.isEmpty()) {
+          if (hasRange)
+            stratTxt = QStringLiteral("%1–%2").arg(mk->strat.topHorizonName, mk->strat.bottomHorizonName);
+        } else if (hasRange) {
           stratTxt += QStringLiteral(" · %1–%2").arg(mk->strat.topHorizonName, mk->strat.bottomHorizonName);
         }
         if (std::isfinite(mk->strat.relativePosition))
@@ -450,7 +461,8 @@ void SeismicSectionInspectorWidget::applyMetaEdits() {
   next.planar.startLabel = m_editStartLabel->text().trimmed();
   next.planar.endLabel = m_editEndLabel->text().trimmed();
   next.planar.visibleOnMap = m_chkVisibleOnMap->isChecked();
-  (void)m_controller->applySectionSnapshot(next, tr("编辑剖面元信息"));
+  checkResult(this, tr("编辑剖面元信息"),
+              m_controller->applySectionSnapshot(next, tr("编辑剖面元信息")));
 }
 
 void SeismicSectionInspectorWidget::onAddStratum() {
@@ -458,7 +470,7 @@ void SeismicSectionInspectorWidget::onAddStratum() {
   if (!m_controller || secId.isEmpty() || m_readOnly) return;
   paleo::seismicobj::SectionStratumEditDialog dlg({}, this);
   if (dlg.exec() != QDialog::Accepted) return;
-  (void)m_controller->upsertStratum(secId, dlg.result());
+  checkResult(this, tr("新增地层"), m_controller->upsertStratum(secId, dlg.result()));
 }
 
 void SeismicSectionInspectorWidget::onRemoveStratum() {
@@ -468,7 +480,8 @@ void SeismicSectionInspectorWidget::onRemoveStratum() {
   if (row < 0) return;
   if (auto *item = m_strataTable->item(row, 0)) {
     const QString stId = item->data(Qt::UserRole).toString();
-    if (!stId.isEmpty()) (void)m_controller->removeStratum(secId, stId);
+    if (!stId.isEmpty())
+      checkResult(this, tr("删除地层"), m_controller->removeStratum(secId, stId));
   }
 }
 
@@ -484,7 +497,8 @@ void SeismicSectionInspectorWidget::applyMarkerEdits() {
   mk->category = m_cboMarkerCategory->currentText().trimmed();
   mk->symbolShape = static_cast<MarkerSymbolShape>(m_cboMarkerShape->currentData().toInt());
   mk->note = m_editMarkerNote->text().trimmed();
-  (void)m_controller->applySectionSnapshot(next, tr("编辑点位"), true);
+  checkResult(this, tr("编辑点位"),
+              m_controller->applySectionSnapshot(next, tr("编辑点位"), true));
 }
 
 void SeismicSectionInspectorWidget::applyZoneEdits() {
@@ -498,16 +512,16 @@ void SeismicSectionInspectorWidget::applyZoneEdits() {
   z->name = m_editZoneName->text().trimmed();
   z->category = m_cboZoneCategory->currentText().trimmed();
   z->note = m_editZoneNote->text().trimmed();
-  (void)m_controller->applySectionSnapshot(next, tr("编辑区间"));
+  checkResult(this, tr("编辑区间"), m_controller->applySectionSnapshot(next, tr("编辑区间")));
 }
 
 void SeismicSectionInspectorWidget::deleteSelectedAnnotation() {
   const QString secId = effectiveSectionId();
   if (!m_controller || secId.isEmpty() || m_readOnly) return;
   if (!m_editingMarkerId.isEmpty()) {
-    (void)m_controller->removeMarker(secId, m_editingMarkerId);
+    checkResult(this, tr("删除点位"), m_controller->removeMarker(secId, m_editingMarkerId));
   } else if (!m_editingZoneId.isEmpty()) {
-    (void)m_controller->removeZone(secId, m_editingZoneId);
+    checkResult(this, tr("删除区间"), m_controller->removeZone(secId, m_editingZoneId));
   }
 }
 

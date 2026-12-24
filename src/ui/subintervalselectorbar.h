@@ -72,8 +72,8 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT SubIntervalSelectorBar : public QWidget
     QWidget *buildRowContainers( QHBoxLayout **secondaryLayout );
     void rebuildSchemeCombo( const paleo::strat::SchemeSelectorChoices *choices = nullptr );
     void rebuildRevisionCombo( const paleo::strat::SchemeSelectorChoices *choices = nullptr );
-    void refillSchemeComboPage();
-    void refillRevisionComboPage();
+    void refillSchemeComboPage( bool jumpToCurrent = false );
+    void refillRevisionComboPage( bool jumpToCurrent = false );
     void rebuildParentCombo();
     void rebuildSecondaryCombo();
     void buildSecondaryCombo( QWidget *row, QHBoxLayout *lay );

@@ -12,6 +12,7 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTimer>
@@ -31,6 +32,23 @@ namespace PaleoMapBookQueue
 
 namespace
 {
+  // 格名即 pages/ 下单路径段文件名（空/分隔符/`..`/控制字符均非法）。
+  bool isSafeTileName( const QString &name )
+  {
+    if ( name.isEmpty() || name == QLatin1String( "." ) ||
+         name.contains( QStringLiteral( ".." ) ) )
+      return false;
+    for ( const QChar c : name )
+    {
+      if ( c == QLatin1Char( '/' ) || c == QLatin1Char( '\\' ) )
+        return false;
+      const ushort u = c.unicode();
+      if ( u < 0x20 || u == 0x7F )
+        return false;
+    }
+    return true;
+  }
+
   Result initialResult( const Request &request )
   {
     Result result;
@@ -332,7 +350,7 @@ QString pagesDir( const Request &request )
 QString pagePath( const Request &request, const PaleoMapBook::Tile &tile )
 {
   const QString dir = pagesDir( request );
-  if ( dir.isEmpty() || tile.name.isEmpty() )
+  if ( dir.isEmpty() || !isSafeTileName( tile.name ) )
     return QString();
   return QDir( dir ).filePath( tile.name + QLatin1Char( '.' ) + extensionFor( request.format ) );
 }
@@ -647,6 +665,20 @@ bool Exporter::prepareRun( RunState &state, PaleoTask *task )
     return bail( QStringLiteral( "prepare" ), QObject::tr( "未指定输出目录" ) );
   if ( request.tiles.isEmpty() )
     return bail( QStringLiteral( "prepare" ), QObject::tr( "格序列为空（先生成 AOI 网格）" ) );
+  // 导出前预检：格名须为单路径段且整批唯一（否则 pages/ 下互相覆写成品、
+  // manifest 的页 sha256 与实物失真，或越目录写到 pages/ 之外）。
+  QSet<QString> seenTiles;
+  for ( const PaleoMapBook::Tile &tile : request.tiles )
+  {
+    if ( !isSafeTileName( tile.name ) )
+      return bail( QStringLiteral( "prepare" ),
+                   QObject::tr( "格名不是合法文件名（空/路径分隔符/..）：%1" )
+                     .arg( tile.name.isEmpty() ? QStringLiteral( "(空)" ) : tile.name ) );
+    if ( seenTiles.contains( tile.name ) )
+      return bail( QStringLiteral( "prepare" ),
+                   QObject::tr( "格名重复（成品会互相覆写）：%1" ).arg( tile.name ) );
+    seenTiles.insert( tile.name );
+  }
 
   // P5-W3：同步入口没带冻结说明时，在调用线程按同一规则补齐（与 start()
   // 的 owner 线程捕获同一函数，同一语义）。

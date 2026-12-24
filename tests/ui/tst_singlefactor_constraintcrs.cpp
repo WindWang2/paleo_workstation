@@ -191,7 +191,6 @@ private slots:
     const QgsCoordinateTransform back( web, paleo::constraintcrs::storeCrs(), reference.transformContext() );
     QString roundWkt;
     QVERIFY( paleo::constraintcrs::toStoreWkt( out, paleo::constraintcrs::storeCrs(), {}, &roundWkt, &error ) );
-    const QgsPointXY roundTrip = back.transform( firstVertex( roundWkt ) );
     // 先把库里存的本地点变到 web 再回本地，验证数值往返稳定。
     const QgsPointXY viaWeb = toWeb.transform( QgsPointXY( firstVertex( roundWkt ) ) );
     const QgsPointXY backAgain = back.transform( viaWeb );

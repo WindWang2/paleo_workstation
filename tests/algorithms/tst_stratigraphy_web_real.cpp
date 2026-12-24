@@ -146,6 +146,7 @@ bool compareMatrix(const QJsonArray &expected, const std::vector<std::vector<dou
 quint64 peakWorkingSetBytes() {
 #ifdef Q_OS_WIN
   PROCESS_MEMORY_COUNTERS_EX counters{};
+  counters.cb = sizeof(counters);
   if (GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&counters),
                            sizeof(counters)))
     return counters.PeakWorkingSetSize;

@@ -555,6 +555,7 @@ void PreviewDocService::verifyExternalShaAsync(
   }
   const QString project = catalog() ? catalog()->projectDir() : QString();
   const QString versionId = version.id;
+  const quint64 generation = m_projectGeneration; // 工程切换即作废本回调（SV-05-F06）
   // 失配由 worker 经 shared_ptr 交接（与 requestSection 的 shaMismatch 同
   // 纪律）——GUI 线程再判文案并碰 catalog，worker 只做纯 IO。
   const auto mismatched = std::make_shared<bool>(false);
@@ -578,9 +579,9 @@ void PreviewDocService::verifyExternalShaAsync(
       guard->requestCancel(); // 页关闭：大外链不白读
   });
   connect(task, &PaleoTask::finished, receiver,
-          [this, guard, assetId, version, versionId, mismatched, done, policy]() {
-            if (!guard)
-              return;
+          [this, guard, assetId, version, versionId, mismatched, done, policy, generation]() {
+            if (!guard || generation != m_projectGeneration)
+              return; // 页已关闭/工程已切换——不回填任何状态、不触达新工程
             if (guard->state() == PaleoTask::State::Cancelled)
               return; // 页已关闭/切换——不回填任何状态
             if (guard->state() == PaleoTask::State::Succeeded)
@@ -596,17 +597,10 @@ void PreviewDocService::verifyExternalShaAsync(
               // B 包 staleness-lite：失配 → 下游 DERIVED 如实标过时（GUI 线程，
               // 与 verifyExternalSha 同一口径；幂等）。
               // I4（W7）：ReportOnly（Agent 只读导航）不写 Catalog。
-              if (policy == ShaGatePolicy::MarkDownstreamStale)
-              {
-                DataCatalog *cat = catalog();
-                if (cat)
-                {
-                  QString markErr;
-                  if (!cat->markDownstreamStale(
-                          versionId, QStringLiteral("上游外链版本 sha 校验失败"),
-                          &markErr))
-                    qWarning() << "markDownstreamStale:" << markErr;
-                }
+              if (policy == ShaGatePolicy::MarkDownstreamStale) {
+                DataCatalog *cat = catalog(); QString markErr;
+                if (cat && !cat->markDownstreamStale(versionId, QStringLiteral("上游外链版本 sha 校验失败"), &markErr))
+                  qWarning() << "markDownstreamStale:" << markErr;
               }
               if (done)
                 done(false, guard->errorText());
@@ -677,55 +671,58 @@ PreviewDocService::seismicTieMarker(const QString &assetId) const
   // ---- 标定井：catalog 序第一口有目标层位分层的井（§3/阶段 B）。----
   // 分层点有坐标用分层点，没有退回井口；TD 表取该井已决主 time_depth。
   WellTopRecord tieTop;
+  QString tieAmbiguity;
   {
-    // 先按资产把各井的目标层位行收集起来（多井文件解析一次就好）。
-    QHash<QString, WellTopRecord> topsByNorm;
-    for (const CatalogAsset &a : cat->assets())
-    {
-      if (a.type != QLatin1String("well_stratification"))
-        continue;
+    QHash<QString, QStringList> wellsByNorm;
+    for (const CatalogEntity &w : cat->entities(QStringLiteral("well")))
+      if (const QString n = DataCatalog::normalizeWellName(w.name); !n.isEmpty()) wellsByNorm[n].append(w.id);
+    QHash<QString, WellTopRecord> topsByEntity;
+    QSet<QString> ambiguousEntities;
+    for (const CatalogAsset &a : cat->assets()) {
+      if (a.type != QLatin1String("well_stratification")) continue;
       const CatalogVersion tv = cat->currentVersion(a.id);
-      // T8 staleness 补漏：外链版本带指纹先复验——源字节变了就不再当标定
-      // 依据（失配时 verifyExternalSha 已如实标下游过时，这里跳过该文件）。
       QString shaErr;
-      if (!verifyExternalSha(a.id, tv, &shaErr))
-        continue;
+      if (!verifyExternalSha(a.id, tv, &shaErr)) continue;
       const QString p = tv.id.isEmpty() ? QString() : m_svc->absolutePathForVersion(tv);
-      if (p.isEmpty() || !QFile::exists(p))
-        continue;
+      if (p.isEmpty() || !QFile::exists(p)) continue;
       QVector<WellTopRecord> rows;
-      if (!wellTopsAt(p, &rows))
-        continue;
+      if (!wellTopsAt(p, &rows)) continue;
+      QSet<QString> linkedWells;
+      for (const EntityAssetLink &l : cat->linksForAsset(a.id))
+        if (!l.unresolved && l.entityType == QLatin1String("well") && !l.entityId.isEmpty())
+          linkedWells.insert(l.entityId);
+      QHash<QString, int> targetRows;
       for (const WellTopRecord &t : rows)
-      {
-        if (t.topName != tie.horizon)
-          continue;
+        if (t.topName == tie.horizon) ++targetRows[DataCatalog::normalizeWellName(t.wellName)];
+      for (const WellTopRecord &t : rows) {
+        if (t.topName != tie.horizon) continue;
         const QString norm = DataCatalog::normalizeWellName(t.wellName);
-        if (!norm.isEmpty() && !topsByNorm.contains(norm))
-          topsByNorm.insert(norm, t);
+        if (norm.isEmpty()) continue;
+        QStringList candidates;
+        for (const QString &wid : wellsByNorm.value(norm))
+          if (linkedWells.isEmpty() || linkedWells.contains(wid)) candidates.append(wid);
+        if (candidates.size() > 1) tieAmbiguity = QStringLiteral("标定井匹配不唯一（多候选同名井）");
+        if (candidates.size() != 1) continue;
+        if (linkedWells.isEmpty() && targetRows.value(norm) != 1) {
+          tieAmbiguity = QStringLiteral("标定井分层记录不唯一（同名多行）");
+          continue;
+        }
+        const QString wid = candidates.first();
+        if (ambiguousEntities.contains(wid)) continue;
+        if (topsByEntity.contains(wid)) {
+          ambiguousEntities.insert(wid); topsByEntity.remove(wid);
+          tieAmbiguity = QStringLiteral("标定井分层记录不唯一（多文件冲突）");
+          continue;
+        }
+        topsByEntity.insert(wid, t);
       }
     }
-    for (const CatalogEntity &w : cat->entities(QStringLiteral("well")))
-    {
-      const auto it = topsByNorm.constFind(DataCatalog::normalizeWellName(w.name));
-      if (it == topsByNorm.constEnd())
-        continue;
-      tie.wellId = w.id;
-      tie.wellName = w.name;
-      tieTop = *it;
-      tie.haveTop = true;
-      if (it->hasX && it->hasY)
-      {
-        tie.x = it->x;
-        tie.y = it->y;
-        tie.hasCoords = true;
-      }
-      else if (w.hasSurface)
-      {
-        tie.x = w.surfaceX;
-        tie.y = w.surfaceY;
-        tie.hasCoords = true;
-      }
+    for (const CatalogEntity &w : cat->entities(QStringLiteral("well"))) {
+      const auto it = topsByEntity.constFind(w.id);
+      if (it == topsByEntity.constEnd()) continue;
+      tie.wellId = w.id; tie.wellName = w.name; tieTop = *it; tie.haveTop = true;
+      if (it->hasX && it->hasY) { tie.x = it->x; tie.y = it->y; tie.hasCoords = true; }
+      else if (w.hasSurface) { tie.x = w.surfaceX; tie.y = w.surfaceY; tie.hasCoords = true; }
       break;
     }
   }
@@ -757,10 +754,8 @@ PreviewDocService::seismicTieMarker(const QString &assetId) const
     td = TimeDepthTool::interpolateTimeMs(tieTd, depth, useMd);
   }
   tie.ok = td.ok();
-  if (tie.ok)
-    tie.timeMs = td.timeMs;
-  else
-    tie.statusText = TimeDepthTool::reasonText(td.status);
+  if (tie.ok) tie.timeMs = td.timeMs;
+  else tie.statusText = !tie.haveTop && !tieAmbiguity.isEmpty() ? tieAmbiguity : TimeDepthTool::reasonText(td.status);
 
   // 初始测线：标定井所在 inline（survey 角点线性内插；判不出回 -1，§4/§7）。
   if (tie.hasCoords && survey.corners.size() == 4 &&
@@ -1090,7 +1085,7 @@ QHash<QString, LasDoc> PreviewDocService::lasSiblingDocs(const QString &key) con
 
 void PreviewDocService::resetProjectState()
 {
-  ++m_pyramidGeneration; // 作废在途金字塔世代，迟到 apply 直接丢弃
+  ++m_projectGeneration; ++m_pyramidGeneration; // 作废在途 SHA/金字塔迟到回调
   for (auto it = m_decodeTask.begin(); it != m_decodeTask.end(); ++it)
     if (PaleoTask *t = it.value().data(); t && t->running())
       t->requestCancel();
@@ -1219,19 +1214,20 @@ void PreviewDocService::ensureRasterPyramidVersion(const QString &assetId)
     if (!svc)
       return QStringLiteral("数据导入服务已销毁");
     QString err;
-    svc->ensureRasterPyramids({abs}, &err, {}, cacheRoot);
+    if (svc->ensureRasterPyramids({abs}, &err, {}, cacheRoot) != 1)
+      return err.isEmpty() ? QStringLiteral("栅格金字塔构建失败") : err;
     if (managed)
     {
       const qint64 size = QFileInfo(abs).size();
-      svc->buildRasterOverviews(
-          abs, &err,
-          [t, size](double fraction) {
-            if (t)
-              t->reportBytes(qint64(fraction * size), size); // 0..1 → 字节面
-            return !(t && t->cancelRequested());
-          });
+      bool cancelled = false;
+      if (!svc->buildRasterOverviews(abs, &err, [t, size, &cancelled](double fraction) {
+            if (t) t->reportBytes(qint64(fraction * size), size); // 0..1 → 字节面
+            if (t && t->cancelRequested()) { cancelled = true; return false; }
+            return true;
+          }))
+        return err.isEmpty() ? (cancelled ? QStringLiteral("已取消") : QStringLiteral("栅格概览构建失败")) : err;
     }
-    return err;
+    return {};
   };
   const auto apply = [this, assetId, gen](bool ok) {
     if (gen != m_pyramidGeneration)

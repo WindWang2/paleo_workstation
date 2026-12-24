@@ -264,14 +264,23 @@ void ConstraintPage::setWellFactorFields(const QVariantList &fields) {
   QVariantMap old = wellFactorParams();
   if (auto *table = child<QTableWidget>(this, "factorTable")) {
     const QSignalBlocker blocker(table);
+    const QVariantMap generated = property(kFactorGenProp).toMap();
+    QStringList hideLayers;
     QStringList names; for (const auto &field : fields) names << field.toMap().value("id").toString().toLower();
     for (int row = 0; row < table->rowCount(); ++row) {
       const auto id = factorIdOfRow(table, row);
       const bool hidden = (id == "poro" && !names.contains("poro") && !names.contains("porosity") && !names.contains("phie")) ||
                           (id == "perm" && !names.contains("perm") && !names.contains("permeability"));
       table->setRowHidden(row, hidden);
-      if (hidden && table->item(row, 0)->checkState() == Qt::Checked) table->item(row, 0)->setCheckState(Qt::Unchecked);
+      if (hidden && table->item(row, 0)->checkState() == Qt::Checked) {
+        const QString layerId = generated.value(id).toString();
+        if (!layerId.isEmpty())
+          hideLayers << layerId;
+        table->item(row, 0)->setCheckState(Qt::Unchecked);
+      }
     }
+    for (const QString &layerId : hideLayers)
+      emit factorVisibilityRequested(layerId, false); // 隐藏行取消勾选 → 发下图意图
     table->setFixedHeight(paleo::ui_detail::tableHeightForRows(table) + PaleoTheme::tokens().spacingXs); // R6 #842：与构造同口径
   }
   auto *factors = child<QTableWidget>(this, "factorTable");

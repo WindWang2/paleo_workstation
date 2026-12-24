@@ -118,8 +118,9 @@ QString ConstraintWorkflow::ensureProjectBoundary(QString *error)
     const auto st=registrar.stage("project_planar_range",tr("工区范围"),"project_range.gpkg",error);
     if(!st.isValid()||!toLegacyBool(paleo::qgis::writeProjectAreaRangeGpkg(st.absolutePath,extent,crsStr),error))return {};
     QVariantMap extra{{"range",signature},{"range_source","DataService.readProjectPlanarRange"},{"status",QString::fromStdString(range.status)}};
-    if(!registrar.commit(st,{},paleo::area_model::directory(projectDir()),extra,error))return {};
-    path=st.absolutePath;
+    DerivedStaging committed;
+    if(!registrar.commit(st,{},paleo::area_model::directory(projectDir()),extra,error,nullptr,&committed))return {};
+    path=committed.absolutePath.isEmpty()?st.absolutePath:committed.absolutePath;
   }
   LayerDeclaration decl;decl.layerId=id;decl.type="vector";decl.source=path+"|layername=area";
   decl.styleRef=path+".qml";decl.group="00_Data";decl.title=tr("工区范围（井位与地震）");
@@ -1648,19 +1649,21 @@ bool ConstraintWorkflow::runConstraintIDW( const QString &horizon, const QString
   const bool hasConstraints = std::any_of(
       declared.cbegin(), declared.cend(),
       [&constraintLayerId]( const LayerDeclaration &d ) { return d.layerId == constraintLayerId; } );
+  std::shared_ptr<QObject> frozenConstraintsOwner;
   if ( hasConstraints )
   {
-    QString constraintErr;
-    QString constraintPath;
-    if ( !toLegacyBool(paleo::qgis::insertLayerParam(
-             layers, constraintLayerId, QStringLiteral( "CONSTRAINTS" ), &params, &constraintPath ), &constraintErr ) )
+    const auto frozenPath = constraintSnapshotPath( constraintKey );
+    QString constraintErr, constraintPath; const bool frozen = !frozenPath.isEmpty();
+    const auto inserted = frozen
+        ? toLegacyBool(paleo::qgis::insertFrozenVectorLayerParam(frozenPath + QStringLiteral("|layername=features"),
+              QStringLiteral("constraints"), QStringLiteral("CONSTRAINTS"), &params, &frozenConstraintsOwner), &constraintErr)
+        : toLegacyBool(paleo::qgis::insertLayerParam(layers, constraintLayerId, QStringLiteral("CONSTRAINTS"), &params, &constraintPath), &constraintErr);
+    if ( !inserted )
     {
-      paleo::workflow_detail::setError( error, constraintErr.isEmpty()
-                           ? tr( "无法加载约束图层 %1" ).arg( constraintLayerId )
-                           : constraintErr );
+      paleo::workflow_detail::setError(error, constraintErr.isEmpty() ? (frozen ? tr("无法加载约束快照 %1").arg(frozenPath) : tr("无法加载约束图层 %1").arg(constraintLayerId)) : constraintErr);
       return false;
     }
-    parentPaths.append( constraintPath );
+    parentPaths.append(frozen ? frozenPath : constraintPath);
   }
 
   return runFactorAlgorithm(
@@ -1711,16 +1714,12 @@ bool ConstraintWorkflow::runConstraintIDW( const QString &horizon, const QString
         setProperty( "factorEvidenceBlocked", QString() );
         if ( !blocked.isEmpty() )
           return paleo::workflow_detail::setError( error, blocked ), false;
-        LayerDeclaration decl;
-        decl.layerId = QStringLiteral("factor.%1.idw").arg(analysisKey);
-        decl.horizon = analysisKey;
-        decl.type = QStringLiteral("raster");
-        decl.source = st.absolutePath;
-        decl.group = QStringLiteral("04_SingleFactor");
-        ++m_publishGeneration;
-        if (!layers->declare(decl, error))
-          return false;
-        paleo::workflow_detail::stampLayerAssetLink(layers, decl.layerId, st.assetId);
+        const auto pub=catalog()?catalog()->versionById(st.versionId):CatalogVersion{}; const auto pubPath=DataCatalog::resolvedVersionPath(projectDir(),pub); // 归并后实际落位（WF-06-F05）
+        LayerDeclaration decl; decl.layerId = QStringLiteral("factor.%1.idw").arg(analysisKey); decl.horizon = analysisKey;
+        decl.type = QStringLiteral("raster"); decl.source = pubPath.isEmpty()?st.absolutePath:pubPath;
+        decl.group = QStringLiteral("04_SingleFactor"); ++m_publishGeneration;
+        if (!layers->declare(decl, error)) return false;
+        paleo::workflow_detail::stampLayerAssetLink(layers, decl.layerId, pub.assetId.isEmpty()?st.assetId:pub.assetId);
         emit factorDone(analysisKey, decl.layerId);
         return true;
       },

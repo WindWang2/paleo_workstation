@@ -41,6 +41,9 @@ void TestDomainWellSitingPlan::scenarioRoundTripMap()
   QCOMPARE(parsed.params.value(QStringLiteral("radius")).toDouble(), 500.0);
   QCOMPARE(parsed.metricsBefore.value(QStringLiteral("hole_count")).toInt(), 3);
   QCOMPARE(parsed.metricsAfter.value(QStringLiteral("hole_count")).toInt(), 5);
+  QCOMPARE(parsed.contributions.value(QStringLiteral("w-1")).toDouble(), 1234.5);
+  QCOMPARE(parsed.contributions.size(), s.contributions.size());
+  QCOMPARE(parsed.contributions.keys(), s.contributions.keys());
   QCOMPARE(parsed.updatedMs, s.updatedMs);
 }
 

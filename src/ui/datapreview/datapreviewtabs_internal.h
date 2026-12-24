@@ -306,7 +306,7 @@ inline QLabel *stateLabel(const QString &text, QWidget *parent, bool error = fal
     return error ? QStringLiteral("color: %1;").arg(qssHex(PaleoTheme::tokens().errorText))
                  : PaleoTheme::mutedCaptionStyleSheet();
   });
-  l->setObjectName(QStringLiteral("stateText"));
+  l->setObjectName(objectName.isEmpty() ? QStringLiteral("stateText") : objectName);
   return l;
 }
 

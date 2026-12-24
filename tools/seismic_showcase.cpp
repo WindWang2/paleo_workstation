@@ -14,6 +14,7 @@
 #include <QVBoxLayout>
 #include <iostream>
 
+#include "domain/fspathutils.h"
 #include "domain/seismic/nicestep.h"
 #include "domain/seismic/sectionwellprojector.h"
 #include "domain/seismic/seismiccolormap.h"
@@ -169,7 +170,7 @@ private:
 
     m_volume = std::make_shared<SgyVolume>();
     std::string err;
-    if (!m_volume->Load(m_sgyPath.toStdString(), err))
+    if (!m_volume->Load(paleo::toFsPath(m_sgyPath), err))
     {
       std::cerr << "Failed to load SGY: " << err << std::endl;
       return;

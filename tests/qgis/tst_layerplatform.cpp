@@ -110,9 +110,34 @@ class ProfileFixture
       , model(QgsProject::instance()->layerTreeRoot())
       , profile(QgsProject::instance())
     {
-      QVERIFY(tmp.isValid());
+      m_ready = setUp();
+    }
+
+    // 构造函数内不能用 QVERIFY（失败只提前 return 构造），由测试槽显式 QVERIFY。
+    bool init() const
+    {
+      if (!m_ready)
+        qWarning().noquote() << "ProfileFixture setup failed:" << m_error;
+      return m_ready;
+    }
+
+  private:
+    bool m_ready = false;
+    QString m_error;
+
+    bool setUp()
+    {
+      if (!tmp.isValid())
+      {
+        m_error = QStringLiteral("temporary dir invalid");
+        return false;
+      }
       QString err;
-      QVERIFY2(manifest.open(&err), qPrintable(err));
+      if (!manifest.open(&err))
+      {
+        m_error = err;
+        return false;
+      }
       profile.setLayerTreeModel(&model);
       profile.setLayerService(&layerSvc);
 
@@ -128,13 +153,23 @@ class ProfileFixture
           decl(QStringLiteral("val.section"), QString(), QStringLiteral("07_Validation")),
       };
       for (const LayerDeclaration &d : decls)
-        QVERIFY2(layerSvc.declare(d, &err), qPrintable(err));
+      {
+        if (!layerSvc.declare(d, &err))
+        {
+          m_error = err;
+          return false;
+        }
+      }
 
       QgsLayerTree *root = QgsProject::instance()->layerTreeRoot();
       for (const LayerDeclaration &d : decls)
       {
         QgsMapLayer *l = layerSvc.instantiate(d.layerId, &err);
-        QVERIFY2(l != nullptr, qPrintable(err));
+        if (!l)
+        {
+          m_error = err;
+          return false;
+        }
         moveIntoGroup(root, d.group, l->id());
       }
 
@@ -142,12 +177,18 @@ class ProfileFixture
       const QString src = fixtureGpkg() + QStringLiteral("|layername=basin");
       tempAtRoot = new QgsVectorLayer(src, QStringLiteral("temp.atRoot"), QStringLiteral("ogr"));
       tempInPrediction = new QgsVectorLayer(src, QStringLiteral("temp.inPred"), QStringLiteral("ogr"));
-      QVERIFY(tempAtRoot->isValid());
-      QVERIFY(tempInPrediction->isValid());
+      if (!tempAtRoot->isValid() || !tempInPrediction->isValid())
+      {
+        m_error = QStringLiteral("temp layer invalid: %1").arg(src);
+        return false;
+      }
       QgsProject::instance()->addMapLayer(tempAtRoot);
       QgsProject::instance()->addMapLayer(tempInPrediction);
       moveIntoGroup(root, QStringLiteral("02_Prediction"), tempInPrediction->id());
+      return true;
     }
+
+  public:
 
     QgsLayerTreeLayer *nodeFor(const QString &paleoLayerId)
     {
@@ -233,7 +274,7 @@ class TestLayerPlatform : public QObject
     // ---- 主线7：档案应用/回滚——页面主题被删后 applyPageProfile 重建 ----
     void pageThemeRemovalAndRegeneration()
     {
-      ProfileFixture fx;
+      ProfileFixture fx; QVERIFY(fx.init());
       QVERIFY(fx.profile.applyPageProfile(QStringLiteral("compose")));
       QVERIFY(fx.profile.hasTheme(QStringLiteral("page:compose")));
       QVERIFY(fx.layerChecked(QStringLiteral("pm.facies")));
@@ -253,7 +294,7 @@ class TestLayerPlatform : public QObject
     // ---- 主线5：主题重命名（原生 renameMapTheme + page:* 服务层硬拒）----
     void renameThemeCopiesRecordAndRefuses()
     {
-      ProfileFixture fx;
+      ProfileFixture fx; QVERIFY(fx.init());
       QVERIFY(fx.profile.captureCurrentAsTheme(QStringLiteral("work")));
       QVERIFY(fx.profile.hasTheme(QStringLiteral("work")));
 
@@ -350,7 +391,7 @@ class TestLayerPlatform : public QObject
     // ---- 主线1现象级：档案应用不再隐藏旧组名产层（旧 .qgz 兼容）----
     void legacyGroupAliasKeepsOldPredictionVisible()
     {
-      ProfileFixture fx;
+      ProfileFixture fx; QVERIFY(fx.init());
       QString err;
       // 旧 .qgz 的声明组名是历史值（workflows.cpp 产点不改，消费面折算）
       QVERIFY(fx.layerSvc.declare(
@@ -415,7 +456,7 @@ class TestLayerPlatform : public QObject
     // ---- 无 layerService：无从回查声明 → 摆树不动任何可见性，档案仍可建立 ----
     void stagingWithoutLayerServiceLeavesLayersUntouched()
     {
-      ProfileFixture fx;
+      ProfileFixture fx; QVERIFY(fx.init());
       QgsLayerTree *root = QgsProject::instance()->layerTreeRoot();
       const QHash<QString, bool> before = visibilitySnapshot(root);
       QVERIFY(!before.isEmpty());
@@ -431,7 +472,7 @@ class TestLayerPlatform : public QObject
     // ---- 档案应用：摆树 + 建主题 + 信号参数 ----
     void applyPageProfileStagesTreeAndTheme()
     {
-      ProfileFixture fx;
+      ProfileFixture fx; QVERIFY(fx.init());
       QSignalSpy appliedSpy(&fx.profile, &QgisLayerProfileService::profileApplied);
 
       QVERIFY(fx.profile.applyPageProfile(QStringLiteral("compose")));
@@ -478,7 +519,7 @@ class TestLayerPlatform : public QObject
     // 记录内的层一律置隐藏（修复前本用例红）。
     void pageThemeReplayKeepsUndeclaredTempLayers()
     {
-      ProfileFixture fx;
+      ProfileFixture fx; QVERIFY(fx.init());
       QgsLayerTree *root = QgsProject::instance()->layerTreeRoot();
 
       // 建 page:predict（夹具两临时层此刻在场，勾选态入录）
@@ -541,7 +582,7 @@ class TestLayerPlatform : public QObject
     // 语义必须完好——串档的代价是 pm.facies 在 validate 页被错误点亮。
     void sharedDataHealWritesAppliedThemeRecord()
     {
-      ProfileFixture fx;
+      ProfileFixture fx; QVERIFY(fx.init());
       QgsLayerTree *root = QgsProject::instance()->layerTreeRoot();
       QString err;
 
@@ -573,7 +614,7 @@ class TestLayerPlatform : public QObject
     // ---- 换页翻转 + 手改后显式重放覆盖（头注释语义）----
     void pageSwitchFlipsAndExplicitReplayOverrides()
     {
-      ProfileFixture fx;
+      ProfileFixture fx; QVERIFY(fx.init());
       QVERIFY(fx.profile.applyPageProfile(QStringLiteral("compose")));
 
       QVERIFY(fx.profile.applyPageProfile(QStringLiteral("validate")));
@@ -600,7 +641,7 @@ class TestLayerPlatform : public QObject
     // ---- data 页：不操作画布、不发信号、重放自洽 ----
     void dataPageLeavesTreeAlone()
     {
-      ProfileFixture fx;
+      ProfileFixture fx; QVERIFY(fx.init());
       QgsLayerTree *root = QgsProject::instance()->layerTreeRoot();
       const QHash<QString, bool> before = visibilitySnapshot(root);
       QVERIFY(!before.isEmpty());
@@ -617,14 +658,14 @@ class TestLayerPlatform : public QObject
       QCOMPARE(visibilitySnapshot(root), before);
 
       // 尚未应用任何页时重放 → false
-      ProfileFixture fx2;
+      ProfileFixture fx2; QVERIFY(fx2.init());
       QVERIFY(!fx2.profile.applyCurrentPageProfile());
     }
 
     // ---- predict 档案并入当前层位约束图层 ----
     void predictMergesActiveHorizonConstraints()
     {
-      ProfileFixture fx;
+      ProfileFixture fx; QVERIFY(fx.init());
       QgsLayerTree *root = QgsProject::instance()->layerTreeRoot();
 
       fx.layerSvc.setActiveHorizon(QStringLiteral("T1")); // 释放 T2 实例
@@ -654,7 +695,7 @@ class TestLayerPlatform : public QObject
     // ---- 主题生命周期：capture/apply/remove + mapThemesChanged 转发 ----
     void themeLifecycle()
     {
-      ProfileFixture fx;
+      ProfileFixture fx; QVERIFY(fx.init());
       QVERIFY(fx.profile.applyPageProfile(QStringLiteral("compose")));
       QCOMPARE(fx.profile.themes(),
                QStringList({QStringLiteral("page:compose")}));
@@ -693,7 +734,7 @@ class TestLayerPlatform : public QObject
     // ---- 层位时序：先换层位再重放 —— 无崩溃、无悬空记录（修剪生效）----
     void horizonSwitchPrunesDanglingRecords()
     {
-      ProfileFixture fx;
+      ProfileFixture fx; QVERIFY(fx.init());
       QgsMapThemeCollection *collection = QgsProject::instance()->mapThemeCollection();
 
       fx.layerSvc.setActiveHorizon(QStringLiteral("T1")); // T2 约束层释放
@@ -809,7 +850,7 @@ class TestLayerPlatform : public QObject
     // ---- 基础共享数据层（00_Data）：wells 与 survey.area 必须在所有页面保持可见 ----
     void sharedDataAlwaysVisibleInPageProfiles()
     {
-      ProfileFixture fx;
+      ProfileFixture fx; QVERIFY(fx.init());
       QString err;
       const LayerDeclaration dSurvey = decl(QStringLiteral("survey.area"), QString(), QStringLiteral("00_Data"));
       const LayerDeclaration dWells = decl(QStringLiteral("wells"), QString(), QStringLiteral("00_Data"));

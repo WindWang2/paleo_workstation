@@ -25,6 +25,7 @@
 #include "../qgis/qgiseditingservice.h"
 #include "../qgis/qgislayoutservice.h"
 #include "../services/paleotaskservice.h"
+#include "../services/errorhub.h"
 #include "../metadata/paleoprojectstore.h"
 #include "../metadata/layermanifest.h"
 #include "locator/paleolocatorfilters.h"
@@ -110,7 +111,20 @@ bool settleActiveViewOnProjectSave(WorkspaceDockDocuments *docs, QStatusBar *bar
       hasAutoSavedObjectView =
           view->viewTypeId() == QLatin1String(paleo::workspace::ViewTypeIds::kSeismicSection);
       if (auto *session = view->editSession(); session && session->isDirty())
-        (void)session->save();
+      {
+        const paleo::VoidResult saved = session->save();
+        if (!saved.hasValue())
+        {
+          const QString msg =
+              PaleoMainWindow::tr("视图编辑保存失败：%1").arg(saved.message());
+          if (bar)
+            bar->showMessage(msg, 12000);
+          if (ErrorHub *hub = ErrorHub::global())
+            hub->raise(ErrorHub::Level::Warning, QStringLiteral("save"),
+                       PaleoMainWindow::tr("保存工程后结算视图编辑失败"), saved.message());
+          return hasAutoSavedObjectView;
+        }
+      }
     }
   }
   if (bar && hasAutoSavedObjectView)

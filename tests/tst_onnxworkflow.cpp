@@ -97,13 +97,13 @@ private:
     return modelDir;
   }
 
-  static const LayerDeclaration *findDecl( QgisLayerService &layers, const QString &layerId )
+  static bool hasDecl( QgisLayerService &layers, const QString &layerId )
   {
     const QVector<LayerDeclaration> decls = layers.declared();
     for ( const LayerDeclaration &d : decls )
       if ( d.layerId == layerId )
-        return new LayerDeclaration( d );
-    return nullptr;
+        return true;
+    return false;
   }
 
   // Write a w x h Float32 GTiff; returns "" on failure (tst_workflows pattern).
@@ -220,7 +220,7 @@ private slots:
     QVERIFY2( err.contains( QStringLiteral( "冻结分析单元" ) ), qPrintable( err ) );
     QCOMPARE( doneSpy.count(), 0 );
     QCOMPARE( failSpy.count(), 1 );
-    QVERIFY( findDecl( f.layers, QStringLiteral( "pred.D61.onnx.grid" ) ) == nullptr );
+    QVERIFY( !hasDecl( f.layers, QStringLiteral( "pred.D61.onnx.grid" ) ) );
 #else
     QSKIP( "[env] PROJECT_TESTDATA_DIR not defined" );
 #endif
@@ -272,8 +272,8 @@ private slots:
                                   QStringLiteral( "onnx:%1" ).arg( model ),
                                   params, &runErr ) );
       QVERIFY2( runErr.contains( QStringLiteral( "冻结分析单元" ) ), qPrintable( runErr ) );
-      QVERIFY( findDecl( f.layers,
-                         QStringLiteral( "pred.T1.onnx.%1" ).arg( model ) ) == nullptr );
+      QVERIFY( !hasDecl( f.layers,
+                         QStringLiteral( "pred.T1.onnx.%1" ).arg( model ) ) );
     }
     QCOMPARE( doneSpy.count(), 0 );
     QCOMPARE( failSpy.count(), 4 );

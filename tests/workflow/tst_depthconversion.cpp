@@ -529,12 +529,13 @@ void TestDepthConversion::backgroundConversionRunsInTaskCenter()
   tasks.setMaxWorkerThreads(1);
   for (const bool rebind : {false, true})
   {
-    std::atomic_bool release{false};
-    tasks.start(QStringLiteral("blocker"), [&release](PaleoTask *) {
-      while (!release.load())
+    auto release = std::make_shared<std::atomic_bool>(false);
+    PaleoTask *blocker = tasks.start(QStringLiteral("blocker"), [release](PaleoTask *) {
+      while (!release->load())
         QThread::msleep(5);
       return QString();
     });
+    QVERIFY(blocker);
     failed.clear();
     QVERIFY2(workflow.startConvertRasterToDepth(QStringLiteral("D61"), timeDecl.source, model, &err),
              qPrintable(err));
@@ -542,9 +543,10 @@ void TestDepthConversion::backgroundConversionRunsInTaskCenter()
       workflow.rebind(catalog, projectDir);
     else
       workflow.cancelDepth();
-    release.store(true);
+    release->store(true);
     QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 60000);
     QTRY_VERIFY(!workflow.depthBusy());
+    QTRY_VERIFY_WITH_TIMEOUT(blocker->isFinished(), 10000);
     QCOMPARE(depthVersions(), before);
   }
   QVERIFY(tasks.shutdown());

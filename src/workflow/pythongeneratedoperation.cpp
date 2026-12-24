@@ -88,8 +88,10 @@ QString checkPlan(const QJsonObject &plan,const std::shared_ptr<RuntimeProvider>
                   const std::shared_ptr<SandboxProvider> &sandbox,bool requireBackend) {
   QStringList fields{"backend","callerScope","capability","codeSha256","documentId","executionMode","inputMetadata","policy","runtimeManifestSha256","schema","storedInput"};fields.sort();
   const auto metadata=plan.value("inputMetadata").toObject();
+  const auto payload=metadata.value("payload").toObject();
   if(plan.keys()!=fields || plan.value("schema")!="paleo.python-generated-operation.v1" || plan.value("executionMode")!="generated" ||
       plan.value("capability")!=QLatin1String(GeneratedCapability) || !validateAnalysisInputMetadata(metadata,AnalysisKind::Generated) ||
+      payload.value("sha256").toString().size()!=64 || !payload.value("bytes").isDouble() || payload.value("bytes").toDouble()<0 ||
       metadata.value("provenance").toObject().value("documentId")!=plan.value("documentId") ||
       metadata.value("provenance").toObject().value("callerScope")!=plan.value("callerScope") ||
       plan.value("codeSha256").toString().size()!=64 || plan.value("backend").toString().isEmpty() ||
@@ -113,6 +115,9 @@ QString checkBundle(const InputBundle &bundle,const QJsonObject &plan) {
         file.value("size").toDouble()>GeneratedCodeBytes))return "python_code_changed";
     if(name=="request.json" && (file.value("sha256").toString()!=hash(control) || file.value("size").toDouble(-1)!=control.size()))
       return "python_analysis_input_metadata_changed";
+    if(name=="data.bin" && (file.value("sha256")!=metadata.value("payload").toObject().value("sha256") ||
+        file.value("size")!=metadata.value("payload").toObject().value("bytes")))
+      return "python_input_payload_changed";
   }
   return names==QSet<QString>{"code.py","request.json","data.bin"}?QString():QStringLiteral("python_input_manifest_invalid");
 }

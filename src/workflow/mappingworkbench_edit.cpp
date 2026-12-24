@@ -528,10 +528,12 @@ bool MappingWorkbench::syncSavedWellAttributes(const CatalogVersion &version, QS
     return false;
   }
   const auto schema = version.extra.value("facies").toList();
-  return WellAttributeStore::mergeIntervals(m_catalog, m_dir, m_layers,
-             paleo::workflow_detail::wellAttributeUpdates(points, schema, version.extra.value("horizon").toString(), false), error) &&
-         WellAttributeStore::mergeFormations(m_catalog, m_dir, m_layers,
-             wellFormationUpdates(points, schema, false), error);
+  const auto horizon = version.extra.value("horizon").toString();
+  // 两表事务包装：mergeFormations 失败时按批前快照恢复井段表，避免半更新落盘。
+  return WellAttributeStore::mergeIntervalsAndFormations(
+      m_catalog, m_dir, m_layers,
+      paleo::workflow_detail::wellAttributeUpdates(points, schema, horizon, false),
+      wellFormationUpdates(points, schema, false), error, /*onlyMissing=*/false);
 }
 QVariantList MappingWorkbench::removalProducts(const QString &layerId, QString *error) const {
   if (!layerId.startsWith("product.") && !layerId.startsWith("draft.")) {
@@ -846,12 +848,22 @@ bool MappingWorkbench::importBoundaryLayer(const QString &path,
     break;
   }
 
-  QString stem = QFileInfo(path).completeBaseName();
+  // layerId 稳定但不碰撞：可读 ASCII slug + 规范路径短哈希（同名同路径重导
+  // 仍原位更新；「北边界/南边界」等清洗后同形的名字由路径哈希区分）。
+  const QFileInfo sourceInfo(path);
+  const QString canonical = sourceInfo.canonicalFilePath();
+  const QString identity = canonical.isEmpty() ? sourceInfo.absoluteFilePath() : canonical;
+  const QString pathHash = QString::fromLatin1(
+      QCryptographicHash::hash(identity.toUtf8(), QCryptographicHash::Sha256).toHex().left(8));
+  QString stem = sourceInfo.completeBaseName();
   stem.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_-]")),
                QStringLiteral("_"));
+  if (stem.isEmpty())
+    stem = uid().left(8);
+  stem = stem.left(48);
   LayerDeclaration decl;
-  decl.layerId = QStringLiteral("boundary.%1").arg(
-      stem.isEmpty() ? uid().left(8) : stem);
+  decl.layerId = QStringLiteral("boundary.%1-%2").arg(stem, pathHash);
+  const QString previousSource = declaration(decl.layerId).source;
   decl.horizon.clear();          // 共享层——不随层位切换释放
   decl.type = QStringLiteral("vector");
   decl.source = copy;
@@ -859,12 +871,21 @@ bool MappingWorkbench::importBoundaryLayer(const QString &path,
   decl.title = QFileInfo(path).completeBaseName();
   if (decl.title.isEmpty())
     decl.title = tr("测区边界");
-  if (!m_layers->declare(decl, error))
+  if (!m_layers->declare(decl, error)) {
+    QFile::remove(copy); // 未接管的临时副本不残留
     return false;
+  }
   if (const auto r = paleo::qgis::styleAndRepaintBoundaryLayer(m_layers, decl.layerId); !r) {
+    m_layers->removeDeclaration(decl.layerId);
+    QFile::remove(copy);
     fail(error, r.message());
     return false;
   }
+  // 原位更新成功后回收旧受管副本（仅限 artifacts/layers 内、非本次新文件）。
+  if (!previousSource.isEmpty() && previousSource != copy &&
+      QDir::cleanPath(previousSource).startsWith(
+          QDir(m_dir).absoluteFilePath(QStringLiteral("artifacts/layers")) + QLatin1Char('/')))
+    QFile::remove(previousSource);
   emit changed();
   if (m_project && !m_project->projectPath().isEmpty() &&
       !m_project->writeProject())

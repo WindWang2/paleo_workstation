@@ -447,9 +447,11 @@ void PreviewMapCanvas::zoomToLayer( const QgsMapLayer *layer )
   else
     ext.scale( 1.08 );
   const QgsRectangle mapped = paleo::mapreference::mapExtent(m_canvas, ext, layer->crs());
-  // 无可用 CRS 转换（如未配准工程里的 WGS84 图层）：回退图层原始范围——
-  // 静默不缩放比缩到「坐标数字本身」更糟。
-  setExtentInternal( mapped.isEmpty() ? ext : mapped );
+  // 无可用 CRS 转换（如未配准工程里的 WGS84 图层）：不用图层原始数字冒充
+  // 画布坐标（与 QgisCanvasController::zoomToLayer 同口径，G-02/QG-05-F05）。
+  if ( mapped.isEmpty() )
+    return;
+  setExtentInternal( mapped );
 }
 
 void PreviewMapCanvas::zoomToRect( const QgsRectangle &rect )

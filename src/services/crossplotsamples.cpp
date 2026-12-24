@@ -161,7 +161,8 @@ SampleResult CrossplotSamples::planes(const QVector<Plane> &planes,
     const std::uint64_t held =
         std::uint64_t(size) * 8 * std::uint64_t(planes.size());
     const std::uint64_t bytes =
-        held + std::uint64_t(size) * (8 * std::uint64_t(planes.size()) + 16);
+        held + std::uint64_t(size) *
+                   (8 * std::uint64_t(planes.size()) + sizeof(Location));
     if (bytes > kMaxSamplingBytes)
       return fail(QStringLiteral("平面采样内存预算超限（%1×%2 像素 × %3 通道 ≈ %4 GB > %5 GB）——请先重采样或裁剪")
                       .arg(s.grid.cols)
@@ -404,6 +405,28 @@ CrossplotSamples::attributeHorizon(const QVector<AttributeSection> &sections,
                     {"geometryRmsResidual", a.geometryRmsResidual},
                     {"geometryMaxResidual", a.geometryMaxResidual}});
   s.samplingMetadata.insert("attributeAxes", attributeAxes);
+  // 预算闸：调用方仍持有 sections/horizons 本体，输出侧另有 pixelRows(int/px)、
+  // SampleSet.values(8B×通道/px) 与 locations(sizeof(Location)/px)，超限在分配前拒绝。
+  {
+    const std::uint64_t pixels =
+        std::uint64_t(std::size_t(grid.rows)) * std::uint64_t(std::size_t(grid.cols));
+    std::uint64_t held = 0;
+    for (const auto &a : sections)
+      held += std::uint64_t(a.plane.values.size()) * 8;
+    for (const auto &h : horizons)
+      held += std::uint64_t(h.values.size()) * 8;
+    const std::uint64_t channels =
+        std::uint64_t(sections.size() + horizons.size());
+    const std::uint64_t bytes =
+        held + pixels * (sizeof(int) + 8 * channels + sizeof(Location));
+    if (bytes > kMaxSamplingBytes)
+      return fail(QStringLiteral("属性层位采样内存预算超限（%1×%2 像素 × %3 通道 ≈ %4 GB > %5 GB）——请先重采样或裁剪")
+                      .arg(grid.cols)
+                      .arg(grid.rows)
+                      .arg(channels)
+                      .arg(double(bytes) / (1ull << 30), 0, 'f', 1)
+                      .arg(double(kMaxSamplingBytes) / (1ull << 30), 0, 'f', 0));
+  }
   QVector<int> pixelRows(grid.rows * grid.cols, -1), counts;
   qint64 validTraces = 0;
   double inv[6];

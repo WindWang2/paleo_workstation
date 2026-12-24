@@ -187,6 +187,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoVertexTool : public QgsMapToolEdit
                                                QgsVectorLayer *hitLayer, qint64 hitFid, int beforeVertex );
 
     QPointer<QgsVectorLayer> mLayer;      // not owned
+    bool mBoundToLayer = false;           // 构造时绑定：层销毁后不回退画布当前层
     DragState *mDraggingVertex = nullptr; // owned, null when idle
     int mEditedCount = 0;
     bool mTopoEditing = false;

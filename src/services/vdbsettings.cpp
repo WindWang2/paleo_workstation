@@ -24,6 +24,8 @@ constexpr auto kLastSource = "lastSource";
 constexpr auto kLastPackage = "lastPackage";
 constexpr auto kLastWorkArea = "lastWorkArea";
 constexpr auto kLastObject = "lastObject";
+constexpr auto kLastTargetCrs = "lastTargetCrs";
+constexpr auto kLastDatasetIds = "lastDatasetIds";
 
 paleo::VoidResult invalidConfiguration(const QString &message, const QString &field = QString()) {
   QVariantMap context{{QStringLiteral("operation"), QStringLiteral("validateVdbConnectionSettings")}};
@@ -94,6 +96,8 @@ VdbLastSelection loadVdbLastSelection(QSettings *store) {
   result.package = settings.value(kLastPackage).toString();
   result.workArea = settings.value(kLastWorkArea).toString();
   result.object = settings.value(kLastObject).toString();
+  result.targetCrs = settings.value(kLastTargetCrs).toString();
+  result.datasetIds = settings.value(kLastDatasetIds).toStringList();
   settings.endGroup();
   return result;
 }
@@ -107,6 +111,8 @@ void saveVdbLastSelection(const VdbLastSelection &selection, QSettings *store) {
   target.setValue(kLastPackage, selection.package);
   target.setValue(kLastWorkArea, selection.workArea);
   target.setValue(kLastObject, selection.object);
+  target.setValue(kLastTargetCrs, selection.targetCrs);
+  target.setValue(kLastDatasetIds, selection.datasetIds);
   target.endGroup();
 }
 

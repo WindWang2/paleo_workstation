@@ -30,6 +30,7 @@
 #include <QThreadPool>
 #include <QtConcurrent>
 #include "../services/futuretask.h"
+#include "../services/jobrunner_types.h"
 
 #include <algorithm>
 #include <cmath>
@@ -180,6 +181,7 @@ struct WellSitingWorkflow::Impl
 
   paleo::siting::ScenarioSet scenarios;
   bool scenariosLoaded = false;
+  QString scenariosLoadError;
 };
 
 WellSitingParams WellSitingParams::fromMap( const QVariantMap &map )
@@ -198,12 +200,9 @@ WellSitingParams WellSitingParams::fromMap( const QVariantMap &map )
 QVariantMap WellSitingParams::toMap() const
 {
   QVariantMap map;
-  map.insert( QStringLiteral( "control_radius" ), controlRadius );
-  map.insert( QStringLiteral( "cell_size" ), cellSize );
-  map.insert( QStringLiteral( "grid_spacing" ), gridSpacing );
-  map.insert( QStringLiteral( "line_buffer" ), lineBuffer );
-  map.insert( QStringLiteral( "boundary_margin" ), boundaryMargin );
-  map.insert( QStringLiteral( "min_well_distance" ), minWellDistance );
+  map.insert( QStringLiteral( "control_radius" ), controlRadius ); map.insert( QStringLiteral( "cell_size" ), cellSize );
+  map.insert( QStringLiteral( "grid_spacing" ), gridSpacing ); map.insert( QStringLiteral( "line_buffer" ), lineBuffer );
+  map.insert( QStringLiteral( "boundary_margin" ), boundaryMargin ); map.insert( QStringLiteral( "min_well_distance" ), minWellDistance );
   map.insert( QStringLiteral( "per_hole_limit" ), perHoleLimit );
   return map;
 }
@@ -224,52 +223,32 @@ WellSitingWorkflow::~WellSitingWorkflow()
   delete d;
 }
 
-void WellSitingWorkflow::setProjectData( ProjectDataFacade *projectData )
-{
-  d->projectData = projectData;
-}
+void WellSitingWorkflow::setProjectData( ProjectDataFacade *projectData ) { d->projectData = projectData; }
 
 void WellSitingWorkflow::setCatalog( DataCatalog *catalog, const QString &projectDir )
 {
   // WF-11：换工程/关工程必须作废在飞诊断、候选与评估，禁止把工程 A 的
   // 覆盖空洞写入工程 B。先升世代再改目录，回调按世代丢弃陈旧结果。
-  cancelSitingCompute();
-  cancelScenarioEvaluation();
+  cancelSitingCompute(); cancelScenarioEvaluation();
   d->catalog = catalog;
-  if ( !projectDir.isEmpty() )
-    d->projectDir = projectDir;
-  else if ( !catalog )
-    d->projectDir.clear();
+  if ( !projectDir.isEmpty() ) d->projectDir = projectDir;
+  else if ( !catalog ) d->projectDir.clear();
   d->scenariosLoaded = false; // 换工程重载
-  if ( !catalog )
-  {
-    d->sitingStore = nullptr;
-    d->scenarios = {};
-  }
-  m_lastDiagnosis.clear();
-  m_lastHoles.clear();
-  m_lastCandidates.clear();
-  m_lastEvaluation.clear();
+  if ( !catalog ) { d->sitingStore = nullptr; d->scenarios = {}; }
+  m_lastDiagnosis.clear(); m_lastHoles.clear(); m_lastCandidates.clear(); m_lastEvaluation.clear();
 }
 
 void WellSitingWorkflow::setSitingStore( WellSitingStore *store )
 {
-  d->sitingStore = store;
-  d->scenariosLoaded = false;
-  if ( !store )
-    d->scenarios = {};
+  d->sitingStore = store; d->scenariosLoaded = false; d->scenarios = {}; d->scenariosLoadError.clear();
 }
 
-void WellSitingWorkflow::setConstraintProvider(
-    std::function<QList<SitingConstraintGeometry>()> provider )
+void WellSitingWorkflow::setConstraintProvider( std::function<QList<SitingConstraintGeometry>()> provider )
 {
   d->constraintProvider = std::move( provider );
 }
 
-void WellSitingWorkflow::setFaultCutsProvider( std::function<QStringList()> wktProvider )
-{
-  d->faultCutsProvider = std::move( wktProvider );
-}
+void WellSitingWorkflow::setFaultCutsProvider( std::function<QStringList()> wktProvider ) { d->faultCutsProvider = std::move( wktProvider ); }
 
 // ---------------------------------------------------------------------------
 // 输入归集与域解析
@@ -678,12 +657,15 @@ void WellSitingWorkflow::runDiagnosisAsync( const WellSitingParams &params )
            } );
   const QFuture<void> future = QtConcurrent::run(
       paleo::tasks::pool( m_taskSvc ), [job, stop]() {
-        if ( !stop->load() )
-          computeDiagnosis( *job );
+        if ( stop->load() ) return;
+        try { computeDiagnosis( *job ); }
+        catch ( const std::exception &e ) { job->error = QString::fromUtf8( e.what() ); }
+        catch ( ... ) { job->error = WellSitingWorkflow::tr( "布井覆盖诊断后台计算异常" ); }
       } );
   watcher->setFuture( future );
-  if ( PaleoTask *task = paleo::tasks::track( m_taskSvc.data(), watcher, future,
-                                               tr( "布井覆盖诊断" ) ) )
+  if ( PaleoTask *task = paleo::tasks::track(
+           m_taskSvc.data(), watcher, future, tr( "布井覆盖诊断" ), false,
+           [job, stop]() { return stop->load() ? QStringLiteral( "已取消" ) : ( job->ok ? QString() : job->error ); } ) )
     connect( task, &PaleoTask::cancelAsked, watcher, [stop] { stop->store( true ); } );
 }
 
@@ -712,12 +694,15 @@ void WellSitingWorkflow::generateCandidatesAsync( const WellSitingParams &params
            } );
   const QFuture<void> future = QtConcurrent::run(
       paleo::tasks::pool( m_taskSvc ), [job, stop]() {
-        if ( !stop->load() )
-          computeCandidates( *job, stop.get() );
+        if ( stop->load() ) return;
+        try { computeCandidates( *job, stop.get() ); }
+        catch ( const std::exception &e ) { job->error = QString::fromUtf8( e.what() ); }
+        catch ( ... ) { job->error = WellSitingWorkflow::tr( "布井候选生成后台计算异常" ); }
       } );
   watcher->setFuture( future );
-  if ( PaleoTask *task = paleo::tasks::track( m_taskSvc.data(), watcher, future,
-                                               tr( "布井候选生成" ) ) )
+  if ( PaleoTask *task = paleo::tasks::track(
+           m_taskSvc.data(), watcher, future, tr( "布井候选生成" ), false,
+           [job, stop]() { return stop->load() ? QStringLiteral( "已取消" ) : ( job->ok ? QString() : job->error ); } ) )
     connect( task, &PaleoTask::cancelAsked, watcher, [stop] { stop->store( true ); } );
 }
 
@@ -820,15 +805,20 @@ bool WellSitingWorkflow::movePlannedWell( const QString &entityId, double x, dou
       *error = tr( "坐标必须有限" );
     return false;
   }
-  ensureScenariosLoaded();
+  if ( !ensureScenariosForWrite() ) { if ( error ) *error = scenariosWriteError(); return false; }
   const QString newName = d->scenarios.displayName( entityId, old.name );
   const QString newId = addPlannedWell( newName, x, y, error );
   if ( newId.isEmpty() )
     return false;
-  d->scenarios.wellRenames.remove( entityId );
-  retirePlannedWell( entityId );
-  if ( !saveScenarioSet( error ) )
+  paleo::siting::ScenarioSet next = d->scenarios;
+  next.wellRenames.remove( entityId );
+  if ( !next.retiredWellIds.contains( entityId ) ) next.retiredWellIds.append( entityId );
+  if ( !saveScenarioSet( next, error ) ) {
+    // catalog 无删除面：至少把新建实体在内存中标记弃用，避免新旧实体同时可见。
+    if ( !d->scenarios.retiredWellIds.contains( newId ) ) d->scenarios.retiredWellIds.append( newId );
+    refreshPlannedLayer(); emit plannedWellsChanged();
     return false;
+  }
   refreshPlannedLayer();
   emit plannedWellsChanged();
   return true;
@@ -843,7 +833,7 @@ bool WellSitingWorkflow::renamePlannedWell( const QString &entityId, const QStri
       *error = tr( "名称不能为空" );
     return false;
   }
-  ensureScenariosLoaded();
+  if ( !ensureScenariosForWrite() ) { if ( error ) *error = scenariosWriteError(); return false; }
   if ( !d->catalog || d->catalog->entityById( entityId ).id.isEmpty() )
   {
     if ( error )
@@ -851,8 +841,9 @@ bool WellSitingWorkflow::renamePlannedWell( const QString &entityId, const QStri
     return false;
   }
   // 实体名不可变——显示名覆盖落在 siting 文档（catalog 保持审计痕迹）。
-  d->scenarios.wellRenames.insert( entityId, name.trimmed() );
-  if ( !saveScenarioSet( error ) )
+  paleo::siting::ScenarioSet next = d->scenarios;
+  next.wellRenames.insert( entityId, name.trimmed() );
+  if ( !saveScenarioSet( next, error ) )
     return false;
   refreshPlannedLayer(); // 图层 name 属性随显示名走
   emit plannedWellsChanged();
@@ -869,9 +860,10 @@ bool WellSitingWorkflow::removePlannedWell( const QString &entityId, QString *er
       *error = tr( "计划井 %1 不存在" ).arg( entityId );
     return false;
   }
-  ensureScenariosLoaded();
-  retirePlannedWell( entityId );
-  if ( !saveScenarioSet( error ) )
+  if ( !ensureScenariosForWrite() ) { if ( error ) *error = scenariosWriteError(); return false; }
+  paleo::siting::ScenarioSet next = d->scenarios;
+  if ( !next.retiredWellIds.contains( entityId ) ) next.retiredWellIds.append( entityId );
+  if ( !saveScenarioSet( next, error ) )
     return false;
   refreshPlannedLayer();
   emit plannedWellsChanged();
@@ -884,36 +876,32 @@ bool WellSitingWorkflow::isPlannedRetired( const QString &entityId ) const
   return d->scenarios.isRetired( entityId );
 }
 
-void WellSitingWorkflow::retirePlannedWell( const QString &entityId )
+bool WellSitingWorkflow::ensureScenariosLoaded() const
 {
-  if ( !d->scenarios.retiredWellIds.contains( entityId ) )
-    d->scenarios.retiredWellIds.append( entityId );
-}
-
-void WellSitingWorkflow::ensureScenariosLoaded() const
-{
-  if ( d->scenariosLoaded || !d->sitingStore )
-    return;
-  paleo::siting::ScenarioSet set;
-  QString loadError;
-  if ( d->sitingStore->load( set, &loadError ) )
-  {
-    d->scenarios = set;
-    d->scenariosLoaded = true;
-  }
-}
-
-bool WellSitingWorkflow::saveScenarioSet( QString *error ) const
-{
-  if ( !d->sitingStore )
-  {
-    if ( error )
-      *error = tr( "方案存储未绑定（工程未打开？）" );
+  if ( d->scenariosLoaded ) return true;
+  if ( !d->sitingStore ) return false;
+  paleo::siting::ScenarioSet set; QString loadError;
+  if ( !d->sitingStore->load( set, &loadError ) ) {
+    d->scenarios = {};
+    d->scenariosLoadError = loadError.trimmed().isEmpty() ? tr( "方案集读取失败" ) : loadError;
     return false;
   }
-  if ( !d->sitingStore->save( d->scenarios, error ) )
+  d->scenarios = set; d->scenariosLoaded = true; d->scenariosLoadError.clear();
+  return true;
+}
+
+bool WellSitingWorkflow::ensureScenariosForWrite() const { return ensureScenariosLoaded(); }
+QString WellSitingWorkflow::scenariosWriteError() const
+{ return d->scenariosLoadError.isEmpty() ? tr( "方案集读取失败，拒绝覆盖原文档" ) : d->scenariosLoadError; }
+
+bool WellSitingWorkflow::saveScenarioSet( const paleo::siting::ScenarioSet &set, QString *error ) const
+{
+  if ( !d->sitingStore ) {
+    if ( error ) *error = tr( "方案存储未绑定（工程未打开？）" );
     return false;
-  d->scenariosLoaded = true;
+  }
+  if ( !d->sitingStore->save( set, error ) ) return false;
+  d->scenarios = set; d->scenariosLoaded = true; d->scenariosLoadError.clear();
   return true;
 }
 
@@ -981,6 +969,11 @@ QVariantMap WellSitingWorkflow::evaluateScenario( const WellSitingParams &params
   const std::vector<paleo::wellsiting::Polygon> domain = resolveDomain( params, wells );
   const paleo::wellsiting::SitingOptions options = kernelOptions( params );
   const std::vector<Point2> wellPts = wellPoints( wells );
+  const auto baseField = paleo::wellsiting::sampleField( domain, wellPts, options );
+  if ( baseField.status != paleo::wellsiting::Status::Ok ) {
+    if ( error ) *error = QString::fromStdString( baseField.message );
+    return QVariantMap();
+  }
 
   // 层位井控密度：tops 有分层的层才算被该井控制（无 facade/无 tops → 空）。
   std::vector<paleo::wellsiting::LayerWells> layers;
@@ -1047,8 +1040,6 @@ QVariantMap WellSitingWorkflow::evaluateScenario( const WellSitingParams &params
     evaluation.insert( QStringLiteral( "missing_planned_ids" ), missing );
 
   // 逐井贡献分（基线场上单候选边际，栅格口径）。
-  const paleo::wellsiting::SitingField baseField =
-      paleo::wellsiting::sampleField( domain, wellPts, options );
   QVariantMap contributions;
   for ( std::size_t i = 0; i < candidates.size(); ++i )
   {
@@ -1159,9 +1150,11 @@ void WellSitingWorkflow::evaluateScenarioAsync( const WellSitingParams &params,
   connect( watcher, &QFutureWatcherBase::finished, this,
            [this, watcher, generation]() {
              // 取消/置停的 worker 不产出结果（resultCount 为 0）→ 空 outcome。
-             const Outcome outcome = watcher->future().resultCount() > 0
-                                         ? watcher->result()
-                                         : Outcome{};
+             Outcome outcome;
+             if ( watcher->future().resultCount() > 0 ) {
+               const auto taken = paleo::jobs::takeFutureResult( watcher->future() );
+               if ( taken ) outcome = taken.value(); else outcome.second = taken.message();
+             }
              watcher->deleteLater();
              applyEvaluationOutcome( generation, outcome.first, outcome.second );
            } );
@@ -1171,66 +1164,72 @@ void WellSitingWorkflow::evaluateScenarioAsync( const WellSitingParams &params,
         // 纯核：与 evaluateScenario 同口径同次序（before → after → 贡献分），
         // 只读快照；阶段边界自查停止标志（新请求/取消置位）。
         Outcome outcome;
-        if ( stop->load() )
-          return outcome;
-        const paleo::wellsiting::ScenarioMetrics before = paleo::wellsiting::scenarioMetrics(
-            snap.domain, snap.wells, {}, snap.layers, snap.options );
-        if ( stop->load() )
-          return outcome;
-        const paleo::wellsiting::ScenarioMetrics after = paleo::wellsiting::scenarioMetrics(
-            snap.domain, snap.wells, snap.candidates, snap.layers, snap.options );
-        if ( stop->load() )
-          return outcome;
-
-        QVariantMap evaluation;
-        evaluation.insert( QStringLiteral( "before" ), metricsToMap( before ) );
-        evaluation.insert( QStringLiteral( "after" ), metricsToMap( after ) );
-        evaluation.insert( QStringLiteral( "well_count" ), snap.wellCount );
-        evaluation.insert( QStringLiteral( "candidate_count" ), int( snap.candidates.size() ) );
-        if ( !snap.missing.isEmpty() )
-          evaluation.insert( QStringLiteral( "missing_planned_ids" ), snap.missing );
-
-        // 逐井贡献分（基线场上单候选边际，栅格口径）。
-        const paleo::wellsiting::SitingField baseField =
-            paleo::wellsiting::sampleField( snap.domain, snap.wells, snap.options );
-        QVariantMap contributions;
-        for ( std::size_t i = 0; i < snap.candidates.size(); ++i )
-        {
-          if ( stop->load() )
+        try {
+          if ( stop->load() ) return outcome;
+          const auto baseField = paleo::wellsiting::sampleField( snap.domain, snap.wells, snap.options );
+          if ( baseField.status != paleo::wellsiting::Status::Ok ) {
+            outcome.second = QString::fromStdString( baseField.message );
             return outcome;
-          const paleo::wellsiting::CandidateContribution contribution =
-              paleo::wellsiting::contributionOf( baseField, snap.candidates[i], snap.options );
-          QVariantMap c;
-          c.insert( QStringLiteral( "hole_area_m2" ), contribution.holeAreaReduction );
-          c.insert( QStringLiteral( "mean_distance_m" ),
-                    std::isfinite( contribution.meanDistanceReduction )
-                        ? QVariant( contribution.meanDistanceReduction )
-                        : QVariant() );
-          contributions.insert( snap.resolved.at( int( i ) ), c );
+          }
+          const auto before = paleo::wellsiting::scenarioMetrics(
+              snap.domain, snap.wells, {}, snap.layers, snap.options );
+          if ( stop->load() ) return outcome;
+          const auto after = paleo::wellsiting::scenarioMetrics(
+              snap.domain, snap.wells, snap.candidates, snap.layers, snap.options );
+          if ( stop->load() ) return outcome;
+          QVariantMap evaluation;
+          evaluation.insert( QStringLiteral( "before" ), metricsToMap( before ) );
+          evaluation.insert( QStringLiteral( "after" ), metricsToMap( after ) );
+          evaluation.insert( QStringLiteral( "well_count" ), snap.wellCount );
+          evaluation.insert( QStringLiteral( "candidate_count" ), int( snap.candidates.size() ) );
+          if ( !snap.missing.isEmpty() )
+            evaluation.insert( QStringLiteral( "missing_planned_ids" ), snap.missing );
+          QVariantMap contributions;
+          for ( std::size_t i = 0; i < snap.candidates.size(); ++i ) {
+            if ( stop->load() ) return outcome;
+            const auto contribution =
+                paleo::wellsiting::contributionOf( baseField, snap.candidates[i], snap.options );
+            QVariantMap c;
+            c.insert( QStringLiteral( "hole_area_m2" ), contribution.holeAreaReduction );
+            c.insert( QStringLiteral( "mean_distance_m" ),
+                      std::isfinite( contribution.meanDistanceReduction )
+                          ? QVariant( contribution.meanDistanceReduction ) : QVariant() );
+            contributions.insert( snap.resolved.at( int( i ) ), c );
+          }
+          evaluation.insert( QStringLiteral( "contributions" ), contributions );
+          evaluation.insert( QStringLiteral( "params" ), params.toMap() );
+          evaluation.insert( QStringLiteral( "planned_ids" ), plannedIds );
+          outcome.first = evaluation;
+          return outcome;
+        } catch ( const std::exception &e ) {
+          outcome.first = QVariantMap();
+          outcome.second = QString::fromUtf8( e.what() );
+          return outcome;
+        } catch ( ... ) {
+          outcome.first = QVariantMap();
+          outcome.second = WellSitingWorkflow::tr( "布井方案评估后台计算异常" );
+          return outcome;
         }
-        evaluation.insert( QStringLiteral( "contributions" ), contributions );
-        evaluation.insert( QStringLiteral( "params" ), params.toMap() );
-        evaluation.insert( QStringLiteral( "planned_ids" ), plannedIds );
-        outcome.first = evaluation;
-        return outcome;
       } );
   watcher->setFuture( future );
-  if ( PaleoTask *task = paleo::tasks::track( m_taskSvc.data(), watcher, future,
-                                               tr( "布井方案评估" ) ) )
+  if ( PaleoTask *task = paleo::tasks::track(
+           m_taskSvc.data(), watcher, future, tr( "布井方案评估" ), false,
+           [future, stop]() {
+             if ( stop->load() ) return QStringLiteral( "已取消" );
+             if ( future.resultCount() <= 0 ) return QString();
+             const auto taken = paleo::jobs::takeFutureResult( future );
+             return taken ? taken.value().second : taken.message();
+           } ) )
     connect( task, &PaleoTask::cancelAsked, watcher, [stop] { stop->store( true ); } );
 }
 
-void WellSitingWorkflow::setTaskService( PaleoTaskService *tasks )
-{
-  m_taskSvc = tasks;
-}
+void WellSitingWorkflow::setTaskService( PaleoTaskService *tasks ) { m_taskSvc = tasks; }
 
 void WellSitingWorkflow::cancelScenarioEvaluation()
 {
   // 世代号自增：在飞/后续结果全部丢弃；worker 下一阶段边界退出。
   ++m_evalGeneration;
-  if ( m_evalStop )
-    m_evalStop->store( true );
+  if ( m_evalStop ) m_evalStop->store( true );
   m_evalStop.reset();
 }
 
@@ -1238,25 +1237,19 @@ void WellSitingWorkflow::applyEvaluationOutcome( quint64 generation,
                                                  const QVariantMap &evaluation,
                                                  const QString &error )
 {
-  if ( generation != m_evalGeneration )
-    return; // 陈旧结果（更新的请求/取消已接管）——丢弃
+  if ( generation != m_evalGeneration ) return; // 陈旧结果（更新的请求/取消已接管）——丢弃
   m_lastEvaluation = evaluation;
-  if ( !evaluation.isEmpty() )
-    emit evaluationDone( evaluation );
+  if ( !evaluation.isEmpty() ) emit evaluationDone( evaluation );
   emit evaluationAsyncDone( evaluation, error );
 }
 
-bool WellSitingWorkflow::hasEvaluationFor( const WellSitingParams &params,
-                                           const QStringList &plannedIds ) const
+bool WellSitingWorkflow::hasEvaluationFor( const WellSitingParams &params, const QStringList &plannedIds ) const
 {
-  if ( m_lastEvaluation.isEmpty() )
-    return false;
-  // 实井集变化（导入/删井）也使缓存失效：用评估时的实井数做廉价校验，
-  // 计划井集按序比对（贡献分按 id 落盘）。
+  if ( m_lastEvaluation.isEmpty() ) return false;
+  // 实井集变化（导入/删井）也使缓存失效：用评估时的实井数做廉价校验，计划井集按序比对（贡献分按 id 落盘）。
   return m_lastEvaluation.value( QStringLiteral( "params" ) ).toMap() == params.toMap() &&
          m_lastEvaluation.value( QStringLiteral( "planned_ids" ) ).toStringList() == plannedIds &&
-         m_lastEvaluation.value( QStringLiteral( "well_count" ) ).toInt() ==
-             realWellsForSiting().size();
+         m_lastEvaluation.value( QStringLiteral( "well_count" ) ).toInt() == realWellsForSiting().size();
 }
 
 bool WellSitingWorkflow::saveScenario( const QString &name, const QStringList &plannedIds,
@@ -1268,7 +1261,7 @@ bool WellSitingWorkflow::saveScenario( const QString &name, const QStringList &p
       *error = tr( "方案存储未绑定（工程未打开？）" );
     return false;
   }
-  ensureScenariosLoaded();
+  if ( !ensureScenariosForWrite() ) { if ( error ) *error = scenariosWriteError(); return false; }
 
   // #820：异步评估刚算过同一（参数, 计划井集）→ 直接复用，不在 GUI 线程
   // 重复全场采样；不匹配才回退同步评估（面板侧会先发起异步评估再保存）。
@@ -1297,8 +1290,9 @@ bool WellSitingWorkflow::saveScenario( const QString &name, const QStringList &p
   scenario.contributions = evaluation.value( QStringLiteral( "contributions" ) ).toMap();
   scenario.updatedMs = QDateTime::currentMSecsSinceEpoch();
 
-  d->scenarios.upsert( scenario );
-  if ( !saveScenarioSet( error ) )
+  paleo::siting::ScenarioSet next = d->scenarios;
+  next.upsert( scenario );
+  if ( !saveScenarioSet( next, error ) )
     return false;
   emit scenariosChanged();
   return true;
@@ -1327,15 +1321,13 @@ QList<QVariantMap> WellSitingWorkflow::scenarios() const
 
 bool WellSitingWorkflow::deleteScenario( const QString &scenarioId, QString *error )
 {
-  ensureScenariosLoaded();
-  if ( !d->scenarios.remove( scenarioId ) )
-  {
-    if ( error )
-      *error = tr( "方案 %1 不存在" ).arg( scenarioId );
+  if ( !ensureScenariosForWrite() ) { if ( error ) *error = scenariosWriteError(); return false; }
+  paleo::siting::ScenarioSet next = d->scenarios;
+  if ( !next.remove( scenarioId ) ) {
+    if ( error ) *error = tr( "方案 %1 不存在" ).arg( scenarioId );
     return false;
   }
-  if ( !saveScenarioSet( error ) )
-    return false;
+  if ( !saveScenarioSet( next, error ) ) return false;
   emit scenariosChanged();
   return true;
 }
@@ -1347,7 +1339,9 @@ bool WellSitingWorkflow::deleteScenario( const QString &scenarioId, QString *err
 bool WellSitingWorkflow::exportScenarioCsv( const QString &scenarioId, const QString &path,
                                             QString *error )
 {
-  ensureScenariosLoaded();
+  if ( !ensureScenariosLoaded() ) {
+    if ( error ) *error = d->scenariosLoadError.isEmpty() ? tr( "方案集读取失败" ) : d->scenariosLoadError; return false;
+  }
   const int at = d->scenarios.indexOf( scenarioId );
   if ( at < 0 )
   {
@@ -1403,7 +1397,9 @@ bool WellSitingWorkflow::exportScenarioCsv( const QString &scenarioId, const QSt
 
 bool WellSitingWorkflow::exportComparisonChart( const QString &path, QString *error )
 {
-  ensureScenariosLoaded();
+  if ( !ensureScenariosLoaded() ) {
+    if ( error ) *error = d->scenariosLoadError.isEmpty() ? tr( "方案集读取失败" ) : d->scenariosLoadError; return false;
+  }
   if ( d->scenarios.scenarios.isEmpty() )
   {
     if ( error )

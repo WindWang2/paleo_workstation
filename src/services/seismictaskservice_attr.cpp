@@ -133,7 +133,7 @@ bool writeProvSidecar(const QString &provPath, const QString &paramHash,
 QString readProvSidecarHash(const QString &provPath)
 {
   QFile f(provPath);
-  if (!f.open(QIODevice::ReadOnly))
+  if (!f.open(QIODevice::ReadOnly) || f.size() > 16LL * 1024 * 1024)
     return QString();
   const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
   return o.value(QStringLiteral("paramHash")).toString();
@@ -236,7 +236,7 @@ QString SeismicTaskService::attrScanParamHash(const QString &scope,
   h.addData(fi.absoluteFilePath().toUtf8());
   h.addData("\n");
   h.addData(QByteArray::number(fi.size()) + "," +
-            QByteArray::number(fi.lastModified().toSecsSinceEpoch()) + "\n");
+            QByteArray::number(fi.lastModified().toMSecsSinceEpoch()) + "\n");
   return QString::fromLatin1(h.result().toHex());
 }
 

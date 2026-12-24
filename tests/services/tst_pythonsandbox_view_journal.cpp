@@ -6,9 +6,11 @@
 
 using namespace paleo::python::windows_view_logic;
 
-// #959：Windows 受控 Python 私有视图与 journal 恢复逻辑的跨平台单元测试。
-// 覆盖 moniker/摘要校验、相对路径越界防护、profile/lease/staging/input/ready
-// 记录 fail-closed 契约、owner 态机恢复决策与 LRU 视图逐出策略。
+// #959：Windows 受控 Python 私有视图与 journal 恢复逻辑的跨平台 helper 单测。
+// 注意：生产侧（pythonsandbox_windows_journal.cpp / pythonsandbox_windows_view.cpp，
+// 均包在 Q_OS_WIN 下）目前只调用 isValidSandboxMoniker/hexDigest64OrEmpty/
+// relativePathUnderRoot/validateReadyViewRecord/selectViewsToEvict；其余 helper
+// 尚未接线，本文件只验证 helper 自身 fail-closed 契约，不代表生产恢复路径已覆盖。
 class TestPythonSandboxViewJournal : public QObject
 {
   Q_OBJECT
@@ -99,6 +101,15 @@ void TestPythonSandboxViewJournal::profileJournalRecordStrictValidation()
   QJsonObject badPid = valid;
   badPid.insert(QStringLiteral("hostPid"), 0);
   QVERIFY(!validateProfileJournalRecord(badPid, moniker + QStringLiteral(".json")));
+  QJsonObject badSchema = valid;
+  badSchema.insert(QStringLiteral("schema"), QStringLiteral("paleo.python-sandbox-profile.v2"));
+  QVERIFY(!validateProfileJournalRecord(badSchema, moniker + QStringLiteral(".json")));
+  QJsonObject badCreated = valid;
+  badCreated.insert(QStringLiteral("hostCreated100ns"), QStringLiteral("0"));
+  QVERIFY(!validateProfileJournalRecord(badCreated, moniker + QStringLiteral(".json")));
+  QJsonObject missingKey = valid;
+  missingKey.remove(QStringLiteral("moniker"));
+  QVERIFY(!validateProfileJournalRecord(missingKey, moniker + QStringLiteral(".json")));
 }
 
 void TestPythonSandboxViewJournal::viewLeaseAndMarkerRecordsStrictValidation()
@@ -130,6 +141,15 @@ void TestPythonSandboxViewJournal::viewLeaseAndMarkerRecordsStrictValidation()
       {QStringLiteral("hostCreated100ns"), QStringLiteral("987654321")},
   };
   QVERIFY(validateStagingMarkerRecord(staging));
+  QJsonObject badStagingState = staging;
+  badStagingState.insert(QStringLiteral("state"), QStringLiteral("ready"));
+  QVERIFY(!validateStagingMarkerRecord(badStagingState));
+  QJsonObject badStagingSchema = staging;
+  badStagingSchema.insert(QStringLiteral("schema"), QStringLiteral("paleo.python-sandbox-view.v2"));
+  QVERIFY(!validateStagingMarkerRecord(badStagingSchema));
+  QJsonObject badStagingSha = staging;
+  badStagingSha.insert(QStringLiteral("manifestSha256"), QStringLiteral("short"));
+  QVERIFY(!validateStagingMarkerRecord(badStagingSha));
 
   const QJsonObject inputMarker{
       {QStringLiteral("schema"), QLatin1String(kViewMarkerSchema)},
@@ -138,6 +158,12 @@ void TestPythonSandboxViewJournal::viewLeaseAndMarkerRecordsStrictValidation()
       {QStringLiteral("hostCreated100ns"), QStringLiteral("987654321")},
   };
   QVERIFY(validateInputMarkerRecord(inputMarker));
+  QJsonObject badInputState = inputMarker;
+  badInputState.insert(QStringLiteral("state"), QStringLiteral("staging"));
+  QVERIFY(!validateInputMarkerRecord(badInputState));
+  QJsonObject badInputPid = inputMarker;
+  badInputPid.insert(QStringLiteral("hostPid"), qint64(-1));
+  QVERIFY(!validateInputMarkerRecord(badInputPid));
 
   const QJsonObject readyView{
       {QStringLiteral("schema"), QLatin1String(kViewMarkerSchema)},
@@ -150,6 +176,21 @@ void TestPythonSandboxViewJournal::viewLeaseAndMarkerRecordsStrictValidation()
   };
   QVERIFY(validateReadyViewRecord(readyView, sha));
   QVERIFY(!validateReadyViewRecord(readyView, QString(64, QLatin1Char('d'))));
+  QJsonObject badFiles = readyView;
+  badFiles.insert(QStringLiteral("files"), 0);
+  QVERIFY(!validateReadyViewRecord(badFiles, sha));
+  QJsonObject badTreeSize = readyView;
+  badTreeSize.insert(QStringLiteral("treeSize"), -1);
+  QVERIFY(!validateReadyViewRecord(badTreeSize, sha));
+  QJsonObject badReadyState = readyView;
+  badReadyState.insert(QStringLiteral("state"), QStringLiteral("staging"));
+  QVERIFY(!validateReadyViewRecord(badReadyState, sha));
+  QJsonObject badReadySchema = readyView;
+  badReadySchema.insert(QStringLiteral("schema"), QStringLiteral("paleo.python-sandbox-view.v0"));
+  QVERIFY(!validateReadyViewRecord(badReadySchema, sha));
+  QJsonObject readyExtraKey = readyView;
+  readyExtraKey.insert(QStringLiteral("arbitraryPath"), QStringLiteral("C:/Windows"));
+  QVERIFY(!validateReadyViewRecord(readyExtraKey, sha));
 }
 
 void TestPythonSandboxViewJournal::recoveryActionStateMachine()

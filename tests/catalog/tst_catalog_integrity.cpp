@@ -314,7 +314,6 @@ void TestCatalogIntegrity::updateVersionExtraMapRejectsReservedKeys()
   v.managed = false;
   v.path = QStringLiteral("/nowhere/a1.jpg");
   QVERIFY(cat.addVersion(v, &err));
-  const int revision0 = cat.catalogRevision();
 
   // 良性键照常合并。
   QVariantMap patch;
@@ -323,6 +322,8 @@ void TestCatalogIntegrity::updateVersionExtraMapRejectsReservedKeys()
   QCOMPARE(cat.versionById(QStringLiteral("ver-1")).extra.value(
                QStringLiteral("cuttings_selection")).toString(),
            QStringLiteral("unselected"));
+  const int revision1 = cat.catalogRevision();
+  const quint64 seq1 = cat.mutationSeq();
 
   // '#' 保留字 / 空键：拒收、有 error、不动 revision 不改 extra。
   QVariantMap bad;
@@ -334,10 +335,11 @@ void TestCatalogIntegrity::updateVersionExtraMapRejectsReservedKeys()
   badEmpty.insert(QString(), 1.0);
   QVERIFY(!cat.updateVersionExtra(QStringLiteral("ver-1"), badEmpty, &err));
   QVERIFY(!err.isEmpty());
+  QCOMPARE(cat.catalogRevision(), revision1);
+  QCOMPARE(cat.mutationSeq(), seq1);
   QVERIFY(!cat.versionById(QStringLiteral("ver-1")).extra.contains(QStringLiteral("depthMd#history")));
   QVERIFY(cat.versionById(QStringLiteral("ver-1")).extra.contains(
       QStringLiteral("cuttings_selection")));
-  Q_UNUSED(revision0);
 }
 
 PALEO_QTEST_MAIN(TestCatalogIntegrity)

@@ -165,9 +165,39 @@ void TestFaultSurfaceWorkflow::saveToStoreRoundTripsMesh()
 
     FaultSet loaded;
     QVERIFY(store.load(loaded));
-    QCOMPARE(loaded.faultById(id)->surface.vertices.size(), built.mesh.vertices.size());
-    QCOMPARE(loaded.faultById(id)->surface.triangles.size(), built.mesh.triangles.size());
-    QCOMPARE(loaded.faultById(id)->sticks.size(), 2);
+    const Fault *loadedFault = loaded.faultById(id);
+    QVERIFY(loadedFault);
+    const FaultSurfaceMesh &surface = loadedFault->surface;
+    QCOMPARE(surface.vertices.size(), built.mesh.vertices.size());
+    QCOMPARE(surface.triangles.size(), built.mesh.triangles.size());
+    for (int i = 0; i < built.mesh.vertices.size(); ++i) {
+        const FaultSurfaceVertex &got = surface.vertices.at(i);
+        const FaultSurfaceVertex &want = built.mesh.vertices.at(i);
+        QVERIFY(std::abs(got.x - want.x) < 1e-9);
+        QVERIFY(std::abs(got.y - want.y) < 1e-9);
+        QVERIFY(std::abs(got.z - want.z) < 1e-9);
+        QCOMPARE(got.stickId, want.stickId);
+        QCOMPARE(got.pointIndex, want.pointIndex);
+        QVERIFY(got.provenance == want.provenance);
+    }
+    for (int i = 0; i < built.mesh.triangles.size(); ++i) {
+        QCOMPARE(surface.triangles.at(i).a, built.mesh.triangles.at(i).a);
+        QCOMPARE(surface.triangles.at(i).b, built.mesh.triangles.at(i).b);
+        QCOMPARE(surface.triangles.at(i).c, built.mesh.triangles.at(i).c);
+    }
+    const QVector<FaultStick> &wantSticks = set.faults().at(0).sticks;
+    QCOMPARE(loadedFault->sticks.size(), wantSticks.size());
+    for (int i = 0; i < wantSticks.size(); ++i) {
+        const FaultStick &got = loadedFault->sticks.at(i);
+        const FaultStick &want = wantSticks.at(i);
+        QCOMPARE(got.section.kind, want.section.kind);
+        QCOMPARE(got.section.index, want.section.index);
+        QCOMPARE(got.points.size(), want.points.size());
+        for (int j = 0; j < want.points.size(); ++j) {
+            QVERIFY(std::abs(got.points.at(j).first - want.points.at(j).first) < 1e-9);
+            QVERIFY(std::abs(got.points.at(j).second - want.points.at(j).second) < 1e-9);
+        }
+    }
 }
 
 PALEO_QTEST_MAIN(TestFaultSurfaceWorkflow)

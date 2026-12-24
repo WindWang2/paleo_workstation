@@ -127,19 +127,21 @@ QByteArray cacheZstdDecompress(const QByteArray &compressed, qint64 uncompressed
                                bool *ok)
 {
 #ifdef PALEO_HAVE_ZSTD
-  if (uncompressedSize < 0 || uncompressedSize > (1ll << 33))
+  // IO-01-F02：单条缓存解压上限（此前 8GB 过宽）。正常 LAS/SEG-Y 索引缓存
+  // 远小于此值；超限按损坏自愈重建，不按声明值巨量分配。
+  constexpr qint64 kMaxZstdPayloadBytes = 1ll << 30;
+  if (uncompressedSize < 0 || uncompressedSize > kMaxZstdPayloadBytes)
   {
     if (ok) *ok = false;
     return QByteArray();
   }
-  // #217：声明的解压尺寸来自缓存头（不在 headerCrc 覆盖内），单比特损坏即可
-  // 驱动至多 8GB 分配。帧头自带 content size（ZSTD_compress 必写）时先比对，
-  // 不符直接判损坏，不按声明值分配。
+  // #217：声明的解压尺寸来自缓存头（不在 headerCrc 覆盖内），损坏/恶意头
+  // 可驱动巨量分配。帧头必须自带 content size 且与声明一致（无 content
+  // size 的 ZSTD_CONTENTSIZE_UNKNOWN 帧拒绝，不给未声明尺寸的分配开口）。
   const unsigned long long frameSize =
       ZSTD_getFrameContentSize(compressed.constData(), static_cast<size_t>(compressed.size()));
-  if (frameSize == ZSTD_CONTENTSIZE_ERROR ||
-      (frameSize != ZSTD_CONTENTSIZE_UNKNOWN &&
-       frameSize != static_cast<unsigned long long>(uncompressedSize)))
+  if (frameSize == ZSTD_CONTENTSIZE_ERROR || frameSize == ZSTD_CONTENTSIZE_UNKNOWN ||
+      frameSize != static_cast<unsigned long long>(uncompressedSize))
   {
     if (ok) *ok = false;
     return QByteArray();

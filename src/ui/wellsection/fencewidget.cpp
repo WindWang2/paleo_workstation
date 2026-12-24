@@ -395,15 +395,21 @@ void WellSectionFenceWidget::rebuild(bool persist)
         connect(ctl.panel, &WellSectionPanel::dataRequested, this,
                 [this, index](const QStringList &ids,
                               const QStringList &mnemonics) {
+                    if (index >= m_sections.size())
+                        return;
                     auto &sec = m_sections[index];
                     sec.panel->setBusy(true);
-                    sec.lastGen = sec.wf->request(ids, mnemonics);
+                    // #128：无任务服务时 request() 返回前就同步 emit sectionReady，
+                    // 接收方按 currentGeneration() 过滤，不依赖返回值。
+                    sec.wf->request(ids, mnemonics);
                 });
         connect(ctl.wf, &WellSectionWorkflow::sectionReady, this,
                 [this, index](int gen, const QVector<wellsection::Well> &wells,
                                const QStringList &warnings) {
+                    if (index >= m_sections.size())
+                        return;
                     auto &sec = m_sections[index];
-                    if (gen != sec.lastGen)
+                    if (gen != sec.wf->currentGeneration())
                         return; // 陈旧世代丢弃
                     sec.panel->setBusy(false);
                     sec.panel->setSection(wells);

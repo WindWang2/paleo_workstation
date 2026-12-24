@@ -178,6 +178,21 @@ class Reference:
                     level_anchor="#725 step multiples not below valueMin", levels=levels)
 
     def run(self, paths, overrides=None, *, keep_numeric_fallback=False, levels=None):
+        # 每次 run 结束恢复被替换的上游函数，避免同进程二次调用受上次 patch 影响。
+        wf = self.wf
+        saved_first = wf._first_numeric_factor_value
+        saved_trend = wf._build_current_trend_surface_features
+        saved_cap = self.fast_grid.resolve_performance_grid_resolution
+        saved_detour = self.contour_work_field.local_detour_surface
+        try:
+            return self._run_patched(paths, overrides, keep_numeric_fallback=keep_numeric_fallback, levels=levels)
+        finally:
+            wf._first_numeric_factor_value = saved_first
+            wf._build_current_trend_surface_features = saved_trend
+            self.fast_grid.resolve_performance_grid_resolution = saved_cap
+            self.contour_work_field.local_detour_surface = saved_detour
+
+    def _run_patched(self, paths, overrides=None, *, keep_numeric_fallback=False, levels=None):
         wf = self.wf
         np = __import__("numpy")
         if not keep_numeric_fallback:

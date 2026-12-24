@@ -68,9 +68,13 @@ class PALEO_DATA_GIS_EXPORT PreviewIdentifyCore : public QObject
                                                   const QgsCoordinateReferenceSystem &sourceCrs = QgsCoordinateReferenceSystem(),
                                                   const QgsCoordinateTransformContext &context = QgsCoordinateTransformContext() );
     // 框选：矩形相交要素（每层上限 maxPerLayer，按要素 id 截断）。
+    // \a sourceCrs / \a context 同 identifyPoint：\a rect 所在的画布 CRS 与
+    // 变换上下文，给了就逐层变换到图层 CRS 再查（QG-05-F03）。
     QVector<PreviewIdentifyResult> identifyRect( const QList<QgsMapLayer *> &layers,
                                                  const QgsRectangle &rect,
-                                                 int maxPerLayer = 50 );
+                                                 int maxPerLayer = 50,
+                                                 const QgsCoordinateReferenceSystem &sourceCrs = QgsCoordinateReferenceSystem(),
+                                                 const QgsCoordinateTransformContext &context = QgsCoordinateTransformContext() );
 
     // D6.4：按层空间索引缓存（层析构自动清理；要素编辑/提交自动失效——
     // #235；dropIndex 供换源后手工失效）。

@@ -96,6 +96,13 @@ BandlimitedResult bandlimitedInversion(const float *trace, int n, double sampleI
     result.reason = "子波采样间隔与道不一致（先重采样子波）";
     return result;
   }
+  // 零能量子波：wPeak=0 → water=0 → 反褶积 0/0 得 NaN，递归积分把它当 0 后
+  // 仍报 ok 并输出假阻抗（全 0 或低频直通）。入口按与 sparse 相同口径拒绝。
+  if (haveWavelet && !(wavelet->peakAmplitude() > 0.0))
+  {
+    result.reason = "子波能量为零（全零或非有限样本），拒绝反演";
+    return result;
+  }
 
   if (haveWavelet)
   {

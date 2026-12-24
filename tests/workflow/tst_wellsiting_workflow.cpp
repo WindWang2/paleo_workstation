@@ -10,11 +10,13 @@
 #include "../src/metadata/layermanifest.h"
 #include "../src/metadata/wellsitingstore.h"
 #include "../src/services/projectdata.h"
+#include "../src/services/paleotaskservice.h"
 #include "../src/workflow/wellsitingworkflow.h"
 
 #include <qgsapplication.h>
 #include <qgsvectorlayer.h>
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -113,6 +115,7 @@ struct SitingStack
 {
   WorkflowFixture f;
   WellSitingStore store;
+  PaleoTaskService tasks{ &f.store };
   WellSitingWorkflow wf;
   ProjectDataFacade facade;
 
@@ -122,6 +125,7 @@ struct SitingStack
     QVERIFY( initFixture( f ) );
     QString error;
     QVERIFY( store.open( &error ) );
+    wf.setTaskService( &tasks );
     facade.setCatalog( &f.catalog, f.dir.path() );
     wf.setCatalog( &f.catalog, f.dir.path() );
     wf.setProjectData( &facade );
@@ -648,11 +652,20 @@ void TestWellSitingWorkflow::asyncComputeMatchesSync()
   QVERIFY( candSpy.first().at( 0 ).toBool() );
   QCOMPARE( s.wf.lastCandidates(), syncCandidates );
 
-  // 取消：陈旧结果不落地、不发信号。
-  s.wf.runDiagnosisAsync( holeParams() );
+  // 取消：陈旧结果不落地、不发信号。用不同参数使陈旧发布可区分，
+  // 并等任务服务里登记的任务真正结束（不用固定睡眠）。
+  WellSitingParams cancelledParams = holeParams();
+  cancelledParams.controlRadius += 1;
+  const int tasksBefore = s.tasks.tasks().size();
+  s.wf.runDiagnosisAsync( cancelledParams );
+  QCOMPARE( s.tasks.tasks().size(), tasksBefore + 1 );
+  PaleoTask *diagTask = s.tasks.tasks().last();
+  QVERIFY( diagTask->running() );
   s.wf.cancelSitingCompute();
-  QTest::qWait( 200 );
+  QTRY_VERIFY_WITH_TIMEOUT( diagTask->isFinished(), 10000 );
+  QCoreApplication::processEvents();
   QCOMPARE( diagSpy.size(), 1 );
+  QCOMPARE( s.wf.lastDiagnosisSummary(), syncSummary );
 
   // 评估缓存匹配：同参数同计划井 → 命中；改参数 → 失效。
   const QString planned = s.wf.addPlannedWell( QStringLiteral( "P" ), 9000, 9000, &error );
@@ -672,10 +685,15 @@ void TestWellSitingWorkflow::setCatalogDropsInFlightDiagnosis()
   SitingStack a;
   WorkflowFixture dest;
   QVERIFY(initFixture(dest));
+  const int tasksBefore = a.tasks.tasks().size();
   a.wf.runDiagnosisAsync(holeParams());
+  QCOMPARE(a.tasks.tasks().size(), tasksBefore + 1);
+  PaleoTask *diagTask = a.tasks.tasks().last();
+  QVERIFY(diagTask->running());
   a.wf.setCatalog(&dest.catalog, dest.dir.path());
   QVERIFY(a.wf.lastDiagnosisSummary().isEmpty());
-  QTest::qWait(2000);
+  QTRY_VERIFY_WITH_TIMEOUT(diagTask->isFinished(), 10000);
+  QCoreApplication::processEvents();
   QVERIFY(a.wf.lastDiagnosisSummary().isEmpty());
   QVERIFY(!QFile::exists(
       dest.dir.filePath(QStringLiteral("artifacts/layers/wellsiting_holes.gpkg"))));

@@ -4,6 +4,7 @@
 #include "../../workflow/aiplanpresentation.h"
 #include <QJsonObject>
 #include <QPointer>
+#include <QSet>
 #include <QString>
 #include <QWidget>
 
@@ -53,7 +54,7 @@ private:
   void refreshStatusLine(const QString &extra = QString());
   void refreshActionStates();           // 按钮 enabled = adapter 同一判定
   void applyEdits();                    // 有界编辑 → adapter::updateDraftGraph
-  QJsonObject buildEditedGraph() const; // 从控件状态组装规范化图 JSON
+  QJsonObject buildEditedGraph(); // 从控件状态组装规范化图 JSON
   void showRefusal(const QString &code, const QString &detail); // 只读拒绝态
   QString paramSourceText(const QString &nodeId, const QString &key) const;
   void handlePresenterSignals();
@@ -66,6 +67,7 @@ private:
   QPointer<paleo::chat::AiPlanPresentation> m_presenter;
   QString m_draftId;
   bool m_rebuilding = false;   // 重建期间屏蔽 itemChanged 回灌
+  QSet<QString> m_clearedParams; // nodeId\x1fkey：显式清空意图跨重建保留
   QLabel *m_title = nullptr;
   QLabel *m_status = nullptr;  // 预检/执行状态行（失败原因常驻）
   QListWidget *m_steps = nullptr;

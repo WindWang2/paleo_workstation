@@ -38,6 +38,10 @@ QJsonObject CapabilityRecovery::events(const QString &scope,const QString &id,qu
     {"hasMore",next<r.stateRevision},{"firstRevision",QString::number(first)},{"historyTruncated",first>1}};
 }
 QJsonObject CapabilityRecovery::cancel(const QString &scope,const QString &id) {
+  return cancelInternal(scope, id, false);
+}
+
+QJsonObject CapabilityRecovery::cancelInternal(const QString &scope,const QString &id,bool lateTask) {
   const auto h=live();OperationLog log(h.operationDir,h.projectDir,h.writeClaim);
   const auto admission=recovery_detail::authorized(log,h,scope,id);
   if(admission.code!=QLatin1String("ok"))return admissionFailure(admission.code);
@@ -47,6 +51,15 @@ QJsonObject CapabilityRecovery::cancel(const QString &scope,const QString &id) {
   const auto permitted=host::checkContext(h.context,h.context,host::Read|host::PrivateStage);
   if(!permitted.isEmpty())return {{"contract",QLatin1String(OperationContract)},{"ok",false},{"code",permitted}};
   if(r.commitState==QLatin1String("publishing")){auto out=publicOperation(r);out.insert("code","commit_uncertain");return out;}
+  // 终态记录不再改写为 cancel_requested（与 v1 already_terminal 口径一致；
+  // 否则 succeeded 记录后续 resume 会被误判 cancelled，WF-04-F02）。
+  // 公开 cancel 对终态记录返回 already_terminal；但任务迟到取消（lateTask）
+  // 命中 compute-only 已落盘的 succeeded 记录时仍须记 cancelRequested，
+  // 否则重试会把被取消的结果当成功返回（computeOnlyCancellation... 契约）。
+  const bool terminal = r.execution==QLatin1String("succeeded")||r.execution==QLatin1String("failed")||
+                        r.execution==QLatin1String("cancelled");
+  if(terminal && !(lateTask && r.execution==QLatin1String("succeeded") && r.commitState!=QLatin1String("committed")))
+  {auto out=publicOperation(r);out.insert("code","already_terminal");return out;}
   r.cancelRequested=true;r.code="cancel_requested";
   const auto code=recovery_detail::store(log,r);
   if(code!=QLatin1String("ok"))return {{"contract",QLatin1String(OperationContract)},{"ok",false},{"code",code}};

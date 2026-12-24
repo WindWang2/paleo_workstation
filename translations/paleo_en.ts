@@ -560,6 +560,21 @@
             <source>无法写入 %1: %2</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <location filename="../src/workflow/aiassistworkflow.cpp" line="674" />
+            <source>无法创建分类任务</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/aiassistworkflow.cpp" line="791" />
+            <source>无法创建层位建议任务</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/aiassistworkflow.cpp" line="621" />
+            <source>输出网格或分块几何参数非法</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>AiChatController</name>
@@ -5916,6 +5931,11 @@ Continue opening in read-only mode?</translation>
             <source>参与井点写入失败</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <location filename="../src/workflow/constraintworkflow.cpp" line="1663" />
+            <source>无法加载约束快照 %1</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>CrossplotSources</name>
@@ -9493,6 +9513,11 @@ Sources: %4 · Sinks: %5
             <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="140" />
             <source>%1 项 · 按格架单元管理</source>
             <translation>%1 items · Organized by framework unit</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_vdb.cpp" line="98" />
+            <source>所选资料未关联井，无法加入 VDB 上传清单</source>
+            <translation type="unfinished" />
         </message>
 </context>
     <context>
@@ -15232,6 +15257,11 @@ Crossline: %3 ~ %4</source>
             <source>MAMCL 依赖安装失败：%1</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <location filename="../src/workflow/mamcltool.cpp" line="381" />
+            <source>程序包布局不符，未找到 %1</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>MapVersionController</name>
@@ -15444,6 +15474,11 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/workflow/mapversioncontroller.cpp" line="86" />
             <source>证据图层 %1 属于分析层段 %2，与本地图已归属的 %3 不一致，已拒绝保存</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapversioncontroller.cpp" line="118" />
+            <source>层位 %1 尚有未完成的版本收尾（引用保留/工作副本提交），请先在 %1 重试保存或放弃后再保存 %2</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -20844,6 +20879,11 @@ Feature %4 · version %5</translation>
             <source>解释选择已变化，请重新计算厚度</source>
             <translation>The interpretation selection has changed. Recompute thickness.</translation>
         </message>
+        <message>
+            <location filename="../src/workflow/mappingworkflow.cpp" line="349" />
+            <source>二级层段暂不支持厚度链（基面按父层段上界面计算），请选择一级层段</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>Navigation</name>
@@ -21104,6 +21144,11 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtools.cpp" line="164" />
             <source>绘制的要素</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtools.cpp" line="195" />
+            <source>无法添加要素：画布当前图层已切换</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -21489,6 +21534,11 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/edittools/editingtools.cpp" line="549" />
             <source>删除要素失败</source>
             <translation>Could not delete the feature</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtools.cpp" line="635" />
+            <source>无法删除要素：画布当前图层已切换</source>
+            <translation type="unfinished" />
         </message>
     </context>
     <context>
@@ -28340,6 +28390,11 @@ PDF：%3
             <source>请先选择要整形的要素</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtools.cpp" line="309" />
+            <source>无法整形：画布当前图层已切换</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>PaleoRibbon</name>
@@ -30690,6 +30745,31 @@ PDF：%3
             <source>大图（%1 MB）且无金字塔——首次全图渲染较慢，可继续交互；建议对该栅格构建金字塔加速</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <location filename="../src/qgis/previewrasteranalysis.cpp" line="236" />
+            <source>地形（绿→黄→棕）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/previewrasteranalysis.cpp" line="245" />
+            <source>岩浆（紫→橙）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/previewrasteranalysis.cpp" line="239" />
+            <source>灰阶</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/previewrasteranalysis.cpp" line="233" />
+            <source>等深蓝（浅→深）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/previewrasteranalysis.cpp" line="242" />
+            <source>红白蓝（双极）</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>PreviewTocPanel</name>
@@ -30829,6 +30909,16 @@ PDF：%3
         <message>
             <source>时深关系存在，但%1缺失或不受支持</source>
             <translation>Time-depth data is present, but %1 is missing or unsupported</translation>
+        </message>
+        <message>
+            <location filename="../src/services/projectdata.cpp" line="432" />
+            <source>测斜文件不存在：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/services/projectdata.cpp" line="458" />
+            <source>测斜文件超过大小上限（%1 MB）：%2</source>
+            <translation type="unfinished" />
         </message>
     </context>
     <context>
@@ -47301,6 +47391,16 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>图层实例化失败</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <location filename="../src/workflow/registration.cpp" line="95" />
+            <source>非法版本 id：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/registration.cpp" line="86" />
+            <source>非法资产 id：%1</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>ReleasePanel</name>
@@ -49814,6 +49914,16 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>持久操作仍需保留这些文件，或其引用尚不能核对；未执行回收。</source>
             <translation>Persistent operations still retain these files, or their references cannot be verified; cleanup was not performed.</translation>
         </message>
+        <message>
+            <location filename="../src/workflow/storagegovernancecontroller.cpp" line="236" />
+            <source>SHA-256 完整性校验异常终止</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/storagegovernancecontroller.cpp" line="289" />
+            <source>目录健康扫描异常终止</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>StorageGovernanceDialog</name>
@@ -52075,6 +52185,11 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
         <source>恩平规范序列 (6/4/4)</source>
         <translation>Enping Canonical Sequence (6/4/4)</translation>
     </message>
+        <message>
+            <location filename="../src/workflow/stratigraphyworkflow.cpp" line="296" />
+            <source>工程参数校验失败：地层界面名称或目标层位无效，未写入</source>
+            <translation type="unfinished" />
+        </message>
 </context>
     <context>
         <name>SubIntervalSelectorBar</name>
@@ -54865,6 +54980,11 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
         <source>派生版本登记失败：%1</source>
         <translation>Failed to register derived version: %1</translation>
     </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/paneledit.cpp" line="76" />
+            <source>派生版本登记未完成：未接入派生保存</source>
+            <translation type="unfinished" />
+        </message>
 </context>
     <context>
         <name>WellComposite::WellLegendDialog</name>
@@ -57231,6 +57351,11 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
             <source>时深表无效（有效样点不足或非单调）</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <location filename="../src/workflow/wellsectionworkflow.cpp" line="1270" />
+            <source>地震剖面任务启动失败</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>WellSitingPanel</name>
@@ -57795,6 +57920,31 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
         <message>
             <location filename="../../src/workflow/wellsitingworkflow.cpp" line="993" />
             <source>计划井层已声明，但实例化失败</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/wellsitingworkflow.cpp" line="700" />
+            <source>布井候选生成后台计算异常</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/wellsitingworkflow.cpp" line="1214" />
+            <source>布井方案评估后台计算异常</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/wellsitingworkflow.cpp" line="663" />
+            <source>布井覆盖诊断后台计算异常</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/wellsitingworkflow.cpp" line="886" />
+            <source>方案集读取失败</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/wellsitingworkflow.cpp" line="897" />
+            <source>方案集读取失败，拒绝覆盖原文档</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -61251,6 +61401,11 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
             <source>切割 @%1</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <location filename="../src/ui/faults/faultmanagerpanel.cpp" line="324" />
+            <source>切割多边形未能记录</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>paleo::help::HelpSurface</name>
@@ -62520,6 +62675,11 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
         <message>
             <location filename="../src/ui/seismic3d/seismic3dviewpanel_volume.cpp" line="73" />
             <source>先在数据管理导入并加载地震体（带坐标），切片控件方可使用</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewpanel_sweep.cpp" line="142" />
+            <source>扫掠导出中止：第 %1 帧切片未就绪（索引 %2）</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -68744,6 +68904,21 @@ Well-based suggestion: %1</translation>
             <source>（冲突 %1）</source>
             <translation>（冲突 %1）</translation>
         </message>
+        <message>
+            <location filename="../src/workflow/stratigraphywebworkflow.cpp" line="229" />
+            <source>取消请求到达前版本已提交，请复核结果</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/stratigraphywebworkflow.cpp" line="227" />
+            <source>地层对比复现计算部分完成，失败井：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/stratigraphywebworkflow.cpp" line="193" />
+            <source>解释版本已提交但扩展结果保存失败：%1</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>VdbConnectionDialog</name>
@@ -69829,6 +70004,31 @@ Well-based suggestion: %1</translation>
             <source>没有可以继续的上传记录</source>
             <translation>There are no upload records to continue</translation>
         </message>
+        <message>
+            <location filename="../src/workflow/vdbexchangeworkflow_upload.cpp" line="432" />
+            <source>上传条目未通过预检</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="304" />
+            <source>上传条目缺少井 ID</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="315" />
+            <source>井 %1 与当前工程井名 %2 不一致，请刷新上传清单</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/vdbexchangeworkflow_upload.cpp" line="531" />
+            <source>所有上传条目均未通过预检</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="133" />
+            <source>时深表没有同一行同时具备时间、MD 与垂深</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>paleo::vdb::VdbPreviewDialog</name>
@@ -70710,6 +70910,11 @@ net_gross=0.62</translation></message>
     <context>
         <name>EntityPanel</name>
         <message><source>血缘查询编排未注入</source><translation>Lineage query workflow is not injected</translation></message>
+        <message>
+            <location filename="../src/ui/pages/entitypanel_crud.cpp" line="305" />
+            <source>删除实体失败：撤销栈未接线，无法执行可撤销删除</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>FenceWidget</name>
@@ -71825,6 +72030,16 @@ net_gross=0.62</translation>
         <source>记为证据</source>
         <translation>Record as Evidence</translation>
     </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="524" />
+            <source>删除区间</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="484" />
+            <source>删除地层</source>
+            <translation type="unfinished" />
+        </message>
 </context>
 <context>
     <name>SeismicSectionObjectPanel</name>
@@ -72693,6 +72908,11 @@ net_gross=0.62</translation>
         <source>断层棒</source>
         <translation type="unfinished"></translation>
     </message>
+        <message>
+            <location filename="../src/app/plugins/seismicfeatureplugin_commands.cpp" line="355" />
+            <source>未找到该剖面的视图画布，无法刷新地层属性</source>
+            <translation type="unfinished" />
+        </message>
 </context>
 <context>
     <name>SeismicSectionS4</name>
@@ -72845,6 +73065,11 @@ net_gross=0.62</translation>
         <source>名称</source>
         <translation>Name</translation>
     </message>
+        <message>
+            <location filename="../src/app/plugins/seismicfeatureplugin_commands.cpp" line="260" />
+            <source>写入解释证据关联失败</source>
+            <translation type="unfinished" />
+        </message>
 </context>
 <context>
     <name>SeismicSectionTool</name>
@@ -74050,6 +74275,21 @@ net_gross=0.62</translation>
         <source>派生井柱状图保存未完成</source>
         <translation>Derived well composite save did not complete</translation>
     </message>
+        <message>
+            <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="196" />
+            <source>不支持的数据类型：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="181" />
+            <source>井标识无效：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="207" />
+            <source>未找到资产版本</source>
+            <translation type="unfinished" />
+        </message>
 </context>
 <context>
     <name>WellSectionView</name>
@@ -75247,6 +75487,181 @@ net_gross=0.62</translation>
         <source>绘制的汇多边形无效：%1</source>
         <translation type="unfinished"></translation>
     </message>
+        <message>
+            <location filename="../src/workflow/layouttemplatelibrary.cpp" line="277" />
+            <source>%1（catalog 已新增版本 %2）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/coordinateformat.cpp" line="58" />
+            <source>“%1”不是有效的十进制坐标，或半球方向与坐标轴不符。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/geostatjobops.cpp" line="178" />
+            <source>井点几何类型不是点</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/geostatjobops.cpp" line="131" />
+            <source>井点图层坐标系单位非米制（%1）：地质统计需要米制投影坐标，请先把井位投影到米制坐标系</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapbook.cpp" line="206" />
+            <source>分区名产出非法格名（空/路径分隔符/..）：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapbook.cpp" line="209" />
+            <source>分区格名重复：%1（会互相覆写成品）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/seismicsectiongispublisher.cpp" line="64" />
+            <source>剖面坐标系无效，无法发布 GIS 图层</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/seismicsectiongispublisher.cpp" line="71" />
+            <source>剖面坐标系无法转换到目标坐标系：%1 → %2</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/seismicsectiongispublisher.cpp" line="82" />
+            <source>剖面坐标转换失败：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/seismicsectiongispublisher.cpp" line="77" />
+            <source>剖面坐标转换结果无效</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/layouttemplatelibrary.cpp" line="204" />
+            <source>同名模板已存在: %1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/llmconnectiondiagnostics.cpp" line="522" />
+            <source>后续请求未产生有效文本终局（finish=%1，文本增量 %2）——不冒充完整通过</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapbook.cpp" line="164" />
+            <source>命名模板产出重复格名：%1（模板须含可区分格的变量）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapbook.cpp" line="161" />
+            <source>命名模板产出非法格名（空/路径分隔符/..）：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapbook.cpp" line="80" />
+            <source>命名模板变量 %1 在格序列生成阶段不可用（仅版面标题/页脚或导出阶段可用）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_seismic.cpp" line="219" />
+            <source>地震剖面未切换地震体（当前体保留）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach.cpp" line="125" />
+            <source>层位文件过大（%1 字节，上限 %2 字节）：%3</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/seismicresultpublisher.cpp" line="40" />
+            <source>层段综合已发布，但切片绑定 %1/%2 失败：%3</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/io/projectcopylayers.cpp" line="73" />
+            <source>工程 QGIS XML</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/io/projectcopylayers.cpp" line="82" />
+            <source>工程 QGIS XML 含不被允许的 DTD/实体声明，拒绝复制。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/io/projectcopylayers.cpp" line="64" />
+            <source>工程中的 QGIS XML 过大（%1 MB &gt; 上限 %2 MB），拒绝复制。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/seismicsectiongispublisher.cpp" line="48" />
+            <source>工程局部网格</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/services/seismictaskservice_transcode.cpp" line="805" />
+            <source>未完成（可续跑）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapbookqueue.cpp" line="675" />
+            <source>格名不是合法文件名（空/路径分隔符/..）：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapbookqueue.cpp" line="679" />
+            <source>格名重复（成品会互相覆写）：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/layouttemplatelibrary.cpp" line="258" />
+            <source>模板库只读，无法保存</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/layouttemplatelibrary.cpp" line="199" />
+            <source>模板库只读，无法另存</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/layouttemplatelibrary.cpp" line="276" />
+            <source>模板库更新失败（catalog 已新增版本 %1）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/io/faciescoveragereader.cpp" line="176" />
+            <source>读取相多边形要素失败：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/io/faciescoveragereader.cpp" line="177" />
+            <source>读取相多边形要素失败：%1（%2）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/evolutionworkflow.cpp" line="90" />
+            <source>迁移矢量坐标系 WKT 无法解析</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/evolutionworkflow.cpp" line="123" />
+            <source>迁移矢量字段创建失败：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/evolutionworkflow.cpp" line="155" />
+            <source>迁移矢量文件落盘失败：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/llmconnectiondiagnostics.cpp" line="491" />
+            <source>首请求以 finish=%1 截断（工具帧虽出现但回复不完整）——不发后续请求，不冒充完整通过</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/seismicresultpublisher.cpp" line="45" />
+            <source>；并已登记 %1 条切片绑定</source>
+            <translation type="unfinished" />
+        </message>
 </context>
 <context>
     <name>SourceSink::SourceSinkNativeSession</name>
@@ -75443,6 +75858,46 @@ net_gross=0.62</translation>
         <source>源汇系统数据文件不存在或版本无效。</source>
         <translation>The source-sink system data file is missing or its version is invalid.</translation>
     </message>
+        <message>
+            <location filename="../src/qgis/faciesanalysisops.cpp" line="262" />
+            <source>井点坐标转换到地震相图层失败</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/faciesanalysisops.cpp" line="267" />
+            <source>井点坐标转换结果无效</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/faciesanalysisops.cpp" line="185" />
+            <source>井点或地震相图层坐标系无效，无法进行相一致性比对</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingworkbench.cpp" line="951" />
+            <source>图件已生成，但工程视图保存失败：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingworkbench_composeadapter.cpp" line="98" />
+            <source>成果别名图层声明失败</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/faciesanalysisops.cpp" line="194" />
+            <source>无法建立井点与地震相图层的坐标转换</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingworkbench.cpp" line="987" />
+            <source>等值线已生成，但工程视图保存失败：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingworkbench_constraintimport.cpp" line="112" />
+            <source>约束导入回滚未删除全部已写入约束（残留 %1 条：%2），请检查约束库</source>
+            <translation type="unfinished" />
+        </message>
 </context>
 <context>
     <name>MappingReferenceCanvas</name>
@@ -75476,6 +75931,31 @@ net_gross=0.62</translation>
         <source>已将源汇系统以只读参考图层叠加至当前地图。</source>
         <translation>Overlaid the source-sink system onto the current map as a read-only reference layer.</translation>
     </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_validate.cpp" line="99" />
+            <source>%1（inline=%2，候选 %3 个）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="121" />
+            <source>保存工程后结算视图编辑失败</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_validate.cpp" line="98" />
+            <source>地震剖面跳转失败</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_predict.cpp" line="122" />
+            <source>无法启动预测任务</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="116" />
+            <source>视图编辑保存失败：%1</source>
+            <translation type="unfinished" />
+        </message>
 </context>
 <context>
     <name>Map2DViewHost</name>
@@ -75654,4 +76134,12 @@ net_gross=0.62</translation>
         <translation>Batch import source points from seismic section markers</translation>
     </message>
 </context>
+    <context>
+        <name>PaleoTaskService</name>
+        <message>
+            <location filename="../src/services/paleotaskservice.cpp" line="137" />
+            <source>任务内部异常</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
 </TS>

@@ -2,6 +2,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSettings>
@@ -81,7 +82,6 @@ class TestM5Seismic3DRender : public QObject
 {
     Q_OBJECT
     QTemporaryDir m_settings;
-    QByteArray m_platform;
 
 private slots:
     void initTestCase()
@@ -91,13 +91,45 @@ private slots:
         QCoreApplication::setApplicationName(QStringLiteral("tst_m5_seismic3d_render"));
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_settings.path());
-        m_platform = qgetenv("QT_QPA_PLATFORM");
+    }
+
+    // 无显示/offscreen 也能跑：CPU 回退（切片拼接）与 agent bridge 契约。
+    void fallbackLifecycleWorksWithoutGl()
+    {
+        auto volume = std::make_shared<SgyVolume>();
+        std::string error;
+        const QString path = QStringLiteral(PROJECT_FIXTURE_DIR "/mini_seismic.sgy");
+        QVERIFY2(volume->Load(paleo::toFsPath(path), error), error.c_str());
+        PaleoTaskService tasks;
+        SeismicTaskService service(&tasks);
+        Seismic3DViewPanel panel;
+        panel.resize(720, 520);
+        panel.setTaskService(&service);
+        panel.setVolume(volume);
+        AgentSeismic3DSourceBinding binding;
+        binding.hostLoadGeneration = 1;
+        binding.assetId = QStringLiteral("gui-asset");
+        binding.versionId = QStringLiteral("gui-version");
+        binding.volumeIdentity = volume.get();
+        panel.agentBridge().bindSource(binding);
+        panel.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&panel));
+        QTRY_VERIFY_WITH_TIMEOUT(([&] {
+            const auto state = panel.agentBridge().state();
+            return state.planes[0].ready && state.planes[1].ready && state.planes[2].ready;
+        })(), 15000);
+        AgentSeismic3DDisplayAdapter adapter(&panel);
+        const QString viewRef = adapter.list({}).value(QStringLiteral("views")).toArray()
+                                    .first().toObject().value(QStringLiteral("view_ref")).toString();
+        QVERIFY(!viewRef.isEmpty());
+        exerciseFallback(adapter, panel, viewRef);
     }
 
     void visibleFrameAndTakeoverLifecycle()
     {
-        if (m_platform.isEmpty() || m_platform == "offscreen")
-            QSKIP("real Qt-visible GL frame receipt requires xcb/windows platform");
+        const QString platform = QGuiApplication::platformName();
+        if (platform == QLatin1String("offscreen") || platform == QLatin1String("minimal"))
+            QSKIP("[platform] real Qt-visible GL frame receipt requires xcb/windows platform");
         auto volume = std::make_shared<SgyVolume>();
         std::string error;
         const QString path = QStringLiteral(PROJECT_FIXTURE_DIR "/mini_seismic.sgy");
@@ -223,11 +255,18 @@ private slots:
         QVERIFY(clearMutation(adapter, refs).value(QStringLiteral("ok")).toBool());
         QVERIFY(panel.viewport()->isHorizonVisible(1));
 
+        exerciseFallback(adapter, panel, viewRef);
+    }
+
+private:
+    void exerciseFallback(AgentSeismic3DDisplayAdapter &adapter, Seismic3DViewPanel &panel,
+                          const QString &viewRef)
+    {
         panel.activateFallback();
         QVERIFY(panel.isFallbackActive());
         QVERIFY(panel.fallbackWidget());
-        get = adapter.get(viewRef, {});
-        refs = refsFrom(get);
+        QJsonObject get = adapter.get(viewRef, {});
+        QJsonObject refs = refsFrom(get);
         const QJsonObject fallbackColor = mutation(
             adapter, &AgentSeismic3DDisplayAdapter::setRender, refs,
             {{QStringLiteral("colormap"),

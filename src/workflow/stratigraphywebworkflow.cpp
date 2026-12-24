@@ -8,8 +8,10 @@
 #include "services/paleotaskservice.h"
 
 #include <QDateTime>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QPointer>
+#include <QStringList>
 #include <QUuid>
 
 #include <algorithm>
@@ -18,6 +20,29 @@
 namespace {
 
 QString text(const std::string &value) { return QString::fromStdString(value); }
+
+bool payloadHasWellErrors(const QJsonObject &payload) {
+  for (const auto &value : payload.value("wells").toArray())
+    if (value.toObject().contains("error"))
+      return true;
+  return false;
+}
+
+QString payloadFailureSummary(const QJsonObject &payload) {
+  QStringList parts;
+  for (const auto &value : payload.value("wells").toArray()) {
+    const auto row = value.toObject();
+    if (!row.contains("error"))
+      continue;
+    const QJsonValue idValue = row.value("wellId");
+    const QString id = idValue.isString()
+        ? idValue.toString()
+        : QString::number(static_cast<qlonglong>(idValue.toDouble()));
+    const QString reason = row.value("error").toString();
+    parts.append(reason.isEmpty() ? id : id + QLatin1Char(':') + reason.left(60));
+  }
+  return parts.join(QStringLiteral("；")).left(200);
+}
 
 bool loadLatest(const QString &project, paleo::data::InterpretationDocument &document,
                 QString *error) {
@@ -77,7 +102,7 @@ void addRun(paleo::data::InterpretationDocument &document, const QString &kind,
   run.id = "web-" + kind.toStdString() + "-" +
            QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
   run.kind = "stratigraphy_web_" + kind.toStdString();
-  run.status = "complete";
+  run.status = payloadHasWellErrors(payload) ? "partial" : "complete";
   run.created = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs).toStdString();
   run.completed = run.created;
   run.inputFingerprint = document.snapshot.fingerprint;
@@ -157,20 +182,25 @@ void StratigraphyWebWorkflow::start(const QString &title,
   auto *task = d->tasks->start(title, [work, project, metaPath, projectStore, payload](PaleoTask *task) -> QString {
     try {
       *payload = work(task, project);
-      if (task->cancelRequested())
+      const bool committed = !payload->value("interpretationId").toString().isEmpty();
+      if (task->cancelRequested() && !committed)
         return tr("任务已取消");
       if (!metaPath.isEmpty()) {
         metadata::StratigraphyWebStore store(metaPath, projectStore);
         QString detail;
         if (!store.open(&detail)) {
           (*payload)["extensionWarning"] = detail;
-        } else {
-          metadata::StratigraphyWebRecord record;
-          if (!store.save(payload->value("interpretationId").toString(),
-                          payload->value("revision").toString(), *payload, 0, record, &detail))
-            (*payload)["extensionWarning"] = detail;
+          return tr("解释版本已提交但扩展结果保存失败：%1").arg(detail);
+        }
+        metadata::StratigraphyWebRecord record;
+        if (!store.save(payload->value("interpretationId").toString(),
+                        payload->value("revision").toString(), *payload, 0, record, &detail)) {
+          (*payload)["extensionWarning"] = detail;
+          return tr("解释版本已提交但扩展结果保存失败：%1").arg(detail);
         }
       }
+      if (committed && task->cancelRequested())
+        (*payload)["cancelAfterCommit"] = true;
       return {};
     } catch (const std::exception &error) {
       return QString::fromUtf8(error.what());
@@ -192,7 +222,13 @@ void StratigraphyWebWorkflow::start(const QString &title,
               emit statusChanged(task->errorText());
               return;
             }
-            emit statusChanged(tr("地层对比复现计算完成，请复核结果"));
+            const QString failures = payloadFailureSummary(*payload);
+            if (!failures.isEmpty())
+              emit statusChanged(tr("地层对比复现计算部分完成，失败井：%1").arg(failures));
+            else if (payload->value("cancelAfterCommit").toBool())
+              emit statusChanged(tr("取消请求到达前版本已提交，请复核结果"));
+            else
+              emit statusChanged(tr("地层对比复现计算完成，请复核结果"));
             emit resultReady(*payload);
             emit documentChanged();
           });

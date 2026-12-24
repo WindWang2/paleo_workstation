@@ -528,9 +528,11 @@ void WellFaciesWorkflow::run() {
     if (m_taskSvc) {
       task = m_taskSvc->beginExternal(
           tr("测井相预测 · %1 · %2").arg(m_data.wellName, runLabel(run)));
-      task->reportDetail(tr("排队等待"));
-      connect(task, &PaleoTask::cancelAsked, this,
-              [this, task] { onTaskCancelAsked(task); });
+      if (task) {
+        task->reportDetail(tr("排队等待"));
+        connect(task, &PaleoTask::cancelAsked, this,
+                [this, task] { onTaskCancelAsked(task); });
+      }
     }
     m_runTasks.append(task);
   }

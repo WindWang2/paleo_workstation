@@ -2,6 +2,7 @@
 // token 例外：DESIGN 数据符号例外：测井曲线默认道色（setCurve #1B73D0）；图表 chrome 已转 token。（tools/ui-token-exceptions.json 精确计数）。
 #pragma once
 
+#include "domain/wellnumeric.h"
 #include "ui/common/curvescale.h"
 
 // 方向97（datapreviewtabs 拆分）：测井道曲线面板——自 datapreviewtabs_internal.h
@@ -118,8 +119,9 @@ public:
     {
       const double v = values.at(i);
       const double d = depths.at(i);
-      // #853：LAS 标准空值 -999.25 也视为缺测（原仅滤 <= -9999）。
-      if (std::isnan(v) || std::isnan(d) || v <= -9999.0 || std::abs(v + 999.25) < 1e-6)
+      // 空值口径走 wellnumeric（含 -999.0 哨兵）；<= -9999 保留旧范围带。
+      if (paleo::wellnumeric::isNullCurveValue(v) || v <= -9999.0 ||
+          !std::isfinite(d) || paleo::wellnumeric::isNull(d))
         continue;
       cd.pts.append(QPointF(v, d));
       vMin = qMin(vMin, v);

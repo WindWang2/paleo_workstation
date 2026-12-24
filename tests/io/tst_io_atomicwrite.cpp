@@ -1,7 +1,9 @@
 // 层：测试壳
 // review-fix-dataio：io/atomicwrite.h（QSaveFile 原子整写 helper）行为回归。
-// 钉住三条承诺：正常写/覆盖内容逐字节正确且无暂存残留；短写/磁盘满必须报
-// 失败（旧写点忽略 write() 返回值会在此返回 true）；失败时旧文件保持完好。
+// 钉住三条承诺：正常写/覆盖内容逐字节正确且无暂存残留；磁盘满/open/commit
+// 失败必须报失败（旧写点忽略 write() 返回值会在此返回 true）；失败时旧文件
+// 保持完好。注：QSaveFile 旁写临时文件再 rename，/dev/full 只能驱动 open 或
+// commit 失败分支，write() 短写分支无法由该设备触发（见用例注释）。
 #include <QtTest>
 #include "../support/paleo_qtest_batch.h"
 #include <QDir>
@@ -78,6 +80,12 @@ void TestIoAtomicWrite::diskFullIsReportedAsFailure()
   QString err;
   QVERIFY( !paleo::writeFileAtomic( QStringLiteral( "/dev/full" ), QByteArray( 1 << 16, 'x' ), &err ) );
   QVERIFY( !err.isEmpty() );
+  // QSaveFile 在目标同目录建临时文件：非 root 走 open 失败（无法写入），
+  // root 走 commit rename 覆盖设备节点失败（提交失败）。write() 短写分支
+  // 不经由 /dev/full，故这里只如实断言 open/commit 失败被报出。
+  QVERIFY2( err.contains( QStringLiteral( "无法写入" ) ) ||
+                err.contains( QStringLiteral( "提交失败" ) ),
+            qPrintable( err ) );
 #endif
 }
 

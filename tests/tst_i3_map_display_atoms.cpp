@@ -1022,7 +1022,7 @@ void guiEvidenceScenario() {
 
 int main(int argc, char *argv[]) {
   QTemporaryDir profile;
-  qputenv("QGIS_CUSTOM_CONFIGPATH", profile.path().toUtf8());
+  qputenv("QGIS_CUSTOM_CONFIG_PATH", profile.path().toUtf8());
   QgsApplication app(argc, argv, false);
   app.setPrefixPath(QString::fromLatin1(qgetenv("QGIS_PREFIX_PATH")), true);
   app.initQgis();

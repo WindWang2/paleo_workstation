@@ -99,7 +99,8 @@ bool transitionAllowed(const OperationLog::Record &before, const OperationLog::R
     return before.execution == QLatin1String("running") || before.execution == QLatin1String("prepared") ||
         (before.execution == QLatin1String("queued") && before.frozenRequest.value("phase").toString() == QLatin1String("prepare"));
   if (after.execution == QLatin1String("interrupted"))
-    return before.execution == QLatin1String("running") && reason == Transition::Reconcile;
+    return (before.execution == QLatin1String("running") && reason == Transition::Reconcile) ||
+        before.execution == QLatin1String("interrupted");
   return after.execution == QLatin1String("cancelled") || after.execution == QLatin1String("failed");
 }
 } // namespace

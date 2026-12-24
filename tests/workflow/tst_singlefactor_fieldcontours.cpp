@@ -130,11 +130,6 @@ std::unique_ptr<QgsVectorLayer> constraintLayer( const QString &directionsPath,
   return layer;
 }
 
-double jsonNumber( const QJsonValue &value )
-{
-  return value.isDouble() ? value.toDouble() : std::numeric_limits<double>::quiet_NaN();
-}
-
 // Python repr(float) 风格：能 round-trip 的最短十进制（level key 用）。
 QString pyRepr( double v )
 {
@@ -594,13 +589,17 @@ void tst_singlefactor_fieldcontours::structuralContoursEndToEnd()
                                  QStringLiteral( "factor.T1.sandthick" ), 0.0, &err ),
             qPrintable( err ) );
 
-  const LayerDeclaration *contourDecl = nullptr;
+  LayerDeclaration contourDecl;
+  bool foundContourDecl = false;
   for ( const LayerDeclaration &d : layers.declared() )
     if ( d.layerId == QStringLiteral( "contours.T1.sandthick" ) )
-      contourDecl = new LayerDeclaration( d );
-  QVERIFY( contourDecl );
-  QCOMPARE( contourDecl->type, QStringLiteral( "vector" ) );
-  QCOMPARE( contourDecl->group, QStringLiteral( "04_SingleFactor/Contours" ) );
+    {
+      contourDecl = d;
+      foundContourDecl = true;
+    }
+  QVERIFY( foundContourDecl );
+  QCOMPARE( contourDecl.type, QStringLiteral( "vector" ) );
+  QCOMPARE( contourDecl.group, QStringLiteral( "04_SingleFactor/Contours" ) );
 
   QgsMapLayer *mapLayer = layers.instantiate( QStringLiteral( "contours.T1.sandthick" ), &err );
   QVERIFY2( mapLayer, qPrintable( err ) );

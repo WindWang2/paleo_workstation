@@ -22,7 +22,6 @@ tests/tst_factorworkflow.cpp:da1c74aad1c2378e:2
 tests/domain/tst_fspath.cpp:a4cad9856fe8996c:1
 tests/tst_g5_assembly.cpp:1752224fd37849f2:1
 tests/algorithms/tst_geostat_realarea.cpp:fe2eb96997d979fa:1
-tests/algorithms/tst_gmm_chunked.cpp:7afc4417f0e3e138:1
 tests/algorithms/tst_gridding_realarea.cpp:d6fdfa345a420105:1
 tests/workflow/tst_h4_operation_discovery.cpp:ffd97b11b731bfbc:1
 tests/ai/tst_h5_plan_assembly.cpp:851aa3e4df31b4ed:1
@@ -33,13 +32,11 @@ tests/tst_import.cpp:6e832957faa58ecf:2
 tests/workflow/tst_inversion_native.cpp:429fc412ccead9e4:1
 tests/io/tst_io_atomicwrite.cpp:a34318ede906fc86:4
 tests/tst_io_importledger.cpp:967062fd8c73906f:4
-tests/tst_j1_petrophys_pi.cpp:50ab018762fdfb66:1
 tests/tst_j2_map_observation_pi_wire.cpp:52630e92f9cd54d7:1
 tests/qgis/tst_labelzorder.cpp:114dbf3c99ff07e5:2
 tests/ui/tst_llmconfigdialog.cpp:5fe7b28e18d515b3:1
 tests/workflow/tst_m3_tool_selection_pi_e2e.cpp:a73448af43422d3b:1
 tests/workflow/tst_m3_tool_selection_pi_protocol.cpp:5151a30b18d2457b:3
-tests/tst_m5_seismic3d_render.cpp:e4d136178a43bcf1:1
 tests/tst_mappingpages.cpp:5cbdcb10cf67f992:2
 tests/tst_mappingworkbench.cpp:2530c3f0e7f1392d:5
 tests/tst_mem_budget.cpp:21c614d1da3c4145:1
@@ -56,7 +53,6 @@ tests/tst_pythonconsole.cpp:8b402283ea6225cb:1
 tests/services/tst_pythondelivery.cpp:190006bab4fbac08:1
 tests/workflow/tst_pythonenv.cpp:d435e63ea3d93cd4:3
 tests/services/tst_pythonrepl.cpp:670067172daddd45:4
-tests/tst_realprojectacceptance.cpp:0dbaa6f2eb5035b6:4
 tests/tst_ribbontitlefit.cpp:4156cc3f9701b535:1
 tests/tst_scriptrunner.cpp:df37c2b3c463d776:4
 tests/domain/tst_sectionhorizons.cpp:b4ba75f7ba59d464:1
@@ -71,7 +67,6 @@ tests/services/tst_seismicattrperf.cpp:92d96cb6be35c08d:1
 tests/services/tst_seismichorizoncluster.cpp:c53be8bd8cba7b91:1
 tests/tst_seismicmapping.cpp:723f70fa43345114:1
 tests/tst_sf3p_directory.cpp:8fc3d11963d30183:1
-tests/io/tst_shacache.cpp:563df64e197f3ffe:1
 tests/tst_shell_projectlifecycle.cpp:7254808c588c5656:2
 tests/tst_singlefactor_contourbudget.cpp:1bbfe576d66f13df:1
 tests/workflow/tst_singlefactor_faults.cpp:2b26d0427dc29a9a:1
@@ -84,8 +79,6 @@ tests/tst_stratigraphy_editing.cpp:b1c730e7b1134fba:1
 tests/tst_test_sandbox.cpp:2e95fdd65d7062f1:3
 tests/workflow/tst_timedepthperf.cpp:c14db59e67c0fb6e:1
 tests/algorithms/tst_upscale.cpp:c10d6f4cc827bae1:2
-tests/tst_uxtheme.cpp:d27cfb410be07b3a:1
-tests/tst_wellcomposite.cpp:890b98b2d4403cf1:3
 tests/tst_wellcomposite_visual.cpp:ae5a98374a1b1063:1
 tests/tst_wellfacies.cpp:04624d3de02efc10:2
 tests/services/tst_welllogset_perf.cpp:3611de3f8e89401a:3

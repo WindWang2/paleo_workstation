@@ -23,7 +23,7 @@ SectionPointStratPosition inferMarkerStratPosition(const MarkerStratInferInput &
   out.schemeId = in.schemeId;
   out.revision = in.revision;
   out.boundUtc = in.boundUtc;
-  out.mode = StratBindingMode::Auto;
+  out.mode = StratBindingMode::Unbound;
   out.stale = false;
 
   if (!std::isfinite(in.twtMs)) {
@@ -99,6 +99,11 @@ SectionPointStratPosition inferMarkerStratPosition(const MarkerStratInferInput &
 
   if (!out.unitId.isEmpty())
     out.unitPath = SequenceFramework::unitPath(in.framework, out.unitId);
+  // 只有确实推断出单元/上下层位之一才标 Auto；全无效输入保持 Unbound，
+  // 避免「自动绑定但无任何单元/层位」覆盖既有点位绑定。
+  if (!out.unitId.isEmpty() || !out.topHorizonName.isEmpty() ||
+      !out.bottomHorizonName.isEmpty())
+    out.mode = StratBindingMode::Auto;
   return out;
 }
 

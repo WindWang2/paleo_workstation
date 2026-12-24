@@ -397,7 +397,7 @@ void AgentSeismic3DDisplayAdapter::onUserField(View &view, const QString &group)
 }
 
 void AgentSeismic3DDisplayAdapter::onBeforeContentChange(View &view) {
-    if (m_pending)
+    if (m_pending && m_pending->panel == view.panel)
         finishPending(false, QStringLiteral("stale"), QStringLiteral("content_changed"));
     restoreAll(view);
     view.owned.clear();

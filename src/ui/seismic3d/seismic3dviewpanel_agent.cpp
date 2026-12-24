@@ -192,7 +192,7 @@ AgentSeismic3DPanelState AgentSeismic3DPanelBridge::state() const {
 }
 
 QString AgentSeismic3DPanelBridge::complexModeReason() const {
-    if (panel_->stackMode_ || panel_->stackExtracting_ || !panel_->cachedStackImages_.empty() &&
+    if (panel_->stackMode_ || panel_->stackExtracting_ ||
         std::any_of(panel_->cachedStackReady_.begin(), panel_->cachedStackReady_.end(), [](bool v) { return v; }))
         return QStringLiteral("unsupported_stack_content");
     if (panel_->cachedLineReady_ || panel_->viewport_->isLineSectionReady())

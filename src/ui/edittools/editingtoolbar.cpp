@@ -518,7 +518,7 @@ void PaleoEditingToolbar::refreshCombo()
 
   // The rebuild can change what "current" means — keep canvas/undo watching
   // whatever the combo now shows (a dirty stack keeps its watched layer).
-  QgsVectorLayer *sel = currentLayer();
+  QgsVectorLayer *sel = currentLayer(); if ( !sel && watched && mUndoStack->canUndo() ) sel = watched; // 脏栈保留 watched，不静默 detach
   if ( sel != watched )
   {
     if ( !mUndoStack->setLayer( sel ) )

@@ -6,7 +6,8 @@ namespace paleo::onnx {
 QString boundedFingerprint(const QString &path,QString *error) {
   const auto fail=[&](const QString &code){if(error)*error=code;return QString{};};
   QFile file(path);if(!file.open(QIODevice::ReadOnly))return fail("model_bytes_unavailable");
-  if(file.size()<1 || file.size()>maxModelBytes)return fail("model_byte_budget_exceeded");
+  if(file.size()<1)return fail("model_bytes_unavailable");
+  if(file.size()>maxModelBytes)return fail("model_byte_budget_exceeded");
   QCryptographicHash hash(QCryptographicHash::Sha256);qint64 remaining=maxModelBytes;
   while(!file.atEnd()) {
     const auto chunk=file.read(1024*1024);
@@ -18,7 +19,8 @@ QString boundedFingerprint(const QString &path,QString *error) {
 QByteArray readPinnedBytes(const QString &path,const QString &expectedSha256,QString *error) {
   const auto fail=[&](const QString &code){if(error)*error=code;return QByteArray{};};
   QFile file(path);if(!file.open(QIODevice::ReadOnly))return fail("model_bytes_unavailable");
-  if(file.size()<1 || file.size()>maxModelBytes)return fail("model_byte_budget_exceeded");
+  if(file.size()<1)return fail("model_bytes_unavailable");
+  if(file.size()>maxModelBytes)return fail("model_byte_budget_exceeded");
   QByteArray bytes;QCryptographicHash hash(QCryptographicHash::Sha256);
   while(!file.atEnd()) {
     auto chunk=file.read(1024*1024);

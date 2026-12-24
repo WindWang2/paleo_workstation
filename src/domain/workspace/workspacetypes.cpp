@@ -366,7 +366,10 @@ bool ViewLayoutNode::removeLeaf(const QString &targetInstanceId) {
     if (!first) {
       return false;
     }
-    *this = *first;
+    // 先复制再赋值：直接 *this = *first 会先赋值 first 释放 RHS 唯一引用并销毁
+    // 对象，随后读已释放的 rhs.second（UAF）。
+    ViewLayoutNode kept = *first;
+    *this = std::move(kept);
     return true;
   }
   return removeLeafRecursive(&first, targetInstanceId) ||

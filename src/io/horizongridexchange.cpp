@@ -48,6 +48,7 @@ bool writeHorizonGridExchange(const QString &verifiedCsv, const QString &destina
         return reject(error, QStringLiteral("时间域层位的来源工程、父版本或时间约定不完整"));
     QFile input(verifiedCsv);
     QSaveFile file(destination);
+    file.setDirectWriteFallback(false); // IO-02-F04：rename 失败不得回落截断旧文件
     if (!input.open(QIODevice::ReadOnly) || input.peek(64).split('\n').first().trimmed() != gridHeader ||
         !file.open(QIODevice::WriteOnly) || file.write(header) != header.size())
         return reject(error, QStringLiteral("无法写出指定的时间域格点层位"));

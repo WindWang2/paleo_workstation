@@ -13,6 +13,9 @@ QString text( const char *source )
   return QCoreApplication::translate( "RealizationSet", source );
 }
 
+// 写侧 spin 上限 16；来自工程文件的声明值不信任，封顶防止巨值循环/OOM。
+constexpr int kMaxDeclaredMembers = 4096;
+
 // 成员判定：extra 同带集合锚与合法 index（>=0 的整数）。坏值/缺键不计成员。
 bool memberOf( const CatalogVersion &v, QString *setId, int *index )
 {
@@ -77,7 +80,8 @@ QVector<RealizationSet> enumerateSets( const DataCatalog &catalog )
     m.seed = v.extra.value( kKeySeed ).toULongLong();
     m.fileName = v.fileName;
     bySet[sid].append( m );
-    const int declaredHere = v.extra.value( kKeyMemberCount ).toInt();
+    const int declaredHere =
+        qBound( 0, v.extra.value( kKeyMemberCount ).toInt(), kMaxDeclaredMembers );
     declared[sid] = std::max( declared.value( sid ), declaredHere );
   }
   for ( auto it = bySet.constBegin(); it != bySet.constEnd(); ++it )
@@ -85,7 +89,7 @@ QVector<RealizationSet> enumerateSets( const DataCatalog &catalog )
     RealizationSet set;
     set.setId = it.key();
     set.assetId = it.key(); // 契约：集合即资产
-    set.declaredCount = declared.value( it.key() );
+    set.declaredCount = qBound( 0, declared.value( it.key() ), kMaxDeclaredMembers );
     set.members = it.value();
     const CatalogAsset asset = catalog.assetById( set.assetId );
     set.title = asset.displayName.isEmpty() ? set.assetId : asset.displayName;

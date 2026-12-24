@@ -145,9 +145,18 @@ void TestPredictChallengerR2::challenge1_dynamicShapeZero()
 
   TileInferenceResult res;
   const bool ok = runTileInference( &onnx, req, &res, {}, nullptr, &err );
-  qDebug() << "[Area 1] dyn_zero runTileInference ok:" << ok << "error:" << err;
-  // Note: ONNX protobuf dim_value=0 is technically a dimension of length 0 in ORT.
-  // We document empirical behavior.
+  // 0 维按动态处理（读域取 tile 尺寸）：ORT 拒绝时必须带错误信息，成功则
+  // 必须给出完整 8x8 网格——不再只 qDebug 观察。
+  QCOMPARE( ok, err.isEmpty() );
+  if ( ok )
+  {
+    QCOMPARE( res.grid.rows, 8 );
+    QCOMPARE( res.grid.cols, 8 );
+  }
+  else
+  {
+    QVERIFY( !err.isEmpty() );
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -462,7 +471,14 @@ void TestPredictChallengerR2::challenge5_sanitizeModelInputWithNoDataMinus9999()
   // Observe: NaN is masked as false. But is -9999.0f masked?
   // -9999.0f is finite, so sanitizeModelInput leaves valid[0] == true!
   QCOMPARE( valid[1], false );
-  // Note: valid[0] remains TRUE, meaning -9999 is passed to model as a valid float!
+  // 当前契约：-9999 是有限值，sanitizeModelInput 只掩膜非有限值；valid[0]
+  // 保持 true 且值不变，非有限输入被置 0 喂模型。若日后掩膜 -9999，此断言
+  // 会变红并提示更新契约。
+  QCOMPARE( bad, 1 );
+  QCOMPARE( valid[0], true );
+  QCOMPARE( valid[2], true );
+  QCOMPARE( data[0], -9999.0f );
+  QCOMPARE( data[1], 0.0f );
 }
 
 void TestPredictChallengerR2::challenge5_softmaxGridProbabilitiesWithMinus9999()
@@ -533,13 +549,9 @@ void TestPredictChallengerR2::challenge5_onnxLocalPredictorWithMinus9999Input()
 
   // Cell 0 had NaN -> masked as invalid -> rawClass = 255 -> cells[0] = -9999.
   QCOMPARE( cells[0], -9999 );
-
-  // Cell 1 had -9999.0f -> NOT masked by sanitizeModelInput -> fed to model:
-  // y[0] = -1.0*(-9999) = 9999
-  // y[1] = 1.0*(-9999) = -9999
-  // y[2] = 0.1
-  // argmax = 0 -> maps to facies[0].code = 1!
-  // Notice: The NoData pixel -9999.0f was treated as valid data and predicted as Facies 1!
+  // 当前契约：cell 1 的 -9999.0f 未被 sanitizeModelInput 掩膜，按有效值喂模型
+  // （y[0]=9999, y[1]=-9999, y[2]=0.1 → argmax 0 → facies[0].code=1）。
+  QCOMPARE( cells[1], 1 );
 }
 
 int main( int argc, char *argv[] )

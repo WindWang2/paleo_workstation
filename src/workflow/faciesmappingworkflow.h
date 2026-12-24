@@ -50,7 +50,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT FaciesMappingWorkflow : public QObject
     {
       QString id;   // "factor:sandthick" / "remote_prediction" / …
       QString kind; // "factor"|"prediction"（诊断/面板分组用）
-      double weight = 1.0;
+      double weight = 1.0; // 预留：当前合成权重由请求 factorWeight/predictionWeight 决定
       std::vector<SamplePoint> points;
     };
     struct HardLineInput
@@ -80,6 +80,9 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT FaciesMappingWorkflow : public QObject
       std::vector<HardLineInput> hardLines;
       // 阶段3 附加点证据源（井相点票由阶段1 优势相行派生，不在这里重复给）。
       std::vector<SampleSourceInput> extraSources;
+      // 上游来源版本/源路径（井相属性快照、约束快照、等值线父栅格等）：
+      // 由装配/调用方显式收集；空则不伪造父版本（WF-07-F04）。
+      QStringList parentPaths;
 
       // 证据合成权重（持久化进 catalog 版本 extra = job params）。
       double wellWeight = 1.0;

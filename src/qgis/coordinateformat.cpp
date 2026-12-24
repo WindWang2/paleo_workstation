@@ -52,7 +52,12 @@ bool ordinate(const QString &text, bool easting, const QgsCoordinateReferenceSys
     if (crs.isGeographic())
     {
       const double degrees = QgsCoordinateUtils::degreeToDecimal(numeric, &suffixOk, &suffixEasting);
-      if (suffixOk && suffixEasting == easting && std::isfinite(degrees)) *value = degrees;
+      if (suffixOk)
+      {
+        if (suffixEasting != easting || !std::isfinite(degrees))
+          return fail(error, QObject::tr("“%1”不是有效的十进制坐标，或半球方向与坐标轴不符。").arg(input));
+        *value = degrees;
+      }
     }
     if (!suffixOk && !decimal(numeric, value))
       return fail(error, QObject::tr("“%1”不是有效的十进制坐标；经纬度也可带 N/S/E/W 后缀。").arg(input));

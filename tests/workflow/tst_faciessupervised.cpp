@@ -9,6 +9,7 @@
 #include "services/faciesclassificationservice.h"
 #include "services/faciestraining.h"
 #include "workflow/faciesclassify.h"
+#include <QCoreApplication>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -1281,7 +1282,10 @@ void TestFaciesSupervised::staleModelGate() {
   wf.train(o);
   wf.clearTraining();
   blocker->requestCancel();
-  QTRY_COMPARE(trained.count(), 0);
+  // 等任务池排空（含排队的陈旧 train 任务真正终态），再断言模型未复活。
+  QTRY_COMPARE_WITH_TIMEOUT(rig.tasks.runningCount(), 0, 10000);
+  QCoreApplication::processEvents();
+  QCOMPARE(trained.count(), 0);
   QVERIFY(wf.trainingSet().labels.empty());
   QSignalSpy failed2(&wf, &FaciesClassifyWorkflow::failed);
   QVERIFY(!wf.classify(o)); // 模型未复活

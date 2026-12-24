@@ -199,8 +199,9 @@ def main() -> None:
                          "(overrides --inlines; keeps ordinal conventions)")
     args = ap.parse_args()
     # --mb 模式的生产形状默认：区分「用户显式传参」与「小夹具默认」
-    args.samples_given = "--samples" in sys.argv
-    args.xlines_given = "--xlines" in sys.argv
+    # （argparse 支持 --samples=128 等号写法，不能只比对裸 token）。
+    args.samples_given = any(a == "--samples" or a.startswith("--samples=") for a in sys.argv)
+    args.xlines_given = any(a == "--xlines" or a.startswith("--xlines=") for a in sys.argv)
 
     if args.mb > 0:
         build_big(args)

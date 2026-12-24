@@ -150,7 +150,8 @@ void VdbDownloadPage::reflowPackagePane(bool stacked) {
 }
 
 void VdbDownloadPage::requestPackagePage(int page) {
-  const int target = qMax(1, page);
+  int target = qMax(1, page);
+  if (m_packagePageCount > 0) target = qMin(target, m_packagePageCount);
   const QString software = m_source ? m_source->currentData().toString() : QString();
   const QString creator = m_creator ? m_creator->text().trimmed() : QString();
   emit packagesRequested(target, kVdbPageSize, software, creator);
@@ -160,9 +161,9 @@ void VdbDownloadPage::setPackages(const QVector<VdbPackage> &packages, qint64 to
                                   bool emitSelected) {
   m_packages = packages;
   m_packageTotal = qMax<qint64>(total >= 0 ? total : packages.size(), packages.size());
-  m_packagePage = qMax(1, currentPage);
   const int safeSize = qMax(1, pageSize);
   m_packagePageCount = qMax(1, int((m_packageTotal + safeSize - 1) / safeSize));
+  m_packagePage = qBound(1, currentPage, m_packagePageCount);
 
   const QSignalBlocker blocker(m_packageTable);
   m_packageTable->setRowCount(packages.size());
@@ -186,7 +187,9 @@ void VdbDownloadPage::setPackages(const QVector<VdbPackage> &packages, qint64 to
   updatePackagePager();
 
   if (packages.isEmpty()) {
+    const bool hadSelected = !m_selectedPackageId.isEmpty();
     m_selectedPackageId.clear();
+    if (hadSelected && emitSelected) emit packageSelected(QString());
     return;
   }
   const int selectRow = matchRow >= 0 ? matchRow : 0;

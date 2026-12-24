@@ -202,6 +202,20 @@ void TestH7ResultBudget::unicodePiecesFitQuotaAndReassemble() {
   const auto belowFloor = store.read({{"result_ref", reference}}, 500);
   QCOMPARE(belowFloor.value("code").toString(), QStringLiteral("value_exceeds_page_budget"));
   QCOMPARE(store.lastReadEnvelopeBytes(), 0);
+  // 用页 envelope 介于 500 与 768 之间的小成员钉住「只向下收紧」：
+  // hostQuota=500 拒绝、hostQuota=768 成功（若误夹到 768，500 断言会失败）。
+  const QJsonObject boundedValue{{"big", QString(4000, QLatin1Char('b'))},
+                                 {"small", QString(120, QLatin1Char('x'))}};
+  const auto boundedRef = resultRef(store.encode(raw(boundedValue), true, 1024));
+  QVERIFY(!boundedRef.isEmpty());
+  const QJsonObject smallRequest{{"result_ref", boundedRef}, {"selector", "/small"}};
+  const auto tightened = store.read(smallRequest, 500);
+  QCOMPARE(tightened.value("code").toString(), QStringLiteral("value_exceeds_page_budget"));
+  QCOMPARE(store.lastReadEnvelopeBytes(), 0);
+  const auto atFloor = store.read(smallRequest, 768);
+  QCOMPARE(atFloor.value("code").toString(), QStringLiteral("ok"));
+  QVERIFY(fits(atFloor, 768));
+  QCOMPARE(store.lastReadEnvelopeBytes(), 768);
   QCOMPARE(store.read({{"result_ref", reference}, {"selector", 12}}).value("code").toString(),
            QStringLiteral("invalid_result_selector"));
   QCOMPARE(store.lastReadEnvelopeBytes(), 0);

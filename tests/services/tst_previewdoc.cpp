@@ -305,6 +305,7 @@ private slots:
     PreviewDocService doc(stack->importSvc.get());
     doc.setTaskService(&tasks);
     QSignalSpy failSpy(&doc, &PreviewDocService::seismicSectionFailed);
+    QSignalSpy readySpy(&doc, &PreviewDocService::seismicSectionReady);
 
     doc.requestSection(sgy.assetId, sgy.versionId, sgy.absPath,
                        /*managed=*/false,
@@ -314,9 +315,25 @@ private slots:
     QCoreApplication::processEvents();
     QCOMPARE(failSpy.count(), 1);
     QVERIFY2(failSpy.at(0).at(1).toString().contains(QStringLiteral("SHA"),
-                                                   Qt::CaseInsensitive)
-                 || !failSpy.at(0).at(1).toString().isEmpty(),
-             "sha 失配应有如实失败原因");
+                                                   Qt::CaseInsensitive),
+             qPrintable(failSpy.at(0).at(1).toString()));
+
+    // 会话内缓存：同 (asset,version,指纹) 校验通过后记入证明，后续判定
+    // 直接短路（不读盘——用不存在的路径调用 verifyExternalSha 仍放行）。
+    const SgyRef ok = importSgy(stack.get());
+    QVERIFY(!ok.assetId.isEmpty());
+    doc.requestSection(ok.assetId, ok.versionId, ok.absPath, /*managed=*/false,
+                       ok.sha, true, 1000);
+    QCoreApplication::processEvents();
+    QCOMPARE(readySpy.count(), 1);
+    CatalogVersion verified = stack->importSvc->catalog()->versionById(ok.versionId);
+    verified.managed = false;
+    verified.sha256 = ok.sha;
+    QVERIFY(doc.externalShaVerified(ok.assetId, verified));
+    CatalogVersion bogus = verified;
+    bogus.path = tmp.filePath(QStringLiteral("does-not-exist.sgy"));
+    QString cacheErr;
+    QVERIFY2(doc.verifyExternalSha(ok.assetId, bogus, &cacheErr), qPrintable(cacheErr));
   }
 };
 

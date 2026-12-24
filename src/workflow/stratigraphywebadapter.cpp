@@ -454,7 +454,8 @@ QJsonObject computeCrosswell(paleo::data::InterpretationDocument &document,
     long long id = 0;
     const paleo::data::WellInterpretation *well = nullptr;
     std::optional<FeatureBank> bank;
-    std::map<std::string, std::pair<std::vector<CrosswellInterval>, std::vector<std::string>>> levels;
+    std::map<std::pair<std::string, std::string>,
+             std::pair<std::vector<CrosswellInterval>, std::vector<std::string>>> levels;
   };
   std::vector<WellData> data;
   for (long long id : wellIds) {
@@ -472,9 +473,31 @@ QJsonObject computeCrosswell(paleo::data::InterpretationDocument &document,
       if (!top || !bottom || !(bottom->md > top->md))
         continue;
       const std::string level = cycle.level == 3 ? "L3" : cycle.level == 4 ? "L4" : "local";
-      auto &target = row.levels[level];
+      auto &target = row.levels[{level, cycle.segmentId}];
       target.first.push_back({top->md, bottom->md, false});
       target.second.push_back(cycle.id);
+    }
+    for (auto &bucket : row.levels) {
+      auto &intervals = bucket.second.first;
+      auto &ids = bucket.second.second;
+      std::vector<std::size_t> order(intervals.size());
+      for (std::size_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+      std::sort(order.begin(), order.end(), [&](std::size_t l, std::size_t r) {
+        if (intervals[l].topMd != intervals[r].topMd)
+          return intervals[l].topMd < intervals[r].topMd;
+        return intervals[l].bottomMd < intervals[r].bottomMd;
+      });
+      std::vector<CrosswellInterval> sortedIntervals;
+      std::vector<std::string> sortedIds;
+      sortedIntervals.reserve(order.size());
+      sortedIds.reserve(order.size());
+      for (std::size_t i : order) {
+        sortedIntervals.push_back(intervals[i]);
+        sortedIds.push_back(ids[i]);
+      }
+      intervals = std::move(sortedIntervals);
+      ids = std::move(sortedIds);
     }
     data.push_back(std::move(row));
   }
@@ -532,18 +555,22 @@ QJsonObject computeCrosswell(paleo::data::InterpretationDocument &document,
     const auto &left = data[leftIndex];
     const auto &right = data[rightIndex];
     for (const std::string level : {"L3", "L4", "local"}) {
-      const auto leftLevel = left.levels.find(level);
-      const auto rightLevel = right.levels.find(level);
-      if (leftLevel == left.levels.end() || rightLevel == right.levels.end())
-        continue;
-      const auto &leftRows = leftLevel->second.first;
-      const auto &rightRows = rightLevel->second.first;
-      if (leftRows.empty() || rightRows.empty())
-        continue;
-      const auto alignment = orderedIntervalMatches(leftRows, rightRows, *left.bank, *right.bank);
-      for (const auto &match : alignment.matches) {
-        const std::string &leftObject = leftLevel->second.second[static_cast<std::size_t>(match.left)];
-        const std::string &rightObject = rightLevel->second.second[static_cast<std::size_t>(match.right)];
+      for (const auto &leftBucket : left.levels) {
+        if (leftBucket.first.first != level)
+          continue;
+        const auto rightBucket = right.levels.find(leftBucket.first);
+        if (rightBucket == right.levels.end())
+          continue;
+        const auto &leftRows = leftBucket.second.first;
+        const auto &rightRows = rightBucket->second.first;
+        if (leftRows.empty() || rightRows.empty())
+          continue;
+        const auto alignment = orderedIntervalMatches(leftRows, rightRows, *left.bank, *right.bank);
+        for (const auto &match : alignment.matches) {
+          const std::string &leftObject =
+              leftBucket.second.second[static_cast<std::size_t>(match.left)];
+          const std::string &rightObject =
+              rightBucket->second.second[static_cast<std::size_t>(match.right)];
         // Never duplicate a manual or confirmed link covering the same objects.
         const auto duplicate = std::find_if(document.links.begin(), document.links.end(),
             [&](const auto &link) {
@@ -562,7 +589,8 @@ QJsonObject computeCrosswell(paleo::data::InterpretationDocument &document,
           continue;
         }
         paleo::data::InterpretationLink link;
-        link.id = "weblink-" + leftObject + "-" + rightObject;
+        link.id = "weblink-" + std::to_string(left.id) + "-" + leftObject + "-" +
+                  std::to_string(right.id) + "-" + rightObject;
         link.left.wellId = left.id;
         link.left.type = "cycles";
         link.left.objectId = leftObject;
@@ -590,6 +618,7 @@ QJsonObject computeCrosswell(paleo::data::InterpretationDocument &document,
             rightRows[static_cast<std::size_t>(match.right)].topMd,
             static_cast<double>(leftIndex) * 1000.0 + 400.0,
             static_cast<double>(rightIndex) * 1000.0 - 400.0, 3, 0.0});
+        }
       }
     }
   }

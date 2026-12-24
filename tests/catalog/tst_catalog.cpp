@@ -2531,8 +2531,17 @@ void TestCatalog::sqliteOpenCostAttribution()
 
   // (1) 只读连接裸开：不含建表/备份/checkpoint，是「碰一下这个库」的下限。
   qint64 roOpenMs = -1;
+  qint64 integrityMs = -1;
+  qint64 readAllMs = -1;
+  int rows = 0;
+  qint64 readTablesMs = -1;
+  int tableRows = 0;
+  qint64 schemaExecMs = -1;
+  int schemaStmts = 0;
+  const QString probeName = QStringLiteral("dataperf_probe_%1").arg(++g_catalogSqlConn);
+  {
   QSqlDatabase probe =
-      QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("dataperf_probe"));
+      QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), probeName);
   probe.setDatabaseName(sqlitePath);
   probe.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
   {
@@ -2542,7 +2551,6 @@ void TestCatalog::sqliteOpenCostAttribution()
     QVERIFY2(opened, qPrintable(probe.lastError().text()));
   }
 
-  qint64 integrityMs = -1;
   {
     QSqlQuery q(probe);
     clock.start();
@@ -2552,8 +2560,6 @@ void TestCatalog::sqliteOpenCostAttribution()
     }
     integrityMs = clock.elapsed();
   }
-  qint64 readAllMs = -1;
-  int rows = 0;
   {
     QSqlQuery q(probe);
     clock.start();
@@ -2564,8 +2570,6 @@ void TestCatalog::sqliteOpenCostAttribution()
   }
   // 全表装载（loadTables 的等价物）：稳态 open 要把五张表全读进内存再建索引，
   // 上面只量了 entities 一张，这里补齐。
-  qint64 readTablesMs = -1;
-  int tableRows = 0;
   {
     QSqlQuery q(probe);
     clock.start();
@@ -2582,8 +2586,6 @@ void TestCatalog::sqliteOpenCostAttribution()
   // 建表脚本（execScript(kSchemaSql)，每次可写 open 都整批跑一遍 CREATE TABLE
   // IF NOT EXISTS / CREATE INDEX IF NOT EXISTS）：在只读连接上跑不了（要写锁），
   // 所以把 sqlite_master 里的建表语句原样拿到一个临时库上重放一次计价。
-  qint64 schemaExecMs = -1;
-  int schemaStmts = 0;
   {
     QStringList ddl;
     {
@@ -2610,38 +2612,42 @@ void TestCatalog::sqliteOpenCostAttribution()
     const QString scratch = QDir(metaDir).filePath(QStringLiteral("perf-scratch.sqlite"));
     QFile::remove(scratch);
     QVERIFY2(QFile::copy(sqlitePath, scratch), "cannot stage the schema-replay probe database");
-    QSqlDatabase sc =
-        QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("dataperf_scratch"));
-    sc.setDatabaseName(scratch);
-    QVERIFY2(sc.open(), qPrintable(sc.lastError().text()));
-    QString schemaErr;
-    clock.start();
-    for (const QString &s : ddl)
+    const QString scratchName = QStringLiteral("dataperf_scratch_%1").arg(++g_catalogSqlConn);
     {
-      QSqlQuery q(sc);
-      if (q.exec(s))
-        ++schemaStmts;
-      else if (schemaErr.isEmpty())
-        schemaErr = q.lastError().text();
+      QSqlDatabase sc = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), scratchName);
+      sc.setDatabaseName(scratch);
+      QVERIFY2(sc.open(), qPrintable(sc.lastError().text()));
+      QString schemaErr;
+      clock.start();
+      for (const QString &s : ddl)
+      {
+        QSqlQuery q(sc);
+        if (q.exec(s))
+          ++schemaStmts;
+        else if (schemaErr.isEmpty())
+          schemaErr = q.lastError().text();
+      }
+      schemaExecMs = clock.elapsed();
+      if (!schemaErr.isEmpty())
+        qInfo("catalog schema replay: %d/%d statements ok, first error: %s", schemaStmts, int(ddl.size()),
+              qPrintable(schemaErr));
+      sc.close();
     }
-    schemaExecMs = clock.elapsed();
-    if (!schemaErr.isEmpty())
-      qInfo("catalog schema replay: %d/%d statements ok, first error: %s", schemaStmts, int(ddl.size()),
-            qPrintable(schemaErr));
-    sc.close();
-    QSqlDatabase::removeDatabase(QStringLiteral("dataperf_scratch"));
+    QSqlDatabase::removeDatabase(scratchName);
     QFile::remove(scratch);
     QFile::remove(scratch + QStringLiteral("-wal"));
     QFile::remove(scratch + QStringLiteral("-shm"));
   }
   probe.close();
-  QSqlDatabase::removeDatabase(QStringLiteral("dataperf_probe"));
+  }
+  QSqlDatabase::removeDatabase(probeName);
 
   // (2) 可写连接裸开 + wal_checkpoint(TRUNCATE)：稳态 open 每次必跑的那半套。
   qint64 rwOpenMs = -1, checkpointMs = -1;
+  const QString rwName = QStringLiteral("dataperf_probe_rw_%1").arg(++g_catalogSqlConn);
   {
     QSqlDatabase rw =
-        QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("dataperf_probe_rw"));
+        QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), rwName);
     rw.setDatabaseName(sqlitePath);
     clock.start();
     const bool opened = rw.open();
@@ -2652,8 +2658,8 @@ void TestCatalog::sqliteOpenCostAttribution()
     q.exec(QStringLiteral("PRAGMA wal_checkpoint(TRUNCATE)"));
     checkpointMs = clock.elapsed();
     rw.close();
-    QSqlDatabase::removeDatabase(QStringLiteral("dataperf_probe_rw"));
   }
+  QSqlDatabase::removeDatabase(rwName);
 
   // (3) 备份轮转：CatalogStore::rotateFiles 每次可写 open 都要 QFile::copy
   //     一整份 primary（外加 .bak/.bak.2 两次改名）。这里量同尺寸文件拷贝的

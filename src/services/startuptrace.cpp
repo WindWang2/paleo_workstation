@@ -9,6 +9,7 @@
 #include <QJsonValue>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QSaveFile>
 
 #include <QGlobalStatic>
 
@@ -120,16 +121,19 @@ bool finish()
       return false;
     if (t->processToMainMs < 0.0)
       t->processToMainMs = readProcessToMainMs();
-    t->finished = true;
   }
-  QFile f(path);
-  if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+  const QByteArray payload = toJson();
+  QSaveFile f(path);
+  if (!f.open(QIODevice::WriteOnly) ||
+      f.write(payload) != payload.size() || !f.commit())
   {
+    f.cancelWriting();
     std::fprintf(stderr, "paleo: PALEO_STARTUP_TRACE 无法写入 %s\n",
                  qPrintable(path));
     return false;
   }
-  f.write(toJson());
+  QMutexLocker lock(&t->mutex);
+  t->finished = true;
   return true;
 }
 

@@ -11,8 +11,11 @@
 #include <QVariantMap>
 
 void SectionSetupDialog::requestWellOrder(const QStringList &ids) {
-  m_pendingWellOrder=ids;
-  if(m_wells->count())applyWellOrder(ids);
+  if(m_wells->count()) {
+    applyWellOrder(ids);
+    m_pendingWellOrder.clear(); // 已立即应用：不留在 pending 覆盖后续 setWells 刷新
+  } else
+    m_pendingWellOrder=ids; // 空列表排队，待 setWells 到达应用一次
 }
 
 void SectionSetupDialog::applyWellOrder(const QStringList &ids) {

@@ -48,7 +48,8 @@ using namespace paleo::pagesinternal;
 void DataListPanel::setImportToolsEnabled(bool enabled, const QString &reason)
 {
   for (const char *name : {"importAddData", "importOfflineBasemap", "importWells", "importWellLogs", "importSeismic",
-                           "importBoundary", "importFolder", "importFiles", "importPaleomap", "importPaleomapFolder"})
+                           "importBoundary", "importFolder", "importFiles", "importPaleomap", "importPaleomapFolder",
+                           "receiveOriginalPackage"})
     if (auto *button = findChild<QPushButton *>(QLatin1String(name))) {
       if (enabled) {
         button->setEnabled(true);

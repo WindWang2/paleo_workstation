@@ -176,16 +176,24 @@ void CacheAsyncTests::cancelReachesCooperativeWorker()
 {
   PaleoTaskService svc;
   std::atomic_bool sawCancel{false};
+  std::atomic_bool started{false};
   PaleoTask *task = svc.start(QStringLiteral("cancellable"), [&](PaleoTask *t) -> QString {
+    started.store(true);
     for (int i = 0; i < 100 && !t->cancelRequested(); ++i)
       QThread::msleep(20);
     sawCancel.store(t->cancelRequested());
     return t->cancelRequested() ? QString() : QStringLiteral("not cancelled");
   });
-  QThread::msleep(60);
+  // 等 worker 真正进入闭包再取消：固定 msleep 在慢机上会撞上排队取消路径。
+  QElapsedTimer waitStart;
+  waitStart.start();
+  while (!started.load() && waitStart.elapsed() < paleo::perfbudget::relaxedBudgetMs(5000))
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+  const bool startedInTime = started.load();
   task->requestCancel();
   spinUntil(task, 5000);
   QCoreApplication::processEvents();
+  QVERIFY2(startedInTime, "worker did not start before cancel");
   QVERIFY(sawCancel.load());
   QCOMPARE(task->state(), PaleoTask::State::Cancelled);
 }
@@ -267,14 +275,21 @@ void CacheAsyncTests::lowPriorityDoesNotBlockHigh()
 {
   // D4.6 语义面：低优长任务占满池时，高优任务仍能在其之前拿到线程。
   PaleoTaskService svc;
+  const int lowCount = svc.maxWorkerThreads();
+  std::atomic_int started{0};
   QVector<PaleoTask *> lows;
-  for (int i = 0; i < 4; ++i)
-    lows.append(svc.start(QStringLiteral("slowlow%1").arg(i), [](PaleoTask *t) -> QString {
-      for (int i = 0; i < 100 && !t->cancelRequested(); ++i)
+  for (int i = 0; i < lowCount; ++i)
+    lows.append(svc.start(QStringLiteral("slowlow%1").arg(i), [&](PaleoTask *t) -> QString {
+      started.fetch_add(1);
+      for (int i = 0; i < 25 && !t->cancelRequested(); ++i)
         QThread::msleep(20);
       return QString();
     }, QString(), PaleoTask::Priority::Low));
-  QThread::msleep(80); // 低优已占住 4 线程
+  QElapsedTimer gate;
+  gate.start();
+  while (started.load() < lowCount && gate.elapsed() < paleo::perfbudget::relaxedBudgetMs(5000))
+    QThread::msleep(1);
+  const bool poolOccupied = started.load() >= lowCount;
   QElapsedTimer highTimer;
   highTimer.start();
   PaleoTask *high = svc.start(QStringLiteral("fasthigh"), [](PaleoTask *) -> QString {
@@ -287,6 +302,7 @@ void CacheAsyncTests::lowPriorityDoesNotBlockHigh()
   for (PaleoTask *l : lows)
     spinUntil(l, 5000);
   QCoreApplication::processEvents();
+  QVERIFY2(poolOccupied, "低优未占满线程池");
   QCOMPARE(high->state(), PaleoTask::State::Succeeded);
   // Windows 2 核 runner 的线程池调度/唤醒更慢（实测 2.4s）——语义是
   // 「高优先于低优完成」而非绝对墙钟，按平台放缩预算。

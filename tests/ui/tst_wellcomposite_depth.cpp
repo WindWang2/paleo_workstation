@@ -493,8 +493,8 @@ private slots:
 
     // 程序化点击中点 → 请求滚动（现有 handleMouseAt 行为）
     QWidget *bar = panel.legendWidget()->miniBar();
-    if (!bar->isVisible() || bar->width() <= 0)
-      QSKIP("[known] 迷你导航条在当前布局下不可见/无宽度，无法做点击断言");
+    QVERIFY2(bar->isVisible() && bar->width() > 0,
+             "迷你导航条在面板布局下应可见且有宽度");
     QTest::mouseClick(bar, Qt::LeftButton, Qt::NoModifier, QPoint(bar->width() / 2, bar->height() / 2));
     QCOMPARE(spy.count(), 1); // 按下发一次跳转请求，松开不再发
     QVERIFY(std::isfinite(spy.first().at(0).toDouble()));

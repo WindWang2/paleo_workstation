@@ -74818,5 +74818,13 @@ net_gross=0.62</translation>
         <source>随打开视图自动同步的伴生参考层</source>
         <translation>Companion reference layer synced with open views</translation>
     </message>
+    <message>
+        <source>已拖入并叠加 %1 个辅助参考图层</source>
+        <translation>Dropped and overlaid %1 auxiliary reference layer(s)</translation>
+    </message>
+    <message>
+        <source>拖放叠加辅助图层</source>
+        <translation>Drop Overlay Auxiliary Layer</translation>
+    </message>
 </context>
 </TS>

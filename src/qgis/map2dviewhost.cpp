@@ -4,10 +4,13 @@
 #include "onlinebasemap.h"
 #include "projectmapreference.h"
 #include "qgiscanvascontroller.h"
+#include "qgisauxiliarylayerhelper.h"
 #include "qgisprojectservice.h"
 #include "../catalog/datacatalog.h"
 
 #include <QColor>
+#include <QDropEvent>
+#include <QEvent>
 #include <QScopedValueRollback>
 #include <QVBoxLayout>
 
@@ -60,6 +63,14 @@ Map2DViewHost::Map2DViewHost(QgisProjectService *projectSvc,
   m_canvas->enableAntiAliasing(true);
   m_canvas->setCanvasColor(Qt::white); // DESIGN.md: map paper surface does not invert in dark mode
   m_canvas->setFocusPolicy(Qt::ClickFocus);
+  setAcceptDrops(true);
+  installEventFilter(this);
+  m_canvas->setAcceptDrops(true);
+  m_canvas->installEventFilter(this);
+  if (QWidget *vp = m_canvas->viewport()) {
+    vp->setAcceptDrops(true);
+    vp->installEventFilter(this);
+  }
 
   m_panTool = new QgsMapToolPan(m_canvas);
   m_panTool->setParent(m_canvas);
@@ -481,4 +492,27 @@ void Map2DViewHost::emitCurrentExtent() {
     return;
   }
   emit extentChanged(minX, minY, maxX, maxY, crsAuthId(), scale());
+}
+
+bool Map2DViewHost::eventFilter(QObject *watched, QEvent *event) {
+  if (!m_teardown &&
+      (watched == this || watched == m_canvas || (m_canvas && watched == m_canvas->viewport()))) {
+    const QEvent::Type t = event->type();
+    if (t == QEvent::DragEnter || t == QEvent::DragMove) {
+      auto *de = static_cast<QDropEvent *>(event);
+      if (QgisAuxiliaryLayerHelper::canAcceptOverlayDrop(de->mimeData())) {
+        de->acceptProposedAction();
+        return true;
+      }
+    } else if (t == QEvent::Drop) {
+      auto *drop = static_cast<QDropEvent *>(event);
+      const auto payload = QgisAuxiliaryLayerHelper::parseOverlayDrop(drop->mimeData());
+      if (!payload.isEmpty()) {
+        drop->acceptProposedAction();
+        emit overlayDropped(payload.assetIds, payload.declaredLayerIds, payload.localFiles);
+        return true;
+      }
+    }
+  }
+  return QWidget::eventFilter(watched, event);
 }

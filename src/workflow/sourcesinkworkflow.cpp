@@ -152,7 +152,8 @@ paleo::VoidResult SourceSinkWorkflow::syncWorkingCopyToLayers()
   if ( !m_hasDocument || m_workingCopyPath.isEmpty() )
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_working_copy" ),
                                      QStringLiteral( "没有已打开的源汇系统工作副本" ) );
-  const auto r = loadIntoProject( m_workingCopyPath, m_doc.title, m_doc.binding.unitId, m_canvasCtl );
+  const auto r = loadIntoProject( m_workingCopyPath, m_doc.title, m_doc.binding.unitId,
+                                  m_canvasCtl, m_layerSvc, false );
   if ( !r )
     return paleo::VoidResult::error( r.code(), r.message() );
   return paleo::VoidResult::ok( {} );

@@ -74260,5 +74260,13 @@ net_gross=0.62</translation>
         <source>随打开视图自动同步的伴生参考层</source>
         <translation>随打开视图自动同步的伴生参考层</translation>
     </message>
+    <message>
+        <source>已拖入并叠加 %1 个辅助参考图层</source>
+        <translation>已拖入并叠加 %1 个辅助参考图层</translation>
+    </message>
+    <message>
+        <source>拖放叠加辅助图层</source>
+        <translation>拖放叠加辅助图层</translation>
+    </message>
 </context>
 </TS>

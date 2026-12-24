@@ -15,6 +15,7 @@
 
 class DataCatalog;
 class QgisCanvasController;
+class QgisLayerService;
 
 // workflow/ — 源汇沉积系统工作流编排（无 QtWidgets、无 Qgs* 符号）。
 //
@@ -40,6 +41,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
 
     void bindProject( DataCatalog *catalog, const QString &projectDir );
     void setCanvasController( QgisCanvasController *canvasCtl ) { m_canvasCtl = canvasCtl; }
+    void setLayerService( QgisLayerService *layerSvc ) { m_layerSvc = layerSvc; }
     DataCatalog *catalog() const { return m_catalog; }
     QString projectDir() const { return m_projectDir; }
 
@@ -102,6 +104,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
 
     DataCatalog *m_catalog = nullptr;
     QgisCanvasController *m_canvasCtl = nullptr;
+    QgisLayerService *m_layerSvc = nullptr;
     QString m_projectDir;
     bool m_readOnly = false;
     bool m_hasDocument = false;

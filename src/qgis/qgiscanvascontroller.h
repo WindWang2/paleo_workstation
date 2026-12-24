@@ -66,6 +66,12 @@ class PALEO_DATA_GIS_EXPORT QgisCanvasController : public QObject
 
   signals:
     void selectionBroadcast(const QStringList &featureIds, const QString &origin);
+    void overlayDropped(const QStringList &assetIds,
+                        const QStringList &declaredLayerIds,
+                        const QStringList &localFiles);
+
+  protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
   private:
     // Attach a QgsLayerTreeMapCanvasBridge between the canvas and the resolved

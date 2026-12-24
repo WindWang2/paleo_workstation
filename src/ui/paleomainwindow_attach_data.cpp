@@ -181,6 +181,20 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
         statusBar()->showMessage(msg, 6000);
     }, Qt::UniqueConnection);
   }
+  if (m_canvasCtl) {
+    connect(m_canvasCtl, &QgisCanvasController::overlayDropped, this,
+            [this](const QStringList &assets, const QStringList &decls, const QStringList &files) {
+      DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+      const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+      QStringList errs;
+      const int added = QgisAuxiliaryLayerHelper::applyOverlayDrop(
+          m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, assets, decls, files, true, &errs);
+      if (!errs.isEmpty())
+        PaleoNotify::warning(this, tr("拖放叠加辅助图层"), errs.join(QLatin1Char('\n')));
+      if (added > 0 && statusBar())
+        statusBar()->showMessage(tr("已拖入并叠加 %1 个辅助参考图层").arg(added), 5000);
+    }, Qt::UniqueConnection);
+  }
   if (!m_projectSvc) return;
   dataPage->setProjectService(m_projectSvc);
   connect(m_projectSvc, &QgisProjectService::openFinished, this, [this](bool success) {

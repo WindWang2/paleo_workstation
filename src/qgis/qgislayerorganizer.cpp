@@ -129,9 +129,16 @@ int QgisLayerOrganizer::groupRank( const QString &group )
       QStringLiteral( "01_Base" ),          QStringLiteral( "00_Data" ) };
   const int idx = topDown.indexOf( root );
   const int base = idx < 0 ? int( topDown.size() ) * 10 : idx * 10;
-  // 子路径（04_SingleFactor/Contours）排在同根组平级成员之前：其产物是
-  // 注释/成图层，压在因素栅格与约束线上。
-  return canonical.contains( QLatin1Char( '/' ) ) ? base - 1 : base;
+  // 子路径排在同根组平级成员之前（较小秩次更靠上、最后绘制）：
+  // 伴生参考层 > 源汇参考/编辑层 > 其他子组（如 04_SingleFactor/Contours）。
+  if ( !canonical.contains( QLatin1Char( '/' ) ) )
+    return base;
+  if ( canonical == PaleoLayerVocabulary::kCompanionRefGroup )
+    return base - 3;
+  if ( canonical == PaleoLayerVocabulary::kSourceSinkRefGroup
+       || canonical == PaleoLayerVocabulary::kSourceSinkGroup )
+    return base - 2;
+  return base - 1;
 }
 
 QgisLayerOrganizer::Zone QgisLayerOrganizer::zoneFor( const QString &horizon,
@@ -139,9 +146,13 @@ QgisLayerOrganizer::Zone QgisLayerOrganizer::zoneFor( const QString &horizon,
 {
   if ( !horizon.isEmpty() )
     return Zone::HorizonGroup;
-  if ( PaleoLayerVocabulary::groupRoot( PaleoLayerVocabulary::canonicalize( group ) )
-       == QLatin1String( "00_Data" ) )
+  const QString canonical = PaleoLayerVocabulary::canonicalize( group );
+  if ( PaleoLayerVocabulary::groupRoot( canonical ) == QLatin1String( "00_Data" ) )
     return Zone::SharedData;
+  if ( canonical == PaleoLayerVocabulary::kCompanionRefGroup
+       || canonical == PaleoLayerVocabulary::kSourceSinkRefGroup
+       || canonical == PaleoLayerVocabulary::kSourceSinkGroup )
+    return Zone::SharedOverlay;
   return Zone::SharedFlat;
 }
 
@@ -265,6 +276,42 @@ void QgisLayerOrganizer::desiredSlot( const LayerDeclaration &decl,
     for ( int i = 0; i < kids.size(); ++i )
     {
       const Zone z = zoneOfNode( kids.at( i ) );
+      if ( z == Zone::SharedOverlay || z == Zone::HorizonGroup || z == Zone::SharedFlat )
+      {
+        *index = i;
+        return;
+      }
+    }
+    *index = kids.size();
+    return;
+  }
+
+  if ( zone == Zone::SharedOverlay )
+  {
+    *parent = root;
+    const auto overlayRank = []( const LayerDeclaration &d ) {
+      int sub = 1;
+      if ( d.layerId.endsWith( QLatin1String( ".sources" ) ) )
+        sub = 0;
+      else if ( d.layerId.endsWith( QLatin1String( ".sinks" ) ) )
+        sub = 2;
+      return groupRank( d.group ) * 10 + sub;
+    };
+    const int rank = overlayRank( decl );
+    for ( int i = 0; i < kids.size(); ++i )
+    {
+      const Zone z = zoneOfNode( kids.at( i ) );
+      if ( z == Zone::SharedOverlay )
+      {
+        auto *ln = qobject_cast<QgsLayerTreeLayer *>( kids.at( i ) );
+        const auto it = ln ? declById.constFind( paleoIdOf( ln->layer() ) ) : declById.constEnd();
+        if ( it != declById.constEnd() && overlayRank( it.value() ) > rank )
+        {
+          *index = i;
+          return;
+        }
+        continue;
+      }
       if ( z == Zone::HorizonGroup || z == Zone::SharedFlat )
       {
         *index = i;
@@ -358,7 +405,8 @@ QgsLayerTreeGroup *QgisLayerOrganizer::horizonGroup( const QString &horizon,
   for ( const LayerDeclaration &d : decls )
   {
     declaredIds.insert( d.layerId );
-    if ( zoneFor( d.horizon, d.group ) == Zone::SharedData )
+    const Zone z = zoneFor( d.horizon, d.group );
+    if ( z == Zone::SharedData || z == Zone::SharedOverlay )
       sharedIds.insert( d.layerId );
   }
 

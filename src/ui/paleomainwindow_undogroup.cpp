@@ -2,7 +2,11 @@
 // PaleoMainWindow：#748 主窗口撤销组——QUndoGroup 按焦点切换各停靠面原生栈。
 #include "paleomainwindow.h"
 #include "../qgis/qgiscanvascontroller.h"
+#include "../qgis/qgisauxiliarylayerhelper.h"
 #include "../qgis/qgisprojectservice.h"
+#include "notifications/paleonotify.h"
+#include <QFileInfo>
+#include <QStatusBar>
 #include "datapreview/datapreviewtabs.h"
 #include "edittools/editingtoolbar.h"
 #include "edittools/undogrouprouter.h"
@@ -118,6 +122,7 @@ struct WorkspaceFactoryRefs {
   std::function<OfficeDocumentPayload(const paleo::workspace::DataItemRef &)> resolveDocument;
   std::function<bool(const QString &)> openPreviewDoc;
   std::function<void(const QString &, const QVariantMap &)> triggerCmd;
+  std::function<void(const QStringList &, const QStringList &, const QStringList &)> onMapOverlayDropped;
 };
 
 void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
@@ -136,6 +141,7 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   mapHooks.projectSvc = refs.projectSvc;
   mapHooks.referenceCanvasCtl = refs.canvasCtl;
   mapHooks.linkageHub = refs.hub;
+  mapHooks.onOverlayDropped = std::move(refs.onMapOverlayDropped);
   (void)registry->registerFactory(createMap2DViewFactory(std::move(mapHooks)));
 
   registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kWellComposite));
@@ -404,6 +410,19 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     };
     refs.triggerCmd = [this](const QString &cmd, const QVariantMap &args) {
       triggerCommand(cmd, args);
+    };
+    refs.onMapOverlayDropped = [this](const QStringList &assets,
+                                      const QStringList &decls,
+                                      const QStringList &files) {
+      DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+      const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+      QStringList errs;
+      const int added = QgisAuxiliaryLayerHelper::applyOverlayDrop(
+          m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, assets, decls, files, true, &errs);
+      if (!errs.isEmpty())
+        PaleoNotify::warning(this, tr("拖放叠加辅助图层"), errs.join(QLatin1Char('\n')));
+      if (added > 0 && statusBar())
+        statusBar()->showMessage(tr("已拖入并叠加 %1 个辅助参考图层").arg(added), 5000);
     };
     registerWorkspaceViewFactories(viewRegistry(), std::move(refs));
     if (QWidget *curWidget = m_workspaceDocuments->currentDocumentContent()) {

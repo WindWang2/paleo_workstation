@@ -12,6 +12,7 @@
 #include <QString>
 
 class QgisCanvasController;
+class QgisLayerService;
 
 // qgis/ — 源汇系统 QGIS 图层加载、符号（源点箭头由 azimuthDeg 属性驱动、汇面样式）、
 // CRS 显式变换与画布交互绘制封装。
@@ -44,7 +45,9 @@ PALEO_DATA_GIS_EXPORT paleo::Result<QPolygonF> transformPolygonFromCanvas(
 // 加载 GPKG 的 sources（点 + azimuthDeg 驱动箭头符号）与 sinks（半透明多边形样式）到 QgsProject。
 PALEO_DATA_GIS_EXPORT paleo::Result<LoadedLayerIds> loadIntoProject(
     const QString &gpkgPath, const QString &title, const QString &unitId,
-    QgisCanvasController *canvasCtl = nullptr );
+    QgisCanvasController *canvasCtl = nullptr,
+    QgisLayerService *layerSvc = nullptr,
+    bool asReference = false );
 
 PALEO_DATA_GIS_EXPORT bool removeFromProject( const QString &unitId,
                                               QgisCanvasController *canvasCtl = nullptr );

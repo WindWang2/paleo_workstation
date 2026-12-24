@@ -25,6 +25,7 @@ struct Map2DViewHooks {
   QPointer<QgisCanvasController> referenceCanvasCtl;
   QPointer<paleo::workspace::ViewLinkageHub> linkageHub;
   std::function<QString(const paleo::workspace::DataItemRef &)> resolveItemTitle;
+  std::function<void(const QStringList &, const QStringList &, const QStringList &)> onOverlayDropped;
 };
 
 // 多实例 2D 地图视图（实现 IPaleoView，可嵌入 CompositeViewTab 分屏与主标签页）。

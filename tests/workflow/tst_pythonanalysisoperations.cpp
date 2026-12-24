@@ -165,7 +165,7 @@ private slots:
     }
   }
   void changedOptionalTemplateIsRejectedBeforeMaterialization() {
-    if(!available())return;Fixture f;QVERIFY(f.open());QTemporaryDir scripts;
+    if(!available())QSKIP("python analysis runtime snapshot is not available");Fixture f;QVERIFY(f.open());QTemporaryDir scripts;
     const auto name=python::analysisKindId(f.plan.kind)+".py";QVERIFY(QFile::copy(templateRoot()+'/'+name,scripts.path()+'/'+name));
     QFile changed(scripts.path()+'/'+name);QVERIFY(changed.open(QIODevice::Append));QVERIFY(changed.write("\n# modified\n")>0);changed.close();
     f.configure(provider,scripts.path());QCOMPARE(f.host->prepare(f.request("template-changed"),host::Caller::Agent).code,QString("python_template_changed"));
@@ -175,7 +175,7 @@ private slots:
     QTest::addColumn<bool>("quality");QTest::newRow("quality")<<true;QTest::newRow("correlation")<<false;
   }
   void actualAnalysesUsePrepareComputePublishAndIdempotentReplay() {
-    if(!available())return;QFETCH(bool,quality);Fixture f;QVERIFY2(f.open(quality?python::AnalysisKind::WellQuality:python::AnalysisKind::AttributeCorrelation),qPrintable(f.error));f.configure(provider);
+    if(!available())QSKIP("python analysis runtime snapshot is not available");QFETCH(bool,quality);Fixture f;QVERIFY2(f.open(quality?python::AnalysisKind::WellQuality:python::AnalysisKind::AttributeCorrelation),qPrintable(f.error));f.configure(provider);
     const auto prepared=f.host->prepare(f.request("prepare","prepare"),host::Caller::Agent);QVERIFY2(prepared.ok,qPrintable(prepared.code));
     QCOMPARE(f.materializations.load(),0);QCOMPARE(f.catalog.versions().size(),1);
     ExecuteResult result;QString error;
@@ -198,7 +198,7 @@ private slots:
     QCOMPARE(f.host->recovery()->results("other-caller",computed.operationId).value("code").toString(),QString("operation_not_found"));
   }
   void frozenBundleRestoresWithoutTemplateDirectoryOrNewSdkHead() {
-    if(!available())return;Fixture f;QVERIFY(f.open());QTemporaryDir scripts;
+    if(!available())QSKIP("python analysis runtime snapshot is not available");Fixture f;QVERIFY(f.open());QTemporaryDir scripts;
     const auto name=python::analysisKindId(f.plan.kind)+".py";QVERIFY(QFile::copy(templateRoot()+'/'+name,scripts.path()+'/'+name));f.configure(provider,scripts.path());
     ExecuteRequest request=f.request("restore");request.projectDir=f.project;request.callerScope="agent:test";
     QString error;auto preparation=f.adapter.capture(request,{{"id","restore"}},&error);QVERIFY2(preparation.worker,qPrintable(error));
@@ -221,7 +221,7 @@ private slots:
     QTest::addColumn<QString>("change");for(const auto &name:{"source","epoch","permission","owner","subscriber"})QTest::newRow(name)<<QString::fromLatin1(name);
   }
   void sourceValidationAndHostContextCancelPreparation() {
-    if(!available())return;QFETCH(QString,change);Fixture f;QVERIFY(f.open());f.configure(provider);
+    if(!available())QSKIP("python analysis runtime snapshot is not available");QFETCH(QString,change);Fixture f;QVERIFY(f.open());f.configure(provider);
     auto permit=python::claimExecutionPermit();const auto request=f.request("cancel-preparation");
     const auto prepared=f.host->prepare(request,host::Caller::Agent);QVERIFY(prepared.ok);auto *subscriber=new QObject;bool delivered=false;ExecuteResult result;QString error;
     QVERIFY(f.host->start(prepared.handle,request,subscriber,"Preparation cancellation",[&](ExecuteResult value){result=value;delivered=true;},&error));
@@ -233,7 +233,7 @@ private slots:
     QCOMPARE(f.catalog.versions().size(),1);delete subscriber;
   }
   void tamperedFrozenBundleNeverProducesAReport() {
-    if(!available())return;Fixture f;QVERIFY(f.open());f.configure(provider);
+    if(!available())QSKIP("python analysis runtime snapshot is not available");Fixture f;QVERIFY(f.open());f.configure(provider);
     ExecuteRequest request=f.request("tamper");request.projectDir=f.project;request.callerScope="agent:test";QString error;
     auto preparation=f.adapter.capture(request,{},&error);QVERIFY(preparation.worker);
     const auto frozen=completed(QtConcurrent::run([&]{return preparation.worker({},&error);}));QVERIFY(error.isEmpty());
@@ -245,7 +245,7 @@ private slots:
     QVERIFY(f.host->recovery()->results("agent:test",accepted.record.operationId).value("ports").toArray().isEmpty());
   }
   void reportPagingAndContractValidationRetainIntegrity() {
-    if(!available())return;Fixture f;QVERIFY(f.open());f.configure(provider);ExecuteResult result;QString error;
+    if(!available())QSKIP("python analysis runtime snapshot is not available");Fixture f;QVERIFY(f.open());f.configure(provider);ExecuteResult result;QString error;
     QVERIFY(start(f,f.request("pages"),this,result,error));QVERIFY2(result.ok,qPrintable(result.code));const auto record=f.record("pages");
     QJsonObject page;bool done=false;
     QVERIFY(f.host->recovery()->read("agent:test",record.operationId,"REPORT",0,128,this,[&](QJsonObject value){page=value;done=true;},&error));

@@ -48,7 +48,6 @@
 // 不发外网请求。
 namespace {
 const char kChunkA[] = "data: {\"choices\":[{\"delta\":{\"content\":\"砂岩\"}}]}\n\n";
-const char kChunkB[] = "data: {\"choices\":[{\"delta\":{\"content\":\"为主\"}}]}\n\n";
 const char kDone[] =
   "data: {\"choices\":[{\"delta\":{\"content\":\"已完成\"}}]}\n\n"
   "data: [DONE]\n\n";

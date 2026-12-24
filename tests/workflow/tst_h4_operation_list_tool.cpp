@@ -67,7 +67,6 @@ struct ToolHost {
   CapabilityHost host;
   AiChatToolRunner runner;
   QString session = "chat-" + uuid();
-  int businessRuns = 0;
   std::shared_ptr<int> calls = std::make_shared<int>(0);
   ToolHost() : host(NativeAdapterFactory([](const HostBinding &) {
     // 直通校验器：宿主 validateFrozen 恒接线（未注册 adapter 的 capability

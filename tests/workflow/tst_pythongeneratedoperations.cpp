@@ -121,7 +121,7 @@ private slots:
     QCOMPARE(prepareHostedChatToolRequest(decoded,QLatin1String(python::GeneratedTool),forged).value("code").toString(),QString("untrusted_authority"));QCOMPARE(f.catalog.versions().size(),1);
   }
   void publicPrepareComputePagingRestartPublicationAndCodeIdentity() {
-    if(!available)return;Fixture f;QVERIFY2(f.open(),qPrintable(f.error));f.configure(runtime,sandbox);
+    if(!available)QSKIP("python generated runtime snapshot is not available");Fixture f;QVERIFY2(f.open(),qPrintable(f.error));f.configure(runtime,sandbox);
     const auto prepared=call(f,f.arguments("prepare",sourceCode(),"prepare"));QVERIFY2(prepared.result.ok,qPrintable(prepared.result.code));
     QCOMPARE(f.record("prepare").computeCount,0);QCOMPARE(f.catalog.versions().size(),1);
     const auto computed=call(f,f.arguments("compute"));QVERIFY2(computed.result.ok,qPrintable(computed.result.code));QCOMPARE(f.catalog.versions().size(),1);
@@ -151,7 +151,7 @@ private slots:
     QTest::newRow("forged-report")<<QByteArray("import json\nprint(json.dumps({'contract':'paleo.python-output.v1','ports':{'REPORT':{'contract':'paleo.python-generated-report.v1','metrics':[],'tables':[],'notes':[],'provenance':{}}}}))\n");
   }
   void invalidCodeAndForgedReportHaveNoFormalOutputs() {
-    if(!available)return;QFETCH(QByteArray,code);Fixture f;QVERIFY(f.open());f.configure(runtime,sandbox);const auto response=call(f,f.arguments("invalid",code));
+    if(!available)QSKIP("python generated runtime snapshot is not available");QFETCH(QByteArray,code);Fixture f;QVERIFY(f.open());f.configure(runtime,sandbox);const auto response=call(f,f.arguments("invalid",code));
     QVERIFY(!response.result.ok);QCOMPARE(response.json.value("ok"),QJsonValue(false));QCOMPARE(f.catalog.versions().size(),1);const auto record=f.record("invalid");
     QVERIFY(record.artifactManifest.value("diagnosticsOnly").toBool());for(const auto &port:record.artifactManifest.value("ports").toArray())QVERIFY(port.toObject().value("portId")!="REPORT");
     auto publish=f.arguments("publish-invalid");publish["publish_intent"]="publish";publish["parameters"]=QJsonObject{};publish["inputs"]=QJsonObject{{"source_operation_id",record.operationId}};
@@ -159,12 +159,12 @@ private slots:
   }
   void frozenCodeAndBinaryTamperAreRejectedBeforeExecution_data() {QTest::addColumn<QString>("file");QTest::newRow("code")<<QString("code.py");QTest::newRow("binary")<<QString("data.bin");}
   void frozenCodeAndBinaryTamperAreRejectedBeforeExecution() {
-    if(!available)return;QFETCH(QString,file);Fixture f;QVERIFY(f.open());f.tamper=file;f.configure(runtime,sandbox);
+    if(!available)QSKIP("python generated runtime snapshot is not available");QFETCH(QString,file);Fixture f;QVERIFY(f.open());f.tamper=file;f.configure(runtime,sandbox);
     const auto result=call(f,f.arguments("tamper"));QVERIFY(!result.result.ok);QVERIFY(!result.json.value("ok").toBool());
     QCOMPARE(f.computations.load(),0);QCOMPARE(f.catalog.versions().size(),1);QVERIFY(f.workerOffOwner.load());
   }
   void reportPageTamperIsDetectedAfterAnAuthenticatedFirstPage() {
-    if(!available)return;Fixture f;QVERIFY(f.open());f.configure(runtime,sandbox);const auto computed=call(f,f.arguments("pages"));QVERIFY(computed.result.ok);
+    if(!available)QSKIP("python generated runtime snapshot is not available");Fixture f;QVERIFY(f.open());f.configure(runtime,sandbox);const auto computed=call(f,f.arguments("pages"));QVERIFY(computed.result.ok);
     const auto record=f.record("pages");QVERIFY(page(f,record.operationId,0).value("ok").toBool());QString path;
     for(const auto &entry:record.artifactManifest.value("ports").toArray())if(entry.toObject().value("portId")=="REPORT")path=entry.toObject().value("path").toString();
     QVERIFY(!path.isEmpty());QFile report(QDir(f.project).filePath(path));QVERIFY(report.open(QIODevice::ReadWrite));QCOMPARE(report.write("!"),1);report.close();

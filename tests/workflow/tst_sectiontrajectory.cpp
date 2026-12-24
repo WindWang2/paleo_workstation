@@ -37,11 +37,6 @@ private slots:
   void mapLayerEmptyWithoutSurveys();
 
 private:
-  // 剖面线：沿 +x 的水平线 y=2000，长 4000（井口 x=1000 处横穿）。
-  static glm::dvec2 projectOntoLine(double x, double y)
-  {
-    return {x, 2000.0};
-  }
 
   static QString writeText(const QString &path, const QByteArray &content)
   {

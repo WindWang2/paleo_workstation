@@ -1,7 +1,6 @@
 #include "catalog/datacatalog.h"
 #include "domain/faultset.h"
 #include "domain/seismic/sgyvolume.h"
-#include "domain/surveygridgeometry.h"
 #include "domain/welllogfacies.h"
 #include "metadata/faultsetstore.h"
 #include "metadata/wellsectionstore.h"
@@ -248,19 +247,6 @@ bool writeSegy(const QString &path) {
   return QFile::exists(path);
 }
 
-SurveyGridGeometry makeGrid() {
-  SurveyGridGeometry grid;
-  grid.valid = true;
-  grid.a = 100;
-  grid.d = 100;
-  grid.p1Inline = 1000;
-  grid.p1Xline = 2000;
-  grid.inlineMin = 1000;
-  grid.inlineMax = 1003;
-  grid.xlineMin = 2000;
-  grid.xlineMax = 2003;
-  return grid;
-}
 
 wellsection::Well sectionWell(const QString &name, double x, double y,
                               bool withTd) {

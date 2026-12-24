@@ -1691,15 +1691,6 @@ namespace
     return e;
   }
 
-  bool parsesAsJsonObject(const QString &path)
-  {
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly))
-      return false;
-    QJsonParseError pe;
-    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &pe);
-    return pe.error == QJsonParseError::NoError && doc.isObject();
-  }
 
   void corrupt(const QString &path, const QByteArray &junk)
   {

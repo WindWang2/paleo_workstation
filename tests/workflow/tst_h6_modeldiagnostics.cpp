@@ -156,26 +156,6 @@ QByteArray completionBody(const QString &content, const char *reason = "stop") {
   return QJsonDocument(body).toJson(QJsonDocument::Compact);
 }
 
-// 非流式 chat completions 工具调用应答体（message.tool_calls 形状）。
-QByteArray toolCallJsonBody(const QString &id, const QString &name,
-                            const QString &argsJson) {
-  QJsonObject call;
-  call.insert("id", id);
-  call.insert("type", QStringLiteral("function"));
-  call.insert("function",
-              QJsonObject{{"name", name}, {"arguments", argsJson}});
-  QJsonObject message;
-  message.insert("content", QJsonValue());
-  message.insert("tool_calls", QJsonArray{call});
-  QJsonObject choice;
-  choice.insert("index", 0);
-  choice.insert("finish_reason", QStringLiteral("tool_calls"));
-  choice.insert("message", message);
-  QJsonObject body;
-  body.insert("choices", QJsonArray{choice});
-  body.insert("usage", QJsonObject{{"prompt_tokens", 3}, {"completion_tokens", 5}});
-  return QJsonDocument(body).toJson(QJsonDocument::Compact);
-}
 
 QJsonDocument bodyJson(const QByteArray &raw) {
   return QJsonDocument::fromJson(raw);

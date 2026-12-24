@@ -1007,7 +1007,7 @@ class TestUxTheme : public QObject
     {
       const QString dir = qEnvironmentVariable("PALEO_UI_CAPTURE");
       if (dir.isEmpty())
-        return;
+        QSKIP("Set PALEO_UI_CAPTURE to write dual-theme audit screenshots.");
 
       const auto render = [dir](PaleoTheme::Theme theme, const QString &name) {
         PaleoTheme::applyTheme(theme);

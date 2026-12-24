@@ -283,11 +283,6 @@ namespace dlisfix
     QVector<int> dimension;
     QString longNameId;
   };
-  inline QByteArray reprcValue(int repc, const QByteArray &encoded)
-  {
-    Q_UNUSED(repc);
-    return encoded;
-  }
 
   inline QByteArray channelEflrBody(const QVector<ChannelDef> &channels)
   {
@@ -422,13 +417,6 @@ namespace lisfix
     b.append(char(uchar(v >> 16)));
     b.append(char(uchar(v >> 24)));
     return b;
-  }
-  inline QString pad4(const QString &s)
-  {
-    QString t = s.left(4);
-    while (t.size() < 4)
-      t += QLatin1Char(' ');
-    return t;
   }
   inline QByteArray field(const QString &s, int n)
   {

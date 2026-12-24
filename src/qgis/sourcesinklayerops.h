@@ -69,8 +69,10 @@ class PALEO_DATA_GIS_EXPORT SourceSinkCanvasToolHost : public QObject
     explicit SourceSinkCanvasToolHost( QObject *parent = nullptr );
     ~SourceSinkCanvasToolHost() override;
 
-    paleo::VoidResult startSourceCapture( QgisCanvasController *canvasCtl );
-    paleo::VoidResult startSinkCapture( QgisCanvasController *canvasCtl );
+    paleo::VoidResult startSourceCapture( QgisCanvasController *canvasCtl,
+                                          const QString &unitId = QString() );
+    paleo::VoidResult startSinkCapture( QgisCanvasController *canvasCtl,
+                                        const QString &unitId = QString() );
     void stopCapture();
     bool isCapturing() const;
 

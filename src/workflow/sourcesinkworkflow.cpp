@@ -5,6 +5,7 @@
 #include "../catalog/frameworkstore.h"
 #include "../catalog/sourcesinkstore.h"
 #include "../qgis/sourcesinklayerops.h"
+#include "../qgis/sourcesinknativesession.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -16,11 +17,16 @@ namespace SourceSink
 
 SourceSinkWorkflow::SourceSinkWorkflow( QObject *parent )
   : QObject( parent )
+  , m_nativeSession( new SourceSinkNativeSession( this ) )
 {
+  connect( m_nativeSession, &SourceSinkNativeSession::liveFeaturesChanged,
+           this, &SourceSinkWorkflow::syncDocumentFromLiveSession );
 }
 
 void SourceSinkWorkflow::bindProject( DataCatalog *catalog, const QString &projectDir )
 {
+  if ( m_nativeSession )
+    m_nativeSession->detach( false );
   m_catalog = catalog;
   m_projectDir = projectDir;
   m_hasDocument = false;
@@ -34,6 +40,8 @@ void SourceSinkWorkflow::bindProject( DataCatalog *catalog, const QString &proje
 void SourceSinkWorkflow::setReadOnly( bool readOnly )
 {
   m_readOnly = readOnly;
+  if ( m_nativeSession )
+    m_nativeSession->setReadOnly( isReadOnly() );
 }
 
 bool SourceSinkWorkflow::isReadOnly() const
@@ -147,15 +155,51 @@ bool sameDocumentContent( const SystemDocument &a, const SystemDocument &b )
 }
 } // namespace
 
+void SourceSinkWorkflow::syncDocumentFromLiveSession()
+{
+  if ( !m_hasDocument || !m_nativeSession || !m_nativeSession->isAttached() )
+    return;
+  QVector<SourceFeature> liveSrc;
+  QVector<SinkFeature> liveSnk;
+  if ( !m_nativeSession->readLiveFeatures( &liveSrc, &liveSnk ) )
+    return;
+  m_doc.sources = std::move( liveSrc );
+  m_doc.sinks = std::move( liveSnk );
+  setDirty( true );
+  emit documentChanged();
+}
+
+paleo::VoidResult SourceSinkWorkflow::flushWorkingCopy()
+{
+  if ( !m_hasDocument || m_workingCopyPath.isEmpty() )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_working_copy" ),
+                                     QStringLiteral( "没有已打开的源汇系统工作副本" ) );
+  if ( m_nativeSession && m_nativeSession->isAttached() )
+  {
+    syncDocumentFromLiveSession();
+    return m_nativeSession->flushToGpkg( true );
+  }
+  return persistWorkingCopy();
+}
+
 paleo::VoidResult SourceSinkWorkflow::syncWorkingCopyToLayers()
 {
   if ( !m_hasDocument || m_workingCopyPath.isEmpty() )
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_working_copy" ),
                                      QStringLiteral( "没有已打开的源汇系统工作副本" ) );
+  if ( m_nativeSession && m_nativeSession->isAttached() &&
+       m_nativeSession->unitId() == m_doc.binding.unitId )
+  {
+    m_nativeSession->setReadOnly( isReadOnly() );
+    return paleo::VoidResult::ok( {} );
+  }
   const auto r = loadIntoProject( m_workingCopyPath, m_doc.title, m_doc.binding.unitId,
                                   m_canvasCtl, m_layerSvc, false );
   if ( !r )
     return paleo::VoidResult::error( r.code(), r.message() );
+  if ( m_nativeSession )
+    m_nativeSession->attach( m_doc.binding.unitId, r.value().sourcesLayerId,
+                             r.value().sinksLayerId, m_canvasCtl, isReadOnly() );
   return paleo::VoidResult::ok( {} );
 }
 
@@ -213,11 +257,16 @@ paleo::VoidResult SourceSinkWorkflow::createOrOpenForUnit( const QString &unitId
   if ( !saveRes )
     return paleo::VoidResult::error( saveRes.code(), saveRes.message() );
 
+  if ( m_nativeSession && m_nativeSession->isAttached() &&
+       m_nativeSession->unitId() != unitId )
+    m_nativeSession->detach( m_dirty );
   m_doc = doc;
   m_activeAssetId = saveRes.value().assetId;
   m_workingCopyPath = workingPath;
   m_hasDocument = true;
 
+  if ( m_nativeSession && m_nativeSession->isAttached() )
+    m_nativeSession->detach( false );
   const paleo::VoidResult pr = persistWorkingCopy();
   if ( !pr )
   {
@@ -275,6 +324,9 @@ paleo::VoidResult SourceSinkWorkflow::openAsset( const QString &assetId )
     }
   }
 
+  if ( m_nativeSession && m_nativeSession->isAttached() &&
+       m_nativeSession->unitId() != committedDoc.binding.unitId )
+    m_nativeSession->detach( m_dirty );
   m_doc = committedDoc;
   m_activeAssetId = assetId;
   m_hasDocument = true;
@@ -333,7 +385,9 @@ paleo::Result<QString> SourceSinkWorkflow::addSource( const QPointF &localPoint,
     return paleo::Result<QString>::error( vr.code(), vr.message() );
 
   m_doc.sources.append( s );
-  const paleo::VoidResult pr = persistWorkingCopy();
+  const paleo::VoidResult pr = ( m_autoSyncLayers && m_nativeSession && m_nativeSession->isAttached() )
+      ? m_nativeSession->addSourceFeature( s )
+      : persistWorkingCopy();
   if ( !pr )
   {
     m_doc.sources.removeLast();
@@ -363,7 +417,9 @@ paleo::VoidResult SourceSinkWorkflow::updateSourceAzimuth( const QString &source
     {
       const double prev = s.azimuthDeg;
       s.azimuthDeg = norm;
-      const paleo::VoidResult pr = persistWorkingCopy();
+      const paleo::VoidResult pr = ( m_autoSyncLayers && m_nativeSession && m_nativeSession->isAttached() )
+          ? m_nativeSession->updateSourceAzimuth( sourceId, norm )
+          : persistWorkingCopy();
       if ( !pr )
       {
         s.azimuthDeg = prev;
@@ -403,7 +459,9 @@ paleo::VoidResult SourceSinkWorkflow::updateSourceAttributes( const QString &sou
       s.azimuthDeg = norm;
       s.linkId = linkId.trimmed();
       s.note = note.trimmed();
-      const paleo::VoidResult pr = persistWorkingCopy();
+      const paleo::VoidResult pr = ( m_autoSyncLayers && m_nativeSession && m_nativeSession->isAttached() )
+          ? m_nativeSession->updateSourceAttributes( s )
+          : persistWorkingCopy();
       if ( !pr )
       {
         s = backup;
@@ -439,7 +497,9 @@ paleo::Result<QString> SourceSinkWorkflow::addSink( const QPolygonF &localPolygo
     return paleo::Result<QString>::error( vr.code(), vr.message() );
 
   m_doc.sinks.append( k );
-  const paleo::VoidResult pr = persistWorkingCopy();
+  const paleo::VoidResult pr = ( m_autoSyncLayers && m_nativeSession && m_nativeSession->isAttached() )
+      ? m_nativeSession->addSinkFeature( k )
+      : persistWorkingCopy();
   if ( !pr )
   {
     m_doc.sinks.removeLast();
@@ -466,7 +526,9 @@ paleo::VoidResult SourceSinkWorkflow::removeFeature( const QString &featureId )
     {
       const SourceFeature backup = m_doc.sources[i];
       m_doc.sources.removeAt( i );
-      const paleo::VoidResult pr = persistWorkingCopy();
+      const paleo::VoidResult pr = ( m_autoSyncLayers && m_nativeSession && m_nativeSession->isAttached() )
+          ? m_nativeSession->removeFeature( featureId )
+          : persistWorkingCopy();
       if ( !pr )
       {
         m_doc.sources.insert( i, backup );
@@ -483,7 +545,9 @@ paleo::VoidResult SourceSinkWorkflow::removeFeature( const QString &featureId )
     {
       const SinkFeature backup = m_doc.sinks[i];
       m_doc.sinks.removeAt( i );
-      const paleo::VoidResult pr = persistWorkingCopy();
+      const paleo::VoidResult pr = ( m_autoSyncLayers && m_nativeSession && m_nativeSession->isAttached() )
+          ? m_nativeSession->removeFeature( featureId )
+          : persistWorkingCopy();
       if ( !pr )
       {
         m_doc.sinks.insert( i, backup );
@@ -507,6 +571,12 @@ paleo::Result<CommitResult> SourceSinkWorkflow::commitVersion()
     return paleo::Result<CommitResult>::error( QStringLiteral( "sourcesink.no_document" ),
                                                QStringLiteral( "没有可提交的源汇系统" ) );
 
+  if ( m_nativeSession && m_nativeSession->isAttached() )
+  {
+    const paleo::VoidResult fl = flushWorkingCopy();
+    if ( !fl )
+      return paleo::Result<CommitResult>::error( fl.code(), fl.message() );
+  }
   SourceSinkStore store( m_catalog, m_projectDir );
   const auto res = store.saveVersion( m_activeAssetId, m_doc, QStringLiteral( "DERIVED" ) );
   if ( !res )
@@ -545,6 +615,12 @@ paleo::Result<CommitResult> SourceSinkWorkflow::publishVersion( bool registerMap
     mapExports.append( entry );
   }
 
+  if ( m_nativeSession && m_nativeSession->isAttached() )
+  {
+    const paleo::VoidResult fl = flushWorkingCopy();
+    if ( !fl )
+      return paleo::Result<CommitResult>::error( fl.code(), fl.message() );
+  }
   SourceSinkStore store( m_catalog, m_projectDir );
   const auto res = store.saveVersion( m_activeAssetId, m_doc, QStringLiteral( "OUTPUT" ), mapExports );
   if ( !res )

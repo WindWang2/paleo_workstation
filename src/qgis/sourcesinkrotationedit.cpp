@@ -19,6 +19,7 @@
 
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace SourceSink
 {
@@ -220,6 +221,7 @@ class SourceSinkRotationEditTool : public QgsMapTool
       {
         m_dragging = true;
         m_dragAzimuth = m_sources[sel].azimuthDeg;
+        beginLiveEditCommand( m_sources[sel].id );
         return;
       }
       const int hit = hitSource( px );
@@ -264,11 +266,32 @@ class SourceSinkRotationEditTool : public QgsMapTool
       m_dragging = false;
       if ( sel < 0 )
         return;
-      const double az = m_dragAzimuth;
+      const double az = normalizeAzimuthDeg( m_dragAzimuth );
       const QString id = m_sources[sel].id;
-      rollbackPreview();
-      if ( std::abs( normalizeAzimuthDeg( az ) - m_sources[sel].azimuthDeg ) > 1e-9 && m_session )
-        m_session->notifyAzimuthEdited( id, normalizeAzimuthDeg( az ) );
+      const bool changed = std::abs( az - m_sources[sel].azimuthDeg ) > 1e-9;
+      if ( m_liveCommandOpen && m_liveLayer )
+      {
+        if ( changed )
+        {
+          m_liveLayer->endEditCommand();
+          m_liveLayer->triggerRepaint();
+          m_sources[sel].azimuthDeg = az;
+        }
+        else
+        {
+          m_liveLayer->destroyEditCommand();
+        }
+        m_liveCommandOpen = false;
+        m_liveLayer = nullptr;
+        m_liveFid.reset();
+        m_liveAzIdx = -1;
+      }
+      else
+      {
+        rollbackPreview();
+      }
+      if ( changed && m_session )
+        m_session->notifyAzimuthEdited( id, az );
       refreshOverlay();
     }
 
@@ -313,6 +336,7 @@ class SourceSinkRotationEditTool : public QgsMapTool
         const double step = ( e->modifiers() & Qt::ShiftModifier ) ? 15.0 : 1.0;
         const double az = normalizeAzimuthDeg( m_sources[sel].azimuthDeg +
                                                ( e->key() == Qt::Key_Right ? step : -step ) );
+        writeLiveAzimuthStep( m_sources[sel].id, az );
         if ( m_session )
           m_session->notifyAzimuthEdited( m_sources[sel].id, az );
         e->accept();
@@ -386,8 +410,67 @@ class SourceSinkRotationEditTool : public QgsMapTool
       if ( !m_dragging )
         return;
       m_dragging = false;
+      if ( m_liveCommandOpen && m_liveLayer )
+      {
+        m_liveLayer->destroyEditCommand();
+        m_liveLayer->triggerRepaint();
+      }
+      m_liveCommandOpen = false;
+      m_liveLayer = nullptr;
+      m_liveFid.reset();
+      m_liveAzIdx = -1;
       rollbackPreview();
       refreshOverlay();
+    }
+
+    std::optional<qint64> findFid( QgsVectorLayer *vl, const QString &featureId ) const
+    {
+      if ( !vl )
+        return std::nullopt;
+      const int idIdx = vl->fields().indexOf( QStringLiteral( "feature_id" ) );
+      if ( idIdx < 0 )
+        return std::nullopt;
+      QgsFeatureIterator it = vl->getFeatures();
+      QgsFeature f;
+      while ( it.nextFeature( f ) )
+        if ( f.attribute( idIdx ).toString() == featureId )
+          return f.id();
+      return std::nullopt;
+    }
+
+    void beginLiveEditCommand( const QString &featureId )
+    {
+      m_liveCommandOpen = false;
+      m_liveLayer = nullptr;
+      m_liveFid.reset();
+      m_liveAzIdx = -1;
+      QgsVectorLayer *vl = findSourceLayer( featureId );
+      if ( !vl || !vl->isEditable() )
+        return;
+      const auto fidOpt = findFid( vl, featureId );
+      const int azIdx = vl->fields().indexOf( QStringLiteral( "azimuthDeg" ) );
+      if ( !fidOpt || azIdx < 0 )
+        return;
+      vl->beginEditCommand( QObject::tr( "旋转源方位角" ) );
+      m_liveLayer = vl;
+      m_liveFid = *fidOpt;
+      m_liveAzIdx = azIdx;
+      m_liveCommandOpen = true;
+    }
+
+    void writeLiveAzimuthStep( const QString &featureId, double az )
+    {
+      QgsVectorLayer *vl = findSourceLayer( featureId );
+      if ( !vl || !vl->isEditable() )
+        return;
+      const auto fidOpt = findFid( vl, featureId );
+      const int azIdx = vl->fields().indexOf( QStringLiteral( "azimuthDeg" ) );
+      if ( !fidOpt || azIdx < 0 )
+        return;
+      vl->beginEditCommand( QObject::tr( "微调源方位角" ) );
+      vl->changeAttributeValue( *fidOpt, azIdx, az );
+      vl->endEditCommand();
+      vl->triggerRepaint();
     }
 
     QgsVectorLayer *findSourceLayer( const QString &featureId ) const
@@ -415,34 +498,30 @@ class SourceSinkRotationEditTool : public QgsMapTool
       return nullptr;
     }
 
-    // 拖曳中实时旋转箭头：只改图层编辑缓冲，结束时回滚，真正写入由工作流完成。
+    // 拖曳中实时旋转箭头：若目标层已在活编辑会话中则直写编辑缓冲；否则走临时预览兜底。
     void previewLayerAzimuth( const RotationEditSource &s, double az )
     {
+      if ( m_liveCommandOpen && m_liveLayer && m_liveFid && m_liveAzIdx >= 0 )
+      {
+        m_liveLayer->changeAttributeValue( *m_liveFid, m_liveAzIdx, az );
+        m_liveLayer->triggerRepaint();
+        return;
+      }
       QgsVectorLayer *vl = m_previewLayer ? m_previewLayer.data() : findSourceLayer( s.id );
       if ( !vl )
         return;
       if ( !m_previewLayer )
       {
         if ( vl->isEditable() )
-          return; // 图层已处于其它编辑会话，不介入
+          return;
         if ( !vl->startEditing() )
           return;
         m_previewLayer = vl;
       }
-      const int idIdx = vl->fields().indexOf( QStringLiteral( "feature_id" ) );
+      const auto fidOpt = findFid( vl, s.id );
       const int azIdx = vl->fields().indexOf( QStringLiteral( "azimuthDeg" ) );
-      if ( idIdx < 0 || azIdx < 0 )
-        return;
-      QgsFeatureIterator it = vl->getFeatures();
-      QgsFeature f;
-      while ( it.nextFeature( f ) )
-      {
-        if ( f.attribute( idIdx ).toString() == s.id )
-        {
-          vl->changeAttributeValue( f.id(), azIdx, az );
-          break;
-        }
-      }
+      if ( fidOpt && azIdx >= 0 )
+        vl->changeAttributeValue( *fidOpt, azIdx, az );
       vl->triggerRepaint();
     }
 
@@ -541,6 +620,10 @@ class SourceSinkRotationEditTool : public QgsMapTool
     QgsRubberBand *m_guide = nullptr;
     AzimuthBadgeItem *m_badge = nullptr;
     QPointer<QgsVectorLayer> m_previewLayer;
+    QPointer<QgsVectorLayer> m_liveLayer;
+    std::optional<qint64> m_liveFid;
+    int m_liveAzIdx = -1;
+    bool m_liveCommandOpen = false;
 };
 
 SourceSinkRotationEditSession::SourceSinkRotationEditSession( QObject *parent )

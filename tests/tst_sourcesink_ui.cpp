@@ -6,6 +6,7 @@
 #include "io/dataimportservice.h"
 #include "qgis/qgiscanvascontroller.h"
 #include "qgis/sourcesinklayerops.h"
+#include "qgis/sourcesinknativesession.h"
 #include "qgis/sourcesinkrotationedit.h"
 #include "catalog/sourcesinkstore.h"
 #include "services/commandspec.h"
@@ -22,7 +23,9 @@
 #include <qgsmapmouseevent.h>
 #include <qgsmaptool.h>
 #include <qgsmaptopixel.h>
+#include <qgsproject.h>
 #include <qgsrectangle.h>
+#include <qgsvectorlayer.h>
 
 namespace
 {
@@ -340,6 +343,91 @@ class TstSourceSinkUi : public QObject
       ctl.setReadOnly( true );
       QVERIFY( !ctl.isEditMode() );
       QVERIFY( !ctl.isRotationHandleVisible() );
+    }
+
+    void liveSessionZeroLayerRebuildOnRotationAndNativeUndo()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString projDir = tmp.path();
+      DataImportService importSvc;
+      importSvc.setProjectDir( projDir );
+      DataCatalog *cat = importSvc.catalog();
+      QVERIFY( cat != nullptr );
+
+      SequenceFramework::Framework fw;
+      fw.name = QStringLiteral( "主格架" );
+      SequenceFramework::FrameworkUnit sq;
+      sq.id = QStringLiteral( "sfu-live-ui" );
+      sq.name = QStringLiteral( "SQ1" );
+      sq.level = SequenceFramework::UnitLevel::Sequence;
+      sq.topBoundary = QStringLiteral( "T1" );
+      sq.baseBoundary = QStringLiteral( "T3" );
+      fw.units = { sq };
+      SequenceFramework::FrameworkStore fwStore( cat, projDir );
+      QString err;
+      QVERIFY2( fwStore.save( fw, &err ), qPrintable( err ) );
+
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *canvas = canvasCtl.canvas();
+      QVERIFY( canvas != nullptr );
+      canvas->resize( 800, 600 );
+
+      SourceSink::SourceSinkWorkflow wf;
+      SourceSink::SourceSinkDrawController ctl( &wf );
+      ctl.bindProject( cat, projDir, &canvasCtl );
+      QVERIFY2( ctl.createOrOpenForUnit( QStringLiteral( "sfu-live-ui" ) ).hasValue(), "create" );
+      QVERIFY( wf.nativeSession() && wf.nativeSession()->isAttached() );
+
+      QgsProject *proj = canvas->project() ? canvas->project() : QgsProject::instance();
+      const QString srcLayerId = wf.nativeSession()->sourcesLayerId();
+      const QString snkLayerId = wf.nativeSession()->sinksLayerId();
+      QgsMapLayer *srcLayerPtr = proj->mapLayer( srcLayerId );
+      QgsMapLayer *snkLayerPtr = proj->mapLayer( snkLayerId );
+      QVERIFY( srcLayerPtr && snkLayerPtr );
+
+      const auto sRes = wf.addSource( QPointF( 500.0, 500.0 ), 0.0, QStringLiteral( "源 1" ) );
+      QVERIFY2( sRes.hasValue(), qPrintable( sRes.message() ) );
+      const auto kRes = wf.addSink(
+          QPolygonF{ { 200, 200 }, { 400, 200 }, { 400, 400 }, { 200, 400 } }, QStringLiteral( "汇 1" ) );
+      QVERIFY2( kRes.hasValue(), qPrintable( kRes.message() ) );
+
+      // Zero layer recreation across addSource & addSink
+      QCOMPARE( proj->mapLayer( srcLayerId ), srcLayerPtr );
+      QCOMPARE( proj->mapLayer( snkLayerId ), snkLayerPtr );
+
+      // Drag rotation handle directly inside live edit buffer (1 native undo command)
+      canvas->setExtent( QgsRectangle( 0, 0, 1000, 1000 ) );
+      canvas->refresh();
+      QCoreApplication::processEvents();
+      const QPoint srcPx = canvas->getCoordinateTransform()->transform( 500.0, 500.0 ).toQPointF().toPoint();
+      sendCanvasMouse( canvas, QEvent::MouseButtonPress, srcPx, Qt::LeftButton, Qt::LeftButton );
+      sendCanvasMouse( canvas, QEvent::MouseButtonRelease, srcPx, Qt::LeftButton, Qt::NoButton );
+      bool dragged = false;
+      for ( int dy = 12; dy <= 60 && !dragged; ++dy )
+      {
+        const QPoint cand( srcPx.x(), srcPx.y() - dy );
+        sendCanvasMouse( canvas, QEvent::MouseButtonPress, cand, Qt::LeftButton, Qt::LeftButton );
+        sendCanvasMouse( canvas, QEvent::MouseMove, QPoint( srcPx.x() + 80, srcPx.y() ), Qt::NoButton, Qt::LeftButton );
+        sendCanvasMouse( canvas, QEvent::MouseButtonRelease, QPoint( srcPx.x() + 80, srcPx.y() ), Qt::LeftButton, Qt::NoButton );
+        dragged = std::abs( wf.document().sources[0].azimuthDeg - 90.0 ) < 2.0;
+        if ( !dragged )
+        {
+          sendCanvasMouse( canvas, QEvent::MouseButtonPress, srcPx, Qt::LeftButton, Qt::LeftButton );
+          sendCanvasMouse( canvas, QEvent::MouseButtonRelease, srcPx, Qt::LeftButton, Qt::NoButton );
+        }
+      }
+      QVERIFY( dragged );
+      QCOMPARE( proj->mapLayer( srcLayerId ), srcLayerPtr );
+
+      // Native undo reverts dragged rotation angle and syncs wf.document() back to 0°
+      QVERIFY( wf.nativeSession()->undoSources() );
+      QVERIFY( std::abs( wf.document().sources[0].azimuthDeg - 0.0 ) < 1e-6 );
+
+      // commitVersion flushes live buffers in-place without rebuilding layers
+      QVERIFY( ctl.commitVersion().hasValue() );
+      QCOMPARE( proj->mapLayer( srcLayerId ), srcLayerPtr );
+      QCOMPARE( proj->mapLayer( snkLayerId ), snkLayerPtr );
     }
 };
 

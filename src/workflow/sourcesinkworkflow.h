@@ -27,6 +27,8 @@ class QgisLayerService;
 namespace SourceSink
 {
 
+class SourceSinkNativeSession;
+
 struct PALEO_DOMAIN_MAPPING_WF_EXPORT CommitResult
 {
   QString assetId;
@@ -90,6 +92,8 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
     // 同步当前工作副本到 QGIS 图层（测试/无画布时可关闭 autoSyncLayers）。
     void setAutoSyncLayers( bool enabled ) { m_autoSyncLayers = enabled; }
     paleo::VoidResult syncWorkingCopyToLayers();
+    paleo::VoidResult flushWorkingCopy();
+    SourceSinkNativeSession *nativeSession() const { return m_nativeSession; }
 
   signals:
     void documentChanged();
@@ -100,11 +104,13 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
   private:
     paleo::VoidResult ensureWritable() const;
     paleo::VoidResult persistWorkingCopy();
+    void syncDocumentFromLiveSession();
     void setDirty( bool dirty );
 
     DataCatalog *m_catalog = nullptr;
     QgisCanvasController *m_canvasCtl = nullptr;
     QgisLayerService *m_layerSvc = nullptr;
+    SourceSinkNativeSession *m_nativeSession = nullptr;
     QString m_projectDir;
     bool m_readOnly = false;
     bool m_hasDocument = false;

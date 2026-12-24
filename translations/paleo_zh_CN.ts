@@ -74637,4 +74637,58 @@ net_gross=0.62</translation>
         <translation>要素 #%1：%2</translation>
     </message>
 </context>
+<context>
+    <name>QObject</name>
+    <message>
+        <source>与存在无效几何的要素相交，无法自动裁切重叠</source>
+        <translation>与存在无效几何的要素相交，无法自动裁切重叠</translation>
+    </message>
+    <message>
+        <source>微调源方位角</source>
+        <translation>微调源方位角</translation>
+    </message>
+    <message>
+        <source>新绘制的汇被已有面完全覆盖，裁切后几何为空</source>
+        <translation>新绘制的汇被已有面完全覆盖，裁切后几何为空</translation>
+    </message>
+    <message>
+        <source>旋转源方位角</source>
+        <translation>旋转源方位角</translation>
+    </message>
+    <message>
+        <source>绘制的汇多边形无效：%1</source>
+        <translation>绘制的汇多边形无效：%1</translation>
+    </message>
+</context>
+<context>
+    <name>SourceSink::SourceSinkNativeSession</name>
+    <message>
+        <source>修改源属性</source>
+        <translation>修改源属性</translation>
+    </message>
+    <message>
+        <source>修改源方位角</source>
+        <translation>修改源方位角</translation>
+    </message>
+    <message>
+        <source>删除源汇要素</source>
+        <translation>删除源汇要素</translation>
+    </message>
+    <message>
+        <source>汇 %1</source>
+        <translation>汇 %1</translation>
+    </message>
+    <message>
+        <source>添加汇多边形</source>
+        <translation>添加汇多边形</translation>
+    </message>
+    <message>
+        <source>添加源点</source>
+        <translation>添加源点</translation>
+    </message>
+    <message>
+        <source>源 %1</source>
+        <translation>源 %1</translation>
+    </message>
+</context>
 </TS>

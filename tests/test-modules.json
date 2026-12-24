@@ -349,7 +349,8 @@
     "tst_semanticlegend",
     "tst_services2",
     "tst_singlefactor_contours",
-    "tst_sourcesink_qgis"
+    "tst_sourcesink_qgis",
+    "tst_spatialcompanionregistry"
   ],
   "qgis_layout": [
     "tst_layoutexport"

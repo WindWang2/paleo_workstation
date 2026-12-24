@@ -439,6 +439,7 @@
         "src/domain/wellsitingplan.cpp",
         "src/domain/welltopsedit.cpp",
         "src/domain/workspace/dataitemref.h",
+        "src/domain/workspace/spatialcompanionfootprint.h",
         "src/domain/workspace/viewlayoutnode.h",
         "src/domain/workspace/viewlinkageevent.h",
         "src/domain/workspace/workspacetypes.cpp"
@@ -1051,6 +1052,8 @@
         "src/qgis/sourcesinklayerops.h",
         "src/qgis/sourcesinkrotationedit.cpp",
         "src/qgis/sourcesinkrotationedit.h",
+        "src/qgis/spatialcompanionlayerregistry.cpp",
+        "src/qgis/spatialcompanionlayerregistry.h",
         "src/qgis/standardelements_text.cpp",
         "src/qgis/standardelements_text.h",
         "src/qgis/topologicalindex.cpp",

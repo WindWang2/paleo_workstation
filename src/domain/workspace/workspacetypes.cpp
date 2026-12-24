@@ -1,5 +1,6 @@
 // 层：数据
 #include "domain/workspace/dataitemref.h"
+#include "domain/workspace/spatialcompanionfootprint.h"
 #include "domain/workspace/viewlayoutnode.h"
 #include "domain/workspace/viewlinkageevent.h"
 
@@ -496,6 +497,30 @@ paleo::Result<ViewLayoutNode> ViewLayoutNode::fromVariantMap(const QVariantMap &
   return paleo::Result<ViewLayoutNode>::error(
       QStringLiteral("layout.invalid_kind"),
       QStringLiteral("Layout node kind must be leaf or split"));
+}
+
+QString companionGeometryKindName(CompanionGeometryKind kind) {
+  switch (kind) {
+  case CompanionGeometryKind::Point:
+    return QStringLiteral("Point");
+  case CompanionGeometryKind::Polyline:
+    return QStringLiteral("LineString");
+  case CompanionGeometryKind::Polygon:
+    return QStringLiteral("Polygon");
+  }
+  return QStringLiteral("LineString");
+}
+
+bool SpatialCompanionFootprint::isValid() const {
+  return !viewInstanceId.trimmed().isEmpty() && !footprintId.trimmed().isEmpty();
+}
+
+QString SpatialCompanionFootprint::canonicalKey() const {
+  if (!isValid()) {
+    return {};
+  }
+  return QStringLiteral("companion.%1.%2")
+      .arg(viewInstanceId.trimmed(), footprintId.trimmed());
 }
 
 } // namespace paleo::workspace

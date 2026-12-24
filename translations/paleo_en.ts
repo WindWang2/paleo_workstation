@@ -23183,6 +23183,14 @@ Feature %4 · version %5</translation>
     </context>
     <context>
         <name>PaleoMainWindow</name>
+    <message>
+        <source>固定伴生参考层</source>
+        <translation>Pin Companion Reference Layer</translation>
+    </message>
+    <message>
+        <source>已将伴生图层固定为常驻参考图层</source>
+        <translation>Pinned companion layer as a persistent reference layer</translation>
+    </message>
         <message>
             <location filename="../src/ui/paleomainwindow_attach_predict_seismic.cpp" line="42" />
             <source>MAMCL 服务未注入，无法启动</source>
@@ -74825,6 +74833,25 @@ net_gross=0.62</translation>
     <message>
         <source>拖放叠加辅助图层</source>
         <translation>Drop Overlay Auxiliary Layer</translation>
+    </message>
+</context>
+<context>
+    <name>SpatialCompanionLayerRegistry</name>
+    <message>
+        <source>联动参考</source>
+        <translation>Linked References</translation>
+    </message>
+    <message>
+        <source>未找到可固定的伴生参考图层</source>
+        <translation>No companion reference layer found to pin</translation>
+    </message>
+    <message>
+        <source>（固定参考）</source>
+        <translation> (Pinned Reference)</translation>
+    </message>
+    <message>
+        <source>创建固定参考图层失败</source>
+        <translation>Failed to create pinned reference layer</translation>
     </message>
 </context>
 </TS>

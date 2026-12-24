@@ -192,6 +192,74 @@ private slots:
     QCOMPARE(got.selectedIds, QStringList{QStringLiteral("sec-1#marker:mk-7")});
   }
 
+  void testFootprintPublishChannelSyncAndUnregisterCleanup() {
+    ViewLinkageHub hub;
+    const auto caps = ViewCapability::SupportsCursorSync;
+    QVERIFY(hub.registerView(QStringLiteral("sec-view-1"), LinkageChannel::A, caps, nullptr));
+    QVERIFY(hub.registerView(QStringLiteral("well-view-1"), LinkageChannel::B, caps, nullptr));
+
+    QSignalSpy upSpy(&hub, &ViewLinkageHub::footprintUpserted);
+    QSignalSpy rmSpy(&hub, &ViewLinkageHub::footprintRemoved);
+
+    SpatialCompanionFootprint invalid;
+    QVERIFY(!hub.publishFootprint(invalid));
+    QCOMPARE(upSpy.count(), 0);
+
+    SpatialCompanionFootprint fp;
+    fp.viewInstanceId = QStringLiteral("sec-view-1");
+    fp.footprintId = QStringLiteral("line-1");
+    fp.title = QStringLiteral("测线 L1");
+    fp.sourceViewType = QStringLiteral("seismic_section");
+    fp.channel = LinkageChannel::B; // Endpoint is A -> hub must sync to A.
+    fp.geometryKind = CompanionGeometryKind::Polyline;
+    fp.features.append({QStringLiteral("f1"), QStringLiteral("L1"),
+                        {{0.0, 0.0}, {100.0, 50.0}}, QStringLiteral("section_line"), {}});
+    QVERIFY(hub.publishFootprint(fp));
+    QCOMPARE(upSpy.count(), 1);
+    QCOMPARE(hub.footprintsForChannel(LinkageChannel::A).size(), 1);
+    QCOMPARE(hub.footprintsForChannel(LinkageChannel::B).size(), 0);
+    QCOMPARE(hub.footprintsForChannel(LinkageChannel::None).size(), 0);
+    QCOMPARE(hub.allFootprints().first().channel, LinkageChannel::A);
+
+    // In-place replace preserves single footprint count.
+    fp.title = QStringLiteral("测线 L1（已更新）");
+    QVERIFY(hub.publishFootprint(fp));
+    QCOMPARE(hub.allFootprints().size(), 1);
+    QCOMPARE(hub.allFootprints().first().title, QStringLiteral("测线 L1（已更新）"));
+
+    // Second footprint on the same view.
+    SpatialCompanionFootprint mkFp;
+    mkFp.viewInstanceId = QStringLiteral("sec-view-1");
+    mkFp.footprintId = QStringLiteral("markers-1");
+    mkFp.geometryKind = CompanionGeometryKind::Point;
+    QVERIFY(hub.publishFootprint(mkFp));
+    QCOMPARE(hub.footprintsForChannel(LinkageChannel::A).size(), 2);
+
+    // Switching channel migrates all footprints owned by that view.
+    QVERIFY(hub.setViewChannel(QStringLiteral("sec-view-1"), LinkageChannel::B));
+    QCOMPARE(hub.footprintsForChannel(LinkageChannel::A).size(), 0);
+    QCOMPARE(hub.footprintsForChannel(LinkageChannel::B).size(), 2);
+
+    // removeFootprint removes one entry.
+    QVERIFY(hub.removeFootprint(QStringLiteral("sec-view-1"), QStringLiteral("markers-1")));
+    QVERIFY(!hub.removeFootprint(QStringLiteral("sec-view-1"), QStringLiteral("missing")));
+    QCOMPARE(hub.footprintsForChannel(LinkageChannel::B).size(), 1);
+    QCOMPARE(rmSpy.count(), 1);
+
+    // unregisterView automatically clears remaining footprints.
+    QVERIFY(hub.unregisterView(QStringLiteral("sec-view-1")));
+    QCOMPARE(hub.allFootprints().size(), 0);
+    QCOMPARE(rmSpy.count(), 2);
+
+    // Unregistered view can still be cleared explicitly.
+    SpatialCompanionFootprint orphan;
+    orphan.viewInstanceId = QStringLiteral("orphan-1");
+    orphan.footprintId = QStringLiteral("fp-1");
+    orphan.channel = LinkageChannel::C;
+    QVERIFY(hub.publishFootprint(orphan));
+    QCOMPARE(hub.clearViewFootprints(QStringLiteral("orphan-1")), 1);
+    QCOMPARE(hub.allFootprints().size(), 0);
+  }
 };
 
 QTEST_MAIN(TstViewLinkageHub)

@@ -4,6 +4,7 @@
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgisauxiliarylayerhelper.h"
 #include "../qgis/qgisprojectservice.h"
+#include "../qgis/spatialcompanionlayerregistry.h"
 #include "notifications/paleonotify.h"
 #include <QFileInfo>
 #include <QStatusBar>
@@ -301,8 +302,29 @@ paleo::workspace::ViewLinkageHub *PaleoMainWindow::linkageHub()
     m_linkageHub = new paleo::workspace::ViewLinkageHub(this);
     if (m_selection)
       m_linkageHub->attachSelectionContext(m_selection);
+    wireCompanionRegistry();
   }
   return m_linkageHub.data();
+}
+
+void PaleoMainWindow::setCompanionLayerRegistry(SpatialCompanionLayerRegistry *registry)
+{
+  m_companionRegistry = registry;
+  wireCompanionRegistry();
+}
+
+void PaleoMainWindow::wireCompanionRegistry()
+{
+  if (!m_companionRegistry || !m_linkageHub)
+    return;
+  m_companionRegistry->setCanvasController(m_canvasCtl);
+  connect(m_linkageHub.data(), &paleo::workspace::ViewLinkageHub::footprintUpserted,
+          m_companionRegistry.data(), &SpatialCompanionLayerRegistry::upsertFootprint,
+          Qt::UniqueConnection);
+  connect(m_linkageHub.data(), &paleo::workspace::ViewLinkageHub::footprintRemoved,
+          m_companionRegistry.data(), &SpatialCompanionLayerRegistry::removeFootprint,
+          Qt::UniqueConnection);
+  m_companionRegistry->syncFromFootprints(m_linkageHub->allFootprints());
 }
 
 void PaleoMainWindow::syncWorkspaceContextBar()

@@ -406,7 +406,7 @@ int main(int argc, char *argv[])
                          ctx.importSvc(), ctx.seismicLink(), ctx.processingSvc(), ctx.store(), ctx.editingSvc(), ctx.layoutSvc(), ctx.taskSvc());
   // goal/time-depth-velocity：层树深度域转换入口（壳接线在 AppContext 绑定
   // catalog 之后重绑生效——rebind 随工程打开）。
-  window.attachDepthConversion(ctx.depthConversionWf());
+  window.attachDepthConversion(ctx.depthConversionWf()); window.setCompanionLayerRegistry(ctx.companionRegistry());
   window.attachDocumentSession(ctx.documentSession());
   bindCapabilityDispatcher(window.commandDispatcher(), ctx.capabilityHost());
   new paleo::crossplot::CrossplotController(&ctx, &window);

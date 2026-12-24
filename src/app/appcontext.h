@@ -24,6 +24,7 @@ class QgisProjectService;
 class QgisLayerService;
 class QgisLayerProfileService;
 class QgisLayerOrganizer;
+class SpatialCompanionLayerRegistry;
 class QgisProcessingService;
 class QgisEditingService;
 class QgisStyleService;
@@ -85,6 +86,7 @@ class PALEO_SHELL_EXPORT AppContext : public QObject
     QgisLayerService *layerSvc() const { return m_layerSvc; }
     // #973 layerprofile 批：页面图层档案服务归组装根持有；主窗只注入并接视图端模型/信号。
     QgisLayerProfileService *layerProfileSvc() const { return m_layerProfileSvc; }
+    SpatialCompanionLayerRegistry *companionRegistry() const { return m_companionRegistry; }
     QgisCanvasController *canvasCtl() const { return m_canvasCtl; }
     QgisProcessingService *processingSvc() const { return m_procSvc; }
     QgisEditingService *editingSvc() const { return m_editSvc; }
@@ -259,6 +261,7 @@ class PALEO_SHELL_EXPORT AppContext : public QObject
     QgisProjectService *m_projectSvc = nullptr;
     QgisLayerService *m_layerSvc = nullptr;
     QgisLayerProfileService *m_layerProfileSvc = nullptr;
+    SpatialCompanionLayerRegistry *m_companionRegistry = nullptr;
     QgisCanvasController *m_canvasCtl = nullptr;
     QgisProcessingService *m_procSvc = nullptr;
     QgisEditingService *m_editSvc = nullptr;

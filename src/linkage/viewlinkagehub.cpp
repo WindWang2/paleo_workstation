@@ -27,12 +27,23 @@ bool ViewLinkageHub::registerView(const QString &viewInstanceId,
   m_endpoints.insert(viewInstanceId, {channel, capabilities, std::move(onEvent)});
   if (existed && prev != channel) {
     emit viewChannelChanged(viewInstanceId, channel);
+    auto fpIt = m_footprints.find(viewInstanceId);
+    if (fpIt != m_footprints.end()) {
+      for (SpatialCompanionFootprint &fp : fpIt.value()) {
+        if (fp.channel != channel) {
+          fp.channel = channel;
+          emit footprintUpserted(fp);
+        }
+      }
+    }
   }
   return true;
 }
 
 bool ViewLinkageHub::unregisterView(const QString &viewInstanceId) {
-  return m_endpoints.remove(viewInstanceId);
+  const bool removed = m_endpoints.remove(viewInstanceId) > 0;
+  clearViewFootprints(viewInstanceId);
+  return removed;
 }
 
 bool ViewLinkageHub::setViewChannel(const QString &viewInstanceId, LinkageChannel channel) {
@@ -45,6 +56,15 @@ bool ViewLinkageHub::setViewChannel(const QString &viewInstanceId, LinkageChanne
   }
   it->channel = channel;
   emit viewChannelChanged(viewInstanceId, channel);
+  auto fpIt = m_footprints.find(viewInstanceId);
+  if (fpIt != m_footprints.end()) {
+    for (SpatialCompanionFootprint &fp : fpIt.value()) {
+      if (fp.channel != channel) {
+        fp.channel = channel;
+        emit footprintUpserted(fp);
+      }
+    }
+  }
   return true;
 }
 
@@ -159,6 +179,102 @@ int ViewLinkageHub::publish(ViewLinkageEvent event) {
 
   emit eventBroadcast(outgoing);
   return delivered;
+}
+
+bool ViewLinkageHub::publishFootprint(const SpatialCompanionFootprint &footprint) {
+  if (!footprint.isValid()) {
+    return false;
+  }
+  SpatialCompanionFootprint stored = footprint;
+  stored.viewInstanceId = stored.viewInstanceId.trimmed();
+  stored.footprintId = stored.footprintId.trimmed();
+  const auto epIt = m_endpoints.constFind(stored.viewInstanceId);
+  if (epIt != m_endpoints.cend()) {
+    stored.channel = epIt.value().channel;
+  }
+  QVector<SpatialCompanionFootprint> &list = m_footprints[stored.viewInstanceId];
+  bool replaced = false;
+  for (SpatialCompanionFootprint &entry : list) {
+    if (entry.footprintId == stored.footprintId) {
+      entry = stored;
+      replaced = true;
+      break;
+    }
+  }
+  if (!replaced) {
+    list.append(stored);
+  }
+  emit footprintUpserted(stored);
+  return true;
+}
+
+bool ViewLinkageHub::removeFootprint(const QString &viewInstanceId, const QString &footprintId) {
+  const QString viewId = viewInstanceId.trimmed();
+  const QString fpId = footprintId.trimmed();
+  auto it = m_footprints.find(viewId);
+  if (it == m_footprints.end()) {
+    return false;
+  }
+  auto &list = it.value();
+  for (int i = 0; i < list.size(); ++i) {
+    if (list.at(i).footprintId == fpId) {
+      list.removeAt(i);
+      if (list.isEmpty()) {
+        m_footprints.erase(it);
+      }
+      emit footprintRemoved(viewId, fpId);
+      return true;
+    }
+  }
+  return false;
+}
+
+int ViewLinkageHub::clearViewFootprints(const QString &viewInstanceId) {
+  const QString viewId = viewInstanceId.trimmed();
+  const QVector<SpatialCompanionFootprint> removed = m_footprints.take(viewId);
+  for (const SpatialCompanionFootprint &fp : removed) {
+    emit footprintRemoved(viewId, fp.footprintId);
+  }
+  return static_cast<int>(removed.size());
+}
+
+QVector<SpatialCompanionFootprint> ViewLinkageHub::footprintsForChannel(LinkageChannel channel) const {
+  if (channel == LinkageChannel::None) {
+    return {};
+  }
+  QVector<SpatialCompanionFootprint> out;
+  for (auto it = m_footprints.constBegin(); it != m_footprints.constEnd(); ++it) {
+    for (const SpatialCompanionFootprint &fp : it.value()) {
+      if (fp.channel == channel) {
+        out.append(fp);
+      }
+    }
+  }
+  std::sort(out.begin(), out.end(), [](const SpatialCompanionFootprint &a,
+                                       const SpatialCompanionFootprint &b) {
+    if (a.viewInstanceId != b.viewInstanceId) {
+      return a.viewInstanceId < b.viewInstanceId;
+    }
+    return a.footprintId < b.footprintId;
+  });
+  return out;
+}
+
+QVector<SpatialCompanionFootprint> ViewLinkageHub::allFootprints() const {
+  QVector<SpatialCompanionFootprint> out;
+  for (auto it = m_footprints.constBegin(); it != m_footprints.constEnd(); ++it) {
+    for (const SpatialCompanionFootprint &fp : it.value()) {
+      out.append(fp);
+    }
+  }
+  std::sort(out.begin(), out.end(), [](const SpatialCompanionFootprint &a,
+                                       const SpatialCompanionFootprint &b) {
+    if (a.viewInstanceId != b.viewInstanceId) {
+      return a.viewInstanceId < b.viewInstanceId;
+    }
+    return a.footprintId < b.footprintId;
+  });
+  return out;
 }
 
 void ViewLinkageHub::attachSelectionContext(SelectionContext *selection,

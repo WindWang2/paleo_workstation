@@ -15,6 +15,7 @@
 #include "../qgis/qgislayerorganizer.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgislayerprofile.h"
+#include "../qgis/spatialcompanionlayerregistry.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/qgisstyleservice.h"
 #include "../qgis/wellattributestore.h"
@@ -32,6 +33,7 @@ void AppContext::createLayerProfileService()
   // 页面档案绑定同一 QgsProject 实例；工程打开/关闭只清空内容，不替换 project 对象。
   m_layerProfileSvc = new QgisLayerProfileService(m_projectSvc->project(), this);
   m_layerProfileSvc->setLayerService(m_layerSvc);
+  m_companionRegistry = new SpatialCompanionLayerRegistry(m_projectSvc, nullptr, this);
 }
 
 void AppContext::rebindWellSectionStores(const QString &metaPath, bool writable)

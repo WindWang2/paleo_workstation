@@ -40,6 +40,7 @@ add_library(paleo_domain_obj OBJECT
   src/domain/seismic/sectionwellprojector.cpp
   src/domain/singlefactordef.cpp                    # m2：单因素定义注册表（自 services 下沉 Pure Core）
   src/domain/workspace/dataitemref.h
+  src/domain/workspace/spatialcompanionfootprint.h
   src/domain/workspace/viewlayoutnode.h
   src/domain/workspace/viewlinkageevent.h
   src/domain/workspace/workspacetypes.cpp
@@ -190,6 +191,8 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/qgislayerorganizer.cpp                   # 图层树布局器：00_Data 置顶共享 + 层位组 + 组秩归位
   src/qgis/qgisauxiliarylayerhelper.cpp             # 图层控制栏与统一辅助/参考图层引入封装
   src/qgis/qgisauxiliarylayerhelper.h
+  src/qgis/spatialcompanionlayerregistry.cpp        # 伴生空间足迹→真实矢量参考层注册表
+  src/qgis/spatialcompanionlayerregistry.h
   src/qgis/previewmapcanvas.cpp                     # P2 D1.1 预览画布封装（私有层容器+CRS+历史栈+渐进渲染）
   src/qgis/map2dviewhost.cpp
   src/qgis/map2dviewhost.h

@@ -11,6 +11,7 @@
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/qgisauxiliarylayerhelper.h"
+#include "../qgis/spatialcompanionlayerregistry.h"
 #include "layers/layertreeadddialog.h"
 #include "layers/layertreepanel.h"
 #include "notifications/paleonotify.h"
@@ -179,6 +180,20 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
     connect(m_layerPanel, &LayerTreePanel::layerActionFeedback, this, [this](const QString &msg) {
       if (statusBar())
         statusBar()->showMessage(msg, 6000);
+    }, Qt::UniqueConnection);
+    connect(m_layerPanel, &LayerTreePanel::pinCompanionLayerRequested, this,
+            [this](const QString &layerId) {
+      if (!m_companionRegistry)
+        return;
+      QString pinnedId;
+      QString err;
+      if (!m_companionRegistry->pinLayerToReference(layerId, &pinnedId, &err))
+      {
+        if (!err.isEmpty())
+          PaleoNotify::warning(this, tr("固定伴生参考层"), err);
+      }
+      else if (statusBar())
+        statusBar()->showMessage(tr("已将伴生图层固定为常驻参考图层"), 5000);
     }, Qt::UniqueConnection);
   }
   if (m_canvasCtl) {

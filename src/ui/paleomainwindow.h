@@ -80,6 +80,7 @@ namespace paleo::workspace {
 class ViewRegistry;
 class ViewLinkageHub;
 }
+class SpatialCompanionLayerRegistry;
 
 namespace WellComposite {
 class WellCompositePanel;
@@ -265,6 +266,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     paleo::host::ShellHookRegistry *shellHooks();
     paleo::workspace::ViewRegistry *viewRegistry();
     paleo::workspace::ViewLinkageHub *linkageHub();
+    void setCompanionLayerRegistry(SpatialCompanionLayerRegistry *registry);
     void syncWorkspaceContextBar();
     void openAssetWithView(const QString &assetId, const QString &viewTypeId);
     void openCompositePreset(const QString &presetId);
@@ -910,11 +912,13 @@ public:
     void applyOnlineBasemapPreset(const QString &presetId);
     QVector<CommandLocatorEntry> commandLocatorEntries(); // Ctrl+K 命令过滤器数据面
     void triggerCommandFromLocator(const QString &commandId);
+    void wireCompanionRegistry();
     paleo::command::CommandDispatcher *m_commands = nullptr;
     CommandActionBinder *m_commandBinder = nullptr;
     std::unique_ptr<paleo::host::ShellHookRegistry> m_shellHooks;
     QPointer<paleo::workspace::ViewRegistry> m_viewRegistry;
     QPointer<paleo::workspace::ViewLinkageHub> m_linkageHub;
+    QPointer<SpatialCompanionLayerRegistry> m_companionRegistry;
     QPointer<WorkspaceContextBar> m_workspaceContextBar;
     QPointer<WorkspaceStatusBarController> m_statusController;
 };

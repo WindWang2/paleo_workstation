@@ -23229,6 +23229,14 @@ Crossline: %3 ~ %4</source>
 <context>
     <name>PaleoMainWindow</name>
     <message>
+        <source>固定伴生参考层</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>已将伴生图层固定为常驻参考图层</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../src/ui/paleomainwindow_attach_predict_seismic.cpp" line="42"/>
         <source>MAMCL 服务未注入，无法启动</source>
         <translation>MAMCL 服务未注入，无法启动</translation>
@@ -74267,6 +74275,25 @@ net_gross=0.62</translation>
     <message>
         <source>拖放叠加辅助图层</source>
         <translation>拖放叠加辅助图层</translation>
+    </message>
+</context>
+<context>
+    <name>SpatialCompanionLayerRegistry</name>
+    <message>
+        <source>联动参考</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>未找到可固定的伴生参考图层</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>（固定参考）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>创建固定参考图层失败</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 </TS>

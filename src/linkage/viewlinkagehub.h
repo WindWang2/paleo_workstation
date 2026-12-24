@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "domain/workspace/spatialcompanionfootprint.h"
 #include "domain/workspace/viewlinkageevent.h"
 #include "services/workspace/viewdescriptor.h"
 
@@ -11,6 +12,7 @@
 #include <QSet>
 #include <QString>
 #include <QStringList>
+#include <QVector>
 
 #include <functional>
 
@@ -42,6 +44,12 @@ public:
 
   int publish(ViewLinkageEvent event);
 
+  bool publishFootprint(const SpatialCompanionFootprint &footprint);
+  bool removeFootprint(const QString &viewInstanceId, const QString &footprintId);
+  int clearViewFootprints(const QString &viewInstanceId);
+  QVector<SpatialCompanionFootprint> footprintsForChannel(LinkageChannel channel) const;
+  QVector<SpatialCompanionFootprint> allFootprints() const;
+
   static bool isWellSelectionDomain(const QString &domain);
 
   void attachSelectionContext(SelectionContext *selection,
@@ -51,6 +59,8 @@ signals:
   void viewChannelChanged(const QString &viewInstanceId,
                           paleo::workspace::LinkageChannel channel);
   void eventBroadcast(const paleo::workspace::ViewLinkageEvent &event);
+  void footprintUpserted(const paleo::workspace::SpatialCompanionFootprint &footprint);
+  void footprintRemoved(const QString &viewInstanceId, const QString &footprintId);
 
 private:
   struct Endpoint {
@@ -62,6 +72,7 @@ private:
   bool acceptsEvent(const Endpoint &ep, const ViewLinkageEvent &event) const;
 
   QHash<QString, Endpoint> m_endpoints;
+  QHash<QString, QVector<SpatialCompanionFootprint>> m_footprints;
   QSet<QString> m_activeOrigins;
   QPointer<SelectionContext> m_selection;
   LinkageChannel m_bridgeChannel = LinkageChannel::A;

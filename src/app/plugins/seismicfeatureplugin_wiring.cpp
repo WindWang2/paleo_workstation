@@ -388,13 +388,42 @@ void attachWindowSeismicSectionObjects(
     registry->unregisterFactory(viewTypeId);
     seismic::SeismicSectionViewFactoryHooks hooks;
     const QPointer<seismic::SeismicSectionDockWidget> safeSecDock(secDock);
+    const QPointer<SeismicSectionMapOverlay> safeOverlayForViews(overlay);
+    const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtlForViews(controller);
+    auto openViews = std::make_shared<QList<QPointer<seismic::SeismicSectionView>>>();
+    auto syncCompanionIds = [openViews, safeOverlayForViews, safeCtlForViews]() {
+      if (!safeOverlayForViews || !safeCtlForViews) return;
+      QSet<QString> ids;
+      for (int i = openViews->size() - 1; i >= 0; --i) {
+        const auto v = openViews->at(i);
+        if (!v) {
+          openViews->removeAt(i);
+        } else if (!v->sectionId().isEmpty()) {
+          ids.insert(v->sectionId());
+        }
+      }
+      safeOverlayForViews->setCompanionSectionIds(ids);
+      safeOverlayForViews->setSections(safeCtlForViews->collection(),
+                                       safeCtlForViews->activeSectionId(),
+                                       safeCtlForViews->activeMarkerId(),
+                                       safeCtlForViews->activeZoneId());
+    };
     hooks.linkageHub = shell.linkageHub();
     hooks.isReadOnly = [&shell] { return shell.isProjectReadOnly(); };
-    hooks.onViewCreated = [&shell](seismic::SeismicSectionView *view) {
+    hooks.onViewCreated = [&shell, openViews, syncCompanionIds](seismic::SeismicSectionView *view) {
       const QPointer<seismic::SeismicSectionView> safeView(view);
       shell.registerReadOnlyHook([safeView](bool readOnly) {
         if (safeView) safeView->setReadOnly(readOnly);
       });
+      if (view) {
+        openViews->append(view);
+        QObject::connect(view, &QObject::destroyed, view, [syncCompanionIds] {
+          syncCompanionIds();
+        });
+        QObject::connect(view, &seismic::SeismicSectionView::titleChanged, view,
+                         [syncCompanionIds](const QString &) { syncCompanionIds(); });
+        syncCompanionIds();
+      }
     };
     hooks.loadSectionData = [&app, safeSecDock](seismic::SeismicSectionView *view,
                                                 const paleo::seismicobj::SeismicSectionObject &sec) {

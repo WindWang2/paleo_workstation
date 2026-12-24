@@ -20,6 +20,19 @@ class DocumentSession;
 
 namespace paleo::workspace_shell {
 
+struct WellAnchorLocation {
+  bool valid = false;
+  QString wellId;
+  QString wellName;
+  double mapX = 0.0;
+  double mapY = 0.0;
+};
+
+// 解析井视图绑定的井位实体坐标（供伴生参考点层使用）。
+PALEO_DOMAIN_UI_WORKSPACE_EXPORT WellAnchorLocation resolveWellAnchorLocation(
+    const paleo::workspace::DataItemRef &item,
+    PreviewDocService *previewDoc);
+
 // 单井综合柱状图异步装载器：处理 model_well 与 catalog_asset（LAS / XML / areaModelSourceId）。
 PALEO_DOMAIN_UI_WORKSPACE_EXPORT void loadWellCompositeItem(WellComposite::WellCompositePanel *panel,
                            const paleo::workspace::DataItemRef &item,

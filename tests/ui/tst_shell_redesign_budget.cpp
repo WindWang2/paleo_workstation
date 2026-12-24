@@ -19,6 +19,7 @@
 #include "linkage/viewlinkagehub.h"
 #include "qgis/qgiscanvascontroller.h"
 #include "qgis/qgisprojectservice.h"
+#include "qgis/spatialcompanionlayerregistry.h"
 #include "services/workspace/viewdescriptor.h"
 #include "ui/datapreview/datapreviewtabs.h"
 #include "ui/paleodockwidget.h"
@@ -41,6 +42,8 @@
 #include "workflow/commanddispatcher.h"
 
 #include <qgsmapcanvas.h>
+#include <qgsmaptoolpan.h>
+#include <qgsvectorlayer.h>
 
 class TestShellRedesignBudget : public QObject {
   Q_OBJECT
@@ -562,6 +565,85 @@ private slots:
              QString::fromLatin1(paleo::workspace::ViewTypeIds::kStratigraphyCorr));
     QVERIFY(stratView.bindPrimary(imgRef).hasValue());
     QCOMPARE(stratView.primaryItem(), imgRef);
+  }
+
+  void map2DSourceSinkBindingNonPreemptiveAndWellCompositeFootprint() {
+    using namespace paleo::workspace;
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QgisProjectService projectSvc;
+    QVERIFY(projectSvc.createProject(tmp.filePath(QStringLiteral("m2d_ss.qgz"))));
+    const auto cleanupProj = qScopeGuard([&] { projectSvc.project()->clear(); });
+
+    ViewLinkageHub hub;
+    QgisCanvasController refCanvas;
+    QgsMapCanvas *c = refCanvas.canvas();
+    QVERIFY(c != nullptr);
+    auto *activeTool = new QgsMapToolPan(c);
+    refCanvas.setMapTool(activeTool);
+
+    Map2DViewHooks mHooks;
+    mHooks.projectSvc = &projectSvc;
+    mHooks.referenceCanvasCtl = &refCanvas;
+    mHooks.linkageHub = &hub;
+    auto factory = createMap2DViewFactory(mHooks);
+    bool hasPrimary = false;
+    bool hasOverlay = false;
+    for (const auto &b : factory->descriptor().bindings) {
+      if (b.dataKind == QLatin1String(DataItemKinds::kCatalogAsset) &&
+          b.assetType == QLatin1String("source_sink_system")) {
+        if (b.role == ViewBindingRole::Primary) hasPrimary = true;
+        if (b.role == ViewBindingRole::Overlay) hasOverlay = true;
+      }
+    }
+    QVERIFY(hasPrimary && hasOverlay);
+
+    ViewOpenRequest req;
+    req.preferredViewTypeId = QString::fromLatin1(ViewTypeIds::kMap2D);
+    req.primaryItem = {QString::fromLatin1(DataItemKinds::kCatalogAsset),
+                       QStringLiteral("ss-asset-1"), {}, {}};
+    req.linkageChannel = LinkageChannel::A;
+    auto created = factory->createView(req, nullptr);
+    QVERIFY(created && created.value());
+    QCOMPARE(refCanvas.activeTool(), static_cast<QgsMapTool *>(activeTool));
+    delete created.value()->widget();
+
+    // WellCompositeView publishes well_anchor companion point and removes on destroy.
+    SpatialCompanionLayerRegistry reg(&projectSvc);
+    connect(&hub, &ViewLinkageHub::footprintUpserted,
+            &reg, &SpatialCompanionLayerRegistry::upsertFootprint);
+    connect(&hub, &ViewLinkageHub::footprintRemoved,
+            &reg, &SpatialCompanionLayerRegistry::removeFootprint);
+
+    QString anchorId;
+    {
+      WellComposite::WellCompositeViewHooks wHooks;
+      wHooks.linkageHub = &hub;
+      wHooks.resolveWellLocation = [](const DataItemRef &item, QString *wellId,
+                                      QString *wellName, QPointF *pt) {
+        if (item.id != QLatin1String("42")) return false;
+        if (wellId) *wellId = QStringLiteral("ent-w42");
+        if (wellName) *wellName = QStringLiteral("HZ-42");
+        if (pt) *pt = QPointF(345.0, 678.0);
+        return true;
+      };
+      WellComposite::WellCompositeView wView(QStringLiteral("wc-test-42"), wHooks);
+      DataItemRef wellRef{QString::fromLatin1(DataItemKinds::kModelWell),
+                          QStringLiteral("42"), {}, {}};
+      QVERIFY(wView.bindPrimary(wellRef).hasValue());
+      anchorId = reg.companionLayerId(QStringLiteral("wc-test-42"),
+                                      QStringLiteral("well_anchor"));
+      QVERIFY(!anchorId.isEmpty());
+      auto *vl = qobject_cast<QgsVectorLayer *>(projectSvc.project()->mapLayer(anchorId));
+      QVERIFY(vl && vl->geometryType() == Qgis::GeometryType::Point &&
+              vl->featureCount() == 1);
+      QgsFeature feat;
+      QVERIFY(vl->getFeatures().nextFeature(feat));
+      QCOMPARE(feat.attribute(QStringLiteral("wellId")).toString(), QStringLiteral("ent-w42"));
+      QVERIFY(qAbs(feat.geometry().asPoint().x() - 345.0) < 1e-6);
+      QVERIFY(qAbs(feat.geometry().asPoint().y() - 678.0) < 1e-6);
+    }
+    QVERIFY(projectSvc.project()->mapLayer(anchorId) == nullptr);
   }
 };
 

@@ -194,6 +194,27 @@ void SeismicSectionMapOverlay::setOverlayVisible(bool visible) {
     if (lbl) lbl->setVisible(visible);
 }
 
+void SeismicSectionMapOverlay::setCompanionLayerMode(bool enabled) {
+  if (m_companionLayerMode == enabled) return;
+  m_companionLayerMode = enabled;
+  if (m_companionLayerMode) {
+    if (m_canvas) {
+      for (auto *band : m_sectionBands) delete band;
+      for (auto *zb : m_zoneBands) delete zb;
+      for (auto *marker : m_markerItems) delete marker;
+      for (auto *lbl : m_labelItems) delete lbl;
+    }
+    m_sectionBands.clear();
+    m_zoneBands.clear();
+    m_markerItems.clear();
+    m_labelItems.clear();
+  }
+}
+
+void SeismicSectionMapOverlay::setCompanionSectionIds(const QSet<QString> &sectionIds) {
+  m_companionSectionIds = sectionIds;
+}
+
 void SeismicSectionMapOverlay::setSections(const paleo::seismicobj::SeismicSectionCollection &collection,
                                            const QString &activeSectionId,
                                            const QString &activeMarkerId,
@@ -212,9 +233,11 @@ void SeismicSectionMapOverlay::setSections(const paleo::seismicobj::SeismicSecti
   const auto destCrs = m_canvas->mapSettings().destinationCrs();
   const auto *activeSec = collection.findById(activeSectionId);
   if (activeSec) m_activeSectionCrs = activeSec->planar.crs;
+  if (m_companionLayerMode) return;
 
   for (const auto &sec : collection.sections) {
     if (!sec.planar.isValid() || !sec.planar.visibleOnMap) continue;
+    if (m_companionSectionIds.contains(sec.id)) continue;
     QgsPolylineXY line;
     line.reserve(sec.planar.polyline.size());
     for (const auto &pt : sec.planar.polyline) {

@@ -144,7 +144,7 @@ src/ui/paleomainwindow_attach_compose.cpp:fn:attachComposePage:364
 src/ui/paleomainwindow_attach_constraint.cpp:fn:attachConstraintPage:598
 src/ui/paleomainwindow_attach_shell.cpp:fn:attachShellSurfaces:468
 src/ui/paleomainwindow_sections.cpp:fn:attachSections:222
-src/ui/paleomainwindow_wellsection.cpp:fn:attachWellSection:403
+src/ui/paleomainwindow_wellsection.cpp:fn:attachWellSection:397
 src/ui/paleomainwindow_workbench.cpp:fn:attachWorkbench:238
 src/ui/propertymodel/propertymodelpanel.cpp:fn:buildUi:255
 src/ui/ribbonpanels.cpp:fn:buildRibbonPanels:322

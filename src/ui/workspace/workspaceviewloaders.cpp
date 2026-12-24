@@ -14,6 +14,8 @@
 #include <QFileInfo>
 #include <QPointer>
 
+#include <cmath>
+
 namespace {
 
 WellComposite::CurveData toWellCompositeCurve(const QString &name,
@@ -153,6 +155,40 @@ void loadLasAssetIntoPanel(WellComposite::WellCompositePanel *panel,
 } // namespace
 
 namespace paleo::workspace_shell {
+
+WellAnchorLocation resolveWellAnchorLocation(const paleo::workspace::DataItemRef &item,
+                                             PreviewDocService *previewDoc) {
+  using namespace paleo::workspace;
+  WellAnchorLocation out;
+  if (!item.isValid() || !previewDoc || !previewDoc->catalogQuery()) {
+    return out;
+  }
+  const CatalogQuery cat = previewDoc->catalogQuery();
+  QString wellEntityId;
+  if (item.kind == QLatin1String(DataItemKinds::kModelWell)) {
+    bool ok = false;
+    const qlonglong modelWellId = item.id.toLongLong(&ok);
+    if (ok && modelWellId > 0) {
+      wellEntityId = previewDoc->entityIdForModelWell(modelWellId);
+    }
+  } else if (item.kind == QLatin1String(DataItemKinds::kCatalogAsset)) {
+    wellEntityId = previewDoc->entityIdForAsset(item.id);
+  }
+  if (wellEntityId.isEmpty()) {
+    return out;
+  }
+  const CatalogEntity ent = cat->entityById(wellEntityId);
+  if (ent.id.isEmpty() || !ent.hasSurface ||
+      !std::isfinite(ent.surfaceX) || !std::isfinite(ent.surfaceY)) {
+    return out;
+  }
+  out.valid = true;
+  out.wellId = ent.id;
+  out.wellName = ent.name;
+  out.mapX = ent.surfaceX;
+  out.mapY = ent.surfaceY;
+  return out;
+}
 
 void loadWellCompositeItem(WellComposite::WellCompositePanel *panel,
                            const paleo::workspace::DataItemRef &item,

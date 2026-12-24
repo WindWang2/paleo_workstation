@@ -37,6 +37,7 @@ public:
   ~WellSectionView() override;
 
   WellSectionPanel *panel() const { return m_panel; }
+  void publishCompanionFootprint();
 
   // IPaleoView contract
   QString viewInstanceId() const override { return m_instanceId; }

@@ -39,6 +39,8 @@ public:
   ~Seismic3DView() override;
 
   Seismic3DViewPanel *panel() const { return m_panel; }
+  void publishCompanionFootprints();
+  void setCustomSurveyFootprint(const QVector<QPointF> &corners, const QString &label = {});
 
   // IPaleoView contract
   QString viewInstanceId() const override { return m_instanceId; }
@@ -71,6 +73,8 @@ private:
   Seismic3DViewPanel *m_panel = nullptr;
   paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
   paleo::workspace::ViewStatusReadout m_statusReadout;
+  QVector<QPointF> m_customCorners;
+  QString m_customSurveyLabel;
 };
 
 PALEO_DOMAIN_UI_SEISMIC_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>

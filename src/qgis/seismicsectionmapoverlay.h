@@ -9,6 +9,7 @@
 #include <QObject>
 #include <QPoint>
 #include <QPointer>
+#include <QSet>
 #include <QStringList>
 #include <QVector>
 
@@ -33,6 +34,10 @@ public:
                    const QString &activeZoneId = QString());
   void setOverlayVisible(bool visible);
   bool overlayVisible() const { return m_visible; }
+  void setCompanionLayerMode(bool enabled);
+  bool companionLayerMode() const { return m_companionLayerMode; }
+  void setCompanionSectionIds(const QSet<QString> &sectionIds);
+  QSet<QString> companionSectionIds() const { return m_companionSectionIds; }
   void clear();
 
   void setSectionCursor(bool visible, double mapX, double mapY, const QString &crs);
@@ -75,6 +80,8 @@ private:
   SeismicSectionTool *m_drawTool = nullptr;
   QString m_drawTargetCrs;
   QString m_activeSectionCrs;
+  QSet<QString> m_companionSectionIds;
+  bool m_companionLayerMode = false;
   bool m_visible = true;
   bool m_pressing = false;
   QPoint m_pressPos;

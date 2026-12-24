@@ -12,6 +12,7 @@
 #include "domain/faultset.h"
 #include "domain/wellsection.h"
 #include "linkage/seismicmaplink.h"
+#include "linkage/viewlinkagehub.h"
 #include "qgis/qgiscanvascontroller.h"
 #include "qgis/wellsectionmapband.h"
 #include "metadata/faultsetstore.h"
@@ -33,6 +34,56 @@
 #include <QInputDialog>
 #include <QTimer>
 #include "../qgis/qgisuiutils.h"
+
+namespace {
+void syncDockWellSectionFootprint(paleo::workspace::ViewLinkageHub *hub,
+                                  WellSectionPanel *panel,
+                                  WellSectionMapBand *band)
+{
+  using namespace paleo::workspace;
+  if (!panel) return;
+  QVector<QPair<double, double>> path;
+  QVector<QPointF> pts;
+  QStringList wellIds;
+  for (const wellsection::Well &w : panel->wells()) {
+    if (w.hasCoordinates() && std::isfinite(w.x) && std::isfinite(w.y)) {
+      path.push_back({w.x, w.y});
+      pts.append(QPointF(w.x, w.y));
+      wellIds.append(w.id);
+    }
+  }
+  if (!hub) {
+    if (band) band->setSectionPath(path);
+    return;
+  }
+  if (band) band->setCompanionLayerMode(true);
+  const QString viewId = QStringLiteral("wellSectionDock");
+  if (pts.size() < 2) {
+    hub->removeFootprint(viewId, QStringLiteral("well_section_line"));
+    return;
+  }
+  LinkageChannel ch = hub->viewChannel(viewId);
+  if (ch == LinkageChannel::None) ch = LinkageChannel::A;
+  SpatialCompanionFootprint fp;
+  fp.viewInstanceId = viewId;
+  fp.footprintId = QStringLiteral("well_section_line");
+  fp.title = PaleoMainWindow::tr("连井剖面");
+  fp.sourceViewType = QString::fromLatin1(ViewTypeIds::kWellSection);
+  fp.channel = ch;
+  fp.geometryKind = CompanionGeometryKind::Polyline;
+  fp.strokeWidthMm = 0.7;
+  fp.dashed = true;
+  fp.snappable = true;
+  CompanionFeature feat;
+  feat.featureKey = viewId;
+  feat.label = fp.title;
+  feat.vertices = std::move(pts);
+  feat.role = QStringLiteral("well_section_line");
+  feat.attributes.insert(QStringLiteral("wellIds"), wellIds.join(QLatin1Char(',')));
+  fp.features.append(std::move(feat));
+  hub->publishFootprint(fp);
+}
+} // namespace
 
 #include <memory>
 
@@ -393,14 +444,8 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
     bindStores(); // 首次解析井位层（band 就位后）
   }
   WellSectionMapBand *const band = m_wellSectionBand;
-  const auto syncBand = [panel, band] {
-    if (!band)
-      return;
-    QVector<QPair<double, double>> path;
-    for (const wellsection::Well &w : panel->wells())
-      if (w.hasCoordinates())
-        path.push_back({w.x, w.y});
-    band->setSectionPath(path);
+  const auto syncBand = [this, panel, band] {
+    syncDockWellSectionFootprint(linkageHub(), panel, band);
   };
   connect(panel, &WellSectionPanel::wellIdsChanged, this,
           [syncBand](const QStringList &) { syncBand(); });

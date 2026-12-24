@@ -9,6 +9,7 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QScrollBar>
 #include <QSettings>
 #include <QSignalSpy>
@@ -19,7 +20,10 @@
 #include "helpers/visualcapture.h"
 
 #include "../src/linkage/selectioncontext.h"
+#include "../src/linkage/viewlinkagehub.h"
 #include "../src/catalog/datacatalog.h"
+#include "../src/qgis/qgisprojectservice.h"
+#include "../src/qgis/spatialcompanionlayerregistry.h"
 #include "../src/qgis/wellsectionmapband.h"
 #include <qgsattributes.h>
 #include <qgsfeature.h>
@@ -33,6 +37,7 @@
 #include "../src/ui/wellsection/wellsectiondialogs.h"
 #include "../src/ui/wellsection/wellsectionpanel.h"
 #include "../src/ui/wellsection/wellsectionscene.h"
+#include "../src/ui/wellsection/wellsectionview.h"
 #include "../src/workflow/wellsectionworkflow.h"
 
 namespace
@@ -2247,6 +2252,64 @@ class TestWellSectionUi : public QObject
       QVERIFY(line);QVERIFY(line->isVisible());
       band.setSectionPath({{0,0},{qQNaN(),5},{100,100}});QVERIFY(!line->isVisible());
       delete canvas;band.setSectionPath({{0,0},{100,100}});band.flashWell(QString("missing"));
+    }
+
+    void wellSectionViewPublishesFootprintAndBandCompanionMode() {
+      QTemporaryDir tmp;
+      QVERIFY(tmp.isValid());
+      QgisProjectService projectSvc;
+      QVERIFY(projectSvc.createProject(tmp.filePath(QStringLiteral("ws_comp.qgz"))));
+      const auto cleanupProj = qScopeGuard([&] { projectSvc.project()->clear(); });
+
+      SelectionContext ctx;
+      paleo::workspace::ViewLinkageHub hub;
+      SpatialCompanionLayerRegistry reg(&projectSvc);
+      connect(&hub, &paleo::workspace::ViewLinkageHub::footprintUpserted,
+              &reg, &SpatialCompanionLayerRegistry::upsertFootprint);
+      connect(&hub, &paleo::workspace::ViewLinkageHub::footprintRemoved,
+              &reg, &SpatialCompanionLayerRegistry::removeFootprint);
+
+      QString liveId;
+      {
+        WellSectionViewHooks hooks;
+        hooks.selection = &ctx;
+        hooks.linkageHub = &hub;
+        WellSectionView view(QStringLiteral("ws-view-1"), hooks);
+        view.panel()->setSection(wells4(false, {2400.0, 2400.0, 2400.0, 2400.0}));
+        view.publishCompanionFootprint();
+        liveId = reg.companionLayerId(QStringLiteral("ws-view-1"),
+                                      QStringLiteral("well_section_line"));
+        QVERIFY(!liveId.isEmpty());
+        auto *vl = qobject_cast<QgsVectorLayer *>(projectSvc.project()->mapLayer(liveId));
+        QVERIFY(vl && vl->geometryType() == Qgis::GeometryType::Line &&
+                vl->featureCount() == 1);
+
+        // Fewer than 2 wells removes the companion line.
+        view.panel()->setSection({wells4(false, {2400.0}).first()});
+        view.publishCompanionFootprint();
+        QVERIFY(reg.companionLayerId(QStringLiteral("ws-view-1"),
+                                     QStringLiteral("well_section_line")).isEmpty());
+
+        // Restore >=2 wells so destructor cleanup is exercised.
+        view.panel()->setSection(wells4(false, {2400.0, 2400.0, 2400.0, 2400.0}));
+        view.publishCompanionFootprint();
+        liveId = reg.companionLayerId(QStringLiteral("ws-view-1"),
+                                      QStringLiteral("well_section_line"));
+        QVERIFY(!liveId.isEmpty());
+      }
+      QVERIFY(projectSvc.project()->mapLayer(liveId) == nullptr);
+
+      // WellSectionMapBand companionLayerMode suppresses static rubberband safely.
+      QgsMapCanvas canvas;
+      WellSectionMapBand band(&canvas);
+      band.setCompanionLayerMode(true);
+      band.setSectionPath({{0, 0}, {100, 100}});
+      for (auto *item : canvas.scene()->items()) {
+        if (auto *rb = dynamic_cast<QgsRubberBand *>(item)) {
+          QVERIFY(!rb->isVisible());
+        }
+      }
+      band.flashWell(QStringLiteral("missing"));
     }
 
     void screenshots()

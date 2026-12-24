@@ -38,6 +38,7 @@ private:
   void updateLink();
   QPointer<QgsMapCanvas> m_mainCanvas;
   QPointer<QgsMapLayer> m_layer;
+  QPointer<QgsMapLayer> m_companionLayer;
   MapCanvasLink *m_link = nullptr;
   QVariantList m_schema;
   QString m_legendLevel;

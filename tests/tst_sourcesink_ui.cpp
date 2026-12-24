@@ -12,15 +12,24 @@
 #include "services/commandspec.h"
 #include "services/previewdoc.h"
 #include "ui/pages/datalist.h"
+#include "ui/pages/mappingbasemapselector.h"
+#include "ui/pages/mappingreferencepanel.h"
+#include "ui/pages/mappingworkbenchpage.h"
 #include "ui/seismicsection/seismicsectionview.h"
 #include "ui/sourcesinkdrawcontroller.h"
 #include "ui/sourcesinkmarkerimportdialog.h"
+#include "ui/workbench/workbenchactioncatalog.h"
+#include "workflow/mappingworkbench.h"
+#include "qgis/qgislayerservice.h"
+#include "qgis/qgisprojectservice.h"
+#include "metadata/layermanifest.h"
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTreeWidget>
@@ -532,6 +541,126 @@ class TstSourceSinkUi : public QObject
       const int sigIdx = seismic::SeismicSectionView::staticMetaObject.indexOfSignal(
           "addMarkerAsSourceRequested(QString,QString)" );
       QVERIFY( sigIdx >= 0 );
+    }
+
+    void sourceSinkAppearsInWorkbenchBaseMapSelectorReferencePanelAndOverlayChip()
+    {
+      QVERIFY2( paleo::workbenchcmd::catalogIntegrity().isEmpty(),
+                qPrintable( paleo::workbenchcmd::catalogIntegrity().join( '\n' ) ) );
+      QVERIFY( paleo::workbenchcmd::find( QStringLiteral( "overlaySourceSinkRef" ) ) != nullptr );
+
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString projDir = tmp.path();
+      DataImportService importSvc;
+      importSvc.setProjectDir( projDir );
+      DataCatalog *cat = importSvc.catalog();
+      QVERIFY( cat != nullptr );
+
+      SequenceFramework::Framework fw;
+      fw.name = QStringLiteral( "主格架" );
+      SequenceFramework::FrameworkUnit u;
+      u.id = QStringLiteral( "sfu-wb" );
+      u.name = QStringLiteral( "SQ1" );
+      u.level = SequenceFramework::UnitLevel::Sequence;
+      u.topBoundary = QStringLiteral( "T1" );
+      u.baseBoundary = QStringLiteral( "T2" );
+      fw.units = { u };
+      QString err;
+      SequenceFramework::FrameworkStore fwStore( cat, projDir );
+      QVERIFY2( fwStore.save( fw, &err ), qPrintable( err ) );
+
+      SourceSink::SourceSinkWorkflow ssWf;
+      ssWf.setAutoSyncLayers( false );
+      ssWf.bindProject( cat, projDir );
+      QVERIFY2( ssWf.createOrOpenForUnit( u.id ).hasValue(), "create source-sink" );
+      QVERIFY2( ssWf.addSource( QPointF( 100, 200 ), 45.0, QStringLiteral( "源A" ) ).hasValue(), "addSource" );
+      QVERIFY2( ssWf.commitVersion().hasValue(), "commit" );
+      const QString assetId = ssWf.activeAssetId();
+      const QString wbLayerId = QStringLiteral( "sourcesink.%1" ).arg( assetId );
+
+      QgisProjectService projectSvc;
+      QVERIFY( projectSvc.createProject( tmp.filePath( QStringLiteral( "wb.qgz" ) ) ) );
+      const auto cleanupProj = qScopeGuard( [&] { projectSvc.project()->clear(); } );
+      LayerManifest manifest( tmp.filePath( QStringLiteral( "wb_manifest.sqlite" ) ) );
+      QVERIFY2( manifest.open( &err ), qPrintable( err ) );
+      QgisLayerService layerSvc( &projectSvc, &manifest );
+
+      MappingWorkbench wb( &layerSvc, nullptr, &projectSvc, nullptr );
+      wb.bindCatalog( cat, projDir );
+
+      // products() includes unified sourcesink.<assetId> row
+      const QVariantList prods = wb.products( QStringLiteral( "T1" ) );
+      bool foundProd = false;
+      for ( const auto &v : prods )
+        if ( v.toMap().value( QStringLiteral( "id" ) ).toString() == wbLayerId )
+          foundProd = true;
+      QVERIFY( foundProd );
+
+      // baseMapCandidates() includes category "source_sink" as reference_only
+      const QVariantList cands = wb.baseMapCandidates( QStringLiteral( "T1" ) );
+      bool foundCand = false;
+      for ( const auto &v : cands )
+      {
+        const auto m = v.toMap();
+        if ( m.value( QStringLiteral( "id" ) ).toString() == wbLayerId )
+        {
+          foundCand = true;
+          QCOMPARE( m.value( QStringLiteral( "category" ) ).toString(), QStringLiteral( "source_sink" ) );
+          QVERIFY( m.value( QStringLiteral( "reference_only" ) ).toBool() );
+        }
+      }
+      QVERIFY( foundCand );
+
+      // MappingBaseMapSelector lists "source_sink" category and emits show
+      MappingBaseMapSelector selector( &wb );
+      selector.setHorizon( QStringLiteral( "T1" ) );
+      auto *catCombo = selector.findChild<QComboBox *>( QStringLiteral( "baseMapCategory" ) );
+      auto *showBtn = selector.findChild<QPushButton *>( QStringLiteral( "baseMapShow" ) );
+      auto *startBtn = selector.findChild<QPushButton *>( QStringLiteral( "baseMapStart" ) );
+      QVERIFY( catCombo && showBtn && startBtn );
+      const int ssCatIdx = catCombo->findData( QStringLiteral( "source_sink" ) );
+      QVERIFY( ssCatIdx >= 0 );
+      catCombo->setCurrentIndex( ssCatIdx );
+      QVERIFY( showBtn->isEnabled() );
+      QVERIFY( !startBtn->isEnabled() );
+      QSignalSpy selSpy( &selector, &MappingBaseMapSelector::commandRequested );
+      showBtn->click();
+      QCOMPARE( selSpy.count(), 1 );
+      QCOMPARE( selSpy.first().at( 0 ).toString(), QStringLiteral( "show" ) );
+      QCOMPARE( selSpy.first().at( 1 ).toMap().value( QStringLiteral( "layer" ) ).toString(), wbLayerId );
+
+      // MappingReferencePanel classifies sourcesink.<assetId> under 源汇系统
+      QgsMapCanvas mainCanvas;
+      MappingReferencePanel refPanel( &mainCanvas, projectSvc.project() );
+      refPanel.setSources( wb.products( QString() ), QStringLiteral( "T1" ) );
+      auto *refCombo = refPanel.findChild<QComboBox *>( QStringLiteral( "referenceSource" ) );
+      QVERIFY( refCombo != nullptr );
+      const int refIdx = refCombo->findData( wbLayerId );
+      QVERIFY( refIdx >= 0 );
+      QVERIFY( refCombo->itemText( refIdx ).startsWith( QStringLiteral( "源汇系统" ) ) );
+
+      // MappingWorkbenchPage compose mode shows recommendation chip and emits overlaySourceSinkRef
+      MappingWorkbenchPage page( QStringLiteral( "compose" ), &wb );
+      page.setHorizon( QStringLiteral( "T1" ) );
+      auto *chip = page.findChild<QPushButton *>( QStringLiteral( "workbench.overlaySourceSinkRef" ) );
+      QVERIFY( chip != nullptr );
+      QVERIFY( !chip->isHidden() );
+      QSignalSpy pageSpy( &page, &MappingWorkbenchPage::commandRequested );
+      chip->click();
+      QCOMPARE( pageSpy.count(), 1 );
+      QCOMPARE( pageSpy.first().at( 0 ).toString(), QStringLiteral( "overlaySourceSinkRef" ) );
+      QCOMPARE( pageSpy.first().at( 1 ).toMap().value( QStringLiteral( "layer" ) ).toString(), wbLayerId );
+
+      // overlaySourceSinkReference loads both sources & sinks as locked read-only layers in 06_Reference/SourceSink
+      QVERIFY2( wb.overlaySourceSinkReference( wbLayerId, &err ), qPrintable( err ) );
+      QVERIFY( layerSvc.layer( QStringLiteral( "source_sink.%1.sources" ).arg( u.id ) ) != nullptr );
+      QVERIFY( layerSvc.layer( QStringLiteral( "source_sink.%1.sinks" ).arg( u.id ) ) != nullptr );
+      QCOMPARE( layerSvc.declaration( QStringLiteral( "source_sink.%1.sources" ).arg( u.id ) ).group,
+                QStringLiteral( "06_Reference/SourceSink" ) );
+      // Unmatched horizon hides the chip
+      page.setHorizon( QStringLiteral( "T99" ) );
+      QVERIFY( chip->isHidden() );
     }
 };
 

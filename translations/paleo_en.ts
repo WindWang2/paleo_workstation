@@ -75399,4 +75399,52 @@ net_gross=0.62</translation>
         <translation>Import Selected Sources (%1)</translation>
     </message>
 </context>
+<context>
+    <name>MappingWorkbench</name>
+    <message>
+        <source>工程目录或图层服务未就绪，无法叠加源汇参考。</source>
+        <translation>Project catalog or layer service is not ready to overlay source-sink reference.</translation>
+    </message>
+    <message>
+        <source>未找到指定的源汇系统资产。</source>
+        <translation>The specified source-sink system asset was not found.</translation>
+    </message>
+    <message>
+        <source>源汇系统数据文件不存在或版本无效。</source>
+        <translation>The source-sink system data file is missing or its version is invalid.</translation>
+    </message>
+</context>
+<context>
+    <name>MappingReferenceCanvas</name>
+    <message>
+        <source>物源点（方位箭头）</source>
+        <translation>Source Point (Azimuth Arrow)</translation>
+    </message>
+    <message>
+        <source>汇多边形</source>
+        <translation>Sink Polygon</translation>
+    </message>
+</context>
+<context>
+    <name>MappingWorkbenchPage</name>
+    <message>
+        <source>将当前层段/单元的源汇系统以只读参考图层叠加到 06_Reference/SourceSink，不打断相面编辑</source>
+        <translation>Overlay the current interval/unit source-sink system as a read-only reference layer under 06_Reference/SourceSink without interrupting facies editing</translation>
+    </message>
+    <message>
+        <source>已叠加源汇参考 · %1</source>
+        <translation>Source-Sink Overlaid · %1</translation>
+    </message>
+    <message>
+        <source>叠加源汇参考 · %1</source>
+        <translation>Overlay Source-Sink · %1</translation>
+    </message>
+</context>
+<context>
+    <name>PaleoMainWindow</name>
+    <message>
+        <source>已将源汇系统以只读参考图层叠加至当前地图。</source>
+        <translation>Overlaid the source-sink system onto the current map as a read-only reference layer.</translation>
+    </message>
+</context>
 </TS>

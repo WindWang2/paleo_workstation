@@ -93,6 +93,8 @@ public:
   QVariantList inputs(const QString &kind) const;
   QVariantList products(const QString &horizon) const;
   QVariantList baseMapCandidates(const QString &horizon, const QString &referenceBoundary = {}) const;
+  QVariantList sourceSinkCandidatesForCurrentScope(const QString &horizon) const;
+  bool overlaySourceSinkReference(const QString &assetIdOrLayerId, QString *error = nullptr);
   QVariantList mapBoundaries() const;
   QVariantMap prepareMapBoundary(const QString &id, QString *error) const;
   bool seedMapBoundary(const QString &draft, const QVariantMap &boundary, int code, QString *error);
@@ -497,6 +499,9 @@ private:
   // worker 线程可用）。attributionLayer 与 worker opener 的同口径实现。
   static std::shared_ptr<QObject> openVersionLayerObj(const QString &dir,
                                                       const CatalogVersion &v);
+  QVariantList sourceSinkProductRows() const;
+  LayerDeclaration sourceSinkDeclaration(const QString &id) const;
+  CatalogVersion sourceSinkVersionForLayer(const QString &id) const;
   QVariantMap consistencyImpl(const QString &layerId, QString *error,
                               const QString &counterpartId, bool background);
   void finishPrediction(const RemotePredictionResult &response);

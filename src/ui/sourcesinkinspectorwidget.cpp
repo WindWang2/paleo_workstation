@@ -89,10 +89,13 @@ void SourceSinkInspectorWidget::buildUi()
   quickRow->setSpacing( tok.spacingXs );
   m_drawSourceBtn = new QPushButton( tr( "绘制源" ), this );
   m_drawSourceBtn->setObjectName( QStringLiteral( "ssInspectorDrawSourceBtn" ) );
+  m_drawSourceBtn->setToolTip( tr( "在地图上点击绘制源点并拖拽设定物源方位" ) );
   m_drawSinkBtn = new QPushButton( tr( "绘制汇" ), this );
   m_drawSinkBtn->setObjectName( QStringLiteral( "ssInspectorDrawSinkBtn" ) );
-  m_importSeismicBtn = new QPushButton( tr( "引入地震" ), this );
+  m_drawSinkBtn->setToolTip( tr( "在地图上绘制汇水区多边形" ) );
+  m_importSeismicBtn = new QPushButton( tr( "引入源点" ), this );
   m_importSeismicBtn->setObjectName( QStringLiteral( "ssInspectorImportSeismicBtn" ) );
+  m_importSeismicBtn->setToolTip( tr( "从地震剖面标注点批量引入源点" ) );
   quickRow->addWidget( m_drawSourceBtn );
   quickRow->addWidget( m_drawSinkBtn );
   quickRow->addWidget( m_importSeismicBtn );

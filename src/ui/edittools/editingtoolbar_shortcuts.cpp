@@ -50,8 +50,10 @@ void PaleoEditingToolbar::setSnappingService( QgisSnappingService *service )
       return;
     if ( mSnappingService->unit() == paleo::editing::SnappingUnit::Pixels )
     {
-      const QSignalBlocker b( mSnapTolerance );
+      // 不阻塞 valueChanged，让 Ribbon 镜像 spinbox 同步；回调内靠标志避免回写服务。
+      mSyncingSnapFromService = true;
       mSnapTolerance->setValue( qRound( mSnappingService->tolerance() ) );
+      mSyncingSnapFromService = false;
     }
   };
   connect( mSnappingService, &QgisSnappingService::configChanged, this, syncSpin );
@@ -90,6 +92,8 @@ QgisTopologyGuard *PaleoEditingToolbar::topologyGuard() const
 
 void PaleoEditingToolbar::onSnapToleranceSpinChanged( int px )
 {
+  if ( mSyncingSnapFromService )
+    return;
   if ( mSnappingService )
   {
     mSnappingService->setUnit( paleo::editing::SnappingUnit::Pixels );

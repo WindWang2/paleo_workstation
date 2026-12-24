@@ -209,6 +209,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     QAction *mActionEditMode = nullptr;
     QSpinBox *mSnapTolerance = nullptr;
     QSpinBox *mUndoDepth = nullptr;
+    bool mSyncingSnapFromService = false;
     std::unique_ptr<QgsRubberBand> mEditHighlight;
     QList<QMetaObject::Connection> mHighlightConnections;
     QAction *mActionAddFeature = nullptr;

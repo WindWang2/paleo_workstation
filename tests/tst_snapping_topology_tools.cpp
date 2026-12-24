@@ -18,6 +18,7 @@
 #include <QSettings>
 #include <QSignalSpy>
 #include <QToolButton>
+#include <QSpinBox>
 #include <QUndoStack>
 #include <QtTest>
 
@@ -171,6 +172,7 @@ private slots:
   void topologyGuardAvoidIntersectionsDefaultsAllowAndClipsWhenEnabled();
   void topologyGuardInspectsInvalidAndOverlappingPolygons();
   void editingSnappingStripBiDirectionalSyncAndZeroQgs();
+  void editingToolbarMirrorSpinSyncsFromSnappingService();
   void reshapeToolRejectsSelfIntersectingGeometry();
   void moveToolSnapsToNeighborVertex();
   void splitFeatureToolSplitsPolygonAndUndoes();
@@ -586,6 +588,38 @@ void TestSnappingTopologyTools::ringToolAddsInteriorHoleAndRejectsOutsideOrCross
   QCOMPARE(ring.ringCount(), 1);
   QVERIFY(warnSpy.size() >= 1);
   vl->rollBack();
+}
+
+void TestSnappingTopologyTools::editingToolbarMirrorSpinSyncsFromSnappingService()
+{
+  auto canvas = makeCanvas();
+  QgsProject *proj = QgsProject::instance();
+  QgisSnappingService svc;
+  svc.bindProject(proj);
+  svc.bindCanvas(canvas.get());
+
+  PaleoEditingToolbar toolbar(canvas.get());
+  QSpinBox *sourceSpin = toolbar.snapToleranceSpin();
+  QVERIFY(sourceSpin != nullptr);
+  QSpinBox mirrorSpin;
+  mirrorSpin.setRange(sourceSpin->minimum(), sourceSpin->maximum());
+  mirrorSpin.setValue(sourceSpin->value());
+  QObject::connect(sourceSpin, &QSpinBox::valueChanged, &mirrorSpin, &QSpinBox::setValue);
+  QObject::connect(&mirrorSpin, &QSpinBox::valueChanged, sourceSpin, &QSpinBox::setValue);
+
+  toolbar.setSnappingService(&svc);
+  svc.setUnit(paleo::editing::SnappingUnit::Pixels);
+  svc.setTolerance(12.0);
+  QCOMPARE(sourceSpin->value(), 12);
+  QCOMPARE(mirrorSpin.value(), 12);
+
+  // Project-level change updates both toolbar spin and Ribbon mirror without feedback loops.
+  QgsSnappingConfig cfg = proj->snappingConfig();
+  cfg.setUnits(Qgis::MapToolUnit::Pixels);
+  cfg.setTolerance(18.0);
+  proj->setSnappingConfig(cfg);
+  QCOMPARE(sourceSpin->value(), 18);
+  QCOMPARE(mirrorSpin.value(), 18);
 }
 
 PALEO_QTEST_QGIS_MAIN(TestSnappingTopologyTools)

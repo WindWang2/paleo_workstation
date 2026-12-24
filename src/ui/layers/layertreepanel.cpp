@@ -336,9 +336,12 @@ QWidget *LayerTreePanel::buildFilterRow()
   lay->addWidget(m_filterEdit, 1);
   auto *addBtn = new QToolButton(bar);
   addBtn->setObjectName(QStringLiteral("layerTreeAddLayerButton"));
+  addBtn->setText(tr("引入"));
   addBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionAddLayer.svg")));
-  addBtn->setIconSize(PaleoIcons::toolbarSize()); addBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
-  addBtn->setAutoRaise(true); addBtn->setToolTip(tr("引入辅助 / 参考图层…"));
+  addBtn->setIconSize(PaleoIcons::toolbarSize());
+  addBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  addBtn->setAutoRaise(true);
+  addBtn->setToolTip(tr("引入辅助 / 参考图层…"));
   addBtn->setAccessibleName(tr("引入图层"));
   connect(addBtn, &QToolButton::clicked, this, &LayerTreePanel::addLayerRequested);
   lay->addWidget(addBtn);

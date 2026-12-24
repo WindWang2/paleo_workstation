@@ -551,44 +551,33 @@ bool AppContext::acquireProjectLock(const QString &projectDir, bool creating, QS
   }
 
   qWarning() << "AppContext: project lock refused:" << lockErr;
+  const bool heldByOther = lockErr.contains(QStringLiteral("pid "));
+  const QString lockTitle = heldByOther ? tr("工程已被另一个实例锁定") : tr("无法写入工程目录");
+  const QString lockBody = heldByOther
+      ? tr("工程目录正被另一个 Paleo 实例编辑：\n%1\n\n同一工程同时只允许一个写实例。\n是否以只读模式继续打开？").arg(lockErr)
+      : tr("无法在工程目录创建写锁（可能是目录只读或无写入权限）：\n%1\n\n是否以只读模式继续打开？").arg(lockErr);
   bool readOnly = true; // 无头/测试：自动只读降级（既有语义）
   if (m_lockConflictResolver)
     readOnly = m_lockConflictResolver(lockErr);
-  else
-  {
-    const bool isHeadless = (QGuiApplication::platformName() == QStringLiteral("offscreen") ||
-                             QGuiApplication::platformName() == QStringLiteral("minimal") ||
-                             !qobject_cast<QApplication *>(QCoreApplication::instance()));
-    if (!isHeadless)
-    {
-      // 用户裁决走 PaleoNotify 统一确认出口（DESIGN.md「全局统一走
-      // ui/notifications/paleonotify.h 的 ask / askSaveDiscard 收口，消除
-      // 散弹式裸 QMessageBox 调用」）。按钮角色/默认键与迁移前逐一对应：
-      // 接受键（AcceptRole，原「只读打开」）且为默认键，拒绝键（RejectRole，
-      // 「取消」）——按钮文案取应用其余确认面一致的标准对，语义由正文
-      // 「是否以只读模式继续打开？」说清。
-      readOnly = PaleoNotify::ask(
-          nullptr, tr("工程已被另一个实例锁定"),
-          tr("工程目录正被另一个 Paleo 实例编辑：\n%1\n\n同一工程同时只允许一个写实例。\n是否以只读模式继续打开？").arg(lockErr),
-          PaleoNotify::AskButtons::OkCancel, PaleoNotify::AskDefault::Accept,
-          PaleoNotify::AskIcon::Warning);
-    }
-  }
+  else if (QGuiApplication::platformName() != QStringLiteral("offscreen") &&
+           QGuiApplication::platformName() != QStringLiteral("minimal") &&
+           qobject_cast<QApplication *>(QCoreApplication::instance()))
+    // 用户裁决走 PaleoNotify 统一确认出口；默认接受键（只读打开），拒绝键（取消）。
+    readOnly = PaleoNotify::ask(nullptr, lockTitle, lockBody, PaleoNotify::AskButtons::OkCancel,
+                                PaleoNotify::AskDefault::Accept, PaleoNotify::AskIcon::Warning);
   if (!readOnly)
   {
-    // 取消：什么都不动——不读新工程、不发 projectAboutToClose，当前工程与
-    // 它的锁原样保留（#152 旧实现此时已释放旧锁并清空工程）。
-    if (cancelled)
-      *cancelled = true;
+    // 取消：什么都不动——不读新工程、不发 projectAboutToClose，原工程与锁保留（#152）。
+    if (cancelled) *cancelled = true;
     if (error)
-      *error = tr("已取消打开：工程被另一个实例锁定（%1）").arg(lockErr);
+      *error = heldByOther ? tr("已取消打开：工程被另一个实例锁定（%1）").arg(lockErr)
+                           : tr("已取消打开：无法写入工程目录（%1）").arg(lockErr);
     return false;
   }
-  QgsMessageLog::logMessage(
-      tr("工程已被另一个实例锁定（%1），当前以只读模式打开——"
-         "导入/保存/图层清单/版本登记都会被拒绝")
-          .arg(lockErr),
-      QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+  const QString roLog = heldByOther
+      ? tr("工程已被另一个实例锁定（%1），当前以只读模式打开——导入/保存/图层清单/版本登记都会被拒绝").arg(lockErr)
+      : tr("无法写入工程目录（%1），当前以只读模式打开——导入/保存/图层清单/版本登记都会被拒绝").arg(lockErr);
+  QgsMessageLog::logMessage(roLog, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
   m_pendingLock = std::move(candidate); // 未持有 = 只读
   return true;
 }

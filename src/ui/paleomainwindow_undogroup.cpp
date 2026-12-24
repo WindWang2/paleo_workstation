@@ -329,15 +329,68 @@ void PaleoMainWindow::wireCompanionRegistry()
   connect(m_linkageHub.data(), &paleo::workspace::ViewLinkageHub::footprintRemoved,
           m_companionRegistry.data(), &SpatialCompanionLayerRegistry::removeFootprint,
           Qt::UniqueConnection);
-  connect(m_linkageHub.data(), &paleo::workspace::ViewLinkageHub::viewChannelChanged,
-          m_companionRegistry.data(),
-          [reg = m_companionRegistry](const QString &viewId, paleo::workspace::LinkageChannel ch) {
-            if (reg && viewId == QLatin1String("surface.compose"))
-              reg->setTargetChannel(ch);
-          },
-          Qt::UniqueConnection);
+  const auto hubKey = QVariant::fromValue<quintptr>(reinterpret_cast<quintptr>(m_linkageHub.data()));
+  if (m_companionRegistry->property("paleo.companionChannelHub") != hubKey) {
+    m_companionRegistry->setProperty("paleo.companionChannelHub", hubKey);
+    connect(m_linkageHub.data(), &paleo::workspace::ViewLinkageHub::viewChannelChanged,
+            m_companionRegistry.data(),
+            [reg = m_companionRegistry](const QString &viewId, paleo::workspace::LinkageChannel ch) {
+              if (reg && viewId == QLatin1String("surface.compose"))
+                reg->setTargetChannel(ch);
+            });
+  }
   m_companionRegistry->syncFromFootprints(m_linkageHub->allFootprints());
 }
+
+namespace {
+struct ActiveViewInfo {
+  QString viewTypeId;
+  QString viewLabel;
+  bool showStrat = true;
+  paleo::workspace::LinkageChannel defaultChannel = paleo::workspace::LinkageChannel::A;
+};
+
+ActiveViewInfo classifyActiveView(const QString &docId, const QString &surface)
+{
+  using namespace paleo::workspace;
+  ActiveViewInfo info{QString::fromLatin1(ViewTypeIds::kMap2D), QString(), true, LinkageChannel::A};
+  if (docId == QLatin1String("seismicSectionDock") || docId.startsWith(QLatin1String("seismic_section:"))) {
+    info.viewTypeId = QString::fromLatin1(ViewTypeIds::kSeismicSection);
+    info.viewLabel = PaleoMainWindow::tr("地震剖面");
+  } else if (docId == QLatin1String("seismic3dDock")) {
+    info.viewTypeId = QString::fromLatin1(ViewTypeIds::kSeismic3D);
+    info.viewLabel = PaleoMainWindow::tr("三维地震");
+  } else if (docId == QLatin1String("wellSectionDock")) {
+    info.viewTypeId = QString::fromLatin1(ViewTypeIds::kWellSection);
+    info.viewLabel = PaleoMainWindow::tr("连井剖面");
+  } else if (docId == QLatin1String("fence") || docId.startsWith(QLatin1String("fence:"))) {
+    info.viewTypeId = QString::fromLatin1(ViewTypeIds::kFence);
+    info.viewLabel = PaleoMainWindow::tr("栅状图");
+  } else if (docId.startsWith(QLatin1String("preview:"))) {
+    if (docId == QLatin1String("preview:project_dashboard") || docId.startsWith(QLatin1String("preview:dashboard:"))) {
+      info = {QString::fromLatin1(ViewTypeIds::kDashboard), PaleoMainWindow::tr("工区看板"), false, LinkageChannel::None};
+    } else if (docId == QLatin1String("preview:graph") || docId.startsWith(QLatin1String("preview:graph:"))) {
+      info = {QString::fromLatin1(ViewTypeIds::kDataGraph), PaleoMainWindow::tr("资料图谱"), false, LinkageChannel::None};
+    } else if (docId == QLatin1String("preview:survey_area") ||
+               docId == QLatin1String("preview:survey_map") ||
+               docId.startsWith(QLatin1String("preview:map:"))) {
+      info = {QString::fromLatin1(ViewTypeIds::kMap2D), PaleoMainWindow::tr("测区全景地图"), true, LinkageChannel::A};
+    } else if (docId.startsWith(QLatin1String("preview:model-well:")) ||
+               docId.startsWith(QLatin1String("preview:well:")) ||
+               docId.startsWith(QLatin1String("preview:well_log:"))) {
+      info = {QString::fromLatin1(ViewTypeIds::kWellComposite), PaleoMainWindow::tr("单井柱状图"), true, LinkageChannel::A};
+    } else {
+      info = {QString::fromLatin1(ViewTypeIds::kTable), PaleoMainWindow::tr("数据视图"), false, LinkageChannel::None};
+    }
+  } else if (surface == QLatin1String("correlation")) {
+    info.viewTypeId = QString::fromLatin1(ViewTypeIds::kStratigraphyCorr);
+    info.viewLabel = PaleoMainWindow::tr("地层对比");
+  } else if (surface == QLatin1String("data")) {
+    info = {QString::fromLatin1(ViewTypeIds::kTable), PaleoMainWindow::tr("数据视图"), false, LinkageChannel::None};
+  }
+  return info;
+}
+} // namespace
 
 void PaleoMainWindow::syncWorkspaceContextBar()
 {
@@ -350,58 +403,11 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     docId = m_workspaceDocuments->currentDocumentId();
     surface = m_workspaceDocuments->currentSurface();
   }
-  QString viewTypeId = QString::fromLatin1(ViewTypeIds::kMap2D);
-  QString viewLabel;
-  bool showStrat = true;
-  LinkageChannel defaultChannel = LinkageChannel::A;
-  if (docId == QLatin1String("seismicSectionDock") || docId.startsWith(QLatin1String("seismic_section:"))) {
-    viewTypeId = QString::fromLatin1(ViewTypeIds::kSeismicSection);
-    viewLabel = tr("地震剖面");
-  } else if (docId == QLatin1String("seismic3dDock")) {
-    viewTypeId = QString::fromLatin1(ViewTypeIds::kSeismic3D);
-    viewLabel = tr("三维地震");
-  } else if (docId == QLatin1String("wellSectionDock")) {
-    viewTypeId = QString::fromLatin1(ViewTypeIds::kWellSection);
-    viewLabel = tr("连井剖面");
-  } else if (docId == QLatin1String("fence") || docId.startsWith(QLatin1String("fence:"))) {
-    viewTypeId = QString::fromLatin1(ViewTypeIds::kFence);
-    viewLabel = tr("栅状图");
-  } else if (docId.startsWith(QLatin1String("preview:"))) {
-    if (docId == QLatin1String("preview:project_dashboard") || docId.startsWith(QLatin1String("preview:dashboard:"))) {
-      viewTypeId = QString::fromLatin1(ViewTypeIds::kDashboard);
-      viewLabel = tr("工区看板");
-      showStrat = false;
-      defaultChannel = LinkageChannel::None;
-    } else if (docId == QLatin1String("preview:graph") || docId.startsWith(QLatin1String("preview:graph:"))) {
-      viewTypeId = QString::fromLatin1(ViewTypeIds::kDataGraph);
-      viewLabel = tr("资料图谱");
-      showStrat = false;
-      defaultChannel = LinkageChannel::None;
-    } else if (docId.startsWith(QLatin1String("preview:model-well:")) ||
-               docId.startsWith(QLatin1String("preview:well:")) ||
-               docId.startsWith(QLatin1String("preview:well_log:"))) {
-      viewTypeId = QString::fromLatin1(ViewTypeIds::kWellComposite);
-      viewLabel = tr("单井柱状图");
-      showStrat = true;
-      defaultChannel = LinkageChannel::A;
-    } else {
-      viewTypeId = QString::fromLatin1(ViewTypeIds::kTable);
-      viewLabel = tr("数据视图");
-      showStrat = false;
-      defaultChannel = LinkageChannel::None;
-    }
-  } else if (surface == QLatin1String("correlation")) {
-    viewTypeId = QString::fromLatin1(ViewTypeIds::kStratigraphyCorr);
-    viewLabel = tr("地层对比");
-  } else if (surface == QLatin1String("data")) {
-    viewTypeId = QString::fromLatin1(ViewTypeIds::kTable);
-    viewLabel = tr("数据视图");
-    showStrat = false;
-    defaultChannel = LinkageChannel::None;
-  } else if (surface.isEmpty() && docId.isEmpty()) {
-    viewLabel.clear();
-    showStrat = true;
-  }
+  const ActiveViewInfo info = classifyActiveView(docId, surface);
+  const QString viewTypeId = info.viewTypeId;
+  const QString viewLabel = info.viewLabel;
+  const bool showStrat = info.showStrat;
+  const LinkageChannel defaultChannel = info.defaultChannel;
 
   QString activeInstanceId = docId.isEmpty() ? (surface.isEmpty() ? QStringLiteral("surface.compose") : QStringLiteral("surface.") + surface) : docId;
   if (m_workspaceDocuments) {

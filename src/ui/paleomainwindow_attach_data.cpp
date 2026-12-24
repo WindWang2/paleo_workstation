@@ -150,22 +150,26 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
     dataPage->listPanel()->setViewRegistry(viewRegistry());
     connect(dataPage->listPanel(), &DataListPanel::openAssetWithViewRequested,
             this, &PaleoMainWindow::openAssetWithView, Qt::UniqueConnection);
-    connect(dataPage->listPanel(), &DataListPanel::overlayAssetOnMapRequested,
-            this, [this](const QString &assetId) {
-      DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
-      const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
-      QString err;
-      if (!QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(
-              m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, assetId, true, &err))
-      {
-        if (!err.isEmpty())
-          PaleoNotify::warning(this, tr("叠加辅助图层"), err);
-      }
-      else if (statusBar())
-        statusBar()->showMessage(tr("已将资产叠加到当前地图（只读辅助参考）"), 5000);
-    }, Qt::UniqueConnection);
+    if (!dataPage->listPanel()->property("paleo.overlayAssetWired").toBool()) {
+      dataPage->listPanel()->setProperty("paleo.overlayAssetWired", true);
+      connect(dataPage->listPanel(), &DataListPanel::overlayAssetOnMapRequested,
+              this, [this](const QString &assetId) {
+        DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+        const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+        QString err;
+        if (!QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(
+                m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, assetId, true, &err))
+        {
+          if (!err.isEmpty())
+            PaleoNotify::warning(this, tr("叠加辅助图层"), err);
+        }
+        else if (statusBar())
+          statusBar()->showMessage(tr("已将资产叠加到当前地图（只读辅助参考）"), 5000);
+      });
+    }
   }
-  if (m_layerPanel) {
+  if (m_layerPanel && !m_layerPanel->property("paleo.auxLayerPanelWired").toBool()) {
+    m_layerPanel->setProperty("paleo.auxLayerPanelWired", true);
     connect(m_layerPanel, &LayerTreePanel::addLayerRequested, this, [this] {
       DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
       const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
@@ -176,11 +180,11 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
           this, m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, activeH, activeU, &status);
       if (n > 0 && statusBar() && !status.isEmpty())
         statusBar()->showMessage(status, 5000);
-    }, Qt::UniqueConnection);
+    });
     connect(m_layerPanel, &LayerTreePanel::layerActionFeedback, this, [this](const QString &msg) {
       if (statusBar())
         statusBar()->showMessage(msg, 6000);
-    }, Qt::UniqueConnection);
+    });
     connect(m_layerPanel, &LayerTreePanel::pinCompanionLayerRequested, this,
             [this](const QString &layerId) {
       if (!m_companionRegistry)
@@ -194,9 +198,10 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
       }
       else if (statusBar())
         statusBar()->showMessage(tr("已将伴生图层固定为常驻参考图层"), 5000);
-    }, Qt::UniqueConnection);
+    });
   }
-  if (m_canvasCtl) {
+  if (m_canvasCtl && !m_canvasCtl->property("paleo.overlayDropWired").toBool()) {
+    m_canvasCtl->setProperty("paleo.overlayDropWired", true);
     connect(m_canvasCtl, &QgisCanvasController::overlayDropped, this,
             [this](const QStringList &assets, const QStringList &decls, const QStringList &files) {
       DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
@@ -208,7 +213,7 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
         PaleoNotify::warning(this, tr("拖放叠加辅助图层"), errs.join(QLatin1Char('\n')));
       if (added > 0 && statusBar())
         statusBar()->showMessage(tr("已拖入并叠加 %1 个辅助参考图层").arg(added), 5000);
-    }, Qt::UniqueConnection);
+    });
   }
   if (!m_projectSvc) return;
   dataPage->setProjectService(m_projectSvc);
@@ -277,6 +282,7 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
       auto *catalogError =
           PaleoTheme::capsuleLabel(QString(), PaleoTheme::CapsuleKind::Error, this);
       catalogError->setObjectName(QStringLiteral("statusCatalogError"));
+      catalogError->setMaximumWidth(360);
       catalogError->hide();
       statusBar()->addPermanentWidget(catalogError);
       // #481 P2-4：与 attach.cpp 的 applyProjectGate 同一套 tooltip 存还纪律
@@ -286,7 +292,9 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
       const auto setImportsEnabled = [this](bool enabled) { setImportToolsEnabled(enabled); };
       connect(m_previewDoc, &PreviewDocService::catalogOpenFailed, this,
               [catalogError, setImportsEnabled](const QString &error) {
-                catalogError->setText(tr("数据目录打开失败：%1").arg(error));
+                const QString fullMsg = tr("数据目录打开失败：%1").arg(error);
+                catalogError->setToolTip(fullMsg);
+                catalogError->setText(catalogError->fontMetrics().elidedText(fullMsg, Qt::ElideMiddle, 340));
                 catalogError->show();
                 setImportsEnabled(false);
               });

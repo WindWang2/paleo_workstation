@@ -17,11 +17,13 @@
 #include "ui/pages/mappingworkbenchpage.h"
 #include "ui/seismicsection/seismicsectionview.h"
 #include "ui/sourcesinkdrawcontroller.h"
+#include "ui/sourcesinkinspectorwidget.h"
 #include "ui/sourcesinkmarkerimportdialog.h"
 #include "ui/workbench/workbenchactioncatalog.h"
 #include "workflow/mappingworkbench.h"
 #include "qgis/qgislayerservice.h"
 #include "qgis/qgisprojectservice.h"
+#include "qgis/qgistopologyguard.h"
 #include "metadata/layermanifest.h"
 
 #include <QCheckBox>
@@ -661,6 +663,107 @@ class TstSourceSinkUi : public QObject
       // Unmatched horizon hides the chip
       page.setHorizon( QStringLiteral( "T99" ) );
       QVERIFY( chip->isHidden() );
+    }
+
+    void sourceSinkInspectorWidgetEditsAzimuthProvenanceJumpRealignAndTopology()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString projDir = tmp.path();
+      DataImportService importSvc;
+      importSvc.setProjectDir( projDir );
+      DataCatalog *cat = importSvc.catalog();
+      QVERIFY( cat != nullptr );
+
+      SequenceFramework::Framework fw;
+      fw.name = QStringLiteral( "主格架" );
+      SequenceFramework::FrameworkUnit u;
+      u.id = QStringLiteral( "sfu-insp" );
+      u.name = QStringLiteral( "SQ1" );
+      u.level = SequenceFramework::UnitLevel::Sequence;
+      u.topBoundary = QStringLiteral( "T1" );
+      u.baseBoundary = QStringLiteral( "T2" );
+      fw.units = { u };
+      QString err;
+      SequenceFramework::FrameworkStore fwStore( cat, projDir );
+      QVERIFY2( fwStore.save( fw, &err ), qPrintable( err ) );
+
+      QgisCanvasController canvasCtl;
+      QgsProject *proj = canvasCtl.canvas()->project() ? canvasCtl.canvas()->project() : QgsProject::instance();
+      QgisTopologyGuard topoGuard;
+      topoGuard.bindProject( proj );
+
+      SourceSink::SourceSinkWorkflow wf;
+      SourceSink::SourceSinkDrawController ctl( &wf );
+      ctl.bindProject( cat, projDir, &canvasCtl );
+      QVERIFY2( ctl.createOrOpenForUnit( u.id ).hasValue(), "create" );
+
+      SourceSink::SeismicMarkerSeed seed;
+      seed.sectionId = QStringLiteral( "sec-i" );
+      seed.sectionTitle = QStringLiteral( "IL-300" );
+      seed.markerId = QStringLiteral( "mk-i" );
+      seed.markerLabel = QStringLiteral( "高点I" );
+      seed.mapPoint = QPointF( 250.0, 350.0 );
+      seed.twtMs = 1480.0;
+      seed.horizonName = QStringLiteral( "T1" );
+      QVector<SourceSink::SeismicMarkerSeed> seeds{ seed };
+      ctl.setSeismicMarkerProvider( [&seeds]() { return seeds; } );
+      QString jumpedSec, jumpedMk;
+      ctl.setOriginJumpHandler( [&]( const QString &sId, const QString &mId, const QPointF &, double ) {
+        jumpedSec = sId;
+        jumpedMk = mId;
+      } );
+
+      const auto sRes = ctl.addSourceFromSeismicMarker( seed.sectionId, seed.markerId );
+      QVERIFY2( sRes.hasValue(), qPrintable( sRes.message() ) );
+      const auto kRes = wf.addSink( QPolygonF{ { 100, 100 }, { 200, 100 }, { 200, 200 }, { 100, 200 } },
+                                    QStringLiteral( "汇I" ) );
+      QVERIFY2( kRes.hasValue(), qPrintable( kRes.message() ) );
+
+      SourceSink::SourceSinkInspectorWidget insp( &ctl );
+      insp.setTopologyGuard( &topoGuard );
+      auto *srcTree = insp.findChild<QTreeWidget *>( QStringLiteral( "ssInspectorSourcesTree" ) );
+      auto *snkTree = insp.findChild<QTreeWidget *>( QStringLiteral( "ssInspectorSinksTree" ) );
+      auto *azSpin = insp.findChild<QDoubleSpinBox *>( QStringLiteral( "ssInspectorAzimuthSpin" ) );
+      auto *applyBtn = insp.findChild<QPushButton *>( QStringLiteral( "ssInspectorApplyAzimuthBtn" ) );
+      auto *provCard = insp.findChild<QWidget *>( QStringLiteral( "ssInspectorProvenanceCard" ) );
+      auto *jumpBtn = insp.findChild<QPushButton *>( QStringLiteral( "ssInspectorJumpOriginBtn" ) );
+      auto *realignBtn = insp.findChild<QPushButton *>( QStringLiteral( "ssInspectorRealignOriginBtn" ) );
+      auto *delSrcBtn = insp.findChild<QPushButton *>( QStringLiteral( "ssInspectorDeleteSourceBtn" ) );
+      auto *delSnkBtn = insp.findChild<QPushButton *>( QStringLiteral( "ssInspectorDeleteSinkBtn" ) );
+      QVERIFY( srcTree && snkTree && azSpin && applyBtn && provCard && jumpBtn && realignBtn && delSrcBtn && delSnkBtn );
+      QCOMPARE( srcTree->topLevelItemCount(), 1 );
+      QCOMPARE( snkTree->topLevelItemCount(), 1 );
+      QVERIFY( !provCard->isHidden() );
+      QVERIFY( !realignBtn->isEnabled() );
+
+      // Inline azimuth edit
+      azSpin->setValue( 225.0 );
+      applyBtn->click();
+      QCOMPARE( wf.document().sources[0].azimuthDeg, 225.0 );
+
+      // Jump to seismic origin
+      jumpBtn->click();
+      QCOMPARE( jumpedSec, QStringLiteral( "sec-i" ) );
+      QCOMPARE( jumpedMk, QStringLiteral( "mk-i" ) );
+
+      // Upstream marker move enables realign button; clicking realigns & clears stale
+      seeds[0].mapPoint = QPointF( 290.0, 380.0 );
+      QCOMPARE( ctl.refreshOriginStaleStates(), 1 );
+      QVERIFY( realignBtn->isEnabled() );
+      realignBtn->click();
+      QCOMPARE( wf.document().sources[0].point, QPointF( 290.0, 380.0 ) );
+      QVERIFY( !wf.document().sources[0].origin.originStale );
+
+      // Topology check runs cleanly on live sinks layer
+      insp.runTopologyCheck();
+      QCOMPARE( insp.topologyIssueCount(), 0 );
+
+      // Delete sink & source
+      delSnkBtn->click();
+      QCOMPARE( wf.document().sinks.size(), 0 );
+      delSrcBtn->click();
+      QCOMPARE( wf.document().sources.size(), 0 );
     }
 };
 

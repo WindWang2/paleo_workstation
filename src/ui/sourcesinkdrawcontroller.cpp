@@ -1,6 +1,7 @@
 // 层：视图
 #include "sourcesinkdrawcontroller.h"
 #include "sourcesinkmarkerimportdialog.h"
+#include "notifications/paleonotify.h"
 
 #include "../catalog/datacatalog.h"
 #include "../qgis/qgiscanvascontroller.h"
@@ -10,7 +11,6 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QInputDialog>
-#include <QMessageBox>
 #include <QScopedValueRollback>
 #include <QSet>
 
@@ -361,7 +361,7 @@ bool SourceSinkDrawController::promptImportFromSeismicMarkers( QWidget *parent )
   if ( isReadOnly() )
   {
     const QString msg = tr( "工程处于只读状态，禁止引入地震源点" );
-    QMessageBox::warning( parent, tr( "引入地震源点" ), msg );
+    PaleoNotify::warning( parent, tr( "引入地震源点" ), msg );
     emit statusMessage( msg );
     return false;
   }
@@ -376,7 +376,7 @@ bool SourceSinkDrawController::promptImportFromSeismicMarkers( QWidget *parent )
   if ( candidates.isEmpty() )
   {
     const QString msg = tr( "当前工程尚无可供引入的地震剖面标注点" );
-    QMessageBox::information( parent, tr( "引入地震源点" ), msg );
+    PaleoNotify::information( parent, tr( "引入地震源点" ), msg );
     emit statusMessage( msg );
     return false;
   }
@@ -395,7 +395,7 @@ bool SourceSinkDrawController::promptImportFromSeismicMarkers( QWidget *parent )
   const auto res = m_wf->addSourcesFromSeismicMarkers( chosen, dlg.defaultAzimuthDeg(), true );
   if ( !res )
   {
-    QMessageBox::warning( parent, tr( "引入地震源点失败" ), res.message() );
+    PaleoNotify::warning( parent, tr( "引入地震源点失败" ), res.message() );
     emit statusMessage( res.message() );
     return false;
   }
@@ -503,7 +503,7 @@ bool SourceSinkDrawController::promptEditSourceAzimuthFor( const QString &source
   if ( isReadOnly() )
   {
     const QString msg = tr( "工程处于只读状态，禁止修改源方位角" );
-    QMessageBox::warning( parent, tr( "编辑源方位角" ), msg );
+    PaleoNotify::warning( parent, tr( "编辑源方位角" ), msg );
     emit statusMessage( msg );
     return false;
   }
@@ -523,7 +523,7 @@ bool SourceSinkDrawController::promptEditSourceAzimuthFor( const QString &source
     const paleo::VoidResult res = editSourceAzimuth( s.id, newAz );
     if ( !res )
     {
-      QMessageBox::warning( parent, tr( "编辑源方位角失败" ), res.message() );
+      PaleoNotify::warning( parent, tr( "编辑源方位角失败" ), res.message() );
       emit statusMessage( res.message() );
       return false;
     }
@@ -598,7 +598,7 @@ bool SourceSinkDrawController::ensureFrameworkAndDocument( QWidget *parent )
   if ( !m_wf || !m_wf->hasFramework() )
   {
     const QString msg = tr( "当前工程还没有地层格架，请先在「地层对比 / 地层格架」中创建地层格架并划分单元。" );
-    QMessageBox::information( parent, tr( "需要先建立地层格架" ), msg );
+    PaleoNotify::information( parent, tr( "需要先建立地层格架" ), msg );
     emit statusMessage( msg );
     return false;
   }
@@ -608,7 +608,7 @@ bool SourceSinkDrawController::ensureFrameworkAndDocument( QWidget *parent )
   const paleo::VoidResult res = createOrOpenForUnit( unitId );
   if ( !res )
   {
-    QMessageBox::warning( parent, tr( "源汇系统" ), res.message() );
+    PaleoNotify::warning( parent, tr( "源汇系统" ), res.message() );
     emit statusMessage( res.message() );
     return false;
   }
@@ -655,7 +655,7 @@ bool SourceSinkDrawController::promptOpenExisting( QWidget *parent )
   const paleo::VoidResult res = openAsset( assetIds[idx] );
   if ( !res )
   {
-    QMessageBox::warning( parent, tr( "打开源汇系统失败" ), res.message() );
+    PaleoNotify::warning( parent, tr( "打开源汇系统失败" ), res.message() );
     emit statusMessage( res.message() );
     return false;
   }
@@ -667,14 +667,14 @@ bool SourceSinkDrawController::promptEditSourceAzimuth( QWidget *parent )
   if ( isReadOnly() )
   {
     const QString msg = tr( "工程处于只读状态，禁止修改源方位角" );
-    QMessageBox::warning( parent, tr( "编辑源方位角" ), msg );
+    PaleoNotify::warning( parent, tr( "编辑源方位角" ), msg );
     emit statusMessage( msg );
     return false;
   }
   if ( !m_wf || !m_wf->hasActiveDocument() )
   {
     const QString msg = tr( "请先打开或新建一个源汇系统" );
-    QMessageBox::information( parent, tr( "编辑源方位角" ), msg );
+    PaleoNotify::information( parent, tr( "编辑源方位角" ), msg );
     emit statusMessage( msg );
     return false;
   }
@@ -682,7 +682,7 @@ bool SourceSinkDrawController::promptEditSourceAzimuth( QWidget *parent )
   if ( sources.isEmpty() )
   {
     const QString msg = tr( "当前源汇系统尚无源点，请先点击「绘制源」添加源点" );
-    QMessageBox::information( parent, tr( "编辑源方位角" ), msg );
+    PaleoNotify::information( parent, tr( "编辑源方位角" ), msg );
     emit statusMessage( msg );
     return false;
   }
@@ -721,7 +721,7 @@ bool SourceSinkDrawController::promptEditSourceAzimuth( QWidget *parent )
   const paleo::VoidResult res = editSourceAzimuth( target.id, newAz );
   if ( !res )
   {
-    QMessageBox::warning( parent, tr( "编辑源方位角失败" ), res.message() );
+    PaleoNotify::warning( parent, tr( "编辑源方位角失败" ), res.message() );
     emit statusMessage( res.message() );
     return false;
   }
@@ -733,21 +733,21 @@ bool SourceSinkDrawController::promptCommitVersion( QWidget *parent )
   if ( isReadOnly() )
   {
     const QString msg = tr( "工程处于只读状态，禁止保存源汇版本" );
-    QMessageBox::warning( parent, tr( "保存源汇版本" ), msg );
+    PaleoNotify::warning( parent, tr( "保存源汇版本" ), msg );
     emit statusMessage( msg );
     return false;
   }
   if ( !m_wf || !m_wf->hasActiveDocument() )
   {
     const QString msg = tr( "请先打开或新建一个源汇系统" );
-    QMessageBox::information( parent, tr( "保存源汇版本" ), msg );
+    PaleoNotify::information( parent, tr( "保存源汇版本" ), msg );
     emit statusMessage( msg );
     return false;
   }
   const auto res = commitVersion();
   if ( !res )
   {
-    QMessageBox::warning( parent, tr( "保存源汇版本失败" ), res.message() );
+    PaleoNotify::warning( parent, tr( "保存源汇版本失败" ), res.message() );
     emit statusMessage( res.message() );
     return false;
   }
@@ -759,21 +759,21 @@ bool SourceSinkDrawController::promptPublishVersion( QWidget *parent )
   if ( isReadOnly() )
   {
     const QString msg = tr( "工程处于只读状态，禁止发布源汇成果" );
-    QMessageBox::warning( parent, tr( "发布源汇成果" ), msg );
+    PaleoNotify::warning( parent, tr( "发布源汇成果" ), msg );
     emit statusMessage( msg );
     return false;
   }
   if ( !m_wf || !m_wf->hasActiveDocument() )
   {
     const QString msg = tr( "请先打开或新建一个源汇系统" );
-    QMessageBox::information( parent, tr( "发布源汇成果" ), msg );
+    PaleoNotify::information( parent, tr( "发布源汇成果" ), msg );
     emit statusMessage( msg );
     return false;
   }
   const auto res = publishVersion( true );
   if ( !res )
   {
-    QMessageBox::warning( parent, tr( "发布源汇成果失败" ), res.message() );
+    PaleoNotify::warning( parent, tr( "发布源汇成果失败" ), res.message() );
     emit statusMessage( res.message() );
     return false;
   }
@@ -807,7 +807,7 @@ bool SourceSinkDrawController::promptExportVector( QWidget *parent )
   const auto res = m_wf->exportVector( path, fmt );
   if ( !res )
   {
-    QMessageBox::warning( parent, tr( "导出源汇矢量失败" ), res.message() );
+    PaleoNotify::warning( parent, tr( "导出源汇矢量失败" ), res.message() );
     emit statusMessage( res.message() );
     return false;
   }

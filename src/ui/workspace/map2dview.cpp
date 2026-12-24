@@ -7,8 +7,10 @@
 #include "qgis/qgisprojectservice.h"
 #include "ui/paleotheme.h"
 
+#include <QAction>
 #include <QCoreApplication>
 #include <QHBoxLayout>
+#include <QMenu>
 #include <QPainter>
 #include <QScopedValueRollback>
 #include <QSignalBlocker>
@@ -162,6 +164,14 @@ QWidget *Map2DView::buildMiniToolbar(QWidget *parent) {
       QStringLiteral("map2dZoomOutBtn"), tr("−"), tr("缩小"), bar);
   auto *fullBtn = makeMiniToolButton(
       QStringLiteral("map2dFullExtentBtn"), tr("全图"), tr("缩放至全图范围"), bar);
+  m_themeBtn = makeMiniToolButton(
+      QStringLiteral("map2dThemeBtn"), tr("图层：跟随主树"),
+      tr("为当前地图视图选择独立图层可见组合（基于 QGIS 地图主题）"), bar, false);
+  m_themeBtn->setPopupMode(QToolButton::InstantPopup);
+  m_themeMenu = new QMenu(m_themeBtn);
+  m_themeBtn->setMenu(m_themeMenu);
+  connect(m_themeMenu, &QMenu::aboutToShow, this, &Map2DView::rebuildThemeMenu);
+
   m_syncBtn = makeMiniToolButton(
       QStringLiteral("map2dSyncViewportBtn"), tr("同步视野"),
       tr("与同频道二维地图同步显示范围"), bar, true);
@@ -172,6 +182,7 @@ QWidget *Map2DView::buildMiniToolbar(QWidget *parent) {
   row->addWidget(zoomOutBtn);
   row->addWidget(fullBtn);
   row->addStretch(1);
+  row->addWidget(m_themeBtn);
   row->addWidget(m_syncBtn);
 
   connect(panBtn, &QToolButton::clicked, this, [this] {
@@ -288,12 +299,17 @@ QVariantMap Map2DView::saveViewState() const {
     state.insert(QStringLiteral("maxY"), maxY);
   }
   state.insert(QStringLiteral("crsAuthId"), m_host->crsAuthId());
+  state.insert(QStringLiteral("mapTheme"), m_host->activeMapTheme());
   return state;
 }
 
 paleo::VoidResult Map2DView::restoreViewState(const QVariantMap &state) {
   if (state.contains(QStringLiteral("syncViewport"))) {
     setSyncViewport(state.value(QStringLiteral("syncViewport")).toBool());
+  }
+  if (m_host && state.contains(QStringLiteral("mapTheme"))) {
+    const QString theme = state.value(QStringLiteral("mapTheme")).toString();
+    if (!theme.isEmpty()) (void)m_host->setMapTheme(theme);
   }
   if (m_host && state.value(QStringLiteral("hasExtent")).toBool()) {
     const double minX = state.value(QStringLiteral("minX")).toDouble();
@@ -351,6 +367,13 @@ void Map2DView::wireHostSignals() {
             m_hooks.linkageHub->publish(std::move(ev));
           });
   connect(m_host, &Map2DViewHost::stateChanged, this, [this] { refreshMetricsReadout(); });
+  connect(m_host, &Map2DViewHost::mapThemeChanged, this, [this](const QString &) {
+    syncThemeButtonText();
+  });
+  connect(m_host, &Map2DViewHost::availableMapThemesChanged, this, [this] {
+    syncThemeButtonText();
+  });
+  syncThemeButtonText();
   connect(m_host, &Map2DViewHost::overlayDropped, this,
           [this](const QStringList &assetIds,
                  const QStringList &declaredLayerIds,
@@ -377,6 +400,45 @@ void Map2DView::refreshMetricsReadout() {
   parts.append(layersText);
   m_statusReadout.primaryMetrics = parts.join(QStringLiteral(" · "));
   emit statusReadoutChanged(m_statusReadout);
+}
+
+void Map2DView::syncThemeButtonText() {
+  if (!m_themeBtn || !m_host) {
+    return;
+  }
+  const QString active = m_host->activeMapTheme();
+  m_themeBtn->setText(active.isEmpty() ? tr("图层：跟随主树") : tr("图层：%1").arg(active));
+}
+
+void Map2DView::rebuildThemeMenu() {
+  if (!m_themeMenu || !m_host) {
+    return;
+  }
+  m_themeMenu->clear();
+  const QString active = m_host->activeMapTheme();
+  QAction *followAct = m_themeMenu->addAction(tr("跟随主图层树"));
+  followAct->setCheckable(true);
+  followAct->setChecked(active.isEmpty());
+  connect(followAct, &QAction::triggered, this, [this] {
+    if (m_host) (void)m_host->setMapTheme(QString());
+  });
+  const QStringList themes = m_host->availableMapThemes();
+  if (!themes.isEmpty()) {
+    m_themeMenu->addSeparator();
+    for (const QString &name : themes) {
+      QAction *act = m_themeMenu->addAction(name);
+      act->setCheckable(true);
+      act->setChecked(name == active);
+      connect(act, &QAction::triggered, this, [this, name] {
+        if (m_host) (void)m_host->setMapTheme(name);
+      });
+    }
+  }
+  m_themeMenu->addSeparator();
+  QAction *captureAct = m_themeMenu->addAction(tr("锁定当前可见图层组合"));
+  connect(captureAct, &QAction::triggered, this, [this] {
+    if (m_host) (void)m_host->captureCurrentVisibilityAsTheme();
+  });
 }
 
 std::shared_ptr<IPaleoViewFactory> createMap2DViewFactory(Map2DViewHooks hooks) {

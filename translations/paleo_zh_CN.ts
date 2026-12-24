@@ -74889,4 +74889,165 @@ net_gross=0.62</translation>
         <translation type="unfinished"></translation>
     </message>
 </context>
+<context>
+    <name>Map2DViewHost</name>
+    <message>
+        <source>视图组合 %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Map2DView</name>
+    <message>
+        <source>图层：跟随主树</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>图层：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>为当前地图视图选择独立图层可见组合（基于 QGIS 地图主题）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>跟随主图层树</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>锁定当前可见图层组合</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SourceSink::SourceSinkInspectorWidget</name>
+    <message>
+        <source>无效几何</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>自相交</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>未闭合环</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>重复节点</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>多边形重叠</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>细小碎片</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>拓扑问题</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>引入地震</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>源名称</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>方位角</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>应用方位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>删除源</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>跳转剖面定位</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>一键重新对齐</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>汇名称</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>顶点数</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>删除汇</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>检查汇拓扑</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>未打开源汇系统</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>可在功能区或工区数据中新建/打开源汇系统</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · 源 %2 / 汇 %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>标注已删</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>待对齐 · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>地震 · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>手绘</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>溯源：%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>状态：上游地震标注已删除（保留当前坐标）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>状态：上游地震标注已移动，可一键重新对齐</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>状态：已与上游地震标注坐标一致</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>汇图层尚未加载</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>拓扑检查通过（0 项问题）</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>发现 %1 项拓扑问题（双击定位）</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
 </TS>

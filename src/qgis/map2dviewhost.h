@@ -47,6 +47,11 @@ public:
   int layerCount() const;
   QString formatCursorReadout(double x, double y) const;
 
+  QString activeMapTheme() const { return m_activeTheme; }
+  QStringList availableMapThemes() const;
+  bool setMapTheme(const QString &themeName);
+  QString captureCurrentVisibilityAsTheme(const QString &themeName = {});
+
 signals:
   void cursorMoved(double worldX, double worldY, const QString &crsAuthId, double scale);
   void extentChanged(double minX,
@@ -56,6 +61,8 @@ signals:
                      const QString &crsAuthId,
                      double scale);
   void stateChanged();
+  void mapThemeChanged(const QString &themeName);
+  void availableMapThemesChanged();
   void overlayDropped(const QStringList &assetIds,
                       const QStringList &declaredLayerIds,
                       const QStringList &localFiles);
@@ -69,6 +76,8 @@ private:
   void applyInitialExtent(QgsProject *project);
   void emitCurrentExtent();
   void handleMapConfigurationChanged();
+  void connectThemeCollection(QgsProject *project);
+  void applyThemeLayers(QgsProject *project, const QString &themeName);
 
   QPointer<QgisProjectService> m_projectSvc;
   QPointer<QgisCanvasController> m_referenceCanvasCtl;
@@ -76,6 +85,8 @@ private:
   QgsLayerTreeMapCanvasBridge *m_bridge = nullptr;
   QgsMapToolPan *m_panTool = nullptr;
   QPointer<QgsRubberBand> m_cursorMarker;
+  QString m_activeTheme;
+  QMetaObject::Connection m_themesConn;
   QElapsedTimer m_cursorTimer;
   qint64 m_lastCursorMs = 0;
   bool m_suppressExtentEmit = false;

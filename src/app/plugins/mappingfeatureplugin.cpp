@@ -2,6 +2,7 @@
 #include "mappingfeatureplugin.h"
 
 #include "../../qgis/qgiscanvascontroller.h"
+#include "../../qgis/qgislayerservice.h"
 #include "../../services/host/ipaleoappcontext.h"
 #include "../../ui/host/ipaleoshellhost.h"
 #include "../../ui/pages/datalist.h"
@@ -59,7 +60,9 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
     if (!m_app || !m_sourceSinkCtl) return;
     auto *canvasCtl = m_app->findService<QgisCanvasController>(
         QString::fromLatin1(paleo::host::ServiceIds::kQgisCanvasController));
-    m_sourceSinkCtl->bindProject(m_app->catalog(), m_app->currentProjectDir(), canvasCtl);
+    auto *layerSvc = m_app->findService<QgisLayerService>(
+        QString::fromLatin1(paleo::host::ServiceIds::kQgisLayerService));
+    m_sourceSinkCtl->bindProject(m_app->catalog(), m_app->currentProjectDir(), canvasCtl, layerSvc);
     m_sourceSinkCtl->setReadOnly(m_app->isProjectReadOnly());
   };
   rebind();

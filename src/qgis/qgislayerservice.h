@@ -21,6 +21,7 @@ class PALEO_DATA_GIS_EXPORT QgisLayerService : public QObject
     Q_OBJECT
   public:
     QgisLayerService(QgisProjectService *projectSvc, LayerManifest *manifest, QObject *parent = nullptr);
+    QgisProjectService *projectService() const { return m_projectSvc; }
 
     // releaseHorizon 遇到仍在编辑的图层时，经编辑服务回滚（busy 标记随会话
     // 释放）。未注入时维持旧行为（直接 rollBack，无 busy 释放）——测试裸用

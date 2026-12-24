@@ -89,7 +89,8 @@ SourceSinkDrawController::~SourceSinkDrawController()
 }
 
 void SourceSinkDrawController::bindProject( DataCatalog *catalog, const QString &projectDir,
-                                            QgisCanvasController *canvasCtl )
+                                            QgisCanvasController *canvasCtl,
+                                            QgisLayerService *layerSvc )
 {
   stopDrawing();
   leaveEditMode();
@@ -97,6 +98,7 @@ void SourceSinkDrawController::bindProject( DataCatalog *catalog, const QString 
   if ( m_wf )
   {
     m_wf->setCanvasController( canvasCtl );
+    m_wf->setLayerService( layerSvc );
     m_wf->bindProject( catalog, projectDir );
   }
 }

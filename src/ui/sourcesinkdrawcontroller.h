@@ -13,6 +13,7 @@
 
 class DataCatalog;
 class QgisCanvasController;
+class QgisLayerService;
 class QWidget;
 
 namespace SourceSink
@@ -30,7 +31,8 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
     ~SourceSinkDrawController() override;
 
     void bindProject( DataCatalog *catalog, const QString &projectDir,
-                      QgisCanvasController *canvasCtl );
+                      QgisCanvasController *canvasCtl,
+                      QgisLayerService *layerSvc = nullptr );
     void setReadOnly( bool readOnly );
     bool isReadOnly() const;
 

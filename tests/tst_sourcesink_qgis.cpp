@@ -2,9 +2,24 @@
 
 #include "catalog/datacatalog.h"
 #include "catalog/sourcesinkstore.h"
+#include "metadata/layermanifest.h"
+#include "qgis/layervocabulary.h"
+#include "qgis/map2dviewhost.h"
+#include "qgis/qgisauxiliarylayerhelper.h"
 #include "qgis/qgiscanvascontroller.h"
+#include "qgis/qgislayerorganizer.h"
+#include "qgis/qgislayerservice.h"
+#include "qgis/qgisprojectservice.h"
 #include "qgis/sourcesinklayerops.h"
 #include "qgis/sourcesinkrotationedit.h"
+
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QMimeData>
+#include <QUrl>
+#include <qgslayertree.h>
+#include <qgslayertreelayer.h>
+#include <qgsvectorlayer.h>
 
 #include <qgsapplication.h>
 #include <qgsmapcanvas.h>
@@ -16,6 +31,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 
@@ -336,6 +352,225 @@ class TstSourceSinkQgis : public QObject
       QVERIFY( !host.rotationHandleVisible() );
       host.stopCapture();
       SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
+    }
+
+    void layerOrganizerRanksSubgroups()
+    {
+      const int companion = QgisLayerOrganizer::groupRank( PaleoLayerVocabulary::kCompanionRefGroup );
+      const int ssRef = QgisLayerOrganizer::groupRank( PaleoLayerVocabulary::kSourceSinkRefGroup );
+      const int refBase = QgisLayerOrganizer::groupRank( QStringLiteral( "06_Reference" ) );
+      const int ssWork = QgisLayerOrganizer::groupRank( PaleoLayerVocabulary::kSourceSinkGroup );
+      const int paleoBase = QgisLayerOrganizer::groupRank( QStringLiteral( "05_PaleoMap" ) );
+      QVERIFY( companion < ssRef );
+      QVERIFY( ssRef < refBase );
+      QVERIFY( refBase < ssWork );
+      QVERIFY( ssWork < paleoBase );
+    }
+
+    void sourceSinkRegistersViaLayerServiceAndKeepsOrderOverOpaqueRaster()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString gpkg = tmp.filePath( QStringLiteral( "ss_registered.gpkg" ) );
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "注册源汇" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+      doc.binding.unitId = QStringLiteral( "u-reg" );
+      doc.binding.unitPath = QStringLiteral( "SQ1 / HST" );
+      SourceSink::SourceFeature s;
+      s.id = QStringLiteral( "src-1" );
+      s.name = QStringLiteral( "源" );
+      s.point = QPointF( 100.0, 200.0 );
+      s.azimuthDeg = 45.0;
+      doc.sources.append( s );
+      SourceSink::SinkFeature k;
+      k.id = QStringLiteral( "snk-1" );
+      k.name = QStringLiteral( "汇" );
+      k.polygon = QPolygonF{ { 120, 120 }, { 220, 120 }, { 220, 220 }, { 120, 220 } };
+      doc.sinks.append( k );
+      QVERIFY( SourceSink::SourceSinkStore::writeGpkg( gpkg, doc ).hasValue() );
+
+      QgisProjectService projectSvc;
+      QVERIFY( projectSvc.createProject( tmp.filePath( QStringLiteral( "reg.qgz" ) ) ) );
+      const auto cleanupProj = qScopeGuard( [&] { projectSvc.project()->clear(); } );
+      LayerManifest manifest( tmp.filePath( QStringLiteral( "reg_manifest.sqlite" ) ) );
+      QString err;
+      QVERIFY2( manifest.open( &err ), qPrintable( err ) );
+      QgisLayerService layerSvc( &projectSvc, &manifest );
+      QgisLayerOrganizer organizer( &projectSvc, &layerSvc );
+
+      QgsProject *proj = projectSvc.project();
+      auto makeDecl = [&gpkg]( const QString &id, const QString &horizon,
+                               const QString &group, const QString &layerName ) {
+        LayerDeclaration d;
+        d.layerId = id;
+        d.horizon = horizon;
+        d.type = QStringLiteral( "vector" );
+        d.source = gpkg + QStringLiteral( "|layername=" ) + layerName;
+        d.group = group;
+        d.title = id;
+        return d;
+      };
+      QVERIFY2( layerSvc.declare( makeDecl( QStringLiteral( "wells" ), QString(),
+                                            QStringLiteral( "00_Data" ),
+                                            QStringLiteral( "sources" ) ), &err ),
+                qPrintable( err ) );
+      QVERIFY2( layerSvc.declare( makeDecl( QStringLiteral( "d61.opaque" ), QStringLiteral( "D61" ),
+                                            QStringLiteral( "02_Prediction" ),
+                                            QStringLiteral( "sinks" ) ), &err ),
+                qPrintable( err ) );
+      QVERIFY2( layerSvc.declare( makeDecl( QStringLiteral( "base.opaque" ), QString(),
+                                            QStringLiteral( "01_Base" ),
+                                            QStringLiteral( "sinks" ) ), &err ),
+                qPrintable( err ) );
+      QgsMapLayer *wells = layerSvc.instantiate( QStringLiteral( "wells" ), &err );
+      QgsMapLayer *horizonOpaque = layerSvc.instantiate( QStringLiteral( "d61.opaque" ), &err );
+      QgsMapLayer *baseOpaque = layerSvc.instantiate( QStringLiteral( "base.opaque" ), &err );
+      QVERIFY2( wells && horizonOpaque && baseOpaque, qPrintable( err ) );
+      organizer.reorganize();
+      proj->layerTreeRoot()->setCustomLayerOrder( proj->layerTreeRoot()->layerOrder() );
+      proj->layerTreeRoot()->setHasCustomLayerOrder( true );
+
+      const auto res = SourceSink::loadIntoProject( gpkg, doc.title, doc.binding.unitId,
+                                                    nullptr, &layerSvc, false );
+      QVERIFY2( res.hasValue(), qPrintable( res.message() ) );
+
+      const QString srcKey = QStringLiteral( "source_sink.u-reg.sources" );
+      const QString snkKey = QStringLiteral( "source_sink.u-reg.sinks" );
+      const LayerDeclaration srcDecl = layerSvc.declaration( srcKey );
+      const LayerDeclaration snkDecl = layerSvc.declaration( snkKey );
+      QCOMPARE( srcDecl.group, PaleoLayerVocabulary::kSourceSinkGroup );
+      QCOMPARE( snkDecl.group, PaleoLayerVocabulary::kSourceSinkGroup );
+      QVERIFY( srcDecl.horizon.isEmpty() );
+      QVERIFY( snkDecl.horizon.isEmpty() );
+
+      QgsMapLayer *srcLayer = layerSvc.layer( srcKey );
+      QgsMapLayer *snkLayer = layerSvc.layer( snkKey );
+      QVERIFY( srcLayer && snkLayer );
+      QCOMPARE( srcLayer->customProperty( QStringLiteral( "paleo.layerRole" ) ).toString(),
+                QStringLiteral( "source_sink_sources" ) );
+      QCOMPARE( snkLayer->customProperty( QStringLiteral( "paleo.layerRole" ) ).toString(),
+                QStringLiteral( "source_sink_sinks" ) );
+      QCOMPARE( srcLayer->customProperty( QStringLiteral( "paleo.unitId" ) ).toString(),
+                QStringLiteral( "u-reg" ) );
+
+      // 参考模式（asReference=true）应落入 06_Reference/SourceSink 并默认锁定只读。
+      const auto refRes = SourceSink::loadIntoProject( gpkg, doc.title, QStringLiteral( "u-ref" ),
+                                                       nullptr, &layerSvc, true );
+      QVERIFY2( refRes.hasValue(), qPrintable( refRes.message() ) );
+      const QString refSrcKey = QStringLiteral( "source_sink.u-ref.sources" );
+      const QString refSnkKey = QStringLiteral( "source_sink.u-ref.sinks" );
+      QCOMPARE( layerSvc.declaration( refSrcKey ).group, PaleoLayerVocabulary::kSourceSinkRefGroup );
+      auto *refSrc = qobject_cast<QgsVectorLayer *>( layerSvc.layer( refSrcKey ) );
+      auto *refSnk = qobject_cast<QgsVectorLayer *>( layerSvc.layer( refSnkKey ) );
+      QVERIFY( refSrc && refSnk && refSrc->readOnly() );
+      QVERIFY( refSrc->customProperty( QStringLiteral( "paleo.auxiliaryOverlay" ) ).toBool() );
+
+      auto verifyOrder = [&]( const char *phase ) {
+        const auto order = proj->layerTreeRoot()->customLayerOrder();
+        const int wi = order.indexOf( wells );
+        const int rsi = order.indexOf( refSrc );
+        const int rki = order.indexOf( refSnk );
+        const int si = order.indexOf( srcLayer );
+        const int ki = order.indexOf( snkLayer );
+        const int hi = order.indexOf( horizonOpaque );
+        const int bi = order.indexOf( baseOpaque );
+        QVERIFY( wi >= 0 && rsi >= 0 && rki >= 0 && si >= 0 && ki >= 0 && hi >= 0 && bi >= 0 );
+        const QString msg = QStringLiteral( "%1: wi=%2 rsi=%3 rki=%4 si=%5 ki=%6 hi=%7 bi=%8" )
+                                .arg( QString::fromLatin1( phase ) )
+                                .arg( wi )
+                                .arg( rsi )
+                                .arg( rki )
+                                .arg( si )
+                                .arg( ki )
+                                .arg( hi )
+                                .arg( bi );
+        QVERIFY2( wi < rsi && rsi < rki && rki < si && si < ki && ki < hi && hi < bi,
+                  qPrintable( msg ) );
+      };
+      verifyOrder( "after_load" );
+      organizer.reorganize();
+      verifyOrder( "after_reorganize" );
+    }
+
+    void canvasAndMap2DViewHostAcceptOverlayDrops()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString gj = tmp.filePath( QStringLiteral( "drop_aux.geojson" ) );
+      QFile f( gj );
+      QVERIFY( f.open( QIODevice::WriteOnly | QIODevice::Truncate ) );
+      f.write( R"({"type":"FeatureCollection","features":[{"type":"Feature","properties":{},"geometry":{"type":"Point","coordinates":[1,2]}}]})" );
+      f.close();
+
+      QgisProjectService projectSvc;
+      QVERIFY( projectSvc.createProject( tmp.filePath( QStringLiteral( "drop.qgz" ) ) ) );
+      const auto cleanupProj = qScopeGuard( [&] { projectSvc.project()->clear(); } );
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *mainCanvas = canvasCtl.canvas();
+      QVERIFY( mainCanvas && mainCanvas->viewport() && mainCanvas->viewport()->acceptDrops() );
+      QSignalSpy mainSpy( &canvasCtl, &QgisCanvasController::overlayDropped );
+
+      QMimeData plainMime;
+      plainMime.setText( QStringLiteral( "unsupported" ) );
+      QDragEnterEvent badEnter( QPoint( 20, 20 ), Qt::CopyAction, &plainMime,
+                                Qt::LeftButton, Qt::NoModifier );
+      QCoreApplication::sendEvent( mainCanvas->viewport(), &badEnter );
+      QVERIFY( !badEnter.isAccepted() );
+
+      QMimeData mime;
+      mime.setData( QStringLiteral( "application/x-paleo-asset-ids" ),
+                    QByteArray( "asset-1;asset-2" ) );
+      mime.setData( QStringLiteral( "application/x-paleo-dataitem" ),
+                    QByteArray( "{\"kind\":\"qgis_layer\",\"id\":\"seismic.section_markers\"}" ) );
+      mime.setUrls( { QUrl::fromLocalFile( gj ) } );
+
+      QDragEnterEvent enterMain( QPoint( 20, 20 ), Qt::CopyAction, &mime,
+                                 Qt::LeftButton, Qt::NoModifier );
+      QVERIFY( QCoreApplication::sendEvent( mainCanvas->viewport(), &enterMain ) );
+      QVERIFY( enterMain.isAccepted() );
+      QDropEvent dropMain( QPointF( 20, 20 ), Qt::CopyAction, &mime,
+                           Qt::LeftButton, Qt::NoModifier );
+      QVERIFY( QCoreApplication::sendEvent( mainCanvas->viewport(), &dropMain ) );
+      QVERIFY( dropMain.isAccepted() );
+      QCOMPARE( mainSpy.count(), 1 );
+      QCOMPARE( mainSpy.first().at( 0 ).toStringList(),
+                ( QStringList{ QStringLiteral( "asset-1" ), QStringLiteral( "asset-2" ) } ) );
+      QCOMPARE( mainSpy.first().at( 1 ).toStringList(),
+                ( QStringList{ QStringLiteral( "seismic.section_markers" ) } ) );
+      QCOMPARE( mainSpy.first().at( 2 ).toStringList(), ( QStringList{ gj } ) );
+
+      Map2DViewHost host( &projectSvc, &canvasCtl );
+      QVERIFY( host.acceptDrops() );
+      QSignalSpy hostSpy( &host, &Map2DViewHost::overlayDropped );
+      QDragEnterEvent enterHost( QPoint( 20, 20 ), Qt::CopyAction, &mime,
+                                 Qt::LeftButton, Qt::NoModifier );
+      QVERIFY( QCoreApplication::sendEvent( &host, &enterHost ) );
+      QVERIFY( enterHost.isAccepted() );
+      QDropEvent dropHost( QPointF( 20, 20 ), Qt::CopyAction, &mime,
+                           Qt::LeftButton, Qt::NoModifier );
+      QVERIFY( QCoreApplication::sendEvent( &host, &dropHost ) );
+      QVERIFY( dropHost.isAccepted() );
+      QCOMPARE( hostSpy.count(), 1 );
+
+      auto *innerCanvas = host.findChild<QgsMapCanvas *>( QStringLiteral( "map2dViewInnerCanvas" ) );
+      QVERIFY( innerCanvas && innerCanvas->viewport() );
+      QDragEnterEvent enterInner( QPoint( 20, 20 ), Qt::CopyAction, &mime,
+                                  Qt::LeftButton, Qt::NoModifier );
+      QVERIFY( QCoreApplication::sendEvent( innerCanvas->viewport(), &enterInner ) );
+      QVERIFY( enterInner.isAccepted() );
+      QDropEvent dropInner( QPointF( 20, 20 ), Qt::CopyAction, &mime,
+                            Qt::LeftButton, Qt::NoModifier );
+      QVERIFY( QCoreApplication::sendEvent( innerCanvas->viewport(), &dropInner ) );
+      QVERIFY( dropInner.isAccepted() );
+      QCOMPARE( hostSpy.count(), 2 );
+
+      QStringList errs;
+      const int added = QgisAuxiliaryLayerHelper::applyOverlayDrop(
+          &projectSvc, &canvasCtl, nullptr, nullptr, tmp.path(),
+          {}, {}, { gj }, true, &errs );
+      QCOMPARE( added, 1 );
+      QVERIFY( errs.isEmpty() );
     }
 };
 

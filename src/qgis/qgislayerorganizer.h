@@ -58,9 +58,11 @@ class PALEO_DATA_GIS_EXPORT QgisLayerOrganizer : public QObject
     // 平级成员之前——等值线/制图产物压在因素栅格之上。
     static int groupRank( const QString &group );
 
-    // 树根区段：SharedData（置顶 00_Data）/ HorizonGroup / SharedFlat
+    // 树根区段：SharedData（置顶 00_Data）/ SharedOverlay（跨层位单元级叠加：
+    // 06_Reference/Companion、06_Reference/SourceSink、05_PaleoMap/SourceSink，
+    // 位于 00_Data 之下、层位组之上）/ HorizonGroup / SharedFlat
     //（树底层位组之下）/ Unmanaged（无声明，不参与摆放）。
-    enum class Zone { SharedData, HorizonGroup, SharedFlat, Unmanaged };
+    enum class Zone { SharedData, SharedOverlay, HorizonGroup, SharedFlat, Unmanaged };
     static Zone zoneFor( const QString &horizon, const QString &group );
 
     // 自定义绘制顺序生效时（「显示预测点位」会启用它），新落树的图层会被

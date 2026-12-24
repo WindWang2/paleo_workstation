@@ -56,6 +56,12 @@ signals:
                      const QString &crsAuthId,
                      double scale);
   void stateChanged();
+  void overlayDropped(const QStringList &assetIds,
+                      const QStringList &declaredLayerIds,
+                      const QStringList &localFiles);
+
+protected:
+  bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
   void bindProject();

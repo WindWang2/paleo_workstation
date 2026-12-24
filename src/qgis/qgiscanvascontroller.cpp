@@ -2,6 +2,7 @@
 #include "qgiscanvascontroller.h"
 
 #include "qgisprojectservice.h"
+#include "qgisauxiliarylayerhelper.h"
 #include "coordinateformat.h"
 #include "crsselector.h"
 #include "projectmapreference.h"
@@ -21,6 +22,10 @@
 #include <cmath>
 
 #include <QColor>
+#include <QDragEnterEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
+#include <QEvent>
 #include <QWidget>
 #include <QSettings>
 #include <algorithm>
@@ -82,6 +87,13 @@ QgsMapCanvas *QgisCanvasController::canvas()
     paleo::onlinebasemap::enableResponsiveForeground(m_canvas);
     m_canvas->enableAntiAliasing( true );
     m_canvas->setCanvasColor( QColor( QStringLiteral( "#FFFFFF" ) ) ); // DESIGN.md colors.surface
+    m_canvas->setAcceptDrops( true );
+    m_canvas->installEventFilter( this );
+    if ( QWidget *vp = m_canvas->viewport() )
+    {
+      vp->setAcceptDrops( true );
+      vp->installEventFilter( this );
+    }
     // 捕捉原生启用（QGIS_NATIVE_ADOPTION）：QgsMapToolCapture/编辑工具经
     // canvas->snappingUtils() 自动拾取配置——这里是唯一接线点。
     m_canvas->snappingUtils()->setConfig( nativeSnappingConfig() );
@@ -361,4 +373,33 @@ void QgisCanvasController::endSelectionBroadcast()
   m_guard.pending = false;
   if ( oweBroadcast )
     emit selectionBroadcast( QStringList(), QStringLiteral( "coalesced" ) );
+}
+
+bool QgisCanvasController::eventFilter( QObject *watched, QEvent *event )
+{
+  if ( m_canvas && ( watched == m_canvas || watched == m_canvas->viewport() ) )
+  {
+    const QEvent::Type t = event->type();
+    if ( t == QEvent::DragEnter || t == QEvent::DragMove )
+    {
+      auto *de = static_cast<QDropEvent *>( event );
+      if ( QgisAuxiliaryLayerHelper::canAcceptOverlayDrop( de->mimeData() ) )
+      {
+        de->acceptProposedAction();
+        return true;
+      }
+    }
+    else if ( t == QEvent::Drop )
+    {
+      auto *drop = static_cast<QDropEvent *>( event );
+      const auto payload = QgisAuxiliaryLayerHelper::parseOverlayDrop( drop->mimeData() );
+      if ( !payload.isEmpty() )
+      {
+        drop->acceptProposedAction();
+        emit overlayDropped( payload.assetIds, payload.declaredLayerIds, payload.localFiles );
+        return true;
+      }
+    }
+  }
+  return QObject::eventFilter( watched, event );
 }

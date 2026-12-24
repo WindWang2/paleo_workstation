@@ -8,6 +8,7 @@
 #include <QVector>
 
 class DataCatalog;
+class QMimeData;
 class QgisCanvasController;
 class QgisLayerService;
 class QgisProjectService;
@@ -52,6 +53,31 @@ class PALEO_DATA_GIS_EXPORT QgisAuxiliaryLayerHelper
       QString urlTemplate;
       int maxZoom = 18;
     };
+
+    struct DropPayload
+    {
+      QStringList assetIds;
+      QStringList declaredLayerIds;
+      QStringList localFiles;
+      bool isEmpty() const
+      {
+        return assetIds.isEmpty() && declaredLayerIds.isEmpty() && localFiles.isEmpty();
+      }
+    };
+
+    // 2D 地图拖放辅助参考解析与执行（兼容资产列表 MIME、工作区 DataItem MIME、本地文件 URL）。
+    static bool canAcceptOverlayDrop(const QMimeData *mime);
+    static DropPayload parseOverlayDrop(const QMimeData *mime);
+    static int applyOverlayDrop(QgisProjectService *projectSvc,
+                                QgisCanvasController *canvasCtl,
+                                QgisLayerService *layerSvc,
+                                DataCatalog *catalog,
+                                const QString &projectDir,
+                                const QStringList &assetIds,
+                                const QStringList &declaredLayerIds,
+                                const QStringList &localFiles,
+                                bool markLocked = true,
+                                QStringList *errorsOut = nullptr);
 
     // 单层属性状态读取与原地修改（不重建图层）。
     static LayerControlState inspectLayer(QgsProject *project, const QString &layerKey);

@@ -23,6 +23,9 @@ namespace PaleoLayerVocabulary
 {
 
 inline const QString kConstraintsGroup = QStringLiteral("03_Constraints");
+inline const QString kSourceSinkGroup = QStringLiteral("05_PaleoMap/SourceSink");
+inline const QString kSourceSinkRefGroup = QStringLiteral("06_Reference/SourceSink");
+inline const QString kCompanionRefGroup = QStringLiteral("06_Reference/Companion");
 
 // P3：混合几何约束层位的只读伴随视图 id 前缀（<前缀><层位>.<point|line|polygon>）。
 // 刻意不以 "constraints." 开头——不进约束编辑会话/编辑服务的约束层判定。

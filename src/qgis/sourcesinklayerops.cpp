@@ -1,10 +1,14 @@
 // 层：QGIS 封装
 #include "sourcesinklayerops.h"
 #include "constraintcrs.h"
+#include "layervocabulary.h"
 #include "qgiscanvascontroller.h"
+#include "qgislayerorganizer.h"
+#include "qgislayerservice.h"
+#include "qgisprojectservice.h"
 #include "sourcesinkrotationedit.h"
-#include "constraintcrs.h"
 #include "../domain/sourcesink/sourcesinksystem.h"
+#include "../metadata/layermanifest.h"
 
 #include <qgis.h>
 #include <qgscoordinatereferencesystem.h>
@@ -12,6 +16,9 @@
 #include <qgsexception.h>
 #include <qgsfillsymbol.h>
 #include <qgsfillsymbollayer.h>
+#include <qgslayertree.h>
+#include <qgslayertreegroup.h>
+#include <qgslayertreelayer.h>
 #include <qgsmapcanvas.h>
 #include <qgsmapmouseevent.h>
 #include <qgsmaprenderersequentialjob.h>
@@ -343,7 +350,8 @@ paleo::Result<QPolygonF> transformPolygonFromCanvas( QgisCanvasController *canva
   return transformPolygonToLocalGrid( canvasPoly, crs.toWkt() );
 }
 
-static QgsProject *resolveTargetProject( QgisCanvasController *canvasCtl )
+static QgsProject *resolveTargetProject( QgisCanvasController *canvasCtl,
+                                         QgisLayerService *layerSvc = nullptr )
 {
   if ( canvasCtl )
   {
@@ -353,48 +361,163 @@ static QgsProject *resolveTargetProject( QgisCanvasController *canvasCtl )
         return p;
     }
   }
+  if ( layerSvc && layerSvc->projectService() && layerSvc->projectService()->project() )
+    return layerSvc->projectService()->project();
   return QgsProject::instance();
 }
 
-paleo::Result<LoadedLayerIds> loadIntoProject( const QString &gpkgPath, const QString &title,
-                                               const QString &unitId, QgisCanvasController *canvasCtl )
+namespace
 {
-  QgsProject *proj = resolveTargetProject( canvasCtl );
+void stampSourceSinkLayer( QgsVectorLayer *layer, const QString &paleoId, const QString &role,
+                           const QString &unitId, bool asReference )
+{
+  if ( !layer )
+    return;
+  layer->setCustomProperty( QStringLiteral( "paleoLayerId" ), paleoId );
+  layer->setCustomProperty( QStringLiteral( "paleo.layerRole" ), role );
+  layer->setCustomProperty( QStringLiteral( "paleo.unitId" ), unitId );
+  if ( asReference )
+  {
+    layer->setCustomProperty( QStringLiteral( "paleo.auxiliaryOverlay" ), true );
+    layer->setCustomProperty( QStringLiteral( "paleo.locked" ), true );
+    layer->setReadOnly( true );
+  }
+}
+
+void ensureSourcesAboveSinks( QgsProject *proj, QgsVectorLayer *sinks, QgsVectorLayer *sources )
+{
+  QgsLayerTree *root = proj ? proj->layerTreeRoot() : nullptr;
+  if ( !root || !sinks || !sources )
+    return;
+  QgsLayerTreeLayer *snkNode = root->findLayer( sinks->id() );
+  QgsLayerTreeLayer *srcNode = root->findLayer( sources->id() );
+  if ( snkNode )
+    snkNode->setItemVisibilityCheckedParentRecursive( true );
+  if ( srcNode )
+    srcNode->setItemVisibilityCheckedParentRecursive( true );
+  if ( snkNode && srcNode && snkNode->parent() && snkNode->parent() == srcNode->parent() )
+  {
+    auto *parent = qobject_cast<QgsLayerTreeGroup *>( snkNode->parent() );
+    if ( parent )
+    {
+      const auto kids = parent->children();
+      const int si = kids.indexOf( srcNode );
+      const int ki = kids.indexOf( snkNode );
+      if ( si > ki && ki >= 0 )
+      {
+        QgsLayerTreeNode *copy = srcNode->clone();
+        parent->insertChildNode( ki, copy );
+        parent->removeChildNode( srcNode );
+      }
+    }
+  }
+  QgisLayerOrganizer::slotIntoCustomOrder( root, sinks );
+  QgisLayerOrganizer::slotIntoCustomOrder( root, sources );
+  if ( root->hasCustomLayerOrder() )
+  {
+    auto order = root->customLayerOrder();
+    const int si = order.indexOf( sources );
+    const int ki = order.indexOf( sinks );
+    if ( si < 0 || ki < 0 || si > ki )
+    {
+      order.removeAll( sources );
+      order.removeAll( sinks );
+      order.prepend( sinks );
+      order.prepend( sources );
+      root->setCustomLayerOrder( order );
+    }
+  }
+}
+} // namespace
+
+paleo::Result<LoadedLayerIds> loadIntoProject( const QString &gpkgPath, const QString &title,
+                                               const QString &unitId, QgisCanvasController *canvasCtl,
+                                               QgisLayerService *layerSvc, bool asReference )
+{
+  QgsProject *proj = resolveTargetProject( canvasCtl, layerSvc );
   if ( !proj )
     return paleo::Result<LoadedLayerIds>::error( QStringLiteral( "sourcesink.no_qgs_project" ),
                                                  QStringLiteral( "QgsProject 未初始化" ) );
 
-  removeFromProject( unitId, canvasCtl );
+  const QString keySrcTmp = layerKeySources( unitId );
+  const QString keySnkTmp = layerKeySinks( unitId );
+  QStringList staleIds;
+  const auto existingLayers = proj->mapLayers();
+  for ( auto it = existingLayers.constBegin(); it != existingLayers.constEnd(); ++it )
+  {
+    if ( !it.value() )
+      continue;
+    const QString pid = it.value()->customProperty( QStringLiteral( "paleoLayerId" ) ).toString();
+    if ( pid == keySrcTmp || pid == keySnkTmp )
+      staleIds.append( it.key() );
+  }
+  if ( !staleIds.isEmpty() )
+    proj->removeMapLayers( staleIds );
 
   const QString baseTitle = title.trimmed().isEmpty() ? QStringLiteral( "源汇系统" ) : title.trimmed();
   const QString sinkUri = gpkgPath + QStringLiteral( "|layername=sinks" );
   const QString srcUri = gpkgPath + QStringLiteral( "|layername=sources" );
+  const QString sinkKey = layerKeySinks( unitId );
+  const QString srcKey = layerKeySources( unitId );
+  const QString group = asReference ? PaleoLayerVocabulary::kSourceSinkRefGroup
+                                    : PaleoLayerVocabulary::kSourceSinkGroup;
+  QgsVectorLayer *sinksRaw = nullptr;
+  QgsVectorLayer *sourcesRaw = nullptr;
 
-  auto sinksLayer = std::make_unique<QgsVectorLayer>( sinkUri, baseTitle + QStringLiteral( " · 汇" ), QStringLiteral( "ogr" ) );
-  auto sourcesLayer = std::make_unique<QgsVectorLayer>( srcUri, baseTitle + QStringLiteral( " · 源" ), QStringLiteral( "ogr" ) );
+  if ( layerSvc )
+  {
+    // 源汇绑定地层格架单元（跨顶底两界限），decl.horizon 必须留空以免切界限时被自动释放。
+    LayerDeclaration snkDecl;
+    snkDecl.layerId = sinkKey;
+    snkDecl.type = QStringLiteral( "vector" );
+    snkDecl.source = sinkUri;
+    snkDecl.group = group;
+    snkDecl.title = baseTitle + QStringLiteral( " · 汇" );
 
-  if ( !sourcesLayer->isValid() || !sinksLayer->isValid() )
-    return paleo::Result<LoadedLayerIds>::error(
-        QStringLiteral( "sourcesink.layer_load_failed" ),
-        QStringLiteral( "无法从 GPKG 加载源汇图层：%1" ).arg( gpkgPath ) );
+    LayerDeclaration srcDecl;
+    srcDecl.layerId = srcKey;
+    srcDecl.type = QStringLiteral( "vector" );
+    srcDecl.source = srcUri;
+    srcDecl.group = group;
+    srcDecl.title = baseTitle + QStringLiteral( " · 源" );
 
-  assignCrsIfMissing( sinksLayer.get() );
-  assignCrsIfMissing( sourcesLayer.get() );
-  applySinkPolygonStyle( sinksLayer.get() );
-  applySourceArrowStyle( sourcesLayer.get() );
+    QString err;
+    if ( layerSvc->declare( srcDecl, &err ) && layerSvc->declare( snkDecl, &err ) )
+    {
+      sourcesRaw = qobject_cast<QgsVectorLayer *>( layerSvc->instantiate( srcKey, &err ) );
+      sinksRaw = qobject_cast<QgsVectorLayer *>( layerSvc->instantiate( sinkKey, &err ) );
+    }
+  }
 
-  sinksLayer->setCustomProperty( QStringLiteral( "paleoLayerId" ), layerKeySinks( unitId ) );
-  sourcesLayer->setCustomProperty( QStringLiteral( "paleoLayerId" ), layerKeySources( unitId ) );
+  // manifest 只读或未注入 QgisLayerService 时，平滑回退为直挂 QgsProject（保证只读浏览不断）。
+  if ( !sinksRaw || !sourcesRaw )
+  {
+    removeFromProject( unitId, canvasCtl );
+    auto sinksLayer = std::make_unique<QgsVectorLayer>( sinkUri, baseTitle + QStringLiteral( " · 汇" ), QStringLiteral( "ogr" ) );
+    auto sourcesLayer = std::make_unique<QgsVectorLayer>( srcUri, baseTitle + QStringLiteral( " · 源" ), QStringLiteral( "ogr" ) );
+    if ( !sourcesLayer->isValid() || !sinksLayer->isValid() )
+      return paleo::Result<LoadedLayerIds>::error(
+          QStringLiteral( "sourcesink.layer_load_failed" ),
+          QStringLiteral( "无法从 GPKG 加载源汇图层：%1" ).arg( gpkgPath ) );
+    sinksRaw = sinksLayer.release();
+    sourcesRaw = sourcesLayer.release();
+    proj->addMapLayer( sinksRaw );
+    proj->addMapLayer( sourcesRaw );
+  }
+
+  assignCrsIfMissing( sinksRaw );
+  assignCrsIfMissing( sourcesRaw );
+  applySinkPolygonStyle( sinksRaw );
+  applySourceArrowStyle( sourcesRaw );
+  stampSourceSinkLayer( sinksRaw, sinkKey, QStringLiteral( "source_sink_sinks" ), unitId, asReference );
+  stampSourceSinkLayer( sourcesRaw, srcKey, QStringLiteral( "source_sink_sources" ), unitId, asReference );
+  ensureSourcesAboveSinks( proj, sinksRaw, sourcesRaw );
 
   LoadedLayerIds ids;
-  ids.sinksLayerId = sinksLayer->id();
-  ids.sinksLayerName = sinksLayer->name();
-  ids.sourcesLayerId = sourcesLayer->id();
-  ids.sourcesLayerName = sourcesLayer->name();
-
-  // 先加汇（面），再加源（点箭头），保证源箭头压在汇多边形之上可见。
-  proj->addMapLayer( sinksLayer.release() );
-  proj->addMapLayer( sourcesLayer.release() );
+  ids.sinksLayerId = sinksRaw->id();
+  ids.sinksLayerName = sinksRaw->name();
+  ids.sourcesLayerId = sourcesRaw->id();
+  ids.sourcesLayerName = sourcesRaw->name();
 
   if ( canvasCtl )
   {

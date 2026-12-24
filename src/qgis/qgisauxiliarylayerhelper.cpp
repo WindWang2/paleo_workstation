@@ -31,6 +31,9 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMimeData>
 #include <QPainter>
 #include <QRegularExpression>
 #include <QSet>
@@ -731,4 +734,106 @@ bool QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(QgisProjectService *proj
   QgsMapCanvas *canvas = canvasCtl ? canvasCtl->canvasIfCreated() : nullptr;
   return addCatalogAssetAsOverlay(proj, canvas, layerSvc, catalog, projectDir,
                                   assetId, markLocked, error);
+}
+
+QgisAuxiliaryLayerHelper::DropPayload
+QgisAuxiliaryLayerHelper::parseOverlayDrop(const QMimeData *mime)
+{
+  DropPayload out;
+  if (!mime)
+    return out;
+  static constexpr const char *kAssetIdsMime = "application/x-paleo-asset-ids";
+  static constexpr const char *kDataItemMime = "application/x-paleo-dataitem";
+  if (mime->hasFormat(QLatin1String(kAssetIdsMime)))
+  {
+    const QString raw = QString::fromUtf8(mime->data(QLatin1String(kAssetIdsMime)));
+    for (const QString &id : raw.split(QLatin1Char(';'), Qt::SkipEmptyParts))
+    {
+      const QString clean = id.trimmed();
+      if (!clean.isEmpty() && !out.assetIds.contains(clean))
+        out.assetIds.append(clean);
+    }
+  }
+  if (mime->hasFormat(QLatin1String(kDataItemMime)))
+  {
+    const QJsonDocument doc = QJsonDocument::fromJson(mime->data(QLatin1String(kDataItemMime)));
+    if (doc.isObject())
+    {
+      const QJsonObject obj = doc.object();
+      const QString kind = obj.value(QStringLiteral("kind")).toString();
+      const QString id = obj.value(QStringLiteral("id")).toString().trimmed();
+      if (!id.isEmpty())
+      {
+        if (kind == QLatin1String("catalog_asset") && !out.assetIds.contains(id))
+          out.assetIds.append(id);
+        else if (kind == QLatin1String("qgis_layer") && !out.declaredLayerIds.contains(id))
+          out.declaredLayerIds.append(id);
+      }
+    }
+  }
+  if (mime->hasUrls())
+  {
+    for (const QUrl &url : mime->urls())
+    {
+      if (!url.isLocalFile())
+        continue;
+      const QString path = url.toLocalFile();
+      const QString ext = QFileInfo(path).suffix().toLower();
+      if ((isVectorExtension(ext) || isRasterExtension(ext)) && !out.localFiles.contains(path))
+        out.localFiles.append(path);
+    }
+  }
+  return out;
+}
+
+bool QgisAuxiliaryLayerHelper::canAcceptOverlayDrop(const QMimeData *mime)
+{
+  return !parseOverlayDrop(mime).isEmpty();
+}
+
+int QgisAuxiliaryLayerHelper::applyOverlayDrop(QgisProjectService *projectSvc,
+                                               QgisCanvasController *canvasCtl,
+                                               QgisLayerService *layerSvc,
+                                               DataCatalog *catalog,
+                                               const QString &projectDir,
+                                               const QStringList &assetIds,
+                                               const QStringList &declaredLayerIds,
+                                               const QStringList &localFiles,
+                                               bool markLocked,
+                                               QStringList *errorsOut)
+{
+  int added = 0;
+  auto recordErr = [&](const QString &e) {
+    if (errorsOut && !e.isEmpty())
+      errorsOut->append(e);
+  };
+  for (const QString &assetId : assetIds)
+  {
+    QString err;
+    if (addCatalogAssetAsOverlay(projectSvc, canvasCtl, layerSvc, catalog,
+                                 projectDir, assetId, markLocked, &err))
+      ++added;
+    else
+      recordErr(err);
+  }
+  QgsProject *proj = projectSvc ? projectSvc->project() : nullptr;
+  QgsMapCanvas *canvas = canvasCtl ? canvasCtl->canvasIfCreated() : nullptr;
+  for (const QString &layerId : declaredLayerIds)
+  {
+    QString err;
+    if (addDeclaredLayerAsOverlay(proj, canvas, layerSvc, layerId, markLocked, &err))
+      ++added;
+    else
+      recordErr(err);
+  }
+  for (const QString &file : localFiles)
+  {
+    QString err;
+    if (addExternalFileAsOverlay(projectSvc, canvasCtl, layerSvc, file, QString(),
+                                 markLocked, &err))
+      ++added;
+    else
+      recordErr(err);
+  }
+  return added;
 }

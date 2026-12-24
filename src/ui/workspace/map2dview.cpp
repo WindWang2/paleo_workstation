@@ -350,6 +350,14 @@ void Map2DView::wireHostSignals() {
             m_hooks.linkageHub->publish(std::move(ev));
           });
   connect(m_host, &Map2DViewHost::stateChanged, this, [this] { refreshMetricsReadout(); });
+  connect(m_host, &Map2DViewHost::overlayDropped, this,
+          [this](const QStringList &assetIds,
+                 const QStringList &declaredLayerIds,
+                 const QStringList &localFiles) {
+            if (m_hooks.onOverlayDropped) {
+              m_hooks.onOverlayDropped(assetIds, declaredLayerIds, localFiles);
+            }
+          });
 }
 
 void Map2DView::refreshMetricsReadout() {

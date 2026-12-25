@@ -52,10 +52,21 @@ QString canonicalModelRoot( const QString &projectDir )
   const QString project = QFileInfo( projectDir ).canonicalFilePath();
   if( project.isEmpty() )
     return {};
-  const QFileInfo dir( paleo::area_model::directory( project ) );
+  const QString expected = paleo::area_model::directory( project );
+  const QFileInfo dir( expected );
   const QString root = dir.canonicalFilePath();
   const QFileInfo db( root + QStringLiteral( "/data.sqlite" ) );
-  if( root.isEmpty() || linkLike( dir ) || !dir.isDir() || !samePath( root, dir.canonicalFilePath() ) ||
+  // expected 是工程内字面路径、root 是解析链接后的真实路径：中间级 symlink/junction
+  // 逃逸时二者不等（旧写法比较 canonical 自身恒真）。root 还须落在工程目录之下。
+  const QString projectPrefix = project.endsWith( QLatin1Char( '/' ) ) ? project
+                                                                       : project + QLatin1Char( '/' );
+#ifdef Q_OS_WIN
+  const Qt::CaseSensitivity pathCase = Qt::CaseInsensitive;
+#else
+  const Qt::CaseSensitivity pathCase = Qt::CaseSensitive;
+#endif
+  if( root.isEmpty() || linkLike( dir ) || !dir.isDir() || !samePath( root, expected ) ||
+      !root.startsWith( projectPrefix, pathCase ) ||
       linkLike( db ) || !db.isFile() || !samePath( db.canonicalFilePath(), root + QStringLiteral( "/data.sqlite" ) ) )
     return {};
   return root;

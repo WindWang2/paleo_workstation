@@ -248,8 +248,9 @@ QWidget *LayerTreePanel::buildToolbar()
   paleo::shortcuts::bindAction(QStringLiteral("layers.remove"), m_removeAction); // 方向63 登记
   m_view->addAction(m_removeAction); // Delete 只在图层树焦点内生效，过滤输入框除外。
   connect(m_removeAction, &QAction::triggered, this, [this, removeAction] {
+    // 选中组时 selectedLayers() 为空，需递归展开组内全部图层（删除组会连带删子层）。
     QList<QgsMapLayer *> selected =
-        m_view ? m_view->selectedLayers() : QList<QgsMapLayer *>();
+        m_view ? m_view->selectedLayersRecursive() : QList<QgsMapLayer *>();
     if (selected.isEmpty() && m_view && m_view->currentLayer())
       selected = { m_view->currentLayer() }; // setCurrentLayer 未建立选区的路径
     for (QgsMapLayer *l : selected)

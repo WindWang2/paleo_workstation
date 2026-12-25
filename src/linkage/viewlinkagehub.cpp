@@ -4,6 +4,7 @@
 #include "linkage/selectioncontext.h"
 
 #include <QScopedValueRollback>
+#include <QScopeGuard>
 
 #include <algorithm>
 
@@ -151,6 +152,12 @@ int ViewLinkageHub::publish(ViewLinkageEvent event) {
   if (!event.originViewId.isEmpty()) {
     m_activeOrigins.insert(event.originViewId);
   }
+  // RAII：回调抛异常或提前返回时也必须移除 origin，避免该视图通道被永久静默。
+  const auto originGuard = qScopeGuard([this, &event] {
+    if (!event.originViewId.isEmpty()) {
+      m_activeOrigins.remove(event.originViewId);
+    }
+  });
 
   int delivered = 0;
   for (const QString &id : targets) {
@@ -158,8 +165,10 @@ int ViewLinkageHub::publish(ViewLinkageEvent event) {
     if (it == m_endpoints.cend()) {
       continue;
     }
-    if (it.value().onEvent) {
-      it.value().onEvent(outgoing);
+    // 先复制回调：回调内注销/注册视图可能销毁或搬移 Endpoint 及其 std::function。
+    const EventCallback callback = it.value().onEvent;
+    if (callback) {
+      callback(outgoing);
     }
     ++delivered;
   }
@@ -171,10 +180,6 @@ int ViewLinkageHub::publish(ViewLinkageEvent event) {
     QScopedValueRollback<bool> guard(m_bridgingSelection, true);
     const QString origin = event.selectionDomain.isEmpty() ? event.originViewId : event.selectionDomain;
     m_selection->setSelection(event.selectedIds, origin);
-  }
-
-  if (!event.originViewId.isEmpty()) {
-    m_activeOrigins.remove(event.originViewId);
   }
 
   emit eventBroadcast(outgoing);

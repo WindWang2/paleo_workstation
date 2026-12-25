@@ -134,7 +134,7 @@ void PaleoIdentifyTool::refreshAt(const QPoint &pixel, bool pin)
   // 混 CRS 画布），由 identifyPoint 逐层变换后再查。
   const auto settings = canvas()->mapSettings();
   QVector<IdentifyHit> hits;
-  const auto found = m_core->identifyPoint(canvas()->layers(), point, tol, 0,
+  const auto found = m_core->identifyPoint(canvas()->layers(), point, tol, 25,
                                            settings.destinationCrs(), settings.transformContext());
   hits.reserve(found.size());
   for (const PreviewIdentifyResult &result : found)

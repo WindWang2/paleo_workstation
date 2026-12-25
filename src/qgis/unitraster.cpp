@@ -48,7 +48,8 @@ bool maskOutput(const paleo::strat::SeismicUnitInput &input,const QString &path,
   QVector<float> values(input.samples.size());const auto band=GDALGetRasterBand(ds.get(),1);
   if(GDALRasterIO(band,GF_Read,0,0,input.columns,input.rows,values.data(),input.columns,input.rows,GDT_Float32,0,0)!=CE_None)
     return failure(error,QStringLiteral("不能读取层段预测输出"));
-  for(qsizetype i=0;i<values.size();++i)if(!std::isfinite(input.samples[i])||!std::isfinite(values[i]))values[i]=-9999;
+  int hasOutNoData=0;const double outNodata=GDALGetRasterNoDataValue(band,&hasOutNoData);
+  for(qsizetype i=0;i<values.size();++i)if(!std::isfinite(input.samples[i])||!std::isfinite(values[i])||(hasOutNoData&&values[i]==static_cast<float>(outNodata)))values[i]=-9999;
   GDALSetRasterNoDataValue(band,-9999);
   return GDALRasterIO(band,GF_Write,0,0,input.columns,input.rows,values.data(),input.columns,input.rows,GDT_Float32,0,0)==CE_None
       ||failure(error,QStringLiteral("不能保存层段预测输出掩膜"));
@@ -64,7 +65,7 @@ bool maskOutputLikeInput(const QString &inputPath,const QString &outputPath,QStr
   const auto band=GDALGetRasterBand(ds.get(),1);int hasNoData=0;const double nodata=GDALGetRasterNoDataValue(band,&hasNoData);
   if(GDALRasterIO(band,GF_Read,0,0,input.columns,input.rows,input.samples.data(),input.columns,input.rows,GDT_Float32,0,0)!=CE_None)
     return failure(error,QStringLiteral("不能读取层段输入掩膜"));
-  for(auto &v:input.samples)if(!std::isfinite(v)||(hasNoData&&v==nodata))v=NAN;
+  for(auto &v:input.samples)if(!std::isfinite(v)||(hasNoData&&v==static_cast<float>(nodata)))v=NAN;
   return maskOutput(input,outputPath,error);
 }
 }

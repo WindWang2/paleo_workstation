@@ -7,6 +7,7 @@
 #include "../domain/welllogfacies.h"
 #include "../qgis/wellattributestore.h"
 #include "../services/futuretask.h"
+#include "../services/jobrunner_types.h"
 #include "../services/projectdata.h"
 #include "../services/subintervalfactors.h"
 #include "services/analysisunitcontext.h"
@@ -167,8 +168,7 @@ void WellPredictionService::reportReadiness() {
 }
 void WellPredictionService::prepare() {
   m_unitRanges.clear();
-  paleo::strat::UnitSelection unit;
-  paleo::data::StratigraphicScheme scheme;
+  paleo::strat::UnitSelection unit; paleo::data::StratigraphicScheme scheme;
   if(!m_request.unitSelection.isEmpty()){
     QString error;
     if(!paleo::strat::freezeAnalysisUnit(m_dir,paleo::strat::fromMap(m_request.unitSelection),unit,&error)||
@@ -188,8 +188,7 @@ void WellPredictionService::prepare() {
   // #213：岩性来源与剖面页同源——按壳层注入的显式解释岩性资产选择表取岩性，
   // 不再用局部实例的默认「取最新」仲裁（否则用户在剖面页选定的解释资产被静默
   // 忽略，预测输入的岩性与界面展示的不是同一份）。
-  const auto lithologies = WellSectionWorkflow::lithologiesForSelection(
-      m_catalog, m_dir, ids, m_lithoSelections);
+  const auto lithologies = WellSectionWorkflow::lithologiesForSelection(m_catalog, m_dir, ids, m_lithoSelections);
   for (const auto &v : m_request.wells) {
     const auto well = v.toMap();
     const QString id = well.value("id").toString();
@@ -204,8 +203,7 @@ void WellPredictionService::prepare() {
     for (const auto &link : m_catalog->linksForEntity(id))
       if (!link.unresolved && (link.role == QLatin1String("cuttings") || link.role == QLatin1String("well_log") ||
                               (modelWellId>0 && link.role == QLatin1String("tops")))) {
-        const auto version = m_catalog->currentVersion(link.assetId);
-        if (!version.id.isEmpty()) m_request.sourceVersionIds << version.id;
+        const auto version = m_catalog->currentVersion(link.assetId); if (!version.id.isEmpty()) m_request.sourceVersionIds << version.id;
       }
     // 编图与砂地比、厚度、残差同一套层序，不跟 20kou 这类主分层。
     QString topsError;
@@ -213,8 +211,7 @@ void WellPredictionService::prepare() {
     if (!unit.isValid() && !topsError.isEmpty()) skip(int(sources.size()), topsError);
     QString topsVersion;
     const QString topsAsset = modelWellId>0 ? QString() : project.mappingTopsAssetId(id);
-    if (!topsAsset.isEmpty())
-      topsVersion = m_catalog->currentVersion(topsAsset).id;
+    if (!topsAsset.isEmpty()) topsVersion = m_catalog->currentVersion(topsAsset).id;
     // 工区维护表中的组/段及显式底深随本次输入冻结，优先于原始 tops。
     for (const auto &value : well.value("vector_formations").toList()) {
       const auto row = value.toMap();
@@ -232,8 +229,7 @@ void WellPredictionService::prepare() {
     }
     source.tops.erase(std::remove_if(source.tops.begin(), source.tops.end(),
       [](const WellTop &t) { return !std::isfinite(t.md); }), source.tops.end());
-    std::stable_sort(source.tops.begin(), source.tops.end(),
-      [](const WellTop &a, const WellTop &b) { return a.md < b.md; });
+    std::stable_sort(source.tops.begin(), source.tops.end(), [](const WellTop &a, const WellTop &b) { return a.md < b.md; });
     bool current = false;
     if(unit.isValid()){
       // The selected scheme revision owns this window. A previous prediction's
@@ -273,10 +269,8 @@ void WellPredictionService::prepare() {
         source.data.formationIntervals.append(stratFormation);
       }
     }
-    for (const auto &top : source.tops)
-      current |= top.horizon.compare(m_request.horizon, Qt::CaseInsensitive) == 0;
-    for (const auto &formation : source.data.formationIntervals)
-      current |= formation.name.compare(m_request.horizon, Qt::CaseInsensitive) == 0;
+    for (const auto &top : source.tops) current |= top.horizon.compare(m_request.horizon, Qt::CaseInsensitive) == 0;
+    for (const auto &formation : source.data.formationIntervals) current |= formation.name.compare(m_request.horizon, Qt::CaseInsensitive) == 0;
     if (!current) skip(int(sources.size()), tr("缺少当前地层 %1 的分层").arg(m_request.horizon));
     if (!topsVersion.isEmpty()) m_request.sourceVersionIds << topsVersion;
     if (source.curves.isEmpty() && modelWellId<=0) skip(int(sources.size()), tr("没有可读测井曲线"));
@@ -302,9 +296,11 @@ void WellPredictionService::prepare() {
     emit detailChanged(m_request.id, tr("读取测井曲线 %1/%2").arg(done).arg(total));
   });
   connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation, readErrors] {
-    const auto data = watcher->result();
+    const auto taken = paleo::jobs::takeFutureResult(watcher->future());
     watcher->deleteLater();
     if (generation != m_generation) return;
+    if (!taken) { m_cancelled.reset(); fail(taken.message()); return; }
+    const auto data = taken.value();
     m_cancelled.reset(); m_data = data;
     for (int i = 0; i < m_data.size(); ++i) {
       WellAttributeStore::apply(m_request.wells[i].toMap().value("vector_intervals").toList(), &m_data[i]);
@@ -322,7 +318,7 @@ void WellPredictionService::prepare() {
       [sources, cancelled, readErrors, projectDir=m_dir](
           QPromise<QVector<WellComposite::ComprehensiveWellData>> &promise) {
         promise.setProgressRange(0, int(sources.size()));
-        QVector<WellComposite::ComprehensiveWellData> data;
+        QVector<WellComposite::ComprehensiveWellData> data; try {
         for (const auto &source : sources) {
           if (cancelled->load())
             break;
@@ -366,6 +362,11 @@ void WellPredictionService::prepare() {
                            });
           data.append(well);
           promise.setProgressValue(int(data.size()));
+        }
+        } catch (const std::exception &e) {
+          while (data.size() < sources.size()) { readErrors->insert(int(data.size()), QString::fromUtf8(e.what())); data.append(WellComposite::ComprehensiveWellData{}); }
+        } catch (...) {
+          while (data.size() < sources.size()) { readErrors->insert(int(data.size()), QStringLiteral("后台读取异常")); data.append(WellComposite::ComprehensiveWellData{}); }
         }
         promise.addResult(data);
       }));

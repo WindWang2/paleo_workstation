@@ -15,6 +15,7 @@
 
 #include <qgscoordinatereferencesystem.h>
 #include <qgscoordinatetransform.h>
+#include <qgsexception.h>
 #include <qgsfeature.h>
 #include <qgsfeatureiterator.h>
 #include <qgsfeaturerequest.h>
@@ -178,10 +179,20 @@ paleo::Result<ConsistencyComputeFn> prepareFaciesConsistencyCompute(
     return paleo::Result<ConsistencyComputeFn>::error(
         QStringLiteral("mapping_layer_unavailable"), errorText, ctx);
   }
+  if (!wells->crs().isValid() || !seismic->crs().isValid()) {
+    return paleo::Result<ConsistencyComputeFn>::error(
+        QStringLiteral("mapping_operation_failed"),
+        QCoreApplication::translate("MappingWorkbench", "井点或地震相图层坐标系无效，无法进行相一致性比对"), ctx);
+  }
   QgsCoordinateTransform toSeismic(
       wells->crs(), seismic->crs(),
       project && project->project() ? project->project()->transformContext()
                                     : QgsProject::instance()->transformContext());
+  if (!toSeismic.isValid()) {
+    return paleo::Result<ConsistencyComputeFn>::error(
+        QStringLiteral("mapping_operation_failed"),
+        QCoreApplication::translate("MappingWorkbench", "无法建立井点与地震相图层的坐标转换"), ctx);
+  }
   auto *rasterLayer = qobject_cast<QgsRasterLayer *>(seismic);
   auto *polygons = qobject_cast<QgsVectorLayer *>(seismic);
   if (polygons && polygons->fields().indexOf("facies_code") < 0) {
@@ -242,12 +253,18 @@ paleo::Result<ConsistencyComputeFn> prepareFaciesConsistencyCompute(
       s.x = pt.x();
       s.y = pt.y();
       try {
-        if (toSeismic.isValid() && !toSeismic.isShortCircuited()) {
+        if (!toSeismic.isShortCircuited()) {
           pt = toSeismic.transform(pt);
         }
-      } catch (...) {
-        samples << s;
-        continue;
+      } catch (const QgsCsException &) {
+        return paleo::Result<QVariantMap>::error(
+            QStringLiteral("mapping_operation_failed"),
+            QCoreApplication::translate("MappingWorkbench", "井点坐标转换到地震相图层失败"), ctx);
+      }
+      if (!std::isfinite(pt.x()) || !std::isfinite(pt.y())) {
+        return paleo::Result<QVariantMap>::error(
+            QStringLiteral("mapping_operation_failed"),
+            QCoreApplication::translate("MappingWorkbench", "井点坐标转换结果无效"), ctx);
       }
       if (raster && raster->dataProvider()) {
         bool valid = false;

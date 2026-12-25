@@ -104,7 +104,7 @@ std::vector<int> cutTree(const std::vector<Merge> &merges, int n, int count,
     }
     int groups = n - applied;
     if (groups > 8) {
-      for (std::size_t i = 0; i < merges.size() && n - static_cast<int>(i) - 1 > 8; ++i)
+      for (std::size_t i = 0; i < merges.size() && n - static_cast<int>(i) > 8; ++i)
         unite(merges[i].left, merges[i].right);
     }
   } else {

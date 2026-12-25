@@ -191,8 +191,7 @@ void TestI5CapabilityDescription::allSpecsProjectionKeepsEveryRegisteredVersion(
 }
 
 void TestI5CapabilityDescription::syntheticMultiVersionProjectionDoesNotMerge() {
-  // 当前真实表暂无同 id 双版本条目——用合成双版本清单喂纯投影函数，证明
-  // 投影层无「按 id 合并」逻辑（knownIds+spec 首项口径会丢第二版）。
+  // 单对象描述函数按版本区分（同 id 双版本不互相折叠）。
   AlgorithmSpec v1;
   v1.id = QStringLiteral("synthetic:dual");
   v1.displayName = QStringLiteral("dual v1");

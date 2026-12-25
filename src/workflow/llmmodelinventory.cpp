@@ -53,10 +53,10 @@ LlmModelInventory::LlmModelInventory(Limits limits,
 }
 
 LlmModelInventory::~LlmModelInventory() {
-  if (m_reply) {
-    m_reply->abort();
-    m_reply.clear();
-  }
+  // 先置终态守卫再 cancel（cancel 先断引用再 abort）：abort 触发的同步/排队
+  // finished 绝不在析构期向外 emit。
+  m_finished = true;
+  cancel();
 }
 
 QUrl LlmModelInventory::modelsUrl(const QUrl &endpoint) {
@@ -91,8 +91,9 @@ void LlmModelInventory::probe(const LlmDiagnosticCandidate &candidate) {
   m_totalTimer->start(m_limits.totalTimeoutMs);
 
   const QPointer<LlmModelInventory> self(this);
-  connect(m_reply, &QNetworkReply::readyRead, this, [this, self] {
-    if (!self || !m_reply)
+  const QPointer<QNetworkReply> expected = m_reply;
+  connect(m_reply, &QNetworkReply::readyRead, this, [this, self, expected] {
+    if (!self || !m_reply || m_reply.data() != expected.data())
       return;
     m_idleTimer->start(m_limits.idleTimeoutMs);
     const QByteArray chunk = m_reply->readAll();
@@ -101,11 +102,12 @@ void LlmModelInventory::probe(const LlmDiagnosticCandidate &candidate) {
     m_body.append(chunk);
   });
 
-  connect(m_reply, &QNetworkReply::finished, this, [this, self] {
+  connect(m_reply, &QNetworkReply::finished, this, [this, self, expected] {
     // cancel()/abort 路径：m_reply 已先断引用——终态由 cancel 调用方落
     // （超预算/超时在 countBytes/计时器内收口；用户取消由协调器标记），
-    // 此处静默退出，绝不与先到终态二次结算。
-    if (!self || !m_reply)
+    // 此处静默退出，绝不与先到终态二次结算。旧 reply 的迟到 finished 也不
+    // 得动新请求的 m_reply/定时器（身份不匹配即退出）。
+    if (!self || !m_reply || m_reply.data() != expected.data())
       return;
     QNetworkReply *reply = m_reply.data();
     m_reply.clear();
@@ -191,6 +193,7 @@ void LlmModelInventory::cancel() {
   m_totalTimer->stop();
   if (QNetworkReply *reply = m_reply.data()) {
     m_reply.clear(); // 先断引用：abort 触发的同步 finished 不再走解析路径
+    reply->disconnect(this); // 旧 reply 的迟到信号不得干扰后续新请求
     reply->abort();  // （LlmClient 同款纪律：先作废 attempt 再 releaseReply）
     reply->deleteLater();
   }

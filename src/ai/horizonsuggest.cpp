@@ -102,6 +102,30 @@ float bernoulliConfidence( double p )
   const double entropy = -( p * std::log( p ) + ( 1.0 - p ) * std::log( 1.0 - p ) );
   return float( std::clamp( 1.0 - entropy / std::log( 2.0 ), 0.0, 1.0 ) );
 }
+// 以 center 为中心取窗；种子贴近道首/道尾时依次尝试居中夹 0、窗尾对齐
+// center、center 落在窗内时起点 0，首个成功者生效（全失败返回 false）。
+bool fetchWindowFor( const TraceWindowFetcher &fetch, int il, int xl, int center,
+                     int windowSamples, int *beginOut, QVector<float> &window,
+                     QString *fetchErr )
+{
+  QVector<int> starts{ std::max( 0, center - windowSamples / 2 ) };
+  const int endAligned = std::max( 0, center - windowSamples + 1 );
+  if ( endAligned != starts.first() )
+    starts.append( endAligned );
+  if ( center < windowSamples && starts.first() != 0 && endAligned != 0 )
+    starts.append( 0 );
+  for ( const int start : starts )
+  {
+    window.clear();
+    fetchErr->clear();
+    if ( fetch( il, xl, start, windowSamples, window, *fetchErr ) )
+    {
+      *beginOut = start;
+      return true;
+    }
+  }
+  return false;
+}
 } // namespace
 
 bool suggestHorizonTracking( PaleoOnnxService *onnx, const QString &model,
@@ -129,9 +153,9 @@ bool suggestHorizonTracking( PaleoOnnxService *onnx, const QString &model,
     return fail( QObject::tr( "非法参数：window=%1 radius=%2" ).arg( windowSamples ).arg( radius ) );
   if ( !fetch )
     return fail( QObject::tr( "追踪建议需要道窗取数回调" ) );
-  // PW-013：纵深防御——radius 与种子坐标设上限，避免 seed±radius 整型溢出与
-  // O(seeds·(2r+1)²) 候选爆炸（调用方的工具层已先行拒绝）。
-  constexpr int kMaxRadius = 4096;
+  // PW-013：纵深防御——radius 与种子坐标设上限（与工具 schema 的
+  // kMaxSuggestRadius=256 同源），防直接 API 传入大 radius 时泛洪占数 GB。
+  constexpr int kMaxRadius = kMaxSuggestRadius;
   constexpr int kMaxCoordAbs = 100000000;
   if ( radius > kMaxRadius )
     return fail( QObject::tr( "非法参数：radius=%1 超过上限 %2" ).arg( radius ).arg( kMaxRadius ) );
@@ -167,8 +191,8 @@ bool suggestHorizonTracking( PaleoOnnxService *onnx, const QString &model,
   }
   NearestField nearest( minIl, maxIl, minXl, maxXl );
   // 泛洪距离上限：候选必在某颗种子 ±radius 方块内、种子必在 picked 中，故
-  // 候选到最近拾取的距离平方恒 ≤ 2·radius²（radius ≤ kMaxRadius=4096 →
-  // 上限 ≤ 33554432，int 不溢出）。
+  // 候选到最近拾取的距离平方恒 ≤ 2·radius²（radius ≤ kMaxRadius=256 →
+  // 上限 ≤ 131072，int 不溢出）。
   const int nearestD2Limit = 2 * radius * radius;
   const auto record = [&picked, &nearest, nearestD2Limit]( const TrackingSuggestion &s ) {
     picked.insert( Key { s.inlineNo, s.xlineNo }, s );
@@ -177,6 +201,7 @@ bool suggestHorizonTracking( PaleoOnnxService *onnx, const QString &model,
 
   for ( const TrackingSeed &seed : seeds )
   {
+    if ( cancelled && cancelled() ) return fail( QObject::tr( "已取消" ) );
     TrackingSuggestion s;
     s.inlineNo = seed.inlineNo;
     s.xlineNo = seed.xlineNo;
@@ -233,11 +258,10 @@ bool suggestHorizonTracking( PaleoOnnxService *onnx, const QString &model,
       continue; // 理论不可达（距离场源必在 picked）
     const TrackingSuggestion *best = &pickedIt.value();
 
-    const int center = best->sampleIndex;
-    const int begin = center - windowSamples / 2;
+    const int center = best->sampleIndex; int begin = 0;
     QVector<float> window;
     QString fetchErr;
-    if ( !fetch( cand.il, cand.xl, begin, windowSamples, window, fetchErr ) )
+    if ( !fetchWindowFor( fetch, cand.il, cand.xl, center, windowSamples, &begin, window, &fetchErr ) )
       return fail( QObject::tr( "道 (%1,%2) 取数失败: %3" ).arg( cand.il ).arg( cand.xl ).arg( fetchErr ) );
     if ( window.size() != windowSamples )
       return fail( QObject::tr( "道 (%1,%2) 取窗尺寸不符：期望 %3 实得 %4" )

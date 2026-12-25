@@ -27,6 +27,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSet>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -164,16 +165,6 @@ bool wktToPolygons( const QString &wkt, std::vector<paleo::singlefactor::Polygon
   return !out->empty();
 }
 
-bool wktToPoints( const QString &wkt, std::vector<paleo::singlefactor::Point2> *out )
-{
-  const auto parts = paleo::qgis::parseLineWktParts( wkt );
-  if ( parts.isEmpty() || parts.first().size() < 2 )
-    return false;
-  for ( const QPointF &point : parts.first() )
-    out->push_back( { point.x(), point.y() } );
-  return true;
-}
-
 } // namespace
 
 bool FaciesMappingWorkflow::assembleConstraintInputs( DraftFaciesRequest *request,
@@ -221,11 +212,23 @@ bool FaciesMappingWorkflow::assembleConstraintInputs( DraftFaciesRequest *reques
     }
     else if ( type == QStringLiteral( "break_line" ) )
     {
-      HardLineInput line;
-      line.id = id;
-      if ( !wktToPoints( wkt, &line.points ) )
+      // MultiLineString 的全部有效段都进入硬约束（每段独立折线，id 加段后缀）；
+      // 不能只取第一段静默截断（WF-07-F05）。
+      const auto parts = paleo::qgis::parseLineWktParts( wkt );
+      int partCount = 0;
+      for ( const auto &part : parts )
+      {
+        if ( part.size() < 2 )
+          continue;
+        HardLineInput line;
+        line.id = partCount == 0 ? id : QStringLiteral( "%1#%2" ).arg( id ).arg( partCount + 1 );
+        for ( const QPointF &point : part )
+          line.points.push_back( { point.x(), point.y() } );
+        request->hardLines.push_back( std::move( line ) );
+        ++partCount;
+      }
+      if ( partCount == 0 )
         continue;
-      request->hardLines.push_back( std::move( line ) );
       lineCount++;
     }
   }
@@ -332,7 +335,8 @@ FaciesMappingWorkflow::DraftFaciesComputed FaciesMappingWorkflow::runCompute(
     EvidenceSource source;
     source.id = input.id.toStdString();
     source.kind = input.kind.toStdString();
-    // factor/prediction 权重由请求给定；kind 不可识别时仍按显式权重。
+    // 合成权重由请求的 factorWeight/predictionWeight 按 kind 给定（全局口径；
+    // SampleSourceInput::weight 当前仅作预留字段，不覆盖全局权重）。
     source.weight = input.kind == QStringLiteral( "prediction" ) ? request.predictionWeight
                                                                  : request.factorWeight;
     for ( const SamplePoint &point : input.points )
@@ -446,6 +450,7 @@ FaciesMappingWorkflow::DraftFaciesComputed FaciesMappingWorkflow::runCompute(
   computed.extra.insert( QStringLiteral( "qa_issue_count" ),
                          static_cast<int>( computed.qaIssues.size() ) );
   computed.extra.insert( QStringLiteral( "well_voters" ), wellVoters );
+  computed.parentPaths = request.parentPaths;
   return computed;
 }
 
@@ -598,7 +603,13 @@ PaleoTask *FaciesMappingWorkflow::startJob( paleo::jobs::JobRunner<DraftFaciesJo
 
   JobRunner<DraftFaciesJob>::Callbacks cb;
   // prepare：owner 线程——输入快照已由调用方在 owner 线程抓成纯数据。
-  cb.prepare = [this](DraftFaciesJob &j,QString *error) { return stageOutputs(j.request,j.targets,error); };
+  // 父版本谱系与同步 run() 共用同一填充口径（WF-07-F04）。
+  cb.prepare = [this](DraftFaciesJob &j,QString *error) {
+    j.computed.parentPaths = j.request.parentPaths;
+    j.computed.parentVersionIds =
+        DerivedAssetRegistrar(m_catalog,m_projectDir).parentVersionIdsFor(j.computed.parentPaths);
+    return stageOutputs(j.request,j.targets,error);
+  };
   // compute：worker 线程纯计算（四阶段算法核，不碰 catalog/UI）。#235：
   // 静态、不捕获 this（对齐 PropertyModelWorkflow 的 #163 形态）；进度走框架
   // ProgressFn → PaleoTask::changed——任务对象属服务，生命周期由服务排空保证，
@@ -688,11 +699,10 @@ struct Accumulator
   std::vector<::paleo::faciesmapping::FaciesInterval> intervals;
 };
 
-void addInterval(Accumulator *acc, double top, double bottom, int faciesCode, double confidence)
+void extendRange(Accumulator *acc, double top, double bottom)
 {
   if (!acc || !std::isfinite(top) || !std::isfinite(bottom) || !(bottom > top))
     return;
-  acc->intervals.push_back({top, bottom, faciesCode, confidence});
   if (!acc->hasRange)
   {
     acc->top = top;
@@ -702,6 +712,14 @@ void addInterval(Accumulator *acc, double top, double bottom, int faciesCode, do
   }
   acc->top = std::min(acc->top, top);
   acc->bottom = std::max(acc->bottom, bottom);
+}
+
+void addInterval(Accumulator *acc, double top, double bottom, int faciesCode, double confidence)
+{
+  if (!acc || !std::isfinite(top) || !std::isfinite(bottom) || !(bottom > top))
+    return;
+  acc->intervals.push_back({top, bottom, faciesCode, confidence});
+  extendRange(acc, top, bottom);
 }
 
 void setCoord(Accumulator *acc, double x, double y)
@@ -774,7 +792,12 @@ bool assembleWellColumns(const QString &projectDir, QgisLayerService *layers,
     return acc;
   };
 
+  // 地层优势相行（覆盖整个地层 [top_md, base_md]，coverage=已分类厚度占比）与井段细相段
+  // 来自同一份预测/编辑结果：同一井只能取其一，混入同一井相柱会让粗段吞掉细段并把
+  // coverage 冲成 1（WF-07-F03）。细段优先（保留真实分段与未分类缺口）；只有地层行时
+  // 按 coverage 折算已分类厚度，层段范围仍取完整 [top_md, base_md]。
   int faciesRowCount = 0;
+  QHash<QString, QVariantMap> formationByWell;
   for (const QVariant &value : formations)
   {
     const QVariantMap row = value.toMap();
@@ -782,11 +805,12 @@ bool assembleWellColumns(const QString &projectDir, QgisLayerService *layers,
     if (wellId.isEmpty())
       continue;
     ++faciesRowCount;
-    addInterval(&accumulator(wellId), row.value(QStringLiteral("top_md")).toDouble(),
-                row.value(QStringLiteral("base_md")).toDouble(),
-                parseFaciesCode(row.value(QStringLiteral("facies_code"))),
-                parseConfidence(row.value(QStringLiteral("coverage"))));
+    if (!formationByWell.contains(wellId))
+      formationByWell.insert(wellId, row);
+    extendRange(&accumulator(wellId), row.value(QStringLiteral("top_md")).toDouble(),
+                row.value(QStringLiteral("base_md")).toDouble());
   }
+  QSet<QString> wellsWithIntervals;
   for (const QVariant &value : intervals)
   {
     const QVariantMap row = value.toMap();
@@ -794,8 +818,25 @@ bool assembleWellColumns(const QString &projectDir, QgisLayerService *layers,
     if (wellId.isEmpty())
       continue;
     ++faciesRowCount;
-    addInterval(&accumulator(wellId), row.value(QStringLiteral("top_md")).toDouble(),
-                row.value(QStringLiteral("base_md")).toDouble(),
+    const double top = row.value(QStringLiteral("top_md")).toDouble();
+    const double base = row.value(QStringLiteral("base_md")).toDouble();
+    if (!std::isfinite(top) || !std::isfinite(base) || !(base > top))
+      continue;
+    wellsWithIntervals.insert(wellId);
+    addInterval(&accumulator(wellId), top, base,
+                parseFaciesCode(row.value(QStringLiteral("facies_code"))), 1.0);
+  }
+  for (auto it = formationByWell.cbegin(); it != formationByWell.cend(); ++it)
+  {
+    if (wellsWithIntervals.contains(it.key()))
+      continue;
+    const QVariantMap &row = it.value();
+    const double top = row.value(QStringLiteral("top_md")).toDouble();
+    const double base = row.value(QStringLiteral("base_md")).toDouble();
+    if (!std::isfinite(top) || !std::isfinite(base) || !(base > top))
+      continue;
+    const double coverage = parseConfidence(row.value(QStringLiteral("coverage")));
+    addInterval(&accumulator(it.key()), top, top + coverage * (base - top),
                 parseFaciesCode(row.value(QStringLiteral("facies_code"))), 1.0);
   }
 

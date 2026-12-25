@@ -132,8 +132,16 @@ void ComposePage::showStatus(const QString &message)
 
 void ComposePage::setOutputToolsEnabled(bool enabled, const QString &reason)
 {
+  m_outputGateOpen = enabled;
+  m_outputGateReason = reason;
   for (const char *name : {"saveVersionButton", "exportPdfButton", "openDesignerButton"})
     applyProjectGateState(findChild<QPushButton *>(QLatin1String(name)), enabled, reason);
+  // 闸门重开不得越过进行中的保存/发布 busy 门。
+  if (enabled && property("paleo.snapshotBusy").toBool())
+    if (auto *save = child<QPushButton>(this, "saveVersionButton")) {
+      save->setEnabled(false);
+      save->setToolTip(tr("保存或发布任务运行中，请等待或取消"));
+    }
 }
 
 void ComposePage::requestPdfExport()
@@ -551,8 +559,15 @@ void ComposePage::setSnapshotBusy(bool busy)
 {
   setProperty("paleo.snapshotBusy", busy);
   if (auto *save = child<QPushButton>(this, "saveVersionButton")) {
-    save->setEnabled(!busy);
-    if (busy) save->setToolTip(tr("保存或发布任务运行中，请等待或取消"));
+    if (!m_outputGateOpen) {
+      save->setEnabled(false);
+      save->setToolTip(m_outputGateReason);
+    } else {
+      save->setEnabled(!busy);
+      save->setToolTip(busy ? tr("保存或发布任务运行中，请等待或取消")
+          : m_versionPublished ? tr("v%1 已发布、快照只读 — 继续保存会产生新版本").arg(m_versionNumber)
+                               : tr("把当前编图保存为版本快照"));
+    }
   }
   if (busy) if (auto *publish = child<QPushButton>(this, "publishButton")) {
     publish->setEnabled(false); publish->setToolTip(tr("保存或发布任务运行中，请等待或取消"));
@@ -585,6 +600,8 @@ void ComposePage::setPublishState(bool hasPdf, int covered, int total)
 
 void ComposePage::setVersionState(int version, bool published)
 {
+  m_versionNumber = version;
+  m_versionPublished = published;
   if (auto *label = child<QLabel>(this, "publishStateLabel"))
   {
     // T27：版本状态胶囊——已发布=绿、编辑中=橙、无版本=中性「未计算」类。
@@ -599,9 +616,15 @@ void ComposePage::setVersionState(int version, bool published)
   if (auto *save = child<QPushButton>(this, "saveVersionButton"))
   {
     save->setText(published ? tr("保存新版本") : tr("保存版本"));
-    // tooltip 写明改名原因；ribbon 镜像靠 ToolTipChange 顺带同步文案。
-    save->setToolTip(published ? tr("v%1 已发布、快照只读 — 继续保存会产生新版本").arg(version)
-                               : tr("把当前编图保存为版本快照"));
+    // tooltip 按 gate/busy/version 优先级合成；闸门/忙时不得覆盖其原因。
+    if (!m_outputGateOpen)
+      save->setToolTip(m_outputGateReason);
+    else if (property("paleo.snapshotBusy").toBool())
+      save->setToolTip(tr("保存或发布任务运行中，请等待或取消"));
+    else
+      // tooltip 写明改名原因；ribbon 镜像靠 ToolTipChange 顺带同步文案。
+      save->setToolTip(published ? tr("v%1 已发布、快照只读 — 继续保存会产生新版本").arg(version)
+                                 : tr("把当前编图保存为版本快照"));
   }
 }
 

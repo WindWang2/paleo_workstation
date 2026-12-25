@@ -6,6 +6,7 @@
 #include "ui/workspace/dragsplitoverlay.h"
 #include "ui/workspace/workspacestatusbar.h"
 
+#include <QApplication>
 #include <QDragEnterEvent>
 #include <QDragLeaveEvent>
 #include <QDragMoveEvent>
@@ -152,6 +153,22 @@ CompositeViewTab::CompositeViewTab(QWidget *parent) : QWidget(parent) {
   narrowLay->addWidget(m_narrowStack, 1);
   m_modeStack->addWidget(m_narrowPage);
 
+  // 子控件接受鼠标/焦点事件后不会冒泡到 content：按获得焦点的控件反查所属窗格。
+  connect(qApp, &QApplication::focusChanged, this, [this](QWidget *, QWidget *now) {
+    if (now && (now == this || isAncestorOf(now))) {
+      const QString paneId = now->property("paleo.paneId").toString();
+      if (!paneId.isEmpty() && m_panes.contains(paneId)) {
+        focusPane(paneId);
+        return;
+      }
+      for (auto it = m_panes.cbegin(); it != m_panes.cend(); ++it) {
+        if (it->container && it->container->isAncestorOf(now)) {
+          focusPane(it.key());
+          return;
+        }
+      }
+    }
+  });
   connect(m_narrowTabs, &QTabBar::currentChanged, this, [this](int idx) {
     if (!m_narrowMode || idx < 0) {
       return;
@@ -237,6 +254,13 @@ CompositeViewTab::PaneFrame CompositeViewTab::createPaneFrame(const ViewLayoutNo
   content->setParent(container);
   content->setProperty("paleo.paneId", leaf.viewInstanceId);
   content->installEventFilter(this);
+  // 视图内容区常被子控件占满（表格/画布/图形视图）：递归装过滤，点击子控件也能聚焦窗格。
+  for (QWidget *child : content->findChildren<QWidget *>()) {
+    if (child->property("paleo.paneId").toString().isEmpty()) {
+      child->setProperty("paleo.paneId", leaf.viewInstanceId);
+      child->installEventFilter(this);
+    }
+  }
   lay->addWidget(content, 1);
 
   auto *overlay = new DragSplitOverlay(container);

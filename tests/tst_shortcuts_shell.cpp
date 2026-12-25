@@ -232,24 +232,8 @@ private slots:
     QCOMPARE(save->toolTip(), PaleoMainWindow::tr("工程处于只读模式"));
     m_win->setProjectReadOnly(false);
     QCOMPARE(save->toolTip(), PaleoMainWindow::tr("保存工程（%1）").arg(saveKey));
-
-    // 3. Mutation: 变异注册表键位后动态构造文案跟随
-    const auto formatLocator = [](const QKeySequence &k) {
-      const QString s = displayKey(k);
-      return s.isEmpty() ? PaleoMainWindow::tr("搜索命令、井、层位")
-                         : PaleoMainWindow::tr("搜索命令、井、层位  %1").arg(s);
-    };
-    const auto formatSave = [](const QKeySequence &k) {
-      const QString s = displayKey(k);
-      return s.isEmpty() ? PaleoMainWindow::tr("保存工程")
-                         : PaleoMainWindow::tr("保存工程（%1）").arg(s);
-    };
-    QCOMPARE(formatLocator(QKeySequence(QStringLiteral("Ctrl+Shift+F"))),
-             PaleoMainWindow::tr("搜索命令、井、层位  Ctrl+Shift+F"));
-    QCOMPARE(formatLocator(QKeySequence()), PaleoMainWindow::tr("搜索命令、井、层位"));
-    QCOMPARE(formatSave(QKeySequence(QStringLiteral("Ctrl+Alt+S"))),
-             PaleoMainWindow::tr("保存工程（Ctrl+Alt+S）"));
-    QCOMPARE(formatSave(QKeySequence()), PaleoMainWindow::tr("保存工程"));
+    // 注册表是进程级单例且无注入点，键位变异无法在此驱动生产文案刷新；
+    // 前两段已验证生产控件文案跟随当前注册表真实键位。
   }
 
   // ---- 帮助面 ----

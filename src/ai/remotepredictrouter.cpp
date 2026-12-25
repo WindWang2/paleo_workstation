@@ -1,6 +1,7 @@
 // 层：功能
 #include "remotepredictrouter.h"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -284,7 +285,8 @@ RemotePredictionRouter::RemotePredictionRouter(RemoteTransport *transport,
   // #479：本地降级重活（SHA256 全读+会话构建+warmup+全网格推理）不得在 GUI
   // 线程槽内同步执行——专用单线程池跑（降级是罕见路径，1 线程即够，且不与
   // 任务池/全局池抢资源）。
-  m_fallbackPool.setMaxThreadCount(1);
+  m_fallbackPool = std::make_unique<QThreadPool>();
+  m_fallbackPool->setMaxThreadCount(1);
   if (!m_transport)
     return;
   connect(m_transport, &RemoteTransport::healthDone, this,
@@ -309,11 +311,27 @@ RemotePredictionRouter::RemotePredictionRouter(RemoteTransport *transport,
 
 RemotePredictionRouter::~RemotePredictionRouter()
 {
-  // 排空降级 worker：worker 内对 this 的排队回调随 QObject 析构清队，
-  // 不会在析构后触达；m_ownedLocal/m_retiredLocals 在成员析构序中晚于
-  // 池排空（声明序在池之前），安全。
-  m_fallbackPool.clear();
-  m_fallbackPool.waitForDone();
+  // 退出闸：先取消传输与在飞降级，再有界等待池排空。worker 内对 this 的
+  // 排队回调以 QPointer 复核（已入队调用会被析构清掉），不会触达已析构对象。
+  m_cancelled = true;
+  if (m_transport)
+    m_transport->abort();
+  if (m_local)
+    m_local->cancel();
+  if (m_ownedLocal)
+    m_ownedLocal->cancel();
+  if (m_fallbackPool) {
+    m_fallbackPool->clear();
+    constexpr int kShutdownWaitMs = 1000;
+    if (!m_fallbackPool->waitForDone(kShutdownWaitMs)) {
+      // 超时：放弃等待并延迟释放池与在飞引擎（线程完成剩余 predict 后自行
+      // 退出；进程退出时随之回收），避免 ~AppContext 在 GUI 线程无界阻塞。
+      m_fallbackPool.release();
+      m_ownedLocal.release();
+      for (auto &retired : m_retiredLocals)
+        retired.release();
+    }
+  }
   m_retiredLocals.clear();
 }
 
@@ -427,8 +445,10 @@ void RemotePredictionRouter::runLocalFallback(quint64 runId,
 {
   LocalPredictor *local = m_local; // 快照：setLocalFallback 可重绑，旧引擎由
                                    // m_ownedLocal 持有到 router 析构，指针稳定。
+  if (!m_fallbackPool)
+    return;
   QPointer<RemotePredictionRouter> self(this);
-  m_fallbackPool.start([this, self, runId, request, stageError, local] {
+  m_fallbackPool->start([this, self, runId, request, stageError, local] {
     // C-15（full-audit-20261020）：关停窗口守卫——池线程执行中 router 可能恰在
     // 析构（quit 场景池等待超时/未等），invokeMethod 的上下文对象不得用裸 this；
     // self 失效即静默放弃本次本地降级结算。
@@ -437,9 +457,12 @@ void RemotePredictionRouter::runLocalFallback(quint64 runId,
     QVector<int> cells;
     QString localError;
     const bool ok = local && local->predict(request, cells, &localError);
-    // 排队回 router 线程结算：内层以 QPointer 复核（已入队调用会被析构清掉，
-    // 双保险）；self 失效即不再触达 this。
-    QMetaObject::invokeMethod(this,
+    // 排队回 router 线程结算：以 QCoreApplication 为上下文（进程级存活），
+    // 回调内以 QPointer 复核 self；self 失效即不再触达 this。
+    QCoreApplication *app = QCoreApplication::instance();
+    if (!app)
+      return;
+    QMetaObject::invokeMethod(app,
                               [this, self, runId, request, stageError, ok,
                                cells, localError] {
                                 if (!self)

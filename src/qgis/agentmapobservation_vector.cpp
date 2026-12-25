@@ -22,6 +22,9 @@ namespace paleo::agent::mapobs::detail {
 namespace {
 
 constexpr qint64 kJsSafeIntMax = 9007199254740991LL;
+// 命中要素聚合硬上限：响应只交付分页切片，聚合阶段也必须有字节界，
+// 不能把 5 万条全字段命中先堆进堆内存再检查响应预算。
+constexpr qint64 kMaxIdentifyAggregateBytes = 4 * 1024 * 1024;
 
 bool openReadOnlyOgrLayer(const ObservationSnapshot &snap,
                           UniqueGdalDataset *outDs,
@@ -477,6 +480,7 @@ WorkerOutcome executeIdentify(const ObservationSnapshot &snap,
   QVector<MatchedFeature> matches;
   int scanned = 0;
   bool scanTruncated = false;
+  qint64 aggregateBytes = 0;
 
   while (true) {
     if ((scanned & 255) == 0 && isCancelled())
@@ -517,6 +521,12 @@ WorkerOutcome executeIdentify(const ObservationSnapshot &snap,
       entry.insert(QStringLiteral("redacted_fields"), rArr);
     }
     appendGeometrySummary(geom, includeGeom, kMaxIdentifyGeometryVertices, &entry);
+    const qint64 entryBytes = QJsonDocument(entry).toJson(QJsonDocument::Compact).size();
+    if (aggregateBytes + entryBytes > kMaxIdentifyAggregateBytes) {
+      scanTruncated = true;
+      break;
+    }
+    aggregateBytes += entryBytes;
     matches.append({uid, uidPresent, fid, std::move(entry)});
   }
 

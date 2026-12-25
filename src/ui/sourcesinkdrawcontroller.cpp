@@ -576,10 +576,15 @@ QString SourceSinkDrawController::chooseFrameworkUnitInteractive( QWidget *paren
 
   QStringList labels;
   QStringList ids;
+  QSet<QString> usedLabels;
   for ( const auto &u : units )
   {
     const QString path = m_wf->unitDisplayPath( u.id );
-    labels.append( path.isEmpty() ? u.name : path );
+    QString label = path.isEmpty() ? u.name : path;
+    if ( usedLabels.contains( label ) ) // 重名标签追加唯一 id，避免 indexOf 回查选错
+      label += QStringLiteral( "（%1）" ).arg( u.id );
+    usedLabels.insert( label );
+    labels.append( label );
     ids.append( u.id );
   }
   bool ok = false;
@@ -630,13 +635,19 @@ bool SourceSinkDrawController::promptOpenExisting( QWidget *parent )
   }
   QStringList labels;
   QStringList assetIds;
+  QSet<QString> usedLabels;
   for ( const CatalogAsset &a : cat->assets() )
   {
     if ( a.type != QLatin1String( kAssetType ) )
       continue;
     const CatalogVersion v = cat->currentVersion( a.id );
     const QString unitPath = v.extra.value( QStringLiteral( "unitPath" ) ).toString();
-    labels.append( unitPath.isEmpty() ? a.displayName : QStringLiteral( "%1（%2）" ).arg( a.displayName, unitPath ) );
+    QString label = unitPath.isEmpty() ? a.displayName
+                                       : QStringLiteral( "%1（%2）" ).arg( a.displayName, unitPath );
+    if ( usedLabels.contains( label ) ) // 重名标签追加唯一 id，避免 indexOf 回查选错
+      label += QStringLiteral( "（%1）" ).arg( a.id );
+    usedLabels.insert( label );
+    labels.append( label );
     assetIds.append( a.id );
   }
   if ( assetIds.isEmpty() )

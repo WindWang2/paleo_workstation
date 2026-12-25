@@ -3,6 +3,7 @@
 
 #include "datacatalog.h"
 
+#include <QMetaType>
 #include <QStringList>
 #include <QVariant>
 
@@ -15,19 +16,39 @@ namespace paleo::catalog_detail
 // 图版证据引用（版本 extra 的 retained_by_map_results）词元读法：
 // QStringList 与 JSON 重载来的 QVariantList 都算，空串词元丢弃。
 // 空读不得让被引用的版本穿过 purge / 治理删除闸门——「没有引用」与
-// 「读不到引用」在这两条删除路径上必须给出同一个答案（拒绝）。
+// 「读不到引用」在这两条删除路径上必须给出同一个答案（拒绝）：字段缺失
+// 返回空表；字段存在但形状不可读时返回非空哨兵词元，调用方按「有引用」拒绝。
 inline QStringList mapResultRetention(const QVariant &value)
 {
-  QStringList tokens = value.toStringList();
-  if (!tokens.isEmpty())
-    return tokens;
-  for (const auto &entry : value.toList())
+  if (!value.isValid() || value.isNull())
+    return {};
+  if (value.typeId() == QMetaType::QString)
   {
-    const auto token = entry.toString();
-    if (!token.isEmpty())
-      tokens << token;
+    const QString token = value.toString();
+    return token.isEmpty() ? QStringList() : QStringList{token};
   }
-  return tokens;
+  if (value.typeId() == QMetaType::QStringList)
+  {
+    QStringList tokens;
+    for (const QString &token : value.toStringList())
+      if (!token.isEmpty())
+        tokens << token;
+    return tokens;
+  }
+  if (value.typeId() == QMetaType::QVariantList)
+  {
+    QStringList tokens;
+    for (const QVariant &entry : value.toList())
+    {
+      if (entry.typeId() != QMetaType::QString)
+        return {QStringLiteral("unreadable")};
+      const QString token = entry.toString();
+      if (!token.isEmpty())
+        tokens << token;
+    }
+    return tokens;
+  }
+  return {QStringLiteral("unreadable")};
 }
 
 } // namespace paleo::catalog_detail

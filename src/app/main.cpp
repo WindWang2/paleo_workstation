@@ -47,6 +47,7 @@
 #include <QSet>
 #include <QStandardPaths>
 #include <QString>
+#include <QStringList>
 #include <QSurfaceFormat>
 #include <QTranslator>
 #include <QTimer>
@@ -54,9 +55,41 @@
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#ifdef Q_OS_WIN
+#define NOMINMAX
+#include <windows.h>
+#include <shellapi.h>
+#ifdef _MSC_VER
+#pragma comment(lib, "shell32.lib")
+#endif
+#endif
 
 namespace
 {
+  // Windows 宽字符命令行重建：CRT 按系统 ACP 转换的 argv 会丢非 ACP 字符，
+  // 在构造 QCoreApplication 之前用 GetCommandLineW/CommandLineToArgvW 取回。
+  QStringList commandLineArguments(int argc, char *argv[])
+  {
+#ifdef Q_OS_WIN
+    int wideArgc = 0;
+    if (LPWSTR *wideArgv = CommandLineToArgvW(GetCommandLineW(), &wideArgc))
+    {
+      QStringList args;
+      args.reserve(wideArgc);
+      for (int i = 0; i < wideArgc; ++i)
+        args.append(QString::fromWCharArray(wideArgv[i]));
+      LocalFree(wideArgv);
+      if (!args.isEmpty())
+        return args;
+    }
+#endif
+    QStringList args;
+    args.reserve(argc);
+    for (int i = 0; i < argc; ++i)
+      args.append(QString::fromLocal8Bit(argv[i]));
+    return args;
+  }
+
   bool isChineseLocale(const QString &localeStr)
   {
     QString s = localeStr.trimmed();
@@ -157,10 +190,10 @@ int main(int argc, char *argv[])
   QString targetPath;
   QString cliLocale;
   bool checkRuntime = false;
-  QString runtimeReportPath;
-  for (int i = 1; i < argc; ++i)
+  QString runtimeReportPath; const QStringList cliArgs = commandLineArguments(argc, argv);
+  for (int i = 1; i < cliArgs.size(); ++i)
   {
-    const QString arg = QString::fromLocal8Bit(argv[i]);
+    const QString arg = cliArgs.at(i);
     if (arg == QStringLiteral("--help") || arg == QStringLiteral("-h"))
     {
       std::printf("Usage: paleo [options] [project_path]\n"
@@ -175,19 +208,19 @@ int main(int argc, char *argv[])
       return 0;
     }
     else if (arg == QStringLiteral("--check-runtime")) checkRuntime = true;
-    else if (arg == QStringLiteral("--report") && i + 1 < argc)
-      runtimeReportPath = QString::fromLocal8Bit(argv[++i]);
+    else if (arg == QStringLiteral("--report") && i + 1 < cliArgs.size())
+      runtimeReportPath = cliArgs.at(++i);
     else if (arg == QStringLiteral("--prefix") || arg == QStringLiteral("--qgis-prefix"))
     {
-      if (i + 1 < argc)
-        qgisPrefix = QString::fromLocal8Bit(argv[++i]);
+      if (i + 1 < cliArgs.size())
+        qgisPrefix = cliArgs.at(++i);
       else
         std::fprintf(stderr, "paleo: warning: %s requires a path argument\n", qPrintable(arg));
     }
     else if (arg == QStringLiteral("--lang") || arg == QStringLiteral("--locale"))
     {
-      if (i + 1 < argc)
-        cliLocale = QString::fromLocal8Bit(argv[++i]);
+      if (i + 1 < cliArgs.size())
+        cliLocale = cliArgs.at(++i);
       else
       {
         std::fprintf(stderr, "paleo: warning: %s requires a locale argument\n", qPrintable(arg));

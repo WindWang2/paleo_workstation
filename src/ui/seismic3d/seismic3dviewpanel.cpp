@@ -1075,14 +1075,14 @@ bool Seismic3DViewPanel::recolorizeSlice(SeismicSliceSlot slot) {
     const std::size_t si = static_cast<std::size_t>(slot) % 3;
     if (!cachedReady_[si] || !viewport_)
         return false;
-    if (tfActive_) {
+    if (tfActive_ && !(fallbackActive_ && fallback_)) {
         // D7.1：TF 模式色彩/不透明度全由 GPU LUT 决定——直传 values
         const SgySliceType type0 = si == 0 ? SgySliceType::Inline
                                  : (si == 1 ? SgySliceType::Xline : SgySliceType::Time);
         return viewport_->updateSlice(slot, type0, cachedIndex_[si], cachedSlices_[si]);
     }
     SgySliceImage img = cachedSlices_[si]; // values 保真副本
-    if (customCmapActive_) {
+    if (!tfActive_ && customCmapActive_) {
         cmap_.colorizeSlice(img, 1.0f, 1.45f);
         // D3.3 值域裁剪：|v|/absMax 带外 → alpha 0（着色器 discard）
         if (rangeMinFrac_ > 0.0f || rangeMaxFrac_ < 1.0f) {
@@ -1145,9 +1145,9 @@ void Seismic3DViewPanel::setTransferFunction(const Seismic3DTransferFunction &tf
 
 void Seismic3DViewPanel::setTransferFunctionEnabled(bool enabled) {
     agentBridge().noteUserField(QStringLiteral("transfer"));
-    if (tfActive_ == enabled)
-        return;
+    if (tfActive_ == enabled || (fallbackActive_ && enabled)) return;
     tfActive_ = enabled;
+    if (fallbackActive_) { for (int slot = 0; slot < 3; ++slot) if (cachedReady_[std::size_t(slot)]) recolorizeSlice(static_cast<SeismicSliceSlot>(slot)); return; } // 回退
     applyTransferFunction();
 }
 
@@ -1350,7 +1350,7 @@ bool Seismic3DViewPanel::hasSecondaryVolume() const {
 void Seismic3DViewPanel::setStackModeEnabled(bool enabled) {
     if (enabled)
         agentBridge().beforeUnsupportedMode(QStringLiteral("stack_content"));
-    stackMode_ = enabled;
+    stackMode_ = enabled; if (!enabled) { stackExtracting_ = false; cachedStackReady_.fill(false); viewport_->clearStackLayers(); } // 弃置隐藏堆叠层缓存/GPU 态
     viewport_->setStackVisible(enabled);
     if (enabled)
         requestStackLayers();
@@ -1414,7 +1414,7 @@ void Seismic3DViewPanel::requestStackLayers() {
             [guard, samples, generation](bool ok, const engine::VoxelWindow &window, const QString &error) {
                 if (!guard || guard->volumeGeneration_ != generation)
                     return; // 换体作废：旧体结果不贴新体
-                guard->stackExtracting_ = false;
+                guard->stackExtracting_ = false; if (!guard->stackMode_) return; // 已关闭体渲染：丢弃迟到结果
                 const QString cancelledMark =
                     QCoreApplication::translate("SeismicTaskService", "体素窗口读取已取消");
                 if (!ok || window.empty()) {
@@ -1465,7 +1465,7 @@ void Seismic3DViewPanel::requestStackLayersPerLayer(const std::vector<int> &samp
                     [guard, layerIdx, sample, remaining, generation](bool ok, std::shared_ptr<const SgySliceImage> img, const QString &) {
                         if (guard && guard->volumeGeneration_ != generation)
                             return; // 换体作废：旧体结果不贴新体
-                        if (ok && img && guard) {
+                        if (ok && img && guard && guard->stackMode_) {
                             guard->cachedStackImages_[std::size_t(layerIdx)] = *img; // D7.1
                             guard->cachedStackSamples_[std::size_t(layerIdx)] = sample;
                             guard->cachedStackReady_[std::size_t(layerIdx)] = true;
@@ -1478,7 +1478,7 @@ void Seismic3DViewPanel::requestStackLayersPerLayer(const std::vector<int> &samp
                 SgySliceImage img;
                 std::string err;
                 if (vol->ExtractSlice(SgySliceType::Time, sample, img, err)) {
-                    if (guard) {
+                    if (guard && guard->stackMode_) {
                         guard->cachedStackImages_[std::size_t(layerIdx)] = img; // D7.1
                         guard->cachedStackSamples_[std::size_t(layerIdx)] = sample;
                         guard->cachedStackReady_[std::size_t(layerIdx)] = true;
@@ -1527,7 +1527,7 @@ void Seismic3DViewPanel::applyCameraBookmark(int index) {
     if (index < 0 || index >= camBookmarks_.size())
         return;
     agentBridge().noteUserField(QStringLiteral("camera"));
-    viewport_->camera().setState(camBookmarks_[index].state);
+    viewport_->camera().setExactNativeState(camBookmarks_[index].state);
     viewport_->update();
 }
 

@@ -239,7 +239,10 @@ void PreviewMeasureTool::emitChanged( bool finished, bool force )
   QVector<QgsPointXY> pts = m_points;
   if ( !finished && m_hasPreview )
     pts.append( m_previewPoint );
-  emit measurementChanged( pts, currentLength(), currentArea(), finished );
+  // 读数与橡皮带同源（含预览点），否则移动光标时长度/面积停在上一落点（QG-05-F01）。
+  const double length = m_areaMode ? planarPerimeter( pts, canvas() ) : planarLength( pts, canvas() );
+  const double area = m_areaMode ? planarArea( pts, canvas() ) : 0.0;
+  emit measurementChanged( pts, length, area, finished );
 }
 
 // --------------------------------------------------------------- identify --
@@ -400,8 +403,11 @@ void PreviewProfileTool::canvasReleaseEvent( QgsMapMouseEvent *e )
 
   ++m_lines;
   m_linesList.append( { m_anchor, released } );
-  m_doneBand->addPoint( m_anchor );
-  m_doneBand->addPoint( released );
+  // 每条剖面线占独立 multipart part（geometryIndex），否则全部点进 part 0
+  // 被拼成一条折线，跨线出现虚假连线（QG-05-F02）。
+  const int partIndex = m_lines - 1;
+  m_doneBand->addPoint( m_anchor, true, partIndex );
+  m_doneBand->addPoint( released, true, partIndex );
   m_doneBand->show();
   emit profileLineDrawn( m_anchor, released, m_lines );
 }

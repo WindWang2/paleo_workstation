@@ -379,6 +379,16 @@ bool CatalogStore::fromJson(const QJsonObject &root, Tables *out, QString *error
     return false;
   }
   *out = Tables();
+  // PW-077：schema_version 门必须在解析任何 receipt/扩展结构之前——未来
+  // schema 改了 receipt 形状时不能被判成损坏，必须返回 Unsupported。
+  const QString schemaKey = QStringLiteral("schema_version");
+  if (root.contains(schemaKey) && root.value(schemaKey).toInt() != kJsonSchemaVersion)
+  {
+    setError(error, QStringLiteral("unsupported catalog schema"));
+    if (schemaUnsupported)
+      *schemaUnsupported = true;
+    return false;
+  }
   out->publicationGeneration = root.value("publication_generation_v2").toString();
   if (root.contains("operation_publications_v2")) {
     if (!root.value("operation_publications_v2").isArray()) {
@@ -389,14 +399,6 @@ bool CatalogStore::fromJson(const QJsonObject &root, Tables *out, QString *error
       if (!receipt.valid(error)) return false;
       out->publications.append(std::move(receipt));
     }
-  }
-  const QString schemaKey = QStringLiteral("schema_version");
-  if (root.contains(schemaKey) && root.value(schemaKey).toInt() != kJsonSchemaVersion)
-  {
-    setError(error, QStringLiteral("unsupported catalog schema"));
-    if (schemaUnsupported)
-      *schemaUnsupported = true;
-    return false;
   }
   out->meta.revision = root.value(QStringLiteral("catalog_revision")).toInt();
   if(root.contains("projection_checkpoints_v1")) {

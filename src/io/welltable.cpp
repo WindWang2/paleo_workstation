@@ -139,7 +139,13 @@ QVector<WellTopRecord> readWellTableBases(const QString &path, QString *error)
                    : workbook.error;
     return {};
   }
-  for (const auto &sheet : workbook.sheets) parseWellTableSheet(scratch, sheet, {}, &bases);
+  for (const auto &sheet : workbook.sheets) {
+    parseWellTableSheet(scratch, sheet, {}, &bases);
+    if (!scratch.error.isEmpty()) {
+      if (error) *error = scratch.error;
+      return {};
+    }
+  }
   return bases;
 }
 bool isWellTableContainer(const QString &path)
@@ -213,8 +219,20 @@ WellTable readWellTable(const QString &path, const QVariantMap &mapping, QVector
                         const WellTableCancelCheck &cancel)
 {
   const auto ext = QFileInfo(path).suffix().toLower();
-  return tableFromWorkbook(ext == "xlsx" ? readWorkbook(path, cancel) :
-      QStringList{"csv", "tsv", "txt", "dat"}.contains(ext) ? readWellDelimitedTable(path) : vectorOrText(path, 1000001, nullptr, cancel), mapping, bases);
+  if (QStringList{"csv", "tsv", "txt", "dat"}.contains(ext)) {
+    auto wb = readWellDelimitedTable(path);
+    // readWellDelimitedTable 不接收取消谓词：读完后补一道检查，取消时丢弃整表。
+    if (cancel && cancel()) {
+      wb.ok = false;
+      wb.cancelled = true;
+      wb.error = QStringLiteral("已取消读取：%1").arg(path);
+      wb.sheets.clear();
+    }
+    return tableFromWorkbook(wb, mapping, bases);
+  }
+  return tableFromWorkbook(ext == "xlsx" ? readWorkbook(path, cancel)
+                                         : vectorOrText(path, 1000001, nullptr, cancel),
+                           mapping, bases);
 }
 WellTable previewWellTable(const QString &path, const QVariantMap &mapping)
 {

@@ -279,7 +279,8 @@ void VdbDownloadPage::populateDatasetsTree(const QVector<VdbDataset> &datasets, 
 
 void VdbDownloadPage::setDatasets(const QVector<VdbDataset> &datasets) {
   const bool hasLast = !m_loadingCatalog;
-  populateDatasetsTree(datasets.isEmpty() ? m_allCatalogDatasets : datasets, true);
+  // 空数据集 = 该包确实没有数据集：不得回退到首批包数据集（会与当前包错配）。
+  populateDatasetsTree(datasets, true);
   if (hasLast) requery(true);
 }
 
@@ -371,6 +372,9 @@ void VdbDownloadPage::setCatalog(const VdbCatalogSnapshot &snapshot) {
 
   populateDatasetsTree(snapshot.datasets, true);
   restoreChoice(m_source, snapshot.lastSelection.source);
+  restoreChoice(m_projectCombo, snapshot.lastSelection.workArea);
+  if (!snapshot.lastSelection.object.isEmpty() && m_objectCombo)
+    m_objectCombo->setSelectedValues({snapshot.lastSelection.object});
   if (!snapshot.lastSelection.targetCrs.isEmpty()) {
     restoreChoice(m_targetCrs, vdbNormalizeCrsCode(snapshot.lastSelection.targetCrs));
     m_targetCrsChosen = m_targetCrs->currentIndex() > 0;
@@ -421,7 +425,14 @@ void VdbDownloadPage::emitResourceQueries() {
   const QString projectId = m_projectCombo ? m_projectCombo->currentData().toString() : QString();
   const QString source = m_source ? m_source->currentData().toString() : QString();
   const QString keyword = m_search ? m_search->text().trimmed() : QString();
-  const QStringList bos = (m_objectCombo && !m_objectCombo->allSelected()) ? m_objectCombo->selectedValues() : QStringList{};
+  // 「全部取消勾选」= 明确 0 条，不得折叠成空 bos（空 bos 表示不过滤、返回全部）。
+  const bool objectFilterActive = m_objectCombo && !m_objectCombo->allSelected();
+  const QStringList bos = objectFilterActive ? m_objectCombo->selectedValues() : QStringList{};
+  if (objectFilterActive && bos.isEmpty()) {
+    clearResults();
+    emit filtersChanged({});
+    return;
+  }
 
   QMap<QString, QStringList> grouped;
   for (const VdbDataset &dataset : checked) {

@@ -246,7 +246,10 @@ void attachWorkbenchRibbonMirrors(PaleoMainWindow *self,
     if (!action || !tabs)
       continue;
     auto *primary = pages[b.page]->commandButton(b.command);
-    auto *legacy = pages[b.page]->commandButton(b.legacy);
+    // legacy 名是旧页面（tabs->widget(1)「高级工具」）上的真实按钮，不在
+    // MappingWorkbenchPage 内，须在旧页面控件上查找。
+    auto *legacy = tabs->widget(1) ? tabs->widget(1)->findChild<QPushButton *>(b.legacy)
+                                   : nullptr;
     action->setMenu(nullptr);
     auto bind = [action, primary, legacy](int index) {
       PaleoRibbon::mirror(action, index == 0 ? primary : legacy, true, false);

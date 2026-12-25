@@ -149,7 +149,7 @@ ProjectMapSettingsDialog::ProjectMapSettingsDialog(const PaleoProjectFile &confi
   layout->addWidget(m_error);
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
   connect(buttons, &QDialogButtonBox::accepted, this,
-          [this, firstRegistration, captions] {
+          [this, captions] {
     QString error;
     if (!m_crs->validate(&error))
     {
@@ -159,19 +159,16 @@ ProjectMapSettingsDialog::ProjectMapSettingsDialog(const PaleoProjectFile &confi
     if (m_registered->isChecked() &&
         m_original.georeference.value_or(PaleoGeoreference{}).kind != QLatin1String("crs"))
     {
-      // 首次启用配准：度米系数必须显式给出且物理合理（不靠 spinbox 钳位值
-      // 蒙过去——1e-9 能过 isComplete 的 > 0 检查，换算却必然失败）。
-      if (firstRegistration)
+      // 度米系数必须显式给出且物理合理（不靠 spinbox 钳位值蒙过去——
+      // 1e-9 能过 isComplete 的 > 0 检查，换算却必然失败）；已有配准同样校验。
+      for (const int index : {4, 5})
       {
-        for (const int index : {4, 5})
-        {
-          if (m_parameters[index]->value() >= kMinMetersPerDegree)
-            continue;
-          showError(tr("「%1」须按工区实际填写（≥ %2 米/度），否则换算必然失败。")
-                        .arg(captions[index])
-                        .arg(kMinMetersPerDegree, 0, 'g', 3));
-          return;
-        }
+        if (m_parameters[index]->value() >= kMinMetersPerDegree)
+          continue;
+        showError(tr("「%1」须按工区实际填写（≥ %2 米/度），否则换算必然失败。")
+                      .arg(captions[index])
+                      .arg(kMinMetersPerDegree, 0, 'g', 3));
+        return;
       }
       auto anchor = paleo::coordinates::point();
       if (!m_anchor->sourcePoint(&anchor, &error))

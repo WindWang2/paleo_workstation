@@ -377,16 +377,36 @@ void TestH6LlmConfiguration::realUiClosedLoopViaOpenAiConfiguration() {
   AiAssistDock dock(&controller);
   const QByteArray beforeConfig = configBytes();
 
+  bool uiOk = true;
   QTimer::singleShot(0, &dock, [&] {
+    // 模态框内驱动：任何一步失败都必须记录失败标志并关闭对话框，
+    // 否则 exec() 无人关闭会把失败拖成 300s 超时（掩盖真实断言原因）。
+    const auto abortUi = [&](LlmConfigDialog *dialog, const char *why) {
+      uiOk = false;
+      QWARN(why);
+      if (dialog)
+        dialog->done(QDialog::Rejected);
+    };
     auto *dialog = dock.findChild<LlmConfigDialog *>();
-    QVERIFY(dialog);
+    if (!dialog) {
+      abortUi(nullptr, "未找到 LlmConfigDialog");
+      return;
+    }
+    // 兜底看门狗：apply 未在 15s 内关窗也如实失败，不挂到 ctest 超时。
+    QTimer::singleShot(15000, dialog, [dialog] {
+      if (dialog->isVisible())
+        dialog->done(QDialog::Rejected);
+    });
     auto *report =
       dialog->findChild<QPlainTextEdit *>(QStringLiteral("llmDiagReport"));
     auto *notice =
       dialog->findChild<QLabel *>(QStringLiteral("llmDiagNotice"));
     auto *catalog = dialog->findChild<QPushButton *>(QStringLiteral("llmDiagCatalog"));
     auto *text = dialog->findChild<QPushButton *>(QStringLiteral("llmDiagText"));
-    QVERIFY(report && catalog && text);
+    if (!report || !notice || !catalog || !text) {
+      abortUi(dialog, "诊断面板控件缺失");
+      return;
+    }
     // 1) 目录缺席：分项如实 Unsupported；无候选列表。
     catalog->click();
     // 完成判据 = 按钮恢复可用（busy 结束）且报告出现目录分项——「进行中」
@@ -395,40 +415,70 @@ void TestH6LlmConfiguration::realUiClosedLoopViaOpenAiConfiguration() {
       return report->toPlainText().contains(QStringLiteral("模型目录："))
              && catalog->isEnabled();
     });
-    if (!catalogDone)
+    if (!catalogDone) {
       QWARN(qPrintable(QStringLiteral("catalog 未完成：notice=[%1] report=[%2] "
                                         "requests=%3 busy=%4")
                          .arg(notice->text(),
                               report->toPlainText().left(300))
                          .arg(server.requestCount())
                          .arg(catalog->isEnabled())));
-    QVERIFY(catalogDone);
-    QVERIFY2(report->toPlainText().contains(QStringLiteral("不支持")),
-             qPrintable(QStringLiteral("report=[%1] requests=%2")
-                          .arg(report->toPlainText())
-                          .arg(server.requestCount())));
-    QCOMPARE(dialog->findChild<QListWidget *>(QStringLiteral("llmDiagModelList"))
-               ->count(),
-             0);
+      abortUi(dialog, "catalog 步骤超时");
+      return;
+    }
+    if (!report->toPlainText().contains(QStringLiteral("不支持"))) {
+      QWARN(qPrintable(QStringLiteral("report=[%1] requests=%2")
+                         .arg(report->toPlainText())
+                         .arg(server.requestCount())));
+      abortUi(dialog, "目录缺席未报告不支持");
+      return;
+    }
+    auto *modelList = dialog->findChild<QListWidget *>(QStringLiteral("llmDiagModelList"));
+    if (!modelList || modelList->count() != 0) {
+      abortUi(dialog, "目录缺席时不应出现候选列表");
+      return;
+    }
     // 2) 未填模型时文本探测：本地拒绝（零网络）。
+    const QString noticeBefore = notice->text();
     text->click();
-    QVERIFY(spinUntil([&] { return notice->isVisible(); }));
-    QCOMPARE(server.requestCount(), 1);
+    const bool noticeRefreshed = spinUntil([&] {
+      return notice->isVisible() && !notice->text().isEmpty()
+             && notice->text() != noticeBefore;
+    });
+    if (!noticeRefreshed) {
+      abortUi(dialog, "本地拒绝提示未刷新");
+      return;
+    }
+    if (server.requestCount() != 1) {
+      abortUi(dialog, "本地拒绝仍发起网络请求");
+      return;
+    }
     // 3) 手填模型 → 文本探测成功（目录缺席不影响文本能力）。
     dialog->findChild<QLineEdit *>(QStringLiteral("llmConfigModel"))
       ->setText(QStringLiteral("geo-7b"));
     text->click();
-    QVERIFY(spinUntil([&] {
+    const bool textProbeDone = spinUntil([&] {
       return server.requestCount() == 2 && text->isEnabled()
              && report->toPlainText().contains(QStringLiteral("文本请求：通过"));
-    }));
+    });
+    if (!textProbeDone) {
+      abortUi(dialog, "文本探测未完成");
+      return;
+    }
     // 诊断面零保存：探测后配置文件仍与打开时一致。
-    QCOMPARE(configBytes(), beforeConfig);
+    if (configBytes() != beforeConfig) {
+      abortUi(dialog, "诊断探测改动了配置");
+      return;
+    }
     // 4) 原显式 apply：表单提交（沿用当前密钥），成功关窗。
-    dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)
-      ->click();
+    auto *buttons = dialog->findChild<QDialogButtonBox *>();
+    if (!buttons || !buttons->button(QDialogButtonBox::Ok)) {
+      abortUi(dialog, "缺少 OK 按钮");
+      return;
+    }
+    buttons->button(QDialogButtonBox::Ok)->click();
   });
   openAiConfiguration(&dock, &dock); // 模态直到 apply 成功关窗
+  QVERIFY2(uiOk, "真实配置对话框闭环步骤失败（详见 QWARN 诊断）");
   // 仅原 apply 生效：controller 配置 = 表单模型 + 沿用密钥；落盘模型已更新。
   QCOMPARE(controller.config().model, QStringLiteral("geo-7b"));
   QCOMPARE(controller.config().apiKey, QByteArray(kCurrentKey));

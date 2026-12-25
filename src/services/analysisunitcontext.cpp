@@ -31,7 +31,17 @@ bool freezeAnalysisUnit(const QString &project,const UnitSelection &requested,Un
   const auto *interval=fw::findInterval(scheme,{requested.intervalId.toStdString()});
   if(!interval||interval->status!="valid")return fail(QStringLiteral("所选地震层位单元不存在或顶底关系无效"));
   frozen=makeSelection(scheme,requested.intervalId);
-  return frozen.isValid()&&!frozen.revision.isEmpty();
+  if(!frozen.isValid()||frozen.revision.isEmpty())return false;
+  if(requested.isSecondaryInterval()){
+    if(requested.secondaryTop==requested.secondaryBottom)
+      return fail(QStringLiteral("二级层段的顶底界面不能相同"));
+    frozen.secondaryTop=requested.secondaryTop;
+    frozen.secondaryBottom=requested.secondaryBottom;
+    frozen.displayName=requested.displayName.isEmpty()
+        ?requested.secondaryTop+QStringLiteral("–")+requested.secondaryBottom
+        :requested.displayName;
+  }
+  return true;
 }
 bool analysisUnitGeometryCurrent(const QString &project,const UnitSelection &unit,QString *error){
   return analysisUnitGeometryCurrentFor(project,unit,AnalysisGeometryDependency::LegacyGlobal,0,error);
@@ -44,6 +54,10 @@ bool analysisUnitGeometryCurrentFor(const QString &project,const UnitSelection &
      !ds.readStratigraphicScheme(unit.schemeId.toStdString(),unit.revision.toStdString(),old,detail)||
      !ds.readStratigraphicScheme(unit.schemeId.toStdString(),{},head,detail)){
     if(error)*error=QString::fromStdString(detail.empty()?"分析层段身份不完整":detail);return false;
+  }
+  if(unit.isSecondaryInterval()){
+    if(error)*error=QStringLiteral("二级地震层段暂不支持几何一致性校验，请改用一级整段或地震域分析");
+    return false;
   }
   const auto *interval=fw::findInterval(old,{unit.intervalId.toStdString()});
   if(!interval ||
@@ -66,6 +80,11 @@ paleo::data::WellSubIntervalRange analysisWellRange(const paleo::data::Stratigra
     return o.wellId==modelWellId&&o.interval.value==unit.intervalId.toStdString();});
   const auto id=native||entityId.isEmpty()?modelWellId:stableWellKey(entityId);
   if(!unit.isValid()) return {};
+  if(unit.isSecondaryInterval()){
+    paleo::data::WellSubIntervalRange secondary;secondary.interval={unit.intervalId.toStdString()};
+    secondary.reason="二级地震层段无法换算为 MD 井深度窗，请改用一级整段或地震域分析";
+    return secondary;
+  }
   return fw::wellIntervalRange(scheme,id,{unit.intervalId.toStdString()});
 }
 WellComposite::ComprehensiveWellData scopeWellData(const WellComposite::ComprehensiveWellData &data,

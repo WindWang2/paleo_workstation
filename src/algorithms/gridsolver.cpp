@@ -92,22 +92,20 @@ struct KdTree
   }
 
   // k 近邻（距离² **降序**：out.back() 是最近者、out.front() 最远）。
-  // maxHeap 语义：堆顶存 −dist² 的最大值 = 最小距离² = 当前 k 个中的最近者，
-  // 回填时自堆顶写入 out 尾部——照「升序」用 front() 当最近邻会静默取到
-  // 最远点。现有两处消费（distanceToData 的 k=1、IDW 初值全量遍历）与
-  // 顺序无关；新增消费方需要升序时自行反转。
+  // 大顶堆存 {dist², index}：堆顶 = 当前 k 个中的**最远**（worst），
+  // 替换判据与剪枝界都直接取堆顶；回填自堆顶（最远）写入 out 头部。
   void knn(double qx, double qy, int k, std::vector<std::pair<double, int>> &out) const
   {
     out.clear();
-    if (nodes.empty())
+    if (nodes.empty() || k <= 0)
       return;
-    using Entry = std::pair<double, int>; // (−dist², index)：priority_queue 取最大
+    using Entry = std::pair<double, int>; // (dist², index)：priority_queue 取最大
     std::priority_queue<Entry> heap;
     visit(0, static_cast<int>(nodes.size()), 0, qx, qy, k, heap);
     out.resize(heap.size());
-    for (std::size_t s = out.size(); s > 0; --s)
+    for (std::size_t s = 0; s < out.size(); ++s)
     {
-      out[s - 1] = {-heap.top().first, heap.top().second};
+      out[s] = {heap.top().first, heap.top().second};
       heap.pop();
     }
   }
@@ -123,11 +121,11 @@ struct KdTree
     const double d2 = dxq * dxq + dyq * dyq;
     const int idx = n.index;
     if (static_cast<int>(heap.size()) < k)
-      heap.push({-d2, idx});
-    else if (d2 < -heap.top().first)
+      heap.push({d2, idx});
+    else if (d2 < heap.top().first)
     {
       heap.pop();
-      heap.push({-d2, idx});
+      heap.push({d2, idx});
     }
     const bool byX = depth % 2 == 0;
     const double delta = byX ? dxq : dyq;
@@ -137,7 +135,7 @@ struct KdTree
     else
       visit(farLo, farHi, depth + 1, qx, qy, k, heap);
     const double worst = heap.empty() ? std::numeric_limits<double>::infinity()
-                                      : -heap.top().first;
+                                      : heap.top().first;
     if (static_cast<int>(heap.size()) < k || delta * delta < worst)
     {
       if (delta < 0)

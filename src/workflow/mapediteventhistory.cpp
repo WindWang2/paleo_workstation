@@ -196,7 +196,7 @@ QVariantMap readSpatialEditHistory(const std::function<CatalogVersion(const QStr
       const auto key = spatialEventKey(event, &keyDiagnostic);
       if (!keyDiagnostic.isEmpty() && !diagnostics.contains(keyDiagnostic)) diagnostics.append(keyDiagnostic);
       if (key.isEmpty()) {
-        page.prepend(event);
+        page.append(event);
         continue;
       }
       const auto payloadKey = key + QChar(0x1e) + payloadStamp(event);
@@ -204,13 +204,13 @@ QVariantMap readSpatialEditHistory(const std::function<CatalogVersion(const QStr
         if (!seen.contains(payloadKey)) {
           diagnostics.append(QStringLiteral("相同标识的空间事件内容不一致，未合并"));
           seen.insert(payloadKey);
-          page.prepend(event);
+          page.append(event);
         }
         continue;
       }
       seen.insert(key);
       seen.insert(payloadKey);
-      page.prepend(event);
+      page.append(event);
     }
     if (stop) break;
     if (page.size() >= pageSize) {

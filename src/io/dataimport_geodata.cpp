@@ -163,6 +163,10 @@ QString deriveHorizonRaster(ImportSession &s, const QString &sourcePath,
   err->clear();
   if (!binHorizon(horizonText, &binned, err))
     return fail(QStringLiteral("horizon binning failed"));
+  // X-ERR-01-F04：空数据段或全部行非法/越界时 binHorizon 仍返回 true
+  //（filledCells=0）——不得把全 nodata 空栅格当成功登记为 DERIVED。
+  if (binned.filledCells <= 0)
+    return err->isEmpty() ? QStringLiteral("层位中没有有效数据点，无法生成栅格") : *err;
   derived->extra.insert(kHorizonBinningRevisionKey, kHorizonBinningRevision);
   derived->extra.insert(QStringLiteral("collisions"), binned.collisions);
   derived->extra.insert(QStringLiteral("rejected"), binned.rejected);

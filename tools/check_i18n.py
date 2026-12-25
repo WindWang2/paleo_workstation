@@ -40,7 +40,15 @@ CTOR_PATTERNS = [
     r"\bQGroupBox\s*\(", r"\bQMenu\s*\(", r"\bQCommandLinkButton\s*\(",
 ]
 # 动作入口：addAction("text"...)（QMenu/QToolBar 的文案重载）。
+# 注：addItem/addItems/insertItem/insertItems 加入会立刻暴露 7 处跨包存量裸
+# 字面量（src/ui/dialogs/dataserviceimportwizard.cpp 等），需先清存量或引入
+# 基线后再纳入（见 review FIX-08 BL-03-F07 cross_file_needs）。
 ACTION_PATTERNS = [r"\baddAction\s*\(", r"\baddTab\s*\(", r"\baddSubmenu\s*\("]
+# 第二参文案入口：setTabText(index, "text")、QMessageBox::warning(parent, "title", ...)。
+SECOND_ARG_PATTERNS = [
+    (r"\bsetTabText\s*\(\s*\d+\s*,\s*", "setTabText"),
+    (r"\bQMessageBox\s*::\s*(?:information|warning|critical|question)\s*\(\s*[^,]+,\s*", "QMessageBox"),
+]
 
 LITERAL_RE = re.compile(
     r'^(?:QStringLiteral|QLatin1String|QString::fromLatin1|QString)\s*\(\s*"((?:[^"\\]|\\.)*)"'
@@ -89,8 +97,9 @@ def literal_is_text(literal):
 def scan_file(path):
     violations = []
     try:
-        text = path.read_text(encoding="utf-8")
-    except (UnicodeDecodeError, OSError):
+        # 解码失败不静默跳过：errors="replace" 继续扫描（非法字节不掩盖违规）。
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
         return violations
     lines = text.splitlines()
     all_patterns = SETTER_PATTERNS + CTOR_PATTERNS + ACTION_PATTERNS
@@ -103,6 +112,11 @@ def scan_file(path):
             kind, lit = first_string_arg(m, line, lines, i)
             if kind == "literal" and literal_is_text(lit):
                 violations.append((path, i + 1, m.group(0).rstrip("(").strip(), lit))
+        for pattern, call in SECOND_ARG_PATTERNS:
+            for m in re.finditer(pattern, line):
+                kind, lit = first_string_arg(m, line, lines, i)
+                if kind == "literal" and literal_is_text(lit):
+                    violations.append((path, i + 1, call, lit))
     return violations
 
 
@@ -135,6 +149,8 @@ def selftest():
         ('b->setToolTip(QStringLiteral("→"));', False),  # 纯符号
         ('auto *l = new QLabel(QStringLiteral("标题"));', True),
         ('menu->addAction(tr("打开"), this, &C::onOpen);', False),
+        ('tabs->setTabText(0, QStringLiteral("页签"));', True),
+        ('QMessageBox::warning(this, QStringLiteral("警告"), tr("正文"));', True),
         ('obj->setTitle(id());', False),
         ('// setText("comment only")', False),
     ]
@@ -142,7 +158,8 @@ def selftest():
         f = Path(td) / "t.cpp"
         f.write_text("\n".join(c for c, _ in cases), encoding="utf-8")
         found = {(v[2], v[3]) for v in scan_file(f)}
-    expected = {("setText", "未翻译"), ("setText", "raw"), ("QLabel", "标题")}
+    expected = {("setText", "未翻译"), ("setText", "raw"), ("QLabel", "标题"),
+                ("setTabText", "页签"), ("QMessageBox", "警告")}
     ok = found == expected
     if not ok:
         print(f"selftest mismatch: found={found} expected={expected}", file=sys.stderr)

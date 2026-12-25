@@ -357,7 +357,23 @@ void WellCompositePanel::onTrackConfigRequested(int trackIndex)
     ct->setShowGrid(spec.showGrid());
     ct->setGridDensity(spec.gridDensity());
     if (!spec.curveNames().isEmpty())
-      TrackOps::injectCurvesFromWellData(*ct, spec, m_data);
+    {
+      // 对话框只回差量覆盖；重注入以「道内当前有效覆盖」为基底合并差量，
+      // 未改动的 sidecar/会话覆盖不得被裸 m_data 复位。
+      TrackSpec injectSpec = spec;
+      QVariantMap full = initial.curveOverrides();
+      const QVariantMap edited = spec.curveOverrides();
+      for (auto it = edited.constBegin(); it != edited.constEnd(); ++it)
+      {
+        QVariantMap one = full.value(it.key()).toMap();
+        const QVariantMap diff = it.value().toMap();
+        for (auto d = diff.constBegin(); d != diff.constEnd(); ++d)
+          one.insert(d.key(), d.value());
+        full.insert(it.key(), one);
+      }
+      injectSpec.setCurveOverrides(full);
+      TrackOps::injectCurvesFromWellData(*ct, injectSpec, m_data);
+    }
     // K2：对话框差量里的键移交用户；其余仍归 Agent 的键在重注入后补回。
     agentAfterUserConfigDialog(track, spec.curveOverrides());
     // D3.12：曲线覆盖层落 sidecar（此前只读不写，重开即丢）。

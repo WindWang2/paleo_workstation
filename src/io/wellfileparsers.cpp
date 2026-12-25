@@ -474,6 +474,7 @@ namespace
     bool ok = true;
     int rem = 0;              // 剩余续字节
     quint32 cp = 0, minCp = 0, maxCp = 0;
+    bool completedHigh = false; // 进入当前未完成序列前是否已有完整高位字符
     void feed(uchar b)
     {
       if (!ok) return;
@@ -481,8 +482,12 @@ namespace
       {
         if ((b & 0xC0) != 0x80) { ok = false; return; }
         cp = (cp << 6) | (b & 0x3F);
-        if (--rem == 0 && (cp < minCp || cp > maxCp || (cp >= 0xD800 && cp <= 0xDFFF)))
-          ok = false; // 过长编码 / 码点越界 / 代理区
+        if (--rem == 0) {
+          if (cp < minCp || cp > maxCp || (cp >= 0xD800 && cp <= 0xDFFF))
+            ok = false; // 过长编码 / 码点越界 / 代理区
+          else
+            completedHigh = true;
+        }
         return;
       }
       if (b < 0x80) return;
@@ -493,8 +498,9 @@ namespace
     }
     // A-01：rem>0 是非空半截尾。detect 只在剥尾后仍有高位字节时才把截断
     // 当 UTF-8；ASCII + 末尾 GBK 剥完没有高位字节，必须改走 GB18030。
-    // 完整码点（rem==0）仍是 UTF-8。
-    bool strictAtEof() const { return ok && rem == 0; }
+    // 完整码点（rem==0）或此前已有完整高位字符（与 detect 的 hasHighBytes(trimmed)
+    // 同口径，覆盖「UTF-8 正文 + 末尾被截断的半截序列」）判 UTF-8。
+    bool strictAtEof() const { return ok && (rem == 0 || completedHigh); }
   };
 
   // GB18030 字节合法性状态机（等价 QStringDecoder("GB18030") 无 U+FFFD 的

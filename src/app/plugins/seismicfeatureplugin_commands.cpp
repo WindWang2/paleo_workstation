@@ -5,6 +5,7 @@
 #include "../../domain/seismic/seismicsectionexport.h"
 #include "../../domain/seismic/sgycoordinatemapper.h"
 #include "../../qgis/qgislayerservice.h"
+#include "../../qgis/qgisprojectservice.h"
 #include "../../qgis/seismicsectiongispublisher.h"
 #include "../../qgis/seismicsectionmapoverlay.h"
 #include "../../services/host/ipaleoappcontext.h"
@@ -33,6 +34,26 @@
 #include <cmath>
 
 namespace paleo::app::plugins::detail {
+
+namespace {
+// 按 sectionId 解析绑定该剖面的画布：先找对应 SeismicSectionView，再退回
+// 主剖面 dock（仅当 controller 活动剖面就是目标剖面时）。找不到返回空，
+// 调用方不得用其它剖面的画布代替。
+seismic::SeismicSectionCanvas *sectionCanvasFor(
+    QWidget *mw, paleo::seismicobj::SeismicSectionObjectController *ctl,
+    const QString &sectionId) {
+  if (!mw || sectionId.isEmpty()) return nullptr;
+  for (auto *view : mw->findChildren<seismic::SeismicSectionView *>()) {
+    if (view && view->sectionId() == sectionId && view->canvas()) return view->canvas();
+  }
+  if (ctl && ctl->activeSectionId() == sectionId) {
+    if (auto *dock = mw->findChild<seismic::SeismicSectionDockWidget *>(
+            QStringLiteral("seismicSectionDock")))
+      return dock->canvas();
+  }
+  return nullptr;
+}
+} // namespace
 
 void bindProjectSectionTo3DCommand(
     QWidget *mw,
@@ -94,6 +115,7 @@ void bindSectionExportAndEvidenceCommands(
     paleo::host::IPaleoShellHost &shell,
     paleo::seismicobj::SeismicSectionObjectController *controller,
     std::function<seismic::SeismicSectionCanvas *()> resolveActiveCanvas) {
+  (void)resolveActiveCanvas; // 导出/刷新改按 sectionId 解析画布，不再用活动视图启发式
   const QPointer<QWidget> safeMw(mw);
   const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtl(controller);
   auto *layerSvc = app.findService<QgisLayerService>(
@@ -111,8 +133,17 @@ void bindSectionExportAndEvidenceCommands(
           PaleoNotify::warning(safeMw, title, QCoreApplication::translate("SeismicSectionS4", "只读工程不允许发布受管 GIS 图层"));
           return;
         }
+        // 工程配准声明了源 CRS 时作为 fallback 传入；未配准传空，由发布器
+        // 按剖面自身 CRS 或工程局部网格（不再默认为 EPSG:3857）解析。
+        QString fallbackCrs;
+        if (auto *projectSvc = app.findService<QgisProjectService>(
+                QString::fromLatin1(paleo::host::ServiceIds::kQgisProjectService))) {
+          const auto &georef = projectSvc->georeference();
+          if (georef && georef->kind == QLatin1String("crs"))
+            fallbackCrs = georef->sourceCrs;
+        }
         const auto res = paleo::seismicobj::publishSectionsAsProjectLayer(
-            safeCtl->collection(), app.currentProjectDir(), QString(), safeLayers.data());
+            safeCtl->collection(), app.currentProjectDir(), fallbackCrs, safeLayers.data());
         if (!res) {
           PaleoNotify::warning(safeMw, title, res.message());
           return;
@@ -154,7 +185,7 @@ void bindSectionExportAndEvidenceCommands(
 
   shell.bindCommand(
       QStringLiteral("seismic.exportPresentation"),
-      [safeMw, safeCtl, resolveActiveCanvas](const paleo::command::CommandContext &, const QVariantMap &params) {
+      [safeMw, safeCtl](const paleo::command::CommandContext &, const QVariantMap &params) {
         if (!safeMw || !safeCtl) return;
         const QString title = QCoreApplication::translate("SeismicSectionS4", "汇报导出");
         const QString secId = params.value(QStringLiteral("sectionId")).toString().trimmed().isEmpty()
@@ -169,7 +200,7 @@ void bindSectionExportAndEvidenceCommands(
             safeMw, title, sec->name + QStringLiteral(".png"),
             QCoreApplication::translate("SeismicSectionS4", "PNG 汇报图 (*.png);;SVG 矢量图 (*.svg);;PDF 汇报稿 (*.pdf)"));
         if (path.isEmpty()) return;
-        auto *canvas = resolveActiveCanvas ? resolveActiveCanvas() : nullptr;
+        auto *canvas = sectionCanvasFor(safeMw.data(), safeCtl.data(), secId);
         const QImage img = (canvas && canvas->hasData()) ? canvas->grabCanvasImage(2.0) : QImage();
         const auto res = seismic::exportSectionPresentation(*sec, safeCtl->collection(), img, path);
         if (!res) PaleoNotify::warning(safeMw, title, res.message());
@@ -189,16 +220,21 @@ void bindSectionExportAndEvidenceCommands(
         const QString mkId = params.value(QStringLiteral("markerId")).toString().trimmed();
         const auto *existing = safeCtl->sectionById(secId);
         if (!existing || !existing->findMarker(mkId)) return;
-        paleo::seismicobj::SeismicSectionObject next = *existing;
+        const QString assetId = existing->profile.sourceAssetId;
+        const paleo::seismicobj::SeismicSectionObject original = *existing;
+        paleo::seismicobj::SeismicSectionObject next = original;
         auto *mk = next.findMarker(mkId);
         if (mk->evidenceId.isEmpty()) {
           mk->evidenceId = QStringLiteral("ev_seismic_") + QUuid::createUuid().toString(QUuid::WithoutBraces).left(12);
           mk->updatedUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
         }
         const QString evId = mk->evidenceId;
-        (void)safeCtl->applySectionSnapshot(next, title);
-        if (safeCatalog && !existing->profile.sourceAssetId.isEmpty()) {
-          const CatalogVersion curVer = safeCatalog->currentVersion(existing->profile.sourceAssetId);
+        if (const auto saved = safeCtl->applySectionSnapshot(next, title); !saved) {
+          PaleoNotify::warning(safeMw, title, saved.message());
+          return;
+        }
+        if (safeCatalog && !assetId.isEmpty()) {
+          const CatalogVersion curVer = safeCatalog->currentVersion(assetId);
           QVariantList evList = curVer.extra.value(QStringLiteral("seismic_evidence")).toList();
           bool alreadyLinked = false;
           for (const auto &item : std::as_const(evList)) {
@@ -217,7 +253,15 @@ void bindSectionExportAndEvidenceCommands(
             QVariantMap extra;
             extra.insert(QStringLiteral("seismic_evidence"), evList);
             QString err;
-            (void)safeCatalog->updateAssetExtra(existing->profile.sourceAssetId, extra, &err);
+            if (!safeCatalog->updateAssetExtra(assetId, extra, &err)) {
+              // 目录写入失败：回滚已落盘的剖面证据 id，避免跨存储不一致。
+              (void)safeCtl->applySectionSnapshot(original, title);
+              PaleoNotify::warning(
+                  safeMw, title,
+                  err.isEmpty() ? QCoreApplication::translate("SeismicSectionS4", "写入解释证据关联失败")
+                                : err);
+              return;
+            }
           }
         }
         PaleoNotify::information(
@@ -303,9 +347,16 @@ void wireSeismicOutlineAndInspector(
                                                         {QStringLiteral("markerId"), markerId}});
                      });
     QObject::connect(secInspector, &seismic::SeismicSectionInspectorWidget::refreshStrataFromHorizonsRequested,
-                     mw, [safeMwForResolvers, safeCtlForOutline, resolveActiveCanvas](const QString &sectionId) {
-                       auto *canvas = resolveActiveCanvas();
-                       if (!safeCtlForOutline || !canvas || canvas->horizonOverlays().curves.empty()) {
+                     mw, [safeMwForResolvers, safeCtlForOutline](const QString &sectionId) {
+                       if (!safeCtlForOutline) return;
+                       auto *canvas = sectionCanvasFor(safeMwForResolvers.data(), safeCtlForOutline.data(), sectionId);
+                       if (!canvas) {
+                         PaleoNotify::warning(safeMwForResolvers,
+                                              QCoreApplication::translate("SeismicSectionS3", "剖面对象"),
+                                              QCoreApplication::translate("SeismicSectionS3", "未找到该剖面的视图画布，无法刷新地层属性"));
+                         return;
+                       }
+                       if (canvas->horizonOverlays().curves.empty()) {
                          PaleoNotify::information(safeMwForResolvers,
                                                   QCoreApplication::translate("SeismicSectionS3", "剖面对象"),
                                                   QCoreApplication::translate("SeismicSectionS3", "当前剖面尚未叠加工程地震层位，无法刷新"));
@@ -325,6 +376,10 @@ void wireSeismicOutlineAndInspector(
                          PaleoNotify::information(safeMwForResolvers,
                                                   QCoreApplication::translate("SeismicSectionS3", "剖面对象"),
                                                   QCoreApplication::translate("SeismicSectionS3", "已从 %1 条层位刷新地层属性").arg(samples.size()));
+                       } else {
+                         PaleoNotify::warning(safeMwForResolvers,
+                                              QCoreApplication::translate("SeismicSectionS3", "剖面对象"),
+                                              res.message());
                        }
                      });
   }

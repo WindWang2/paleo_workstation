@@ -69,6 +69,13 @@ bool WellCompositePanel::saveDerived()
   m_derivedSaveOk = false;
   m_derivedSaveError.clear();
   emit derivedDocumentReady(derived, summary, m_editSession->auditLines());
+  // 视图内面板（WellCompositeView）须接入派生 sink：无接收者时不得假成功清脏
+  //（否则 DERIVED 版本未登记、编辑静默丢失）。
+  if (!m_derivedSaveReported && property("paleo.requireDerivedSink").toBool())
+  {
+    m_lblStatus->setText(tr("派生版本登记未完成：未接入派生保存"));
+    return false;
+  }
   if (m_derivedSaveReported && !m_derivedSaveOk)
   {
     m_lblStatus->setText(tr("派生版本登记失败：%1").arg(m_derivedSaveError));

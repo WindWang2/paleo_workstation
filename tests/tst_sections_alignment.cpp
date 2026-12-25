@@ -266,7 +266,6 @@ private slots:
     QCOMPARE(clicked.count(), 1);
     QCOMPARE(clicked[0][4].toDouble(), 300.0);
     QVERIFY(clicked[0][5].toDouble() > 0);
-    dock.grab().save("/tmp/paleo-linked-section.png");
     QgsMapCanvas map;
     map.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:3857"));
     SeismicMapLink link(&map, nullptr);
@@ -441,7 +440,6 @@ private slots:
     QCOMPARE(alignment[0][3].toDouble(), 32.0);
     dialog.show();
     QTest::qWait(50);
-    dialog.grab().save("/tmp/paleo-section-setup.png");
   }
   // 吸附井序落盘：applyWellOrder 把给定序置顶并勾选，其余保相对序置未勾选。
   void applyWellOrderReordersAndChecks() {
@@ -521,7 +519,7 @@ private slots:
     QCOMPARE(points.size(), 5);
     auto volume = std::make_shared<seismic::SgyVolume>();
     std::string err;
-    if (!volume->Load(sgyPath.toStdString(), err)) return;
+    QVERIFY2(volume->Load(sgyPath.toStdString(), err), err.c_str());
     QgsMapCanvas map;
     SeismicMapLink link(&map, nullptr);
     link.setActiveVolume(volume);

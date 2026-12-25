@@ -407,7 +407,7 @@ void SubIntervalSelectorBar::rebuildSchemeCombo( const paleo::strat::SchemeSelec
     row.label = name.isEmpty() ? tr( "工程草稿" ) : name;
     m_schemeChoices.push_back( row );
   }
-  refillSchemeComboPage();
+  refillSchemeComboPage( true );
 }
 
 void SubIntervalSelectorBar::rebuildRevisionCombo( const paleo::strat::SchemeSelectorChoices *choices )
@@ -444,10 +444,10 @@ void SubIntervalSelectorBar::rebuildRevisionCombo( const paleo::strat::SchemeSel
     row.label = row.id.isEmpty() ? tr( "（草稿）" ) : shortRevision( row.id );
     m_revisionChoices.push_back( row );
   }
-  refillRevisionComboPage();
+  refillRevisionComboPage( true );
 }
 
-void SubIntervalSelectorBar::refillSchemeComboPage()
+void SubIntervalSelectorBar::refillSchemeComboPage( bool jumpToCurrent )
 {
   if ( !m_schemeCombo )
     return;
@@ -456,8 +456,8 @@ void SubIntervalSelectorBar::refillSchemeComboPage()
   for ( const auto &c : m_schemeChoices )
     all.push_back( { c.label, c.id } );
   const QString keep = QString::fromStdString( m_scheme.id );
-  // 无过滤时跳到含当前方案的页，避免「当前项不在本页」被误当成第 0 项。
-  if ( m_schemeFilter.trimmed().isEmpty() && !keep.isEmpty() )
+  // 仅重建/清空过滤时跳到含当前方案的页；翻页按钮路径不得覆盖调用方页号。
+  if ( jumpToCurrent && m_schemeFilter.trimmed().isEmpty() && !keep.isEmpty() )
   {
     int found = -1;
     for ( int i = 0; i < all.size(); ++i )
@@ -499,7 +499,7 @@ void SubIntervalSelectorBar::refillSchemeComboPage()
   }
 }
 
-void SubIntervalSelectorBar::refillRevisionComboPage()
+void SubIntervalSelectorBar::refillRevisionComboPage( bool jumpToCurrent )
 {
   if ( !m_revisionCombo )
     return;
@@ -508,7 +508,7 @@ void SubIntervalSelectorBar::refillRevisionComboPage()
   for ( const auto &c : m_revisionChoices )
     all.push_back( { c.label, c.id } );
   const QString keep = QString::fromStdString( m_scheme.revision.value );
-  if ( m_revisionFilter.trimmed().isEmpty() && !keep.isEmpty() )
+  if ( jumpToCurrent && m_revisionFilter.trimmed().isEmpty() && !keep.isEmpty() )
   {
     int found = -1;
     for ( int i = 0; i < all.size(); ++i )
@@ -731,7 +731,7 @@ void SubIntervalSelectorBar::onSchemeFilterEdited( const QString &text )
     return;
   m_schemeFilter = text;
   m_schemePage = 0;
-  refillSchemeComboPage();
+  refillSchemeComboPage( text.trimmed().isEmpty() );
 }
 
 void SubIntervalSelectorBar::onRevisionFilterEdited( const QString &text )
@@ -740,7 +740,7 @@ void SubIntervalSelectorBar::onRevisionFilterEdited( const QString &text )
     return;
   m_revisionFilter = text;
   m_revisionPage = 0;
-  refillRevisionComboPage();
+  refillRevisionComboPage( text.trimmed().isEmpty() );
 }
 
 void SubIntervalSelectorBar::onSchemeChanged( int index )
@@ -749,7 +749,9 @@ void SubIntervalSelectorBar::onSchemeChanged( int index )
     return;
   m_schemeFilter.clear();
   rebuildRevisionCombo();
-  if ( !loadSelectedScheme( true ) && !m_fromDataService )
+  if ( loadSelectedScheme( true ) )
+    rebuildRevisionCombo(); // 按已加载修订（空 revision = head）重新填充并选中，避免下拉空白
+  else if ( !m_fromDataService )
     rebuildParentCombo();
 }
 

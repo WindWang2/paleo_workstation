@@ -266,62 +266,62 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
     {
       paleo::dataops::FolderImportQueueAdapter importRunner(m_previewDoc, taskSvc);
       importRunner.attach(dataPage->listPanel()->importQueuePanel());
-      // D6 地图→表联动：画布上拾取的实体（WellMapLink → ctx）→ 资产表选中
-      // 其已决关联的行；选中走同一条 assetActivated → 预览照开。
-      if (m_selection)
-        connect(m_selection, &SelectionContext::selectionChanged, dataPage,
-                [dataPage](const QStringList &ids, const QString &origin) {
-                  if (origin != QLatin1String("datapreview") && origin != QLatin1String("datatree"))
-                    dataPage->selectAssetsForEntities(ids);
-                });
-
-      // ---- T20 余项：catalogOpenFailed 的状态栏露出 ----
-      // 常驻红胶囊（DESIGN.md error token）写打开失败原因；恢复（工程重开且
-      // catalog 打开成功）前，数据页的导入类动作保持禁用——失败的 catalog 拒
-      // 绝写入，导入必然失败，不给用户一个假入口。
-      auto *catalogError =
-          PaleoTheme::capsuleLabel(QString(), PaleoTheme::CapsuleKind::Error, this);
-      catalogError->setObjectName(QStringLiteral("statusCatalogError"));
-      catalogError->setMaximumWidth(360);
-      catalogError->hide();
-      statusBar()->addPermanentWidget(catalogError);
-      // #481 P2-4：与 attach.cpp 的 applyProjectGate 同一套 tooltip 存还纪律
-      //（门态存 paleoGateSavedTip、开门还原），且开门与工程门取与——目录禁令
-      // 解除≠全局门放开，谁的禁令用谁的理由（旧实现开门清空原 tooltip、不
-      // 看工程门就 enable）。
-      const auto setImportsEnabled = [this](bool enabled) { setImportToolsEnabled(enabled); };
-      connect(m_previewDoc, &PreviewDocService::catalogOpenFailed, this,
-              [catalogError, setImportsEnabled](const QString &error) {
-                const QString fullMsg = tr("数据目录打开失败：%1").arg(error);
-                catalogError->setToolTip(fullMsg);
-                catalogError->setText(catalogError->fontMetrics().elidedText(fullMsg, Qt::ElideMiddle, 340));
-                catalogError->show();
-                setImportsEnabled(false);
-              });
-      // 恢复：projectOpened 后（AppContext 已同步重设 projectDir）错误清空 →
-      // 收告警、放开导入。
-      if (m_projectSvc)
-        connect(m_projectSvc, &QgisProjectService::projectOpened, this,
-                [this, catalogError, setImportsEnabled, refreshCatalog](const QString &) {
-                  if (m_previewTabs && m_projectSvc)
-                    m_previewTabs->setProject(m_projectSvc->project());
-                  if (m_previewDoc->catalogOpenError().isEmpty())
-                  {
-                    catalogError->hide();
-                    setImportsEnabled(true);
-                  }
-                  else
-                    setImportsEnabled(false); // 换了个工程仍然失败 → 保持禁用
-                  refreshCatalog();
-                });
     }
+    // D6 地图→表联动：画布上拾取的实体（WellMapLink → ctx）→ 资产表选中
+    // 其已决关联的行；选中走同一条 assetActivated → 预览照开。
+    if (m_selection)
+      connect(m_selection, &SelectionContext::selectionChanged, dataPage,
+              [dataPage](const QStringList &ids, const QString &origin) {
+                if (origin != QLatin1String("datapreview") && origin != QLatin1String("datatree"))
+                  dataPage->selectAssetsForEntities(ids);
+              });
+
+    // ---- T20 余项：catalogOpenFailed 的状态栏露出 ----
+    // 常驻红胶囊（DESIGN.md error token）写打开失败原因；恢复（工程重开且
+    // catalog 打开成功）前，数据页的导入类动作保持禁用——失败的 catalog 拒
+    // 绝写入，导入必然失败，不给用户一个假入口。
+    auto *catalogError =
+        PaleoTheme::capsuleLabel(QString(), PaleoTheme::CapsuleKind::Error, this);
+    catalogError->setObjectName(QStringLiteral("statusCatalogError"));
+    catalogError->setMaximumWidth(360);
+    catalogError->hide();
+    statusBar()->addPermanentWidget(catalogError);
+    // #481 P2-4：与 attach.cpp 的 applyProjectGate 同一套 tooltip 存还纪律
+    //（门态存 paleoGateSavedTip、开门还原），且开门与工程门取与——目录禁令
+    // 解除≠全局门放开，谁的禁令用谁的理由（旧实现开门清空原 tooltip、不
+    // 看工程门就 enable）。
+    const auto setImportsEnabled = [this](bool enabled) { setImportToolsEnabled(enabled); };
+    connect(m_previewDoc, &PreviewDocService::catalogOpenFailed, this,
+            [catalogError, setImportsEnabled](const QString &error) {
+              const QString fullMsg = tr("数据目录打开失败：%1").arg(error);
+              catalogError->setToolTip(fullMsg);
+              catalogError->setText(catalogError->fontMetrics().elidedText(fullMsg, Qt::ElideMiddle, 340));
+              catalogError->show();
+              setImportsEnabled(false);
+            });
+    // 恢复：projectOpened 后（AppContext 已同步重设 projectDir）错误清空 →
+    // 收告警、放开导入。
+    if (m_projectSvc)
+      connect(m_projectSvc, &QgisProjectService::projectOpened, this,
+              [this, catalogError, setImportsEnabled, refreshCatalog](const QString &) {
+                if (m_previewTabs && m_projectSvc)
+                  m_previewTabs->setProject(m_projectSvc->project());
+                if (m_previewDoc->catalogOpenError().isEmpty())
+                {
+                  catalogError->hide();
+                  setImportsEnabled(true);
+                }
+                else
+                  setImportsEnabled(false); // 换了个工程仍然失败 → 保持禁用
+                refreshCatalog();
+              });
     DataPreviewTabs *preview = m_previewTabs;
     if (preview)
     {
       if (m_previewDoc)
         preview->setDocService(m_previewDoc);
       connect(dataPage->listPanel(), &DataListPanel::assetAssociationChanged, preview, &DataPreviewTabs::refreshAssetAssociations);
-      preview->setTaskService(taskSvc); // D1：剖面索引/解码异步化（nullptr 时保持同步）
+      preview->setTaskService(taskSvc); // D1：剖面索引/解码异步化（nullptr 时请求按 missingExecutor 立即失败，#1170）
       const auto openGraph = [this](const QString &asset, const QString &version) {
         openDataGraph(asset, version);
       };
@@ -465,13 +465,17 @@ void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &v
     return;
   using namespace paleo::workspace;
   if (viewTypeId == QLatin1String(ViewTypeIds::kSeismic3D)) {
+    setProperty("paleo.seismicTargetAsset", assetId);
     syncSeismicVolumeToDocks(true);
+    setProperty("paleo.seismicTargetAsset", QVariant());
     if (m_seismic3dDock)
       WorkspaceDockDocuments::open(this, m_seismic3dDock);
     return;
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kSeismicSection)) {
+    setProperty("paleo.seismicTargetAsset", assetId);
     syncSeismicVolumeToDocks(true);
+    setProperty("paleo.seismicTargetAsset", QVariant());
     if (auto *dock = findChild<QDockWidget *>(QStringLiteral("seismicSectionDock")))
       WorkspaceDockDocuments::open(this, dock);
     return;

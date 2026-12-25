@@ -29,7 +29,8 @@ bool settle(VdbTransferRecord &record)
 {
   const VdbTransferStage previous = record.stage;
   if (record.direction == VdbDirection::Download) {
-    if (record.stage == VdbTransferStage::Converting || record.stage == VdbTransferStage::Downloading)
+    if (record.stage == VdbTransferStage::Queued || record.stage == VdbTransferStage::Converting ||
+        record.stage == VdbTransferStage::Downloading || record.stage == VdbTransferStage::Importing)
       record.stage = VdbTransferStage::Cancelled;
   } else if (record.direction == VdbDirection::Upload) {
     if (record.stage == VdbTransferStage::Uploading)

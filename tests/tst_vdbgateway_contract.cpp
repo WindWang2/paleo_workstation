@@ -980,7 +980,8 @@ void TestVdbGatewayContract::standardJsonRoundTrip() {
   QCOMPARE(decoded.size(), 1);
 }
 
-// 调用进行中改设置：进行中的调用不受影响，新设置从下一次调用开始生效。
+// 视频/端点对齐：packages、deptTree、datasets、resources、geoscope 各端点
+// 与模拟器返回一致（与设置变更隔离无关）。
 void TestVdbGatewayContract::simulatorVideoParityEndpoints() {
   Simulator simulator;
   Simulator::requireAvailable();
@@ -1056,6 +1057,7 @@ void TestVdbGatewayContract::simulatorVideoParityEndpoints() {
   QCOMPARE(geoDatasets.size(), 23);
 }
 
+// 调用进行中改设置：进行中的调用不受影响，新设置从下一次调用开始生效。
 void TestVdbGatewayContract::settingsChangedDuringACallApplyAtTheNextCall() {
   LoopbackStub stub;
   QVERIFY2(stub.listening, qPrintable(stub.serverError()));

@@ -504,15 +504,39 @@ void TestShapeTools::reprojectionWithLayerCrs()
   TestPointTool ptTool( &canvas );
   QSignalSpy ptSpy( &ptTool, &PaleoDrawPointTool::constraintDrawn );
 
-  // EPSG:3857 coords (0, 0) transforms to EPSG:4326 (0, 0)
-  ptTool.deliverPoint( QgsPoint( 0, 0 ) );
+  // EPSG:3857 非零坐标 → EPSG:4326：断言输出等于显式坐标变换的期望值，
+  // 且确实与输入不同（(0,0) 在任意投影下都是不动点，不能做重投影断言）。
+  const QgsPoint layerPoint( 1000000.0, 2000000.0 );
+  const QgsCoordinateTransform expectedTransform(
+      vlayer.crs(), canvas.mapSettings().destinationCrs(),
+      QgsProject::instance()->transformContext() );
+  QVERIFY( expectedTransform.isValid() );
+  const QgsPointXY expected =
+      expectedTransform.transform( QgsPointXY( layerPoint.x(), layerPoint.y() ) );
+  QVERIFY( std::abs( expected.x() - layerPoint.x() ) > 1.0 ||
+           std::abs( expected.y() - layerPoint.y() ) > 1.0 );
+
+  ptTool.deliverPoint( layerPoint );
   QCOMPARE( ptSpy.count(), 1 );
   const QgsGeometry g = QgsGeometry::fromWkt( ptSpy.at( 0 ).at( 0 ).toString() );
   QVERIFY( !g.isNull() );
   const QgsPoint *pt = qgsgeometry_cast<const QgsPoint *>( g.constGet() );
   QVERIFY( pt );
-  QVERIFY( qgsDoubleNear( pt->x(), 0.0, 1e-4 ) );
-  QVERIFY( qgsDoubleNear( pt->y(), 0.0, 1e-4 ) );
+  QVERIFY( qgsDoubleNear( pt->x(), expected.x(), 1e-6 ) );
+  QVERIFY( qgsDoubleNear( pt->y(), expected.y(), 1e-6 ) );
+
+  // 对照：图层与画布同 CRS（EPSG:4326）时原样输出，不做变换。
+  QgsVectorLayer sameCrs( QStringLiteral( "Point?crs=EPSG:4326" ), QStringLiteral( "same_crs" ),
+                          QStringLiteral( "memory" ) );
+  QVERIFY( sameCrs.isValid() );
+  canvas.setCurrentLayer( &sameCrs );
+  ptTool.deliverPoint( QgsPoint( 10.0, 20.0 ) );
+  QCOMPARE( ptSpy.count(), 2 );
+  const QgsGeometry g2 = QgsGeometry::fromWkt( ptSpy.at( 1 ).at( 0 ).toString() );
+  const QgsPoint *pt2 = qgsgeometry_cast<const QgsPoint *>( g2.constGet() );
+  QVERIFY( pt2 );
+  QVERIFY( qgsDoubleNear( pt2->x(), 10.0, 1e-6 ) );
+  QVERIFY( qgsDoubleNear( pt2->y(), 20.0, 1e-6 ) );
 
   canvas.setCurrentLayer( nullptr );
 }

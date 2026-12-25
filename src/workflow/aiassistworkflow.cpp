@@ -48,22 +48,38 @@ struct AssistGrid
   bool fromDecl = false;
 };
 
+// 已声明 raster 层里 horizon.* 的 (layerId, 数据源路径) 快照；按当前
+// AreaRules::active().targetHorizon 做与 horizonRasterPath 相同的匹配，
+// 使取数闭包在标定层位变化后仍指向正确栅格（WF X-LYR-01-F02）。
+QVector<QPair<QString, QString>> declaredHorizonRasters( const QgisLayerService *layers )
+{
+  QVector<QPair<QString, QString>> out;
+  if ( !layers )
+    return out;
+  for ( const LayerDeclaration &d : layers->declared() )
+    if ( d.layerId.startsWith( QStringLiteral( "horizon." ) ) &&
+         d.type.compare( QStringLiteral( "raster" ), Qt::CaseInsensitive ) == 0 )
+      out.append( { d.layerId, d.source.section( QLatin1Char( '|' ), 0, 0 ) } );
+  return out;
+}
+
+QString horizonRasterPathFrom( const QVector<QPair<QString, QString>> &rasters,
+                               const QString &horizon )
+{
+  const QString prefix = QStringLiteral( "horizon.%1" ).arg( horizon );
+  for ( const auto &entry : rasters )
+    if ( entry.first.startsWith( prefix ) )
+      return entry.second;
+  return QString();
+}
+
 // horizon.<target>* 声明里第一个 raster 的数据源路径（无则空串）。
 // resolveAssistGrid（产品几何）与 horizonGridFetch（聊天取数）共用同一解析，
 // 保证「写产品用的网格」与「读数用的网格」是同一张栅格。
 QString horizonRasterPath( const QgisLayerService *layers )
 {
-  if ( !layers )
-    return QString();
-  const QString prefix = QStringLiteral( "horizon.%1" )
-                           .arg( AreaRules::active().targetHorizon );
-  for ( const LayerDeclaration &d : layers->declared() )
-  {
-    if ( d.layerId.startsWith( prefix ) &&
-         d.type.compare( QStringLiteral( "raster" ), Qt::CaseInsensitive ) == 0 )
-      return d.source.section( QLatin1Char( '|' ), 0, 0 );
-  }
-  return QString();
+  return horizonRasterPathFrom( declaredHorizonRasters( layers ),
+                                AreaRules::active().targetHorizon );
 }
 
 // horizon.<target>* 声明的栅格提供 GT/SRS（同 workflows.cpp onnxAreaGrid
@@ -507,36 +523,39 @@ AiAssistWorkflow::GridFetch AiAssistWorkflow::horizonGridFetch( QgisLayerService
   // 契约：NaN = 缺）。池线程调用——声明解析在调用时做，数据集按调用开关。
   //
   // 生命周期：闭包在池线程执行，绝不能触碰 QgisLayerService（主线程对象，可能
-  // 已析构）。在调用线程（主线程）解析路径快照，并以 layers 为 context 订阅声明
-  // 变更信号在主线程刷新快照——service 析构时连接自动断开，池线程只读加锁快照。
+  // 已析构）。在调用线程（主线程）快照声明列表，并以 layers 为 context 订阅
+  // 声明变更信号在主线程刷新快照——service 析构时连接自动断开，池线程只读加锁
+  // 快照。取数时按当前 targetHorizon 在快照里匹配（不缓存单一层位路径），
+  // 标定层位变化即使不触发 layerDeclared 也能生效/如实报缺。
   struct PathSnapshot
   {
     std::mutex mutex;
-    QString path;
+    QVector<QPair<QString, QString>> rasters;
   };
   auto snapshot = std::make_shared<PathSnapshot>();
-  snapshot->path = horizonRasterPath( layers );
+  snapshot->rasters = declaredHorizonRasters( layers );
   if ( layers )
   {
     auto refresh = [snapshot, guard = QPointer<QgisLayerService>( layers )]( const QString & ) {
-      const QString path = horizonRasterPath( guard.data() );
+      auto rasters = declaredHorizonRasters( guard.data() );
       std::lock_guard<std::mutex> lock( snapshot->mutex );
-      snapshot->path = path;
+      snapshot->rasters = std::move( rasters );
     };
     QObject::connect( layers, &QgisLayerService::layerDeclared, layers, refresh );
     QObject::connect( layers, &QgisLayerService::horizonReleased, layers, refresh );
   }
   return [snapshot]( int row0, int col0, int rows, int cols, QVector<float> &out,
                      QString &err ) -> bool {
+    const QString horizon = AreaRules::active().targetHorizon;
     QString path;
     {
       std::lock_guard<std::mutex> lock( snapshot->mutex );
-      path = snapshot->path;
+      path = horizonRasterPathFrom( snapshot->rasters, horizon );
     }
     if ( path.isEmpty() || !QFile::exists( path ) )
     {
       err = QObject::tr( "未找到活动层位的栅格声明（horizon.%1）——先导入/生成层位栅格" )
-              .arg( AreaRules::active().targetHorizon );
+              .arg( horizon );
       return false;
     }
     GDALAllRegister();
@@ -595,6 +614,19 @@ PaleoTask *AiAssistWorkflow::startClassification( const QString &horizon, const 
       *error = tr( "AI 辅助未绑定图层服务" );
     return nullptr;
   }
+  // 入口参数预检：即刻可判非法不建任务（头文件契约，X-LYR-01-F03）。
+  if ( gridRows <= 0 || gridCols <= 0 || tileRows <= 0 || tileCols <= 0 || halo < 0 )
+  {
+    if ( error )
+      *error = tr( "输出网格或分块几何参数非法" );
+    return nullptr;
+  }
+  if ( lowConfidenceThreshold < 0.0 || lowConfidenceThreshold > 1.0 )
+  {
+    if ( error )
+      *error = tr( "低置信阈值须在 [0,1]，实得 %1" ).arg( lowConfidenceThreshold );
+    return nullptr;
+  }
 
   // 任务线程只做推理（onnx 服务线程安全）；产品收尾回主线程（图层/登记
   // 非线程安全）。结果经共享指针带出，取消/失败不带产品。
@@ -635,6 +667,13 @@ PaleoTask *AiAssistWorkflow::startClassification( const QString &horizon, const 
       return ok ? QString() : err;
     },
     QString(), PaleoTask::Priority::Normal, true );
+  if ( !task )
+  {
+    delete result;
+    if ( error )
+      *error = tr( "无法创建分类任务" );
+    return nullptr;
+  }
   // finished 挂 task 上下文（而非 this）：工作流先亡时收尾仍执行、result
   // 仍被回收；触碰工作流的分支用 self 守卫。
   connect( task, &PaleoTask::finished, task, [self, task, horizon, model, result,
@@ -716,6 +755,13 @@ PaleoTask *AiAssistWorkflow::startSuggestion( const QString &horizon, const QStr
       *error = tr( "AI 辅助未绑定 ONNX 服务" );
     return nullptr;
   }
+  // 入口参数预检：即刻可判非法不建任务（X-LYR-01-F03）。
+  if ( windowSamples < 2 || radius < 0 )
+  {
+    if ( error )
+      *error = tr( "非法参数：window=%1 radius=%2" ).arg( windowSamples ).arg( radius );
+    return nullptr;
+  }
   // 同 startClassification 范式：池线程只跑纯引擎（onnx 服务线程安全），
   // 建议入队/信号回主线程。取消经任务取消位逐道检查（引擎协作取消）。
   auto *result = new QVector<TrackingSuggestion>;
@@ -738,6 +784,13 @@ PaleoTask *AiAssistWorkflow::startSuggestion( const QString &horizon, const QStr
       return QString();
     },
     QString(), PaleoTask::Priority::Normal, true );
+  if ( !task )
+  {
+    delete result;
+    if ( error )
+      *error = tr( "无法创建层位建议任务" );
+    return nullptr;
+  }
   // finished 挂 task 上下文：工作流先亡时 result 仍被回收（同上）。
   connect( task, &PaleoTask::finished, task, [self, task, horizon, result, ownerValidation, modelFingerprint]() {
     if ( task->state() == PaleoTask::State::Succeeded && self )

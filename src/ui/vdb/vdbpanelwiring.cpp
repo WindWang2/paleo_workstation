@@ -191,6 +191,7 @@ public:
   void runResourceQueries(const QVector<VdbResourceQuery> &queries) {
     if (!download || !workflow) return;
     if (queries.isEmpty()) {
+      ++queryEpoch; // 使在途旧查询失效，避免迟到结果回填已清空的表
       download->setResources(VdbDownloadPage::Page{});
       return;
     }
@@ -415,11 +416,16 @@ void connectDownloadPage(WiringState *state) {
                          });
                    });
   QObject::connect(dl, &VdbDownloadPage::packageSelected, state, [alive](const QString &pkgId) {
-    if (!alive || !alive->workflow) return;
+    if (!alive || !alive->workflow || !alive->download) return;
     const int epoch = ++alive->datasetEpoch;
+    if (pkgId.isEmpty()) {
+      alive->download->setDatasets({}); // 空包：清空数据集树与资源列表
+      return;
+    }
     alive->workflow->loadDatasets(false, pkgId, {}, [alive, epoch](const QVector<VdbDataset> &ds, const VdbError &err) {
       if (!alive || !alive->download || epoch != alive->datasetEpoch) return;
       if (!err.has()) alive->download->setDatasets(ds);
+      else alive->download->setDatasets({}); // 加载失败不留旧包数据集
     });
   });
   QObject::connect(dl, &VdbDownloadPage::crsSearchRequested, state, [alive](bool byCode, const QString &kw) {
@@ -448,7 +454,15 @@ void connectDownloadPage(WiringState *state) {
   });
   QObject::connect(dl, &VdbDownloadPage::downloadRequested, state, [alive](const VdbDownloadRequest &req) {
     if (!alive || !alive->workflow || !alive->download || !alive->aliveUi()) return;
-    alive->rememberSelection(buildLastSelection(alive->download, {}), true);
+    // 下载只刷新包/坐标系，保留已记住的筛选（空 queries 重建会清掉来源/工区/数据集）。
+    if (alive->hasRemembered) {
+      VdbLastSelection last = alive->lastRemembered;
+      last.package = alive->download->currentPackageId();
+      last.targetCrs = alive->download->targetCrs();
+      alive->rememberSelection(last, true);
+    } else {
+      alive->rememberSelection(buildLastSelection(alive->download, {}), true);
+    }
     const qint64 id = alive->workflow->downloadAndImport(req);
     if (id > 0) {
       alive->activeDownloadJob = id;

@@ -215,8 +215,10 @@ void StorageGovernanceController::verifySha() {
     emit progress(n, watcher->progressMaximum(), watcher->progressText());
   });
   connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, source] {
-    const bool complete = !watcher->future().isCanceled() && current(source);
-    const auto issues = watcher->future().resultCount() ? watcher->result() : QVector<paleo::health::HealthIssue>();
+    const bool hasResult = watcher->future().resultCount() > 0;
+    // 异常完成时 Qt 清空结果集且 isCanceled()==false：必须同时要求有结果。
+    const bool complete = hasResult && !watcher->future().isCanceled() && current(source);
+    const auto issues = hasResult ? watcher->result() : QVector<paleo::health::HealthIssue>();
     watcher->deleteLater(); setBusy(false); emit shaReady(issues, complete);
   });
   const auto future = QtConcurrent::run(
@@ -231,7 +233,12 @@ void StorageGovernanceController::verifySha() {
             },
             [&promise] { return promise.isCanceled(); }, source.projectDir));
       });
-  paleo::tasks::track(m_tasks, watcher, future, tr("SHA-256 完整性校验"));
+  const QString failure = tr("SHA-256 完整性校验异常终止");
+  paleo::tasks::track(m_tasks, watcher, future, tr("SHA-256 完整性校验"), false,
+      [watcher, failure] {
+        const auto &f = watcher->future();
+        return f.resultCount() == 0 && !f.isCanceled() ? failure : QString();
+      });
   m_work = future; watcher->setFuture(future);
 }
 
@@ -246,9 +253,13 @@ void StorageGovernanceController::healthScan(const QStringList &recycleAssetIds)
     emit progress(n, watcher->progressMaximum(), watcher->progressText());
   });
   connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, source] {
-    const bool complete = !watcher->future().isCanceled() && current(source);
-    const auto result = watcher->future().resultCount() ? watcher->result() : Result();
-    watcher->deleteLater(); setBusy(false); emit healthReady(result.first, result.second, complete);
+    const bool hasResult = watcher->future().resultCount() > 0;
+    const bool complete = hasResult && !watcher->future().isCanceled() && current(source);
+    const auto result = hasResult ? watcher->result() : Result();
+    watcher->deleteLater(); setBusy(false);
+    // 取消/异常/过期无有效完整报告：不 emit 空/半截报告覆盖消费者既有体检结果。
+    if (complete)
+      emit healthReady(result.first, result.second, true);
   });
   const auto future = QtConcurrent::run(
       paleo::tasks::pool(m_tasks),
@@ -275,7 +286,12 @@ void StorageGovernanceController::healthScan(const QStringList &recycleAssetIds)
         }
         promise.addResult(Result(report, bytes));
       });
-  paleo::tasks::track(m_tasks, watcher, future, tr("目录健康扫描"));
+  const QString failure = tr("目录健康扫描异常终止");
+  paleo::tasks::track(m_tasks, watcher, future, tr("目录健康扫描"), false,
+      [watcher, failure] {
+        const auto &f = watcher->future();
+        return f.resultCount() == 0 && !f.isCanceled() ? failure : QString();
+      });
   m_work = future;
   watcher->setFuture(future);
 }

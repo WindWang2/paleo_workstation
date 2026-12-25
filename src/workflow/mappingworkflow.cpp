@@ -343,12 +343,13 @@ bool MappingWorkflow::startThicknessChain(const QString &horizon,
     emit chainFailed(horizon, why);
     return false;
   };
-  if (!m_tasks)
-    return runThicknessChain(horizon, error, publishIdentity);
-  if (m_chainTask && m_chainTask->running())
-    return reject(tr("已有厚度计算在进行"));
-  if (!m_catalog || !m_projectData || !m_layers)
-    return reject(tr("厚度工作流未绑定工程"));
+  // 二级层段厚度链尚不支持（基面按父单元上界面算却按二级身份发布）——显式拒绝。
+  const auto unitSel = publishIdentity.value(QStringLiteral("unitSelection")).toMap();
+  if (unitSel.contains(QStringLiteral("secondaryTop")) && unitSel.contains(QStringLiteral("secondaryBottom")))
+    return reject(tr("二级层段暂不支持厚度链（基面按父层段上界面计算），请选择一级层段"));
+  if (!m_tasks) return runThicknessChain(horizon, error, publishIdentity);
+  if (m_chainTask && m_chainTask->running()) return reject(tr("已有厚度计算在进行"));
+  if (!m_catalog || !m_projectData || !m_layers) return reject(tr("厚度工作流未绑定工程"));
   struct Job {
     std::unique_ptr<QTemporaryDir> staging;
     std::unique_ptr<DataCatalog> catalog;
@@ -742,7 +743,6 @@ void MappingWorkflow::declareThicknessWellsLayer( const QString &horizon,
 // ---------------------------------------------------------------------------
 // 编图链（autoplan §5C 新语义）
 // ---------------------------------------------------------------------------
-
 bool MappingWorkflow::runThicknessChain( const QString &horizon, QString *error,
                                          const QVariantMap &publishIdentity )
 {
@@ -751,17 +751,17 @@ bool MappingWorkflow::runThicknessChain( const QString &horizon, QString *error,
     emit chainFailed( horizon, msg );
     return false;
   };
-  const QString publishKey =
-      publishIdentity.value( QStringLiteral( "source_horizon" ), horizon ).toString();
+  const auto unitSel = publishIdentity.value(QStringLiteral("unitSelection")).toMap();
+  if (unitSel.contains(QStringLiteral("secondaryTop")) && unitSel.contains(QStringLiteral("secondaryBottom")))
+    return fail(tr("二级层段暂不支持厚度链（基面按父层段上界面计算），请选择一级层段"));
+  const QString publishKey = publishIdentity.value( QStringLiteral( "source_horizon" ), horizon ).toString();
   const QVariantMap identity =
       publishIdentity.isEmpty() ? publishIdentityFromAnalysisKey( horizon ) : publishIdentity;
 
   if ( !m_projectData )
     return fail( tr( "未绑定工程数据（读侧门面）" ) );
-  if (!m_deferredDeclarations && (!m_constraints || !m_compose || !m_layers))
-    return fail( tr( "编图工作流未绑定服务" ) );
-  if ( !m_catalog )
-    return fail( tr( "编图链未绑定数据目录（catalog）——派生产物无法登记到工程" ) );
+  if (!m_deferredDeclarations && (!m_constraints || !m_compose || !m_layers)) return fail( tr( "编图工作流未绑定服务" ) );
+  if ( !m_catalog ) return fail( tr( "编图链未绑定数据目录（catalog）——派生产物无法登记到工程" ) );
   DerivedAssetRegistrar registrar( m_catalog, m_projectDir );
 
   const QString base = baseHorizonFor( horizon );

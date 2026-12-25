@@ -79,14 +79,16 @@ namespace MappingSamples
 
   inline SampleOutcome sampleRasterAt( GDALDatasetH ds, double x, double y, double *out )
   {
-    if ( !std::isfinite( x ) || !std::isfinite( y ) )
+    if ( !ds || !std::isfinite( x ) || !std::isfinite( y ) )
       return SampleOutcome::Outside;
     double gt[6] = { 0, 0, 0, 0, 0, 0 };
     GDALGetGeoTransform( ds, gt );
+    if ( gt[1] == 0.0 || gt[5] == 0.0 )
+      return SampleOutcome::Outside; // 退化仿射：无像元可定
     const int cols = GDALGetRasterXSize( ds );
     const int rows = GDALGetRasterYSize( ds );
-    int col = static_cast<int>( std::floor( ( x - gt[0] ) / gt[1] ) );
-    int row = static_cast<int>( std::floor( ( y - gt[3] ) / gt[5] ) );
+    if ( cols <= 0 || rows <= 0 )
+      return SampleOutcome::Outside;
     const double xmax = gt[0] + gt[1] * cols;
     const double ymin = gt[3] + gt[5] * rows;
     // 恰在外边界 → 末像元。不取逐位相等：调用方若由 xmin+cols*dx 反推
@@ -95,12 +97,17 @@ namespace MappingSamples
         std::nextafter( xmax, std::numeric_limits<double>::infinity() ) - xmax;
     const double ulpY =
         std::nextafter( ymin, std::numeric_limits<double>::infinity() ) - ymin;
-    if ( col == cols && qAbs( x - xmax ) <= ulpX )
-      col = cols - 1; // 恰在外边界 → 最后一列
-    if ( row == rows && qAbs( y - ymin ) <= ulpY )
-      row = rows - 1; // 恰在外边界 → 最后一行
-    if ( col < 0 || row < 0 || col >= cols || row >= rows )
+    // 先在 double 域判界再转 int：超 int 范围的浮点转整是 UB（UBSan 报错）。
+    double cf = std::floor( ( x - gt[0] ) / gt[1] );
+    double rf = std::floor( ( y - gt[3] ) / gt[5] );
+    if ( cf == cols && qAbs( x - xmax ) <= ulpX )
+      cf = cols - 1; // 恰在外边界 → 最后一列
+    if ( rf == rows && qAbs( y - ymin ) <= ulpY )
+      rf = rows - 1; // 恰在外边界 → 最后一行
+    if ( !( cf >= 0.0 && cf < double( cols ) && rf >= 0.0 && rf < double( rows ) ) )
       return SampleOutcome::Outside;
+    const int col = static_cast<int>( cf );
+    const int row = static_cast<int>( rf );
     if ( GDALGetRasterCount( ds ) < 1 )
       return SampleOutcome::Nodata;
     GDALRasterBandH band = GDALGetRasterBand( ds, 1 );

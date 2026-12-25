@@ -213,8 +213,8 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
         if (target == m_metaPath) return m_layerSvc->tryDeclared(out, error);
         // createProject writes the destination before projectContextRequested
         // binds its stores. An existing destination owns its own declarations.
-        out->clear();
-        return !QFileInfo::exists(target) || LayerManifest(target).readAll(out, error);
+        out->clear(); if (!QFileInfo::exists(target)) return true;
+        const bool read = LayerManifest(target).readAll(out, error); MetaStore::closeConnectionsFor(target); return read;
       });
 
   m_import = new DataImportService(m_store, this);

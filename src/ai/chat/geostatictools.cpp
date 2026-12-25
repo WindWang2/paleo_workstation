@@ -239,9 +239,36 @@ QJsonObject geostatAtomToolSchema( const QString &name )
   for( const AiToolParamSpec &parameter : envelope.parameters )
   {
     properties.insert( parameter.name, parameter.toJsonSchema() );
-    if( parameter.required )
+    // parameters 条件必填（见下方 allOf）：publish 或 compute-only 继承
+    // （inputs 仅 source_operation_id）可省略，prepare/显式输入仍必填。
+    if( parameter.required && parameter.name != QLatin1String( "parameters" ) )
       required.append( parameter.name );
   }
+  const QJsonObject publishBranch{
+      { QStringLiteral( "properties" ),
+        QJsonObject{ { QStringLiteral( "publish_intent" ),
+                       QJsonObject{ { QStringLiteral( "const" ), QStringLiteral( "publish" ) } } } } },
+      { QStringLiteral( "required" ), QJsonArray{ QStringLiteral( "publish_intent" ) } } };
+  const QJsonObject inheritBranch{
+      { QStringLiteral( "properties" ),
+        QJsonObject{
+            { QStringLiteral( "publish_intent" ),
+              QJsonObject{ { QStringLiteral( "const" ), QStringLiteral( "compute-only" ) } } },
+            { QStringLiteral( "inputs" ),
+              QJsonObject{ { QStringLiteral( "type" ), QStringLiteral( "object" ) },
+                           { QStringLiteral( "required" ),
+                             QJsonArray{ QStringLiteral( "source_operation_id" ) } },
+                           { QStringLiteral( "maxProperties" ), 1 } } } } },
+      { QStringLiteral( "required" ), QJsonArray{ QStringLiteral( "inputs" ) } } };
+  schema.insert( QStringLiteral( "allOf" ),
+                 QJsonArray{ QJsonObject{
+                     { QStringLiteral( "if" ),
+                       QJsonObject{ { QStringLiteral( "not" ),
+                           QJsonObject{ { QStringLiteral( "anyOf" ),
+                               QJsonArray{ publishBranch, inheritBranch } } } } } },
+                     { QStringLiteral( "then" ),
+                       QJsonObject{ { QStringLiteral( "required" ),
+                           QJsonArray{ QStringLiteral( "parameters" ) } } } } } } );
   auto parameters = properties.value( "parameters" ).toObject();
   parameters.insert( "additionalProperties", false );
   parameters.insert( "properties", parameterProperties( sgs ) );

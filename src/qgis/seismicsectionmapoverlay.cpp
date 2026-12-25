@@ -412,7 +412,13 @@ void SeismicSectionMapOverlay::focusSectionExtent(const paleo::seismicobj::Seism
   if (pts.isEmpty()) return;
   const QgsGeometry geom = QgsGeometry::fromPolylineXY(pts);
   QgsRectangle box = geom.boundingBox();
-  const double pad = std::max(50.0, std::max(box.width(), box.height()) * 0.15);
+  // 画布 CRS 可为地理坐标系（QG-07-F04）：50 米最小边距在地理 CRS 下是 ±50°。
+  // 地理画布按 14px 对应度数取最小边距，投影/工程画布沿用 50 米。
+  const double mupp = m_canvas->mapUnitsPerPixel();
+  const double minPad = m_canvas->mapSettings().destinationCrs().isGeographic()
+                            ? ((mupp > 0.0 && std::isfinite(mupp)) ? 14.0 * mupp : 0.01)
+                            : 50.0;
+  const double pad = std::max(minPad, std::max(box.width(), box.height()) * 0.15);
   box.grow(pad);
   m_canvas->setExtent(box);
   m_canvas->refresh();
@@ -440,17 +446,32 @@ void SeismicSectionMapOverlay::startSectionLineDraw(const QVector<wellsection::W
               planar.crs = target.isValid() ? target.authid() : m_drawTargetCrs;
               if (planar.crs.isEmpty() && target.isValid()) planar.crs = target.toWkt();
               planar.vertexWellIds = vertexWellIds;
+              bool transformed = true;
               for (const auto &pt : points) {
                 QgsPointXY out = pt;
-                if (m_canvas && canvasCrs.isValid() && target.isValid() && canvasCrs != target) {
-                  paleo::mapreference::transformPoint(m_canvas, pt, canvasCrs, target, &out);
+                if (canvasCrs != target) {
+                  // 转换失败必须 fail-closed（QG-07-F03/X-CRS-01-F03）：不能把
+                  // 未变换的画布坐标或 NaN 顶点标成目标 CRS 写进剖面几何。
+                  if (!canvasCrs.isValid() || !target.isValid() ||
+                      !paleo::mapreference::transformPoint(m_canvas, pt, canvasCrs, target, &out) ||
+                      !std::isfinite(out.x()) || !std::isfinite(out.y())) {
+                    transformed = false;
+                    break;
+                  }
+                } else if (!std::isfinite(out.x()) || !std::isfinite(out.y())) {
+                  transformed = false;
+                  break;
                 }
                 planar.polyline.append({out.x(), out.y()});
               }
-              planar.recomputeMetrics();
               if (m_canvas && m_drawTool && m_canvas->mapTool() == m_drawTool) {
                 m_canvas->unsetMapTool(m_drawTool);
               }
+              if (!transformed) {
+                emit sectionDrawCancelled();
+                return;
+              }
+              planar.recomputeMetrics();
               emit sectionLineDrawn(planar, wellIds);
             });
   }
@@ -524,8 +545,28 @@ bool SeismicSectionMapOverlay::mapPointToSectionCrs(const QPoint &widgetPos, dou
   if (outX) *outX = mapped.x();
   if (outY) *outY = mapped.y();
   if (outTolM) {
+    // 输出坐标与容差都在剖面 CRS（通常为测网米制）下；地理画布下
+    // mapUnitsPerPixel() 是度/像素，不能直接当米用（QG-07-F04）。按 14px
+    // 在剖面 CRS 中量取对应距离，画布与剖面同 CRS 时退化为 14×mupp。
     const double mupp = m_canvas->mapUnitsPerPixel();
-    *outTolM = std::max(10.0, (mupp > 0.0 && std::isfinite(mupp)) ? 14.0 * mupp : 50.0);
+    double tol = secCrs.isGeographic() ? 0.001 : 50.0;
+    if (mupp > 0.0 && std::isfinite(mupp)) {
+      if (canvasCrs == secCrs) {
+        tol = 14.0 * mupp;
+      } else {
+        QgsPointXY right, up;
+        const QgsPointXY stepX(canvasPt.x() + mupp * 14.0, canvasPt.y());
+        const QgsPointXY stepY(canvasPt.x(), canvasPt.y() + mupp * 14.0);
+        if (paleo::mapreference::transformPoint(m_canvas, stepX, canvasCrs, secCrs, &right) &&
+            paleo::mapreference::transformPoint(m_canvas, stepY, canvasCrs, secCrs, &up)) {
+          const double dx = std::hypot(right.x() - mapped.x(), right.y() - mapped.y());
+          const double dy = std::hypot(up.x() - mapped.x(), up.y() - mapped.y());
+          if (std::isfinite(dx) && std::isfinite(dy))
+            tol = std::max(dx, dy);
+        }
+      }
+    }
+    *outTolM = std::max(secCrs.isGeographic() ? 0.0001 : 10.0, tol);
   }
   return true;
 }

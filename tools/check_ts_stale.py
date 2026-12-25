@@ -58,7 +58,7 @@ def src_literals(root, invisible=None):
                 line_start = text.rfind('\n', 0, m.start()) + 1
                 if '//' in text[line_start:m.start()]:
                     continue  # 行注释里的 tr("…") 不是调用
-                bare_tr = text.startswith('tr', m.start())
+                bare_tr = text.startswith('tr', m.start()) and not text[:m.start()].rstrip().endswith('::')
                 if bare_tr and (free_wrapper or MEMBER_TR_RE.search(text[max(0, m.start() - 8):m.start()])):
                     if invisible is not None:
                         invisible.add(lit)
@@ -133,6 +133,11 @@ def selftest():
         inv = set()
         assert missing_count(t, inv) == 2 and inv == {'Wrapped', 'Member', 'Dot'}, inv
         assert run(t, False) == 0
+        # 含自由 tr() 包装的文件里，限定调用 QObject::tr/QCoreApplication::translate 仍可见
+        open(os.path.join(t, 'src', 'd.cpp'), 'w').write(
+            'QString tr(const char *s) { return QString::fromUtf8(s); }\n'
+            'z = QObject::tr("Qualified"); w = QCoreApplication::translate("Ctx", "Qualified2");\n')
+        assert missing_count(t) == 4, missing_count(t)
     print('check_ts_stale selftest OK')
     return 0
 

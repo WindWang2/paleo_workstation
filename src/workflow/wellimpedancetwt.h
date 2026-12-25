@@ -65,7 +65,10 @@ inline double interpTwtNoExtrapolate(const std::vector<double> &depthM,
         return twtMs.back();
     const std::size_t hi = std::size_t(it - depthM.begin());
     const std::size_t lo = hi - 1;
-    const double f = (d - depthM[lo]) / (depthM[hi] - depthM[lo]);
+    const double span = depthM[hi] - depthM[lo];
+    if (!(span > 0.0))
+        return std::numeric_limits<double>::quiet_NaN();
+    const double f = (d - depthM[lo]) / span;
     return twtMs[lo] + f * (twtMs[hi] - twtMs[lo]);
 }
 
@@ -85,21 +88,43 @@ inline bool wellImpedanceTwt(const std::vector<double> &acDepthsM, const std::ve
     // 有一个 NaN 就破坏严格弱序（未定义行为），插值结果也可能静默错值。
     // 入口先按 appendTimeDepthPairs 同口径剔除非有限深度样（连同样值一并
     // 剔），并集与插值都用过滤后的表。
+    auto normalizeAxis = [preserveMissing](const std::vector<double> &rawDepths,
+                                           const std::vector<float> &rawVals,
+                                           std::vector<double> *xs, std::vector<float> *ys) {
+        std::vector<std::pair<double, float>> pairs;
+        pairs.reserve(rawDepths.size());
+        for (std::size_t i = 0; i < rawDepths.size(); ++i)
+            if (std::isfinite(rawDepths[i]) && (preserveMissing || std::isfinite(rawVals[i])))
+                pairs.emplace_back(rawDepths[i], rawVals[i]);
+        std::stable_sort(pairs.begin(), pairs.end(),
+                         [](const auto &a, const auto &b) { return a.first < b.first; });
+        xs->clear();
+        ys->clear();
+        for (const auto &p : pairs) {
+            if (!xs->empty() && !(p.first > xs->back()))
+                continue;
+            xs->push_back(p.first);
+            ys->push_back(p.second);
+        }
+    };
     std::vector<double> acDepths;
     std::vector<float> acValues;
-    for (std::size_t i = 0; i < acDepthsM.size(); ++i)
-        if (std::isfinite(acDepthsM[i]) && (preserveMissing||std::isfinite(acUsPerM[i]))) {
-            acDepths.push_back(acDepthsM[i]);
-            acValues.push_back(acUsPerM[i]);
-        }
+    normalizeAxis(acDepthsM, acUsPerM, &acDepths, &acValues);
     std::vector<double> denDepths;
     std::vector<float> denVals;
-    for (std::size_t i = 0; i < denDepthsM.size(); ++i)
-        if (std::isfinite(denDepthsM[i]) && (preserveMissing||std::isfinite(denValues[i]))) {
-            denDepths.push_back(denDepthsM[i]);
-            denVals.push_back(denValues[i]);
-        }
+    normalizeAxis(denDepthsM, denValues, &denDepths, &denVals);
     if (acDepths.empty() || denDepths.empty())
+        return false;
+    if (tdDepthM.size() != tdTwtMs.size())
+        return false;
+    std::vector<std::pair<double, double>> tdPairs;
+    tdPairs.reserve(tdDepthM.size());
+    for (std::size_t i = 0; i < tdDepthM.size(); ++i)
+        if (std::isfinite(tdDepthM[i]) && std::isfinite(tdTwtMs[i]))
+            tdPairs.emplace_back(tdDepthM[i], tdTwtMs[i]);
+    std::vector<double> tdDepthSorted;
+    std::vector<double> tdTwtSorted;
+    if (!buildTimeDepthTable(std::move(tdPairs), &tdDepthSorted, &tdTwtSorted))
         return false;
     std::vector<double> depths = acDepths;
     depths.insert(depths.end(), denDepths.begin(), denDepths.end());
@@ -115,7 +140,9 @@ inline bool wellImpedanceTwt(const std::vector<double> &acDepthsM, const std::ve
         const std::size_t hi = std::size_t(it - xs.begin());
         const std::size_t lo = hi - 1;
         if(x==xs[lo])return ys[lo];
-        const double f = (x - xs[lo]) / (xs[hi] - xs[lo]);
+        const double span = xs[hi] - xs[lo];
+        if(!(span>0.0))return ys[lo];
+        const double f = (x - xs[lo]) / span;
         return double(ys[lo]) + f * (double(ys[hi]) - double(ys[lo]));
     };
     for (double d : depths) {
@@ -123,7 +150,7 @@ inline bool wellImpedanceTwt(const std::vector<double> &acDepthsM, const std::ve
         const double denV = interp(denDepths, denVals, d);
         if (!preserveMissing&&(!(dt > 1e-6) || !(denV > 0.0)))
             continue;
-        const double t = interpTwtNoExtrapolate(tdDepthM, tdTwtMs, d);
+        const double t = interpTwtNoExtrapolate(tdDepthSorted, tdTwtSorted, d);
         if (!std::isfinite(t))
             continue;
         if (!twtMs->empty() && t <= twtMs->back())

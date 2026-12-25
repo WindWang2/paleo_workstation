@@ -50,8 +50,11 @@ NormalizedCurve normalizeLogCurve(const std::vector<double> &depth,
     else
       deduplicated.push_back(sample);
   }
-  if (deduplicated.size() < 2)
-    throw std::invalid_argument("fewer than two valid samples");
+  if (deduplicated.size() < 2) {
+    NormalizedCurve result;
+    result.originalSampleCount = static_cast<int>(deduplicated.size());
+    return result;
+  }
 
   NormalizedCurve result;
   result.originalSampleCount = static_cast<int>(deduplicated.size());

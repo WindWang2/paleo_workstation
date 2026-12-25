@@ -31,18 +31,24 @@ private slots:
 
 void TestAiHorizonSuggest::seedAndSuggestionDefaults()
 {
-  TrackingSeed seed;
-  QCOMPARE(seed.inlineNo, 0);
-  QCOMPARE(seed.xlineNo, 0);
-  QCOMPARE(seed.sampleIndex, 0);
-
-  TrackingSuggestion sug;
-  QCOMPARE(sug.inlineNo, 0);
-  QCOMPARE(sug.xlineNo, 0);
-  QCOMPARE(sug.sampleIndex, 0);
-  QCOMPARE(sug.score, 0.0f);
-  QCOMPARE(sug.confidence, 0.0f);
-  QCOMPARE(sug.isSeed, false);
+  // 产品入口契约：空种子在模型加载/道窗取数前被拒绝（不依赖 ORT 运行时）。
+  PaleoOnnxService svc;
+  int fetchCalls = 0;
+  TraceWindowFetcher fetch = [&](int, int, int, int, QVector<float> &out, QString &) {
+    ++fetchCalls;
+    out = QVector<float>(64, 0.0f);
+    return true;
+  };
+  QVector<TrackingSuggestion> out;
+  out.append(TrackingSuggestion{});
+  QString err;
+  const bool ok = suggestHorizonTracking(&svc, QStringLiteral("scorer"), {}, 64, 5,
+                                         fetch, {}, &out, &err);
+  QVERIFY(!ok);
+  QVERIFY(!err.isEmpty());
+  QVERIFY(out.isEmpty());
+  QCOMPARE(fetchCalls, 0);
+  QVERIFY(svc.loadedModel().isEmpty());
 }
 
 void TestAiHorizonSuggest::emptySeedsReturnsError()

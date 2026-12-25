@@ -82,11 +82,16 @@ QVariantMap place(const QVariantMap &source) {
     return placed;
   }
   // 深度优先取词面：微相 → 名称 → 亚相 → 相。
+  const QString entryName = entry.value("name").toString().trimmed();
   QString label;
-  for (const auto &s : p)
-    if (!s.isEmpty()) { label = s; break; }
-  if (label.isEmpty())
-    label = entry.value("name").toString().trimmed();
+  if (!p[2].isEmpty())
+    label = p[2];
+  else if (!entryName.isEmpty())
+    label = entryName;
+  else if (!p[1].isEmpty())
+    label = p[1];
+  else if (!p[0].isEmpty())
+    label = p[0];
   const auto known = resolve(library(), label);
   if (!known.isEmpty()) {
     // 词面能解析到微相：信任模板路径。与已有字段的冲突来自平级旧存储，不是父级知识。

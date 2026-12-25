@@ -220,7 +220,7 @@ void AiOperationDetailWidget::openOperation(const QString &operationId) {
   m_eventsCursor.clear();
   resetPortView();
   m_title->setText(tr("操作 %1").arg(elidedMiddle(operationId, 28)));
-  m_title->setToolTip(operationId);
+  m_title->setToolTip(operationId.toHtmlEscaped());
   m_axes->setText(tr("正在读取状态…"));
   m_stateTable->setRowCount(0);
   m_eventsTable->setRowCount(0);
@@ -262,7 +262,7 @@ void AiOperationDetailWidget::rebuildStateRows(const QJsonObject &state) {
     m_stateTable->setItem(r, 0, k);
     auto *v = new QTableWidgetItem(value);
     if (!tooltip.isEmpty())
-      v->setToolTip(tooltip);
+      v->setToolTip(tooltip.toHtmlEscaped());
     m_stateTable->setItem(r, 1, v);
   };
   addRow(tr("operationId"), elidedMiddle(m_operationId, 28), m_operationId);
@@ -318,7 +318,7 @@ void AiOperationDetailWidget::onOperationEvents(const QString &operationId,
         r, 0, new QTableWidgetItem(entry.value(QStringLiteral("revision")).toString()));
       auto *body = new QTableWidgetItem(QString::fromUtf8(
         QJsonDocument(entry).toJson(QJsonDocument::Compact)));
-      body->setToolTip(body->text());
+      body->setToolTip(body->text().toHtmlEscaped());
       m_eventsTable->setItem(r, 1, body);
     }
     m_eventsCursor = events.value(QStringLiteral("nextRevision")).toString();
@@ -349,6 +349,7 @@ void AiOperationDetailWidget::onOperationResults(const QString &operationId,
                                                  const QJsonObject &results) {
   if (operationId != m_operationId || isHidden())
     return;
+  resetPortView(); // 新结果表不保留旧端口选择/预览
   m_portsTable->setRowCount(0);
   const auto ports = results.value(QStringLiteral("ports")).toArray();
   for (const auto &value : ports) {

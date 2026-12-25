@@ -7,8 +7,10 @@
 // 硬门（环境差异大，比率行进 ledger/progress）。未设 env 即 QSKIP。
 #include <QtTest>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QProcessEnvironment>
+#include <QScopeGuard>
 #include <QThreadPool>
 
 #include <cmath>
@@ -34,15 +36,23 @@ QString resolveRealSgy()
     return QFile::exists(cand) ? cand : QString();
 }
 
-// 目录快照（名+字节），只读契约用。
-QHash<QString, qint64> snapshotDir(const QString &path)
+// 目录递归快照（相对路径 + 大小/目录 mtime），只读契约用——子目录内写入/改写同样可见。
+QHash<QString, QString> snapshotDir(const QString &path)
 {
-    QHash<QString, qint64> snap;
-    QDir dir(path);
-    const auto entries =
-        dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
-    for (const QFileInfo &fi : entries)
-        snap.insert(fi.absoluteFilePath(), fi.isDir() ? -1 : fi.size());
+    QHash<QString, QString> snap;
+    const QDir root(path);
+    QDirIterator it(path, QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden,
+                    QDirIterator::Subdirectories);
+    while (it.hasNext())
+    {
+        it.next();
+        const QFileInfo fi = it.fileInfo();
+        const QString rel = root.relativeFilePath(fi.absoluteFilePath());
+        snap.insert(rel, fi.isDir()
+                            ? QStringLiteral("dir:%1").arg(fi.lastModified().toMSecsSinceEpoch())
+                            : QStringLiteral("%1:%2").arg(fi.size()).arg(
+                                  fi.lastModified().toMSecsSinceEpoch()));
+    }
     return snap;
 }
 
@@ -63,7 +73,7 @@ void TestInversionRealArea::realVolumeInversion()
         QSKIP("[data] PALEO_REAL_PROJECT_AREA / PALEO_SEISMIC_REAL_SGY 未设或真工区不存在——真工区实测跳过");
 
     const QString area = QFileInfo(sgy).absolutePath();
-    const QHash<QString, qint64> before = snapshotDir(area);
+    const QHash<QString, QString> before = snapshotDir(area);
 
     // 合成 Ricker 子波（真工区子波提取需井/catalog 装配，属 UI 链路；此处
     // 测读面+反演+体落盘的吞吐，子波口径如实记「合成 25Hz」）。
@@ -88,6 +98,9 @@ void TestInversionRealArea::realVolumeInversion()
     QElapsedTimer timer;
     timer.start();
     QVERIFY2(wf.computeInversionJob(&job, {}, {}, &workerPool), qPrintable(job.error));
+    const auto reclaim = qScopeGuard([&] {
+        InversionWorkflow::reclaimTempVolume(job.tempVolumePath);
+    });
     const qint64 elapsed = timer.elapsed();
     qInfo() << "inversion real-area perf:" << elapsed << "ms for" << job.processedTraces
             << "/" << job.nIl * job.nXl << "traces (failed" << job.failedTraces << ")";

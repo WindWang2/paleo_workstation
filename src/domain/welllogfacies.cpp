@@ -183,6 +183,10 @@ static WellFaciesInput prepareGroupInput(const ComprehensiveWellData &data,
       segments.append(f);
   if (segments.isEmpty())
     for (const auto &f : data.formationIntervals)
+      if (f.unitType == QStringLiteral("二级层位") && !f.name.trimmed().isEmpty())
+        segments.append(f);
+  if (segments.isEmpty())
+    for (const auto &f : data.formationIntervals)
       if (f.unitType == QStringLiteral("地震层位") && !f.name.trimmed().isEmpty())
         segments.append(f);
   if (segments.isEmpty())

@@ -47,8 +47,9 @@ void TestAiMarkdown::headings() {
   QVERIFY2(html.contains(QStringLiteral("<h3>岩性分段</h3>")),
            qPrintable(html));
   // `#` 后无内容 → 不是标题，按普通文本。
-  QVERIFY(AiMarkdown::toHtml(QStringLiteral("#"))
-            .contains(QStringLiteral("#")));
+  const QString bare = AiMarkdown::toHtml(QStringLiteral("#"));
+  QVERIFY2(!bare.contains(QStringLiteral("<h1")), qPrintable(bare));
+  QCOMPARE(bare, QStringLiteral("<p>#</p>"));
 }
 
 void TestAiMarkdown::inlineMarks() {

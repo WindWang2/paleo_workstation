@@ -7,7 +7,6 @@
 
 #include "../ai/chat/capabilityinspectiontool.h"
 #include "../ai/chat/domaintools.h"
-#include "../ai/chat/geostatictools.h"
 #include "../services/algorithmcontract.h"
 #include "../services/algorithmspec.h"
 #include "../services/capabilitydescription.h"
@@ -235,17 +234,16 @@ QJsonObject describeToolRoute(const QString &name) {
 }
 
 QJsonObject describeToolEffects(const AiToolSpec &spec) {
-  unsigned effects = spec.effects;
   // 无实参的 describe 不能把按 publish_intent 派生写效果的工具报成只读。
-  // 与 effectsForArguments / computeEffects 同一组相位，取并集。
-  if (paleo::geostat_atom::isGeostatAtomTool(spec.name)) {
-    effects = 0;
-    const QStringList phases{QStringLiteral("prepare"), QStringLiteral("compute-only"),
-                             QStringLiteral("publish")};
-    for (const QString &intent : phases) {
-      effects |= spec.effectsForArguments(
-          QJsonObject{{QStringLiteral("publish_intent"), intent}});
-    }
+  // 对所有工具按 prepare/compute-only/publish 三相位调 effectsForArguments
+  // 取并集：未派生工具各相位都返回静态 effects，结果不变；派生工具
+  // （geostat / Python 分析 / unit.onnx_predict 等）补全 CatalogPublish/Presentation。
+  unsigned effects = 0;
+  const QStringList phases{QStringLiteral("prepare"), QStringLiteral("compute-only"),
+                           QStringLiteral("publish")};
+  for (const QString &intent : phases) {
+    effects |= spec.effectsForArguments(
+        QJsonObject{{QStringLiteral("publish_intent"), intent}});
   }
   return QJsonObject{{"declared_mask", QString::number(effects)},
                      {"declared_names",
@@ -639,6 +637,14 @@ InspectionResult runList(const QJsonObject &args) {
   return out;
 }
 
+QString canonicalSectionName(const QString &kind, const QString &raw) {
+  if (kind == QLatin1String("tool")) {
+    if (raw == QLatin1String("declaration")) return QStringLiteral("contract");
+    if (raw == QLatin1String("effects")) return QStringLiteral("lifecycle");
+  }
+  return raw;
+}
+
 InspectionResult runDescribe(const QJsonObject &args) {
   const QString kind = args.value("target_kind").toString();
   const QString id = args.value("target_id").toString();
@@ -664,9 +670,9 @@ InspectionResult runDescribe(const QJsonObject &args) {
   if (sections.size() > kMaxSections)
     return failure(QStringLiteral("argument_out_of_range"), QStringLiteral("sections"));
   for (const auto &value : sections) {
-    const QString section = value.toString();
+    const QString section = canonicalSectionName(kind, value.toString());
     if (!vocabulary.contains(section))
-      return failure(QStringLiteral("invalid_section"), section);
+      return failure(QStringLiteral("invalid_section"), value.toString());
     if (!requested.contains(section))
       requested.append(section);
   }
@@ -897,7 +903,8 @@ InspectionResult runCheck(const QJsonObject &args, const InspectionHostContext &
       hasTool ? checkToolCandidate(candidate, host) : checkAlgorithmCandidate(candidate);
   const QString code = verdict.value("code").toString();
   if (code == QLatin1String("unknown_tool") || code == QLatin1String("unknown_algorithm") ||
-      code == QLatin1String("unsupported_version"))
+      code == QLatin1String("unsupported_version") ||
+      code == QLatin1String("contract_version_invalid"))
     return failure(code, verdict.value("field").toString());
   // 检查成功的准确含义是「哪些层已通过」，不是「能够执行」。
   verdict.insert(QStringLiteral("meaning"),

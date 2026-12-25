@@ -3,6 +3,7 @@
 #include "catalog/datacatalog.h"
 #include "catalog/wellavailability.h"
 #include "domain/seismic/timedepthmodel.h"
+#include "io/areamodel.h"
 #include "io/wellfileread.h"
 #include "domain/timedeptool.h"
 #include <paleo_data/service.h>
@@ -78,7 +79,7 @@ QSet<qlonglong> usableTimeDepthWells(data::DataService &service, std::string *er
 namespace {
 
 Snapshot modelSnapshot(const QString &projectDir) {
-  const QString root = QDir(projectDir).absoluteFilePath(QStringLiteral("artifacts/metadata/area-model"));
+  const QString root = area_model::directory(projectDir);
   Snapshot out;
   if (!QFileInfo::exists(root + QStringLiteral("/data.sqlite")))
     return out;

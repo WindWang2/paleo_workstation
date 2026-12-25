@@ -9,8 +9,10 @@
 #include "io/perffixtures.h"
 #include "../perfbudget_relax.h"
 
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileInfo>
 #include <QThread>
 #include <QTemporaryDir>
 #include <QtConcurrent>
@@ -183,12 +185,16 @@ void CacheLasTests::mtimeChangeInvalidates()
   QVERIFY(LasCache::shared().load(las).ok);
   QVERIFY(LasCache::shared().isCached(las));
 
-  // 改 mtime 不改内容：指纹失配 → 缓存失效重解析。
-  QFile f(las);
-  QVERIFY(f.open(QIODevice::Append));
-  f.write("\n");
-  f.close();
-  // size 也变了；isCached 必须立即反映。
+  // 只改 mtime 不改内容/大小：指纹失配 → 缓存失效重解析。
+  const qint64 sizeBefore = QFileInfo(las).size();
+  {
+    QFile f(las);
+    QVERIFY(f.open(QIODevice::ReadWrite));
+    QVERIFY(f.setFileTime(QDateTime::currentDateTime().addSecs(-5000),
+                          QFileDevice::FileModificationTime));
+    f.close();
+  }
+  QCOMPARE(QFileInfo(las).size(), sizeBefore); // 隔离 mtime-only 变化
   QVERIFY(!LasCache::shared().isCached(las));
   const LasDoc again = LasCache::shared().load(las);
   QVERIFY(again.ok);

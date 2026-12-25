@@ -313,7 +313,6 @@ std::optional<Area> readAreaInventory(const DataCatalog &catalog) {
     row.asset = assets.value(entry.sourceId);
     row.name = QString::fromUtf8(entry.name);
     row.pointCount = entry.count;
-    row.sourcePath = QString::fromUtf8(entry.detail);
     applyPersistedHorizonMeta(service, row);
     out.horizons.append(std::move(row));
   }
@@ -344,7 +343,6 @@ QMap<QString, QStringList> secondaryHorizonsByParent(const QString &projectDir,
     row.id = entry.id;
     row.name = QString::fromUtf8(entry.name);
     row.pointCount = entry.count;
-    row.sourcePath = QString::fromUtf8(entry.detail);
     applyPersistedHorizonMeta(service, row);
     horizons.append(std::move(row));
   }

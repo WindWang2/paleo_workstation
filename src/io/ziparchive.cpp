@@ -806,6 +806,7 @@ bool zipWriteArchive( const QString &path, const QVector<ZipWriteEntry> &entries
   // #414：QSaveFile 原子写——磁盘满/IO 错不留看似完整的截断 .sfpkg
   //（同层其它 writer 的 temp+rename 口径；commit 失败自动清暂存）。
   QSaveFile file( path );
+  file.setDirectWriteFallback( false ); // rename 失败不得退回直写截断旧包
   if ( !file.open( QIODevice::WriteOnly ) )
   {
     if ( error )

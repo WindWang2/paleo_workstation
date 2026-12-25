@@ -85,7 +85,14 @@ static QJsonObject decodeChatToolRequest(ExecuteRequest &request, const QString 
       arguments.contains(QStringLiteral("caller_scope"))) {
     return QJsonObject{{QStringLiteral("code"), QStringLiteral("untrusted_authority")}};
   }
-  const QString intent = arguments.value(QStringLiteral("publish_intent")).toString(QStringLiteral("compute-only"));
+  // publish_intent 若在场必须是字符串；非字符串不能静默降级为 compute-only
+  // （WF-03-F04）。字符串取值合法性仍由网关/各能力校验（unsupported_intent）。
+  const auto intentValue = arguments.value(QStringLiteral("publish_intent"));
+  if (!intentValue.isUndefined() && !intentValue.isString())
+    return QJsonObject{{QStringLiteral("ok"), false},
+                       {QStringLiteral("code"), QStringLiteral("invalid_request_shape")},
+                       {QStringLiteral("field"), QStringLiteral("publish_intent")}};
+  const QString intent = intentValue.toString(QStringLiteral("compute-only"));
   if (!hosted && intent == QLatin1String("publish") && hostHead.isEmpty())
     return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("code"), QStringLiteral("host_head_required")}};
   // G3/W3：contract_version 精确解码。此前 toInt(1) 把 "2"（文本）、2.5、
@@ -130,6 +137,13 @@ static QJsonObject decodeChatToolRequest(ExecuteRequest &request, const QString 
   request.inputs.remove(QStringLiteral("parent_version_ids"));
   request.inputs.remove(QStringLiteral("drop_output_port"));
   request.inputs.remove(QStringLiteral("grid_wkt"));
+  // constraint.idw 的层段身份只由宿主 freeze 钩子从当前选择写入；工具 JSON
+  // 自带的宿主冻结字段一律剥离，不能伪造「已核验单元」（WF-05-F01/WF-03-F01）。
+  if (toolName == QLatin1String("paleo.constraint_idw") ||
+      toolName == QLatin1String("constraint.idw")) {
+    request.inputs.remove(QStringLiteral("interval_verified"));
+    request.inputs.remove(QStringLiteral("unit_selection"));
+  }
   request.operationDir = operationDir;
   return {};
 }

@@ -74,7 +74,8 @@ class PALEO_DATA_GIS_EXPORT SourceSinkRotationEditSession : public QObject
     void sessionEnded();
 
   private:
-    SourceSinkRotationEditTool *m_tool = nullptr;
+    // QgsMapTool 是画布 QObject 子对象，画布先销毁时裸指针悬垂（QG-07-F05）。
+    QPointer<SourceSinkRotationEditTool> m_tool;
     QPointer<QgsMapCanvas> m_canvas;
     bool m_stopping = false;
 };

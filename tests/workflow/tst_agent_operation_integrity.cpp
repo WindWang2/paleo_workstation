@@ -241,8 +241,15 @@ void AgentOperationIntegrity::privateDirectoryBoundaries() {
     QCOMPARE(operation_detail::createPrivateAttemptDir(root.path(), occupied, attempt).code,
         QStringLiteral("unsafe_operation_directory"));
     QFile::remove(QDir(logDir(root.path())).filePath(occupied));
-    // 链接别名：中间段是 symlink 时拒绝进入他人空间。
-    QVERIFY(QFile::link(outside, QDir(logDir(root.path())).filePath(linked)));
+    // 链接别名：中间段是 symlink/junction 时拒绝进入他人空间。
+    QVERIFY(linkDirectory(outside, QDir(logDir(root.path())).filePath(linked)));
+    const auto unlink = qScopeGuard([&] {
+#ifdef Q_OS_WIN
+      QDir().rmdir(QDir(logDir(root.path())).filePath(linked));
+#else
+      QFile::remove(QDir(logDir(root.path())).filePath(linked));
+#endif
+    });
     const auto viaLink = operation_detail::createPrivateAttemptDir(root.path(), linked, attempt);
     QCOMPARE(viaLink.code, QStringLiteral("unsafe_operation_directory"));
     QVERIFY(!QFileInfo::exists(QDir(outside).filePath(attempt)));
@@ -629,7 +636,14 @@ void AgentOperationIntegrity::externalAttachRefusesAliasedOperationDirectory() {
   QVERIFY(QDir().mkpath(opDir + '/' + attempt));
   QVERIFY(QDir(opDir).rmdir(attempt)); // 撤空 attempt 与 op 目录，换成链接
   QVERIFY(QDir().rmdir(opDir));
-  QVERIFY(QFile::link(outside.filePath("stolen"), opDir));
+  QVERIFY(linkDirectory(outside.filePath("stolen"), opDir));
+  const auto unlink = qScopeGuard([&] {
+#ifdef Q_OS_WIN
+    QDir().rmdir(opDir);
+#else
+    QFile::remove(opDir);
+#endif
+  });
   Host host(root.path());
   int calls = 0;
   QString error; bool done = false; ExecuteResult result;

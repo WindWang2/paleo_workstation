@@ -148,6 +148,22 @@ GeostatMaterializedSamples materializeGeostatSampleSnapshot(
       field.isEmpty() || !regularFile( QFileInfo( sourcePath ) ) )
     return fail( QStringLiteral( "geostat_source_unavailable" ), QString() );
 
+  // 受管源文件内容必须与版本登记摘要一致：快照头照抄 versionSha256，若不先
+  // 校验实际字节，源被改写后快照溯源永久错配（WF-07-F11）。
+  {
+    QFile source( sourcePath );
+    if( !source.open( QIODevice::ReadOnly ) )
+      return fail( QStringLiteral( "geostat_source_unavailable" ), QString() );
+    QCryptographicHash hash( QCryptographicHash::Sha256 );
+    if( !hash.addData( &source ) )
+      return fail( QStringLiteral( "geostat_source_unavailable" ), QString() );
+    if( cancelled && cancelled() )
+      return fail( QStringLiteral( "cancelled" ), QString() );
+    if( QString::fromLatin1( hash.result().toHex() )
+            .compare( versionSha256, Qt::CaseInsensitive ) != 0 )
+      return fail( QStringLiteral( "geostat_source_fingerprint_mismatch" ), QString() );
+  }
+
   const paleo::geostat::GeostatSampleReadResult read =
       paleo::geostat::readGeostatPointSamples( sourcePath, field, kGeostatAtomMaxSamples,
                                                cancelled );

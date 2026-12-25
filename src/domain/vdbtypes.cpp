@@ -74,7 +74,7 @@ VdbWireValue VdbWireValue::fromJson(const QString &json) {
   // 单个值（数字、true、null）不是合法的 JSON 文档，包成数组才能交给 Qt 解析。
   const auto document = QJsonDocument::fromJson(("[" + json + "]").toUtf8());
   const auto array = document.array();
-  const auto element = document.isArray() && !array.isEmpty() ? array.first() : QJsonValue();
+  const auto element = document.isArray() && array.size() == 1 ? array.first() : QJsonValue();
   switch (element.type()) {
   case QJsonValue::Bool: return fromBool(element.toBool());
   case QJsonValue::Double: return fromNumber(element.toDouble());

@@ -260,12 +260,12 @@ void WellTopsEditorDialog::reloadAll()
 {
   m_filling = true;
   QVector<WellTopRecord> all;
-  QString err;
+  QString err; bool loadFailed = false;
   if (m_workflow && m_workflow->loadAllRows(m_assetId, &all, &err))
     m_allRows = all;
   else
   {
-    m_allRows.clear();
+    loadFailed = true; m_allRows.clear();
     setSummaryLine(err);
   }
 
@@ -303,7 +303,7 @@ void WellTopsEditorDialog::reloadAll()
       if (auto *b = findChild<QPushButton *>(QLatin1String(n)))
         b->setEnabled(false);
     m_versionButton->setEnabled(false); // 回滚是写操作——只读下一并禁
-    if (m_catalog) // 资产缺失场景 reloadAll 已在 setSummaryLine 给过原因
+    if (m_catalog && !loadFailed) // 读取失败/资产缺失时保留真实错误原因
       setSummaryLine(tr("catalog 只读——分层仅可查看"));
   }
 }

@@ -146,7 +146,7 @@ static void applyItemToRow(QTreeWidgetItem *row, const PaleoBatchQueue::BatchIte
         return;
     row->setText(0, it.horizon);
     row->setText(1, it.methodId);
-    row->setText(2, prefixForState(it.state) + QLatin1String(" · ") +
+    row->setText(2, prefixForState(it.state) + QStringLiteral(" · ") +
                         PaleoBatchQueue::itemStateText(it.state));
     row->setText(3, QStringLiteral("%1%").arg(it.percent));
     // 末列：有原因先给原因（失败排查第一入口），否则给耗时。

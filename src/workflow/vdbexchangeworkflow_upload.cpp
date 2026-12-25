@@ -7,6 +7,7 @@
 #include "../io/welllogread.h"
 #include "../metadata/managedpath.h"
 #include "../services/paleotaskservice.h"
+#include "../services/projectdata.h"
 #include "../services/vdbgateway.h"
 #include "../services/vdbtransferstore.h"
 
@@ -427,7 +428,8 @@ qint64 VdbExchangeWorkflow::upload(const QVector<UploadItemInput> &items, const 
     item.resourceId = QStringLiteral("paleo-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
     QString reason;
     item.source = outboundSource(input, &reason);
-    if (!item.source) item.setupError = reason;
+    if (!item.source) item.setupError = reason.trimmed().isEmpty()
+        ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "上传条目未通过预检")) : reason;
     const bool log = item.source && !item.source->logPath.isEmpty();
     // 文件名带上资源号的尾段：暂存目录是固定的，同名井再次上传时不覆盖上一次的文件。
     item.stagingPath = QDir(directory).filePath(safeStem(input.wellName) + QLatin1Char('-') + input.dataset +
@@ -498,10 +500,11 @@ void VdbExchangeWorkflow::failUploadSetup(const std::shared_ptr<UploadJob> &job,
 
 // 发一个上传作业，返回作业号。全部条目在发起时就失败了的话不开传输，直接收尾。
 qint64 VdbExchangeWorkflow::startUpload(const std::shared_ptr<UploadJob> &job) {
-  bool live = false;   // 有没在发起时失败的条目
-  bool submit = false; // 有要上传或要提交的条目：先走提交阶段；只有平台已受理的条目：直接轮询
+  bool live = false, submit = false; // live=有可执行项；submit=有要上传或提交的条目
   for (const UploadItem &item : job->items) {
     if (!item.setupError.isEmpty()) continue;
+    // 已上传文件号/已受理日志号/暂存文件仍在的重试项无需重新生成出站文件（source 可空）。
+    if (!item.source && item.fileId.isEmpty() && item.logIds.isEmpty() && !QFileInfo::exists(item.stagingPath)) continue;
     live = true;
     if (item.logIds.isEmpty()) submit = true;
   }
@@ -526,7 +529,7 @@ qint64 VdbExchangeWorkflow::startUpload(const std::shared_ptr<UploadJob> &job) {
     }
   }
   failUploadSetup(job, live ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "VDB 引擎未接受作业"))
-                            : QString());
+                            : text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "所有上传条目均未通过预检")));
   return 0;
 }
 
@@ -623,14 +626,15 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
   // 或要提交的条目才查；平台没授权就在这里停下，文件都不传。
   QVector<VdbDataset> datasets;
   bool submitting = false;
+  const auto canProceed = [](const UploadItem &item) { return item.source || !item.fileId.isEmpty() || QFileInfo::exists(item.stagingPath); };
   for (const UploadItem &item : job->items)
-    if (item.setupError.isEmpty() && item.logIds.isEmpty()) submitting = true;
+    if (item.setupError.isEmpty() && item.logIds.isEmpty() && canProceed(item)) submitting = true;
   VdbError error;
   if (submitting) {
     error = catalogDatasets(gateway, true, {}, &datasets);
     if (error.has()) {
       for (const UploadItem &item : job->items)
-        if (item.setupError.isEmpty() && item.logIds.isEmpty())
+        if (item.setupError.isEmpty() && item.logIds.isEmpty() && canProceed(item))
           fail(item.transferId, vdbErrorTypeName(error.kind), error.message);
       return error;
     }
@@ -642,8 +646,12 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
     UploadItem &item = job->items[index];
     if (!item.setupError.isEmpty() || !item.logIds.isEmpty()) continue; // 发起就失败的、平台已受理的（轮询阶段管）
     if (interrupted()) return cancelled;
-    if (!item.fileId.isEmpty()) { // 重试：文件已经在平台上，不重传
+    if (!item.fileId.isEmpty()) { // 重试：文件已经在平台上，不重传（无需 source）
       ready.append(item.transferId);
+      continue;
+    }
+    if (!item.source && !QFileInfo::exists(item.stagingPath)) {
+      fail(item.transferId, QStringLiteral("Conversion"), text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "出站文件已不在，请从上传页重新添加")));
       continue;
     }
     const QString fileName = QFileInfo(item.stagingPath).fileName();
@@ -924,6 +932,8 @@ VdbExchangeWorkflow::uploadItemsFromRecords(const QStringList &transferIds) cons
       UploadItemInput input;
       input.wellId = record->wellId;
       input.wellName = record->objectName;
+      for (const ProjectWell &well : m_project->wells())
+        if (well.id == record->wellId) { input.wellName = well.name; break; }
       input.wellboreName = record->wellbore;
       input.dataset = record->typeCode;
       input.objectName = record->objectName;

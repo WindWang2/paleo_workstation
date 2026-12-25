@@ -747,6 +747,7 @@ if [ -x "$PYEXT/base/bin/python3" ]; then
       # base/bin/python3 可能是软链（standalone 树里 python3→python3.12）：
       # 真实 ELF 改 .bin 后缀，原位置放 ld.so 包装器——版本名自适应
       real="$(basename "$(readlink -f "$ENVROOT/base/bin/python3")")"
+      [ -n "$real" ] || { echo "paleo: base/bin/python3 无法解析" >&2; exit 1; }
       [ -f "$ENVROOT/base/bin/$real.bin" ] || \
         mv "$ENVROOT/base/bin/$real" "$ENVROOT/base/bin/$real.bin"
       cat > "$ENVROOT/base/bin/$real" <<'PYW'
@@ -759,8 +760,9 @@ exec "$PALEO_APPDIR/usr/lib/ld-linux-x86-64.so.2" \
   "$SELF/$BIN.bin" "$@"
 PYW
       chmod +x "$ENVROOT/base/bin/$real"
-      ln -sf "$real" "$ENVROOT/base/bin/python3"
-      ln -sf "$real" "$ENVROOT/base/bin/python"
+      # real 就是 python3/python 时包装器已在该路径，不能 ln -sf 覆盖成自指软链
+      [ "$real" = python3 ] || ln -sf "$real" "$ENVROOT/base/bin/python3"
+      [ "$real" = python ] || ln -sf "$real" "$ENVROOT/base/bin/python"
       # venv 入口脚本：实体拷贝 + shebang 改指本 envroot 的 venv python
       for s in "$PYEXT/venv/mamcl/bin"/*; do
         n="$(basename "$s")"

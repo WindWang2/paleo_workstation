@@ -142,11 +142,6 @@ class TestSeismicTranscode : public QObject
   Q_OBJECT
 
 private slots:
-  void initTestCase()
-  {
-    QVERIFY(writeStandardSegy(sgy(), 6, 5, 64));
-  }
-
   void projectCacheSeparatesSourceAndRevision()
   {
     QTemporaryDir source, project;
@@ -648,17 +643,6 @@ private slots:
     QVERIFY2(!ok, "D-05: failed LOD removal must not succeed");
     QVERIFY(error.contains(QStringLiteral("L1")));
     QVERIFY(QFileInfo(obsolete).exists());
-  }
-
-private:
-  static QString sgy()
-  {
-    static QString path = [] {
-      QTemporaryDir dir;
-      QDir().mkpath(QDir::temp().absoluteFilePath(QStringLiteral("paleo_tst_transcode")));
-      return QDir::temp().absoluteFilePath(QStringLiteral("paleo_tst_transcode/main.sgy"));
-    }();
-    return path;
   }
 };
 

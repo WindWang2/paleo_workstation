@@ -98,8 +98,46 @@ void DataImportService::produceFile(ImportSession &s, const QString &sourcePath,
       if (eff.expectedSourceSha256.isEmpty()) eff.expectedSourceSha256 = s.expectedSourceHashes.value(item.path);
       if (eff.forceType.isEmpty())
         eff.forceType = suggestedProjectImportType(item.path, item.type);
+      const DataCatalog::StagingCheckpoint rowCheckpoint =
+          s.cat ? s.cat->checkpointStaging() : DataCatalog::StagingCheckpoint{};
       s.fileResult = importOneFile(s, item.path, eff, &err);
       s.error = err;
+      // IO-01-F04：单文件也带 shp 族成员——主件入库/同字节命中后把成员拷进
+      // 同一受管 RAW 版本目录；必需成员失败按 #1126 口径回滚为 Failed。
+      if (!item.members.isEmpty() && s.cat &&
+          (s.fileResult.outcome == ImportOutcome::Imported ||
+           s.fileResult.outcome == ImportOutcome::AlreadyStored))
+      {
+        CatalogVersion raw;
+        for (const CatalogVersion &v : s.cat->versionsForAsset(s.fileResult.assetId))
+          if (v.stage == QLatin1String("RAW") && v.managed)
+          {
+            raw = v;
+            break;
+          }
+        // 同字节命中的外链版本没有受管目录，保持 dedup 成功语义。
+        if (!(s.fileResult.outcome == ImportOutcome::AlreadyStored && raw.id.isEmpty()))
+        {
+          QString memberErr;
+          const bool copyOk = raw.id.isEmpty()
+                                  ? bool(eff.linkExternal)
+                                  : copyBundleMembersIntoVersion(s, item, raw.id, &memberErr);
+          if (!copyOk)
+          {
+            if (s.fileResult.outcome == ImportOutcome::Imported && rowCheckpoint.isValid())
+              paleo::dataimport_detail::rollbackFailedRow(s, rowCheckpoint);
+            const QString msg = !memberErr.isEmpty()
+                                    ? memberErr
+                                    : (raw.id.isEmpty()
+                                           ? QStringLiteral("族成员复制失败: 未找到受管 RAW 版本")
+                                           : QStringLiteral("族成员复制失败"));
+            s.fileResult.outcome = ImportOutcome::Failed;
+            s.fileResult.assetId.clear();
+            s.fileResult.message = msg;
+            s.error = msg;
+          }
+        }
+      }
       if (!paleo::dataimport_detail::writeImportIntent(s, &s.commitPreparationError)) s.error = s.commitPreparationError;
       return;
     }

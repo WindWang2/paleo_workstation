@@ -485,10 +485,8 @@ bool loadWellCurves(const PetroPhysTaskService::WellRef &well, const WellMergePl
                                                           driverCurves.first().unit);
   if (driverBasis == QLatin1String("TIME"))
   {
-    if (!plan.hasTdTable)
-    {
-      *error = QObject::tr("%1：时间域驱动曲线在无时深表时不能当作深度轴计算")
-                   .arg(plan.driverPath);
+    if (!plan.hasTdTable) {
+      *error = QObject::tr("%1：时间域驱动曲线在无时深表时不能当作深度轴计算").arg(plan.driverPath);
       return false;
     }
     QString alignErr;
@@ -499,7 +497,8 @@ bool loadWellCurves(const PetroPhysTaskService::WellRef &well, const WellMergePl
                    .arg(plan.driverPath, alignErr);
       return false;
     }
-    driverCurves[0].unit = QStringLiteral("M");
+    driverCurves[0].unit = QStringLiteral("M"); driverCurves[0].name = QStringLiteral("DEPT");
+    driverCurves[0].descr = QStringLiteral("MD (converted from time index)"); // 助记符同步为深度道
     driverBasis = QStringLiteral("MD");
   }
   if (!additionalLogGridIsMd(plan.driverPath, driverBasis, driverCurves, error)) return false;
@@ -732,10 +731,8 @@ QString PetroPhysTaskService::formulaName(Formula f)
 
 QString PetroPhysTaskService::validateRequest(const BatchRequest &req)
 {
-  if (req.wells.isEmpty())
-    return QStringLiteral("井集为空");
-  if (req.outputMnemonic.trimmed().isEmpty())
-    return QStringLiteral("输出曲线名不能为空");
+  if (req.wells.isEmpty()) return QStringLiteral("井集为空");
+  if (req.outputMnemonic.trimmed().isEmpty()) return QStringLiteral("输出曲线名不能为空");
   const QString m = req.outputMnemonic;
   for (const QChar c : m)
   {
@@ -747,6 +744,7 @@ QString PetroPhysTaskService::validateRequest(const BatchRequest &req)
   }
   if (m.size() > 16)
     return QStringLiteral("输出曲线名过长（≤16 字符）");
+  if (m.compare(QLatin1String("DEPT"), Qt::CaseInsensitive) == 0) return QStringLiteral("输出曲线名不能使用深度道名 DEPT");
   if (req.qcBandEnabled && !(req.qcLo < req.qcHi))
     return QStringLiteral("QC 门下限须小于上限");
   const auto finite = [](double v) { return std::isfinite(v); };
@@ -768,9 +766,9 @@ QString PetroPhysTaskService::validateRequest(const BatchRequest &req)
     case Formula::PhiNeutron:
       break;
     case Formula::PhiSonicWyllie:
-      if (!finite(p.dtMa) || !finite(p.dtFluid) || p.dtMa == p.dtFluid
-          || !(p.cpFactor > 0.0))
-        return QStringLiteral("声波参数非法：需 Δtma ≠ Δtf 且 Cp > 0（如砂岩 182 / 淡水 620 µs/m）");
+      if (!finite(p.dtMa) || !finite(p.dtFluid) || !(p.dtFluid > p.dtMa)
+          || !(p.cpFactor >= 1.0))
+        return QStringLiteral("声波参数非法：需 Δtfluid > Δtma 且 Cp ≥ 1（如砂岩 182 / 淡水 620 µs/m）");
       break;
     case Formula::SwArchie:
     {
@@ -802,6 +800,8 @@ bool PetroPhysTaskService::computeWell(const BatchRequest &req,
     *error = QStringLiteral("LAS 无数据曲线（仅 %1 道）").arg(cs.size());
     return false;
   }
+  if (req.outputMnemonic.compare(cs.first().name, Qt::CaseInsensitive) == 0) {
+    *error = QStringLiteral("输出曲线名 '%1' 与深度道同名").arg(req.outputMnemonic); return false; }
   out->depths = cs.first().values;
   out->values.resize(n);
   double *dst = out->values.data();
@@ -829,11 +829,7 @@ bool PetroPhysTaskService::computeWell(const BatchRequest &req,
     case Formula::VshGrClavier:
     {
       const double *gr = findCurve(cs, QStringLiteral("GR"), QStringLiteral("Gamma"));
-      if (!gr)
-      {
-        *error = QStringLiteral("找不到 GR 曲线（Gamma 家族）");
-        return false;
-      }
+      if (!gr) { *error = QStringLiteral("找不到 GR 曲线（Gamma 家族）"); return false; }
       double lo = p.grMin, hi = p.grMax;
       if (!grBaseline(gr))
         return false;
@@ -860,11 +856,7 @@ bool PetroPhysTaskService::computeWell(const BatchRequest &req,
     case Formula::PhiDensity:
     {
       const double *rhob = findCurve(cs, QStringLiteral("RHOB"), QStringLiteral("Density"));
-      if (!rhob)
-      {
-        *error = QStringLiteral("找不到密度曲线（RHOB/DEN 家族）");
-        return false;
-      }
+      if (!rhob) { *error = QStringLiteral("找不到密度曲线（RHOB/DEN 家族）"); return false; }
       phiDensity(rhob, n, p.rhoMa, p.rhoFluid, dst);
       break;
     }
@@ -996,6 +988,8 @@ bool PetroPhysTaskService::computeWell(const BatchRequest &req,
   }
 
   out->stats = curveStats(dst, n);
+  if (out->stats.valid == 0) {
+    *error = QStringLiteral("计算结果全部无效（输入曲线样点缺失或参数超出适用范围）"); return false; }
   if (req.qcBandEnabled)
   {
     // QVector<double> → anomalyIntervals 裸指针口径

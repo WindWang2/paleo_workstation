@@ -33,6 +33,21 @@ WellMapLink::WellMapLink(QObject *canvas, SelectionContext *ctx, QObject *parent
 
 WellMapLink::~WellMapLink() = default;
 
+namespace
+{
+// 只有井域来源才应驱动地图井层选中；地震/标注点等外域选择不得清空井层。
+bool isWellSelectionOrigin(const QString &origin)
+{
+  static const QStringList origins{
+      QStringLiteral("well"), QStringLiteral("well_map"), QStringLiteral("wellpanel"),
+      QStringLiteral("wellsection"), QStringLiteral("wellcomposite"), QStringLiteral("well_log"),
+      QStringLiteral("stratigraphy"), QStringLiteral("datatree"), QStringLiteral("datapreview"),
+      QStringLiteral("agent_navigation"), QStringLiteral("rebind"),
+      QStringLiteral("evidence_well"), QStringLiteral("crossplot"), QStringLiteral("tree")};
+  return origins.contains(origin);
+}
+} // namespace
+
 void WellMapLink::setWellLayer(QObject *layer, const QString &idField)
 {
   m_layerLink->setLayer(layer, idField);
@@ -40,8 +55,8 @@ void WellMapLink::setWellLayer(QObject *layer, const QString &idField)
 
 void WellMapLink::onContextSelection(const QStringList &ids, const QString &origin)
 {
-  if (!m_layerLink->layer() || origin == QLatin1String("well_map"))
-    return; // nothing to sync, or our own broadcast coming back around
+  if (!m_layerLink->layer() || !isWellSelectionOrigin(origin))
+    return; // nothing to sync, non-well domain, or our own broadcast coming back around
   m_layerLink->applyBusinessSelection(ids);
 }
 

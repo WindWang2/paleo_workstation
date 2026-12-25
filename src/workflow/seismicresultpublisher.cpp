@@ -26,7 +26,24 @@ SeismicPublicationFeedback publishSeismicAggregate(const QString &directory,
       params.value("seismicMinCoverage", 0.5).toDouble(), also,
       QStringLiteral("seismic_facies.%1.slice").arg(unit.intervalId));
   if (!report.ok) return {false, QObject::tr("层段综合发布失败：%1").arg(report.error)};
+  // 切片绑定逐条核对：部分/全部失败不得宣称「已登记切片绑定」。
+  int sliceBound = 0, sliceFailed = 0;
+  QString firstSliceError;
+  for (const auto &bind : report.sliceBinds) {
+    if (bind.ok) ++sliceBound;
+    else {
+      ++sliceFailed;
+      if (firstSliceError.isEmpty()) firstSliceError = bind.error;
+    }
+  }
+  if (sliceFailed > 0) {
+    return {false, QObject::tr("层段综合已发布，但切片绑定 %1/%2 失败：%3")
+                       .arg(sliceFailed).arg(report.sliceBinds.size())
+                       .arg(firstSliceError.isEmpty() ? QObject::tr("未知错误") : firstSliceError)};
+  }
+  const QString sliceNote = (also && sliceBound > 0)
+      ? QObject::tr("；并已登记 %1 条切片绑定").arg(sliceBound) : QString();
   return {true, QObject::tr("已发布层段综合：相码 %1，覆盖率 %2（%3）%4")
       .arg(report.aggregate.classCode).arg(report.aggregate.coverage, 0, 'f', 2)
-      .arg(report.aggregate.strategyId).arg(also ? QObject::tr("；并已登记切片绑定") : QString())};
+      .arg(report.aggregate.strategyId).arg(sliceNote)};
 }

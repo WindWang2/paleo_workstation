@@ -312,18 +312,21 @@ QVariantMap normalizePrediction( const QVariantMap &evidence, QVariantMap out )
                 tr( "证据链 schema 未知（%1），按宽容口径解析" )
                     .arg( evidence.value( QStringLiteral( "schema" ) ).toString() ) );
 
-  QVariantList inputs;
+  QVariantList inputs, acceptedInputs;
   for ( const QVariant &entry : evidence.value( QStringLiteral( "inputs" ) ).toList() )
   {
     const QVariantMap row = entry.toMap();
-    inputs << QVariantMap{ { QStringLiteral( "version_id" ), row.value( QStringLiteral( "version_id" ) ) },
-                           { QStringLiteral( "title" ), row.value( QStringLiteral( "name" ) ) },
-                           { QStringLiteral( "kind" ), row.value( QStringLiteral( "kind" ) ) },
-                           { QStringLiteral( "role" ), row.value( QStringLiteral( "role" ) ) },
-                           { QStringLiteral( "missing" ), row.value( QStringLiteral( "missing" ), false ) } };
+    const QVariantMap item{ { QStringLiteral( "version_id" ), row.value( QStringLiteral( "version_id" ) ) },
+                            { QStringLiteral( "title" ), row.value( QStringLiteral( "name" ) ) },
+                            { QStringLiteral( "kind" ), row.value( QStringLiteral( "kind" ) ) },
+                            { QStringLiteral( "role" ), row.value( QStringLiteral( "role" ) ) },
+                            { QStringLiteral( "missing" ), row.value( QStringLiteral( "missing" ), false ) } };
+    inputs << item;
+    if ( !row.value( QStringLiteral( "missing" ), false ).toBool() )
+      acceptedInputs << item;
   }
   out.insert( QStringLiteral( "declared_inputs" ), inputs );
-  out.insert( QStringLiteral( "accepted_inputs" ), inputs );
+  out.insert( QStringLiteral( "accepted_inputs" ), acceptedInputs );
 
   const QVariantMap wells = evidence.value( QStringLiteral( "support" ) ).toMap()
                                 .value( QStringLiteral( "wells" ) ).toMap();

@@ -59,10 +59,10 @@ def scan(root):
             continue
         original = path.read_text(encoding="utf-8").splitlines()
         for number, code in enumerate(without_comments(path.read_text(encoding="utf-8")).splitlines(), 1):
+            # 只剔除零边距片段，同行其它 layout 违规（setSpacing/addSpacing/FlowLayout）仍须报。
+            layout_code = re.sub(r"setContentsMargins\(\s*0,\s*0,\s*0,\s*0\s*\)", " ", code)
             for rule, pattern in PATTERNS.items():
-                if rule == "layout" and re.search(r"setContentsMargins\(\s*0,\s*0,\s*0,\s*0\s*\)", code):
-                    continue
-                for match in pattern.finditer(code):
+                for match in pattern.finditer(layout_code if rule == "layout" else code):
                     if rule == "qss" and not re.search(r"(?<![%\d])\b\d+(?:px|pt)\b", match.group()):
                         continue
                     found.append({"file": relative, "line": number, "rule": rule,

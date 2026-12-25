@@ -66,11 +66,13 @@ void XmlPreviewSession::open(const QString &path, const QString &expectedSha,
   const auto directory = m_directory;
   auto *watcher = new QFutureWatcher<XmlPreviewData>(this);
   connect(watcher, &QFutureWatcherBase::finished, this,
-          [this, watcher, generation] {
-            const auto data = watcher->future().isCanceled() ||
-                                      !watcher->future().resultCount()
-                                  ? XmlPreviewData{}
-                                  : watcher->result();
+          [this, watcher, generation, cancelled] {
+            if (cancelled->load() || watcher->future().isCanceled() ||
+                !watcher->future().resultCount()) {
+              watcher->deleteLater();
+              return; // 取消不发空 ready（任务终态由 track 落 Cancelled）
+            }
+            const auto data = watcher->result();
             watcher->deleteLater();
             if (generation == m_generation)
               emit ready(data);
@@ -147,10 +149,13 @@ void XmlPreviewSession::openModelWell(const QString &modelProject, qlonglong mod
   }
   auto *watcher = new QFutureWatcher<XmlPreviewData>(this);
   connect(watcher, &QFutureWatcherBase::finished, this,
-          [this, watcher, generation] {
-            const auto data = watcher->future().isCanceled() || !watcher->future().resultCount()
-                                  ? XmlPreviewData{}
-                                  : watcher->result();
+          [this, watcher, generation, cancelled] {
+            if (cancelled->load() || watcher->future().isCanceled() ||
+                !watcher->future().resultCount()) {
+              watcher->deleteLater();
+              return; // 取消不发空 ready（任务终态由 track 落 Cancelled）
+            }
+            const auto data = watcher->result();
             watcher->deleteLater();
             if (generation == m_generation)
               emit ready(data);

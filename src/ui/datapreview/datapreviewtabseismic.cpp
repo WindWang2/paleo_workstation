@@ -157,7 +157,9 @@ void bindTranscodeTaskUi(QProgressBar *bar, QToolButton *cancel, PaleoTask *task
     return;
   if (PaleoTask *prev = bound->data())
   {
-    QObject::disconnect(prev, nullptr, bar, nullptr);
+    // 只摘 changed→bar 与取消接线；finished 的计数/隐藏回调必须保留，
+    // 否则双通道并发时第一路的 active 永不归零（进度条残留）。
+    QObject::disconnect(prev, &PaleoTask::changed, bar, nullptr);
     QObject::disconnect(cancel, &QToolButton::clicked, prev, &PaleoTask::requestCancel);
   }
   *bound = task;

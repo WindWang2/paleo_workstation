@@ -70,6 +70,7 @@ void Seismic3DViewPanel::startSweep(SgySliceType axis, int fps) {
     sweepTimer_->setInterval(1000 / std::clamp(fps, 1, 60));
     sweepOrdinal_ = 0;
     sweepPrefetchInFlight_ = 0;
+    setProperty("paleo.sweepWaitTicks", 0);
     sweepTimer_->start();
     // #148：首帧与导出序列对齐——直接把滑杆拨到 ordinal 0（复用 setInline/
     // setCrossline/setTimeSample 链路：内建吸附/取数/changed 广播）。缺了这步
@@ -101,6 +102,7 @@ void Seismic3DViewPanel::stopSweep() {
     if (sweepTimer_)
         sweepTimer_->stop();
     sweepPrefetchInFlight_ = 0;
+    setProperty("paleo.sweepWaitTicks", 0);
 }
 
 void Seismic3DViewPanel::setSweepExportDir(const QString &dir) {
@@ -121,8 +123,30 @@ void Seismic3DViewPanel::onSweepTick() {
         // UIV-08：等当前扫帧索引的切片到位再导出并推进，避免重复旧帧/跳帧。
         const std::size_t si = static_cast<std::size_t>(sweepSlot()) % 3;
         const int currentIndex = sweepIndexAt(sweepOrdinal_);
-        if (!cachedReady_[si] || cachedIndex_[si] != currentIndex)
+        if (!cachedReady_[si] || cachedIndex_[si] != currentIndex) {
+            // UIV-08 收口：帧未就绪不能永久停摆——首 tick 重新请求当前帧，
+            // 连续等待超过超时阈值即停止扫掠并给出可见告警。
+            const int waited = property("paleo.sweepWaitTicks").toInt();
+            const int interval = sweepTimer_ ? qMax(1, sweepTimer_->interval()) : 33;
+            const int maxTicks = qMax(1, 5000 / interval);
+            if (waited == 0) {
+                if (sweepAxis_ == SgySliceType::Inline)
+                    setInline(currentIndex);
+                else if (sweepAxis_ == SgySliceType::Xline)
+                    setCrossline(currentIndex);
+                else
+                    setTimeSample(currentIndex);
+            }
+            if (waited + 1 >= maxTicks) {
+                stopSweep();
+                showInlineWarning(tr("扫掠导出中止：第 %1 帧切片未就绪（索引 %2）")
+                                      .arg(sweepExportedCount_).arg(currentIndex));
+                return;
+            }
+            setProperty("paleo.sweepWaitTicks", waited + 1);
             return;
+        }
+        setProperty("paleo.sweepWaitTicks", 0);
         QImage img = viewport_->grabViewportImage();
         if (img.isNull()) {
             const std::size_t si = static_cast<std::size_t>(sweepSlot()) % 3;

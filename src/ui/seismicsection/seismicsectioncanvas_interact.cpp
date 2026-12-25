@@ -271,12 +271,13 @@ void SeismicSectionCanvas::mouseMoveEvent(QMouseEvent *event) {
 }
 
 void SeismicSectionCanvas::mouseReleaseEvent(QMouseEvent *event) {
-    if (m_zoneDraftActive && event->button() == Qt::LeftButton) {
+    if (m_zoneDraftActive) {
+        const bool commit = event->button() == Qt::LeftButton;
         m_zoneDraftActive = false;
         const QPoint p0 = m_zoneDraftStart;
         const QPoint p1 = event->pos();
         update();
-        if (hasData() && m_orientation == SectionOrientation::Vertical && std::abs(p1.x() - p0.x()) >= 4) {
+        if (commit && hasData() && m_orientation == SectionOrientation::Vertical && std::abs(p1.x() - p0.x()) >= 4) {
             const double t0 = std::clamp(pixelToTrace(std::min(p0.x(), p1.x())), 0.0, double(std::max(0, m_traces - 1)));
             const double t1 = std::clamp(pixelToTrace(std::max(p0.x(), p1.x())), 0.0, double(std::max(0, m_traces - 1)));
             const double f0 = m_traces > 1 ? t0 / double(m_traces - 1) : 0.0;
@@ -287,7 +288,14 @@ void SeismicSectionCanvas::mouseReleaseEvent(QMouseEvent *event) {
         }
         return;
     }
-    if (!m_draggingMarkerId.isEmpty() && event->button() == Qt::LeftButton) {
+    if (!m_draggingMarkerId.isEmpty()) {
+        if (event->button() != Qt::LeftButton) {
+            // 非左键释放：放弃拖拽（与断层草稿同款），不提交移动
+            m_draggingMarkerId.clear();
+            setCursor(Qt::CrossCursor);
+            update();
+            return;
+        }
         const QString id = m_draggingMarkerId;
         m_draggingMarkerId.clear();
         setCursor(Qt::CrossCursor);

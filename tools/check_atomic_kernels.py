@@ -40,12 +40,17 @@ def main() -> int:
                 failed = True
     cmake = (ROOT / "cmake/paleo-modules-data.cmake").read_text(encoding="utf-8")
     start = cmake.find("add_library(paleo_algorithms_obj OBJECT")
-    end = cmake.find("target_link_libraries(paleo_algorithms_obj", start)
-    link = cmake[end:cmake.find("\n", end)]
-    for token in ("paleo_ui", "paleo_store", "paleo_workflow"):
-        if token in link:
-            print(f"paleo_algorithms links {token}")
-            failed = True
+    end = cmake.find("target_link_libraries(paleo_algorithms_obj", start) if start >= 0 else -1
+    if start < 0 or end <= start:
+        print("missing add_library/target_link_libraries(paleo_algorithms_obj ...) declaration in cmake/paleo-modules-data.cmake")
+        failed = True
+    else:
+        link_end = cmake.find("\n", end)
+        link = cmake[end:link_end if link_end >= 0 else len(cmake)]
+        for token in ("paleo_ui", "paleo_store", "paleo_workflow"):
+            if token in link:
+                print(f"paleo_algorithms links {token}")
+                failed = True
     if failed:
         return 1
     print("atomic kernel boundary: ok")

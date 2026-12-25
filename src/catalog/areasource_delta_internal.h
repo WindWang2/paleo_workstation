@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QPointer>
 #include <paleo_data/model_changes.h>
+#include <cmath>
 #include <memory>
 #include <utility>
 
@@ -34,12 +35,15 @@ paleo::VoidResult applyItem(DataCatalog &catalog,Cache &cache,const paleo::data:
 paleo::VoidResult prepareItem(DataCatalog &catalog,Cache &cache,const paleo::data::ModelChangeItem &item);
 
 // sampleInterval and firstTime share timeUnit. ms/us/s become microseconds and
-// milliseconds. An empty unit stays undeclared (both outputs 0). Any other
-// unit fails instead of storing a zero interval.
+// milliseconds. An empty unit stays undeclared (both outputs 0). Missing
+// (non-finite) sampling is undeclared too: bootstrap reads DB null as NaN and
+// delta reads JSON null/missing as NaN, so both paths store 0 instead of
+// failing a NOT NULL column or silently treating null as zero. Any other unit
+// fails instead of storing a zero interval.
 inline paleo::VoidResult assignSurveyTimeAxis(const QString &timeUnit, double sampleInterval, double firstTime,
                                               double *sampleIntervalUs, double *startTimeMs) {
   const QString unit = timeUnit.trimmed().toLower();
-  if (unit.isEmpty()) {
+  if (unit.isEmpty() || !std::isfinite(sampleInterval) || !std::isfinite(firstTime)) {
     *sampleIntervalUs = 0;
     *startTimeMs = 0;
     return ok();

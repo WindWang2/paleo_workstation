@@ -5,6 +5,7 @@
 #include "../l1_synthetic_trace_fixture.h"
 #include "metadata/layermanifest.h"
 #include "services/timedepthdependencies.h"
+#include "workflow/capabilitygateway.h"
 #include "workflow/synthetictraceoperation.h"
 
 #include <QCryptographicHash>
@@ -20,6 +21,19 @@
 
 using namespace l1_fixture;
 using namespace paleo::synthetic_atom;
+
+// 记录 manifest 中某端口的工程相对路径（测试直读私有文件做篡改/比对）。
+static QString artifactRelativePath( const QString &projectDir, const QString &operationId, const QString &portId )
+{
+  paleo::capability::OperationLog log( projectDir + QStringLiteral( "/.paleo/capability-ops" ), projectDir, {} );
+  const auto found = log.lookupRecordById( operationId );
+  if( found.code != QLatin1String( "found" ) )
+    return {};
+  for( const QJsonValue &v : found.record.artifactManifest.value( QStringLiteral( "ports" ) ).toArray() )
+    if( v.toObject().value( QStringLiteral( "portId" ) ).toString() == portId )
+      return v.toObject().value( QStringLiteral( "path" ) ).toString();
+  return {};
+}
 
 class TestL1SyntheticOperations : public QObject
 {
@@ -375,21 +389,15 @@ private slots:
     const QString compId = comp.json.value( QStringLiteral( "operationId" ) ).toString();
 
     // 篡改阶段目录中的 AMPLITUDE.f32le 后，认证读取必须立即报 result_changed
-    const QString privDir = p.fix.project + QStringLiteral( "/.paleo/capability-ops/" ) + compId;
-    QString ampFile;
-    QString qcFile;
-    for( const QFileInfo &fi : QDir( privDir ).entryInfoList( QDir::Files ) )
-    {
-      if( fi.fileName().contains( QLatin1String( "AMPLITUDE" ) ) || fi.fileName().endsWith( QLatin1String( ".f32le" ) ) )
-        ampFile = fi.absoluteFilePath();
-      else if( fi.fileName().endsWith( QLatin1String( ".json" ) ) )
-        qcFile = fi.absoluteFilePath();
-    }
-    if( !ampFile.isEmpty() )
+    const QString ampRel = artifactRelativePath( p.fix.project, compId, QString::fromLatin1( kAmplitudePort ) );
+    QVERIFY2( !ampRel.isEmpty(), "AMPLITUDE 产物路径必须能从 artifactManifest 解析" );
+    const QString ampFile = QDir( p.fix.project ).filePath( ampRel );
+    QVERIFY2( QFileInfo::exists( ampFile ), qPrintable( ampFile ) );
     {
       QFile f( ampFile );
       QVERIFY( f.open( QIODevice::ReadWrite ) );
       QByteArray b = f.readAll();
+      QVERIFY( !b.isEmpty() );
       b[0] = char( b[0] ^ 0x55 );
       f.seek( 0 );
       f.write( b );
@@ -397,10 +405,12 @@ private slots:
       const ToolResult tamperedAmp = p.fix.runTool(
           QStringLiteral( "paleo.synthetic_trace_read" ), { { QStringLiteral( "operation_id" ), compId } } );
       QVERIFY( !tamperedAmp.ok );
-      QVERIFY( tamperedAmp.code() == QLatin1String( "result_changed" ) ||
+      QVERIFY2( tamperedAmp.code() == QLatin1String( "result_changed" ) ||
                tamperedAmp.code() == QLatin1String( "synthetic_result_invalid" ) ||
                tamperedAmp.code() == QLatin1String( "artifact_tampered" ) ||
-               tamperedAmp.code().contains( QLatin1String( "integrity" ) ) );
+               tamperedAmp.code() == QLatin1String( "artifact_changed" ) ||
+               tamperedAmp.code().contains( QLatin1String( "integrity" ) ),
+               qPrintable(tamperedAmp.code()) );
     }
 
     // 另一调用方作用域无法读取 compId

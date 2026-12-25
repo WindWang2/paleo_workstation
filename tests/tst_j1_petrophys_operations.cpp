@@ -439,7 +439,7 @@ private slots:
     const int versionsBefore = int( fixture.catalog.versions().size() );
     const QJsonObject corrupted = fixture.curveCall( "fault-2", "publish", QJsonObject{ { "source_operation_id", compute } }, QJsonObject(), &ok );
     QVERIFY( !ok );
-    QVERIFY( corrupted.value( QStringLiteral( "code" ) ).toString() != QStringLiteral( "committed" ) );
+    QCOMPARE( corrupted.value( QStringLiteral( "code" ) ).toString(), QStringLiteral( "artifact_changed" ) );
     QCOMPARE( fixture.catalog.versions().size(), versionsBefore );
     QVERIFY( lasFile.open( QIODevice::WriteOnly | QIODevice::Truncate ) );
     QCOMPARE( lasFile.write( original ), original.size() );

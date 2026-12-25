@@ -38,7 +38,7 @@ class PaleoShapePreview
       if (cursor)
         endpoint = QgsPoint(cursor->x(), cursor->y());
       else if (points.size() > minimum)
-        endpoint = points.at(minimum);
+        endpoint = points.last(); // 用最新点：退化顶点不再永久卡住后续点击
       else
         return {};
       if (kind == QLatin1String("rect"))
@@ -54,7 +54,15 @@ class PaleoShapePreview
           return {};
         return QgsGeometry(QgsCircle(points.first(), radius).toPolygon(24));
       }
-      const QgsEllipse ellipse = QgsEllipse::fromCenter2Points(points.first(), points.at(1), endpoint);
+      // 椭圆：跳过与圆心重合的退化轴点，端点取最新点/光标。
+      const int lastAnchor = cursor ? points.size() : points.size() - 1;
+      int anchor = 1;
+      while (anchor < lastAnchor &&
+             qgsDoubleNear(points.at(anchor).distance(points.first()), 0.0))
+        ++anchor;
+      if (anchor >= lastAnchor)
+        return {};
+      const QgsEllipse ellipse = QgsEllipse::fromCenter2Points(points.first(), points.at(anchor), endpoint);
       if (ellipse.isEmpty())
         return {};
       return QgsGeometry(ellipse.toPolygon(36));

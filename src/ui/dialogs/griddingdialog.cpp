@@ -281,6 +281,7 @@ QString showVolumeReport(QWidget *parent, const QString &title,
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, Qt::Horizontal, &dlg);
   auto *exportBtn = buttons->addButton(QObject::tr("导出 CSV…"), QDialogButtonBox::ActionRole);
   exportBtn->setObjectName(QStringLiteral("volumeReportExportButton"));
+  QString exported;
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::close);
   QObject::connect(exportBtn, &QPushButton::clicked, &dlg, [&]()
   {
@@ -298,6 +299,7 @@ QString showVolumeReport(QWidget *parent, const QString &title,
       return;
     }
     PaleoNotify::information(parent, QObject::tr("导出完成"), path);
+    exported = path;
   });
 
   auto *lay = new QVBoxLayout(&dlg);
@@ -305,7 +307,7 @@ QString showVolumeReport(QWidget *parent, const QString &title,
   lay->addWidget(buttons);
   dlg.setLayout(lay);
   dlg.exec();
-  return QString();
+  return exported;
 }
 
 } // namespace PaleoGriddingDialog

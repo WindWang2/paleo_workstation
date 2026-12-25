@@ -321,7 +321,7 @@ void TestVdbTransferStore::invalidEnumsAreHandled()
   QVERIFY(stored);
   QCOMPARE(stored->direction, VdbDirection::Download);
   QCOMPARE(stored->objectType, VdbObjectType::Well);
-  QCOMPARE(stored->stage, VdbTransferStage::Queued);
+  QCOMPARE(stored->stage, VdbTransferStage::Cancelled); // 重开时 Queued 按中断记录归位
 }
 
 void TestVdbTransferStore::unknownEnumsAreRejectedAndBackedUp()

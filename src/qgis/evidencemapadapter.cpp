@@ -233,7 +233,6 @@ bool EvidenceMapAdapter::showExtent(bool locate, QString *error) {
         QgsCoordinateTransform transform(sourceCrs, m_canvas->mapSettings().destinationCrs(),
                                          m_canvas->mapSettings().transformContext());
         if (!transform.isValid()) return fail(error, tr("来源图层空间范围坐标转换失败"));
-        if (!transform.isValid()) return fail(error, tr("版本地图范围坐标转换失败"));
         extent = transform.transformBoundingBox(extent);
       }
     } catch (const QgsCsException &) { return fail(error, tr("版本地图范围坐标转换失败")); }

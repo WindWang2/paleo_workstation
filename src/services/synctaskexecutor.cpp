@@ -6,6 +6,7 @@
 #include <QTimer>
 
 #include <atomic>
+#include <memory>
 #include <stdexcept>
 
 namespace paleo::tasks {
@@ -62,8 +63,15 @@ TaskVerdict verdictFor(PaleoTaskService &executor, Gate gate, const QString &fai
     return verdict;
   }
 
-  std::atomic<bool> ran{false};
-  std::atomic<QThread *> worker{nullptr};
+  struct GateState {
+    std::atomic<bool> ran{false};
+    std::atomic<QThread *> worker{nullptr};
+    Gate gate = Gate::Failure;
+    QString failText;
+  };
+  auto state = std::make_shared<GateState>();
+  state->gate = gate;
+  state->failText = failure.isEmpty() ? QStringLiteral("任务失败") : failure;
   QObject cancelHook;
   if (gate == Gate::Cancel) {
     QObject::connect(&executor, &PaleoTaskService::taskAdded, &cancelHook,
@@ -72,16 +80,15 @@ TaskVerdict verdictFor(PaleoTaskService &executor, Gate gate, const QString &fai
                          task->requestCancel();
                      });
   }
-  const QString failText = failure.isEmpty() ? QStringLiteral("任务失败") : failure;
   PaleoTask *task = executor.start(
       QStringLiteral("gated"),
-      [&](PaleoTask *) {
-        worker.store(QThread::currentThread());
-        ran.store(true);
-        if (gate == Gate::FailureException)
+      [state](PaleoTask *) {
+        state->worker.store(QThread::currentThread());
+        state->ran.store(true);
+        if (state->gate == Gate::FailureException)
           throw std::runtime_error("boom");
-        if (gate == Gate::Failure)
-          return failText;
+        if (state->gate == Gate::Failure)
+          return state->failText;
         return QString();
       },
       QString(), /*quiet=*/true);
@@ -98,9 +105,11 @@ TaskVerdict verdictFor(PaleoTaskService &executor, Gate gate, const QString &fai
   QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
   timer.start(5000);
   loop.exec();
+  if (task->running())
+    task->requestCancel();
   if (workerThread)
-    *workerThread = worker.load();
-  return fromTask(task, ran.load());
+    *workerThread = state->worker.load();
+  return fromTask(task, state->ran.load());
 }
 
 void SyncTaskExecutor::dispatch(PaleoTask *task, std::function<QString(PaleoTask *)> work,

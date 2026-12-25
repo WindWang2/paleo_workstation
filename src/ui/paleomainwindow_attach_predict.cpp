@@ -117,6 +117,11 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
                       return QString();
                     return job->error.isEmpty() ? QObject::tr("预测失败") : job->error;
                   });
+              if (!task) {
+                predictPage->setRunBusy(false);
+                logFail(tr("无法启动预测任务"));
+                return;
+              }
               QObject::connect(task, &PaleoTask::changed, predictPage,
                                [predictPage, task] {
                                  const int pct = task->percent();

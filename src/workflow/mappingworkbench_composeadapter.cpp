@@ -95,9 +95,11 @@ void MappingWorkbench::publishFactorAlias(const QString &h, const QString &id) {
   }
   QString error;
   if (!d.layerId.isEmpty() && !m_layers->declare(d, &error)) {
-    emit errorOccurred(error);
+    m_factorAliasError = error.isEmpty() ? tr("成果别名图层声明失败") : error;
+    emit errorOccurred(m_factorAliasError);
     return;
   }
+  m_factorAliasError.clear();
   emit changed();
   emit productReady(h, d.layerId.isEmpty() ? id : d.layerId);
 }

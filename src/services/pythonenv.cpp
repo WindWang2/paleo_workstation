@@ -163,6 +163,14 @@ void PythonEnvService::startStep( const QString &step, const QString &program,
         const QString program = m_proc->program();
         m_proc->deleteLater();
         m_proc = nullptr;
+        if ( m_killTimer )
+        {
+          m_killTimer->stop();
+          delete m_killTimer;
+          m_killTimer = nullptr;
+        }
+        m_cancelRequested = false;
+        m_timedOut = false;
         emit stepFinished( step, false, tr( "无法启动进程：%1" ).arg( program ) );
         emit busyChanged( false );
       },
@@ -180,14 +188,14 @@ void PythonEnvService::startStep( const QString &step, const QString &program,
                m_killTimer = nullptr;
              }
              QString message;
-             if ( m_timedOut )
+             if ( status == QProcess::NormalExit && exitCode == 0 )
+               message = QString();
+             else if ( m_timedOut )
                message = tr( "步骤超时（超过 %1 秒），已终止：%2" )
                              .arg( m_timeoutMs / 1000 )
                              .arg( program );
              else if ( m_cancelRequested )
                message = tr( "已取消：%1" ).arg( program );
-             else if ( status == QProcess::NormalExit && exitCode == 0 )
-               message = QString();
              else
                message = tr( "%1 退出码 %2" ).arg( program ).arg( exitCode );
              const bool ok = message.isEmpty();
@@ -203,7 +211,7 @@ void PythonEnvService::startStep( const QString &step, const QString &program,
     auto *timeoutTimer = new QTimer( m_proc );
     timeoutTimer->setSingleShot( true );
     connect( timeoutTimer, &QTimer::timeout, this, [this] {
-      if ( !m_proc || m_killTimer )
+      if ( !m_proc || m_killTimer || m_proc->state() == QProcess::NotRunning )
         return;
       m_timedOut = true;
       terminateGracefully();
@@ -214,7 +222,7 @@ void PythonEnvService::startStep( const QString &step, const QString &program,
 
 void PythonEnvService::cancel()
 {
-  if ( !m_proc || m_killTimer )
+  if ( !m_proc || m_killTimer || m_proc->state() == QProcess::NotRunning )
     return;
   m_cancelRequested = true;
   terminateGracefully();

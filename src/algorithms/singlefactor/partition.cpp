@@ -588,7 +588,41 @@ BarrierGrid labelInterpretationPartition( const GridSpec &grid,
       out.ambiguous.push_back( std::move( amb ) );
       continue;
     }
-    const std::vector<Point2> single{ Point2{ sample.x, sample.y } };
+    const Point2 point{ sample.x, sample.y };
+    const Point2 originCenter = cellCenter( grid, 0, 0 );
+    const Point2 lastCenter = cellCenter( grid, grid.cols - 1, grid.rows - 1 );
+    const double dx = std::abs( grid.pixelWidth );
+    const double dy = std::abs( grid.pixelHeight );
+    const bool inside = !( sample.x < originCenter.x - 0.51 * dx ||
+                           sample.x > lastCenter.x + 0.51 * dx ||
+                           sample.y < lastCenter.y - 0.51 * dy ||
+                           sample.y > originCenter.y + 0.51 * dy );
+    bool barrierCell = false;
+    if ( inside )
+    {
+      const int col = static_cast<int>( std::lround(
+          std::clamp( ( sample.x - originCenter.x ) / dx, -2.0e9, 2.0e9 ) ) );
+      const int row = static_cast<int>( std::lround(
+          std::clamp( ( originCenter.y - sample.y ) / dy, -2.0e9, 2.0e9 ) ) );
+      if ( row >= 0 && row < grid.rows && col >= 0 && col < grid.cols )
+        barrierCell = partition.regionIds[static_cast<std::size_t>( row ) *
+                                              static_cast<std::size_t>( grid.cols ) +
+                                          static_cast<std::size_t>( col )] < 0;
+    }
+    const bool onBarrier =
+        barrierCell || pointOnBarriers( point, partition.partitionBarriers, std::max( tolerance, 0.0 ) );
+    if ( !inside || onBarrier )
+    {
+      AmbiguousSample amb;
+      amb.stableRowId = sample.stableRowId;
+      amb.x = sample.x;
+      amb.y = sample.y;
+      amb.reason = !inside ? "井点不在分区网格内，解释分区不能判定归属"
+                           : "井点落在解释分区屏障上，需明确归属";
+      out.ambiguous.push_back( std::move( amb ) );
+      continue;
+    }
+    const std::vector<Point2> single{ point };
     const std::vector<int> region =
         assignWellRegions( single, grid, partition.regionIds, true );
     const int own = region.front();
@@ -598,15 +632,12 @@ BarrierGrid labelInterpretationPartition( const GridSpec &grid,
       amb.stableRowId = sample.stableRowId;
       amb.x = sample.x;
       amb.y = sample.y;
-      amb.reason = own == kWellPending && !partition.conflicts.empty()
-                       ? "井点不在分区网格内，解释分区不能判定归属"
-                       : "井点落在解释分区屏障上，需明确归属";
+      amb.reason = "井点不在分区网格内，解释分区不能判定归属";
       out.ambiguous.push_back( std::move( amb ) );
       continue;
     }
     out.sampleComponent[si] = own;
   }
-  (void )tolerance;
   return out;
 }
 

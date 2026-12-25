@@ -427,6 +427,12 @@ PaleoDecorationManager *PaleoDecorationManager::forCanvasWidget( QWidget *canvas
   return c ? new PaleoDecorationManager( c, parent ) : nullptr;
 }
 
+PaleoDecorationManager::~PaleoDecorationManager()
+{
+  if ( mOverlay )
+    delete mOverlay.data(); // 子对象随 viewport 销毁时 QPointer 已置空
+}
+
 PaleoDecorationManager::PaleoDecorationManager( QgsMapCanvas *canvas, QObject *parent )
   : QObject( parent ? parent : static_cast<QObject *>( canvas ) )
   , mCanvas( canvas )

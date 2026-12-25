@@ -229,13 +229,14 @@ void ObjectModelTests::objectPriorityOverridesBackground()
   QVERIFY2(applyObjectOverride(objects, &background, &err), qPrintable(err));
 
   int overridden = 0;
+  int changed = 0;
   for (std::size_t cell = 0; cell < background.values.size(); ++cell)
   {
     if (std::isfinite(objects.values[cell]))
     {
       QCOMPARE(background.values[cell], 99.5f);
-      QVERIFY(before[cell] != background.values[cell] ||
-              before[cell] == 99.5f); // 覆盖生效（或背景恰好同值的退化格）
+      if (before[cell] != background.values[cell])
+        ++changed;
       ++overridden;
     }
     else
@@ -244,6 +245,7 @@ void ObjectModelTests::objectPriorityOverridesBackground()
     }
   }
   QVERIFY(overridden > 0);
+  QVERIFY2(changed > 0, "对象覆盖必须实际改写至少一个格的值");
   QVERIFY(background.filledCells >= filledBefore);
 }
 

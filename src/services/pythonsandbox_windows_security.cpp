@@ -29,7 +29,10 @@ bool descriptor(PSID readSid,DWORD full,DWORD read,PACL *out,QString *error) {
 bool capability(const wchar_t *name,PSID &sid,PSID *&groups,DWORD &count,QString *error) {
   PSID *sids=nullptr;DWORD sidCount=0;
   if(!api().derive(name,&groups,&count,&sids,&sidCount)){*error=winError("capability",GetLastError());return false;}
-  if(sidCount!=1){for(DWORD i=0;i<sidCount;++i)LocalFree(sids[i]);LocalFree(sids);*error="capability_count";return false;}
+  if(sidCount!=1){
+    for(DWORD i=0;i<sidCount;++i)LocalFree(sids[i]);LocalFree(sids);
+    if(groups){for(DWORD i=0;i<count;++i)LocalFree(groups[i]);LocalFree(groups);groups=nullptr;}count=0;
+    *error="capability_count";return false;}
   sid=sids[0];LocalFree(sids);return true;
 }
 bool secureRegistry(HKEY root,PSID sid,int &count,QString *error) {

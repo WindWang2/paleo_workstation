@@ -243,8 +243,16 @@ WellSectionAgentDisplay::ApplyOutcome WellSectionAgentDisplay::applyTracks(
 
   QVector<int> orderAssign(next.size(), -1);
   QSet<int> orderedItems;
+  QSet<int> patchedTracks;
   for (int pi = 0; pi < patches.size(); ++pi) {
     const TrackPatch &tp = patches.at(pi);
+    // 同轨重复 patch 会让带 order 的项重复计入 orderedItems 并造成重排越界。
+    if (patchedTracks.contains(tp.trackIndex)) {
+      out.code = QStringLiteral("duplicate_track_ref");
+      out.field = QStringLiteral("tracks.%1.track_ref").arg(pi);
+      return out;
+    }
+    patchedTracks.insert(tp.trackIndex);
     int pos = -1;
     for (int j = 0; j < next.size(); ++j)
       if (next.at(j).baseIndex == tp.trackIndex) {

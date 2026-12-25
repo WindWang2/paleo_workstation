@@ -51,8 +51,8 @@ double snapDepth(double rawDepth, const QVector<MarkerLine> &markers,
       }
     }
     if (bestDist <= thresholdMeters)
-      snapped = bestDepth;
-    else if (!snapToGrid || gridStep <= 0.0)
+      return bestDepth; // 标志层优先：命中后不再被网格吸附二次覆盖
+    if (!snapToGrid || gridStep <= 0.0)
       return snapped;
   }
 

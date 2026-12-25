@@ -122,10 +122,10 @@ WorkbookReadResult readSpreadsheetMl( const QString &path, QXmlStreamReader &rea
   qint64 cellBudget = cellLimit;
   bool visitorOk = true;
   const QString source = QStringLiteral( "工作簿 %1" ).arg( path );
-
   const auto finishRow = [&]() {
     if ( !inRow )
       return;
+    if ( rowHasError ) cellBudget -= row.size(); // IO-03-F02：错误行同样扣预算，防 16384 列绕过
     if ( !rowHasError )
     {
       if ( sheet.headers.isEmpty() )
@@ -165,7 +165,6 @@ WorkbookReadResult readSpreadsheetMl( const QString &path, QXmlStreamReader &rea
     sheet = WorkbookSheet();
     inSheet = false;
   };
-
   while ( !reader.atEnd() )
   {
     if (!visitorOk) { result.error = QStringLiteral("工作表行读取被调用方拒绝"); return result; }
@@ -753,6 +752,7 @@ WorkbookReadResult readXlsx( const QString &path, const QByteArray &provided = {
     const auto finishRow = [&]() {
       if ( !inRow )
         return;
+      if ( rowHasError ) cellBudget -= row.size(); // IO-03-F02：错误行同样扣预算
       if ( !rowHasError && sheet.headers.isEmpty() )
       {
         if ( rowHasAnyText( row ) )

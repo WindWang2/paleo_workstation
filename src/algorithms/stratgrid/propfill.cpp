@@ -301,12 +301,32 @@ public:
       // 最大堆存当前最近 K 个 (d2, 下标)。
       std::vector<std::pair<double, int>> heap;
       heap.reserve(kIdwMaxNeighbors + 1);
+      auto consider = [&](int s) {
+        const double d2 = dist2(m_seeds[static_cast<std::size_t>(s)], i, j, k);
+        if (heap.size() < kIdwMaxNeighbors)
+        {
+          heap.emplace_back(d2, s);
+          std::push_heap(heap.begin(), heap.end());
+        }
+        else if (std::make_pair(d2, s) < heap.front())  // 并列按种子序，确定性
+        {
+          std::pop_heap(heap.begin(), heap.end());
+          heap.back() = {d2, s};
+          std::push_heap(heap.begin(), heap.end());
+        }
+      };
       const int c[3] = {std::clamp((i - m_lo[0]) / m_bin[0], 0, m_n[0] - 1),
                         std::clamp((j - m_lo[1]) / m_bin[1], 0, m_n[1] - 1),
                         std::clamp((k - m_lo[2]) / m_bin[2], 0, m_n[2] - 1)};
       // 查询点在箱网格外时 c 已夹到最近箱：壳 r 内各箱到查询点仍至少相距
       // (r-1) 个最小箱步（保守下界，KNN 精确）。
       const int maxR = std::max({m_n[0], m_n[1], m_n[2]});
+      auto visitBin = [&](int x, int y, int z) {
+        if (x < 0 || y < 0 || z < 0 || x >= m_n[0] || y >= m_n[1] || z >= m_n[2])
+          return;
+        for (const int s : m_cells[cellOf(x, y, z)])
+          consider(s);
+      };
       for (int r = 0; r <= maxR; ++r)
       {
         if (heap.size() >= kIdwMaxNeighbors)
@@ -315,30 +335,33 @@ public:
           if (bound * bound > heap.front().first)
             break;
         }
-        for (int x = c[0] - r; x <= c[0] + r; ++x)
-          for (int y = c[1] - r; y <= c[1] + r; ++y)
-            for (int z = c[2] - r; z <= c[2] + r; ++z)
-            {
-              if (std::max({std::abs(x - c[0]), std::abs(y - c[1]), std::abs(z - c[2])}) != r)
-                continue;
-              if (x < 0 || y < 0 || z < 0 || x >= m_n[0] || y >= m_n[1] || z >= m_n[2])
-                continue;
-              for (const int s : m_cells[cellOf(x, y, z)])
-              {
-                const double d2 = dist2(m_seeds[static_cast<std::size_t>(s)], i, j, k);
-                if (heap.size() < kIdwMaxNeighbors)
-                {
-                  heap.emplace_back(d2, s);
-                  std::push_heap(heap.begin(), heap.end());
-                }
-                else if (std::make_pair(d2, s) < heap.front())  // 并列按种子序，确定性
-                {
-                  std::pop_heap(heap.begin(), heap.end());
-                  heap.back() = {d2, s};
-                  std::push_heap(heap.begin(), heap.end());
-                }
-              }
-            }
+        // 只遍历 Chebyshev 距离恰为 r 的壳面并裁到箱界内：旧实现每壳扫
+        // (2r+1)^3 且越界箱在体内 continue，单柱多层种子时整片空转。
+        const int x0 = std::max(0, c[0] - r), x1 = std::min(m_n[0] - 1, c[0] + r);
+        const int y0 = std::max(0, c[1] - r), y1 = std::min(m_n[1] - 1, c[1] + r);
+        const int zi0 = std::max(0, c[2] - r + 1), zi1 = std::min(m_n[2] - 1, c[2] + r - 1);
+        const int yi0 = std::max(0, c[1] - r + 1), yi1 = std::min(m_n[1] - 1, c[1] + r - 1);
+        for (int x = x0; x <= x1; ++x)
+          for (int y = y0; y <= y1; ++y)
+          {
+            visitBin(x, y, c[2] - r);
+            if (r > 0)
+              visitBin(x, y, c[2] + r);
+          }
+        for (int x = x0; x <= x1; ++x)
+          for (int z = zi0; z <= zi1; ++z)
+          {
+            visitBin(x, c[1] - r, z);
+            if (r > 0)
+              visitBin(x, c[1] + r, z);
+          }
+        for (int y = yi0; y <= yi1; ++y)
+          for (int z = zi0; z <= zi1; ++z)
+          {
+            visitBin(c[0] - r, y, z);
+            if (r > 0)
+              visitBin(c[0] + r, y, z);
+          }
       }
       std::sort(heap.begin(), heap.end());
       for (const auto &[d2, s] : heap)
@@ -866,12 +889,13 @@ bool readPropertyBlob(const QByteArray &blob, PropertyVolume *volume, QJsonObjec
     return false;
   }
   const quint32 jsonLen = qFromLittleEndian<quint32>(reinterpret_cast<const uchar *>(blob.constData() + 7));
-  if (jsonLen == 0 || 11 + static_cast<int>(jsonLen) > blob.size())
+  const qint64 jsonLen64 = static_cast<qint64>(jsonLen);
+  if (jsonLen == 0 || 11 + jsonLen64 > static_cast<qint64>(blob.size()))
   {
     setError(error, QStringLiteral("属性体头长度损坏"));
     return false;
   }
-  const QByteArray json = blob.mid(11, static_cast<int>(jsonLen));
+  const QByteArray json = blob.mid(11, static_cast<qsizetype>(jsonLen64));
   QJsonParseError parseErr;
   const QJsonDocument doc = QJsonDocument::fromJson(json, &parseErr);
   if (parseErr.error != QJsonParseError::NoError || !doc.isObject())
@@ -914,7 +938,7 @@ bool readPropertyBlob(const QByteArray &blob, PropertyVolume *volume, QJsonObjec
   }
   const int n = static_cast<int>(n64);
   const int cells = static_cast<int>(cells64);
-  const char *cursor = blob.constData() + 11 + static_cast<int>(jsonLen);
+  const char *cursor = blob.constData() + 11 + static_cast<qsizetype>(jsonLen64);
   const auto readFloats = [&](int count, std::vector<float> *dst) {
     dst->resize(static_cast<std::size_t>(count));
     std::memcpy(dst->data(), cursor, static_cast<std::size_t>(count) * sizeof(float));

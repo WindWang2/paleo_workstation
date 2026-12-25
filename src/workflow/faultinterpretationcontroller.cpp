@@ -138,17 +138,17 @@ QString FaultInterpretationController::addFault(const QString &name,
     if (!m_editStack->push(
         tr("新建断层 %1").arg(unique),
         [this, faultId] {
-            m_set.removeFault(faultId);
-            return commitModel();
+            return commitMutation([&] { m_set.removeFault(faultId); });
         },
         [this, faultId, unique, interpreter] {
-            Fault f;
-            f.id = faultId;
-            f.name = unique;
-            f.interpreter = interpreter;
-            f.visible = true;
-            m_set.insertFault(f);
-            return commitModel();
+            return commitMutation([&] {
+                Fault f;
+                f.id = faultId;
+                f.name = unique;
+                f.interpreter = interpreter;
+                f.visible = true;
+                m_set.insertFault(f);
+            });
         }))
         return QString(); // 落盘失败：不入账、不拾取（#480 P3-4）
     m_activeFaultId = faultId; // 新建即拾取目标
@@ -177,22 +177,24 @@ QPair<QString, QString> FaultInterpretationController::addStick(const FaultStick
     const bool ok = m_editStack->push(
         tr("拾取断层棒 %1").arg(stick.id),
         [this, faultId, stick, createFault] {
-            m_set.removeStick(faultId, stick.id);
-            if (createFault)
-                dropFaultIfEmpty(m_set, faultId);
-            return commitModel();
+            return commitMutation([&] {
+                m_set.removeStick(faultId, stick.id);
+                if (createFault)
+                    dropFaultIfEmpty(m_set, faultId);
+            });
         },
         [this, faultId, name, interpreter, stick, createFault] {
-            if (createFault && !m_set.faultById(faultId)) {
-                Fault f;
-                f.id = faultId;
-                f.name = name;
-                f.interpreter = interpreter;
-                f.visible = true;
-                m_set.insertFault(f);
-            }
-            m_set.addStick(faultId, stick, nullptr);
-            return commitModel();
+            return commitMutation([&] {
+                if (createFault && !m_set.faultById(faultId)) {
+                    Fault f;
+                    f.id = faultId;
+                    f.name = name;
+                    f.interpreter = interpreter;
+                    f.visible = true;
+                    m_set.insertFault(f);
+                }
+                m_set.addStick(faultId, stick, nullptr);
+            });
         });
     if (!ok)
         return {}; // 落盘失败：不入账、拒绝本次拾取（#480 P3-4）
@@ -211,12 +213,10 @@ bool FaultInterpretationController::removeStick(const QString &faultId, const QS
     const bool ok = m_editStack->push(
         tr("删除断层棒 %1").arg(stickId),
         [this, faultId, snapshot] {
-            m_set.addStick(faultId, snapshot, nullptr);
-            return commitModel();
+            return commitMutation([&] { m_set.addStick(faultId, snapshot, nullptr); });
         },
         [this, faultId, stickId] {
-            m_set.removeStick(faultId, stickId);
-            return commitModel();
+            return commitMutation([&] { m_set.removeStick(faultId, stickId); });
         });
     return ok;
 }
@@ -233,15 +233,17 @@ bool FaultInterpretationController::removeFault(const QString &faultId)
     const bool ok = m_editStack->push(
         tr("删除断层 %1").arg(f->name),
         [this, snapshot, activeSnapshot] {
-            m_set.insertFault(snapshot);
-            m_activeFaultId = activeSnapshot;
-            return commitModel();
+            return commitMutation([&] {
+                m_set.insertFault(snapshot);
+                m_activeFaultId = activeSnapshot;
+            });
         },
         [this, faultId] {
-            m_set.removeFault(faultId);
-            if (m_activeFaultId == faultId)
-                m_activeFaultId.clear();
-            return commitModel();
+            return commitMutation([&] {
+                m_set.removeFault(faultId);
+                if (m_activeFaultId == faultId)
+                    m_activeFaultId.clear();
+            });
         });
     return ok;
 }
@@ -257,12 +259,10 @@ bool FaultInterpretationController::renameFault(const QString &faultId, const QS
     const bool ok = m_editStack->push(
         tr("重命名断层 %1→%2").arg(oldName, newName),
         [this, faultId, oldName] {
-            m_set.renameFault(faultId, oldName);
-            return commitModel();
+            return commitMutation([&] { m_set.renameFault(faultId, oldName); });
         },
         [this, faultId, newName] {
-            m_set.renameFault(faultId, newName);
-            return commitModel();
+            return commitMutation([&] { m_set.renameFault(faultId, newName); });
         });
     return ok;
 }
@@ -275,12 +275,10 @@ bool FaultInterpretationController::setFaultVisible(const QString &faultId, bool
     const bool ok = m_editStack->push(
         visible ? tr("显示断层 %1").arg(f->name) : tr("隐藏断层 %1").arg(f->name),
         [this, faultId, visible] {
-            m_set.setFaultVisible(faultId, !visible);
-            return commitModel();
+            return commitMutation([&] { m_set.setFaultVisible(faultId, !visible); });
         },
         [this, faultId, visible] {
-            m_set.setFaultVisible(faultId, visible);
-            return commitModel();
+            return commitMutation([&] { m_set.setFaultVisible(faultId, visible); });
         });
     return ok;
 }
@@ -311,24 +309,26 @@ bool FaultInterpretationController::setCut(const QString &faultIdIn, const Fault
         tr("断层 %1 层位 %2 切割多边形")
             .arg(createFault ? name : m_set.faultById(faultId)->name, cut.horizon),
         [this, faultId, cut, hadOld, oldCut, createFault] {
-            if (hadOld)
-                m_set.setCut(faultId, oldCut);
-            else
-                m_set.removeCut(faultId, cut.horizon);
-            if (createFault)
-                dropFaultIfEmpty(m_set, faultId);
-            return commitModel();
+            return commitMutation([&] {
+                if (hadOld)
+                    m_set.setCut(faultId, oldCut);
+                else
+                    m_set.removeCut(faultId, cut.horizon);
+                if (createFault)
+                    dropFaultIfEmpty(m_set, faultId);
+            });
         },
         [this, faultId, name, cut, createFault] {
-            if (createFault && !m_set.faultById(faultId)) {
-                Fault f;
-                f.id = faultId;
-                f.name = name;
-                f.visible = true;
-                m_set.insertFault(f);
-            }
-            m_set.setCut(faultId, cut);
-            return commitModel();
+            return commitMutation([&] {
+                if (createFault && !m_set.faultById(faultId)) {
+                    Fault f;
+                    f.id = faultId;
+                    f.name = name;
+                    f.visible = true;
+                    m_set.insertFault(f);
+                }
+                m_set.setCut(faultId, cut);
+            });
         });
     return ok;
 }
@@ -342,12 +342,10 @@ bool FaultInterpretationController::removeCut(const QString &faultId, const QStr
     const bool ok = m_editStack->push(
         tr("删除 %1 层位切割").arg(horizon),
         [this, faultId, snapshot] {
-            m_set.setCut(faultId, snapshot);
-            return commitModel();
+            return commitMutation([&] { m_set.setCut(faultId, snapshot); });
         },
         [this, faultId, horizon] {
-            m_set.removeCut(faultId, horizon);
-            return commitModel();
+            return commitMutation([&] { m_set.removeCut(faultId, horizon); });
         });
     return ok;
 }
@@ -365,12 +363,10 @@ bool FaultInterpretationController::setCutHangingSide(const QString &faultId,
     const bool ok = m_editStack->push(
         tr("%1 层位上盘方向 → %2").arg(horizon, FaultHorizonCut::hangingSideToString(side)),
         [this, faultId, oldCut] {
-            m_set.setCut(faultId, oldCut);
-            return commitModel();
+            return commitMutation([&] { m_set.setCut(faultId, oldCut); });
         },
         [this, faultId, newCut] {
-            m_set.setCut(faultId, newCut);
-            return commitModel();
+            return commitMutation([&] { m_set.setCut(faultId, newCut); });
         });
     return ok;
 }
@@ -524,6 +520,28 @@ bool FaultInterpretationController::commitModel()
     refreshMapLayer();
     emit faultSetChanged();
     return ok;
+}
+
+// 原子提交一次原语修改：落盘失败时把模型与活动态恢复为修改前快照，
+// 避免被拒绝的编辑残留内存且无法撤销（WF-07-F08）。
+bool FaultInterpretationController::commitMutation(const std::function<void()> &mutate)
+{
+    const FaultSet before = m_set;
+    const QString activeBefore = m_activeFaultId;
+    mutate();
+    QString err;
+    const bool ok = m_store->save(m_set, &err);
+    m_lastError = ok ? QString() : err;
+    if (!ok) {
+        m_set = before;
+        m_activeFaultId = activeBefore;
+        refreshMapLayer();
+        return false;
+    }
+    ensureFaultRoleLink();
+    refreshMapLayer();
+    emit faultSetChanged();
+    return true;
 }
 
 } // namespace paleo::fault

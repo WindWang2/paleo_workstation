@@ -135,10 +135,10 @@ bool wellHeadRows(const QVector<VdbWireRecord> &records, QVector<WellHeadRow> *r
       reject(rejected, i + 1, reason);
       continue;
     }
-    row.wellType = recordText(record, QLatin1String("Well_type"));
+    row.wellType = recordText(record, QLatin1String("Well_Path_Type"));
     const QString typeProblem = row.wellType.isEmpty() ? QString() : nameProblem(row.wellType, false, true, false);
     if (!typeProblem.isEmpty()) {
-      reject(rejected, i + 1, QStringLiteral("Well_type ") + typeProblem);
+      reject(rejected, i + 1, QStringLiteral("Well_Path_Type ") + typeProblem);
       continue;
     }
     row.hasWellType = !row.wellType.isEmpty();
@@ -195,6 +195,7 @@ bool stratigraphyRows(const QVector<VdbWireRecord> &records, QVector<Stratigraph
 bool surveyRows(const QVector<VdbWireRecord> &records, QVector<SurveyStation> *stations, QStringList *rejected) {
   if (!stations) return false;
   reset(stations, rejected);
+  QString firstWell;
   for (int i = 0; i < records.size(); ++i) {
     const VdbWireRecord &record = records.at(i);
     SurveyStation station;
@@ -210,6 +211,12 @@ bool surveyRows(const QVector<VdbWireRecord> &records, QVector<SurveyStation> *s
       reject(rejected, i + 1, reason);
       continue;
     }
+    if (firstWell.isEmpty()) firstWell = well;
+    else if (well != firstWell) {
+      reject(rejected, i + 1, QStringLiteral("Well_Name 与首个有效记录不同（一份文件只能有一口井）"));
+      continue;
+    }
+    station.wellName = well;
     *stations << station;
   }
   return !stations->isEmpty();
@@ -218,6 +225,7 @@ bool surveyRows(const QVector<VdbWireRecord> &records, QVector<SurveyStation> *s
 bool timeDepthRows(const QVector<VdbWireRecord> &records, QVector<TimeDepthRow> *rows, QStringList *rejected) {
   if (!rows) return false;
   reset(rows, rejected);
+  QString firstWell;
   for (int i = 0; i < records.size(); ++i) {
     const VdbWireRecord &record = records.at(i);
     TimeDepthRow row;
@@ -232,6 +240,12 @@ bool timeDepthRows(const QVector<VdbWireRecord> &records, QVector<TimeDepthRow> 
       reject(rejected, i + 1, reason);
       continue;
     }
+    if (firstWell.isEmpty()) firstWell = well;
+    else if (well != firstWell) {
+      reject(rejected, i + 1, QStringLiteral("Well_Name 与首个有效记录不同（一份文件只能有一口井）"));
+      continue;
+    }
+    row.wellName = well;
     row.hasTvd = optionalNumber(record, "TVD", &row.tvd, kDepthDecimals);
     row.hasMd = optionalNumber(record, "MD", &row.md, kDepthDecimals);
     *rows << row;
@@ -310,7 +324,8 @@ QVector<VdbWireRecord> wellHeadRecords(const QVector<WellHeadRow> &rows, const Q
     if (row.hasKb && has(row.kb)) record.set(QStringLiteral("KB"), wireNumber(row.kb, kDepthDecimals));
     if (row.hasTd && has(row.td)) record.set(QStringLiteral("Drilled_MD"), wireNumber(row.td, kDepthDecimals));
     const QString wellType = row.wellType.trimmed();
-    if (row.hasWellType && !wellType.isEmpty()) record.set(QStringLiteral("Well_type"), wireText(wellType));
+    if (row.hasWellType && !wellType.isEmpty())
+      record.set(QStringLiteral("Well_Path_Type"), wireText(wellType));
     out << record;
   }
   return out;
@@ -543,7 +558,9 @@ QByteArray stratigraphyTable(const QVector<StratigraphyRow> &rows) {
 }
 
 QByteArray surveyTable(const QString &well, const QVector<SurveyStation> &stations) {
-  QString out = wellLine(well);
+  const QString name = !stations.isEmpty() && !stations.first().wellName.isEmpty()
+                           ? stations.first().wellName : well;
+  QString out = wellLine(name);
   for (const SurveyStation &station : stations)
     out += formatNumber(station.md, kDepthDecimals) + QLatin1Char('\t') +
            formatNumber(station.incl, kAngleDecimals) + QLatin1Char('\t') +
@@ -553,7 +570,8 @@ QByteArray surveyTable(const QString &well, const QVector<SurveyStation> &statio
 
 QByteArray timeDepthTable(const QString &well, const QVector<TimeDepthRow> &rows) {
   const QString null = missingToken();
-  QString out = wellLine(well);
+  const QString name = !rows.isEmpty() && !rows.first().wellName.isEmpty() ? rows.first().wellName : well;
+  QString out = wellLine(name);
   for (const TimeDepthRow &row : rows) {
     const QStringList cells = {
         formatNumber(row.twtMs, kTimeDecimals), formatNumber(row.tvdss, kDepthDecimals),

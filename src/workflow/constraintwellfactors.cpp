@@ -1203,10 +1203,10 @@ bool ConstraintWorkflow::prepareFactorInputs(const QString &horizon, const QStri
   }
   QString version = preparedWellFactorVersion(horizon, factorId, params);
   QString points = m_preparedWellFactors.value("points_layer_id").toString();
-  if (version.isEmpty() && restoreWellFactors(horizon, factorId, params, nullptr)) {
-    version = preparedWellFactorVersion(horizon, factorId, params);
-    points = m_preparedWellFactors.value("points_layer_id").toString();
-  }
+  QString restoreErr;
+  if (version.isEmpty() && restoreWellFactors(horizon, factorId, params, &restoreErr)) {
+    version = preparedWellFactorVersion(horizon, factorId, params); points = m_preparedWellFactors.value("points_layer_id").toString();
+  } else if (version.isEmpty() && !restoreErr.isEmpty()) { paleo::workflow_detail::setError(error, restoreErr); return false; } // 声明/IO 失败如实透传（WF-05-F05）
   if (version.isEmpty()) {
     if (m_factorTasks) {
       if (error)

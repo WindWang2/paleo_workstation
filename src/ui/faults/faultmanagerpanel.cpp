@@ -307,15 +307,25 @@ void FaultManagerPanel::onToggleCutDraw(bool checked)
 
 void FaultManagerPanel::onCutDrawn(const QString &wkt)
 {
+    bool ok = true;
     if (!mUndoReadOnly && m_controller) {
         FaultHorizonCut cut;
         cut.wkt = wkt;
         // horizon 留空 → controller 取活动层位（SelectionContext 代理）
-        m_controller->setCut(m_controller->activeFaultId(), cut);
+        ok = m_controller->setCut(m_controller->activeFaultId(), cut);
     }
     // 保持工具激活以便连续绘制（解释习惯）；右键收笔后工具仍在画布上。
-    if (m_lblStatus)
-        m_lblStatus->setText(tr("切割多边形已记录（同断层同层位重画即替换）"));
+    if (!m_lblStatus)
+        return;
+    if (!ok)
+    {
+        // 落盘失败：onFaultSetChanged 已写入 lastError；不覆盖错误提示。
+        const QString err = m_controller ? m_controller->lastError() : QString();
+        m_lblStatus->setText(err.isEmpty() ? tr("切割多边形未能记录")
+                                           : tr("落盘失败：%1").arg(err));
+        return;
+    }
+    m_lblStatus->setText(tr("切割多边形已记录（同断层同层位重画即替换）"));
 }
 
 void FaultManagerPanel::onCutDrawAborted()
@@ -325,7 +335,7 @@ void FaultManagerPanel::onCutDrawAborted()
 
 void FaultManagerPanel::onSelectionChanged()
 {
-    if (mSyncingSelection || !m_controller)
+    if (mSyncingSelection || mRefreshing || !m_controller)
         return;
     const QString faultId = selectedFaultId();
     m_controller->setActiveFaultId(faultId); // 剖面拾取/画切割的目标断层

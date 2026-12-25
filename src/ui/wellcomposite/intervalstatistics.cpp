@@ -27,7 +27,8 @@ CurveIntervalStats statsForCurve(const CurveData &c, double top, double bottom)
   {
     const float d = c.depths.at(i);
     const float v = c.values.at(i);
-    if (d < top || d >= bottom || !std::isfinite(v))
+    // 空值口径与 wellcompositexml 对齐：-9999 占位/<=-900 与非有限值都不计入统计。
+    if (!std::isfinite(d) || d < top || d >= bottom || !std::isfinite(v) || v <= -900.0f)
       continue;
     ++n;
     sum += v;

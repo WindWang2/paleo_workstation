@@ -62,6 +62,9 @@ private slots:
     s.session().request.id = QStringLiteral("req-live");
     s.session().mockCancelled = std::make_shared<std::atomic_bool>(false);
     s.session().prepareCancelled = std::make_shared<std::atomic_bool>(false);
+    // 保留令牌副本：invalidate 内部 cancel()+reset() 会清空 session 指针。
+    const auto mockToken = s.session().mockCancelled;
+    const auto prepareToken = s.session().prepareCancelled;
     s.readyId() = QStringLiteral("readiness-7");
     s.readyHor() = QStringLiteral("H1");
     s.missing() = QStringList{QStringLiteral("W1")};
@@ -69,6 +72,8 @@ private slots:
     s.invalidateSessionEpoch();
     QVERIFY(s.generation() > g0);
     QVERIFY(!s.session().busy());
+    QVERIFY2(mockToken->load(), "invalidateSessionEpoch 必须置位 mock 取消令牌");
+    QVERIFY2(prepareToken->load(), "invalidateSessionEpoch 必须置位 prepare 取消令牌");
     QVERIFY(s.readyId().isEmpty() && s.readyHor().isEmpty() && s.missing().isEmpty());
   }
 
@@ -76,6 +81,10 @@ private slots:
   {
     MappingPredictionState s;
     s.hint() = QStringLiteral("custom hint");
+    s.session().mockCancelled = std::make_shared<std::atomic_bool>(false);
+    s.session().prepareCancelled = std::make_shared<std::atomic_bool>(false);
+    const auto mockToken = s.session().mockCancelled;
+    const auto prepareToken = s.session().prepareCancelled;
     const quint64 g0 = s.generation();
     s.beginSessionEpoch();
     const quint64 g1 = s.generation();
@@ -83,6 +92,8 @@ private slots:
     // 窄 epoch 方法不销毁外部服务对象指针（指针默认为空时亦安全）
     s.resetForProject();
     QVERIFY(s.generation() > g1);
+    QVERIFY2(mockToken->load(), "resetForProject 必须置位 mock 取消令牌");
+    QVERIFY2(prepareToken->load(), "resetForProject 必须置位 prepare 取消令牌");
     QVERIFY(!s.cluster() && !s.task());
   }
 };

@@ -78,6 +78,10 @@ CrossplotController::CrossplotController(AppContext *ctx,
             m_sourceRefreshPending = false;
             m_loadTask = nullptr;
             m_panel->setBusy(false);
+            // 旧工程通道清单与选中项立即清空：刷新任务完成前旧 SourceSpec
+            // （含旧工程 LAS 绝对路径）不得被 load() 读入新工程。
+            m_sources.clear();
+            m_panel->setSources({});
             m_workflow->setCatalog(catalog, QFileInfo(path).absolutePath());
             m_frame = {};
             m_panel->setFrame(m_frame);
@@ -94,6 +98,13 @@ CrossplotController::CrossplotController(AppContext *ctx,
             // 挪出关键路径——统一进共享任务服务的低优先级预热。
             scheduleSourceRefresh(/*interactive=*/false);
           });
+  // 关闭工程：同步清空旧通道清单，避免关闭/切换窗口期读取旧工程样本。
+  const auto clearSources = [this] {
+    m_sources.clear();
+    m_panel->setSources({});
+  };
+  connect(ctx->projectSvc(), &QgisProjectService::projectAboutToClose, this, clearSources);
+  connect(ctx->projectSvc(), &QgisProjectService::projectClosed, this, clearSources);
   connect(m_panel, &CrossplotPanel::samplesRequested, this,
           &CrossplotController::load);
   connect(m_panel, &CrossplotPanel::axesRequested, this,

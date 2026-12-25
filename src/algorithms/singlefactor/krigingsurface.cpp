@@ -198,7 +198,10 @@ VariogramResolution resolveVariogram( const std::vector<Sample> &samples, const 
     result.range = parameters.range;
     result.fitted = false;
     result.anisotropyRatio =
-        parameters.variogramAnisotropyRatio >= 1.0 ? parameters.variogramAnisotropyRatio : 1.0;
+        ( std::isfinite( parameters.variogramAnisotropyRatio ) &&
+          parameters.variogramAnisotropyRatio > 0.0 )
+            ? parameters.variogramAnisotropyRatio
+            : 1.0;
     result.azimuthDeg = parameters.variogramAzimuthDeg >= 0.0 ? parameters.variogramAzimuthDeg : 0.0;
     for ( const ConstraintLine &line : constraints )
     {
@@ -223,7 +226,9 @@ VariogramResolution resolveVariogram( const std::vector<Sample> &samples, const 
   const double cellSize = std::fabs( grid.pixelWidth ) > 0 ? std::fabs( grid.pixelWidth ) : 1.0;
   const double lag = std::max( cellSize, std::sqrt( area / static_cast<double>( converted.size() ) ) );
   const bool hasAzimuth = parameters.variogramAzimuthDeg >= 0.0 && parameters.variogramAzimuthDeg <= 360.0;
-  const bool explicitRatio = parameters.variogramAnisotropyRatio >= 1.0;
+  const bool explicitRatio =
+      std::isfinite( parameters.variogramAnisotropyRatio ) &&
+      parameters.variogramAnisotropyRatio > 0.0;
 
   geostat::VariogramModel model;
   model.type = type;

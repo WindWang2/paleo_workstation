@@ -486,7 +486,11 @@ set_tests_properties(tst_panels PROPERTIES RUN_SERIAL TRUE)
 # tests/helpers/dataopsfixture.h）。RUN_SERIAL 同 tst_panels（d2 计时断言）。
 add_paleo_test(tst_panels_dataops LIBS paleo_domain paleo_io paleo_qgis_map paleo_services_preview paleo_store paleo_ui_data paleo_ui_shell paleo_ui_theme paleo_workflow_mapping paleo_workflow_ops paleo_workflow_project MODULE domain)                     # 伞式（dataops 族，逐字搬运）
 set_tests_properties(tst_panels_dataops PROPERTIES RUN_SERIAL TRUE)
-add_paleo_test(tst_mappingpages LIBS paleo_ai_onnx paleo_domain paleo_linkage paleo_qgis_map paleo_services_capability paleo_store paleo_ui_data paleo_ui_mapping paleo_ui_theme paleo_workflow_mapping MODULE ai_onnx)
+# tst_mappingpages 无条件引用 PaleoOnnxService（源含 onnxpredictionservice.h），
+# 仅在 PALEO_HAVE_ORT 时注册——无 ORT 构建 paleo_ai_onnx 目标不存在。
+if(PALEO_HAVE_ORT)
+  add_paleo_test(tst_mappingpages LIBS paleo_ai_onnx paleo_domain paleo_linkage paleo_qgis_map paleo_services_capability paleo_store paleo_ui_data paleo_ui_mapping paleo_ui_theme paleo_workflow_mapping MODULE ai_onnx)
+endif()
 add_paleo_test(tst_wellattributes LIBS paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_mapping paleo_workflow_ops MODULE qgis_map)
 add_paleo_test(tst_project_wellinputs LIBS paleo_domain paleo_io paleo_io_parse paleo_qgis_map paleo_services_projectdata paleo_services_well paleo_store paleo_workflow_mapping paleo_workflow_seismic MODULE domain)
 add_paleo_test(tst_factorworkflow LIBS paleo_workflow MODULE workflow) # m2(B)：单因素生成链真实栈（tst_workflows 模式）
@@ -833,11 +837,11 @@ add_paleo_test(tst_r6_uiviews LIBS paleo_ui_common paleo_ui_seismic paleo_ui_str
 # #980：7 个 paleo_ai 测试并入共享 runner——ctest 逻辑名/逐项进程/沙箱/label 不变，
 # 不再重复链接 7 份静态闭包。资格已审计：类名唯一、无夹具路径依赖、
 # 无额外 cmake 接线、main 均为标准 QTEST_* 形态。
+# tst_ai_horizonsuggest 依赖 paleo_ai_onnx/PaleoOnnxService，单独按 ORT 门控注册。
 add_paleo_test_batch(tst_ai_misc_batch
   MODULE ai
   LIBS paleo_ai paleo_onnx_fixture
   TESTS
-    tst_ai_horizonsuggest
     tst_aimarkdown
     tst_h2_sessionarchive
     tst_keychainslot
@@ -845,13 +849,16 @@ add_paleo_test_batch(tst_ai_misc_batch
     tst_wellfaciesconfig
     tst_wellfaciescontract
   SOURCES
-    tests/ai/tst_ai_horizonsuggest.cpp
     tests/ai/tst_aimarkdown.cpp
     tests/ai/tst_h2_sessionarchive.cpp
     tests/ai/tst_keychainslot.cpp
     tests/ai/tst_wellfacies_remote.cpp
     tests/ai/tst_wellfaciesconfig.cpp
     tests/ai/tst_wellfaciescontract.cpp)
+if(PALEO_HAVE_ORT)
+  add_paleo_test(tst_ai_horizonsuggest LIBS paleo_ai paleo_ai_onnx paleo_onnx_fixture MODULE ai
+    SOURCES tests/ai/tst_ai_horizonsuggest.cpp)
+endif()
 
 # #980：6 个 paleo_ui_seismic 测试并入共享 runner——ctest 逻辑名/逐项进程/沙箱/label 不变，
 # 不再重复链接 6 份静态闭包。资格已审计：类名唯一、无夹具路径依赖、
@@ -1117,18 +1124,21 @@ add_paleo_test_batch(tst_wfresults_pair_batch
     tests/workflow/tst_h7_resultbudget.cpp
 )
 
+# tst_tile_agent 经 tileagentfixture 引用 PaleoOnnxService（ORT-only），单独门控。
 add_paleo_test_batch(tst_qgismisc_grp_batch
   MODULE ui
-  LIBS paleo_qgis paleo_app paleo_ai_onnx paleo_onnx_fixture
+  LIBS paleo_qgis paleo_app paleo_onnx_fixture
   TESTS
     tst_basemap_project
     tst_samplepoint_presentation
-    tst_tile_agent
   SOURCES
     tests/qgis/tst_basemap_project.cpp
     tests/qgis/tst_samplepoint_presentation.cpp
-    tests/qgis/tst_tile_agent.cpp
 )
+if(PALEO_HAVE_ORT)
+  add_paleo_test(tst_tile_agent LIBS paleo_qgis paleo_app paleo_ai_onnx paleo_onnx_fixture MODULE ui
+    SOURCES tests/qgis/tst_tile_agent.cpp)
+endif()
 
 # tst_l2_seismic_display_lifecycle 保留独立 target：并入批次后 flaky 率升高（7 跑 2 红 vs 对照 5 跑 0 红），
 # 无法证实预存——按批次纪律移出，保持原独立形态（#980）。
@@ -1416,16 +1426,20 @@ add_paleo_test_batch(tst_aicontract_grp_batch
     tests/ai/tst_m1_cluster_contract.cpp
 )
 
+# tst_agent_readiness 无条件引用 PaleoOnnxService（ORT-only）；tst_agent_tool_readiness
+# 在源内按 PALEO_HAVE_ORT 守卫，两种构建均可链（ORT 档经 paleo_workflow 传递 paleo_ai_onnx）。
 add_paleo_test_batch(tst_agentready_grp_batch
   MODULE ai
-  LIBS paleo_workflow paleo_ai_onnx paleo_onnx_fixture
+  LIBS paleo_workflow paleo_onnx_fixture
   TESTS
-    tst_agent_readiness
     tst_agent_tool_readiness
   SOURCES
-    tests/ai/tst_agent_readiness.cpp
     tests/ai/tst_agent_tool_readiness.cpp
 )
+if(PALEO_HAVE_ORT)
+  add_paleo_test(tst_agent_readiness LIBS paleo_workflow paleo_ai_onnx paleo_onnx_fixture MODULE ai
+    SOURCES tests/ai/tst_agent_readiness.cpp)
+endif()
 
 add_paleo_test_batch(tst_algoperf_grp_batch
   MODULE algorithms
@@ -1734,20 +1748,24 @@ add_paleo_test_batch(tst_s980_mai_g7_batch
     tests/ai/tst_m3_tool_selection_controller.cpp
 )
 
+# tst_pinned_inference/tst_modelcontractquery 依赖 paleo_ai_onnx/PaleoOnnxService（ORT-only）；
+# tst_m4_curveexpression_* 两种构建均注册。
 add_paleo_test_batch(tst_s980_mai_g8_batch
   MODULE ai
-  LIBS Qt6::Sql paleo_ai paleo_ai_onnx paleo_algorithms paleo_onnx_fixture paleo_services
+  LIBS Qt6::Sql paleo_ai paleo_algorithms paleo_onnx_fixture paleo_services
   TESTS
-    tst_pinned_inference
-    tst_modelcontractquery
     tst_m4_curveexpression_contract
     tst_m4_curveexpression_compiler
   SOURCES
-    tests/ai/tst_pinned_inference.cpp
-    tests/ai/tst_modelcontractquery.cpp
     tests/ai/tst_m4_curveexpression_contract.cpp
     tests/ai/tst_m4_curveexpression_compiler.cpp
 )
+if(PALEO_HAVE_ORT)
+  add_paleo_test(tst_pinned_inference LIBS Qt6::Sql paleo_ai paleo_ai_onnx paleo_algorithms paleo_onnx_fixture paleo_services MODULE ai
+    SOURCES tests/ai/tst_pinned_inference.cpp)
+  add_paleo_test(tst_modelcontractquery LIBS Qt6::Sql paleo_ai paleo_ai_onnx paleo_algorithms paleo_onnx_fixture paleo_services MODULE ai
+    SOURCES tests/ai/tst_modelcontractquery.cpp)
+endif()
 
 # #980 S2：批合并后保持迁移前逐测试 LABELS/TIMEOUT/RUN_SERIAL 零漂移（paleo-test-labels 随后仍按名 APPEND）。
 set_tests_properties(tst_areainventory PROPERTIES LABELS "services" TIMEOUT 300 RUN_SERIAL FALSE)

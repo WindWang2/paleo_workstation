@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 
@@ -283,14 +284,22 @@ void TestH2RecentArchives::staleDetectionAndExternalReplace() {
   seedSession(QStringLiteral("h2-stale"), QStringLiteral("旧标题正文"), 10);
   waitForComplete(summaries);
 
-  // 外部改写（替换）：size/mtime 弱指纹失配 → 定向修复 → 新标题生效。
+  // 外部改写（替换）：绕过 Store::save（否则 sidecar 会被顺带刷新），
+  // 用 QFile 直写正文 → size/mtime 弱指纹失配 → 定向修复 → 新标题生效。
   ChatSession session;
   QString error;
   QVERIFY(ChatSessionStore::load(QStringLiteral("h2-stale"), &session, &error));
   session.title = QStringLiteral("外部重命名");
   session.updatedAt = QDateTime::currentDateTimeUtc();
   session.messages.first().content = QStringLiteral("外部改写后的正文内容更长");
-  QVERIFY(ChatSessionStore::save(session, &error));
+  const QString stalePath = ChatSessionStore::pathFor(QStringLiteral("h2-stale"));
+  {
+    QFile file(stalePath);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(QJsonDocument(session.toJson()).toJson(QJsonDocument::Compact));
+  }
+  const qint64 rewrittenBytes = QFileInfo(stalePath).size();
+  paleo::chat::resetChatArchiveFullLoadCountForTesting();
 
   bool sawNewTitle = false;
   auto connection = connect(
@@ -302,6 +311,12 @@ void TestH2RecentArchives::staleDetectionAndExternalReplace() {
   summaries.refresh(20);
   QVERIFY2(spinUntil([&] { return sawNewTitle; }), "外部改写标题必须进入列表");
   disconnect(connection);
+  QCOMPARE(paleo::chat::chatArchiveFullLoadCount(), qint64(1)); // 定向修复恰好一次
+  paleo::chat::ChatSessionIndex::Entry repaired;
+  QVERIFY(paleo::chat::ChatSessionIndex::read(QStringLiteral("h2-stale"), &repaired));
+  QCOMPARE(repaired.displayTitle, QStringLiteral("外部重命名"));
+  QCOMPARE(repaired.sourceBytes, rewrittenBytes);
+  QCOMPARE(repaired.sourceMtimeMs, QFileInfo(stalePath).lastModified().toMSecsSinceEpoch());
 
   // 损坏 sidecar（截断）：读取失败 → 待修复 → 从权威文件重建（不反向覆盖
   // 正文）。协调器内存里还留着上一轮命中的条目，所以换一个全新协调器

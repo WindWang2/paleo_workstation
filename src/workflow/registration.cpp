@@ -79,11 +79,22 @@ void RegistrationWorkflow::applyProvisionalRegistration(
     return;
   }
 
-  // 目录位于工程的 artifacts/metadata 下。
+  // 资产/版本 id 会拼进受管相对路径：先做路径段校验，非法直接拒绝（不先
+  // mkpath 到工程目录外）。
+  if (!DataCatalog::isSafePathSegment(assetId))
+  {
+    fail(tr("非法资产 id：%1").arg(assetId));
+    return;
+  }
   const QDir projectDir = QFileInfo(cat->catalogPath())
                               .absoluteDir()
                               .absoluteFilePath(QStringLiteral("../.."));
   const QString verId = cat->nextVersionId();
+  if (!DataCatalog::isSafePathSegment(verId))
+  {
+    fail(tr("非法版本 id：%1").arg(verId));
+    return;
+  }
   const QString relDir =
       QStringLiteral("artifacts/derived/%1/%2").arg(assetId, verId);
   const QString outDir = projectDir.absoluteFilePath(relDir);

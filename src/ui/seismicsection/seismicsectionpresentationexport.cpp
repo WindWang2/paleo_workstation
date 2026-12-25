@@ -5,6 +5,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QFont>
 #include <QPageLayout>
@@ -118,8 +119,14 @@ void drawInsetLocatorMap(QPainter &p,
   p.drawLine(na + QPointF(0, -10), na + QPointF(5, -2));
   p.drawText(QRectF(na.x() - 10, na.y() - 28, 20, 16), Qt::AlignCenter, QStringLiteral("N"));
 
-  const double barWorldM = std::max(10.0, std::round((dx * 0.25) / 10.0) * 10.0);
-  const double barPx = std::clamp(barWorldM * scale, 36.0, plot.width() * 0.5);
+  // 钳制后按 barPx/scale 反推并重算像素，确保线段长度与标注同源。
+  double barWorldM = std::max(10.0, std::round((dx * 0.25) / 10.0) * 10.0);
+  double barPx = barWorldM * scale;
+  if (barPx < 36.0 || barPx > plot.width() * 0.5) {
+    const double clampedPx = std::clamp(barPx, 36.0, plot.width() * 0.5);
+    barWorldM = std::max(1.0, std::round(clampedPx / scale));
+    barPx = barWorldM * scale;
+  }
   const QPointF sb(plot.left(), box.bottom() - 18.0);
   p.drawLine(sb, sb + QPointF(barPx, 0));
   p.drawLine(sb + QPointF(0, -4), sb + QPointF(0, 4));
@@ -286,33 +293,54 @@ paleo::VoidResult exportSectionPresentation(const SeismicSectionObject &section,
   QDir().mkpath(QFileInfo(outputPath).absolutePath());
   const QString ext = QFileInfo(outputPath).suffix().toLower();
   const QRectF page(0.0, 0.0, kPageW, kPageH);
+  // 旁写临时文件再替换：覆盖旧文件失败（被占用/只读）或写入失败时不报假成功。
+  const auto commitFile = [&](const QString &tmpPath, const QString &code) -> paleo::VoidResult {
+    const QFileInfo ti(tmpPath);
+    if (!ti.exists() || ti.size() <= 0) {
+      QFile::remove(tmpPath);
+      return paleo::VoidResult::error(code, outputPath);
+    }
+    if (QFileInfo::exists(outputPath) && !QFile::remove(outputPath)) {
+      QFile::remove(tmpPath);
+      return paleo::VoidResult::error(code, outputPath);
+    }
+    if (!QFile::rename(tmpPath, outputPath)) {
+      QFile::remove(tmpPath);
+      return paleo::VoidResult::error(code, outputPath);
+    }
+    return paleo::VoidResult::ok({});
+  };
 
   if (ext == QLatin1String("svg")) {
-    QSvgGenerator gen;
-    gen.setFileName(outputPath);
-    gen.setSize(QSize(static_cast<int>(kPageW), static_cast<int>(kPageH)));
-    gen.setViewBox(page);
-    gen.setTitle(section.name);
-    QPainter painter(&gen);
-    renderPresentationPage(painter, page, section, allSections, sectionImage, options);
-    painter.end();
-    return QFileInfo::exists(outputPath)
-               ? paleo::VoidResult::ok({})
-               : paleo::VoidResult::error(QStringLiteral("presentation.svg_failed"), outputPath);
+    const QString tmpPath = outputPath + QStringLiteral(".tmp");
+    QFile::remove(tmpPath);
+    {
+      QSvgGenerator gen;
+      gen.setFileName(tmpPath);
+      gen.setSize(QSize(static_cast<int>(kPageW), static_cast<int>(kPageH)));
+      gen.setViewBox(page);
+      gen.setTitle(section.name);
+      QPainter painter(&gen);
+      renderPresentationPage(painter, page, section, allSections, sectionImage, options);
+      painter.end();
+    } // 生成器析构关闭文件句柄后再 rename（Windows 占用时 rename 失败）
+    return commitFile(tmpPath, QStringLiteral("presentation.svg_failed"));
   }
   if (ext == QLatin1String("pdf")) {
-    QPdfWriter writer(outputPath);
-    writer.setPageLayout(QPageLayout(QPageSize(QPageSize::A4), QPageLayout::Landscape,
-                                     QMarginsF(0, 0, 0, 0)));
-    writer.setResolution(std::max(72, options.dpi));
-    QPainter painter(&writer);
-    const QRectF pdfRect(0.0, 0.0, writer.width(), writer.height());
-    painter.scale(pdfRect.width() / kPageW, pdfRect.height() / kPageH);
-    renderPresentationPage(painter, page, section, allSections, sectionImage, options);
-    painter.end();
-    return QFileInfo::exists(outputPath)
-               ? paleo::VoidResult::ok({})
-               : paleo::VoidResult::error(QStringLiteral("presentation.pdf_failed"), outputPath);
+    const QString tmpPath = outputPath + QStringLiteral(".tmp");
+    QFile::remove(tmpPath);
+    {
+      QPdfWriter writer(tmpPath);
+      writer.setPageLayout(QPageLayout(QPageSize(QPageSize::A4), QPageLayout::Landscape,
+                                       QMarginsF(0, 0, 0, 0)));
+      writer.setResolution(std::max(72, options.dpi));
+      QPainter painter(&writer);
+      const QRectF pdfRect(0.0, 0.0, writer.width(), writer.height());
+      painter.scale(pdfRect.width() / kPageW, pdfRect.height() / kPageH);
+      renderPresentationPage(painter, page, section, allSections, sectionImage, options);
+      painter.end();
+    } // 写入器析构关闭文件句柄后再 rename
+    return commitFile(tmpPath, QStringLiteral("presentation.pdf_failed"));
   }
 
   QImage img(static_cast<int>(kPageW), static_cast<int>(kPageH),

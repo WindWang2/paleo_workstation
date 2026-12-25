@@ -332,35 +332,25 @@ QVector<Row> readVersion(const CatalogVersion &version, const QString &filePath,
     const auto records = evidenceDoc.array();
     if (records.isEmpty()) {
       // 无记录：仍有解释或待复核标记 → 一条图斑级行（evidence_id 为空）。
-      if (interpretationId.isEmpty() && !identityReview) continue;
-      Row row;
-      row.versionId = version.id;
-      row.assetId = version.assetId;
-      row.layerId = layerId;
-      row.title = title;
-      row.horizon = rowHorizon;
-      row.featureUid = uid;
-      row.interpretationId = interpretationId;
-      row.assertionId = assertionId;
-      row.reviewState = reviewState;
-      row.actorId = interpretationActor;
-      row.identityReview = identityReview;
-      rows.append(row);
-      if (rows.size() >= options.maxRowsPerVersion) {
-        *truncated = true;
-        break; // 展开行数上界
+      // 无证据且无解释的图斑不产出行，但仍须经过下方统一的上界/取消判定。
+      if (!interpretationId.isEmpty() || identityReview) {
+        Row row;
+        row.versionId = version.id;
+        row.assetId = version.assetId;
+        row.layerId = layerId;
+        row.title = title;
+        row.horizon = rowHorizon;
+        row.featureUid = uid;
+        row.interpretationId = interpretationId;
+        row.assertionId = assertionId;
+        row.reviewState = reviewState;
+        row.actorId = interpretationActor;
+        row.identityReview = identityReview;
+        rows.append(row);
+        if (rows.size() >= options.maxRowsPerVersion)
+          *truncated = true; // 展开行数上界
       }
-      if (seen >= options.maxFeaturesPerVersion) {
-        *truncated = true;
-        break; // 有界读取
-      }
-      if ((seen & 0xFFF) == 0 && cancelled && cancelled()) {
-        *aborted = true;
-        break;
-      }
-      continue;
-    }
-    for (const auto &item : records) {
+    } else for (const auto &item : records) {
       if (!item.isObject()) {
         ++(*corruptRecords); // 单条损坏记录：跳过并计数，不中断
         continue;

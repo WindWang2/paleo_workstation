@@ -18,8 +18,8 @@ add_library(paleo_batchjobpanel_obj OBJECT
   src/ui/batchjobpanel.cpp)
 target_link_libraries(paleo_batchjobpanel_obj PUBLIC paleo_ui_theme paleo_batchqueue)
 
-add_paleo_test(tst_batchjobqueue LIBS paleo_batchqueue MODULE batchqueue)  # 幂等/恢复/隔离/取消/熔断/报告
-add_paleo_test(tst_batchjobpanel LIBS paleo_batchjobpanel paleo_batchqueue paleo_services_runtime MODULE batchjobpanel)  # 面板只观察信号
+add_paleo_test(tst_batchjobqueue LIBS paleo_batchqueue_obj MODULE batchqueue)  # 幂等/恢复/隔离/取消/熔断/报告
+add_paleo_test(tst_batchjobpanel LIBS paleo_batchjobpanel_obj paleo_batchqueue_obj paleo_services_runtime MODULE batchjobpanel)  # 面板只观察信号
 
 # ==== merged from cmake/extra-ui-theme.cmake ====
 # C2a-theme：paleo_ui_theme —— 薄拆 DESIGN token 真源（paleotheme + fonts.qrc）。

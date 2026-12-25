@@ -87,6 +87,12 @@ void WellReadinessPanel::refresh() {
 }
 
 void WellReadinessPanel::showResult(const QVariantList &wells, const QString &error) {
+  // 检查在飞期间勾选已变化：旧勾选集合的结论不能当作当前结论展示。
+  if (m_selection().second != m_checkedIds) {
+    clearResult();
+    refresh();
+    return;
+  }
   m_reasons->clear();
   int ready = 0;
   for (const auto &v : wells) {

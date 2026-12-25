@@ -20,6 +20,7 @@
 #include <QJsonDocument>
 #include <QLabel>
 #include <QPushButton>
+#include <QSet>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -258,20 +259,41 @@ void TestH5PlanAssembly::liveToolCallProducesReviewableCard() {
   // 一致（每个声明都有应答）。
   const auto messages = server.body(2).value(QStringLiteral("messages")).toArray();
   bool toolPaired = false;
-  QString admittedId;
+  QSet<QString> declaredIds;
+  QSet<QString> repliedIds;
+  QString planPreviewCallId;
+  QString planPreviewReplyId;
   for (const auto &entry : messages) {
     const auto object = entry.toObject();
     if (object.value(QStringLiteral("role")).toString() == QLatin1String("assistant") &&
-        object.contains(QStringLiteral("tool_calls")))
-      admittedId = object.value(QStringLiteral("tool_calls")).toArray().at(0).toObject()
-                       .value(QStringLiteral("id")).toString();
-    if (object.value(QStringLiteral("role")).toString() == QLatin1String("tool") &&
-        object.value(QStringLiteral("content")).toString()
-            .contains(QStringLiteral("paleo.plan-preview.v1")))
-      toolPaired = true;
+        object.contains(QStringLiteral("tool_calls"))) {
+      for (const auto &value : object.value(QStringLiteral("tool_calls")).toArray()) {
+        const auto call = value.toObject();
+        const QString id = call.value(QStringLiteral("id")).toString();
+        QVERIFY2(!id.isEmpty(), "assistant tool_calls 声明必须带 id");
+        declaredIds.insert(id);
+        if (call.value(QStringLiteral("function")).toObject()
+                .value(QStringLiteral("name")).toString() ==
+            QStringLiteral("paleo.workflow_plan_preview"))
+          planPreviewCallId = id;
+      }
+    }
+    if (object.value(QStringLiteral("role")).toString() == QLatin1String("tool")) {
+      const QString replyId = object.value(QStringLiteral("tool_call_id")).toString();
+      QVERIFY2(!replyId.isEmpty(), "role=tool 应答必须带 tool_call_id");
+      repliedIds.insert(replyId);
+      if (object.value(QStringLiteral("content")).toString()
+              .contains(QStringLiteral("paleo.plan-preview.v1"))) {
+        toolPaired = true;
+        planPreviewReplyId = replyId;
+      }
+    }
   }
   QVERIFY2(toolPaired, "提案工具必须有 role=tool 应答回灌");
-  QVERIFY2(!admittedId.isEmpty(), "assistant 帧必须携带（宿主改写后的）tool_calls id");
+  QVERIFY2(!declaredIds.isEmpty(), "assistant 帧必须携带（宿主改写后的）tool_calls id");
+  QVERIFY2(declaredIds == repliedIds, "每个 tool_call 声明都必须有同 id 的 role=tool 应答");
+  QVERIFY2(!planPreviewCallId.isEmpty(), "assistant 帧必须声明 paleo.workflow_plan_preview");
+  QCOMPARE(planPreviewReplyId, planPreviewCallId);
   // 实时卡出现且带「审阅此计划」入口；点击打开真实面板。
   auto *cards = dock->findChild<QWidget *>(QStringLiteral("aiAssistantToolCards"));
   QVERIFY(cards);

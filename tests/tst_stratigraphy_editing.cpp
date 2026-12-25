@@ -12,6 +12,7 @@
 #include <QToolButton>
 #include <QTableWidget>
 #include <QScopeGuard>
+#include <QGraphicsView>
 #include "../src/ui/pages/stratigraphysectionview.h"
 #include "../src/ui/wellcomposite/wellcompositepanel.h"
 #include "../src/ui/wellsection/wellsectionstyle.h"
@@ -76,10 +77,6 @@ void mouse(QWidget* viewport,QEvent::Type type,const QPoint& point,Qt::MouseButt
 class StratigraphyEditingTest:public QObject {
  Q_OBJECT
 private slots:
- void initTestCase() {
-  const QByteArray temp=QCoreApplication::applicationDirPath().toUtf8();
-  qputenv("TMPDIR",temp);qputenv("TEMP",temp);qputenv("TMP",temp);
- }
  void hiddenPageLoadsCurrentWellsAndHistoryOnDemand() {
   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));
   StratigraphyWorkflow workflow(nullptr);
@@ -861,40 +858,68 @@ private slots:
 
   // Verify a pure L4 correlation curve renders as a dashed line (alternating
   // stroke and gap pixels along its midpoint), and stays dashed after confirmLink.
-  double pureL4LeftBot=-1.0,pureL4RightBot=-1.0;
+  double pureL4LeftBot=-1.0,pureL4RightBot=-1.0,pureL4Offset=0.0;
   QString pureL4LinkId;
   for(const auto& lk:set12->links){
    if(lk.level=="L4"&&lk.source=="algorithm"&&std::isfinite(lk.leftBottomMd)&&
-      std::abs(lk.leftBottomMd-3675.0)<2.0){
+      std::isfinite(lk.rightBottomMd)&&std::abs(lk.leftBottomMd-3675.0)<2.0){
     pureL4LeftBot=lk.leftBottomMd;pureL4RightBot=lk.rightBottomMd;pureL4LinkId=lk.linkId;
+    pureL4Offset=lk.controlOffset;
     break;
    }
   }
   QVERIFY2(!pureL4LinkId.isEmpty(),"Expected pure-L4 bottom link near 3675 m");
-  const int midGapX=qRound(16.0+section->sectionTemplate().columnWidth()+
-      (section->wellCount()>=2?0.5*(rendered.width()-32.0-3.0*section->sectionTemplate().columnWidth())/2.0:40.0));
-  const auto hasDashedRun=[&](const QImage& img,const QColor& strokeCol){
-   int yTop=img.height()/10,yBot=img.height()/4;
-   for(int y=yTop;y<=yBot;++y){
-    bool sawHit=false,sawMiss=false;
-    for(int dx=-14;dx<=14;++dx){
-     const int x=qBound(gap0X0,midGapX+dx,img.width()-1);
-     bool colMatch=false;
-     for(int dy=-2;dy<=2;++dy){
-      const int sy=qBound(0,y+dy,img.height()-1);
-      const QColor c=img.pixelColor(x,sy);
-      if(std::abs(c.red()-strokeCol.red())<40&&std::abs(c.green()-strokeCol.green())<40&&std::abs(c.blue()-strokeCol.blue())<40){
-       colMatch=true;break;
-      }
+  auto *sectionView=qobject_cast<QGraphicsView*>(section->canvasViewport()?section->canvasViewport()->parentWidget():nullptr);
+  QVERIFY(sectionView);
+  auto *sectionHeader=section->findChild<wellsectionui::HeaderWidget*>();
+  QVERIFY(sectionHeader);
+  const double headerPx=sectionHeader->headerHeight();
+  const double colW=section->sectionTemplate().columnWidth();
+  const QPointF leftScene=sectionView->mapToScene(section->pointForWellMd(w1,pureL4LeftBot));
+  const QPointF rightScene=sectionView->mapToScene(section->pointForWellMd(w2,pureL4RightBot));
+  const double linkX0=leftScene.x()+colW*0.5;
+  const double linkX1=rightScene.x()-colW*0.5;
+  const double linkY0=headerPx+leftScene.y();
+  const double linkY1=headerPx+rightScene.y();
+  // 沿链接实际中心线采样（colored 主题 S 形三次贝塞尔；带 controlOffset 走二次），
+  // 要求出现多段交替的命中/断裂 run——实线无论斜/平都只有 1 段命中。
+  const auto hasDashedLink=[&](const QImage& img,const QColor& strokeCol,
+                               double xL,double xR,double yL,double yR,double off){
+   const auto hitAt=[&](double x,double y){
+    const int cx=int(std::lround(x)),cy=int(std::lround(y));
+    for(int dy=-1;dy<=1;++dy){
+     for(int dx=-1;dx<=1;++dx){
+      const int px=cx+dx,py=cy+dy;
+      if(px<0||py<0||px>=img.width()||py>=img.height())continue;
+      const QColor c=img.pixelColor(px,py);
+      if(std::abs(c.red()-strokeCol.red())<40&&std::abs(c.green()-strokeCol.green())<40&&
+         std::abs(c.blue()-strokeCol.blue())<40)return true;
      }
-     if(colMatch)sawHit=true;else sawMiss=true;
     }
-    if(sawHit&&sawMiss)return true;
+    return false;
+   };
+   const double midX=0.5*(xL+xR);
+   const int steps=400;
+   int hits=0,hitRuns=0;bool inHit=false;
+   for(int i=0;i<=steps;++i){
+    const double t=double(i)/steps,mt=1.0-t;
+    double x=0.0,y=0.0;
+    if(std::abs(off)>1e-9){
+     const double cx=midX+off*(xR-xL),cy=0.5*(yL+yR);
+     x=mt*mt*xL+2*mt*t*cx+t*t*xR;y=mt*mt*yL+2*mt*t*cy+t*t*yR;
+    }else{
+     x=mt*mt*mt*xL+3*mt*mt*t*midX+3*mt*t*t*midX+t*t*t*xR;
+     y=mt*mt*mt*yL+3*mt*mt*t*yL+3*mt*t*t*yR+t*t*t*yR;
+    }
+    const bool hit=hitAt(x,y);
+    if(hit)++hits;
+    if(hit&&!inHit)++hitRuns;
+    inHit=hit;
    }
-   return false;
+   return hits>0&&hitRuns>=3;
   };
-  QVERIFY2(hasDashedRun(rendered,draftRed),"Expected dashed L4 stroke run in gap");
-  Q_UNUSED(pureL4LeftBot);Q_UNUSED(pureL4RightBot);
+  QVERIFY2(hasDashedLink(rendered,draftRed,linkX0,linkX1,linkY0,linkY1,pureL4Offset),
+           "Expected dashed L4 stroke run in gap");
 
   wf.confirmLink(pureL4LinkId);
   const auto afterConfirm=wf.sectionLinksForPair(w1,w2);
@@ -904,7 +929,8 @@ private slots:
   QCOMPARE(foundConfirmed->status,QStringLiteral("confirmed"));
   QCoreApplication::processEvents();
   const QImage confirmedImg=section->renderImage();
-  QVERIFY2(hasDashedRun(confirmedImg,manualTeal),"Expected confirmed L4 link to remain dashed");
+  QVERIFY2(hasDashedLink(confirmedImg,manualTeal,linkX0,linkX1,linkY0,linkY1,pureL4Offset),
+           "Expected confirmed L4 link to remain dashed");
   wf.undo();
   const auto afterUndo=wf.sectionLinksForPair(w1,w2);
   const auto foundUndo=std::find_if(afterUndo.begin(),afterUndo.end(),[&](const auto& l){return l.linkId==pureL4LinkId;});

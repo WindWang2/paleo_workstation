@@ -83,13 +83,14 @@ QString writeVectorGpkg( const QString &path, const std::vector<VectorRow> &rows
     char *ptr = bytes.data();
     if ( OSRImportFromWkt( srs, &ptr ) != OGRERR_NONE )
     {
+      // crsWkt 非空却解析失败：拒绝产出无 CRS 的"成功"矢量（WF-07-F01）。
       OSRDestroySpatialReference( srs );
-      srs = nullptr;
+      GDALClose( ds );
+      QFile::remove( path );
+      *error = QObject::tr( "迁移矢量坐标系 WKT 无法解析" );
+      return QString();
     }
-    else
-    {
-      OSRSetAxisMappingStrategy( srs, OAMS_TRADITIONAL_GIS_ORDER );
-    }
+    OSRSetAxisMappingStrategy( srs, OAMS_TRADITIONAL_GIS_ORDER );
   }
   OGRLayerH layer = GDALDatasetCreateLayer( ds, "evolution_vectors", srs, wkbLineString, nullptr );
   if ( srs )
@@ -97,6 +98,7 @@ QString writeVectorGpkg( const QString &path, const std::vector<VectorRow> &rows
   if ( !layer )
   {
     GDALClose( ds );
+    QFile::remove( path );
     *error = QObject::tr( "无法创建 evolution_vectors 图层" );
     return QString();
   }
@@ -112,8 +114,15 @@ QString writeVectorGpkg( const QString &path, const std::vector<VectorRow> &rows
   for ( const FieldSpec &f : fields )
   {
     OGRFieldDefnH fld = OGR_Fld_Create( f.name, f.type );
-    OGR_L_CreateField( layer, fld, TRUE );
+    const OGRErr fieldErr = OGR_L_CreateField( layer, fld, TRUE );
     OGR_Fld_Destroy( fld );
+    if ( fieldErr != OGRERR_NONE )
+    {
+      GDALClose( ds );
+      QFile::remove( path );
+      *error = QObject::tr( "迁移矢量字段创建失败：%1" ).arg( QString::fromUtf8( f.name ) );
+      return QString();
+    }
   }
   for ( const VectorRow &row : rows )
   {
@@ -133,13 +142,19 @@ QString writeVectorGpkg( const QString &path, const std::vector<VectorRow> &rows
     {
       OGR_F_Destroy( feat );
       GDALClose( ds );
+      QFile::remove( path );
       *error = QObject::tr( "迁移矢量要素写入失败" );
       return QString();
     }
     OGR_F_Destroy( feat );
   }
   GDALSetMetadataItem( ds, "PALEO_PROVENANCE", provenance.toUtf8().constData(), nullptr );
-  GDALClose( ds );
+  if ( GDALClose( ds ) != CE_None )
+  {
+    QFile::remove( path );
+    *error = QObject::tr( "迁移矢量文件落盘失败：%1" ).arg( path );
+    return QString();
+  }
   return path;
 }
 
@@ -148,6 +163,16 @@ QString csvNumber( double value )
   if ( std::isnan( value ) )
     return QString();
   return QString::number( value, 'g', 12 );
+}
+
+QString csvText( const QString &value )
+{
+  if ( !value.contains( QLatin1Char( ',' ) ) && !value.contains( QLatin1Char( '"' ) ) &&
+       !value.contains( QLatin1Char( '\n' ) ) && !value.contains( QLatin1Char( '\r' ) ) )
+    return value;
+  QString escaped = value;
+  escaped.replace( QLatin1Char( '"' ), QStringLiteral( "\"\"" ) );
+  return QLatin1Char( '"' ) + escaped + QLatin1Char( '"' );
 }
 
 } // namespace
@@ -212,7 +237,7 @@ QString EvolutionWorkflow::buildMetricsCsv() const
       if ( value.typeId() == QMetaType::Double )
         cells << csvNumber( value.toDouble() );
       else
-        cells << value.toString();
+        cells << csvText( value.toString() );
     }
     lines << cells.join( QLatin1Char( ',' ) );
   }

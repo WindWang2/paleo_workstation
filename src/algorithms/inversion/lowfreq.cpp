@@ -64,9 +64,68 @@ double cellCenterY(const LowFreqModelInput &in, int il, int xl)
   return in.originY + double(il) * in.ilStepY + double(xl) * in.xlStepY;
 }
 
-// 离格中心最近的格（暴力一次性的小活：井数 × 格数 ≤ 百万级）。
+// 离格中心最近的格：非退化仿射用逆变换取整 + 3×3 邻域精查（O(1)），
+// 退化（行列共线/单行单列）退回一维投影或逐格扫描。
 void nearestCell(const LowFreqModelInput &in, double x, double y, int *il, int *xl)
 {
+  if (in.nIl <= 0 || in.nXl <= 0)
+  {
+    *il = 0;
+    *xl = 0;
+    return;
+  }
+  const double dx = x - in.originX;
+  const double dy = y - in.originY;
+  const double det = in.ilStepX * in.xlStepY - in.ilStepY * in.xlStepX;
+  if (std::abs(det) > 1e-12)
+  {
+    const double a = (dx * in.xlStepY - dy * in.xlStepX) / det;
+    const double b = (in.ilStepX * dy - in.ilStepY * dx) / det;
+    const int i0 = std::clamp(int(std::llround(a)), 0, in.nIl - 1);
+    const int j0 = std::clamp(int(std::llround(b)), 0, in.nXl - 1);
+    int bestIl = i0, bestXl = j0;
+    double best = std::numeric_limits<double>::infinity();
+    for (int di = -1; di <= 1; ++di)
+      for (int dj = -1; dj <= 1; ++dj)
+      {
+        const int i = i0 + di, j = j0 + dj;
+        if (i < 0 || i >= in.nIl || j < 0 || j >= in.nXl)
+          continue;
+        const double ex = cellCenterX(in, i, j) - x;
+        const double ey = cellCenterY(in, i, j) - y;
+        const double d2 = ex * ex + ey * ey;
+        if (d2 < best)
+        {
+          best = d2;
+          bestIl = i;
+          bestXl = j;
+        }
+      }
+    *il = bestIl;
+    *xl = bestXl;
+    return;
+  }
+  // 单行/单列：沿唯一非零步长投影取整。
+  const bool singleIl = in.nIl == 1;
+  const bool singleXl = in.nXl == 1;
+  if (singleIl || singleXl)
+  {
+    const double sx = singleXl ? in.ilStepX : in.xlStepX;
+    const double sy = singleXl ? in.ilStepY : in.xlStepY;
+    const double len2 = sx * sx + sy * sy;
+    const double f = len2 > 1e-12 ? (dx * sx + dy * sy) / len2 : 0.0;
+    if (singleXl)
+    {
+      *il = std::clamp(int(std::llround(f)), 0, in.nIl - 1);
+      *xl = 0;
+    }
+    else
+    {
+      *il = 0;
+      *xl = std::clamp(int(std::llround(f)), 0, in.nXl - 1);
+    }
+    return;
+  }
   int bestIl = 0;
   int bestXl = 0;
   double best = std::numeric_limits<double>::infinity();
@@ -74,9 +133,9 @@ void nearestCell(const LowFreqModelInput &in, double x, double y, int *il, int *
   {
     for (int j = 0; j < in.nXl; ++j)
     {
-      const double dx = cellCenterX(in, i, j) - x;
-      const double dy = cellCenterY(in, i, j) - y;
-      const double d2 = dx * dx + dy * dy;
+      const double ex = cellCenterX(in, i, j) - x;
+      const double ey = cellCenterY(in, i, j) - y;
+      const double d2 = ex * ex + ey * ey;
       if (d2 < best)
       {
         best = d2;

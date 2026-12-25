@@ -93,13 +93,38 @@ try {
 
   New-Item -ItemType Directory -Force (Join-Path $qgis 'resources') | Out-Null
   Set-Content (Join-Path $qgis 'resources/srs.db') -Value 'x'
-  $env:PALEO_PYTHON = Join-Path $tmp 'no-such-python.exe'
   $Root = Split-Path -Parent $Script
-  $threw = $false; try { Invoke-EnsureQgisResources } catch { $threw = $true }
-  Check $threw 'an existing srs.db must still be verified against its archive'
-  Remove-Item -LiteralPath (Join-Path $qgis 'resources/srs.db') -Force
-  $threw = $false; try { Invoke-EnsureQgisResources } catch { $threw = $true }
-  Check $threw 'ensure-resources with missing inputs must fail clearly'
+  $pyCmd = Get-Command python -ErrorAction SilentlyContinue
+  if (-not $pyCmd) { $pyCmd = Get-Command python3 -ErrorAction SilentlyContinue }
+  if ($pyCmd) {
+    # 真实 python 运行 ensure_qgis_resources.py：已存在 srs.db 仍须按归档校验
+    $env:PALEO_PYTHON = $pyCmd.Source
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+      $err = ''
+      try { Invoke-EnsureQgisResources } catch { $err = $_.Exception.Message }
+      Check ($err -match 'QGIS resource recovery failed') 'an existing srs.db must still be verified against its archive'
+      $ensureOut = Join-Path $tmp 'ensure-resources-out.txt'
+      & $pyCmd.Source (Join-Path $Root 'tools\ensure_qgis_resources.py') --prefix $qgis --layout win --cache (Join-Path $Vendor 'cache/osgeo4w-offline') *> $ensureOut
+      $ensureRc = $LASTEXITCODE
+      $ensureText = Get-Content -Raw -LiteralPath $ensureOut -ErrorAction SilentlyContinue
+      Check ($ensureRc -ne 0 -and $ensureText -match 'FAIL') 'existing srs.db without matching archive must fail clearly'
+      Remove-Item -LiteralPath (Join-Path $qgis 'resources/srs.db') -Force
+      $err = ''
+      try { Invoke-EnsureQgisResources } catch { $err = $_.Exception.Message }
+      Check ($err -match 'QGIS resource recovery failed') 'ensure-resources with missing inputs must fail clearly'
+    } finally {
+      $ErrorActionPreference = $prevEap
+    }
+  } else {
+    $env:PALEO_PYTHON = Join-Path $tmp 'no-such-python.exe'
+    $threw = $false; try { Invoke-EnsureQgisResources } catch { $threw = $true }
+    Check $threw 'an existing srs.db must still be verified against its archive'
+    Remove-Item -LiteralPath (Join-Path $qgis 'resources/srs.db') -Force
+    $threw = $false; try { Invoke-EnsureQgisResources } catch { $threw = $true }
+    Check $threw 'ensure-resources with missing inputs must fail clearly'
+  }
 
   $Vendor = Join-Path $tmp 'absent-vendor'
   $threw = $false; try { Enter-DependencyEnvironment } catch { $threw = $true }

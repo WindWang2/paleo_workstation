@@ -4,7 +4,9 @@
 
 #include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QVariantList>
+#include <QWidget>
 #include <memory>
 
 #include <qgsmapdecoration.h>
@@ -119,6 +121,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoDecorationManager : public QObject
     Q_OBJECT
   public:
     explicit PaleoDecorationManager( QgsMapCanvas *canvas, QObject *parent = nullptr );
+    ~PaleoDecorationManager() override; // 回收 overlay，避免 mMgr 悬垂
     // PW-004：给只持有 QWidget 句柄的视图（经 src/qgis 门面建画布）挂装饰；
     // canvas 不是 QgsMapCanvas 时返回 nullptr。
     static PaleoDecorationManager *forCanvasWidget( QWidget *canvas, QObject *parent = nullptr );
@@ -163,8 +166,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoDecorationManager : public QObject
 
   private:
     QgsMapCanvas *mCanvas = nullptr; // not owned; also QObject parent
-    QWidget *mOverlay = nullptr;
-
+    QPointer<QWidget> mOverlay; // 随 viewport 销毁自动置空
     // Owned decoration instances; enabled flags gate which are painted.
     std::unique_ptr<PaleoFaciesLegendDecoration> mLegend;
     bool mLegendEnabled = false;

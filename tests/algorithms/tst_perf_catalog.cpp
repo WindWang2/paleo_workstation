@@ -382,19 +382,25 @@ void PerfCatalogTests::rollbackKeepsIndexConsistent()
   DataCatalog cat;
   QVERIFY(cat.open(dir, &err));
   QVERIFY(cat.addEntity(mkEntity(QStringLiteral("w1")), &err));
-  const QString main = cat.catalogPath();
-  // 挂起 BatchSave → addEntity 只改内存；flush 前把主文件变目录占位使 save 失败。
+  // 挂起 BatchSave → addEntity 只改内存；flush 前拒写降级使 save 失败 → 回滚。
   {
     DataCatalog::BatchSave batch(&cat);
     QVERIFY(cat.addEntity(mkEntity(QStringLiteral("w2")), &err)); // 批内成功
     // save 不会发生（批内挂起）；直接验证 flush 前 index 一致。
     QVERIFY2(cat.indexHealthy(&err), qPrintable(err));
     QVERIFY(cat.hasEntity(QStringLiteral("w2")));
-    // 批被析构——flush 落盘（此时仍应成功并保持一致）。
+    cat.setLockedReadOnly(true); // 注入 flush 落盘失败
+    QString flushErr;
+    QVERIFY(!batch.flush(&flushErr));
+    QVERIFY(!flushErr.isEmpty());
+    // 落盘失败：批内改动必须回滚，索引保持一致。
+    QVERIFY(!cat.hasEntity(QStringLiteral("w2")));
+    QVERIFY2(cat.indexHealthy(&err), qPrintable(err));
+    cat.setLockedReadOnly(false);
   }
   QVERIFY(cat.indexHealthy());
-  QVERIFY(cat.hasEntity(QStringLiteral("w2")));
-  Q_UNUSED(main);
+  QVERIFY(!cat.hasEntity(QStringLiteral("w2")));
+  QVERIFY(cat.hasEntity(QStringLiteral("w1")));
 }
 
 void PerfCatalogTests::mutatorRollbackUndoesExactly()

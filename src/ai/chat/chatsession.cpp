@@ -24,7 +24,13 @@ QString ChatSession::displayTitle() const {
     if (message.role != ChatRole::User || message.content.trimmed().isEmpty())
       continue;
     const QString text = paleo::chat::questionTitleText(message.content);
-    return text.length() <= 40 ? text : text.left(40) + QStringLiteral("…");
+    if (text.length() <= 40)
+      return text;
+    int cut = 40;
+    // Unicode 边界：截点落在代理对中间时退一格，不产生孤立代理项。
+    if (text.at(cut - 1).isHighSurrogate() && text.at(cut).isLowSurrogate())
+      --cut;
+    return text.left(cut) + QStringLiteral("…");
   }
   return QString();
 }

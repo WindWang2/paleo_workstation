@@ -1,5 +1,6 @@
 // 层：功能
 #include "stratigraphyworkflow_seqref.h"
+#include "../domain/wellnumeric.h"
 #include "../io/lasalias.h"
 #include <paleo_stratigraphy/quick_workflow.h>
 #include <QJsonDocument>
@@ -188,13 +189,12 @@ double depthUnitScale(const DepthInfo &info) {
   const QString basis = QString::fromStdString(info.depthType).trimmed().toUpper();
   if (basis == QLatin1String("TVD") || basis == QLatin1String("TVDSS"))
     return std::numeric_limits<double>::quiet_NaN();
-  const QString unit = QString::fromStdString(info.depthUnit).trimmed().toLower();
-  if (unit.isEmpty() || unit == QLatin1String("m") || unit == QLatin1String("meter") ||
-      unit == QLatin1String("meters"))
+  const QString unit = QString::fromStdString(info.depthUnit).trimmed();
+  // 唯一规范词表：空单位按遗留 LAS 无元数据视为米，未知非空单位不得按米直通。
+  if (unit.isEmpty())
     return 1.0;
-  if (unit == QLatin1String("ft") || unit == QLatin1String("feet"))
-    return 0.3048;
-  return std::numeric_limits<double>::quiet_NaN();
+  return paleo::wellnumeric::depthScaleToMetres(unit).value_or(
+      std::numeric_limits<double>::quiet_NaN());
 }
 
 void parseEnpingIntervalTops(const QString &rawName, const QString &trackName,
@@ -317,8 +317,9 @@ bool readWellGrDepthRange(DataService &service, const InterpretationDocument &do
     if (LasAliasMap::shared().canonicalCurve(QString::fromStdString(w.input.log.name)) !=
         QLatin1String("GR"))
       continue;
-    double scale = depthUnitScale(w.input.depthInfo);
-    if (!std::isfinite(scale)) scale = 1.0;
+    const double scale = depthUnitScale(w.input.depthInfo);
+    if (!std::isfinite(scale))
+      continue;
     double lo = std::numeric_limits<double>::infinity(), hi = -lo;
     for (size_t i = 0; i < w.input.log.axis.size(); ++i) {
       if (!std::isfinite(w.input.log.axis[i]) || !std::isfinite(w.input.log.values[i])) continue;
@@ -346,8 +347,12 @@ bool readWellGrDepthRange(DataService &service, const InterpretationDocument &do
   CurveSlice slice;
   if (!service.readCurveSlice(it->id, paleo::data::Missing, paleo::data::Missing, true, slice, error))
     return false;
-  const QString unit = QString::fromStdString(slice.depthUnit).trimmed().toLower();
-  const double scale = (unit == QLatin1String("ft") || unit == QLatin1String("feet")) ? 0.3048 : 1.0;
+  const QString unit = QString::fromStdString(slice.depthUnit).trimmed();
+  const auto parsed = paleo::wellnumeric::depthScaleToMetres(unit);
+  const double scale = unit.isEmpty() ? 1.0
+      : (parsed ? *parsed : std::numeric_limits<double>::quiet_NaN());
+  if (!std::isfinite(scale))
+    return false;
   double lo = std::numeric_limits<double>::infinity(), hi = -lo;
   for (size_t i = 0; i < slice.depths.size() && i < slice.values.size(); ++i) {
     if (!std::isfinite(slice.depths[i]) || !std::isfinite(slice.values[i])) continue;
@@ -703,26 +708,59 @@ bool ensureWellLoadedWithGr(DataService &service, InterpretationDocument &doc, l
     return true;
 
   CorrelationInputRequest req;
-  req.wells.push_back(sel);
+  for (const auto &well : doc.wells) {
+    CorrelationWellSelection item;
+    if (well.wellId == wellId) {
+      item = sel;
+    } else if (well.input.curveId > 0) {
+      item.wellId = well.input.wellId > 0 ? well.input.wellId : well.wellId;
+      item.curveId = well.input.curveId;
+      item.timeDepthId = well.input.timeDepthId;
+      item.trajectoryId = well.input.trajectoryId;
+      item.processed = well.input.processed;
+      item.confirmedVertical = well.input.confirmedVertical;
+      item.intervalTrackId = well.input.intervalTrackId;
+      item.formationTrackId = well.input.formationTrackId;
+      item.manualLevel3TrackId = well.input.manualLevel3TrackId;
+    } else {
+      continue;
+    }
+    req.wells.push_back(item);
+  }
+  if (existing == doc.wells.end())
+    req.wells.push_back(sel);
+  for (const auto &horizon : doc.snapshot.horizons)
+    if (horizon.resourceId > 0 && !horizon.role.empty())
+      req.horizons.push_back({horizon.resourceId, horizon.role});
   CorrelationInputSnapshot snap;
   std::string detail;
   if (!service.captureCorrelationInputs(req, snap, detail, cancel) || snap.wells.empty()) {
     if (errorOut) *errorOut = QString::fromStdString(detail.empty() ? "无法读取井曲线快照" : detail);
     return false;
   }
-  if (existing == doc.wells.end()) {
-    WellInterpretation w;
-    w.wellId = snap.wells.front().wellId;
-    w.name = snap.wells.front().well.wellName;
-    w.input = snap.wells.front();
-    w.warnings = w.input.warnings;
-    doc.wells.push_back(std::move(w));
-    doc.snapshot.wells.push_back(snap.wells.front());
-  } else {
-    existing->input = snap.wells.front();
-    for (auto &sw : doc.snapshot.wells)
-      if (sw.wellId == wellId) sw = snap.wells.front();
+  for (const auto &input : snap.wells) {
+    auto found = std::find_if(doc.wells.begin(), doc.wells.end(),
+                              [&](const auto &w) { return w.wellId == input.wellId; });
+    if (found != doc.wells.end()) {
+      found->input = input;
+      if (found->name.empty())
+        found->name = input.well.wellName;
+      for (const auto &warning : input.warnings)
+        if (std::find(found->warnings.begin(), found->warnings.end(), warning) ==
+            found->warnings.end())
+          found->warnings.push_back(warning);
+    } else {
+      WellInterpretation w;
+      w.wellId = input.wellId;
+      w.name = input.well.wellName;
+      w.input = input;
+      w.warnings = input.warnings;
+      doc.wells.push_back(std::move(w));
+    }
   }
+  doc.snapshot = std::move(snap);
+  if (doc.projectId.empty())
+    doc.projectId = doc.snapshot.projectId;
   return true;
 }
 

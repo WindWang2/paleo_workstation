@@ -248,6 +248,10 @@ RegionalContourResult regionalContours( const PreparedInput &input, const GridSp
     regionParams.maxPoints = parameters.maxPoints;
     regionParams.coverage = parameters.coverage;
     regionParams.searchRadius = parameters.searchRadius;
+    // resolveParameters 清空并只从 constraints 重建 directions/soft；本区 constraints
+    // 已清空（仅独立井控），须恢复调用方已解析的方向线与软边界。
+    regionParams.directions = parameters.directions;
+    regionParams.soft = parameters.soft;
 
     std::vector<std::uint8_t> regionMask( cells, std::uint8_t{ 0 } );
     std::vector<Point2> queries;

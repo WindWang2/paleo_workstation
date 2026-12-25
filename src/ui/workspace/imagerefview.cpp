@@ -7,6 +7,7 @@
 
 #include <QCoreApplication>
 #include <QFileInfo>
+#include <QGraphicsScene>
 #include <QHBoxLayout>
 #include <QImageReader>
 #include <QLabel>
@@ -168,6 +169,10 @@ bool ImageRefView::loadImageFile(const QString &absPath, const QString &displayT
   const QImage img = reader.read();
   if (img.isNull()) {
     m_imageSize = {};
+    m_zoomFactor = 1.0;
+    m_fitMode = true;
+    if (m_view && m_view->scene())
+      m_view->scene()->clear();
     m_errorText = reader.errorString().isEmpty() ? tr("无法解码图像文件") : reader.errorString();
     m_summaryLabel->setText(m_errorText);
     m_statusReadout.primaryMetrics = m_errorText;
@@ -199,6 +204,11 @@ paleo::VoidResult ImageRefView::bindPrimary(const DataItemRef &item) {
       (void)loadImageFile(payload.absPath, payload.title);
     } else {
       m_title = payload.title.trimmed();
+      m_imageSize = {};
+      m_zoomFactor = 1.0;
+      m_fitMode = true;
+      if (m_view && m_view->scene())
+        m_view->scene()->clear();
       m_errorText = payload.error.isEmpty() ? tr("未找到参考图像文件") : payload.error;
       m_summaryLabel->setText(m_errorText);
       m_statusReadout.primaryMetrics = m_errorText;

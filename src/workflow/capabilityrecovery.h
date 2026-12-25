@@ -96,6 +96,7 @@ public:
   QJsonObject events(const QString &callerScope, const QString &operationId,
                     quint64 afterRevision = 0, int pageSize = 32, int maxBytes = 8 * 1024);
   QJsonObject cancel(const QString &callerScope, const QString &operationId);
+  QJsonObject cancelInternal(const QString &callerScope, const QString &operationId, bool lateTask);
   PaleoTask *start(const QString &callerScope, const QString &operationId, QObject *subscriber,
                    const QString &title, std::function<void(ExecuteResult)> finished,
                    bool resume, QString *error = nullptr, bool quiet = false);

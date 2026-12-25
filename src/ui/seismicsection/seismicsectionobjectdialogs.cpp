@@ -357,10 +357,15 @@ SectionPointMarker SectionPointMarkerEditDialog::result() const {
     const QString unitId = m_cboStratUnit->currentData().toString().trimmed();
     const QString top = m_editStratTop->text().trimmed();
     const QString bottom = m_editStratBottom->text().trimmed();
-    const bool touched = !unitId.isEmpty() || !top.isEmpty() || !bottom.isEmpty() ||
-                         (std::isfinite(m_seed.strat.relativePosition)
-                              ? !qFuzzyCompare(m_spinStratRel->value(), m_seed.strat.relativePosition)
-                              : m_spinStratRel->value() > 0.0);
+    // touched 必须比较控件值与 seed 是否真的变化：Auto 绑定本就填了
+    // top/bottom/unitId，仅改名称/备注不得静默降级成 Manual 并清 stale。
+    const double relNow = m_spinStratRel->value();
+    const bool relChanged = std::isfinite(m_seed.strat.relativePosition)
+                                ? !qFuzzyCompare(relNow, m_seed.strat.relativePosition)
+                                : relNow > 0.0;
+    const bool touched = unitId != m_seed.strat.unitId ||
+                         top != m_seed.strat.topHorizonName ||
+                         bottom != m_seed.strat.bottomHorizonName || relChanged;
     if (touched) {
       out.strat = m_seed.strat;
       out.strat.mode = StratBindingMode::Manual;

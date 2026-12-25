@@ -119,7 +119,12 @@ void TestIoLasWriter::nullTokenSubstitutionForNaN()
   QFile f(out);
   QVERIFY(f.open(QIODevice::ReadOnly | QIODevice::Text));
   const QString content = QString::fromUtf8(f.readAll());
-  QVERIFY(content.contains(QStringLiteral("-999.25")));
+  // 只检查 ~ASCII 之后的数据段：头段 NULL 行固定含 -999.2500，断言整文件包含恒真。
+  const int asciiAt = content.indexOf(QStringLiteral("~ASCII"));
+  QVERIFY(asciiAt >= 0);
+  const QString data = content.mid(asciiAt + 6).trimmed();
+  QCOMPARE(data, QStringLiteral("100.000000 10.500000\n100.500000 -999.2500"));
+  QVERIFY(!data.contains(QStringLiteral("nan"), Qt::CaseInsensitive));
 }
 
 // #477：±Inf 与 NaN 同口径映射缺席值——此前 "inf" 写盘回读变 NaN，
@@ -152,8 +157,13 @@ void TestIoLasWriter::infinityMapsToNullToken()
   // 词边界匹配——~Version Information 头段里的 "Inf" 子串不算 inf 字面量。
   const QRegularExpression infToken(QStringLiteral("\\b-?inf\\b"),
                                     QRegularExpression::CaseInsensitiveOption);
-  QVERIFY2(!infToken.match(content).hasMatch(), "文件里不得出现 inf 字面量");
-  QVERIFY(content.contains(QStringLiteral("-999.25"))); // 两行都落缺席值
+  const int asciiAt = content.indexOf(QStringLiteral("~ASCII"));
+  QVERIFY(asciiAt >= 0);
+  const QString data = content.mid(asciiAt + 6).trimmed();
+  // 只检查 ~ASCII 之后的数据段：头段 NULL 行固定含 -999.2500，断言整文件包含恒真。
+  QCOMPARE(data, QStringLiteral("100.000000 -999.2500\n100.500000 -999.2500"));
+  QVERIFY2(!infToken.match(data).hasMatch(), "数据段不得出现 inf 字面量");
+  QVERIFY(!data.contains(QStringLiteral("nan"), Qt::CaseInsensitive));
 }
 
 void TestIoLasWriter::customOptionsPrecision()

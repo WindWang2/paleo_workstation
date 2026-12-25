@@ -324,16 +324,10 @@ void GeostatSgs3Tests::invalidAndCancelled()
   QVERIFY( sgs3( samples, dup, stepsFor( 5, 5, 1 ), model, params ).status ==
            Status::InvalidInput );
 
-  // 取消：第一个进度点即取消（目标数 > 2048 检查间隔）
+  // 取消：目标数 3200 > 2048 检查间隔，首次检查点（第 2048 个目标后）即取消。
   const std::vector<Sgs3Target> big = makeTargets( 40, 40, 2, 0, 0, 0, 5, 5, 1 );
   Control control;
-  bool cancelledOnce = false;
-  control.cancelled = [&cancelledOnce] {
-    if ( cancelledOnce )
-      return true;
-    cancelledOnce = true;
-    return true;
-  };
+  control.cancelled = [] { return true; };
   QCOMPARE( sgs3( samples, big, stepsFor( 5, 5, 1 ), model, params, control ).status,
             Status::Cancelled );
 }

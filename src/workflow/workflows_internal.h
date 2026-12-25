@@ -10,6 +10,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <cmath>
+
 #include "../catalog/datacatalog.h"
 #include "../domain/faciescatalog.h"
 
@@ -55,7 +57,8 @@ inline void stampDerivedCatalogBinding(QObject *workflow, DataCatalog *catalog, 
 // #1016：预测写井与编辑写井共用。缺省 method/jobId 时编辑路径不写预测字段。
 inline QVariantList wellAttributeUpdates(const QVariantList &points, const QVariantList &schema,
                                         const QString &horizon, bool predicted,
-                                        const QString &method = {}, const QString &jobId = {}) {
+                                        const QString &method = {}, const QString &jobId = {},
+                                        int *droppedOut = nullptr) {
   QVariantList updates;
   for (const auto &v : points) {
     const auto point = v.toMap();
@@ -63,11 +66,19 @@ inline QVariantList wellAttributeUpdates(const QVariantList &points, const QVari
     const auto intervals = QJsonDocument::fromJson(point.value("facies_intervals").toString().toUtf8()).toVariant().toList();
     for (const auto &value : intervals) {
       const auto interval = value.toMap();
+      bool topOk = false, bottomOk = false;
+      const double topMd = interval.value("top").toDouble(&topOk);
+      const double baseMd = interval.value("bottom").toDouble(&bottomOk);
+      if (!topOk || !bottomOk || !std::isfinite(topMd) || !std::isfinite(baseMd) ||
+          !(baseMd > topMd)) {
+        if (droppedOut) ++(*droppedOut); // 零厚度/非有限段落表会被整批拒绝，跳过并交由调用方披露。
+        continue;
+      }
       const auto code = interval.value("code");
       const auto name = FaciesCatalog::find(schema, code).value("name").toString();
       const auto hierarchy = FaciesCatalog::attributes(schema, code);
       QVariantMap row{{"well_id", point.value("id")}, {"horizon", horizon},
-        {"top_md", interval.value("top")}, {"base_md", interval.value("bottom")},
+        {"top_md", topMd}, {"base_md", baseMd},
         {"facies_code", code}, {"facies", hierarchy.value("facies_name")},
         {"sub_facies", hierarchy.value("subfacies")},
         {"micro_facies", hierarchy.value("microfacies")}, {"facies_pattern", QStringLiteral("")}};

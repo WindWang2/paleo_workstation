@@ -296,7 +296,7 @@ QJsonObject AgentMapDisplayAdapter::list(const QJsonObject &request) {
       continue; // 游标偏移：跳过已交付的前 offset 条
     if (returned >= pageSize) {
       more = true;
-      break;
+      continue; // 仅继续统计 total，不再交付
     }
     QJsonObject entry{{QStringLiteral("layer_id"), row.decl.layerId},
                       {QStringLiteral("horizon"), row.decl.horizon},

@@ -48,6 +48,44 @@ struct CoordinateBounds
     out[3] = maxY;
   }
 };
+
+// IO-02-F01：GeometryCollection 递归变换子几何；null/无 coordinates 的几何原样。
+void transformGeometry(const GeoAffineParams &p, QJsonObject &geom)
+{
+  if (geom.value(QStringLiteral("type")).toString() == QLatin1String("GeometryCollection"))
+  {
+    QJsonArray geoms = geom.value(QStringLiteral("geometries")).toArray();
+    for (int i = 0; i < geoms.size(); ++i)
+    {
+      if (!geoms.at(i).isObject())
+        continue;
+      QJsonObject child = geoms.at(i).toObject();
+      transformGeometry(p, child);
+      geoms[i] = child;
+    }
+    geom.insert(QStringLiteral("geometries"), geoms);
+    return;
+  }
+  if (!geom.contains(QStringLiteral("coordinates")))
+    return;
+  QJsonValue tc = geom.value(QStringLiteral("coordinates"));
+  geoAffineTransformCoords(p, &tc);
+  geom.insert(QStringLiteral("coordinates"), tc);
+}
+
+void collectGeometryBounds(const QJsonValue &geomValue, CoordinateBounds &bounds)
+{
+  if (!geomValue.isObject())
+    return;
+  const QJsonObject geom = geomValue.toObject();
+  if (geom.value(QStringLiteral("type")).toString() == QLatin1String("GeometryCollection"))
+  {
+    for (const QJsonValue &child : geom.value(QStringLiteral("geometries")).toArray())
+      collectGeometryBounds(child, bounds);
+    return;
+  }
+  bounds.collect(geom.value(QStringLiteral("coordinates")));
+}
 } // namespace
 
 void geoAffineApply(const GeoAffineParams &p, double inX, double inY,
@@ -168,17 +206,15 @@ bool geoAffineTransformFile(const QString &inPath, const QString &outPath,
   for (const QJsonValue &fv : features)
   {
     QJsonObject feat = fv.toObject();
-    QJsonValue coords = feat.value(QStringLiteral("geometry"))
-                            .toObject()
-                            .value(QStringLiteral("coordinates"));
-    QJsonValue tc = coords;
-    geoAffineTransformCoords(p, &tc);
-    QJsonObject geom = feat.value(QStringLiteral("geometry")).toObject();
-    geom.insert(QStringLiteral("coordinates"), tc);
-    feat.insert(QStringLiteral("geometry"), geom);
+    const QJsonValue geomValue = feat.value(QStringLiteral("geometry"));
+    if (geomValue.isObject())
+    {
+      QJsonObject geom = geomValue.toObject();
+      transformGeometry(p, geom);
+      feat.insert(QStringLiteral("geometry"), geom);
+      collectGeometryBounds(QJsonValue(geom), bounds);
+    }
     out.append(feat);
-
-    bounds.collect(tc);
   }
   root.insert(QStringLiteral("features"), out);
   root.insert(QStringLiteral("paleo_provisional_affine"),
@@ -238,8 +274,7 @@ bool geoJsonBounds(const QString &inPath, double outBounds[4], QString *error)
   }
   CoordinateBounds bounds;
   for (const QJsonValue &f : doc.object().value(QStringLiteral("features")).toArray())
-    bounds.collect(f.toObject().value(QStringLiteral("geometry")).toObject()
-                .value(QStringLiteral("coordinates")));
+    collectGeometryBounds(f.toObject().value(QStringLiteral("geometry")), bounds);
   if (bounds.empty())
   {
     if (error)

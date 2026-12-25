@@ -54,7 +54,10 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(entered.load(),1000);QElapsedTimer clock;clock.start();
     for(int i=0;i<500;++i)QVERIFY(!provider.snapshot().value("ready").toBool());
     QVERIFY(clock.elapsed()<1000);stop=true;const auto state=completed(future);const auto code=state.value("code").toString();
-    if(code=="python_sandbox_qt_unsupported" || code=="python_sandbox_unavailable") {QVERIFY(!state.value("ready").toBool());return;}
+    if(code=="python_sandbox_qt_unsupported" || code=="python_sandbox_unavailable") {
+      QVERIFY(!state.value("ready").toBool());
+      QSKIP("[env] 平台沙箱后端不可用：跳过排队取消探针断言");
+    }
     QCOMPARE(code,QString("cancelled"));
   }
   void changedRequestPolicyIsRejectedBeforeBackendDispatch() {

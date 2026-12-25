@@ -98,10 +98,13 @@ class DerivedAssetRegistrar
     // 文件已写到 staging.absolutePath 后登记 DERIVED 版本。先验证指纹/SHA
     // 与所有父版本，再原子提交资产+版本；失败不留下零版本资产。缺省补齐
     // paleo_evidence_v1，新版本只读；历史证据从不就地升级/覆盖。
+    // committed（可选）：回传实际落位（归并到既有同名资产时 assetId/
+    // absolutePath/relativePath 为迁入后的真实值，WF-06-F05）。
     bool commit(const DerivedStaging &st, const QStringList &parentVersionIds,
                 const QString &sourceUri, const QVariantMap &extra,
                 QString *error = nullptr,
-                const DerivedFileFingerprint *fingerprint = nullptr);
+                const DerivedFileFingerprint *fingerprint = nullptr,
+                DerivedStaging *committed = nullptr);
 
     // 算法没有尊重预置 OUTPUT、把文件写到了别处时：先拷进受管路径再 commit。
     // actualPath == staging 路径时等价于 commit。
@@ -109,7 +112,8 @@ class DerivedAssetRegistrar
                         const QStringList &parentVersionIds,
                         const QString &sourceUri, const QVariantMap &extra,
                         QString *error = nullptr,
-                        const DerivedFileFingerprint *fingerprint = nullptr);
+                        const DerivedFileFingerprint *fingerprint = nullptr,
+                        DerivedStaging *committed = nullptr);
 
     // Strict, single-Catalog output set. All worker-prepared files and parents
     // are validated before mutation; ready is returned only after outer flush.
@@ -121,6 +125,10 @@ class DerivedAssetRegistrar
     // 绝对/工程相对路径 → catalog 版本 id（父版本 provenance 用）。
     // 无匹配的路径不出现在结果里（缺父版本不伪造）。
     QStringList parentVersionIdsFor( const QStringList &paths ) const;
+
+    // 发布后回读实际落位（归并到既有同名资产后 st 的路径/资产 id 已失效，WF-06-F05）。
+    DerivedStaging committedPlacement( const DerivedStaging &st,
+                                       const QString &fallbackPath = {} ) const;
 
   private:
     DataCatalog *m_catalog = nullptr;

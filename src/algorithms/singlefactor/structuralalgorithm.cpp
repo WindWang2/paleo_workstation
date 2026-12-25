@@ -89,17 +89,21 @@ void appendGeometryBoundary( const QgsGeometry &geometry, std::vector<sf::Polygo
   }
   if ( type == Qgis::GeometryType::Line )
   {
-    const QgsPolylineXY line = geometry.asPolyline();
-    if ( line.size() < 3 )
-      return;
-    sf::Polygon boundary;
-    for ( const QgsPointXY &p : line )
-      boundary.exterior.points.push_back( sf::Point2{ p.x(), p.y() } );
-    const sf::Point2 first = boundary.exterior.points.front();
-    const sf::Point2 last = boundary.exterior.points.back();
-    if ( first.x != last.x || first.y != last.y )
-      boundary.exterior.points.push_back( first );
-    out->push_back( std::move( boundary ) );
+    const QList<QgsPolylineXY> lines = geometry.isMultipart() ? geometry.asMultiPolyline()
+                                                              : QList<QgsPolylineXY>{ geometry.asPolyline() };
+    for ( const QgsPolylineXY &line : lines )
+    {
+      if ( line.size() < 3 )
+        continue;
+      sf::Polygon boundary;
+      for ( const QgsPointXY &p : line )
+        boundary.exterior.points.push_back( sf::Point2{ p.x(), p.y() } );
+      const sf::Point2 first = boundary.exterior.points.front();
+      const sf::Point2 last = boundary.exterior.points.back();
+      if ( first.x != last.x || first.y != last.y )
+        boundary.exterior.points.push_back( first );
+      out->push_back( std::move( boundary ) );
+    }
   }
 }
 

@@ -31,12 +31,15 @@ bool segmentBlocksSight( Point2 a, Point2 b, Point2 c, Point2 d );
 class FaultPathMetric
 {
 public:
-  // ratio/angleDegrees：可选各向异性度量（沿轴按 ratio 压缩）；1/0 即欧氏。
+  // ratio/angleDegrees：可选各向异性度量（u 沿轴 / v 跨轴，
+  // d2 = u²/ratio² + v²·ratio²，与 ConstraintIDW 无屏障口径一致）；1/0 即欧氏。
   FaultPathMetric( std::span<const Point2> wells, std::span<const FaultLine> barriers,
                    double ratio = 1.0, double angleDegrees = 0.0 );
 
   // 行主序 points.size() × wells.size() 距离矩阵；被阻 pair 取绕行最短路。
-  std::vector<double> distances( std::span<const Point2> points ) const;
+  // control 非空且 cancelled() 为真时提前返回空向量（调用方按取消处理）。
+  std::vector<double> distances( std::span<const Point2> points,
+                                 const Control *control = nullptr ) const;
 
   bool hasDetourNodes() const { return mPaths.has_value(); }
   // #393：节点/段超预算（未建图）——调用方应拒绝而不是拿欧氏距离冒充绕行。

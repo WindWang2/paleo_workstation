@@ -29,7 +29,8 @@ void MappingWorkbench::setAnalysisUnit(const paleo::strat::UnitSelection &unit) 
   cancelClusterWellPreview();
   if (!m_ps->session().request.id.isEmpty() || !m_ps->readyId().isEmpty())
     cancelPrediction();
-  m_as->unit() = unit;
+  if (!m_as->setUnitValue(unit))
+    return; // 走组件入口：真实改变时推进 unitRevision
   clearEditEvidence();
 }
 
@@ -86,7 +87,10 @@ bool MappingWorkbench::setEditEvidence(const QString &horizon, const QVariantMap
     const auto sourceHorizon = version.extra.value("horizon").toString();
     if (version.id.isEmpty() || sourceHorizon != horizon)
       return reject(tr("参考证据必须为本层位已保存的图件版本，请重新选取"));
-    if (!QFileInfo::exists(QDir(m_dir).filePath(version.path)))
+    // 统一走 DataCatalog 路径解析（外链版本原样用 version.path，受管版本走
+    // resolveManagedPath 安全校验）；不要用 QDir::filePath 拼外链绝对路径。
+    const QString resolved = DataCatalog::resolvedVersionPath(m_dir, version);
+    if (resolved.isEmpty() || !QFileInfo::exists(resolved))
       return reject(tr("参考证据文件已不存在，请重新选取"));
     references << QVariantMap{
         {"source_version", id},

@@ -96,7 +96,7 @@ paleo::VoidResult SeismicSectionObjectController::refreshMarkersStratigraphy(
     return paleo::VoidResult::error(QStringLiteral("seismic.section_not_found"),
                                     QStringLiteral("未找到目标剖面对象：%1").arg(sectionId));
   }
-  if (!horizons.isEmpty()) setMarkerStratigraphySource(sectionId, horizons, ctxBase);
+  setMarkerStratigraphySource(sectionId, horizons, ctxBase);
   if (existing->markers.isEmpty()) return okUnitLocal();
 
   const SeismicSectionObject before = *existing;
@@ -133,16 +133,29 @@ paleo::VoidResult SeismicSectionObjectController::refreshMarkersStratigraphy(
     MarkerStratInferInput in = ctxBase;
     in.twtMs = mk.twtMs;
     in.columnHorizons = column;
-    if (in.boundUtc.isEmpty()) in.boundUtc = utcNowLocal();
+    const QString nowUtc = utcNowLocal();
+    if (in.boundUtc.isEmpty()) in.boundUtc = nowUtc;
     const SectionPointStratPosition inferred = inferMarkerStratPosition(in);
-    if (mk.strat != inferred) {
+    // 比较地质内容（不含每次都变的 boundUtc）：无实际变化不写库/不清重做栈。
+    const auto sameContent = [](const SectionPointStratPosition &a,
+                                const SectionPointStratPosition &b) {
+      const auto sameNum = [](double x, double y) {
+        return x == y || (qIsNaN(x) && qIsNaN(y));
+      };
+      return a.frameworkAssetId == b.frameworkAssetId &&
+             a.frameworkVersionId == b.frameworkVersionId && a.unitId == b.unitId &&
+             a.unitPath == b.unitPath && a.markerBedId == b.markerBedId &&
+             a.topHorizonName == b.topHorizonName &&
+             a.bottomHorizonName == b.bottomHorizonName &&
+             sameNum(a.topTwtMs, b.topTwtMs) && sameNum(a.bottomTwtMs, b.bottomTwtMs) &&
+             sameNum(a.relativePosition, b.relativePosition) && a.schemeId == b.schemeId &&
+             a.revision == b.revision && a.mode == b.mode && a.stale == b.stale;
+    };
+    if (!sameContent(mk.strat, inferred)) {
       mk.strat = inferred;
       const QString display = stratDisplayName(in.framework, inferred, mk.stratumName);
       if (!display.isEmpty()) mk.stratumName = display;
-      mk.updatedUtc = in.boundUtc;
-      any = true;
-    } else if (mk.strat.stale) {
-      mk.strat.stale = false;
+      mk.updatedUtc = mk.strat.boundUtc.isEmpty() ? nowUtc : mk.strat.boundUtc;
       any = true;
     }
   }
@@ -192,7 +205,10 @@ paleo::VoidResult SeismicSectionObjectController::bindMarkerStratigraphyManual(
 void SeismicSectionObjectController::setMarkerStratigraphySource(
     const QString &sectionId, const QVector<HorizonProfileSample> &horizons,
     const MarkerStratInferInput &ctxBase) {
-  if (horizons.isEmpty()) return;
+  if (horizons.isEmpty()) {
+    m_markerStratSources.remove(sectionId); // 层位撤下即失效，不得用旧曲线洗白
+    return;
+  }
   MarkerStratSource src;
   src.horizons = horizons;
   src.ctx = ctxBase;
@@ -260,6 +276,7 @@ paleo::VoidResult SeismicSectionObjectController::markMarkersStratigraphyStale(c
     mk.strat.stale = true;
     any = true;
   }
+  m_markerStratSources.remove(sectionId); // 标待复核后不再保留可用推断源
   if (!any) return okUnitLocal();
   copy.updatedUtc = utcNowLocal();
   const auto saved = persistSection(copy);

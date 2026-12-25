@@ -157,6 +157,19 @@ void TestErrorHub::severeOnlyOnError()
     // 聚合时 severe 只升不降。
     hub.raise(ErrorHub::Level::Error, "a", "T", "z");
     QVERIFY(hub.raise(ErrorHub::Level::Error, "a", "T", "z", {}, true).severe);
+    // 已 severe 的条目再被非 severe 同键聚合，仍必须保持 severe（不降）。
+    QVERIFY(hub.raise(ErrorHub::Level::Error, "a", "T", "w", {}, true).severe);
+    QVERIFY(hub.raise(ErrorHub::Level::Error, "a", "T", "w", {}, false).severe);
+    bool sawW = false;
+    for (const auto &e : hub.entries())
+    {
+        if (e.text == QLatin1String("w"))
+        {
+            sawW = true;
+            QVERIFY(e.severe);
+        }
+    }
+    QVERIFY(sawW);
 }
 
 void TestErrorHub::ringEvictsOldestAtCapPlusOne()

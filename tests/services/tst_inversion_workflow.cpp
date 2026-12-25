@@ -349,6 +349,7 @@ void TestInversionWorkflow::bandlimitedEndToEnd()
     const InversionWorkflow::PublishResult pub = wf.publishInversionJob(job, registrar, &err);
     QVERIFY2(pub.ok, qPrintable(pub.error.isEmpty() ? err : pub.error));
     QVERIFY(!pub.versionId.isEmpty());
+    InversionWorkflow::reclaimTempVolume(job.tempVolumePath);
 
     std::optional<CatalogVersion> published;
     for (const CatalogVersion &v : catalog.versions())
@@ -415,6 +416,7 @@ void TestInversionWorkflow::sparseEndToEnd()
     QVERIFY2(wf.computeInversionJob(&job, {}, {}, &workerPool), qPrintable(job.error));
     const InversionWorkflow::PublishResult pub = wf.publishInversionJob(job, registrar, &err);
     QVERIFY2(pub.ok, qPrintable(pub.error.isEmpty() ? err : pub.error));
+    InversionWorkflow::reclaimTempVolume(job.tempVolumePath);
 
     QFile vf(dir.filePath(pub.relativePath));
     QVERIFY(vf.open(QIODevice::ReadOnly));
@@ -468,6 +470,7 @@ void TestInversionWorkflow::mismatchedTraceAxisCountedAsFailed()
     QCOMPARE(job.failedTraces, 2); // 异轴两道按失败计——修复前全部被当成功
     QVERIFY(job.spatialEvidence.value(QStringLiteral("firstTraceFailure")).toString()
                 .contains(QStringLiteral("时间轴")));
+    InversionWorkflow::reclaimTempVolume(job.tempVolumePath);
 }
 
 void TestInversionWorkflow::cancelIsHonest()
@@ -545,6 +548,7 @@ void TestInversionWorkflow::projectSwitchDropsInversionPublish()
     const InversionWorkflow::PublishResult published =
         wf.publishInversionJob(job, oldRegistrar, &err);
     QVERIFY2(published.ok, qPrintable(published.error.isEmpty() ? err : published.error));
+    InversionWorkflow::reclaimTempVolume(job.tempVolumePath);
 }
 
 void TestInversionWorkflow::prepareFailuresHonest()
@@ -606,10 +610,12 @@ void TestInversionWorkflow::byteStableAcrossRuns()
         QFile f(job.tempVolumePath);
         QVERIFY(f.open(QIODevice::ReadOnly));
         const QByteArray bytes = f.readAll();
+        f.close();
         if (run == 0)
             first = bytes;
         else
             second = bytes;
+        InversionWorkflow::reclaimTempVolume(job.tempVolumePath);
     }
     QCOMPARE(first.size(), second.size());
     QVERIFY(first == second);

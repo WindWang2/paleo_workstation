@@ -316,7 +316,7 @@ private slots:
     QVERIFY(writeTestSegy(sgy, 4, 4, 32));
     SgyVolume volume;
     std::string err;
-    QVERIFY(volume.Load(sgy.toStdString(), err));
+    QVERIFY(volume.Load(paleo::toFsPath(sgy), err));
     Seismic3DViewPanel panel;
     panel.resize(800, 600);
     panel.setVolume(std::make_shared<SgyVolume>(std::move(volume)));
@@ -339,7 +339,7 @@ private slots:
     QVERIFY(writeTestSegy(sgy, 4, 4, 32));
     auto volume = std::make_shared<SgyVolume>();
     std::string err;
-    QVERIFY(volume->Load(sgy.toStdString(), err));
+    QVERIFY(volume->Load(paleo::toFsPath(sgy), err));
 
     QSettings settings;
     settings.remove(QStringLiteral("seismic/3dCamBookmarks"));
@@ -458,7 +458,7 @@ private slots:
     QVERIFY(writeTestSegy(sgy, 5, 6, 96));
     auto volume = std::make_shared<SgyVolume>();
     std::string err;
-    QVERIFY(volume->Load(sgy.toStdString(), err));
+    QVERIFY(volume->Load(paleo::toFsPath(sgy), err));
 
     PaleoTaskService tasks;
     SeismicTaskService svc(&tasks);
@@ -651,7 +651,7 @@ private slots:
     const QString sgy = dir.filePath("vp.sgy");
     QVERIFY(writeTestSegy(sgy, 4, 4, 64));
     std::string err;
-    QVERIFY(volume->Load(sgy.toStdString(), err));
+    QVERIFY(volume->Load(paleo::toFsPath(sgy), err));
 
     // 渲染器：alpha + 堆叠层
     SeismicSliceRenderer renderer;
@@ -690,7 +690,7 @@ private slots:
     const GLsizei wellCount = frame.VertexCount();
     auto volume2 = std::make_shared<SgyVolume>();
     QVERIFY(writeTestSegy(dir.filePath("vp2.sgy"), 2, 2, 32));
-    QVERIFY(volume2->Load((dir.filePath("vp2.sgy")).toStdString(), err));
+    QVERIFY(volume2->Load(paleo::toFsPath(dir.filePath("vp2.sgy")), err));
     frame.SetSecondaryVolume(&gl, *volume, volume2);
     QVERIFY(frame.VertexCount() >= wellCount + 8); // 第二体轮廓 4 线段 = 8 顶点
     frame.Render(&gl, cam.BuildViewMatrix(), cam.BuildProjectionMatrix(1.0));
@@ -707,7 +707,7 @@ private slots:
     QVERIFY(writeTestSegy(sgy, 6, 6, 64));
     auto volume = std::make_shared<SgyVolume>();
     std::string err;
-    QVERIFY(volume->Load(sgy.toStdString(), err));
+    QVERIFY(volume->Load(paleo::toFsPath(sgy), err));
 
     Seismic3DViewPanel panel;
     panel.resize(800, 600);
@@ -738,7 +738,7 @@ private slots:
     QVERIFY(writeTestSegy(sgy, 6, 6, 64));
     auto volume = std::make_shared<SgyVolume>();
     std::string err;
-    QVERIFY(volume->Load(sgy.toStdString(), err));
+    QVERIFY(volume->Load(paleo::toFsPath(sgy), err));
 
     Seismic3DViewPanel panel;
     panel.resize(800, 600);
@@ -748,24 +748,41 @@ private slots:
 
     // 显式 Alt+左键移动切片，普通左键已改为任意点旋转。
     QWidget *vp = panel.viewport();
-    const QPoint center = vp->rect().center();
-    const int before = panel.currentInline();
-    QSignalSpy ilSpy(&panel, &Seismic3DViewPanel::inlineChanged);
-    QSignalSpy xlSpy(&panel, &Seismic3DViewPanel::crosslineChanged);
-    QTest::mousePress(vp, Qt::LeftButton, Qt::AltModifier, center);
-    for (int step = 1; step <= 8; ++step)
-    {
-      QTest::mouseMove(vp, center + QPoint(step * 14, step * 4));
-      QTest::qWait(10);
-    }
-    QTest::mouseRelease(vp, Qt::LeftButton, Qt::AltModifier, center + QPoint(112, 32));
-    QTest::qWait(200);
+    // 面板接线（不依赖 GL）：视口 sliceDragged → 滑杆值 + inlineChanged 广播。
+    auto *inlineSlider = panel.findChild<QSlider *>(QStringLiteral("inlineSlider"));
+    QVERIFY(inlineSlider);
+    const int probeInline = inlineSlider->value() == inlineSlider->maximum()
+                                ? inlineSlider->minimum()
+                                : inlineSlider->value() + 1;
+    QSignalSpy probeSpy(&panel, &Seismic3DViewPanel::inlineChanged);
+    panel.viewport()->sliceDragged(SeismicSliceSlot::Inline, probeInline);
+    QCOMPARE(panel.currentInline(), probeInline);
+    QVERIFY(probeSpy.count() >= 1);
 
-    // 拖动要么命中切片面（changed 信号），要么是旋转（不炸即过）——
-    // 两种都算通过；命中时滑杆值应变化
-    const bool dragged = ilSpy.count() + xlSpy.count() > 0;
-    if (dragged)
-      QVERIFY(panel.currentInline() != before || panel.currentCrossline() != 2002);
+    // 真实鼠标拖动（仅原生 GL 平台；offscreen 无 GL 表面，不能伪造命中）。
+    const QString platform = QGuiApplication::platformName();
+    if (platform != QLatin1String("offscreen") && platform != QLatin1String("minimal"))
+    {
+      QVERIFY(QTest::qWaitFor([&]() { return panel.viewport()->isGlReady() && !panel.isFallbackActive(); }, 5000));
+      const QPoint center = vp->rect().center();
+      const int beforeInline = panel.currentInline();
+      const int beforeCrossline = panel.currentCrossline();
+      QSignalSpy ilSpy(&panel, &Seismic3DViewPanel::inlineChanged);
+      QSignalSpy xlSpy(&panel, &Seismic3DViewPanel::crosslineChanged);
+      QTest::mousePress(vp, Qt::LeftButton, Qt::AltModifier, center);
+      for (int step = 1; step <= 8; ++step)
+      {
+        QTest::mouseMove(vp, center + QPoint(step * 14, step * 4));
+        QTest::qWait(10);
+      }
+      QTest::mouseRelease(vp, Qt::LeftButton, Qt::AltModifier, center + QPoint(112, 32));
+      QTest::qWait(200);
+      // D3.2：Alt+左键命中切片面必须发信号并改变对应滑杆值（无条件断言）。
+      const bool dragged = ilSpy.count() + xlSpy.count() > 0;
+      QVERIFY2(dragged, "Alt+左键拖动切片面必须发出切片变化信号");
+      QVERIFY2(panel.currentInline() != beforeInline || panel.currentCrossline() != beforeCrossline,
+               "切片拖动后滑杆值必须变化");
+    }
   }
 
   // ---- D3.5 面板接线：colormap/透明度/值域/体渲染开关 ----
@@ -776,7 +793,7 @@ private slots:
     QVERIFY(writeTestSegy(sgy, 4, 4, 32));
     auto volume = std::make_shared<SgyVolume>();
     std::string err;
-    QVERIFY(volume->Load(sgy.toStdString(), err));
+    QVERIFY(volume->Load(paleo::toFsPath(sgy), err));
 
     Seismic3DViewPanel panel;
     panel.resize(800, 600);
@@ -800,10 +817,10 @@ private slots:
     // 旧体任意剖面不得经 TF 重喂回到新体，换体后 isLineSectionReady 归零。
     auto staleA = std::make_shared<SgyVolume>();
     QVERIFY(writeTestSegy(dir.filePath("stale_a.sgy"), 4, 4, 32));
-    QVERIFY(staleA->Load((dir.filePath("stale_a.sgy")).toStdString(), err));
+    QVERIFY(staleA->Load(paleo::toFsPath(dir.filePath("stale_a.sgy")), err));
     auto staleB = std::make_shared<SgyVolume>();
     QVERIFY(writeTestSegy(dir.filePath("stale_b.sgy"), 4, 4, 20)); // 不同采样数
-    QVERIFY(staleB->Load((dir.filePath("stale_b.sgy")).toStdString(), err));
+    QVERIFY(staleB->Load(paleo::toFsPath(dir.filePath("stale_b.sgy")), err));
     Seismic3DViewPanel stalePanel;
     stalePanel.resize(800, 600);
     stalePanel.setVolume(staleA);
@@ -835,7 +852,7 @@ private slots:
     panel.setWells(wells); // 不崩
     auto second = std::make_shared<SgyVolume>();
     QVERIFY(writeTestSegy(dir.filePath("sec.sgy"), 2, 2, 16));
-    QVERIFY(second->Load((dir.filePath("sec.sgy")).toStdString(), err));
+    QVERIFY(second->Load(paleo::toFsPath(dir.filePath("sec.sgy")), err));
     panel.setSecondaryVolume(second);
     QVERIFY(panel.hasSecondaryVolume());
     panel.setSecondaryVolume(nullptr);
@@ -869,7 +886,7 @@ private slots:
 
     auto volume = std::make_shared<SgyVolume>();
     std::string err;
-    QVERIFY(volume->Load(sgy.toStdString(), err));
+    QVERIFY(volume->Load(paleo::toFsPath(sgy), err));
 
     Seismic3DViewPanel panel;
     QSignalSpy lodSpy(&panel, &Seismic3DViewPanel::lodChanged);
@@ -928,7 +945,7 @@ private slots:
 
     auto volume = std::make_shared<SgyVolume>();
     std::string err;
-    QVERIFY(volume->Load(sgy.toStdString(), err));
+    QVERIFY(volume->Load(paleo::toFsPath(sgy), err));
 
     Seismic3DViewPanel panel;
     panel.resize(800, 600);
@@ -972,7 +989,7 @@ private slots:
 
     auto volume = std::make_shared<SgyVolume>();
     std::string err;
-    QVERIFY(volume->Load(sgy.toStdString(), err));
+    QVERIFY(volume->Load(paleo::toFsPath(sgy), err));
 
     Seismic3DViewPanel panel;
     panel.resize(800, 600);

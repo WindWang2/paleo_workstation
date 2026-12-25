@@ -84,12 +84,10 @@ struct HorizonPick
 
 bool stemMatchesToken(const QString &label, const QString &token, bool *exact)
 {
-  const QString stem = QFileInfo(label).completeBaseName();
-  if (token.isEmpty() || stem.isEmpty() || !stem.contains(token))
-    return false;
-  if (stem == token)
-    *exact = true;
-  return true;
+  const QString stem = QFileInfo(label).completeBaseName(); if (token.isEmpty() || stem.isEmpty()) return false;
+  const QRegularExpression re(QStringLiteral("(?<![A-Za-z0-9])") + QRegularExpression::escape(token) + QStringLiteral("(?![A-Za-z0-9])"));
+  if (!re.match(stem).hasMatch()) return false; // 边界匹配：T7 不得命中 T70
+  if (stem == token) *exact = true; return true;
 }
 
 HorizonPick findHorizonRaster(DataCatalog *catalog, const QString &projectDir, const QString &token)
@@ -1017,13 +1015,15 @@ bool PropertyModelWorkflow::commitComputed(PropertyModelComputed *computed)
     discardStaging();
     return fail(QStringLiteral("属性体写入失败：%1").arg(st.absolutePath));
   }
-
+  // 写盘后生成文件指纹传给 commit：close() 与 commit() 之间被改/截断时拒绝登记。
+  const DerivedFileFingerprint fingerprint = DerivedFileFingerprint::read(st.absolutePath, {}, nullptr);
+  if (fingerprint.sha256.isEmpty()) { discardStaging(); return fail(QStringLiteral("属性体校验失败：%1").arg(st.absolutePath)); }
   const QStringList parents =
       computed->parentPaths.isEmpty() ? QStringList()
                                       : registrar.parentVersionIdsFor(computed->parentPaths);
   QString commitErr;
   if (!registrar.commit(st, parents, QStringLiteral("propertymodel/build"), computed->extra,
-                        &commitErr)) {
+                        &commitErr, &fingerprint)) {
     discardStaging();
     return fail(commitErr);
   }

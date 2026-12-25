@@ -678,8 +678,10 @@ void TestDlisParser::headerScanChainBudgetCapped()
   QList<LasIssue> issues;
   const qint64 saved = LasParser::fileSizeLimit();
   LasParser::setFileSizeLimit(body.size() / 2); // 注入半量预算：链累积必超
-  QVERIFY(!DlisParser::parseHeader(path, header, &error, &issues));
+  // 先恢复全局闸再做断言——QVERIFY 提前返回也不污染后续用例。
+  const bool parsed = DlisParser::parseHeader(path, header, &error, &issues);
   LasParser::setFileSizeLimit(saved);
+  QVERIFY(!parsed);
   QVERIFY2(error.contains(QStringLiteral("上限")), qPrintable(error));
   bool sawOversize = false;
   for (const LasIssue &i : issues)
@@ -712,8 +714,10 @@ void TestDlisParser::successorBombBudgetCapped()
   QList<LasIssue> issues;
   const qint64 saved = LasParser::fileSizeLimit();
   LasParser::setFileSizeLimit(128); // 8×64=512 字节链必越
-  QVERIFY(!DlisParser::parseHeader(path, header, &error, &issues));
+  // 先恢复全局闸再做断言——QVERIFY 提前返回也不污染后续用例。
+  const bool parsed = DlisParser::parseHeader(path, header, &error, &issues);
   LasParser::setFileSizeLimit(saved);
+  QVERIFY(!parsed);
   QVERIFY2(error.contains(QStringLiteral("上限")), qPrintable(error));
   QVERIFY2(!error.contains(QStringLiteral("悬置")),
            "必须在预算处拒收，而非读尽文件后才报悬置");

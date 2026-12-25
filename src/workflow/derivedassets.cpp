@@ -105,7 +105,9 @@ bool DerivedAssetRegistrar::commit(const DerivedStaging &st,
                                    const QStringList &parentVersionIds,
                                    const QString &sourceUri,
                                    const QVariantMap &extra, QString *error,
-                                   const DerivedFileFingerprint *fingerprint) {
+                                   const DerivedFileFingerprint *fingerprint,
+                                   DerivedStaging *committed) {
+  if (committed) *committed = DerivedStaging();
   if ( !st.isValid() )
   {
     setError( error, QStringLiteral( "派生产物登记缺少落位信息" ) );
@@ -239,6 +241,7 @@ bool DerivedAssetRegistrar::commit(const DerivedStaging &st,
 
   QFile::setPermissions( eff.absolutePath, QFileDevice::ReadOwner | QFileDevice::ReadUser |
                                               QFileDevice::ReadGroup | QFileDevice::ReadOther );
+  if (committed) *committed = eff;
   return true;
 }
 
@@ -246,14 +249,15 @@ bool DerivedAssetRegistrar::commitExternal(
     const DerivedStaging &st, const QString &actualPath,
     const QStringList &parentVersionIds, const QString &sourceUri,
     const QVariantMap &extra, QString *error,
-    const DerivedFileFingerprint *fingerprint) {
+    const DerivedFileFingerprint *fingerprint, DerivedStaging *committed) {
+  if (committed) *committed = DerivedStaging();
   if ( actualPath.isEmpty() )
   {
     setError( error, QStringLiteral( "算法产物路径为空，无法登记" ) );
     return false;
   }
   if ( QDir::cleanPath( actualPath ) == QDir::cleanPath( st.absolutePath ) )
-    return commit(st, parentVersionIds, sourceUri, extra, error, fingerprint);
+    return commit(st, parentVersionIds, sourceUri, extra, error, fingerprint, committed);
 
   if ( !QFile::exists( actualPath ) )
   {
@@ -279,9 +283,28 @@ bool DerivedAssetRegistrar::commitExternal(
       setError(error, QStringLiteral("外部成果复制期间内容已变化"));
       return false;
     }
-    return commit(st, parentVersionIds, sourceUri, extra, error, &copied);
+    return commit(st, parentVersionIds, sourceUri, extra, error, &copied, committed);
   }
-  return commit( st, parentVersionIds, sourceUri, extra, error );
+  return commit( st, parentVersionIds, sourceUri, extra, error, nullptr, committed );
+}
+
+DerivedStaging DerivedAssetRegistrar::committedPlacement( const DerivedStaging &st,
+                                                          const QString &fallbackPath ) const
+{
+  DerivedStaging out = st;
+  const CatalogVersion v = m_catalog ? m_catalog->versionById( st.versionId ) : CatalogVersion{};
+  if ( !v.id.isEmpty() )
+  {
+    const QString path = DataCatalog::resolvedVersionPath( m_projectDir, v );
+    if ( !path.isEmpty() )
+      out.absolutePath = path;
+    if ( !v.assetId.isEmpty() )
+      out.assetId = v.assetId;
+    out.relativePath = v.path;
+  }
+  else if ( !fallbackPath.isEmpty() )
+    out.absolutePath = fallbackPath;
+  return out;
 }
 
 QStringList DerivedAssetRegistrar::parentVersionIdsFor( const QStringList &paths ) const

@@ -68,10 +68,11 @@ void SeismicSectionDockWidget::applyBookmark(int index) {
         m_spinSlice->setValue(bm.sliceValue); // 触发重提取
         sliceChanged = true;
     }
-    if (modeChanged || sliceChanged) {
+    if (bm.modeIndex <= 2 && (modeChanged || sliceChanged)) {
         // 换线/换模式触发异步重提取：到达回调里 setSectionData/setTimeSliceData
         // 必走 fitToWindow——此刻 setViewState 会被复位（跨线书签的缩放/平移
         // 从不恢复）。目标视口暂存，提取完成后重放（见切片到达回调）。
+        // 任意线（模式 3）不启动切片提取：不设 pending，避免残留套到后续切片。
         m_pendingViewReplay = bm.view;
         m_hasPendingViewReplay = true;
     } else {

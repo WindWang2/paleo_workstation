@@ -472,7 +472,7 @@ target_sources(paleo_app_obj PRIVATE src/app/unitonnxwiring.cpp)
 # （prepare/compute-only/publish/重放/冲突/取消/恢复；documentsourcefixture
 # + 单元/地震夹具，走生产 bindChatToolRunner 装配）。
 if(PALEO_HAVE_ORT)
-  add_paleo_test(tst_unit_onnx_agent LIBS paleo_app paleo_ai_onnx paleo_onnx_fixture Paleo::paleo_data_service MODULE app)
+  add_paleo_test(tst_unit_onnx_agent LIBS paleo_app paleo_ai_onnx paleo_onnx_fixture MODULE app)
   set_tests_properties(tst_unit_onnx_operation tst_unit_onnx_agent PROPERTIES ENVIRONMENT_MODIFICATION
     "LD_LIBRARY_PATH=path_list_prepend:${CMAKE_SOURCE_DIR}/vendor/onnxruntime/lib")
 else()
@@ -568,8 +568,10 @@ target_sources(paleo_app_agentproviders_obj PRIVATE src/app/pythoninputbinding_i
 add_paleo_test(tst_pythonnumerictableoperations LIBS paleo_workflow Qt6::Concurrent MODULE workflow)
 option(PALEO_TEST_PYTHON_NUMERIC_TABLE_NATIVE "Register real managed numeric table and legacy-v1 business acceptance" OFF)
 if(PALEO_TEST_PYTHON_NUMERIC_TABLE_NATIVE)
-  add_paleo_test(tst_pythonnumerictable_native LIBS paleo_app_agentproviders Qt6::Concurrent)
-  add_paleo_test(tst_pythontableoutput_native LIBS paleo_app_agentproviders Qt6::Concurrent)
+  add_paleo_test(tst_pythonnumerictable_native LIBS paleo_app_agentproviders Qt6::Concurrent MODULE app_agentproviders
+    SOURCES tests/services/tst_pythonnumerictable_native.cpp)
+  add_paleo_test(tst_pythontableoutput_native LIBS paleo_app_agentproviders Qt6::Concurrent MODULE app_agentproviders
+    SOURCES tests/services/tst_pythontableoutput_native.cpp)
 endif()
 
 # ==== merged from cmake/extra-agent-python-seismic-trace.cmake ====
@@ -584,7 +586,8 @@ target_sources(paleo_app_agentproviders_obj PRIVATE src/app/pythonseismictracewi
 # tst_pythonseismictrace 已并入 extra-agent-python-generated.cmake 的 #980 第四十一批 runner。
 option(PALEO_TEST_PYTHON_SEISMIC_TRACE_NATIVE "Register real managed authenticated seismic-trace business acceptance" OFF)
 if(PALEO_TEST_PYTHON_SEISMIC_TRACE_NATIVE)
-  add_paleo_test(tst_pythonseismictrace_native LIBS paleo_app_agentproviders Qt6::Concurrent)
+  add_paleo_test(tst_pythonseismictrace_native LIBS paleo_app_agentproviders Qt6::Concurrent MODULE app_agentproviders
+    SOURCES tests/services/tst_pythonseismictrace_native.cpp)
 endif()
 
 # ==== merged from cmake/extra-agent-python-outputs.cmake ====
@@ -935,7 +938,7 @@ target_sources(paleo_ai_obj PRIVATE src/ai/chat/synthetictools.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/synthetictracewiring.cpp)
 
 add_paleo_test(tst_l1_synthetic_kernel LIBS paleo_algorithms paleo_services MODULE algorithms)
-if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
+if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256 AND TEST tst_l1_synthetic_pi)
   set_property(TEST tst_l1_synthetic_pi APPEND PROPERTY ENVIRONMENT
     "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
     "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")
@@ -983,7 +986,7 @@ endif()
 target_sources(paleo_ai_obj PRIVATE src/ai/chat/wellclustertools.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/wellclusterwiring.cpp)
 
-if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
+if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256 AND TEST tst_m1_cluster_pi)
   set_property(TEST tst_m1_cluster_pi APPEND PROPERTY ENVIRONMENT
     "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
     "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")

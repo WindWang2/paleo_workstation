@@ -670,25 +670,25 @@ void DataPreviewTabs::drainDeferredRebuilds()
   }
 }
 
-void DataPreviewTabs::rebuildAssetTab(const QString &assetId)
+bool DataPreviewTabs::rebuildAssetTab(const QString &assetId)
 {
   QWidget *page = m_pageOfAsset.value(assetId);
   if (!page || !m_doc)
-    return;
+    return false;
   if (m_buildingContent)
   {
     // 嵌套重建（转换失败信号在 ensure* 内同步发射所致）：外层
     // buildContent 继续走完会看到服务层已写就的最终态，这里只记顺延。
     m_rebuildDeferred.insert(assetId);
-    return;
+    return true;
   }
   auto *pageLay = qobject_cast<QVBoxLayout *>(page->layout());
   if (!pageLay)
-    return;
+    return false;
   // #1387：换版本/资产关联变化的重建与关页签同口径——先问未保存 TOP 编辑；
   // 取消（或保存失败）则放弃重建，旧页与编辑保留。
   if (!resolveUnsavedEdits(page))
-    return;
+    return false;
   forgetWellDisplay(assetId); // K2：重建得新代次（新正文登记时再分配）
   clearDetails(assetId);
   while (QLayoutItem *it = pageLay->takeAt(0))
@@ -714,6 +714,7 @@ void DataPreviewTabs::rebuildAssetTab(const QString &assetId)
   pageLay->addWidget(content ? content : stateLabel(tr("无法生成预览"), page, true), 1);
   updateTabTitle(assetId);
   drainDeferredRebuilds();
+  return true;
 }
 
 void DataPreviewTabs::openAsset(const QString &assetId)
@@ -767,6 +768,9 @@ void DataPreviewTabs::openVersion(const QString &versionId)
   const CatalogVersion v = m_doc->versionForPreview(versionId);
   if (v.id.isEmpty()) return;
   const bool existing = m_pageOfAsset.contains(v.assetId);
+  // 取消未保存 TOP 询问时不得改写选中版本映射/发 versionContextChanged。
+  if (existing && !resolveUnsavedEdits(m_pageOfAsset.value(v.assetId)))
+    return;
   // 解码与 SHA 留底缓存按资产键控；换版本必须取消旧世代并释放旧句柄。
   if (m_chosenVersionOfAsset.value(v.assetId) != v.id)
   {

@@ -2,10 +2,6 @@
 #include "algorithms/cluster/cluster.h"
 #include <QtTest>
 #include "../support/paleo_qtest_batch.h"
-#ifdef _WIN32
-#include <windows.h>
-#include <psapi.h>
-#endif
 #include <QElapsedTimer>
 #include <algorithm>
 #include <cmath>
@@ -22,15 +18,9 @@
 using namespace paleo::cluster;
 namespace {
 // Process peak RSS (KB): Linux reads VmHWM from /proc/self/status; Windows
-// uses GetProcessMemoryInfo's PeakWorkingSetSize (same lieu as
-// tst_seismic_baseline.cpp).
+// skips rssBound (see [platform] QSKIP there).
 qint64 peakRssKb() {
-#ifdef Q_OS_WIN
-  PROCESS_MEMORY_COUNTERS pmc{};
-  if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc)))
-    return qint64(pmc.PeakWorkingSetSize) / 1024;
-  return -1;
-#else
+#if defined(__linux__)
   std::ifstream status("/proc/self/status");
   std::string key;
   while (status >> key) {
@@ -41,8 +31,8 @@ qint64 peakRssKb() {
     }
     status.ignore(4096, '\n');
   }
-  return -1;
 #endif
+  return -1;
 }
 void trimHeap() {
 #if defined(__linux__)
@@ -280,7 +270,7 @@ void TestGmmChunked::cancellationAndProgress() {
 }
 void TestGmmChunked::rssBound() {
 #if defined(Q_OS_WIN)
-  QSKIP("VmHWM peak RSS bound is measured on Linux");
+  QSKIP("[platform] VmHWM peak RSS bound is measured on Linux");
 #else
   const double ms = 1e9;
   QElapsedTimer timer;

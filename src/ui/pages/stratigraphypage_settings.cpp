@@ -60,10 +60,17 @@ void StratigraphyPage::showClustering() {
  auto* preview=new QPushButton(tr("预览分组"),&dialog);layout->addWidget(preview);
  auto* table=new QTableWidget(0,2,&dialog);table->setObjectName(QStringLiteral("webClusteringMembers"));table->setHorizontalHeaderLabels({tr("井"),tr("分组")});table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);layout->addWidget(table,1);
  paleo::data::InterpretationClustering groups;
+ const auto clearTable=[table]{
+  for(int r=0;r<table->rowCount();++r)
+   for(int c=0;c<table->columnCount();++c)
+    if(auto* w=table->cellWidget(r,c)){table->removeCellWidget(r,c);w->setParent(nullptr);w->deleteLater();}
+  table->setRowCount(0);
+ };
  const auto refresh=[&]{
   groups=m_workflow->previewWebClustering(ids,
    static_cast<paleo::stratigraphy_web::ClusterMethod>(method->currentData().toInt()),
    count->value(),sensitivity->value());
+  clearTable(); // 清旧 cellWidget，避免缩行/重建残留孤儿下拉框
   table->setRowCount(int(groups.members.size()));
   for(size_t i=0;i<groups.members.size();++i){
    QString name;
@@ -77,9 +84,9 @@ void StratigraphyPage::showClustering() {
   }
  };
  connect(preview,&QPushButton::clicked,&dialog,refresh);
- connect(count,&QSpinBox::valueChanged,&dialog,[&]{table->setRowCount(0);groups={};});
- connect(method,&QComboBox::currentIndexChanged,&dialog,[&]{table->setRowCount(0);groups={};});
- connect(sensitivity,&QDoubleSpinBox::valueChanged,&dialog,[&]{table->setRowCount(0);groups={};});
+ connect(count,&QSpinBox::valueChanged,&dialog,[&]{clearTable();groups={};});
+ connect(method,&QComboBox::currentIndexChanged,&dialog,[&]{clearTable();groups={};});
+ connect(sensitivity,&QDoubleSpinBox::valueChanged,&dialog,[&]{clearTable();groups={};});
  auto* accept=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);layout->addWidget(accept);connect(accept,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(accept,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
  if(dialog.exec()!=QDialog::Accepted||groups.members.empty())return;
  for(size_t i=0;i<groups.members.size();++i){const int n=qobject_cast<QComboBox*>(table->cellWidget(int(i),1))->currentData().toInt();groups.members[i].manual=n!=groups.members[i].group;groups.members[i].group=n;}m_workflow->saveClustering(groups);applyClusterColors();

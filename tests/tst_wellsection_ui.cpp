@@ -2148,6 +2148,14 @@ class TestWellSectionUi : public QObject
       auto *pa = fence.sectionPanel(0);
       auto *pb = fence.sectionPanel(1);
       QVERIFY(pa && pb);
+      // 测试夹具 workflow 无 catalog，同步 sectionReady 会回空井集清空面板 m_ids；
+      // 本用例只验证跨剖面点名联动，先静默恢复两侧井集。
+      {
+        QSignalBlocker blockA(pa);
+        pa->setWellIds({"w00", "w10"});
+        QSignalBlocker blockB(pb);
+        pb->setWellIds({"w10", "w11"});
+      }
       QMetaObject::invokeMethod(pa, "wellClicked",
                                 Q_ARG(QString, QStringLiteral("w10")));
       QVERIFY(pb->isWellSelected(QStringLiteral("w10")));

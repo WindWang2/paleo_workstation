@@ -120,8 +120,10 @@ SectionViewState SeismicSectionCanvas::viewState() const {
 }
 
 void SeismicSectionCanvas::setViewState(const SectionViewState &state) {
-    m_zoomX = std::clamp(state.zoomX, 0.12, 64.0);
-    m_zoomY = std::clamp(state.zoomY, 0.12, 64.0);
+    // 归还已捕获视窗（书签/定位/重放）：保留原生 fit 缩放，不钳 [0.12,64]
+    //（与 applyViewportBatch 的 nativeRange 语义一致）。
+    m_zoomX = state.zoomX;
+    m_zoomY = state.zoomY;
     m_panX = state.panX;
     m_panY = state.panY;
     touchDisplay();
@@ -233,6 +235,8 @@ void SeismicSectionCanvas::setPickMode(SectionPickMode mode) {
     if (m_pickMode != mode) {
         m_pickMode = mode;
         m_faultDraft.clear();
+        m_zoneDraftActive = false;
+        m_draggingMarkerId.clear();
         setCursor(mode == SectionPickMode::None ? Qt::CrossCursor : Qt::PointingHandCursor);
         update();
     }

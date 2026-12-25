@@ -34,6 +34,20 @@ Point2 pointOnSurface( const GeosContext &ctx, const GEOSGeometry *geometry )
   return out;
 }
 
+// PW-088：GEOS 空指针 ≠ 空几何/无重叠。失败时先 MakeValid 双方重试。
+GeomPtr intersectWithRetry( const GeosContext &ctx, const GEOSGeometry *a, const GEOSGeometry *b )
+{
+  GeomPtr inter = singlefactor::makeGeom( ctx.handle, GEOSIntersection_r( ctx.handle, a, b ) );
+  if ( inter )
+    return inter;
+  GeomPtr validA = singlefactor::makeGeom( ctx.handle, GEOSMakeValid_r( ctx.handle, a ) );
+  GeomPtr validB = singlefactor::makeGeom( ctx.handle, GEOSMakeValid_r( ctx.handle, b ) );
+  if ( !validA || !validB )
+    return GeomPtr();
+  return singlefactor::makeGeom( ctx.handle,
+                                 GEOSIntersection_r( ctx.handle, validA.get(), validB.get() ) );
+}
+
 } // namespace
 
 FaciesQaResult runFaciesQa( const std::vector<FaciesMapUnit> &units,
@@ -46,9 +60,7 @@ FaciesQaResult runFaciesQa( const std::vector<FaciesMapUnit> &units,
   using singlefactor::makePoint;
   using singlefactor::makePolygon;
 
-  auto cancelled = [control]() {
-    return control && control->cancelled && control->cancelled();
-  };
+  auto cancelled = [control]() { return control && control->cancelled && control->cancelled(); };
 
   FaciesQaResult result;
   if ( units.empty() )
@@ -64,9 +76,8 @@ FaciesQaResult runFaciesQa( const std::vector<FaciesMapUnit> &units,
   // 不闭合本身由 UnclosedRing 单独报告——两个检测器职责分离）。
   auto closedCopy = []( const singlefactor::Ring &ring ) {
     singlefactor::Ring closed = ring;
-    if ( closed.points.size() >= 3 &&
-         ( closed.points.front().x != closed.points.back().x ||
-           closed.points.front().y != closed.points.back().y ) )
+    if ( closed.points.size() >= 3 && ( closed.points.front().x != closed.points.back().x ||
+                                         closed.points.front().y != closed.points.back().y ) )
       closed.points.push_back( closed.points.front() );
     return closed;
   };
@@ -91,17 +102,8 @@ FaciesQaResult runFaciesQa( const std::vector<FaciesMapUnit> &units,
       geom = makePolygon( ctx.handle, closed );
     }
     unitGeoms.push_back( std::move( geom ) ); // 退化面：空指针，各检测器跳过
-    unitBoundaries.push_back(
-        unitGeoms.back()
-            ? singlefactor::makeGeom( ctx.handle,
-                                      GEOSBoundary_r( ctx.handle,
-                                                      unitGeoms.back().get() ) )
-            : GeomPtr() );
-    unitAreas.push_back( unit.area > 0 ? unit.area
-                                       : ( unitGeoms.back() ? geosArea( ctx,
-                                                                        unitGeoms.back()
-                                                                            .get() )
-                                                            : 0.0 ) );
+    unitBoundaries.push_back( unitGeoms.back() ? singlefactor::makeGeom( ctx.handle, GEOSBoundary_r( ctx.handle, unitGeoms.back().get() ) ) : GeomPtr() );
+    unitAreas.push_back( unit.area > 0 ? unit.area : ( unitGeoms.back() ? geosArea( ctx, unitGeoms.back().get() ) : 0.0 ) );
     // L-11：两两检测器的包围盒预筛表——数千单元的全对 GEOS 交集是 QA 交互
     // 路径的最大常数，四次比较先挡掉明显不相交的对（包围盒不相交 = 几何
     // 必不相交，语义不变）。
@@ -126,8 +128,7 @@ FaciesQaResult runFaciesQa( const std::vector<FaciesMapUnit> &units,
     {
       // 保槽：退化约束（点数 <2）也必须占位。检测器 4 用同一个 c 双索引
       // constraintGeoms[c]（几何）与 constraints[c].id（血缘）——少一个槽位
-      // 就整体前移，冲突证据会记成另一条约束线的 id（空槽由消费侧
-      // !constraintGeoms[c] 跳过，makeLineString 失败同理保槽）。
+      // 就整体前移，冲突证据会记成另一条约束线的 id（空槽由消费侧跳过）。
       constraintGeoms.push_back( GeomPtr() );
       continue;
     }
@@ -185,6 +186,7 @@ FaciesQaResult runFaciesQa( const std::vector<FaciesMapUnit> &units,
   }
 
   // ---- 检测器 2：单元两两重叠 --------------------------------------------
+  int failedIntersections = 0;
   for ( std::size_t i = 0; i + 1 < units.size(); ++i )
   {
     if ( cancelled() )
@@ -203,9 +205,12 @@ FaciesQaResult runFaciesQa( const std::vector<FaciesMapUnit> &units,
       const auto &bi = unitEnvelopes[i], &bj = unitEnvelopes[j]; // L-11 预筛
       if ( bi[2] < bj[0] || bj[2] < bi[0] || bi[3] < bj[1] || bj[3] < bi[1] )
         continue;
-      GeomPtr intersection = singlefactor::makeGeom(
-          ctx.handle, GEOSIntersection_r( ctx.handle, unitGeoms[i].get(),
-                                          unitGeoms[j].get() ) );
+      GeomPtr intersection = intersectWithRetry( ctx, unitGeoms[i].get(), unitGeoms[j].get() );
+      if ( !intersection )
+      {
+        ++failedIntersections;
+        continue;
+      }
       const double overlapArea = geosArea( ctx, intersection.get() );
       if ( overlapArea <= options.overlapTolerance )
         continue;
@@ -362,30 +367,34 @@ FaciesQaResult runFaciesQa( const std::vector<FaciesMapUnit> &units,
         {
           GeomPtr tipA( makePoint( ctx.handle, first.x, first.y ) );
           GeomPtr tipB( makePoint( ctx.handle, last.x, last.y ) );
-          double best = std::numeric_limits<double>::infinity();
+          // 首尾两端各自落位：分别累计到全部可落位边界的最小距离，
+          // 任一端超容差即报（旧实现取两端共同最小值，单端悬空会漏报）。
+          double bestA = std::numeric_limits<double>::infinity();
+          double bestB = std::numeric_limits<double>::infinity();
           bool hasLanding = false; // 场内有无任何可落位边界（无 → -1 如实记）
           for ( std::size_t j = 0; j < units.size(); ++j )
           {
             if ( j == i || !unitBoundaries[j] )
               continue;
             hasLanding = true;
-            best = std::min( best, singlefactor::geosDistance( ctx.handle, tipA.get(), unitBoundaries[j].get() ) );
-            best = std::min( best, singlefactor::geosDistance( ctx.handle, tipB.get(), unitBoundaries[j].get() ) );
+            bestA = std::min( bestA, singlefactor::geosDistance( ctx.handle, tipA.get(), unitBoundaries[j].get() ) );
+            bestB = std::min( bestB, singlefactor::geosDistance( ctx.handle, tipB.get(), unitBoundaries[j].get() ) );
           }
           for ( const GeomPtr &constraint : constraintGeoms )
           {
             if ( !constraint )
               continue;
             hasLanding = true;
-            best = std::min( best, singlefactor::geosDistance( ctx.handle, tipA.get(), constraint.get() ) );
-            best = std::min( best, singlefactor::geosDistance( ctx.handle, tipB.get(), constraint.get() ) );
+            bestA = std::min( bestA, singlefactor::geosDistance( ctx.handle, tipA.get(), constraint.get() ) );
+            bestB = std::min( bestB, singlefactor::geosDistance( ctx.handle, tipB.get(), constraint.get() ) );
           }
-          if ( best > options.pinchoutTipTolerance )
+          const double worstTip = std::max( bestA, bestB );
+          if ( worstTip > options.pinchoutTipTolerance )
           {
             FaciesQaIssue issue;
             issue.type = FaciesQaIssueType::PinchoutTipDangling;
             issue.regionIds = { unit.regionId };
-            issue.metric = hasLanding ? best : -1.0; // 无可落位边界 → -1（同 NoWellCoverage 口径）
+            issue.metric = hasLanding ? worstTip : -1.0; // 无可落位边界 → -1（同 NoWellCoverage 口径）
             issue.location = singlefactor::Point2{ ( first.x + last.x ) / 2,
                                                    ( first.y + last.y ) / 2 };
             result.issues.push_back( std::move( issue ) );
@@ -434,9 +443,13 @@ FaciesQaResult runFaciesQa( const std::vector<FaciesMapUnit> &units,
       const auto &ci = unitEnvelopes[i], &cj = unitEnvelopes[j]; // L-11 预筛
       if ( ci[2] < cj[0] || cj[2] < ci[0] || ci[3] < cj[1] || cj[3] < ci[1] )
         continue;
-      GeomPtr shared = singlefactor::makeGeom(
-          ctx.handle, GEOSIntersection_r( ctx.handle, unitGeoms[i].get(), unitGeoms[j].get() ) );
-      if ( !shared || GEOSisEmpty_r( ctx.handle, shared.get() ) == 1 )
+      GeomPtr shared = intersectWithRetry( ctx, unitGeoms[i].get(), unitGeoms[j].get() );
+      if ( !shared )
+      {
+        ++failedIntersections;
+        continue;
+      }
+      if ( GEOSisEmpty_r( ctx.handle, shared.get() ) == 1 )
         continue;
       const int dim = GEOSGeom_getDimensions_r( ctx.handle, shared.get() );
       if ( dim != 1 )
@@ -470,6 +483,7 @@ FaciesQaResult runFaciesQa( const std::vector<FaciesMapUnit> &units,
                              options.minIslandArea > 0 );
   result.diagnostics.insert( QStringLiteral( "pinchout_tip_detector_on" ),
                              options.pinchoutTipTolerance > 0 );
+  result.diagnostics.insert( QStringLiteral( "intersection_failed" ), failedIntersections );
   result.diagnostics.insert( QStringLiteral( "well_coverage_radius" ),
                              options.wellCoverageRadius );
   result.status = Status::Ok;

@@ -503,7 +503,7 @@ class TestUxTheme : public QObject
     void bundledFontVisualSamples()
     {
       const auto dir = qEnvironmentVariable("PALEO_FONT_QA_DIR");
-      if (dir.isEmpty()) QSKIP("Set PALEO_FONT_QA_DIR to capture font comparisons");
+      if (dir.isEmpty()) QSKIP("[optional] Set PALEO_FONT_QA_DIR to capture font comparisons");
       QVERIFY(QDir().mkpath(dir));
       for (const auto theme : {PaleoTheme::Theme::Light, PaleoTheme::Theme::Dark}) {
         PaleoTheme::applyTheme(theme);
@@ -1007,7 +1007,7 @@ class TestUxTheme : public QObject
     {
       const QString dir = qEnvironmentVariable("PALEO_UI_CAPTURE");
       if (dir.isEmpty())
-        QSKIP("Set PALEO_UI_CAPTURE to write dual-theme audit screenshots.");
+        QSKIP("[optional] Set PALEO_UI_CAPTURE to write dual-theme audit screenshots.");
 
       const auto render = [dir](PaleoTheme::Theme theme, const QString &name) {
         PaleoTheme::applyTheme(theme);

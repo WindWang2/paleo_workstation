@@ -354,9 +354,10 @@ private slots:
   void realPiDrivesTheCurveAtomEndToEnd()
   {
     const paleo::pi::RuntimeConfig pi = runtime();
-    if( pi.root.isEmpty() || !QFileInfo::exists( pi.root + QStringLiteral( "/pi-manifest.json" ) ) )
-      QSKIP( qPrintable( QStringLiteral( "Pi runtime unavailable at '%1' (set PALEO_TEST_PI_NATIVE_ROOT/SHA256)" )
-                             .arg( pi.root ) ) );
+    QVERIFY2( !pi.root.isEmpty() && QFileInfo::exists( pi.root + QStringLiteral( "/pi-manifest.json" ) ),
+              qPrintable( QStringLiteral( "Pi runtime required (non-skipping contract) missing at '%1' "
+                                          "(set PALEO_TEST_PI_NATIVE_ROOT/SHA256)" )
+                              .arg( pi.root ) ) );
 
     Fixture fixture;
     QVERIFY2( fixture.openHost( { chainSource() } ), qPrintable( fixture.error ) );

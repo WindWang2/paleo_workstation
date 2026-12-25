@@ -387,11 +387,9 @@ using paleo::io_detail::addIssue;
       bool first = true;
       while (true)
       {
-        // 杂数跳过：双字节前瞻（0x00/0x20 均匀区）
-        // 先做 PRH 先验：当前 4 字节能构成合法记录头（len 达到其 attrs 决定
-        // 的最小长度且不越文件尾）且 attrs 字节并非纯填充形态时，按记录处理
-        // ——否则 len∈{0x0020,0x2000,0x2020} 的合法 PR 头（LIS79 常用 8192B
-        // 物理记录）会被成对填充判定吞掉，整文件误报「PR 长度非法」。
+        // 杂数跳过：双字节前瞻（0x00/0x20 均匀区）；先做 PRH 先验——当前 4
+        // 字节能构成合法记录头（len 达到 attrs 决定的最小长度且不越文件尾）
+        // 时按记录处理，否则 len∈{0x0020,0x2000,0x2020} 的合法 PR 头被吞。
         if (m_pos + 4 <= m_size)
         {
           uchar h[4];
@@ -399,14 +397,16 @@ using paleo::io_detail::addIssue;
           {
             const quint16 hlen = quint16(h[0]) << 8 | quint16(h[1]);
             const quint16 hattrs = quint16(h[2]) << 8 | quint16(h[3]);
-            int hMin = (hattrs & 0x0002) ? 4 : 6;
-            if (hattrs & 0x0400) hMin += 2;
-            if (hattrs & 0x0200) hMin += 2;
-            // F25：4 字节能构成合法 PRH（长度达标且不越文件尾）即按记录处理，
-            // 不再因 attrs=0x0000（最常见无标志头）被当成填充扫描吞掉
-            // len∈{32,8192,8224} 的合法记录。
-            if (hlen >= hMin && m_pos + hlen <= m_size)
-              goto prh_found; // NOLINT：直接进入记录解析，不做填充跳过
+            int hMin = (hattrs & 0x0002) ? 4 : 6; if (hattrs & 0x0400) hMin += 2; if (hattrs & 0x0200) hMin += 2;
+            bool takePrh = hlen >= hMin && m_pos + hlen <= m_size;
+            // IO-03-F01：纯 0x00/0x20 四字节也可能是填充——仅当 attrs=0 且紧随
+            // 的 LRH 类型合法才抢占填充跳过（F25 的合法 attrs=0 PR 仍支持）。
+            const auto padByte = [](uchar b) { return b == 0x00 || b == 0x20; };
+            if (takePrh && padByte(h[0]) && padByte(h[1]) && padByte(h[2]) && padByte(h[3])) {
+              uchar lrh = 0;
+              takePrh = hattrs == 0x0000 && m_pos + 4 < m_size && readAt(m_pos + 4, &lrh, 1) && validRecordType(lrh);
+            }
+            if (takePrh) goto prh_found; // NOLINT：直接进入记录解析，不做填充跳过
           }
         }
         // PW-140：按块（≤4KB）读入后逐对扫描，不再每 2 字节一次 seek+read。

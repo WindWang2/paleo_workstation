@@ -87,8 +87,8 @@ inline constexpr qint64 kMaxModelBytes = 64LL * 1024;
 inline constexpr qint64 kMaxQcJsonBytes = 128LL * 1024;
 // LasWriter 固定 6 位小数：每行 5 列 × ≤25 字符 + 分隔 + 换行 ≤ 130 B，加头部 4 KiB。
 inline constexpr qint64 kMaxLasTextBytes = qint64( kMaxWindowRows ) * 130 + 4096;
-// 冻结快照：N×(MD 8 + 每特征 (值 8 + 质量 1)) + 头 8 KiB + APPLY 内嵌认证模型 64 KiB。
-inline constexpr qint64 kMaxSnapshotBytes = qint64( kMaxWindowRows ) * ( 8 + kMaxFeatures * 9 ) + 8192 + kMaxModelBytes;
+// 冻结快照：N×(MD 8 + 有效位掩码 1 + 每特征 (值 8 + 质量 1)) + 头 8 KiB + APPLY 内嵌认证模型 64 KiB。
+inline constexpr qint64 kMaxSnapshotBytes = qint64( kMaxWindowRows ) * ( 9 + kMaxFeatures * 9 ) + 8192 + kMaxModelBytes;
 inline constexpr qint64 kMaxWorkOps = 4000000000LL;      // n×k×d×迭代口径的预检上限
 inline constexpr qint64 kMaxEmBufferBytes = 64LL * 1024 * 1024; // GMM 责任度缓冲上限（永不传 0=无界）
 inline constexpr qint64 kMaxComputeMemoryBytes = 160LL * 1024 * 1024;

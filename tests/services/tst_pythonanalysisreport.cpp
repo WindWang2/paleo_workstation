@@ -177,8 +177,10 @@ private slots:
   }
   void actualLockedTemplatesPassIndependentHostValidation() {
     const auto root=qEnvironmentVariable("PALEO_TEST_AGENT_PYTHON_ROOT");
-    if(root.isEmpty()){QVERIFY(qEnvironmentVariable("PALEO_REQUIRE_AGENT_PYTHON_REPORT")!="1");
-      qInfo()<<"Pinned runtime not configured; this run does not exercise template outputs";return;}
+    if(root.isEmpty()){
+      if(qEnvironmentVariable("PALEO_REQUIRE_AGENT_PYTHON_REPORT")=="1")
+        QFAIL("PALEO_TEST_AGENT_PYTHON_ROOT 未设置但 PALEO_REQUIRE_AGENT_PYTHON_REPORT=1");
+      QSKIP("[env] PALEO_TEST_AGENT_PYTHON_ROOT 未设置：不执行模板输出验证");}
     const auto runtime=verifyRuntime({root,qEnvironmentVariable("PALEO_TEST_AGENT_PYTHON_MANIFEST_SHA256"),true});QVERIFY2(runtime.ready(),qPrintable(runtime.code));
     const auto templateRoot=QFINDTESTDATA("../vendor/agent-python/templates");QVERIFY(!templateRoot.isEmpty());
     const auto permit=claimExecutionPermit();ExecutionPolicy policy;policy.allowTrusted=true;

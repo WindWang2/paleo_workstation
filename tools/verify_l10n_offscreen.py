@@ -31,6 +31,43 @@ import sys
 import subprocess
 import tempfile
 
+BUILD_DIR = None
+
+def resolve_build_dir():
+    """--build-dir / BUILD_DIR / .build/<preset> 自动发现；默认 .build/linux-dev。"""
+    global BUILD_DIR
+    if BUILD_DIR:
+        return BUILD_DIR
+    args = sys.argv[1:]
+    for i, a in enumerate(args):
+        if a == "--build-dir" and i + 1 < len(args):
+            BUILD_DIR = args[i + 1]
+            break
+        if a.startswith("--build-dir="):
+            BUILD_DIR = a.split("=", 1)[1]
+            break
+    if not BUILD_DIR:
+        BUILD_DIR = os.environ.get("BUILD_DIR")
+    if not BUILD_DIR:
+        base = ".build"
+        if os.path.isdir(base):
+            for name in sorted(os.listdir(base)):
+                cand = os.path.join(base, name)
+                if os.path.isfile(os.path.join(cand, "paleo")) or os.path.isfile(os.path.join(cand, "paleo.exe")):
+                    BUILD_DIR = cand
+                    break
+    if not BUILD_DIR:
+        BUILD_DIR = os.path.join(".build", "linux-dev")
+    return BUILD_DIR
+
+def paleo_binary():
+    build_dir = resolve_build_dir()
+    for name in ("paleo.exe", "paleo"):
+        path = os.path.join(build_dir, name)
+        if os.path.exists(path):
+            return path
+    return os.path.join(build_dir, "paleo")
+
 def run_cmd(name, args, env_overrides, expected_patterns, unexpected_patterns=None, check_crash_flags=False):
     with tempfile.TemporaryDirectory() as default_xdg:
         env = os.environ.copy()
@@ -41,7 +78,7 @@ def run_cmd(name, args, env_overrides, expected_patterns, unexpected_patterns=No
         env.update(env_overrides)
         xdg_data = env["XDG_DATA_HOME"]
 
-        cmd = ["./build/paleo"] + args
+        cmd = [paleo_binary()] + args
         print(f"--> [TEST] {name}: {' '.join(cmd)}")
         try:
             res = subprocess.run(
@@ -88,9 +125,9 @@ def verify_help_no_crash_leak():
         env = os.environ.copy()
         env["XDG_DATA_HOME"] = xdg
         # 1. Test --help
-        res = subprocess.run(["./build/paleo", "--help"], env=env, capture_output=True, text=True, timeout=10)
+        res = subprocess.run([paleo_binary(), "--help"], env=env, capture_output=True, text=True, timeout=10)
         if res.returncode != 0:
-            print(f"    FAILED: ./build/paleo --help exited with {res.returncode}")
+            print(f"    FAILED: {paleo_binary()} --help exited with {res.returncode}")
             return False
         crash_dir = os.path.join(xdg, "paleo", "paleo_workbench", "crash")
         if os.path.exists(crash_dir):
@@ -100,9 +137,9 @@ def verify_help_no_crash_leak():
                 return False
 
         # 2. Test -h
-        res = subprocess.run(["./build/paleo", "-h"], env=env, capture_output=True, text=True, timeout=10)
+        res = subprocess.run([paleo_binary(), "-h"], env=env, capture_output=True, text=True, timeout=10)
         if res.returncode != 0:
-            print(f"    FAILED: ./build/paleo -h exited with {res.returncode}")
+            print(f"    FAILED: {paleo_binary()} -h exited with {res.returncode}")
             return False
         if os.path.exists(crash_dir):
             leaked = [f for f in os.listdir(crash_dir) if f.startswith(".running")]
@@ -113,7 +150,7 @@ def verify_help_no_crash_leak():
         # 3. Subsequent normal startup in same XDG_DATA_HOME must NOT detect dirty exit
         env["QT_QPA_PLATFORM"] = "offscreen"
         env["PALEO_STARTUP_EXIT_AFTER_FRAME"] = "1"
-        res = subprocess.run(["./build/paleo"], env=env, capture_output=True, text=True, timeout=25)
+        res = subprocess.run([paleo_binary()], env=env, capture_output=True, text=True, timeout=25)
         combined_output = res.stdout + res.stderr
         if "上次异常退出" in combined_output or "previousDirtyExit" in combined_output:
             print("    FAILED: Subsequent launch falsely detected abnormal dirty exit")
@@ -126,12 +163,12 @@ def verify_core_views_translations():
     try:
         from PyQt6.QtCore import QCoreApplication, QTranslator
     except ImportError:
-        print("    PyQt6 not available, skipping in-process QTranslator check")
-        return True
+        print("    FAILED: PyQt6 not available; cannot run in-process QTranslator check")
+        return False
 
     app = QCoreApplication([])
     trans = QTranslator()
-    qm_path = "build/translations/paleo_zh_CN.qm"
+    qm_path = os.path.join(resolve_build_dir(), "translations", "paleo_zh_CN.qm")
     if not os.path.exists(qm_path):
         print(f"    FAILED: Translation catalog '{qm_path}' not found")
         return False
@@ -177,8 +214,9 @@ def verify_core_views_translations():
     return True
 
 def main():
-    if not os.path.exists("./build/paleo"):
-        print("Error: ./build/paleo does not exist. Run cmake --build build -j8 first.")
+    binary = paleo_binary()
+    if not os.path.exists(binary):
+        print(f"Error: {binary} does not exist. Configure/build first (e.g. cmake --preset linux-dev && cmake --build --preset linux-dev, or scripts/build.ps1), then pass --build-dir <build>.")
         sys.exit(1)
 
     tests = [

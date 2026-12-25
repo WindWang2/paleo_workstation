@@ -42,16 +42,10 @@ if("geostat" IN_LIST PALEO_NATIVE_PERF_TESTS)
   target_include_directories(paleo_native_geostat PUBLIC "${PALEO_SOURCE_ROOT}/src")
   target_link_libraries(paleo_native_geostat PUBLIC Qt6::Core)
   foreach(_geostat_test perf neighborhood kriging sgs variogram linsolve faultpath)
-    # #980 第六批起 geostat 核测试源迁到 tests/algorithms/（独立编译形态不变：
-    # PALEO_QTEST_* 在非 batch 编译回退原 QTEST_* 入口）；tst_geostat_perf 未进
-    # 该批 batch（perf 比率门独立注册），源仍在 tests/ 根。按测试名选目录。
-    if(_geostat_test STREQUAL "perf")
-      set(_geostat_test_dir "tests")
-    else()
-      set(_geostat_test_dir "tests/algorithms")
-    endif()
+    # #980 第六批起 geostat 核测试源全部迁到 tests/algorithms/（独立编译形态
+    # 不变：PALEO_QTEST_* 在非 batch 编译回退原 QTEST_* 入口）。
     add_executable(tst_geostat_${_geostat_test}
-      "${PALEO_SOURCE_ROOT}/${_geostat_test_dir}/tst_geostat_${_geostat_test}.cpp")
+      "${PALEO_SOURCE_ROOT}/tests/algorithms/tst_geostat_${_geostat_test}.cpp")
     target_link_libraries(tst_geostat_${_geostat_test} PRIVATE paleo_native_geostat
       Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Test)
     add_test(NAME tst_geostat_${_geostat_test} COMMAND tst_geostat_${_geostat_test} -o -,txt)
@@ -117,8 +111,17 @@ if("welllogset" IN_LIST PALEO_NATIVE_PERF_TESTS)
   else()
     message(FATAL_ERROR "The focused welllogset target needs linker support for discarding unused sections")
   endif()
+  # #980 测试目录迁移后的实际位置：welllogset* → tests/services，
+  # dlisparser/lisparser/las → tests/io，welllogtext 仍在 tests/ 根。
   foreach(_test IN ITEMS tst_welllogset_perf tst_welllogset tst_welllogtext tst_dlisparser tst_lisparser tst_las)
-    add_executable(${_test} "${PALEO_SOURCE_ROOT}/tests/${_test}.cpp")
+    if(_test MATCHES "^tst_welllogset")
+      set(_test_dir "tests/services")
+    elseif(_test STREQUAL "tst_welllogtext")
+      set(_test_dir "tests")
+    else()
+      set(_test_dir "tests/io")
+    endif()
+    add_executable(${_test} "${PALEO_SOURCE_ROOT}/${_test_dir}/${_test}.cpp")
     target_link_libraries(${_test} PRIVATE paleo_native_welllog Qt6::Test)
     target_link_options(${_test} PRIVATE ${_welllogset_link_option})
     add_test(NAME ${_test} COMMAND ${_test} -o -,txt)

@@ -64,8 +64,8 @@ SandRatioMetrics makeSandRatioMetrics( double topMd, double bottomMd, double san
     m.reason = QStringLiteral( "砂厚大于层厚（砂地比超出 [0,1]）" );
     return m;
   }
-  m.sandThicknessMd = sandThicknessMd;
-  m.sandRatio = m.thicknessMd > 0 ? sandThicknessMd / m.thicknessMd : 0;
+  m.sandThicknessMd = std::min( sandThicknessMd, m.thicknessMd );
+  m.sandRatio = m.thicknessMd > 0 ? m.sandThicknessMd / m.thicknessMd : 0;
   m.faciesClass = classifySandRatio( m.sandRatio, bins );
   if ( m.faciesClass.code <= 0 )
   {

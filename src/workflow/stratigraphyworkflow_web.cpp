@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 
 namespace {
 
@@ -102,6 +103,7 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
   try {
     auto preview = d->document;
     const std::vector<long long> ids(wellIds.begin(), wellIds.end());
+    std::set<long long> capturedIds;
     // 聚类是流程第一步，不依赖加载/划分状态：直接从数据服务捕获曲线输入，
     // 覆写到预览副本——文档未加载的井也能聚；已有解释的井保留旋回证据。
     {
@@ -126,6 +128,7 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
           paleo::data::CorrelationInputSnapshot one;
           std::string captureError;
           if (service.captureCorrelationInputs(onePlan.request, one, captureError, {})) {
+            capturedIds.insert(id);
             for (auto &w : one.wells)
               capturedInputs.push_back(std::move(w));
           } else {
@@ -135,6 +138,12 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
                 name = QString::fromStdString(summary.name);
             failedWells.append(name + QStringLiteral("(") +
                                QString::fromStdString(captureError).left(40) + QStringLiteral(")"));
+            for (auto &well : preview.wells)
+              if (well.wellId == id) {
+                well.input.log.axis.clear();
+                well.input.log.values.clear();
+                well.input.curveId = 0;
+              }
           }
         }
         d->lastCaptureFailures = failedWells;
@@ -160,7 +169,7 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
       size_t usable = 0;
       for (const auto &well : preview.wells)
         for (long long id : ids)
-          if (well.wellId == id && !well.input.log.axis.empty())
+          if (well.wellId == id && capturedIds.count(id) && !well.input.log.axis.empty())
             ++usable;
       if (usable < 2) {
         QString detail;
@@ -170,7 +179,11 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
         return {};
       }
     }
-    paleo::stratigraphy_web::computeClustering(preview, ids, method, count,
+    std::vector<long long> clusterIds;
+    for (long long id : ids)
+      if (capturedIds.count(id))
+        clusterIds.push_back(id);
+    paleo::stratigraphy_web::computeClustering(preview, clusterIds, method, count,
                                                sensitivity, runId);
     return preview.clusterings.back();
   } catch (const std::exception &error) {

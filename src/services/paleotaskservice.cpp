@@ -132,9 +132,9 @@ QString runTaskBody(PaleoTask *task, const std::function<QString(PaleoTask *)> &
   try {
     return work(task);
   } catch (const std::exception &e) {
-    return QString::fromLocal8Bit(e.what());
+    return QString::fromUtf8(e.what());
   } catch (...) {
-    return QStringLiteral("任务内部异常");
+    return QCoreApplication::translate("PaleoTaskService", "任务内部异常");
   }
 }
 

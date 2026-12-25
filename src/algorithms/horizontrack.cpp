@@ -193,8 +193,10 @@ TrackResult trackSection(const float *section, int nTraces, int nSamples,
       }
       const float *candTrace =
           section + static_cast<std::size_t>(col) * nSamples;
-      // 窗中心：无引导/估计失败 = prevTop（隐式斜率 0）；有引导 = 趋势预测
-      const int searchBase = guidedCenter(prevTop, dipHist, options);
+      // 窗中心：无引导/估计失败 = prevTop（隐式斜率 0）；有引导 = 趋势预测。
+      // 先钳入合法窗顶范围，避免贴边+陡倾时搜索区间为空（lo > hi）提前停追。
+      const int searchBase = std::clamp(
+          guidedCenter(prevTop, dipHist, options), 0, nSamples - seedWinLen);
       double bestGated = -2.0;  // 过门候选的最佳相关
       double bestUngated = -2.0; // 无视门的最佳相关（区分停因用）
       int bestSample = -1;
@@ -443,7 +445,8 @@ PropagateResult propagateVolumeWindowed(
         const int anchor = prevSample - prevTop;
         const float *tmpl = prevSection +
                             static_cast<std::size_t>(xl) * nS + prevTop;
-        const int searchBase = colCenter(static_cast<std::size_t>(xl), prevTop);
+        const int searchBase =
+            std::clamp(colCenter(static_cast<std::size_t>(xl), prevTop), 0, nS - winLen);
         double bestCorr = -2.0;
         int bestSample = -1;
         const int searchLo =

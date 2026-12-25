@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QJsonArray>
 #include <QFile>
+#include <QFontMetrics>
 #include <QHash>
 #include <QPainter>
 #include <QTableWidget>
@@ -29,6 +30,14 @@
 #include "qgis/qgisruntime.h"
 
 using namespace WellComposite;
+
+// D1.11 截断探针：把受保护的 elideTitle 暴露给测试直接断言输出。
+class ElideProbeTrack : public TextTrack
+{
+public:
+  using TextTrack::TextTrack;
+  using WellTrack::elideTitle;
+};
 
 // wave/wellcomposite-deep — D1.x 道系统框架测试
 class TestWellCompositeFramework : public QObject
@@ -689,7 +698,22 @@ private slots:
     QPainter p(&img);
     tt.paintHeader(p, QRectF(0, 0, 40, 72), -1.0);
     p.end();
-    QVERIFY(!img.isNull()); // 绘制不崩溃即通过（截断逻辑在 paintHeaderChrome 内）
+    QVERIFY(!img.isNull());
+
+    // D1.11 截断行为：窄道下超长标题必须被 elide（含省略号且宽度不超限）。
+    ElideProbeTrack probe(QStringLiteral("超长道标题文本用于截断测试的道名"), 40.0);
+    QPainter probePainter(&img);
+    QFont titleFont = probePainter.font();
+    titleFont.setPointSize(PaleoTheme::tokens().bodyPt);
+    titleFont.setBold(true);
+    probePainter.setFont(titleFont);
+    const QFontMetrics fm(probePainter.font());
+    const QString elided = probe.elideTitle(probePainter, probe.title(), 36.0);
+    probePainter.end();
+    QVERIFY(elided != probe.title());
+    QVERIFY2(elided.contains(QChar(0x2026)), qPrintable(elided));
+    QVERIFY2(fm.horizontalAdvance(elided) <= 36.0,
+             qPrintable(QStringLiteral("elided width %1 > 36").arg(fm.horizontalAdvance(elided))));
 
     // 曲线道三行区文本
     CurveTrack ct(QStringLiteral("测井"), 170.0);

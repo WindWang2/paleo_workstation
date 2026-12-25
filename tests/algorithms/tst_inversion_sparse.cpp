@@ -205,7 +205,6 @@ void TestInversionSparse::impedanceSeedFromLowFreq()
   QVERIFY2(r.ok, r.reason.c_str());
   QVERIFY2(std::fabs(double(r.impedance[0]) - double(low[0])) < 1e-6, "种子应取低频首样");
   // 相邻正事件后阻抗抬升、负事件后下降（递推方向正确）。
-  const std::vector<float> truth = spikeGrid(spikes);
   for (const ReflSpike &sp : spikes)
   {
     const int m = int(std::lround(sp.twtMs / kDt));
@@ -216,7 +215,6 @@ void TestInversionSparse::impedanceSeedFromLowFreq()
     QVERIFY2((after - before) * double(sp.amplitude) > 0.0,
              qPrintable(QString("样 %1 阻抗阶跃方向与反射系数符号一致").arg(m)));
   }
-  Q_UNUSED(truth);
 }
 
 void TestInversionSparse::iterationCapHonest()
@@ -277,7 +275,6 @@ void TestInversionSparse::missingSamplesMaskedFromFidelity()
   std::vector<float> trace = synth(spikes, w);
   for (int i = 751; i < 800; ++i)
     trace[std::size_t(i)] = std::numeric_limits<float>::quiet_NaN();
-  const std::vector<float> truth = spikeGrid(spikes);
 
   SparseSpikeOptions opt;
   opt.lambda = 0.02;

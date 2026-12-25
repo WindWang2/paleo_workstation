@@ -26,6 +26,7 @@ private slots:
   void trajectoryForUnlinkedIsNullopt();
   void trajectoryForReadsTextSurvey();
   void trajectoryForReadsXmlSurvey();
+  void trajectoryForNonPrimaryXmlDoesNotOverridePrimaryDat();
   void trajectoryForRejectsInvalidTable();
   void readCurveTvdIdentityWithoutSurvey();
   void readCurveTvdMapsThroughSurvey();
@@ -229,8 +230,8 @@ void tst_welllogset_tvd::trajectoryForReadsTextSurvey()
 void tst_welllogset_tvd::trajectoryForReadsXmlSurvey()
 {
   QTemporaryDir tmp;
-  QVERIFY(seedProject(tmp, {QStringLiteral("A1.Las|0|3|A1")}, true,
-                      QByteArray())); // 先占位：XML 需要写成 .xml 资产
+  // 不建 .dat 测斜：primary trajectory 链接就是 .xml，真正走 XML 解析分支。
+  QVERIFY(seedProject(tmp, {QStringLiteral("A1.Las|0|3|A1")}, false));
   // 直接覆写受管文件为 SpreadsheetML（路径同 managed 布局；门面按后缀分流）。
   CatalogAsset dev;
   dev.id = QStringLiteral("ast-dev-xml");
@@ -261,6 +262,53 @@ void tst_welllogset_tvd::trajectoryForReadsXmlSurvey()
   QFile f(xmlPath);
   QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
   f.write(xml);
+  f.close();
+  EntityAssetLink l;
+  l.entityType = QStringLiteral("well");
+  l.entityId = QStringLiteral("well-1");
+  l.assetId = dev.id;
+  l.role = QStringLiteral("trajectory");
+  l.isPrimary = true;
+  l.unresolved = false;
+  QVERIFY(m_catalog.addLink(l));
+
+  ProjectDataFacade facade;
+  facade.setCatalog(&m_catalog, m_projectDir);
+  const auto survey = facade.trajectoryFor(QStringLiteral("well-1"));
+  QVERIFY(survey.has_value());
+  QCOMPARE(survey->stations().size(), 2); // XML 解析出两站（0/0/0 与 1000/30/0）
+  QCOMPARE(survey->stations().at(1).md, 1000.0);
+  QCOMPARE(survey->stations().at(1).inclinationDeg, 30.0);
+}
+
+void tst_welllogset_tvd::trajectoryForNonPrimaryXmlDoesNotOverridePrimaryDat()
+{
+  QTemporaryDir tmp;
+  QVERIFY(seedProject(tmp, {QStringLiteral("A1.Las|0|3|A1")}, true));
+  CatalogAsset dev;
+  dev.id = QStringLiteral("ast-dev-xml");
+  dev.type = QStringLiteral("well_deviation");
+  dev.format = QStringLiteral("xml");
+  dev.displayName = QStringLiteral("A1.deviation.xml");
+  QVERIFY(m_catalog.addAsset(dev));
+  CatalogVersion ver;
+  ver.id = QStringLiteral("ver-dev-xml");
+  ver.assetId = dev.id;
+  ver.stage = QStringLiteral("RAW");
+  ver.path = DataCatalog::managedPath(QStringLiteral("raw"), dev.id, ver.id,
+                                      QStringLiteral("A1.deviation.xml"));
+  QVERIFY(m_catalog.addVersion(ver));
+  const QString xmlPath = QDir(m_projectDir).filePath(ver.path);
+  QDir().mkpath(QFileInfo(xmlPath).absolutePath());
+  QFile f(xmlPath);
+  QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+  f.write("<?xml version=\"1.0\"?><Workbook "
+          "xmlns:ss=\"urn:schemas-microsoft-com:office:spreadsheet\">"
+          "<Worksheet ss:Name=\"井斜数据\"><Table>"
+          "<Row><Cell><Data ss:Type=\"Number\">0</Data></Cell>"
+          "<Cell><Data ss:Type=\"Number\">0</Data></Cell>"
+          "<Cell><Data ss:Type=\"Number\">0</Data></Cell></Row>"
+          "</Table></Worksheet></Workbook>");
   f.close();
   EntityAssetLink l;
   l.entityType = QStringLiteral("well");

@@ -149,8 +149,10 @@ void CachePyramidTests::pinPreventsEviction()
   RasterPyramidService::Tile probe; // 触发一次未 pin 瓦片装载后再断 pin 存活
   pyr.tile(tif, 0, 1, 0, &probe);
   QVERIFY(pyr.cacheStats().pinnedSkips > 0);
+  const qint64 hitsBefore = pyr.cacheStats().hits;
   RasterPyramidService::Tile still;
   QVERIFY(pyr.tile(tif, 0, 0, 0, &still)); // 命中（未被逐）
+  QCOMPARE(pyr.cacheStats().hits, hitsBefore + 1);
   pyr.unpinTile(tif, 0, 0, 0);
   pyr.setTileCacheBudget(128LL * 1024 * 1024);
 }

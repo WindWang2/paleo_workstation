@@ -370,6 +370,10 @@ PreviewMapPage::PreviewMapPage( QWidget *parent )
              m_sideTabs->setCurrentIndex( 2 ); // 切到剖面页签
              emit profileLineDrawn( p1, p2, total );
            } );
+  connect( m_tools, &PreviewMapToolManager::profileLinesCleared, this, [this] {
+    if ( m_profile )
+      m_profile->clearProfiles(); // 画布线清空 → 面板不留旧曲线/重名
+  } );
 
   // ---- TOC 联动（D4.x → 画布）----
   connect( m_toc, &PreviewTocPanel::layerVisibilityChanged, this,

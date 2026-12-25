@@ -229,12 +229,20 @@ VdbEngine::VdbEngine(QObject *parent) : QObject(parent) {
 }
 
 VdbEngine::~VdbEngine() {
+  shutdown();
+  // 析构期间没有事件循环：把 shutdown 未能经队列送达的收尾请求同步回报，
+  // 保证未完成请求的 finished/Done 不因 owner 摘除而丢失。
+  for (auto &held : m_lanes) {
+    if (!held) continue;
+    const auto pending = held->live;
+    for (const auto &request : pending)
+      if (!request->finished) complete(held->lane, request, kCancelled);
+  }
   {
     // 先把自己从活口上摘掉：退休通道的线程可能还在跑，之后它发什么都到不了正在销毁的引擎。
     const std::lock_guard<std::mutex> lock(m_link->mutex);
     m_link->owner = nullptr;
   }
-  shutdown();
   for (auto &held : m_lanes)
     if (held && held->retired) retiredLanes().push_back(std::move(held));
 }

@@ -360,7 +360,8 @@ private slots:
   void opensHyCurveWorkbookInCompositePanel()
   {
     const auto root = qEnvironmentVariable("PALEO_HY_SOURCE_ROOT");
-    if (root.isEmpty()) QSKIP("Set PALEO_HY_SOURCE_ROOT for the HY field data check");
+    if (root.isEmpty())
+      QSKIP("[env] Set PALEO_HY_SOURCE_ROOT for the HY field data check");
     const auto path = QDir(root).filePath(QStringLiteral("单井数据/HZ28-6-1.xml"));
     ComprehensiveWellData data;
     QString error;
@@ -382,7 +383,7 @@ private slots:
     const QString xmlPath = realCompositeXml();
     // 真实数据不随仓库分发：未配置时跳过（跳过信息点名环境变量，不再静默）
     if (xmlPath.isEmpty() || !QFile::exists(xmlPath))
-      QSKIP(qPrintable(realCompositeSkipReason(xmlPath)));
+      QSKIP(qPrintable(QStringLiteral("[env] ") + realCompositeSkipReason(xmlPath)));
 
     ComprehensiveWellData data;
     QString err;
@@ -427,7 +428,7 @@ private slots:
     const QString xmlPath = realCompositeXml();
     // 真实数据不随仓库分发：未配置时跳过（跳过信息点名环境变量，不再静默）
     if (xmlPath.isEmpty() || !QFile::exists(xmlPath))
-      QSKIP(qPrintable(realCompositeSkipReason(xmlPath)));
+      QSKIP(qPrintable(QStringLiteral("[env] ") + realCompositeSkipReason(xmlPath)));
 
     WellCompositePanel panel;
     panel.resize(1200, 800);

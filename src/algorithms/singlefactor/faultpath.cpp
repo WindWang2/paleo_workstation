@@ -18,6 +18,8 @@ constexpr double kInf = std::numeric_limits<double>::infinity();
 // 再大没有交互意义；段数限可见性扫描的 m 因子。
 constexpr std::size_t kMaxDetourNodes = 2000;
 constexpr std::size_t kMaxBarrierSegments = 20000;
+// 节点×段 工作预算：可见性建图/查询的总量闸（n=2000 × 20000 仍过大）。
+constexpr std::size_t kMaxDetourWork = 4000000;
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 using Seg = FaultSegment;
@@ -204,7 +206,8 @@ FaultPathMetric::FaultPathMetric( std::span<const Point2> wells, std::span<const
   // #393：绕行图是 n² doubles + O(n²·m) 可见性 + O(n³) Floyd——节点/段
   // 无预算时一条几千顶点的断层线即撬动 GB 级内存与分钟级挂起。超预算
   // 不建图：调用方经 budgetExceeded() 如实拒绝，不静默退化为无绕行。
-  if ( n > kMaxDetourNodes || mSegments.size() > kMaxBarrierSegments )
+  if ( n > kMaxDetourNodes || mSegments.size() > kMaxBarrierSegments ||
+       n * mSegments.size() > kMaxDetourWork )
   {
     mBudgetExceeded = true;
     return;
@@ -218,11 +221,7 @@ FaultPathMetric::FaultPathMetric( std::span<const Point2> wells, std::span<const
     {
       double d = kInf;
       if ( visible( nodes[i], nodes[j], mSegments ) )
-      {
-        const double dx = nodes[i].x - nodes[j].x;
-        const double dy = nodes[i].y - nodes[j].y;
-        d = std::hypot( dx, dy );
-      }
+        d = metricDistance( nodes[i], nodes[j] ); // 与首尾段同一各向异性度量
       graph[i * n + j] = d;
       graph[j * n + i] = d;
     }
@@ -287,15 +286,19 @@ double FaultPathMetric::metricDistance( Point2 a, Point2 b ) const
   const double s = std::sin( mAngleRadians );
   const double along = dx * c + dy * s;
   const double across = -dx * s + dy * c;
-  return std::hypot( along / mRatio, across );
+  // d2 = along²/ratio² + across²·ratio²（与 ConstraintIDW 无屏障路径同式）。
+  return std::hypot( along / mRatio, across * mRatio );
 }
 
-std::vector<double> FaultPathMetric::distances( std::span<const Point2> points ) const
+std::vector<double> FaultPathMetric::distances( std::span<const Point2> points,
+                                                const Control *control ) const
 {
   const std::size_t wellCount = mWells.size();
   std::vector<double> lengths( points.size() * wellCount );
   for ( std::size_t q = 0; q < points.size(); ++q )
   {
+    if ( control && control->cancelled && ( q & 63 ) == 0 && control->cancelled() )
+      return {};
     for ( std::size_t i = 0; i < wellCount; ++i )
       lengths[q * wellCount + i] = metricDistance( points[q], mWells[i] );
   }
@@ -308,6 +311,8 @@ std::vector<double> FaultPathMetric::distances( std::span<const Point2> points )
   std::vector<unsigned char> viaVisible( n );
   for ( std::size_t q = 0; q < points.size(); ++q )
   {
+    if ( control && control->cancelled && ( q & 63 ) == 0 && control->cancelled() )
+      return {};
     bool anyBlocked = false;
     for ( std::size_t i = 0; i < wellCount && !anyBlocked; ++i )
     {
@@ -318,11 +323,15 @@ std::vector<double> FaultPathMetric::distances( std::span<const Point2> points )
       continue;
     for ( std::size_t k = 0; k < n; ++k )
     {
+      if ( control && control->cancelled && ( k & 255 ) == 0 && control->cancelled() )
+        return {};
       viaVisible[k] = visible( points[q], graph.nodes[k], mSegments ) ? 1 : 0;
       via[k] = viaVisible[k] ? metricDistance( points[q], graph.nodes[k] ) : kInf;
     }
     for ( std::size_t i = 0; i < wellCount; ++i )
     {
+      if ( control && control->cancelled && ( i & 63 ) == 0 && control->cancelled() )
+        return {};
       if ( visible( points[q], mWells[i], mSegments ) )
         continue;
       double best = kInf;

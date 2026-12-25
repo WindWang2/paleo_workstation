@@ -230,19 +230,19 @@ QPair<double, double> stretchBounds( const Histogram &h, Stretch mode,
 const QVector<RampPreset> &rampPresets()
 {
   static const QVector<RampPreset> presets = {
-      { QStringLiteral( "depthBlues" ), QStringLiteral( "等深蓝（浅→深）" ),
+      { QStringLiteral( "depthBlues" ), QCoreApplication::translate( "PreviewRasterAnalysis", "等深蓝（浅→深）" ),
         QColor( QStringLiteral( "#CDE7F6" ) ), QColor( QStringLiteral( "#14507F" ) ),
         QColor(), false },
-      { QStringLiteral( "terrain" ), QStringLiteral( "地形（绿→黄→棕）" ),
+      { QStringLiteral( "terrain" ), QCoreApplication::translate( "PreviewRasterAnalysis", "地形（绿→黄→棕）" ),
         QColor( QStringLiteral( "#A5D6A7" ) ), QColor( QStringLiteral( "#8D6E63" ) ),
         QColor( QStringLiteral( "#FFF59D" ) ), false },
-      { QStringLiteral( "gray" ), QStringLiteral( "灰阶" ),
+      { QStringLiteral( "gray" ), QCoreApplication::translate( "PreviewRasterAnalysis", "灰阶" ),
         QColor( QStringLiteral( "#F5F5F5" ) ), QColor( QStringLiteral( "#424242" ) ),
         QColor(), false },
-      { QStringLiteral( "bipolar" ), QStringLiteral( "红白蓝（双极）" ),
+      { QStringLiteral( "bipolar" ), QCoreApplication::translate( "PreviewRasterAnalysis", "红白蓝（双极）" ),
         QColor( QStringLiteral( "#1976D2" ) ), QColor( QStringLiteral( "#DC2626" ) ),
         QColor( QStringLiteral( "#FFFFFF" ) ), true },
-      { QStringLiteral( "magma" ), QStringLiteral( "岩浆（紫→橙）" ),
+      { QStringLiteral( "magma" ), QCoreApplication::translate( "PreviewRasterAnalysis", "岩浆（紫→橙）" ),
         QColor( QStringLiteral( "#3B0F70" ) ), QColor( QStringLiteral( "#F98E09" ) ),
         QColor( QStringLiteral( "#8C2981" ) ), false },
   };
@@ -315,8 +315,9 @@ bool applyPseudoColorRenderer( QgsRasterLayer *layer, int band, double lo, doubl
         if ( q >= double( nextClass ) / clampedClasses )
         {
           const double v = h.lo + binWidth * ( i + 1 );
-          const double t = ( v - lo ) / ( hi - lo );
-          items.append( { qBound( lo, v, hi ), ramp->color( qBound( 0.0, t, 1.0 ) ) } );
+          // 均衡语义按分位数比例 q 着色（QG-05-F09）：按值线性映射 t 在连续
+          // 色带上与全值域完全一致，直方图均衡没有分类/视觉效果。
+          items.append( { qBound( lo, v, hi ), ramp->color( qBound( 0.0, q, 1.0 ) ) } );
           ++nextClass;
         }
       }

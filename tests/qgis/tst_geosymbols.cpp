@@ -217,24 +217,30 @@ private slots:
     QCOMPARE(withField.renderer()->type(), QStringLiteral("categorizedSymbol"));
     auto *cat = static_cast<QgsCategorizedSymbolRenderer *>(withField.renderer());
 
+    QSet<QString> asserted;
     for (const QgsRendererCategory &c : cat->categories())
     {
       const QString v = c.value().toString();
-      if (v == QLatin1String("normal") || v == QLatin1String("逆断层"))
+      if (v == QStringLiteral("normal") || v == QStringLiteral("逆断层"))
       {
         // 实测断层：主线 + 齿 marker line 两层。
         QCOMPARE(c.symbol()->symbolLayerCount(), 2);
         QCOMPARE(c.symbol()->symbolLayer(0)->layerType(), QLatin1String("SimpleLine"));
         QCOMPARE(c.symbol()->symbolLayer(1)->layerType(), QLatin1String("MarkerLine"));
+        asserted.insert(v);
       }
-      else if (v == QLatin1String("inferred") || v == QLatin1String("推测断层"))
+      else if (v == QStringLiteral("inferred") || v == QStringLiteral("推测断层"))
       {
         // 推测断层：单层虚线，无齿。
         QCOMPARE(c.symbol()->symbolLayerCount(), 1);
         QCOMPARE(c.symbol()->symbolLayer(0)->layerType(), QLatin1String("SimpleLine"));
         QCOMPARE(c.symbol()->color().name().toUpper(), QStringLiteral("#D71414"));
+        asserted.insert(v);
       }
     }
+    // 四个关键桶（id + 中文词面）都必须真实进入断言分支，防止中文桶静默漏检。
+    QCOMPARE(asserted, (QSet<QString>{QStringLiteral("normal"), QStringLiteral("逆断层"),
+                                      QStringLiteral("inferred"), QStringLiteral("推测断层")}));
     // 中文词面桶与 all-other 桶都在。
     QSet<QString> values;
     for (const QgsRendererCategory &c : cat->categories())

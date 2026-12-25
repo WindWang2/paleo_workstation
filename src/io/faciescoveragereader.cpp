@@ -6,6 +6,7 @@
 #include <QJsonObject>
 
 #include <gdal.h>
+#include <cpl_error.h>
 #include <ogr_api.h>
 #include <ogr_srs_api.h>
 
@@ -152,6 +153,7 @@ CoverageReadResult readFaciesCoverage( const QString &sourceUri, const QString &
   coverage.horizon = horizon.toStdString();
   coverage.grid = grid;
   OGR_L_ResetReading( layer );
+  CPLErrorReset();
   OGRFeatureH feat = nullptr;
   while ( ( feat = OGR_L_GetNextFeature( layer ) ) != nullptr )
   {
@@ -163,7 +165,18 @@ CoverageReadResult readFaciesCoverage( const QString &sourceUri, const QString &
     }
     OGR_F_Destroy( feat );
   }
+  // IO-02-F02：NULL 返回可能是 EOF，也可能是读取错误——错误未清时按失败拒收，
+  // 不把截断的相覆盖交给演化对比。
+  const bool readFailed = CPLGetLastErrorType() >= CE_Failure;
+  const QString readErr = readFailed ? QString::fromUtf8( CPLGetLastErrorMsg() ) : QString();
   GDALClose( ds );
+  if ( readFailed )
+  {
+    result.error = readErr.isEmpty()
+        ? QObject::tr( "读取相多边形要素失败：%1" ).arg( path )
+        : QObject::tr( "读取相多边形要素失败：%1（%2）" ).arg( path, readErr );
+    return result;
+  }
 
   if ( coverage.patches.empty() )
   {

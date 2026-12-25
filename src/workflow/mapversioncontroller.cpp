@@ -110,6 +110,17 @@ void MapVersionController::setCatalog(DataCatalog *catalog) { cancelSnapshot(); 
 bool MapVersionController::captureVersion(const QString &horizon, const QVariantMap &provenance,
     QVector<LayerDeclaration> *declarations, QVariantMap *frozen, QString *error, bool featurePrevalidated) {
 
+  // 单槽收尾上下文：另一层位尚有未完成的引用保留/工作副本提交时不得静默
+  // 覆盖（会丢挂起收尾并导致重复建版）——先要求完成/放弃该层位收尾。
+  if (m_saveCapture && m_saveCapture->version > 0 &&
+      m_saveCapture->horizon != horizon && !m_saveCapture->pendingStage.isEmpty()) {
+    const QString pendingHorizon = m_saveCapture->horizon;
+    setError(error, tr("层位 %1 尚有未完成的版本收尾（引用保留/工作副本提交），"
+                       "请先在 %1 重试保存或放弃后再保存 %2")
+                        .arg(pendingHorizon, horizon));
+    return false;
+  }
+
   QVariantMap frozenProvenance = provenance;
   // unit_selection/unit_conflicts 是控制器从证据层冻结出的事实，不是调用方
   // 可声明的元数据。先清除入参副本，避免无层段 legacy 图件继承调用方带来

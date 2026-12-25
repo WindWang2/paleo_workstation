@@ -262,17 +262,20 @@ using paleo::catalog_detail::loadTables;
   // 真实数据退化成盘上孤儿文件。rewritePrimary 改为先写旁路，提交并 fsync
   // 之后才替换主库；失败删旁路，不再把「有 entities 表的空库」留在主路径。
   // 开库前先探一次 sqlite_master（只读、不建表、不写 pragma）。
-  // 只有 SchemaLess 一档改判：探不动（坏头/锁/WAL 只读不可读）时不夺权，
+  // 只有 SchemaLess 改判：探不动（坏头/锁/WAL 只读不可读）时不夺权，
   // 照旧交给 openExisting 的可写连接与它既有的 recover 链——只读探针不得
   // 把「可写连接本可恢复的库」误判成坏库。有 revision 的合法空目录仍是
   // Usable（零行不是损坏）；无 revision 的失败写回空壳在 openExisting 里
   // 拒绝轮转，不在这里改判。
+  // Foreign（有表但不是完整 catalog 表族，含半建库/误放异库）同样不夺权为
+  // 权威库：不得在异构库上补表打开，openProject 直接走 recover 链。
   enum class SqliteProbe
   {
     Missing,    // 文件不在
-    Usable,     // 有 catalog 表——权威
+    Usable,     // catalog 四表族 + catalog_meta 齐备——权威
     SchemaLess, // 能打开且 sqlite_master 可读，但零表
-    Unreadable  // 打不开/读不出（坏头、锁、缺 entities 的异构库）
+    Foreign,    // 有表但缺 catalog 必需表（异库/DDL 中途崩溃的半建库）
+    Unreadable  // 打不开/读不出（坏头、锁）
   };
 
   SqliteProbe probeSqlite(const QString &path, const QString &connectionName)
@@ -286,20 +289,22 @@ using paleo::catalog_detail::loadTables;
       if (db.isValid() && db.isOpen())
       {
         QSqlQuery q(db);
-        if (q.exec(QStringLiteral(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='entities'")) &&
-            q.next())
-          probe = SqliteProbe::Usable;
-        else if (q.lastError().type() != QSqlError::NoError)
+        const bool countOk =
+            q.exec(QStringLiteral("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND "
+                                  "name IN ('entities','assets','versions','entity_asset_links','catalog_meta')")) &&
+            q.next();
+        if (!countOk)
           probe = SqliteProbe::Unreadable; // 坏头等：sqlite_master 本身读不出
+        else if (q.value(0).toInt() == 5)
+          probe = SqliteProbe::Usable;
         else
         {
-          // 有表但不是 catalog 的四表族：按读不出处理（不得当空库覆盖）。
+          // 有表但不是 catalog 表族：按读不出处理（不得当空库覆盖/补表打开）。
           QSqlQuery any(db);
           probe = (any.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table'")) &&
                    !any.next())
                       ? SqliteProbe::SchemaLess
-                      : SqliteProbe::Unreadable;
+                      : SqliteProbe::Foreign;
         }
       }
     }
@@ -707,11 +712,15 @@ bool CatalogStore::openProject(const QString &projectDir, bool readOnly, Tables 
   const bool haveJson = QFileInfo::exists(jsonPath);
   const bool sqliteFilePresent = QFileInfo::exists(m_sqlitePath);
   // H2：权威性按「库可用」判，不按「文件在」判（详见 probeSqlite）。零长/无表
-  // 库让位给 JSON 迁移 / .bak 恢复链；其余档位（含探不动）照旧走
-  // openExisting——它自己的 recover 链负责坏库。
+  // 库让位给 JSON 迁移 / .bak 恢复链；异构库（有表但非 catalog 表族）直接
+  // 走 recover——有恢复源则恢复，无恢复源则按损坏报错，绝不在异构库上补表
+  // 打开；探不动的库仍交 openExisting 的可写连接与 recover 链。
   const QString probeName = catalogConnectionName(this, m_sqlitePath, true);
-  const bool schemaLessPrimary =
-      sqliteFilePresent && probeSqlite(m_sqlitePath, probeName) == SqliteProbe::SchemaLess;
+  const SqliteProbe probe =
+      sqliteFilePresent ? probeSqlite(m_sqlitePath, probeName) : SqliteProbe::Missing;
+  if (probe == SqliteProbe::Foreign)
+    return recover(QStringLiteral("catalog sqlite is not a catalog database"), out, error);
+  const bool schemaLessPrimary = probe == SqliteProbe::SchemaLess;
   const bool haveSqlite = sqliteFilePresent && !schemaLessPrimary;
 
   if (!haveSqlite)

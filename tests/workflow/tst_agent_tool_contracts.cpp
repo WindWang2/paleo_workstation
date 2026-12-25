@@ -4,6 +4,7 @@
 // service 四层与两条真实解码链）。
 #include "../support/paleo_qtest_batch.h"
 #include <QtTest>
+#include <QDir>
 #include <QJsonDocument>
 #include <QFileInfo>
 #include <QTemporaryDir>
@@ -14,6 +15,7 @@
 #include "../src/workflow/capabilitygateway.h"
 #include "../src/workflow/capabilityhost.h"
 #include "../src/catalog/datacatalog.h"
+#include "../src/metadata/projectlock.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/services/projectquerycapability.h"
 #include "../src/services/projectquerytopics.h"
@@ -354,10 +356,20 @@ private slots:
                qPrintable(QStringLiteral("%1: got %2 want %3")
                               .arg(row.description, strict, row.expectedCode)));
       QCOMPARE(field, row.expectedField);
-      const auto serviceCode = service.query(row.arguments).value("code").toString();
-      if (row.expectedCode == QLatin1String("unsupported_topic_argument") ||
-          row.expectedCode == QLatin1String("missing_required_field") ||
-          row.expectedCode == QLatin1String("query_budget_invalid"))
+      const auto result = service.query(row.arguments);
+      const auto serviceCode = result.value("code").toString();
+      if (row.expectedCode.isEmpty())
+      {
+        // 允许行必须穿过参数校验抵达业务层：空 catalog 下井/版本主题
+        // 如实报 not_found，其余主题成功（不再丢弃服务入口结果）。
+        const QString topic = row.arguments.value("topic").toString();
+        const QString expectedService =
+            topic == QLatin1String("well_details")     ? QStringLiteral("well_not_found")
+            : topic == QLatin1String("version_parents") ? QStringLiteral("version_not_found")
+                                                        : QStringLiteral("ok");
+        QCOMPARE(serviceCode, expectedService);
+      }
+      else
         QCOMPARE(serviceCode, row.expectedCode);
     }
   }
@@ -604,16 +616,37 @@ private slots:
     DataCatalog catalog;
     QString error;
     QVERIFY(catalog.open(project.path(), &error));
+    const QString operationDir =
+        QDir(project.path()).filePath(QStringLiteral(".paleo/capability-ops"));
     capability::HostBinding binding;
     binding.context.open = true;
     binding.context.documentId = QStringLiteral("doc");
     binding.context.readOnly = true;
     binding.context.allowedEffects = host::Read;
+    binding.projectDir = project.path();
+    binding.operationDir = operationDir;
     capability::CapabilityHost host;
     host.setBindingProvider([&] { return binding; });
     host.setCallerScope(host::Caller::Agent, QStringLiteral("principal"));
     PaleoTaskService tasks;
     host.setTaskService(&tasks);
+    // 真实落一条 v2 operation（经写锁 + OperationLog），再经工具读回事实。
+    ProjectDirLock lock(project.path());
+    QVERIFY2(lock.tryLock(), "project lock");
+    capability::OperationLog writer(operationDir, project.path(), lock.claim());
+    capability::OperationLog::Record seed;
+    seed.schemaVersion = 2;
+    seed.documentId = QStringLiteral("doc");
+    seed.callerScope = host.callerScope(host::Caller::Agent, QStringLiteral("chat-A"));
+    seed.clientRequestId = QStringLiteral("op-facts");
+    seed.capabilityId = QStringLiteral("g4.compute");
+    seed.implementationVersion = QStringLiteral("1");
+    seed.requestHash = QString(64, 'a');
+    seed.planHash = QString(64, 'b');
+    seed.frozenRequest = {{"intent", "g4"}};
+    const auto accepted = writer.acceptDurable(seed);
+    QCOMPARE(accepted.code, QStringLiteral("created"));
+    const QString operationId = accepted.record.operationId;
     AiChatToolRunner runner;
     runner.setTaskService(&tasks);
     runner.setResultSession(QStringLiteral("chat-A"));
@@ -623,14 +656,29 @@ private slots:
     context.capabilityHost = &host;
     context.requireCapabilityHost = true;
     runner.setContext(context);
-    // 未知 id：作用域内如实 not_found（读取面零副作用）。
-    bool ok = true;
+    // 正路径：同作用域读回已持久化事实字段。
+    bool ok = false;
     QJsonObject payload;
     QVERIFY(runOne(runner, "op-get", "paleo.operation_get",
+                   {{"operation_id", operationId}}, &ok, &payload));
+    QVERIFY2(ok, qPrintable(payload.value("code").toString()));
+    QCOMPARE(payload.value("operationId").toString(), operationId);
+    QCOMPARE(payload.value("execution").toString(), QStringLiteral("queued"));
+    QCOMPARE(payload.value("commitState").toString(), QStringLiteral("not_requested"));
+    QCOMPARE(payload.value("requestHash").toString(), QString(64, 'a'));
+    QCOMPARE(payload.value("resultRef").toObject().value("operationId").toString(), operationId);
+    // 未知 id：作用域内如实 not_found（读取面零副作用）。
+    QVERIFY(runOne(runner, "op-get-nope", "paleo.operation_get",
                    {{"operation_id", QStringLiteral("nope")}}, &ok, &payload));
     QVERIFY(!ok);
     QVERIFY(payload.contains(QStringLiteral("code")));
     QCOMPARE(tasks.tasks().size(), 0);
+    // 跨作用域（另一聊天会话）不可见同一 operation。
+    runner.setResultSession(QStringLiteral("chat-B"));
+    QVERIFY(runOne(runner, "op-get-cross", "paleo.operation_get",
+                   {{"operation_id", operationId}}, &ok, &payload));
+    QVERIFY(!ok);
+    QCOMPARE(payload.value("code").toString(), QStringLiteral("operation_not_found"));
   }
 };
 

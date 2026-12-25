@@ -130,7 +130,9 @@ private slots:
     QVERIFY( !twtInputRef.isEmpty() );
   }
 
-  void multipleMappedVolumesReturnedWithoutArbitrationAndStaleCursorRejected()
+  // 实际覆盖：同一 asset 上额外 unresolved 的 seismic_volume 链接经游标分页返回
+  // （不自动仲裁/不默认选择），catalog 变更后旧游标被判 stale_cursor。
+  void unresolvedVolumeLinkPagedAndStaleCursorRejected()
   {
     SeismicProjectFixture fix;
     QVERIFY2( fix.init(), qPrintable( fix.error ) );
@@ -194,7 +196,8 @@ private slots:
     QCOMPARE( stale.payload.value( QStringLiteral( "code" ) ).toString(), QStringLiteral( "stale_cursor" ) );
   }
 
-  void materializationRejectsInfAndDetectsSourceAndSnapshotTamper()
+  // 实际覆盖：Inf 迹线在 prepare 阶段被拒；快照末尾篡改被 verify 拒绝。
+  void materializationRejectsInfAndDetectsSnapshotTamper()
   {
     SeismicProjectFixture fix;
     QVERIFY2( fix.init(), qPrintable( fix.error ) );

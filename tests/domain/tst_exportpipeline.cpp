@@ -523,8 +523,8 @@ private slots:
     // C-3（full-audit-20261021）：导出窗口期内的无关 catalog 写（导入/预测/
     // 另一导出发布）此前把整批判废为「工程数据已变化」。#480 P3-3 口径：
     // 输入提交时已冻结进 staging；发布撞号由 remap 换新号 + applyJournal
-    // 事务兜底。此处构造最坏形状——导出启动后立刻在 live catalog 显式占用
-    // staging 快照将分配的 ast-1..ast-50，断言导出仍登记成功且结果 id 有效。
+    // 事务兜底。此处构造最坏形状——导出启动前就在 live catalog 显式占用
+    // staging 快照将分配的 ast-1，断言导出仍登记成功且结果 id 有效。
     QTemporaryDir tmp; DataCatalog cat; QVERIFY(cat.open(tmp.path())); PaleoTaskService tasks;
     QgsProject project; auto *layer = points(project); PaleoGeologicalMapLayout::Settings settings; settings.horizon = "D61";
     auto layout = PaleoGeologicalMapLayout::buildHandle(&project, {layer}, QgsRectangle(0, 0, 1000, 1000), settings); QVERIFY(layout);
@@ -535,10 +535,9 @@ private slots:
     request.registerInProject = true;
     request.formats = {PaleoLayoutExport::Format::Png, PaleoLayoutExport::Format::Pdf};
     request.context = {{"horizon", "D61"}};
-    bool called = false; PaleoGeologicalExport::Result result;
-    QVERIFY(PaleoGeologicalExport::start(layout.get(), &cat, &tasks, request, this, [&](const auto &r) { result = r; called = true; }));
-    // 噪声只消耗 ast-1：journal 自有的 ast-2 保持未被 live 占用——旧重映射
-    // 把撞号 ast-1 映到 nextAssetId()=ast-2（journal 自有）→ 重放 duplicate。
+    // 噪声只消耗 ast-1：在 start() 前占用，撞号条件确定存在、不依赖线程调度。
+    // journal 自有的 ast-2 保持未被 live 占用——旧重映射把撞号 ast-1 映到
+    // nextAssetId()=ast-2（journal 自有）→ 重放 duplicate。
     {
       CatalogAsset noise;
       noise.id = QStringLiteral("ast-1");
@@ -547,6 +546,8 @@ private slots:
       QString err;
       QVERIFY2(cat.addAsset(noise, &err), qPrintable(err));
     }
+    bool called = false; PaleoGeologicalExport::Result result;
+    QVERIFY(PaleoGeologicalExport::start(layout.get(), &cat, &tasks, request, this, [&](const auto &r) { result = r; called = true; }));
     QTRY_VERIFY_WITH_TIMEOUT(called, 30000);
     QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
     QVERIFY(!result.cancelled);

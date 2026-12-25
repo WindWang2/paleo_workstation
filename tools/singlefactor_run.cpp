@@ -1005,8 +1005,23 @@ int main( int argc, char *argv[] )
   outputs.insert( QStringLiteral( "map_regional_ms_png" ), msMapRel );
   report.insert( QStringLiteral( "outputs" ), outputs );
   QFile reportFile( reportPath );
-  if ( reportFile.open( QIODevice::WriteOnly ) )
-    reportFile.write( QJsonDocument( report ).toJson() );
+  const QByteArray reportBytes = QJsonDocument( report ).toJson();
+  if ( !reportFile.open( QIODevice::WriteOnly ) ||
+       reportFile.write( reportBytes ) != reportBytes.size() ||
+       !reportFile.flush() )
+  {
+    const QString err = reportFile.errorString();
+    reportFile.close();
+    QgsApplication::exitQgis();
+    return fail( QStringLiteral( "report write failed: %1 (%2)" ).arg( reportPath, err ) );
+  }
+  reportFile.close();
+  if ( reportFile.error() != QFileDevice::NoError )
+  {
+    const QString err = reportFile.errorString();
+    QgsApplication::exitQgis();
+    return fail( QStringLiteral( "report close failed: %1 (%2)" ).arg( reportPath, err ) );
+  }
   std::fprintf( stderr, "report written: %s\n", qPrintable( reportPath ) );
 
   QgsApplication::exitQgis();

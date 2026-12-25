@@ -242,8 +242,12 @@ void CoKrigingTests::denserSecondaryReducesError()
 
   std::vector<double> sparse;
   for ( const Point2 &point : points )
-    sparse.push_back(
-        coKrigingAt( point.x, point.y, primary, secondarySamples( 5 ), model, params ).estimate );
+  {
+    const CoKrigingPointResult result =
+        coKrigingAt( point.x, point.y, primary, secondarySamples( 5 ), model, params );
+    QVERIFY2( result.ok, "sparse secondary must solve" );
+    sparse.push_back( result.estimate );
+  }
   std::vector<double> dense;
   for ( const Point2 &point : points )
   {

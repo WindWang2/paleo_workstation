@@ -164,6 +164,8 @@ void VdbTransferRecordsPage::reload() {
   m_empty->setText(property("vdbProjectOpen").toBool()
                        ? tr("还没有传输记录。下载或上传之后，这里会逐条列出。")
                        : tr("没有打开的工程。"));
+  // 空态切换先于「行没变」近路：初始即空（构造/无工程）时也要显示空态页。
+  m_content->setCurrentIndex(rows.isEmpty() ? 1 : 0);
   if (ids == m_ids) { // 行没变：只重画状态变了的行
     for (int row = 0; row < rows.size(); ++row) {
       const bool inFlight = m_inFlight.contains(rows.at(row).id);
@@ -182,7 +184,6 @@ void VdbTransferRecordsPage::reload() {
     fillRow(row, rows.at(row), inFlight);
     m_signatures.append(signature(rows.at(row), inFlight));
   }
-  m_content->setCurrentIndex(rows.isEmpty() ? 1 : 0);
 }
 
 void VdbTransferRecordsPage::fillRow(int row, const VdbTransferRecord &record, bool inFlight) {

@@ -192,7 +192,7 @@ void sweepStaleStagingRoots(const QString &parentDirectory) {
   const QDir parent(parentDirectory);
   if (!parent.exists()) return;
   const auto now = QDateTime::currentDateTime();
-  for (const auto &entry : parent.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+  for (const auto &entry : parent.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden, QDir::Name)) {
     if (!isStagingRootName(entry.fileName()) || redirectsPath(entry)) continue;
     const auto ageHours = entry.lastModified().secsTo(now) / 3600.0;
     if (ageHours > kStaleStagingHours) {
@@ -255,6 +255,7 @@ Plan plan(const DataCatalog &snapshot, const QString &projectDir, const DataRequ
         result.failures << QObject::tr("来源版本缺失：%1").arg(key); continue;
       }
       const auto node = index->nodes.value(key);
+      if (node.kind == datagraph::Kind::Activity) continue; // 活动伪节点仅通过折叠其入边登记
       if (!node.versionId.isEmpty()) {
         versions.insert(node.versionId);
         if (node.cycle) result.failures << QObject::tr("来源关系存在循环：%1").arg(node.versionId);
@@ -294,15 +295,27 @@ Plan plan(const DataCatalog &snapshot, const QString &projectDir, const DataRequ
             {"relation", "CartographicInput"}, {"provenance", "catalog:extra.map_exports"}});
         pending.enqueue(datagraph::versionKey(id));
       }
+      const auto appendRelation = [&](const datagraph::Edge &edge, bool foldDerived) {
+        if (!dependency(edge.relation, request.includeReferences)) return;
+        ++inputs;
+        const auto relation = foldDerived && edge.relation == datagraph::Relation::Used
+            ? datagraph::Relation::Derived : edge.relation;
+        result.relations.append(QVariantMap{{"source", edge.source}, {"target", key},
+            {"relation", datagraph::relationName(relation)}, {"provenance", edge.provenance}});
+        pending.enqueue(edge.source);
+      };
       for (const int edgeId : index->incoming.value(key)) {
         const auto &edge = index->edges[edgeId];
-        if (!dependency(edge.relation, request.includeReferences)) continue;
-        ++inputs;
-        result.relations.append(QVariantMap{{"source", edge.source}, {"target", edge.target},
-            {"relation", datagraph::relationName(edge.relation)}, {"provenance", edge.provenance}});
-        pending.enqueue(edge.source);
+        if (index->nodes.value(edge.source).kind == datagraph::Kind::Activity) {
+          // 证据活动伪节点：把 parent→activity(Used) 折叠回 parent→version(Derived)。
+          for (const int innerId : index->incoming.value(edge.source))
+            appendRelation(index->edges[innerId], true);
+          continue;
+        }
+        appendRelation(edge, false);
       }
-      if (!node.versionId.isEmpty() && node.kind != datagraph::Kind::Missing && node.stage != "RAW" && inputs == 0)
+      if (!node.versionId.isEmpty() && node.kind != datagraph::Kind::Missing && node.stage != "RAW" && inputs == 0 &&
+          node.evidence.value("schema").toString() != QLatin1String("paleo_evidence_v1"))
         result.failures << QObject::tr("版本 %1 未记录制作来源，无法证明源数据完整").arg(node.versionId);
     }
   } else versions = seeds;
@@ -412,8 +425,9 @@ Result execute(const Plan &plan, const Cancel &cancel, const Progress &progress,
     }
     if (stopped(cancel)) { result.cancelled = true; return result; }
     if (error.isEmpty() && !preserveBytes) {
+      const auto sourceName = keepCsv ? safeName(item.path) : QFileInfo(item.path).fileName();
       if (exchangeTd) {
-        const auto inputFile = input.filePath(QFileInfo(item.path).fileName());
+        const auto inputFile = input.filePath(sourceName);
         const auto output = QDir(directory).filePath(QStringLiteral("time-depth.checkshots"));
         const QVariantMap source{{"project_id",plan.projectId},{"asset_id",item.asset.id},{"version_id",v.id},
             {"source_name",v.fileName.isEmpty() ? QFileInfo(item.path).fileName() : v.fileName},{"payload_sha256",sourceSha}};
@@ -421,14 +435,13 @@ Result execute(const Plan &plan, const Cancel &cancel, const Progress &progress,
           files.append(output); description.insert("profile", QLatin1String(io::checkshotProfile));
         }
       } else if (exchangeGrid) {
-        const auto name = QFileInfo(item.path).fileName();
-        const auto output = QDir(directory).filePath(name);
+        const auto output = QDir(directory).filePath(sourceName);
         const auto source = horizonSource(item, plan.projectId, sourceSha);
-        if (io::writeHorizonGridExchange(input.filePath(name), output, source, &error, cancel)) {
+        if (io::writeHorizonGridExchange(input.filePath(sourceName), output, source, &error, cancel)) {
           files.append(output); description.insert("profile", QStringLiteral("paleo_horizon_grid_v1"));
         }
       } else if (!converter) error = QObject::tr("该格式的写出服务尚未连接");
-      else if (!converter(input.filePath(QFileInfo(item.path).fileName()), directory,
+      else if (!converter(input.filePath(sourceName), directory,
                      plan.request.format, &files, &description, &error, cancel) && error.isEmpty())
         error = QObject::tr("交换格式写出失败");
     }

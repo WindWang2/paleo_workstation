@@ -8,6 +8,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTcpServer>
@@ -82,6 +83,15 @@ public:
   }
   int requestCount() const { return m_requests.size(); }
   const QList<Request> &requests() const { return m_requests; }
+  // 向此前 hold 的旧连接补发响应（制造迟到结果）；连接已断则返回 false。
+  bool releaseHeld(const Response &response = Response{}) {
+    if (!m_heldSocket)
+      return false;
+    QTcpSocket *sock = m_heldSocket;
+    m_heldSocket = nullptr;
+    writeResponse(sock, response);
+    return true;
+  }
 
 private:
   void serve(QTcpSocket *sock) {
@@ -114,8 +124,13 @@ private:
     });
   }
   void respond(QTcpSocket *sock, const Response &response) {
-    if (response.hold)
-      return; // 挂起不答：逼取消/超时路径
+    if (response.hold) {
+      m_heldSocket = sock; // 保存挂起连接，供 releaseHeld 制造迟到响应
+      return;
+    }
+    writeResponse(sock, response);
+  }
+  void writeResponse(QTcpSocket *sock, const Response &response) {
     QByteArray head =
       "HTTP/1.1 " + QByteArray::number(response.status) + " OK\r\n"
       "Connection: close\r\nContent-Type: " + response.contentType + "\r\n" +
@@ -135,6 +150,7 @@ private:
   Handler m_handler;
   QTcpServer m_server;
   QList<Request> m_requests;
+  QPointer<QTcpSocket> m_heldSocket;
 };
 
 QByteArray sse(const QByteArray &json, bool done = false) {
@@ -712,12 +728,20 @@ void TestH6ModelDiagnostics::lateResultDroppedAfterNewCandidate() {
                                   {completionBody(QStringLiteral("新候选"))}};
   }));
   LlmConnectionDiagnostics diag;
+  QSignalSpy finished(&diag, &LlmConnectionDiagnostics::actionFinished);
   diag.runAction(LlmDiagnosticsAction::Text, candidateFor(server.endpoint()));
   spinUntil([&] { return diag.busy() && server.requestCount() >= 1; });
   diag.cancel(); // 旧代次终止
+  QCOMPARE(finished.count(), 1);
+  // 向旧连接补发旧候选的迟到响应，再启动新候选：迟到结果不得覆盖新报告，
+  // 也不得再发一次 actionFinished。
+  QVERIFY(server.releaseHeld(ScriptServer::Response{
+      200, "application/json", {}, {completionBody(QStringLiteral("旧候选迟到"))}}));
   QVERIFY(runAndWait(diag, LlmDiagnosticsAction::Text,
                      candidateFor(server.endpoint())));
+  QTest::qWait(100);
   // 新报告只含新候选一次请求；旧候选的迟到路径不覆盖（报告已重置）。
+  QCOMPARE(finished.count(), 2);
   QCOMPARE(diag.report().text.httpRequests, 1);
   QCOMPARE(diag.report().text.status, LlmDiagnosticStatus::Passed);
   QCOMPARE(server.requestCount(), 2);

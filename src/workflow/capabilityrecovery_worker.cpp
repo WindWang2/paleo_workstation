@@ -247,7 +247,7 @@ PaleoTask *CapabilityRecovery::start(const QString &scope,const QString &id,QObj
     const bool cancelled=lease->cancelled.load() || (task && task->explicitCancelRequested());
     const bool interrupted=lease->interrupted.load() || (lease->contextInvalidated && lease->contextInvalidated->load()) ||
       (task && task->cancelRequested() && !cancelled);
-    if(guard && cancelled)guard->cancel(r.callerScope,r.operationId);
+    if(guard && cancelled)guard->cancelInternal(r.callerScope,r.operationId,true);
     if(interrupted){output->ok=false;output->code="stale_session";}
     auto result=guard?guard->finish(host,r,*output):ExecuteResult{};
     if(guard) {

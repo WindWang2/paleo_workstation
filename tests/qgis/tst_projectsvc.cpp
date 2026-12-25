@@ -170,10 +170,15 @@ private slots:
     QVERIFY2( ok, qPrintable( err ) );
     QCOMPARE( pf.qgz, QStringLiteral( "proj.qgz" ) );
     QVERIFY( !pf.projectId.isEmpty() );
-    QVERIFY( missingMembers( dir.path(), pf ).isEmpty() ||
-             // catalog/manifest/gpkg 等成员在新建时可能尚未物化——
-             // 清单按约定声明路径，missingMembers 只负责如实报告。
-             true );
+    // 新建只物化 qgz 与数据目录；清单声明的 manifest/gpkg 尚未创建，
+    // missingMembers 必须如实报告（删去恒真的 `|| true`）。
+    const QStringList missing = missingMembers( dir.path(), pf );
+    QVERIFY2( missing.filter( QStringLiteral( "qgz:" ) ).isEmpty(),
+              qPrintable( missing.join( QStringLiteral( "; " ) ) ) );
+    QVERIFY2( missing.contains( QStringLiteral( "manifest: proj.qgz.project.sqlite" ) ),
+              qPrintable( missing.join( QStringLiteral( "; " ) ) ) );
+    QVERIFY2( missing.contains( QStringLiteral( "gpkg: proj.gpkg" ) ),
+              qPrintable( missing.join( QStringLiteral( "; " ) ) ) );
   }
 
   void openProjectViaPaleoResolvesQgz()

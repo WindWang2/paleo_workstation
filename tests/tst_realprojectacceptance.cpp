@@ -57,12 +57,12 @@ private slots:
   }
   void initTestCase() {
     project = qEnvironmentVariable("PALEO_ACCEPTANCE_PROJECT");
-    if (project.isEmpty()) QSKIP("Set PALEO_ACCEPTANCE_PROJECT to an imported project directory.");
+    if (project.isEmpty()) QSKIP("[optional] Set PALEO_ACCEPTANCE_PROJECT to an imported project directory.");
     QVERIFY(QFileInfo::exists(paleo::area_model::directory(project) + "/data.sqlite"));
   }
   void retryFailedWorkbooksWhenExplicitlyRequested() {
     if (qEnvironmentVariable("PALEO_ACCEPTANCE_RETRY_XLS") != "1")
-    QSKIP("Set PALEO_ACCEPTANCE_RETRY_XLS=1 to retry failed workbooks.");
+    QSKIP("[optional] Set PALEO_ACCEPTANCE_RETRY_XLS=1 to retry failed workbooks.");
     ProjectDirLock lock(project); QString detail;
     QVERIFY2(lock.tryLock(&detail), qPrintable(detail));
     paleo::data::DataService ds; std::string error;
@@ -229,7 +229,7 @@ private slots:
     }
   }
   void liveLocatedBatchResponseContract(){
-    if(qEnvironmentVariable("PALEO_ACCEPTANCE_LIVE_BATCH")!="1")QSKIP("Explicit authorized live batch only");
+    if(qEnvironmentVariable("PALEO_ACCEPTANCE_LIVE_BATCH")!="1")QSKIP("[optional] Explicit authorized live batch only");
     const auto config=WellFaciesConfig::load();
     QCOMPARE(config.baseUrl.adjusted(QUrl::StripTrailingSlash).toString(),qEnvironmentVariable("PALEO_ACCEPTANCE_AUTHORIZED_API"));
     paleo::data::DataService ds;std::string error;QString detail;
@@ -395,7 +395,7 @@ private slots:
     int usable=0;for(const auto &well:wells)usable+=well.toObject().value("tdUsable").toBool();qInfo()<<"Alignment inventory: curves"<<wells.size()<<"usable TD"<<usable<<"relations"<<tables.size();
   }
   void confirmPetrelAlignmentWhenExplicitlyRequested(){
-    if(qEnvironmentVariable("PALEO_ACCEPTANCE_CONFIRM_PETREL_ALIGNMENT")!="1")QSKIP("Explicit source/sign/datum authorization required");
+    if(qEnvironmentVariable("PALEO_ACCEPTANCE_CONFIRM_PETREL_ALIGNMENT")!="1")QSKIP("[optional] Explicit source/sign/datum authorization required");
     const auto reference=qEnvironmentVariable("PALEO_ACCEPTANCE_TIME_REFERENCE").trimmed();QVERIFY(!reference.isEmpty());
     ProjectDirLock lock(project);QString detail;QVERIFY2(lock.tryLock(&detail),qPrintable(detail));
     paleo::data::DataService ds;std::string error;
@@ -431,7 +431,7 @@ private slots:
     report.insert("confirmedPetrelAlignment",QJsonObject{{"relations",int(ids.size())},{"sources",authorized.size()},{"reference",reference},{"backup",backup}});
   }
   void selectedWellsUseRealCheckshotsAndSeismic(){
-    if(qEnvironmentVariable("PALEO_ACCEPTANCE_VERIFY_PETREL_ALIGNMENT")!="1")QSKIP("Explicit aligned-project acceptance only");
+    if(qEnvironmentVariable("PALEO_ACCEPTANCE_VERIFY_PETREL_ALIGNMENT")!="1")QSKIP("[optional] Explicit aligned-project acceptance only");
     paleo::area_model::registerProject(project,this);
     const auto unregister=qScopeGuard([this]{paleo::area_model::unregisterProject(this);});
     DataCatalog catalog;catalog.setLockedReadOnly(true);QString error;QVERIFY2(catalog.open(project,&error),qPrintable(error));
@@ -523,7 +523,7 @@ private slots:
     report.insert("selectedWellAlignment",QJsonObject{{"wells",details},{"seismicValid",true},{"overlayWells",visible},{"curvePoints",curvePoints}});
   }
   void wholeWellPreviewInputs() {
-    const auto name=qEnvironmentVariable("PALEO_ACCEPTANCE_PREDICT_WELL");if(name.isEmpty())QSKIP("Set PALEO_ACCEPTANCE_PREDICT_WELL to preview one well.");
+    const auto name=qEnvironmentVariable("PALEO_ACCEPTANCE_PREDICT_WELL");if(name.isEmpty())QSKIP("[optional] Set PALEO_ACCEPTANCE_PREDICT_WELL to preview one well.");
     paleo::data::DataService ds;std::string error;
     QVERIFY2(ds.openProjectReadOnly(u(paleo::area_model::directory(project)),error),error.c_str());
     std::vector<paleo::data::WellSummary> wells;QVERIFY(ds.listWells(wells,error));qlonglong id=0;
@@ -586,7 +586,7 @@ private slots:
   void createSourceFormationFrameworkWhenExplicitlyRequested() {
     const QString formation = qEnvironmentVariable("PALEO_ACCEPTANCE_FORMATION");
     if (qEnvironmentVariable("PALEO_ACCEPTANCE_CREATE_FRAMEWORK") != "1")
-    QSKIP("Set PALEO_ACCEPTANCE_CREATE_FRAMEWORK=1 to create a source formation framework.");
+    QSKIP("[optional] Set PALEO_ACCEPTANCE_CREATE_FRAMEWORK=1 to create a source formation framework.");
     QVERIFY(!formation.isEmpty());
     ProjectDirLock lock(project); QString detail;
     QVERIFY2(lock.tryLock(&detail), qPrintable(detail));
@@ -617,7 +617,7 @@ private slots:
   }
   void confirmSeismicConventionsWhenExplicitlyRequested() {
     if (qEnvironmentVariable("PALEO_ACCEPTANCE_CONFIRM_SEISMIC") != "1")
-    QSKIP("Set PALEO_ACCEPTANCE_CONFIRM_SEISMIC=1 to confirm seismic conventions.");
+    QSKIP("[optional] Set PALEO_ACCEPTANCE_CONFIRM_SEISMIC=1 to confirm seismic conventions.");
     const auto crs = u(qEnvironmentVariable("PALEO_ACCEPTANCE_CRS"));
     const auto timeType = u(qEnvironmentVariable("PALEO_ACCEPTANCE_TIME_TYPE"));
     const auto timeUnit = u(qEnvironmentVariable("PALEO_ACCEPTANCE_TIME_UNIT"));

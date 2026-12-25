@@ -135,19 +135,29 @@ void sampleRing( const std::vector<Point2> &ring, double spacing, std::vector<Po
     if ( !( segLen > 0 ) )
       continue;
     double along = spacing - carried;
+    bool stalled = false;
     while ( along <= segLen )
     {
       const double t = along / segLen;
       out->push_back( Point2{ a.x + t * ( b.x - a.x ), a.y + t * ( b.y - a.y ) } );
-      along += spacing;
+      const double next = along + spacing;
+      if ( !( next > along ) )
+      {
+        // 浮点不推进（along+spacing==along）：退出，防死循环。
+        stalled = true;
+        break;
+      }
+      along = next;
     }
-    carried = segLen - ( along - spacing );
+    carried = stalled ? 0.0 : segLen - ( along - spacing );
   }
 }
 
 // 几何 → 边界环采样点（外环与内环都采——都是相带边界的一部分）。
+// maxSamples>0 为采样预算：先把 spacing 抬到总周长/maxSamples，使生成点数
+// 受控（不再先生成 O(周长/spacing) 再事后抽稀）；<=0 用硬上限兜底防 OOM。
 std::vector<Point2> boundarySamples( GEOSContextHandle_t handle, const GEOSGeometry *unionGeom,
-                                     double spacing )
+                                     double spacing, int maxSamples )
 {
   std::vector<Point2> samples;
   if ( !unionGeom )
@@ -157,6 +167,16 @@ std::vector<Point2> boundarySamples( GEOSContextHandle_t handle, const GEOSGeome
     return samples;
   std::vector<std::vector<Point2>> lines;
   collectLineParts( handle, boundary.get(), &lines );
+  double totalLength = 0.0;
+  for ( const std::vector<Point2> &line : lines )
+    for ( std::size_t i = 1; i < line.size(); ++i )
+      totalLength += std::hypot( line[i].x - line[i - 1].x, line[i].y - line[i - 1].y );
+  if ( totalLength > 0.0 && spacing > 0.0 )
+  {
+    const double budget = maxSamples > 0 ? static_cast<double>( maxSamples ) : 1.0e6;
+    if ( totalLength / spacing > budget )
+      spacing = totalLength / budget;
+  }
   for ( const std::vector<Point2> &line : lines )
     sampleRing( line, spacing, &samples );
   return samples;
@@ -215,9 +235,7 @@ EvolutionResult compareFacies( const FaciesCoverage &earlier, const FaciesCovera
       "图幅边框（两期共有的格网外缘）不是相带前缘，其采样不计入位移统计；"
       "位移方向为采样单位矢圆均值（合长度示方向一致性）；未做井控密度加权。";
 
-  const auto cancelled = [&control]() {
-    return control.cancelled && control.cancelled();
-  };
+  const auto cancelled = [&control]() { return control.cancelled && control.cancelled(); };
   const auto report = [&control]( double progress ) {
     if ( control.progress )
       control.progress( progress );
@@ -395,7 +413,7 @@ EvolutionResult compareFacies( const FaciesCoverage &earlier, const FaciesCovera
 
     if ( geomEarlier && geomLater )
     {
-      std::vector<Point2> samples = boundarySamples( handle, geomEarlier, spacing );
+      std::vector<Point2> samples = boundarySamples( handle, geomEarlier, spacing, options.maxBoundarySamples );
       if ( static_cast<int>( samples.size() ) > options.maxBoundarySamples &&
            options.maxBoundarySamples > 0 )
       {
@@ -495,6 +513,8 @@ EvolutionResult compareFacies( const FaciesCoverage &earlier, const FaciesCovera
         change.boundaryResultant = kNaN;
       }
     }
+    else // 消失相/新生相：对侧无同相边界 → NaN（types.h 契约），不保留默认 0。
+    { change.boundaryMedianShift = change.boundaryAdvanceRatio = change.boundaryMedianAzimuthDeg = change.boundaryResultant = kNaN; }
     result.changes.push_back( change );
     report( 0.6 + 0.4 * ( ++codeSteps ) / std::max<std::size_t>( 1, result.faciesCodes.size() ) );
   }

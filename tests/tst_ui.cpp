@@ -3162,6 +3162,92 @@ class TestUiShell : public QObject
       m_ctx->projectSvc()->closeProject();
     }
 
+    // W1-1 无 GL 部分：offscreen/ctest 也能验证标签页提升/回填、dock↔stack
+    // 重挂载的 widget 所有权与相机状态保留；原生 GL 像素断言留在上面的槽。
+    void seismic3dReparentOwnershipWithoutGl()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("seismic3d-ownership.qgz")));
+      m_win->showPage(QStringLiteral("compose"));
+      m_win->resize(1400, 900);
+      m_win->show();
+      auto *dock = m_win->seismic3dDock();
+      auto *panel = m_win->seismic3dPanel();
+      auto *stack = m_win->findChild<QStackedWidget *>("workspaceStack");
+      QVERIFY(dock && panel && panel->viewport() && stack);
+      QWidget *content = dock->widget();
+      QVERIFY(content && content->isAncestorOf(panel));
+
+      const auto sameCamera = [](const seismic::SeismicCameraController::CameraState &left,
+                                 const seismic::SeismicCameraController::CameraState &right) {
+        return left.yaw == right.yaw && left.pitch == right.pitch &&
+               left.distance == right.distance && left.target == right.target;
+      };
+      const auto setCamera = [panel] {
+        seismic::SeismicCameraController::CameraState state;
+        state.yaw = -31.0f;
+        state.pitch = 24.0f;
+        state.distance = 7.5f;
+        state.target = {0.2f, 0.3f, 0.4f};
+        panel->viewport()->restoreCamera(state);
+        return state;
+      };
+
+      dock->show();
+      QCoreApplication::processEvents();
+      const auto dockedCamera = setCamera();
+      QCoreApplication::processEvents();
+
+      // dock → central stack → dock：所有权与相机状态保持
+      stack->addWidget(content);
+      stack->setCurrentWidget(content);
+      QCoreApplication::processEvents();
+      QCOMPARE(stack->currentWidget(), content);
+      QVERIFY(content->isAncestorOf(panel));
+      QVERIFY(sameCamera(panel->viewport()->camera().state(), dockedCamera));
+      dock->setWidget(content);
+      content->show();
+      QCoreApplication::processEvents();
+      QCOMPARE(dock->widget(), content);
+      QVERIFY(content->isAncestorOf(panel));
+      QVERIFY(sameCamera(panel->viewport()->camera().state(), dockedCamera));
+
+      // 浮动面板上 WorkspaceDockDocuments::open 保持面板内打开
+      dock->setFloating(true);
+      dock->show();
+      dock->raise();
+      QCoreApplication::processEvents();
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      QVERIFY(tabs);
+      const int count = tabs->count();
+      const auto guardedCamera = setCamera();
+      QCoreApplication::processEvents();
+      WorkspaceDockDocuments::open(m_win, dock);
+      QCoreApplication::processEvents();
+      QCOMPARE(tabs->count(), count);
+      QVERIFY(dock->isFloating());
+      QVERIFY(!dock->isHidden());
+      QVERIFY(sameCamera(panel->viewport()->camera().state(), guardedCamera));
+
+      // 停靠后 ribbon 动作提升为中央标签，关闭标签回填 dock
+      dock->setFloating(false);
+      dock->show();
+      QCoreApplication::processEvents();
+      QCoreApplication::processEvents();
+      auto *open3d = m_win->findChild<QAction *>("ribbonActionSeismic3D");
+      QVERIFY(open3d);
+      open3d->trigger();
+      QCoreApplication::processEvents();
+      QCOMPARE(tabs->count(), count + 1);
+      QCOMPARE(stack->currentWidget(), content);
+      QVERIFY(dock->isHidden());
+      const int promoted = tabs->currentIndex();
+      QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, promoted)));
+      QCOMPARE(dock->widget(), content);
+      m_ctx->projectSvc()->closeProject();
+    }
+
     void fenceTabReverseSyncReachesPanel()
     {
       attachShellWorkflows();
@@ -3287,10 +3373,7 @@ class TestUiShell : public QObject
       a2Las.close();
       const QString las2 = m_ctx->importSvc()->importProjectFile(a2Las.fileName(), &error);
       QVERIFY2(!las2.isEmpty(), qPrintable(error));
-      QTest::qWait(700);
-      QCoreApplication::processEvents();
-      QVERIFY2(renderPreview() != before,
-               "late well choices must repaint the already-open fence preview");
+      QTRY_VERIFY_WITH_TIMEOUT(renderPreview() != before, 5000);
       m_ctx->projectSvc()->closeProject();
     }
 

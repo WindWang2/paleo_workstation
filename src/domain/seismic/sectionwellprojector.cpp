@@ -243,7 +243,7 @@ void projectSectionHorizonTies(std::vector<SectionWellInfo>& wells, const Sectio
     const auto sampled = [](const auto& curve) { return !curve.timesMs.empty(); };
     const bool hasHorizons = std::any_of(horizons.curves.begin(), horizons.curves.end(), sampled);
     for (auto& well : wells) {
-        if (!hasHorizons || !well.mdTimeDepth) {
+        if (!hasHorizons || (well.trajectory.empty() && !well.mdTimeDepth)) {
             if (well.horizonTies) {
                 well.tops = std::move(well.horizonTies->formationTops);
                 well.horizonTies.reset();
@@ -356,8 +356,12 @@ std::vector<SectionWellInfo> SectionWellProjector::ProjectWells(
                 }
                 previous = &sample;
             }
-            proj.isWithinBuffer = std::isfinite(closest) && std::abs(closest) <= bufferDistanceM;
-            proj.offsetDistanceM = closest;
+            if (std::isfinite(closest)) {
+                proj.isWithinBuffer = std::abs(closest) <= bufferDistanceM;
+                proj.offsetDistanceM = closest;
+            } else {
+                proj.isWithinBuffer = false; // 无可视样点：保留井口投影的有限 offsetDistanceM
+            }
         } else if(proj.requiresSpatialPath)proj.isWithinBuffer=false;
         results.push_back(std::move(proj));
     }

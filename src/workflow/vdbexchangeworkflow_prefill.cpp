@@ -114,17 +114,23 @@ WellFacts loadWellFacts(const ProjectDataFacade &project, const DataCatalog &cat
 QString timeDepthProblem(const WellFacts &facts) {
   if (facts.td.isEmpty()) return text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有时深"));
   const bool kbKnown = facts.entity.kbValue().has_value();
-  bool anyTime = false, anyMd = false, anyTvdss = false;
+  bool anyTime = false, anyMd = false, anyTvd = false;
+  int complete = 0;
   for (const TdSample &sample : facts.td) {
-    anyTime = anyTime || has(sample.timeMs);
-    anyMd = anyMd || has(sample.md);
-    anyTvdss = anyTvdss || (kbKnown && has(sample.tvd));
+    const bool hasTime = has(sample.timeMs);
+    const bool hasMd = has(sample.md);
+    const bool hasTvd = has(sample.tvd);
+    anyTime = anyTime || hasTime;
+    anyMd = anyMd || hasMd;
+    anyTvd = anyTvd || hasTvd;
+    if (hasTime && hasMd && hasTvd && kbKnown) ++complete;
   }
+  if (complete > 0) return {};
   if (!anyTime) return text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "时深表没有时间"));
   if (!anyMd) return text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "时深表没有 MD"));
-  if (anyTvdss) return {};
-  return kbKnown ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "时深表没有垂深，算不出海拔垂深"))
-                 : text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "井没有补心海拔，算不出海拔垂深"));
+  if (!kbKnown) return text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "井没有补心海拔，算不出海拔垂深"));
+  if (!anyTvd) return text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "时深表没有垂深，算不出海拔垂深"));
+  return text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "时深表没有同一行同时具备时间、MD 与垂深"));
 }
 
 QVector<VdbExchangeWorkflow::OutboundSample> samplesOf(const WellFacts &facts) {
@@ -294,14 +300,21 @@ VdbExchangeWorkflow::outboundSource(const UploadItemInput &item, QString *reason
     return std::nullopt;
   };
   if (!hasProject()) return refuse(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有打开的工程")));
+  if (item.wellId.trimmed().isEmpty())
+    return refuse(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "上传条目缺少井 ID")));
   WellFacts facts;
   for (const ProjectWell &well : m_project->wells()) {
-    if (well.id != item.wellId && well.name != item.wellName) continue;
+    if (well.id != item.wellId) continue;
     facts = loadWellFacts(*m_project, *m_catalog, well, m_georeference.get());
     break;
   }
   if (facts.well.id.isEmpty())
-    return refuse(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "工程里没有井 %1")).arg(item.wellName));
+    return refuse(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "工程里没有井 %1"))
+                      .arg(item.wellName.trimmed().isEmpty() ? item.wellId : item.wellName));
+  if (!item.wellName.trimmed().isEmpty() && item.wellName != facts.well.name)
+    return refuse(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow",
+                                         "井 %1 与当前工程井名 %2 不一致，请刷新上传清单"))
+                      .arg(item.wellName, facts.well.name));
   const QString name = facts.well.name;
   const QString dataset = item.dataset;
   OutboundSource source;

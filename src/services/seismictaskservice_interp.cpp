@@ -1238,10 +1238,10 @@ bool SeismicTaskService::loadSession(const QString &sgyPath,
   if (!QFileInfo::exists(path) && QFileInfo::exists(legacy))
     path = legacy;
   QFile f(path);
-  if (!f.open(QIODevice::ReadOnly))
+  if (!f.open(QIODevice::ReadOnly) || f.size() > 64LL * 1024 * 1024)
   {
     if (error)
-      *error = QStringLiteral("无会话文件 %1").arg(managed);
+      *error = QStringLiteral("会话文件不可读或过大 %1").arg(path);
     return false;
   }
   const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());

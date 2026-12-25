@@ -238,14 +238,12 @@ void TestNotifications::paleoNotifyFallsBackWithoutPresenter()
     QVERIFY(ErrorHub::global() == nullptr);
     if (paleo::ui_detail::isOffscreen())
     {
-        bool sawBox = false;
-        QTimer::singleShot(0, [&] {
-            for (QWidget *w : QApplication::topLevelWidgets())
-                if (auto *mb = qobject_cast<QMessageBox *>(w); mb && mb->isVisible())
-                    sawBox = true;
-        });
+        // offscreen 下 warning 只记日志、不进模态事件循环：不能挂 0ms 定时器
+        // 捕获栈变量（会在函数返回后才触发，悬垂写）。
         PaleoNotify::warning(nullptr, QStringLiteral("T"), QStringLiteral("旧路径"));
-        QVERIFY(!sawBox);
+        for (QWidget *w : QApplication::topLevelWidgets())
+            QVERIFY2(!qobject_cast<QMessageBox *>(w) || !w->isVisible(),
+                     "offscreen 不应弹模态 QMessageBox");
         return;
     }
     bool sawBox = false;

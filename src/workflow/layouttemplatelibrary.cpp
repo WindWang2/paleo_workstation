@@ -192,6 +192,18 @@ SaveOutcome Library::saveAs( QObject *layout, const QString &name, const QString
     out.error = QObject::tr( "模板名不能为空" );
     return out;
   }
+  // 写前预检：重名/只读是确定性失败，必须在任何 catalog 副作用之前拒绝
+  // （WF-08-F02）。
+  if ( m_store->isReadOnly() )
+  {
+    out.error = QObject::tr( "模板库只读，无法另存" );
+    return out;
+  }
+  if ( !m_store->byName( name ).isNull() )
+  {
+    out.error = QObject::tr( "同名模板已存在: %1" ).arg( name );
+    return out;
+  }
 
   const SaveOutcome content = registerContent( layout, QString(), QString() );
   if ( !content.ok )
@@ -202,6 +214,18 @@ SaveOutcome Library::saveAs( QObject *layout, const QString &name, const QString
                                       content.versionId, content.sha256, &err );
   if ( id.isEmpty() )
   {
+    // store 写失败：补偿已提交的 catalog 资产/版本与受管字节，不留孤儿。
+    if ( !content.managedPath.isEmpty() )
+    {
+      QFile::setPermissions( content.managedPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+                                                      QFileDevice::ReadUser );
+      QFile::remove( content.managedPath );
+    }
+    if ( m_catalog && !content.assetId.isEmpty() )
+    {
+      QString removeErr;
+      m_catalog->removeAsset( content.assetId, &removeErr );
+    }
     out.error = err;
     return out;
   }
@@ -229,6 +253,11 @@ SaveOutcome Library::save( QObject *layout, const QString &templateId )
     out.error = QObject::tr( "未绑定数据目录" );
     return out;
   }
+  if ( m_store->isReadOnly() )
+  {
+    out.error = QObject::tr( "模板库只读，无法保存" );
+    return out;
+  }
 
   // 每次保存 = 同资产新版本。不做「内容未变复用」探测：QGIS 的模板序列化
   // round-trip 非字节稳定（比例尺框重算等既有行为），字节比对会漏判；
@@ -242,7 +271,10 @@ SaveOutcome Library::save( QObject *layout, const QString &templateId )
   QString err;
   if ( !m_store->updateContent( templateId, content.versionId, content.sha256, &err ) )
   {
-    out.error = err;
+    // catalog 无安全删版本 API：如实报告残留版本，避免调用方误以为零副作用。
+    out.error = err.isEmpty()
+                    ? QObject::tr( "模板库更新失败（catalog 已新增版本 %1）" ).arg( content.versionId )
+                    : QObject::tr( "%1（catalog 已新增版本 %2）" ).arg( err, content.versionId );
     return out;
   }
   out = content;

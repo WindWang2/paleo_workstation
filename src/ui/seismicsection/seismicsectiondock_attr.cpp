@@ -44,7 +44,11 @@ void SeismicSectionDockWidget::computeAttributeOnCurrentSection(
         m_volume, kind, params, type, index,
         [guard, generation, params, sourcePath](
             bool ok, const SeismicTaskService::SeismicAttrResult &r) {
-            if (!guard || !guard->m_attrPanel)
+            if (!guard)
+                return;
+            if (guard->m_attrTask && !guard->m_attrTask->running())
+                guard->m_attrTask.clear(); // 终态摘牌（不误清新任务）
+            if (!guard->m_attrPanel)
                 return;
             SeismicSectionDockWidget *self = guard.data();
             if (self->m_generation != generation) {
@@ -71,6 +75,8 @@ void SeismicSectionDockWidget::computeAttributeOnCurrentSection(
     // 拒绝路径（缺线/边缘线/时间切片等）服务已同步回调具体原因——此处
     // 不覆盖状态；task 为空的场景 progress 连接跳过即可。
     m_attrTask = task;
+    if (task && !task->running())
+        m_attrTask.clear(); // 同步拒绝/已终态不留在飞句柄
     if (task) {
         connect(task, &PaleoTask::changed, this, [this, task]() {
             if (m_attrPanel && task->running())
@@ -140,6 +146,8 @@ void SeismicSectionDockWidget::computeTimeSliceAttribute(
             const SeismicTaskService::SeismicAttrTimeSliceResult &r) {
             if (!guard)
                 return; // dock 已亡：丢弃
+            if (guard->m_attrTask && !guard->m_attrTask->running())
+                guard->m_attrTask.clear();
             if (!m_attrPanel)
                 return;
             // #236：工程/体世代守卫——请求时快照的体路径与当前不符（工程
@@ -190,6 +198,8 @@ void SeismicSectionDockWidget::computeTimeSliceAttribute(
             }
         });
     m_attrTask = task;
+    if (task && !task->running())
+        m_attrTask.clear(); // 同步拒绝/已终态不留在飞句柄
     if (task) {
         connect(task, &PaleoTask::changed, this, [this, task]() {
             if (m_attrPanel && task->running())
@@ -229,7 +239,11 @@ void SeismicSectionDockWidget::computeAttributeVolume(
         [this, guard, taskSvc = QPointer<SeismicTaskService>(m_taskService), kind,
          params, sourcePath, outputDir, catalog, assetId,
          versionId](bool ok, const SeismicTaskService::SeismicAttrVolumeResult &r) {
-            if (!guard || !m_attrPanel)
+            if (!guard)
+                return;
+            if (guard->m_attrTask && !guard->m_attrTask->running())
+                guard->m_attrTask.clear();
+            if (!guard->m_attrPanel)
                 return;
             // #236：工程/体世代守卫——快照体路径与当前不符（中途关/换工程，
             // 新工程回调照常走）即静默丢弃：旧工程属性体不得贴进已重置的
@@ -296,9 +310,13 @@ void SeismicSectionDockWidget::computeAttributeVolume(
             m_attrPreviewTask = previewTask;
             if (previewTask) {
                 connect(previewTask, &PaleoTask::finished, this,
-                        [this, guard, previewGen, previewPtr]() {
+                        [this, guard, previewGen, previewPtr, sourcePath]() {
                           if (!guard || previewGen != m_attrPreviewGen)
                             return; // dock 已亡/已被更新预览顶替：丢弃
+                          const QString currentPath =
+                              m_volume ? paleo::fromFsPath(m_volume->Path()) : QString();
+                          if (currentPath != sourcePath)
+                            return; // 已切体：旧体属性预览不得灌进新体 3D 视口
                           m_attrPreviewTask.clear();
                           emit attrVolumeReady(*previewPtr, previewPtr->ok,
                                                previewPtr->error);
@@ -306,6 +324,8 @@ void SeismicSectionDockWidget::computeAttributeVolume(
             }
         });
     m_attrTask = task;
+    if (task && !task->running())
+        m_attrTask.clear(); // 同步拒绝/已终态不留在飞句柄
     if (task) {
         connect(task, &PaleoTask::changed, this, [this, task]() {
             if (m_attrPanel && task->running())

@@ -263,7 +263,7 @@ QString ConstraintIDWAlgorithm::shortHelpString() const
     "(cells only see samples reachable without crossing a barrier; barrier cells "
     "themselves become nodata; reachability is evaluated on the output grid, so "
     "detours around barrier ends are honored at cell resolution; weights use the "
-    "detour path length, not a straight line through a barrier body. Wells that "
+    "detour path length under the same anisotropic metric (d2 = u^2/r^2 + v^2*r^2), not a straight line through a barrier body. Wells that "
     "fall on a barrier cell are rejected rather than assigned to an arbitrary side). "
     "'direction_line' "
     "features supply a length-weighted mean direction field: with ANISO_RATIO r, "
@@ -308,8 +308,7 @@ QVariantMap ConstraintIDWAlgorithm::processAlgorithm( const QVariantMap &paramet
   double anisoRatio = parameterAsDouble( parameters, QStringLiteral( "ANISO_RATIO" ), context );
   if ( !std::isfinite( anisoRatio ) || anisoRatio < 1.0 )
     anisoRatio = 1.0;
-  // 上界：超过 ~1000:1 后各向异性距离退化（离轴权重塌成 0、轴向权重溢出
-  // 成 inf → NaN 格）——按非法参数拒绝，不静默产出全 nodata/NaN 面。
+  // 上界：超过 ~1000:1 后各向异性距离退化（离轴权重塌成 0、轴向权重溢出成 inf → NaN 格）——按非法参数拒绝，不静默产出全 nodata/NaN 面。
   constexpr double kAnisoRatioMax = 1000.0;
   if ( anisoRatio > kAnisoRatioMax )
     throw QgsProcessingException( QStringLiteral(
@@ -790,12 +789,9 @@ QVariantMap ConstraintIDWAlgorithm::processAlgorithm( const QVariantMap &paramet
       barrierPathMetric.emplace( wellXy, faultLines, hasAniso ? anisoRatio : 1.0, angleDeg );
     }
     catch ( const std::bad_alloc & )
-    {
-      throw QgsProcessingException( QStringLiteral( "断层绕行图内存分配失败（屏障几何过大）" ) );
-    }
+    { throw QgsProcessingException( QStringLiteral( "断层绕行图内存分配失败（屏障几何过大）" ) ); }
     if ( barrierPathMetric->budgetExceeded() )
-      throw QgsProcessingException(
-          QStringLiteral( "断层折线节点/段数超绕行图预算（请简化屏障几何）" ) );
+      throw QgsProcessingException( QStringLiteral( "断层折线节点/段数超绕行图预算（请简化屏障几何）" ) );
   }
 
   GDALRasterBandH outBand = GDALGetRasterBand( outDs.get(), 1 );
@@ -806,10 +802,12 @@ QVariantMap ConstraintIDWAlgorithm::processAlgorithm( const QVariantMap &paramet
   const double invAniso2 = 1.0 / ( anisoRatio * anisoRatio );
   const double aniso2 = anisoRatio * anisoRatio;
   QVector<float> rowBuf( nCols );
+  paleo::singlefactor::Control pathControl;
+  if ( feedback )
+    pathControl.cancelled = [feedback]() { return feedback->isCanceled(); };
   for ( int r = 0; r < nRows; ++r )
   {
-    if ( feedback && feedback->isCanceled() )
-      throw QgsProcessingException( QStringLiteral( "Canceled" ) );
+    if ( feedback && feedback->isCanceled() ) throw QgsProcessingException( QStringLiteral( "Canceled" ) );
     const double y = extent.yMaximum() - ( r + 0.5 ) * cellSize;
     std::vector<paleo::singlefactor::Point2> rowQueries;
     std::vector<double> rowPath;
@@ -819,7 +817,9 @@ QVariantMap ConstraintIDWAlgorithm::processAlgorithm( const QVariantMap &paramet
       for ( int c = 0; c < nCols; ++c )
         rowQueries[static_cast<std::size_t>( c )] = paleo::singlefactor::Point2{
             extent.xMinimum() + ( c + 0.5 ) * cellSize, y };
-      rowPath = barrierPathMetric->distances( rowQueries );
+      rowPath = barrierPathMetric->distances( rowQueries, feedback ? &pathControl : nullptr );
+      if ( rowPath.empty() && feedback && feedback->isCanceled() )
+        throw QgsProcessingException( QStringLiteral( "Canceled" ) );
     }
     for ( int c = 0; c < nCols; ++c )
     {

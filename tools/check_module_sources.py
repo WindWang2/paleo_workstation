@@ -409,9 +409,10 @@ def summarize(inventory):
 
 
 def run(root=ROOT, check=False):
+    manifest = Path(root) / "cmake" / "module-sources.json"
     inventory, errors = scan_inventory(root)
     if not check:
-        write_manifest(inventory)
+        write_manifest(inventory, manifest)
         module_count, exe_count, module_sources, exe_sources, links = summarize(inventory)
         print(f"module-sources：已写入 {module_count} 个模块 / {exe_count} 个可执行目标；"
               f"模块源 {module_sources}、可执行源 {exe_sources}、直接链接项 {links}")
@@ -422,7 +423,7 @@ def run(root=ROOT, check=False):
             return 1
         return 0
 
-    expected = load_manifest()
+    expected = load_manifest(manifest)
     if inventory != expected:
         print("FAIL cmake/module-sources.json 与构建清单不一致")
         print("  运行 python tools/check_module_sources.py 更新清单后复核")

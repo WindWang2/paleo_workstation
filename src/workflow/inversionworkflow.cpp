@@ -621,7 +621,7 @@ bool InversionWorkflow::computeInversionJob(InversionJob *job,
         return false;
     // A completed volume belongs to its publishing caller. This run only owns its new scratch directory.
     job->tempVolumePath.clear();
-    job->processedTraces = job->failedTraces = 0;
+    job->processedTraces = job->failedTraces = job->decodeFailedTraces = 0;
     job->meanResidualEnergyRatio = job->meanLowFreqVarianceFraction = 0.0;
     job->spatialEvidence.remove(QStringLiteral("firstTraceFailure"));
     job->ok = false;
@@ -652,12 +652,13 @@ bool InversionWorkflow::computeInversionJob(InversionJob *job,
         reader.geometry().startTimeMs != job->t0Ms ||
         surveyCorners(reader.geometry()) != job->spatialEvidence.value(QStringLiteral("sourceCorners")).toList())
         return setError(&job->error, sourceChanged);
-    QVector<SegyTrace> traces = reader.traces(&options);
+    SegyReadReport readReport; QVector<SegyTrace> traces = reader.traces(&options, &readReport);
     if (cancelled && cancelled())
         return setError(&job->error, QStringLiteral("已取消"));
     if (!externalSourceMatches(*job))
         return setError(&job->error, sourceChanged);
-    if (traces.isEmpty())
+    const int decodeFailedTraces = static_cast<int>(readReport.failedTraceOffsets.size()); // 解码丢道计入失败（WF-08-F01）
+    if (traces.isEmpty() && decodeFailedTraces == 0)
         return setError(&job->error, QStringLiteral("地震体无道"));
     if (progress)
         progress(0.1);
@@ -775,8 +776,7 @@ bool InversionWorkflow::computeInversionJob(InversionJob *job,
     // PW-024：输入道不再需要，写 blob 前释放（峰值从 3 份降到 2 份体）。
     traces = QVector<SegyTrace>();
 
-    job->processedTraces = done.load();
-    job->failedTraces = failed.load();
+    job->decodeFailedTraces = decodeFailedTraces; job->processedTraces = done.load() + decodeFailedTraces; job->failedTraces = failed.load() + decodeFailedTraces;
     const auto first = std::find_if(firstFailures.begin(), firstFailures.end(),
                                     [](const QString &message) { return !message.isEmpty(); });
     if (first != firstFailures.end())
@@ -811,7 +811,7 @@ bool InversionWorkflow::computeInversionJob(InversionJob *job,
     header.insert(QStringLiteral("amplitudeCalibrated"), job->wavelet.amplitudeScale > 0.0);
     header.insert(QStringLiteral("amplitudeScale"),
                   job->wavelet.amplitudeScale > 0.0 ? job->wavelet.amplitudeScale : 1.0);
-    header.insert(QStringLiteral("failedTraces"), job->failedTraces);
+    header.insert(QStringLiteral("failedTraces"), job->failedTraces); header.insert(QStringLiteral("decodeFailedTraces"), job->decodeFailedTraces);
     header.insert(QStringLiteral("duplicateTraces"), duplicateTraces); // PW-143
     header.insert(QStringLiteral("sourceSeismic"), job->req.seismicPath);
     header.insert(QStringLiteral("frequencyBand"),
@@ -903,6 +903,7 @@ InversionWorkflow::PublishResult InversionWorkflow::publishInversionJob(
     extra.insert(QStringLiteral("xlineStep"), double(job.xlineStep));
     extra.insert(QStringLiteral("processedTraces"), job.processedTraces);
     extra.insert(QStringLiteral("failedTraces"), job.failedTraces);
+    extra.insert(QStringLiteral("decodeFailedTraces"), job.decodeFailedTraces);
     extra.insert(QStringLiteral("waveletDominantHz"), job.wavelet.dominantFreqHz());
     extra.insert(QStringLiteral("frequencyBand"),
                  QStringLiteral("低频模型 0–%1Hz + 地震带限（不含带外高频，如实口径）")

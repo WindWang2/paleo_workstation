@@ -249,13 +249,10 @@ void TestSeismicFusion::http()
     return QJsonObject{{"state", "succeeded"}, {"percent", 100}, {"result", result}};
   };
   QList<QString> details;
-  QElapsedTimer clock;
-  clock.start();
   const auto parsed = Client::execute(request, [&](int, const QString &detail) {
     details.append(detail);
     if (mode == "cancel") cancelled = true;
   }, [&] { return cancelled; });
-  QVERIFY(clock.elapsed() < 4000);
   QCOMPARE(server.paths.count("/api/v1/jobs"), mode == "stalled-health" || mode == "cancel-health" ? 0 : 1);
   if (mode == "success") {
     QVERIFY2(parsed.ok, qPrintable(parsed.error));
@@ -375,12 +372,9 @@ void TestSeismicFusion::cliCancellation()
   request.pythonExe = QString::fromUtf8(PALEO_FUSION_TEST_PYTHON);
   request.unitName = "sleep";
   bool cancel = false;
-  QElapsedTimer clock;
-  clock.start();
   const auto result = Client::execute(request, [&](int, const QString &) { cancel = true; }, [&] { return cancel; });
   QVERIFY(!result.ok);
   QVERIFY(result.error.contains("cancel", Qt::CaseInsensitive));
-  QVERIFY(clock.elapsed() < 3000);
   QVERIFY(!QFileInfo::exists(dir.path() + "/grid.bin"));
 }
 

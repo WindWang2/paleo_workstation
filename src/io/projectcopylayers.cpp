@@ -1,5 +1,6 @@
 // 层：数据
 #include "projectcopy.h"
+#include "xmlstreamsafety.h"
 #include "ziparchive.h"
 #include "metadata/layermanifest.h"
 #include "metadata/metastore.h"
@@ -18,9 +19,14 @@
 #include <QSqlQuery>
 #include <QUuid>
 #include <QUrl>
+#include <QXmlStreamReader>
 
 namespace paleo::projectcopy {
 namespace {
+// X-SEC-01-F04：.qgz 单条目解压预算高达 512MiB；.qgs XML 整读 + QDomDocument
+// 全量 DOM 放大前先按 64MiB 封顶，并拒绝 DTD/实体声明（xmlsafe 统一策略）。
+constexpr qint64 kMaxQgisXmlBytes = 64LL * 1024 * 1024;
+
 struct CopyPaths {
   QDir original, staged, target;
   QString qgisFolder;
@@ -53,6 +59,37 @@ struct CopyPaths {
 
 bool relocateDocument(QByteArray &xml, const CopyPaths &paths, QString &error, bool &changed)
 {
+  if (xml.size() > kMaxQgisXmlBytes)
+  {
+    error = QObject::tr("工程中的 QGIS XML 过大（%1 MB > 上限 %2 MB），拒绝复制。")
+                .arg(xml.size() / (1024 * 1024)).arg(kMaxQgisXmlBytes / (1024 * 1024));
+    return false;
+  }
+  {
+    QXmlStreamReader reader(xml);
+    while (!reader.atEnd())
+    {
+      const QXmlStreamReader::TokenType token = reader.readNext();
+      if (token == QXmlStreamReader::DTD)
+      {
+        // QGIS 正常工程固定带 <!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>；
+        // 仅放行该声明，其它 DTD/实体声明仍拒绝。
+        const bool qgisDoctype = reader.dtdName() == QLatin1String("qgis") &&
+                                 reader.dtdPublicId() == QLatin1String("http://mrcc.com/qgis.dtd") &&
+                                 (reader.dtdSystemId().isEmpty() || reader.dtdSystemId() == QLatin1String("SYSTEM"));
+        if (!qgisDoctype)
+        {
+          error = QObject::tr("工程 QGIS XML 含不被允许的 DTD/实体声明，拒绝复制。");
+          return false;
+        }
+        continue;
+      }
+      if (paleo::io::xmlsafe::rejectDtdToken(token, QObject::tr("工程 QGIS XML"), &error))
+        return false;
+      if (token == QXmlStreamReader::StartElement)
+        break; // DTD 只能出现在根元素之前
+    }
+  }
   QDomDocument document;
   if (!document.setContent(xml)) { error = QObject::tr("工程中的 QGIS XML 无法读取。"); return false; }
   const auto sources = document.elementsByTagName(QStringLiteral("datasource"));
@@ -91,6 +128,12 @@ bool relocateQgisFile(const QString &path, const CopyPaths &paths, QString &erro
   if (path.endsWith(QStringLiteral(".qgs"), Qt::CaseInsensitive)) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) { error = file.errorString(); return false; }
+    if (file.size() > kMaxQgisXmlBytes)
+    {
+      error = QObject::tr("工程中的 QGIS XML 过大（%1 MB > 上限 %2 MB），拒绝复制。")
+                  .arg(file.size() / (1024 * 1024)).arg(kMaxQgisXmlBytes / (1024 * 1024));
+      return false;
+    }
     QByteArray xml = file.readAll(); file.close();
     if (!relocateDocument(xml, paths, error, changed)) return false;
     if (!changed) return true;

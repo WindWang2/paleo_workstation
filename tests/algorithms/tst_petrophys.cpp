@@ -159,12 +159,14 @@ void TestPetroPhys::testVshEndpointsAndClamp()
   QVERIFY2(std::fabs(out[15] - 0.0) < 1e-12, "young IGR=0 -> 0");
   QVERIFY2(std::fabs(out[16] - 0.9956711823610809) < 1e-9,
            qPrintable(QString("young IGR=1 got %1").arg(out[16])));
+  // 斜坡段单调不减（1..9）
+  for (int i = 1; i < 10; ++i)
+    QVERIFY2(out[i] >= out[i - 1] - 1e-15, "young monotone on ramp");
   vshGrLarionovOld(f.gr.data(), 20, 20.0, 80.0, out.data());
   QVERIFY2(std::fabs(out[15] - 0.0) < 1e-12, "old IGR=0 -> 0");
   QVERIFY2(std::fabs(out[16] - 0.99) < 1e-12, "old IGR=1 -> 0.99");
-  // 斜坡段单调不减（1..9 与 17→18 相等平台不算违）
   for (int i = 1; i < 10; ++i)
-    QVERIFY2(out[i] >= out[i - 1] - 1e-15, "young monotone on ramp");
+    QVERIFY2(out[i] >= out[i - 1] - 1e-15, "old monotone on ramp");
 }
 
 void TestPetroPhys::testGrExtrema()

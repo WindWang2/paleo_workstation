@@ -252,17 +252,31 @@ void WellFaciesService::request(const QString &path, const QJsonObject &body,
            : m_network.get(req);
   m_reply = reply;
   const int generation = m_generation;
-  // 响应体上限（#133）：声明或实收超过上限即中止，finished 里判失败。
+  // 响应体上限（#133/#469）：声明超限（metaDataChanged）或已缓冲字节超限
+  // （readyRead；本端 finished 前不读走数据，bytesAvailable 即累计已收量）
+  // 即在接收途中 abort；不依赖 downloadProgress（Qt 6.8 loopback 实测挂住
+  // 连接不发该信号，readyRead 照常发）。finished 再用有界 read 兜底。
+  const qint64 limit = WellFaciesConfig::kMaxResponseBytes;
+  const auto guardOversize = [reply, limit](qint64 received, qint64 declared) {
+    if (received > limit || declared > limit) {
+      reply->setProperty("paleoTooLarge", true);
+      reply->abort();
+    }
+  };
+  connect(reply, &QNetworkReply::metaDataChanged, reply, [reply, guardOversize] {
+    bool ok = false;
+    const qint64 declared = reply->header(QNetworkRequest::ContentLengthHeader).toLongLong(&ok);
+    guardOversize(0, ok ? declared : -1);
+  });
+  connect(reply, &QNetworkReply::readyRead, reply, [reply, guardOversize] {
+    guardOversize(reply->bytesAvailable(), -1);
+  });
   connect(reply, &QNetworkReply::downloadProgress, reply,
-          [reply](qint64 received, qint64 total) {
-            if (received > WellFaciesConfig::kMaxResponseBytes ||
-                total > WellFaciesConfig::kMaxResponseBytes) {
-              reply->setProperty("paleoTooLarge", true);
-              reply->abort();
-            }
+          [guardOversize](qint64 received, qint64 total) {
+            guardOversize(received, total);
           });
   connect(
-      reply, &QNetworkReply::finished, this, [this, reply, generation, models] {
+      reply, &QNetworkReply::finished, this, [this, reply, generation, models, limit] {
         if (generation != m_generation) {
           reply->deleteLater();
           return;
@@ -273,7 +287,13 @@ void WellFaciesService::request(const QString &path, const QJsonObject &body,
           return fail(tr("测井相服务响应超过 %1 MiB 上限，已中止")
                           .arg(WellFaciesConfig::kMaxResponseBytes / (1024 * 1024)));
         }
-        const auto bytes = reply->readAll();
+        const auto bytes = reply->read(limit + 1);
+        if (bytes.size() > limit) {
+          reply->deleteLater();
+          m_reply = nullptr;
+          return fail(tr("测井相服务响应超过 %1 MiB 上限，已中止")
+                          .arg(limit / (1024 * 1024)));
+        }
         const int http =
             reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const auto networkError = reply->error();

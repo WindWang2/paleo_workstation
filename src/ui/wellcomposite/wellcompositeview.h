@@ -28,6 +28,8 @@ struct WellCompositeViewHooks {
   std::function<void(WellCompositePanel *, const paleo::workspace::DataItemRef &)> loadWellData;
   std::function<bool(const paleo::workspace::DataItemRef &, QString *wellId,
                      QString *wellName, QPointF *mapPoint)> resolveWellLocation;
+  // 视图面板创建后的派生 sink 接线（壳传入 WellCompositeDerivedSink::watchPanel）。
+  std::function<void(WellCompositePanel *)> watchDerivedSink;
   std::function<void(class WellCompositeView *)> onViewCreated;
 };
 
@@ -73,6 +75,7 @@ signals:
 private:
   void wirePanelSignals();
   void publishDepthReadout(double depth);
+  void reapplyReadOnlyToPanel();
 
   QString m_instanceId;
   WellCompositeViewHooks m_hooks;

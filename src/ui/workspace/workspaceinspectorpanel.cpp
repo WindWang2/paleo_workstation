@@ -38,6 +38,7 @@ QString dashIfEmpty(const QString &value) {
 QLabel *makeValueLabel(QWidget *parent, bool mono = false) {
   auto *label = new QLabel(QStringLiteral("—"), parent);
   label->setWordWrap(true);
+  label->setTextFormat(Qt::PlainText); // 井名/图层名/标题按纯文本显示，避免被当富文本吞标签
   label->setTextInteractionFlags(Qt::TextSelectableByMouse);
   if (mono) {
     label->setFont(PaleoTheme::monoFont());
@@ -81,6 +82,7 @@ WorkspaceInspectorPanel::WorkspaceInspectorPanel(QWidget *parent) : QWidget(pare
   m_titleLabel = new QLabel(tr("未选中对象"), body);
   m_titleLabel->setObjectName(QStringLiteral("inspectorSummaryTitle"));
   m_titleLabel->setWordWrap(true);
+  m_titleLabel->setTextFormat(Qt::PlainText);
   PaleoTheme::applyThemedStyleSheet(m_titleLabel, [] {
     return PaleoTheme::sectionTitleStyleSheet();
   });
@@ -90,6 +92,7 @@ WorkspaceInspectorPanel::WorkspaceInspectorPanel(QWidget *parent) : QWidget(pare
       tr("在任意视图中点选井位、层位、图斑或剖面点位查看属性"), body);
   m_subtitleLabel->setObjectName(QStringLiteral("inspectorSummarySubtitle"));
   m_subtitleLabel->setWordWrap(true);
+  m_subtitleLabel->setTextFormat(Qt::PlainText);
   PaleoTheme::applyThemedStyleSheet(m_subtitleLabel, [] {
     return PaleoTheme::mutedCaptionStyleSheet();
   });

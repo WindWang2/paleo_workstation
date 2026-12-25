@@ -71,8 +71,6 @@ void PerfLasTests::parseDocUnder50ms()
   QVERIFY2(ms < paleo::perfbudget::relaxedBudgetMs(50),
            qPrintable(QStringLiteral("parseDoc %1ms >= 50ms（解析退化）")
                           .arg(ms, 0, 'f', 2)));
-  QVERIFY2(ms < paleo::perfbudget::relaxedBudgetMs(2000),
-           qPrintable(QStringLiteral("parseDoc %1ms >= 2000ms（sanity）").arg(ms)));
   QCOMPARE(doc.curves.first().values.size(), 15581);
 }
 
@@ -703,7 +701,7 @@ void PerfLasTests::parseDepthRangeChunkBoundaryStress()
   f.close();
   qDebug() << "Generated file size:" << QFileInfo(las).size() << "bytes";
 
-  // Query depth range across the entire file (all 180,000 rows)
+  // Query depth range across the entire file (all totalRows rows)
   QStringList names;
   QList<LasCurve> curves;
   QString err;
@@ -714,8 +712,10 @@ void PerfLasTests::parseDepthRangeChunkBoundaryStress()
   QCOMPARE(curves.size(), 3);
 
   QCOMPARE(curves.at(0).values.size(), totalRows);
+  QCOMPARE(curves.at(1).values.size(), totalRows);
+  QCOMPARE(curves.at(2).values.size(), totalRows);
 
-  // Verify monotonicity and correct values across chunk boundary
+  // Verify all three columns across chunk boundaries (GR/RHOB vary row precision).
   for (int r = 0; r < totalRows; ++r)
   {
     const double expectedD = startDepth + r * step;
@@ -724,6 +724,21 @@ void PerfLasTests::parseDepthRangeChunkBoundaryStress()
     {
       qWarning() << "Mismatch at row" << r << "expected" << expectedD << "got" << actualD;
       QCOMPARE(actualD, expectedD);
+      break;
+    }
+    const double gr = 50.0 + (r % 100) * 0.512345;
+    const double rhob = 2.2 + (r % 77) * 0.0137;
+    const double expectedGr = QByteArray::number(gr, 'f', (r % 5)).toDouble();
+    const double expectedRhob = QByteArray::number(rhob, 'f', (r % 4)).toDouble();
+    const double actualGr = curves.at(1).values.at(r);
+    const double actualRhob = curves.at(2).values.at(r);
+    if (std::abs(actualGr - expectedGr) > 1e-6 ||
+        std::abs(actualRhob - expectedRhob) > 1e-6)
+    {
+      qWarning() << "Column mismatch at row" << r << "expected" << expectedGr << expectedRhob
+                 << "got" << actualGr << actualRhob;
+      QCOMPARE(actualGr, expectedGr);
+      QCOMPARE(actualRhob, expectedRhob);
       break;
     }
   }

@@ -102,6 +102,15 @@ VdbUploadEditDialog::VdbUploadEditDialog(QWidget *parent) : QDialog(parent) {
   strataForm->addRow(tr("地层级别"), m_strataLevel);
   root->addWidget(m_strataGroup);
 
+  m_searchError = new QLabel(this);
+  m_searchError->setObjectName(QStringLiteral("vdbEditSearchError"));
+  m_searchError->setWordWrap(true);
+  m_searchError->hide();
+  PaleoTheme::applyThemedStyleSheet(m_searchError, [] {
+    return QStringLiteral("QLabel { color: %1; }").arg(PaleoTheme::tokens().errorText.name().toUpper());
+  });
+  root->addWidget(m_searchError);
+
   root->addStretch(1);
 
   auto *buttons = new QHBoxLayout;
@@ -211,11 +220,19 @@ void VdbUploadEditDialog::populateComboChoices(QComboBox *combo, const QVector<V
 }
 
 void VdbUploadEditDialog::setObjects(const QVector<VdbChoice> &objects) {
+  showError({});
   populateComboChoices(m_objectName, objects, m_objectName->currentText());
 }
 
 void VdbUploadEditDialog::setWorkAreas(const QVector<VdbChoice> &workAreas) {
+  showError({});
   populateComboChoices(m_workArea, workAreas, m_workArea->currentText());
+}
+
+void VdbUploadEditDialog::showError(const QString &text) {
+  if (!m_searchError) return;
+  m_searchError->setText(text);
+  m_searchError->setVisible(!text.isEmpty());
 }
 
 void VdbUploadEditDialog::applyTo(QVector<VdbExchangeWorkflow::UploadItemInput> &items, const QVector<int> &rows) const {

@@ -278,13 +278,23 @@ public:
                        if (!alive || !alive->workflow) return;
                        alive->workflow->loadObjects(bot, QString(), kw,
                                                     [dlgPtr](const QVector<VdbChoice> &choices, const VdbError &err) {
-                                                      if (dlgPtr && !err.has()) dlgPtr->setObjects(choices);
+                                                      if (!dlgPtr) return;
+                                                      if (err.has()) {
+                                                        dlgPtr->showError(vdbErrorText(err));
+                                                        return;
+                                                      }
+                                                      dlgPtr->setObjects(choices);
                                                     });
                      });
     QObject::connect(dlg, &VdbUploadEditDialog::workAreaSearchRequested, dlg, [alive, dlgPtr](const QString &kw) {
       if (!alive || !alive->workflow) return;
       alive->workflow->loadWorkAreas(kw, [dlgPtr](const QVector<VdbChoice> &choices, const VdbError &err) {
-        if (dlgPtr && !err.has()) dlgPtr->setWorkAreas(choices);
+        if (!dlgPtr) return;
+        if (err.has()) {
+          dlgPtr->showError(vdbErrorText(err));
+          return;
+        }
+        dlgPtr->setWorkAreas(choices);
       });
     });
 
@@ -329,6 +339,10 @@ public:
   int catalogEpoch = 0;
   int packageEpoch = 0;
   int datasetEpoch = 0;
+  int objectEpoch = 0;
+  int downloadCrsEpoch = 0;
+  int uploadDatasetEpoch = 0;
+  int uploadCrsEpoch = 0;
   int queryEpoch = 0;
   qint64 activeDownloadJob = 0;
   qint64 activeUploadJob = 0;
@@ -430,24 +444,43 @@ void connectDownloadPage(WiringState *state) {
     }
     alive->workflow->loadDatasets(false, pkgId, {}, [alive, epoch](const QVector<VdbDataset> &ds, const VdbError &err) {
       if (!alive || !alive->download || epoch != alive->datasetEpoch) return;
-      if (!err.has()) alive->download->setDatasets(ds);
-      else alive->download->setDatasets({}); // 加载失败不留旧包数据集
+      if (err.has()) {
+        alive->download->setDatasets({}); // 加载失败不留旧包数据集
+        alive->download->showError(vdbErrorText(err));
+        return;
+      }
+      alive->download->setDatasets(ds);
     });
   });
   QObject::connect(dl, &VdbDownloadPage::crsSearchRequested, state, [alive](bool byCode, const QString &kw) {
     if (!alive || !alive->workflow) return;
-    alive->workflow->searchCoordinateSystems(byCode, kw, [alive](const QVector<VdbCrs> &crs, const VdbError &err) {
-      if (alive && alive->download && !err.has()) alive->download->setCoordinateSystems(crs);
-    });
+    const int epoch = ++alive->downloadCrsEpoch;
+    alive->workflow->searchCoordinateSystems(
+        byCode, kw, [alive, epoch](const QVector<VdbCrs> &crs, const VdbError &err) {
+          if (!alive || !alive->download || epoch != alive->downloadCrsEpoch) return;
+          if (err.has()) {
+            alive->download->setCoordinateSystems({});
+            alive->download->showError(vdbErrorText(err));
+            return;
+          }
+          alive->download->setCoordinateSystems(crs);
+        });
   });
   QObject::connect(dl, &VdbDownloadPage::objectsRequested, state,
                    [alive](const QString &bot, const QString &projectId, const QString &kw) {
                      if (!alive || !alive->workflow) return;
-                     alive->workflow->loadObjects(bot, projectId, kw,
-                                                  [alive](const QVector<VdbChoice> &objs, const VdbError &err) {
-                                                    if (alive && alive->download && !err.has())
-                                                      alive->download->setObjects(objs);
-                                                  });
+                     const int epoch = ++alive->objectEpoch;
+                     alive->workflow->loadObjects(
+                         bot, projectId, kw, [alive, epoch](const QVector<VdbChoice> &objs, const VdbError &err) {
+                           if (!alive || !alive->download || epoch != alive->objectEpoch) return;
+                           if (err.has()) {
+                             ++alive->queryEpoch; // 丢掉按上一组对象发出的资源查询
+                             alive->download->setObjects({});
+                             alive->download->showError(vdbErrorText(err));
+                             return;
+                           }
+                           alive->download->setObjects(objs);
+                         });
                    });
   QObject::connect(dl, &VdbDownloadPage::filtersChanged, state, [alive](const QVector<VdbResourceQuery> &queries) {
     if (alive) alive->runResourceQueries(queries);
@@ -512,12 +545,19 @@ void connectUploadPage(WiringState *state) {
   });
   QObject::connect(up, &VdbUploadPage::receiverSoftwareChanged, state, [alive](const QString &swId) {
     if (!alive || !alive->workflow || !alive->upload) return;
+    const int epoch = ++alive->uploadDatasetEpoch;
     if (swId.isEmpty()) {
       alive->upload->setUploadDatasets(alive->snapshot.uploadDatasets);
       return;
     }
-    alive->workflow->loadDatasets(true, {}, swId, [alive](const QVector<VdbDataset> &ds, const VdbError &err) {
-      if (alive && alive->upload && !err.has() && !ds.isEmpty()) alive->upload->setUploadDatasets(ds);
+    alive->workflow->loadDatasets(true, {}, swId, [alive, epoch](const QVector<VdbDataset> &ds, const VdbError &err) {
+      if (!alive || !alive->upload || epoch != alive->uploadDatasetEpoch) return;
+      if (err.has()) {
+        alive->upload->setUploadDatasets({});
+        alive->upload->showError(vdbErrorText(err));
+        return;
+      }
+      alive->upload->setUploadDatasets(ds);
     });
   });
   QObject::connect(up, &VdbUploadPage::receiversRequested, state, [alive](const QStringList &current) {
@@ -536,9 +576,17 @@ void connectUploadPage(WiringState *state) {
   });
   QObject::connect(up, &VdbUploadPage::crsSearchRequested, state, [alive](bool byCode, const QString &kw) {
     if (!alive || !alive->workflow || !alive->upload) return;
-    alive->workflow->searchCoordinateSystems(byCode, kw, [alive](const QVector<VdbCrs> &crs, const VdbError &err) {
-      if (alive && alive->upload && !err.has()) alive->upload->setCoordinateSystems(crs);
-    });
+    const int epoch = ++alive->uploadCrsEpoch;
+    alive->workflow->searchCoordinateSystems(
+        byCode, kw, [alive, epoch](const QVector<VdbCrs> &crs, const VdbError &err) {
+          if (!alive || !alive->upload || epoch != alive->uploadCrsEpoch) return;
+          if (err.has()) {
+            alive->upload->setCoordinateSystems({});
+            alive->upload->showError(vdbErrorText(err));
+            return;
+          }
+          alive->upload->setCoordinateSystems(crs);
+        });
   });
   QObject::connect(up, &VdbUploadPage::editItemRequested, state, [alive](int row) {
     if (alive) alive->openUploadEdit({row}, false);

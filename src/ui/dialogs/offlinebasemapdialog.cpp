@@ -1,6 +1,7 @@
 // 层：视图
 #include "offlinebasemapdialog.h"
 #include "../paleotheme.h"
+#include "../notifications/paleonotify.h"
 #include "../../workflow/offlinebasemapimport.h"
 #include "../../qgis/qgisprojectservice.h"
 #include "../../services/paleotaskservice.h"
@@ -55,7 +56,17 @@ void OfflineBasemapDialog::setBusy(bool busy) {
 }
 void OfflineBasemapDialog::showError(const QString &error) { m_error->setText(error); }
 void openOfflineBasemapImport(QgisProjectService *project, QgisLayerService *layers, PaleoTaskService *tasks, QWidget *parent) {
-  if (!project || project->projectPath().isEmpty() || project->isReadOnly() || project->isOpening()) return;
+  QString blocked;
+  if (!project || (!project->isOpening() && project->projectPath().isEmpty()))
+    blocked = QObject::tr("请先打开工程，再导入离线底图。");
+  else if (project->isOpening())
+    blocked = QObject::tr("工程正在打开，请稍候再导入离线底图。");
+  else if (project->isReadOnly())
+    blocked = QObject::tr("工程为只读，不能导入离线底图。");
+  if (!blocked.isEmpty()) {
+    PaleoNotify::warning(parent, QObject::tr("导入工程离线底图"), blocked);
+    return;
+  }
   auto *dialog = new OfflineBasemapDialog(project->mapConfiguration().georeference.has_value(), parent);
   dialog->setAttribute(Qt::WA_DeleteOnClose); QPointer<OfflineBasemapDialog> view(dialog);
   const auto session = project->sessionId();

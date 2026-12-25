@@ -142,6 +142,10 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
  refresh();
 }
 void StratigraphyPage::setStatus(const QString& message){m_status->setToolTip(message);m_status->setText(message.simplified());}
+void StratigraphyPage::noteNotEditable(){
+ if(m_workflow->isRunning())setStatus(tr("地层对比正在计算，请等待结束或取消后再试"));
+ else setStatus(tr("当前不能编辑地层对比：工程未打开或为只读"));
+}
 void StratigraphyPage::applyClusterColors() {
  if(!m_wells||!m_workflow)return;
  // 井按相似聚类着色（对齐 Web workspace「井按相似聚类着色」）：同组同色——

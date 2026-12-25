@@ -5,6 +5,7 @@
 
 #include "previewmapstates.h"
 
+#include "../notifications/paleonotify.h"
 #include "../paleoemptystate.h"
 #include "../paleotheme.h"
 
@@ -607,7 +608,30 @@ void PreviewTocPanel::applyRasterStyle( QgsRasterLayer *rl )
             generation != m_styleGeneration)
           return;
         if (!hist.valid)
-          return; // 直方图读取失败：保留当前渲染，不套 0..1 假拉伸
+        {
+          // 直方图读取失败：保留当前渲染，不套 0..1 假拉伸。
+          const QString name = selected->name().isEmpty() ? QObject::tr("当前栅格")
+                                                          : selected->name();
+          PaleoNotify::warning(
+              this, QObject::tr("色带未更新"),
+              QObject::tr("「%1」的直方图读取失败，色带和拉伸没有应用").arg(name));
+          const bool suppressed = m_suppressSignals;
+          m_suppressSignals = true;
+          m_rampCombo->setCurrentIndex(m_committedRamp);
+          m_stretchCombo->setCurrentIndex(m_committedStretch);
+          m_invertCheck->setChecked(m_committedInvert);
+          const bool manual = m_stretchCombo->currentData().toInt() ==
+                              int(PreviewRasterAnalysis::Stretch::Manual);
+          m_minSpin->setEnabled(manual);
+          m_maxSpin->setEnabled(manual);
+          if (manual)
+          {
+            m_minSpin->setValue(m_committedManualMin);
+            m_maxSpin->setValue(m_committedManualMax);
+          }
+          m_suppressSignals = suppressed;
+          return;
+        }
         auto *rl = selected.data();
 
         const bool quantile = stretch == PreviewRasterAnalysis::Stretch::HistEq;
@@ -628,6 +652,11 @@ void PreviewTocPanel::applyRasterStyle( QgsRasterLayer *rl )
             rl, 1, lo, hi, *preset, invert,
             quantile ? PreviewRasterAnalysis::Classification::Quantile
                      : PreviewRasterAnalysis::Classification::Continuous);
+        m_committedRamp = m_rampCombo->currentIndex();
+        m_committedStretch = m_stretchCombo->currentIndex();
+        m_committedInvert = m_invertCheck->isChecked();
+        m_committedManualMin = m_minSpin->value();
+        m_committedManualMax = m_maxSpin->value();
         emit rasterStyleChanged(rl);
       });
 }

@@ -725,22 +725,20 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
   else if (key == QLatin1String("showInFolder"))
   {
     const QSet<QString> ids = currentAssetSelection();
-    if (!ids.isEmpty() && m_doc)
-    {
-      const CatalogVersion v = m_doc->catalog()->currentVersion(*ids.constBegin());
-      const QString abs = m_doc->absolutePathForVersion(v);
-      if (!abs.isEmpty())
-        QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(abs).absolutePath()));
-    }
+    QString abs;
+    if (!ids.isEmpty() && m_doc && m_doc->catalog())
+      abs = m_doc->absolutePathForVersion(m_doc->catalog()->currentVersion(*ids.constBegin()));
+    if (abs.isEmpty() || !QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(abs).absolutePath())))
+      emit statusMessage(tr("无法在文件管理器中显示该资料"));
   }
   else if (key == QLatin1String("openExternal"))
   {
     const QSet<QString> ids = currentAssetSelection();
-    if (!ids.isEmpty() && m_doc)
+    QString abs;
+    if (!ids.isEmpty() && m_doc && m_doc->catalog())
     {
       const QString id = *ids.constBegin();
       // 开 RAW 原件：currentVersion 可能指向 DERIVED 转换件（如 PDF）。
-      QString abs;
       for (const CatalogVersion &v : m_doc->catalog()->versionsForAsset(id))
         if (v.stage == QLatin1String("RAW"))
         {
@@ -749,9 +747,9 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
         }
       if (abs.isEmpty())
         abs = m_doc->absolutePathForVersion(m_doc->catalog()->currentVersion(id));
-      if (!abs.isEmpty())
-        QDesktopServices::openUrl(QUrl::fromLocalFile(abs));
     }
+    if (abs.isEmpty() || !QDesktopServices::openUrl(QUrl::fromLocalFile(abs)))
+      emit statusMessage(tr("没有可用系统程序打开的文件"));
   }
   else if (key == QLatin1String("renameEntity"))
     emit entityRenameRequested(mix.entityIds.isEmpty() ? QString() : mix.entityIds.front());

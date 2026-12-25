@@ -1,6 +1,9 @@
 // 层：视图
 #include "../paleotheme.h"
 #include "depthtools.h"
+#include "wellcompositetrack.h"
+
+#include <QPainter>
 
 #include <QCheckBox>
 #include <QDoubleSpinBox>
@@ -93,14 +96,15 @@ QString nearestMarkerName(double depth, const QVector<MarkerLine> &markers,
   return bestName;
 }
 
-QString readoutText(double depth, const QVector<MarkerLine> &markers)
+QString readoutText(double depth, const QVector<MarkerLine> &markers, bool feetDisplay)
 {
   double dist = 0.0;
   const QString name = nearestMarkerName(depth, markers, 50.0, &dist);
+  const QString shown = formatDepthWithUnit(depth, feetDisplay);
   if (name.isEmpty())
-    return QStringLiteral("%1 m").arg(QString::number(depth, 'f', 1));
-  return QStringLiteral("%1 m   ⟂ %2 (%3 m)")
-      .arg(QString::number(depth, 'f', 1), name, QString::number(dist, 'f', 1));
+    return shown;
+  return QStringLiteral("%1   ⟂ %2 (%3)")
+      .arg(shown, name, formatDepthWithUnit(dist, feetDisplay));
 }
 
 QVector<DepthTools::GapSegment> gapSegments(const QVector<MarkerLine> &markers, double thresholdMeters)
@@ -200,6 +204,48 @@ bool updatePinText(QList<DepthPin> *pins, int index, const QString &text)
 }
 
 } // namespace DepthTools
+
+void paintBodyRespectingDepthUnit(QPainter &painter, const std::shared_ptr<WellTrack> &track,
+                                  const QRectF &body, double topMeters, double bottomMeters,
+                                  double pxPerMeter)
+{
+  const auto dst = std::dynamic_pointer_cast<DepthScaleTrack>(track);
+  const bool feet = dst && dst->depthUnitLabel() == QLatin1String("ft");
+  if (!track || !feet)
+  {
+    if (track)
+      track->paintBody(painter, body, topMeters, bottomMeters, pxPerMeter);
+    return;
+  }
+  QVector<QPair<double, QString>> savedTwt;
+  if (!dst->twtLabels().isEmpty())
+  {
+    savedTwt = dst->twtLabels();
+    QVector<QPair<double, QString>> shown;
+    shown.reserve(savedTwt.size());
+    for (const auto &pair : savedTwt)
+      shown.append({DepthTools::metersToFeet(pair.first), pair.second});
+    dst->setTwtLabels(shown);
+  }
+  track->paintBody(painter, body, DepthTools::metersToFeet(topMeters), DepthTools::metersToFeet(bottomMeters),
+                   pxPerMeter * DepthTools::kMetersPerFoot);
+  if (!savedTwt.isEmpty())
+    dst->setTwtLabels(savedTwt);
+}
+
+bool prepareFeetDepthTitle(const std::shared_ptr<WellTrack> &track, QString *savedTitle)
+{
+  const auto dst = std::dynamic_pointer_cast<DepthScaleTrack>(track);
+  if (!track || !dst || dst->depthUnitLabel() != QLatin1String("ft"))
+    return false;
+  const QString title = track->title();
+  if (!title.endsWith(QLatin1String("(m)")))
+    return false;
+  if (savedTitle)
+    *savedTitle = title;
+  track->setTitle(title.left(title.size() - 3).trimmed());
+  return true;
+}
 
 // ----------------------------------------------------------------------------
 // D2.7 GotoDepthDialog

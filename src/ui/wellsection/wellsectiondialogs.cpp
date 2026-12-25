@@ -2,6 +2,7 @@
 // token 例外：DESIGN 数据符号例外：剖面曲线颜色编辑器的初始/回退色，写入曲线配置。（tools/ui-token-exceptions.json 精确计数）。
 #include "wellsectiondialogs.h"
 
+#include "ui/notifications/paleonotify.h"
 #include "ui/paleotheme.h"
 
 #include <QCheckBox>
@@ -20,6 +21,7 @@
 #include <QRadioButton>
 #include <QSpinBox>
 #include <QToolButton>
+#include <QToolTip>
 #include <QVBoxLayout>
 
 #include <QSet>
@@ -177,10 +179,24 @@ WellSectionWellsDialog::WellSectionWellsDialog(
   sortBtn->setToolTip(tr("按井口坐标的主轴方向排列勾选井"));
   btnRow->addWidget(mapBtn);
   btnRow->addWidget(sortBtn);
-  auto *td=new QPushButton(tr("时深对齐设置…"),this);td->setObjectName("wellSectionTimeDepthSettings");btnRow->addWidget(td);
-  connect(td,&QPushButton::clicked,this,[this]{
-    auto ids=selectedIds();if(ids.isEmpty()&&m_list->currentItem())ids<<m_list->currentItem()->data(kIdRole).toString();
-    if(!ids.isEmpty())emit timeDepthSettingsRequested(ids);
+  auto *td = new QPushButton(tr("时深对齐设置…"), this);
+  td->setObjectName(QStringLiteral("wellSectionTimeDepthSettings"));
+  td->setToolTip(tr("为勾选或点选的井打开时深对齐设置"));
+  btnRow->addWidget(td);
+  connect(td, &QPushButton::clicked, this, [this, td] {
+    auto ids = selectedIds();
+    if (ids.isEmpty() && m_list->currentItem())
+      ids << m_list->currentItem()->data(kIdRole).toString();
+    if (ids.isEmpty()) {
+      const QString reason = tr("请先勾选或点选一口井，再打开时深对齐设置");
+      td->setToolTip(reason);
+      // 对话框是模态的，状态栏会被挡住，所以在按钮旁直接弹出说明。
+      QToolTip::showText(td->mapToGlobal(QPoint(0, td->height())), reason, td);
+      PaleoNotify::information(this, tr("时深对齐设置"), reason);
+      return;
+    }
+    td->setToolTip(tr("为勾选或点选的井打开时深对齐设置"));
+    emit timeDepthSettingsRequested(ids);
   });
   btnRow->addStretch(1);
   lay->addLayout(btnRow);

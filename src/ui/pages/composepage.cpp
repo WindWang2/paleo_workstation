@@ -251,15 +251,15 @@ ComposePage::ComposePage(CompositionWorkflow *wf, QgisLayerService *layers, QWid
   openLayout->setObjectName(QStringLiteral("openLayoutButton"));
   openLayout->setAccessibleName(tr("在设计器中打开"));
   connect(openLayout, &QPushButton::clicked, this, [this] {
-    if (m_layoutList->currentItem())
-      emit layoutOpenRequested(m_layoutList->currentItem()->text());
+    if (auto *item = m_layoutList->currentItem()) emit layoutOpenRequested(item->text());
+    else showStatus(m_layoutList->count() ? tr("请先在版面库中选择一个版面") : tr("版面库是空的，没有可打开的版面"));
   });
   auto *deleteLayout = new QPushButton(tr("删除版面"), this);
   deleteLayout->setObjectName(QStringLiteral("deleteLayoutButton"));
   deleteLayout->setAccessibleName(tr("删除版面"));
   connect(deleteLayout, &QPushButton::clicked, this, [this] {
-    if (m_layoutList->currentItem())
-      emit layoutDeleteRequested(m_layoutList->currentItem()->text());
+    if (auto *item = m_layoutList->currentItem()) emit layoutDeleteRequested(item->text());
+    else showStatus(m_layoutList->count() ? tr("请先在版面库中选择一个版面") : tr("版面库是空的，没有可删除的版面"));
   });
   auto *batchExport = new QPushButton(tr("批量出图（按层位组）"), this);
   batchExport->setObjectName(QStringLiteral("batchFigureExportButton"));

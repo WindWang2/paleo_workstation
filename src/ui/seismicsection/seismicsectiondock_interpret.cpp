@@ -149,6 +149,12 @@ void SeismicSectionDockWidget::addPickFromCanvas(int traceCol, double twtMs) {
     if (m_interpretationReadOnly)
         return;
     const SectionRef ref = m_canvas->sectionRef();
+    if (m_canvas->orientation() == SectionOrientation::TimeSlice) {
+        if (m_pickPanel)
+            m_pickPanel->showTrackError(
+                tr("时间切片不能拾取同相轴（水平向无 TWT，请切回纵/横测线）"));
+        return;
+    }
     if (!ref.valid || !m_volume || !m_volume->IsLoaded())
         return;
     const float dtMs = m_volume->SampleIntervalUs() > 0
@@ -170,7 +176,7 @@ void SeismicSectionDockWidget::addPickFromCanvas(int traceCol, double twtMs) {
         pick.xlineNo = ref.index;
         pick.inlineNo = lineNo;
     } else {
-        return; // 时间切片不拾取（水平向无 TWT 概念）
+        return; // 非纵/横测线不拾取（时间切片已在入口说明）
     }
     pick.confidence = 1.0f;
     pick.interpreter = m_pickPanel ? m_pickPanel->currentInterpreter() : QString();

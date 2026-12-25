@@ -265,7 +265,15 @@ void ClusterPatchInspector::apply() {
 
 bool ClusterPatchInspector::save(const QString &layer, bool activate) {
   const auto draft = m_drafts.value(layer);
-  if (!draft.cursor || m_readOnly || m_workbench->versionForLayer(layer).id != draft.version) return false;
+  if (!draft.cursor || m_readOnly || m_workbench->versionForLayer(layer).id != draft.version) {
+    if (!draft.cursor)
+      m_feedback->setText(tr("没有可保存的调整"));
+    else if (m_readOnly)
+      m_feedback->setText(tr("工程只读"));
+    else
+      m_feedback->setText(tr("图件版本已经变化，未保存新版本"));
+    return false;
+  }
   QString error;
   const auto fid = m_row.value("feature_id", -1).toLongLong();
   QVariantList assignments;
@@ -277,7 +285,10 @@ bool ClusterPatchInspector::save(const QString &layer, bool activate) {
   }
   // layer 为调用方持有的 const QString&；saveClusterAssignments 内同步切图不改入参。
   const auto output = m_workbench->saveClusterAssignments(layer, assignments, draft.schema, &error);
-  if (output.isEmpty()) { m_feedback->setText(error); return false; }
+  if (output.isEmpty()) {
+    m_feedback->setText(error.isEmpty() ? tr("未能保存新版本") : error);
+    return false;
+  }
   m_drafts.remove(layer);
   refresh();
   if (activate) emit versionSaved(output, fid);

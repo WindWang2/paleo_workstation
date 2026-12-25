@@ -167,6 +167,8 @@ private:
     // #554：buildDisplayBar 按控件族机械拆段——每族「构建+接线」一体、可独立
     // 调用；控件入栏顺序与拆分前逐字一致。
     void buildColorControls(QHBoxLayout *lay, QWidget *bar);  // D3.5/D3.3 色标+透明度/值域
+    void openCustomColorMapEditor(); // 「自定义…」不改画面；编辑器未应用则停在上一档
+    void applyCustomColorStops(const QVector<Seismic3DColorStop> &stops);
     void buildRenderControls(QHBoxLayout *lay, QWidget *bar); // D7.1/D3.1/D7.2/D7.3
     void buildSweepControls(QHBoxLayout *lay, QWidget *bar);  // D7.4
     void buildViewControls(QHBoxLayout *lay, QWidget *bar);   // D3.10/D3.6/D3.7
@@ -174,6 +176,9 @@ private:
     bool applyTransferFunction();    // D7.1：LUT 重传 + 缓存切片/堆叠层值纹理重喂
     void requestStackLayers();       // D3.1 堆叠层提取（A1/A2：体窗合并通道 + 逐层回落）
     void requestStackLayersPerLayer(const std::vector<int> &samples); // A1 回落：每层一次窄读
+    // 逐层收口：失败留行内告警；全部失败时松开「体渲染」（画面与按钮一致）。
+    void finishStackLayer(bool applied, const QString &error, int &remaining, int &failed,
+                          QString &lastError);
     bool recolorizeSlice(SeismicSliceSlot slot); // D3.5/D3.3 重着色+上传与真实结果
     void updateTimeMsLabel(int sampleIdx);
     void switchLod(int level, bool refreshAfter);

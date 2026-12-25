@@ -42,6 +42,8 @@
 #include <QUuid>
 #include <QFileInfo>
 #include <QLabel>
+#include <QListWidget>
+#include <QSignalBlocker>
 #include "notifications/paleonotify.h"
 #include <QProgressDialog>
 #include <QPointer>
@@ -156,6 +158,40 @@ bool runComposePolygonize(CompositionWorkflow *compose, ComposePage *composePage
   return true;
 }
 
+// 参考图勾选在发信号前已经改过。没有图层却勾上，或图层还在却没能从树上拿掉时，拨回勾选。
+void rejectReferenceVisibility(ComposePage *page, const QString &layerId, bool visible,
+                               bool haveLayer, const QString &msg)
+{
+  if (!page || msg.isEmpty())
+    return;
+  const bool revert = visible ? !haveLayer : haveLayer;
+  if (revert)
+  {
+    if (auto *refs = page->findChild<QListWidget *>(QStringLiteral("referenceList")))
+    {
+      const QSignalBlocker block(refs);
+      for (int i = 0; i < refs->count(); ++i)
+      {
+        QListWidgetItem *item = refs->item(i);
+        if (!item || item->data(Qt::UserRole).toString() != layerId)
+          continue;
+        item->setCheckState(visible ? Qt::Unchecked : Qt::Checked);
+        break;
+      }
+    }
+  }
+  QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+  page->showStatus(msg);
+}
+
+void noteLayoutOpenFailed(QWidget *host, ComposePage *page, const QString &msg, bool critical)
+{
+  QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"),
+                            critical ? Qgis::MessageLevel::Critical : Qgis::MessageLevel::Warning);
+  if (page)
+    page->showStatus(msg);
+  PaleoNotify::warning(host, PaleoMainWindow::tr("图件设计"), msg);
+}
 
 } // namespace
 
@@ -331,17 +367,17 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
 
     // ---- m2(C): 参考图勾选 → instantiate + 图层树节点勾选/取消 ------------
     connect(composePage, &ComposePage::referenceVisibilityRequested, this,
-            [this](const QString &layerId, bool visible) {
-              if (!m_layerSvc || layerId.isEmpty())
-                return;
-              QgsMapLayer *l = visible ? m_layerSvc->instantiate(layerId)
-                                       : m_layerSvc->layer(layerId);
-              if (!l)
-                return;
+            [this, composePage](const QString &layerId, bool visible) {
+              QgsMapLayer *l = nullptr;
+              if (m_layerSvc && !layerId.isEmpty())
+                l = visible ? m_layerSvc->instantiate(layerId) : m_layerSvc->layer(layerId);
               QgsProject *proj = m_projectSvc ? m_projectSvc->project() : nullptr;
               QgsLayerTree *root = proj ? proj->layerTreeRoot() : nullptr;
-              if (!root)
-                return;
+              const QString why = !m_layerSvc ? tr("图层服务未就绪") : (layerId.isEmpty() ? tr("未指定图层")
+                                  : (!l ? layerId : tr("工程图层树不可用")));
+              if (!l || !root)
+                return rejectReferenceVisibility(composePage, layerId, visible, l != nullptr,
+                                                 !visible && !l ? QString() : tr("参考图无法切换：%1").arg(why));
               for (QgsLayerTreeLayer *node : root->findLayers())
                 if (node->layer() == l)
                 {
@@ -361,17 +397,17 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
     // 打开（或新建）本层位的版面：优先复用导出同名布局 "<h>_map"；新空布局
     // 没有地图项时主题钉定自然跳过（设计器里由模板/手工补地图项）。
     // 方向 25 M6：openLayoutDesigner(name) 同时服务版面库的按名打开。
-    const auto openLayoutDesigner = [this, layoutSvc](const QString &name) {
+    const auto openLayoutDesigner = [this, layoutSvc, composePage](const QString &name) {
       if (!layoutSvc)
       {
-        QgsMessageLog::logMessage(tr("布局服务未接入 — 无法打开图件设计器"),
-                                  QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+        noteLayoutOpenFailed(this, composePage, tr("布局服务未接入 — 无法打开图件设计器"),
+                             false);
         return;
       }
       if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
       {
-        QgsMessageLog::logMessage(tr("无打开工程 — 无法打开图件设计器"),
-                                  QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+        noteLayoutOpenFailed(this, composePage, tr("无打开工程 — 无法打开图件设计器"),
+                             false);
         return;
       }
       QString err;
@@ -380,9 +416,9 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
         layout = layoutSvc->createLayout(name, &err);
       if (!layout)
       {
-        QgsMessageLog::logMessage(
-            err.isEmpty() ? tr("创建布局失败：%1").arg(name) : err,
-            QStringLiteral("Paleo"), Qgis::MessageLevel::Critical);
+        noteLayoutOpenFailed(
+            this, composePage,
+            err.isEmpty() ? tr("创建布局失败：%1").arg(name) : err, true);
         return;
       }
       // 版面地图项钉本页主题（m1 setLayoutMapTheme 接缝）。

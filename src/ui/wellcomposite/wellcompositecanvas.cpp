@@ -3,6 +3,7 @@
 #include "wellcompositecanvas.h"
 #include "../paleotheme.h"
 
+#include <QApplication>
 #include <QKeyEvent>
 #include <QResizeEvent>
 #include <QSignalBlocker>
@@ -640,7 +641,9 @@ void WellCompositeCanvas::resizeEvent(QResizeEvent *event)
   notifyViewportChanged();
 }
 
-// D7.1 全键盘导航：Tab/Backtab 道间焦点、Enter 配置、Esc 取消、方向键滚深度、+/- 缩放
+// D7.1 全键盘导航：Enter 配置、Esc 取消、方向键滚深度、+/- 缩放。
+// Tab/Shift+Tab 走 focusNextPrevChild（道间移动，到端点离开画布）。
+// Ctrl/Alt+Tab 是 Key_Tab 加修饰键，这里不接受，留给工作区切页。
 void WellCompositeCanvas::keyPressEvent(QKeyEvent *event)
 {
   switch (event->key())
@@ -711,23 +714,32 @@ void WellCompositeCanvas::keyPressEvent(QKeyEvent *event)
       return;
     }
     break;
-  case Qt::Key_Tab:
-    if (!m_tracks.isEmpty())
-    {
-      int next = m_focusTrackIndex + (event->modifiers() & Qt::ShiftModifier ? -1 : 1);
-      if (next < 0)
-        next = m_tracks.size() - 1;
-      if (next >= m_tracks.size())
-        next = 0;
-      setFocusTrackIndex(next);
-      event->accept();
-      return;
-    }
-    break;
   default:
     break;
   }
   QWidget::keyPressEvent(event);
+}
+
+bool WellCompositeCanvas::focusNextPrevChild(bool next)
+{
+  if (!m_tracks.isEmpty())
+  {
+    const int candidate = m_focusTrackIndex + (next ? 1 : -1);
+    if (candidate >= 0 && candidate < m_tracks.size())
+    {
+      setFocusTrackIndex(candidate);
+      return true;
+    }
+  }
+  // 到头不环绕。外层链真的离开画布才清掉道焦点；没离开则保持原道，键不处理。
+  const int keep = m_focusTrackIndex;
+  setFocusTrackIndex(-1);
+  const bool moved = QWidget::focusNextPrevChild(next);
+  const QWidget *now = QApplication::focusWidget();
+  const bool left = moved && now && now != this && !isAncestorOf(now);
+  if (!left)
+    setFocusTrackIndex(keep);
+  return left;
 }
 
 void WellCompositeCanvas::setZoomSpanLimits(double minSpanMeters, double maxSpanMeters)

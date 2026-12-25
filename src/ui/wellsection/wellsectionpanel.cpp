@@ -642,10 +642,8 @@ void WellSectionPanel::setSeismicEnabled(bool on)
   m_seismicOn = on;
   m_st.seismicOn = on; notifyAgentDisplayStateChanged();
   if (m_seismicBtn)
-  {
-    const QSignalBlocker b(m_seismicBtn); // 程序化同步不发 clicked
-    m_seismicBtn->setChecked(on);
-  }
+    m_seismicBtn->setChecked(on); // 不发 clicked；toggled 给情境栏镜像
+
   m_st.gapPx = qBound(m_st.minGap(), m_st.gapPx, m_st.maxGap());
   syncGapToolTips();
   applyLayout();
@@ -1307,46 +1305,6 @@ void WellSectionPanel::openWellsDialog()
   emit dataRequested(m_ids, m_tpl.mnemonics());
 }
 
-QStringList WellSectionPanel::generateFromSelection()
-{
-  if (!m_ctx)
-    return {};
-  const QStringList selected = m_ctx->selectedIds();
-  // 平面/树选中 ∩ 可选井（保选择序）。
-  QStringList usable;
-  for (const QString &id : selected) {
-    for (const auto &c : m_choices)
-      if (c.id == id) {
-        usable << id;
-        break;
-      }
-  }
-  if (usable.size() < 2)
-    return {}; // 一口井不成剖面（用户可手选）
-  // 井位 PCA 序（缺坐标保选序排末）。
-  QVector<wellsection::Well> positioned;
-  for (const auto &c : m_choices)
-    if (c.hasCoordinates) {
-      wellsection::Well w;
-      w.id = c.id;
-      w.x = c.x;
-      w.y = c.y;
-      positioned << w;
-    }
-  const QStringList ordered =
-      wellsection::orderWellsByPosition(usable, positioned);
-  if (ordered == m_ids)
-    return ordered;
-  notifyAgentStructuralChange(); m_ids = ordered;
-  m_wells.clear();
-  clearStrip();
-  rebuildFiltered();
-  rebuildItems();
-  emit wellIdsChanged(m_ids);
-  emit dataRequested(m_ids, m_tpl.mnemonics());
-  return ordered;
-}
-
 void WellSectionPanel::openTracksDialog()
 {
   WellSectionTracksDialog dlg(effectiveSectionTemplateForDialog(), m_mnemonicChoices, this);
@@ -1425,7 +1383,7 @@ void WellSectionPanel::syncToolbarState()
             : (m_seismicReason.isEmpty()
                    ? tr("先在「数据管理」导入带坐标的地震体")
                    : m_seismicReason));
-    const QSignalBlocker b(m_seismicBtn); // 恢复态同步不触发用户路径
+    // setChecked 不发 clicked，用户路径不会重入；toggled 留给情境栏镜像。
     m_seismicBtn->setChecked(m_seismicOn);
   }
   if (m_faultBtn)

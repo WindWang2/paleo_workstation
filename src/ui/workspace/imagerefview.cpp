@@ -113,6 +113,7 @@ ImageRefView::ImageRefView(const QString &instanceId,
   m_summaryLabel = new QLabel(tr("未绑定参考图像"), bar);
   m_summaryLabel->setObjectName(QStringLiteral("imageRefSummaryLabel"));
   PaleoTheme::styleMutedCaption(m_summaryLabel);
+  m_statusReadout.primaryMetrics = m_summaryLabel->text();
 
   row->addWidget(fitBtn);
   row->addWidget(oneBtn);

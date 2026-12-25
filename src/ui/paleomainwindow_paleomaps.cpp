@@ -69,7 +69,18 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
   });
   connect(page, &DataPage::importRequested, this, [this](const QString &kind) {
     if (kind != "paleomap" && kind != "paleomap_folder") return;
-    if (!m_projectSvc || m_projectSvc->projectPath().isEmpty() || isProjectReadOnly() || m_projectSvc->isOpening()) return;
+    QString blocked;
+    if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
+      blocked = tr("请先打开工程");
+    else if (m_projectSvc->isOpening())
+      blocked = tr("工程正在打开，请稍候");
+    else if (isProjectReadOnly())
+      blocked = tr("当前工程只读，无法导入古地理图");
+    if (!blocked.isEmpty()) {
+      PaleoNotify::warning(this, tr("导入古地理图"), blocked);
+      statusBar()->showMessage(blocked, 8000);
+      return;
+    }
     const auto session = m_projectSvc->sessionId();
     ImportSourceDialog source(kind, this);
     if (source.exec() != QDialog::Accepted || m_projectSvc->sessionId() != session) return;

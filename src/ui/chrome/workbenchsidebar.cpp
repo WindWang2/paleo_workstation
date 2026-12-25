@@ -221,7 +221,33 @@ void WorkbenchSidebar::rebuildHeaderActions(const WorkbenchCommandBridge &bridge
   }
 }
 
+void WorkbenchSidebar::applyTaskItemState(QListWidgetItem *item) {
+  if (!item)
+    return;
+  const QString cmdId = item->data(Qt::UserRole).toString();
+  bool enabled = true;
+  QString reason;
+  if (m_bridge.queryState && !cmdId.isEmpty()) {
+    const auto st = m_bridge.queryState(cmdId);
+    enabled = st.enabled;
+    reason = st.reason;
+  }
+  Qt::ItemFlags flags = item->flags();
+  if (enabled)
+    flags |= Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+  else
+    flags &= ~(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+  item->setFlags(flags);
+  PaleoTheme::setItemTextColor(item, enabled ? PaleoTheme::ItemTextColor::Normal
+                                             : PaleoTheme::ItemTextColor::Muted);
+  const QString baseTip = item->data(Qt::UserRole + 2).toString();
+  item->setToolTip((!enabled && !reason.isEmpty()) ? reason : baseTip);
+  if (!enabled && item->listWidget() && item->listWidget()->currentItem() == item)
+    item->listWidget()->setCurrentItem(nullptr);
+}
+
 void WorkbenchSidebar::rebuildModulePages(const WorkbenchCommandBridge &bridge) {
+  m_taskItems.clear();
   for (auto it = m_taskListLays.cbegin(); it != m_taskListLays.cend(); ++it)
     clearBox(it.value());
 
@@ -241,9 +267,11 @@ void WorkbenchSidebar::rebuildModulePages(const WorkbenchCommandBridge &bridge) 
       list->setIconSize(QSize(kIconPx, kIconPx));
       list->setUniformItemSizes(true);
       connect(list, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
-        if (!item)
+        if (!item || !(item->flags() & Qt::ItemIsEnabled))
           return;
         const QString cmdId = item->data(Qt::UserRole).toString();
+        if (m_bridge.queryState && !m_bridge.queryState(cmdId).enabled)
+          return;
         const bool isPrimary = item->data(Qt::UserRole + 1).toBool();
         if (isPrimary) {
           emit taskSelected(cmdId, item->text(), true);
@@ -259,8 +287,10 @@ void WorkbenchSidebar::rebuildModulePages(const WorkbenchCommandBridge &bridge) 
     auto *it = new QListWidgetItem(act->icon(), act->text(), list);
     it->setData(Qt::UserRole, cp.commandId);
     it->setData(Qt::UserRole + 1, cp.primaryRun);
-    it->setToolTip(act->toolTip());
+    it->setData(Qt::UserRole + 2, resolveCommandTooltip(cp));
     it->setSizeHint(QSize(0, kTaskRowHeight));
+    m_taskItems.append(it);
+    applyTaskItemState(it);
   }
   if (auto *dataList = listsByModule.value(QStringLiteral("data"))) {
     dataList->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -272,6 +302,8 @@ void WorkbenchSidebar::syncCommandStates(const WorkbenchCommandBridge &bridge) {
   m_bridge = bridge;
   for (QAction *act : m_actions)
     syncCommandActionState(act, bridge);
+  for (QListWidgetItem *item : m_taskItems)
+    applyTaskItemState(item);
 }
 
 void WorkbenchSidebar::setActiveModule(const QString &moduleId) {

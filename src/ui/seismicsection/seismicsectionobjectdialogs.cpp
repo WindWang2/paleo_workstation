@@ -1,5 +1,6 @@
 // 层：视图
 #include "ui/seismicsection/seismicsectionobjectdialogs.h"
+#include "ui/notifications/paleonotify.h"
 #include "ui/paleotheme.h"
 #include <utility>
 #include <vector>
@@ -38,6 +39,35 @@ void applyColorSwatch(QPushButton *btn, const QString &hex) {
   btn->setPalette(pal);
   btn->setAutoFillBackground(true);
   btn->setText(validColor.name().toUpper());
+}
+
+struct PlanarVertexParse {
+  QVector<QPair<double, double>> points;
+  QStringList badLines;
+};
+
+PlanarVertexParse parsePlanarVertices(const QString &text) {
+  PlanarVertexParse out;
+  const QStringList lines = text.split(QLatin1Char('\n'));
+  for (int i = 0; i < lines.size(); ++i) {
+    const QString trimmed = lines.at(i).trimmed();
+    if (trimmed.isEmpty()) continue;
+    const QStringList parts =
+        trimmed.split(QRegularExpression(QStringLiteral("[,\\s;]+")), Qt::SkipEmptyParts);
+    bool okX = false;
+    bool okY = false;
+    double x = 0.0;
+    double y = 0.0;
+    if (parts.size() >= 2) {
+      x = parts.at(0).toDouble(&okX);
+      y = parts.at(1).toDouble(&okY);
+    }
+    if (okX && okY)
+      out.points.append({x, y});
+    else
+      out.badLines << QString::number(i + 1);
+  }
+  return out;
 }
 
 } // namespace
@@ -437,7 +467,16 @@ SectionPlanarEditDialog::SectionPlanarEditDialog(const SeismicSectionObject &ini
   root->addLayout(form);
 
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::accepted, this, [this] {
+    const QStringList bad = parsePlanarVertices(m_editVertices->toPlainText()).badLines;
+    if (!bad.isEmpty()) {
+      PaleoNotify::warning(this, tr("平面测线坐标"),
+                           tr("以下行无法解析为 X, Y，请改正后再确定：%1")
+                               .arg(bad.join(QStringLiteral(", "))));
+      return;
+    }
+    accept();
+  });
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
   root->addWidget(buttons);
 }
@@ -455,18 +494,7 @@ SeismicSectionObject SectionPlanarEditDialog::result() const {
   for (const QString &w : rawWells) out.profile.wellIds.append(w.trimmed());
 
   out.planar.crs = m_editCrs->text().trimmed();
-  out.planar.polyline.clear();
-  const QStringList lines = m_editVertices->toPlainText().split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-  for (const QString &line : lines) {
-    const QStringList parts =
-        line.split(QRegularExpression(QStringLiteral("[,\\s;]+")), Qt::SkipEmptyParts);
-    if (parts.size() >= 2) {
-      bool okX = false, okY = false;
-      const double x = parts[0].toDouble(&okX);
-      const double y = parts[1].toDouble(&okY);
-      if (okX && okY) out.planar.polyline.append({x, y});
-    }
-  }
+  out.planar.polyline = parsePlanarVertices(m_editVertices->toPlainText()).points;
   out.planar.recomputeMetrics();
   return out;
 }

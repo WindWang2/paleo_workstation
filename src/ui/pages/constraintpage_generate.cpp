@@ -432,7 +432,10 @@ void ConstraintPage::updateFactorActionStates()
          && boundaryCombo->currentData().toString().isEmpty() )
     {
       generate->setEnabled( false );
-      generate->setToolTip( tr( "请先选择或导入成图边界面图层" ) );
+      const QString boundaryRead = property("paleo.page.boundaryManifestError").toString();
+      generate->setToolTip( boundaryCombo->count() == 0 && !boundaryRead.isEmpty()
+                                 ? boundaryRead
+                                 : tr( "请先选择或导入成图边界面图层" ) );
       generate->setProperty("preparationTarget", QStringLiteral("factorBoundaryCombo"));
     }
   }
@@ -442,7 +445,11 @@ void ConstraintPage::updateFactorActionStates()
     if (!top || !base || top->currentData().toString().isEmpty() ||
         base->currentData().toString().isEmpty() || top->currentData() == base->currentData()) {
       generate->setEnabled(false);
-      generate->setToolTip(tr("输入：选择不同的顶、底构造面，按现有等厚算法计算地层厚度"));
+      const QString surfaceRead = property("paleo.page.surfaceManifestError").toString();
+      const bool surfacesUnread = !surfaceRead.isEmpty() && top && base
+                                  && top->count() == 0 && base->count() == 0;
+      generate->setToolTip(surfacesUnread ? surfaceRead
+          : tr("输入：选择不同的顶、底构造面，按现有等厚算法计算地层厚度"));
       generate->setProperty("preparationTarget", QStringLiteral("factorTopSurfaceCombo"));
     }
   }

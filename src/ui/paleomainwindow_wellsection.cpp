@@ -32,10 +32,27 @@
 #include "../workflow/mappingworkbench.h" // #213：推岩性选择表给测井预测服务
 
 #include <QInputDialog>
+#include <QStatusBar>
 #include <QTimer>
 #include "../qgis/qgisuiutils.h"
 
 namespace {
+void reportWellSection(PaleoMainWindow *window, const QString &title,
+                       const QString &text, bool info)
+{
+  paleo::qgis::logMessage(text, QStringLiteral("Paleo"));
+  if (!window)
+    return;
+  if (window->statusBar())
+    window->statusBar()->showMessage(text, 15000);
+  if (!window->isVisible())
+    return;
+  if (info)
+    PaleoNotify::information(window, title, text);
+  else
+    PaleoNotify::warning(window, title, text);
+}
+
 void syncDockWellSectionFootprint(paleo::workspace::ViewLinkageHub *hub,
                                   WellSectionPanel *panel,
                                   WellSectionMapBand *band)
@@ -377,9 +394,9 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
       wf->setLithoAssetSelections(
           m_wellSectionStore->loadInterpretationSelections(&selErr));
       if (!selErr.isEmpty())
-        paleo::qgis::logMessage(
-            tr("解释岩性来源读回失败：%1").arg(selErr),
-            QStringLiteral("Paleo"));
+        reportWellSection(this, tr("解释岩性来源"),
+                          tr("解释岩性来源读回失败：%1").arg(selErr),
+                          /*info=*/false);
     }
     QSet<QString> existing;
     for (const auto &c : choices)
@@ -483,8 +500,8 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
             if (!ops.setDepthAnchor(
                     v.id, res.clear ? QString() : QString::number(res.depth),
                     &st, &err))
-              qWarning("wellsection: anchor edit failed for %s: %s",
-                       qPrintable(v.id), qPrintable(err));
+              reportWellSection(this, tr("深度锚未保存"),
+                                err.isEmpty() ? tr("图片深度锚未能写入") : err, false);
           });
   // 解释岩性来源（方向 98 多解释显式选择）：枚举该井解释资产（版本降序）
   // → 选择对话框（首项 = 默认取最新，当前选择预选）→ workflow 选择 + 工程
@@ -497,10 +514,10 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
             const auto choices = wf->lithoSourceChoices(wellId);
             if (choices.isEmpty())
             {
-              paleo::qgis::logMessage(
-                  tr("井 %1 无解释岩性资产（岩屑/GR 推断兜底是正常态）")
-                      .arg(wellId),
-                  QStringLiteral("Paleo"));
+              reportWellSection(
+                  this, tr("解释岩性来源"),
+                  tr("井 %1 无解释岩性资产（岩屑/GR 推断兜底是正常态）").arg(wellId),
+                  /*info=*/true);
               return;
             }
             const QString def = tr("默认（最新版本）");
@@ -523,16 +540,16 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
             const int idx = items.indexOf(picked);
             const QString assetId =
                 idx <= 0 ? QString() : choices.at(idx - 1).assetId;
-            wf->setLithoAssetSelection(wellId, assetId);
-            if (m_wellSectionStore)
-            {
+            if (m_wellSectionStore) {
               QString storeErr;
-              if (!m_wellSectionStore->saveInterpretationSelection(
-                      wellId, assetId, &storeErr))
-                paleo::qgis::logMessage(
-                    tr("解释岩性来源保存失败：%1").arg(storeErr),
-                    QStringLiteral("Paleo"));
+              if (!m_wellSectionStore->saveInterpretationSelection(wellId, assetId, &storeErr)) {
+                reportWellSection(this, tr("解释岩性来源"),
+                                  tr("解释岩性来源保存失败：%1").arg(storeErr),
+                                  false);
+                return;
+              }
             }
+            wf->setLithoAssetSelection(wellId, assetId);
             panel->setBusy(true);
             wf->request(panel->wellIds(),
                         panel->sectionTemplate().mnemonics());

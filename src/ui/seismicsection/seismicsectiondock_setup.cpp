@@ -9,10 +9,12 @@
 #include "ui/edittools/undogrouprouter.h"
 #include "ui/shortcuts/shortcutcatalog.h"
 
+#include "ui/notifications/paleonotify.h"
 #include "ui/paleotheme.h"
 #include "ui/paleoviewport.h"
 
 #include <QAction>
+#include <QCoreApplication>
 #include <QActionGroup>
 #include <QCheckBox>
 #include <QComboBox>
@@ -106,6 +108,42 @@ QToolButton *displayOptionsButton(QWidget *parent) {
     themedButtonStyle(button);
     return button;
 }
+// true：可以 setGainCurve（空文本表示清空）。false：一行都不可用，调用方保留原曲线。
+bool parseSectionGainCurve(const QString &text, std::vector<SectionGainNode> &nodes, QString &error)
+{
+    nodes.clear();
+    error.clear();
+    int skipped = 0;
+    const auto rows = text.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const QString &row : rows) {
+        const auto parts = row.simplified().split(
+            QRegularExpression(QStringLiteral("[ ,\t]+")), Qt::SkipEmptyParts);
+        bool okT = false;
+        bool okG = false;
+        const double t = parts.size() == 2 ? parts[0].toDouble(&okT) : 0.0;
+        const double g = parts.size() == 2 ? parts[1].toDouble(&okG) : 0.0;
+        if (parts.size() == 2 && okT && okG && g >= 0.01 && g <= 100.0)
+            nodes.push_back({t, g});
+        else
+            ++skipped;
+    }
+    if (rows.isEmpty())
+        return true;
+    if (nodes.empty()) {
+        error = QCoreApplication::translate(
+            "SeismicSectionDockWidget",
+            "没有可应用的控制点（每行「TWT毫秒 倍数」，倍数 0.01–100）。已保留原曲线。");
+        return false;
+    }
+    if (skipped > 0) {
+        error = QCoreApplication::translate(
+                    "SeismicSectionDockWidget",
+                    "已跳过 %1 行格式不对或倍数越界的控制点。")
+                    .arg(skipped);
+    }
+    return true;
+}
+
 void insertDisplayOptions(QWidget *parent, QWidget *bar) {
     if (auto *layout = qobject_cast<QVBoxLayout *>(parent->layout())) {
         auto *host = new PaleoToolRow(bar, parent);
@@ -656,16 +694,16 @@ void SeismicSectionDockWidget::setupDisplayBar(QWidget *parent) {
         if (dlg.exec() != QDialog::Accepted)
             return;
         std::vector<SectionGainNode> nodes;
-        const auto rows = edit->toPlainText().split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-        for (const QString &row : rows) {
-            const auto parts = row.simplified().split(QRegularExpression(QStringLiteral("[ ,\t]+")), Qt::SkipEmptyParts);
-            if (parts.size() != 2)
-                continue;
-            bool okT = false, okG = false;
-            const double t = parts[0].toDouble(&okT);
-            const double g = parts[1].toDouble(&okG);
-            if (okT && okG && g >= 0.01 && g <= 100.0)
-                nodes.push_back({t, g});
+        QString gainError;
+        // 空文本是清空曲线。
+        // 有行但全部无法解析时不 setGainCurve，避免静默清掉原曲线。
+        const bool apply =
+            parseSectionGainCurve(edit->toPlainText(), nodes, gainError);
+        if (!gainError.isEmpty()) {
+            PaleoNotify::warning(this, tr("增益曲线"), gainError);
+        }
+        if (!apply) {
+            return;
         }
         m_canvas->setGainCurve(nodes);
     });
@@ -764,6 +802,8 @@ void SeismicSectionDockWidget::setupInterpretationUi(QWidget *parent) {
     });
     connect(m_pickPanel, &SeismicPickPanel::trackRequested, this,
             &SeismicSectionDockWidget::runTracking);
+    connect(m_pickPanel, &SeismicPickPanel::propagateRequested, this,
+            &SeismicSectionDockWidget::runVolumePropagation);
 
     // 画布拾取/断层信号
     connect(m_canvas, &SeismicSectionCanvas::pickPlaced, this,
@@ -808,8 +848,14 @@ void SeismicSectionDockWidget::setupAttrPanelUi(QWidget *parent) {
         if (m_attrTask)
             m_attrTask->requestCancel();
     });
-    connect(m_attrPanel, &SeismicAttrPanel::registerRequested, this,
-            [this]() { registerCurrentAttributeAsset(); });
+    connect(m_attrPanel, &SeismicAttrPanel::registerRequested, this, [this]() {
+        QString err;
+        const QString path = registerCurrentAttributeAsset(&err);
+        if (!path.isEmpty())
+            return;
+        PaleoNotify::warning(this, tr("属性资产登记失败"),
+                             err.isEmpty() ? tr("属性资产没有登记到数据目录") : err);
+    });
 }
 
 // goal/seismic-inversion 反演面板：同属性面板模式——面板只发意图信号，

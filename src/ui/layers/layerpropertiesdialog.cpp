@@ -496,11 +496,21 @@ QWidget *LayerPropertiesDialog::createBusinessPage(const QString &layerId, QWidg
 
 void LayerPropertiesDialog::openLayerProperties(const QString &layerId)
 {
+    const auto warn = [this](const QString &text) {
+        QWidget *host = qobject_cast<QWidget *>(parent());
+        if (!host)
+            host = m_canvas;
+        PaleoNotify::warning(host, LayerPropertiesDialog::tr("图层属性"), text);
+    };
+
     // 解析链 a) 实例缓存 → b) 工程 paleoLayerId 扫描 → c) QgsMapLayer::id()
-    // 兜底（手工层回退契约）→ 都没有：无操作。
+    // 兜底（手工层回退契约）→ 都没有：说明原因，不打开对话框。
     QgsMapLayer *layer = resolveLayer(m_layerService, layerId);
     if (!layer)
+    {
+        warn(tr("找不到该图层，无法打开属性。"));
         return;
+    }
 
     if (!m_messageBar)
     {
@@ -509,14 +519,20 @@ void LayerPropertiesDialog::openLayerProperties(const QString &layerId)
     }
 
     // 按类型分发原生壳（探针证据：两壳在嵌入式 offscreen 进程均可构造）；
-    // mesh 等其他类型 → 无操作。
+    // mesh 等其他类型说明原因后返回，不构造原生壳。
     QgsLayerPropertiesDialog *native = nullptr;
     if (auto *vl = qobject_cast<QgsVectorLayer *>(layer))
         native = new QgsVectorLayerProperties(m_canvas, m_messageBar, vl);
     else if (auto *rl = qobject_cast<QgsRasterLayer *>(layer))
         native = new QgsRasterLayerProperties(rl, m_canvas);
     else
+    {
+        QString label = layer->name();
+        if (label.isEmpty())
+            label = layerId;
+        warn(tr("「%1」不是矢量或栅格图层，无法打开属性。").arg(label));
         return;
+    }
     native->setObjectName(QStringLiteral("paleoLayerPropertiesDialog"));
 
     // 业务页挂进原生壳（须在 show/exec 之前）。工厂非 QObject——挂对话框

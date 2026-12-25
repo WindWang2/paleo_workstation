@@ -32,7 +32,7 @@ void StratigraphyPage::chooseResource() {
  }
  bool ok=false;const QString label=QInputDialog::getItem(this,tr("选择输入资料"),tr("资料类型"),labels,0,false,&ok);if(!ok)return;
  const int index=labels.indexOf(label);const auto *well=m_wells->currentItem();
- if(index<6&&!well)return;
+ if(index<6&&!well){setStatus(tr("请先在左侧井列表选中一口井，再选择该井的资料"));return;}
  const auto wellId=well?well->data(Qt::UserRole).toLongLong():0;
  const QString kind=index>=6?QStringLiteral("horizons"):index>=3?QStringLiteral("intervals"):kinds[index];
  const auto resources=m_workflow->resources(index>=6?0:wellId,kind);QStringList choices{tr("自动优选")};

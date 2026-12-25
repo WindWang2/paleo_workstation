@@ -49,9 +49,19 @@ void PaleoMainWindow::showTimeDepthAlignment(const QStringList &ids){
 void PaleoMainWindow::startSeismicStratigraphyRefresh(const QString &note){
   // 工程路径与可写性在 GUI 线程取定；重建本身只依赖路径，可在池线程执行。
   auto *catalog=m_previewDoc?m_previewDoc->catalog():nullptr;
-  if(!catalog||catalog->refusesWrites())return;
+  const QString prefix=note.isEmpty()?QString():note+QStringLiteral("；");
+  const auto blocked=[this,prefix](const QString &why){
+    const QString text=prefix+tr("地震层位道未重建：%1").arg(why);
+    statusBar()->showMessage(text,15000);
+    setProperty("paleo.stratigraphyRefreshBlocked",text);
+  };
+  if(!catalog){blocked(tr("工程目录不可用"));return;}
+  if(catalog->refusesWrites()){blocked(tr("工程目录不可写"));return;}
   const QString projectDir=catalog->projectDir();
-  if(projectDir.isEmpty()||!QFileInfo::exists(areaModelDirectory(projectDir)+QStringLiteral("/data.sqlite")))return;
+  if(projectDir.isEmpty()||!QFileInfo::exists(areaModelDirectory(projectDir)+QStringLiteral("/data.sqlite"))){
+    blocked(tr("缺少工区模型 data.sqlite"));return;
+  }
+  setProperty("paleo.stratigraphyRefreshBlocked",QVariant());
   // 重建只能串行：A 发布后，若 B 仍读旧 head 会被版本检查拒绝，留下 A 的旧口径。
   // 新请求合并为一次后续重建，且使用当时的最新优选/口径；换工程则取消旧任务。
   if(m_seismicRefreshTask){
@@ -139,6 +149,7 @@ struct ExactTimeDepthFields {
 }
 
 void PaleoMainWindow::showInterpretationSelection(const QStringList &ids) {
+  setProperty("paleo.stratigraphyRefreshBlocked",QVariant());
   const QPointer<DocumentSession> document=m_documentSession;
   if(!document || document->readOnly())return;
   QString error;
@@ -251,5 +262,10 @@ void PaleoMainWindow::showInterpretationSelection(const QStringList &ids) {
     if(result.pending){buttons->setEnabled(false);message->setText(tr("正在核验所选关系与对象修订…"));}
     else {pendingId.clear();message->setText(result.error);}
   });
-  if(dialog.exec()==QDialog::Accepted)statusBar()->showMessage(tr("文档解释选择已保存"),15000);
+  if(dialog.exec()==QDialog::Accepted){
+    const QString blocked=property("paleo.stratigraphyRefreshBlocked").toString();
+    setProperty("paleo.stratigraphyRefreshBlocked",QVariant());
+    statusBar()->showMessage(blocked.isEmpty()?tr("文档解释选择已保存")
+        :tr("文档解释选择已保存；%1").arg(blocked),15000);
+  }
 }

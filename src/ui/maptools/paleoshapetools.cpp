@@ -159,7 +159,10 @@ void PaleoDrawCircleTool::emitCircle(const QgsPointXY *cursor)
   const auto geometry = PaleoShapePreview::geometry(QStringLiteral("circle"), captureCurve(),
       currentVectorLayer(), mCanvas, cursor);
   if (geometry.isNull())
+  {
+    emit messageEmitted(tr("无法生成圆形约束：坐标转换失败或半径为零"), Qgis::MessageLevel::Warning);
     return;
+  }
   stopCapturing();
   m_shapePreview->clear();
   emit constraintDrawn(geometry.asWkt(17));
@@ -246,7 +249,10 @@ void PaleoDrawEllipseTool::emitEllipse(const QgsPointXY *cursor)
   const auto geometry = PaleoShapePreview::geometry(QStringLiteral("ellipse"), captureCurve(),
       currentVectorLayer(), mCanvas, cursor);
   if (geometry.isNull())
+  {
+    emit messageEmitted(tr("无法生成椭圆约束：坐标转换失败或轴长为零"), Qgis::MessageLevel::Warning);
     return;
+  }
   stopCapturing();
   m_shapePreview->clear();
   emit constraintDrawn(geometry.asWkt(17));

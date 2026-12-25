@@ -54,6 +54,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EvolutionPlayerPanel : public QWidget
     void setPlaying( bool playing );
     // 与 HorizonChipBar 共用的切换口径（编辑守卫 + 双服务同步）。
     bool switchHorizon( const QString &horizon );
+    void noteSwitchRefused( const QString &reason );
 
     SelectionContext *m_selection = nullptr;
     QgisLayerService *m_layers = nullptr;

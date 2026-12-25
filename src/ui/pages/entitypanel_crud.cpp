@@ -132,6 +132,7 @@ void EntityPanel::beginCreateEntity()
                                  : e.entityType == QLatin1String("planned")
                                      ? QStringLiteral("planned")
                                      : QStringLiteral("aux"));
+  bool undoable = false;
   if (m_cmdSvc)
   {
     // P1-W6：走命令服务（守卫/回执确认后再报成功）。
@@ -143,6 +144,7 @@ void EntityPanel::beginCreateEntity()
                                                     : r.items.first().reason));
       return;
     }
+    undoable = r.undoable;
     if (m_history)
       m_history->push(tr("新建实体 %1").arg(name));
   }
@@ -154,6 +156,7 @@ void EntityPanel::beginCreateEntity()
       emit statusMessage(tr("新建实体失败：%1").arg(m_stack->lastError()));
       return;
     }
+    undoable = true;
     if (m_history)
       m_history->push(tr("新建实体 %1").arg(name));
   }
@@ -168,17 +171,29 @@ void EntityPanel::beginCreateEntity()
   }
   refresh();
   emit entityRefreshRequested();
-  emit statusMessage(tr("已新建实体「%1」（可撤销）").arg(name));
+  emit statusMessage(undoable ? tr("已新建实体「%1」（可撤销）").arg(name)
+                              : tr("已新建实体「%1」").arg(name));
 }
 
 void EntityPanel::beginRenameEntity(const QString &entityId)
 {
   using namespace paleo::dataops;
-  if (!m_ctx.valid() || entityId.isEmpty())
+  if (!m_ctx.valid())
+  {
+    emit statusMessage(tr("工程未打开——无法重命名实体"));
     return;
+  }
+  if (entityId.isEmpty())
+  {
+    emit statusMessage(tr("未选中实体——无法重命名"));
+    return;
+  }
   const CatalogEntity e = m_ctx.cat->entityById(entityId);
   if (e.id.isEmpty())
+  {
+    emit statusMessage(tr("实体已不在目录中——无法重命名"));
     return;
+  }
   EntityEditDialog dlg(this);
   dlg.setStorageContext(m_project);
   dlg.loadEntity(e, m_ctx.entityOverrides ? m_ctx.entityOverrides->overrideFor(e.id)
@@ -266,11 +281,22 @@ void EntityPanel::beginRenameEntity(const QString &entityId)
 void EntityPanel::beginDeleteEntity(const QString &entityId)
 {
   using namespace paleo::dataops;
-  if (!m_ctx.valid() || entityId.isEmpty())
+  if (!m_ctx.valid())
+  {
+    emit statusMessage(tr("工程未打开——无法删除实体"));
     return;
+  }
+  if (entityId.isEmpty())
+  {
+    emit statusMessage(tr("未选中实体——无法删除"));
+    return;
+  }
   const CatalogEntity e = m_ctx.cat->entityById(entityId);
   if (e.id.isEmpty())
+  {
+    emit statusMessage(tr("实体已不在目录中——无法删除"));
     return;
+  }
   const int assetCount = int(m_ctx.cat->linksForEntity(entityId).size());
   EntityDeleteDialog dlg(assetCount, this);
   if (dlg.exec() != QDialog::Accepted)

@@ -9,6 +9,7 @@
 
 class QComboBox;
 class QGroupBox;
+class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
 
@@ -28,6 +29,7 @@ public:
 
   void setObjects(const QVector<VdbChoice> &objects);
   void setWorkAreas(const QVector<VdbChoice> &workAreas);
+  void showError(const QString &text);
 
   void applyTo(QVector<VdbExchangeWorkflow::UploadItemInput> &items, const QVector<int> &rows) const;
 
@@ -44,6 +46,7 @@ private:
   QComboBox *m_objectName = nullptr;
   QComboBox *m_workArea = nullptr;
   QPlainTextEdit *m_description = nullptr;
+  QLabel *m_searchError = nullptr;
 
   QGroupBox *m_strataGroup = nullptr;
   QLineEdit *m_wellbore = nullptr;

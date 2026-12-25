@@ -127,6 +127,8 @@ ValidatePage::ValidatePage(ValidationWorkflow *wf, QWidget *parent)
       run->setEnabled(true);
       run->setText(tr("运行验证"));
       run->setToolTip(QString());
+      // startValidation 仅在已有任务仍在跑时返回 false。
+      showStatus(tr("验证未能开始：已有验证任务正在运行"));
     }
   });
 

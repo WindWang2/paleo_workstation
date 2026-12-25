@@ -210,6 +210,7 @@ private:
     void updateSectionPreview();          // 已拾点+悬停点 → 顶面橡皮线
     void commitSectionPath();
     void cancelSectionPick();
+    void notifySectionPickTooShort(); // 不足两点：回车/双击不得无声吞掉
 
     SeismicCameraController camera_;
     SeismicSliceRenderer sliceRenderer_;

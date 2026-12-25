@@ -14,6 +14,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QTableWidget>
 #include <QUuid>
 #include <QVBoxLayout>
@@ -87,8 +88,17 @@ void DataExportDialog::schedulePreview() {
 }
 void DataExportDialog::refreshVersions() {
   const bool original = m_scope->currentIndex() == 1;
+  const bool withSources = m_scope->currentIndex() == 2;
   m_format->setEnabled(!original);
-  m_references->setEnabled(m_scope->currentIndex() == 2);
+  m_references->setEnabled(withSources);
+  // 勾选态即请求：范围不含制作源数据时取消勾选，避免禁用后仍看起来会导出。
+  if (!withSources) {
+    const QSignalBlocker block(m_references);
+    m_references->setChecked(false);
+    m_references->setToolTip(tr("仅在导出「成果及其制作源数据」时可以附带参考资料。"));
+  } else {
+    m_references->setToolTip(QString());
+  }
   for (int row = 0; row < m_assetIds.size(); ++row) {
     const auto asset = m_catalog->assetById(m_assetIds[row]);
     auto *name = new QTableWidgetItem(asset.displayName); name->setFlags(name->flags() & ~Qt::ItemIsEditable);
@@ -155,7 +165,7 @@ paleo::exporting::DataRequest DataExportDialog::request() const {
   DataRequest result;
   result.scope = m_scope->currentIndex() == 1 ? Scope::Original : m_scope->currentIndex() == 2 ? Scope::Sources : Scope::Current;
   result.format = result.scope == Scope::Original ? DataFormat::Native : DataFormat(m_format->currentIndex());
-  result.includeReferences = m_references->isEnabled() && m_references->isChecked();
+  result.includeReferences = m_references->isChecked();
   result.destination = QDir(m_directory->text()).filePath("paleo_export_" +
       QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss") + "_" + QUuid::createUuid().toString(QUuid::Id128).left(8));
   for (int row = 0; row < m_versions->rowCount(); ++row) {

@@ -818,13 +818,36 @@ void MappingWorkbenchCommandController::handleCommand(const QString &action, con
       const auto choice = PaleoNotify::askSaveDiscard(d.dialogParent, PaleoNotify::AskIcon::Question,
           WorkbenchText::tr("切换编辑图层"), WorkbenchText::tr("当前正在编辑「%1」。如何处理本次编辑？").arg(previousName),
           WorkbenchText::tr("保存并继续"), WorkbenchText::tr("放弃并继续"), WorkbenchText::tr("返回当前副本"));
-      if (choice == PaleoNotify::SaveChoice::Cancel || !previous || !postModalUsable(d, action, &error) ||
+      const auto reportSwitchFailure = [&](const QString &fallback) {
+        const QString message = error.isEmpty() ? fallback : error;
+        if (d.page) d.page->showMessage(message);
+        if (d.statusBar) d.statusBar->showMessage(message, 10000);
+        reportWorkbenchFailure(action, message);
+      };
+      if (choice == PaleoNotify::SaveChoice::Cancel) return;
+      if (!previous || !postModalUsable(d, action, &error) ||
           !d.edit || !d.edit->isEditing() || previous != d.edit->currentLayerObj() ||
-          (d.projectSession && session != d.projectSession()) || d.page->horizon() != h) return;
+          (d.projectSession && session != d.projectSession()) || d.page->horizon() != h) {
+        reportSwitchFailure(WorkbenchText::tr("编辑会话已变化，未切换图层"));
+        return;
+      }
       if (choice == PaleoNotify::SaveChoice::Save) {
-        if (!d.edit->saveEditing() || !d.workbench || d.workbench->hasUnpublishedChanges(previousId)) return;
-      } else if (!d.edit->cancelEditing()) return;
-      if (!postModalUsable(d, action, &error) || (d.projectSession && session != d.projectSession())) return;
+        if (!d.edit->saveEditing()) {
+          reportSwitchFailure(WorkbenchText::tr("画布编辑未能提交，请检查编辑提示"));
+          return;
+        }
+        if (!d.workbench || d.workbench->hasUnpublishedChanges(previousId)) {
+          reportSwitchFailure(WorkbenchText::tr("仍有未发布修改，未切换图层"));
+          return;
+        }
+      } else if (!d.edit->cancelEditing()) {
+        reportSwitchFailure(WorkbenchText::tr("未能放弃当前编辑，未切换图层"));
+        return;
+      }
+      if (!postModalUsable(d, action, &error) || (d.projectSession && session != d.projectSession())) {
+        reportSwitchFailure(WorkbenchText::tr("工程已切换，未继续"));
+        return;
+      }
     }
   }
   if (entersDraft && d.navigation.activateMappingCanvas) d.navigation.activateMappingCanvas();

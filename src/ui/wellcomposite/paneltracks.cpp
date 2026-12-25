@@ -308,7 +308,13 @@ void WellCompositePanel::onTrackConfigRequested(int trackIndex)
 
   const auto track = m_canvas->tracks().at(trackIndex); // 拷贝 shared_ptr：后续跨 exec()
   if (!track->documentTrackId().isEmpty())
+  {
+    const QString why = tr("文档绑定道不能在这里配置：曲线和样点来自井文档的当前测深窗口");
+    if (m_lblStatus)
+      m_lblStatus->setText(why);
+    PaleoNotify::information(this, tr("道配置"), why);
     return;
+  }
   TrackSpec initial = TrackRegistry::instance().captureSpec(track);
   if (initial.typeId.isEmpty())
     initial.typeId = TrackRegistry::typeIdForEnum(track->type());

@@ -65,11 +65,22 @@ public:
     m_list->horizontalHeader()->setStretchLastSection(true);
     lay->addWidget(m_list, 1);
     auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(box, &QDialogButtonBox::accepted, this, [this] {
+      if (!selectedEntityId().isEmpty()) {
+        accept();
+        return;
+      }
+      PaleoNotify::information(this, tr("选择目标实体"),
+                               tr("没有可见的匹配实体。请修改搜索，或点选列表中的一行。"));
+    });
     connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(m_search, &QLineEdit::textChanged, this, [this] { refilter(); });
-    connect(m_list, &QTableWidget::cellDoubleClicked, this, &QDialog::accept);
+    connect(m_list, &QTableWidget::cellDoubleClicked, this, [this](int, int) {
+      if (!selectedEntityId().isEmpty())
+        accept();
+    });
     lay->addWidget(box);
+    refilter();
   }
 
   // 实体全量装填（entityType 过滤 + override 显示名）。
@@ -101,10 +112,16 @@ public:
   }
   QString selectedEntityId() const
   {
-    const QList<QTableWidgetItem *> sel = m_list->selectedItems();
-    if (sel.isEmpty())
-      return QString();
-    return sel.front()->data(Qt::UserRole).toString();
+    // 过滤只藏行：隐藏行即使仍处于选中态，也不能作为确定目标。
+    for (QTableWidgetItem *it : m_list->selectedItems())
+    {
+      if (!it || m_list->isRowHidden(it->row()))
+        continue;
+      const QString id = it->data(Qt::UserRole).toString();
+      if (!id.isEmpty())
+        return id;
+    }
+    return QString();
   }
 
 private:
@@ -115,13 +132,39 @@ private:
   void refilter()
   {
     const QString needle = m_search->text().trimmed();
+    const int selectedRow = m_list->currentRow();
+    int firstVisible = -1;
+    bool selectedVisible = false;
     for (int r = 0; r < m_list->rowCount(); ++r)
     {
+      auto *name = m_list->item(r, 0);
+      auto *type = m_list->item(r, 1);
       const bool hit = needle.isEmpty() ||
-                       m_list->item(r, 0)->text().contains(needle, Qt::CaseInsensitive) ||
-                       m_list->item(r, 1)->text().contains(needle, Qt::CaseInsensitive);
+                       (name && name->text().contains(needle, Qt::CaseInsensitive)) ||
+                       (type && type->text().contains(needle, Qt::CaseInsensitive));
       m_list->setRowHidden(r, !hit);
+      if (!hit)
+        continue;
+      if (firstVisible < 0)
+        firstVisible = r;
+      if (r == selectedRow)
+        selectedVisible = true;
     }
+    // 当前选中被滤掉时改选第一条可见行；没有命中则清空，避免确定挂到看不见的实体。
+    if (!selectedVisible)
+    {
+      m_list->clearSelection();
+      if (firstVisible >= 0)
+        m_list->selectRow(firstVisible);
+    }
+    if (auto *box = findChild<QDialogButtonBox *>())
+      if (auto *ok = box->button(QDialogButtonBox::Ok))
+      {
+        const bool ready = !selectedEntityId().isEmpty();
+        ok->setEnabled(ready);
+        ok->setToolTip(ready ? QString()
+                             : tr("没有可见的匹配实体，请修改搜索或点选一行"));
+      }
   }
   QLineEdit *m_search = nullptr;
   QTableWidget *m_list = nullptr;

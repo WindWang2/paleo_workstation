@@ -72,7 +72,11 @@ void WellCompositeHeader::paintEvent(QPaintEvent * /*event*/)
 
     if (trackHeadRect.right() >= 0 && trackHeadRect.left() <= width())
     {
+      QString savedTitle;
+      const bool feetTitle = prepareFeetDepthTitle(t, &savedTitle);
       t->paintHeader(p, trackHeadRect, m_canvas->hoverDepth());
+      if (feetTitle)
+        t->setTitle(savedTitle);
 
       // D7.2 焦点环：焦点道 2px primary 描边（DESIGN.md focus-ring，不用虚线框）
       if (vis.at(vi) == m_canvas->focusTrackIndex())

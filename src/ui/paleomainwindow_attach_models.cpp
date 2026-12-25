@@ -501,7 +501,11 @@ void PaleoMainWindow::attachPropertyModel(PropertyModelWorkflow *wf,
               if (!m_propModelTask)
               {
                 m_propModelRunning = false;
-                m_propModelPanel->setBusy(false);
+                const QString why =
+                    tr("无法启动属性建模任务（输出准备失败或已有任务在进行）");
+                m_propModelPanel->showResult(false, why);
+                if (statusBar())
+                  statusBar()->showMessage(tr("属性建模失败：无法启动任务"), 8000);
                 return;
               }
               // #163：进度经任务对象回主线程（任务属服务，服务排空前不析构），

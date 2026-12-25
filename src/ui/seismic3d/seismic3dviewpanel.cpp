@@ -690,19 +690,23 @@ void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
     lay->addWidget(new QLabel(QStringLiteral("–"), bar));
     lay->addWidget(spinRangeMax_);
     connect(cboColorMap_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
+        if (idx >= cboColorMap_->count() - 1) {
+            openCustomColorMapEditor(); // 标签先拨回上一档，避免「自定义…」对不上画面
+            return;
+        }
         agentBridge().noteUserField(QStringLiteral("color"));
         if (idx <= 0) {
             customCmapActive_ = false;
+            cboColorMap_->setProperty("paleo.cmapApplied", idx);
             // 默认：恢复引擎预烘焙 rgba（缓存里保留的原始副本重传）
             for (int slot = 0; slot < 3; ++slot)
                 if (cachedReady_[static_cast<std::size_t>(slot)])
                     recolorizeSlice(static_cast<SeismicSliceSlot>(slot));
             return;
         }
-        if (idx >= cboColorMap_->count() - 1)
-            return; // "自定义…"：由编辑器设置
         cmap_ = Seismic3DColorMap::preset(cboColorMap_->itemText(idx));
         customCmapActive_ = true;
+        cboColorMap_->setProperty("paleo.cmapApplied", idx);
         for (int slot = 0; slot < 3; ++slot)
             if (cachedReady_[static_cast<std::size_t>(slot)])
                 recolorizeSlice(static_cast<SeismicSliceSlot>(slot));
@@ -740,16 +744,10 @@ void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
             if (okP && c.isValid() && pos >= 0.0 && pos <= 1.0)
                 stops.push_back({float(pos), c.rgba()});
         }
-        if (stops.size() >= 2) {
-            agentBridge().noteUserField(QStringLiteral("color"));
-            cmap_.setName(tr("自定义"));
-            cmap_.setStops(stops);
-            customCmapActive_ = true;
-            cboColorMap_->setCurrentIndex(cboColorMap_->count() - 1);
-            for (int slot = 0; slot < 3; ++slot)
-                if (cachedReady_[static_cast<std::size_t>(slot)])
-                    recolorizeSlice(static_cast<SeismicSliceSlot>(slot));
-        }
+        if (stops.size() >= 2)
+            applyCustomColorStops(stops);
+        else
+            showInlineWarning(tr("自定义色标至少需要两个合法控制点（位置 0..1，颜色 #RRGGBB），画面未改"));
     });
     connect(sliderAlpha_, &QSlider::valueChanged, this, [this](int v) {
         setSliceAlpha(v / 100.0f);
@@ -805,8 +803,7 @@ void Seismic3DViewPanel::buildRenderControls(QHBoxLayout *lay, QWidget *bar) {
             btnFence_->setChecked(false);
             if (!enterObliqueSectionPick()) {
                 btnOblique_->setChecked(false);
-                paleo::qgis::logMessage(tr("斜剖面拾取需要先加载地震体"),
-                                        QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Info);
+                showInlineWarning(tr("斜剖面拾取需要先加载地震体"));
             }
         } else if (viewport_ && viewport_->isSectionPickMode()) {
             viewport_->setSectionPickMode(false);
@@ -817,8 +814,7 @@ void Seismic3DViewPanel::buildRenderControls(QHBoxLayout *lay, QWidget *bar) {
             btnOblique_->setChecked(false);
             if (!enterFenceSectionPick()) {
                 btnFence_->setChecked(false);
-                paleo::qgis::logMessage(tr("栅栏剖面拾取需要先加载地震体"),
-                                        QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Info);
+                showInlineWarning(tr("栅栏剖面拾取需要先加载地震体"));
             }
         } else if (viewport_ && viewport_->isSectionPickMode()) {
             viewport_->setSectionPickMode(false);
@@ -1198,8 +1194,11 @@ bool Seismic3DViewPanel::enterFenceSectionPick() {
 void Seismic3DViewPanel::requestLineSection(const std::vector<glm::ivec2> &pathPoints) {
     agentBridge().beforeUnsupportedMode(QStringLiteral("line_content"));
     auto vol = volume();
-    if (!vol || !vol->IsLoaded() || pathPoints.size() < 2)
+    if (!vol || !vol->IsLoaded() || pathPoints.size() < 2) {
+        if (pathPoints.size() >= 2)
+            showInlineWarning(tr("任意剖面需要先加载地震体"));
         return;
+    }
 
     if (taskSvc_) {
         QPointer<Seismic3DViewPanel> guard(this);
@@ -1216,15 +1215,12 @@ void Seismic3DViewPanel::requestLineSection(const std::vector<glm::ivec2> &pathP
                     guard->cachedLinePath_ = pathPoints;
                     guard->cachedLineReady_ = true;
                     guard->viewport_->updateLineSlice(pathPoints, *image);
-                } else if (success) {
-                    paleo::qgis::logMessage(
-                        QObject::tr("任意剖面提取列数不足（路径可能全部落空）：%1 列")
-                            .arg(stats.columns),
-                        QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
                 } else {
-                    paleo::qgis::logMessage(
-                        QObject::tr("任意剖面提取失败：%1").arg(error),
-                        QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
+                    const QString why = success
+                        ? QObject::tr("任意剖面提取列数不足（路径可能全部落空）：%1 列").arg(stats.columns)
+                        : QObject::tr("任意剖面提取失败：%1").arg(error);
+                    paleo::qgis::logMessage(why, QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
+                    guard->showInlineWarning(why);
                 }
             });
         return;
@@ -1240,8 +1236,9 @@ void Seismic3DViewPanel::requestLineSection(const std::vector<glm::ivec2> &pathP
         cachedLineReady_ = true;
         viewport_->updateLineSlice(pathPoints, image);
     } else {
-        paleo::qgis::logMessage(tr("任意剖面提取失败：%1").arg(QString::fromStdString(err)),
-                                QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
+        const QString why = tr("任意剖面提取失败：%1").arg(QString::fromStdString(err));
+        paleo::qgis::logMessage(why, QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
+        showInlineWarning(why);
     }
 }
 
@@ -1341,12 +1338,7 @@ void Seismic3DViewPanel::setStackModeEnabled(bool enabled) {
         requestStackLayers();
 }
 
-// A1/A2（wave/deepen-perf）堆叠层取数通道：
-// - paged 通道且体量估算 ≤ 256MB：一次 ReadVoxelWindow 取整窗（按激活 LOD
-//   降采样 IL/XL），16 层平面就地切出——16 次逐层请求 → 1 次体窗请求
-//   （页面读取/解码只走一遍）。
-// - 其余（直读/工作区后端、或大体量细层超预算）：逐层切片回落。直读后端的
-//   引擎体窗是逐道顺序整读（无 mmap 并行窄读优势），逐层反而更省。
+// A1/A2：分页且体量 ≤256MB 时一次体窗切 16 层，否则逐层窄读。
 qint64 Seismic3DViewPanel::estimateStackWindowBytes() const {
     auto vol = volume();
     if (!vol || !vol->IsLoaded())
@@ -1365,11 +1357,15 @@ void Seismic3DViewPanel::requestStackLayers() {
     if (!stackMode_ || stackExtracting_)
         return;
     auto vol = volume();
-    if (!vol || !vol->IsLoaded())
+    if (!vol || !vol->IsLoaded() || vol->SampleMax() <= 0) {
+        showInlineWarning(tr("体渲染需要先加载带采样轴的地震体"));
+        if (btnStack_ && btnStack_->isChecked())
+            btnStack_->setChecked(false);
+        else if (stackMode_)
+            setStackModeEnabled(false);
         return;
+    }
     const int sampleMax = vol->SampleMax();
-    if (sampleMax <= 0)
-        return;
     constexpr int kLayers = SeismicSliceRenderer::kMaxStackLayers;
     std::vector<int> samples;
     samples.reserve(kLayers);
@@ -1438,40 +1434,44 @@ void Seismic3DViewPanel::requestStackLayersPerLayer(const std::vector<int> &samp
     stackExtracting_ = true;
     stackTargetLayers_ = layerCount;
     auto remaining = std::make_shared<int>(layerCount);
+    auto failed = std::make_shared<int>(0);
+    auto lastError = std::make_shared<QString>();
     const quint64 generation = volumeGeneration_;
     for (int i = 0; i < layerCount; ++i) {
         const int sample = samples[std::size_t(i)];
         const int layerIdx = i;
         QPointer<Seismic3DViewPanel> guard(this);
-        auto dispatch = [this, guard, vol, sample, layerIdx, remaining, generation]() {
+        auto dispatch = [this, guard, vol, sample, layerIdx, remaining, failed, lastError, generation]() {
             if (taskSvc_) {
                 taskSvc_->startSliceExtraction(
                     vol, SgySliceType::Time, sample,
-                    [guard, layerIdx, sample, remaining, generation](bool ok, std::shared_ptr<const SgySliceImage> img, const QString &) {
-                        if (guard && guard->volumeGeneration_ != generation)
+                    [guard, layerIdx, sample, remaining, failed, lastError, generation](
+                        bool ok, std::shared_ptr<const SgySliceImage> img, const QString &error) {
+                        if (!guard || guard->volumeGeneration_ != generation)
                             return; // 换体作废：旧体结果不贴新体
-                        if (ok && img && guard && guard->stackMode_) {
+                        const bool applied = ok && img && guard->stackMode_;
+                        if (applied) {
                             guard->cachedStackImages_[std::size_t(layerIdx)] = *img; // D7.1
                             guard->cachedStackSamples_[std::size_t(layerIdx)] = sample;
                             guard->cachedStackReady_[std::size_t(layerIdx)] = true;
                             guard->viewport_->updateStackLayer(layerIdx, sample, *img);
                         }
-                        if (guard && --(*remaining) == 0)
-                            guard->stackExtracting_ = false;
+                        guard->finishStackLayer(applied, error, *remaining, *failed, *lastError);
                     }, pagedPath_, true, chunkWorkspace_);
             } else {
                 SgySliceImage img;
                 std::string err;
-                if (vol->ExtractSlice(SgySliceType::Time, sample, img, err)) {
-                    if (guard && guard->stackMode_) {
-                        guard->cachedStackImages_[std::size_t(layerIdx)] = img; // D7.1
-                        guard->cachedStackSamples_[std::size_t(layerIdx)] = sample;
-                        guard->cachedStackReady_[std::size_t(layerIdx)] = true;
-                        guard->viewport_->updateStackLayer(layerIdx, sample, img);
-                    }
+                const bool extracted = vol->ExtractSlice(SgySliceType::Time, sample, img, err);
+                const bool applied = extracted && guard && guard->stackMode_;
+                if (applied) {
+                    guard->cachedStackImages_[std::size_t(layerIdx)] = img; // D7.1
+                    guard->cachedStackSamples_[std::size_t(layerIdx)] = sample;
+                    guard->cachedStackReady_[std::size_t(layerIdx)] = true;
+                    guard->viewport_->updateStackLayer(layerIdx, sample, img);
                 }
-                if (guard && --(*remaining) == 0)
-                    guard->stackExtracting_ = false;
+                if (guard)
+                    guard->finishStackLayer(applied, QString::fromStdString(err),
+                                            *remaining, *failed, *lastError);
             }
         };
         dispatch();

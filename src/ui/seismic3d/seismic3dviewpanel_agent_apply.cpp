@@ -378,6 +378,7 @@ void AgentSeismic3DPanelBridge::syncControls() const {
                 index = panel_->cboColorMap_->count() - 1; // 自定义…
         }
         panel_->cboColorMap_->setCurrentIndex(index);
+        panel_->cboColorMap_->setProperty("paleo.cmapApplied", index);
     }
 }
 

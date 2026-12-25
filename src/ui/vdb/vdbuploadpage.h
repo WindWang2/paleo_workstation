@@ -50,6 +50,7 @@ public:
   void setConnected(bool connected);
   void setProjectOpen(bool open, bool hasGeoreference = false, const QString &projectCrs = {});
   void setBusy(bool busy);
+  void showError(const QString &text);
   void setConfirm(const VdbConfirm &confirm);
   void finishRun(const QVector<VdbUploadResult> &results);
 
@@ -161,6 +162,7 @@ private:
   QStackedWidget *m_content = nullptr;
   QLabel *m_empty = nullptr;
   QLabel *m_blocker = nullptr;
+  QLabel *m_requestError = nullptr;
   QLabel *m_summary = nullptr;
   QPushButton *m_selectAll = nullptr;
   QPushButton *m_clearAll = nullptr;

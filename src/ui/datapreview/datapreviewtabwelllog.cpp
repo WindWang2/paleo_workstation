@@ -97,6 +97,45 @@ QVector<WellComposite::FormationInterval> displayedFormations(
       [](const auto &formation) { return !std::isfinite(formation.bottomDepth) || formation.bottomDepth <= formation.topDepth; }), formations.end());
   return formations;
 }
+
+// 缺体或列号越界：记入页内警告后跳过，不让整页失败。
+void noteSkippedWellCurve(QStringList &warnings, const WellCurveRef &ref,
+                          const QList<LasCurve> *body,
+                          const QHash<QString, LasDoc> &siblings)
+{
+  const QString curve = ref.mnemonic.isEmpty() ? DataPreviewTabs::tr("未命名曲线")
+                                                : ref.mnemonic;
+  const QString fileName = QFileInfo(ref.path).fileName();
+  const QString file = fileName.isEmpty() ? ref.path : fileName;
+  QString why;
+  if (!body || body->isEmpty())
+  {
+    const auto readError = [&siblings](const QString &key) {
+      const auto it = siblings.constFind(key);
+      return it == siblings.cend() ? QString() : it->error;
+    };
+    why = readError(ref.path);
+    if (why.isEmpty())
+      why = readError(QFileInfo(ref.path).absoluteFilePath());
+    if (why.isEmpty())
+    {
+      const QString abs = QFileInfo(ref.path).absoluteFilePath();
+      for (auto it = siblings.cbegin(); it != siblings.cend() && why.isEmpty(); ++it)
+        if (QFileInfo(it.key()).absoluteFilePath() == abs)
+          why = it->error;
+    }
+    if (why.isEmpty())
+      why = DataPreviewTabs::tr("没有数据体或解析失败");
+  }
+  else
+  {
+    why = DataPreviewTabs::tr("列号 %1 越界（共 %2 列）").arg(ref.column).arg(body->size());
+  }
+  const QString line =
+      DataPreviewTabs::tr("未装入曲线 %1（%2）：%3").arg(curve, file, why);
+  if (!warnings.contains(line))
+    warnings << line;
+}
 }
 
 QWidget *DataPreviewTabs::buildWellLogContent(
@@ -294,7 +333,7 @@ QWidget *DataPreviewTabs::buildWellLogContent(
             {
               const QList<LasCurve> *body = lasBodyFor(ref.path, abs, curves, siblings);
               if (!body || body->isEmpty() || ref.column <= 0 || ref.column >= body->size())
-                continue; // 兄弟文件解析失败：跳过，不让整页失败
+              { noteSkippedWellCurve(axisWarnings, ref, body, siblings); continue; }
               QVector<double> md;
               QString error;
               if (!WellLogSet::mdAxisInMetres(ref, *body, &md, &error))

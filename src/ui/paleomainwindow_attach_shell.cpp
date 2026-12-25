@@ -85,7 +85,21 @@
 #include <QToolButton>
 
 namespace {
-bool locatorHorizonAccepted(QgisLayerService *layers, const QString &horizon)
+void reportStatus(QStatusBar *bar, const QString &msg, Qgis::MessageLevel level)
+{
+  QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), level);
+  if (bar)
+    bar->showMessage(msg, 12000);
+}
+
+void reportLayoutCreateFailed(PaleoMainWindow *host, const QString &msg, bool critical = false)
+{
+  reportStatus(host ? host->statusBar() : nullptr, msg,
+               critical ? Qgis::MessageLevel::Critical : Qgis::MessageLevel::Warning);
+  PaleoNotify::warning(host, PaleoMainWindow::tr("图件设计"), msg);
+}
+
+bool locatorHorizonAccepted(QgisLayerService *layers, const QString &horizon, QStatusBar *bar)
 {
   if (!layers)
     return true;
@@ -93,9 +107,9 @@ bool locatorHorizonAccepted(QgisLayerService *layers, const QString &horizon)
   layers->setActiveHorizon(horizon);
   if (layers->activeHorizon() == horizon)
     return true;
-  QgsMessageLog::logMessage(
-      PaleoMainWindow::tr("正在编辑未保存内容——先保存或放弃编辑，再切换层位（定位器切换已拒绝）"),
-      QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+  reportStatus(bar,
+               PaleoMainWindow::tr("正在编辑未保存内容——先保存或放弃编辑，再切换层位（定位器切换已拒绝）"),
+               Qgis::MessageLevel::Warning);
   return false;
 }
 
@@ -218,13 +232,13 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
       QString editingName;
       if (m_layerSvc && m_layerSvc->isEditingAnyLayer(&editingName))
       {
-        QgsMessageLog::logMessage(
+        const QString msg =
             tr("正在编辑「%1」——先保存或放弃编辑，再切换层位（定位器切换已拒绝）")
-                .arg(editingName),
-            QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+                .arg(editingName);
+        reportStatus(statusBar(), msg, Qgis::MessageLevel::Warning);
         return;
       }
-      if (!locatorHorizonAccepted(m_layerSvc, h))
+      if (!locatorHorizonAccepted(m_layerSvc, h, statusBar()))
         return;
       if (m_selection)
         m_selection->setActiveHorizon(h);
@@ -531,8 +545,8 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
     connect(designerAct, &QAction::triggered, this, [this, layoutSvc] {
       if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
       {
-        QgsMessageLog::logMessage(tr("无打开工程 — 无法创建布局"),
-                                QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+        const QString msg = tr("无打开工程 — 无法创建布局");
+        reportLayoutCreateFailed(this, msg);
         return;
       }
       static int s_layoutSeq = 0;
@@ -541,8 +555,8 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
           tr("布局 %1").arg(++s_layoutSeq), &err);
       if (!layout)
       {
-        QgsMessageLog::logMessage(tr("创建布局失败：%1").arg(err),
-                                QStringLiteral("Paleo"), Qgis::MessageLevel::Critical);
+        const QString msg = tr("创建布局失败：%1").arg(err);
+        reportLayoutCreateFailed(this, msg, true);
         return;
       }
       auto *shell = newLayoutShell(layout); // #85 任务池 + #748 撤销组作用域
@@ -806,8 +820,10 @@ void PaleoMainWindow::attachReleasePanel(PaleoProjectStore *store)
         },
         [store]() { return store->isReadOnly(); });
     connect(releasePanel, &ReleasePanel::statusMessage, this,
-            [](const QString &msg) {
+            [this](const QString &msg) {
               QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::MessageLevel::Info);
+              if (statusBar())
+                statusBar()->showMessage(msg, 12000);
             });
     if (m_projectSvc)
       connect(m_projectSvc, &QgisProjectService::projectOpened, releasePanel,

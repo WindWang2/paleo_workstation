@@ -326,17 +326,16 @@ void DataListPanel::renderAssetPage()
       connect(ok, &QPushButton::clicked, this,
               [this, catGuard = QPointer<DataCatalog>(cat), assetId = a.id,
                role = unresolvedRole, combo, clearPending]() {
-                clearPending();
                 DataCatalog *cat = catGuard; // 行控件活到下次重灌：壳换绑/销毁
                                              // catalog 后点击不得解引用野指针
-                if (!cat)
-                  return;
+                if (!cat) {
+                  emit statusMessage(tr("挂接失败：数据目录不可用")); return; }
                 const QString eid = combo->currentData().toString();
                 // 身份寻址（T28）：点击时刻重扫——刷新与点击之间 links()
                 // 变过也命中本资产的这条未决链接。
                 const int idx = indexOfLink(cat, assetId, role, QString());
-                if (eid.isEmpty() || idx < 0)
-                  return;
+                if (eid.isEmpty() || idx < 0) {
+                  emit statusMessage(tr("挂接失败：未决关联已变化或未选择实体")); return; }
                 const QVector<EntityAssetLink> ls = cat->links();
                 const EntityAssetLink &link = ls.at(idx);
                 // 被降级的前主关联（撤销时恢复，D4）：同（实体,角色）当前主链。
@@ -361,10 +360,11 @@ void DataListPanel::renderAssetPage()
                 if (!paleo::assetassociation::attachLink(cat, idx, eid, &err))
                 {
                   qWarning() << "DataPage attachLink failed:" << err;
-                  refreshAssetTable();
-                  emit entityRefreshRequested();
+                  // 不刷新：确认条还在，状态栏说明原因。
+                  emit statusMessage(tr("挂接失败：%1").arg(err.isEmpty() ? tr("未能写入关联") : err));
                   return;
                 }
+                clearPending();
                 // undo 落档 + note 记忆（跨 open() 持久；从盘上状态续写——
                 // 处理器运行时刷新局部早没了）。
                 QHash<QString, QString> notes;

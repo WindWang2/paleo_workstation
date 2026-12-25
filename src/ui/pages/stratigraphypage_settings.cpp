@@ -43,7 +43,7 @@ void StratigraphyPage::showGeometry() {
  m_workflow->setGeometrySettings(settings);
 }
 void StratigraphyPage::showClustering() {
- if(!m_workflow->canEdit())return;const auto ids=selectedWells();const int size=ids.size();if(size<2){setStatus(tr("请至少勾选两口井后进行 Web 聚类"));return;}
+ if(!m_workflow->canEdit()){noteNotEditable();return;}const auto ids=selectedWells();const int size=ids.size();if(size<2){setStatus(tr("请至少勾选两口井后进行 Web 聚类"));return;}
 
  QDialog dialog(this);dialog.setObjectName(QStringLiteral("stratigraphyClusteringDialog"));
  dialog.setWindowTitle(tr("Web 井群分组与人工修订"));

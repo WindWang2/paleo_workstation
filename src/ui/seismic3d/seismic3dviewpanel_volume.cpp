@@ -7,6 +7,8 @@
 #include "seismic3dviewpanel.h"
 #include "seismic3dviewpanel_agent.h"
 #include "seismic3dviewportwidget.h"
+#include "../../qgis/qgisuiutils.h"
+#include <QComboBox>
 #include <QSlider>
 #include <QSpinBox>
 #include <QToolButton>
@@ -225,6 +227,59 @@ bool Seismic3DViewPanel::isSliceVisibleFromHost(SeismicSliceSlot slot) const {
     if (slot == SeismicSliceSlot::Time && btnTime_)
         return btnTime_->isChecked();
     return viewport_ && viewport_->isSlotVisible(slot);
+}
+
+void Seismic3DViewPanel::openCustomColorMapEditor() {
+    if (!cboColorMap_ || !btnCmapEdit_)
+        return;
+    // 「自定义…」本身不着色。先回到上次真正生效的档，再开编辑器；
+    // 取消或非法控制点时标签与画面仍是那一档。
+    const int applied = cboColorMap_->property("paleo.cmapApplied").toInt();
+    cboColorMap_->blockSignals(true);
+    cboColorMap_->setCurrentIndex(applied);
+    cboColorMap_->blockSignals(false);
+    btnCmapEdit_->click();
+}
+
+void Seismic3DViewPanel::applyCustomColorStops(const QVector<Seismic3DColorStop> &stops) {
+    agentBridge().noteUserField(QStringLiteral("color"));
+    cmap_.setName(tr("自定义"));
+    cmap_.setStops(stops);
+    customCmapActive_ = true;
+    if (cboColorMap_) {
+        cboColorMap_->blockSignals(true);
+        cboColorMap_->setCurrentIndex(cboColorMap_->count() - 1);
+        cboColorMap_->blockSignals(false);
+        cboColorMap_->setProperty("paleo.cmapApplied", cboColorMap_->count() - 1);
+    }
+    for (int slot = 0; slot < 3; ++slot)
+        if (cachedReady_[static_cast<std::size_t>(slot)])
+            recolorizeSlice(static_cast<SeismicSliceSlot>(slot));
+}
+
+void Seismic3DViewPanel::finishStackLayer(bool applied, const QString &error, int &remaining,
+                                         int &failed, QString &lastError) {
+    if (!applied) {
+        ++failed;
+        if (!error.isEmpty())
+            lastError = error;
+    }
+    if (--remaining != 0)
+        return;
+    stackExtracting_ = false;
+    if (failed <= 0 || !stackMode_)
+        return;
+    const QString why = lastError.isEmpty()
+        ? tr("体渲染有 %1 层切片提取失败").arg(failed)
+        : tr("体渲染有 %1 层切片提取失败：%2").arg(failed).arg(lastError);
+    paleo::qgis::logMessage(why, QStringLiteral("Seismic3D"), paleo::qgis::LogLevel::Warning);
+    showInlineWarning(why);
+    if (failed < stackTargetLayers_)
+        return;
+    if (btnStack_ && btnStack_->isChecked())
+        btnStack_->setChecked(false);
+    else if (stackMode_)
+        setStackModeEnabled(false);
 }
 
 } // namespace seismic

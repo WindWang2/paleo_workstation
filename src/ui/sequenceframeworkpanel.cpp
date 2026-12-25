@@ -1,5 +1,6 @@
 // 层：视图
 #include "sequenceframeworkpanel.h"
+#include "notifications/paleonotify.h"
 #include "paleotheme.h"
 
 #include <QDir>
@@ -628,33 +629,69 @@ void SequenceFrameworkPanel::onRename()
 {
   const QString id = selectedUnitId();
   if ( id.isEmpty() )
+  {
+    emit statusMessage( tr( "请先选中一个格架单元" ) );
     return;
+  }
   const SequenceFramework::FrameworkUnit *u = SequenceFramework::unitById( m_draft, id );
+  if ( u == nullptr )
+  {
+    emit statusMessage( tr( "选中的格架单元已不存在，无法重命名" ) );
+    return;
+  }
   bool ok = false;
   const QString name = QInputDialog::getText( this, tr( "重命名" ), tr( "单元名称" ),
-                                              QLineEdit::Normal,
-                                              u != nullptr ? u->name : QString(), &ok );
+                                              QLineEdit::Normal, u->name, &ok );
   if ( !ok || name.trimmed().isEmpty() )
     return;
-  renameUnit( id, name );
+  if ( !renameUnit( id, name ) )
+    emit statusMessage( tr( "重命名失败" ) );
 }
 
 void SequenceFrameworkPanel::onRemove()
 {
   const QString id = selectedUnitId();
   if ( id.isEmpty() )
+  {
+    emit statusMessage( tr( "请先选中一个格架单元" ) );
     return;
-  removeUnit( id );
+  }
+  if ( !removeUnit( id ) )
+    emit statusMessage( tr( "选中的格架单元已不存在，无法删除" ) );
 }
 
 void SequenceFrameworkPanel::onMoveUp()
 {
-  moveUnit( selectedUnitId(), 1 );
+  const QString id = selectedUnitId();
+  if ( id.isEmpty() )
+  {
+    emit statusMessage( tr( "请先选中一个格架单元" ) );
+    return;
+  }
+  if ( SequenceFramework::unitById( m_draft, id ) == nullptr )
+  {
+    emit statusMessage( tr( "选中的格架单元已不存在，无法上移" ) );
+    return;
+  }
+  if ( !moveUnit( id, 1 ) )
+    emit statusMessage( tr( "已在同级最上，无法上移" ) );
 }
 
 void SequenceFrameworkPanel::onMoveDown()
 {
-  moveUnit( selectedUnitId(), -1 );
+  const QString id = selectedUnitId();
+  if ( id.isEmpty() )
+  {
+    emit statusMessage( tr( "请先选中一个格架单元" ) );
+    return;
+  }
+  if ( SequenceFramework::unitById( m_draft, id ) == nullptr )
+  {
+    emit statusMessage( tr( "选中的格架单元已不存在，无法下移" ) );
+    return;
+  }
+  if ( !moveUnit( id, -1 ) )
+    emit statusMessage( tr( "已在同级最下，无法下移" ) );
 }
 
 void SequenceFrameworkPanel::onSave()
@@ -664,7 +701,21 @@ void SequenceFrameworkPanel::onSave()
 
 void SequenceFrameworkPanel::onReload()
 {
-  reloadFramework();
+  if ( m_dirty )
+  {
+    const bool discard = PaleoNotify::ask(
+        this, tr( "重新载入格架" ),
+        tr( "当前格架有未保存的修改。重新载入会丢弃这些修改。是否放弃修改并重新载入？" ),
+        PaleoNotify::AskButtons::DiscardCancel, PaleoNotify::AskDefault::Reject,
+        PaleoNotify::AskIcon::Warning );
+    if ( !discard )
+    {
+      emit statusMessage( tr( "已取消重新载入，未保存的格架修改仍保留" ) );
+      return;
+    }
+  }
+  if ( reloadFramework() )
+    emit statusMessage( tr( "格架已重新载入" ) );
 }
 
 void SequenceFrameworkPanel::onRefreshSuggestions()

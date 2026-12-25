@@ -13,17 +13,33 @@ void SeismicSectionDockWidget::runTracking() {
     // goal/horizon-autotrack：多种子异步追踪（原 D4.2 单种子同步升级）。
     // 种子集 = 当前剖面、同层位的手动拾取（conf==1，D4.10 语义）；种子
     // pick 缺席时回落最后一个拾取。
-    if (m_interpretationReadOnly || m_trackTask)
-        return; // 在途中不重复触发（取消走 cancelTracking）
+    const auto fail = [this](const QString &reason) {
+        if (m_pickPanel)
+            m_pickPanel->showTrackError(reason);
+    };
+    if (m_interpretationReadOnly) {
+        fail(tr("只读工程不能追踪同相轴"));
+        return;
+    }
+    if (m_trackTask)
+        return; // 在途中不重复触发（取消走 cancelTracking；按钮已是取消）
     const SeismicPick *seed = m_session.pickById(m_trackSeedPick);
     if (!seed && !m_session.picks.isEmpty())
         seed = &m_session.picks.last();
-    if (!seed || m_lastSlice.values.empty())
+    if (!seed) {
+        fail(tr("没有种子拾取（先在纵/横测线上拾取同相轴）"));
         return;
+    }
+    if (m_lastSlice.values.empty()) {
+        fail(tr("当前剖面没有地震切片，无法追踪"));
+        return;
+    }
 
     const SectionRef ref = m_canvas->sectionRef();
-    if (!ref.valid)
+    if (!ref.valid) {
+        fail(tr("当前剖面身份无效，无法追踪"));
         return;
+    }
     // opt-02：时间切片方向闸（与下方 propagationReadiness 的 NotInlineSection
     // 对称）——Time 方向下 m_lastSlice 仍是上一条垂直剖面，按 (Time, 采样号)
     // 伪身份追踪会产出垃圾拾取并入会话自动落盘。
@@ -56,8 +72,10 @@ void SeismicSectionDockWidget::runTracking() {
             if (col >= 0 && col < m_lastSlice.width && sample >= 0 && sample < m_lastSlice.height)
                 seeds.append({col, sample});
         }
-    if (seeds.isEmpty())
+    if (seeds.isEmpty()) {
+        fail(tr("当前剖面没有可用于追踪的手动拾取（置信度 1，且落在切片范围内）"));
         return;
+    }
 
     const float dtMs = m_volume && m_volume->SampleIntervalUs() > 0
         ? m_volume->SampleIntervalUs() / 1000.0f : 2.0f;
@@ -189,8 +207,12 @@ SeismicSectionDockWidget::propagationReadiness(QString *reason) const {
 }
 
 void SeismicSectionDockWidget::runVolumePropagation() {
-    if (m_interpretationReadOnly)
+    if (m_interpretationReadOnly) {
+        if (m_pickPanel)
+            m_pickPanel->showTrackError(tr("只读工程不能做三维传播"));
+        emit propagationFinished(false);
         return;
+    }
     // goal/horizon-3d：种子剖面（当前 inline）手动拾取 → IL 全体滑窗扩散
     // → 层位面资产（DERIVED 锚源体版本）+ GeoTIFF 上图声明。结果不进会话
     // 拾取表——全体拾取集是图件级对象，非单剖面编辑对象（QC 走报告/图层）。

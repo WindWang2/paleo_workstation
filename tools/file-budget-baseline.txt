@@ -7,6 +7,8 @@
 # 扫描面：src 下每个顶层目录（#1122）。src/ui 的 1000/200 阈值与判定不放宽。
 # long 冻结的是条数。2026-12-04 按实测初冻当时已超限的非 ui 文件/函数与超长行，
 # 不抬已有 ui 冻结值，不拆文件换绿。以下保留 #502/#538/#554 原始注记。
+# 2026-12-25：按地图选井的失败说明挪到 wellsectionpanel_preferences.cpp，
+# wellsectionpanel.cpp file 1500→1458（仍超 1000，只下调）。
 # #975（2026-12-04）：previewdoc.cpp 去掉三处空任务服务内联，file 1269→1257
 # （仍超 1000，只下调）。long:1 保留，层位预览目录那一行仍超过 180。
 # #976 批2（2026-12-13）：删除 startConstraintJob 死栈并清掉 variant 残留 include/注释，
@@ -156,7 +158,7 @@ src/ui/shortcuts/shortcutcatalog.cpp:fn:catalogEntries:218
 src/ui/wellcomposite/panelsetup.cpp:fn:setupUi:315
 src/ui/wellcomposite/wellpositionlegendwidget.cpp:fn:setupUi:262
 src/ui/wellsection/wellsectiondialogs.cpp:fn:WellSectionTracksDialog:247
-src/ui/wellsection/wellsectionpanel.cpp:file:1500
+src/ui/wellsection/wellsectionpanel.cpp:file:1458
 src/ui/wellsection/wellsectionpanel.cpp:fn:WellSectionPanel:423
 src/ui/welltops/welltopseditordialog.cpp:file:1006
 src/ai/chat/curveexpressiontools.cpp:long:2

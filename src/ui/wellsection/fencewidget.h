@@ -103,6 +103,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionFenceWidget : public QWidget
     void saveToStore();   // fence-<n> 节写（版本推进）+ 尾部清理
     void loadFromStore();
     void editSectionWells(int index); // 手工指定某条的井与顺序
+    int visibleSectionIndex() const;  // 当前可见页签；无剖面 → -1
     void addManualSection();
     void removeSection(int index);
     void updateSync();    // 交点井联动接线（rebuild 后重连）

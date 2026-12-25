@@ -11,6 +11,7 @@
 class QAction;
 class QHBoxLayout;
 class QLabel;
+class QListWidgetItem;
 class QMenu;
 class QStackedWidget;
 class QToolButton;
@@ -39,6 +40,7 @@ private:
   int moduleIndex(const QString &moduleId) const;
   void rebuildHeaderActions(const WorkbenchCommandBridge &bridge);
   void rebuildModulePages(const WorkbenchCommandBridge &bridge);
+  void applyTaskItemState(QListWidgetItem *item);
 
   QLabel *m_titleLabel = nullptr;
   QWidget *m_headerActionsHost = nullptr;
@@ -53,6 +55,7 @@ private:
   QPointer<QWidget> m_outlineWidget;
   QHash<QString, QWidget *> m_pages;
   QHash<QString, QVBoxLayout *> m_taskListLays;
+  QList<QListWidgetItem *> m_taskItems;
   QList<QAction *> m_actions;
   QList<QAction *> m_dataListActions;
   WorkbenchCommandBridge m_bridge;

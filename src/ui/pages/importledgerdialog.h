@@ -70,14 +70,18 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportLedgerDialog : public QDialog
       connect(m_closeBtn, &QPushButton::clicked, this, &QDialog::reject);
       connect(m_copyBtn, &QPushButton::clicked, this, [this] {
         const QString text = currentBatchText();
-        if (!text.isEmpty()) {
-          QApplication::clipboard()->setText(text);
-          PaleoNotify::copied(this, tr("导入明细"));
+        if (text.isEmpty()) {
+          PaleoNotify::information(this, tr("复制明细"),
+                                   tr("没有可复制的导入明细。"));
+          return;
         }
+        QApplication::clipboard()->setText(text);
+        PaleoNotify::copied(this, tr("导入明细"));
       });
       connect(m_batches, &QListWidget::currentRowChanged, this,
               [this](int row) { fillRows(row); });
       m_summary->setText(tr("最近 %1 批（窗口滚动保留）——新批次在上。").arg(0));
+      syncCopyButton();
     }
 
     void setBatches(const QVector<paleo::imports::LedgerBatch> &batchesAscending)
@@ -106,6 +110,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportLedgerDialog : public QDialog
                                    .arg(batchesAscending.size()));
       if (m_batches->count() > 0)
         m_batches->setCurrentRow(0);
+      syncCopyButton();
     }
 
     // 测试/取数出口：当前选中批次。
@@ -153,6 +158,14 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportLedgerDialog : public QDialog
         m_rows->setItem(i, 3, mk(outcomeLabel(r.outcome)));
         m_rows->setItem(i, 4, mk(r.message));
       }
+    }
+
+    void syncCopyButton()
+    {
+      const bool has = m_batches && m_batches->count() > 0;
+      m_copyBtn->setEnabled(has);
+      m_copyBtn->setToolTip(has ? tr("把当前批次的行级报告复制到剪贴板")
+                                : tr("暂无导入批次，没有可复制的明细"));
     }
 
     QString currentBatchText() const

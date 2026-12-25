@@ -241,10 +241,25 @@ void PreviewIdentifyPanel::flashCurrent()
 {
   const int row = m_resultList->currentRow();
   if ( row < 0 || row >= m_results.size() )
+  {
+    PaleoNotify::warning( this, QObject::tr( "无法定位闪烁" ),
+                          QObject::tr( "请先选中一条矢量识别结果" ) );
     return;
+  }
   const PreviewIdentifyResult &r = m_results.at( row );
-  if ( r.isRaster || !r.layer )
+  if ( r.isRaster )
+  {
+    const QString name = r.layerName.isEmpty() ? QObject::tr( "当前图层" ) : r.layerName;
+    PaleoNotify::warning( this, QObject::tr( "无法定位闪烁" ),
+                          QObject::tr( "「%1」是栅格取值，没有可闪烁的矢量要素" ).arg( name ) );
     return;
+  }
+  if ( !r.layer )
+  {
+    PaleoNotify::warning( this, QObject::tr( "无法定位闪烁" ),
+                          QObject::tr( "图层已关闭，不能定位该要素" ) );
+    return;
+  }
   emit flashRequested( r.layer, r.featureId );
   if ( flashHandler )
     flashHandler( r.layer, QgsFeatureIds{ r.featureId } ); // D7.2 定位闪烁

@@ -218,6 +218,8 @@ signals:
 protected:
   void resizeEvent(QResizeEvent *event) override;
   void keyPressEvent(QKeyEvent *event) override;
+  // Tab/Shift+Tab 在道间移动；到两端不环绕，交给外层焦点链。Ctrl+Tab 不进这里。
+  bool focusNextPrevChild(bool next) override;
 
 private:
   void refreshScaleTracks();

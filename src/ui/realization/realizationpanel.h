@@ -71,6 +71,8 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT RealizationPanel : public QWidget
     void rebuildStats();
     void onTick();
     void setPlaying( bool playing );
+    // 下拉、滑块、帧号与 m_framePos 收成同一在场成员，并发上图请求。
+    void showMember( int index );
     // 集合缺号汇总词：「缺 #3 · #5」；完整 → 空串。
     QString missingSummary() const;
 

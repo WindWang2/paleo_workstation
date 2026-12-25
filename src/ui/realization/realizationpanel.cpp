@@ -115,9 +115,34 @@ RealizationPanel::RealizationPanel( QWidget *parent )
   connect( m_setCombo, &QComboBox::currentIndexChanged, this, [this] {
     m_currentSetId = m_setCombo->currentData().toString();
     m_currentMember = -1;
+    m_framePos = -1; // 旧集合帧位作废，避免 600ms 回弹到另一个成员
     setPlaying( false );
     rebuildMembers();
     rebuildStats();
+    // 成员下拉只接 activated：重建把第一项显示成当前项，但不会自己上图。
+    // 请求它实际显示的在场成员；缺号占位则改到第一个在场成员。都没有则不把缺号显示成当前项。
+    int idx = -1;
+    const int shown = m_memberCombo->currentIndex();
+    if ( shown >= 0 )
+      idx = m_memberCombo->itemData( shown ).toInt();
+    if ( idx < 0 )
+    {
+      for ( int i = 0; i < m_memberCombo->count(); ++i )
+      {
+        const int candidate = m_memberCombo->itemData( i ).toInt();
+        if ( candidate >= 0 )
+        {
+          idx = candidate;
+          break;
+        }
+      }
+    }
+    if ( idx < 0 )
+    {
+      m_memberCombo->setCurrentIndex( -1 );
+      return;
+    }
+    showMember( idx );
   } );
   // activated（非 currentIndexChanged）：程序化刷新不抢发成员切换。
   connect( m_memberCombo, &QComboBox::activated, this, [this]( int row ) {
@@ -128,16 +153,15 @@ RealizationPanel::RealizationPanel( QWidget *parent )
       emit statusMessage( tr( "成员 #%1 缺席——集合不完整" ).arg( row ) );
       return;
     }
-    m_currentMember = idx;
-    emit memberShowRequested( m_currentSetId, idx );
+    showMember( idx );
   } );
   connect( m_memberSlider, &QSlider::valueChanged, this, [this]( int pos ) {
     const QList<int> order = frameOrder();
     if ( pos < 0 || pos >= order.size() )
       return;
     const int idx = order.at( pos );
-    // 滑块是播放帧位的唯一真源：拖动即同步 m_framePos，否则 onTick 仍按旧
-    // 帧位 +1，600ms 内把画面弹回用户刚拖开的位置（状态机两份位置不一致）。
+    // 拖动即写入 m_framePos（成员下拉走 showMember，同一份帧位）。
+    // 旧帧位留着的话，onTick 会在 600ms 内把画面弹回去。
     m_framePos = pos;
     m_currentMember = idx;
     const int comboRow = m_memberCombo->findData( idx );
@@ -371,6 +395,37 @@ void RealizationPanel::rebuildStats()
       m_busy ? tr( "正在计算中，请稍候…" )
              : ( canDerive ? tr( "为当前集合派生均值/总体标准差/P10/P90 统计面" )
                            : tr( "成员不足两个——单成员集合无不确定性可派生" ) ) );
+}
+
+void RealizationPanel::showMember( int index )
+{
+  if ( index < 0 || m_currentSetId.isEmpty() )
+    return;
+  const QList<int> order = frameOrder();
+  const int pos = order.indexOf( index );
+  m_currentMember = index;
+  if ( pos >= 0 )
+  {
+    // 与滑块同一份帧位，否则 onTick 在 600ms 内弹回旧成员。
+    m_framePos = pos;
+    const QSignalBlocker block( m_memberSlider );
+    m_memberSlider->setValue( pos );
+    m_frameLabel->setText( tr( "帧 %1/%2 · 成员 #%3" )
+                              .arg( m_framePos + 1 )
+                              .arg( order.size() )
+                              .arg( index ) );
+  }
+  else
+  {
+    m_framePos = -1;
+    m_frameLabel->setText( tr( "成员 #%1" ).arg( index ) );
+    if ( m_playing )
+      setPlaying( false );
+  }
+  const int comboRow = m_memberCombo->findData( index );
+  if ( comboRow >= 0 && m_memberCombo->currentIndex() != comboRow )
+    m_memberCombo->setCurrentIndex( comboRow );
+  emit memberShowRequested( m_currentSetId, index );
 }
 
 void RealizationPanel::onTick()

@@ -137,6 +137,6 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoDrawRectTool : public QgsMapToolCapture
     // Emits the axis-aligned bbox WKT for corner 1 (first captured vertex,
     // reprojected to canvas CRS) and corner 2 — *eventCorner when given
     // (right-click finish, already canvas CRS) else the second captured
-    // vertex — then stopCapturing(). No-ops if fewer than two corners resolve.
+    // vertex — then stopCapturing(). Empty geometry warns and keeps the capture.
     void emitRectangle( const QgsPointXY *cursor = nullptr );
 };

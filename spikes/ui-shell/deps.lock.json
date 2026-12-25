@@ -1,0 +1,45 @@
+{
+  "//": "P0 ui-shell spike 第三方源钉版清单。fetch.sh 下载到 vendor/cache/ui-shell/（gitignored），按 sha256 校验后解包到 vendor/cache/ui-shell/src/<name>/。URL 一律用 codeload 的 commit tarball，避免 tag 漂移。",
+  "packages": [
+    {
+      "name": "qwindowkit",
+      "repo": "stdware/qwindowkit",
+      "ref": "60c2f421ce99a522acf24e96ff7dba8f3b691767",
+      "label": "1.5.0-91-g60c2f42",
+      "license": "Apache-2.0",
+      "sha256": "3a7ae7f4e51bd6626ebc4ead17d4b4cca8179dd8d4402d4ec0a35ad64f5e73ea"
+    },
+    {
+      "name": "qlementine",
+      "repo": "oclero/qlementine",
+      "ref": "ed5dafb1efa2f8bf979fcf25e78a0d23a8044fc8",
+      "label": "v1.6.0",
+      "license": "MIT",
+      "sha256": "12a20788f3aee0177e74358a66c9477f73ab2f51ba6f19d7c095f953901dcac1"
+    },
+    {
+      "name": "qlementine-icons",
+      "repo": "oclero/qlementine-icons",
+      "ref": "e7cf96d0c60836b285f117cede9ed8c4113ebfa8",
+      "label": "v1.16.1",
+      "license": "MIT",
+      "sha256": "f6a014c57d802469ebed19a736a88e3ee3a65e0630cbbd0ed92ebeb59db3d32f"
+    },
+    {
+      "name": "qt-advanced-docking-system",
+      "repo": "githubuser0xFFFF/Qt-Advanced-Docking-System",
+      "ref": "023ce95934fecfd4cf5c672c9c404fabe0f54923",
+      "label": "v5.1.1",
+      "license": "LGPL-2.1",
+      "sha256": "8817747f50d027bd790ad7a5b0148b3944c17b6920f9ae5ed7345e9b0d6aa7eb"
+    },
+    {
+      "name": "kddockwidgets",
+      "repo": "KDAB/KDDockWidgets",
+      "ref": "674f28453219dddedafd4b8f33cf094e8e546be3",
+      "label": "v2.5.1",
+      "license": "GPL-2.0-only OR GPL-3.0-only",
+      "sha256": "1814a8108c3c764033b71d25d3669a4274fa3989c67864ca48db1e8c5a086142"
+    }
+  ]
+}

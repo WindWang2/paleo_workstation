@@ -26,18 +26,21 @@
 #include <QToolButton>
 #include <QWidgetAction>
 
-#include <SARibbon.h>
-
 #include "../src/app/appcontext.h"
 #include "../src/app/pluginhostwiring.h"
 #include "../src/io/dataimportservice.h"
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/services/commandspec.h"
+#include "../src/ui/actionmirror.h"
+#include "../src/ui/chrome/workbenchactivitybar.h"
+#include "../src/ui/chrome/workbenchcontexttoolbar.h"
+#include "../src/ui/chrome/workbenchshell.h"
+#include "../src/ui/chrome/workbenchsidebar.h"
+#include "../src/ui/chrome/workbenchtitlebar.h"
 #include "../src/ui/commandactionbinder.h"
 #include "../src/qgis/commandlocatorfilter.h"
 #include "../src/ui/paleomainwindow.h"
-#include "../src/ui/paleoribbon.h"
 #include "../src/ui/pages/predictpage.h"
 #include "../src/ui/pages/mappingworkbenchpage.h"
 #include "../src/ui/shortcuts/shortcutcatalog.h"
@@ -77,16 +80,19 @@ private:
   QVector<QPair<QAction *, QString>> surfaceActions() const
   {
     QVector<QPair<QAction *, QString>> out;
-    SARibbonBar *bar = m_win->ribbonBar();
-    for (SARibbonCategory *cat : bar->categoryPages())
-      for (SARibbonPanel *panel : cat->panelList())
-        for (QAction *a : panel->actions())
-          collect(a, cat->categoryName() + QStringLiteral("/") + panel->panelName(), out);
-    if (bar->quickAccessBar())
-      for (QAction *a : bar->quickAccessBar()->actions())
-        collect(a, QStringLiteral("quickAccess"), out);
-    if (auto *app = qobject_cast<QToolButton *>(bar->applicationButton()); app && app->menu())
-      for (QAction *a : app->menu()->actions())
+    auto *shell = m_win->workbenchShell();
+    if (!shell)
+      return out;
+    for (QAction *a : shell->titleBar()->surfaceActions())
+      collect(a, QStringLiteral("titleBar"), out);
+    for (QAction *a : shell->activityBar()->surfaceActions())
+      collect(a, QStringLiteral("activityBar"), out);
+    for (QAction *a : shell->contextToolbar()->surfaceActions())
+      collect(a, QStringLiteral("contextToolbar"), out);
+    for (QAction *a : shell->sidebar()->surfaceActions())
+      collect(a, QStringLiteral("sidebar"), out);
+    if (auto *fileMenu = m_win->findChild<QMenu *>(QStringLiteral("fileMenu")))
+      for (QAction *a : fileMenu->actions())
         collect(a, QStringLiteral("fileMenu"), out);
     return out;
   }
@@ -370,7 +376,7 @@ private slots:
     auto *button = new QPushButton(QStringLiteral("src"), &host);
     button->setCheckable(true);
     auto *action = new QAction(QStringLiteral("mirror"), &host);
-    PaleoRibbon::mirror(action, button, false, false);
+    PaleoActionMirror::mirror(action, button, false, false);
     binder.bindMirror(action, QStringLiteral("constraint.breakLine"));
     const QVariantMap on{{QStringLiteral("checked"), true}};
     QVERIFY(d.trigger(QStringLiteral("constraint.breakLine"), CommandContext{}, on));
@@ -457,13 +463,13 @@ private slots:
     CommandDispatcher *d = m_win->commandDispatcher();
     QSignalSpy spy(d, &CommandDispatcher::commandTriggered);
     QString reason;
-    SARibbonBar *bar = m_win->ribbonBar();
+    auto *shell = m_win->workbenchShell();
+    QVERIFY(shell != nullptr);
     QVERIFY2(d->trigger(QStringLiteral("view.stage.compose"), d->currentContext(), {}, &reason), qPrintable(reason));
     QCOMPARE(spy.size(), 1);
-    QVERIFY(bar->currentIndex() >= 0);
-    const int composeIndex = bar->currentIndex();
+    QCOMPARE(shell->activityBar()->activeModule(), QStringLiteral("compose"));
     QVERIFY2(d->trigger(QStringLiteral("view.stage.data"), d->currentContext(), {}, &reason), qPrintable(reason));
-    QVERIFY(bar->currentIndex() != composeIndex); // 真切了页签
+    QCOMPARE(shell->activityBar()->activeModule(), QStringLiteral("data"));
   }
 
   void disabledCommandCarriesReason()

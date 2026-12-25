@@ -33,22 +33,13 @@ target_link_libraries(paleo_ui_host_obj PUBLIC paleo_services_host paleo_service
 target_link_libraries(paleo_ui_shell_obj PUBLIC paleo_ui_host)
 target_link_libraries(paleo_ui INTERFACE paleo_ui_host)
 
-add_library(paleo_ui_ribbon_placement INTERFACE)
-add_library(paleo_ui_ribbon_placement_obj OBJECT
-  src/ui/ribbonplacement.h
-  src/ui/ribbonplacement.cpp
-)
-target_include_directories(paleo_ui_ribbon_placement_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_ui_ribbon_placement_obj PUBLIC paleo_services_runtime paleo_ui_icons paleo_saribbon Qt6::Widgets)
-target_link_libraries(paleo_ui_shell_obj PUBLIC paleo_ui_ribbon_placement)
-
 add_library(paleo_ui_shell_host INTERFACE)
 add_library(paleo_ui_shell_host_obj OBJECT
   src/ui/host/paleoshellhostadapter.h
   src/ui/host/paleoshellhostadapter.cpp
 )
 target_include_directories(paleo_ui_shell_host_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_ui_shell_host_obj PUBLIC paleo_ui_shell_obj paleo_ui_docking paleo_ui_host paleo_workflow_ops paleo_saribbon)
+target_link_libraries(paleo_ui_shell_host_obj PUBLIC paleo_ui_shell_obj paleo_ui_docking paleo_ui_host paleo_workflow_ops)
 target_link_libraries(paleo_ui INTERFACE paleo_ui_shell_host)
 
 target_sources(paleo_app_obj PRIVATE

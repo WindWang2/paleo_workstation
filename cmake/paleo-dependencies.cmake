@@ -1,4 +1,4 @@
-# cmake/paleo-dependencies.cmake — 外部依赖探测：QGIS/Qt/GDAL/GEOS/QScintilla、4 层依赖伞、vendored 库（SARibbon/segyio/glm/sbm/ORT）
+# cmake/paleo-dependencies.cmake — 外部依赖探测：QGIS/Qt/GDAL/GEOS/QScintilla、4 层依赖伞、vendored 库（segyio/glm/sbm/ORT）
 # 由根 CMakeLists.txt 按顺序 include()（纯结构拆分，语义与拆分前逐行一致）。
 # 注意：include() 不开新作用域，CMAKE_SOURCE_DIR 仍是仓库根。
 # 文件名刻意不用 extra- 前缀——extra-*.cmake 受 _paleo_extra_manifest 防漏对账。
@@ -136,43 +136,6 @@ target_link_libraries(paleo_qgis_iface INTERFACE paleo_qgis_core_deps paleo_ui_d
 
 # GPKG fixture fallback
 set(FIXTURE_GPKG ${CMAKE_SOURCE_DIR}/testdata/fixture.gpkg)
-
-# ---- ui/ribbon：SARibbon v2.9.5（vendor/saribbon，MIT，amalgamated 单文件） ----
-# Phase 4：独立 SHARED DLL（bin/paleo_saribbon.dll），供 paleo_ui_kit / paleo_shell /
-# 插件与测试复用同一份 SARibbon Q_OBJECT staticMetaObject 与 SARibbonResource qrc。
-add_library(paleo_saribbon SHARED vendor/saribbon/SARibbon.h vendor/saribbon/SARibbon.cpp)
-target_include_directories(paleo_saribbon SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/vendor/saribbon)
-target_compile_definitions(paleo_saribbon
-  PUBLIC
-    SA_RIBBON_BAR_SHARED_LIB
-    SARIBBON_USE_3RDPARTY_FRAMELESSHELPER=0
-  PRIVATE
-    SA_RIBBON_BAR_MAKE_LIB
-    SA_COLOR_WIDGETS_MAKE_LIB)
-target_link_libraries(paleo_saribbon PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets)
-target_compile_options(paleo_saribbon PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>) # 第三方源不改，静音其告警
-set_target_properties(paleo_saribbon PROPERTIES
-  WINDOWS_EXPORT_ALL_SYMBOLS ON
-  RUNTIME_OUTPUT_DIRECTORY "${PALEO_RUNTIME_BIN_DIR}"
-  LIBRARY_OUTPUT_DIRECTORY "${PALEO_RUNTIME_BIN_DIR}"
-  ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
-)
-if(NOT WIN32)
-  set(_paleo_saribbon_install_rpath
-    "$ORIGIN"
-    "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}"
-    "$ORIGIN/../lib")
-  list(REMOVE_DUPLICATES _paleo_saribbon_install_rpath)
-  set_target_properties(paleo_saribbon PROPERTIES
-    BUILD_RPATH "$ORIGIN"
-    INSTALL_RPATH "${_paleo_saribbon_install_rpath}"
-    INSTALL_RPATH_USE_LINK_PATH FALSE
-  )
-endif()
-install(TARGETS paleo_saribbon
-  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 
 # ---- vendor/segyio: segyio v2.0.0-alpha.1 C library（本地补丁见 vendor/segyio/PATCHES.md）----
 add_library(paleo_segyio STATIC vendor/segyio/src/segy.c)

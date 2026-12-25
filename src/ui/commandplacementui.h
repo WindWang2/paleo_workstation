@@ -1,17 +1,20 @@
 // 层：视图
-#include "ribbonplacement.h"
+// ui/commandplacementui.h — 从 CommandPlacementRegistry 创建带文案/提示/图标/objectName 的 QAction。
+#pragma once
 
+#include "../services/commandplacement.h"
 #include "../services/commandspec.h"
 #include "paleoicons.h"
-#include "paleoribbon.h"
 
 #include <QAction>
 #include <QCoreApplication>
-#include <SARibbon.h>
+#include <QIcon>
+#include <QObject>
+#include <QString>
 
-namespace paleo::ui::ribbonplacement {
+namespace paleo::ui::commandplacement {
 
-QString resolvedText(const paleo::command::CommandPlacement &placement) {
+inline QString resolvedText(const paleo::command::CommandPlacement &placement) {
   if (placement.uiText && *placement.uiText) {
     const char *ctx = (placement.uiContext && *placement.uiContext) ? placement.uiContext : "PaleoMainWindow";
     return QCoreApplication::translate(ctx, placement.uiText);
@@ -20,7 +23,7 @@ QString resolvedText(const paleo::command::CommandPlacement &placement) {
   return spec.isValid() ? QCoreApplication::translate("PaleoCommands", spec.title) : placement.commandId;
 }
 
-QString resolvedTooltip(const paleo::command::CommandPlacement &placement) {
+inline QString resolvedTooltip(const paleo::command::CommandPlacement &placement) {
   if (placement.uiTooltip && *placement.uiTooltip) {
     const char *ctx = (placement.uiContext && *placement.uiContext) ? placement.uiContext : "PaleoMainWindow";
     return QCoreApplication::translate(ctx, placement.uiTooltip);
@@ -31,22 +34,21 @@ QString resolvedTooltip(const paleo::command::CommandPlacement &placement) {
              : QString();
 }
 
-QIcon resolvedIcon(const paleo::command::CommandPlacement &placement) {
+inline QIcon resolvedIcon(const paleo::command::CommandPlacement &placement) {
   if (placement.iconName.isEmpty()) return {};
-  if (placement.iconName.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive)) {
+  if (placement.iconName.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive))
     return PaleoIcons::qgisTheme(placement.iconName);
-  }
   return PaleoIcons::commandIcon(placement.iconName);
 }
 
-QAction *createPlacedAction(const QString &commandId, QObject *parent, const QIcon &fallbackIcon) {
+inline QAction *createPlacedAction(const QString &commandId, QObject *parent,
+                                   const QIcon &fallbackIcon = {}) {
   const auto placement = paleo::command::CommandPlacementRegistry::placement(commandId);
   QIcon icon = resolvedIcon(placement);
   if (icon.isNull()) icon = fallbackIcon;
   auto *action = new QAction(icon, resolvedText(placement), parent);
-  if (!placement.actionObjectName.isEmpty()) {
+  if (!placement.actionObjectName.isEmpty())
     action->setObjectName(placement.actionObjectName);
-  }
   const QString tip = resolvedTooltip(placement);
   if (!tip.isEmpty()) {
     action->setToolTip(tip);
@@ -55,17 +57,4 @@ QAction *createPlacedAction(const QString &commandId, QObject *parent, const QIc
   return action;
 }
 
-void addPlacedActionToPanel(SARibbonPanel *panel, QAction *action,
-                            const paleo::command::CommandPlacement &placement) {
-  if (!panel || !action) return;
-  if (placement.ribbonMode == paleo::command::RibbonButtonMode::Small) {
-    panel->addSmallAction(action);
-  } else {
-    panel->addLargeAction(action);
-    if (placement.primaryRun) {
-      PaleoRibbon::markRun(PaleoRibbon::buttonFor(panel, action));
-    }
-  }
-}
-
-} // namespace paleo::ui::ribbonplacement
+} // namespace paleo::ui::commandplacement

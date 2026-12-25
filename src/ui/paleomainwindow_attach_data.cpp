@@ -43,6 +43,7 @@
 #include <QFileDialog>
 #include <QLabel>
 #include <QPushButton>
+#include <QStackedWidget>
 #include <QSignalBlocker>
 #include <QStatusBar>
 #include <QTabWidget>

@@ -317,7 +317,6 @@
         "paleo_io",
         "paleo_linkage",
         "paleo_qgis",
-        "paleo_saribbon",
         "paleo_sbm",
         "paleo_segyio",
         "paleo_services",
@@ -1116,15 +1115,6 @@
         "paleo_stratigraphy_service"
       ]
     },
-    "paleo_saribbon": {
-      "kind": "shared",
-      "sources": [],
-      "links": [
-        "Qt6::Core",
-        "Qt6::Gui",
-        "Qt6::Widgets"
-      ]
-    },
     "paleo_seismic_sbm_facade": {
       "kind": "interface",
       "sources": [
@@ -1711,12 +1701,10 @@
         "paleo_domain_ui_workspace",
         "paleo_domain_workflow",
         "paleo_runtime",
-        "paleo_saribbon",
         "paleo_sbm",
         "paleo_seismic_sbm_facade",
         "paleo_ui_deps",
         "paleo_ui_kit",
-        "paleo_ui_ribbon_placement_obj",
         "paleo_ui_shell_host_obj",
         "paleo_ui_shell_obj"
       ]
@@ -1878,6 +1866,8 @@
     "paleo_ui_common_obj": {
       "kind": "object",
       "sources": [
+        "src/ui/actionmirror.cpp",
+        "src/ui/actionmirror.h",
         "src/ui/common/screenfit.h",
         "src/ui/decorations/paleodecorations.cpp",
         "src/ui/decorations/paleodecorations.h",
@@ -2383,19 +2373,6 @@
         "paleo_workflow_session"
       ]
     },
-    "paleo_ui_ribbon_placement_obj": {
-      "kind": "object",
-      "sources": [
-        "src/ui/ribbonplacement.cpp",
-        "src/ui/ribbonplacement.h"
-      ],
-      "links": [
-        "Qt6::Widgets",
-        "paleo_saribbon",
-        "paleo_services_runtime",
-        "paleo_ui_icons"
-      ]
-    },
     "paleo_ui_seismic_obj": {
       "kind": "object",
       "sources": [
@@ -2507,7 +2484,6 @@
         "src/ui/host/paleoshellhostadapter.h"
       ],
       "links": [
-        "paleo_saribbon",
         "paleo_ui_docking",
         "paleo_ui_host",
         "paleo_ui_shell_obj",
@@ -2569,12 +2545,9 @@
         "src/ui/paleomainwindow_workbench_editflow.cpp",
         "src/ui/paleomainwindow_workbench_evidence.cpp",
         "src/ui/paleomainwindow_workbench_wells.cpp",
-        "src/ui/paleoribbon.cpp",
         "src/ui/paleostartupscreen.cpp",
         "src/ui/releasepanel.cpp",
-        "src/ui/ribboncollapse.cpp",
         "src/ui/ribbonpanels.cpp",
-        "src/ui/ribbontitlefit.cpp",
         "src/ui/symbols/symbolpickerpanel.cpp",
         "src/ui/taskpanel.cpp",
         "src/ui/workspacefocus.cpp"
@@ -2590,7 +2563,6 @@
         "paleo_qgis_edit",
         "paleo_qgis_layout",
         "paleo_qgis_map",
-        "paleo_saribbon",
         "paleo_sbm",
         "paleo_seismic_sbm_facade",
         "paleo_services_core",
@@ -2614,7 +2586,6 @@
         "paleo_ui_notify",
         "paleo_ui_patterns",
         "paleo_ui_preview",
-        "paleo_ui_ribbon_placement",
         "paleo_ui_seismic",
         "paleo_ui_shortcuts",
         "paleo_ui_stratigraphy",

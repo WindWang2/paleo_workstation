@@ -41,11 +41,28 @@ void SubIntervalSelectorBar::resizeEvent( QResizeEvent *event )
   updateWrap();
 }
 
+void SubIntervalSelectorBar::setAllowWrap( bool allow )
+{
+  if ( m_allowWrap == allow )
+    return;
+  m_allowWrap = allow;
+  updateWrap();
+}
+
 void SubIntervalSelectorBar::updateWrap()
 {
   QWidget *primary = m_primaryRow;
   if ( !primary || !m_secondaryRow || !m_splitSeparator )
     return;
+  if ( !m_allowWrap )
+  {
+    if ( isWrapped() )
+      m_rowLayout->setDirection( QBoxLayout::LeftToRight );
+    m_splitSeparator->setVisible( true );
+    setProperty( "paleo.wrapped", false );
+    updateGeometry();
+    return;
+  }
   // 单行所需最小宽 = 主段 sizeHint + 间距 + 次段最小宽（状态文字 Ignored，不计入）。
   const QMargins m = layout()->contentsMargins();
   const int available = width() - m.left() - m.right();

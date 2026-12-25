@@ -8,6 +8,7 @@
 #include "notifications/paleonotify.h"
 #include <QBoxLayout>
 #include <QFileInfo>
+#include <QStackedWidget>
 #include <QStatusBar>
 #include "datapreview/datapreviewtabs.h"
 #include "edittools/editingtoolbar.h"
@@ -357,7 +358,7 @@ PaleoUndoGroupRouter *PaleoMainWindow::undoRouter()
   if (!m_undoRouter)
   {
     m_undoRouter = new PaleoUndoGroupRouter(this);
-    m_undoRouter->setCommandChrome(ribbonBar());
+    m_undoRouter->setCommandChrome(m_workbenchShell);
     m_undoRouter->setWritable(!m_isProjectReadOnly);
     if (m_projectSvc)
       connect(m_projectSvc, &QgisProjectService::projectOpened, m_undoRouter, [this] {

@@ -137,6 +137,7 @@ add_library(paleo_ui_common INTERFACE)
 add_library(paleo_ui_common_obj OBJECT)
 
 target_sources(paleo_ui_common_obj PRIVATE
+  src/ui/actionmirror.cpp
   src/ui/decorations/paleodecorations.cpp
   src/ui/edittools/undogrouprouter.cpp
   src/ui/help/whatsthiscatalog.cpp
@@ -166,6 +167,7 @@ target_sources(paleo_ui_common_obj PRIVATE
 )
 
 target_sources(paleo_ui_common_obj PRIVATE
+  src/ui/actionmirror.h
   src/ui/decorations/paleodecorations.h
   src/ui/dialogs/coreimageviewer.h
   src/ui/dialogs/provisionalregistrationdialog.h

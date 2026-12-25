@@ -41,10 +41,10 @@
 #include <QWidget>
 
 #include "../src/ui/paleotheme.h"
-#include "../src/ui/paleoribbon.h"
+#include "../src/ui/chrome/workbenchshell.h"
 #include "../src/ui/paleostartupscreen.h"
 #include "../src/ui/layers/layertreepanel.h"
-#include <SARibbon.h>
+#include <QMainWindow>
 #include <qgslayertreeview.h>
 #include "../src/ui/paleoviewport.h"
 #include "../src/ui/pages/pageshared.h"
@@ -72,8 +72,7 @@ class TestUxTheme : public QObject
 
     void contextMenuTextRemainsVisibleUnderRibbonTheme()
     {
-      PaleoRibbon::prepareLibrary();
-      SARibbonMainWindow host;
+      QMainWindow host;
       LayerTreePanel panel(nullptr, nullptr, nullptr, &host);
       auto *popup = panel.treeView()->findChild<QMenu *>();
       QVERIFY(popup);
@@ -88,7 +87,6 @@ class TestUxTheme : public QObject
                                PaleoTheme::Theme::Light})
       {
         PaleoTheme::applyTheme(theme);
-        PaleoRibbon::applyTheme(&host, PaleoTheme::shellStyleSheet());
         menu.show();
         QTest::qWait(10);
         const auto image = menu.grab().toImage().scaled(menu.size())
@@ -728,11 +726,6 @@ class TestUxTheme : public QObject
       QVERIFY(capsule.contains(QStringLiteral("#3A1D1D")));
       QVERIFY(capsule.contains(QStringLiteral("#F76A61")));
 
-      const QByteArray ribbon =
-          PaleoTheme::ribbonPaletteJson(PaleoTheme::Theme::Dark);
-      QVERIFY(ribbon.contains("\"isDark\": true"));
-      QVERIFY(ribbon.contains("\"content-bg\": \"#252C36\""));
-
       // 浅色输出不受暗色影响（显式 Theme 参数的两态独立）。
       QVERIFY(PaleoTheme::shellStyleSheet(PaleoTheme::Theme::Light)
                   .contains(QStringLiteral("background: #EDF1F5;")));
@@ -821,14 +814,12 @@ class TestUxTheme : public QObject
     {
       const auto restoreTheme = qScopeGuard([] { PaleoTheme::applyLightTheme(); });
       PaleoTheme::applyLightTheme();
-      PaleoRibbon::prepareLibrary();
-      SARibbonMainWindow window;
-      auto *panel = window.ribbonBar()->addCategoryPage(QStringLiteral("Data"))->addPanel(QStringLiteral("Preview"));
-      // 纯图标按钮让颜色断言只采样图标墨色，不把按钮文字算进去。
-      auto *action = new QAction(PaleoIcons::maximize(), QString(), panel);
-      panel->addLargeAction(action);
-      auto *button = PaleoRibbon::buttonFor(panel, action);
-      QVERIFY(button);
+      QMainWindow window;
+      auto *action = new QAction(PaleoIcons::maximize(), QString(), &window);
+      auto *button = new QToolButton(&window);
+      button->setDefaultAction(action);
+      PaleoTheme::styleToolButton(button, false);
+      window.setCentralWidget(button);
       window.resize(480, 240);
       window.show();
       QVERIFY(QTest::qWaitForWindowExposed(&window));
@@ -838,7 +829,6 @@ class TestUxTheme : public QObject
                                PaleoTheme::Theme::Light})
       {
         PaleoTheme::applyTheme(theme);
-        PaleoRibbon::applyTheme(&window, PaleoTheme::shellStyleSheet());
         QApplication::processEvents();
         const QImage image = button->grab().toImage();
         const QColor ink = PaleoTheme::tokens(theme).text;
@@ -847,7 +837,7 @@ class TestUxTheme : public QObject
           for (int x = 0; x < image.width(); ++x)
             if (image.pixelColor(x, y) == ink)
               ++inkPixels;
-        QVERIFY2(inkPixels > 0, qPrintable(QStringLiteral("Ribbon icon missing ink %1").arg(ink.name())));
+        QVERIFY2(inkPixels > 0, qPrintable(QStringLiteral("Tool button icon missing ink %1").arg(ink.name())));
       }
     }
 
@@ -1034,7 +1024,7 @@ class TestUxTheme : public QObject
     }
 
     // 双主题对照截图（视觉审计取证）：PALEO_UI_CAPTURE 设了才落盘，
-    // 输出基础卡片、原生控件矩阵以及 SARibbon+Qlementine 复合壳双主题截图。
+    // 输出基础卡片、原生控件矩阵以及 WorkbenchShell+Qlementine 复合壳双主题截图。
     void dualThemeScreenshotsForVisualAudit()
     {
       const QString dir = qEnvironmentVariable("PALEO_UI_CAPTURE");
@@ -1165,42 +1155,25 @@ class TestUxTheme : public QObject
 
       const auto renderRibbon = [dir](PaleoTheme::Theme theme, const QString &name) {
         PaleoTheme::applyTheme(theme);
-        PaleoRibbon::prepareLibrary();
-        SARibbonMainWindow win(nullptr, SARibbonMainWindowStyles(SARibbonMainWindowStyleFlag::UseRibbonMenuBar) |
-                                            SARibbonMainWindowStyleFlag::UseNativeFrame);
-        win.setWindowTitle(QStringLiteral("Paleo Workbench · P2"));
-        auto *bar = win.ribbonBar();
-        bar->setRibbonStyle(SARibbonBar::RibbonStyleCompactThreeRow);
-        auto *catData = bar->addCategoryPage(QStringLiteral("数据管理"));
-        bar->addCategoryPage(QStringLiteral("地层对比"));
-        bar->addCategoryPage(QStringLiteral("古地理编图"));
-        auto *panel = catData->addPanel(QStringLiteral("工程"));
-        auto *actOpen = new QAction(PaleoIcons::shellIcon(QStringLiteral("misc/library"), 24),
-                                    QStringLiteral("打开"), &win);
-        panel->addLargeAction(actOpen);
-        auto *center = new QWidget(&win);
+        QMainWindow win;
+        win.setWindowTitle(QStringLiteral("Paleo Workbench · P6"));
+        auto *shell = new paleo::chrome::WorkbenchShell(&win, &win);
+        auto *center = new QWidget(shell);
         PaleoTheme::styleSurfaceContainer(center, PaleoTheme::SurfaceRole::Surface);
         auto *clay = new QVBoxLayout(center);
-        auto *title = new QLabel(QStringLiteral("工作区画布容器（SARibbon + Qlementine）"), center);
+        auto *title = new QLabel(QStringLiteral("工作区画布容器（WorkbenchShell + Qlementine）"), center);
         PaleoTheme::styleSectionTitle(title);
         clay->addWidget(title);
         auto *b = new QPushButton(QStringLiteral("运行"), center);
         paleo::pagesinternal::markPrimaryButton(b);
         clay->addWidget(b);
         clay->addStretch();
-        win.setCentralWidget(center);
-        auto *dock = new QDockWidget(QStringLiteral("图层树"), &win);
-        auto *tree = new QTreeWidget(dock);
-        tree->setHeaderHidden(true);
-        auto *g = new QTreeWidgetItem(tree, {QStringLiteral("基础地理")});
-        new QTreeWidgetItem(g, {QStringLiteral("井位")});
-        tree->expandAll();
-        dock->setWidget(tree);
-        win.addDockWidget(Qt::LeftDockWidgetArea, dock);
+        shell->setCenterWidget(center);
+        win.setCentralWidget(shell);
         win.resize(900, 520);
         win.show();
-        QCoreApplication::processEvents(); // Finish SARibbon's constructor singleShot(0) theme reset.
-        PaleoRibbon::applyTheme(&win, PaleoTheme::shellStyleSheet());
+        QCoreApplication::processEvents();
+        shell->applyTheme();
         QTest::qWait(30);
         win.grab().save(dir + QLatin1Char('/') + name);
       };

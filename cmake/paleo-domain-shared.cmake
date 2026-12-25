@@ -197,7 +197,6 @@ paleo_add_core_shared(paleo_shell
   EXPORT_DEFINE PALEO_SHELL_EXPORTS
   OBJECT_LIBS
     paleo_ui_shell_obj
-    paleo_ui_ribbon_placement_obj
     paleo_ui_shell_host_obj
     paleo_app_agentproviders_obj
     paleo_app_obj
@@ -212,7 +211,6 @@ paleo_add_core_shared(paleo_shell
     paleo_domain_ui_wells
     paleo_domain_ui_seismic
     paleo_domain_ui_workspace
-    paleo_saribbon
     paleo_sbm
     paleo_seismic_sbm_facade
     paleo_deps

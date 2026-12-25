@@ -4,7 +4,9 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDir>
+#include <QListWidget>
 #include <QMenu>
+#include <QRegularExpression>
 #include <QScopeGuard>
 #include <QScrollArea>
 #include <QSettings>
@@ -58,7 +60,6 @@ private:
   AppContext *m_ctx = nullptr;
 
   static void resetEnvAndSettings() {
-    setShellModeOverrideForTesting(ShellMode::Workbench);
     QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
     PaleoTheme::applyTheme(PaleoTheme::Theme::Light);
   }
@@ -84,7 +85,6 @@ private slots:
   void initTestCase() { QVERIFY2(m_ctx->ready(), "AppContext failed to initialize QgisRuntime"); }
   void init() { resetEnvAndSettings(); }
   void cleanup() {
-    setShellModeOverrideForTesting(std::nullopt);
     QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
   }
 
@@ -150,11 +150,23 @@ private slots:
     }
     QVERIFY(foundMap);
     QVERIFY(shell->contextToolbar()->isViewToolsVisible());
+    if (auto *subBar = shell->contextToolbar()->findChild<QWidget *>(QStringLiteral("subIntervalSelectorBar")))
+      QVERIFY2(!subBar->property("paleo.wrapped").toBool(), "SubIntervalSelectorBar must stay single-row in context toolbar");
 
     win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
                                      win.commandDispatcher()->currentContext(),
                                      {{QStringLiteral("checked"), true}});
     QCoreApplication::processEvents();
+    for (const char *listName : {"layoutLibraryList", "factorList"}) {
+      auto *lw = compose->findChild<QListWidget *>(QLatin1String(listName));
+      QVERIFY2(lw && lw->viewport(), listName);
+      const QImage img = lw->viewport()->grab().toImage();
+      QVERIFY(!img.isNull());
+      const QColor c = img.pixelColor(img.width() / 2, img.height() / 2);
+      QVERIFY2(c.lightness() < 80,
+               qPrintable(QStringLiteral("%1 dark viewport expected dark, got %2 (L=%3)")
+                              .arg(QLatin1String(listName), c.name()).arg(c.lightness())));
+    }
     captureIfRequested(win, QStringLiteral("p5_dark_batch1_multi_evidence.png"));
   }
 
@@ -278,6 +290,11 @@ private slots:
     win.showPage(QStringLiteral("correlation"));
     QCoreApplication::processEvents();
     QVERIFY(!win.workbenchShell()->contextToolbar()->isSpatialSlotVisible());
+    auto *stratPlaceholder =
+        win.findChild<QWidget *>(QStringLiteral("stratigraphyUnavailablePlaceholder"));
+    QVERIFY2(stratPlaceholder && stratPlaceholder->isVisible() &&
+                 stratPlaceholder->autoFillBackground(),
+             "Correlation page must show opaque placeholder when workflow is null");
     captureIfRequested(win, QStringLiteral("p5_light_batch3_stratigraphy.png"));
   }
 

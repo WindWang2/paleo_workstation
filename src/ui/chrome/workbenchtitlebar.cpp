@@ -220,7 +220,22 @@ void WorkbenchTitleBar::populateProjectMenu(QMenu *menu, const WorkbenchCommandB
     lastGroup = cp.shellGroup;
     QAction *act = makeCommandAction(cp, bridge, menu);
     if (cp.commandId == QLatin1String("project.basemap.online") && m_basemapMenu) {
-      act->setMenu(m_basemapMenu);
+      // Mirror source actions instead of calling act->setMenu(m_basemapMenu),
+      // which steals onlineBasemapPresetsMenu's menuAction away from fileMenu.
+      auto *sub = new QMenu(act->text(), menu);
+      sub->setToolTipsVisible(true);
+      connect(sub, &QMenu::aboutToShow, sub, [this, sub] {
+        sub->clear();
+        if (!m_basemapMenu) return;
+        for (QAction *src : m_basemapMenu->actions()) {
+          if (src->isSeparator()) { sub->addSeparator(); continue; }
+          QAction *proxy = sub->addAction(src->icon(), src->text());
+          proxy->setToolTip(src->toolTip());
+          proxy->setEnabled(src->isEnabled());
+          connect(proxy, &QAction::triggered, sub, [s = QPointer<QAction>(src)] { if (s) s->trigger(); });
+        }
+      });
+      act->setMenu(sub);
     }
     menu->addAction(act);
     m_actions.append(act);
@@ -309,8 +324,6 @@ void WorkbenchTitleBar::embedLocatorWidget(QWidget *locator) {
 
 void WorkbenchTitleBar::setOnlineBasemapMenu(QMenu *menu) {
   m_basemapMenu = menu;
-  if (auto *act = m_actionById.value(QStringLiteral("project.basemap.online")))
-    act->setMenu(menu);
 }
 
 void WorkbenchTitleBar::setSystemButtonsVisible(bool visible) {

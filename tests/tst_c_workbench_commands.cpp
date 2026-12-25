@@ -51,7 +51,7 @@
 #include "../src/services/previewdoc.h"
 #include "../src/ui/commandactionbinder.h"
 #include "../src/ui/paleomainwindow.h"
-#include "../src/ui/paleoribbon.h"
+#include "../src/ui/actionmirror.h"
 #include "../src/ui/edittools/undogrouprouter.h"
 #include "../src/ui/pages/constraintpage.h"
 #include "../src/ui/pages/datalist.h"
@@ -576,16 +576,16 @@ class TestCWorkbenchCommands : public QObject
       b->setCheckable(true);
       auto *c = new QPushButton(QStringLiteral("C"), &host); // 普通（不可勾选）
       auto *action = new QAction(QStringLiteral("mirror"), &host);
-      PaleoRibbon::mirror(action, a, true, false);
+      PaleoActionMirror::mirror(action, a, true, false);
       QVERIFY(action->isCheckable());
       QVERIFY(action->isChecked());
       // A(可勾选) → B(可勾选)：旧源 toggled 不再影响动作。
-      PaleoRibbon::mirror(action, b, true, false);
+      PaleoActionMirror::mirror(action, b, true, false);
       b->setChecked(true);
       a->setChecked(false);
       QVERIFY(action->isChecked()); // 只跟当前源 B
       // B(可勾选) → C(普通)：checkable 完整复位。
-      PaleoRibbon::mirror(action, c, true, false);
+      PaleoActionMirror::mirror(action, c, true, false);
       QVERIFY(!action->isCheckable());
       QVERIFY(!action->isChecked());
       QVERIFY(action->isEnabled()); // 普通源照常可用
@@ -599,7 +599,7 @@ class TestCWorkbenchCommands : public QObject
       auto *action = new QAction(QStringLiteral("mirror"), &host);
       {
         auto *button = new QPushButton(QStringLiteral("src"), &host);
-        PaleoRibbon::mirror(action, button, true, false);
+        PaleoActionMirror::mirror(action, button, true, false);
         QVERIFY(action->isEnabled());
         delete button;
       }
@@ -613,7 +613,7 @@ class TestCWorkbenchCommands : public QObject
       QWidget host;
       auto *action = new QAction(QStringLiteral("mirror"), &host);
       action->setEnabled(true);
-      PaleoRibbon::mirror(action, nullptr, true, false); // 源缺失（按钮未建/已毁）
+      PaleoActionMirror::mirror(action, nullptr, true, false); // 源缺失（按钮未建/已毁）
       QVERIFY(!action->isEnabled());
       QVERIFY(action->toolTip().contains(QStringLiteral("不可用")));
     }
@@ -627,7 +627,7 @@ class TestCWorkbenchCommands : public QObject
       auto *button = new QPushButton(QStringLiteral("src"), &host);
       QObject::connect(button, &QPushButton::clicked, [&clicks] { ++clicks; });
       auto *action = new QAction(QStringLiteral("mirror"), &host);
-      PaleoRibbon::mirror(action, button, false, false);
+      PaleoActionMirror::mirror(action, button, false, false);
       binder.bindMirror(action, QStringLiteral("constraint.breakLine"));
       QVERIFY(d.trigger(QStringLiteral("constraint.breakLine"), paleo::command::CommandContext{}, {}));
       QCOMPARE(clicks, 1); // dispatcher 唯一激活：恰好一次
@@ -878,25 +878,25 @@ class TestCWorkbenchCommands : public QObject
       demoBar.setWindowTitle(QStringLiteral("镜像演示"));
       auto *action = demoBar.addAction(QStringLiteral("保存新版本（镜像）"));
       w.window->addToolBar(Qt::TopToolBarArea, &demoBar);
-      PaleoRibbon::mirror(action, primary, true, false);
+      PaleoActionMirror::mirror(action, primary, true, false);
       shot(w.window.get(), "c8-path3-mirror-primary");
-      PaleoRibbon::mirror(action, legacy, true, false); // 换源（切高级工具标签同路径）
+      PaleoActionMirror::mirror(action, legacy, true, false); // 换源（切高级工具标签同路径）
       shot(w.window.get(), "c8-path3-mirror-legacy");
-      PaleoRibbon::mirror(action, primary, true, false); // 切回；旧源再变化无影响
+      PaleoActionMirror::mirror(action, primary, true, false); // 切回；旧源再变化无影响
       legacy->setEnabled(!legacy->isEnabled());
       legacy->setEnabled(!legacy->isEnabled());
       shot(w.window.get(), "c8-path3-mirror-rebound");
       // 源销毁 → 动作禁用 + 可诊断原因（专用演示源，不动页面持有的生产按钮）。
       auto *demoSource = new QPushButton(QStringLiteral("演示源"), w.window.get());
       demoSource->show();
-      PaleoRibbon::mirror(action, demoSource, true, false);
+      PaleoActionMirror::mirror(action, demoSource, true, false);
       QVERIFY(action->isEnabled());
       demoSource->deleteLater();
       QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
       QVERIFY(!action->isEnabled());
       shot(w.window.get(), "c8-path3-source-destroyed");
       // 恢复镜像到生产源（compose 在空工程本就禁用——断言跟随源的真实业务态）。
-      PaleoRibbon::mirror(action, primary, true, false);
+      PaleoActionMirror::mirror(action, primary, true, false);
       QCOMPARE(action->isEnabled(), primary->isEnabled());
       // 取消确认/只读负例：删除确认弹出时切只读 → 明确拒绝并保持工程。
       QString error;

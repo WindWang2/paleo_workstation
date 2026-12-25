@@ -4,6 +4,8 @@
 // dock 族。原 buildShell 六段中的三段，按原文行序自本体移入（初始化序/
 // 连接序逐行保持；编排见 paleomainwindow.cpp 的 buildShell）。
 #include "paleomainwindow.h"
+#include "ui/chrome/workbenchshell.h"
+#include "ui/chrome/workbenchsidebar.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "workspacefocus.h"
 #include "workspace/builtinviewfactories.h"
@@ -15,6 +17,7 @@
 #include "workspacedockdocuments.h"
 #include "workspacedockdocuments_session.h"
 #include <QSettings>
+#include <QSplitter>
 #include "paleomainwindow_internal.h"
 #include "../workflow/projectsetup.h"
 #include "../workflow/registration.h"
@@ -403,29 +406,18 @@ void PaleoMainWindow::buildCenterArea()
     m_decorMgr = new PaleoDecorationManager(m_canvasCtl->canvas(), this);
 
   connect(m_previewTabs, &DataPreviewTabs::previewMaximizeToggled, this,
-          [this, widths = QList<int>()](bool on) mutable {
+          [this, widths = QList<int>(), sbVis = true, insVis = false](bool on) mutable {
     WorkspaceLayoutScope ordinaryLayout(this);
     m_previewMaximized = on;
+    if (!m_workbenchShell) return;
+    auto *hSplit = m_workbenchShell->sidebar() ? qobject_cast<QSplitter *>(m_workbenchShell->sidebar()->parentWidget()) : nullptr;
     if (on) {
-      setProperty("inspectorBeforeAgent", paleo::mainwindow_internal::inspectorPrecedesAgent(this));
-      widths = {m_dataListDock->width(), m_rightDock->width()};
-      m_dataListDock->setProgrammaticVisible(false);
-      if (m_leftDock) m_leftDock->setProgrammaticVisible(false);
-      m_rightDock->setProgrammaticVisible(false);
-      if (m_inspectorDock) m_inspectorDock->setProgrammaticVisible(false);
-    } else if (!widths.isEmpty()) {
-      auto *agent = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(this, QStringLiteral("aiAgentDock"));
-      const bool agentInFront = agent && !agent->visibleRegion().isEmpty();
-      m_dataListDock->setProgrammaticVisible(m_dataListDock->userWantsVisible());
-      if (m_leftDock) m_leftDock->setProgrammaticVisible(m_leftDock->userWantsVisible());
-      m_rightDock->setProgrammaticVisible(m_rightDock->userWantsVisible());
-      if (m_inspectorDock) m_inspectorDock->setProgrammaticVisible(m_inspectorDock->userWantsVisible());
-      resizeDocks({m_dataListDock, m_rightDock}, widths, Qt::Horizontal);
-      if (!m_rightDock->isHidden() && tabifiedDockWidgets(m_rightDock).contains(agent)) {
-        if (property("inspectorBeforeAgent").toBool()) m_rightDock->raise();
-        else if (agentInFront) agent->raise();
-        setProperty("inspectorBeforeAgent", false);
-      }
+      sbVis = m_workbenchShell->isSidebarVisible(); insVis = m_workbenchShell->isInspectorVisible();
+      if (hSplit) widths = hSplit->sizes();
+      m_workbenchShell->setSidebarVisible(false); m_workbenchShell->setInspectorVisible(false);
+    } else {
+      m_workbenchShell->setSidebarVisible(sbVis); m_workbenchShell->setInspectorVisible(insVis);
+      if (hSplit && widths.size() == hSplit->count()) hSplit->setSizes(widths);
       widths.clear();
     }
   });
@@ -855,10 +847,12 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
                         readRecentProjects());
       }
       m_workspaceDocuments->closeAll();
-    });
+    }); }
+  } else {
+    auto *ph = new QWidget(m_workspaceStack); ph->setObjectName(QStringLiteral("stratigraphyUnavailablePlaceholder"));
+    PaleoTheme::styleSurfaceContainer(ph, PaleoTheme::SurfaceRole::Surface);
+    (new QVBoxLayout(ph))->addWidget(new QLabel(tr("地层对比工作流未初始化"), ph), 1, Qt::AlignCenter); m_workspaceStack->addWidget(ph);
   }
-  }
-
 }
 
 namespace {
@@ -921,10 +915,7 @@ void PaleoMainWindow::restoreWindowState()
     const int width = PaleoTheme::tokens().spacingLg * 9;
     resizeDocks({m_leftDock, m_dataListDock}, {width, width}, Qt::Horizontal);
     s.remove(QStringLiteral("ui/workspace/dockLayout"));
-    s.setValue(QStringLiteral("ui/workspace/compactRibbon"), true);
     s.setValue(QStringLiteral("ui/layout/schemaVersion"), kWorkspaceLayoutSchemaVersion);
-    if (auto *bar = ribbonBar())
-      bar->setMinimumMode(true);
   }
   else if (!state.isEmpty())
   {

@@ -425,6 +425,25 @@ namespace PaleoTheme
         }
       }
     }
+    void refreshItemViewPalettes(Theme theme)
+    {
+      const QPalette pal = palette(theme);
+      for (QWidget *widget : QApplication::allWidgets())
+      {
+        if (auto *view = qobject_cast<QAbstractItemView *>(widget))
+        {
+          view->setPalette(pal);
+          if (QWidget *vp = view->viewport())
+          {
+            vp->setPalette(pal);
+            vp->setBackgroundRole(QPalette::Base);
+            vp->setAutoFillBackground(true);
+            vp->update();
+          }
+          view->update();
+        }
+      }
+    }
   }
 
   void setItemTextColor(QTreeWidgetItem *item, int column, ItemTextColor role)
@@ -461,6 +480,7 @@ namespace PaleoTheme
     qApp->setStyleSheet(QString());
     ThemedStyleSheetRelay::instance()->reapplyAll();
     detail::reapplyWidgetRoles();
+    refreshItemViewPalettes(theme);
     refreshItemTextColors();
   }
 
@@ -641,6 +661,7 @@ namespace PaleoTheme
     qApp->setStyleSheet(QString());
     ThemedStyleSheetRelay::instance()->reapplyAll();
     detail::reapplyWidgetRoles();
+    refreshItemViewPalettes(themeRef());
     refreshItemTextColors();
   }
 
@@ -686,115 +707,6 @@ namespace PaleoTheme
     // 与应用同一条路径钉死（Fusion + 主题 palette + vendor 字体）。缺省浅色
     // ——截图基线是浅色；暗色用例自行 applyDarkTheme 后再钉一次。
     applyLightTheme();
-  }
-
-  QByteArray ribbonPaletteJson(Theme theme)
-  {
-    // 页签行 = surface-alt，ribbon 体 = surface；选中页签蓝字蓝下划线就是
-    // 编号工作流标签（唯一签名元素）。hover = surfaceAltRaised（浅色下同
-    // surface-alt），按下 = border 色。全部 keyColors 显式写，不留 derived。
-    // dark 变体：isDark=true + 暗色阶（决策日志 2026-09-29 暗色翻案）。
-    // white/black 语义是「模板要用的纯对比色」，两主题都不翻转（对齐
-    // SARibbon 官方 office2021-dark 参考的 fixed 节）。
-    const QByteArray light = QByteArrayLiteral(R"({
-  "name": "Paleo Workbench",
-  "version": "1.0",
-  "isDark": false,
-  "keyColors": {
-    "accent": "#EDF1F5",
-    "accent-hover": "#DFE5EC",
-    "tab-accent": "#1B73D0",
-    "tab-accent-hover": "#9AA7B4",
-    "content-bg": "#FFFFFF",
-    "content-hover-bg": "#EDF1F5",
-    "content-pressed-bg": "#DFE5EC",
-    "text-color": "#24303E",
-    "subtitle": "#5D6E80",
-    "separator": "#DFE5EC",
-    "border-color": "#DFE5EC",
-    "input-border": "#DFE5EC",
-    "input-focus": "#1B73D0",
-    "selection-bg": "#DFE5EC",
-    "menu-border": "#DFE5EC",
-    "close-bg": "#E53935",
-    "close-bg-pressed": "#FDEBEB",
-    "sys-button-hover": "#EDF1F5",
-    "sys-button-pressed": "#DFE5EC",
-    "white": "#FFFFFF",
-    "black": "#24303E"
-  }
-})");
-    const QByteArray dark = QByteArrayLiteral(R"({
-  "name": "Paleo Workbench Dark",
-  "version": "1.0",
-  "isDark": true,
-  "keyColors": {
-    "accent": "#1B212A",
-    "accent-hover": "#2A313B",
-    "tab-accent": "#5FA5F0",
-    "tab-accent-hover": "#66717E",
-    "content-bg": "#252C36",
-    "content-hover-bg": "#2A313B",
-    "content-pressed-bg": "#3B4552",
-    "text-color": "#E4EAF2",
-    "subtitle": "#A3B1BF",
-    "separator": "#3B4552",
-    "border-color": "#3B4552",
-    "input-border": "#3B4552",
-    "input-focus": "#5FA5F0",
-    "selection-bg": "#2A313B",
-    "menu-border": "#3B4552",
-    "close-bg": "#F76A61",
-    "close-bg-pressed": "#3A1D1D",
-    "sys-button-hover": "#2A313B",
-    "sys-button-pressed": "#3B4552",
-    "white": "#FFFFFF",
-    "black": "#24303E"
-  }
-})");
-    return theme == Theme::Dark ? dark : light;
-  }
-
-  QString ribbonStyleSheet(Theme theme)
-  {
-    const ThemeTokens &t = tokens(theme);
-    return metricStyleSheet(QStringLiteral(
-               // office2021 模板把 hover 字色设成按下底色（浅灰字）——改回正文色。
-               "SARibbonToolButton:hover { color: %1; }"
-               // 选中态（活动地图工具 / 开着的过滤）：primary 描边 + 浮起面底。
-               "SARibbonToolButton:checked, SARibbonToolButton:checked:hover {"
-               " border: 1px solid %2; background-color: %3; color: %1; }"
-               "SARibbonToolButton:disabled { color: %4; }"
-               // 运行类动作（运行预测 / 单因素插值 / 运行验证）：文字用
-               // primaryText（暗色提亮，保证深底对比度）。
-               "SARibbonToolButton[paleoRun=\"true\"] { color: %5; }"
-               "SARibbonToolButton[paleoRun=\"true\"]:disabled { color: %4; }"
-               "SARibbonPanelLabel { font-size: {typography.label}pt; color: %8; }"
-               "SARibbonSeparatorWidget { color: %6; background: transparent;"
-               " border: none; border-left: 1px solid %6; margin: {spacing.xs}px 0; }"
-               "SARibbonStackedWidget#objSARibbonStackedContainerWidget { background: %7;"
-               " border: 1px solid %6; border-radius: {rounded.sm}px; }"
-               // 焦点描边落在活动页签，避免给页签之后的留白也画蓝框。
-               "SARibbonTabBar#workflowTabs { border: none; }"
-               "SARibbonTabBar#workflowTabs::tab { font-size: {typography.body}pt; color: %8;"
-               " border: 2px solid transparent;"
-               " border-top-left-radius: {rounded.sm}px; border-top-right-radius: {rounded.sm}px; }"
-               "SARibbonTabBar#workflowTabs::tab:hover:!selected { color: %1; background: %3; }"
-               "SARibbonTabBar#workflowTabs::tab:selected { background: %7;"
-               " color: %5; border-bottom-color: %5; }"
-               "SARibbonTabBar#workflowTabs::tab:selected:focus { border-color: %5; }"
-               "SARibbonButtonGroupWidget > QToolButton { border: 1px solid transparent;"
-               " border-radius: {rounded.sm}px; padding: 0 {spacing.xs}px; }"
-               "SARibbonButtonGroupWidget > QToolButton:hover,"
-               "SARibbonButtonGroupWidget > QToolButton:checked { background: %7; border-color: %6; }"
-               // 固定高度标题行的搜索框不能叠加正文输入框的纵向 padding。
-               "QWidget#locatorSlot QLineEdit { padding: 0 {spacing.sm}px; }"
-               "SARibbonPanel QComboBox { border: 1px solid %6; border-radius: {rounded.sm}px;"
-               " background: %7; color: %1; padding: {spacing.xs}px {spacing.sm}px; min-width: 10em; }"
-               "SARibbonPanel QLabel#ribbonEditState { color: %8; }"))
-        .arg(qssHex(t.text), qssHex(t.primary), qssHex(t.surfaceAltRaised),
-             qssHex(t.textDisabled), qssHex(t.primaryText), qssHex(t.border),
-             qssHex(t.surface), qssHex(t.textMuted));
   }
 
   QString dockingStyleSheet(Theme theme)

@@ -403,10 +403,10 @@ void WorkbenchContextToolbar::setStratigraphicWidget(QWidget *widget) {
   m_stratWidget = widget;
   if (m_stratWidget) {
     m_stratWidget->setParent(m_spatialSlot);
-    if (QLayout *sl = m_stratWidget->layout()) {
-      sl->setContentsMargins(0, 0, 0, 0);
-      sl->setSpacing(PaleoTheme::tokens().spacingXs);
-    }
+      if (auto *sl = m_stratWidget->layout()) {
+        sl->setContentsMargins(0, 0, 0, 0);
+        sl->setSpacing(PaleoTheme::tokens().spacingXs);
+      }
     for (auto *cb : m_stratWidget->findChildren<QComboBox *>()) {
       cb->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
       cb->setMinimumContentsLength(4);

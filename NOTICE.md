@@ -37,7 +37,6 @@
 | 组件 | 位置 | 上游 | 许可 | 依据 |
 |---|---|---|---|---|
 | Data_service 数据服务 | `vendor/Data_service/` | https://github.com/changyanyanchang/Data_service（pinned `6913167…`） | **NOASSERTION：无本体 LICENSE/授权**——内部资产，勿正式外流 | `vendor/Data_service/THIRD_PARTY_NOTICES.md`；打包证据在 `share/paleo/licenses/data-service/` |
-| SARibbon v2.9.5 | `vendor/saribbon/` | https://github.com/czyt1988/SARibbon | MIT | `vendor/saribbon/README.md`「许可」行 + 同目录 `LICENSE` |
 | segyio（本地补丁版） | `vendor/segyio/` | https://github.com/equinor/segyio | LGPL-3.0-or-later | `vendor/segyio/License.md` + `PATCHES.md` |
 | glm（header-only） | `vendor/glm/` | https://github.com/g-truc/glm | MIT 或 Happy Bunny 二选一；paleo 按 MIT 路径 | `vendor/glm/copying.txt` |
 | Seismic-Body-Management 引擎 | `vendor/sbm/` | https://github.com/changyanyanchang/Seismic-Body-Management（pinned `aae56c77…`） | **上游未发布顶层许可**——内部资产，勿正式外流 | `vendor/sbm/README.md`「License」节 + `PATCHES.md` |

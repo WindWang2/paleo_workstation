@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_from": "d6ffc33269b5",
+  "generated_from": "3d36179ab5ce",
   "note": "巨库源初冻基线（paleo_ui_shell / paleo_workflow_session / paleo_services_core）。只缩不涨；刷新：python tools/check_giant_lib_sources.py --write-baseline。规则见 docs/build-gate.md。",
   "targets": {
     "paleo_ui_shell": [
@@ -56,12 +56,9 @@
       "src/ui/paleomainwindow_workbench_editflow.cpp",
       "src/ui/paleomainwindow_workbench_evidence.cpp",
       "src/ui/paleomainwindow_workbench_wells.cpp",
-      "src/ui/paleoribbon.cpp",
       "src/ui/paleostartupscreen.cpp",
       "src/ui/releasepanel.cpp",
-      "src/ui/ribboncollapse.cpp",
       "src/ui/ribbonpanels.cpp",
-      "src/ui/ribbontitlefit.cpp",
       "src/ui/symbols/symbolpickerpanel.cpp",
       "src/ui/taskpanel.cpp",
       "src/ui/workspacefocus.cpp"

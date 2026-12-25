@@ -21,7 +21,6 @@
 #include "interactionhighlight.h" // #1001：闪烁定位取主题 primary
 #include "metadata/faultsetstore.h" // #1003：析构处 unique_ptr 需完整类型
 #include "metadata/wellsectionstore.h"
-#include "paleoribbon.h" // SARibbon 壳公用件：主题/命令镜像
 #include "datapreview/datapreviewtabs.h"
 #include "decorations/paleodecorations.h"
 #include "edittools/editingtoolbar.h"
@@ -115,15 +114,6 @@ namespace
 using paleo::ui_detail::isOffscreen;
 using paleo::mainwindow_internal::readRecentProjects;
 using paleo::mainwindow_internal::writeRecentProjects;
-
-  // SARibbonMainWindow 构造参数：顺带在基类构造前备好库（qrc + 关掉跟随
-  // 系统暗色）。保留原生边框，buildRibbon 负责选择工具带布局。
-  SARibbonMainWindowStyles ribbonWindowStyle()
-  {
-    PaleoRibbon::prepareLibrary();
-    return SARibbonMainWindowStyles(SARibbonMainWindowStyleFlag::UseRibbonMenuBar) |
-           SARibbonMainWindowStyleFlag::UseNativeFrame;
-  }
 } // namespace
 
 PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
@@ -133,7 +123,7 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
                                  SelectionContext *selection,
                                  StratigraphyWorkflow *stratigraphy,
                                  QWidget *parent)
-  : SARibbonMainWindow(parent, ribbonWindowStyle())
+  : QMainWindow(parent)
   , m_canvasCtl(canvasCtl)
   , m_projectSvc(projectSvc)
   , m_layerSvc(layerSvc)
@@ -348,30 +338,17 @@ void PaleoMainWindow::buildShell()
   // ---- status bar 族（层位/坐标/比例尺/CRS/来源 + 错误胶囊 + 打开进度）----
   buildStatusBar();
 
-  // DESIGN.md tokens on shell chrome only — no custom painting. ribbon 本体
-  // 的颜色来自 PaleoTheme::ribbonPaletteJson（office2021 模板）。
-  // T32：拼上全局 2px 键盘焦点环（替代 Fusion 虚线框）。壳 QSS 与焦点环
-  // 都从 PaleoTheme 取（缺省=当前主题）——暗色下整套壳 chrome 跟随。
-  if (paleo::chrome::isWorkbenchShellEnabled())
-    installWorkbenchShellChrome();
-  else
-    PaleoRibbon::applyTheme(this, PaleoTheme::shellStyleSheet());
-  // SARibbonMainWindow 构造时排了一次 singleShot(0) 重套内置主题（会整体
-  // 覆盖样式表）；零时定时器按注册顺序触发——这里再排一次，保证最后落的
-  // 是 DESIGN.md 这套。
+  // P6：工作台外壳成为唯一默认外壳。
+  installWorkbenchShellChrome();
   QTimer::singleShot(0, this, [this] { reapplyThemeChrome(); });
 }
 
 void PaleoMainWindow::reapplyThemeChrome()
 {
-  if (m_workbenchShell) {
-    setStyleSheet(QString());
-    if (auto *bar = ribbonBar()) bar->hide();
-    setContentsMargins(0, 0, 0, 0);
+  setStyleSheet(QString());
+  setContentsMargins(0, 0, 0, 0);
+  if (m_workbenchShell)
     m_workbenchShell->applyTheme();
-  } else {
-    PaleoRibbon::applyTheme(this, PaleoTheme::shellStyleSheet());
-  }
   if (m_dockHost)
     m_dockHost->applyTheme();
   // 表行高不随 QSS 走——补扫一遍（新建的表也在此统一落档）。
@@ -398,7 +375,7 @@ void PaleoMainWindow::setDarkThemeEnabled(bool dark)
       dark ? PaleoTheme::Theme::Dark : PaleoTheme::Theme::Light);
   PaleoTheme::applyTheme(
       dark ? PaleoTheme::Theme::Dark : PaleoTheme::Theme::Light);
-  reapplyThemeChrome(); // SARibbon 调色板不跟 palette 事件，显式重套
+  reapplyThemeChrome(); // 显式重套 WorkbenchShell / DockHost 主题
   if (statusBar())
     statusBar()->showMessage(dark ? tr("已切换到深色模式") : tr("已切换到浅色模式"),
                              4000);
@@ -479,11 +456,6 @@ void PaleoMainWindow::flashHorizonLayer(QgsMapLayer *layer)
 
 void PaleoMainWindow::onProjectOpened()
 {
-  if (!property("workspaceRibbonInitialized").toBool()) {
-    QSettings settings(QStringLiteral("paleo"), QStringLiteral("paleo"));
-    ribbonBar()->setMinimumMode(settings.value(QStringLiteral("ui/workspace/compactRibbon"), true).toBool());
-    setProperty("workspaceRibbonInitialized", true);
-  }
   if (m_centerStack)
     m_centerStack->setCurrentIndex(1); // startup -> workspace canvas
 
@@ -600,7 +572,7 @@ void PaleoMainWindow::closeEvent(QCloseEvent *event)
     return;
   }
   saveWindowState();
-  SARibbonMainWindow::closeEvent(event);
+  QMainWindow::closeEvent(event);
 }
 
 void PaleoMainWindow::updateWindowTitle()

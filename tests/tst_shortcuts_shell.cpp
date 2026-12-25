@@ -26,6 +26,8 @@
 #include "../src/ui/help/whatsthiscatalog.h"
 #include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/paleomainwindow.h"
+#include "../src/ui/chrome/workbenchactivitybar.h"
+#include "../src/ui/chrome/workbenchshell.h"
 #include "../src/ui/seismicsection/seismicsectiondockwidget.h"
 #include "../src/ui/shortcuts/shortcutcatalog.h"
 #include "../src/ui/shortcuts/shortcutsheetdialog.h"
@@ -39,13 +41,13 @@ using namespace paleo::shortcuts;
 
 namespace
 {
-// 第三方控件（QGIS / SARibbon）自带的键位不归本仓注册表管。
+// 第三方控件（QGIS）自带的键位不归本仓注册表管。
 bool thirdPartyOwned(const QObject *o)
 {
   for (const QObject *p = o; p; p = p->parent())
   {
     const QByteArray cls = p->metaObject()->className();
-    if (cls.startsWith("Qgs") || cls.startsWith("SARibbon"))
+    if (cls.startsWith("Qgs"))
       return true;
   }
   return false;
@@ -166,8 +168,8 @@ private slots:
     QTest::keyClick(m_win, Qt::Key_1, Qt::ControlModifier); // Ctrl+1
     QCOMPARE(m_win->currentPage(), QStringLiteral("data"));
     QTest::keyClick(m_win, Qt::Key_3, Qt::ControlModifier); // Ctrl+3
-    QCOMPARE(m_win->currentPage(), QStringLiteral("data"));
-    QCOMPARE(m_win->ribbonBar()->currentIndex(), 2);
+    QCOMPARE(m_win->currentPage(), QStringLiteral("predict"));
+    QCOMPARE(m_win->workbenchShell()->activityBar()->activeModule(), QStringLiteral("predict"));
     // W4：数据管理页没有固定标签；Ctrl+Tab 要回到数据页，标签条里得有一个预览文档（看板）。
     auto *preview = m_win->findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
     QVERIFY(preview);
@@ -179,8 +181,8 @@ private slots:
     QTest::keyClick(m_win, Qt::Key_Tab, Qt::ControlModifier | Qt::ShiftModifier); // Ctrl+Shift+Tab
     QCOMPARE(m_win->currentPage(), QStringLiteral("predict"));
     QTest::keyClick(m_win, Qt::Key_5, Qt::ControlModifier);
-    QCOMPARE(m_win->ribbonBar()->currentIndex(), 4);
-    QCOMPARE(m_win->currentPage(), QStringLiteral("predict"));
+    QCOMPARE(m_win->workbenchShell()->activityBar()->activeModule(), QStringLiteral("compose"));
+    QCOMPARE(m_win->currentPage(), QStringLiteral("compose"));
   }
 
   void ctrlKFocusesLocator()
@@ -239,10 +241,11 @@ private slots:
   // ---- 帮助面 ----
   void helpButtonReachesThreeEntries()
   {
-    auto *btn = m_win->findChild<QToolButton *>(QStringLiteral("helpMenuButton"));
-    QVERIFY(btn && btn->menu());
+    auto *btn = m_win->findChild<QAbstractButton *>(QStringLiteral("activityBar.help"));
+    auto *menu = m_win->findChild<QMenu *>(QStringLiteral("helpMenu"));
+    QVERIFY(btn && menu);
     QStringList names;
-    for (QAction *a : btn->menu()->actions())
+    for (QAction *a : menu->actions())
       if (!a->isSeparator() && a->isEnabled())
         names << a->objectName();
     QCOMPARE(names, (QStringList{QStringLiteral("helpShortcutsAction"),

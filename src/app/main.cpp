@@ -142,15 +142,6 @@ namespace
     return false;
   }
 
-  bool applyShellCliFlag(const QString &arg)
-  {
-    if (arg == QStringLiteral("--workbench-shell"))
-      return qputenv("PALEO_WORKBENCH_SHELL", "1");
-    if (arg == QStringLiteral("--legacy-shell"))
-      return qputenv("PALEO_WORKBENCH_SHELL", "0");
-    return false;
-  }
-
   void printCliUsage()
   {
     std::printf("Usage: paleo [options] [project_path]\n"
@@ -161,8 +152,6 @@ namespace
                 "  --qgis-prefix <path> Set custom QGIS prefix directory\n"
                 "  --check-runtime     Check bundled CRS databases and transformations\n"
                 "  --report <path>     Write the runtime check as JSON\n"
-                "  --workbench-shell   Launch with new P4 workbench shell chrome\n"
-                "  --legacy-shell      Launch with classic SARibbon shell\n"
                 "  --help, -h           Show this help message and exit\n");
   }
 
@@ -224,7 +213,6 @@ int main(int argc, char *argv[])
       return 0;
     }
     else if (arg == QStringLiteral("--check-runtime")) checkRuntime = true;
-    else if (applyShellCliFlag(arg)) {}
     else if (arg == QStringLiteral("--report") && i + 1 < cliArgs.size())
       runtimeReportPath = cliArgs.at(++i);
     else if (arg == QStringLiteral("--prefix") || arg == QStringLiteral("--qgis-prefix"))

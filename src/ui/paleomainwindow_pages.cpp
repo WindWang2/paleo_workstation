@@ -15,7 +15,6 @@
 #include "subintervalselectorbar.h" // 层段结果刷新窄出口需完整类型
 #include "wellcomposite/derivedsink.h" // 井综合派生 sink 显式接线
 #include "pages/pageshared.h" // kPageIds（页序表）
-#include "paleoribbon.h"      // makeKeyboardReachable（页签命令钮进 Tab 链）
 #include "../qgis/qgiscanvascontroller.h" // 非编辑页停用活动工具
 #include "../qgis/qgislayerprofile.h" // applyPageProfile（页面档案）
 #include "../qgis/qgisprojectservice.h" // 工程在场判定（startup 逃逸）
@@ -120,8 +119,25 @@ void applyPageDockPolicy(const QString &pageId, const PageDockState &s,
                          QMainWindow *window)
 {
   if (auto *mw = qobject_cast<PaleoMainWindow *>(window); mw && mw->isWorkbenchShellActive()) {
-    for (QDockWidget *dock : window->findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly))
-      dock->hide();
+    const auto hideManaged = [](PaleoDockWidget *d) { if (d) d->setProgrammaticVisible(false); };
+    hideManaged(s.dataList);
+    hideManaged(s.left);
+    hideManaged(s.right);
+    hideManaged(s.inspector);
+    hideManaged(s.bottom);
+    if (auto *agent = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+            window, QStringLiteral("aiAgentDock"))) {
+      if (auto *pd = qobject_cast<PaleoDockWidget *>(agent)) pd->setProgrammaticVisible(false);
+      else agent->hide();
+    }
+    if (s.wellSection)
+      s.wellSection->setProgrammaticVisible(pageId != QLatin1String("data") &&
+          s.wellSection->userWantsVisible() &&
+          !s.wellSection->property("workspaceCentralDocument").toBool());
+    for (auto *dock : paleo::docking::ShellWidgetRegistry::findAllIn<PaleoDockWidget>(
+             window, QStringLiteral("mappingReference")))
+      if (dock->property("paleo.mappingReference").toBool())
+        dock->setProgrammaticVisible(kEditingToolPages.contains(pageId) && dock->userWantsVisible());
     return;
   }
   const bool inWorkspace = pageId != QLatin1String("startup");
@@ -223,10 +239,6 @@ void PaleoMainWindow::showPage(const QString &pageId)
                                         m_projectSvc && !m_projectSvc->projectPath().isEmpty());
   }
   // 编图过程不必需预先填写解释说明（解释可后台自动生成，非阻断步骤）。
-
-  // Visualization activation preserves the user's selected Ribbon tools.
-  // 各 attach 后续建的命令钮也要进 Tab 链（幂等，便宜的补漏点）。
-  PaleoRibbon::makeKeyboardReachable(this);
 
   // Scroll hosts isolate content hints; switching a page never resizes a dock.
   if (auto *host = findChild<QWidget *>(QStringLiteral("rightPanelHost")))

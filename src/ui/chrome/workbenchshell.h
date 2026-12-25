@@ -7,8 +7,6 @@
 #include <QSet>
 #include <QString>
 
-#include <optional>
-
 class QSplitter;
 class QVBoxLayout;
 
@@ -21,11 +19,10 @@ class WorkbenchInspector;
 class WorkbenchSidebar;
 class WorkbenchTitleBar;
 
-enum class ShellMode { ClassicRibbon, Workbench };
+enum class ShellMode { Workbench };
 
 PALEO_UI_KIT_EXPORT ShellMode configuredShellMode();
 PALEO_UI_KIT_EXPORT bool isWorkbenchShellEnabled();
-PALEO_UI_KIT_EXPORT void setShellModeOverrideForTesting(std::optional<ShellMode> mode);
 
 class PALEO_UI_KIT_EXPORT WorkbenchShell final : public QWidget {
   Q_OBJECT

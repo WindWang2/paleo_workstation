@@ -211,14 +211,6 @@ namespace PaleoTheme
   PALEO_UI_KIT_EXPORT void applyThemedStyleSheet(QWidget *widget,
                                                  const std::function<QString()> &builder);
 
-  // ---- ribbon（SARibbon office2021 模板）----
-  // 模板 {{token}} → DESIGN.md 色值的调色板 JSON。全部写在 keyColors，不留
-  // derived 规则（派生色会盖过同名键色，结果不再等于 token）。
-  PALEO_UI_KIT_EXPORT QByteArray ribbonPaletteJson(Theme theme = currentTheme());
-  // 模板管不到的细节：hover/checked 态、运行类动作主色字（DESIGN.md
-  // ribbon-button.primaryText）、组名 8pt、右侧按钮组与编辑图层下拉。
-  PALEO_UI_KIT_EXPORT QString ribbonStyleSheet(Theme theme = currentTheme());
-
   // ---- docking（ADS v5.1.1 停靠区样式单一出口）----
   PALEO_UI_KIT_EXPORT QString dockingStyleSheet(Theme theme = currentTheme());
   PALEO_UI_KIT_EXPORT void applyDockingStyleSheet(QWidget *dockManager,

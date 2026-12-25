@@ -34,7 +34,7 @@ if(PALEO_ENABLE_LTO)
   add_link_options(-flto=8)
 endif()
 # ---- 实验性 unity build（devex T6）：逐 target opt-in，默认 OFF ----
-# paleo_sbm（-fno-char8_t TU 语义）/paleo_segyio（纯 C）/paleo_saribbon（vendor）
+# paleo_sbm（-fno-char8_t TU 语义）/paleo_segyio（纯 C）
 # 显式排除；AUTOMOC 与 unity 的组合按 CMake 语义兼容，但跨 TU 静态同名符号
 # 有合批冲突风险——只作本地加速实验，不进 CI 默认路径。
 option(PALEO_UNITY_BUILD "实验性 unity build（vendor 目标显式排除）" OFF)

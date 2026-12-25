@@ -2,7 +2,7 @@
 // ui/commandactionbinder.cpp — 见 commandactionbinder.h。
 #include "commandactionbinder.h"
 
-#include "paleoribbon.h"
+#include "actionmirror.h"
 #include "../workflow/commanddispatcher.h"
 
 #include <algorithm>
@@ -106,7 +106,7 @@ QAction *CommandActionBinder::bindMirror(QAction *action, const QString &command
             if (before)
               before(params);
             const auto it = params.constFind(QStringLiteral("checked"));
-            PaleoRibbon::activateMirror(a, it != params.constEnd() ? int(it->toBool()) : -1);
+            PaleoActionMirror::activateMirror(a, it != params.constEnd() ? int(it->toBool()) : -1);
           },
           [a](const CommandContext &) { return actionState(a); }, &error))
     qCWarning(lcCommands) << error;

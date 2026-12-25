@@ -94,21 +94,6 @@
       "notes": "Upstream offers a choice of MIT or Happy Bunny license. The paleo inventory uses the permissive MIT path but ships the complete upstream copying.txt."
     },
     {
-      "id": "saribbon",
-      "kind": "static-linked-vendored-source",
-      "upstream": "https://github.com/czyt1988/SARibbon",
-      "version": "v2.9.5 / a21d30c2a8495da92c7db3adcdc124699b0f2a60",
-      "license": "MIT",
-      "copyleft": "",
-      "releaseStatus": "conditional-redistribution",
-      "modifications": "Only upstream amalgamated SARibbon.h/SARibbon.cpp are vendored; build configuration documented in README.",
-      "evidence": [
-        "vendor/saribbon/README.md",
-        "vendor/saribbon/LICENSE"
-      ],
-      "notes": ""
-    },
-    {
       "id": "qgis-attribute-table",
       "kind": "static-linked-vendored-source",
       "upstream": "https://github.com/qgis/QGIS",

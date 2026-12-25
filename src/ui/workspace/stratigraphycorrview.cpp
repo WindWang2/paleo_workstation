@@ -60,6 +60,7 @@ StratigraphyCorrView::StratigraphyCorrView(const QString &instanceId,
   setProperty("paleo.viewInstanceId", m_instanceId);
   setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
   setMinimumSize(0, 0);
+  PaleoTheme::styleSurfaceContainer(this, PaleoTheme::SurfaceRole::Surface);
 
   auto *lay = new QVBoxLayout(this);
   lay->setContentsMargins(0, 0, 0, 0);

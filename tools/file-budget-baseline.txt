@@ -139,15 +139,14 @@ src/ui/pages/mappingworkbenchpage.cpp:file:1155
 src/ui/pages/mappingworkbenchpage.cpp:fn:MappingWorkbenchPage:351
 src/ui/pages/mappingworkbenchpage.cpp:fn:updateState:273
 src/ui/pages/wellsitingpanel.cpp:fn:WellSitingPanel:223
-src/ui/paleomainwindow_attach.cpp:fn:attachWorkflows:324
+src/ui/paleomainwindow_attach.cpp:fn:attachWorkflows:322
 src/ui/paleomainwindow_attach_compose.cpp:fn:attachComposePage:364
 src/ui/paleomainwindow_attach_constraint.cpp:fn:attachConstraintPage:598
-src/ui/paleomainwindow_attach_shell.cpp:fn:attachShellSurfaces:468
+src/ui/paleomainwindow_attach_shell.cpp:fn:attachShellSurfaces:411
 src/ui/paleomainwindow_sections.cpp:fn:attachSections:222
 src/ui/paleomainwindow_wellsection.cpp:fn:attachWellSection:397
 src/ui/paleomainwindow_workbench.cpp:fn:attachWorkbench:238
 src/ui/propertymodel/propertymodelpanel.cpp:fn:buildUi:253
-src/ui/ribbonpanels.cpp:fn:buildRibbonPanels:300
 src/ui/seismic3d/seismic3dviewpanel.cpp:file:1607
 src/ui/seismic3d/seismic3dviewpanel.cpp:fn:buildUi:235
 src/ui/seismicsection/seismicsectioncanvas_paint.cpp:fn:paintEvent:599
@@ -220,7 +219,7 @@ src/algorithms/stratgrid/sgsfill.cpp:fn:fillSgs:314
 src/app/appcontext.cpp:file:1012
 src/app/appcontext.cpp:fn:AppContext:348
 src/app/appcontext.cpp:fn:bindProjectOpened:285
-src/app/main.cpp:fn:main:458
+src/app/main.cpp:fn:main:457
 src/app/mkproject.cpp:file:1082
 src/app/mkproject.cpp:fn:main:381
 src/app/mkproject.cpp:fn:runManifest:266

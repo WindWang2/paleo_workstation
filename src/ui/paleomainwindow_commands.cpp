@@ -42,6 +42,7 @@
 #include <QPointer>
 #include <QScrollArea>
 #include <QStackedLayout>
+#include <QStackedWidget>
 #include <QStatusBar>
 #include <QTabWidget>
 #include <QToolButton>
@@ -217,9 +218,6 @@ void PaleoMainWindow::bindProjectCommands()
   bindCommand(QStringLiteral("project.home"), [this](const QVariantMap &) { showStartup(); });
   bindCommand(QStringLiteral("app.quit"), [this](const QVariantMap &) { close(); });
 
-  // Ctrl+1..N：页签切换（键序登记在 shortcuts/shortcutcatalog main.page.<id>）。
-  // 紧凑态下直接调 raiseCategory 会触发 SARibbonStackedWidget 的 Qt::Popup 并抢占键盘，
-  // 导致紧随其后的 Ctrl+Tab / Ctrl+K 失效；仅在弹层未展开时暂时切 normalMode 避免弹出。
   for (const QString &page : paleo::pagesinternal::kRibbonIds)
     bindCommand(QStringLiteral("view.stage.") + page, [this, page](const QVariantMap &) {
       if (m_workbenchShell) {
@@ -227,18 +225,6 @@ void PaleoMainWindow::bindProjectCommands()
             page == QLatin1String("seismic") ? QStringLiteral("compose") : page;
         showPage(hostPage);
         m_workbenchShell->selectModule(page);
-        return;
-      }
-      SARibbonBar *bar = ribbonBar();
-      if (!bar) return;
-      auto *stacked = bar->ribbonStackedWidget();
-      const bool suppressPopup = bar->isMinimumMode() && stacked &&
-                                 stacked->isPopupMode() && !stacked->isVisible();
-      if (suppressPopup) stacked->setNormalMode();
-      bar->raiseCategory(categoryForPage(page));
-      if (suppressPopup) {
-        stacked->hide();
-        stacked->setPopupMode();
       }
     });
 
@@ -322,14 +308,16 @@ void PaleoMainWindow::installWorkbenchShellChrome()
   if (m_workbenchShell)
     return;
   setStyleSheet(QString());
-  if (auto *bar = ribbonBar())
-    bar->hide();
   setContentsMargins(0, 0, 0, 0);
 
   m_workbenchShell = new paleo::chrome::WorkbenchShell(this, this);
   const auto docks = findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly);
-  for (QDockWidget *dock : docks)
-    dock->hide();
+  for (QDockWidget *dock : docks) {
+    if (auto *pd = qobject_cast<PaleoDockWidget *>(dock))
+      pd->setProgrammaticVisible(false);
+    else
+      dock->hide();
+  }
 
   if (m_workspaceContextBar)
     m_workspaceContextBar->hide();
@@ -379,8 +367,10 @@ void PaleoMainWindow::installWorkbenchShellChrome()
     detachFromDock(bottomTabs);
     m_workbenchShell->setBottomWidget(bottomTabs);
   }
-  if (m_subIntervalSelectorBar)
+  if (m_subIntervalSelectorBar) {
+    m_subIntervalSelectorBar->setAllowWrap(false);
     m_workbenchShell->contextToolbar()->setStratigraphicWidget(m_subIntervalSelectorBar);
+  }
 
   if (QStatusBar *sb = statusBar()) {
     sb->setMinimumHeight(PaleoTheme::tokens().spacingLg);
@@ -461,7 +451,7 @@ void PaleoMainWindow::installWorkbenchShellChrome()
   connect(m_workbenchShell->contextToolbar(), &paleo::chrome::WorkbenchContextToolbar::linkageChannelSelected,
           this, [this](paleo::workspace::LinkageChannel ch) {
             if (m_workspaceContextBar)
-              emit m_workspaceContextBar->linkageChannelSelected(ch);
+              m_workspaceContextBar->selectLinkageChannel(ch);
           });
 
   refreshWorkbenchShellCommands();
@@ -487,8 +477,8 @@ void PaleoMainWindow::refreshWorkbenchShellCommands()
     return;
   if (auto *basemap = findChild<QMenu *>(QStringLiteral("onlineBasemapPresetsMenu")))
     m_workbenchShell->titleBar()->setOnlineBasemapMenu(basemap);
-  if (auto *helpBtn = findChild<QToolButton *>(QStringLiteral("helpMenuButton")))
-    m_workbenchShell->activityBar()->setHelpMenu(helpBtn->menu());
+  if (auto *helpMenu = findChild<QMenu *>(QStringLiteral("helpMenu")))
+    m_workbenchShell->activityBar()->setHelpMenu(helpMenu);
   if (auto *locator = findChild<QWidget *>(QStringLiteral("paleoLocator")))
     m_workbenchShell->titleBar()->embedLocatorWidget(locator);
   if (auto *editTb = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar"));

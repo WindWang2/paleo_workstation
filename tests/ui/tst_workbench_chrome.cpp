@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QListWidget>
+#include <QPushButton>
 #include <QScopeGuard>
 #include <QSet>
 #include <QSettings>
@@ -42,7 +43,6 @@ private:
   AppContext *m_ctx = nullptr;
 
   static void resetEnvAndSettings() {
-    setShellModeOverrideForTesting(std::nullopt);
     QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
     PaleoTheme::applyTheme(PaleoTheme::Theme::Light);
   }
@@ -69,19 +69,8 @@ private slots:
   void init() { resetEnvAndSettings(); }
   void cleanup() { resetEnvAndSettings(); }
 
-  void coexistenceSwitchDefaultClassicAndToggleWorkbench() {
-    qunsetenv("PALEO_WORKBENCH_SHELL");
-    QCOMPARE(configuredShellMode(), ShellMode::ClassicRibbon);
-    QVERIFY(!isWorkbenchShellEnabled());
-
-    QgisCanvasController canvasClassic(m_ctx);
-    PaleoMainWindow classicWin(&canvasClassic, m_ctx->projectSvc(), m_ctx->layerSvc(),
-                               m_ctx->toolSvc(), m_ctx->selection());
-    QVERIFY(!classicWin.isWorkbenchShellActive());
-    QVERIFY(classicWin.workbenchShell() == nullptr);
-    QVERIFY(classicWin.ribbonBar() != nullptr);
-
-    setShellModeOverrideForTesting(ShellMode::Workbench);
+  void workbenchShellIsDefaultAndSoleShell() {
+    QCOMPARE(configuredShellMode(), ShellMode::Workbench);
     QVERIFY(isWorkbenchShellEnabled());
 
     QgisCanvasController canvasWb(m_ctx);
@@ -94,7 +83,6 @@ private slots:
     QVERIFY(wbWin.isWorkbenchShellActive());
     WorkbenchShell *shell = wbWin.workbenchShell();
     QVERIFY(shell != nullptr);
-    QVERIFY(wbWin.ribbonBar()->isHidden());
     QCOMPARE(shell->titleBar()->height(), 40);
     QCOMPARE(shell->activityBar()->width(), 48);
     QVERIFY(!shell->isInspectorVisible());
@@ -102,7 +90,6 @@ private slots:
   }
 
   void all104SurfaceRibbonCommandsHaveVisibleWorkbenchEntry() {
-    setShellModeOverrideForTesting(ShellMode::Workbench);
     QTemporaryDir project;
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(),
@@ -149,7 +136,6 @@ private slots:
   }
 
   void viewportCanvasRatioMeetsDesignBudget() {
-    setShellModeOverrideForTesting(ShellMode::Workbench);
     QTemporaryDir project;
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(),
@@ -197,7 +183,6 @@ private slots:
   }
 
   void activityBarCtrl1To5SidebarAndInspectorInteraction() {
-    setShellModeOverrideForTesting(ShellMode::Workbench);
     QTemporaryDir project;
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(),
@@ -248,7 +233,6 @@ private slots:
   }
 
   void windowFrameBridgeOffscreenSafetyAndVisualShots() {
-    setShellModeOverrideForTesting(ShellMode::Workbench);
     QTemporaryDir project;
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(),

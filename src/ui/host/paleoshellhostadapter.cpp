@@ -14,7 +14,6 @@
 #include <QAction>
 #include <QCoreApplication>
 #include <QDockWidget>
-#include <SARibbon.h>
 
 #include <algorithm>
 
@@ -136,29 +135,21 @@ paleo::VoidResult PaleoShellHostAdapter::applyPluginDeclaration(const QString &p
       applied.createdPanelIds.append(p.panelId);
     }
 
-    // 3. Materialize transitional Ribbon actions declared by this plugin.
+    // 3. Materialize command actions declared by this plugin (hosted by WorkbenchShell).
     for (const auto &cp : decl.commandPlacements) {
-      if (cp.ribbonMode == paleo::command::RibbonButtonMode::None ||
-          cp.ribbonPanelObjectName.isEmpty() || cp.actionObjectName.isEmpty()) {
+      if (cp.actionObjectName.isEmpty()) {
         continue;
       }
       if (auto *existing = m_window->findChild<QAction *>(cp.actionObjectName)) {
         applied.commandActions.insert(cp.commandId, existing);
         continue;
       }
-      auto *ribbonPanel = m_window->findChild<SARibbonPanel *>(cp.ribbonPanelObjectName);
-      if (!ribbonPanel) continue;
       auto *action = new QAction(resolvePlacementIcon(cp.iconName),
                                  resolvePlacementText(cp), m_window.data());
       action->setObjectName(cp.actionObjectName);
       const QString tip = resolvePlacementTooltip(cp);
       action->setToolTip(tip);
       action->setWhatsThis(tip);
-      if (cp.ribbonMode == paleo::command::RibbonButtonMode::Small) {
-        ribbonPanel->addSmallAction(action);
-      } else {
-        ribbonPanel->addLargeAction(action);
-      }
       if (auto *binder = m_window->commandBinder()) {
         binder->route(action, cp.commandId);
       }

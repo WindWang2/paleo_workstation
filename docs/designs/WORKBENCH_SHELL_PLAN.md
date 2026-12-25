@@ -1,6 +1,6 @@
 # 工作台外壳改版方案（去 Ribbon）
 
-日期：2026-12-25。基线：master `f594be16`。状态：P0–P4 已落地（选定 ADS 5.1.1 + Qlementine 1.6.0 + qlementine-icons 1.16.1 + QWindowKit）。
+日期：2026-12-25。基线：master `f594be16`。状态：P0–P6 全部完成（`WorkbenchShell` 为唯一默认外壳；SARibbon 与旧版回退路径已移除）。
 
 本方案替换主窗口外壳：标题栏、导航、工具入口、停靠与分屏。视图内核、命令执行、工作流和数据层不变。
 它接续[工作区改版方案](WORKSPACE_FIRST_UI_PLAN.md)与[命令注册表](ui-command-registry.md)。
@@ -28,7 +28,7 @@
 
 - QWindowKit 只用于主窗口。上游明确不支持 `QDockWidget`（stdware/qwindowkit#217）。
 - QWindowKit 需要 Qt 私有头文件。Windows 前缀已有；Linux 的 `deb-closure.lock` 缺 `qt6-base-private-dev`。
-- Qlementine 有意不支持 QSS。P2 已接入 `Qlementine` 并清空全局 `qApp->setStyleSheet()`，局部 QSS 已从 370 处降至 166 处（77 个文件），由 `tools/check_qss_budget.py` 看守只减不增，剩余项随 P4–P5 清除。
+- Qlementine 有意不支持 QSS。P2 已接入 `Qlementine` 并清空全局 `qApp->setStyleSheet()`，局部 QSS 已从 370 处降至 165 处（76 个文件），由 `tools/check_qss_budget.py` 看守只减不增。
 - 停靠库类型只出现在 `src/ui/docking/*.cpp`，QWindowKit 类型只出现在 `src/ui/chrome/`，由 `tools/check_docking_boundary.py` 门禁检查（已启用）。
 
 ## 3. 界面
@@ -87,7 +87,7 @@
 | P3 停靠 | 替换自研停靠、分屏、浮窗；`findChild` 改为按 id 查找（**已完成**，[P3 报告](../progress/ui-shell-p3-20261225.md)） | 会话恢复、撤销路由、Agent 可见性测试通过；QSS `167 → 166` |
 | P4 外壳 | 标题栏、活动栏、侧栏、工具行、检查器；与旧界面用开关并存（**已完成**，[P4 报告](../progress/ui-shell-p4-20261225.md)） | 104/104 命令都有入口；`1440×900` 浏览 68.0%、专注 88.9% |
 | P5 视图 | 编图与数据 → 地震 → 单井与地层 → 栅状图、交会图、资料图谱、工区看板（**已完成**，[P5 报告](../progress/ui-shell-p5-20261225.md)） | 每批走通一条真实工作流；16/16 受影响 CTest、25/28 源码门禁通过（3 项既有存量） |
-| P6 切换 | 新外壳设为默认，删除 SARibbon 和旧代码 | 本地全量测试和源码门禁通过 |
+| P6 切换 | 新外壳设为默认，删除 SARibbon 和旧代码（**已完成**，[P6 报告](../progress/ui-shell-p6-20261225.md)） | 移除 14 文件 / −44,021 行；20/20 受影响 CTest、源码门禁通过（3 项既有存量） |
 
 P1 可与 P0 并行，P3 依赖 P0 结论。旧停靠位置不转换，升级后重置一次；已打开的视图保留。
 

@@ -29,6 +29,7 @@ public:
   void setStratigraphicBar(QWidget *bar);
   void setProjectReadOnly(bool readOnly);
   void setLinkageChannel(paleo::workspace::LinkageChannel channel);
+  void selectLinkageChannel(paleo::workspace::LinkageChannel channel);
   void setActiveContext(const QString &viewTypeId,
                         const QString &viewLabel,
                         bool showStratigraphicContext,

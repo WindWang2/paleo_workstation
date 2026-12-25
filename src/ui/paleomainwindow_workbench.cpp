@@ -52,12 +52,15 @@
 #include "paleoicons.h"
 #include "paleotheme.h"
 #include "paleomainwindow.h"
+#include "ui/chrome/workbenchinspector.h"
+#include "ui/chrome/workbenchshell.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "workbench/mappingreferencepanelregistry.h"
 #include "workspacefocus.h"
 #include "workspacedocumentcaptions.h"
 #include "domain/mapproductcaption.h"
 #include "commandactionbinder.h"
-#include "paleoribbon.h"
+#include "actionmirror.h"
 #include <QAction>
 #include <QDockWidget>
 #include <QFileDialog>
@@ -69,6 +72,7 @@
 #include <QStackedLayout>
 #include <QStackedWidget>
 #include <QStatusBar>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTimer>
 #include <QUndoStack>
@@ -252,7 +256,7 @@ void attachWorkbenchRibbonMirrors(PaleoMainWindow *self,
                                    : nullptr;
     action->setMenu(nullptr);
     auto bind = [action, primary, legacy](int index) {
-      PaleoRibbon::mirror(action, index == 0 ? primary : legacy, true, false);
+      PaleoActionMirror::mirror(action, index == 0 ? primary : legacy, true, false);
     };
     QObject::connect(tabs, &QTabWidget::currentChanged, self, bind);
     bind(tabs->currentIndex());
@@ -527,50 +531,45 @@ void PaleoMainWindow::attachMappingEntries(MappingWorkbench *workbench, MappingW
     if (m_rightDock) { m_rightDock->show(); m_rightDock->raise(); }
     page->showEditBasis();
   };
-  if (auto *category = categoryForPage(QStringLiteral("compose")))
-    if (auto *panel = category->findChild<SARibbonPanel *>(QStringLiteral("ribbonPanel.compose.chain"))) {
-      const auto spec = paleo::command::CommandRegistry::spec(QStringLiteral("compose.newMap"));
-      auto *newMap = new QAction(PaleoIcons::qgisTheme("mActionNewMap.svg"),
-                                 QCoreApplication::translate("PaleoCommands", spec.title), page);
-      newMap->setObjectName(QStringLiteral("ribbonNewMap"));
-      auto *selector = page->findChild<MappingBaseMapSelector *>();
-      const auto tip = QCoreApplication::translate("PaleoCommands", spec.tooltip);
-      newMap->setWhatsThis(tip);
-      const auto updateNewMap = [this, page, workbench, selector, newMap, tip] {
-        QString reason;
-        const auto *catalog = workbench->catalog();
-        if (m_projectSvc && m_projectSvc->isOpening()) reason = tr("工程正在打开，请稍候");
-        else if (!catalog || !catalog->isOpen()) reason = tr("请先打开工程");
-        else if (isProjectReadOnly() || catalog->refusesWrites()) reason = tr("工程处于只读模式");
-        else if (page->horizon().isEmpty()) reason = tr("请先选择层位");
-        newMap->setEnabled(reason.isEmpty());
-        newMap->setToolTip(reason.isEmpty() ? tip : reason);
-        if (selector) selector->setStartBlockedReason(reason);
-      };
-      connect(page, &MappingWorkbenchPage::horizonChanged, newMap, updateNewMap);
-      connect(workbench, &MappingWorkbench::catalogBound, newMap, updateNewMap);
-      if (m_projectSvc) connect(m_projectSvc, &QgisProjectService::openActiveChanged, newMap, updateNewMap);
-      connect(this, &PaleoMainWindow::projectReadOnlyChanged, newMap, updateNewMap);
-      updateNewMap();
-      bindActionCommand(newMap, spec.commandId, [page = QPointer<MappingWorkbenchPage>(page)](const QVariantMap &) {
-        if (page) page->requestCommand(QStringLiteral("newMap"), {{"horizon", page->horizon()}});
-      });
-      panel->addLargeAction(newMap);
-      panel->moveAction(panel->actionIndex(newMap), 0);
-      auto *basis = new QAction(PaleoIcons::qgisTheme("mActionFormAnnotation.svg"), tr("解释依据…"), this);
-      basis->setObjectName(QStringLiteral("ribbonEditBasis"));
-      basis->setToolTip(tr("可选：查看后台自动生成的解释草稿，或手动补充本次解释说明与修改目的（编图不必需预先填写）。"));
-      basis->setWhatsThis(basis->toolTip());
-      panel->addSmallAction(basis);
-      bindCommand(QStringLiteral("compose.editBasis"), [openBasis](const QVariantMap &) { openBasis(); });
-      routeCommand(basis, QStringLiteral("compose.editBasis"));
-      auto *reference = new QAction(tr("参考证据"), this);
-      reference->setObjectName(QStringLiteral("ribbonReferenceEvidence"));
-      PaleoRibbon::mirror(reference, page->commandButton("referencePanel"), false, false);
-      commandBinder()->bindMirror(reference, QStringLiteral("compose.references"));
-      reference->setWhatsThis(tr("打开参考证据面板，在面板内添加视图并选择证据，与主图联动对照绘制。"));
-      panel->addSmallAction(reference);
-    }
+  {
+    const auto spec = paleo::command::CommandRegistry::spec(QStringLiteral("compose.newMap"));
+    auto *newMap = new QAction(PaleoIcons::qgisTheme("mActionNewMap.svg"),
+                               QCoreApplication::translate("PaleoCommands", spec.title), page);
+    newMap->setObjectName(QStringLiteral("ribbonNewMap"));
+    auto *selector = page->findChild<MappingBaseMapSelector *>();
+    const auto tip = QCoreApplication::translate("PaleoCommands", spec.tooltip);
+    newMap->setWhatsThis(tip);
+    const auto updateNewMap = [this, page, workbench, selector, newMap, tip] {
+      QString reason;
+      const auto *catalog = workbench->catalog();
+      if (m_projectSvc && m_projectSvc->isOpening()) reason = tr("工程正在打开，请稍候");
+      else if (!catalog || !catalog->isOpen()) reason = tr("请先打开工程");
+      else if (isProjectReadOnly() || catalog->refusesWrites()) reason = tr("工程处于只读模式");
+      else if (page->horizon().isEmpty()) reason = tr("请先选择层位");
+      newMap->setEnabled(reason.isEmpty());
+      newMap->setToolTip(reason.isEmpty() ? tip : reason);
+      if (selector) selector->setStartBlockedReason(reason);
+    };
+    connect(page, &MappingWorkbenchPage::horizonChanged, newMap, updateNewMap);
+    connect(workbench, &MappingWorkbench::catalogBound, newMap, updateNewMap);
+    if (m_projectSvc) connect(m_projectSvc, &QgisProjectService::openActiveChanged, newMap, updateNewMap);
+    connect(this, &PaleoMainWindow::projectReadOnlyChanged, newMap, updateNewMap);
+    updateNewMap();
+    bindActionCommand(newMap, spec.commandId, [page = QPointer<MappingWorkbenchPage>(page)](const QVariantMap &) {
+      if (page) page->requestCommand(QStringLiteral("newMap"), {{"horizon", page->horizon()}});
+    });
+    auto *basis = new QAction(PaleoIcons::qgisTheme("mActionFormAnnotation.svg"), tr("解释依据…"), this);
+    basis->setObjectName(QStringLiteral("ribbonEditBasis"));
+    basis->setToolTip(tr("可选：查看后台自动生成的解释草稿，或手动补充本次解释说明与修改目的（编图不必需预先填写）。"));
+    basis->setWhatsThis(basis->toolTip());
+    bindCommand(QStringLiteral("compose.editBasis"), [openBasis](const QVariantMap &) { openBasis(); });
+    routeCommand(basis, QStringLiteral("compose.editBasis"));
+    auto *reference = new QAction(tr("参考证据"), this);
+    reference->setObjectName(QStringLiteral("ribbonReferenceEvidence"));
+    PaleoActionMirror::mirror(reference, page->commandButton("referencePanel"), false, false);
+    commandBinder()->bindMirror(reference, QStringLiteral("compose.references"));
+    reference->setWhatsThis(tr("打开参考证据面板，在面板内添加视图并选择证据，与主图联动对照绘制。"));
+  }
   if (auto *edit = findChild<PaleoEditingToolbar *>("editingToolbar")) {
     const auto missingBasis = [workbench](const QgsVectorLayer *layer) {
       const auto id = layer ? layer->customProperty("paleoLayerId").toString() : QString();
@@ -897,10 +896,16 @@ void PaleoMainWindow::attachFaciesDisplayControls(MappingWorkbench *workbench) {
 }
 
 void PaleoMainWindow::attachClusterInspector(MappingWorkbench *workbench, const WorkbenchShowFn &show) {
-  if (!m_rightDock || !m_canvasCtl || !m_rightDock->widget()) return;
-  auto *scroll = qobject_cast<QScrollArea *>(m_rightDock->widget());
-  auto *tasks = scroll ? scroll->takeWidget() : m_rightDock->widget();
-  auto *tabs = new QTabWidget(m_rightDock);
+  if (!m_canvasCtl) return;
+  QScrollArea *scroll = m_rightDock ? qobject_cast<QScrollArea *>(m_rightDock->widget()) : nullptr;
+  QWidget *tasks = scroll ? scroll->takeWidget() : (m_rightDock ? m_rightDock->widget() : nullptr);
+  if (!tasks)
+    tasks = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(this, QStringLiteral("rightPanelHost"));
+  if (!tasks) return;
+  QWidget *tabsParent = (m_workbenchShell && m_workbenchShell->inspector())
+      ? static_cast<QWidget *>(m_workbenchShell->inspector())
+      : static_cast<QWidget *>(m_rightDock);
+  auto *tabs = new QTabWidget(tabsParent);
   tabs->setObjectName(QStringLiteral("workspaceContextTabs"));
   tabs->setAccessibleName(tr("右侧工作面板"));
   auto *inspector = new ClusterPatchInspector(workbench, tabs);
@@ -908,8 +913,9 @@ void PaleoMainWindow::attachClusterInspector(MappingWorkbench *workbench, const 
   tasks->setParent(tabs);
   tabs->addTab(tasks, tr("任务"));
   tabs->addTab(inspector, tr("选中上下文"));
-  if (scroll) scroll->setWidget(tabs);
-  else m_rightDock->setWidget(tabs);
+  if (m_workbenchShell && m_workbenchShell->inspector()) m_workbenchShell->inspector()->setTaskParamsWidget(tabs);
+  else if (scroll) scroll->setWidget(tabs);
+  else if (m_rightDock) m_rightDock->setWidget(tabs);
   auto *canvas = m_canvasCtl->canvas();
   auto *picker = new ClusterPatchPicker(canvas);
   connect(picker, &ClusterPatchPicker::cleared, inspector, &ClusterPatchInspector::clearSelection);
@@ -923,12 +929,18 @@ void PaleoMainWindow::attachClusterInspector(MappingWorkbench *workbench, const 
     if (!inspector->inspect(id, fid) || tabs->property("preferTask").toBool() ||
         tabs->property("inspectorManuallyHidden").toBool() || property("workspaceFocused").toBool()) return;
     tabs->setCurrentIndex(1);
-    if (m_rightDock->isHidden()) m_rightDock->show();
+    if (m_workbenchShell && m_workbenchShell->inspector()) {
+      m_workbenchShell->setInspectorVisible(true);
+      m_workbenchShell->inspector()->setCurrentTab(paleo::chrome::WorkbenchInspector::TaskTab);
+    } else if (m_rightDock && m_rightDock->isHidden()) {
+      m_rightDock->show();
+    }
   });
   connect(tabs, &QTabWidget::currentChanged, tabs, [tabs](int index) { tabs->setProperty("preferTask", index == 0); });
-  connect(m_rightDock, &PaleoDockWidget::userVisibilityChanged, tabs, [tabs](bool visible) {
-    tabs->setProperty("inspectorManuallyHidden", !visible);
-  });
+  if (m_rightDock)
+    connect(m_rightDock, &PaleoDockWidget::userVisibilityChanged, tabs, [tabs](bool visible) {
+      tabs->setProperty("inspectorManuallyHidden", !visible);
+    });
   connect(workbench, &MappingWorkbench::catalogBound, tabs, [tabs] {
     tabs->setCurrentIndex(0);
     tabs->setProperty("preferTask", false);

@@ -27,12 +27,10 @@ QList<WhatsThisEntry> whatsThisEntries()
 {
   return {
     // ---- 主窗口外壳（六页共用的 chrome 与起始页）----
-    {"PaleoMainWindow", "workflowTabs", QT_TRANSLATE_NOOP("PaleoWhatsThis", "工作流页签：按数据管理、地层对比、智能预测、单因素图、智能编图、验证的顺序切换六个工作页。"), nullptr},
+    {"PaleoMainWindow", "workbenchActivityBar", QT_TRANSLATE_NOOP("PaleoWhatsThis", "工作流页签：按数据管理、地层对比、智能预测、单因素图、智能编图、验证的顺序切换六个工作页。"), nullptr},
     {"PaleoMainWindow", "paleoLocator", QT_TRANSLATE_NOOP("PaleoWhatsThis", "输入井名或层位名可定位，选择层位可切换当前层位。输入“cmd ”列出命令，可用空格组合关键词，例如“cmd 导入 井位”。用“well 井名”查井位，用“hor 层位名”查层位。"), "main.locator.focus"},
-    {"PaleoMainWindow", "panelsMenuButton", QT_TRANSLATE_NOOP("PaleoWhatsThis", "布局菜单：显示或隐藏各停靠面板、保存与恢复布局，并可切换深色模式和紧凑密度。"), nullptr},
-    {"PaleoMainWindow", "processingButton", QT_TRANSLATE_NOOP("PaleoWhatsThis", "处理算法：按提供者分组列出可用算法，点击后打开该算法的参数对话框。"), nullptr},
-    {"PaleoMainWindow", "webServiceButton", QT_TRANSLATE_NOOP("PaleoWhatsThis", "显示或隐藏「Web 服务」面板，在应用内打开网页服务地址。"), nullptr},
-    {"PaleoMainWindow", "helpMenuButton", QT_TRANSLATE_NOOP("PaleoWhatsThis", "帮助菜单：快捷键总表、「这是什么？」模式与关于信息。"), "main.help.shortcuts"},
+    {"PaleoMainWindow", "workbenchLayoutButton", QT_TRANSLATE_NOOP("PaleoWhatsThis", "布局菜单：显示或隐藏各停靠面板、保存与恢复布局，并可切换深色模式和紧凑密度。"), nullptr},
+    {"PaleoMainWindow", "activityBar.help", QT_TRANSLATE_NOOP("PaleoWhatsThis", "帮助菜单：快捷键总表、「这是什么？」模式与关于信息。"), "main.help.shortcuts"},
     {"PaleoMainWindow", "horizonChips", QT_TRANSLATE_NOOP("PaleoWhatsThis", "界限切换：地震层位是地层界限（不是地层单元）。点击界限切换当前界限，地图与各页随之刷新；有图层正在编辑时会拒绝切换。请在层段选择器中选择分析范围。"), nullptr},
     {"PaleoMainWindow", "stopMapToolButton", QT_TRANSLATE_NOOP("PaleoWhatsThis", "结束当前地图操作（绘制、编辑、拾取等）；尚未保存的图层编辑会保留。"), nullptr},
     {"PaleoMainWindow", "statusCoords", QT_TRANSLATE_NOOP("PaleoWhatsThis", "鼠标所在位置的坐标：由 QGIS 按工程显示设置格式化；未配准工程显示局部米制网格，已配准工程按显示设置格式化，不冒充经纬度。"), nullptr},

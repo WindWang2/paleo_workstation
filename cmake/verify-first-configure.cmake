@@ -16,8 +16,8 @@
 #
 # 场景（每轮全新构建目录，不复制任何旧 cache/生成物）：
 #   G1 依赖存在：使用主构建选择的受控前缀，确认首配成功，
-#      QGIS_INCLUDE_DIR 命中该前缀，compile_commands 含全部四条
-#      vendor include（glm/saribbon/sbm/segyio——原症状的直接断言）。
+#      QGIS_INCLUDE_DIR 命中该前缀，compile_commands 含全部三条
+#      vendor include（glm/sbm/segyio——原症状的直接断言）。
 #   G2 依赖缺失（显式 -D）：悬空 prefix → 非零退出 + 报文含路径与修复入口。
 #   G3 幂等复用：同一目录重跑 G2 → 同样失败，且无 build.ninja 半生成残留
 #      （防「第二轮魔法恢复」类状态依赖回归）。
@@ -111,7 +111,7 @@ endif()
 if(EXISTS "${_fc_g1}/compile_commands.json")
   file(READ "${_fc_g1}/compile_commands.json" _fc_cc)
   foreach(_pair "glm:vendor/glm:100" "sbm:vendor/sbm/src:100"
-                "segyio:vendor/segyio/include:100" "saribbon:vendor/saribbon:10")
+                "segyio:vendor/segyio/include:100")
     string(REPLACE ":" ";" _pair_parts "${_pair}")
     list(GET _pair_parts 1 _fc_tok)
     list(GET _pair_parts 2 _fc_min)

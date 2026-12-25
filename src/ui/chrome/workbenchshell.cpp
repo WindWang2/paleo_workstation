@@ -26,46 +26,14 @@ constexpr int kCenterDefaultWidth = 880;
 constexpr int kCenterDefaultHeight = 640;
 constexpr int kBottomDefaultHeight = 180;
 
-std::optional<ShellMode> g_shellModeOverride;
-
-bool isTruthyEnv(const QString &value) {
-  const QString v = value.trimmed().toLower();
-  return v == QLatin1String("1") || v == QLatin1String("true") ||
-         v == QLatin1String("on") || v == QLatin1String("workbench") ||
-         v == QLatin1String("new");
-}
-
-bool isFalsyEnv(const QString &value) {
-  const QString v = value.trimmed().toLower();
-  return v == QLatin1String("0") || v == QLatin1String("false") ||
-         v == QLatin1String("off") || v == QLatin1String("classic") ||
-         v == QLatin1String("ribbon");
-}
-
 } // namespace
 
 ShellMode configuredShellMode() {
-  if (g_shellModeOverride.has_value())
-    return *g_shellModeOverride;
-  if (qEnvironmentVariableIsSet("PALEO_WORKBENCH_SHELL")) {
-    const QString env = qEnvironmentVariable("PALEO_WORKBENCH_SHELL");
-    if (isTruthyEnv(env))
-      return ShellMode::Workbench;
-    if (isFalsyEnv(env))
-      return ShellMode::ClassicRibbon;
-  }
-  const QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
-  const QString mode = s.value(QStringLiteral("ui/shell/mode"),
-                               QStringLiteral("classic")).toString().trimmed().toLower();
-  return mode == QLatin1String("workbench") ? ShellMode::Workbench : ShellMode::ClassicRibbon;
+  return ShellMode::Workbench;
 }
 
 bool isWorkbenchShellEnabled() {
-  return configuredShellMode() == ShellMode::Workbench;
-}
-
-void setShellModeOverrideForTesting(std::optional<ShellMode> mode) {
-  g_shellModeOverride = mode;
+  return true;
 }
 
 WorkbenchShell::WorkbenchShell(QWidget *hostWindow, QWidget *parent)

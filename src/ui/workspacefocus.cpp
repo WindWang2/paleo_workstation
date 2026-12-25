@@ -4,10 +4,10 @@
 #include "workspacelayoutscope.h"
 
 #include "paleomainwindow.h"
+#include "ui/chrome/workbenchinspector.h"
 #include "ui/chrome/workbenchshell.h"
 #include "paleoicons.h"
 #include "paleotheme.h"
-#include "ribbontitlefit.h"
 #include "shortcuts/shortcutcatalog.h"
 #include "workflow/workspace/workspacesessionservice.h"
 
@@ -101,6 +101,12 @@ public:
     });
     connect(inspector, &QToolButton::clicked, this, [this] {
       exit();
+      if (auto *shell = m_window->workbenchShell()) {
+        shell->setInspectorVisible(true);
+        if (shell->inspector())
+          shell->inspector()->setCurrentTab(paleo::chrome::WorkbenchInspector::TaskTab);
+        return;
+      }
       if (auto *dock = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
               m_window, QStringLiteral("pagePanelDock"))) {
         dock->show();
@@ -190,6 +196,10 @@ private:
   void toggleUnifiedNavigation()
   {
     exit();
+    if (auto *shell = m_window->workbenchShell()) {
+      shell->setSidebarVisible(!shell->isSidebarVisible());
+      return;
+    }
     auto *dataList = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
         m_window, QStringLiteral("dataListDock"));
     auto *layerTree = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
@@ -231,61 +241,18 @@ private:
 
   void mask()
   {
-    if (m_window->isWorkbenchShellActive()) {
-      m_window->workbenchShell()->setFocusMode(true);
+    if (auto *shell = m_window->workbenchShell()) {
+      shell->setFocusMode(true);
       m_masked = true;
-      return;
     }
-    m_visible.clear();
-    m_frontTabs.clear();
-    const auto docks = paleo::docking::ShellWidgetRegistry::findAllIn<QDockWidget>(
-        m_window, QStringLiteral("dock"));
-    for (auto *dock : docks)
-      if (!dock->visibleRegion().isEmpty() && !m_window->tabifiedDockWidgets(dock).isEmpty())
-        m_frontTabs.append(dock);
-    for (auto *dock : docks) {
-      if (dock->isHidden()) continue;
-      m_visible.append(dock);
-      setPresentationVisible(dock, false);
-    }
-    auto *ribbon = m_window->ribbonBar();
-    m_style = ribbon->currentRibbonStyle();
-    m_minimized = ribbon->isMinimumMode();
-    m_showQuick = PaleoRibbon::hideQuickAccessForFocus(ribbon);
-    m_modeEnabled = ribbon->minimumModeAction()->isEnabled();
-    ribbon->setRibbonStyle(SARibbonBar::RibbonStyleCompactTwoRow);
-    ribbon->setMinimumMode(true);
-    // The ribbon normally pops up its commands on single-click or Ctrl+1…5.
-    // Keep category selection live without a popup obscuring the document.
-    ribbon->ribbonStackedWidget()->setNormalMode();
-    ribbon->ribbonStackedWidget()->hide();
-    ribbon->setTabDoubleClickToMinimumMode(false);
-    ribbon->minimumModeAction()->setEnabled(false);
-    m_masked = true;
   }
 
   void unmask()
   {
     if (!m_masked) return;
     m_masked = false;
-    if (m_window->isWorkbenchShellActive()) {
-      m_window->workbenchShell()->setFocusMode(false);
-      return;
-    }
-    auto *ribbon = m_window->ribbonBar();
-    ribbon->ribbonStackedWidget()->setPopupMode();
-    ribbon->setTabDoubleClickToMinimumMode(true);
-    ribbon->setRibbonStyle(m_style);
-    ribbon->setMinimumMode(m_minimized);
-    ribbon->quickAccessBar()->setVisible(m_showQuick);
-    ribbon->minimumModeAction()->setEnabled(m_modeEnabled);
-    PaleoRibbon::refitTitleRow(ribbon);
-    for (const auto &dock : m_visible)
-      if (dock) setPresentationVisible(dock, true);
-    for (const auto &dock : m_frontTabs)
-      if (dock && dock->isVisible()) dock->raise();
-    m_visible.clear();
-    m_frontTabs.clear();
+    if (auto *shell = m_window->workbenchShell())
+      shell->setFocusMode(false);
   }
 
   PaleoMainWindow *m_window;
@@ -293,10 +260,9 @@ private:
   QToolButton *m_toggle = nullptr;
   QToolButton *m_navigation = nullptr;
   QPointer<QWidget> m_previousFocus;
-  QList<QPointer<QDockWidget>> m_visible, m_frontTabs;
-  SARibbonBar::RibbonStyles m_style;
+  QList<QPointer<QDockWidget>> m_visible;
   bool m_escapeReserved = false;
-  bool m_masked = false, m_minimized = false, m_showQuick = true, m_modeEnabled = true;
+  bool m_masked = false;
 };
 
 namespace {

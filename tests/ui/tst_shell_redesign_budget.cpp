@@ -21,6 +21,10 @@
 #include "qgis/qgisprojectservice.h"
 #include "qgis/spatialcompanionlayerregistry.h"
 #include "services/workspace/viewdescriptor.h"
+#include "ui/chrome/workbenchactivitybar.h"
+#include "ui/chrome/workbenchcontexttoolbar.h"
+#include "ui/chrome/workbenchshell.h"
+#include "ui/chrome/workbenchtitlebar.h"
 #include "ui/datapreview/datapreviewtabs.h"
 #include "ui/paleodockwidget.h"
 #include "ui/paleomainwindow.h"
@@ -83,7 +87,9 @@ private slots:
                         m_ctx->selection());
     const auto closeProj = qScopeGuard([this] { m_ctx->projectSvc()->closeProject(); });
 
-    QVERIFY2(win.ribbonBar()->isMinimumMode(), "Ribbon must default to 34px compact mode");
+    QVERIFY(win.isWorkbenchShellActive());
+    auto *shell = win.workbenchShell();
+    QVERIFY(shell != nullptr);
     win.resize(1440, 900);
     win.show();
     win.activateWindow();
@@ -92,24 +98,21 @@ private slots:
     win.showPage(QStringLiteral("compose"));
     QTest::qWait(60);
 
-    auto *dataDock = win.findChild<PaleoDockWidget *>(QStringLiteral("dataListDock"));
-    auto *outlineDock = win.findChild<PaleoDockWidget *>(QStringLiteral("layerTreeDock"));
-    auto *inspectorDock = win.findChild<PaleoDockWidget *>(QStringLiteral("workspaceInspectorDock"));
-    auto *taskDock = win.findChild<PaleoDockWidget *>(QStringLiteral("pagePanelDock"));
-    auto *agentDock = win.findChild<PaleoDockWidget *>(QStringLiteral("aiAgentDock"));
     auto *focusBtn = win.findChild<QToolButton *>(QStringLiteral("workspaceFocusButton"));
-    QVERIFY(dataDock && outlineDock && inspectorDock && taskDock && agentDock && focusBtn);
-
-    QVERIFY(win.tabifiedDockWidgets(dataDock).contains(outlineDock));
-    QVERIFY(!dataDock->isHidden() && !outlineDock->isHidden());
-    QVERIFY(inspectorDock->isHidden() && taskDock->isHidden() && agentDock->isHidden());
+    QVERIFY(focusBtn != nullptr);
+    QCOMPARE(shell->titleBar()->height(), 40);
+    QCOMPARE(shell->contextToolbar()->height(), 32);
+    QCOMPARE(shell->activityBar()->width(), 48);
+    QVERIFY(shell->isSidebarVisible());
+    QVERIFY(!shell->isInspectorVisible());
+    QVERIFY(!shell->isBottomVisible());
 
     const auto ratio = [&] {
       const QSize vp = canvas.canvas()->viewport()->size();
       return double(vp.width()) * vp.height() / (double(win.width()) * win.height());
     };
     const double browseRatio = ratio();
-    qInfo() << "V3b browse ratio:" << browseRatio << "ribbon height:" << win.ribbonBar()->height();
+    qInfo() << "P6 Workbench browse ratio:" << browseRatio;
     QVERIFY2(browseRatio >= 0.65,
              qPrintable(QStringLiteral("browse ratio %1 < 0.65").arg(browseRatio)));
 
@@ -117,7 +120,7 @@ private slots:
     QTRY_VERIFY(focusBtn->isChecked());
     QTest::qWait(60);
     const double focusRatio = ratio();
-    qInfo() << "V3b focus ratio:" << focusRatio;
+    qInfo() << "P6 Workbench focus ratio:" << focusRatio;
     QVERIFY2(focusRatio >= 0.82,
              qPrintable(QStringLiteral("focus ratio %1 < 0.82").arg(focusRatio)));
     focusBtn->click();
@@ -191,7 +194,7 @@ private slots:
     QCoreApplication::processEvents();
 
     win.openWorkspaceInspector();
-    QTRY_VERIFY(!inspectorDock->isHidden());
+    QVERIFY(win.workbenchShell()->isInspectorVisible());
     QVERIFY(!panel->isMoreExpanded());
 
     m_ctx->selection()->setActiveHorizon(QStringLiteral("T72"));
@@ -271,19 +274,17 @@ private slots:
     win.resize(1440, 900);
     win.show();
 
-    auto *dataDock = win.findChild<PaleoDockWidget *>(QStringLiteral("dataListDock"));
-    auto *outlineDock = win.findChild<PaleoDockWidget *>(QStringLiteral("layerTreeDock"));
-    QVERIFY(dataDock && outlineDock);
+    auto *sidebar = win.workbenchShell()->sidebar();
+    QVERIFY(sidebar != nullptr);
 
     win.showPage(QStringLiteral("predict"));
-    QVERIFY(!dataDock->isHidden() && !outlineDock->isHidden());
+    QVERIFY(win.workbenchShell()->isSidebarVisible());
 
     win.showPage(QStringLiteral("correlation"));
-    QVERIFY2(!dataDock->isHidden(), "correlation must not force-hide dataListDock");
-    QVERIFY2(!outlineDock->isHidden(), "correlation must not force-hide layerTreeDock");
+    QVERIFY2(win.workbenchShell()->isSidebarVisible(), "correlation must not force-hide sidebar");
 
     win.showPage(QStringLiteral("compose"));
-    QVERIFY(!dataDock->isHidden() && !outlineDock->isHidden());
+    QVERIFY(win.workbenchShell()->isSidebarVisible());
   }
 
   void testPreV3bLayoutSchemaMigration() {
@@ -301,13 +302,10 @@ private slots:
     win.restoreWindowState();
 
     QCOMPARE(s.value(QStringLiteral("ui/layout/schemaVersion")).toInt(), 3);
-    QVERIFY(win.ribbonBar()->isMinimumMode());
-    QVERIFY(s.value(QStringLiteral("ui/workspace/compactRibbon")).toBool());
-
-    auto *dataDock = win.findChild<PaleoDockWidget *>(QStringLiteral("dataListDock"));
-    auto *outlineDock = win.findChild<PaleoDockWidget *>(QStringLiteral("layerTreeDock"));
-    QVERIFY(dataDock && outlineDock);
-    QVERIFY(win.tabifiedDockWidgets(dataDock).contains(outlineDock));
+    QVERIFY(win.isWorkbenchShellActive());
+    QVERIFY(win.workbenchShell() && win.workbenchShell()->sidebar());
+    QVERIFY(win.findChild<QWidget *>(QStringLiteral("dataListPanel")) != nullptr);
+    QVERIFY(win.findChild<QWidget *>(QStringLiteral("viewOutlineHost")) != nullptr);
   }
 
   void testComposite2x2AndCaptureScreenshots() {

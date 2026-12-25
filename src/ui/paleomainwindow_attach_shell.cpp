@@ -767,9 +767,14 @@ void PaleoMainWindow::showAttributeTable(const QString &layerId) {
       this, QStringLiteral("attributeTablePanel"));
   auto *tabs = paleo::docking::ShellWidgetRegistry::findIn<QTabWidget>(
       this, QStringLiteral("bottomTabs"));
-  if (!panel || !tabs || !m_bottomDock) return;
+  if (!panel || !tabs) return;
   panel->showLayer(layerId);
   tabs->setCurrentWidget(panel);
+  if (m_workbenchShell) {
+    m_workbenchShell->setBottomVisible(true);
+    return;
+  }
+  if (!m_bottomDock) return;
   m_bottomDock->setUserWantsVisible(true);
   m_bottomDock->setProgrammaticVisible(true);
   m_bottomDock->raise();

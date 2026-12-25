@@ -207,7 +207,7 @@ private slots:
           QStringLiteral("view.stage.") + m, win.commandDispatcher()->currentContext(), {}));
       QCOMPARE(shell->activityBar()->activeModule(), m);
       QCOMPARE(shell->sidebar()->activeModule(), m);
-      if (m == QLatin1String("correlation")) {
+      if (m == QLatin1String("correlation") || m == QLatin1String("data")) {
         QVERIFY(!shell->contextToolbar()->isSpatialSlotVisible());
       } else {
         QVERIFY(shell->contextToolbar()->isSpatialSlotVisible());

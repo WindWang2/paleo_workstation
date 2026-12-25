@@ -496,6 +496,8 @@ void SubIntervalSelectorBar::refillSchemeComboPage( bool jumpToCurrent )
     edit->setPlaceholderText( tr( "搜索方案…" ) );
     if ( !m_schemeFilter.isEmpty() )
       edit->setText( m_schemeFilter );
+    else if ( !edit->hasFocus() )
+      edit->setCursorPosition( 0 );
   }
 }
 
@@ -547,6 +549,8 @@ void SubIntervalSelectorBar::refillRevisionComboPage( bool jumpToCurrent )
     edit->setPlaceholderText( tr( "搜索修订…" ) );
     if ( !m_revisionFilter.isEmpty() )
       edit->setText( m_revisionFilter );
+    else if ( !edit->hasFocus() )
+      edit->setCursorPosition( 0 );
   }
 }
 

@@ -632,15 +632,23 @@ PaleoMainWindow::WorkbenchLegendFn PaleoMainWindow::makeWorkbenchLegend(
       symbolLayer = nullptr;
       for (auto *layer : visible) if (eligible(layer)) { symbolLayer = layer; break; }
     }
+    const auto isCompanion = [](const QgsMapLayer *layer) {
+      return layer && layer->customProperty(QStringLiteral("paleo.companionLayer")).toBool();
+    };
     auto *document = m_layerSvc->layer(id);
     if (document != symbolLayer && !visible.contains(document)) document = nullptr;
+    if (isCompanion(document)) document = nullptr;
     auto *current = canvas->currentLayer();
-    if (!document && current && visible.contains(current) &&
+    if (!document && current && visible.contains(current) && !isCompanion(current) &&
         !workbench->versionForLayer(current->customProperty("paleoLayerId").toString()).id.isEmpty())
       document = current;
-    if (!document) document = symbolLayer;
-    if (!document && visible.contains(current)) document = current;
-    if (!document && !visible.isEmpty()) document = visible.first();
+    if (!document && !isCompanion(symbolLayer)) document = symbolLayer;
+    if (!document && visible.contains(current) && !isCompanion(current)) document = current;
+    if (!document) {
+      for (auto *layer : visible) {
+        if (!isCompanion(layer)) { document = layer; break; }
+      }
+    }
     QString documentTitle, documentDetail;
     if (document) {
       const auto source = document->customProperty("paleoLayerId").toString();

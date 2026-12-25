@@ -314,8 +314,13 @@ private slots:
     task->reportStage(QStringLiteral("index"), 45);
     QTRY_VERIFY(status->toolTip().contains(QStringLiteral("45%")));
     QVERIFY(bottom->isHidden() && !bottom->userWantsVisible());
+    auto *shell = win.workbenchShell();
+    QVERIFY(shell && !shell->isBottomVisible());
     status->click();
-    QTRY_VERIFY(bottom->isVisible() && bottom->userWantsVisible());
+    auto *taskPanel = win.findChild<QWidget *>(QStringLiteral("taskPanel"));
+    QVERIFY(taskPanel);
+    QTRY_VERIFY(shell->isBottomVisible() && taskPanel->isVisible());
+    QVERIFY(bottom->isHidden());
   }
 
   void homeRoundTripRestoresParameterDockIntent()

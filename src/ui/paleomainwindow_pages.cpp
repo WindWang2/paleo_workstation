@@ -305,6 +305,7 @@ void PaleoMainWindow::showPage(const QString &pageId)
   if (m_workbenchShell) {
     m_workbenchShell->setStartupMode(false);
     m_workbenchShell->selectModule(pageId);
+    syncWorkspaceContextBar();
     syncWorkbenchShellState();
   }
 }

@@ -26,6 +26,7 @@ public:
   void syncCommandStates(const WorkbenchCommandBridge &bridge);
 
   void setProjectTitle(const QString &projectName, bool modified, bool readOnly);
+  void setLayoutPresets(const QList<QPair<QString, QString>> &presets);
   void embedLocatorWidget(QWidget *locator);
   void setOnlineBasemapMenu(QMenu *menu);
   void setSystemButtonsVisible(bool visible);
@@ -73,6 +74,7 @@ private:
   ChromeSysButton *m_closeBtn = nullptr;
   QList<QAction *> m_actions;
   QHash<QString, QAction *> m_actionById;
+  QList<QPair<QString, QString>> m_layoutPresets;
   WorkbenchCommandBridge m_bridge;
 };
 

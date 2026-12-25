@@ -46,6 +46,8 @@ public:
   ~WellCompositeView() override;
 
   WellCompositePanel *panel() const { return m_panel; }
+  void setEmbeddedChromeVisible(bool visible);
+  bool isEmbeddedChromeVisible() const;
   void publishCompanionFootprint();
   bool isReadOnly() const { return m_readOnly; }
   void setReadOnly(bool readOnly);
@@ -54,6 +56,7 @@ public:
   QString viewInstanceId() const override { return m_instanceId; }
   QString viewTypeId() const override;
   QWidget *widget() const override { return const_cast<WellCompositeView *>(this); }
+  QWidget *createContextToolWidget(QWidget *parent) override;
   paleo::workspace::DataItemRef primaryItem() const override { return m_primaryItem; }
   QList<paleo::workspace::DataItemRef> boundItems() const override;
   paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &item) override;

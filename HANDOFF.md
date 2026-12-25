@@ -1,12 +1,13 @@
 # 交接：P0 UI 外壳验证（去 Ribbon 改版）
 
-> **状态更新（2026-12-25）：P0 验证、D4 + P1 契约、P2 风格迁移、P3 停靠集成、P4 工作台外壳均已收口完成**。
+> **状态更新（2026-12-25）：P0 验证、D4 + P1 契约、P2 风格迁移、P3 停靠集成、P4 工作台外壳、P5 视图迁移均已收口完成**。
 > - P0 结论与实测报告：[docs/progress/ui-shell-p0-20261225.md](docs/progress/ui-shell-p0-20261225.md)（选定 ADS v5.1.1 + Qlementine v1.6.0 + qlementine-icons v1.16.1 + QWindowKit `60c2f42`）。
 > - D4 已更新 [DESIGN.md](DESIGN.md)（移除「Ribbon 为唯一签名 chrome」规定，写入工作台外壳布局与组件契约）并更新 [docs/designs/WORKBENCH_SHELL_PLAN.md](docs/designs/WORKBENCH_SHELL_PLAN.md)。
 > - P1 已落地：统一命令位置表 `CommandPlacementRegistry`（104 条 `SurfaceRibbon` 可见入口门禁）、插件契约第 2 版（ABI v2 / `PluginShellDeclaration` / `IPaleoShellHost` 去 `addRibbonLargeAction` 与 `QDockWidget*` 改按 ID 寻址）、`SARibbon` 改读同一张表。
 > - P2 已落地（[docs/progress/ui-shell-p2-20261225.md](docs/progress/ui-shell-p2-20261225.md)）：接入 `Qlementine` v1.6.0 与 `qlementine-icons` v1.16.1（`src/ui/paleoqlementine.{h,cpp}` + `PaleoIcons::shellIcon`），全局 `qApp->setStyleSheet()` 归零，`src/ui/` 局部 QSS 由 `370` 降至 `167`（-54.9%，78 个文件），启用 `tools/check_qss_budget.py` 防回升门禁并收紧 `tools/file-budget-baseline.txt`（309 → 308）。
 > - P3 已落地（[docs/progress/ui-shell-p3-20261225.md](docs/progress/ui-shell-p3-20261225.md)）：接入 `Qt Advanced Docking System` v5.1.1（`src/ui/docking/dockhost.{h,cpp}` + `shellwidgetregistry.{h,cpp}`），启用 `tools/check_docking_boundary.py` 封装边界门禁；替换 `WorkspaceFloatingWindow` 浮窗 tear-off 与 `CompositeViewTab` 手动 `QSplitter` 树，迁移 19 个跨停靠 `findChild` 为按 ID 查找，打通跨浮窗撤销路由与 Agent 全生命周期可见性，升级旧布局 schema `v2 → v3`（重置停靠位置、保留打开视图），局部 QSS 收紧至 `166`（77 个文件）。
-> - P4 已落地（[docs/progress/ui-shell-p4-20261225.md](docs/progress/ui-shell-p4-20261225.md)）：钉版并接入 Windows 专用 `QWindowKit` `60c2f42`（`src/ui/chrome/windowframebridge.{h,cpp}`，`qwindowkit-header-leak` 边界门禁已启用），新建零 QSS `src/ui/chrome/` 完整 5 区域外壳（标题栏 40px、活动栏 48px、侧栏 240px、情境工具行 32px、检查器 320px 默认收起），经 `--workbench-shell` / `PALEO_WORKBENCH_SHELL` / `ui/shell/mode` 与旧 Ribbon 并存（默认旧版）；实测 `104/104` `SurfaceRibbon` 命令全覆盖，`1440×900` 浏览态画布占比 **68.0%**、专注态 **88.9%**，4 张深浅截图修复复审通过。**下一步：P5（视图迁移：编图与数据 → 地震 → 单井与地层 → 栅状图、交会图、资料图谱、工区看板，并把旧页参数表单原生化适配 320px 检查器）。**
+> - P4 已落地（[docs/progress/ui-shell-p4-20261225.md](docs/progress/ui-shell-p4-20261225.md)）：钉版并接入 Windows 专用 `QWindowKit` `60c2f42`（`src/ui/chrome/windowframebridge.{h,cpp}`，`qwindowkit-header-leak` 边界门禁已启用），新建零 QSS `src/ui/chrome/` 完整 5 区域外壳（标题栏 40px、活动栏 48px、侧栏 240px、情境工具行 32px、检查器 320px 默认收起），经 `--workbench-shell` / `PALEO_WORKBENCH_SHELL` / `ui/shell/mode` 与旧 Ribbon 并存（默认旧版）；实测 `104/104` `SurfaceRibbon` 命令全覆盖，`1440×900` 浏览态画布占比 **68.0%**、专注态 **88.9%**，4 张深浅截图修复复审通过。
+> - P5 已落地（[docs/progress/ui-shell-p5-20261225.md](docs/progress/ui-shell-p5-20261225.md)）：完成四批视图迁移（编图与数据、地震三维/剖面、单井与地层对比、以及新建 `FenceView`/`CrossplotView`/`DataGraphView`/`DashboardView` 四个 `IPaleoView` 适配器），根治 `dockScrollHost` 未 `takeWidget()` 导致的 320px `ComposePage` 钳制与编辑栏水平滚动条，接入 `kSeismic3D`/`kWellSection` 实时大纲与 `documentViewType` 分类，补齐 50 条翻译使 `check_ts_stale` 归零；16/16 受影响 CTest、25/28 源码门禁通过（3 项既有存量，QSS 维持 `166/77`、file-budget 维持 `308`）。**下一步：P6（默认切换至新外壳，移除 SARibbon 与旧代码，并顺手收口暗色列表底色与窄栏 `SubIntervalSelectorBar` 换行等遗留项）。**
 >
 > 以下保留原始交接背景供查阅。
 

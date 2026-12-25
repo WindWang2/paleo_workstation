@@ -25,11 +25,16 @@ namespace {
 // zoom 也走这一行——compactToolbar 只留常用控件，m_lblZoom 不在其中会被
 // 收进「更多」菜单并隐藏，而 zoomChanged/scaleRatioChanged 仍持续写它
 // （#803：缩放读数永久消失且连接死写）。
-void appendReadout(QVBoxLayout *root, QLabel *depth, QLabel *zoom, QLabel *status) {
-  auto *row = new QHBoxLayout;
+QWidget *appendReadout(QVBoxLayout *root, QLabel *depth, QLabel *zoom, QLabel *status, bool skip) {
+  if (skip) return nullptr;
+  auto *bar = new QWidget(root->parentWidget());
+  bar->setObjectName(QStringLiteral("wellCompositeReadoutBar"));
+  auto *row = new QHBoxLayout(bar);
+  row->setContentsMargins(0, 0, 0, 0);
   row->addWidget(depth); row->addWidget(zoom); row->addWidget(status, 1);
-  status->setWordWrap(true); root->addLayout(row);
+  status->setWordWrap(true); root->addWidget(bar);
   depth->show(); zoom->show(); status->show();
+  return bar;
 }
 void compactToolbar(QWidget *topBar, QBoxLayout *layout, const QSet<QWidget *> &frequent) {
   auto *more = new QToolButton(topBar);
@@ -77,7 +82,7 @@ void WellCompositePanel::setupUi()
   rootLay->setSpacing(PaleoTheme::tokens().spacingXs);
 
   // 置顶工具栏
-  auto *topBar = new QWidget(this);
+  m_topBar = new QWidget(this); auto *topBar = m_topBar;
   topBar->setObjectName(QStringLiteral("wellCompositeTopBar"));
   PaleoTheme::styleSurfaceContainer(topBar, PaleoTheme::SurfaceRole::Surface);
   auto *topLay = new QHBoxLayout(topBar);
@@ -263,9 +268,9 @@ void WellCompositePanel::setupUi()
   m_lblStatus->setObjectName(QStringLiteral("lblStatus"));
   PaleoTheme::styleMutedCaption(m_lblStatus);
   topLay->addWidget(m_lblStatus);
-
   compactToolbar(topBar, topLay, {m_lblWellName, m_scaleCombo, m_btnResetZoom, m_btnGoto, m_btnConfigCurves, m_btnPredictFacies, m_btnExport});
-  rootLay->addWidget(new PaleoToolRow(topBar, this)); if (!m_wholeWellPreview) appendReadout(rootLay, m_lblReadout, m_lblZoom, m_lblStatus);
+  m_topBarRow = new PaleoToolRow(topBar, this); rootLay->addWidget(m_topBarRow);
+  m_readoutBar = appendReadout(rootLay, m_lblReadout, m_lblZoom, m_lblStatus, m_wholeWellPreview);
   m_faciesStatus = new QLabel(this);
   m_faciesStatus->setObjectName(QStringLiteral("lblFaciesPredictionStatus"));
   m_faciesStatus->setWordWrap(true);

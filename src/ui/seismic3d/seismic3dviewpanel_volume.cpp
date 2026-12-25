@@ -9,6 +9,7 @@
 #include "seismic3dviewportwidget.h"
 #include <QSlider>
 #include <QSpinBox>
+#include <QToolButton>
 #include <QWidget>
 #include <QTimer>
 
@@ -168,6 +169,62 @@ void Seismic3DViewPanel::setVolume(std::shared_ptr<SgyVolume> volume) {
     // 体积变化时重发体渲染堆叠层
     if (stackMode_)
         requestStackLayers();
+}
+
+void Seismic3DViewPanel::setEmbeddedToolbarVisible(bool visible) {
+    if (topBar_)
+        topBar_->setVisible(visible);
+    if (displayBar_)
+        displayBar_->setVisible(visible);
+}
+
+bool Seismic3DViewPanel::isEmbeddedToolbarVisible() const {
+    return (topBar_ && !topBar_->isHidden()) || (displayBar_ && !displayBar_->isHidden());
+}
+
+void Seismic3DViewPanel::triggerPresetView(SeismicCameraController::PresetView preset) {
+    if (viewport_)
+        viewport_->setPresetView(preset);
+}
+
+void Seismic3DViewPanel::triggerFitToBounds() {
+    if (viewport_)
+        viewport_->fitToBounds();
+}
+
+void Seismic3DViewPanel::setFrameVisibleFromHost(bool visible) {
+    if (btnFrame_)
+        btnFrame_->setChecked(visible);
+    else if (viewport_)
+        viewport_->setFrameVisible(visible);
+}
+
+void Seismic3DViewPanel::setSliceVisibleFromHost(SeismicSliceSlot slot, bool visible) {
+    QToolButton *btn = nullptr;
+    if (slot == SeismicSliceSlot::Inline)
+        btn = btnInline_;
+    else if (slot == SeismicSliceSlot::Crossline)
+        btn = btnCrossline_;
+    else if (slot == SeismicSliceSlot::Time)
+        btn = btnTime_;
+    if (btn)
+        btn->setChecked(visible);
+    else if (viewport_)
+        viewport_->setSlotVisible(slot, visible);
+}
+
+bool Seismic3DViewPanel::isFrameVisibleFromHost() const {
+    return btnFrame_ ? btnFrame_->isChecked() : (viewport_ && viewport_->isFrameVisible());
+}
+
+bool Seismic3DViewPanel::isSliceVisibleFromHost(SeismicSliceSlot slot) const {
+    if (slot == SeismicSliceSlot::Inline && btnInline_)
+        return btnInline_->isChecked();
+    if (slot == SeismicSliceSlot::Crossline && btnCrossline_)
+        return btnCrossline_->isChecked();
+    if (slot == SeismicSliceSlot::Time && btnTime_)
+        return btnTime_->isChecked();
+    return viewport_ && viewport_->isSlotVisible(slot);
 }
 
 } // namespace seismic

@@ -47,11 +47,14 @@ public:
   void syncFromController();
   void setLinkageHub(paleo::workspace::ViewLinkageHub *hub);
   void publishCompanionFootprints();
+  void setEmbeddedToolbarVisible(bool visible);
+  bool isEmbeddedToolbarVisible() const;
 
   // IPaleoView contract
   QString viewInstanceId() const override { return m_instanceId; }
   QString viewTypeId() const override;
   QWidget *widget() const override { return const_cast<SeismicSectionView *>(this); }
+  QWidget *createContextToolWidget(QWidget *parent) override;
   paleo::workspace::DataItemRef primaryItem() const override;
   QList<paleo::workspace::DataItemRef> boundItems() const override;
   paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &item) override;
@@ -71,6 +74,7 @@ signals:
   void statusReadoutChanged(const paleo::workspace::ViewStatusReadout &readout);
   void titleChanged(const QString &title);
   void dirtyStateChanged(bool dirty);
+  void readOnlyChanged(bool readOnly);
   void intersectionJumpRequested(const QString &otherSectionId, double otherFrac);
   void markerLocateRequested(const QString &sectionId, const QString &markerId);
   void projectTo3DRequested(const QString &sectionId);
@@ -102,6 +106,7 @@ private:
   paleo::workspace::ViewStatusReadout m_statusReadout;
   bool m_readOnly = false;
 
+  QWidget *m_toolbar = nullptr;
   QToolButton *m_btnZoomIn = nullptr;
   QToolButton *m_btnZoomOut = nullptr;
   QToolButton *m_btnFit = nullptr;

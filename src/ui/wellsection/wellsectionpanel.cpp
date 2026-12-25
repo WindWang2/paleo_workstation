@@ -80,7 +80,7 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
   m_header->setObjectName(QStringLiteral("wellSectionHeader"));
 
   // ---- 工具行（QWidget + HBox，不用 QToolBar::addWidget——销毁序雷区）----
-  auto *bar = new QWidget(this);
+  m_toolBar = new QWidget(this); auto *bar = m_toolBar;
   bar->setObjectName(QStringLiteral("wellSectionToolBar"));
   PaleoTheme::applyThemedStyleSheet(bar, [] {
     const auto &t = PaleoTheme::tokens();

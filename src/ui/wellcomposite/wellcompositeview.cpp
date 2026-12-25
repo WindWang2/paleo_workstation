@@ -3,11 +3,16 @@
 
 #include "linkage/selectioncontext.h"
 #include "linkage/viewlinkagehub.h"
+#include "ui/paleotheme.h"
 #include "ui/wellcomposite/editsession.h"
 #include "ui/wellcomposite/wellcompositecanvas.h"
 #include "ui/wellcomposite/wellcompositepanel.h"
 
+#include <QComboBox>
 #include <QCoreApplication>
+#include <QHBoxLayout>
+#include <QMenu>
+#include <QToolButton>
 #include <QUuid>
 #include <QVBoxLayout>
 
@@ -200,6 +205,72 @@ QString WellCompositeView::title() const {
   if (m_panel && !m_panel->wellName().trimmed().isEmpty())
     return m_panel->wellName();
   return tr("单井柱状图");
+}
+
+void WellCompositeView::setEmbeddedChromeVisible(bool visible) {
+  if (m_panel)
+    m_panel->setEmbeddedChromeVisible(visible);
+}
+
+bool WellCompositeView::isEmbeddedChromeVisible() const {
+  return m_panel && m_panel->isEmbeddedChromeVisible();
+}
+
+QWidget *WellCompositeView::createContextToolWidget(QWidget *parent) {
+  if (!m_panel)
+    return nullptr;
+  auto *host = new QWidget(parent);
+  host->setObjectName(QStringLiteral("wellCompositeContextTools.") + m_instanceId);
+  auto *lay = new QHBoxLayout(host);
+  lay->setContentsMargins(0, 0, 0, 0);
+  lay->setSpacing(PaleoTheme::tokens().spacingXs);
+  QPointer<WellCompositePanel> panel(m_panel);
+
+  auto *scale = new QComboBox(host);
+  scale->setObjectName(QStringLiteral("wcCtxScale"));
+  scale->setEditable(true);
+  scale->setFixedHeight(24);
+  scale->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  scale->setMinimumContentsLength(6);
+  scale->addItems({QStringLiteral("1:200"), QStringLiteral("1:500"),
+                   QStringLiteral("1:1000"), QStringLiteral("1:2000"), tr("自适应")});
+  if (auto *src = m_panel->findChild<QComboBox *>(QStringLiteral("scaleCombo"))) {
+    scale->setCurrentText(src->currentText());
+    connect(scale, &QComboBox::currentTextChanged, src, &QComboBox::setCurrentText);
+    connect(src, &QComboBox::currentTextChanged, scale, &QComboBox::setCurrentText);
+  }
+  lay->addWidget(scale);
+
+  auto addBtn = [host, lay](const QString &name, const QString &text, const QString &tip) {
+    auto *b = new QToolButton(host);
+    b->setObjectName(name);
+    b->setText(text);
+    b->setToolTip(tip);
+    b->setAutoRaise(true);
+    b->setFixedHeight(24);
+    b->setFocusPolicy(Qt::TabFocus);
+    lay->addWidget(b);
+    return b;
+  };
+  connect(addBtn(QStringLiteral("wcCtxZoomOut"), QStringLiteral("−"), tr("深度缩小")),
+          &QToolButton::clicked, host, [panel] { if (panel) panel->triggerZoomOut(); });
+  connect(addBtn(QStringLiteral("wcCtxZoomIn"), QStringLiteral("+"), tr("深度放大")),
+          &QToolButton::clicked, host, [panel] { if (panel) panel->triggerZoomIn(); });
+  connect(addBtn(QStringLiteral("wcCtxFit"), tr("适应"), tr("适应深度范围")),
+          &QToolButton::clicked, host, [panel] { if (panel) panel->triggerResetZoom(); });
+  connect(addBtn(QStringLiteral("wcCtxGoto"), tr("跳深度"), tr("跳转到指定深度")),
+          &QToolButton::clicked, host, [panel] { if (panel) panel->triggerGotoDepth(); });
+  connect(addBtn(QStringLiteral("wcCtxConfig"), tr("道配置"), tr("测井道配置与排列管理")),
+          &QToolButton::clicked, host, [panel] { if (panel) panel->triggerConfigCurves(); });
+  auto *expBtn = addBtn(QStringLiteral("wcCtxExport"), tr("导出"), tr("导出柱状图"));
+  if (auto *srcExp = m_panel->findChild<QToolButton *>(QStringLiteral("btnCompExport"));
+      srcExp && srcExp->menu()) {
+    expBtn->setMenu(srcExp->menu());
+    expBtn->setPopupMode(QToolButton::InstantPopup);
+  } else {
+    connect(expBtn, &QToolButton::clicked, host, [panel] { if (panel) panel->triggerExportPdf(); });
+  }
+  return host;
 }
 
 bool WellCompositeView::isDirty() const {

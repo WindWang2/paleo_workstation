@@ -8,8 +8,6 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
-#include <QScrollArea>
-#include <QScrollBar>
 #include <QTabWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -96,13 +94,14 @@ WorkbenchInspector::WorkbenchInspector(QWidget *parent) : ChromePanel(Surface::S
   PaleoTheme::styleSectionTitle(m_taskTitleLabel);
   taskLay->addWidget(m_taskTitleLabel);
 
-  m_taskScroll = new QScrollArea(taskPage);
-  m_taskScroll->setObjectName(QStringLiteral("workbenchInspectorTaskScroll"));
-  m_taskScroll->setFrameShape(QFrame::NoFrame);
-  m_taskScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-  m_taskScroll->setWidgetResizable(false);
-  m_taskScroll->viewport()->installEventFilter(this);
-  taskLay->addWidget(m_taskScroll, 1);
+  m_taskHost = new QWidget(taskPage);
+  m_taskHost->setObjectName(QStringLiteral("workbenchInspectorTaskHost"));
+  m_taskHost->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+  m_taskHost->installEventFilter(this);
+  m_taskLay = new QVBoxLayout(m_taskHost);
+  m_taskLay->setContentsMargins(0, 0, 0, 0);
+  m_taskLay->setSpacing(0);
+  taskLay->addWidget(m_taskHost, 1);
 
   m_runBtn = new QPushButton(tr("运行任务"), taskPage);
   m_runBtn->setObjectName(QStringLiteral("workbenchInspectorRunButton"));
@@ -136,6 +135,8 @@ void WorkbenchInspector::setTitleText(const QString &title) {
 void WorkbenchInspector::setCurrentTab(TabIndex tab) {
   if (m_tabs)
     m_tabs->setCurrentIndex(static_cast<int>(tab));
+  if (tab == TaskTab)
+    syncTaskParamsGeometry();
 }
 
 WorkbenchInspector::TabIndex WorkbenchInspector::currentTab() const {
@@ -148,43 +149,42 @@ void WorkbenchInspector::setPropertiesWidget(QWidget *widget) {
 }
 
 void WorkbenchInspector::setTaskParamsWidget(QWidget *widget) {
-  if (!m_taskScroll || m_taskParamsWidget == widget)
+  if (!m_taskLay || !m_taskHost || m_taskParamsWidget == widget)
     return;
   if (m_taskParamsWidget) {
-    QWidget *old = m_taskScroll->takeWidget();
-    if (old)
-      old->hide();
+    m_taskLay->removeWidget(m_taskParamsWidget);
+    m_taskParamsWidget->hide();
   }
   m_taskParamsWidget = widget;
   if (m_taskParamsWidget) {
-    m_taskParamsWidget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    m_taskScroll->setWidget(m_taskParamsWidget);
+    m_taskParamsWidget->setParent(m_taskHost);
+    m_taskParamsWidget->setMinimumSize(0, 0);
+    m_taskParamsWidget->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+    m_taskLay->addWidget(m_taskParamsWidget, 1);
     m_taskParamsWidget->show();
-    syncTaskParamsSize();
+    syncTaskParamsGeometry();
   }
 }
 
 bool WorkbenchInspector::eventFilter(QObject *watched, QEvent *event) {
-  if (m_taskScroll && watched == m_taskScroll->viewport() &&
-      event && event->type() == QEvent::Resize) {
-    syncTaskParamsSize();
+  if (watched == m_taskHost && event &&
+      (event->type() == QEvent::Resize || event->type() == QEvent::Show)) {
+    syncTaskParamsGeometry();
   }
   return ChromePanel::eventFilter(watched, event);
 }
 
-void WorkbenchInspector::syncTaskParamsSize() {
-  if (m_syncingTaskSize || !m_taskScroll || !m_taskParamsWidget)
+void WorkbenchInspector::syncTaskParamsGeometry() {
+  if (!m_taskHost || !m_taskParamsWidget)
     return;
-  m_syncingTaskSize = true;
-  const int vpW = m_taskScroll->viewport()->width();
-  const int vpH = m_taskScroll->viewport()->height();
-  if (vpW > 0) {
-    const int contentH = m_taskParamsWidget->hasHeightForWidth()
-                             ? m_taskParamsWidget->heightForWidth(vpW)
-                             : m_taskParamsWidget->sizeHint().height();
-    m_taskParamsWidget->resize(vpW, qMax(vpH, contentH));
+  const QRect r = m_taskHost->rect();
+  if (r.width() > 0 && r.height() > 0 && m_taskParamsWidget->geometry() != r) {
+    m_taskParamsWidget->setGeometry(r);
+    if (QLayout *pl = m_taskParamsWidget->layout()) {
+      pl->invalidate();
+      pl->activate();
+    }
   }
-  m_syncingTaskSize = false;
 }
 
 void WorkbenchInspector::setEvidenceWidget(QWidget *widget) {

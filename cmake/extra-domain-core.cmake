@@ -113,6 +113,7 @@ target_include_directories(paleo_ui_chrome_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_chrome_obj
   PUBLIC
+    paleo_ui_host_obj
     paleo_ui_theme_obj
     paleo_ui_docking_obj
     paleo_ui_icons_obj
@@ -1129,6 +1130,11 @@ add_paleo_test(tst_shell_redesign_budget
 add_paleo_test(tst_workbench_chrome
   LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_chrome paleo_ui_common paleo_ui_data paleo_ui_docking paleo_ui_edittools paleo_ui_preview paleo_ui_shell paleo_ui_theme paleo_linkage paleo_ui_host paleo_services_host paleo_domain
   SOURCES tests/ui/tst_workbench_chrome.cpp
+  MODULE ui
+)
+add_paleo_test(tst_workbench_p5_views
+  LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_chrome paleo_ui_common paleo_ui_data paleo_ui_docking paleo_ui_edittools paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_ui_theme paleo_ui_wellcomposite paleo_ui_wellsection paleo_workflow_seismic paleo_linkage paleo_ui_host paleo_services_host paleo_domain
+  SOURCES tests/ui/tst_workbench_p5_views.cpp
   MODULE ui
 )
 

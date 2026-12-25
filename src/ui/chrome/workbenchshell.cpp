@@ -166,6 +166,7 @@ WorkbenchShell::WorkbenchShell(QWidget *hostWindow, QWidget *parent)
   });
   connect(m_sidebar, &WorkbenchSidebar::taskSelected, this,
           [this](const QString &cmdId, const QString &title, bool openInsp) {
+            emit taskRouteRequested(cmdId, title);
             m_inspector->setActiveTask(cmdId, title);
             if (openInsp) {
               setInspectorVisible(true);

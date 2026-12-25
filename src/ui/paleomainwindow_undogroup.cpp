@@ -27,8 +27,16 @@
 #include "wellcomposite/derivedsink.h"
 #include "wellsection/wellsectionpanel.h"
 #include "wellsection/wellsectionview.h"
+#include "wellsection/fencewidget.h"
+#include "wellsection/fenceview.h"
+#include "crossplot/crossplotview.h"
+#include "datapreview/dashboardview.h"
+#include "pages/datagraphview.h"
 #include "seismic3d/seismic3dview.h"
 #include "seismic3d/seismic3dviewpanel.h"
+#include "seismicsection/seismicsectionview.h"
+#include "workflow/datagraphworkflow.h"
+#include "workflow/wellsectionworkflow.h"
 #include "workspace/viewoutlinehost.h"
 #include "workspace/workspacecontextbar.h"
 #include "workspace/workspaceinspectorpanel.h"
@@ -50,6 +58,8 @@
 #include "ui/paleotheme.h"
 #include <QLabel>
 #include <QPushButton>
+#include <QTreeWidget>
+#include <QTreeWidgetItem>
 
 namespace paleo::workspace_shell {
 BuiltinViewCallbacks makeBuiltinViewCallbacks(
@@ -132,6 +142,10 @@ struct WorkspaceFactoryRefs {
   std::function<void(const QStringList &, const QStringList &, const QStringList &)> onMapOverlayDropped;
   std::function<bool(const paleo::workspace::DataItemRef &, QString *, QString *, QPointF *)>
       resolveWellLocation;
+  std::function<WellSectionFenceWidget *(QWidget *)> createFence;
+  QPointer<DataGraphWorkflow> dataGraphWf;
+  QPointer<PreviewDocService> previewDoc;
+  std::function<void()> openSurveyMap;
 };
 
 void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
@@ -218,6 +232,111 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   stratHooks.workflow = refs.stratigraphy;
   stratHooks.linkageHub = refs.hub;
   (void)registry->registerFactory(createStratigraphyCorrViewFactory(std::move(stratHooks)));
+
+  registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kFence));
+  FenceViewHooks fenceHooks;
+  fenceHooks.createFence = std::move(refs.createFence);
+  fenceHooks.linkageHub = refs.hub;
+  (void)registry->registerFactory(createFenceViewFactory(std::move(fenceHooks)));
+
+  registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kCrossplot));
+  paleo::crossplot::CrossplotViewHooks crossplotHooks;
+  crossplotHooks.linkageHub = refs.hub;
+  (void)registry->registerFactory(paleo::crossplot::createCrossplotViewFactory(std::move(crossplotHooks)));
+
+  registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kDataGraph));
+  DataGraphViewHooks graphHooks;
+  graphHooks.workflow = refs.dataGraphWf;
+  graphHooks.docService = refs.previewDoc;
+  (void)registry->registerFactory(createDataGraphViewFactory(std::move(graphHooks)));
+
+  registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kDashboard));
+  DashboardViewHooks dashHooks;
+  QPointer<PreviewDocService> docForDash(refs.previewDoc);
+  dashHooks.catalogProvider = [docForDash] { return docForDash ? docForDash->catalogQuery() : CatalogQuery(); };
+  dashHooks.docService = refs.previewDoc;
+  dashHooks.linkageHub = refs.hub;
+  dashHooks.onSurveyMapRequested = std::move(refs.openSurveyMap);
+  (void)registry->registerFactory(createDashboardViewFactory(std::move(dashHooks)));
+}
+
+void hideEmbeddedViewChrome(QWidget *vw)
+{
+  if (auto *mv = qobject_cast<Map2DView *>(vw)) mv->setEmbeddedToolbarVisible(false);
+  else if (auto *s3d = qobject_cast<seismic::Seismic3DView *>(vw)) s3d->setEmbeddedChromeVisible(false);
+  else if (auto *ss = qobject_cast<seismic::SeismicSectionView *>(vw)) ss->setEmbeddedToolbarVisible(false);
+  else if (auto *wc = qobject_cast<WellComposite::WellCompositeView *>(vw)) wc->setEmbeddedChromeVisible(false);
+  else if (auto *ws = qobject_cast<WellSectionView *>(vw)) ws->setEmbeddedToolbarVisible(false);
+}
+
+void wireP5LiveOutlines(ViewOutlineHost *host,
+                        WorkspaceDockDocuments *docs,
+                        QPointer<seismic::Seismic3DViewPanel> fallback3d,
+                        QPointer<WellSectionPanel> fallbackWs,
+                        QObject *ctx)
+{
+  using namespace paleo::workspace;
+  if (!host || host->property("paleo.p5OutlinesWired").toBool())
+    return;
+  host->setProperty("paleo.p5OutlinesWired", true);
+  QPointer<WorkspaceDockDocuments> safeDocs(docs);
+  const auto activePaneWidget = [safeDocs]() -> QWidget * {
+    QWidget *cur = safeDocs ? safeDocs->currentDocumentContent() : nullptr;
+    if (auto *comp = qobject_cast<CompositeViewTab *>(cur)) cur = comp->paneContent(comp->focusedPaneId());
+    return cur;
+  };
+  const auto resolveActive3d = [activePaneWidget, fallback3d]() -> seismic::Seismic3DViewPanel * {
+    auto *v = qobject_cast<seismic::Seismic3DView *>(activePaneWidget());
+    return (v && v->panel()) ? v->panel() : fallback3d.data();
+  };
+  const auto resolveActiveWs = [activePaneWidget, fallbackWs]() -> WellSectionPanel * {
+    auto *v = qobject_cast<WellSectionView *>(activePaneWidget());
+    return (v && v->panel()) ? v->panel() : fallbackWs.data();
+  };
+  auto addChk = [](QTreeWidget *parent, const QString &label, const QString &key, bool checked) {
+    auto *it = new QTreeWidgetItem(parent, QStringList{label});
+    it->setData(0, Qt::UserRole + 1, key);
+    it->setFlags((it->flags() & ~Qt::ItemIsEditable) | Qt::ItemIsUserCheckable);
+    it->setCheckState(0, checked ? Qt::Checked : Qt::Unchecked);
+  };
+  host->registerLiveOutline(QString::fromLatin1(ViewTypeIds::kSeismic3D), [resolveActive3d, addChk](QTreeWidget *tree) {
+    auto *p = resolveActive3d();
+    if (!p) return;
+    addChk(tree, PaleoMainWindow::tr("工区包围盒"), QStringLiteral("s3d:frame"), p->isFrameVisibleFromHost());
+    addChk(tree, PaleoMainWindow::tr("纵测线切片 (IL %1)").arg(p->currentInline()), QStringLiteral("s3d:il"), p->isSliceVisibleFromHost(seismic::SeismicSliceSlot::Inline));
+    addChk(tree, PaleoMainWindow::tr("横测线切片 (XL %1)").arg(p->currentCrossline()), QStringLiteral("s3d:xl"), p->isSliceVisibleFromHost(seismic::SeismicSliceSlot::Crossline));
+    addChk(tree, PaleoMainWindow::tr("时间切片 (Z %1)").arg(p->currentTimeSample()), QStringLiteral("s3d:z"), p->isSliceVisibleFromHost(seismic::SeismicSliceSlot::Time));
+    addChk(tree, PaleoMainWindow::tr("井位标注"), QStringLiteral("s3d:wells"), p->wellLabelsVisible());
+    auto *hzGroup = new QTreeWidgetItem(tree, QStringList{PaleoMainWindow::tr("层位面 (%1)").arg(p->horizonNames().size())});
+    for (const QString &hz : p->horizonNames()) {
+      auto *c = new QTreeWidgetItem(hzGroup, QStringList{hz}); c->setData(0, Qt::UserRole + 1, QStringLiteral("s3d:hz:") + hz);
+      c->setFlags((c->flags() & ~Qt::ItemIsEditable) | Qt::ItemIsUserCheckable);
+      c->setCheckState(0, p->isHorizonVisible(hz) ? Qt::Checked : Qt::Unchecked);
+    }
+    hzGroup->setExpanded(true);
+  });
+  host->registerLiveOutline(QString::fromLatin1(ViewTypeIds::kWellSection), [resolveActiveWs](QTreeWidget *tree) {
+    auto *p = resolveActiveWs();
+    if (!p) return;
+    const QString dom = p->depthDomain() == wellsection::DepthDomain::TVD ? QStringLiteral("TVD") : QStringLiteral("MD");
+    const QString sp = p->spacingMode() == wellsection::SpacingMode::Proportional ? PaleoMainWindow::tr("比例") : PaleoMainWindow::tr("等距");
+    auto *meta = new QTreeWidgetItem(tree, QStringList{PaleoMainWindow::tr("域 %1 · 井距 %2").arg(dom, sp)});
+    meta->setFlags(meta->flags() & ~Qt::ItemIsEditable); meta->setExpanded(true);
+    if (!p->flattenTop().isEmpty()) new QTreeWidgetItem(meta, QStringList{PaleoMainWindow::tr("拉平基准：%1").arg(p->flattenTop())});
+    auto *wells = new QTreeWidgetItem(tree, QStringList{PaleoMainWindow::tr("井序 (%1)").arg(p->wells().size())});
+    for (const auto &w : p->wells()) new QTreeWidgetItem(wells, QStringList{w.name.isEmpty() ? w.id : w.name});
+    wells->setExpanded(true);
+  });
+  QObject::connect(host, &ViewOutlineHost::outlineItemCheckedChanged, ctx, [resolveActive3d](const QString &t, const QString &k, bool on) {
+    if (t != QLatin1String(ViewTypeIds::kSeismic3D)) return;
+    auto *p = resolveActive3d(); if (!p) return;
+    if (k == QLatin1String("s3d:frame")) p->setFrameVisibleFromHost(on);
+    else if (k == QLatin1String("s3d:il")) p->setSliceVisibleFromHost(seismic::SeismicSliceSlot::Inline, on);
+    else if (k == QLatin1String("s3d:xl")) p->setSliceVisibleFromHost(seismic::SeismicSliceSlot::Crossline, on);
+    else if (k == QLatin1String("s3d:z")) p->setSliceVisibleFromHost(seismic::SeismicSliceSlot::Time, on);
+    else if (k == QLatin1String("s3d:wells")) p->setWellLabelsVisible(on);
+    else if (k.startsWith(QLatin1String("s3d:hz:"))) p->setHorizonVisible(k.mid(7), on);
+  });
 }
 
 } // namespace
@@ -362,45 +481,46 @@ struct ActiveViewInfo {
   paleo::workspace::LinkageChannel defaultChannel = paleo::workspace::LinkageChannel::A;
 };
 
-ActiveViewInfo classifyActiveView(const QString &docId, const QString &surface)
+ActiveViewInfo classifyActiveView(const QString &docId, const QString &surface, const QString &docType = {})
 {
   using namespace paleo::workspace;
-  ActiveViewInfo info{QString::fromLatin1(ViewTypeIds::kMap2D), QString(), true, LinkageChannel::A};
-  if (docId == QLatin1String("seismicSectionDock") || docId.startsWith(QLatin1String("seismic_section:"))) {
-    info.viewTypeId = QString::fromLatin1(ViewTypeIds::kSeismicSection);
-    info.viewLabel = PaleoMainWindow::tr("地震剖面");
-  } else if (docId == QLatin1String("seismic3dDock")) {
-    info.viewTypeId = QString::fromLatin1(ViewTypeIds::kSeismic3D);
-    info.viewLabel = PaleoMainWindow::tr("三维地震");
-  } else if (docId == QLatin1String("wellSectionDock")) {
-    info.viewTypeId = QString::fromLatin1(ViewTypeIds::kWellSection);
-    info.viewLabel = PaleoMainWindow::tr("连井剖面");
-  } else if (docId == QLatin1String("fence") || docId.startsWith(QLatin1String("fence:"))) {
-    info.viewTypeId = QString::fromLatin1(ViewTypeIds::kFence);
-    info.viewLabel = PaleoMainWindow::tr("栅状图");
-  } else if (docId.startsWith(QLatin1String("preview:"))) {
-    if (docId == QLatin1String("preview:project_dashboard") || docId.startsWith(QLatin1String("preview:dashboard:"))) {
-      info = {QString::fromLatin1(ViewTypeIds::kDashboard), PaleoMainWindow::tr("工区看板"), false, LinkageChannel::None};
-    } else if (docId == QLatin1String("preview:graph") || docId.startsWith(QLatin1String("preview:graph:"))) {
-      info = {QString::fromLatin1(ViewTypeIds::kDataGraph), PaleoMainWindow::tr("资料图谱"), false, LinkageChannel::None};
-    } else if (docId == QLatin1String("preview:survey_area") ||
-               docId == QLatin1String("preview:survey_map") ||
-               docId.startsWith(QLatin1String("preview:map:"))) {
-      info = {QString::fromLatin1(ViewTypeIds::kMap2D), PaleoMainWindow::tr("测区全景地图"), true, LinkageChannel::A};
-    } else if (docId.startsWith(QLatin1String("preview:model-well:")) ||
-               docId.startsWith(QLatin1String("preview:well:")) ||
-               docId.startsWith(QLatin1String("preview:well_log:"))) {
-      info = {QString::fromLatin1(ViewTypeIds::kWellComposite), PaleoMainWindow::tr("单井柱状图"), true, LinkageChannel::A};
-    } else {
-      info = {QString::fromLatin1(ViewTypeIds::kTable), PaleoMainWindow::tr("数据视图"), false, LinkageChannel::None};
-    }
-  } else if (surface == QLatin1String("correlation")) {
-    info.viewTypeId = QString::fromLatin1(ViewTypeIds::kStratigraphyCorr);
-    info.viewLabel = PaleoMainWindow::tr("地层对比");
-  } else if (surface == QLatin1String("data")) {
-    info = {QString::fromLatin1(ViewTypeIds::kTable), PaleoMainWindow::tr("数据视图"), false, LinkageChannel::None};
+  const auto k = [](const char *s) { return QLatin1String(s); };
+  if (docType == k(ViewTypeIds::kCrossplot) || docId == k("crossplot") || docId.startsWith(k("crossplot:")))
+    return {QString::fromLatin1(ViewTypeIds::kCrossplot), PaleoMainWindow::tr("交会图"), false, LinkageChannel::None};
+  if (docType == k(ViewTypeIds::kDataGraph) || docId == k("datagraph") || docId.startsWith(k("datagraph:")))
+    return {QString::fromLatin1(ViewTypeIds::kDataGraph), PaleoMainWindow::tr("资料图谱"), false, LinkageChannel::None};
+  if (docType == k(ViewTypeIds::kDashboard) || docId == k("dashboard") || docId.startsWith(k("dashboard:")))
+    return {QString::fromLatin1(ViewTypeIds::kDashboard), PaleoMainWindow::tr("工区看板"), false, LinkageChannel::None};
+  if (docType == k(ViewTypeIds::kFence) || docId == k("fence") || docId.startsWith(k("fence:")))
+    return {QString::fromLatin1(ViewTypeIds::kFence), PaleoMainWindow::tr("栅状图"), true, LinkageChannel::A};
+  if (docType == k(ViewTypeIds::kSeismicSection) || docId == k("seismicSectionDock") || docId.startsWith(k("seismic_section:")))
+    return {QString::fromLatin1(ViewTypeIds::kSeismicSection), PaleoMainWindow::tr("地震剖面"), true, LinkageChannel::A};
+  if (docType == k(ViewTypeIds::kSeismic3D) || docId == k("seismic3dDock"))
+    return {QString::fromLatin1(ViewTypeIds::kSeismic3D), PaleoMainWindow::tr("三维地震"), true, LinkageChannel::A};
+  if (docType == k(ViewTypeIds::kWellSection) || docId == k("wellSectionDock"))
+    return {QString::fromLatin1(ViewTypeIds::kWellSection), PaleoMainWindow::tr("连井剖面"), true, LinkageChannel::A};
+  if (docType == k(ViewTypeIds::kStratigraphyCorr))
+    return {QString::fromLatin1(ViewTypeIds::kStratigraphyCorr), PaleoMainWindow::tr("地层对比"), false, LinkageChannel::A};
+  if (docType == k(ViewTypeIds::kWellComposite))
+    return {QString::fromLatin1(ViewTypeIds::kWellComposite), PaleoMainWindow::tr("单井柱状图"), true, LinkageChannel::A};
+  if (docType == k(ViewTypeIds::kTable) || docType == k(ViewTypeIds::kOffice) || docType == k(ViewTypeIds::kImageGeoref))
+    return {docType, PaleoMainWindow::tr("数据视图"), false, LinkageChannel::None};
+  if (docId.startsWith(k("preview:"))) {
+    if (docId == k("preview:project_dashboard") || docId.startsWith(k("preview:dashboard:")))
+      return {QString::fromLatin1(ViewTypeIds::kDashboard), PaleoMainWindow::tr("工区看板"), false, LinkageChannel::None};
+    if (docId == k("preview:graph") || docId.startsWith(k("preview:graph:")))
+      return {QString::fromLatin1(ViewTypeIds::kDataGraph), PaleoMainWindow::tr("资料图谱"), false, LinkageChannel::None};
+    if (docId == k("preview:survey_area") || docId == k("preview:survey_map") || docId.startsWith(k("preview:map:")))
+      return {QString::fromLatin1(ViewTypeIds::kMap2D), PaleoMainWindow::tr("测区全景地图"), true, LinkageChannel::A};
+    if (docId.startsWith(k("preview:model-well:")) || docId.startsWith(k("preview:well:")) || docId.startsWith(k("preview:well_log:")))
+      return {QString::fromLatin1(ViewTypeIds::kWellComposite), PaleoMainWindow::tr("单井柱状图"), true, LinkageChannel::A};
+    return {QString::fromLatin1(ViewTypeIds::kTable), PaleoMainWindow::tr("数据视图"), false, LinkageChannel::None};
   }
-  return info;
+  if (surface == k("correlation"))
+    return {QString::fromLatin1(ViewTypeIds::kStratigraphyCorr), PaleoMainWindow::tr("地层对比"), false, LinkageChannel::A};
+  if (surface == k("data"))
+    return {QString::fromLatin1(ViewTypeIds::kTable), PaleoMainWindow::tr("数据视图"), false, LinkageChannel::None};
+  return {QString::fromLatin1(ViewTypeIds::kMap2D), QString(), true, LinkageChannel::A};
 }
 } // namespace
 
@@ -409,13 +529,13 @@ void PaleoMainWindow::syncWorkspaceContextBar()
   if (!m_workspaceContextBar)
     return;
   using namespace paleo::workspace;
-  QString docId;
-  QString surface;
+  QString docId, surface, docType;
   if (m_workspaceDocuments) {
     docId = m_workspaceDocuments->currentDocumentId();
     surface = m_workspaceDocuments->currentSurface();
+    docType = m_workspaceDocuments->documentViewType(docId);
   }
-  const ActiveViewInfo info = classifyActiveView(docId, surface);
+  const ActiveViewInfo info = classifyActiveView(docId, surface, docType);
   const QString viewTypeId = info.viewTypeId;
   const QString viewLabel = info.viewLabel;
   const bool showStrat = info.showStrat;
@@ -481,6 +601,26 @@ void PaleoMainWindow::syncWorkspaceContextBar()
       if (added > 0 && statusBar())
         statusBar()->showMessage(tr("已拖入并叠加 %1 个辅助参考图层").arg(added), 5000);
     };
+    refs.dataGraphWf = m_dataGraphWf;
+    refs.previewDoc = m_previewDoc;
+    refs.openSurveyMap = [this] {
+      if (m_previewTabs) (void)m_previewTabs->openDocumentById(QStringLiteral("survey_area"));
+    };
+    refs.createFence = [this](QWidget *parent) -> WellSectionFenceWidget * {
+      if (!m_wellSectionWorkflowFactory) return nullptr;
+      WellSectionFenceWidget::Params params;
+      params.catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+      params.selection = m_selection;
+      params.tasks = m_taskSvc;
+      params.store = m_wellSectionStore;
+      params.faultStore = m_wellSectionFaultStore;
+      params.workflowFactory = m_wellSectionWorkflowFactory;
+      if (m_wellSectionWf) {
+        for (const auto &c : m_wellSectionWf->wellChoices())
+          params.choices.push_back({c.id, c.name, c.hasCoordinates, c.x, c.y, c.alignmentStatus});
+      }
+      return new WellSectionFenceWidget(params, parent);
+    };
     registerWorkspaceViewFactories(viewRegistry(), std::move(refs));
     if (QWidget *curWidget = m_workspaceDocuments->currentDocumentContent()) {
       const QString propId = curWidget->property("paleo.viewInstanceId").toString();
@@ -502,13 +642,23 @@ void PaleoMainWindow::syncWorkspaceContextBar()
 
   m_workspaceContextBar->setProjectReadOnly(m_isProjectReadOnly);
   m_workspaceContextBar->setLinkageChannel(activeChannel);
-  m_workspaceContextBar->setActiveContext(viewTypeId, viewLabel, showStrat, false, nullptr);
+  paleo::workspace::IPaleoView *activeView = nullptr;
+  if (m_workspaceDocuments) {
+    QWidget *cur = m_workspaceDocuments->currentDocumentContent();
+    if (auto *comp = qobject_cast<CompositeViewTab *>(cur))
+      cur = comp->paneContent(comp->focusedPaneId());
+    activeView = dynamic_cast<IPaleoView *>(cur);
+  }
+  m_workspaceContextBar->setActiveContext(viewTypeId, viewLabel, showStrat, false,
+                                          m_workbenchShell ? nullptr : activeView);
   if (m_workbenchShell) {
     m_workbenchShell->contextToolbar()->setLinkageChannel(activeChannel);
     m_workbenchShell->contextToolbar()->setViewContext(m_currentPage, viewTypeId, showStrat);
+    m_workbenchShell->contextToolbar()->setActiveViewTools(viewTypeId, activeView);
     m_workbenchShell->inspector()->setTitleText(effectiveLabel);
   }
 
+  wireP5LiveOutlines(m_viewOutlineHost, m_workspaceDocuments, m_seismic3dPanel, m_wellSectionPanel, this);
   bool syncedComposite = false;
   if (m_workspaceDocuments) {
     if (auto *comp = qobject_cast<CompositeViewTab *>(m_workspaceDocuments->currentDocumentContent())) {
@@ -585,6 +735,7 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
         QWidget *vw = view->widget();
         if (vw && !vw->objectName().startsWith(QStringLiteral("viewHostPlaceholder."))) {
           vw->setProperty("paleo.viewInstanceId", view->viewInstanceId());
+          if (m_workbenchShell) hideEmbeddedViewChrome(vw);
           if (m_widgetRegistry) {
             if (leaf.viewTypeId == QLatin1String(ViewTypeIds::kSeismicSection))
               m_widgetRegistry->registerWidgetRole(QStringLiteral("seismicSectionView"), vw);
@@ -663,6 +814,21 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
     if (m_workspaceContextBar) {
       m_workspaceContextBar->setLinkageChannel(ch);
       m_workspaceContextBar->setActiveContext(viewTypeId, title, true, false, nullptr);
+    }
+    if (m_workbenchShell) {
+      const bool showSpatial =
+          viewTypeId != QLatin1String(ViewTypeIds::kStratigraphyCorr) &&
+          viewTypeId != QLatin1String(ViewTypeIds::kDashboard) &&
+          viewTypeId != QLatin1String(ViewTypeIds::kDataGraph) &&
+          viewTypeId != QLatin1String(ViewTypeIds::kCrossplot) &&
+          viewTypeId != QLatin1String(ViewTypeIds::kTable) &&
+          viewTypeId != QLatin1String(ViewTypeIds::kOffice) &&
+          viewTypeId != QLatin1String(ViewTypeIds::kImageGeoref);
+      auto *paneView = dynamic_cast<IPaleoView *>(tab->paneContent(paneId));
+      m_workbenchShell->contextToolbar()->setLinkageChannel(ch);
+      m_workbenchShell->contextToolbar()->setViewContext(m_currentPage, viewTypeId, showSpatial);
+      m_workbenchShell->contextToolbar()->setActiveViewTools(viewTypeId, paneView);
+      m_workbenchShell->inspector()->setTitleText(title);
     }
     if (m_viewOutlineHost)
       m_viewOutlineHost->setActiveView(viewTypeId, title, true);
@@ -779,6 +945,7 @@ void PaleoMainWindow::buildWorkspaceInspectorDock()
     }
     const QString tabTitle = view->title().isEmpty() ? tr("地震剖面") : view->title();
     vw->setProperty("paleo.viewInstanceId", view->viewInstanceId());
+    if (m_workbenchShell) hideEmbeddedViewChrome(vw);
     if (m_widgetRegistry)
       m_widgetRegistry->registerWidgetRole(QStringLiteral("seismicSectionView"), vw);
     const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);

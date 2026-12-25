@@ -62,6 +62,7 @@ public:
 
 signals:
   void moduleSelected(const QString &moduleId);
+  void taskRouteRequested(const QString &commandId, const QString &title);
 
 protected:
   bool eventFilter(QObject *watched, QEvent *event) override;

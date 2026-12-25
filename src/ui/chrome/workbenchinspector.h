@@ -8,7 +8,6 @@
 
 class QLabel;
 class QPushButton;
-class QScrollArea;
 class QTabWidget;
 class QVBoxLayout;
 
@@ -38,20 +37,20 @@ public:
 
   QPushButton *runButton() const { return m_runBtn; }
 
+protected:
+  bool eventFilter(QObject *watched, QEvent *event) override;
+
 signals:
   void closeRequested();
   void taskRunRequested(const QString &commandId);
 
-protected:
-  bool eventFilter(QObject *watched, QEvent *event) override;
-
 private:
-  void syncTaskParamsSize();
-
+  void syncTaskParamsGeometry();
   QLabel *m_titleLabel = nullptr;
   QTabWidget *m_tabs = nullptr;
   QVBoxLayout *m_propsLay = nullptr;
-  QScrollArea *m_taskScroll = nullptr;
+  QWidget *m_taskHost = nullptr;
+  QVBoxLayout *m_taskLay = nullptr;
   QVBoxLayout *m_evidenceLay = nullptr;
   QLabel *m_taskTitleLabel = nullptr;
   QPushButton *m_runBtn = nullptr;
@@ -60,7 +59,6 @@ private:
   QPointer<QWidget> m_propsWidget;
   QPointer<QWidget> m_taskParamsWidget;
   QPointer<QWidget> m_evidenceWidget;
-  bool m_syncingTaskSize = false;
 };
 
 } // namespace paleo::chrome

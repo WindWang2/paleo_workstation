@@ -199,6 +199,18 @@ public:
 
   // D2.11 读数条标签（测试可达）
   QLabel *readoutLabel() const { return m_lblReadout; }
+  // P5 工作台外壳：隐藏嵌入式顶栏行与读数条（保留对象名供既有契约查找）。
+  void setEmbeddedChromeVisible(bool visible);
+  bool isEmbeddedChromeVisible() const;
+  QWidget *topBarWidget() const { return m_topBar; }
+  void triggerZoomIn();
+  void triggerZoomOut();
+  void triggerResetZoom();
+  void triggerGotoDepth();
+  void triggerConfigCurves();
+  void triggerExportPdf();
+  QString scaleComboText() const;
+  void setScaleComboText(const QString &text);
 
 signals:
   void previewVisibilityChanged(bool visible);
@@ -327,6 +339,9 @@ private:
   bool m_derivedSaveOk = false;
   QString m_derivedSaveError;
 
+  QWidget *m_topBar = nullptr;
+  QWidget *m_topBarRow = nullptr;
+  QWidget *m_readoutBar = nullptr;
   QLabel *m_lblWellName = nullptr;
   QComboBox *m_scaleCombo = nullptr;
   QToolButton *m_btnZoomOut = nullptr;

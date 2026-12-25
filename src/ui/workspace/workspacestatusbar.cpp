@@ -84,6 +84,7 @@ LinkageChannelPill::LinkageChannelPill(QWidget *parent) : QToolButton(parent) {
   setPopupMode(QToolButton::InstantPopup);
   setToolButtonStyle(Qt::ToolButtonTextOnly);
   setFocusPolicy(Qt::TabFocus);
+  setFixedHeight(20);
 
   auto *menu = new QMenu(this);
   m_group = new QActionGroup(this);
@@ -180,16 +181,16 @@ QString WorkspaceStatusBarController::defaultMetricsPlaceholder(const QString &v
                                                                 int active3DCount,
                                                                 int max3DCount) const {
   if (viewTypeId == QLatin1String(ViewTypeIds::kSeismic3D)) {
-    return tr("IL — · XL — · TWT — ms · 3D 视口 %1/%2").arg(active3DCount).arg(max3DCount);
+    return tr("三维地震 · 视口 %1/%2").arg(active3DCount).arg(max3DCount);
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kSeismicSection)) {
-    return tr("位置 — · TWT — ms · Map X —, Y —");
+    return tr("地震剖面");
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kWellComposite) ||
       viewTypeId == QLatin1String(ViewTypeIds::kWellSection) ||
       viewTypeId == QLatin1String(ViewTypeIds::kStratigraphyCorr) ||
       viewTypeId == QLatin1String(ViewTypeIds::kFence)) {
-    return tr("MD — m · TVDSS — m");
+    return {};
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kDashboard)) {
     return tr("工区概览");

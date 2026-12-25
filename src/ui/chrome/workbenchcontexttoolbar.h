@@ -13,7 +13,12 @@ class QAction;
 class QHBoxLayout;
 class QMenu;
 class QScrollArea;
+class QStackedWidget;
 class QToolButton;
+
+namespace paleo::workspace {
+class IPaleoView;
+} // namespace paleo::workspace
 
 namespace paleo::chrome {
 
@@ -27,11 +32,14 @@ public:
 
   void setStratigraphicWidget(QWidget *widget);
   void setViewContext(const QString &moduleId, const QString &viewTypeId, bool showSpatial);
+  void setActiveViewTools(const QString &viewTypeId, paleo::workspace::IPaleoView *activeView);
+  void clearCachedViewTools(const QString &viewInstanceId);
   void setEditState(bool editing, bool readOnly);
   void setLinkageChannel(paleo::workspace::LinkageChannel channel);
 
   bool isSpatialSlotVisible() const;
   bool isEditToolsVisible() const;
+  bool isViewToolsVisible() const;
   QList<QAction *> surfaceActions() const { return m_actions; }
   QList<QAction *> editModeOnlyActions() const { return m_editOnlyActions; }
 
@@ -71,6 +79,8 @@ private:
   QHBoxLayout *m_editToolsLay = nullptr;
   QWidget *m_stratToolsHost = nullptr;
   QHBoxLayout *m_stratToolsLay = nullptr;
+  QStackedWidget *m_viewToolsStack = nullptr;
+  QHash<QString, QPointer<QWidget>> m_cachedViewTools;
   QToolButton *m_moreBtn = nullptr;
   QMenu *m_moreMenu = nullptr;
 
@@ -84,6 +94,7 @@ private:
   QList<QAction *> m_editOnlyActions;
   WorkbenchCommandBridge m_bridge;
   QString m_moduleId = QStringLiteral("data");
+  QString m_viewTypeId;
   bool m_showSpatial = true;
   bool m_editing = false;
   bool m_readOnly = false;

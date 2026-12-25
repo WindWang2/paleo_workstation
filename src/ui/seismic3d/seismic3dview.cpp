@@ -4,9 +4,12 @@
 #include "domain/seismic/sgycoordinatemapper.h"
 #include "linkage/viewlinkagehub.h"
 #include "services/seismictaskservice.h"
+#include "ui/paleotheme.h"
 #include "ui/seismic3d/seismic3dviewpanel.h"
 
 #include <QCoreApplication>
+#include <QHBoxLayout>
+#include <QToolButton>
 #include <QUuid>
 #include <QVBoxLayout>
 
@@ -116,6 +119,83 @@ paleo::VoidResult Seismic3DView::bindPrimary(const DataItemRef &item) {
 
 QString Seismic3DView::title() const {
   return tr("三维地震视口");
+}
+
+void Seismic3DView::setEmbeddedChromeVisible(bool visible) {
+  if (m_panel)
+    m_panel->setEmbeddedToolbarVisible(visible);
+}
+
+bool Seismic3DView::isEmbeddedChromeVisible() const {
+  return m_panel && m_panel->isEmbeddedToolbarVisible();
+}
+
+QWidget *Seismic3DView::createContextToolWidget(QWidget *parent) {
+  if (!m_panel)
+    return nullptr;
+  auto *host = new QWidget(parent);
+  host->setObjectName(QStringLiteral("seismic3dContextTools.") + m_instanceId);
+  auto *lay = new QHBoxLayout(host);
+  lay->setContentsMargins(0, 0, 0, 0);
+  lay->setSpacing(PaleoTheme::tokens().spacingXs);
+  auto addBtn = [host, lay](const QString &name, const QString &text,
+                            const QString &tip, bool checkable = false,
+                            bool checked = false) {
+    auto *b = new QToolButton(host);
+    b->setObjectName(name);
+    b->setText(text);
+    b->setToolTip(tip);
+    b->setAutoRaise(true);
+    b->setCheckable(checkable);
+    b->setChecked(checked);
+    b->setFixedHeight(24);
+    b->setFocusPolicy(Qt::TabFocus);
+    lay->addWidget(b);
+    return b;
+  };
+  QPointer<Seismic3DViewPanel> panel(m_panel);
+  using Preset = SeismicCameraController::PresetView;
+  connect(addBtn(QStringLiteral("s3dCtxIso"), tr("等轴"), tr("等轴测视角")),
+          &QToolButton::clicked, host, [panel] {
+            if (panel) panel->triggerPresetView(Preset::Isometric);
+          });
+  connect(addBtn(QStringLiteral("s3dCtxTop"), tr("俯视"), tr("俯视平面视角")),
+          &QToolButton::clicked, host, [panel] {
+            if (panel) panel->triggerPresetView(Preset::Top);
+          });
+  connect(addBtn(QStringLiteral("s3dCtxFront"), tr("正视"), tr("正视视角")),
+          &QToolButton::clicked, host, [panel] {
+            if (panel) panel->triggerPresetView(Preset::Front);
+          });
+  connect(addBtn(QStringLiteral("s3dCtxSide"), tr("侧视"), tr("侧视视角")),
+          &QToolButton::clicked, host, [panel] {
+            if (panel) panel->triggerPresetView(Preset::Side);
+          });
+  connect(addBtn(QStringLiteral("s3dCtxFit"), tr("复位"), tr("居中并重置相机视角")),
+          &QToolButton::clicked, host, [panel] {
+            if (panel) panel->triggerFitToBounds();
+          });
+  connect(addBtn(QStringLiteral("s3dCtxFrame"), tr("包围盒"), tr("显示/隐藏包围线框"),
+                 true, m_panel->isFrameVisibleFromHost()),
+          &QToolButton::toggled, host, [panel](bool on) {
+            if (panel) panel->setFrameVisibleFromHost(on);
+          });
+  connect(addBtn(QStringLiteral("s3dCtxIl"), QStringLiteral("IL"), tr("显示/隐藏纵测线切片"),
+                 true, m_panel->isSliceVisibleFromHost(SeismicSliceSlot::Inline)),
+          &QToolButton::toggled, host, [panel](bool on) {
+            if (panel) panel->setSliceVisibleFromHost(SeismicSliceSlot::Inline, on);
+          });
+  connect(addBtn(QStringLiteral("s3dCtxXl"), QStringLiteral("XL"), tr("显示/隐藏横测线切片"),
+                 true, m_panel->isSliceVisibleFromHost(SeismicSliceSlot::Crossline)),
+          &QToolButton::toggled, host, [panel](bool on) {
+            if (panel) panel->setSliceVisibleFromHost(SeismicSliceSlot::Crossline, on);
+          });
+  connect(addBtn(QStringLiteral("s3dCtxZ"), QStringLiteral("Z"), tr("显示/隐藏时间切片"),
+                 true, m_panel->isSliceVisibleFromHost(SeismicSliceSlot::Time)),
+          &QToolButton::toggled, host, [panel](bool on) {
+            if (panel) panel->setSliceVisibleFromHost(SeismicSliceSlot::Time, on);
+          });
+  return host;
 }
 
 void Seismic3DView::setLinkageChannel(LinkageChannel channel) {

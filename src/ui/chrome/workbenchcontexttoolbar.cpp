@@ -1,14 +1,17 @@
 // 层：视图
 #include "workbenchcontexttoolbar.h"
 
+#include "ui/host/ipaleoview.h"
 #include "ui/paleoicons.h"
 #include "ui/paleotheme.h"
 
 #include <QAction>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QScrollArea>
+#include <QStackedWidget>
 #include <QToolButton>
 
 namespace paleo::chrome {
@@ -78,7 +81,7 @@ WorkbenchContextToolbar::WorkbenchContextToolbar(QWidget *parent)
   m_leftScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
   m_leftScroll->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
   m_leftScroll->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-  m_leftScroll->setFixedHeight(kToolbarHeight);
+  m_leftScroll->setFixedHeight(kToolbarHeight - 1);
   m_leftScroll->setAutoFillBackground(false);
   m_leftScroll->viewport()->setAutoFillBackground(false);
 
@@ -104,14 +107,14 @@ WorkbenchContextToolbar::WorkbenchContextToolbar(QWidget *parent)
   m_mapToolsHost->setObjectName(QStringLiteral("workbenchMapToolsHost"));
   m_mapToolsLay = new QHBoxLayout(m_mapToolsHost);
   m_mapToolsLay->setContentsMargins(0, 0, 0, 0);
-  m_mapToolsLay->setSpacing(t.spacingXs);
+  m_mapToolsLay->setSpacing(0);
   lh->addWidget(m_mapToolsHost);
 
   m_editToolsHost = new QWidget(m_leftHost);
   m_editToolsHost->setObjectName(QStringLiteral("workbenchEditToolsHost"));
   m_editToolsLay = new QHBoxLayout(m_editToolsHost);
   m_editToolsLay->setContentsMargins(0, 0, 0, 0);
-  m_editToolsLay->setSpacing(t.spacingXs);
+  m_editToolsLay->setSpacing(0);
   m_editToolsHost->setVisible(false);
   lh->addWidget(m_editToolsHost);
 
@@ -122,6 +125,13 @@ WorkbenchContextToolbar::WorkbenchContextToolbar(QWidget *parent)
   m_stratToolsLay->setSpacing(t.spacingXs);
   m_stratToolsHost->setVisible(false);
   lh->addWidget(m_stratToolsHost);
+
+  m_viewToolsStack = new QStackedWidget(m_leftHost);
+  m_viewToolsStack->setObjectName(QStringLiteral("workbenchViewToolsStack"));
+  m_viewToolsStack->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+  m_viewToolsStack->setFixedHeight(kToolBtnSize);
+  m_viewToolsStack->setVisible(false);
+  lh->addWidget(m_viewToolsStack);
 
   m_moreBtn = new QToolButton(m_leftHost);
   m_moreBtn->setObjectName(QStringLiteral("workbenchContextMoreButton"));
@@ -393,6 +403,17 @@ void WorkbenchContextToolbar::setStratigraphicWidget(QWidget *widget) {
   m_stratWidget = widget;
   if (m_stratWidget) {
     m_stratWidget->setParent(m_spatialSlot);
+    if (QLayout *sl = m_stratWidget->layout()) {
+      sl->setContentsMargins(0, 0, 0, 0);
+      sl->setSpacing(PaleoTheme::tokens().spacingXs);
+    }
+    for (auto *cb : m_stratWidget->findChildren<QComboBox *>()) {
+      cb->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+      cb->setMinimumContentsLength(4);
+      cb->setMaximumWidth(104);
+      if (cb->focusPolicy() == Qt::StrongFocus || cb->focusPolicy() == Qt::WheelFocus)
+        cb->setFocusPolicy(Qt::ClickFocus);
+    }
     m_spatialLay->addWidget(m_stratWidget);
     m_stratWidget->setVisible(m_showSpatial);
   }
@@ -401,22 +422,85 @@ void WorkbenchContextToolbar::setStratigraphicWidget(QWidget *widget) {
   syncLeftHostSize();
 }
 
-void WorkbenchContextToolbar::setViewContext(const QString &moduleId,
-                                             const QString &,
-                                             bool showSpatial) {
-  m_moduleId = moduleId;
-  const bool isStrat = moduleId == QLatin1String("correlation");
-  m_showSpatial = showSpatial && !isStrat;
-  if (m_spatialSlot)
-    m_spatialSlot->setVisible(m_showSpatial && m_stratWidget != nullptr);
-  if (m_spatialDivider)
-    m_spatialDivider->setVisible(m_showSpatial && m_stratWidget != nullptr);
+void WorkbenchContextToolbar::setActiveViewTools(const QString &viewTypeId,
+                                                 paleo::workspace::IPaleoView *activeView) {
+  if (!m_viewToolsStack)
+    return;
+  QWidget *toolWidget = nullptr;
+  if (activeView) {
+    const QString instanceId = activeView->viewInstanceId();
+    toolWidget = m_cachedViewTools.value(instanceId).data();
+    if (!toolWidget && !instanceId.isEmpty()) {
+      toolWidget = activeView->createContextToolWidget(m_viewToolsStack);
+      if (toolWidget) {
+        m_viewToolsStack->addWidget(toolWidget);
+        m_cachedViewTools.insert(instanceId, toolWidget);
+        if (auto *viewObj = dynamic_cast<QObject *>(activeView)) {
+          connect(viewObj, &QObject::destroyed, this,
+                  [this, instanceId] { clearCachedViewTools(instanceId); });
+        }
+      }
+    }
+  }
+  if (toolWidget) {
+    m_viewToolsStack->setCurrentWidget(toolWidget);
+    m_viewToolsStack->setVisible(true);
+  } else {
+    m_viewToolsStack->setVisible(false);
+  }
+  m_viewTypeId = viewTypeId;
+  const bool isMapView = viewTypeId.isEmpty() ||
+                         viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kMap2D);
+  const bool isStrat = m_moduleId == QLatin1String("correlation") ||
+                       viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kStratigraphyCorr);
   if (m_mapToolsHost)
-    m_mapToolsHost->setVisible(!isStrat);
+    m_mapToolsHost->setVisible(isMapView && !isStrat);
   if (m_stratToolsHost)
     m_stratToolsHost->setVisible(isStrat);
   if (m_editToolsHost)
-    m_editToolsHost->setVisible(!isStrat && m_editing && !m_readOnly);
+    m_editToolsHost->setVisible(isMapView && !isStrat && m_editing && !m_readOnly);
+  syncLeftHostSize();
+}
+
+void WorkbenchContextToolbar::clearCachedViewTools(const QString &viewInstanceId) {
+  const auto it = m_cachedViewTools.find(viewInstanceId);
+  if (it == m_cachedViewTools.end())
+    return;
+  QWidget *w = it.value().data();
+  m_cachedViewTools.erase(it);
+  if (w && m_viewToolsStack) {
+    m_viewToolsStack->removeWidget(w);
+    w->deleteLater();
+  }
+  if (m_viewToolsStack && m_viewToolsStack->count() == 0)
+    m_viewToolsStack->setVisible(false);
+  syncLeftHostSize();
+}
+
+bool WorkbenchContextToolbar::isViewToolsVisible() const {
+  return m_viewToolsStack && !m_viewToolsStack->isHidden();
+}
+
+void WorkbenchContextToolbar::setViewContext(const QString &moduleId,
+                                             const QString &viewTypeId,
+                                             bool showSpatial) {
+  m_moduleId = moduleId;
+  m_viewTypeId = viewTypeId;
+  const bool isMapView = viewTypeId.isEmpty() ||
+                         viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kMap2D);
+  const bool isStrat = moduleId == QLatin1String("correlation") ||
+                       viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kStratigraphyCorr);
+  m_showSpatial = showSpatial && !isStrat;
+  if (m_spatialSlot)
+    m_spatialSlot->setVisible(m_showSpatial && m_stratWidget != nullptr && !(m_editing && !m_readOnly));
+  if (m_spatialDivider)
+    m_spatialDivider->setVisible(m_spatialSlot && m_spatialSlot->isVisible());
+  if (m_mapToolsHost)
+    m_mapToolsHost->setVisible(isMapView && !isStrat);
+  if (m_stratToolsHost)
+    m_stratToolsHost->setVisible(isStrat);
+  if (m_editToolsHost)
+    m_editToolsHost->setVisible(isMapView && !isStrat && m_editing && !m_readOnly);
   syncLeftHostSize();
 }
 
@@ -428,21 +512,27 @@ void WorkbenchContextToolbar::resizeEvent(QResizeEvent *event) {
 void WorkbenchContextToolbar::syncLeftHostSize() {
   if (!m_leftScroll || !m_leftHost)
     return;
+  if (QLayout *outer = layout())
+    outer->activate();
   if (QLayout *lay = m_leftHost->layout())
     lay->activate();
   const int hintW = m_leftHost->sizeHint().width();
   const int vpW = m_leftScroll->viewport()->width();
-  m_leftHost->resize(qMax(hintW, vpW), kToolbarHeight);
+  m_leftHost->resize(qMax(hintW, vpW), kToolbarHeight - 1);
 }
 
 void WorkbenchContextToolbar::setEditState(bool editing, bool readOnly) {
   m_editing = editing;
   m_readOnly = readOnly;
   const bool showEdit = !readOnly && editing && m_moduleId != QLatin1String("correlation");
+  if (m_spatialSlot)
+    m_spatialSlot->setVisible(m_showSpatial && m_stratWidget != nullptr && !(m_editing && !m_readOnly));
+  if (m_spatialDivider)
+    m_spatialDivider->setVisible(m_spatialSlot && m_spatialSlot->isVisible());
   if (m_editToolsHost)
     m_editToolsHost->setVisible(showEdit);
-  syncLeftHostSize();
   syncEditCapsule();
+  syncLeftHostSize();
 }
 
 void WorkbenchContextToolbar::setLinkageChannel(paleo::workspace::LinkageChannel channel) {

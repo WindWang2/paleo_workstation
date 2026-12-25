@@ -228,22 +228,29 @@ void WorkbenchTitleBar::populateProjectMenu(QMenu *menu, const WorkbenchCommandB
   }
 }
 
+void WorkbenchTitleBar::setLayoutPresets(const QList<QPair<QString, QString>> &presets) {
+  m_layoutPresets = presets;
+  if (m_layoutMenu)
+    populateLayoutMenu(m_layoutMenu, m_bridge);
+}
+
 void WorkbenchTitleBar::populateLayoutMenu(QMenu *menu, const WorkbenchCommandBridge &bridge) {
   menu->clear();
-  struct PresetEntry {
-    const char *id;
-    const char *label;
-  };
-  static const PresetEntry kPresets[] = {
-      {"preset.well_seismic_joint", QT_TRANSLATE_NOOP("WorkbenchTitleBar", "井震对照")},
-      {"preset.crosswell_stratigraphy", QT_TRANSLATE_NOOP("WorkbenchTitleBar", "地层对比")},
-      {"preset.seismic_interpretation", QT_TRANSLATE_NOOP("WorkbenchTitleBar", "地震解释")},
-      {"preset.version_compare", QT_TRANSLATE_NOOP("WorkbenchTitleBar", "版本对比")},
-  };
-  for (const auto &p : kPresets) {
-    const QString presetId = QString::fromLatin1(p.id);
-    QAction *a = menu->addAction(QCoreApplication::translate("WorkbenchTitleBar", p.label));
-    connect(a, &QAction::triggered, this, [this, presetId] { emit layoutPresetRequested(presetId); });
+  if (m_layoutPresets.isEmpty()) {
+    const QList<QPair<QString, QString>> defaults = {
+        {QStringLiteral("preset.well_seismic_joint"), tr("井震联合解释")},
+        {QStringLiteral("preset.paleo_multi_evidence"), tr("古地理多证据编图")},
+        {QStringLiteral("preset.crosswell_stratigraphy"), tr("连井地层对比")},
+    };
+    for (const auto &p : defaults) {
+      QAction *a = menu->addAction(p.second);
+      connect(a, &QAction::triggered, this, [this, id = p.first] { emit layoutPresetRequested(id); });
+    }
+  } else {
+    for (const auto &p : m_layoutPresets) {
+      QAction *a = menu->addAction(p.second);
+      connect(a, &QAction::triggered, this, [this, id = p.first] { emit layoutPresetRequested(id); });
+    }
   }
   menu->addSeparator();
   connect(menu->addAction(tr("记住当前布局")), &QAction::triggered,

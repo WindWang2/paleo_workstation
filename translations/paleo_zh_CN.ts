@@ -75740,4 +75740,237 @@ net_gross=0.62</translation>
         <translation>选择左侧任务以配置参数</translation>
     </message>
 </context>
+    <context>
+        <name>BuiltinViewFactories</name>
+        <message>
+            <source>交会图与分类</source>
+            <translation>交会图与分类</translation>
+        </message>
+    </context>
+    <context>
+        <name>DashboardView</name>
+        <message>
+            <source>打开测区全景地图</source>
+            <translation>打开测区全景地图</translation>
+        </message>
+        <message>
+            <source>测区全景图</source>
+            <translation>测区全景图</translation>
+        </message>
+    </context>
+    <context>
+        <name>DataGraphView</name>
+        <message>
+            <source>刷新资料关联与血缘图谱</source>
+            <translation>刷新资料关联与血缘图谱</translation>
+        </message>
+    </context>
+    <context>
+        <name>FenceView</name>
+        <message>
+            <source>切换为垂深域 (TVD)</source>
+            <translation>切换为垂深域 (TVD)</translation>
+        </message>
+        <message>
+            <source>切换为测深域 (MD)</source>
+            <translation>切换为测深域 (MD)</translation>
+        </message>
+        <message>
+            <source>按井位自动规划栅状剖面</source>
+            <translation>按井位自动规划栅状剖面</translation>
+        </message>
+        <message>
+            <source>按井口距离比例排布</source>
+            <translation>按井口距离比例排布</translation>
+        </message>
+        <message>
+            <source>栅状图 (%1 条)</source>
+            <translation>栅状图 (%1 条)</translation>
+        </message>
+        <message>
+            <source>栅状图 · %1 条剖面</source>
+            <translation>栅状图 · %1 条剖面</translation>
+        </message>
+        <message>
+            <source>栅状图工作流未初始化：请先打开工程并加载井位数据</source>
+            <translation>栅状图工作流未初始化：请先打开工程并加载井位数据</translation>
+        </message>
+        <message>
+            <source>等距井距模式</source>
+            <translation>等距井距模式</translation>
+        </message>
+        <message>
+            <source>自动布点</source>
+            <translation>自动布点</translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoMainWindow</name>
+        <message>
+            <source>井位标注</source>
+            <translation>井位标注</translation>
+        </message>
+        <message>
+            <source>井序 (%1)</source>
+            <translation>井序 (%1)</translation>
+        </message>
+        <message>
+            <source>域 %1 · 井距 %2</source>
+            <translation>域 %1 · 井距 %2</translation>
+        </message>
+        <message>
+            <source>层位面 (%1)</source>
+            <translation>层位面 (%1)</translation>
+        </message>
+        <message>
+            <source>工区包围盒</source>
+            <translation>工区包围盒</translation>
+        </message>
+        <message>
+            <source>拉平基准：%1</source>
+            <translation>拉平基准：%1</translation>
+        </message>
+        <message>
+            <source>时间切片 (Z %1)</source>
+            <translation>时间切片 (Z %1)</translation>
+        </message>
+        <message>
+            <source>横测线切片 (XL %1)</source>
+            <translation>横测线切片 (XL %1)</translation>
+        </message>
+        <message>
+            <source>比例</source>
+            <translation>比例</translation>
+        </message>
+        <message>
+            <source>纵测线切片 (IL %1)</source>
+            <translation>纵测线切片 (IL %1)</translation>
+        </message>
+    </context>
+    <context>
+        <name>WellComposite::WellCompositeView</name>
+        <message>
+            <source>导出柱状图</source>
+            <translation>导出柱状图</translation>
+        </message>
+        <message>
+            <source>深度放大</source>
+            <translation>深度放大</translation>
+        </message>
+        <message>
+            <source>深度缩小</source>
+            <translation>深度缩小</translation>
+        </message>
+        <message>
+            <source>适应深度范围</source>
+            <translation>适应深度范围</translation>
+        </message>
+    </context>
+    <context>
+        <name>WellSectionView</name>
+        <message>
+            <source>井距</source>
+            <translation>井距</translation>
+        </message>
+        <message>
+            <source>井距模式</source>
+            <translation>井距模式</translation>
+        </message>
+        <message>
+            <source>井道</source>
+            <translation>井道</translation>
+        </message>
+        <message>
+            <source>叠合地震剖面</source>
+            <translation>叠合地震剖面</translation>
+        </message>
+        <message>
+            <source>叠合断层</source>
+            <translation>叠合断层</translation>
+        </message>
+        <message>
+            <source>基准</source>
+            <translation>基准</translation>
+        </message>
+        <message>
+            <source>导出连井剖面</source>
+            <translation>导出连井剖面</translation>
+        </message>
+        <message>
+            <source>打开栅状图</source>
+            <translation>打开栅状图</translation>
+        </message>
+        <message>
+            <source>深度/海拔/拉平基准</source>
+            <translation>深度/海拔/拉平基准</translation>
+        </message>
+        <message>
+            <source>设置井道与分层</source>
+            <translation>设置井道与分层</translation>
+        </message>
+        <message>
+            <source>选井</source>
+            <translation>选井</translation>
+        </message>
+    </context>
+    <context>
+        <name>WorkspaceStatusBarController</name>
+        <message>
+            <source>三维地震 · 视口 %1/%2</source>
+            <translation>三维地震 · 视口 %1/%2</translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::chrome::WorkbenchTitleBar</name>
+        <message>
+            <source>井震联合解释</source>
+            <translation>井震联合解释</translation>
+        </message>
+        <message>
+            <source>古地理多证据编图</source>
+            <translation>古地理多证据编图</translation>
+        </message>
+        <message>
+            <source>连井地层对比</source>
+            <translation>连井地层对比</translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::crossplot::CrossplotView</name>
+        <message>
+            <source>交会图</source>
+            <translation>交会图</translation>
+        </message>
+    </context>
+    <context>
+        <name>seismic::Seismic3DView</name>
+        <message>
+            <source>侧视视角</source>
+            <translation>侧视视角</translation>
+        </message>
+        <message>
+            <source>俯视平面视角</source>
+            <translation>俯视平面视角</translation>
+        </message>
+        <message>
+            <source>复位</source>
+            <translation>复位</translation>
+        </message>
+        <message>
+            <source>显示/隐藏包围线框</source>
+            <translation>显示/隐藏包围线框</translation>
+        </message>
+        <message>
+            <source>正视视角</source>
+            <translation>正视视角</translation>
+        </message>
+        <message>
+            <source>等轴</source>
+            <translation>等轴</translation>
+        </message>
+        <message>
+            <source>等轴测视角</source>
+            <translation>等轴测视角</translation>
+        </message>
+    </context>
 </TS>

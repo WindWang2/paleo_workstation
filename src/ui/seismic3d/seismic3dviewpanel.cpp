@@ -79,9 +79,9 @@ void Seismic3DViewPanel::buildUi() {
     mainLay->setSpacing(0);
 
     // 1. Top ToolBar
-    auto *topBar = new QWidget(this);
-    PaleoTheme::styleSurfaceContainer(topBar, PaleoTheme::SurfaceRole::SurfaceAlt);
-    auto *topLay = new QHBoxLayout(topBar);
+    topBar_ = new QWidget(this);
+    PaleoTheme::styleSurfaceContainer(topBar_, PaleoTheme::SurfaceRole::SurfaceAlt);
+    auto *topLay = new QHBoxLayout(topBar_);
     topLay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
     topLay->setSpacing(PaleoTheme::tokens().spacingXs);
 
@@ -97,7 +97,7 @@ void Seismic3DViewPanel::buildUi() {
     topLay->addWidget(btnSide_);
     topLay->addWidget(btnFit_);
 
-    auto *sep = new QFrame(topBar);
+    auto *sep = new QFrame(topBar_);
     sep->setFrameShape(QFrame::VLine);
     topLay->addWidget(sep);
 
@@ -112,7 +112,7 @@ void Seismic3DViewPanel::buildUi() {
     topLay->addWidget(btnTime_);
     topLay->addStretch();
 
-    qualityLabel_ = new QLabel(topBar);
+    qualityLabel_ = new QLabel(topBar_);
     qualityLabel_->setObjectName(QStringLiteral("seismic3DLodLabel"));
     {
         QFont f = PaleoTheme::monoFont();
@@ -124,7 +124,7 @@ void Seismic3DViewPanel::buildUi() {
     PaleoTheme::styleTextRole(qualityLabel_, PaleoTheme::TextRole::Muted);
     qualityLabel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
 
-    mainLay->addWidget(topBar);
+    mainLay->addWidget(topBar_);
     mainLay->addWidget(qualityLabel_);
 
     // 2. Center Viewport
@@ -639,17 +639,17 @@ void Seismic3DViewPanel::supersedeInFlightSlice(std::size_t slotIndex)
 // ---- D3.x 显示控制行 ----
 // #554：按控件族机械拆分（构建+接线一体，可独立调用；入栏顺序不变）。
 void Seismic3DViewPanel::buildDisplayBar() {
-    auto *bar = new QWidget(this);
-    PaleoTheme::styleSurfaceContainer(bar, PaleoTheme::SurfaceRole::Surface);
-    auto *lay = new QHBoxLayout(bar);
+    displayBar_ = new QWidget(this);
+    PaleoTheme::styleSurfaceContainer(displayBar_, PaleoTheme::SurfaceRole::Surface);
+    auto *lay = new QHBoxLayout(displayBar_);
     lay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
     lay->setSpacing(PaleoTheme::tokens().spacingXs);
-    buildColorControls(lay, bar);      // D3.5/D3.3 色标 + 透明度/值域
-    buildRenderControls(lay, bar);     // D7.1/D3.1/D7.2/D7.3 TF/体渲染/剖面/解释
-    buildSweepControls(lay, bar);      // D7.4 扫掠
-    buildViewControls(lay, bar);       // D3.10/D3.6/D3.7 帧率/书签/截图
+    buildColorControls(lay, displayBar_);      // D3.5/D3.3 色标 + 透明度/值域
+    buildRenderControls(lay, displayBar_);     // D7.1/D3.1/D7.2/D7.3 TF/体渲染/剖面/解释
+    buildSweepControls(lay, displayBar_);      // D7.4 扫掠
+    buildViewControls(lay, displayBar_);       // D3.10/D3.6/D3.7 帧率/书签/截图
     if (auto *mainLay = qobject_cast<QVBoxLayout *>(layout()))
-        mainLay->insertWidget(1, bar); // 顶栏与视口之间
+        mainLay->insertWidget(1, displayBar_); // 顶栏与视口之间
 }
 
 // D3.5 colormap（默认引擎预烘焙 + 8 预设 + 自定义）+ D3.3 透明度/值域

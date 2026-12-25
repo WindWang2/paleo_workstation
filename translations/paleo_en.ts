@@ -76296,4 +76296,237 @@ net_gross=0.62</translation>
         <translation>Select a task on the left to configure parameters</translation>
     </message>
 </context>
+    <context>
+        <name>BuiltinViewFactories</name>
+        <message>
+            <source>交会图与分类</source>
+            <translation>Crossplot &amp; Classification</translation>
+        </message>
+    </context>
+    <context>
+        <name>DashboardView</name>
+        <message>
+            <source>打开测区全景地图</source>
+            <translation>Open survey overview map</translation>
+        </message>
+        <message>
+            <source>测区全景图</source>
+            <translation>Survey Map</translation>
+        </message>
+    </context>
+    <context>
+        <name>DataGraphView</name>
+        <message>
+            <source>刷新资料关联与血缘图谱</source>
+            <translation>Refresh data relations and lineage graph</translation>
+        </message>
+    </context>
+    <context>
+        <name>FenceView</name>
+        <message>
+            <source>切换为垂深域 (TVD)</source>
+            <translation>Switch to TVD domain</translation>
+        </message>
+        <message>
+            <source>切换为测深域 (MD)</source>
+            <translation>Switch to MD domain</translation>
+        </message>
+        <message>
+            <source>按井位自动规划栅状剖面</source>
+            <translation>Auto-plan fence sections from well locations</translation>
+        </message>
+        <message>
+            <source>按井口距离比例排布</source>
+            <translation>Space proportionally by wellhead distance</translation>
+        </message>
+        <message>
+            <source>栅状图 (%1 条)</source>
+            <translation>Fence Diagram (%1)</translation>
+        </message>
+        <message>
+            <source>栅状图 · %1 条剖面</source>
+            <translation>Fence · %1 section(s)</translation>
+        </message>
+        <message>
+            <source>栅状图工作流未初始化：请先打开工程并加载井位数据</source>
+            <translation>Fence workflow not initialized: open a project and load well data first</translation>
+        </message>
+        <message>
+            <source>等距井距模式</source>
+            <translation>Equal well spacing mode</translation>
+        </message>
+        <message>
+            <source>自动布点</source>
+            <translation>Auto Plan</translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoMainWindow</name>
+        <message>
+            <source>井位标注</source>
+            <translation>Well labels</translation>
+        </message>
+        <message>
+            <source>井序 (%1)</source>
+            <translation>Well order (%1)</translation>
+        </message>
+        <message>
+            <source>域 %1 · 井距 %2</source>
+            <translation>Domain %1 · Spacing %2</translation>
+        </message>
+        <message>
+            <source>层位面 (%1)</source>
+            <translation>Horizons (%1)</translation>
+        </message>
+        <message>
+            <source>工区包围盒</source>
+            <translation>Survey bounding box</translation>
+        </message>
+        <message>
+            <source>拉平基准：%1</source>
+            <translation>Flatten datum: %1</translation>
+        </message>
+        <message>
+            <source>时间切片 (Z %1)</source>
+            <translation>Time slice (Z %1)</translation>
+        </message>
+        <message>
+            <source>横测线切片 (XL %1)</source>
+            <translation>Crossline slice (XL %1)</translation>
+        </message>
+        <message>
+            <source>比例</source>
+            <translation>Proportional</translation>
+        </message>
+        <message>
+            <source>纵测线切片 (IL %1)</source>
+            <translation>Inline slice (IL %1)</translation>
+        </message>
+    </context>
+    <context>
+        <name>WellComposite::WellCompositeView</name>
+        <message>
+            <source>导出柱状图</source>
+            <translation>Export well log</translation>
+        </message>
+        <message>
+            <source>深度放大</source>
+            <translation>Zoom in depth</translation>
+        </message>
+        <message>
+            <source>深度缩小</source>
+            <translation>Zoom out depth</translation>
+        </message>
+        <message>
+            <source>适应深度范围</source>
+            <translation>Fit depth range</translation>
+        </message>
+    </context>
+    <context>
+        <name>WellSectionView</name>
+        <message>
+            <source>井距</source>
+            <translation>Spacing</translation>
+        </message>
+        <message>
+            <source>井距模式</source>
+            <translation>Well spacing mode</translation>
+        </message>
+        <message>
+            <source>井道</source>
+            <translation>Tracks</translation>
+        </message>
+        <message>
+            <source>叠合地震剖面</source>
+            <translation>Overlay seismic section</translation>
+        </message>
+        <message>
+            <source>叠合断层</source>
+            <translation>Overlay faults</translation>
+        </message>
+        <message>
+            <source>基准</source>
+            <translation>Datum</translation>
+        </message>
+        <message>
+            <source>导出连井剖面</source>
+            <translation>Export well section</translation>
+        </message>
+        <message>
+            <source>打开栅状图</source>
+            <translation>Open fence diagram</translation>
+        </message>
+        <message>
+            <source>深度/海拔/拉平基准</source>
+            <translation>Depth / Elevation / Flatten datum</translation>
+        </message>
+        <message>
+            <source>设置井道与分层</source>
+            <translation>Configure tracks and tops</translation>
+        </message>
+        <message>
+            <source>选井</source>
+            <translation>Wells</translation>
+        </message>
+    </context>
+    <context>
+        <name>WorkspaceStatusBarController</name>
+        <message>
+            <source>三维地震 · 视口 %1/%2</source>
+            <translation>3D Seismic · Viewport %1/%2</translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::chrome::WorkbenchTitleBar</name>
+        <message>
+            <source>井震联合解释</source>
+            <translation>Well-Seismic Joint Interpretation</translation>
+        </message>
+        <message>
+            <source>古地理多证据编图</source>
+            <translation>Paleogeographic Multi-Evidence Mapping</translation>
+        </message>
+        <message>
+            <source>连井地层对比</source>
+            <translation>Crosswell Stratigraphic Correlation</translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::crossplot::CrossplotView</name>
+        <message>
+            <source>交会图</source>
+            <translation>Crossplot</translation>
+        </message>
+    </context>
+    <context>
+        <name>seismic::Seismic3DView</name>
+        <message>
+            <source>侧视视角</source>
+            <translation>Side view</translation>
+        </message>
+        <message>
+            <source>俯视平面视角</source>
+            <translation>Top plan view</translation>
+        </message>
+        <message>
+            <source>复位</source>
+            <translation>Reset</translation>
+        </message>
+        <message>
+            <source>显示/隐藏包围线框</source>
+            <translation>Show/hide bounding box wireframe</translation>
+        </message>
+        <message>
+            <source>正视视角</source>
+            <translation>Front view</translation>
+        </message>
+        <message>
+            <source>等轴</source>
+            <translation>Iso</translation>
+        </message>
+        <message>
+            <source>等轴测视角</source>
+            <translation>Isometric view</translation>
+        </message>
+    </context>
 </TS>

@@ -39,6 +39,8 @@ public:
   ~Seismic3DView() override;
 
   Seismic3DViewPanel *panel() const { return m_panel; }
+  void setEmbeddedChromeVisible(bool visible);
+  bool isEmbeddedChromeVisible() const;
   void publishCompanionFootprints();
   void setCustomSurveyFootprint(const QVector<QPointF> &corners, const QString &label = {});
 
@@ -46,6 +48,7 @@ public:
   QString viewInstanceId() const override { return m_instanceId; }
   QString viewTypeId() const override;
   QWidget *widget() const override { return const_cast<Seismic3DView *>(this); }
+  QWidget *createContextToolWidget(QWidget *parent) override;
   paleo::workspace::DataItemRef primaryItem() const override { return m_primaryItem; }
   QList<paleo::workspace::DataItemRef> boundItems() const override;
   paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &item) override;

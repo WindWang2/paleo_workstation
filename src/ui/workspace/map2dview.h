@@ -44,6 +44,8 @@ public:
   Map2DViewHost *host() const { return m_host; }
   bool syncViewport() const { return m_syncViewport; }
   void setSyncViewport(bool sync);
+  void setEmbeddedToolbarVisible(bool visible);
+  bool isEmbeddedToolbarVisible() const;
 
   // IPaleoView contract
   QString viewInstanceId() const override { return m_instanceId; }
@@ -55,6 +57,7 @@ public:
   QString title() const override;
   bool isDirty() const override { return false; }
   bool mayClose() override { return true; }
+  QWidget *createContextToolWidget(QWidget *parent) override;
   paleo::workspace::ViewStatusReadout statusReadout() const override { return m_statusReadout; }
   paleo::workspace::LinkageChannel linkageChannel() const override { return m_channel; }
   void setLinkageChannel(paleo::workspace::LinkageChannel channel) override;
@@ -77,6 +80,7 @@ private:
   Map2DViewHooks m_hooks;
   paleo::workspace::DataItemRef m_primaryItem;
   Map2DViewHost *m_host = nullptr;
+  QWidget *m_miniToolbar = nullptr;
   QToolButton *m_themeBtn = nullptr;
   QMenu *m_themeMenu = nullptr;
   QToolButton *m_syncBtn = nullptr;

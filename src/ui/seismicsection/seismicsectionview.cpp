@@ -280,6 +280,7 @@ void SeismicSectionView::setLinkageHub(ViewLinkageHub *hub) {
 void SeismicSectionView::buildToolbar() {
   const auto &tok = PaleoTheme::tokens();
   auto *bar = new QWidget(this);
+  m_toolbar = bar;
   bar->setObjectName(QStringLiteral("seismicSectionViewToolbar"));
   PaleoTheme::applyThemedStyleSheet(bar, [] {
     const auto &t = PaleoTheme::tokens();
@@ -802,6 +803,73 @@ bool SeismicSectionView::isDirty() const {
   return m_editSession && m_editSession->isDirty();
 }
 
+void SeismicSectionView::setEmbeddedToolbarVisible(bool visible) {
+  if (m_toolbar)
+    m_toolbar->setVisible(visible);
+}
+
+bool SeismicSectionView::isEmbeddedToolbarVisible() const {
+  return m_toolbar && !m_toolbar->isHidden();
+}
+
+QWidget *SeismicSectionView::createContextToolWidget(QWidget *parent) {
+  auto *host = new QWidget(parent);
+  host->setObjectName(QStringLiteral("seismicSectionContextTools.") + m_instanceId);
+  auto *lay = new QHBoxLayout(host);
+  lay->setContentsMargins(0, 0, 0, 0);
+  lay->setSpacing(PaleoTheme::tokens().spacingXs);
+  auto addBtn = [host, lay](const QString &name, const QString &text, const QString &tip, bool checkable = false) {
+    auto *b = new QToolButton(host);
+    b->setObjectName(name); b->setText(text); b->setToolTip(tip);
+    b->setAutoRaise(true); b->setCheckable(checkable); b->setFixedHeight(24); b->setFocusPolicy(Qt::TabFocus);
+    lay->addWidget(b); return b;
+  };
+  auto mirrorCombo = [host, lay](const QString &name, int minChars, QComboBox *src) {
+    auto *c = new QComboBox(host);
+    c->setObjectName(name); c->setFixedHeight(24);
+    c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon); c->setMinimumContentsLength(minChars);
+    if (src) {
+      for (int i = 0; i < src->count(); ++i) c->addItem(src->itemText(i));
+      c->setCurrentIndex(src->currentIndex());
+      connect(c, QOverload<int>::of(&QComboBox::currentIndexChanged), src, &QComboBox::setCurrentIndex);
+      connect(src, QOverload<int>::of(&QComboBox::currentIndexChanged), c, &QComboBox::setCurrentIndex);
+    }
+    lay->addWidget(c); return c;
+  };
+  auto mirrorToggle = [](QToolButton *dst, QToolButton *src) {
+    if (!src) return;
+    dst->setChecked(src->isChecked()); dst->setEnabled(src->isEnabled());
+    connect(dst, &QToolButton::toggled, src, &QToolButton::setChecked);
+    connect(src, &QToolButton::toggled, dst, &QToolButton::setChecked);
+  };
+  QPointer<SeismicSectionView> self(this);
+  connect(addBtn(QStringLiteral("ssvCtxZoomIn"), QStringLiteral("+"), tr("放大")), &QToolButton::clicked, host, [self] { if (self && self->m_canvas) self->m_canvas->zoomIn(); });
+  connect(addBtn(QStringLiteral("ssvCtxZoomOut"), QStringLiteral("−"), tr("缩小")), &QToolButton::clicked, host, [self] { if (self && self->m_canvas) self->m_canvas->zoomOut(); });
+  connect(addBtn(QStringLiteral("ssvCtxFit"), tr("适应"), tr("适应窗口")), &QToolButton::clicked, host, [self] { if (self && self->m_canvas) self->m_canvas->fitToWindow(); });
+  mirrorCombo(QStringLiteral("ssvCtxColorMap"), 3, m_cboColorMap);
+  mirrorCombo(QStringLiteral("ssvCtxDisplayMode"), 2, m_cboDisplayMode);
+  auto *ptBtn = addBtn(QStringLiteral("ssvCtxPointMode"), tr("点标"), tr("点位标注"), true);
+  auto *znBtn = addBtn(QStringLiteral("ssvCtxZoneMode"), tr("区标"), tr("区间标注"), true);
+  mirrorToggle(ptBtn, m_btnPointMode);
+  mirrorToggle(znBtn, m_btnZoneMode);
+  auto *undoBtn = addBtn(QStringLiteral("ssvCtxUndo"), QStringLiteral("↩"), tr("撤销"));
+  auto *redoBtn = addBtn(QStringLiteral("ssvCtxRedo"), QStringLiteral("↪"), tr("重做"));
+  if (m_undoStack) {
+    undoBtn->setEnabled(!m_readOnly && m_undoStack->canUndo());
+    redoBtn->setEnabled(!m_readOnly && m_undoStack->canRedo());
+    connect(undoBtn, &QToolButton::clicked, m_undoStack, &QUndoStack::undo);
+    connect(redoBtn, &QToolButton::clicked, m_undoStack, &QUndoStack::redo);
+    connect(m_undoStack, &QUndoStack::canUndoChanged, undoBtn, [self, undoBtn](bool can) { undoBtn->setEnabled(self && !self->m_readOnly && can); });
+    connect(m_undoStack, &QUndoStack::canRedoChanged, redoBtn, [self, redoBtn](bool can) { redoBtn->setEnabled(self && !self->m_readOnly && can); });
+  }
+  connect(this, &SeismicSectionView::readOnlyChanged, host, [self, ptBtn, znBtn, undoBtn, redoBtn](bool ro) {
+    ptBtn->setEnabled(!ro); znBtn->setEnabled(!ro);
+    undoBtn->setEnabled(!ro && self && self->m_undoStack && self->m_undoStack->canUndo());
+    redoBtn->setEnabled(!ro && self && self->m_undoStack && self->m_undoStack->canRedo());
+  });
+  return host;
+}
+
 void SeismicSectionView::setReadOnly(bool readOnly) {
   m_readOnly = readOnly;
   if (m_editSession) m_editSession->setReadOnly(readOnly);
@@ -833,6 +901,7 @@ void SeismicSectionView::setReadOnly(bool readOnly) {
     m_btnRedo->setEnabled(!readOnly && m_undoStack && m_undoStack->canRedo());
     m_btnRedo->setToolTip(readOnly ? roReason : tr("重做"));
   }
+  emit readOnlyChanged(readOnly);
 }
 
 void SeismicSectionView::setLinkageChannel(LinkageChannel channel) {

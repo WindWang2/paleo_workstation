@@ -1870,6 +1870,7 @@
         "paleo_domain",
         "paleo_services_runtime",
         "paleo_ui_docking_obj",
+        "paleo_ui_host_obj",
         "paleo_ui_icons_obj",
         "paleo_ui_theme_obj"
       ]
@@ -1980,6 +1981,8 @@
         "src/ui/pages/datagraphsceneitems.cpp",
         "src/ui/pages/datagraphsceneitems.h",
         "src/ui/pages/datagraphstyle.h",
+        "src/ui/pages/datagraphview.cpp",
+        "src/ui/pages/datagraphview.h",
         "src/ui/pages/datalist.cpp",
         "src/ui/pages/datalist.h",
         "src/ui/pages/datalist_association.cpp",
@@ -2312,6 +2315,8 @@
     "paleo_ui_preview_obj": {
       "kind": "object",
       "sources": [
+        "src/ui/datapreview/dashboardview.cpp",
+        "src/ui/datapreview/dashboardview.h",
         "src/ui/datapreview/datapreviewtabdocument.cpp",
         "src/ui/datapreview/datapreviewtabgeojson.cpp",
         "src/ui/datapreview/datapreviewtabhorizon.cpp",
@@ -2745,6 +2750,8 @@
       "sources": [
         "src/ui/crossplot/crossplotpanel.cpp",
         "src/ui/crossplot/crossplotpanel.h",
+        "src/ui/crossplot/crossplotview.cpp",
+        "src/ui/crossplot/crossplotview.h",
         "src/ui/wellcomposite/chronostratcolors.cpp",
         "src/ui/wellcomposite/compositebody.cpp",
         "src/ui/wellcomposite/compositeheader.cpp",
@@ -2829,6 +2836,8 @@
         "src/ui/pages/stratigraphysectionview.h",
         "src/ui/pages/stratigraphysectionview_links.cpp",
         "src/ui/pages/stratigraphysectionview_overlay.cpp",
+        "src/ui/wellsection/fenceview.cpp",
+        "src/ui/wellsection/fenceview.h",
         "src/ui/wellsection/fencewidget.cpp",
         "src/ui/wellsection/fencewidget.h",
         "src/ui/wellsection/wellsection_agentdisplay.cpp",

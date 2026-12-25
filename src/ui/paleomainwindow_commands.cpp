@@ -28,6 +28,7 @@
 #include "../workflow/commanddispatcher.h"
 #include "../workflow/documentsession.h"
 #include "../workflow/projectsetup.h"
+#include "../workflow/workspace/workspacesessionservice.h"
 #include "../linkage/selectioncontext.h"
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgisprojectservice.h"
@@ -39,7 +40,10 @@
 #include <QFileInfo>
 #include <QMenu>
 #include <QPointer>
+#include <QScrollArea>
+#include <QStackedLayout>
 #include <QStatusBar>
+#include <QTabWidget>
 #include <QToolButton>
 
 using paleo::command::CommandContext;
@@ -331,27 +335,65 @@ void PaleoMainWindow::installWorkbenchShellChrome()
     m_workspaceContextBar->hide();
   if (m_centerStack)
     m_workbenchShell->setCenterWidget(m_centerStack);
-  if (m_dataListHost)
+  auto detachFromDock = [](QWidget *w) {
+    if (!w) return;
+    QWidget *p = w->parentWidget();
+    while (p) {
+      if (p->objectName() == QLatin1String("dockScrollHost")) {
+        if (auto *sa = qobject_cast<QScrollArea *>(p)) {
+          sa->takeWidget();
+          return;
+        }
+      }
+      if (auto *d = qobject_cast<QDockWidget *>(p)) {
+        d->setWidget(nullptr);
+        return;
+      }
+      p = p->parentWidget();
+    }
+  };
+  if (m_dataListHost) {
+    detachFromDock(m_dataListHost);
     m_workbenchShell->sidebar()->setDataListWidget(m_dataListHost);
-  if (m_viewOutlineHost)
+  }
+  if (m_viewOutlineHost) {
+    detachFromDock(m_viewOutlineHost);
     m_workbenchShell->sidebar()->setOutlineWidget(m_viewOutlineHost);
-  if (m_inspectorPanel)
+  }
+  if (m_inspectorPanel) {
+    detachFromDock(m_inspectorPanel);
     m_workbenchShell->inspector()->setPropertiesWidget(m_inspectorPanel);
+  }
   if (auto *rightHost = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(
-          this, QStringLiteral("rightPanelHost")))
+          this, QStringLiteral("rightPanelHost"))) {
+    detachFromDock(rightHost);
     m_workbenchShell->inspector()->setTaskParamsWidget(rightHost);
+  }
   if (auto *agentHost = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(
-          this, QStringLiteral("aiAgentPanelHost")))
+          this, QStringLiteral("aiAgentPanelHost"))) {
+    detachFromDock(agentHost);
     m_workbenchShell->inspector()->setEvidenceWidget(agentHost);
+  }
   if (auto *bottomTabs = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(
-          this, QStringLiteral("bottomTabs")))
+          this, QStringLiteral("bottomTabs"))) {
+    detachFromDock(bottomTabs);
     m_workbenchShell->setBottomWidget(bottomTabs);
+  }
   if (m_subIntervalSelectorBar)
     m_workbenchShell->contextToolbar()->setStratigraphicWidget(m_subIntervalSelectorBar);
 
   if (QStatusBar *sb = statusBar()) {
-    sb->setFixedHeight(PaleoTheme::tokens().spacingLg);
+    sb->setMinimumHeight(PaleoTheme::tokens().spacingLg);
+    sb->setContentsMargins(0, 0, 0, 0);
+    if (QLayout *sbl = sb->layout())
+      sbl->setContentsMargins(0, 0, PaleoTheme::tokens().spacingXs, 0);
     PaleoTheme::styleSurfaceContainer(sb, PaleoTheme::SurfaceRole::SurfaceAlt, true);
+  }
+  {
+    QList<QPair<QString, QString>> presets;
+    for (const auto &p : paleo::workspace::WorkspaceSessionService::builtinPresets())
+      presets.append({p.id, p.name});
+    m_workbenchShell->titleBar()->setLayoutPresets(presets);
   }
   setCentralWidget(m_workbenchShell);
   m_workbenchShell->attachWindowFrame();
@@ -371,6 +413,33 @@ void PaleoMainWindow::installWorkbenchShellChrome()
                 mod == QLatin1String("seismic") ? QStringLiteral("compose") : mod;
             showPage(hostPage);
             m_workbenchShell->selectModule(mod);
+          });
+  connect(m_workbenchShell, &paleo::chrome::WorkbenchShell::taskRouteRequested, this,
+          [this](const QString &cmdId, const QString &) {
+            QString targetPage;
+            if (cmdId.startsWith(QLatin1String("predict.")))
+              targetPage = QStringLiteral("predict");
+            else if (cmdId.startsWith(QLatin1String("constraint.")) ||
+                     cmdId.startsWith(QLatin1String("singlefactor.")))
+              targetPage = QStringLiteral("constraint");
+            else if (cmdId.startsWith(QLatin1String("compose.")))
+              targetPage = QStringLiteral("compose");
+            else if (cmdId.startsWith(QLatin1String("validate.")))
+              targetPage = QStringLiteral("validate");
+            if (targetPage.isEmpty())
+              return;
+            const int idx = paleo::pagesinternal::kPageIds.indexOf(targetPage);
+            if (idx < 0)
+              return;
+            if (auto *host = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(
+                    this, QStringLiteral("rightPanelHost"))) {
+              if (auto *stack = qobject_cast<QStackedLayout *>(host->layout());
+                  stack && idx < stack->count()) {
+                stack->setCurrentIndex(idx);
+                if (auto *tabs = qobject_cast<QTabWidget *>(stack->widget(idx)))
+                  tabs->setCurrentIndex(0);
+              }
+            }
           });
   connect(m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::layoutPresetRequested,
           this, [this](const QString &presetId) { openCompositePreset(presetId); });

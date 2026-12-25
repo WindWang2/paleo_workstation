@@ -41,7 +41,17 @@ VdbError VdbExchangeWorkflow::catalogIdentity(VdbGateway &gateway, const VdbConn
                                               VdbCatalogSnapshot *snapshot) {
   snapshot->currentSoftware = settings.software.trimmed();
   VdbError error = gateway.authenticate();
-  if (!error.has()) error = gateway.localUser(&snapshot->loginName);
+  if (!error.has()) {
+    const VdbError userErr = gateway.localUser(&snapshot->loginName);
+    // 本机取票代理未提供 V2.2 /decryptTicket（HTTP 404/405）时保留空用户名，
+    // 继续由随后的 sources/workAreas 实连校验鉴权有效性；其余错误仍照常阻断。
+    if (userErr.has() && !(userErr.kind == VdbErrorKind::Network &&
+                           (userErr.httpStatus == 404 || userErr.httpStatus == 405))) {
+      error = userErr;
+    } else if (userErr.has()) {
+      snapshot->loginName.clear();
+    }
+  }
   if (!error.has()) error = gateway.sources(&snapshot->sources);
   if (!error.has()) error = catalogWorkAreas(gateway, QString(), &snapshot->workAreas);
   return error;

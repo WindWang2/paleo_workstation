@@ -2,16 +2,27 @@
 #include "paleoqlementine.h"
 
 #include <QAbstractItemView>
+#include <QAbstractSpinBox>
 #include <QApplication>
+#include <QComboBox>
+#include <QDateTimeEdit>
 #include <QEvent>
 #include <QFont>
+#include <QFontMetrics>
 #include <QFrame>
 #include <QLabel>
+#include <QLineEdit>
 #include <QList>
+#include <QListView>
 #include <QMetaObject>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPalette>
 #include <QPointer>
 #include <QStyle>
+#include <QStyleOptionButton>
+#include <QStyleOptionComboBox>
+#include <QStyleOptionSpinBox>
 #include <QStyleOptionViewItem>
 #include <QToolButton>
 #include <QWidget>
@@ -58,6 +69,70 @@ namespace
     QApplication::setEffectEnabled(Qt::UI_FadeTooltip, false);
   }
 
+  constexpr int kSpinStepperWidth = 20;
+  constexpr int kComboArrowZoneWidth = 24;
+  constexpr qreal kChevronHalfWidth = 4.0;
+  constexpr qreal kChevronHalfHeight = 2.25;
+  constexpr qreal kSpinChevronHalfWidth = 3.0;
+  constexpr qreal kSpinChevronHalfHeight = 1.75;
+  constexpr qreal kStrokeHairline = 1.0;
+  constexpr qreal kChevronPenWidth = 1.5;
+
+  bool isInItemViewViewport(const QWidget *w)
+  {
+    const QWidget *parent = w ? w->parentWidget() : nullptr;
+    const QWidget *grandParent = parent ? parent->parentWidget() : nullptr;
+    return grandParent && qobject_cast<const QAbstractItemView *>(grandParent) != nullptr;
+  }
+
+  void drawChevronIndicator(QPainter *p, const QRect &rect, const QColor &color,
+                            bool pointUp, qreal halfW = kChevronHalfWidth,
+                            qreal halfH = kChevronHalfHeight)
+  {
+    const QPointF c = QRectF(rect).center();
+    const qreal dir = pointUp ? -1.0 : 1.0;
+    QPainterPath path;
+    path.moveTo(c.x() - halfW, c.y() - dir * halfH);
+    path.lineTo(c.x(), c.y() + dir * halfH);
+    path.lineTo(c.x() + halfW, c.y() - dir * halfH);
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing, true);
+    p->setBrush(Qt::NoBrush);
+    p->setPen(QPen(color, kChevronPenWidth, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p->drawPath(path);
+    p->restore();
+  }
+
+  QColor alphaColor(QColor c, int alpha) { c.setAlpha(alpha); return c; }
+  bool isMultiLineItemText(const QString &text) { return text.contains(QLatin1Char('\n')) || text.contains(QChar::LineSeparator); }
+  QStringList splitItemLines(QString text) { text.replace(QChar::LineSeparator, QLatin1Char('\n')); return text.split(QLatin1Char('\n')); }
+
+  QColor inputBorderColor(const PaleoTheme::ThemeTokens &k, bool dark,
+                          bool enabled, bool focused, bool hovered)
+  {
+    if (!enabled)
+      return alphaColor(k.border, 140);
+    if (focused)
+      return k.primary;
+    if (hovered)
+      return dark ? k.border.lighter(130) : k.border.darker(118);
+    return k.border;
+  }
+
+  void drawModernBox(QPainter *p, const QRect &rect, const QColor &bg,
+                     const QColor &border, qreal radius)
+  {
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing, true);
+    const QRectF rf = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5);
+    p->setBrush(bg);
+    p->setPen(border.isValid() && border.alpha() > 0
+                  ? QPen(border, kStrokeHairline)
+                  : Qt::NoPen);
+    p->drawRoundedRect(rf, radius, radius);
+    p->restore();
+  }
+
   // Qlementine v1.6.0 + Qt 6.11 下 ADS/widget repolish 触发 unpolish 会踩到失效的
   // eventFilter 指针；polish 本身幂等，因此 unpolish 退回 QCommonStyle 实现。
   class SafeQlementineStyle final : public oclero::qlementine::QlementineStyle
@@ -76,6 +151,175 @@ namespace
     void unpolish(QWidget *w) override { QCommonStyle::unpolish(w); }
     void unpolish(QApplication *app) override { QCommonStyle::unpolish(app); }
 
+    void drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
+                       QPainter *p, const QWidget *w) const override
+    {
+      if (pe == PE_PanelLineEdit && w)
+      {
+        const QWidget *parent = w->parentWidget();
+        if (qobject_cast<const QComboBox *>(parent) ||
+            qobject_cast<const QAbstractSpinBox *>(parent))
+          return;
+      }
+
+      if (pe == PE_FrameButtonBevel)
+      {
+        if (const auto *optBtn = qstyleoption_cast<const QStyleOptionButton *>(opt))
+        {
+          if (!optBtn->features.testFlag(QStyleOptionButton::Flat))
+          {
+            const auto &k = PaleoTheme::tokens();
+            const bool dark = PaleoTheme::currentTheme() == PaleoTheme::Theme::Dark;
+            const bool enabled = optBtn->state.testFlag(State_Enabled);
+            const bool hovered = enabled && optBtn->state.testFlag(State_MouseOver);
+            const bool pressed = enabled && optBtn->state.testFlag(State_Sunken);
+            const bool checked = optBtn->state.testFlag(State_On);
+            const bool isDefault = optBtn->features.testFlag(QStyleOptionButton::DefaultButton);
+            const qreal radius = k.radiusSm;
+
+            QColor bg = k.surfaceAlt;
+            QColor border = k.border;
+            if (!enabled) { bg = k.surfaceAlt; border = alphaColor(k.border, 145); }
+            else if (isDefault) {
+              bg = pressed ? k.primary.darker(112) : (hovered ? k.primaryHover : k.primary);
+              border = pressed ? k.primary.darker(120) : (hovered ? k.primaryHover : k.primary.darker(110));
+            } else if (checked) { bg = alphaColor(k.primary, dark ? 56 : 28); border = k.primary; }
+            else if (pressed) { bg = dark ? k.surfaceAlt.darker(115) : k.border; border = k.primary; }
+            else if (hovered) { bg = k.surfaceAltRaised; border = dark ? k.border.lighter(130) : k.border.darker(118); }
+            drawModernBox(p, optBtn->rect, bg, border, radius);
+            return;
+          }
+        }
+      }
+
+      QlementineStyle::drawPrimitive(pe, opt, p, w);
+    }
+
+    void drawControl(ControlElement ce, const QStyleOption *opt,
+                     QPainter *p, const QWidget *w) const override
+    {
+      if (ce == CE_PushButtonLabel)
+      {
+        if (const auto *optBtn = qstyleoption_cast<const QStyleOptionButton *>(opt))
+        {
+          if (!optBtn->state.testFlag(State_Enabled) &&
+              optBtn->features.testFlag(QStyleOptionButton::DefaultButton))
+          {
+            QStyleOptionButton adjusted(*optBtn);
+            adjusted.features.setFlag(QStyleOptionButton::DefaultButton, false);
+            QlementineStyle::drawControl(ce, &adjusted, p, w);
+            return;
+          }
+        }
+      }
+
+      if (ce == CE_ComboBoxLabel)
+      {
+        if (const auto *optCb = qstyleoption_cast<const QStyleOptionComboBox *>(opt))
+        {
+          if (optCb->editable)
+            return;
+          drawComboBoxContent(optCb, p, w);
+          return;
+        }
+      }
+
+      if (ce == CE_ItemViewItem)
+      {
+        if (const auto *optItem = qstyleoption_cast<const QStyleOptionViewItem *>(opt))
+        {
+          if (isMultiLineItemText(optItem->text))
+          {
+            drawMultiLineItemViewItem(optItem, p, w);
+            return;
+          }
+        }
+      }
+
+      QlementineStyle::drawControl(ce, opt, p, w);
+    }
+
+    void drawComplexControl(ComplexControl cc, const QStyleOptionComplex *opt,
+                            QPainter *p, const QWidget *w) const override
+    {
+      if (cc == CC_ComboBox)
+      {
+        if (const auto *optCb = qstyleoption_cast<const QStyleOptionComboBox *>(opt))
+        {
+          drawModernComboBox(optCb, p, w);
+          return;
+        }
+      }
+
+      if (cc == CC_SpinBox)
+      {
+        if (const auto *optSb = qstyleoption_cast<const QStyleOptionSpinBox *>(opt))
+        {
+          drawModernSpinBox(optSb, p, w);
+          return;
+        }
+      }
+
+      QlementineStyle::drawComplexControl(cc, opt, p, w);
+    }
+
+    QRect subControlRect(ComplexControl cc, const QStyleOptionComplex *opt,
+                         SubControl sc, const QWidget *w) const override
+    {
+      if (cc == CC_ComboBox)
+      {
+        if (const auto *optCb = qstyleoption_cast<const QStyleOptionComboBox *>(opt))
+        {
+          if (sc == SC_ComboBoxArrow)
+          {
+            const QRect &r = optCb->rect;
+            return QRect(r.x() + r.width() - kComboArrowZoneWidth, r.y(),
+                         kComboArrowZoneWidth, r.height());
+          }
+          if (sc == SC_ComboBoxEditField && optCb->editable)
+          {
+            const QRect &r = optCb->rect;
+            const int rightPad = kComboArrowZoneWidth + 2;
+            const int wField = qMax(0, r.width() - rightPad - 2);
+            return QRect(r.x() + 2, r.y() + 2, wField, qMax(0, r.height() - 4));
+          }
+        }
+      }
+
+      if (cc == CC_SpinBox)
+      {
+        if (const auto *optSb = qstyleoption_cast<const QStyleOptionSpinBox *>(opt))
+        {
+          const bool hasButtons = optSb->buttonSymbols != QAbstractSpinBox::NoButtons;
+          const QRect &r = optSb->rect;
+          if (sc == SC_SpinBoxUp)
+          {
+            if (!hasButtons)
+              return QRect();
+            const int halfH = r.height() / 2;
+            return QRect(r.x() + r.width() - kSpinStepperWidth, r.y() + 1,
+                         kSpinStepperWidth - 1, qMax(0, halfH - 1));
+          }
+          if (sc == SC_SpinBoxDown)
+          {
+            if (!hasButtons)
+              return QRect();
+            const int halfH = r.height() / 2;
+            return QRect(r.x() + r.width() - kSpinStepperWidth, r.y() + halfH,
+                         kSpinStepperWidth - 1, qMax(0, r.height() - halfH - 1));
+          }
+          if (sc == SC_SpinBoxEditField)
+          {
+            const int rightPad = hasButtons ? kSpinStepperWidth + 2 : 2;
+            return QRect(r.x() + 2, r.y() + 2,
+                         qMax(0, r.width() - rightPad - 2), qMax(0, r.height() - 4));
+          }
+        }
+      }
+
+      return QlementineStyle::subControlRect(cc, opt, sc, w);
+    }
+
     QSize sizeFromContents(ContentsType ct, const QStyleOption *opt,
                            const QSize &contentSize, const QWidget *widget) const override
     {
@@ -83,6 +327,56 @@ namespace
       //（QgsLocatorResultsView::recalculateSize 会传 nullptr 触发崩溃）。
       if (!widget)
         return QCommonStyle::sizeFromContents(ct, opt, contentSize, widget);
+
+      if (ct == CT_SpinBox)
+      {
+        if (const auto *optSb = qstyleoption_cast<const QStyleOptionSpinBox *>(opt))
+        {
+          const bool isDateTimeEdit = qobject_cast<const QDateTimeEdit *>(widget) != nullptr;
+          if (!isDateTimeEdit)
+          {
+            const auto &k = PaleoTheme::tokens();
+            const bool hasButtons = optSb->buttonSymbols != QAbstractSpinBox::NoButtons;
+            const int buttonW = hasButtons ? kSpinStepperWidth : 0;
+            const int borderW = optSb->frame ? pixelMetric(PM_SpinBoxFrameWidth, opt, widget) : 0;
+            const int h = (PaleoTheme::currentDensity() == PaleoTheme::Density::Compact) ? 24 : 28;
+            return QSize(contentSize.width() + buttonW + 2 * borderW + k.spacingXs, h);
+          }
+        }
+      }
+
+      if (ct == CT_ItemViewItem)
+      {
+        if (const auto *optItem = qstyleoption_cast<const QStyleOptionViewItem *>(opt))
+        {
+          if (isMultiLineItemText(optItem->text))
+          {
+            const auto &k = PaleoTheme::tokens();
+            const QSize base = QlementineStyle::sizeFromContents(ct, opt, contentSize, widget);
+            const QStringList lines = splitItemLines(optItem->text);
+            const QFontMetrics fm(optItem->font);
+            const QFontMetrics subFm(PaleoTheme::bodyFont(k.labelPt));
+            int maxLineW = 0;
+            for (int i = 0; i < lines.size(); ++i)
+            {
+              const int lw = (i == 0 ? fm : subFm).horizontalAdvance(lines.at(i));
+              if (lw > maxLineW)
+                maxLineW = lw;
+            }
+            const bool hasIcon = optItem->features.testFlag(QStyleOptionViewItem::HasDecoration) &&
+                                 !optItem->icon.isNull();
+            const bool hasCheck = optItem->features.testFlag(QStyleOptionViewItem::HasCheckIndicator);
+            const int iconW = hasIcon ? optItem->decorationSize.width() + k.spacingSm : 0;
+            const int checkW = hasCheck ? 16 + k.spacingSm : 0;
+            const int hPad = k.spacingSm * 2;
+            const int lineH = fm.height() + qMax(0, lines.size() - 1) * (subFm.height() + 2);
+            const int neededH = qMax(base.height(), lineH + k.spacingSm * 2);
+            const int neededW = maxLineW + hPad + iconW + checkW;
+            return QSize(neededW, neededH);
+          }
+        }
+      }
+
       return QlementineStyle::sizeFromContents(ct, opt, contentSize, widget);
     }
 
@@ -102,6 +396,212 @@ namespace
         }
       }
       return r;
+    }
+
+  private:
+    void drawModernComboBox(const QStyleOptionComboBox *optCb,
+                            QPainter *p, const QWidget *w) const
+    {
+      const auto &k = PaleoTheme::tokens();
+      const bool dark = PaleoTheme::currentTheme() == PaleoTheme::Theme::Dark;
+      const bool cellEditor = isInItemViewViewport(w);
+      const bool enabled = optCb->state.testFlag(State_Enabled);
+      const bool popupOpen = optCb->state.testFlag(State_On);
+      const auto *cb = qobject_cast<const QComboBox *>(w);
+      const bool childHasFocus = cb && cb->isEditable() && cb->lineEdit() && cb->lineEdit()->hasFocus();
+      const bool focused = enabled && (popupOpen || optCb->state.testFlag(State_HasFocus) || childHasFocus);
+      const bool hovered = enabled && optCb->state.testFlag(State_MouseOver);
+      const qreal radius = cellEditor ? 0.0 : qreal(k.radiusSm);
+
+      const QColor bg = enabled ? k.surface : k.surfaceAlt;
+      const QColor border = optCb->frame
+                                ? inputBorderColor(k, dark, enabled, focused, hovered)
+                                : QColor();
+      drawModernBox(p, optCb->rect, bg, border, radius);
+
+      if (optCb->editable)
+      {
+        const QRect arrowRect = subControlRect(CC_ComboBox, optCb, SC_ComboBoxArrow, w);
+        if (qobject_cast<const QDateTimeEdit *>(w))
+        {
+          QStyleOptionComboBox calendarOpt(*optCb);
+          QlementineStyle::drawComplexControl(CC_ComboBox, &calendarOpt, p, w);
+          return;
+        }
+        const QColor fg = enabled ? (hovered || focused ? k.text : k.textMuted) : k.textDisabled;
+        drawChevronIndicator(p, arrowRect, fg, popupOpen);
+      }
+    }
+
+    void drawComboBoxContent(const QStyleOptionComboBox *optCb,
+                             QPainter *p, const QWidget *w) const
+    {
+      const auto &k = PaleoTheme::tokens();
+      const bool enabled = optCb->state.testFlag(State_Enabled);
+      const bool popupOpen = optCb->state.testFlag(State_On);
+      const bool hovered = enabled && optCb->state.testFlag(State_MouseOver);
+      const int leftPad = k.spacingSm;
+      const QRect arrowRect = subControlRect(CC_ComboBox, optCb, SC_ComboBoxArrow, w);
+      const QRect contentRect = optCb->rect.adjusted(leftPad, 0, -kComboArrowZoneWidth, 0);
+
+      int availX = contentRect.x();
+      int availW = contentRect.width();
+      if (!optCb->currentIcon.isNull() && availW > 0)
+      {
+        const QSize sz = optCb->iconSize.isValid() ? optCb->iconSize : QSize(16, 16);
+        const QPixmap pm = optCb->currentIcon.pixmap(sz, enabled ? QIcon::Normal : QIcon::Disabled);
+        if (!pm.isNull())
+        {
+          const qreal dpr = pm.devicePixelRatio() > 0 ? pm.devicePixelRatio() : 1.0;
+          const int pw = qRound(pm.width() / dpr);
+          const int ph = qRound(pm.height() / dpr);
+          const int py = contentRect.y() + (contentRect.height() - ph) / 2;
+          p->drawPixmap(QRect(availX, py, pw, ph), pm);
+          availX += pw + k.spacingXs;
+          availW -= pw + k.spacingXs;
+        }
+      }
+
+      if (availW > 0 && !optCb->currentText.isEmpty())
+      {
+        const QString elided = optCb->fontMetrics.elidedText(
+            optCb->currentText, Qt::ElideRight, availW, Qt::TextSingleLine);
+        p->save();
+        p->setFont(w ? w->font() : PaleoTheme::bodyFont(k.bodyPt));
+        p->setPen(enabled ? k.text : k.textDisabled);
+        p->drawText(QRect(availX, contentRect.y(), availW, contentRect.height()),
+                    Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine | Qt::TextHideMnemonic,
+                    elided);
+        p->restore();
+      }
+
+      const QColor fg = enabled ? (hovered || popupOpen ? k.text : k.textMuted) : k.textDisabled;
+      drawChevronIndicator(p, arrowRect, fg, popupOpen);
+    }
+
+    void drawModernSpinBox(const QStyleOptionSpinBox *optSb,
+                           QPainter *p, const QWidget *w) const
+    {
+      const auto &k = PaleoTheme::tokens();
+      const bool dark = PaleoTheme::currentTheme() == PaleoTheme::Theme::Dark;
+      const bool cellEditor = isInItemViewViewport(w);
+      const bool enabled = optSb->state.testFlag(State_Enabled);
+      const bool proxyFocus = w && w->focusProxy() && w->focusProxy()->hasFocus();
+      const bool focused = enabled && (optSb->state.testFlag(State_HasFocus) || proxyFocus);
+      const bool hovered = enabled && optSb->state.testFlag(State_MouseOver);
+      const qreal radius = cellEditor ? 0.0 : qreal(k.radiusSm);
+
+      const QColor bg = enabled ? k.surface : k.surfaceAlt;
+      const QColor border = optSb->frame
+                                ? inputBorderColor(k, dark, enabled, focused, hovered)
+                                : QColor();
+      drawModernBox(p, optSb->rect, bg, border, radius);
+
+      if (optSb->buttonSymbols == QAbstractSpinBox::NoButtons)
+        return;
+
+      const QRect upRect = subControlRect(CC_SpinBox, optSb, SC_SpinBoxUp, w);
+      const QRect downRect = subControlRect(CC_SpinBox, optSb, SC_SpinBoxDown, w);
+      const bool upEn = enabled && optSb->stepEnabled.testFlag(QAbstractSpinBox::StepUpEnabled);
+      const bool dnEn = enabled && optSb->stepEnabled.testFlag(QAbstractSpinBox::StepDownEnabled);
+      const bool upHov = upEn && optSb->activeSubControls.testFlag(SC_SpinBoxUp);
+      const bool dnHov = dnEn && optSb->activeSubControls.testFlag(SC_SpinBoxDown);
+      const bool sunken = optSb->state.testFlag(State_Sunken);
+
+      p->save();
+      p->setRenderHint(QPainter::Antialiasing, true);
+      if (upRect.isValid() && upHov)
+      {
+        p->fillRect(upRect, sunken ? k.border : k.surfaceAlt);
+      }
+      if (downRect.isValid() && dnHov)
+      {
+        p->fillRect(downRect, sunken ? k.border : k.surfaceAlt);
+      }
+      if (upRect.isValid() && downRect.isValid())
+      {
+        const qreal divX = optSb->rect.x() + optSb->rect.width() - kSpinStepperWidth + 0.5;
+        p->setPen(QPen(alphaColor(k.border, enabled ? 200 : 120), kStrokeHairline));
+        p->drawLine(QPointF(divX, optSb->rect.y() + 1.0),
+                    QPointF(divX, optSb->rect.y() + optSb->rect.height() - 1.0));
+        const qreal midY = optSb->rect.y() + optSb->rect.height() / 2.0;
+        p->drawLine(QPointF(divX, midY),
+                    QPointF(optSb->rect.x() + optSb->rect.width() - 1.0, midY));
+      }
+      p->restore();
+
+      if (upRect.isValid())
+        drawChevronIndicator(p, upRect, upEn ? (upHov ? k.text : k.textMuted) : k.textDisabled,
+                             true, kSpinChevronHalfWidth, kSpinChevronHalfHeight);
+      if (downRect.isValid())
+        drawChevronIndicator(p, downRect, dnEn ? (dnHov ? k.text : k.textMuted) : k.textDisabled,
+                             false, kSpinChevronHalfWidth, kSpinChevronHalfHeight);
+    }
+
+    void drawMultiLineItemViewItem(const QStyleOptionViewItem *optItem,
+                                   QPainter *p, const QWidget *w) const
+    {
+      drawPrimitive(PE_PanelItemViewItem, optItem, p, w);
+      const auto &k = PaleoTheme::tokens();
+      const bool selected = optItem->state.testFlag(State_Selected);
+      const bool focused = selected && w && w->hasFocus();
+      const bool enabled = optItem->state.testFlag(State_Enabled);
+
+      const QRect checkRect = subElementRect(SE_ItemViewItemCheckIndicator, optItem, w);
+      if (optItem->features.testFlag(QStyleOptionViewItem::HasCheckIndicator) && checkRect.isValid())
+      {
+        QStyleOptionViewItem checkOpt(*optItem);
+        checkOpt.rect = checkRect;
+        checkOpt.state.setFlag(State_MouseOver, false);
+        checkOpt.state.setFlag(State_Sunken, false);
+        drawPrimitive(PE_IndicatorItemViewItemCheck, &checkOpt, p, w);
+      }
+
+      const QRect iconRect = subElementRect(SE_ItemViewItemDecoration, optItem, w);
+      if (optItem->features.testFlag(QStyleOptionViewItem::HasDecoration) &&
+          !optItem->icon.isNull() && iconRect.isValid())
+      {
+        optItem->icon.paint(p, iconRect, Qt::AlignCenter,
+                            enabled ? (selected ? QIcon::Selected : QIcon::Normal) : QIcon::Disabled);
+      }
+
+      const QRect textRect = subElementRect(SE_ItemViewItemText, optItem, w);
+      if (!textRect.isValid() || textRect.width() <= 0)
+        return;
+
+      const QStringList lines = splitItemLines(optItem->text);
+      QFont primaryFont = optItem->font;
+      primaryFont.setWeight(QFont::Medium);
+      const QFont subFont = PaleoTheme::bodyFont(k.labelPt);
+      const QFontMetrics primaryFm(primaryFont);
+      const QFontMetrics subFm(subFont);
+      const int mainLh = primaryFm.height() + 2;
+      const int subLh = subFm.height() + 2;
+      const int totalH = mainLh + qMax(0, lines.size() - 1) * subLh;
+      int y = optItem->rect.y() + qMax(0, (optItem->rect.height() - totalH) / 2);
+
+      const QColor mainColor = !enabled ? k.textDisabled
+                                        : (focused ? k.onPrimary : k.text);
+      const QColor subColor = !enabled ? k.textDisabled
+                                       : (focused ? alphaColor(k.onPrimary, 215) : k.textMuted);
+
+      p->save();
+      p->setClipRect(optItem->rect);
+      for (int i = 0; i < lines.size(); ++i)
+      {
+        const bool first = (i == 0);
+        const QFont &f = first ? primaryFont : subFont;
+        const QFontMetrics &fm = first ? primaryFm : subFm;
+        const int lh = first ? mainLh : subLh;
+        const QString elided = fm.elidedText(lines.at(i), Qt::ElideRight,
+                                             textRect.width(), Qt::TextSingleLine);
+        p->setFont(f);
+        p->setPen(first ? mainColor : subColor);
+        p->drawText(QRect(textRect.x(), y, textRect.width(), lh),
+                    Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, elided);
+        y += lh;
+      }
+      p->restore();
     }
   };
 
@@ -131,7 +631,7 @@ namespace
     q.primaryColor = k.primary;
     q.primaryColorHovered = k.primaryHover;
     q.primaryColorPressed = k.primary;
-    q.primaryColorDisabled = dark ? k.primary.darker(150) : k.primary.lighter(160);
+    q.primaryColorDisabled = k.surfaceAlt;
     q.primaryColorForeground = k.onPrimary;
     q.primaryColorForegroundHovered = k.onPrimary;
     q.primaryColorForegroundPressed = k.onPrimary;

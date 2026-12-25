@@ -320,7 +320,7 @@ void PaleoMainWindow::installWorkbenchShellChrome()
   }
 
   if (m_workspaceContextBar)
-    m_workspaceContextBar->hide();
+    m_workspaceContextBar->setSuppressedByShell(true);
   if (m_centerStack)
     m_workbenchShell->setCenterWidget(m_centerStack);
   auto detachFromDock = [](QWidget *w) {
@@ -355,6 +355,12 @@ void PaleoMainWindow::installWorkbenchShellChrome()
   if (auto *rightHost = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(
           this, QStringLiteral("rightPanelHost"))) {
     detachFromDock(rightHost);
+    if (auto *ctxTabs = rightHost->findChild<QTabWidget *>(QStringLiteral("workspaceContextTabs"));
+        ctxTabs && ctxTabs->count() <= 1) {
+      if (ctxTabs->tabBar())
+        ctxTabs->tabBar()->hide();
+      ctxTabs->setDocumentMode(true);
+    }
     m_workbenchShell->inspector()->setTaskParamsWidget(rightHost);
   }
   if (auto *agentHost = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(

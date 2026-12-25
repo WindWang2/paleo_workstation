@@ -914,6 +914,7 @@ void PaleoMainWindow::setEditingServices(QgisSnappingService *snappingSvc,
           return;
         auto *layer = editTb->currentLayer();
         m_snappingStrip->setActiveLayerId(layer ? layer->id() : QString());
+        m_snappingStrip->setVisible(editTb->isEditing());
       });
       connect(m_snappingStrip, &EditingSnappingStrip::topologicalToggled, editTb,
               [editTb](bool on) {
@@ -935,4 +936,5 @@ void PaleoMainWindow::setEditingServices(QgisSnappingService *snappingSvc,
   m_snappingStrip->bindServices(m_snappingSvc, m_topologyGuard);
   if (editTb && editTb->currentLayer())
     m_snappingStrip->setActiveLayerId(editTb->currentLayer()->id());
+  m_snappingStrip->setVisible(editTb && editTb->isEditing());
 }

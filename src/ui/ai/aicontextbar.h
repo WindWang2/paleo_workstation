@@ -28,13 +28,18 @@ public:
   // M3：当前回合声明摘要（只读展示，不触发目录扫描或选择请求）。
   void setToolSelectionNote(const QString &note);
 
+protected:
+  void showEvent(QShowEvent *event) override;
+  void resizeEvent(QResizeEvent *event) override;
+
 private:
   void toggleExpanded(bool expanded);
+  void updateElidedSummary();
   QString summaryLine() const;
   QString detailText() const;
 
   QString m_brief, m_horizon, m_unitId, m_documentId, m_turnContextNote;
-  QString m_hostUnavailableCode, m_hostTurnId, m_toolSelectionNote;
+  QString m_hostUnavailableCode, m_hostTurnId, m_toolSelectionNote, m_fullSummaryText;
   bool m_hostKnown = false; // false = 操作服务未接入（工程状态未知）
   bool m_streaming = false, m_hostOpen = false, m_hostReadOnly = true;
   quint64 m_epoch = 0;

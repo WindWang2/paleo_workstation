@@ -56,8 +56,9 @@ QWidget *VdbDownloadPage::buildDatasetsPane() {
   auto *pane = new QWidget(this);
   pane->setObjectName(QStringLiteral("vdbDatasetColumn"));
   auto *layout = new QVBoxLayout(pane);
-  layout->setContentsMargins(0, 0, 0, 0);
-  layout->setSpacing(PaleoTheme::tokens().spacingSm);
+  const auto &tokens = PaleoTheme::tokens();
+  layout->setContentsMargins(tokens.spacingXs, 0, tokens.spacingXs, 0);
+  layout->setSpacing(tokens.spacingSm);
 
   auto *title = new QLabel(tr("数据集导航树"), pane);
   title->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
@@ -131,15 +132,15 @@ QWidget *VdbDownloadPage::buildFiltersBar() {
   layout->setContentsMargins(0, 0, 0, 0);
   layout->setSpacing(PaleoTheme::tokens().spacingXs);
 
-  m_crsTitle = new QLabel(tr("查询选择坐标系"), bar);
+  m_crsTitle = new QLabel(tr("筛选与目标坐标系"), bar);
   m_crsTitle->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
   layout->addWidget(m_crsTitle);
 
   m_crsLayout = new QGridLayout;
   m_crsLayout->setContentsMargins(0, 0, 0, 0);
   m_crsLayout->setSpacing(PaleoTheme::tokens().spacingXs);
-  m_crsLabel = new QLabel(tr("坐标系:"), bar);
-  m_crsByCode = new QCheckBox(tr("按Code搜索"), bar);
+  m_crsLabel = new QLabel(tr("坐标系"), bar);
+  m_crsByCode = new QCheckBox(tr("按 Code 搜索"), bar);
   m_crsByCode->setObjectName(QStringLiteral("vdbCrsByCode"));
   m_crsKeyword = new QLineEdit(bar);
   m_crsKeyword->setObjectName(QStringLiteral("vdbCrsSearch"));
@@ -155,28 +156,30 @@ QWidget *VdbDownloadPage::buildFiltersBar() {
   m_queryGrid->setContentsMargins(0, 0, 0, 0);
   m_queryGrid->setSpacing(PaleoTheme::tokens().spacingXs);
 
-  m_botLabel = new QLabel(tr("对象类型:"), bar);
+  m_botLabel = new QLabel(tr("对象类型"), bar);
   m_botCombo = new QComboBox(bar);
   m_botCombo->setObjectName(QStringLiteral("vdbBotFilter"));
   m_botCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   m_botCombo->setMinimumContentsLength(4);
-  m_objectLabel = new QLabel(tr("对象名称:"), bar);
+  m_objectLabel = new QLabel(tr("对象名称"), bar);
   m_objectCombo = new VdbCheckableComboBox(bar);
   m_objectCombo->setObjectName(QStringLiteral("vdbObjectFilter"));
   m_objectCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   m_objectCombo->setMinimumContentsLength(4);
-  m_projectLabel = new QLabel(tr("项目:"), bar);
+  m_projectLabel = new QLabel(tr("项目"), bar);
   m_projectCombo = new QComboBox(bar);
   m_projectCombo->setObjectName(QStringLiteral("vdbProjectFilter"));
   m_projectCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   m_projectCombo->setMinimumContentsLength(4);
-  m_nameLabel = new QLabel(tr("名称:"), bar);
+  m_nameLabel = new QLabel(tr("名称"), bar);
   m_search = new QLineEdit(bar);
   m_search->setObjectName(QStringLiteral("vdbSearch"));
   m_search->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
   m_search->setPlaceholderText(tr("数据名称关键字"));
   m_searchButton = new QPushButton(tr("搜索"), bar);
   m_searchButton->setObjectName(QStringLiteral("vdbSearchButton"));
+  m_searchButton->setAutoDefault(false);
+  m_searchButton->setDefault(false);
   m_requeryTimer = new QTimer(this);
   m_requeryTimer->setObjectName(QStringLiteral("vdbFilterDebounce"));
   m_requeryTimer->setSingleShot(true);

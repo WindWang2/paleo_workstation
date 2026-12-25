@@ -47,10 +47,11 @@ VdbUploadPage::VdbUploadPage(QWidget *parent) : QWidget(parent), m_confirm(vdbMo
   m_list = buildList();
   m_splitter = new QSplitter(Qt::Vertical, this);
   m_splitter->setChildrenCollapsible(false);
+  m_splitter->setHandleWidth(PaleoTheme::tokens().spacingXs);
   m_splitter->addWidget(m_datasetColumn);
   m_splitter->addWidget(m_list);
-  m_splitter->setStretchFactor(0, 1);
-  m_splitter->setStretchFactor(1, 3);
+  m_splitter->setStretchFactor(0, 0);
+  m_splitter->setStretchFactor(1, 1);
   m_rootGrid->addWidget(m_splitter, 1, 0);
   m_rootGrid->setRowStretch(1, 1);
 
@@ -78,10 +79,12 @@ QWidget *VdbUploadPage::buildHeader() {
   m_headerReceiverLbl = new QLabel(tr("接收用户"), box);
   m_receiversButton = new QPushButton(tr("未选择"), box);
   m_receiversButton->setObjectName(QStringLiteral("vdbReceiversButton"));
+  m_receiversButton->setAutoDefault(false);
+  m_receiversButton->setDefault(false);
   m_receiversButton->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
 
   m_headerCrsLbl = new QLabel(tr("坐标系"), box);
-  m_crsByCode = new QCheckBox(tr("按Code搜索"), box);
+  m_crsByCode = new QCheckBox(tr("按 Code 搜索"), box);
   m_crsByCode->setObjectName(QStringLiteral("vdbUploadCrsByCode"));
   m_crsKeyword = new QLineEdit(box);
   m_crsKeyword->setObjectName(QStringLiteral("vdbUploadCrsSearch"));
@@ -94,8 +97,12 @@ QWidget *VdbUploadPage::buildHeader() {
 
   m_add = new QPushButton(tr("从项目添加…"), box);
   m_add->setObjectName(QStringLiteral("vdbAddButton"));
+  m_add->setAutoDefault(false);
+  m_add->setDefault(false);
   m_batchEdit = new QPushButton(tr("批量编辑"), box);
   m_batchEdit->setObjectName(QStringLiteral("vdbBatchEditButton"));
+  m_batchEdit->setAutoDefault(false);
+  m_batchEdit->setDefault(false);
 
   connect(m_receiverSoftware, &QComboBox::currentIndexChanged, this, [this] {
     updateReceivers();
@@ -136,26 +143,27 @@ void VdbUploadPage::reflowHeader(bool stacked) {
   } else {
     m_headerGrid->addWidget(m_headerSoftwareLbl, 0, 0);
     m_headerGrid->addWidget(m_receiverSoftware, 0, 1);
+    m_headerGrid->addWidget(m_headerCrsLbl, 0, 2);
+    m_headerGrid->addWidget(m_crsCombo, 0, 3, 1, 2);
+    m_headerGrid->addWidget(m_add, 0, 5);
+    m_headerGrid->addWidget(m_batchEdit, 0, 6);
     m_headerGrid->addWidget(m_headerReceiverLbl, 1, 0);
     m_headerGrid->addWidget(m_receiversButton, 1, 1);
-    m_headerGrid->addWidget(m_headerCrsLbl, 0, 2);
-    m_headerGrid->addWidget(m_crsByCode, 0, 3);
-    m_headerGrid->addWidget(m_crsKeyword, 0, 4);
-    m_headerGrid->addWidget(m_crsCombo, 0, 5);
-    m_headerGrid->addWidget(m_add, 0, 6);
-    m_headerGrid->addWidget(m_batchEdit, 0, 7);
+    m_headerGrid->addWidget(m_crsByCode, 1, 3);
+    m_headerGrid->addWidget(m_crsKeyword, 1, 4, 1, 3);
     m_headerGrid->setColumnStretch(1, 2);
-    m_headerGrid->setColumnStretch(4, 2);
-    m_headerGrid->setColumnStretch(5, 3);
+    m_headerGrid->setColumnStretch(4, 3);
   }
 }
 
 QWidget *VdbUploadPage::buildDatasetColumn() {
   auto *col = new QWidget(this);
   col->setObjectName(QStringLiteral("vdbUploadDatasetColumn"));
+  col->setMinimumWidth(196);
   auto *layout = new QVBoxLayout(col);
-  layout->setContentsMargins(0, 0, 0, 0);
-  layout->setSpacing(PaleoTheme::tokens().spacingSm);
+  const auto &tokens = PaleoTheme::tokens();
+  layout->setContentsMargins(0, 0, tokens.spacingXs, 0);
+  layout->setSpacing(tokens.spacingSm);
 
   auto *title = new QLabel(tr("数据集"), col);
   title->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
@@ -447,6 +455,10 @@ void VdbUploadPage::relayout(bool stacked) {
   if (m_stacked == stacked || !m_splitter) return;
   m_stacked = stacked;
   m_splitter->setOrientation(stacked ? Qt::Vertical : Qt::Horizontal);
+  if (!stacked) {
+    const int sw = qMax(900, m_splitter->width());
+    m_splitter->setSizes({220, sw - 220});
+  }
   reflowHeader(stacked);
   reflowActions(stacked);
   if (m_headerGrid) { m_headerGrid->invalidate(); m_headerGrid->activate(); }

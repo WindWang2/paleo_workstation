@@ -45,13 +45,13 @@ GeologicalExportDialog::GeologicalExportDialog(const PaleoGeologicalMapLayout::S
   m_patchLabels = new QCheckBox(tr("显示相图斑名称"), controls);
   m_patchLabels->setObjectName("mapExportPatchLabels");
   m_patchLabels->setChecked(settings.showPatchLabels);
-  m_patchLabels->setVisible(settings.kind == PaleoStandardElements::FigureKind::Facies);
-  connect(m_kind, &QComboBox::currentIndexChanged, m_patchLabels, [this](int kind) {
-    m_patchLabels->setVisible(kind == int(PaleoStandardElements::FigureKind::Facies));
+  connect(m_kind, &QComboBox::currentIndexChanged, m_patchLabels, [this, form](int kind) {
+    form->setRowVisible(m_patchLabels, kind == int(PaleoStandardElements::FigureKind::Facies));
   });
   form->addRow(tr("图名"), m_title); form->addRow(tr("层位／时代及说明"), m_subtitle); form->addRow(tr("比例尺"), m_scale); form->addRow(tr("图件类型"), m_kind); form->addRow(tr("纸张"), m_paper);
   form->addRow(tr("方向"), m_orientation); form->addRow(tr("分辨率（DPI）"), m_dpi);
   form->addRow(tr("图面坐标"), m_crs); form->addRow(m_patchLabels);
+  form->setRowVisible(m_patchLabels, settings.kind == PaleoStandardElements::FigureKind::Facies);
   form->addRow(tr("编制"), m_author); form->addRow(tr("审核"), m_reviewer);
   auto *formats = new QWidget(controls); auto *formatLayout = new QHBoxLayout(formats); formatLayout->setContentsMargins(0, 0, 0, 0);
   m_png = new QCheckBox(tr("PNG"), formats); m_pdf = new QCheckBox(tr("PDF"), formats); m_svg = new QCheckBox(tr("SVG"), formats); m_tiff = new QCheckBox(tr("TIFF"), formats);
@@ -84,7 +84,14 @@ GeologicalExportDialog::GeologicalExportDialog(const PaleoGeologicalMapLayout::S
   form->addRow(tr("输出到"), m_destinationMode);
   m_directory = new QLineEdit(controls); m_directory->setReadOnly(true); m_directory->setObjectName("mapExportDirectory");
   auto *choose = new QPushButton(tr("选择目录…"), controls);
-  form->addRow(tr("保存到"), m_directory); form->addRow(choose);
+  choose->setAutoDefault(false);
+  choose->setDefault(false);
+  auto *dirRow = new QHBoxLayout;
+  dirRow->setContentsMargins(0, 0, 0, 0);
+  dirRow->setSpacing(PaleoTheme::tokens().spacingXs);
+  dirRow->addWidget(m_directory, 1);
+  dirRow->addWidget(choose);
+  form->addRow(tr("保存到"), dirRow);
   connect(choose, &QPushButton::clicked, this, [this] {
     const auto path = QFileDialog::getExistingDirectory(this, tr("选择图件导出父目录"), m_directory->text());
     if (!path.isEmpty()) m_directory->setText(path);

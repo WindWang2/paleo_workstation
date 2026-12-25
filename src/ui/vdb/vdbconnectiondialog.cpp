@@ -2,18 +2,21 @@
 #include "vdbconnectiondialog.h"
 #include "../paleotheme.h"
 #include "vdberrortext.h"
+#include "vdbwidgets.h"
 #include "../../workflow/vdbexchangeworkflow.h"
 #include "ui/common/screenfit.h"
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QFileDialog>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPointer>
 #include <QPushButton>
+#include <QSet>
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <QUrl>
@@ -80,8 +83,30 @@ VdbConnectionDialog::VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings
   m_software = line(tr("软件代码"), "vdbSoftware", settings.software);
   m_softwareVersion = line(tr("软件版本"), "vdbSoftwareVersion", settings.softwareVersion);
   m_baseUrl = line(tr("平台地址"), "vdbBaseUrl", settings.baseUrl);
-  m_trustAnchor = line(tr("根证书文件"), "vdbTrustAnchor", settings.trustAnchorFile);
-  m_intermediateCa = line(tr("下级 CA 文件"), "vdbIntermediateCa", settings.intermediateCaFile);
+  const auto pemFileRow = [this, form, &tokens](const QString &label, const char *name,
+                                                const QString &value, QPushButton **outBrowse) {
+    auto *row = new QHBoxLayout;
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(tokens.spacingXs);
+    auto *edit = new QLineEdit(value, this);
+    edit->setObjectName(QLatin1String(name));
+    auto *browse = new QPushButton(tr("浏览…"), this);
+    browse->setAutoDefault(false);
+    browse->setDefault(false);
+    connect(browse, &QPushButton::clicked, this, [this, edit, label] {
+      const QString selected = QFileDialog::getOpenFileName(
+          this, tr("选择%1").arg(label), edit->text(),
+          tr("PEM 证书 (*.pem *.crt *.cer);;所有文件 (*)"));
+      if (!selected.isEmpty()) edit->setText(selected);
+    });
+    row->addWidget(edit, 1);
+    row->addWidget(browse);
+    form->addRow(label, row);
+    if (outBrowse) *outBrowse = browse;
+    return edit;
+  };
+  m_trustAnchor = pemFileRow(tr("根证书文件"), "vdbTrustAnchor", settings.trustAnchorFile, &m_trustAnchorBrowse);
+  m_intermediateCa = pemFileRow(tr("下级 CA 文件"), "vdbIntermediateCa", settings.intermediateCaFile, &m_intermediateCaBrowse);
   m_helperPort = new QSpinBox(this);
   m_helperPort->setObjectName(QStringLiteral("vdbHelperPort"));
   m_helperPort->setRange(1, 65535);
@@ -110,10 +135,15 @@ VdbConnectionDialog::VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings
   buttons->setSpacing(tokens.spacingSm);
   m_verify = new QPushButton(tr("验证"), this);
   m_verify->setObjectName(QStringLiteral("vdbVerifyButton"));
+  m_verify->setAutoDefault(false);
+  m_verify->setDefault(false);
   m_save = new QPushButton(tr("保存"), this);
   m_save->setObjectName(QStringLiteral("vdbSaveButton"));
+  paleo::vdb::vdbMarkPrimaryButton(m_save);
   auto *cancel = new QPushButton(tr("取消"), this);
   cancel->setObjectName(QStringLiteral("vdbCancelButton"));
+  cancel->setAutoDefault(false);
+  cancel->setDefault(false);
   buttons->addStretch(1);
   buttons->addWidget(m_verify);
   buttons->addWidget(m_save);
@@ -121,6 +151,7 @@ VdbConnectionDialog::VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings
   layout->addLayout(buttons);
 
   connect(m_environment, &QComboBox::currentIndexChanged, this, &VdbConnectionDialog::applyPreset);
+  connect(m_baseUrl, &QLineEdit::textChanged, this, &VdbConnectionDialog::syncTlsFieldsState);
   connect(m_verify, &QPushButton::clicked, this, [this] { emit applyRequested(false); });
   connect(m_save, &QPushButton::clicked, this, [this] { emit applyRequested(true); });
   connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
@@ -132,6 +163,7 @@ VdbConnectionDialog::VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings
   connect(m_helperPort, &QSpinBox::valueChanged, this, clearMessage);
   connect(m_timeout, &QSpinBox::valueChanged, this, clearMessage);
   connect(m_entryEnabled, &QCheckBox::toggled, this, clearMessage);
+  syncTlsFieldsState();
 }
 
 paleo::vdb::VdbConnectionSettings VdbConnectionDialog::settings() const {
@@ -189,6 +221,24 @@ void VdbConnectionDialog::applyPreset(int index) {
     const int port = property("vdbSavedHelperPort").toInt();
     if (port > 0) m_helperPort->setValue(port);
   }
+  syncTlsFieldsState();
+}
+
+void VdbConnectionDialog::syncTlsFieldsState() {
+  const bool plainHttp = QUrl(m_baseUrl->text().trimmed()).scheme().compare(
+                             QLatin1String("http"), Qt::CaseInsensitive) == 0;
+  const bool tlsEnabled = !m_busy && !plainHttp;
+  const QString tip = plainHttp
+                          ? tr("当前使用开发/测试态明文 HTTP，无需配置 TLS 证书；切换为 HTTPS 后启用")
+                          : QString();
+  for (QWidget *w : {static_cast<QWidget *>(m_trustAnchor),
+                     static_cast<QWidget *>(m_intermediateCa),
+                     static_cast<QWidget *>(m_trustAnchorBrowse),
+                     static_cast<QWidget *>(m_intermediateCaBrowse)}) {
+    if (!w) continue;
+    w->setEnabled(tlsEnabled);
+    w->setToolTip(tip);
+  }
 }
 
 void VdbConnectionDialog::setBusy(bool busy) {
@@ -202,6 +252,7 @@ void VdbConnectionDialog::setBusy(bool busy) {
   m_verify->setEnabled(!busy);
   m_save->setEnabled(!busy);
   findChild<QPushButton *>(QStringLiteral("vdbCancelButton"))->setEnabled(!busy);
+  syncTlsFieldsState();
 }
 
 void VdbConnectionDialog::showError(const QString &error) {
@@ -250,10 +301,24 @@ void openVdbConnectionDialog(paleo::vdb::VdbExchangeWorkflow *workflow, QWidget 
             view->accept();
             return;
           }
+          const QString identity =
+              snapshot.loginName.isEmpty() ? view->settings().software : snapshot.loginName;
+          QSet<QString> uniqueIds;
+          for (const auto &ds : snapshot.datasets) {
+            const QString key = !ds.typeId.isEmpty() ? ds.typeId : ds.typeCode;
+            if (!key.isEmpty()) uniqueIds.insert(key);
+          }
+          for (const auto &ds : snapshot.uploadDatasets) {
+            const QString key = !ds.typeId.isEmpty() ? ds.typeId : ds.typeCode;
+            if (!key.isEmpty()) uniqueIds.insert(key);
+          }
+          const int totalDs = uniqueIds.isEmpty()
+                                  ? qMax(snapshot.datasets.size(), snapshot.uploadDatasets.size())
+                                  : uniqueIds.size();
           view->showVerified(QCoreApplication::translate("VdbConnectionDialog",
-                                                          "连接验证成功：%1（下载数据集 %2 个）")
-                                 .arg(snapshot.loginName)
-                                 .arg(snapshot.datasets.size()));
+                                                          "连接验证成功：%1（已授权数据集 %2 个）")
+                                 .arg(identity)
+                                 .arg(totalDs));
         });
   });
   dialog->open();

@@ -70,6 +70,8 @@
 | Pi agent runtime | `vendor/pi/` lock 与生成 runtime | pi MIT；Node MIT+third-party composite；esbuild/typebox MIT。generation 内 `licenses/` 必须完整 |
 | ca-certificates | Linux 打包时从发行版 copyright 复制到 `share/paleo/licenses/ca-certificates/`；Windows 为 OSGeo4W/qca rootcerts.pem | MPL-2.0 + Debian packaging notices |
 | OpenCL headers/loader | `vendor/opencl-source.lock.json`、OSGeo4W 前缀 | Apache-2.0 |
+| Qlementine v1.6.0 | `vendor/manifest.json`、`spikes/ui-shell/deps.lock.json`（解包于 `vendor/cache/ui-shell/src/qlementine`） | MIT |
+| qlementine-icons v1.16.1 | `vendor/manifest.json`、`spikes/ui-shell/deps.lock.json`（解包于 `vendor/cache/ui-shell/src/qlementine-icons`） | MIT |
 | Microsoft VC++ runtime | OSGeo4W `msvcrt2019` / Visual Studio redistributable | Microsoft proprietary redistributable terms；责任人验证前不算清仓 |
 | Oracle/MySQL 客户端 | OSGeo4W 供应前缀中存在 | 当前打包只保留 SQLite SQL driver，二者应排除；若重新进入包必须重审 Oracle FUTC / GPL-2.0-only+FOSS exception |
 | AppImage type2 runtime | `tools/make_appimage.sh` pinned binary | composite license；证据在 `vendor/licenses/appimage-runtime/`，nested SBOM 仍待复核 |

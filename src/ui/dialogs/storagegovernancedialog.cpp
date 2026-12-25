@@ -84,7 +84,7 @@ StorageGovernanceDialog::StorageGovernanceDialog(QWidget *parent) : QDialog(pare
   layout->addWidget(m_tabs, 1);
   m_status = new QLabel(this); m_status->setObjectName(QStringLiteral("storageStatus"));
   m_status->setAccessibleName(tr("存储治理状态")); m_status->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(m_status, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_status);
   layout->addWidget(m_status);
   m_progress = new QProgressBar(this); m_progress->setObjectName(QStringLiteral("storageProgress"));
   m_progress->setAccessibleName(tr("存储治理进度")); m_progress->hide(); layout->addWidget(m_progress);

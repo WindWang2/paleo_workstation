@@ -76,9 +76,7 @@ StratigraphyCorrView::StratigraphyCorrView(const QString &instanceId,
     auto *empty = new QLabel(tr("地层对比工作流未初始化"), this);
     empty->setObjectName(QStringLiteral("stratigraphyCorrEmptyLabel"));
     empty->setAlignment(Qt::AlignCenter);
-    PaleoTheme::applyThemedStyleSheet(empty, [] {
-      return PaleoTheme::mutedCaptionStyleSheet();
-    });
+    PaleoTheme::styleMutedCaption(empty);
     lay->addWidget(empty, 1);
     m_statusReadout.primaryMetrics = tr("工作流未就绪");
   }

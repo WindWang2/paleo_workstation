@@ -227,8 +227,7 @@ void AiToolResultView::buildTable(const QJsonObject &payload,
   footnote->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   footnote->setWordWrap(true);
   footnote->setTextFormat(Qt::PlainText);
-  PaleoTheme::applyThemedStyleSheet(
-    footnote, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(footnote);
   QStringList notes;
   const QString truncated =
     payload.value(QStringLiteral("truncated")).toString();
@@ -452,8 +451,7 @@ void AiToolResultView::buildLineageGraph(const QJsonObject &payload) {
   footnote->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   footnote->setWordWrap(true);
   footnote->setTextFormat(Qt::PlainText);
-  PaleoTheme::applyThemedStyleSheet(
-    footnote, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(footnote);
   const bool paged = payload.value(QStringLiteral("contract")).toString() == QLatin1String("paleo.lineage.page.v1");
   if (paged) {
     footnote->setObjectName(QStringLiteral("aiResultPageNote"));
@@ -570,8 +568,7 @@ void AiToolResultView::buildOperation(const paleo::chat::ToolResultFacts &facts)
                             this);
     note->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
     note->setWordWrap(true);
-    PaleoTheme::applyThemedStyleSheet(
-      note, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(note);
     layout->addWidget(note);
   }
 
@@ -649,7 +646,7 @@ void AiToolResultView::buildDegraded(const paleo::chat::ToolResultFacts &facts) 
   auto *note = new QLabel(explanation, this);
   note->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   note->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(note, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(note);
   layout->addWidget(note);
 
   // 2) 引用与缺失字段（引用可用性由引用自身决定，不承诺可续取）。
@@ -667,7 +664,7 @@ void AiToolResultView::buildDegraded(const paleo::chat::ToolResultFacts &facts) 
     refs->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
     refs->setWordWrap(true);
     refs->setTextFormat(Qt::PlainText);
-    PaleoTheme::applyThemedStyleSheet(refs, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(refs);
     layout->addWidget(refs);
   }
 
@@ -746,8 +743,7 @@ void AiToolResultView::buildFallback(const QJsonObject &payload) {
     if (paged) note->setObjectName(QStringLiteral("aiResultPageNote"));
     note->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
     note->setWordWrap(true);
-    PaleoTheme::applyThemedStyleSheet(
-      note, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(note);
     layout->addWidget(note);
   }
 

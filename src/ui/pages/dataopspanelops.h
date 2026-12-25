@@ -145,8 +145,7 @@ public:
     lay->addWidget(head);
     m_names = new QLabel(assetNames.join(QStringLiteral("、")), this);
     m_names->setWordWrap(true);
-    PaleoTheme::applyThemedStyleSheet(m_names,
-                                      [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(m_names);
     lay->addWidget(m_names);
     m_combo = new QComboBox(this);
     m_combo->setObjectName(QStringLiteral("batchTypeCombo"));
@@ -155,8 +154,7 @@ public:
     lay->addWidget(m_combo);
     m_note = new QLabel(this);
     m_note->setWordWrap(true);
-    PaleoTheme::applyThemedStyleSheet(m_note,
-                                      [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(m_note);
     lay->addWidget(m_note);
     auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);

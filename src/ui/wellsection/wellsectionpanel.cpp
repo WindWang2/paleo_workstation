@@ -178,8 +178,7 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
   barLay->addStretch(1);
   m_status = new QLabel(bar);
   m_status->setObjectName(QStringLiteral("wellSectionStatus"));
-  PaleoTheme::applyThemedStyleSheet(
-      m_status, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_status);
   barLay->addWidget(m_status);
 
   // 主题菜单：三套预设单选 + 高亮开关。
@@ -437,8 +436,7 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
                                 m_empty);
   emptyLabel->setObjectName(QStringLiteral("wellSectionEmptyLabel"));
   emptyLabel->setAlignment(Qt::AlignCenter);
-  PaleoTheme::applyThemedStyleSheet(
-      emptyLabel, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(emptyLabel);
   auto *pick = new QPushButton(tr("选择井"), m_empty);
   pick->setObjectName(QStringLiteral("wellSectionEmptyPickButton"));
   connect(pick, &QPushButton::clicked, this, [this] { openWellsDialog(); });

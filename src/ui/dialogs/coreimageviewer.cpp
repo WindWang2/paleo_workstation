@@ -51,7 +51,7 @@ public:
     m_status->setTextFormat(Qt::PlainText);
     layout->addWidget(m_status);
     auto *hint = new QLabel(::tr("滚轮缩放，按住左键拖动浏览；关闭窗口返回井道。"), this);
-    PaleoTheme::applyThemedStyleSheet(hint, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(hint);
     hint->setWordWrap(true);
     layout->addWidget(hint);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);

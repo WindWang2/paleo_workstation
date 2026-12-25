@@ -72,9 +72,7 @@ OfficeDocumentView::OfficeDocumentView(const QString &instanceId,
   m_emptyLabel->setObjectName(QStringLiteral("officeDocumentEmptyLabel"));
   m_emptyLabel->setAlignment(Qt::AlignCenter);
   m_emptyLabel->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(m_emptyLabel, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(m_emptyLabel);
   m_layout->addWidget(m_emptyLabel, 1);
 
   if (m_hooks.linkageHub) {

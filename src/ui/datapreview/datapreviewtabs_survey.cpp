@@ -193,7 +193,7 @@ QWidget *DataPreviewTabs::buildSurveyAreaContent(QWidget *page)
     auto *sources = new QLabel(paleo::mapreference::attribution(canvas), w);
     sources->setObjectName(QStringLiteral("surveyBasemapAttribution"));
     sources->setWordWrap(true);
-    PaleoTheme::applyThemedStyleSheet(sources, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(sources);
     lay->addWidget(sources);
   }
 
@@ -235,8 +235,7 @@ QWidget *DataPreviewTabs::buildSurveyAreaContent(QWidget *page)
   QFont crsFont = PaleoTheme::monoFont();
   crsFont.setPointSize(PaleoTheme::tokens().labelPt);
   crsLabel->setFont(crsFont);
-  PaleoTheme::applyThemedStyleSheet(crsLabel,
-                                    [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(crsLabel);
   tbLay->addWidget(crsLabel);
 
   lay->addWidget(new PaleoToolRow(topBar, w));

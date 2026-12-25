@@ -38,7 +38,7 @@ bool checkResult(QWidget *parent, const QString &action, const R &res) {
 
 QLabel *makeSectionHeading(const QString &text, QWidget *parent) {
   auto *lbl = new QLabel(text, parent);
-  PaleoTheme::applyThemedStyleSheet(lbl, [] { return PaleoTheme::sectionTitleStyleSheet(); });
+  PaleoTheme::styleSectionTitle(lbl);
   return lbl;
 }
 
@@ -129,7 +129,7 @@ void SeismicSectionInspectorWidget::buildMetaSection(QWidget *parent) {
   m_chkVisibleOnMap = new QCheckBox(tr("在平面图显示测线"), parent);
   m_lblStats = new QLabel(QStringLiteral("—"), parent);
   m_lblStats->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(m_lblStats, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_lblStats);
 
   form->addRow(tr("编号"), m_editLineCode);
   form->addRow(tr("名称"), m_editName);
@@ -232,7 +232,7 @@ void SeismicSectionInspectorWidget::buildSelectionSection(QWidget *parent) {
 
   m_lblEmptyAnnotation = new QLabel(tr("在剖面画布点选标注或区间后可在此就地编辑"), parent);
   m_lblEmptyAnnotation->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(m_lblEmptyAnnotation, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_lblEmptyAnnotation);
   lay->addWidget(m_lblEmptyAnnotation);
 
   // Marker editor
@@ -251,7 +251,7 @@ void SeismicSectionInspectorWidget::buildSelectionSection(QWidget *parent) {
   m_lblMarkerEvidence = new QLabel(QStringLiteral("—"), m_markerBox);
   m_lblMarkerEvidence->setObjectName(QStringLiteral("ssiMarkerEvidence"));
   m_lblMarkerEvidence->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(m_lblMarkerEvidence, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_lblMarkerEvidence);
   mForm->addRow(tr("名称"), m_editMarkerName);
   mForm->addRow(tr("分类"), m_cboMarkerCategory);
   mForm->addRow(tr("符号"), m_cboMarkerShape);

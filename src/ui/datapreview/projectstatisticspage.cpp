@@ -29,7 +29,7 @@ QLabel *textLabel(const QString &text, QWidget *parent, bool muted = false)
   label->setWordWrap(true);
   label->setMinimumWidth(0);
   if (muted)
-    PaleoTheme::applyThemedStyleSheet(label, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(label);
   return label;
 }
 QFrame *card(QWidget *parent)
@@ -191,7 +191,7 @@ ProjectStatisticsPage::ProjectStatisticsPage(CatalogQuery catalog, PreviewDocSer
   coverage->setObjectName("dashboardCoverage");
   auto *coverageLayout = cardLayout(coverage);
   auto *heading = textLabel(tr("成果覆盖"), coverage);
-  PaleoTheme::applyThemedStyleSheet(heading, [] { return PaleoTheme::sectionTitleStyleSheet(); });
+  PaleoTheme::styleSectionTitle(heading);
   coverageLayout->addWidget(heading);
   coverageLayout->addWidget(textLabel(tr("各环节已登记成果的层位数 / 全部层位数"), coverage, true));
   auto *coverageRows = new QGridLayout;
@@ -213,7 +213,7 @@ ProjectStatisticsPage::ProjectStatisticsPage(CatalogQuery catalog, PreviewDocSer
   coverageLayout->addLayout(coverageRows);
   m_content->addWidget(coverage);
   auto *horizonTitle = textLabel(tr("分层位进度"), body);
-  PaleoTheme::applyThemedStyleSheet(horizonTitle, [] { return PaleoTheme::sectionTitleStyleSheet(); });
+  PaleoTheme::styleSectionTitle(horizonTitle);
   m_content->addWidget(horizonTitle);
   m_horizons = new QGridLayout;
   m_horizons->setSpacing(t.spacingSm);
@@ -363,7 +363,7 @@ void ProjectStatisticsPage::buildSurveyMapCard()
   mapCard->setObjectName("dashboardSurveyMapCard");
   auto *mapLay = cardLayout(mapCard);
   auto *mapTitle = textLabel(tr("工区地图"), mapCard);
-  PaleoTheme::applyThemedStyleSheet(mapTitle, [] { return PaleoTheme::sectionTitleStyleSheet(); });
+  PaleoTheme::styleSectionTitle(mapTitle);
   mapLay->addWidget(mapTitle);
   QFont labelFont = PaleoTheme::bodyFont(PaleoTheme::tokens().bodyPt);
   labelFont.setWeight(QFont::Medium);
@@ -383,7 +383,7 @@ void ProjectStatisticsPage::buildSurveyMapCard()
   auto *legend = new QLabel(tr("<span style=\"color:%1\">●</span>&nbsp;井位")
                                  .arg(qssHex(PaleoTheme::kColorPrimary)), mapCard);
   legend->setTextFormat(Qt::RichText);
-  PaleoTheme::applyThemedStyleSheet(legend, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(legend);
   mapLay->addWidget(legend);
   // 插在头部之后、指标卡之前，保持看板版面语义（地图在上）。
   m_content->insertWidget(1, mapCard);

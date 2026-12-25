@@ -118,8 +118,7 @@ AiAssistDock::AiAssistDock(AiChatController *controller, QWidget *parent)
   m_historyNote = new QLabel(m_cards);
   m_historyNote->setObjectName(QStringLiteral("aiAssistantHistoryNote"));
   m_historyNote->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  PaleoTheme::applyThemedStyleSheet(
-    m_historyNote, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_historyNote);
   historyNav->addWidget(m_historyOlder);
   historyNav->addWidget(m_historyNote, 1);
   historyNav->addWidget(m_historyNewer);

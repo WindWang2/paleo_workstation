@@ -504,7 +504,7 @@ SectionQuickCreateDialog::SectionQuickCreateDialog(const SeismicSectionObject &s
           .arg(seed.planar.polyline.size())
           .arg(seed.profile.wellIds.size());
   auto *summary = new QLabel(summaryText, this);
-  PaleoTheme::applyThemedStyleSheet(summary, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(summary);
   root->addWidget(summary);
 
   m_chkSplitView = new QCheckBox(tr("创建后以「左地图 + 右剖面」分屏打开"), this);

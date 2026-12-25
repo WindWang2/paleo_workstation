@@ -1,9 +1,10 @@
 # 交接：P0 UI 外壳验证（去 Ribbon 改版）
 
-> **状态更新（2026-12-25）：P0 验证与 D4 + P1 契约均已收口完成**。
+> **状态更新（2026-12-25）：P0 验证、D4 + P1 契约、P2 风格迁移均已收口完成**。
 > - P0 结论与实测报告：[docs/progress/ui-shell-p0-20261225.md](docs/progress/ui-shell-p0-20261225.md)（选定 ADS v5.1.1 + Qlementine v1.6.0 + qlementine-icons v1.16.1 + QWindowKit `60c2f42`）。
 > - D4 已更新 [DESIGN.md](DESIGN.md)（移除「Ribbon 为唯一签名 chrome」规定，写入工作台外壳布局与组件契约）并更新 [docs/designs/WORKBENCH_SHELL_PLAN.md](docs/designs/WORKBENCH_SHELL_PLAN.md)。
-> - P1 已落地：统一命令位置表 `CommandPlacementRegistry`（104 条 `SurfaceRibbon` 可见入口门禁）、插件契约第 2 版（ABI v2 / `PluginShellDeclaration` / `IPaleoShellHost` 去 `addRibbonLargeAction` 与 `QDockWidget*` 改按 ID 寻址）、`SARibbon` 改读同一张表。本地编译、16 项源码门禁、7/7 可运行 CTest 通过（`tst_vdbshellwiring` 接线项 10/10 通过，5 项模拟器用例因 `vendor/vdb-simulator` 子模块未初始化未运行）。**下一步：P2（接入 Qlementine，`PaleoTheme` 供色，分批清除 QSS）。**
+> - P1 已落地：统一命令位置表 `CommandPlacementRegistry`（104 条 `SurfaceRibbon` 可见入口门禁）、插件契约第 2 版（ABI v2 / `PluginShellDeclaration` / `IPaleoShellHost` 去 `addRibbonLargeAction` 与 `QDockWidget*` 改按 ID 寻址）、`SARibbon` 改读同一张表。
+> - P2 已落地（[docs/progress/ui-shell-p2-20261225.md](docs/progress/ui-shell-p2-20261225.md)）：接入 `Qlementine` v1.6.0 与 `qlementine-icons` v1.16.1（`src/ui/paleoqlementine.{h,cpp}` + `PaleoIcons::shellIcon`），全局 `qApp->setStyleSheet()` 归零，`src/ui/` 局部 QSS 由 `370` 降至 `167`（-54.9%，78 个文件），启用 `tools/check_qss_budget.py` 防回升门禁并收紧 `tools/file-budget-baseline.txt`（309 → 308）。9/9 UI 测试套件通过，`ui_shell_spike` 链接通过，20/20 Python 源码门禁通过，6 张深浅主题截图目视审阅通过。**下一步：P3（接入 ADS 替换自研停靠、分屏、浮窗；`findChild` 改为按 id 查找）。**
 >
 > 以下保留原始交接背景供查阅。
 

@@ -79,7 +79,7 @@ void AiAssistDock::buildConversationArea(QVBoxLayout *layout) {
   m_emptyState = new QLabel(body);
   m_emptyState->setObjectName(QStringLiteral("aiAssistantEmptyState"));
   m_emptyState->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(m_emptyState, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_emptyState);
   welcome->addWidget(m_emptyState);
   welcome->addSpacing(t.spacingXs);
   auto starter = [&](const QString &name, const QString &label, const QString &command) {
@@ -234,7 +234,7 @@ void AiAssistDock::buildComposer(QVBoxLayout *layout) {
   m_status->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   m_status->setWordWrap(true);
   m_status->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-  PaleoTheme::applyThemedStyleSheet(m_status, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_status);
   m_configure = new QPushButton(tr("模型设置…"), composer);
   m_configure->setObjectName(QStringLiteral("aiAssistantConfigure"));
   m_configure->setFlat(true);

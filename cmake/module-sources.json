@@ -2053,8 +2053,10 @@
         "src/ui/paleoicons.h"
       ],
       "links": [
+        "Qt6::Svg",
         "paleo_qgis_iface",
-        "paleo_ui_theme_obj"
+        "paleo_ui_theme_obj",
+        "qlementine-icons"
       ]
     },
     "paleo_ui_kit": {
@@ -2073,7 +2075,9 @@
         "paleo_ui_notify_obj",
         "paleo_ui_patterns_obj",
         "paleo_ui_shortcuts_obj",
-        "paleo_ui_theme_obj"
+        "paleo_ui_theme_obj",
+        "qlementine",
+        "qlementine-icons"
       ]
     },
     "paleo_ui_layout_obj": {
@@ -2622,12 +2626,15 @@
     "paleo_ui_theme_obj": {
       "kind": "object",
       "sources": [
+        "src/ui/paleoqlementine.cpp",
+        "src/ui/paleoqlementine.h",
         "src/ui/paleotheme.cpp",
         "src/ui/paleotheme.h"
       ],
       "links": [
         "Qt6::Widgets",
-        "paleo_domain"
+        "paleo_domain",
+        "qlementine"
       ]
     },
     "paleo_ui_vdb_obj": {

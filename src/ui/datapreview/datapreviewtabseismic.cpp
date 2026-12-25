@@ -357,8 +357,7 @@ QWidget *DataPreviewTabs::buildSeismicContent(
     f.setPointSize(PaleoTheme::tokens().labelPt);
     lblTimeIndex->setFont(f);
   }
-  PaleoTheme::applyThemedStyleSheet(lblTimeIndex,
-                                    [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(lblTimeIndex);
   timeBarLay->addWidget(lblTimeIndex);
 
   auto *sliderTime = new QSlider(Qt::Horizontal, timeBar);
@@ -467,8 +466,7 @@ QWidget *DataPreviewTabs::buildSeismicContent(
   auto *backendLabel = new QLabel(timeBar);
   backendLabel->setObjectName(QStringLiteral("seismicBackendLabel"));
   backendLabel->setFont(mono8);
-  PaleoTheme::applyThemedStyleSheet(backendLabel,
-                                    [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(backendLabel);
   timeBarLay->addWidget(backendLabel);
 
   // 后端状态探测（转码完成后的「热切换」提示；Auto 只认 .sf3c 伴生）
@@ -636,8 +634,7 @@ QWidget *DataPreviewTabs::buildSeismicContent(
   auto *quickInfo = new QLabel(host);
   quickInfo->setObjectName(QStringLiteral("seismicQuickInfo"));
   quickInfo->setFont(mono8);
-  PaleoTheme::applyThemedStyleSheet(quickInfo,
-                                    [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(quickInfo);
   quickInfo->setVisible(false);
 
   const QPointer<QLabel> quickInfoGuard(quickInfo);

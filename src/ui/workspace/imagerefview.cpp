@@ -112,9 +112,7 @@ ImageRefView::ImageRefView(const QString &instanceId,
   auto *outBtn = mkBtn(QStringLiteral("imageRefZoomOutBtn"), tr("−"), tr("缩小图像"));
   m_summaryLabel = new QLabel(tr("未绑定参考图像"), bar);
   m_summaryLabel->setObjectName(QStringLiteral("imageRefSummaryLabel"));
-  PaleoTheme::applyThemedStyleSheet(m_summaryLabel, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(m_summaryLabel);
 
   row->addWidget(fitBtn);
   row->addWidget(oneBtn);

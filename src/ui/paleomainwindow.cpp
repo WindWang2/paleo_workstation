@@ -325,8 +325,7 @@ void PaleoMainWindow::buildShell()
   // 的颜色来自 PaleoTheme::ribbonPaletteJson（office2021 模板）。
   // T32：拼上全局 2px 键盘焦点环（替代 Fusion 虚线框）。壳 QSS 与焦点环
   // 都从 PaleoTheme 取（缺省=当前主题）——暗色下整套壳 chrome 跟随。
-  const QString shellQss =
-      PaleoTheme::shellStyleSheet() + PaleoTheme::focusRingStyleSheet();
+  const QString shellQss = PaleoTheme::shellStyleSheet();
   PaleoRibbon::applyTheme(this, shellQss);
   // SARibbonMainWindow 构造时排了一次 singleShot(0) 重套内置主题（会整体
   // 覆盖样式表）；零时定时器按注册顺序触发——这里再排一次，保证最后落的
@@ -336,8 +335,7 @@ void PaleoMainWindow::buildShell()
 
 void PaleoMainWindow::reapplyThemeChrome()
 {
-  const QString shellQss =
-      PaleoTheme::shellStyleSheet() + PaleoTheme::focusRingStyleSheet();
+  const QString shellQss = PaleoTheme::shellStyleSheet();
   PaleoRibbon::applyTheme(this, shellQss);
   // 表行高不随 QSS 走——补扫一遍（新建的表也在此统一落档）。
   PaleoTheme::applyDensityToViewTree(this);

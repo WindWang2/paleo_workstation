@@ -303,7 +303,7 @@ void ConstraintPage::buildConstraintArea( QWidget *content, QVBoxLayout *lay, QC
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(caption(title, group));
     auto *label = new QLabel(note, group); label->setWordWrap(true);
-    PaleoTheme::applyThemedStyleSheet(label, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(label);
     layout->addWidget(label); constraintLay->addWidget(group); return layout;
   };
   auto *directionFamily = family("directionFamilySection", tr("方向线族"),

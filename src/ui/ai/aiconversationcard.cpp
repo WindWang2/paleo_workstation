@@ -54,15 +54,13 @@ AiConversationCard::AiConversationCard(const QString &toolName,
   m_attributionLabel->setObjectName(QStringLiteral("aiCardAttribution"));
   m_attributionLabel->setTextFormat(Qt::PlainText);
   m_attributionLabel->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  PaleoTheme::applyThemedStyleSheet(
-    m_attributionLabel, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_attributionLabel);
   m_headerRow->addWidget(m_attributionLabel, 2);
   m_timestampLabel = new QLabel(m_frame);
   m_timestampLabel->setObjectName(QStringLiteral("aiCardTimestamp"));
   m_timestampLabel->setTextFormat(Qt::PlainText);
   m_timestampLabel->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  PaleoTheme::applyThemedStyleSheet(
-    m_timestampLabel, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_timestampLabel);
   m_headerRow->addWidget(m_timestampLabel);
   // 首态 = 分发结论（与既有两态卡同语义）：不冒充「已执行」。
   m_capsule =
@@ -146,8 +144,7 @@ void AiConversationCard::setActionNote(const QString &note) {
     m_actionNoteLabel->setTextFormat(Qt::PlainText);
     m_actionNoteLabel->setWordWrap(true);
     m_actionNoteLabel->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-    PaleoTheme::applyThemedStyleSheet(
-      m_actionNoteLabel, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(m_actionNoteLabel);
     if (auto *frameLayout = qobject_cast<QVBoxLayout *>(m_frame->layout()))
       frameLayout->addWidget(m_actionNoteLabel);
     m_actionNoteLabel->hide();
@@ -253,8 +250,7 @@ void AiConversationCard::buildBody() {
     note->setTextFormat(Qt::PlainText);
     note->setWordWrap(true);
     note->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-    PaleoTheme::applyThemedStyleSheet(
-      note, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(note);
     m_bodyLayout->addWidget(note);
   }
   if (!m_facts.hasData && !m_facts.operationFacts &&
@@ -262,8 +258,7 @@ void AiConversationCard::buildBody() {
     auto *missing = new QLabel(tr("结果缺失（无留存内容）"), m_body);
     missing->setTextFormat(Qt::PlainText);
     missing->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-    PaleoTheme::applyThemedStyleSheet(
-      missing, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(missing);
     m_bodyLayout->addWidget(missing);
   }
 
@@ -276,8 +271,7 @@ void AiConversationCard::buildBody() {
     arguments->setToolTip(m_argumentsJson);
     arguments->setWordWrap(true);
     arguments->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-    PaleoTheme::applyThemedStyleSheet(
-      arguments, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(arguments);
     m_bodyLayout->addWidget(arguments);
   }
 
@@ -311,8 +305,7 @@ void AiConversationCard::buildBody() {
     m_unavailableNote->setObjectName(QStringLiteral("aiCardOperationUnavailable"));
     m_unavailableNote->setTextFormat(Qt::PlainText);
     m_unavailableNote->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-    PaleoTheme::applyThemedStyleSheet(
-      m_unavailableNote, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(m_unavailableNote);
     m_bodyLayout->addWidget(m_unavailableNote);
 
     m_controlRow = new QWidget(m_body);

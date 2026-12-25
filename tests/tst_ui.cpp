@@ -379,10 +379,9 @@ class TestUiShell : public QObject
     // 按钮；状态栏坐标/比例尺是 JetBrains Mono 9pt 数字面。
     void focusRingScrollButtonsAndStatusMono()
     {
-      QVERIFY2(m_win->styleSheet().contains(QStringLiteral("2px solid #1B73D0")),
-               "window stylesheet must carry the DESIGN.md focus ring");
-      QVERIFY(m_win->styleSheet().contains(QStringLiteral("QLineEdit:focus")));
-      QVERIFY(m_win->styleSheet().contains(QStringLiteral("QTableView:focus")));
+      QVERIFY2(PaleoTheme::isQlementineActive(),
+               "Qlementine must be active to render native DESIGN.md focus rings");
+      QVERIFY(qApp->styleSheet().isEmpty());
 
       auto *tabs = m_win->findChild<QTabBar *>(QStringLiteral("workflowTabs"));
       QVERIFY(tabs && tabs->usesScrollButtons());
@@ -475,7 +474,8 @@ class TestUiShell : public QObject
       auto *recentList = m_win->findChild<QListWidget *>(QStringLiteral("recentProjectsList"));
       QVERIFY(newButton && openButton && areaButton && homeTitle && recentLabel && recentList);
       QCOMPARE(homeTitle->font().weight(), QFont::Medium);
-      QVERIFY(recentLabel->styleSheet().contains(QStringLiteral("font-size: 12pt")));
+      QCOMPARE(recentLabel->font().pointSize(), PaleoTheme::tokens().titlePt);
+      QVERIFY(recentLabel->styleSheet().isEmpty());
       for (auto *button : {newButton, openButton, areaButton})
         QCOMPARE(button->iconSize(), recentList->iconSize());
       // R7 #885：操作列取内容宽（不被 1:2 横向拉伸），最近工程列表高度贴合条目。

@@ -41,6 +41,8 @@ add_library(paleo_ui_theme_obj OBJECT)
 target_sources(paleo_ui_theme_obj PRIVATE
   src/ui/paleotheme.cpp
   src/ui/paleotheme.h
+  src/ui/paleoqlementine.cpp
+  src/ui/paleoqlementine.h
 )
 
 target_include_directories(paleo_ui_theme_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
@@ -50,6 +52,8 @@ target_link_libraries(paleo_ui_theme_obj
   PUBLIC
     paleo_domain
     Qt6::Widgets
+  PRIVATE
+    qlementine
 )
 
 # 生产闭包：壳侧 paleo_ui 与地震子库都 PUBLIC 链 Theme。
@@ -181,6 +185,9 @@ target_link_libraries(paleo_ui_icons_obj
   PUBLIC
     paleo_ui_theme_obj
     paleo_qgis_iface
+  PRIVATE
+    qlementine-icons
+    Qt6::Svg
 )
 
 target_link_libraries(paleo_ui INTERFACE paleo_ui_icons)

@@ -107,9 +107,7 @@ DataTableView::DataTableView(const QString &instanceId,
   row->setSpacing(gap);
   m_summaryLabel = new QLabel(tr("未绑定数据表"), bar);
   m_summaryLabel->setObjectName(QStringLiteral("dataTableSummaryLabel"));
-  PaleoTheme::applyThemedStyleSheet(m_summaryLabel, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(m_summaryLabel);
   m_copyBtn = new QToolButton(bar);
   m_copyBtn->setObjectName(QStringLiteral("dataTableCopyBtn"));
   m_copyBtn->setText(tr("复制选区"));

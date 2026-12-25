@@ -615,10 +615,10 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
     }
     auto *titleLbl = new QLabel(title, card);
     titleLbl->setAlignment(Qt::AlignCenter);
-    PaleoTheme::applyThemedStyleSheet(titleLbl, [] { return PaleoTheme::sectionTitleStyleSheet(); });
+    PaleoTheme::styleSectionTitle(titleLbl);
     auto *subLbl = new QLabel(tr("该视图当前在独立主标签页中运行"), card);
     subLbl->setAlignment(Qt::AlignCenter);
-    PaleoTheme::applyThemedStyleSheet(subLbl, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(subLbl);
     auto *openBtn = new QPushButton(tr("打开「%1」").arg(title), card);
     openBtn->setObjectName(QStringLiteral("compositeOpenHostView.") + leaf.viewTypeId);
     openBtn->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);

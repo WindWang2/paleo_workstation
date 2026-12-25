@@ -34,8 +34,7 @@ PythonReplPanel::PythonReplPanel(PythonConsoleController *controller,
   m_status->setObjectName(QStringLiteral("pythonReplStatus"));
   m_status->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   // 次级文字活体样式：换主题（ApplicationPaletteChange）随 relay 重算。
-  PaleoTheme::applyThemedStyleSheet(
-      m_status, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_status);
   header->addWidget(m_status, 1);
   m_startButton = new QPushButton(tr("启动会话"), this);
   m_startButton->setObjectName(QStringLiteral("pythonReplStart"));
@@ -50,8 +49,7 @@ PythonReplPanel::PythonReplPanel(PythonConsoleController *controller,
       tr("会话以当前用户权限执行输入的代码、无沙箱——只输入可信语句"), this);
   security->setObjectName(QStringLiteral("pythonReplSecurityHint"));
   // 次级文字活体样式：换主题（ApplicationPaletteChange）随 relay 重算。
-  PaleoTheme::applyThemedStyleSheet(
-      security, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(security);
   security->setWordWrap(true);
   layout->addWidget(security);
 

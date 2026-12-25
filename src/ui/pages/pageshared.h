@@ -53,12 +53,8 @@ inline const QStringList kPageIds = {
 inline QLabel *caption(const QString &text, QWidget *parent)
 {
   auto *l = new QLabel(text, parent);
-  QFont f = l->font();
-  f.setPointSize(PaleoTheme::tokens().labelPt);
-  l->setFont(f);
   l->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-  // Register live: captions already on screen must follow theme changes.
-  PaleoTheme::applyThemedStyleSheet(l, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(l);
   return l;
 }
 
@@ -145,19 +141,7 @@ inline void markPrimaryButton(QPushButton *btn)
     return;
   btn->setDefault(true);
   btn->setAutoDefault(true);
-  PaleoTheme::applyThemedStyleSheet(btn, [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QPushButton { "
-               "  background: %1; color: %2; border: 1px solid %1; "
-               "  border-radius: {rounded.sm}px; padding: {spacing.xs}px {spacing.md}px; font-weight: 600; "
-               "} "
-               "QPushButton:hover { background: %3; border-color: %3; } "
-               "QPushButton:disabled { background: %4; color: %5; border-color: %4; }"))
-        .arg(t.primary.name().toUpper(), t.onPrimary.name().toUpper(),
-             t.primaryHover.name().toUpper(), t.surfaceAltRaised.name().toUpper(),
-             t.textDisabled.name().toUpper()) + PaleoTheme::focusRingStyleSheet();
-  });
+  btn->setStyleSheet(QString());
 }
 
 inline QVBoxLayout *panelLayout(QWidget *page)

@@ -61,7 +61,7 @@ public:
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(PaleoTheme::tokens().spacingXs);
     auto *label = new QLabel(QObject::tr("色标:"), control);
-    PaleoTheme::applyThemedStyleSheet(label, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(label);
     auto *combo = new QComboBox(control);
     combo->setObjectName(QStringLiteral("previewSectionColorMap"));
     combo->setAccessibleName(QObject::tr("二维地震剖面色标"));

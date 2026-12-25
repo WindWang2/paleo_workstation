@@ -79,6 +79,41 @@ void PaleoMainWindow::setWellCompositePanelConfigurator(
 namespace paleo::mainwindow_internal
 {
 
+void raiseTabifiedDock(QMainWindow *window, QDockWidget *dock)
+{
+  if (!dock)
+    return;
+  dock->raise();
+  if (!window || !dock->visibleRegion().isEmpty())
+    return;
+  const QList<QDockWidget *> peers = window->tabifiedDockWidgets(dock);
+  if (peers.isEmpty())
+    return;
+  // Qt 6 在嵌套单子项 QDockAreaLayoutInfo 下 raise() 可能不会切换内部 QTabBar；
+  // 通过匹配标题与同槽对端页签兜底切换当前索引。
+  for (QTabBar *bar : window->findChildren<QTabBar *>(QString(), Qt::FindDirectChildrenOnly))
+  {
+    if (!bar->objectName().isEmpty())
+      continue;
+    int dockIdx = -1;
+    bool hasPeer = false;
+    for (int i = 0; i < bar->count(); ++i)
+    {
+      const QString text = bar->tabText(i);
+      if (text == dock->windowTitle())
+        dockIdx = i;
+      for (const QDockWidget *peer : peers)
+        if (peer && text == peer->windowTitle())
+          hasPeer = true;
+    }
+    if (dockIdx >= 0 && hasPeer)
+    {
+      bar->setCurrentIndex(dockIdx);
+      return;
+    }
+  }
+}
+
 void applyPageDockPolicy(const QString &pageId, const PageDockState &s,
                          QMainWindow *window)
 {
@@ -101,11 +136,11 @@ void applyPageDockPolicy(const QString &pageId, const PageDockState &s,
     if (pageId == QLatin1String("data"))
     {
       if (s.dataList && s.dataList->isVisible())
-        s.dataList->raise();
+        raiseTabifiedDock(window, s.dataList);
     }
     else if (s.left && s.left->isVisible())
     {
-      s.left->raise();
+      raiseTabifiedDock(window, s.left);
     }
   }
 

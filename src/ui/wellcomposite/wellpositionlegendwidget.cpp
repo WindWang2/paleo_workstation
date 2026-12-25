@@ -623,9 +623,7 @@ WellPositionLegendWidget::WellPositionLegendWidget(QWidget *parent)
   m_lblWellRange = new QLabel(tr("全井: 0.0 ~ 3000.0m (0.0%~16.7%)"), this);
   m_lblWellRange->setObjectName(QStringLiteral("lblWellRange"));
   m_lblWellRange->setFont(monoFont);
-  PaleoTheme::applyThemedStyleSheet(m_lblWellRange, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(m_lblWellRange);
   mainLay->addWidget(m_lblWellRange);
 
   mainLay->addStretch(1);

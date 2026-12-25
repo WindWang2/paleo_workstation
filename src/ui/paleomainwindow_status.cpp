@@ -114,12 +114,11 @@ void PaleoMainWindow::buildStatusBar()
 
     auto *crsLabel = new QLabel(this);
     crsLabel->setObjectName(QStringLiteral("statusCrs"));
-    PaleoTheme::applyThemedStyleSheet(
-        crsLabel, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(crsLabel);
     statusBar()->addPermanentWidget(crsLabel);
     auto *sources = new QLabel(this);
     sources->setObjectName(QStringLiteral("basemapAttribution"));
-    PaleoTheme::applyThemedStyleSheet(sources, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(sources);
     statusBar()->addWidget(sources, 1);
 
     paleo::qgis::CanvasStatusHandlers handlers;

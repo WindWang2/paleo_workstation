@@ -125,8 +125,7 @@ AiOperationDetailWidget::AiOperationDetailWidget(QWidget *parent) : QWidget(pare
   m_eventsNote->setTextFormat(Qt::PlainText);
   m_eventsNote->setWordWrap(true);
   m_eventsNote->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  PaleoTheme::applyThemedStyleSheet(
-    m_eventsNote, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_eventsNote);
   layout->addWidget(m_eventsNote);
   auto *eventsControls = new QHBoxLayout;
   eventsControls->setSpacing(tokens.spacingXs);
@@ -200,8 +199,7 @@ AiOperationDetailWidget::AiOperationDetailWidget(QWidget *parent) : QWidget(pare
   m_portPreview->setTextFormat(Qt::PlainText);
   m_portPreview->setWordWrap(true);
   m_portPreview->setFont(PaleoTheme::monoFont());
-  PaleoTheme::applyThemedStyleSheet(
-    m_portPreview, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_portPreview);
   m_portPreview->setMaximumHeight(paleo::ui_detail::lineRows(m_portPreview, 12));
   layout->addWidget(m_portPreview);
   hide();

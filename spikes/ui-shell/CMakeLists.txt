@@ -49,16 +49,20 @@ set(QWINDOWKIT_INSTALL OFF)
 uishell_add_dep(qwindowkit "qwindowkit")
 uishell_silence("${CMAKE_BINARY_DIR}/_uishell_deps/qwindowkit")
 
-# --- Qlementine（控件风格）：静态 ---
-set(QLEMENTINE_SANDBOX OFF)
-set(QLEMENTINE_SHOWCASE OFF)
-uishell_add_dep(qlementine "qlementine")
-uishell_silence("${CMAKE_BINARY_DIR}/_uishell_deps/qlementine")
+# --- Qlementine（控件风格）：静态（主构建已引入时直接复用） ---
+if(NOT TARGET qlementine)
+  set(QLEMENTINE_SANDBOX OFF)
+  set(QLEMENTINE_SHOWCASE OFF)
+  uishell_add_dep(qlementine "qlementine")
+  uishell_silence("${CMAKE_BINARY_DIR}/_uishell_deps/qlementine")
+endif()
 
 # --- qlementine-icons（外壳图标）：静态、qt_add_resources 内嵌 ---
-set(QLEMENTINE_ICONS_SANDBOX OFF)
-uishell_add_dep(qlementine-icons "qlementine-icons")
-uishell_silence("${CMAKE_BINARY_DIR}/_uishell_deps/qlementine-icons")
+if(NOT TARGET qlementine-icons)
+  set(QLEMENTINE_ICONS_SANDBOX OFF)
+  uishell_add_dep(qlementine-icons "qlementine-icons")
+  uishell_silence("${CMAKE_BINARY_DIR}/_uishell_deps/qlementine-icons")
+endif()
 
 # --- Qt Advanced Docking System（停靠首选）：静态 ---
 set(BUILD_STATIC ON)

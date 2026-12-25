@@ -119,7 +119,7 @@ WellSitingPanel::WellSitingPanel( WellSitingWorkflow *wf, QWidget *parent )
   auto *note = new QLabel( this );
   note->setObjectName( QStringLiteral( "sitingNoteLabel" ) );
   note->setWordWrap( true );
-  PaleoTheme::applyThemedStyleSheet( note, [] { return PaleoTheme::mutedCaptionStyleSheet(); } );
+  PaleoTheme::styleMutedCaption(note);
   lay->addWidget( note );
 
   // ---- 候选点位段 ----

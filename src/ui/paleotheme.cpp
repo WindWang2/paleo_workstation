@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleotheme.h"
+#include "paleoqlementine.h"
 
 #include <QApplication>
 #include <QEvent>
@@ -449,24 +450,35 @@ namespace PaleoTheme
   void applyTheme(Theme theme)
   {
     ensureApplicationFonts();
-    QApplication::setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
-    // currentTheme 先落再换 palette：ApplicationPaletteChange 事件风暴里
-    // 的活体样式重算要读到新主题（builder 里调 tokens() 缺省取当前）。
+    // currentTheme 先落再换 style/palette：事件风暴里的活体样式重算读到新主题。
     themeRef() = theme;
-    // #481 / C2a-theme：装饰件主题真源改为 PaleoTheme::currentTheme()
-    //（见 PaleoDecorationTheme::isDark），此处不再反向调用 setDark，
-    // 以便 paleotheme 可独立进 paleo_ui_theme，测例只链 paleo_ui_seismic 即可解析 Theme。
+    // P2：接入 Qlementine 原生风格，撤销应用级全局 QSS。
+    detail::installQlementineStyle(theme, densityRef());
+    // Qlementine::setTheme 会写入 standardPalette()；显式重设 PaleoTheme::palette
+    // 保证 Base=surface、AlternateBase=surfaceAltRaised 以及三组状态色完全受控。
     QApplication::setPalette(palette(theme));
     QApplication::setFont(bodyFont());
-    qApp->setStyleSheet(controlStyleSheet(theme) + itemViewStyleSheet(theme) +
-                       focusRingStyleSheet(theme));
-    // 活体样式统一重算（palette 事件不保证送达隐藏子控件——见 relay 注释）。
+    qApp->setStyleSheet(QString());
     ThemedStyleSheetRelay::instance()->reapplyAll();
+    detail::reapplyWidgetRoles();
     refreshItemTextColors();
   }
 
   void applyLightTheme() { applyTheme(Theme::Light); }
   void applyDarkTheme() { applyTheme(Theme::Dark); }
+  bool isQlementineActive() { return detail::isQlementineStyleActive(); }
+
+  void styleMutedCaption(QLabel *label) { detail::registerMutedCaption(label); }
+  void styleSectionTitle(QLabel *label) { detail::registerSectionTitle(label); }
+  void styleTextRole(QWidget *widget, TextRole role) { detail::registerTextRole(widget, role); }
+  void styleToolButton(QToolButton *button, bool compact)
+  {
+    detail::registerToolButton(button, compact);
+  }
+  void styleSurfaceContainer(QWidget *widget, SurfaceRole role, bool bordered)
+  {
+    detail::registerSurfaceContainer(widget, role, bordered);
+  }
 
   Theme themeFromSettings()
   {
@@ -511,10 +523,7 @@ namespace PaleoTheme
                "QWidget#mapInteractionContext, QWidget#viewInteractionBanner, QWidget#workspaceContextBar { background: %1; color: %3;"
                " border-bottom: 1px solid %4; }"))
                .arg(qssHex(t.surfaceAlt), qssHex(t.text), qssHex(t.textMuted),
-                    qssHex(t.border), qssHex(t.surface), qssHex(t.surfaceAltRaised), qssHex(t.primaryText))
-        // 条目视图三件套（选中/hover/斑马纹/密度 padding）统一出口——
-        // goal/ui-experience-polish：三类列表控件不再各写选中态。
-        + controlStyleSheet(theme) + itemViewStyleSheet(theme);
+                    qssHex(t.border), qssHex(t.surface), qssHex(t.surfaceAltRaised), qssHex(t.primaryText));
   }
 
   QString controlStyleSheet(Theme theme)
@@ -625,11 +634,13 @@ namespace PaleoTheme
 
   void applyDensity(Density density)
   {
-    // 先落 current 再全量重算：shell QSS 的 builder 读 currentDensity()。
     densityRef() = density;
-    qApp->setStyleSheet(controlStyleSheet() + itemViewStyleSheet() +
-                       focusRingStyleSheet());
+    detail::installQlementineStyle(themeRef(), density);
+    QApplication::setPalette(palette(themeRef()));
+    QApplication::setFont(bodyFont());
+    qApp->setStyleSheet(QString());
     ThemedStyleSheetRelay::instance()->reapplyAll();
+    detail::reapplyWidgetRoles();
     refreshItemTextColors();
   }
 

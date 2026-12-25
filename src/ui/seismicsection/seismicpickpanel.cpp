@@ -32,7 +32,7 @@ QToolButton *mkBtn(const QString &text, const QString &tooltip)
     auto *btn = new QToolButton();
     btn->setText(text);
     btn->setToolTip(tooltip);
-    PaleoTheme::applyThemedStyleSheet(btn, [] { return PaleoTheme::toolButtonStyleSheet(); });
+    PaleoTheme::styleToolButton(btn);
     return btn;
 }
 } // namespace
@@ -109,9 +109,7 @@ void SeismicPickPanel::buildUi()
     row2->addWidget(btnProp3D_);
     lblTrackSummary_ = new QLabel();
     lblTrackSummary_->setObjectName(QStringLiteral("trackSummaryLabel"));
-    PaleoTheme::applyThemedStyleSheet(lblTrackSummary_, [] {
-        return PaleoTheme::mutedCaptionStyleSheet();
-    });
+    PaleoTheme::styleMutedCaption(lblTrackSummary_);
     row2->addWidget(lblTrackSummary_, 1);
     row2->addStretch();
     lay->addLayout(row2);
@@ -130,9 +128,7 @@ void SeismicPickPanel::buildUi()
     emptyHint_->setObjectName(QStringLiteral("pickEmptyHint"));
     emptyHint_->setAlignment(Qt::AlignCenter);
     emptyHint_->setWordWrap(true);
-    PaleoTheme::applyThemedStyleSheet(emptyHint_, [] {
-        return PaleoTheme::mutedCaptionStyleSheet();
-    });
+    PaleoTheme::styleMutedCaption(emptyHint_);
     lay->addWidget(emptyHint_, 0);
     lay->addWidget(table_, 1);
     // 构造即空会话——指引常显（refreshFromSession 只在会话变化时跑）。

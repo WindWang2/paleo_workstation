@@ -87,8 +87,7 @@ CatalogHealthDialog::CatalogHealthDialog(QWidget *parent)
   m_shaState = new QLabel(this);
   m_shaState->setObjectName(QStringLiteral("healthShaState"));
   m_shaState->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(
-      m_shaState, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_shaState);
   lay->addWidget(m_shaState);
 
   auto *row = new QWidget(this);

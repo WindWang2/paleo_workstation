@@ -41,9 +41,7 @@ PreviewHistogramWidget::PreviewHistogramWidget( bool compact, QWidget *parent )
     barLay->setSpacing(PaleoTheme::tokens().spacingSm);
 
     auto *binsLbl = new QLabel( QObject::tr( "分箱" ), bar );
-    PaleoTheme::applyThemedStyleSheet( binsLbl, [] {
-      return PaleoTheme::mutedCaptionStyleSheet();
-    } );
+    PaleoTheme::styleMutedCaption(binsLbl);
     barLay->addWidget( binsLbl );
     m_binsSpin = new QSpinBox( bar );
     m_binsSpin->setObjectName( QStringLiteral( "histBinsSpin" ) );

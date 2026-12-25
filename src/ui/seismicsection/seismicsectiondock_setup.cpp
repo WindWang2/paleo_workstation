@@ -77,25 +77,24 @@ namespace seismic {
 namespace {
 
 // 显示条共用中性工具按钮与次级标签，随主题重算。
-void themedButtonStyle(QWidget *w)
+void themedButtonStyle(QToolButton *w)
 {
-    PaleoTheme::applyThemedStyleSheet(w, [] { return PaleoTheme::toolButtonStyleSheet(); });
+    PaleoTheme::styleToolButton(w);
 }
 void themedCaptionStyle(QWidget *w)
 {
-    PaleoTheme::applyThemedStyleSheet(w, [] {
-        return PaleoTheme::mutedCaptionStyleSheet();
-    });
+    if (auto *lbl = qobject_cast<QLabel *>(w))
+        PaleoTheme::styleMutedCaption(lbl);
+    else
+    {
+        w->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
+        PaleoTheme::styleTextRole(w, PaleoTheme::TextRole::Muted);
+    }
 }
 void themedComboStyle(QWidget *w)
 {
-    PaleoTheme::applyThemedStyleSheet(w, [] {
-        const auto &t = PaleoTheme::tokens();
-        return PaleoTheme::metricStyleSheet(QStringLiteral(
-            "QComboBox { border: 1px solid %1; border-radius: {rounded.sm}px;"
-            " padding: {spacing.xs}px {spacing.sm}px; font-size: {typography.label}pt; }"))
-            .arg(t.border.name());
-    });
+    if (w)
+        w->setStyleSheet(QString());
 }
 
 QToolButton *displayOptionsButton(QWidget *parent) {
@@ -127,16 +126,12 @@ void SeismicSectionDockWidget::setupUi() {
     // 1. Top Toolbar（chrome 全 token，活体注册随主题切换重算）
     // ==========================================
     auto *toolbar = new QWidget(container);
-    PaleoTheme::applyThemedStyleSheet(toolbar, [] {
-        const auto &t = PaleoTheme::tokens();
-        return QStringLiteral("background: %1; border-bottom: 1px solid %2;")
-            .arg(t.surface.name().toUpper(), t.border.name().toUpper());
-    });
+    PaleoTheme::styleSurfaceContainer(toolbar, PaleoTheme::SurfaceRole::Surface);
     auto *toolLay = new QHBoxLayout(toolbar);
     toolLay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
     toolLay->setSpacing(PaleoTheme::tokens().spacingSm);
     auto applyBtnStyle = [](QToolButton *btn) {
-        PaleoTheme::applyThemedStyleSheet(btn, [] { return PaleoTheme::toolButtonStyleSheet(); });
+        PaleoTheme::styleToolButton(btn);
     };
     auto *setup = new QToolButton(toolbar);
     setup->setObjectName("sectionSetupButton");
@@ -161,12 +156,6 @@ void SeismicSectionDockWidget::setupUi() {
     m_cboSectionMode = new QComboBox(toolbar);
     m_cboSectionMode->setObjectName(QStringLiteral("cboSectionMode"));
     m_cboSectionMode->addItems({tr("纵测线 (IL)"), tr("横测线 (XL)"), tr("时间切片 (Time)"), tr("任意测线/井剖面")});
-    PaleoTheme::applyThemedStyleSheet(m_cboSectionMode, [] {
-        const auto &t = PaleoTheme::tokens();
-        return PaleoTheme::metricStyleSheet(QStringLiteral(
-            "QComboBox { border: 1px solid %1; border-radius: {rounded.sm}px; padding: {spacing.xs}px {spacing.sm}px; font-size: {typography.label}pt; color: %2; background: %3; font-weight: 500; }"))
-            .arg(t.border.name().toUpper(), t.text.name().toUpper(), t.surface.name().toUpper());
-    });
     toolLay->addWidget(m_cboSectionMode);
 
     // Slicing Group (Slider + Spin + Time label)
@@ -176,10 +165,7 @@ void SeismicSectionDockWidget::setupUi() {
     sliceLay->setSpacing(PaleoTheme::tokens().spacingXs);
 
     m_lblSliceIndex = new QLabel(tr("纵测线:"), m_sliceGroup);
-    PaleoTheme::applyThemedStyleSheet(m_lblSliceIndex, [] {
-        return PaleoTheme::metricStyleSheet(QStringLiteral("color: %1; font-size: {typography.label}pt; font-weight: 500;"))
-            .arg(PaleoTheme::tokens().textMuted.name().toUpper());
-    });
+    PaleoTheme::styleMutedCaption(m_lblSliceIndex);
     sliceLay->addWidget(m_lblSliceIndex);
 
     m_sliderSlice = new QSlider(Qt::Horizontal, m_sliceGroup);
@@ -208,10 +194,7 @@ void SeismicSectionDockWidget::setupUi() {
         f.setPointSize(PaleoTheme::tokens().labelPt);
         m_lblTimeMs->setFont(f);
     }
-    PaleoTheme::applyThemedStyleSheet(m_lblTimeMs, [] {
-        return QStringLiteral("color: %1;")
-            .arg(PaleoTheme::tokens().text.name().toUpper());
-    });
+    PaleoTheme::styleTextRole(m_lblTimeMs, PaleoTheme::TextRole::Normal);
     m_lblTimeMs->setFixedWidth(m_lblTimeMs->fontMetrics().horizontalAdvance(QStringLiteral("99999.9 ms")) + m_lblTimeMs->fontMetrics().averageCharWidth()); // #881：按最宽读数推导，防抖动且不裁切
     m_lblTimeMs->setVisible(false);
     sliceLay->addWidget(m_lblTimeMs);
@@ -260,10 +243,7 @@ void SeismicSectionDockWidget::setupUi() {
 
     // Colormap Combo
     auto *lblCmap = new QLabel(tr("色标:"), toolbar);
-    PaleoTheme::applyThemedStyleSheet(lblCmap, [] {
-        return PaleoTheme::metricStyleSheet(QStringLiteral("color: %1; font-size: {typography.label}pt;"))
-            .arg(PaleoTheme::tokens().textMuted.name().toUpper());
-    });
+    PaleoTheme::styleMutedCaption(lblCmap);
     toolLay->addWidget(lblCmap);
 
     m_cboColorMap = new QComboBox(toolbar);
@@ -271,20 +251,11 @@ void SeismicSectionDockWidget::setupUi() {
     m_cboColorMap->addItems({tr("红白蓝 (双极)"), tr("灰度 (单极)"), tr("彩虹谱 (相图)"),
                              tr("蓝白红 (反双极)"), tr("黑-白-蓝 (纸面)"), tr("红-白-黑 (纸面)"),
                              tr("绿-白-品红"), tr("青-白-橙")});
-    PaleoTheme::applyThemedStyleSheet(m_cboColorMap, [] {
-        const auto &t = PaleoTheme::tokens();
-        return PaleoTheme::metricStyleSheet(QStringLiteral(
-            "QComboBox { border: 1px solid %1; border-radius: {rounded.sm}px; padding: {spacing.xs}px {spacing.sm}px; font-size: {typography.label}pt; color: %2; background: %3; }"))
-            .arg(t.border.name().toUpper(), t.text.name().toUpper(), t.surface.name().toUpper());
-    });
     toolLay->addWidget(m_cboColorMap);
 
     // Gain Control
     auto *lblGain = new QLabel(tr("增益:"), toolbar);
-    PaleoTheme::applyThemedStyleSheet(lblGain, [] {
-        return PaleoTheme::metricStyleSheet(QStringLiteral("color: %1; font-size: {typography.label}pt;"))
-            .arg(PaleoTheme::tokens().textMuted.name().toUpper());
-    });
+    PaleoTheme::styleMutedCaption(lblGain);
     toolLay->addWidget(lblGain);
 
     m_sliderGain = new QSlider(Qt::Horizontal, toolbar);
@@ -376,11 +347,8 @@ void SeismicSectionDockWidget::setupUi() {
     // 3. Bottom Status Bar (Monospace Readout)
     // ==========================================
     auto *statusBar = new QWidget(container);
-    PaleoTheme::applyThemedStyleSheet(statusBar, [] {
-        const auto &t = PaleoTheme::tokens();
-        return QStringLiteral("background: %1; border-top: 1px solid %2; min-height: 24px;")
-            .arg(t.surfaceAlt.name().toUpper(), t.border.name().toUpper());
-    });
+    statusBar->setMinimumHeight(24);
+    PaleoTheme::styleSurfaceContainer(statusBar, PaleoTheme::SurfaceRole::SurfaceAlt);
     auto *statusLay = new QHBoxLayout(statusBar);
     statusLay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
     statusLay->setSpacing(PaleoTheme::tokens().spacingSm);
@@ -392,10 +360,7 @@ void SeismicSectionDockWidget::setupUi() {
         f.setPointSize(PaleoTheme::tokens().labelPt);
         m_lblCoordinates->setFont(f);
     }
-    PaleoTheme::applyThemedStyleSheet(m_lblCoordinates, [] {
-        return QStringLiteral("color: %1;")
-            .arg(PaleoTheme::tokens().text.name().toUpper());
-    });
+    PaleoTheme::styleTextRole(m_lblCoordinates, PaleoTheme::TextRole::Normal);
     m_lblCoordinates->setText(tr("道: -- | 距离: -- | TWT: -- ms | 深度: -- m | 振幅: -- | (X: --, Y: --)"));
     // #846：坐标文本随鼠标变长（313→592px）不得推大 dock 最小宽——水平 Ignored，超长右侧裁切。
     m_lblCoordinates->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
@@ -479,15 +444,14 @@ void SeismicSectionDockWidget::setupUi() {
 
     connect(m_btnExport, &QToolButton::clicked, this, &SeismicSectionDockWidget::onExportSnapshot);
 
-    const auto themedBtnStyle = [] { return PaleoTheme::toolButtonStyleSheet(); };
     m_btnCopy = new QToolButton(toolbar);
     m_btnCopy->setText(tr("复制"));
     m_btnCopy->setToolTip(tr("复制剖面图到剪贴板（含坐标轴与色标）"));
-    PaleoTheme::applyThemedStyleSheet(m_btnCopy, themedBtnStyle);
+    PaleoTheme::styleToolButton(m_btnCopy);
     toolLay->addWidget(m_btnCopy);
     m_btnPrint = new QToolButton(toolbar);
     m_btnPrint->setText(tr("打印"));
-    PaleoTheme::applyThemedStyleSheet(m_btnPrint, themedBtnStyle);
+    PaleoTheme::styleToolButton(m_btnPrint);
     toolLay->addWidget(m_btnPrint);
     connect(m_btnCopy, &QToolButton::clicked, this, &SeismicSectionDockWidget::onCopyImage);
     connect(m_btnPrint, &QToolButton::clicked, this, &SeismicSectionDockWidget::onPrintImage);
@@ -506,11 +470,7 @@ void SeismicSectionDockWidget::setupUi() {
 // 卷帘/书签/复制/打印。紧凑专业密度（DESIGN.md），全部即时生效。
 void SeismicSectionDockWidget::setupDisplayBar(QWidget *parent) {
     auto *bar = new QWidget(parent);
-    PaleoTheme::applyThemedStyleSheet(bar, [] {
-        const auto &t = PaleoTheme::tokens();
-        return QStringLiteral("background: %1; border-bottom: 1px solid %2;")
-            .arg(t.surface.name(), t.border.name());
-    });
+    PaleoTheme::styleSurfaceContainer(bar, PaleoTheme::SurfaceRole::Surface);
     auto *lay = new QHBoxLayout(bar);
     lay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
     lay->setSpacing(PaleoTheme::tokens().spacingSm);

@@ -290,7 +290,7 @@ inline QLabel *caption8(const QString &text, QWidget *parent)
   QFont f = l->font();
   f.setPointSize(PaleoTheme::tokens().labelPt);
   l->setFont(f);
-  PaleoTheme::applyThemedStyleSheet(l, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(l);
   return l;
 }
 

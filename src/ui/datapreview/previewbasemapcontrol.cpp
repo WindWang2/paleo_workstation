@@ -63,7 +63,7 @@ PreviewBasemapControl::PreviewBasemapControl(PreviewMapPage *page, QObject *proj
     auto *own = new QLabel(this);
     own->setObjectName(prefix + QStringLiteral("BasemapStatus"));
     own->setMaximumWidth(360);
-    PaleoTheme::applyThemedStyleSheet(own, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(own);
     lay->addWidget(own);
     m_status = own;
   }

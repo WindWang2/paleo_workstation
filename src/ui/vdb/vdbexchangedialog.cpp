@@ -40,7 +40,7 @@ VdbExchangeDialog::VdbExchangeDialog(QWidget *page, const QString &title, bool s
   m_connection->setWordWrap(true);
   m_connection->setMinimumWidth(0);
   m_connection->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-  PaleoTheme::applyThemedStyleSheet(m_connection, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_connection);
   barLayout->addWidget(m_connection, 1);
 
   if (showRecordsButton) {

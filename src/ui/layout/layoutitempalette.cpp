@@ -351,7 +351,7 @@ QWidget *PaleoLayoutItemPalette::buildGroup( const QString &objectName, const QS
   captionFont.setPointSizeF(PaleoTheme::tokens().labelPt); // DESIGN.md typography.label (pointSize, DPI-aware)
   caption->setFont( captionFont );
   // DESIGN.md text-muted——PaleoTheme 现取（随主题翻转，活体注册）。
-  PaleoTheme::applyThemedStyleSheet( caption, [] { return PaleoTheme::mutedCaptionStyleSheet(); } );
+  PaleoTheme::styleMutedCaption(caption);
   vbox->addWidget( caption );
 
   auto *grid = new QGridLayout();

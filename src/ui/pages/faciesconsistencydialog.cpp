@@ -43,7 +43,7 @@ FaciesConsistencyDialog::FaciesConsistencyDialog(QWidget *parent) : QDialog(pare
   m_path->setObjectName("consistencyReportPath");
   m_path->setWordWrap(true);
   m_path->setTextInteractionFlags(Qt::TextSelectableByMouse);
-  PaleoTheme::applyThemedStyleSheet(m_path, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_path);
   layout->addWidget(m_path);
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::close);

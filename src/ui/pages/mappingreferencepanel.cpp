@@ -441,7 +441,7 @@ MappingEvidencePanel::MappingEvidencePanel(QgsMapCanvas *mainCanvas, QgsProject 
   m_emptyHint->setWordWrap(true);
   m_emptyHint->setAlignment(Qt::AlignCenter);
   m_emptyHint->setAttribute(Qt::WA_TransparentForMouseEvents);
-  PaleoTheme::applyThemedStyleSheet(m_emptyHint, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_emptyHint);
   m_emptyHint->hide();
   layout->addWidget(m_emptyHint);
   m_scroll->viewport()->installEventFilter(this);

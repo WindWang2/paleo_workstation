@@ -134,7 +134,7 @@ QToolButton *makeCompactBtn(QWidget *parent, const QString &objName, const QStri
   b->setObjectName(objName);
   b->setText(text);
   b->setCheckable(checkable);
-  PaleoTheme::applyThemedStyleSheet(b, [] { return PaleoTheme::toolButtonStyleSheet(); });
+  PaleoTheme::styleToolButton(b);
   return b;
 }
 

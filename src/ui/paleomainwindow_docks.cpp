@@ -123,11 +123,11 @@ QWidget *makeStartupPage()
   auto *sub = new QLabel(QCoreApplication::translate("PaleoMainWindow", "古地理编图工作台 — 新建工程或打开最近工程开始"), page);
 
   sub->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(sub, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(sub);
 
   auto *recentLabel = new QLabel(QCoreApplication::translate("PaleoMainWindow", "最近工程"), page);
   recentLabel->setObjectName(QStringLiteral("recentProjectsLabel"));
-  PaleoTheme::applyThemedStyleSheet(recentLabel, [] { return PaleoTheme::sectionTitleStyleSheet(); });
+  PaleoTheme::styleSectionTitle(recentLabel);
   auto *list = new QListWidget(page);
   list->setObjectName(QStringLiteral("recentProjectsList"));
   list->setAccessibleName(QCoreApplication::translate("PaleoMainWindow", "最近工程列表"));

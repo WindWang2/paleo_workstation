@@ -86,8 +86,7 @@ BatchJobPanel::BatchJobPanel(BatchQueue *queue, QWidget *parent)
     layout->setSpacing(PaleoTheme::tokens().spacingSm);
 
     m_summary = new QLabel(this);
-    PaleoTheme::applyThemedStyleSheet(
-        m_summary, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(m_summary);
     layout->addWidget(m_summary);
 
     m_list = new QTreeWidget(this);

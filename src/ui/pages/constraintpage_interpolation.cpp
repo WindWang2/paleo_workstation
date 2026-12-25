@@ -71,7 +71,7 @@ void ConstraintPage::buildMethodSection( QWidget *content, QVBoxLayout *lay )
   task->setAccessibleName( tr( "计算目标" ) );
   lay->addWidget( task );
   auto *taskNote = new QLabel( content );
-  PaleoTheme::applyThemedStyleSheet( taskNote, [] { return PaleoTheme::mutedCaptionStyleSheet(); } );
+  PaleoTheme::styleMutedCaption(taskNote);
   taskNote->setObjectName( QStringLiteral( "factorTaskNote" ) );
   taskNote->setWordWrap( true );
   taskNote->setText( tr( "推荐只提供合理起点；是否消费约束以当前方法能力为准，见下方说明。" ) );
@@ -103,7 +103,7 @@ void ConstraintPage::buildMethodSection( QWidget *content, QVBoxLayout *lay )
   lay->addWidget( method );
   // 策略参数预览（随选择联动；SGS 无词表项时隐藏）。
   auto *strategyNote = new QLabel( content );
-  PaleoTheme::applyThemedStyleSheet(strategyNote, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(strategyNote);
   strategyNote->setObjectName( QStringLiteral( "factorStrategyNote" ) );
   strategyNote->setWordWrap( true );
   const auto updateStrategyNote = [method, strategyNote]() {

@@ -47,7 +47,7 @@ WellTopsMergeDialog::WellTopsMergeDialog(const QVector<WellTopsEdit::MergeRow> &
       this);
   intro->setObjectName(QStringLiteral("topsMergeIntro"));
   intro->setWordWrap(true);
-  intro->setStyleSheet(PaleoTheme::mutedCaptionStyleSheet());
+  PaleoTheme::styleMutedCaption(intro);
   root->addWidget(intro);
 
   m_table = new QTableWidget(m_rows.size(), 4, this);
@@ -130,7 +130,7 @@ WellTopsMergeDialog::WellTopsMergeDialog(const QVector<WellTopsEdit::MergeRow> &
 
   m_summary = new QLabel(this);
   m_summary->setObjectName(QStringLiteral("topsMergeSummary"));
-  m_summary->setStyleSheet(PaleoTheme::mutedCaptionStyleSheet());
+  PaleoTheme::styleMutedCaption(m_summary);
   root->addWidget(m_summary);
 
   auto *buttons =

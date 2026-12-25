@@ -42,8 +42,7 @@ AiContextBar::AiContextBar(QWidget *parent) : QWidget(parent) {
   // 工程简报可长于整个停靠区，完整文字仍可在「上下文」中查看。
   m_summary->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
   m_summary->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  PaleoTheme::applyThemedStyleSheet(
-    m_summary, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_summary);
   rowLayout->addWidget(m_summary, 1);
   m_toggle = new QToolButton(row);
   m_toggle->setObjectName(QStringLiteral("aiContextToggle"));
@@ -66,8 +65,7 @@ AiContextBar::AiContextBar(QWidget *parent) : QWidget(parent) {
   m_detailBody->setTextFormat(Qt::PlainText);
   m_detailBody->setWordWrap(true);
   m_detailBody->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  PaleoTheme::applyThemedStyleSheet(
-    m_detailBody, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_detailBody);
   detailsLayout->addWidget(m_detailBody);
   m_details->hide();
   layout->addWidget(m_details);

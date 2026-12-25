@@ -194,6 +194,52 @@ set_target_properties(paleo_segyio PROPERTIES AUTOMOC OFF AUTORCC OFF AUTOUIC OF
 add_library(paleo_glm INTERFACE)
 target_include_directories(paleo_glm SYSTEM INTERFACE ${CMAKE_SOURCE_DIR}/vendor/glm)
 
+# ---- Qlementine / qlementine-icons（MIT，钉版见 vendor/manifest.json 与 spikes/ui-shell/deps.lock.json） ----
+set(PALEO_UI_SHELL_DEPS_DIR "${CMAKE_SOURCE_DIR}/vendor/cache/ui-shell/src"
+    CACHE PATH "Unpacked ui-shell dependencies root (qlementine, qlementine-icons, ...)")
+
+function(_paleo_silence_thirdparty_dir dir)
+  get_property(_subdirs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)
+  foreach(_s IN LISTS _subdirs)
+    _paleo_silence_thirdparty_dir("${_s}")
+  endforeach()
+  get_property(_targets DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
+  foreach(_t IN LISTS _targets)
+    get_target_property(_type "${_t}" TYPE)
+    if(NOT _type STREQUAL "INTERFACE_LIBRARY" AND NOT _type STREQUAL "UTILITY")
+      set_target_properties("${_t}" PROPERTIES POSITION_INDEPENDENT_CODE ON)
+      target_compile_options("${_t}" PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>)
+    endif()
+  endforeach()
+endfunction()
+
+function(_paleo_add_uishell_dep name dir)
+  if(NOT IS_DIRECTORY "${PALEO_UI_SHELL_DEPS_DIR}/${dir}")
+    message(FATAL_ERROR
+      "Missing third-party dependency '${dir}' in ${PALEO_UI_SHELL_DEPS_DIR}. "
+      "Run `bash spikes/ui-shell/fetch.sh` or set -DPALEO_UI_SHELL_DEPS_DIR=<path>.")
+  endif()
+  # 中文 cl 的 /showIncludes 为 GBK，MinGW ccache 解析会崩；函数作用域仅对第三方目标摘除。
+  set(CMAKE_C_COMPILER_LAUNCHER "")
+  set(CMAKE_CXX_COMPILER_LAUNCHER "")
+  set(BUILD_SHARED_LIBS OFF)
+  add_subdirectory("${PALEO_UI_SHELL_DEPS_DIR}/${dir}"
+                   "${CMAKE_BINARY_DIR}/_paleo_thirdparty/${name}"
+                   EXCLUDE_FROM_ALL)
+  _paleo_silence_thirdparty_dir("${CMAKE_BINARY_DIR}/_paleo_thirdparty/${name}")
+endfunction()
+
+if(NOT TARGET qlementine)
+  set(QLEMENTINE_SANDBOX OFF)
+  set(QLEMENTINE_SHOWCASE OFF)
+  _paleo_add_uishell_dep(qlementine "qlementine")
+endif()
+
+if(NOT TARGET qlementine-icons)
+  set(QLEMENTINE_ICONS_SANDBOX OFF)
+  _paleo_add_uishell_dep(qlementine-icons "qlementine-icons")
+endif()
+
 # ---- vendor/sbm: Seismic-Body-Management engine（Data/Sgy + Engine + Render/ColorMap） ----
 # 上游 SeismicF3Viewer 的 headless 地震引擎，溯源与本地补丁见 vendor/sbm/{README,PATCHES}.md。
 # 顶层一律经 Engine/Sdk.h 的 sdk::Dataset facade 使用；UI 侧旧引用走 domain/seismic 转发头。

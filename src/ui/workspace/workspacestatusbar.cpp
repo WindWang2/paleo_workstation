@@ -144,9 +144,7 @@ WorkspaceStatusBarController::WorkspaceStatusBarController(QStatusBar *statusBar
 
   m_undoLabel = new QLabel(m_statusBar);
   m_undoLabel->setObjectName(QStringLiteral("statusUndoTarget"));
-  PaleoTheme::applyThemedStyleSheet(m_undoLabel, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(m_undoLabel);
   m_undoLabel->setVisible(false);
 
   m_channelPill = new LinkageChannelPill(m_statusBar);

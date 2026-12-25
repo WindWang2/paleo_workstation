@@ -189,6 +189,9 @@ paleo_add_core_shared(paleo_ui_kit
     paleo_qgis_iface
     Qt6::Widgets
     Qt6::Svg
+  LINK_PRIVATE
+    qlementine
+    qlementine-icons
 )
 target_link_libraries(paleo_ui_theme INTERFACE paleo_ui_kit)
 target_link_libraries(paleo_ui_icons INTERFACE paleo_ui_kit)

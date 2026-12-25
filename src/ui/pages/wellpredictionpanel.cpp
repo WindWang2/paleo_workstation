@@ -42,9 +42,7 @@ WellPredictionPanel::WellPredictionPanel(QWidget *parent) : QWidget(parent) {
   });
   m_status = new QLabel(this);
   m_status->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(m_status, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(m_status);
   layout->addWidget(m_status);
   auto *split = new QSplitter(this);
   layout->addWidget(split, 1);

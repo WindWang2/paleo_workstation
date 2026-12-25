@@ -1,10 +1,17 @@
 #include <QtTest>
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
+#include <QDockWidget>
+#include <QGroupBox>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QRadioButton>
+#include <QSlider>
+#include <QSpinBox>
+#include <QTabWidget>
 #include <QToolButton>
 #include <QFile>
 #include <QFontDatabase>
@@ -252,15 +259,19 @@ class TestUxTheme : public QObject
         for (const auto density : {PaleoTheme::Density::Comfort, PaleoTheme::Density::Compact})
         {
           PaleoTheme::applyDensityToViewTree(&root, density);
+          table->doItemsLayout();
+          QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
           QTest::qWait(10);
           for (int row = 0; row < kinds.size(); ++row)
           {
-            auto *label = table->cellWidget(row, 0)->findChild<QLabel *>("statusCapsule");
+            QWidget *cell = table->cellWidget(row, 0);
+            auto *label = cell ? cell->findChild<QLabel *>("statusCapsule") : nullptr;
             QVERIFY(label);
             QCOMPARE(table->rowHeight(row), PaleoTheme::tableRowHeight(density));
             QVERIFY2(label->minimumSizeHint().height() <= label->height(),
-                     qPrintable(QStringLiteral("capsule needs %1px but native row provides %2px")
-                         .arg(label->minimumSizeHint().height()).arg(label->height())));
+                     qPrintable(QStringLiteral("capsule needs %1px but native row provides %2px (cell=%3px, row=%4)")
+                         .arg(label->minimumSizeHint().height()).arg(label->height())
+                         .arg(cell->height()).arg(row)));
           }
         }
       }
@@ -303,9 +314,6 @@ class TestUxTheme : public QObject
       QVERIFY(dark.contains(
           QStringLiteral("::item:selected { background: #1B73D0; color: #FFFFFF; }")));
       QVERIFY(dark.contains(QStringLiteral("alternate-background-color: #2A313B")));
-      // 壳级全量拼进了三件套（主窗/父挂对话框全覆盖）。
-      QVERIFY(PaleoTheme::shellStyleSheet(PaleoTheme::Theme::Light)
-                  .contains(QStringLiteral("::item:hover")));
     }
 
     // 表行高密度落档：applyDensityToViewTree 扫 QTableView 族。
@@ -336,10 +344,13 @@ class TestUxTheme : public QObject
       QTest::qWait(10);
       QVERIFY(host.rect().contains(empty.geometry()));
       auto *caption = paleo::pagesinternal::caption(QStringLiteral("时间残差"), &host);
-      const auto light = caption->styleSheet();
+      QVERIFY(caption->styleSheet().isEmpty());
+      QCOMPARE(caption->font().pointSize(), PaleoTheme::tokens().labelPt);
+      const QColor lightColor = caption->palette().color(QPalette::Active, QPalette::WindowText);
       PaleoTheme::applyDarkTheme();
-      QVERIFY(caption->styleSheet() != light);
-      QVERIFY(caption->styleSheet().contains(PaleoTheme::tokens().textMuted.name().toUpper()));
+      const QColor darkColor = caption->palette().color(QPalette::Active, QPalette::WindowText);
+      QVERIFY(darkColor != lightColor);
+      QCOMPARE(darkColor, PaleoTheme::tokens().textMuted);
       PaleoTheme::applyLightTheme();
     }
 
@@ -353,18 +364,23 @@ class TestUxTheme : public QObject
       combo->addItems({QStringLiteral("选项一"), QStringLiteral("选项二")});
       combo->setCurrentIndex(1);
       auto *button = new QPushButton(QStringLiteral("应用"), &dialog);
+      button->setAutoDefault(false);
+      button->setDefault(false);
       auto *tool = new QToolButton(&dialog);
       tool->setText(QStringLiteral("撤销"));
-      PaleoTheme::applyThemedStyleSheet(tool, [] { return PaleoTheme::toolButtonStyleSheet(); });
+      PaleoTheme::styleToolButton(tool);
       layout->addWidget(input);
       layout->addWidget(combo);
       layout->addWidget(button);
       layout->addWidget(tool);
       dialog.show();
-      const auto background = [button] { return button->grab().toImage().pixelColor(5, 5); };
-      QTRY_COMPARE(background(), PaleoTheme::tokens().surface);
+      const auto buttonBg = [button] { return button->grab().toImage().pixelColor(5, 5); };
+      const auto dialogBg = [&dialog] { return dialog.grab().toImage().pixelColor(2, 2); };
+      QTRY_COMPARE(buttonBg(), PaleoTheme::tokens().surfaceAlt);
+      QTRY_COMPARE(dialogBg(), PaleoTheme::tokens().surface);
       PaleoTheme::applyDarkTheme();
-      QTRY_COMPARE(background(), PaleoTheme::tokens().surface);
+      QTRY_COMPARE(buttonBg(), PaleoTheme::tokens().surfaceAlt);
+      QTRY_COMPARE(dialogBg(), PaleoTheme::tokens().surface);
       QCOMPARE(input->text(), QStringLiteral("保留参数"));
       QCOMPARE(combo->currentIndex(), 1);
       QCOMPARE(tool->font().pointSize(), PaleoTheme::kBodyPt);
@@ -373,7 +389,8 @@ class TestUxTheme : public QObject
       QCOMPARE(tool->palette().color(QPalette::Disabled, QPalette::ButtonText),
                PaleoTheme::tokens().textDisabled);
       PaleoTheme::applyLightTheme();
-      QTRY_COMPARE(background(), PaleoTheme::tokens().surface);
+      QTRY_COMPARE(buttonBg(), PaleoTheme::tokens().surfaceAlt);
+      QTRY_COMPARE(dialogBg(), PaleoTheme::tokens().surface);
     }
 
     void panelViewportOnlyMeasuresCurrentPage()
@@ -579,8 +596,8 @@ class TestUxTheme : public QObject
     void renderEnvironmentIsPinnedAndDeterministic()
     {
       PaleoTheme::pinRenderEnvironment();
-      // 应用级 QSS 为 Fusion 加上 Qt 的样式代理，objectName 不再是底层样式名。
-      QVERIFY(qApp->style()->inherits("QStyleSheetStyle"));
+      QVERIFY(PaleoTheme::isQlementineActive());
+      QVERIFY(qApp->styleSheet().isEmpty());
       QCOMPARE(qApp->font().pointSize(), PaleoTheme::kBodyPt);
 
       const auto render = [] {
@@ -604,8 +621,8 @@ class TestUxTheme : public QObject
     void lightThemePaletteIsExplicit()
     {
       PaleoTheme::applyLightTheme();
-      // 应用级 QSS 为 Fusion 加上 Qt 的样式代理，objectName 不再是底层样式名。
-      QVERIFY(qApp->style()->inherits("QStyleSheetStyle"));
+      QVERIFY(PaleoTheme::isQlementineActive());
+      QVERIFY(qApp->styleSheet().isEmpty());
       QCOMPARE(qApp->font().pointSize(), PaleoTheme::kBodyPt);
 
       for (const auto group : {QPalette::Active, QPalette::Inactive,
@@ -661,8 +678,8 @@ class TestUxTheme : public QObject
     {
       PaleoTheme::applyDarkTheme();
       QCOMPARE(PaleoTheme::currentTheme(), PaleoTheme::Theme::Dark);
-      // 应用级 QSS 为 Fusion 加上 Qt 的样式代理，objectName 不再是底层样式名。
-      QVERIFY(qApp->style()->inherits("QStyleSheetStyle"));
+      QVERIFY(PaleoTheme::isQlementineActive());
+      QVERIFY(qApp->styleSheet().isEmpty());
       for (const auto group : {QPalette::Active, QPalette::Inactive,
                                QPalette::Disabled})
       {
@@ -1001,47 +1018,201 @@ class TestUxTheme : public QObject
           .remove(QStringLiteral("ui/theme"));
     }
 
+    void qlementineShellIconsFollowThemeAndDpr()
+    {
+      PaleoTheme::applyLightTheme();
+      const QIcon icn = PaleoIcons::shellIcon(QStringLiteral("misc/library"), 16);
+      QVERIFY(!icn.isNull());
+      const QImage lightImg = icn.pixmap(QSize(16, 16), 1.0).toImage();
+      const QImage hiDpiImg = icn.pixmap(QSize(16, 16), 2.0).toImage();
+      QCOMPARE(lightImg.size(), QSize(16, 16));
+      QCOMPARE(hiDpiImg.size(), QSize(32, 32));
+      PaleoTheme::applyDarkTheme();
+      const QImage darkImg = icn.pixmap(QSize(16, 16), 1.0).toImage();
+      QVERIFY(darkImg != lightImg);
+      PaleoTheme::applyLightTheme();
+    }
+
     // 双主题对照截图（视觉审计取证）：PALEO_UI_CAPTURE 设了才落盘，
-    // light/dark 各一张；未设完全跳过。
+    // 输出基础卡片、原生控件矩阵以及 SARibbon+Qlementine 复合壳双主题截图。
     void dualThemeScreenshotsForVisualAudit()
     {
       const QString dir = qEnvironmentVariable("PALEO_UI_CAPTURE");
       if (dir.isEmpty())
         QSKIP("[optional] Set PALEO_UI_CAPTURE to write dual-theme audit screenshots.");
+      QDir().mkpath(dir);
 
-      const auto render = [dir](PaleoTheme::Theme theme, const QString &name) {
+      const auto renderCard = [dir](PaleoTheme::Theme theme, const QString &name) {
         PaleoTheme::applyTheme(theme);
         QWidget surface;
         surface.setObjectName(QStringLiteral("auditSurface"));
+        PaleoTheme::styleSurfaceContainer(&surface, PaleoTheme::SurfaceRole::Surface);
         auto *lay = new QVBoxLayout(&surface);
         lay->setContentsMargins(24, 24, 24, 24);
-        auto *title = new QLabel(QStringLiteral("Paleo Workbench · 双主题对照"));
-        QFont f = title->font();
-        f.setPointSize(12);
-        title->setFont(f);
+        auto *title = new QLabel(QStringLiteral("Paleo Workbench · 双主题对照"), &surface);
+        PaleoTheme::styleSectionTitle(title);
         lay->addWidget(title);
         lay->addWidget(PaleoTheme::capsuleLabel(
             QStringLiteral("通过"), PaleoTheme::CapsuleKind::Success, &surface));
         lay->addWidget(PaleoTheme::capsuleLabel(
             QStringLiteral("未执行"), PaleoTheme::CapsuleKind::Neutral, &surface));
         auto *muted = new QLabel(QStringLiteral("次级说明文字（text-muted）"), &surface);
-        PaleoTheme::applyThemedStyleSheet(
-            muted, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+        PaleoTheme::styleMutedCaption(muted);
         lay->addWidget(muted);
-        auto *card = new PaleoEmptyStateLabel(
-            QStringLiteral("空态卡片 — 下一步动作指引写在这里"), &surface,
+        auto *emptyHost = new QWidget(&surface);
+        emptyHost->setMinimumHeight(110);
+        new PaleoEmptyStateLabel(
+            QStringLiteral("空态卡片 — 下一步动作指引写在这里"), emptyHost,
             PaleoEmptyStateLabel::Kind::Empty);
-        lay->addWidget(card, 1);
+        lay->addWidget(emptyHost, 1);
         surface.resize(420, 300);
-        QImage img(surface.size(), QImage::Format_ARGB32_Premultiplied);
-        QPainter p(&img);
-        surface.render(&p);
-        p.end();
-        img.save(dir + QLatin1Char('/') + name);
+        surface.show();
+        QTest::qWait(20);
+        surface.grab().save(dir + QLatin1Char('/') + name);
       };
-      render(PaleoTheme::Theme::Light, QStringLiteral("uxtheme_light.png"));
-      render(PaleoTheme::Theme::Dark, QStringLiteral("uxtheme_dark.png"));
-      QVERIFY(QFile::exists(dir + QLatin1Char('/') + "uxtheme_dark.png"));
+
+      const auto renderControls = [dir](PaleoTheme::Theme theme, const QString &name) {
+        PaleoTheme::applyTheme(theme);
+        QWidget root;
+        PaleoTheme::styleSurfaceContainer(&root, PaleoTheme::SurfaceRole::SurfaceAlt);
+        auto *outer = new QVBoxLayout(&root);
+        outer->setContentsMargins(16, 16, 16, 16);
+        outer->setSpacing(10);
+
+        auto *heading = new QLabel(QStringLiteral("Qlementine 原生控件矩阵"), &root);
+        PaleoTheme::styleSectionTitle(heading);
+        outer->addWidget(heading);
+
+        auto *btnRow = new QHBoxLayout;
+        auto *primary = new QPushButton(QStringLiteral("主操作"), &root);
+        paleo::pagesinternal::markPrimaryButton(primary);
+        auto *normal = new QPushButton(QStringLiteral("次操作"), &root);
+        auto *disabled = new QPushButton(QStringLiteral("已禁用"), &root);
+        disabled->setEnabled(false);
+        auto *tool = new QToolButton(&root);
+        tool->setText(QStringLiteral("工具"));
+        tool->setIcon(PaleoIcons::shellIcon(QStringLiteral("misc/library"), 16));
+        tool->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        tool->setCheckable(true);
+        tool->setChecked(true);
+        PaleoTheme::styleToolButton(tool);
+        btnRow->addWidget(primary);
+        btnRow->addWidget(normal);
+        btnRow->addWidget(disabled);
+        btnRow->addWidget(tool);
+        btnRow->addStretch();
+        outer->addLayout(btnRow);
+
+        auto *formBox = new QGroupBox(QStringLiteral("输入与选择"), &root);
+        auto *grid = new QGridLayout(formBox);
+        auto *edit = new QLineEdit(QStringLiteral("长庆油田 · T3y"), formBox);
+        auto *combo = new QComboBox(formBox);
+        combo->addItems({QStringLiteral("CGCS2000 / 3-degree"), QStringLiteral("WGS84 / UTM")});
+        auto *spin = new QSpinBox(formBox);
+        spin->setRange(0, 5000);
+        spin->setValue(2450);
+        auto *slider = new QSlider(Qt::Horizontal, formBox);
+        slider->setRange(0, 100);
+        slider->setValue(65);
+        auto *chk = new QCheckBox(QStringLiteral("启用约束网格"), formBox);
+        chk->setChecked(true);
+        auto *rad = new QRadioButton(QStringLiteral("深度域 (MD)"), formBox);
+        rad->setChecked(true);
+        grid->addWidget(edit, 0, 0);
+        grid->addWidget(combo, 0, 1);
+        grid->addWidget(spin, 1, 0);
+        grid->addWidget(slider, 1, 1);
+        grid->addWidget(chk, 2, 0);
+        grid->addWidget(rad, 2, 1);
+        outer->addWidget(formBox);
+
+        auto *tabs = new QTabWidget(&root);
+        auto *table = new QTableWidget(4, 3, tabs);
+        table->setAlternatingRowColors(true);
+        table->setHorizontalHeaderLabels({QStringLiteral("井名"), QStringLiteral("顶深(m)"), QStringLiteral("相")});
+        for (int r = 0; r < 4; ++r)
+        {
+          table->setItem(r, 0, new QTableWidgetItem(QStringLiteral("W-%1").arg(r + 1)));
+          table->setItem(r, 1, new QTableWidgetItem(QString::number(2400 + r * 35)));
+          table->setItem(r, 2, new QTableWidgetItem(r % 2 ? QStringLiteral("河道砂") : QStringLiteral("泥岩")));
+        }
+        table->selectRow(1);
+        PaleoTheme::applyDensityToViewTree(table);
+        tabs->addTab(table, QStringLiteral("数据表"));
+        auto *tree = new QTreeWidget(tabs);
+        tree->setHeaderLabel(QStringLiteral("工区图层"));
+        auto *grp = new QTreeWidgetItem(tree, {QStringLiteral("层位")});
+        new QTreeWidgetItem(grp, {QStringLiteral("T3y 等值线")});
+        new QTreeWidgetItem(grp, {QStringLiteral("井位点")});
+        tree->expandAll();
+        tabs->addTab(tree, QStringLiteral("图层树"));
+        outer->addWidget(tabs, 1);
+
+        auto *capRow = new QHBoxLayout;
+        capRow->addWidget(PaleoTheme::capsuleLabel(QStringLiteral("就绪"), PaleoTheme::CapsuleKind::Success, &root));
+        capRow->addWidget(PaleoTheme::capsuleLabel(QStringLiteral("待校核"), PaleoTheme::CapsuleKind::Warning, &root));
+        capRow->addWidget(PaleoTheme::capsuleLabel(QStringLiteral("缺源"), PaleoTheme::CapsuleKind::Error, &root));
+        auto *note = new QLabel(QStringLiteral("全局 QSS 为空，标准控件由 Qlementine 原生绘制"), &root);
+        PaleoTheme::styleMutedCaption(note);
+        capRow->addWidget(note, 1);
+        outer->addLayout(capRow);
+
+        root.resize(640, 480);
+        root.show();
+        QTest::qWait(20);
+        root.grab().save(dir + QLatin1Char('/') + name);
+      };
+
+      const auto renderRibbon = [dir](PaleoTheme::Theme theme, const QString &name) {
+        PaleoTheme::applyTheme(theme);
+        PaleoRibbon::prepareLibrary();
+        SARibbonMainWindow win(nullptr, SARibbonMainWindowStyles(SARibbonMainWindowStyleFlag::UseRibbonMenuBar) |
+                                            SARibbonMainWindowStyleFlag::UseNativeFrame);
+        win.setWindowTitle(QStringLiteral("Paleo Workbench · P2"));
+        auto *bar = win.ribbonBar();
+        bar->setRibbonStyle(SARibbonBar::RibbonStyleCompactThreeRow);
+        auto *catData = bar->addCategoryPage(QStringLiteral("数据管理"));
+        bar->addCategoryPage(QStringLiteral("地层对比"));
+        bar->addCategoryPage(QStringLiteral("古地理编图"));
+        auto *panel = catData->addPanel(QStringLiteral("工程"));
+        auto *actOpen = new QAction(PaleoIcons::shellIcon(QStringLiteral("misc/library"), 24),
+                                    QStringLiteral("打开"), &win);
+        panel->addLargeAction(actOpen);
+        auto *center = new QWidget(&win);
+        PaleoTheme::styleSurfaceContainer(center, PaleoTheme::SurfaceRole::Surface);
+        auto *clay = new QVBoxLayout(center);
+        auto *title = new QLabel(QStringLiteral("工作区画布容器（SARibbon + Qlementine）"), center);
+        PaleoTheme::styleSectionTitle(title);
+        clay->addWidget(title);
+        auto *b = new QPushButton(QStringLiteral("运行"), center);
+        paleo::pagesinternal::markPrimaryButton(b);
+        clay->addWidget(b);
+        clay->addStretch();
+        win.setCentralWidget(center);
+        auto *dock = new QDockWidget(QStringLiteral("图层树"), &win);
+        auto *tree = new QTreeWidget(dock);
+        tree->setHeaderHidden(true);
+        auto *g = new QTreeWidgetItem(tree, {QStringLiteral("基础地理")});
+        new QTreeWidgetItem(g, {QStringLiteral("井位")});
+        tree->expandAll();
+        dock->setWidget(tree);
+        win.addDockWidget(Qt::LeftDockWidgetArea, dock);
+        win.resize(900, 520);
+        win.show();
+        QCoreApplication::processEvents(); // Finish SARibbon's constructor singleShot(0) theme reset.
+        PaleoRibbon::applyTheme(&win, PaleoTheme::shellStyleSheet());
+        QTest::qWait(30);
+        win.grab().save(dir + QLatin1Char('/') + name);
+      };
+
+      renderCard(PaleoTheme::Theme::Light, QStringLiteral("uxtheme_light.png"));
+      renderCard(PaleoTheme::Theme::Dark, QStringLiteral("uxtheme_dark.png"));
+      renderControls(PaleoTheme::Theme::Light, QStringLiteral("uxtheme_controls_light.png"));
+      renderControls(PaleoTheme::Theme::Dark, QStringLiteral("uxtheme_controls_dark.png"));
+      renderRibbon(PaleoTheme::Theme::Light, QStringLiteral("uxtheme_ribbon_light.png"));
+      renderRibbon(PaleoTheme::Theme::Dark, QStringLiteral("uxtheme_ribbon_dark.png"));
+      QVERIFY(QFile::exists(dir + QLatin1Char('/') + "uxtheme_controls_dark.png"));
+      QVERIFY(QFile::exists(dir + QLatin1Char('/') + "uxtheme_ribbon_dark.png"));
       PaleoTheme::applyLightTheme();
     }
 };

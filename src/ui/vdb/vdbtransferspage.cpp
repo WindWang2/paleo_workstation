@@ -100,7 +100,7 @@ VdbTransferRecordsPage::VdbTransferRecordsPage(QWidget *parent) : QWidget(parent
   m_empty->setObjectName(QStringLiteral("vdbRecordsEmptyState"));
   m_empty->setAlignment(Qt::AlignCenter);
   m_empty->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(m_empty, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_empty);
   emptyLayout->addStretch(1);
   // 不给对齐标志：带对齐的条目只拿 sizeHint 的高度（一行），窄下来折出的行会被裁。上下居中交给两段弹力，
   // 左右居中是标签自己的对齐。

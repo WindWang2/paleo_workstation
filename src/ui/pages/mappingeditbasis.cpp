@@ -40,9 +40,7 @@ MappingEditBasis::MappingEditBasis(MappingWorkbench *workbench, QWidget *parent)
   m_autoStatus->setWordWrap(true);
   m_autoStatus->setTextFormat(Qt::PlainText);
   m_autoStatus->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  PaleoTheme::applyThemedStyleSheet(m_autoStatus, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(m_autoStatus);
   outer->addWidget(m_autoStatus);
 
   m_content = new QWidget(group);

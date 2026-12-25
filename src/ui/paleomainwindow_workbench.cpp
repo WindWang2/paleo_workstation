@@ -167,6 +167,13 @@ void showConsistencyReport(
   dialog->raise();
   dialog->activateWindow();
 }
+QString rewriteWorkbenchError(const QgisProjectService *projectSvc, const QString &error) {
+  if (projectSvc && !projectSvc->projectPath().isEmpty() &&
+      !projectSvc->allowsProjectWritesAt(QFileInfo(projectSvc->projectPath()).absolutePath()) &&
+      error.contains(QStringLiteral("另一个实例锁定")))
+    return PaleoMainWindow::tr("工程位于数据盘以外，本实例只读——写入操作已拒绝");
+  return error;
+}
 } // namespace
 
 namespace {
@@ -455,10 +462,10 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
           });
   connect(workbench, &MappingWorkbench::errorOccurred, this,
           [this, pages](const QString &error) {
-            statusBar()->showMessage(error, 15000);
-            for (auto *page : pages)
-              page->showMessage(error);
-            PaleoNotify::warning(this, tr("编图操作未完成"), error);
+            const QString shown = rewriteWorkbenchError(m_projectSvc, error);
+            statusBar()->showMessage(shown, 15000);
+            for (auto *page : pages) page->showMessage(shown);
+            PaleoNotify::warning(this, tr("编图操作未完成"), shown);
           });
   // #994：选择服务缺席的宿主不接切层联动（回调内已判空，这里连 connect 都省）。
   if (m_selection) {
@@ -920,6 +927,7 @@ void PaleoMainWindow::attachClusterInspector(MappingWorkbench *workbench, const 
   inspector->setReadOnly(isProjectReadOnly());
   tasks->setParent(tabs);
   tabs->addTab(tasks, tr("任务"));
+  tasks->show();
   tabs->addTab(inspector, tr("选中上下文"));
   if (m_workbenchShell && m_workbenchShell->inspector()) m_workbenchShell->inspector()->setTaskParamsWidget(tabs);
   else if (scroll) scroll->setWidget(tabs);

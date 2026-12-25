@@ -22,6 +22,7 @@
 #include "../domain/arearules.h"
 #include "../domain/wellnumeric.h"
 #include <algorithm>
+#include <cmath>
 using namespace paleo::data;
 using namespace paleo::stratigraphy;
 namespace { QString text(const std::string &s) { return QString::fromUtf8(s); }
@@ -56,6 +57,61 @@ bool cachedCurveWells(const QString &project, QList<StratigraphyWell> &wells) {
  }
  // Match DataService::listWells (SQLite BINARY order on UTF-8 names).
  std::sort(wells.begin(),wells.end(),[](const auto &a,const auto &b){return a.name.toUtf8()<b.name.toUtf8();});
+ return true;
+}
+
+bool captureReadOnlyPreviewSnapshot(const DataService &service,
+                                    const CorrelationInputRequest &request,
+                                    CorrelationInputSnapshot &result,
+                                    std::string &error,
+                                    const CancelCheck &cancelled) {
+ result={};
+ CorrelationInputSnapshot snapshot;
+ long long totalValues=0;
+ for(const auto &selection:request.wells) {
+  if(cancelled&&cancelled()){error="操作已取消";return false;}
+  CorrelationWellInput input;
+  input.wellId=selection.wellId;
+  input.curveId=selection.curveId;
+  input.processed=selection.processed;
+  if(!service.readWellInfo(selection.wellId,input.well,error,false))return false;
+  CurveWindowResult window;
+  CurveReadOptions opts;
+  opts.cancelled=cancelled;
+  opts.maxSamples=std::min(1000000LL,16000000-totalValues);
+  if(!service.readCurveDepthWindow(selection.curveId,request.firstDepth,request.lastDepth,
+                                   selection.processed,window,error,opts))return false;
+  input.depthInfo=window.depthInfo;
+  auto slice=std::move(window.curve);
+  totalValues+=static_cast<long long>(slice.depths.size());
+  if(totalValues>16000000){error="输入曲线超过本次1600万样点预算，请缩小井组或深度区间";return false;}
+  if(slice.depths.empty()){error="所选曲线在请求区间没有样点";return false;}
+  input.logTvdValues=std::move(window.tvdValues);
+  input.logTvdssValues=std::move(window.tvdssValues);
+  input.rawLogValues=slice.rawValues;
+  input.sourceQuality=slice.quality;
+  input.log.id="source-curve-"+std::to_string(slice.curveId);
+  input.log.name=slice.name;
+  input.log.kind="SOURCE_LOG";
+  input.log.unit=slice.unit;
+  input.log.axisKind=input.depthInfo.depthType;
+  input.log.axisUnit=input.depthInfo.depthUnit;
+  input.log.axis=slice.depths;
+  input.log.values=slice.values;
+  input.log.quality.resize(slice.values.size(),0);
+  for(size_t i=0;i<input.log.values.size();++i) {
+   if(!std::isfinite(input.log.axis[i])){error="输入曲线含无效深度；请先核对源资料";return false;}
+   if((slice.quality[i]&1)||!std::isfinite(input.log.values[i])) {
+    input.log.values[i]=Missing;
+    input.log.quality[i]=1;
+   }
+  }
+  if(input.depthInfo.depthType.empty()||input.depthInfo.depthUnit.empty())
+   input.warnings.push_back("曲线深度类型或单位尚未确认");
+  input.warnings.push_back("当前工程为只读模式，仅预览井曲线（未写入输入快照）");
+  snapshot.wells.push_back(std::move(input));
+ }
+ result=std::move(snapshot);
  return true;
 }
 
@@ -146,12 +202,16 @@ void StratigraphyWorkflow::loadWells(const QList<qlonglong>& wells){runCalculati
 void StratigraphyWorkflow::derive(const QString& segment){runCalculation({},3,segment);}
 void StratigraphyWorkflow::propagate(const QList<StratigraphyAssignment>& assignments,const QString& segment){runCalculation({},4,segment,assignments);}
 void StratigraphyWorkflow::runCalculation(const QList<qlonglong> &wells,int mode,const QString& segment,const QList<StratigraphyAssignment>& assignments) {
- if(isRunning()||!d->tasks||d->path.isEmpty()||d->readOnly||(wells.isEmpty()&&mode<3)) {emit statusChanged(tr("请打开可写工程并选择井，等待当前任务完成"));return;}
- const auto path=d->path.toStdString();const auto generation=d->generation;
+ if(isRunning()){emit statusChanged(tr("当前任务正在运行，请稍候完成"));return;}
+ if(!d->tasks||d->path.isEmpty()){emit statusChanged(tr("请先打开工程"));return;}
+ if(d->readOnly&&mode!=2){emit statusChanged(tr("当前工程为只读模式，无法执行计算或修改；仍可点击「加载井道图」预览曲线"));return;}
+ if(wells.isEmpty()&&mode<3){emit statusChanged(tr("请先在左侧勾选至少一口井"));return;}
+ const auto path=d->path.toStdString();const auto generation=d->generation;const bool readOnlyPreview=(d->readOnly&&mode==2);
  auto result=std::make_shared<InterpretationDocument>(d->document);const auto preferred=d->preferred;
- auto *task=d->tasks->start(tr("地层对比"),[path,wells,mode,segment,assignments,result,preferred](PaleoTask *task)->QString {
+ auto *task=d->tasks->start(tr("地层对比"),[path,wells,mode,segment,assignments,result,preferred,readOnlyPreview](PaleoTask *task)->QString {
   try {
-   DataService service;std::string error;require(service.openProject(path,error),error);
+   DataService service;std::string error;
+   require(readOnlyPreview?service.openProjectReadOnly(path,error):service.openProject(path,error),error);
    const auto g=paleo::stratigraphy_native::geometry(service,result->viewStateJson);const CancelCheck cancel=[task]{return task->cancelRequested();};
    if(mode==2) {
     CorrelationInputRequest preview;
@@ -171,7 +231,11 @@ void StratigraphyWorkflow::runCalculation(const QList<qlonglong> &wells,int mode
      if(chosen!=preferred.wells.end()&&std::any_of(curves.begin(),curves.end(),[&](const auto& curve){return curve.id==chosen->curveId&&curve.count>0;}))input.curveId=chosen->curveId;
      preview.wells.push_back(input);
     }
-    CorrelationInputSnapshot snapshot;require(service.captureCorrelationInputs(preview,snapshot,error,cancel),error);
+    CorrelationInputSnapshot snapshot;
+    if(readOnlyPreview)
+     require(captureReadOnlyPreviewSnapshot(service,preview,snapshot,error,cancel),error);
+    else
+     require(service.captureCorrelationInputs(preview,snapshot,error,cancel),error);
     InterpretationDocument loaded;loaded.id=QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
     loaded.name="地层对比";loaded.created=QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs).toStdString();
     loaded.profile=result->profile;loaded.viewStateJson=result->viewStateJson;loaded.snapshot=std::move(snapshot);loaded.projectId=loaded.snapshot.projectId;
@@ -248,10 +312,11 @@ void StratigraphyWorkflow::runCalculation(const QList<qlonglong> &wells,int mode
    return {};
   }catch(const std::exception &e){return QString::fromUtf8(e.what());}
  });d->task=task;emit busyChanged(true);
- connect(task,&PaleoTask::finished,this,[this,task,result,generation,mode] {
+ emit statusChanged(mode==2?tr("正在加载 %1 口井道图…").arg(wells.size()):tr("正在执行地层对比计算…"));
+ connect(task,&PaleoTask::finished,this,[this,task,result,generation,mode,readOnlyPreview] {
   if(generation!=d->generation)return;d->task=nullptr;emit busyChanged(false);
   if(task->state()!=PaleoTask::State::Succeeded){emit statusChanged(task->errorText());return;}
-  d->history.clear();d->future.clear();d->document=std::move(*result);d->dirty=true;emit documentReplaced();QStringList diagnostics;
+  d->history.clear();d->future.clear();d->document=std::move(*result);d->dirty=!readOnlyPreview;emit documentReplaced();QStringList diagnostics;
   for(const auto &w:d->document.wells)for(const auto &message:w.warnings)diagnostics.append(text(message));
   diagnostics.removeDuplicates();emit changed();
   emit statusChanged(mode==2?tr("已加载 %1 口井，可直接进行 MD 地层对比与界线编辑。资料诊断在“更多设置与历史”中查看。").arg(d->document.wells.size())

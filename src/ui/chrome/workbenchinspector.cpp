@@ -153,7 +153,8 @@ void WorkbenchInspector::setTaskParamsWidget(QWidget *widget) {
     return;
   if (m_taskParamsWidget) {
     m_taskLay->removeWidget(m_taskParamsWidget);
-    m_taskParamsWidget->hide();
+    if (!widget || !widget->isAncestorOf(m_taskParamsWidget))
+      m_taskParamsWidget->hide();
   }
   m_taskParamsWidget = widget;
   if (m_taskParamsWidget) {

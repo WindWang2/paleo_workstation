@@ -12,6 +12,7 @@
 #include "../../services/paleotaskservice.h"
 #include "../../services/seismictaskservice.h"
 #include "../../services/workspace/viewdescriptor.h"
+#include "../../ui/docking/shellwidgetregistry.h"
 #include "../../ui/host/ipaleoshellhost.h"
 #include "../../ui/host/viewregistry.h"
 #include "../../ui/paleoicons.h"
@@ -43,7 +44,8 @@ seismic::SeismicSectionView *resolveActiveSectionView(
       if (mw->isAncestorOf(sv) || sv == mw) return sv;
     }
   }
-  const auto views = mw->findChildren<seismic::SeismicSectionView *>();
+  const auto views = paleo::docking::ShellWidgetRegistry::findAllIn<seismic::SeismicSectionView>(
+      mw, QStringLiteral("seismicSectionView"));
   // 2. Prefer the focused pane inside a visible CompositeViewTab.
   for (auto *v : views) {
     if (v && v->isVisible() && v->property("paleo.paneFocused").toBool()) return v;
@@ -304,18 +306,16 @@ void attachWindowSeismicSectionObjects(
     paleo::seismicobj::SeismicSectionObjectController *controller) {
   QWidget *mw = shell.mainWindowWidget();
   if (!mw || !controller) return;
-  if (shell.findDockWidget(QStringLiteral("seismicSectionObjectsDock"))) return;
+  const QString panelId = QStringLiteral("seismicSectionObjectsDock");
+  if (!shell.hasPanel(panelId)) return;
+  if (shell.panelContent(panelId) != nullptr) return;
 
   auto *panel = new paleo::seismicobj::SeismicSectionObjectPanel(controller, mw);
   panel->setReadOnly(shell.isProjectReadOnly());
-
-  QDockWidget *dock = shell.addDomainDock(
-      QStringLiteral("seismicSectionObjectsDock"),
-      QCoreApplication::translate("PaleoMainWindow", "地震剖面对象"),
-      Qt::RightDockWidgetArea,
-      panel,
-      QStringLiteral("pagePanelDock"),
-      true);
+  if (!shell.setPanelContent(panelId, panel)) {
+    panel->deleteLater();
+    return;
+  }
 
   const QPointer<paleo::seismicobj::SeismicSectionObjectPanel> safePanel(panel);
   shell.registerReadOnlyHook([safePanel](bool readOnly) {
@@ -375,7 +375,8 @@ void attachWindowSeismicSectionObjects(
   wireOneStepSectionDraw(app, shell, controller, overlay);
   bindProjectSectionTo3DCommand(mw, shell, controller);
 
-  auto *secDock = mw->findChild<seismic::SeismicSectionDockWidget *>(QStringLiteral("seismicSectionDock"));
+  auto *secDock = paleo::docking::ShellWidgetRegistry::findIn<seismic::SeismicSectionDockWidget>(
+      mw, QStringLiteral("seismicSectionDock"));
   const QPointer<QWidget> safeMwRes(mw);
   const QPointer<seismic::SeismicSectionDockWidget> safeDockRes(secDock);
   const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtlRes(controller);
@@ -461,31 +462,22 @@ void attachWindowSeismicSectionObjects(
         if (safeOverlayForDock) safeOverlayForDock->focusSectionExtent(sec);
       });
 
-  const QPointer<QDockWidget> safeDock(dock);
+  const QPointer<QWidget> safeMw(mw);
   shell.bindCommand(
       QStringLiteral("view.seismicSectionObjects"),
-      [safeDock](const paleo::command::CommandContext &, const QVariantMap &) {
-        if (!safeDock) return;
-        safeDock->show();
-        safeDock->raise();
+      [&shell, safeMw, panelId](const paleo::command::CommandContext &, const QVariantMap &) {
+        if (!safeMw || !shell.hasPanel(panelId)) return;
+        shell.setPanelVisible(panelId, true);
+        shell.raisePanel(panelId);
       },
-      [safeDock](const paleo::command::CommandContext &) {
+      [&shell, safeMw, panelId](const paleo::command::CommandContext &) {
         paleo::command::CommandState st;
-        st.enabled = !safeDock.isNull();
+        st.enabled = safeMw && shell.hasPanel(panelId);
         if (!st.enabled) {
           st.reason = QCoreApplication::translate("PaleoMainWindow", "地震剖面对象面板不可用");
         }
         return st;
       });
-
-  shell.addRibbonLargeAction(
-      QStringLiteral("ribbonPanel.predict.compare"),
-      QStringLiteral("ribbonPredictSeismicSectionObjects"),
-      PaleoIcons::qgisTheme(QLatin1String("mActionAddPolyline.svg")),
-      QCoreApplication::translate("PaleoMainWindow", "剖面对象"),
-      QCoreApplication::translate("PaleoMainWindow",
-                                  "管理地震剖面数据对象、地层属性、平面测线与点位标注联动"),
-      QStringLiteral("view.seismicSectionObjects"));
 }
 
 } // namespace paleo::app::plugins::detail

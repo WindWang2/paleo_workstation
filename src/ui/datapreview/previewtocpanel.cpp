@@ -51,8 +51,7 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
   lay->setSpacing(PaleoTheme::tokens().spacingXs);
 
   auto *title = new QLabel( QObject::tr( "图层" ), this );
-  PaleoTheme::applyThemedStyleSheet(
-      title, [] { return PaleoTheme::sectionTitleStyleSheet(); } );
+  PaleoTheme::styleSectionTitle(title);
   lay->addWidget( title );
 
   // 列表空态指引（goal/ui-experience-polish：列表空时不静默）——共享
@@ -88,8 +87,7 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
 
   auto *emptyPage = new QLabel( QObject::tr( "选择一个图层查看快调" ), m_quickPanel );
   emptyPage->setAlignment( Qt::AlignCenter );
-  PaleoTheme::applyThemedStyleSheet(
-      emptyPage, [] { return PaleoTheme::mutedCaptionStyleSheet(); } );
+  PaleoTheme::styleMutedCaption(emptyPage);
   m_quickPanel->addWidget( emptyPage );
 
   // 页 1：栅格快调（D4.3 色带/拉伸/反转 + 手动值域）
@@ -246,8 +244,7 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
   auto *legendLay = new QVBoxLayout( m_legendBox );
   legendLay->setContentsMargins(0, PaleoTheme::tokens().spacingSm, 0, 0);
   auto *legendTitle = new QLabel( QObject::tr( "图例" ), m_legendBox );
-  PaleoTheme::applyThemedStyleSheet(
-      legendTitle, [] { return PaleoTheme::sectionTitleStyleSheet(); } );
+  PaleoTheme::styleSectionTitle(legendTitle);
   legendLay->addWidget( legendTitle );
   m_legendContent = new QLabel( m_legendBox );
   m_legendContent->setObjectName( QStringLiteral( "previewLegendContent" ) );

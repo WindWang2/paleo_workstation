@@ -55,6 +55,8 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT SubIntervalSelectorBar : public QWidget
     void insertLeadingWidget( QWidget *widget );
     // 窄画布折成两行（界限+方案/修订 / 层段+状态）时为 true。
     bool isWrapped() const;
+    // 嵌入固定单行工具条（如 WorkbenchContextToolbar）时禁止折成两行。
+    void setAllowWrap( bool allow );
 
     // 测试/状态栏：当前选中的显示名；无选择时为空。
     QString currentDisplayName() const;
@@ -125,4 +127,5 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT SubIntervalSelectorBar : public QWidget
     paleo::strat::UnitSelection m_current;
     bool m_block = false;
     bool m_fromDataService = false;
+    bool m_allowWrap = true;
 };

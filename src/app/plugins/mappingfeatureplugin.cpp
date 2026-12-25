@@ -8,6 +8,7 @@
 #include "../../qgis/qgistopologyguard.h"
 #include "../../services/host/ipaleoappcontext.h"
 #include "../../services/workspace/viewdescriptor.h"
+#include "../../ui/docking/shellwidgetregistry.h"
 #include "../../ui/host/ipaleoshellhost.h"
 #include "../../ui/pages/datalist.h"
 #include "../../ui/sourcesinkdrawcontroller.h"
@@ -149,7 +150,8 @@ void attachSourceSinkInspector(
 {
   if ( !app || !mw || !sourceSinkCtl )
     return;
-  auto *inspector = mw->findChild<WorkspaceInspectorPanel *>( QStringLiteral( "workspaceInspectorPanel" ) );
+  auto *inspector = paleo::docking::ShellWidgetRegistry::findIn<WorkspaceInspectorPanel>(
+      mw, QStringLiteral("workspaceInspectorPanel"));
   if ( !inspector )
     return;
   auto *ssInsp = new SourceSink::SourceSinkInspectorWidget( sourceSinkCtl, inspector );
@@ -188,6 +190,15 @@ QStringList MappingFeaturePlugin::dependsOn() const {
   return {QStringLiteral("paleo.data_preview"),
           QStringLiteral("paleo.stratigraphy"),
           QStringLiteral("paleo.seismic")};
+}
+
+paleo::host::PluginShellDeclaration MappingFeaturePlugin::shellDeclaration() const {
+  paleo::host::PluginShellDeclaration decl;
+  decl.modules.append({QStringLiteral("predict"), "单井", QStringLiteral("analytics"),
+                       QStringLiteral("view.stage.predict"), 30});
+  decl.modules.append({QStringLiteral("compose"), "编图", QStringLiteral("map"),
+                       QStringLiteral("view.stage.compose"), 50});
+  return decl;
 }
 
 paleo::VoidResult MappingFeaturePlugin::initialize(paleo::host::IPaleoAppContext &app) {
@@ -349,7 +360,8 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
                       m_sourceSinkCtl->promptExportVector(mwPtr.data());
                     });
 
-  if (auto *listPanel = mw->findChild<DataListPanel *>()) {
+  if (auto *listPanel = paleo::docking::ShellWidgetRegistry::findIn<DataListPanel>(
+          mw, QStringLiteral("dataListPanel"))) {
     connect(listPanel, &DataListPanel::sourceSinkActivated, this,
             [this, mwPtr, shellPtr = &shell](const QString &assetId) {
               if (!m_sourceSinkCtl) return;

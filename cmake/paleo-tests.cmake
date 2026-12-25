@@ -548,7 +548,7 @@ add_paleo_test(tst_sequenceframework_ui LIBS paleo_domain paleo_services_core pa
 # namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具
 # 依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。迁移后仅修正
 # ../src、perfbudget_relax 与 uipolish fixture 相对包含层级。
-add_paleo_test_batch(tst_shell_task_ui_batch MODULE ui LIBS paleo_services_capability paleo_services_runtime paleo_store paleo_ui_common paleo_ui_notify paleo_ui_shell paleo_ui_theme TESTS tst_dockmanager tst_notifications tst_releasepanel tst_ribboncollapse tst_taskpanel tst_taskservice SOURCES tests/ui/tst_dockmanager.cpp tests/ui/tst_notifications.cpp tests/ui/tst_releasepanel.cpp tests/ui/tst_ribboncollapse.cpp tests/ui/tst_taskpanel.cpp tests/ui/tst_taskservice.cpp)
+add_paleo_test_batch(tst_shell_task_ui_batch MODULE ui LIBS paleo_services_capability paleo_services_runtime paleo_store paleo_ui_common paleo_ui_notify paleo_ui_shell paleo_ui_theme TESTS tst_dockmanager tst_notifications tst_releasepanel tst_taskpanel tst_taskservice SOURCES tests/ui/tst_dockmanager.cpp tests/ui/tst_notifications.cpp tests/ui/tst_releasepanel.cpp tests/ui/tst_taskpanel.cpp tests/ui/tst_taskservice.cpp)
 # ---- merged worktree waves ----
 # 方向50：IO 容错、导入诊断、SDK 消费与工作簿边角回归。
 add_paleo_test(tst_wellfileparsers LIBS paleo_io MODULE io)
@@ -646,8 +646,6 @@ add_paleo_test(tst_webviewpanel LIBS paleo_ui_common paleo_ui_shell paleo_ui_the
 # ---- wave3/ux-consistency ----
 # (fonts qrc + theme singleton live in paleo_core below; UI-domain tests here)
 add_paleo_test(tst_uxtheme LIBS paleo_ui_common paleo_ui_data paleo_ui_icons paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_ui_theme paleo_ui_wellcomposite MODULE ui_common)
-# tst_ribboncollapse（#860 Office 式分组自适应折叠）已并入上方 #980 第四十八批 runner。
-add_paleo_test(tst_ribbontitlefit LIBS paleo_ui_shell paleo_ui_theme MODULE ui_shell)  # #860 标题行页签优先（scale 2）
 if(PALEO_HAVE_ORT)
   add_paleo_test(tst_onnx LIBS paleo_ai MODULE ai)
   add_paleo_test(tst_onnxsessions LIBS paleo_ai paleo_onnx_fixture MODULE ai)

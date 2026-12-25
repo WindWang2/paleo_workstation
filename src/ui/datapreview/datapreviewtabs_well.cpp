@@ -270,8 +270,7 @@ QWidget *DataPreviewTabs::buildWellBody(const CatalogAsset &asset, const QString
       grid->addWidget(caption8(k, info));
       auto *v = valueLabel(val, info, mono);
       if (muted)
-        PaleoTheme::applyThemedStyleSheet(
-            v, [] { return PaleoTheme::mutedCaptionStyleSheet(); }); // text-muted
+        PaleoTheme::styleMutedCaption(v); // text-muted
       grid->addWidget(v);
     };
     if (rec)

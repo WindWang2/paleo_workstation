@@ -560,8 +560,7 @@ public:
     lay->setContentsMargins(0, 0, 0, 0);
     lay->setSpacing(PaleoTheme::tokens().spacingXs);
     auto *cap = new QLabel(tr("标签"), this);
-    PaleoTheme::applyThemedStyleSheet(cap,
-                                      [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(cap);
     lay->addWidget(cap);
     m_host = new QWidget(this);
     m_host->setObjectName(QStringLiteral("tagCloudHost"));
@@ -570,8 +569,7 @@ public:
     lay->addWidget(m_host);
     m_empty = new QLabel(tr("尚无标签 — 选中资产后右键「打标签」"), this);
     m_empty->setObjectName(QStringLiteral("tagCloudEmpty"));
-    PaleoTheme::applyThemedStyleSheet(m_empty,
-                                      [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(m_empty);
     lay->addWidget(m_empty);
   }
 
@@ -642,8 +640,7 @@ public:
     m_text->setObjectName(QStringLiteral("filterEmptyText"));
     m_text->setWordWrap(true);
     m_text->setAlignment(Qt::AlignCenter);
-    PaleoTheme::applyThemedStyleSheet(m_text,
-                                      [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(m_text);
     lay->addWidget(m_text);
     auto *row = new QWidget(this);
     auto *rl = new QHBoxLayout(row);

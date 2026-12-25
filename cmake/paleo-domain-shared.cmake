@@ -211,7 +211,6 @@ paleo_add_core_shared(paleo_shell
     paleo_domain_ui_wells
     paleo_domain_ui_seismic
     paleo_domain_ui_workspace
-    paleo_saribbon
     paleo_sbm
     paleo_seismic_sbm_facade
     paleo_deps

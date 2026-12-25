@@ -1,6 +1,8 @@
 // 层：视图
 // paleomainwindow_attach_shell — 壳面与全局组件接线（W4 拆分段）
-#include "ribbontitlefit.h"
+#include "ui/docking/shellwidgetregistry.h"
+#include "ui/chrome/workbenchinspector.h"
+#include "ui/chrome/workbenchshell.h"
 #include "../services/previewdoc.h"
 #include "workspacefocus.h"
 #include "workspacedockdocuments.h"
@@ -16,7 +18,6 @@
 #include "../qgis/commandlocatorfilter.h"
 
 #include "paleoicons.h"
-#include "paleoribbon.h"
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/qgislayerservice.h"
@@ -159,155 +160,129 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
             });
   wireWorkspaceTaskStatus(taskSvc);
 
-  // ---- ribbon 右侧组的搜索槽 + 快速访问栏的保存 ----
-  if (auto *topBar = findChild<QWidget *>(QStringLiteral("locatorSlot")))
+  // ---- 搜索定位器（嵌入标题栏）+ 保存工程命令 ----
+  if (m_layerSvc && m_selection && m_canvasCtl)
   {
-    if (m_layerSvc && m_selection && m_canvasCtl)
-    {
-      auto *locatorWidget = new QgsLocatorWidget(topBar);
-      locatorWidget->setObjectName(QStringLiteral("paleoLocator"));
-      locatorWidget->setMapCanvas(m_canvasCtl->canvas());
-      const QString locatorKey = paleo::shortcuts::displayKey(
-          paleo::shortcuts::keyFor(QStringLiteral("main.locator.focus")));
-      locatorWidget->setPlaceholderText(
-          locatorKey.isEmpty() ? tr("搜索命令、井、层位")
-                               : tr("搜索命令、井、层位  %1").arg(locatorKey));
-      // QGIS 定位器把 Tab 留给补全/下一条、Esc 只收结果列表：键盘进了搜索框
-      // 就出不来。装 Esc 出口（Tab 不动）；顺手给输入框补无障碍名。
-      installLocatorKeyboardExit(locatorWidget);
-      for (auto *edit : locatorWidget->findChildren<QLineEdit *>())
-        if (edit->inherits("QgsLocatorLineEdit") && edit->accessibleName().isEmpty())
-          edit->setAccessibleName(tr("搜索命令、井位和层位"));
+    auto *locatorWidget = new QgsLocatorWidget(this);
+    locatorWidget->setObjectName(QStringLiteral("paleoLocator"));
+    locatorWidget->setMapCanvas(m_canvasCtl->canvas());
+    const QString locatorKey = paleo::shortcuts::displayKey(
+        paleo::shortcuts::keyFor(QStringLiteral("main.locator.focus")));
+    locatorWidget->setPlaceholderText(
+        locatorKey.isEmpty() ? tr("搜索命令、井、层位")
+                             : tr("搜索命令、井、层位  %1").arg(locatorKey));
+    // QGIS 定位器把 Tab 留给补全/下一条、Esc 只收结果列表：键盘进了搜索框
+    // 就出不来。装 Esc 出口（Tab 不动）；顺手给输入框补无障碍名。
+    installLocatorKeyboardExit(locatorWidget);
+    for (auto *edit : locatorWidget->findChildren<QLineEdit *>())
+      if (edit->inherits("QgsLocatorLineEdit") && edit->accessibleName().isEmpty())
+        edit->setAccessibleName(tr("搜索命令、井位和层位"));
 
-      // Wells filter: resolve the declared "wells" layer lazily (instantiate
-      // on demand — the search must not force materialization at open time).
-      WellLocatorFilter::WellLayerProvider wellProvider = [this]() {
-        QPair<QgsVectorLayer *, QString> out{nullptr, QString()};
-        QgsMapLayer *l = m_layerSvc->layer(QStringLiteral("wells"));
-        if (!l)
-          l = m_layerSvc->instantiate(QStringLiteral("wells"));
-        auto *vl = qobject_cast<QgsVectorLayer *>(l);
-        if (!vl)
-          return out;
-        const int nameIdx = vl->fields().lookupField(QStringLiteral("name"));
-        out.first = vl;
-        out.second = nameIdx >= 0 ? QStringLiteral("name")
-                                  : (vl->fields().isEmpty() ? QString()
-                                                            : vl->fields().at(0).name());
+    WellLocatorFilter::WellLayerProvider wellProvider = [this]() {
+      QPair<QgsVectorLayer *, QString> out{nullptr, QString()};
+      QgsMapLayer *l = m_layerSvc->layer(QStringLiteral("wells"));
+      if (!l)
+        l = m_layerSvc->instantiate(QStringLiteral("wells"));
+      auto *vl = qobject_cast<QgsVectorLayer *>(l);
+      if (!vl)
         return out;
-      };
-      locatorWidget->locator()->registerFilter(
-          new WellLocatorFilter(wellProvider, m_canvasCtl->canvas()));
+      const int nameIdx = vl->fields().lookupField(QStringLiteral("name"));
+      out.first = vl;
+      out.second = nameIdx >= 0 ? QStringLiteral("name")
+                                : (vl->fields().isEmpty() ? QString()
+                                                          : vl->fields().at(0).name());
+      return out;
+    };
+    locatorWidget->locator()->registerFilter(
+        new WellLocatorFilter(wellProvider, m_canvasCtl->canvas()));
 
-      HorizonLocatorFilter::HorizonListProvider horizonProvider = [this]() {
-        QStringList hs;
-        QVector<LayerDeclaration> declared;
-        QString manifestErr;
-        if (!m_layerSvc || !m_layerSvc->tryDeclared(&declared, &manifestErr))
-        {
-          QgsMessageLog::logMessage(tr("层位搜索：图层清单读取失败：%1")
-                                        .arg(manifestErr),
-                                    QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
-          return hs;
-        }
-        for (const LayerDeclaration &d : declared)
-          if (!d.horizon.isEmpty() && !hs.contains(d.horizon) &&
-              !(m_selection ? m_selection->isRetiredAnalysisHorizon(d.horizon) : paleo::strat::isRetiredLayerHorizon(d.horizon)))
-            hs << d.horizon;
-        hs.sort();
-        return hs;
-      };
-      HorizonLocatorFilter::ActivateFn activate = [this](const QString &h) {
-        // 与 HorizonChipBar 同一拦截口径：编辑中切层位会在 releaseHorizon
-        // 里静默回滚丢编辑成果（历史上还绕过 busy 释放）。定位器入口必须
-        // 同样拒绝并说明原因，而不是开一条丢数据的旁路。
-        QString editingName;
-        if (m_layerSvc && m_layerSvc->isEditingAnyLayer(&editingName))
-        {
-          QgsMessageLog::logMessage(
-              tr("正在编辑「%1」——先保存或放弃编辑，再切换层位（定位器切换已拒绝）")
-                  .arg(editingName),
-              QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
-          return;
-        }
-        if (!locatorHorizonAccepted(m_layerSvc, h))
-          return;
-        if (m_selection)
-          m_selection->setActiveHorizon(h);
-      };
-      locatorWidget->locator()->registerFilter(
-          new HorizonLocatorFilter(horizonProvider, activate));
-      locatorWidget->locator()->registerFilter(new CommandLocatorFilter( // U1：Ctrl+K 搜命令（禁用带原因）
-          [this] { return commandLocatorEntries(); }, [this](const QString &id) { triggerCommandFromLocator(id); }));
-      // Note: no IssueLocatorFilter registration — the validation workflow keeps no queryable issue
-      // store (permanently-empty provider); issue navigation lives on issueTable → ThreeWayLocator.
-
-      topBar->layout()->addWidget(locatorWidget);
-      auto *focus = paleo::shortcuts::bindShortcut(QStringLiteral("main.locator.focus"), this);
-      connect(focus, &QShortcut::activated, locatorWidget, [this, locatorWidget] { // 收成图标时先展开
-        PaleoRibbon::revealTitleSearch(ribbonBar());
-        locatorWidget->search(QString()); });
-    }
-
-    if (store && m_projectSvc)
-    {
-      // 保存 = 快速访问栏第一颗（Office 惯例）+「文件」菜单；Ctrl+S 挂在
-      // action 上（菜单里可见快捷键），不再单独立 QShortcut。
-      auto *saveAct = new QAction(PaleoIcons::qgisTheme(QStringLiteral("mActionFileSave.svg")),
-                                  tr("保存工程"), this);
-      saveAct->setObjectName(QStringLiteral("saveProjectAction"));
-      paleo::shortcuts::setActionShortcutActive(QStringLiteral("main.project.save"), saveAct,
-                                                m_currentPage != QLatin1String("correlation"));
-      const QString saveKey = paleo::shortcuts::displayKey(
-          paleo::shortcuts::keyFor(QStringLiteral("main.project.save")));
-      saveAct->setToolTip(
-          saveKey.isEmpty() ? tr("保存工程") : tr("保存工程（%1）").arg(saveKey));
-      // §41.2 ordering through the write queue: gpkg commit (no-op until edit
-      // buffers report dirty state) then the atomic .qgz write.
-      auto saveFn = [this, store]() {
-        if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
-        {
-          QgsMessageLog::logMessage(tr("无打开工程 — 无法保存"),
-                                  QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
-          return;
-        }
-        PaleoProjectStore::WriteResult res;
-        res.ok = saveProjectThroughStore(store, &res.error);
-        // W3 保存反馈：成功落状态栏（与打开工程失败的 §38 弹框契约对齐——
-        // 失败是阻断级，弹框如实给原因），同时照记日志。
-        QgsMessageLog::logMessage(
-            res.ok ? tr("工程已保存") : tr("保存失败：%1").arg(res.error),
-            QStringLiteral("Paleo"),
-            res.ok ? Qgis::MessageLevel::Info : Qgis::MessageLevel::Critical);
-        if (res.ok)
-        {
-          if (statusBar()) showProjectSaveFeedback();
-          (void)settleActiveViewOnProjectSave(m_workspaceDocuments, statusBar());
-          updateWindowTitle();
-        }
-        else if (QGuiApplication::platformName() != QLatin1String("offscreen"))
-          PaleoNotify::critical(this, tr("保存工程失败"), res.error);
-      };
-      connect(saveAct, &QAction::triggered, this, saveFn);
-      commandBinder()->bindNative(saveAct, QStringLiteral("project.save")); // U1：Ctrl+K/Agent 同一入口
-      if (SARibbonQuickAccessBar *qab = ribbonBar()->quickAccessBar())
+    HorizonLocatorFilter::HorizonListProvider horizonProvider = [this]() {
+      QStringList hs;
+      QVector<LayerDeclaration> declared;
+      QString manifestErr;
+      if (!m_layerSvc || !m_layerSvc->tryDeclared(&declared, &manifestErr))
       {
-        qab->addAction(saveAct);
-        if (auto *saveBtn = qobject_cast<QToolButton *>(qab->widgetForAction(saveAct)))
-        {
-          saveBtn->setObjectName(QStringLiteral("saveButton"));
-          saveBtn->setAccessibleName(tr("保存工程"));
-        }
+        QgsMessageLog::logMessage(tr("层位搜索：图层清单读取失败：%1")
+                                      .arg(manifestErr),
+                                  QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+        return hs;
       }
-      if (auto *fileMenu = findChild<QMenu *>(QStringLiteral("fileMenu")))
-        for (QAction *a : fileMenu->actions())
-          if (a->objectName() == QLatin1String("fileMenuSaveAnchor"))
-            {
-            fileMenu->insertAction(a, saveAct);
-            fileMenu->insertSeparator(saveAct);
-            break;
-          }
-    }
+      for (const LayerDeclaration &d : declared)
+        if (!d.horizon.isEmpty() && !hs.contains(d.horizon) &&
+            !(m_selection ? m_selection->isRetiredAnalysisHorizon(d.horizon) : paleo::strat::isRetiredLayerHorizon(d.horizon)))
+          hs << d.horizon;
+      hs.sort();
+      return hs;
+    };
+    HorizonLocatorFilter::ActivateFn activate = [this](const QString &h) {
+      QString editingName;
+      if (m_layerSvc && m_layerSvc->isEditingAnyLayer(&editingName))
+      {
+        QgsMessageLog::logMessage(
+            tr("正在编辑「%1」——先保存或放弃编辑，再切换层位（定位器切换已拒绝）")
+                .arg(editingName),
+            QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+        return;
+      }
+      if (!locatorHorizonAccepted(m_layerSvc, h))
+        return;
+      if (m_selection)
+        m_selection->setActiveHorizon(h);
+    };
+    locatorWidget->locator()->registerFilter(
+        new HorizonLocatorFilter(horizonProvider, activate));
+    locatorWidget->locator()->registerFilter(new CommandLocatorFilter(
+        [this] { return commandLocatorEntries(); }, [this](const QString &id) { triggerCommandFromLocator(id); }));
+
+    auto *focus = paleo::shortcuts::bindShortcut(QStringLiteral("main.locator.focus"), this);
+    connect(focus, &QShortcut::activated, locatorWidget, [locatorWidget] {
+      locatorWidget->search(QString());
+    });
+  }
+
+  if (store && m_projectSvc)
+  {
+    auto *saveAct = new QAction(PaleoIcons::qgisTheme(QStringLiteral("mActionFileSave.svg")),
+                                tr("保存工程"), this);
+    saveAct->setObjectName(QStringLiteral("saveProjectAction"));
+    paleo::shortcuts::setActionShortcutActive(QStringLiteral("main.project.save"), saveAct,
+                                              m_currentPage != QLatin1String("correlation"));
+    const QString saveKey = paleo::shortcuts::displayKey(
+        paleo::shortcuts::keyFor(QStringLiteral("main.project.save")));
+    saveAct->setToolTip(
+        saveKey.isEmpty() ? tr("保存工程") : tr("保存工程（%1）").arg(saveKey));
+    auto saveFn = [this, store]() {
+      if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
+      {
+        QgsMessageLog::logMessage(tr("无打开工程 — 无法保存"),
+                                QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+        return;
+      }
+      PaleoProjectStore::WriteResult res;
+      res.ok = saveProjectThroughStore(store, &res.error);
+      QgsMessageLog::logMessage(
+          res.ok ? tr("工程已保存") : tr("保存失败：%1").arg(res.error),
+          QStringLiteral("Paleo"),
+          res.ok ? Qgis::MessageLevel::Info : Qgis::MessageLevel::Critical);
+      if (res.ok)
+      {
+        if (statusBar()) showProjectSaveFeedback();
+        (void)settleActiveViewOnProjectSave(m_workspaceDocuments, statusBar());
+        updateWindowTitle();
+      }
+      else if (QGuiApplication::platformName() != QLatin1String("offscreen"))
+        PaleoNotify::critical(this, tr("保存工程失败"), res.error);
+    };
+    connect(saveAct, &QAction::triggered, this, saveFn);
+    commandBinder()->bindNative(saveAct, QStringLiteral("project.save"));
+    if (auto *fileMenu = findChild<QMenu *>(QStringLiteral("fileMenu")))
+      for (QAction *a : fileMenu->actions())
+        if (a->objectName() == QLatin1String("fileMenuSaveAnchor"))
+        {
+          fileMenu->insertAction(a, saveAct);
+          fileMenu->insertSeparator(saveAct);
+          break;
+        }
   }
 
   // Release management tab in the bottom dock.
@@ -405,65 +380,39 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
       }
     }
 
-  // Processing entry point in the ribbon's right group (global tool, like the
-  // QGIS Processing Toolbox): paleo:* algorithms first-class, the full
-  // registry grouped under per-provider submenus. Each item opens the native
-  // QGIS algorithm dialog (non-blocking, offscreen-safe).
+  // Processing 算法注册菜单（保留对象以维持命令入口与算法列表）。
   if (procSvc)
   {
-    if (SARibbonButtonGroupWidget *topBar = ribbonBar()->rightButtonGroup())
+    auto *menu = new QMenu(this);
+    menu->setObjectName(QStringLiteral("processingMenu"));
+    const auto displayNameFor = [](const QString &id) {
+      const QgsProcessingRegistry *reg = QgsApplication::processingRegistry();
+      const QgsProcessingAlgorithm *alg = reg ? reg->algorithmById(id) : nullptr;
+      return alg ? alg->displayName() : id;
+    };
+    const auto addAlgorithmAction = [this, procSvc, &displayNameFor](QMenu *m,
+                                                                     const QString &id) {
+      QAction *a = m->addAction(displayNameFor(id), this,
+                                [this, procSvc, id]() {
+                                  QString err;
+                                  if (!procSvc->showAlgorithmDialog(id, QVariantMap(), this, &err))
+                                    QgsMessageLog::logMessage(err, QStringLiteral("Paleo"),
+                                                              Qgis::MessageLevel::Warning);
+                                });
+      a->setToolTip(id);
+    };
+    for (const QString &id : procSvc->paleoAlgorithmIds())
+      addAlgorithmAction(menu, id);
+    QMap<QString, QMenu *> providerMenus;
+    for (const QString &id : procSvc->algorithmIds())
     {
-      auto *btn = new QToolButton(topBar);
-      btn->setObjectName(QStringLiteral("processingButton"));
-      btn->setText(tr("处理算法"));
-      btn->setAccessibleName(tr("处理算法选择"));
-      btn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("processingAlgorithm.svg")));
-      btn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-      btn->setPopupMode(QToolButton::InstantPopup);
-      auto *menu = new QMenu(btn);
-
-      // W6：菜单显示算法的 displayName（人读名），机器 id 只留 tooltip——
-      // 此前 addAction(id) 直接把 "paleo:paleo_constraint_idw" 甩给用户。
-      const auto displayNameFor = [](const QString &id) {
-        const QgsProcessingRegistry *reg = QgsApplication::processingRegistry();
-        const QgsProcessingAlgorithm *alg = reg ? reg->algorithmById(id) : nullptr;
-        return alg ? alg->displayName() : id;
-      };
-      const auto addAlgorithmAction = [this, procSvc, &displayNameFor](QMenu *m,
-                                                                       const QString &id) {
-        QAction *a = m->addAction(displayNameFor(id), this,
-                                  [this, procSvc, id]() {
-                                    QString err;
-                                    if (!procSvc->showAlgorithmDialog(id, QVariantMap(), this, &err))
-                                      QgsMessageLog::logMessage(err, QStringLiteral("Paleo"),
-                                                                Qgis::MessageLevel::Warning);
-                                  });
-        a->setToolTip(id);
-      };
-
-      for (const QString &id : procSvc->paleoAlgorithmIds())
-        addAlgorithmAction(menu, id);
-
-      QMap<QString, QMenu *> providerMenus;
-      for (const QString &id : procSvc->algorithmIds())
-      {
-        if (id.startsWith(QStringLiteral("paleo:")))
-          continue;
-        const QString provider = id.section(QLatin1Char(':'), 0, 0);
-        QMenu *&sub = providerMenus[provider];
-        if (!sub)
-          sub = menu->addMenu(provider);
-        addAlgorithmAction(sub, id);
-      }
-
-      btn->setMenu(menu);
-      // 插在「面板」钮之前：[搜索][处理算法][面板][Web 服务]。
-      QAction *before = nullptr;
-      if (auto *panelsBtn = topBar->findChild<QToolButton *>(QStringLiteral("panelsMenuButton")))
-        for (QAction *a : topBar->actions())
-          if (topBar->widgetForAction(a) == panelsBtn)
-            before = a;
-      topBar->insertWidget(before, btn);
+      if (id.startsWith(QLatin1String("paleo:")))
+        continue;
+      const QString provider = id.section(QLatin1Char(':'), 0, 0);
+      QMenu *&sub = providerMenus[provider];
+      if (!sub)
+        sub = menu->addMenu(provider);
+      addAlgorithmAction(sub, id);
     }
   }
 
@@ -566,11 +515,6 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
     for (auto *a : editTb->findChildren<QAction *>())
       if (a->whatsThis().isEmpty() && !a->property("hint").toString().isEmpty())
         a->setWhatsThis(a->property("hint").toString());
-    if (SARibbonQuickAccessBar *qab = ribbonBar()->quickAccessBar())
-    {
-      qab->addAction(editTb->actionUndo());
-      qab->addAction(editTb->actionRedo());
-    }
   }
   attachMapBookSurface();
 
@@ -681,9 +625,14 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
 {
   if (!controller)
     return;
-  auto *panel = findChild<QDockWidget *>(QStringLiteral("aiAgentDock"));
-  auto *host = panel->findChild<QWidget *>(QStringLiteral("aiAgentPanelHost"));
-  auto *existing = host->findChild<AiAssistDock *>(QStringLiteral("aiAssistantDock"));
+  auto *panel = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+      this, QStringLiteral("aiAgentDock"));
+  auto *host = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(
+      this, QStringLiteral("aiAgentPanelHost"));
+  if (!host || !host->layout())
+    return;
+  auto *existing = paleo::docking::ShellWidgetRegistry::findIn<AiAssistDock>(
+      this, QStringLiteral("aiAssistantDock"));
   if (existing)
   {
     // 幂等分支：只把新控制器交给面板（面本身不重建，避免丢滚动位置）。
@@ -717,6 +666,8 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
     return labels;
   });
   dock->setObjectName(QStringLiteral("aiAssistantDock"));
+  if (m_widgetRegistry)
+    m_widgetRegistry->registerWidget(QStringLiteral("aiAssistantDock"), dock);
   host->layout()->addWidget(dock);
   panel->toggleViewAction()->setEnabled(true);
   auto *open = findChild<QAction *>(QStringLiteral("openAiAgentAction"));
@@ -725,9 +676,14 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
   connect(open, &QAction::triggered, dock, [this, panel, dock] {
     exitWorkspaceFocus(this);
     setProperty("inspectorBeforeAgent", false);
-    panel->show();
-    panel->raise();
-    if (panel->isFloating()) panel->activateWindow();
+    if (m_workbenchShell && m_workbenchShell->inspector()) {
+      m_workbenchShell->setInspectorVisible(true);
+      m_workbenchShell->inspector()->setCurrentTab(paleo::chrome::WorkbenchInspector::EvidenceTab);
+    } else if (panel) {
+      panel->show();
+      panel->raise();
+      if (panel->isFloating()) panel->activateWindow();
+    }
     dock->focusComposer();
   });
   connect(panel->toggleViewAction(), &QAction::triggered, dock, [open](bool visible) {
@@ -807,8 +763,10 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
 }
 
 void PaleoMainWindow::showAttributeTable(const QString &layerId) {
-  auto *panel = findChild<AttributeTablePanel *>(QStringLiteral("attributeTablePanel"));
-  auto *tabs = findChild<QTabWidget *>(QStringLiteral("bottomTabs"));
+  auto *panel = paleo::docking::ShellWidgetRegistry::findIn<AttributeTablePanel>(
+      this, QStringLiteral("attributeTablePanel"));
+  auto *tabs = paleo::docking::ShellWidgetRegistry::findIn<QTabWidget>(
+      this, QStringLiteral("bottomTabs"));
   if (!panel || !tabs || !m_bottomDock) return;
   panel->showLayer(layerId);
   tabs->setCurrentWidget(panel);
@@ -825,7 +783,8 @@ void PaleoMainWindow::attachReleasePanel(PaleoProjectStore *store)
 {
   if (!store)
     return;
-  if (auto *bottomTabs = findChild<QTabWidget *>(QStringLiteral("bottomTabs")))
+  if (auto *bottomTabs = paleo::docking::ShellWidgetRegistry::findIn<QTabWidget>(
+          this, QStringLiteral("bottomTabs")))
   {
     auto *releasePanel = new ReleasePanel(bottomTabs);
     releasePanel->setObjectName(QStringLiteral("releasePanel"));

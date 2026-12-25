@@ -28,7 +28,9 @@
 #include "../src/services/errorhub.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/services/synctaskexecutor.h"
+#include "../src/ui/chrome/workbenchshell.h"
 #include "../src/ui/edittools/editingtoolbar.h"
+#include <QLayout>
 #include "../src/ui/edittools/vertexeditortools.h"
 #include "../src/ui/pages/mappingworkbenchpage.h"
 #include "../src/ui/pages/mappingeditbasis.h"
@@ -1012,7 +1014,7 @@ private slots:
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation,
         nullptr, nullptr, &f.processing, &f.store);
     window.attachWorkbench(&f.work); window.showPage("compose"); selection.setActiveHorizon("D61");
-    const auto controls = window.findChildren<FaciesDisplayControl *>(); QCOMPARE(controls.size(), 3);
+    const auto controls = window.findChildren<FaciesDisplayControl *>(); QCOMPARE(controls.size(), 1);
     QString error; const auto draft = hierarchyDraft(f, &error); QVERIFY2(!draft.isEmpty(), qPrintable(error));
     // Tree nodes belong to the current tree. Resolve both the instance and its node
     // from the declared layer ID whenever the fixture changes visibility.
@@ -1100,7 +1102,7 @@ private slots:
     controller.canvas()->zoomScale(100000); QTRY_COMPARE(f.work.resolvedLevel(draft), QString("sub_facies"));
     const auto qa = qEnvironmentVariable("PALEO_FACIES_SCALE_QA_DIR");
     if (!qa.isEmpty()) { window.resize(1600, 1000); window.show(); QTest::qWait(80);
-      QVERIFY(window.categoryForPage("compose")->grab().save(qa + "/ribbon-facies.png")); }
+      QVERIFY(window.grab().save(qa + "/ribbon-facies.png")); }
     layer->setScaleBasedVisibility(true); layer->setMinimumScale(200000); layer->setMaximumScale(50000);
     controller.canvas()->zoomScale(1000000); QTRY_VERIFY(!mode->isEnabled());
     layer->setScaleBasedVisibility(false);
@@ -3161,7 +3163,7 @@ private slots:
     QgsRectangle previousExtent;
     if (fromRibbon) {
       window.showPage("data");
-      window.ribbonBar()->raiseCategory(window.categoryForPage("compose"));
+      window.workbenchShell()->selectModule(QStringLiteral("compose"));
       QCOMPARE(window.currentPage(), QStringLiteral("data"));
       ribbonNew->trigger();
     } else {
@@ -3295,7 +3297,7 @@ private slots:
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation,
         nullptr, nullptr, &f.processing, &f.store);
     window.attachWorkbench(&f.work); window.showPage("compose"); selection.setActiveHorizon("D61");
-    window.ribbonBar()->raiseCategory(window.categoryForPage("compose"));
+    window.workbenchShell()->selectModule(QStringLiteral("compose"));
     window.resize(1440, 960); window.show(); QVERIFY(QTest::qWaitForWindowExposed(&window));
     qInfo("edit-basis QA: window exposed");
     QString error; const auto draft = f.work.createBlankMap("D61", &error); QVERIFY2(!draft.isEmpty(), qPrintable(error));

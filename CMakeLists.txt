@@ -3,6 +3,8 @@ cmake_minimum_required(VERSION 3.28)
 include("${CMAKE_SOURCE_DIR}/cmake/paleo-compiler-launcher.cmake")
 project(paleo_workbench C CXX)
 
+option(PALEO_BUILD_UI_SHELL_SPIKE "Build the P0 ui-shell docking comparison spike (spikes/ui-shell)" OFF)
+
 set(CMAKE_CXX_STANDARD 20) # QGIS 4.2 headers require C++20 (defaulted operator==)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # 本仓无 C++20 named modules；CMake≥3.28+Ninja 的默认扫描会往每条编译命令
@@ -89,6 +91,10 @@ if(PALEO_UNITY_BUILD)
       set_target_properties(${_t} PROPERTIES UNITY_BUILD TRUE UNITY_BUILD_BATCH_SIZE 8)
     endif()
   endforeach()
+endif()
+
+if(PALEO_BUILD_UI_SHELL_SPIKE)
+  add_subdirectory(spikes/ui-shell)
 endif()
 
 # compile_commands.json 同步到源码根供 clangd 索引（须在全部目标定义之后）。

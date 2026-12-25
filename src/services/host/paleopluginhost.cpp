@@ -273,13 +273,23 @@ paleo::VoidResult PaleoPluginHost::initializeAll(IPaleoAppContext &app) {
   return paleo::VoidResult::ok({});
 }
 
-paleo::VoidResult PaleoPluginHost::attachWindowAll(IPaleoShellHost &shell) {
+paleo::VoidResult PaleoPluginHost::attachWindowAll(IPaleoShellHost &shell,
+                                                    IPaleoShellDeclarationHost &declHost) {
   QStringList errors;
   for (const auto &lp : m_orderedPlugins) {
     if (!lp || !lp->instance || !lp->initialized || lp->attached) continue;
-    const auto res = lp->instance->attachWindow(shell);
     auto &rec = m_records[lp->recordIndex];
+    const auto declRes = declHost.applyPluginDeclaration(rec.pluginId, lp->instance->shellDeclaration());
+    if (!declRes) {
+      rec.status = QStringLiteral("failed_attach");
+      rec.errorCode = declRes.code().isEmpty() ? QStringLiteral("plugin.declaration_failed") : declRes.code();
+      rec.errorMessage = declRes.message();
+      errors << QStringLiteral("%1: %2").arg(rec.pluginId, rec.errorMessage);
+      continue;
+    }
+    const auto res = lp->instance->attachWindow(shell);
     if (!res) {
+      declHost.removePluginDeclaration(rec.pluginId);
       rec.status = QStringLiteral("failed_attach");
       rec.errorCode = res.code().isEmpty() ? QStringLiteral("plugin.attach_failed") : res.code();
       rec.errorMessage = res.message();
@@ -295,13 +305,16 @@ paleo::VoidResult PaleoPluginHost::attachWindowAll(IPaleoShellHost &shell) {
   return paleo::VoidResult::ok({});
 }
 
-void PaleoPluginHost::detachWindowAll(IPaleoShellHost &shell) {
+void PaleoPluginHost::detachWindowAll(IPaleoShellHost &shell,
+                                      IPaleoShellDeclarationHost &declHost) {
   for (int i = static_cast<int>(m_orderedPlugins.size()) - 1; i >= 0; --i) {
     const auto &lp = m_orderedPlugins[static_cast<size_t>(i)];
     if (lp && lp->instance && lp->attached) {
+      auto &rec = m_records[lp->recordIndex];
       lp->instance->detachWindow(shell);
+      declHost.removePluginDeclaration(rec.pluginId);
       lp->attached = false;
-      m_records[lp->recordIndex].status = lp->initialized ? QStringLiteral("initialized") : QStringLiteral("loaded");
+      rec.status = lp->initialized ? QStringLiteral("initialized") : QStringLiteral("loaded");
     }
   }
 }

@@ -10,6 +10,7 @@
 #include "services/faciestraining.h"
 #include "catalog/datacatalog.h"
 #include "ui/crossplot/crossplotpanel.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "ui/paleomainwindow.h"
 #include "workflow/faciesclassify.h"
 #include "ui/shortcuts/shortcutcatalog.h"
@@ -23,7 +24,8 @@ namespace paleo::crossplot {
 CrossplotController::CrossplotController(AppContext *ctx,
                                          PaleoMainWindow *window)
     : QObject(window), m_context(ctx) {
-  auto *tabs = window->findChild<QTabWidget *>(QStringLiteral("bottomTabs"));
+  auto *tabs = paleo::docking::ShellWidgetRegistry::findIn<QTabWidget>(
+      window, QStringLiteral("bottomTabs"));
   // #418：tabs 查找失败时 nullptr 父对象的面板永不回收——挂到 window 名下
   // 兜底（仍不进 tab 树，但随主窗口销毁不泄漏）。
   m_panel = new CrossplotPanel(tabs ? static_cast<QWidget *>(tabs)
@@ -38,8 +40,8 @@ CrossplotController::CrossplotController(AppContext *ctx,
   paleo::shortcuts::bindAction(QStringLiteral("main.crossplot.open"), action); // 方向63 登记
   window->addAction(action);
   connect(action, &QAction::triggered, this, [window, tabs, this] {
-    if (auto *dock = window->findChild<PaleoDockWidget *>(
-            QStringLiteral("bottomDock"))) {
+    if (auto *dock = paleo::docking::ShellWidgetRegistry::findIn<PaleoDockWidget>(
+            window, QStringLiteral("bottomDock"))) {
       dock->setUserWantsVisible(true);
       dock->setProgrammaticVisible(true);
       dock->raise();
@@ -425,8 +427,8 @@ void CrossplotController::select(const QVector<QPointF> &vertices) {
       !error.isEmpty())
     m_panel->setMessage(error);
   if (!samples->sourceLayerIds.isEmpty())
-    if (auto *tree = parent()->findChild<QgsLayerTreeView *>(
-            QStringLiteral("layerTreeView")))
+    if (auto *tree = paleo::docking::ShellWidgetRegistry::findIn<QgsLayerTreeView>(
+            qobject_cast<QWidget *>(parent()), QStringLiteral("layerTreeView")))
       tree->setCurrentLayer(
           m_context->layerSvc()->instantiate(samples->sourceLayerIds.first()));
 }

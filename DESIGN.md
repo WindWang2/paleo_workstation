@@ -49,11 +49,34 @@ spacing:
   xl: 32px
   2xl: 48px
 components:
-  workflow-tab:
-    activeUnderline: "{colors.primary}"
+  titlebar:
+    height: 40px
+    backgroundColor: "{colors.surface-alt}"
+    bottomBorder: "{colors.border}"
+    systemButtonSize: 46x40px
+  context-toolbar:
+    height: 32px
+    backgroundColor: "{colors.surface}"
+    bottomBorder: "{colors.border}"
+    toolButtonSize: 24x24px
+  activity-bar:
+    width: 48px
+    itemSize: 48x52px
+    backgroundColor: "{colors.surface-alt}"
+    activeIndicator: "2px solid {colors.primary}"
     activeText: "{colors.primary}"
     inactiveText: "{colors.text-muted}"
-  ribbon-button:
+  dock-tab:
+    height: 32px
+    activeBackground: "{colors.surface}"
+    activeTopBorder: "2px solid {colors.primary}"
+    activeText: "{colors.text}"
+    inactiveBackground: "{colors.surface-alt}"
+    inactiveText: "{colors.text-muted}"
+  dock-panel:
+    backgroundColor: "{colors.surface}"
+    borderColor: "{colors.border}"
+  ribbon-button: # P1-P5 过渡期遗留；P6 随 SARibbon 一并移除
     style: icon-over-text     # QToolButton.ToolButtonTextUnderIcon
     hoverBackground: "{colors.surface-alt}"
     primaryText: "{colors.primary}"
@@ -99,7 +122,7 @@ components:
     note: primary/on-primary 填充色两主题同值；placeholder=text-muted
 ---
 
-# Paleo Workbench 设计系统（现行权威版，2026-12-20）
+# Paleo Workbench 设计系统（现行权威版，2026-12-25）
 
 > 历史决议、已替代提案与领域细则全文已归档至 [docs/ledger-archive/design-history-20261220.md](docs/ledger-archive/design-history-20261220.md)。本文件只保留当前生效的视觉令牌、布局契约与硬性不变量，改动须同步 `tools/check_ui_tokens.py` 与 `tools/check_ui_invariants.py`。
 
@@ -123,14 +146,16 @@ components:
 - **字阶（`pointSize`，禁止写死 `pixelSize`）：** 正文 `9pt`、次级标签 `8pt`、标题 `12pt`、图件标题 `15pt`（图件规范：指北针左上、比例尺左下）。
 - **翻译源语言：** 中文（`tr()` / `QCoreApplication::translate`）；英文补译走 `translations/paleo_en.ts`。
 
-## Layout（视图中心化全 Tab 工作区）
+## Layout（视图中心化工作台外壳，2026-12-25 裁决）
 
-1. **顶部 Ribbon：** 5 个编号工作流页签（`数据管理 | 地层对比 | 单井相分析 | 地震相分析 | 古地理编图`）为唯一签名 chrome；默认 **`34px` 单行紧凑态**（点击弹层展开，右上角图钉可固定）。切换 Ribbon 只换工具组，不强行切走中央视图或翻转左栏；目标形态收束为约 30–35 个跨视图阶段动作。
-2. **左侧单一停靠槽位：** 合并为 **`[工区数据 | 视图内容]`** 双页签。`工区数据` 统一管理工程资产与地震剖面等一等数据对象；`视图内容` 由 `ViewOutlineHost` 随聚焦视图/子窗格动态呈现对应大纲（2D 图层树 / 3D 场景树 / 剖面层位与标注树 / 单井道树 / 对比井序）。
-3. **中央全 Tab 与组合分屏：** 「QGIS 视图」为不可关闭主地图 Tab；「地层对比」及其他数据视图均为可关闭、可组合 `IPaleoView` Tab（废除 `hideAllDocksForCorrelation()` 特例，统一由 `F8` 专注模式承担）。`CompositeViewTab` 支持二叉树分割（`24px` 极薄子窗格条、`2px primary` 聚焦顶线、无阴影/无动画热区）与拖出独立副屏。
-4. **全局唯一 `32px` 情境工具行：** 位于中央标签条下方，随聚焦视图/子窗格动态切换；右侧固定跨视图地质上下文 **`[界限▾][分析层段▾]`**（非空间/地层视图自动隐藏）。
-5. **右侧停靠栏：** 目标收束为 **`[检查器 | 任务流程 | AI Agent]`** 三页签，浏览态默认收起。保证 `1440×900` 浏览视口 ≥65%、`F8` 专注 ≥82%、`2×2` 组合每格 ≥`400×300px`。
-6. **底栏与状态栏：** 底部停靠栏仅承载 **`日志 / 任务 / 错误历史 / 终端`**；状态栏中央用 `JetBrains Mono` 9pt `tnum` 显示聚焦视图动态读数，右侧显示联动频道胶囊与当前 `UndoScope`。
+> 历史「Ribbon 为唯一签名 chrome」规定已按 D4 正式移除。P1–P5 过渡期内 `SARibbon` 与新外壳按开关并存（统一读取 `CommandPlacementRegistry`）；P6 切换默认并删除 `SARibbon`。风格栈于 P2 迁入 `Qlementine v1.6.0`（`MIT`，由 `PaleoTheme::tokens()` 供色），外壳线性图标采用 `qlementine-icons v1.16.1`（`MIT`），按 `devicePixelRatioF()` 矢量化光栅化并在选中主色底自动反白 `onPrimary`。
+
+1. **标题栏（`40px`）：** Windows 采用 `QWindowKit` 原生自定义标题栏（仅主窗口使用，保留 `WS_THICKFRAME` 原生缩放边框、Aero Snap 与最大化按钮命中区，绝不对主窗设 `Qt::FramelessWindowHint`；上游明确不支持且严禁用于 `QDockWidget`），Linux 采用系统标题栏（D3）。`surfaceAlt` 底，下边 `1px border`。左：应用图标、工程名按钮（`500` 字重，带 `▾` 工程菜单）及未保存文字；中：宽 `360px`、高 `28px` 搜索框（右端显示 `Ctrl+K`）；右：撤销/重做/保存、分隔、任务/Agent/布局、Windows 系统按钮（各 `46×40px`）。
+2. **全局唯一情境工具行（`32px`）：** 紧接标题栏下方，`surface` 底，下边 `1px border`。左：`[界限 ▾][层段 ▾]`（非空间/地层视图自动隐藏）、分隔、聚焦视图工具（`24×24px` 图标按钮，主动作带文字；矢量编辑工具仅在编辑态出现）；右：编辑状态文字胶囊、联动频道胶囊、`输出 ▾`（承载导出/设计器/版本/验证/发布）。
+3. **左侧活动栏（`48px`）+ 无双层框侧栏（`240px`）：** 活动栏 `surfaceAlt` 底，固定 5 个业务流程项（`数据 | 地层 | 单井 | 地震 | 编图`，每项 `48×52px`：`20px` 图标在上、`8pt` 文字在下，保留 `Ctrl+1..5`；选中态左侧 `2px primary` 竖条 + `primaryText`，不填底色；底部放设置与帮助）。侧栏顶行 `32px`（`9pt 600` 模块名 + 右端模块动作，如数据模块 `导入 ▾`），上半为资料树与「任务」列表（行高 `28px`），下半为随聚焦视图切换的「视图内容」（`ViewOutlineHost`：2D 图层树 / 3D 场景树 / 剖面层位与标注树 / 单井道树 / 对比井序），中间分隔可拖；侧栏作为停靠面板时不叠第二层面板标题栏/标签框。
+4. **中央停靠与分屏区（Qt Advanced Docking System `v5.1.1`，封装于 `src/ui/docking/`）：** 每个数据对象与视图均为统一 `IPaleoView` 标签。「QGIS 视图」为主地图页，「地层对比」与其他数据视图均可关闭、任意分屏与拖出独立浮窗（废除 `hideAllDocksForCorrelation()` 特例，统一由 `F8` 专注模式承担）。标签条高 `32px`（前置页 `surface` 底 + `text` 字，聚焦组前置页顶边 `2px primary`，其他页 `surfaceAlt` 底 + `textMuted` 字，关闭钮仅前置页/悬停出现）。三维 OpenGL 相机与 WebEngine 视图在切页/分屏/浮窗/收回全程零重建、零重载。尺寸预算（`1440×900`）：浏览态画布占比 ≥65%（P0 实测 ~69%），`F8` 专注态 ≥82%（实测 ~89%），`2×2` 分屏每格 ≥`400×300px`（实测约 `576×370px`）。
+5. **右侧检查器（`320px`，默认收起）：** 无外层二次停靠标题框；标题行显示对象名与类型，内设 `属性 | 任务 | 证据` 页签（任务页参数在上，唯一主运行按钮固定在底部）。
+6. **状态栏（`24px`）：** `surfaceAlt` 底，上边 `1px border`。读数用 `JetBrains Mono` `9pt` `tnum`（浏览态无激活指针读数时不显示空占位 `X — Y —`），右侧依次为后台任务、当前撤销对象（`UndoScope`）、只读标记。底栏仅承载 `日志 / 任务 / 错误历史 / 终端`。
 
 ## QGIS Native Mapping & Shapes
 

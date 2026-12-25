@@ -91,4 +91,41 @@ void WellCompositePanel::setupPreviewFooter(QBoxLayout *root) {
   if (legend) addPreviewAction(tr("地质图例"),[legend]{legend->click();});
   root->addWidget(footer);
 }
+
+void WellCompositePanel::setEmbeddedChromeVisible(bool visible) {
+  if (m_topBarRow) m_topBarRow->setVisible(visible);
+  else if (m_topBar) m_topBar->setVisible(visible);
+  if (m_readoutBar) m_readoutBar->setVisible(visible);
+}
+
+bool WellCompositePanel::isEmbeddedChromeVisible() const {
+  return (m_topBarRow && !m_topBarRow->isHidden()) ||
+         (!m_topBarRow && m_topBar && !m_topBar->isHidden()) ||
+         (m_readoutBar && !m_readoutBar->isHidden());
+}
+
+void WellCompositePanel::triggerZoomIn() {
+  if (m_btnZoomIn) m_btnZoomIn->click();
+}
+void WellCompositePanel::triggerZoomOut() {
+  if (m_btnZoomOut) m_btnZoomOut->click();
+}
+void WellCompositePanel::triggerResetZoom() {
+  if (m_btnResetZoom) m_btnResetZoom->click();
+}
+void WellCompositePanel::triggerGotoDepth() {
+  openGotoDepthDialog();
+}
+void WellCompositePanel::triggerConfigCurves() {
+  openCurveConfigDialog();
+}
+void WellCompositePanel::triggerExportPdf() {
+  exportCurrent(ExportEngine::Format::Pdf);
+}
+QString WellCompositePanel::scaleComboText() const {
+  return m_scaleCombo ? m_scaleCombo->currentText() : QString();
+}
+void WellCompositePanel::setScaleComboText(const QString &text) {
+  if (m_scaleCombo) m_scaleCombo->setCurrentText(text);
+}
 }

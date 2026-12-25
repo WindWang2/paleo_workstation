@@ -5,6 +5,7 @@ add_library(paleo_services_host INTERFACE)
 add_library(paleo_services_host_obj OBJECT
   src/services/host/ipaleoappcontext.h
   src/services/host/ipaleofeatureplugin.h
+  src/services/host/pluginshelldeclaration.h
   src/services/host/ilocalonnxbackend.h
   src/services/host/paleohostregistry.h
   src/services/host/paleohostregistry.cpp
@@ -38,7 +39,7 @@ add_library(paleo_ui_shell_host_obj OBJECT
   src/ui/host/paleoshellhostadapter.cpp
 )
 target_include_directories(paleo_ui_shell_host_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_ui_shell_host_obj PUBLIC paleo_ui_shell_obj paleo_ui_host paleo_workflow_ops paleo_saribbon)
+target_link_libraries(paleo_ui_shell_host_obj PUBLIC paleo_ui_shell_obj paleo_ui_docking paleo_ui_host paleo_workflow_ops)
 target_link_libraries(paleo_ui INTERFACE paleo_ui_shell_host)
 
 target_sources(paleo_app_obj PRIVATE
@@ -126,6 +127,7 @@ paleo_add_feature_plugin(paleo_plugin_seismic
     paleo_workflow_seismic
     paleo_qgis_map
     paleo_ui_icons
+    paleo_ui_docking
     paleo_ui_host
     paleo_services_host
     paleo_data_gis
@@ -158,6 +160,7 @@ paleo_add_feature_plugin(paleo_plugin_mapping
     paleo_ui_data
     paleo_workflow_mapping
     paleo_qgis_map
+    paleo_ui_docking
     paleo_ui_host
     paleo_services_host
     paleo_ui_kit

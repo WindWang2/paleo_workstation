@@ -200,13 +200,13 @@ QWidget *DataPreviewTabs::buildAuxiliaryXmlContent(const QString &abs, const QSt
   auto *hint = new QLabel(tr("正在后台读取井道图与数据列表…"), host);
   hint->setWordWrap(true);
   hint->setObjectName("xmlPendingHint");
-  PaleoTheme::applyThemedStyleSheet(hint, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(hint);
   auto *tableHost = new QWidget(host);
   auto *tableLayout = new QVBoxLayout(tableHost);
   tableLayout->setContentsMargins(0, 0, 0, 0);
   tableLayout->setSpacing(PaleoTheme::tokens().spacingSm);
   auto *tableHint = new QLabel(tr("正在后台读取数据列表…"), tableHost);
-  PaleoTheme::applyThemedStyleSheet(tableHint, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(tableHint);
   tableLayout->addWidget(tableHint);
   auto *stack = new QStackedWidget(host);
   stack->setObjectName("xmlViewStack"); stack->addWidget(chart); stack->addWidget(tableHost);
@@ -294,7 +294,7 @@ void DataPreviewTabs::openModelWell(qlonglong modelWellId, const QString &wellNa
   chart->setProjectName(project);
   auto *hint = new QLabel(tr("正在后台从数据基座读取 %1 的井道图…").arg(title), page);
   hint->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(hint, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(hint);
   auto *tableHost = new QWidget(page);
   auto *tableLayout = new QVBoxLayout(tableHost);
   tableLayout->setContentsMargins(0, 0, 0, 0);

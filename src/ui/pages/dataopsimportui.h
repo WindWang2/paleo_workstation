@@ -98,13 +98,11 @@ public:
     auto *hl = new QHBoxLayout(head);
     hl->setContentsMargins(0, 0, 0, 0);
     auto *cap = new QLabel(tr("导入队列"), head);
-    PaleoTheme::applyThemedStyleSheet(cap,
-                                      [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(cap);
     hl->addWidget(cap);
     m_count = new QLabel(head);
     m_count->setObjectName(QStringLiteral("importQueueCount"));
-    PaleoTheme::applyThemedStyleSheet(m_count,
-                                      [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(m_count);
     hl->addWidget(m_count);
     hl->addStretch(1);
     m_report = new QPushButton(tr("摘要"), head);
@@ -143,8 +141,7 @@ public:
     m_overall->setStyleSheet(QStringLiteral("QProgressBar { max-height: 12px; }"));
     m_eta = new QLabel(this);
     m_eta->setObjectName(QStringLiteral("importQueueEta"));
-    PaleoTheme::applyThemedStyleSheet(m_eta,
-                                      [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(m_eta);
     m_cancelAll = new QPushButton(tr("全部取消"), this);
     m_cancelAll->setObjectName(QStringLiteral("importQueueCancelAll"));
     m_cancelAll->setToolTip(tr("取消所有排队和进行中的导入"));

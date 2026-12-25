@@ -62,7 +62,7 @@ QToolButton *createToolBtn(const QString &text, const QString &tooltip, bool che
     QSizePolicy sizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     sizePolicy.setHorizontalStretch(1);
     btn->setSizePolicy(sizePolicy);
-    PaleoTheme::applyThemedStyleSheet(btn, [] { return PaleoTheme::toolButtonStyleSheet(); });
+    PaleoTheme::styleToolButton(btn);
     return btn;
 }
 
@@ -79,13 +79,9 @@ void Seismic3DViewPanel::buildUi() {
     mainLay->setSpacing(0);
 
     // 1. Top ToolBar
-    auto *topBar = new QWidget(this);
-    PaleoTheme::applyThemedStyleSheet(topBar, [] {
-        const auto &t = PaleoTheme::tokens();
-        return QStringLiteral("background-color: %1; border-bottom: 1px solid %2;")
-            .arg(t.surfaceAlt.name().toUpper(), t.border.name().toUpper());
-    });
-    auto *topLay = new QHBoxLayout(topBar);
+    topBar_ = new QWidget(this);
+    PaleoTheme::styleSurfaceContainer(topBar_, PaleoTheme::SurfaceRole::SurfaceAlt);
+    auto *topLay = new QHBoxLayout(topBar_);
     topLay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
     topLay->setSpacing(PaleoTheme::tokens().spacingXs);
 
@@ -101,12 +97,8 @@ void Seismic3DViewPanel::buildUi() {
     topLay->addWidget(btnSide_);
     topLay->addWidget(btnFit_);
 
-    auto *sep = new QFrame(topBar);
+    auto *sep = new QFrame(topBar_);
     sep->setFrameShape(QFrame::VLine);
-    PaleoTheme::applyThemedStyleSheet(sep, [] {
-        return QStringLiteral("color: %1;")
-            .arg(PaleoTheme::tokens().border.name().toUpper());
-    });
     topLay->addWidget(sep);
 
     btnFrame_ = createToolBtn(tr("包围盒"), tr("显示/隐藏工区三维包围线框"), true, true);
@@ -120,20 +112,19 @@ void Seismic3DViewPanel::buildUi() {
     topLay->addWidget(btnTime_);
     topLay->addStretch();
 
-    qualityLabel_ = new QLabel(topBar);
+    qualityLabel_ = new QLabel(topBar_);
     qualityLabel_->setObjectName(QStringLiteral("seismic3DLodLabel"));
     {
         QFont f = PaleoTheme::monoFont();
         f.setPointSize(PaleoTheme::tokens().labelPt);
         qualityLabel_->setFont(f);
     }
-    PaleoTheme::applyThemedStyleSheet(qualityLabel_, [] {
-        return PaleoTheme::metricStyleSheet(QStringLiteral("color: %1; padding: 0 {spacing.xs}px;"))
-            .arg(PaleoTheme::tokens().textMuted.name().toUpper());
-    });
+    qualityLabel_->setContentsMargins(PaleoTheme::tokens().spacingXs, 0,
+                                      PaleoTheme::tokens().spacingXs, 0);
+    PaleoTheme::styleTextRole(qualityLabel_, PaleoTheme::TextRole::Muted);
     qualityLabel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
 
-    mainLay->addWidget(topBar);
+    mainLay->addWidget(topBar_);
     mainLay->addWidget(qualityLabel_);
 
     // 2. Center Viewport
@@ -143,11 +134,7 @@ void Seismic3DViewPanel::buildUi() {
 
     // 3. Bottom Sliders Bar
     auto *bottomBar = new QWidget(this);
-    PaleoTheme::applyThemedStyleSheet(bottomBar, [] {
-        const auto &t = PaleoTheme::tokens();
-        return QStringLiteral("background-color: %1; border-top: 1px solid %2;")
-            .arg(t.surface.name().toUpper(), t.border.name().toUpper());
-    });
+    PaleoTheme::styleSurfaceContainer(bottomBar, PaleoTheme::SurfaceRole::Surface);
     auto *bottomLay = new QGridLayout(bottomBar);
     bottomLay->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingSm);
     bottomLay->setHorizontalSpacing(PaleoTheme::tokens().spacingSm);
@@ -157,10 +144,12 @@ void Seismic3DViewPanel::buildUi() {
 
     // Inline row
     auto *lblIl = new QLabel(tr("纵测线 (IL):"), bottomBar);
-    PaleoTheme::applyThemedStyleSheet(lblIl, [] {
-        return QStringLiteral("font-weight: 500; color: %1;")
-            .arg(PaleoTheme::tokens().text.name().toUpper());
-    });
+    {
+        QFont f = lblIl->font();
+        f.setWeight(QFont::Medium);
+        lblIl->setFont(f);
+    }
+    PaleoTheme::styleTextRole(lblIl, PaleoTheme::TextRole::Normal);
     inlineSlider_ = new QSlider(Qt::Horizontal, bottomBar);
     inlineSlider_->setObjectName(QStringLiteral("inlineSlider"));
     inlineSpin_ = new QSpinBox(bottomBar);
@@ -174,10 +163,12 @@ void Seismic3DViewPanel::buildUi() {
 
     // Crossline row
     auto *lblXl = new QLabel(tr("横测线 (XL):"), bottomBar);
-    PaleoTheme::applyThemedStyleSheet(lblXl, [] {
-        return QStringLiteral("font-weight: 500; color: %1;")
-            .arg(PaleoTheme::tokens().text.name().toUpper());
-    });
+    {
+        QFont f = lblXl->font();
+        f.setWeight(QFont::Medium);
+        lblXl->setFont(f);
+    }
+    PaleoTheme::styleTextRole(lblXl, PaleoTheme::TextRole::Normal);
     xlineSlider_ = new QSlider(Qt::Horizontal, bottomBar);
     xlineSlider_->setObjectName(QStringLiteral("xlineSlider"));
     xlineSpin_ = new QSpinBox(bottomBar);
@@ -191,10 +182,12 @@ void Seismic3DViewPanel::buildUi() {
 
     // Time row
     auto *lblTime = new QLabel(tr("时间 (Z):"), bottomBar);
-    PaleoTheme::applyThemedStyleSheet(lblTime, [] {
-        return QStringLiteral("font-weight: 500; color: %1;")
-            .arg(PaleoTheme::tokens().text.name().toUpper());
-    });
+    {
+        QFont f = lblTime->font();
+        f.setWeight(QFont::Medium);
+        lblTime->setFont(f);
+    }
+    PaleoTheme::styleTextRole(lblTime, PaleoTheme::TextRole::Normal);
     timeSlider_ = new QSlider(Qt::Horizontal, bottomBar);
     timeSlider_->setObjectName(QStringLiteral("timeSlider"));
     timeSpin_ = new QSpinBox(bottomBar);
@@ -204,10 +197,7 @@ void Seismic3DViewPanel::buildUi() {
     timeMsLabel_ = new QLabel(QStringLiteral("0.0 ms"), bottomBar);
     timeMsLabel_->setObjectName(QStringLiteral("timeMsLabel"));
     timeMsLabel_->setFont(monoFont);
-    PaleoTheme::applyThemedStyleSheet(timeMsLabel_, [] {
-        return QStringLiteral("color: %1;")
-            .arg(PaleoTheme::tokens().textMuted.name().toUpper());
-    });
+    PaleoTheme::styleTextRole(timeMsLabel_, PaleoTheme::TextRole::Muted);
     timeMsLabel_->setFixedWidth(timeMsLabel_->fontMetrics().horizontalAdvance(QStringLiteral("99999.9 ms")) + timeMsLabel_->fontMetrics().averageCharWidth()); // #881
 
     bottomLay->addWidget(lblTime, 2, 0);
@@ -649,27 +639,23 @@ void Seismic3DViewPanel::supersedeInFlightSlice(std::size_t slotIndex)
 // ---- D3.x 显示控制行 ----
 // #554：按控件族机械拆分（构建+接线一体，可独立调用；入栏顺序不变）。
 void Seismic3DViewPanel::buildDisplayBar() {
-    auto *bar = new QWidget(this);
-    PaleoTheme::applyThemedStyleSheet(bar, [] {
-        const auto &t = PaleoTheme::tokens();
-        return QStringLiteral("background-color: %1; border-bottom: 1px solid %2;")
-            .arg(t.surface.name(), t.border.name());
-    });
-    auto *lay = new QHBoxLayout(bar);
+    displayBar_ = new QWidget(this);
+    PaleoTheme::styleSurfaceContainer(displayBar_, PaleoTheme::SurfaceRole::Surface);
+    auto *lay = new QHBoxLayout(displayBar_);
     lay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
     lay->setSpacing(PaleoTheme::tokens().spacingXs);
-    buildColorControls(lay, bar);      // D3.5/D3.3 色标 + 透明度/值域
-    buildRenderControls(lay, bar);     // D7.1/D3.1/D7.2/D7.3 TF/体渲染/剖面/解释
-    buildSweepControls(lay, bar);      // D7.4 扫掠
-    buildViewControls(lay, bar);       // D3.10/D3.6/D3.7 帧率/书签/截图
+    buildColorControls(lay, displayBar_);      // D3.5/D3.3 色标 + 透明度/值域
+    buildRenderControls(lay, displayBar_);     // D7.1/D3.1/D7.2/D7.3 TF/体渲染/剖面/解释
+    buildSweepControls(lay, displayBar_);      // D7.4 扫掠
+    buildViewControls(lay, displayBar_);       // D3.10/D3.6/D3.7 帧率/书签/截图
     if (auto *mainLay = qobject_cast<QVBoxLayout *>(layout()))
-        mainLay->insertWidget(1, bar); // 顶栏与视口之间
+        mainLay->insertWidget(1, displayBar_); // 顶栏与视口之间
 }
 
 // D3.5 colormap（默认引擎预烘焙 + 8 预设 + 自定义）+ D3.3 透明度/值域
 void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
     auto *lblCmap = new QLabel(tr("色标:"), bar);
-    PaleoTheme::applyThemedStyleSheet(lblCmap, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(lblCmap);
     lay->addWidget(lblCmap);
     cboColorMap_ = new QComboBox(bar);
     cboColorMap_->setObjectName(QStringLiteral("cbo3dColorMap"));
@@ -680,7 +666,7 @@ void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
     btnCmapEdit_ = createToolBtn(tr("编辑…"), tr("自定义 colormap 控制点（位置→颜色）"));
     lay->addWidget(btnCmapEdit_);
     auto *lblAlpha = new QLabel(tr("透明度:"), bar);
-    PaleoTheme::applyThemedStyleSheet(lblAlpha, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(lblAlpha);
     lay->addWidget(lblAlpha);
     sliderAlpha_ = new QSlider(Qt::Horizontal, bar);
     sliderAlpha_->setRange(10, 100);
@@ -688,7 +674,7 @@ void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
     paleo::ui::fitWidthAtLeast(sliderAlpha_, 70);
     lay->addWidget(sliderAlpha_);
     auto *lblRange = new QLabel(tr("值域:"), bar);
-    PaleoTheme::applyThemedStyleSheet(lblRange, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(lblRange);
     lay->addWidget(lblRange);
     spinRangeMin_ = new QDoubleSpinBox(bar);
     spinRangeMin_->setRange(0.0, 0.9);
@@ -877,9 +863,7 @@ void Seismic3DViewPanel::buildRenderControls(QHBoxLayout *lay, QWidget *bar) {
         lay->addWidget(editor, 1);
         auto *hint = new QLabel(
             tr("拖圆点调位置/不透明度；双击插入停靠点；右键删除。"), &dlg);
-        PaleoTheme::applyThemedStyleSheet(hint, [] {
-            return PaleoTheme::mutedCaptionStyleSheet();
-        });
+        PaleoTheme::styleMutedCaption(hint);
         lay->addWidget(hint);
         connect(cboPreset, &QComboBox::activated, this, [this, editor](int idx) {
             if (idx <= 0)
@@ -962,12 +946,13 @@ void Seismic3DViewPanel::buildSweepControls(QHBoxLayout *lay, QWidget *bar) {
 // D3.10 帧率（debug）+ D3.6 相机书签 + D3.7 截图
 void Seismic3DViewPanel::buildViewControls(QHBoxLayout *lay, QWidget *bar) {
     chkFps_ = new QCheckBox(tr("fps"), bar);
-    PaleoTheme::applyThemedStyleSheet(chkFps_, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    chkFps_->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
+    PaleoTheme::styleTextRole(chkFps_, PaleoTheme::TextRole::Muted);
     chkFps_->setToolTip(tr("显示帧率读数（调试）"));
     lay->addWidget(chkFps_);
     lay->addStretch();
     auto *lblCam = new QLabel(tr("视角:"), bar);
-    PaleoTheme::applyThemedStyleSheet(lblCam, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(lblCam);
     lay->addWidget(lblCam);
     cboCamBookmark_ = new QComboBox(bar);
     paleo::ui::fitWidthAtLeast(cboCamBookmark_, 90);
@@ -1589,10 +1574,10 @@ void Seismic3DViewPanel::checkMemoryBudget() {
               .arg(volumeBytes / gb, 0, 'f', 1);
     if (!memoryHintLabel_) {
         memoryHintLabel_ = new QLabel(this);
-        PaleoTheme::applyThemedStyleSheet(memoryHintLabel_, [] {
-            return PaleoTheme::metricStyleSheet(QStringLiteral("color: %1; padding: 0 {spacing.sm}px; font-size: {typography.label}pt;"))
-                .arg(PaleoTheme::tokens().warningText.name());
-        });
+        memoryHintLabel_->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
+        memoryHintLabel_->setContentsMargins(PaleoTheme::tokens().spacingSm, 0,
+                                             PaleoTheme::tokens().spacingSm, 0);
+        PaleoTheme::styleTextRole(memoryHintLabel_, PaleoTheme::TextRole::Warning);
         memoryHintLabel_->setWordWrap(true);
         if (auto *mainLay = qobject_cast<QVBoxLayout *>(layout()))
             mainLay->addWidget(memoryHintLabel_);
@@ -1608,10 +1593,10 @@ void Seismic3DViewPanel::showInlineWarning(const QString &text)
 {
     if (!memoryHintLabel_) {
         memoryHintLabel_ = new QLabel(this);
-        PaleoTheme::applyThemedStyleSheet(memoryHintLabel_, [] {
-            return PaleoTheme::metricStyleSheet(QStringLiteral("color: %1; padding: 0 {spacing.sm}px; font-size: {typography.label}pt;"))
-                .arg(PaleoTheme::tokens().warningText.name());
-        });
+        memoryHintLabel_->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
+        memoryHintLabel_->setContentsMargins(PaleoTheme::tokens().spacingSm, 0,
+                                             PaleoTheme::tokens().spacingSm, 0);
+        PaleoTheme::styleTextRole(memoryHintLabel_, PaleoTheme::TextRole::Warning);
         memoryHintLabel_->setWordWrap(true);
         if (auto *mainLay = qobject_cast<QVBoxLayout *>(layout()))
             mainLay->addWidget(memoryHintLabel_);

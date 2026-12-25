@@ -94,19 +94,65 @@
       "notes": "Upstream offers a choice of MIT or Happy Bunny license. The paleo inventory uses the permissive MIT path but ships the complete upstream copying.txt."
     },
     {
-      "id": "saribbon",
+      "id": "qlementine",
       "kind": "static-linked-vendored-source",
-      "upstream": "https://github.com/czyt1988/SARibbon",
-      "version": "v2.9.5 / a21d30c2a8495da92c7db3adcdc124699b0f2a60",
+      "upstream": "https://github.com/oclero/qlementine",
+      "version": "1.6.0 / ed5dafb1efa2f8bf979fcf25e78a0d23a8044fc8",
       "license": "MIT",
       "copyleft": "",
       "releaseStatus": "conditional-redistribution",
-      "modifications": "Only upstream amalgamated SARibbon.h/SARibbon.cpp are vendored; build configuration documented in README.",
+      "modifications": "Stripped non-build directories (branding, docs, sandbox, showcase, scripts, .github) when vendoring into vendor/qlementine; lib/, cmake/, CMakeLists.txt, LICENSE, and README.md are unmodified.",
       "evidence": [
-        "vendor/saribbon/README.md",
-        "vendor/saribbon/LICENSE"
+        "vendor/qlementine/LICENSE",
+        "vendor/manifest.json"
       ],
-      "notes": ""
+      "notes": "Tarball SHA-256 12a20788f3aee0177e74358a66c9477f73ab2f51ba6f19d7c095f953901dcac1. Statically linked into paleo_ui_kit."
+    },
+    {
+      "id": "qlementine-icons",
+      "kind": "static-linked-vendored-source",
+      "upstream": "https://github.com/oclero/qlementine-icons",
+      "version": "1.16.1 / e7cf96d0c60836b285f117cede9ed8c4113ebfa8",
+      "license": "MIT",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "Stripped non-build directories (docs, sandbox, scripts, .github) when vendoring into vendor/qlementine-icons; sources/, cmake/, CMakeLists.txt, LICENSE, and README.md are unmodified.",
+      "evidence": [
+        "vendor/qlementine-icons/LICENSE",
+        "vendor/manifest.json"
+      ],
+      "notes": "Tarball SHA-256 f6a014c57d802469ebed19a736a88e3ee3a65e0630cbbd0ed92ebeb59db3d32f. Embedded icon theme statically linked into paleo_ui_kit."
+    },
+    {
+      "id": "qt-advanced-docking-system",
+      "kind": "static-linked-vendored-source",
+      "upstream": "https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System",
+      "version": "5.1.1 / 023ce95934fecfd4cf5c672c9c404fabe0f54923",
+      "license": "LGPL-2.1",
+      "copyleft": "weak-copyleft",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "Stripped non-build directories (doc, demo, examples, sip, persist, .github) when vendoring into vendor/qt-advanced-docking-system; src/, cmake/, adsConfig.cmake, CMakeLists.txt, LICENSE, gnu-lgpl-v2.1.md, and README.md are unmodified.",
+      "evidence": [
+        "vendor/qt-advanced-docking-system/LICENSE",
+        "vendor/qt-advanced-docking-system/gnu-lgpl-v2.1.md",
+        "vendor/manifest.json"
+      ],
+      "notes": "Tarball SHA-256 8817747f50d027bd790ad7a5b0148b3944c17b6920f9ae5ed7345e9b0d6aa7eb. Compatible with project AGPL-3.0-only distribution when notices and corresponding source are provided."
+    },
+    {
+      "id": "qwindowkit",
+      "kind": "static-linked-vendored-source",
+      "upstream": "https://github.com/stdware/qwindowkit",
+      "version": "1.5.0-91-g60c2f42 / 60c2f421ce99a522acf24e96ff7dba8f3b691767",
+      "license": "Apache-2.0",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "Stripped non-build directories (docs, examples, tests, .github, AGENTS.md, CLAUDE.md) when vendoring into vendor/qwindowkit; src/, cmake/, share/, CMakeLists.txt, LICENSE, and README.md are unmodified.",
+      "evidence": [
+        "vendor/qwindowkit/LICENSE",
+        "vendor/manifest.json"
+      ],
+      "notes": "Tarball SHA-256 3a7ae7f4e51bd6626ebc4ead17d4b4cca8179dd8d4402d4ec0a35ad64f5e73ea. Windows custom title bar framework; excluded on non-Windows builds."
     },
     {
       "id": "qgis-attribute-table",

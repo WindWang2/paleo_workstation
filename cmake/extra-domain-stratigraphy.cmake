@@ -34,6 +34,7 @@ target_sources(paleo_ui_wellsection_obj PRIVATE
   src/ui/wellsection/wellsectionpanel_preferences.cpp
   src/ui/wellsection/wellsectiondialogs.cpp
   src/ui/wellsection/fencewidget.cpp
+  src/ui/wellsection/fenceview.cpp
   # ---- E 原 extra-section-horizons.cmake（C2a 曾明确把本 TU 留 paleo_ui；E8-1 并入子库）----
   src/ui/wellsection/wellsection_horizons.cpp
   # ---- M 原 extra-m2-agent-wellsection-display-atoms.cmake（adapter/主窗粘合留 paleo_ui）----
@@ -54,6 +55,7 @@ target_sources(paleo_ui_wellsection_obj PRIVATE
   src/ui/wellsection/wellsectionpanel.h
   src/ui/wellsection/wellsectionview.h
   src/ui/wellsection/fencewidget.h
+  src/ui/wellsection/fenceview.h
   src/ui/wellsection/wellsectiondialogs.h
 )
 
@@ -167,11 +169,13 @@ target_sources(paleo_ui_wellcomposite_obj PRIVATE
 # P4c：巨库吸干
 target_sources(paleo_ui_wellcomposite_obj PRIVATE
   src/ui/crossplot/crossplotpanel.cpp
+  src/ui/crossplot/crossplotview.cpp
   src/ui/welltops/welltopseditordialog.cpp
   src/ui/welltops/welltopsmergedialog.cpp
 )
 target_sources(paleo_ui_wellcomposite_obj PRIVATE
   src/ui/crossplot/crossplotpanel.h
+  src/ui/crossplot/crossplotview.h
   src/ui/welltops/welltopseditordialog.h
   src/ui/welltops/welltopsmergedialog.h
 )

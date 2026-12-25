@@ -127,6 +127,16 @@ public:
     void applyCameraBookmark(int index);
     [[nodiscard]] QStringList cameraBookmarkNames() const;
 
+    // P5 工作台外壳：隐藏嵌入式顶栏与显示控制行（控件仍保留，避免破坏对象树契约）。
+    void setEmbeddedToolbarVisible(bool visible);
+    [[nodiscard]] bool isEmbeddedToolbarVisible() const;
+    void triggerPresetView(SeismicCameraController::PresetView preset);
+    void triggerFitToBounds();
+    void setFrameVisibleFromHost(bool visible);
+    void setSliceVisibleFromHost(SeismicSliceSlot slot, bool visible);
+    [[nodiscard]] bool isFrameVisibleFromHost() const;
+    [[nodiscard]] bool isSliceVisibleFromHost(SeismicSliceSlot slot) const;
+
 signals:
     void inlineChanged(int inlineNo);
     void crosslineChanged(int xlineNo);
@@ -183,6 +193,8 @@ private:
     QPointer<SeismicTaskService> taskSvc_;
 
     // Toolbar buttons
+    QWidget *topBar_ = nullptr;
+    QWidget *displayBar_ = nullptr;
     QToolButton *btnIso_ = nullptr;
     QToolButton *btnTop_ = nullptr;
     QToolButton *btnFront_ = nullptr;

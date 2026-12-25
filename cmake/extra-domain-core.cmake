@@ -41,6 +41,8 @@ add_library(paleo_ui_theme_obj OBJECT)
 target_sources(paleo_ui_theme_obj PRIVATE
   src/ui/paleotheme.cpp
   src/ui/paleotheme.h
+  src/ui/paleoqlementine.cpp
+  src/ui/paleoqlementine.h
 )
 
 target_include_directories(paleo_ui_theme_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
@@ -50,10 +52,82 @@ target_link_libraries(paleo_ui_theme_obj
   PUBLIC
     paleo_domain
     Qt6::Widgets
+  PRIVATE
+    qlementine
 )
 
 # 生产闭包：壳侧 paleo_ui 与地震子库都 PUBLIC 链 Theme。
 target_link_libraries(paleo_ui INTERFACE paleo_ui_theme)
+
+# P3 停靠：ADS v5.1.1 封装与 ID 注册表（只允许 src/ui/docking/*.cpp 引 ADS 头）。
+add_library(paleo_ui_docking INTERFACE)
+add_library(paleo_ui_docking_obj OBJECT)
+
+target_sources(paleo_ui_docking_obj PRIVATE
+  src/ui/docking/shellwidgetregistry.h
+  src/ui/docking/shellwidgetregistry.cpp
+  src/ui/docking/dockhost.h
+  src/ui/docking/dockhost.cpp
+)
+
+target_include_directories(paleo_ui_docking_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+
+target_link_libraries(paleo_ui_docking_obj
+  PUBLIC
+    paleo_ui_theme_obj
+    paleo_ui_icons_obj
+    paleo_domain
+    Qt6::Widgets
+  PRIVATE
+    ads::qtadvanceddocking
+)
+
+target_link_libraries(paleo_ui INTERFACE paleo_ui_docking)
+
+add_paleo_test(tst_docking LIBS paleo_ui_docking paleo_ui_common paleo_ui_theme paleo_ui_edittools SOURCES tests/ui/tst_docking.cpp MODULE ui)
+
+# P4 外壳：工作台外壳镀铬与 QWindowKit 封装（仅 Windows 启用 QWK；所有 QWK 符号留在 windowframebridge.cpp）。
+add_library(paleo_ui_chrome INTERFACE)
+add_library(paleo_ui_chrome_obj OBJECT)
+
+target_sources(paleo_ui_chrome_obj PRIVATE
+  src/ui/chrome/chromeprimitives.h
+  src/ui/chrome/chromeprimitives.cpp
+  src/ui/chrome/windowframebridge.h
+  src/ui/chrome/windowframebridge.cpp
+  src/ui/chrome/workbenchtitlebar.h
+  src/ui/chrome/workbenchtitlebar.cpp
+  src/ui/chrome/workbenchactivitybar.h
+  src/ui/chrome/workbenchactivitybar.cpp
+  src/ui/chrome/workbenchcontexttoolbar.h
+  src/ui/chrome/workbenchcontexttoolbar.cpp
+  src/ui/chrome/workbenchsidebar.h
+  src/ui/chrome/workbenchsidebar.cpp
+  src/ui/chrome/workbenchinspector.h
+  src/ui/chrome/workbenchinspector.cpp
+  src/ui/chrome/workbenchshell.h
+  src/ui/chrome/workbenchshell.cpp
+)
+
+target_include_directories(paleo_ui_chrome_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+
+target_link_libraries(paleo_ui_chrome_obj
+  PUBLIC
+    paleo_ui_host_obj
+    paleo_ui_theme_obj
+    paleo_ui_docking_obj
+    paleo_ui_icons_obj
+    paleo_services_runtime
+    paleo_domain
+    Qt6::Widgets
+)
+
+if(WIN32)
+  target_compile_definitions(paleo_ui_chrome_obj PRIVATE PALEO_ENABLE_QWINDOWKIT=1)
+  target_link_libraries(paleo_ui_chrome_obj PRIVATE QWindowKit::Widgets)
+endif()
+
+target_link_libraries(paleo_ui INTERFACE paleo_ui_chrome)
 
 # ==== merged from cmake/extra-ui-common.cmake ====
 # P5：paleo_ui_common —— 子库共享观感/壳辅助，切断 ui⇄子库符号环。
@@ -63,6 +137,7 @@ add_library(paleo_ui_common INTERFACE)
 add_library(paleo_ui_common_obj OBJECT)
 
 target_sources(paleo_ui_common_obj PRIVATE
+  src/ui/actionmirror.cpp
   src/ui/decorations/paleodecorations.cpp
   src/ui/edittools/undogrouprouter.cpp
   src/ui/help/whatsthiscatalog.cpp
@@ -70,6 +145,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/layers/layertreeitembar.cpp
   src/ui/paleoemptystate.cpp
   src/ui/workspacedockdocuments.cpp
+  src/ui/workspacedockdocuments_dockhost.cpp
   src/ui/workspacedockdocuments_session.cpp
   src/ui/webviewpanel.cpp
   src/ui/paleodockmanager.cpp
@@ -91,6 +167,7 @@ target_sources(paleo_ui_common_obj PRIVATE
 )
 
 target_sources(paleo_ui_common_obj PRIVATE
+  src/ui/actionmirror.h
   src/ui/decorations/paleodecorations.h
   src/ui/dialogs/coreimageviewer.h
   src/ui/dialogs/provisionalregistrationdialog.h
@@ -127,6 +204,7 @@ target_include_directories(paleo_ui_common_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_common_obj PUBLIC
     paleo_ui_theme
+    paleo_ui_docking
     paleo_ui_icons
     paleo_ui_notify
     paleo_ui_deps
@@ -181,6 +259,9 @@ target_link_libraries(paleo_ui_icons_obj
   PUBLIC
     paleo_ui_theme_obj
     paleo_qgis_iface
+  PRIVATE
+    qlementine-icons
+    Qt6::Svg
 )
 
 target_link_libraries(paleo_ui INTERFACE paleo_ui_icons)
@@ -563,9 +644,11 @@ target_sources(paleo_services_runtime_obj PRIVATE
 
 # P4c：巨库吸干
 target_sources(paleo_services_runtime_obj PRIVATE
+  src/services/commandplacement.cpp
   src/services/faciesdisplaysettings.cpp
 )
 target_sources(paleo_services_runtime_obj PRIVATE
+  src/services/commandplacement.h
   src/services/faciesdisplaysettings.h
   src/services/futuretask.h
   src/services/dataopsstores.h
@@ -1044,6 +1127,16 @@ add_paleo_test(tst_shell_chrome LIBS paleo_app paleo_io paleo_qgis_map paleo_ser
 add_paleo_test(tst_shell_redesign_budget
   LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_preview paleo_ui_shell paleo_linkage paleo_ui_host paleo_services_host paleo_domain
   SOURCES tests/ui/tst_shell_redesign_budget.cpp
+  MODULE ui
+)
+add_paleo_test(tst_workbench_chrome
+  LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_chrome paleo_ui_common paleo_ui_data paleo_ui_docking paleo_ui_edittools paleo_ui_preview paleo_ui_shell paleo_ui_theme paleo_linkage paleo_ui_host paleo_services_host paleo_domain
+  SOURCES tests/ui/tst_workbench_chrome.cpp
+  MODULE ui
+)
+add_paleo_test(tst_workbench_p5_views
+  LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_chrome paleo_ui_common paleo_ui_data paleo_ui_docking paleo_ui_edittools paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_ui_theme paleo_ui_wellcomposite paleo_ui_wellsection paleo_workflow_seismic paleo_linkage paleo_ui_host paleo_services_host paleo_domain
+  SOURCES tests/ui/tst_workbench_p5_views.cpp
   MODULE ui
 )
 

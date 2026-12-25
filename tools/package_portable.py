@@ -347,7 +347,6 @@ def add_windows_resources(files: PackageFiles, prefix: Path, qt: Path, gis: Path
     # copy its license evidence explicitly on Windows (CMake install does the
     # same for Linux/source installs).
     for component, names in {
-        "saribbon": ("vendor/saribbon/LICENSE",),
         "segyio": ("vendor/segyio/License.md", "vendor/segyio/PATCHES.md"),
         "glm": ("vendor/glm/copying.txt",),
         "qgis_attribute_table": ("vendor/qgis_attribute_table/COPYING",),

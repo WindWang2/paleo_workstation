@@ -91,6 +91,11 @@ void WorkspaceContextBar::setLinkageChannel(paleo::workspace::LinkageChannel cha
   }
 }
 
+void WorkspaceContextBar::selectLinkageChannel(paleo::workspace::LinkageChannel channel) {
+  setLinkageChannel(channel);
+  emit linkageChannelSelected(channel);
+}
+
 void WorkspaceContextBar::setActiveContext(const QString &viewTypeId,
                                            const QString &viewLabel,
                                            bool showStratigraphicContext,

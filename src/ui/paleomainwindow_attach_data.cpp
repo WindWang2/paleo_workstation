@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_data — 数据管理页接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "workspacedockdocuments.h" // W4：看板让位给已开文档/会话恢复
 #include "workspacefocus.h"
 #include "services/workspace/viewdescriptor.h"
@@ -42,6 +43,7 @@
 #include <QFileDialog>
 #include <QLabel>
 #include <QPushButton>
+#include <QStackedWidget>
 #include <QSignalBlocker>
 #include <QStatusBar>
 #include <QTabWidget>
@@ -246,6 +248,9 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
                                      DataImportService *importSvc,
                                      PaleoTaskService *taskSvc)
 {
+  if (m_widgetRegistry && dataPage && dataPage->listPanel())
+    m_widgetRegistry->registerWidget(QStringLiteral("dataListPanel"), dataPage->listPanel(),
+                                     QStringLiteral("dataListPanel"));
   attachPaleomapLibrary(dataPage);
   attachDataProjectOpen(dataPage);
   // Panel intents → workflows / selection. Params stay minimal for the shell
@@ -476,7 +481,8 @@ void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &v
     setProperty("paleo.seismicTargetAsset", assetId);
     syncSeismicVolumeToDocks(true);
     setProperty("paleo.seismicTargetAsset", QVariant());
-    if (auto *dock = findChild<QDockWidget *>(QStringLiteral("seismicSectionDock")))
+    if (auto *dock = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+            this, QStringLiteral("seismicSectionDock")))
       WorkspaceDockDocuments::open(this, dock);
     return;
   }
@@ -504,8 +510,10 @@ void PaleoMainWindow::openTaskCenter() {
   if (!m_bottomDock) return;
   exitWorkspaceFocus(this);
   m_bottomDock->show();
-  if (auto *tabs = findChild<QTabWidget *>(QStringLiteral("bottomTabs")))
-    if (auto *panel = findChild<TaskPanel *>(QStringLiteral("taskPanel"))) {
+  if (auto *tabs = paleo::docking::ShellWidgetRegistry::findIn<QTabWidget>(
+          this, QStringLiteral("bottomTabs")))
+    if (auto *panel = paleo::docking::ShellWidgetRegistry::findIn<TaskPanel>(
+            this, QStringLiteral("taskPanel"))) {
       tabs->setCurrentWidget(panel); panel->refresh();
     }
   m_bottomDock->raise();

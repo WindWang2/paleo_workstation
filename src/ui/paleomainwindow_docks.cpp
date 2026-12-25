@@ -4,6 +4,9 @@
 // dock 族。原 buildShell 六段中的三段，按原文行序自本体移入（初始化序/
 // 连接序逐行保持；编排见 paleomainwindow.cpp 的 buildShell）。
 #include "paleomainwindow.h"
+#include "ui/chrome/workbenchshell.h"
+#include "ui/chrome/workbenchsidebar.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "workspacefocus.h"
 #include "workspace/builtinviewfactories.h"
 #include "workspace/viewinteractionbanner.h"
@@ -14,6 +17,7 @@
 #include "workspacedockdocuments.h"
 #include "workspacedockdocuments_session.h"
 #include <QSettings>
+#include <QSplitter>
 #include "paleomainwindow_internal.h"
 #include "../workflow/projectsetup.h"
 #include "../workflow/registration.h"
@@ -123,11 +127,11 @@ QWidget *makeStartupPage()
   auto *sub = new QLabel(QCoreApplication::translate("PaleoMainWindow", "古地理编图工作台 — 新建工程或打开最近工程开始"), page);
 
   sub->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(sub, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(sub);
 
   auto *recentLabel = new QLabel(QCoreApplication::translate("PaleoMainWindow", "最近工程"), page);
   recentLabel->setObjectName(QStringLiteral("recentProjectsLabel"));
-  PaleoTheme::applyThemedStyleSheet(recentLabel, [] { return PaleoTheme::sectionTitleStyleSheet(); });
+  PaleoTheme::styleSectionTitle(recentLabel);
   auto *list = new QListWidget(page);
   list->setObjectName(QStringLiteral("recentProjectsList"));
   list->setAccessibleName(QCoreApplication::translate("PaleoMainWindow", "最近工程列表"));
@@ -402,31 +406,18 @@ void PaleoMainWindow::buildCenterArea()
     m_decorMgr = new PaleoDecorationManager(m_canvasCtl->canvas(), this);
 
   connect(m_previewTabs, &DataPreviewTabs::previewMaximizeToggled, this,
-          [this, widths = QList<int>()](bool on) mutable {
+          [this, widths = QList<int>(), sbVis = true, insVis = false](bool on) mutable {
     WorkspaceLayoutScope ordinaryLayout(this);
     m_previewMaximized = on;
+    if (!m_workbenchShell) return;
+    auto *hSplit = m_workbenchShell->sidebar() ? qobject_cast<QSplitter *>(m_workbenchShell->sidebar()->parentWidget()) : nullptr;
     if (on) {
-      setProperty("inspectorBeforeAgent", paleo::mainwindow_internal::inspectorPrecedesAgent(this));
-      widths = {m_dataListDock->width(), m_rightDock->width()};
-      m_dataListDock->setProgrammaticVisible(false);
-      if (m_leftDock) m_leftDock->setProgrammaticVisible(false);
-      m_rightDock->setProgrammaticVisible(false);
-      if (m_inspectorDock) m_inspectorDock->setProgrammaticVisible(false);
-    } else if (!widths.isEmpty()) {
-      // The preview masks only navigation and properties. The Agent may have
-      // been closed, floated or moved in the meantime; leave its layout live.
-      auto *agent = findChild<QDockWidget *>(QStringLiteral("aiAgentDock"));
-      const bool agentInFront = agent && !agent->visibleRegion().isEmpty();
-      m_dataListDock->setProgrammaticVisible(m_dataListDock->userWantsVisible());
-      if (m_leftDock) m_leftDock->setProgrammaticVisible(m_leftDock->userWantsVisible());
-      m_rightDock->setProgrammaticVisible(m_rightDock->userWantsVisible());
-      if (m_inspectorDock) m_inspectorDock->setProgrammaticVisible(m_inspectorDock->userWantsVisible());
-      resizeDocks({m_dataListDock, m_rightDock}, widths, Qt::Horizontal);
-      if (!m_rightDock->isHidden() && tabifiedDockWidgets(m_rightDock).contains(agent)) {
-        if (property("inspectorBeforeAgent").toBool()) m_rightDock->raise();
-        else if (agentInFront) agent->raise();
-        setProperty("inspectorBeforeAgent", false);
-      }
+      sbVis = m_workbenchShell->isSidebarVisible(); insVis = m_workbenchShell->isInspectorVisible();
+      if (hSplit) widths = hSplit->sizes();
+      m_workbenchShell->setSidebarVisible(false); m_workbenchShell->setInspectorVisible(false);
+    } else {
+      m_workbenchShell->setSidebarVisible(sbVis); m_workbenchShell->setInspectorVisible(insVis);
+      if (hSplit && widths.size() == hSplit->count()) hSplit->setSizes(widths);
       widths.clear();
     }
   });
@@ -810,7 +801,7 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   connect(m_visualizationTabs, &QTabBar::currentChanged, this,
           [this](int) { syncWorkspaceContextBar(); });
   syncWorkspaceContextBar();
-  visualLayout->addWidget(m_workspaceStack, 1);
+  setupWorkspaceDockHost(visualizations, visualLayout);
   m_centerStack->addWidget(visualizations);
 
   if (m_stratigraphy) {
@@ -856,14 +847,16 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
                         readRecentProjects());
       }
       m_workspaceDocuments->closeAll();
-    });
+    }); }
+  } else {
+    auto *ph = new QWidget(m_workspaceStack); ph->setObjectName(QStringLiteral("stratigraphyUnavailablePlaceholder"));
+    PaleoTheme::styleSurfaceContainer(ph, PaleoTheme::SurfaceRole::Surface);
+    (new QVBoxLayout(ph))->addWidget(new QLabel(tr("地层对比工作流未初始化"), ph), 1, Qt::AlignCenter); m_workspaceStack->addWidget(ph);
   }
-  }
-
 }
 
 namespace {
-constexpr int kWorkspaceLayoutSchemaVersion = 2;
+constexpr int kWorkspaceLayoutSchemaVersion = 3; // P3: ADS docking resets legacy positions once
 } // namespace
 
 void PaleoMainWindow::saveWindowState()
@@ -877,9 +870,10 @@ void PaleoMainWindow::saveWindowState()
   s.setValue(QStringLiteral("windowState"), saveState());
   s.setValue(QStringLiteral("windowDockIntent"), intent);
   // lastPage 不再写入：#565 起恢复侧固定打开工区看板（读取已删，写即死写）。
-  if (m_workspaceDocuments && m_projectSvc && !m_projectSvc->projectPath().isEmpty())
-    saveViewSession(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveSession(),
-                    readRecentProjects());
+  if (m_workspaceDocuments && m_projectSvc && !m_projectSvc->projectPath().isEmpty()) {
+    saveViewSession(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveSession(), readRecentProjects());
+    saveViewDockLayout(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveDockLayout(), readRecentProjects());
+  }
 }
 
 int PaleoMainWindow::restoreViewSession(quint64 openedSession)
@@ -892,9 +886,12 @@ int PaleoMainWindow::restoreViewSession(quint64 openedSession)
   const auto session = loadViewSession(s, path);
   // 新工程会话：上一工程的自动装载记账不得让恢复路径跳过体同步。
   m_seismicAutoLoadedPaths.clear();
-  return m_workspaceDocuments->restoreSession(session, {}, [this, openedSession] {
+  const int n = m_workspaceDocuments->restoreSession(session, {}, [this, openedSession] {
     return !m_projectSvc || m_projectSvc->sessionId() != openedSession || m_projectSvc->isOpening();
   });
+  if (const QByteArray dl = loadViewDockLayout(s, path); !dl.isEmpty())
+    m_workspaceDocuments->restoreDockLayout(dl);
+  return n;
 }
 
 void PaleoMainWindow::restoreWindowState()
@@ -914,14 +911,11 @@ void PaleoMainWindow::restoreWindowState()
   const int schemaVer = s.value(QStringLiteral("ui/layout/schemaVersion"), 0).toInt();
   if (!state.isEmpty() && hasIntent && schemaVer < kWorkspaceLayoutSchemaVersion)
   {
-    // One-time upgrade from pre-V3b stacked layout to unified [工区数据 | 视图内容]
-    // tabified left slot, collapsed right/bottom drawers, and compact ribbon.
+    // P3 upgrade: old dock positions are not converted — reset once while keeping open views.
     const int width = PaleoTheme::tokens().spacingLg * 9;
     resizeDocks({m_leftDock, m_dataListDock}, {width, width}, Qt::Horizontal);
-    s.setValue(QStringLiteral("ui/workspace/compactRibbon"), true);
+    s.remove(QStringLiteral("ui/workspace/dockLayout"));
     s.setValue(QStringLiteral("ui/layout/schemaVersion"), kWorkspaceLayoutSchemaVersion);
-    if (auto *bar = ribbonBar())
-      bar->setMinimumMode(true);
   }
   else if (!state.isEmpty())
   {

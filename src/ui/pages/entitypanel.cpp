@@ -85,7 +85,7 @@ EntityPanel::EntityPanel(QWidget *parent)
   auto *viewEmpty = new QLabel(this);
   viewEmpty->setObjectName(QStringLiteral("entityViewEmptyLabel"));
   viewEmpty->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(viewEmpty, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(viewEmpty);
   entityLay->addWidget(viewEmpty);
 
   auto *viewContent = new QWidget(this);

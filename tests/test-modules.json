@@ -540,6 +540,7 @@
     "tst_datapreview_documents",
     "tst_dataquery",
     "tst_decorations",
+    "tst_docking",
     "tst_dockmanager",
     "tst_dragtop_render",
     "tst_drawctl",
@@ -587,7 +588,6 @@
     "tst_rehydrate",
     "tst_releasepanel",
     "tst_relocate",
-    "tst_ribboncollapse",
     "tst_samplepoint_presentation",
     "tst_seismic_realarea",
     "tst_seismic_sectionui",
@@ -620,6 +620,8 @@
     "tst_welllog_defaultview",
     "tst_wellsection_imagetrack",
     "tst_wellsiting_panel",
+    "tst_workbench_chrome",
+    "tst_workbench_p5_views",
     "tst_workspacecontextbar",
     "tst_workspacedocuments"
   ],
@@ -649,8 +651,7 @@
   ],
   "ui_shell": [
     "tst_identifybrowse",
-    "tst_locator",
-    "tst_ribbontitlefit"
+    "tst_locator"
   ],
   "ui_wellsection": [
     "tst_wellsection_ui"

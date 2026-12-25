@@ -44,8 +44,7 @@ PythonConsolePanel::PythonConsolePanel(PythonConsoleController *controller,
       this);
   security->setObjectName(QStringLiteral("pythonSecurityHint"));
   // 次级文字活体样式：换主题（ApplicationPaletteChange）随 relay 重算。
-  PaleoTheme::applyThemedStyleSheet(
-      security, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(security);
   security->setWordWrap(true);
   layout->addWidget(security);
 
@@ -124,8 +123,7 @@ PythonConsolePanel::PythonConsolePanel(PythonConsoleController *controller,
   resultsLayout->setContentsMargins(0, 0, 0, 0);
   resultsLayout->setSpacing(tokens.spacingXs);
   auto *resultsTitle = new QLabel(tr("脚本产出"), resultsBox);
-  PaleoTheme::applyThemedStyleSheet(
-      resultsTitle, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(resultsTitle);
   resultsLayout->addWidget(resultsTitle);
   m_resultsList = new QListWidget(resultsBox);
   m_resultsList->setObjectName(QStringLiteral("pythonResultsList"));
@@ -141,8 +139,7 @@ PythonConsolePanel::PythonConsolePanel(PythonConsoleController *controller,
   historyLayout->setContentsMargins(0, 0, 0, 0);
   historyLayout->setSpacing(tokens.spacingXs);
   auto *historyTitle = new QLabel(tr("运行历史（双击回填脚本与参数）"), historyBox);
-  PaleoTheme::applyThemedStyleSheet(
-      historyTitle, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(historyTitle);
   historyLayout->addWidget(historyTitle);
   m_historyList = new QListWidget(historyBox);
   m_historyList->setObjectName(QStringLiteral("pythonHistoryList"));

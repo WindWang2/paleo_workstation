@@ -215,9 +215,7 @@ QWidget *DataPreviewTabs::buildWellLogContent(
   // 换装真实曲线，无骨架闪空）。
   auto *lasPendingHint = new QLabel(tr("正在后台解析数据行…"), host);
   lasPendingHint->setObjectName(QStringLiteral("lasPendingHint"));
-  PaleoTheme::applyThemedStyleSheet(lasPendingHint, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(lasPendingHint);
   const QPointer<QLabel> hintFill(lasPendingHint);
 
   // 已决 well_log：综合图走井曲线并集。这里只读 ~C 头；兄弟文件数据体

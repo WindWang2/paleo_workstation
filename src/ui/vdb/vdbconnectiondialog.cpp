@@ -42,7 +42,7 @@ VdbConnectionDialog::VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings
 
   auto *hint = new QLabel(tr("平台地址和本机代理只用于当前工作站；凭据由数智 CEC 管理，不保存在这里。"), this);
   hint->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(hint, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(hint);
   layout->addWidget(hint);
 
   m_environment = new QComboBox(this);

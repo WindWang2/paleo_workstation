@@ -100,8 +100,7 @@ void ConstraintPage::buildTailSections( QWidget *content, QVBoxLayout *lay )
   thHint->setObjectName( QStringLiteral( "thicknessHint" ) );
   thHint->setWordWrap( true );
   // text-muted 活体（随主题重算）。
-  PaleoTheme::applyThemedStyleSheet(
-      thHint, [] { return PaleoTheme::mutedCaptionStyleSheet(); } );
+  PaleoTheme::styleMutedCaption(thHint);
   thLay->addWidget( thHint );
 
   // ---- 方向 47：realization 集合查看面 -------------------------------------

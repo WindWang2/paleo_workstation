@@ -13,6 +13,7 @@ class QTableWidgetItem;
 class QListWidgetItem;
 class QLabel;
 class QPalette;
+class QToolButton;
 class QWidget;
 
 // ui/paleotheme — DESIGN.md token 的唯一代码出口（wave3/ux-consistency T32）。
@@ -135,6 +136,18 @@ namespace PaleoTheme
   PALEO_UI_KIT_EXPORT void applyTheme(Theme theme);
   PALEO_UI_KIT_EXPORT void applyLightTheme(); // 兼容旧调用 = applyTheme(Theme::Light)
   PALEO_UI_KIT_EXPORT void applyDarkTheme();
+  PALEO_UI_KIT_EXPORT bool isQlementineActive();
+
+  // 无 QSS 的原生控件角色出口（由 Qlementine + palette/font 承载，切主题自动重算）。
+  enum class SurfaceRole { Surface, SurfaceAlt, SurfaceAltRaised };
+  enum class TextRole { Normal, Muted, Disabled, Primary, Success, Warning, Error };
+  PALEO_UI_KIT_EXPORT void styleMutedCaption(QLabel *label);
+  PALEO_UI_KIT_EXPORT void styleSectionTitle(QLabel *label);
+  PALEO_UI_KIT_EXPORT void styleTextRole(QWidget *widget, TextRole role);
+  PALEO_UI_KIT_EXPORT void styleToolButton(QToolButton *button, bool compact = false);
+  PALEO_UI_KIT_EXPORT void styleSurfaceContainer(QWidget *widget,
+                                                 SurfaceRole role = SurfaceRole::Surface,
+                                                 bool bordered = false);
 
   // DESIGN.md token 的 palette 落地（Active+Inactive+Disabled 三组显式写齐，
   // 不允许系统 palette 泄漏）。
@@ -198,11 +211,8 @@ namespace PaleoTheme
   PALEO_UI_KIT_EXPORT void applyThemedStyleSheet(QWidget *widget,
                                                  const std::function<QString()> &builder);
 
-  // ---- ribbon（SARibbon office2021 模板）----
-  // 模板 {{token}} → DESIGN.md 色值的调色板 JSON。全部写在 keyColors，不留
-  // derived 规则（派生色会盖过同名键色，结果不再等于 token）。
-  PALEO_UI_KIT_EXPORT QByteArray ribbonPaletteJson(Theme theme = currentTheme());
-  // 模板管不到的细节：hover/checked 态、运行类动作主色字（DESIGN.md
-  // ribbon-button.primaryText）、组名 8pt、右侧按钮组与编辑图层下拉。
-  PALEO_UI_KIT_EXPORT QString ribbonStyleSheet(Theme theme = currentTheme());
+  // ---- docking（ADS v5.1.1 停靠区样式单一出口）----
+  PALEO_UI_KIT_EXPORT QString dockingStyleSheet(Theme theme = currentTheme());
+  PALEO_UI_KIT_EXPORT void applyDockingStyleSheet(QWidget *dockManager,
+                                                  Theme theme = currentTheme());
 } // namespace PaleoTheme

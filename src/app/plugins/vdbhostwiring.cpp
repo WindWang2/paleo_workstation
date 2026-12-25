@@ -8,6 +8,7 @@
 #include "../../services/vdbsettings.h"
 #include "../../services/vdbtransferstore.h"
 #include "../../ui/common/screenfit.h"
+#include "../../ui/docking/shellwidgetregistry.h"
 #include "../../ui/host/idatapagehost.h"
 #include "../../ui/host/ipaleoshellhost.h"
 #include "../../ui/notifications/paleonotify.h"
@@ -33,6 +34,17 @@
 #include <QWidget>
 
 namespace paleo::vdb {
+
+paleo::host::PluginShellDeclaration vdbShellDeclaration() {
+  using paleo::command::CommandPlacementRegistry;
+  paleo::host::PluginShellDeclaration decl;
+  for (const char *id :
+       {"view.open.vdbDownload", "view.open.vdbUpload", "view.open.vdbTransfers"}) {
+    const auto cp = CommandPlacementRegistry::placement(QLatin1String(id));
+    if (cp.isValid()) decl.commandPlacements.append(cp);
+  }
+  return decl;
+}
 namespace {
 
 void presentVdbDialog(VdbExchangeDialog *dialog) {
@@ -249,7 +261,8 @@ void attachVdbExchangeWindow(paleo::host::IPaleoAppContext &app, paleo::host::IP
 
     // 系统侧结合处：DataList 右键「添加到 VDB 上传清单」→ 现有 listUploadable/prepareUpload/addItems。
     // 不改上传页文案或灌入逻辑；只把工程列表选中的井映射进既有 API。
-    DataListPanel *dataList = mw->findChild<DataListPanel *>();
+    DataListPanel *dataList = paleo::docking::ShellWidgetRegistry::findIn<DataListPanel>(
+        mw, QStringLiteral("dataListPanel"));
     if (!dataList) {
       if (auto *dp = mw->findChild<DataPage *>())
         dataList = dp->listPanel();
@@ -285,37 +298,16 @@ void attachVdbExchangeWindow(paleo::host::IPaleoAppContext &app, paleo::host::IP
     }
   }
 
-  if (!mw->findChild<QAction *>(QStringLiteral("ribbonOpenTask.data.vdbDownload"))) {
-    QAction *downloadAction = shell.addRibbonLargeAction(
-        QStringLiteral("ribbonPanel.data.import"),
-        QStringLiteral("ribbonOpenTask.data.vdbDownload"),
-        PaleoIcons::qgisTheme(QLatin1String("mActionArrowDown.svg")),
-        QCoreApplication::translate("PaleoMainWindow", "VDB 下载"),
-        QCoreApplication::translate("PaleoMainWindow",
-                                    "打开 VDB 数据下载对话框，从 VDB 下载井筒数据到当前工程。"),
-        QStringLiteral("view.open.vdbDownload"));
-
-    QAction *uploadAction = shell.addRibbonLargeAction(
-        QStringLiteral("ribbonPanel.data.import"),
-        QStringLiteral("ribbonOpenTask.data.vdbUpload"),
-        PaleoIcons::qgisTheme(QLatin1String("mActionArrowUp.svg")),
-        QCoreApplication::translate("PaleoMainWindow", "VDB 上传"),
-        QCoreApplication::translate("PaleoMainWindow",
-                                    "打开 VDB 数据上传对话框，把当前工程的井筒数据上传到 VDB。"),
-        QStringLiteral("view.open.vdbUpload"));
-
-    if (downloadAction || uploadAction) {
-      const QPointer<QAction> safeDlAction(downloadAction);
-      const QPointer<QAction> safeUlAction(uploadAction);
-      const auto updateVisibility = [safeDlAction, safeUlAction] {
-        const bool visible = loadVdbConnectionSettings().entryEnabled;
-        if (safeDlAction) safeDlAction->setVisible(visible);
-        if (safeUlAction) safeUlAction->setVisible(visible);
-      };
-      updateVisibility();
-      QObject::connect(workflow, &VdbExchangeWorkflow::settingsChanged, mw, updateVisibility);
-    }
-  }
+  (void)shell.applyPluginDeclaration(QStringLiteral("paleo.vdb"), vdbShellDeclaration());
+  const QPointer<QWidget> safeMw(mw);
+  const auto updateVisibility = [&shell, safeMw] {
+    if (!safeMw) return;
+    const bool visible = loadVdbConnectionSettings().entryEnabled;
+    shell.setCommandVisible(QStringLiteral("view.open.vdbDownload"), visible);
+    shell.setCommandVisible(QStringLiteral("view.open.vdbUpload"), visible);
+  };
+  updateVisibility();
+  QObject::connect(workflow, &VdbExchangeWorkflow::settingsChanged, mw, updateVisibility);
 }
 
 void detachVdbExchangeWindow(paleo::host::IPaleoShellHost &shell) {

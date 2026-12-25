@@ -6,6 +6,7 @@
 // 上限。这段不碰画布，故不随 workbench 的 Qgs 直连入册。私有成员访问经
 // paleomainwindow.h 的成员函数声明（同 #473 拆分段先例）。
 #include "paleomainwindow.h"
+#include "ui/docking/shellwidgetregistry.h"
 
 #include "notifications/paleonotify.h"
 #include "pages/mappingworkbenchpage.h"
@@ -28,7 +29,8 @@ bool PaleoMainWindow::resolveFaciesDrafts() {
 
 bool PaleoMainWindow::resolveCompositeEdits() {
   QList<WellComposite::WellCompositePanel *> dirty;
-  for (auto *panel : findChildren<WellComposite::WellCompositePanel *>())
+  for (auto *panel : paleo::docking::ShellWidgetRegistry::findAllIn<WellComposite::WellCompositePanel>(
+           this, QStringLiteral("wellCompositePanel")))
     if (panel && panel->hasUnsavedDerivedEdits())
       dirty << panel;
   if (dirty.isEmpty())

@@ -306,7 +306,7 @@ target_link_libraries(paleo_services INTERFACE paleo_services_seismic)
 
 # goal/perf-maintenance-20261027 链接收窄：engine/transcode 直接 include 面为
 # sbm+domain/seismic+services，perf 仅 sbm——伞式 paleo_core 会把 ui/workflow/
-# linkage/qgis/app/saribbon 全拖进 relink 闭包，按真实依赖改最小集（同 devex T1 口径）。
+# linkage/qgis/app 全拖进 relink 闭包，按真实依赖改最小集（同 devex T1 口径）。
 # tst_sectionaxis 已并入 #980 第十六批 tst_surface_algorithms_batch，保留 ctest 逻辑名不变。
 # #980 第四十三批：6 个 seismic engine/index/transcode/attribute/cluster
 # services QTest 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label

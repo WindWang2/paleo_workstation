@@ -146,6 +146,8 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionPanel : public QWidget
     QString lithoTrackCaption(const QString &wellId) const;
     double pxPerMeter() const { return m_st.pxPerMeter; }
     qreal gapWidth() const { return m_st.gapPx; }
+    void setEmbeddedToolbarVisible(bool visible) { if (m_toolBar) m_toolBar->setVisible(visible); }
+    bool isEmbeddedToolbarVisible() const { return m_toolBar && !m_toolBar->isHidden(); }
     // 测试钩子：列左缘 x / 第 i 缝宽（比例井距模式的断言面）。
     qreal columnX(int i) const { return m_st.columnLeft(i); }
     qreal gapWidthAt(int i) const { return m_st.gapWidth(i); }
@@ -275,6 +277,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionPanel : public QWidget
     QVector<wellsectionui::GapItem *> m_gapItems;
     wellsectionui::FaultOverlayItem *m_faultItem = nullptr;
 
+    QWidget *m_toolBar = nullptr;
     QToolButton *m_wellsBtn = nullptr;
     QToolButton *m_fromSelBtn = nullptr;
     QToolButton *m_tracksBtn = nullptr;

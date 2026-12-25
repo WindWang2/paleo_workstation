@@ -291,7 +291,7 @@ void ConstraintPage::buildContourSection( QWidget *content, QVBoxLayout *lay )
   lay->addWidget( algorithm );
 
 
-  PaleoTheme::applyThemedStyleSheet(sourceNote, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(sourceNote);
   connect( contourMode, &QComboBox::currentIndexChanged, this, [this, contourMode, levelsEdit, sourceNote, interval, intervalCaption] {
     const bool interpretive = contourMode->currentData().toString() == QLatin1String( "cartographic_detour" );
     levelsEdit->setVisible( interpretive );

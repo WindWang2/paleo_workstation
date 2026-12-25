@@ -8,6 +8,42 @@
       "size_bytes": 2434947,
       "sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3"
     },
+    "qlementine": {
+      "version": "1.6.0",
+      "repo": "oclero/qlementine",
+      "upstream_commit": "ed5dafb1efa2f8bf979fcf25e78a0d23a8044fc8",
+      "url": "https://codeload.github.com/oclero/qlementine/tar.gz/ed5dafb1efa2f8bf979fcf25e78a0d23a8044fc8",
+      "sha256": "12a20788f3aee0177e74358a66c9477f73ab2f51ba6f19d7c095f953901dcac1",
+      "license": "MIT",
+      "lock_file": "spikes/ui-shell/deps.lock.json"
+    },
+    "qlementine-icons": {
+      "version": "1.16.1",
+      "repo": "oclero/qlementine-icons",
+      "upstream_commit": "e7cf96d0c60836b285f117cede9ed8c4113ebfa8",
+      "url": "https://codeload.github.com/oclero/qlementine-icons/tar.gz/e7cf96d0c60836b285f117cede9ed8c4113ebfa8",
+      "sha256": "f6a014c57d802469ebed19a736a88e3ee3a65e0630cbbd0ed92ebeb59db3d32f",
+      "license": "MIT",
+      "lock_file": "spikes/ui-shell/deps.lock.json"
+    },
+    "qt-advanced-docking-system": {
+      "version": "5.1.1",
+      "repo": "githubuser0xFFFF/Qt-Advanced-Docking-System",
+      "upstream_commit": "023ce95934fecfd4cf5c672c9c404fabe0f54923",
+      "url": "https://codeload.github.com/githubuser0xFFFF/Qt-Advanced-Docking-System/tar.gz/023ce95934fecfd4cf5c672c9c404fabe0f54923",
+      "sha256": "8817747f50d027bd790ad7a5b0148b3944c17b6920f9ae5ed7345e9b0d6aa7eb",
+      "license": "LGPL-2.1",
+      "lock_file": "spikes/ui-shell/deps.lock.json"
+    },
+    "qwindowkit": {
+      "version": "1.5.0-91-g60c2f42",
+      "repo": "stdware/qwindowkit",
+      "upstream_commit": "60c2f421ce99a522acf24e96ff7dba8f3b691767",
+      "url": "https://codeload.github.com/stdware/qwindowkit/tar.gz/60c2f421ce99a522acf24e96ff7dba8f3b691767",
+      "sha256": "3a7ae7f4e51bd6626ebc4ead17d4b4cca8179dd8d4402d4ec0a35ad64f5e73ea",
+      "license": "Apache-2.0",
+      "lock_file": "spikes/ui-shell/deps.lock.json"
+    },
     "osgeo4w": {
       "platform": "windows-x64",
       "site": "https://download.osgeo.org/osgeo4w/v2",

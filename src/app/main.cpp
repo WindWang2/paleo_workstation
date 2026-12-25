@@ -142,6 +142,19 @@ namespace
     return false;
   }
 
+  void printCliUsage()
+  {
+    std::printf("Usage: paleo [options] [project_path]\n"
+                "Options:\n"
+                "  --lang <locale>      Force UI language (e.g. zh_CN, en_US)\n"
+                "  --locale <locale>    Alias for --lang\n"
+                "  --prefix <path>      Set custom QGIS prefix directory\n"
+                "  --qgis-prefix <path> Set custom QGIS prefix directory\n"
+                "  --check-runtime     Check bundled CRS databases and transformations\n"
+                "  --report <path>     Write the runtime check as JSON\n"
+                "  --help, -h           Show this help message and exit\n");
+  }
+
   // #973：逐次对象工厂接线独立成短小 adapter，main 的既有装配行序/行数保持守恒。
   std::function<ProjectSetupWorkflow *(QObject *)> projectSetupFactory(AppContext &ctx)
   {
@@ -196,15 +209,7 @@ int main(int argc, char *argv[])
     const QString arg = cliArgs.at(i);
     if (arg == QStringLiteral("--help") || arg == QStringLiteral("-h"))
     {
-      std::printf("Usage: paleo [options] [project_path]\n"
-                  "Options:\n"
-                  "  --lang <locale>      Force UI language (e.g. zh_CN, en_US)\n"
-                  "  --locale <locale>    Alias for --lang\n"
-                  "  --prefix <path>      Set custom QGIS prefix directory\n"
-                  "  --qgis-prefix <path> Set custom QGIS prefix directory\n"
-                  "  --check-runtime     Check bundled CRS databases and transformations\n"
-                  "  --report <path>     Write the runtime check as JSON\n"
-                  "  --help, -h           Show this help message and exit\n");
+      printCliUsage();
       return 0;
     }
     else if (arg == QStringLiteral("--check-runtime")) checkRuntime = true;

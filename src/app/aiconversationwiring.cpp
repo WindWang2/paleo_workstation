@@ -2,6 +2,7 @@
 #include "aiconversationwiring.h"
 #include "aiplanwiring.h"
 #include "../ui/ai/aiassistdock.h"
+#include "../ui/docking/shellwidgetregistry.h"
 #include "../ui/paleomainwindow.h"
 #include "../workflow/aichatcontroller.h"
 #include "../workflow/aioperationpresentation.h"
@@ -26,7 +27,8 @@ paleo::chat::AiOperationPresentation *installConversationPresentation(
     presenter = new paleo::chat::AiOperationPresentation(deps, window);
     presenter->setObjectName(QStringLiteral("aiOperationPresenter"));
   }
-  auto *dock = window->findChild<AiAssistDock *>(QStringLiteral("aiAssistantDock"));
+  auto *dock = paleo::docking::ShellWidgetRegistry::findIn<AiAssistDock>(
+      window, QStringLiteral("aiAssistantDock"));
   if (dock)
     dock->attachOperationPresenter(presenter); // 幂等（同指针直接返回）
   // H5：同一装配路径追加计划审阅工作台（自身幂等；Dock 晚建时下次调用补挂）。

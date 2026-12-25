@@ -272,7 +272,7 @@ DerivationPanel::DerivationPanel(QWidget *parent) : QWidget(parent)
   m_summary = new QLabel(this); m_summary->setObjectName(QStringLiteral("derivationSummary"));
   m_summary->setWordWrap(true); m_summary->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Maximum);
   m_summary->setTextFormat(Qt::PlainText);
-  PaleoTheme::applyThemedStyleSheet(m_summary, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_summary);
   layout->addWidget(m_summary);
   m_graph = new DerivationGraph(this); layout->addWidget(m_graph, 1);
   connect(m_graph, &DerivationGraph::nodeClicked, this, &DerivationPanel::nodeClicked);

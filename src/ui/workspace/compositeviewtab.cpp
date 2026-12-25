@@ -2,6 +2,7 @@
 #include "ui/workspace/compositeviewtab.h"
 
 #include "services/workspace/viewdescriptor.h"
+#include "ui/docking/dockhost.h"
 #include "ui/paleotheme.h"
 #include "ui/workspace/dragsplitoverlay.h"
 #include "ui/workspace/workspacestatusbar.h"
@@ -131,7 +132,13 @@ CompositeViewTab::CompositeViewTab(QWidget *parent) : QWidget(parent) {
   m_splitPageLayout = new QVBoxLayout(m_splitPage);
   m_splitPageLayout->setContentsMargins(0, 0, 0, 0);
   m_splitPageLayout->setSpacing(0);
+  m_splitHost = new paleo::docking::DockHost(m_splitPage);
+  m_splitHost->setSingleWidgetTitleBarHidden(true);
+  m_splitPageLayout->addWidget(m_splitHost, 1);
   m_modeStack->addWidget(m_splitPage);
+
+  connect(m_splitHost, &paleo::docking::DockHost::focusedViewChanged, this,
+          [this](const QString &id) { focusPane(id); });
 
   m_maxPage = new QWidget(m_modeStack);
   m_maxPageLayout = new QVBoxLayout(m_maxPage);
@@ -431,19 +438,29 @@ QString CompositeViewTab::paneTitle(const QString &instanceId) const {
   return it->dirty ? QStringLiteral("● ") + it->baseTitle : it->baseTitle;
 }
 
+namespace {
+
+QString firstLeafIdOf(const ViewLayoutNode &node) {
+  if (node.kind == ViewLayoutNode::NodeKind::Leaf)
+    return node.viewInstanceId;
+  if (node.first) {
+    if (const QString id = firstLeafIdOf(*node.first); !id.isEmpty())
+      return id;
+  }
+  return node.second ? firstLeafIdOf(*node.second) : QString();
+}
+
+} // namespace
+
 void CompositeViewTab::detachAllPaneContainers() {
+  if (m_splitHost) {
+    m_splitHost->clearViewsWithoutDeleting();
+  }
   for (auto it = m_panes.begin(); it != m_panes.end(); ++it) {
     if (it->container) {
       it->container->setParent(this);
       it->container->hide();
     }
-  }
-  while (m_splitPageLayout->count() > 0) {
-    QLayoutItem *item = m_splitPageLayout->takeAt(0);
-    if (QWidget *w = item->widget()) {
-      w->deleteLater();
-    }
-    delete item;
   }
   while (m_maxPageLayout->count() > 0) {
     QLayoutItem *item = m_maxPageLayout->takeAt(0);
@@ -454,30 +471,48 @@ void CompositeViewTab::detachAllPaneContainers() {
   }
 }
 
-QWidget *CompositeViewTab::buildSplitterTree(const ViewLayoutNode &node, QWidget *parent) {
-  if (node.kind == ViewLayoutNode::NodeKind::Leaf) {
-    const auto it = m_panes.constFind(node.viewInstanceId);
-    if (it != m_panes.cend() && it->container) {
-      it->container->setParent(parent);
-      it->container->show();
-      return it->container;
+QString CompositeViewTab::populateDockHost(const ViewLayoutNode &node,
+                                           const QString &refId,
+                                           int sideValue) {
+  if (!m_splitHost)
+    return {};
+  const auto side = static_cast<paleo::docking::DockSide>(sideValue);
+  auto ensureLeaf = [this](const QString &leafId, const QString &anchor,
+                           paleo::docking::DockSide s) {
+    if (leafId.isEmpty() || m_splitHost->hasView(leafId))
+      return;
+    const auto it = m_panes.constFind(leafId);
+    if (it == m_panes.cend() || !it->container)
+      return;
+    it->container->show();
+    if (anchor.isEmpty()) {
+      m_splitHost->addView(leafId, it->baseTitle, it->container,
+                           {}, false, false, false, false);
+    } else {
+      m_splitHost->splitNewView(leafId, it->baseTitle, it->container,
+                                anchor, s, {}, false, false);
     }
-    return nullptr;
+  };
+  if (node.kind == ViewLayoutNode::NodeKind::Leaf) {
+    ensureLeaf(node.viewInstanceId, refId, side);
+    return node.viewInstanceId;
   }
-  auto *splitter = new QSplitter(node.orientation, parent);
-  splitter->setChildrenCollapsible(false);
-  QWidget *first = node.first ? buildSplitterTree(*node.first, splitter) : nullptr;
-  QWidget *second = node.second ? buildSplitterTree(*node.second, splitter) : nullptr;
-  if (first) {
-    splitter->addWidget(first);
-  }
-  if (second) {
-    splitter->addWidget(second);
-  }
-  const int r1 = qRound(node.ratio * 1000.0);
-  const int r2 = qMax(100, 1000 - r1);
-  splitter->setSizes({r1, r2});
-  return splitter;
+  const QString anchorA = node.first ? firstLeafIdOf(*node.first) : QString();
+  const QString anchorB = node.second ? firstLeafIdOf(*node.second) : QString();
+  const auto childSide = node.orientation == Qt::Horizontal
+                             ? paleo::docking::DockSide::Right
+                             : paleo::docking::DockSide::Bottom;
+  ensureLeaf(anchorA, refId, side);
+  ensureLeaf(anchorB, anchorA.isEmpty() ? refId : anchorA,
+             anchorA.isEmpty() ? side : childSide);
+  if (node.first)
+    populateDockHost(*node.first, refId, sideValue);
+  if (node.second)
+    populateDockHost(*node.second, anchorA.isEmpty() ? refId : anchorA,
+                     int(anchorA.isEmpty() ? side : childSide));
+  if (!anchorA.isEmpty() && !anchorB.isEmpty())
+    m_splitHost->setSplitRatio(anchorA, anchorB, node.ratio);
+  return !anchorA.isEmpty() ? anchorA : anchorB;
 }
 
 void CompositeViewTab::rebuildPresentation() {
@@ -525,9 +560,7 @@ void CompositeViewTab::rebuildPresentation() {
     return;
   }
 
-  if (QWidget *root = buildSplitterTree(m_layout, m_splitPage)) {
-    m_splitPageLayout->addWidget(root, 1);
-  }
+  populateDockHost(m_layout, QString(), int(paleo::docking::DockSide::Center));
   m_modeStack->setCurrentWidget(m_splitPage);
   syncHeaderDecorations();
 }

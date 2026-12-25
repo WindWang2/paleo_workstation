@@ -233,9 +233,7 @@ MappingWorkbenchPage::MappingWorkbenchPage(const QString &mode,
   }
   m_inputHint = label(QString()); m_inputHint->setVisible(mode != "compose");
   m_inputHint->setObjectName("workbenchInputHint");
-  PaleoTheme::applyThemedStyleSheet(m_inputHint, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(m_inputHint);
   if (m_inputs)
     connect(m_inputs, &QListWidget::currentRowChanged, this,
             [this] { updateState(); });
@@ -274,9 +272,7 @@ MappingWorkbenchPage::MappingWorkbenchPage(const QString &mode,
   connect(m_allHorizons, &QCheckBox::toggled, this, &MappingWorkbenchPage::refresh);
   m_resultHint = label(QString());
   m_resultHint->setObjectName("workbenchResultHint");
-  PaleoTheme::applyThemedStyleSheet(m_resultHint, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(m_resultHint);
   auto *actions = new QGridLayout;
   actions->addWidget(button("show", tr("显示 / 定位")), 0, 0);
   actions->addWidget(button("compare", tr("与主图对照")), 0, 1);

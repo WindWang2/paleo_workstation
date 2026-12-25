@@ -367,6 +367,18 @@ if(PALEO_PYTHON3)
            ${CMAKE_SOURCE_DIR}/tools/check_ui_invariants.py --strict)
   add_test(NAME ui_invariants_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_ui_invariants.py --selftest)
+  # P2 风格迁移：src/ui QSS 预算（只减不增）+ 禁全局 qApp QSS + Qlementine 封装边界。
+  add_test(NAME qss_budget COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_qss_budget.py)
+  add_test(NAME qss_budget_strict COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_qss_budget.py --strict)
+  add_test(NAME qss_budget_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_qss_budget.py --selftest)
+  # P3 停靠：ADS 封装在 src/ui/docking/*.cpp，QWindowKit 封装在 src/ui/chrome/。
+  add_test(NAME docking_boundary COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_docking_boundary.py)
+  add_test(NAME docking_boundary_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_docking_boundary.py --selftest)
   # #538/#1122/#981：src 各顶层单文件 ≤1000 行、单函数 ≤200 行、物理行
   # ≤180 字符。src/ui 阈值不放宽。baseline 只缩不涨；--strict 绿门，不靠
   # 上调已有 ui 冻结值换绿。known-reds.json 不再登记 file_budget。
@@ -505,6 +517,8 @@ if(PALEO_PYTHON3)
                        ci_known_reds ci_triage_reds_selftest flaky_ledger_selftest
                        ci_gate_rules ci_gate_rules_selftest
                        ui_invariants ui_invariants_strict ui_invariants_selftest
+                       qss_budget qss_budget_strict qss_budget_selftest
+                       docking_boundary docking_boundary_selftest
                        i18n i18n_selftest ui_tokens ui_tokens_strict ui_tokens_selftest
                        file_budget file_budget_strict file_budget_selftest
                        qgis_versions qgis_versions_selftest
@@ -528,6 +542,8 @@ if(PALEO_PYTHON3)
       ci_known_reds ci_triage_reds_selftest flaky_ledger_selftest
       ci_gate_rules ci_gate_rules_selftest
       ui_invariants ui_invariants_strict ui_invariants_selftest
+      qss_budget qss_budget_strict qss_budget_selftest
+      docking_boundary docking_boundary_selftest
       i18n i18n_selftest
       ui_tokens ui_tokens_strict ui_tokens_selftest
       file_budget file_budget_strict file_budget_selftest

@@ -120,9 +120,7 @@ bool prompt(QWidget *parent, const Context &ctx, Result *out)
   fileLbl->setWordWrap(true);
   auto *fileCap = new QLabel(QObject::tr("文件"), &dlg);
   fileCap->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  PaleoTheme::applyThemedStyleSheet(fileCap, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(fileCap);
   body->addWidget(fileCap, 0, 1);
   body->addWidget(fileLbl, 0, 2);
 
@@ -136,9 +134,7 @@ bool prompt(QWidget *parent, const Context &ctx, Result *out)
   curLbl->setFont(PaleoTheme::monoFont());
   auto *curCap = new QLabel(QObject::tr("当前锚深"), &dlg);
   curCap->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  PaleoTheme::applyThemedStyleSheet(curCap, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(curCap);
   body->addWidget(curCap, 1, 1);
   body->addWidget(curLbl, 1, 2);
 
@@ -155,9 +151,7 @@ bool prompt(QWidget *parent, const Context &ctx, Result *out)
                                 "留空并点「清除锚定」可回到未锚定态"));
   auto *inputCap = new QLabel(QObject::tr("深度 (m)"), &dlg);
   inputCap->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  PaleoTheme::applyThemedStyleSheet(inputCap, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(inputCap);
   body->addWidget(inputCap, 2, 1);
   body->addWidget(input, 2, 2);
 

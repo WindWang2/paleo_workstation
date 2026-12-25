@@ -123,8 +123,7 @@ void LayerTreeAddDialog::buildRecommendedTab(QTabWidget *tabs)
       tr("当前单元暂无推荐图层，可切换到「工程图层与资产」或「外部文件」引入。"), page);
   m_recommendedEmpty->setObjectName(QStringLiteral("recommendedLayerEmptyLabel"));
   m_recommendedEmpty->setVisible(m_recommendedList->count() == 0);
-  PaleoTheme::applyThemedStyleSheet(m_recommendedEmpty,
-                                    [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_recommendedEmpty);
   lay->addWidget(m_recommendedEmpty);
 
   tabs->addTab(page, tr("本单元推荐"));
@@ -207,7 +206,7 @@ void LayerTreeAddDialog::buildExternalTab(QTabWidget *tabs)
          "GeoTIFF (.tif/.tiff)、影像 (.png/.jpg) 等；引入后归入 06_Reference 参考组。"),
       page);
   note->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(note, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(note);
   form->addRow(QString(), note);
 
   tabs->addTab(page, tr("外部文件"));

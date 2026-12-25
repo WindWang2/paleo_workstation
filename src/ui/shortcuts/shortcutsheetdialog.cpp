@@ -78,7 +78,7 @@ ShortcutSheetDialog::ShortcutSheetDialog(const ShortcutRegistry &registry, QWidg
   footer->setSpacing(tk.spacingSm);
   m_count = new QLabel(this);
   m_count->setObjectName(QStringLiteral("shortcutCountLabel"));
-  PaleoTheme::applyThemedStyleSheet(m_count, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_count);
   footer->addWidget(m_count, 1);
   m_copy = new QPushButton(tr("复制所选"), this);
   m_copy->setObjectName(QStringLiteral("shortcutCopyButton"));
@@ -90,7 +90,7 @@ ShortcutSheetDialog::ShortcutSheetDialog(const ShortcutRegistry &registry, QWidg
   m_hint = new QLabel(this);
   m_hint->setObjectName(QStringLiteral("shortcutWhatsThisHint"));
   m_hint->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(m_hint, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_hint);
   const QKeySequence whatsThisKey = m_registry.key(QStringLiteral("main.help.whatsThis"));
   if (whatsThisKey.isEmpty())
     m_hint->hide();

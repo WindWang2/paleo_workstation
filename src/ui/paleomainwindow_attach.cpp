@@ -7,7 +7,7 @@
 
 #include "paleotheme.h"
 #include "paleoicons.h"
-#include "paleoribbon.h"
+#include "actionmirror.h"
 
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgisprojectservice.h"
@@ -809,9 +809,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   // 方向63：页面板（数据列表/五页/定位器/处理算法）此刻才建齐——按清单补
   // 一轮 whatsThis（幂等，外壳控件已在构造末尾回填过的不覆盖）。
   paleo::help::applyWhatsThis(this);
-  PaleoRibbon::syncMirrors(this);   // whatsThis 后写：镜像收不到事件，手动补同步
-  PaleoRibbon::nameScrollButtons(this); // 面板建齐后滚动按钮才现身，命名再补一轮
-  PaleoRibbon::makeKeyboardReachable(this); // 本页签新出现的命令钮补 TabFocus + 聚焦滚入
+  PaleoActionMirror::syncMirrors(this); // whatsThis 后写：镜像收不到事件，手动补同步
 
   // 无工程必败的命令吃 ToolAvailabilityService 全局门（m_tools 为空的测试壳
   // 直接放行）：数据导入口必然报「project dir is not set」；保存版本/导出
@@ -834,7 +832,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
     // 设计）直接写 action。owner 管使能的命令（层位/勾选/忙）门控只关不放。
     for (const QPointer<QAction> &action : m_projectGateActions)
       if (action)
-        PaleoRibbon::applyGate(action.data(), ok ? QString() : reason);
+        PaleoActionMirror::applyGate(action.data(), ok ? QString() : reason);
     // 页内按钮只硬门「恒使能、无其它 owner」的（导入口 + 编图三入口）；
     // 原 tooltip 保存/恢复纪律收进各页面自己的 typed gate API。
     if (m_dataPage)

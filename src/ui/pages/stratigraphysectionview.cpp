@@ -86,9 +86,7 @@ StratigraphySectionView::StratigraphySectionView(QWidget *parent)
   auto *emptyLabel = new QLabel(tr("请在左侧勾选井并点击「加载井道图」"), m_empty);
   emptyLabel->setObjectName(QStringLiteral("stratigraphySectionEmptyLabel"));
   emptyLabel->setAlignment(Qt::AlignCenter);
-  PaleoTheme::applyThemedStyleSheet(emptyLabel, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(emptyLabel);
   emptyLay->addStretch(1);
   emptyLay->addWidget(emptyLabel, 0, Qt::AlignHCenter);
   emptyLay->addStretch(1);
@@ -286,9 +284,7 @@ void StratigraphySectionView::buildToolbar(QWidget *bar)
   lay->addStretch(1);
   m_readout = new QLabel(bar);
   m_readout->setObjectName(QStringLiteral("stratigraphySectionReadout"));
-  PaleoTheme::applyThemedStyleSheet(m_readout, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(m_readout);
   lay->addWidget(m_readout);
 }
 

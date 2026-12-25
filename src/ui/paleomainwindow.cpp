@@ -13,12 +13,14 @@
 #include "uienv_internal.h"
 
 #include "paleodockmanager.h"
+#include "ui/chrome/workbenchshell.h"
+#include "ui/docking/dockhost.h"
+#include "ui/docking/shellwidgetregistry.h"
 
 #include "paleotheme.h" // T32：焦点环/mono 数字面 token 出口；暗色翻案 token 全集
 #include "interactionhighlight.h" // #1001：闪烁定位取主题 primary
 #include "metadata/faultsetstore.h" // #1003：析构处 unique_ptr 需完整类型
 #include "metadata/wellsectionstore.h"
-#include "paleoribbon.h" // SARibbon 壳公用件：主题/命令镜像
 #include "datapreview/datapreviewtabs.h"
 #include "decorations/paleodecorations.h"
 #include "edittools/editingtoolbar.h"
@@ -112,15 +114,6 @@ namespace
 using paleo::ui_detail::isOffscreen;
 using paleo::mainwindow_internal::readRecentProjects;
 using paleo::mainwindow_internal::writeRecentProjects;
-
-  // SARibbonMainWindow 构造参数：顺带在基类构造前备好库（qrc + 关掉跟随
-  // 系统暗色）。保留原生边框，buildRibbon 负责选择工具带布局。
-  SARibbonMainWindowStyles ribbonWindowStyle()
-  {
-    PaleoRibbon::prepareLibrary();
-    return SARibbonMainWindowStyles(SARibbonMainWindowStyleFlag::UseRibbonMenuBar) |
-           SARibbonMainWindowStyleFlag::UseNativeFrame;
-  }
 } // namespace
 
 PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
@@ -130,7 +123,7 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
                                  SelectionContext *selection,
                                  StratigraphyWorkflow *stratigraphy,
                                  QWidget *parent)
-  : SARibbonMainWindow(parent, ribbonWindowStyle())
+  : QMainWindow(parent)
   , m_canvasCtl(canvasCtl)
   , m_projectSvc(projectSvc)
   , m_layerSvc(layerSvc)
@@ -200,8 +193,10 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
     // 窗口标题/修改标记：dirty → [*] 显示，保存/改名 → 刷新工程名。
     if (QgsProject *proj = m_projectSvc->project())
     {
-      connect(proj, &QgsProject::isDirtyChanged, this,
-              [this](bool dirty) { setWindowModified(dirty); });
+      connect(proj, &QgsProject::isDirtyChanged, this, [this](bool dirty) {
+        setWindowModified(dirty);
+        syncWorkbenchShellState();
+      });
       connect(proj, &QgsProject::projectSaved, this, [this] {
         setWindowModified(false);
         updateWindowTitle();
@@ -269,13 +264,27 @@ void PaleoMainWindow::applyCurrentPageProfile()
 
 void PaleoMainWindow::addDockWidget(Qt::DockWidgetArea area, QDockWidget *dock)
 {
+  QWidget *inner = dock ? dock->widget() : nullptr;
   m_dockManager->addDock(area, dock);
+  if (m_widgetRegistry && dock) {
+    if (!dock->objectName().isEmpty())
+      m_widgetRegistry->registerWidget(dock->objectName(), dock, QStringLiteral("dock"));
+    else
+      m_widgetRegistry->registerWidgetRole(QStringLiteral("dock"), dock);
+    if (inner && !inner->objectName().isEmpty()) {
+      const QString key = inner->objectName() == QLatin1String("dataListPanel")
+                              ? QStringLiteral("dataListHost")
+                              : inner->objectName();
+      m_widgetRegistry->registerWidget(key, inner);
+    }
+  }
 }
 
 // §42 壳构建编排：六段按原文行序逐段调用（方向 83 拆 TU 前 buildShell 为
 // 单函数巨石；拆分只加函数边界，语句序/连接序零变化）。
 void PaleoMainWindow::buildShell()
 {
+  m_widgetRegistry = new paleo::docking::ShellWidgetRegistry(this, this);
   m_dockManager = new PaleoDockManager(this, QStringLiteral("ui/layout/workbench"));
   // 布局恢复会经 setVisible 把页策略隐藏误记成用户意愿——capture 取
   // 意愿快照，apply 还愿意愿后按当前页重落 dock 策略（不切页，避免
@@ -314,6 +323,14 @@ void PaleoMainWindow::buildShell()
   //      error history / 3D / web dock 族 ----
   buildPageDocks();
 
+  if (m_widgetRegistry) {
+    for (const char *id : {"layerTreeView", "workspaceInspectorPanel", "bottomTabs",
+                           "wellSectionPanel", "seismic3dPanel"}) {
+      if (auto *w = findChild<QWidget *>(QLatin1String(id)))
+        m_widgetRegistry->registerWidget(QLatin1String(id), w);
+    }
+  }
+
   // ---- ribbon 骨架（页签 / 文件菜单 / 右侧按钮组；右侧组要挂 Web dock
   //      的 toggleViewAction，所以放在 dock 建好之后）----
   buildRibbon();
@@ -321,24 +338,19 @@ void PaleoMainWindow::buildShell()
   // ---- status bar 族（层位/坐标/比例尺/CRS/来源 + 错误胶囊 + 打开进度）----
   buildStatusBar();
 
-  // DESIGN.md tokens on shell chrome only — no custom painting. ribbon 本体
-  // 的颜色来自 PaleoTheme::ribbonPaletteJson（office2021 模板）。
-  // T32：拼上全局 2px 键盘焦点环（替代 Fusion 虚线框）。壳 QSS 与焦点环
-  // 都从 PaleoTheme 取（缺省=当前主题）——暗色下整套壳 chrome 跟随。
-  const QString shellQss =
-      PaleoTheme::shellStyleSheet() + PaleoTheme::focusRingStyleSheet();
-  PaleoRibbon::applyTheme(this, shellQss);
-  // SARibbonMainWindow 构造时排了一次 singleShot(0) 重套内置主题（会整体
-  // 覆盖样式表）；零时定时器按注册顺序触发——这里再排一次，保证最后落的
-  // 是 DESIGN.md 这套。
+  // P6：工作台外壳成为唯一默认外壳。
+  installWorkbenchShellChrome();
   QTimer::singleShot(0, this, [this] { reapplyThemeChrome(); });
 }
 
 void PaleoMainWindow::reapplyThemeChrome()
 {
-  const QString shellQss =
-      PaleoTheme::shellStyleSheet() + PaleoTheme::focusRingStyleSheet();
-  PaleoRibbon::applyTheme(this, shellQss);
+  setStyleSheet(QString());
+  setContentsMargins(0, 0, 0, 0);
+  if (m_workbenchShell)
+    m_workbenchShell->applyTheme();
+  if (m_dockHost)
+    m_dockHost->applyTheme();
   // 表行高不随 QSS 走——补扫一遍（新建的表也在此统一落档）。
   PaleoTheme::applyDensityToViewTree(this);
 }
@@ -363,7 +375,7 @@ void PaleoMainWindow::setDarkThemeEnabled(bool dark)
       dark ? PaleoTheme::Theme::Dark : PaleoTheme::Theme::Light);
   PaleoTheme::applyTheme(
       dark ? PaleoTheme::Theme::Dark : PaleoTheme::Theme::Light);
-  reapplyThemeChrome(); // SARibbon 调色板不跟 palette 事件，显式重套
+  reapplyThemeChrome(); // 显式重套 WorkbenchShell / DockHost 主题
   if (statusBar())
     statusBar()->showMessage(dark ? tr("已切换到深色模式") : tr("已切换到浅色模式"),
                              4000);
@@ -444,15 +456,11 @@ void PaleoMainWindow::flashHorizonLayer(QgsMapLayer *layer)
 
 void PaleoMainWindow::onProjectOpened()
 {
-  if (!property("workspaceRibbonInitialized").toBool()) {
-    QSettings settings(QStringLiteral("paleo"), QStringLiteral("paleo"));
-    ribbonBar()->setMinimumMode(settings.value(QStringLiteral("ui/workspace/compactRibbon"), true).toBool());
-    setProperty("workspaceRibbonInitialized", true);
-  }
   if (m_centerStack)
     m_centerStack->setCurrentIndex(1); // startup -> workspace canvas
 
   updateWindowTitle(); // 标题跟随工程名（「<工程名> — Paleo Workbench [*]」）
+  refreshWorkbenchShellCommands();
 
   if (m_projectSvc && !m_projectSvc->projectPath().isEmpty())
   {
@@ -564,7 +572,7 @@ void PaleoMainWindow::closeEvent(QCloseEvent *event)
     return;
   }
   saveWindowState();
-  SARibbonMainWindow::closeEvent(event);
+  QMainWindow::closeEvent(event);
 }
 
 void PaleoMainWindow::updateWindowTitle()
@@ -582,6 +590,7 @@ void PaleoMainWindow::updateWindowTitle()
     setWindowTitle(name.isEmpty() ? tr("Paleo Workbench [*]")
                                   : tr("%1 — Paleo Workbench [*]").arg(name));
   }
+  syncWorkbenchShellState();
 }
 
 void PaleoMainWindow::setProjectReadOnly(bool readOnly)

@@ -20,6 +20,7 @@ public:
   QString pluginId() const override;
   QString displayName() const override;
   QStringList dependsOn() const override;
+  paleo::host::PluginShellDeclaration shellDeclaration() const override;
 
   paleo::VoidResult initialize(paleo::host::IPaleoAppContext &app) override;
   paleo::VoidResult attachWindow(paleo::host::IPaleoShellHost &shell) override;

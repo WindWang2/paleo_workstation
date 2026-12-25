@@ -1,0 +1,364 @@
+// 层：视图
+#include "workbenchtitlebar.h"
+
+#include "ui/paleoicons.h"
+#include "ui/paleotheme.h"
+
+#include <QAction>
+#include <QCoreApplication>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
+#include <QToolButton>
+
+namespace paleo::chrome {
+namespace {
+
+constexpr int kTitleBarHeight = 40;
+constexpr int kSearchWidth = 360;
+constexpr int kSearchHeight = 28;
+constexpr int kIconPx = 16;
+
+QToolButton *makeIconToolBtn(const QString &iconName, const QString &tip, QWidget *parent) {
+  const auto &t = PaleoTheme::tokens();
+  auto *b = new QToolButton(parent);
+  b->setAutoRaise(true);
+  b->setFixedSize(t.spacingLg, t.spacingLg);
+  b->setIconSize(QSize(kIconPx, kIconPx));
+  b->setIcon(PaleoIcons::shellIcon(iconName, kIconPx));
+  b->setToolTip(tip);
+  b->setAccessibleName(tip);
+  b->setFocusPolicy(Qt::TabFocus);
+  return b;
+}
+
+QToolButton *makeTextToolBtn(const QString &text,
+                             const QString &iconName,
+                             const QString &tip,
+                             QWidget *parent) {
+  const auto &t = PaleoTheme::tokens();
+  auto *b = new QToolButton(parent);
+  b->setAutoRaise(true);
+  b->setText(text);
+  b->setToolTip(tip);
+  b->setAccessibleName(text);
+  b->setFont(PaleoTheme::bodyFont(t.bodyPt));
+  b->setFixedHeight(kSearchHeight);
+  b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  b->setIcon(PaleoIcons::shellIcon(iconName, kIconPx));
+  b->setIconSize(QSize(kIconPx, kIconPx));
+  b->setFocusPolicy(Qt::TabFocus);
+  return b;
+}
+
+} // namespace
+
+WorkbenchTitleBar::WorkbenchTitleBar(QWidget *parent)
+    : ChromePanel(Surface::SurfaceAlt, parent) {
+  setObjectName(QStringLiteral("workbenchTitleBar"));
+  setBorderEdges(Qt::BottomEdge);
+  setFixedHeight(kTitleBarHeight);
+
+  const auto &t = PaleoTheme::tokens();
+  auto *h = new QHBoxLayout(this);
+  h->setContentsMargins(t.spacingSm, 0, 0, 0);
+  h->setSpacing(t.spacingXs);
+
+  auto *mark = new ChromeAppMark(this);
+  mark->setObjectName(QStringLiteral("workbenchAppMark"));
+  h->addWidget(mark);
+
+  m_projectBtn = new QToolButton(this);
+  m_projectBtn->setObjectName(QStringLiteral("workbenchProjectButton"));
+  m_projectBtn->setAutoRaise(true);
+  m_projectBtn->setText(tr("Paleo Workbench"));
+  m_projectBtn->setAccessibleName(tr("工程菜单"));
+  m_projectBtn->setToolButtonStyle(Qt::ToolButtonTextOnly);
+  m_projectBtn->setPopupMode(QToolButton::InstantPopup);
+  QFont pf = PaleoTheme::bodyFont(t.bodyPt);
+  pf.setWeight(QFont::Medium);
+  m_projectBtn->setFont(pf);
+  m_projectBtn->setFixedHeight(kSearchHeight);
+  m_projectMenu = new QMenu(m_projectBtn);
+  m_projectMenu->setObjectName(QStringLiteral("workbenchProjectMenu"));
+  m_projectMenu->setToolTipsVisible(true);
+  connect(m_projectMenu, &QMenu::aboutToShow, this, [this] { syncCommandStates(m_bridge); });
+  m_projectBtn->setMenu(m_projectMenu);
+  h->addWidget(m_projectBtn);
+
+  m_unsavedLabel = new QLabel(tr("未保存"), this);
+  m_unsavedLabel->setObjectName(QStringLiteral("workbenchUnsavedLabel"));
+  m_unsavedLabel->setFont(PaleoTheme::bodyFont(t.labelPt));
+  applyLabelColor(m_unsavedLabel, t.warningText);
+  m_unsavedLabel->setVisible(false);
+  h->addWidget(m_unsavedLabel);
+
+  m_dragArea = new QWidget(this);
+  m_dragArea->setObjectName(QStringLiteral("workbenchTitleDragArea"));
+  m_dragArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+  h->addWidget(m_dragArea, 1);
+
+  m_searchSlot = new QWidget(this);
+  m_searchSlot->setObjectName(QStringLiteral("workbenchSearchSlot"));
+  m_searchSlot->setFixedSize(kSearchWidth, kSearchHeight);
+  m_searchLay = new QHBoxLayout(m_searchSlot);
+  m_searchLay->setContentsMargins(0, 0, 0, 0);
+  m_searchLay->setSpacing(0);
+  m_searchPlaceholder = new QLineEdit(m_searchSlot);
+  m_searchPlaceholder->setObjectName(QStringLiteral("workbenchSearchEdit"));
+  m_searchPlaceholder->setPlaceholderText(tr("搜索命令、视图、任务…"));
+  m_searchPlaceholder->setAccessibleName(tr("搜索命令、视图、任务"));
+  m_searchPlaceholder->setFixedHeight(kSearchHeight);
+  const QString kbdText = QStringLiteral("Ctrl+K");
+  auto *kbdAction = new QAction(kbdText, m_searchPlaceholder);
+  kbdAction->setEnabled(false);
+  m_searchPlaceholder->addAction(kbdAction, QLineEdit::TrailingPosition);
+  connect(m_searchPlaceholder, &QLineEdit::returnPressed, this, &WorkbenchTitleBar::searchRequested);
+  m_searchLay->addWidget(m_searchPlaceholder);
+  h->addWidget(m_searchSlot);
+
+  auto *spacerRight = new QWidget(this);
+  spacerRight->setObjectName(QStringLiteral("workbenchTitleDragAreaRight"));
+  spacerRight->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+  h->addWidget(spacerRight, 1);
+
+  m_quickLay = new QHBoxLayout;
+  m_quickLay->setContentsMargins(0, 0, 0, 0);
+  m_quickLay->setSpacing(t.spacingXs);
+  h->addLayout(m_quickLay);
+
+  h->addWidget(new ChromeDivider(Qt::Vertical, this));
+
+  auto *tasksBtn = makeTextToolBtn(tr("任务"), QStringLiteral("misc/task"), tr("任务面板"), this);
+  tasksBtn->setObjectName(QStringLiteral("workbenchTasksButton"));
+  connect(tasksBtn, &QToolButton::clicked, this, &WorkbenchTitleBar::tasksRequested);
+  h->addWidget(tasksBtn);
+
+  auto *agentBtn = makeTextToolBtn(tr("Agent"), QStringLiteral("misc/stars"), tr("Agent 会话"), this);
+  agentBtn->setObjectName(QStringLiteral("workbenchAgentButton"));
+  connect(agentBtn, &QToolButton::clicked, this, &WorkbenchTitleBar::agentRequested);
+  h->addWidget(agentBtn);
+
+  m_layoutBtn = makeTextToolBtn(tr("布局"), QStringLiteral("misc/items-grid"), tr("布局与面板"), this);
+  m_layoutBtn->setObjectName(QStringLiteral("workbenchLayoutButton"));
+  m_layoutBtn->setPopupMode(QToolButton::InstantPopup);
+  m_layoutMenu = new QMenu(m_layoutBtn);
+  m_layoutMenu->setObjectName(QStringLiteral("workbenchLayoutMenu"));
+  m_layoutMenu->setToolTipsVisible(true);
+  connect(m_layoutMenu, &QMenu::aboutToShow, this, [this] { syncCommandStates(m_bridge); });
+  m_layoutBtn->setMenu(m_layoutMenu);
+  h->addWidget(m_layoutBtn);
+
+  m_themeBtn = makeIconToolBtn(QStringLiteral("misc/moon"), tr("切换深浅主题"), this);
+  m_themeBtn->setObjectName(QStringLiteral("workbenchThemeButton"));
+  connect(m_themeBtn, &QToolButton::clicked, this, &WorkbenchTitleBar::themeToggleRequested);
+  h->addWidget(m_themeBtn);
+
+  m_minBtn = new ChromeSysButton(ChromeSysButton::Glyph::Minimize, this);
+  m_minBtn->setObjectName(QStringLiteral("workbenchTitleMinButton"));
+  m_minBtn->setToolTip(tr("最小化"));
+  m_maxBtn = new ChromeSysButton(ChromeSysButton::Glyph::Maximize, this);
+  m_maxBtn->setObjectName(QStringLiteral("workbenchTitleMaxButton"));
+  m_maxBtn->setToolTip(tr("最大化"));
+  m_closeBtn = new ChromeSysButton(ChromeSysButton::Glyph::Close, this);
+  m_closeBtn->setObjectName(QStringLiteral("workbenchTitleCloseButton"));
+  m_closeBtn->setToolTip(tr("关闭"));
+  connect(m_minBtn, &QAbstractButton::clicked, this, &WorkbenchTitleBar::minimizeRequested);
+  connect(m_maxBtn, &QAbstractButton::clicked, this, &WorkbenchTitleBar::maximizeToggleRequested);
+  connect(m_closeBtn, &QAbstractButton::clicked, this, &WorkbenchTitleBar::closeRequested);
+  h->addWidget(m_minBtn);
+  h->addWidget(m_maxBtn);
+  h->addWidget(m_closeBtn);
+}
+
+void WorkbenchTitleBar::rebuildCommands(const WorkbenchCommandBridge &bridge) {
+  m_bridge = bridge;
+  m_actions.clear();
+  m_actionById.clear();
+
+  while (QLayoutItem *item = m_quickLay->takeAt(0)) {
+    delete item->widget();
+    delete item;
+  }
+
+  // Quick actions: undo / redo / save (P4 plan §3).
+  const QStringList quickIds = {
+      QStringLiteral("edit.undo"),
+      QStringLiteral("edit.redo"),
+      QStringLiteral("project.save"),
+  };
+  for (const QString &id : quickIds) {
+    const auto cp = paleo::command::CommandPlacementRegistry::placement(id);
+    if (!cp.isValid())
+      continue;
+    QAction *act = makeCommandAction(cp, bridge, this);
+    auto *btn = new QToolButton(this);
+    btn->setDefaultAction(act);
+    btn->setAutoRaise(true);
+    btn->setFixedSize(PaleoTheme::tokens().spacingLg, PaleoTheme::tokens().spacingLg);
+    btn->setIconSize(QSize(kIconPx, kIconPx));
+    btn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    btn->setFocusPolicy(Qt::TabFocus);
+    m_quickLay->addWidget(btn);
+    m_actions.append(act);
+    m_actionById.insert(id, act);
+  }
+
+  populateProjectMenu(m_projectMenu, bridge);
+  populateLayoutMenu(m_layoutMenu, bridge);
+}
+
+void WorkbenchTitleBar::populateProjectMenu(QMenu *menu, const WorkbenchCommandBridge &bridge) {
+  menu->clear();
+  const auto placements = paleo::command::CommandPlacementRegistry::forShellSurface(
+      paleo::command::ShellProjectMenu);
+  QString lastGroup;
+  for (const auto &cp : placements) {
+    if (!lastGroup.isEmpty() && cp.shellGroup != lastGroup)
+      menu->addSeparator();
+    lastGroup = cp.shellGroup;
+    QAction *act = makeCommandAction(cp, bridge, menu);
+    if (cp.commandId == QLatin1String("project.basemap.online") && m_basemapMenu) {
+      // Mirror source actions instead of calling act->setMenu(m_basemapMenu),
+      // which steals onlineBasemapPresetsMenu's menuAction away from fileMenu.
+      auto *sub = new QMenu(act->text(), menu);
+      sub->setToolTipsVisible(true);
+      connect(sub, &QMenu::aboutToShow, sub, [this, sub] {
+        sub->clear();
+        if (!m_basemapMenu) return;
+        for (QAction *src : m_basemapMenu->actions()) {
+          if (src->isSeparator()) { sub->addSeparator(); continue; }
+          QAction *proxy = sub->addAction(src->icon(), src->text());
+          proxy->setToolTip(src->toolTip());
+          proxy->setEnabled(src->isEnabled());
+          connect(proxy, &QAction::triggered, sub, [s = QPointer<QAction>(src)] { if (s) s->trigger(); });
+        }
+      });
+      act->setMenu(sub);
+    }
+    menu->addAction(act);
+    m_actions.append(act);
+    m_actionById.insert(cp.commandId, act);
+  }
+}
+
+void WorkbenchTitleBar::setLayoutPresets(const QList<QPair<QString, QString>> &presets) {
+  m_layoutPresets = presets;
+  if (m_layoutMenu)
+    populateLayoutMenu(m_layoutMenu, m_bridge);
+}
+
+void WorkbenchTitleBar::populateLayoutMenu(QMenu *menu, const WorkbenchCommandBridge &bridge) {
+  menu->clear();
+  if (m_layoutPresets.isEmpty()) {
+    const QList<QPair<QString, QString>> defaults = {
+        {QStringLiteral("preset.well_seismic_joint"), tr("井震联合解释")},
+        {QStringLiteral("preset.paleo_multi_evidence"), tr("古地理多证据编图")},
+        {QStringLiteral("preset.crosswell_stratigraphy"), tr("连井地层对比")},
+    };
+    for (const auto &p : defaults) {
+      QAction *a = menu->addAction(p.second);
+      connect(a, &QAction::triggered, this, [this, id = p.first] { emit layoutPresetRequested(id); });
+    }
+  } else {
+    for (const auto &p : m_layoutPresets) {
+      QAction *a = menu->addAction(p.second);
+      connect(a, &QAction::triggered, this, [this, id = p.first] { emit layoutPresetRequested(id); });
+    }
+  }
+  menu->addSeparator();
+  connect(menu->addAction(tr("记住当前布局")), &QAction::triggered,
+          this, &WorkbenchTitleBar::saveLayoutRequested);
+  connect(menu->addAction(tr("还原上次布局")), &QAction::triggered,
+          this, &WorkbenchTitleBar::restoreLayoutRequested);
+  menu->addSeparator();
+
+  const auto toggles = paleo::command::CommandPlacementRegistry::forShellSurface(
+      paleo::command::ShellPanelToggle);
+  for (const auto &cp : toggles) {
+    QAction *act = makeCommandAction(cp, bridge, menu);
+    menu->addAction(act);
+    m_actions.append(act);
+    m_actionById.insert(cp.commandId, act);
+  }
+
+  menu->addSeparator();
+  const auto titleItems = paleo::command::CommandPlacementRegistry::forShellSurface(
+      paleo::command::ShellTitleBar);
+  for (const auto &cp : titleItems) {
+    if (m_actionById.contains(cp.commandId))
+      continue;
+    QAction *act = makeCommandAction(cp, bridge, menu);
+    menu->addAction(act);
+    m_actions.append(act);
+    m_actionById.insert(cp.commandId, act);
+  }
+}
+
+void WorkbenchTitleBar::syncCommandStates(const WorkbenchCommandBridge &bridge) {
+  m_bridge = bridge;
+  for (QAction *act : m_actions)
+    syncCommandActionState(act, bridge);
+}
+
+void WorkbenchTitleBar::setProjectTitle(const QString &projectName, bool modified, bool readOnly) {
+  const QString base = projectName.isEmpty() ? tr("Paleo Workbench") : projectName;
+  const QString suffix = readOnly ? tr(" [只读]") : QString();
+  m_projectBtn->setText(base + suffix);
+  m_unsavedLabel->setVisible(modified && !readOnly);
+}
+
+void WorkbenchTitleBar::embedLocatorWidget(QWidget *locator) {
+  if (!locator || m_embeddedLocator == locator)
+    return;
+  if (m_searchPlaceholder)
+    m_searchPlaceholder->hide();
+  m_embeddedLocator = locator;
+  locator->setParent(m_searchSlot);
+  locator->setFixedHeight(kSearchHeight);
+  locator->setMaximumWidth(kSearchWidth);
+  m_searchLay->addWidget(locator, 1);
+  locator->show();
+}
+
+void WorkbenchTitleBar::setOnlineBasemapMenu(QMenu *menu) {
+  m_basemapMenu = menu;
+}
+
+void WorkbenchTitleBar::setSystemButtonsVisible(bool visible) {
+  if (m_minBtn)
+    m_minBtn->setVisible(visible);
+  if (m_maxBtn)
+    m_maxBtn->setVisible(visible);
+  if (m_closeBtn)
+    m_closeBtn->setVisible(visible);
+}
+
+void WorkbenchTitleBar::setWindowMaximized(bool maximized) {
+  if (!m_maxBtn)
+    return;
+  m_maxBtn->setGlyph(maximized ? ChromeSysButton::Glyph::Restore
+                               : ChromeSysButton::Glyph::Maximize);
+  m_maxBtn->setToolTip(maximized ? tr("还原") : tr("最大化"));
+}
+
+void WorkbenchTitleBar::setSearchFocus() {
+  if (m_embeddedLocator) {
+    m_embeddedLocator->setFocus(Qt::ShortcutFocusReason);
+    return;
+  }
+  if (m_searchPlaceholder)
+    m_searchPlaceholder->setFocus(Qt::ShortcutFocusReason);
+}
+
+QList<QMenu *> WorkbenchTitleBar::hostedMenus() const {
+  QList<QMenu *> out;
+  if (m_projectMenu)
+    out.append(m_projectMenu);
+  if (m_layoutMenu)
+    out.append(m_layoutMenu);
+  return out;
+}
+
+} // namespace paleo::chrome

@@ -20,6 +20,10 @@ QStringList VdbFeaturePlugin::dependsOn() const {
   return {QStringLiteral("paleo.data_preview")};
 }
 
+paleo::host::PluginShellDeclaration VdbFeaturePlugin::shellDeclaration() const {
+  return vdbShellDeclaration();
+}
+
 paleo::VoidResult VdbFeaturePlugin::initialize(paleo::host::IPaleoAppContext &app) {
   m_app = &app;
   if (!ensureVdbExchangeWorkflow(app)) {

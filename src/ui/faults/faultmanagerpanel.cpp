@@ -33,7 +33,7 @@ QToolButton *mkBtn(const QString &text, const QString &tooltip)
     auto *btn = new QToolButton();
     btn->setText(text);
     btn->setToolTip(tooltip);
-    PaleoTheme::applyThemedStyleSheet(btn, [] { return PaleoTheme::toolButtonStyleSheet(); });
+    PaleoTheme::styleToolButton(btn);
     return btn;
 }
 

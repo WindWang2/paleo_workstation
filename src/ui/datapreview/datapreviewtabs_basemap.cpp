@@ -49,7 +49,7 @@ QWidget *DataPreviewTabs::attachOnlineBasemap(QWidget *content)
         status = new QLabel(content);
         status->setObjectName(QStringLiteral("surveyBasemapAttribution"));
         status->setWordWrap(true);
-        PaleoTheme::applyThemedStyleSheet(status, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+        PaleoTheme::styleMutedCaption(status);
         if (auto *box = qobject_cast<QBoxLayout *>(content->layout())) box->addWidget(status);
       }
     }

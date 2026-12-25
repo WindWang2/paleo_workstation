@@ -53,7 +53,6 @@ tests/tst_pythonconsole.cpp:8b402283ea6225cb:1
 tests/services/tst_pythondelivery.cpp:190006bab4fbac08:1
 tests/workflow/tst_pythonenv.cpp:d435e63ea3d93cd4:3
 tests/services/tst_pythonrepl.cpp:670067172daddd45:4
-tests/tst_ribbontitlefit.cpp:4156cc3f9701b535:1
 tests/tst_scriptrunner.cpp:df37c2b3c463d776:4
 tests/domain/tst_sectionhorizons.cpp:b4ba75f7ba59d464:1
 tests/tst_sectionlifecycle.cpp:6b5030a914592441:1

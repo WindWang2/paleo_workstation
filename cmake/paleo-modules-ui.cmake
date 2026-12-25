@@ -177,13 +177,10 @@ add_library(paleo_ui_shell_obj OBJECT
   # C2a：seismic3d/seismicsection + seismic_shaders.qrc → paleo_ui_seismic（cmake/extra-domain-seismic.cmake）
   # C2a-theme：paleotheme.cpp + paleo_fonts.qrc → paleo_ui_theme（cmake/extra-domain-core.cmake）
   # E8-0b：paleoicons.cpp → paleo_ui_icons（cmake/extra-domain-core.cmake）
-  src/ui/paleoribbon.cpp                           # SARibbon 壳公用件
-  src/ui/ribboncollapse.cpp                        # #860 Office 式分组自适应折叠
-  src/ui/ribbontitlefit.cpp                        # #860 标题行页签优先
 )
 target_include_directories(paleo_ui_shell_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_shell_obj PUBLIC
-  paleo_ui_ai paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_icons
+  paleo_ui_ai paleo_ui_chrome paleo_ui_common paleo_ui_data paleo_ui_docking paleo_ui_edittools paleo_ui_icons
   paleo_ui_layout paleo_ui_mapping paleo_ui_notify paleo_ui_patterns paleo_ui_preview
   paleo_ui_seismic paleo_ui_shortcuts paleo_ui_stratigraphy paleo_ui_theme
   paleo_ui_wellcomposite paleo_ui_wellsection
@@ -192,7 +189,7 @@ target_link_libraries(paleo_ui_shell_obj PUBLIC
   paleo_workflow_stratigraphy paleo_workflow_ops paleo_workflow_aichat
   paleo_services_core paleo_services_runtime paleo_services_preview paleo_services_seismic
   paleo_services_well paleo_services_projectdata
-  paleo_store paleo_linkage paleo_domain paleo_seismic_sbm_facade paleo_io paleo_ai paleo_saribbon paleo_sbm paleo_qgis_attribute_table)
+  paleo_store paleo_linkage paleo_domain paleo_seismic_sbm_facade paleo_io paleo_ai paleo_sbm paleo_qgis_attribute_table)
 
 # P5：兼容旧链接名的 INTERFACE 伞
 add_library(paleo_ui INTERFACE)
@@ -204,7 +201,7 @@ add_library(paleo_app_obj OBJECT src/app/appcontext.cpp src/app/appcontext_facto
 # appcontext_layers：图层刷新簇析出（core-deepening A-R2）；onnxwiring：模型注册表装配（方向83 装配根瘦身）
 target_sources(paleo_app_obj PRIVATE src/app/appcontext_layers.cpp src/app/onnxwiring.cpp src/app/portableenvironment.cpp src/app/pluginhostwiring.h src/app/pluginhostwiring.cpp)
 target_include_directories(paleo_app_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_app_obj PUBLIC paleo_ui_shell_obj paleo_workflow_capability paleo_workflow_python paleo_workflow_tile paleo_workflow_unitonnx paleo_workflow_results paleo_services_query paleo_services_fusion paleo_services_pythonanalysis paleo_services_pythonruntime paleo_services_capability paleo_services_toolresults paleo_qgis_map paleo_linkage
+target_link_libraries(paleo_app_obj PUBLIC paleo_ui_shell_obj paleo_ui_docking paleo_workflow_capability paleo_workflow_python paleo_workflow_tile paleo_workflow_unitonnx paleo_workflow_results paleo_services_query paleo_services_fusion paleo_services_pythonanalysis paleo_services_pythonruntime paleo_services_capability paleo_services_toolresults paleo_qgis_map paleo_linkage
   paleo_io paleo_store paleo_domain paleo_ai)
 
 # ---- 兼容伞：旧链接方零改动，实际分派各模块 ----
@@ -212,7 +209,7 @@ add_library(paleo_core INTERFACE)
 target_link_libraries(paleo_core INTERFACE
   paleo_app paleo_ui paleo_workflow paleo_linkage paleo_services paleo_io
   paleo_qgis paleo_store paleo_algorithms paleo_domain paleo_ai
-  paleo_saribbon paleo_sbm paleo_segyio paleo_glm ${GDAL_LIB} paleo_ui_deps)
+  paleo_sbm paleo_segyio paleo_glm ${GDAL_LIB} paleo_ui_deps)
 target_include_directories(paleo_core INTERFACE ${CMAKE_SOURCE_DIR}/src ${GDAL_INCLUDE_DIR})
 
 # ---- 实验性 unity build（devex T6）：PALEO_UNITY_BUILD=ON 逻辑已迁至 ----

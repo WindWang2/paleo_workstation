@@ -71,8 +71,7 @@ PreviewIdentifyPanel::PreviewIdentifyPanel( QWidget *parent )
   barLay->setContentsMargins( 0, 0, 0, 0 );
   barLay->setSpacing(PaleoTheme::tokens().spacingSm);
   auto *title = new QLabel( QObject::tr( "识别结果" ), bar );
-  PaleoTheme::applyThemedStyleSheet(
-      title, [] { return PaleoTheme::sectionTitleStyleSheet(); } );
+  PaleoTheme::styleSectionTitle(title);
   barLay->addWidget( title );
 
   auto *flashBtn = new QPushButton( QObject::tr( "定位闪烁" ), bar );
@@ -123,8 +122,7 @@ PreviewIdentifyPanel::PreviewIdentifyPanel( QWidget *parent )
   m_emptyLabel = new QLabel( QObject::tr( "未命中任何要素" ), this );
   m_emptyLabel->setObjectName( QStringLiteral( "identifyEmptyLabel" ) );
   m_emptyLabel->setAlignment( Qt::AlignCenter );
-  PaleoTheme::applyThemedStyleSheet(
-      m_emptyLabel, [] { return PaleoTheme::mutedCaptionStyleSheet(); } );
+  PaleoTheme::styleMutedCaption(m_emptyLabel);
   m_emptyLabel->setVisible( false );
   lay->addWidget( m_emptyLabel, 1 );
 }

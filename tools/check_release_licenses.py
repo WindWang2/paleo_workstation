@@ -33,7 +33,6 @@ PROJECT_REQUIRED = (
 # closure scans. Their texts are therefore mandatory whenever a paleo binary
 # is present, regardless of platform.
 VENDORED_REQUIRED = (
-    "share/paleo/licenses/saribbon/LICENSE",
     "share/paleo/licenses/segyio/License.md",
     "share/paleo/licenses/segyio/PATCHES.md",
     "share/paleo/licenses/glm/copying.txt",
@@ -457,7 +456,7 @@ def selftest():
         try:
             check_release_licenses(root, allow_unlicensed=True)
         except ReleaseLicenseError as error:
-            assert "saribbon" in str(error), error
+            assert "segyio" in str(error), error
         else:
             raise AssertionError("缺少静态 vendored 许可文本必须阻断，即使豁免未授权组件")
         for path in VENDORED_REQUIRED + OFFICE_REQUIRED:

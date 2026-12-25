@@ -1,0 +1,292 @@
+// 层：测试壳
+#include <QtTest>
+
+#include <QAction>
+#include <QApplication>
+#include <QDir>
+#include <QListWidget>
+#include <QPushButton>
+#include <QScopeGuard>
+#include <QSet>
+#include <QSettings>
+#include <QStatusBar>
+#include <QTemporaryDir>
+#include <QToolButton>
+
+#include "app/appcontext.h"
+#include "linkage/selectioncontext.h"
+#include "qgis/qgiscanvascontroller.h"
+#include "qgis/qgisprojectservice.h"
+#include "services/commandplacement.h"
+#include "services/commandspec.h"
+#include "ui/chrome/windowframebridge.h"
+#include "ui/chrome/workbenchactivitybar.h"
+#include "ui/chrome/workbenchcontexttoolbar.h"
+#include "ui/chrome/workbenchinspector.h"
+#include "ui/chrome/workbenchshell.h"
+#include "ui/chrome/workbenchsidebar.h"
+#include "ui/chrome/workbenchtitlebar.h"
+#include "ui/paleomainwindow.h"
+#include "ui/paleotheme.h"
+#include "workflow/commanddispatcher.h"
+
+#include <qgsmapcanvas.h>
+
+using namespace paleo::chrome;
+
+class TestWorkbenchChrome : public QObject {
+  Q_OBJECT
+public:
+  explicit TestWorkbenchChrome(AppContext *ctx) : m_ctx(ctx) {}
+
+private:
+  AppContext *m_ctx = nullptr;
+
+  static void resetEnvAndSettings() {
+    QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
+    PaleoTheme::applyTheme(PaleoTheme::Theme::Light);
+  }
+
+  static void captureIfRequested(QWidget &win, const QString &fileName) {
+    const QString dir = qEnvironmentVariable("PALEO_UI_SCREENSHOT_DIR");
+    if (dir.isEmpty())
+      return;
+    QVERIFY(QDir().mkpath(dir));
+    QCoreApplication::processEvents();
+    QTest::qWait(100);
+    const QString outPath = QDir(dir).filePath(fileName);
+    QVERIFY2(win.grab().save(outPath), qPrintable(outPath));
+    qInfo() << "Saved P4 screenshot:" << outPath;
+  }
+
+  void attachMinimalWorkflows(PaleoMainWindow &win) {
+    win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                        nullptr, nullptr, nullptr, nullptr, nullptr);
+  }
+
+private slots:
+  void initTestCase() { QVERIFY2(m_ctx->ready(), "AppContext failed to initialize QgisRuntime"); }
+  void init() { resetEnvAndSettings(); }
+  void cleanup() { resetEnvAndSettings(); }
+
+  void workbenchShellIsDefaultAndSoleShell() {
+    QCOMPARE(configuredShellMode(), ShellMode::Workbench);
+    QVERIFY(isWorkbenchShellEnabled());
+
+    QgisCanvasController canvasWb(m_ctx);
+    PaleoMainWindow wbWin(&canvasWb, m_ctx->projectSvc(), m_ctx->layerSvc(),
+                          m_ctx->toolSvc(), m_ctx->selection());
+    wbWin.resize(1440, 900);
+    wbWin.show();
+    QCoreApplication::processEvents();
+
+    QVERIFY(wbWin.isWorkbenchShellActive());
+    WorkbenchShell *shell = wbWin.workbenchShell();
+    QVERIFY(shell != nullptr);
+    QCOMPARE(shell->titleBar()->height(), 40);
+    QCOMPARE(shell->activityBar()->width(), 48);
+    QVERIFY(!shell->isInspectorVisible());
+    QVERIFY(!shell->isBottomVisible());
+  }
+
+  void all104SurfaceRibbonCommandsHaveVisibleWorkbenchEntry() {
+    QTemporaryDir project;
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(),
+                        m_ctx->toolSvc(), m_ctx->selection());
+    const auto closeProj = qScopeGuard([this] { m_ctx->projectSvc()->closeProject(); });
+    attachMinimalWorkflows(win);
+    QVERIFY(m_ctx->projectSvc()->createProject(project.filePath(QStringLiteral("cmds.qgz"))));
+    win.resize(1440, 900);
+    win.show();
+    win.showPage(QStringLiteral("compose"));
+    QCoreApplication::processEvents();
+
+    const QStringList errors = paleo::command::CommandPlacementRegistry::validate();
+    QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QStringLiteral("\n"))));
+
+    WorkbenchShell *shell = win.workbenchShell();
+    QVERIFY(shell != nullptr);
+    const QSet<QString> hosted = shell->hostedCommandIds();
+    const auto ribbonSpecs =
+        paleo::command::CommandRegistry::forSurface(paleo::command::SurfaceRibbon);
+    QVERIFY2(ribbonSpecs.size() >= 104,
+             qPrintable(QStringLiteral("expected >=104 SurfaceRibbon commands, got %1")
+                            .arg(ribbonSpecs.size())));
+
+    QStringList missing;
+    for (const auto &spec : ribbonSpecs) {
+      if (!hosted.contains(spec.commandId))
+        missing.append(spec.commandId);
+    }
+    QVERIFY2(missing.isEmpty(),
+             qPrintable(QStringLiteral("Missing %1 SurfaceRibbon commands in WorkbenchShell: %2")
+                            .arg(missing.size())
+                            .arg(missing.join(QStringLiteral(", ")))));
+    qInfo() << "P4 command coverage:" << ribbonSpecs.size() - missing.size() << "/"
+            << ribbonSpecs.size() << "hosted total:" << hosted.size();
+
+    // Edit-mode-only tools are hidden in browse mode and shown when editing.
+    QVERIFY(!shell->contextToolbar()->isEditToolsVisible());
+    QVERIFY(!shell->contextToolbar()->editModeOnlyActions().isEmpty());
+    shell->contextToolbar()->setEditState(true, false);
+    QVERIFY(shell->contextToolbar()->isEditToolsVisible());
+    shell->contextToolbar()->setEditState(false, false);
+    QVERIFY(!shell->contextToolbar()->isEditToolsVisible());
+  }
+
+  void viewportCanvasRatioMeetsDesignBudget() {
+    QTemporaryDir project;
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(),
+                        m_ctx->toolSvc(), m_ctx->selection());
+    const auto closeProj = qScopeGuard([this] { m_ctx->projectSvc()->closeProject(); });
+    win.resize(1440, 900);
+    win.show();
+    win.activateWindow();
+    QVERIFY(m_ctx->projectSvc()->createProject(project.filePath(QStringLiteral("ratio.qgz"))));
+    win.showPage(QStringLiteral("compose"));
+    QTest::qWait(80);
+
+    const auto canvasRatio = [&] {
+      const QSize vp = canvas.canvas()->viewport()->size();
+      return double(vp.width()) * vp.height() / (double(win.width()) * win.height());
+    };
+    const double browseRatio = canvasRatio();
+    qInfo() << "P4 Workbench browse canvas ratio:" << browseRatio
+            << "vp:" << canvas.canvas()->viewport()->size()
+            << "win:" << win.size()
+            << "titlebar:" << win.workbenchShell()->titleBar()->height()
+            << "context:" << win.workbenchShell()->contextToolbar()->height()
+            << "activity:" << win.workbenchShell()->activityBar()->width()
+            << "sidebar:" << win.workbenchShell()->sidebar()->width()
+            << "status:" << win.statusBar()->height();
+    QVERIFY2(browseRatio >= 0.65,
+             qPrintable(QStringLiteral("P4 browse ratio %1 < 0.65").arg(browseRatio)));
+    QCOMPARE(win.width(), 1440);
+    QCOMPARE(win.height(), 900);
+
+    auto *focusBtn = win.findChild<QToolButton *>(QStringLiteral("workspaceFocusButton"));
+    QVERIFY(focusBtn != nullptr);
+    focusBtn->click();
+    QTRY_VERIFY(win.workbenchShell()->isFocusMode());
+    QTest::qWait(80);
+    const double focusRatio = canvasRatio();
+    qInfo() << "P4 Workbench focus canvas ratio:" << focusRatio
+            << "vp:" << canvas.canvas()->viewport()->size();
+    QVERIFY2(focusRatio >= 0.82,
+             qPrintable(QStringLiteral("P4 focus ratio %1 < 0.82").arg(focusRatio)));
+
+    focusBtn->click();
+    QTRY_VERIFY(!win.workbenchShell()->isFocusMode());
+    QVERIFY(win.workbenchShell()->isSidebarVisible());
+  }
+
+  void activityBarCtrl1To5SidebarAndInspectorInteraction() {
+    QTemporaryDir project;
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(),
+                        m_ctx->toolSvc(), m_ctx->selection());
+    const auto closeProj = qScopeGuard([this] { m_ctx->projectSvc()->closeProject(); });
+    win.resize(1440, 900);
+    win.show();
+    QVERIFY(m_ctx->projectSvc()->createProject(project.filePath(QStringLiteral("nav.qgz"))));
+    win.showPage(QStringLiteral("compose"));
+    QCoreApplication::processEvents();
+
+    WorkbenchShell *shell = win.workbenchShell();
+    const QStringList mods = {
+        QStringLiteral("data"),
+        QStringLiteral("correlation"),
+        QStringLiteral("predict"),
+        QStringLiteral("seismic"),
+        QStringLiteral("compose"),
+    };
+    for (const QString &m : mods) {
+      QVERIFY(win.commandDispatcher()->trigger(
+          QStringLiteral("view.stage.") + m, win.commandDispatcher()->currentContext(), {}));
+      QCOMPARE(shell->activityBar()->activeModule(), m);
+      QCOMPARE(shell->sidebar()->activeModule(), m);
+      if (m == QLatin1String("correlation")) {
+        QVERIFY(!shell->contextToolbar()->isSpatialSlotVisible());
+      } else {
+        QVERIFY(shell->contextToolbar()->isSpatialSlotVisible());
+      }
+    }
+
+    // Selecting a primary task in sidebar opens Inspector Task tab with active run button.
+    emit shell->sidebar()->taskSelected(QStringLiteral("predict.run"),
+                                        QStringLiteral("运行预测"), true);
+    QVERIFY(shell->isInspectorVisible());
+    QCOMPARE(shell->inspector()->currentTab(), WorkbenchInspector::TaskTab);
+    QVERIFY(!shell->inspector()->runButton()->text().isEmpty());
+
+    // Dark/light toggle works cleanly with WorkbenchShell.
+    win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
+                                     win.commandDispatcher()->currentContext(),
+                                     {{QStringLiteral("checked"), true}});
+    QCOMPARE(PaleoTheme::currentTheme(), PaleoTheme::Theme::Dark);
+    win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
+                                     win.commandDispatcher()->currentContext(),
+                                     {{QStringLiteral("checked"), false}});
+    QCOMPARE(PaleoTheme::currentTheme(), PaleoTheme::Theme::Light);
+  }
+
+  void windowFrameBridgeOffscreenSafetyAndVisualShots() {
+    QTemporaryDir project;
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(),
+                        m_ctx->toolSvc(), m_ctx->selection());
+    const auto closeProj = qScopeGuard([this] { m_ctx->projectSvc()->closeProject(); });
+    attachMinimalWorkflows(win);
+    win.resize(1440, 900);
+    win.show();
+    QVERIFY(m_ctx->projectSvc()->createProject(project.filePath(QStringLiteral("shots.qgz"))));
+    win.showPage(QStringLiteral("compose"));
+    m_ctx->selection()->setActiveHorizon(QStringLiteral("T72"));
+    QCoreApplication::processEvents();
+
+    WorkbenchShell *shell = win.workbenchShell();
+    QVERIFY(shell != nullptr && shell->frameBridge() != nullptr);
+    if (QGuiApplication::platformName().compare(QStringLiteral("offscreen"),
+                                                Qt::CaseInsensitive) == 0) {
+      QVERIFY(!shell->frameBridge()->isCustomFrameActive());
+    }
+    shell->frameBridge()->setDarkMode(true);
+    shell->frameBridge()->setDarkMode(false);
+    shell->frameBridge()->refreshInteractiveWidgets();
+
+    captureIfRequested(win, QStringLiteral("p4_light_browse.png"));
+
+    shell->contextToolbar()->setEditState(true, false);
+    emit shell->sidebar()->taskSelected(QStringLiteral("compose.thicknessChain"),
+                                        QStringLiteral("生成等厚图"), true);
+    captureIfRequested(win, QStringLiteral("p4_light_edit_inspector.png"));
+
+    shell->contextToolbar()->setEditState(false, false);
+    shell->setInspectorVisible(false);
+    shell->setFocusMode(true);
+    captureIfRequested(win, QStringLiteral("p4_light_focus.png"));
+
+    shell->setFocusMode(false);
+    win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
+                                     win.commandDispatcher()->currentContext(),
+                                     {{QStringLiteral("checked"), true}});
+    captureIfRequested(win, QStringLiteral("p4_dark_browse.png"));
+  }
+};
+
+int main(int argc, char *argv[]) {
+  if (qgetenv("QT_QPA_PLATFORM").isEmpty())
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+  static QTemporaryDir settingsDir;
+  QSettings::setDefaultFormat(QSettings::IniFormat);
+  QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
+  AppContext ctx(QStringLiteral("/usr"));
+  if (!ctx.ready())
+    qFatal("AppContext failed to initialize the QGIS runtime");
+  TestWorkbenchChrome tc(&ctx);
+  return QTest::qExec(&tc, argc, argv);
+}
+
+#include "tst_workbench_chrome.moc"

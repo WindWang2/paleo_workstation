@@ -65,12 +65,9 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
                                QgisLayerService *layerService, QWidget *parent)
     : QWidget(parent), m_project(project), m_canvas(canvas), m_layerService(layerService)
 {
-  // DESIGN.md：面板 surface 底（token 活体注册，随主题重算）；正文 9pt
+  // DESIGN.md：面板 surface 底（palette 活体注册，随主题重算）；正文 9pt
   //（pointSize 跟随系统缩放）。
-  PaleoTheme::applyThemedStyleSheet(this, [] {
-    return QStringLiteral("LayerTreePanel { background: %1; }")
-        .arg(PaleoTheme::tokens().surface.name().toUpper());
-  });
+  PaleoTheme::styleSurfaceContainer(this, PaleoTheme::SurfaceRole::Surface);
   QFont base = font();
   base.setPointSizeF(PaleoTheme::tokens().bodyPt);
   setFont(base);

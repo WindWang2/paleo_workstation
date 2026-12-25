@@ -3,11 +3,15 @@
 
 #include "linkage/selectioncontext.h"
 #include "linkage/viewlinkagehub.h"
+#include "ui/paleotheme.h"
 #include "ui/wellsection/wellsectionpanel.h"
 #include "ui/wellsection/wellsectionscene.h"
 
 #include <QCoreApplication>
+#include <QHBoxLayout>
+#include <QMenu>
 #include <QStringList>
+#include <QToolButton>
 #include <QUuid>
 #include <QVBoxLayout>
 
@@ -111,6 +115,62 @@ QString WellSectionView::title() const {
     return tr("连井剖面 (%1 井)").arg(m_panel->wells().size());
   }
   return tr("连井剖面");
+}
+
+void WellSectionView::setEmbeddedToolbarVisible(bool visible) {
+  if (m_panel)
+    m_panel->setEmbeddedToolbarVisible(visible);
+}
+
+bool WellSectionView::isEmbeddedToolbarVisible() const {
+  return m_panel && m_panel->isEmbeddedToolbarVisible();
+}
+
+QWidget *WellSectionView::createContextToolWidget(QWidget *parent) {
+  if (!m_panel)
+    return nullptr;
+  auto *host = new QWidget(parent);
+  host->setObjectName(QStringLiteral("wellSectionContextTools.") + m_instanceId);
+  auto *lay = new QHBoxLayout(host);
+  lay->setContentsMargins(0, 0, 0, 0);
+  lay->setSpacing(PaleoTheme::tokens().spacingXs);
+  auto mirrorBtn = [this, host, lay](const char *srcObj, const QString &ctxObj,
+                                     const QString &text, const QString &tip) {
+    auto *src = m_panel->findChild<QToolButton *>(QLatin1String(srcObj));
+    if (!src)
+      return;
+    auto *b = new QToolButton(host);
+    b->setObjectName(ctxObj);
+    b->setText(text);
+    b->setToolTip(tip);
+    b->setAutoRaise(true);
+    b->setFixedHeight(24);
+    b->setFocusPolicy(Qt::TabFocus);
+    b->setCheckable(src->isCheckable());
+    b->setChecked(src->isChecked());
+    b->setEnabled(src->isEnabled());
+    if (QMenu *menu = src->menu()) {
+      b->setMenu(menu);
+      b->setPopupMode(QToolButton::InstantPopup);
+      connect(src, &QObject::destroyed, b, [b] { b->setMenu(nullptr); });
+    } else if (src->isCheckable()) {
+      connect(b, &QToolButton::toggled, src, &QToolButton::setChecked);
+      connect(src, &QToolButton::toggled, b, &QToolButton::setChecked);
+    } else {
+      connect(b, &QToolButton::clicked, src, &QToolButton::click);
+    }
+    lay->addWidget(b);
+  };
+  mirrorBtn("wellSectionWellsButton", QStringLiteral("wsCtxWells"), tr("选井"), tr("选择连井的井与顺序"));
+  mirrorBtn("wellSectionTracksButton", QStringLiteral("wsCtxTracks"), tr("井道"), tr("设置井道与分层"));
+  mirrorBtn("wellSectionFlattenButton", QStringLiteral("wsCtxDatum"), tr("基准"), tr("深度/海拔/拉平基准"));
+  mirrorBtn("wellSectionSpacingButton", QStringLiteral("wsCtxSpacing"), tr("井距"), tr("井距模式"));
+  mirrorBtn("wellSectionSeismicButton", QStringLiteral("wsCtxSeismic"), tr("地震"), tr("叠合地震剖面"));
+  mirrorBtn("wellSectionFaultButton", QStringLiteral("wsCtxFault"), tr("断层"), tr("叠合断层"));
+  mirrorBtn("wellSectionFenceButton", QStringLiteral("wsCtxFence"), tr("栅状图"), tr("打开栅状图"));
+  mirrorBtn("wellSectionFitButton", QStringLiteral("wsCtxFit"), tr("适应"), tr("适应窗口"));
+  mirrorBtn("wellSectionExportButton", QStringLiteral("wsCtxExport"), tr("导出"), tr("导出连井剖面"));
+  return host;
 }
 
 void WellSectionView::setLinkageChannel(LinkageChannel channel) {

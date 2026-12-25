@@ -37,7 +37,7 @@ bool PaleoProvisionalRegistration::prompt(QWidget *parent, PreviewDocService *do
   auto *hint = new QLabel(
       QObject::tr("目标：工程局部测网（约 X 0–12800 · Y 0–16400，单位米）"), &dialog);
   hint->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(hint, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(hint);
   form->addRow(hint);
   auto *tx = new QDoubleSpinBox(&dialog);
   auto *ty = new QDoubleSpinBox(&dialog);
@@ -80,7 +80,7 @@ bool PaleoProvisionalRegistration::prompt(QWidget *parent, PreviewDocService *do
   auto *destination = new QLabel(&dialog);
   destination->setObjectName(QStringLiteral("affineDstBounds"));
   destination->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(destination, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(destination);
   form->addRow(destination);
   const auto refresh = [document, sourceBounds, tx, ty, sx, sy, rotation, destination] {
     const QVariantMap values{{QStringLiteral("tx"), tx->value()}, {QStringLiteral("ty"), ty->value()},

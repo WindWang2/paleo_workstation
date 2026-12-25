@@ -114,8 +114,6 @@ install(FILES resources/fonts/OFL-IBMPlex.txt resources/fonts/OFL.txt
 # 静态编入 paleo 二进制的 vendored 源码不会出现在 PE/ELF 依赖闭包里；
 # 其许可文本必须显式随安装树交付。无许可的 SBM/MAMCL 不在这里“补齐文本”，
 # 由正式包闸门继续按未裁决组件拦截。
-install(FILES vendor/saribbon/LICENSE
-        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/saribbon)
 install(FILES vendor/segyio/License.md vendor/segyio/PATCHES.md
         DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/segyio)
 install(FILES vendor/glm/copying.txt

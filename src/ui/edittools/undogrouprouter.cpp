@@ -1,5 +1,6 @@
 // 层：视图
 #include "undogrouprouter.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include <QApplication>
 #include <QEvent>
 #include <QMenu>
@@ -96,14 +97,15 @@ void PaleoUndoGroupRouter::handleFocusChanged( QWidget *now )
       activate( w->isVisible() && w->isEnabled() ? w : nullptr );
       return;
     }
-    if ( w == mCommandChrome && mActiveScope && mActiveScope->window() == w->window() )
+    if ( w == mCommandChrome && mActiveScope &&
+         paleo::docking::ShellWidgetRegistry::belongToSameSession( mActiveScope, w ) )
       return;
     if ( w->isWindow() )
       break;
   }
   auto *menu = qobject_cast<QMenu *>( now->window() );
   if ( menu && menu->parentWidget() && mActiveScope &&
-       menu->parentWidget()->window() == mActiveScope->window() )
+       paleo::docking::ShellWidgetRegistry::belongToSameSession( menu->parentWidget(), mActiveScope ) )
     return;
   resetFocus();
 }

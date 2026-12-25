@@ -266,9 +266,7 @@ void PropertyModelPanel::buildUi()
   m_caliber->setObjectName(QStringLiteral("propCaliberLabel"));
   m_caliber->setWordWrap(true);
   m_caliber->setVisible(false);
-  PaleoTheme::applyThemedStyleSheet(m_caliber, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(m_caliber);
   lay->addWidget(m_caliber);
 
   connect(m_build, &QToolButton::clicked, this, [this]() {

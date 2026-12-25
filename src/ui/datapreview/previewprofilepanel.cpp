@@ -331,8 +331,7 @@ PreviewProfilePanel::PreviewProfilePanel( QWidget *parent )
   barLay->setSpacing(PaleoTheme::tokens().spacingSm);
 
   auto *title = new QLabel( QObject::tr( "层位剖面" ), bar );
-  PaleoTheme::applyThemedStyleSheet(
-      title, [] { return PaleoTheme::sectionTitleStyleSheet(); } );
+  PaleoTheme::styleSectionTitle(title);
   barLay->addWidget( title );
 
   auto *clearBtn = new QToolButton( bar );
@@ -354,9 +353,7 @@ PreviewProfilePanel::PreviewProfilePanel( QWidget *parent )
   barLay->addWidget( pngBtn );
 
   m_legend = new QLabel( bar );
-  PaleoTheme::applyThemedStyleSheet( m_legend, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  } );
+  PaleoTheme::styleMutedCaption(m_legend);
   barLay->addWidget( m_legend, 1 );
   lay->addWidget( bar );
 

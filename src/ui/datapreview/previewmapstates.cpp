@@ -21,8 +21,7 @@ namespace
     QFont f = l->font();
     f.setPointSize(PaleoTheme::tokens().labelPt);
     l->setFont( f );
-    PaleoTheme::applyThemedStyleSheet(
-        l, [] { return PaleoTheme::mutedCaptionStyleSheet(); } );
+    PaleoTheme::styleMutedCaption(l);
     l->setWordWrap( true );
     return l;
   }
@@ -56,8 +55,7 @@ QWidget *buildErrorPage( const QString &title, const QString &detail, QWidget *p
     detailLbl->setObjectName( QStringLiteral( "previewErrorDetail" ) );
     detailLbl->setAlignment( Qt::AlignCenter );
     detailLbl->setWordWrap( true );
-    PaleoTheme::applyThemedStyleSheet(
-        detailLbl, [] { return PaleoTheme::mutedCaptionStyleSheet(); } );
+    PaleoTheme::styleMutedCaption(detailLbl);
     lay->addWidget( detailLbl );
   }
   if ( !retryText.isEmpty() )
@@ -105,8 +103,7 @@ QWidget *buildUnsupportedPage( const QString &typeName, QWidget *parent )
                             page );
   title->setObjectName( QStringLiteral( "stateText" ) );
   title->setAlignment( Qt::AlignCenter );
-  PaleoTheme::applyThemedStyleSheet(
-      title, [] { return PaleoTheme::sectionTitleStyleSheet(); } );
+  PaleoTheme::styleSectionTitle(title);
   lay->addWidget( title );
 
   const QStringList supported = supportedPreviewTypes();
@@ -114,8 +111,7 @@ QWidget *buildUnsupportedPage( const QString &typeName, QWidget *parent )
   for ( const QString &s : supported )
   {
     auto *row = new QLabel( QStringLiteral( "· %1" ).arg( s ), page );
-    PaleoTheme::applyThemedStyleSheet(
-        row, [] { return PaleoTheme::mutedCaptionStyleSheet(); } );
+    PaleoTheme::styleMutedCaption(row);
     lay->addWidget( row, 0, Qt::AlignHCenter );
   }
   lay->addStretch( 1 );
@@ -181,8 +177,7 @@ QWidget *buildBigRasterHintBar( const QString &hint, QWidget *parent )
   auto *lay = new QHBoxLayout( bar );
   lay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
   auto *lbl = new QLabel( hint, bar );
-  PaleoTheme::applyThemedStyleSheet(
-      lbl, [] { return PaleoTheme::mutedCaptionStyleSheet(); } );
+  PaleoTheme::styleMutedCaption(lbl);
   lbl->setWordWrap( true );
   lay->addWidget( lbl );
   return bar;

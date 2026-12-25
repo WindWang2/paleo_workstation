@@ -37,9 +37,12 @@
 | 组件 | 位置 | 上游 | 许可 | 依据 |
 |---|---|---|---|---|
 | Data_service 数据服务 | `vendor/Data_service/` | https://github.com/changyanyanchang/Data_service（pinned `6913167…`） | **NOASSERTION：无本体 LICENSE/授权**——内部资产，勿正式外流 | `vendor/Data_service/THIRD_PARTY_NOTICES.md`；打包证据在 `share/paleo/licenses/data-service/` |
-| SARibbon v2.9.5 | `vendor/saribbon/` | https://github.com/czyt1988/SARibbon | MIT | `vendor/saribbon/README.md`「许可」行 + 同目录 `LICENSE` |
 | segyio（本地补丁版） | `vendor/segyio/` | https://github.com/equinor/segyio | LGPL-3.0-or-later | `vendor/segyio/License.md` + `PATCHES.md` |
 | glm（header-only） | `vendor/glm/` | https://github.com/g-truc/glm | MIT 或 Happy Bunny 二选一；paleo 按 MIT 路径 | `vendor/glm/copying.txt` |
+| Qlementine v1.6.0 | `vendor/qlementine/` | https://github.com/oclero/qlementine（pinned `ed5dafb1…`） | MIT | `vendor/qlementine/LICENSE`、`vendor/manifest.json`（已裁剪 `branding/docs/sandbox/showcase/scripts`） |
+| qlementine-icons v1.16.1 | `vendor/qlementine-icons/` | https://github.com/oclero/qlementine-icons（pinned `e7cf96d0…`） | MIT | `vendor/qlementine-icons/LICENSE`、`vendor/manifest.json`（已裁剪 `docs/sandbox/scripts`） |
+| Qt Advanced Docking System v5.1.1 | `vendor/qt-advanced-docking-system/` | https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System（pinned `023ce959…`） | LGPL-2.1 | `vendor/qt-advanced-docking-system/LICENSE`、`gnu-lgpl-v2.1.md`、`vendor/manifest.json`（已裁剪 `doc/demo/examples/sip/persist`） |
+| QWindowKit 1.5.0-91-g60c2f42 | `vendor/qwindowkit/` | https://github.com/stdware/qwindowkit（pinned `60c2f421…`，仅 Windows 构建） | Apache-2.0 | `vendor/qwindowkit/LICENSE`、`vendor/manifest.json`（已裁剪 `docs/examples/tests`） |
 | Seismic-Body-Management 引擎 | `vendor/sbm/` | https://github.com/changyanyanchang/Seismic-Body-Management（pinned `aae56c77…`） | **上游未发布顶层许可**——内部资产，勿正式外流 | `vendor/sbm/README.md`「License」节 + `PATCHES.md` |
 | MAMCL 地震多属性智能分析 | `vendor/mamcl/` | 第三方交付的打包程序（`MAMCL_software_W04_v0.2.1_20260924.zip`） | **包内无任何许可文本**——许可状态未定，勿正式外流 | `vendor/mamcl/NOTICE.md`、`vendor/licenses/mamcl/index.json` |
 | QGIS 属性表封装 | `vendor/qgis_attribute_table/` | QGIS 上游 final-4_2_2 | GPL-2.0-or-later | `vendor/qgis_attribute_table/README.md` + `COPYING` |

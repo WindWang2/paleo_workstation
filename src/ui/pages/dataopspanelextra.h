@@ -119,8 +119,7 @@ public:
     auto *hl = new QHBoxLayout(head);
     hl->setContentsMargins(0, 0, 0, 0);
     auto *cap = new QLabel(tr("版本时间线"), head);
-    PaleoTheme::applyThemedStyleSheet(cap,
-                                      [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(cap);
     hl->addWidget(cap);
     hl->addStretch(1);
     m_diffBtn = new QPushButton(tr("比较所选两版"), head);
@@ -144,8 +143,7 @@ public:
     });
     m_empty = new QLabel(tr("该资产暂无多版本记录"), this);
     m_empty->setObjectName(QStringLiteral("versionTimelineEmpty"));
-    PaleoTheme::applyThemedStyleSheet(m_empty,
-                                      [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(m_empty);
     lay->addWidget(m_empty);
   }
 
@@ -562,8 +560,7 @@ public:
     lay->addLayout(form);
     m_note = new QLabel(this);
     m_note->setObjectName(QStringLiteral("entityCreateNote"));
-    PaleoTheme::applyThemedStyleSheet(m_note,
-                                      [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(m_note);
     lay->addWidget(m_note);
     auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(box, &QDialogButtonBox::accepted, this, [this] {

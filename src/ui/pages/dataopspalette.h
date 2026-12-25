@@ -64,8 +64,7 @@ public:
     lay->addWidget(m_list, 1);
     m_status = new QLabel(this);
     m_status->setObjectName(QStringLiteral("paletteStatus"));
-    PaleoTheme::applyThemedStyleSheet(m_status,
-                                      [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(m_status);
     lay->addWidget(m_status);
     connect(m_edit, &QLineEdit::textChanged, this, [this] { refill(); });
     connect(m_edit, &QLineEdit::returnPressed, this, &DataCommandPalette::activateCurrent);

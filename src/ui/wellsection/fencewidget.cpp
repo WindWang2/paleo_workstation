@@ -253,8 +253,7 @@ WellSectionFenceWidget::WellSectionFenceWidget(const Params &params,
     });
     m_hint = new QLabel(this);
     m_hint->setObjectName(QStringLiteral("wellSectionFenceHint"));
-    PaleoTheme::applyThemedStyleSheet(
-        m_hint, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    PaleoTheme::styleMutedCaption(m_hint);
 
     auto *body = new QHBoxLayout;
     body->setContentsMargins(0, 0, 0, 0);

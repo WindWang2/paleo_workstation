@@ -378,7 +378,7 @@ void buildFolderConfirmDialog(QDialog *dlg, const QString &dir,
   auto *crs = new QLabel(engineeringCrsSentence(), dlg);
   crs->setObjectName(QStringLiteral("folderCrsNote"));
   crs->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(crs, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(crs);
   layout->addWidget(crs);
   state->table = new QTableWidget(0, 5, dlg);
   auto *table = state->table;
@@ -412,7 +412,7 @@ void buildFolderConfirmDialog(QDialog *dlg, const QString &dir,
   state->estimate = estimate;
   estimate->setObjectName(QStringLiteral("folderEstimateLabel"));
   estimate->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(estimate, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(estimate);
   estimate->setVisible(!estimate->text().isEmpty());
   layout->addWidget(estimate);
   state->summary = new QLabel(dlg);

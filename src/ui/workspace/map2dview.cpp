@@ -125,7 +125,8 @@ Map2DView::Map2DView(const QString &instanceId, Map2DViewHooks hooks, QWidget *p
   auto *lay = new QVBoxLayout(this);
   lay->setContentsMargins(0, 0, 0, 0);
   lay->setSpacing(0);
-  lay->addWidget(buildMiniToolbar(this));
+  m_miniToolbar = buildMiniToolbar(this);
+  lay->addWidget(m_miniToolbar);
 
   m_host = new Map2DViewHost(m_hooks.projectSvc, m_hooks.referenceCanvasCtl, this);
   lay->addWidget(m_host, 1);
@@ -231,6 +232,43 @@ void Map2DView::setSyncViewport(bool sync) {
     QSignalBlocker block(m_syncBtn);
     m_syncBtn->setChecked(sync);
   }
+}
+
+void Map2DView::setEmbeddedToolbarVisible(bool visible) {
+  if (m_miniToolbar)
+    m_miniToolbar->setVisible(visible);
+}
+
+bool Map2DView::isEmbeddedToolbarVisible() const {
+  return m_miniToolbar && !m_miniToolbar->isHidden();
+}
+
+QWidget *Map2DView::createContextToolWidget(QWidget *parent) {
+  auto *strip = new QWidget(parent);
+  strip->setObjectName(QStringLiteral("map2dContextTools"));
+  auto *row = new QHBoxLayout(strip);
+  row->setContentsMargins(0, 0, 0, 0);
+  row->setSpacing(PaleoTheme::tokens().spacingXs);
+
+  auto *panBtn = makeMiniToolButton(QStringLiteral("map2dCtxPanBtn"), tr("平移"), tr("拖动平移地图视图"), strip);
+  auto *zoomInBtn = makeMiniToolButton(QStringLiteral("map2dCtxZoomInBtn"), QStringLiteral("+"), tr("放大"), strip);
+  auto *zoomOutBtn = makeMiniToolButton(QStringLiteral("map2dCtxZoomOutBtn"), QStringLiteral("−"), tr("缩小"), strip);
+  auto *fullBtn = makeMiniToolButton(QStringLiteral("map2dCtxFullBtn"), tr("全图"), tr("缩放至全图范围"), strip);
+  auto *syncBtn = makeMiniToolButton(QStringLiteral("map2dCtxSyncBtn"), tr("同步视野"), tr("与同频道二维地图同步显示范围"), strip, true);
+  syncBtn->setChecked(m_syncViewport);
+
+  row->addWidget(panBtn);
+  row->addWidget(zoomInBtn);
+  row->addWidget(zoomOutBtn);
+  row->addWidget(fullBtn);
+  row->addWidget(syncBtn);
+
+  connect(panBtn, &QToolButton::clicked, this, [this] { if (m_host) m_host->activatePanTool(); });
+  connect(zoomInBtn, &QToolButton::clicked, this, [this] { if (m_host) m_host->zoomIn(); });
+  connect(zoomOutBtn, &QToolButton::clicked, this, [this] { if (m_host) m_host->zoomOut(); });
+  connect(fullBtn, &QToolButton::clicked, this, [this] { if (m_host) m_host->zoomToFullExtent(); });
+  connect(syncBtn, &QToolButton::toggled, this, [this](bool on) { setSyncViewport(on); });
+  return strip;
 }
 
 void Map2DView::setLinkageChannel(LinkageChannel channel) {

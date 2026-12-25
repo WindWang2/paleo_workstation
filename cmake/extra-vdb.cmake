@@ -195,6 +195,7 @@ target_link_libraries(paleo_vdb_wiring_obj
     paleo_services_host
     paleo_ui_common
     paleo_ui_data
+    paleo_ui_docking
     paleo_ui_icons
     paleo_ui_notify
     paleo_qgis_map

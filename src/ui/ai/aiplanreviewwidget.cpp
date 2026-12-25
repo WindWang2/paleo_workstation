@@ -168,8 +168,7 @@ AiPlanReviewWidget::AiPlanReviewWidget(QWidget *parent) : QWidget(parent) {
   m_inputNotes->setObjectName(QStringLiteral("aiPlanReviewInputNotes"));
   m_inputNotes->setTextFormat(Qt::PlainText);
   m_inputNotes->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(
-    m_inputNotes, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_inputNotes);
   layout->addWidget(m_inputNotes);
 
   auto *edgesTitle = new QLabel(tr("连接与终端成果"), this);

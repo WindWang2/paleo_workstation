@@ -130,7 +130,7 @@ void ConstraintPage::buildWellFactorSection( QWidget *content, QVBoxLayout *lay,
   detailSection->containerLayout()->addWidget(wellTable);
   auto *wellHint = new QLabel(tr("优先读取已保存井值；缺少或来源变化时重新计算并保存。"), wellFactors);
   wellHint->setObjectName(QStringLiteral("wellFactorHint")); wellHint->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(wellHint, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(wellHint);
   wellLay->addWidget(wellHint);
   wellLay->addWidget(detailSection);
   lay->addWidget(wellFactors);

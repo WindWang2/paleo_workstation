@@ -123,7 +123,7 @@ void WellTopsEditorDialog::buildUi()
   auto *topRow = new QHBoxLayout;
   m_assetLabel = new QLabel(this);
   m_assetLabel->setObjectName(QStringLiteral("topsAssetLabel"));
-  m_assetLabel->setStyleSheet(PaleoTheme::mutedCaptionStyleSheet());
+  PaleoTheme::styleMutedCaption(m_assetLabel);
   topRow->addWidget(m_assetLabel);
 
   m_wellCombo = new QComboBox(this);
@@ -189,7 +189,7 @@ void WellTopsEditorDialog::buildUi()
   // ---- 校验结果 ----
   m_issueTitle = new QLabel(this);
   m_issueTitle->setObjectName(QStringLiteral("topsIssueTitle"));
-  m_issueTitle->setStyleSheet(PaleoTheme::mutedCaptionStyleSheet());
+  PaleoTheme::styleMutedCaption(m_issueTitle);
   m_issueTitle->hide();
   root->addWidget(m_issueTitle);
   m_issueList = new QListWidget(this);
@@ -821,7 +821,7 @@ void WellTopsEditorDialog::onBatchRename()
   lay->addLayout(form);
   auto *preview = new QLabel(&dlg);
   preview->setObjectName(QStringLiteral("topsBatchPreviewLabel"));
-  preview->setStyleSheet(PaleoTheme::mutedCaptionStyleSheet());
+  PaleoTheme::styleMutedCaption(preview);
   lay->addWidget(preview);
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
   connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
@@ -867,7 +867,7 @@ void WellTopsEditorDialog::onBatchShift()
   lay->addLayout(form);
   auto *preview = new QLabel(&dlg);
   preview->setObjectName(QStringLiteral("topsBatchPreviewLabel"));
-  preview->setStyleSheet(PaleoTheme::mutedCaptionStyleSheet());
+  PaleoTheme::styleMutedCaption(preview);
   lay->addWidget(preview);
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
   connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
@@ -908,7 +908,7 @@ void WellTopsEditorDialog::onBatchDelete()
   lay->addLayout(form);
   auto *preview = new QLabel(&dlg);
   preview->setObjectName(QStringLiteral("topsBatchPreviewLabel"));
-  preview->setStyleSheet(PaleoTheme::mutedCaptionStyleSheet());
+  PaleoTheme::styleMutedCaption(preview);
   lay->addWidget(preview);
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
   connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);

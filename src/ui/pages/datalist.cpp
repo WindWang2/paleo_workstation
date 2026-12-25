@@ -209,7 +209,7 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   auto *count = new QLabel(searchRow);
   count->setObjectName(QStringLiteral("assetCountLabel"));
   // text-muted——活体注册随主题重算。
-  PaleoTheme::applyThemedStyleSheet(count, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(count);
   count->setMinimumWidth(0);
   srl->addWidget(count);
   listLay->addWidget(searchRow);
@@ -233,7 +233,7 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   fl->setContentsMargins(0, 0, 0, 0);
   fl->setSpacing(PaleoTheme::tokens().spacingXs);
   auto *filterText = new QLabel(tr("只显示未决资产"), filterBar);
-  PaleoTheme::applyThemedStyleSheet(filterText, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(filterText);
   fl->addWidget(filterText);
   auto *clearBtn = new QPushButton(tr("清除过滤"), filterBar);
   clearBtn->setObjectName(QStringLiteral("clearUnresolvedFilterButton"));

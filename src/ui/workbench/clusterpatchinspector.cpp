@@ -43,10 +43,10 @@ ClusterPatchInspector::ClusterPatchInspector(MappingWorkbench *workbench, QWidge
   m_heading->setFont(PaleoTheme::bodyFont(PaleoTheme::kTitlePt));
   layout->addWidget(m_heading);
   m_source = label(this, "clusterInspectorSource");
-  PaleoTheme::applyThemedStyleSheet(m_source, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_source);
   layout->addWidget(m_source);
   m_next = label(this, "clusterInspectorNext");
-  PaleoTheme::applyThemedStyleSheet(m_next, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(m_next);
   layout->addWidget(m_next);
   createEditor();
   layout->addWidget(m_editor);

@@ -1,0 +1,570 @@
+// 层：视图
+#include "workbenchcontexttoolbar.h"
+
+#include "ui/host/ipaleoview.h"
+#include "ui/paleoicons.h"
+#include "ui/paleotheme.h"
+
+#include <QAction>
+#include <QComboBox>
+#include <QCoreApplication>
+#include <QHBoxLayout>
+#include <QMenu>
+#include <QScrollArea>
+#include <QStackedWidget>
+#include <QToolButton>
+
+namespace paleo::chrome {
+namespace {
+
+constexpr int kToolbarHeight = 32;
+constexpr int kToolBtnSize = 24;
+constexpr int kIconPx = 16;
+
+QToolButton *makeToolBtn(QAction *act, QWidget *parent, bool textBeside = false) {
+  auto *b = new QToolButton(parent);
+  b->setDefaultAction(act);
+  b->setAutoRaise(true);
+  b->setFocusPolicy(Qt::TabFocus);
+  b->setIconSize(QSize(kIconPx, kIconPx));
+  if (textBeside || act->icon().isNull()) {
+    b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    b->setFixedHeight(kToolBtnSize);
+  } else {
+    b->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    b->setFixedSize(kToolBtnSize, kToolBtnSize);
+  }
+  return b;
+}
+
+void clearLayoutWidgets(QHBoxLayout *lay) {
+  if (!lay)
+    return;
+  while (QLayoutItem *it = lay->takeAt(0)) {
+    delete it->widget();
+    delete it;
+  }
+}
+
+QString channelLabel(paleo::workspace::LinkageChannel ch) {
+  switch (ch) {
+  case paleo::workspace::LinkageChannel::A:
+    return QCoreApplication::translate("WorkbenchContextToolbar", "联动 A");
+  case paleo::workspace::LinkageChannel::B:
+    return QCoreApplication::translate("WorkbenchContextToolbar", "联动 B");
+  case paleo::workspace::LinkageChannel::C:
+    return QCoreApplication::translate("WorkbenchContextToolbar", "联动 C");
+  case paleo::workspace::LinkageChannel::None:
+    return QCoreApplication::translate("WorkbenchContextToolbar", "独立");
+  }
+  return QCoreApplication::translate("WorkbenchContextToolbar", "独立");
+}
+
+} // namespace
+
+WorkbenchContextToolbar::WorkbenchContextToolbar(QWidget *parent)
+    : ChromePanel(Surface::Surface, parent) {
+  setObjectName(QStringLiteral("workbenchContextToolbar"));
+  setBorderEdges(Qt::BottomEdge);
+  setFixedHeight(kToolbarHeight);
+
+  const auto &t = PaleoTheme::tokens();
+  auto *h = new QHBoxLayout(this);
+  h->setContentsMargins(t.spacingSm, 0, t.spacingSm, 0);
+  h->setSpacing(t.spacingXs);
+
+  m_leftScroll = new QScrollArea(this);
+  m_leftScroll->setObjectName(QStringLiteral("workbenchContextScroll"));
+  m_leftScroll->setFrameShape(QFrame::NoFrame);
+  m_leftScroll->setWidgetResizable(false);
+  m_leftScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  m_leftScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+  m_leftScroll->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
+  m_leftScroll->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+  m_leftScroll->setFixedHeight(kToolbarHeight - 1);
+  m_leftScroll->setAutoFillBackground(false);
+  m_leftScroll->viewport()->setAutoFillBackground(false);
+
+  m_leftHost = new QWidget(m_leftScroll);
+  m_leftHost->setObjectName(QStringLiteral("workbenchContextLeftHost"));
+  m_leftHost->setAutoFillBackground(false);
+  auto *lh = new QHBoxLayout(m_leftHost);
+  lh->setContentsMargins(0, 0, 0, 0);
+  lh->setSpacing(t.spacingXs);
+
+  m_spatialSlot = new QWidget(m_leftHost);
+  m_spatialSlot->setObjectName(QStringLiteral("workbenchSpatialSlot"));
+  m_spatialSlot->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+  m_spatialLay = new QHBoxLayout(m_spatialSlot);
+  m_spatialLay->setContentsMargins(0, 0, 0, 0);
+  m_spatialLay->setSpacing(t.spacingXs);
+  lh->addWidget(m_spatialSlot);
+
+  m_spatialDivider = new ChromeDivider(Qt::Vertical, m_leftHost);
+  lh->addWidget(m_spatialDivider);
+
+  m_mapToolsHost = new QWidget(m_leftHost);
+  m_mapToolsHost->setObjectName(QStringLiteral("workbenchMapToolsHost"));
+  m_mapToolsLay = new QHBoxLayout(m_mapToolsHost);
+  m_mapToolsLay->setContentsMargins(0, 0, 0, 0);
+  m_mapToolsLay->setSpacing(0);
+  lh->addWidget(m_mapToolsHost);
+
+  m_editToolsHost = new QWidget(m_leftHost);
+  m_editToolsHost->setObjectName(QStringLiteral("workbenchEditToolsHost"));
+  m_editToolsLay = new QHBoxLayout(m_editToolsHost);
+  m_editToolsLay->setContentsMargins(0, 0, 0, 0);
+  m_editToolsLay->setSpacing(0);
+  m_editToolsHost->setVisible(false);
+  lh->addWidget(m_editToolsHost);
+
+  m_stratToolsHost = new QWidget(m_leftHost);
+  m_stratToolsHost->setObjectName(QStringLiteral("workbenchStratToolsHost"));
+  m_stratToolsLay = new QHBoxLayout(m_stratToolsHost);
+  m_stratToolsLay->setContentsMargins(0, 0, 0, 0);
+  m_stratToolsLay->setSpacing(t.spacingXs);
+  m_stratToolsHost->setVisible(false);
+  lh->addWidget(m_stratToolsHost);
+
+  m_viewToolsStack = new QStackedWidget(m_leftHost);
+  m_viewToolsStack->setObjectName(QStringLiteral("workbenchViewToolsStack"));
+  m_viewToolsStack->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+  m_viewToolsStack->setFixedHeight(kToolBtnSize);
+  m_viewToolsStack->setVisible(false);
+  lh->addWidget(m_viewToolsStack);
+
+  m_moreBtn = new QToolButton(m_leftHost);
+  m_moreBtn->setObjectName(QStringLiteral("workbenchContextMoreButton"));
+  m_moreBtn->setAutoRaise(true);
+  m_moreBtn->setText(tr("更多"));
+  m_moreBtn->setFixedHeight(kToolBtnSize);
+  m_moreBtn->setPopupMode(QToolButton::InstantPopup);
+  m_moreMenu = new QMenu(m_moreBtn);
+  m_moreMenu->setToolTipsVisible(true);
+  m_moreBtn->setMenu(m_moreMenu);
+  m_moreBtn->setVisible(false);
+  lh->addWidget(m_moreBtn);
+  lh->addStretch(1);
+
+  m_leftScroll->setWidget(m_leftHost);
+  h->addWidget(m_leftScroll, 1);
+  h->addWidget(new ChromeDivider(Qt::Vertical, this));
+
+  m_editCapsule = new ChromeCapsule(this);
+  m_editCapsule->setObjectName(QStringLiteral("workbenchEditCapsule"));
+  m_editCapsule->setInteractive(true);
+  m_editCapsule->setToolTip(tr("点击切换编辑状态"));
+  connect(m_editCapsule, &ChromeCapsule::clicked, this, [this] {
+    if (!m_readOnly)
+      emit editModeToggleRequested();
+  });
+  h->addWidget(m_editCapsule);
+
+  m_channelBtn = new QToolButton(this);
+  m_channelBtn->setObjectName(QStringLiteral("workbenchChannelButton"));
+  m_channelBtn->setAutoRaise(true);
+  m_channelBtn->setFixedHeight(kToolBtnSize);
+  m_channelBtn->setFont(PaleoTheme::bodyFont(t.labelPt));
+  m_channelBtn->setPopupMode(QToolButton::InstantPopup);
+  m_channelMenu = new QMenu(m_channelBtn);
+  const paleo::workspace::LinkageChannel channels[] = {
+      paleo::workspace::LinkageChannel::A,
+      paleo::workspace::LinkageChannel::B,
+      paleo::workspace::LinkageChannel::C,
+      paleo::workspace::LinkageChannel::None,
+  };
+  for (auto ch : channels) {
+    QAction *a = m_channelMenu->addAction(channelLabel(ch));
+    connect(a, &QAction::triggered, this, [this, ch] {
+      setLinkageChannel(ch);
+      emit linkageChannelSelected(ch);
+    });
+  }
+  m_channelBtn->setMenu(m_channelMenu);
+  h->addWidget(m_channelBtn);
+
+  m_outputBtn = new QToolButton(this);
+  m_outputBtn->setObjectName(QStringLiteral("workbenchOutputButton"));
+  m_outputBtn->setAutoRaise(true);
+  m_outputBtn->setText(tr("输出"));
+  m_outputBtn->setAccessibleName(tr("输出与验证菜单"));
+  m_outputBtn->setFixedHeight(kToolBtnSize);
+  m_outputBtn->setFont(PaleoTheme::bodyFont(t.labelPt));
+  m_outputBtn->setPopupMode(QToolButton::InstantPopup);
+  m_outputMenu = new QMenu(m_outputBtn);
+  m_outputMenu->setObjectName(QStringLiteral("workbenchOutputMenu"));
+  m_outputMenu->setToolTipsVisible(true);
+  connect(m_outputMenu, &QMenu::aboutToShow, this, [this] { syncCommandStates(m_bridge); });
+  m_outputBtn->setMenu(m_outputMenu);
+  h->addWidget(m_outputBtn);
+
+  setLinkageChannel(m_channel);
+  syncEditCapsule();
+}
+
+QToolButton *WorkbenchContextToolbar::addCompactMenuButton(const QString &text,
+                                                           const QString &objName,
+                                                           const QList<QAction *> &actions,
+                                                           QHBoxLayout *lay,
+                                                           QWidget *parent) {
+  if (actions.isEmpty())
+    return nullptr;
+  auto *btn = new QToolButton(parent);
+  btn->setObjectName(objName);
+  btn->setAutoRaise(true);
+  btn->setText(text);
+  btn->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
+  btn->setFixedHeight(kToolBtnSize);
+  btn->setPopupMode(QToolButton::InstantPopup);
+  auto *menu = new QMenu(btn);
+  menu->setToolTipsVisible(true);
+  for (QAction *a : actions)
+    menu->addAction(a);
+  btn->setMenu(menu);
+  lay->addWidget(btn);
+  return btn;
+}
+
+void WorkbenchContextToolbar::rebuildCommands(const WorkbenchCommandBridge &bridge) {
+  m_bridge = bridge;
+  m_actions.clear();
+  m_editOnlyActions.clear();
+  clearLayoutWidgets(m_mapToolsLay);
+  clearLayoutWidgets(m_editToolsLay);
+  clearLayoutWidgets(m_stratToolsLay);
+  m_moreMenu->clear();
+
+  const auto items = paleo::command::CommandPlacementRegistry::forShellSurface(
+      paleo::command::ShellContextToolbar);
+  QHash<QString, bool> consumed;
+  buildSpatialToolGroup(items, bridge, consumed);
+  buildStratigraphyToolGroup(items, bridge, consumed);
+
+  for (const auto &cp : items) {
+    if (consumed.value(cp.commandId))
+      continue;
+    QAction *act = makeCommandAction(cp, bridge, m_moreMenu);
+    m_moreMenu->addAction(act);
+    m_actions.append(act);
+    if (cp.editModeOnly)
+      m_editOnlyActions.append(act);
+  }
+  m_moreBtn->setVisible(!m_moreMenu->isEmpty());
+  buildOutputMenu(bridge);
+  setViewContext(m_moduleId, {}, m_showSpatial);
+  setEditState(m_editing, m_readOnly);
+}
+
+void WorkbenchContextToolbar::buildSpatialToolGroup(
+    const QVector<paleo::command::CommandPlacement> &items,
+    const WorkbenchCommandBridge &bridge,
+    QHash<QString, bool> &consumed) {
+  QList<QAction *> constraintActs;
+  QList<QAction *> addFeatureActs;
+  QList<QAction *> modifyActs;
+  QList<QAction *> faciesActs;
+  QList<QAction *> topoSourceActs;
+  QList<QAction *> historyActs;
+
+  for (const auto &cp : items) {
+    const QString &grp = cp.shellGroup;
+    if (grp == QLatin1String("map.nav")) {
+      QAction *act = makeCommandAction(cp, bridge, m_mapToolsHost);
+      m_mapToolsLay->addWidget(makeToolBtn(act, m_mapToolsHost));
+      m_actions.append(act);
+      consumed.insert(cp.commandId, true);
+    } else if (cp.commandId == QLatin1String("edit.select") ||
+               cp.commandId == QLatin1String("edit.mode") ||
+               cp.commandId == QLatin1String("map.drawSeismicSection") ||
+               cp.commandId == QLatin1String("view.attributeTable") ||
+               cp.commandId == QLatin1String("data.preview.maximize")) {
+      QAction *act = makeCommandAction(cp, bridge, m_mapToolsHost);
+      const bool withText = cp.commandId == QLatin1String("edit.mode");
+      m_mapToolsLay->addWidget(makeToolBtn(act, m_mapToolsHost, withText));
+      m_actions.append(act);
+      consumed.insert(cp.commandId, true);
+    } else if (grp == QLatin1String("task.constraint") ||
+               grp == QLatin1String("constraint.more")) {
+      QAction *act = makeCommandAction(cp, bridge, m_mapToolsHost);
+      constraintActs.append(act);
+      m_actions.append(act);
+      consumed.insert(cp.commandId, true);
+    } else if (grp == QLatin1String("map.edit.history")) {
+      QAction *act = makeCommandAction(cp, bridge, m_mapToolsHost);
+      historyActs.append(act);
+      m_actions.append(act);
+      consumed.insert(cp.commandId, true);
+    } else if (cp.editModeOnly) {
+      QAction *act = makeCommandAction(cp, bridge, m_editToolsHost);
+      m_actions.append(act);
+      m_editOnlyActions.append(act);
+      consumed.insert(cp.commandId, true);
+      if (cp.commandId == QLatin1String("edit.addFeature") ||
+          cp.commandId == QLatin1String("edit.addPoint") ||
+          cp.commandId == QLatin1String("edit.addLine") ||
+          cp.commandId == QLatin1String("edit.addPolygon") ||
+          cp.commandId == QLatin1String("edit.addRing")) {
+        addFeatureActs.append(act);
+      } else if (cp.commandId == QLatin1String("edit.reshape") ||
+                 cp.commandId == QLatin1String("edit.move") ||
+                 cp.commandId == QLatin1String("edit.splitFeature") ||
+                 cp.commandId == QLatin1String("edit.deleteFeatures") ||
+                 cp.commandId == QLatin1String("edit.deleteSelection") ||
+                 cp.commandId == QLatin1String("edit.vertex")) {
+        modifyActs.append(act);
+      } else if (grp == QLatin1String("map.edit.facies")) {
+        faciesActs.append(act);
+      } else if (grp == QLatin1String("map.edit.sourcesink") ||
+                 cp.commandId == QLatin1String("edit.topological") ||
+                 cp.commandId == QLatin1String("edit.crossLayerTopo")) {
+        topoSourceActs.append(act);
+      } else {
+        m_editToolsLay->addWidget(makeToolBtn(act, m_editToolsHost));
+      }
+    }
+  }
+
+  addCompactMenuButton(tr("约束"), QStringLiteral("workbenchConstraintMenuBtn"),
+                       constraintActs, m_mapToolsLay, m_mapToolsHost);
+  if (!historyActs.isEmpty())
+    addCompactMenuButton(tr("历史"), QStringLiteral("workbenchHistoryMenuBtn"),
+                         historyActs, m_mapToolsLay, m_mapToolsHost);
+  addCompactMenuButton(tr("要素"), QStringLiteral("workbenchAddFeatureMenuBtn"),
+                       addFeatureActs, m_editToolsLay, m_editToolsHost);
+  addCompactMenuButton(tr("编辑"), QStringLiteral("workbenchEditModifyMenuBtn"),
+                       modifyActs, m_editToolsLay, m_editToolsHost);
+  addCompactMenuButton(tr("相面"), QStringLiteral("workbenchFaciesMenuBtn"),
+                       faciesActs, m_editToolsLay, m_editToolsHost);
+  addCompactMenuButton(tr("拓扑/源汇"), QStringLiteral("workbenchTopoSourceMenuBtn"),
+                       topoSourceActs, m_editToolsLay, m_editToolsHost);
+}
+
+void WorkbenchContextToolbar::buildStratigraphyToolGroup(
+    const QVector<paleo::command::CommandPlacement> &items,
+    const WorkbenchCommandBridge &bridge,
+    QHash<QString, bool> &consumed) {
+  QList<QAction *> flowActs;
+  QList<QAction *> editActs;
+  QList<QAction *> viewActs;
+  for (const auto &cp : items) {
+    if (cp.shellGroup == QLatin1String("strat.flow")) {
+      QAction *act = makeCommandAction(cp, bridge, m_stratToolsHost);
+      flowActs.append(act);
+      m_actions.append(act);
+      consumed.insert(cp.commandId, true);
+    } else if (cp.shellGroup == QLatin1String("strat.edit")) {
+      QAction *act = makeCommandAction(cp, bridge, m_stratToolsHost);
+      editActs.append(act);
+      m_actions.append(act);
+      consumed.insert(cp.commandId, true);
+    } else if (cp.shellGroup == QLatin1String("strat.view")) {
+      QAction *act = makeCommandAction(cp, bridge, m_stratToolsHost);
+      viewActs.append(act);
+      m_actions.append(act);
+      consumed.insert(cp.commandId, true);
+    }
+  }
+  for (QAction *a : flowActs)
+    m_stratToolsLay->addWidget(makeToolBtn(a, m_stratToolsHost, true));
+  addCompactMenuButton(tr("改接"), QStringLiteral("workbenchStratEditBtn"),
+                       editActs, m_stratToolsLay, m_stratToolsHost);
+  addCompactMenuButton(tr("工具"), QStringLiteral("workbenchStratViewBtn"),
+                       viewActs, m_stratToolsLay, m_stratToolsHost);
+}
+
+void WorkbenchContextToolbar::buildOutputMenu(const WorkbenchCommandBridge &bridge) {
+  m_outputMenu->clear();
+  const auto items = paleo::command::CommandPlacementRegistry::forShellSurface(
+      paleo::command::ShellOutputMenu);
+  QString lastGroup;
+  for (const auto &cp : items) {
+    if (!lastGroup.isEmpty() && cp.shellGroup != lastGroup)
+      m_outputMenu->addSeparator();
+    lastGroup = cp.shellGroup;
+    QAction *act = makeCommandAction(cp, bridge, m_outputMenu);
+    m_outputMenu->addAction(act);
+    m_actions.append(act);
+  }
+}
+
+void WorkbenchContextToolbar::syncCommandStates(const WorkbenchCommandBridge &bridge) {
+  m_bridge = bridge;
+  for (QAction *act : m_actions)
+    syncCommandActionState(act, bridge);
+}
+
+void WorkbenchContextToolbar::setStratigraphicWidget(QWidget *widget) {
+  if (m_stratWidget == widget)
+    return;
+  if (m_stratWidget) {
+    m_spatialLay->removeWidget(m_stratWidget);
+    m_stratWidget->hide();
+  }
+  m_stratWidget = widget;
+  if (m_stratWidget) {
+    m_stratWidget->setParent(m_spatialSlot);
+      if (auto *sl = m_stratWidget->layout()) {
+        sl->setContentsMargins(0, 0, 0, 0);
+        sl->setSpacing(PaleoTheme::tokens().spacingXs);
+      }
+    for (auto *cb : m_stratWidget->findChildren<QComboBox *>()) {
+      cb->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+      cb->setMinimumContentsLength(4);
+      cb->setMaximumWidth(104);
+      if (cb->focusPolicy() == Qt::StrongFocus || cb->focusPolicy() == Qt::WheelFocus)
+        cb->setFocusPolicy(Qt::ClickFocus);
+    }
+    m_spatialLay->addWidget(m_stratWidget);
+    m_stratWidget->setVisible(m_showSpatial);
+  }
+  m_spatialSlot->setVisible(m_showSpatial && m_stratWidget != nullptr);
+  m_spatialDivider->setVisible(m_spatialSlot->isVisible());
+  syncLeftHostSize();
+}
+
+void WorkbenchContextToolbar::setActiveViewTools(const QString &viewTypeId,
+                                                 paleo::workspace::IPaleoView *activeView) {
+  if (!m_viewToolsStack)
+    return;
+  QWidget *toolWidget = nullptr;
+  if (activeView) {
+    const QString instanceId = activeView->viewInstanceId();
+    toolWidget = m_cachedViewTools.value(instanceId).data();
+    if (!toolWidget && !instanceId.isEmpty()) {
+      toolWidget = activeView->createContextToolWidget(m_viewToolsStack);
+      if (toolWidget) {
+        m_viewToolsStack->addWidget(toolWidget);
+        m_cachedViewTools.insert(instanceId, toolWidget);
+        if (auto *viewObj = dynamic_cast<QObject *>(activeView)) {
+          connect(viewObj, &QObject::destroyed, this,
+                  [this, instanceId] { clearCachedViewTools(instanceId); });
+        }
+      }
+    }
+  }
+  if (toolWidget) {
+    m_viewToolsStack->setCurrentWidget(toolWidget);
+    m_viewToolsStack->setVisible(true);
+  } else {
+    m_viewToolsStack->setVisible(false);
+  }
+  m_viewTypeId = viewTypeId;
+  const bool isMapView = viewTypeId.isEmpty() ||
+                         viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kMap2D);
+  const bool isStrat = m_moduleId == QLatin1String("correlation") ||
+                       viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kStratigraphyCorr);
+  if (m_mapToolsHost)
+    m_mapToolsHost->setVisible(isMapView && !isStrat);
+  if (m_stratToolsHost)
+    m_stratToolsHost->setVisible(isStrat);
+  if (m_editToolsHost)
+    m_editToolsHost->setVisible(isMapView && !isStrat && m_editing && !m_readOnly);
+  syncLeftHostSize();
+}
+
+void WorkbenchContextToolbar::clearCachedViewTools(const QString &viewInstanceId) {
+  const auto it = m_cachedViewTools.find(viewInstanceId);
+  if (it == m_cachedViewTools.end())
+    return;
+  QWidget *w = it.value().data();
+  m_cachedViewTools.erase(it);
+  if (w && m_viewToolsStack) {
+    m_viewToolsStack->removeWidget(w);
+    w->deleteLater();
+  }
+  if (m_viewToolsStack && m_viewToolsStack->count() == 0)
+    m_viewToolsStack->setVisible(false);
+  syncLeftHostSize();
+}
+
+bool WorkbenchContextToolbar::isViewToolsVisible() const {
+  return m_viewToolsStack && !m_viewToolsStack->isHidden();
+}
+
+void WorkbenchContextToolbar::setViewContext(const QString &moduleId,
+                                             const QString &viewTypeId,
+                                             bool showSpatial) {
+  m_moduleId = moduleId;
+  m_viewTypeId = viewTypeId;
+  const bool isMapView = viewTypeId.isEmpty() ||
+                         viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kMap2D);
+  const bool isStrat = moduleId == QLatin1String("correlation") ||
+                       viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kStratigraphyCorr);
+  m_showSpatial = showSpatial && !isStrat;
+  if (m_spatialSlot)
+    m_spatialSlot->setVisible(m_showSpatial && m_stratWidget != nullptr && !(m_editing && !m_readOnly));
+  if (m_spatialDivider)
+    m_spatialDivider->setVisible(m_spatialSlot && m_spatialSlot->isVisible());
+  if (m_mapToolsHost)
+    m_mapToolsHost->setVisible(isMapView && !isStrat);
+  if (m_stratToolsHost)
+    m_stratToolsHost->setVisible(isStrat);
+  if (m_editToolsHost)
+    m_editToolsHost->setVisible(isMapView && !isStrat && m_editing && !m_readOnly);
+  syncLeftHostSize();
+}
+
+void WorkbenchContextToolbar::resizeEvent(QResizeEvent *event) {
+  ChromePanel::resizeEvent(event);
+  syncLeftHostSize();
+}
+
+void WorkbenchContextToolbar::syncLeftHostSize() {
+  if (!m_leftScroll || !m_leftHost)
+    return;
+  if (QLayout *outer = layout())
+    outer->activate();
+  if (QLayout *lay = m_leftHost->layout())
+    lay->activate();
+  const int hintW = m_leftHost->sizeHint().width();
+  const int vpW = m_leftScroll->viewport()->width();
+  m_leftHost->resize(qMax(hintW, vpW), kToolbarHeight - 1);
+}
+
+void WorkbenchContextToolbar::setEditState(bool editing, bool readOnly) {
+  m_editing = editing;
+  m_readOnly = readOnly;
+  const bool showEdit = !readOnly && editing && m_moduleId != QLatin1String("correlation");
+  if (m_spatialSlot)
+    m_spatialSlot->setVisible(m_showSpatial && m_stratWidget != nullptr && !(m_editing && !m_readOnly));
+  if (m_spatialDivider)
+    m_spatialDivider->setVisible(m_spatialSlot && m_spatialSlot->isVisible());
+  if (m_editToolsHost)
+    m_editToolsHost->setVisible(showEdit);
+  syncEditCapsule();
+  syncLeftHostSize();
+}
+
+void WorkbenchContextToolbar::setLinkageChannel(paleo::workspace::LinkageChannel channel) {
+  m_channel = channel;
+  if (m_channelBtn)
+    m_channelBtn->setText(channelLabel(channel));
+}
+
+bool WorkbenchContextToolbar::isSpatialSlotVisible() const {
+  return m_spatialSlot && !m_spatialSlot->isHidden();
+}
+
+bool WorkbenchContextToolbar::isEditToolsVisible() const {
+  return m_editToolsHost && !m_editToolsHost->isHidden();
+}
+
+void WorkbenchContextToolbar::syncEditCapsule() {
+  if (!m_editCapsule)
+    return;
+  if (m_readOnly) {
+    m_editCapsule->setText(tr("只读"));
+    m_editCapsule->setKind(ChromeCapsule::Kind::Neutral);
+    m_editCapsule->setInteractive(false);
+  } else if (m_editing) {
+    m_editCapsule->setText(tr("编辑中"));
+    m_editCapsule->setKind(ChromeCapsule::Kind::Warning);
+    m_editCapsule->setInteractive(true);
+  } else {
+    m_editCapsule->setText(tr("浏览"));
+    m_editCapsule->setKind(ChromeCapsule::Kind::Neutral);
+    m_editCapsule->setInteractive(true);
+  }
+}
+
+} // namespace paleo::chrome

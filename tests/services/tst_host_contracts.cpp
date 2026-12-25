@@ -1,15 +1,43 @@
 // 层：测试壳
 #include <QtTest>
 
+#include "../../src/services/commandplacement.h"
 #include "../../src/services/commandspec.h"
 #include "../../src/services/host/ipaleoappcontext.h"
 #include "../../src/services/host/ipaleofeatureplugin.h"
 #include "../../src/services/host/paleohostregistry.h"
+#include "../../src/services/host/pluginshelldeclaration.h"
+#include "../../src/ui/host/ipaleoshellhost.h"
 #include "../../src/ui/host/shellhookregistry.h"
 
 #include <QWidget>
+#include <type_traits>
 
 namespace {
+
+template <typename T>
+concept HasLegacyAddRibbonLargeAction = requires(T &h) {
+  h.addRibbonLargeAction(QString(), QString(), {}, QString(), QString());
+};
+template <typename T>
+concept HasLegacyAddDomainDock = requires(T &h) {
+  h.addDomainDock(QString(), QString(), Qt::RightDockWidgetArea, nullptr);
+};
+template <typename T>
+concept HasLegacyFindDockWidget = requires(T &h) {
+  h.findDockWidget(QString());
+};
+
+static_assert(paleo::host::kPaleoPluginAbiVersion == 2,
+              "Plugin contract v2 requires kPaleoPluginAbiVersion == 2");
+static_assert(std::is_base_of_v<paleo::host::IPaleoShellDeclarationHost, paleo::host::IPaleoShellHost>,
+              "IPaleoShellHost must derive from IPaleoShellDeclarationHost");
+static_assert(!HasLegacyAddRibbonLargeAction<paleo::host::IPaleoShellHost>,
+              "IPaleoShellHost v2 must not expose addRibbonLargeAction");
+static_assert(!HasLegacyAddDomainDock<paleo::host::IPaleoShellHost>,
+              "IPaleoShellHost v2 must not expose addDomainDock");
+static_assert(!HasLegacyFindDockWidget<paleo::host::IPaleoShellHost>,
+              "IPaleoShellHost v2 must not expose findDockWidget");
 
 class DummyPlugin final : public QObject, public paleo::host::IPaleoFeaturePlugin {
   Q_OBJECT
@@ -150,6 +178,52 @@ private slots:
 
     QVERIFY(CommandRegistry::unregisterDynamicSpec(pluginCmd.commandId));
     QVERIFY(!CommandRegistry::contains(pluginCmd.commandId));
+  }
+
+  void testPluginContractV2AndPlacementLifecycle() {
+    QCOMPARE(paleo::host::kPaleoPluginAbiVersion, 2);
+    QCOMPARE(QLatin1String(PALEO_FEATURE_PLUGIN_IID),
+             QLatin1String("com.paleo.IPaleoFeaturePlugin/2.0"));
+
+    using namespace paleo::command;
+    CommandPlacementRegistry::clearDynamicPlacements();
+
+    // Reject core placement hijack.
+    CommandPlacement hijack = CommandPlacementRegistry::placement(QStringLiteral("data.import.files"));
+    const auto hijackRes = CommandPlacementRegistry::registerPluginPlacement(
+        QStringLiteral("com.paleo.test.hijack"), hijack);
+    QVERIFY(!hijackRes);
+    QCOMPARE(hijackRes.code(), QStringLiteral("placement.duplicate"));
+
+    // Reject placement without any visible ShellSurface.
+    CommandPlacement invisible;
+    invisible.commandId = QStringLiteral("plugin.dummy.invisible");
+    invisible.moduleId = QStringLiteral("data");
+    invisible.shellSurfaces = ShellSurfaceNone;
+    const auto invRes = CommandPlacementRegistry::registerPluginPlacement(
+        QStringLiteral("com.paleo.test.dummy"), invisible);
+    QVERIFY(!invRes);
+    QCOMPARE(invRes.code(), QStringLiteral("placement.no_visible_surface"));
+
+    // Valid plugin placement lifecycle.
+    CommandPlacement valid;
+    valid.commandId = QStringLiteral("plugin.dummy.action");
+    valid.moduleId = QStringLiteral("data");
+    valid.shellSurfaces = ShellSidebarAction;
+    valid.shellGroup = QStringLiteral("test");
+    const auto okRes = CommandPlacementRegistry::registerPluginPlacement(
+        QStringLiteral("com.paleo.test.dummy"), valid);
+    QVERIFY2(okRes.hasValue(), qPrintable(okRes.message()));
+    QVERIFY(CommandPlacementRegistry::contains(valid.commandId));
+
+    const auto dupRes = CommandPlacementRegistry::registerPluginPlacement(
+        QStringLiteral("com.paleo.test.other"), valid);
+    QVERIFY(!dupRes);
+    QCOMPARE(dupRes.code(), QStringLiteral("placement.duplicate"));
+
+    CommandPlacementRegistry::unregisterPluginPlacements(QStringLiteral("com.paleo.test.dummy"));
+    QVERIFY(!CommandPlacementRegistry::contains(valid.commandId));
+    CommandRegistry::clearDynamicSpecs();
   }
 
   void testPluginInterfaceAndAbi() {

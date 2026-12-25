@@ -21,6 +21,13 @@ QStringList StratigraphyFeaturePlugin::dependsOn() const {
   return {QStringLiteral("paleo.data_preview")};
 }
 
+paleo::host::PluginShellDeclaration StratigraphyFeaturePlugin::shellDeclaration() const {
+  paleo::host::PluginShellDeclaration decl;
+  decl.modules.append({QStringLiteral("correlation"), "地层", QStringLiteral("layers"),
+                       QStringLiteral("view.stage.correlation"), 20});
+  return decl;
+}
+
 paleo::VoidResult StratigraphyFeaturePlugin::initialize(paleo::host::IPaleoAppContext &app) {
   m_app = &app;
   // Touch StratigraphyWorkflow service resolution when present in the host context.

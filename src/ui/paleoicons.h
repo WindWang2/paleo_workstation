@@ -19,6 +19,9 @@ namespace PaleoIcons
 {
   // name 形如 "mActionSelectRectangle.svg"（不带前导斜杠）。
   QIcon qgisTheme( const QString &name );
+  // qlementine-icons 外壳单色 SVG 图标（name 如 "misc/library"、"navigation/search"）。
+  // 绘制时读取 PaleoTheme::tokens() 自动随深浅主题与 DPR 重着色。
+  QIcon shellIcon( const QString &name, int size = 16, bool invertOnChecked = true );
   // QGIS 元数据提供的原生动作图标也经同一主题出口。
   QIcon themed( const QIcon &icon );
 

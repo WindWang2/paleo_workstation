@@ -3,10 +3,13 @@
 #include "paleotheme.h"
 
 #include <QAbstractButton>
+#include <QFile>
 #include <QIconEngine>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
+#include <QSvgRenderer>
+#include <oclero/qlementine/icons/QlementineIcons.hpp>
 #include <qgsapplication.h>
 
 namespace
@@ -152,6 +155,92 @@ private:
   QColor m_dataColor;
   mutable QHash<QString, QPixmap> m_recolorCache; // #481 P3-2：重着色缓存
 };
+
+QString resolveShellSvgPath(const QString &name, int size)
+{
+  const int wantDir = size <= 12 ? 12 : size <= 16 ? 16 : size <= 24 ? 24 : 32;
+  for (int dir : {wantDir, 16, 24, 12, 32})
+  {
+    const QString candidate =
+        QStringLiteral(":/qlementine/icons/%1/%2.svg").arg(dir).arg(name);
+    if (QFile::exists(candidate))
+      return candidate;
+  }
+  return QString();
+}
+
+class ShellSvgIconEngine final : public QIconEngine
+{
+public:
+  ShellSvgIconEngine(QString svgPath, int defaultSize, bool invertOnChecked)
+      : m_svgPath(std::move(svgPath)),
+        m_defaultSize(defaultSize),
+        m_invertOnChecked(invertOnChecked) {}
+
+  QString iconName() override { return QStringLiteral("PaleoShellSvgIcon"); }
+  QIconEngine *clone() const override { return new ShellSvgIconEngine(*this); }
+
+  QList<QSize> availableSizes(QIcon::Mode, QIcon::State) override
+  {
+    return {QSize(m_defaultSize, m_defaultSize), QSize(16, 16), QSize(24, 24), QSize(32, 32)};
+  }
+
+  QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State state) override
+  {
+    return scaledPixmap(size, mode, state, 1.0);
+  }
+
+  QPixmap scaledPixmap(const QSize &size, QIcon::Mode mode, QIcon::State state,
+                       qreal scale) override
+  {
+    if (m_svgPath.isEmpty() || size.isEmpty())
+      return QPixmap();
+    const auto theme = PaleoTheme::currentTheme();
+    const QString key = QStringLiteral("%1x%2@%3|%4|%5|%6")
+                            .arg(size.width()).arg(size.height())
+                            .arg(double(scale))
+                            .arg(int(mode)).arg(int(state)).arg(int(theme));
+    const auto hit = m_cache.constFind(key);
+    if (hit != m_cache.constEnd())
+      return hit.value();
+
+    const auto &t = PaleoTheme::tokens(theme);
+    QColor color = t.textMuted;
+    if (mode == QIcon::Disabled)
+      color = t.textDisabled;
+    else if (state == QIcon::On)
+      color = m_invertOnChecked ? t.onPrimary : t.primaryText;
+
+    QSvgRenderer renderer(m_svgPath);
+    if (!renderer.isValid())
+      return QPixmap();
+    const QSize phys(qMax(1, qRound(size.width() * scale)),
+                     qMax(1, qRound(size.height() * scale)));
+    QImage img(phys, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::transparent);
+    QPainter p(&img);
+    renderer.render(&p, QRectF(QPointF(0, 0), QSizeF(phys)));
+    p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    p.fillRect(img.rect(), color);
+    p.end();
+    QPixmap pm = QPixmap::fromImage(img);
+    pm.setDevicePixelRatio(scale);
+    m_cache.insert(key, pm);
+    return pm;
+  }
+
+  void paint(QPainter *p, const QRect &rect, QIcon::Mode mode, QIcon::State state) override
+  {
+    p->drawPixmap(rect, scaledPixmap(rect.size(), mode, state,
+                                    p->device()->devicePixelRatioF()));
+  }
+
+private:
+  QString m_svgPath;
+  int m_defaultSize = 16;
+  bool m_invertOnChecked = true;
+  mutable QHash<QString, QPixmap> m_cache;
+};
 } // namespace
 
 QIcon PaleoIcons::themed(const QIcon &icon)
@@ -163,6 +252,20 @@ QIcon PaleoIcons::themed(const QIcon &icon)
 QIcon PaleoIcons::qgisTheme(const QString &name)
 {
   return themed(QgsApplication::getThemeIcon(QStringLiteral("/") + name));
+}
+
+QIcon PaleoIcons::shellIcon(const QString &name, int size, bool invertOnChecked)
+{
+  static const bool iconThemeReady = [] {
+    oclero::qlementine::icons::initializeIconTheme();
+    return true;
+  }();
+  Q_UNUSED(iconThemeReady);
+
+  const QString path = resolveShellSvgPath(name, size);
+  if (path.isEmpty())
+    return QIcon();
+  return QIcon(new ShellSvgIconEngine(path, size, invertOnChecked));
 }
 
 QIcon PaleoIcons::tintForDarkTheme(const QIcon &icon)

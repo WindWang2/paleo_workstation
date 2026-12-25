@@ -149,7 +149,6 @@ MIT、BSD、Apache-2.0、Zlib、PostgreSQL、curl 等许可通常允许再分发
 |---|---|---|
 | Data_service | `NOASSERTION` | 无本体授权；静态编入；**blocked-no-license** |
 | SBM | `NOASSERTION` | 无上游顶层许可；`PATCHES.md` 记录本地修改；**blocked-no-license** |
-| SARibbon | MIT | 保留 `LICENSE`；可条件再分发 |
 | segyio | LGPL-3.0-or-later | 保留 LGPL、patch/provenance；保证重建/重链接路径 |
 | glm | MIT 或 Happy Bunny 二选一 | paleo 按 MIT 路径；完整 `copying.txt` 随包 |
 | QGIS attribute table subset | GPL-2.0-or-later | 强 copyleft；对应源码和嵌入修改说明必须提供 |

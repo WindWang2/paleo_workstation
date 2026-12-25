@@ -274,6 +274,7 @@
         "paleo_services_query",
         "paleo_services_toolresults",
         "paleo_store",
+        "paleo_ui_docking",
         "paleo_ui_shell_host_obj",
         "paleo_ui_shell_obj",
         "paleo_workflow_capability",
@@ -316,7 +317,6 @@
         "paleo_io",
         "paleo_linkage",
         "paleo_qgis",
-        "paleo_saribbon",
         "paleo_sbm",
         "paleo_segyio",
         "paleo_services",
@@ -779,6 +779,7 @@
         "paleo_runtime",
         "paleo_services_host",
         "paleo_ui_data",
+        "paleo_ui_docking",
         "paleo_ui_host",
         "paleo_ui_kit",
         "paleo_ui_mapping",
@@ -815,6 +816,7 @@
         "paleo_runtime",
         "paleo_services_host",
         "paleo_ui_data",
+        "paleo_ui_docking",
         "paleo_ui_host",
         "paleo_ui_icons",
         "paleo_ui_kit",
@@ -1113,15 +1115,6 @@
         "paleo_stratigraphy_service"
       ]
     },
-    "paleo_saribbon": {
-      "kind": "shared",
-      "sources": [],
-      "links": [
-        "Qt6::Core",
-        "Qt6::Gui",
-        "Qt6::Widgets"
-      ]
-    },
     "paleo_seismic_sbm_facade": {
       "kind": "interface",
       "sources": [
@@ -1267,6 +1260,7 @@
         "src/services/host/paleohostregistry.h",
         "src/services/host/paleopluginhost.cpp",
         "src/services/host/paleopluginhost.h",
+        "src/services/host/pluginshelldeclaration.h",
         "src/services/workspace/viewdescriptor.cpp",
         "src/services/workspace/viewdescriptor.h"
       ],
@@ -1461,6 +1455,8 @@
     "paleo_services_runtime_obj": {
       "kind": "object",
       "sources": [
+        "src/services/commandplacement.cpp",
+        "src/services/commandplacement.h",
         "src/services/crashreport.cpp",
         "src/services/crashreport.h",
         "src/services/dataopsstores.h",
@@ -1705,7 +1701,6 @@
         "paleo_domain_ui_workspace",
         "paleo_domain_workflow",
         "paleo_runtime",
-        "paleo_saribbon",
         "paleo_sbm",
         "paleo_seismic_sbm_facade",
         "paleo_ui_deps",
@@ -1837,9 +1832,42 @@
         "paleo_workflow_llmdiagnostics"
       ]
     },
+    "paleo_ui_chrome_obj": {
+      "kind": "object",
+      "sources": [
+        "src/ui/chrome/chromeprimitives.cpp",
+        "src/ui/chrome/chromeprimitives.h",
+        "src/ui/chrome/windowframebridge.cpp",
+        "src/ui/chrome/windowframebridge.h",
+        "src/ui/chrome/workbenchactivitybar.cpp",
+        "src/ui/chrome/workbenchactivitybar.h",
+        "src/ui/chrome/workbenchcontexttoolbar.cpp",
+        "src/ui/chrome/workbenchcontexttoolbar.h",
+        "src/ui/chrome/workbenchinspector.cpp",
+        "src/ui/chrome/workbenchinspector.h",
+        "src/ui/chrome/workbenchshell.cpp",
+        "src/ui/chrome/workbenchshell.h",
+        "src/ui/chrome/workbenchsidebar.cpp",
+        "src/ui/chrome/workbenchsidebar.h",
+        "src/ui/chrome/workbenchtitlebar.cpp",
+        "src/ui/chrome/workbenchtitlebar.h"
+      ],
+      "links": [
+        "QWindowKit::Widgets",
+        "Qt6::Widgets",
+        "paleo_domain",
+        "paleo_services_runtime",
+        "paleo_ui_docking_obj",
+        "paleo_ui_host_obj",
+        "paleo_ui_icons_obj",
+        "paleo_ui_theme_obj"
+      ]
+    },
     "paleo_ui_common_obj": {
       "kind": "object",
       "sources": [
+        "src/ui/actionmirror.cpp",
+        "src/ui/actionmirror.h",
         "src/ui/common/screenfit.h",
         "src/ui/decorations/paleodecorations.cpp",
         "src/ui/decorations/paleodecorations.h",
@@ -1890,6 +1918,7 @@
         "src/ui/workspace/workspacestatusbar.h",
         "src/ui/workspacedockdocuments.cpp",
         "src/ui/workspacedockdocuments.h",
+        "src/ui/workspacedockdocuments_dockhost.cpp",
         "src/ui/workspacedockdocuments_session.cpp",
         "src/ui/workspacedockdocuments_session.h",
         "src/ui/workspacedocumentcaptions.h",
@@ -1905,6 +1934,7 @@
         "paleo_services_runtime",
         "paleo_store",
         "paleo_ui_deps",
+        "paleo_ui_docking",
         "paleo_ui_host",
         "paleo_ui_icons",
         "paleo_ui_notify",
@@ -1941,6 +1971,8 @@
         "src/ui/pages/datagraphsceneitems.cpp",
         "src/ui/pages/datagraphsceneitems.h",
         "src/ui/pages/datagraphstyle.h",
+        "src/ui/pages/datagraphview.cpp",
+        "src/ui/pages/datagraphview.h",
         "src/ui/pages/datalist.cpp",
         "src/ui/pages/datalist.h",
         "src/ui/pages/datalist_association.cpp",
@@ -1986,6 +2018,22 @@
         "paleo_ui_theme",
         "paleo_workflow_dataops",
         "paleo_workflow_project"
+      ]
+    },
+    "paleo_ui_docking_obj": {
+      "kind": "object",
+      "sources": [
+        "src/ui/docking/dockhost.cpp",
+        "src/ui/docking/dockhost.h",
+        "src/ui/docking/shellwidgetregistry.cpp",
+        "src/ui/docking/shellwidgetregistry.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "ads::qtadvanceddocking",
+        "paleo_domain",
+        "paleo_ui_icons_obj",
+        "paleo_ui_theme_obj"
       ]
     },
     "paleo_ui_edittools_obj": {
@@ -2049,8 +2097,10 @@
         "src/ui/paleoicons.h"
       ],
       "links": [
+        "Qt6::Svg",
         "paleo_qgis_iface",
-        "paleo_ui_theme_obj"
+        "paleo_ui_theme_obj",
+        "qlementine-icons"
       ]
     },
     "paleo_ui_kit": {
@@ -2059,17 +2109,23 @@
         "resources/paleo_fonts.qrc"
       ],
       "links": [
+        "$<$<PLATFORM_ID:Windows>:QWindowKit::Widgets>",
         "Qt6::Svg",
         "Qt6::Widgets",
+        "ads::qtadvanceddocking",
         "paleo_core_sdk",
         "paleo_qgis_iface",
         "paleo_runtime",
+        "paleo_ui_chrome_obj",
+        "paleo_ui_docking_obj",
         "paleo_ui_host_obj",
         "paleo_ui_icons_obj",
         "paleo_ui_notify_obj",
         "paleo_ui_patterns_obj",
         "paleo_ui_shortcuts_obj",
-        "paleo_ui_theme_obj"
+        "paleo_ui_theme_obj",
+        "qlementine",
+        "qlementine-icons"
       ]
     },
     "paleo_ui_layout_obj": {
@@ -2249,6 +2305,8 @@
     "paleo_ui_preview_obj": {
       "kind": "object",
       "sources": [
+        "src/ui/datapreview/dashboardview.cpp",
+        "src/ui/datapreview/dashboardview.h",
         "src/ui/datapreview/datapreviewtabdocument.cpp",
         "src/ui/datapreview/datapreviewtabgeojson.cpp",
         "src/ui/datapreview/datapreviewtabhorizon.cpp",
@@ -2426,7 +2484,7 @@
         "src/ui/host/paleoshellhostadapter.h"
       ],
       "links": [
-        "paleo_saribbon",
+        "paleo_ui_docking",
         "paleo_ui_host",
         "paleo_ui_shell_obj",
         "paleo_workflow_ops"
@@ -2487,12 +2545,9 @@
         "src/ui/paleomainwindow_workbench_editflow.cpp",
         "src/ui/paleomainwindow_workbench_evidence.cpp",
         "src/ui/paleomainwindow_workbench_wells.cpp",
-        "src/ui/paleoribbon.cpp",
         "src/ui/paleostartupscreen.cpp",
         "src/ui/releasepanel.cpp",
-        "src/ui/ribboncollapse.cpp",
         "src/ui/ribbonpanels.cpp",
-        "src/ui/ribbontitlefit.cpp",
         "src/ui/symbols/symbolpickerpanel.cpp",
         "src/ui/taskpanel.cpp",
         "src/ui/workspacefocus.cpp"
@@ -2508,7 +2563,6 @@
         "paleo_qgis_edit",
         "paleo_qgis_layout",
         "paleo_qgis_map",
-        "paleo_saribbon",
         "paleo_sbm",
         "paleo_seismic_sbm_facade",
         "paleo_services_core",
@@ -2519,9 +2573,11 @@
         "paleo_services_well",
         "paleo_store",
         "paleo_ui_ai",
+        "paleo_ui_chrome",
         "paleo_ui_common",
         "paleo_ui_data",
         "paleo_ui_deps",
+        "paleo_ui_docking",
         "paleo_ui_edittools",
         "paleo_ui_host",
         "paleo_ui_icons",
@@ -2604,12 +2660,15 @@
     "paleo_ui_theme_obj": {
       "kind": "object",
       "sources": [
+        "src/ui/paleoqlementine.cpp",
+        "src/ui/paleoqlementine.h",
         "src/ui/paleotheme.cpp",
         "src/ui/paleotheme.h"
       ],
       "links": [
         "Qt6::Widgets",
-        "paleo_domain"
+        "paleo_domain",
+        "qlementine"
       ]
     },
     "paleo_ui_vdb_obj": {
@@ -2662,6 +2721,8 @@
       "sources": [
         "src/ui/crossplot/crossplotpanel.cpp",
         "src/ui/crossplot/crossplotpanel.h",
+        "src/ui/crossplot/crossplotview.cpp",
+        "src/ui/crossplot/crossplotview.h",
         "src/ui/wellcomposite/chronostratcolors.cpp",
         "src/ui/wellcomposite/compositebody.cpp",
         "src/ui/wellcomposite/compositeheader.cpp",
@@ -2746,6 +2807,8 @@
         "src/ui/pages/stratigraphysectionview.h",
         "src/ui/pages/stratigraphysectionview_links.cpp",
         "src/ui/pages/stratigraphysectionview_overlay.cpp",
+        "src/ui/wellsection/fenceview.cpp",
+        "src/ui/wellsection/fenceview.h",
         "src/ui/wellsection/fencewidget.cpp",
         "src/ui/wellsection/fencewidget.h",
         "src/ui/wellsection/wellsection_agentdisplay.cpp",
@@ -2797,6 +2860,7 @@
         "paleo_services_vdb_obj",
         "paleo_ui_common",
         "paleo_ui_data",
+        "paleo_ui_docking",
         "paleo_ui_host",
         "paleo_ui_icons",
         "paleo_ui_notify",

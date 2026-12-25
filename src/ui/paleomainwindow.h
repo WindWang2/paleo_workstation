@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
-#include <SARibbon.h> // vendor/saribbon（MIT）——主窗是 SARibbonMainWindow
+#include <QMainWindow>
 #include <QString>
 #include <QStringList>
 #include <QHash> // #473 拆分段：shown（已上图图件缓存）经 shared_ptr 参数传递
@@ -21,10 +21,18 @@
 namespace paleo::host {
 class ShellHookRegistry;
 }
+namespace paleo::docking {
+class DockHost;
+class ShellWidgetRegistry;
+}
+namespace paleo::chrome {
+class WorkbenchShell;
+}
 class PaleoUndoGroupRouter;
 class PaleoDockManager;
 class AiAssistDock;
 class QAction;
+class QBoxLayout;
 class QComboBox;
 class QDialog;
 class QMenu;
@@ -170,15 +178,12 @@ namespace paleo::command {
 class CommandDispatcher;
 }
 
-// ui/ — PaleoMainWindow: the six-page workflow shell (§42), Ribbon 形态。
-// 顶部 = SARibbon：「文件」应用按钮 + 六个页签（数据管理 | 地层对比 | 智能预测 | 单因素图 |
-// 智能编图 | 验证，页签 = 工作流页）+ 右侧全局按钮组（搜索/处理算法/面板/
-// Web 服务）+ 快速访问栏（保存/撤销/重做）。
-// 中央：数据管理页 = 「数据列表」上 +「数据预览」下的竖向分栏；其余四页 =
-// 层位 chip 条 + QGIS 画布。左 = 图层树 dock；右 = 页面参数 dock（数据页是
-// 「数据属性」）；底 = 日志/任务/连井/发布/属性表。
-// UI never touches Qgs* beyond canvas/layer-tree widgets (§25).
-class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
+// ui/ — PaleoMainWindow: 工作台五流程主窗口外壳（WorkbenchShell）。
+// 顶部 = 40px 标题栏（工程菜单、搜索、撤销/重做/保存、任务、Agent、布局、主题）+
+// 32px 情境工具行（界限/层段、地图/编辑/对比工具、输出菜单）；左侧 = 48px 五流程
+// 活动栏 + 侧栏（工区数据/视图内容）；右侧 = 检查器（属性/任务/证据）；底 = 日志/
+// 任务/发布/属性表。UI never touches Qgs* beyond canvas/layer-tree widgets (§25).
+class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
 {
   Q_OBJECT
   public:
@@ -195,8 +200,6 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     // Page ids: "data" | "correlation" | "predict" | "constraint" | "compose" | "validate" (+ "startup")
     void showPage(const QString &pageId);
     QString currentPage() const { return m_currentPage; }
-    // 页 id 的 ribbon 页签（objectName "ribbonCategory.<pageId>"）；未知 id → nullptr。
-    SARibbonCategory *categoryForPage(const QString &pageId) const;
     void showAttributeTable(const QString &layerId);
     void openDataGraph(const QString &assetId = {}, const QString &versionId = {},
                        const QString &entityId = {}, bool lineage = false);
@@ -267,6 +270,11 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     // 组装根注入的文件夹导入工作流（非拥有）。
     FolderImportWorkflow *folderImportWorkflow();
     paleo::host::ShellHookRegistry *shellHooks();
+    paleo::docking::ShellWidgetRegistry *widgetRegistry() const { return m_widgetRegistry; }
+    paleo::docking::DockHost *dockHost() const { return m_dockHost; }
+    paleo::chrome::WorkbenchShell *workbenchShell() const { return m_workbenchShell; }
+    bool isWorkbenchShellActive() const { return m_workbenchShell != nullptr; }
+    void refreshWorkbenchShellCommands();
     paleo::workspace::ViewRegistry *viewRegistry();
     paleo::workspace::ViewLinkageHub *linkageHub();
     void setCompanionLayerRegistry(SpatialCompanionLayerRegistry *registry);
@@ -443,7 +451,7 @@ public:
     void attachPredictPage(PredictPage *predictPage, PredictionWorkflow *pred);
     void attachConstraintMapSelection(ConstraintPage *constraintPage);
     void attachConstraintPage(ConstraintPage *constraintPage, ConstraintWorkflow *constraint);
-    void buildSourceSinkRibbonPanel(SARibbonCategory *cat);
+    void buildSourceSinkActions();
     void attachComposePage(ComposePage *composePage, CompositionWorkflow *compose,
                            QgisLayoutService *layoutSvc);
     void attachValidatePage(ValidatePage *validatePage, ValidationWorkflow *validate,
@@ -510,16 +518,21 @@ public:
 
   private:
     PaleoDockManager *m_dockManager = nullptr;
+    paleo::docking::ShellWidgetRegistry *m_widgetRegistry = nullptr;
+    paleo::docking::DockHost *m_dockHost = nullptr;
+    paleo::chrome::WorkbenchShell *m_workbenchShell = nullptr;
+    void installWorkbenchShellChrome();
+    void syncWorkbenchShellState();
     void buildShell();
-    // ribbon 骨架：五个页签、「文件」菜单、右侧按钮组（面板/Web 服务）。
-    // 页签内的命令组依赖页面板与服务，由 buildRibbonPanels 在 attachWorkflows
-    // 末尾填充。
+    // 命令与菜单骨架：五流程页签命令、地层对比命令、「文件」/「在线底图」/「帮助」菜单。
+    // 页面板命令动作在 attachWorkflows 末尾由 buildRibbonPanels 补充绑定。
     void buildRibbon();
-    void buildRibbonRightGroup(SARibbonBar *bar);
+    void buildGlobalCommandMenus();
     // 方向 83 拆 TU：buildShell 按原文行序分解为下列构建段（初始化序/
     // 连接序逐行保持；实现分布 paleomainwindow_docks/_status/_errorhub/
     // _ribbon/_shortcuts.cpp）。
     void buildVisualizationWorkspace();
+    void setupWorkspaceDockHost(QWidget *hostParent, QBoxLayout *visualLayout);
     void buildCenterArea();       // 中央面：启动页/画布面/数据面/地层对比页
     void buildLayerTreeDock();    // 左 dock 图层平台 + 空态同步
     void buildPageDocks();        // 右栏占位/底栏/地震剖面/连井/3D/Web dock 族
@@ -534,22 +547,19 @@ public:
     void buildRibbonPanels(DataPage *data, PredictPage *predict, ConstraintPage *constraint,
                            ComposePage *compose, ValidatePage *validate,
                            PaleoEditingToolbar *editTb);
-    // 三个编图页固定显示矢量/相面/拓扑/吸附工具：动作与编辑条共享；图层
-    // 下拉共享编辑条下拉的 model，选择经 setCurrentLayer 回写。
-    void addEditingPanel(SARibbonCategory *category, PaleoEditingToolbar *editTb,
-                         bool compact = false);
-    // 反馈 #19：单因素图页签（输入/处理/输出/要素编辑/更多）。
-    void buildConstraintRibbon(SARibbonCategory *category, ConstraintPage *constraint,
-                               PaleoEditingToolbar *editTb, const QList<QAction *> &shared);
+    // 绑定编辑工具条共享命令及参数镜像控件。
+    void addEditingCommands(PaleoEditingToolbar *editTb);
+    // 单因素图命令动作与溢出「更多」菜单。
+    void buildConstraintCommands(ConstraintPage *constraint,
+                                 PaleoEditingToolbar *editTb, const QList<QAction *> &shared);
     // 单因素图页的显示设置与编辑参数保留溢出菜单快捷入口。
     void addEditingSettingsMenu(QMenu *menu, PaleoEditingToolbar *editTb);
-    void addDataImportRibbon(SARibbonCategory *category, DataPage *data);
-    // 工程闸门动作的显式登记表（ribbon 动作由壳创建并持有；applyProjectGate
+    void addDataImportCommands(DataPage *data);
+    // 工程闸门动作的显式登记表（壳创建并持有；applyProjectGate
     // 不再按 objectName 回查对象树）。返回同一指针，便于镜像表达式内联登记。
     QAction *registerProjectGateAction(QAction *action);
     void bindSeismicViewCommands();
     void bindEditingCommands(PaleoEditingToolbar *editTb);
-    void addFaciesDisplayPanel(SARibbonCategory *category);
     void attachFaciesDisplayControls(MappingWorkbench *workbench);
     // 面板显隐菜单（QMainWindow::createPopupMenu 列出全部 dock 的
     // toggleViewAction）。右键 dock 标题栏与右上「面板」钮共用此入口。
@@ -557,7 +567,7 @@ public:
     // 显式切换时；缺省浅色）。
     void showPanelMenu(const QPoint &globalPos);
     // 暗色翻案（决策日志 2026-09-28）：切主题 = 换 palette（ApplicationPaletteChange
-    // 风暴自动重算所有活体样式）+ 重套 SARibbon 调色板与壳样式。dark 参数
+    // 风暴自动重算所有活体样式）+ 重套 WorkbenchShell/DockHost 主题。dark 参数
     // 为目标态；写盘走 PaleoTheme::writeThemeToSettings（唯一写者）。
     void setDarkThemeEnabled(bool dark);
     void reapplyThemeChrome();
@@ -579,7 +589,7 @@ public:
     void runFolderImport(DataImportService *svc);
     void runNewProject(const QString &sourceRoot = {}, bool supplement = false);
     void attachProjectSetupAction(QMenu *menu);
-    void buildFileMenu(QToolButton *appBtn, SARibbonQuickAccessBar *quickAccess);
+    void buildFileMenu();
     // 已知目录的入口变体（「从工区文件夹新建」复用同一确认框流程）。
     void runFolderImportAt(DataImportService *svc, const QString &dir, const QString &kind = {});
     // 「多选文件导入」：与文件夹导入同一确认表/两阶段导入语义，数据源是

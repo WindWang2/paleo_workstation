@@ -83,9 +83,7 @@ WorkspaceInspectorPanel::WorkspaceInspectorPanel(QWidget *parent) : QWidget(pare
   m_titleLabel->setObjectName(QStringLiteral("inspectorSummaryTitle"));
   m_titleLabel->setWordWrap(true);
   m_titleLabel->setTextFormat(Qt::PlainText);
-  PaleoTheme::applyThemedStyleSheet(m_titleLabel, [] {
-    return PaleoTheme::sectionTitleStyleSheet();
-  });
+  PaleoTheme::styleSectionTitle(m_titleLabel);
   lay->addWidget(m_titleLabel);
 
   m_subtitleLabel = new QLabel(
@@ -93,9 +91,7 @@ WorkspaceInspectorPanel::WorkspaceInspectorPanel(QWidget *parent) : QWidget(pare
   m_subtitleLabel->setObjectName(QStringLiteral("inspectorSummarySubtitle"));
   m_subtitleLabel->setWordWrap(true);
   m_subtitleLabel->setTextFormat(Qt::PlainText);
-  PaleoTheme::applyThemedStyleSheet(m_subtitleLabel, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  PaleoTheme::styleMutedCaption(m_subtitleLabel);
   lay->addWidget(m_subtitleLabel);
 
   lay->addWidget(makeDivider(body));

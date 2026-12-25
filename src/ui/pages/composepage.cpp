@@ -177,7 +177,7 @@ ComposePage::ComposePage(CompositionWorkflow *wf, QgisLayerService *layers, QWid
   outer->addWidget(scroll);
 
   // ---- wave/mapping-pipeline 阶段C+E：D61 编图链 / 导出 / 版本按钮块 ----
-  lay->addWidget(caption(tr("编图链（等时差 × 层间速度 → 等厚图）"), this));
+  auto *cap = caption(tr("编图链（等时差 × 层间速度 → 等厚图）"), this); cap->setWordWrap(true); lay->addWidget(cap);
   // D8 厚度触发：命名「生成 <层位> 等厚图」，未选层位禁用并写原因；使能态
   // 由壳经 setThicknessHorizon 跟 activeHorizon 联动。
   // 本页主路径 = 生成等厚图（primary）；导出/版面/版本/发布是次要动作，
@@ -547,8 +547,8 @@ ComposePage::ComposePage(CompositionWorkflow *wf, QgisLayerService *layers, QWid
   if (layers)
     connect(layers, &QgisLayerService::layerDeclared, this,
             [this](const QString &) { refreshFactors(); });
-
   refreshFactors();
+  shrinkComboBoxesToDock(this);
 }
 
 void ComposePage::setPublishEnabled(bool enabled)

@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleodockmanager.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "workspacelayoutscope.h"
 #include "workspacedockdocuments.h"
 #include "paleotheme.h"
@@ -165,7 +166,8 @@ void PaleoDockManager::setIntentHooks(IntentHooks hooks)
 QVariantMap PaleoDockManager::captureIntent() const
 {
   auto intent = m_intentHooks.capture ? m_intentHooks.capture() : QVariantMap();
-  if (auto *docs = m_window->findChild<WorkspaceDockDocuments *>()) {
+  if (auto *docs = paleo::docking::ShellWidgetRegistry::findObjectIn<WorkspaceDockDocuments>(
+          m_window, QStringLiteral("workspaceDockDocuments"))) {
     const auto visibility = docs->promotedDockVisibility();
     if (!visibility.isEmpty()) intent.insert(QStringLiteral("workspaceDockVisibility"), visibility);
   }
@@ -181,7 +183,8 @@ bool PaleoDockManager::restoreLayout(const QByteArray &state, const QVariantMap 
   if (!m_window->restoreState(state))
     return false;
   const auto &intent = savedIntent ? *savedIntent : before;
-  if (auto *docs = m_window->findChild<WorkspaceDockDocuments *>())
+  if (auto *docs = paleo::docking::ShellWidgetRegistry::findObjectIn<WorkspaceDockDocuments>(
+          m_window, QStringLiteral("workspaceDockDocuments")))
     docs->restoreDockVisibility(m_window, intent.value(QStringLiteral("workspaceDockVisibility")).toMap());
   if (m_intentHooks.apply)
     m_intentHooks.apply(intent);
@@ -421,11 +424,13 @@ void PaleoDockManager::updateDrag(const QPoint &global, Qt::KeyboardModifiers mo
     const bool active = allowed && targets[i].adjusted(-8, -8, 8, 8).contains(pos);
     auto *guide = m_guides[i];
     guide->setGeometry(QRect(m_window->mapToGlobal(targets[i].topLeft()), targets[i].size()));
-    const QString style = PaleoTheme::metricStyleSheet(QStringLiteral("QLabel { background: %1; color: %2; border: 1px solid %3; border-radius: {rounded.sm}px; }"))
-                          .arg((active ? t.primary : t.surface).name(),
-                               (active ? t.onPrimary : t.text).name(), t.border.name());
-    if (guide->styleSheet() != style)
-      guide->setStyleSheet(style);
+    guide->setFrameShape(QFrame::Box);
+    guide->setAutoFillBackground(true);
+    QPalette pal = guide->palette();
+    pal.setColor(QPalette::Window, active ? t.primary : t.surface);
+    pal.setColor(QPalette::WindowText, active ? t.onPrimary : t.text);
+    pal.setColor(QPalette::Dark, t.border);
+    guide->setPalette(pal);
     guide->setVisible(allowed);
     guide->raise();
     if (active)

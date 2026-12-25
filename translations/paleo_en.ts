@@ -27453,6 +27453,11 @@ PDF：%3
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../src/ui/paleomainwindow_undogroup.cpp" line="688"/>
+        <source>工作区</source>
+        <translation>Workspace</translation>
+    </message>
+    <message>
         <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="178"/>
         <source>连井编辑</source>
         <translation>Edit correlations</translation>
@@ -76140,6 +76145,388 @@ net_gross=0.62</translation>
             <location filename="../src/services/paleotaskservice.cpp" line="137" />
             <source>任务内部异常</source>
             <translation type="unfinished" />
+        </message>
+    </context>
+<context>
+    <name>paleo::chrome::WorkbenchTitleBar</name>
+    <message>
+        <source>Agent</source>
+        <translation>Agent</translation>
+    </message>
+    <message>
+        <source>Agent 会话</source>
+        <translation>Agent chat</translation>
+    </message>
+    <message>
+        <source>任务面板</source>
+        <translation>Tasks panel</translation>
+    </message>
+    <message>
+        <source>切换深浅主题</source>
+        <translation>Toggle light/dark theme</translation>
+    </message>
+    <message>
+        <source>工程菜单</source>
+        <translation>Project menu</translation>
+    </message>
+    <message>
+        <source>搜索命令、视图、任务</source>
+        <translation>Search commands, views, and tasks</translation>
+    </message>
+    <message>
+        <source>搜索命令、视图、任务…</source>
+        <translation>Search commands, views, tasks…</translation>
+    </message>
+    <message>
+        <source>最大化</source>
+        <translation>Maximize</translation>
+    </message>
+    <message>
+        <source>最小化</source>
+        <translation>Minimize</translation>
+    </message>
+    <message>
+        <source>未保存</source>
+        <translation>Unsaved</translation>
+    </message>
+    <message>
+        <source>记住当前布局</source>
+        <translation>Remember current layout</translation>
+    </message>
+    <message>
+        <source>还原</source>
+        <translation>Restore</translation>
+    </message>
+    <message>
+        <source>还原上次布局</source>
+        <translation>Restore last layout</translation>
+    </message>
+</context>
+<context>
+    <name>WorkbenchTitleBar</name>
+    <message>
+        <source>井震对照</source>
+        <translation>Well-seismic tie</translation>
+    </message>
+    <message>
+        <source>地震解释</source>
+        <translation>Seismic interpretation</translation>
+    </message>
+    <message>
+        <source>版本对比</source>
+        <translation>Version compare</translation>
+    </message>
+</context>
+<context>
+    <name>WorkbenchActivityBar</name>
+    <message>
+        <source>单井</source>
+        <translation>Well</translation>
+    </message>
+    <message>
+        <source>编图</source>
+        <translation>Map</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chrome::WorkbenchActivityBar</name>
+    <message>
+        <source>设置</source>
+        <translation>Settings</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chrome::WorkbenchContextToolbar</name>
+    <message>
+        <source>拓扑/源汇</source>
+        <translation>Topology / Source-Sink</translation>
+    </message>
+    <message>
+        <source>改接</source>
+        <translation>Re-link</translation>
+    </message>
+    <message>
+        <source>点击切换编辑状态</source>
+        <translation>Click to toggle edit mode</translation>
+    </message>
+    <message>
+        <source>相面</source>
+        <translation>Facies</translation>
+    </message>
+    <message>
+        <source>要素</source>
+        <translation>Features</translation>
+    </message>
+    <message>
+        <source>输出与验证菜单</source>
+        <translation>Output and validation menu</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chrome::WorkbenchSidebar</name>
+    <message>
+        <source>导入</source>
+        <translation>Import</translation>
+    </message>
+    <message>
+        <source>导入数据菜单</source>
+        <translation>Import data menu</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chrome::WorkbenchInspector</name>
+    <message>
+        <source>先在左侧选择可执行任务</source>
+        <translation>Select an executable task on the left first</translation>
+    </message>
+    <message>
+        <source>属性</source>
+        <translation>Properties</translation>
+    </message>
+    <message>
+        <source>收起检查器</source>
+        <translation>Collapse inspector</translation>
+    </message>
+    <message>
+        <source>运行任务</source>
+        <translation>Run task</translation>
+    </message>
+    <message>
+        <source>选择左侧任务以配置参数</source>
+        <translation>Select a task on the left to configure parameters</translation>
+    </message>
+</context>
+    <context>
+        <name>BuiltinViewFactories</name>
+        <message>
+            <source>交会图与分类</source>
+            <translation>Crossplot &amp; Classification</translation>
+        </message>
+    </context>
+    <context>
+        <name>DashboardView</name>
+        <message>
+            <source>打开测区全景地图</source>
+            <translation>Open survey overview map</translation>
+        </message>
+        <message>
+            <source>测区全景图</source>
+            <translation>Survey Map</translation>
+        </message>
+    </context>
+    <context>
+        <name>DataGraphView</name>
+        <message>
+            <source>刷新资料关联与血缘图谱</source>
+            <translation>Refresh data relations and lineage graph</translation>
+        </message>
+    </context>
+    <context>
+        <name>FenceView</name>
+        <message>
+            <source>切换为垂深域 (TVD)</source>
+            <translation>Switch to TVD domain</translation>
+        </message>
+        <message>
+            <source>切换为测深域 (MD)</source>
+            <translation>Switch to MD domain</translation>
+        </message>
+        <message>
+            <source>按井位自动规划栅状剖面</source>
+            <translation>Auto-plan fence sections from well locations</translation>
+        </message>
+        <message>
+            <source>按井口距离比例排布</source>
+            <translation>Space proportionally by wellhead distance</translation>
+        </message>
+        <message>
+            <source>栅状图 (%1 条)</source>
+            <translation>Fence Diagram (%1)</translation>
+        </message>
+        <message>
+            <source>栅状图 · %1 条剖面</source>
+            <translation>Fence · %1 section(s)</translation>
+        </message>
+        <message>
+            <source>栅状图工作流未初始化：请先打开工程并加载井位数据</source>
+            <translation>Fence workflow not initialized: open a project and load well data first</translation>
+        </message>
+        <message>
+            <source>等距井距模式</source>
+            <translation>Equal well spacing mode</translation>
+        </message>
+        <message>
+            <source>自动布点</source>
+            <translation>Auto Plan</translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoMainWindow</name>
+        <message>
+            <source>井位标注</source>
+            <translation>Well labels</translation>
+        </message>
+        <message>
+            <source>井序 (%1)</source>
+            <translation>Well order (%1)</translation>
+        </message>
+        <message>
+            <source>域 %1 · 井距 %2</source>
+            <translation>Domain %1 · Spacing %2</translation>
+        </message>
+        <message>
+            <source>层位面 (%1)</source>
+            <translation>Horizons (%1)</translation>
+        </message>
+        <message>
+            <source>工区包围盒</source>
+            <translation>Survey bounding box</translation>
+        </message>
+        <message>
+            <source>拉平基准：%1</source>
+            <translation>Flatten datum: %1</translation>
+        </message>
+        <message>
+            <source>时间切片 (Z %1)</source>
+            <translation>Time slice (Z %1)</translation>
+        </message>
+        <message>
+            <source>横测线切片 (XL %1)</source>
+            <translation>Crossline slice (XL %1)</translation>
+        </message>
+        <message>
+            <source>比例</source>
+            <translation>Proportional</translation>
+        </message>
+        <message>
+            <source>纵测线切片 (IL %1)</source>
+            <translation>Inline slice (IL %1)</translation>
+        </message>
+    </context>
+    <context>
+        <name>WellComposite::WellCompositeView</name>
+        <message>
+            <source>导出柱状图</source>
+            <translation>Export well log</translation>
+        </message>
+        <message>
+            <source>深度放大</source>
+            <translation>Zoom in depth</translation>
+        </message>
+        <message>
+            <source>深度缩小</source>
+            <translation>Zoom out depth</translation>
+        </message>
+        <message>
+            <source>适应深度范围</source>
+            <translation>Fit depth range</translation>
+        </message>
+    </context>
+    <context>
+        <name>WellSectionView</name>
+        <message>
+            <source>井距</source>
+            <translation>Spacing</translation>
+        </message>
+        <message>
+            <source>井距模式</source>
+            <translation>Well spacing mode</translation>
+        </message>
+        <message>
+            <source>井道</source>
+            <translation>Tracks</translation>
+        </message>
+        <message>
+            <source>叠合地震剖面</source>
+            <translation>Overlay seismic section</translation>
+        </message>
+        <message>
+            <source>叠合断层</source>
+            <translation>Overlay faults</translation>
+        </message>
+        <message>
+            <source>基准</source>
+            <translation>Datum</translation>
+        </message>
+        <message>
+            <source>导出连井剖面</source>
+            <translation>Export well section</translation>
+        </message>
+        <message>
+            <source>打开栅状图</source>
+            <translation>Open fence diagram</translation>
+        </message>
+        <message>
+            <source>深度/海拔/拉平基准</source>
+            <translation>Depth / Elevation / Flatten datum</translation>
+        </message>
+        <message>
+            <source>设置井道与分层</source>
+            <translation>Configure tracks and tops</translation>
+        </message>
+        <message>
+            <source>选井</source>
+            <translation>Wells</translation>
+        </message>
+    </context>
+    <context>
+        <name>WorkspaceStatusBarController</name>
+        <message>
+            <source>三维地震 · 视口 %1/%2</source>
+            <translation>3D Seismic · Viewport %1/%2</translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::chrome::WorkbenchTitleBar</name>
+        <message>
+            <source>井震联合解释</source>
+            <translation>Well-Seismic Joint Interpretation</translation>
+        </message>
+        <message>
+            <source>古地理多证据编图</source>
+            <translation>Paleogeographic Multi-Evidence Mapping</translation>
+        </message>
+        <message>
+            <source>连井地层对比</source>
+            <translation>Crosswell Stratigraphic Correlation</translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::crossplot::CrossplotView</name>
+        <message>
+            <source>交会图</source>
+            <translation>Crossplot</translation>
+        </message>
+    </context>
+    <context>
+        <name>seismic::Seismic3DView</name>
+        <message>
+            <source>侧视视角</source>
+            <translation>Side view</translation>
+        </message>
+        <message>
+            <source>俯视平面视角</source>
+            <translation>Top plan view</translation>
+        </message>
+        <message>
+            <source>复位</source>
+            <translation>Reset</translation>
+        </message>
+        <message>
+            <source>显示/隐藏包围线框</source>
+            <translation>Show/hide bounding box wireframe</translation>
+        </message>
+        <message>
+            <source>正视视角</source>
+            <translation>Front view</translation>
+        </message>
+        <message>
+            <source>等轴</source>
+            <translation>Iso</translation>
+        </message>
+        <message>
+            <source>等轴测视角</source>
+            <translation>Isometric view</translation>
         </message>
     </context>
 </TS>

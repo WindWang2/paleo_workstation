@@ -60,6 +60,7 @@ StratigraphyCorrView::StratigraphyCorrView(const QString &instanceId,
   setProperty("paleo.viewInstanceId", m_instanceId);
   setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
   setMinimumSize(0, 0);
+  PaleoTheme::styleSurfaceContainer(this, PaleoTheme::SurfaceRole::Surface);
 
   auto *lay = new QVBoxLayout(this);
   lay->setContentsMargins(0, 0, 0, 0);
@@ -76,9 +77,7 @@ StratigraphyCorrView::StratigraphyCorrView(const QString &instanceId,
     auto *empty = new QLabel(tr("地层对比工作流未初始化"), this);
     empty->setObjectName(QStringLiteral("stratigraphyCorrEmptyLabel"));
     empty->setAlignment(Qt::AlignCenter);
-    PaleoTheme::applyThemedStyleSheet(empty, [] {
-      return PaleoTheme::mutedCaptionStyleSheet();
-    });
+    PaleoTheme::styleMutedCaption(empty);
     lay->addWidget(empty, 1);
     m_statusReadout.primaryMetrics = tr("工作流未就绪");
   }

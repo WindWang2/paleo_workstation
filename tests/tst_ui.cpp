@@ -30,6 +30,7 @@
 #include "../src/ui/pages/constraintpage.h"
 #include "../src/ui/windowsizing_internal.h"
 #include "../src/metadata/constraintstore.h"
+#include "../src/workflow/commanddispatcher.h"
 #include "../src/workflow/workflows.h"
 #include "../src/workflow/storagegovernancecontroller.h"
 #include "helpers/visualcapture.h"
@@ -108,7 +109,13 @@
 #include <QGraphicsView>
 #include <QGraphicsScene>
 #include "../src/ui/paleotheme.h"
-#include "../src/ui/paleoribbon.h"
+#include "../src/ui/chrome/workbenchactivitybar.h"
+#include "../src/ui/chrome/workbenchcontexttoolbar.h"
+#include "../src/ui/chrome/workbenchinspector.h"
+#include "../src/ui/chrome/workbenchshell.h"
+#include "../src/ui/chrome/workbenchsidebar.h"
+#include "../src/ui/chrome/workbenchtitlebar.h"
+#include "../src/ui/subintervalselectorbar.h"
 #include "../src/ui/paleodockmanager.h"
 #include "../src/ui/wellcomposite/wellcompositepanel.h"
 #include "../src/ui/wellcomposite/derivedsink.h"
@@ -147,7 +154,7 @@
 // P3 D9 分栏契约测试的前置上下文（类外声明——moc 不解析槽区内的嵌套结构体）。
 struct DataOpsWidthCtx
 {
-    QDockWidget *dock = nullptr;
+    QWidget *dock = nullptr;
     int width = 0;
 };
 
@@ -267,24 +274,15 @@ class TestUiShell : public QObject
     {
       m_win->show();
       QTest::qWait(10);
-      const bool wasCompact = m_win->ribbonBar()->isMinimumMode();
-      m_win->ribbonBar()->setMinimumMode(false);
-      QCoreApplication::processEvents();
-      const auto restoreRibbonMode = qScopeGuard([this, wasCompact] {
-        m_win->ribbonBar()->setMinimumMode(wasCompact);
-      });
-      // #824：Ctrl+1..5 只选 Ribbon 工具页签（kRibbonIds 序），不切中央可视化视图。
-      const QString pageBefore = m_win->currentPage();
+      auto *shell = m_win->workbenchShell();
+      QVERIFY(shell != nullptr);
       const QStringList ribbonIds = {QStringLiteral("data"), QStringLiteral("correlation"),
                                      QStringLiteral("predict"), QStringLiteral("seismic"),
                                      QStringLiteral("compose")};
       for (int i = 0; i < ribbonIds.size(); ++i)
       {
         QTest::keyClick(m_win, Qt::Key(Qt::Key_1 + i), Qt::ControlModifier);
-        SARibbonCategory *expected = m_win->categoryForPage(ribbonIds.at(i));
-        QVERIFY2(expected, qPrintable(ribbonIds.at(i)));
-        QCOMPARE(m_win->ribbonBar()->currentIndex(), m_win->ribbonBar()->categoryIndex(expected));
-        QCOMPARE(m_win->currentPage(), pageBefore);
+        QCOMPARE(shell->activityBar()->activeModule(), ribbonIds.at(i));
       }
       // Ctrl+Tab / Ctrl+Shift+Tab 在中央可视化视图页签间循环（含首尾环绕），页随页签切换。
       QTemporaryDir cycleDir;
@@ -379,13 +377,11 @@ class TestUiShell : public QObject
     // 按钮；状态栏坐标/比例尺是 JetBrains Mono 9pt 数字面。
     void focusRingScrollButtonsAndStatusMono()
     {
-      QVERIFY2(m_win->styleSheet().contains(QStringLiteral("2px solid #1B73D0")),
-               "window stylesheet must carry the DESIGN.md focus ring");
-      QVERIFY(m_win->styleSheet().contains(QStringLiteral("QLineEdit:focus")));
-      QVERIFY(m_win->styleSheet().contains(QStringLiteral("QTableView:focus")));
+      QVERIFY2(PaleoTheme::isQlementineActive(),
+               "Qlementine must be active to render native DESIGN.md focus rings");
+      QVERIFY(qApp->styleSheet().isEmpty());
 
-      auto *tabs = m_win->findChild<QTabBar *>(QStringLiteral("workflowTabs"));
-      QVERIFY(tabs && tabs->usesScrollButtons());
+      QVERIFY(m_win->findChild<QWidget *>(QStringLiteral("workbenchActivityBar")) != nullptr);
 
       auto *coords = m_win->findChild<QLabel *>(QStringLiteral("statusCoords"));
       auto *scale = m_win->findChild<QLabel *>(QStringLiteral("statusScale"));
@@ -426,45 +422,26 @@ class TestUiShell : public QObject
       QVERIFY(!btn->isVisible()); // 清空 → 回归隐藏
     }
 
-    void ribbonThemePreservesBaseStyles()
+    void workbenchThemeSwitchesCleanly()
     {
-      QCoreApplication::processEvents(); // Finish SARibbon's queued startup theme.
-      const auto apply = [this] {
-        PaleoRibbon::applyTheme(m_win, PaleoTheme::shellStyleSheet() +
-                                      PaleoTheme::focusRingStyleSheet());
-      };
       PaleoTheme::applyLightTheme();
-      apply();
-      const QString light = m_win->styleSheet();
-      QVERIFY(light.contains(QStringLiteral("SARibbonSeparatorWidget")));
-      apply();
-      QCOMPARE(m_win->styleSheet(), light);
+      const QColor lightBg = PaleoTheme::tokens().surface;
       PaleoTheme::applyDarkTheme();
-      apply();
-      QVERIFY(m_win->styleSheet() != light);
+      const QColor darkBg = PaleoTheme::tokens().surface;
+      QVERIFY(lightBg != darkBg);
       PaleoTheme::applyLightTheme();
-      apply();
-      QCOMPARE(m_win->styleSheet(), light);
+      QCOMPARE(PaleoTheme::tokens().surface, lightBg);
     }
 
-    // §42 workflow chain: 数据管理/智能预测/单因素图/智能编图/验证
+    // §42 workflow chain: 数据管理/地层对比/单井相分析/地震相分析/古地理编图
     void workflowTabBarHasFiveTabs()
     {
-      auto *tabs = m_win->findChild<QTabBar *>(QStringLiteral("workflowTabs"));
-      QVERIFY(tabs);
-      QCOMPARE(tabs->count(), 5);
-      QCOMPARE(tabs->tabText(0), QStringLiteral("数据管理"));
-      QCOMPARE(tabs->tabText(1), QStringLiteral("地层对比"));
-      QCOMPARE(tabs->tabText(2), QStringLiteral("单井相分析"));
-      QCOMPARE(tabs->tabText(3), QStringLiteral("地震相分析"));
-      QCOMPARE(tabs->tabText(4), QStringLiteral("古地理编图"));
-      QVERIFY(m_win->categoryForPage(QStringLiteral("data")));
-      QVERIFY(m_win->categoryForPage(QStringLiteral("predict")));
-      QVERIFY(m_win->categoryForPage(QStringLiteral("constraint")));
-      QVERIFY(m_win->categoryForPage(QStringLiteral("compose")));
-      QVERIFY(m_win->categoryForPage(QStringLiteral("validate")));
+      auto *shell = m_win->workbenchShell();
+      QVERIFY(shell != nullptr);
+      for (const char *id : {"activityBar.data", "activityBar.correlation",
+                             "activityBar.predict", "activityBar.seismic", "activityBar.compose"})
+        QVERIFY2(shell->activityBar()->findChild<QAbstractButton *>(QLatin1String(id)), id);
 
-      // shell anatomy: left tree / right panel / bottom tabs all exist
       QVERIFY(m_win->findChild<QWidget *>(QStringLiteral("rightPanelHost")));
       QVERIFY(m_win->findChild<QTabWidget *>(QStringLiteral("bottomTabs")));
       auto *newButton = m_win->findChild<QPushButton *>(QStringLiteral("newProjectButton"));
@@ -475,7 +452,8 @@ class TestUiShell : public QObject
       auto *recentList = m_win->findChild<QListWidget *>(QStringLiteral("recentProjectsList"));
       QVERIFY(newButton && openButton && areaButton && homeTitle && recentLabel && recentList);
       QCOMPARE(homeTitle->font().weight(), QFont::Medium);
-      QVERIFY(recentLabel->styleSheet().contains(QStringLiteral("font-size: 12pt")));
+      QCOMPARE(recentLabel->font().pointSize(), PaleoTheme::tokens().titlePt);
+      QVERIFY(recentLabel->styleSheet().isEmpty());
       for (auto *button : {newButton, openButton, areaButton})
         QCOMPARE(button->iconSize(), recentList->iconSize());
       // R7 #885：操作列取内容宽（不被 1:2 横向拉伸），最近工程列表高度贴合条目。
@@ -494,17 +472,14 @@ class TestUiShell : public QObject
 
     void showPageTracksCurrentPage()
     {
-      const int ribbonBefore=m_win->ribbonBar()->currentIndex();
       m_win->showPage(QStringLiteral("data"));
       QCOMPARE(m_win->currentPage(), QStringLiteral("data"));
 
       m_win->showPage(QStringLiteral("validate"));
       QCOMPARE(m_win->currentPage(), QStringLiteral("validate"));
+      QCOMPARE(m_win->workbenchShell()->activityBar()->activeModule(), QStringLiteral("compose"));
 
-      auto *tabs = m_win->findChild<QTabBar *>(QStringLiteral("workflowTabs"));
-      QCOMPARE(tabs->currentIndex(), ribbonBefore);
-
-      // right panel stack follows the tab
+      // right panel stack follows the page
       auto *host = m_win->findChild<QWidget *>(QStringLiteral("rightPanelHost"));
       auto *panelStack = static_cast<QStackedLayout *>(host->layout());
       QCOMPARE(panelStack->currentIndex(), 5);
@@ -512,7 +487,6 @@ class TestUiShell : public QObject
       // unknown ids are rejected without disturbing current state
       m_win->showPage(QStringLiteral("bogus"));
       QCOMPARE(m_win->currentPage(), QStringLiteral("validate"));
-      QCOMPARE(tabs->currentIndex(), ribbonBefore);
     }
 
     // §42.1: startup page shows until a project is opened, then the canvas
@@ -588,13 +562,17 @@ class TestUiShell : public QObject
                              m_ctx->processingSvc(), m_ctx->store(),
                              m_ctx->editingSvc(), m_ctx->layoutSvc(), m_ctx->taskSvc());
 
-      auto *btn = m_win->findChild<QToolButton *>(QStringLiteral("processingButton"));
-      QVERIFY(btn);
-      QVERIFY(btn->menu());
+      auto *procMenu = m_win->findChild<QMenu *>(QStringLiteral("processingMenu"));
+      QVERIFY(procMenu);
 
       // Top-bar companion controls wired by the same call.
       QVERIFY(m_win->findChild<QWidget *>(QStringLiteral("paleoLocator")));
-      QVERIFY(m_win->findChild<QToolButton *>(QStringLiteral("saveButton")));
+      bool hasSaveAction = false;
+      if (auto *shell = m_win->workbenchShell())
+        for (QAction *a : shell->titleBar()->surfaceActions())
+          if (a->property("paleoCommandId").toString() == QLatin1String("project.save"))
+            hasSaveAction = true;
+      QVERIFY(hasSaveAction);
       QVERIFY(m_win->findChild<QWidget *>(QStringLiteral("releasePanel")));
       // T32 a11y：发布面板与发布列表报名。
       auto *release = m_win->findChild<QWidget *>(QStringLiteral("releasePanel"));
@@ -615,7 +593,7 @@ class TestUiShell : public QObject
           }
         }
       };
-      walk(btn->menu(), walk);
+      walk(procMenu, walk);
 
       // W6：菜单项显示 displayName（人读名），机器 id 退到 tooltip。
       QVERIFY(flat.contains(QStringLiteral("Paleo: Constraint IDW")));
@@ -634,7 +612,7 @@ class TestUiShell : public QObject
       if (!nonPaleo.isEmpty())
       {
         bool hasSubmenu = false;
-        for (QAction *a : btn->menu()->actions())
+        for (QAction *a : procMenu->actions())
           hasSubmenu |= (a->menu() != nullptr);
         QVERIFY(hasSubmenu);
       }
@@ -675,21 +653,20 @@ class TestUiShell : public QObject
         QVERIFY2(a && !a->icon().isNull(),
                  qPrintable(QStringLiteral("edit action lacks icon: %1").arg(a->text())));
 
-      for (const char *name :
-           {"saveButton", "processingButton", "webServiceButton"})
-      {
-        auto *btn = m_win->findChild<QToolButton *>(QLatin1String(name));
-        QVERIFY2(btn, name);
-        QVERIFY2(!btn->icon().isNull(), name);
+      if (auto *shell = m_win->workbenchShell()) {
+        QAction *saveAct = nullptr;
+        for (QAction *a : shell->titleBar()->surfaceActions())
+          if (a->property("paleoCommandId").toString() == QLatin1String("project.save"))
+            saveAct = a;
+        QVERIFY2(saveAct && !saveAct->icon().isNull(), "project.save icon");
       }
-      // #148：地图册入口在「智能编图 › 图件输出」（任务服务在场即接线）。
+      // #148：地图册入口在工作台命令体系中（任务服务在场即接线）。
       {
-        auto *mb = m_win->findChild<QToolButton *>(QStringLiteral("mapBookButton"));
-        QVERIFY2(mb, "mapBookButton");
-        QVERIFY(!mb->icon().isNull());
         auto *dock = m_win->findChild<QDockWidget *>(QStringLiteral("mapBookDock"));
         QVERIFY(dock);
-        mb->click();
+        QVERIFY(m_win->workbenchShell()->hostedCommandIds().contains(QStringLiteral("compose.mapbook")));
+        QVERIFY(m_win->commandDispatcher()->trigger(
+            QStringLiteral("compose.mapbook"), m_win->commandDispatcher()->currentContext()));
         QVERIFY(!dock->isHidden());
         dock->hide();
       }
@@ -723,8 +700,18 @@ class TestUiShell : public QObject
     // 方案/修订，第二行层段与状态；宽窗仍单行，任何宽度下控件不越界。
     void subIntervalBarWrapsOnNarrowWidth()
     {
-      auto *bar = m_win->findChild<QWidget *>(QStringLiteral("subIntervalSelectorBar"));
-      QVERIFY(bar);
+      auto *hostedBar = m_win->findChild<SubIntervalSelectorBar *>(QStringLiteral("subIntervalSelectorBar"));
+      QVERIFY(hostedBar);
+      QVERIFY(!hostedBar->property("paleo.wrapped").toBool());
+      QWidget wrapHost;
+      wrapHost.resize(2400, 200);
+      SubIntervalSelectorBar standalone(m_ctx->selection(), &wrapHost);
+      auto *leadBtn = new QToolButton(&standalone);
+      leadBtn->setObjectName(QStringLiteral("horizonBoundaryButton"));
+      standalone.insertLeadingWidget(leadBtn);
+      auto *bar = &standalone;
+      bar->resize(2400, 64);
+      wrapHost.show();
       auto *rows = bar->findChild<QWidget *>(QStringLiteral("subIntervalSelectorRows"));
       auto *primary = bar->findChild<QWidget *>(QStringLiteral("subIntervalSelectorRow"));
       auto *secondary = bar->findChild<QWidget *>(QStringLiteral("subIntervalSelectorSecondaryRow"));
@@ -739,6 +726,7 @@ class TestUiShell : public QObject
       QCOMPARE(bar->findChild<QComboBox *>(QStringLiteral("subIntervalParentCombo"))->parentWidget(), secondary);
       const QSize before = m_win->size();
       const auto restoreSize = qScopeGuard([this, before] { m_win->resize(before); });
+      m_win->resize(1440, 900);
       m_win->showPage(QStringLiteral("compose"));
       m_win->show();
       QVERIFY(QTest::qWaitForWindowExposed(m_win));
@@ -747,7 +735,7 @@ class TestUiShell : public QObject
         return r.left() >= 0 && r.right() < bar->width();
       };
       const auto check = [&](int width, bool wrapped) {
-        m_win->resize(width, 800);
+        bar->resize(width, 120);
         QTRY_COMPARE(dir->direction() == QBoxLayout::TopToBottom, wrapped);
         QTest::qWait(50);
         QVERIFY(bar->isVisible());
@@ -1141,28 +1129,27 @@ class TestUiShell : public QObject
 
     void dataNavigationIsManagedDock()
     {
+      auto *shell = m_win->workbenchShell();
       auto *dock = m_win->findChild<QDockWidget *>("dataListDock");
       auto *preview = m_win->findChild<DataPreviewTabs *>("dataPreview");
-      QVERIFY(dock && preview);
+      QVERIFY(shell && shell->sidebar() && dock && preview);
       QVERIFY(dock->features().testFlag(QDockWidget::DockWidgetFloatable));
-      QVERIFY(dock->findChild<DataListPanel *>());
+      QVERIFY(shell->sidebar()->findChild<DataListPanel *>());
       QVERIFY(!m_win->findChild<QSplitter *>("dataListPreviewSplit"));
       QScopedPointer<QMenu> menu(m_win->findChild<PaleoDockManager *>()->createMenu());
       QVERIFY(menu->actions().contains(dock->toggleViewAction()));
       m_win->showPage("data");
-      QVERIFY(!dock->isHidden());
-      auto *layerDock = m_win->findChild<QDockWidget *>("layerTreeDock");
-      QVERIFY(layerDock);
-      QVERIFY(m_win->tabifiedDockWidgets(dock).contains(layerDock));
+      QVERIFY(shell->isSidebarVisible());
+      QVERIFY(shell->sidebar()->findChild<QWidget *>("viewOutlineHost") != nullptr);
       for (const QString &page : {"predict", "constraint", "compose", "validate"}) {
         m_win->showPage(page);
-        QVERIFY(!dock->isHidden());
+        QVERIFY(shell->isSidebarVisible());
         QVERIFY(preview->isHidden());
       }
       m_win->showPage("data");
-      QVERIFY(!dock->isHidden());
-      auto *options = dock->findChild<QWidget *>("dataListAdvancedOptions");
-      auto *button = dock->findChild<QToolButton *>("dataListOptionsButton");
+      QVERIFY(shell->isSidebarVisible());
+      auto *options = shell->sidebar()->findChild<QWidget *>("dataListAdvancedOptions");
+      auto *button = shell->sidebar()->findChild<QToolButton *>("dataListOptionsButton");
       QVERIFY(options && button);
       QVERIFY(options->isHidden());
       button->click();
@@ -1179,33 +1166,35 @@ class TestUiShell : public QObject
       m_win->show();
       m_win->findChild<QStackedWidget *>("centerStack")->setCurrentIndex(1);
       m_win->showPage("data");
-      auto *dock = m_win->findChild<QDockWidget *>("dataListDock");
-      auto *right = m_win->findChild<QDockWidget *>("pagePanelDock");
+      auto *shell = m_win->workbenchShell();
       auto *preview = m_win->findChild<DataPreviewTabs *>("dataPreview");
       auto *stack = m_win->findChild<QStackedWidget *>("workspaceStack");
       auto *button = preview->findChild<QToolButton *>("previewMaxButton");
-      QVERIFY(dock && right && stack && button);
+      QVERIFY(shell && shell->sidebar() && shell->inspector() && stack && button);
+      auto *hSplit = qobject_cast<QSplitter *>(shell->sidebar()->parentWidget());
+      QVERIFY(hSplit && hSplit->count() >= 3);
       QTemporaryDir dir;
       QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("maximize.qgz")));
       QTRY_VERIFY_WITH_TIMEOUT(preview->tabCount() >= 1, 5000); // 看板延后动作先落定
       preview->openProjectDashboard();
       QWidget *document = stack->currentWidget();
       QVERIFY(document && document->objectName() != QStringLiteral("dataPreview"));
-      right->show();
+      shell->setInspectorVisible(true);
       QTest::qWait(30);
-      m_win->resizeDocks({dock}, {340}, Qt::Horizontal);
+      hSplit->setSizes({340, 940, 320});
       QTest::qWait(30);
-      const int width = dock->width();
+      const int width = shell->sidebar()->width();
       const int before = stack->width();
       button->setChecked(true);
       QTest::qWait(30);
-      QVERIFY(dock->isHidden());
-      QVERIFY(right->isHidden());
+      QVERIFY(!shell->isSidebarVisible());
+      QVERIFY(!shell->isInspectorVisible());
       QVERIFY(stack->width() > before);
       button->setChecked(false);
       QTest::qWait(30);
-      QCOMPARE(dock->width(), width);
-      QVERIFY(!right->isHidden());
+      QCOMPARE(shell->sidebar()->width(), width);
+      QVERIFY(shell->isInspectorVisible());
+      shell->setInspectorVisible(false);
       m_ctx->projectSvc()->closeProject();
     }
 
@@ -1407,9 +1396,9 @@ class TestUiShell : public QObject
       m_win->resize(1800, 1000);
       m_win->show();
       m_win->findChild<QStackedWidget *>("centerStack")->setCurrentIndex(1);
-      auto *right = m_win->findChild<QDockWidget *>("pagePanelDock");
-      auto *bottom = m_win->findChild<QDockWidget *>("bottomDock");
+      auto *shell = m_win->workbenchShell();
       auto *preview = m_win->findChild<DataPreviewTabs *>("dataPreview");
+      QVERIFY(shell && shell->sidebar() && shell->inspector() && preview);
       QTemporaryDir project;
       QVERIFY(m_ctx->projectSvc()->createProject(project.filePath("layout.qgz")));
       QString error;
@@ -1420,38 +1409,35 @@ class TestUiShell : public QObject
       m_win->findChild<DataPage *>()->selectAsset(asset);
       auto *central = m_win->findChild<QStackedWidget *>("workspaceStack");
       QVERIFY(central);
-      auto *well = central->currentWidget()->findChild<WellComposite::WellCompositePanel *>(); // W4：预览页在中央区
+      auto *well = central->currentWidget()->findChild<WellComposite::WellCompositePanel *>();
       QVERIFY(well);
+      auto *hSplit = qobject_cast<QSplitter *>(shell->sidebar()->parentWidget());
+      QVERIFY(hSplit && hSplit->count() >= 3);
       for (const QString &page : {"data", "compose"}) {
         m_win->showPage(page);
-        auto *left = m_win->findChild<QDockWidget *>(page == "data" ? "dataListDock" : "layerTreeDock");
-        left->show();
-        right->show();
-        bottom->hide();
-        m_win->resizeDocks({left, right}, {280, 280}, Qt::Horizontal);
+        shell->setSidebarVisible(true);
+        shell->setInspectorVisible(true);
+        shell->setBottomVisible(false);
+        hSplit->setSizes({280, 1240, 280});
         QTest::qWait(50);
         const QSize windowSize = m_win->size();
         QWidget *canvas = page == "data" ? well->findChild<QWidget *>("wellCompositeCanvas")
                                          : m_ctx->canvasCtl()->canvas();
         QVERIFY(canvas);
         const QSize before = canvas->size();
-        m_win->resizeDocks({left, right}, {500, 550}, Qt::Horizontal);
+        hSplit->setSizes({500, 750, 550});
         QTest::qWait(50);
         QCOMPARE(m_win->size(), windowSize);
-        QVERIFY2(left->width() >= 490, qPrintable(QString::number(left->width())));
-        QVERIFY2(right->width() >= 540, qPrintable(QString::number(right->width())));
+        QVERIFY2(shell->sidebar()->width() >= 490, qPrintable(QString::number(shell->sidebar()->width())));
+        QVERIFY2(shell->inspector()->width() >= 540, qPrintable(QString::number(shell->inspector()->width())));
         QVERIFY2(canvas->width() < before.width() - 300, qPrintable(QString("%1: %2 -> %3").arg(page).arg(before.width()).arg(canvas->width())));
-        bottom->show();
-        m_win->resizeDocks({bottom}, {240}, Qt::Vertical);
-        QTest::qWait(50);
-        QVERIFY(canvas->height() < before.height() - 100);
-        bottom->hide();
         const QString capture = qEnvironmentVariable("PALEO_DATA_CAPTURE_PATH");
         if (page == "data" && !capture.isEmpty()) {
           QTest::qWait(50);
           QVERIFY(m_win->grab().save(capture));
         }
       }
+      shell->setInspectorVisible(false);
       preview->closeAssetTab(asset);
       m_win->showPage("data");
     }
@@ -1467,9 +1453,12 @@ class TestUiShell : public QObject
       m_win->showPage(QStringLiteral("data"));
       QTest::qWait(30);
 
-      auto *dock = m_win->findChild<QDockWidget *>(QStringLiteral("dataListDock"));
+      auto *shell = m_win->workbenchShell();
       auto *preview = m_win->findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
-      QVERIFY(dock && preview);
+      QVERIFY(shell && shell->sidebar() && preview);
+      QWidget *dock = shell->sidebar();
+      auto *hSplit = qobject_cast<QSplitter *>(dock->parentWidget());
+      QVERIFY(hSplit && hSplit->count() >= 3);
       auto *inner = preview->findChild<QTabWidget *>(QStringLiteral("dataPreviewTabs"));
       QVERIFY(inner);
 
@@ -1479,7 +1468,7 @@ class TestUiShell : public QObject
 
       // 1. 用户拖拽分栏调整列表宽度为 275px
       const int customWidth = 275;
-      m_win->resizeDocks({dock}, {customWidth}, Qt::Horizontal);
+      hSplit->setSizes({customWidth, 1280 - customWidth, 0});
       QTest::qWait(20);
       QCOMPARE(dock->width(), customWidth);
 
@@ -1520,9 +1509,12 @@ class TestUiShell : public QObject
       m_win->showPage(QStringLiteral("data"));
       QTest::qWait(30);
       DataOpsWidthCtx ctx;
-      ctx.dock = m_win->findChild<QDockWidget *>(QStringLiteral("dataListDock"));
+      auto *shell = m_win->workbenchShell();
+      ctx.dock = shell ? shell->sidebar() : nullptr;
       ctx.width = 275;
-      m_win->resizeDocks({ctx.dock}, {ctx.width}, Qt::Horizontal);
+      if (ctx.dock)
+        if (auto *hSplit = qobject_cast<QSplitter *>(ctx.dock->parentWidget()); hSplit && hSplit->count() >= 3)
+          hSplit->setSizes({ctx.width, 1280 - ctx.width, 0});
       QTest::qWait(20);
       return ctx;
     }
@@ -1622,10 +1614,11 @@ class TestUiShell : public QObject
         return m_win->findChildren<QWidget *>(QLatin1String(name)).size();
       };
       for (const char *name : {"editingToolbar",
-                               "releasePanel", "attributeTablePanel", "processingButton",
+                               "releasePanel", "attributeTablePanel",
                                "statusCatalogError", "wellSectionDock",
                                "wellSectionPanel", "mapBookDock", "mapBookPanel"})
         QCOMPARE(namedCount(name), 1);
+      QCOMPARE(m_win->findChildren<QMenu *>(QStringLiteral("processingMenu")).size(), 1);
       auto *host = m_win->findChild<QWidget *>(QStringLiteral("rightPanelHost"));
       QVERIFY(host);
       QCOMPARE(static_cast<QStackedLayout *>(host->layout())->count(), 6);
@@ -1634,10 +1627,11 @@ class TestUiShell : public QObject
 
       QCOMPARE(m_win->findChildren<QDockWidget *>().size(), docksAfterFirst);
       for (const char *name : {"editingToolbar",
-                               "releasePanel", "attributeTablePanel", "processingButton",
+                               "releasePanel", "attributeTablePanel",
                                "statusCatalogError", "wellSectionDock",
                                "wellSectionPanel", "mapBookDock", "mapBookPanel"})
         QCOMPARE(namedCount(name), 1);
+      QCOMPARE(m_win->findChildren<QMenu *>(QStringLiteral("processingMenu")).size(), 1);
       QCOMPARE(static_cast<QStackedLayout *>(host->layout())->count(), 6);
 
       // 不崩的直接证据：二次调用后窗口照常响应页切换。
@@ -1668,27 +1662,9 @@ class TestUiShell : public QObject
       QVERIFY(act);
       // 预测/编图页的「连井分析」ribbon 面板在位；单因素图页（反馈 #19）收进
       //「更多」溢出菜单，入口仍是同一颗 QAction。
-      for (const char *name : {"ribbonPanel.predict.correlation",
-                               "ribbonPanel.compose.correlation"})
-        QVERIFY2(m_win->findChild<QWidget *>(QLatin1String(name)), name);
       auto *moreMenu = m_win->findChild<QMenu *>(QStringLiteral("ribbonConstraintMoreMenu"));
       QVERIFY(moreMenu);
       QVERIFY(moreMenu->actions().contains(act));
-      // 单因素图页签 = 输入 / 处理 / 输出 / 要素编辑 / 更多；少用组不再占独立面板。
-      if (SARibbonCategory *cat = m_win->categoryForPage(QStringLiteral("constraint"))) {
-        for (const char *name : {"ribbonPanel.constraint.input", "ribbonPanel.constraint.idw",
-                                 "ribbonPanel.constraint.result", "ribbonPanel.constraint.more",
-                                 "ribbonEditPanel"})
-          QVERIFY2(cat->findChild<SARibbonPanel *>(QLatin1String(name)), name);
-        // #824：单因素图命令并入「单井相分析」页签（与井预测共用），共用组各只出现一次，
-        // 单因素图专属的连井面板仍不得出现（入口在「更多」菜单）。
-        QCOMPARE(cat, m_win->categoryForPage(QStringLiteral("predict")));
-        for (const char *name : {"ribbonFaciesDisplayPanel", "ribbonNavPanel", "ribbonEditPanel",
-                                 "ribbonPanel.sections"})
-          QVERIFY2(cat->findChildren<SARibbonPanel *>(QLatin1String(name)).size() <= 1, name);
-        QVERIFY(!cat->findChild<SARibbonPanel *>(QStringLiteral("ribbonPanel.constraint.correlation")));
-      }
-      // 所有命令仍可达：动作对象在主窗，溢出菜单收纳导航/显示/捕捉撤销。
       for (const char *name : {"ribbonDrawConstraint", "ribbonDrawDirection", "ribbonDrawBreakLine",
                                "ribbonRunIdw", "ribbonFactorOneClick", "ribbonExtractWellFactors",
                                "ribbonFactorContour", "ribbonToValidateAction"})
@@ -1745,27 +1721,12 @@ class TestUiShell : public QObject
                              m_ctx->taskSvc());
       auto *tb = m_win->findChild<QWidget *>(QStringLiteral("editingToolbar"));
       QVERIFY(tb);
-      // 归属 ribbon 体：不再有 dock 包装——编辑条动作挂在编图链三页的 ribbon 面板中。
       QVERIFY(!m_win->findChild<QDockWidget *>(QStringLiteral("editToolbarDock")));
       QVERIFY(tb->parentWidget() == m_win);
-
-      // 编辑命令组只在编图链三页（predict / constraint / compose）的 ribbon 页签中；
-      // 数据管理页与验证页无此面板。
-      // #824：五个工具页签；验证命令并入「古地理编图」页签。数据管理/地层对比/地震相分析
-      // 页签无编辑面板；单井相分析（含单因素图）与古地理编图（含验证）各恰有一个。
-      for (const QString &p : {QStringLiteral("data"), QStringLiteral("correlation"), QStringLiteral("seismic")})
-      {
-        SARibbonCategory *cat = m_win->categoryForPage(p);
-        QVERIFY(cat);
-        QVERIFY2(!cat->findChild<SARibbonPanel *>(QStringLiteral("ribbonEditPanel")), qPrintable(p));
-      }
-      for (const QString &p : {QStringLiteral("predict"), QStringLiteral("constraint"),
-                               QStringLiteral("compose"), QStringLiteral("validate")})
-      {
-        SARibbonCategory *cat = m_win->categoryForPage(p);
-        QVERIFY(cat);
-        QCOMPARE(cat->findChildren<SARibbonPanel *>(QStringLiteral("ribbonEditPanel")).size(), 1);
-      }
+      auto *shell = m_win->workbenchShell();
+      QVERIFY(shell != nullptr);
+      for (const char *cid : {"edit.select", "edit.mode", "edit.save", "edit.cancel"})
+        QVERIFY2(shell->hostedCommandIds().contains(QLatin1String(cid)), cid);
 
       // 活动工具随页停用：借原生 QgsMapToolPan 当活动工具，落数据页后
       // 画布不再持有任何工具（非编辑页 deactivate 等价 Esc）。
@@ -1789,27 +1750,12 @@ class TestUiShell : public QObject
       m_ctx->projectSvc()->project()->addMapLayer(layer);
       for (const auto &page : {"predict", "constraint", "compose"}) {
         m_win->showPage(page); editor->setCurrentLayer(nullptr);
-        auto *category = m_win->categoryForPage(page); QVERIFY(category);
-        for (const auto *name : {"ribbonEditPanel", "ribbonFaciesPartitionPanel", "ribbonEditSessionPanel"}) {
-          auto *panel = category->findChild<SARibbonPanel *>(name); QVERIFY2(panel && panel->isHidden(), name);
-        }
-        for (const auto *name : {"ribbonEditContextPanel", "ribbonEditingSettingsPanel"}) {
-          auto *panel = category->findChild<SARibbonPanel *>(name); QVERIFY2(panel && !panel->isHidden(), name);
-        }
-        QVERIFY(category->findChild<QComboBox *>("ribbonEditLayerCombo")->focusPolicy() & Qt::TabFocus);
         QVERIFY(!editor->actionVertexEdit()->isEnabled()); QVERIFY(!editor->actionVertexEdit()->toolTip().isEmpty());
-        auto *session = category->findChild<SARibbonPanel *>("ribbonEditSessionPanel");
-        QVERIFY(PaleoRibbon::buttonFor(session, editor->actionTopological()));
-        QVERIFY(PaleoRibbon::buttonFor(session, editor->actionCrossLayerTopo()));
         editor->setCurrentLayer(layer); QCOMPARE(editor->currentLayer(), layer);
-        QVERIFY(!session->isHidden());
-        QVERIFY(!category->findChild<SARibbonPanel *>("ribbonEditPanel")->isHidden());
-        QVERIFY(category->findChild<SARibbonPanel *>("ribbonFaciesPartitionPanel")->isHidden());
         QVERIFY(editor->actionVertexEdit()->isEnabled()); QVERIFY(editor->actionMove()->isEnabled());
         QVERIFY(!editor->actionFaciesOperations()->isEnabled());
         QVERIFY(!editor->actionFaciesOperations()->toolTip().isEmpty());
-        auto *snap = category->findChild<QSpinBox *>("ribbonEditingSnapToleranceSpin"); QVERIFY(snap);
-        snap->setValue(13); QCOMPARE(editor->snapToleranceSpin()->value(), 13);
+        editor->snapToleranceSpin()->setValue(13);
         QCOMPARE(m_ctx->canvasCtl()->canvas()->snappingUtils()->config().tolerance(), 13.0);
         editor->actionTopological()->setChecked(true); QVERIFY(editor->actionCrossLayerTopo()->isEnabled());
       }
@@ -1839,15 +1785,9 @@ class TestUiShell : public QObject
       auto *master = editor->partitionCodeCombo(); QCOMPARE(master->count(), 3);
       QCOMPARE(master->currentData().toInt(), 0);
       QVERIFY(editor->actionPaintFacies()->isEnabled());
-      auto *combo = m_win->categoryForPage("compose")->findChild<QComboBox *>("ribbonPartitionFaciesCode"); QVERIFY(combo);
-      QVERIFY(QMetaObject::invokeMethod(combo, "activated", Qt::DirectConnection, Q_ARG(int, 2)));
+      master->setCurrentIndex(2);
       QCOMPARE(master->currentData().toInt(), 2); QVERIFY(editor->actionPaintFacies()->isEnabled());
       layer->selectByIds({features.first().id()}); QVERIFY(editor->actionSplitFacies()->isEnabled());
-      for (const auto &page : {"predict", "constraint", "compose"}) {
-        auto *category = m_win->categoryForPage(page);
-        auto *panel = category->findChild<SARibbonPanel *>("ribbonFaciesPartitionPanel"); QVERIFY(panel && !panel->isHidden());
-        QCOMPARE(category->findChild<QComboBox *>("ribbonPartitionFaciesCode")->currentData().toInt(), 2);
-      }
       m_win->findChild<QStackedWidget *>("centerStack")->setCurrentIndex(1);
       m_win->show();
       auto *canvas = m_ctx->canvasCtl()->canvas(); canvas->setDestinationCrs(layer->crs());
@@ -1960,11 +1900,9 @@ class TestUiShell : public QObject
         QTest::qWait(100);
         QVERIFY(m_win->grab().save(capturePath));
         PaleoTheme::applyDarkTheme();
-        PaleoRibbon::applyTheme(m_win, PaleoTheme::shellStyleSheet() + PaleoTheme::focusRingStyleSheet());
         QTest::qWait(50);
         QVERIFY(m_win->grab().save(capturePath + QStringLiteral(".dark.png")));
         PaleoTheme::applyLightTheme();
-        PaleoRibbon::applyTheme(m_win, PaleoTheme::shellStyleSheet() + PaleoTheme::focusRingStyleSheet());
       }
       stop->click();
       QVERIFY(!m_ctx->canvasCtl()->canvas()->mapTool());
@@ -2027,7 +1965,7 @@ class TestUiShell : public QObject
                              m_ctx->processingSvc(), m_ctx->store(),
                              m_ctx->editingSvc(), m_ctx->layoutSvc(),
                              m_ctx->taskSvc());
-      auto *btn = m_win->findChild<QToolButton *>(QStringLiteral("panelsMenuButton"));
+      auto *btn = m_win->findChild<QToolButton *>(QStringLiteral("workbenchLayoutButton"));
       QVERIFY(btn);
       QCOMPARE(btn->text(), QStringLiteral("布局"));
 
@@ -2055,44 +1993,23 @@ class TestUiShell : public QObject
     // 3. 预测/单因素/智能编图/验证页处于画布面（index 0：层位 chips + QgsMapCanvas）。
     void ribbonWorkflowCategoriesAndWorkspaceSwitching()
     {
-      // #824：五个工具页签独立于可视化视图；单因素图/验证页的命令分别归「单井相分析」「古地理编图」页签。
-      const QStringList pages = {
-        QStringLiteral("data"), QStringLiteral("correlation"), QStringLiteral("predict"),
-        QStringLiteral("seismic"), QStringLiteral("compose")
-      };
-      const QStringList expectedTitles = {
-        QStringLiteral("数据管理"), QStringLiteral("地层对比"), QStringLiteral("单井相分析"),
-        QStringLiteral("地震相分析"), QStringLiteral("古地理编图")
-      };
-      SARibbonBar *bar = m_win->ribbonBar();
-      for (int i = 0; i < pages.size(); ++i)
-      {
-        SARibbonCategory *cat = m_win->categoryForPage(pages.at(i));
-        QVERIFY2(cat != nullptr, qPrintable("Missing category for page: " + pages.at(i)));
-        QCOMPARE(cat->categoryName(), expectedTitles.at(i));
-        QCOMPARE(bar->categoryByIndex(i), cat); // 页签序 = kRibbonIds 序
-      }
-      QCOMPARE(m_win->categoryForPage(QStringLiteral("constraint")), m_win->categoryForPage(QStringLiteral("predict")));
-      QCOMPARE(m_win->categoryForPage(QStringLiteral("validate")), m_win->categoryForPage(QStringLiteral("compose")));
-      QVERIFY(m_win->categoryForPage(QStringLiteral("nonexistent")) == nullptr);
-
+      auto *shell = m_win->workbenchShell();
+      QVERIFY(shell != nullptr);
       auto *workspaceStack = m_win->findChild<QStackedWidget *>(QStringLiteral("workspaceStack"));
       QVERIFY(workspaceStack);
 
-      // 数据管理页：没有固定面，没有文档时中央区是地图（index 0）；预览组件永不直接上屏
       m_win->showPage(QStringLiteral("data"));
       QCOMPARE(workspaceStack->currentIndex(), 0);
       QVERIFY(workspaceStack->currentWidget() != m_win->findChild<DataPreviewTabs *>(QStringLiteral("dataPreview")));
 
-      // 智能预测、单因素图、智能编图、验证页：工作区展示 QGIS 画布与层位栏（index 0）
       for (const QString &p : {QStringLiteral("predict"), QStringLiteral("constraint"),
                                QStringLiteral("compose"), QStringLiteral("validate")})
       {
         m_win->showPage(p);
         QCOMPARE(workspaceStack->currentIndex(), 0);
       }
+      QCOMPARE(shell->activityBar()->activeModule(), QStringLiteral("compose"));
 
-      // 切回数据管理页再次验证幂等性（W4：同上，地图留在中央区）
       m_win->showPage(QStringLiteral("data"));
       QCOMPARE(workspaceStack->currentIndex(), 0);
     }
@@ -2126,8 +2043,6 @@ class TestUiShell : public QObject
           PaleoTheme::applyLightTheme();
         else
           PaleoTheme::applyDarkTheme();
-        PaleoRibbon::applyTheme(m_win, PaleoTheme::shellStyleSheet() +
-                                       PaleoTheme::focusRingStyleSheet());
         for (int i = 0; i < pages.size(); ++i)
         {
           m_win->showPage(pages[i]);
@@ -2143,8 +2058,6 @@ class TestUiShell : public QObject
       QVERIFY(m_win->grab().save(dir + "/00-startup-dark.png"));
       m_win->showPage(QStringLiteral("validate"));
       PaleoTheme::applyLightTheme();
-      PaleoRibbon::applyTheme(m_win, PaleoTheme::shellStyleSheet() +
-                                     PaleoTheme::focusRingStyleSheet());
     }
 
     void visualPolishChartSnapshots()
@@ -2486,12 +2399,10 @@ class TestUiShell : public QObject
         for (const auto theme : {PaleoTheme::Theme::Light, PaleoTheme::Theme::Dark})
         {
           PaleoTheme::applyTheme(theme);
-          PaleoRibbon::applyTheme(m_win, PaleoTheme::shellStyleSheet() + PaleoTheme::focusRingStyleSheet());
           QCoreApplication::processEvents();
           QVERIFY(m_win->grab().save(shots + (theme == PaleoTheme::Theme::Light ? "/editing-light.png" : "/editing-dark.png")));
         }
         PaleoTheme::applyLightTheme();
-        PaleoRibbon::applyTheme(m_win, PaleoTheme::shellStyleSheet() + PaleoTheme::focusRingStyleSheet());
       }
       QVERIFY(toolbar->saveEditing());
       const auto saved = workflow->constraintStore()->load("D61");
@@ -2499,7 +2410,7 @@ class TestUiShell : public QObject
       for (const auto &row : saved)
         QVERIFY(!QJsonDocument::fromJson(row.value("params_json").toString().toUtf8()).object().value("enabled").toBool());
       QVERIFY(!toolbar->isEditing());
-      auto *snap = m_win->findChild<QSpinBox *>("ribbonEditingSnapToleranceSpin");
+      auto *snap = toolbar->snapToleranceSpin();
       QVERIFY(snap);
       snap->setValue(13);
       QCOMPARE(m_ctx->canvasCtl()->canvas()->snappingUtils()->config().tolerance(), 13.0);
@@ -2694,13 +2605,11 @@ class TestUiShell : public QObject
         QDir().mkpath(qa);
         for (const auto theme : {PaleoTheme::Theme::Light, PaleoTheme::Theme::Dark}) {
           PaleoTheme::applyTheme(theme);
-          PaleoRibbon::applyTheme(m_win, PaleoTheme::shellStyleSheet() + PaleoTheme::focusRingStyleSheet());
           QTest::qWait(80);
           QVERIFY(dataReference->parentWidget()->grab().save(qa +
                   (theme==PaleoTheme::Theme::Light ? "/data-reference-light.png" : "/data-reference-dark.png")));
         }
         PaleoTheme::applyLightTheme();
-        PaleoRibbon::applyTheme(m_win, PaleoTheme::shellStyleSheet() + PaleoTheme::focusRingStyleSheet());
       }
       dataReference->click(); QCOMPARE(m_win->currentPage(),QString("compose"));
       QCOMPARE(m_ctx->canvasCtl()->canvas()->currentLayer(),layer);
@@ -2764,14 +2673,12 @@ class TestUiShell : public QObject
         for (const auto theme : {PaleoTheme::Theme::Light, PaleoTheme::Theme::Dark})
         {
           PaleoTheme::applyTheme(theme);
-          PaleoRibbon::applyTheme(m_win, PaleoTheme::shellStyleSheet() + PaleoTheme::focusRingStyleSheet());
           m_ctx->canvasCtl()->canvas()->refresh();
           QTest::qWait(300);
           QVERIFY(m_win->grab().save(capture + "/mapping-decorations" +
                   (theme == PaleoTheme::Theme::Light ? "-light.png" : "-dark.png")));
         }
         PaleoTheme::applyLightTheme();
-        PaleoRibbon::applyTheme(m_win, PaleoTheme::shellStyleSheet() + PaleoTheme::focusRingStyleSheet());
       }
       QVERIFY(page->commandButton("polygonize")->isEnabled());
       // UI 按钮走 startPolygonize（任务中心）；本集成用例用同步 polygonize
@@ -2892,7 +2799,7 @@ class TestUiShell : public QObject
       // W4：看板延后动作先把默认看板开成中央文档，再验证画布常驻
       QTRY_VERIFY_WITH_TIMEOUT(m_win->findChild<DataPreviewTabs *>()->tabCount() >= 1, 5000);
       const int before=workspace->currentIndex();
-      m_win->ribbonBar()->raiseCategory(m_win->categoryForPage(QStringLiteral("compose")));
+      m_win->workbenchShell()->selectModule(QStringLiteral("compose"));
       QCoreApplication::processEvents();QCOMPARE(workspace->currentIndex(),before);
       const int count=visuals->count();
       QVERIFY(QMetaObject::invokeMethod(visuals,"tabCloseRequested",Q_ARG(int,map)));
@@ -2900,76 +2807,20 @@ class TestUiShell : public QObject
       visuals->setCurrentIndex(map);QCOMPARE(workspace->currentIndex(),0);
     }
 
-    void ribbonQuickAccessAndDisplayMode()
+    void workbenchShellCommandMenusReady()
     {
       attachShellWorkflows();
       m_win->attachAiAssistant(m_ctx->aiChat());
       m_win->showPage(QStringLiteral("data"));
       m_win->resize(1440, 800);
       m_win->show();
-      auto *bar = m_win->ribbonBar();
-      auto *tabs = bar->ribbonTabBar();
-      auto *agent = bar->findChild<QToolButton *>(QStringLiteral("aiAgentButton"));
-      auto *quickAccess = bar->quickAccessBar();
+      auto *shell = m_win->workbenchShell();
       auto *file = m_win->findChild<QMenu *>(QStringLiteral("fileMenu"));
       auto *visuals = m_win->findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
-      QVERIFY(file && agent && agent->isEnabled());
-      QVERIFY(visuals && visuals->documentMode());
-      const auto fileActions = file->actions();
-      const auto quickActions = quickAccess->actions();
-      QVERIFY(quickActions.size() >= 2);
-      QCOMPARE(quickActions.at(0), fileActions.at(0));
-      QCOMPARE(quickActions.at(1), fileActions.at(1));
-      const auto sharesTabRow = [bar, tabs](QWidget *control) {
-        if (!control || !control->isVisible()) return false;
-        const QPoint center = control->mapTo(bar, control->rect().center());
-        QWidget *hit = bar->childAt(center);
-        return center.y() >= tabs->geometry().top() && center.y() <= tabs->geometry().bottom()
-               && hit && (hit == control || control->isAncestorOf(hit));
-      };
-      const auto wideHeaderFits = [&] {
-        if (!sharesTabRow(bar->applicationButton()) || !sharesTabRow(agent)) return false;
-        for (auto *action : quickActions)
-          if (!sharesTabRow(quickAccess->widgetForAction(action))) return false;
-        return true;
-      };
-
-      auto *mode = bar->minimumModeAction();
-      QVERIFY(mode && mode->isVisible());
-      const int view = visuals->currentIndex();
-      // A fresh project opens with compact commands. Exercise both explicit settings.
-      bar->setMinimumMode(false);
-      QCoreApplication::processEvents();
-      QTRY_VERIFY(wideHeaderFits());
-      const int expandedHeight = bar->height();
-      mode->trigger();
-      QVERIFY(bar->isMinimumMode());
-      QTRY_VERIFY(bar->height() < expandedHeight);
-      QTRY_VERIFY(wideHeaderFits());
-      QVERIFY(bar->height() < 2 * tabs->height());
-      QCOMPARE(visuals->currentIndex(), view);
-      mode->trigger();
-      QVERIFY(!bar->isMinimumMode());
-      QTRY_COMPARE(bar->height(), expandedHeight);
-      QTRY_VERIFY(wideHeaderFits());
-
-      m_win->resize(640, 700);
-      QTRY_VERIFY(tabs->tabRect(tabs->count() - 1).right() < tabs->width());
-      QTRY_VERIFY(sharesTabRow(agent));
-      const auto narrowHeaderFits = [&] {
-        for (int i = 0; i < tabs->count(); ++i) {
-          const QPoint center = tabs->mapTo(bar, tabs->tabRect(i).center());
-          if (bar->childAt(center) != tabs) return false;
-        }
-        if (quickAccess->isVisible()) return wideHeaderFits();
-        auto *more = bar->findChild<QToolButton *>(QStringLiteral("titleMoreButton"));
-        if (!more || !sharesTabRow(more) || !more->menu() ||
-            !QMetaObject::invokeMethod(more->menu(), "aboutToShow")) return false;
-        for (auto *action : quickActions)
-          if (!more->menu()->actions().contains(action)) return false;
-        return true;
-      };
-      QTRY_VERIFY(narrowHeaderFits());
+      QVERIFY(shell && file && visuals && visuals->documentMode());
+      QVERIFY(!shell->titleBar()->hostedMenus().isEmpty());
+      QVERIFY(shell->hostedCommandIds().contains(QStringLiteral("project.open")));
+      QVERIFY(shell->hostedCommandIds().contains(QStringLiteral("project.save")));
     }
 
     void ribbonSelectionKeepsVisualization() {
@@ -2980,8 +2831,7 @@ class TestUiShell : public QObject
       const int tabs=visuals->count();
       const QStringList ids={"data","correlation","predict","seismic","compose"};
       for(const auto &id:ids) {
-        auto *category=m_win->categoryForPage(id);QVERIFY(category);
-        m_win->ribbonBar()->raiseCategory(category);QCoreApplication::processEvents();
+        m_win->workbenchShell()->selectModule(id);QCoreApplication::processEvents();
         QCOMPARE(workspace->currentIndex(),before);QCOMPARE(visuals->count(),tabs);
       }
       m_win->showPage(QStringLiteral("correlation"));
@@ -2989,7 +2839,7 @@ class TestUiShell : public QObject
       const QString captures=qEnvironmentVariable("PALEO_VISUAL_CAPTURE");
       if (!captures.isEmpty()) {
         QVERIFY(QDir().mkpath(captures));m_win->resize(1600,1000);m_win->show();
-        auto *layoutButton=m_win->findChild<QToolButton *>(QStringLiteral("panelsMenuButton"));QVERIFY(layoutButton);
+        auto *layoutButton=m_win->findChild<QToolButton *>(QStringLiteral("workbenchLayoutButton"));QVERIFY(layoutButton);
         const auto setTheme=[this,layoutButton](bool dark) {
           layoutButton->click();
           auto *toggle=m_win->findChild<QAction *>(QStringLiteral("themeToggleAction"));
@@ -3264,6 +3114,7 @@ class TestUiShell : public QObject
       const auto wells = catalog->entities(QStringLiteral("well"));
       QVERIFY(!wells.isEmpty());
       const QString wellId = wells.first().id;
+      m_win->resize(1440, 900);
       m_win->showPage(QStringLiteral("compose"));
       m_win->show();
       auto *mainPanel = m_win->findChild<WellSectionPanel *>("wellSectionPanel");
@@ -3302,6 +3153,7 @@ class TestUiShell : public QObject
       attachShellWorkflows();
       QTemporaryDir dir;
       QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("fence-close.qgz")));
+      m_win->resize(1440, 900);
       m_win->showPage(QStringLiteral("compose"));
       m_win->show();
       auto *mainPanel = m_win->findChild<WellSectionPanel *>("wellSectionPanel");
@@ -3383,6 +3235,7 @@ class TestUiShell : public QObject
       QTemporaryDir dir;
       const QString path = dir.filePath(QStringLiteral("restore-views.qgz"));
       QVERIFY(m_ctx->projectSvc()->createProject(path));
+      m_win->resize(1440, 900);
       m_win->showPage(QStringLiteral("compose"));
       m_win->show();
       auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
@@ -3421,6 +3274,7 @@ class TestUiShell : public QObject
       QTemporaryDir dir;
       const QString path = dir.filePath(QStringLiteral("restore-dashboard.qgz"));
       QVERIFY(m_ctx->projectSvc()->createProject(path));
+      m_win->resize(1440, 900);
       m_win->showPage(QStringLiteral("compose"));
       m_win->show();
       auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
@@ -3461,6 +3315,7 @@ class TestUiShell : public QObject
       QTemporaryDir dir;
       const QString path = dir.filePath(QStringLiteral("restore-skipped.qgz"));
       QVERIFY(m_ctx->projectSvc()->createProject(path));
+      m_win->resize(1440, 900);
       m_win->showPage(QStringLiteral("compose"));
       m_win->show();
       auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
@@ -3489,6 +3344,7 @@ class TestUiShell : public QObject
       QTemporaryDir dir;
       const QString path = dir.filePath(QStringLiteral("restore-3d.qgz"));
       QVERIFY(m_ctx->projectSvc()->createProject(path));
+      m_win->resize(1440, 900);
       m_win->showPage(QStringLiteral("compose"));
       m_win->show();
       QString error;
@@ -3745,6 +3601,7 @@ class TestUiShell : public QObject
       attachShellWorkflows();
       QTemporaryDir dir;
       QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("seismic-layout.qgz")));
+      m_win->resize(1440, 900);
       m_win->showPage(QStringLiteral("compose"));
       m_win->show();
       auto *dock = m_win->findChild<seismic::SeismicSectionDockWidget *>("seismicSectionDock");

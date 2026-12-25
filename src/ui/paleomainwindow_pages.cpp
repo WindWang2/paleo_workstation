@@ -3,6 +3,8 @@
 // 原生地层对比页的中央面与 dock 显隐编排）、地层对比页进出时的 dock
 // 保存/恢复、任务驱动的底栏自动露出。自本体移入，逻辑逐行保持。
 #include "paleomainwindow.h"
+#include "ui/chrome/workbenchshell.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "workspacedockdocuments.h"
 #include "workspacefocus.h"
 #include "workspacelayoutscope.h"
@@ -13,7 +15,6 @@
 #include "subintervalselectorbar.h" // 层段结果刷新窄出口需完整类型
 #include "wellcomposite/derivedsink.h" // 井综合派生 sink 显式接线
 #include "pages/pageshared.h" // kPageIds（页序表）
-#include "paleoribbon.h"      // makeKeyboardReachable（页签命令钮进 Tab 链）
 #include "../qgis/qgiscanvascontroller.h" // 非编辑页停用活动工具
 #include "../qgis/qgislayerprofile.h" // applyPageProfile（页面档案）
 #include "../qgis/qgisprojectservice.h" // 工程在场判定（startup 逃逸）
@@ -79,9 +80,66 @@ void PaleoMainWindow::setWellCompositePanelConfigurator(
 namespace paleo::mainwindow_internal
 {
 
+void raiseTabifiedDock(QMainWindow *window, QDockWidget *dock)
+{
+  if (!dock)
+    return;
+  dock->raise();
+  if (!window || !dock->visibleRegion().isEmpty())
+    return;
+  const QList<QDockWidget *> peers = window->tabifiedDockWidgets(dock);
+  if (peers.isEmpty())
+    return;
+  // Qt 6 在嵌套单子项 QDockAreaLayoutInfo 下 raise() 可能不会切换内部 QTabBar；
+  // 通过匹配标题与同槽对端页签兜底切换当前索引。
+  for (QTabBar *bar : window->findChildren<QTabBar *>(QString(), Qt::FindDirectChildrenOnly))
+  {
+    if (!bar->objectName().isEmpty())
+      continue;
+    int dockIdx = -1;
+    bool hasPeer = false;
+    for (int i = 0; i < bar->count(); ++i)
+    {
+      const QString text = bar->tabText(i);
+      if (text == dock->windowTitle())
+        dockIdx = i;
+      for (const QDockWidget *peer : peers)
+        if (peer && text == peer->windowTitle())
+          hasPeer = true;
+    }
+    if (dockIdx >= 0 && hasPeer)
+    {
+      bar->setCurrentIndex(dockIdx);
+      return;
+    }
+  }
+}
+
 void applyPageDockPolicy(const QString &pageId, const PageDockState &s,
                          QMainWindow *window)
 {
+  if (auto *mw = qobject_cast<PaleoMainWindow *>(window); mw && mw->isWorkbenchShellActive()) {
+    const auto hideManaged = [](PaleoDockWidget *d) { if (d) d->setProgrammaticVisible(false); };
+    hideManaged(s.dataList);
+    hideManaged(s.left);
+    hideManaged(s.right);
+    hideManaged(s.inspector);
+    hideManaged(s.bottom);
+    if (auto *agent = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+            window, QStringLiteral("aiAgentDock"))) {
+      if (auto *pd = qobject_cast<PaleoDockWidget *>(agent)) pd->setProgrammaticVisible(false);
+      else agent->hide();
+    }
+    if (s.wellSection)
+      s.wellSection->setProgrammaticVisible(pageId != QLatin1String("data") &&
+          s.wellSection->userWantsVisible() &&
+          !s.wellSection->property("workspaceCentralDocument").toBool());
+    for (auto *dock : paleo::docking::ShellWidgetRegistry::findAllIn<PaleoDockWidget>(
+             window, QStringLiteral("mappingReference")))
+      if (dock->property("paleo.mappingReference").toBool())
+        dock->setProgrammaticVisible(kEditingToolPages.contains(pageId) && dock->userWantsVisible());
+    return;
+  }
   const bool inWorkspace = pageId != QLatin1String("startup");
   const bool allowDocks = inWorkspace && !s.previewMaximized;
   if (s.right)
@@ -101,11 +159,11 @@ void applyPageDockPolicy(const QString &pageId, const PageDockState &s,
     if (pageId == QLatin1String("data"))
     {
       if (s.dataList && s.dataList->isVisible())
-        s.dataList->raise();
+        raiseTabifiedDock(window, s.dataList);
     }
     else if (s.left && s.left->isVisible())
     {
-      s.left->raise();
+      raiseTabifiedDock(window, s.left);
     }
   }
 
@@ -126,15 +184,18 @@ void applyPageDockPolicy(const QString &pageId, const PageDockState &s,
   }
   // 编图参考面板随地图工作区进出；保留关闭意愿，恢复布局也走同一规则。
   if (window)
-    for (auto *dock : window->findChildren<PaleoDockWidget *>())
+    for (auto *dock : paleo::docking::ShellWidgetRegistry::findAllIn<PaleoDockWidget>(
+             window, QStringLiteral("mappingReference")))
       if (dock->property("paleo.mappingReference").toBool())
         dock->setProgrammaticVisible(kEditingToolPages.contains(pageId) && dock->userWantsVisible());
 }
 
 bool inspectorPrecedesAgent(QMainWindow *window)
 {
-  auto *inspector = window->findChild<QDockWidget *>(QStringLiteral("pagePanelDock"), Qt::FindDirectChildrenOnly);
-  auto *agent = window->findChild<QDockWidget *>(QStringLiteral("aiAgentDock"), Qt::FindDirectChildrenOnly);
+  auto *inspector = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+      window, QStringLiteral("pagePanelDock"));
+  auto *agent = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+      window, QStringLiteral("aiAgentDock"));
   if (inspector && agent && inspector->isVisible() && agent->isVisible() &&
       window->tabifiedDockWidgets(inspector).contains(agent))
     return !inspector->visibleRegion().isEmpty();
@@ -155,7 +216,8 @@ void PaleoMainWindow::showPage(const QString &pageId)
   if (pageId != QLatin1String("data") && m_previewMaximized)
     if (auto *button = m_previewTabs->findChild<QToolButton *>(QStringLiteral("previewMaxButton")))
       button->setChecked(false);
-  auto *agent = findChild<QDockWidget *>(QStringLiteral("aiAgentDock"), Qt::FindDirectChildrenOnly);
+  auto *agent = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+      this, QStringLiteral("aiAgentDock"));
   const bool agentInFront = agent && !agent->visibleRegion().isEmpty();
   const bool inspectorFirst = paleo::mainwindow_internal::inspectorPrecedesAgent(this);
   const bool leavingCorrelation = m_currentPage == QLatin1String("correlation") &&
@@ -177,10 +239,6 @@ void PaleoMainWindow::showPage(const QString &pageId)
                                         m_projectSvc && !m_projectSvc->projectPath().isEmpty());
   }
   // 编图过程不必需预先填写解释说明（解释可后台自动生成，非阻断步骤）。
-
-  // Visualization activation preserves the user's selected Ribbon tools.
-  // 各 attach 后续建的命令钮也要进 Tab 链（幂等，便宜的补漏点）。
-  PaleoRibbon::makeKeyboardReachable(this);
 
   // Scroll hosts isolate content hints; switching a page never resizes a dock.
   if (auto *host = findChild<QWidget *>(QStringLiteral("rightPanelHost")))
@@ -244,6 +302,11 @@ void PaleoMainWindow::showPage(const QString &pageId)
     else if (agentInFront) agent->raise();
     setProperty("inspectorBeforeAgent", false);
   }
+  if (m_workbenchShell) {
+    m_workbenchShell->setStartupMode(false);
+    m_workbenchShell->selectModule(pageId);
+    syncWorkbenchShellState();
+  }
 }
 
 void PaleoMainWindow::syncTaskStatus()
@@ -285,4 +348,8 @@ void PaleoMainWindow::showStartup()
     m_dataListDock->setProgrammaticVisible(false);
   if (m_centerStack)
     m_centerStack->setCurrentIndex(0);
+  if (m_workbenchShell) {
+    m_workbenchShell->setStartupMode(true);
+    syncWorkbenchShellState();
+  }
 }

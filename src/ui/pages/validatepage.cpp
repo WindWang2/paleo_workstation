@@ -182,7 +182,7 @@ ValidatePage::ValidatePage(ValidationWorkflow *wf, QWidget *parent)
   auto *guidance = new QLabel(tr("还没有运行验证，请点击顶部「运行验证」。结果中可按回车或双击定位问题。"), this);
   guidance->setObjectName(QStringLiteral("validationGuidance"));
   guidance->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(guidance, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(guidance);
   lay->addWidget(guidance);
   auto *table = new QTableWidget(0, 4, this);
   table->setObjectName(QStringLiteral("issueTable"));
@@ -495,8 +495,7 @@ void ValidatePage::fillResidualTable(QTableWidget *resTable, const QVariantList 
     {
       auto *reason = new QLabel(m.value(QStringLiteral("reason")).toString(), cell);
       reason->setWordWrap(true);
-      PaleoTheme::applyThemedStyleSheet(
-          reason, [] { return PaleoTheme::mutedCaptionStyleSheet(); }); // text-muted 活体
+      PaleoTheme::styleMutedCaption(reason); // text-muted 活体
       hl->addWidget(reason, 1);
     }
     hl->addStretch(1);

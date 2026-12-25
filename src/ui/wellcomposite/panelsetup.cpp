@@ -25,11 +25,16 @@ namespace {
 // zoom 也走这一行——compactToolbar 只留常用控件，m_lblZoom 不在其中会被
 // 收进「更多」菜单并隐藏，而 zoomChanged/scaleRatioChanged 仍持续写它
 // （#803：缩放读数永久消失且连接死写）。
-void appendReadout(QVBoxLayout *root, QLabel *depth, QLabel *zoom, QLabel *status) {
-  auto *row = new QHBoxLayout;
+QWidget *appendReadout(QVBoxLayout *root, QLabel *depth, QLabel *zoom, QLabel *status, bool skip) {
+  if (skip) return nullptr;
+  auto *bar = new QWidget(root->parentWidget());
+  bar->setObjectName(QStringLiteral("wellCompositeReadoutBar"));
+  auto *row = new QHBoxLayout(bar);
+  row->setContentsMargins(0, 0, 0, 0);
   row->addWidget(depth); row->addWidget(zoom); row->addWidget(status, 1);
-  status->setWordWrap(true); root->addLayout(row);
+  status->setWordWrap(true); root->addWidget(bar);
   depth->show(); zoom->show(); status->show();
+  return bar;
 }
 void compactToolbar(QWidget *topBar, QBoxLayout *layout, const QSet<QWidget *> &frequent) {
   auto *more = new QToolButton(topBar);
@@ -77,14 +82,9 @@ void WellCompositePanel::setupUi()
   rootLay->setSpacing(PaleoTheme::tokens().spacingXs);
 
   // 置顶工具栏
-  auto *topBar = new QWidget(this);
+  m_topBar = new QWidget(this); auto *topBar = m_topBar;
   topBar->setObjectName(QStringLiteral("wellCompositeTopBar"));
-  PaleoTheme::applyThemedStyleSheet(topBar, [] {
-    const auto &t = PaleoTheme::tokens();
-    return QStringLiteral(
-               "#wellCompositeTopBar { background: %1; border-bottom: 1px solid %2; }")
-        .arg(t.surface.name(), t.border.name());
-  });
+  PaleoTheme::styleSurfaceContainer(topBar, PaleoTheme::SurfaceRole::Surface);
   auto *topLay = new QHBoxLayout(topBar);
   topLay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm);
   topLay->setSpacing(PaleoTheme::tokens().spacingSm);
@@ -96,9 +96,7 @@ void WellCompositePanel::setupUi()
 
   // 比例尺选择（可编辑，且随着放大/缩小联动动态更新）
   auto *lblScaleTitle = new QLabel(tr("比例尺:"), topBar);
-  PaleoTheme::applyThemedStyleSheet(lblScaleTitle, [] {
-    return PaleoTheme::mutedCaptionStyleSheet() + PaleoTheme::metricStyleSheet(QStringLiteral(" font-size: {typography.label}pt;"));
-  });
+  PaleoTheme::styleMutedCaption(lblScaleTitle);
   topLay->addWidget(lblScaleTitle);
 
   m_scaleCombo = new QComboBox(topBar);
@@ -108,20 +106,12 @@ void WellCompositePanel::setupUi()
   m_scaleCombo->addItems({QStringLiteral("1:200"), QStringLiteral("1:500"),
                           QStringLiteral("1:1000"), QStringLiteral("1:2000"), tr("自适应")});
   m_scaleCombo->setCurrentText(QStringLiteral("1:500"));
-  PaleoTheme::applyThemedStyleSheet(m_scaleCombo, [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QComboBox { border: 1px solid %1; border-radius: {rounded.sm}px; padding: {spacing.xs}px {spacing.sm}px; font-size: {typography.label}pt; background: %2; }"
-               "QComboBox:hover { border-color: %3; }"))
-        .arg(t.border.name(), t.surface.name(), t.primary.name());
-  });
   topLay->addWidget(m_scaleCombo);
 
   // 缩放控制组
   auto *lblZoomTitle = new QLabel(tr("深度缩放:"), topBar);
-  PaleoTheme::applyThemedStyleSheet(lblZoomTitle, [] {
-    return PaleoTheme::mutedCaptionStyleSheet() + PaleoTheme::metricStyleSheet(QStringLiteral(" font-size: {typography.label}pt; margin-left: {spacing.sm}px;"));
-  });
+  lblZoomTitle->setContentsMargins(PaleoTheme::tokens().spacingSm, 0, 0, 0);
+  PaleoTheme::styleMutedCaption(lblZoomTitle);
   topLay->addWidget(lblZoomTitle);
 
   // goal/ui-experience-polish：旧 btnStyle 字面量（含 :checked 蓝染底）收敛进
@@ -146,19 +136,13 @@ void WellCompositePanel::setupUi()
   m_btnZoomOut->setObjectName(QStringLiteral("btnCompZoomOut"));
   m_btnZoomOut->setText(tr("缩小"));
   m_btnZoomOut->setToolTip(tr("缩小深度 (Ctrl+滚轮下)"));
-  PaleoTheme::applyThemedStyleSheet(m_btnZoomOut, themedBtnStyle);
+  PaleoTheme::styleToolButton(m_btnZoomOut);
   topLay->addWidget(m_btnZoomOut);
 
   m_lblZoom = new QLabel(QStringLiteral("100% (1:500)"), topBar);
   m_lblZoom->setObjectName(QStringLiteral("lblCompZoomFactor"));
-  PaleoTheme::applyThemedStyleSheet(m_lblZoom, [] {
-    const auto &t = PaleoTheme::tokens();
-    // 数值读数走 mono 字族（DESIGN.md 数值/坐标条款）。去掉 min-width:65px：
-    // QSS 最小宽低于文本自然宽时，窄面（1200×700）布局把标签压到 65px 裁字；
-    // QLabel 的自然 minimumSizeHint 即完整文本宽，不需要外加最小宽。
-    return PaleoTheme::metricStyleSheet(QStringLiteral("QLabel { color: %1; font-family: {font.mono}; font-size: {typography.label}pt; }"))
-        .arg(t.text.name());
-  });
+  m_lblZoom->setFont(PaleoTheme::monoFont(PaleoTheme::tokens().labelPt));
+  PaleoTheme::styleTextRole(m_lblZoom, PaleoTheme::TextRole::Normal);
   m_lblZoom->setAlignment(Qt::AlignCenter);
   topLay->addWidget(m_lblZoom);
 
@@ -166,14 +150,14 @@ void WellCompositePanel::setupUi()
   m_btnZoomIn->setObjectName(QStringLiteral("btnCompZoomIn"));
   m_btnZoomIn->setText(tr("放大"));
   m_btnZoomIn->setToolTip(tr("放大深度 (Ctrl+滚轮上)"));
-  PaleoTheme::applyThemedStyleSheet(m_btnZoomIn, themedBtnStyle);
+  PaleoTheme::styleToolButton(m_btnZoomIn);
   topLay->addWidget(m_btnZoomIn);
 
   m_btnResetZoom = new QToolButton(topBar);
   m_btnResetZoom->setObjectName(QStringLiteral("btnCompResetZoom"));
   m_btnResetZoom->setText(tr("全井适应"));
   m_btnResetZoom->setToolTip(tr("点击此键恢复全井段；双击照片放大查看，双击其他道体位置复位"));
-  PaleoTheme::applyThemedStyleSheet(m_btnResetZoom, themedBtnStyle);
+  PaleoTheme::styleToolButton(m_btnResetZoom);
   topLay->addWidget(m_btnResetZoom);
 
   // ---- 深度交互组（D2.x）----
@@ -181,7 +165,7 @@ void WellCompositePanel::setupUi()
   m_btnGoto->setObjectName(QStringLiteral("btnCompGoto"));
   m_btnGoto->setText(tr("跳深度"));
   m_btnGoto->setToolTip(tr("跳转到指定深度 (Ctrl+G)"));
-  PaleoTheme::applyThemedStyleSheet(m_btnGoto, themedBtnStyle);
+  PaleoTheme::styleToolButton(m_btnGoto);
   topLay->addWidget(m_btnGoto);
 
   m_btnBookmarks = new QToolButton(topBar);
@@ -189,7 +173,7 @@ void WellCompositePanel::setupUi()
   m_btnBookmarks->setText(tr("书签"));
   m_btnBookmarks->setToolTip(tr("深度书签：添加/跳转/删除"));
   m_btnBookmarks->setPopupMode(QToolButton::InstantPopup);
-  PaleoTheme::applyThemedStyleSheet(m_btnBookmarks, themedBtnStyle);
+  PaleoTheme::styleToolButton(m_btnBookmarks);
   auto *bmMenu = new QMenu(m_btnBookmarks);
   m_btnBookmarks->setMenu(bmMenu);
   connect(bmMenu, &QMenu::aboutToShow, this, &WellCompositePanel::onBookmarkMenuAboutToShow);
@@ -201,7 +185,7 @@ void WellCompositePanel::setupUi()
   m_btnSnap->setToolTip(tr("深度标尺吸附整刻度与标志层线（D2.1）"));
   m_btnSnap->setCheckable(true);
   m_btnSnap->setChecked(false);
-  PaleoTheme::applyThemedStyleSheet(m_btnSnap, themedBtnStyle);
+  PaleoTheme::styleToolButton(m_btnSnap);
   topLay->addWidget(m_btnSnap);
 
   setupLayoutButtons(topBar, topLay, themedBtnStyle); // 测井道配置 + 恢复默认
@@ -214,7 +198,7 @@ void WellCompositePanel::setupUi()
   m_btnExport->setText(tr("导出"));
   m_btnExport->setToolTip(tr("导出 PDF/PNG/SVG、打印、导出预设管理"));
   m_btnExport->setPopupMode(QToolButton::InstantPopup);
-  PaleoTheme::applyThemedStyleSheet(m_btnExport, themedBtnStyle);
+  PaleoTheme::styleToolButton(m_btnExport);
   auto *exportMenu = new QMenu(m_btnExport);
   QAction *actPdf = exportMenu->addAction(tr("导出 PDF…"));
   QAction *actPng = exportMenu->addAction(tr("导出 PNG (300dpi)…"));
@@ -236,7 +220,7 @@ void WellCompositePanel::setupUi()
   m_btnEdit->setText(tr("TOPs 编辑"));
   m_btnEdit->setToolTip(tr("进入标志层/区间编辑模式：标志层线可拖拽改顶深，区间可编辑"));
   m_btnEdit->setCheckable(true);
-  PaleoTheme::applyThemedStyleSheet(m_btnEdit, themedBtnStyle);
+  PaleoTheme::styleToolButton(m_btnEdit);
   topLay->addWidget(m_btnEdit);
 
   // ---- D1 保存派生版本：意图信号 → 壳 derivedsink 落 catalog DERIVED ----
@@ -246,7 +230,7 @@ void WellCompositePanel::setupUi()
   m_btnSaveDerived->setToolTip(
       tr("将当前编辑保存为派生版本。父版本为源井数据的原始版本，"
          "审计记录写入派生文件的「编辑审计」工作表"));
-  PaleoTheme::applyThemedStyleSheet(m_btnSaveDerived, themedBtnStyle);
+  PaleoTheme::styleToolButton(m_btnSaveDerived);
   connect(m_btnSaveDerived, &QToolButton::clicked, this, [this]() {
     if (!saveDerived())
       m_lblStatus->setText(tr("无可保存的编辑（先在 TOPs 编辑模式修改数据）"));
@@ -258,12 +242,14 @@ void WellCompositePanel::setupUi()
   // D2.11 当前深度读数条：大字号 mono 深度 + 最近标志层名
   m_lblReadout = new QLabel(QStringLiteral("— m"), topBar);
   m_lblReadout->setObjectName(QStringLiteral("lblCompReadout"));
-  PaleoTheme::applyThemedStyleSheet(m_lblReadout, [] {
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-        "QLabel { font-family: '{font.mono}'; font-size: {typography.title}pt; color: %1;"
-        " font-weight: 500; padding: 0 {spacing.sm}px; }"))
-        .arg(PaleoTheme::tokens().text.name());
-  });
+  {
+    QFont f = PaleoTheme::monoFont(PaleoTheme::tokens().titlePt);
+    f.setWeight(QFont::Medium);
+    m_lblReadout->setFont(f);
+  }
+  m_lblReadout->setContentsMargins(PaleoTheme::tokens().spacingSm, 0,
+                                   PaleoTheme::tokens().spacingSm, 0);
+  PaleoTheme::styleTextRole(m_lblReadout, PaleoTheme::TextRole::Normal);
   topLay->addWidget(m_lblReadout);
 
   for (const auto &entry : {qMakePair(QStringLiteral("btnWellAttributes"), tr("岩性与相属性")),
@@ -273,20 +259,18 @@ void WellCompositePanel::setupUi()
     button->setObjectName(entry.first); button->setText(entry.second);
     button->setAccessibleName(entry.second); button->setEnabled(false);
     button->setToolTip(tr("请先打开工程并绑定当前井"));
-    PaleoTheme::applyThemedStyleSheet(button, themedBtnStyle);
+    PaleoTheme::styleToolButton(button);
     topLay->addWidget(button);
   }
 
   // 状态信息显示（悬停深度等）
   m_lblStatus = new QLabel(tr("就绪 | 支持按住拖拽漫游，Ctrl+滚轮缩放"), topBar);
   m_lblStatus->setObjectName(QStringLiteral("lblStatus"));
-  PaleoTheme::applyThemedStyleSheet(m_lblStatus, [] {
-    return PaleoTheme::mutedCaptionStyleSheet() + PaleoTheme::metricStyleSheet(QStringLiteral(" font-size: {typography.label}pt;"));
-  });
+  PaleoTheme::styleMutedCaption(m_lblStatus);
   topLay->addWidget(m_lblStatus);
-
   compactToolbar(topBar, topLay, {m_lblWellName, m_scaleCombo, m_btnResetZoom, m_btnGoto, m_btnConfigCurves, m_btnPredictFacies, m_btnExport});
-  rootLay->addWidget(topBar); if (!m_wholeWellPreview) appendReadout(rootLay, m_lblReadout, m_lblZoom, m_lblStatus);
+  m_topBarRow = new PaleoToolRow(topBar, this); rootLay->addWidget(m_topBarRow);
+  m_readoutBar = appendReadout(rootLay, m_lblReadout, m_lblZoom, m_lblStatus, m_wholeWellPreview);
   m_faciesStatus = new QLabel(this);
   m_faciesStatus->setObjectName(QStringLiteral("lblFaciesPredictionStatus"));
   m_faciesStatus->setWordWrap(true);
@@ -414,12 +398,13 @@ namespace WellComposite
 {
 void WellCompositePanel::setupLayoutButtons(QWidget *topBar, QBoxLayout *topLay, const std::function<QString()> &style)
 {
+  Q_UNUSED(style);
   // 测井道配置与排列管理按钮
   m_btnConfigCurves = new QToolButton(topBar);
   m_btnConfigCurves->setObjectName(QStringLiteral("btnConfigCurves"));
   m_btnConfigCurves->setText(tr("测井道配置"));
   m_btnConfigCurves->setToolTip(tr("打开测井道配置与排列管理：支持调整所有井道顺序、合并与解散测井曲线道"));
-  PaleoTheme::applyThemedStyleSheet(m_btnConfigCurves, style);
+  PaleoTheme::styleToolButton(m_btnConfigCurves);
   topLay->addWidget(m_btnConfigCurves);
   // 一键恢复默认测井查看（仅当前布局偏离默认模板时可用）
   m_btnDefaultLayout = new QToolButton(topBar);
@@ -428,7 +413,7 @@ void WellCompositePanel::setupLayoutButtons(QWidget *topBar, QBoxLayout *topLay,
   m_btnDefaultLayout->setAccessibleName(tr("恢复默认测井查看"));
   m_btnDefaultLayout->setToolTip(tr("一键恢复默认测井查看：深度道、地层道、岩性道、三个测井曲线道（有 GR 时含 GR）、沉积相（相/亚相/微相）、层序（有数据时）"));
   m_btnDefaultLayout->setEnabled(false);
-  PaleoTheme::applyThemedStyleSheet(m_btnDefaultLayout, style);
+  PaleoTheme::styleToolButton(m_btnDefaultLayout);
   topLay->addWidget(m_btnDefaultLayout);
 }
 

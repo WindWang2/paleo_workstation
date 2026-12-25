@@ -10,6 +10,7 @@
 #include "../../qgis/seismicsectionmapoverlay.h"
 #include "../../services/host/ipaleoappcontext.h"
 #include "../../services/workspace/viewdescriptor.h"
+#include "../../ui/docking/shellwidgetregistry.h"
 #include "../../ui/host/ipaleoshellhost.h"
 #include "../../ui/notifications/paleonotify.h"
 #include "../../ui/seismic3d/seismic3dviewpanel.h"
@@ -69,7 +70,8 @@ void bindProjectSectionTo3DCommand(
                                   ? safeCtl->activeSectionId()
                                   : params.value(QStringLiteral("sectionId")).toString().trimmed();
         const auto *sec = safeCtl->sectionById(secId);
-        auto *panel3d = safeMw->findChild<seismic::Seismic3DViewPanel *>();
+        auto *panel3d = paleo::docking::ShellWidgetRegistry::findIn<seismic::Seismic3DViewPanel>(
+            safeMw, QStringLiteral("seismic3dPanel"));
         if (!sec || !sec->planar.isValid() || !panel3d || !panel3d->volume() ||
             !panel3d->volume()->IsLoaded() || !panel3d->volume()->Index()) {
           PaleoNotify::warning(safeMw,
@@ -296,7 +298,8 @@ void wireSeismicOutlineAndInspector(
                                             QVariantMap{{QStringLiteral("sectionId"), otherId}});
                      });
   }
-  if (auto *inspector = mw->findChild<WorkspaceInspectorPanel *>(QStringLiteral("workspaceInspectorPanel"))) {
+  if (auto *inspector = paleo::docking::ShellWidgetRegistry::findIn<WorkspaceInspectorPanel>(
+          mw, QStringLiteral("workspaceInspectorPanel"))) {
     auto *secInspector = new seismic::SeismicSectionInspectorWidget(controller, inspector);
     secInspector->setReadOnly(shell.isProjectReadOnly());
     inspector->registerViewExtensionWidget(

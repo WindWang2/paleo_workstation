@@ -1,4 +1,4 @@
-# cmake/paleo-dependencies.cmake — 外部依赖探测：QGIS/Qt/GDAL/GEOS/QScintilla、4 层依赖伞、vendored 库（SARibbon/segyio/glm/sbm/ORT）
+# cmake/paleo-dependencies.cmake — 外部依赖探测：QGIS/Qt/GDAL/GEOS/QScintilla、4 层依赖伞、vendored 库（segyio/glm/sbm/ORT）
 # 由根 CMakeLists.txt 按顺序 include()（纯结构拆分，语义与拆分前逐行一致）。
 # 注意：include() 不开新作用域，CMAKE_SOURCE_DIR 仍是仓库根。
 # 文件名刻意不用 extra- 前缀——extra-*.cmake 受 _paleo_extra_manifest 防漏对账。
@@ -137,43 +137,6 @@ target_link_libraries(paleo_qgis_iface INTERFACE paleo_qgis_core_deps paleo_ui_d
 # GPKG fixture fallback
 set(FIXTURE_GPKG ${CMAKE_SOURCE_DIR}/testdata/fixture.gpkg)
 
-# ---- ui/ribbon：SARibbon v2.9.5（vendor/saribbon，MIT，amalgamated 单文件） ----
-# Phase 4：独立 SHARED DLL（bin/paleo_saribbon.dll），供 paleo_ui_kit / paleo_shell /
-# 插件与测试复用同一份 SARibbon Q_OBJECT staticMetaObject 与 SARibbonResource qrc。
-add_library(paleo_saribbon SHARED vendor/saribbon/SARibbon.h vendor/saribbon/SARibbon.cpp)
-target_include_directories(paleo_saribbon SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/vendor/saribbon)
-target_compile_definitions(paleo_saribbon
-  PUBLIC
-    SA_RIBBON_BAR_SHARED_LIB
-    SARIBBON_USE_3RDPARTY_FRAMELESSHELPER=0
-  PRIVATE
-    SA_RIBBON_BAR_MAKE_LIB
-    SA_COLOR_WIDGETS_MAKE_LIB)
-target_link_libraries(paleo_saribbon PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets)
-target_compile_options(paleo_saribbon PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>) # 第三方源不改，静音其告警
-set_target_properties(paleo_saribbon PROPERTIES
-  WINDOWS_EXPORT_ALL_SYMBOLS ON
-  RUNTIME_OUTPUT_DIRECTORY "${PALEO_RUNTIME_BIN_DIR}"
-  LIBRARY_OUTPUT_DIRECTORY "${PALEO_RUNTIME_BIN_DIR}"
-  ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
-)
-if(NOT WIN32)
-  set(_paleo_saribbon_install_rpath
-    "$ORIGIN"
-    "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}"
-    "$ORIGIN/../lib")
-  list(REMOVE_DUPLICATES _paleo_saribbon_install_rpath)
-  set_target_properties(paleo_saribbon PROPERTIES
-    BUILD_RPATH "$ORIGIN"
-    INSTALL_RPATH "${_paleo_saribbon_install_rpath}"
-    INSTALL_RPATH_USE_LINK_PATH FALSE
-  )
-endif()
-install(TARGETS paleo_saribbon
-  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
-
 # ---- vendor/segyio: segyio v2.0.0-alpha.1 C library（本地补丁见 vendor/segyio/PATCHES.md）----
 add_library(paleo_segyio STATIC vendor/segyio/src/segy.c)
 target_include_directories(paleo_segyio SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/vendor/segyio/include)
@@ -193,6 +156,69 @@ set_target_properties(paleo_segyio PROPERTIES AUTOMOC OFF AUTORCC OFF AUTOUIC OF
 # ---- vendor/glm: OpenGL Mathematics (header-only) ----
 add_library(paleo_glm INTERFACE)
 target_include_directories(paleo_glm SYSTEM INTERFACE ${CMAKE_SOURCE_DIR}/vendor/glm)
+
+# ---- Qlementine / qlementine-icons / ADS / QWindowKit（源码随仓 vendored，钉版见 vendor/manifest.json） ----
+set(PALEO_UI_SHELL_DEPS_DIR "${CMAKE_SOURCE_DIR}/vendor"
+    CACHE PATH "Vendored ui-shell dependencies root (qlementine, qlementine-icons, qt-advanced-docking-system, qwindowkit)")
+
+function(_paleo_silence_thirdparty_dir dir)
+  get_property(_subdirs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)
+  foreach(_s IN LISTS _subdirs)
+    _paleo_silence_thirdparty_dir("${_s}")
+  endforeach()
+  get_property(_targets DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
+  foreach(_t IN LISTS _targets)
+    get_target_property(_type "${_t}" TYPE)
+    if(NOT _type STREQUAL "INTERFACE_LIBRARY" AND NOT _type STREQUAL "UTILITY")
+      set_target_properties("${_t}" PROPERTIES POSITION_INDEPENDENT_CODE ON)
+      target_compile_options("${_t}" PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>)
+    endif()
+  endforeach()
+endfunction()
+
+function(_paleo_add_uishell_dep name dir)
+  if(NOT IS_DIRECTORY "${PALEO_UI_SHELL_DEPS_DIR}/${dir}")
+    message(FATAL_ERROR
+      "Missing vendored dependency '${dir}' in ${PALEO_UI_SHELL_DEPS_DIR}. "
+      "Restore vendor/${dir} from git or set -DPALEO_UI_SHELL_DEPS_DIR=<path>.")
+  endif()
+  # 中文 cl 的 /showIncludes 为 GBK，MinGW ccache 解析会崩；函数作用域仅对第三方目标摘除。
+  set(CMAKE_C_COMPILER_LAUNCHER "")
+  set(CMAKE_CXX_COMPILER_LAUNCHER "")
+  set(BUILD_SHARED_LIBS OFF)
+  add_subdirectory("${PALEO_UI_SHELL_DEPS_DIR}/${dir}"
+                   "${CMAKE_BINARY_DIR}/_paleo_thirdparty/${name}"
+                   EXCLUDE_FROM_ALL)
+  _paleo_silence_thirdparty_dir("${CMAKE_BINARY_DIR}/_paleo_thirdparty/${name}")
+endfunction()
+
+if(NOT TARGET qlementine)
+  set(QLEMENTINE_SANDBOX OFF)
+  set(QLEMENTINE_SHOWCASE OFF)
+  _paleo_add_uishell_dep(qlementine "qlementine")
+endif()
+
+if(NOT TARGET qlementine-icons)
+  set(QLEMENTINE_ICONS_SANDBOX OFF)
+  _paleo_add_uishell_dep(qlementine-icons "qlementine-icons")
+endif()
+
+if(NOT TARGET ads::qtadvanceddocking)
+  set(BUILD_STATIC ON)
+  set(BUILD_EXAMPLES OFF)
+  _paleo_add_uishell_dep(qtadvanceddocking "qt-advanced-docking-system")
+endif()
+
+if(WIN32 AND NOT TARGET QWindowKit::Widgets)
+  set(QWINDOWKIT_BUILD_STATIC ON)
+  set(QWINDOWKIT_BUILD_WIDGETS ON)
+  set(QWINDOWKIT_BUILD_QUICK OFF)
+  set(QWINDOWKIT_BUILD_EXAMPLES OFF)
+  set(QWINDOWKIT_BUILD_TESTS OFF)
+  set(QWINDOWKIT_BUILD_DOCUMENTATIONS OFF)
+  set(QWINDOWKIT_INSTALL OFF)
+  _paleo_add_uishell_dep(qwindowkit "qwindowkit")
+endif()
 
 # ---- vendor/sbm: Seismic-Body-Management engine（Data/Sgy + Engine + Render/ColorMap） ----
 # 上游 SeismicF3Viewer 的 headless 地震引擎，溯源与本地补丁见 vendor/sbm/{README,PATCHES}.md。

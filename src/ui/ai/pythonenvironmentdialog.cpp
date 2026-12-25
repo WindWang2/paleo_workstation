@@ -9,6 +9,7 @@
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
 #include <QProgressBar>
@@ -64,6 +65,8 @@ PythonEnvironmentDialog::PythonEnvironmentDialog(QWidget *parent) : QDialog(pare
   m_details = new QTreeWidget(contents);
   m_details->setObjectName(QStringLiteral("pythonEnvironmentDiagnostics"));
   m_details->setHeaderLabels({tr("诊断项"), tr("实际状态")});
+  m_details->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+  m_details->header()->setSectionResizeMode(1, QHeaderView::Stretch);
   m_details->setRootIsDecorated(true); m_details->setAlternatingRowColors(false);
   body->addWidget(m_details);
   scroll->setWidget(contents); root->addWidget(scroll, 1);
@@ -73,6 +76,11 @@ PythonEnvironmentDialog::PythonEnvironmentDialog(QWidget *parent) : QDialog(pare
   m_progress = new QProgressBar(this); m_progress->setRange(0, 0); m_progress->setVisible(false);
   root->addWidget(m_progress);
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
+  if (auto *closeBtn = buttons->button(QDialogButtonBox::Close)) {
+    closeBtn->setText(tr("关闭"));
+    closeBtn->setAutoDefault(false);
+    closeBtn->setDefault(false);
+  }
   connect(buttons, &QDialogButtonBox::rejected, this, &PythonEnvironmentDialog::reject);
   root->addWidget(buttons);
   if (const auto *screen = QGuiApplication::primaryScreen()) {
@@ -100,6 +108,8 @@ void PythonEnvironmentDialog::buildInstall(QVBoxLayout *root) {
   auto *layout = new QFormLayout(m_installForm); layout->setSpacing(PaleoTheme::tokens().spacingSm);
   m_package = field(m_installForm, "pythonDeliveryPackage");
   auto *pickPackage = new QPushButton(tr("选择包…"), m_installForm);
+  pickPackage->setAutoDefault(false);
+  pickPackage->setDefault(false);
   auto *packageRow = new QHBoxLayout; packageRow->addWidget(m_package, 1); packageRow->addWidget(pickPackage);
   connect(pickPackage, &QPushButton::clicked, this, [this] {
     const auto path = QFileDialog::getOpenFileName(this, tr("选择离线环境包"));
@@ -110,12 +120,15 @@ void PythonEnvironmentDialog::buildInstall(QVBoxLayout *root) {
   m_store = field(m_installForm, "pythonDeliveryStore");
   m_store->setToolTip(tr("使用专用安装目录；运行时和可信模板分别安装。"));
   auto *pickStore = new QPushButton(tr("选择目录…"), m_installForm);
+  pickStore->setAutoDefault(false);
+  pickStore->setDefault(false);
   auto *storeRow = new QHBoxLayout; storeRow->addWidget(m_store, 1); storeRow->addWidget(pickStore);
   connect(pickStore, &QPushButton::clicked, this, [this] {
     const auto path = QFileDialog::getExistingDirectory(this, tr("选择专用安装目录"));
     if (!path.isEmpty()) m_store->setText(path);
   });
   m_install = new QPushButton(tr("安装"), m_installForm); m_install->setObjectName(QStringLiteral("pythonDeliveryInstall"));
+  m_install->setAutoDefault(false); m_install->setDefault(false);
   connect(m_install, &QPushButton::clicked, this, [this] {
     if (!m_busy) emit installRequested(m_package->text(), m_packageAnchor->text(), m_store->text());
   });

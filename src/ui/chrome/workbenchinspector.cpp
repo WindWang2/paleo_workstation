@@ -165,6 +165,7 @@ void WorkbenchInspector::setTaskParamsWidget(QWidget *widget) {
     m_taskParamsWidget->show();
     syncTaskParamsGeometry();
   }
+  syncTaskButtonState();
 }
 
 bool WorkbenchInspector::eventFilter(QObject *watched, QEvent *event) {
@@ -207,6 +208,9 @@ void WorkbenchInspector::setCommandBridge(const WorkbenchCommandBridge &bridge) 
 void WorkbenchInspector::syncTaskButtonState() {
   if (!m_runBtn)
     return;
+  const bool hostedTaskPanel =
+      m_taskParamsWidget && m_taskParamsWidget->objectName() == QLatin1String("rightPanelHost");
+  m_runBtn->setVisible(!hostedTaskPanel);
   if (m_activeTaskCommandId.isEmpty()) {
     m_runBtn->setEnabled(false);
     m_runBtn->setText(tr("运行任务"));

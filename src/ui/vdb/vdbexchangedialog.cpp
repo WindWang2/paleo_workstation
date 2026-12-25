@@ -46,16 +46,25 @@ VdbExchangeDialog::VdbExchangeDialog(QWidget *page, const QString &title, bool s
   if (showRecordsButton) {
     m_recordsButton = new QPushButton(tr("传输记录"), bar);
     m_recordsButton->setObjectName(QStringLiteral("vdbRecordsButton"));
+    m_recordsButton->setAutoDefault(false);
+    m_recordsButton->setDefault(false);
     barLayout->addWidget(m_recordsButton);
     connect(m_recordsButton, &QPushButton::clicked, this, &VdbExchangeDialog::recordsRequested);
   }
 
   m_connectionButton = new QPushButton(tr("连接设置…"), bar);
   m_connectionButton->setObjectName(QStringLiteral("vdbConnectionSettings"));
+  m_connectionButton->setAutoDefault(false);
+  m_connectionButton->setDefault(false);
   barLayout->addWidget(m_connectionButton);
   connect(m_connectionButton, &QPushButton::clicked, this, &VdbExchangeDialog::settingsRequested);
 
   outer->addWidget(bar);
+
+  auto *divider = new QFrame(this);
+  divider->setFrameShape(QFrame::HLine);
+  divider->setFrameShadow(QFrame::Plain);
+  outer->addWidget(divider);
 
   m_scroll = new QScrollArea(this);
   m_scroll->setWidgetResizable(true);
@@ -63,7 +72,7 @@ VdbExchangeDialog::VdbExchangeDialog(QWidget *page, const QString &title, bool s
 
   m_content = new QWidget(m_scroll);
   auto *contentLayout = new QVBoxLayout(m_content);
-  contentLayout->setContentsMargins(tokens.spacingMd, 0, tokens.spacingMd, tokens.spacingMd);
+  contentLayout->setContentsMargins(tokens.spacingMd, tokens.spacingSm, tokens.spacingMd, tokens.spacingMd);
   contentLayout->setSpacing(0);
   if (m_page) {
     m_page->setParent(m_content);

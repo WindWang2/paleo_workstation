@@ -53,6 +53,8 @@ VdbPreviewDialog::VdbPreviewDialog(QWidget *parent) : QDialog(parent) {
   auto *buttons = new QHBoxLayout;
   buttons->setContentsMargins(0, 0, 0, 0);
   auto *close = new QPushButton(tr("关闭"), this);
+  close->setAutoDefault(false);
+  close->setDefault(false);
   buttons->addStretch(1);
   buttons->addWidget(close);
   root->addLayout(buttons);

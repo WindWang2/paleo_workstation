@@ -179,7 +179,19 @@ void WorkspaceContextBar::updateModePill() {
   }
 }
 
+void WorkspaceContextBar::setSuppressedByShell(bool suppressed) {
+  if (m_suppressedByShell == suppressed) {
+    return;
+  }
+  m_suppressedByShell = suppressed;
+  updateBarVisibility();
+}
+
 void WorkspaceContextBar::updateBarVisibility() {
+  if (m_suppressedByShell) {
+    setVisible(false);
+    return;
+  }
   const bool anyVisible = !m_viewBadge->isHidden() ||
                           !m_toolsStack->isHidden() ||
                           (m_channelPill && !m_channelPill->isHidden()) ||

@@ -45,9 +45,15 @@ bool sameFilterSelection(const VdbLastSelection &a, const VdbLastSelection &b) {
 
 int uniqueAuthorizedDatasetCount(const VdbCatalogSnapshot &snapshot) {
   QSet<QString> uniqueIds;
-  for (const VdbDataset &dataset : snapshot.datasets)
-    if (!dataset.typeId.isEmpty()) uniqueIds.insert(dataset.typeId);
-  return uniqueIds.isEmpty() ? snapshot.datasets.size() : uniqueIds.size();
+  for (const VdbDataset &dataset : snapshot.datasets) {
+    const QString key = !dataset.typeId.isEmpty() ? dataset.typeId : dataset.typeCode;
+    if (!key.isEmpty()) uniqueIds.insert(key);
+  }
+  for (const VdbDataset &dataset : snapshot.uploadDatasets) {
+    const QString key = !dataset.typeId.isEmpty() ? dataset.typeId : dataset.typeCode;
+    if (!key.isEmpty()) uniqueIds.insert(key);
+  }
+  return uniqueIds.isEmpty() ? qMax(snapshot.datasets.size(), snapshot.uploadDatasets.size()) : uniqueIds.size();
 }
 
 void presentDialog(QDialog *dlg) {

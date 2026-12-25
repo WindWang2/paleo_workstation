@@ -61,8 +61,9 @@ QWidget *VdbUploadPage::buildList() {
   auto *box = new QWidget(this);
   box->setObjectName(QStringLiteral("vdbUploadList"));
   auto *layout = new QVBoxLayout(box);
-  layout->setContentsMargins(0, 0, 0, 0);
-  layout->setSpacing(PaleoTheme::tokens().spacingSm);
+  const auto &tokens = PaleoTheme::tokens();
+  layout->setContentsMargins(tokens.spacingXs, 0, 0, 0);
+  layout->setSpacing(tokens.spacingSm);
 
   auto *title = new QLabel(tr("数据列表"), box);
   title->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
@@ -80,11 +81,25 @@ QWidget *VdbUploadPage::buildList() {
     hDataset->setForeground(PaleoTheme::tokens().errorText);
   m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
   m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-  m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
-  m_table->horizontalHeader()->setSectionResizeMode(kColCheck, QHeaderView::ResizeToContents);
-  m_table->horizontalHeader()->setSectionResizeMode(kColEdit, QHeaderView::ResizeToContents);
-  m_table->horizontalHeader()->setSectionResizeMode(kColDelete, QHeaderView::ResizeToContents);
-  m_table->horizontalHeader()->setSectionResizeMode(kColName, QHeaderView::Stretch);
+  auto *hdr = m_table->horizontalHeader();
+  hdr->setMinimumSectionSize(28);
+  hdr->setStretchLastSection(false);
+  hdr->setSectionResizeMode(QHeaderView::Interactive);
+  hdr->setSectionResizeMode(kColCheck, QHeaderView::Fixed);
+  hdr->setSectionResizeMode(kColName, QHeaderView::Stretch);
+  hdr->setSectionResizeMode(kColBot, QHeaderView::ResizeToContents);
+  hdr->setSectionResizeMode(kColFilePath, QHeaderView::Stretch);
+  hdr->setSectionResizeMode(kColSize, QHeaderView::ResizeToContents);
+  hdr->setSectionResizeMode(kColStatus, QHeaderView::ResizeToContents);
+  hdr->setSectionResizeMode(kColEdit, QHeaderView::Fixed);
+  hdr->setSectionResizeMode(kColDelete, QHeaderView::Fixed);
+  hdr->resizeSection(kColCheck, 32);
+  hdr->resizeSection(kColDataset, 100);
+  hdr->resizeSection(kColObject, 84);
+  hdr->resizeSection(kColWorkArea, 76);
+  hdr->resizeSection(kColProject, 76);
+  hdr->resizeSection(kColEdit, 60);
+  hdr->resizeSection(kColDelete, 60);
 
   m_empty = new QLabel(tr("在左侧勾选数据集或从项目添加要上传的数据"), box);
   m_empty->setObjectName(QStringLiteral("vdbUploadEmptyState"));
@@ -124,15 +139,25 @@ QWidget *VdbUploadPage::buildList() {
   m_actionGrid->setSpacing(PaleoTheme::tokens().spacingXs);
   m_selectAll = new QPushButton(tr("全选"), box);
   m_selectAll->setObjectName(QStringLiteral("vdbUploadSelectAll"));
+  m_selectAll->setAutoDefault(false);
+  m_selectAll->setDefault(false);
   m_clearAll = new QPushButton(tr("取消全选"), box);
   m_clearAll->setObjectName(QStringLiteral("vdbUploadClearAll"));
+  m_clearAll->setAutoDefault(false);
+  m_clearAll->setDefault(false);
   m_removeSucceeded = new QPushButton(tr("移除上传成功数据"), box);
   m_removeSucceeded->setObjectName(QStringLiteral("vdbUploadRemoveSucceeded"));
+  m_removeSucceeded->setAutoDefault(false);
+  m_removeSucceeded->setDefault(false);
   m_cancel = new QPushButton(tr("取消"), box);
   m_cancel->setObjectName(QStringLiteral("vdbUploadCancel"));
+  m_cancel->setAutoDefault(false);
+  m_cancel->setDefault(false);
   m_cancel->setEnabled(false);
   m_preview = new QPushButton(tr("预览"), box);
   m_preview->setObjectName(QStringLiteral("vdbUploadPreview"));
+  m_preview->setAutoDefault(false);
+  m_preview->setDefault(false);
   m_submit = new QPushButton(tr("提交"), box);
   m_submit->setObjectName(QStringLiteral("vdbSubmitButton"));
   vdbMarkPrimaryButton(m_submit);
@@ -294,10 +319,14 @@ void VdbUploadPage::rebuildRows() {
     for (int c = kColName; c <= kColStatus; ++c) m_table->setItem(row, c, new QTableWidgetItem);
 
     auto *editBtn = new QPushButton(tr("编辑"), m_table);
+    editBtn->setAutoDefault(false);
+    editBtn->setDefault(false);
     connect(editBtn, &QPushButton::clicked, this, [this, row] { emit editItemRequested(row); });
     m_table->setCellWidget(row, kColEdit, editBtn);
 
     auto *delBtn = new QPushButton(tr("删除"), m_table);
+    delBtn->setAutoDefault(false);
+    delBtn->setDefault(false);
     connect(delBtn, &QPushButton::clicked, this, [this, row] { removeRowAt(row); });
     m_table->setCellWidget(row, kColDelete, delBtn);
 
@@ -320,6 +349,7 @@ void VdbUploadPage::updateRow(int row) {
   m_table->item(row, kColObject)->setText(entry.objectName.isEmpty() ? entry.wellName : entry.objectName);
   m_table->item(row, kColWorkArea)->setText(entry.workArea);
   m_table->item(row, kColFilePath)->setText(entry.filePath);
+  m_table->item(row, kColFilePath)->setToolTip(entry.filePath);
   m_table->item(row, kColSize)->setText(formatBytes(entry.bytes));
   m_table->item(row, kColProject)->setText(entry.projectName);
 

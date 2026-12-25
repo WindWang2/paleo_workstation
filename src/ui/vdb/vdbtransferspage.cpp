@@ -82,16 +82,17 @@ VdbTransferRecordsPage::VdbTransferRecordsPage(QWidget *parent) : QWidget(parent
   m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
   m_table->verticalHeader()->hide();
   auto *header = m_table->horizontalHeader();
+  header->setMinimumSectionSize(44);
   header->setStretchLastSection(false);
   header->setSectionResizeMode(QHeaderView::Interactive);
   header->setSectionResizeMode(kName, QHeaderView::Stretch);
-  header->resizeSection(kTime, 132);
+  header->resizeSection(kTime, 136);
   header->resizeSection(kDirection, 56);
-  header->resizeSection(kDataset, 72);
-  header->resizeSection(kObject, 140);
-  header->resizeSection(kStage, 92);
-  header->resizeSection(kError, 240);
-  header->resizeSection(kAction, 300);
+  header->resizeSection(kDataset, 76);
+  header->resizeSection(kObject, 120);
+  header->resizeSection(kStage, 88);
+  header->resizeSection(kError, 200);
+  header->resizeSection(kAction, 96);
   m_content->addWidget(m_table);
 
   auto *emptyPage = new QWidget(m_content);
@@ -221,10 +222,14 @@ void VdbTransferRecordsPage::fillActions(int row, const QString &transferId, Act
   if (action == Action::None) return;
   auto *cell = new QWidget(m_table);
   auto *layout = new QHBoxLayout(cell);
-  layout->setContentsMargins(0, 0, 0, 0);
-  layout->setSpacing(PaleoTheme::tokens().spacingXs);
+  const auto &tokens = PaleoTheme::tokens();
+  layout->setContentsMargins(tokens.spacingXs, 0, tokens.spacingXs, 0);
+  layout->setSpacing(tokens.spacingXs);
+  layout->setAlignment(Qt::AlignVCenter);
   const auto add = [cell, layout, this](const QString &text, const std::function<void()> &slot) {
     auto *button = new QPushButton(text, cell);
+    button->setAutoDefault(false);
+    button->setDefault(false);
     connect(button, &QPushButton::clicked, this, [slot] { slot(); });
     layout->addWidget(button);
   };

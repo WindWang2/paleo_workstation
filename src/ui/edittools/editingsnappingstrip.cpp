@@ -35,6 +35,7 @@ QToolButton *makeStripButton(const QString &objName, const QString &text,
   btn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   btn->setIcon(PaleoIcons::qgisTheme(iconName));
   btn->setIconSize(QSize(14, 14));
+  btn->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
   return btn;
 }
 
@@ -64,7 +65,7 @@ void EditingSnappingStrip::buildUi()
 {
   const auto &t = PaleoTheme::tokens();
   auto *lay = new QHBoxLayout(this);
-  lay->setContentsMargins(t.spacingSm, 2, t.spacingSm, 2);
+  lay->setContentsMargins(t.spacingSm, 0, t.spacingSm, 0);
   lay->setSpacing(t.spacingXs);
 
   m_snapBtn = makeStripButton(QStringLiteral("snappingToggleButton"), tr("磁吸"),
@@ -78,6 +79,7 @@ void EditingSnappingStrip::buildUi()
 
   m_scopeCombo = new QComboBox(this);
   m_scopeCombo->setObjectName(QStringLiteral("snappingScopeCombo"));
+  m_scopeCombo->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
   m_scopeCombo->setToolTip(tr("磁吸作用图层范围"));
   m_scopeCombo->addItem(tr("当前层"), static_cast<int>(paleo::editing::SnappingScope::ActiveLayer));
   m_scopeCombo->addItem(tr("全部层"), static_cast<int>(paleo::editing::SnappingScope::AllLayers));
@@ -150,7 +152,7 @@ void EditingSnappingStrip::buildUi()
   m_tolSpin->setSingleStep(1.0);
   m_tolSpin->setFont(PaleoTheme::monoFont());
   m_tolSpin->setToolTip(tr("磁吸捕捉容差数值"));
-  m_tolSpin->setMaximumWidth(68);
+  m_tolSpin->setMaximumWidth(72);
   lay->addWidget(m_tolSpin);
   connect(m_tolSpin, &QDoubleSpinBox::valueChanged, this, [this](double val) {
     if (m_snappingSvc)
@@ -159,6 +161,7 @@ void EditingSnappingStrip::buildUi()
 
   m_unitCombo = new QComboBox(this);
   m_unitCombo->setObjectName(QStringLiteral("snappingUnitCombo"));
+  m_unitCombo->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
   m_unitCombo->setToolTip(tr("磁吸捕捉容差单位"));
   m_unitCombo->addItem(tr("px"), static_cast<int>(paleo::editing::SnappingUnit::Pixels));
   m_unitCombo->addItem(tr("m"), static_cast<int>(paleo::editing::SnappingUnit::LayerUnits));
@@ -198,6 +201,7 @@ void EditingSnappingStrip::buildUi()
 
   m_avoidCombo = new QComboBox(this);
   m_avoidCombo->setObjectName(QStringLiteral("avoidIntersectionsCombo"));
+  m_avoidCombo->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
   m_avoidCombo->setToolTip(tr("新绘制或整形面要素的重叠避让策略"));
   m_avoidCombo->addItem(tr("允许重叠"),
                         static_cast<int>(paleo::editing::AvoidIntersectionsMode::Allow));

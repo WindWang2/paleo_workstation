@@ -2,6 +2,7 @@
 #include "vdbprojectpicker.h"
 
 #include "../paleotheme.h"
+#include "vdbwidgets.h"
 
 #include <QHash>
 #include <QHBoxLayout>
@@ -58,9 +59,11 @@ VdbProjectPicker::VdbProjectPicker(QWidget *parent) : QDialog(parent) {
   buttons->setSpacing(tokens.spacingSm);
   buttons->addStretch(1);
   auto *cancel = new QPushButton(tr("取消"), this);
+  cancel->setAutoDefault(false);
+  cancel->setDefault(false);
   m_accept = new QPushButton(tr("添加"), this);
   m_accept->setObjectName(QStringLiteral("vdbPickerAccept"));
-  m_accept->setDefault(true);
+  vdbMarkPrimaryButton(m_accept);
   buttons->addWidget(cancel);
   buttons->addWidget(m_accept);
   layout->addLayout(buttons);

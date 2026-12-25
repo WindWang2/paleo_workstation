@@ -22,6 +22,7 @@ signals:
   void applyRequested(bool save);
 private:
   void applyPreset(int index);
+  void syncTlsFieldsState();
   void reject() override;
   void closeEvent(QCloseEvent *event) override;
   QComboBox *m_environment = nullptr;
@@ -29,7 +30,9 @@ private:
   QLineEdit *m_softwareVersion = nullptr;
   QLineEdit *m_baseUrl = nullptr;
   QLineEdit *m_trustAnchor = nullptr;
+  QPushButton *m_trustAnchorBrowse = nullptr;
   QLineEdit *m_intermediateCa = nullptr;
+  QPushButton *m_intermediateCaBrowse = nullptr;
   QSpinBox *m_helperPort = nullptr;
   QSpinBox *m_timeout = nullptr;
   QCheckBox *m_entryEnabled = nullptr;

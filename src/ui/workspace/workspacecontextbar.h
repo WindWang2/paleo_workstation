@@ -36,6 +36,7 @@ public:
                         bool editing = false,
                         paleo::workspace::IPaleoView *activeView = nullptr);
   void clearCachedViewTools(const QString &viewInstanceId);
+  void setSuppressedByShell(bool suppressed);
 
   bool isStratigraphicBarVisible() const;
   QString activeViewTypeId() const { return m_activeViewTypeId; }
@@ -64,4 +65,5 @@ private:
   QString m_activeViewTypeId;
   bool m_readOnly = false;
   bool m_editing = false;
+  bool m_suppressedByShell = false;
 };

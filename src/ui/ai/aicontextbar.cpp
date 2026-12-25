@@ -1,8 +1,11 @@
 // 层：视图
 #include "aicontextbar.h"
+#include "../paleoicons.h"
 #include "../paleotheme.h"
 
 #include <QLabel>
+#include <QResizeEvent>
+#include <QShowEvent>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -34,7 +37,7 @@ AiContextBar::AiContextBar(QWidget *parent) : QWidget(parent) {
         .arg(PaleoTheme::tokens().surfaceAlt.name());
   });
   auto *rowLayout = new QHBoxLayout(row);
-  rowLayout->setContentsMargins(tokens.spacingXs, 0, 0, 0);
+  rowLayout->setContentsMargins(tokens.spacingSm, 0, tokens.spacingXs, 0);
   rowLayout->setSpacing(tokens.spacingXs);
   m_summary = new QLabel(row);
   m_summary->setObjectName(QStringLiteral("aiContextSummary"));
@@ -51,7 +54,10 @@ AiContextBar::AiContextBar(QWidget *parent) : QWidget(parent) {
   m_toggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   m_toggle->setAutoRaise(true);
   m_toggle->setFocusPolicy(Qt::StrongFocus);
-  m_toggle->setArrowType(Qt::RightArrow);
+  m_toggle->setArrowType(Qt::NoArrow);
+  constexpr int kChevronPx = 12;
+  m_toggle->setIconSize(QSize(kChevronPx, kChevronPx));
+  m_toggle->setIcon(PaleoIcons::shellIcon(QStringLiteral("navigation/chevron-right"), kChevronPx));
   rowLayout->addWidget(m_toggle);
   layout->addWidget(row);
 
@@ -71,9 +77,33 @@ AiContextBar::AiContextBar(QWidget *parent) : QWidget(parent) {
   layout->addWidget(m_details);
 
   connect(m_toggle, &QToolButton::toggled, this, [this](bool on) {
-    m_toggle->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
+    constexpr int kChevronPx = 12;
+    m_toggle->setIcon(PaleoIcons::shellIcon(
+        on ? QStringLiteral("navigation/chevron-down") : QStringLiteral("navigation/chevron-right"),
+        kChevronPx));
     toggleExpanded(on);
   });
+}
+
+void AiContextBar::showEvent(QShowEvent *event) {
+  QWidget::showEvent(event);
+  updateElidedSummary();
+}
+
+void AiContextBar::resizeEvent(QResizeEvent *event) {
+  QWidget::resizeEvent(event);
+  updateElidedSummary();
+}
+
+void AiContextBar::updateElidedSummary() {
+  if (!m_summary)
+    return;
+  m_summary->setToolTip(m_fullSummaryText);
+  if (!isVisible() || m_summary->width() <= 48) {
+    m_summary->setText(m_fullSummaryText);
+    return;
+  }
+  m_summary->setText(m_summary->fontMetrics().elidedText(m_fullSummaryText, Qt::ElideRight, m_summary->width()));
 }
 
 void AiContextBar::toggleExpanded(bool expanded) {
@@ -107,8 +137,8 @@ void AiContextBar::presentUnavailable(const QString &projectBrief, bool streamin
   m_streaming = streaming;
   m_hostTurnId = hostTurnId;
   m_hostUnavailableCode = reason;
-  m_summary->setText(summaryLine());
-  m_summary->setToolTip(m_summary->text());
+  m_fullSummaryText = summaryLine();
+  updateElidedSummary();
   m_detailBody->setText(detailText());
 }
 
@@ -130,8 +160,8 @@ void AiContextBar::present(const QString &projectBrief, bool streaming,
   m_epoch = epoch;
   m_hostTurnId = hostTurnId;
   m_turnContextNote = turnContextNote;
-  m_summary->setText(summaryLine());
-  m_summary->setToolTip(m_summary->text());
+  m_fullSummaryText = summaryLine();
+  updateElidedSummary();
   m_detailBody->setText(detailText()); // 详情文本始终随快照更新（未展开也保鲜）
 }
 

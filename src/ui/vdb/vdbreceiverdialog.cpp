@@ -189,6 +189,8 @@ VdbReceiverDialog::VdbReceiverDialog(QWidget *parent) : QDialog(parent) {
   buttons->setContentsMargins(0, 0, 0, 0);
   buttons->setSpacing(PaleoTheme::tokens().spacingSm);
   auto *cancel = new QPushButton(tr("取消"), this);
+  cancel->setAutoDefault(false);
+  cancel->setDefault(false);
   auto *ok = new QPushButton(tr("确定"), this);
   ok->setObjectName(QStringLiteral("vdbReceiverOkButton"));
   vdbMarkPrimaryButton(ok);

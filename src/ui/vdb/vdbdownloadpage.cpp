@@ -88,12 +88,13 @@ VdbDownloadPage::VdbDownloadPage(QWidget *parent) : QWidget(parent) {
 
   m_mainSplitter = new QSplitter(Qt::Vertical, this);
   m_mainSplitter->setChildrenCollapsible(false);
+  m_mainSplitter->setHandleWidth(PaleoTheme::tokens().spacingXs);
   m_mainSplitter->addWidget(m_packagesPane);
   m_mainSplitter->addWidget(m_datasetsPane);
   m_mainSplitter->addWidget(m_rightPane);
-  m_mainSplitter->setStretchFactor(0, 2);
-  m_mainSplitter->setStretchFactor(1, 1);
-  m_mainSplitter->setStretchFactor(2, 5);
+  m_mainSplitter->setStretchFactor(0, 3);
+  m_mainSplitter->setStretchFactor(1, 2);
+  m_mainSplitter->setStretchFactor(2, 6);
   m_mainSplitter->installEventFilter(this);
   m_rootGrid->addWidget(m_mainSplitter, 0, 0);
 
@@ -162,13 +163,17 @@ QWidget *VdbDownloadPage::buildResultsArea() {
   m_resources->setEditTriggers(QAbstractItemView::NoEditTriggers);
   m_resources->verticalHeader()->setVisible(true);
   auto *hdr = m_resources->horizontalHeader();
+  hdr->setMinimumSectionSize(28);
   hdr->setSectionResizeMode(QHeaderView::ResizeToContents);
+  hdr->setSectionResizeMode(kColCheck, QHeaderView::Fixed);
   hdr->setSectionResizeMode(kColName, QHeaderView::Stretch);
   hdr->setSectionResizeMode(kColDataset, QHeaderView::Interactive);
   hdr->setSectionResizeMode(kColObject, QHeaderView::Interactive);
-  hdr->resizeSection(kColDataset, 80);
-  hdr->resizeSection(kColObject, 80);
-  hdr->setMinimumSectionSize(36);
+  hdr->setSectionResizeMode(kColLocate, QHeaderView::Fixed);
+  hdr->resizeSection(kColCheck, 32);
+  hdr->resizeSection(kColDataset, 108);
+  hdr->resizeSection(kColObject, 96);
+  hdr->resizeSection(kColLocate, 68);
   hdr->setStretchLastSection(false);
   m_resources->setMinimumHeight(72);
 
@@ -189,18 +194,26 @@ QWidget *VdbDownloadPage::buildResultsArea() {
   m_resTotalLabel->setObjectName(QStringLiteral("vdbResourceTotalLabel"));
   m_previous = new QPushButton(tr("上一页"), box);
   m_previous->setObjectName(QStringLiteral("vdbPreviousPage"));
+  m_previous->setAutoDefault(false);
+  m_previous->setDefault(false);
   m_pageLabel = new QLabel(QStringLiteral("1/1"), box);
   m_pageLabel->setObjectName(QStringLiteral("vdbPageLabel"));
+  m_pageLabel->setAlignment(Qt::AlignCenter);
   m_next = new QPushButton(tr("下一页"), box);
   m_next->setObjectName(QStringLiteral("vdbNextPage"));
+  m_next->setAutoDefault(false);
+  m_next->setDefault(false);
   m_pageJump = new QLineEdit(box);
   m_pageJump->setObjectName(QStringLiteral("vdbResourceJump"));
   m_pageJump->setValidator(new QIntValidator(1, 999999, m_pageJump));
-  m_pageJump->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-  m_pageJump->setMaximumWidth(40);
-  m_pageJump->setPlaceholderText(tr("页"));
+  constexpr int kJumpInputWidth = 52;
+  m_pageJump->setFixedWidth(kJumpInputWidth);
+  m_pageJump->setAlignment(Qt::AlignCenter);
+  m_pageJump->setPlaceholderText(tr("页码"));
   m_pageJumpBtn = new QPushButton(tr("跳转"), box);
   m_pageJumpBtn->setObjectName(QStringLiteral("vdbResourceJumpButton"));
+  m_pageJumpBtn->setAutoDefault(false);
+  m_pageJumpBtn->setDefault(false);
   layout->addLayout(m_resPagerGrid);
   reflowResourcePager(true);
 
@@ -213,6 +226,8 @@ QWidget *VdbDownloadPage::buildResultsArea() {
   m_progress->setObjectName(QStringLiteral("vdbDownloadProgress"));
   m_cancelDownload = new QPushButton(tr("取消"), m_progressBarWrap);
   m_cancelDownload->setObjectName(QStringLiteral("vdbCancelDownloadButton"));
+  m_cancelDownload->setAutoDefault(false);
+  m_cancelDownload->setDefault(false);
   progLayout->addWidget(m_progressText);
   progLayout->addWidget(m_progress, 1);
   progLayout->addWidget(m_cancelDownload);
@@ -224,10 +239,16 @@ QWidget *VdbDownloadPage::buildResultsArea() {
   m_actionGrid->setSpacing(PaleoTheme::tokens().spacingXs);
   m_selectAll = new QPushButton(tr("本页全选"), box);
   m_selectAll->setObjectName(QStringLiteral("vdbSelectAll"));
+  m_selectAll->setAutoDefault(false);
+  m_selectAll->setDefault(false);
   m_clearSelection = new QPushButton(tr("取消全选"), box);
   m_clearSelection->setObjectName(QStringLiteral("vdbClearSelectionButton"));
+  m_clearSelection->setAutoDefault(false);
+  m_clearSelection->setDefault(false);
   m_preview = new QPushButton(tr("预览"), box);
   m_preview->setObjectName(QStringLiteral("vdbPreviewDownloadButton"));
+  m_preview->setAutoDefault(false);
+  m_preview->setDefault(false);
   m_download = new QPushButton(tr("下载"), box);
   m_download->setObjectName(QStringLiteral("vdbDownloadButton"));
   vdbMarkPrimaryButton(m_download);
@@ -331,6 +352,8 @@ void VdbDownloadPage::updateRowStatus(int row) {
   const QString assetId = m_assetIds.value(id);
   const bool canLocate = !assetId.isEmpty() && (stage == VdbTransferStage::Imported || stage == VdbTransferStage::AlreadyInProject);
   auto *btn = new QPushButton(tr("定位"), m_resources);
+  btn->setAutoDefault(false);
+  btn->setDefault(false);
   btn->setEnabled(canLocate);
   if (canLocate)
     connect(btn, &QPushButton::clicked, this, [this, assetId] { emit locateRequested(assetId); });
@@ -577,9 +600,9 @@ void VdbDownloadPage::reflow() {
   if (!stacked && m_mainSplitter && m_mainSplitter->width() >= kWideThreshold) {
     const QList<int> cur = m_mainSplitter->sizes();
     const int sw = m_mainSplitter->width();
-    if (cur.size() == 3 && cur.at(2) < sw * 52 / 100) {
-      const int left = sw * 28 / 100;
-      const int mid = sw * 14 / 100;
+    if (cur.size() == 3 && cur.at(2) < sw * 46 / 100) {
+      const int left = sw * 34 / 100;
+      const int mid = sw * 15 / 100;
       m_mainSplitter->setSizes({left, mid, sw - left - mid});
     }
   }
@@ -615,17 +638,17 @@ void VdbDownloadPage::reflowResourcePager(bool stacked) {
     m_resPagerGrid->addWidget(m_previous, 0, 1);
     m_resPagerGrid->addWidget(m_pageLabel, 0, 2);
     m_resPagerGrid->addWidget(m_next, 0, 3);
-    m_resPagerGrid->addWidget(m_pageJump, 1, 1, 1, 2);
+    m_resPagerGrid->addWidget(m_pageJump, 1, 1, 1, 2, Qt::AlignRight);
     m_resPagerGrid->addWidget(m_pageJumpBtn, 1, 3);
     m_resPagerGrid->setColumnStretch(0, 1);
   } else {
     m_resPagerGrid->addWidget(m_resTotalLabel, 0, 0);
     m_resPagerGrid->setColumnStretch(1, 1);
-    m_resPagerGrid->addWidget(m_pageJump, 0, 2);
-    m_resPagerGrid->addWidget(m_pageJumpBtn, 0, 3);
-    m_resPagerGrid->addWidget(m_previous, 0, 4);
-    m_resPagerGrid->addWidget(m_pageLabel, 0, 5);
-    m_resPagerGrid->addWidget(m_next, 0, 6);
+    m_resPagerGrid->addWidget(m_previous, 0, 2);
+    m_resPagerGrid->addWidget(m_pageLabel, 0, 3);
+    m_resPagerGrid->addWidget(m_next, 0, 4);
+    m_resPagerGrid->addWidget(m_pageJump, 0, 5);
+    m_resPagerGrid->addWidget(m_pageJumpBtn, 0, 6);
   }
   m_resPagerGrid->invalidate();
   m_resPagerGrid->activate();

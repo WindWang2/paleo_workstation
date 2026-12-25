@@ -794,4 +794,5 @@ void PaleoMainWindow::buildSourceSinkRibbonPanel(SARibbonCategory *cat)
     if (entry.projectGate) registerProjectGateAction(act);
     paleo::ui::ribbonplacement::addPlacedActionToPanel(ss, act, entry);
   }
+  refreshWorkbenchShellCommands();
 }

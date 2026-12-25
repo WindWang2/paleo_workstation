@@ -9,6 +9,8 @@
 #include <QPointer>
 #include <QVector>
 
+#include <optional>
+
 class PaleoMainWindow;
 class QAction;
 class QDockWidget;
@@ -41,6 +43,7 @@ public:
 
   void setCommandVisible(const QString &commandId, bool visible) override;
   bool isCommandVisible(const QString &commandId) const override;
+  std::optional<bool> explicitCommandVisibility(const QString &commandId) const;
 
   QVector<PluginModuleDeclaration> declaredModules() const;
   QVector<PluginPanelDeclaration> declaredPanels() const;
@@ -84,6 +87,7 @@ private:
   QPointer<PaleoMainWindow> m_window;
   QHash<QString, QPointer<QDockWidget>> m_panels;
   QHash<QString, AppliedPluginShell> m_appliedPlugins;
+  QHash<QString, bool> m_commandVisibilityOverrides;
   QStringList m_appliedOrder;
 };
 

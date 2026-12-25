@@ -4,6 +4,7 @@
 #include "workspacelayoutscope.h"
 
 #include "paleomainwindow.h"
+#include "ui/chrome/workbenchshell.h"
 #include "paleoicons.h"
 #include "paleotheme.h"
 #include "ribbontitlefit.h"
@@ -230,6 +231,11 @@ private:
 
   void mask()
   {
+    if (m_window->isWorkbenchShellActive()) {
+      m_window->workbenchShell()->setFocusMode(true);
+      m_masked = true;
+      return;
+    }
     m_visible.clear();
     m_frontTabs.clear();
     const auto docks = paleo::docking::ShellWidgetRegistry::findAllIn<QDockWidget>(
@@ -262,6 +268,10 @@ private:
   {
     if (!m_masked) return;
     m_masked = false;
+    if (m_window->isWorkbenchShellActive()) {
+      m_window->workbenchShell()->setFocusMode(false);
+      return;
+    }
     auto *ribbon = m_window->ribbonBar();
     ribbon->ribbonStackedWidget()->setPopupMode();
     ribbon->setTabDoubleClickToMinimumMode(true);

@@ -75591,4 +75591,153 @@ net_gross=0.62</translation>
         <translation>方案集读取失败，拒绝覆盖原文档</translation>
     </message>
 </context>
+<context>
+    <name>paleo::chrome::WorkbenchTitleBar</name>
+    <message>
+        <source>Agent</source>
+        <translation>Agent</translation>
+    </message>
+    <message>
+        <source>Agent 会话</source>
+        <translation>Agent 会话</translation>
+    </message>
+    <message>
+        <source>任务面板</source>
+        <translation>任务面板</translation>
+    </message>
+    <message>
+        <source>切换深浅主题</source>
+        <translation>切换深浅主题</translation>
+    </message>
+    <message>
+        <source>工程菜单</source>
+        <translation>工程菜单</translation>
+    </message>
+    <message>
+        <source>搜索命令、视图、任务</source>
+        <translation>搜索命令、视图、任务</translation>
+    </message>
+    <message>
+        <source>搜索命令、视图、任务…</source>
+        <translation>搜索命令、视图、任务…</translation>
+    </message>
+    <message>
+        <source>最大化</source>
+        <translation>最大化</translation>
+    </message>
+    <message>
+        <source>最小化</source>
+        <translation>最小化</translation>
+    </message>
+    <message>
+        <source>未保存</source>
+        <translation>未保存</translation>
+    </message>
+    <message>
+        <source>记住当前布局</source>
+        <translation>记住当前布局</translation>
+    </message>
+    <message>
+        <source>还原</source>
+        <translation>还原</translation>
+    </message>
+    <message>
+        <source>还原上次布局</source>
+        <translation>还原上次布局</translation>
+    </message>
+</context>
+<context>
+    <name>WorkbenchTitleBar</name>
+    <message>
+        <source>井震对照</source>
+        <translation>井震对照</translation>
+    </message>
+    <message>
+        <source>地震解释</source>
+        <translation>地震解释</translation>
+    </message>
+    <message>
+        <source>版本对比</source>
+        <translation>版本对比</translation>
+    </message>
+</context>
+<context>
+    <name>WorkbenchActivityBar</name>
+    <message>
+        <source>单井</source>
+        <translation>单井</translation>
+    </message>
+    <message>
+        <source>编图</source>
+        <translation>编图</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chrome::WorkbenchActivityBar</name>
+    <message>
+        <source>设置</source>
+        <translation>设置</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chrome::WorkbenchContextToolbar</name>
+    <message>
+        <source>拓扑/源汇</source>
+        <translation>拓扑/源汇</translation>
+    </message>
+    <message>
+        <source>改接</source>
+        <translation>改接</translation>
+    </message>
+    <message>
+        <source>点击切换编辑状态</source>
+        <translation>点击切换编辑状态</translation>
+    </message>
+    <message>
+        <source>相面</source>
+        <translation>相面</translation>
+    </message>
+    <message>
+        <source>要素</source>
+        <translation>要素</translation>
+    </message>
+    <message>
+        <source>输出与验证菜单</source>
+        <translation>输出与验证菜单</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chrome::WorkbenchSidebar</name>
+    <message>
+        <source>导入</source>
+        <translation>导入</translation>
+    </message>
+    <message>
+        <source>导入数据菜单</source>
+        <translation>导入数据菜单</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chrome::WorkbenchInspector</name>
+    <message>
+        <source>先在左侧选择可执行任务</source>
+        <translation>先在左侧选择可执行任务</translation>
+    </message>
+    <message>
+        <source>属性</source>
+        <translation>属性</translation>
+    </message>
+    <message>
+        <source>收起检查器</source>
+        <translation>收起检查器</translation>
+    </message>
+    <message>
+        <source>运行任务</source>
+        <translation>运行任务</translation>
+    </message>
+    <message>
+        <source>选择左侧任务以配置参数</source>
+        <translation>选择左侧任务以配置参数</translation>
+    </message>
+</context>
 </TS>

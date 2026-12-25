@@ -246,6 +246,17 @@ if(NOT TARGET ads::qtadvanceddocking)
   _paleo_add_uishell_dep(qtadvanceddocking "qt-advanced-docking-system")
 endif()
 
+if(WIN32 AND NOT TARGET QWindowKit::Widgets)
+  set(QWINDOWKIT_BUILD_STATIC ON)
+  set(QWINDOWKIT_BUILD_WIDGETS ON)
+  set(QWINDOWKIT_BUILD_QUICK OFF)
+  set(QWINDOWKIT_BUILD_EXAMPLES OFF)
+  set(QWINDOWKIT_BUILD_TESTS OFF)
+  set(QWINDOWKIT_BUILD_DOCUMENTATIONS OFF)
+  set(QWINDOWKIT_INSTALL OFF)
+  _paleo_add_uishell_dep(qwindowkit "qwindowkit")
+endif()
+
 # ---- vendor/sbm: Seismic-Body-Management engine（Data/Sgy + Engine + Render/ColorMap） ----
 # 上游 SeismicF3Viewer 的 headless 地震引擎，溯源与本地补丁见 vendor/sbm/{README,PATCHES}.md。
 # 顶层一律经 Engine/Sdk.h 的 sdk::Dataset facade 使用；UI 侧旧引用走 domain/seismic 转发头。

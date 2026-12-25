@@ -76147,4 +76147,153 @@ net_gross=0.62</translation>
             <translation type="unfinished" />
         </message>
     </context>
+<context>
+    <name>paleo::chrome::WorkbenchTitleBar</name>
+    <message>
+        <source>Agent</source>
+        <translation>Agent</translation>
+    </message>
+    <message>
+        <source>Agent 会话</source>
+        <translation>Agent chat</translation>
+    </message>
+    <message>
+        <source>任务面板</source>
+        <translation>Tasks panel</translation>
+    </message>
+    <message>
+        <source>切换深浅主题</source>
+        <translation>Toggle light/dark theme</translation>
+    </message>
+    <message>
+        <source>工程菜单</source>
+        <translation>Project menu</translation>
+    </message>
+    <message>
+        <source>搜索命令、视图、任务</source>
+        <translation>Search commands, views, and tasks</translation>
+    </message>
+    <message>
+        <source>搜索命令、视图、任务…</source>
+        <translation>Search commands, views, tasks…</translation>
+    </message>
+    <message>
+        <source>最大化</source>
+        <translation>Maximize</translation>
+    </message>
+    <message>
+        <source>最小化</source>
+        <translation>Minimize</translation>
+    </message>
+    <message>
+        <source>未保存</source>
+        <translation>Unsaved</translation>
+    </message>
+    <message>
+        <source>记住当前布局</source>
+        <translation>Remember current layout</translation>
+    </message>
+    <message>
+        <source>还原</source>
+        <translation>Restore</translation>
+    </message>
+    <message>
+        <source>还原上次布局</source>
+        <translation>Restore last layout</translation>
+    </message>
+</context>
+<context>
+    <name>WorkbenchTitleBar</name>
+    <message>
+        <source>井震对照</source>
+        <translation>Well-seismic tie</translation>
+    </message>
+    <message>
+        <source>地震解释</source>
+        <translation>Seismic interpretation</translation>
+    </message>
+    <message>
+        <source>版本对比</source>
+        <translation>Version compare</translation>
+    </message>
+</context>
+<context>
+    <name>WorkbenchActivityBar</name>
+    <message>
+        <source>单井</source>
+        <translation>Well</translation>
+    </message>
+    <message>
+        <source>编图</source>
+        <translation>Map</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chrome::WorkbenchActivityBar</name>
+    <message>
+        <source>设置</source>
+        <translation>Settings</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chrome::WorkbenchContextToolbar</name>
+    <message>
+        <source>拓扑/源汇</source>
+        <translation>Topology / Source-Sink</translation>
+    </message>
+    <message>
+        <source>改接</source>
+        <translation>Re-link</translation>
+    </message>
+    <message>
+        <source>点击切换编辑状态</source>
+        <translation>Click to toggle edit mode</translation>
+    </message>
+    <message>
+        <source>相面</source>
+        <translation>Facies</translation>
+    </message>
+    <message>
+        <source>要素</source>
+        <translation>Features</translation>
+    </message>
+    <message>
+        <source>输出与验证菜单</source>
+        <translation>Output and validation menu</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chrome::WorkbenchSidebar</name>
+    <message>
+        <source>导入</source>
+        <translation>Import</translation>
+    </message>
+    <message>
+        <source>导入数据菜单</source>
+        <translation>Import data menu</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chrome::WorkbenchInspector</name>
+    <message>
+        <source>先在左侧选择可执行任务</source>
+        <translation>Select an executable task on the left first</translation>
+    </message>
+    <message>
+        <source>属性</source>
+        <translation>Properties</translation>
+    </message>
+    <message>
+        <source>收起检查器</source>
+        <translation>Collapse inspector</translation>
+    </message>
+    <message>
+        <source>运行任务</source>
+        <translation>Run task</translation>
+    </message>
+    <message>
+        <source>选择左侧任务以配置参数</source>
+        <translation>Select a task on the left to configure parameters</translation>
+    </message>
+</context>
 </TS>

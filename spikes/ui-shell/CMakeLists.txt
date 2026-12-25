@@ -38,16 +38,18 @@ function(uishell_silence dir)
   endforeach()
 endfunction()
 
-# --- QWindowKit（标题栏）：静态、只编 widgets 模块 ---
-set(QWINDOWKIT_BUILD_STATIC ON)
-set(QWINDOWKIT_BUILD_WIDGETS ON)
-set(QWINDOWKIT_BUILD_QUICK OFF)
-set(QWINDOWKIT_BUILD_EXAMPLES OFF)
-set(QWINDOWKIT_BUILD_TESTS OFF)
-set(QWINDOWKIT_BUILD_DOCUMENTATIONS OFF)
-set(QWINDOWKIT_INSTALL OFF)
-uishell_add_dep(qwindowkit "qwindowkit")
-uishell_silence("${CMAKE_BINARY_DIR}/_uishell_deps/qwindowkit")
+# --- QWindowKit（标题栏）：静态、只编 widgets 模块（主构建已引入时直接复用） ---
+if(NOT TARGET QWindowKit::Widgets)
+  set(QWINDOWKIT_BUILD_STATIC ON)
+  set(QWINDOWKIT_BUILD_WIDGETS ON)
+  set(QWINDOWKIT_BUILD_QUICK OFF)
+  set(QWINDOWKIT_BUILD_EXAMPLES OFF)
+  set(QWINDOWKIT_BUILD_TESTS OFF)
+  set(QWINDOWKIT_BUILD_DOCUMENTATIONS OFF)
+  set(QWINDOWKIT_INSTALL OFF)
+  uishell_add_dep(qwindowkit "qwindowkit")
+  uishell_silence("${CMAKE_BINARY_DIR}/_uishell_deps/qwindowkit")
+endif()
 
 # --- Qlementine（控件风格）：静态（主构建已引入时直接复用） ---
 if(NOT TARGET qlementine)

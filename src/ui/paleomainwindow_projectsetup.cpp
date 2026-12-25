@@ -60,13 +60,15 @@ void PaleoMainWindow::attachProjectSetupAction(QMenu *menu)
   const auto copyUnavailable = [this]() -> QString {
     if (!m_projectSvc || m_projectSvc->projectPath().isEmpty()) return tr("请先打开工程");
     if (m_projectSvc->isOpening()) return tr("工程正在打开，请稍候");
-    if (!projectOpenWorkflow()->needsDataVolumeCopy()) return tr("仅数据盘以外的只读工程需要复制");
+    auto *wf = projectOpenWorkflow();
+    if (!wf || !wf->needsDataVolumeCopy()) return tr("仅数据盘以外的只读工程需要复制");
     if (!m_taskSvc) return tr("任务服务尚未就绪");
     return {};
   };
   connect(menu, &QMenu::aboutToShow, this, [copy, copyUnavailable] { copy->setVisible(copyUnavailable().isEmpty()); });
   bindCommand(QStringLiteral("project.copyToDataVolume"), [this](const QVariantMap &) {
     auto *workflow = projectOpenWorkflow();
+    if (!workflow) return;
     const auto session = m_projectSvc->sessionId();
     const QString base = ProjectSetupWorkflow::defaultProjectDirectory();
     const QString selected = QFileDialog::getExistingDirectory(this, tr("选择数据盘上的目标父目录（将复制清单成员和受管资料）"),

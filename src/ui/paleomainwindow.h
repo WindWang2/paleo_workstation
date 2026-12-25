@@ -25,6 +25,9 @@ namespace paleo::docking {
 class DockHost;
 class ShellWidgetRegistry;
 }
+namespace paleo::chrome {
+class WorkbenchShell;
+}
 class PaleoUndoGroupRouter;
 class PaleoDockManager;
 class AiAssistDock;
@@ -274,6 +277,9 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     paleo::host::ShellHookRegistry *shellHooks();
     paleo::docking::ShellWidgetRegistry *widgetRegistry() const { return m_widgetRegistry; }
     paleo::docking::DockHost *dockHost() const { return m_dockHost; }
+    paleo::chrome::WorkbenchShell *workbenchShell() const { return m_workbenchShell; }
+    bool isWorkbenchShellActive() const { return m_workbenchShell != nullptr; }
+    void refreshWorkbenchShellCommands();
     paleo::workspace::ViewRegistry *viewRegistry();
     paleo::workspace::ViewLinkageHub *linkageHub();
     void setCompanionLayerRegistry(SpatialCompanionLayerRegistry *registry);
@@ -519,6 +525,9 @@ public:
     PaleoDockManager *m_dockManager = nullptr;
     paleo::docking::ShellWidgetRegistry *m_widgetRegistry = nullptr;
     paleo::docking::DockHost *m_dockHost = nullptr;
+    paleo::chrome::WorkbenchShell *m_workbenchShell = nullptr;
+    void installWorkbenchShellChrome();
+    void syncWorkbenchShellState();
     void buildShell();
     // ribbon 骨架：五个页签、「文件」菜单、右侧按钮组（面板/Web 服务）。
     // 页签内的命令组依赖页面板与服务，由 buildRibbonPanels 在 attachWorkflows

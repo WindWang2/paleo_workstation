@@ -300,7 +300,7 @@ private slots:
     win.show();
     win.restoreWindowState();
 
-    QCOMPARE(s.value(QStringLiteral("ui/layout/schemaVersion")).toInt(), 2);
+    QCOMPARE(s.value(QStringLiteral("ui/layout/schemaVersion")).toInt(), 3);
     QVERIFY(win.ribbonBar()->isMinimumMode());
     QVERIFY(s.value(QStringLiteral("ui/workspace/compactRibbon")).toBool());
 

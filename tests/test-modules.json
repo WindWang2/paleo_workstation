@@ -621,6 +621,7 @@
     "tst_welllog_defaultview",
     "tst_wellsection_imagetrack",
     "tst_wellsiting_panel",
+    "tst_workbench_chrome",
     "tst_workspacecontextbar",
     "tst_workspacedocuments"
   ],

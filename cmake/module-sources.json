@@ -1844,6 +1844,36 @@
         "paleo_workflow_llmdiagnostics"
       ]
     },
+    "paleo_ui_chrome_obj": {
+      "kind": "object",
+      "sources": [
+        "src/ui/chrome/chromeprimitives.cpp",
+        "src/ui/chrome/chromeprimitives.h",
+        "src/ui/chrome/windowframebridge.cpp",
+        "src/ui/chrome/windowframebridge.h",
+        "src/ui/chrome/workbenchactivitybar.cpp",
+        "src/ui/chrome/workbenchactivitybar.h",
+        "src/ui/chrome/workbenchcontexttoolbar.cpp",
+        "src/ui/chrome/workbenchcontexttoolbar.h",
+        "src/ui/chrome/workbenchinspector.cpp",
+        "src/ui/chrome/workbenchinspector.h",
+        "src/ui/chrome/workbenchshell.cpp",
+        "src/ui/chrome/workbenchshell.h",
+        "src/ui/chrome/workbenchsidebar.cpp",
+        "src/ui/chrome/workbenchsidebar.h",
+        "src/ui/chrome/workbenchtitlebar.cpp",
+        "src/ui/chrome/workbenchtitlebar.h"
+      ],
+      "links": [
+        "QWindowKit::Widgets",
+        "Qt6::Widgets",
+        "paleo_domain",
+        "paleo_services_runtime",
+        "paleo_ui_docking_obj",
+        "paleo_ui_icons_obj",
+        "paleo_ui_theme_obj"
+      ]
+    },
     "paleo_ui_common_obj": {
       "kind": "object",
       "sources": [
@@ -2086,12 +2116,14 @@
         "resources/paleo_fonts.qrc"
       ],
       "links": [
+        "$<$<PLATFORM_ID:Windows>:QWindowKit::Widgets>",
         "Qt6::Svg",
         "Qt6::Widgets",
         "ads::qtadvanceddocking",
         "paleo_core_sdk",
         "paleo_qgis_iface",
         "paleo_runtime",
+        "paleo_ui_chrome_obj",
         "paleo_ui_docking_obj",
         "paleo_ui_host_obj",
         "paleo_ui_icons_obj",
@@ -2564,6 +2596,7 @@
         "paleo_services_well",
         "paleo_store",
         "paleo_ui_ai",
+        "paleo_ui_chrome",
         "paleo_ui_common",
         "paleo_ui_data",
         "paleo_ui_deps",

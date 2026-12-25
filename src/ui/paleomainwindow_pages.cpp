@@ -3,6 +3,7 @@
 // 原生地层对比页的中央面与 dock 显隐编排）、地层对比页进出时的 dock
 // 保存/恢复、任务驱动的底栏自动露出。自本体移入，逻辑逐行保持。
 #include "paleomainwindow.h"
+#include "ui/chrome/workbenchshell.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "workspacedockdocuments.h"
 #include "workspacefocus.h"
@@ -118,6 +119,11 @@ void raiseTabifiedDock(QMainWindow *window, QDockWidget *dock)
 void applyPageDockPolicy(const QString &pageId, const PageDockState &s,
                          QMainWindow *window)
 {
+  if (auto *mw = qobject_cast<PaleoMainWindow *>(window); mw && mw->isWorkbenchShellActive()) {
+    for (QDockWidget *dock : window->findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly))
+      dock->hide();
+    return;
+  }
   const bool inWorkspace = pageId != QLatin1String("startup");
   const bool allowDocks = inWorkspace && !s.previewMaximized;
   if (s.right)
@@ -284,6 +290,11 @@ void PaleoMainWindow::showPage(const QString &pageId)
     else if (agentInFront) agent->raise();
     setProperty("inspectorBeforeAgent", false);
   }
+  if (m_workbenchShell) {
+    m_workbenchShell->setStartupMode(false);
+    m_workbenchShell->selectModule(pageId);
+    syncWorkbenchShellState();
+  }
 }
 
 void PaleoMainWindow::syncTaskStatus()
@@ -325,4 +336,8 @@ void PaleoMainWindow::showStartup()
     m_dataListDock->setProgrammaticVisible(false);
   if (m_centerStack)
     m_centerStack->setCurrentIndex(0);
+  if (m_workbenchShell) {
+    m_workbenchShell->setStartupMode(true);
+    syncWorkbenchShellState();
+  }
 }

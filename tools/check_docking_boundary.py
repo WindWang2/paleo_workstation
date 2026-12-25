@@ -14,6 +14,8 @@
 #      ADS 头或出现 `ads::`（强制 pimpl，ADS 类型只留在 src/ui/docking/*.cpp）。
 #   3. qwindowkit-encapsulation：src/**/*.{h,hpp,cpp} 除 src/ui/chrome/ 之外禁止
 #      #include <QWKCore/...> / <QWKWidgets/...> 或出现 `QWK::`。
+#   4. qwindowkit-header-leak：src/ui/chrome/**/*.{h,hpp} 头文件本身同样禁止
+#      #include QWindowKit 头或出现 `QWK::`（强制 pimpl，只留在 *.cpp）。
 
 import re
 import shutil
@@ -101,6 +103,15 @@ def scan_repo(root: Path):
             if m:
                 ln = code.count("\n", 0, m.start()) + 1
                 errors.append(f"{rel}:{ln}: [qwindowkit-encapsulation] QWK:: symbol outside src/ui/chrome/")
+        elif is_header:
+            m = QWK_INC_RE.search(code)
+            if m:
+                ln = code.count("\n", 0, m.start()) + 1
+                errors.append(f"{rel}:{ln}: [qwindowkit-header-leak] QWindowKit include forbidden in chrome public header")
+            m = QWK_NS_RE.search(code)
+            if m:
+                ln = code.count("\n", 0, m.start()) + 1
+                errors.append(f"{rel}:{ln}: [qwindowkit-header-leak] QWK:: symbol forbidden in chrome public header")
 
     return errors
 
@@ -118,6 +129,10 @@ def run_selftest() -> int:
             "#include <DockManager.h>\nvoid f() { ads::CDockManager *m = nullptr; (void)m; }\n",
             encoding="utf-8",
         )
+        (tmp / "src" / "ui" / "chrome" / "titlebar.h").write_text(
+            "// QWK:: mentioned in comment is allowed\nclass TitleBar {};\n",
+            encoding="utf-8",
+        )
         (tmp / "src" / "ui" / "chrome" / "titlebar.cpp").write_text(
             "#include <QWKWidgets/widgetwindowagent.h>\nvoid g() { QWK::WidgetWindowAgent *a = nullptr; (void)a; }\n",
             encoding="utf-8",
@@ -125,7 +140,7 @@ def run_selftest() -> int:
         errs = scan_repo(tmp)
         assert not errs, f"unexpected valid-case errors: {errs}"
 
-        # Violations: ADS outside docking, ADS in docking header, QWK outside chrome
+        # Violations: ADS outside docking, ADS in docking header, QWK outside chrome, QWK in chrome header
         (tmp / "src" / "ui" / "leak.cpp").write_text(
             "#include <DockWidget.h>\nvoid f() { ads::CDockWidget *w = nullptr; (void)w; }\n",
             encoding="utf-8",
@@ -138,11 +153,16 @@ def run_selftest() -> int:
             "#include <QWKCore/qwkglobal.h>\nvoid h() { QWK::WindowFlag f; (void)f; }\n",
             encoding="utf-8",
         )
+        (tmp / "src" / "ui" / "chrome" / "bad.h").write_text(
+            "#include <QWKWidgets/widgetwindowagent.h>\nvoid bad(QWK::WidgetWindowAgent *a);\n",
+            encoding="utf-8",
+        )
         errs = scan_repo(tmp)
         assert any("ads-encapsulation" in e and "leak.cpp" in e for e in errs), errs
         assert any("ads-header-leak" in e and "bad.h" in e for e in errs), errs
         assert any("qwindowkit-encapsulation" in e and "badchrome.cpp" in e for e in errs), errs
-        assert len(errs) >= 5, errs
+        assert any("qwindowkit-header-leak" in e and "chrome/bad.h" in e for e in errs), errs
+        assert len(errs) >= 7, errs
         print("check_docking_boundary selftest: OK")
         return 0
     finally:

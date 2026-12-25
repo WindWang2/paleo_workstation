@@ -34,6 +34,9 @@
 #include "workspace/workspaceinspectorpanel.h"
 #include "workspace/workspacestatusbar.h"
 #include "workspace/compositeviewtab.h"
+#include "ui/chrome/workbenchcontexttoolbar.h"
+#include "ui/chrome/workbenchinspector.h"
+#include "ui/chrome/workbenchshell.h"
 #include "ui/docking/dockhost.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "workflow/documentsession.h"
@@ -500,6 +503,11 @@ void PaleoMainWindow::syncWorkspaceContextBar()
   m_workspaceContextBar->setProjectReadOnly(m_isProjectReadOnly);
   m_workspaceContextBar->setLinkageChannel(activeChannel);
   m_workspaceContextBar->setActiveContext(viewTypeId, viewLabel, showStrat, false, nullptr);
+  if (m_workbenchShell) {
+    m_workbenchShell->contextToolbar()->setLinkageChannel(activeChannel);
+    m_workbenchShell->contextToolbar()->setViewContext(m_currentPage, viewTypeId, showStrat);
+    m_workbenchShell->inspector()->setTitleText(effectiveLabel);
+  }
 
   bool syncedComposite = false;
   if (m_workspaceDocuments) {
@@ -786,6 +794,11 @@ void PaleoMainWindow::buildWorkspaceInspectorDock()
 void PaleoMainWindow::openWorkspaceInspector()
 {
   exitWorkspaceFocus(this);
+  if (m_workbenchShell) {
+    m_workbenchShell->setInspectorVisible(true);
+    m_workbenchShell->inspector()->setCurrentTab(paleo::chrome::WorkbenchInspector::PropertiesTab);
+    return;
+  }
   if (m_inspectorDock) {
     m_inspectorDock->show();
     m_inspectorDock->raise();

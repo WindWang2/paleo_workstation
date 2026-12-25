@@ -169,6 +169,8 @@ paleo::VoidResult PaleoShellHostAdapter::applyPluginDeclaration(const QString &p
 
   m_appliedPlugins.insert(pluginId, std::move(applied));
   m_appliedOrder.append(pluginId);
+  if (m_window)
+    m_window->refreshWorkbenchShellCommands();
   return paleo::VoidResult::ok({});
 }
 
@@ -257,9 +259,20 @@ QList<QAction *> PaleoShellHostAdapter::actionsForCommand(const QString &command
 }
 
 void PaleoShellHostAdapter::setCommandVisible(const QString &commandId, bool visible) {
+  m_commandVisibilityOverrides.insert(commandId, visible);
   for (QAction *a : actionsForCommand(commandId)) {
     a->setVisible(visible);
   }
+  if (m_window)
+    m_window->refreshWorkbenchShellCommands();
+}
+
+std::optional<bool> PaleoShellHostAdapter::explicitCommandVisibility(const QString &commandId) const {
+  if (const auto it = m_commandVisibilityOverrides.constFind(commandId);
+      it != m_commandVisibilityOverrides.constEnd()) {
+    return it.value();
+  }
+  return std::nullopt;
 }
 
 bool PaleoShellHostAdapter::isCommandVisible(const QString &commandId) const {

@@ -13,6 +13,7 @@
 #include "uienv_internal.h"
 
 #include "paleodockmanager.h"
+#include "ui/chrome/workbenchshell.h"
 #include "ui/docking/dockhost.h"
 #include "ui/docking/shellwidgetregistry.h"
 
@@ -202,8 +203,10 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
     // 窗口标题/修改标记：dirty → [*] 显示，保存/改名 → 刷新工程名。
     if (QgsProject *proj = m_projectSvc->project())
     {
-      connect(proj, &QgsProject::isDirtyChanged, this,
-              [this](bool dirty) { setWindowModified(dirty); });
+      connect(proj, &QgsProject::isDirtyChanged, this, [this](bool dirty) {
+        setWindowModified(dirty);
+        syncWorkbenchShellState();
+      });
       connect(proj, &QgsProject::projectSaved, this, [this] {
         setWindowModified(false);
         updateWindowTitle();
@@ -349,8 +352,10 @@ void PaleoMainWindow::buildShell()
   // 的颜色来自 PaleoTheme::ribbonPaletteJson（office2021 模板）。
   // T32：拼上全局 2px 键盘焦点环（替代 Fusion 虚线框）。壳 QSS 与焦点环
   // 都从 PaleoTheme 取（缺省=当前主题）——暗色下整套壳 chrome 跟随。
-  const QString shellQss = PaleoTheme::shellStyleSheet();
-  PaleoRibbon::applyTheme(this, shellQss);
+  if (paleo::chrome::isWorkbenchShellEnabled())
+    installWorkbenchShellChrome();
+  else
+    PaleoRibbon::applyTheme(this, PaleoTheme::shellStyleSheet());
   // SARibbonMainWindow 构造时排了一次 singleShot(0) 重套内置主题（会整体
   // 覆盖样式表）；零时定时器按注册顺序触发——这里再排一次，保证最后落的
   // 是 DESIGN.md 这套。
@@ -359,8 +364,14 @@ void PaleoMainWindow::buildShell()
 
 void PaleoMainWindow::reapplyThemeChrome()
 {
-  const QString shellQss = PaleoTheme::shellStyleSheet();
-  PaleoRibbon::applyTheme(this, shellQss);
+  if (m_workbenchShell) {
+    setStyleSheet(QString());
+    if (auto *bar = ribbonBar()) bar->hide();
+    setContentsMargins(0, 0, 0, 0);
+    m_workbenchShell->applyTheme();
+  } else {
+    PaleoRibbon::applyTheme(this, PaleoTheme::shellStyleSheet());
+  }
   if (m_dockHost)
     m_dockHost->applyTheme();
   // 表行高不随 QSS 走——补扫一遍（新建的表也在此统一落档）。
@@ -477,6 +488,7 @@ void PaleoMainWindow::onProjectOpened()
     m_centerStack->setCurrentIndex(1); // startup -> workspace canvas
 
   updateWindowTitle(); // 标题跟随工程名（「<工程名> — Paleo Workbench [*]」）
+  refreshWorkbenchShellCommands();
 
   if (m_projectSvc && !m_projectSvc->projectPath().isEmpty())
   {
@@ -606,6 +618,7 @@ void PaleoMainWindow::updateWindowTitle()
     setWindowTitle(name.isEmpty() ? tr("Paleo Workbench [*]")
                                   : tr("%1 — Paleo Workbench [*]").arg(name));
   }
+  syncWorkbenchShellState();
 }
 
 void PaleoMainWindow::setProjectReadOnly(bool readOnly)

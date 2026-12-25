@@ -208,8 +208,8 @@ public:
     QColor color = t.textMuted;
     if (mode == QIcon::Disabled)
       color = t.textDisabled;
-    else if (state == QIcon::On && m_invertOnChecked)
-      color = t.onPrimary;
+    else if (state == QIcon::On)
+      color = m_invertOnChecked ? t.onPrimary : t.primaryText;
 
     QSvgRenderer renderer(m_svgPath);
     if (!renderer.isValid())

@@ -86,6 +86,48 @@ target_link_libraries(paleo_ui INTERFACE paleo_ui_docking)
 
 add_paleo_test(tst_docking LIBS paleo_ui_docking paleo_ui_common paleo_ui_theme paleo_ui_edittools SOURCES tests/ui/tst_docking.cpp MODULE ui)
 
+# P4 外壳：工作台外壳镀铬与 QWindowKit 封装（仅 Windows 启用 QWK；所有 QWK 符号留在 windowframebridge.cpp）。
+add_library(paleo_ui_chrome INTERFACE)
+add_library(paleo_ui_chrome_obj OBJECT)
+
+target_sources(paleo_ui_chrome_obj PRIVATE
+  src/ui/chrome/chromeprimitives.h
+  src/ui/chrome/chromeprimitives.cpp
+  src/ui/chrome/windowframebridge.h
+  src/ui/chrome/windowframebridge.cpp
+  src/ui/chrome/workbenchtitlebar.h
+  src/ui/chrome/workbenchtitlebar.cpp
+  src/ui/chrome/workbenchactivitybar.h
+  src/ui/chrome/workbenchactivitybar.cpp
+  src/ui/chrome/workbenchcontexttoolbar.h
+  src/ui/chrome/workbenchcontexttoolbar.cpp
+  src/ui/chrome/workbenchsidebar.h
+  src/ui/chrome/workbenchsidebar.cpp
+  src/ui/chrome/workbenchinspector.h
+  src/ui/chrome/workbenchinspector.cpp
+  src/ui/chrome/workbenchshell.h
+  src/ui/chrome/workbenchshell.cpp
+)
+
+target_include_directories(paleo_ui_chrome_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+
+target_link_libraries(paleo_ui_chrome_obj
+  PUBLIC
+    paleo_ui_theme_obj
+    paleo_ui_docking_obj
+    paleo_ui_icons_obj
+    paleo_services_runtime
+    paleo_domain
+    Qt6::Widgets
+)
+
+if(WIN32)
+  target_compile_definitions(paleo_ui_chrome_obj PRIVATE PALEO_ENABLE_QWINDOWKIT=1)
+  target_link_libraries(paleo_ui_chrome_obj PRIVATE QWindowKit::Widgets)
+endif()
+
+target_link_libraries(paleo_ui INTERFACE paleo_ui_chrome)
+
 # ==== merged from cmake/extra-ui-common.cmake ====
 # P5：paleo_ui_common —— 子库共享观感/壳辅助，切断 ui⇄子库符号环。
 # 子库应链本库而非回链 paleo_ui；壳粘合（paleomainwindow_*）留在 paleo_ui。
@@ -1082,6 +1124,11 @@ add_paleo_test(tst_shell_chrome LIBS paleo_app paleo_io paleo_qgis_map paleo_ser
 add_paleo_test(tst_shell_redesign_budget
   LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_preview paleo_ui_shell paleo_linkage paleo_ui_host paleo_services_host paleo_domain
   SOURCES tests/ui/tst_shell_redesign_budget.cpp
+  MODULE ui
+)
+add_paleo_test(tst_workbench_chrome
+  LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_chrome paleo_ui_common paleo_ui_data paleo_ui_docking paleo_ui_edittools paleo_ui_preview paleo_ui_shell paleo_ui_theme paleo_linkage paleo_ui_host paleo_services_host paleo_domain
+  SOURCES tests/ui/tst_workbench_chrome.cpp
   MODULE ui
 )
 

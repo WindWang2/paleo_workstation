@@ -35,6 +35,15 @@
       "license": "LGPL-2.1",
       "lock_file": "spikes/ui-shell/deps.lock.json"
     },
+    "qwindowkit": {
+      "version": "1.5.0-91-g60c2f42",
+      "repo": "stdware/qwindowkit",
+      "upstream_commit": "60c2f421ce99a522acf24e96ff7dba8f3b691767",
+      "url": "https://codeload.github.com/stdware/qwindowkit/tar.gz/60c2f421ce99a522acf24e96ff7dba8f3b691767",
+      "sha256": "3a7ae7f4e51bd6626ebc4ead17d4b4cca8179dd8d4402d4ec0a35ad64f5e73ea",
+      "license": "Apache-2.0",
+      "lock_file": "spikes/ui-shell/deps.lock.json"
+    },
     "osgeo4w": {
       "platform": "windows-x64",
       "site": "https://download.osgeo.org/osgeo4w/v2",

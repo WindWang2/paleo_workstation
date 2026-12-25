@@ -177,6 +177,7 @@ paleo_add_core_shared(paleo_ui_kit
   OBJECT_LIBS
     paleo_ui_theme_obj
     paleo_ui_docking_obj
+    paleo_ui_chrome_obj
     paleo_ui_icons_obj
     paleo_ui_notify_obj
     paleo_ui_patterns_obj
@@ -194,9 +195,11 @@ paleo_add_core_shared(paleo_ui_kit
     qlementine
     qlementine-icons
     ads::qtadvanceddocking
+    $<$<PLATFORM_ID:Windows>:QWindowKit::Widgets>
 )
 target_link_libraries(paleo_ui_theme INTERFACE paleo_ui_kit)
 target_link_libraries(paleo_ui_docking INTERFACE paleo_ui_kit)
+target_link_libraries(paleo_ui_chrome INTERFACE paleo_ui_kit)
 target_link_libraries(paleo_ui_icons INTERFACE paleo_ui_kit)
 target_link_libraries(paleo_ui_notify INTERFACE paleo_ui_kit)
 target_link_libraries(paleo_ui_patterns INTERFACE paleo_ui_kit)

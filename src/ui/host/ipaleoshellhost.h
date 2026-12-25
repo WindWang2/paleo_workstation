@@ -3,16 +3,13 @@
 
 #include "../../domain/result.h"
 #include "../../services/commandspec.h"
+#include "../../services/host/pluginshelldeclaration.h"
 
-#include <QIcon>
 #include <QString>
 #include <QVariantMap>
-#include <Qt>
 
 #include <functional>
 
-class QAction;
-class QDockWidget;
 class QWidget;
 
 namespace paleo::workspace {
@@ -28,26 +25,25 @@ inline constexpr const char *kSeismicDisplayHost = "paleo.ui.seismicDisplayHost"
 inline constexpr const char *kMappingHost = "paleo.ui.mappingHost";
 } // namespace UiBridgeIds
 
-// View-layer host contract exposed by PaleoMainWindow to feature plugins and
-// composition-root wiring without exposing concrete shell/page headers.
-class IPaleoShellHost {
+// View-layer host contract (v2, WORKBENCH_SHELL_PLAN.md §5) exposed by PaleoMainWindow
+// to feature plugins and composition-root wiring. Panels are strictly ID-addressed;
+// Ribbon/shell surfaces are generated declaratively from PluginShellDeclaration.
+class IPaleoShellHost : public IPaleoShellDeclarationHost {
 public:
-  virtual ~IPaleoShellHost() = default;
+  ~IPaleoShellHost() override = default;
 
   virtual QWidget *mainWindowWidget() const = 0;
   virtual bool isProjectReadOnly() const = 0;
 
-  virtual QDockWidget *addDomainDock(const QString &objectName, const QString &title,
-                                     Qt::DockWidgetArea area, QWidget *content,
-                                     const QString &tabifyWithObjectName = {},
-                                     bool initiallyHidden = true) = 0;
-  virtual QDockWidget *findDockWidget(const QString &objectName) const = 0;
+  virtual bool hasPanel(const QString &panelId) const = 0;
+  virtual bool setPanelContent(const QString &panelId, QWidget *content) = 0;
+  virtual QWidget *panelContent(const QString &panelId) const = 0;
+  virtual void setPanelVisible(const QString &panelId, bool visible) = 0;
+  virtual bool isPanelVisible(const QString &panelId) const = 0;
+  virtual void raisePanel(const QString &panelId) = 0;
 
-  virtual QAction *addRibbonLargeAction(const QString &ribbonPanelObjectName,
-                                        const QString &actionObjectName,
-                                        const QIcon &icon, const QString &text,
-                                        const QString &toolTip,
-                                        const QString &commandId = {}) = 0;
+  virtual void setCommandVisible(const QString &commandId, bool visible) = 0;
+  virtual bool isCommandVisible(const QString &commandId) const = 0;
 
   virtual void bindCommand(
       const QString &commandId,

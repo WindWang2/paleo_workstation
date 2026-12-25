@@ -11,6 +11,7 @@
 #include <QVector>
 
 #include <memory>
+#include <type_traits>
 #include <vector>
 
 class ErrorHub;
@@ -54,8 +55,21 @@ public:
   paleo::VoidResult loadFromDirectories(const QStringList &dirs, ErrorHub *errorHub = nullptr);
 
   paleo::VoidResult initializeAll(IPaleoAppContext &app);
-  paleo::VoidResult attachWindowAll(IPaleoShellHost &shell);
-  void detachWindowAll(IPaleoShellHost &shell);
+  paleo::VoidResult attachWindowAll(IPaleoShellHost &shell, IPaleoShellDeclarationHost &declHost);
+  void detachWindowAll(IPaleoShellHost &shell, IPaleoShellDeclarationHost &declHost);
+
+  template <typename ShellT>
+    requires(!std::is_same_v<std::remove_cvref_t<ShellT>, IPaleoShellDeclarationHost>)
+  paleo::VoidResult attachWindowAll(ShellT &shell) {
+    return attachWindowAll(shell, static_cast<IPaleoShellDeclarationHost &>(shell));
+  }
+
+  template <typename ShellT>
+    requires(!std::is_same_v<std::remove_cvref_t<ShellT>, IPaleoShellDeclarationHost>)
+  void detachWindowAll(ShellT &shell) {
+    detachWindowAll(shell, static_cast<IPaleoShellDeclarationHost &>(shell));
+  }
+
   void shutdownAll();
 
   QVector<PluginLoadRecord> records() const { return m_records; }

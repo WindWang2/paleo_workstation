@@ -2,6 +2,7 @@
 #pragma once
 
 #include "../../domain/result.h"
+#include "pluginshelldeclaration.h"
 
 #include <QObject>
 #include <QString>
@@ -12,7 +13,7 @@ namespace paleo::host {
 class IPaleoAppContext;
 class IPaleoShellHost;
 
-inline constexpr int kPaleoPluginAbiVersion = 1;
+inline constexpr int kPaleoPluginAbiVersion = 2;
 
 // Qt QPluginLoader / Q_PLUGIN_METADATA entrypoint implemented by every runtime domain plugin.
 class IPaleoFeaturePlugin {
@@ -23,6 +24,7 @@ public:
   virtual QString pluginId() const = 0;
   virtual QString displayName() const = 0;
   virtual QStringList dependsOn() const { return {}; }
+  virtual PluginShellDeclaration shellDeclaration() const { return {}; }
 
   virtual paleo::VoidResult initialize(IPaleoAppContext &app) = 0;
   virtual paleo::VoidResult attachWindow(IPaleoShellHost &shell) = 0;
@@ -32,5 +34,5 @@ public:
 
 } // namespace paleo::host
 
-#define PALEO_FEATURE_PLUGIN_IID "com.paleo.IPaleoFeaturePlugin/1.0"
+#define PALEO_FEATURE_PLUGIN_IID "com.paleo.IPaleoFeaturePlugin/2.0"
 Q_DECLARE_INTERFACE(paleo::host::IPaleoFeaturePlugin, PALEO_FEATURE_PLUGIN_IID)

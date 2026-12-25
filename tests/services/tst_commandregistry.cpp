@@ -4,6 +4,7 @@
 #include "../support/paleo_qtest_batch.h"
 
 #include "services/capabilityspec.h"
+#include "services/commandplacement.h"
 #include "services/commandspec.h"
 
 using namespace paleo::command;
@@ -79,6 +80,41 @@ private slots:
   void kindNames() {
     QCOMPARE(commandKindName(CommandKind::Compute), QStringLiteral("compute"));
     QCOMPARE(commandKindName(CommandKind::View), QStringLiteral("view"));
+  }
+
+  void placementTableIsHealthy() {
+    const QStringList errors = CommandPlacementRegistry::validate();
+    QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QLatin1Char('\n'))));
+  }
+
+  void all104RibbonCommandsHaveVisibleShellEntry() {
+    const auto ribbonCommands = CommandRegistry::forSurface(SurfaceRibbon);
+    QCOMPARE(ribbonCommands.size(), 104);
+    for (const CommandSpec &s : ribbonCommands) {
+      const CommandPlacement p = CommandPlacementRegistry::placement(s.commandId);
+      QVERIFY2(p.isValid(), qPrintable(QStringLiteral("missing placement: ") + s.commandId));
+      QVERIFY2(p.hasVisibleShellSurface(),
+               qPrintable(QStringLiteral("no visible shell entry: ") + s.commandId));
+    }
+    QVERIFY(CommandPlacementRegistry::placement(QStringLiteral("edit.addFeature")).editModeOnly);
+    QVERIFY(CommandPlacementRegistry::placement(QStringLiteral("edit.vertex")).editModeOnly);
+    QVERIFY(CommandPlacementRegistry::placement(QStringLiteral("edit.save")).editModeOnly);
+    QVERIFY(!CommandPlacementRegistry::placement(QStringLiteral("map.pan")).editModeOnly);
+    QVERIFY(!CommandPlacementRegistry::placement(QStringLiteral("edit.mode")).editModeOnly);
+  }
+
+  void placementQueriesBySurfaceModuleAndRibbonPanel() {
+    QCOMPARE(CommandPlacementRegistry::forShellSurface(ShellActivityBar).size(), 5);
+    QVERIFY(CommandPlacementRegistry::forShellSurface(ShellProjectMenu).size() >= 10);
+    QVERIFY(CommandPlacementRegistry::forShellSurface(ShellSidebarAction).size() >= 12);
+    QVERIFY(CommandPlacementRegistry::forShellSurface(ShellContextToolbar).size() >= 30);
+    QVERIFY(CommandPlacementRegistry::forShellSurface(ShellOutputMenu).size() >= 8);
+    QVERIFY(CommandPlacementRegistry::forModule(QStringLiteral("data")).size() >= 15);
+    const auto ss = CommandPlacementRegistry::forRibbonPanel(
+        QStringLiteral("ribbonPanel.compose.sourcesink"));
+    QCOMPARE(ss.size(), 9);
+    QCOMPARE(ss.first().commandId, QStringLiteral("compose.sourcesink.new"));
+    QCOMPARE(ss.last().commandId, QStringLiteral("compose.sourcesink.exportVector"));
   }
 };
 

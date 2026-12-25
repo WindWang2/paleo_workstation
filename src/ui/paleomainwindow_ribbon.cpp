@@ -12,6 +12,7 @@
 #include "paleotheme.h"
 #include "paleodockmanager.h" // showPanelMenu 的布局菜单出口
 #include "paleoribbon.h"     // 滚动按钮命名 / 镜像重同步
+#include "ribbonplacement.h" // P1：统一命令位置表 → SARibbon 过渡辅助
 #include "commandactionbinder.h" // U1：文件菜单/任务/右键菜单动作 → 命令
 #include "../workflow/commanddispatcher.h"
 #include "ribboncollapse.h"  // #860 分组自适应折叠
@@ -110,14 +111,10 @@ void PaleoMainWindow::buildRibbon()
     cat->setObjectName(QStringLiteral("ribbonCategory.") + ribbonIds.at(i));
     cat->setProperty("paleo.pageId", ribbonIds.at(i));
   }
-  // 「视图 / 分析任务」组：打开任务视图的 View 命令（处理器即原 triggered 实现）。
-  const auto addTask = [this](SARibbonPanel *panel, const QString &category, const QString &commandId,
-                             const QString &label, const char *iconName, const QString &page,
-                             const QString &help, const QString &type = {}) {
-    auto *action = new QAction(PaleoIcons::qgisTheme(QLatin1String(iconName)), label, panel);
-    action->setObjectName(QStringLiteral("ribbonOpenTask.") + category + QLatin1Char('.') + page + type);
-    action->setToolTip(help);
-    action->setWhatsThis(help);
+  // 「视图 / 分析任务」组：从 CommandPlacementRegistry 读位置/文案/图标/objectName。
+  const auto addTask = [this](SARibbonPanel *panel, const QString &commandId,
+                             const QString &page, const QString &type = {}) {
+    auto *action = paleo::ui::ribbonplacement::createPlacedAction(commandId, panel);
     panel->addLargeAction(action);
     bindCommand(commandId, [this, page, type](const QVariantMap &) {
       if (page == QLatin1String("predict") || page == QLatin1String("constraint")) {
@@ -133,23 +130,13 @@ void PaleoMainWindow::buildRibbon()
     });
     routeCommand(action, commandId);
   };
-  addTask(categoryForPage("data")->addPanel(tr("视图")), "data", "view.open.data",
-          tr("打开数据视图"), "mActionOpenTable.svg", "data",
-          tr("打开当前工程的数据列表与资料预览。"));
-  addTask(categoryForPage("correlation")->addPanel(tr("视图")), "correlation", "view.open.correlation",
-          tr("打开地层对比"), "mActionElevationProfile.svg", "correlation",
-          tr("打开中央标签上的「地层对比」面：旋回划分与原生连井曲线、分层结果。与「连井剖面」文档不是同一视图。"));
-  // ---- 地层对比流程组：Web workspace 六步的原生 ribbon 映射 ----
-  // 聚类分组（确定可连井群）→ 大层框架 → 框架内层序 → 多井连井；
-  // 页内按钮行与这里是同一实现（StratigraphyPage 命令面）。
+  addTask(categoryForPage("data")->addPanel(tr("视图")), "view.open.data", "data");
+  addTask(categoryForPage("correlation")->addPanel(tr("视图")), "view.open.correlation", "correlation");
+  // ---- 地层对比流程组：从 CommandPlacementRegistry 读取动作定义 ----
   if (auto *corr = categoryForPage("correlation"))
   {
-    const auto pageCmd = [this](SARibbonPanel *panel, const QString &commandId, const QString &label,
-                               const QString &help, const char *icon, auto &&fn) {
-      auto *action = new QAction(PaleoIcons::qgisTheme(QLatin1String(icon)), label, panel);
-      action->setObjectName(QStringLiteral("ribbonStratigraphy.") + commandId);
-      action->setToolTip(help);
-      action->setWhatsThis(help);
+    const auto pageCmd = [this](SARibbonPanel *panel, const QString &commandId, auto &&fn) {
+      auto *action = paleo::ui::ribbonplacement::createPlacedAction(commandId, panel);
       panel->addLargeAction(action);
       bindCommand(commandId, [this, fn = std::forward<decltype(fn)>(fn)](const QVariantMap &) {
         if (!m_stratigraphyPage) return;
@@ -160,29 +147,17 @@ void PaleoMainWindow::buildRibbon()
       return action;
     };
     auto *flow = corr->addPanel(tr("对比流程"));
-    pageCmd(flow, "stratigraphy.cluster", tr("①井群聚类"),
-            tr("第一步：按相似性把井分组（人工旋回+GR+PACE）——同组的井才可以连井对比。"),
-            "mActionSplitFeatures.svg", [this] { m_stratigraphyPage->cmdClusterWells(); });
-    pageCmd(flow, "stratigraphy.framework", tr("②大层框架"),
-            tr("第二步：计算区域界面（T70/T72/T73/T80），建立大层框架。"),
-            "mActionAddRasterLayer.svg", [this] { m_stratigraphyPage->cmdComputeFramework(); });
-    pageCmd(flow, "stratigraphy.sequence", tr("③框架内层序"),
-            tr("第三步：按统一模板在框架内划分旋回层序。"),
-            "mActionSplitParts.svg", [this] { m_stratigraphyPage->cmdDivideSequences(); });
-    pageCmd(flow, "stratigraphy.crosswell", tr("④多井连井"),
-            tr("第四步：自动生成井间连接（L3/L4 多层级），结果持久化并画到剖面上。"),
-            "mActionJoinLines.svg", [this] { m_stratigraphyPage->cmdRunCrosswellStep(); });
+    flow->setObjectName(QStringLiteral("ribbonPanel.correlation.flow"));
+    pageCmd(flow, "stratigraphy.cluster", [this] { m_stratigraphyPage->cmdClusterWells(); });
+    pageCmd(flow, "stratigraphy.framework", [this] { m_stratigraphyPage->cmdComputeFramework(); });
+    pageCmd(flow, "stratigraphy.sequence", [this] { m_stratigraphyPage->cmdDivideSequences(); });
+    pageCmd(flow, "stratigraphy.crosswell", [this] { m_stratigraphyPage->cmdRunCrosswellStep(); });
 
     auto *edit = corr->addPanel(tr("改接与编辑"));
-    auto *linkEditAction = new QAction(PaleoIcons::qgisTheme(QLatin1String("mActionEditNodesTool.svg")),
-                                       tr("连井编辑"), edit);
-    linkEditAction->setObjectName(QStringLiteral("ribbonStratigraphy.linkEdit"));
+    edit->setObjectName(QStringLiteral("ribbonPanel.correlation.edit"));
+    auto *linkEditAction = paleo::ui::ribbonplacement::createPlacedAction(QStringLiteral("stratigraphy.linkEdit"), edit);
     linkEditAction->setCheckable(true);
-    linkEditAction->setToolTip(tr("人工改接模态：剖面内拖画人工连接、拖动弯折、右键删除/重置。"));
-    linkEditAction->setWhatsThis(linkEditAction->toolTip());
     edit->addLargeAction(linkEditAction);
-    // checkable 动作：route 把勾选态放在 checked 参数里——处理器照办即可，
-    // 不再手动 toggle（否则 route+connect 双路径翻转抵消）。
     bindCommand("stratigraphy.linkEdit", [this, linkEditAction](const QVariantMap &params) {
       if (!m_stratigraphyPage) return;
       showPage("correlation");
@@ -193,40 +168,24 @@ void PaleoMainWindow::buildRibbon()
       linkEditAction->setChecked(m_stratigraphyPage->linkEditModeActive());
     });
     routeCommand(linkEditAction, "stratigraphy.linkEdit");
-    pageCmd(edit, "stratigraphy.undoEdit", tr("撤销"), tr("撤销上一步编辑（含连井连接创建/弯折/删除）。"),
-            "mActionUndo.svg", [this] { m_stratigraphyPage->cmdUndoEdit(); });
-    pageCmd(edit, "stratigraphy.redoEdit", tr("重做"), tr("重做已撤销的编辑。"),
-            "mActionRedo.svg", [this] { m_stratigraphyPage->cmdRedoEdit(); });
-    pageCmd(edit, "stratigraphy.saveVersion", tr("保存分层版本"),
-            tr("把当前分层与连井连接整体保存为版本。"),
-            "mActionFileSave.svg", [this] { m_stratigraphyPage->cmdSaveVersion(); });
+    pageCmd(edit, "stratigraphy.undoEdit", [this] { m_stratigraphyPage->cmdUndoEdit(); });
+    pageCmd(edit, "stratigraphy.redoEdit", [this] { m_stratigraphyPage->cmdRedoEdit(); });
+    pageCmd(edit, "stratigraphy.saveVersion", [this] { m_stratigraphyPage->cmdSaveVersion(); });
 
     auto *view = corr->addPanel(tr("视图与工具"));
-    pageCmd(view, "stratigraphy.loadWells", tr("加载井道图"),
-            tr("把勾选井的道图加载到对比剖面。"),
-            "mActionAddLayer.svg", [this] { m_stratigraphyPage->cmdPressButton("loadCorrelationWells"); });
-    pageCmd(view, "stratigraphy.fitAll", tr("全图"),
-            tr("缩放到完整剖面。"),
-            "mActionZoomFullExtent.svg", [this] { m_stratigraphyPage->cmdFitAll(); });
-    pageCmd(view, "stratigraphy.resultsTable", tr("界线列表"),
-            tr("显示/隐藏界线结果表。"),
-            "mActionOpenTable.svg", [this] { m_stratigraphyPage->cmdPressButton("stratigraphyTableToggle"); });
-    pageCmd(view, "stratigraphy.advanced", tr("更多设置与历史"),
-            tr("输入资料选择、井序、模板、版本历史等高级面板。"),
-            "mActionSettings.svg", [this] { m_stratigraphyPage->cmdPressButton("stratigraphyAdvancedToggle"); });
-    pageCmd(view, "stratigraphy.results", tr("计算结果…"),
-            tr("查看计算任务结果。"),
-            "mActionInspectRaster.svg", [this] { m_stratigraphyPage->cmdPressButton("stratigraphyResultsButton"); });
+    view->setObjectName(QStringLiteral("ribbonPanel.correlation.view"));
+    pageCmd(view, "stratigraphy.loadWells", [this] { m_stratigraphyPage->cmdPressButton("loadCorrelationWells"); });
+    pageCmd(view, "stratigraphy.fitAll", [this] { m_stratigraphyPage->cmdFitAll(); });
+    pageCmd(view, "stratigraphy.resultsTable", [this] { m_stratigraphyPage->cmdPressButton("stratigraphyTableToggle"); });
+    pageCmd(view, "stratigraphy.advanced", [this] { m_stratigraphyPage->cmdPressButton("stratigraphyAdvancedToggle"); });
+    pageCmd(view, "stratigraphy.results", [this] { m_stratigraphyPage->cmdPressButton("stratigraphyResultsButton"); });
   }
 
   auto *wellTasks = categoryForPage("predict")->addPanel(tr("分析任务"));
-  addTask(wellTasks, "predict", "view.open.wellPrediction", tr("井预测"), "mIconPointLayer.svg", "predict",
-          tr("按当前地层预测井的相分类并保存井预测结果。"), "well_log_facies");
-  addTask(wellTasks, "predict", "view.open.singleFactor", tr("编制单因素图"), "mActionNewMap.svg", "constraint",
-          tr("按当前地层选择单因素方法，编制对应图件。"));
-  addTask(categoryForPage("seismic")->addPanel(tr("分析任务")), "seismic", "view.open.seismicFacies",
-          tr("地震相预测"), "mIconRasterLayer.svg", "predict",
-          tr("预测地震相并生成面状结果。"), "seismic_facies");
+  addTask(wellTasks, "view.open.wellPrediction", "predict", "well_log_facies");
+  addTask(wellTasks, "view.open.singleFactor", "constraint");
+  addTask(categoryForPage("seismic")->addPanel(tr("分析任务")), "view.open.seismicFacies",
+          "predict", "seismic_facies");
   // W5 键盘可达 + 页循环快捷键（方向63 注册表）——paleomainwindow_shortcuts.cpp。
   registerPageShortcuts();
   connect(bar, &SARibbonBar::currentRibbonTabChanged, this, [this, bar](int idx) {
@@ -283,38 +242,40 @@ void PaleoMainWindow::buildFileMenu(QToolButton *appBtn, SARibbonQuickAccessBar 
 {
   auto *menu = new SARibbonMenu(appBtn);
   menu->setObjectName(QStringLiteral("fileMenu"));
-  const auto item = [this, menu](const QString &text, const char *iconName, const char *name,
-                                 const char *commandId) {
-    QAction *a = iconName ? menu->addAction(PaleoIcons::qgisTheme(QLatin1String(iconName)), text)
-                          : menu->addAction(text);
-    a->setObjectName(QLatin1String(name));
-    return routeCommand(a, QLatin1String(commandId));
+  const auto item = [this, menu](const char *commandId, const QString &fallbackText = {},
+                                 const char *fallbackName = nullptr) {
+    const QString cid = QLatin1String(commandId);
+    const auto p = paleo::command::CommandPlacementRegistry::placement(cid);
+    QAction *a = paleo::ui::ribbonplacement::createPlacedAction(cid, menu);
+    if (!fallbackText.isEmpty()) a->setText(fallbackText);
+    if (fallbackName) a->setObjectName(QLatin1String(fallbackName));
+    else if (!p.actionObjectName.isEmpty()) a->setObjectName(p.actionObjectName);
+    menu->addAction(a);
+    return routeCommand(a, cid);
   };
-  quickAccess->addAction(item(tr("新建工程(&N)…"), "mActionFileNew.svg", "fileNewProjectAction", "project.new"));
-  quickAccess->addAction(item(tr("打开工程(&O)…"), "mActionFileOpen.svg", "fileOpenProjectAction", "project.open"));
-  item(tr("从工区文件夹新建(&I)…"), "mIconFolderOpen.svg", "fileNewFromFolderAction", "project.newFromFolder");
+  quickAccess->addAction(item("project.new"));
+  quickAccess->addAction(item("project.open"));
+  item("project.newFromFolder");
   attachProjectSetupAction(menu);
   menu->addSeparator()->setObjectName(QStringLiteral("fileMenuSaveAnchor"));
-  auto *exportMap = item(tr("导出工程地图／地质图…"), "mActionSaveAsPDF.svg", "fileExportGeologicalMap",
-                         "compose.export.pdf");
+  auto *exportMap = item("compose.export.pdf", tr("导出工程地图／地质图…"), "fileExportGeologicalMap");
   exportMap->setEnabled(false);
   connect(menu, &QMenu::aboutToShow, this, [this, exportMap] {
     exportMap->setEnabled(m_projectSvc && !m_projectSvc->projectPath().isEmpty() && !m_projectSvc->isOpening() &&
         m_canvasCtl && m_canvasCtl->hasLayers());
   });
-  auto *offline = item(tr("导入工程离线底图…"), nullptr, "projectOfflineBasemapAction", "data.import.offlineBasemap");
-  // 与数据页「导入离线底图」同一命令：使能 = 命令状态（镜像源按钮 + 工程门）。
+  auto *offline = item("data.import.offlineBasemap", tr("导入工程离线底图…"), "projectOfflineBasemapAction");
+  offline->setIcon(QIcon());
   connect(menu, &QMenu::aboutToShow, this, [this, offline] {
     offline->setEnabled(commandDispatcher()
                             ->state(QStringLiteral("data.import.offlineBasemap"), commandDispatcher()->currentContext())
                             .enabled);
   });
-  auto *mapSettings = item(tr("工程坐标与底图…"), "mActionMapSettings.svg", "projectMapSettingsAction",
-                           "project.mapSettings");
+  auto *mapSettings = item("project.mapSettings");
   connect(menu, &QMenu::aboutToShow, this, [this, mapSettings] {
     mapSettings->setEnabled(m_projectSvc && !m_projectSvc->projectPath().isEmpty() && !m_projectSvc->isOpening());
   });
-  item(tr("QGIS 坐标工具…"), "mActionMapSettings.svg", "fileCoordinateToolsAction", "project.coordinateTools");
+  item("project.coordinateTools");
   if (m_projectSvc)
     connect(m_projectSvc, &QgisProjectService::mapConfigurationChanged, this, [this] {
       if (m_previewTabs) {
@@ -326,9 +287,9 @@ void PaleoMainWindow::buildFileMenu(QToolButton *appBtn, SARibbonQuickAccessBar 
       if (m_canvasCtl) QTimer::singleShot(0, this, [this] { m_canvasCtl->zoomToFullExtent(); });
     });
   addOnlineBasemapMenu(menu, m_projectSvc, m_canvasCtl, commandBinder());
-  item(tr("起始页(&H)"), "mIconFolderHome.svg", "fileStartPageAction", "project.home");
+  item("project.home");
   menu->addSeparator();
-  item(tr("退出(&X)"), "mActionFileExit.svg", "fileQuitAction", "app.quit");
+  item("app.quit");
   appBtn->setMenu(menu);
   appBtn->setPopupMode(QToolButton::InstantPopup);
 }

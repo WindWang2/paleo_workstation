@@ -5,6 +5,7 @@ add_library(paleo_services_host INTERFACE)
 add_library(paleo_services_host_obj OBJECT
   src/services/host/ipaleoappcontext.h
   src/services/host/ipaleofeatureplugin.h
+  src/services/host/pluginshelldeclaration.h
   src/services/host/ilocalonnxbackend.h
   src/services/host/paleohostregistry.h
   src/services/host/paleohostregistry.cpp
@@ -31,6 +32,15 @@ target_include_directories(paleo_ui_host_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_host_obj PUBLIC paleo_services_host paleo_services_capability paleo_services_runtime paleo_domain Qt6::Widgets)
 target_link_libraries(paleo_ui_shell_obj PUBLIC paleo_ui_host)
 target_link_libraries(paleo_ui INTERFACE paleo_ui_host)
+
+add_library(paleo_ui_ribbon_placement INTERFACE)
+add_library(paleo_ui_ribbon_placement_obj OBJECT
+  src/ui/ribbonplacement.h
+  src/ui/ribbonplacement.cpp
+)
+target_include_directories(paleo_ui_ribbon_placement_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_ribbon_placement_obj PUBLIC paleo_services_runtime paleo_ui_icons paleo_saribbon Qt6::Widgets)
+target_link_libraries(paleo_ui_shell_obj PUBLIC paleo_ui_ribbon_placement)
 
 add_library(paleo_ui_shell_host INTERFACE)
 add_library(paleo_ui_shell_host_obj OBJECT

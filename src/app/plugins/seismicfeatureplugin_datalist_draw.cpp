@@ -541,15 +541,6 @@ void wireOneStepSectionDraw(
         }
         return st;
       });
-
-  shell.addRibbonLargeAction(
-      QStringLiteral("ribbonPanel.predict.compare"),
-      QStringLiteral("ribbonPredictDrawSeismicSection"),
-      PaleoIcons::qgisTheme(QLatin1String("mActionAddPolyline.svg")),
-      QCoreApplication::translate("PaleoMainWindow", "绘制剖面"),
-      QCoreApplication::translate("PaleoMainWindow",
-                                  "在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象"),
-      QStringLiteral("map.drawSeismicSection"));
 }
 
 } // namespace paleo::app::plugins::detail

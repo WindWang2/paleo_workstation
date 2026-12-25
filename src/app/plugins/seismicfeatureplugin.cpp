@@ -4,12 +4,13 @@
 
 #include "../../metadata/seismicsectionobjectstore.h"
 #include "../../qgis/seismicsectionmapoverlay.h"
+#include "../../services/commandplacement.h"
 #include "../../services/host/ipaleoappcontext.h"
+#include "../../services/workspace/viewdescriptor.h"
 #include "../../ui/host/ipaleoshellhost.h"
 #include "../../workflow/seismicsectionobjectcontroller.h"
 
 #include <QDebug>
-#include <QDockWidget>
 #include <QPointer>
 #include <QWidget>
 
@@ -72,6 +73,26 @@ QStringList SeismicFeaturePlugin::dependsOn() const {
   return {QStringLiteral("paleo.data_preview")};
 }
 
+paleo::host::PluginShellDeclaration SeismicFeaturePlugin::shellDeclaration() const {
+  using paleo::command::CommandPlacementRegistry;
+  paleo::host::PluginShellDeclaration decl;
+  decl.modules.append({QStringLiteral("seismic"), "地震", QStringLiteral("wave"),
+                       QStringLiteral("view.stage.seismic"), 40});
+  decl.panels.append({QStringLiteral("seismicSectionObjectsDock"), "地震剖面对象",
+                      "PaleoMainWindow", paleo::host::PanelSlot::Right,
+                      QStringLiteral("pagePanelDock"), false});
+  paleo::workspace::ViewTypeDescriptor vt;
+  vt.viewTypeId = QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection);
+  vt.displayName = QStringLiteral("地震剖面");
+  vt.iconName = QStringLiteral("mIconRasterLayer.svg");
+  decl.viewTypes.append(vt);
+  for (const char *id : {"view.seismicSectionObjects", "map.drawSeismicSection"}) {
+    const auto cp = CommandPlacementRegistry::placement(QLatin1String(id));
+    if (cp.isValid()) decl.commandPlacements.append(cp);
+  }
+  return decl;
+}
+
 paleo::VoidResult SeismicFeaturePlugin::initialize(paleo::host::IPaleoAppContext &app) {
   QObject *appObj = app.asQObject();
   if (!appObj) {
@@ -132,10 +153,6 @@ paleo::VoidResult SeismicFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
 void SeismicFeaturePlugin::detachWindow(paleo::host::IPaleoShellHost &shell) {
   QWidget *mw = shell.mainWindowWidget();
   if (!mw) return;
-  if (QDockWidget *dock = shell.findDockWidget(QStringLiteral("seismicSectionObjectsDock"))) {
-    dock->close();
-    dock->deleteLater();
-  }
   if (auto *overlay = mw->findChild<SeismicSectionMapOverlay *>(QStringLiteral("seismicSectionMapOverlay"))) {
     overlay->deleteLater();
   }

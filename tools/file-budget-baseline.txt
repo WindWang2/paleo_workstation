@@ -147,7 +147,7 @@ src/ui/paleomainwindow_sections.cpp:fn:attachSections:222
 src/ui/paleomainwindow_wellsection.cpp:fn:attachWellSection:397
 src/ui/paleomainwindow_workbench.cpp:fn:attachWorkbench:238
 src/ui/propertymodel/propertymodelpanel.cpp:fn:buildUi:255
-src/ui/ribbonpanels.cpp:fn:buildRibbonPanels:322
+src/ui/ribbonpanels.cpp:fn:buildRibbonPanels:300
 src/ui/seismic3d/seismic3dviewpanel.cpp:file:1622
 src/ui/seismic3d/seismic3dviewpanel.cpp:fn:buildUi:245
 src/ui/seismicsection/seismicsectioncanvas_paint.cpp:fn:paintEvent:599

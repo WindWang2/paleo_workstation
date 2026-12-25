@@ -268,17 +268,42 @@ private slots:
     QVERIFY(appHost->findServiceRaw(QString::fromLatin1(paleo::host::ServiceIds::kLocalOnnxBackend)) == nullptr);
 #endif
 
+    QCOMPARE(paleo::host::kPaleoPluginAbiVersion, 2);
+    const auto modules = shellHost->declaredModules();
+    QCOMPARE(modules.size(), 5);
+    QCOMPARE(modules[0].moduleId, QStringLiteral("data"));
+    QCOMPARE(modules[1].moduleId, QStringLiteral("correlation"));
+    QCOMPARE(modules[2].moduleId, QStringLiteral("predict"));
+    QCOMPARE(modules[3].moduleId, QStringLiteral("seismic"));
+    QCOMPARE(modules[4].moduleId, QStringLiteral("compose"));
+
     auto *dispatcher = win->commandDispatcher();
     QVERIFY(dispatcher);
     QVERIFY(dispatcher->isBound(QStringLiteral("view.open.vdbDownload")));
     QVERIFY(dispatcher->isBound(QStringLiteral("view.open.vdbUpload")));
     QVERIFY(dispatcher->isBound(QStringLiteral("view.open.vdbTransfers")));
     QVERIFY(dispatcher->isBound(QStringLiteral("view.seismicSectionObjects")));
-    QVERIFY(shellHost->findDockWidget(QStringLiteral("seismicSectionObjectsDock")) != nullptr);
+    QVERIFY(shellHost->hasPanel(QStringLiteral("seismicSectionObjectsDock")));
+    QVERIFY(shellHost->panelContent(QStringLiteral("seismicSectionObjectsDock")) != nullptr);
+    QVERIFY(!shellHost->isPanelVisible(QStringLiteral("seismicSectionObjectsDock")));
+    QVERIFY(shellHost->triggerCommand(QStringLiteral("view.seismicSectionObjects")));
+    QVERIFY(shellHost->isPanelVisible(QStringLiteral("seismicSectionObjectsDock")));
+
     QVERIFY(win->findChild<QAction *>(QStringLiteral("ribbonPredictSeismicSectionObjects")) != nullptr);
+    QVERIFY(win->findChild<QAction *>(QStringLiteral("ribbonPredictDrawSeismicSection")) != nullptr);
+    QVERIFY(win->findChild<QAction *>(QStringLiteral("ribbonOpenTask.data.vdbDownload")) != nullptr);
+    QVERIFY(win->findChild<QAction *>(QStringLiteral("ribbonOpenTask.data.vdbUpload")) != nullptr);
+
+    shellHost->setCommandVisible(QStringLiteral("view.open.vdbDownload"), true);
+    QVERIFY(shellHost->isCommandVisible(QStringLiteral("view.open.vdbDownload")));
+    shellHost->setCommandVisible(QStringLiteral("view.open.vdbDownload"), false);
+    QVERIFY(!shellHost->isCommandVisible(QStringLiteral("view.open.vdbDownload")));
 
     host.detachWindowAll(*shellHost);
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(!shellHost->hasPanel(QStringLiteral("seismicSectionObjectsDock")));
+    QVERIFY(shellHost->declaredModules().isEmpty());
+    QVERIFY(win->findChild<QAction *>(QStringLiteral("ribbonPredictSeismicSectionObjects")) == nullptr);
     host.shutdownAll();
 
     QVERIFY(host.loadedPluginIds().isEmpty());

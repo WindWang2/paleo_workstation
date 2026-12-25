@@ -563,9 +563,11 @@ target_sources(paleo_services_runtime_obj PRIVATE
 
 # P4c：巨库吸干
 target_sources(paleo_services_runtime_obj PRIVATE
+  src/services/commandplacement.cpp
   src/services/faciesdisplaysettings.cpp
 )
 target_sources(paleo_services_runtime_obj PRIVATE
+  src/services/commandplacement.h
   src/services/faciesdisplaysettings.h
   src/services/futuretask.h
   src/services/dataopsstores.h

@@ -4,10 +4,14 @@
 
 #include "ipaleoshellhost.h"
 
+#include <QHash>
 #include <QObject>
 #include <QPointer>
+#include <QVector>
 
 class PaleoMainWindow;
+class QAction;
+class QDockWidget;
 
 namespace paleo::host {
 
@@ -24,17 +28,23 @@ public:
   QWidget *mainWindowWidget() const override;
   bool isProjectReadOnly() const override;
 
-  QDockWidget *addDomainDock(const QString &objectName, const QString &title,
-                             Qt::DockWidgetArea area, QWidget *content,
-                             const QString &tabifyWithObjectName = {},
-                             bool initiallyHidden = true) override;
-  QDockWidget *findDockWidget(const QString &objectName) const override;
+  paleo::VoidResult applyPluginDeclaration(const QString &pluginId,
+                                           const PluginShellDeclaration &decl) override;
+  void removePluginDeclaration(const QString &pluginId) override;
 
-  QAction *addRibbonLargeAction(const QString &ribbonPanelObjectName,
-                                const QString &actionObjectName,
-                                const QIcon &icon, const QString &text,
-                                const QString &toolTip,
-                                const QString &commandId = {}) override;
+  bool hasPanel(const QString &panelId) const override;
+  bool setPanelContent(const QString &panelId, QWidget *content) override;
+  QWidget *panelContent(const QString &panelId) const override;
+  void setPanelVisible(const QString &panelId, bool visible) override;
+  bool isPanelVisible(const QString &panelId) const override;
+  void raisePanel(const QString &panelId) override;
+
+  void setCommandVisible(const QString &commandId, bool visible) override;
+  bool isCommandVisible(const QString &commandId) const override;
+
+  QVector<PluginModuleDeclaration> declaredModules() const;
+  QVector<PluginPanelDeclaration> declaredPanels() const;
+  QVector<paleo::workspace::ViewTypeDescriptor> declaredViewTypes() const;
 
   void bindCommand(
       const QString &commandId,
@@ -59,7 +69,22 @@ public:
   paleo::workspace::ViewLinkageHub *linkageHub() const override;
 
 private:
+  struct AppliedPluginShell {
+    QVector<PluginModuleDeclaration> modules;
+    QVector<PluginPanelDeclaration> panels;
+    QVector<paleo::workspace::ViewTypeDescriptor> viewTypes;
+    QStringList createdPanelIds;
+    QStringList registeredPlacementIds;
+    QHash<QString, QPointer<QAction>> commandActions;
+  };
+
+  QDockWidget *resolvePanel(const QString &panelId) const;
+  QList<QAction *> actionsForCommand(const QString &commandId) const;
+
   QPointer<PaleoMainWindow> m_window;
+  QHash<QString, QPointer<QDockWidget>> m_panels;
+  QHash<QString, AppliedPluginShell> m_appliedPlugins;
+  QStringList m_appliedOrder;
 };
 
 } // namespace paleo::host

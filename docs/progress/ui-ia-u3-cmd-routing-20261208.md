@@ -139,12 +139,12 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `stratigraphy.results` | 地层对比视图与工具 | 地层对比 › 视图与工具「计算结果…」 | `面:地层对比` | `showPage→showSurface` | `pageCmd`：先 `showPage("correlation")`，再调页面 `cmd*` / `cmdPressButton` | `src/ui/paleomainwindow_ribbon.cpp::showPage("correlation");` |
 | `view.params` | 窗格 / 面板 | 多页签共享「参数」 | `右栏` | `停靠面板显隐` | 右侧 dock 的 `toggleViewAction`（`bindNative`） | `src/ui/ribbonpanels.cpp::commandBinder()->bindNative(paramsAct, QStringLiteral("view.params"));` |
 | `view.attributeTable` | 窗格 / 面板 | 地震相分析 › 地震浏览与对照「属性表」 | `底栏` | `停靠面板显隐` | `bottomAction`：显示底栏并切到属性表页签 | `src/ui/ribbonpanels.cpp::"view.attributeTable",` |
-| `view.releases` | 窗格 / 面板 | 验证 › 发布「发布记录」 | `底栏` | `停靠面板显隐` | `bottomAction`：显示底栏并切到发布页签 | `src/ui/ribbonpanels.cpp::"view.releases",` |
+| `view.releases` | 窗格 / 面板 | 验证 › 发布「发布记录」 | `底栏` | `停靠面板显隐` | `bottomAction`：显示底栏并切到发布页签 | `src/ui/ribbonpanels.cpp::"view.releases"` |
 | `view.wellSection` | 窗格 / 面板 | 单井相分析 / 古地理编图 › 连井分析「连井剖面」；单因素「更多 › 剖面」 | `文档:连井剖面` | `openDock` | `WorkspaceDockDocuments::open(this, m_wellSectionDock)`：有标签→提升为中央文档；**空条→只在底栏显示** | `src/ui/ribbonpanels.cpp::WorkspaceDockDocuments::open(this, m_wellSectionDock);` |
 | `view.sectionWorkbench` | 窗格 / 面板 | 数据管理 / 单井相分析 / 古地理编图 › 井震剖面「连井 / 时深对齐」；单因素「更多」 | `对话框` | `对话框 / 向导` | `bindNative` → `sectionWorkbenchAction` → `SectionSetupDialog::show()` | `src/ui/ribbonpanels.cpp::QStringLiteral("view.sectionWorkbench")` `src/ui/paleomainwindow_sections.cpp::return [setup,prepare]{setup->show();` |
 | `view.seismic3d` | 窗格 / 面板 | 数据管理 › 地震视口「三维视口」；地震相分析 › 地震浏览与对照「三维地震」 | `文档:三维地震` | `openDock` | `WorkspaceDockDocuments::open(this, m_seismic3dDock)`：同上契约；**浮动时禁止提升**（`workspaceAllowFloatingPromotion=false`） | `src/ui/ribbonpanels.cpp::WorkspaceDockDocuments::open(this, m_seismic3dDock);` `src/ui/paleomainwindow_docks.cpp::setProperty("workspaceAllowFloatingPromotion", false)` |
 | `view.seismic2d` | 窗格 / 面板 | 数据管理 › 地震视口「地震剖面」；地震相分析 › 地震浏览与对照「地震剖面」 | `文档:地震剖面` | `openDock` | `WorkspaceDockDocuments::open(this, m_seismicSectionDock)`：同上契约 | `src/ui/ribbonpanels.cpp::WorkspaceDockDocuments::open(this, m_seismicSectionDock);` |
-| `view.seismicSectionObjects` | 窗格 / 面板 | 地震相分析 › 地震浏览与对照「剖面对象」；Ctrl+K / 命令壳 | `右栏` | `停靠面板显隐` | 显示右区地震剖面对象 dock（与右栏 tabify），管理剖面元数据、地层属性、平面测线与双向点位联动 | `src/app/plugins/seismicfeatureplugin_wiring.cpp::QStringLiteral("view.seismicSectionObjects"),` `src/app/plugins/seismicfeatureplugin_wiring.cpp::safeDock->show();` |
+| `view.seismicSectionObjects` | 窗格 / 面板 | 地震相分析 › 地震浏览与对照「剖面对象」；Ctrl+K / 命令壳 | `右栏` | `停靠面板显隐` | 显示右区地震剖面对象 dock（与右栏 tabify），管理剖面元数据、地层属性、平面测线与双向点位联动 | `src/app/plugins/seismicfeatureplugin_wiring.cpp::QStringLiteral("view.seismicSectionObjects"),` `src/app/plugins/seismicfeatureplugin_wiring.cpp::shell.setPanelVisible(panelId, true);` |
 | `view.errorHistory` | 窗格 / 面板 | 布局右键菜单 | `底栏` | `停靠面板显隐` | `showErrorHistory()` 显示底部错误历史 dock | `src/ui/paleomainwindow_commands.cpp::showErrorHistory();` |
 | `view.theme.dark` | 窗格 / 面板 | 布局右键菜单 | `不切换中央` | `原生态 / 外观设置` | 切主题 | — |
 | `view.density.compact` | 窗格 / 面板 | 布局右键菜单 | `不切换中央` | `原生态 / 外观设置` | 切密度 | — |
@@ -181,6 +181,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `compose.sourcesink.new` | 源汇 | 古地理编图 › 源汇「新建源汇系统」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptNewOrOpen`（需先选格架单元） | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.drawSource` | 源汇 | 古地理编图 › 源汇「绘制源」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::startDrawSource`（点 + `azimuthDeg` 属性） | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.drawSink` | 源汇 | 古地理编图 › 源汇「绘制汇」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::startDrawSink`（汇多边形） | `src/app/plugins/mappingfeatureplugin.cpp` |
+| `compose.sourcesink.importFromSeismic` | 源汇 | 古地理编图 › 源汇「引入地震源点」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → 从工程地震剖面标注点批量引入源点并保留溯源 | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.open` | 源汇 | 古地理编图 › 源汇「打开 / 编辑」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptOpenExisting` | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.editAzimuth` | 源汇 | 古地理编图 › 源汇「编辑源方位」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptEditSourceAzimuth`（修改 `azimuthDeg` 属性） | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.saveVersion` | 源汇 | 古地理编图 › 源汇「保存版本」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptCommitVersion`（提交 DERIVED 版本） | `src/app/plugins/mappingfeatureplugin.cpp` |
@@ -209,6 +210,8 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `edit.addRing` | 矢量编辑 | 编图链三页 › 编辑工具条「添加环」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionAddRing` | `src/ui/ribbonpanels.cpp::actionAddRing(), "edit.addRing"` |
 | `edit.reshape` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.move` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
+| `edit.splitFeature` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
+| `edit.addRing` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.deleteFeatures` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.deleteSelection` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.vertex` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |

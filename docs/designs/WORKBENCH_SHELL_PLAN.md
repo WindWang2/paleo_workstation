@@ -1,6 +1,6 @@
 # 工作台外壳改版方案（去 Ribbon）
 
-日期：2026-12-25。基线：master `f594be16`。状态：P0 验证中。
+日期：2026-12-25。基线：master `f594be16`。状态：P0 已通过（选定 ADS 5.1.1 + Qlementine 1.6.0 + QWindowKit），P1 已落地。
 
 本方案替换主窗口外壳：标题栏、导航、工具入口、停靠与分屏。视图内核、命令执行、工作流和数据层不变。
 它接续[工作区改版方案](WORKSPACE_FIRST_UI_PLAN.md)与[命令注册表](ui-command-registry.md)。
@@ -81,7 +81,7 @@
 
 | 阶段 | 内容 | 通过条件 |
 |---|---|---|
-| P0 验证 | `spikes/ui-shell`：可运行原型，ADS / KDDockWidgets / QTabWidget 三方对比 | 见 §7 |
+| P0 验证 | `spikes/ui-shell`：可运行原型，ADS / KDDockWidgets / QTabWidget 三方对比 | 见 §7（[P0 验证报告](../progress/ui-shell-p0-20261225.md)） |
 | P1 契约 | 命令位置表、插件接口第 2 版；Ribbon 改读同一张表 | 界面不变，现有测试通过 |
 | P2 风格 | 接入 Qlementine，`PaleoTheme` 供色，分批清除 QSS | 深浅主题截图对比通过，QSS 只减不增 |
 | P3 停靠 | 替换自研停靠、分屏、浮窗；`findChild` 改为按 id 查找 | 会话恢复、撤销路由、Agent 可见性测试通过 |

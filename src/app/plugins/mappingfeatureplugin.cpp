@@ -190,6 +190,15 @@ QStringList MappingFeaturePlugin::dependsOn() const {
           QStringLiteral("paleo.seismic")};
 }
 
+paleo::host::PluginShellDeclaration MappingFeaturePlugin::shellDeclaration() const {
+  paleo::host::PluginShellDeclaration decl;
+  decl.modules.append({QStringLiteral("predict"), "单井", QStringLiteral("analytics"),
+                       QStringLiteral("view.stage.predict"), 30});
+  decl.modules.append({QStringLiteral("compose"), "编图", QStringLiteral("map"),
+                       QStringLiteral("view.stage.compose"), 50});
+  return decl;
+}
+
 paleo::VoidResult MappingFeaturePlugin::initialize(paleo::host::IPaleoAppContext &app) {
   m_app = &app;
   (void)app.findService<MappingWorkbench>(

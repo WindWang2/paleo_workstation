@@ -1,6 +1,11 @@
 # 交接：P0 UI 外壳验证（去 Ribbon 改版）
 
-> **状态更新（2026-12-25）：P0 验证已收口完成**，完整结论、三引擎实测对比表、§7 七项判定、许可确认、Qlementine/QWK 结论与 P2/P3/P5 输入均已落盘：[docs/progress/ui-shell-p0-20261225.md](docs/progress/ui-shell-p0-20261225.md)。以下保留原始交接背景供查阅。
+> **状态更新（2026-12-25）：P0 验证与 D4 + P1 契约均已收口完成**。
+> - P0 结论与实测报告：[docs/progress/ui-shell-p0-20261225.md](docs/progress/ui-shell-p0-20261225.md)（选定 ADS v5.1.1 + Qlementine v1.6.0 + qlementine-icons v1.16.1 + QWindowKit `60c2f42`）。
+> - D4 已更新 [DESIGN.md](DESIGN.md)（移除「Ribbon 为唯一签名 chrome」规定，写入工作台外壳布局与组件契约）并更新 [docs/designs/WORKBENCH_SHELL_PLAN.md](docs/designs/WORKBENCH_SHELL_PLAN.md)。
+> - P1 已落地：统一命令位置表 `CommandPlacementRegistry`（104 条 `SurfaceRibbon` 可见入口门禁）、插件契约第 2 版（ABI v2 / `PluginShellDeclaration` / `IPaleoShellHost` 去 `addRibbonLargeAction` 与 `QDockWidget*` 改按 ID 寻址）、`SARibbon` 改读同一张表。本地编译、16 项源码门禁、7/7 可运行 CTest 通过（`tst_vdbshellwiring` 接线项 10/10 通过，5 项模拟器用例因 `vendor/vdb-simulator` 子模块未初始化未运行）。**下一步：P2（接入 Qlementine，`PaleoTheme` 供色，分批清除 QSS）。**
+>
+> 以下保留原始交接背景供查阅。
 
 写给接手 agent。日期 2026-12-25。全部工作在本 worktree 内，已在 `codex/ui-shell-p0-spike` 分支提交。
 

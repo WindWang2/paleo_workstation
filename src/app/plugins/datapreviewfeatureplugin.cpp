@@ -44,6 +44,13 @@ QStringList DataPreviewFeaturePlugin::dependsOn() const {
   return {};
 }
 
+paleo::host::PluginShellDeclaration DataPreviewFeaturePlugin::shellDeclaration() const {
+  paleo::host::PluginShellDeclaration decl;
+  decl.modules.append({QStringLiteral("data"), "数据", QStringLiteral("folder"),
+                       QStringLiteral("view.stage.data"), 10});
+  return decl;
+}
+
 paleo::VoidResult DataPreviewFeaturePlugin::initialize(paleo::host::IPaleoAppContext &app) {
   m_app = &app;
   return paleo::VoidResult::ok({});

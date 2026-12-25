@@ -1267,6 +1267,7 @@
         "src/services/host/paleohostregistry.h",
         "src/services/host/paleopluginhost.cpp",
         "src/services/host/paleopluginhost.h",
+        "src/services/host/pluginshelldeclaration.h",
         "src/services/workspace/viewdescriptor.cpp",
         "src/services/workspace/viewdescriptor.h"
       ],
@@ -1461,6 +1462,8 @@
     "paleo_services_runtime_obj": {
       "kind": "object",
       "sources": [
+        "src/services/commandplacement.cpp",
+        "src/services/commandplacement.h",
         "src/services/crashreport.cpp",
         "src/services/crashreport.h",
         "src/services/dataopsstores.h",
@@ -1710,6 +1713,7 @@
         "paleo_seismic_sbm_facade",
         "paleo_ui_deps",
         "paleo_ui_kit",
+        "paleo_ui_ribbon_placement_obj",
         "paleo_ui_shell_host_obj",
         "paleo_ui_shell_obj"
       ]
@@ -2315,6 +2319,19 @@
         "paleo_workflow_session"
       ]
     },
+    "paleo_ui_ribbon_placement_obj": {
+      "kind": "object",
+      "sources": [
+        "src/ui/ribbonplacement.cpp",
+        "src/ui/ribbonplacement.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_saribbon",
+        "paleo_services_runtime",
+        "paleo_ui_icons"
+      ]
+    },
     "paleo_ui_seismic_obj": {
       "kind": "object",
       "sources": [
@@ -2530,6 +2547,7 @@
         "paleo_ui_notify",
         "paleo_ui_patterns",
         "paleo_ui_preview",
+        "paleo_ui_ribbon_placement",
         "paleo_ui_seismic",
         "paleo_ui_shortcuts",
         "paleo_ui_stratigraphy",

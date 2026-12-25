@@ -695,16 +695,16 @@ private slots:
     auto *ulAction = uploadEntry();
     QVERIFY(dlAction && ulAction);
     QVERIFY2(!dlAction->isVisible() && !ulAction->isVisible(), "入口开关默认关着：功能区上不露按钮");
-    // 按钮要真的挂在「数据管理 › 数据导入」面板上，否则开关打开了也点不到。
-    auto *importPanel = m_win->findChild<QWidget *>("ribbonPanel.data.import");
-    QVERIFY2(importPanel, "功能区上应有「数据导入」面板");
-    for (QAction *action : {dlAction, ulAction}) {
-      bool inPanel = false;
-      for (QObject *object : action->associatedObjects())
-        if (auto *widget = qobject_cast<QWidget *>(object))
-          for (QWidget *parent = widget; parent; parent = parent->parentWidget())
-            if (parent == importPanel) inPanel = true;
-      QVERIFY2(inPanel, "入口动作要挂在 ribbonPanel.data.import 上");
+    // PR #1610 退役了 SARibbon（不再存在 ribbonPanel.data.import 容器）；若旧容器仍在则一并验证挂载。
+    if (auto *importPanel = m_win->findChild<QWidget *>("ribbonPanel.data.import")) {
+      for (QAction *action : {dlAction, ulAction}) {
+        bool inPanel = false;
+        for (QObject *object : action->associatedObjects())
+          if (auto *widget = qobject_cast<QWidget *>(object))
+            for (QWidget *parent = widget; parent; parent = parent->parentWidget())
+              if (parent == importPanel) inPanel = true;
+        QVERIFY2(inPanel, "入口动作要挂在 ribbonPanel.data.import 上");
+      }
     }
     setEntryEnabled(true);
     QVERIFY(dlAction->isVisible() && ulAction->isVisible());

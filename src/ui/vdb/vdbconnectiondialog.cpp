@@ -50,10 +50,16 @@ VdbConnectionDialog::VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings
   m_environment->addItem(tr("生产平台"), QStringLiteral("production"));
   m_environment->addItem(tr("现场平台"), QStringLiteral("site"));
   m_environment->addItem(tr("本地模拟器"), QStringLiteral("local"));
+  m_environment->addItem(tr("测试平台（内网 HTTP）"), QStringLiteral("test"));
   const QString host = QUrl(settings.baseUrl).host();
-  m_environment->setCurrentIndex(host == QLatin1String("127.0.0.1") || host == QLatin1String("localhost")
-                                     ? 2
-                                     : (settings.trustAnchorFile.isEmpty() ? 0 : 1));
+  const int initialIndex =
+      (settings.allowTestHttp && settings.developmentHttp &&
+       host != QLatin1String("127.0.0.1") && host != QLatin1String("localhost"))
+          ? 3
+          : ((host == QLatin1String("127.0.0.1") || host == QLatin1String("localhost"))
+                 ? 2
+                 : (settings.trustAnchorFile.isEmpty() ? 0 : 1));
+  m_environment->setCurrentIndex(initialIndex);
   setProperty("vdbPresetActive", m_environment->currentIndex());
   if (m_environment->currentIndex() != 2) {
     setProperty("vdbSavedBaseUrl", settings.baseUrl);
@@ -138,6 +144,7 @@ paleo::vdb::VdbConnectionSettings VdbConnectionDialog::settings() const {
   result.helperPort = m_helperPort->value();
   result.inactivityTimeoutMs = m_timeout->value();
   result.developmentHttp = QUrl(result.baseUrl).scheme() == QLatin1String("http");
+  result.allowTestHttp = result.developmentHttp && m_environment->currentIndex() == 3;
   result.maxDownloadBytes = property("vdbMaxDownloadBytes").toLongLong();
   result.entryEnabled = m_entryEnabled->isChecked();
   return result;
@@ -147,10 +154,11 @@ void VdbConnectionDialog::applyPreset(int index) {
   const int prev = property("vdbPresetActive").toInt();
   setProperty("vdbPresetActive", index);
   const QString baseUrl = QStringLiteral("http://127.0.0.1:19877/vdb/sim");
+  const QString testBaseUrl = QStringLiteral("http://10.39.255.82:9065");
   const QString software = QStringLiteral("paleo-vdb-fixture");
   const QString softwareVersion = QStringLiteral("1.0.0");
   if (index == 2) {
-    if (prev != 2) {
+    if (prev != 2 && prev != 3) {
       setProperty("vdbSavedBaseUrl", m_baseUrl->text());
       setProperty("vdbSavedSoftware", m_software->text());
       setProperty("vdbSavedSoftwareVersion", m_softwareVersion->text());
@@ -162,7 +170,18 @@ void VdbConnectionDialog::applyPreset(int index) {
     m_helperPort->setValue(19876);
     return;
   }
-  if (prev == 2) {
+  if (index == 3) {
+    if (prev != 2 && prev != 3) {
+      setProperty("vdbSavedBaseUrl", m_baseUrl->text());
+      setProperty("vdbSavedSoftware", m_software->text());
+      setProperty("vdbSavedSoftwareVersion", m_softwareVersion->text());
+      setProperty("vdbSavedHelperPort", m_helperPort->value());
+    }
+    if (m_baseUrl->text().trimmed().isEmpty() || prev == 2)
+      m_baseUrl->setText(testBaseUrl);
+    return;
+  }
+  if (prev == 2 || prev == 3) {
     // 离开本地模拟器：还原进入前快照，避免把 localhost/fixture 当生产/现场配置提交。
     m_baseUrl->setText(property("vdbSavedBaseUrl").toString());
     m_software->setText(property("vdbSavedSoftware").toString());

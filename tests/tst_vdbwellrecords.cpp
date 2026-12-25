@@ -172,6 +172,7 @@ private slots:
   void timeDepthRecordsDropIncompleteRows();
   void recordsRoundTripThroughTheCodec();
   void uploadOutputIsDeterministic();
+  void wellHeadRowsAcceptNumericCoordinateStrings();
 };
 
 void TestVdbWellRecords::wellHeadTableParsesBack() {
@@ -1173,6 +1174,26 @@ void TestVdbWellRecords::uploadOutputIsDeterministic() {
     QCOMPARE(encodeTo(QStringLiteral("second.json"), code), first);
     QFile::remove(dir.filePath(QStringLiteral("second.json")));
   }
+}
+
+void TestVdbWellRecords::wellHeadRowsAcceptNumericCoordinateStrings() {
+  // 实测 VDB V2.8（VDB_1）可能将 X/Y 以 JSON 字符串回传（如 "303512.5"）。
+  const QVector<VdbWireRecord> records = {
+      record({txt("Well_Name", "HZ19-1-1A"), txt("X", "303512.5"), txt("Y", "2361325.3"),
+              num("KB", 22.0), num("Drilled_MD", 4452.1)}),
+      record({txt("Well_Name", "BAD-TEXT"), txt("X", "abc"), txt("Y", "2361325.3")}),
+      record({txt("Well_Name", "BAD-NULL"), txt("X", "-99999"), txt("Y", "2361325.3")}),
+      record({txt("Well_Name", "BAD-NAN"), txt("X", "NaN"), txt("Y", "2361325.3")}),
+      record({txt("Well_Name", "BAD-EMPTY"), txt("X", "   "), txt("Y", "2361325.3")})};
+  QVector<WellHeadRow> rows;
+  QStringList rejected;
+  QVERIFY(wellHeadRows(records, &rows, &rejected));
+  QCOMPARE(rows.size(), 1);
+  QCOMPARE(rows[0].name, QStringLiteral("HZ19-1-1A"));
+  QVERIFY(!rows[0].geographic);
+  QVERIFY(std::abs(rows[0].x - 303512.5) < 1e-6);
+  QVERIFY(std::abs(rows[0].y - 2361325.3) < 1e-6);
+  QCOMPARE(rejected.size(), 4);
 }
 
 QTEST_GUILESS_MAIN(TestVdbWellRecords)

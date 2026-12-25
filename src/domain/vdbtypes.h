@@ -19,7 +19,8 @@ struct VdbConnectionSettings {
   QString trustAnchorFile;     // HTTPS 根证书（自签名）PEM
   QString intermediateCaFile;  // 现场下级 CA 的 PEM；为空表示只认根证书
   int helperPort = 9876;       // 本机取票代理端口
-  bool developmentHttp = false;   // 明文 HTTP，只允许本机回环地址
+  bool developmentHttp = false;   // 明文 HTTP；默认仅允许回环，内网测试地址需同时启用 allowTestHttp
+  bool allowTestHttp = false;     // 允许 RFC1918 内网测试 HTTP（如 V2.8 测试环境 10.39.255.82:9065）
   int inactivityTimeoutMs = 30000;
   qint64 maxDownloadBytes = 4LL * 1024 * 1024 * 1024; // 一期单个文件上限 4 GB
   bool entryEnabled = false;      // 是否显示面板入口；默认不显示（设计 §14 U7）

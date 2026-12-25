@@ -181,7 +181,6 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `compose.sourcesink.new` | 源汇 | 古地理编图 › 源汇「新建源汇系统」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptNewOrOpen`（需先选格架单元） | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.drawSource` | 源汇 | 古地理编图 › 源汇「绘制源」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::startDrawSource`（点 + `azimuthDeg` 属性） | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.drawSink` | 源汇 | 古地理编图 › 源汇「绘制汇」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::startDrawSink`（汇多边形） | `src/app/plugins/mappingfeatureplugin.cpp` |
-| `compose.sourcesink.importFromSeismic` | 源汇 | 古地理编图 › 源汇「引入地震源点」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → 从工程地震剖面标注点批量引入源点并保留溯源 | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.open` | 源汇 | 古地理编图 › 源汇「打开 / 编辑」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptOpenExisting` | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.editAzimuth` | 源汇 | 古地理编图 › 源汇「编辑源方位」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptEditSourceAzimuth`（修改 `azimuthDeg` 属性） | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.saveVersion` | 源汇 | 古地理编图 › 源汇「保存版本」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptCommitVersion`（提交 DERIVED 版本） | `src/app/plugins/mappingfeatureplugin.cpp` |
@@ -210,8 +209,6 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `edit.addRing` | 矢量编辑 | 编图链三页 › 编辑工具条「添加环」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionAddRing` | `src/ui/ribbonpanels.cpp::actionAddRing(), "edit.addRing"` |
 | `edit.reshape` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.move` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
-| `edit.splitFeature` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
-| `edit.addRing` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.deleteFeatures` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.deleteSelection` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.vertex` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |

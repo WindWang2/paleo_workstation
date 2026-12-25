@@ -967,10 +967,7 @@ void PaleoMainWindow::openWorkspaceInspector()
     m_workbenchShell->inspector()->setCurrentTab(paleo::chrome::WorkbenchInspector::PropertiesTab);
     return;
   }
-  if (m_inspectorDock) {
-    m_inspectorDock->show();
-    m_inspectorDock->raise();
-  }
+  if (m_inspectorDock) { m_inspectorDock->show(); m_inspectorDock->raise(); }
 }
 
 void PaleoMainWindow::syncInspectorSelection()

@@ -57,11 +57,24 @@ docs/designs/WORKBENCH_SHELL_PLAN.md   方案文档（§2 依赖钉版、§3 视
 1. `main.cpp` 里 `QTimer::singleShot(60000, exit(3))` 兜底定时器**从不取消**。探针跑超过 60 秒后，`exit(3)` 发出 quit 请求，之后所有嵌套 `QEventLoop`（probe 的 `spin()`、`webState()` 的 JS 回调循环）立即返回——切换不等落地、JS 全部超时、采样线程刚启动就被 finish。
 2. 退出路径另一个坑：正常 quit 会触发某视图的关闭询问模态框，`tryCloseAllWidgetWindows` 死锁（sidekick 用 cdb 抓到栈）。原“修复”是在回调里挂 3 秒看门狗 `_exit`——同样会取消不掉。
 
-已修（**未编译验证**，你接手时后台可能正在编 `.build/win-spike`，先确认编过）：
+已修（**2026-12-25 已编译验证通过**，`CCACHE_DISABLE=1` 下链接出 ui_shell_spike.exe；探针行为验证进行中/见 §7 第 1–2 条是否有 probe-tabs-validate.json）：
 - `main.cpp`：兜底改为具名 `startupLimit` 定时器，就绪回调里 `stop()`；探针结束后 `fflush` + `::_exit(rc)` 直接退（JSON 已落盘，跳析构）。
 - `probe.cpp`：`spin()` 检测提前返回 → 置 `g_loopBroken` → `healthy()` 判废整轮并写 `aborted` 原因；采样前后 `ownsRect()` 校验遮挡。
 
 **重跑后如果某个引擎在中途 abort**，先怀疑探针环境（窗口被遮挡/用户操作），再看引擎。对照组 tabs 同样 abort 就是环境问题。
+
+### 4.1 修复后的验证结果（2026-12-25，tabs 对照组，probe-tabs-validate.json）
+
+探针管线已端到端验证可信：114 transitions、无 abort、采样帧数最低 29、64/64 切换全部 settled、web 超时仅 1/114（修复前 23/64）。**这份 JSON 是“健康数据长什么样”的参照**。
+
+有效数据暴露的真实观测（待跨引擎对比，勿单独解读为缺陷）：
+
+1. **redock 后画面与参考帧恒有差异但不收敛**：seismic3d final diff 4.9、web 3.3、map 15.2（kNoise=2.0）。强烈怀疑是方法学问题而非缺陷：浮窗 900×640 ↔ 中央区 ~1150×768 的尺寸往返让地图范围/网页排版/GL 宽高比重排，参考帧是在中央区尺寸下拍的。判读时看数值量级和跨引擎对比，别把 redock `never_settled` 直接当失败。
+2. **redock web 有最长 262 ms 的纯色中间帧**，颜色 (20,24,31) 是网页自身底色——即 WebEngine 在 reparent 后先合成背景再合成内容。这是真实渲染行为，需对比 ADS/KDDW 是否更差。
+3. **内存增长大**：tabs 一轮私有字节 478→1098 MB（+620 MB/8 分钟）。单轮数据，可能是 WebEngine/Chromium 缓存或 GL 资源累积；若三引擎都类似则为探针/视图本身问题，若差异悬殊则是引擎问题。**必须在报告里如实写**。
+4. tabs 布局恢复：web 浮窗 y 差 30 px、高反号差 30（边框/标题栏口径差异），其余吻合。
+
+事件循环早退检测（`g_loopBroken`）全程未触发；`ownsRect` 遮挡校验通过。
 
 ## 5. 已确认的事实（在前 41 次有效切换内，三引擎一致，可信）
 
@@ -90,8 +103,8 @@ docs/designs/WORKBENCH_SHELL_PLAN.md   方案文档（§2 依赖钉版、§3 视
 
 ## 7. 接手后的顺序
 
-1. **确认/完成重编**：会话结束时我已在后台跑 `scripts/build.ps1 -Preset win-spike ... -Targets ui_shell_spike`（日志 `/tmp/p0-rebuild.log`，可能随会话丢失）。先确认 `.build/win-spike/bin/ui_shell_spike.exe` 比 `spikes/ui-shell/src/probe.cpp` 新；不新就重编。
-2. **重跑探针**：三引擎各一次（`--engine X --probe .build/win-spike/p0/probe-X-rerun.json`），用 `run-spike.ps1`。每轮约 5–8 分钟、窗口置顶。**先跑 tabs**：对照组若 abort 说明环境/探针问题，先修探针。
+1. ~~确认/完成重编~~ **已完成**（2026-12-25，`CCACHE_DISABLE=1` 下编译链接通过）。
+2. **重跑探针**：tabs 对照组已验证（`probe-tabs-validate.json`，见 §4.1）。**还需各跑一次 ads 和 kddw**：`pwsh -File spikes/ui-shell/run-spike.ps1 --engine ads --probe .build/win-spike/p0/probe-ads-rerun.json`（kddw 同理）。每轮约 8 分钟、窗口置顶、一次只跑一个、跑完确认进程退出。若某轮 abort 先看原因字段再决定是环境还是引擎。
 3. **判读**：`python spikes/ui-shell/summarize.py .build/win-spike/p0/probe-*-rerun.json` 输出对比表，按 `WORKBENCH_SHELL_PLAN.md` §7 七条逐项判 ADS/KDDW 通过与否，重点看：camera_lost、web_reloaded/web_scroll_lost、blank（排除对照组也有的）、settled 对比、layout mismatch、hitTest 变化。红ock/切换的 `never_settled` 若仍高，先看 `ownsRect` 是否 abort——不要再信无效数据。
 4. **修 QWK 边框**：现在 style 0x96000000（WS_POPUP），四边命中是 CLIENT（不能拖边框缩放）。QWK 的 QtWindowContext 会加 FramelessWindowHint，但缺失 sizing border。查 QWK 文档/examples（`%TEMP%\ui-libs\qwk` 有完整克隆）里 Windows 边框处理方式（`QWINDOWKIT_ENABLE_WINDOWS_BORDERS` 之类），让四边命中 LEFT/RIGHT/BOTTOM/BOTTOMRIGHT。
 5. **设计修复**（§6 第 1/2/3 条优先）后重跑 `--shots`（ads 全 8 场景 + kddw 01/04），逐张看图。
@@ -115,6 +128,7 @@ docs/designs/WORKBENCH_SHELL_PLAN.md   方案文档（§2 依赖钉版、§3 视
 ```
 
 - **bash 调 build.ps1 时 `-QgisPrefix` 的路径必须加引号**，否则反斜杠被 shell 吃掉，configure 报 “Missing prepared QGIS_PREFIX 'C:Userswangj...'”。完整冷构建约 15–25 分钟，增量编译 spike 目标几分钟。
+- **ccache 4.14.4 编译 spike 的中文注释文件会崩溃**：`std::filesystem::__cxx11::filesystem_error: Cannot convert character sequence: Illegal byte sequence`（崩溃的是 GCC 编的 ccache 本身，不是 cl）。修法：环境变量 `CCACHE_DISABLE=1` 再调 build.ps1。重编全库代价不大（spike 目标几分钟）。
 - 有一个杀不掉的僵尸进程 `ui_shell_spike.exe` PID 10568（无窗口、36K 内存、12/25 03:34 起），无害，忽略。
 - 主 checkout 曾 flash 过 toast「网络恢复了」等无关内容，与本任务无关。
 - 依赖源已下载在 `vendor/cache/ui-shell/`（worktree 内，gitignored）。若被清理，`spikes/ui-shell/fetch.sh` 可重建。

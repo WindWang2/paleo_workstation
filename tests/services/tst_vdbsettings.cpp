@@ -137,7 +137,18 @@ void TestVdbSettings::validation() {
   QVERIFY(!validateSettingsForTest(settings, &error));
 
   settings = loopback();
-  settings.baseUrl = QStringLiteral("http://10.0.0.5/vdb"); // 明文 HTTP 只许回环
+  settings.baseUrl = QStringLiteral("http://10.0.0.5/vdb"); // 未启用 allowTestHttp 时明文 HTTP 只许回环
+  QVERIFY(!validateSettingsForTest(settings, &error));
+
+  settings.allowTestHttp = true;
+  settings.baseUrl = QStringLiteral("http://10.39.255.82:9065"); // 显式开启后放行 RFC1918 内网测试 HTTP
+  QVERIFY(validateSettingsForTest(settings, &error));
+  settings.baseUrl = QStringLiteral("http://8.8.8.8:9065"); // 公网明文 HTTP 始终拒绝
+  QVERIFY(!validateSettingsForTest(settings, &error));
+  settings.baseUrl = QStringLiteral("http://vdb.example.org/vdb"); // 域名明文 HTTP 始终拒绝
+  QVERIFY(!validateSettingsForTest(settings, &error));
+  settings.developmentHttp = false;
+  settings.baseUrl = QStringLiteral("http://10.39.255.82:9065"); // 仍需同时启用 developmentHttp
   QVERIFY(!validateSettingsForTest(settings, &error));
 
   settings = loopback();

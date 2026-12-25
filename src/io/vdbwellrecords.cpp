@@ -116,7 +116,23 @@ bool wellHeadRows(const QVector<VdbWireRecord> &records, QVector<WellHeadRow> *r
   if (!rows) return false;
   reset(rows, rejected);
   const auto coordinate = [](const VdbWireRecord &record, const char *wireCode, double *out) {
-    return recordNumber(record, QString::fromLatin1(wireCode), out) && !readsAsNull(*out, kCoordinateDecimals);
+    double parsed = 0;
+    if (recordNumber(record, QString::fromLatin1(wireCode), &parsed)) {
+      if (readsAsNull(parsed, kCoordinateDecimals)) return false;
+      *out = parsed;
+      return true;
+    }
+    // 实测 VDB V2.8（如 VDB_1）可能将 X/Y 以十进制字符串回传（例如 "303512.5"）：
+    // 仅接受可完整解析的有限数字串，拒绝空白/非数字/NaN/Inf 与缺值哨兵。
+    const VdbWireValue *value = record.value(QString::fromLatin1(wireCode));
+    if (!value || value->kind != VdbWireValue::Kind::String) return false;
+    const QString text = value->text.trimmed();
+    if (text.isEmpty()) return false;
+    bool ok = false;
+    parsed = text.toDouble(&ok);
+    if (!ok || !std::isfinite(parsed) || readsAsNull(parsed, kCoordinateDecimals)) return false;
+    *out = parsed;
+    return true;
   };
   for (int i = 0; i < records.size(); ++i) {
     const VdbWireRecord &record = records.at(i);

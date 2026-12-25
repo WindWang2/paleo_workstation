@@ -3,6 +3,7 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <QHostAddress>
 #include <QSettings>
 #include <QUrl>
 
@@ -17,6 +18,7 @@ constexpr auto kTrustAnchorFile = "trustAnchorFile";
 constexpr auto kIntermediateCaFile = "intermediateCaFile";
 constexpr auto kHelperPort = "helperPort";
 constexpr auto kDevelopmentHttp = "developmentHttp";
+constexpr auto kAllowTestHttp = "allowTestHttp";
 constexpr auto kInactivityTimeoutMs = "inactivityTimeoutMs";
 constexpr auto kMaxDownloadBytes = "maxDownloadBytes";
 constexpr auto kEntryEnabled = "entryEnabled";
@@ -35,6 +37,16 @@ paleo::VoidResult invalidConfiguration(const QString &message, const QString &fi
 
 bool isLoopback(const QString &host) {
   return host == QStringLiteral("localhost") || host == QStringLiteral("127.0.0.1") || host == QStringLiteral("::1");
+}
+
+bool isPrivateTestIpv4(const QString &host) {
+  QHostAddress addr;
+  if (!addr.setAddress(host) || addr.protocol() != QAbstractSocket::IPv4Protocol)
+    return false;
+  const quint32 ip = addr.toIPv4Address();
+  return (ip >= 0x0A000000U && ip <= 0x0AFFFFFFU) ||   // 10.0.0.0/8
+         (ip >= 0xAC100000U && ip <= 0xAC1FFFFFU) ||   // 172.16.0.0/12
+         (ip >= 0xC0A80000U && ip <= 0xC0A8FFFFU);     // 192.168.0.0/16
 }
 
 // 设置里只记证书的路径。能拿去建连接的是绝对路径上的普通文件，而且现在读得开。
@@ -61,6 +73,7 @@ VdbConnectionSettings loadVdbConnectionSettings(QSettings *store) {
   result.intermediateCaFile = settings.value(kIntermediateCaFile).toString();
   result.helperPort = settings.value(kHelperPort, result.helperPort).toInt();
   result.developmentHttp = settings.value(kDevelopmentHttp, false).toBool();
+  result.allowTestHttp = settings.value(kAllowTestHttp, false).toBool();
   result.inactivityTimeoutMs = settings.value(kInactivityTimeoutMs, result.inactivityTimeoutMs).toInt();
   result.maxDownloadBytes = settings.value(kMaxDownloadBytes, result.maxDownloadBytes).toLongLong();
   result.entryEnabled = settings.value(kEntryEnabled, false).toBool();
@@ -80,6 +93,7 @@ void saveVdbConnectionSettings(const VdbConnectionSettings &settings, QSettings 
   target.setValue(kIntermediateCaFile, settings.intermediateCaFile);
   target.setValue(kHelperPort, settings.helperPort);
   target.setValue(kDevelopmentHttp, settings.developmentHttp);
+  target.setValue(kAllowTestHttp, settings.allowTestHttp);
   target.setValue(kInactivityTimeoutMs, settings.inactivityTimeoutMs);
   target.setValue(kMaxDownloadBytes, settings.maxDownloadBytes);
   target.setValue(kEntryEnabled, settings.entryEnabled);
@@ -133,8 +147,9 @@ paleo::VoidResult validateVdbConnectionSettings(const VdbConnectionSettings &set
   if (scheme == QStringLiteral("http")) {
     if (!settings.developmentHttp)
       return invalidConfiguration(QStringLiteral("Plain HTTP needs the development switch"), QStringLiteral("developmentHttp"));
-    if (!isLoopback(url.host()))
-      return invalidConfiguration(QStringLiteral("Plain HTTP is only allowed for a loopback address"), QStringLiteral("baseUrl"));
+    const QString host = url.host();
+    if (!isLoopback(host) && !(settings.allowTestHttp && isPrivateTestIpv4(host)))
+      return invalidConfiguration(QStringLiteral("Plain HTTP is only allowed for a loopback address or an opted-in intranet test IP"), QStringLiteral("baseUrl"));
   } else if (scheme == QStringLiteral("https")) {
     if (settings.developmentHttp)
       return invalidConfiguration(QStringLiteral("An HTTPS VDB must not use the development HTTP mode"), QStringLiteral("developmentHttp"));

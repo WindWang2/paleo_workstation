@@ -4,6 +4,7 @@
 // .cpp 的 registerPageShortcuts，调用点保持原行序）+ 面板菜单与右键入口 +
 // categoryForPage 查找。
 #include "paleomainwindow.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "workspacefocus.h"
 #include <QSettings>
 #include "paleomainwindow_internal.h"
@@ -354,7 +355,8 @@ void PaleoMainWindow::buildRibbonRightGroup(SARibbonBar *bar)
   right->addWidget(helpBtn);
 
   // Web 服务 dock 的 toggleViewAction：dock 标题栏 ✕ 关掉时按钮态跟随。
-  if (auto *webDock = findChild<QDockWidget *>(QStringLiteral("webServiceDock")))
+  if (auto *webDock = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+          this, QStringLiteral("webServiceDock")))
   {
     QAction *webAct = webDock->toggleViewAction();
     webAct->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionAddWmsLayer.svg")));

@@ -6,6 +6,7 @@
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/spatialcompanionlayerregistry.h"
 #include "notifications/paleonotify.h"
+#include <QBoxLayout>
 #include <QFileInfo>
 #include <QStatusBar>
 #include "datapreview/datapreviewtabs.h"
@@ -33,7 +34,8 @@
 #include "workspace/workspaceinspectorpanel.h"
 #include "workspace/workspacestatusbar.h"
 #include "workspace/compositeviewtab.h"
-#include "workspace/workspacefloatingwindow.h"
+#include "ui/docking/dockhost.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "workflow/documentsession.h"
 #include "workflow/stratigraphyworkflow.h"
 #include "workflow/workspace/workspacesessionservice.h"
@@ -282,7 +284,8 @@ void PaleoMainWindow::updateUndoProjectGate(bool readOnly)
   // C-W3（#995）：数据列表局部撤销（按钮 + data.list.undo/redo 快捷键 + 程序
   // 直调）接入同一宿主写许可——此前面板只看栈可操作性，只读工程下局部
   // Ctrl+Z 仍会改目录。不清栈：历史保留，恢复可写后按原契约继续可用。
-  for (auto *panel : findChildren<DataListPanel *>())
+  for (auto *panel : paleo::docking::ShellWidgetRegistry::findAllIn<DataListPanel>(
+           this, QStringLiteral("dataListPanel")))
     panel->setUndoReadOnly(readOnly);
   for (auto *shell : findChildren<PaleoLayoutDesignerShell *>())
     if (auto *undo = shell->undoStack())
@@ -574,6 +577,12 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
         QWidget *vw = view->widget();
         if (vw && !vw->objectName().startsWith(QStringLiteral("viewHostPlaceholder."))) {
           vw->setProperty("paleo.viewInstanceId", view->viewInstanceId());
+          if (m_widgetRegistry) {
+            if (leaf.viewTypeId == QLatin1String(ViewTypeIds::kSeismicSection))
+              m_widgetRegistry->registerWidgetRole(QStringLiteral("seismicSectionView"), vw);
+            else if (leaf.viewTypeId == QLatin1String(ViewTypeIds::kWellComposite))
+              m_widgetRegistry->registerWidgetRole(QStringLiteral("wellCompositePanel"), vw);
+          }
           if (auto *stack = vw->findChild<QUndoStack *>()) {
             undoRouter()->registerScope(vw, stack);
           }
@@ -677,6 +686,20 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
   m_workspaceDocuments->setDocumentViewType(docId, QString::fromLatin1(ViewTypeIds::kComposite));
 }
 
+void PaleoMainWindow::setupWorkspaceDockHost(QWidget *hostParent, QBoxLayout *visualLayout)
+{
+  m_dockHost = new paleo::docking::DockHost(hostParent);
+  m_dockHost->setWidgetRegistry(m_widgetRegistry);
+  m_dockHost->setSingleWidgetTitleBarHidden(true);
+  m_dockHost->addView(QStringLiteral("surface:workspace"), tr("工作区"),
+                      m_workspaceStack, {}, false, false, false, false);
+  visualLayout->addWidget(m_dockHost, 1);
+  if (m_widgetRegistry)
+    m_widgetRegistry->registerWidget(QStringLiteral("workspaceDockHost"), m_dockHost);
+  if (m_workspaceDocuments)
+    m_workspaceDocuments->setDockHost(m_dockHost);
+}
+
 void PaleoMainWindow::tearOffCurrentTab()
 {
   if (!m_workspaceDocuments)
@@ -687,27 +710,10 @@ void PaleoMainWindow::tearOffCurrentTab()
       statusBar()->showMessage(tr("当前固定视图不支持移至独立窗口"), 4000);
     return;
   }
-  QWidget *content = nullptr;
-  QString title;
-  if (!m_workspaceDocuments->detachDocument(docId, &content, &title) || !content) {
+  if (!m_workspaceDocuments->floatDocument(docId)) {
     if (statusBar())
       statusBar()->showMessage(tr("当前标签页不支持移至独立窗口"), 4000);
-    return;
   }
-  const auto ch = linkageHub() ? linkageHub()->viewChannel(docId) : paleo::workspace::LinkageChannel::A;
-  auto *win = new WorkspaceFloatingWindow(docId, title, content, ch, nullptr);
-  win->setAttribute(Qt::WA_DeleteOnClose, true);
-  connect(win, &WorkspaceFloatingWindow::reattachRequested, this,
-          [this](const QString &id, QWidget *returned, const QString &t) {
-    if (m_workspaceDocuments && returned)
-      m_workspaceDocuments->adoptDocument(id, returned, t, true);
-  });
-  connect(win, &WorkspaceFloatingWindow::channelChanged, this,
-          [this](const QString &id, paleo::workspace::LinkageChannel c) {
-    if (auto *hub = linkageHub())
-      hub->setViewChannel(id, c);
-  });
-  win->show();
 }
 
 void PaleoMainWindow::buildWorkspaceInspectorDock()
@@ -765,6 +771,8 @@ void PaleoMainWindow::buildWorkspaceInspectorDock()
     }
     const QString tabTitle = view->title().isEmpty() ? tr("地震剖面") : view->title();
     vw->setProperty("paleo.viewInstanceId", view->viewInstanceId());
+    if (m_widgetRegistry)
+      m_widgetRegistry->registerWidgetRole(QStringLiteral("seismicSectionView"), vw);
     const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
     QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf] {
       if (!ownsSelf) delete view;

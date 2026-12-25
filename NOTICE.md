@@ -72,6 +72,7 @@
 | OpenCL headers/loader | `vendor/opencl-source.lock.json`、OSGeo4W 前缀 | Apache-2.0 |
 | Qlementine v1.6.0 | `vendor/manifest.json`、`spikes/ui-shell/deps.lock.json`（解包于 `vendor/cache/ui-shell/src/qlementine`） | MIT |
 | qlementine-icons v1.16.1 | `vendor/manifest.json`、`spikes/ui-shell/deps.lock.json`（解包于 `vendor/cache/ui-shell/src/qlementine-icons`） | MIT |
+| Qt Advanced Docking System v5.1.1 | `vendor/manifest.json`、`spikes/ui-shell/deps.lock.json`（解包于 `vendor/cache/ui-shell/src/qt-advanced-docking-system`） | LGPL-2.1 |
 | Microsoft VC++ runtime | OSGeo4W `msvcrt2019` / Visual Studio redistributable | Microsoft proprietary redistributable terms；责任人验证前不算清仓 |
 | Oracle/MySQL 客户端 | OSGeo4W 供应前缀中存在 | 当前打包只保留 SQLite SQL driver，二者应排除；若重新进入包必须重审 Oracle FUTC / GPL-2.0-only+FOSS exception |
 | AppImage type2 runtime | `tools/make_appimage.sh` pinned binary | composite license；证据在 `vendor/licenses/appimage-runtime/`，nested SBOM 仍待复核 |

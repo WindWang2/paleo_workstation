@@ -21,10 +21,15 @@
 namespace paleo::host {
 class ShellHookRegistry;
 }
+namespace paleo::docking {
+class DockHost;
+class ShellWidgetRegistry;
+}
 class PaleoUndoGroupRouter;
 class PaleoDockManager;
 class AiAssistDock;
 class QAction;
+class QBoxLayout;
 class QComboBox;
 class QDialog;
 class QMenu;
@@ -267,6 +272,8 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     // 组装根注入的文件夹导入工作流（非拥有）。
     FolderImportWorkflow *folderImportWorkflow();
     paleo::host::ShellHookRegistry *shellHooks();
+    paleo::docking::ShellWidgetRegistry *widgetRegistry() const { return m_widgetRegistry; }
+    paleo::docking::DockHost *dockHost() const { return m_dockHost; }
     paleo::workspace::ViewRegistry *viewRegistry();
     paleo::workspace::ViewLinkageHub *linkageHub();
     void setCompanionLayerRegistry(SpatialCompanionLayerRegistry *registry);
@@ -510,6 +517,8 @@ public:
 
   private:
     PaleoDockManager *m_dockManager = nullptr;
+    paleo::docking::ShellWidgetRegistry *m_widgetRegistry = nullptr;
+    paleo::docking::DockHost *m_dockHost = nullptr;
     void buildShell();
     // ribbon 骨架：五个页签、「文件」菜单、右侧按钮组（面板/Web 服务）。
     // 页签内的命令组依赖页面板与服务，由 buildRibbonPanels 在 attachWorkflows
@@ -520,6 +529,7 @@ public:
     // 连接序逐行保持；实现分布 paleomainwindow_docks/_status/_errorhub/
     // _ribbon/_shortcuts.cpp）。
     void buildVisualizationWorkspace();
+    void setupWorkspaceDockHost(QWidget *hostParent, QBoxLayout *visualLayout);
     void buildCenterArea();       // 中央面：启动页/画布面/数据面/地层对比页
     void buildLayerTreeDock();    // 左 dock 图层平台 + 空态同步
     void buildPageDocks();        // 右栏占位/底栏/地震剖面/连井/3D/Web dock 族

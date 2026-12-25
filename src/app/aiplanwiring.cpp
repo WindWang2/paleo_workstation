@@ -1,6 +1,7 @@
 // 层：组装根
 #include "aiplanwiring.h"
 #include "../ui/ai/aiassistdock.h"
+#include "../ui/docking/shellwidgetregistry.h"
 #include "../ui/paleomainwindow.h"
 #include "../workflow/aichatcontroller.h"
 #include "../workflow/aiplanpresentation.h"
@@ -26,7 +27,8 @@ paleo::chat::AiPlanPresentation *installPlanWorkbench(
     presenter = new paleo::chat::AiPlanPresentation(deps, window);
     presenter->setObjectName(QStringLiteral("aiPlanPresenter"));
   }
-  auto *dock = window->findChild<AiAssistDock *>(QStringLiteral("aiAssistantDock"));
+  auto *dock = paleo::docking::ShellWidgetRegistry::findIn<AiAssistDock>(
+      window, QStringLiteral("aiAssistantDock"));
   if (dock)
     dock->attachPlanPresenter(presenter); // 幂等（同指针直接返回）
   return presenter;

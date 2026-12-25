@@ -1,5 +1,5 @@
 # QSS 预算基线（只减不增；tools/check_qss_budget.py 维护）。
-# P2 迁移记录：370 -> 167（减少 203 处调用）。
+# P2 迁移记录：370 -> 166（减少 204 处调用）。
 # 格式：<relpath> <applyThemedStyleSheet + non-empty setStyleSheet 次数>
 src/ui/ai/aiassistdock_layout.cpp 2
 src/ui/ai/aicontextbar.cpp 1
@@ -42,7 +42,6 @@ src/ui/pages/pageshared.h 1
 src/ui/pages/stratigraphysectionview.cpp 2
 src/ui/pages/validatepage.cpp 1
 src/ui/pages/wellattachmentpanel.cpp 2
-src/ui/paleodockmanager.cpp 1
 src/ui/paleoemptystate.cpp 1
 src/ui/paleomainwindow_docks.cpp 1
 src/ui/paleoribbon.cpp 1

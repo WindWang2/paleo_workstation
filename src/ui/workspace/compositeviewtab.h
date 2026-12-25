@@ -14,6 +14,10 @@
 
 #include <functional>
 
+namespace paleo::docking {
+class DockHost;
+}
+
 class DragSplitOverlay;
 class LinkageChannelPill;
 class QLabel;
@@ -102,7 +106,9 @@ private:
                             const PaneWidgetFactory &factory);
   void rebuildPresentation();
   void detachAllPaneContainers();
-  QWidget *buildSplitterTree(const paleo::workspace::ViewLayoutNode &node, QWidget *parent);
+  QString populateDockHost(const paleo::workspace::ViewLayoutNode &node,
+                           const QString &refId,
+                           int sideValue);
   void syncHeaderDecorations();
   void updateNarrowState();
   void clearPaneEntry(const QString &instanceId);
@@ -119,6 +125,7 @@ private:
   QStackedWidget *m_modeStack = nullptr;
   QWidget *m_splitPage = nullptr;
   QVBoxLayout *m_splitPageLayout = nullptr;
+  paleo::docking::DockHost *m_splitHost = nullptr;
   QWidget *m_maxPage = nullptr;
   QVBoxLayout *m_maxPageLayout = nullptr;
   QWidget *m_narrowPage = nullptr;

@@ -1,4 +1,5 @@
 // 层：视图
+#include "ui/docking/shellwidgetregistry.h"
 #include "workspacefocus.h"
 #include "workspacelayoutscope.h"
 
@@ -99,7 +100,8 @@ public:
     });
     connect(inspector, &QToolButton::clicked, this, [this] {
       exit();
-      if (auto *dock = m_window->findChild<QDockWidget *>(QStringLiteral("pagePanelDock"))) {
+      if (auto *dock = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+              m_window, QStringLiteral("pagePanelDock"))) {
         dock->show();
         dock->raise();
       }
@@ -187,8 +189,10 @@ private:
   void toggleUnifiedNavigation()
   {
     exit();
-    auto *dataList = m_window->findChild<QDockWidget *>(QStringLiteral("dataListDock"));
-    auto *layerTree = m_window->findChild<QDockWidget *>(QStringLiteral("layerTreeDock"));
+    auto *dataList = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+        m_window, QStringLiteral("dataListDock"));
+    auto *layerTree = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+        m_window, QStringLiteral("layerTreeDock"));
     if (!dataList && !layerTree) return;
     const bool anyVisible = (dataList && !dataList->isHidden()) || (layerTree && !layerTree->isHidden());
     if (anyVisible) {
@@ -228,7 +232,8 @@ private:
   {
     m_visible.clear();
     m_frontTabs.clear();
-    const auto docks = m_window->findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly);
+    const auto docks = paleo::docking::ShellWidgetRegistry::findAllIn<QDockWidget>(
+        m_window, QStringLiteral("dock"));
     for (auto *dock : docks)
       if (!dock->visibleRegion().isEmpty() && !m_window->tabifiedDockWidgets(dock).isEmpty())
         m_frontTabs.append(dock);

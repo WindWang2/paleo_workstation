@@ -64,11 +64,13 @@ if(NOT TARGET qlementine-icons)
   uishell_silence("${CMAKE_BINARY_DIR}/_uishell_deps/qlementine-icons")
 endif()
 
-# --- Qt Advanced Docking System（停靠首选）：静态 ---
-set(BUILD_STATIC ON)
-set(BUILD_EXAMPLES OFF)
-uishell_add_dep(qtadvanceddocking "qt-advanced-docking-system")
-uishell_silence("${CMAKE_BINARY_DIR}/_uishell_deps/qtadvanceddocking")
+# --- Qt Advanced Docking System（停靠首选）：静态（主构建已引入时直接复用） ---
+if(NOT TARGET ads::qtadvanceddocking)
+  set(BUILD_STATIC ON)
+  set(BUILD_EXAMPLES OFF)
+  uishell_add_dep(qtadvanceddocking "qt-advanced-docking-system")
+  uishell_silence("${CMAKE_BINARY_DIR}/_uishell_deps/qtadvanceddocking")
+endif()
 
 # --- KDDockWidgets（停靠备选）：静态、仅 qtwidgets 前端 ---
 set(KDDockWidgets_STATIC ON)

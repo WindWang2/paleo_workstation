@@ -1,11 +1,14 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
+#include "ui/docking/dockhost.h"
 
+#include <QByteArray>
 #include <QHash>
 #include <QObject>
 #include <QPoint>
 #include <QPointer>
+#include <QRect>
 #include <QStringList>
 #include <QVariantMap>
 #include <QVector>
@@ -31,6 +34,16 @@ public:
   void setHost(const Host &host) { m_host = host; }
 
   WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *stack, const Host &host);
+  ~WorkspaceDockDocuments() override;
+  void setDockHost(paleo::docking::DockHost *host);
+  paleo::docking::DockHost *dockHost() const { return m_dockHost.data(); }
+  bool floatDocument(const QString &name, const QRect &globalGeometry = {});
+  bool splitDocument(const QString &name, paleo::docking::DockSide side);
+  bool redockDocument(const QString &name);
+  bool isDocumentFloating(const QString &name) const;
+  bool isDocumentInDockHost(const QString &name) const;
+  QByteArray saveDockLayout() const;
+  bool restoreDockLayout(const QByteArray &state);
   static void open(QWidget *window, QDockWidget *dock);
   bool openDock(QDockWidget *dock);
   void registerDocument(const QString &name, std::function<QWidget *()> create);
@@ -90,6 +103,7 @@ private:
   void finishClose(int index, bool restoreVisibility, bool askHost);
   void pruneGenerations();
   void refreshTabDecoration(int index);
+  void redockAllFromHost();
   quint64 nextGeneration(QWidget *content);
   void clear();
   QString key(int index) const;
@@ -106,9 +120,11 @@ private:
     QString viewTypeId;
     bool dirty = false;
     bool readOnly = false;
+    bool inDockHost = false;
   };
   QTabBar *m_tabs;
   QStackedWidget *m_stack;
+  QPointer<paleo::docking::DockHost> m_dockHost;
   Host m_host;
   QHash<QString, Document> m_documents;
   QHash<QString, std::function<QWidget *()>> m_factories;

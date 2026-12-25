@@ -1,0 +1,381 @@
+// 层：测试壳
+#include <QtTest>
+
+#include "../support/paleo_qtest_batch.h"
+#include "../../src/ui/docking/dockhost.h"
+#include "../../src/ui/docking/shellwidgetregistry.h"
+#include "../../src/ui/edittools/undogrouprouter.h"
+#include "../../src/ui/paleotheme.h"
+#include "../../src/ui/workspacedockdocuments.h"
+
+#include <QApplication>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMainWindow>
+#include <QPushButton>
+#include <QSignalSpy>
+#include <QStackedWidget>
+#include <QTabBar>
+#include <QToolBar>
+#include <QUndoCommand>
+#include <QUndoStack>
+#include <QVBoxLayout>
+#include <QWidget>
+
+using paleo::docking::DockHost;
+using paleo::docking::DockSide;
+using paleo::docking::ShellWidgetRegistry;
+
+namespace {
+
+class CounterCommand final : public QUndoCommand {
+public:
+  CounterCommand(int *target, int delta, const QString &text)
+      : QUndoCommand(text), m_target(target), m_delta(delta) {}
+  void redo() override { *m_target += m_delta; }
+  void undo() override { *m_target -= m_delta; }
+
+private:
+  int *m_target;
+  int m_delta;
+};
+
+struct WorkspaceFixture {
+  QMainWindow win;
+  ShellWidgetRegistry *registry = nullptr;
+  QTabBar *tabs = nullptr;
+  QStackedWidget *stack = nullptr;
+  DockHost *dockHost = nullptr;
+  WorkspaceDockDocuments *docs = nullptr;
+  QString currentPage = QStringLiteral("compose");
+
+  WorkspaceFixture() {
+    win.resize(1200, 800);
+    registry = new ShellWidgetRegistry(&win, &win);
+    auto *central = new QWidget(&win);
+    auto *lay = new QVBoxLayout(central);
+    lay->setContentsMargins(0, 0, 0, 0);
+    lay->setSpacing(0);
+    tabs = new QTabBar(central);
+    tabs->setTabsClosable(true);
+    stack = new QStackedWidget(central);
+    dockHost = new DockHost(central);
+    dockHost->setWidgetRegistry(registry);
+    dockHost->setSingleWidgetTitleBarHidden(true);
+    dockHost->addView(QStringLiteral("surface:workspace"), QStringLiteral("工作区"),
+                      stack, {}, false, false, false, false);
+    lay->addWidget(tabs);
+    lay->addWidget(dockHost, 1);
+    win.setCentralWidget(central);
+
+    WorkspaceDockDocuments::Host host;
+    host.currentPage = [this] { return currentPage; };
+    host.showPage = [this](const QString &p) { currentPage = p; };
+    host.showStartup = [] {};
+    docs = new WorkspaceDockDocuments(tabs, stack, host);
+    docs->setDockHost(dockHost);
+    win.show();
+    QCoreApplication::processEvents();
+  }
+};
+
+} // namespace
+
+class TestDocking final : public QObject {
+  Q_OBJECT
+
+private slots:
+  void dockHostTabsSplitFloatRedockAndCloseVeto() {
+    QMainWindow win;
+    win.resize(1200, 800);
+    ShellWidgetRegistry reg(&win);
+    DockHost host(&win);
+    host.setWidgetRegistry(&reg);
+    win.setCentralWidget(&host);
+
+    QLabel viewA(QStringLiteral("A"));
+    QLabel viewB(QStringLiteral("B"));
+    QLabel viewC(QStringLiteral("C"));
+    QVERIFY(host.addView(QStringLiteral("view:a"), QStringLiteral("View A"), &viewA, {}, true, false));
+    QVERIFY(host.addView(QStringLiteral("view:b"), QStringLiteral("View B"), &viewB, {}, true, false));
+    QVERIFY(host.addView(QStringLiteral("view:c"), QStringLiteral("View C"), &viewC, {}, true, false));
+    win.show();
+    QTest::qWait(30);
+
+    QCOMPARE(host.viewIds().size(), 3);
+    QVERIFY(host.activateView(QStringLiteral("view:b")));
+    QVERIFY(host.viewState(QStringLiteral("view:b")).currentInArea);
+
+    QVERIFY(host.splitView(QStringLiteral("view:c"), QStringLiteral("view:b"), DockSide::Right));
+    QTest::qWait(30);
+    QVERIFY(host.viewState(QStringLiteral("view:b")).visible);
+    QVERIFY(host.viewState(QStringLiteral("view:c")).visible);
+
+    QVERIFY(host.floatView(QStringLiteral("view:c"), QRect(120, 120, 420, 320)));
+    QTest::qWait(30);
+    QVERIFY(host.viewState(QStringLiteral("view:c")).floating);
+    QVERIFY(host.viewState(QStringLiteral("view:c")).visible);
+    QVERIFY(viewC.window() != &win);
+
+    // Close veto rejects close when returning false.
+    bool allowClose = false;
+    host.setCloseVeto([&allowClose](const QString &) { return allowClose; });
+    QVERIFY(host.viewState(QStringLiteral("view:c")).open);
+
+    QVERIFY(host.dockViewToCenter(QStringLiteral("view:c")));
+    QTest::qWait(30);
+    QVERIFY(!host.viewState(QStringLiteral("view:c")).floating);
+    QVERIFY(host.viewState(QStringLiteral("view:c")).visible);
+
+    // Theme switching refreshes ADS stylesheet without crashing.
+    PaleoTheme::applyTheme(PaleoTheme::Theme::Dark);
+    host.applyTheme();
+    PaleoTheme::applyTheme(PaleoTheme::Theme::Light);
+    host.applyTheme();
+
+    // Removing unowned view detaches cleanly without deleting stack widget.
+    QWidget *taken = nullptr;
+    QVERIFY(host.removeView(QStringLiteral("view:c"), &taken));
+    QCOMPARE(taken, &viewC);
+    QVERIFY(!host.hasView(QStringLiteral("view:c")));
+  }
+
+  void dockHostSessionSaveRestoreAndCorruptFallback() {
+    QMainWindow win;
+    win.resize(1200, 800);
+    ShellWidgetRegistry reg(&win);
+    DockHost host(&win);
+    host.setWidgetRegistry(&reg);
+    win.setCentralWidget(&host);
+
+    QLabel viewA(QStringLiteral("A"));
+    QLabel viewB(QStringLiteral("B"));
+    QLabel viewC(QStringLiteral("C"));
+    host.addView(QStringLiteral("view:a"), QStringLiteral("A"), &viewA, {}, true, false);
+    host.addView(QStringLiteral("view:b"), QStringLiteral("B"), &viewB, {}, true, false);
+    host.addView(QStringLiteral("view:c"), QStringLiteral("C"), &viewC, {}, true, false);
+    win.show();
+    QTest::qWait(30);
+
+    QVERIFY(host.splitView(QStringLiteral("view:b"), QStringLiteral("view:a"), DockSide::Right));
+    QVERIFY(host.floatView(QStringLiteral("view:c"), QRect(150, 150, 360, 260)));
+    QTest::qWait(30);
+    const QByteArray saved = host.saveLayout();
+    QVERIFY(!saved.isEmpty());
+
+    host.resetLayoutToTabs();
+    QTest::qWait(30);
+    QVERIFY(!host.viewState(QStringLiteral("view:c")).floating);
+
+    QVERIFY(host.restoreLayout(saved));
+    QTest::qWait(30);
+    QVERIFY(host.viewState(QStringLiteral("view:a")).visible);
+    QVERIFY(host.viewState(QStringLiteral("view:b")).visible);
+    QVERIFY(host.viewState(QStringLiteral("view:c")).floating);
+
+    // Corrupt bytes fail gracefully and never drop open views.
+    QVERIFY(!host.restoreLayout(QByteArrayLiteral("not-an-ads-layout")));
+    host.resetLayoutToTabs();
+    QCOMPARE(host.viewIds().size(), 3);
+    QVERIFY(host.viewState(QStringLiteral("view:a")).open);
+    QVERIFY(host.viewState(QStringLiteral("view:b")).open);
+    QVERIFY(host.viewState(QStringLiteral("view:c")).open);
+  }
+
+  void workspaceDocumentsSessionRestoreAndLegacyUpgrade() {
+    WorkspaceFixture f;
+    f.docs->showSurface(QStringLiteral("compose"), QStringLiteral("compose"),
+                        QStringLiteral("地图"), QStringLiteral("地图"), true);
+    auto *sec = new QLabel(QStringLiteral("Section"));
+    auto *well = new QLabel(QStringLiteral("Well"));
+    QVERIFY(f.docs->adoptDocument(QStringLiteral("doc:sec"), sec, QStringLiteral("剖面"), true));
+    QVERIFY(f.docs->adoptDocument(QStringLiteral("doc:well"), well, QStringLiteral("单井"), true));
+    QVERIFY(f.docs->floatDocument(QStringLiteral("doc:sec"), QRect(100, 100, 400, 300)));
+    QTest::qWait(30);
+    QVERIFY(f.docs->isDocumentFloating(QStringLiteral("doc:sec")));
+
+    const QVariantList session = f.docs->saveSession();
+    const QByteArray dockLayout = f.docs->saveDockLayout();
+    QVERIFY(!dockLayout.isEmpty());
+
+    // Corrupt legacy dock layout: resets dock placement while keeping open views.
+    QVERIFY(!f.docs->restoreDockLayout(QByteArrayLiteral("legacy-invalid-bytes")));
+    QVERIFY(f.docs->isDocumentOpen(QStringLiteral("doc:sec")));
+    QVERIFY(!f.docs->isDocumentFloating(QStringLiteral("doc:sec")));
+
+    // Full restore round-trip preserves floating state.
+    QVERIFY(f.docs->restoreDockLayout(dockLayout));
+    QTest::qWait(30);
+    QVERIFY(f.docs->isDocumentFloating(QStringLiteral("doc:sec")));
+    QCOMPARE(session.size(), 2);
+
+    // Redock returns document into stack cleanly.
+    QVERIFY(f.docs->redockDocument(QStringLiteral("doc:sec")));
+    QVERIFY(!f.docs->isDocumentFloating(QStringLiteral("doc:sec")));
+    QVERIFY(!f.docs->isDocumentInDockHost(QStringLiteral("doc:sec")));
+  }
+
+  void shellWidgetRegistryLookupAcrossTabsSplitsAndFloats() {
+    QMainWindow win;
+    win.resize(1200, 800);
+    ShellWidgetRegistry reg(&win);
+    DockHost host(&win);
+    host.setWidgetRegistry(&reg);
+    win.setCentralWidget(&host);
+
+    QWidget hiddenTab;
+    hiddenTab.setObjectName(QStringLiteral("hiddenView"));
+    auto *nestedChild = new QLabel(QStringLiteral("child"), &hiddenTab);
+    QWidget floatedView;
+    floatedView.setObjectName(QStringLiteral("floatedView"));
+    auto *floatedChild = new QLineEdit(&floatedView);
+
+    host.addView(QStringLiteral("hiddenView"), QStringLiteral("Hidden"), &hiddenTab, {}, true, false);
+    host.addView(QStringLiteral("floatedView"), QStringLiteral("Floated"), &floatedView, {}, true, false);
+    reg.registerWidgetRole(QStringLiteral("customRole"), &hiddenTab);
+    reg.registerWidgetRole(QStringLiteral("customRole"), &floatedView);
+    win.show();
+    QTest::qWait(30);
+
+    host.activateView(QStringLiteral("floatedView"));
+    host.floatView(QStringLiteral("floatedView"), QRect(180, 180, 320, 240));
+    QTest::qWait(30);
+
+    // Cross-window findChild from a floated top-level window breaks; ID registry succeeds.
+    QVERIFY(floatedView.window() != &win);
+    QVERIFY(floatedView.window()->findChild<QWidget *>(QStringLiteral("hiddenView")) == nullptr);
+    QCOMPARE(ShellWidgetRegistry::findIn<QWidget>(floatedView.window(), QStringLiteral("hiddenView")), &hiddenTab);
+    QCOMPARE(ShellWidgetRegistry::findIn<QWidget>(&win, QStringLiteral("floatedView")), &floatedView);
+    QCOMPARE(ShellWidgetRegistry::findIn<QWidget>(&win, QStringLiteral("hiddenView")), &hiddenTab);
+    QCOMPARE(ShellWidgetRegistry::forWindow(floatedChild), &reg);
+    QCOMPARE(ShellWidgetRegistry::forWindow(nestedChild), &reg);
+    QVERIFY(ShellWidgetRegistry::belongToSameSession(floatedChild, &win));
+    const auto all = reg.widgetsByRole(QStringLiteral("customRole"));
+    QCOMPARE(all.size(), 2);
+    QVERIFY(all.contains(&hiddenTab));
+    QVERIFY(all.contains(&floatedView));
+    reg.registerWidgetRole(QStringLiteral("inputRole"), floatedChild);
+    const auto inputs = ShellWidgetRegistry::findAllIn<QLineEdit>(&win, QStringLiteral("inputRole"));
+    QCOMPARE(inputs.size(), 1);
+    QCOMPARE(inputs.first(), floatedChild);
+  }
+
+  void undoRouterRoutesAcrossAdsFloatingWindowAndSplits() {
+    QMainWindow win;
+    win.resize(1200, 800);
+    ShellWidgetRegistry reg(&win);
+    auto *chrome = new QToolBar(QStringLiteral("Chrome"), &win);
+    auto *chromeBtn = new QPushButton(QStringLiteral("Undo"), chrome);
+    chrome->addWidget(chromeBtn);
+    win.addToolBar(chrome);
+
+    DockHost host(&win);
+    host.setWidgetRegistry(&reg);
+    win.setCentralWidget(&host);
+
+    PaleoUndoGroupRouter router(&win);
+    router.setCommandChrome(chrome);
+
+    QWidget scopeA;
+    auto *inputA = new QLineEdit(&scopeA);
+    (new QVBoxLayout(&scopeA))->addWidget(inputA);
+    QUndoStack stackA;
+    int valueA = 0;
+    stackA.push(new CounterCommand(&valueA, 1, QStringLiteral("Inc A")));
+    QCOMPARE(valueA, 1);
+
+    QWidget scopeB;
+    auto *inputB = new QLineEdit(&scopeB);
+    (new QVBoxLayout(&scopeB))->addWidget(inputB);
+    QUndoStack stackB;
+    int valueB = 0;
+    stackB.push(new CounterCommand(&valueB, 10, QStringLiteral("Inc B")));
+    QCOMPARE(valueB, 10);
+
+    router.registerScope(&scopeA, &stackA);
+    router.registerScope(&scopeB, &stackB);
+
+    host.addView(QStringLiteral("scopeA"), QStringLiteral("A"), &scopeA, {}, true, false);
+    host.addView(QStringLiteral("scopeB"), QStringLiteral("B"), &scopeB, {}, true, false);
+    win.show();
+    host.floatView(QStringLiteral("scopeB"), QRect(200, 200, 320, 240));
+    QTest::qWait(40);
+    QVERIFY(scopeB.window() != &win);
+
+    // Focus floated view B, then move focus to main window command chrome:
+    // undo scope MUST stay on stackB across different top-level windows.
+    router.handleFocusChanged(inputB);
+    QCOMPARE(router.activeStack(), &stackB);
+    router.handleFocusChanged(chromeBtn);
+    QCOMPARE(router.activeStack(), &stackB);
+    QVERIFY(router.step(true));
+    QCOMPARE(valueB, 0);
+    QCOMPARE(valueA, 1);
+    QVERIFY(router.step(false));
+    QCOMPARE(valueB, 10);
+
+    // Hiding floated scope clears active undo stack immediately.
+    scopeB.hide();
+    QCoreApplication::processEvents();
+    QVERIFY(router.activeStack() == nullptr);
+  }
+
+  void agentVisibilityAcrossTabSwitchSplitFloatRedockCloseReopen() {
+    WorkspaceFixture f;
+    f.docs->showSurface(QStringLiteral("compose"), QStringLiteral("compose"),
+                        QStringLiteral("地图"), QStringLiteral("地图"), true);
+    auto *panel = new QLabel(QStringLiteral("Agent Observed"));
+    auto *other = new QLabel(QStringLiteral("Other"));
+    QVERIFY(f.docs->adoptDocument(QStringLiteral("doc:a"), panel, QStringLiteral("A"), true));
+    const auto active = WorkspaceDockDocuments::stateFor(panel);
+    QVERIFY(active.open);
+    QVERIFY(active.visible);
+    QVERIFY(active.generation > 0);
+    const quint64 gen1 = active.generation;
+
+    // Inactive tab: still open with same generation, visible=false.
+    QVERIFY(f.docs->adoptDocument(QStringLiteral("doc:b"), other, QStringLiteral("B"), true));
+    const auto inactive = WorkspaceDockDocuments::stateFor(panel);
+    QVERIFY(inactive.open);
+    QVERIFY(!inactive.visible);
+    QCOMPARE(inactive.generation, gen1);
+
+    // Split side-by-side: both open and visible, same generation.
+    QVERIFY(f.docs->splitDocument(QStringLiteral("doc:a"), DockSide::Right));
+    QTest::qWait(30);
+    const auto splitState = WorkspaceDockDocuments::stateFor(panel);
+    QVERIFY(splitState.open);
+    QVERIFY(splitState.visible);
+    QCOMPARE(splitState.generation, gen1);
+
+    // Float in ADS CFloatingDockContainer: STILL open, visible, same generation!
+    QVERIFY(f.docs->floatDocument(QStringLiteral("doc:a"), QRect(160, 160, 360, 260)));
+    QTest::qWait(30);
+    QVERIFY(panel->window() != &f.win);
+    const auto floated = WorkspaceDockDocuments::stateFor(panel);
+    QVERIFY(floated.open);
+    QVERIFY(floated.visible);
+    QCOMPARE(floated.generation, gen1);
+
+    // Redock to central tab: stays open, visible, same generation.
+    QVERIFY(f.docs->redockDocument(QStringLiteral("doc:a")));
+    QTest::qWait(30);
+    const auto redocked = WorkspaceDockDocuments::stateFor(panel);
+    QVERIFY(redocked.open);
+    QVERIFY(redocked.visible);
+    QCOMPARE(redocked.generation, gen1);
+
+    // Close and reopen: closed=open:false, reopened gets a strictly newer generation.
+    QVERIFY(f.docs->closeDocument(QStringLiteral("doc:a"), false));
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    auto *reopenedPanel = new QLabel(QStringLiteral("Agent Observed Reopened"));
+    QVERIFY(f.docs->adoptDocument(QStringLiteral("doc:a"), reopenedPanel, QStringLiteral("A2"), true));
+    const auto reopened = WorkspaceDockDocuments::stateFor(reopenedPanel);
+    QVERIFY(reopened.open);
+    QVERIFY(reopened.visible);
+    QVERIFY(reopened.generation > gen1);
+  }
+};
+
+PALEO_QTEST_MAIN(TestDocking)
+#include "tst_docking.moc"

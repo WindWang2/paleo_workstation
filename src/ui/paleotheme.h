@@ -218,4 +218,9 @@ namespace PaleoTheme
   // 模板管不到的细节：hover/checked 态、运行类动作主色字（DESIGN.md
   // ribbon-button.primaryText）、组名 8pt、右侧按钮组与编辑图层下拉。
   PALEO_UI_KIT_EXPORT QString ribbonStyleSheet(Theme theme = currentTheme());
+
+  // ---- docking（ADS v5.1.1 停靠区样式单一出口）----
+  PALEO_UI_KIT_EXPORT QString dockingStyleSheet(Theme theme = currentTheme());
+  PALEO_UI_KIT_EXPORT void applyDockingStyleSheet(QWidget *dockManager,
+                                                  Theme theme = currentTheme());
 } // namespace PaleoTheme

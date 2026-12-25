@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_shell — 壳面与全局组件接线（W4 拆分段）
 #include "ribbontitlefit.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "../services/previewdoc.h"
 #include "workspacefocus.h"
 #include "workspacedockdocuments.h"
@@ -681,9 +682,11 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
 {
   if (!controller)
     return;
-  auto *panel = findChild<QDockWidget *>(QStringLiteral("aiAgentDock"));
+  auto *panel = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+      this, QStringLiteral("aiAgentDock"));
   auto *host = panel->findChild<QWidget *>(QStringLiteral("aiAgentPanelHost"));
-  auto *existing = host->findChild<AiAssistDock *>(QStringLiteral("aiAssistantDock"));
+  auto *existing = paleo::docking::ShellWidgetRegistry::findIn<AiAssistDock>(
+      this, QStringLiteral("aiAssistantDock"));
   if (existing)
   {
     // 幂等分支：只把新控制器交给面板（面本身不重建，避免丢滚动位置）。
@@ -717,6 +720,8 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
     return labels;
   });
   dock->setObjectName(QStringLiteral("aiAssistantDock"));
+  if (m_widgetRegistry)
+    m_widgetRegistry->registerWidget(QStringLiteral("aiAssistantDock"), dock);
   host->layout()->addWidget(dock);
   panel->toggleViewAction()->setEnabled(true);
   auto *open = findChild<QAction *>(QStringLiteral("openAiAgentAction"));
@@ -807,8 +812,10 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
 }
 
 void PaleoMainWindow::showAttributeTable(const QString &layerId) {
-  auto *panel = findChild<AttributeTablePanel *>(QStringLiteral("attributeTablePanel"));
-  auto *tabs = findChild<QTabWidget *>(QStringLiteral("bottomTabs"));
+  auto *panel = paleo::docking::ShellWidgetRegistry::findIn<AttributeTablePanel>(
+      this, QStringLiteral("attributeTablePanel"));
+  auto *tabs = paleo::docking::ShellWidgetRegistry::findIn<QTabWidget>(
+      this, QStringLiteral("bottomTabs"));
   if (!panel || !tabs || !m_bottomDock) return;
   panel->showLayer(layerId);
   tabs->setCurrentWidget(panel);
@@ -825,7 +832,8 @@ void PaleoMainWindow::attachReleasePanel(PaleoProjectStore *store)
 {
   if (!store)
     return;
-  if (auto *bottomTabs = findChild<QTabWidget *>(QStringLiteral("bottomTabs")))
+  if (auto *bottomTabs = paleo::docking::ShellWidgetRegistry::findIn<QTabWidget>(
+          this, QStringLiteral("bottomTabs")))
   {
     auto *releasePanel = new ReleasePanel(bottomTabs);
     releasePanel->setObjectName(QStringLiteral("releasePanel"));

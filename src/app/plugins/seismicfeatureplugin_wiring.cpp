@@ -12,6 +12,7 @@
 #include "../../services/paleotaskservice.h"
 #include "../../services/seismictaskservice.h"
 #include "../../services/workspace/viewdescriptor.h"
+#include "../../ui/docking/shellwidgetregistry.h"
 #include "../../ui/host/ipaleoshellhost.h"
 #include "../../ui/host/viewregistry.h"
 #include "../../ui/paleoicons.h"
@@ -43,7 +44,8 @@ seismic::SeismicSectionView *resolveActiveSectionView(
       if (mw->isAncestorOf(sv) || sv == mw) return sv;
     }
   }
-  const auto views = mw->findChildren<seismic::SeismicSectionView *>();
+  const auto views = paleo::docking::ShellWidgetRegistry::findAllIn<seismic::SeismicSectionView>(
+      mw, QStringLiteral("seismicSectionView"));
   // 2. Prefer the focused pane inside a visible CompositeViewTab.
   for (auto *v : views) {
     if (v && v->isVisible() && v->property("paleo.paneFocused").toBool()) return v;
@@ -373,7 +375,8 @@ void attachWindowSeismicSectionObjects(
   wireOneStepSectionDraw(app, shell, controller, overlay);
   bindProjectSectionTo3DCommand(mw, shell, controller);
 
-  auto *secDock = mw->findChild<seismic::SeismicSectionDockWidget *>(QStringLiteral("seismicSectionDock"));
+  auto *secDock = paleo::docking::ShellWidgetRegistry::findIn<seismic::SeismicSectionDockWidget>(
+      mw, QStringLiteral("seismicSectionDock"));
   const QPointer<QWidget> safeMwRes(mw);
   const QPointer<seismic::SeismicSectionDockWidget> safeDockRes(secDock);
   const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtlRes(controller);

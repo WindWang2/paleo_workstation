@@ -240,6 +240,12 @@ if(NOT TARGET qlementine-icons)
   _paleo_add_uishell_dep(qlementine-icons "qlementine-icons")
 endif()
 
+if(NOT TARGET ads::qtadvanceddocking)
+  set(BUILD_STATIC ON)
+  set(BUILD_EXAMPLES OFF)
+  _paleo_add_uishell_dep(qtadvanceddocking "qt-advanced-docking-system")
+endif()
+
 # ---- vendor/sbm: Seismic-Body-Management engine（Data/Sgy + Engine + Render/ColorMap） ----
 # 上游 SeismicF3Viewer 的 headless 地震引擎，溯源与本地补丁见 vendor/sbm/{README,PATCHES}.md。
 # 顶层一律经 Engine/Sdk.h 的 sdk::Dataset facade 使用；UI 侧旧引用走 domain/seismic 转发头。

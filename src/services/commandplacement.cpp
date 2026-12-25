@@ -356,7 +356,7 @@ const Row kRows[] = {
      RM::Small, "", true, true, false, true, "", "编辑源方位"},
     {"compose.sourcesink.saveVersion", "compose", ShellOutputMenu, "output.sourcesink", 70,
      "compose", kComposeSourceSinkPanel, "ribbonSourceSinkSaveVersion", "mActionFileSave.svg",
-     RM::Small, "", false, true, false, true, "", "保存版本"},
+     RM::Small, "", false, true, false, true, "", "保存源汇版本"},
     {"compose.sourcesink.publish", "compose", ShellOutputMenu, "output.sourcesink", 80,
      "compose", kComposeSourceSinkPanel, "ribbonSourceSinkPublish", "mActionSaveMapAsImage.svg",
      RM::Small, "", false, true, false, true, "", "发布成果"},

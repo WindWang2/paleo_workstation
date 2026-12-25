@@ -5,6 +5,7 @@
 #include "../../domain/fspathutils.h"
 #include "../../domain/mappinghorizons.h"
 #include "../../services/frameworkservice.h"
+#include "../../ui/docking/shellwidgetregistry.h"
 #include "../../ui/seismicsection/seismicsectioncanvas.h"
 #include "../../ui/seismicsection/seismicsectiondockwidget.h"
 #include "../../ui/seismicsection/seismicsectionview.h"
@@ -47,10 +48,12 @@ QWidget *g_markerUnitProviderOwner = nullptr;
 // 层位叠加变化 / 格架新版本 → 点位地层格架绑定刷新（Auto 重算，Manual 标待复核）。
 QString sectionIdForCanvas(QWidget *mw, seismic::SeismicSectionCanvas *canvas,
                            paleo::seismicobj::SeismicSectionObjectController *ctl) {
-  for (auto *view : mw->findChildren<seismic::SeismicSectionView *>()) {
+  for (auto *view : paleo::docking::ShellWidgetRegistry::findAllIn<seismic::SeismicSectionView>(
+           mw, QStringLiteral("seismicSectionView"))) {
     if (view && view->canvas() == canvas) return view->sectionId();
   }
-  if (auto *dock = mw->findChild<seismic::SeismicSectionDockWidget *>(QStringLiteral("seismicSectionDock"))) {
+  if (auto *dock = paleo::docking::ShellWidgetRegistry::findIn<seismic::SeismicSectionDockWidget>(
+          mw, QStringLiteral("seismicSectionDock"))) {
     if (dock->canvas() == canvas && ctl) return ctl->activeSectionId();
   }
   return QString();
@@ -160,7 +163,8 @@ void wireMarkerStratigraphyAutoRefresh(QWidget *mw,
   watcher->watchTree(mw);
   const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtl(controller);
   // 已打开的剖面：登记当前层位曲线，供点位移动后自动重算。
-  for (auto *view : mw->findChildren<seismic::SeismicSectionView *>()) {
+  for (auto *view : paleo::docking::ShellWidgetRegistry::findAllIn<seismic::SeismicSectionView>(
+           mw, QStringLiteral("seismicSectionView"))) {
     if (!view || !view->canvas() || view->sectionId().isEmpty()) continue;
     const auto profiles = horizonProfilesFromCanvas(view->canvas());
     controller->setMarkerStratigraphySource(view->sectionId(), profiles, stratContextFor(mw, view->canvas()));
@@ -170,14 +174,16 @@ void wireMarkerStratigraphyAutoRefresh(QWidget *mw,
       if (!safeCtl) return;
       for (const auto &sec : safeCtl->collection().sections) {
         seismic::SeismicSectionCanvas *canvas = nullptr;
-        for (auto *view : mw->findChildren<seismic::SeismicSectionView *>()) {
+        for (auto *view : paleo::docking::ShellWidgetRegistry::findAllIn<seismic::SeismicSectionView>(
+                 mw, QStringLiteral("seismicSectionView"))) {
           if (view && view->sectionId() == sec.id && view->canvas()) {
             canvas = view->canvas();
             break;
           }
         }
         if (!canvas && safeCtl->activeSectionId() == sec.id) {
-          if (auto *dock = mw->findChild<seismic::SeismicSectionDockWidget *>(QStringLiteral("seismicSectionDock")))
+          if (auto *dock = paleo::docking::ShellWidgetRegistry::findIn<seismic::SeismicSectionDockWidget>(
+                  mw, QStringLiteral("seismicSectionDock")))
             canvas = dock->canvas();
         }
         if (!canvas || canvas->horizonOverlays().curves.empty()) {
@@ -261,15 +267,16 @@ void wireDataListSeismicSectionMarkers(
                      const auto *mk = sec ? sec->findMarker(markerId) : nullptr;
                      if (!mk) return;
                      seismic::SeismicSectionCanvas *canvas = nullptr;
-                     for (auto *view : mw->findChildren<seismic::SeismicSectionView *>()) {
+                     for (auto *view : paleo::docking::ShellWidgetRegistry::findAllIn<seismic::SeismicSectionView>(
+                              mw, QStringLiteral("seismicSectionView"))) {
                        if (view && view->sectionId() == sectionId && view->canvas()) {
                          canvas = view->canvas();
                          break;
                        }
                      }
                      if (!canvas && safeCtl->activeSectionId() == sectionId) {
-                       if (auto *dock = mw->findChild<seismic::SeismicSectionDockWidget *>(
-                               QStringLiteral("seismicSectionDock"))) {
+                       if (auto *dock = paleo::docking::ShellWidgetRegistry::findIn<seismic::SeismicSectionDockWidget>(
+                               mw, QStringLiteral("seismicSectionDock"))) {
                          canvas = dock->canvas();
                        }
                      }
@@ -336,7 +343,8 @@ void wireDataListSeismicSections(
     paleo::seismicobj::SeismicSectionObjectController *controller,
     SeismicSectionMapOverlay *overlay) {
   if (!mw || !controller) return;
-  DataListPanel *dataList = mw->findChild<DataListPanel *>();
+  DataListPanel *dataList = paleo::docking::ShellWidgetRegistry::findIn<DataListPanel>(
+      mw, QStringLiteral("dataListPanel"));
   if (!dataList) {
     if (auto *dp = mw->findChild<DataPage *>()) dataList = dp->listPanel();
   }

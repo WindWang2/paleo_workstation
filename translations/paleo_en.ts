@@ -27453,6 +27453,11 @@ PDF：%3
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <location filename="../src/ui/paleomainwindow_undogroup.cpp" line="688"/>
+        <source>工作区</source>
+        <translation>Workspace</translation>
+    </message>
+    <message>
         <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="178"/>
         <source>连井编辑</source>
         <translation>Edit correlations</translation>

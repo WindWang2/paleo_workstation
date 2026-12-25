@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleoshellhostadapter.h"
+#include "ui/docking/shellwidgetregistry.h"
 
 #include "../commandactionbinder.h"
 #include "../edittools/undogrouprouter.h"
@@ -130,6 +131,8 @@ paleo::VoidResult PaleoShellHostAdapter::applyPluginDeclaration(const QString &p
       }
       dock->setVisible(p.initiallyVisible);
       m_panels.insert(p.panelId, dock);
+      if (auto *reg = m_window->widgetRegistry())
+        reg->registerWidget(p.panelId, dock, QStringLiteral("dock"));
       applied.createdPanelIds.append(p.panelId);
     }
 
@@ -183,6 +186,8 @@ void PaleoShellHostAdapter::removePluginDeclaration(const QString &pluginId) {
   }
   for (const QString &panelId : applied.createdPanelIds) {
     if (QDockWidget *dock = m_panels.take(panelId).data()) {
+      if (m_window && m_window->widgetRegistry())
+        m_window->widgetRegistry()->unregisterWidget(panelId);
       dock->close();
       dock->deleteLater();
     }
@@ -196,7 +201,7 @@ QDockWidget *PaleoShellHostAdapter::resolvePanel(const QString &panelId) const {
     return it.value().data();
   }
   if (!m_window) return nullptr;
-  return m_window->findChild<QDockWidget *>(panelId);
+  return paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(m_window.data(), panelId);
 }
 
 bool PaleoShellHostAdapter::hasPanel(const QString &panelId) const {

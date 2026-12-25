@@ -13,6 +13,8 @@
 #include "uienv_internal.h"
 
 #include "paleodockmanager.h"
+#include "ui/docking/dockhost.h"
+#include "ui/docking/shellwidgetregistry.h"
 
 #include "paleotheme.h" // T32：焦点环/mono 数字面 token 出口；暗色翻案 token 全集
 #include "interactionhighlight.h" // #1001：闪烁定位取主题 primary
@@ -269,13 +271,27 @@ void PaleoMainWindow::applyCurrentPageProfile()
 
 void PaleoMainWindow::addDockWidget(Qt::DockWidgetArea area, QDockWidget *dock)
 {
+  QWidget *inner = dock ? dock->widget() : nullptr;
   m_dockManager->addDock(area, dock);
+  if (m_widgetRegistry && dock) {
+    if (!dock->objectName().isEmpty())
+      m_widgetRegistry->registerWidget(dock->objectName(), dock, QStringLiteral("dock"));
+    else
+      m_widgetRegistry->registerWidgetRole(QStringLiteral("dock"), dock);
+    if (inner && !inner->objectName().isEmpty()) {
+      const QString key = inner->objectName() == QLatin1String("dataListPanel")
+                              ? QStringLiteral("dataListHost")
+                              : inner->objectName();
+      m_widgetRegistry->registerWidget(key, inner);
+    }
+  }
 }
 
 // §42 壳构建编排：六段按原文行序逐段调用（方向 83 拆 TU 前 buildShell 为
 // 单函数巨石；拆分只加函数边界，语句序/连接序零变化）。
 void PaleoMainWindow::buildShell()
 {
+  m_widgetRegistry = new paleo::docking::ShellWidgetRegistry(this, this);
   m_dockManager = new PaleoDockManager(this, QStringLiteral("ui/layout/workbench"));
   // 布局恢复会经 setVisible 把页策略隐藏误记成用户意愿——capture 取
   // 意愿快照，apply 还愿意愿后按当前页重落 dock 策略（不切页，避免
@@ -314,6 +330,14 @@ void PaleoMainWindow::buildShell()
   //      error history / 3D / web dock 族 ----
   buildPageDocks();
 
+  if (m_widgetRegistry) {
+    for (const char *id : {"layerTreeView", "workspaceInspectorPanel", "bottomTabs",
+                           "wellSectionPanel", "seismic3dPanel"}) {
+      if (auto *w = findChild<QWidget *>(QLatin1String(id)))
+        m_widgetRegistry->registerWidget(QLatin1String(id), w);
+    }
+  }
+
   // ---- ribbon 骨架（页签 / 文件菜单 / 右侧按钮组；右侧组要挂 Web dock
   //      的 toggleViewAction，所以放在 dock 建好之后）----
   buildRibbon();
@@ -337,6 +361,8 @@ void PaleoMainWindow::reapplyThemeChrome()
 {
   const QString shellQss = PaleoTheme::shellStyleSheet();
   PaleoRibbon::applyTheme(this, shellQss);
+  if (m_dockHost)
+    m_dockHost->applyTheme();
   // 表行高不随 QSS 走——补扫一遍（新建的表也在此统一落档）。
   PaleoTheme::applyDensityToViewTree(this);
 }

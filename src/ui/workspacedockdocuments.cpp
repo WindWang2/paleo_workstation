@@ -2,6 +2,7 @@
 #include "workspacedockdocuments.h"
 
 #include "paleodockwidget.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "workspacedocumentcaptions.h"
 #include <QAction>
 #include <QApplication>
@@ -25,6 +26,40 @@ void showDock(QDockWidget *dock, bool visible)
     managed->setProgrammaticVisible(visible);
   else
     dock->setVisible(visible);
+}
+
+QVector<QPointer<WorkspaceDockDocuments>> &liveDocuments()
+{
+  static QVector<QPointer<WorkspaceDockDocuments>> instances;
+  return instances;
+}
+
+WorkspaceDockDocuments *findOwningDocuments(const QWidget *widget)
+{
+  auto &instances = liveDocuments();
+  instances.erase(std::remove_if(instances.begin(), instances.end(),
+                                 [](const QPointer<WorkspaceDockDocuments> &p) {
+                                   return p.isNull();
+                                 }),
+                  instances.end());
+  for (const auto &ptr : std::as_const(instances)) {
+    WorkspaceDockDocuments *docs = ptr.data();
+    if (docs && docs->dockHost() && docs->dockHost()->ownsWidget(widget))
+      return docs;
+  }
+  if (auto *reg = paleo::docking::ShellWidgetRegistry::forWindow(widget)) {
+    if (auto *docs = reg->findObjectAs<WorkspaceDockDocuments>(
+            QStringLiteral("workspaceDockDocuments")))
+      return docs;
+  }
+  for (const auto &ptr : std::as_const(instances)) {
+    if (ptr && ptr->parent() && ptr->parent()->isWidgetType()) {
+      auto *owner = static_cast<QWidget *>(ptr->parent());
+      if (owner->window() == widget->window())
+        return ptr.data();
+    }
+  }
+  return nullptr;
 }
 }
 
@@ -63,6 +98,10 @@ void setWorkspaceDocumentCaption(QTabBar *tabs, const QString &surface,
 WorkspaceDockDocuments::WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *stack, const Host &host)
     : QObject(tabs), m_tabs(tabs), m_stack(stack), m_host(host)
 {
+  setObjectName(QStringLiteral("workspaceDockDocuments"));
+  liveDocuments().append(this);
+  if (auto *reg = paleo::docking::ShellWidgetRegistry::forWindow(tabs))
+    reg->registerObject(QStringLiteral("workspaceDockDocuments"), this);
   connect(qApp, &QApplication::focusChanged, this, [this](QWidget *, QWidget *now) {
     auto doc = m_documents.find(key(m_tabs->currentIndex()));
     if (doc != m_documents.end() && now && doc->content &&
@@ -83,6 +122,13 @@ WorkspaceDockDocuments::WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *st
     const QString id = key(index);
     if (!id.isEmpty()) emit documentUserActivated(id);
   });
+}
+
+WorkspaceDockDocuments::~WorkspaceDockDocuments()
+{
+  if (auto *reg = paleo::docking::ShellWidgetRegistry::forWindow(m_tabs))
+    reg->unregisterObject(QStringLiteral("workspaceDockDocuments"));
+  liveDocuments().removeAll(QPointer<WorkspaceDockDocuments>(this));
 }
 
 void WorkspaceDockDocuments::pruneGenerations()
@@ -114,7 +160,23 @@ WorkspaceDockDocuments::DocumentState WorkspaceDockDocuments::stateFor(const QWi
 {
   if (!widget)
     return {};
-  auto *documents = widget->window()->findChild<WorkspaceDockDocuments *>();
+  WorkspaceDockDocuments *documents = findOwningDocuments(widget);
+  if (!documents) {
+    // Also check live instances directly in case widget is hosted in m_stack with a separate window.
+    for (const auto &ptr : std::as_const(liveDocuments())) {
+      if (!ptr)
+        continue;
+      for (auto it = ptr->m_documents.cbegin(); it != ptr->m_documents.cend(); ++it) {
+        const QWidget *c = it->content.data();
+        if (c && (c == widget || c->isAncestorOf(widget))) {
+          documents = ptr.data();
+          break;
+        }
+      }
+      if (documents)
+        break;
+    }
+  }
   if (!documents)
     return {false, widget->isVisible(), 0};
   documents->pruneGenerations();
@@ -124,9 +186,15 @@ WorkspaceDockDocuments::DocumentState WorkspaceDockDocuments::stateFor(const QWi
       continue;
     const int index = documents->indexOf(it.key());
     const bool open = index >= 0;
-    const bool visible = open && documents->m_tabs->currentIndex() == index &&
-                         documents->m_stack->currentWidget() == content &&
-                         content->isVisible() && widget->isVisible();
+    bool visible = false;
+    if (open && it.value().inDockHost && documents->m_dockHost) {
+      const auto st = documents->m_dockHost->viewState(it.key());
+      visible = st.open && st.visible && content->isVisible() && widget->isVisible();
+    } else {
+      visible = open && documents->m_tabs->currentIndex() == index &&
+                documents->m_stack->currentWidget() == content &&
+                content->isVisible() && widget->isVisible();
+    }
     quint64 generation = 0;
     for (const auto &entry : documents->m_generations) {
       if (entry.first.data() == content) {
@@ -161,7 +229,8 @@ int WorkspaceDockDocuments::indexOf(const QString &name) const
 void WorkspaceDockDocuments::open(QWidget *window, QDockWidget *dock)
 {
   if (!dock) return;
-  if (auto *documents = window->findChild<WorkspaceDockDocuments *>())
+  if (auto *documents = paleo::docking::ShellWidgetRegistry::findObjectIn<WorkspaceDockDocuments>(
+          window, QStringLiteral("workspaceDockDocuments")))
     documents->openDock(dock);
   else {
     dock->show();
@@ -277,7 +346,8 @@ int WorkspaceDockDocuments::restoreSession(const QVariantList &session,
     const QString id = map.value(QStringLiteral("id")).toString();
     if (id.isEmpty() || seen.contains(id)) continue;
     seen.insert(id);
-    QDockWidget *dock = m_tabs->window()->findChild<QDockWidget *>(id);
+    QDockWidget *dock = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+        m_tabs->window(), id);
     const bool factory = m_factories.contains(id);
     const bool hostCanOpen = m_host.canOpenDocument ? m_host.canOpenDocument(id)
                                                    : (m_host.openDocument != nullptr);
@@ -300,7 +370,8 @@ int WorkspaceDockDocuments::restoreSession(const QVariantList &session,
   for (int index : selected) {
     if (cancel && cancel()) break;
     const Entry entry = valid.at(index);
-    QDockWidget *dock = m_tabs->window()->findChild<QDockWidget *>(entry.id);
+    QDockWidget *dock = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+        m_tabs->window(), entry.id);
     if (prepare) prepare(entry.id);
     const bool opened = dock ? openDock(dock) : openDocument(entry.id);
     if (!opened) continue;
@@ -358,7 +429,11 @@ bool WorkspaceDockDocuments::activate(int index)
 {
   const auto document = m_documents.value(key(index));
   if (!document.content) return false;
-  m_stack->setCurrentWidget(document.content);
+  if (document.inDockHost && m_dockHost) {
+    m_dockHost->activateView(key(index));
+  } else {
+    m_stack->setCurrentWidget(document.content);
+  }
   QWidget *focus = document.lastFocus;
   if (!focus || focus == document.content || !document.content->isAncestorOf(focus) || !focus->isVisible()) {
     auto *scroll = qobject_cast<QScrollArea *>(document.content.data());
@@ -371,10 +446,17 @@ bool WorkspaceDockDocuments::activate(int index)
 void WorkspaceDockDocuments::release(int index, bool restoreVisibility)
 {
   const QString name = key(index);
-  const auto document = m_documents.take(name);
+  auto document = m_documents.take(name);
   if (!document.content) return;
   disconnect(document.requestedDock);
   disconnect(document.visibility);
+  if (document.inDockHost && m_dockHost) {
+    QWidget *taken = nullptr;
+    m_dockHost->removeView(name, &taken);
+    if (taken)
+      document.content = taken;
+    document.inDockHost = false;
+  }
   if (!document.dock) {
     m_stack->removeWidget(document.content);
     // 工作区页（资料图谱等）不归文档类所有：只摘标签，由登记方收回。
@@ -567,7 +649,7 @@ void WorkspaceDockDocuments::restoreDockVisibility(QWidget *window, const QVaria
   }
   for (auto it = visibility.cbegin(); it != visibility.cend(); ++it) {
     if (m_documents.contains(it.key())) continue;
-    if (auto *dock = window->findChild<QDockWidget *>(it.key(), Qt::FindDirectChildrenOnly))
+    if (auto *dock = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(window, it.key()))
       showDock(dock, it.value().toBool());
   }
 }
@@ -776,7 +858,14 @@ bool WorkspaceDockDocuments::detachDocument(const QString &name, QWidget **outCo
     m_documents.remove(name);
     disconnect(doc.requestedDock);
     disconnect(doc.visibility);
-    m_stack->removeWidget(detached);
+    if (doc.inDockHost && m_dockHost) {
+      QWidget *taken = nullptr;
+      m_dockHost->removeView(name, &taken);
+      if (taken)
+        detached = taken;
+    } else {
+      m_stack->removeWidget(detached);
+    }
     detached->setParent(nullptr);
     m_tabs->removeTab(index);
   }

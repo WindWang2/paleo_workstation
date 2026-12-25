@@ -8,6 +8,7 @@
 #include "../../services/vdbsettings.h"
 #include "../../services/vdbtransferstore.h"
 #include "../../ui/common/screenfit.h"
+#include "../../ui/docking/shellwidgetregistry.h"
 #include "../../ui/host/idatapagehost.h"
 #include "../../ui/host/ipaleoshellhost.h"
 #include "../../ui/notifications/paleonotify.h"
@@ -260,7 +261,8 @@ void attachVdbExchangeWindow(paleo::host::IPaleoAppContext &app, paleo::host::IP
 
     // 系统侧结合处：DataList 右键「添加到 VDB 上传清单」→ 现有 listUploadable/prepareUpload/addItems。
     // 不改上传页文案或灌入逻辑；只把工程列表选中的井映射进既有 API。
-    DataListPanel *dataList = mw->findChild<DataListPanel *>();
+    DataListPanel *dataList = paleo::docking::ShellWidgetRegistry::findIn<DataListPanel>(
+        mw, QStringLiteral("dataListPanel"));
     if (!dataList) {
       if (auto *dp = mw->findChild<DataPage *>())
         dataList = dp->listPanel();

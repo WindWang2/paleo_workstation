@@ -3,6 +3,7 @@
 // 原生地层对比页的中央面与 dock 显隐编排）、地层对比页进出时的 dock
 // 保存/恢复、任务驱动的底栏自动露出。自本体移入，逻辑逐行保持。
 #include "paleomainwindow.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "workspacedockdocuments.h"
 #include "workspacefocus.h"
 #include "workspacelayoutscope.h"
@@ -161,15 +162,18 @@ void applyPageDockPolicy(const QString &pageId, const PageDockState &s,
   }
   // 编图参考面板随地图工作区进出；保留关闭意愿，恢复布局也走同一规则。
   if (window)
-    for (auto *dock : window->findChildren<PaleoDockWidget *>())
+    for (auto *dock : paleo::docking::ShellWidgetRegistry::findAllIn<PaleoDockWidget>(
+             window, QStringLiteral("mappingReference")))
       if (dock->property("paleo.mappingReference").toBool())
         dock->setProgrammaticVisible(kEditingToolPages.contains(pageId) && dock->userWantsVisible());
 }
 
 bool inspectorPrecedesAgent(QMainWindow *window)
 {
-  auto *inspector = window->findChild<QDockWidget *>(QStringLiteral("pagePanelDock"), Qt::FindDirectChildrenOnly);
-  auto *agent = window->findChild<QDockWidget *>(QStringLiteral("aiAgentDock"), Qt::FindDirectChildrenOnly);
+  auto *inspector = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+      window, QStringLiteral("pagePanelDock"));
+  auto *agent = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+      window, QStringLiteral("aiAgentDock"));
   if (inspector && agent && inspector->isVisible() && agent->isVisible() &&
       window->tabifiedDockWidgets(inspector).contains(agent))
     return !inspector->visibleRegion().isEmpty();
@@ -190,7 +194,8 @@ void PaleoMainWindow::showPage(const QString &pageId)
   if (pageId != QLatin1String("data") && m_previewMaximized)
     if (auto *button = m_previewTabs->findChild<QToolButton *>(QStringLiteral("previewMaxButton")))
       button->setChecked(false);
-  auto *agent = findChild<QDockWidget *>(QStringLiteral("aiAgentDock"), Qt::FindDirectChildrenOnly);
+  auto *agent = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
+      this, QStringLiteral("aiAgentDock"));
   const bool agentInFront = agent && !agent->visibleRegion().isEmpty();
   const bool inspectorFirst = paleo::mainwindow_internal::inspectorPrecedesAgent(this);
   const bool leavingCorrelation = m_currentPage == QLatin1String("correlation") &&

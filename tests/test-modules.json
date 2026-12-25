@@ -540,6 +540,7 @@
     "tst_datapreview_documents",
     "tst_dataquery",
     "tst_decorations",
+    "tst_docking",
     "tst_dockmanager",
     "tst_dragtop_render",
     "tst_drawctl",

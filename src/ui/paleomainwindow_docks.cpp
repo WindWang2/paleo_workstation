@@ -4,6 +4,7 @@
 // dock 族。原 buildShell 六段中的三段，按原文行序自本体移入（初始化序/
 // 连接序逐行保持；编排见 paleomainwindow.cpp 的 buildShell）。
 #include "paleomainwindow.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "workspacefocus.h"
 #include "workspace/builtinviewfactories.h"
 #include "workspace/viewinteractionbanner.h"
@@ -413,9 +414,7 @@ void PaleoMainWindow::buildCenterArea()
       m_rightDock->setProgrammaticVisible(false);
       if (m_inspectorDock) m_inspectorDock->setProgrammaticVisible(false);
     } else if (!widths.isEmpty()) {
-      // The preview masks only navigation and properties. The Agent may have
-      // been closed, floated or moved in the meantime; leave its layout live.
-      auto *agent = findChild<QDockWidget *>(QStringLiteral("aiAgentDock"));
+      auto *agent = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(this, QStringLiteral("aiAgentDock"));
       const bool agentInFront = agent && !agent->visibleRegion().isEmpty();
       m_dataListDock->setProgrammaticVisible(m_dataListDock->userWantsVisible());
       if (m_leftDock) m_leftDock->setProgrammaticVisible(m_leftDock->userWantsVisible());
@@ -810,7 +809,7 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   connect(m_visualizationTabs, &QTabBar::currentChanged, this,
           [this](int) { syncWorkspaceContextBar(); });
   syncWorkspaceContextBar();
-  visualLayout->addWidget(m_workspaceStack, 1);
+  setupWorkspaceDockHost(visualizations, visualLayout);
   m_centerStack->addWidget(visualizations);
 
   if (m_stratigraphy) {
@@ -863,7 +862,7 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
 }
 
 namespace {
-constexpr int kWorkspaceLayoutSchemaVersion = 2;
+constexpr int kWorkspaceLayoutSchemaVersion = 3; // P3: ADS docking resets legacy positions once
 } // namespace
 
 void PaleoMainWindow::saveWindowState()
@@ -877,9 +876,10 @@ void PaleoMainWindow::saveWindowState()
   s.setValue(QStringLiteral("windowState"), saveState());
   s.setValue(QStringLiteral("windowDockIntent"), intent);
   // lastPage 不再写入：#565 起恢复侧固定打开工区看板（读取已删，写即死写）。
-  if (m_workspaceDocuments && m_projectSvc && !m_projectSvc->projectPath().isEmpty())
-    saveViewSession(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveSession(),
-                    readRecentProjects());
+  if (m_workspaceDocuments && m_projectSvc && !m_projectSvc->projectPath().isEmpty()) {
+    saveViewSession(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveSession(), readRecentProjects());
+    saveViewDockLayout(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveDockLayout(), readRecentProjects());
+  }
 }
 
 int PaleoMainWindow::restoreViewSession(quint64 openedSession)
@@ -892,9 +892,12 @@ int PaleoMainWindow::restoreViewSession(quint64 openedSession)
   const auto session = loadViewSession(s, path);
   // 新工程会话：上一工程的自动装载记账不得让恢复路径跳过体同步。
   m_seismicAutoLoadedPaths.clear();
-  return m_workspaceDocuments->restoreSession(session, {}, [this, openedSession] {
+  const int n = m_workspaceDocuments->restoreSession(session, {}, [this, openedSession] {
     return !m_projectSvc || m_projectSvc->sessionId() != openedSession || m_projectSvc->isOpening();
   });
+  if (const QByteArray dl = loadViewDockLayout(s, path); !dl.isEmpty())
+    m_workspaceDocuments->restoreDockLayout(dl);
+  return n;
 }
 
 void PaleoMainWindow::restoreWindowState()
@@ -914,10 +917,10 @@ void PaleoMainWindow::restoreWindowState()
   const int schemaVer = s.value(QStringLiteral("ui/layout/schemaVersion"), 0).toInt();
   if (!state.isEmpty() && hasIntent && schemaVer < kWorkspaceLayoutSchemaVersion)
   {
-    // One-time upgrade from pre-V3b stacked layout to unified [工区数据 | 视图内容]
-    // tabified left slot, collapsed right/bottom drawers, and compact ribbon.
+    // P3 upgrade: old dock positions are not converted — reset once while keeping open views.
     const int width = PaleoTheme::tokens().spacingLg * 9;
     resizeDocks({m_leftDock, m_dataListDock}, {width, width}, Qt::Horizontal);
+    s.remove(QStringLiteral("ui/workspace/dockLayout"));
     s.setValue(QStringLiteral("ui/workspace/compactRibbon"), true);
     s.setValue(QStringLiteral("ui/layout/schemaVersion"), kWorkspaceLayoutSchemaVersion);
     if (auto *bar = ribbonBar())

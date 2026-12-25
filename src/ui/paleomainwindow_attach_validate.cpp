@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_validate — 验证与布井辅助接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "workspacedockdocuments.h"
 
 #include "../qgis/qgiscanvascontroller.h"
@@ -128,7 +129,8 @@ void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
   {
     // M2 可见性统一：数据页「计划井」组与 siting 文档 retired 面一致——
     // siting 面删的计划井不滞留数据页；变化即刷资产树（公共槽）。
-    if (auto *listPanel = findChild<DataListPanel *>())
+    if (auto *listPanel = paleo::docking::ShellWidgetRegistry::findIn<DataListPanel>(
+            this, QStringLiteral("dataListPanel")))
     {
       listPanel->setPlannedVisibilityFilter(
           [wf](const QString &id) { return !wf->isPlannedRetired(id); });

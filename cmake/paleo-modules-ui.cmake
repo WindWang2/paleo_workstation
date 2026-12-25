@@ -183,7 +183,7 @@ add_library(paleo_ui_shell_obj OBJECT
 )
 target_include_directories(paleo_ui_shell_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_shell_obj PUBLIC
-  paleo_ui_ai paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_icons
+  paleo_ui_ai paleo_ui_common paleo_ui_data paleo_ui_docking paleo_ui_edittools paleo_ui_icons
   paleo_ui_layout paleo_ui_mapping paleo_ui_notify paleo_ui_patterns paleo_ui_preview
   paleo_ui_seismic paleo_ui_shortcuts paleo_ui_stratigraphy paleo_ui_theme
   paleo_ui_wellcomposite paleo_ui_wellsection
@@ -204,7 +204,7 @@ add_library(paleo_app_obj OBJECT src/app/appcontext.cpp src/app/appcontext_facto
 # appcontext_layers：图层刷新簇析出（core-deepening A-R2）；onnxwiring：模型注册表装配（方向83 装配根瘦身）
 target_sources(paleo_app_obj PRIVATE src/app/appcontext_layers.cpp src/app/onnxwiring.cpp src/app/portableenvironment.cpp src/app/pluginhostwiring.h src/app/pluginhostwiring.cpp)
 target_include_directories(paleo_app_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_app_obj PUBLIC paleo_ui_shell_obj paleo_workflow_capability paleo_workflow_python paleo_workflow_tile paleo_workflow_unitonnx paleo_workflow_results paleo_services_query paleo_services_fusion paleo_services_pythonanalysis paleo_services_pythonruntime paleo_services_capability paleo_services_toolresults paleo_qgis_map paleo_linkage
+target_link_libraries(paleo_app_obj PUBLIC paleo_ui_shell_obj paleo_ui_docking paleo_workflow_capability paleo_workflow_python paleo_workflow_tile paleo_workflow_unitonnx paleo_workflow_results paleo_services_query paleo_services_fusion paleo_services_pythonanalysis paleo_services_pythonruntime paleo_services_capability paleo_services_toolresults paleo_qgis_map paleo_linkage
   paleo_io paleo_store paleo_domain paleo_ai)
 
 # ---- 兼容伞：旧链接方零改动，实际分派各模块 ----

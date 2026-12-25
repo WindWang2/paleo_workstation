@@ -796,6 +796,39 @@ namespace PaleoTheme
              qssHex(t.textDisabled), qssHex(t.primaryText), qssHex(t.border),
              qssHex(t.surface), qssHex(t.textMuted));
   }
+
+  QString dockingStyleSheet(Theme theme)
+  {
+    const auto &t = tokens(theme);
+    return QStringLiteral(
+               "ads--CDockContainerWidget { background: %1; }"
+               "ads--CDockSplitter::handle { background: %2; }"
+               "ads--CDockAreaWidget { background: %3; border: none; }"
+               "ads--CDockAreaTitleBar { background: %3; border: none; min-height: 32px; }"
+               "ads--CDockAreaTabBar { background: %3; }"
+               "ads--CDockWidgetTab { background: %3; border: none; border-right: 1px solid %2;"
+               " padding: 0 %7px; min-height: 31px; max-height: 31px; }"
+               "ads--CDockWidgetTab[activeTab=\"true\"] { background: %1;"
+               " border-top: 2px solid %4; }"
+               "ads--CDockWidgetTab QLabel { color: %5; }"
+               "ads--CDockWidgetTab[activeTab=\"true\"] QLabel { color: %6; }"
+               "ads--CDockWidgetTab[focused=\"true\"] { border-top-color: %4; }"
+               "ads--CDockWidget { background: %1; border: none; }"
+               "QScrollArea#dockWidgetScrollArea { padding: 0px; border: none; background: %1; }"
+               "ads--CFloatingDockContainer { background: %1; }")
+        .arg(t.surface.name(), t.border.name(), t.surfaceAlt.name(), t.primary.name(),
+             t.textMuted.name(), t.text.name())
+        .arg(t.spacingSm);
+  }
+
+  void applyDockingStyleSheet(QWidget *dockManager, Theme theme)
+  {
+    if (!dockManager)
+      return;
+    const QString css = dockingStyleSheet(theme);
+    if (dockManager->styleSheet() != css)
+      dockManager->setStyleSheet(css);
+  }
 } // namespace PaleoTheme
 
 namespace PaleoTheme {

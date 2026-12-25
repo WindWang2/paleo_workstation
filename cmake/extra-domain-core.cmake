@@ -59,6 +59,33 @@ target_link_libraries(paleo_ui_theme_obj
 # 生产闭包：壳侧 paleo_ui 与地震子库都 PUBLIC 链 Theme。
 target_link_libraries(paleo_ui INTERFACE paleo_ui_theme)
 
+# P3 停靠：ADS v5.1.1 封装与 ID 注册表（只允许 src/ui/docking/*.cpp 引 ADS 头）。
+add_library(paleo_ui_docking INTERFACE)
+add_library(paleo_ui_docking_obj OBJECT)
+
+target_sources(paleo_ui_docking_obj PRIVATE
+  src/ui/docking/shellwidgetregistry.h
+  src/ui/docking/shellwidgetregistry.cpp
+  src/ui/docking/dockhost.h
+  src/ui/docking/dockhost.cpp
+)
+
+target_include_directories(paleo_ui_docking_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+
+target_link_libraries(paleo_ui_docking_obj
+  PUBLIC
+    paleo_ui_theme_obj
+    paleo_ui_icons_obj
+    paleo_domain
+    Qt6::Widgets
+  PRIVATE
+    ads::qtadvanceddocking
+)
+
+target_link_libraries(paleo_ui INTERFACE paleo_ui_docking)
+
+add_paleo_test(tst_docking LIBS paleo_ui_docking paleo_ui_common paleo_ui_theme paleo_ui_edittools SOURCES tests/ui/tst_docking.cpp MODULE ui)
+
 # ==== merged from cmake/extra-ui-common.cmake ====
 # P5：paleo_ui_common —— 子库共享观感/壳辅助，切断 ui⇄子库符号环。
 # 子库应链本库而非回链 paleo_ui；壳粘合（paleomainwindow_*）留在 paleo_ui。
@@ -74,6 +101,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/layers/layertreeitembar.cpp
   src/ui/paleoemptystate.cpp
   src/ui/workspacedockdocuments.cpp
+  src/ui/workspacedockdocuments_dockhost.cpp
   src/ui/workspacedockdocuments_session.cpp
   src/ui/webviewpanel.cpp
   src/ui/paleodockmanager.cpp
@@ -131,6 +159,7 @@ target_include_directories(paleo_ui_common_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_common_obj PUBLIC
     paleo_ui_theme
+    paleo_ui_docking
     paleo_ui_icons
     paleo_ui_notify
     paleo_ui_deps

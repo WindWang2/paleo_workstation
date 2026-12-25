@@ -71054,6 +71054,7 @@ net_gross=0.62</translation></message>
     <name>PaleoMainWindow</name>
     <message><source>当前固定视图不支持移至独立窗口</source><translation>当前固定视图不支持移至独立窗口</translation></message>
     <message><source>当前标签页不支持移至独立窗口</source><translation>当前标签页不支持移至独立窗口</translation></message>
+    <message><source>工作区</source><translation>工作区</translation></message>
 </context>
 <context>
     <name>ViewCentricShell</name>

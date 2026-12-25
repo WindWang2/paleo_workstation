@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "ui/docking/shellwidgetregistry.h"
 #include "paleomainwindow_internal.h"
 #include "workbench/mappingreferencecontroller.h"
 #include "workbench/workspacecomparison.h"
@@ -177,7 +178,9 @@ private:
     void restorePlacement(const QVariantMap &saved) {
         const auto area = static_cast<Qt::DockWidgetArea>(saved.value("area").toInt());
         const auto tabName = saved.value("tabPeer").toString();
-        auto *peer = tabName.isEmpty() ? nullptr : m_window->findChild<QDockWidget *>(tabName, Qt::FindDirectChildrenOnly);
+        auto *peer = tabName.isEmpty()
+                         ? nullptr
+                         : paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(m_window, tabName);
         const bool floating = saved.value("floating").toBool();
         if (area == Qt::LeftDockWidgetArea || area == Qt::RightDockWidgetArea ||
             area == Qt::BottomDockWidgetArea || area == Qt::TopDockWidgetArea) {
@@ -205,7 +208,9 @@ private:
 
 void paleo::mainwindow_internal::finishReferenceDockLayout(QMainWindow *window)
 {
-    if (auto *dock = dynamic_cast<ReferenceDock *>(window->findChild<PaleoDockWidget *>(QStringLiteral("mappingReferenceDock"))))
+    if (auto *dock = dynamic_cast<ReferenceDock *>(
+            paleo::docking::ShellWidgetRegistry::findIn<PaleoDockWidget>(
+                window, QStringLiteral("mappingReferenceDock"))))
         dock->finishSaving();
 }
 
@@ -215,11 +220,16 @@ PaleoDockWidget *PaleoMainWindow::prepareMappingReferenceDock()
         return nullptr;
 
     using paleo::workbench::MappingReferenceController;
-    auto *dock = dynamic_cast<ReferenceDock *>(findChild<PaleoDockWidget *>(QStringLiteral("mappingReferenceDock")));
+    auto *dock = dynamic_cast<ReferenceDock *>(
+        paleo::docking::ShellWidgetRegistry::findIn<PaleoDockWidget>(
+            this, QStringLiteral("mappingReferenceDock")));
     if (!dock) {
         dock = new ReferenceDock(tr("参考证据"), this);
         dock->setObjectName(QStringLiteral("mappingReferenceDock"));
         dock->setProperty("paleo.mappingReference", true);
+        if (m_widgetRegistry)
+            m_widgetRegistry->registerWidget(QStringLiteral("mappingReferenceDock"), dock,
+                                             QStringLiteral("mappingReference"));
         auto *controller = new MappingReferenceController(
             *dock, *m_workbench, *m_canvasCtl, *m_layerSvc, m_projectSvc, *m_selection,
             m_referencePanelRegistry);

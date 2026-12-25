@@ -26,6 +26,15 @@
       "license": "MIT",
       "lock_file": "spikes/ui-shell/deps.lock.json"
     },
+    "qt-advanced-docking-system": {
+      "version": "5.1.1",
+      "repo": "githubuser0xFFFF/Qt-Advanced-Docking-System",
+      "upstream_commit": "023ce95934fecfd4cf5c672c9c404fabe0f54923",
+      "url": "https://codeload.github.com/githubuser0xFFFF/Qt-Advanced-Docking-System/tar.gz/023ce95934fecfd4cf5c672c9c404fabe0f54923",
+      "sha256": "8817747f50d027bd790ad7a5b0148b3944c17b6920f9ae5ed7345e9b0d6aa7eb",
+      "license": "LGPL-2.1",
+      "lock_file": "spikes/ui-shell/deps.lock.json"
+    },
     "osgeo4w": {
       "platform": "windows-x64",
       "site": "https://download.osgeo.org/osgeo4w/v2",

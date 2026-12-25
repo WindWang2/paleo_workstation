@@ -157,9 +157,9 @@ set_target_properties(paleo_segyio PROPERTIES AUTOMOC OFF AUTORCC OFF AUTOUIC OF
 add_library(paleo_glm INTERFACE)
 target_include_directories(paleo_glm SYSTEM INTERFACE ${CMAKE_SOURCE_DIR}/vendor/glm)
 
-# ---- Qlementine / qlementine-icons（MIT，钉版见 vendor/manifest.json 与 spikes/ui-shell/deps.lock.json） ----
-set(PALEO_UI_SHELL_DEPS_DIR "${CMAKE_SOURCE_DIR}/vendor/cache/ui-shell/src"
-    CACHE PATH "Unpacked ui-shell dependencies root (qlementine, qlementine-icons, ...)")
+# ---- Qlementine / qlementine-icons / ADS / QWindowKit（源码随仓 vendored，钉版见 vendor/manifest.json） ----
+set(PALEO_UI_SHELL_DEPS_DIR "${CMAKE_SOURCE_DIR}/vendor"
+    CACHE PATH "Vendored ui-shell dependencies root (qlementine, qlementine-icons, qt-advanced-docking-system, qwindowkit)")
 
 function(_paleo_silence_thirdparty_dir dir)
   get_property(_subdirs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)
@@ -179,8 +179,8 @@ endfunction()
 function(_paleo_add_uishell_dep name dir)
   if(NOT IS_DIRECTORY "${PALEO_UI_SHELL_DEPS_DIR}/${dir}")
     message(FATAL_ERROR
-      "Missing third-party dependency '${dir}' in ${PALEO_UI_SHELL_DEPS_DIR}. "
-      "Run `bash spikes/ui-shell/fetch.sh` or set -DPALEO_UI_SHELL_DEPS_DIR=<path>.")
+      "Missing vendored dependency '${dir}' in ${PALEO_UI_SHELL_DEPS_DIR}. "
+      "Restore vendor/${dir} from git or set -DPALEO_UI_SHELL_DEPS_DIR=<path>.")
   endif()
   # 中文 cl 的 /showIncludes 为 GBK，MinGW ccache 解析会崩；函数作用域仅对第三方目标摘除。
   set(CMAKE_C_COMPILER_LAUNCHER "")

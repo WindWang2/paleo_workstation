@@ -262,6 +262,10 @@ void WorkbenchSidebar::rebuildModulePages(const WorkbenchCommandBridge &bridge) 
     it->setToolTip(act->toolTip());
     it->setSizeHint(QSize(0, kTaskRowHeight));
   }
+  if (auto *dataList = listsByModule.value(QStringLiteral("data"))) {
+    dataList->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    dataList->setFixedHeight(qMax(kTaskRowHeight, dataList->count() * kTaskRowHeight + 4));
+  }
 }
 
 void WorkbenchSidebar::syncCommandStates(const WorkbenchCommandBridge &bridge) {

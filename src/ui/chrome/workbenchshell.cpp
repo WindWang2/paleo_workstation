@@ -178,6 +178,10 @@ void WorkbenchShell::setBottomWidget(QWidget *widget) {
 void WorkbenchShell::setBottomVisible(bool visible) {
   if (m_bottomHost)
     m_bottomHost->setVisible(visible);
+  if (visible && m_bottomWidget)
+    m_bottomWidget->show();
+  if (visible && m_vSplit && m_vSplit->sizes().value(1) <= 0)
+    m_vSplit->setSizes({kCenterDefaultHeight, kBottomDefaultHeight});
 }
 
 bool WorkbenchShell::isBottomVisible() const {
@@ -223,7 +227,8 @@ void WorkbenchShell::selectModule(const QString &moduleId) {
   m_sidebar->setActiveModule(moduleId);
   if (!m_startupMode && !m_focusMode)
     m_sidebar->setVisible(true);
-  const bool showSpatial = moduleId != QLatin1String("correlation");
+  const bool showSpatial = moduleId != QLatin1String("correlation") &&
+                           moduleId != QLatin1String("data");
   m_contextToolbar->setViewContext(m_activityBar->activeModule(), {}, showSpatial);
 }
 

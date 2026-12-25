@@ -9,6 +9,7 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QHBoxLayout>
+#include <QLineEdit>
 #include <QMenu>
 #include <QScrollArea>
 #include <QStackedWidget>
@@ -408,9 +409,14 @@ void WorkbenchContextToolbar::setStratigraphicWidget(QWidget *widget) {
         sl->setSpacing(PaleoTheme::tokens().spacingXs);
       }
     for (auto *cb : m_stratWidget->findChildren<QComboBox *>()) {
+      const QString obj = cb->objectName();
+      const bool isScheme = obj == QLatin1String("subIntervalSchemeCombo");
+      const bool isRev = obj == QLatin1String("subIntervalRevisionCombo");
       cb->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-      cb->setMinimumContentsLength(4);
-      cb->setMaximumWidth(104);
+      cb->setMinimumContentsLength(isScheme ? 8 : (isRev ? 6 : 4));
+      cb->setMaximumWidth(isScheme ? 216 : (isRev ? 172 : 124));
+      if (auto *le = cb->lineEdit())
+        le->setCursorPosition(0);
       if (cb->focusPolicy() == Qt::StrongFocus || cb->focusPolicy() == Qt::WheelFocus)
         cb->setFocusPolicy(Qt::ClickFocus);
     }

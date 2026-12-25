@@ -1,8 +1,8 @@
 # The Windows loader searches the executable directory before System32.
 function(paleo_stage_windows_runtime)
-  set(destinations "${CMAKE_BINARY_DIR}")
+  set(destinations "${CMAKE_BINARY_DIR}" "${CMAKE_BINARY_DIR}/bin")
   foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES)
-    list(APPEND destinations "${CMAKE_BINARY_DIR}/${config}")
+    list(APPEND destinations "${CMAKE_BINARY_DIR}/${config}" "${CMAKE_BINARY_DIR}/${config}/bin")
   endforeach()
   foreach(dir IN LISTS destinations)
     file(MAKE_DIRECTORY "${dir}")

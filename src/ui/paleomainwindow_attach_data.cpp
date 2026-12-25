@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_data — 数据管理页接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "ui/chrome/workbenchshell.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "workspacedockdocuments.h" // W4：看板让位给已开文档/会话恢复
 #include "workspacefocus.h"
@@ -507,15 +508,19 @@ void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &v
 }
 
 void PaleoMainWindow::openTaskCenter() {
-  if (!m_bottomDock) return;
   exitWorkspaceFocus(this);
-  m_bottomDock->show();
   if (auto *tabs = paleo::docking::ShellWidgetRegistry::findIn<QTabWidget>(
           this, QStringLiteral("bottomTabs")))
     if (auto *panel = paleo::docking::ShellWidgetRegistry::findIn<TaskPanel>(
             this, QStringLiteral("taskPanel"))) {
       tabs->setCurrentWidget(panel); panel->refresh();
     }
+  if (m_workbenchShell) {
+    m_workbenchShell->setBottomVisible(true);
+    return;
+  }
+  if (!m_bottomDock) return;
+  m_bottomDock->show();
   m_bottomDock->raise();
 }
 

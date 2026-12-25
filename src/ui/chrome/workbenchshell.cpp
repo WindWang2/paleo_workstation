@@ -124,10 +124,8 @@ WorkbenchShell::WorkbenchShell(QWidget *hostWindow, QWidget *parent)
   connect(m_inspector, &WorkbenchInspector::closeRequested, this, [this] {
     setInspectorVisible(false);
   });
-  connect(m_titleBar, &WorkbenchTitleBar::tasksRequested, this, [this] {
-    setInspectorVisible(true);
-    m_inspector->setCurrentTab(WorkbenchInspector::TaskTab);
-  });
+  connect(m_titleBar, &WorkbenchTitleBar::tasksRequested, this,
+          &WorkbenchShell::tasksCenterRequested);
   connect(m_titleBar, &WorkbenchTitleBar::agentRequested, this, [this] {
     setInspectorVisible(true);
     m_inspector->setCurrentTab(WorkbenchInspector::EvidenceTab);

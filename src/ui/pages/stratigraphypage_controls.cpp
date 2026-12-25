@@ -75,7 +75,8 @@ cluster->setToolTip(tr("第一步：按相似性把井分组——同组的井�
  row->addStretch();
  const auto update=[this,load,horizons,divide,save,undo,redo]{
   const bool enabled=m_workflow->canEdit();
-  for(auto* b:{load,horizons,divide,save})b->setEnabled(enabled);
+  load->setEnabled(!m_workflow->isRunning());
+  for(auto* b:{horizons,divide,save})b->setEnabled(enabled);
   undo->setEnabled(m_workflow->canUndo());
   redo->setEnabled(m_workflow->canRedo());
  };

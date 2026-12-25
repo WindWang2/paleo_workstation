@@ -404,6 +404,8 @@ void PaleoMainWindow::installWorkbenchShellChrome()
             showPage(hostPage);
             m_workbenchShell->selectModule(mod);
           });
+  connect(m_workbenchShell, &paleo::chrome::WorkbenchShell::tasksCenterRequested, this,
+          [this] { openTaskCenter(); });
   connect(m_workbenchShell, &paleo::chrome::WorkbenchShell::taskRouteRequested, this,
           [this](const QString &cmdId, const QString &) {
             QString targetPage;
@@ -423,6 +425,9 @@ void PaleoMainWindow::installWorkbenchShellChrome()
               return;
             if (auto *host = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(
                     this, QStringLiteral("rightPanelHost"))) {
+              host->show();
+              if (auto *ctxTabs = findChild<QTabWidget *>(QStringLiteral("workspaceContextTabs")))
+                ctxTabs->setCurrentIndex(0);
               if (auto *stack = qobject_cast<QStackedLayout *>(host->layout());
                   stack && idx < stack->count()) {
                 stack->setCurrentIndex(idx);

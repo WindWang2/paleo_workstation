@@ -6,6 +6,7 @@
 #include <QAbstractItemView>
 #include <QComboBox>
 #include <QEvent>
+#include <QFile>
 #include <QIcon>
 #include <QImage>
 #include <QPainter>
@@ -180,23 +181,58 @@ void tintInto(QPainter &p, const QIcon &icn, const QRect &rect, const QColor &co
 
 namespace {
 
-QIcon themedIcon(const QString &name, const QColor &color, int size) {
-  // qlementine-icons 只有 12/16/24/32 四档资源；SVG 取最近档再缩到目标尺寸。
-  const int dir = size <= 12 ? 12 : size <= 16 ? 16 : size <= 24 ? 24 : 32;
-  const QString path = QStringLiteral(":/qlementine/icons/%1/%2.svg").arg(dir).arg(name);
-  QIcon raw(path);
-  if (raw.isNull())
-    return raw;
+QPixmap renderTintedSvg(const QString &path, int size, const QColor &color, qreal dpr) {
+  QSvgRenderer renderer(path);
+  if (!renderer.isValid())
+    return QPixmap();
+  const QSize phys(qRound(size * dpr), qRound(size * dpr));
+  QImage img(phys, QImage::Format_ARGB32_Premultiplied);
+  img.fill(Qt::transparent);
+  QPainter p(&img);
+  renderer.render(&p, QRectF(QPointF(0, 0), QSizeF(phys)));
+  p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+  p.fillRect(img.rect(), color);
+  p.end();
+  QPixmap pm = QPixmap::fromImage(img);
+  pm.setDevicePixelRatio(dpr);
+  return pm;
+}
+
+QIcon themedIcon(const QString &name, const QColor &color, int size,
+                 const QColor &checkedColor = QColor()) {
+  // qlementine-icons 各图标并非四个档位都齐全（如 misc/library 仅有 16/）；
+  // 先按目标尺寸选首选档位，缺失时回退其它档位并直接用 SVG 矢量光栅化。
+  const int wantDir = size <= 12 ? 12 : size <= 16 ? 16 : size <= 24 ? 24 : 32;
+  QString path;
+  for (int dir : {wantDir, 16, 24, 12, 32}) {
+    const QString candidate = QStringLiteral(":/qlementine/icons/%1/%2.svg").arg(dir).arg(name);
+    if (QFile::exists(candidate)) {
+      path = candidate;
+      break;
+    }
+  }
+  if (path.isEmpty())
+    return QIcon();
   QIcon out;
-  out.addPixmap(tintedPixmap(raw, QSize(size, size), color, 1.0));
-  out.addPixmap(tintedPixmap(raw, QSize(size, size), color, 2.0));
+  for (qreal dpr : {1.0, 1.5, 2.0}) {
+    const QPixmap off = renderTintedSvg(path, size, color, dpr);
+    out.addPixmap(off, QIcon::Normal, QIcon::Off);
+    out.addPixmap(off, QIcon::Active, QIcon::Off);
+    if (checkedColor.isValid()) {
+      const QPixmap on = renderTintedSvg(path, size, checkedColor, dpr);
+      out.addPixmap(on, QIcon::Normal, QIcon::On);
+      out.addPixmap(on, QIcon::Active, QIcon::On);
+    }
+  }
   return out;
 }
 
 } // namespace
 
 QIcon icon(const QString &name, const QColor &color, int size) { return themedIcon(name, color, size); }
-QIcon icon(const QString &name, int size) { return themedIcon(name, tokens().textMuted, size); }
+QIcon icon(const QString &name, int size) {
+  return themedIcon(name, tokens().textMuted, size, tokens().onPrimary);
+}
 
 QIcon qgisIcon(const QString &name) { return PaleoIcons::qgisTheme(name); }
 

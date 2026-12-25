@@ -176,6 +176,7 @@ public:
   enum class Glyph { Min, Max, Restore, Close };
   SysButton(Glyph g, QWidget *parent = nullptr) : QAbstractButton(parent), glyph_(g) {
     setFixedSize(46, 40);
+    setAttribute(Qt::WA_Hover, true);
   }
   void setGlyph(Glyph g) { glyph_ = g; update(); }
 
@@ -348,16 +349,12 @@ ShellWindow::ShellWindow(const Options &opts, QWidget *parent)
 
   // 自定义边框（QWindowKit 只服务这一个顶层窗）
   if (opts_.customFrame) {
-    // setWindowFlags 整体替换标志：批处理模式的 topmost 必须在此一并带上，
-    // 先前 setWindowFlag(WindowStaysOnTopHint) 设置的标志会被这里抹掉。
-    Qt::WindowFlags frameFlags = Qt::Window | Qt::FramelessWindowHint;
-    if (!opts_.shotsDir.isEmpty() || !opts_.dialogsDir.isEmpty() ||
-        !opts_.probePath.isEmpty())
-      frameFlags |= Qt::WindowStaysOnTopHint;
-    setWindowFlags(frameFlags);
+    setAttribute(Qt::WA_DontCreateNativeAncestors, true);
     agent_ = new QWK::WidgetWindowAgent(this);
     agent_->setup(this);
     agent_->setTitleBar(titleBar_);
+    agent_->setWindowAttribute(QStringLiteral("dark-mode"),
+                               currentTheme() == PaleoTheme::Theme::Dark);
     // 标题栏内交互子控件标成 hit-test-visible，其余区域保持拖动。
     const auto interactive = titleBar_->findChildren<QWidget *>();
     for (auto *w : interactive)
@@ -583,13 +580,11 @@ QWidget *ShellWindow::buildTitleBar() {
   h->addWidget(minB);
   h->addWidget(maxButton_);
   h->addWidget(closeB);
-  if (!opts_.customFrame) {
-    QObject::connect(minB, &QAbstractButton::clicked, this, &QWidget::showMinimized);
-    QObject::connect(maxButton_, &QAbstractButton::clicked, this, [this] {
-      isMaximized() ? showNormal() : showMaximized();
-    });
-    QObject::connect(closeB, &QAbstractButton::clicked, this, &QWidget::close);
-  }
+  QObject::connect(minB, &QAbstractButton::clicked, this, &QWidget::showMinimized);
+  QObject::connect(maxButton_, &QAbstractButton::clicked, this, [this] {
+    isMaximized() ? showNormal() : showMaximized();
+  });
+  QObject::connect(closeB, &QAbstractButton::clicked, this, &QWidget::close);
   return bar;
 }
 
@@ -631,10 +626,12 @@ QWidget *ShellWindow::buildContextRow() {
   // 当前视图工具（24×24 图标按钮；按视图切换显隐）
   viewTools_ = new QWidget(row);
   viewTools_->setObjectName(QStringLiteral("contextRow.tools"));
+  viewTools_->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
   auto *th = new QHBoxLayout(viewTools_);
   th->setContentsMargins(0, 0, 0, 0);
   th->setSpacing(2);
-  h->addWidget(viewTools_, 1);
+  th->setSizeConstraint(QLayout::SetMinimumSize);
+  h->addWidget(viewTools_);
 
   auto addSet = [&](const QString &viewId, bool visible) {
     auto *set = new QWidget(viewTools_);
@@ -894,7 +891,8 @@ QWidget *ShellWindow::modulePage(int idx) {
   tree->setIndentation(14);
   const auto addItem = [&](QTreeWidgetItem *parent, const QString &text,
                            const QString &viewId = QString()) {
-    auto *it = new QTreeWidgetItem(parent, QStringList{text});
+    auto *it = parent ? new QTreeWidgetItem(parent, QStringList{text})
+                      : new QTreeWidgetItem(tree, QStringList{text});
     it->setData(0, Qt::UserRole, viewId);
     return it;
   };
@@ -1156,6 +1154,9 @@ void ShellWindow::applyTheme() {
     w->update();
   if (opts_.engine == QLatin1String("ads"))
     engine_->root()->setStyleSheet(adsStyleSheet());
+  if (agent_)
+    agent_->setWindowAttribute(QStringLiteral("dark-mode"),
+                               currentTheme() == PaleoTheme::Theme::Dark);
 }
 
 void ShellWindow::openTask(const QString &module, const QString &task) {
@@ -1230,7 +1231,7 @@ QWidget *ShellWindow::buildStatusBar() {
   h->addSpacing(8);
 
   h->addWidget(monoLabel(QStringLiteral("EPSG:32650"), bar));
-  xyLabel_ = monoLabel(QStringLiteral("X —  Y —"), bar);
+  xyLabel_ = monoLabel(QString(), bar);
   xyLabel_->setObjectName(QStringLiteral("statusbar.xy"));
   h->addWidget(xyLabel_);
   h->addWidget(monoLabel(QStringLiteral("比例 1:5000"), bar));

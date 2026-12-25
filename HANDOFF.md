@@ -1,5 +1,7 @@
 # 交接：P0 UI 外壳验证（去 Ribbon 改版）
 
+> **状态更新（2026-12-25）：P0 验证已收口完成**，完整结论、三引擎实测对比表、§7 七项判定、许可确认、Qlementine/QWK 结论与 P2/P3/P5 输入均已落盘：[docs/progress/ui-shell-p0-20261225.md](docs/progress/ui-shell-p0-20261225.md)。以下保留原始交接背景供查阅。
+
 写给接手 agent。日期 2026-12-25。全部工作在本 worktree 内，已在 `codex/ui-shell-p0-spike` 分支提交。
 
 ## 0. 30 秒版本

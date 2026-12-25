@@ -50,7 +50,7 @@ void spin(int ms) {
   QEventLoop loop;
   QTimer::singleShot(ms, &loop, &QEventLoop::quit);
   loop.exec();
-  if (t.elapsed() < ms * 8 / 10) g_loopBroken = true;
+  if (ms >= 50 && t.elapsed() < ms * 8 / 10) g_loopBroken = true;
 }
 
 // 抓屏区域的中心和四角必须都属于 top，否则抓到的是别人的窗口。

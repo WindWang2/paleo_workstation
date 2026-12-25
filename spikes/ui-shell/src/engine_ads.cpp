@@ -32,9 +32,16 @@ class AdsEngine final : public IDockEngine {
 public:
   explicit AdsEngine(QWidget *parent) {
     // 全局 flag 必须先于 CDockManager 构造（setConfigFlag 写静态表）。
-    ads::CDockManager::setConfigFlag(ads::CDockManager::AlwaysShowTabs, true);
+    // AlwaysShowTabs=false 才能让侧面板的 HideSingleWidgetTitleBar 生效；
+    // 中央与分屏视图未设该标志，单视图窗格仍会保留视图标签栏。
+    ads::CDockManager::setConfigFlag(ads::CDockManager::AlwaysShowTabs, false);
     ads::CDockManager::setConfigFlag(ads::CDockManager::FocusHighlighting, true);
     ads::CDockManager::setConfigFlag(ads::CDockManager::ActiveTabHasCloseButton, true);
+    ads::CDockManager::setConfigFlag(ads::CDockManager::DockAreaHasCloseButton, false);
+    ads::CDockManager::setConfigFlag(ads::CDockManager::DockAreaHasUndockButton, false);
+    ads::CDockManager::setConfigFlag(
+        ads::CDockManager::DockAreaDynamicTabsMenuButtonVisibility, true);
+    ads::CDockManager::setConfigFlag(ads::CDockManager::EqualSplitOnInsertion, true);
     ads::CDockManager::setConfigFlag(ads::CDockManager::FloatingContainerHasWidgetTitle, true);
     // Windows 上游默认即原生标题栏；显式再钉一次，防默认翻转。
     ads::CDockManager::setConfigFlag(ads::CDockManager::FloatingContainerForceNativeTitleBar,
@@ -72,11 +79,16 @@ public:
   void addPanel(const QString &id, const QString &title, QWidget *content, Side side,
                 int extent) override {
     auto *d = makeDock(QStringLiteral("panel."), id, title, content);
+    d->setFeature(ads::CDockWidget::NoTab, true);
+    d->setFeature(ads::CDockWidget::DockWidgetClosable, false);
+    d->setFeature(ads::CDockWidget::DockWidgetFloatable, false);
+    d->setFeature(ads::CDockWidget::DockWidgetMovable, false);
     panels_[id] = d;
     const auto area = side == Side::Left   ? ads::LeftDockWidgetArea
                       : side == Side::Right ? ads::RightDockWidgetArea
                                             : ads::BottomDockWidgetArea;
     mgr_->addDockWidget(area, d);
+    applyPanelChrome();
     // 侧边宽度：ADS 没有 InitialSize，等窗口可见后拨 splitter。
     QTimer::singleShot(0, mgr_, [d, extent, side] { applyExtent(d, side, extent); });
   }
@@ -143,8 +155,10 @@ public:
   }
 
   void setPanelVisible(const QString &id, bool visible) override {
-    if (auto *d = panels_.value(id))
+    if (auto *d = panels_.value(id)) {
       d->toggleView(visible);
+      applyPanelChrome();
+    }
   }
   bool isPanelVisible(const QString &id) const override {
     const auto *d = panels_.value(id);
@@ -160,10 +174,18 @@ public:
     for (auto it = views_.cbegin(); it != views_.cend() && !center_; ++it)
       if (auto *d = it.value(); d && !d->isFloating() && !d->isClosed())
         center_ = d->dockAreaWidget();
+    applyPanelChrome();
     return ok;
   }
 
 private:
+  void applyPanelChrome() {
+    for (auto *d : std::as_const(panels_))
+      if (auto *area = d ? d->dockAreaWidget() : nullptr) {
+        area->setDockAreaFlag(ads::CDockAreaWidget::HideSingleWidgetTitleBar, true);
+        area->setAllowedAreas(ads::NoDockWidgetArea);
+      }
+  }
   ads::CDockWidget *makeDock(const QString &prefix, const QString &id, const QString &title,
                              QWidget *content) {
     auto *d = new ads::CDockWidget(title, mgr_);

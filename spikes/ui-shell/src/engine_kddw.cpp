@@ -7,11 +7,16 @@
 #include <kddockwidgets/Config.h>
 #include <kddockwidgets/LayoutSaver.h>
 #include <kddockwidgets/core/FloatingWindow.h>
+#include <kddockwidgets/core/Group.h>
+#include <kddockwidgets/core/Stack.h>
+#include <kddockwidgets/core/TabBar.h>
+#include <kddockwidgets/core/TitleBar.h>
 #include <kddockwidgets/qtwidgets/views/DockWidget.h>
 #include <kddockwidgets/qtwidgets/views/MainWindow.h>
 
 #include <QHash>
 #include <QPointer>
+#include <QTimer>
 
 namespace {
 
@@ -68,11 +73,15 @@ public:
 
   void addPanel(const QString &id, const QString &title, QWidget *content, Side side,
                 int extent) override {
-    auto *d = makeDock(QStringLiteral("panel."), id, title, {}, content);
+    auto *d = makeDock(QStringLiteral("panel."), id, title, {}, content,
+                       KDDockWidgets::DockWidgetOptions(KDDockWidgets::DockWidgetOption_NotClosable) |
+                           KDDockWidgets::DockWidgetOption_NoDrops);
     panels_[id] = d;
     KDDockWidgets::InitialOption opt;
     opt.preferredSize = KDDockWidgets::Size(extent, extent);
     mw_->addDockWidget(d, sideToLocation(side), nullptr, opt);
+    applyPanelChrome();
+    QTimer::singleShot(0, mw_, [this] { applyPanelChrome(); });
   }
 
   void activate(const QString &id) override {
@@ -109,7 +118,7 @@ public:
     auto *d = views_.value(id), *ref = views_.value(referenceId);
     if (!d || !ref)
       return;
-    ref->addDockWidgetToContainingWindow(d, edgeToLocation(edge));
+    ref->addDockWidgetToContainingWindow(d, edgeToLocation(edge), ref);
     d->setAsCurrentTab();
   }
 
@@ -125,10 +134,12 @@ public:
 
   void setPanelVisible(const QString &id, bool visible) override {
     if (auto *d = panels_.value(id)) {
-      if (visible)
+      if (visible) {
         d->show();
-      else
+        applyPanelChrome();
+      } else {
         d->forceClose();
+      }
     }
   }
   bool isPanelVisible(const QString &id) const override {
@@ -142,14 +153,30 @@ public:
   }
   bool restoreLayout(const QByteArray &state) override {
     KDDockWidgets::LayoutSaver saver;
-    return saver.restoreLayout(state);
+    const bool ok = saver.restoreLayout(state);
+    applyPanelChrome();
+    return ok;
   }
 
 private:
+  void applyPanelChrome() {
+    for (auto *d : std::as_const(panels_)) {
+      if (auto *g = d ? d->group() : nullptr) {
+        if (auto *st = g->stack())
+          st->setTabBarAutoHide(true);
+        if (auto *tb = g->titleBar(); tb && tb->view())
+          tb->view()->setVisible(false);
+        if (auto *tab = g->tabBar(); tab && tab->view())
+          tab->view()->setVisible(false);
+      }
+    }
+  }
+
   KDDockWidgets::QtWidgets::DockWidget *makeDock(const QString &prefix, const QString &id,
                                                const QString &title, const QIcon &icon,
-                                               QWidget *content) {
-    auto *d = new KDDockWidgets::QtWidgets::DockWidget(prefix + id);
+                                               QWidget *content,
+                                               KDDockWidgets::DockWidgetOptions options = {}) {
+    auto *d = new KDDockWidgets::QtWidgets::DockWidget(prefix + id, options);
     d->setTitle(title);
     if (!icon.isNull())
       d->setIcon(icon);

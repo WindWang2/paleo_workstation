@@ -364,7 +364,9 @@ VdbError VdbGateway::objects(const QString &bot, int current, int size, const QS
 VdbError VdbGateway::coordinateSystems(bool byCode, int current, int size, const QString &keyword,
                                        QVector<VdbCrs> *out) {
   return impl->guarded([&](engine::Transport &transport) {
-    const auto listed = transport.crs(byCode, current, size, toWire(keyword));
+    // 实测 V2.8 服务端 getCrsListByPage(@RequestBody Map) 要求 JSON body；Query 会报 Content-Type 不支持。
+    const auto listed = transport.crs(byCode, current, size, toWire(keyword),
+                                      engine::CrsParameterLocation::JsonBody);
     QVector<VdbCrs> rows;
     rows.reserve(int(listed.size()));
     for (const auto &item : listed) rows.append({fromWire(item.code), fromWire(item.description), fromWire(item.wkt)});

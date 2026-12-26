@@ -9,6 +9,8 @@
 #include <functional>
 #include <QJsonObject>
 #include <QPair>
+#include <QtNumeric>
+#include <cmath>
 #include "domain/stratigraphywebtypes.h"
 namespace paleo::data { struct InterpretationDocument; struct CorrelationAlgorithmProfile; struct InterpretationClustering; struct InterpretationSeries; }
 class PaleoTaskService;
@@ -18,6 +20,14 @@ namespace paleo::stratigraphy_web { struct SectionLink; }
 namespace WellComposite { struct ComprehensiveWellData; }
 namespace wellsection { struct Well; struct Top; }
 struct StratigraphyWell { qlonglong id; QString name; };
+struct StratigraphyWellPoint {
+ qlonglong wellId = 0;
+ QString name;
+ double x = qQNaN();
+ double y = qQNaN();
+ QString crs;
+ bool hasCoordinates() const { return std::isfinite(x) && std::isfinite(y); }
+};
 struct StratigraphyRow { qlonglong wellId; QString well, id, name, level, status; double top, bottom;
  bool cycle=false,locked=false;int direction=0;QString source,evidence,segment,parent;double original=0;QString role; };
 struct StratigraphyGroup { QString cycle;int number=0,direction=0; };
@@ -130,6 +140,7 @@ public:
  void exportCurve(const paleo::data::InterpretationSeries& series,const QString& path);
  const paleo::data::InterpretationDocument& document() const;
  QList<qlonglong> documentWellIds() const;
+ QVector<StratigraphyWellPoint> orderedWellCoordinates() const;
  QString viewStateJson() const;
  // #828：最近一次打开工程读取解释失败的原因（读取失败/列表失败）；无解释方案
  // 与读取成功均为空。界面据此区分「没有解释」与「读不出来」。

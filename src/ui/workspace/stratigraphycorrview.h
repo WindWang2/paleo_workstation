@@ -2,16 +2,19 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "domain/workspace/spatialcompanionfootprint.h"
 #include "ui/host/ipaleoview.h"
 
 #include <QPointer>
 #include <QString>
 #include <QWidget>
 
+#include <functional>
 #include <memory>
 
 class StratigraphyPage;
 class StratigraphyWorkflow;
+struct StratigraphyWellPoint;
 
 namespace paleo::workspace {
 class ViewLinkageHub;
@@ -20,6 +23,7 @@ class ViewLinkageHub;
 struct StratigraphyCorrViewHooks {
   QPointer<StratigraphyWorkflow> workflow;
   QPointer<paleo::workspace::ViewLinkageHub> linkageHub;
+  std::function<QVector<StratigraphyWellPoint>()> resolveWellPoints;
 };
 
 // 地层对比视图（实现 IPaleoView，替代 kStratigraphyCorr 占位视图）。
@@ -35,6 +39,9 @@ public:
   ~StratigraphyCorrView() override;
 
   StratigraphyPage *page() const { return m_page; }
+  void publishCompanionFootprint();
+  void setCompanionVisualState(paleo::workspace::CompanionVisualState state);
+  paleo::workspace::CompanionVisualState companionVisualState() const { return m_visualState; }
 
   // IPaleoView contract
   QString viewInstanceId() const override { return m_instanceId; }
@@ -60,6 +67,7 @@ private:
   paleo::workspace::DataItemRef m_primaryItem;
   StratigraphyPage *m_page = nullptr;
   paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
+  paleo::workspace::CompanionVisualState m_visualState = paleo::workspace::CompanionVisualState::Active;
   paleo::workspace::ViewStatusReadout m_statusReadout;
 };
 

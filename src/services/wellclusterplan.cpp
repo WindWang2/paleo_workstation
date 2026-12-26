@@ -206,7 +206,7 @@ ResourceEstimate estimatePrepareResources( int rows, int features, bool withMode
   qint64 decoded = 0, table = 0, snapshot = 0, total = 0;
   const qint64 modelBytes = withModel ? kMaxModelBytes : 0;
   if( !mulChecked( rows, qint64( features ) * 25, &decoded ) || !mulChecked( rows, 9 + qint64( features ) * 9, &table ) ||
-      !mulChecked( rows, 8 + qint64( features ) * 9, &snapshot ) ||
+      !mulChecked( rows, 9 + qint64( features ) * 9, &snapshot ) ||
       !addChecked( decoded, table, &total ) || !addChecked( total, snapshot, &total ) ||
       !addChecked( total, modelBytes + 8192 + 64LL * 1024, &total ) || total > kMaxComputeMemoryBytes )
   {
@@ -267,7 +267,7 @@ ResourceEstimate estimateComputeResources( int rows, int validRows, int features
   const qint64 perRowKernel = 8 /*nearest*/ + 4 /*labels*/ + 8 /*bestDistance*/ + 8 /*confidence*/ + 8 /*dist2*/;
   const qint64 history = predictOnly ? 1 : qint64( maxIterations + 1 );
   const qint64 modelBytes = qint64( k ) * qint64( features ) * 8 * 6 + qint64( k ) * 8 * 2 + history * 8 + 256;
-  if( !mulChecked( rows, 8 + qint64( features ) * 9, &snapshot ) ||
+  if( !mulChecked( rows, 9 + qint64( features ) * 9, &snapshot ) ||
       !mulChecked( rows, 9 + qint64( features ) * 9, &table ) ||
       !mulChecked( validRows, qint64( features ) * 8 * 2, &matrix ) ||
       !mulChecked( rows, perRowKernel, &kernel ) || !addChecked( kernel, modelBytes, &kernel ) ||

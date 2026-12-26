@@ -859,6 +859,12 @@ private slots:
     QVERIFY( estimateComputeResources( 100, 100, 2, 2, 0, true, true ).ok );
     QCOMPARE( estimateComputeResources( 100, 100, 2, 2, 0, true, true ).emBufferBytes, qint64( 0 ) );
     QVERIFY( kMaxRowsPortBytes == qint64( kMaxWindowRows ) * 40 );
+    QCOMPARE( kMaxSnapshotBytes, qint64( kMaxWindowRows ) * ( 9 + kMaxFeatures * 9 ) + 8192 + kMaxModelBytes );
+    // 预检快照字节项须与 kMaxSnapshotBytes 同口径计入 1B 有效位掩码：N×(9+9d)。
+    const ResourceEstimate prepFull = estimatePrepareResources( kMaxWindowRows, kMaxFeatures, true );
+    QCOMPARE( prepFull.prepareReserveBytes,
+              qint64( kMaxWindowRows ) * ( qint64( kMaxFeatures ) * 25 + 2 * ( 9 + qint64( kMaxFeatures ) * 9 ) ) +
+                  kMaxModelBytes + 8192 + 64LL * 1024 );
     QVERIFY( kMaxModelBytes == 64LL * 1024 && kMaxQcJsonBytes == 128LL * 1024 && kMaxSdKReadBytes == 64LL * 1024 * 1024 );
   }
 

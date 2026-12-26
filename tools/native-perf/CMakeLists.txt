@@ -81,7 +81,8 @@ if("welllogset" IN_LIST PALEO_NATIVE_PERF_TESTS)
     io/projectwelllogread.cpp io/welllogread.cpp io/lasparser.cpp io/dlisparser.cpp io/lisparser.cpp
     io/welllogtext.cpp io/welllogtext_convert.cpp io/welllogtext_xml.cpp io/xmlstreamsafety.cpp
     io/wellfileread.cpp io/wellfileparsers.cpp io/largeallocationaudit.cpp io/originalpackage.cpp
-    io/encodingdetect.cpp io/nativemodel_read.cpp io/dataimport_log.cpp
+    io/encodingdetect.cpp io/nativemodel_read.cpp io/nativemodel_tables.cpp
+    io/checkshotexchange.cpp io/dataimport_log.cpp
     io/areamodel.cpp io/areamodel_log.cpp io/areamodel_import.cpp io/areamodel_conventions.cpp
     domain/timedeptool.cpp domain/welltopsedit.cpp domain/seismic/timedepthmodel.cpp
     io/cachebudget.cpp io/outsourceworkbook.cpp io/ziparchive.cpp

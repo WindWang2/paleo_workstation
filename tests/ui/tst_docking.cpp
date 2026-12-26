@@ -182,6 +182,44 @@ private slots:
     QVERIFY(host.viewState(QStringLiteral("view:c")).open);
   }
 
+  void dockHostClearViewsAndRegistrySwapUnregisterWidgets() {
+    QMainWindow win;
+    win.resize(1000, 700);
+    ShellWidgetRegistry reg1(&win);
+    ShellWidgetRegistry reg2(&win);
+    DockHost host(&win);
+    host.setWidgetRegistry(&reg1);
+    win.setCentralWidget(&host);
+
+    QLabel viewA(QStringLiteral("A"));
+    QLabel viewB(QStringLiteral("B"));
+    QLabel panelP(QStringLiteral("P"));
+    QVERIFY(host.addView(QStringLiteral("view:a"), QStringLiteral("A"), &viewA, {}, true, false));
+    QVERIFY(host.addView(QStringLiteral("view:b"), QStringLiteral("B"), &viewB, {}, true, false));
+    QVERIFY(host.addPanel(QStringLiteral("panel:p"), QStringLiteral("P"), &panelP, DockSide::Left));
+    win.show();
+    QTest::qWait(30);
+
+    QVERIFY(host.floatView(QStringLiteral("view:b"), QRect(120, 120, 320, 220)));
+    QTest::qWait(30);
+    QCOMPARE(reg1.findWidget(QStringLiteral("view:a")), &viewA);
+    QCOMPARE(reg1.findWidget(QStringLiteral("view:b")), &viewB);
+    QCOMPARE(reg1.findWidget(QStringLiteral("panel:p")), &panelP);
+
+    host.setWidgetRegistry(&reg2);
+    QCOMPARE(reg1.findWidget(QStringLiteral("view:a")), nullptr);
+    QCOMPARE(reg1.findWidget(QStringLiteral("view:b")), nullptr);
+    QCOMPARE(reg1.findWidget(QStringLiteral("panel:p")), nullptr);
+    QCOMPARE(reg2.findWidget(QStringLiteral("view:a")), &viewA);
+    QCOMPARE(reg2.findWidget(QStringLiteral("view:b")), &viewB);
+    QCOMPARE(reg2.findWidget(QStringLiteral("panel:p")), &panelP);
+
+    host.clearViewsWithoutDeleting();
+    QCOMPARE(reg2.findWidget(QStringLiteral("view:a")), nullptr);
+    QCOMPARE(reg2.findWidget(QStringLiteral("view:b")), nullptr);
+    QCOMPARE(reg2.findWidget(QStringLiteral("panel:p")), &panelP);
+  }
+
   void workspaceDocumentsSessionRestoreAndLegacyUpgrade() {
     WorkspaceFixture f;
     f.docs->showSurface(QStringLiteral("compose"), QStringLiteral("compose"),

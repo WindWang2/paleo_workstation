@@ -129,6 +129,7 @@ void SeismicSectionDockWidget::extractWaveletFromNearestWell() {
     if(!m_invTask){if(m_invPanel)m_invPanel->setBusy(false);return;}
     const QPointer<PaleoTask> task=m_invTask;
     connect(task,&PaleoTask::finished,this,[this,generation,result,task]{
+    if(m_invTask==task)m_invTask.clear();
     if(generation!=m_invGeneration||!m_invPanel||!task)return;
     if(task->state()!=PaleoTask::State::Succeeded||!result->ok){
         m_invPanel->showResult(false,result->error.isEmpty()?task->errorText():result->error);return;
@@ -276,28 +277,31 @@ void SeismicSectionDockWidget::runInversion(const InversionPanelParams &params) 
         QString(), /*quiet=*/false);
 
     if (!m_invTask) { m_invPanel->setBusy(false); return; }
-    connect(m_invTask, &PaleoTask::changed, this, [this]() {
-        if (m_invPanel && m_invTask && m_invTask->running())
-            m_invPanel->updateProgress(m_invTask->stagePercent() < 0 ? 0 : m_invTask->stagePercent(),
-                                       m_invTask->stage());
+    const QPointer<PaleoTask> task = m_invTask;
+    connect(task, &PaleoTask::changed, this, [this, task]() {
+        if (m_invPanel && task && task->running())
+            m_invPanel->updateProgress(task->stagePercent() < 0 ? 0 : task->stagePercent(),
+                                       task->stage());
     });
-    connect(m_invTask, &PaleoTask::finished, this, [this, gen, job, cleanup, skippedNoTd]() {
-        if (!m_invPanel || !m_invTask)
+    connect(task, &PaleoTask::finished, this, [this, gen, job, cleanup, skippedNoTd, task]() {
+        if (m_invTask == task)
+            m_invTask.clear();
+        if (!m_invPanel || !task)
             return;
         // #371：世代不匹配（换体/换工程/新请求已接管）——静默丢弃：面板
         // 忙态属于新一代请求，这里再 showResult 会把它打回非忙态。
         if (gen != m_invGeneration) {
             paleo::inv::InversionWorkflow::reclaimTempVolume(job->tempVolumePath);return;
         }
-        if (m_invTask->state() == PaleoTask::State::Cancelled) {
+        if (task->state() == PaleoTask::State::Cancelled) {
             paleo::inv::InversionWorkflow::reclaimTempVolume(job->tempVolumePath);
             m_invPanel->showResult(false, tr("反演已取消"));
             return;
         }
-        if (m_invTask->state() != PaleoTask::State::Succeeded || !job->ok) {
+        if (task->state() != PaleoTask::State::Succeeded || !job->ok) {
             paleo::inv::InversionWorkflow::reclaimTempVolume(job->tempVolumePath);
             m_invPanel->showResult(false,
-                                   job->error.isEmpty() ? m_invTask->errorText() : job->error);
+                                   job->error.isEmpty() ? task->errorText() : job->error);
             return;
         }
         if (!m_catalog) {

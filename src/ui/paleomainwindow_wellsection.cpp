@@ -107,16 +107,18 @@ void wireWellSectionDockFootprintLifecycle(PaleoMainWindow *win,
                                            WellSectionMapBand *band)
 {
   if (!win || !dock) return;
-  const auto clearDockFootprint = [win, band] {
+  const QPointer<WellSectionPanel> safePanel(panel);
+  const QPointer<WellSectionMapBand> safeBand(band);
+  const auto clearDockFootprint = [win, safeBand] {
     if (auto *hub = win->linkageHub())
       hub->clearViewFootprints(QStringLiteral("wellSectionDock"));
-    if (band)
-      band->setSectionPath({});
+    if (safeBand)
+      safeBand->setSectionPath({});
   };
   QObject::connect(dock, &QDockWidget::visibilityChanged, win,
-                   [win, panel, band, clearDockFootprint](bool visible) {
+                   [win, safePanel, safeBand, clearDockFootprint](bool visible) {
                      if (visible)
-                       syncDockWellSectionFootprint(win->linkageHub(), panel, band);
+                       syncDockWellSectionFootprint(win->linkageHub(), safePanel.data(), safeBand.data());
                      else
                        clearDockFootprint();
                    });

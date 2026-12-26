@@ -501,6 +501,8 @@ void SeismicSectionView::wireCanvasAndController() {
             this, &SeismicSectionView::syncFromController);
     connect(m_controller, &SeismicSectionObjectController::activeZoneChanged,
             this, &SeismicSectionView::syncFromController);
+    connect(m_controller, &SeismicSectionObjectController::activeSectionChanged,
+            this, [this](const QString &) { publishCompanionFootprints(); });
   }
 }
 

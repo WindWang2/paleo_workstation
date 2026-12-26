@@ -651,7 +651,7 @@ void DataListPanel::applyNavSpec(QTreeWidgetItem *item, const NavNodeSpec &spec,
   item->setText(0, spec.text0);
   item->setText(1, spec.text1);
   item->setToolTip(0, spec.tooltip0);
-  const QSignalBlocker blockItem(m_tree);
+  const QSignalBlocker blockItem(item->treeWidget());
   item->setToolTip(1, spec.tooltip1.isEmpty() ? spec.text1 : spec.tooltip1);
   item->setData(0, Qt::UserRole, spec.id);
   item->setData(0, Qt::UserRole + 1, spec.eid);

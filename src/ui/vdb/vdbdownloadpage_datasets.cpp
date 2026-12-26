@@ -438,6 +438,7 @@ void VdbDownloadPage::emitResourceQueries() {
   }
 
   QMap<QString, QStringList> grouped;
+  QMap<QString, QStringList> groupedCodes;
   for (const VdbDataset &dataset : checked) {
     if (dataset.typeId.isEmpty()) continue;
     QStringList targetBots;
@@ -454,6 +455,8 @@ void VdbDownloadPage::emitResourceQueries() {
     }
     for (const QString &b : targetBots) {
       if (!grouped[b].contains(dataset.typeId)) grouped[b].append(dataset.typeId);
+      if (!dataset.typeCode.isEmpty() && !groupedCodes[b].contains(dataset.typeCode))
+        groupedCodes[b].append(dataset.typeCode);
     }
   }
 
@@ -463,6 +466,8 @@ void VdbDownloadPage::emitResourceQueries() {
     VdbResourceQuery query;
     query.bot = it.key();
     query.typeIds = it.value();
+    query.allowForeignTypeId = true;
+    query.expectedTypeCodes = groupedCodes.value(it.key());
     query.packageId = m_selectedPackageId;
     query.projectId = projectId;
     query.source = source;

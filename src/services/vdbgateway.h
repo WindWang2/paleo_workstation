@@ -72,6 +72,27 @@ public:
   VdbError submit(const QVector<VdbUploadItem> &items, const QStringList &receivers,
                   const QString &relatedSoftwareId, QStringList *logIds);
 
+  // ---- VDB V2.8 扩展接口（§4.14 / §4.16~4.18 / §4.20~4.24）----
+  void setTicketOverride(const QByteArray &ticket);
+  VdbError multipartState(const QString &fileName, qint64 totalBytes, qint64 partBytes,
+                          const QString &existingFileId, VdbMultipartState *out);
+  VdbError uploadPart(const QString &fileId, int partNumber, const QString &localPath,
+                      qint64 offset, qint64 length);
+  VdbError mergeChunks(const QString &fileId);
+  VdbError generateVdbTicket(const QString &bearerToken, const QString &software,
+                             const QString &softwareVersion, QString *outTicket);
+  VdbError allPackages(int current, int size, const QString &software, const QString &creator,
+                       QVector<VdbPackage> *out, qint64 *total = nullptr);
+  VdbError synergisticResources(const QString &packageId, int current, int size,
+                                const QString &source, const QString &creator,
+                                QVector<VdbResource> *out, qint64 *total = nullptr);
+  VdbError decryptTicket(const QString &ticket, VdbTicketUser *out);
+  VdbError datasetMappings(const QString &scenarioId, const QString &software, const QString &version,
+                           QVector<VdbDatasetMapping> *out);
+  VdbError dataItemMappings(const QStringList &mappingIds, QVector<VdbDataItemMapping> *out);
+  VdbError pushResourcesToSoftware(const VdbPushToSoftwareRequest &request, bool *accepted);
+  VdbError pushResourceStatuses(const QString &pushDataBatchId, QVector<VdbPushResourceStatus> *out);
+
   // ---- 离线能力：静态函数，不连网络、不碰连接，任何线程都能调 ----
   // 字段规则来自 Data_service 的字段目录（类型、精度、必填都取合并后的规则）；不认识的数据集返回空表。
   static QVector<VdbFieldRule> fields(const QString &typeCode);

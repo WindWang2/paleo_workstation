@@ -123,6 +123,27 @@ public:
   // 回调多一个 total：平台的资源总数，没给时是 -1（分页用）。一次查询只针对一个对象类型。
   qint64 loadResources(const VdbResourceQuery &query,
                        const std::function<void(const QVector<VdbResource> &, qint64 total, const VdbError &)> &done);
+  // ---- VDB V2.8 扩展接口异步编排（§4.14 / §4.16~4.18 / §4.20~4.24）----
+  qint64 loadAllPackages(int current, int size, const QString &software, const QString &creator,
+                         const std::function<void(const QVector<VdbPackage> &, qint64 total, const VdbError &)> &done);
+  qint64 loadSynergisticResources(const QString &packageId, int current, int size,
+                                  const QString &source, const QString &creator,
+                                  const std::function<void(const QVector<VdbResource> &, qint64 total, const VdbError &)> &done);
+  qint64 loadDatasetMappings(const QString &scenarioId, const QString &software, const QString &version,
+                             const std::function<void(const QVector<VdbDatasetMapping> &, const VdbError &)> &done);
+  qint64 loadDataItemMappings(const QStringList &mappingIds,
+                              const std::function<void(const QVector<VdbDataItemMapping> &, const VdbError &)> &done);
+  qint64 pushToSoftware(const VdbPushToSoftwareRequest &request,
+                        const std::function<void(bool accepted, const VdbError &)> &done);
+  qint64 loadPushStatuses(const QString &pushDataBatchId,
+                          const std::function<void(const QVector<VdbPushResourceStatus> &, const VdbError &)> &done);
+  qint64 generateVdbTicket(const QString &bearerToken, const QString &software, const QString &softwareVersion,
+                           const std::function<void(const QString &ticket, const VdbError &)> &done);
+  qint64 decryptLocalTicket(const QString &ticket,
+                            const std::function<void(const VdbTicketUser &, const VdbError &)> &done);
+  qint64 uploadLargeFile(const QString &localPath, const QString &fileName, qint64 partBytes,
+                         const QString &existingFileId,
+                         const std::function<void(const QString &fileId, const VdbError &)> &done);
   qint64 previewDownloads(const VdbDownloadRequest &request,
                           const std::function<void(const QVector<VdbPreviewFile> &, const VdbError &)> &done);
   // 记住下载页上次的筛选（写应用设置，下次读目录时带回）。视图经它转交，不直接碰 QSettings。

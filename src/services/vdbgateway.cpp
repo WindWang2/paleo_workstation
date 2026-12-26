@@ -517,6 +517,76 @@ VdbError VdbGateway::submit(const QVector<VdbUploadItem> &items, const QStringLi
   });
 }
 
+// ---- VDB V2.8 扩展接口 ----
+
+void VdbGateway::setTicketOverride(const QByteArray &ticket) {
+  impl->wireQuery.setTicketOverride(ticket);
+}
+
+VdbError VdbGateway::multipartState(const QString &fileName, qint64 totalBytes, qint64 partBytes,
+                                    const QString &existingFileId, VdbMultipartState *out) {
+  return impl->guardedWire([&](VdbWireQuery &wire) {
+    return wire.multipartState(fileName, totalBytes, partBytes, existingFileId, out);
+  });
+}
+
+VdbError VdbGateway::uploadPart(const QString &fileId, int partNumber, const QString &localPath,
+                                qint64 offset, qint64 length) {
+  return impl->guardedWire([&](VdbWireQuery &wire) {
+    return wire.uploadPart(fileId, partNumber, localPath, offset, length);
+  });
+}
+
+VdbError VdbGateway::mergeChunks(const QString &fileId) {
+  return impl->guardedWire([&](VdbWireQuery &wire) { return wire.mergeChunks(fileId); });
+}
+
+VdbError VdbGateway::generateVdbTicket(const QString &bearerToken, const QString &software,
+                                       const QString &softwareVersion, QString *outTicket) {
+  return impl->guardedWire([&](VdbWireQuery &wire) {
+    return wire.generateVdbTicket(bearerToken, software, softwareVersion, outTicket);
+  });
+}
+
+VdbError VdbGateway::allPackages(int current, int size, const QString &software, const QString &creator,
+                                 QVector<VdbPackage> *out, qint64 *total) {
+  return impl->guardedWire([&](VdbWireQuery &wire) {
+    return wire.allPackages(current, size, software, creator, out, total);
+  });
+}
+
+VdbError VdbGateway::synergisticResources(const QString &packageId, int current, int size,
+                                          const QString &source, const QString &creator,
+                                          QVector<VdbResource> *out, qint64 *total) {
+  return impl->guardedWire([&](VdbWireQuery &wire) {
+    return wire.synergisticResources(packageId, current, size, source, creator, out, total);
+  });
+}
+
+VdbError VdbGateway::decryptTicket(const QString &ticket, VdbTicketUser *out) {
+  return impl->guardedWire([&](VdbWireQuery &wire) { return wire.decryptTicket(ticket, out); });
+}
+
+VdbError VdbGateway::datasetMappings(const QString &scenarioId, const QString &software,
+                                     const QString &version, QVector<VdbDatasetMapping> *out) {
+  return impl->guardedWire([&](VdbWireQuery &wire) {
+    return wire.datasetMappings(scenarioId, software, version, out);
+  });
+}
+
+VdbError VdbGateway::dataItemMappings(const QStringList &mappingIds, QVector<VdbDataItemMapping> *out) {
+  return impl->guardedWire([&](VdbWireQuery &wire) { return wire.dataItemMappings(mappingIds, out); });
+}
+
+VdbError VdbGateway::pushResourcesToSoftware(const VdbPushToSoftwareRequest &request, bool *accepted) {
+  return impl->guardedWire([&](VdbWireQuery &wire) { return wire.pushResourcesToSoftware(request, accepted); });
+}
+
+VdbError VdbGateway::pushResourceStatuses(const QString &pushDataBatchId,
+                                          QVector<VdbPushResourceStatus> *out) {
+  return impl->guardedWire([&](VdbWireQuery &wire) { return wire.pushResourceStatuses(pushDataBatchId, out); });
+}
+
 // ---- 离线能力：静态函数，不碰连接，也不碰 impl ----
 
 QVector<VdbFieldRule> VdbGateway::fields(const QString &typeCode) {

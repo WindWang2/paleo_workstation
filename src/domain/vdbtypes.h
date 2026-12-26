@@ -92,6 +92,9 @@ struct VdbResourceQuery {
   QStringList typeIds;
   int current = 1, size = 100;
   QString creator, startTime, endTime;
+  // 跨软件兼容（V2.8 实测）：当源软件 typeId 与 Paleo 目录 typeId 不同但 typeCode 一致时允许放行。
+  bool allowForeignTypeId = false;
+  QStringList expectedTypeCodes;
 };
 struct VdbResource {
   QString resourceId, typeId, typeCode, dataType, resourceName, bo, bot, crs;
@@ -120,6 +123,80 @@ struct VdbUploadItem {
   QStringList fileIds;
   QString workArea, epObject, epObjectType, crs, description;
   QVector<VdbMetadataField> metadata;
+};
+
+// ---- VDB V2.8 扩展协议类型（§4.14 / §4.16~4.18 / §4.20~4.24）----
+
+struct VdbTicketUser {
+  QString software;
+  QString softwareVersion;
+  QString loginName;
+};
+
+struct VdbMultipartPart {
+  int partNumber = 0;
+  bool uploaded = false;
+};
+
+struct VdbMultipartState {
+  QString fileId;
+  bool isMerge = false;
+  QVector<VdbMultipartPart> parts;
+};
+
+struct VdbDatasetMapping {
+  QString id;
+  QString scenarioId;
+  QString scenarioName;
+  QString platformDatasetId;
+  QString platformDatasetCode;
+  QString platformDatasetName;
+  QString vdbDatasetId;
+  QString vdbDatasetCode;
+  QString vdbDatasetName;
+  QString datasetType; // "1": 结构化；"0": 非结构化
+  QString desc;
+};
+
+struct VdbDataItemMapping {
+  QString id;
+  QString datasetMappingId;
+  QString platformDataitemCode;
+  QString platformDataitemName;
+  QString vdbDataitemCode;
+  QString vdbDataitemName;
+  QString desc;
+};
+
+struct VdbPushResourceItem {
+  QString id;
+  QString typeId;
+  QString crs;
+  QString inputFormat;
+};
+
+struct VdbPushToSoftwareRequest {
+  QStringList dataSource;
+  QVector<VdbPushResourceItem> dtoList;
+  QString projectId;
+  QStringList receivers;
+  QString software;
+  bool localMapping = false;
+  QString scenarioId;
+};
+
+struct VdbPushResourceStatus {
+  QString id;
+  QString pushDataId;
+  QString resourceId;
+  QString typeId;
+  QString typeName;
+  QString bo;
+  QString bot;
+  QString status; // SUCCESS / FAIL
+  QString createBy;
+  QString createDate;
+  QString errorDetail;
 };
 
 // ---- 线格式记录（设计 §6.1）----

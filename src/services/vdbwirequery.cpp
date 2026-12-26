@@ -315,6 +315,15 @@ void VdbWireQuery::clearSession() {
   if (m_network && m_network->thread() == QThread::currentThread()) m_network->clearAccessCache();
 }
 
+void VdbWireQuery::setTicketOverride(const QByteArray &ticket) {
+  m_ticketOverride.fill('\0');
+  m_ticketOverride = ticket;
+}
+
+QByteArray VdbWireQuery::activeTicket() const {
+  return m_ticketOverride.isEmpty() ? m_ticket : m_ticketOverride;
+}
+
 VdbError VdbWireQuery::rebuild() {
   const QString key = connKey(m_settings);
   if (m_configured && m_connectionKey == key) return {};
@@ -529,10 +538,46 @@ VdbError VdbWireQuery::authenticate() {
 }
 
 VdbError VdbWireQuery::get(const QByteArray &path, const QUrlQuery &query, QJsonValue *data) {
+  const QByteArray ticket = activeTicket();
+  if (ticket.isEmpty())
+    return makeError(VdbErrorKind::Authentication, QStringLiteral("VDB session requires authentication"));
+  return getWithAuth(path, query, "Ticket", ticket, data);
+}
+
+VdbError VdbWireQuery::getWithAuth(const QByteArray &path, const QUrlQuery &query,
+                                   const QByteArray &authHeader, const QByteArray &authValue,
+                                   QJsonValue *data) {
   QNetworkAccessManager *network = ensureNetwork();
   if (!network || network->thread() != QThread::currentThread())
     return makeError(VdbErrorKind::InvalidInput, QStringLiteral("Transport called from a different thread"));
-  if (m_ticket.isEmpty())
+  if (authHeader.isEmpty() || authValue.isEmpty())
+    return makeError(VdbErrorKind::Authentication, QStringLiteral("VDB request requires authentication header"));
+  QUrl url = QUrl::fromEncoded(m_base.toEncoded() + path, QUrl::StrictMode);
+  if (!query.isEmpty()) url.setQuery(query);
+  QNetworkRequest req(url);
+  req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+  req.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+  req.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+  req.setAttribute(QNetworkRequest::AuthenticationReuseAttribute, QNetworkRequest::Manual);
+  req.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
+  req.setTransferTimeout(m_settings.inactivityTimeoutMs);
+  req.setRawHeader("Accept-Encoding", "identity");
+  if (url.scheme() == QLatin1String("https")) req.setSslConfiguration(m_tls);
+  req.setRawHeader(authHeader, authValue);
+  return decodeEnvelope(network->get(req), false, data);
+}
+
+VdbError VdbWireQuery::post(const QByteArray &path, const QJsonValue &body, QJsonValue *data) {
+  return postWithQuery(path, {}, body, data);
+}
+
+VdbError VdbWireQuery::postWithQuery(const QByteArray &path, const QUrlQuery &query,
+                                     const QJsonValue &body, QJsonValue *data) {
+  QNetworkAccessManager *network = ensureNetwork();
+  if (!network || network->thread() != QThread::currentThread())
+    return makeError(VdbErrorKind::InvalidInput, QStringLiteral("Transport called from a different thread"));
+  const QByteArray ticket = activeTicket();
+  if (ticket.isEmpty())
     return makeError(VdbErrorKind::Authentication, QStringLiteral("VDB session requires authentication"));
   QUrl url = QUrl::fromEncoded(m_base.toEncoded() + path, QUrl::StrictMode);
   if (!query.isEmpty()) url.setQuery(query);
@@ -545,27 +590,7 @@ VdbError VdbWireQuery::get(const QByteArray &path, const QUrlQuery &query, QJson
   req.setTransferTimeout(m_settings.inactivityTimeoutMs);
   req.setRawHeader("Accept-Encoding", "identity");
   if (url.scheme() == QLatin1String("https")) req.setSslConfiguration(m_tls);
-  req.setRawHeader("Ticket", m_ticket);
-  return decodeEnvelope(network->get(req), false, data);
-}
-
-VdbError VdbWireQuery::post(const QByteArray &path, const QJsonValue &body, QJsonValue *data) {
-  QNetworkAccessManager *network = ensureNetwork();
-  if (!network || network->thread() != QThread::currentThread())
-    return makeError(VdbErrorKind::InvalidInput, QStringLiteral("Transport called from a different thread"));
-  if (m_ticket.isEmpty())
-    return makeError(VdbErrorKind::Authentication, QStringLiteral("VDB session requires authentication"));
-  const QUrl url = QUrl::fromEncoded(m_base.toEncoded() + path, QUrl::StrictMode);
-  QNetworkRequest req(url);
-  req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-  req.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
-  req.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
-  req.setAttribute(QNetworkRequest::AuthenticationReuseAttribute, QNetworkRequest::Manual);
-  req.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
-  req.setTransferTimeout(m_settings.inactivityTimeoutMs);
-  req.setRawHeader("Accept-Encoding", "identity");
-  if (url.scheme() == QLatin1String("https")) req.setSslConfiguration(m_tls);
-  req.setRawHeader("Ticket", m_ticket);
+  req.setRawHeader("Ticket", ticket);
   QByteArray payload;
   if (!body.isUndefined()) {
     req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
@@ -575,14 +600,76 @@ VdbError VdbWireQuery::post(const QByteArray &path, const QJsonValue &body, QJso
   return decodeEnvelope(network->post(req, payload), false, data);
 }
 
-template <class Operation> VdbError VdbWireQuery::guarded(Operation &&operation) {
+VdbError VdbWireQuery::postHelper(const QByteArray &path, const QJsonObject &body, QJsonValue *data) {
+  QNetworkAccessManager *network = ensureNetwork();
+  if (!network || network->thread() != QThread::currentThread())
+    return makeError(VdbErrorKind::InvalidInput, QStringLiteral("Transport called from a different thread"));
+  const QUrl url(QStringLiteral("http://127.0.0.1:%1%2").arg(m_settings.helperPort).arg(QString::fromLatin1(path)));
+  QNetworkRequest req(url);
+  req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+  req.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+  req.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+  req.setAttribute(QNetworkRequest::AuthenticationReuseAttribute, QNetworkRequest::Manual);
+  req.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
+  req.setTransferTimeout(m_settings.inactivityTimeoutMs);
+  req.setRawHeader("Accept-Encoding", "identity");
+  req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+  const QByteArray payload = QJsonDocument(body).toJson(QJsonDocument::Compact);
+  return decodeEnvelope(network->post(req, payload), true, data);
+}
+
+VdbError VdbWireQuery::guardedCall(const std::function<VdbError()> &operation) {
   const VdbError cfgErr = rebuild();
   if (cfgErr.has()) return cfgErr;
+  if (!m_ticketOverride.isEmpty()) return operation();
   VdbError err = operation();
   if (err.kind != VdbErrorKind::Authentication) return err;
   err = authenticate();
   if (err.has()) return err;
   return operation();
+}
+
+VdbError VdbWireQuery::parsePackagePage(const QJsonValue &data, int current, int size,
+                                        QVector<VdbPackage> *out, qint64 *total) const {
+  if (!data.isObject())
+    return makeError(VdbErrorKind::Contract, QStringLiteral("Expected paged data"));
+  const QJsonObject pageObj = data.toObject();
+  qint64 resCurrent = 0, resTotal = 0;
+  VdbError err;
+  if (!readInteger(pageObj.value(QLatin1String("current")), "Invalid current page", &resCurrent, &err) ||
+      !readInteger(pageObj.value(QLatin1String("total")), "Invalid page total", &resTotal, &err))
+    return err;
+  if (resCurrent != current)
+    return makeError(VdbErrorKind::Contract, QStringLiteral("Server returned another page"));
+  if (!pageObj.value(QLatin1String("records")).isArray())
+    return makeError(VdbErrorKind::Contract, QStringLiteral("Invalid page records"));
+  const QJsonArray records = pageObj.value(QLatin1String("records")).toArray();
+  if (records.size() > size)
+    return makeError(VdbErrorKind::Contract, QStringLiteral("Server exceeded requested page size"));
+  QVector<VdbPackage> rows;
+  rows.reserve(records.size());
+  for (const auto &entry : records) {
+    if (!entry.isObject())
+      return makeError(VdbErrorKind::Contract, QStringLiteral("Invalid page row"));
+    const QJsonObject ro = entry.toObject();
+    VdbPackage pkg;
+    if (!readField(ro, "id", true, &pkg.id, &err) ||
+        !readField(ro, "packageName", false, &pkg.packageName, &err) ||
+        !readField(ro, "software", false, &pkg.software, &err) ||
+        !readField(ro, "createDate", false, &pkg.createDate, &err) ||
+        !readField(ro, "creator", false, &pkg.creator, &err))
+      return err;
+    // 兼容 V2.7/V2.8 与模拟器字段拼写 softwareVersion / softwareVerison。
+    if (ro.contains(QLatin1String("softwareVersion")) && !ro.value(QLatin1String("softwareVersion")).isNull()) {
+      if (!readField(ro, "softwareVersion", false, &pkg.softwareVersion, &err)) return err;
+    } else {
+      if (!readField(ro, "softwareVerison", false, &pkg.softwareVersion, &err)) return err;
+    }
+    rows.append(std::move(pkg));
+  }
+  if (total) *total = resTotal;
+  if (out) *out = std::move(rows);
+  return {};
 }
 
 VdbError VdbWireQuery::packages(int current, int size, const QString &software, const QString &creator,
@@ -598,44 +685,7 @@ VdbError VdbWireQuery::packages(int current, int size, const QString &software, 
     QJsonValue data;
     VdbError err = get("/exchange/packageNameList", query, &data);
     if (err.has()) return err;
-    if (!data.isObject())
-      return makeError(VdbErrorKind::Contract, QStringLiteral("Expected paged data"));
-    const QJsonObject pageObj = data.toObject();
-    qint64 resCurrent = 0, resTotal = 0;
-    if (!readInteger(pageObj.value(QLatin1String("current")), "Invalid current page", &resCurrent, &err) ||
-        !readInteger(pageObj.value(QLatin1String("total")), "Invalid page total", &resTotal, &err))
-      return err;
-    if (resCurrent != current)
-      return makeError(VdbErrorKind::Contract, QStringLiteral("Server returned another page"));
-    if (!pageObj.value(QLatin1String("records")).isArray())
-      return makeError(VdbErrorKind::Contract, QStringLiteral("Invalid page records"));
-    const QJsonArray records = pageObj.value(QLatin1String("records")).toArray();
-    if (records.size() > size)
-      return makeError(VdbErrorKind::Contract, QStringLiteral("Server exceeded requested page size"));
-    QVector<VdbPackage> rows;
-    rows.reserve(records.size());
-    for (const auto &entry : records) {
-      if (!entry.isObject())
-        return makeError(VdbErrorKind::Contract, QStringLiteral("Invalid page row"));
-      const QJsonObject ro = entry.toObject();
-      VdbPackage pkg;
-      if (!readField(ro, "id", true, &pkg.id, &err) ||
-          !readField(ro, "packageName", false, &pkg.packageName, &err) ||
-          !readField(ro, "software", false, &pkg.software, &err) ||
-          !readField(ro, "createDate", false, &pkg.createDate, &err) ||
-          !readField(ro, "creator", false, &pkg.creator, &err))
-        return err;
-      // 兼容 V2.7 与模拟器字段拼写 softwareVersion / softwareVerison。
-      if (ro.contains(QLatin1String("softwareVersion")) && !ro.value(QLatin1String("softwareVersion")).isNull()) {
-        if (!readField(ro, "softwareVersion", false, &pkg.softwareVersion, &err)) return err;
-      } else {
-        if (!readField(ro, "softwareVerison", false, &pkg.softwareVersion, &err)) return err;
-      }
-      rows.append(std::move(pkg));
-    }
-    if (total) *total = resTotal;
-    if (out) *out = std::move(rows);
-    return VdbError{};
+    return parsePackagePage(data, current, size, out, total);
   });
 }
 
@@ -699,11 +749,15 @@ VdbError VdbWireQuery::resources(const VdbResourceQuery &query, QVector<VdbResou
         return makeError(VdbErrorKind::Contract, QStringLiteral("Invalid page row"));
       const QJsonObject ro = entry.toObject();
       VdbResource res;
-      if (!readField(ro, "typeId", true, &res.typeId, &err)) return err;
-      if (!allowedTypes.contains(res.typeId))
+      if (!readField(ro, "typeId", true, &res.typeId, &err) ||
+          !readField(ro, "typeCode", true, &res.typeCode, &err))
+        return err;
+      const bool typeAllowed = allowedTypes.contains(res.typeId) ||
+          (query.allowForeignTypeId &&
+           (query.expectedTypeCodes.isEmpty() || query.expectedTypeCodes.contains(res.typeCode)));
+      if (!typeAllowed)
         return makeError(VdbErrorKind::Contract, QStringLiteral("Resource outside selected dataset"));
       if (!readField(ro, "resourceId", true, &res.resourceId, &err) ||
-          !readField(ro, "typeCode", true, &res.typeCode, &err) ||
           !readField(ro, "dataType", true, &res.dataType, &err) ||
           !readField(ro, "resourceName", false, &res.resourceName, &err) ||
           !readField(ro, "bo", false, &res.bo, &err) ||
@@ -731,8 +785,13 @@ VdbError VdbWireQuery::resources(const VdbResourceQuery &query, QVector<VdbResou
 VdbError VdbWireQuery::deptTree(QVector<VdbDeptNode> *out) {
   return guarded([&] {
     QJsonValue data;
-    // POST /user/getDeptTree 必须发空体（simulator 校验 Content-Length == 0）。
+    // 模拟器校验 POST /user/getDeptTree（空体）；实测 V2.8 服务端仅开放 GET，按 405/不支持方法自动回退。
     VdbError err = post("/user/getDeptTree", QJsonValue::Undefined, &data);
+    if (err.has() && (err.httpStatus == 405 ||
+                      err.message.contains(QStringLiteral("Request method 'POST' not supported"),
+                                           Qt::CaseInsensitive))) {
+      err = get("/user/getDeptTree", {}, &data);
+    }
     if (err.has()) return err;
     QVector<VdbDeptNode> nodes;
     if (data.isArray()) {

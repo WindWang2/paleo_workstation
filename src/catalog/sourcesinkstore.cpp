@@ -344,6 +344,16 @@ bool writeSinksLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
     for ( const QPointF &pt : ring )
       OGR_G_AddPoint_2D( lr, pt.x(), pt.y() );
     OGR_G_AddGeometryDirectly( poly.get(), lr );
+    for ( const QPolygonF &hole : k.holes )
+    {
+      const QPolygonF holeRing = closedRing( hole );
+      if ( holeRing.size() < 4 )
+        continue;
+      OGRGeometryH holeLr = OGR_G_CreateGeometry( wkbLinearRing );
+      for ( const QPointF &pt : holeRing )
+        OGR_G_AddPoint_2D( holeLr, pt.x(), pt.y() );
+      OGR_G_AddGeometryDirectly( poly.get(), holeLr );
+    }
     OGR_F_SetGeometry( feat.get(), poly.get() );
     if ( OGR_L_CreateFeature( layer, feat.get() ) != OGRERR_NONE )
     {
@@ -416,6 +426,13 @@ paleo::VoidResult SourceSinkStore::writeGpkg( const QString &gpkgPath, const Sys
         QStringLiteral( "无法创建源汇 GPKG：%1" ).arg( QString::fromUtf8( CPLGetLastErrorMsg() ) ) );
 
   SrsPtr srs = makeSrsFromWkt( doc.crsWkt );
+  if ( !doc.crsWkt.trimmed().isEmpty() && !srs )
+  {
+    ds.reset();
+    removeIfExists( tmpPath );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.invalid_crs" ),
+                                     QStringLiteral( "源汇文档包含无效的 CRS WKT" ) );
+  }
 
   QString layerErr;
   if ( !writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr ) ||
@@ -499,18 +516,26 @@ paleo::Result<SystemDocument> SourceSinkStore::readGpkg( const QString &gpkgPath
         const QByteArray bytes = readStringField( feat.get(), "meta_val" ).toUtf8();
         QJsonParseError pe;
         const QJsonDocument jdoc = QJsonDocument::fromJson( bytes, &pe );
-        if ( pe.error == QJsonParseError::NoError && jdoc.isObject() )
+        if ( pe.error != QJsonParseError::NoError || !jdoc.isObject() )
         {
-          const auto metaRes = fromJson( jdoc.object() );
-          if ( metaRes )
-          {
-            const SystemDocument &metaDoc = metaRes.value();
-            doc.schemaVersion = metaDoc.schemaVersion;
-            doc.title = metaDoc.title;
-            doc.crsWkt = metaDoc.crsWkt;
-            doc.binding = metaDoc.binding;
-          }
+          return paleo::Result<SystemDocument>::error(
+              QStringLiteral( "sourcesink.meta_corrupt" ),
+              QStringLiteral( "source_sink_meta 元数据 JSON 损坏：%1" )
+                  .arg( pe.error != QJsonParseError::NoError ? pe.errorString()
+                                                             : QStringLiteral( "根节点不是 JSON 对象" ) ) );
         }
+        const auto metaRes = fromJson( jdoc.object() );
+        if ( !metaRes )
+        {
+          return paleo::Result<SystemDocument>::error(
+              metaRes.code(),
+              QStringLiteral( "source_sink_meta 元数据校验失败：%1" ).arg( metaRes.message() ) );
+        }
+        const SystemDocument &metaDoc = metaRes.value();
+        doc.schemaVersion = metaDoc.schemaVersion;
+        doc.title = metaDoc.title;
+        doc.crsWkt = metaDoc.crsWkt;
+        doc.binding = metaDoc.binding;
       }
     }
   }
@@ -575,25 +600,68 @@ paleo::Result<SystemDocument> SourceSinkStore::readGpkg( const QString &gpkgPath
     {
       FeaturePtr feat( raw );
       OGRGeometryH geom = OGR_F_GetGeometryRef( feat.get() );
-      if ( !geom || wkbFlatten( OGR_G_GetGeometryType( geom ) ) != wkbPolygon )
+      if ( !geom )
         continue;
-      OGRGeometryH ring = OGR_G_GetGeometryRef( geom, 0 );
-      if ( !ring )
+      const OGRwkbGeometryType flatType = wkbFlatten( OGR_G_GetGeometryType( geom ) );
+      QVector<OGRGeometryH> polygons;
+      if ( flatType == wkbPolygon )
+      {
+        polygons.append( geom );
+      }
+      else if ( flatType == wkbMultiPolygon )
+      {
+        const int nPolys = OGR_G_GetGeometryCount( geom );
+        for ( int p = 0; p < nPolys; ++p )
+        {
+          if ( OGRGeometryH sub = OGR_G_GetGeometryRef( geom, p ) )
+            polygons.append( sub );
+        }
+      }
+      else
+      {
         continue;
-      SinkFeature k;
-      k.id = readStringField( feat.get(), "feature_id" );
-      if ( k.id.isEmpty() )
-        k.id = nextSinkId( doc );
-      k.name = readStringField( feat.get(), "name" );
-      const int nPts = OGR_G_GetPointCount( ring );
-      for ( int i = 0; i < nPts; ++i )
-        k.polygon.append( QPointF( OGR_G_GetX( ring, i ), OGR_G_GetY( ring, i ) ) );
-      k.polygon = closedRing( k.polygon );
-      k.linkId = readStringField( feat.get(), "link_id" );
-      k.note = readStringField( feat.get(), "note" );
-      k.fillColorHex = readStringField( feat.get(), "fill_hex" );
-      k.strokeColorHex = readStringField( feat.get(), "stroke_hex" );
-      doc.sinks.append( k );
+      }
+      const QString baseId = readStringField( feat.get(), "feature_id" );
+      const QString baseName = readStringField( feat.get(), "name" );
+      const QString baseLinkId = readStringField( feat.get(), "link_id" );
+      const QString baseNote = readStringField( feat.get(), "note" );
+      const QString baseFill = readStringField( feat.get(), "fill_hex" );
+      const QString baseStroke = readStringField( feat.get(), "stroke_hex" );
+      for ( int pIdx = 0; pIdx < polygons.size(); ++pIdx )
+      {
+        OGRGeometryH polyGeom = polygons[pIdx];
+        const int nRings = OGR_G_GetGeometryCount( polyGeom );
+        if ( nRings <= 0 )
+          continue;
+        OGRGeometryH outerRing = OGR_G_GetGeometryRef( polyGeom, 0 );
+        if ( !outerRing )
+          continue;
+        SinkFeature k;
+        k.id = ( baseId.isEmpty() || pIdx > 0 ) ? nextSinkId( doc ) : baseId;
+        k.name = baseName;
+        const int nPts = OGR_G_GetPointCount( outerRing );
+        for ( int i = 0; i < nPts; ++i )
+          k.polygon.append( QPointF( OGR_G_GetX( outerRing, i ), OGR_G_GetY( outerRing, i ) ) );
+        k.polygon = closedRing( k.polygon );
+        for ( int r = 1; r < nRings; ++r )
+        {
+          OGRGeometryH innerRing = OGR_G_GetGeometryRef( polyGeom, r );
+          if ( !innerRing )
+            continue;
+          QPolygonF hole;
+          const int nHolePts = OGR_G_GetPointCount( innerRing );
+          for ( int i = 0; i < nHolePts; ++i )
+            hole.append( QPointF( OGR_G_GetX( innerRing, i ), OGR_G_GetY( innerRing, i ) ) );
+          hole = closedRing( hole );
+          if ( hole.size() >= 4 )
+            k.holes.append( std::move( hole ) );
+        }
+        k.linkId = baseLinkId;
+        k.note = baseNote;
+        k.fillColorHex = baseFill;
+        k.strokeColorHex = baseStroke;
+        doc.sinks.append( std::move( k ) );
+      }
     }
   }
 
@@ -625,6 +693,9 @@ paleo::Result<QStringList> SourceSinkStore::exportVector( const SystemDocument &
         QStringLiteral( "无法创建导出目录：%1" ).arg( fi.absolutePath() ) );
 
   SrsPtr srs = makeSrsFromWkt( doc.crsWkt );
+  if ( !doc.crsWkt.trimmed().isEmpty() && !srs )
+    return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.invalid_crs" ),
+                                              QStringLiteral( "源汇文档包含无效的 CRS WKT" ) );
 
   if ( fmt == QLatin1String( "shp" ) )
   {
@@ -752,6 +823,21 @@ paleo::Result<QStringList> SourceSinkStore::exportVector( const SystemDocument &
       }
       QJsonArray rings;
       rings.append( ringArr );
+      for ( const QPolygonF &hole : k.holes )
+      {
+        const QPolygonF holeRing = closedRing( hole );
+        if ( holeRing.size() < 4 )
+          continue;
+        QJsonArray holeArr;
+        for ( const QPointF &pt : holeRing )
+        {
+          QJsonArray xy;
+          xy.append( pt.x() );
+          xy.append( pt.y() );
+          holeArr.append( xy );
+        }
+        rings.append( holeArr );
+      }
       geom.insert( QStringLiteral( "coordinates" ), rings );
 
       QJsonObject props;

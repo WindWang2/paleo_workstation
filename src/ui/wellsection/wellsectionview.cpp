@@ -145,15 +145,31 @@ QList<DataItemRef> WellSectionView::boundItems() const {
 
 paleo::VoidResult WellSectionView::bindPrimary(const DataItemRef &item) {
   m_primaryItem = item;
+  if (item.kind == QLatin1String(DataItemKinds::kWellSection) && !item.id.trimmed().isEmpty()) {
+    m_sectionId = item.id.trimmed();
+    if (m_hooks.loadSection && m_panel) {
+      (void)m_hooks.loadSection(m_panel, m_sectionId);
+    }
+  }
+  refreshMetricsReadout();
+  publishCompanionFootprint();
   emit titleChanged(title());
   return paleo::VoidResult::ok({});
 }
 
 QString WellSectionView::title() const {
+  const bool named = !m_sectionId.isEmpty() && m_sectionId != QLatin1String("default");
   if (m_panel && !m_panel->wells().isEmpty()) {
-    return tr("连井剖面 (%1 井)").arg(m_panel->wells().size());
+    return named ? tr("连井剖面 · %1 (%2 井)").arg(m_sectionId).arg(m_panel->wells().size())
+                 : tr("连井剖面 (%1 井)").arg(m_panel->wells().size());
   }
-  return tr("连井剖面");
+  return named ? tr("连井剖面 · %1").arg(m_sectionId) : tr("连井剖面");
+}
+
+void WellSectionView::setCompanionVisualState(CompanionVisualState state) {
+  if (m_visualState == state) return;
+  m_visualState = state;
+  publishCompanionFootprint();
 }
 
 void WellSectionView::setEmbeddedToolbarVisible(bool visible) {
@@ -224,6 +240,7 @@ void WellSectionView::setLinkageChannel(LinkageChannel channel) {
   if (m_hooks.linkageHub) {
     m_hooks.linkageHub->setViewChannel(m_instanceId, channel);
   }
+  publishCompanionFootprint();
 }
 
 void WellSectionView::onLinkageEvent(const ViewLinkageEvent &event) {
@@ -309,22 +326,37 @@ void WellSectionView::publishCompanionFootprint() {
     m_hooks.linkageHub->removeFootprint(m_instanceId, QStringLiteral("well_section_line"));
     return;
   }
+  const QString secId =
+      !m_sectionId.isEmpty()
+          ? m_sectionId
+          : (m_primaryItem.kind == QLatin1String(DataItemKinds::kWellSection)
+                 ? m_primaryItem.id.trimmed()
+                 : QString());
   SpatialCompanionFootprint fp;
   fp.viewInstanceId = m_instanceId;
   fp.footprintId = QStringLiteral("well_section_line");
   fp.title = title();
   fp.sourceViewType = QString::fromLatin1(ViewTypeIds::kWellSection);
+  if (!secId.isEmpty()) {
+    fp.objectRef = {QString::fromLatin1(DataItemKinds::kWellSection), secId, {}, {}};
+    fp.objectKey = fp.objectRef.toCanonicalKey();
+  }
+  fp.visualState = m_visualState;
   fp.channel = m_channel;
   fp.geometryKind = CompanionGeometryKind::Polyline;
-  fp.strokeWidthMm = 0.7;
-  fp.dashed = true;
+  fp.strokeWidthMm = (m_visualState == CompanionVisualState::Active) ? 0.9 : 0.6;
+  fp.dashed = (m_visualState == CompanionVisualState::ReferenceVisible);
   fp.snappable = true;
   CompanionFeature feat;
-  feat.featureKey = m_instanceId;
+  feat.featureKey = secId.isEmpty() ? m_instanceId : secId;
   feat.label = title();
   feat.vertices = std::move(points);
   feat.role = QStringLiteral("well_section_line");
   feat.attributes.insert(QStringLiteral("wellIds"), wellIds.join(QLatin1Char(',')));
+  if (fp.objectRef.isValid()) {
+    feat.attributes.insert(QStringLiteral("paleo_object_kind"), fp.objectRef.kind);
+    feat.attributes.insert(QStringLiteral("paleo_object_id"), fp.objectRef.id);
+  }
   fp.features.append(std::move(feat));
   m_hooks.linkageHub->publishFootprint(fp);
 }

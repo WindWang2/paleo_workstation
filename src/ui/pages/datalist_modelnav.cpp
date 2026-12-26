@@ -50,6 +50,12 @@ void DataListPanel::setSeismicSections(
   refreshAssetTree();
 }
 
+void DataListPanel::setWellSections(const QVector<WellSectionNavEntry> &sections) {
+  m_wellSections = sections;
+  wireSeismicSectionTree();
+  refreshAssetTree();
+}
+
 void DataListPanel::wireSeismicSectionTree() {
   if (m_seismicTreeWired || !m_tree) return;
   m_seismicTreeWired = true;
@@ -61,6 +67,9 @@ void DataListPanel::wireSeismicSectionTree() {
     if (nodeType == QLatin1String("seismic_section_object")) {
       const QString sectionId = sel.front()->data(0, Qt::UserRole + 3).toString();
       if (!sectionId.isEmpty()) emit seismicSectionSelected(sectionId);
+    } else if (nodeType == QLatin1String("well_section_object")) {
+      const QString sectionId = sel.front()->data(0, Qt::UserRole + 3).toString();
+      if (!sectionId.isEmpty()) emit wellSectionSelected(sectionId);
     } else if (nodeType == QLatin1String("seismic_section_marker")) {
       const QString sectionId = sel.front()->data(0, Qt::UserRole + 3).toString();
       const QString markerId = sel.front()->data(0, Qt::UserRole + 4).toString();
@@ -74,6 +83,9 @@ void DataListPanel::wireSeismicSectionTree() {
     if (nodeType == QLatin1String("seismic_section_object")) {
       const QString sectionId = item->data(0, Qt::UserRole + 3).toString();
       if (!sectionId.isEmpty()) emit seismicSectionActivated(sectionId);
+    } else if (nodeType == QLatin1String("well_section_object")) {
+      const QString sectionId = item->data(0, Qt::UserRole + 3).toString();
+      if (!sectionId.isEmpty()) emit wellSectionActivated(sectionId);
     } else if (nodeType == QLatin1String("seismic_section_marker")) {
       const QString sectionId = item->data(0, Qt::UserRole + 3).toString();
       const QString markerId = item->data(0, Qt::UserRole + 4).toString();
@@ -85,10 +97,13 @@ void DataListPanel::wireSeismicSectionTree() {
   });
   connect(m_tree, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *item, int column) {
     if (!item || column != 1) return;
-    if (item->data(0, Qt::UserRole + 2).toString() != QLatin1String("seismic_section_object")) return;
+    const QString nodeType = item->data(0, Qt::UserRole + 2).toString();
     const QString sectionId = item->data(0, Qt::UserRole + 3).toString();
-    if (!sectionId.isEmpty()) {
+    if (sectionId.isEmpty()) return;
+    if (nodeType == QLatin1String("seismic_section_object")) {
       emit seismicSectionToggleMapVisibleRequested(sectionId, item->checkState(1) == Qt::Checked);
+    } else if (nodeType == QLatin1String("well_section_object")) {
+      emit wellSectionToggleMapVisibleRequested(sectionId, item->checkState(1) == Qt::Checked);
     }
   });
 }
@@ -178,6 +193,40 @@ void DataListPanel::appendSeismicSectionsNavBranch(NavNodeSpec &seismicRoot) con
     }
   }
   seismicRoot.children.append(secRoot);
+}
+
+void DataListPanel::appendWellSectionsNavBranch(NavNodeSpec &wellRoot) const {
+  const_cast<DataListPanel *>(this)->wireSeismicSectionTree();
+  if (m_wellSections.isEmpty()) return;
+  NavNodeSpec secRoot;
+  secRoot.text0 = tr("连井剖面 (%1)").arg(int(m_wellSections.size()));
+  secRoot.text1 = tr("工区连井剖面与平面轨迹");
+  secRoot.type = QStringLiteral("category");
+  secRoot.sub = QStringLiteral("well_section_group");
+  secRoot.icon = QStringLiteral("mActionJoinLines.svg");
+  secRoot.expanded = true;
+  for (const auto &sec : m_wellSections) {
+    if (sec.sectionId.trimmed().isEmpty()) continue;
+    NavNodeSpec item;
+    item.type = QStringLiteral("well_section_object");
+    item.sub = sec.sectionId;
+    item.text0 = sec.displayName.trimmed().isEmpty() ? sec.sectionId : sec.displayName;
+    const QString countTxt = tr("%1 井").arg(int(sec.wellIds.size()));
+    item.text1 = sec.visibleOnMap ? countTxt : tr("隐藏 · %1").arg(countTxt);
+    if (sec.hasPlanarCoords) {
+      item.checkable1 = true;
+      item.checked1 = sec.visibleOnMap;
+      item.tooltip1 = tr("勾选以在平面图显示或隐藏该连井剖面轨迹（无需打开纵向视图）");
+    }
+    const QString wellOrder = sec.wellNames.isEmpty()
+                                  ? sec.wellIds.join(QStringLiteral(" → "))
+                                  : sec.wellNames.join(QStringLiteral(" → "));
+    item.tooltip0 = tr("%1\n节 ID：%2\n井序：%3").arg(item.text0, sec.sectionId, wellOrder);
+    item.icon = QStringLiteral("mActionJoinLines.svg");
+    secRoot.children.append(item);
+  }
+  if (!secRoot.children.isEmpty())
+    wellRoot.children.append(secRoot);
 }
 
 bool DataListPanel::tryShowSeismicSectionContextMenu(const QPoint &pos) {
@@ -357,6 +406,7 @@ bool DataListPanel::appendAreaModelWellSeismic(QVector<NavNodeSpec> &tops) const
     applyWellReadinessBadge(item,inventory);
     wellRoot.children.append(item);
   }
+  appendWellSectionsNavBranch(wellRoot);
   tops.append(wellRoot);
 
   NavNodeSpec seismicRoot;

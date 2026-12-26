@@ -335,6 +335,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
     // WellSectionFenceWidget 子面板）装进 AgentWellSectionDisplayAdapter（窄接线，
     // parent=主窗；幂等）。主面板未建的小环境返回 nullptr。
     class AgentWellSectionDisplayAdapter *attachAgentWellSectionDisplay();
+    bool loadWellSectionIntoPanel(WellSectionPanel *panel, const QString &sectionId);
     // 方向68：Python 脚本面——底栏加「Python 脚本」+「Python REPL（实验性）」
     // 页签，挂 AppContext 持有的 PythonConsoleController。返回脚本面板指针，
     // 供组装根把 importRequested 接到 DataImportService（视图不碰 io）。幂等。
@@ -638,6 +639,11 @@ public:
     // UIS-D01：连井剖面即时保存失败要可见，并纳入 maybeSaveProject。
     bool saveWellSectionEdits(QString *error = nullptr);
     bool resolveWellSectionEdits(bool *discardChosen = nullptr);
+    void refreshWellSectionDataTreeAndFootprints();
+    void openWellSectionTab(const QString &sectionId);
+    void focusOpenWellSectionTab(const QString &sectionId);
+    void syncWellSectionViewVisualStates(const QString &activeSectionId = {});
+    void ensureWellSectionVisibleOnMaps(const QString &sectionId);
     SeismicMapLink *m_sectionLink = nullptr;
     SectionWorkbench *m_sectionWorkbench = nullptr; // attachSections 持有（this 父子）
     QPointer<paleo::document::DocumentSession> m_documentSession;
@@ -664,6 +670,9 @@ public:
     FaultSetStore *m_sharedWellSectionFaultStore = nullptr;           // 同上
     class WellSectionFenceWidget *m_wellSectionFence = nullptr;
     class WellSectionMapBand *m_wellSectionBand = nullptr;
+    QHash<QString, bool> m_wellSectionMapVisible;
+    QSet<QString> m_publishedWellSectionObjIds;
+    bool m_wellSectionDataListWired = false;
     QStringList m_petroPhysWellIds; // 测井计算无头井集（替代已退役隐藏 WellCorrelationPanel）
 
     QgisCanvasController *m_canvasCtl;

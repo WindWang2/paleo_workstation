@@ -126,3 +126,34 @@ void WellSectionMapBand::flashWell(const QString &wellId)
                             QColor(primary.red(), primary.green(), primary.blue(), 0),
                             3, 500);
 }
+
+bool WellSectionMapBand::ensureBoundsVisibleIfOutside(
+    double minX, double minY, double maxX, double maxY)
+{
+  if (!m_canvas || !m_canvas->isVisible() ||
+      !std::isfinite(minX) || !std::isfinite(minY) ||
+      !std::isfinite(maxX) || !std::isfinite(maxY))
+    return false;
+  QgsRectangle bbox(qMin(minX, maxX), qMin(minY, maxY),
+                    qMax(minX, maxX), qMax(minY, maxY));
+  const QgsCoordinateReferenceSystem dstCrs = m_canvas->mapSettings().destinationCrs();
+  if (m_layer && m_layer->crs().isValid() && dstCrs.isValid() && m_layer->crs() != dstCrs) {
+    try {
+      QgsCoordinateTransform xform(m_layer->crs(), dstCrs, m_canvas->mapSettings().transformContext());
+      if (xform.isValid())
+        bbox = xform.transformBoundingBox(bbox);
+    } catch (const QgsCsException &) {
+      return false;
+    }
+  }
+  const QgsRectangle cur = m_canvas->extent();
+  if (!cur.isEmpty() && cur.intersects(bbox))
+    return false;
+  const double minPad = dstCrs.isGeographic() ? 0.0005 : 50.0;
+  const double padX = qMax(bbox.width() * 0.15, minPad);
+  const double padY = qMax(bbox.height() * 0.15, minPad);
+  m_canvas->setExtent(QgsRectangle(bbox.xMinimum() - padX, bbox.yMinimum() - padY,
+                                   bbox.xMaximum() + padX, bbox.yMaximum() + padY));
+  m_canvas->refresh();
+  return true;
+}

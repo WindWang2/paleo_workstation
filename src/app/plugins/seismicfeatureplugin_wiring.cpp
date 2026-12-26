@@ -412,19 +412,27 @@ void wireOverlayCompanionPick(
   const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtl(controller);
   QObject::connect(overlay, &SeismicSectionMapOverlay::companionObjectClicked, mw,
                    [&shell, safeCtl](const paleo::workspace::DataItemRef &ref) {
-                     if (ref.kind != QLatin1String(paleo::workspace::DataItemKinds::kSeismicSectionObject) ||
-                         ref.id.isEmpty()) return;
-                     if (safeCtl) safeCtl->setActiveSection(ref.id);
-                     shell.triggerCommand(QStringLiteral("view.focusOpenSeismicSectionTab"),
-                                          QVariantMap{{QStringLiteral("sectionId"), ref.id}});
+                     if (ref.id.isEmpty()) return;
+                     if (ref.kind == QLatin1String(paleo::workspace::DataItemKinds::kSeismicSectionObject)) {
+                       if (safeCtl) safeCtl->setActiveSection(ref.id);
+                       shell.triggerCommand(QStringLiteral("view.focusOpenSeismicSectionTab"),
+                                            QVariantMap{{QStringLiteral("sectionId"), ref.id}});
+                     } else if (ref.kind == QLatin1String(paleo::workspace::DataItemKinds::kWellSection)) {
+                       shell.triggerCommand(QStringLiteral("view.focusOpenWellSectionTab"),
+                                            QVariantMap{{QStringLiteral("sectionId"), ref.id}});
+                     }
                    });
   QObject::connect(overlay, &SeismicSectionMapOverlay::companionObjectDoubleClicked, mw,
                    [&shell, safeCtl](const paleo::workspace::DataItemRef &ref) {
-                     if (ref.kind != QLatin1String(paleo::workspace::DataItemKinds::kSeismicSectionObject) ||
-                         ref.id.isEmpty()) return;
-                     if (safeCtl) safeCtl->setActiveSection(ref.id);
-                     shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
-                                          QVariantMap{{QStringLiteral("sectionId"), ref.id}});
+                     if (ref.id.isEmpty()) return;
+                     if (ref.kind == QLatin1String(paleo::workspace::DataItemKinds::kSeismicSectionObject)) {
+                       if (safeCtl) safeCtl->setActiveSection(ref.id);
+                       shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
+                                            QVariantMap{{QStringLiteral("sectionId"), ref.id}});
+                     } else if (ref.kind == QLatin1String(paleo::workspace::DataItemKinds::kWellSection)) {
+                       shell.triggerCommand(QStringLiteral("view.openWellSectionTab"),
+                                            QVariantMap{{QStringLiteral("sectionId"), ref.id}});
+                     }
                    });
 }
 

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "domain/workspace/spatialcompanionfootprint.h"
 #include "ui/host/ipaleoview.h"
 
 #include <QPointer>
@@ -22,6 +23,7 @@ struct WellSectionViewHooks {
   QPointer<SelectionContext> selection;
   QPointer<paleo::workspace::ViewLinkageHub> linkageHub;
   std::function<void(class WellSectionView *)> onViewCreated;
+  std::function<bool(WellSectionPanel *, const QString &sectionId)> loadSection;
 };
 
 // 多实例连井剖面视图（实现 IPaleoView，可嵌入 CompositeViewTab 分屏与主标签页）。
@@ -40,6 +42,9 @@ public:
   void setEmbeddedToolbarVisible(bool visible);
   bool isEmbeddedToolbarVisible() const;
   void publishCompanionFootprint();
+  QString boundSectionId() const { return m_sectionId; }
+  void setCompanionVisualState(paleo::workspace::CompanionVisualState state);
+  paleo::workspace::CompanionVisualState companionVisualState() const { return m_visualState; }
 
   // IPaleoView contract
   QString viewInstanceId() const override { return m_instanceId; }
@@ -70,6 +75,8 @@ private:
   QString m_instanceId;
   WellSectionViewHooks m_hooks;
   paleo::workspace::DataItemRef m_primaryItem;
+  QString m_sectionId;
+  paleo::workspace::CompanionVisualState m_visualState = paleo::workspace::CompanionVisualState::Active;
   WellSectionPanel *m_panel = nullptr;
   paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
   paleo::workspace::ViewStatusReadout m_statusReadout;

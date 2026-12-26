@@ -33,6 +33,8 @@ public:
 
   // 反向定位：well id → 闪烁（3 × 500 ms，主色渐隐）。
   void flashWell(const QString &wellId);
+  // 若目标包围盒完全落在当前可见画布视野外则温和居中（已在视野内或画布不可见则不动）。
+  bool ensureBoundsVisibleIfOutside(double minX, double minY, double maxX, double maxY);
 
 private:
   QPointer<QgsMapCanvas> m_canvas;

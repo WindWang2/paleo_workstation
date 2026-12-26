@@ -164,8 +164,7 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   mapHooks.referenceCanvasCtl = refs.canvasCtl;
   mapHooks.linkageHub = refs.hub;
   mapHooks.onOverlayDropped = std::move(refs.onMapOverlayDropped);
-  const QPointer<PaleoMainWindow> safeMapWin(refs.window);
-  const auto dispatchCompanion = [safeMapWin](const DataItemRef &ref, bool open) {
+  const QPointer<PaleoMainWindow> safeMapWin(refs.window); const auto dispatchCompanion = [safeMapWin](const DataItemRef &ref, bool open) {
     if (!safeMapWin || ref.id.isEmpty()) return;
     const QVariantMap p{{QStringLiteral("sectionId"), ref.id}};
     if (ref.kind == QLatin1String(DataItemKinds::kSeismicSectionObject)) {
@@ -197,12 +196,12 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   WellSectionViewHooks sectionHooks;
   sectionHooks.selection = refs.selection;
   sectionHooks.linkageHub = refs.hub;
+  sectionHooks.loadSection = [safeMapWin](WellSectionPanel *p, const QString &sid) { return safeMapWin && safeMapWin->loadWellSectionIntoPanel(p, sid); };
   QPointer<WellSectionPanel> srcWellSection(refs.wellSectionPanel);
   sectionHooks.onViewCreated = [srcWellSection](WellSectionView *view) {
-    if (!view || !view->panel() || !srcWellSection) return;
+    if (!view || !view->panel() || !srcWellSection || !view->boundSectionId().isEmpty()) return;
     view->panel()->setProjectScope(srcWellSection->projectScope());
-    const auto currentWells = srcWellSection->wells();
-    if (!currentWells.isEmpty()) view->panel()->setSection(currentWells);
+    if (const auto w = srcWellSection->wells(); !w.isEmpty()) view->panel()->setSection(w);
     view->publishCompanionFootprint();
   };
   (void)registry->registerFactory(createWellSectionViewFactory(std::move(sectionHooks)));

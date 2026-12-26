@@ -341,7 +341,7 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildNavTreeSpec() const
     }
     wellRoot.children.append(curveBranch);
   }
-  tops.append(wellRoot);
+  appendWellSectionsNavBranch(wellRoot); tops.append(wellRoot);
 
   // 3. 地震 (Seismic)
   QList<CatalogAsset> seisAssets;

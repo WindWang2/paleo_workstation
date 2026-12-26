@@ -69,7 +69,7 @@ MamclTool::MamclTool( PythonEnvService *env, QObject *parent )
 
 MamclTool::~MamclTool()
 {
-  cleanupPreflight();
+  cleanupPreflight( true );
   // 解包在途析构/中断：只回收本对象 UUID 路径，避免 pkg/ 永久残留。
   discardVerifiedZipCopy();
   if ( !m_extractTmpDir.isEmpty() )
@@ -79,7 +79,7 @@ MamclTool::~MamclTool()
   }
 }
 
-void MamclTool::cleanupPreflight()
+void MamclTool::cleanupPreflight( bool destroying )
 {
   if ( m_preflightTimer )
   {
@@ -93,7 +93,19 @@ void MamclTool::cleanupPreflight()
     m_preflightProc.clear();
     disconnect( proc, nullptr, this, nullptr );
     if ( proc->state() != QProcess::NotRunning )
-      proc->kill();
+    {
+      if ( destroying )
+      {
+        proc->kill();
+        proc->waitForFinished( 500 );
+      }
+      else
+      {
+        connect( proc, &QProcess::finished, proc, &QObject::deleteLater );
+        proc->kill();
+        return;
+      }
+    }
     proc->deleteLater();
   }
 }

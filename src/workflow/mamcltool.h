@@ -65,7 +65,7 @@ class PALEO_DOMAIN_WORKFLOW_EXPORT MamclTool : public QObject
     // 自己的副本并再核一遍哈希，解包读的才是「已校验字节」。
     bool stageVerifiedZipCopy(QString *copyPath, QString *error);
     void discardVerifiedZipCopy();
-    void cleanupPreflight();
+    void cleanupPreflight(bool destroying = false);
 
     PythonEnvService *m_env;
     QPointer<QProcess> m_preflightProc;

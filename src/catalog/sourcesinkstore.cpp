@@ -365,24 +365,91 @@ bool writeSinksLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
   return true;
 }
 
-bool isSafeDraftIdSegment( const QString &raw )
-{
+QPolygonF readOgrRing( OGRGeometryH ring ) {
+  QPolygonF poly;
+  const int nPts = ring ? OGR_G_GetPointCount( ring ) : 0;
+  poly.reserve( nPts );
+  for ( int i = 0; i < nPts; ++i )
+    poly.append( QPointF( OGR_G_GetX( ring, i ), OGR_G_GetY( ring, i ) ) );
+  return closedRing( poly );
+}
+
+QJsonArray ringToJsonArray( const QPolygonF &ring ) {
+  QJsonArray arr;
+  for ( const QPointF &pt : closedRing( ring ) )
+    arr.append( QJsonArray{ pt.x(), pt.y() } );
+  return arr;
+}
+
+bool isSafeDraftIdSegment( const QString &raw ) {
   const QString s = raw.trimmed();
-  if ( s.isEmpty() || s == QLatin1String( "." ) || s == QLatin1String( ".." ) )
+  if ( s.isEmpty() || s != raw || s == QLatin1String( "." ) || s == QLatin1String( ".." ) || QDir::isAbsolutePath( s ) )
     return false;
-  if ( s != raw )
-    return false;
-  if ( QDir::isAbsolutePath( s ) )
-    return false;
-  for ( const QChar ch : s )
-  {
+  for ( const QChar ch : s ) {
     const ushort code = ch.unicode();
-    if ( code < 0x20 || code == 0x7F )
-      return false;
-    if ( ch == QLatin1Char( '/' ) || ch == QLatin1Char( '\\' ) || ch == QLatin1Char( ':' ) )
+    if ( code < 0x20 || code == 0x7F || ch == QLatin1Char( '/' ) || ch == QLatin1Char( '\\' ) || ch == QLatin1Char( ':' ) )
       return false;
   }
   return true;
+}
+
+paleo::Result<QStringList> exportGeoJson( const SystemDocument &doc, const QString &destPath ) {
+  // GeoJSON 原生支持混合 Point + Polygon FeatureCollection，并保留 azimuthDeg 字段。
+  QJsonObject fc;
+  fc.insert( QStringLiteral( "type" ), QStringLiteral( "FeatureCollection" ) );
+  fc.insert( QStringLiteral( "name" ), doc.title.isEmpty() ? doc.binding.unitPath : doc.title );
+  QJsonArray features;
+  for ( const SourceFeature &s : doc.sources ) {
+    QJsonObject geom{ { QStringLiteral( "type" ), QStringLiteral( "Point" ) },
+                      { QStringLiteral( "coordinates" ), QJsonArray{ s.point.x(), s.point.y() } } };
+    QJsonObject props{ { QStringLiteral( "kind" ), QStringLiteral( "source" ) },
+                       { QStringLiteral( "feature_id" ), s.id },
+                       { QStringLiteral( "name" ), s.name },
+                       { QStringLiteral( "azimuthDeg" ), normalizeAzimuthDeg( s.azimuthDeg ) },
+                       { QStringLiteral( "unitId" ), doc.binding.unitId },
+                       { QStringLiteral( "unitPath" ), doc.binding.unitPath } };
+    if ( !s.linkId.isEmpty() ) props.insert( QStringLiteral( "link_id" ), s.linkId );
+    if ( !s.note.isEmpty() ) props.insert( QStringLiteral( "note" ), s.note );
+    if ( s.origin.hasOrigin() ) {
+      props.insert( QStringLiteral( "originKind" ), originKindToString( s.origin.kind ) );
+      if ( !s.origin.sectionId.isEmpty() ) props.insert( QStringLiteral( "originSectionId" ), s.origin.sectionId );
+      if ( !s.origin.sectionTitle.isEmpty() ) props.insert( QStringLiteral( "originSectionTitle" ), s.origin.sectionTitle );
+      if ( !s.origin.markerId.isEmpty() ) props.insert( QStringLiteral( "originMarkerId" ), s.origin.markerId );
+      if ( !s.origin.markerLabel.isEmpty() ) props.insert( QStringLiteral( "originMarkerLabel" ), s.origin.markerLabel );
+      if ( std::isfinite( s.origin.twtMs ) ) props.insert( QStringLiteral( "originTwtMs" ), s.origin.twtMs );
+      if ( std::isfinite( s.origin.depthM ) ) props.insert( QStringLiteral( "originDepthM" ), s.origin.depthM );
+      if ( !s.origin.horizonName.isEmpty() ) props.insert( QStringLiteral( "originHorizon" ), s.origin.horizonName );
+      props.insert( QStringLiteral( "originStale" ), s.origin.originStale );
+      if ( !s.origin.staleReason.isEmpty() ) props.insert( QStringLiteral( "originStaleReason" ), s.origin.staleReason );
+    }
+    features.append( QJsonObject{ { QStringLiteral( "type" ), QStringLiteral( "Feature" ) },
+                                  { QStringLiteral( "geometry" ), geom },
+                                  { QStringLiteral( "properties" ), props } } );
+  }
+  for ( const SinkFeature &k : doc.sinks ) {
+    QJsonArray rings{ ringToJsonArray( k.polygon ) };
+    for ( const QPolygonF &hole : k.holes ) {
+      if ( closedRing( hole ).size() >= 4 ) rings.append( ringToJsonArray( hole ) );
+    }
+    QJsonObject geom{ { QStringLiteral( "type" ), QStringLiteral( "Polygon" ) },
+                      { QStringLiteral( "coordinates" ), rings } };
+    QJsonObject props{ { QStringLiteral( "kind" ), QStringLiteral( "sink" ) },
+                       { QStringLiteral( "feature_id" ), k.id },
+                       { QStringLiteral( "name" ), k.name },
+                       { QStringLiteral( "unitId" ), doc.binding.unitId },
+                       { QStringLiteral( "unitPath" ), doc.binding.unitPath } };
+    if ( !k.linkId.isEmpty() ) props.insert( QStringLiteral( "link_id" ), k.linkId );
+    if ( !k.note.isEmpty() ) props.insert( QStringLiteral( "note" ), k.note );
+    features.append( QJsonObject{ { QStringLiteral( "type" ), QStringLiteral( "Feature" ) },
+                                  { QStringLiteral( "geometry" ), geom },
+                                  { QStringLiteral( "properties" ), props } } );
+  }
+  fc.insert( QStringLiteral( "features" ), features );
+  QString writeErr;
+  if ( !paleoWriteFileAtomic( destPath, QJsonDocument( fc ).toJson( QJsonDocument::Indented ), &writeErr ) )
+    return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.geojson_write_failed" ),
+                                              QStringLiteral( "无法写入 GeoJSON：%1（%2）" ).arg( destPath, writeErr ) );
+  return paleo::Result<QStringList>::ok( QStringList{ destPath } );
 }
 
 } // namespace
@@ -600,66 +667,35 @@ paleo::Result<SystemDocument> SourceSinkStore::readGpkg( const QString &gpkgPath
     {
       FeaturePtr feat( raw );
       OGRGeometryH geom = OGR_F_GetGeometryRef( feat.get() );
-      if ( !geom )
-        continue;
+      if ( !geom ) continue;
       const OGRwkbGeometryType flatType = wkbFlatten( OGR_G_GetGeometryType( geom ) );
       QVector<OGRGeometryH> polygons;
-      if ( flatType == wkbPolygon )
-      {
-        polygons.append( geom );
-      }
-      else if ( flatType == wkbMultiPolygon )
-      {
-        const int nPolys = OGR_G_GetGeometryCount( geom );
-        for ( int p = 0; p < nPolys; ++p )
-        {
-          if ( OGRGeometryH sub = OGR_G_GetGeometryRef( geom, p ) )
-            polygons.append( sub );
-        }
-      }
-      else
-      {
-        continue;
-      }
+      if ( flatType == wkbPolygon ) polygons.append( geom );
+      else if ( flatType == wkbMultiPolygon ) {
+        for ( int p = 0; p < OGR_G_GetGeometryCount( geom ); ++p )
+          if ( OGRGeometryH sub = OGR_G_GetGeometryRef( geom, p ) ) polygons.append( sub );
+      } else continue;
       const QString baseId = readStringField( feat.get(), "feature_id" );
       const QString baseName = readStringField( feat.get(), "name" );
       const QString baseLinkId = readStringField( feat.get(), "link_id" );
       const QString baseNote = readStringField( feat.get(), "note" );
       const QString baseFill = readStringField( feat.get(), "fill_hex" );
       const QString baseStroke = readStringField( feat.get(), "stroke_hex" );
-      for ( int pIdx = 0; pIdx < polygons.size(); ++pIdx )
-      {
+      for ( int pIdx = 0; pIdx < polygons.size(); ++pIdx ) {
         OGRGeometryH polyGeom = polygons[pIdx];
         const int nRings = OGR_G_GetGeometryCount( polyGeom );
-        if ( nRings <= 0 )
-          continue;
-        OGRGeometryH outerRing = OGR_G_GetGeometryRef( polyGeom, 0 );
-        if ( !outerRing )
-          continue;
+        OGRGeometryH outerRing = nRings > 0 ? OGR_G_GetGeometryRef( polyGeom, 0 ) : nullptr;
+        if ( !outerRing ) continue;
         SinkFeature k;
         k.id = ( baseId.isEmpty() || pIdx > 0 ) ? nextSinkId( doc ) : baseId;
         k.name = baseName;
-        const int nPts = OGR_G_GetPointCount( outerRing );
-        for ( int i = 0; i < nPts; ++i )
-          k.polygon.append( QPointF( OGR_G_GetX( outerRing, i ), OGR_G_GetY( outerRing, i ) ) );
-        k.polygon = closedRing( k.polygon );
-        for ( int r = 1; r < nRings; ++r )
-        {
-          OGRGeometryH innerRing = OGR_G_GetGeometryRef( polyGeom, r );
-          if ( !innerRing )
-            continue;
-          QPolygonF hole;
-          const int nHolePts = OGR_G_GetPointCount( innerRing );
-          for ( int i = 0; i < nHolePts; ++i )
-            hole.append( QPointF( OGR_G_GetX( innerRing, i ), OGR_G_GetY( innerRing, i ) ) );
-          hole = closedRing( hole );
-          if ( hole.size() >= 4 )
-            k.holes.append( std::move( hole ) );
+        k.polygon = readOgrRing( outerRing );
+        for ( int r = 1; r < nRings; ++r ) {
+          QPolygonF hole = readOgrRing( OGR_G_GetGeometryRef( polyGeom, r ) );
+          if ( hole.size() >= 4 ) k.holes.append( std::move( hole ) );
         }
-        k.linkId = baseLinkId;
-        k.note = baseNote;
-        k.fillColorHex = baseFill;
-        k.strokeColorHex = baseStroke;
+        k.linkId = baseLinkId; k.note = baseNote;
+        k.fillColorHex = baseFill; k.strokeColorHex = baseStroke;
         doc.sinks.append( std::move( k ) );
       }
     }
@@ -760,144 +796,24 @@ paleo::Result<QStringList> SourceSinkStore::exportVector( const SystemDocument &
   }
 
   if ( fmt == QLatin1String( "geojson" ) )
-  {
-    // GeoJSON 原生支持混合 Point + Polygon FeatureCollection，并保留 azimuthDeg 字段。
-    QJsonObject fc;
-    fc.insert( QStringLiteral( "type" ), QStringLiteral( "FeatureCollection" ) );
-    fc.insert( QStringLiteral( "name" ), doc.title.isEmpty() ? doc.binding.unitPath : doc.title );
-    QJsonArray features;
-
-    for ( const SourceFeature &s : doc.sources )
-    {
-      QJsonObject geom;
-      geom.insert( QStringLiteral( "type" ), QStringLiteral( "Point" ) );
-      QJsonArray coords;
-      coords.append( s.point.x() );
-      coords.append( s.point.y() );
-      geom.insert( QStringLiteral( "coordinates" ), coords );
-
-      QJsonObject props;
-      props.insert( QStringLiteral( "kind" ), QStringLiteral( "source" ) );
-      props.insert( QStringLiteral( "feature_id" ), s.id );
-      props.insert( QStringLiteral( "name" ), s.name );
-      props.insert( QStringLiteral( "azimuthDeg" ), normalizeAzimuthDeg( s.azimuthDeg ) );
-      props.insert( QStringLiteral( "unitId" ), doc.binding.unitId );
-      props.insert( QStringLiteral( "unitPath" ), doc.binding.unitPath );
-      if ( !s.linkId.isEmpty() )
-        props.insert( QStringLiteral( "link_id" ), s.linkId );
-      if ( !s.note.isEmpty() )
-        props.insert( QStringLiteral( "note" ), s.note );
-      if ( s.origin.hasOrigin() )
-      {
-        props.insert( QStringLiteral( "originKind" ), originKindToString( s.origin.kind ) );
-        if ( !s.origin.sectionId.isEmpty() ) props.insert( QStringLiteral( "originSectionId" ), s.origin.sectionId );
-        if ( !s.origin.sectionTitle.isEmpty() ) props.insert( QStringLiteral( "originSectionTitle" ), s.origin.sectionTitle );
-        if ( !s.origin.markerId.isEmpty() ) props.insert( QStringLiteral( "originMarkerId" ), s.origin.markerId );
-        if ( !s.origin.markerLabel.isEmpty() ) props.insert( QStringLiteral( "originMarkerLabel" ), s.origin.markerLabel );
-        if ( std::isfinite( s.origin.twtMs ) ) props.insert( QStringLiteral( "originTwtMs" ), s.origin.twtMs );
-        if ( std::isfinite( s.origin.depthM ) ) props.insert( QStringLiteral( "originDepthM" ), s.origin.depthM );
-        if ( !s.origin.horizonName.isEmpty() ) props.insert( QStringLiteral( "originHorizon" ), s.origin.horizonName );
-        props.insert( QStringLiteral( "originStale" ), s.origin.originStale );
-        if ( !s.origin.staleReason.isEmpty() ) props.insert( QStringLiteral( "originStaleReason" ), s.origin.staleReason );
-      }
-
-      QJsonObject f;
-      f.insert( QStringLiteral( "type" ), QStringLiteral( "Feature" ) );
-      f.insert( QStringLiteral( "geometry" ), geom );
-      f.insert( QStringLiteral( "properties" ), props );
-      features.append( f );
-    }
-
-    for ( const SinkFeature &k : doc.sinks )
-    {
-      QJsonObject geom;
-      geom.insert( QStringLiteral( "type" ), QStringLiteral( "Polygon" ) );
-      QJsonArray ringArr;
-      const QPolygonF ring = closedRing( k.polygon );
-      for ( const QPointF &pt : ring )
-      {
-        QJsonArray xy;
-        xy.append( pt.x() );
-        xy.append( pt.y() );
-        ringArr.append( xy );
-      }
-      QJsonArray rings;
-      rings.append( ringArr );
-      for ( const QPolygonF &hole : k.holes )
-      {
-        const QPolygonF holeRing = closedRing( hole );
-        if ( holeRing.size() < 4 )
-          continue;
-        QJsonArray holeArr;
-        for ( const QPointF &pt : holeRing )
-        {
-          QJsonArray xy;
-          xy.append( pt.x() );
-          xy.append( pt.y() );
-          holeArr.append( xy );
-        }
-        rings.append( holeArr );
-      }
-      geom.insert( QStringLiteral( "coordinates" ), rings );
-
-      QJsonObject props;
-      props.insert( QStringLiteral( "kind" ), QStringLiteral( "sink" ) );
-      props.insert( QStringLiteral( "feature_id" ), k.id );
-      props.insert( QStringLiteral( "name" ), k.name );
-      props.insert( QStringLiteral( "unitId" ), doc.binding.unitId );
-      props.insert( QStringLiteral( "unitPath" ), doc.binding.unitPath );
-      if ( !k.linkId.isEmpty() )
-        props.insert( QStringLiteral( "link_id" ), k.linkId );
-      if ( !k.note.isEmpty() )
-        props.insert( QStringLiteral( "note" ), k.note );
-
-      QJsonObject f;
-      f.insert( QStringLiteral( "type" ), QStringLiteral( "Feature" ) );
-      f.insert( QStringLiteral( "geometry" ), geom );
-      f.insert( QStringLiteral( "properties" ), props );
-      features.append( f );
-    }
-
-    fc.insert( QStringLiteral( "features" ), features );
-    QString writeErr;
-    if ( !paleoWriteFileAtomic( destPath, QJsonDocument( fc ).toJson( QJsonDocument::Indented ),
-                                &writeErr ) )
-      return paleo::Result<QStringList>::error(
-          QStringLiteral( "sourcesink.geojson_write_failed" ),
-          QStringLiteral( "无法写入 GeoJSON：%1（%2）" ).arg( destPath, writeErr ) );
-    return paleo::Result<QStringList>::ok( QStringList{ destPath } );
-  }
+    return exportGeoJson( doc, destPath );
 
   return paleo::Result<QStringList>::error(
       QStringLiteral( "sourcesink.unsupported_format" ),
       QStringLiteral( "不支持的矢量导出格式：%1" ).arg( format ) );
 }
 
-QString SourceSinkStore::workingCopyPath( const QString &draftId ) const
-{
-  if ( m_projectDir.trimmed().isEmpty() || !isSafeDraftIdSegment( draftId ) )
-    return QString();
-  const QString rootPath = QDir::cleanPath(
-      QDir( m_projectDir ).absoluteFilePath( QStringLiteral( "artifacts/working/source_sink" ) ) );
-  const QString candidate = QDir::cleanPath(
-      QDir( rootPath ).filePath( QStringLiteral( "%1/%2" ).arg( draftId, payloadFileName() ) ) );
-  const QString rootPrefix = rootPath.endsWith( QLatin1Char( '/' ) )
-                                 ? rootPath
-                                 : ( rootPath + QLatin1Char( '/' ) );
-  if ( !candidate.startsWith( rootPrefix ) )
-    return QString();
+QString SourceSinkStore::workingCopyPath( const QString &draftId ) const {
+  if ( m_projectDir.trimmed().isEmpty() || !isSafeDraftIdSegment( draftId ) ) return QString();
+  const QString rootPath = QDir::cleanPath( QDir( m_projectDir ).absoluteFilePath( QStringLiteral( "artifacts/working/source_sink" ) ) );
+  const QString candidate = QDir::cleanPath( QDir( rootPath ).filePath( QStringLiteral( "%1/%2" ).arg( draftId, payloadFileName() ) ) );
+  const QString rootPrefix = rootPath.endsWith( QLatin1Char( '/' ) ) ? rootPath : ( rootPath + QLatin1Char( '/' ) );
+  if ( !candidate.startsWith( rootPrefix ) ) return QString();
   const QString canonicalRoot = QFileInfo( rootPath ).canonicalFilePath();
-  if ( !canonicalRoot.isEmpty() )
-  {
+  if ( !canonicalRoot.isEmpty() ) {
     const QString canonicalDraft = QFileInfo( QFileInfo( candidate ).absolutePath() ).canonicalFilePath();
-    if ( !canonicalDraft.isEmpty() )
-    {
-      const QString cPrefix = canonicalRoot.endsWith( QLatin1Char( '/' ) )
-                                  ? canonicalRoot
-                                  : ( canonicalRoot + QLatin1Char( '/' ) );
-      if ( !canonicalDraft.startsWith( cPrefix ) )
-        return QString();
-    }
+    const QString cPrefix = canonicalRoot.endsWith( QLatin1Char( '/' ) ) ? canonicalRoot : ( canonicalRoot + QLatin1Char( '/' ) );
+    if ( !canonicalDraft.isEmpty() && !canonicalDraft.startsWith( cPrefix ) ) return QString();
   }
   return candidate;
 }

@@ -123,6 +123,7 @@ private slots:
   void allV28EndpointsAndFallbacks();
   void multipartNullDataAndForeignTypeCodeRejection();
   void allowTestHttpToggleInvalidatesCachedConnection();
+  void ticketOverrideAndBearerValidationAndRedaction();
 };
 
 void TestVdbWireQueryV28::allV28EndpointsAndFallbacks() {
@@ -436,6 +437,64 @@ void TestVdbWireQueryV28::allowTestHttpToggleInvalidatesCachedConnection() {
   const auto secondErr = gw.decryptTicket(QStringLiteral("ticket-1"), &tu);
   QCOMPARE(secondErr.kind, VdbErrorKind::Configuration);
   QCOMPARE(decryptCalls, 1);
+}
+
+void TestVdbWireQueryV28::ticketOverrideAndBearerValidationAndRedaction() {
+  int requestCount = 0;
+  MockHttpServer server([&](const RecordedRequest &req) -> MockResponse {
+    ++requestCount;
+    if (req.path == QLatin1String("/exchange/searchAllPackageList")) {
+      const QJsonObject env{
+          {QStringLiteral("code"), 500},
+          {QStringLiteral("msg"), QStringLiteral("rejected override-secret-token-42")},
+          {QStringLiteral("data"), QJsonValue::Null},
+      };
+      return {200, "application/json", QJsonDocument(env).toJson(QJsonDocument::Compact)};
+    }
+    if (req.path == QLatin1String("/user/generateVDBTicket")) {
+      const QJsonObject env{
+          {QStringLiteral("code"), 401},
+          {QStringLiteral("msg"), QStringLiteral("bad token bearer-secret-99")},
+          {QStringLiteral("data"), QJsonValue::Null},
+      };
+      return {200, "application/json", QJsonDocument(env).toJson(QJsonDocument::Compact)};
+    }
+    return {404, "text/plain", "not found"};
+  });
+  QVERIFY(server.start());
+
+  VdbGateway gw;
+  gw.applySettings(makeSettings(server.port()));
+
+  // CRLF 注入的 override ticket 和 Bearer Token 必须在发包前被拒绝。
+  gw.setTicketOverride(QByteArray("good\r\nX-Injected: 1"));
+  QVector<VdbPackage> pkgs;
+  const auto crlfOverrideErr = gw.allPackages(1, 10, {}, {}, &pkgs, nullptr);
+  QCOMPARE(crlfOverrideErr.kind, VdbErrorKind::InvalidInput);
+  QCOMPARE(requestCount, 0);
+
+  QString outTicket;
+  const auto crlfBearerErr = gw.generateVdbTicket(QStringLiteral("tok\r\nX-Evil: 1"),
+                                                  QStringLiteral("PaleoLithofacies"),
+                                                  QStringLiteral("1.0.0"), &outTicket);
+  QCOMPARE(crlfBearerErr.kind, VdbErrorKind::InvalidInput);
+  QCOMPARE(requestCount, 0);
+
+  // 合法 override ticket 在服务端回显时必须被脱敏，不得泄露到错误消息。
+  gw.setTicketOverride(QByteArray("override-secret-token-42"));
+  const auto overrideFail = gw.allPackages(1, 10, {}, {}, &pkgs, nullptr);
+  QCOMPARE(overrideFail.kind, VdbErrorKind::RemoteFailure);
+  QVERIFY(!overrideFail.message.contains(QStringLiteral("override-secret-token-42")));
+  QVERIFY(overrideFail.message.contains(QStringLiteral("[redacted]")));
+  gw.setTicketOverride({});
+
+  // 合法 Bearer Token 在服务端回显时也必须被脱敏。
+  const auto bearerFail = gw.generateVdbTicket(QStringLiteral("bearer-secret-99"),
+                                               QStringLiteral("PaleoLithofacies"),
+                                               QStringLiteral("1.0.0"), &outTicket);
+  QCOMPARE(bearerFail.kind, VdbErrorKind::RemoteFailure);
+  QVERIFY(!bearerFail.message.contains(QStringLiteral("bearer-secret-99")));
+  QVERIFY(bearerFail.message.contains(QStringLiteral("[redacted]")));
 }
 
 QTEST_MAIN(TestVdbWireQueryV28)

@@ -218,14 +218,17 @@ VdbError VdbWireQuery::mergeChunks(const QString &fileId) {
 // V2.8 §4.16 GET /user/generateVDBTicket（使用协同平台 Bearer Token）
 VdbError VdbWireQuery::generateVdbTicket(const QString &bearerToken, const QString &software,
                                          const QString &softwareVersion, QString *outTicket) {
-  if (bearerToken.trimmed().isEmpty() || software.trimmed().isEmpty() || softwareVersion.trimmed().isEmpty())
+  const QByteArray trimmedToken = bearerToken.trimmed().toUtf8();
+  if (trimmedToken.isEmpty() || software.trimmed().isEmpty() || softwareVersion.trimmed().isEmpty())
     return makeV28Error(VdbErrorKind::InvalidInput, QStringLiteral("Missing bearer token or software identity"));
+  if (!isValidHeaderToken(trimmedToken))
+    return makeV28Error(VdbErrorKind::InvalidInput, QStringLiteral("Invalid bearer token"));
   const VdbError cfgErr = rebuild();
   if (cfgErr.has()) return cfgErr;
   QUrlQuery query;
   addNonEmptyQuery(query, "software", software.trimmed());
   addNonEmptyQuery(query, "softwareVersion", softwareVersion.trimmed());
-  const QByteArray auth = "Bearer " + bearerToken.trimmed().toUtf8();
+  const QByteArray auth = "Bearer " + trimmedToken;
   QJsonValue data;
   const VdbError err = getWithAuth("/user/generateVDBTicket", query, "Authorization", auth, &data);
   if (err.has()) return err;
@@ -326,6 +329,8 @@ VdbError VdbWireQuery::decryptTicket(const QString &ticket, VdbTicketUser *out) 
   if (cfgErr.has()) return cfgErr;
   QString token = ticket;
   if (token.isEmpty()) {
+    if (m_ticketOverrideInvalid)
+      return makeV28Error(VdbErrorKind::InvalidInput, QStringLiteral("Invalid VDB ticket override"));
     token = QString::fromUtf8(activeTicket());
     if (token.isEmpty()) {
       const VdbError authErr = authenticate();

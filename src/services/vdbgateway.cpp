@@ -522,6 +522,9 @@ VdbError VdbGateway::submit(const QVector<VdbUploadItem> &items, const QStringLi
 
 void VdbGateway::setTicketOverride(const QByteArray &ticket) {
   impl->wireQuery.setTicketOverride(ticket);
+  // engine::Transport（vendor/Data_service）当前未提供外部票据覆盖接口；
+  // 切换覆盖票据时先清空既有 helper 会话，避免旧凭据继续复用。
+  if (impl->transport) impl->transport->clearSession();
 }
 
 VdbError VdbGateway::multipartState(const QString &fileName, qint64 totalBytes, qint64 partBytes,

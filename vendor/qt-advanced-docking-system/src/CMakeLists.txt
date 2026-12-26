@@ -50,13 +50,9 @@ set(ads_DEP_LIBS
     Widgets
 )
 
-# Qt 6.9+ provides the required private GUI headers through the GuiPrivate
-# component. Request it explicitly on supported Unix platforms.
-if(UNIX AND NOT APPLE
-   AND QT_VERSION_MAJOR STREQUAL "6"
-   AND QT_VERSION_MINOR GREATER_EQUAL 9)
-    list(APPEND ads_DEP_LIBS GuiPrivate)
-endif()
+# Qt 6.2+ uses public QNativeInterface::QX11Application in ads_globals.cpp
+# instead of private qpa/qplatformnativeinterface.h, so GuiPrivate (and its
+# XKB dependency on Linux) is not required.
 
 find_package(
     Qt${QT_VERSION_MAJOR}
@@ -259,7 +255,7 @@ target_include_directories(
 if(UNIX AND NOT APPLE
    AND (QT_VERSION_MAJOR STREQUAL "5"
         OR (QT_VERSION_MAJOR STREQUAL "6"
-            AND QT_VERSION_MINOR GREATER_EQUAL 9)))
+            AND QT_VERSION_MINOR LESS 2)))
     target_include_directories(${library_name}
         PRIVATE
             ${Qt${QT_VERSION_MAJOR}Gui_PRIVATE_INCLUDE_DIRS}
@@ -278,15 +274,7 @@ target_link_libraries(
         Qt${QT_VERSION_MAJOR}::Widgets
 )
 
-# ADS uses private Qt GUI APIs on Unix systems other than macOS,
-# specifically qpa/qplatformnativeinterface.h.
-if(UNIX AND NOT APPLE AND QT_VERSION_MAJOR STREQUAL "6")
-    target_link_libraries(
-        ${library_name}
-        PRIVATE
-            Qt6::GuiPrivate
-    )
-endif()
+# Qt 6.2+ uses public QNativeInterface::QX11Application instead of Qt6::GuiPrivate.
 
 # ---------------------------------------------------------------------------
 # Platform-specific dependencies

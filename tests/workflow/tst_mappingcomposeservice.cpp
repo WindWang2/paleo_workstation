@@ -276,8 +276,10 @@ private slots:
     // QGIS/GDAL 地图代数仍留在既有债面 TU；组件编排面不得成为新的直连面。
     QVERIFY(!implementation.contains(QRegularExpression(QStringLiteral("\\bQgs[A-Za-z0-9_]*"))));
     QVERIFY(!header.contains(QRegularExpression(QStringLiteral("\\bQgs[A-Za-z0-9_]*"))));
-    QVERIFY(implementation.contains(QStringLiteral("cb.compute = [compute]")));
-    QVERIFY(!implementation.contains(QStringLiteral("cb.compute = [this]")));
+    QVERIFY(implementation.contains(
+        QRegularExpression(QStringLiteral(R"(cb\.compute\s*=\s*\[compute\])"))));
+    QVERIFY(!implementation.contains(
+        QRegularExpression(QStringLiteral(R"(cb\.compute\s*=\s*\[[^\]]*\bthis\b[^\]]*\])"))));
 
     const QString debtAdapter = repoFile("src/workflow/mappingworkbench_compose.cpp");
     QVERIFY(debtAdapter.contains(QStringLiteral("MappingComposeService::computeCompose")));
@@ -291,7 +293,8 @@ private slots:
     // 上面的既有债面计算 TU。repo qgis/ 封装头通道本身不是散布违规。
     const QString hostAdapter = repoFile("src/workflow/mappingworkbench_composeadapter.cpp");
     QVERIFY(hostAdapter.contains(QStringLiteral("void MappingWorkbench::wireComposeService")));
-    QVERIFY(hostAdapter.contains(QStringLiteral("hooks.compute = []")));
+    QVERIFY(hostAdapter.contains(
+        QRegularExpression(QStringLiteral(R"(hooks\.compute\s*=\s*\[\s*\])"))));
     QVERIFY(hostAdapter.contains(QStringLiteral("instantiateRuntimeInfo")));
     QVERIFY(hostAdapter.contains(QStringLiteral("void MappingWorkbench::publishFactorAlias")));
     QVERIFY(!hostAdapter.contains(QStringLiteral("#include <qgs")));

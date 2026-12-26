@@ -322,7 +322,7 @@ QString folderEstimateText(const QVector<FolderPreviewRow> &rows,
   if (selectedSkip > 0)
     tails.append(QObject::tr("本次跳过 %1").arg(selectedSkip));
   if (!tails.isEmpty())
-    text += QLatin1String("（") + tails.join(QStringLiteral("，")) + QLatin1String("）");
+    text += QStringLiteral("（") + tails.join(QStringLiteral("，")) + QStringLiteral("）");
   return text;
 }
 

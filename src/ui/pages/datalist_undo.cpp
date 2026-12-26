@@ -430,7 +430,7 @@ QString DataListPanel::receiptStatusText(const paleo::dataops::BatchReceipt &r) 
   using paleo::dataops::OpOutcome;
   if (r.historyInvalidated)
     return tr("操作失败且留有部分变化，撤销历史已作废：%1")
-        .arg(r.failureLines().join(QLatin1String("；")));
+        .arg(r.failureLines().join(QStringLiteral("；")));
   if (r.anyFailure())
   {
     // 阶段 token 映射为中文（不把内部标识直接拼给用户）。

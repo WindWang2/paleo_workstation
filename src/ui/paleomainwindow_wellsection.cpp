@@ -100,6 +100,28 @@ void syncDockWellSectionFootprint(paleo::workspace::ViewLinkageHub *hub,
   fp.features.append(std::move(feat));
   hub->publishFootprint(fp);
 }
+
+void wireWellSectionDockFootprintLifecycle(PaleoMainWindow *win,
+                                           PaleoDockWidget *dock,
+                                           WellSectionPanel *panel,
+                                           WellSectionMapBand *band)
+{
+  if (!win || !dock) return;
+  const auto clearDockFootprint = [win, band] {
+    if (auto *hub = win->linkageHub())
+      hub->clearViewFootprints(QStringLiteral("wellSectionDock"));
+    if (band)
+      band->setSectionPath({});
+  };
+  QObject::connect(dock, &QDockWidget::visibilityChanged, win,
+                   [win, panel, band, clearDockFootprint](bool visible) {
+                     if (visible)
+                       syncDockWellSectionFootprint(win->linkageHub(), panel, band);
+                     else
+                       clearDockFootprint();
+                   });
+  QObject::connect(dock, &QObject::destroyed, win, clearDockFootprint);
+}
 } // namespace
 
 #include <memory>
@@ -466,11 +488,11 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
   };
   connect(panel, &WellSectionPanel::wellIdsChanged, this,
           [syncBand](const QStringList &) { syncBand(); });
-  connect(panel, &WellSectionPanel::wellClicked, this,
-          [band](const QString &id) {
-            if (band)
-              band->flashWell(id);
-          });
+  connect(panel, &WellSectionPanel::wellClicked, this, [band](const QString &id) {
+    if (band)
+      band->flashWell(id);
+  });
+  wireWellSectionDockFootprintLifecycle(this, m_wellSectionDock, panel, band);
   // 图片锚双击（方向 79）：预览 + 深度输入 → catalog 就地更新（updateVersionExtra
   // 通道，审计进 #history）；changed() 的防抖重载链让剖面随新锚深重摆。
   connect(panel, &WellSectionPanel::imageAnchorEditRequested, this,

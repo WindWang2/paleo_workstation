@@ -300,6 +300,134 @@ void wireMapOverlayLinkage(
   });
 }
 
+void publishSeismicSectionObjectFootprints(
+    paleo::workspace::ViewLinkageHub *hub,
+    paleo::seismicobj::SeismicSectionObjectController *ctl,
+    const QSet<QString> &openSectionIds,
+    QSet<QString> &publishedObjIds) {
+  if (!hub || !ctl) return;
+  using namespace paleo::workspace;
+  LinkageChannel targetCh = hub->viewChannel(QStringLiteral("surface.compose"));
+  if (targetCh == LinkageChannel::None) targetCh = LinkageChannel::A;
+  const QString activeId = ctl->activeSectionId();
+  QSet<QString> nextIds;
+  for (const auto &sec : ctl->collection().sections) {
+    const QString objViewId = QStringLiteral("object.seismic_section:") + sec.id;
+    if (!sec.planar.isValid() || !sec.planar.visibleOnMap) {
+      hub->clearViewFootprints(objViewId);
+      continue;
+    }
+    QVector<QPointF> lineVerts;
+    lineVerts.reserve(sec.planar.polyline.size());
+    for (const auto &pt : sec.planar.polyline) {
+      if (std::isfinite(pt.first) && std::isfinite(pt.second)) lineVerts.append(QPointF(pt.first, pt.second));
+    }
+    if (lineVerts.size() < 2) {
+      hub->clearViewFootprints(objViewId);
+      continue;
+    }
+    nextIds.insert(sec.id);
+    const CompanionVisualState vState =
+        (sec.id == activeId)
+            ? CompanionVisualState::Active
+            : (openSectionIds.contains(sec.id) ? CompanionVisualState::OpenInactive
+                                               : CompanionVisualState::ReferenceVisible);
+    const DataItemRef objRef{QString::fromLatin1(DataItemKinds::kSeismicSectionObject), sec.id, {}, {}};
+    SpatialCompanionFootprint lineFp;
+    lineFp.viewInstanceId = objViewId;
+    lineFp.footprintId = QStringLiteral("section_line");
+    lineFp.objectRef = objRef;
+    lineFp.visualState = vState;
+    lineFp.title = QCoreApplication::translate("SeismicSectionView", "地震剖面 · %1").arg(sec.name);
+    lineFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismicSection);
+    lineFp.channel = targetCh;
+    lineFp.geometryKind = CompanionGeometryKind::Polyline;
+    lineFp.crsWktOrAuthId = sec.planar.crs;
+    lineFp.strokeWidthMm = (vState == CompanionVisualState::Active) ? 1.1 : 0.65;
+    lineFp.dashed = (vState == CompanionVisualState::ReferenceVisible);
+    lineFp.snappable = true;
+    CompanionFeature feat;
+    feat.featureKey = sec.id;
+    const QString baseLbl = sec.lineCode.isEmpty() ? sec.name : sec.lineCode;
+    feat.label = (!sec.planar.startLabel.isEmpty() && !sec.planar.endLabel.isEmpty())
+                     ? QStringLiteral("%1 (%2-%3)").arg(baseLbl, sec.planar.startLabel, sec.planar.endLabel)
+                     : baseLbl;
+    feat.vertices = std::move(lineVerts);
+    feat.role = QStringLiteral("seismic_section_line");
+    feat.attributes.insert(QStringLiteral("sectionId"), sec.id);
+    feat.attributes.insert(QStringLiteral("sectionName"), sec.name);
+    feat.attributes.insert(QStringLiteral("lineCode"), sec.lineCode);
+    lineFp.features.append(std::move(feat));
+    hub->publishFootprint(lineFp);
+
+    QVector<CompanionFeature> mkFeats;
+    for (const auto &mk : sec.markers) {
+      if (!mk.visible) continue;
+      double mx = mk.mapX, my = mk.mapY;
+      if (!(std::isfinite(mx) && std::isfinite(my))) {
+        if (!sec.planar.pointAtFraction(mk.traceFrac, &mx, &my)) continue;
+      }
+      if (!(std::isfinite(mx) && std::isfinite(my))) continue;
+      CompanionFeature mf;
+      mf.featureKey = mk.id;
+      mf.label = mk.name;
+      mf.vertices = {QPointF(mx, my)};
+      mf.role = QStringLiteral("seismic_marker");
+      mf.attributes.insert(QStringLiteral("sectionId"), sec.id);
+      mf.attributes.insert(QStringLiteral("markerId"), mk.id);
+      mf.attributes.insert(QStringLiteral("twtMs"), mk.twtMs);
+      mkFeats.append(std::move(mf));
+    }
+    if (!mkFeats.isEmpty()) {
+      SpatialCompanionFootprint mkFp;
+      mkFp.viewInstanceId = objViewId;
+      mkFp.footprintId = QStringLiteral("section_markers");
+      mkFp.objectRef = objRef;
+      mkFp.visualState = vState;
+      mkFp.title = QCoreApplication::translate("SeismicSectionView", "剖面标注点 · %1").arg(sec.name);
+      mkFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismicSection);
+      mkFp.channel = targetCh;
+      mkFp.geometryKind = CompanionGeometryKind::Point;
+      mkFp.crsWktOrAuthId = sec.planar.crs;
+      mkFp.snappable = true;
+      mkFp.features = std::move(mkFeats);
+      hub->publishFootprint(mkFp);
+    } else {
+      hub->removeFootprint(objViewId, QStringLiteral("section_markers"));
+    }
+  }
+  for (const QString &oldId : publishedObjIds) {
+    if (!nextIds.contains(oldId)) {
+      hub->clearViewFootprints(QStringLiteral("object.seismic_section:") + oldId);
+    }
+  }
+  publishedObjIds = nextIds;
+}
+
+void wireOverlayCompanionPick(
+    QWidget *mw,
+    paleo::host::IPaleoShellHost &shell,
+    paleo::seismicobj::SeismicSectionObjectController *controller,
+    SeismicSectionMapOverlay *overlay) {
+  const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtl(controller);
+  QObject::connect(overlay, &SeismicSectionMapOverlay::companionObjectClicked, mw,
+                   [&shell, safeCtl](const paleo::workspace::DataItemRef &ref) {
+                     if (ref.kind != QLatin1String(paleo::workspace::DataItemKinds::kSeismicSectionObject) ||
+                         ref.id.isEmpty()) return;
+                     if (safeCtl) safeCtl->setActiveSection(ref.id);
+                     shell.triggerCommand(QStringLiteral("view.focusOpenSeismicSectionTab"),
+                                          QVariantMap{{QStringLiteral("sectionId"), ref.id}});
+                   });
+  QObject::connect(overlay, &SeismicSectionMapOverlay::companionObjectDoubleClicked, mw,
+                   [&shell, safeCtl](const paleo::workspace::DataItemRef &ref) {
+                     if (ref.kind != QLatin1String(paleo::workspace::DataItemKinds::kSeismicSectionObject) ||
+                         ref.id.isEmpty()) return;
+                     if (safeCtl) safeCtl->setActiveSection(ref.id);
+                     shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
+                                          QVariantMap{{QStringLiteral("sectionId"), ref.id}});
+                   });
+}
+
 void attachWindowSeismicSectionObjects(
     paleo::host::IPaleoAppContext &app,
     paleo::host::IPaleoShellHost &shell,
@@ -358,26 +486,7 @@ void attachWindowSeismicSectionObjects(
                      });
     QObject::connect(overlay, &SeismicSectionMapOverlay::mapPointClicked, controller,
                      &paleo::seismicobj::SeismicSectionObjectController::onMapPointClicked);
-    QObject::connect(overlay, &SeismicSectionMapOverlay::companionObjectClicked, mw,
-                     [&shell, safeCtl](const paleo::workspace::DataItemRef &ref) {
-                       if (ref.kind != QLatin1String(paleo::workspace::DataItemKinds::kSeismicSectionObject) ||
-                           ref.id.isEmpty()) {
-                         return;
-                       }
-                       if (safeCtl) safeCtl->setActiveSection(ref.id);
-                       shell.triggerCommand(QStringLiteral("view.focusOpenSeismicSectionTab"),
-                                            QVariantMap{{QStringLiteral("sectionId"), ref.id}});
-                     });
-    QObject::connect(overlay, &SeismicSectionMapOverlay::companionObjectDoubleClicked, mw,
-                     [&shell, safeCtl](const paleo::workspace::DataItemRef &ref) {
-                       if (ref.kind != QLatin1String(paleo::workspace::DataItemKinds::kSeismicSectionObject) ||
-                           ref.id.isEmpty()) {
-                         return;
-                       }
-                       if (safeCtl) safeCtl->setActiveSection(ref.id);
-                       shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
-                                            QVariantMap{{QStringLiteral("sectionId"), ref.id}});
-                     });
+    wireOverlayCompanionPick(mw, shell, controller, overlay);
     QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::mapCursorPositionChanged,
                      overlay, &SeismicSectionMapOverlay::setSectionCursor);
     QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::mapFocusRequested,
@@ -435,112 +544,12 @@ void attachWindowSeismicSectionObjects(
                                          safeCtlForViews->activeMarkerId(),
                                          safeCtlForViews->activeZoneId());
       }
-      if (!safeHubForObjs) return;
-      using namespace paleo::workspace;
-      LinkageChannel targetCh = safeHubForObjs->viewChannel(QStringLiteral("surface.compose"));
-      if (targetCh == LinkageChannel::None) targetCh = LinkageChannel::A;
-      const QString activeId = safeCtlForViews->activeSectionId();
-      QSet<QString> nextIds;
-      for (const auto &sec : safeCtlForViews->collection().sections) {
-        const QString objViewId = QStringLiteral("object.seismic_section:") + sec.id;
-        if (!sec.planar.isValid() || !sec.planar.visibleOnMap) {
-          safeHubForObjs->clearViewFootprints(objViewId);
-          continue;
-        }
-        QVector<QPointF> lineVerts;
-        lineVerts.reserve(sec.planar.polyline.size());
-        for (const auto &pt : sec.planar.polyline) {
-          if (std::isfinite(pt.first) && std::isfinite(pt.second)) lineVerts.append(QPointF(pt.first, pt.second));
-        }
-        if (lineVerts.size() < 2) {
-          safeHubForObjs->clearViewFootprints(objViewId);
-          continue;
-        }
-        nextIds.insert(sec.id);
-        const CompanionVisualState vState =
-            (sec.id == activeId)
-                ? CompanionVisualState::Active
-                : (ids.contains(sec.id) ? CompanionVisualState::OpenInactive
-                                        : CompanionVisualState::ReferenceVisible);
-        const DataItemRef objRef{QString::fromLatin1(DataItemKinds::kSeismicSectionObject), sec.id, {}, {}};
-        SpatialCompanionFootprint lineFp;
-        lineFp.viewInstanceId = objViewId;
-        lineFp.footprintId = QStringLiteral("section_line");
-        lineFp.objectRef = objRef;
-        lineFp.visualState = vState;
-        lineFp.title = QCoreApplication::translate("SeismicSectionView", "地震剖面 · %1").arg(sec.name);
-        lineFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismicSection);
-        lineFp.channel = targetCh;
-        lineFp.geometryKind = CompanionGeometryKind::Polyline;
-        lineFp.crsWktOrAuthId = sec.planar.crs;
-        lineFp.strokeWidthMm = (vState == CompanionVisualState::Active) ? 1.1 : 0.65;
-        lineFp.dashed = (vState == CompanionVisualState::ReferenceVisible);
-        lineFp.snappable = true;
-        CompanionFeature feat;
-        feat.featureKey = sec.id;
-        const QString baseLbl = sec.lineCode.isEmpty() ? sec.name : sec.lineCode;
-        feat.label = (!sec.planar.startLabel.isEmpty() && !sec.planar.endLabel.isEmpty())
-                         ? QStringLiteral("%1 (%2-%3)").arg(baseLbl, sec.planar.startLabel, sec.planar.endLabel)
-                         : baseLbl;
-        feat.vertices = std::move(lineVerts);
-        feat.role = QStringLiteral("seismic_section_line");
-        feat.attributes.insert(QStringLiteral("sectionId"), sec.id);
-        feat.attributes.insert(QStringLiteral("sectionName"), sec.name);
-        feat.attributes.insert(QStringLiteral("lineCode"), sec.lineCode);
-        lineFp.features.append(std::move(feat));
-        safeHubForObjs->publishFootprint(lineFp);
-
-        QVector<CompanionFeature> mkFeats;
-        for (const auto &mk : sec.markers) {
-          if (!mk.visible) continue;
-          double mx = mk.mapX, my = mk.mapY;
-          if (!(std::isfinite(mx) && std::isfinite(my))) {
-            if (!sec.planar.pointAtFraction(mk.traceFrac, &mx, &my)) continue;
-          }
-          if (!(std::isfinite(mx) && std::isfinite(my))) continue;
-          CompanionFeature mf;
-          mf.featureKey = mk.id;
-          mf.label = mk.name;
-          mf.vertices = {QPointF(mx, my)};
-          mf.role = QStringLiteral("seismic_marker");
-          mf.attributes.insert(QStringLiteral("sectionId"), sec.id);
-          mf.attributes.insert(QStringLiteral("markerId"), mk.id);
-          mf.attributes.insert(QStringLiteral("twtMs"), mk.twtMs);
-          mkFeats.append(std::move(mf));
-        }
-        if (!mkFeats.isEmpty()) {
-          SpatialCompanionFootprint mkFp;
-          mkFp.viewInstanceId = objViewId;
-          mkFp.footprintId = QStringLiteral("section_markers");
-          mkFp.objectRef = objRef;
-          mkFp.visualState = vState;
-          mkFp.title = QCoreApplication::translate("SeismicSectionView", "剖面标注点 · %1").arg(sec.name);
-          mkFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismicSection);
-          mkFp.channel = targetCh;
-          mkFp.geometryKind = CompanionGeometryKind::Point;
-          mkFp.crsWktOrAuthId = sec.planar.crs;
-          mkFp.snappable = true;
-          mkFp.features = std::move(mkFeats);
-          safeHubForObjs->publishFootprint(mkFp);
-        } else {
-          safeHubForObjs->removeFootprint(objViewId, QStringLiteral("section_markers"));
-        }
-      }
-      for (const QString &oldId : *publishedObjIds) {
-        if (!nextIds.contains(oldId)) {
-          safeHubForObjs->clearViewFootprints(QStringLiteral("object.seismic_section:") + oldId);
-        }
-      }
-      *publishedObjIds = nextIds;
+      publishSeismicSectionObjectFootprints(safeHubForObjs.data(), safeCtlForViews.data(), ids, *publishedObjIds);
     };
-    QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::collectionChanged,
-                     mw, syncCompanionIds);
-    QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::sectionUpdated,
-                     mw, syncCompanionIds);
-    QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::activeSectionChanged,
-                     mw, syncCompanionIds);
-    QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::activeMarkerChanged,
-                     mw, syncCompanionIds);
+    QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::collectionChanged, mw, syncCompanionIds);
+    QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::sectionUpdated, mw, syncCompanionIds);
+    QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::activeSectionChanged, mw, syncCompanionIds);
+    QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::activeMarkerChanged, mw, syncCompanionIds);
     if (safeHubForObjs) {
       QObject::connect(safeHubForObjs.data(), &paleo::workspace::ViewLinkageHub::viewChannelChanged, mw,
                        [syncCompanionIds](const QString &viewId, paleo::workspace::LinkageChannel) {

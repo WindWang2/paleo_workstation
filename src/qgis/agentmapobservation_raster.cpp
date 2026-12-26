@@ -17,9 +17,23 @@ bool openAxisAlignedRaster(const ObservationSnapshot &snap,
                            UniqueGdalDataset *outDs,
                            double outGt[6],
                            QString *outErr) {
-  UniqueGdalDataset ds(
-      GDALOpenEx(snap.filePath.toUtf8().constData(),
-                 GDAL_OF_RASTER | GDAL_OF_READONLY, nullptr, nullptr, nullptr));
+  UniqueGdalDataset ds;
+  if (!snap.sublayerName.isEmpty()) {
+    if (snap.sourceFormat.compare(QLatin1String("gpkg"), Qt::CaseInsensitive) == 0) {
+      const QByteArray tableOpt = QByteArray("TABLE=") + snap.sublayerName.toUtf8();
+      const char *const openOpts[] = {tableOpt.constData(), nullptr};
+      ds.reset(GDALOpenEx(snap.filePath.toUtf8().constData(),
+                          GDAL_OF_RASTER | GDAL_OF_READONLY, nullptr, openOpts, nullptr));
+    } else {
+      // 非 GPKG 多子数据集栅格暂不支持按 sublayerName 选择：fail-closed，
+      // 避免静默打开默认表/首个子数据集读错数据（QG-01-F05）。
+      *outErr = QStringLiteral("unsupported_raster_sublayer");
+      return false;
+    }
+  } else {
+    ds.reset(GDALOpenEx(snap.filePath.toUtf8().constData(),
+                        GDAL_OF_RASTER | GDAL_OF_READONLY, nullptr, nullptr, nullptr));
+  }
   if (!ds) {
     *outErr = QStringLiteral("layer_source_open_failed");
     return false;

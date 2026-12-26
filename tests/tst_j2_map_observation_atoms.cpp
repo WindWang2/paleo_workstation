@@ -772,6 +772,65 @@ void TestJ2MapObservationAtoms::rasterSchemaAndSamplingOracleAndRejectedGeometri
                      {{QStringLiteral("layer_id"), noCrsDecl.layerId}}, &ok, &noCrsOut));
   QVERIFY(!ok);
   QCOMPARE(noCrsOut.value(QStringLiteral("code")).toString(), QStringLiteral("invalid_layer_crs"));
+
+  // 5. 多栅格 GeoPackage 按 sublayerName 读取指定表，避免读错首表（QG-01-F05）
+  {
+    GDALDriverH memDrv = GDALGetDriverByName("MEM");
+    GDALDriverH gpkgDrv = GDALGetDriverByName("GPKG");
+    QVERIFY(memDrv && gpkgDrv);
+    const auto makeMemRaster = [&](unsigned char fill) -> GDALDatasetH {
+      GDALDatasetH mds = GDALCreate(memDrv, "", 4, 4, 1, GDT_Byte, nullptr);
+      if (!mds) return nullptr;
+      const QByteArray wkt = QgsCoordinateReferenceSystem(QStringLiteral("EPSG:32650"))
+                                 .toWkt(Qgis::CrsWktVariant::Preferred)
+                                 .toUtf8();
+      GDALSetProjection(mds, wkt.constData());
+      double gt[6]{500000.0, 100.0, 0.0, 3900400.0, 0.0, -100.0};
+      GDALSetGeoTransform(mds, gt);
+      QVector<unsigned char> px(16, fill);
+      if (GDALRasterIO(GDALGetRasterBand(mds, 1), GF_Write, 0, 0, 4, 4, px.data(), 4, 4, GDT_Byte, 0, 0) != CE_None) {
+        GDALClose(mds);
+        return nullptr;
+      }
+      return mds;
+    };
+    const QString multiGpkg = fx.root.filePath(QStringLiteral("multi_rasters.gpkg"));
+    GDALDatasetH dsA = makeMemRaster(11);
+    GDALDatasetH dsB = makeMemRaster(22);
+    QVERIFY(dsA && dsB);
+    const char *optsA[] = {"RASTER_TABLE=raster_a", "TILE_FORMAT=PNG", nullptr};
+    GDALDatasetH outA = GDALCreateCopy(gpkgDrv, multiGpkg.toUtf8().constData(), dsA, FALSE,
+                                       const_cast<char **>(optsA), nullptr, nullptr);
+    QVERIFY(outA != nullptr);
+    GDALClose(outA);
+    const char *optsB[] = {"APPEND_SUBDATASET=YES", "RASTER_TABLE=raster_b", "TILE_FORMAT=PNG", nullptr};
+    GDALDatasetH outB = GDALCreateCopy(gpkgDrv, multiGpkg.toUtf8().constData(), dsB, FALSE,
+                                       const_cast<char **>(optsB), nullptr, nullptr);
+    QVERIFY(outB != nullptr);
+    GDALClose(outB);
+    GDALClose(dsA);
+    GDALClose(dsB);
+
+    const QString subUri = QStringLiteral("GPKG:%1:raster_b").arg(multiGpkg);
+    LayerDeclaration gpkgDecl{QStringLiteral("ras-gpkg-b"), QStringLiteral("D61"),
+                              QStringLiteral("raster"), subUri};
+    QVERIFY(fx.layerSvc->declare(gpkgDecl, &err) && fx.layerSvc->instantiate(gpkgDecl.layerId, &err));
+    QJsonObject subOut;
+    QVERIFY(fx.runTool(QStringLiteral("paleo.map_sample_raster"),
+                       {{QStringLiteral("layer_id"), gpkgDecl.layerId},
+                        {QStringLiteral("bands"), QJsonArray{1}},
+                        {QStringLiteral("crs"), QStringLiteral("EPSG:32650")},
+                        {QStringLiteral("points"),
+                         QJsonArray{QJsonObject{{QStringLiteral("x"), 500050.0},
+                                                {QStringLiteral("y"), 3900350.0}}}}},
+                       &ok, &subOut));
+    QVERIFY(ok);
+    const QJsonObject firstSample = subOut.value(QStringLiteral("samples")).toArray()[0].toObject();
+    QCOMPARE(firstSample.value(QStringLiteral("status")).toString(), QStringLiteral("ok"));
+    QCOMPARE(firstSample.value(QStringLiteral("values")).toArray()[0].toObject()
+                 .value(QStringLiteral("raw_value")).toDouble(),
+             22.0);
+  }
 }
 
 void TestJ2MapObservationAtoms::cacheInvalidationReadOnlyInvarianceAndCancel() {

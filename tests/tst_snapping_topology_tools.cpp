@@ -177,6 +177,7 @@ private slots:
   void moveToolSnapsToNeighborVertex();
   void splitFeatureToolSplitsPolygonAndUndoes();
   void ringToolAddsInteriorHoleAndRejectsOutsideOrCrossingRing();
+  void splitAndRingAbortOnCurrentLayerSwitch();
 };
 
 void TestSnappingTopologyTools::init()
@@ -588,6 +589,38 @@ void TestSnappingTopologyTools::ringToolAddsInteriorHoleAndRejectsOutsideOrCross
   QCOMPARE(ring.ringCount(), 1);
   QVERIFY(warnSpy.size() >= 1);
   vl->rollBack();
+}
+
+void TestSnappingTopologyTools::splitAndRingAbortOnCurrentLayerSwitch()
+{
+  auto canvas = makeCanvas();
+  QgsProject *proj = QgsProject::instance();
+  QgsVectorLayer *vl1 = addMemoryPolygonLayer(proj, QStringLiteral("poly_layer_1"));
+  QgsVectorLayer *vl2 = addMemoryPolygonLayer(proj, QStringLiteral("poly_layer_2"));
+  seedPolygon(vl1, QStringLiteral("POLYGON((10 10, 90 10, 90 90, 10 90, 10 10))"));
+  canvas->setLayers({vl1, vl2});
+  canvas->setCurrentLayer(vl1);
+  vl1->startEditing();
+
+  // 分割工具中途切换当前层应立即中止草图并发出 editAborted。
+  TestSplitTool split(canvas.get(), nullptr, vl1);
+  QSignalSpy splitAbort(&split, &PaleoSplitFeatureTool::editAborted);
+  canvas->setMapTool(&split);
+  clickMap(canvas.get(), &split, 50, 0);
+  canvas->setCurrentLayer(vl2);
+  QCOMPARE(splitAbort.size(), 1);
+  QCOMPARE(vl1->featureCount(), 1LL);
+
+  // 添加内环工具中途切换当前层同样中止草图并发出 editAborted。
+  canvas->setCurrentLayer(vl1);
+  TestRingTool ring(canvas.get(), nullptr, vl1);
+  QSignalSpy ringAbort(&ring, &PaleoRingTool::editAborted);
+  canvas->setMapTool(&ring);
+  clickMap(canvas.get(), &ring, 30, 30);
+  canvas->setCurrentLayer(vl2);
+  QCOMPARE(ringAbort.size(), 1);
+  canvas->unsetMapTool(&ring);
+  vl1->rollBack();
 }
 
 void TestSnappingTopologyTools::editingToolbarMirrorSpinSyncsFromSnappingService()

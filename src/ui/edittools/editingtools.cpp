@@ -719,6 +719,19 @@ PaleoSplitFeatureTool::PaleoSplitFeatureTool( QgsMapCanvas *canvas,
         stopCapturing();
     } );
   }
+  if ( canvas )
+  {
+    // #1631：捕获按画布当前层 CRS 转坐标，中途换层即中止草图，避免跨 CRS 错位写入。
+    connect( canvas, &QgsMapCanvas::currentLayerChanged, this, [this]( QgsMapLayer *current ) {
+      if ( !isActive() )
+        return;
+      if ( ( mBoundToLayer && current != targetLayer() ) || ( !mBoundToLayer && size() > 0 ) )
+      {
+        stopCapturing();
+        emit editAborted();
+      }
+    } );
+  }
 }
 
 PaleoSplitFeatureTool::~PaleoSplitFeatureTool() = default;
@@ -770,6 +783,12 @@ void PaleoSplitFeatureTool::lineCaptured( const QgsCurve *line )
     stopCapturing();
     return;
   }
+  if ( canvas() && canvas()->currentLayer() != vl )
+  {
+    emit messageEmitted( tr( "无法分割：画布当前图层已切换" ), Qgis::MessageLevel::Warning );
+    stopCapturing();
+    return;
+  }
 
   QgsProject *proj = vl->project() ? vl->project() : QgsProject::instance();
   const bool topo = proj && proj->topologicalEditing();
@@ -816,10 +835,11 @@ void PaleoSplitFeatureTool::lineCaptured( const QgsCurve *line )
     const QgsFeatureMap afterAdded = buf->addedFeatures();
     for ( auto it = afterAdded.cbegin(); it != afterAdded.cend(); ++it )
     {
-      if ( preAdded.contains( it.key() ) )
+      const bool existed = preAdded.contains( it.key() );
+      if ( existed && preAdded.value( it.key() ).geometry().equals( it.value().geometry() ) )
         continue;
-      const QString err =
-          QgisEditingService::geometryCommitError( it.value().geometry(), tr( "分割新增的要素" ) );
+      const QString err = QgisEditingService::geometryCommitError(
+          it.value().geometry(), existed ? tr( "分割后的要素" ) : tr( "分割新增的要素" ) );
       if ( !err.isEmpty() )
       {
         vl->destroyEditCommand();
@@ -856,6 +876,19 @@ PaleoRingTool::PaleoRingTool( QgsMapCanvas *canvas,
       mLayer = nullptr;
       if ( isActive() )
         stopCapturing();
+    } );
+  }
+  if ( canvas )
+  {
+    // #1631：捕获按画布当前层 CRS 转坐标，中途换层即中止草图，避免跨 CRS 错位写入。
+    connect( canvas, &QgsMapCanvas::currentLayerChanged, this, [this]( QgsMapLayer *current ) {
+      if ( !isActive() )
+        return;
+      if ( ( mBoundToLayer && current != targetLayer() ) || ( !mBoundToLayer && size() > 0 ) )
+      {
+        stopCapturing();
+        emit editAborted();
+      }
     } );
   }
 }
@@ -908,6 +941,12 @@ void PaleoRingTool::polygonCaptured( const QgsCurvePolygon *polygon )
     stopCapturing();
     return;
   }
+  if ( canvas() && canvas()->currentLayer() != vl )
+  {
+    emit messageEmitted( tr( "无法添加内环：画布当前图层已切换" ), Qgis::MessageLevel::Warning );
+    stopCapturing();
+    return;
+  }
 
   std::unique_ptr<QgsLineString> ringLine( polygon->exteriorRing()->curveToLine() );
   if ( !ringLine || ringLine->isEmpty() )
@@ -932,7 +971,7 @@ void PaleoRingTool::polygonCaptured( const QgsCurvePolygon *polygon )
   QgsPointSequence ringPts;
   ringLine->points( ringPts );
   vl->beginEditCommand( tr( "添加内环" ) );
-  QgsFeatureId affectedFid = -1;
+  QgsFeatureId affectedFid = FID_NULL;
   const Qgis::GeometryOperationResult res = vl->addRing( ringPts, &affectedFid );
   if ( res != Qgis::GeometryOperationResult::Success )
   {
@@ -961,16 +1000,20 @@ void PaleoRingTool::polygonCaptured( const QgsCurvePolygon *polygon )
     return;
   }
 
-  if ( affectedFid >= 0 )
+  if ( !FID_IS_NULL( affectedFid ) )
   {
-    const QgsGeometry updated = vl->getFeature( affectedFid ).geometry();
-    const QString err = QgisEditingService::geometryCommitError( updated, tr( "挖孔后的要素" ) );
-    if ( !err.isEmpty() )
+    const QgsFeature updatedFeat = vl->getFeature( affectedFid );
+    if ( updatedFeat.isValid() )
     {
-      vl->destroyEditCommand();
-      emit messageEmitted( err, Qgis::MessageLevel::Warning );
-      stopCapturing();
-      return;
+      const QString err =
+          QgisEditingService::geometryCommitError( updatedFeat.geometry(), tr( "挖孔后的要素" ) );
+      if ( !err.isEmpty() )
+      {
+        vl->destroyEditCommand();
+        emit messageEmitted( err, Qgis::MessageLevel::Warning );
+        stopCapturing();
+        return;
+      }
     }
   }
 

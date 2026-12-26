@@ -16,6 +16,7 @@
 #include <QUrlQuery>
 
 #include <algorithm>
+#include <limits>
 
 namespace paleo::vdb {
 namespace {
@@ -76,6 +77,18 @@ bool readFlexString(const QJsonObject &obj, const char *name, QString *out, VdbE
   }
   if (err) *err = makeV28Error(VdbErrorKind::Contract, QString::fromLatin1(name));
   return false;
+}
+
+QString sanitizeMultipartFilename(const QString &name) {
+  QString out;
+  out.reserve(name.size());
+  for (const QChar ch : name) {
+    const ushort code = ch.unicode();
+    if (code < 0x20 || code == 0x7F) continue;
+    if (ch == QLatin1Char('"') || ch == QLatin1Char('\\')) out.append(QLatin1Char('\\'));
+    out.append(ch);
+  }
+  return out.isEmpty() ? QStringLiteral("upload") : out;
 }
 
 } // namespace
@@ -146,7 +159,8 @@ VdbError VdbWireQuery::multipartState(const QString &fileName, qint64 totalBytes
           return makeV28Error(VdbErrorKind::Contract, QStringLiteral("Invalid multipart part row"));
         const QJsonObject po = entry.toObject();
         qint64 partNo = 0;
-        if (!readNonNegInt(po.value(QLatin1String("partNumber")), "partNumber", &partNo, &err) || partNo <= 0)
+        if (!readNonNegInt(po.value(QLatin1String("partNumber")), "partNumber", &partNo, &err) ||
+            partNo <= 0 || partNo > std::numeric_limits<int>::max())
           return err.has() ? err : makeV28Error(VdbErrorKind::Contract, QStringLiteral("Invalid partNumber"));
         const QJsonValue up = po.value(QLatin1String("uploaded"));
         const bool uploaded = up.isBool() ? up.toBool() : false;
@@ -193,9 +207,10 @@ VdbError VdbWireQuery::uploadPart(const QString &fileId, int partNumber, const Q
     buf->open(QIODevice::ReadOnly);
     QHttpPart dataPart;
     dataPart.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/octet-stream"));
+    const QString safeName = sanitizeMultipartFilename(QFileInfo(localPath).fileName());
     dataPart.setHeader(QNetworkRequest::ContentDispositionHeader,
                        QStringLiteral("form-data; name=\"partData\"; filename=\"%1.part%2\"")
-                           .arg(QFileInfo(localPath).fileName())
+                           .arg(safeName)
                            .arg(partNumber));
     dataPart.setBodyDevice(buf);
     multi->append(dataPart);

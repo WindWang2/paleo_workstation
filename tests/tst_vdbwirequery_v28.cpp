@@ -124,6 +124,7 @@ private slots:
   void multipartNullDataAndForeignTypeCodeRejection();
   void allowTestHttpToggleInvalidatesCachedConnection();
   void ticketOverrideAndBearerValidationAndRedaction();
+  void multipartPartNumberOverflowAndFilenameEscaping();
 };
 
 void TestVdbWireQueryV28::allV28EndpointsAndFallbacks() {
@@ -495,6 +496,59 @@ void TestVdbWireQueryV28::ticketOverrideAndBearerValidationAndRedaction() {
   QCOMPARE(bearerFail.kind, VdbErrorKind::RemoteFailure);
   QVERIFY(!bearerFail.message.contains(QStringLiteral("bearer-secret-99")));
   QVERIFY(bearerFail.message.contains(QStringLiteral("[redacted]")));
+}
+
+void TestVdbWireQueryV28::multipartPartNumberOverflowAndFilenameEscaping() {
+  int portRef = 0;
+  QByteArray seenMultipartBody;
+  MockHttpServer server([&](const RecordedRequest &req) -> MockResponse {
+    if (req.path == QLatin1String("/getTicket")) {
+      return jsonOk(QJsonObject{
+          {QStringLiteral("software"), QStringLiteral("PaleoLithofacies")},
+          {QStringLiteral("softwareVersion"), QStringLiteral("1.0.0")},
+          {QStringLiteral("domain"), QStringLiteral("http://127.0.0.1:%1").arg(portRef)},
+          {QStringLiteral("ticket"), QStringLiteral("ticket-mp")},
+      });
+    }
+    if (req.path == QLatin1String("/exchange/getMultipartlargefile")) {
+      return jsonOk(QJsonObject{
+          {QStringLiteral("id"), QStringLiteral("mp-ovf")},
+          {QStringLiteral("isMerge"), false},
+          {QStringLiteral("parts"), QJsonArray{
+              QJsonObject{{QStringLiteral("partNumber"), qint64(3000000000LL)},
+                          {QStringLiteral("uploaded"), false}},
+          }},
+      });
+    }
+    if (req.path == QLatin1String("/exchange/multipartUploadlargefile")) {
+      seenMultipartBody = req.body;
+      return jsonOk(QJsonValue(true));
+    }
+    return {404, "text/plain", "not found"};
+  });
+  QVERIFY(server.start());
+  portRef = server.port();
+
+  VdbGateway gw;
+  gw.applySettings(makeSettings(server.port()));
+
+  // partNumber 超出 int 上限必须按 Contract 错误拒绝，避免 64->32 位截断成负分片号。
+  VdbMultipartState mp;
+  const auto ovfErr = gw.multipartState(QStringLiteral("big.bin"), 100, 50, {}, &mp);
+  QCOMPARE(ovfErr.kind, VdbErrorKind::Contract);
+
+  // uploadPart 文件名中的双引号必须转义，避免破坏 Content-Disposition 头结构。
+  QTemporaryDir tmp;
+  QVERIFY(tmp.isValid());
+  const QString trickyPath = tmp.filePath(QStringLiteral("a\"b.bin"));
+  QFile f(trickyPath);
+  if (f.open(QIODevice::WriteOnly)) {
+    f.write("hello");
+    f.close();
+    const auto upErr = gw.uploadPart(QStringLiteral("mp-ovf"), 1, trickyPath, 0, 5);
+    QVERIFY2(!upErr.has(), qPrintable(upErr.message));
+    QVERIFY(seenMultipartBody.contains("filename=\"a\\\"b.bin.part1\""));
+  }
 }
 
 QTEST_MAIN(TestVdbWireQueryV28)

@@ -29,7 +29,7 @@ public:
               const QString &sinksLayerId,
               QgisCanvasController *canvasCtl = nullptr,
               bool readOnly = false);
-  void detach(bool flushBeforeDetach = false);
+  paleo::VoidResult detach(bool flushBeforeDetach = false);
 
   bool isAttached() const;
   QString unitId() const;
@@ -63,6 +63,7 @@ signals:
   void liveFeaturesChanged();
 
 private:
+  void notifyLiveFeaturesChanged();
   struct Impl;
   Impl *m_impl = nullptr;
 };

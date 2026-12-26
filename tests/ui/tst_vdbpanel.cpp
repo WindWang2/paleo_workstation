@@ -133,6 +133,7 @@ private slots:
   void resultNoticeNamesEachFailure();
   void resourceNameLooksUpTheLoadedRows();
   void connectionDialogOnlyRequests();
+  void connectionDialogPresetTransitionsDoNotLeakTestOrLocalFields();
   void busyDialogBlocksClose();
   void synchronousValidationFailureDoesNotLeaveDialogBusy();
 };
@@ -439,6 +440,49 @@ void TestVdbPanel::connectionDialogOnlyRequests() {
   QCOMPARE(applied.count(), 2);
   QCOMPARE(applied.last().at(0).toBool(), true);
   QCOMPARE(dialog.settings().software, QStringLiteral("changed-software"));
+}
+
+void TestVdbPanel::connectionDialogPresetTransitionsDoNotLeakTestOrLocalFields() {
+  // 场景 1：生产(0) -> 本地模拟器(2) -> 测试平台(3)，不应残留 fixture 软件代码/版本/端口。
+  VdbConnectionSettings prod;
+  prod.software = QStringLiteral("paleo-prod");
+  prod.softwareVersion = QStringLiteral("3.2.0");
+  prod.baseUrl = QStringLiteral("https://vdb.example.com");
+  prod.helperPort = 9876;
+  {
+    VdbConnectionDialog dialog(prod);
+    auto *env = dialog.findChild<QComboBox *>(QStringLiteral("vdbEnvironment"));
+    QVERIFY(env);
+    QCOMPARE(env->currentIndex(), 0);
+    env->setCurrentIndex(2);
+    QCOMPARE(dialog.settings().software, QStringLiteral("paleo-vdb-fixture"));
+    env->setCurrentIndex(3);
+    QCOMPARE(dialog.settings().software, QStringLiteral("paleo-prod"));
+    QCOMPARE(dialog.settings().softwareVersion, QStringLiteral("3.2.0"));
+    QCOMPARE(dialog.settings().helperPort, 9876);
+    QVERIFY(dialog.settings().baseUrl.startsWith(QStringLiteral("http://")));
+    env->setCurrentIndex(0);
+    QCOMPARE(dialog.settings().baseUrl, QStringLiteral("https://vdb.example.com"));
+  }
+
+  // 场景 2：以测试态(3)打开再切回生产(0)，不应把测试 HTTP 地址填回生产配置。
+  VdbConnectionSettings testCfg;
+  testCfg.software = QStringLiteral("paleo-test");
+  testCfg.softwareVersion = QStringLiteral("3.2.0");
+  testCfg.baseUrl = QStringLiteral("http://10.39.255.82:9065");
+  testCfg.developmentHttp = true;
+  testCfg.allowTestHttp = true;
+  testCfg.helperPort = 9876;
+  {
+    VdbConnectionDialog dialog(testCfg);
+    auto *env = dialog.findChild<QComboBox *>(QStringLiteral("vdbEnvironment"));
+    QVERIFY(env);
+    QCOMPARE(env->currentIndex(), 3);
+    env->setCurrentIndex(0);
+    QVERIFY(dialog.settings().baseUrl.isEmpty());
+    QCOMPARE(dialog.settings().software, QStringLiteral("paleo-test"));
+    QCOMPARE(dialog.settings().helperPort, 9876);
+  }
 }
 
 void TestVdbPanel::busyDialogBlocksClose() {

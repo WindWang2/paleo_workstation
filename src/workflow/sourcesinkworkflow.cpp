@@ -159,7 +159,7 @@ bool sameDocumentContent( const SystemDocument &a, const SystemDocument &b )
 
 void SourceSinkWorkflow::syncDocumentFromLiveSession()
 {
-  if ( !m_hasDocument || !m_nativeSession || !m_nativeSession->isAttached() )
+  if ( isReadOnly() || !m_hasDocument || !m_nativeSession || !m_nativeSession->isAttached() )
     return;
   QVector<SourceFeature> liveSrc;
   QVector<SinkFeature> liveSnk;
@@ -261,7 +261,11 @@ paleo::VoidResult SourceSinkWorkflow::createOrOpenForUnit( const QString &unitId
 
   if ( m_nativeSession && m_nativeSession->isAttached() &&
        m_nativeSession->unitId() != unitId )
-    m_nativeSession->detach( m_dirty );
+  {
+    const paleo::VoidResult dr = m_nativeSession->detach( m_dirty );
+    if ( !dr )
+      return dr;
+  }
   m_doc = doc;
   m_activeAssetId = saveRes.value().assetId;
   m_workingCopyPath = workingPath;
@@ -302,6 +306,15 @@ paleo::VoidResult SourceSinkWorkflow::openAsset( const QString &assetId )
     return paleo::VoidResult::error( loadRes.code(), loadRes.message() );
 
   const SystemDocument committedDoc = loadRes.value();
+  // 切换至另一单元前先刷盘并分离旧单元活编辑会话，避免草稿恢复分支提前返回时静默丢失旧单元未保存编辑。
+  if ( m_nativeSession && m_nativeSession->isAttached() &&
+       m_nativeSession->unitId() != committedDoc.binding.unitId )
+  {
+    const paleo::VoidResult dr = m_nativeSession->detach( m_dirty );
+    if ( !dr )
+      return dr;
+  }
+
   const QString draftKey = committedDoc.binding.unitId.isEmpty() ? assetId : committedDoc.binding.unitId;
   const QString workingPath = store.workingCopyPath( draftKey );
 
@@ -325,10 +338,6 @@ paleo::VoidResult SourceSinkWorkflow::openAsset( const QString &assetId )
       return paleo::VoidResult::ok( {} );
     }
   }
-
-  if ( m_nativeSession && m_nativeSession->isAttached() &&
-       m_nativeSession->unitId() != committedDoc.binding.unitId )
-    m_nativeSession->detach( m_dirty );
   m_doc = committedDoc;
   m_activeAssetId = assetId;
   m_hasDocument = true;

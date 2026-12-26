@@ -1,6 +1,8 @@
 // 层：数据
 #pragma once
 
+#include "../domain/result.h"
+
 #include <QByteArray>
 #include <QString>
 #include <QVector>
@@ -28,8 +30,12 @@ struct Vdb3DFaultData {
   QVector<Vdb3DFaultStick> sticks;
 };
 
-// 解析 VDB_302 深度域三维断层 JSON 数组（字段：Fault_Name、Survey_Name、Index、X、Y、Z）。
-// 兼容 X/Y/Z 为数字或十进制字符串、Index 为整数或字符串；遇到非有限值或空集合显式返回失败。
-bool parseVdb3DFaultJson(const QByteArray &jsonBytes, Vdb3DFaultData *out, QString *error = nullptr);
+// 解析 VDB_302 深度域三维断层 JSON 数组（字段：Fault_Name、Survey_Name、Index、X、Y、Z），
+// 按 Fault_Name 与 Index 分组返回多条断层，不静默混并。
+// 兼容 X/Y/Z 为数字或十进制字符串、Index 为整数或字符串；遇到缺 Index、空值哨兵、非有限值或空集合显式返回失败。
+paleo::Result<QVector<Vdb3DFaultData>> parseVdb3DFaultJsonMulti(const QByteArray &jsonBytes);
+
+// 解析单条 VDB_302 深度域三维断层 JSON；若文件包含多条不同 Fault_Name 断层则显式报错，不静默混并。
+paleo::Result<Vdb3DFaultData> parseVdb3DFaultJson(const QByteArray &jsonBytes);
 
 } // namespace paleo::io::vdbrecords

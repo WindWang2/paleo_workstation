@@ -213,9 +213,9 @@ private slots:
     const QString liveId = reg.companionLayerId(QStringLiteral("sec-pin"), QStringLiteral("ln"));
     QVERIFY(!liveId.isEmpty());
 
-    QString pinnedId;
-    QString err;
-    QVERIFY2(reg.pinLayerToReference(liveId, &pinnedId, &err), qPrintable(err));
+    const auto pinRes = reg.pinLayerToReference(liveId);
+    QVERIFY2(pinRes.hasValue(), qPrintable(pinRes.message()));
+    const QString pinnedId = pinRes.value();
     QVERIFY(!pinnedId.isEmpty());
     QVERIFY(pinnedId != liveId);
 
@@ -240,8 +240,9 @@ private slots:
     QVERIFY(refGroup != nullptr && refGroup->findLayer(pinnedId) != nullptr);
 
     // Pinning non-companion layer must fail cleanly.
-    QVERIFY(!reg.pinLayerToReference(pinnedId, nullptr, &err));
-    QVERIFY(!err.isEmpty());
+    const auto pinFail = reg.pinLayerToReference(pinnedId);
+    QVERIFY(!pinFail.hasValue());
+    QVERIFY(!pinFail.message().isEmpty());
   }
 
   void companionLayersStayAboveOpaqueHorizonLayerInCustomOrder() {

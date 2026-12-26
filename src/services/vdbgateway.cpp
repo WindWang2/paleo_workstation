@@ -91,7 +91,8 @@ engine::TransportSettings wireSettings(const VdbConnectionSettings &settings) {
 QString connectionKey(const VdbConnectionSettings &settings) {
   return QStringList{settings.software, settings.softwareVersion, settings.baseUrl, settings.trustAnchorFile,
                      settings.intermediateCaFile, QString::number(settings.helperPort),
-                     QString::number(int(settings.developmentHttp)), QString::number(settings.inactivityTimeoutMs),
+                     QString::number(int(settings.developmentHttp)), QString::number(int(settings.allowTestHttp)),
+                     QString::number(settings.inactivityTimeoutMs),
                      QString::number(settings.maxDownloadBytes)}
       .join(QChar(0x1f));
 }
@@ -521,6 +522,9 @@ VdbError VdbGateway::submit(const QVector<VdbUploadItem> &items, const QStringLi
 
 void VdbGateway::setTicketOverride(const QByteArray &ticket) {
   impl->wireQuery.setTicketOverride(ticket);
+  // engine::Transport（vendor/Data_service）当前未提供外部票据覆盖接口；
+  // 切换覆盖票据时先清空既有 helper 会话，避免旧凭据继续复用。
+  if (impl->transport) impl->transport->clearSession();
 }
 
 VdbError VdbGateway::multipartState(const QString &fileName, qint64 totalBytes, qint64 partBytes,

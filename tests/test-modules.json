@@ -487,7 +487,8 @@
   ],
   "services_vdb": [
     "tst_vdbgateway_contract",
-    "tst_vdbtransferstore"
+    "tst_vdbtransferstore",
+    "tst_vdbwirequery_v28"
   ],
   "store": [
     "tst_agent_operation_namespace",

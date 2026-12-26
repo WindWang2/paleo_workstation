@@ -113,6 +113,9 @@ public:
     if (!obj || m_watched.contains(obj)) return;
     m_watched.insert(obj);
     obj->installEventFilter(this);
+    QObject::connect(obj, &QObject::destroyed, this, [this](QObject *dead) {
+      m_watched.remove(dead);
+    });
     if (auto *canvas = qobject_cast<seismic::SeismicSectionCanvas *>(obj)) hookCanvas(canvas);
     for (auto *child : obj->children()) watchTree(child);
   }
@@ -122,7 +125,6 @@ protected:
     if (event->type() == QEvent::ChildAdded) {
       if (auto *child = static_cast<QChildEvent *>(event)->child()) watchTree(child);
     }
-    if (event->type() == QEvent::Destroy) m_watched.remove(obj);
     return QObject::eventFilter(obj, event);
   }
 

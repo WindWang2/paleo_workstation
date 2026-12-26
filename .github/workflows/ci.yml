@@ -158,6 +158,14 @@ jobs:
           python3 tools/check_qskip_reasons.py --selftest
           python3 tools/check_notice_coverage.py
           python3 tools/check_notice_coverage.py --selftest
+          python3 tools/check_error_api.py
+          python3 tools/check_error_api.py --selftest
+          python3 tools/check_signal_ownership.py
+          python3 tools/check_signal_ownership.py --selftest
+          python3 tools/check_qss_budget.py
+          python3 tools/check_qss_budget.py --selftest
+          python3 tools/check_l10n.py
+          python3 tools/check_l10n.py --selftest
           python3 tools/check_i18n.py
           python3 tools/check_i18n.py --selftest
           python3 tools/check_ts_stale.py

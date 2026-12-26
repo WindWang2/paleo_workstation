@@ -40,6 +40,7 @@ private:
   int m_projectOpenedHandle = 0;
   int m_readOnlyHandle = 0;
   int m_shellReadOnlyHandle = 0;
+  int m_sourceSinkInspectorReadOnlyHandle = 0;
 };
 
 } // namespace paleo::app::plugins

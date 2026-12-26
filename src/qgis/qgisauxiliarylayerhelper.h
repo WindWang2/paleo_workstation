@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "domain/result.h"
 
 #include <QString>
 #include <QStringList>
@@ -85,32 +86,28 @@ class PALEO_DATA_GIS_EXPORT QgisAuxiliaryLayerHelper
                                 const QString &layerKey, int percent);
     static bool setLayerBlendMode(QgsProject *project, QgsMapCanvas *canvas,
                                   const QString &layerKey, int compositionModeInt);
-    static bool setLayerLocked(QgsProject *project, const QString &layerKey,
-                               bool locked, QString *error = nullptr);
+    static paleo::VoidResult setLayerLocked(QgsProject *project, const QString &layerKey,
+                                            bool locked);
     static bool setLayerSnapParticipation(QgsProject *project, QgsMapCanvas *canvas,
                                           const QString &layerKey, bool enabled);
 
     // 辅助 / 参考图层叠加（原生 QgsProject / QgsMapCanvas 面）。
-    static bool addDeclaredLayerAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
-                                          QgisLayerService *layerSvc,
-                                          const QString &layerId, bool markLocked,
-                                          QString *error = nullptr);
-    static bool addExternalFileAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
-                                         QgisLayerService *layerSvc,
-                                         const QString &filePath,
-                                         const QString &displayTitle,
-                                         bool markLocked,
-                                         QString *error = nullptr);
-    static bool addXyzBasemapAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
-                                       const QString &title,
-                                       const QString &urlTemplate, int maxZoom,
-                                       QString *error = nullptr);
-    static bool addCatalogAssetAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
-                                         QgisLayerService *layerSvc,
-                                         DataCatalog *catalog,
-                                         const QString &projectDir,
-                                         const QString &assetId, bool markLocked,
-                                         QString *error = nullptr);
+    static paleo::VoidResult addDeclaredLayerAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
+                                                       QgisLayerService *layerSvc,
+                                                       const QString &layerId, bool markLocked);
+    static paleo::VoidResult addExternalFileAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
+                                                      QgisLayerService *layerSvc,
+                                                      const QString &filePath,
+                                                      const QString &displayTitle,
+                                                      bool markLocked);
+    static paleo::VoidResult addXyzBasemapAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
+                                                    const QString &title,
+                                                    const QString &urlTemplate, int maxZoom);
+    static paleo::VoidResult addCatalogAssetAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
+                                                      QgisLayerService *layerSvc,
+                                                      DataCatalog *catalog,
+                                                      const QString &projectDir,
+                                                      const QString &assetId, bool markLocked);
 
     // 候选列表收集（含推荐标记与已加载状态）。
     static QVector<AuxiliaryCandidate> collectCandidates(QgsProject *project,
@@ -125,30 +122,26 @@ class PALEO_DATA_GIS_EXPORT QgisAuxiliaryLayerHelper
                                                          DataCatalog *catalog,
                                                          const QString &activeHorizon,
                                                          const QString &activeUnitId);
-    static bool addCandidateAsOverlay(QgisProjectService *projectSvc,
-                                      QgisCanvasController *canvasCtl,
-                                      QgisLayerService *layerSvc,
-                                      DataCatalog *catalog,
-                                      const QString &projectDir,
-                                      const AuxiliaryCandidate &candidate,
-                                      bool markLocked,
-                                      QString *error = nullptr);
-    static bool addExternalFileAsOverlay(QgisProjectService *projectSvc,
-                                         QgisCanvasController *canvasCtl,
-                                         QgisLayerService *layerSvc,
-                                         const QString &filePath,
-                                         const QString &displayTitle,
-                                         bool markLocked,
-                                         QString *error = nullptr);
-    static bool addXyzBasemapAsOverlay(QgisProjectService *projectSvc,
-                                       QgisCanvasController *canvasCtl,
-                                       const XyzOverlayRequest &request,
-                                       QString *error = nullptr);
-    static bool addCatalogAssetAsOverlay(QgisProjectService *projectSvc,
-                                         QgisCanvasController *canvasCtl,
-                                         QgisLayerService *layerSvc,
-                                         DataCatalog *catalog,
-                                         const QString &projectDir,
-                                         const QString &assetId, bool markLocked,
-                                         QString *error = nullptr);
+    static paleo::VoidResult addCandidateAsOverlay(QgisProjectService *projectSvc,
+                                                   QgisCanvasController *canvasCtl,
+                                                   QgisLayerService *layerSvc,
+                                                   DataCatalog *catalog,
+                                                   const QString &projectDir,
+                                                   const AuxiliaryCandidate &candidate,
+                                                   bool markLocked);
+    static paleo::VoidResult addExternalFileAsOverlay(QgisProjectService *projectSvc,
+                                                      QgisCanvasController *canvasCtl,
+                                                      QgisLayerService *layerSvc,
+                                                      const QString &filePath,
+                                                      const QString &displayTitle,
+                                                      bool markLocked);
+    static paleo::VoidResult addXyzBasemapAsOverlay(QgisProjectService *projectSvc,
+                                                    QgisCanvasController *canvasCtl,
+                                                    const XyzOverlayRequest &request);
+    static paleo::VoidResult addCatalogAssetAsOverlay(QgisProjectService *projectSvc,
+                                                      QgisCanvasController *canvasCtl,
+                                                      QgisLayerService *layerSvc,
+                                                      DataCatalog *catalog,
+                                                      const QString &projectDir,
+                                                      const QString &assetId, bool markLocked);
 };

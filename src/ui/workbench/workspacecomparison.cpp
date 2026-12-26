@@ -32,8 +32,10 @@ WorkspaceComparison::WorkspaceComparison(QWidget *mainMap, QWidget *parent)
     m_tabs->setObjectName(QStringLiteral("comparisonMapTabs"));
     m_tabs->setAccessibleName(tr("对照地图"));
     m_tabs->setDocumentMode(true);
-    m_tabs->setElideMode(Qt::ElideNone);
+    m_tabs->setElideMode(Qt::ElideRight);
     m_tabs->setExpanding(false);
+    m_tabs->setUsesScrollButtons(true);
+    m_tabs->setMinimumWidth(0);
     m_tabs->addTab(tr("主图"));
     m_tabs->addTab(tr("参考图"));
     row->addWidget(m_tabs);
@@ -181,7 +183,6 @@ void WorkspaceComparison::arrange()
             tip = label + QLatin1Char('\n') + detail;
     }
     m_tabs->setTabToolTip(1, tip);
-    m_tabs->setMinimumWidth(m_tabs->sizeHint().width());
     m_caption->setVisible(wide);
     m_tabs->setVisible(!wide);
     m_main->setVisible(wide || m_tabs->currentIndex() == 0);

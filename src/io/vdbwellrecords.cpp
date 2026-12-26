@@ -91,9 +91,24 @@ QString recordText(const VdbWireRecord &record, const QString &wireCode) {
 bool recordNumber(const VdbWireRecord &record, const QString &wireCode, double *out) {
   const VdbWireValue *value = record.value(wireCode);
   // 没有、JSON null、类型不符、NaN/inf 一律当缺失，不拿 0 顶替。
-  if (!value || value->kind != VdbWireValue::Kind::Number || !std::isfinite(value->number)) return false;
-  if (out) *out = value->number;
-  return true;
+  if (!value) return false;
+  if (value->kind == VdbWireValue::Kind::Number) {
+    if (!std::isfinite(value->number)) return false;
+    if (out) *out = value->number;
+    return true;
+  }
+  // 实测 VDB V2.8 可能将数值字段以十进制字符串回传（如 "303512.5"）：
+  // 仅接受可完整解析的有限数字串，拒绝空白/非数字/NaN/Inf。
+  if (value->kind == VdbWireValue::Kind::String) {
+    const QString text = value->text.trimmed();
+    if (text.isEmpty()) return false;
+    bool ok = false;
+    const double parsed = text.toDouble(&ok);
+    if (!ok || !std::isfinite(parsed)) return false;
+    if (out) *out = parsed;
+    return true;
+  }
+  return false;
 }
 
 // 可选数值：写出后会被读成缺值哨兵的，明确当缺失，不留下 has*=true 的假值。
@@ -116,23 +131,7 @@ bool wellHeadRows(const QVector<VdbWireRecord> &records, QVector<WellHeadRow> *r
   if (!rows) return false;
   reset(rows, rejected);
   const auto coordinate = [](const VdbWireRecord &record, const char *wireCode, double *out) {
-    double parsed = 0;
-    if (recordNumber(record, QString::fromLatin1(wireCode), &parsed)) {
-      if (readsAsNull(parsed, kCoordinateDecimals)) return false;
-      *out = parsed;
-      return true;
-    }
-    // 实测 VDB V2.8（如 VDB_1）可能将 X/Y 以十进制字符串回传（例如 "303512.5"）：
-    // 仅接受可完整解析的有限数字串，拒绝空白/非数字/NaN/Inf 与缺值哨兵。
-    const VdbWireValue *value = record.value(QString::fromLatin1(wireCode));
-    if (!value || value->kind != VdbWireValue::Kind::String) return false;
-    const QString text = value->text.trimmed();
-    if (text.isEmpty()) return false;
-    bool ok = false;
-    parsed = text.toDouble(&ok);
-    if (!ok || !std::isfinite(parsed) || readsAsNull(parsed, kCoordinateDecimals)) return false;
-    *out = parsed;
-    return true;
+    return optionalNumber(record, wireCode, out, kCoordinateDecimals);
   };
   for (int i = 0; i < records.size(); ++i) {
     const VdbWireRecord &record = records.at(i);
@@ -163,8 +162,8 @@ bool wellHeadRows(const QVector<VdbWireRecord> &records, QVector<WellHeadRow> *r
     row.coordinateSystem = recordText(record, QLatin1String("Horizontal_coordinate_system"));
     row.hasKb = optionalNumber(record, "KB", &row.kb, kDepthDecimals);
     row.hasTd = optionalNumber(record, "Drilled_MD", &row.td, kDepthDecimals);
-    row.hasBottom = optionalNumber(record, "Bottom_X", &row.bottomX, kDepthDecimals) &&
-                    optionalNumber(record, "Bottom_Y", &row.bottomY, kDepthDecimals);
+    row.hasBottom = optionalNumber(record, "Bottom_X", &row.bottomX, kCoordinateDecimals) &&
+                    optionalNumber(record, "Bottom_Y", &row.bottomY, kCoordinateDecimals);
     *rows << row;
   }
   return !rows->isEmpty();

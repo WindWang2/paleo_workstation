@@ -8,6 +8,7 @@
 #include <QVector>
 #include <QVariantMap>
 
+#include <limits>
 #include <optional>
 
 // domain/faultset — 断层解释数据模型（goal/fault-interpretation）。
@@ -249,3 +250,39 @@ private:
 };
 
 } // namespace paleo::fault
+
+namespace paleo::faultsurf {
+
+enum class SurfaceBuildStatus {
+    Ok = 0,
+    TooFewSections,
+    EmptyStick,
+    MixedDomain,
+    Branching,
+    DirectionBreak,
+    BadFrame,
+    BadSection,
+    DegenerateMesh,
+    NoIntersection
+};
+
+struct SurveyFrame {
+    double originInline = 0;
+    double originXline = 0;
+    double originX = 0;
+    double originY = 0;
+    double inlineStepX = 0; // 每 +1 inline 的地图增量
+    double inlineStepY = 1;
+    double xlineStepX = 1;
+    double xlineStepY = 0;
+    double inlineMin = 0; // Xline 剖面上 traceFrac 0..1 对应的 inline 号
+    double inlineMax = 1;
+    double xlineMin = 0; // Inline 剖面上 traceFrac 0..1 对应的 xline 号
+    double xlineMax = 1;
+    // 地图 Z = 纵向样值 * zScale，Z 向下为正。
+    // PW-086：无默认值——纵向样值常为 TWT(ms)/样点号，默认 1 会把时间当米，
+    // 倾角/倾向静默错误。调用方必须显式给出（未给 = NaN → 成面拒绝）。
+    double zScale = std::numeric_limits<double>::quiet_NaN();
+};
+
+} // namespace paleo::faultsurf

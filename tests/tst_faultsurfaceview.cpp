@@ -49,7 +49,9 @@ class TestFaultSurfaceView : public QObject
 private slots:
     void sceneFrameAndFrustumContainBounds();
     void normalizedDepthColoredFaultMesh();
+    void crossSeaLevelAndPositiveDepthOrientation();
     void viewportTriangleCountBeforeGl();
+    void setVolumeClearsFaultAndFitToBoundsUsesFault();
     void canvasAndDockStoreSectionCut();
 };
 
@@ -104,6 +106,29 @@ void TestFaultSurfaceView::normalizedDepthColoredFaultMesh()
         QVERIFY(qAbs(coord) <= 5.01f);
 }
 
+void TestFaultSurfaceView::crossSeaLevelAndPositiveDepthOrientation()
+{
+    // 跨海平面高程（zLo < 0 < zHi）：仍应视为向上为正（zUp == true），较高高程位于 +Y。
+    FaultSurfaceMesh seaLevel;
+    seaLevel.vertices = {
+        {0.0, 0.0, -500.0, QStringLiteral("s1"), 0},
+        {100.0, 0.0, 200.0, QStringLiteral("s1"), 1},
+        {0.0, 100.0, -100.0, QStringLiteral("s2"), 0},
+    };
+    seaLevel.triangles = {{0, 1, 2}};
+    seismic::FaultSceneBuildOptions opts;
+    opts.normalizeForScene = true;
+    opts.useDepthColormap = true;
+    const seismic::FaultSceneMesh elevScene = seismic::makeFaultSceneMesh(seaLevel, opts);
+    QVERIFY(elevScene.zUp);
+    QVERIFY(elevScene.positions.at(4) > elevScene.positions.at(1)); // +200m 在 -500m 之上
+
+    // 全非负正深度（zLo >= 0）：向下为正（zUp == false），浅层位于 +Y，深层位于 -Y。
+    const seismic::FaultSceneMesh depthScene = seismic::makeFaultSceneMesh(sampleMesh(), opts);
+    QVERIFY(!depthScene.zUp);
+    QVERIFY(depthScene.positions.at(1) > depthScene.positions.at(4)); // 0m 在 577m 之上
+}
+
 void TestFaultSurfaceView::viewportTriangleCountBeforeGl()
 {
     seismic::Seismic3DViewportWidget widget;
@@ -114,6 +139,22 @@ void TestFaultSurfaceView::viewportTriangleCountBeforeGl()
     QVERIFY(widget.faultSceneFit().valid);
     QVERIFY(widget.faultSceneContainsBounds(1.f));
     widget.clearFaultSceneMesh();
+    QCOMPARE(widget.faultSceneTriangleCount(), 0);
+    QVERIFY(!widget.faultSceneFit().valid);
+}
+
+void TestFaultSurfaceView::setVolumeClearsFaultAndFitToBoundsUsesFault()
+{
+    seismic::Seismic3DViewportWidget widget;
+    widget.resize(400, 400);
+    widget.setFaultSceneMesh(seismic::makeFaultSceneMesh(sampleMesh()));
+    // 独立三维断层模式下 fitToBounds() 应按断层包围盒复位相机。
+    widget.fitToBounds();
+    QVERIFY(widget.faultSceneFit().valid);
+    QVERIFY(widget.faultSceneContainsBounds(1.f));
+
+    // 切换工程或清空地震体（setVolume(nullptr)）必须清掉旧断层与 faultFit_。
+    widget.setVolume(nullptr);
     QCOMPARE(widget.faultSceneTriangleCount(), 0);
     QVERIFY(!widget.faultSceneFit().valid);
 }

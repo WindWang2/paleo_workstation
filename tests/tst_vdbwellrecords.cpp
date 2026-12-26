@@ -173,6 +173,7 @@ private slots:
   void recordsRoundTripThroughTheCodec();
   void uploadOutputIsDeterministic();
   void wellHeadRowsAcceptNumericCoordinateStrings();
+  void v28NumericStringsAcceptedAcrossWellDatasets();
 };
 
 void TestVdbWellRecords::wellHeadTableParsesBack() {
@@ -770,7 +771,7 @@ void TestVdbWellRecords::nullTokensAreDropped() {
 
   // 类型不符（数字字段给字符串、文本字段给数字）同样当缺失：落在必填项上就是拒收。
   // 每次调用只收本次的原因：进去先把输出清空。
-  QVERIFY(!stratigraphyRows({record({txt("Well_Name", "A-1"), txt("Strata_Name", "S3S"), txt("MD", "10"),
+  QVERIFY(!stratigraphyRows({record({txt("Well_Name", "A-1"), txt("Strata_Name", "S3S"), txt("MD", "not-a-number"),
                                      num("Bottom_MD", 20)})},
                             &tops, &rejected));
   QCOMPARE(rejected, QStringList({QStringLiteral("第 1 条：缺 MD")}));
@@ -1194,6 +1195,60 @@ void TestVdbWellRecords::wellHeadRowsAcceptNumericCoordinateStrings() {
   QVERIFY(std::abs(rows[0].x - 303512.5) < 1e-6);
   QVERIFY(std::abs(rows[0].y - 2361325.3) < 1e-6);
   QCOMPARE(rejected.size(), 4);
+}
+
+void TestVdbWellRecords::v28NumericStringsAcceptedAcrossWellDatasets() {
+  QStringList rejected;
+
+  // 井头：Bottom_X/Bottom_Y 与 KB/Drilled_MD 兼容十进制字符串，且 Bottom_X/Y 使用坐标精度哨兵判定。
+  QVector<WellHeadRow> heads;
+  QVERIFY(wellHeadRows({record({txt("Well_Name", "HZ19-1-1A"), txt("X", "303512.5"), txt("Y", "2361325.3"),
+                                txt("KB", "22.5"), txt("Drilled_MD", "4452.1"),
+                                txt("Bottom_X", "-999.004"), txt("Bottom_Y", "2361400.125")})},
+                       &heads, &rejected));
+  QCOMPARE(rejected, QStringList());
+  QCOMPARE(heads.size(), 1);
+  QVERIFY(heads[0].hasKb && std::abs(heads[0].kb - 22.5) < 1e-6);
+  QVERIFY(heads[0].hasTd && std::abs(heads[0].td - 4452.1) < 1e-6);
+  QVERIFY(heads[0].hasBottom);
+  QVERIFY(std::abs(heads[0].bottomX - (-999.004)) < 1e-6);
+  QVERIFY(std::abs(heads[0].bottomY - 2361400.125) < 1e-6);
+
+  // 分层：MD/Bottom_MD/TOP_TVD/Reflex_Duration 兼容十进制字符串。
+  QVector<StratigraphyRow> tops;
+  QVERIFY(stratigraphyRows({record({txt("Well_Name", "A-1"), txt("Strata_Name", "S3S"),
+                                    txt("MD", "1000.5"), txt("Bottom_MD", "1050.25"),
+                                    txt("TOP_TVD", "980.1"), txt("Reflex_Duration", "620.5")})},
+                           &tops, &rejected));
+  QCOMPARE(rejected, QStringList());
+  QCOMPARE(tops.size(), 1);
+  QVERIFY(std::abs(tops[0].topMd - 1000.5) < 1e-6);
+  QVERIFY(std::abs(tops[0].bottomMd - 1050.25) < 1e-6);
+  QVERIFY(tops[0].hasTvd && std::abs(tops[0].tvd - 980.1) < 1e-6);
+  QVERIFY(tops[0].hasTime && std::abs(tops[0].timeMs - 620.5) < 1e-6);
+
+  // 测斜：MD/INCL/AZIM 兼容十进制字符串。
+  QVector<SurveyStation> stations;
+  QVERIFY(surveyRows({record({txt("Well_Name", "A-1"), txt("MD", "1500.25"),
+                              txt("INCL", "12.345"), txt("AZIM", "210.5")})},
+                     &stations, &rejected));
+  QCOMPARE(rejected, QStringList());
+  QCOMPARE(stations.size(), 1);
+  QVERIFY(std::abs(stations[0].md - 1500.25) < 1e-6);
+  QVERIFY(std::abs(stations[0].incl - 12.345) < 1e-6);
+  QVERIFY(std::abs(stations[0].azim - 210.5) < 1e-6);
+
+  // 时深：TWT/TVDSS/TVD/MD 兼容十进制字符串。
+  QVector<TimeDepthRow> tdRows;
+  QVERIFY(timeDepthRows({record({txt("Well_Name", "A-1"), txt("TWT", "512.25"),
+                                 txt("TVDSS", "-1100.5"), txt("TVD", "1120.5"), txt("MD", "1130.0")})},
+                        &tdRows, &rejected));
+  QCOMPARE(rejected, QStringList());
+  QCOMPARE(tdRows.size(), 1);
+  QVERIFY(std::abs(tdRows[0].twtMs - 512.25) < 1e-6);
+  QVERIFY(std::abs(tdRows[0].tvdss - (-1100.5)) < 1e-6);
+  QVERIFY(tdRows[0].hasTvd && std::abs(tdRows[0].tvd - 1120.5) < 1e-6);
+  QVERIFY(tdRows[0].hasMd && std::abs(tdRows[0].md - 1130.0) < 1e-6);
 }
 
 QTEST_GUILESS_MAIN(TestVdbWellRecords)

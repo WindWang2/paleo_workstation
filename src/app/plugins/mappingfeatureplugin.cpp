@@ -142,18 +142,18 @@ void wireSeismicOriginLinkage(
       } );
 }
 
-void attachSourceSinkInspector(
+int attachSourceSinkInspector(
     paleo::host::IPaleoAppContext *app,
     paleo::host::IPaleoShellHost &shell,
     QWidget *mw,
     SourceSink::SourceSinkDrawController *sourceSinkCtl )
 {
   if ( !app || !mw || !sourceSinkCtl )
-    return;
+    return 0;
   auto *inspector = paleo::docking::ShellWidgetRegistry::findIn<WorkspaceInspectorPanel>(
       mw, QStringLiteral("workspaceInspectorPanel"));
   if ( !inspector )
-    return;
+    return 0;
   auto *ssInsp = new SourceSink::SourceSinkInspectorWidget( sourceSinkCtl, inspector );
   QgisTopologyGuard *guard = app->asQObject() ? app->asQObject()->findChild<QgisTopologyGuard *>() : nullptr;
   if ( !guard )
@@ -161,7 +161,7 @@ void attachSourceSinkInspector(
   ssInsp->setTopologyGuard( guard );
   ssInsp->setReadOnly( shell.isProjectReadOnly() );
   const QPointer<SourceSink::SourceSinkInspectorWidget> safeInsp( ssInsp );
-  shell.registerReadOnlyHook( [safeInsp]( bool ro ) {
+  const int roHandle = shell.registerReadOnlyHook( [safeInsp]( bool ro ) {
     if ( safeInsp ) safeInsp->setReadOnly( ro );
   } );
   inspector->registerViewExtensionWidget(
@@ -172,6 +172,7 @@ void attachSourceSinkInspector(
                                QString::fromLatin1( paleo::host::ServiceIds::kQgisCanvasController ) ) )
                         ctl->zoomToPoint( x, y );
                     } );
+  return roHandle;
 }
 
 } // namespace
@@ -275,7 +276,7 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
 
   const auto mwPtr = QPointer<QWidget>(mw);
   wireSeismicOriginLinkage(m_app, shell, m_sourceSinkCtl.data());
-  attachSourceSinkInspector(m_app, shell, mw, m_sourceSinkCtl.data());
+  m_sourceSinkInspectorReadOnlyHandle = attachSourceSinkInspector(m_app, shell, mw, m_sourceSinkCtl.data());
 
   shell.bindCommand(QStringLiteral("compose.sourcesink.new"),
                     [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {
@@ -380,6 +381,10 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
 }
 
 void MappingFeaturePlugin::detachWindow(paleo::host::IPaleoShellHost &shell) {
+  if (m_sourceSinkInspectorReadOnlyHandle > 0) {
+    shell.unregisterShellHook(m_sourceSinkInspectorReadOnlyHandle);
+    m_sourceSinkInspectorReadOnlyHandle = 0;
+  }
   if (m_shellReadOnlyHandle > 0) {
     shell.unregisterShellHook(m_shellReadOnlyHandle);
     m_shellReadOnlyHandle = 0;

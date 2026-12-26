@@ -752,8 +752,11 @@ PaleoMainWindow::WorkbenchShowFn PaleoMainWindow::makeWorkbenchShow(
   return [this, workbench, legend, shown](const QString &id,
                                           QString *error) {
     if (id.startsWith(QLatin1String("sourcesink."))) {
-      if (!workbench->overlaySourceSinkReference(id, error))
+      const auto r = workbench->overlaySourceSinkReference(id);
+      if (!r) {
+        if (error) *error = r.message();
         return false;
+      }
       if (m_canvasCtl && m_canvasCtl->canvasIfCreated())
         m_canvasCtl->canvasIfCreated()->refresh();
       return true;

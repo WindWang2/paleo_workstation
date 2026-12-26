@@ -256,6 +256,109 @@ class TstSourceSinkStore : public QObject
       QCOMPARE( readV1.value().sources[0].origin.kind, SourceSink::OriginKind::Manual );
       QVERIFY( !readV1.value().sources[0].origin.originStale );
     }
+
+    void workingCopyPathRejectsTraversalAndUnsafeDraftIds()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      SourceSink::SourceSinkStore store( nullptr, tmp.path() );
+
+      const QString ok = store.workingCopyPath( QStringLiteral( "sfu-2" ) );
+      QVERIFY( !ok.isEmpty() );
+      QVERIFY( ok.endsWith( QStringLiteral( "/artifacts/working/source_sink/sfu-2/source_sink.gpkg" ) ) );
+
+      for ( const QString &bad : { QString(),
+                                   QStringLiteral( "   " ),
+                                   QStringLiteral( "." ),
+                                   QStringLiteral( ".." ),
+                                   QStringLiteral( "../escape" ),
+                                   QStringLiteral( "a/b" ),
+                                   QStringLiteral( "a\\b" ),
+                                   QStringLiteral( "/etc/passwd" ),
+                                   QStringLiteral( "C:evil" ),
+                                   QStringLiteral( "bad\nid" ),
+                                   QStringLiteral( " sfu-2 " ) } )
+      {
+        QVERIFY2( store.workingCopyPath( bad ).isEmpty(), qPrintable( bad ) );
+      }
+
+      SourceSink::SystemDocument doc;
+      doc.binding.frameworkAssetId = QStringLiteral( "fw-1" );
+      doc.binding.unitId = QStringLiteral( "sfu-2" );
+      const auto emptyPathRes = SourceSink::SourceSinkStore::writeGpkg( QString(), doc );
+      QVERIFY( !emptyPathRes );
+      QCOMPARE( emptyPathRes.code(), QStringLiteral( "sourcesink.invalid_path" ) );
+    }
+
+    void gpkgRejectsInvalidCrsAndCorruptMetaAndPreservesSinkHoles()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+
+      // 1. 非法 CRS WKT 不得静默忽略。
+      SourceSink::SystemDocument badCrsDoc;
+      badCrsDoc.title = QStringLiteral( "非法 CRS" );
+      badCrsDoc.crsWkt = QStringLiteral( "NOT_A_VALID_CRS_WKT" );
+      badCrsDoc.binding.frameworkAssetId = QStringLiteral( "fw-1" );
+      badCrsDoc.binding.unitId = QStringLiteral( "sfu-2" );
+      const auto badCrsRes = SourceSink::SourceSinkStore::writeGpkg( tmp.filePath( QStringLiteral( "bad_crs.gpkg" ) ), badCrsDoc );
+      QVERIFY( !badCrsRes );
+      QCOMPARE( badCrsRes.code(), QStringLiteral( "sourcesink.invalid_crs" ) );
+
+      // 2. 含孔洞（内环）的汇多边形在 GPKG / JSON / WKT 往返中必须保留内环。
+      SourceSink::SystemDocument holeDoc;
+      holeDoc.title = QStringLiteral( "含孔洞汇" );
+      holeDoc.crsWkt = DataCatalog::localGridCrsWkt();
+      holeDoc.binding.frameworkAssetId = QStringLiteral( "fw-1" );
+      holeDoc.binding.unitId = QStringLiteral( "sfu-2" );
+      SourceSink::SinkFeature sink;
+      sink.id = QStringLiteral( "snk-1" );
+      sink.name = QStringLiteral( "环形洼槽" );
+      sink.polygon = QPolygonF{ { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } };
+      sink.holes.append( QPolygonF{ { 20, 20 }, { 80, 20 }, { 80, 80 }, { 20, 80 } } );
+      holeDoc.sinks.append( sink );
+
+      const QString holeGpkg = tmp.filePath( QStringLiteral( "hole.gpkg" ) );
+      const auto writeHole = SourceSink::SourceSinkStore::writeGpkg( holeGpkg, holeDoc );
+      QVERIFY2( writeHole.hasValue(), qPrintable( writeHole.message() ) );
+      const auto readHole = SourceSink::SourceSinkStore::readGpkg( holeGpkg );
+      QVERIFY2( readHole.hasValue(), qPrintable( readHole.message() ) );
+      QCOMPARE( readHole.value().sinks.size(), 1 );
+      QCOMPARE( readHole.value().sinks[0].holes.size(), 1 );
+      QCOMPARE( readHole.value().sinks[0].holes[0].size(), 5 );
+
+      // WKT 往返保留内环。
+      const QString wkt = SourceSink::polygonToWkt( sink.polygon, sink.holes );
+      const auto ringsRes = SourceSink::wktToPolygonRings( wkt );
+      QVERIFY2( ringsRes.hasValue(), qPrintable( ringsRes.message() ) );
+      QCOMPARE( ringsRes.value().size(), 2 );
+
+      // 3. source_sink_meta 损坏时 readGpkg 必须显式报错，不得静默吞掉。
+      GDALAllRegister();
+      GDALDriverH drv = GDALGetDriverByName( "GPKG" );
+      QVERIFY( drv != nullptr );
+      const QString corruptGpkg = tmp.filePath( QStringLiteral( "corrupt_meta.gpkg" ) );
+      GDALDatasetH ds = GDALCreate( drv, corruptGpkg.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr );
+      QVERIFY( ds != nullptr );
+      OGRLayerH metaLayer = GDALDatasetCreateLayer( ds, "source_sink_meta", nullptr, wkbNone, nullptr );
+      QVERIFY( metaLayer != nullptr );
+      for ( const char *fn : { "meta_key", "meta_val" } )
+      {
+        OGRFieldDefnH fd = OGR_Fld_Create( fn, OFTString );
+        QVERIFY( OGR_L_CreateField( metaLayer, fd, TRUE ) == OGRERR_NONE );
+        OGR_Fld_Destroy( fd );
+      }
+      OGRFeatureH feat = OGR_F_Create( OGR_L_GetLayerDefn( metaLayer ) );
+      OGR_F_SetFieldString( feat, OGR_F_GetFieldIndex( feat, "meta_key" ), "document_json" );
+      OGR_F_SetFieldString( feat, OGR_F_GetFieldIndex( feat, "meta_val" ), "{not-valid-json" );
+      QVERIFY( OGR_L_CreateFeature( metaLayer, feat ) == OGRERR_NONE );
+      OGR_F_Destroy( feat );
+      GDALClose( ds );
+
+      const auto corruptRes = SourceSink::SourceSinkStore::readGpkg( corruptGpkg );
+      QVERIFY( !corruptRes );
+      QCOMPARE( corruptRes.code(), QStringLiteral( "sourcesink.meta_corrupt" ) );
+    }
 };
 
 QTEST_MAIN( TstSourceSinkStore )

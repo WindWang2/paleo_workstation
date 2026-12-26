@@ -8,6 +8,7 @@
 #include <QAction>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLineEdit>
@@ -17,6 +18,8 @@
 #include <QScrollArea>
 #include <QStackedWidget>
 #include <QToolButton>
+
+#include <utility>
 
 namespace paleo::chrome {
 namespace {
@@ -88,12 +91,6 @@ QIcon channelSwatchIcon(const QColor &color) {
   painter.setBrush(color);
   painter.drawRect(QRect(2, 2, 8, 8));
   return QIcon(pm);
-}
-
-QString channelButtonStyleSheet(paleo::workspace::LinkageChannel ch) {
-  return PaleoTheme::metricStyleSheet(
-             QStringLiteral("QToolButton#workbenchChannelButton { color: %1; background: transparent; }"))
-      .arg(channelColor(ch).name());
 }
 
 } // namespace
@@ -219,10 +216,6 @@ WorkbenchContextToolbar::WorkbenchContextToolbar(QWidget *parent)
   m_channelBtn->setMenu(m_channelMenu);
   m_channelBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   m_channelBtn->setIconSize(QSize(12, 12));
-  PaleoTheme::applyThemedStyleSheet(m_channelBtn, [this] {
-    syncChannelChrome();
-    return m_channelBtn->styleSheet();
-  });
   h->addWidget(m_channelBtn);
 
   m_outputBtn = new QToolButton(this);
@@ -269,11 +262,18 @@ QToolButton *WorkbenchContextToolbar::addCompactMenuButton(const QString &text,
 
 void WorkbenchContextToolbar::rebuildCommands(const WorkbenchCommandBridge &bridge) {
   m_bridge = bridge;
-  m_actions.clear();
-  m_editOnlyActions.clear();
   clearLayoutWidgets(m_mapToolsLay);
   clearLayoutWidgets(m_editToolsLay);
   clearLayoutWidgets(m_stratToolsLay);
+  for (QAction *act : std::as_const(m_actions)) {
+    if (!act)
+      continue;
+    QObject *p = act->parent();
+    if (p == m_mapToolsHost || p == m_editToolsHost || p == m_stratToolsHost || p == this)
+      delete act;
+  }
+  m_actions.clear();
+  m_editOnlyActions.clear();
   m_moreMenu->clear();
 
   const auto items = paleo::command::CommandPlacementRegistry::forShellSurface(
@@ -293,7 +293,7 @@ void WorkbenchContextToolbar::rebuildCommands(const WorkbenchCommandBridge &brid
   }
   m_moreBtn->setVisible(!m_moreMenu->isEmpty());
   buildOutputMenu(bridge);
-  setViewContext(m_moduleId, {}, m_showSpatial);
+  setViewContext(m_moduleId, m_viewTypeId, m_showSpatial);
   setEditState(m_editing, m_readOnly);
 }
 
@@ -556,6 +556,14 @@ void WorkbenchContextToolbar::resizeEvent(QResizeEvent *event) {
   syncLeftHostSize();
 }
 
+void WorkbenchContextToolbar::changeEvent(QEvent *event) {
+  ChromePanel::changeEvent(event);
+  if (event && (event->type() == QEvent::ApplicationPaletteChange ||
+                event->type() == QEvent::StyleChange)) {
+    syncChannelChrome();
+  }
+}
+
 void WorkbenchContextToolbar::syncLeftHostSize() {
   if (!m_leftScroll || !m_leftHost)
     return;
@@ -571,7 +579,11 @@ void WorkbenchContextToolbar::syncLeftHostSize() {
 void WorkbenchContextToolbar::setEditState(bool editing, bool readOnly) {
   m_editing = editing;
   m_readOnly = readOnly;
-  const bool showEdit = !readOnly && editing && m_moduleId != QLatin1String("correlation");
+  const bool isMapView = m_viewTypeId.isEmpty() ||
+                         m_viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kMap2D);
+  const bool isStrat = m_moduleId == QLatin1String("correlation") ||
+                       m_viewTypeId == QLatin1String(paleo::workspace::ViewTypeIds::kStratigraphyCorr);
+  const bool showEdit = isMapView && !isStrat && editing && !readOnly;
   if (m_spatialSlot)
     m_spatialSlot->setVisible(m_showSpatial && m_stratWidget != nullptr && !(m_editing && !m_readOnly));
   if (m_spatialDivider)
@@ -599,7 +611,12 @@ void WorkbenchContextToolbar::syncChannelChrome() {
   m_channelBtn->setText(channelLabel(m_channel));
   m_channelBtn->setAccessibleName(channelLabel(m_channel));
   m_channelBtn->setIcon(channelSwatchIcon(channelColor(m_channel)));
-  m_channelBtn->setStyleSheet(channelButtonStyleSheet(m_channel));
+  QPalette pal = m_channelBtn->palette();
+  const QColor color = channelColor(m_channel);
+  pal.setColor(QPalette::ButtonText, color);
+  pal.setColor(QPalette::WindowText, color);
+  pal.setColor(QPalette::Text, color);
+  m_channelBtn->setPalette(pal);
 }
 
 bool WorkbenchContextToolbar::isSpatialSlotVisible() const {

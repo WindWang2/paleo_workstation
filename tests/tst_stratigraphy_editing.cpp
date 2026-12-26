@@ -942,6 +942,50 @@ private slots:
   wf.save();
   QCOMPARE(savedSpy.count(),1);
  }
+ void strongExceptionSafetyOnFailedAddAndHierarchy() {
+  InterpretationDocument doc;
+  WellInterpretation w;
+  w.wellId=101;
+  w.name="EX-1";
+  auto mkB=[](const char* id,const char* role,double md){
+   InterpretationBoundary b;b.id=id;b.name=id;b.role=role;b.md=b.originalMd=md;b.locked=true;return b;
+  };
+  w.boundaries={mkB("T70","T70",100.0),mkB("b1","cycle",110.0),mkB("b2","cycle",120.0),
+                mkB("b3","cycle",130.0),mkB("T72","T72",140.0)};
+  auto mkC=[](const char* id,const char* seg,int lvl,const char* top,const char* bot,const char* parent){
+   InterpretationCycle c;c.id=id;c.name=id;c.segmentId=seg;c.level=lvl;
+   c.topBoundaryId=top;c.bottomBoundaryId=bot;c.parentId=parent;return c;
+  };
+  w.cycles={mkC("l3-1","E12",3,"T70","b1",""),
+            mkC("c1","E12",4,"T70","b1","l3-1"),
+            mkC("c2","E12",4,"b2","b3","")};
+  doc.wells.push_back(w);
+
+  // add() 落在已有界面/空隙深度抛异常时，不得遗留孤儿界面或改动旋回/审计日志。
+  bool addThrew=false;
+  try {
+   paleo::stratigraphy_edit::add(doc,101,115.0,"orphan","");
+  } catch (const std::runtime_error&) {
+   addThrew=true;
+  }
+  QVERIFY(addThrew);
+  QCOMPARE(doc.wells[0].boundaries.size(),size_t(5));
+  QCOMPARE(doc.wells[0].cycles.size(),size_t(3));
+  QCOMPARE(doc.edits.size(),size_t(0));
+
+  // hierarchy() 跨未连接四级旋回抛异常时，不得清空原有三级旋回或清空四级 parentId。
+  bool hierThrew=false;
+  try {
+   paleo::stratigraphy_edit::hierarchy(doc,101,"E12",{{"c1",1,1},{"c2",1,1}});
+  } catch (const std::runtime_error&) {
+   hierThrew=true;
+  }
+  QVERIFY(hierThrew);
+  QCOMPARE(doc.wells[0].cycles.size(),size_t(3));
+  QCOMPARE(doc.wells[0].cycles[0].id,std::string("l3-1"));
+  QCOMPARE(doc.wells[0].cycles[1].parentId,std::string("l3-1"));
+  QCOMPARE(doc.edits.size(),size_t(0));
+ }
 };
 QTEST_MAIN(StratigraphyEditingTest)
 #include "tst_stratigraphy_editing.moc"

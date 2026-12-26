@@ -5,6 +5,8 @@
 #include "ui/paleotheme.h"
 
 #include <QAction>
+#include <algorithm>
+#include <utility>
 #include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -174,13 +176,17 @@ WorkbenchTitleBar::WorkbenchTitleBar(QWidget *parent)
 
 void WorkbenchTitleBar::rebuildCommands(const WorkbenchCommandBridge &bridge) {
   m_bridge = bridge;
-  m_actions.clear();
-  m_actionById.clear();
 
   while (QLayoutItem *item = m_quickLay->takeAt(0)) {
     delete item->widget();
     delete item;
   }
+  for (QAction *act : std::as_const(m_actions)) {
+    if (act && act->parent() == this)
+      delete act;
+  }
+  m_actions.clear();
+  m_actionById.clear();
 
   // Quick actions: undo / redo / save (P4 plan §3).
   const QStringList quickIds = {
@@ -250,6 +256,15 @@ void WorkbenchTitleBar::setLayoutPresets(const QList<QPair<QString, QString>> &p
 }
 
 void WorkbenchTitleBar::populateLayoutMenu(QMenu *menu, const WorkbenchCommandBridge &bridge) {
+  for (auto it = m_actionById.begin(); it != m_actionById.end();) {
+    if (!it.value() || it.value()->parent() == menu)
+      it = m_actionById.erase(it);
+    else
+      ++it;
+  }
+  m_actions.erase(std::remove_if(m_actions.begin(), m_actions.end(),
+                                 [menu](QAction *a) { return !a || a->parent() == menu; }),
+                  m_actions.end());
   menu->clear();
   if (m_layoutPresets.isEmpty()) {
     const QList<QPair<QString, QString>> defaults = {

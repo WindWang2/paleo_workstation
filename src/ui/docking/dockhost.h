@@ -110,6 +110,11 @@ protected:
   void changeEvent(QEvent *event) override;
 
 private:
+  void notifyViewCloseRequested(const QString &id);
+  void notifyViewClosed(const QString &id);
+  void notifyViewVisibilityChanged(const QString &id, bool visible);
+  void notifyViewFloatingChanged(const QString &id, bool floating);
+
   struct Impl;
   std::unique_ptr<Impl> d;
 };

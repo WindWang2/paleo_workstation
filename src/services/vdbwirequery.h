@@ -95,7 +95,9 @@ private:
   VdbError parsePackagePage(const QJsonValue &data, int current, int size,
                             QVector<VdbPackage> *out, qint64 *total) const;
   VdbError receive(QNetworkReply *reply, bool helperRequest, QByteArray *body);
-  VdbError decodeEnvelope(QNetworkReply *reply, bool helperRequest, QJsonValue *data);
+  static bool isValidHeaderToken(const QByteArray &token);
+  VdbError decodeEnvelope(QNetworkReply *reply, bool helperRequest, QJsonValue *data,
+                          const QByteArray &extraSecret = {});
   VdbError guardedCall(const std::function<VdbError()> &operation);
   template <class Operation> VdbError guarded(Operation &&operation) { return guardedCall(operation); }
 
@@ -111,6 +113,7 @@ private:
   QSslCertificate m_intermediate;
   QByteArray m_ticket;
   QByteArray m_ticketOverride;
+  bool m_ticketOverrideInvalid = false;
 };
 
 } // namespace paleo::vdb

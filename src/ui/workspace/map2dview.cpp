@@ -197,7 +197,7 @@ QWidget *Map2DView::buildMiniToolbar(QWidget *parent) {
     if (m_host) m_host->zoomToFullExtent();
   });
   connect(m_syncBtn, &QToolButton::toggled, this, [this](bool checked) {
-    m_syncViewport = checked;
+    setSyncViewport(checked);
   });
   return bar;
 }
@@ -232,6 +232,10 @@ void Map2DView::setSyncViewport(bool sync) {
     QSignalBlocker block(m_syncBtn);
     m_syncBtn->setChecked(sync);
   }
+  if (m_ctxSyncBtn) {
+    QSignalBlocker block(m_ctxSyncBtn);
+    m_ctxSyncBtn->setChecked(sync);
+  }
 }
 
 void Map2DView::setEmbeddedToolbarVisible(bool visible) {
@@ -256,6 +260,7 @@ QWidget *Map2DView::createContextToolWidget(QWidget *parent) {
   auto *fullBtn = makeMiniToolButton(QStringLiteral("map2dCtxFullBtn"), tr("全图"), tr("缩放至全图范围"), strip);
   auto *syncBtn = makeMiniToolButton(QStringLiteral("map2dCtxSyncBtn"), tr("同步视野"), tr("与同频道二维地图同步显示范围"), strip, true);
   syncBtn->setChecked(m_syncViewport);
+  m_ctxSyncBtn = syncBtn;
 
   row->addWidget(panBtn);
   row->addWidget(zoomInBtn);

@@ -135,7 +135,7 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
   connect(m_itemBar, &LayerTreeItemBar::blendModeChanged, this, [this](const QString &k, int m) {
     QgisAuxiliaryLayerHelper::setLayerBlendMode(m_project, m_canvas, k, m); });
   connect(m_itemBar, &LayerTreeItemBar::lockToggled, this, [this](const QString &k, bool on) {
-    QString err; if (!QgisAuxiliaryLayerHelper::setLayerLocked(m_project, k, on, &err) && !err.isEmpty()) emit layerActionFeedback(err);
+    const auto r = QgisAuxiliaryLayerHelper::setLayerLocked(m_project, k, on); if (!r && !r.message().isEmpty()) emit layerActionFeedback(r.message());
     refreshIndicators(); updatePaleoActionStates(); });
   connect(m_itemBar, &LayerTreeItemBar::snapToggled, this, [this](const QString &k, bool on) {
     if (QgisAuxiliaryLayerHelper::setLayerSnapParticipation(m_project, m_canvas, k, on)) emit snapParticipationChanged(k, on); });

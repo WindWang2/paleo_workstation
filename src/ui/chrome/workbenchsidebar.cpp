@@ -15,6 +15,8 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include <utility>
+
 namespace paleo::chrome {
 namespace {
 
@@ -182,6 +184,11 @@ int WorkbenchSidebar::moduleIndex(const QString &moduleId) const {
 
 void WorkbenchSidebar::rebuildCommands(const WorkbenchCommandBridge &bridge) {
   m_bridge = bridge;
+  if (m_importMenu)
+    m_importMenu->clear();
+  clearBox(m_headerActionsLay);
+  for (QAction *act : std::as_const(m_actions))
+    if (act && act->parent() == this) delete act;
   m_actions.clear();
   m_dataListActions.clear();
   rebuildHeaderActions(bridge);

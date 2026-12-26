@@ -1,7 +1,6 @@
 // 层：功能
 #pragma once
 
-#include "../algorithms/faultsurface/faultsurface.h"
 #include "../domain/faultset.h"
 #include "derivedassets.h"
 

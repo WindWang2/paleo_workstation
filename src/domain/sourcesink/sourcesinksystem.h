@@ -89,7 +89,8 @@ struct PALEO_CORE_SDK_EXPORT SinkFeature
 {
   QString id;              // "snk-1"
   QString name;
-  QPolygonF polygon;       // 本地工程网格坐标下的闭合多边形
+  QPolygonF polygon;       // 本地工程网格坐标下的闭合外环多边形
+  QVector<QPolygonF> holes; // 可选内环（孔洞），每个元素为闭合线性环
   QString linkId;          // 可选关联标识
   QString note;
   QString fillColorHex;
@@ -157,7 +158,9 @@ PALEO_CORE_SDK_EXPORT QString nextSinkId( const SystemDocument &doc );
 PALEO_CORE_SDK_EXPORT QString pointToWkt( const QPointF &p );
 PALEO_CORE_SDK_EXPORT paleo::Result<QPointF> wktToPoint( const QString &wkt );
 PALEO_CORE_SDK_EXPORT QString polygonToWkt( const QPolygonF &poly );
+PALEO_CORE_SDK_EXPORT QString polygonToWkt( const QPolygonF &outer, const QVector<QPolygonF> &holes );
 PALEO_CORE_SDK_EXPORT paleo::Result<QPolygonF> wktToPolygon( const QString &wkt );
+PALEO_CORE_SDK_EXPORT paleo::Result<QVector<QPolygonF>> wktToPolygonRings( const QString &wkt );
 
 // ---- JSON 与 Catalog extra 序列化（未知键前向兼容）----
 PALEO_CORE_SDK_EXPORT QJsonObject toJson( const SystemDocument &doc );

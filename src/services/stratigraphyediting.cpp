@@ -8,6 +8,8 @@
 #include <QUuid>
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <utility>
 #include <map>
 #include <stdexcept>
 using namespace paleo::data;
@@ -45,12 +47,15 @@ void rebuild(WellInterpretation& w,const std::string& segment) {
  std::vector<const InterpretationBoundary*> bs;
  for(const auto& p:w.boundaries)if(p.md>=a->md-1e-6&&p.md<=b->md+1e-6)bs.push_back(&p);
  std::sort(bs.begin(),bs.end(),[](auto x,auto y){return x->md<y->md;});
- std::erase_if(w.cycles,[&](const auto& c){return c.segmentId==segment;});
+ std::vector<InterpretationCycle> rebuilt;
+ rebuilt.reserve(bs.size()>0?bs.size()-1:0);
  for(size_t i=1;i<bs.size();++i) {
   if(bs[i]->md-bs[i-1]->md<1e-6)throw std::runtime_error("段内有重复深度的界面，请先合并");
   InterpretationCycle c;c.id=uid();c.name=segment+"-"+std::to_string(i);c.segmentId=segment;
-  c.topBoundaryId=bs[i-1]->id;c.bottomBoundaryId=bs[i]->id;c.source="manual";c.status="review";w.cycles.push_back(c);
+  c.topBoundaryId=bs[i-1]->id;c.bottomBoundaryId=bs[i]->id;c.source="manual";c.status="review";rebuilt.push_back(std::move(c));
  }
+ std::erase_if(w.cycles,[&](const auto& c){return c.segmentId==segment;});
+ w.cycles.insert(w.cycles.end(),std::make_move_iterator(rebuilt.begin()),std::make_move_iterator(rebuilt.end()));
 }
 void demoteLinksForBoundaryMove(InterpretationDocument& d,long long wellId,
                                 const WellInterpretation& w,const std::string& target) {
@@ -78,13 +83,16 @@ void properties(InterpretationDocument& d,long long id,const std::string& target
  b.locked=locked;audit(d,target,"edit_boundary",{},{{"md",md},{"name",QString::fromStdString(b.name)},{"locked",locked}});
 }
 std::string add(InterpretationDocument& d,long long id,double md,const std::string& name,const std::string& requestedRole) {
- auto& w=well(d,id);std::string segment;
+ InterpretationDocument draft=d;
+ auto& w=well(draft,id);std::string segment;
  if(!requestedRole.empty()) {
   if(!regional(requestedRole))throw std::runtime_error("未知区域界面类型");
   if(role(w,requestedRole))throw std::runtime_error("该井已有此区域界面，请选择并调整已有界面");
   InterpretationBoundary b;b.id=uid();b.name=b.role=requestedRole;b.md=b.originalMd=md;
   b.source="manual";b.status="confirmed";b.locked=true;w.boundaries.push_back(b);
-  audit(d,b.id,"add_regional_boundary");return b.id;
+  audit(draft,b.id,"add_regional_boundary");
+  d=std::move(draft);
+  return b.id;
  }
  for(int i=0;i<3;++i){const auto* a=role(w,roles[i]);const auto* b=role(w,roles[i+1]);if(a&&b&&md>a->md&&md<b->md)segment=segments[i];}
  if(segment.empty())throw std::runtime_error("新增界面须位于已确认的内部段中");
@@ -102,15 +110,17 @@ std::string add(InterpretationDocument& d,long long id,double md,const std::stri
  }
  if(split) {
   w.cycles.insert(w.cycles.end(),children.begin(),children.end());
-  paleo::stratigraphy::reviewLinksForGeometryChange(d,id,{b.id,splitCycleId},"cycle split by boundary insert");
+  paleo::stratigraphy::reviewLinksForGeometryChange(draft,id,{b.id,splitCycleId},"cycle split by boundary insert");
  } else if(std::none_of(w.cycles.begin(),w.cycles.end(),[&](const auto& c){return c.segmentId==segment&&c.level==4;})) {
   std::vector<std::string> removed;
   for(const auto& c:w.cycles)if(c.segmentId==segment)removed.push_back(c.id);
   rebuild(w,segment);
-  paleo::stratigraphy::markLinksDangling(d,id,removed,"cycles rebuilt on boundary insert");
+  paleo::stratigraphy::markLinksDangling(draft,id,removed,"cycles rebuilt on boundary insert");
  } else throw std::runtime_error("新增深度不在一个完整的四级旋回内部");
- paleo::stratigraphy::reconcileLinkEndpoints(d);
- staleCdmt(w,segment);audit(d,b.id,"add_boundary");return b.id;
+ paleo::stratigraphy::reconcileLinkEndpoints(draft);
+ staleCdmt(w,segment);audit(draft,b.id,"add_boundary");
+ d=std::move(draft);
+ return b.id;
 }
 void remove(InterpretationDocument& d,long long id,const std::string& target) {
  auto& w=well(d,id);const auto& b=boundary(w,target);
@@ -161,7 +171,8 @@ void cycle(InterpretationDocument& d,long long id,const std::string& target,cons
  it->direction=direction;if(!name.empty())it->name=name;it->source="manual";it->status="review";audit(d,target,"edit_cycle");
 }
 void hierarchy(InterpretationDocument& d,long long id,const std::string& segment,const std::vector<Group>& edits) {
- auto& w=well(d,id);std::vector<InterpretationCycle> children;
+ InterpretationDocument draft=d;
+ auto& w=well(draft,id);std::vector<InterpretationCycle> children;
  for(const auto& c:w.cycles)if(c.segmentId==segment&&c.level==4)children.push_back(c);
  std::sort(children.begin(),children.end(),[&](const auto& a,const auto& b){return boundary(w,a.topBoundaryId).md<boundary(w,b.topBoundaryId).md;});
  if(children.empty()||edits.size()!=children.size())throw std::runtime_error("所选段没有完整的四级旋回组合");
@@ -185,9 +196,10 @@ void hierarchy(InterpretationDocument& d,long long id,const std::string& segment
  }
  std::vector<std::string> removed;
  for(const auto& old:oldParents)if(std::none_of(w.cycles.begin(),w.cycles.end(),[&](const auto& c){return c.id==old.id;}))removed.push_back(old.id);
- paleo::stratigraphy::markLinksDangling(d,id,removed,"L3 cycle removed by hierarchy rebuild");
- paleo::stratigraphy::reconcileLinkEndpoints(d);
- staleCdmt(w,segment);audit(d,segment,"rebuild_manual_L3_groups");
+ paleo::stratigraphy::markLinksDangling(draft,id,removed,"L3 cycle removed by hierarchy rebuild");
+ paleo::stratigraphy::reconcileLinkEndpoints(draft);
+ staleCdmt(w,segment);audit(draft,segment,"rebuild_manual_L3_groups");
+ d=std::move(draft);
 }
 }
 

@@ -20,7 +20,28 @@ bool allFinite(const WorldFaultPoint &p)
     return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
 }
 
-void stitchAdjacentSticks(const QVector<int> &a, const QVector<int> &b,
+bool isValidTriangle(const QVector<paleo::fault::FaultSurfaceVertex> &verts, int ia, int ib, int ic)
+{
+    if (ia == ib || ib == ic || ia == ic)
+        return false;
+    const auto &a = verts[ia];
+    const auto &b = verts[ib];
+    const auto &c = verts[ic];
+    const double e1x = b.x - a.x;
+    const double e1y = b.y - a.y;
+    const double e1z = b.z - a.z;
+    const double e2x = c.x - a.x;
+    const double e2y = c.y - a.y;
+    const double e2z = c.z - a.z;
+    const double cx = e1y * e2z - e1z * e2y;
+    const double cy = e1z * e2x - e1x * e2z;
+    const double cz = e1x * e2y - e1y * e2x;
+    const double area2 = cx * cx + cy * cy + cz * cz;
+    return std::isfinite(area2) && area2 > 1e-12;
+}
+
+void stitchAdjacentSticks(const QVector<paleo::fault::FaultSurfaceVertex> &verts,
+                          const QVector<int> &a, const QVector<int> &b,
                           QVector<paleo::fault::FaultSurfaceTriangle> *triangles)
 {
     const int na = a.size();
@@ -33,10 +54,12 @@ void stitchAdjacentSticks(const QVector<int> &a, const QVector<int> &b,
         const double fa = static_cast<double>(i) / static_cast<double>(std::max(1, na - 1));
         const double fb = static_cast<double>(j) / static_cast<double>(std::max(1, nb - 1));
         if (i + 1 < na && (j + 1 == nb || fa <= fb)) {
-            triangles->append({a[i], b[j], a[i + 1]});
+            if (isValidTriangle(verts, a[i], b[j], a[i + 1]))
+                triangles->append({a[i], b[j], a[i + 1]});
             ++i;
         } else {
-            triangles->append({a[i], b[j], b[j + 1]});
+            if (isValidTriangle(verts, a[i], b[j], b[j + 1]))
+                triangles->append({a[i], b[j], b[j + 1]});
             ++j;
         }
     }
@@ -108,10 +131,10 @@ SurfaceBuildResult buildFaultSurfaceFromWorldSticks(const QVector<WorldFaultStic
     std::sort(ordered.begin(), ordered.end(),
               [](const OrderedStick &a, const OrderedStick &b) { return a.strikeKey < b.strikeKey; });
 
+    QVector<paleo::fault::FaultSurfaceVertex> candidateVerts;
     QVector<QVector<int>> stickVertexIds(ordered.size());
     for (int s = 0; s < ordered.size(); ++s) {
         const OrderedStick &os = ordered[s];
-        res.mesh.stickOrder.append(os.stickId);
         stickVertexIds[s].reserve(os.points.size());
         for (int k = 0; k < os.points.size(); ++k) {
             const WorldFaultPoint &p = os.points[k];
@@ -121,11 +144,12 @@ SurfaceBuildResult buildFaultSurfaceFromWorldSticks(const QVector<WorldFaultStic
             v.z = p.z;
             v.stickId = os.stickId;
             v.pointIndex = k;
-            stickVertexIds[s].append(res.mesh.vertices.size());
-            res.mesh.vertices.append(v);
+            stickVertexIds[s].append(candidateVerts.size());
+            candidateVerts.append(v);
         }
     }
 
+    QVector<paleo::fault::FaultSurfaceTriangle> rawTriangles;
     const bool filterGap = std::isfinite(maxStickGap) && maxStickGap > 0.0;
     for (int s = 1; s < ordered.size(); ++s) {
         if (filterGap) {
@@ -134,15 +158,42 @@ SurfaceBuildResult buildFaultSurfaceFromWorldSticks(const QVector<WorldFaultStic
             if (d > maxStickGap)
                 continue;
         }
-        stitchAdjacentSticks(stickVertexIds[s - 1], stickVertexIds[s], &res.mesh.triangles);
+        stitchAdjacentSticks(candidateVerts, stickVertexIds[s - 1], stickVertexIds[s], &rawTriangles);
     }
 
-    if (res.mesh.triangles.isEmpty()) {
+    if (rawTriangles.isEmpty()) {
         res.status = SurfaceBuildStatus::DegenerateMesh;
-        res.message = QStringLiteral("相邻断层棒均超出最大间距，未生成有效三角网");
+        res.message = QStringLiteral("相邻断层棒均超出最大间距或仅产生退化三角面，未生成有效三角网");
         res.mesh = {};
         return res;
     }
+
+    // 仅保留实际参与有效三角面的顶点与断层棒，剔除被 maxStickGap 跳过的离群断棒或全退化断棒。
+    QVector<bool> usedVert(candidateVerts.size(), false);
+    for (const auto &t : rawTriangles) {
+        usedVert[t.a] = true;
+        usedVert[t.b] = true;
+        usedVert[t.c] = true;
+    }
+
+    QVector<int> remap(candidateVerts.size(), -1);
+    for (int s = 0; s < ordered.size(); ++s) {
+        bool stickUsed = false;
+        for (int oldIdx : stickVertexIds[s]) {
+            if (!usedVert[oldIdx])
+                continue;
+            remap[oldIdx] = res.mesh.vertices.size();
+            res.mesh.vertices.append(candidateVerts[oldIdx]);
+            stickUsed = true;
+        }
+        if (stickUsed)
+            res.mesh.stickOrder.append(ordered[s].stickId);
+    }
+
+    res.mesh.triangles.reserve(rawTriangles.size());
+    for (const auto &t : rawTriangles)
+        res.mesh.triangles.append({remap[t.a], remap[t.b], remap[t.c]});
+
     res.status = SurfaceBuildStatus::Ok;
     return res;
 }

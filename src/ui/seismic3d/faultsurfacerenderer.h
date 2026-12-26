@@ -33,6 +33,7 @@ struct FaultSceneMesh {
     bool useDepthColormap = false;
     bool showBoundsBox = false;
     bool hasWorldBounds = false;
+    bool zUp = true; // true: 高程 Z 向上为正；false: 正深度 Z 向下为正
     double worldXMin = 0.0, worldXMax = 0.0;
     double worldYMin = 0.0, worldYMax = 0.0;
     double worldZMin = 0.0, worldZMax = 0.0;

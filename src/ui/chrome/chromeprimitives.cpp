@@ -304,6 +304,7 @@ QAction *makeCommandAction(const paleo::command::CommandPlacement &cp,
   act->setObjectName(QStringLiteral("workbenchCmd.") + cp.commandId);
   act->setProperty(kCommandIdProp, cp.commandId);
   const QString tip = resolveCommandTooltip(cp);
+  act->setProperty("paleo.baseToolTip", tip);
   if (!tip.isEmpty())
     act->setToolTip(tip);
   act->setVisible(cp.initiallyVisible);
@@ -336,8 +337,12 @@ void syncCommandActionState(QAction *action, const WorkbenchCommandBridge &bridg
     action->setCheckable(true);
     action->setChecked(st.checked);
   }
+  if (!action->property("paleo.baseToolTip").isValid())
+    action->setProperty("paleo.baseToolTip", action->toolTip());
   if (!st.enabled && !st.reason.isEmpty())
     action->setToolTip(st.reason);
+  else
+    action->setToolTip(action->property("paleo.baseToolTip").toString());
 }
 
 void applyLabelColor(QWidget *widget, const QColor &color) {

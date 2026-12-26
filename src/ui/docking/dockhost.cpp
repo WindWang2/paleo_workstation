@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <mutex>
 #include <numeric>
+#include <utility>
 
 namespace paleo::docking {
 
@@ -202,7 +203,7 @@ struct DockHost::Impl {
         return;
       if (mayClose && !mayClose(id))
         return;
-      emit host->viewCloseRequested(id);
+      host->notifyViewCloseRequested(id);
       if (const auto it = views.constFind(id); it != views.cend() && it->dock) {
         if (!it->dock->isClosed())
           it->dock->toggleView(false);
@@ -210,11 +211,11 @@ struct DockHost::Impl {
     });
     QObject::connect(dw, &ads::CDockWidget::closed, host, [this, id] {
       if (!destroying)
-        emit host->viewClosed(id);
+        host->notifyViewClosed(id);
     });
     QObject::connect(dw, &ads::CDockWidget::visibilityChanged, host, [this, id](bool vis) {
       if (!destroying)
-        emit host->viewVisibilityChanged(id, vis);
+        host->notifyViewVisibilityChanged(id, vis);
     });
     QObject::connect(dw, &ads::CDockWidget::topLevelChanged, host, [this, id](bool floating) {
       if (destroying)
@@ -225,7 +226,7 @@ struct DockHost::Impl {
       }
       refreshCenterArea();
       applyChromeFlags();
-      emit host->viewFloatingChanged(id, floating);
+      host->notifyViewFloatingChanged(id, floating);
     });
   }
 };
@@ -289,8 +290,19 @@ void DockHost::setWidgetRegistry(ShellWidgetRegistry *registry) {
     return;
   if (d->registry) {
     d->registry->unregisterSessionContainer(this);
-    if (d->mgr)
+    if (d->mgr) {
       d->registry->unregisterSessionContainer(d->mgr);
+      for (auto *fc : d->mgr->floatingWidgets())
+        d->registry->unregisterSessionContainer(fc);
+    }
+    for (const auto &entry : std::as_const(d->views)) {
+      if (entry.content)
+        d->registry->unregisterWidget(entry.content.data());
+    }
+    for (const auto &entry : std::as_const(d->panels)) {
+      if (entry.content)
+        d->registry->unregisterWidget(entry.content.data());
+    }
   }
   d->registry = registry;
   if (d->registry) {
@@ -539,6 +551,8 @@ void DockHost::clearViewsWithoutDeleting() {
       continue;
     const Impl::Entry entry = it.value();
     d->views.erase(it);
+    if (d->registry && entry.content)
+      d->registry->unregisterWidget(entry.content.data());
     if (entry.dock) {
       if (QWidget *w = entry.dock->takeWidget())
         w->setParent(nullptr);
@@ -703,6 +717,22 @@ void DockHost::changeEvent(QEvent *event) {
   QWidget::changeEvent(event);
   if (event && event->type() == QEvent::ApplicationPaletteChange)
     applyTheme();
+}
+
+void DockHost::notifyViewCloseRequested(const QString &id) {
+  emit viewCloseRequested(id);
+}
+
+void DockHost::notifyViewClosed(const QString &id) {
+  emit viewClosed(id);
+}
+
+void DockHost::notifyViewVisibilityChanged(const QString &id, bool visible) {
+  emit viewVisibilityChanged(id, visible);
+}
+
+void DockHost::notifyViewFloatingChanged(const QString &id, bool floating) {
+  emit viewFloatingChanged(id, floating);
 }
 
 } // namespace paleo::docking

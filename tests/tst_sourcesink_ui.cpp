@@ -655,7 +655,8 @@ class TstSourceSinkUi : public QObject
       QCOMPARE( pageSpy.first().at( 1 ).toMap().value( QStringLiteral( "layer" ) ).toString(), wbLayerId );
 
       // overlaySourceSinkReference loads both sources & sinks as locked read-only layers in 06_Reference/SourceSink
-      QVERIFY2( wb.overlaySourceSinkReference( wbLayerId, &err ), qPrintable( err ) );
+      const auto ovRes = wb.overlaySourceSinkReference( wbLayerId );
+      QVERIFY2( ovRes.hasValue(), qPrintable( ovRes.message() ) );
       QVERIFY( layerSvc.layer( QStringLiteral( "source_sink.%1.sources" ).arg( u.id ) ) != nullptr );
       QVERIFY( layerSvc.layer( QStringLiteral( "source_sink.%1.sinks" ).arg( u.id ) ) != nullptr );
       QCOMPARE( layerSvc.declaration( QStringLiteral( "source_sink.%1.sources" ).arg( u.id ) ).group,

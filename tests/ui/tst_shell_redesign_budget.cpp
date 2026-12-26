@@ -652,6 +652,67 @@ private slots:
     }
     QVERIFY(projectSvc.project()->mapLayer(anchorId) == nullptr);
   }
+
+  void workbenchChromeLifecycleAndStateSync() {
+    using namespace paleo::chrome;
+    using namespace paleo::workspace;
+
+    bool cmdEnabled = false;
+    WorkbenchCommandBridge bridge;
+    bridge.queryState = [&cmdEnabled](const QString &) {
+      paleo::command::CommandState st;
+      st.enabled = cmdEnabled;
+      st.reason = cmdEnabled ? QString() : QStringLiteral("disabled-reason");
+      return st;
+    };
+
+    // L4-01 + L4-05: setLayoutPresets and repeated rebuildCommands leave no dangling/leaked QActions.
+    WorkbenchTitleBar titleBar;
+    titleBar.rebuildCommands(bridge);
+    titleBar.setLayoutPresets({{QStringLiteral("preset.a"), QStringLiteral("Preset A")}});
+    titleBar.syncCommandStates(bridge);
+    const int afterPresetsActions = titleBar.findChildren<QAction *>().size();
+    titleBar.rebuildCommands(bridge);
+    QCOMPARE(titleBar.findChildren<QAction *>().size(), afterPresetsActions);
+
+    // L4-03: syncCommandActionState restores original tooltip when re-enabled.
+    QAction tipAct(QStringLiteral("Test"));
+    tipAct.setProperty("paleo.commandId", QStringLiteral("edit.undo"));
+    tipAct.setToolTip(QStringLiteral("base-tooltip"));
+    cmdEnabled = false;
+    syncCommandActionState(&tipAct, bridge);
+    QCOMPARE(tipAct.toolTip(), QStringLiteral("disabled-reason"));
+    cmdEnabled = true;
+    syncCommandActionState(&tipAct, bridge);
+    QCOMPARE(tipAct.toolTip(), QStringLiteral("base-tooltip"));
+
+    // L4-04 + L4-05: setEditState respects viewTypeId and preserves isEditing(); rebuildCommands does not leak.
+    WorkbenchContextToolbar ctxBar;
+    ctxBar.rebuildCommands(bridge);
+    const int ctxInitialActions = ctxBar.findChildren<QAction *>().size();
+    ctxBar.rebuildCommands(bridge);
+    QCOMPARE(ctxBar.findChildren<QAction *>().size(), ctxInitialActions);
+    ctxBar.setViewContext(QStringLiteral("compose"), QString::fromLatin1(ViewTypeIds::kSeismic3D), true);
+    ctxBar.setEditState(true, false);
+    QVERIFY(ctxBar.isEditing());
+    QVERIFY(!ctxBar.isEditToolsVisible());
+    ctxBar.setViewContext(QStringLiteral("compose"), QString::fromLatin1(ViewTypeIds::kMap2D), true);
+    QVERIFY(ctxBar.isEditing());
+    QVERIFY(ctxBar.isEditToolsVisible());
+
+    // L4-08: Map2DView context tool strip sync button stays bidirectionally synced.
+    Map2DView mapView(QStringLiteral("map2d-sync-test"), Map2DViewHooks{});
+    QWidget host;
+    QWidget *strip = mapView.createContextToolWidget(&host);
+    QVERIFY(strip != nullptr);
+    auto *ctxSyncBtn = strip->findChild<QToolButton *>(QStringLiteral("map2dCtxSyncBtn"));
+    QVERIFY(ctxSyncBtn != nullptr);
+    QCOMPARE(ctxSyncBtn->isChecked(), mapView.syncViewport());
+    mapView.setSyncViewport(false);
+    QVERIFY(!ctxSyncBtn->isChecked());
+    ctxSyncBtn->setChecked(true);
+    QVERIFY(mapView.syncViewport());
+  }
 };
 
 int main(int argc, char *argv[]) {

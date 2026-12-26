@@ -66,9 +66,17 @@ double cellCenterY(const LowFreqModelInput &in, int il, int xl)
 
 // 离格中心最近的格：非退化仿射用逆变换取整 + 3×3 邻域精查（O(1)），
 // 退化（行列共线/单行单列）退回一维投影或逐格扫描。
+int safeClampGridIndex(double v, int count)
+{
+  if (!std::isfinite(v) || count <= 1)
+    return 0;
+  const double clamped = std::clamp(v, 0.0, static_cast<double>(count - 1));
+  return static_cast<int>(std::llround(clamped));
+}
+
 void nearestCell(const LowFreqModelInput &in, double x, double y, int *il, int *xl)
 {
-  if (in.nIl <= 0 || in.nXl <= 0)
+  if (in.nIl <= 0 || in.nXl <= 0 || !std::isfinite(x) || !std::isfinite(y))
   {
     *il = 0;
     *xl = 0;
@@ -77,33 +85,40 @@ void nearestCell(const LowFreqModelInput &in, double x, double y, int *il, int *
   const double dx = x - in.originX;
   const double dy = y - in.originY;
   const double det = in.ilStepX * in.xlStepY - in.ilStepY * in.xlStepX;
-  if (std::abs(det) > 1e-12)
+  const double dot = in.ilStepX * in.xlStepX + in.ilStepY * in.xlStepY;
+  const double ilLen2 = in.ilStepX * in.ilStepX + in.ilStepY * in.ilStepY;
+  const double xlLen2 = in.xlStepX * in.xlStepX + in.xlStepY * in.xlStepY;
+  const bool orthogonal = ilLen2 > 0.0 && xlLen2 > 0.0 && (dot * dot) <= 1e-12 * ilLen2 * xlLen2;
+  if (orthogonal && std::abs(det) > 1e-12)
   {
     const double a = (dx * in.xlStepY - dy * in.xlStepX) / det;
     const double b = (in.ilStepX * dy - in.ilStepY * dx) / det;
-    const int i0 = std::clamp(int(std::llround(a)), 0, in.nIl - 1);
-    const int j0 = std::clamp(int(std::llround(b)), 0, in.nXl - 1);
-    int bestIl = i0, bestXl = j0;
-    double best = std::numeric_limits<double>::infinity();
-    for (int di = -1; di <= 1; ++di)
-      for (int dj = -1; dj <= 1; ++dj)
-      {
-        const int i = i0 + di, j = j0 + dj;
-        if (i < 0 || i >= in.nIl || j < 0 || j >= in.nXl)
-          continue;
-        const double ex = cellCenterX(in, i, j) - x;
-        const double ey = cellCenterY(in, i, j) - y;
-        const double d2 = ex * ex + ey * ey;
-        if (d2 < best)
+    if (std::isfinite(a) && std::isfinite(b))
+    {
+      const int i0 = safeClampGridIndex(a, in.nIl);
+      const int j0 = safeClampGridIndex(b, in.nXl);
+      int bestIl = i0, bestXl = j0;
+      double best = std::numeric_limits<double>::infinity();
+      for (int di = -1; di <= 1; ++di)
+        for (int dj = -1; dj <= 1; ++dj)
         {
-          best = d2;
-          bestIl = i;
-          bestXl = j;
+          const int i = i0 + di, j = j0 + dj;
+          if (i < 0 || i >= in.nIl || j < 0 || j >= in.nXl)
+            continue;
+          const double ex = cellCenterX(in, i, j) - x;
+          const double ey = cellCenterY(in, i, j) - y;
+          const double d2 = ex * ex + ey * ey;
+          if (d2 < best)
+          {
+            best = d2;
+            bestIl = i;
+            bestXl = j;
+          }
         }
-      }
-    *il = bestIl;
-    *xl = bestXl;
-    return;
+      *il = bestIl;
+      *xl = bestXl;
+      return;
+    }
   }
   // 单行/单列：沿唯一非零步长投影取整。
   const bool singleIl = in.nIl == 1;
@@ -116,13 +131,13 @@ void nearestCell(const LowFreqModelInput &in, double x, double y, int *il, int *
     const double f = len2 > 1e-12 ? (dx * sx + dy * sy) / len2 : 0.0;
     if (singleXl)
     {
-      *il = std::clamp(int(std::llround(f)), 0, in.nIl - 1);
+      *il = safeClampGridIndex(f, in.nIl);
       *xl = 0;
     }
     else
     {
       *il = 0;
-      *xl = std::clamp(int(std::llround(f)), 0, in.nXl - 1);
+      *xl = safeClampGridIndex(f, in.nXl);
     }
     return;
   }

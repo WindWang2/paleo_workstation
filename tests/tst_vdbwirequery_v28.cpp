@@ -122,6 +122,9 @@ class TestVdbWireQueryV28 final : public QObject {
 private slots:
   void allV28EndpointsAndFallbacks();
   void multipartNullDataAndForeignTypeCodeRejection();
+  void allowTestHttpToggleInvalidatesCachedConnection();
+  void ticketOverrideAndBearerValidationAndRedaction();
+  void multipartPartNumberOverflowAndFilenameEscaping();
 };
 
 void TestVdbWireQueryV28::allV28EndpointsAndFallbacks() {
@@ -405,6 +408,137 @@ void TestVdbWireQueryV28::multipartNullDataAndForeignTypeCodeRejection() {
   rq.expectedTypeCodes = {QStringLiteral("VDB_1")};
   QVector<VdbResource> listed;
   QCOMPARE(gw.resources(rq, &listed, nullptr).kind, VdbErrorKind::Contract);
+}
+
+void TestVdbWireQueryV28::allowTestHttpToggleInvalidatesCachedConnection() {
+  VdbConnectionSettings s = makeSettings(19876);
+  s.baseUrl = QStringLiteral("http://10.39.255.82:9065");
+  s.allowTestHttp = true;
+  s.inactivityTimeoutMs = 200;
+
+  VdbGateway gw;
+  gw.applySettings(s);
+  VdbTicketUser tu;
+  // allowTestHttp=true 应通过配置校验并缓存连接（随后进入网络层，而非 Configuration 错误）。
+  const auto firstErr = gw.decryptTicket(QStringLiteral("ticket-1"), &tu);
+  QVERIFY2(firstErr.kind != VdbErrorKind::Configuration, qPrintable(firstErr.message));
+
+  // 关闭 allowTestHttp 后必须立即失效连接缓存并重新走配置校验，禁止继续明文发包。
+  s.allowTestHttp = false;
+  gw.applySettings(s);
+  const auto secondErr = gw.decryptTicket(QStringLiteral("ticket-1"), &tu);
+  QCOMPARE(secondErr.kind, VdbErrorKind::Configuration);
+}
+
+void TestVdbWireQueryV28::ticketOverrideAndBearerValidationAndRedaction() {
+  int requestCount = 0;
+  MockHttpServer server([&](const RecordedRequest &req) -> MockResponse {
+    ++requestCount;
+    if (req.path == QLatin1String("/exchange/searchAllPackageList")) {
+      const QJsonObject env{
+          {QStringLiteral("code"), 500},
+          {QStringLiteral("msg"), QStringLiteral("rejected override-secret-token-42")},
+          {QStringLiteral("data"), QJsonValue::Null},
+      };
+      return {200, "application/json", QJsonDocument(env).toJson(QJsonDocument::Compact)};
+    }
+    if (req.path == QLatin1String("/user/generateVDBTicket")) {
+      const QJsonObject env{
+          {QStringLiteral("code"), 401},
+          {QStringLiteral("msg"), QStringLiteral("bad token bearer-secret-99")},
+          {QStringLiteral("data"), QJsonValue::Null},
+      };
+      return {200, "application/json", QJsonDocument(env).toJson(QJsonDocument::Compact)};
+    }
+    return {404, "text/plain", "not found"};
+  });
+  QVERIFY(server.start());
+
+  VdbGateway gw;
+  gw.applySettings(makeSettings(server.port()));
+
+  // CRLF 注入的 override ticket 和 Bearer Token 必须在发包前被拒绝。
+  gw.setTicketOverride(QByteArray("good\r\nX-Injected: 1"));
+  QVector<VdbPackage> pkgs;
+  const auto crlfOverrideErr = gw.allPackages(1, 10, {}, {}, &pkgs, nullptr);
+  QCOMPARE(crlfOverrideErr.kind, VdbErrorKind::InvalidInput);
+  QCOMPARE(requestCount, 0);
+
+  QString outTicket;
+  const auto crlfBearerErr = gw.generateVdbTicket(QStringLiteral("tok\r\nX-Evil: 1"),
+                                                  QStringLiteral("PaleoLithofacies"),
+                                                  QStringLiteral("1.0.0"), &outTicket);
+  QCOMPARE(crlfBearerErr.kind, VdbErrorKind::InvalidInput);
+  QCOMPARE(requestCount, 0);
+
+  // 合法 override ticket 在服务端回显时必须被脱敏，不得泄露到错误消息。
+  gw.setTicketOverride(QByteArray("override-secret-token-42"));
+  const auto overrideFail = gw.allPackages(1, 10, {}, {}, &pkgs, nullptr);
+  QCOMPARE(overrideFail.kind, VdbErrorKind::RemoteFailure);
+  QVERIFY(!overrideFail.message.contains(QStringLiteral("override-secret-token-42")));
+  QVERIFY(overrideFail.message.contains(QStringLiteral("[redacted]")));
+  gw.setTicketOverride({});
+
+  // 合法 Bearer Token 在服务端回显时也必须被脱敏。
+  const auto bearerFail = gw.generateVdbTicket(QStringLiteral("bearer-secret-99"),
+                                               QStringLiteral("PaleoLithofacies"),
+                                               QStringLiteral("1.0.0"), &outTicket);
+  QCOMPARE(bearerFail.kind, VdbErrorKind::RemoteFailure);
+  QVERIFY(!bearerFail.message.contains(QStringLiteral("bearer-secret-99")));
+  QVERIFY(bearerFail.message.contains(QStringLiteral("[redacted]")));
+}
+
+void TestVdbWireQueryV28::multipartPartNumberOverflowAndFilenameEscaping() {
+  int portRef = 0;
+  QByteArray seenMultipartBody;
+  MockHttpServer server([&](const RecordedRequest &req) -> MockResponse {
+    if (req.path == QLatin1String("/getTicket")) {
+      return jsonOk(QJsonObject{
+          {QStringLiteral("software"), QStringLiteral("PaleoLithofacies")},
+          {QStringLiteral("softwareVersion"), QStringLiteral("1.0.0")},
+          {QStringLiteral("domain"), QStringLiteral("http://127.0.0.1:%1").arg(portRef)},
+          {QStringLiteral("ticket"), QStringLiteral("ticket-mp")},
+      });
+    }
+    if (req.path == QLatin1String("/exchange/getMultipartlargefile")) {
+      return jsonOk(QJsonObject{
+          {QStringLiteral("id"), QStringLiteral("mp-ovf")},
+          {QStringLiteral("isMerge"), false},
+          {QStringLiteral("parts"), QJsonArray{
+              QJsonObject{{QStringLiteral("partNumber"), qint64(3000000000LL)},
+                          {QStringLiteral("uploaded"), false}},
+          }},
+      });
+    }
+    if (req.path == QLatin1String("/exchange/multipartUploadlargefile")) {
+      seenMultipartBody = req.body;
+      return jsonOk(QJsonValue(true));
+    }
+    return {404, "text/plain", "not found"};
+  });
+  QVERIFY(server.start());
+  portRef = server.port();
+
+  VdbGateway gw;
+  gw.applySettings(makeSettings(server.port()));
+
+  // partNumber 超出 int 上限必须按 Contract 错误拒绝，避免 64->32 位截断成负分片号。
+  VdbMultipartState mp;
+  const auto ovfErr = gw.multipartState(QStringLiteral("big.bin"), 100, 50, {}, &mp);
+  QCOMPARE(ovfErr.kind, VdbErrorKind::Contract);
+
+  // uploadPart 文件名中的双引号必须转义，避免破坏 Content-Disposition 头结构。
+  QTemporaryDir tmp;
+  QVERIFY(tmp.isValid());
+  const QString trickyPath = tmp.filePath(QStringLiteral("a\"b.bin"));
+  QFile f(trickyPath);
+  if (f.open(QIODevice::WriteOnly)) {
+    f.write("hello");
+    f.close();
+    const auto upErr = gw.uploadPart(QStringLiteral("mp-ovf"), 1, trickyPath, 0, 5);
+    QVERIFY2(!upErr.has(), qPrintable(upErr.message));
+    QVERIFY(seenMultipartBody.contains("filename=\"a\\\"b.bin.part1\""));
+  }
 }
 
 QTEST_MAIN(TestVdbWireQueryV28)

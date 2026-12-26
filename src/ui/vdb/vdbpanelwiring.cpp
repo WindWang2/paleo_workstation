@@ -40,7 +40,7 @@ VdbLastSelection buildLastSelection(const VdbDownloadPage *page, const QVector<V
 
 bool sameFilterSelection(const VdbLastSelection &a, const VdbLastSelection &b) {
   return a.source == b.source && a.package == b.package && a.workArea == b.workArea &&
-         a.object == b.object && a.targetCrs == b.targetCrs;
+         a.object == b.object && a.targetCrs == b.targetCrs && a.datasetIds == b.datasetIds;
 }
 
 int uniqueAuthorizedDatasetCount(const VdbCatalogSnapshot &snapshot) {

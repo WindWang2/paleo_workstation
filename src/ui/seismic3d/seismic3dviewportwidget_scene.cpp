@@ -80,9 +80,12 @@ void Seismic3DViewportWidget::setWells(const std::vector<Seismic3DWell> &wells) 
 
 // ---- D7.3 层位面 ----
 void Seismic3DViewportWidget::setFaultSceneMesh(const FaultSceneMesh &mesh) {
-    agentBridge().reportUnsupported(QStringLiteral("fault_content"));
+    if (!mesh.positions.empty())
+        agentBridge().reportUnsupported(QStringLiteral("fault_content"));
     faultMesh_ = mesh;
     faultRenderer_.setMesh(mesh);
+    if (mesh.positions.empty())
+        faultFit_ = {};
     if (glInitialized_) {
         makeCurrent();
         faultRenderer_.Update(this, mesh);

@@ -84,7 +84,7 @@ void finalizeOverlayPlacement(QgsProject *project, QgsMapCanvas *canvas,
     return;
   layer->setCustomProperty(kPropAuxOverlay, true);
   if (markLocked)
-    QgisAuxiliaryLayerHelper::setLayerLocked(project, layer->id(), true, nullptr);
+    (void)QgisAuxiliaryLayerHelper::setLayerLocked(project, layer->id(), true);
   if (QgsLayerTree *root = project->layerTreeRoot())
   {
     if (QgsLayerTreeLayer *node = root->findLayer(layer->id()))
@@ -198,44 +198,68 @@ bool addSourceSinkAssetOverlay(QgsProject *project, QgsMapCanvas *canvas,
                                 : asset.displayName.trimmed();
   const QString sinkKey = QStringLiteral("aux.source_sink.%1.sinks").arg(asset.id);
   const QString srcKey = QStringLiteral("aux.source_sink.%1.sources").arg(asset.id);
-  if (QgsMapLayer *oldSnk = resolveLayer(project, sinkKey))
-    finalizeOverlayPlacement(project, nullptr, oldSnk, markLocked);
-  if (QgsMapLayer *oldSrc = resolveLayer(project, srcKey))
+  QgsMapLayer *oldSnk = resolveLayer(project, sinkKey);
+  QgsMapLayer *oldSrc = resolveLayer(project, srcKey);
+  if (oldSnk && oldSrc)
   {
+    finalizeOverlayPlacement(project, nullptr, oldSnk, markLocked);
     finalizeOverlayPlacement(project, canvas, oldSrc, markLocked);
     return true;
   }
 
-  auto sinks = std::make_unique<QgsVectorLayer>(
-      gpkgPath + QStringLiteral("|layername=sinks"),
-      baseTitle + QObject::tr(" · 汇（参考）"), QStringLiteral("ogr"));
-  auto sources = std::make_unique<QgsVectorLayer>(
-      gpkgPath + QStringLiteral("|layername=sources"),
-      baseTitle + QObject::tr(" · 源（参考）"), QStringLiteral("ogr"));
-  if (!sinks->isValid() || !sources->isValid())
+  std::unique_ptr<QgsVectorLayer> sinks;
+  std::unique_ptr<QgsVectorLayer> sources;
+  if (!oldSnk)
   {
-    if (error)
-      *error = QObject::tr("无法读取源汇 GeoPackage 图层：%1").arg(gpkgPath);
-    return false;
+    sinks = std::make_unique<QgsVectorLayer>(
+        gpkgPath + QStringLiteral("|layername=sinks"),
+        baseTitle + QObject::tr(" · 汇（参考）"), QStringLiteral("ogr"));
+    if (!sinks->isValid())
+    {
+      if (error)
+        *error = QObject::tr("无法读取源汇 GeoPackage 图层：%1").arg(gpkgPath);
+      return false;
+    }
+    if (!sinks->crs().isValid())
+      sinks->setCrs(paleo::constraintcrs::storeCrs());
+    applySinkPolygonStyle(sinks.get());
+    sinks->setCustomProperty(kPropPaleoId, sinkKey);
   }
-  if (!sinks->crs().isValid())
-    sinks->setCrs(paleo::constraintcrs::storeCrs());
-  if (!sources->crs().isValid())
-    sources->setCrs(paleo::constraintcrs::storeCrs());
-  applySinkPolygonStyle(sinks.get());
-  applySourceArrowStyle(sources.get());
-  sinks->setCustomProperty(kPropPaleoId, sinkKey);
-  sources->setCustomProperty(kPropPaleoId, srcKey);
+  if (!oldSrc)
+  {
+    sources = std::make_unique<QgsVectorLayer>(
+        gpkgPath + QStringLiteral("|layername=sources"),
+        baseTitle + QObject::tr(" · 源（参考）"), QStringLiteral("ogr"));
+    if (!sources->isValid())
+    {
+      if (error)
+        *error = QObject::tr("无法读取源汇 GeoPackage 图层：%1").arg(gpkgPath);
+      return false;
+    }
+    if (!sources->crs().isValid())
+      sources->setCrs(paleo::constraintcrs::storeCrs());
+    applySourceArrowStyle(sources.get());
+    sources->setCustomProperty(kPropPaleoId, srcKey);
+  }
 
   QgsLayerTreeGroup *group = ensureReferenceGroup(project);
-  QgsVectorLayer *sinksPtr = sinks.release();
-  QgsVectorLayer *sourcesPtr = sources.release();
-  project->addMapLayer(sinksPtr, group == nullptr);
-  project->addMapLayer(sourcesPtr, group == nullptr);
-  if (group)
+  QgsMapLayer *sinksPtr = oldSnk;
+  if (sinks)
   {
-    group->insertLayer(0, sinksPtr);
-    group->insertLayer(0, sourcesPtr); // 源箭头压在汇多边形之上
+    QgsVectorLayer *rawSnk = sinks.release();
+    project->addMapLayer(rawSnk, group == nullptr);
+    if (group)
+      group->insertLayer(0, rawSnk);
+    sinksPtr = rawSnk;
+  }
+  QgsMapLayer *sourcesPtr = oldSrc;
+  if (sources)
+  {
+    QgsVectorLayer *rawSrc = sources.release();
+    project->addMapLayer(rawSrc, group == nullptr);
+    if (group)
+      group->insertLayer(0, rawSrc); // 源箭头压在汇多边形之上
+    sourcesPtr = rawSrc;
   }
   finalizeOverlayPlacement(project, nullptr, sinksPtr, markLocked);
   finalizeOverlayPlacement(project, canvas, sourcesPtr, markLocked);
@@ -383,28 +407,24 @@ bool QgisAuxiliaryLayerHelper::setLayerBlendMode(QgsProject *project, QgsMapCanv
   return true;
 }
 
-bool QgisAuxiliaryLayerHelper::setLayerLocked(QgsProject *project, const QString &layerKey,
-                                              bool locked, QString *error)
+paleo::VoidResult QgisAuxiliaryLayerHelper::setLayerLocked(QgsProject *project, const QString &layerKey,
+                                                           bool locked)
 {
   QgsMapLayer *layer = resolveLayer(project, layerKey);
   if (!layer)
-  {
-    if (error)
-      *error = QObject::tr("未找到目标图层");
-    return false;
-  }
+    return paleo::VoidResult::error(QStringLiteral("aux.layer_not_found"), QObject::tr("未找到目标图层"));
   if (auto *vl = qobject_cast<QgsVectorLayer *>(layer))
   {
     if (locked && vl->isEditable())
     {
-      if (error)
-        *error = QObject::tr("图层「%1」正在编辑，请先保存或放弃编辑后再锁定").arg(vl->name());
-      return false;
+      return paleo::VoidResult::error(
+          QStringLiteral("aux.layer_editable"),
+          QObject::tr("图层「%1」正在编辑，请先保存或放弃编辑后再锁定").arg(vl->name()));
     }
     vl->setReadOnly(locked);
   }
   layer->setCustomProperty(kPropLocked, locked);
-  return true;
+  return paleo::VoidResult::ok({});
 }
 
 bool QgisAuxiliaryLayerHelper::setLayerSnapParticipation(QgsProject *project, QgsMapCanvas *canvas,
@@ -431,56 +451,39 @@ bool QgisAuxiliaryLayerHelper::setLayerSnapParticipation(QgsProject *project, Qg
   return true;
 }
 
-bool QgisAuxiliaryLayerHelper::addDeclaredLayerAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
-                                                         QgisLayerService *layerSvc,
-                                                         const QString &layerId, bool markLocked,
-                                                         QString *error)
+paleo::VoidResult QgisAuxiliaryLayerHelper::addDeclaredLayerAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
+                                                                      QgisLayerService *layerSvc,
+                                                                      const QString &layerId, bool markLocked)
 {
   if (!project || !layerSvc || layerId.trimmed().isEmpty())
-  {
-    if (error)
-      *error = QObject::tr("图层服务或目标图层标识无效");
-    return false;
-  }
-  QgsMapLayer *layer = layerSvc->instantiate(layerId, error);
+    return paleo::VoidResult::error(QStringLiteral("aux.invalid_declared_layer"), QObject::tr("图层服务或目标图层标识无效"));
+  QString err;
+  QgsMapLayer *layer = layerSvc->instantiate(layerId, &err);
   if (!layer)
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("aux.instantiate_failed"), err);
   finalizeOverlayPlacement(project, canvas, layer, markLocked);
-  return true;
+  return paleo::VoidResult::ok({});
 }
 
-bool QgisAuxiliaryLayerHelper::addExternalFileAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
-                                                        QgisLayerService *layerSvc,
-                                                        const QString &filePath,
-                                                        const QString &displayTitle,
-                                                        bool markLocked,
-                                                        QString *error)
+paleo::VoidResult QgisAuxiliaryLayerHelper::addExternalFileAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
+                                                                     QgisLayerService *layerSvc,
+                                                                     const QString &filePath,
+                                                                     const QString &displayTitle,
+                                                                     bool markLocked)
 {
   if (!project || filePath.trimmed().isEmpty())
-  {
-    if (error)
-      *error = QObject::tr("工程未就绪或文件路径为空");
-    return false;
-  }
+    return paleo::VoidResult::error(QStringLiteral("aux.invalid_file"), QObject::tr("工程未就绪或文件路径为空"));
   const QString trimmed = filePath.trimmed();
   const int pipePos = trimmed.indexOf(QLatin1Char('|'));
   const QString diskPath = pipePos >= 0 ? trimmed.left(pipePos) : trimmed;
   const QFileInfo fi(diskPath);
   if (!fi.exists() || !fi.isFile())
-  {
-    if (error)
-      *error = QObject::tr("找不到文件：%1").arg(diskPath);
-    return false;
-  }
+    return paleo::VoidResult::error(QStringLiteral("aux.file_not_found"), QObject::tr("找不到文件：%1").arg(diskPath));
   const QString ext = fi.suffix().toLower();
   const bool isVec = (pipePos >= 0) || isVectorExtension(ext);
   const bool isRas = !isVec && isRasterExtension(ext);
   if (!isVec && !isRas)
-  {
-    if (error)
-      *error = QObject::tr("暂不支持的辅助图层格式：.%1").arg(ext);
-    return false;
-  }
+    return paleo::VoidResult::error(QStringLiteral("aux.unsupported_format"), QObject::tr("暂不支持的辅助图层格式：.%1").arg(ext));
   const QString title = displayTitle.trimmed().isEmpty() ? fi.completeBaseName() : displayTitle.trimmed();
   const QString layerId = QStringLiteral("aux.%1.%2")
                               .arg(sanitizeLayerSlug(fi.completeBaseName()), shortHashHex(trimmed));
@@ -493,13 +496,14 @@ bool QgisAuxiliaryLayerHelper::addExternalFileAsOverlay(QgsProject *project, Qgs
     decl.source = trimmed;
     decl.group = kRefGroup;
     decl.title = title;
-    if (!layerSvc->declare(decl, error))
-      return false;
-    QgsMapLayer *layer = layerSvc->instantiate(layerId, error);
+    QString err;
+    if (!layerSvc->declare(decl, &err))
+      return paleo::VoidResult::error(QStringLiteral("aux.declare_failed"), err);
+    QgsMapLayer *layer = layerSvc->instantiate(layerId, &err);
     if (!layer)
-      return false;
+      return paleo::VoidResult::error(QStringLiteral("aux.instantiate_failed"), err);
     finalizeOverlayPlacement(project, canvas, layer, markLocked);
-    return true;
+    return paleo::VoidResult::ok({});
   }
 
   std::unique_ptr<QgsMapLayer> layer;
@@ -508,10 +512,11 @@ bool QgisAuxiliaryLayerHelper::addExternalFileAsOverlay(QgsProject *project, Qgs
   else
     layer = std::make_unique<QgsRasterLayer>(trimmed, title, QStringLiteral("gdal"));
   if (!layer || !layer->isValid())
+    return paleo::VoidResult::error(QStringLiteral("aux.load_failed"), QObject::tr("无法加载辅助图层文件：%1").arg(trimmed));
+  if (!layer->crs().isValid())
   {
-    if (error)
-      *error = QObject::tr("无法加载辅助图层文件：%1").arg(trimmed);
-    return false;
+    const QgsCoordinateReferenceSystem projCrs = project->crs();
+    layer->setCrs(projCrs.isValid() ? projCrs : paleo::constraintcrs::storeCrs());
   }
   layer->setCustomProperty(kPropPaleoId, layerId);
   QgsMapLayer *raw = layer.release();
@@ -520,38 +525,25 @@ bool QgisAuxiliaryLayerHelper::addExternalFileAsOverlay(QgsProject *project, Qgs
   if (group)
     group->insertLayer(0, raw);
   finalizeOverlayPlacement(project, canvas, raw, markLocked);
-  return true;
+  return paleo::VoidResult::ok({});
 }
 
-bool QgisAuxiliaryLayerHelper::addXyzBasemapAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
-                                                      const QString &title,
-                                                      const QString &urlTemplate, int maxZoom,
-                                                      QString *error)
+paleo::VoidResult QgisAuxiliaryLayerHelper::addXyzBasemapAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
+                                                                   const QString &title,
+                                                                   const QString &urlTemplate, int maxZoom)
 {
   if (!project)
-  {
-    if (error)
-      *error = QObject::tr("工程未就绪");
-    return false;
-  }
+    return paleo::VoidResult::error(QStringLiteral("aux.project_not_ready"), QObject::tr("工程未就绪"));
   const QString url = urlTemplate.trimmed();
   if (!url.startsWith(QLatin1String("http://")) && !url.startsWith(QLatin1String("https://")))
-  {
-    if (error)
-      *error = QObject::tr("XYZ 底图地址必须以 http:// 或 https:// 开头");
-    return false;
-  }
+    return paleo::VoidResult::error(QStringLiteral("aux.invalid_xyz_url"), QObject::tr("XYZ 底图地址必须以 http:// 或 https:// 开头"));
   const QString name = title.trimmed().isEmpty() ? QObject::tr("XYZ 在线底图") : title.trimmed();
   const int zmax = std::clamp(maxZoom, 1, 22);
   const QString encoded = QString::fromLatin1(QUrl::toPercentEncoding(url));
   const QString uri = QStringLiteral("type=xyz&url=%1&zmax=%2&zmin=0").arg(encoded).arg(zmax);
   auto layer = std::make_unique<QgsRasterLayer>(uri, name, QStringLiteral("wms"));
   if (!layer->isValid())
-  {
-    if (error)
-      *error = QObject::tr("无法创建 XYZ 在线底图图层：%1").arg(name);
-    return false;
-  }
+    return paleo::VoidResult::error(QStringLiteral("aux.xyz_create_failed"), QObject::tr("无法创建 XYZ 在线底图图层：%1").arg(name));
   layer->setCustomProperty(kPropPaleoId, QStringLiteral("aux.xyz.%1").arg(shortHashHex(url)));
   QgsMapLayer *raw = layer.release();
   QgsLayerTreeGroup *group = ensureReferenceGroup(project);
@@ -559,47 +551,41 @@ bool QgisAuxiliaryLayerHelper::addXyzBasemapAsOverlay(QgsProject *project, QgsMa
   if (group)
     group->insertLayer(-1, raw); // 底图放在参考组底部，避免遮挡参考矢量
   finalizeOverlayPlacement(project, canvas, raw, false);
-  return true;
+  return paleo::VoidResult::ok({});
 }
 
-bool QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
-                                                        QgisLayerService *layerSvc,
-                                                        DataCatalog *catalog,
-                                                        const QString &projectDir,
-                                                        const QString &assetId, bool markLocked,
-                                                        QString *error)
+paleo::VoidResult QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(QgsProject *project, QgsMapCanvas *canvas,
+                                                                     QgisLayerService *layerSvc,
+                                                                     DataCatalog *catalog,
+                                                                     const QString &projectDir,
+                                                                     const QString &assetId, bool markLocked)
 {
   if (!project || !catalog || assetId.trimmed().isEmpty())
-  {
-    if (error)
-      *error = QObject::tr("数据目录或资产标识无效");
-    return false;
-  }
+    return paleo::VoidResult::error(QStringLiteral("aux.invalid_asset"), QObject::tr("数据目录或资产标识无效"));
   const CatalogAsset asset = catalog->assetById(assetId);
   if (asset.id.isEmpty())
-  {
-    if (error)
-      *error = QObject::tr("未找到资产：%1").arg(assetId);
-    return false;
-  }
+    return paleo::VoidResult::error(QStringLiteral("aux.asset_not_found"), QObject::tr("未找到资产：%1").arg(assetId));
   const CatalogVersion ver = catalog->currentVersion(assetId);
   const QString declaredId = ver.extra.value(QStringLiteral("layer_id")).toString();
   if (asset.type == QLatin1String("source_sink_system"))
   {
     const QString gpkg = resolveAssetDiskPath(ver, projectDir);
-    return addSourceSinkAssetOverlay(project, canvas, asset, gpkg, markLocked, error);
+    QString err;
+    if (!addSourceSinkAssetOverlay(project, canvas, asset, gpkg, markLocked, &err))
+      return paleo::VoidResult::error(QStringLiteral("aux.sourcesink_overlay_failed"), err);
+    return paleo::VoidResult::ok({});
   }
   if (!declaredId.isEmpty() && layerSvc && !layerSvc->declaration(declaredId).layerId.isEmpty())
-    return addDeclaredLayerAsOverlay(project, canvas, layerSvc, declaredId, markLocked, error);
+    return addDeclaredLayerAsOverlay(project, canvas, layerSvc, declaredId, markLocked);
   const QString diskPath = resolveAssetDiskPath(ver, projectDir);
   if (diskPath.isEmpty())
   {
-    if (error)
-      *error = QObject::tr("资产「%1」没有可叠加的空间文件路径").arg(asset.displayName);
-    return false;
+    return paleo::VoidResult::error(
+        QStringLiteral("aux.asset_no_spatial_path"),
+        QObject::tr("资产「%1」没有可叠加的空间文件路径").arg(asset.displayName));
   }
   return addExternalFileAsOverlay(project, canvas, layerSvc, diskPath,
-                                  asset.displayName, markLocked, error);
+                                  asset.displayName, markLocked);
 }
 
 QVector<QgisAuxiliaryLayerHelper::AuxiliaryCandidate>
@@ -681,59 +667,55 @@ QgisAuxiliaryLayerHelper::collectCandidates(QgisProjectService *projectSvc,
                            layerSvc, catalog, activeHorizon, activeUnitId);
 }
 
-bool QgisAuxiliaryLayerHelper::addCandidateAsOverlay(QgisProjectService *projectSvc,
-                                                     QgisCanvasController *canvasCtl,
-                                                     QgisLayerService *layerSvc,
-                                                     DataCatalog *catalog,
-                                                     const QString &projectDir,
-                                                     const AuxiliaryCandidate &candidate,
-                                                     bool markLocked,
-                                                     QString *error)
+paleo::VoidResult QgisAuxiliaryLayerHelper::addCandidateAsOverlay(QgisProjectService *projectSvc,
+                                                                  QgisCanvasController *canvasCtl,
+                                                                  QgisLayerService *layerSvc,
+                                                                  DataCatalog *catalog,
+                                                                  const QString &projectDir,
+                                                                  const AuxiliaryCandidate &candidate,
+                                                                  bool markLocked)
 {
   QgsProject *proj = projectSvc ? projectSvc->project() : nullptr;
   QgsMapCanvas *canvas = canvasCtl ? canvasCtl->canvasIfCreated() : nullptr;
   if (candidate.kind == QLatin1String("declared"))
-    return addDeclaredLayerAsOverlay(proj, canvas, layerSvc, candidate.id, markLocked, error);
+    return addDeclaredLayerAsOverlay(proj, canvas, layerSvc, candidate.id, markLocked);
   return addCatalogAssetAsOverlay(proj, canvas, layerSvc, catalog, projectDir,
-                                  candidate.id, markLocked, error);
+                                  candidate.id, markLocked);
 }
 
-bool QgisAuxiliaryLayerHelper::addExternalFileAsOverlay(QgisProjectService *projectSvc,
-                                                        QgisCanvasController *canvasCtl,
-                                                        QgisLayerService *layerSvc,
-                                                        const QString &filePath,
-                                                        const QString &displayTitle,
-                                                        bool markLocked,
-                                                        QString *error)
+paleo::VoidResult QgisAuxiliaryLayerHelper::addExternalFileAsOverlay(QgisProjectService *projectSvc,
+                                                                     QgisCanvasController *canvasCtl,
+                                                                     QgisLayerService *layerSvc,
+                                                                     const QString &filePath,
+                                                                     const QString &displayTitle,
+                                                                     bool markLocked)
 {
   QgsProject *proj = projectSvc ? projectSvc->project() : nullptr;
   QgsMapCanvas *canvas = canvasCtl ? canvasCtl->canvasIfCreated() : nullptr;
-  return addExternalFileAsOverlay(proj, canvas, layerSvc, filePath, displayTitle, markLocked, error);
+  return addExternalFileAsOverlay(proj, canvas, layerSvc, filePath, displayTitle, markLocked);
 }
 
-bool QgisAuxiliaryLayerHelper::addXyzBasemapAsOverlay(QgisProjectService *projectSvc,
-                                                      QgisCanvasController *canvasCtl,
-                                                      const XyzOverlayRequest &request,
-                                                      QString *error)
+paleo::VoidResult QgisAuxiliaryLayerHelper::addXyzBasemapAsOverlay(QgisProjectService *projectSvc,
+                                                                   QgisCanvasController *canvasCtl,
+                                                                   const XyzOverlayRequest &request)
 {
   QgsProject *proj = projectSvc ? projectSvc->project() : nullptr;
   QgsMapCanvas *canvas = canvasCtl ? canvasCtl->canvasIfCreated() : nullptr;
   return addXyzBasemapAsOverlay(proj, canvas, request.title, request.urlTemplate,
-                                request.maxZoom, error);
+                                request.maxZoom);
 }
 
-bool QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(QgisProjectService *projectSvc,
-                                                        QgisCanvasController *canvasCtl,
-                                                        QgisLayerService *layerSvc,
-                                                        DataCatalog *catalog,
-                                                        const QString &projectDir,
-                                                        const QString &assetId, bool markLocked,
-                                                        QString *error)
+paleo::VoidResult QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(QgisProjectService *projectSvc,
+                                                                     QgisCanvasController *canvasCtl,
+                                                                     QgisLayerService *layerSvc,
+                                                                     DataCatalog *catalog,
+                                                                     const QString &projectDir,
+                                                                     const QString &assetId, bool markLocked)
 {
   QgsProject *proj = projectSvc ? projectSvc->project() : nullptr;
   QgsMapCanvas *canvas = canvasCtl ? canvasCtl->canvasIfCreated() : nullptr;
   return addCatalogAssetAsOverlay(proj, canvas, layerSvc, catalog, projectDir,
-                                  assetId, markLocked, error);
+                                  assetId, markLocked);
 }
 
 QgisAuxiliaryLayerHelper::DropPayload
@@ -809,31 +791,31 @@ int QgisAuxiliaryLayerHelper::applyOverlayDrop(QgisProjectService *projectSvc,
   };
   for (const QString &assetId : assetIds)
   {
-    QString err;
-    if (addCatalogAssetAsOverlay(projectSvc, canvasCtl, layerSvc, catalog,
-                                 projectDir, assetId, markLocked, &err))
+    const auto r = addCatalogAssetAsOverlay(projectSvc, canvasCtl, layerSvc, catalog,
+                                            projectDir, assetId, markLocked);
+    if (r)
       ++added;
     else
-      recordErr(err);
+      recordErr(r.message());
   }
   QgsProject *proj = projectSvc ? projectSvc->project() : nullptr;
   QgsMapCanvas *canvas = canvasCtl ? canvasCtl->canvasIfCreated() : nullptr;
   for (const QString &layerId : declaredLayerIds)
   {
-    QString err;
-    if (addDeclaredLayerAsOverlay(proj, canvas, layerSvc, layerId, markLocked, &err))
+    const auto r = addDeclaredLayerAsOverlay(proj, canvas, layerSvc, layerId, markLocked);
+    if (r)
       ++added;
     else
-      recordErr(err);
+      recordErr(r.message());
   }
   for (const QString &file : localFiles)
   {
-    QString err;
-    if (addExternalFileAsOverlay(projectSvc, canvasCtl, layerSvc, file, QString(),
-                                 markLocked, &err))
+    const auto r = addExternalFileAsOverlay(projectSvc, canvasCtl, layerSvc, file, QString(),
+                                            markLocked);
+    if (r)
       ++added;
     else
-      recordErr(err);
+      recordErr(r.message());
   }
   return added;
 }

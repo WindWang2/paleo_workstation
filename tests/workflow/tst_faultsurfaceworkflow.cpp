@@ -61,6 +61,8 @@ private slots:
     void produceCommitsDerivedChildOfFaultSetVersion();
     void saveToStoreRoundTripsMesh();
     void loadWorldFaultJsonParsesVdb302AndRejectsBadInput();
+    void loadWorldFaultJsonRejectsMultiFaultMissingIndexAndNullSentinel();
+    void loadWorldFaultJsonExcludesGapOutliersAndDegenerateSticks();
 };
 
 void TestFaultSurfaceWorkflow::failedBuildDoesNotRegister()
@@ -235,6 +237,101 @@ void TestFaultSurfaceWorkflow::loadWorldFaultJsonParsesVdb302AndRejectsBadInput(
     const WorldFaultLoadResult rejected = FaultSurfaceWorkflow().loadWorldFaultJson(badPath);
     QVERIFY(!rejected.ok);
     QVERIFY(!rejected.error.isEmpty());
+}
+
+void TestFaultSurfaceWorkflow::loadWorldFaultJsonRejectsMultiFaultMissingIndexAndNullSentinel()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+
+    const QString multiPath = dir.filePath(QStringLiteral("multi.json"));
+    {
+        QFile f(multiPath);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(R"([
+            {"Fault_Name":"F1","Index":1,"X":100,"Y":100,"Z":-100},
+            {"Fault_Name":"F1","Index":1,"X":100,"Y":100,"Z":-200},
+            {"Fault_Name":"F1","Index":2,"X":200,"Y":100,"Z":-100},
+            {"Fault_Name":"F1","Index":2,"X":200,"Y":100,"Z":-200},
+            {"Fault_Name":"F2","Index":1,"X":500,"Y":100,"Z":-100},
+            {"Fault_Name":"F2","Index":1,"X":500,"Y":100,"Z":-200},
+            {"Fault_Name":"F2","Index":2,"X":600,"Y":100,"Z":-100},
+            {"Fault_Name":"F2","Index":2,"X":600,"Y":100,"Z":-200}
+        ])");
+    }
+    const WorldFaultLoadResult multiRes = FaultSurfaceWorkflow().loadWorldFaultJson(multiPath);
+    QVERIFY(!multiRes.ok);
+    QVERIFY(multiRes.error.contains(QStringLiteral("不同断层")));
+
+    const QString noIdxPath = dir.filePath(QStringLiteral("noidx.json"));
+    {
+        QFile f(noIdxPath);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(R"([
+            {"Fault_Name":"F1","X":100,"Y":100,"Z":-100},
+            {"Fault_Name":"F1","X":100,"Y":100,"Z":-200}
+        ])");
+    }
+    const WorldFaultLoadResult noIdxRes = FaultSurfaceWorkflow().loadWorldFaultJson(noIdxPath);
+    QVERIFY(!noIdxRes.ok);
+    QVERIFY(noIdxRes.error.contains(QStringLiteral("Index")));
+
+    const QString sentinelPath = dir.filePath(QStringLiteral("sentinel.json"));
+    {
+        QFile f(sentinelPath);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(R"([
+            {"Fault_Name":"F1","Index":1,"X":100,"Y":100,"Z":-999.25},
+            {"Fault_Name":"F1","Index":1,"X":100,"Y":100,"Z":-200},
+            {"Fault_Name":"F1","Index":2,"X":200,"Y":100,"Z":-100},
+            {"Fault_Name":"F1","Index":2,"X":200,"Y":100,"Z":-200}
+        ])");
+    }
+    const WorldFaultLoadResult sentinelRes = FaultSurfaceWorkflow().loadWorldFaultJson(sentinelPath);
+    QVERIFY(!sentinelRes.ok);
+    QVERIFY(sentinelRes.error.contains(QStringLiteral("哨兵")));
+}
+
+void TestFaultSurfaceWorkflow::loadWorldFaultJsonExcludesGapOutliersAndDegenerateSticks()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+
+    const QString outlierPath = dir.filePath(QStringLiteral("outlier.json"));
+    {
+        QFile f(outlierPath);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(R"([
+            {"Fault_Name":"F1","Index":1,"X":0,"Y":0,"Z":-100},
+            {"Fault_Name":"F1","Index":1,"X":0,"Y":0,"Z":-200},
+            {"Fault_Name":"F1","Index":2,"X":100,"Y":0,"Z":-100},
+            {"Fault_Name":"F1","Index":2,"X":100,"Y":0,"Z":-200},
+            {"Fault_Name":"F1","Index":3,"X":50000,"Y":0,"Z":-900},
+            {"Fault_Name":"F1","Index":3,"X":50000,"Y":0,"Z":-1000}
+        ])");
+    }
+    const WorldFaultLoadResult outlierRes = FaultSurfaceWorkflow().loadWorldFaultJson(outlierPath, 500.0);
+    QVERIFY2(outlierRes.ok, qPrintable(outlierRes.error));
+    QCOMPARE(outlierRes.stickCount, 2);
+    QCOMPARE(outlierRes.pointCount, 4);
+    QCOMPARE(outlierRes.mesh.vertices.size(), 4);
+    QCOMPARE(outlierRes.xMax, 100.0);
+    QCOMPARE(outlierRes.zMin, -200.0);
+
+    const QString degenPath = dir.filePath(QStringLiteral("degen.json"));
+    {
+        QFile f(degenPath);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(R"([
+            {"Fault_Name":"F1","Index":1,"X":100,"Y":100,"Z":-100},
+            {"Fault_Name":"F1","Index":1,"X":100,"Y":100,"Z":-200},
+            {"Fault_Name":"F1","Index":2,"X":100,"Y":100,"Z":-100},
+            {"Fault_Name":"F1","Index":2,"X":100,"Y":100,"Z":-200}
+        ])");
+    }
+    const WorldFaultLoadResult degenRes = FaultSurfaceWorkflow().loadWorldFaultJson(degenPath);
+    QVERIFY(!degenRes.ok);
+    QCOMPARE(degenRes.status, SurfaceBuildStatus::DegenerateMesh);
 }
 
 PALEO_QTEST_MAIN(TestFaultSurfaceWorkflow)

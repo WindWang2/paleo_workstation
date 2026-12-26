@@ -83,6 +83,14 @@ void DataListPanel::wireSeismicSectionTree() {
       emit seismicSectionDrawNewRequested();
     }
   });
+  connect(m_tree, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *item, int column) {
+    if (!item || column != 1) return;
+    if (item->data(0, Qt::UserRole + 2).toString() != QLatin1String("seismic_section_object")) return;
+    const QString sectionId = item->data(0, Qt::UserRole + 3).toString();
+    if (!sectionId.isEmpty()) {
+      emit seismicSectionToggleMapVisibleRequested(sectionId, item->checkState(1) == Qt::Checked);
+    }
+  });
 }
 
 void DataListPanel::appendSeismicSectionsNavBranch(NavNodeSpec &seismicRoot) const {
@@ -118,6 +126,11 @@ void DataListPanel::appendSeismicSectionsNavBranch(NavNodeSpec &seismicRoot) con
       item.text1 = sec.planar.visibleOnMap
                        ? QStringLiteral("%1 · %2").arg(lenTxt, annTxt)
                        : tr("隐藏 · %1 · %2").arg(lenTxt, annTxt);
+      if (sec.planar.isValid()) {
+        item.checkable1 = true;
+        item.checked1 = sec.planar.visibleOnMap;
+        item.tooltip1 = tr("勾选以在平面图显示或隐藏该剖面轨迹（无需打开纵向视图）");
+      }
       item.tooltip0 =
           tr("%1\n类型：%2\n长度：%3 · 方位：%4°\n道数：%5 · 地层：%6 · 标注：%7 点 / %8 带\n来源：%9")
               .arg(item.text0,

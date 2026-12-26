@@ -36,6 +36,9 @@ struct DataListPanel::NavNodeSpec
   // text1 列状态着色（井就绪标识：1=Success 曲线+时深齐备 / 2=Warning 缺项；
   // DESIGN.md:117 状态必带文字，语义色唯一出口 ItemTextColor，禁裸色点）。
   int status1 = 0;
+  bool checkable1 = false;
+  bool checked1 = false;
+  QString tooltip1;
   QVector<NavNodeSpec> children;
 };
 

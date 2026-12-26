@@ -1289,18 +1289,18 @@ bool ConstraintWorkflow::importConstraintBatch( const QString &horizon,
     return false;
   }
   ConstraintStore *cs = constraintStore();
-  if ( !cs )
-  {
-    // 无存储兜底（测试壳/内存工作流）：逐条走内存路径，行为与旧导入一致。
-    for ( const auto &record : records )
-    {
+  if ( !cs ) {
+    // 无存储兜底（测试壳/内存工作流）：失败回滚已写入内存的约束（WF-06-F03）。
+    QStringList localCreated;
+    for ( const auto &record : records ) {
       QString cid;
-      if ( !addConstraint( horizon, record.wkt, record.type, -1, error, &cid, record.params ) )
+      if ( !addConstraint( horizon, record.wkt, record.type, -1, error, &cid, record.params ) ) {
+        for ( const QString &id : localCreated ) removeConstraint( id, nullptr );
         return false;
-      if ( createdOut )
-        *createdOut << cid;
+      }
+      localCreated << cid;
     }
-    return true;
+    if ( createdOut ) *createdOut = localCreated; return true;
   }
   // 预验证（W4）：所有可判定的拒绝条件在写库前批量发现——层位 subset、
   // 活会话互斥（会话快照提交会把批外写入整层覆盖）、几何提交门、参数 JSON。

@@ -198,44 +198,68 @@ bool addSourceSinkAssetOverlay(QgsProject *project, QgsMapCanvas *canvas,
                                 : asset.displayName.trimmed();
   const QString sinkKey = QStringLiteral("aux.source_sink.%1.sinks").arg(asset.id);
   const QString srcKey = QStringLiteral("aux.source_sink.%1.sources").arg(asset.id);
-  if (QgsMapLayer *oldSnk = resolveLayer(project, sinkKey))
-    finalizeOverlayPlacement(project, nullptr, oldSnk, markLocked);
-  if (QgsMapLayer *oldSrc = resolveLayer(project, srcKey))
+  QgsMapLayer *oldSnk = resolveLayer(project, sinkKey);
+  QgsMapLayer *oldSrc = resolveLayer(project, srcKey);
+  if (oldSnk && oldSrc)
   {
+    finalizeOverlayPlacement(project, nullptr, oldSnk, markLocked);
     finalizeOverlayPlacement(project, canvas, oldSrc, markLocked);
     return true;
   }
 
-  auto sinks = std::make_unique<QgsVectorLayer>(
-      gpkgPath + QStringLiteral("|layername=sinks"),
-      baseTitle + QObject::tr(" · 汇（参考）"), QStringLiteral("ogr"));
-  auto sources = std::make_unique<QgsVectorLayer>(
-      gpkgPath + QStringLiteral("|layername=sources"),
-      baseTitle + QObject::tr(" · 源（参考）"), QStringLiteral("ogr"));
-  if (!sinks->isValid() || !sources->isValid())
+  std::unique_ptr<QgsVectorLayer> sinks;
+  std::unique_ptr<QgsVectorLayer> sources;
+  if (!oldSnk)
   {
-    if (error)
-      *error = QObject::tr("无法读取源汇 GeoPackage 图层：%1").arg(gpkgPath);
-    return false;
+    sinks = std::make_unique<QgsVectorLayer>(
+        gpkgPath + QStringLiteral("|layername=sinks"),
+        baseTitle + QObject::tr(" · 汇（参考）"), QStringLiteral("ogr"));
+    if (!sinks->isValid())
+    {
+      if (error)
+        *error = QObject::tr("无法读取源汇 GeoPackage 图层：%1").arg(gpkgPath);
+      return false;
+    }
+    if (!sinks->crs().isValid())
+      sinks->setCrs(paleo::constraintcrs::storeCrs());
+    applySinkPolygonStyle(sinks.get());
+    sinks->setCustomProperty(kPropPaleoId, sinkKey);
   }
-  if (!sinks->crs().isValid())
-    sinks->setCrs(paleo::constraintcrs::storeCrs());
-  if (!sources->crs().isValid())
-    sources->setCrs(paleo::constraintcrs::storeCrs());
-  applySinkPolygonStyle(sinks.get());
-  applySourceArrowStyle(sources.get());
-  sinks->setCustomProperty(kPropPaleoId, sinkKey);
-  sources->setCustomProperty(kPropPaleoId, srcKey);
+  if (!oldSrc)
+  {
+    sources = std::make_unique<QgsVectorLayer>(
+        gpkgPath + QStringLiteral("|layername=sources"),
+        baseTitle + QObject::tr(" · 源（参考）"), QStringLiteral("ogr"));
+    if (!sources->isValid())
+    {
+      if (error)
+        *error = QObject::tr("无法读取源汇 GeoPackage 图层：%1").arg(gpkgPath);
+      return false;
+    }
+    if (!sources->crs().isValid())
+      sources->setCrs(paleo::constraintcrs::storeCrs());
+    applySourceArrowStyle(sources.get());
+    sources->setCustomProperty(kPropPaleoId, srcKey);
+  }
 
   QgsLayerTreeGroup *group = ensureReferenceGroup(project);
-  QgsVectorLayer *sinksPtr = sinks.release();
-  QgsVectorLayer *sourcesPtr = sources.release();
-  project->addMapLayer(sinksPtr, group == nullptr);
-  project->addMapLayer(sourcesPtr, group == nullptr);
-  if (group)
+  QgsMapLayer *sinksPtr = oldSnk;
+  if (sinks)
   {
-    group->insertLayer(0, sinksPtr);
-    group->insertLayer(0, sourcesPtr); // 源箭头压在汇多边形之上
+    QgsVectorLayer *rawSnk = sinks.release();
+    project->addMapLayer(rawSnk, group == nullptr);
+    if (group)
+      group->insertLayer(0, rawSnk);
+    sinksPtr = rawSnk;
+  }
+  QgsMapLayer *sourcesPtr = oldSrc;
+  if (sources)
+  {
+    QgsVectorLayer *rawSrc = sources.release();
+    project->addMapLayer(rawSrc, group == nullptr);
+    if (group)
+      group->insertLayer(0, rawSrc); // 源箭头压在汇多边形之上
+    sourcesPtr = rawSrc;
   }
   finalizeOverlayPlacement(project, nullptr, sinksPtr, markLocked);
   finalizeOverlayPlacement(project, canvas, sourcesPtr, markLocked);
@@ -512,6 +536,11 @@ bool QgisAuxiliaryLayerHelper::addExternalFileAsOverlay(QgsProject *project, Qgs
     if (error)
       *error = QObject::tr("无法加载辅助图层文件：%1").arg(trimmed);
     return false;
+  }
+  if (!layer->crs().isValid())
+  {
+    const QgsCoordinateReferenceSystem projCrs = project->crs();
+    layer->setCrs(projCrs.isValid() ? projCrs : paleo::constraintcrs::storeCrs());
   }
   layer->setCustomProperty(kPropPaleoId, layerId);
   QgsMapLayer *raw = layer.release();

@@ -385,6 +385,7 @@ void SpatialCompanionLayerRegistry::setProjectService(QgisProjectService *projec
   if (m_projectSvc == projectSvc) {
     return;
   }
+  clearAllLiveLayers();
   unbindProjectSignals();
   m_projectSvc = projectSvc;
   m_layerIds.clear();

@@ -127,14 +127,45 @@ void collectOverlapIssues(QgsVectorLayer *vl,
       const QgsGeometry inter = g.intersection(otherIt.value());
       if (inter.isNull() || inter.isEmpty())
         continue;
-      if (inter.type() != Qgis::GeometryType::Polygon)
+      QVector<QgsGeometry> polyParts;
+      auto collectPolygons = [&polyParts](const QgsGeometry &geom, auto &&self) -> void {
+        if (geom.isNull() || geom.isEmpty())
+          return;
+        if (geom.type() == Qgis::GeometryType::Polygon)
+        {
+          polyParts.append(geom);
+          return;
+        }
+        const QVector<QgsGeometry> parts = geom.asGeometryCollection();
+        if (parts.size() > 1 || (parts.size() == 1 && parts.first().type() == Qgis::GeometryType::Polygon))
+        {
+          for (const QgsGeometry &part : parts)
+            self(part, self);
+        }
+      };
+      collectPolygons(inter, collectPolygons);
+      if (polyParts.isEmpty())
         continue;
-      const double area = inter.area();
+      double area = 0.0;
+      double maxPartArea = -1.0;
+      QgsGeometry anchorGeom = polyParts.first();
+      for (const QgsGeometry &part : std::as_const(polyParts))
+      {
+        const double pa = part.area();
+        if (pa > 0.0)
+          area += pa;
+        if (pa > maxPartArea)
+        {
+          maxPartArea = pa;
+          anchorGeom = part;
+        }
+      }
       if (area <= sliverAreaThreshold)
         continue;
-      const QgsPointXY anchor = inter.pointOnSurface().isEmpty()
-          ? inter.boundingBox().center()
-          : inter.pointOnSurface().asPoint();
+      const QgsGeometry surfPt = anchorGeom.pointOnSurface();
+      const QgsPointXY anchor = surfPt.isEmpty()
+          ? anchorGeom.boundingBox().center()
+          : surfPt.asPoint();
       TopologyIssue issue;
       issue.layerId = vl->id();
       issue.layerName = vl->name();

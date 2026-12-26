@@ -2,6 +2,7 @@
 #include <QtTest>
 #include <QCryptographicHash>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QStringDecoder>
@@ -1177,6 +1178,34 @@ void WellFileParserTests::managedRawPublishesFinishedBytesOnly()
   QCOMPARE(versions.first().sha256,
            QString::fromLatin1(QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex()));
   QVERIFY(!QFile::exists(abs + QStringLiteral(".partial")));
+
+  // 失败分支：用同名普通文件阻塞 artifacts/raw 发布目录，提交阶段必须失败回滚，
+  // 不登记资产版本、不覆盖阻塞文件，且 staging 内不得残留 .partial 或半截文件。
+  const QString blockedProject = dir.filePath(QStringLiteral("project_blocked"));
+  PaleoProjectStore blockedStore;
+  DataImportService blockedImporter(&blockedStore);
+  blockedImporter.setProjectDir(blockedProject);
+  QVERIFY2(blockedImporter.catalogWritable(), qPrintable(blockedImporter.catalogOpenError()));
+  QVERIFY(QDir(blockedProject).mkpath(QStringLiteral("artifacts")));
+  const QString rawBlocker = QDir(blockedProject).filePath(QStringLiteral("artifacts/raw"));
+  QVERIFY(writeCsv(rawBlocker, "blocker"));
+  error.clear();
+  const DataImportService::ImportResult failed =
+      blockedImporter.importProjectFileEx(source, options, &error);
+  QVERIFY(failed.outcome != DataImportService::ImportOutcome::Imported);
+  QCOMPARE(failed.outcome, DataImportService::ImportOutcome::Failed);
+  QVERIFY(!error.isEmpty());
+  QVERIFY(blockedImporter.catalog()->assets().isEmpty());
+  QFile blockerCheck(rawBlocker);
+  QVERIFY(blockerCheck.open(QIODevice::ReadOnly));
+  QCOMPARE(blockerCheck.readAll(), QByteArray("blocker"));
+  const QString stagingDir = QDir(blockedProject).filePath(QStringLiteral("artifacts/staging"));
+  if (QDir(stagingDir).exists())
+  {
+    QDirIterator it(stagingDir, QDir::Files | QDir::Hidden | QDir::System,
+                    QDirIterator::Subdirectories);
+    QVERIFY2(!it.hasNext(), "failed managed import must not leave staged or .partial files");
+  }
 }
 
 void WellFileParserTests::oversizedWellTextIsNotAnEmptySuccess()

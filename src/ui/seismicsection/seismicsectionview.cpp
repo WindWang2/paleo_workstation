@@ -893,7 +893,16 @@ QWidget *SeismicSectionView::createContextToolWidget(QWidget *parent) {
       redoBtn->setEnabled(self && !self->m_readOnly && can); if (self) redoBtn->setToolTip(sectionHistoryTip(self->m_readOnly, can, false)); });
   }
   connect(this, &SeismicSectionView::readOnlyChanged, host, [self, ptBtn, znBtn, undoBtn, redoBtn](bool ro) {
+    if (ro) {
+      const QSignalBlocker bPt(ptBtn);
+      const QSignalBlocker bZn(znBtn);
+      ptBtn->setChecked(false);
+      znBtn->setChecked(false);
+    }
     ptBtn->setEnabled(!ro); znBtn->setEnabled(!ro);
+    const QString roReason = tr("只读工程不允许编辑剖面标注");
+    ptBtn->setToolTip(ro ? roReason : tr("点位标注"));
+    znBtn->setToolTip(ro ? roReason : tr("区间标注"));
     undoBtn->setEnabled(!ro && self && self->m_undoStack && self->m_undoStack->canUndo());
     if (self) undoBtn->setToolTip(sectionHistoryTip(ro, self->m_undoStack && self->m_undoStack->canUndo(), true));
     redoBtn->setEnabled(!ro && self && self->m_undoStack && self->m_undoStack->canRedo());

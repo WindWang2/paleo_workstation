@@ -33,6 +33,7 @@ protected:
  void showEvent(QShowEvent *event) override;
 private:
  void setStatus(const QString& message);
+ void noteNotEditable();
  void refresh();
  void refreshPreview();
  void wireSectionLinks();

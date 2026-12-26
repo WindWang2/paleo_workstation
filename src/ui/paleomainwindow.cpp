@@ -662,9 +662,11 @@ void PaleoMainWindow::restoreCanvasExtent()
   // 坏值分支与「键缺失」分支同口径：排队 zoomToFullExtent 兜底，并落一条
   // 警告——静默 return 会让画布停在不确定的默认范围且日志里查无此事。
   const auto fallbackFullExtent = [this](const QString &reason) {
-    QgsMessageLog::logMessage(
-        tr("工程 canvasExtent 值损坏（%1），已回退到全幅范围").arg(reason),
-        QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+    const QString msg =
+        tr("工程 canvasExtent 值损坏（%1），已回退到全幅范围").arg(reason);
+    QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+    if (statusBar())
+      statusBar()->showMessage(msg, 12000);
     QTimer::singleShot(0, this, [this] { m_canvasCtl->zoomToFullExtent(); });
   };
   const QStringList parts = raw.split(QLatin1Char(','));
@@ -690,7 +692,11 @@ void PaleoMainWindow::restoreCanvasExtent()
   const auto savedCrs = m_projectSvc->project()->readEntry("paleo", "canvasExtentCrs");
   const auto source = QgsCoordinateReferenceSystem::fromWkt(savedCrs.isEmpty() ? DataCatalog::localGridCrsWkt() : savedCrs);
   e = paleo::mapreference::mapExtent(m_canvasCtl->canvas(), e, source);
-  if (e.isEmpty()) return;
+  if (e.isEmpty())
+  {
+    fallbackFullExtent(tr("坐标系换算后范围为空"));
+    return;
+  }
   m_canvasCtl->canvas()->setExtent(e);
   m_canvasCtl->canvas()->refresh();
 }

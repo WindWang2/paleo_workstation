@@ -8,8 +8,11 @@
 #include "ui/wellsection/wellsectionscene.h"
 
 #include <QCoreApplication>
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QMenu>
+#include <QPointer>
+#include <QSignalBlocker>
 #include <QStringList>
 #include <QToolButton>
 #include <QUuid>
@@ -20,6 +23,42 @@
 namespace {
 
 using namespace paleo::workspace;
+
+// 情境按钮跟随源按钮的 enabled / tooltip / checked。setSeismicAvailable
+// 改 tooltip 与 enabled 走事件；程序化 setChecked 走 toggled（不发 clicked）。
+class ToolButtonFollow : public QObject {
+public:
+  ToolButtonFollow(QToolButton *src, QToolButton *dst)
+      : QObject(dst), m_src(src), m_dst(dst) {
+    src->installEventFilter(this);
+    connect(src, &QToolButton::toggled, this, [this](bool) { sync(); });
+    sync();
+  }
+
+protected:
+  bool eventFilter(QObject *obj, QEvent *ev) override {
+    if (obj == m_src.data() && (ev->type() == QEvent::EnabledChange ||
+                                ev->type() == QEvent::ToolTipChange))
+      sync();
+    return QObject::eventFilter(obj, ev);
+  }
+
+private:
+  void sync() {
+    if (!m_src || !m_dst)
+      return;
+    m_dst->setEnabled(m_src->isEnabled());
+    if (!m_src->toolTip().isEmpty())
+      m_dst->setToolTip(m_src->toolTip());
+    if (m_dst->isCheckable() && m_dst->isChecked() != m_src->isChecked()) {
+      const QSignalBlocker block(m_dst);
+      m_dst->setChecked(m_src->isChecked());
+    }
+  }
+
+  QPointer<QToolButton> m_src;
+  QPointer<QToolButton> m_dst;
+};
 
 class WellSectionViewFactory final : public IPaleoViewFactory {
 public:
@@ -149,10 +188,17 @@ QWidget *WellSectionView::createContextToolWidget(QWidget *parent) {
     b->setCheckable(src->isCheckable());
     b->setChecked(src->isChecked());
     b->setEnabled(src->isEnabled());
+    if (!src->toolTip().isEmpty())
+      b->setToolTip(src->toolTip());
+    new ToolButtonFollow(src, b);
     if (QMenu *menu = src->menu()) {
       b->setMenu(menu);
-      b->setPopupMode(QToolButton::InstantPopup);
+      // 地震钮是 MenuButtonPopup：主击切换叠合，箭头才出菜单。整钮
+      // InstantPopup 会把叠合开关吞掉。
+      b->setPopupMode(src->popupMode());
       connect(src, &QObject::destroyed, b, [b] { b->setMenu(nullptr); });
+      if (src->isCheckable() && src->popupMode() != QToolButton::InstantPopup)
+        connect(b, &QToolButton::clicked, src, &QToolButton::click);
     } else if (src->isCheckable()) {
       connect(b, &QToolButton::toggled, src, &QToolButton::setChecked);
       connect(src, &QToolButton::toggled, b, &QToolButton::setChecked);

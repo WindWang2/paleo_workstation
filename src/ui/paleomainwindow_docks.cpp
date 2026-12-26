@@ -644,8 +644,11 @@ void PaleoMainWindow::buildPageDocks()
   connect(m_seismicSectionDock, &seismic::SeismicSectionDockWidget::horizonLayerDeclared,
           this, [this](const LayerDeclaration &decl) {
             QString err;
-            if (!m_layerSvc->declare(decl, &err))
-              qWarning() << "horizon layer declare failed:" << decl.layerId << err;
+            if (!m_layerSvc->declare(decl, &err)) {
+              const QString text = tr("层位未能上图：%1").arg(err.isEmpty() ? decl.layerId : err);
+              if (statusBar()) statusBar()->showMessage(text, 8000);
+              PaleoNotify::warning(this, tr("层位上图失败"), text);
+            }
           });
   // goal/attr-volume — 时间切片属性层树条目（诚实栅格 URI）→ 上图；
   // 属性体扫描完成 → 3D 体视喂入（三槽切片 + 堆叠层体渲染）。
@@ -653,12 +656,12 @@ void PaleoMainWindow::buildPageDocks()
           &seismic::SeismicSectionDockWidget::timeSliceAttrLayerReady, this,
           [this](const LayerDeclaration &decl) {
             QString err;
-            if (!m_layerSvc->declare(decl, &err))
-              qWarning() << "time-slice attr layer declare failed:" << decl.layerId
-                         << err;
-            else if (statusBar())
-              statusBar()->showMessage(
-                  tr("时间切片属性已上图：%1").arg(decl.title), 8000);
+            if (!m_layerSvc->declare(decl, &err)) {
+              const QString text = tr("时间切片未能上图：%1").arg(err.isEmpty() ? decl.layerId : err);
+              if (statusBar()) statusBar()->showMessage(text, 8000);
+              PaleoNotify::warning(this, tr("时间切片上图失败"), text);
+            } else if (statusBar())
+              statusBar()->showMessage(tr("时间切片属性已上图：%1").arg(decl.title), 8000);
           });
   connect(m_seismicSectionDock,
           &seismic::SeismicSectionDockWidget::attrVolumeReady, this,

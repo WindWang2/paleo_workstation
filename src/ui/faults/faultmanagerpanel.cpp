@@ -356,10 +356,14 @@ void FaultManagerPanel::onSelectionChanged()
     const FaultHorizonCut *cut =
         faultId.isEmpty() ? nullptr
                           : m_controller->faultSet().cut(faultId, m_controller->activeHorizon());
+    // 程序化改下拉框不能写回上盘方向（currentIndexChanged → setCutHangingSide）。
+    const bool wasRefreshing = mRefreshing;
+    mRefreshing = true;
     if (cut)
         m_cboHangingSide->setCurrentIndex(m_cboHangingSide->findData(int(cut->hangingSide)));
     else
         m_cboHangingSide->setCurrentIndex(0);
+    mRefreshing = wasRefreshing;
 }
 
 void FaultManagerPanel::onItemChanged(QTreeWidgetItem *item, int column)
@@ -412,7 +416,10 @@ void FaultManagerPanel::onFaultSelectionChanged(const QStringList &faultIds,
         m_tree->setCurrentItem(nullptr);
         mSyncingSelection = false;
         m_controller->setActiveFaultId(QString());
-        m_cboHangingSide->setCurrentIndex(0); // 复位上盘方向显示
+        const bool wasRefreshing = mRefreshing;
+        mRefreshing = true;
+        m_cboHangingSide->setCurrentIndex(0); // 复位上盘方向显示，不写回模型
+        mRefreshing = wasRefreshing;
         return;
     }
     if (faultIds.size() == 1 && faultIds.first() == selectedFaultId())

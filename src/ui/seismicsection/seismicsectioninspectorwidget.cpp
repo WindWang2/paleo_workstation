@@ -185,7 +185,12 @@ void SeismicSectionInspectorWidget::buildMetaSection(QWidget *parent) {
   connect(m_chkVisibleOnMap, &QCheckBox::toggled, this, [this](bool on) {
     if (m_syncing || !m_controller) return;
     const QString secId = effectiveSectionId();
-    if (!secId.isEmpty()) (void)m_controller->setSectionMapVisible(secId, on);
+    if (secId.isEmpty()) return;
+    if (checkResult(this, tr("平面显隐"), m_controller->setSectionMapVisible(secId, on)))
+      return;
+    m_syncing = true;
+    m_chkVisibleOnMap->setChecked(!on);
+    m_syncing = false;
   });
   connect(m_btnLocateMap, &QPushButton::clicked, this, [this] {
     const QString secId = effectiveSectionId();

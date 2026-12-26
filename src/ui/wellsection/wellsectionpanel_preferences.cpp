@@ -1,7 +1,12 @@
 // 层：视图
 #include "wellsectionpanel.h"
 
+#include "../notifications/paleonotify.h"
+#include "linkage/selectioncontext.h"
+
 #include <QCryptographicHash>
+#include <QLabel>
+#include <QToolButton>
 #include <QJsonDocument>
 #include <QSettings>
 
@@ -104,4 +109,63 @@ void WellSectionPanel::setProjectScope(const QString &projectKey)
     return;
   m_projectKey = projectKey;
   loadProjectPreferences();
+}
+
+QStringList WellSectionPanel::generateFromSelection()
+{
+  const auto explainTooFew = [this](const QString &reason) {
+    if (m_status)
+      m_status->setText(reason);
+    if (m_fromSelBtn)
+      m_fromSelBtn->setToolTip(reason);
+    if (isVisible())
+      PaleoNotify::information(this, tr("按地图选井成剖面"), reason);
+  };
+  if (!m_ctx) {
+    explainTooFew(tr("没有选井来源，无法按地图选井成剖面"));
+    return {};
+  }
+  const QStringList selected = m_ctx->selectedIds();
+  // 平面/树选中 ∩ 可选井（保选择序）。
+  QStringList usable;
+  for (const QString &id : selected) {
+    for (const auto &c : m_choices)
+      if (c.id == id) {
+        usable << id;
+        break;
+      }
+  }
+  if (usable.size() < 2) {
+    explainTooFew(usable.isEmpty()
+                      ? tr("地图或图层树里没有选中可用井，至少需要两口井")
+                      : tr("只选中一口可用井，连井剖面至少需要两口井"));
+    return {};
+  }
+  if (m_fromSelBtn)
+    m_fromSelBtn->setToolTip(tr("用地图/图层树选中的井生成剖面（按井位排序）"));
+  // 井位 PCA 序（缺坐标保选序排末）。
+  QVector<wellsection::Well> positioned;
+  for (const auto &c : m_choices)
+    if (c.hasCoordinates) {
+      wellsection::Well w;
+      w.id = c.id;
+      w.x = c.x;
+      w.y = c.y;
+      positioned << w;
+    }
+  const QStringList ordered = wellsection::orderWellsByPosition(usable, positioned);
+  if (ordered == m_ids) {
+    updateStatus();
+    return ordered;
+  }
+  notifyAgentStructuralChange();
+  m_ids = ordered;
+  m_wells.clear();
+  clearStrip();
+  rebuildFiltered();
+  rebuildItems();
+  updateStatus();
+  emit wellIdsChanged(m_ids);
+  emit dataRequested(m_ids, m_tpl.mnemonics());
+  return ordered;
 }

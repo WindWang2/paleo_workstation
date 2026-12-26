@@ -198,6 +198,8 @@ bool WellCompositePanel::persistSidecar()
   {
     // K2：助手只读打开遇到坏 sidecar 未修复——如实失败，不覆盖源旁文件。
     PaleoNotify::warning(this, tr("井组合数据保存失败"), blocked);
+    if (m_lblStatus)
+      m_lblStatus->setText(blocked);
     return false;
   }
   if (m_store->save())

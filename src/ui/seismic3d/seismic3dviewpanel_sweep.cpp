@@ -10,6 +10,7 @@
 #include <QDir>
 #include <QImage>
 #include <QTimer>
+#include <QToolButton>
 
 #include <algorithm>
 
@@ -57,11 +58,15 @@ SeismicSliceSlot Seismic3DViewPanel::sweepSlot() const {
 
 void Seismic3DViewPanel::startSweep(SgySliceType axis, int fps) {
     auto vol = volume();
-    if (!vol || !vol->IsLoaded())
+    if (!vol || !vol->IsLoaded()) {
+        showInlineWarning(tr("扫掠需要先加载地震体"));
         return;
+    }
     sweepAxis_ = axis;
-    if (sweepOrdinalCount() <= 0)
+    if (sweepOrdinalCount() <= 0) {
+        showInlineWarning(tr("当前扫掠轴没有可播放的切片"));
         return;
+    }
     if (!sweepTimer_) {
         sweepTimer_ = new QTimer(this);
         sweepTimer_->setTimerType(Qt::CoarseTimer);
@@ -114,6 +119,8 @@ void Seismic3DViewPanel::onSweepTick() {
     const int count = sweepOrdinalCount();
     if (!vol || !vol->IsLoaded() || count <= 0) {
         stopSweep();
+        if (btnSweepPlay_ && btnSweepPlay_->isChecked())
+            btnSweepPlay_->setChecked(false);
         return;
     }
 
@@ -141,6 +148,8 @@ void Seismic3DViewPanel::onSweepTick() {
                 stopSweep();
                 showInlineWarning(tr("扫掠导出中止：第 %1 帧切片未就绪（索引 %2）")
                                       .arg(sweepExportedCount_).arg(currentIndex));
+                if (btnSweepPlay_ && btnSweepPlay_->isChecked())
+                    btnSweepPlay_->setChecked(false);
                 return;
             }
             setProperty("paleo.sweepWaitTicks", waited + 1);
@@ -156,12 +165,17 @@ void Seismic3DViewPanel::onSweepTick() {
                              c.width * 4, QImage::Format_RGBA8888).copy();
             }
         }
-        if (!img.isNull()) {
-            const QString path = QDir(sweepExportDir_).filePath(
-                QStringLiteral("frame_%1.png").arg(sweepExportedCount_, 5, 10, QLatin1Char('0')));
-            if (img.save(path, "PNG"))
-                ++sweepExportedCount_;
+        const QString path = QDir(sweepExportDir_).filePath(
+            QStringLiteral("frame_%1.png").arg(sweepExportedCount_, 5, 10, QLatin1Char('0')));
+        if (img.isNull() || !img.save(path, "PNG")) {
+            stopSweep();
+            showInlineWarning(img.isNull() ? tr("扫掠序列写入失败：当前帧没有图像")
+                                           : tr("扫掠序列写入失败：%1").arg(path));
+            if (btnSweepPlay_ && btnSweepPlay_->isChecked())
+                btnSweepPlay_->setChecked(false);
+            return;
         }
+        ++sweepExportedCount_;
     }
 
     // 2. 帧推进（回绕）+ 滑杆跟手（slider 路径内建吸附/取数/changed 广播）

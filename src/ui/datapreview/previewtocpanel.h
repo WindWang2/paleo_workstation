@@ -128,4 +128,10 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewTocPanel : public QWidget
     QPushButton *m_attrTableBtn = nullptr;
     QPushButton *m_removeBtn = nullptr;
     bool m_suppressSignals = false;
+    // 上次成功套用的色带/拉伸；失败时拨回。
+    int m_committedRamp = 0;
+    int m_committedStretch = 0;
+    bool m_committedInvert = false;
+    double m_committedManualMin = 0.0;
+    double m_committedManualMax = 0.0;
 };

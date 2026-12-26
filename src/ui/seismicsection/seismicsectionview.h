@@ -85,7 +85,7 @@ signals:
 private:
   void buildToolbar();
   void wireCanvasAndController();
-  void applySectionSnapshotEdit(const QString &label,
+  bool applySectionSnapshotEdit(const QString &label,
                                 const paleo::seismicobj::SeismicSectionObject &before,
                                 const paleo::seismicobj::SeismicSectionObject &after);
   void handlePointMarkerPlaced(int traceCol, double traceFrac, double twtMs,

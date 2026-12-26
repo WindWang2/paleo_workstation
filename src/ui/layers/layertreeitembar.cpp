@@ -33,12 +33,12 @@ LayerTreeItemBar::LayerTreeItemBar(QWidget *parent)
   row1->setContentsMargins(0, 0, 0, 0);
   row1->setSpacing(t.spacingXs);
 
-  auto *opLabel = new QLabel(tr("透明"), this);
+  auto *opLabel = new QLabel(tr("不透明"), this);
   row1->addWidget(opLabel);
 
   m_opacitySlider = new QSlider(Qt::Horizontal, this);
   m_opacitySlider->setObjectName(QStringLiteral("layerTreeOpacitySlider"));
-  m_opacitySlider->setAccessibleName(tr("图层透明度"));
+  m_opacitySlider->setAccessibleName(tr("图层不透明度"));
   m_opacitySlider->setRange(0, 100);
   m_opacitySlider->setValue(100);
   row1->addWidget(m_opacitySlider, 1);

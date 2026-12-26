@@ -274,10 +274,20 @@ WellSectionFenceWidget::WellSectionFenceWidget(const Params &params,
     connect(m_addBtn, &QToolButton::clicked, this,
             [this] { addManualSection(); });
     connect(m_editBtn, &QToolButton::clicked, this, [this] {
-        editSectionWells(m_list->currentRow());
+        const int index = visibleSectionIndex();
+        if (index < 0) {
+            m_hint->setText(tr("没有当前剖面"));
+            return;
+        }
+        editSectionWells(index);
     });
     connect(m_removeBtn, &QToolButton::clicked, this, [this] {
-        removeSection(m_list->currentRow());
+        const int index = visibleSectionIndex();
+        if (index < 0) {
+            m_hint->setText(tr("没有当前剖面"));
+            return;
+        }
+        removeSection(index);
     });
     connect(m_list, &QListWidget::currentRowChanged, m_tabs,
             &QTabWidget::setCurrentIndex);
@@ -515,6 +525,20 @@ void WellSectionFenceWidget::rebuild(bool persist)
         m_hint->setText(m_hint->text() + QStringLiteral(" · ") + m_storeNote);
     static_cast<FencePreview *>(m_preview)->setModel(m_params.choices,
                                                      m_wellIds);
+    // addTab 时列表还是空的，currentChanged(0) 对空列表无效，之后加行
+    // 也不会自动成为当前行。对齐到可见页签，编辑/移除才打得到。
+    if (m_list->count() > 0 && m_tabs->currentIndex() >= 0)
+        m_list->setCurrentRow(m_tabs->currentIndex());
+}
+
+int WellSectionFenceWidget::visibleSectionIndex() const
+{
+    if (!m_tabs)
+        return -1;
+    const int index = m_tabs->currentIndex();
+    return (index >= 0 && index < m_wellIds.size() && index < m_tabs->count())
+               ? index
+               : -1;
 }
 
 // 交点井同帧联动：任一剖面点名 → 其余剖面立即选中同一井（Oracle #3）。

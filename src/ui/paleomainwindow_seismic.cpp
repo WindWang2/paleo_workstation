@@ -74,11 +74,23 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
                                          : paleo::document::InterpretationSelection{};
   const bool pinned=selection.context.has_value();
   const auto &target=selection.volume;
+  QStringList skipped;
   if ((pinned || !selection.error.isEmpty()) && m_seismicOpenTask && m_seismicOpenTask->running() &&
       (target.path.isEmpty() || QDir::cleanPath(target.path)!=QDir::cleanPath(m_seismicOpenPath)))
     m_seismicOpenTask->requestCancel();
-  if (!selection.error.isEmpty() || (pinned && !selection.context->targetVolume))
+  const auto seismicViewWaiting = [this, includeLargeVolumes] {
+    const bool sectionWaiting = m_seismicSectionDock && m_seismicSectionDock->isVisible() && !m_seismicSectionDock->volume();
+    const bool view3dWaiting = m_seismic3dDock && m_seismic3dDock->isVisible() && m_seismic3dPanel && !m_seismic3dPanel->volume();
+    return includeLargeVolumes || sectionWaiting || view3dWaiting;
+  };
+  if (!selection.error.isEmpty() || (pinned && !selection.context->targetVolume)) {
+    if (seismicViewWaiting() && statusBar()) {
+      const QString why = !selection.error.isEmpty() ? tr("地震体未装载：%1").arg(selection.error)
+          : tr("当前解释未指定地震体，剖面与三维视图未装载");
+      if (statusBar()->currentMessage() != why) statusBar()->showMessage(why, 10000);
+    }
     return;
+  }
   const auto assets=pinned ? QVector<CatalogAsset>{cat->assetById(target.assetId)} : cat->assets();
   // 「打开方式」可临时指定目标资产（openAssetWithView 同步调用期间经动态属性传入）：
   // 只装载该资产，已装载时不再跳到其它体。
@@ -109,10 +121,16 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
                     QStringLiteral("artifacts/derived/interpretation")));
     }
     const QString path = pinned ? target.path : m_previewDoc->absolutePathForVersion(version);
-    if (path.isEmpty() || !QFile::exists(path))
+    const QString label = !asset.displayName.isEmpty() ? asset.displayName
+        : (path.isEmpty() ? asset.id : QFileInfo(path).fileName());
+    if (path.isEmpty() || !QFile::exists(path)) {
+      skipped << tr("%1：%2").arg(label, path.isEmpty() ? tr("没有文件路径") : tr("文件不存在"));
       continue;
-    if (!includeLargeVolumes && QFileInfo(path).size() > 2LL * 1024 * 1024 * 1024)
+    }
+    if (!includeLargeVolumes && QFileInfo(path).size() > 2LL * 1024 * 1024 * 1024) {
+      skipped << tr("%1：超过 2GB，自动同步已跳过").arg(label);
       continue;
+    }
     const auto matches = [&path](const auto &volume) {
       return volume && QDir::cleanPath(paleo::fromFsPath(volume->Path()))==QDir::cleanPath(path);
     };
@@ -167,8 +185,15 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
       const auto current=guard->m_documentSession ? guard->m_documentSession->interpretationSelection()
                                                  : paleo::document::InterpretationSelection{};
       if (!current.error.isEmpty() || (current.context &&
-          (!current.context->targetVolume || QDir::cleanPath(current.volume.path)!=QDir::cleanPath(path))))
+          (!current.context->targetVolume || QDir::cleanPath(current.volume.path)!=QDir::cleanPath(path)))) {
+        const bool changed = current.error.isEmpty() && current.context->targetVolume;
+        const QString why = !current.error.isEmpty() ? QObject::tr("地震体未装载：%1").arg(current.error)
+            : (changed ? QObject::tr("解释选择的地震体已变更，本次加载已取消")
+                       : QObject::tr("解释选择未指定地震体，本次加载已取消"));
+        if (guard->statusBar()) guard->statusBar()->showMessage(why, 10000);
+        if (changed && !targeted) guard->syncSeismicVolumeToDocks(includeLargeVolumes);
         return;
+      }
       if (!ok || !volume) {
         guard->statusBar()->showMessage(error, 10000);
         if (!current.context && !targeted)
@@ -231,5 +256,12 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
       });
     }
     return;
+  }
+  if (!skipped.isEmpty() && seismicViewWaiting() && statusBar() &&
+      !(m_seismicOpenTask && m_seismicOpenTask->running()) &&
+      (!m_seismic3dPanel || !m_seismic3dPanel->volume()) &&
+      (!m_seismicSectionDock || !m_seismicSectionDock->volume())) {
+    const QString text = tr("地震体未装载：%1").arg(skipped.mid(0, 3).join(QStringLiteral("；")));
+    if (statusBar()->currentMessage() != text) statusBar()->showMessage(text, 12000);
   }
 }

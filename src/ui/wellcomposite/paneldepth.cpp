@@ -60,7 +60,7 @@ void WellCompositePanel::onPinCreateRequested(double depth)
 {
   bool ok = false;
   const QString text = QInputDialog::getText(this, tr("添加深度标注"),
-                                             tr("深度 %1 m 的标注文字:").arg(QString::number(depth, 'f', 1)),
+                                             tr("深度 %1 的标注文字:").arg(DepthTools::formatDepthWithUnit(depth, m_depthFeet)),
                                              QLineEdit::Normal, QString(), &ok);
   if (!ok)
     return;
@@ -83,7 +83,8 @@ void WellCompositePanel::onPinEditRequested(int pinIndex)
 
   bool ok = false;
   const QString text = QInputDialog::getText(this, tr("编辑深度标注"),
-                                             tr("深度 %1 m 的标注文字:").arg(QString::number(pins.at(pinIndex).depth, 'f', 1)),
+                                             tr("深度 %1 的标注文字:").arg(
+                                                 DepthTools::formatDepthWithUnit(pins.at(pinIndex).depth, m_depthFeet)),
                                              QLineEdit::Normal, pins.at(pinIndex).text, &ok);
   if (!ok)
     return;
@@ -139,8 +140,8 @@ void WellCompositePanel::onBookmarkMenuAboutToShow()
   connect(actAdd, &QAction::triggered, this, [this]() {
     bool ok = false;
     const QString name = QInputDialog::getText(this, tr("添加书签"),
-                                               tr("书签名（深度 %1 m）:")
-                                                   .arg(QString::number(m_canvas->visibleTopDepth(), 'f', 1)),
+                                               tr("书签名（深度 %1）:")
+                                                   .arg(DepthTools::formatDepthWithUnit(m_canvas->visibleTopDepth(), m_depthFeet)),
                                                QLineEdit::Normal, QString(), &ok);
     if (ok)
       addBookmark(name, m_canvas->visibleTopDepth());
@@ -151,7 +152,8 @@ void WellCompositePanel::onBookmarkMenuAboutToShow()
     menu->addSeparator();
     for (const auto &bm : std::as_const(m_bookmarks))
     {
-      QAction *act = menu->addAction(QStringLiteral("%1 @ %2 m").arg(bm.name, QString::number(bm.depth, 'f', 1)));
+      QAction *act = menu->addAction(QStringLiteral("%1 @ %2").arg(
+          bm.name, DepthTools::formatDepthWithUnit(bm.depth, m_depthFeet)));
       connect(act, &QAction::triggered, this, [this, name = bm.name]() { jumpToBookmark(name); });
     }
     menu->addSeparator();
@@ -275,7 +277,9 @@ QString WellCompositePanel::depthReadoutSuffix(double md) const
     return QString();
   QString suffix;
   if (hasDeviationSurvey())
-    suffix += QStringLiteral(" | TVD %1").arg(QString::number(mdToTvd(md), 'f', 1));
+    suffix += QStringLiteral(" | TVD %1").arg(
+        m_depthFeet ? DepthTools::formatDepthWithUnit(mdToTvd(md), true)
+                    : QString::number(mdToTvd(md), 'f', 1));
   if (hasTimeDepthTable())
   {
     const double twt = twtAtDepth(md);

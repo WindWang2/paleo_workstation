@@ -165,25 +165,25 @@ MappingWorkbenchPage::MappingWorkbenchPage(const QString &mode,
       m_progress->setToolTip(detail);
     });
     connect(workbench, &MappingWorkbench::errorOccurred, this, [this](const QString &error) {
-      if (!m_progress->isHidden() && m_progress->value() < 100) {
-        m_progress->setRange(0, 100);
-        m_progress->setFormat(tr("预测未完成 · %p%"));
-        m_progress->setToolTip(error);
-      }
+      if (!m_progress || m_progress->isHidden() || (m_progress->maximum() != 0 && m_progress->value() >= 100))
+        return;
+      m_progress->setProperty("predictionFailure", error);
+      m_progress->setRange(0, 100); m_progress->setFormat(tr("预测失败 · %p%"));
+      m_progress->setToolTip(error); if (m_message) showMessage(error);
     });
-    connect(workbench, &MappingWorkbench::predictionBusyChanged, this,
-            [this](bool busy) {
-              if (busy) {
-                m_progress->show();
-                m_progress->setFormat(tr("准备预测 · %p%"));
-                m_progress->setRange(0, 0);
-                m_progress->setValue(0);
-              } else if (m_progress->maximum() == 0 || m_progress->value() < 100) {
-                m_progress->setRange(0, 100);
-                m_progress->setFormat(tr("预测已停止 · %p%"));
-              }
-              updateState();
-            });
+    connect(workbench, &MappingWorkbench::predictionBusyChanged, this, [this](bool busy) {
+      if (busy) {
+        m_progress->setProperty("predictionFailure", QString()); m_progress->setToolTip(QString());
+        m_progress->show(); m_progress->setFormat(tr("准备预测 · %p%"));
+        m_progress->setRange(0, 0); m_progress->setValue(0);
+      } else if (m_progress->maximum() == 0 || m_progress->value() < 100) {
+        const QString failure = m_progress->property("predictionFailure").toString();
+        m_progress->setRange(0, 100);
+        m_progress->setFormat(failure.isEmpty() ? tr("预测已停止 · %p%") : tr("预测失败 · %p%"));
+        if (!failure.isEmpty()) m_progress->setToolTip(failure);
+      }
+      updateState();
+    });
   } else if (mode == "constraint") {
     label(
         tr("主流程在「编图流程」页，按输入 → 处理 → 输出：提取井点数据，按默认方法（约束可选）生成单因素图，"

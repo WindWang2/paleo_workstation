@@ -282,7 +282,10 @@ void PaleoDrawRectTool::emitRectangle(const QgsPointXY *cursor)
   const auto geometry = PaleoShapePreview::geometry(QStringLiteral("rect"), captureCurve(),
       currentVectorLayer(), mCanvas, cursor);
   if (geometry.isNull())
+  {
+    emit messageEmitted(tr("无法生成矩形约束：坐标转换失败或宽高为零"), Qgis::MessageLevel::Warning);
     return;
+  }
   stopCapturing();
   m_shapePreview->clear();
   emit constraintDrawn(geometry.asWkt(17));

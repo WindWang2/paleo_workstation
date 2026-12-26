@@ -6,9 +6,11 @@
 
 #include <QAction>
 #include <QActionGroup>
+#include <QApplication>
 #include <QLabel>
 #include <QMenu>
 #include <QStatusBar>
+#include <QWidget>
 
 using namespace paleo::workspace;
 
@@ -75,6 +77,44 @@ QString truncateText(const QString &text, int maxLen) {
     return text;
   }
   return text.left(maxLen - 1) + QStringLiteral("…");
+}
+
+QString formatStatusMetrics(const ViewStatusReadout &readout) {
+  QString text = readout.primaryMetrics;
+  if (!readout.cursorText.isEmpty()) {
+    text = text.isEmpty() ? readout.cursorText
+                          : readout.cursorText + QStringLiteral(" · ") + text;
+  }
+  return text;
+}
+
+bool claimsSelectionOrDocument(const QString &viewTypeId) {
+  return viewTypeId == QLatin1String(ViewTypeIds::kCrossplot) ||
+         viewTypeId == QLatin1String(ViewTypeIds::kTable) ||
+         viewTypeId == QLatin1String(ViewTypeIds::kOffice) ||
+         viewTypeId == QLatin1String(ViewTypeIds::kImageGeoref);
+}
+
+QString metricsFromLiveView(const QString &viewInstanceId) {
+  if (viewInstanceId.isEmpty() || !QApplication::instance()) {
+    return {};
+  }
+  const QWidgetList widgets = QApplication::allWidgets();
+  for (QWidget *widget : widgets) {
+    if (!widget ||
+        widget->property("paleo.viewInstanceId").toString() != viewInstanceId) {
+      continue;
+    }
+    const auto *view = dynamic_cast<const IPaleoView *>(widget);
+    if (!view) {
+      continue;
+    }
+    const QString text = formatStatusMetrics(view->statusReadout());
+    if (!text.isEmpty()) {
+      return text;
+    }
+  }
+  return {};
 }
 
 } // namespace
@@ -214,6 +254,9 @@ void WorkspaceStatusBarController::setActiveView(const QString &viewTypeId,
                                                  LinkageChannel channel,
                                                  int active3DCount,
                                                  int max3DCount) {
+  const bool sameView = viewTypeId == m_activeViewTypeId &&
+                        viewInstanceId == m_activeViewInstanceId;
+  const QString previousMetrics = m_metricsLabel ? m_metricsLabel->text() : QString();
   m_activeViewTypeId = viewTypeId;
   m_activeViewInstanceId = viewInstanceId;
   if (m_channelPill) {
@@ -225,8 +268,22 @@ void WorkspaceStatusBarController::setActiveView(const QString &viewTypeId,
     if (isMap2d) {
       m_metricsLabel->setVisible(false);
     } else {
-      m_metricsLabel->setText(defaultMetricsPlaceholder(viewTypeId, active3DCount, max3DCount));
-      m_metricsLabel->setVisible(!m_metricsLabel->text().isEmpty());
+      const QString placeholder =
+          defaultMetricsPlaceholder(viewTypeId, active3DCount, max3DCount);
+      QString text;
+      // 「已选 0 行」/「只读 / 文档视图」不能盖掉视图里已经有的读数。
+      if (claimsSelectionOrDocument(viewTypeId)) {
+        text = metricsFromLiveView(viewInstanceId);
+      }
+      if (text.isEmpty() && sameView && claimsSelectionOrDocument(viewTypeId) &&
+          !previousMetrics.isEmpty() && previousMetrics != placeholder) {
+        text = previousMetrics;
+      }
+      if (text.isEmpty()) {
+        text = placeholder;
+      }
+      m_metricsLabel->setText(text);
+      m_metricsLabel->setVisible(!text.isEmpty());
     }
   }
 }
@@ -240,10 +297,7 @@ void WorkspaceStatusBarController::updateReadout(const ViewStatusReadout &readou
   if (isMap2d) {
     return;
   }
-  QString text = readout.primaryMetrics;
-  if (!readout.cursorText.isEmpty()) {
-    text = text.isEmpty() ? readout.cursorText : readout.cursorText + QStringLiteral(" · ") + text;
-  }
+  const QString text = formatStatusMetrics(readout);
   if (!text.isEmpty()) {
     m_metricsLabel->setText(text);
     m_metricsLabel->setVisible(true);

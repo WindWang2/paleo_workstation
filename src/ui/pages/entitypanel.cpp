@@ -1105,12 +1105,12 @@ void EntityPanel::refresh()
     if (propName) propName->setText(title);
     if (propType)
     {
-      if (view.entity.entityType == QLatin1String("auxiliary"))
-        propType->setText(tr("辅助资料 (Auxiliary)"));
-      else if (view.entity.entityType == QLatin1String("seismic_survey"))
-        propType->setText(tr("地震工区 (Survey)"));
-      else
-        propType->setText(tr("井 (Well)"));
+      const QString t = view.entity.entityType;
+      propType->setText(t == QLatin1String("auxiliary") ? tr("辅助资料 (Auxiliary)")
+          : t == QLatin1String("seismic_survey") ? tr("地震工区 (Survey)")
+          : t == QLatin1String("sequence_boundary") ? tr("层序界面 (Sequence boundary)")
+          : t == QLatin1String("planned") ? tr("计划井 (Planned well)")
+          : tr("井 (Well)"));
     }
     if (propFormat) propFormat->setText(tr("工程实体记录"));
     if (propPath) propPath->setText(tr("受管工程目录"));

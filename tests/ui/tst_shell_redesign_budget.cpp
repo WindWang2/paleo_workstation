@@ -142,24 +142,33 @@ private slots:
     outline->setActiveView(QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismic3D),
                            QStringLiteral("三维地震"), false);
     QCOMPARE(stack->currentIndex(), 1);
-    QVERIFY(outline->outlineTree()->topLevelItemCount() >= 4);
     QVERIFY(outline->scopeHeaderText().contains(QStringLiteral("三维地震")));
-    auto *firstChild = outline->outlineTree()->topLevelItem(0)->child(0);
-    QVERIFY(firstChild);
-    QVERIFY2(!(firstChild->flags() & Qt::ItemIsUserCheckable),
-             "placeholder outline nodes must not display fake checkboxes");
+    // 主窗登记了三维实时大纲。有面板时第一项是可勾选的真实包围盒，不是无键假分组。
+    QVERIFY(outline->outlineTree()->topLevelItemCount() >= 4);
+    auto *frame = outline->outlineTree()->topLevelItem(0);
+    QVERIFY(frame);
+    QCOMPARE(frame->text(0), QStringLiteral("工区包围盒"));
+    QVERIFY(frame->flags() & Qt::ItemIsUserCheckable);
+    QCOMPARE(frame->data(0, Qt::UserRole + 1).toString(), QStringLiteral("s3d:frame"));
 
     outline->setActiveView(QString::fromLatin1(paleo::workspace::ViewTypeIds::kDashboard),
                            QStringLiteral("工区看板"), false);
     QCOMPARE(stack->currentIndex(), 1);
     QVERIFY(outline->scopeHeaderText().contains(QStringLiteral("工区看板")));
-    QCOMPARE(outline->outlineTree()->topLevelItem(0)->text(0), QStringLiteral("工区统计卡片"));
+    QCOMPARE(outline->outlineTree()->topLevelItemCount(), 1);
+    auto *emptyDash = outline->outlineTree()->topLevelItem(0);
+    QCOMPARE(emptyDash->text(0), QStringLiteral("此视图没有实时大纲"));
+    QCOMPARE(emptyDash->flags(), Qt::NoItemFlags);
 
     outline->setActiveView(QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection),
                            QStringLiteral("地震剖面"), true);
     QCOMPARE(stack->currentIndex(), 1);
     QVERIFY(outline->scopeHeaderText().contains(QStringLiteral("组合")));
-    QVERIFY(outline->outlineTree()->topLevelItemCount() >= 3);
+    // 本测试不挂地震插件，剖面没有实时大纲，只留一行不可点的说明。
+    QCOMPARE(outline->outlineTree()->topLevelItemCount(), 1);
+    auto *emptySection = outline->outlineTree()->topLevelItem(0);
+    QCOMPARE(emptySection->text(0), QStringLiteral("此视图没有实时大纲"));
+    QCOMPARE(emptySection->flags(), Qt::NoItemFlags);
 
     outline->setActiveView(QString::fromLatin1(paleo::workspace::ViewTypeIds::kMap2D),
                            QStringLiteral("二维地图"), false);

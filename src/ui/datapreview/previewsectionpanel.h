@@ -83,7 +83,11 @@ public:
     setHorizons({});
     if (traces.isEmpty())
     {
-      clearImage();
+      QString why = QObject::tr("该测线没有道");
+      if (!readWarning.isEmpty())
+        why += QStringLiteral(" · ") + readWarning;
+      setError(why);
+      setToolTip(why);
       return;
     }
     const int w = qMax(1, traces.size());

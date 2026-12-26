@@ -451,15 +451,35 @@ void ConstraintPage::rebuildBoundaryCombo( QComboBox *boundaryCombo )
   // 否则会显示成 constraints.C6，算到算法深处才报「没有有效 polygon」。
   // 默认值不得盲选第 0 项：回填上次选择，否则依次落 boundary.* /
   // survey.area，都不在才留空，交给生成门控引导选择。
+  // declared() 读失败会交回空表。先清空再重填会被看成没有边界，
+  // 生成门误报「请先选择或导入成图边界」。失败则保留当前下拉。
+  if(auto *wf=qobject_cast<ConstraintWorkflow *>(property(kWfProp).value<QObject *>()))
+    wf->ensureProjectBoundary();
+  QVector<LayerDeclaration> declared;
+  auto *svc = qobject_cast<QgisLayerService *>(
+      property( kLayersProp ).value<QObject *>() );
+  if ( svc )
+  {
+    QString readError;
+    if ( !svc->tryDeclared( &declared, &readError ) )
+    {
+      const QString why = readError.isEmpty()
+                              ? tr( "成图边界清单读取失败，已保留当前选项" )
+                              : tr( "成图边界清单读取失败，已保留当前选项：%1" ).arg( readError );
+      setProperty( "paleo.page.boundaryManifestError", why );
+      boundaryCombo->setToolTip( why );
+      boundaryCombo->setPlaceholderText( tr( "成图边界清单读取失败" ) );
+      return;
+    }
+  }
+  setProperty( "paleo.page.boundaryManifestError", QString() );
+  boundaryCombo->setToolTip( QString() );
+  boundaryCombo->setPlaceholderText( tr( "请选择成图边界面图层" ) );
   const QString keep = boundaryCombo->currentData().toString();
   boundaryCombo->blockSignals( true );
   boundaryCombo->clear();
-  if(auto *wf=qobject_cast<ConstraintWorkflow *>(property(kWfProp).value<QObject *>()))
-    wf->ensureProjectBoundary();
-  if ( auto *svc = qobject_cast<QgisLayerService *>(
-           property( kLayersProp ).value<QObject *>() ) )
+  if ( svc )
   {
-    const QVector<LayerDeclaration> declared = svc->declared();
     const auto isVector = []( const LayerDeclaration &d ) {
       return d.type.compare( QStringLiteral( "vector" ), Qt::CaseInsensitive ) == 0;
     };
@@ -663,24 +683,42 @@ void ConstraintPage::fillIsopachSurfaceCombos( const QString &horizon )
   auto *baseCombo = child<QComboBox>( this, "factorBaseSurfaceCombo" );
   if ( !topCombo || !baseCombo )
     return;
+  QVector<LayerDeclaration> declared;
+  if ( auto *svc = qobject_cast<QgisLayerService *>(
+           property( kLayersProp ).value<QObject *>() ) )
+  {
+    QString readError;
+    if ( !svc->tryDeclared( &declared, &readError ) )
+    {
+      const QString why = readError.isEmpty()
+                              ? tr( "构造面清单读取失败，已保留当前选项" )
+                              : tr( "构造面清单读取失败，已保留当前选项：%1" ).arg( readError );
+      setProperty( "paleo.page.surfaceManifestError", why );
+      topCombo->setToolTip( why );
+      baseCombo->setToolTip( why );
+      topCombo->setPlaceholderText( tr( "构造面清单读取失败" ) );
+      baseCombo->setPlaceholderText( tr( "构造面清单读取失败" ) );
+      return;
+    }
+  }
+  setProperty( "paleo.page.surfaceManifestError", QString() );
+  topCombo->setToolTip( QString() );
+  baseCombo->setToolTip( QString() );
+  topCombo->setPlaceholderText( tr( "请选择已导入的顶构造面" ) );
+  baseCombo->setPlaceholderText( tr( "请选择已导入的底构造面" ) );
   const QString keepTop = topCombo->currentData().toString();
   const QString keepBase = baseCombo->currentData().toString();
   auto fill = [&]( QComboBox *combo, const QString &keep ) {
     combo->blockSignals( true );
     combo->clear();
-    if ( auto *svc = qobject_cast<QgisLayerService *>(
-             property( kLayersProp ).value<QObject *>() ) )
+    for ( const LayerDeclaration &d : declared )
     {
-      const QVector<LayerDeclaration> declared = svc->declared();
-      for ( const LayerDeclaration &d : declared )
-      {
-        if ( paleo::ui_detail::retiredAnalysisHorizon( this, d.horizon ) ||
-             d.type.compare( QStringLiteral( "raster" ), Qt::CaseInsensitive ) != 0 )
-          continue;
-        if ( !d.horizon.isEmpty() && !horizon.isEmpty() && d.horizon != horizon )
-          continue;
-        combo->addItem( d.title.isEmpty() ? d.layerId : d.title, d.layerId );
-      }
+      if ( paleo::ui_detail::retiredAnalysisHorizon( this, d.horizon ) ||
+           d.type.compare( QStringLiteral( "raster" ), Qt::CaseInsensitive ) != 0 )
+        continue;
+      if ( !d.horizon.isEmpty() && !horizon.isEmpty() && d.horizon != horizon )
+        continue;
+      combo->addItem( d.title.isEmpty() ? d.layerId : d.title, d.layerId );
     }
     const int idx = combo->findData( keep );
     if ( idx >= 0 )

@@ -115,6 +115,10 @@ void EvolutionPlayerPanel::reloadFrames()
     // m_index 若停在越界位，帧标签会继续显示旧词表内容、步进双向锁死。
     m_index = -1;
     m_frameLabel->setText( QString() );
+    m_frameLabel->setToolTip( QString() );
+    for ( QToolButton *button : { m_prevButton, m_playButton, m_nextButton } )
+      if ( button )
+        button->setToolTip( QString() );
   }
 }
 
@@ -128,6 +132,10 @@ void EvolutionPlayerPanel::applyFrame( const QString &horizon )
                            .arg( horizon )
                            .arg( index + 1 )
                            .arg( m_frames.size() ) );
+  m_frameLabel->setToolTip( QString() );
+  for ( QToolButton *button : { m_prevButton, m_playButton, m_nextButton } )
+    if ( button )
+      button->setToolTip( QString() );
 }
 
 void EvolutionPlayerPanel::stepBy( int delta )
@@ -148,7 +156,7 @@ bool EvolutionPlayerPanel::switchHorizon( const QString &horizon )
   QString editingName;
   if ( m_layers && m_layers->isEditingAnyLayer( &editingName ) )
   {
-    emit horizonSwitchRefused(
+    noteSwitchRefused(
       tr( "正在编辑「%1」——先保存或放弃编辑，再切换演化帧" ).arg( editingName ) );
     return false;
   }
@@ -158,7 +166,7 @@ bool EvolutionPlayerPanel::switchHorizon( const QString &horizon )
     m_layers->setActiveHorizon( horizon );
     if ( m_layers->activeHorizon() != horizon )
     {
-      emit horizonSwitchRefused(
+      noteSwitchRefused(
           tr( "正在编辑未保存内容——先保存或放弃编辑，再切换演化帧" ) );
       return false;
     }
@@ -166,6 +174,16 @@ bool EvolutionPlayerPanel::switchHorizon( const QString &horizon )
   if ( m_selection )
     m_selection->setActiveHorizon( horizon );
   return true;
+}
+
+void EvolutionPlayerPanel::noteSwitchRefused( const QString &reason )
+{
+  emit horizonSwitchRefused( reason );
+  m_frameLabel->setText( reason );
+  m_frameLabel->setToolTip( reason );
+  for ( QToolButton *button : { m_prevButton, m_playButton, m_nextButton } )
+    if ( button )
+      button->setToolTip( reason );
 }
 
 void EvolutionPlayerPanel::setPlaying( bool playing )

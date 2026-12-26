@@ -6,6 +6,7 @@
 #include "../paleotheme.h"
 #include "curveconfigdialog.h"
 #include "depthtools.h"
+#include "editsession.h"
 #include "exportengine.h"
 #include "hiddentrackbar.h"
 #include "wellpositionlegendwidget.h"
@@ -232,7 +233,7 @@ void WellCompositePanel::setupUi()
          "审计记录写入派生文件的「编辑审计」工作表"));
   PaleoTheme::styleToolButton(m_btnSaveDerived);
   connect(m_btnSaveDerived, &QToolButton::clicked, this, [this]() {
-    if (!saveDerived())
+    if (!saveDerived() && (!m_editSession || !m_editSession->isDirty()))
       m_lblStatus->setText(tr("无可保存的编辑（先在 TOPs 编辑模式修改数据）"));
   });
   topLay->addWidget(m_btnSaveDerived);
@@ -327,21 +328,21 @@ void WellCompositePanel::setupUi()
 
   connect(m_canvas, &WellCompositeCanvas::depthHovered, this, [this](double d) {
     // D2.11 读数条：深度 + 最近标志层名；D1 追加 TVD/TWT（壳喂表后自动）
-    m_lblReadout->setText(DepthTools::readoutText(qMax(0.0, d), m_canvas->markerLines()) +
+    m_lblReadout->setText(DepthTools::readoutText(qMax(0.0, d), m_canvas->markerLines(), m_depthFeet) +
                           depthReadoutSuffix(qMax(0.0, d)));
 
     if (d > 0.0)
     {
-      m_lblStatus->setText(tr("当前测深: %1 m | 井深跨度: %2 - %3 m")
-                               .arg(QString::number(d, 'f', 1))
-                               .arg(QString::number(m_canvas->minDepth(), 'f', 1))
-                               .arg(QString::number(m_canvas->maxDepth(), 'f', 1)));
+      m_lblStatus->setText(tr("当前测深: %1 | 井深跨度: %2 - %3")
+                               .arg(DepthTools::formatDepthWithUnit(d, m_depthFeet),
+                                    DepthTools::formatDepthWithUnit(m_canvas->minDepth(), m_depthFeet),
+                                    DepthTools::formatDepthWithUnit(m_canvas->maxDepth(), m_depthFeet)));
     }
     else
     {
-      m_lblStatus->setText(tr("井深跨度: %1 - %2 m | Ctrl+滚轮缩放 / 拖拽漫游")
-                               .arg(QString::number(m_canvas->minDepth(), 'f', 1))
-                               .arg(QString::number(m_canvas->maxDepth(), 'f', 1)));
+      m_lblStatus->setText(tr("井深跨度: %1 - %2 | Ctrl+滚轮缩放 / 拖拽漫游")
+                               .arg(DepthTools::formatDepthWithUnit(m_canvas->minDepth(), m_depthFeet),
+                                    DepthTools::formatDepthWithUnit(m_canvas->maxDepth(), m_depthFeet)));
     }
   });
 

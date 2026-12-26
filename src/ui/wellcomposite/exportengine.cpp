@@ -282,11 +282,15 @@ void paintTracksRegion(QPainter &p, const QList<std::shared_ptr<WellTrack>> &tra
   for (const auto &t : tracks)
   {
     const QRectF headerRect(x, origin.y(), t->width(), headerRowH);
+    QString savedTitle;
+    const bool feetTitle = prepareFeetDepthTitle(t, &savedTitle);
     t->paintHeader(p, headerRect, -1.0);
+    if (feetTitle)
+      t->setTitle(savedTitle);
 
     const QRectF bodyRect(x, origin.y() + headerRowH, t->width(),
                           (bottomDepth - topDepth) * pxPerMeter);
-    t->paintBody(p, bodyRect, topDepth, bottomDepth, pxPerMeter);
+    paintBodyRespectingDepthUnit(p, t, bodyRect, topDepth, bottomDepth, pxPerMeter);
     x += t->width();
   }
 }

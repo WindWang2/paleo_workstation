@@ -770,7 +770,7 @@ void AiToolResultView::buildFallback(const QJsonObject &payload) {
            tr("\n…（显示前 %1 字符，原始 %2 字符；此处仅为显示摘要）")
              .arg(kFallbackCharCap)
              .arg(text.size());
-  json->setText(text);
+  json->setPlainText(text);
   json->setMaximumHeight(paleo::ui_detail::lineRows(json, 10)); // #881：十行，字体推导
   json->hide();
   layout->addWidget(json);

@@ -3,6 +3,7 @@
 
 #include <QKeyEvent>
 #include <QPainter>
+#include <QToolTip>
 
 #include "../paleotheme.h"
 
@@ -624,7 +625,7 @@ void Seismic3DViewportWidget::mouseReleaseEvent(QMouseEvent * /*event*/) {
         inertiaTimer_.start(); // D3.11 惯性续转
     }
     dragMode_ = DragMode::None;
-    setCursor(Qt::ArrowCursor);
+    setCursor(sectionPickActive_ ? Qt::CrossCursor : Qt::ArrowCursor);
 }
 
 void Seismic3DViewportWidget::applyInertia() {
@@ -659,8 +660,8 @@ void Seismic3DViewportWidget::keyPressEvent(QKeyEvent *event) {
     // D7.2 拾取模式键：回车=提交栅栏、Esc=取消（优先于相机快捷键）
     if (sectionPickActive_) {
         if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
-            if (sectionPickPoints_.size() >= 2)
-                commitSectionPath();
+            if (sectionPickPoints_.size() >= 2) commitSectionPath();
+            else notifySectionPickTooShort();
             event->accept();
             return;
         }
@@ -705,8 +706,8 @@ void Seismic3DViewportWidget::keyPressEvent(QKeyEvent *event) {
 void Seismic3DViewportWidget::mouseDoubleClickEvent(QMouseEvent * /*event*/) {
     // D7.2 拾取模式：双击提交栅栏（次击的重复点已由 mousePress 去重）
     if (sectionPickActive_) {
-        if (sectionPickPoints_.size() >= 2)
-            commitSectionPath();
+        if (sectionPickPoints_.size() >= 2) commitSectionPath();
+        else notifySectionPickTooShort();
         return;
     }
     fitToBounds();
@@ -767,6 +768,11 @@ void Seismic3DViewportWidget::updateSectionPreview() {
         doneCurrent();
         update();
     }
+}
+
+void Seismic3DViewportWidget::notifySectionPickTooShort() {
+    QToolTip::showText(mapToGlobal(rect().center()),
+                       tr("至少需要两个拾取点才能提交剖面"), this);
 }
 
 void Seismic3DViewportWidget::commitSectionPath() {

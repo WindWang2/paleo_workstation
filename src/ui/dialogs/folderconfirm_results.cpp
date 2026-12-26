@@ -86,12 +86,17 @@ void DialogState::beginImport() {
   for (auto *choice : typeChoices) choice->setEnabled(false);
   for (auto *choice : wellChoices) choice->setEnabled(false);
   const auto state = shared_from_this();
-  // #801：取消是结构化第三参——本层只呈现结果，暂不分支（视图已有 error 文案
-  // 可显示），但签名必须与 workflow 的 ImportDone 对齐。
+  // #801：cancelled 对齐 ImportDone。取消整批未入库，不能走完成汇总
+  //（空错误会写成「导入完成」，缺行按默认 Skipped 计入「跳过」）。
   const auto done = [state](const QVector<FolderRowResult> &rows, const QString &error,
                           bool cancelled) {
-    Q_UNUSED(cancelled)
-    if (state->dialog) state->applyResults(rows, error);
+    if (!state->dialog) return;
+    if (cancelled) {
+      const QString why = error.isEmpty() ? QObject::tr("已取消导入，未写入工程") : error;
+      state->applyResults({}, why);
+      return;
+    }
+    state->applyResults(rows, error);
   };
   // F1（review-security）：预览展示过的路径全集随确认传入执行——执行期
   // 目录重扫多出的文件（预览后落盘）由 io 层一律跳过并提示重新预览。

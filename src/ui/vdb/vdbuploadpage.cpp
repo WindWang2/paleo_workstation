@@ -43,6 +43,15 @@ VdbUploadPage::VdbUploadPage(QWidget *parent) : QWidget(parent), m_confirm(vdbMo
 
   m_rootGrid->addWidget(buildHeader(), 0, 0);
 
+  m_requestError = new QLabel(this);
+  m_requestError->setObjectName(QStringLiteral("vdbUploadRequestError"));
+  m_requestError->setWordWrap(true);
+  m_requestError->hide();
+  PaleoTheme::applyThemedStyleSheet(m_requestError, [] {
+    return QStringLiteral("QLabel { color: %1; }").arg(PaleoTheme::tokens().errorText.name().toUpper());
+  });
+  m_rootGrid->addWidget(m_requestError, 1, 0);
+
   m_datasetColumn = buildDatasetColumn();
   m_list = buildList();
   m_splitter = new QSplitter(Qt::Vertical, this);
@@ -52,8 +61,8 @@ VdbUploadPage::VdbUploadPage(QWidget *parent) : QWidget(parent), m_confirm(vdbMo
   m_splitter->addWidget(m_list);
   m_splitter->setStretchFactor(0, 0);
   m_splitter->setStretchFactor(1, 1);
-  m_rootGrid->addWidget(m_splitter, 1, 0);
-  m_rootGrid->setRowStretch(1, 1);
+  m_rootGrid->addWidget(m_splitter, 2, 0);
+  m_rootGrid->setRowStretch(2, 1);
 
   reflowHeader(true);
   reflowActions(true);
@@ -213,6 +222,7 @@ void VdbUploadPage::setCatalog(const VdbCatalogSnapshot &snapshot) {
 }
 
 void VdbUploadPage::setUploadDatasets(const QVector<VdbDataset> &datasets) {
+  showError({});
   m_uploadDatasets = datasets;
   m_datasetNames.clear();
   m_botsByCode.clear();
@@ -330,7 +340,14 @@ void VdbUploadPage::populateCrsCombo(const QVector<VdbCrs> &systems) {
 }
 
 void VdbUploadPage::setCoordinateSystems(const QVector<VdbCrs> &systems) {
+  showError({});
   populateCrsCombo(systems);
+}
+
+void VdbUploadPage::showError(const QString &text) {
+  if (!m_requestError) return;
+  m_requestError->setText(text);
+  m_requestError->setVisible(!text.isEmpty());
 }
 
 void VdbUploadPage::setReceivers(const QStringList &userNames) {

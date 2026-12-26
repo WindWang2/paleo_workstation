@@ -74,7 +74,9 @@ ProjectSetupDialog::ProjectSetupDialog(ProjectSetupWorkflow *workflow, QWidget *
 QWidget *ProjectSetupDialog::pathRow(QLineEdit *edit, bool directory, const QString &filter)
 {
   auto *row = new QWidget(this); auto *layout = new QHBoxLayout(row); layout->setContentsMargins(0, 0, 0, 0); layout->setSpacing(PaleoTheme::tokens().spacingSm); layout->addWidget(edit);
-  auto *button = new QPushButton(tr("浏览…"), row); layout->addWidget(button);
+  auto *button = new QPushButton(tr("浏览…"), row);
+  if (edit == m_output) button->setObjectName(QStringLiteral("projectDirectoryBrowse"));
+  layout->addWidget(button);
   connect(button, &QPushButton::clicked, this, [this, edit, directory, filter] {
     const QString path = directory ? QFileDialog::getExistingDirectory(this, tr("选择文件夹"), edit->text())
                                   : QFileDialog::getOpenFileName(this, tr("选择资料"), edit->text(), filter);
@@ -213,7 +215,14 @@ void ProjectSetupDialog::setExistingProject(const QString &path, const ProjectSe
   findChild<QPushButton *>(QStringLiteral("createFromDirectoryButton"))->setText(tr("导入资料目录"));
   m_existingPath = path; setWindowTitle(tr("工程资料设置"));
   m_name->setText(QFileInfo(path).completeBaseName()); m_name->setEnabled(false);
+  m_name->setToolTip(tr("已有工程的名称由工程文件决定，不能在此更改。"));
   m_output->setText(QFileInfo(path).absolutePath()); m_output->setEnabled(false);
+  m_output->setToolTip(tr("已有工程的保存位置由工程文件决定，不能在此更改。"));
+  // projectPath() 在已有工程上只用 m_existingPath，浏览改框不会改真正保存位置。
+  if (auto *browse = findChild<QPushButton *>(QStringLiteral("projectDirectoryBrowse"))) {
+    browse->setEnabled(false);
+    browse->setToolTip(tr("已有工程的保存位置由工程文件决定，不能在此更改。"));
+  }
   findChild<QPushButton *>(QStringLiteral("createEmptyProjectButton"))->hide();
   m_discoveredRoot = s.root; m_root->setText(s.root);
   m_points->setText(s.points); m_lastPointFile = s.points; m_wells->setText(s.wells); m_seismic->setText(s.seismic);

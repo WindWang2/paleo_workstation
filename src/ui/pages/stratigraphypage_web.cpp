@@ -158,8 +158,10 @@ void StratigraphyPage::showWebCrosswell(const QJsonObject &payload) {
 }
 
 void StratigraphyPage::showCrosswellDialog() {
-  if (!m_workflow->canEdit())
+  if (!m_workflow->canEdit()) {
+    noteNotEditable();
     return;
+  }
   const QList<qlonglong> loadedIds = m_workflow->documentWellIds();
   const QList<qlonglong> checkedIds = selectedWells();
   if (loadedIds.size() < 2 && checkedIds.size() < 2) {
@@ -325,8 +327,10 @@ void StratigraphyPage::showCrosswellDialog() {
 }
 
 void StratigraphyPage::showSequenceDialog() {
-  if (!m_workflow->canEdit())
+  if (!m_workflow->canEdit()) {
+    noteNotEditable();
     return;
+  }
   QList<qlonglong> ids = selectedWells();
   if (ids.isEmpty())
     ids = m_workflow->documentWellIds();

@@ -529,7 +529,18 @@ void PaleoMainWindow::wireDataImportRequests(DataPage *dataPage, DataImportServi
             [this, importSvc, preview](const QString &kind) {
               if (kind.startsWith(QLatin1String("paleomap"))) return;
               if (kind == QLatin1String("offline_basemap")) { openOfflineBasemapImport(m_projectSvc, m_layerSvc, m_taskSvc, this); return; }
-              if (!m_projectSvc || m_projectSvc->projectPath().isEmpty() || isProjectReadOnly() || m_projectSvc->isOpening()) return;
+              if (!m_projectSvc || m_projectSvc->projectPath().isEmpty() ||
+                  isProjectReadOnly() || m_projectSvc->isOpening())
+              {
+                const QString msg = !m_projectSvc || m_projectSvc->projectPath().isEmpty()
+                                        ? tr("请先打开工程，再导入资料")
+                                    : m_projectSvc->isOpening() ? tr("工程正在打开，请稍后再导入")
+                                                                : tr("工程以只读模式运行（写操作已禁用）");
+                if (statusBar())
+                  statusBar()->showMessage(msg, 12000);
+                PaleoNotify::warning(this, tr("导入资料"), msg);
+                return;
+              }
               const auto session = m_projectSvc->sessionId();
               if (kind == QLatin1String("original_package")) { pickOriginalPackage(session); return; }
               ImportSourceDialog source(kind, this);

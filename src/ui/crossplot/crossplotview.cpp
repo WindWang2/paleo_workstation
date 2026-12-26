@@ -106,14 +106,30 @@ QVariantMap CrossplotView::saveViewState() const {
   QVariantMap state;
   if (!m_panel)
     return state;
-  const Axes ax = m_panel->axes();
+  const Axes ax = m_panel->axesForState();
   state.insert(QStringLiteral("x"), ax.x);
   state.insert(QStringLiteral("y"), ax.y);
   state.insert(QStringLiteral("z"), ax.z);
   return state;
 }
 
-paleo::VoidResult CrossplotView::restoreViewState(const QVariantMap &) {
+paleo::VoidResult CrossplotView::restoreViewState(const QVariantMap &state) {
+  if (!m_panel)
+    return paleo::VoidResult::error(QStringLiteral("crossplot.no_panel"),
+                                    tr("交会图面板不可用"));
+  if (!state.contains(QStringLiteral("x")) && !state.contains(QStringLiteral("y")) &&
+      !state.contains(QStringLiteral("z")))
+    return paleo::VoidResult::ok({});
+  const Axes cur = m_panel->axesForState();
+  const int x = state.contains(QStringLiteral("x")) ? state.value(QStringLiteral("x")).toInt()
+                                                    : cur.x;
+  const int y = state.contains(QStringLiteral("y")) ? state.value(QStringLiteral("y")).toInt()
+                                                    : cur.y;
+  const int z = state.contains(QStringLiteral("z")) ? state.value(QStringLiteral("z")).toInt()
+                                                    : cur.z;
+  if (!m_panel->restoreAxes(x, y, z))
+    return paleo::VoidResult::error(QStringLiteral("crossplot.axes"),
+                                    tr("无法恢复已保存的交会图坐标轴"));
   return paleo::VoidResult::ok({});
 }
 

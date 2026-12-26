@@ -455,6 +455,8 @@ void VdbDownloadPage::setBusy(bool busy) {
 
 void VdbDownloadPage::showError(const QString &text) {
   m_errorText = text;
+  // 失败提示不能被已经排上的筛选刷新盖成「请在左侧选择数据集」。
+  if (m_requeryTimer) m_requeryTimer->stop();
   clearResults();
 }
 

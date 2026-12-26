@@ -70,6 +70,11 @@ public:
   void setMessage(const QString &);
   void setClassified(bool available, const QVector<qint64> &counts = {});
   Axes axes() const;
+  // 持久化用：有尚未落到下拉框的恢复请求时返回该 X/Y/Z，否则同 axes()。
+  Axes axesForState() const;
+  // 恢复已保存的轴索引（与 axes() 同口径）。维度未灌入时先记住，
+  // setDimensions 后再落。维度已在但索引越界 → false，下拉框不动。
+  bool restoreAxes(int x, int y, int z);
   // 当前面板参数快照（run/train 共用同一组装口径；selection 仅分类用）。
   ClassificationOptions options() const;
   CrossplotCanvas *canvas() const { return m_canvas; }
@@ -106,6 +111,8 @@ public slots:
 
 private:
   void updateMethodParams();
+  bool axisIndicesFit(int x, int y, int z) const;
+  bool applySavedAxes(bool notify);
   QListWidget *m_sources;
   QComboBox *m_x, *m_y, *m_z, *m_method;
   QSpinBox *m_k, *m_class;
@@ -132,6 +139,9 @@ private:
   // （无监督族不参与者两态，恒可用）。
   bool m_trainEnabled = false, m_modelTrained = false;
   QString m_trainReason;
+  // restoreAxes 在维度到达前记住的 X/Y/Z（z 与 axes().z 同口径，-1 = 二维）。
+  bool m_hasSavedAxes = false;
+  int m_savedAxisX = 0, m_savedAxisY = 1, m_savedAxisZ = -1;
   // busy 对偶 tooltip 备份（控件, 常态 tooltip）：setBusy 忙/闲切换时统一
   // 换「任务进行中」/还原，参照 m_train/m_cancel 写法。
   QList<QPair<QWidget *, QString>> m_tooltips;

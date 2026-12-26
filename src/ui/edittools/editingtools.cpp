@@ -230,6 +230,8 @@ bool PaleoAddFeatureTool::commitFeature( QgsGeometry geometry )
     return true;
   }
   vl->destroyEditCommand(); // addFeature refused (e.g. geometry-type mismatch)
+  emit messageEmitted( tr( "无法添加要素：%1 未接受该几何" ).arg( vl->name() ),
+                       Qgis::MessageLevel::Warning );
   return false;
 }
 
@@ -387,8 +389,9 @@ void PaleoReshapeTool::lineCaptured( const QgsCurve *line )
   else
   {
     vl->destroyEditCommand();
-    if ( !firstError.isEmpty() )
-      emit messageEmitted( firstError, Qgis::MessageLevel::Warning );
+    if ( firstError.isEmpty() )
+      firstError = tr( "整形线没有改到任何所选要素" );
+    emit messageEmitted( firstError, Qgis::MessageLevel::Warning );
   }
   stopCapturing();
 }

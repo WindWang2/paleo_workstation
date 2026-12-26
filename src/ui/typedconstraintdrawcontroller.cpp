@@ -1,5 +1,6 @@
 // 层：视图
 #include "typedconstraintdrawcontroller.h"
+#include "notifications/paleonotify.h"
 
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/constraintcrs.h"
@@ -10,7 +11,6 @@
 
 #include <qgsadvanceddigitizingdockwidget.h>
 #include <qgsmapcanvas.h>
-#include <qgsmessagelog.h>
 
 // 层：视图
 // m2(B) 三入口（物源线/展布线/控制点）——结构镜像 ConstraintDrawController
@@ -133,9 +133,14 @@ void TypedConstraintDrawController::onDrawn( const QString &wkt )
   teardown();
   if ( ok )
   {
-    // #742：已落盘但图层加载失败——成功 + 警告，不当作未写入。
+    // #742：已落盘但图层没加载。不得 emit captureFinished——那条信号会让
+    // 主窗口把约束显示到地图上，用户会以为绘制已经落到图上。
     if ( !err.isEmpty() )
-      QgsMessageLog::logMessage( err, QStringLiteral( "Paleo" ), Qgis::MessageLevel::Warning );
+    {
+      PaleoNotify::warning( m_canvasCtl ? m_canvasCtl->canvasIfCreated() : nullptr,
+                            tr( "类型化约束未显示到地图" ), err );
+      return;
+    }
     emit captureFinished( horizon, type, constraintId );
   }
   else

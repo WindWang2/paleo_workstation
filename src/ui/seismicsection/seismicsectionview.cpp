@@ -3,6 +3,7 @@
 
 #include "domain/seismic/seismicsectionintersection.h"
 #include "linkage/viewlinkagehub.h"
+#include "ui/notifications/paleonotify.h"
 #include "ui/paleotheme.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "ui/seismicsection/seismicsectionobjectdialogs.h"
@@ -37,27 +38,39 @@ using namespace paleo::workspace;
 
 class SectionSnapshotUndoCommand final : public QUndoCommand {
 public:
-  SectionSnapshotUndoCommand(SeismicSectionObjectController *controller,
-                             SeismicSectionObject before,
-                             SeismicSectionObject after,
-                             const QString &text)
-      : QUndoCommand(text),
-        m_controller(controller),
-        m_before(std::move(before)),
-        m_after(std::move(after)) {}
+  SectionSnapshotUndoCommand(SeismicSectionObjectController *controller, QWidget *host,
+                             SeismicSectionObject before, SeismicSectionObject after,
+                             const QString &text, bool alreadyApplied)
+      : QUndoCommand(text), m_controller(controller), m_host(host),
+        m_before(std::move(before)), m_after(std::move(after)), m_skipRedo(alreadyApplied) {}
 
-  void undo() override {
-    if (m_controller) (void)m_controller->applySectionSnapshot(m_before);
-  }
+  void undo() override { write(m_before, false); }
   void redo() override {
-    // 编辑/重做：按点位移动规则重算 Auto 地层绑定或标记待复核。
-    if (m_controller) (void)m_controller->applySectionSnapshot(m_after, QString(), true);
+    if (m_skipRedo) {
+      m_skipRedo = false;
+      return;
+    }
+    write(m_after, true);
   }
 
 private:
+  void write(const SeismicSectionObject &snap, bool reconcile) {
+    if (!m_controller) return;
+    // reconcile：编辑/重做按点位移动规则重算 Auto 地层绑定或标记待复核。
+    const auto res = m_controller->applySectionSnapshot(snap, QString(), reconcile);
+    if (res) return;
+    const QString fallback =
+        QCoreApplication::translate("SeismicSectionView", "剖面标注没有写入工程");
+    PaleoNotify::warning(m_host, QCoreApplication::translate("SeismicSectionView", "剖面标注未写入"),
+                         res.message().isEmpty() ? fallback : res.message());
+    if (reconcile) setObsolete(true); // 失败的重做不留在栈上，避免被当成已保存
+  }
+
   QPointer<SeismicSectionObjectController> m_controller;
+  QPointer<QWidget> m_host;
   SeismicSectionObject m_before;
   SeismicSectionObject m_after;
+  bool m_skipRedo = false;
 };
 
 class SeismicViewEditSession final : public IViewEditSession {
@@ -88,7 +101,10 @@ public:
     return paleo::VoidResult::ok({});
   }
   void discardChanges() override {
-    if (m_stack) m_stack->setClean();
+    if (!m_stack) return;
+    // 点位/区间在入栈时已写入工程；放弃要 undo 回干净索引，不能只清脏标记。
+    const int clean = m_stack->cleanIndex();
+    m_stack->setIndex(clean < 0 ? 0 : clean);
   }
   void setReadOnly(bool readOnly) override { m_readOnly = readOnly; }
 
@@ -643,11 +659,19 @@ void SeismicSectionView::syncFromController() {
   publishCompanionFootprints();
 }
 
-void SeismicSectionView::applySectionSnapshotEdit(const QString &label,
+bool SeismicSectionView::applySectionSnapshotEdit(const QString &label,
                                                   const SeismicSectionObject &before,
                                                   const SeismicSectionObject &after) {
-  if (m_readOnly || !m_controller || !m_undoStack) return;
-  m_undoStack->push(new SectionSnapshotUndoCommand(m_controller, before, after, label));
+  if (m_readOnly || !m_controller || !m_undoStack) return false;
+  const auto saved = m_controller->applySectionSnapshot(after, QString(), true);
+  if (!saved) {
+    PaleoNotify::warning(this, tr("剖面标注未写入"),
+                         saved.message().isEmpty() ? tr("剖面标注没有写入工程") : saved.message());
+    return false;
+  }
+  m_undoStack->push(new SectionSnapshotUndoCommand(
+      m_controller, this, before, after, label, true));
+  return true;
 }
 
 void SeismicSectionView::handlePointMarkerPlaced(int traceCol, double traceFrac, double twtMs,
@@ -669,8 +693,8 @@ void SeismicSectionView::handlePointMarkerPlaced(int traceCol, double traceFrac,
   mk.mapY = mapY;
   normalizeMarkerCoords(after, mk);
   after.markers.append(mk);
-  applySectionSnapshotEdit(tr("添加点位 %1").arg(mk.name), before, after);
-  m_controller->selectMarker(m_sectionId, mk.id);
+  if (applySectionSnapshotEdit(tr("添加点位 %1").arg(mk.name), before, after))
+    m_controller->selectMarker(m_sectionId, mk.id);
 }
 
 void SeismicSectionView::handlePointMarkerMoved(const QString &markerId, double traceFrac,
@@ -764,8 +788,8 @@ void SeismicSectionView::handleZonePlaced(double startFrac, double endFrac,
   z.topTwtMs = topTwtMs;
   z.bottomTwtMs = bottomTwtMs;
   after.zones.append(z.normalized());
-  applySectionSnapshotEdit(tr("添加区间 %1").arg(z.name), before, after);
-  m_controller->selectZone(m_sectionId, z.id);
+  if (applySectionSnapshotEdit(tr("添加区间 %1").arg(z.name), before, after))
+    m_controller->selectZone(m_sectionId, z.id);
 }
 
 QString SeismicSectionView::viewTypeId() const {

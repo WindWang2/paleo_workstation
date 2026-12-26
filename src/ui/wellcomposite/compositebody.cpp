@@ -2,6 +2,7 @@
 // 综合图画布·道体渲染与手势（绘制/滚轮缩放/橡皮筋/标志层编辑拖拽/右键菜单）——自 wellcompositecanvas.cpp 拆出（方向 66，行为零变更）
 #include "wellcompositecanvas.h"
 #include "ui/common/wheelzoom.h"
+#include "../notifications/paleonotify.h"
 #include "../paleotheme.h"
 #include <QApplication>
 #include <QContextMenuEvent>
@@ -45,6 +46,20 @@ void drawScaleLegendCard(QPainter &p, const QSize &widgetSize, const QString &sc
              Qt::AlignLeft | Qt::AlignVCenter, rangeText);
   p.restore();
 }
+
+bool depthScaleFeet(const WellCompositeCanvas *canvas)
+{
+  if (!canvas)
+    return false;
+  for (const auto &t : canvas->tracks())
+  {
+    const auto dst = std::dynamic_pointer_cast<DepthScaleTrack>(t);
+    if (dst)
+      return dst->depthUnitLabel() == QLatin1String("ft");
+  }
+  return false;
+}
+
 } // namespace
 
 // ----------------------------------------------------------------------------
@@ -99,6 +114,7 @@ void WellCompositeBody::paintEvent(QPaintEvent * /*event*/)
   const double topDepth = m_canvas->scrollDepth();
   const double visibleDepthSpan = height() / m_canvas->pxPerMeter();
   const double bottomDepth = topDepth + visibleDepthSpan;
+  const bool feet = depthScaleFeet(m_canvas);
 
   qreal curX = -m_canvas->hScrollOffset();
   const QList<int> vis = m_canvas->visibleTrackIndices();
@@ -110,7 +126,7 @@ void WellCompositeBody::paintEvent(QPaintEvent * /*event*/)
 
     if (trackBodyRect.right() >= 0 && trackBodyRect.left() <= width())
     {
-      t->paintBody(p, trackBodyRect, topDepth, bottomDepth, m_canvas->pxPerMeter());
+      paintBodyRespectingDepthUnit(p, t, trackBodyRect, topDepth, bottomDepth, m_canvas->pxPerMeter());
     }
     curX += tw;
   }
@@ -134,7 +150,8 @@ void WellCompositeBody::paintEvent(QPaintEvent * /*event*/)
       p.setFont(gf);
       p.setPen(QColor(QStringLiteral("#B45309")));
       p.drawText(bandRect.adjusted(60, 2, -4, -2), Qt::AlignRight | Qt::AlignTop,
-                 QStringLiteral("Δ%1m").arg(QString::number(g.span, 'f', 0)));
+                 feet ? tr("Δ%1 ft").arg(DepthTools::formatDepth(g.span, true))
+                      : QStringLiteral("Δ%1m").arg(QString::number(g.span, 'f', 0)));
     }
   }
 
@@ -207,9 +224,13 @@ void WellCompositeBody::paintEvent(QPaintEvent * /*event*/)
     p.setFont(lf);
     p.setPen(QColor(QStringLiteral("#1B73D0")));
     p.drawText(rb.adjusted(4, -14, -4, -2), Qt::AlignLeft,
-               QStringLiteral("%1~%2m (%3m)")
-                   .arg(QString::number(dTop, 'f', 1), QString::number(dBot, 'f', 1),
-                        QString::number(std::abs(dBot - dTop), 'f', 1)));
+               feet ? tr("%1~%2 (%3)")
+                          .arg(DepthTools::formatDepthWithUnit(dTop, true),
+                               DepthTools::formatDepthWithUnit(dBot, true),
+                               DepthTools::formatDepthWithUnit(std::abs(dBot - dTop), true))
+                    : QStringLiteral("%1~%2m (%3m)")
+                          .arg(QString::number(dTop, 'f', 1), QString::number(dBot, 'f', 1),
+                               QString::number(std::abs(dBot - dTop), 'f', 1)));
   }
 
   // 绘制横跨全道的十字准星虚线与深度气泡
@@ -222,14 +243,15 @@ void WellCompositeBody::paintEvent(QPaintEvent * /*event*/)
     p.setPen(QPen(QColor(QStringLiteral("#1B73D0")), 1.0, Qt::DashLine));
     p.drawLine(QPointF(0, crossY), QPointF(width(), crossY));
 
-    const QString dStr = QStringLiteral("%1 m").arg(QString::number(hDepth, 'f', 1));
+    const QString dStr = DepthTools::formatDepthWithUnit(hDepth, feet);
     QFont font = p.font();
     font = PaleoTheme::monoFont(font.pointSize());
     font.setStyleHint(QFont::TypeWriter);
     font.setPointSize(PaleoTheme::tokens().labelPt);
     p.setFont(font);
 
-    const QRectF badgeRect(2, crossY - 8, 48, 16);
+    const qreal badgeW = qMax<qreal>(48.0, QFontMetricsF(font).horizontalAdvance(dStr) + 10.0);
+    const QRectF badgeRect(2, crossY - 8, badgeW, 16);
     p.fillRect(badgeRect, PaleoTheme::tokens(PaleoTheme::Theme::Light).text);
     p.setPen(PaleoTheme::tokens(PaleoTheme::Theme::Light).surface);
     p.drawText(badgeRect, Qt::AlignCenter, dStr);
@@ -248,10 +270,15 @@ void WellCompositeBody::paintEvent(QPaintEvent * /*event*/)
     const QString scaleText = tr("比例尺: %1 (1cm≈%2m)")
                                   .arg(m_canvas->scaleRatio(), mCmStr);
     // 当前视口深度范围与跨度
-    const QString rangeText = tr("[%1~%2m] 跨度:%3m")
-                                  .arg(QString::number(topDepth, 'f', 1))
-                                  .arg(QString::number(bottomDepth, 'f', 1))
-                                  .arg(QString::number(visibleDepthSpan, 'f', 1));
+    const QString rangeText = feet
+        ? tr("[%1~%2] 跨度:%3")
+              .arg(DepthTools::formatDepthWithUnit(topDepth, true),
+                   DepthTools::formatDepthWithUnit(bottomDepth, true),
+                   DepthTools::formatDepthWithUnit(visibleDepthSpan, true))
+        : tr("[%1~%2m] 跨度:%3m")
+              .arg(QString::number(topDepth, 'f', 1),
+                   QString::number(bottomDepth, 'f', 1),
+                   QString::number(visibleDepthSpan, 'f', 1));
     drawScaleLegendCard(p, size(), scaleText, rangeText);
   }
 }
@@ -416,7 +443,11 @@ void WellCompositeBody::mouseMoveEvent(QMouseEvent *event)
   }
   else if (const int trackIdx = m_canvas->trackIndexAtX(event->pos().x()); trackIdx >= 0)
   {
-    setToolTip(m_canvas->toolTipFor(trackIdx, d));
+    const auto dst = std::dynamic_pointer_cast<DepthScaleTrack>(m_canvas->tracks().at(trackIdx));
+    if (dst && dst->depthUnitLabel() == QLatin1String("ft"))
+      setToolTip(tr("深度: %1").arg(DepthTools::formatDepthWithUnit(d, true)));
+    else
+      setToolTip(m_canvas->toolTipFor(trackIdx, d));
     setCursor(Qt::ArrowCursor);
   }
   else
@@ -545,9 +576,18 @@ void WellCompositeBody::contextMenuEvent(QContextMenuEvent *event)
         }
         else if (pickedPin == actDel)
         {
-          QList<DepthPin> next = pins;
-          DepthTools::removePinAt(&next, i);
-          m_canvas->setPins(next);
+          PinDeleteEvent pinDelete(i);
+          bool delivered = false;
+          for (QWidget *w = m_canvas->parentWidget(); w && !delivered; w = w->parentWidget())
+            delivered = QCoreApplication::sendEvent(w, &pinDelete);
+          if (!delivered)
+          {
+            QList<DepthPin> next = pins;
+            DepthTools::removePinAt(&next, i);
+            m_canvas->setPins(next);
+            PaleoNotify::warning(this, tr("删除钉注"),
+                                 tr("钉注只从当前画面移除，没有写入井旁数据，重新打开会恢复。"));
+          }
         }
         event->accept();
         return;

@@ -11,6 +11,20 @@
 
 namespace WellComposite {
 bool WellCompositePanel::event(QEvent *event) {
+  if (event->type() == PinDeleteEvent::eventType()) {
+    const int index = static_cast<const PinDeleteEvent *>(event)->index();
+    if (m_canvas) {
+      QList<DepthPin> next = m_canvas->pins();
+      if (DepthTools::removePinAt(&next, index)) {
+        m_canvas->setPins(next);
+        if (m_store) {
+          m_store->setPins(next);
+          persistSidecar();
+        }
+      }
+    }
+    return true;
+  }
   const bool handled = QWidget::event(event);
   if (event->type() == QEvent::Show || event->type() == QEvent::Hide)
     emit previewVisibilityChanged(event->type() == QEvent::Show);

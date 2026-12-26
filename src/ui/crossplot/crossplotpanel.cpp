@@ -549,6 +549,43 @@ Axes CrossplotPanel::axes() const {
   return {m_x->currentIndex(), m_y->currentIndex(), m_z->currentIndex() - 1,
           m_yaw->value(), m_pitch->value()};
 }
+Axes CrossplotPanel::axesForState() const {
+  if (!m_hasSavedAxes)
+    return axes();
+  return {m_savedAxisX, m_savedAxisY, m_savedAxisZ, m_yaw->value(),
+          m_pitch->value()};
+}
+bool CrossplotPanel::axisIndicesFit(int x, int y, int z) const {
+  const int zi = z + 1; // 下拉框 0 = 「Z：二维」
+  return x >= 0 && x < m_x->count() && y >= 0 && y < m_y->count() && zi >= 0 &&
+         zi < m_z->count();
+}
+bool CrossplotPanel::applySavedAxes(bool notify) {
+  if (!m_hasSavedAxes ||
+      !axisIndicesFit(m_savedAxisX, m_savedAxisY, m_savedAxisZ))
+    return false;
+  {
+    QSignalBlocker bx(m_x), by(m_y), bz(m_z);
+    m_x->setCurrentIndex(m_savedAxisX);
+    m_y->setCurrentIndex(m_savedAxisY);
+    m_z->setCurrentIndex(m_savedAxisZ + 1);
+  }
+  m_hasSavedAxes = false;
+  if (notify)
+    emit axesRequested(axes());
+  return true;
+}
+bool CrossplotPanel::restoreAxes(int x, int y, int z) {
+  if (m_x->count() > 0 && !axisIndicesFit(x, y, z))
+    return false;
+  m_savedAxisX = x;
+  m_savedAxisY = y;
+  m_savedAxisZ = z;
+  m_hasSavedAxes = true;
+  if (m_x->count() == 0)
+    return true; // 等 setDimensions
+  return applySavedAxes(true);
+}
 void CrossplotPanel::setSources(const QVector<SourceChoice> &sources) {
   // 重建保留勾选：refreshSources 会因切回底栏 tab / catalog 变更反复触发，
   // 用户已选通道集合不应被清空——同 id 重新出现在列表中即恢复选中
@@ -575,6 +612,10 @@ void CrossplotPanel::setDimensions(const QStringList &names) {
   m_z->addItems(names);
   m_x->setCurrentIndex(0);
   m_y->setCurrentIndex(names.size() > 1 ? 1 : 0);
+  if (m_hasSavedAxes && m_x->count() > 0) {
+    if (!applySavedAxes(false))
+      m_hasSavedAxes = false; // 维度已在但保存的索引对不上，不假装已恢复
+  }
   m_haveSamples = names.size() >= 2;
   m_lasso.clear();
   m_classified = false;

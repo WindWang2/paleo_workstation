@@ -41,8 +41,10 @@
 #include <QFileInfo>
 #include <QFileDialog>
 #include <QLabel>
-#include <QVariant>
+#include <QSignalBlocker>
 #include <QStatusBar>
+#include <QTableWidget>
+#include <QVariant>
 #include <QUndoStack>
 #include <functional>
 #include <memory>
@@ -155,6 +157,57 @@ void wireConstraintUnitRefresh(ConstraintPage *constraintPage, SelectionContext 
   constraintPage->refreshAnalysisUnit();
 }
 
+void reportCaptureFailed(ConstraintPage *page, const QString &err)
+{
+  if (page)
+    page->showStatus(err);
+  QgsMessageLog::logMessage(err, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+}
+
+void noteConstraintEditFailed(ConstraintPage *page, const QString &msg)
+{
+  QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+  if (page)
+    page->showStatus(msg);
+}
+
+void noteConstraintDeleteFailed(ConstraintPage *page, const QString &err)
+{
+  const QString msg = err.isEmpty() ? PaleoMainWindow::tr("删除约束失败") : err;
+  noteConstraintEditFailed(page, msg);
+  if (page)
+    page->refreshConstraintList();
+}
+
+// 因素表勾选在发信号前已经改过。失败时拨回，并在页面状态说明原因。
+void rejectFactorVisibility(ConstraintPage *page, const QString &layerId, bool visible,
+                            const QString &detail)
+{
+  if (detail.isEmpty())
+    return;
+  const QString msg = PaleoMainWindow::tr("单因素%1失败：%2")
+                          .arg(visible ? PaleoMainWindow::tr("上图") : PaleoMainWindow::tr("下图"), detail);
+  QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+  if (!page)
+    return;
+  if (auto *table = page->findChild<QTableWidget *>(QStringLiteral("factorTable")))
+  {
+    const QVariantMap generated = page->property("paleo.page.factorgen").toMap();
+    const QSignalBlocker block(table);
+    for (int r = 0; r < table->rowCount(); ++r)
+    {
+      QTableWidgetItem *item = table->item(r, 0);
+      if (!item)
+        continue;
+      if (generated.value(item->data(Qt::UserRole).toString()).toString() != layerId)
+        continue;
+      item->setCheckState(visible ? Qt::Unchecked : Qt::Checked);
+      break;
+    }
+  }
+  page->showStatus(msg);
+}
+
 } // namespace
 
 
@@ -172,9 +225,7 @@ void PaleoMainWindow::attachConstraintDrawController(ConstraintPage *constraintP
             drawCtl->startCapture(horizon, shape, faciesCode);
           });
   connect(drawCtl, &ConstraintDrawController::captureFailed, this,
-          [](const QString &err) {
-            QgsMessageLog::logMessage(err, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
-          });
+          [constraintPage](const QString &err) { reportCaptureFailed(constraintPage, err); });
   connect(drawCtl, &ConstraintDrawController::captureFinished, this,
           [this](const QString &horizon, const QString &) { showDrawnConstraintLines(horizon); });
 }
@@ -340,10 +391,10 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
               if (!m_workbench)
                 return;
               if (action == QLatin1String("graph")) {
-                const auto version =
-                    m_workbench->versionForLayer(QStringLiteral("product.") + versionId);
-                if (!version.id.isEmpty())
-                  openDataGraph(version.assetId, version.id);
+                const auto version = m_workbench->versionForLayer(QStringLiteral("product.") + versionId);
+                if (version.id.isEmpty())
+                  statusBar()->showMessage(tr("找不到该成果的版本，无法追溯数据来源"), 8000);
+                else openDataGraph(version.assetId, version.id);
                 return;
               }
               QString error;
@@ -633,13 +684,14 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
     // 互斥上图：visible=true → instantiate + 图层树勾选该层，04_SingleFactor 组
     // 其它已实例化层取消勾选；false 只取消该层（业务上同时只看一张单因素图）。
     connect(constraintPage, &ConstraintPage::factorVisibilityRequested, this,
-            [this](const QString &layerId, bool visible) {
+            [this, constraintPage](const QString &layerId, bool visible) {
               if (!m_layerSvc || layerId.isEmpty())
-                return;
+                return rejectFactorVisibility(constraintPage, layerId, visible,
+                                              layerId.isEmpty() ? tr("未指定图层") : tr("图层服务未就绪"));
               QgsProject *proj = m_projectSvc ? m_projectSvc->project() : nullptr;
               QgsLayerTree *treeRoot = proj ? proj->layerTreeRoot() : nullptr;
               if (!treeRoot)
-                return;
+                return rejectFactorVisibility(constraintPage, layerId, visible, tr("工程图层树不可用"));
               const auto setNodeChecked = [this, treeRoot](const QString &id, bool checked) {
                 QgsMapLayer *layer = m_layerSvc->layer(id); // 只拨已实例化层
                 if (!layer)
@@ -653,9 +705,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 QgsMapLayer *layer = m_layerSvc->instantiate(layerId, &err);
                 if (!layer)
                 {
-                  QgsMessageLog::logMessage(
-                      tr("单因素上图失败：%1").arg(err.isEmpty() ? layerId : err),
-                      QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+                  rejectFactorVisibility(constraintPage, layerId, true, err.isEmpty() ? layerId : err);
                   return;
                 }
                 // 组内互斥：04_SingleFactor（含 Contours 子组，按前缀）先全下。
@@ -701,8 +751,8 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 typedCtl->startCapture(horizon, shape, constraintType, faciesCode, constraintPage->newConstraintLineParams(constraintType));
               });
       connect(typedCtl, &TypedConstraintDrawController::captureFailed, this,
-              [](const QString &err) {
-                QgsMessageLog::logMessage(err, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+              [constraintPage](const QString &err) {
+                reportCaptureFailed(constraintPage, err);
               });
       connect(typedCtl, &TypedConstraintDrawController::captureFinished, this,
               [this](const QString &horizon, const QString &, const QString &) {
@@ -763,8 +813,8 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
               QString err;
               if (!constraint->removeConstraint(id, &err))
               {
-                QgsMessageLog::logMessage(err.isEmpty() ? tr("删除约束失败") : err,
-                                          QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+                // 失败不删条目；说明原因并重读，避免看起来像按钮没反应。
+                noteConstraintDeleteFailed(constraintPage, err);
                 return;
               }
               if (m_layerSvc)
@@ -791,9 +841,10 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 return;
               }
               QString err;
+              // 成功由 constraintLineUpdated 重读列表；这里只补失败说明。
               if (!constraint->switchConstraintSemantic(id, semantic, &err))
-                QgsMessageLog::logMessage(err.isEmpty() ? tr("切换约束语义失败") : err,
-                                          QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+                noteConstraintEditFailed(constraintPage,
+                    err.isEmpty() ? tr("切换约束语义失败") : err);
             });
     // 顶点编辑：约束表是可写 GPKG（非派生只读），直接进编辑会话 + 顶点工具，
     // 撤销/重做走编辑条的原生 undo 栈；提交后约束页重读列表。

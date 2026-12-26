@@ -179,6 +179,7 @@ void CurveConfigDialog::setupUi()
   m_btnResetDefault = new QPushButton(tr("恢复标准测井组合"), btnBox);
   PaleoTheme::applyThemedStyleSheet(m_btnResetDefault, themedBtnStyle);
   m_btnResetDefault->setToolTip(tr("显示三个默认测井曲线道（有 GR 时含 GR，其余按 SP、深电阻率、密度、声波、中子优先）；辅助曲线默认隐藏，可勾选恢复"));
+  m_btnResetDefault->setProperty("hint", m_btnResetDefault->toolTip());
   btnLay->addWidget(m_btnResetDefault);
 
   btnLay->addStretch(1);
@@ -453,6 +454,9 @@ void CurveConfigDialog::updateButtonStates()
   gate(m_btnExtract, curveCount == 1 && canDissolve,
        curveCount == 1 ? tr("该曲线所在道只有一根曲线，无法拆出")
                        : tr("请先选中多曲线道中的单根曲线"));
+
+  gate(m_btnResetDefault, !m_allCurves.isEmpty(),
+       tr("当前没有可纳入标准测井组合的曲线"));
 }
 
 void CurveConfigDialog::moveTrack(int fromIdx, int toIdx)
@@ -717,7 +721,11 @@ void CurveConfigDialog::onExtractCurve()
 void CurveConfigDialog::onResetDefault()
 {
   if (m_allCurves.isEmpty())
+  {
+    PaleoNotify::information(this, tr("恢复标准测井组合"),
+                             tr("当前没有可纳入标准测井组合的曲线。"));
     return;
+  }
 
   // 找到第一个曲线道的位置
   int firstCurveIdx = -1;

@@ -13,7 +13,7 @@ class QSlider;
 class QToolButton;
 
 // 图层树底部紧凑控制栏（2 行，跟随当前选中图层）：
-// 透明度 / 混合模式 / 只读锁定 / 编辑磁吸参与 / 固定伴生参考层。
+// 不透明度 / 混合模式 / 只读锁定 / 编辑磁吸参与 / 固定伴生参考层。
 // 严格保持零 Qgs* 符号泄露，所有底层操作由宿主经 QgisAuxiliaryLayerHelper 执行。
 class PALEO_DOMAIN_UI_WELLS_EXPORT LayerTreeItemBar : public QWidget
 {

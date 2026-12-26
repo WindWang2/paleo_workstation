@@ -467,7 +467,10 @@ void DataListPanel::showRecycleBin()
 {
   using namespace paleo::dataops;
   if (!m_ctx.valid())
+  {
+    emit statusMessage(tr("工程未打开，暂无可回收清单"));
     return;
+  }
   DataCatalog *cat = m_ctx.cat;
   const QString pd = paleo::projectDirForCatalog(cat);
 

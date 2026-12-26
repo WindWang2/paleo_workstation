@@ -122,8 +122,12 @@ void SeismicSectionCanvas::mousePressEvent(QMouseEvent *event) {
         // 的是上一条垂直剖面的陈旧 t0/dt，落草即伪 TWT：FaultController 路
         // 径松手无声消失、legacy 会话路径存伪身份断层）。对照 Seed 模式的
         // TimeSlice 分支（种子有采样位概念，有意不同）。
-        if (m_orientation == SectionOrientation::TimeSlice)
+        if (m_orientation == SectionOrientation::TimeSlice) {
+            QToolTip::showText(event->globalPosition().toPoint(),
+                               tr("时间切片不能画断层（水平向无 TWT，请切回纵/横测线）"),
+                               this);
             return;
+        }
         m_faultDraft.clear();
         m_faultDraft.append({pixelToTrace(event->pos().x()), pixelToTime(event->pos().y())});
         m_isPanning = false;

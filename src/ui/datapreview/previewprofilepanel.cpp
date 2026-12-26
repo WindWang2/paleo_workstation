@@ -410,7 +410,11 @@ void PreviewProfilePanel::setExportTargetForTesting( const QString &csvPath, con
 void PreviewProfilePanel::exportCsv()
 {
   if ( m_series.isEmpty() )
+  {
+    PaleoNotify::warning( this, QObject::tr( "导出失败" ),
+                          QObject::tr( "没有剖面可导出为 CSV" ) );
     return;
+  }
   const QString path = m_csvTarget.isEmpty()
       ? QFileDialog::getSaveFileName( this, QObject::tr( "导出剖面 CSV" ), QString(),
                                       QStringLiteral( "CSV (*.csv)" ) )
@@ -424,7 +428,11 @@ void PreviewProfilePanel::exportCsv()
 void PreviewProfilePanel::exportPng()
 {
   if ( m_series.isEmpty() )
+  {
+    PaleoNotify::warning( this, QObject::tr( "导出失败" ),
+                          QObject::tr( "没有剖面可导出为 PNG" ) );
     return;
+  }
   const QString path = m_pngTarget.isEmpty()
       ? QFileDialog::getSaveFileName( this, QObject::tr( "导出剖面 PNG" ), QString(),
                                       QStringLiteral( "PNG (*.png)" ) )

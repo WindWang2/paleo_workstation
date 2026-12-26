@@ -5,6 +5,7 @@
 #include "../../qgis/faciespartitioneditor.h"
 #include "../../workflow/mappingworkbench.h"
 #include <QAction>
+#include <QLabel>
 #include <QMenu>
 #include <QPushButton>
 #include <QTreeWidget>
@@ -67,6 +68,12 @@ void MappingTaskGuide::resumeDraft(QString id) {
 
 void MappingTaskGuide::chooseDraft() {
   const auto current = resolveDrafts();
+  if (m_drafts.isEmpty()) {
+    if (m_hint)
+      m_hint->setText(tr("还没有工作副本，无法编辑相面。请先选择基础图，或新建空白相图。"));
+    focusAnchor(QStringLiteral("mappingBaseMapSelector"));
+    return;
+  }
   if (m_drafts.size() < 2) {
     if (!current.isEmpty()) resumeDraft(current);
     return;

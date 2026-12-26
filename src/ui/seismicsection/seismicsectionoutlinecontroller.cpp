@@ -3,6 +3,7 @@
 
 #include "domain/seismic/seismicsectionintersection.h"
 #include "services/workspace/viewdescriptor.h"
+#include "ui/notifications/paleonotify.h"
 #include "ui/paleoicons.h"
 #include "ui/paleotheme.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
@@ -211,19 +212,25 @@ void SeismicSectionOutlineController::onItemCheckedChanged(const QString &viewTy
   if (!m_controller || secId.isEmpty()) return;
   const auto *sec = m_controller->sectionById(secId);
   if (!sec) return;
+  const auto commitVisible = [this](const paleo::VoidResult &res, const QString &title) {
+    if (res) return;
+    PaleoNotify::warning(m_host, title,
+                         res.message().isEmpty() ? tr("可见性没有写入工程") : res.message());
+    scheduleRefresh(); // 勾选已切，但模型未改——排队重绘大纲以拨回原状态
+  };
   if (itemKey.startsWith(QLatin1String("marker:"))) {
     const QString mkId = itemKey.mid(7);
     if (const auto *mk = sec->findMarker(mkId)) {
       auto copy = *mk;
       copy.visible = checked;
-      (void)m_controller->updateMarker(secId, copy);
+      commitVisible(m_controller->updateMarker(secId, copy), tr("点位可见性"));
     }
   } else if (itemKey.startsWith(QLatin1String("zone:"))) {
     const QString zId = itemKey.mid(5);
     if (const auto *z = sec->findZone(zId)) {
       auto copy = *z;
       copy.visible = checked;
-      (void)m_controller->updateZone(secId, copy);
+      commitVisible(m_controller->updateZone(secId, copy), tr("区间可见性"));
     }
   }
 }

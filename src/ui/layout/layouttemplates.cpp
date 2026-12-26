@@ -167,6 +167,16 @@ PaleoLayoutTemplates::PaleoLayoutTemplates( QObject *parent )
                                                        QString(), tr( "QGIS 版面模板 (*.qpt)" ) );
     if ( path.isEmpty() )
       return; // user canceled — no signal
+    // 与内置模板同一确认：clearExisting 会清掉当前内容项。程序化 loadTemplate() 不确认。
+    const int existing = contentItemCount( layout );
+    if ( existing > 0 &&
+         !PaleoNotify::ask(
+           dialogParent( this ), tr( "从模板加载" ),
+           tr( "加载模板「%1」将清空当前版面的 %2 个内容项，是否继续？" )
+             .arg( QFileInfo( path ).fileName() )
+             .arg( existing ),
+           PaleoNotify::AskButtons::OkCancel, PaleoNotify::AskDefault::Reject ) )
+      return;
     loadTemplate( layout, path );
   } );
 }

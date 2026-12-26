@@ -258,6 +258,12 @@ void PreviewDocService::requestHorizonPreview(
     ready(*result);
     return;
   }
+  if (!m_taskSvc)
+  {
+    result->error = paleo::tasks::missingExecutor().message;
+    ready(*result);
+    return;
+  }
   result->storage = paleo::managedpath::temporaryPreviewDirectory(catalog() && !catalog()->refusesWrites() ? catalog()->projectDir() : QString(), QStringLiteral("horizon-preview"));
   const auto work = [source, result](PaleoTask *task) -> QString {
     if (!result->storage) return QStringLiteral("无法创建层位预览目录");
@@ -285,11 +291,6 @@ void PreviewDocService::requestHorizonPreview(
     result->minimum = grid.zMin; result->maximum = grid.zMax;
     return {};
   };
-  if (!m_taskSvc) {
-    result->error = work(nullptr);
-    ready(*result);
-    return;
-  }
   auto *task = m_taskSvc->start(tr("准备原始层位预览"), work, {}, true);
   connect(receiver, &QObject::destroyed, task, &PaleoTask::requestCancel);
   connect(task, &PaleoTask::finished, receiver, [task, result, ready] {

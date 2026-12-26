@@ -1,6 +1,7 @@
 // 层：功能
 #include "analysisresultsync.h"
 #include "../catalog/datacatalog_write.h"
+#include "../io/areamodel.h"
 #include "services/subintervalfactors.h"
 #include "services/analysisunitcontext.h"
 #include "paleo_data/service.h"
@@ -188,7 +189,7 @@ QString syncAnalysisResults(DataCatalog *catalog, const QString &projectDir,
                             const std::function<bool()> &cancelled) {
   if (!catalog || !catalog->isOpen() || catalog->refusesWrites() || projectDir.isEmpty()) return {};
   // Legacy projects remain readable; do not create a second area model.
-  if (!QFileInfo::exists(projectDir + "/artifacts/metadata/area-model/data.sqlite")) return {};
+  if (!QFileInfo::exists(paleo::area_model::directory(projectDir) + QStringLiteral("/data.sqlite"))) return {};
   paleo::data::DataService ds;
   QString error;
   if (!paleo::strat::openProjectDataService(projectDir, ds, &error)) return error;

@@ -19,6 +19,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -190,11 +191,64 @@ class TestM5Seismic3DPi : public QObject {
     }
 private slots:
     void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+    void offscreenToolWiringAndDisplayContract();
     void realPiDrivesThe3DDisplayAtoms();
 };
 
+void TestM5Seismic3DPi::offscreenToolWiringAndDisplayContract() {
+    // 无显示/offscreen 车道也要覆盖 M5 工具接线与适配器契约，避免全文件恒 QSKIP。
+    HostFixture fixture;
+    QVERIFY2(fixture.open(false), qPrintable(fixture.error));
+    auto volume = std::make_shared<SgyVolume>();
+    std::string why;
+    const QString segy = QStringLiteral(PROJECT_FIXTURE_DIR "/mini_seismic.sgy");
+    QVERIFY2(volume->Load(paleo::toFsPath(segy), why), why.c_str());
+    PaleoTaskService seismicTasks;
+    SeismicTaskService seismicService(&seismicTasks);
+    seismic::Seismic3DViewPanel panel;
+    panel.resize(720, 520);
+    panel.setTaskService(&seismicService);
+    panel.setVolume(volume);
+    seismic::AgentSeismic3DSourceBinding binding;
+    binding.documentId = fixture.documentId;
+    binding.hostLoadGeneration = 1;
+    binding.assetId = QStringLiteral("m5-offscreen-asset");
+    binding.versionId = QStringLiteral("m5-offscreen-version");
+    binding.volumeIdentity = panel.volume().get();
+    panel.agentBridge().bindSource(binding);
+    panel.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&panel));
+    QTRY_VERIFY_WITH_TIMEOUT(([&] {
+        const auto state = panel.agentBridge().state();
+        return state.planes[0].ready && state.planes[1].ready && state.planes[2].ready;
+    })(), 15000);
+
+    AgentSeismic3DDisplayAdapter adapter(&panel);
+    QVERIFY(installAgentSeismic3DDisplayAccess(fixture.runner(), &fixture.chat, &adapter));
+    QVERIFY(adapter.unavailabilityReason(kList).isEmpty());
+
+    const QJsonObject listed = adapter.list({});
+    QVERIFY(listed.value(QStringLiteral("ok")).toBool());
+    const QJsonArray views = listed.value(QStringLiteral("views")).toArray();
+    QCOMPARE(views.size(), 1);
+    const QString viewRef = views.first().toObject().value(QStringLiteral("view_ref")).toString();
+    QVERIFY(!viewRef.isEmpty());
+
+    const QJsonObject got = adapter.get(viewRef, {});
+    QVERIFY(got.value(QStringLiteral("ok")).toBool());
+    QVERIFY(!got.value(QStringLiteral("view")).toObject()
+                 .value(QStringLiteral("content_ref")).toString().isEmpty());
+    QVERIFY(!got.value(QStringLiteral("state_token")).toString().isEmpty());
+
+    const QString clean = AgentSeismic3DDisplayAdapter::sanitizeText(
+        QStringLiteral("C:\\Users\\secret\\data.sqlite"));
+    QVERIFY(clean.contains(QStringLiteral("[path]")));
+    QVERIFY(!clean.contains(QStringLiteral("data.sqlite")));
+}
+
 void TestM5Seismic3DPi::realPiDrivesThe3DDisplayAtoms() {
-    if (qgetenv("QT_QPA_PLATFORM").isEmpty() || qgetenv("QT_QPA_PLATFORM") == "offscreen")
+    const QString platform = QGuiApplication::platformName();
+    if (platform == QLatin1String("offscreen") || platform == QLatin1String("minimal"))
         QSKIP("[gl] M5 presentation evidence requires a real Qt-visible GL surface");
     const paleo::pi::RuntimeConfig pi = runtime();
     if (pi.root.isEmpty() || !QFileInfo::exists(pi.root + QStringLiteral("/pi-manifest.json")))

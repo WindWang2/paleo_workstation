@@ -120,6 +120,8 @@ install(FILES vendor/glm/copying.txt
         DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/glm)
 install(FILES vendor/qgis_attribute_table/COPYING
         DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/qgis_attribute_table)
+install(FILES vendor/qgis_editing/COPYING
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/qgis_editing)
 install(FILES vendor/licenses/embedded/zstd/LICENSE vendor/licenses/embedded/zstd/COPYING
         DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/zstd)
 

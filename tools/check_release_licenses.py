@@ -37,6 +37,7 @@ VENDORED_REQUIRED = (
     "share/paleo/licenses/segyio/PATCHES.md",
     "share/paleo/licenses/glm/copying.txt",
     "share/paleo/licenses/qgis_attribute_table/COPYING",
+    "share/paleo/licenses/qgis_editing/COPYING",
     "share/paleo/licenses/zstd/LICENSE",
     "share/paleo/licenses/zstd/COPYING",
     "share/paleo/licenses/delaunator/LICENSE",

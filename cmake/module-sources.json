@@ -354,6 +354,7 @@
         "paleo_deps",
         "paleo_qgis_attribute_table_obj",
         "paleo_qgis_edit_obj",
+        "paleo_qgis_editing_obj",
         "paleo_qgis_layout_obj",
         "paleo_qgis_map_obj",
         "paleo_runtime",
@@ -894,6 +895,25 @@
         "paleo_domain",
         "paleo_qgis_map_obj",
         "paleo_store"
+      ]
+    },
+    "paleo_qgis_editing_obj": {
+      "kind": "object",
+      "sources": [
+        "src/qgis/editgesturejournal.cpp",
+        "src/qgis/editgesturejournal.h",
+        "src/qgis/nativeeditinghost.cpp",
+        "src/qgis/nativeeditinghost.h",
+        "src/qgis/nativeedittools.cpp",
+        "src/qgis/nativeedittools.h",
+        "src/qgis/nativelayertools.cpp",
+        "src/qgis/nativelayertools.h"
+      ],
+      "links": [
+        "Qt6::Core5Compat",
+        "paleo_qgis_attribute_table_obj",
+        "paleo_qgis_edit_obj",
+        "paleo_qgis_map_obj"
       ]
     },
     "paleo_qgis_layout_obj": {

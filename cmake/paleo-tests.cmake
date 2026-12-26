@@ -584,7 +584,15 @@ add_paleo_test(tst_constraintediting LIBS paleo_algorithms_qgs paleo_qgis_edit p
 add_paleo_test(tst_attributetablehost LIBS paleo_qgis paleo_qgis_attribute_table
   SOURCES tests/qgis/tst_attributetablehost.cpp
   MODULE qgis
-) # FD-004/R2-SF-04：ask seam 契约（独立文件避开 PR #521 冲突面）
+)
+add_paleo_test(tst_native_editing LIBS paleo_qgis paleo_qgis_editing paleo_qgis_attribute_table
+  SOURCES tests/qgis/tst_native_editing.cpp
+  MODULE qgis
+) # §2.1 vendored original QGIS edit tools + factory enable rules + merge/paste
+add_paleo_test(tst_edit_gesture_journal LIBS paleo_qgis paleo_qgis_editing paleo_qgis_attribute_table
+  SOURCES tests/qgis/tst_edit_gesture_journal.cpp
+  MODULE qgis
+) # §2.2 gesture journal + cross-layer participation policy # FD-004/R2-SF-04：ask seam 契约（独立文件避开 PR #521 冲突面）
 add_paleo_test(tst_faciespartition LIBS paleo_qgis MODULE qgis)
 add_paleo_test(tst_layoutexport LIBS paleo_qgis_layout paleo_qgis_map paleo_services_runtime paleo_ui_layout paleo_ui_theme MODULE qgis_layout)
 add_paleo_test(tst_layoutdesigner_full LIBS paleo_qgis_map paleo_ui_layout MODULE qgis_map)

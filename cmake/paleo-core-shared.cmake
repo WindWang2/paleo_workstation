@@ -154,6 +154,7 @@ paleo_add_core_shared(paleo_data_gis
     paleo_qgis_edit_obj
     paleo_qgis_layout_obj
     paleo_qgis_attribute_table_obj
+    paleo_qgis_editing_obj
   LINK_PUBLIC
     paleo_core_sdk
     paleo_runtime
@@ -166,11 +167,13 @@ paleo_add_core_shared(paleo_data_gis
 )
 target_include_directories(paleo_data_gis PUBLIC
   ${CMAKE_SOURCE_DIR}/vendor/qgis_attribute_table
+  ${CMAKE_SOURCE_DIR}/vendor/qgis_editing
   ${CMAKE_SOURCE_DIR}/src/qgis)
 target_link_libraries(paleo_qgis_map INTERFACE paleo_data_gis)
 target_link_libraries(paleo_qgis_edit INTERFACE paleo_data_gis)
 target_link_libraries(paleo_qgis_layout INTERFACE paleo_data_gis)
 target_link_libraries(paleo_qgis_attribute_table INTERFACE paleo_data_gis)
+target_link_libraries(paleo_qgis_editing INTERFACE paleo_data_gis)
 
 paleo_add_core_shared(paleo_ui_kit
   EXPORT_DEFINE PALEO_UI_KIT_EXPORTS

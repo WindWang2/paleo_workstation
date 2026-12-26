@@ -20,7 +20,9 @@
 #include <QJsonObject>
 #include <algorithm>
 #include <limits>
+#if !defined(PALEO_NATIVE_PERF_NO_GDAL)
 #include <ogr_srs_api.h>
+#endif
 namespace paleo::crossplot {
 CrossplotSources::CatalogSnapshot
 CrossplotSources::snapshotCatalog(DataCatalog *cat, const QString &dir,
@@ -384,6 +386,7 @@ SampleResult CrossplotSources::load(const QVector<SourceSpec> &specs,
   // attributeHorizon 对全拒样本报错而非报成功。
   const bool horizonCrsUnknown = horizons[0].grid.crs.isEmpty();
   if (!horizonCrsUnknown) {
+#if !defined(PALEO_NATIVE_PERF_NO_GDAL)
     auto crs =
         OSRNewSpatialReference(horizons[0].grid.crs.toUtf8().constData());
     const bool local = crs && OSRIsLocal(crs);
@@ -392,6 +395,10 @@ SampleResult CrossplotSources::load(const QVector<SourceSpec> &specs,
     if (!local)
       return fail(QStringLiteral(
           "SEG-Y 缺显式投影，仅允许同一局部工程坐标系的时间层位交会"));
+#else
+    return fail(QStringLiteral(
+        "SEG-Y 缺显式投影，仅允许同一局部工程坐标系的时间层位交会"));
+#endif
   }
   QVector<AttributeSection> sections;
   for (const auto &s : attrs) {

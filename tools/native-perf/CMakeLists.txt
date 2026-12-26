@@ -77,12 +77,14 @@ if("welllogset" IN_LIST PALEO_NATIVE_PERF_TESTS)
   set_target_properties(paleo_data_snapshot_worker PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
   set(_welllogset_sources
-    services/welllogset.cpp
+    services/welllogset.cpp services/wellreadiness.cpp services/crossplotsources.cpp
     io/projectwelllogread.cpp io/welllogread.cpp io/lasparser.cpp io/dlisparser.cpp io/lisparser.cpp
-    io/welllogtext.cpp io/welllogtext_convert.cpp io/welllogtext_xml.cpp
+    io/welllogtext.cpp io/welllogtext_convert.cpp io/welllogtext_xml.cpp io/xmlstreamsafety.cpp
+    io/wellfileread.cpp io/wellfileparsers.cpp io/largeallocationaudit.cpp io/originalpackage.cpp
     io/encodingdetect.cpp io/nativemodel_read.cpp io/dataimport_log.cpp
     io/areamodel.cpp io/areamodel_log.cpp io/areamodel_import.cpp io/areamodel_conventions.cpp
-    domain/timedeptool.cpp io/cachebudget.cpp io/outsourceworkbook.cpp io/ziparchive.cpp
+    domain/timedeptool.cpp domain/welltopsedit.cpp domain/seismic/timedepthmodel.cpp
+    io/cachebudget.cpp io/outsourceworkbook.cpp io/ziparchive.cpp
     catalog/datacatalog.cpp catalog/datacatalog_entities.cpp catalog/datacatalog_assets.cpp
     catalog/datacatalog_links.cpp catalog/datacatalog_versions.cpp catalog/datacatalog_derivation.cpp
     catalog/datacatalog_projection.cpp catalog/datacatalog_export.cpp
@@ -99,7 +101,7 @@ if("welllogset" IN_LIST PALEO_NATIVE_PERF_TESTS)
     "${PALEO_SOURCE_ROOT}/vendor/glm" "${PALEO_SOURCE_ROOT}/vendor/sbm/src")
   target_link_libraries(paleo_native_welllog PUBLIC Paleo::paleo_data_service
     Qt6::Core Qt6::Gui Qt6::Sql ZLIB::ZLIB)
-  target_compile_definitions(paleo_native_welllog PRIVATE PALEO_HAVE_ZLIB=1)
+  target_compile_definitions(paleo_native_welllog PRIVATE PALEO_HAVE_ZLIB=1 PALEO_NATIVE_PERF_NO_GDAL=1)
   # The numeric/header paths do not call GIS transforms. Keep the exact source
   # TUs and discard their unrelated function sections rather than providing stubs.
   if(MSVC)

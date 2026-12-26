@@ -199,34 +199,18 @@ public:
     if (m_hooks.linkageHub) view->setLinkageHub(m_hooks.linkageHub);
     if (m_hooks.isReadOnly) view->setReadOnly(m_hooks.isReadOnly());
     if (m_hooks.onViewCreated) m_hooks.onViewCreated(view);
+    if (m_hooks.loadSectionData) view->setSectionLoader(m_hooks.loadSectionData);
     if (!secId.isEmpty()) {
       view->bindSectionId(secId);
-      if (m_hooks.loadSectionData && m_controller) {
-        if (const auto *sec = m_controller->sectionById(secId)) {
-          m_hooks.loadSectionData(view, *sec);
-        }
-      }
     } else if (view->canvas()) {
       view->canvas()->setNoDataReason(QCoreApplication::translate(
           "SeismicSectionView",
           "尚未选择地震剖面：在平面图点击「绘制剖面」或在「工区数据」双击剖面"));
     }
-    if (m_hooks.jumpToIntersection) {
-      QObject::connect(view, &SeismicSectionView::intersectionJumpRequested, view,
-                       m_hooks.jumpToIntersection);
-    }
-    if (m_hooks.projectTo3D) {
-      QObject::connect(view, &SeismicSectionView::projectTo3DRequested, view,
-                       m_hooks.projectTo3D);
-    }
-    if (m_hooks.exportPresentation) {
-      QObject::connect(view, &SeismicSectionView::exportPresentationRequested, view,
-                       m_hooks.exportPresentation);
-    }
-    if (m_hooks.markAsEvidence) {
-      QObject::connect(view, &SeismicSectionView::markAsEvidenceRequested, view,
-                       m_hooks.markAsEvidence);
-    }
+    if (m_hooks.jumpToIntersection) QObject::connect(view, &SeismicSectionView::intersectionJumpRequested, view, m_hooks.jumpToIntersection);
+    if (m_hooks.projectTo3D) QObject::connect(view, &SeismicSectionView::projectTo3DRequested, view, m_hooks.projectTo3D);
+    if (m_hooks.exportPresentation) QObject::connect(view, &SeismicSectionView::exportPresentationRequested, view, m_hooks.exportPresentation);
+    if (m_hooks.markAsEvidence) QObject::connect(view, &SeismicSectionView::markAsEvidenceRequested, view, m_hooks.markAsEvidence);
     if (m_hooks.addMarkerAsSource) {
       QObject::connect(view, &SeismicSectionView::addMarkerAsSourceRequested, view,
                        m_hooks.addMarkerAsSource);
@@ -517,13 +501,23 @@ void SeismicSectionView::wireCanvasAndController() {
             this, &SeismicSectionView::syncFromController);
     connect(m_controller, &SeismicSectionObjectController::activeZoneChanged,
             this, &SeismicSectionView::syncFromController);
+    connect(m_controller, &SeismicSectionObjectController::activeSectionChanged,
+            this, [this](const QString &) { publishCompanionFootprints(); });
   }
+}
+
+void SeismicSectionView::setSectionLoader(
+    std::function<void(SeismicSectionView *, const paleo::seismicobj::SeismicSectionObject &)> loader) {
+  m_sectionLoader = std::move(loader);
 }
 
 void SeismicSectionView::bindSectionId(const QString &sectionId) {
   if (m_sectionId == sectionId) return;
   m_sectionId = sectionId;
   syncFromController();
+  if (m_sectionLoader && m_controller && !m_sectionId.isEmpty()) {
+    if (const auto *sec = m_controller->sectionById(m_sectionId)) m_sectionLoader(this, *sec);
+  }
   emit titleChanged(title());
 }
 
@@ -548,20 +542,28 @@ void SeismicSectionView::publishCompanionFootprints() {
       }
     }
     if (lineVerts.size() >= 2) {
+      const CompanionVisualState vState =
+          (m_controller && m_controller->activeSectionId() == sec->id)
+              ? CompanionVisualState::Active
+              : CompanionVisualState::OpenInactive;
       SpatialCompanionFootprint lineFp;
       lineFp.viewInstanceId = m_instanceId;
       lineFp.footprintId = QStringLiteral("section_line");
+      lineFp.objectRef = {QString::fromLatin1(DataItemKinds::kSeismicSectionObject), sec->id, {}, {}};
+      lineFp.visualState = vState;
       lineFp.title = tr("地震剖面 · %1").arg(sec->name);
       lineFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismicSection);
       lineFp.channel = m_channel;
       lineFp.geometryKind = CompanionGeometryKind::Polyline;
       lineFp.crsWktOrAuthId = sec->planar.crs;
-      lineFp.strokeWidthMm = 0.85;
-      lineFp.dashed = false;
+      lineFp.strokeWidthMm = 1.1;
       lineFp.snappable = true;
       CompanionFeature lineFeat;
       lineFeat.featureKey = sec->id;
-      lineFeat.label = sec->lineCode.isEmpty() ? sec->name : sec->lineCode;
+      const QString baseLbl = sec->lineCode.isEmpty() ? sec->name : sec->lineCode;
+      lineFeat.label = (!sec->planar.startLabel.isEmpty() && !sec->planar.endLabel.isEmpty())
+                           ? QStringLiteral("%1 (%2-%3)").arg(baseLbl, sec->planar.startLabel, sec->planar.endLabel)
+                           : baseLbl;
       lineFeat.vertices = std::move(lineVerts);
       lineFeat.role = QStringLiteral("seismic_section_line");
       lineFeat.attributes.insert(QStringLiteral("sectionId"), sec->id);
@@ -606,6 +608,9 @@ void SeismicSectionView::publishCompanionFootprints() {
     SpatialCompanionFootprint mkFp;
     mkFp.viewInstanceId = m_instanceId;
     mkFp.footprintId = QStringLiteral("section_markers");
+    mkFp.objectRef = {QString::fromLatin1(DataItemKinds::kSeismicSectionObject), sec->id, {}, {}};
+    mkFp.visualState = (m_controller && m_controller->activeSectionId() == sec->id)
+                           ? CompanionVisualState::Active : CompanionVisualState::OpenInactive;
     mkFp.title = tr("剖面标注点 · %1").arg(sec->name);
     mkFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismicSection);
     mkFp.channel = m_channel;
@@ -971,18 +976,10 @@ QVariantMap SeismicSectionView::saveViewState() const {
 }
 
 paleo::VoidResult SeismicSectionView::restoreViewState(const QVariantMap &state) {
-  if (state.contains(QStringLiteral("sectionId"))) {
-    bindSectionId(state.value(QStringLiteral("sectionId")).toString());
-  }
-  if (state.contains(QStringLiteral("colorMap")) && m_cboColorMap) {
-    m_cboColorMap->setCurrentIndex(state.value(QStringLiteral("colorMap")).toInt());
-  }
-  if (state.contains(QStringLiteral("displayMode")) && m_cboDisplayMode) {
-    m_cboDisplayMode->setCurrentIndex(state.value(QStringLiteral("displayMode")).toInt());
-  }
-  if (state.contains(QStringLiteral("gain")) && m_spinGain) {
-    m_spinGain->setValue(state.value(QStringLiteral("gain")).toDouble());
-  }
+  if (state.contains(QStringLiteral("sectionId"))) bindSectionId(state.value(QStringLiteral("sectionId")).toString());
+  if (state.contains(QStringLiteral("colorMap")) && m_cboColorMap) m_cboColorMap->setCurrentIndex(state.value(QStringLiteral("colorMap")).toInt());
+  if (state.contains(QStringLiteral("displayMode")) && m_cboDisplayMode) m_cboDisplayMode->setCurrentIndex(state.value(QStringLiteral("displayMode")).toInt());
+  if (state.contains(QStringLiteral("gain")) && m_spinGain) m_spinGain->setValue(state.value(QStringLiteral("gain")).toDouble());
   return paleo::VoidResult::ok({});
 }
 

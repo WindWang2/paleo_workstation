@@ -791,3 +791,27 @@ void WellSectionFenceWidget::removeSection(int index)
     rebuild();
     emit sectionsChanged();
 }
+
+QVector<WellSectionFenceWidget::SectionPath> WellSectionFenceWidget::sectionPaths() const
+{
+    QHash<QString, const WellSectionPanel::WellChoice *> byId;
+    byId.reserve(m_params.choices.size());
+    for (const auto &c : m_params.choices)
+        if (!byId.contains(c.id))
+            byId.insert(c.id, &c);
+    QVector<SectionPath> out;
+    out.reserve(m_wellIds.size());
+    for (int i = 0; i < m_wellIds.size(); ++i) {
+        SectionPath path;
+        path.sectionId = QStringLiteral("fence-%1").arg(i);
+        path.title = tr("剖面 %1").arg(i + 1);
+        path.wellIds = m_wellIds.at(i);
+        for (const QString &wid : path.wellIds) {
+            const auto *c = byId.value(wid, nullptr);
+            if (c && c->hasCoordinates && std::isfinite(c->x) && std::isfinite(c->y))
+                path.points.append(QPointF(c->x, c->y));
+        }
+        out.append(std::move(path));
+    }
+    return out;
+}

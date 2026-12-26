@@ -341,7 +341,7 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildNavTreeSpec() const
     }
     wellRoot.children.append(curveBranch);
   }
-  tops.append(wellRoot);
+  appendWellSectionsNavBranch(wellRoot); tops.append(wellRoot);
 
   // 3. 地震 (Seismic)
   QList<CatalogAsset> seisAssets;
@@ -651,7 +651,8 @@ void DataListPanel::applyNavSpec(QTreeWidgetItem *item, const NavNodeSpec &spec,
   item->setText(0, spec.text0);
   item->setText(1, spec.text1);
   item->setToolTip(0, spec.tooltip0);
-  item->setToolTip(1, spec.text1);
+  const QSignalBlocker blockItem(item->treeWidget());
+  item->setToolTip(1, spec.tooltip1.isEmpty() ? spec.text1 : spec.tooltip1);
   item->setData(0, Qt::UserRole, spec.id);
   item->setData(0, Qt::UserRole + 1, spec.eid);
   item->setData(0, Qt::UserRole + 2, spec.type);
@@ -670,12 +671,11 @@ void DataListPanel::applyNavSpec(QTreeWidgetItem *item, const NavNodeSpec &spec,
                                                    ? PaleoTheme::ItemTextColor::Warning
                                                    : PaleoTheme::ItemTextColor::Normal));
   item->setFont(1, spec.monoDetail ? PaleoTheme::monoFont() : QFont());
-  Qt::ItemFlags flags = item->flags();
-  if (spec.enabled)
-    flags |= Qt::ItemIsEnabled;
-  else
-    flags &= ~Qt::ItemIsEnabled;
+  Qt::ItemFlags flags = spec.enabled ? (item->flags() | Qt::ItemIsEnabled) : (item->flags() & ~Qt::ItemIsEnabled);
+  flags = spec.checkable1 ? (flags | Qt::ItemIsUserCheckable) : (flags & ~Qt::ItemIsUserCheckable);
   item->setFlags(flags);
+  if (spec.checkable1) item->setCheckState(1, spec.checked1 ? Qt::Checked : Qt::Unchecked);
+  else if (item->data(1, Qt::CheckStateRole).isValid()) item->setData(1, Qt::CheckStateRole, QVariant());
   // 辅助资料有内容时每次刷新都展开，避免已导入的文档停在收拢组里。
   if (spec.sub == QLatin1String("auxiliary") && !spec.children.isEmpty())
     item->setExpanded(true);
@@ -748,7 +748,9 @@ bool DataListPanel::navSpecDiffers(const QTreeWidgetItem *it, const NavNodeSpec 
          it->data(0, Qt::UserRole) != QVariant(spec.id) ||
          it->data(0, Qt::UserRole + 1) != QVariant(spec.eid) ||
          it->data(0, Qt::UserRole + 2) != QVariant(spec.type) ||
-         it->data(0, Qt::UserRole + 3) != QVariant(spec.sub);
+         it->data(0, Qt::UserRole + 3) != QVariant(spec.sub) ||
+         (spec.checkable1 != it->data(1, Qt::CheckStateRole).isValid()) ||
+         (spec.checkable1 && (it->checkState(1) == Qt::Checked) != spec.checked1);
 }
 
 // 增量 reconcile：按身份键匹配现存子项与 spec 子项——匹配且内容有变 →

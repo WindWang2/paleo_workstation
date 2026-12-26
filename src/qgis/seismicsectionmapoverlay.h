@@ -4,6 +4,7 @@
 
 #include "domain/seismic/seismicsectionobject.h"
 #include "domain/wellsection.h"
+#include "domain/workspace/dataitemref.h"
 
 #include <QHash>
 #include <QObject>
@@ -43,6 +44,7 @@ public:
   void setSectionCursor(bool visible, double mapX, double mapY, const QString &crs);
   void focusMapPoint(double mapX, double mapY, const QString &crs);
   void focusSectionExtent(const paleo::seismicobj::SeismicSectionObject &section);
+  bool ensureSectionVisible(const paleo::seismicobj::SeismicSectionObject &section);
 
   void startSectionLineDraw(const QVector<wellsection::Well> &snapWells,
                             const QString &targetCrs = QString());
@@ -58,6 +60,9 @@ signals:
   void mapPointHovered(double mapX, double mapY, double toleranceM);
   void mapHoverLeft();
   void mapPointClicked(double mapX, double mapY, double toleranceM);
+  void mapPointDoubleClicked(double mapX, double mapY, double toleranceM);
+  void companionObjectClicked(const paleo::workspace::DataItemRef &objectRef);
+  void companionObjectDoubleClicked(const paleo::workspace::DataItemRef &objectRef);
   void sectionLineDrawn(const paleo::seismicobj::SectionPlanarGeometry &planar,
                         const QStringList &wellIds);
   void sectionDrawCancelled();
@@ -69,6 +74,7 @@ protected:
 private:
   bool mapPointToSectionCrs(const QPoint &widgetPos, double *outX, double *outY, double *outTolM) const;
   bool sectionPointToCanvas(double x, double y, const QString &crs, double *outX, double *outY) const;
+  paleo::workspace::DataItemRef pickCompanionObjectAt(const QPoint &widgetPos) const;
   void releaseGraphics();
 
   QPointer<QgsMapCanvas> m_canvas;

@@ -9323,6 +9323,11 @@ Points: %4</translation>
         <translation>Hide plan line</translation>
     </message>
     <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="150"/>
+        <source>勾选以在平面图显示或隐藏该剖面轨迹（无需打开纵向视图）</source>
+        <translation>Check to show or hide this section trajectory on 2D maps without opening the section view</translation>
+    </message>
+    <message>
         <location filename="../src/ui/pages/datalist_modelnav.cpp" line="147"/>
         <source>三维地震幕帘</source>
         <translation>3D seismic curtain</translation>
@@ -9519,6 +9524,34 @@ Sources: %4 · Sinks: %5
             <source>所选资料未关联井，无法加入 VDB 上传清单</source>
             <translation type="unfinished" />
         </message>
+    <message>
+      <source>连井剖面 (%1)</source>
+      <translation>Well Sections (%1)</translation>
+    </message>
+    <message>
+      <source>工区连井剖面与平面轨迹</source>
+      <translation>Project well sections &amp; planar tracks</translation>
+    </message>
+    <message>
+      <source>%1 井</source>
+      <translation>%1 wells</translation>
+    </message>
+    <message>
+      <source>隐藏 · %1</source>
+      <translation>Hidden · %1</translation>
+    </message>
+    <message>
+      <source>勾选以在平面图显示或隐藏该连井剖面轨迹（无需打开纵向视图）</source>
+      <translation>Check to show or hide this well section track on the 2D map (without opening the vertical view)</translation>
+    </message>
+    <message>
+      <source>%1
+节 ID：%2
+井序：%3</source>
+      <translation>%1
+Section ID: %2
+Wells: %3</translation>
+    </message>
 </context>
     <context>
         <name>DataPage</name>
@@ -27411,7 +27444,7 @@ PDF：%3
     </message>
     <message>
         <source>栅状图</source>
-        <translation type="unfinished"></translation>
+        <translation>Fence Diagram</translation>
     </message>
     <message>
         <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="685"/>
@@ -27727,6 +27760,10 @@ PDF：%3
     <message>
         <source>测区全景地图</source>
         <translation>Survey Overview Map</translation>
+    </message>
+    <message>
+      <source>默认连井剖面</source>
+      <translation>Default Well Section</translation>
     </message>
 </context>
     <context>
@@ -74309,6 +74346,14 @@ net_gross=0.62</translation>
         <source>连井剖面</source>
         <translation>Well correlation section</translation>
     </message>
+    <message>
+      <source>连井剖面 · %1 (%2 井)</source>
+      <translation>Well Section · %1 (%2 wells)</translation>
+    </message>
+    <message>
+      <source>连井剖面 · %1</source>
+      <translation>Well Section · %1</translation>
+    </message>
 </context>
 <context>
     <name>WorkspaceContextBar</name>
@@ -76527,6 +76572,17 @@ net_gross=0.62</translation>
         <message>
             <source>等轴测视角</source>
             <translation>Isometric view</translation>
+        </message>
+    </context>
+    <context>
+        <name>WorkspaceSessionService</name>
+        <message>
+            <source>左地图 + 右剖面分屏</source>
+            <translation>Left Map + Right Section Split</translation>
+        </message>
+        <message>
+            <source>左侧二维平面图、右侧地震剖面（频道 A 联动）</source>
+            <translation>Left 2D map and right seismic section (Channel A linkage)</translation>
         </message>
     </context>
 

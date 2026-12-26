@@ -352,6 +352,120 @@ private slots:
     QCOMPARE(reg.companionLayerId(QStringLiteral("s3d-1"), QStringLiteral("box")), id);
     QCOMPARE(vl->featureCount(), 0LL);
   }
+
+  void objectKeyDeduplicationThreeStatesAndPickReverseLookup() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QgisProjectService projectSvc;
+    QVERIFY(projectSvc.createProject(tmp.filePath(QStringLiteral("obj_dedup.qgz"))));
+    const auto cleanupProj = qScopeGuard([&] { projectSvc.project()->clear(); });
+
+    SpatialCompanionLayerRegistry reg(&projectSvc);
+    reg.setTargetChannel(LinkageChannel::A);
+
+    const DataItemRef secRef{QString::fromLatin1(DataItemKinds::kSeismicSectionObject),
+                             QStringLiteral("sec-99"), {}, {}};
+    auto objFp = makeLineFootprint(QStringLiteral("object.seismic_section:sec-99"),
+                                   QStringLiteral("section_line"),
+                                   QStringLiteral("剖面 L99"), LinkageChannel::A,
+                                   {{0, 0}, {200, 0}},
+                                   {{QStringLiteral("sectionId"), QStringLiteral("sec-99")}});
+    objFp.objectRef = secRef;
+    objFp.visualState = CompanionVisualState::ReferenceVisible;
+    reg.upsertFootprint(objFp);
+    QCOMPARE(reg.activeCompanionLayerCount(), 1);
+
+    const QString layerId = reg.companionLayerIdForObject(secRef, QStringLiteral("section_line"));
+    QVERIFY(!layerId.isEmpty());
+    auto *vl = qobject_cast<QgsVectorLayer *>(projectSvc.project()->mapLayer(layerId));
+    QVERIFY(vl != nullptr);
+    QCOMPARE(vl->customProperty(QStringLiteral("paleo.companionVisualState")).toString(),
+             QStringLiteral("reference_visible"));
+
+    // Second publisher (open active view) shares the SAME object key -> no duplicate layer, upgrades to Active!
+    auto activeFp = objFp;
+    activeFp.viewInstanceId = QStringLiteral("seismic_section:sec-99:view1");
+    activeFp.visualState = CompanionVisualState::Active;
+    reg.upsertFootprint(activeFp);
+    QCOMPARE(reg.activeCompanionLayerCount(), 1);
+    QCOMPARE(reg.companionLayerIdForObject(secRef, QStringLiteral("section_line")), layerId);
+    QCOMPARE(vl->customProperty(QStringLiteral("paleo.companionVisualState")).toString(),
+             QStringLiteral("active"));
+
+    // Feature carries paleo_object_kind & paleo_object_id and reverse pick hits it.
+    QgsFeature feat;
+    QVERIFY(vl->getFeatures().nextFeature(feat));
+    QCOMPARE(feat.attribute(QStringLiteral("paleo_object_kind")).toString(),
+             QString::fromLatin1(DataItemKinds::kSeismicSectionObject));
+    QCOMPARE(feat.attribute(QStringLiteral("paleo_object_id")).toString(), QStringLiteral("sec-99"));
+
+    const auto hit = reg.pickCompanionObjectAt(100.0, 2.0, DataCatalog::localGridCrsWkt(), 10.0);
+    QVERIFY(hit.has_value());
+    QCOMPARE(hit->objectRef, secRef);
+    const auto miss = reg.pickCompanionObjectAt(100.0, 80.0, DataCatalog::localGridCrsWkt(), 10.0);
+    QVERIFY(!miss.has_value());
+
+    // Closing the active view downgrades cleanly back to ReferenceVisible instead of deleting the layer.
+    reg.removeFootprint(activeFp.viewInstanceId, QStringLiteral("section_line"));
+    QCOMPARE(reg.activeCompanionLayerCount(), 1);
+    QCOMPARE(vl->customProperty(QStringLiteral("paleo.companionVisualState")).toString(),
+             QStringLiteral("reference_visible"));
+  }
+
+  void crossCrsNormalizedPickPrefersCloserNormalizedDistance() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QgisProjectService projectSvc;
+    QVERIFY(projectSvc.createProject(tmp.filePath(QStringLiteral("cross_crs_pick.qgz"))));
+    const auto cleanupProj = qScopeGuard([&] { projectSvc.project()->clear(); });
+
+    SpatialCompanionLayerRegistry reg(&projectSvc);
+    reg.setTargetChannel(LinkageChannel::A);
+
+    // Layer 1 in EPSG:4326 (degrees): line at lat=0.0005 (~55m north of query at lat=0).
+    // Raw distance in degrees (~0.0005) is numerically tiny compared to meters (~5m),
+    // so unnormalized comparison would wrongly pick EPSG:4326 over a much closer EPSG:3857 line.
+    const DataItemRef geoRef{QString::fromLatin1(DataItemKinds::kWellSection),
+                             QStringLiteral("geo-far"), {}, {}};
+    SpatialCompanionFootprint geoFp;
+    geoFp.viewInstanceId = QStringLiteral("ws:geo-far");
+    geoFp.footprintId = QStringLiteral("well_section_line");
+    geoFp.title = QStringLiteral("地理坐标连井");
+    geoFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kWellSection);
+    geoFp.objectRef = geoRef;
+    geoFp.channel = LinkageChannel::A;
+    geoFp.geometryKind = CompanionGeometryKind::Polyline;
+    geoFp.crsWktOrAuthId = QStringLiteral("EPSG:4326");
+    geoFp.features.append({QStringLiteral("geo-far"), QStringLiteral("geo"),
+                           {{-0.01, 0.0005}, {0.01, 0.0005}}, QStringLiteral("well_section_line"),
+                           {{QStringLiteral("paleo_object_kind"), geoRef.kind},
+                            {QStringLiteral("paleo_object_id"), geoRef.id}}});
+    reg.upsertFootprint(geoFp);
+
+    // Layer 2 in EPSG:3857 (meters): line at y=5m north of query at (0, 0).
+    const DataItemRef projRef{QString::fromLatin1(DataItemKinds::kSeismicSectionObject),
+                              QStringLiteral("proj-near"), {}, {}};
+    SpatialCompanionFootprint projFp;
+    projFp.viewInstanceId = QStringLiteral("ss:proj-near");
+    projFp.footprintId = QStringLiteral("section_line");
+    projFp.title = QStringLiteral("投影坐标剖面");
+    projFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismicSection);
+    projFp.objectRef = projRef;
+    projFp.channel = LinkageChannel::A;
+    projFp.geometryKind = CompanionGeometryKind::Polyline;
+    projFp.crsWktOrAuthId = QStringLiteral("EPSG:3857");
+    projFp.features.append({QStringLiteral("proj-near"), QStringLiteral("proj"),
+                            {{-1000.0, 5.0}, {1000.0, 5.0}}, QStringLiteral("section_line"),
+                            {{QStringLiteral("paleo_object_kind"), projRef.kind},
+                             {QStringLiteral("paleo_object_id"), projRef.id}}});
+    reg.upsertFootprint(projFp);
+
+    // Query at (0, 0) in EPSG:3857 with tolerance 100m: both are within tolerance,
+    // but proj-near (5/100 = 0.05) MUST win over geo-far (~55/100 = 0.55).
+    const auto hit = reg.pickCompanionObjectAt(0.0, 0.0, QStringLiteral("EPSG:3857"), 100.0);
+    QVERIFY(hit.has_value());
+    QCOMPARE(hit->objectRef, projRef);
+  }
 };
 
 QTEST_MAIN(TstSpatialCompanionRegistry)

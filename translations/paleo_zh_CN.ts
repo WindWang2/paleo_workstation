@@ -9313,6 +9313,11 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</translati
         <translation>隐藏平面测线</translation>
     </message>
     <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="150"/>
+        <source>勾选以在平面图显示或隐藏该剖面轨迹（无需打开纵向视图）</source>
+        <translation>勾选以在平面图显示或隐藏该剖面轨迹（无需打开纵向视图）</translation>
+    </message>
+    <message>
         <location filename="../src/ui/pages/datalist_modelnav.cpp" line="156"/>
         <source>显示平面测线</source>
         <translation>显示平面测线</translation>
@@ -9544,6 +9549,34 @@ TWT：%4 ms
         <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="140"/>
         <source>%1 项 · 按格架单元管理</source>
         <translation>%1 项 · 按格架单元管理</translation>
+    </message>
+    <message>
+      <source>连井剖面 (%1)</source>
+      <translation>连井剖面 (%1)</translation>
+    </message>
+    <message>
+      <source>工区连井剖面与平面轨迹</source>
+      <translation>工区连井剖面与平面轨迹</translation>
+    </message>
+    <message>
+      <source>%1 井</source>
+      <translation>%1 井</translation>
+    </message>
+    <message>
+      <source>隐藏 · %1</source>
+      <translation>隐藏 · %1</translation>
+    </message>
+    <message>
+      <source>勾选以在平面图显示或隐藏该连井剖面轨迹（无需打开纵向视图）</source>
+      <translation>勾选以在平面图显示或隐藏该连井剖面轨迹（无需打开纵向视图）</translation>
+    </message>
+    <message>
+      <source>%1
+节 ID：%2
+井序：%3</source>
+      <translation>%1
+节 ID：%2
+井序：%3</translation>
     </message>
 </context>
 <context>
@@ -27746,6 +27779,10 @@ PDF：%3
     <message>
         <source>测区全景地图</source>
         <translation>测区全景地图</translation>
+    </message>
+    <message>
+      <source>默认连井剖面</source>
+      <translation>默认连井剖面</translation>
     </message>
 </context>
 <context>
@@ -73823,6 +73860,14 @@ net_gross=0.62</translation>
         <source>连井剖面</source>
         <translation>连井剖面</translation>
     </message>
+    <message>
+      <source>连井剖面 · %1 (%2 井)</source>
+      <translation>连井剖面 · %1 (%2 井)</translation>
+    </message>
+    <message>
+      <source>连井剖面 · %1</source>
+      <translation>连井剖面 · %1</translation>
+    </message>
 </context>
 <context>
     <name>WorkspaceInspectorPanel</name>
@@ -75971,6 +76016,17 @@ net_gross=0.62</translation>
         <message>
             <source>等轴测视角</source>
             <translation>等轴测视角</translation>
+        </message>
+    </context>
+    <context>
+        <name>WorkspaceSessionService</name>
+        <message>
+            <source>左地图 + 右剖面分屏</source>
+            <translation>左地图 + 右剖面分屏</translation>
+        </message>
+        <message>
+            <source>左侧二维平面图、右侧地震剖面（频道 A 联动）</source>
+            <translation>左侧二维平面图、右侧地震剖面（频道 A 联动）</translation>
         </message>
     </context>
 

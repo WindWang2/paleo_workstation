@@ -684,6 +684,47 @@ private slots:
     QVERIFY(!zoneLeaf);
   }
 
+  void dataListSeismicSectionTrailingToggleEmitsVisibilityWithoutActivation() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    DataImporter importer;
+    PreviewDocService doc(&importer);
+    DataListPanel panel(nullptr, nullptr);
+    panel.setDocService(&doc);
+    panel.setViewMode(0);
+    panel.refreshAssetTable();
+
+    SeismicSectionObject sec;
+    sec.id = QStringLiteral("sec-vis-toggle");
+    sec.name = QStringLiteral("ToggleSec");
+    sec.planar.polyline = {{0.0, 0.0}, {100.0, 0.0}};
+    sec.planar.visibleOnMap = true;
+    sec.planar.recomputeMetrics();
+    panel.setSeismicSections({sec});
+
+    auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
+    QVERIFY(tree != nullptr);
+    QTreeWidgetItem *secItem = nullptr;
+    for (auto *item : tree->findItems(QStringLiteral("*"), Qt::MatchWildcard | Qt::MatchRecursive)) {
+      if (item->data(0, Qt::UserRole + 2).toString() == QLatin1String("seismic_section_object") &&
+          item->data(0, Qt::UserRole + 3).toString() == sec.id) {
+        secItem = item;
+        break;
+      }
+    }
+    QVERIFY(secItem != nullptr);
+    QVERIFY(secItem->flags().testFlag(Qt::ItemIsUserCheckable));
+    QCOMPARE(secItem->checkState(1), Qt::Checked);
+
+    QSignalSpy visSpy(&panel, &DataListPanel::seismicSectionToggleMapVisibleRequested);
+    QSignalSpy actSpy(&panel, &DataListPanel::seismicSectionActivated);
+    secItem->setCheckState(1, Qt::Unchecked);
+    QCOMPARE(visSpy.count(), 1);
+    QCOMPARE(visSpy.at(0).at(0).toString(), sec.id);
+    QCOMPARE(visSpy.at(0).at(1).toBool(), false);
+    QCOMPARE(actSpy.count(), 0);
+  }
+
   void sectionAnd3DViewsPublishCompanionFootprintsAndSlimOverlay() {
     QTemporaryDir tmp;
     QVERIFY(tmp.isValid());
@@ -801,6 +842,52 @@ private slots:
               bVl->featureCount() == 1);
     }
     QVERIFY(projectSvc.project()->mapLayer(bboxLayerId) == nullptr);
+  }
+
+  void dataListPanelWellSectionsTreeAndPlanarToggle() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    DataImportService importer;
+    importer.setProjectDir(dir.path());
+    PreviewDocService doc(&importer);
+    DataListPanel panel(nullptr, nullptr);
+    panel.setDocService(&doc);
+    panel.setViewMode(0);
+
+    DataListPanel::WellSectionNavEntry e;
+    e.sectionId = QStringLiteral("sec-well-1");
+    e.displayName = QStringLiteral("南北连井剖面");
+    e.wellIds = {QStringLiteral("W1"), QStringLiteral("W2")};
+    e.wellNames = {QStringLiteral("井1"), QStringLiteral("井2")};
+    e.hasPlanarCoords = true;
+    e.visibleOnMap = true;
+    panel.setWellSections({e});
+
+    auto *tree = panel.findChild<QTreeWidget *>();
+    QVERIFY(tree != nullptr);
+    QTreeWidgetItem *found = nullptr;
+    QTreeWidgetItemIterator it(tree);
+    while (*it) {
+      if ((*it)->data(0, Qt::UserRole + 2).toString() == QLatin1String("well_section_object") &&
+          (*it)->data(0, Qt::UserRole + 3).toString() == QLatin1String("sec-well-1")) {
+        found = *it;
+        break;
+      }
+      ++it;
+    }
+    QVERIFY(found != nullptr);
+    QVERIFY(found->flags().testFlag(Qt::ItemIsUserCheckable));
+    QCOMPARE(found->checkState(1), Qt::Checked);
+
+    QSignalSpy actSpy(&panel, &DataListPanel::wellSectionActivated);
+    QSignalSpy visSpy(&panel, &DataListPanel::wellSectionToggleMapVisibleRequested);
+    emit tree->itemActivated(found, 0);
+    QCOMPARE(actSpy.count(), 1);
+    QCOMPARE(actSpy.first().first().toString(), QStringLiteral("sec-well-1"));
+    found->setCheckState(1, Qt::Unchecked);
+    QCOMPARE(visSpy.count(), 1);
+    QCOMPARE(visSpy.first().at(0).toString(), QStringLiteral("sec-well-1"));
+    QCOMPARE(visSpy.first().at(1).toBool(), false);
   }
 };
 

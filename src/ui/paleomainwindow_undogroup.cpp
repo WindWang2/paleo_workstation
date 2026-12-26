@@ -83,15 +83,15 @@ BuiltinViewCallbacks makeBuiltinViewCallbacks(
       return docs && docs->openDocument(QStringLiteral("seismic3dDock"));
     }
     if (typeId == QLatin1String(ViewTypeIds::kSeismicSection)) {
-      if (req.primaryItem.kind == QLatin1String(DataItemKinds::kSeismicSectionObject) &&
-          !req.primaryItem.id.isEmpty() && triggerCmd) {
-        triggerCmd(QStringLiteral("view.openSeismicSectionTab"),
-                   QVariantMap{{QStringLiteral("sectionId"), req.primaryItem.id}});
-        return true;
+      if (req.primaryItem.kind == QLatin1String(DataItemKinds::kSeismicSectionObject) && !req.primaryItem.id.isEmpty() && triggerCmd) {
+        triggerCmd(QStringLiteral("view.openSeismicSectionTab"), QVariantMap{{QStringLiteral("sectionId"), req.primaryItem.id}}); return true;
       }
       return docs && docs->openDocument(QStringLiteral("seismicSectionDock"));
     }
     if (typeId == QLatin1String(ViewTypeIds::kWellSection)) {
+      if (req.primaryItem.kind == QLatin1String(DataItemKinds::kWellSection) && !req.primaryItem.id.isEmpty() && triggerCmd) {
+        triggerCmd(QStringLiteral("view.openWellSectionTab"), QVariantMap{{QStringLiteral("sectionId"), req.primaryItem.id}}); return true;
+      }
       return docs && docs->openDocument(QStringLiteral("wellSectionDock"));
     }
     if (typeId == QLatin1String(ViewTypeIds::kStratigraphyCorr)) {
@@ -152,9 +152,7 @@ struct WorkspaceFactoryRefs {
 void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
                                     WorkspaceFactoryRefs refs) {
   using namespace paleo::workspace;
-  if (!registry || registry->contains(QString::fromLatin1(ViewTypeIds::kMap2D))) {
-    return;
-  }
+  if (!registry || registry->contains(QString::fromLatin1(ViewTypeIds::kMap2D))) { return; }
   registerBuiltinViewFactories(
       registry,
       paleo::workspace_shell::makeBuiltinViewCallbacks(
@@ -166,6 +164,17 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   mapHooks.referenceCanvasCtl = refs.canvasCtl;
   mapHooks.linkageHub = refs.hub;
   mapHooks.onOverlayDropped = std::move(refs.onMapOverlayDropped);
+  const QPointer<PaleoMainWindow> safeMapWin(refs.window); const auto dispatchCompanion = [safeMapWin](const DataItemRef &ref, bool open) {
+    if (!safeMapWin || ref.id.isEmpty()) return;
+    const QVariantMap p{{QStringLiteral("sectionId"), ref.id}};
+    if (ref.kind == QLatin1String(DataItemKinds::kSeismicSectionObject)) {
+      safeMapWin->triggerCommand(QStringLiteral("seismicSection.setActive"), p);
+      safeMapWin->triggerCommand(open ? QStringLiteral("view.openSeismicSectionTab") : QStringLiteral("view.focusOpenSeismicSectionTab"), p);
+    } else if (ref.kind == QLatin1String(DataItemKinds::kWellSection))
+      safeMapWin->triggerCommand(open ? QStringLiteral("view.openWellSectionTab") : QStringLiteral("view.focusOpenWellSectionTab"), p);
+  };
+  mapHooks.onCompanionObjectClicked = [dispatchCompanion](const DataItemRef &r) { dispatchCompanion(r, false); };
+  mapHooks.onCompanionObjectDoubleClicked = [dispatchCompanion](const DataItemRef &r) { dispatchCompanion(r, true); };
   (void)registry->registerFactory(createMap2DViewFactory(std::move(mapHooks)));
 
   registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kWellComposite));
@@ -187,12 +196,12 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   WellSectionViewHooks sectionHooks;
   sectionHooks.selection = refs.selection;
   sectionHooks.linkageHub = refs.hub;
+  sectionHooks.loadSection = [safeMapWin](WellSectionPanel *p, const QString &sid) { return safeMapWin && safeMapWin->loadWellSectionIntoPanel(p, sid); };
   QPointer<WellSectionPanel> srcWellSection(refs.wellSectionPanel);
   sectionHooks.onViewCreated = [srcWellSection](WellSectionView *view) {
-    if (!view || !view->panel() || !srcWellSection) return;
+    if (!view || !view->panel() || !srcWellSection || !view->boundSectionId().isEmpty()) return;
     view->panel()->setProjectScope(srcWellSection->projectScope());
-    const auto currentWells = srcWellSection->wells();
-    if (!currentWells.isEmpty()) view->panel()->setSection(currentWells);
+    if (const auto w = srcWellSection->wells(); !w.isEmpty()) view->panel()->setSection(w);
     view->publishCompanionFootprint();
   };
   (void)registry->registerFactory(createWellSectionViewFactory(std::move(sectionHooks)));
@@ -452,8 +461,7 @@ void PaleoMainWindow::setCompanionLayerRegistry(SpatialCompanionLayerRegistry *r
 
 void PaleoMainWindow::wireCompanionRegistry()
 {
-  if (!m_companionRegistry || !m_linkageHub)
-    return;
+  if (!m_companionRegistry || !m_linkageHub) return;
   m_companionRegistry->setCanvasController(m_canvasCtl);
   connect(m_linkageHub.data(), &paleo::workspace::ViewLinkageHub::footprintUpserted,
           m_companionRegistry.data(), &SpatialCompanionLayerRegistry::upsertFootprint,
@@ -701,12 +709,9 @@ void PaleoMainWindow::syncWorkspaceContextBar()
             }
           }
         }
-        if (auto *h = linkageHub())
-          h->setViewChannel(curId, ch);
-        if (m_workspaceContextBar)
-          m_workspaceContextBar->setLinkageChannel(ch);
-        if (m_statusController && m_statusController->channelPill())
-          m_statusController->channelPill()->setChannel(ch);
+        if (auto *h = linkageHub()) h->setViewChannel(curId, ch);
+        if (m_workspaceContextBar) m_workspaceContextBar->setLinkageChannel(ch);
+        if (m_statusController && m_statusController->channelPill()) m_statusController->channelPill()->setChannel(ch);
       };
       connect(m_workspaceContextBar, &WorkspaceContextBar::linkageChannelSelected, this, applyChannel);
       connect(m_statusController, &WorkspaceStatusBarController::activeChannelSelected, this, applyChannel);
@@ -718,13 +723,9 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
 {
   using namespace paleo::workspace;
   const auto preset = WorkspaceSessionService::builtinPreset(presetId);
-  if (!preset.has_value() || !m_workspaceDocuments)
-    return;
+  if (!preset.has_value() || !m_workspaceDocuments) return;
   const QString docId = QStringLiteral("composite:") + preset->id;
-  if (m_workspaceDocuments->isDocumentOpen(docId)) {
-    m_workspaceDocuments->openDocument(docId);
-    return;
-  }
+  if (m_workspaceDocuments->isDocumentOpen(docId)) { m_workspaceDocuments->openDocument(docId); return; }
   auto *tab = new CompositeViewTab(this);
   tab->loadLayout(preset->rootLayout, [this, tab](const ViewLayoutNode &leaf, QWidget *parent) -> QWidget * {
     if (viewRegistry()) {
@@ -743,9 +744,7 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
             else if (leaf.viewTypeId == QLatin1String(ViewTypeIds::kWellComposite))
               m_widgetRegistry->registerWidgetRole(QStringLiteral("wellCompositePanel"), vw);
           }
-          if (auto *stack = vw->findChild<QUndoStack *>()) {
-            undoRouter()->registerScope(vw, stack);
-          }
+          if (auto *stack = vw->findChild<QUndoStack *>()) undoRouter()->registerScope(vw, stack);
           const QString leafId = leaf.viewInstanceId;
           QPointer<QWidget> safeVw(vw);
           connect(tab, &CompositeViewTab::paneChannelChanged, vw,
@@ -758,9 +757,7 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
                     m_statusController, SLOT(updateReadout(paleo::workspace::ViewStatusReadout)));
           }
           const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
-          QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf] {
-            if (!ownsSelf) delete view;
-          });
+          QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf] { if (!ownsSelf) delete view; });
           return vw;
         }
         const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
@@ -777,9 +774,7 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
     QString title = leaf.viewTypeId;
     if (viewRegistry()) {
       if (const auto fac = viewRegistry()->factory(leaf.viewTypeId)) {
-        const auto desc = fac->descriptor();
-        if (!desc.displayName.isEmpty())
-          title = desc.displayName;
+        if (const auto desc = fac->descriptor(); !desc.displayName.isEmpty()) title = desc.displayName;
       }
     }
     auto *titleLbl = new QLabel(title, card);
@@ -882,9 +877,7 @@ void PaleoMainWindow::tearOffCurrentTab()
   const QString docId = m_workspaceDocuments->currentDocumentId();
   if (docId.isEmpty()) {
     if (statusBar())
-      statusBar()->showMessage(tr("当前固定视图不支持移至独立窗口"), 4000);
-    return;
-  }
+      statusBar()->showMessage(tr("当前固定视图不支持移至独立窗口"), 4000); return; }
   if (!m_workspaceDocuments->floatDocument(docId)) {
     if (statusBar())
       statusBar()->showMessage(tr("当前标签页不支持移至独立窗口"), 4000);
@@ -898,38 +891,48 @@ void PaleoMainWindow::buildWorkspaceInspectorDock()
   m_inspectorPanel = new WorkspaceInspectorPanel(m_inspectorDock);
   m_inspectorDock->setWidget(m_inspectorPanel);
   addDockWidget(Qt::RightDockWidgetArea, m_inspectorDock);
-  if (m_rightDock)
-    tabifyDockWidget(m_rightDock, m_inspectorDock);
+  if (m_rightDock) tabifyDockWidget(m_rightDock, m_inspectorDock);
   m_inspectorDock->setUserWantsVisible(false);
   m_inspectorDock->setProgrammaticVisible(false);
 
-  connect(m_inspectorPanel, &WorkspaceInspectorPanel::locateOnMapRequested, this,
-          [this] { showPage(QStringLiteral("compose")); });
-  connect(m_inspectorPanel, &WorkspaceInspectorPanel::openDataGraphRequested, this,
-          [this] { openDataGraph(); });
+  connect(m_inspectorPanel, &WorkspaceInspectorPanel::locateOnMapRequested, this, [this] { showPage(QStringLiteral("compose")); });
+  connect(m_inspectorPanel, &WorkspaceInspectorPanel::openDataGraphRequested, this, [this] { openDataGraph(); });
 
   if (m_selection) {
-    connect(m_selection, &SelectionContext::activeHorizonChanged, this,
-            [this](const QString &) { syncInspectorSelection(); });
-    connect(m_selection, &SelectionContext::activeUnitChanged, this,
-            [this](const paleo::strat::UnitSelection &) { syncInspectorSelection(); });
-    connect(m_selection, &SelectionContext::selectionChanged, this,
-            [this](const QStringList &, const QString &) { syncInspectorSelection(); });
-    connect(m_selection, &SelectionContext::targetChanged, this,
-            [this](const SelectionTarget &, const QString &, quint64) { syncInspectorSelection(); });
+    connect(m_selection, &SelectionContext::activeHorizonChanged, this, [this](const QString &) { syncInspectorSelection(); });
+    connect(m_selection, &SelectionContext::activeUnitChanged, this, [this](const paleo::strat::UnitSelection &) { syncInspectorSelection(); });
+    connect(m_selection, &SelectionContext::selectionChanged, this, [this](const QStringList &, const QString &) { syncInspectorSelection(); });
+    connect(m_selection, &SelectionContext::targetChanged, this, [this](const SelectionTarget &, const QString &, quint64) { syncInspectorSelection(); });
   }
   syncInspectorSelection();
 
+  bindCommand(QStringLiteral("view.focusOpenSeismicSectionTab"), [this](const QVariantMap &params) {
+    const QString sectionId = params.value(QStringLiteral("sectionId")).toString().trimmed();
+    if (!m_workspaceDocuments || sectionId.isEmpty()) return;
+    const QString docId = QStringLiteral("seismic_section:") + sectionId;
+    if (m_workspaceDocuments->isDocumentOpen(docId)) m_workspaceDocuments->openDocument(docId);
+  });
+  bindCommand(QStringLiteral("view.openSeismicSectionSplit"), [this](const QVariantMap &params) {
+    using namespace paleo::workspace;
+    const QString sectionId = params.value(QStringLiteral("sectionId")).toString().trimmed();
+    openCompositePreset(QString::fromLatin1(CompositePresetIds::kMapSeismicSplit));
+    if (sectionId.isEmpty() || !m_workspaceDocuments) return;
+    if (auto *comp = qobject_cast<CompositeViewTab *>(m_workspaceDocuments->currentDocumentContent())) {
+      const DataItemRef item{QString::fromLatin1(DataItemKinds::kSeismicSectionObject), sectionId, {}, {}};
+      for (const QString &leafId : comp->currentLayout().leafInstanceIds()) {
+        if (auto *ipView = dynamic_cast<IPaleoView *>(comp->paneContent(leafId))) {
+          if (ipView->viewTypeId() == QLatin1String(ViewTypeIds::kSeismicSection)) (void)ipView->bindPrimary(item);
+        }
+      }
+    }
+  });
   bindCommand(QStringLiteral("view.openSeismicSectionTab"), [this](const QVariantMap &params) {
     using namespace paleo::workspace;
     if (!m_workspaceDocuments || !viewRegistry()) return;
     const QString sectionId = params.value(QStringLiteral("sectionId")).toString().trimmed();
     if (sectionId.isEmpty()) return;
     const QString docId = QStringLiteral("seismic_section:") + sectionId;
-    if (m_workspaceDocuments->isDocumentOpen(docId)) {
-      m_workspaceDocuments->openDocument(docId);
-      return;
-    }
+    if (m_workspaceDocuments->isDocumentOpen(docId)) { m_workspaceDocuments->openDocument(docId); return; }
     ViewOpenRequest req;
     req.preferredViewTypeId = QString::fromLatin1(ViewTypeIds::kSeismicSection);
     req.primaryItem = {QString::fromLatin1(DataItemKinds::kSeismicSectionObject), sectionId, {}, {}};
@@ -964,9 +967,7 @@ void PaleoMainWindow::openWorkspaceInspector()
   exitWorkspaceFocus(this);
   if (m_workbenchShell) {
     m_workbenchShell->setInspectorVisible(true);
-    m_workbenchShell->inspector()->setCurrentTab(paleo::chrome::WorkbenchInspector::PropertiesTab);
-    return;
-  }
+    m_workbenchShell->inspector()->setCurrentTab(paleo::chrome::WorkbenchInspector::PropertiesTab); return; }
   if (m_inspectorDock) { m_inspectorDock->show(); m_inspectorDock->raise(); }
 }
 
@@ -989,7 +990,6 @@ void PaleoMainWindow::syncInspectorSelection()
       wellOrEntity,
       tgt.layerId);
 }
-
 void PaleoMainWindow::resetUndoFocus()
 {
   if (m_faultPanel)

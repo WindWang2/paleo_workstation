@@ -37,6 +37,7 @@
 #include "../src/ui/wellsection/wellsectiondialogs.h"
 #include "../src/ui/wellsection/wellsectionpanel.h"
 #include "../src/ui/wellsection/wellsectionscene.h"
+#include "../src/ui/wellsection/fenceview.h"
 #include "../src/ui/wellsection/wellsectionview.h"
 #include "../src/workflow/wellsectionworkflow.h"
 
@@ -2436,6 +2437,90 @@ class TestWellSectionUi : public QObject
         QVERIFY2(dr <= 6,
                  qPrintable(QStringLiteral("w=%1 resizes=%2").arg(w).arg(dr)));
       }
+    }
+
+    void wellSectionViewBindPrimaryLoadsSectionAndPublishesObjectFootprint()
+    {
+      using namespace paleo::workspace;
+      ViewLinkageHub hub;
+      QString loadedId;
+      WellSectionViewHooks hooks;
+      hooks.linkageHub = &hub;
+      hooks.loadSection = [&](WellSectionPanel *panel, const QString &secId) {
+        loadedId = secId;
+        wellsection::Well w1;
+        w1.id = QStringLiteral("W1");
+        w1.name = QStringLiteral("Well-1");
+        w1.x = 100.0;
+        w1.y = 200.0;
+        wellsection::Well w2;
+        w2.id = QStringLiteral("W2");
+        w2.name = QStringLiteral("Well-2");
+        w2.x = 500.0;
+        w2.y = 600.0;
+        panel->setSection({w1, w2});
+        return true;
+      };
+      {
+        WellSectionView view(QStringLiteral("ws-bind-test"), hooks);
+        const DataItemRef ref{QString::fromLatin1(DataItemKinds::kWellSection),
+                              QStringLiteral("sec-alpha"), {}, {}};
+        QVERIFY(view.bindPrimary(ref).hasValue());
+        QCOMPARE(loadedId, QStringLiteral("sec-alpha"));
+        QCOMPARE(view.boundSectionId(), QStringLiteral("sec-alpha"));
+        QVERIFY(view.title().contains(QStringLiteral("sec-alpha")));
+
+        const auto fps = hub.footprintsForChannel(LinkageChannel::A);
+        QCOMPARE(fps.size(), 1);
+        QCOMPARE(fps.first().objectRef, ref);
+        QCOMPARE(fps.first().visualState, CompanionVisualState::Active);
+        QCOMPARE(fps.first().features.size(), 1);
+        QCOMPARE(fps.first().features.first().attributes.value(QStringLiteral("paleo_object_kind")).toString(),
+                 QString::fromLatin1(DataItemKinds::kWellSection));
+        QCOMPARE(fps.first().features.first().attributes.value(QStringLiteral("paleo_object_id")).toString(),
+                 QStringLiteral("sec-alpha"));
+
+        view.setCompanionVisualState(CompanionVisualState::OpenInactive);
+        const auto fps2 = hub.footprintsForChannel(LinkageChannel::A);
+        QCOMPARE(fps2.size(), 1);
+        QCOMPARE(fps2.first().visualState, CompanionVisualState::OpenInactive);
+      }
+      QVERIFY(hub.footprintsForChannel(LinkageChannel::A).isEmpty());
+    }
+
+    void fenceViewPublishesMultiPolylineFootprintAndClearsOnDestroy()
+    {
+      using namespace paleo::workspace;
+      ViewLinkageHub hub;
+      FenceViewHooks hooks;
+      hooks.linkageHub = &hub;
+      hooks.createFence = [](QWidget *parent) {
+        WellSectionFenceWidget::Params p;
+        p.choices = {
+            {QStringLiteral("W1"), QStringLiteral("W1"), true, 0.0, 0.0, {}},
+            {QStringLiteral("W2"), QStringLiteral("W2"), true, 100.0, 0.0, {}},
+            {QStringLiteral("W3"), QStringLiteral("W3"), true, 100.0, 100.0, {}},
+        };
+        auto *w = new WellSectionFenceWidget(p, parent);
+        w->setSections({{QStringLiteral("W1"), QStringLiteral("W2")},
+                        {QStringLiteral("W2"), QStringLiteral("W3")}});
+        return w;
+      };
+      {
+        FenceView view(QStringLiteral("fence-fp-test"), hooks);
+        QVERIFY(view.fenceWidget() != nullptr);
+        QCOMPARE(view.fenceWidget()->sectionPaths().size(), 2);
+        const auto fps = hub.footprintsForChannel(LinkageChannel::A);
+        QCOMPARE(fps.size(), 1);
+        QCOMPARE(fps.first().footprintId, QStringLiteral("fence_lines"));
+        QCOMPARE(fps.first().geometryKind, CompanionGeometryKind::Polyline);
+        QCOMPARE(fps.first().features.size(), 2);
+        QCOMPARE(fps.first().features.at(0).vertices.size(), 2);
+        QCOMPARE(fps.first().features.at(1).vertices.size(), 2);
+        QCOMPARE(fps.first().features.at(0).attributes.value(QStringLiteral("paleo_object_kind")).toString(),
+                 QString::fromLatin1(DataItemKinds::kWellSection));
+      }
+      QVERIFY(hub.footprintsForChannel(LinkageChannel::A).isEmpty());
     }
 };
 

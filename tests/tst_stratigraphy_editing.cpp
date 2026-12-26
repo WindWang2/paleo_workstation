@@ -26,6 +26,8 @@
 #include <paleo_data/service.h>
 #include <paleo_stratigraphy/workflow.h>
 #include "../src/io/areamodel.h"
+#include "../src/linkage/viewlinkagehub.h"
+#include "../src/ui/workspace/stratigraphycorrview.h"
 #include "../src/workflow/stratigraphyworkflow.h"
 #include "../src/workflow/stratigraphysectionlinks.h"
 #include "../src/ui/pages/stratigraphypage.h"
@@ -942,6 +944,44 @@ private slots:
   wf.save();
   QCOMPARE(savedSpy.count(),1);
  }
+
+ void stratigraphyCorrViewPublishesObjectFootprintAndCleansUp() {
+  using namespace paleo::workspace;
+  ViewLinkageHub hub;
+  QVector<StratigraphyWellPoint> pts = {
+      {1, QStringLiteral("W1"), 10.0, 20.0, QStringLiteral("EPSG:3857")},
+      {2, QStringLiteral("W2"), 110.0, 120.0, QStringLiteral("EPSG:3857")},
+  };
+  StratigraphyCorrViewHooks hooks;
+  hooks.linkageHub = &hub;
+  hooks.resolveWellPoints = [&]() { return pts; };
+  {
+    StratigraphyCorrView view(QStringLiteral("strat-fp-test"), hooks);
+    const auto fps = hub.footprintsForChannel(LinkageChannel::A);
+    QCOMPARE(fps.size(), 1);
+    QCOMPARE(fps.first().geometryKind, CompanionGeometryKind::Polyline);
+    QCOMPARE(fps.first().objectRef.kind, QString::fromLatin1(DataItemKinds::kStratigraphyProject));
+    QCOMPARE(fps.first().features.size(), 1);
+    QCOMPARE(fps.first().features.first().vertices.size(), 2);
+
+    pts = {{1, QStringLiteral("W1"), 10.0, 20.0, QStringLiteral("EPSG:3857")}};
+    view.publishCompanionFootprint();
+    const auto fpsPt = hub.footprintsForChannel(LinkageChannel::A);
+    QCOMPARE(fpsPt.size(), 1);
+    QCOMPARE(fpsPt.first().geometryKind, CompanionGeometryKind::Point);
+
+    pts.clear();
+    view.publishCompanionFootprint();
+    QVERIFY(hub.footprintsForChannel(LinkageChannel::A).isEmpty());
+
+    pts = {{1, QStringLiteral("W1"), 10.0, 20.0, QStringLiteral("EPSG:3857")},
+           {2, QStringLiteral("W2"), 110.0, 120.0, QStringLiteral("EPSG:3857")}};
+    view.publishCompanionFootprint();
+    QCOMPARE(hub.footprintsForChannel(LinkageChannel::A).size(), 1);
+  }
+  QVERIFY(hub.footprintsForChannel(LinkageChannel::A).isEmpty());
+ }
+
  void strongExceptionSafetyOnFailedAddAndHierarchy() {
   InterpretationDocument doc;
   WellInterpretation w;

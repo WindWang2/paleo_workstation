@@ -1,6 +1,7 @@
 // 层：功能
 #include "stratigraphyworkflow_state.h"
 #include "stratigraphysectionlinks.h"
+#include "../catalog/areawellprojection.h"
 #include "../services/areawellchart.h"
 #include "../services/previewdoc.h"
 #include "../domain/wellcompositemodel.h"
@@ -18,6 +19,46 @@ QList<qlonglong> StratigraphyWorkflow::documentWellIds() const {
   for (const auto &w : d->document.wells)
     ids.append(w.wellId);
   return ids;
+}
+
+QVector<StratigraphyWellPoint> StratigraphyWorkflow::orderedWellCoordinates() const {
+  QVector<StratigraphyWellPoint> out;
+  if (d->document.wells.empty()) return out;
+  QHash<qlonglong, CatalogEntity> cachedById;
+  bool loadedCache = false;
+  auto ensureCache = [&]() {
+    if (loadedCache) return;
+    loadedCache = true;
+    QVector<CatalogEntity> rows;
+    if (!d->project.isEmpty() && cachedAreaWellRows(d->project, rows)) {
+      for (const auto &row : rows) {
+        const qlonglong id = row.extra.value(QStringLiteral("areaModelWellId")).toLongLong();
+        if (id > 0) cachedById.insert(id, row);
+      }
+    }
+  };
+  out.reserve(qsizetype(d->document.wells.size()));
+  for (const auto &w : d->document.wells) {
+    StratigraphyWellPoint pt;
+    pt.wellId = w.wellId;
+    pt.name = QString::fromStdString(w.name);
+    if (std::isfinite(w.input.well.wellheadX) && std::isfinite(w.input.well.wellheadY)) {
+      pt.x = w.input.well.wellheadX;
+      pt.y = w.input.well.wellheadY;
+      pt.crs = QString::fromStdString(w.input.well.coordinateSystem);
+    } else {
+      ensureCache();
+      const auto it = cachedById.constFind(w.wellId);
+      if (it != cachedById.cend() && it->hasSurface &&
+          std::isfinite(it->surfaceX) && std::isfinite(it->surfaceY)) {
+        pt.x = it->surfaceX;
+        pt.y = it->surfaceY;
+        pt.crs = it->extra.value(QStringLiteral("wellCoordinatesCrs")).toString();
+      }
+    }
+    out.append(std::move(pt));
+  }
+  return out;
 }
 
 QString StratigraphyWorkflow::viewStateJson() const {

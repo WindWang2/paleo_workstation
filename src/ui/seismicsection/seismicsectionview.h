@@ -44,6 +44,7 @@ public:
   QUndoStack *undoStack() const { return m_undoStack; }
   QString sectionId() const { return m_sectionId; }
   void bindSectionId(const QString &sectionId);
+  void setSectionLoader(std::function<void(SeismicSectionView *, const paleo::seismicobj::SeismicSectionObject &)> loader);
   void syncFromController();
   void setLinkageHub(paleo::workspace::ViewLinkageHub *hub);
   void publishCompanionFootprints();
@@ -97,6 +98,7 @@ private:
 
   QString m_instanceId;
   QString m_sectionId;
+  std::function<void(SeismicSectionView *, const paleo::seismicobj::SeismicSectionObject &)> m_sectionLoader;
   QPointer<paleo::seismicobj::SeismicSectionObjectController> m_controller;
   QPointer<paleo::workspace::ViewLinkageHub> m_linkageHub;
   SeismicSectionCanvas *m_canvas = nullptr;

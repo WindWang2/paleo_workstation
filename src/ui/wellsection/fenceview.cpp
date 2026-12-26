@@ -70,6 +70,7 @@ FenceView::FenceView(const QString &instanceId, FenceViewHooks hooks, QWidget *p
     lay->addWidget(m_fence, 1);
     connect(m_fence, &WellSectionFenceWidget::sectionsChanged, this, [this] {
       refreshReadout();
+      publishCompanionFootprint();
       emit titleChanged(title());
     });
   } else {
@@ -86,6 +87,7 @@ FenceView::FenceView(const QString &instanceId, FenceViewHooks hooks, QWidget *p
         ViewCapability::SupportsSelectionSync | ViewCapability::SupportsStratigraphicContext, {});
   }
   refreshReadout();
+  publishCompanionFootprint();
 }
 
 FenceView::~FenceView() {
@@ -144,6 +146,7 @@ QList<DataItemRef> FenceView::boundItems() const {
 
 paleo::VoidResult FenceView::bindPrimary(const DataItemRef &item) {
   m_primaryItem = item;
+  publishCompanionFootprint();
   emit titleChanged(title());
   return paleo::VoidResult::ok({});
 }
@@ -158,6 +161,59 @@ void FenceView::setLinkageChannel(LinkageChannel channel) {
   m_channel = channel;
   if (m_hooks.linkageHub)
     m_hooks.linkageHub->setViewChannel(m_instanceId, channel);
+  publishCompanionFootprint();
+}
+
+void FenceView::setCompanionVisualState(CompanionVisualState state) {
+  if (m_visualState == state) return;
+  m_visualState = state;
+  publishCompanionFootprint();
+}
+
+void FenceView::publishCompanionFootprint() {
+  if (!m_hooks.linkageHub) return;
+  const QString fpId = QStringLiteral("fence_lines");
+  if (!m_fence) {
+    m_hooks.linkageHub->removeFootprint(m_instanceId, fpId);
+    return;
+  }
+  const auto paths = m_fence->sectionPaths();
+  const DataItemRef objRef =
+      m_primaryItem.isValid()
+          ? m_primaryItem
+          : DataItemRef{QString::fromLatin1(DataItemKinds::kWellSection),
+                        QStringLiteral("fence"), {}, {}};
+  SpatialCompanionFootprint fp;
+  fp.viewInstanceId = m_instanceId;
+  fp.footprintId = fpId;
+  fp.title = title();
+  fp.sourceViewType = QString::fromLatin1(ViewTypeIds::kFence);
+  fp.objectRef = objRef;
+  fp.objectKey = objRef.toCanonicalKey();
+  fp.visualState = m_visualState;
+  fp.channel = m_channel;
+  fp.geometryKind = CompanionGeometryKind::Polyline;
+  fp.strokeWidthMm = (m_visualState == CompanionVisualState::Active) ? 0.9 : 0.6;
+  fp.dashed = (m_visualState == CompanionVisualState::ReferenceVisible);
+  fp.snappable = true;
+  for (const auto &path : paths) {
+    if (path.points.size() < 2) continue;
+    CompanionFeature feat;
+    feat.featureKey = path.sectionId;
+    feat.label = path.title;
+    feat.vertices = path.points;
+    feat.role = QStringLiteral("fence_line");
+    feat.attributes.insert(QStringLiteral("sectionId"), path.sectionId);
+    feat.attributes.insert(QStringLiteral("wellIds"), path.wellIds.join(QLatin1Char(',')));
+    feat.attributes.insert(QStringLiteral("paleo_object_kind"), objRef.kind);
+    feat.attributes.insert(QStringLiteral("paleo_object_id"), objRef.id);
+    fp.features.append(std::move(feat));
+  }
+  if (fp.features.isEmpty()) {
+    m_hooks.linkageHub->removeFootprint(m_instanceId, fpId);
+    return;
+  }
+  m_hooks.linkageHub->publishFootprint(fp);
 }
 
 QVariantMap FenceView::saveViewState() const {
@@ -183,6 +239,7 @@ paleo::VoidResult FenceView::restoreViewState(const QVariantMap &state) {
     m_fence->setSections(sections);
   }
   refreshReadout();
+  publishCompanionFootprint();
   return paleo::VoidResult::ok({});
 }
 

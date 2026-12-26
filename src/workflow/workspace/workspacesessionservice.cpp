@@ -27,6 +27,7 @@ QString trPreset(const char *text) {
 
 bool isBuiltinId(const QString &id) {
   return id == QLatin1String(CompositePresetIds::kWellSeismicJoint) ||
+         id == QLatin1String(CompositePresetIds::kMapSeismicSplit) ||
          id == QLatin1String(CompositePresetIds::kPaleoMultiEvidence) ||
          id == QLatin1String(CompositePresetIds::kCrosswellStratigraphy);
 }
@@ -143,6 +144,21 @@ QList<CompositePreset> WorkspaceSessionService::builtinPresets() {
         trPreset("左上平面图、左下地震剖面、右上三维地震、右下井柱状图（频道 A 联动）"),
         true,
         ViewLayoutNode::makeSplit(Qt::Horizontal, 0.5, leftCol, rightCol),
+    });
+  }
+
+  // 1b. 左地图 + 右剖面分屏 (1+1)
+  {
+    const auto mapLeaf = ViewLayoutNode::makeLeaf(
+        QStringLiteral("split-map"), QString::fromLatin1(ViewTypeIds::kMap2D), {}, LinkageChannel::A);
+    const auto secLeaf = ViewLayoutNode::makeLeaf(
+        QStringLiteral("split-section"), QString::fromLatin1(ViewTypeIds::kSeismicSection), {}, LinkageChannel::A);
+    list.append({
+        QString::fromLatin1(CompositePresetIds::kMapSeismicSplit),
+        trPreset("左地图 + 右剖面分屏"),
+        trPreset("左侧二维平面图、右侧地震剖面（频道 A 联动）"),
+        true,
+        ViewLayoutNode::makeSplit(Qt::Horizontal, 0.45, mapLeaf, secLeaf),
     });
   }
 

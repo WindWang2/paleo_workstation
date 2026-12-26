@@ -9,7 +9,9 @@
 #include <QCoreApplication>
 #include <QLabel>
 #include <QUuid>
+#include <QStringList>
 #include <QVBoxLayout>
+#include <cmath>
 
 namespace {
 
@@ -86,6 +88,13 @@ StratigraphyCorrView::StratigraphyCorrView(const QString &instanceId,
     m_hooks.linkageHub->registerView(
         m_instanceId, m_channel, ViewCapability::SupportsStratigraphicContext, {});
   }
+  if (m_hooks.workflow) {
+    connect(m_hooks.workflow, &StratigraphyWorkflow::changed, this,
+            &StratigraphyCorrView::publishCompanionFootprint);
+    connect(m_hooks.workflow, &StratigraphyWorkflow::documentReplaced, this,
+            &StratigraphyCorrView::publishCompanionFootprint);
+  }
+  publishCompanionFootprint();
 }
 
 StratigraphyCorrView::~StratigraphyCorrView() {
@@ -104,6 +113,7 @@ QList<DataItemRef> StratigraphyCorrView::boundItems() const {
 
 paleo::VoidResult StratigraphyCorrView::bindPrimary(const DataItemRef &item) {
   m_primaryItem = item;
+  publishCompanionFootprint();
   emit titleChanged(title());
   return paleo::VoidResult::ok({});
 }
@@ -117,6 +127,66 @@ void StratigraphyCorrView::setLinkageChannel(LinkageChannel channel) {
   if (m_hooks.linkageHub) {
     m_hooks.linkageHub->setViewChannel(m_instanceId, channel);
   }
+  publishCompanionFootprint();
+}
+
+void StratigraphyCorrView::setCompanionVisualState(CompanionVisualState state) {
+  if (m_visualState == state) return;
+  m_visualState = state;
+  publishCompanionFootprint();
+}
+
+void StratigraphyCorrView::publishCompanionFootprint() {
+  if (!m_hooks.linkageHub) return;
+  const QString fpId = QStringLiteral("stratigraphy_corr_line");
+  const QVector<StratigraphyWellPoint> wellPts =
+      m_hooks.resolveWellPoints
+          ? m_hooks.resolveWellPoints()
+          : (m_hooks.workflow ? m_hooks.workflow->orderedWellCoordinates()
+                              : QVector<StratigraphyWellPoint>{});
+  QVector<QPointF> vertices;
+  QStringList wellIds;
+  QString crsSpec;
+  for (const auto &pt : wellPts) {
+    if (!pt.hasCoordinates()) continue;
+    vertices.append(QPointF(pt.x, pt.y));
+    wellIds.append(QString::number(pt.wellId));
+    if (crsSpec.isEmpty() && !pt.crs.trimmed().isEmpty()) crsSpec = pt.crs.trimmed();
+  }
+  if (vertices.isEmpty()) {
+    m_hooks.linkageHub->removeFootprint(m_instanceId, fpId);
+    return;
+  }
+  const DataItemRef objRef =
+      m_primaryItem.isValid()
+          ? m_primaryItem
+          : DataItemRef{QString::fromLatin1(DataItemKinds::kStratigraphyProject),
+                        QStringLiteral("active"), {}, {}};
+  SpatialCompanionFootprint fp;
+  fp.viewInstanceId = m_instanceId;
+  fp.footprintId = fpId;
+  fp.title = title();
+  fp.sourceViewType = QString::fromLatin1(ViewTypeIds::kStratigraphyCorr);
+  fp.objectRef = objRef;
+  fp.objectKey = objRef.toCanonicalKey();
+  fp.visualState = m_visualState;
+  fp.channel = m_channel;
+  fp.geometryKind = (vertices.size() >= 2) ? CompanionGeometryKind::Polyline
+                                           : CompanionGeometryKind::Point;
+  fp.crsWktOrAuthId = crsSpec;
+  fp.strokeWidthMm = (m_visualState == CompanionVisualState::Active) ? 0.9 : 0.6;
+  fp.dashed = (m_visualState == CompanionVisualState::ReferenceVisible);
+  fp.snappable = true;
+  CompanionFeature feat;
+  feat.featureKey = objRef.id;
+  feat.label = title();
+  feat.vertices = std::move(vertices);
+  feat.role = fpId;
+  feat.attributes.insert(QStringLiteral("wellIds"), wellIds.join(QLatin1Char(',')));
+  feat.attributes.insert(QStringLiteral("paleo_object_kind"), objRef.kind);
+  feat.attributes.insert(QStringLiteral("paleo_object_id"), objRef.id);
+  fp.features.append(std::move(feat));
+  m_hooks.linkageHub->publishFootprint(fp);
 }
 
 std::shared_ptr<IPaleoViewFactory> createStratigraphyCorrViewFactory(StratigraphyCorrViewHooks hooks) {

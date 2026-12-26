@@ -90,7 +90,17 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     // 门面下发（DataPage 的 "paleo.page.importsvc" 动态属性 → 本面板）。
     void setDocService(PreviewDocService *doc);
     void setViewRegistry(paleo::workspace::ViewRegistry *registry);
+    struct WellSectionNavEntry
+    {
+      QString sectionId;
+      QString displayName;
+      QStringList wellIds;
+      QStringList wellNames;
+      bool hasPlanarCoords = false;
+      bool visibleOnMap = true;
+    };
     void setSeismicSections(const QVector<paleo::seismicobj::SeismicSectionObject> &sections);
+    void setWellSections(const QVector<WellSectionNavEntry> &sections);
     // 导入入口门控（只读/工具不可用）：由页面统一写按钮态和原因 tooltip。
     void setImportToolsEnabled(bool enabled, const QString &reason = {});
     // 壳在数据页改为「列表 + 预览」布局后收起整段导入工具；内部仍由本面板
@@ -270,6 +280,9 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void seismicSectionDuplicateRequested(const QString &sectionId);
     void seismicSectionDeleteRequested(const QString &sectionId);
     void seismicSectionDrawNewRequested();
+    void wellSectionSelected(const QString &sectionId);
+    void wellSectionActivated(const QString &sectionId);
+    void wellSectionToggleMapVisibleRequested(const QString &sectionId, bool visible);
     void seismicSectionMarkerSelected(const QString &sectionId, const QString &markerId);
     void seismicSectionMarkerActivated(const QString &sectionId, const QString &markerId);
     void seismicSectionMarkerLocateRequested(const QString &sectionId, const QString &markerId);
@@ -385,6 +398,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void applyEntityDrop(const QStringList &assetIds, const QString &entityId); // D3.1/D3.4（拖放核心，批量挂接共用）
   private:
     void appendSeismicSectionsNavBranch(NavNodeSpec &seismicRoot) const;
+    void appendWellSectionsNavBranch(NavNodeSpec &wellRoot) const;
     void wireSeismicSectionTree();
     bool tryShowSeismicSectionContextMenu(const QPoint &pos);
     void showAssetContextMenu(QObject *source, const QPoint &pos);              // D1.3
@@ -397,6 +411,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     PreviewDocService *m_doc = nullptr;
     QPointer<paleo::workspace::ViewRegistry> m_viewRegistry;
     QVector<paleo::seismicobj::SeismicSectionObject> m_seismicSections;
+    QVector<WellSectionNavEntry> m_wellSections;
     bool m_seismicTreeWired = false;
     paleo::dataops::DataNavTree *m_tree = nullptr;
     QStackedWidget *m_viewStack = nullptr;

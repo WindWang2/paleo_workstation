@@ -9,8 +9,10 @@
 #include "../../ui/seismicsection/seismicsectioncanvas.h"
 #include "../../ui/seismicsection/seismicsectiondockwidget.h"
 #include "../../ui/seismicsection/seismicsectionview.h"
+#include "../../ui/workspace/map2dview.h"
 #include "../../domain/seismic/sgyvolume.h"
 #include "../../linkage/seismicmaplink.h"
+#include "../../linkage/viewlinkagehub.h"
 #include "../../qgis/seismicsectionmapoverlay.h"
 #include "../../services/host/ipaleoappcontext.h"
 #include "../../services/workspace/viewdescriptor.h"
@@ -26,6 +28,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <QAction>
 #include <QApplication>
 #include <QChildEvent>
@@ -368,33 +371,63 @@ void wireDataListSeismicSections(
   QObject::connect(dataList, &DataListPanel::seismicSectionSelected, controller,
                    &paleo::seismicobj::SeismicSectionObjectController::setActiveSection);
   QObject::connect(dataList, &DataListPanel::seismicSectionActivated, mw,
-                   [&shell, safeCtl](const QString &sectionId) {
+                   [mw, &shell, safeCtl, safeOverlay](const QString &sectionId) {
                      if (!safeCtl) return;
-                     safeCtl->activateSectionView(sectionId);
+                     safeCtl->setActiveSection(sectionId);
                      shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
                                           QVariantMap{{QStringLiteral("sectionId"), sectionId}});
+                     const auto *sec = safeCtl->sectionById(sectionId);
+                     if (!sec || !sec->planar.isValid()) return;
+                     auto targetCh = paleo::workspace::LinkageChannel::A;
+                     if (auto *hub = shell.linkageHub()) {
+                       const auto ch = hub->viewChannel(QStringLiteral("surface.compose"));
+                       if (ch != paleo::workspace::LinkageChannel::None) targetCh = ch;
+                     }
+                     double minX = std::numeric_limits<double>::infinity();
+                     double minY = std::numeric_limits<double>::infinity();
+                     double maxX = -std::numeric_limits<double>::infinity();
+                     double maxY = -std::numeric_limits<double>::infinity();
+                     for (const auto &pt : sec->planar.polyline) {
+                       if (!std::isfinite(pt.first) || !std::isfinite(pt.second)) continue;
+                       minX = std::min(minX, pt.first);
+                       minY = std::min(minY, pt.second);
+                       maxX = std::max(maxX, pt.first);
+                       maxY = std::max(maxY, pt.second);
+                     }
+                     bool handledByMap2D = false;
+                     if (mw && std::isfinite(minX) && std::isfinite(maxX)) {
+                       for (Map2DView *mv : mw->findChildren<Map2DView *>()) {
+                         if (mv && mv->isVisible() && mv->linkageChannel() == targetCh) {
+                           (void)mv->ensureExtentVisible(minX, minY, maxX, maxY, sec->planar.crs);
+                           handledByMap2D = true;
+                         }
+                       }
+                     }
+                     if (!handledByMap2D && safeOverlay) {
+                       (void)safeOverlay->ensureSectionVisible(*sec);
+                     }
                    });
   QObject::connect(dataList, &DataListPanel::seismicSectionOpenModeRequested, mw,
-                   [mw, &shell, safeCtl](const QString &sectionId, const QString &mode) {
+                   [&shell, safeCtl](const QString &sectionId, const QString &mode) {
                      if (!safeCtl) return;
+                     safeCtl->setActiveSection(sectionId);
                      if (mode == QLatin1String("3d")) {
-                       safeCtl->setActiveSection(sectionId);
                        shell.triggerCommand(QStringLiteral("view.projectSectionTo3D"),
                                             QVariantMap{{QStringLiteral("sectionId"), sectionId}});
                        return;
                      }
                      if (mode == QLatin1String("tab")) {
-                       safeCtl->setActiveSection(sectionId);
                        shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
                                             QVariantMap{{QStringLiteral("sectionId"), sectionId}});
                        return;
                      }
-                     safeCtl->activateSectionView(sectionId);
                      if (mode == QLatin1String("split")) {
-                       const QString actName = QStringLiteral("openCompositePreset.") +
-                           QString::fromLatin1(paleo::workspace::CompositePresetIds::kWellSeismicJoint);
-                       if (auto *act = mw->findChild<QAction *>(actName)) act->trigger();
+                       shell.triggerCommand(QStringLiteral("view.openSeismicSectionSplit"),
+                                            QVariantMap{{QStringLiteral("sectionId"), sectionId}});
+                       return;
                      }
+                     shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
+                                          QVariantMap{{QStringLiteral("sectionId"), sectionId}});
                    });
   QObject::connect(dataList, &DataListPanel::seismicSectionLocateRequested, mw,
                    [safeCtl, safeOverlay](const QString &sectionId) {
@@ -481,7 +514,7 @@ void wireOneStepSectionDraw(
                    });
 
   QObject::connect(overlay, &SeismicSectionMapOverlay::sectionLineDrawn, mw,
-                   [mw, &app, safeCtl](const paleo::seismicobj::SectionPlanarGeometry &planar,
+                   [mw, &app, &shell, safeCtl](const paleo::seismicobj::SectionPlanarGeometry &planar,
                                        const QStringList &wellIds) {
                      if (!safeCtl) return;
                      paleo::seismicobj::SeismicSectionObject seed;
@@ -518,11 +551,13 @@ void wireOneStepSectionDraw(
                                             res.message());
                        return;
                      }
-                     safeCtl->activateSectionView(res.value());
+                     safeCtl->setActiveSection(res.value());
                      if (dlg.openInSplitView()) {
-                       const QString actName = QStringLiteral("openCompositePreset.") +
-                           QString::fromLatin1(paleo::workspace::CompositePresetIds::kWellSeismicJoint);
-                       if (auto *act = mw->findChild<QAction *>(actName)) act->trigger();
+                       shell.triggerCommand(QStringLiteral("view.openSeismicSectionSplit"),
+                                            QVariantMap{{QStringLiteral("sectionId"), res.value()}});
+                     } else {
+                       shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
+                                            QVariantMap{{QStringLiteral("sectionId"), res.value()}});
                      }
                    });
 

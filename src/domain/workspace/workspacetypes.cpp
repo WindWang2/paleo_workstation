@@ -514,13 +514,43 @@ QString companionGeometryKindName(CompanionGeometryKind kind) {
   return QStringLiteral("LineString");
 }
 
+QString companionVisualStateName(CompanionVisualState state) {
+  switch (state) {
+  case CompanionVisualState::Active:
+    return QStringLiteral("active");
+  case CompanionVisualState::OpenInactive:
+    return QStringLiteral("open_inactive");
+  case CompanionVisualState::ReferenceVisible:
+    return QStringLiteral("reference_visible");
+  }
+  return QStringLiteral("active");
+}
+
+QString SpatialCompanionFootprint::resolvedObjectKey() const {
+  const QString explicitKey = objectKey.trimmed();
+  if (!explicitKey.isEmpty()) {
+    return explicitKey;
+  }
+  if (objectRef.isValid()) {
+    return objectRef.toCanonicalKey();
+  }
+  return {};
+}
+
 bool SpatialCompanionFootprint::isValid() const {
-  return !viewInstanceId.trimmed().isEmpty() && !footprintId.trimmed().isEmpty();
+  if (footprintId.trimmed().isEmpty()) {
+    return false;
+  }
+  return !viewInstanceId.trimmed().isEmpty() || !resolvedObjectKey().isEmpty();
 }
 
 QString SpatialCompanionFootprint::canonicalKey() const {
   if (!isValid()) {
     return {};
+  }
+  const QString objKey = resolvedObjectKey();
+  if (!objKey.isEmpty()) {
+    return QStringLiteral("companion.obj.%1.%2").arg(objKey, footprintId.trimmed());
   }
   return QStringLiteral("companion.%1.%2")
       .arg(viewInstanceId.trimmed(), footprintId.trimmed());

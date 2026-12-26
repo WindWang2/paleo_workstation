@@ -78,7 +78,7 @@ if("welllogset" IN_LIST PALEO_NATIVE_PERF_TESTS)
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
   set(_welllogset_sources
     services/welllogset.cpp
-    io/welllogread.cpp io/lasparser.cpp io/dlisparser.cpp io/lisparser.cpp
+    io/projectwelllogread.cpp io/welllogread.cpp io/lasparser.cpp io/dlisparser.cpp io/lisparser.cpp
     io/welllogtext.cpp io/welllogtext_convert.cpp io/welllogtext_xml.cpp
     io/encodingdetect.cpp io/nativemodel_read.cpp io/dataimport_log.cpp
     io/areamodel.cpp io/areamodel_log.cpp io/areamodel_import.cpp io/areamodel_conventions.cpp

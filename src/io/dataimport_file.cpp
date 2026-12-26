@@ -321,9 +321,9 @@ DataImportService::importOneFile(ImportSession &s, const QString &sourcePath,
     if (s.georeference && s.georeference->kind == QLatin1String("crs")) mapping.insert(QStringLiteral("projectCrs"), s.georeference->sourceCrs);
     if (!paleo::io::readImportWellInput(sourcePath, cls.type, sourceSha, mapping, &tableInput, error, effectiveCancel))
     {
-      // P1-W5：行粒度取消传导到井表读取——取消标记会话（提交侧丢弃整批），
-      // 回执文案保持「已取消」前缀，不与解析失败混淆。
-      if (error->startsWith(QStringLiteral("已取消")))
+      // IO-01-F06 / P1-W5：行粒度取消经结构化标志传导到会话（提交侧丢弃整批），
+      // 不再依赖错误文案前缀判定，回执文案仍保留「已取消」前缀。
+      if (tableInput.cancelled)
         s.cancelled = true;
       return fail(*error);
     }

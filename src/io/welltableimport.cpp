@@ -20,6 +20,11 @@ bool readImportWellInput(const QString &path, const QString &type, const QString
                         const WellTableCancelCheck &cancel)
 {
   const auto fail = [&](const QString &reason) { if (error) *error = reason; return false; };
+  if (out) out->cancelled = false;
+  if (cancel && cancel()) {
+    if (out) out->cancelled = true;
+    return fail(QStringLiteral("已取消读取：%1").arg(path));
+  }
   QFile source(path);
   if (!source.open(QIODevice::ReadOnly)) return fail(source.errorString());
   if (source.size() > LasParser::fileSizeLimit()) return fail(QObject::tr("井表过大：%1").arg(path));
@@ -29,7 +34,7 @@ bool readImportWellInput(const QString &path, const QString &type, const QString
   if ((isWellTableContainer(path) && (type == QLatin1String("well_head") || type == QLatin1String("well_stratification"))) ||
       (type == QLatin1String("well_head") && QFileInfo(path).suffix().compare("dat", Qt::CaseInsensitive) == 0)) {
     const auto table = readWellTable(path, mapping, {}, cancel);
-    if (table.cancelled) return fail(table.error); // P1-W5：取消先行上报，不当格式错误
+    if (table.cancelled) { if (out) out->cancelled = true; return fail(table.error); } // P1-W5 / IO-01-F06：取消先行上报并置结构化标志
     if (!table.error.isEmpty()) return fail(table.error);
     // 井点槽把带层位的表强制成井口时，仍收下井口坐标和分层，而不是类型冲突。
     const bool pointsSlotKeepsTops = type == QLatin1String("well_head")
@@ -52,6 +57,7 @@ bool readImportWellInput(const QString &path, const QString &type, const QString
     const auto r = parseDeviationDevice(&source, &hash, &out->report, &ioError);
     if (r) { out->deviation = *r; ok = true; }
   }
+  if (cancel && cancel()) { if (out) out->cancelled = true; return fail(QStringLiteral("已取消读取：%1").arg(path)); }
   if (!ok) return fail(QObject::tr("读取井表失败 %1：%2").arg(path, ioError));
   if (QString::fromLatin1(hash.result().toHex()) != expectedHash) return fail(QObject::tr("井表读取期间内容发生变化，请重试：%1").arg(path));
   if (!out->report.acceptedRows) return fail(QObject::tr("井表没有可用数据行：%1；%2").arg(path, wellParseSummary(out->report)));

@@ -10,12 +10,13 @@ on:
       - vendor/deb-*.lock
       - vendor/deb-native-packages.txt
       - vendor/fetch-deps.sh
-      - tests/tst_geostat_*.cpp
+      - tests/algorithms/tst_geostat_*.cpp
       - tests/threadcputimer.h
-      - tests/tst_welllog*.cpp
-      - tests/tst_las.cpp
-      - tests/tst_dlisparser.cpp
-      - tests/tst_lisparser.cpp
+      - tests/services/tst_welllog*.cpp
+      - tests/tst_welllogtext.cpp
+      - tests/io/tst_las.cpp
+      - tests/io/tst_dlisparser.cpp
+      - tests/io/tst_lisparser.cpp
       - src/algorithms/geostat/**
       - src/services/welllogset*
       - src/io/**
@@ -31,12 +32,13 @@ on:
       - vendor/deb-*.lock
       - vendor/deb-native-packages.txt
       - vendor/fetch-deps.sh
-      - tests/tst_geostat_*.cpp
+      - tests/algorithms/tst_geostat_*.cpp
       - tests/threadcputimer.h
-      - tests/tst_welllog*.cpp
-      - tests/tst_las.cpp
-      - tests/tst_dlisparser.cpp
-      - tests/tst_lisparser.cpp
+      - tests/services/tst_welllog*.cpp
+      - tests/tst_welllogtext.cpp
+      - tests/io/tst_las.cpp
+      - tests/io/tst_dlisparser.cpp
+      - tests/io/tst_lisparser.cpp
       - src/algorithms/geostat/**
       - src/services/welllogset*
       - src/io/**

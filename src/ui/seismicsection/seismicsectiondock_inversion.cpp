@@ -279,7 +279,7 @@ void SeismicSectionDockWidget::runInversion(const InversionPanelParams &params) 
     if (!m_invTask) { m_invPanel->setBusy(false); return; }
     const QPointer<PaleoTask> task = m_invTask;
     connect(task, &PaleoTask::changed, this, [this, task]() {
-        if (m_invPanel && task && task->running())
+        if (m_invPanel && task && m_invTask == task && task->running())
             m_invPanel->updateProgress(task->stagePercent() < 0 ? 0 : task->stagePercent(),
                                        task->stage());
     });

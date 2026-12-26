@@ -154,6 +154,12 @@ void CrossplotCanvas::paintEvent(QPaintEvent *) {
     p.drawText(plotRect(), Qt::AlignCenter,
                tr("选择两个或更多通道，然后读取样本"));
   }
+  // 自绘画布不走全局焦点环：2px primary 实线（不用 Fusion 虚线）。
+  if (hasFocus()) {
+    p.setPen(QPen(PaleoTheme::tokens().primary, 2, Qt::SolidLine));
+    p.setBrush(Qt::NoBrush);
+    p.drawRect(QRectF(rect()).adjusted(1, 1, -1, -1));
+  }
 }
 void CrossplotCanvas::renderPlot(QPainter &p) {
   const auto &t = PaleoTheme::tokens();

@@ -25,6 +25,7 @@
 #include <QClipboard>
 #include <QComboBox>
 #include <QEvent>
+#include <QFontMetrics>
 #include <QGuiApplication>
 #include <QHeaderView>
 #include <QInputDialog>
@@ -255,7 +256,7 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   m_tree->setHeaderLabels({tr("数据导航"), tr("类型 / 描述")});
   m_tree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
   m_tree->header()->setSectionResizeMode(1, QHeaderView::Interactive);
-  m_tree->setColumnHidden(1, true);
+  m_tree->setColumnHidden(1, false);
   m_tree->header()->setStretchLastSection(false);
   m_tree->setTextElideMode(Qt::ElideRight);
   // DESIGN.md Motion：Qt Widgets 以即时切换为主、无编排动画——树展开
@@ -582,15 +583,13 @@ bool DataListPanel::eventFilter(QObject *watched, QEvent *event)
                         : (m_tree ? m_tree->viewport()->width() : 0);
       if (w > 40)
       {
-        const bool narrow = w < 320;
-        if (m_tree->isColumnHidden(1) != narrow)
-          m_tree->setColumnHidden(1, narrow);
-        if (!narrow)
-        {
-          const int col1W = qBound(55, w * 26 / 100, 110);
-          if (m_tree->columnWidth(1) != col1W)
-            m_tree->setColumnWidth(1, col1W);
-        }
+        if (m_tree->isColumnHidden(1))
+          m_tree->setColumnHidden(1, false);
+        const int statusW = QFontMetrics(m_tree->font()).horizontalAdvance(
+                                tr("缺曲线 · 缺时深")) + PaleoTheme::tokens().spacingMd;
+        const int col1W = qMin(statusW, qMax(72, w - 88));
+        if (m_tree->columnWidth(1) != col1W)
+          m_tree->setColumnWidth(1, col1W);
       }
     }
     else if (m_assetTable && (watched == m_assetTable.data() ||

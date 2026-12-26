@@ -121,7 +121,7 @@ QString WellCompositeDerivedSink::registerDerived(const ComprehensiveWellData &d
     error->clear();
   if (!isBound())
   {
-    const QString msg = QStringLiteral("catalog 未绑定——派生版本无法登记（壳需先 bind）");
+    const QString msg = tr("catalog 未绑定——派生版本无法登记（壳需先 bind）");
     if (error)
       *error = msg;
     emit derivedFailed(msg);
@@ -134,7 +134,7 @@ QString WellCompositeDerivedSink::registerDerived(const ComprehensiveWellData &d
                                  : projectDirOfCatalog(m_catalog->catalogPath());
   if (projectDir.isEmpty())
   {
-    const QString msg = QStringLiteral("工程目录未解析（catalog 未打开工程）——派生版本无法登记");
+    const QString msg = tr("工程目录未解析（catalog 未打开工程）——派生版本无法登记");
     if (error)
       *error = msg;
     emit derivedFailed(msg);
@@ -142,9 +142,8 @@ QString WellCompositeDerivedSink::registerDerived(const ComprehensiveWellData &d
   }
   if (!m_serialize)
   {
-    const QString msg = QStringLiteral(
-        "派生序列化器未注入——组装根需绑定 io::writeComprehensiveWellXml"
-        "（ui→io 白名单只放行 lasdoc.h，函数经装配期注入）");
+    const QString msg = tr("派生序列化器未注入——组装根需绑定 io::writeComprehensiveWellXml"
+                           "（ui→io 白名单只放行 lasdoc.h，函数经装配期注入）");
     if (error)
       *error = msg;
     emit derivedFailed(msg);
@@ -180,7 +179,7 @@ QString WellCompositeDerivedSink::registerDerived(const ComprehensiveWellData &d
 
   QString stageErr;
   const DerivedStaging st = registrar.stage(assetType,
-      QStringLiteral("%1（编辑派生）").arg(doc.wellName.isEmpty() ? QStringLiteral("井") : doc.wellName),
+      tr("%1（编辑派生）").arg(doc.wellName.isEmpty() ? tr("井") : doc.wellName),
       fileName, &stageErr);
   if (!st.isValid())
   {
@@ -193,7 +192,7 @@ QString WellCompositeDerivedSink::registerDerived(const ComprehensiveWellData &d
   const QByteArray bytes = m_serialize(doc, auditLines);
   if (bytes.isEmpty())
   {
-    const QString msg = QStringLiteral("派生 XML 序列化产物为空：%1").arg(sourcePath);
+    const QString msg = tr("派生 XML 序列化产物为空：%1").arg(sourcePath);
     if (error)
       *error = msg;
     emit derivedFailed(msg);
@@ -203,7 +202,7 @@ QString WellCompositeDerivedSink::registerDerived(const ComprehensiveWellData &d
     QFile f(st.absolutePath);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
     {
-      const QString msg = QStringLiteral("无法写派生产物 %1").arg(st.absolutePath);
+      const QString msg = tr("无法写派生产物 %1").arg(st.absolutePath);
       if (error)
         *error = msg;
       emit derivedFailed(msg);
@@ -220,11 +219,11 @@ QString WellCompositeDerivedSink::registerDerived(const ComprehensiveWellData &d
         f.error() != QFile::NoError)
     {
       QFile::remove(st.absolutePath);
-      const QString msg = QStringLiteral("派生产物写入不完整 %1（写入 %2/%3 字节%4）")
+      const QString msg = tr("派生产物写入不完整 %1（写入 %2/%3 字节%4）")
                               .arg(st.absolutePath)
                               .arg(written)
                               .arg(bytes.size())
-                              .arg(ioErr.isEmpty() ? QString() : QStringLiteral("：") + ioErr);
+                              .arg(ioErr.isEmpty() ? QString() : tr("：%1").arg(ioErr));
       if (error)
         *error = msg;
       emit derivedFailed(msg);

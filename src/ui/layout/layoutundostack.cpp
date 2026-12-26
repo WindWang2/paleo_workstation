@@ -114,10 +114,19 @@ void PaleoLayoutUndoStack::setReadOnly( bool readOnly )
 
 void PaleoLayoutUndoStack::refreshActions()
 {
-  const auto sync = [](QAction *action, bool available, const QString &label, const QString &text) {
+  const auto sync = []( QAction *action, bool available, const QString &label, const QString &text,
+                        const QString &tip ) {
     action->setEnabled( available );
     action->setText( text.isEmpty() ? label : label + QLatin1Char( ' ' ) + text );
+    action->setToolTip( tip );
   };
-  sync( m_undoAction, canUndo(), tr( "撤销(&U)" ), m_stack ? m_stack->undoText() : QString{} );
-  sync( m_redoAction, canRedo(), tr( "重做(&R)" ), m_stack ? m_stack->redoText() : QString{} );
+  const QString readOnlyReason = tr( "工程只读，不能修改版面" );
+  const bool undoHistory = m_stack && m_stack->canUndo();
+  const bool redoHistory = m_stack && m_stack->canRedo();
+  sync( m_undoAction, canUndo(), tr( "撤销(&U)" ), m_stack ? m_stack->undoText() : QString{},
+        m_readOnly ? readOnlyReason
+                   : ( undoHistory ? tr( "撤销上一步版面编辑" ) : tr( "没有可撤销的版面编辑" ) ) );
+  sync( m_redoAction, canRedo(), tr( "重做(&R)" ), m_stack ? m_stack->redoText() : QString{},
+        m_readOnly ? readOnlyReason
+                   : ( redoHistory ? tr( "重做刚才撤销的版面编辑" ) : tr( "没有可重做的版面编辑" ) ) );
 }

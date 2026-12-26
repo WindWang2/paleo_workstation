@@ -68,6 +68,7 @@ QWizardPage *DataServiceImportWizard::settingsPage()
   m_crsUnit = new QComboBox(page); m_crsUnit->setObjectName(QStringLiteral("dataServiceCrsUnitCombo"));
   m_crsUnit->addItem(QStringLiteral("m")); m_crsUnit->setPlaceholderText(tr("未设置"));
   m_crsUnit->setEnabled(false);
+  m_crsUnit->setToolTip(tr("工程计算单位固定为米。选定坐标系后显示 m，不能改成其他单位。"));
   form->addRow(tr("工程坐标系"), m_crs->widget()); form->addRow(tr("坐标单位"), m_crsUnit);
   m_threads = new QComboBox(page); m_threads->setObjectName(QStringLiteral("dataServiceThreadsCombo"));
   m_threads->addItem(QStringLiteral("1"), 1);

@@ -302,6 +302,24 @@ WellLegendDialog::WellLegendDialog(const ComprehensiveWellData &wellData, QWidge
   setupUi(wellData);
 }
 
+namespace {
+void fillLegendRowsOrNote(QTableWidget *table, int dataRows, const QString &emptyNote)
+{
+  if (!table)
+    return;
+  if (dataRows > 0) {
+    table->setRowCount(dataRows);
+    return;
+  }
+  table->setRowCount(1);
+  auto *note = new QTableWidgetItem(emptyNote);
+  note->setFlags(Qt::NoItemFlags);
+  note->setTextAlignment(Qt::AlignCenter);
+  table->setSpan(0, 0, 1, qMax(1, table->columnCount()));
+  table->setItem(0, 0, note);
+}
+} // namespace
+
 void WellLegendDialog::setupUi(const ComprehensiveWellData &data)
 {
   auto *rootLay = new QVBoxLayout(this);
@@ -436,7 +454,7 @@ void WellLegendDialog::setupUi(const ComprehensiveWellData &data)
   formTable->horizontalHeader()->setStretchLastSection(true);
   formTable->verticalHeader()->setVisible(false);
 
-  formTable->setRowCount(data.formationIntervals.size());
+  fillLegendRowsOrNote(formTable, data.formationIntervals.size(), tr("暂无地层"));
   for (int r = 0; r < data.formationIntervals.size(); ++r)
   {
     const auto &f = data.formationIntervals[r];
@@ -474,7 +492,7 @@ void WellLegendDialog::setupUi(const ComprehensiveWellData &data)
   curveTable->horizontalHeader()->setStretchLastSection(true);
   curveTable->verticalHeader()->setVisible(false);
 
-  curveTable->setRowCount(data.continuousCurves.size());
+  fillLegendRowsOrNote(curveTable, data.continuousCurves.size(), tr("暂无曲线"));
   for (int r = 0; r < data.continuousCurves.size(); ++r)
   {
     const auto &c = data.continuousCurves[r];

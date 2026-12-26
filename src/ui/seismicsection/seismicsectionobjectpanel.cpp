@@ -28,6 +28,14 @@ void configureReadOnlyTable(QTableWidget *table) {
   table->horizontalHeader()->setStretchLastSection(true);
 }
 
+QString emptySectionHint() {
+  return SeismicSectionObjectPanel::tr("尚未建立剖面。请使用「捕获当前剖面」或「新建」。");
+}
+
+QString sectionSyncReadyHint() {
+  return SeismicSectionObjectPanel::tr("剖面 ⇄ 平面联动就绪（悬停或点击即可同步定位）");
+}
+
 QToolButton *makeActionBtn(const QString &text, const QString &objectName,
                            QWidget *parent, bool checkable = false) {
   auto *btn = new QToolButton(parent);
@@ -63,7 +71,8 @@ SeismicSectionObjectPanel::SeismicSectionObjectPanel(SeismicSectionObjectControl
     connect(m_ctl, &SeismicSectionObjectController::mapCursorPositionChanged,
             this, [this](bool visible, double x, double y, const QString &crs) {
               if (!visible) {
-                setMapSyncStatus(tr("剖面 ⇄ 平面联动就绪（悬停或点击即可同步定位）"));
+                const bool empty = !m_ctl || m_ctl->collection().sections.isEmpty();
+                setMapSyncStatus(empty ? emptySectionHint() : sectionSyncReadyHint());
               } else {
                 setMapSyncStatus(tr("剖面光标 → 平面 (%1, %2) %3")
                                      .arg(QString::number(x, 'f', 1),
@@ -123,7 +132,7 @@ void SeismicSectionObjectPanel::buildUi() {
   splitter->setStretchFactor(1, 3);
   root->addWidget(splitter, 1);
 
-  m_lblSyncStatus = new QLabel(tr("剖面 ⇄ 平面联动就绪（悬停或点击即可同步定位）"), this);
+  m_lblSyncStatus = new QLabel(sectionSyncReadyHint(), this);
   m_lblSyncStatus->setObjectName(QStringLiteral("sectionObjectSyncLabel"));
   m_lblSyncStatus->setWordWrap(true);
   root->addWidget(m_lblSyncStatus);
@@ -270,12 +279,31 @@ void SeismicSectionObjectPanel::refreshAll() {
 
 void SeismicSectionObjectPanel::refreshSectionTable() {
   m_syncing = true;
+  m_sectionTable->clearSpans();
   m_sectionTable->setRowCount(0);
+  const auto showEmpty = [this] {
+    auto *hint = new QTableWidgetItem(emptySectionHint());
+    hint->setFlags(Qt::ItemIsEnabled);
+    hint->setToolTip(hint->text());
+    m_sectionTable->insertRow(0);
+    m_sectionTable->setItem(0, 0, hint);
+    m_sectionTable->setSpan(0, 0, 1, m_sectionTable->columnCount());
+    if (!m_lblSyncStatus) return;
+    const QString cur = m_lblSyncStatus->text();
+    if (cur.isEmpty() || cur == sectionSyncReadyHint())
+      m_lblSyncStatus->setText(emptySectionHint());
+  };
   if (!m_ctl) {
+    showEmpty();
     m_syncing = false;
     return;
   }
   const auto &list = m_ctl->collection().sections;
+  if (list.isEmpty()) {
+    showEmpty();
+    m_syncing = false;
+    return;
+  }
   const QString activeId = m_ctl->activeSectionId();
   int activeRow = -1;
   for (int i = 0; i < list.size(); ++i) {
@@ -291,6 +319,8 @@ void SeismicSectionObjectPanel::refreshSectionTable() {
     if (sec.id == activeId) activeRow = i;
   }
   if (activeRow >= 0) m_sectionTable->selectRow(activeRow);
+  if (m_lblSyncStatus && m_lblSyncStatus->text() == emptySectionHint())
+    m_lblSyncStatus->setText(sectionSyncReadyHint());
   m_syncing = false;
 }
 
@@ -407,18 +437,33 @@ void SeismicSectionObjectPanel::setMapSyncStatus(const QString &text) {
 
 void SeismicSectionObjectPanel::updateWriteButtons() {
   const bool hasActive = m_ctl && m_ctl->activeSection() != nullptr;
-  const QString roReason = m_readOnly ? tr("只读工程模式下禁止修改") : QString();
-  for (auto *btn : {m_btnCapture, m_btnNew, m_btnEdit, m_btnDelete,
-                    m_btnAddStratum, m_btnEditStratum, m_btnDelStratum,
-                    m_btnPickPointMode, m_btnAddMarker, m_btnEditMarker, m_btnDelMarker}) {
-    if (!btn) continue;
-    const bool needActive = (btn != m_btnCapture && btn != m_btnNew);
-    btn->setEnabled(!m_readOnly && (!needActive || hasActive));
-    btn->setToolTip(m_readOnly ? roReason : QString());
-  }
-  if (m_btnOpenSection) m_btnOpenSection->setEnabled(hasActive);
-  if (m_btnFocusMap) m_btnFocusMap->setEnabled(hasActive);
-  if (m_btnLocateMarker) m_btnLocateMarker->setEnabled(hasActive);
+  const QString roReason = tr("只读工程模式下禁止修改");
+  const QString noSection = tr("未选择剖面");
+  const auto tuneWrite = [&](QToolButton *btn, bool needActive, const QString &usage) {
+    if (!btn) return;
+    const bool on = !m_readOnly && (!needActive || hasActive);
+    btn->setEnabled(on);
+    btn->setToolTip(on ? usage : (m_readOnly ? roReason : noSection));
+  };
+  tuneWrite(m_btnCapture, false, tr("把当前剖面捕获为剖面对象"));
+  tuneWrite(m_btnNew, false, tr("新建剖面对象"));
+  tuneWrite(m_btnEdit, true, tr("编辑所选剖面"));
+  tuneWrite(m_btnDelete, true, tr("删除所选剖面对象"));
+  tuneWrite(m_btnAddStratum, true, tr("为当前剖面新增地层"));
+  tuneWrite(m_btnEditStratum, true, tr("编辑所选地层"));
+  tuneWrite(m_btnDelStratum, true, tr("删除所选地层"));
+  tuneWrite(m_btnPickPointMode, true, tr("在剖面上拾取点位标注"));
+  tuneWrite(m_btnAddMarker, true, tr("新增点位标注"));
+  tuneWrite(m_btnEditMarker, true, tr("编辑所选点位"));
+  tuneWrite(m_btnDelMarker, true, tr("删除所选点位"));
+  const auto tuneView = [&](QToolButton *btn, const QString &usage) {
+    if (!btn) return;
+    btn->setEnabled(hasActive);
+    btn->setToolTip(hasActive ? usage : noSection);
+  };
+  tuneView(m_btnOpenSection, tr("打开所选剖面"));
+  tuneView(m_btnFocusMap, tr("在平面图定位所选剖面"));
+  tuneView(m_btnLocateMarker, tr("联动定位所选点位"));
 }
 
 QString SeismicSectionObjectPanel::selectedSectionId() const {
@@ -436,7 +481,13 @@ QString SeismicSectionObjectPanel::selectedMarkerId() const {
 }
 
 int SeismicSectionObjectPanel::sectionRowCount() const {
-  return m_sectionTable ? m_sectionTable->rowCount() : 0;
+  if (!m_sectionTable) return 0;
+  const int n = m_sectionTable->rowCount();
+  if (n == 1) {
+    const auto *item = m_sectionTable->item(0, 0);
+    if (item && !(item->flags() & Qt::ItemIsSelectable)) return 0;
+  }
+  return n;
 }
 
 int SeismicSectionObjectPanel::stratumRowCount() const {

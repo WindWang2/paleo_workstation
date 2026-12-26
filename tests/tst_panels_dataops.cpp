@@ -452,12 +452,12 @@ class TestPanelsDataOps : public QObject
         QVERIFY(ctx.valid());
         lp->pushCommand(new paleo::dataops::TypeOverrideCmd(
             ctx, fx.astFree, QStringLiteral("well_log"), QString()));
-        QCOMPARE(table->item(freeRow, 1)->text(), QStringLiteral("well_log"));
+        QCOMPARE(table->item(freeRow, 1)->text(), QStringLiteral("测井曲线 (well_log)"));
         // catalog 原型不动（改写只落视图层 sidecar）。
         QCOMPARE(svc.catalog()->assetById(fx.astFree).type, QStringLiteral("seismic"));
         // 撤销 → 回原型。
         lp->undoOp();
-        QCOMPARE(table->item(freeRow, 1)->text(), QStringLiteral("seismic"));
+        QCOMPARE(table->item(freeRow, 1)->text(), QStringLiteral("地震数据 (seismic)"));
     }
 
     void dataops_d1_softDeleteRecycleAndRestore()
@@ -2269,7 +2269,7 @@ class TestPanelsDataOps : public QObject
         // D7.8：列头漏斗的应用面（保留集之外的行隐藏）。
         QCOMPARE(table->rowCount(), 3);
         ColumnFunnel::applyColumnFilter(
-            table, 1, QSet<QString>{QStringLiteral("well_log")});
+            table, 1, QSet<QString>{QStringLiteral("测井曲线 (well_log)")});
         int visible = 0;
         for (int r = 0; r < table->rowCount(); ++r)
             if (!table->isRowHidden(r) &&

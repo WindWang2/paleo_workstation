@@ -642,6 +642,8 @@ void WellCompositeBody::openTrackContextMenu(const QPoint &pos, int trackIndex)
   const QString documentTrackId = track->documentTrackId();
   QMenu menu(this);
   menu.setObjectName(QStringLiteral("wellCompositeTrackMenu"));
+  // 禁用项的原因 tooltip 默认不弹出。
+  menu.setAttribute(Qt::WA_AlwaysShowToolTips);
   ImageDepthItem image;
   QAction *actImage = nullptr;
   if (imageAt(mapFromGlobal(pos), &image))
@@ -650,20 +652,35 @@ void WellCompositeBody::openTrackContextMenu(const QPoint &pos, int trackIndex)
     menu.addSeparator();
   }
 
+  const bool documentBound = !documentTrackId.isEmpty();
   QAction *actHide = menu.addAction(tr("隐藏该道"));
-  actHide->setEnabled(documentTrackId.isEmpty());
+  actHide->setEnabled(!documentBound);
+  actHide->setToolTip(documentBound ? tr("文档绑定道由文档控制，不能在此隐藏")
+                                    : tr("隐藏该道，可从隐藏道条恢复"));
   QAction *actDuplicate = menu.addAction(tr("复制该道"));
-  actDuplicate->setEnabled(documentTrackId.isEmpty());
+  actDuplicate->setEnabled(!documentBound);
+  actDuplicate->setToolTip(documentBound ? tr("文档绑定道由文档控制，不能在此复制")
+                                         : tr("复制该道并插到它后面"));
   QAction *actCsv = menu.addAction(tr("导出该道 CSV…"));
-  actCsv->setEnabled(documentTrackId.isEmpty());
+  actCsv->setEnabled(!documentBound);
+  actCsv->setToolTip(documentBound ? tr("文档绑定道由文档控制，不能在此导出 CSV")
+                                   : tr("把该道数据导出为 CSV"));
   menu.addSeparator();
   QAction *actGoto = menu.addAction(tr("跳转到深度…"));
+  actGoto->setToolTip(tr("跳转到指定深度"));
   QAction *actConfig = menu.addAction(tr("道配置…"));
-  actConfig->setEnabled(documentTrackId.isEmpty());
+  actConfig->setEnabled(!documentBound);
+  actConfig->setToolTip(documentBound ? tr("文档绑定道由文档控制，不能在此改道配置")
+                                      : tr("打开该道的配置"));
   menu.addSeparator();
   QAction *actRemove = menu.addAction(tr("删除该道"));
-  actRemove->setEnabled(track->type() != TrackType::DepthScale &&
-                        (documentTrackId.isEmpty() || track->documentTrackEditable()));
+  const bool depthScale = track->type() == TrackType::DepthScale;
+  const bool canRemove = !depthScale &&
+                         (documentTrackId.isEmpty() || track->documentTrackEditable());
+  actRemove->setEnabled(canRemove);
+  actRemove->setToolTip(canRemove ? tr("从画布删除该道")
+                                  : (depthScale ? tr("深度标尺道是基准道，不能删除")
+                                                : tr("该文档道不可编辑，不能删除")));
 
   QAction *picked = menu.exec(pos);
   if (!picked)

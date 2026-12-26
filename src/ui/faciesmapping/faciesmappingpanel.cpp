@@ -251,6 +251,12 @@ void FaciesMappingPanel::syncEnabledState()
 {
   m_generate->setEnabled( !m_busy );
   m_cancel->setEnabled( m_busy );
+  m_generate->setToolTip(
+    m_busy ? tr( "正在生成，请稍候或取消" )
+           : tr( "按当前权重/阈值发一键成图意图：优势相→相界→合成→QA→草稿图层。计算在功能层。" ) );
+  m_cancel->setToolTip(
+    m_busy ? tr( "取消在途生成。未落盘的草稿不登记。" )
+           : tr( "当前没有在途生成" ) );
 }
 
 void FaciesMappingPanel::setSummary( const QString &text )

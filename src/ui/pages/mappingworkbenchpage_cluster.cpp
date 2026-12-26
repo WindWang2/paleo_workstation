@@ -56,10 +56,15 @@ void MappingWorkbenchPage::buildClusterInputs(QWidget *body, QFormLayout *form) 
 void MappingWorkbenchPage::refreshClusterInputs(bool horizon, bool busy, const QString &readiness) {
   if (!m_horizonSourceRow) return;
   m_clusterCount->setEnabled(!busy);
+  m_clusterCount->setToolTip(busy ? readiness : tr("聚类数 K，范围 1 到 64"));
   m_horizonSourceRow->setVisible(m_kind->currentData() == "seismic_clusters"&&!m_workbench->analysisUnit().isValid());
-  m_horizonFile->setEnabled(horizon && !busy);
-  m_chooseHorizonFile->setEnabled(horizon && !busy);
-  m_chooseHorizonFile->setToolTip(horizon && !busy
+  const bool fileOn = horizon && !busy;
+  m_horizonFile->setEnabled(fileOn);
+  m_horizonFile->setToolTip(fileOn
+      ? tr("按文件中的 Inline、Crossline、时间（ms）直接提取地震窗；无需预先生成时间栅格。")
+      : readiness);
+  m_chooseHorizonFile->setEnabled(fileOn);
+  m_chooseHorizonFile->setToolTip(fileOn
       ? tr("选择 %1 的原始层位时间文件，直接从地震体提取").arg(m_horizon)
       : readiness);
 }

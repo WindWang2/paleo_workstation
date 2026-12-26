@@ -244,7 +244,7 @@ void SeismicSectionCanvas::mouseMoveEvent(QMouseEvent *event) {
                     const double px = traceToPixelX(m.traceFrac * std::max(1, m_traces - 1));
                     const double py = timeToPixelY(m.twtMs);
                     if (std::hypot(event->pos().x() - px, event->pos().y() - py) <= 10.0) {
-                        tip = QStringLiteral("%1 (%2)\nTWT: %3 ms%4")
+                        tip = tr("%1 (%2)\nTWT: %3 ms%4")
                                   .arg(m.name, m.category, QString::number(m.twtMs, 'f', 1),
                                        m.note.isEmpty() ? QString() : QStringLiteral("\n") + m.note);
                         break;

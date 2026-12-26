@@ -172,7 +172,7 @@ void PaleoScaleBarDecoration::render( const QgsMapSettings &mapSettings, QgsRend
 
   painter->save();
 
-  const QFont font = painter->font();
+  painter->setFont(PaleoTheme::monoFont());
   const int textW = painter->fontMetrics().horizontalAdvance( label );
 
   // Translucent backing panel for legibility over rendered layers.
@@ -192,7 +192,6 @@ void PaleoScaleBarDecoration::render( const QgsMapSettings &mapSettings, QgsRend
   // Label above the bar.
   painter->drawText( QPointF( x0 + ( x1 - x0 - textW ) / 2.0, y - 10 ), label );
 
-  painter->setFont( font );
   painter->restore();
 }
 
@@ -262,6 +261,7 @@ void PaleoGridDecoration::render( const QgsMapSettings &mapSettings, QgsRenderCo
   const int devH = painter->device()->height();
 
   painter->save();
+  painter->setFont(PaleoTheme::monoFont());
   QPen pen( PaleoDecorationTheme::inkSoft(), 0 );
   pen.setStyle( Qt::DashLine );
   painter->setPen( pen );

@@ -522,7 +522,7 @@ void HeaderWidget::paintEvent(QPaintEvent *)
   // 焦点框只画在屏上（不进 renderImage 导出）。
   if (hasFocus() && m_focusCol >= 0 && m_focusCol < m_st->wells.size())
   {
-    QPen pen(PaleoTheme::tokens().primary, 2, Qt::DashLine);
+    QPen pen(PaleoTheme::tokens().primary, 2, Qt::SolidLine);
     p.setPen(pen);
     p.setBrush(Qt::NoBrush);
     const double l = m_st->columnLeft(m_focusCol) - m_scrollX;

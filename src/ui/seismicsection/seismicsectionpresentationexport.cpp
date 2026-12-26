@@ -112,7 +112,7 @@ void drawInsetLocatorMap(QPainter &p,
   p.setClipping(false);
 
   // North arrow & scale bar
-  const QPointF na(box.right() - 24.0, box.top() + 50.0);
+  const QPointF na(plot.left() + 16.0, plot.top() + 36.0);
   p.setPen(QPen(tok.text, 1.6));
   p.drawLine(na + QPointF(0, 14), na + QPointF(0, -10));
   p.drawLine(na + QPointF(0, -10), na + QPointF(-5, -2));
@@ -287,8 +287,9 @@ paleo::VoidResult exportSectionPresentation(const SeismicSectionObject &section,
                                             const QString &outputPath,
                                             const SectionPresentationOptions &options) {
   if (outputPath.trimmed().isEmpty()) {
-    return paleo::VoidResult::error(QStringLiteral("presentation.empty_path"),
-                                    QStringLiteral("Presentation export path is empty."));
+    return paleo::VoidResult::error(
+        QStringLiteral("presentation.empty_path"),
+        QCoreApplication::translate("SeismicSectionS4", "汇报导出路径为空。"));
   }
   QDir().mkpath(QFileInfo(outputPath).absolutePath());
   const QString ext = QFileInfo(outputPath).suffix().toLower();
@@ -298,15 +299,18 @@ paleo::VoidResult exportSectionPresentation(const SeismicSectionObject &section,
     const QFileInfo ti(tmpPath);
     if (!ti.exists() || ti.size() <= 0) {
       QFile::remove(tmpPath);
-      return paleo::VoidResult::error(code, outputPath);
+      return paleo::VoidResult::error(
+          code, QCoreApplication::translate("SeismicSectionS4", "未能生成汇报图临时文件：%1").arg(outputPath));
     }
     if (QFileInfo::exists(outputPath) && !QFile::remove(outputPath)) {
       QFile::remove(tmpPath);
-      return paleo::VoidResult::error(code, outputPath);
+      return paleo::VoidResult::error(
+          code, QCoreApplication::translate("SeismicSectionS4", "无法覆盖已有汇报图（文件可能被占用或只读）：%1").arg(outputPath));
     }
     if (!QFile::rename(tmpPath, outputPath)) {
       QFile::remove(tmpPath);
-      return paleo::VoidResult::error(code, outputPath);
+      return paleo::VoidResult::error(
+          code, QCoreApplication::translate("SeismicSectionS4", "无法完成汇报图保存：%1").arg(outputPath));
     }
     return paleo::VoidResult::ok({});
   };
@@ -351,7 +355,9 @@ paleo::VoidResult exportSectionPresentation(const SeismicSectionObject &section,
   renderPresentationPage(painter, page, section, allSections, sectionImage, options);
   painter.end();
   if (!img.save(outputPath, "PNG")) {
-    return paleo::VoidResult::error(QStringLiteral("presentation.png_failed"), outputPath);
+    return paleo::VoidResult::error(
+        QStringLiteral("presentation.png_failed"),
+        QCoreApplication::translate("SeismicSectionS4", "无法保存 PNG 汇报图：%1").arg(outputPath));
   }
   return paleo::VoidResult::ok({});
 }

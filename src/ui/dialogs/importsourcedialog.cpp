@@ -116,9 +116,20 @@ void ImportSourceDialog::setSources(const QStringList &paths, bool directory)
 }
 void ImportSourceDialog::refresh()
 {
-  m_error->clear(); const bool directory = m_mode->currentIndex() == 1;
-  m_count->setText(directory ? tr("确认后预览目录中的资料。") : tr("已选择 %1 个文件").arg(m_files->count()));
-  m_confirm->setEnabled(directory ? !folder().isEmpty() : m_files->count() > 0);
+  m_error->clear();
+  const bool directory = m_mode->currentIndex() == 1;
+  const bool ready = directory ? !folder().isEmpty() : m_files->count() > 0;
+  if (directory)
+    m_count->setText(ready ? tr("确认后预览目录中的资料。") : tr("请先选择文件夹。"));
+  else
+    m_count->setText(tr("已选择 %1 个文件").arg(m_files->count()));
+  m_confirm->setEnabled(ready);
+  if (ready)
+    m_confirm->setToolTip(tr("进入下一步，核对将要导入的资料。"));
+  else if (directory)
+    m_confirm->setToolTip(tr("请先选择文件夹。"));
+  else
+    m_confirm->setToolTip(tr("请先选择资料文件。"));
 }
 void ImportSourceDialog::accept()
 {

@@ -4,6 +4,7 @@
 #include "seismic3d_internal.h"
 
 #include <QColor>
+#include <QCoreApplication>
 
 #include <algorithm>
 #include <cmath>
@@ -11,14 +12,22 @@
 namespace seismic {
 
 namespace {
+
+// 显示名走翻译；preset() 仍认源文案，QStringLiteral 调用不用改。
+bool tfPresetIs(const QString &name, const char *id)
+{
+    return name == QString::fromUtf8(id)
+        || name == QCoreApplication::translate("Seismic3DTransferFunction", id);
+}
+
 } // namespace
 
 QStringList Seismic3DTransferFunction::presetNames()
 {
-    return {QStringLiteral("均匀半透明"),
-            QStringLiteral("双峰高亮"),
-            QStringLiteral("正峰体"),
-            QStringLiteral("递进不透明")};
+    return {QCoreApplication::translate("Seismic3DTransferFunction", "均匀半透明"),
+            QCoreApplication::translate("Seismic3DTransferFunction", "双峰高亮"),
+            QCoreApplication::translate("Seismic3DTransferFunction", "正峰体"),
+            QCoreApplication::translate("Seismic3DTransferFunction", "递进不透明")};
 }
 
 Seismic3DTransferFunction Seismic3DTransferFunction::preset(const QString &name)
@@ -27,14 +36,14 @@ Seismic3DTransferFunction Seismic3DTransferFunction::preset(const QString &name)
     const auto stop = [](float pos, const QColor &c, float alpha) {
         return Seismic3DTfStop{pos, c.rgba(), alpha};
     };
-    if (name == QStringLiteral("均匀半透明"))
+    if (tfPresetIs(name, "均匀半透明"))
     {
         // 软体透视：全值域低不透明度，适合整体构造浏览
         tf.setStops({stop(0.0f, QColor(25, 118, 210), 0.28f),
                      stop(0.5f, QColor(255, 255, 255), 0.16f),
                      stop(1.0f, QColor(220, 38, 38), 0.28f)});
     }
-    else if (name == QStringLiteral("双峰高亮"))
+    else if (tfPresetIs(name, "双峰高亮"))
     {
         // 挖空中段、只留强负/强正反射（河道/礁体侦察）
         tf.setStops({stop(0.0f, QColor(25, 118, 210), 0.85f),
@@ -42,7 +51,7 @@ Seismic3DTransferFunction Seismic3DTransferFunction::preset(const QString &name)
                      stop(0.66f, QColor(226, 150, 150), 0.0f),
                      stop(1.0f, QColor(220, 38, 38), 0.85f)});
     }
-    else if (name == QStringLiteral("正峰体"))
+    else if (tfPresetIs(name, "正峰体"))
     {
         // 压制负反射、亮出正反射（亮点/流体检波）
         tf.setStops({stop(0.0f, QColor(25, 118, 210), 0.0f),

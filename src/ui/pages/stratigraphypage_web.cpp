@@ -267,7 +267,10 @@ void StratigraphyPage::showCrosswellDialog() {
     okBtn->setText(tr("开始连井"));
   auto *lastBtn = buttons->addButton(tr("查看上次连井报告…"), QDialogButtonBox::ActionRole);
   const auto lastResult = m_workflow->webResult();
-  lastBtn->setEnabled(lastResult.value("kind").toString() == QStringLiteral("crosswell"));
+  const bool hasReport = lastResult.value("kind").toString() == QStringLiteral("crosswell");
+  lastBtn->setEnabled(hasReport);
+  lastBtn->setToolTip(hasReport ? tr("打开最近一次多井连井的匹配与冲突报告")
+                                : tr("还没有连井报告，完成一次多井连井后再查看"));
   connect(lastBtn, &QPushButton::clicked, &dialog, [this, lastResult] { showWebCrosswell(lastResult); });
   layout->addWidget(buttons);
   connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
@@ -289,7 +292,11 @@ void StratigraphyPage::showCrosswellDialog() {
 
   const auto refreshPreflight = [&]() {
     const auto req = readRequest();
-    minScoreSpin->setEnabled(req.method != StratigraphyCrosswellMethod::TopDownOrdinal);
+    const bool scoreOn = req.method != StratigraphyCrosswellMethod::TopDownOrdinal;
+    minScoreSpin->setEnabled(scoreOn);
+    minScoreSpin->setToolTip(scoreOn
+        ? tr("特征序贯匹配的最低相似分；低于此值的井对不建立连线")
+        : tr("序位对应按旋回序号对齐，不使用相似阈值"));
     const auto pre = m_workflow->preflightCrosswell(req);
     summary->setText(pre.summary);
     orderLabel->setText(pre.plannedOrderNames.isEmpty()

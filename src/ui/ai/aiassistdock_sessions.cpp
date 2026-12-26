@@ -48,8 +48,7 @@ void AiAssistDock::rebuildSessionCombo(
     } else {
       label = tr("档案异常（%2）：%1")
                 .arg(displayNameOf(recent),
-                     recent.diagnostic.isEmpty() ? QStringLiteral("invalid")
-                                                 : recent.diagnostic);
+                     recent.diagnostic.isEmpty() ? tr("无效") : recent.diagnostic);
     }
     m_sessions->addItem(label);
     m_sessionIds.append(recent.id);

@@ -90,7 +90,7 @@ WorkbenchTitleBar::WorkbenchTitleBar(QWidget *parent)
   m_unsavedLabel = new QLabel(tr("未保存"), this);
   m_unsavedLabel->setObjectName(QStringLiteral("workbenchUnsavedLabel"));
   m_unsavedLabel->setFont(PaleoTheme::bodyFont(t.labelPt));
-  applyLabelColor(m_unsavedLabel, t.warningText);
+  PaleoTheme::styleTextRole(m_unsavedLabel, PaleoTheme::TextRole::Warning);
   m_unsavedLabel->setVisible(false);
   h->addWidget(m_unsavedLabel);
 

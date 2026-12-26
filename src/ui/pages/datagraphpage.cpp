@@ -47,6 +47,34 @@
 #include <cmath>
 
 using namespace paleo::datagraph;
+
+namespace {
+void syncActionTip(QWidget *widget, bool enabled, const QString &usage, const QString &reason)
+{
+  widget->setEnabled(enabled);
+  widget->setToolTip(enabled ? usage : reason);
+}
+void syncDataGraphBack(QToolButton *back, bool hasHistory)
+{
+  const QString tip = hasHistory
+                          ? QCoreApplication::translate("DataGraphPage", "返回上一图谱")
+                          : QCoreApplication::translate("DataGraphPage", "没有可返回的图谱");
+  back->setEnabled(hasHistory);
+  back->setToolTip(tip);
+  back->setAccessibleName(tip);
+}
+void syncDataGraphExport(QToolButton *button, bool busy, bool hasNodes)
+{
+  const bool on = !busy && hasNodes;
+  const QString tip = on ? QCoreApplication::translate("DataGraphPage", "导出当前图谱")
+                     : busy ? QCoreApplication::translate("DataGraphPage", "正在计算图谱，完成后才能导出")
+                            : QCoreApplication::translate("DataGraphPage", "当前图谱没有可导出的节点");
+  button->setEnabled(on);
+  button->setToolTip(tip);
+  button->setAccessibleName(tip);
+}
+} // namespace
+
 DataGraphPage::DataGraphPage(QWidget *parent)
     : QWidget(parent) {
   setObjectName(QStringLiteral("dataGraphPage"));
@@ -108,7 +136,7 @@ DataGraphPage::DataGraphPage(QWidget *parent)
   m_search->addAction(PaleoTheme::graphIcon(QStringLiteral("dataGraphSearch")),
                       QLineEdit::LeadingPosition);
   m_back = iconButton("dataGraphBack", "mActionUndo.svg", tr("返回上一图谱"));
-  m_back->setEnabled(false);
+  syncDataGraphBack(m_back, false);
   m_depth = new QSpinBox(bar);
   m_depth->setObjectName(QStringLiteral("dataGraphDepth"));
   m_depth->setRange(1, 6);
@@ -175,7 +203,7 @@ DataGraphPage::DataGraphPage(QWidget *parent)
     }
     request();
     m_restoring = false;
-    m_back->setEnabled(!m_backHistory.isEmpty());
+    syncDataGraphBack(m_back, !m_backHistory.isEmpty());
   });
   connect(m_export, &QToolButton::clicked, this, [this] {
     QFileDialog dialog(this, tr("导出当前图谱与生成证据"));
@@ -274,13 +302,14 @@ void DataGraphPage::setWorkflow(DataGraphWorkflow *workflow)
             m_busy = busy;
             m_cancel->setEnabled(busy); m_cancel->setVisible(busy);
             m_view->setEnabled(!busy);
-            if (busy)
+            if (busy) {
               for (auto *b : {m_open, m_locate, m_folder, m_trace, m_impact, m_related,
                               m_map, m_reference, m_wells, m_manage})
-                b->setEnabled(false);
-            else
+                syncActionTip(b, false, QString(), tr("正在计算图谱"));
+              updateGraphPanels();
+            } else
               selectNode(m_selected, false);
-            m_export->setEnabled(!busy && !m_graph.nodes.isEmpty());
+            syncDataGraphExport(m_export, busy, !m_graph.nodes.isEmpty());
           });
   connect(m_cancel, &QToolButton::clicked, m_workflow, &DataGraphWorkflow::cancel);
   m_workflow->setContext(m_doc ? m_doc->catalog() : nullptr,
@@ -384,7 +413,7 @@ void DataGraphPage::refresh() {
     m_backHistory.clear();
     m_hasQuery = false;
     m_featureEvidence.clear();
-    m_back->setEnabled(false);
+    syncDataGraphBack(m_back, false);
     render({});
   }
   if (m_workflow)
@@ -428,7 +457,7 @@ void DataGraphPage::request() {
   }
   m_queryState = q;
   m_hasQuery = true;
-  m_back->setEnabled(!m_backHistory.isEmpty());
+  syncDataGraphBack(m_back, !m_backHistory.isEmpty());
   if (!m_workflow) { m_status->setText(tr("资料图谱编排未注入，无法查询")); return; }
   m_workflow->request(q);
 }
@@ -522,6 +551,7 @@ void DataGraphPage::render(const Graph &graph) {
                             : QString()));
   m_summary->setToolTip(m_summary->text());
   m_summary->setText(tr("实体 %1　文件 %2　关系 %3").arg(graph.totalEntities).arg(graph.totalAssets).arg(graph.edges.size()));
+  syncDataGraphExport(m_export, m_busy, !graph.nodes.isEmpty());
   updateGraphPanels();
   if (!graph.message.isEmpty())
     m_status->setText(graph.message);
@@ -538,8 +568,7 @@ void DataGraphPage::rebuildGraphEdges() {
     const auto pair = qMakePair(e.source, e.target);
     const double bend = (lanes[pair]++ - (totals[pair] - 1) / 2.0) * PaleoTheme::tokens().spacingLg * 2;
     auto *item = addDataGraphEdge(m_scene, m_items[e.source], m_items[e.target], e, bend);
-    item->setToolTip(
-        (e.label + QStringLiteral("\n依据：") + e.provenance).toHtmlEscaped());
+    item->setToolTip(tr("%1\n依据：%2").arg(e.label, e.provenance).toHtmlEscaped());
     item->setData(0, e.unresolved);
     item->setData(1, e.source);
     item->setData(2, e.target);
@@ -608,14 +637,25 @@ void DataGraphPage::selectNode(const Node &node, bool navigate) {
                     node.kind != Kind::Group &&
                     !m_presentation.removedIds.contains(node.assetId) &&
                     !m_presentation.removedIds.contains(node.entityId);
-  m_open->setEnabled(real && !node.assetId.isEmpty());
-  m_locate->setEnabled(real &&
-                       (!node.assetId.isEmpty() || !node.entityId.isEmpty()));
-  m_folder->setEnabled(real && !selectedPath().isEmpty());
-  m_trace->setEnabled(real && !node.assetId.isEmpty());
-  m_impact->setEnabled(real && (!node.versionId.isEmpty() || !node.evidence.value("source_version").toString().isEmpty()));
-  m_impact->setToolTip(m_impact->isEnabled() ? tr("查询已登记的直接依赖和派生下游；空间影响未确定的成果显示为待复核风险") : tr("请选择具有已保存来源版本的节点"));
-  m_related->setEnabled(real && !node.id.isEmpty());
+  const QString busyReason = tr("正在计算图谱");
+  syncActionTip(m_open, real && !node.assetId.isEmpty(),
+                tr("预览当前选择的文件或版本"),
+                m_busy ? busyReason : tr("请选择可预览的文件或版本"));
+  syncActionTip(m_locate, real && (!node.assetId.isEmpty() || !node.entityId.isEmpty()),
+                tr("在数据管理中定位当前选择"),
+                m_busy ? busyReason : tr("请选择一份资料或一个实体"));
+  syncActionTip(m_folder, real && !selectedPath().isEmpty(),
+                tr("打开文件所在目录"),
+                m_busy ? busyReason : tr("当前选择没有可打开的文件路径"));
+  syncActionTip(m_trace, real && !node.assetId.isEmpty(),
+                tr("追溯这个成果的来源"), m_busy ? busyReason : tr("请选择一份资料"));
+  syncActionTip(m_impact,
+                real && (!node.versionId.isEmpty() ||
+                         !node.evidence.value("source_version").toString().isEmpty()),
+                tr("查询已登记的直接依赖和派生下游；空间影响未确定的成果显示为待复核风险"),
+                m_busy ? busyReason : tr("请选择具有已保存来源版本的节点"));
+  syncActionTip(m_related, real && !node.id.isEmpty(), tr("展开这个节点的关联"),
+                m_busy ? busyReason : tr("请先选择一个节点"));
   const auto version =
       m_doc && m_doc->catalog() && real
           ? (node.versionId.isEmpty()
@@ -625,16 +665,16 @@ void DataGraphPage::selectNode(const Node &node, bool navigate) {
   const bool product = version.extra.value("mapping_product").toBool() &&
                        (version.extra.value("layer_type") == "vector" ||
                         version.extra.value("layer_type") == "raster");
-  m_map->setEnabled(product || (real && !node.featureUid.isEmpty()));
-  m_reference->setEnabled(product);
-  m_wells->setEnabled(
-      product &&
-      (version.extra.value("kind") == "wells_prediction" ||
-       version.extra.value("result_kind") == "formation_prediction"));
-  m_manage->setEnabled(real && !node.assetId.isEmpty());
-  for (auto *b : {m_map, m_reference, m_wells})
-    b->setToolTip(b->isEnabled() ? tr("打开当前选择的真实保存版本")
-                                 : tr("请选择已登记的相应图件版本"));
+  const QString mapUse = tr("打开当前选择的真实保存版本");
+  const QString mapIdle = m_busy ? busyReason : tr("请选择已登记的相应图件版本");
+  syncActionTip(m_map, product || (real && !node.featureUid.isEmpty()), mapUse, mapIdle);
+  syncActionTip(m_reference, product, mapUse, mapIdle);
+  syncActionTip(m_wells,
+                product && (version.extra.value("kind") == "wells_prediction" ||
+                            version.extra.value("result_kind") == "formation_prediction"),
+                mapUse, mapIdle);
+  syncActionTip(m_manage, real && !node.assetId.isEmpty(), tr("打开文件或版本操作"),
+                m_busy ? busyReason : tr("请选择一份资料"));
   updateGraphPanels();
   if (!navigate || !real)
     return;

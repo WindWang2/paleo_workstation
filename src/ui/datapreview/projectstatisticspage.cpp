@@ -175,9 +175,11 @@ ProjectStatisticsPage::ProjectStatisticsPage(CatalogQuery catalog, PreviewDocSer
   titles->addWidget(textLabel(tr("数据总览与项目进度 · 随已登记资料更新"), body, true));
   header->addLayout(titles, 1);
   auto *map = new QPushButton(tr("打开全景地图"), body);
-  map->setToolTip(tr("打开带完整工具的工区全景地图页"));
+  const bool catalogOpen = catalog && catalog->isOpen();
+  map->setToolTip(catalogOpen ? tr("打开带完整工具的工区全景地图页")
+                              : tr("先打开工程，才能看工区全景地图"));
   map->setObjectName("dashboardOpenMap");
-  map->setEnabled(catalog && catalog->isOpen());
+  map->setEnabled(catalogOpen);
   connect(map, &QPushButton::clicked, this, &ProjectStatisticsPage::surveyMapRequested);
   header->addWidget(map);
   m_content->addLayout(header);
@@ -237,7 +239,12 @@ void ProjectStatisticsPage::refresh()
   const auto data = ProjectAreaSummary::snapshot(m_catalog);
   const bool ready = !data.isEmpty();
   const auto locale = QLocale();
-  findChild<QPushButton *>("dashboardOpenMap")->setEnabled(ready);
+  auto *openMap = findChild<QPushButton *>("dashboardOpenMap");
+  openMap->setEnabled(ready);
+  openMap->setToolTip(ready ? tr("打开带完整工具的工区全景地图页")
+                            : ((m_catalog && m_catalog->isOpen())
+                                   ? tr("统计数据还没就绪，暂时不能打开全景地图")
+                                   : tr("先打开工程，才能看工区全景地图")));
   // 数据变了（导入/编辑）→ 三视图范围置脏重取（服务侧按库 stamp 缓存）。
   m_rangesFetched = false;
   const auto number = [&](const char *key)

@@ -94,6 +94,8 @@ PythonReplPanel::PythonReplPanel(PythonConsoleController *controller,
             appendSystem(reason);
             refresh();
           });
+  connect(m_controller, &PythonConsoleController::interpreterChanged, this,
+          [this](const QString &) { refresh(); });
 
   refresh();
 }
@@ -101,10 +103,39 @@ PythonReplPanel::PythonReplPanel(PythonConsoleController *controller,
 void PythonReplPanel::refresh()
 {
   const bool running = m_controller->replRunning();
+  const bool hasInterpreter = !m_controller->interpreter().isEmpty();
   m_input->setEnabled(running);
   m_stopButton->setEnabled(running);
-  // 解释器缺失时启动禁用（服务会诚实报 startFailed，这里先挡一步）。
-  m_startButton->setEnabled(!running && !m_controller->interpreter().isEmpty());
+  // 解释器缺失时启动禁用；原因在状态行和 tooltip，不靠 startFailed。
+  m_startButton->setEnabled(!running && hasInterpreter);
+
+  const QString missing =
+      tr("未找到 Python 解释器——请安装 Python 3，或设置 PALEO_PYTHON "
+         "环境变量后点「重新检测」");
+  const QString notRunning = tr("会话未启动");
+  if (running)
+  {
+    m_startButton->setToolTip(tr("会话运行中：%1").arg(m_controller->interpreter()));
+    m_stopButton->setToolTip(tr("停止"));
+    m_input->setToolTip(tr("输入 Python 语句，回车执行"));
+    m_input->setPlaceholderText(tr("输入 Python 语句，回车执行"));
+    return;
+  }
+  m_stopButton->setToolTip(notRunning);
+  if (!hasInterpreter)
+  {
+    m_status->setText(tr("找不到可用的 Python 解释器（可设 PALEO_PYTHON 指定）"));
+    m_startButton->setToolTip(missing);
+    m_input->setToolTip(missing);
+    m_input->setPlaceholderText(notRunning);
+    return;
+  }
+  if (m_status->text() ==
+      tr("找不到可用的 Python 解释器（可设 PALEO_PYTHON 指定）"))
+    m_status->setText(notRunning);
+  m_startButton->setToolTip(tr("启动会话"));
+  m_input->setToolTip(notRunning);
+  m_input->setPlaceholderText(notRunning);
 }
 
 void PythonReplPanel::appendText(const QString &text, bool stderrChannel)

@@ -201,13 +201,9 @@ void CurveTrack::paintHeader(QPainter &painter, const QRectF &headerRect, double
       painter.drawLine(QPointF(rowRect.left() + 2, rowRect.center().y()),
                        QPointF(rowRect.left() + 16, rowRect.center().y()));
 
-      // 曲线名与单位
+      // 曲线名与量程分列，窄道并排、行高够时上下排，互不重叠。
       painter.setPen(c.color);
       const QString nameUnit = c.unit.isEmpty() ? c.name : QStringLiteral("%1(%2)").arg(c.name, c.unit);
-      painter.drawText(QRectF(rowRect.left() + 20, rowRect.top(), rowRect.width() * 0.5, rowRect.height()),
-                       Qt::AlignLeft | Qt::AlignVCenter, nameUnit);
-
-      // 量程刻度范围与实时读数
       const auto formatVal = [](float v) {
         if (!std::isfinite(v)) return QStringLiteral("NaN");
         if (std::abs(v) >= 10000.0f || (std::abs(v) < 0.01f && v != 0.0f))
@@ -222,8 +218,22 @@ void CurveTrack::paintHeader(QPainter &painter, const QRectF &headerRect, double
         const float val = c.valueAtDepth(static_cast<float>(currentDepth));
         scaleText = QStringLiteral("%1 [%2]").arg(formatVal(val), scaleText);
       }
-      painter.drawText(QRectF(rowRect.left() + rowRect.width() * 0.45, rowRect.top(), rowRect.width() * 0.53, rowRect.height()),
-                       Qt::AlignRight | Qt::AlignVCenter, scaleText);
+      const QFontMetrics fm(painter.font());
+      const qreal textLeft = rowRect.left() + 20.0;
+      const qreal textWidth = qMax<qreal>(0.0, rowRect.right() - textLeft);
+      const bool stacked = rowRect.height() >= fm.lineSpacing() * 2.0;
+      const QRectF nameRect = stacked
+          ? QRectF(textLeft, rowRect.top(), textWidth, rowRect.height() * 0.5)
+          : QRectF(textLeft, rowRect.top(), textWidth * 0.5, rowRect.height());
+      const QRectF scaleRect = stacked
+          ? QRectF(textLeft, nameRect.bottom(), textWidth, qMax<qreal>(0.0, rowRect.bottom() - nameRect.bottom()))
+          : QRectF(nameRect.right(), rowRect.top(), textWidth * 0.5, rowRect.height());
+      const int nameBudget = qMax(0, static_cast<int>(nameRect.width()));
+      const int scaleBudget = qMax(0, static_cast<int>(scaleRect.width()));
+      painter.drawText(nameRect, Qt::AlignLeft | Qt::AlignVCenter,
+                       fm.elidedText(nameUnit, Qt::ElideRight, nameBudget));
+      painter.drawText(scaleRect, Qt::AlignRight | Qt::AlignVCenter,
+                       fm.elidedText(scaleText, Qt::ElideLeft, scaleBudget));
     }
   }
 

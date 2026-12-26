@@ -34,6 +34,29 @@
 
 using namespace paleo::pagesinternal;
 
+namespace {
+QString assetTypeDisplay(const QString &t)
+{
+  if (t == QLatin1String("well_log"))
+    return DataListPanel::tr("测井曲线 (well_log)");
+  if (t == QLatin1String("well_head"))
+    return DataListPanel::tr("井位/井身 (well_head)");
+  if (t == QLatin1String("tops"))
+    return DataListPanel::tr("井分层 (tops)");
+  if (t == QLatin1String("time_depth"))
+    return DataListPanel::tr("时深关系 (time_depth)");
+  if (t == QLatin1String("seismic"))
+    return DataListPanel::tr("地震数据 (seismic)");
+  if (t == QLatin1String("horizon"))
+    return DataListPanel::tr("层位解释 (horizon)");
+  if (t == QLatin1String("boundary"))
+    return DataListPanel::tr("边界/相图 (boundary)");
+  if (t == QLatin1String("auxiliary") || t == QLatin1String("reference"))
+    return DataListPanel::tr("辅助/综合图 (auxiliary)");
+  return PaleoFolderConfirm::folderTypeLabel(t);
+}
+} // namespace
+
 paleo::datagraph::Presentation DataListPanel::graphPresentation() const
 {
   paleo::datagraph::Presentation out;
@@ -79,18 +102,7 @@ void DataListPanel::refreshAssetTable()
     typeFilter->clear();
     typeFilter->addItem(tr("所有类型"), QString());
     for (const QString &t : types)
-    {
-      QString label = PaleoFolderConfirm::folderTypeLabel(t);
-      if (t == QLatin1String("well_log")) label = tr("测井曲线 (well_log)");
-      else if (t == QLatin1String("well_head")) label = tr("井位/井身 (well_head)");
-      else if (t == QLatin1String("tops")) label = tr("井分层 (tops)");
-      else if (t == QLatin1String("time_depth")) label = tr("时深关系 (time_depth)");
-      else if (t == QLatin1String("seismic")) label = tr("地震数据 (seismic)");
-      else if (t == QLatin1String("horizon")) label = tr("层位解释 (horizon)");
-      else if (t == QLatin1String("boundary")) label = tr("边界/相图 (boundary)");
-      else if (t == QLatin1String("auxiliary") || t == QLatin1String("reference")) label = tr("辅助/综合图 (auxiliary)");
-      typeFilter->addItem(label, t);
-    }
+      typeFilter->addItem(assetTypeDisplay(t), t);
     typeFilter->setCurrentIndex(qMax(0, typeFilter->findData(keep)));
   }
   refreshTagCloud();
@@ -145,7 +157,7 @@ void DataListPanel::renderAssetPage()
     const QString shownType = m_typeOv.overriddenType(a.id).isEmpty()
                                   ? a.type
                                   : m_typeOv.overriddenType(a.id);
-    table->setItem(r, 1, new QTableWidgetItem(shownType));
+    table->setItem(r, 1, new QTableWidgetItem(assetTypeDisplay(shownType)));
 
     // ---- 关联列 ----------------------------------------------------------
     QStringList parts;    // item 文本（控件行也保留，便于检索与断言）
@@ -272,10 +284,10 @@ void DataListPanel::renderAssetPage()
       auto *attach = new QPushButton(isWell ? tr("挂到这口井") : tr("挂接关联"), browse);
       attach->setObjectName(QStringLiteral("attachLinkButton"));
       attach->setEnabled(false); // 选到实体才放闸
-      if (combo->count() <= 1)
-        attach->setToolTip(tr("工程里还没有可挂的实体"));
+      attach->setToolTip(combo->count() <= 1 ? tr("工程里还没有可挂的实体") : tr("请先选择要挂接的实体"));
       connect(combo, &QComboBox::currentIndexChanged, attach, [combo, attach](int) {
         attach->setEnabled(!combo->currentData().toString().isEmpty());
+        attach->setToolTip(!combo->currentData().toString().isEmpty() ? tr("把这条未决关联挂到所选实体") : combo->count() <= 1 ? tr("工程里还没有可挂的实体") : tr("请先选择要挂接的实体"));
       });
       bl->addWidget(attach);
 

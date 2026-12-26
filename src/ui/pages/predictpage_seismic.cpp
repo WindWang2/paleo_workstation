@@ -105,16 +105,27 @@ void PredictPage::syncSeismicMaskChrome()
   if (!seismic || !scope)
     return;
   const bool interval = scope->currentData().toString() == QLatin1String("interval");
-  if (auto *cov = child<QDoubleSpinBox>(this, "seismicMinCoverageSpin"))
-    cov->setEnabled(interval);
-  if (auto *cap = child<QLabel>(this, "seismicMinCoverageCaption"))
-    cap->setEnabled(interval);
-  if (auto *votes = child<QPlainTextEdit>(this, "seismicVotesEdit"))
-    votes->setEnabled(interval);
-  if (auto *also = child<QCheckBox>(this, "seismicAlsoBindSlices"))
-    also->setEnabled(interval);
-  if (auto *pub = child<QPushButton>(this, "btnPublishSeismicAggregate"))
-    pub->setEnabled(interval);
+  const QString sliceWhy =
+      tr("当前是时间切片，层段项不可用；把范围改为「层段综合（Interval）」");
+  const auto gate = [&](QWidget *w, const QString &usage) {
+    if (!w)
+      return;
+    w->setEnabled(interval);
+    w->setToolTip(interval ? usage : sliceWhy);
+  };
+  gate(child<QDoubleSpinBox>(this, "seismicMinCoverageSpin"),
+       tr("Interval 专用：有效权重 / 总权重低于此值则拒绝发布层段综合。"));
+  gate(child<QLabel>(this, "seismicMinCoverageCaption"),
+       tr("层段综合要求的最低有效权重比"));
+  gate(child<QPlainTextEdit>(this, "seismicVotesEdit"),
+       tr("掩膜内各时间切片的相分类码与有效样点权重；用于切片→层段聚合发布。"));
+  gate(child<QLabel>(this, "seismicVotesCaption"),
+       tr("各切片的相码和权重，只在层段综合时填写"));
+  gate(child<QCheckBox>(this, "seismicAlsoBindSlices"),
+       tr("除 Interval 综合外，为每个有效投票再写一条 Slice 绑定（语义分列）。"));
+  gate(child<QPushButton>(this, "btnPublishSeismicAggregate"),
+       tr("按当前画布分析层段（UnitSelection）将切片投票聚合并写入 DS；"
+          "需选择 Interval 范围。Slice 范围请用运行预测登记切片成果。"));
 }
 
 bool PredictPage::selectPredictionType(const QString &typeId)

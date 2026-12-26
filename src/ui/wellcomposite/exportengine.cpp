@@ -21,6 +21,11 @@ namespace WellComposite
 
 namespace {
 
+QString trExport(const char *text)
+{
+  return QCoreApplication::translate("WellCompositeExport", text);
+}
+
 // 参与导出的道（可见 + 打印开关开）
 QList<std::shared_ptr<WellTrack>> exportableTracks(const WellCompositeCanvas &canvas)
 {
@@ -341,7 +346,7 @@ QImage ExportEngine::renderToImage(const WellCompositeCanvas &canvas,
   if (tracks.isEmpty())
   {
     if (errorOut)
-      *errorOut = QStringLiteral("无可导出的道（全部隐藏或关闭打印）");
+      *errorOut = trExport("无可导出的道（全部隐藏或关闭打印）");
     return QImage();
   }
 
@@ -373,7 +378,7 @@ QImage ExportEngine::renderToImage(const WellCompositeCanvas &canvas,
   if (!p.isActive())
   {
     if (errorOut)
-      *errorOut = QStringLiteral("无法创建位图画布（%1×%2）").arg(img.width()).arg(img.height());
+      *errorOut = trExport("无法创建位图画布（%1×%2）").arg(img.width()).arg(img.height());
     return QImage();
   }
   applyExportRenderHints(p);
@@ -438,7 +443,7 @@ QString ExportEngine::exportCanvas(const WellCompositeCanvas &canvas,
 {
   const QList<std::shared_ptr<WellTrack>> tracks = exportableTracks(canvas);
   if (tracks.isEmpty())
-    return QStringLiteral("无可导出的道（全部隐藏或关闭打印）");
+    return trExport("无可导出的道（全部隐藏或关闭打印）");
 
   const qreal headerRowH = kHeaderRowH;
 
@@ -447,9 +452,9 @@ QString ExportEngine::exportCanvas(const WellCompositeCanvas &canvas,
     QString err;
     const QImage img = renderToImage(canvas, data, opt, &err);
     if (img.isNull())
-      return err.isEmpty() ? QStringLiteral("渲染失败") : err;
+      return err.isEmpty() ? trExport("渲染失败") : err;
     if (!img.save(path))
-      return QStringLiteral("无法写入文件: %1").arg(path);
+      return trExport("无法写入文件: %1").arg(path);
     return QString();
   }
 
@@ -468,7 +473,7 @@ QString ExportEngine::exportCanvas(const WellCompositeCanvas &canvas,
     gen.setTitle(QCoreApplication::translate("WellCompositeExport", "综合柱状图 %1").arg(opt.wellName));
     QPainter p(&gen);
     if (!p.isActive())
-      return QStringLiteral("无法写入文件: %1").arg(path);
+      return trExport("无法写入文件: %1").arg(path);
     applyExportRenderHints(p);
     CurvePenGuard penGuard(tracks);
     if (opt.includeHeader)
@@ -482,7 +487,7 @@ QString ExportEngine::exportCanvas(const WellCompositeCanvas &canvas,
                                        gen.size().width() - 2, legendBlockH), entries);
     }
     if (!p.end())
-      return QStringLiteral("SVG 写入失败: %1").arg(path);
+      return trExport("SVG 写入失败: %1").arg(path);
     return QString();
   }
 
@@ -502,7 +507,7 @@ QString ExportEngine::exportToPagedDevice(const WellCompositeCanvas &canvas,
 {
   const QList<std::shared_ptr<WellTrack>> tracks = exportableTracks(canvas);
   if (tracks.isEmpty())
-    return QStringLiteral("无可导出的道（全部隐藏或关闭打印）");
+    return trExport("无可导出的道（全部隐藏或关闭打印）");
 
   const qreal headerRowH = kHeaderRowH;
 
@@ -510,7 +515,7 @@ QString ExportEngine::exportToPagedDevice(const WellCompositeCanvas &canvas,
   // 设备不可写（路径无权限/磁盘满/打印端口失效）时 QPainter 构造成功但不
   // active——旧实现继续绘制，全部绘制调用静默丢弃后返回空串（=成功）。
   if (!p.isActive())
-    return QStringLiteral("无法打开输出设备（绘图未启动）");
+    return trExport("无法打开输出设备（绘图未启动）");
   applyExportRenderHints(p);
   CurvePenGuard penGuard(tracks);
 
@@ -564,7 +569,7 @@ QString ExportEngine::exportToPagedDevice(const WellCompositeCanvas &canvas,
   }
   // end() 的返回值一并纳入判断：矢量设备（PDF/打印）写入失败时它返回 false
   if (!p.end())
-    return QStringLiteral("写入输出设备失败");
+    return trExport("写入输出设备失败");
   return QString();
 }
 

@@ -66,7 +66,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT WellAttachmentPanel : public QDialog
     void clearAnchorForRow(int row);
     void removeSelected();
     void setStatus(const QString &text, bool success); // 空串 = 清
-    QString statusStyleSheet() const;
+    void syncRowButtons();
 
     // D.4：缩略图缓存键（path|size|mtime——文件被替换即换键重解码）与
     // 后台解码落地。refresh 由 catalog.changed 触发（任何 catalog 变更、

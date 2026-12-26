@@ -716,7 +716,7 @@ void PaleoMainWindow::showAttributeVolumeIn3D(
         !message.isEmpty() ? message
                            : (!preview.error.isEmpty()
                                   ? preview.error
-                                  : QStringLiteral("属性体预览不可用"));
+                                  : tr("属性体预览不可用"));
     if (statusBar())
       statusBar()->showMessage(tr("属性体 3D 显示失败：%1").arg(why), 8000);
     return;

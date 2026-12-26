@@ -534,25 +534,30 @@ void SeismicSectionInspectorWidget::updateWriteState() {
   const bool hasSec = !effectiveSectionId().isEmpty() && m_controller &&
                       m_controller->sectionById(effectiveSectionId()) != nullptr;
   const bool writable = hasSec && !m_readOnly;
-  m_editLineCode->setEnabled(writable);
-  m_editName->setEnabled(writable);
-  m_editStartLabel->setEnabled(writable);
-  m_editEndLabel->setEnabled(writable);
-  m_chkVisibleOnMap->setEnabled(writable);
-  m_btnSaveMeta->setEnabled(writable);
-  m_btnLocateMap->setEnabled(hasSec);
-  m_btnProject3D->setEnabled(hasSec);
-  m_btnRefreshHorizons->setEnabled(writable);
-  m_btnPublishGis->setEnabled(hasSec && !m_readOnly);
-  m_btnExportGeoJson->setEnabled(hasSec);
-  m_btnExportPresentation->setEnabled(hasSec);
-  m_btnAddStratum->setEnabled(writable);
-  m_btnDelStratum->setEnabled(writable);
-  m_btnApplyMarker->setEnabled(writable);
-  m_btnMarkEvidence->setEnabled(writable);
-  m_btnDelMarker->setEnabled(writable);
-  m_btnApplyZone->setEnabled(writable);
-  m_btnDelZone->setEnabled(writable);
+  const QString blocked = !hasSec ? tr("未选择剖面") : tr("只读工程不允许修改");
+  const auto gate = [&](QWidget *w, bool on, const QString &usage) {
+    w->setEnabled(on);
+    w->setToolTip(on ? usage : blocked);
+  };
+  gate(m_editLineCode, writable, tr("编辑剖面编号"));
+  gate(m_editName, writable, tr("编辑剖面名称"));
+  gate(m_editStartLabel, writable, tr("编辑测线起点标注"));
+  gate(m_editEndLabel, writable, tr("编辑测线终点标注"));
+  gate(m_chkVisibleOnMap, writable, tr("在平面图显示或隐藏这条测线"));
+  gate(m_btnSaveMeta, writable, tr("保存剖面元信息"));
+  gate(m_btnLocateMap, hasSec, tr("在平面图定位这条测线"));
+  gate(m_btnProject3D, hasSec, tr("把剖面投影到三维幕帘"));
+  gate(m_btnRefreshHorizons, writable, tr("从层位刷新剖面地层"));
+  gate(m_btnPublishGis, writable, tr("把测线发布为 GIS 图层"));
+  gate(m_btnExportGeoJson, hasSec, tr("导出剖面 GeoJSON 与 CSV"));
+  gate(m_btnExportPresentation, hasSec, tr("导出汇报图"));
+  gate(m_btnAddStratum, writable, tr("新增地层"));
+  gate(m_btnDelStratum, writable, tr("删除所选地层"));
+  gate(m_btnApplyMarker, writable, tr("应用点位修改"));
+  gate(m_btnMarkEvidence, writable, tr("把点位记为证据"));
+  gate(m_btnDelMarker, writable, tr("删除所选点位"));
+  gate(m_btnApplyZone, writable, tr("应用区间修改"));
+  gate(m_btnDelZone, writable, tr("删除所选区间"));
 }
 
 } // namespace seismic

@@ -170,12 +170,26 @@ void WellPredictionPanel::syncEditEnabled() {
   m_save->setToolTip(!writable ? tr("工程处于只读模式，写操作已禁用")
                     : draft ? tr("保存修订版本并登记图件文件")
                             : tr("首次修订自动保留预测原件并切换到修订副本"));
+  const QString applyUse =
+      tr("修订当前井在该地层的预测相；首次修订保留原件并创建副本");
+  QString applyWhy = applyUse;
+  if (!writable)
+    applyWhy = tr("工程处于只读模式，写操作已禁用");
+  else if (m_schema.isEmpty())
+    applyWhy = tr("相表为空，不能修订预测相");
+  else if (!m_applyReady)
+    applyWhy = tr("请先在层段表选中一层段，再应用预测相");
   m_apply->setEnabled(writable && m_applyReady);
-  m_apply->setToolTip(!writable ? tr("工程处于只读模式，写操作已禁用")
-                                : tr("修订当前井在该地层的预测相；首次修订保留原件并创建副本"));
+  m_apply->setToolTip(applyWhy);
+  const QString comboUse = tr("选择该井当前地层的预测相；首次修改会创建修订副本");
   for (int i = 0; i < (m_list ? m_list->rowCount() : 0); ++i)
-    if (auto *combo = qobject_cast<QComboBox *>(m_list->cellWidget(i, 1)))
-      combo->setEnabled(writable && !m_schema.isEmpty());
+    if (auto *combo = qobject_cast<QComboBox *>(m_list->cellWidget(i, 1))) {
+      const bool on = writable && !m_schema.isEmpty();
+      combo->setEnabled(on);
+      combo->setToolTip(on ? comboUse
+                           : !writable ? tr("工程处于只读模式，写操作已禁用")
+                                       : tr("相表为空，不能修改该井的预测相"));
+    }
 }
 void WellPredictionPanel::clear() { setResult({}, {}, {}); }
 void WellPredictionPanel::setResult(const QString &id,

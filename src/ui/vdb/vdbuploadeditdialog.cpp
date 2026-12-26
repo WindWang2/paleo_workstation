@@ -95,8 +95,7 @@ VdbUploadEditDialog::VdbUploadEditDialog(QWidget *parent) : QDialog(parent) {
   m_strataLevel = new QComboBox(m_strataGroup);
   m_strataLevel->setObjectName(QStringLiteral("vdbEditStrataLevel"));
   m_strataLevel->setEditable(true);
-  m_strataLevel->addItems({QStringLiteral("群"), QStringLiteral("组"), QStringLiteral("段"),
-                           QStringLiteral("亚段"), QStringLiteral("砂组"), QStringLiteral("小层")});
+  m_strataLevel->addItems({tr("群"), tr("组"), tr("段"), tr("亚段"), tr("砂组"), tr("小层")});
   strataForm->addRow(tr("井筒名"), m_wellbore);
   strataForm->addRow(tr("层底 MD (m)"), m_bottomMd);
   strataForm->addRow(tr("地层级别"), m_strataLevel);
@@ -168,7 +167,7 @@ void VdbUploadEditDialog::setSingleItem(const VdbExchangeWorkflow::UploadItemInp
   if (isStrata) {
     m_wellbore->setText(item.wellboreName);
     m_bottomMd->setText(item.hasBottomMd ? QString::number(item.bottomMd, 'f', 2) : QString());
-    m_strataLevel->setCurrentText(item.strataLevel.isEmpty() ? QStringLiteral("组") : item.strataLevel);
+    m_strataLevel->setCurrentText(item.strataLevel.isEmpty() ? tr("组") : item.strataLevel);
   }
   resize(500, isStrata ? 440 : 300);
 }

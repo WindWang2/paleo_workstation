@@ -154,6 +154,7 @@ void AiAssistDock::buildSessionHeader(QVBoxLayout *layout) {
   more->setPopupMode(QToolButton::InstantPopup);
   auto *menu = new QMenu(more);
   menu->setObjectName(QStringLiteral("aiAssistantMoreMenu"));
+  menu->setToolTipsVisible(true);
   more->setMenu(menu);
 
   m_resend = menu->addAction(tr("重发上一条消息"));

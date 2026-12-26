@@ -42,6 +42,15 @@ QString formatExtent( const QgsRectangle &ext )
   return QObject::tr( "%1 × %2" )
       .arg( QString::number( ext.width(), 'f', 0 ), QString::number( ext.height(), 'f', 0 ) );
 }
+
+void syncManualRangeTip( QDoubleSpinBox *minSpin, QDoubleSpinBox *maxSpin, bool manual )
+{
+  const QString blocked = QObject::tr( "切到「手动」拉伸后才能改值域" );
+  minSpin->setEnabled( manual );
+  maxSpin->setEnabled( manual );
+  minSpin->setToolTip( manual ? QObject::tr( "手动拉伸的下限" ) : blocked );
+  maxSpin->setToolTip( manual ? QObject::tr( "手动拉伸的上限" ) : blocked );
+}
 } // namespace
 
 PreviewTocPanel::PreviewTocPanel( QWidget *parent )
@@ -134,7 +143,7 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
     {
       s->setRange( -1e12, 1e12 );
       s->setDecimals( 3 );
-      s->setEnabled( false );
+      s->setEnabled( false ); s->setToolTip( QObject::tr( "切到「手动」拉伸后才能改值域" ) );
       s->setFont( PaleoTheme::monoFont() );
     }
     rangeLay->addWidget( m_minSpin );
@@ -220,7 +229,7 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
     m_attrTableBtn = new QPushButton( QObject::tr( "属性表" ), row );
     m_attrTableBtn->setObjectName( QStringLiteral( "tocAttrTableBtn" ) );
     m_attrTableBtn->setEnabled( false );
-    m_attrTableBtn->setToolTip( QObject::tr( "打开全表浏览（分页/排序/列过滤）" ) );
+    m_attrTableBtn->setToolTip( QObject::tr( "未选中矢量图层，不能打开属性表" ) );
     connect( m_attrTableBtn, &QPushButton::clicked, this, [this] {
       if ( auto *vl = qobject_cast<QgsVectorLayer *>( currentLayer() ) )
         emit attributeTableRequested( vl ); // D7.3
@@ -267,8 +276,8 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
   connect( m_stretchCombo, &QComboBox::currentIndexChanged, this, [this, rasterChanged]( int ) {
     const bool manual = m_stretchCombo->currentData().toInt() ==
                         int( PreviewRasterAnalysis::Stretch::Manual );
-    m_minSpin->setEnabled( manual );
-    m_maxSpin->setEnabled( manual );
+    syncManualRangeTip( m_minSpin, m_maxSpin,
+                        manual );
     rasterChanged();
   } );
   connect( m_invertCheck, &QCheckBox::toggled, this, rasterChanged );
@@ -506,7 +515,12 @@ void PreviewTocPanel::rebuildQuickPanel()
 {
   QgsMapLayer *l = currentLayer();
   m_removeBtn->setEnabled( l != nullptr );
-  m_attrTableBtn->setEnabled( qobject_cast<QgsVectorLayer *>( l ) != nullptr );
+  const bool vectorLayer = qobject_cast<QgsVectorLayer *>( l ) != nullptr;
+  m_attrTableBtn->setEnabled( vectorLayer );
+  m_attrTableBtn->setToolTip( vectorLayer
+                                  ? QObject::tr( "打开全表浏览（分页/排序/列过滤）" )
+                                  : ( l ? QObject::tr( "当前层不是矢量，没有属性表" )
+                                        : QObject::tr( "未选中图层，不能打开属性表" ) ) );
   if ( !l )
   {
     m_quickPanel->setCurrentIndex( 0 );
@@ -531,14 +545,15 @@ void PreviewTocPanel::rebuildQuickPanel()
             // 读取失败/取消也必须清值：留着 min/max 描述的是上一图层（诚实状态）。
             m_minSpin->setValue(0);
             m_maxSpin->setValue(0);
-            const QString tip = QObject::tr("统计不可用：栅格读取失败");
+            const QString tip = m_minSpin->isEnabled()
+                                    ? QObject::tr("统计不可用：栅格读取失败")
+                                    : QObject::tr("切到「手动」拉伸后才能改值域");
             m_minSpin->setToolTip(tip);
             m_maxSpin->setToolTip(tip);
           } else {
             m_minSpin->setValue(sum.min);
             m_maxSpin->setValue(sum.max);
-            m_minSpin->setToolTip(QString());
-            m_maxSpin->setToolTip(QString());
+            syncManualRangeTip(m_minSpin, m_maxSpin, m_minSpin->isEnabled());
           }
           m_suppressSignals = suppressed;
         });
@@ -622,8 +637,7 @@ void PreviewTocPanel::applyRasterStyle( QgsRasterLayer *rl )
           m_invertCheck->setChecked(m_committedInvert);
           const bool manual = m_stretchCombo->currentData().toInt() ==
                               int(PreviewRasterAnalysis::Stretch::Manual);
-          m_minSpin->setEnabled(manual);
-          m_maxSpin->setEnabled(manual);
+          syncManualRangeTip(m_minSpin, m_maxSpin, manual);
           if (manual)
           {
             m_minSpin->setValue(m_committedManualMin);

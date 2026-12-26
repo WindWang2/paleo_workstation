@@ -135,10 +135,15 @@ namespace
 
         if ( !multiPage )
         {
+          const QString reason = tr( "版面只有一页，不能改页面范围" );
           m_currentRadio->setEnabled( false );
           m_rangeRadio->setEnabled( false );
           m_fromSpin->setEnabled( false );
           m_toSpin->setEnabled( false );
+          m_currentRadio->setToolTip( reason );
+          m_rangeRadio->setToolTip( reason );
+          m_fromSpin->setToolTip( reason );
+          m_toSpin->setToolTip( reason );
         }
         else
         {
@@ -146,10 +151,17 @@ namespace
           group->addButton( allRadio );
           group->addButton( m_currentRadio );
           group->addButton( m_rangeRadio );
-          connect( m_rangeRadio, &QRadioButton::toggled, m_fromSpin, &QSpinBox::setEnabled );
-          connect( m_rangeRadio, &QRadioButton::toggled, m_toSpin, &QSpinBox::setEnabled );
-          m_fromSpin->setEnabled( false );
-          m_toSpin->setEnabled( false );
+          const QString locked = tr( "先选择「页面范围」再填写起止页" );
+          const QString fromUsage = tr( "范围起始页（含）" );
+          const QString toUsage = tr( "范围结束页（含）" );
+          const auto syncEnds = [this, locked, fromUsage, toUsage]( bool on ) {
+            m_fromSpin->setEnabled( on );
+            m_toSpin->setEnabled( on );
+            m_fromSpin->setToolTip( on ? fromUsage : locked );
+            m_toSpin->setToolTip( on ? toUsage : locked );
+          };
+          connect( m_rangeRadio, &QRadioButton::toggled, this, syncEnds );
+          syncEnds( false );
         }
 
         auto *buttons = new QDialogButtonBox( QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this );
@@ -310,11 +322,19 @@ void PaleoLayoutExportActions::runExportUi( Format format )
 void PaleoLayoutExportActions::setInFlight( bool inFlight )
 {
   m_inFlight = inFlight;
-  for ( QAction *action : { m_pngAction, m_pdfAction, m_svgAction, m_tiffAction } )
-  {
-    if ( action )
-      action->setEnabled( !inFlight && (action != m_tiffAction || PaleoLayoutExport::formatAvailable(Format::Tiff)) );
-  }
+  const QString busy = tr( "已有导出正在进行" );
+  const QString noTiff = tr( "当前环境缺少 TIFF 图像编码器" );
+  const auto apply = [&]( QAction *action, const QString &usage, bool formatOk ) {
+    if ( !action )
+      return;
+    action->setEnabled( !inFlight && formatOk );
+    action->setToolTip( inFlight ? busy : ( formatOk ? usage : noTiff ) );
+  };
+  apply( m_pngAction, tr( "把当前版面导出为 PNG" ), true );
+  apply( m_pdfAction, tr( "把当前版面导出为 PDF" ), true );
+  apply( m_svgAction, tr( "把当前版面导出为 SVG" ), true );
+  apply( m_tiffAction, tr( "把当前版面导出为 TIFF" ),
+         PaleoLayoutExport::formatAvailable( Format::Tiff ) );
 }
 
 bool PaleoLayoutExportActions::captureProjectSnapshot(const QgsProject *project,

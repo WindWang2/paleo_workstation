@@ -316,7 +316,10 @@ void MappingEditBasis::updateState() {
   m_sources->setVisible(m_sources->count() > 0);
   if (auto *remove = findChild<QPushButton *>(QStringLiteral("editBasisRemoveSource"))) {
     remove->setVisible(m_sources->count() > 0);
-    remove->setEnabled(m_sources->currentRow() >= 0);
+    const bool canRemove = m_sources->currentRow() >= 0;
+    remove->setEnabled(canRemove);
+    remove->setToolTip(canRemove ? tr("从本次解释中移除选中的参考版本")
+                                 : tr("请先选中一条参考"));
   }
   if (m_autoToggle) {
     const QSignalBlocker block(m_autoToggle);
@@ -343,8 +346,16 @@ void MappingEditBasis::updateState() {
                        m_text->toPlainText().size() + m_reason->text().size() <= 9000;
     const bool writable = m_layerId.isEmpty() || m_layerId.startsWith("draft.");
     apply->setEnabled(valid && writable);
-    if (auto *feature = findChild<QPushButton *>(QStringLiteral("editBasisFeatureNote")))
-      feature->setEnabled(valid && writable && !m_featureUid.isEmpty());
+    if (auto *feature = findChild<QPushButton *>(QStringLiteral("editBasisFeatureNote"))) {
+      const bool canNote = valid && writable && !m_featureUid.isEmpty();
+      feature->setEnabled(canNote);
+      const QString noteWhy = canNote ? tr("把当前说明记为选中图斑的备注")
+          : m_featureUid.isEmpty() ? tr("请先在画布上选中一个图斑")
+          : !writable ? tr("已保存图件不能直接加图斑备注")
+          : m_horizon.isEmpty() ? tr("请先选择编图层位")
+          : tr("填写解释说明即可启用，修改目的可选（合计不超过 9000 字）");
+      feature->setToolTip(noteWhy);
+    }
     apply->setToolTip(valid ? tr("将手动说明优先用于后续相面修改")
                             : tr("填写解释说明即可启用，修改目的可选（合计不超过 9000 字）"));
   }

@@ -401,7 +401,7 @@ QWidget *DataPreviewTabs::buildGeoJsonContent(
   }
   else
   {
-    btnViewMap->setEnabled(false);
+    btnViewMap->setEnabled(false); btnViewMap->setToolTip(tr("图层无效，不能显示相图地图"));
     btnViewTable->setChecked(true);
     // 视图栈同步切表格页在下方两页入栈后做（此处栈还空着）。
   }

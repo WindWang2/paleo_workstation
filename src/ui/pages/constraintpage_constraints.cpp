@@ -79,12 +79,12 @@ void ConstraintPage::buildConstraintArea( QWidget *content, QVBoxLayout *lay, QC
   list->setAccessibleName( tr( "约束列表" ) );
   wireConstraintListSelection(list);
   lay->addWidget( list, 1 );
-  connect( list, &QListWidget::currentItemChanged, this, [this]( QListWidgetItem *, QListWidgetItem * ) {
+  connect( list, &QListWidget::currentItemChanged, this, [this]( QListWidgetItem *cur, QListWidgetItem * ) {
     loadSelectedConstraintLine();
     if ( auto *removeButton = findChild<QPushButton *>( QStringLiteral( "constraintDeleteButton" ) ) )
     {
-      auto *rows = findChild<QListWidget *>( QStringLiteral( "constraintList" ) );
-      removeButton->setEnabled( rows && rows->currentItem() );
+      removeButton->setEnabled( cur );
+      removeButton->setToolTip( cur ? tr( "删除列表中选中的约束" ) : tr( "请先选择一条约束" ) );
     }
   } );
   // 方向23：列表右键——语义切换（五种 Semantic 词表）与删除。
@@ -267,7 +267,7 @@ void ConstraintPage::buildConstraintArea( QWidget *content, QVBoxLayout *lay, QC
   auto *removeButton = new QPushButton( tr( "删除选中约束" ), content );
   removeButton->setObjectName( QStringLiteral( "constraintDeleteButton" ) );
   removeButton->setAccessibleName( tr( "删除选中约束" ) );
-  removeButton->setEnabled( false );
+  removeButton->setEnabled( false ); removeButton->setToolTip( tr( "请先选择一条约束" ) );
   editRow->addWidget( removeButton );
   const auto selectedConstraintId = [this]() -> QString {
     auto *list = findChild<QListWidget *>( QStringLiteral( "constraintList" ) );
@@ -462,6 +462,31 @@ void ConstraintPage::loadSelectedConstraintLine()
 namespace
 {
 
+QString constraintTypeLabel( const QString &type )
+{
+  if ( type == QLatin1String( "break_line" ) || type == QLatin1String( "hard_barrier" ) )
+    return ConstraintPage::tr( "硬屏障" );
+  if ( type == QLatin1String( "direction_line" ) || type == QLatin1String( "direction_guide" ) )
+    return ConstraintPage::tr( "方向引导" );
+  if ( type == QLatin1String( "interpretive_boundary" ) )
+    return ConstraintPage::tr( "解释软边界" );
+  if ( type == QLatin1String( "contour_stop" ) )
+    return ConstraintPage::tr( "等值停止" );
+  if ( type == QLatin1String( "cartographic_detour" ) )
+    return ConstraintPage::tr( "制图绕行" );
+  if ( type == QLatin1String( "line" ) )
+    return ConstraintPage::tr( "约束线" );
+  if ( type == QLatin1String( "polygon" ) )
+    return ConstraintPage::tr( "约束多边形" );
+  if ( type == QLatin1String( "point" ) )
+    return ConstraintPage::tr( "约束点" );
+  if ( type == QLatin1String( "circle" ) )
+    return ConstraintPage::tr( "约束圆" );
+  if ( type == QLatin1String( "ellipse" ) )
+    return ConstraintPage::tr( "约束椭圆" );
+  return type;
+}
+
 QString constraintRoleLabel( const QString &role )
 {
   if ( role == QLatin1String( "hard_barrier" ) )
@@ -570,7 +595,7 @@ void ConstraintPage::refreshConstraintList()
       signatureRows << row;
       const QString id = row.value( QStringLiteral( "id" ) ).toString();
       const QString type = row.value( QStringLiteral( "type" ) ).toString();
-      auto *item = new QListWidgetItem( tr( "%1 · %2" ).arg( id, type ), list );
+      auto *item = new QListWidgetItem( tr( "%1 · %2" ).arg( id, constraintTypeLabel( type ) ), list );
       item->setData( Qt::UserRole, id );
       item->setData( Qt::UserRole + 1, row.value( QStringLiteral( "params_json" ) ).toString() );
       item->setData( Qt::UserRole + 3, type );
@@ -659,7 +684,7 @@ void ConstraintPage::applyConstraintUsePlan()
                                                                          reasons.join( QStringLiteral( "、" ) ) );
       else
         status = tr( "不参与：%1" ).arg( reasons.join( QStringLiteral( "、" ) ) );
-      item->setText( tr( "%1 · %2 · %3" ).arg( id, type, status ) );
+      item->setText( tr( "%1 · %2 · %3" ).arg( id, constraintTypeLabel( type ), status ) );
       item->setData( Qt::UserRole + 2, used > 0 );
       item->setToolTip( status );
     }

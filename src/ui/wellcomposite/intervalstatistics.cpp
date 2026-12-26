@@ -1,6 +1,7 @@
 // 层：视图
 #include "intervalstatistics.h"
 
+#include <QCoreApplication>
 #include <QMap>
 #include <QTextStream>
 
@@ -11,6 +12,11 @@ namespace WellComposite
 {
 
 namespace {
+
+QString statsText(const char *text)
+{
+  return QCoreApplication::translate("WellComposite::WellCompositePanel", text);
+}
 
 CurveIntervalStats statsForCurve(const CurveData &c, double top, double bottom)
 {
@@ -119,10 +125,10 @@ QString IntervalStatsReport::toTsv() const
   QTextStream ts(&out);
   const auto f = [](double v) { return QString::number(v, 'f', 3); };
 
-  ts << QStringLiteral("区间\t%1\t%2\t跨度 %3 m\n")
+  ts << statsText("区间\t%1\t%2\t跨度 %3 m\n")
             .arg(QString::number(top, 'f', 1), QString::number(bottom, 'f', 1),
                  QString::number(bottom - top, 'f', 1));
-  ts << QStringLiteral("曲线\t单位\tn\tmin\tmax\tmean\tstd\n");
+  ts << statsText("曲线\t单位\tn\tmin\tmax\tmean\tstd\n");
   for (const auto &c : curves)
     ts << c.name << QLatin1Char('\t') << (c.unit.isEmpty() ? QStringLiteral("-") : c.unit)
        << QLatin1Char('\t') << c.sampleCount << QLatin1Char('\t')
@@ -131,13 +137,13 @@ QString IntervalStatsReport::toTsv() const
        << (c.sampleCount ? f(c.mean) : QStringLiteral("-")) << QLatin1Char('\t')
        << (c.sampleCount ? f(c.stdDev) : QStringLiteral("-")) << QLatin1Char('\n');
 
-  ts << QStringLiteral("岩性\t厚度(m)\t占比\n");
+  ts << statsText("岩性\t厚度(m)\t占比\n");
   for (const auto &l : lithology)
     ts << l.name << QLatin1Char('\t') << QString::number(l.thickness, 'f', 1)
        << QLatin1Char('\t') << QString::number(l.fraction * 100.0, 'f', 1) << QLatin1Char('%')
        << QLatin1Char('\n');
 
-  ts << QStringLiteral("标志层计数\t%1\n").arg(markerCount);
+  ts << statsText("标志层计数\t%1\n").arg(markerCount);
   return out;
 }
 

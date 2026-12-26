@@ -73,9 +73,17 @@ void DataListPanel::applyListFilter()
   if (auto *label = findChild<QLabel *>(QStringLiteral("assetPageLabel")))
     label->setText(tr("第 %1 / %2 页 · %3 项").arg(m_assetPage + 1).arg(pages).arg(shown));
   if (auto *btn = findChild<QPushButton *>(QStringLiteral("assetPreviousPage")))
-    btn->setEnabled(m_assetPage > 0);
+  {
+    const bool on = m_assetPage > 0;
+    btn->setEnabled(on);
+    btn->setToolTip(on ? tr("上一页") : tr("已是第一页"));
+  }
   if (auto *btn = findChild<QPushButton *>(QStringLiteral("assetNextPage")))
-    btn->setEnabled(m_assetPage + 1 < pages);
+  {
+    const bool on = m_assetPage + 1 < pages;
+    btn->setEnabled(on);
+    btn->setToolTip(on ? tr("下一页") : tr("已是最后一页"));
+  }
   const int total = int(m_rows.size());
   for (int r = 0; r < table->rowCount(); ++r)
   {
@@ -223,7 +231,8 @@ void DataListPanel::refreshChipBar()
     const auto sorted = [](const QSet<QString> &set) { QStringList list = set.values(); list.sort(); return list; };
     m_filterBar->setValueVocabulary(paleo::dataops::FilterDim::Type, sorted(types));
     m_filterBar->setValueVocabulary(paleo::dataops::FilterDim::Status,
-                                    {QStringLiteral("RAW"), QStringLiteral("DERIVED")});
+                                    {paleo::dataops::filterStatusLabel(QStringLiteral("RAW")),
+                                     paleo::dataops::filterStatusLabel(QStringLiteral("DERIVED"))});
     m_filterBar->setValueVocabulary(paleo::dataops::FilterDim::Role, sorted(roles));
     m_filterBar->setValueVocabulary(paleo::dataops::FilterDim::Entity, sorted(entities));
     m_filterBar->setValueVocabulary(paleo::dataops::FilterDim::Tag, sorted(tags));

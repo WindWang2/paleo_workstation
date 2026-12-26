@@ -5,7 +5,9 @@
 #include "multiwellview.h"
 
 #include <QCheckBox>
+#include <QCoreApplication>
 #include <QDialogButtonBox>
+#include <QFontMetrics>
 #include <QGridLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -19,6 +21,40 @@ namespace WellComposite
 {
 
 namespace {
+
+// 状态色必须配文字：待复核 / 悬挂 / 已确认；人工连接再加「人工」，避免只剩实线。
+QString linkStatusText(const CorrelationLinkDisplay &link)
+{
+  const char *ctx = "WellComposite::MultiWellView";
+  const QString state = link.dangling ? QCoreApplication::translate(ctx, "悬挂")
+                        : (link.status == QLatin1String("review")
+                               ? QCoreApplication::translate(ctx, "待复核")
+                               : QCoreApplication::translate(ctx, "已确认"));
+  if (link.source == QLatin1String("manual"))
+    return QCoreApplication::translate(ctx, "人工·%1").arg(state);
+  return state;
+}
+
+void paintLinkStatus(QPainter &p, const QPainterPath &path, const QString &text,
+                     const QColor &ink, const QColor &bg)
+{
+  p.save();
+  const QFont font = PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt);
+  p.setFont(font);
+  const QFontMetricsF fm(font);
+  const qreal padX = 4.0;
+  const qreal w = fm.horizontalAdvance(text) + padX * 2.0;
+  const qreal h = fm.height() + 2.0;
+  const QPointF mid = path.pointAtPercent(0.5);
+  const QRectF badge(mid.x() - w / 2.0, mid.y() - h / 2.0, w, h);
+  p.fillRect(badge, bg);
+  p.setPen(QPen(PaleoTheme::tokens().border, 1.0));
+  p.drawRect(badge);
+  p.setPen(ink);
+  p.drawText(badge, Qt::AlignCenter, text);
+  p.restore();
+}
+
 // overlay：透明覆盖层画 correlation 线（D5.3）。连井编辑模式下转为交互
 // 态——捕获鼠标做人工连接拖画/弯折调整/右键菜单，退出恢复透明穿透。
 class CorrelationOverlay : public QWidget
@@ -205,19 +241,24 @@ public:
         for (const auto &row : linkGeometries(left.first, left.second, right.first, right.second, *set))
         {
           const auto &link = *row.link;
-          // DESIGN.md tokens: warning = 待复核；error = 阻断不一致（悬挂端点）；
-          // warningText = 确认连接。manual 加粗表达人工优先级。
+          // warning = 待复核；error = 悬挂；warningText = 已确认。文字与色一起画。
           QColor color = t.warningText;
+          QColor ink = t.warningText;
+          QColor chip = t.surface;
           Qt::PenStyle style = Qt::SolidLine;
           double width = 1.4;
           if (link.status == QLatin1String("review"))
           {
             color = t.warning;
+            ink = t.warningText;
+            chip = t.warningBg;
             style = Qt::DashDotLine;
           }
           if (link.dangling)
           {
             color = t.error;
+            ink = t.errorText;
+            chip = t.errorBg;
             style = Qt::DashLine;
           }
           if (link.source == QLatin1String("manual"))
@@ -229,6 +270,7 @@ public:
           }
           p.setPen(QPen(color, width, style));
           p.drawPath(row.path);
+          paintLinkStatus(p, row.path, linkStatusText(link), ink, chip);
         }
         continue;
       }

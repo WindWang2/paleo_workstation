@@ -3,6 +3,7 @@
 // 系统侧 DataList 用来显示来源徽标/tooltip；不依赖 VDB 上传/下载页。
 #pragma once
 
+#include <QObject>
 #include <QString>
 #include <QVariantMap>
 
@@ -57,17 +58,17 @@ inline QString vdbTooltipLines(const VdbProvenance &p)
   if (!p.present)
     return {};
   QStringList lines;
-  lines << QStringLiteral("来源：VDB");
+  lines << QObject::tr("来源：VDB");
   if (!p.typeCode.isEmpty())
-    lines << QStringLiteral("类型：%1").arg(p.typeCode);
+    lines << QObject::tr("类型：%1").arg(p.typeCode);
   if (!p.resourceId.isEmpty())
-    lines << QStringLiteral("资源号：%1").arg(p.resourceId);
+    lines << QObject::tr("资源号：%1").arg(p.resourceId);
   if (!p.wellboreName.isEmpty())
-    lines << QStringLiteral("井筒：%1").arg(p.wellboreName);
+    lines << QObject::tr("井筒：%1").arg(p.wellboreName);
   if (!p.uploadLogId.isEmpty())
-    lines << QStringLiteral("上传日志：%1").arg(p.uploadLogId);
+    lines << QObject::tr("上传日志：%1").arg(p.uploadLogId);
   if (!p.sha256.isEmpty())
-    lines << QStringLiteral("sha256：%1").arg(p.sha256);
+    lines << QObject::tr("sha256：%1").arg(p.sha256);
   return lines.join(QLatin1Char('\n'));
 }
 

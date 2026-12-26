@@ -73,12 +73,14 @@ SymbolPickerPanel::SymbolPickerPanel(Family family, QWidget *parent)
 
   connect(m_filter, &QLineEdit::textChanged, this, &SymbolPickerPanel::rebuild);
   connect(m_grid, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
-    if (item)
-      emit patternPicked(item->data(Qt::UserRole).toString());
+    const QString id = item ? item->data(Qt::UserRole).toString() : QString();
+    if (!id.isEmpty())
+      emit patternPicked(id);
   });
   connect(m_grid, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
-    if (item)
-      emit patternPicked(item->data(Qt::UserRole).toString());
+    const QString id = item ? item->data(Qt::UserRole).toString() : QString();
+    if (!id.isEmpty())
+      emit patternPicked(id);
   });
 
   rebuild();
@@ -104,6 +106,7 @@ void SymbolPickerPanel::rebuild()
 {
   const QString needle = m_filter->text().trimmed();
   m_grid->clear();
+  int shown = 0;
   for (const QVariant &v : definitionsFor(m_family))
   {
     const QVariantMap def = v.toMap();
@@ -115,5 +118,13 @@ void SymbolPickerPanel::rebuild()
     auto *item = new QListWidgetItem(swatchIconFor(id, m_family), title, m_grid);
     item->setData(Qt::UserRole, id);
     item->setToolTip(title);
+    ++shown;
   }
+  if (shown > 0)
+    return;
+  const QString text = needle.isEmpty() ? tr("这一族没有符号")
+                                        : tr("无匹配 — 换个关键词试试");
+  auto *empty = new QListWidgetItem(text, m_grid);
+  empty->setFlags(Qt::NoItemFlags);
+  empty->setToolTip(text);
 }

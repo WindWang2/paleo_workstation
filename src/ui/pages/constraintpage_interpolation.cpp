@@ -466,13 +466,13 @@ void ConstraintPage::rebuildBoundaryCombo( QComboBox *boundaryCombo )
       const QString why = readError.isEmpty()
                               ? tr( "成图边界清单读取失败，已保留当前选项" )
                               : tr( "成图边界清单读取失败，已保留当前选项：%1" ).arg( readError );
-      setProperty( "paleo.page.boundaryManifestError", why );
+      setProperty("paleo.page.boundaryManifestError", why);
       boundaryCombo->setToolTip( why );
       boundaryCombo->setPlaceholderText( tr( "成图边界清单读取失败" ) );
       return;
     }
   }
-  setProperty( "paleo.page.boundaryManifestError", QString() );
+  setProperty("paleo.page.boundaryManifestError", QString());
   boundaryCombo->setToolTip( QString() );
   boundaryCombo->setPlaceholderText( tr( "请选择成图边界面图层" ) );
   const QString keep = boundaryCombo->currentData().toString();
@@ -664,10 +664,11 @@ void ConstraintPage::updateStructuralIdwSection( bool interpolant,
   // 禁用即告原因）。
   if ( auto *cell = child<QDoubleSpinBox>( this, "factorCellSizeSpin" ) )
   {
-    cell->setEnabled( !structural && !property("paleo.page.runbusy").toBool() );
-    cell->setToolTip( structural
-                          ? tr( "结构 IDW 按格网分辨率成图，不使用像元大小" )
-                          : tr( "输出栅格每个像元的边长，单位与工程坐标系一致。数值越小，细节和计算量越多。" ) );
+    const bool busy = property("paleo.page.runbusy").toBool();
+    cell->setEnabled(!structural && !busy);
+    cell->setToolTip(structural ? tr("结构 IDW 按格网分辨率成图，不使用像元大小")
+                     : busy ? tr("正在计算，像元大小暂时不能改")
+                            : tr("输出栅格每个像元的边长，单位与工程坐标系一致。数值越小，细节和计算量越多。"));
     cell->setVisible(!structural);
     child<QLabel>(this, "factorCellSizeCaption")->setVisible(!structural);
   }
@@ -693,7 +694,7 @@ void ConstraintPage::fillIsopachSurfaceCombos( const QString &horizon )
       const QString why = readError.isEmpty()
                               ? tr( "构造面清单读取失败，已保留当前选项" )
                               : tr( "构造面清单读取失败，已保留当前选项：%1" ).arg( readError );
-      setProperty( "paleo.page.surfaceManifestError", why );
+      setProperty("paleo.page.surfaceManifestError", why);
       topCombo->setToolTip( why );
       baseCombo->setToolTip( why );
       topCombo->setPlaceholderText( tr( "构造面清单读取失败" ) );
@@ -701,7 +702,7 @@ void ConstraintPage::fillIsopachSurfaceCombos( const QString &horizon )
       return;
     }
   }
-  setProperty( "paleo.page.surfaceManifestError", QString() );
+  setProperty("paleo.page.surfaceManifestError", QString());
   topCombo->setToolTip( QString() );
   baseCombo->setToolTip( QString() );
   topCombo->setPlaceholderText( tr( "请选择已导入的顶构造面" ) );

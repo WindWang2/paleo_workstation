@@ -161,8 +161,13 @@ void ErrorHistoryPanel::refreshNow()
         }
     }
     m_table->setUpdatesEnabled(true);
-    m_copy->setEnabled(!rows.isEmpty());
-    m_clear->setEnabled(m_hub && m_hub->size() > 0);
+    const bool canCopy = !rows.isEmpty();
+    const bool canClear = m_hub && m_hub->size() > 0;
+    m_copy->setEnabled(canCopy);
+    m_copy->setToolTip(canCopy ? tr("复制选中行（无选中则复制全部可见行）")
+                               : tr("当前没有可复制的记录"));
+    m_clear->setEnabled(canClear);
+    m_clear->setToolTip(canClear ? tr("清空错误历史") : tr("当前没有可清空的记录"));
 }
 
 QString ErrorHistoryPanel::copyText() const

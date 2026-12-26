@@ -41,12 +41,15 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT SequenceFrameworkColumnView : public QWidget
   protected:
     void paintEvent( QPaintEvent *event ) override;
     void mousePressEvent( QMouseEvent *event ) override;
+    void mouseMoveEvent( QMouseEvent *event ) override;
+    void leaveEvent( QEvent *event ) override;
     void resizeEvent( QResizeEvent *event ) override;
 
   private:
     struct Band
     {
       QString unitId;
+      QString label;
       QRect rect;
     };
     void relayout();

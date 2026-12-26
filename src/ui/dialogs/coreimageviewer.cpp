@@ -91,7 +91,8 @@ private:
       m_status->setText(item.pixmap.isNull() ? ::tr("没有可显示的照片。")
                                           : ::tr("仅有内嵌图片，按现有分辨率显示。"));
       m_original->setEnabled(!item.pixmap.isNull());
-      m_original->setToolTip(item.pixmap.isNull() ? ::tr("没有可显示的照片。") : QString());
+      m_original->setToolTip(item.pixmap.isNull() ? ::tr("没有可显示的照片。")
+                                                  : ::tr("按原图像素显示（100%）。"));
       return;
     }
     m_status->setText(::tr("正在读取原图…"));
@@ -103,14 +104,18 @@ private:
           if (!guard) return;
           if (image.isNull()) {
             guard->m_status->setText(::tr("无法读取原图；如有缩略图，可继续查看缩略图。"));
+            guard->m_original->setToolTip(::tr("原图读取失败，不能按原始大小查看。"));
             return;
           }
           guard->m_view->setPhoto(QPixmap::fromImage(image));
           guard->m_original->setEnabled(true);
-          guard->m_original->setToolTip(QString());
+          guard->m_original->setToolTip(::tr("按原图像素显示（100%）。"));
           guard->m_status->setText(::tr("原图：%1 × %2 像素").arg(image.width()).arg(image.height()));
         });
-    if (!queued) m_status->setText(::tr("无法启动原图读取；请关闭窗口后重试。"));
+    if (!queued) {
+      m_status->setText(::tr("无法启动原图读取；请关闭窗口后重试。"));
+      m_original->setToolTip(::tr("原图读取未能开始，不能按原始大小查看。"));
+    }
   }
   paleo::ui::FittedImageView *m_view = nullptr;
   QLabel *m_status = nullptr;

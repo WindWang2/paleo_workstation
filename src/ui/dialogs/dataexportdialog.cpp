@@ -89,7 +89,24 @@ void DataExportDialog::schedulePreview() {
 void DataExportDialog::refreshVersions() {
   const bool original = m_scope->currentIndex() == 1;
   const bool withSources = m_scope->currentIndex() == 2;
-  m_format->setEnabled(!original);
+  // 原始文件请求强制 Native。框里若仍停在 GeoJSON 等，用户会以为锁的是那一项。
+  if (original) {
+    if (m_format->isEnabled())
+      m_format->setProperty("resumeFormat", m_format->currentIndex());
+    const QSignalBlocker blockFormat(m_format);
+    m_format->setCurrentIndex(int(paleo::exporting::DataFormat::Native));
+    m_format->setEnabled(false);
+    m_format->setToolTip(tr("原始文件只按原格式导出，不能改成其他格式。"));
+  } else {
+    if (!m_format->isEnabled()) {
+      const QSignalBlocker blockFormat(m_format);
+      const int resume = m_format->property("resumeFormat").toInt();
+      if (resume >= 0 && resume < m_format->count())
+        m_format->setCurrentIndex(resume);
+    }
+    m_format->setEnabled(true);
+    m_format->setToolTip(tr("选择导出后的数据格式。"));
+  }
   m_references->setEnabled(withSources);
   // 勾选态即请求：范围不含制作源数据时取消勾选，避免禁用后仍看起来会导出。
   if (!withSources) {
@@ -158,7 +175,29 @@ void DataExportDialog::applySummary(const QString &base) {
   m_summary->setText(base.isEmpty() ? notice : notice + QStringLiteral("\n") + base);
 }
 void DataExportDialog::updateAvailability() {
-  m_save->setEnabled(rowsMissingVersion().isEmpty() && m_ready && !m_directory->text().isEmpty());
+  const bool missing = !rowsMissingVersion().isEmpty();
+  const bool hasDir = !m_directory->text().isEmpty();
+  const bool ok = !missing && m_ready && hasDir;
+  m_save->setEnabled(ok);
+  if (ok)
+    m_save->setToolTip(tr("按当前选项创建批次目录并开始导出。"));
+  else if (!hasDir)
+    m_save->setToolTip(tr("请先选择保存目录。"));
+  else if (missing)
+    m_save->setToolTip(tr("有数据没有可导出版本，不能开始导出。"));
+  else
+    m_save->setToolTip(tr("正在检查所选版本，或检查未通过，还不能开始导出。"));
+  const QString hint = tr("请先选择保存目录。");
+  const QString text = m_summary->text();
+  const bool hasHint = text == hint || text.endsWith(QStringLiteral("\n") + hint);
+  if (!hasDir) {
+    if (!hasHint)
+      m_summary->setText(text.isEmpty() ? hint : text + QStringLiteral("\n") + hint);
+  } else if (text == hint) {
+    m_summary->setText(QString());
+  } else if (hasHint) {
+    m_summary->setText(text.left(text.size() - hint.size() - 1));
+  }
 }
 paleo::exporting::DataRequest DataExportDialog::request() const {
   using namespace paleo::exporting;

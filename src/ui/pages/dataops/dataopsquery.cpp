@@ -269,7 +269,7 @@ CompiledQuery CompiledQuery::compile(const DataQuery &q)
       case FilterDim::Role:
       case FilterDim::Entity:
       case FilterDim::Tag:
-        break; // 沿用原值 CI 比较（不 trim、空值零命中——逐位对齐旧 matcher）
+        break; // Type/Role/Entity/Tag 原值 CI；Status 在 match 折回阶段码
       case FilterDim::Regex:
         if (!c.value.isEmpty())
         {
@@ -351,7 +351,8 @@ bool CompiledQuery::matchCondition(const CompiledCondition &c,
       hit = row.effectiveType.compare(c.src.value, Qt::CaseInsensitive) == 0;
       break;
     case FilterDim::Status:
-      hit = row.status.compare(c.src.value, Qt::CaseInsensitive) == 0;
+      hit = canonicalFilterStatus(row.status).compare(
+                canonicalFilterStatus(c.src.value), Qt::CaseInsensitive) == 0;
       break;
     case FilterDim::Role:
       hit = row.roles.contains(c.src.value, Qt::CaseInsensitive); // 空值零命中（旧口径）

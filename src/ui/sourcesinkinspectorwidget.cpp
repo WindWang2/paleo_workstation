@@ -14,6 +14,7 @@
 #include <QSignalBlocker>
 #include <QTreeWidget>
 #include <QVBoxLayout>
+#include <QWidget>
 
 #include <cmath>
 
@@ -89,13 +90,10 @@ void SourceSinkInspectorWidget::buildUi()
   quickRow->setSpacing( tok.spacingXs );
   m_drawSourceBtn = new QPushButton( tr( "绘制源" ), this );
   m_drawSourceBtn->setObjectName( QStringLiteral( "ssInspectorDrawSourceBtn" ) );
-  m_drawSourceBtn->setToolTip( tr( "在地图上点击绘制源点并拖拽设定物源方位" ) );
   m_drawSinkBtn = new QPushButton( tr( "绘制汇" ), this );
   m_drawSinkBtn->setObjectName( QStringLiteral( "ssInspectorDrawSinkBtn" ) );
-  m_drawSinkBtn->setToolTip( tr( "在地图上绘制汇水区多边形" ) );
   m_importSeismicBtn = new QPushButton( tr( "引入源点" ), this );
   m_importSeismicBtn->setObjectName( QStringLiteral( "ssInspectorImportSeismicBtn" ) );
-  m_importSeismicBtn->setToolTip( tr( "从地震剖面标注点批量引入源点" ) );
   quickRow->addWidget( m_drawSourceBtn );
   quickRow->addWidget( m_drawSinkBtn );
   quickRow->addWidget( m_importSeismicBtn );
@@ -441,17 +439,39 @@ void SourceSinkInspectorWidget::updateActionStates()
   const bool writable = hasDoc && !m_readOnly && !m_controller->isReadOnly();
   const bool hasSrc = !selectedSourceId().isEmpty();
   const bool hasSnk = !selectedSinkId().isEmpty();
-  m_drawSourceBtn->setEnabled( writable );
-  m_drawSinkBtn->setEnabled( writable );
-  m_importSeismicBtn->setEnabled( writable );
-  m_azimuthSpin->setEnabled( writable && hasSrc );
-  m_applyAzimuthBtn->setEnabled( writable && hasSrc );
-  m_deleteSourceBtn->setEnabled( writable && hasSrc );
-  m_deleteSinkBtn->setEnabled( writable && hasSnk );
   const bool hasSinksLayer = hasDoc && m_topologyGuard &&
                              m_controller->workflow()->nativeSession() &&
                              !m_controller->workflow()->nativeSession()->sinksLayerId().isEmpty();
-  m_topoCheckBtn->setEnabled( hasSinksLayer );
+  const QString blocked = !hasDoc
+                              ? tr( "请先选择地层格架单元并新建或打开源汇系统" )
+                              : tr( "工程处于只读状态，不能修改源汇" );
+  const auto arm = []( QWidget *widget, bool enabled, const QString &usage,
+                       const QString &reason ) {
+    if ( !widget )
+      return;
+    widget->setAttribute( Qt::WA_AlwaysShowToolTips );
+    widget->setEnabled( enabled );
+    widget->setToolTip( enabled ? usage : reason );
+  };
+  arm( m_drawSourceBtn, writable,
+       tr( "在地图上点击绘制源点并拖拽设定物源方位" ), blocked );
+  arm( m_drawSinkBtn, writable, tr( "在地图上绘制汇水区多边形" ), blocked );
+  arm( m_importSeismicBtn, writable,
+       tr( "从地震剖面标注点批量引入源点" ), blocked );
+  const QString srcReason = writable ? tr( "请先选中一个源" ) : blocked;
+  arm( m_azimuthSpin, writable && hasSrc, tr( "编辑当前源的物源方位角" ), srcReason );
+  arm( m_applyAzimuthBtn, writable && hasSrc,
+       tr( "把方位角写入当前选中的源" ), srcReason );
+  arm( m_deleteSourceBtn, writable && hasSrc, tr( "删除当前选中的源" ), srcReason );
+  const QString snkReason = writable ? tr( "请先选中一个汇" ) : blocked;
+  arm( m_deleteSinkBtn, writable && hasSnk, tr( "删除当前选中的汇" ), snkReason );
+  QString topoReason = tr( "汇图层尚未加载，不能检查拓扑" );
+  if ( !hasDoc )
+    topoReason = tr( "未打开源汇系统，不能检查汇拓扑" );
+  else if ( !m_topologyGuard )
+    topoReason = tr( "拓扑检查未接入" );
+  arm( m_topoCheckBtn, hasSinksLayer,
+       tr( "检查汇多边形的自相交、重叠和未闭合" ), topoReason );
 }
 
 QString SourceSinkInspectorWidget::selectedSourceId() const

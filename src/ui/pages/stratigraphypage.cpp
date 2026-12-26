@@ -34,7 +34,8 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
  layout->setContentsMargins(t.spacingSm,t.spacingSm,t.spacingSm,t.spacingSm);layout->setSpacing(t.spacingSm);
  buildActions(layout);buildAdvanced(layout);
  m_status=new QLabel(tr("加载井道图，计算区域界面并划分旋回；单击井道拾取深度，选中界线可拖动或编辑。"),this);
- m_status->setObjectName(QStringLiteral("stratigraphyStatus"));m_status->setWordWrap(false);m_status->setMinimumWidth(0);m_status->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+ m_status->setObjectName(QStringLiteral("stratigraphyStatus"));m_status->setWordWrap(true);m_status->setMinimumWidth(0);m_status->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+ m_status->setToolTip(m_status->text());
  m_status->setTextFormat(Qt::PlainText);m_status->setTextInteractionFlags(Qt::TextSelectableByMouse);layout->addWidget(m_status);
  auto* body=new QHBoxLayout;
  // 井列表面板：选择辅助行（全选/反选/按聚类分组选）+ 列表本体——聚类着色后

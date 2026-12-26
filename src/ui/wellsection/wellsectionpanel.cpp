@@ -130,7 +130,7 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
   // （topsSourceChanged），面板只记选择与写偏好。
   m_topsBtn = mkBtn("wellSectionTopsSourceButton", "mActionShowAllLayers.svg",
                     tr("分层来源（多份分层资产时选择层序）"));
-  m_topsBtn->setEnabled(false); // 候选未灌入前不可点
+  m_topsBtn->setEnabled(false); m_topsBtn->setToolTip(tr("尚无其他分层资产"));
   m_topsMenu = new QMenu(m_topsBtn);
   connect(m_topsMenu, &QMenu::aboutToShow, this, [this] {
     m_topsMenu->clear();
@@ -1346,7 +1346,7 @@ void WellSectionPanel::setTopsSourceChoices(
     }
   }
   if (m_topsBtn)
-    m_topsBtn->setEnabled(!m_topsChoices.isEmpty());
+    m_topsBtn->setEnabled(!m_topsChoices.isEmpty()), m_topsBtn->setToolTip(m_topsChoices.isEmpty() ? tr("尚无其他分层资产") : tr("分层来源（多份分层资产时选择层序）"));
 }
 
 void WellSectionPanel::setTopsSource(const QString &assetId)

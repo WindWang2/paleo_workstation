@@ -22,6 +22,7 @@ WellCompositePanel::WellCompositePanel(QWidget *parent, PredictionScope scope)
 {
   setProperty("comparisonPreview",scope==PredictionScope::Comparison);
   setupUi();
+  updateDefaultLayoutButton();
   connect(m_canvas, &WellCompositeCanvas::imagePreviewRequested, this,
           [this](const ImageDepthItem &item) { PaleoCoreImageViewer::open(item, m_wellName, this); });
 

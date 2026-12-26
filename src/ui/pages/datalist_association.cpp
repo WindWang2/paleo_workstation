@@ -84,17 +84,33 @@ void DataListPanel::editAssociationForSelection() {
     role->setCurrentIndex(qMax(0, role->findData(preferred)));
   };
   const auto update = [cat, target, role, operation, source, primary, hint, buttons] {
-    source->setEnabled(operation->currentIndex() == 2);
-    primary->setEnabled(operation->currentIndex() == 2);
-    if (operation->currentIndex() != 2) primary->setChecked(operation->currentIndex() == 1);
+    const bool changeExisting = operation->currentIndex() == 2;
+    source->setEnabled(changeExisting);
+    source->setToolTip(changeExisting ? tr("选择要更改的那一条已有关联")
+                                       : tr("只有「更改已有归属或用途」才选择原关联"));
+    primary->setEnabled(changeExisting);
+    primary->setToolTip(changeExisting ? tr("勾选后，这条关联成为该用途的主文件")
+                                        : tr("添加或替换会自动决定主文件，不能在这里改"));
+    if (!changeExisting)
+      primary->setChecked(operation->currentIndex() == 1);
     hint->setText(operation->currentIndex() == 0
       ? tr("将文件加入所选用途；已有主文件保持生效。尚无主文件时，首份资料自动成为主文件。")
       : operation->currentIndex() == 1
         ? tr("此文件成为所选用途的主文件，原主文件保留为补充资料。原始文件和历史版本均保留。")
         : tr("只更改上方选中的一条关联，其他井、测区及用途的关联保持不变。"));
-    buttons->button(QDialogButtonBox::Save)->setEnabled(cat && !target->currentData().toString().isEmpty() &&
-      target->currentText() == target->itemText(target->currentIndex()) && role->count() > 0 &&
-      (operation->currentIndex() != 2 || source->count() > 0));
+    auto *save = buttons->button(QDialogButtonBox::Save);
+    QString why;
+    if (!cat)
+      why = tr("工程目录不可用");
+    else if (target->currentData().toString().isEmpty() ||
+             target->currentText() != target->itemText(target->currentIndex()))
+      why = tr("请从列表中选择井或地震测区");
+    else if (role->count() <= 0)
+      why = tr("所选对象没有可用的资料用途");
+    else if (changeExisting && source->count() <= 0)
+      why = tr("此文件还没有可更改的原关联");
+    save->setEnabled(why.isEmpty());
+    save->setToolTip(why.isEmpty() ? tr("保存这条资料归属") : why);
   };
   connect(target, &QComboBox::currentIndexChanged, dialog, [updateRoles, update] { updateRoles(); update(); });
   connect(target, &QComboBox::editTextChanged, dialog, [update] { update(); });

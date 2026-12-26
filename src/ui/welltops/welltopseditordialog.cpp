@@ -295,14 +295,14 @@ void WellTopsEditorDialog::reloadAll()
   if (m_readOnly)
   {
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_saveButton->setEnabled(false);
-    m_mergeButton->setEnabled(false);
-    m_batchButton->setEnabled(false);
+    m_saveButton->setEnabled(false); m_saveButton->setToolTip(tr("catalog 只读——分层仅可查看"));
+    m_mergeButton->setEnabled(false); m_mergeButton->setToolTip(tr("catalog 只读——分层仅可查看"));
+    m_batchButton->setEnabled(false); m_batchButton->setToolTip(tr("catalog 只读——分层仅可查看"));
     for (const char *n : {"topsInsertRowButton", "topsDeleteRowButton", "topsMoveUpButton",
                           "topsMoveDownButton", "topsSortButton"})
       if (auto *b = findChild<QPushButton *>(QLatin1String(n)))
-        b->setEnabled(false);
-    m_versionButton->setEnabled(false); // 回滚是写操作——只读下一并禁
+        b->setEnabled(false), b->setToolTip(tr("catalog 只读——分层仅可查看"));
+    m_versionButton->setEnabled(false); m_versionButton->setToolTip(tr("catalog 只读——不能回滚"));
     if (m_catalog && !loadFailed) // 读取失败/资产缺失时保留真实错误原因
       setSummaryLine(tr("catalog 只读——分层仅可查看"));
   }

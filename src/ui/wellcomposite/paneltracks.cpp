@@ -102,20 +102,49 @@ void WellCompositePanel::bindFaciesWorkflow(WellFaciesWorkflow *workflow) {
   connect(workflow, &WellFaciesWorkflow::planChanged, this, [this](const QString &summary) { m_faciesPlan = summary; });
   connect(workflow, &WellFaciesWorkflow::availabilityChanged, this, [this](bool ready, const QString &reason) {
     m_faciesReady = ready;
-    if (!m_btnCancelFacies->isEnabled())
+    const bool busy = m_btnCancelFacies->isEnabled();
+    if (!busy)
       m_btnPredictFacies->setEnabled(true);
-    m_faciesModel->setToolTip(tr("%1\n模型可用于全部地层段；按实际地层组组织任务，模型的组名标注不限制预测范围")
-                                  .arg(m_faciesModel->currentData(Qt::ToolTipRole).toString()));
-    m_btnPredictFacies->setToolTip(ready ? tr("提交当前井的对应井段预测相（按地层组逐组，逐组返回）：%1").arg(m_faciesPlan) : reason);
+    const QString modelTip = tr("%1\n模型可用于全部地层段；按实际地层组组织任务，模型的组名标注不限制预测范围")
+                                 .arg(m_faciesModel->currentData(Qt::ToolTipRole).toString());
+    const QString predictTip = ready
+        ? tr("提交当前井的对应井段预测相（按地层组逐组，逐组返回）：%1").arg(m_faciesPlan)
+        : reason;
+    m_faciesModel->setProperty("faciesIdleTip", modelTip);
+    m_btnPredictFacies->setProperty("faciesIdleTip", predictTip);
+    if (!busy) {
+      m_faciesModel->setToolTip(modelTip);
+      m_btnPredictFacies->setToolTip(predictTip.isEmpty() ? tr("测井相预测服务尚未连接") : predictTip);
+    }
     m_faciesStatus->setText(ready ? tr("可预测：%1").arg(m_faciesPlan) : reason);
     m_faciesStatus->setToolTip(m_faciesStatus->text());
   });
   connect(workflow, &WellFaciesWorkflow::busyChanged, this, [this](bool busy) {
     m_btnCancelFacies->setEnabled(busy);
-    m_btnPredictFacies->setEnabled(!busy);
-    m_btnCancelFacies->setToolTip(busy ? tr("停止本地等待（所有地层），服务端已受理任务继续执行") : tr("没有正在等待的预测"));
-    m_faciesModel->setEnabled(!busy); m_btnFaciesService->setEnabled(!busy); m_btnRefreshFacies->setEnabled(!busy);
-    if (m_faciesStratTrack) m_faciesStratTrack->setEnabled(!busy&&!m_selectionContext&&!m_wholeWellPreview);
+    m_btnCancelFacies->setToolTip(busy ? tr("停止本地等待（所有地层），服务端已受理任务继续执行")
+                                       : tr("没有正在等待的预测"));
+    const auto setBusyTip = [busy](QWidget *widget, const QString &busyTip, const QString &idleTip) {
+      if (!widget)
+        return;
+      widget->setEnabled(!busy);
+      widget->setToolTip(busy ? busyTip : idleTip);
+    };
+    const QString predictSaved = m_btnPredictFacies->property("faciesIdleTip").toString();
+    const QString predictIdle = m_faciesReady
+        ? tr("提交当前井的对应井段预测相（按地层组逐组，逐组返回）：%1").arg(m_faciesPlan)
+        : (predictSaved.isEmpty() ? tr("测井相预测服务尚未连接") : predictSaved);
+    const QString modelSaved = m_faciesModel->property("faciesIdleTip").toString();
+    const QString modelIdle = modelSaved.isEmpty()
+        ? tr("网络测井相模型版本；层段身份由上方分析层段决定，不在此下拉选择界面名。")
+        : modelSaved;
+    setBusyTip(m_btnPredictFacies, tr("预测进行中，不能再次提交"), predictIdle);
+    setBusyTip(m_faciesModel, tr("预测进行中，不能更换模型"), modelIdle);
+    setBusyTip(m_btnRefreshFacies, tr("预测进行中，不能刷新模型"),
+               tr("获取网络服务当前可调用的模型及输入要求"));
+    setBusyTip(m_btnFaciesService, tr("预测进行中，不能更改预测服务"),
+               tr("设置测井相预测服务地址与 API 密钥"));
+    if (m_faciesStratTrack)
+      m_faciesStratTrack->setEnabled(!busy && !m_selectionContext && !m_wholeWellPreview);
     if(!busy&&m_wholeWellPreview&&property("locatePredictionOnReturn").toBool()){
       setProperty("locatePredictionOnReturn",false);
       if(m_predictionTrack){
@@ -134,7 +163,10 @@ void WellCompositePanel::bindFaciesWorkflow(WellFaciesWorkflow *workflow) {
     if (!m_faciesStratTrack || !workflow) return;
     if (m_wholeWellPreview) {
       QSignalBlocker blocker(m_faciesStratTrack);m_faciesStratTrack->clear();
-      m_faciesStratTrack->addItem(tr("整井（按地层组逐组）"));m_faciesStratTrack->setEnabled(false);return;
+      m_faciesStratTrack->addItem(tr("整井（按地层组逐组）"));
+      m_faciesStratTrack->setEnabled(false);
+      m_faciesStratTrack->setToolTip(tr("整井预览按地层组逐组预测，范围已锁定，不能改选"));
+      return;
     }
     if(m_selectionContext){
       QSignalBlocker blocker(m_faciesStratTrack);m_faciesStratTrack->clear();
@@ -584,7 +616,15 @@ void WellCompositePanel::updateDefaultLayoutButton()
 {
   if (!m_btnDefaultLayout) return;
   const bool hasData = m_canvas && m_canvas->trackCount() > 0;
-  m_btnDefaultLayout->setEnabled(hasData && !isDefaultLayout());
+  const bool canRestore = hasData && !isDefaultLayout();
+  m_btnDefaultLayout->setEnabled(canRestore);
+  if (!hasData)
+    m_btnDefaultLayout->setToolTip(tr("当前没有井道，不能恢复默认布局"));
+  else if (!canRestore)
+    m_btnDefaultLayout->setToolTip(tr("当前已经是默认测井查看，不必再恢复"));
+  else
+    m_btnDefaultLayout->setToolTip(
+        tr("一键恢复默认测井查看：深度道、地层道、岩性道、三个测井曲线道（有 GR 时含 GR）、沉积相（相/亚相/微相）、层序（有数据时）"));
 }
 
 void WellCompositePanel::restoreDefaultLayout()

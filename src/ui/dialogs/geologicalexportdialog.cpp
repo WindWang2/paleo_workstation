@@ -70,9 +70,20 @@ GeologicalExportDialog::GeologicalExportDialog(const PaleoGeologicalMapLayout::S
   form->addRow(m_transparent); form->addRow(m_world); form->addRow(m_geoPdf); form->addRow(m_textPaths);
   m_data = new QCheckBox(tr("附带所选图层的成果数据"), controls);
   m_sources = new QCheckBox(tr("附带已登记的制作源数据"), controls);
-  m_data->setEnabled(true); m_sources->setEnabled(false);
-  if (!hasInputs) m_sources->setToolTip(tr("当前图层没有可追溯的资产版本；可在数据管理中导出数据"));
-  connect(m_data, &QCheckBox::toggled, this, [this, hasInputs](bool on) { m_sources->setEnabled(on && hasInputs); if (!on) m_sources->setChecked(false); });
+  m_data->setEnabled(true);
+  const auto syncSources = [this, hasInputs](bool on) {
+    const bool enable = on && hasInputs;
+    m_sources->setEnabled(enable);
+    if (!on) m_sources->setChecked(false);
+    if (enable)
+      m_sources->setToolTip(tr("把已登记的制作源数据和成果数据一起导出。"));
+    else if (!hasInputs)
+      m_sources->setToolTip(tr("当前图层没有可追溯的资产版本；可在数据管理中导出数据"));
+    else
+      m_sources->setToolTip(tr("请先勾选「附带所选图层的成果数据」。"));
+  };
+  syncSources(false);
+  connect(m_data, &QCheckBox::toggled, this, syncSources);
   form->addRow(m_data); form->addRow(m_sources);
   if (!unboundLayers.isEmpty()) {
     auto *coverage = new QLabel(tr("以下图层没有资产版本，源数据包仅含已登记来源：%1").arg(unboundLayers.join("、")), controls);
@@ -155,11 +166,26 @@ void GeologicalExportDialog::rebuild() {
     QTimer::singleShot(0, m_preview, [this] { PaleoLayoutExport::zoomLayoutPreviewFull(m_preview); });
   }
   const bool format = m_png->isChecked() || m_pdf->isChecked() || m_svg->isChecked() || m_tiff->isChecked();
-  m_save->setEnabled(valid && format && !m_directory->text().isEmpty());
+  const bool hasDir = !m_directory->text().isEmpty();
+  const bool canSave = valid && format && hasDir;
+  QString statusNote;
+  if (!error.isEmpty())
+    statusNote = error;
+  else if (!valid)
+    statusNote = tr("版面还没准备好，不能导出。");
+  else if (!format)
+    statusNote = tr("请至少选择一种输出格式。");
+  else if (!hasDir)
+    statusNote = tr("请先选择保存目录。");
+  m_save->setEnabled(canSave);
+  m_save->setToolTip(canSave ? tr("按当前版面开始导出图件。") : statusNote);
   const double width = (m_settings.page.sizeName == "A3" ? 420. : 297.) * m_dpi->value() / 25.4;
   const double height = (m_settings.page.sizeName == "A3" ? 297. : 210.) * m_dpi->value() / 25.4;
-  m_status->setText(error.isEmpty() ? tr("栅格图像约 %1 × %2 像素；每张渲染约 %3 MB。\n范围取当前地图。输出到新批次目录，附版面与版本说明。")
-      .arg(qRound(m_settings.page.landscape ? width : height)).arg(qRound(m_settings.page.landscape ? height : width)).arg(qRound(width * height * 4 / 1024 / 1024)) : error);
+  const QString ready = tr("栅格图像约 %1 × %2 像素；每张渲染约 %3 MB。\n范围取当前地图。输出到新批次目录，附版面与版本说明。")
+      .arg(qRound(m_settings.page.landscape ? width : height))
+      .arg(qRound(m_settings.page.landscape ? height : width))
+      .arg(qRound(width * height * 4 / 1024 / 1024));
+  m_status->setText(statusNote.isEmpty() ? ready : statusNote);
 }
 PaleoGeologicalExport::Request GeologicalExportDialog::request() const {
   PaleoGeologicalExport::Request result;

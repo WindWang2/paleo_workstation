@@ -196,6 +196,7 @@ PythonConsolePanel::PythonConsolePanel(PythonConsoleController *controller,
 
   updateInterpreterRow();
   refresh();
+  onResultSelectionChanged();
 }
 
 void PythonConsolePanel::refresh()
@@ -335,9 +336,13 @@ void PythonConsolePanel::onResultSelectionChanged()
   QListWidgetItem *item = m_resultsList->currentItem();
   const bool canImport = item && importable(item->data(Qt::UserRole).toString());
   m_importButton->setEnabled(canImport);
-  m_importButton->setToolTip(
-      canImport ? tr("按导入词表识别类型并导入当前工程")
-                : tr("脚本产出须命中导入词表（如 .geojson/.csv）才可导入"));
+  if (canImport)
+    m_importButton->setToolTip(tr("按导入词表识别类型并导入当前工程"));
+  else if (!item)
+    m_importButton->setToolTip(tr("请先选择一条产出"));
+  else
+    m_importButton->setToolTip(
+        tr("脚本产出须命中导入词表（如 .geojson/.csv）才可导入"));
 }
 
 void PythonConsolePanel::onImportClicked()

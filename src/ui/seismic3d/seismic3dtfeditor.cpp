@@ -10,6 +10,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QToolTip>
 
 #include <algorithm>
 #include <cmath>
@@ -170,7 +171,7 @@ void Seismic3DTfEditorWidget::paintEvent(QPaintEvent * /*event*/)
                    QBrush(interpolatedColor(pos).darker(220)));
     }
     p.setPen(Qt::NoPen);
-    p.setBrush(t.primary); // drawPath 需显式画刷：此前 NoBrush 致填充从不绘制
+    p.setBrush(t.textMuted); // 曲线下装饰底，不用 primary（primary 只留给选中停靠点）
     p.setOpacity(0.35);
     p.drawPath(fillPath);
     p.setOpacity(1.0);
@@ -204,9 +205,9 @@ void Seismic3DTfEditorWidget::paintEvent(QPaintEvent * /*event*/)
     p.drawText(cr.adjusted(2, 0, 0, -2), Qt::AlignLeft | Qt::AlignBottom,
                QStringLiteral("0.0"));
     p.drawText(grad.adjusted(2, 0, -2, 0), Qt::AlignLeft | Qt::AlignVCenter,
-               QStringLiteral("负峰"));
+               tr("负峰"));
     p.drawText(grad.adjusted(2, 0, -2, 0), Qt::AlignRight | Qt::AlignVCenter,
-               QStringLiteral("正峰"));
+               tr("正峰"));
 }
 
 void Seismic3DTfEditorWidget::mousePressEvent(QMouseEvent *event)
@@ -280,9 +281,15 @@ void Seismic3DTfEditorWidget::contextMenuEvent(QContextMenuEvent *event)
         return;
     }
     QMenu menu(this);
+    menu.setToolTipsVisible(true);
     QAction *remove = menu.addAction(tr("删除停靠点"));
-    // 端点删除会丢失负峰/正峰锚——两端不允许删
-    remove->setEnabled(hit > 0 && hit < tf_.stops().size() - 1 && tf_.stops().size() > 2);
+    // 端点删除会丢失负峰/正峰锚——两端不允许删；变灰时说明原因
+    const int nStops = tf_.stops().size();
+    const bool canRemove = hit > 0 && hit < nStops - 1 && nStops > 2;
+    remove->setEnabled(canRemove);
+    remove->setToolTip(canRemove ? tr("删除这个停靠点")
+                                 : (nStops <= 2 ? tr("至少保留两个停靠点")
+                                                : tr("端点是负峰和正峰的锚点，不能删除")));
     QAction *chosen = menu.exec(event->globalPos());
     if (chosen == remove)
     {
@@ -351,12 +358,18 @@ void Seismic3DTfEditorWidget::keyPressEvent(QKeyEvent *event)
         break;
     case Qt::Key_Delete:
     case Qt::Key_Backspace:
-        // 同右键菜单守卫：两端锚点与仅剩 2 点时不可删
+        // 同右键菜单守卫：两端锚点与仅剩 2 点时不可删，并说明原因
         if (selectedStop_ > 0 && selectedStop_ < n - 1 && n > 2)
         {
             tf_.removeStop(selectedStop_);
             selectedStop_ = std::min(selectedStop_, int(tf_.stops().size()) - 1);
             emitChanged();
+        }
+        else if (selectedStop_ >= 0 && selectedStop_ < n)
+        {
+            const QString why = n <= 2 ? tr("至少保留两个停靠点")
+                                       : tr("端点是负峰和正峰的锚点，不能删除");
+            QToolTip::showText(mapToGlobal(stopToPoint(selectedStop_).toPoint()), why, this);
         }
         event->accept();
         return;

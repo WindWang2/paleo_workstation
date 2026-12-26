@@ -111,6 +111,34 @@ void syncDockWellSectionFootprint(paleo::workspace::ViewLinkageHub *hub,
   hub->publishFootprint(fp);
 }
 
+void syncStandaloneFenceFootprint(paleo::workspace::ViewLinkageHub *hub, WellSectionFenceWidget *fence)
+{
+  using namespace paleo::workspace;
+  if (!hub) return;
+  const QString viewId = QStringLiteral("fenceDock"), fpId = QStringLiteral("fence_lines");
+  if (!fence) { hub->removeFootprint(viewId, fpId); return; }
+  const DataItemRef objRef{QString::fromLatin1(DataItemKinds::kWellSection), QStringLiteral("fence"), {}, {}};
+  SpatialCompanionFootprint fp;
+  fp.viewInstanceId = viewId; fp.footprintId = fpId; fp.title = PaleoMainWindow::tr("栅状图");
+  fp.sourceViewType = QString::fromLatin1(ViewTypeIds::kFence);
+  fp.objectRef = objRef; fp.objectKey = objRef.toCanonicalKey();
+  fp.visualState = CompanionVisualState::Active; fp.channel = LinkageChannel::A;
+  fp.geometryKind = CompanionGeometryKind::Polyline; fp.strokeWidthMm = 0.9; fp.snappable = true;
+  for (const auto &path : fence->sectionPaths()) {
+    if (path.points.size() < 2) continue;
+    CompanionFeature feat;
+    feat.featureKey = path.sectionId; feat.label = path.title; feat.vertices = path.points;
+    feat.role = QStringLiteral("fence_line");
+    feat.attributes.insert(QStringLiteral("sectionId"), path.sectionId);
+    feat.attributes.insert(QStringLiteral("wellIds"), path.wellIds.join(QLatin1Char(',')));
+    feat.attributes.insert(QStringLiteral("paleo_object_kind"), objRef.kind);
+    feat.attributes.insert(QStringLiteral("paleo_object_id"), objRef.id);
+    fp.features.append(std::move(feat));
+  }
+  if (fp.features.isEmpty()) hub->removeFootprint(viewId, fpId);
+  else hub->publishFootprint(fp);
+}
+
 void wireWellSectionDockFootprintLifecycle(PaleoMainWindow *win,
                                            PaleoDockWidget *dock,
                                            WellSectionPanel *panel,
@@ -611,8 +639,14 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
           if (!fence)
             return nullptr;
           m_wellSectionFence = fence;
-          connect(fence, &QObject::destroyed, this,
-                  [this] { m_wellSectionFence = nullptr; });
+          const QPointer<WellSectionFenceWidget> safeFence(fence);
+          connect(fence, &WellSectionFenceWidget::sectionsChanged, this,
+                  [this, safeFence] { syncStandaloneFenceFootprint(linkageHub(), safeFence.data()); });
+          connect(fence, &QObject::destroyed, this, [this] {
+            m_wellSectionFence = nullptr;
+            if (auto *h = linkageHub()) h->clearViewFootprints(QStringLiteral("fenceDock"));
+          });
+          syncStandaloneFenceFootprint(linkageHub(), fence);
           return fence;
         });
   }

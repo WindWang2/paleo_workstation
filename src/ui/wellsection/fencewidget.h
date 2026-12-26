@@ -4,6 +4,7 @@
 #include "wellsectionpanel.h"
 
 #include <QString>
+#include <QPointF>
 #include <QStringList>
 #include <QVector>
 #include <QWidget>
@@ -72,6 +73,15 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionFenceWidget : public QWidget
     void setSpacingMode(wellsection::SpacingMode mode);
 
     // ---- 测试钩子 ----
+    struct SectionPath
+    {
+        QString sectionId;
+        QString title;
+        QStringList wellIds;
+        QVector<QPointF> points;
+    };
+    QVector<SectionPath> sectionPaths() const;
+
     int sectionCount() const { return m_sections.size(); }
     QStringList sectionWellIds(int index) const;
     WellSectionPanel *sectionPanel(int index) const;

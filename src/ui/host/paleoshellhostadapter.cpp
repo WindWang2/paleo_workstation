@@ -155,6 +155,7 @@ paleo::VoidResult PaleoShellHostAdapter::applyPluginDeclaration(const QString &p
       }
       action->setVisible(cp.initiallyVisible);
       applied.commandActions.insert(cp.commandId, action);
+      applied.ownedCommandActions.append(action);
     }
   }
 
@@ -172,8 +173,8 @@ void PaleoShellHostAdapter::removePluginDeclaration(const QString &pluginId) {
   m_appliedPlugins.erase(it);
   m_appliedOrder.removeAll(pluginId);
 
-  for (auto actIt = applied.commandActions.cbegin(); actIt != applied.commandActions.cend(); ++actIt) {
-    if (QAction *act = actIt.value().data()) {
+  for (const QPointer<QAction> &actPtr : std::as_const(applied.ownedCommandActions)) {
+    if (QAction *act = actPtr.data()) {
       delete act;
     }
   }
@@ -186,6 +187,8 @@ void PaleoShellHostAdapter::removePluginDeclaration(const QString &pluginId) {
     }
   }
   paleo::command::CommandPlacementRegistry::unregisterPluginPlacements(pluginId);
+  if (m_window)
+    m_window->refreshWorkbenchShellCommands();
 }
 
 QDockWidget *PaleoShellHostAdapter::resolvePanel(const QString &panelId) const {
@@ -267,6 +270,10 @@ std::optional<bool> PaleoShellHostAdapter::explicitCommandVisibility(const QStri
 }
 
 bool PaleoShellHostAdapter::isCommandVisible(const QString &commandId) const {
+  if (const auto it = m_commandVisibilityOverrides.constFind(commandId);
+      it != m_commandVisibilityOverrides.constEnd()) {
+    return it.value();
+  }
   for (QAction *a : actionsForCommand(commandId)) {
     if (a->isVisible()) return true;
   }

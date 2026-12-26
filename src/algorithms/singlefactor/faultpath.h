@@ -3,6 +3,7 @@
 
 #include "types.h"
 
+#include <memory>
 #include <optional>
 #include <span>
 #include <utility>
@@ -31,35 +32,62 @@ bool segmentBlocksSight( Point2 a, Point2 b, Point2 c, Point2 d );
 class FaultPathMetric
 {
 public:
+  // 按屏障几何与各向异性参数预构建的可共享绕行图（含线段包围盒与全对最短路），
+  // 供多连通分量与克里金/IDW 引擎复用，避免每分量重复 O(n³) Floyd-Warshall。
+  struct SharedBarrierGraph
+  {
+    struct BBox
+    {
+      double minX = 0.0;
+      double maxX = 0.0;
+      double minY = 0.0;
+      double maxY = 0.0;
+    };
+
+    std::vector<FaultSegment> segments;
+    std::vector<BBox> segmentBoxes;
+    BBox allBarriersBox;
+    bool hasBarriersBox = false;
+    double ratio = 1.0;
+    double angleRadians = 0.0;
+    std::vector<Point2> nodes;
+    std::vector<double> allPairs; // 节点间最短路（行主序 N×N）
+    bool budgetExceeded = false;
+  };
+
+  // 构建共享屏障绕行图（referencePoints 仅用于确定 epsilon 的域跨度）。
+  static std::shared_ptr<const SharedBarrierGraph> buildSharedBarrierGraph(
+      std::span<const FaultLine> barriers,
+      std::span<const Point2> referencePoints = {},
+      double ratio = 1.0, double angleDegrees = 0.0 );
+
   // ratio/angleDegrees：可选各向异性度量（u 沿轴 / v 跨轴，
   // d2 = u²/ratio² + v²·ratio²，与 ConstraintIDW 无屏障口径一致）；1/0 即欧氏。
   FaultPathMetric( std::span<const Point2> wells, std::span<const FaultLine> barriers,
                    double ratio = 1.0, double angleDegrees = 0.0 );
+
+  // 复用预构建的共享屏障绕行图，只计算本组井的节点→井出口最短路。
+  FaultPathMetric( std::span<const Point2> wells,
+                   std::shared_ptr<const SharedBarrierGraph> sharedGraph );
 
   // 行主序 points.size() × wells.size() 距离矩阵；被阻 pair 取绕行最短路。
   // control 非空且 cancelled() 为真时提前返回空向量（调用方按取消处理）。
   std::vector<double> distances( std::span<const Point2> points,
                                  const Control *control = nullptr ) const;
 
-  bool hasDetourNodes() const { return mPaths.has_value(); }
+  bool hasDetourNodes() const { return mShared && !mShared->nodes.empty() && !mToWells.empty(); }
   // #393：节点/段超预算（未建图）——调用方应拒绝而不是拿欧氏距离冒充绕行。
   bool budgetExceeded() const { return mBudgetExceeded; }
 
 private:
-  struct NodeGraph
-  {
-    std::vector<Point2> nodes;
-    std::vector<double> allPairs; // 节点间最短路（行主序 N×N）
-    std::vector<double> toWells; // 节点→井（经可见出口），行主序 N×wells
-  };
-
   std::vector<Point2> mWells;
-  std::vector<FaultSegment> mSegments;
   double mRatio = 1.0;
   double mAngleRadians = 0.0;
-  std::optional<NodeGraph> mPaths;
+  std::shared_ptr<const SharedBarrierGraph> mShared;
+  std::vector<double> mToWells; // 节点→井（经可见出口），行主序 N×wells
   bool mBudgetExceeded = false; // #393
 
+  void buildToWells();
   double metricDistance( Point2 a, Point2 b ) const;
 };
 

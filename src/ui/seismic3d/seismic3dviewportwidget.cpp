@@ -327,6 +327,7 @@ void Seismic3DViewportWidget::setVolume(std::shared_ptr<SgyVolume> volume) {
     sectionPickPoints_.clear();
     sectionHoverValid_ = false;
     sliceRenderer_.ResetForVolumeChange(); // D.13/D.14：槽位/堆叠层/暂存层按体而异，换体作废
+    clearFaultSceneMesh(); // #1630：换体或清空工程时清掉旧三维断层曲面、包围盒与 faultFit_ 投影状态
     initialFitDone_ = false;
     if (glInitialized_ && volume_ && volume_->IsLoaded()) {
         makeCurrent();
@@ -514,11 +515,19 @@ void Seismic3DViewportWidget::setPresetView(SeismicCameraController::PresetView 
 }
 
 void Seismic3DViewportWidget::fitToBounds() {
+    const float aspect = height() > 0 ? static_cast<float>(width()) / static_cast<float>(height()) : 1.0f;
+    if ((!volume_ || !volume_->IsLoaded()) && !faultMesh_.positions.empty()) {
+        // #1638 L5-08：独立三维断层模式下按断层包围盒复位相机，而非空地震体默认尺寸。
+        faultFit_ = fitFaultSceneCamera(camera_, faultMesh_, aspect);
+        update();
+        emit cameraChanged();
+        agentBridge().noteUserCamera();
+        return;
+    }
     const float halfH = SeismicSliceRenderer::HorizontalScale() * 0.5f;
     const float halfV = SeismicSliceRenderer::HeightScale() * 0.5f;
     const glm::vec3 minBound(-halfH, -halfV, -halfH);
     const glm::vec3 maxBound(halfH, halfV, halfH);
-    const float aspect = height() > 0 ? static_cast<float>(width()) / static_cast<float>(height()) : 1.0f;
     camera_.FitToBounds(minBound, maxBound, aspect);
     update();
     emit cameraChanged();

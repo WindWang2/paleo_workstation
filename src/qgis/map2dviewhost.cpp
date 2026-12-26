@@ -606,7 +606,7 @@ bool Map2DViewHost::eventFilter(QObject *watched, QEvent *event) {
         const double mupp = m_canvas->mapUnitsPerPixel();
         const double baseTol = (mupp > 0.0 && std::isfinite(mupp)) ? 10.0 * mupp : 25.0;
         paleo::workspace::DataItemRef bestRef;
-        double bestDist = std::numeric_limits<double>::infinity();
+        double bestNormDist = std::numeric_limits<double>::infinity();
         for (QgsMapLayer *ml : m_canvas->layers()) {
           auto *vl = qobject_cast<QgsVectorLayer *>(ml);
           if (!vl) continue;
@@ -634,7 +634,8 @@ bool Map2DViewHost::eventFilter(QObject *watched, QEvent *event) {
           while (it.nextFeature(feat)) {
             if (!feat.hasGeometry()) continue;
             const double dist = feat.geometry().distance(pg);
-            if (!std::isfinite(dist) || dist > tol || dist >= bestDist) continue;
+            const double normDist = (tol > 0.0) ? (dist / tol) : dist;
+            if (!std::isfinite(dist) || dist > tol || normDist >= bestNormDist) continue;
             QString kind = feat.attribute(QStringLiteral("paleo_object_kind")).toString().trimmed();
             QString id = feat.attribute(QStringLiteral("paleo_object_id")).toString().trimmed();
             if (kind.isEmpty() || id.isEmpty()) {
@@ -649,7 +650,7 @@ bool Map2DViewHost::eventFilter(QObject *watched, QEvent *event) {
               }
             }
             if (!kind.isEmpty() && !id.isEmpty()) {
-              bestDist = dist;
+              bestNormDist = normDist;
               bestRef = {kind, id, {}, {}};
             }
           }

@@ -46,6 +46,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
 
 namespace {
@@ -933,7 +934,7 @@ SpatialCompanionLayerRegistry::pickCompanionObjectAt(
   const QgsCoordinateReferenceSystem srcCrs = resolveFootprintCrs(crsSpec, proj);
   QgsLayerTree *root = proj->layerTreeRoot();
 
-  std::optional<CompanionPickHit> best;
+  std::optional<CompanionPickHit> best; double bestNormDist = std::numeric_limits<double>::infinity();
   const auto allLayers = proj->mapLayers();
   for (auto it = allLayers.constBegin(); it != allLayers.constEnd(); ++it) {
     auto *vl = qobject_cast<QgsVectorLayer *>(it.value());
@@ -983,14 +984,11 @@ SpatialCompanionLayerRegistry::pickCompanionObjectAt(
         }
       }
       if (kind.isEmpty() || id.isEmpty()) continue;
-      if (!best.has_value() || dist < best->distance) {
-        CompanionPickHit hit;
-        hit.objectRef = {kind, id, {}, {}};
-        hit.footprintId = vl->customProperty(kPropCompanionFpId).toString();
-        hit.layerId = vl->id();
-        hit.featureKey = feat.attribute(QStringLiteral("featureKey")).toString();
-        hit.distance = dist;
-        best = std::move(hit);
+      const double normDist = (layerTol > 0.0) ? (dist / layerTol) : dist;
+      if (!best.has_value() || normDist < bestNormDist) {
+        bestNormDist = normDist;
+        best = CompanionPickHit{{kind, id, {}, {}}, vl->customProperty(kPropCompanionFpId).toString(),
+                                vl->id(), feat.attribute(QStringLiteral("featureKey")).toString(), dist};
       }
     }
   }

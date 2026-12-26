@@ -165,14 +165,17 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   mapHooks.linkageHub = refs.hub;
   mapHooks.onOverlayDropped = std::move(refs.onMapOverlayDropped);
   const QPointer<PaleoMainWindow> safeMapWin(refs.window);
-  mapHooks.onCompanionObjectClicked = [safeMapWin](const DataItemRef &ref) {
-    if (safeMapWin && ref.kind == QLatin1String(DataItemKinds::kSeismicSectionObject) && !ref.id.isEmpty())
-      safeMapWin->triggerCommand(QStringLiteral("view.focusOpenSeismicSectionTab"), {{QStringLiteral("sectionId"), ref.id}});
+  const auto dispatchCompanion = [safeMapWin](const DataItemRef &ref, bool open) {
+    if (!safeMapWin || ref.id.isEmpty()) return;
+    const QVariantMap p{{QStringLiteral("sectionId"), ref.id}};
+    if (ref.kind == QLatin1String(DataItemKinds::kSeismicSectionObject)) {
+      safeMapWin->triggerCommand(QStringLiteral("seismicSection.setActive"), p);
+      safeMapWin->triggerCommand(open ? QStringLiteral("view.openSeismicSectionTab") : QStringLiteral("view.focusOpenSeismicSectionTab"), p);
+    } else if (ref.kind == QLatin1String(DataItemKinds::kWellSection))
+      safeMapWin->triggerCommand(open ? QStringLiteral("view.openWellSectionTab") : QStringLiteral("view.focusOpenWellSectionTab"), p);
   };
-  mapHooks.onCompanionObjectDoubleClicked = [safeMapWin](const DataItemRef &ref) {
-    if (safeMapWin && ref.kind == QLatin1String(DataItemKinds::kSeismicSectionObject) && !ref.id.isEmpty())
-      safeMapWin->triggerCommand(QStringLiteral("view.openSeismicSectionTab"), {{QStringLiteral("sectionId"), ref.id}});
-  };
+  mapHooks.onCompanionObjectClicked = [dispatchCompanion](const DataItemRef &r) { dispatchCompanion(r, false); };
+  mapHooks.onCompanionObjectDoubleClicked = [dispatchCompanion](const DataItemRef &r) { dispatchCompanion(r, true); };
   (void)registry->registerFactory(createMap2DViewFactory(std::move(mapHooks)));
 
   registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kWellComposite));
@@ -893,8 +896,7 @@ void PaleoMainWindow::buildWorkspaceInspectorDock()
   m_inspectorDock->setUserWantsVisible(false);
   m_inspectorDock->setProgrammaticVisible(false);
 
-  connect(m_inspectorPanel, &WorkspaceInspectorPanel::locateOnMapRequested, this, [this] { showPage(QStringLiteral("compose")); });
-  connect(m_inspectorPanel, &WorkspaceInspectorPanel::openDataGraphRequested, this, [this] { openDataGraph(); });
+  connect(m_inspectorPanel, &WorkspaceInspectorPanel::locateOnMapRequested, this, [this] { showPage(QStringLiteral("compose")); }); connect(m_inspectorPanel, &WorkspaceInspectorPanel::openDataGraphRequested, this, [this] { openDataGraph(); });
 
   if (m_selection) {
     connect(m_selection, &SelectionContext::activeHorizonChanged, this, [this](const QString &) { syncInspectorSelection(); });

@@ -34,7 +34,7 @@ QJsonObject StratigraphyWorkflow::geometrySettings() const {
  }catch(const std::exception&){return {};}
 }
 void StratigraphyWorkflow::setGeometrySettings(const QJsonObject& value) {
- if(!canEdit())return;setViewOptions(value);d->dirty=true;emit changed();
+ if(!canEdit())return;setViewOptions(value);d->advanceRevision();emit changed();
 }
 void StratigraphyWorkflow::setViewOptions(const QJsonObject& value) {
  if(!canEdit())return;auto json=QJsonDocument::fromJson(QByteArray::fromStdString(d->document.viewStateJson)).object();
@@ -61,6 +61,6 @@ void StratigraphyWorkflow::saveClustering(const InterpretationClustering& value)
  DataService service;std::string error;if(!service.openProject(d->path.toStdString(),error)||!service.saveClustering(groups,error)){emit statusChanged(QString::fromStdString(error));return;}
  d->document.clusterings.push_back(groups);
  d->document.activeClusteringId=groups.id;
- d->dirty=true;emit changed(); // 分组随方案修订保存（独立表不读回），保存前保持脏标记
+ d->advanceRevision();emit changed(); // 分组随方案修订保存（独立表不读回），保存前保持脏标记
  emit statusChanged(tr("已保存井群分组及人工修订记录"));
 }

@@ -920,9 +920,9 @@ void StratigraphyWorkflow::correlateMultiWells(const StratigraphyCrosswellReques
     } else {
       d->history.clear();
       d->future.clear();
+      d->advanceRevision();
     }
     d->document = std::move(nextDoc);
-    d->dirty = true;
     d->webResult = report;
     if (!sameLayout)
       emit documentReplaced();

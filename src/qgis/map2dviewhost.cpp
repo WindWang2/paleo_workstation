@@ -10,6 +10,10 @@
 
 #include <QColor>
 #include <QDropEvent>
+#include <QMouseEvent>
+#include <qgsfeature.h>
+#include <qgsfeaturerequest.h>
+#include <qgsvectorlayer.h>
 #include <QEvent>
 #include <QScopedValueRollback>
 #include <QVBoxLayout>
@@ -31,6 +35,7 @@
 #include <qgsrubberband.h>
 
 #include <cmath>
+#include <limits>
 
 namespace {
 
@@ -450,6 +455,50 @@ void Map2DViewHost::centerOnPoint(double x, double y, const QString &crsAuthId) 
   m_canvas->refresh();
 }
 
+bool Map2DViewHost::ensureExtentVisible(double minX,
+                                        double minY,
+                                        double maxX,
+                                        double maxY,
+                                        const QString &crsAuthId) {
+  if (!m_canvas || !std::isfinite(minX) || !std::isfinite(minY) ||
+      !std::isfinite(maxX) || !std::isfinite(maxY)) {
+    return false;
+  }
+  QgsRectangle rect(std::min(minX, maxX), std::min(minY, maxY),
+                    std::max(minX, maxX), std::max(minY, maxY));
+  if (!crsAuthId.trimmed().isEmpty()) {
+    const QgsCoordinateReferenceSystem srcCrs =
+        crsAuthId.contains(QLatin1Char('['))
+            ? QgsCoordinateReferenceSystem::fromWkt(crsAuthId)
+            : QgsCoordinateReferenceSystem(crsAuthId);
+    const QgsCoordinateReferenceSystem dstCrs = m_canvas->mapSettings().destinationCrs();
+    if (srcCrs.isValid() && dstCrs.isValid() && srcCrs != dstCrs) {
+      try {
+        QgsCoordinateTransform xform(srcCrs, dstCrs, m_canvas->mapSettings().transformContext());
+        if (!xform.isValid()) return false;
+        rect = xform.transformBoundingBox(rect);
+      } catch (const QgsCsException &) {
+        return false;
+      }
+    }
+  }
+  const QgsRectangle cur = m_canvas->extent();
+  if (!validFiniteExtent(cur) || cur.intersects(rect)) {
+    return false;
+  }
+  QScopedValueRollback<bool> guard(m_suppressExtentEmit, true);
+  if (rect.width() <= cur.width() * 0.85 && rect.height() <= cur.height() * 0.85) {
+    m_canvas->setCenter(rect.center());
+  } else {
+    QgsRectangle fit = rect;
+    const double pad = std::max(50.0, std::max(fit.width(), fit.height()) * 0.15);
+    fit.grow(pad);
+    m_canvas->setExtent(fit);
+  }
+  m_canvas->refresh();
+  return true;
+}
+
 void Map2DViewHost::showRemoteCursor(double x, double y, const QString &crsAuthId) {
   if (!m_canvas || !std::isfinite(x) || !std::isfinite(y)) {
     return;
@@ -542,6 +591,87 @@ bool Map2DViewHost::eventFilter(QObject *watched, QEvent *event) {
         drop->acceptProposedAction();
         emit overlayDropped(payload.assetIds, payload.declaredLayerIds, payload.localFiles);
         return true;
+      }
+    } else if (m_canvas && watched == m_canvas->viewport()) {
+      const auto pickAt = [this](const QPoint &pos) -> paleo::workspace::DataItemRef {
+        if (!m_canvas || !m_canvas->getCoordinateTransform()) return {};
+        const QgsPointXY canvasPt = m_canvas->getCoordinateTransform()->toMapCoordinates(pos);
+        const QgsCoordinateReferenceSystem canvasCrs = m_canvas->mapSettings().destinationCrs();
+        const double mupp = m_canvas->mapUnitsPerPixel();
+        const double baseTol = (mupp > 0.0 && std::isfinite(mupp)) ? 10.0 * mupp : 25.0;
+        paleo::workspace::DataItemRef bestRef;
+        double bestDist = std::numeric_limits<double>::infinity();
+        for (QgsMapLayer *ml : m_canvas->layers()) {
+          auto *vl = qobject_cast<QgsVectorLayer *>(ml);
+          if (!vl) continue;
+          const bool isComp = vl->customProperty(QStringLiteral("paleo.companionLayer")).toBool();
+          const bool isPin = vl->customProperty(QStringLiteral("paleo.pinnedFromCompanion")).toBool();
+          if (!isComp && !isPin) continue;
+          QgsPointXY qPt = canvasPt;
+          double tol = baseTol;
+          if (canvasCrs.isValid() && vl->crs().isValid() && canvasCrs != vl->crs()) {
+            try {
+              QgsCoordinateTransform xform(canvasCrs, vl->crs(), m_canvas->mapSettings().transformContext());
+              if (!xform.isValid()) continue;
+              qPt = xform.transform(canvasPt);
+              const QgsPointXY step = xform.transform(QgsPointXY(canvasPt.x() + baseTol, canvasPt.y()));
+              const double d = std::hypot(step.x() - qPt.x(), step.y() - qPt.y());
+              if (std::isfinite(d) && d > 0.0) tol = d;
+            } catch (const QgsCsException &) {
+              continue;
+            }
+          }
+          const QgsRectangle r(qPt.x() - tol, qPt.y() - tol, qPt.x() + tol, qPt.y() + tol);
+          const QgsGeometry pg = QgsGeometry::fromPointXY(qPt);
+          QgsFeatureIterator it = vl->getFeatures(QgsFeatureRequest().setFilterRect(r));
+          QgsFeature feat;
+          while (it.nextFeature(feat)) {
+            if (!feat.hasGeometry()) continue;
+            const double dist = feat.geometry().distance(pg);
+            if (!std::isfinite(dist) || dist > tol || dist >= bestDist) continue;
+            QString kind = feat.attribute(QStringLiteral("paleo_object_kind")).toString().trimmed();
+            QString id = feat.attribute(QStringLiteral("paleo_object_id")).toString().trimmed();
+            if (kind.isEmpty() || id.isEmpty()) {
+              kind = vl->customProperty(QStringLiteral("paleo.companionObjectKind")).toString().trimmed();
+              id = vl->customProperty(QStringLiteral("paleo.companionObjectId")).toString().trimmed();
+            }
+            if (kind.isEmpty() || id.isEmpty()) {
+              const QString sid = feat.attribute(QStringLiteral("sectionId")).toString().trimmed();
+              if (!sid.isEmpty()) {
+                kind = QString::fromLatin1(paleo::workspace::DataItemKinds::kSeismicSectionObject);
+                id = sid;
+              }
+            }
+            if (!kind.isEmpty() && !id.isEmpty()) {
+              bestDist = dist;
+              bestRef = {kind, id, {}, {}};
+            }
+          }
+        }
+        return bestRef;
+      };
+      if (t == QEvent::MouseButtonPress) {
+        auto *me = static_cast<QMouseEvent *>(event);
+        if (me->button() == Qt::LeftButton) {
+          m_pressing = true;
+          m_pressPos = me->pos();
+        }
+      } else if (t == QEvent::MouseButtonRelease) {
+        auto *me = static_cast<QMouseEvent *>(event);
+        if (m_pressing && me->button() == Qt::LeftButton) {
+          m_pressing = false;
+          if ((me->pos() - m_pressPos).manhattanLength() <= 4) {
+            const auto hit = pickAt(me->pos());
+            if (hit.isValid()) emit companionObjectClicked(hit);
+          }
+        }
+      } else if (t == QEvent::MouseButtonDblClick) {
+        auto *me = static_cast<QMouseEvent *>(event);
+        if (me->button() == Qt::LeftButton) {
+          m_pressing = false;
+          const auto hit = pickAt(me->pos());
+          if (hit.isValid()) emit companionObjectDoubleClicked(hit);
+        }
       }
     }
   }

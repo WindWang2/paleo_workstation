@@ -8,8 +8,15 @@
 
 #include <qgis.h>
 #include <qgscoordinatereferencesystem.h>
+#include <qgscoordinatetransform.h>
+#include <qgsexception.h>
 #include <qgsfeature.h>
+#include <qgsfeaturerequest.h>
+#include <qgspallabeling.h>
+#include <qgsrectangle.h>
 #include <qgsrenderer.h>
+#include <qgstextformat.h>
+#include <qgsvectorlayerlabeling.h>
 #include <qgsfield.h>
 #include <qgsfields.h>
 #include <qgsfillsymbol.h>
@@ -44,6 +51,9 @@ namespace {
 
 using paleo::workspace::CompanionFeature;
 using paleo::workspace::CompanionGeometryKind;
+using paleo::workspace::CompanionVisualState;
+using paleo::workspace::DataItemKinds;
+using paleo::workspace::DataItemRef;
 using paleo::workspace::LinkageChannel;
 using paleo::workspace::SpatialCompanionFootprint;
 
@@ -58,6 +68,17 @@ const QString kPropCompanionFpId = QStringLiteral("paleo.companionFootprintId");
 const QString kPropCompanionType = QStringLiteral("paleo.companionSourceViewType");
 const QString kPropAuxOverlay = QStringLiteral("paleo.auxiliaryOverlay");
 const QString kPropPinned = QStringLiteral("paleo.pinnedFromCompanion");
+const QString kPropObjKind = QStringLiteral("paleo.companionObjectKind");
+const QString kPropObjId = QStringLiteral("paleo.companionObjectId");
+const QString kPropVisualState = QStringLiteral("paleo.companionVisualState");
+
+QString sourceKeyFor(const QString &viewInstanceId, const QString &footprintId) {
+  return viewInstanceId.trimmed() + QLatin1Char('\x1f') + footprintId.trimmed();
+}
+
+int visualStateRank(CompanionVisualState st) {
+  return static_cast<int>(st);
+}
 
 bool isFinitePoint(const QPointF &pt) {
   return std::isfinite(pt.x()) && std::isfinite(pt.y());
@@ -115,53 +136,94 @@ QString styleSignature(const SpatialCompanionFootprint &fp) {
   const QString stroke = fp.strokeColorHex.trimmed().isEmpty()
                              ? defaultStrokeColor(fp)
                              : fp.strokeColorHex.trimmed();
-  return QStringLiteral("%1|%2|%3|%4|%5")
+  return QStringLiteral("%1|%2|%3|%4|%5|%6")
       .arg(static_cast<int>(fp.geometryKind))
       .arg(stroke, defaultFillColor(fp))
       .arg(fp.strokeWidthMm, 0, 'f', 2)
-      .arg(fp.dashed ? 1 : 0);
+      .arg(fp.dashed ? 1 : 0)
+      .arg(static_cast<int>(fp.visualState));
 }
 
 void applyCompanionStyle(QgsVectorLayer *layer, const SpatialCompanionFootprint &fp) {
-  if (!layer) {
-    return;
-  }
+  if (!layer) return;
   const QString strokeHex = fp.strokeColorHex.trimmed().isEmpty()
                                 ? defaultStrokeColor(fp)
                                 : fp.strokeColorHex.trimmed();
-  const QColor stroke(strokeHex);
-  const double widthMm = fp.strokeWidthMm > 0.05 ? fp.strokeWidthMm : 0.6;
+  QColor stroke(strokeHex);
+  if (!stroke.isValid()) {
+    stroke = QColor(QStringLiteral("#D94E28"));
+  }
+  double widthMm = fp.strokeWidthMm > 0.05 ? fp.strokeWidthMm : 0.6;
+  Qt::PenStyle penStyle = fp.dashed ? Qt::DashLine : Qt::SolidLine;
+  double markerSizeMm = 3.0;
+  if (fp.visualState == CompanionVisualState::Active) {
+    if (fp.geometryKind == CompanionGeometryKind::Polyline && fp.objectRef.isValid()) {
+      widthMm = std::max(widthMm, 1.1);
+    }
+    markerSizeMm = 3.4;
+  } else if (fp.visualState == CompanionVisualState::OpenInactive) {
+    if (fp.strokeColorHex.trimmed().isEmpty()) {
+      stroke = QColor(QStringLiteral("#4A89C8"));
+    }
+    stroke.setAlpha(205);
+    widthMm = std::min(widthMm, 0.7);
+    penStyle = Qt::SolidLine;
+    markerSizeMm = 2.8;
+  } else if (fp.visualState == CompanionVisualState::ReferenceVisible) {
+    if (fp.strokeColorHex.trimmed().isEmpty()) {
+      stroke = QColor(QStringLiteral("#6C7A89"));
+    }
+    stroke.setAlpha(175);
+    widthMm = std::min(widthMm, 0.55);
+    penStyle = Qt::DashLine;
+    markerSizeMm = 2.4;
+  }
+
   if (fp.geometryKind == CompanionGeometryKind::Point) {
     auto *marker = new QgsSimpleMarkerSymbolLayer(Qgis::MarkerShape::Circle);
-    marker->setSize(3.0);
+    marker->setSize(markerSizeMm);
     marker->setSizeUnit(Qgis::RenderUnit::Millimeters);
-    marker->setColor(stroke.isValid() ? stroke : QColor(QStringLiteral("#D94E28")));
+    marker->setColor(stroke);
     marker->setStrokeColor(Qt::white);
     marker->setStrokeWidth(0.5);
     marker->setStrokeWidthUnit(Qgis::RenderUnit::Millimeters);
     QgsSymbolLayerList layers{marker};
     layer->setRenderer(new QgsSingleSymbolRenderer(new QgsMarkerSymbol(layers)));
+    layer->setLabelsEnabled(false);
     return;
   }
   if (fp.geometryKind == CompanionGeometryKind::Polygon) {
     auto *fill = new QgsSimpleFillSymbolLayer();
     const QColor fillColor(defaultFillColor(fp));
     fill->setColor(fillColor.isValid() ? fillColor : QColor(46, 125, 50, 56));
-    fill->setStrokeColor(stroke.isValid() ? stroke : QColor(QStringLiteral("#2E7D32")));
+    fill->setStrokeColor(stroke);
     fill->setStrokeWidth(widthMm);
     fill->setStrokeWidthUnit(Qgis::RenderUnit::Millimeters);
-    fill->setStrokeStyle(fp.dashed ? Qt::DashLine : Qt::SolidLine);
+    fill->setStrokeStyle(penStyle);
     QgsSymbolLayerList layers{fill};
     layer->setRenderer(new QgsSingleSymbolRenderer(new QgsFillSymbol(layers)));
+    layer->setLabelsEnabled(false);
     return;
   }
   auto *line = new QgsSimpleLineSymbolLayer();
-  line->setColor(stroke.isValid() ? stroke : QColor(QStringLiteral("#D94E28")));
+  line->setColor(stroke);
   line->setWidth(widthMm);
   line->setWidthUnit(Qgis::RenderUnit::Millimeters);
-  line->setPenStyle(fp.dashed ? Qt::DashLine : Qt::SolidLine);
+  line->setPenStyle(penStyle);
   QgsSymbolLayerList layers{line};
   layer->setRenderer(new QgsSingleSymbolRenderer(new QgsLineSymbol(layers)));
+  if (fp.visualState == CompanionVisualState::Active && fp.objectRef.isValid()) {
+    QgsPalLayerSettings pal;
+    pal.fieldName = QStringLiteral("label");
+    QgsTextFormat fmt;
+    fmt.setSize(8.5);
+    fmt.setColor(stroke);
+    pal.setFormat(fmt);
+    layer->setLabeling(new QgsVectorLayerSimpleLabeling(pal));
+    layer->setLabelsEnabled(true);
+  } else {
+    layer->setLabelsEnabled(false);
+  }
 }
 
 QgsFields companionFields() {
@@ -174,6 +236,8 @@ QgsFields companionFields() {
   fields.append(QgsField(QStringLiteral("wellId"), QMetaType::QString));
   fields.append(QgsField(QStringLiteral("unitId"), QMetaType::QString));
   fields.append(QgsField(QStringLiteral("twtMs"), QMetaType::Double));
+  fields.append(QgsField(QStringLiteral("paleo_object_kind"), QMetaType::QString));
+  fields.append(QgsField(QStringLiteral("paleo_object_id"), QMetaType::QString));
   fields.append(QgsField(QStringLiteral("extraJson"), QMetaType::QString));
   return fields;
 }
@@ -244,6 +308,21 @@ QgsFeatureList buildFeatures(const QgsFields &fields, const SpatialCompanionFoot
     if (twtOk && std::isfinite(twt)) {
       feat.setAttribute(QStringLiteral("twtMs"), twt);
     }
+    QString objKind = fp.objectRef.isValid()
+                          ? fp.objectRef.kind
+                          : src.attributes.value(QStringLiteral("paleo_object_kind")).toString();
+    QString objId = fp.objectRef.isValid()
+                        ? fp.objectRef.id
+                        : src.attributes.value(QStringLiteral("paleo_object_id")).toString();
+    if (objKind.isEmpty() && objId.isEmpty()) {
+      const QString secId = src.attributes.value(QStringLiteral("sectionId")).toString();
+      if (!secId.isEmpty()) {
+        objKind = QString::fromLatin1(DataItemKinds::kSeismicSectionObject);
+        objId = secId;
+      }
+    }
+    feat.setAttribute(QStringLiteral("paleo_object_kind"), objKind);
+    feat.setAttribute(QStringLiteral("paleo_object_id"), objId);
     const QJsonObject extraObj = QJsonObject::fromVariantMap(src.attributes);
     feat.setAttribute(QStringLiteral("extraJson"),
                       QString::fromUtf8(QJsonDocument(extraObj).toJson(QJsonDocument::Compact)));
@@ -253,9 +332,7 @@ QgsFeatureList buildFeatures(const QgsFields &fields, const SpatialCompanionFoot
 }
 
 bool geometryKindMatches(const QgsVectorLayer *layer, CompanionGeometryKind kind) {
-  if (!layer) {
-    return false;
-  }
+  if (!layer) return false;
   switch (kind) {
   case CompanionGeometryKind::Point:
     return layer->geometryType() == Qgis::GeometryType::Point;
@@ -268,9 +345,7 @@ bool geometryKindMatches(const QgsVectorLayer *layer, CompanionGeometryKind kind
 }
 
 QgsLayerTreeGroup *findCompanionGroup(QgsLayerTree *root) {
-  if (!root) {
-    return nullptr;
-  }
+  if (!root) return nullptr;
   for (QgsLayerTreeNode *node : root->children()) {
     if (QgsLayerTree::isGroup(node) && node->customProperty(kPropCompanionGroup).toBool()) {
       return QgsLayerTree::toGroup(node);
@@ -280,9 +355,7 @@ QgsLayerTreeGroup *findCompanionGroup(QgsLayerTree *root) {
 }
 
 QgsLayerTreeGroup *ensureCompanionGroup(QgsLayerTree *root) {
-  if (!root) {
-    return nullptr;
-  }
+  if (!root) return nullptr;
   if (QgsLayerTreeGroup *existing = findCompanionGroup(root)) {
     return existing;
   }
@@ -293,9 +366,7 @@ QgsLayerTreeGroup *ensureCompanionGroup(QgsLayerTree *root) {
 }
 
 QgsLayerTreeGroup *ensureReferenceGroup(QgsLayerTree *root) {
-  if (!root) {
-    return nullptr;
-  }
+  if (!root) return nullptr;
   if (QgsLayerTreeGroup *existing = root->findGroup(kRefGroup)) {
     return existing;
   }
@@ -359,6 +430,12 @@ void stampCompanionProperties(QgsVectorLayer *layer,
   layer->setCustomProperty(kPropCompanionViewId, fp.viewInstanceId);
   layer->setCustomProperty(kPropCompanionFpId, fp.footprintId);
   layer->setCustomProperty(kPropCompanionType, fp.sourceViewType);
+  if (fp.objectRef.isValid()) {
+    layer->setCustomProperty(kPropObjKind, fp.objectRef.kind);
+    layer->setCustomProperty(kPropObjId, fp.objectRef.id);
+  }
+  layer->setCustomProperty(kPropVisualState,
+                           paleo::workspace::companionVisualStateName(fp.visualState));
   layer->setCustomProperty(kPropLocked, true);
   layer->setCustomProperty(kPropSnapEnabled, fp.snappable);
   layer->setReadOnly(true);
@@ -406,29 +483,28 @@ void SpatialCompanionLayerRegistry::setTargetChannel(LinkageChannel channel) {
 }
 
 void SpatialCompanionLayerRegistry::bindProjectSignals() {
+  const auto attachLayerRemoval = [this] {
+    if (m_layersWillRemoveConn) QObject::disconnect(m_layersWillRemoveConn);
+    if (QgsProject *proj = activeProject(m_projectSvc)) {
+      m_layersWillRemoveConn = connect(
+          proj, qOverload<const QStringList &>(&QgsProject::layersWillBeRemoved), this,
+          [this](const QStringList &ids) {
+            if (m_removingInternally) return;
+            const QSet<QString> removedSet(ids.cbegin(), ids.cend());
+            for (auto it = m_layerIds.begin(); it != m_layerIds.end();) {
+              if (removedSet.contains(it.value())) {
+                m_styleSig.remove(it.key());
+                it = m_layerIds.erase(it);
+              } else {
+                ++it;
+              }
+            }
+          });
+    }
+  };
   if (m_projectSvc) {
-    connect(m_projectSvc, &QgisProjectService::projectOpened, this, [this] {
-      if (m_layersWillRemoveConn) {
-        QObject::disconnect(m_layersWillRemoveConn);
-      }
-      if (QgsProject *proj = activeProject(m_projectSvc)) {
-        m_layersWillRemoveConn =
-            connect(proj, qOverload<const QStringList &>(&QgsProject::layersWillBeRemoved), this,
-                    [this](const QStringList &ids) {
-                      if (m_removingInternally) {
-                        return;
-                      }
-                      const QSet<QString> removedSet(ids.cbegin(), ids.cend());
-                      for (auto it = m_layerIds.begin(); it != m_layerIds.end();) {
-                        if (removedSet.contains(it.value())) {
-                          m_styleSig.remove(it.key());
-                          it = m_layerIds.erase(it);
-                        } else {
-                          ++it;
-                        }
-                      }
-                    });
-      }
+    connect(m_projectSvc, &QgisProjectService::projectOpened, this, [this, attachLayerRemoval] {
+      attachLayerRemoval();
       m_layerIds.clear();
       m_styleSig.clear();
       reconcileAll();
@@ -438,24 +514,7 @@ void SpatialCompanionLayerRegistry::bindProjectSignals() {
       m_styleSig.clear();
     });
   }
-  if (QgsProject *proj = activeProject(m_projectSvc)) {
-    m_layersWillRemoveConn =
-        connect(proj, qOverload<const QStringList &>(&QgsProject::layersWillBeRemoved), this,
-                [this](const QStringList &ids) {
-                  if (m_removingInternally) {
-                    return;
-                  }
-                  const QSet<QString> removedSet(ids.cbegin(), ids.cend());
-                  for (auto it = m_layerIds.begin(); it != m_layerIds.end();) {
-                    if (removedSet.contains(it.value())) {
-                      m_styleSig.remove(it.key());
-                      it = m_layerIds.erase(it);
-                    } else {
-                      ++it;
-                    }
-                  }
-                });
-  }
+  attachLayerRemoval();
 }
 
 void SpatialCompanionLayerRegistry::unbindProjectSignals() {
@@ -469,28 +528,74 @@ void SpatialCompanionLayerRegistry::unbindProjectSignals() {
 }
 
 void SpatialCompanionLayerRegistry::reconcileAll() {
-  const QVector<SpatialCompanionFootprint> snapshot = m_footprints.values().toVector();
-  for (const SpatialCompanionFootprint &fp : snapshot) {
-    upsertFootprint(fp);
+  const QStringList keys = m_sourcesByKey.keys();
+  for (const QString &key : keys) {
+    reconcileCanonicalKey(key);
   }
 }
 
 void SpatialCompanionLayerRegistry::upsertFootprint(const SpatialCompanionFootprint &footprint) {
-  if (!footprint.isValid()) {
-    return;
-  }
+  if (!footprint.isValid()) return;
   const QString key = footprint.canonicalKey();
-  m_footprints.insert(key, footprint);
+  const QString srcKey = sourceKeyFor(footprint.viewInstanceId, footprint.footprintId);
+  const QString prevKey = m_sourceToCanonical.value(srcKey);
+  if (!prevKey.isEmpty() && prevKey != key) {
+    auto prevIt = m_sourcesByKey.find(prevKey);
+    if (prevIt != m_sourcesByKey.end()) {
+      prevIt.value().remove(srcKey);
+      if (prevIt.value().isEmpty()) {
+        m_sourcesByKey.erase(prevIt);
+      }
+    }
+    reconcileCanonicalKey(prevKey);
+  }
+  m_sourceToCanonical.insert(srcKey, key);
+  m_sourcesByKey[key].insert(srcKey, footprint);
+  reconcileCanonicalKey(key);
+}
 
-  if (m_targetChannel == LinkageChannel::None || footprint.channel != m_targetChannel) {
+void SpatialCompanionLayerRegistry::reconcileCanonicalKey(const QString &key) {
+  const auto bucketIt = m_sourcesByKey.constFind(key);
+  if (bucketIt == m_sourcesByKey.cend() || bucketIt.value().isEmpty()) {
+    const SpatialCompanionFootprint prev = m_footprints.take(key);
     const bool hadLive = m_layerIds.contains(key);
     removeLiveLayerForKey(key);
     pruneEmptyCompanionGroup();
-    if (hadLive) {
-      emit companionLayerRemoved(footprint.viewInstanceId, footprint.footprintId);
+    if (hadLive && !prev.viewInstanceId.isEmpty()) {
+      emit companionLayerRemoved(prev.viewInstanceId, prev.footprintId);
     }
     return;
   }
+
+  std::optional<SpatialCompanionFootprint> selected;
+  if (m_targetChannel != LinkageChannel::None) {
+    for (auto it = bucketIt.value().constBegin(); it != bucketIt.value().constEnd(); ++it) {
+      const SpatialCompanionFootprint &cand = it.value();
+      if (cand.channel != m_targetChannel) {
+        continue;
+      }
+      if (!selected.has_value() ||
+          visualStateRank(cand.visualState) < visualStateRank(selected->visualState) ||
+          (visualStateRank(cand.visualState) == visualStateRank(selected->visualState) &&
+           cand.viewInstanceId < selected->viewInstanceId)) {
+        selected = cand;
+      }
+    }
+  }
+
+  if (!selected.has_value()) {
+    const SpatialCompanionFootprint prev = m_footprints.take(key);
+    const bool hadLive = m_layerIds.contains(key);
+    removeLiveLayerForKey(key);
+    pruneEmptyCompanionGroup();
+    if (hadLive && !prev.viewInstanceId.isEmpty()) {
+      emit companionLayerRemoved(prev.viewInstanceId, prev.footprintId);
+    }
+    return;
+  }
+
+  const SpatialCompanionFootprint &footprint = *selected;
+  m_footprints.insert(key, footprint);
 
   QgsProject *proj = activeProject(m_projectSvc);
   if (!proj || !proj->layerTreeRoot()) {
@@ -520,6 +625,12 @@ void SpatialCompanionLayerRegistry::upsertFootprint(const SpatialCompanionFootpr
       existing->updateExtents();
     }
     existing->setCustomProperty(kPropSnapEnabled, footprint.snappable);
+    existing->setCustomProperty(kPropVisualState,
+                                paleo::workspace::companionVisualStateName(footprint.visualState));
+    if (footprint.objectRef.isValid()) {
+      existing->setCustomProperty(kPropObjKind, footprint.objectRef.kind);
+      existing->setCustomProperty(kPropObjId, footprint.objectRef.id);
+    }
     if (m_styleSig.value(key) != newStyleSig) {
       applyCompanionStyle(existing, footprint);
       m_styleSig.insert(key, newStyleSig);
@@ -573,9 +684,7 @@ void SpatialCompanionLayerRegistry::upsertFootprint(const SpatialCompanionFootpr
   m_layerIds.insert(key, raw->id());
   m_styleSig.insert(key, newStyleSig);
   if (m_canvasCtl) {
-    if (QgsMapCanvas *c = m_canvasCtl->canvasIfCreated()) {
-      c->refresh();
-    }
+    if (QgsMapCanvas *c = m_canvasCtl->canvasIfCreated()) c->refresh();
   }
   emit companionLayerUpserted(footprint.viewInstanceId, footprint.footprintId, raw->id());
 }
@@ -584,7 +693,25 @@ void SpatialCompanionLayerRegistry::removeFootprint(const QString &viewInstanceI
                                                     const QString &footprintId) {
   const QString viewId = viewInstanceId.trimmed();
   const QString fpId = footprintId.trimmed();
-  const QString key = QStringLiteral("companion.%1.%2").arg(viewId, fpId);
+  const QString srcKey = sourceKeyFor(viewId, fpId);
+  const QString key = m_sourceToCanonical.contains(srcKey)
+                          ? m_sourceToCanonical.take(srcKey)
+                          : QStringLiteral("companion.%1.%2").arg(viewId, fpId);
+  bool bucketEmptied = false;
+  auto bucketIt = m_sourcesByKey.find(key);
+  if (bucketIt != m_sourcesByKey.end()) {
+    bucketIt.value().remove(srcKey);
+    if (bucketIt.value().isEmpty()) {
+      m_sourcesByKey.erase(bucketIt);
+      bucketEmptied = true;
+    }
+  } else {
+    bucketEmptied = m_footprints.contains(key) || m_layerIds.contains(key);
+  }
+  if (!bucketEmptied) {
+    reconcileCanonicalKey(key);
+    return;
+  }
   const bool existed = m_footprints.remove(key) > 0 || m_layerIds.contains(key);
   removeLiveLayerForKey(key);
   pruneEmptyCompanionGroup();
@@ -600,41 +727,33 @@ void SpatialCompanionLayerRegistry::removeFootprint(const QString &viewInstanceI
 
 void SpatialCompanionLayerRegistry::clearViewFootprints(const QString &viewInstanceId) {
   const QString viewId = viewInstanceId.trimmed();
-  QVector<QPair<QString, QString>> removed;
-  for (auto it = m_footprints.begin(); it != m_footprints.end();) {
-    if (it.value().viewInstanceId == viewId) {
-      removed.append({it.key(), it.value().footprintId});
-      it = m_footprints.erase(it);
-    } else {
-      ++it;
+  QVector<QString> fpIds;
+  const QString prefix = viewId + QLatin1Char('\x1f');
+  for (auto it = m_sourceToCanonical.constBegin(); it != m_sourceToCanonical.constEnd(); ++it) {
+    if (it.key().startsWith(prefix)) {
+      fpIds.append(it.key().mid(prefix.size()));
     }
   }
-  for (const auto &entry : removed) {
-    removeLiveLayerForKey(entry.first);
-  }
-  pruneEmptyCompanionGroup();
-  if (!removed.isEmpty() && m_canvasCtl) {
-    if (QgsMapCanvas *c = m_canvasCtl->canvasIfCreated()) {
-      c->refresh();
-    }
-  }
-  for (const auto &entry : removed) {
-    emit companionLayerRemoved(viewId, entry.second);
+  for (const QString &fpId : fpIds) {
+    removeFootprint(viewId, fpId);
   }
 }
 
 void SpatialCompanionLayerRegistry::syncFromFootprints(
     const QVector<SpatialCompanionFootprint> &footprints) {
-  QSet<QString> keep;
+  QSet<QString> keepSources;
   for (const SpatialCompanionFootprint &fp : footprints) {
     if (fp.isValid()) {
-      keep.insert(fp.canonicalKey());
+      keepSources.insert(sourceKeyFor(fp.viewInstanceId, fp.footprintId));
     }
   }
   QVector<QPair<QString, QString>> stale;
-  for (auto it = m_footprints.constBegin(); it != m_footprints.constEnd(); ++it) {
-    if (!keep.contains(it.key())) {
-      stale.append({it.value().viewInstanceId, it.value().footprintId});
+  for (auto it = m_sourceToCanonical.constBegin(); it != m_sourceToCanonical.constEnd(); ++it) {
+    if (!keepSources.contains(it.key())) {
+      const int sep = it.key().indexOf(QLatin1Char('\x1f'));
+      if (sep > 0) {
+        stale.append({it.key().left(sep), it.key().mid(sep + 1)});
+      }
     }
   }
   for (const auto &entry : stale) {
@@ -652,9 +771,7 @@ void SpatialCompanionLayerRegistry::clearAllLiveLayers() {
   }
   pruneEmptyCompanionGroup();
   if (m_canvasCtl) {
-    if (QgsMapCanvas *c = m_canvasCtl->canvasIfCreated()) {
-      c->refresh();
-    }
+    if (QgsMapCanvas *c = m_canvasCtl->canvasIfCreated()) c->refresh();
   }
 }
 
@@ -749,6 +866,8 @@ bool SpatialCompanionLayerRegistry::pinLayerToReference(const QString &layerKey,
   pinned->setCustomProperty(kPropCompanion, false);
   pinned->setCustomProperty(kPropAuxOverlay, true);
   pinned->setCustomProperty(kPropPinned, true);
+  pinned->setCustomProperty(kPropObjKind, src->customProperty(kPropObjKind).toString());
+  pinned->setCustomProperty(kPropObjId, src->customProperty(kPropObjId).toString());
   pinned->setCustomProperty(kPropLocked, true);
   pinned->setCustomProperty(kPropSnapEnabled,
                             src->customProperty(kPropSnapEnabled, true).toBool());
@@ -765,9 +884,7 @@ bool SpatialCompanionLayerRegistry::pinLayerToReference(const QString &layerKey,
   }
   QgisLayerOrganizer::slotIntoCustomOrder(root, raw);
   if (m_canvasCtl) {
-    if (QgsMapCanvas *c = m_canvasCtl->canvasIfCreated()) {
-      c->refresh();
-    }
+    if (QgsMapCanvas *c = m_canvasCtl->canvasIfCreated()) c->refresh();
   }
   if (outPinnedLayerId) {
     *outPinnedLayerId = raw->id();
@@ -778,11 +895,102 @@ bool SpatialCompanionLayerRegistry::pinLayerToReference(const QString &layerKey,
 
 QString SpatialCompanionLayerRegistry::companionLayerId(const QString &viewInstanceId,
                                                         const QString &footprintId) const {
-  const QString key =
-      QStringLiteral("companion.%1.%2").arg(viewInstanceId.trimmed(), footprintId.trimmed());
+  const QString srcKey = sourceKeyFor(viewInstanceId, footprintId);
+  const QString key = m_sourceToCanonical.contains(srcKey)
+                          ? m_sourceToCanonical.value(srcKey)
+                          : QStringLiteral("companion.%1.%2").arg(viewInstanceId.trimmed(),
+                                                                  footprintId.trimmed());
   return m_layerIds.value(key);
+}
+
+QString SpatialCompanionLayerRegistry::companionLayerIdForObject(const DataItemRef &objectRef,
+                                                                 const QString &footprintId) const {
+  if (!objectRef.isValid() || footprintId.trimmed().isEmpty()) {
+    return {};
+  }
+  SpatialCompanionFootprint probe;
+  probe.objectRef = objectRef;
+  probe.footprintId = footprintId.trimmed();
+  return m_layerIds.value(probe.canonicalKey());
 }
 
 int SpatialCompanionLayerRegistry::activeCompanionLayerCount() const {
   return static_cast<int>(m_layerIds.size());
+}
+
+std::optional<SpatialCompanionLayerRegistry::CompanionPickHit>
+SpatialCompanionLayerRegistry::pickCompanionObjectAt(double x,
+                                                     double y,
+                                                     const QString &crsSpec,
+                                                     double toleranceMapUnits) const {
+  QgsProject *proj = activeProject(m_projectSvc);
+  if (!proj || !std::isfinite(x) || !std::isfinite(y) ||
+      !std::isfinite(toleranceMapUnits) || toleranceMapUnits <= 0.0) {
+    return std::nullopt;
+  }
+  const QgsCoordinateReferenceSystem srcCrs = resolveFootprintCrs(crsSpec, proj);
+  QgsLayerTree *root = proj->layerTreeRoot();
+
+  std::optional<CompanionPickHit> best;
+  const auto allLayers = proj->mapLayers();
+  for (auto it = allLayers.constBegin(); it != allLayers.constEnd(); ++it) {
+    auto *vl = qobject_cast<QgsVectorLayer *>(it.value());
+    if (!vl) continue;
+    const bool isCompanion = vl->customProperty(kPropCompanion).toBool();
+    const bool isPinned = vl->customProperty(kPropPinned).toBool();
+    if (!isCompanion && !isPinned) continue;
+    if (root) {
+      if (QgsLayerTreeLayer *node = root->findLayer(vl->id())) {
+        if (!node->isVisible()) continue;
+      }
+    }
+    QgsPointXY queryPt(x, y);
+    double layerTol = toleranceMapUnits;
+    if (srcCrs.isValid() && vl->crs().isValid() && srcCrs != vl->crs()) {
+      try {
+        QgsCoordinateTransform xform(srcCrs, vl->crs(), proj->transformContext());
+        if (!xform.isValid()) continue;
+        queryPt = xform.transform(queryPt);
+        const QgsPointXY stepX = xform.transform(QgsPointXY(x + toleranceMapUnits, y));
+        const double dx = std::hypot(stepX.x() - queryPt.x(), stepX.y() - queryPt.y());
+        if (std::isfinite(dx) && dx > 0.0) layerTol = dx;
+      } catch (const QgsCsException &) {
+        continue;
+      }
+    }
+    const QgsRectangle rect(queryPt.x() - layerTol, queryPt.y() - layerTol,
+                            queryPt.x() + layerTol, queryPt.y() + layerTol);
+    const QgsGeometry ptGeom = QgsGeometry::fromPointXY(queryPt);
+    QgsFeatureIterator fit = vl->getFeatures(QgsFeatureRequest().setFilterRect(rect));
+    QgsFeature feat;
+    while (fit.nextFeature(feat)) {
+      if (!feat.hasGeometry()) continue;
+      const double dist = feat.geometry().distance(ptGeom);
+      if (!std::isfinite(dist) || dist > layerTol) continue;
+      QString kind = feat.attribute(QStringLiteral("paleo_object_kind")).toString().trimmed();
+      QString id = feat.attribute(QStringLiteral("paleo_object_id")).toString().trimmed();
+      if (kind.isEmpty() || id.isEmpty()) {
+        kind = vl->customProperty(kPropObjKind).toString().trimmed();
+        id = vl->customProperty(kPropObjId).toString().trimmed();
+      }
+      if (kind.isEmpty() || id.isEmpty()) {
+        const QString secId = feat.attribute(QStringLiteral("sectionId")).toString().trimmed();
+        if (!secId.isEmpty()) {
+          kind = QString::fromLatin1(DataItemKinds::kSeismicSectionObject);
+          id = secId;
+        }
+      }
+      if (kind.isEmpty() || id.isEmpty()) continue;
+      if (!best.has_value() || dist < best->distance) {
+        CompanionPickHit hit;
+        hit.objectRef = {kind, id, {}, {}};
+        hit.footprintId = vl->customProperty(kPropCompanionFpId).toString();
+        hit.layerId = vl->id();
+        hit.featureKey = feat.attribute(QStringLiteral("featureKey")).toString();
+        hit.distance = dist;
+        best = std::move(hit);
+      }
+    }
+  }
+  return best;
 }

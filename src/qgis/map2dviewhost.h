@@ -2,6 +2,8 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "domain/workspace/dataitemref.h"
+#include <QPoint>
 
 #include <QElapsedTimer>
 #include <QPointer>
@@ -38,6 +40,11 @@ public:
                      const QString &crsAuthId = {});
   bool currentExtent(double *minX, double *minY, double *maxX, double *maxY) const;
   void centerOnPoint(double x, double y, const QString &crsAuthId = {});
+  bool ensureExtentVisible(double minX,
+                           double minY,
+                           double maxX,
+                           double maxY,
+                           const QString &crsAuthId = {});
 
   void showRemoteCursor(double x, double y, const QString &crsAuthId = {});
   void clearRemoteCursor();
@@ -66,6 +73,8 @@ signals:
   void overlayDropped(const QStringList &assetIds,
                       const QStringList &declaredLayerIds,
                       const QStringList &localFiles);
+  void companionObjectClicked(const paleo::workspace::DataItemRef &objectRef);
+  void companionObjectDoubleClicked(const paleo::workspace::DataItemRef &objectRef);
 
 protected:
   bool eventFilter(QObject *watched, QEvent *event) override;
@@ -91,4 +100,6 @@ private:
   qint64 m_lastCursorMs = 0;
   bool m_suppressExtentEmit = false;
   bool m_teardown = false;
+  bool m_pressing = false;
+  QPoint m_pressPos;
 };

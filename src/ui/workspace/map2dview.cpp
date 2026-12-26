@@ -239,6 +239,12 @@ void Map2DView::setEmbeddedToolbarVisible(bool visible) {
     m_miniToolbar->setVisible(visible);
 }
 
+bool Map2DView::ensureExtentVisible(double minX, double minY, double maxX, double maxY, const QString &crsAuthId) {
+  if (!m_host) return false;
+  QScopedValueRollback<bool> guard(m_applyingRemoteViewport, true);
+  return m_host->ensureExtentVisible(minX, minY, maxX, maxY, crsAuthId);
+}
+
 bool Map2DView::isEmbeddedToolbarVisible() const {
   return m_miniToolbar && !m_miniToolbar->isHidden();
 }
@@ -410,6 +416,16 @@ void Map2DView::wireHostSignals() {
     syncThemeButtonText();
   });
   syncThemeButtonText();
+  connect(m_host, &Map2DViewHost::companionObjectClicked, this,
+          [this](const DataItemRef &ref) {
+            emit companionObjectClicked(ref);
+            if (m_hooks.onCompanionObjectClicked) m_hooks.onCompanionObjectClicked(ref);
+          });
+  connect(m_host, &Map2DViewHost::companionObjectDoubleClicked, this,
+          [this](const DataItemRef &ref) {
+            emit companionObjectDoubleClicked(ref);
+            if (m_hooks.onCompanionObjectDoubleClicked) m_hooks.onCompanionObjectDoubleClicked(ref);
+          });
   connect(m_host, &Map2DViewHost::overlayDropped, this,
           [this](const QStringList &assetIds,
                  const QStringList &declaredLayerIds,

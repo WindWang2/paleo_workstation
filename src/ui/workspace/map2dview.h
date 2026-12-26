@@ -27,6 +27,8 @@ struct Map2DViewHooks {
   QPointer<paleo::workspace::ViewLinkageHub> linkageHub;
   std::function<QString(const paleo::workspace::DataItemRef &)> resolveItemTitle;
   std::function<void(const QStringList &, const QStringList &, const QStringList &)> onOverlayDropped;
+  std::function<void(const paleo::workspace::DataItemRef &)> onCompanionObjectClicked;
+  std::function<void(const paleo::workspace::DataItemRef &)> onCompanionObjectDoubleClicked;
 };
 
 // 多实例 2D 地图视图（实现 IPaleoView，可嵌入 CompositeViewTab 分屏与主标签页）。
@@ -45,6 +47,7 @@ public:
   bool syncViewport() const { return m_syncViewport; }
   void setSyncViewport(bool sync);
   void setEmbeddedToolbarVisible(bool visible);
+  bool ensureExtentVisible(double minX, double minY, double maxX, double maxY, const QString &crsAuthId = {});
   bool isEmbeddedToolbarVisible() const;
 
   // IPaleoView contract
@@ -68,6 +71,8 @@ public:
 signals:
   void statusReadoutChanged(const paleo::workspace::ViewStatusReadout &readout);
   void titleChanged(const QString &title);
+  void companionObjectClicked(const paleo::workspace::DataItemRef &objectRef);
+  void companionObjectDoubleClicked(const paleo::workspace::DataItemRef &objectRef);
 
 private:
   QWidget *buildMiniToolbar(QWidget *parent);

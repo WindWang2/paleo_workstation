@@ -14,7 +14,12 @@
 #include <QPen>
 #include <Qt>
 
+#include <qgscoordinatetransform.h>
+#include <qgsexception.h>
+#include <qgsfeature.h>
+#include <qgsfeaturerequest.h>
 #include <qgsgeometry.h>
+#include <qgsvectorlayer.h>
 #include <qgsmapcanvas.h>
 #include <qgsmapcanvasitem.h>
 #include <qgspointxy.h>
@@ -24,6 +29,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace {
 
@@ -424,6 +430,38 @@ void SeismicSectionMapOverlay::focusSectionExtent(const paleo::seismicobj::Seism
   m_canvas->refresh();
 }
 
+bool SeismicSectionMapOverlay::ensureSectionVisible(
+    const paleo::seismicobj::SeismicSectionObject &section) {
+  if (!m_canvas || !section.planar.isValid()) return false;
+  QgsPolylineXY pts;
+  for (const auto &pt : section.planar.polyline) {
+    double cx = pt.first;
+    double cy = pt.second;
+    if (sectionPointToCanvas(pt.first, pt.second, section.planar.crs, &cx, &cy)) {
+      pts.append(QgsPointXY(cx, cy));
+    }
+  }
+  if (pts.isEmpty()) return false;
+  const QgsRectangle box = QgsGeometry::fromPolylineXY(pts).boundingBox();
+  const QgsRectangle cur = m_canvas->extent();
+  if (cur.isNull() || cur.isEmpty() || cur.intersects(box)) {
+    return false;
+  }
+  if (box.width() <= cur.width() * 0.85 && box.height() <= cur.height() * 0.85) {
+    m_canvas->setCenter(box.center());
+  } else {
+    const double mupp = m_canvas->mapUnitsPerPixel();
+    const double minPad = m_canvas->mapSettings().destinationCrs().isGeographic()
+                              ? ((mupp > 0.0 && std::isfinite(mupp)) ? 14.0 * mupp : 0.01)
+                              : 50.0;
+    QgsRectangle fit = box;
+    fit.grow(std::max(minPad, std::max(fit.width(), fit.height()) * 0.15));
+    m_canvas->setExtent(fit);
+  }
+  m_canvas->refresh();
+  return true;
+}
+
 void SeismicSectionMapOverlay::startSectionLineDraw(const QVector<wellsection::Well> &snapWells,
                                                     const QString &targetCrs) {
   if (!m_canvas) return;
@@ -516,10 +554,25 @@ bool SeismicSectionMapOverlay::eventFilter(QObject *watched, QEvent *event) {
       if (m_pressing && me->button() == Qt::LeftButton) {
         m_pressing = false;
         if ((me->pos() - m_pressPos).manhattanLength() <= 4) {
+          const auto hit = pickCompanionObjectAt(me->pos());
+          if (hit.isValid()) emit companionObjectClicked(hit);
           double sx = 0.0, sy = 0.0, tol = 0.0;
           if (mapPointToSectionCrs(me->pos(), &sx, &sy, &tol)) {
             emit mapPointClicked(sx, sy, tol);
           }
+        }
+      }
+      break;
+    }
+    case QEvent::MouseButtonDblClick: {
+      auto *me = static_cast<QMouseEvent *>(event);
+      if (me->button() == Qt::LeftButton) {
+        m_pressing = false;
+        const auto hit = pickCompanionObjectAt(me->pos());
+        if (hit.isValid()) emit companionObjectDoubleClicked(hit);
+        double sx = 0.0, sy = 0.0, tol = 0.0;
+        if (mapPointToSectionCrs(me->pos(), &sx, &sy, &tol)) {
+          emit mapPointDoubleClicked(sx, sy, tol);
         }
       }
       break;
@@ -584,4 +637,63 @@ bool SeismicSectionMapOverlay::sectionPointToCanvas(double x, double y, const QS
   if (outX) *outX = mapped.x();
   if (outY) *outY = mapped.y();
   return true;
+}
+
+paleo::workspace::DataItemRef SeismicSectionMapOverlay::pickCompanionObjectAt(
+    const QPoint &widgetPos) const {
+  if (!m_canvas || !m_canvas->getCoordinateTransform()) return {};
+  const QgsPointXY canvasPt = m_canvas->getCoordinateTransform()->toMapCoordinates(widgetPos);
+  const auto canvasCrs = m_canvas->mapSettings().destinationCrs();
+  const double mupp = m_canvas->mapUnitsPerPixel();
+  const double baseTol = (mupp > 0.0 && std::isfinite(mupp)) ? 10.0 * mupp : 25.0;
+  paleo::workspace::DataItemRef bestRef;
+  double bestDist = std::numeric_limits<double>::infinity();
+  for (QgsMapLayer *ml : m_canvas->layers()) {
+    auto *vl = qobject_cast<QgsVectorLayer *>(ml);
+    if (!vl) continue;
+    const bool isComp = vl->customProperty(QStringLiteral("paleo.companionLayer")).toBool();
+    const bool isPin = vl->customProperty(QStringLiteral("paleo.pinnedFromCompanion")).toBool();
+    if (!isComp && !isPin) continue;
+    QgsPointXY qPt = canvasPt;
+    double tol = baseTol;
+    if (canvasCrs.isValid() && vl->crs().isValid() && canvasCrs != vl->crs()) {
+      try {
+        QgsCoordinateTransform xform(canvasCrs, vl->crs(), m_canvas->mapSettings().transformContext());
+        if (!xform.isValid()) continue;
+        qPt = xform.transform(canvasPt);
+        const QgsPointXY step = xform.transform(QgsPointXY(canvasPt.x() + baseTol, canvasPt.y()));
+        const double d = std::hypot(step.x() - qPt.x(), step.y() - qPt.y());
+        if (std::isfinite(d) && d > 0.0) tol = d;
+      } catch (const QgsCsException &) {
+        continue;
+      }
+    }
+    const QgsRectangle r(qPt.x() - tol, qPt.y() - tol, qPt.x() + tol, qPt.y() + tol);
+    const QgsGeometry pg = QgsGeometry::fromPointXY(qPt);
+    QgsFeatureIterator it = vl->getFeatures(QgsFeatureRequest().setFilterRect(r));
+    QgsFeature feat;
+    while (it.nextFeature(feat)) {
+      if (!feat.hasGeometry()) continue;
+      const double dist = feat.geometry().distance(pg);
+      if (!std::isfinite(dist) || dist > tol || dist >= bestDist) continue;
+      QString kind = feat.attribute(QStringLiteral("paleo_object_kind")).toString().trimmed();
+      QString id = feat.attribute(QStringLiteral("paleo_object_id")).toString().trimmed();
+      if (kind.isEmpty() || id.isEmpty()) {
+        kind = vl->customProperty(QStringLiteral("paleo.companionObjectKind")).toString().trimmed();
+        id = vl->customProperty(QStringLiteral("paleo.companionObjectId")).toString().trimmed();
+      }
+      if (kind.isEmpty() || id.isEmpty()) {
+        const QString sid = feat.attribute(QStringLiteral("sectionId")).toString().trimmed();
+        if (!sid.isEmpty()) {
+          kind = QString::fromLatin1(paleo::workspace::DataItemKinds::kSeismicSectionObject);
+          id = sid;
+        }
+      }
+      if (!kind.isEmpty() && !id.isEmpty()) {
+        bestDist = dist;
+        bestRef = {kind, id, {}, {}};
+      }
+    }
+  }
+  return bestRef;
 }

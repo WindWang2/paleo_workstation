@@ -258,8 +258,7 @@ void PreviewDocService::requestHorizonPreview(
     ready(*result);
     return;
   }
-  if (!m_taskSvc)
-  {
+  if (!m_taskSvc) {
     result->error = paleo::tasks::missingExecutor().message;
     ready(*result);
     return;

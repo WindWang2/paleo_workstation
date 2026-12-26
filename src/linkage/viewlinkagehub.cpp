@@ -193,6 +193,13 @@ bool ViewLinkageHub::publishFootprint(const SpatialCompanionFootprint &footprint
   SpatialCompanionFootprint stored = footprint;
   stored.viewInstanceId = stored.viewInstanceId.trimmed();
   stored.footprintId = stored.footprintId.trimmed();
+  stored.objectKey = stored.objectKey.trimmed();
+  if (stored.viewInstanceId.isEmpty()) {
+    const QString objKey = stored.resolvedObjectKey();
+    if (!objKey.isEmpty()) {
+      stored.viewInstanceId = QStringLiteral("object:") + objKey;
+    }
+  }
   const auto epIt = m_endpoints.constFind(stored.viewInstanceId);
   if (epIt != m_endpoints.cend()) {
     stored.channel = epIt.value().channel;

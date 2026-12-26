@@ -16,6 +16,7 @@ add_library(paleo_services_vdb_obj OBJECT
   src/services/vdbsettings.cpp
   src/services/vdbwirequery.h
   src/services/vdbwirequery.cpp
+  src/services/vdbwirequery_v28.cpp
   src/services/vdbtransferstore.cpp
   src/services/vdbtransferstore_json.cpp
   src/services/vdbtransferstore.h)
@@ -53,6 +54,8 @@ add_paleo_test(tst_vdbgateway_contract LIBS paleo_services_vdb Qt6::Sql MODULE s
 target_compile_definitions(tst_vdbgateway_contract PRIVATE
   PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")
 
+add_paleo_test(tst_vdbwirequery_v28 LIBS paleo_services_vdb Qt6::Network MODULE services_vdb)
+
 
 # PR-C Task 2：线格式记录 ↔ Paleo 表格文本的适配器。编进 paleo_io：分层表要调
 # 同库的 writeWellLayerTable，尺子是同库的四个井文本解析器。
@@ -74,7 +77,8 @@ add_library(paleo_workflow_vdb_obj OBJECT
   src/workflow/vdbexchangeworkflow_download.cpp
   src/workflow/vdbexchangeworkflow_import.cpp
   src/workflow/vdbexchangeworkflow_prefill.cpp
-  src/workflow/vdbexchangeworkflow_upload.cpp)
+  src/workflow/vdbexchangeworkflow_upload.cpp
+  src/workflow/vdbexchangeworkflow_v28.cpp)
 set_target_properties(paleo_workflow_vdb_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_definitions(paleo_workflow_vdb_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
 target_include_directories(paleo_workflow_vdb_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)

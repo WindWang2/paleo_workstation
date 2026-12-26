@@ -44,6 +44,7 @@
 #include <QScopedValueRollback>
 #include <QSet>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 
@@ -534,8 +535,15 @@ void SpatialCompanionLayerRegistry::reconcileAll() {
   }
 }
 
-void SpatialCompanionLayerRegistry::upsertFootprint(const SpatialCompanionFootprint &footprint) {
-  if (!footprint.isValid()) return;
+void SpatialCompanionLayerRegistry::upsertFootprint(const SpatialCompanionFootprint &rawFootprint) {
+  if (!rawFootprint.isValid()) return;
+  SpatialCompanionFootprint footprint = rawFootprint;
+  footprint.viewInstanceId = footprint.viewInstanceId.trimmed();
+  footprint.footprintId = footprint.footprintId.trimmed();
+  if (footprint.viewInstanceId.isEmpty()) {
+    if (const QString objKey = footprint.resolvedObjectKey(); !objKey.isEmpty())
+      footprint.viewInstanceId = QStringLiteral("object:") + objKey;
+  }
   const QString key = footprint.canonicalKey();
   const QString srcKey = sourceKeyFor(footprint.viewInstanceId, footprint.footprintId);
   const QString prevKey = m_sourceToCanonical.value(srcKey);
@@ -561,9 +569,7 @@ void SpatialCompanionLayerRegistry::reconcileCanonicalKey(const QString &key) {
     const bool hadLive = m_layerIds.contains(key);
     removeLiveLayerForKey(key);
     pruneEmptyCompanionGroup();
-    if (hadLive && !prev.viewInstanceId.isEmpty()) {
-      emit companionLayerRemoved(prev.viewInstanceId, prev.footprintId);
-    }
+    if (hadLive && !prev.viewInstanceId.isEmpty()) emit companionLayerRemoved(prev.viewInstanceId, prev.footprintId);
     return;
   }
 
@@ -903,11 +909,9 @@ QString SpatialCompanionLayerRegistry::companionLayerId(const QString &viewInsta
   return m_layerIds.value(key);
 }
 
-QString SpatialCompanionLayerRegistry::companionLayerIdForObject(const DataItemRef &objectRef,
-                                                                 const QString &footprintId) const {
-  if (!objectRef.isValid() || footprintId.trimmed().isEmpty()) {
-    return {};
-  }
+QString SpatialCompanionLayerRegistry::companionLayerIdForObject(
+    const DataItemRef &objectRef, const QString &footprintId) const {
+  if (!objectRef.isValid() || footprintId.trimmed().isEmpty()) return {};
   SpatialCompanionFootprint probe;
   probe.objectRef = objectRef;
   probe.footprintId = footprintId.trimmed();
@@ -919,10 +923,8 @@ int SpatialCompanionLayerRegistry::activeCompanionLayerCount() const {
 }
 
 std::optional<SpatialCompanionLayerRegistry::CompanionPickHit>
-SpatialCompanionLayerRegistry::pickCompanionObjectAt(double x,
-                                                     double y,
-                                                     const QString &crsSpec,
-                                                     double toleranceMapUnits) const {
+SpatialCompanionLayerRegistry::pickCompanionObjectAt(
+    double x, double y, const QString &crsSpec, double toleranceMapUnits) const {
   QgsProject *proj = activeProject(m_projectSvc);
   if (!proj || !std::isfinite(x) || !std::isfinite(y) ||
       !std::isfinite(toleranceMapUnits) || toleranceMapUnits <= 0.0) {

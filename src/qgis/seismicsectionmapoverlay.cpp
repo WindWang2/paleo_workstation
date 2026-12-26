@@ -22,6 +22,7 @@
 #include <qgsvectorlayer.h>
 #include <qgsmapcanvas.h>
 #include <qgsmapcanvasitem.h>
+#include <qgsmaptoolpan.h>
 #include <qgspointxy.h>
 #include <qgsrectangle.h>
 #include <qgsrubberband.h>
@@ -432,7 +433,7 @@ void SeismicSectionMapOverlay::focusSectionExtent(const paleo::seismicobj::Seism
 
 bool SeismicSectionMapOverlay::ensureSectionVisible(
     const paleo::seismicobj::SeismicSectionObject &section) {
-  if (!m_canvas || !section.planar.isValid()) return false;
+  if (!m_canvas || !m_canvas->isVisible() || !section.planar.isValid()) return false;
   QgsPolylineXY pts;
   for (const auto &pt : section.planar.polyline) {
     double cx = pt.first;
@@ -554,8 +555,11 @@ bool SeismicSectionMapOverlay::eventFilter(QObject *watched, QEvent *event) {
       if (m_pressing && me->button() == Qt::LeftButton) {
         m_pressing = false;
         if ((me->pos() - m_pressPos).manhattanLength() <= 4) {
-          const auto hit = pickCompanionObjectAt(me->pos());
-          if (hit.isValid()) emit companionObjectClicked(hit);
+          const bool allowPick = !m_canvas->mapTool() || qobject_cast<QgsMapToolPan *>(m_canvas->mapTool()) != nullptr;
+          if (allowPick) {
+            const auto hit = pickCompanionObjectAt(me->pos());
+            if (hit.isValid()) emit companionObjectClicked(hit);
+          }
           double sx = 0.0, sy = 0.0, tol = 0.0;
           if (mapPointToSectionCrs(me->pos(), &sx, &sy, &tol)) {
             emit mapPointClicked(sx, sy, tol);
@@ -568,8 +572,11 @@ bool SeismicSectionMapOverlay::eventFilter(QObject *watched, QEvent *event) {
       auto *me = static_cast<QMouseEvent *>(event);
       if (me->button() == Qt::LeftButton) {
         m_pressing = false;
-        const auto hit = pickCompanionObjectAt(me->pos());
-        if (hit.isValid()) emit companionObjectDoubleClicked(hit);
+        const bool allowPick = !m_canvas->mapTool() || qobject_cast<QgsMapToolPan *>(m_canvas->mapTool()) != nullptr;
+        if (allowPick) {
+          const auto hit = pickCompanionObjectAt(me->pos());
+          if (hit.isValid()) emit companionObjectDoubleClicked(hit);
+        }
         double sx = 0.0, sy = 0.0, tol = 0.0;
         if (mapPointToSectionCrs(me->pos(), &sx, &sy, &tol)) {
           emit mapPointDoubleClicked(sx, sy, tol);

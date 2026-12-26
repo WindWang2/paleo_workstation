@@ -13,6 +13,7 @@
 #include <QMouseEvent>
 #include <qgsfeature.h>
 #include <qgsfeaturerequest.h>
+#include <qgsgeometry.h>
 #include <qgsvectorlayer.h>
 #include <QEvent>
 #include <QScopedValueRollback>
@@ -34,6 +35,7 @@
 #include <qgsrectangle.h>
 #include <qgsrubberband.h>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -491,8 +493,11 @@ bool Map2DViewHost::ensureExtentVisible(double minX,
     m_canvas->setCenter(rect.center());
   } else {
     QgsRectangle fit = rect;
-    const double pad = std::max(50.0, std::max(fit.width(), fit.height()) * 0.15);
-    fit.grow(pad);
+    const double mupp = m_canvas->mapUnitsPerPixel();
+    const double minPad = m_canvas->mapSettings().destinationCrs().isGeographic()
+                              ? ((mupp > 0.0 && std::isfinite(mupp)) ? 14.0 * mupp : 0.01)
+                              : 50.0;
+    fit.grow(std::max(minPad, std::max(fit.width(), fit.height()) * 0.15));
     m_canvas->setExtent(fit);
   }
   m_canvas->refresh();
@@ -593,6 +598,7 @@ bool Map2DViewHost::eventFilter(QObject *watched, QEvent *event) {
         return true;
       }
     } else if (m_canvas && watched == m_canvas->viewport()) {
+      const bool allowPick = !m_canvas->mapTool() || qobject_cast<QgsMapToolPan *>(m_canvas->mapTool()) != nullptr;
       const auto pickAt = [this](const QPoint &pos) -> paleo::workspace::DataItemRef {
         if (!m_canvas || !m_canvas->getCoordinateTransform()) return {};
         const QgsPointXY canvasPt = m_canvas->getCoordinateTransform()->toMapCoordinates(pos);
@@ -660,7 +666,7 @@ bool Map2DViewHost::eventFilter(QObject *watched, QEvent *event) {
         auto *me = static_cast<QMouseEvent *>(event);
         if (m_pressing && me->button() == Qt::LeftButton) {
           m_pressing = false;
-          if ((me->pos() - m_pressPos).manhattanLength() <= 4) {
+          if (allowPick && (me->pos() - m_pressPos).manhattanLength() <= 4) {
             const auto hit = pickAt(me->pos());
             if (hit.isValid()) emit companionObjectClicked(hit);
           }
@@ -669,8 +675,10 @@ bool Map2DViewHost::eventFilter(QObject *watched, QEvent *event) {
         auto *me = static_cast<QMouseEvent *>(event);
         if (me->button() == Qt::LeftButton) {
           m_pressing = false;
-          const auto hit = pickAt(me->pos());
-          if (hit.isValid()) emit companionObjectDoubleClicked(hit);
+          if (allowPick) {
+            const auto hit = pickAt(me->pos());
+            if (hit.isValid()) emit companionObjectDoubleClicked(hit);
+          }
         }
       }
     }

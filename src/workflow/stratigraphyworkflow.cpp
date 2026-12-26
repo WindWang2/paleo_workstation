@@ -124,7 +124,7 @@ void StratigraphyWorkflow::setProject(const QString &project,bool readOnly) {
  ++d->generation; if(d->task) d->task->requestCancel(); d->task=nullptr;
  if(d->web) d->web->setProject(project,project.isEmpty()?QString():project+QStringLiteral("/artifacts/metadata/project.sqlite"),readOnly);
  d->project=project;d->path=project.isEmpty()?QString():paleo::area_model::directory(project);
- d->readOnly=readOnly; d->dirty=false;d->wells.clear(); d->document={};d->history.clear();d->future.clear();d->preferred={};
+ d->readOnly=readOnly; d->revision=d->savedRevision=d->nextRevision=0; d->dirty=false;d->wells.clear(); d->document={};d->history.clear();d->future.clear();d->preferred={};
  d->documentError.clear();
  if(!d->path.isEmpty()) {
   DataService service;std::string error;std::vector<WellSummary> wells;
@@ -316,7 +316,7 @@ void StratigraphyWorkflow::runCalculation(const QList<qlonglong> &wells,int mode
  connect(task,&PaleoTask::finished,this,[this,task,result,generation,mode,readOnlyPreview] {
   if(generation!=d->generation)return;d->task=nullptr;emit busyChanged(false);
   if(task->state()!=PaleoTask::State::Succeeded){emit statusChanged(task->errorText());return;}
-  d->history.clear();d->future.clear();d->document=std::move(*result);d->dirty=!readOnlyPreview;emit documentReplaced();QStringList diagnostics;
+  d->history.clear();d->future.clear();d->document=std::move(*result);if(readOnlyPreview)d->markSaved();else d->advanceRevision();emit documentReplaced();QStringList diagnostics;
   for(const auto &w:d->document.wells)for(const auto &message:w.warnings)diagnostics.append(text(message));
   diagnostics.removeDuplicates();emit changed();
   emit statusChanged(mode==2?tr("已加载 %1 口井，可直接进行 MD 地层对比与界线编辑。资料诊断在“更多设置与历史”中查看。").arg(d->document.wells.size())
@@ -330,7 +330,7 @@ void StratigraphyWorkflow::save() {
  InterpretationCommitOptions options;options.expectedHeadRevision=d->document.revision;
  options.idempotencyKey=QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
  if(!service.openProject(d->path.toStdString(),error)||!service.commitInterpretation(d->document,options,result,error)) {emit statusChanged(text(error));return;}
- d->document.parentRevision=d->document.revision;d->document.id=result.interpretationId;d->document.revision=result.revision;d->dirty=false;emit changed();
+ d->document.parentRevision=d->document.revision;d->document.id=result.interpretationId;d->document.revision=result.revision;d->markSaved();emit changed();
  emit statusChanged(tr("分层版本已保存到工区数据服务"));emit saved();
 }
 void StratigraphyWorkflow::activateClassification(qlonglong wellId) {

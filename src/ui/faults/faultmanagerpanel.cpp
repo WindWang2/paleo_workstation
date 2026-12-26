@@ -137,6 +137,7 @@ void FaultManagerPanel::buildUi()
     root->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm);
     root->setSpacing(PaleoTheme::tokens().spacingSm);
 
+    // 4+3 分两行工具栏，确保 280~320px 窄停靠栏中所有按钮文字完整显示。
     auto *bar = new QHBoxLayout();
     bar->setSpacing(PaleoTheme::tokens().spacingXs);
     m_btnAdd = mkBtn(tr("+ 断层"), tr("新建命名断层"));
@@ -149,11 +150,20 @@ void FaultManagerPanel::buildUi()
     bar->addWidget(m_btnAdd);
     bar->addWidget(m_btnRename);
     bar->addWidget(m_btnRemove);
-    bar->addStretch(1);
-    bar->addWidget(m_btnUndo);
-    bar->addWidget(m_btnRedo);
     bar->addWidget(m_btnDrawCut);
+    bar->addStretch(1);
     root->addLayout(bar);
+
+    auto *bar2 = new QHBoxLayout();
+    bar2->setSpacing(PaleoTheme::tokens().spacingXs);
+    auto *btnImport3d = mkBtn(tr("导入三维断层…"), tr("从 VDB_302 等世界坐标断层棒 JSON 导入并在三维视口显示"));
+    btnImport3d->setObjectName(QStringLiteral("importWorldFault3dButton"));
+    bar2->addWidget(btnImport3d);
+    bar2->addStretch(1);
+    bar2->addWidget(m_btnUndo);
+    bar2->addWidget(m_btnRedo);
+    root->addLayout(bar2);
+    connect(btnImport3d, &QToolButton::clicked, this, &FaultManagerPanel::importWorldFaultRequested);
 
     m_tree = new QTreeWidget(this);
     m_tree->setHeaderLabels(QStringList{tr("断层"), tr("内容")});

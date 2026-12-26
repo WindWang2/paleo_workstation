@@ -60,6 +60,7 @@ private slots:
     void failedBuildDoesNotRegister();
     void produceCommitsDerivedChildOfFaultSetVersion();
     void saveToStoreRoundTripsMesh();
+    void loadWorldFaultJsonParsesVdb302AndRejectsBadInput();
 };
 
 void TestFaultSurfaceWorkflow::failedBuildDoesNotRegister()
@@ -198,6 +199,42 @@ void TestFaultSurfaceWorkflow::saveToStoreRoundTripsMesh()
             QVERIFY(std::abs(got.points.at(j).second - want.points.at(j).second) < 1e-9);
         }
     }
+}
+
+void TestFaultSurfaceWorkflow::loadWorldFaultJsonParsesVdb302AndRejectsBadInput()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString goodPath = dir.filePath(QStringLiteral("fl14.json"));
+    QFile good(goodPath);
+    QVERIFY(good.open(QIODevice::WriteOnly));
+    good.write(R"([
+        {"Fault_Name":"FL14","Survey_Name":"PSTMss","Index":1,"X":638000.0,"Y":1283000.0,"Z":-1200.0},
+        {"Fault_Name":"FL14","Survey_Name":"PSTMss","Index":1,"X":"638010.0","Y":"1283010.0","Z":"-2200.0"},
+        {"Fault_Name":"FL14","Survey_Name":"PSTMss","Index":"2","X":638200.0,"Y":1283100.0,"Z":-1250.0},
+        {"Fault_Name":"FL14","Survey_Name":"PSTMss","Index":"2","X":638220.0,"Y":1283120.0,"Z":-2250.0}
+    ])");
+    good.close();
+
+    const WorldFaultLoadResult loaded = FaultSurfaceWorkflow().loadWorldFaultJson(goodPath);
+    QVERIFY2(loaded.ok, qPrintable(loaded.error));
+    QCOMPARE(loaded.faultName, QStringLiteral("FL14"));
+    QCOMPARE(loaded.surveyName, QStringLiteral("PSTMss"));
+    QCOMPARE(loaded.stickCount, 2);
+    QCOMPARE(loaded.pointCount, 4);
+    QCOMPARE(loaded.mesh.vertices.size(), 4);
+    QCOMPARE(loaded.mesh.triangles.size(), 2);
+    QCOMPARE(loaded.zMin, -2250.0);
+    QCOMPARE(loaded.zMax, -1200.0);
+
+    const QString badPath = dir.filePath(QStringLiteral("bad.json"));
+    QFile bad(badPath);
+    QVERIFY(bad.open(QIODevice::WriteOnly));
+    bad.write(R"([{"Fault_Name":"FL14","Index":1,"X":1,"Y":2,"Z":3}])");
+    bad.close();
+    const WorldFaultLoadResult rejected = FaultSurfaceWorkflow().loadWorldFaultJson(badPath);
+    QVERIFY(!rejected.ok);
+    QVERIFY(!rejected.error.isEmpty());
 }
 
 PALEO_QTEST_MAIN(TestFaultSurfaceWorkflow)

@@ -136,6 +136,8 @@ public:
     void setSliceVisibleFromHost(SeismicSliceSlot slot, bool visible);
     [[nodiscard]] bool isFrameVisibleFromHost() const;
     [[nodiscard]] bool isSliceVisibleFromHost(SeismicSliceSlot slot) const;
+    // 独立三维断层曲面直显（不依赖已加载地震体，如 VDB_302 深度域三维断层）。
+    void showWorldFaultSurface(const FaultSceneMesh &mesh);
 
 signals:
     void inlineChanged(int inlineNo);

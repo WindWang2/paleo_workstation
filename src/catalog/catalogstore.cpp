@@ -218,8 +218,18 @@ using paleo::catalog_detail::loadTables;
       setError(error, QStringLiteral("cannot open catalog %1").arg(path));
       return JsonRead::Corrupt;
     }
+    constexpr qint64 kMaxCatalogJsonBytes = 64 * 1024 * 1024;
+    const QByteArray raw = f.read(kMaxCatalogJsonBytes + 1);
+    if (raw.size() > kMaxCatalogJsonBytes)
+    {
+      const QString why = QStringLiteral("catalog json exceeds %1 bytes").arg(kMaxCatalogJsonBytes);
+      if (parseDetail)
+        *parseDetail = why;
+      setError(error, why);
+      return JsonRead::Corrupt;
+    }
     QJsonParseError pe;
-    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &pe);
+    const QJsonDocument doc = QJsonDocument::fromJson(raw, &pe);
     if (pe.error != QJsonParseError::NoError || !doc.isObject())
     {
       if (parseDetail)

@@ -9524,6 +9524,34 @@ Sources: %4 · Sinks: %5
             <source>所选资料未关联井，无法加入 VDB 上传清单</source>
             <translation type="unfinished" />
         </message>
+    <message>
+      <source>连井剖面 (%1)</source>
+      <translation>Well Sections (%1)</translation>
+    </message>
+    <message>
+      <source>工区连井剖面与平面轨迹</source>
+      <translation>Project well sections &amp; planar tracks</translation>
+    </message>
+    <message>
+      <source>%1 井</source>
+      <translation>%1 wells</translation>
+    </message>
+    <message>
+      <source>隐藏 · %1</source>
+      <translation>Hidden · %1</translation>
+    </message>
+    <message>
+      <source>勾选以在平面图显示或隐藏该连井剖面轨迹（无需打开纵向视图）</source>
+      <translation>Check to show or hide this well section track on the 2D map (without opening the vertical view)</translation>
+    </message>
+    <message>
+      <source>%1
+节 ID：%2
+井序：%3</source>
+      <translation>%1
+Section ID: %2
+Wells: %3</translation>
+    </message>
 </context>
     <context>
         <name>DataPage</name>
@@ -27732,6 +27760,10 @@ PDF：%3
     <message>
         <source>测区全景地图</source>
         <translation>Survey Overview Map</translation>
+    </message>
+    <message>
+      <source>默认连井剖面</source>
+      <translation>Default Well Section</translation>
     </message>
 </context>
     <context>
@@ -74313,6 +74345,14 @@ net_gross=0.62</translation>
         <location filename="../src/ui/wellsection/wellsectionview.cpp" line="220"/>
         <source>连井剖面</source>
         <translation>Well correlation section</translation>
+    </message>
+    <message>
+      <source>连井剖面 · %1 (%2 井)</source>
+      <translation>Well Section · %1 (%2 wells)</translation>
+    </message>
+    <message>
+      <source>连井剖面 · %1</source>
+      <translation>Well Section · %1</translation>
     </message>
 </context>
 <context>

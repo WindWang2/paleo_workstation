@@ -9550,6 +9550,34 @@ TWT：%4 ms
         <source>%1 项 · 按格架单元管理</source>
         <translation>%1 项 · 按格架单元管理</translation>
     </message>
+    <message>
+      <source>连井剖面 (%1)</source>
+      <translation>连井剖面 (%1)</translation>
+    </message>
+    <message>
+      <source>工区连井剖面与平面轨迹</source>
+      <translation>工区连井剖面与平面轨迹</translation>
+    </message>
+    <message>
+      <source>%1 井</source>
+      <translation>%1 井</translation>
+    </message>
+    <message>
+      <source>隐藏 · %1</source>
+      <translation>隐藏 · %1</translation>
+    </message>
+    <message>
+      <source>勾选以在平面图显示或隐藏该连井剖面轨迹（无需打开纵向视图）</source>
+      <translation>勾选以在平面图显示或隐藏该连井剖面轨迹（无需打开纵向视图）</translation>
+    </message>
+    <message>
+      <source>%1
+节 ID：%2
+井序：%3</source>
+      <translation>%1
+节 ID：%2
+井序：%3</translation>
+    </message>
 </context>
 <context>
     <name>DataPage</name>
@@ -27751,6 +27779,14 @@ PDF：%3
     <message>
         <source>测区全景地图</source>
         <translation>测区全景地图</translation>
+    </message>
+    <message>
+      <source>默认连井剖面</source>
+      <translation>默认连井剖面</translation>
+    </message>
+    <message>
+      <source>栅状图</source>
+      <translation>栅状图</translation>
     </message>
 </context>
 <context>
@@ -73827,6 +73863,14 @@ net_gross=0.62</translation>
         <location filename="../src/ui/wellsection/wellsectionview.cpp" line="220"/>
         <source>连井剖面</source>
         <translation>连井剖面</translation>
+    </message>
+    <message>
+      <source>连井剖面 · %1 (%2 井)</source>
+      <translation>连井剖面 · %1 (%2 井)</translation>
+    </message>
+    <message>
+      <source>连井剖面 · %1</source>
+      <translation>连井剖面 · %1</translation>
     </message>
 </context>
 <context>

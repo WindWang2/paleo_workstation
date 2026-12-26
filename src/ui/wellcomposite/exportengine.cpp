@@ -460,15 +460,23 @@ QString ExportEngine::exportCanvas(const WellCompositeCanvas &canvas,
 
   if (format == Format::Svg)
   {
-    // 画布高度按「页眉块 + 道头 + 数据区 + 图例块」预留（与 PNG/PDF 同口径）：
-    // 旧实现只算 headerRowH + 数据区，图例画在画布底缘之外被静默丢弃。
+    // 与 renderToImage 同口径按 DPI/比例尺换算像素密度，并应用 16384px 高度折减与图头同步。
+    bool okDenom = false;
+    const int denom = opt.scaleRatio.startsWith(QLatin1String("1:"))
+                          ? opt.scaleRatio.mid(2).toInt(&okDenom)
+                          : 500;
+    const double pxPerMeter = 39.3701 * opt.dpi / (okDenom && denom > 0 ? denom : 500);
+    const double span = qMax(1.0, opt.bottomDepth - opt.topDepth);
     const qreal headBlockH = opt.includeHeader ? 24.0 : 2.0;
     const qreal legendBlockH = opt.includeLegend ? kLegendBlockH : 0.0;
-    const double dataH = qMax(1.0, opt.bottomDepth - opt.topDepth) * 8.0;
+    const double fixedH = headBlockH + headerRowH + legendBlockH;
+    const double effPpm = std::min(pxPerMeter, (16384.0 - fixedH) / span);
+    const double dataH = span * effPpm;
     QSvgGenerator gen;
     gen.setFileName(path);
+    gen.setResolution(opt.dpi);
     gen.setSize(QSize(qMax(64, qRound(exportTracksWidth(tracks) + 2)),
-                      qMax(64, qRound(headBlockH + headerRowH + dataH + legendBlockH))));
+                      qMax(64, qRound(fixedH + dataH))));
     gen.setViewBox(QRect(0, 0, gen.size().width(), gen.size().height()));
     gen.setTitle(QCoreApplication::translate("WellCompositeExport", "综合柱状图 %1").arg(opt.wellName));
     QPainter p(&gen);
@@ -477,8 +485,13 @@ QString ExportEngine::exportCanvas(const WellCompositeCanvas &canvas,
     applyExportRenderHints(p);
     CurvePenGuard penGuard(tracks);
     if (opt.includeHeader)
-      paintPageHeader(p, QRectF(1, 1, gen.size().width() - 2, 20), opt, 1, 1);
-    paintTracksRegion(p, tracks, opt.topDepth, opt.bottomDepth, 8.0,
+    {
+      Options headerOpt = opt;
+      bool clamped = false;
+      headerOpt.scaleRatio = resolvedScaleRatio(opt, span, fixedH, &clamped);
+      paintPageHeader(p, QRectF(1, 1, gen.size().width() - 2, 20), headerOpt, 1, 1);
+    }
+    paintTracksRegion(p, tracks, opt.topDepth, opt.bottomDepth, effPpm,
                       QPointF(1.0, headBlockH), headerRowH);
     if (opt.includeLegend)
     {

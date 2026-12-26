@@ -5,11 +5,18 @@
 #include "faults/faultmanagerpanel.h"
 #include "edittools/editingtoolbar.h"
 #include "edittools/undogrouprouter.h"
+#include "notifications/paleonotify.h"
 #include "paleomainwindow.h"
+#include "seismic3d/faultsurfacerenderer.h"
+#include "seismic3d/seismic3dviewpanel.h"
 #include "seismicsection/seismicsectiondockwidget.h"
 #include "workflow/faultinterpretationcontroller.h"
+#include "workflow/faultsurfaceworkflow.h"
+#include "workspacedockdocuments.h"
 
 #include <QDockWidget>
+#include <QFileDialog>
+#include <QFileInfo>
 
 void PaleoMainWindow::attachFaults(paleo::fault::FaultInterpretationController *controller)
 {
@@ -29,6 +36,38 @@ void PaleoMainWindow::attachFaults(paleo::fault::FaultInterpretationController *
         connect(m_faultPanelDock, &QDockWidget::visibilityChanged, router, [dock = m_faultPanelDock, router](bool visible) {
             if (!visible)
                 router->clearScopeFocus(dock);
+        });
+        connect(m_faultPanel, &paleo::fault::FaultManagerPanel::importWorldFaultRequested, this, [this] {
+            const QString path = QFileDialog::getOpenFileName(
+                this, tr("导入三维断层 JSON (VDB_302)"), QString(),
+                tr("三维断层 JSON (*.json *.bin);;所有文件 (*.*)"));
+            if (path.isEmpty())
+                return;
+            paleo::faultsurf::FaultSurfaceWorkflow wf;
+            const auto loaded = wf.loadWorldFaultJson(path);
+            if (!loaded.ok) {
+                PaleoNotify::warning(this, tr("三维断层导入失败"), loaded.error);
+                return;
+            }
+            if (!m_seismic3dPanel && m_seismic3dDock)
+                m_seismic3dPanel = m_seismic3dDock->findChild<seismic::Seismic3DViewPanel *>();
+            if (!m_seismic3dPanel) {
+                PaleoNotify::warning(this, tr("三维视口不可用"), tr("未找到三维地震视口面板"));
+                return;
+            }
+            seismic::FaultSceneBuildOptions opts;
+            opts.normalizeForScene = true;
+            opts.useDepthColormap = true;
+            opts.showBoundsBox = true;
+            opts.stickCount = loaded.stickCount;
+            opts.title = loaded.faultName.isEmpty()
+                             ? QFileInfo(path).completeBaseName()
+                             : (loaded.surveyName.isEmpty()
+                                    ? loaded.faultName
+                                    : QStringLiteral("%1 · %2").arg(loaded.faultName, loaded.surveyName));
+            if (m_seismic3dDock)
+                WorkspaceDockDocuments::open(this, m_seismic3dDock);
+            m_seismic3dPanel->showWorldFaultSurface(seismic::makeFaultSceneMesh(loaded.mesh, opts));
         });
         bindUndoGroup(findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar")));
         addDockWidget(Qt::RightDockWidgetArea, m_faultPanelDock);

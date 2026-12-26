@@ -3,7 +3,9 @@
 #include "workflowerrors_internal.h"
 
 #include "../io/atomicwrite.h"
+#include "../io/vdb3dfaultrecords.h"
 #include "../metadata/faultsetstore.h"
+#include "../algorithms/faultsurface/worldsticksurface.h"
 
 #include <QFile>
 #include <QJsonDocument>
@@ -115,6 +117,47 @@ bool FaultSurfaceWorkflow::saveToStore(FaultSetStore &store, paleo::fault::Fault
         return false;
     }
     return store.save(set, error);
+}
+
+WorldFaultLoadResult FaultSurfaceWorkflow::loadWorldFaultJson(const QString &jsonPath, double maxStickGap) const
+{
+    WorldFaultLoadResult out;
+    QFile f(jsonPath);
+    if (!f.open(QIODevice::ReadOnly)) {
+        out.status = SurfaceBuildStatus::BadSection;
+        out.error = QStringLiteral("无法打开三维断层文件：%1").arg(jsonPath);
+        return out;
+    }
+    paleo::io::vdbrecords::Vdb3DFaultData raw;
+    if (!paleo::io::vdbrecords::parseVdb3DFaultJson(f.readAll(), &raw, &out.error)) {
+        out.status = SurfaceBuildStatus::BadSection;
+        return out;
+    }
+    QVector<WorldFaultStick> sticks;
+    sticks.reserve(raw.sticks.size());
+    for (const auto &s : raw.sticks) {
+        WorldFaultStick ws;
+        ws.stickId = s.stickId;
+        ws.points.reserve(s.points.size());
+        for (const auto &p : s.points)
+            ws.points.append({p.x, p.y, p.z});
+        sticks.append(std::move(ws));
+    }
+    const SurfaceBuildResult built = buildFaultSurfaceFromWorldSticks(sticks, maxStickGap);
+    out.status = built.status;
+    out.error = built.message;
+    if (!built.ok())
+        return out;
+    out.ok = true;
+    out.faultName = raw.faultName;
+    out.surveyName = raw.surveyName;
+    out.stickCount = built.mesh.stickOrder.size();
+    out.pointCount = raw.pointCount;
+    out.xMin = raw.xMin; out.xMax = raw.xMax;
+    out.yMin = raw.yMin; out.yMax = raw.yMax;
+    out.zMin = raw.zMin; out.zMax = raw.zMax;
+    out.mesh = built.mesh;
+    return out;
 }
 
 QVector<QPair<double, double>> FaultSurfaceWorkflow::sectionCut(const paleo::fault::FaultSurfaceMesh &mesh,

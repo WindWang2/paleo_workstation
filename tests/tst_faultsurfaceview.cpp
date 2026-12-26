@@ -48,6 +48,7 @@ class TestFaultSurfaceView : public QObject
     Q_OBJECT
 private slots:
     void sceneFrameAndFrustumContainBounds();
+    void normalizedDepthColoredFaultMesh();
     void viewportTriangleCountBeforeGl();
     void canvasAndDockStoreSectionCut();
 };
@@ -70,6 +71,37 @@ void TestFaultSurfaceView::sceneFrameAndFrustumContainBounds()
     QVERIFY(fit.valid);
     QVERIFY(fit.zFar > 1000.f);
     QVERIFY(seismic::faultSceneBoundsInsideFrustum(camera, fit, 1.f));
+}
+
+void TestFaultSurfaceView::normalizedDepthColoredFaultMesh()
+{
+    FaultSurfaceMesh raw;
+    raw.vertices = {
+        {634000.0, 1282000.0, -2500.0, QStringLiteral("1"), 0},
+        {634000.0, 1282000.0, -500.0,  QStringLiteral("1"), 1},
+        {640000.0, 1288000.0, -2500.0, QStringLiteral("2"), 0},
+        {640000.0, 1288000.0, -500.0,  QStringLiteral("2"), 1},
+    };
+    raw.triangles = {{0, 2, 1}, {1, 2, 3}};
+    raw.stickOrder = {QStringLiteral("1"), QStringLiteral("2")};
+
+    seismic::FaultSceneBuildOptions opts;
+    opts.normalizeForScene = true;
+    opts.useDepthColormap = true;
+    opts.showBoundsBox = true;
+    opts.title = QStringLiteral("FL14");
+    const seismic::FaultSceneMesh scene = seismic::makeFaultSceneMesh(raw, opts);
+
+    QCOMPARE(scene.triangleIndices.size(), 6u);
+    QCOMPARE(scene.normals.size(), scene.positions.size());
+    QCOMPARE(scene.colors.size(), scene.positions.size());
+    QVERIFY(scene.hasWorldBounds);
+    QCOMPARE(scene.worldZMin, -2500.0);
+    QCOMPARE(scene.worldZMax, -500.0);
+    QCOMPARE(scene.stickCount, 2);
+    // 归一化后最大跨度为 10，围绕原点居中。
+    for (float coord : scene.positions)
+        QVERIFY(qAbs(coord) <= 5.01f);
 }
 
 void TestFaultSurfaceView::viewportTriangleCountBeforeGl()

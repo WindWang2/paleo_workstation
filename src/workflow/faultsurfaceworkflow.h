@@ -32,9 +32,26 @@ struct FaultSurfaceProduceResult {
     QString relativePath;
 };
 
+struct WorldFaultLoadResult {
+    bool ok = false;
+    QString error;
+    SurfaceBuildStatus status = SurfaceBuildStatus::Ok;
+    QString faultName;
+    QString surveyName;
+    int stickCount = 0;
+    int pointCount = 0;
+    double xMin = 0.0, xMax = 0.0;
+    double yMin = 0.0, yMax = 0.0;
+    double zMin = 0.0, zMax = 0.0;
+    paleo::fault::FaultSurfaceMesh mesh;
+};
+
 class FaultSurfaceWorkflow {
 public:
     FaultSurfaceProduceResult build(const paleo::fault::Fault &fault, const SurveyFrame &frame) const;
+
+    // 读取并构建世界坐标三维断层 JSON（如 VDB_302），供三维视口直接显示。
+    WorldFaultLoadResult loadWorldFaultJson(const QString &jsonPath, double maxStickGap = 1500.0) const;
 
     // stage → 写 mesh JSON → commit。校验或成面失败时不 stage。
     FaultSurfaceProduceResult produce(const FaultSurfaceRequest &request, DerivedAssetRegistrar &registrar) const;

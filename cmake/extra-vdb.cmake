@@ -56,7 +56,9 @@ target_compile_definitions(tst_vdbgateway_contract PRIVATE
 
 # PR-C Task 2：线格式记录 ↔ Paleo 表格文本的适配器。编进 paleo_io：分层表要调
 # 同库的 writeWellLayerTable，尺子是同库的四个井文本解析器。
-target_sources(paleo_io_obj PRIVATE src/io/vdbwellrecords.cpp)
+target_sources(paleo_io_obj PRIVATE
+  src/io/vdbwellrecords.cpp
+  src/io/vdb3dfaultrecords.cpp)
 
 # 上传方向（PR-D Task 1）的尺子是真正的编解码器（VdbGateway::encode / decode），所以除了 paleo_io
 # 还链 paleo_services_vdb：适配器本身仍然不认识引擎，只有测试拿它当尺子。

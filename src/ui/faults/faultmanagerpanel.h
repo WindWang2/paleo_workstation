@@ -45,6 +45,7 @@ signals:
     // 绘制开关状态变化（壳层可据此同步 ribbon 动作）
     void cutDrawToggled(bool active);
     void undoStateChanged();
+    void importWorldFaultRequested();
 
 private slots:
     void onAddFault();

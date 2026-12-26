@@ -722,7 +722,8 @@ add_paleo_test(tst_faultsectionui LIBS paleo_linkage paleo_services_runtime pale
 # faultsurface 是既有 algorithms 模块下的子目录，不走 scripts/new_module.sh。
 
 target_sources(paleo_algorithms_obj PRIVATE
-  src/algorithms/faultsurface/faultsurface.cpp)
+  src/algorithms/faultsurface/faultsurface.cpp
+  src/algorithms/faultsurface/worldsticksurface.cpp)
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
 target_link_libraries(paleo_workflow INTERFACE paleo_algorithms)
 

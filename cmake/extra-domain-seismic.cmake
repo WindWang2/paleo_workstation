@@ -62,6 +62,7 @@ target_sources(paleo_ui_seismic_obj PRIVATE
   src/ui/seismicsection/seismicsection_welltracks.cpp
   # ---- F extra-fault-surface.cmake ----
   src/ui/seismic3d/faultsurfacerenderer.cpp
+  src/ui/seismic3d/seismic3dviewpanel_fault.cpp
   # ---- G extra-seismic-inversion.cmake ----
   src/ui/seismicsection/inversionpanel.cpp
   # ---- H extra-l2-agent-seismic-display-atoms.cmake（adapter/主窗粘合留 paleo_ui）----

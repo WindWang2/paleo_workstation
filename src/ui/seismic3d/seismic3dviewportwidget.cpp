@@ -248,7 +248,8 @@ void Seismic3DViewportWidget::paintGL() {
         fpsFrames_ = 0;
         fpsClock_.restart();
     }
-    const bool needOverlay = fpsVisible_ || wellLabelsVisible_;
+    const bool needFaultOverlay = faultFit_.valid && (faultMesh_.showBoundsBox || faultMesh_.useDepthColormap || !faultMesh_.title.isEmpty());
+    const bool needOverlay = fpsVisible_ || wellLabelsVisible_ || needFaultOverlay;
     if (needOverlay) {
         // 标注是屏幕叠加层，不继承地震切片的深度/裁剪状态。
         glDisable(GL_DEPTH_TEST);
@@ -257,6 +258,8 @@ void Seismic3DViewportWidget::paintGL() {
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         QPainter p(this);
         p.setFont(PaleoTheme::monoFont(PaleoTheme::tokens().labelPt));
+        if (needFaultOverlay)
+            drawFaultSceneOverlay(&p, rect(), view, proj, faultMesh_, faultFit_);
         if (wellLabelsVisible_ && volume_ && volume_->IsLoaded()) {
             // D7.3 井名标注：井口（或轨迹首点）投影到屏幕 + 半透明底卡
             const float hScale = SeismicSliceRenderer::HorizontalScale();

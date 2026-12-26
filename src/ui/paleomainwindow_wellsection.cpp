@@ -139,6 +139,18 @@ void syncStandaloneFenceFootprint(paleo::workspace::ViewLinkageHub *hub, WellSec
   else hub->publishFootprint(fp);
 }
 
+void wireStandaloneFenceFootprint(PaleoMainWindow *win, WellSectionFenceWidget *fence, WellSectionFenceWidget **slot)
+{
+  *slot = fence;
+  const QPointer<WellSectionFenceWidget> sf(fence);
+  QObject::connect(fence, &WellSectionFenceWidget::sectionsChanged, win, [win, sf] { syncStandaloneFenceFootprint(win->linkageHub(), sf.data()); });
+  QObject::connect(fence, &QObject::destroyed, win, [win, slot] {
+    *slot = nullptr;
+    if (auto *h = win->linkageHub()) h->clearViewFootprints(QStringLiteral("fenceDock"));
+  });
+  syncStandaloneFenceFootprint(win->linkageHub(), fence);
+}
+
 void wireWellSectionDockFootprintLifecycle(PaleoMainWindow *win,
                                            PaleoDockWidget *dock,
                                            WellSectionPanel *panel,
@@ -638,15 +650,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
                                     saveSectionEdits, this);
           if (!fence)
             return nullptr;
-          m_wellSectionFence = fence;
-          const QPointer<WellSectionFenceWidget> safeFence(fence);
-          connect(fence, &WellSectionFenceWidget::sectionsChanged, this,
-                  [this, safeFence] { syncStandaloneFenceFootprint(linkageHub(), safeFence.data()); });
-          connect(fence, &QObject::destroyed, this, [this] {
-            m_wellSectionFence = nullptr;
-            if (auto *h = linkageHub()) h->clearViewFootprints(QStringLiteral("fenceDock"));
-          });
-          syncStandaloneFenceFootprint(linkageHub(), fence);
+          wireStandaloneFenceFootprint(this, fence, &m_wellSectionFence);
           return fence;
         });
   }
@@ -694,35 +698,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
   panel->setTopsSourceChoices(toTopsChoices(wf->topsSourceChoices({}))); wf->setTopsSource(panel->topsSource());
   restoreWells(initialChoices);
 
-  bindCommand(QStringLiteral("view.focusOpenWellSectionTab"), [this](const QVariantMap &params) {
-    focusOpenWellSectionTab(params.value(QStringLiteral("sectionId")).toString().trimmed());
-  });
-  bindCommand(QStringLiteral("view.openWellSectionTab"), [this](const QVariantMap &params) {
-    openWellSectionTab(params.value(QStringLiteral("sectionId")).toString().trimmed());
-  });
-  if (auto *dataList = findChild<DataListPanel *>()) {
-    if (!m_wellSectionDataListWired) {
-      m_wellSectionDataListWired = true;
-      connect(dataList, &DataListPanel::wellSectionActivated, this,
-              [this](const QString &sectionId) { openWellSectionTab(sectionId); });
-      connect(dataList, &DataListPanel::wellSectionToggleMapVisibleRequested, this,
-              [this](const QString &sectionId, bool visible) {
-                if (sectionId.isEmpty()) return;
-                m_wellSectionMapVisible.insert(sectionId, visible);
-                refreshWellSectionDataTreeAndFootprints();
-              });
-    }
-  }
-  if (m_projectSvc) {
-    connect(m_projectSvc, &QgisProjectService::projectOpened, panel,
-            [this] { refreshWellSectionDataTreeAndFootprints(); });
-    connect(m_projectSvc, &QgisProjectService::projectAboutToClose, panel, [this] {
-      m_wellSectionMapVisible.clear();
-      refreshWellSectionDataTreeAndFootprints();
-    });
-  }
-  connect(debounce, &QTimer::timeout, this, [this] { refreshWellSectionDataTreeAndFootprints(); });
-  refreshWellSectionDataTreeAndFootprints();
+  wireWellSectionDataTreeAndCommands(debounce);
 }
 
 bool PaleoMainWindow::saveWellSectionEdits(QString *error)
@@ -989,4 +965,25 @@ void PaleoMainWindow::openWellSectionTab(const QString &sectionId)
   m_workspaceDocuments->openDocument(docId);
   syncWellSectionViewVisualStates(id); refreshWellSectionDataTreeAndFootprints();
   ensureWellSectionVisibleOnMaps(id);
+}
+
+void PaleoMainWindow::wireWellSectionDataTreeAndCommands(QTimer *debounce)
+{
+  bindCommand(QStringLiteral("view.focusOpenWellSectionTab"), [this](const QVariantMap &p) { focusOpenWellSectionTab(p.value(QStringLiteral("sectionId")).toString().trimmed()); });
+  bindCommand(QStringLiteral("view.openWellSectionTab"), [this](const QVariantMap &p) { openWellSectionTab(p.value(QStringLiteral("sectionId")).toString().trimmed()); });
+  if (auto *dl = findChild<DataListPanel *>()) {
+    if (!m_wellSectionDataListWired) {
+      m_wellSectionDataListWired = true;
+      connect(dl, &DataListPanel::wellSectionActivated, this, [this](const QString &id) { openWellSectionTab(id); });
+      connect(dl, &DataListPanel::wellSectionToggleMapVisibleRequested, this, [this](const QString &id, bool vis) {
+        if (!id.isEmpty()) { m_wellSectionMapVisible.insert(id, vis); refreshWellSectionDataTreeAndFootprints(); }
+      });
+    }
+  }
+  if (m_projectSvc && m_wellSectionPanel) {
+    connect(m_projectSvc, &QgisProjectService::projectOpened, m_wellSectionPanel, [this] { refreshWellSectionDataTreeAndFootprints(); });
+    connect(m_projectSvc, &QgisProjectService::projectAboutToClose, m_wellSectionPanel, [this] { m_wellSectionMapVisible.clear(); refreshWellSectionDataTreeAndFootprints(); });
+  }
+  if (debounce) connect(debounce, &QTimer::timeout, this, [this] { refreshWellSectionDataTreeAndFootprints(); });
+  refreshWellSectionDataTreeAndFootprints();
 }

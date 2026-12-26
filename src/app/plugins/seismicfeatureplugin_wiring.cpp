@@ -436,6 +436,23 @@ void wireOverlayCompanionPick(
                    });
 }
 
+void bindSeismicSectionActiveCommand(
+    paleo::host::IPaleoShellHost &shell,
+    paleo::seismicobj::SeismicSectionObjectController *controller) {
+  const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtlCmd(controller);
+  shell.bindCommand(
+      QStringLiteral("seismicSection.setActive"),
+      [safeCtlCmd](const paleo::command::CommandContext &, const QVariantMap &params) {
+        const QString id = params.value(QStringLiteral("sectionId")).toString().trimmed();
+        if (safeCtlCmd && !id.isEmpty()) safeCtlCmd->setActiveSection(id);
+      },
+      [safeCtlCmd](const paleo::command::CommandContext &) {
+        paleo::command::CommandState st;
+        st.enabled = !safeCtlCmd.isNull();
+        return st;
+      });
+}
+
 void attachWindowSeismicSectionObjects(
     paleo::host::IPaleoAppContext &app,
     paleo::host::IPaleoShellHost &shell,
@@ -618,18 +635,7 @@ void attachWindowSeismicSectionObjects(
         if (safeOverlayForDock) safeOverlayForDock->focusSectionExtent(sec);
       });
 
-  const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtlCmd(controller);
-  shell.bindCommand(
-      QStringLiteral("seismicSection.setActive"),
-      [safeCtlCmd](const paleo::command::CommandContext &, const QVariantMap &params) {
-        const QString id = params.value(QStringLiteral("sectionId")).toString().trimmed();
-        if (safeCtlCmd && !id.isEmpty()) safeCtlCmd->setActiveSection(id);
-      },
-      [safeCtlCmd](const paleo::command::CommandContext &) {
-        paleo::command::CommandState st;
-        st.enabled = !safeCtlCmd.isNull();
-        return st;
-      });
+  bindSeismicSectionActiveCommand(shell, controller);
 
   const QPointer<QWidget> safeMw(mw);
   shell.bindCommand(

@@ -639,6 +639,7 @@ public:
     // UIS-D01：连井剖面即时保存失败要可见，并纳入 maybeSaveProject。
     bool saveWellSectionEdits(QString *error = nullptr);
     bool resolveWellSectionEdits(bool *discardChosen = nullptr);
+    void wireWellSectionDataTreeAndCommands(QTimer *debounce);
     void refreshWellSectionDataTreeAndFootprints();
     void openWellSectionTab(const QString &sectionId);
     void focusOpenWellSectionTab(const QString &sectionId);

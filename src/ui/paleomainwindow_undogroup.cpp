@@ -895,7 +895,8 @@ void PaleoMainWindow::buildWorkspaceInspectorDock()
   m_inspectorDock->setUserWantsVisible(false);
   m_inspectorDock->setProgrammaticVisible(false);
 
-  connect(m_inspectorPanel, &WorkspaceInspectorPanel::locateOnMapRequested, this, [this] { showPage(QStringLiteral("compose")); }); connect(m_inspectorPanel, &WorkspaceInspectorPanel::openDataGraphRequested, this, [this] { openDataGraph(); });
+  connect(m_inspectorPanel, &WorkspaceInspectorPanel::locateOnMapRequested, this, [this] { showPage(QStringLiteral("compose")); });
+  connect(m_inspectorPanel, &WorkspaceInspectorPanel::openDataGraphRequested, this, [this] { openDataGraph(); });
 
   if (m_selection) {
     connect(m_selection, &SelectionContext::activeHorizonChanged, this, [this](const QString &) { syncInspectorSelection(); });
@@ -989,7 +990,6 @@ void PaleoMainWindow::syncInspectorSelection()
       wellOrEntity,
       tgt.layerId);
 }
-
 void PaleoMainWindow::resetUndoFocus()
 {
   if (m_faultPanel)

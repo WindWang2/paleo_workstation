@@ -2,9 +2,12 @@
 #pragma once
 #include "domain/paleoexport.h"
 #include <QObject>
+#include <QPointer>
 #include <QString>
 
 class PythonEnvService;
+class QProcess;
+class QTimer;
 
 // workflow/mamcltool.h — MAMCL「地震多属性智能分析」外部 Python 程序编排：
 // open() 一条链走到底——解包 vendor zip（按版本目录 + 旗标幂等）→ 建 venv
@@ -62,8 +65,11 @@ class PALEO_DOMAIN_WORKFLOW_EXPORT MamclTool : public QObject
     // 自己的副本并再核一遍哈希，解包读的才是「已校验字节」。
     bool stageVerifiedZipCopy(QString *copyPath, QString *error);
     void discardVerifiedZipCopy();
+    void cleanupPreflight();
 
     PythonEnvService *m_env;
+    QPointer<QProcess> m_preflightProc;
+    QPointer<QTimer> m_preflightTimer;
     QString m_zipPath;
     QString m_zipSha256; // open() 校验通过的实际哈希，解包旗标内容
     QString m_verifiedZipCopy; // 本次解包用的已校验副本（用完即删）

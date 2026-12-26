@@ -105,9 +105,12 @@ void bindProjectSectionTo3DCommand(
         }
         panel3d->requestLineSection(path);
         shell.triggerCommand(QStringLiteral("view.seismic3d"));
+        // requestLineSection 在有任务服务时异步提取，返回时尚未完成；失败只在
+        // 三维面板内联提示。这里只如实报告「已提交：<剖面名>」，不提前宣称
+        // 投影成功（复用既有译文，避免新增 tr() 词条）。
         PaleoNotify::information(safeMw,
                                  QCoreApplication::translate("SeismicSectionS3", "剖面对象"),
-                                 QCoreApplication::translate("SeismicSectionS3", "已将剖面「%1」投影为 3D 幕帘切片").arg(sec->name));
+                                 QCoreApplication::translate("SeismicSectionS3", "已提交：%1").arg(sec->name));
       });
 }
 

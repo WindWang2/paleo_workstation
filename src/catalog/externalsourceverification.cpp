@@ -1,6 +1,7 @@
 // 层：数据
 #include "domain/shaequals.h"
 #include "externalsourceverification.h"
+#include "areamodelpath.h"
 #include "datacatalog.h"
 #include <paleo_data/service.h>
 #include <QDir>
@@ -63,7 +64,7 @@ bool verifyExternalSourceFile(const QString &project, const CatalogVersion &vers
     return fail(QStringLiteral("快速指纹缺少工区模型来源，无法校验"));
   paleo::data::DataService service;
   std::string detail;
-  const auto root = QDir(project).filePath("artifacts/metadata/area-model");
+  const auto root = paleo::catalog::areaModelPath(project);
   if (!service.openProjectReadOnly(root.toUtf8().toStdString(), detail))
     return fail(QString::fromUtf8(detail));
   paleo::data::SourceIndexEntry source;

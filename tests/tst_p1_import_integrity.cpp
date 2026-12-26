@@ -25,6 +25,7 @@
 #include "../src/io/sourceprobe.h"
 #include "../src/io/wellcompositexml.h"
 #include "../src/io/welllogtext.h"
+#include "../src/io/welltableimport.h"
 #include "../src/io/ziparchive.h"
 #include "../src/metadata/paleoprojectstore.h"
 
@@ -1310,6 +1311,16 @@ void TestP1ImportIntegrity::cancelledImportFailsFastAndRetrySucceeds()
   QCOMPARE( cancelled.outcome, DataImportService::ImportOutcome::Failed );
   QVERIFY2( err.startsWith( QStringLiteral( "已取消" ) ), qPrintable( err ) );
   QVERIFY( importer.assets( QStringLiteral( "well_stratification" ) ).isEmpty() ); // 取消不新增提交
+
+  // IO-01-F06：readImportWellInput 通过结构化 ValidatedWellInput::cancelled 上报取消，解析失败不置位。
+  ValidatedWellInput cancelledInput;
+  QString inputErr;
+  QVERIFY( !readImportWellInput( path, QStringLiteral( "well_stratification" ), QString(), {}, &cancelledInput, &inputErr, []() { return true; } ) );
+  QVERIFY( cancelledInput.cancelled );
+  ValidatedWellInput missingInput;
+  missingInput.cancelled = true;
+  QVERIFY( !readImportWellInput( dir.filePath( QStringLiteral( "missing.xlsx" ) ), QStringLiteral( "well_stratification" ), QString(), {}, &missingInput, &inputErr ) );
+  QVERIFY( !missingInput.cancelled );
 
   // 同一合法输入取消后重试：应成功（取消不被记成解析失败）
   const DataImportService::ImportResult retry = importer.importProjectFileEx( path, {}, &err );

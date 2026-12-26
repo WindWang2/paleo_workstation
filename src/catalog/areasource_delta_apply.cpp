@@ -1,4 +1,5 @@
 // 层：数据
+#include "areamodelpath.h"
 #include "areasource_delta_internal.h"
 #include "areawellprojection.h"
 #include "../domain/projectclassifier.h"
@@ -147,7 +148,7 @@ paleo::VoidResult applySource(DataCatalog &catalog,Cache &cache,const paleo::dat
       return invalid(QStringLiteral("来源日志缺少完整元数据集合"),QStringLiteral("applyItem"),itemFacts(item,sequence));
   const auto path=source.value("path").toString(),sha=source.value("sha256").toString();
   auto stored=source.value("storedPath").toString();if(stored.isEmpty())stored=path;
-  const auto root=QDir(catalog.projectDir()).absoluteFilePath("artifacts/metadata/area-model");
+  const auto root=paleo::catalog::areaModelAbsolutePath(catalog.projectDir());
   if(!QFileInfo(stored).isAbsolute())stored=QDir(root).absoluteFilePath(stored);
   CatalogVersion version=previous;
   const bool replacement=previous.id.isEmpty() ||

@@ -165,11 +165,13 @@ class GeologicalSmoothingAlgorithm : public PaleoSpecDrivenAlgorithm
                                  QgsProcessingFeedback *feedback) override;
 };
 
-// IsopachAlgorithm: thickness = top − base over two structural surface rasters.
+// IsopachAlgorithm: thickness = top − base over two structural surface rasters
+// in elevation-positive-upward convention (e.g. TVDSS where top > base gives
+// positive thickness). For depth-positive-downward rasters (positive TVD/MD/TWT
+// where base > top), pass the deeper surface as INPUT_TOP and shallower surface
+// as INPUT_BASE (or negate both surfaces) to obtain positive thickness.
 // Where either input is nodata the output is nodata; a NEGATIVE_TO_NODATA flag
-// optionally clamps inverted (base above top) cells to nodata — inverted
-// thickness usually signals overlapping/mispicked surfaces rather than real
-// negative thickness.
+// optionally clamps inverted (base above top) cells to nodata.
 // Params: INPUT_TOP, INPUT_BASE (rasters, same grid), NEGATIVE_TO_NODATA (bool),
 //         OUTPUT (raster destination).
 class IsopachAlgorithm : public PaleoSpecDrivenAlgorithm

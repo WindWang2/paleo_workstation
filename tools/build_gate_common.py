@@ -316,3 +316,14 @@ def heavy_hits(libs, implicit_core):
     if implicit_core and "paleo_core" not in hits:
         hits.append("paleo_core")
     return hits
+
+def stale_baseline_entries(cur, base):
+    """统计回落基线中在当前树已不存在的僵尸条目（owners / ui_files / tests）。"""
+    stale_owners = sorted(s for s in base.get("owners", {}) if s not in cur.owners)
+    stale_ui_files = sorted(s for s in base.get("ui_files", []) if s not in cur.ui_files)
+    stale_tests = sorted(t for t in base.get("tests", {}) if t not in cur.tests)
+    return {
+        "owners": stale_owners,
+        "ui_files": stale_ui_files,
+        "tests": stale_tests,
+    }

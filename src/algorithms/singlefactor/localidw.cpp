@@ -223,31 +223,30 @@ std::vector<FaultLine> hardBarrierLines( const std::vector<ConstraintLine> &cons
   return lines;
 }
 
-bool attachPathMetrics( Engine *engine, const std::vector<FaultLine> &lines, std::string *message )
+// 按硬屏障几何预构建共享绕行图，供所有连通分量与克里金/IDW 引擎复用。
+std::shared_ptr<const FaultPathMetric::SharedBarrierGraph>
+buildSharedBarrierGraphForSamples( const std::vector<Sample> &samples, const std::vector<FaultLine> &lines )
 {
-  if ( !engine || lines.empty() )
-    return true;
-  auto build = [&]( const auto &xySrc, std::optional<FaultPathMetric> *out ) -> bool {
-    std::vector<Point2> xy;
-    xy.reserve( xySrc.size() );
-    for ( const auto &sample : xySrc )
-      xy.push_back( Point2{ sample.x, sample.y } );
-    if ( xy.empty() )
-      return true;
-    out->emplace( xy, lines, 1.0, 0.0 );
-    if ( ( *out )->budgetExceeded() )
-    {
-      if ( message )
-        *message = "断层折线节点/段数超绕行图预算（请简化硬屏障几何）";
-      out->reset();
-      return false;
-    }
-    return true;
+  if ( lines.empty() ) return {};
+  std::vector<Point2> ref;
+  ref.reserve( samples.size() );
+  for ( const Sample &s : samples ) ref.push_back( Point2{ s.x, s.y } );
+  return FaultPathMetric::buildSharedBarrierGraph( lines, ref, 1.0, 0.0 );
+}
+
+bool attachPathMetrics( Engine *engine, const std::shared_ptr<const FaultPathMetric::SharedBarrierGraph> &g,
+                        std::string *message )
+{
+  if ( !engine || !g || g->segments.empty() ) return true;
+  if ( g->budgetExceeded ) { if ( message ) *message = "断层折线节点/段数超绕行图预算（请简化硬屏障几何）"; return false; }
+  auto build = [&]( const auto &src, std::optional<FaultPathMetric> *out ) {
+    if ( src.empty() ) return;
+    std::vector<Point2> xy; xy.reserve( src.size() );
+    for ( const auto &s : src ) xy.push_back( Point2{ s.x, s.y } );
+    out->emplace( xy, g );
   };
-  if ( !build( engine->wells, &engine->pathMetric ) )
-    return false;
-  if ( engine->krigingValid )
-    return build( engine->krigingSamples, &engine->krigingPathMetric );
+  build( engine->wells, &engine->pathMetric );
+  if ( engine->krigingValid ) build( engine->krigingSamples, &engine->krigingPathMetric );
   return true;
 }
 
@@ -413,6 +412,8 @@ void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, st
   const double search2 = useSearch ? ( *engine.params.searchRadius ) * ( *engine.params.searchRadius ) : 0;
   std::vector<double> distance2( static_cast<std::size_t>( nWell ) );
   std::vector<double> weights( static_cast<std::size_t>( nWell ) );
+  const std::vector<double> batchPathD = ( !engine.krigingValid && engine.pathMetric ) ? engine.pathMetric->distances( queries, control ) : std::vector<double>{};
+  if ( !engine.krigingValid && engine.pathMetric && batchPathD.empty() && nQuery > 0 && nWell > 0 ) return;
   for ( int q = 0; q < nQuery; ++q )
   {
     if ( control && control->cancelled && control->cancelled() )
@@ -492,8 +493,8 @@ void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, st
             ( !engine.directions.empty() && totalGateEarly > 0.0 ) ? 0.1 : 1.0;
         if ( engine.krigingPathMetric )
         {
-          const std::vector<double> pathD =
-              engine.krigingPathMetric->distances( { &query, 1 } );
+          const std::vector<double> pathD = engine.krigingPathMetric->distances( { &query, 1 }, control );
+          if ( pathD.empty() && !engine.krigingSamples.empty() ) break;
           std::vector<std::pair<double, std::uint32_t>> candidates;
           candidates.reserve( engine.krigingSamples.size() );
           const double cutoff = engine.krigingParams.searchRadius;
@@ -511,11 +512,7 @@ void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, st
           const int take = std::min( k, static_cast<int>( candidates.size() ) );
           if ( take > 0 )
             std::partial_sort( candidates.begin(), candidates.begin() + take, candidates.end(),
-                               []( const auto &a, const auto &b ) {
-                                 if ( a.first != b.first )
-                                   return a.first < b.first;
-                                 return a.second < b.second;
-                               } );
+                               []( const auto &a, const auto &b ) { return a.first != b.first ? a.first < b.first : a.second < b.second; } );
           neighborhood.resize( static_cast<std::size_t>( take ) );
           for ( int i = 0; i < take; ++i )
             neighborhood[static_cast<std::size_t>( i )] = candidates[static_cast<std::size_t>( i )].second;
@@ -697,9 +694,13 @@ void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, st
         }
       }
     }
-    const std::vector<double> pathD = engine.pathMetric
-                                          ? engine.pathMetric->distances( { &query, 1 } )
-                                          : std::vector<double>();
+    std::vector<double> singlePathD;
+    const double *pathRow = !batchPathD.empty() ? batchPathD.data() + static_cast<std::size_t>( q ) * nWell : nullptr;
+    if ( !pathRow && engine.pathMetric ) {
+      singlePathD = engine.pathMetric->distances( { &query, 1 }, control );
+      if ( singlePathD.empty() && nWell > 0 ) break;
+      pathRow = singlePathD.data();
+    }
     double nearest = std::numeric_limits<double>::infinity();
     for ( int w = 0; w < nWell; ++w )
     {
@@ -727,9 +728,7 @@ void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, st
       }
       double d2 = std::max( euclidean2 - adjustment / std::max( total, 1.0 ), 0.0 );
       // 仅真正绕障时按 (path/euclid)^2 等比放大各向异性度量，可见井对保留方向线压缩。
-      if ( !pathD.empty() )
-        d2 = combineDistance2( d2, euclidean2,
-                               pathD[static_cast<std::size_t>( w )] );
+      if ( pathRow ) d2 = combineDistance2( d2, euclidean2, pathRow[static_cast<std::size_t>( w )] );
       distance2[static_cast<std::size_t>( w )] = d2;
       nearest = std::min( nearest, d2 );
     }
@@ -953,7 +952,8 @@ QueryResult evaluateAt( const PreparedInput &input, std::span<const Point2> quer
   if ( rejectKrigingOverBudget( engine, &result ) )
     return result;
   std::string pathError;
-  if ( !attachPathMetrics( &engine, hardBarrierLines( input.constraints ), &pathError ) )
+  const auto sharedGraph = buildSharedBarrierGraphForSamples( input.samples, hardBarrierLines( input.constraints ) );
+  if ( !attachPathMetrics( &engine, sharedGraph, &pathError ) )
   {
     result.status = Status::BudgetExceeded;
     result.message = pathError;
@@ -963,16 +963,13 @@ QueryResult evaluateAt( const PreparedInput &input, std::span<const Point2> quer
   result.influence.assign( queryPoints.size(), 0 );
   const int total = static_cast<int>( queryPoints.size() );
   int done = 0;
+  const auto cancelQuery = [&]() {
+    result.status = Status::Cancelled; result.message = "已取消";
+    result.values.clear(); result.influence.clear(); return result;
+  };
   for ( std::size_t start = 0; start < queryPoints.size(); start += static_cast<std::size_t>( kBatch ) )
   {
-    if ( stopped( control ) )
-    {
-      result.status = Status::Cancelled;
-      result.message = "已取消";
-      result.values.clear();
-      result.influence.clear();
-      return result;
-    }
+    if ( stopped( control ) ) return cancelQuery();
     const std::size_t count = std::min( static_cast<std::size_t>( kBatch ), queryPoints.size() - start );
     std::vector<Point2> batch( queryPoints.begin() + static_cast<std::ptrdiff_t>( start ), queryPoints.begin() + static_cast<std::ptrdiff_t>( start + count ) );
     std::vector<double> values;
@@ -981,6 +978,7 @@ QueryResult evaluateAt( const PreparedInput &input, std::span<const Point2> quer
     int krigingCells = 0;
     int idwFallbackCells = 0;
     evaluateBatch( engine, batch, values, influence, &krigingCells, &idwFallbackCells, &control );
+    if ( stopped( control ) ) return cancelQuery();
     result.krigingCells += krigingCells;
     result.idwFallbackCells += idwFallbackCells;
     for ( std::size_t i = 0; i < count; ++i )
@@ -1126,13 +1124,13 @@ SurfaceResult evaluateLocalIdw( const PreparedInput &input, const GridSpec &grid
     if ( rejectKrigingOverBudget( engines.back(), &result ) )
       return result;
   }
-  const std::vector<FaultLine> barrierLines = hardBarrierLines( input.constraints );
-  if ( !barrierLines.empty() )
+  if ( const std::vector<FaultLine> barrierLines = hardBarrierLines( input.constraints ); !barrierLines.empty() )
   {
+    const auto sharedGraph = buildSharedBarrierGraphForSamples( input.samples, barrierLines );
     std::string pathError;
     for ( Engine &engine : engines )
     {
-      if ( !attachPathMetrics( &engine, barrierLines, &pathError ) )
+      if ( !attachPathMetrics( &engine, sharedGraph, &pathError ) )
       {
         result.status = Status::BudgetExceeded;
         result.message = pathError;
@@ -1201,17 +1199,13 @@ SurfaceResult evaluateLocalIdw( const PreparedInput &input, const GridSpec &grid
   {
     const std::vector<int> &indices = cellsOf[static_cast<std::size_t>( comp )];
     const Engine &engine = engines[static_cast<std::size_t>( comp )];
+    const auto cancelSurface = [&]() {
+      result.status = Status::Cancelled; result.message = "已取消";
+      result.values.clear(); result.marks.clear(); result.components.clear(); return result;
+    };
     for ( std::size_t start = 0; start < indices.size(); start += static_cast<std::size_t>( kBatch ) )
     {
-      if ( stopped( control ) )
-      {
-        result.status = Status::Cancelled;
-        result.message = "已取消";
-        result.values.clear();
-        result.marks.clear();
-        result.components.clear();
-        return result;
-      }
+      if ( stopped( control ) ) return cancelSurface();
       const std::size_t count = std::min( static_cast<std::size_t>( kBatch ), indices.size() - start );
       std::vector<Point2> batch;
       batch.reserve( count );
@@ -1225,6 +1219,7 @@ SurfaceResult evaluateLocalIdw( const PreparedInput &input, const GridSpec &grid
       std::vector<double> values;
       std::vector<double> influence;
       evaluateBatch( engine, batch, values, influence, &result.krigingCells, &result.idwFallbackCells, &control );
+      if ( stopped( control ) ) return cancelSurface();
       for ( std::size_t i = 0; i < count; ++i )
       {
         const std::size_t index = static_cast<std::size_t>( indices[start + i] );

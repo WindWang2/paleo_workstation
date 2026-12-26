@@ -32,6 +32,7 @@ private slots:
   void supervisedChain();
   void oracleSampleFloor();
   void sourceRefreshRegisteredMergedAndQuiesced();
+  void closeProjectDropsSourcesAndLateRefresh();
 };
 void TestController::endToEnd() {
   QTemporaryDir dir;
@@ -531,6 +532,75 @@ void TestController::sourceRefreshRegisteredMergedAndQuiesced() {
   addAxis("axis3");
   QTest::qWait(400);
   QCOMPARE(refreshTasks, after); // 排空期的迟到变更被门拒收
+}
+
+// APP-01-F01 补口：关闭工程后不再打开新工程时，关闭前已排队的清单刷新
+// （catalog 变更 150ms 合并）与迟到任务回包不得把旧工程通道清单装回面板。
+void TestController::closeProjectDropsSourcesAndLateRefresh() {
+  QTemporaryDir dir;
+  AppContext context(qEnvironmentVariable("QGIS_PREFIX_PATH"));
+  QVERIFY(context.ready());
+  QVERIFY(context.projectSvc()->createProject(dir.filePath("test.qgz")));
+  auto *cat = context.importSvc()->catalog();
+  QVERIFY(cat->isOpen());
+  const auto addAxis = [&](const QString &name) {
+    const auto path = dir.filePath(name + ".tif");
+    QVERIFY(PerfFixtures::makeSyntheticGeoTiff(path, 32, 32, false));
+    CatalogAsset a;
+    a.id = cat->nextAssetId();
+    a.type = "horizon";
+    a.displayName = name;
+    a.format = "tif";
+    QVERIFY(cat->addAsset(a));
+    CatalogVersion v;
+    v.id = cat->nextVersionId();
+    v.assetId = a.id;
+    v.stage = "DERIVED";
+    v.managed = false;
+    v.path = path;
+    QVERIFY(cat->addVersion(v));
+  };
+  addAxis("axis0");
+  addAxis("axis1");
+
+  PaleoMainWindow window(context.canvasCtl(), context.projectSvc(),
+                         context.layerSvc(), context.toolSvc(),
+                         context.selection());
+  window.setSharedServices(context.previewDoc(), context.seismicTaskSvc(),
+                           context.petroPhysSvc(), context.wellSectionStore(),
+                           context.wellSectionFaultStore());
+  window.attachWorkflows(
+      context.predictionWf(), context.constraintWf(), context.compositionWf(),
+      context.validationWf(), context.importSvc(), context.seismicLink(),
+      context.processingSvc(), context.store(), context.editingSvc(),
+      context.layoutSvc(), context.taskSvc());
+  new CrossplotController(&context, &window);
+  window.show();
+  auto *panel = window.findChild<CrossplotPanel *>();
+  QVERIFY(panel);
+  auto *sources = panel->findChild<QListWidget *>("crossplotSources");
+  QVERIFY(sources);
+  auto *action = window.findChild<QAction *>("openCrossplot");
+  QVERIFY(action);
+  action->trigger();
+  QTRY_COMPARE_WITH_TIMEOUT(sources->count(), 2, 30000);
+  QTRY_COMPARE_WITH_TIMEOUT(context.taskSvc()->runningCount(), 0, 30000);
+
+  // catalog 变更排入 150ms 合并刷新，随即关闭工程（不打开新工程）。
+  addAxis("axis2");
+  context.closeProject();
+  QVERIFY(context.projectSvc()->projectPath().isEmpty());
+  QCOMPARE(sources->count(), 0);
+  QTest::qWait(600); // 跨过合并窗口与排队的任务终态回包
+  QTRY_COMPARE_WITH_TIMEOUT(context.taskSvc()->runningCount(), 0, 30000);
+  QCoreApplication::processEvents();
+  QCOMPARE(sources->count(), 0);
+
+  // 关闭后显式激活面板同样不得重新装回旧工程清单。
+  action->trigger();
+  QTest::qWait(300);
+  QTRY_COMPARE_WITH_TIMEOUT(context.taskSvc()->runningCount(), 0, 30000);
+  QCOMPARE(sources->count(), 0);
 }
 
 int main(int argc, char **argv) {

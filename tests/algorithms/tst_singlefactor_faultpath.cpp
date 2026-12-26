@@ -39,6 +39,7 @@ class SingleFactorFaultPathTests : public QObject
     void surferIdwKeepsDetourSamples();
     void surferIdwValidationAndOptions();
     void surferIdwExactHitsAverage();
+    void sharedBarrierGraphMatchesDirectMetric();
 };
 
 void SingleFactorFaultPathTests::detourAddsTravelInsteadOfDropping()
@@ -190,6 +191,34 @@ void SingleFactorFaultPathTests::surferIdwExactHitsAverage()
   const SurferIdwResult result = interpolateGlobalIdw( v( { { 2, 5 } } ), wellXy, values, options, {} );
   // 命中井位：精确命中的样本取均值 (1+3)/2，不受幂次影响。
   QVERIFY( std::abs( result.values[0] - 2.0 ) <= 1e-12 );
+}
+
+void SingleFactorFaultPathTests::sharedBarrierGraphMatchesDirectMetric()
+{
+  const std::vector<Point2> wellsA{ { 2, 5 }, { 8, 5 } };
+  const std::vector<Point2> wellsB{ { 1, 2 }, { 9, 8 } };
+  const std::vector<FaultLine> walls{ wall( { { 5, 0 }, { 5, 10 } } ) };
+  const std::vector<Point2> queries{ { 4, 5 }, { 3, 5 }, { 20, 20 }, { -10, 5 } };
+
+  const auto shared = FaultPathMetric::buildSharedBarrierGraph( walls, wellsA, 1.5, 30.0 );
+  QVERIFY( shared && !shared->budgetExceeded );
+
+  const FaultPathMetric directA( wellsA, walls, 1.5, 30.0 );
+  const FaultPathMetric sharedA( wellsA, shared );
+  const std::vector<double> dDirectA = directA.distances( queries );
+  const std::vector<double> dSharedA = sharedA.distances( queries );
+  QCOMPARE( dSharedA.size(), dDirectA.size() );
+  for ( std::size_t i = 0; i < dDirectA.size(); ++i )
+    QVERIFY( std::abs( dSharedA[i] - dDirectA[i] ) <= 1e-12 );
+
+  // 同一共享绕行图可复用到另一组井，绕行距离与独立建图在容差内一致。
+  const FaultPathMetric directB( wellsB, walls, 1.5, 30.0 );
+  const FaultPathMetric sharedB( wellsB, shared );
+  const std::vector<double> dDirectB = directB.distances( queries );
+  const std::vector<double> dSharedB = sharedB.distances( queries );
+  QCOMPARE( dSharedB.size(), dDirectB.size() );
+  for ( std::size_t i = 0; i < dDirectB.size(); ++i )
+    QVERIFY( std::abs( dSharedB[i] - dDirectB[i] ) <= 1e-6 );
 }
 
 PALEO_QTEST_MAIN( SingleFactorFaultPathTests )

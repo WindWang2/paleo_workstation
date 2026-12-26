@@ -177,7 +177,8 @@ cmake --build "$BUILD_DIR" --parallel "$JOBS" > "$PRE_LOG" 2>&1 || {
 #（校验并暂存捆绑的 Pi 运行时），不代表编译产物欠账。连续重跑也会出现这两步，
 # 不能据此判 MEASURE_TREE_NOT_SETTLED。
 ALWAYS_RUN_RE='prepare-pi-runtime\.cmake|Verifying and staging the bundled Pi runtime'
-if grep -E '^\[[1-9][0-9]*/' "$PRE_LOG" | grep -vE "$ALWAYS_RUN_RE" | grep -q .; then
+pre_matches=$(grep -E '^\[[1-9][0-9]*/' "$PRE_LOG" | grep -vE "$ALWAYS_RUN_RE" || true)
+if [ -n "$pre_matches" ]; then
   die_usage MEASURE_TREE_NOT_SETTLED "build tree was not up to date; the preflight build settled it" \
     "why: 预检本身把欠着的输出构建掉了（常见于上一次构建中断、切分支/拉代码后、CONFIGURE_DEPENDS 重扫）" \
     "side effects: preflight built pending outputs (see $PRE_LOG)" \

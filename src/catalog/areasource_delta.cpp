@@ -1,4 +1,5 @@
 // 层：数据
+#include "areamodelpath.h"
 #include "areasource_delta_internal.h"
 #include "areawellprojection.h"
 #include "domain/documentsource.h"
@@ -123,7 +124,7 @@ paleo::VoidResult applyAreaSourceChangeBatch(DataCatalog &catalog,const ModelCha
 }
 bool registerAreaSourcesWithStats(DataCatalog &catalog,QString *error,AreaSourceProjectionStats *stats) {
   if(error)error->clear();if(stats)*stats={};
-  const auto root=QDir(catalog.projectDir()).absoluteFilePath("artifacts/metadata/area-model");
+  const auto root=paleo::catalog::areaModelAbsolutePath(catalog.projectDir());
   if(!QFileInfo::exists(root+"/data.sqlite"))return true;
   paleo::data::DataService reader;std::string detail;ModelChangeHead head;
   if(!reader.openProjectReadOnly(root.toUtf8().toStdString(),detail) || !reader.readModelChangeHead(head,detail))

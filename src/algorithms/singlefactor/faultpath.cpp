@@ -24,10 +24,37 @@ constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 using Seg = FaultSegment;
 
-bool visible( Point2 a, Point2 b, const std::vector<Seg> &segments )
+double metricDistanceWith( Point2 a, Point2 b, double ratio, double angleRadians )
 {
-  for ( const Seg &seg : segments )
+  const double dx = a.x - b.x;
+  const double dy = a.y - b.y;
+  if ( ratio == 1.0 )
+    return std::hypot( dx, dy );
+  const double c = std::cos( angleRadians );
+  const double s = std::sin( angleRadians );
+  const double along = dx * c + dy * s;
+  const double across = -dx * s + dy * c;
+  // d2 = along²/ratio² + across²·ratio²（与 ConstraintIDW 无屏障路径同式）。
+  return std::hypot( along / ratio, across * ratio );
+}
+
+bool visible( Point2 a, Point2 b, const FaultPathMetric::SharedBarrierGraph &graph )
+{
+  if ( !graph.hasBarriersBox )
+    return true;
+  const double qMinX = std::min( a.x, b.x );
+  const double qMaxX = std::max( a.x, b.x );
+  const double qMinY = std::min( a.y, b.y );
+  const double qMaxY = std::max( a.y, b.y );
+  const auto &allBox = graph.allBarriersBox;
+  if ( qMaxX < allBox.minX || qMinX > allBox.maxX || qMaxY < allBox.minY || qMinY > allBox.maxY )
+    return true;
+  for ( std::size_t i = 0; i < graph.segments.size(); ++i )
   {
+    const auto &box = graph.segmentBoxes[i];
+    if ( qMaxX < box.minX || qMinX > box.maxX || qMaxY < box.minY || qMinY > box.maxY )
+      continue;
+    const Seg &seg = graph.segments[i];
     if ( segmentBlocksSight( a, b, seg.first, seg.second ) )
       return false;
   }
@@ -177,40 +204,61 @@ bool segmentBlocksSight( Point2 a, Point2 b, Point2 c, Point2 d )
   return false;
 }
 
-FaultPathMetric::FaultPathMetric( std::span<const Point2> wells, std::span<const FaultLine> barriers,
-                                  double ratio, double angleDegrees )
-    : mWells( wells.begin(), wells.end() ),
-      mRatio( ratio ),
-      mAngleRadians( angleDegrees * std::acos( -1.0 ) / 180.0 )
+std::shared_ptr<const FaultPathMetric::SharedBarrierGraph>
+FaultPathMetric::buildSharedBarrierGraph( std::span<const FaultLine> barriers,
+                                          std::span<const Point2> referencePoints,
+                                          double ratio, double angleDegrees )
 {
+  auto shared = std::make_shared<SharedBarrierGraph>();
+  shared->ratio = ratio;
+  shared->angleRadians = angleDegrees * std::acos( -1.0 ) / 180.0;
+
+  double allMinX = kInf, allMaxX = -kInf, allMinY = kInf, allMaxY = -kInf;
   for ( const FaultLine &line : barriers )
   {
     for ( std::size_t i = 1; i < line.points.size(); ++i )
     {
       const Seg seg{ line.points[i - 1], line.points[i] };
-      if ( std::hypot( seg.second.x - seg.first.x, seg.second.y - seg.first.y ) > 1e-12 )
-        mSegments.push_back( seg );
+      const double len = std::hypot( seg.second.x - seg.first.x, seg.second.y - seg.first.y );
+      if ( len > 1e-12 )
+      {
+        shared->segments.push_back( seg );
+        // 扩张 1e-9·max(1, len) 严格包住 segmentBlocksSight 的 u∈[-1e-10,1+1e-10] 容差，保证剪枝零漏检。
+        const double pad = 1e-9 * std::max( 1.0, len );
+        SharedBarrierGraph::BBox box;
+        box.minX = std::min( seg.first.x, seg.second.x ) - pad;
+        box.maxX = std::max( seg.first.x, seg.second.x ) + pad;
+        box.minY = std::min( seg.first.y, seg.second.y ) - pad;
+        box.maxY = std::max( seg.first.y, seg.second.y ) + pad;
+        shared->segmentBoxes.push_back( box );
+        allMinX = std::min( allMinX, box.minX );
+        allMaxX = std::max( allMaxX, box.maxX );
+        allMinY = std::min( allMinY, box.minY );
+        allMaxY = std::max( allMaxY, box.maxY );
+      }
     }
   }
-  if ( mSegments.empty() || mWells.empty() )
-    return;
+  if ( shared->segments.empty() )
+    return shared;
+  shared->allBarriersBox = { allMinX, allMaxX, allMinY, allMaxY };
+  shared->hasBarriersBox = true;
 
-  std::vector<Point2> all = mWells;
+  std::vector<Point2> all( referencePoints.begin(), referencePoints.end() );
   for ( const FaultLine &line : barriers )
     all.insert( all.end(), line.points.begin(), line.points.end() );
   const double epsilon = std::max( spanOf( all ), 1.0 ) * 1e-9;
-  const std::vector<Point2> nodes = detourNodes( barriers, epsilon );
+  std::vector<Point2> nodes = detourNodes( barriers, epsilon );
   const std::size_t n = nodes.size();
   if ( n == 0 )
-    return;
+    return shared;
   // #393：绕行图是 n² doubles + O(n²·m) 可见性 + O(n³) Floyd——节点/段
   // 无预算时一条几千顶点的断层线即撬动 GB 级内存与分钟级挂起。超预算
   // 不建图：调用方经 budgetExceeded() 如实拒绝，不静默退化为无绕行。
-  if ( n > kMaxDetourNodes || mSegments.size() > kMaxBarrierSegments ||
-       n * mSegments.size() > kMaxDetourWork )
+  if ( n > kMaxDetourNodes || shared->segments.size() > kMaxBarrierSegments ||
+       n * shared->segments.size() > kMaxDetourWork )
   {
-    mBudgetExceeded = true;
-    return;
+    shared->budgetExceeded = true;
+    return shared;
   }
 
   std::vector<double> graph( n * n, kInf );
@@ -220,8 +268,8 @@ FaultPathMetric::FaultPathMetric( std::span<const Point2> wells, std::span<const
     for ( std::size_t j = i + 1; j < n; ++j )
     {
       double d = kInf;
-      if ( visible( nodes[i], nodes[j], mSegments ) )
-        d = metricDistance( nodes[i], nodes[j] ); // 与首尾段同一各向异性度量
+      if ( visible( nodes[i], nodes[j], *shared ) )
+        d = metricDistanceWith( nodes[i], nodes[j], shared->ratio, shared->angleRadians );
       graph[i * n + j] = d;
       graph[j * n + i] = d;
     }
@@ -242,18 +290,53 @@ FaultPathMetric::FaultPathMetric( std::span<const Point2> wells, std::span<const
       }
     }
   }
+  shared->nodes = std::move( nodes );
+  shared->allPairs = std::move( graph );
+  return shared;
+}
 
+FaultPathMetric::FaultPathMetric( std::span<const Point2> wells, std::span<const FaultLine> barriers,
+                                  double ratio, double angleDegrees )
+    : mWells( wells.begin(), wells.end() ),
+      mRatio( ratio ),
+      mAngleRadians( angleDegrees * std::acos( -1.0 ) / 180.0 )
+{
+  if ( mWells.empty() )
+    return;
+  mShared = buildSharedBarrierGraph( barriers, mWells, ratio, angleDegrees );
+  if ( !mShared )
+    return;
+  mBudgetExceeded = mShared->budgetExceeded;
+  if ( !mBudgetExceeded && !mShared->nodes.empty() )
+    buildToWells();
+}
+
+FaultPathMetric::FaultPathMetric( std::span<const Point2> wells,
+                                  std::shared_ptr<const SharedBarrierGraph> sharedGraph )
+    : mWells( wells.begin(), wells.end() ),
+      mRatio( sharedGraph ? sharedGraph->ratio : 1.0 ),
+      mAngleRadians( sharedGraph ? sharedGraph->angleRadians : 0.0 ),
+      mShared( std::move( sharedGraph ) ),
+      mBudgetExceeded( mShared && mShared->budgetExceeded )
+{
+  if ( !mBudgetExceeded && mShared && !mShared->nodes.empty() && !mWells.empty() )
+    buildToWells();
+}
+
+void FaultPathMetric::buildToWells()
+{
+  const std::size_t n = mShared->nodes.size();
   const std::size_t wellCount = mWells.size();
   std::vector<double> exitDist( n * wellCount, kInf );
   for ( std::size_t k = 0; k < n; ++k )
   {
     for ( std::size_t i = 0; i < wellCount; ++i )
     {
-      if ( visible( nodes[k], mWells[i], mSegments ) )
-        exitDist[k * wellCount + i] = metricDistance( nodes[k], mWells[i] );
+      if ( visible( mShared->nodes[k], mWells[i], *mShared ) )
+        exitDist[k * wellCount + i] = metricDistance( mShared->nodes[k], mWells[i] );
     }
   }
-  std::vector<double> toWells( n * wellCount, kInf );
+  mToWells.assign( n * wellCount, kInf );
   for ( std::size_t k = 0; k < n; ++k )
   {
     for ( std::size_t i = 0; i < wellCount; ++i )
@@ -261,33 +344,18 @@ FaultPathMetric::FaultPathMetric( std::span<const Point2> wells, std::span<const
       double best = kInf;
       for ( std::size_t k2 = 0; k2 < n; ++k2 )
       {
-        const double via = graph[k * n + k2] + exitDist[k2 * wellCount + i];
+        const double via = mShared->allPairs[k * n + k2] + exitDist[k2 * wellCount + i];
         if ( via < best )
           best = via;
       }
-      toWells[k * wellCount + i] = best;
+      mToWells[k * wellCount + i] = best;
     }
   }
-
-  NodeGraph built;
-  built.nodes = nodes;
-  built.allPairs = std::move( graph );
-  built.toWells = std::move( toWells );
-  mPaths = std::move( built );
 }
 
 double FaultPathMetric::metricDistance( Point2 a, Point2 b ) const
 {
-  const double dx = a.x - b.x;
-  const double dy = a.y - b.y;
-  if ( mRatio == 1.0 )
-    return std::hypot( dx, dy );
-  const double c = std::cos( mAngleRadians );
-  const double s = std::sin( mAngleRadians );
-  const double along = dx * c + dy * s;
-  const double across = -dx * s + dy * c;
-  // d2 = along²/ratio² + across²·ratio²（与 ConstraintIDW 无屏障路径同式）。
-  return std::hypot( along / mRatio, across * mRatio );
+  return metricDistanceWith( a, b, mRatio, mAngleRadians );
 }
 
 std::vector<double> FaultPathMetric::distances( std::span<const Point2> points,
@@ -302,21 +370,24 @@ std::vector<double> FaultPathMetric::distances( std::span<const Point2> points,
     for ( std::size_t i = 0; i < wellCount; ++i )
       lengths[q * wellCount + i] = metricDistance( points[q], mWells[i] );
   }
-  if ( !mPaths )
+  if ( !mShared || mShared->nodes.empty() || mToWells.empty() )
     return lengths;
 
-  const auto &graph = *mPaths;
+  const auto &graph = *mShared;
   const std::size_t n = graph.nodes.size();
   std::vector<double> via( n );
   std::vector<unsigned char> viaVisible( n );
+  std::vector<unsigned char> wellVisible( wellCount );
   for ( std::size_t q = 0; q < points.size(); ++q )
   {
     if ( control && control->cancelled && ( q & 63 ) == 0 && control->cancelled() )
       return {};
     bool anyBlocked = false;
-    for ( std::size_t i = 0; i < wellCount && !anyBlocked; ++i )
+    for ( std::size_t i = 0; i < wellCount; ++i )
     {
-      if ( !visible( points[q], mWells[i], mSegments ) )
+      const bool vis = visible( points[q], mWells[i], graph );
+      wellVisible[i] = vis ? 1 : 0;
+      if ( !vis )
         anyBlocked = true;
     }
     if ( !anyBlocked )
@@ -325,21 +396,21 @@ std::vector<double> FaultPathMetric::distances( std::span<const Point2> points,
     {
       if ( control && control->cancelled && ( k & 255 ) == 0 && control->cancelled() )
         return {};
-      viaVisible[k] = visible( points[q], graph.nodes[k], mSegments ) ? 1 : 0;
+      viaVisible[k] = visible( points[q], graph.nodes[k], graph ) ? 1 : 0;
       via[k] = viaVisible[k] ? metricDistance( points[q], graph.nodes[k] ) : kInf;
     }
     for ( std::size_t i = 0; i < wellCount; ++i )
     {
       if ( control && control->cancelled && ( i & 63 ) == 0 && control->cancelled() )
         return {};
-      if ( visible( points[q], mWells[i], mSegments ) )
+      if ( wellVisible[i] )
         continue;
       double best = kInf;
       for ( std::size_t k = 0; k < n; ++k )
       {
         if ( !viaVisible[k] )
           continue;
-        const double candidate = via[k] + graph.toWells[k * wellCount + i];
+        const double candidate = via[k] + mToWells[k * wellCount + i];
         if ( candidate < best )
           best = candidate;
       }
@@ -431,7 +502,14 @@ SurferIdwResult interpolateGlobalIdw( std::span<const Point2> points,
       result.values.clear();
       return result;
     }
-    const std::vector<double> distances = metric->distances( { &points[q], 1 } );
+    const std::vector<double> distances = metric->distances( { &points[q], 1 }, control );
+    if ( distances.empty() && wellCount > 0 )
+    {
+      result.status = Status::Cancelled;
+      result.message = "已取消";
+      result.values.clear();
+      return result;
+    }
     for ( std::size_t i = 0; i < wellCount; ++i )
       row[i] = distances[i];
 

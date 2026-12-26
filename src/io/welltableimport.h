@@ -9,6 +9,7 @@ struct CatalogVersion;
 namespace paleo::io {
 bool resolveImportedWellDepths(ImportSession &session, QString *error);
 struct ValidatedWellInput {
+  bool cancelled = false;
   QString declaredTopDepthUnit;
   QVector<WellHeadRecord> heads;
   QVector<WellTopRecord> tops;

@@ -1184,11 +1184,11 @@ QVariantMap GeologicalSmoothingAlgorithm::processAlgorithm( const QVariantMap &p
 QString IsopachAlgorithm::shortHelpString() const
 {
   return QStringLiteral(
-    "Cell-wise thickness: OUTPUT = INPUT_TOP - INPUT_BASE over two structural "
-    "surface rasters sharing the same grid (dimensions + geotransform). Cells "
-    "where either input is nodata become nodata. With NEGATIVE_TO_NODATA the "
-    "inverted-thickness cells (base above top) are masked to nodata instead of "
-    "emitting negative thickness." );
+    "Cell-wise thickness: OUTPUT = INPUT_TOP - INPUT_BASE over two structural surface rasters "
+    "sharing the same grid (dimensions + geotransform), assuming elevation-positive-upward "
+    "surfaces (e.g. TVDSS where top > base). For depth-positive-downward rasters (positive "
+    "TVD/MD/TWT where base > top), swap INPUT_TOP and INPUT_BASE or negate both inputs. "
+    "Nodata propagates; NEGATIVE_TO_NODATA masks negative-thickness cells to nodata." );
 }
 
 QVariantMap IsopachAlgorithm::processAlgorithm( const QVariantMap &parameters,

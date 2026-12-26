@@ -1,8 +1,14 @@
 {
   "version": 1,
-  "generated_from": "c0967852c68a",
+  "generated_from": "64a3f4ee75d4",
   "note": "Gate 回落基线（git merge-base 不可用时使用）。刷新：python tools/check_ui_target_sources.py --write-baseline",
   "owners": {
+    "src/ui/actionmirror.cpp": [
+      "paleo_ui_common_obj"
+    ],
+    "src/ui/actionmirror.h": [
+      "paleo_ui_common_obj"
+    ],
     "src/ui/agentnavigationadapter.cpp": [
       "paleo_ui_ai_obj"
     ],
@@ -126,6 +132,54 @@
     "src/ui/batchjobpanel.cpp": [
       "paleo_batchjobpanel_obj"
     ],
+    "src/ui/chrome/chromeprimitives.cpp": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/chromeprimitives.h": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/windowframebridge.cpp": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/windowframebridge.h": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/workbenchactivitybar.cpp": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/workbenchactivitybar.h": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/workbenchcontexttoolbar.cpp": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/workbenchcontexttoolbar.h": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/workbenchinspector.cpp": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/workbenchinspector.h": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/workbenchshell.cpp": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/workbenchshell.h": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/workbenchsidebar.cpp": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/workbenchsidebar.h": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/workbenchtitlebar.cpp": [
+      "paleo_ui_chrome_obj"
+    ],
+    "src/ui/chrome/workbenchtitlebar.h": [
+      "paleo_ui_chrome_obj"
+    ],
     "src/ui/commandactionbinder.cpp": [
       "paleo_ui_shell_obj"
     ],
@@ -149,6 +203,18 @@
     ],
     "src/ui/crossplot/crossplotpanel.h": [
       "paleo_ui_wellcomposite_obj"
+    ],
+    "src/ui/crossplot/crossplotview.cpp": [
+      "paleo_ui_wellcomposite_obj"
+    ],
+    "src/ui/crossplot/crossplotview.h": [
+      "paleo_ui_wellcomposite_obj"
+    ],
+    "src/ui/datapreview/dashboardview.cpp": [
+      "paleo_ui_preview_obj"
+    ],
+    "src/ui/datapreview/dashboardview.h": [
+      "paleo_ui_preview_obj"
     ],
     "src/ui/datapreview/datapreviewtabdocument.cpp": [
       "paleo_ui_preview_obj"
@@ -357,6 +423,24 @@
     "src/ui/dialogs/storagegovernancedialog.h": [
       "paleo_ui_data_obj"
     ],
+    "src/ui/docking/dockhost.cpp": [
+      "paleo_ui_docking_obj"
+    ],
+    "src/ui/docking/dockhost.h": [
+      "paleo_ui_docking_obj"
+    ],
+    "src/ui/docking/shellwidgetregistry.cpp": [
+      "paleo_ui_docking_obj"
+    ],
+    "src/ui/docking/shellwidgetregistry.h": [
+      "paleo_ui_docking_obj"
+    ],
+    "src/ui/edittools/editingsnappingstrip.cpp": [
+      "paleo_ui_edittools_obj"
+    ],
+    "src/ui/edittools/editingsnappingstrip.h": [
+      "paleo_ui_edittools_obj"
+    ],
     "src/ui/edittools/editingtoolbar.cpp": [
       "paleo_ui_edittools_obj"
     ],
@@ -476,6 +560,18 @@
     ],
     "src/ui/layers/layerpropertiesdialog.cpp": [
       "paleo_ui_shell_obj"
+    ],
+    "src/ui/layers/layertreeadddialog.cpp": [
+      "paleo_ui_common_obj"
+    ],
+    "src/ui/layers/layertreeadddialog.h": [
+      "paleo_ui_common_obj"
+    ],
+    "src/ui/layers/layertreeitembar.cpp": [
+      "paleo_ui_common_obj"
+    ],
+    "src/ui/layers/layertreeitembar.h": [
+      "paleo_ui_common_obj"
     ],
     "src/ui/layers/layertreepanel.cpp": [
       "paleo_ui_shell_obj"
@@ -634,6 +730,12 @@
       "paleo_ui_data_obj"
     ],
     "src/ui/pages/datagraphstyle.h": [
+      "paleo_ui_data_obj"
+    ],
+    "src/ui/pages/datagraphview.cpp": [
+      "paleo_ui_data_obj"
+    ],
+    "src/ui/pages/datagraphview.h": [
       "paleo_ui_data_obj"
     ],
     "src/ui/pages/datalist.cpp": [
@@ -1020,8 +1122,11 @@
     "src/ui/paleomainwindow_workbench_wells.cpp": [
       "paleo_ui_shell_obj"
     ],
-    "src/ui/paleoribbon.cpp": [
-      "paleo_ui_shell_obj"
+    "src/ui/paleoqlementine.cpp": [
+      "paleo_ui_theme_obj"
+    ],
+    "src/ui/paleoqlementine.h": [
+      "paleo_ui_theme_obj"
     ],
     "src/ui/paleostartupscreen.cpp": [
       "paleo_ui_shell_obj"
@@ -1059,13 +1164,7 @@
     "src/ui/releasepanel.cpp": [
       "paleo_ui_shell_obj"
     ],
-    "src/ui/ribboncollapse.cpp": [
-      "paleo_ui_shell_obj"
-    ],
     "src/ui/ribbonpanels.cpp": [
-      "paleo_ui_shell_obj"
-    ],
-    "src/ui/ribbontitlefit.cpp": [
       "paleo_ui_shell_obj"
     ],
     "src/ui/seismic3d/faultsurfacerenderer.cpp": [
@@ -1111,6 +1210,9 @@
       "paleo_ui_seismic_obj"
     ],
     "src/ui/seismic3d/seismic3dviewpanel_agent_apply.cpp": [
+      "paleo_ui_seismic_obj"
+    ],
+    "src/ui/seismic3d/seismic3dviewpanel_fault.cpp": [
       "paleo_ui_seismic_obj"
     ],
     "src/ui/seismic3d/seismic3dviewpanel_sweep.cpp": [
@@ -1306,6 +1408,18 @@
       "paleo_ui_mapping_obj"
     ],
     "src/ui/sourcesinkdrawcontroller.h": [
+      "paleo_ui_mapping_obj"
+    ],
+    "src/ui/sourcesinkinspectorwidget.cpp": [
+      "paleo_ui_mapping_obj"
+    ],
+    "src/ui/sourcesinkinspectorwidget.h": [
+      "paleo_ui_mapping_obj"
+    ],
+    "src/ui/sourcesinkmarkerimportdialog.cpp": [
+      "paleo_ui_mapping_obj"
+    ],
+    "src/ui/sourcesinkmarkerimportdialog.h": [
       "paleo_ui_mapping_obj"
     ],
     "src/ui/subintervalselectorbar.cpp": [
@@ -1605,6 +1719,12 @@
     "src/ui/wellcomposite/wellpositionlegendwidget.h": [
       "paleo_ui_wellcomposite_obj"
     ],
+    "src/ui/wellsection/fenceview.cpp": [
+      "paleo_ui_wellsection_obj"
+    ],
+    "src/ui/wellsection/fenceview.h": [
+      "paleo_ui_wellsection_obj"
+    ],
     "src/ui/wellsection/fencewidget.cpp": [
       "paleo_ui_wellsection_obj"
     ],
@@ -1833,6 +1953,9 @@
     "src/ui/workspacedockdocuments.h": [
       "paleo_ui_common_obj"
     ],
+    "src/ui/workspacedockdocuments_dockhost.cpp": [
+      "paleo_ui_common_obj"
+    ],
     "src/ui/workspacedockdocuments_session.cpp": [
       "paleo_ui_common_obj"
     ],
@@ -1853,6 +1976,8 @@
     ]
   },
   "ui_files": [
+    "src/ui/actionmirror.cpp",
+    "src/ui/actionmirror.h",
     "src/ui/agentnavigationadapter.cpp",
     "src/ui/agentnavigationadapter.h",
     "src/ui/agentseismic3ddisplayadapter.cpp",
@@ -1895,8 +2020,25 @@
     "src/ui/attributetablepanel.h",
     "src/ui/batchjobpanel.cpp",
     "src/ui/batchjobpanel.h",
+    "src/ui/chrome/chromeprimitives.cpp",
+    "src/ui/chrome/chromeprimitives.h",
+    "src/ui/chrome/windowframebridge.cpp",
+    "src/ui/chrome/windowframebridge.h",
+    "src/ui/chrome/workbenchactivitybar.cpp",
+    "src/ui/chrome/workbenchactivitybar.h",
+    "src/ui/chrome/workbenchcontexttoolbar.cpp",
+    "src/ui/chrome/workbenchcontexttoolbar.h",
+    "src/ui/chrome/workbenchinspector.cpp",
+    "src/ui/chrome/workbenchinspector.h",
+    "src/ui/chrome/workbenchshell.cpp",
+    "src/ui/chrome/workbenchshell.h",
+    "src/ui/chrome/workbenchsidebar.cpp",
+    "src/ui/chrome/workbenchsidebar.h",
+    "src/ui/chrome/workbenchtitlebar.cpp",
+    "src/ui/chrome/workbenchtitlebar.h",
     "src/ui/commandactionbinder.cpp",
     "src/ui/commandactionbinder.h",
+    "src/ui/commandplacementui.h",
     "src/ui/common/curvescale.h",
     "src/ui/common/fittedimageview.h",
     "src/ui/common/fitwidth.h",
@@ -1908,6 +2050,10 @@
     "src/ui/correlation/petrophyspanel.h",
     "src/ui/crossplot/crossplotpanel.cpp",
     "src/ui/crossplot/crossplotpanel.h",
+    "src/ui/crossplot/crossplotview.cpp",
+    "src/ui/crossplot/crossplotview.h",
+    "src/ui/datapreview/dashboardview.cpp",
+    "src/ui/datapreview/dashboardview.h",
     "src/ui/datapreview/datapreview_internal.h",
     "src/ui/datapreview/datapreviewtabdocument.cpp",
     "src/ui/datapreview/datapreviewtabgeojson.cpp",
@@ -1990,6 +2136,12 @@
     "src/ui/dialogs/seismicclusterinterpretation.h",
     "src/ui/dialogs/storagegovernancedialog.cpp",
     "src/ui/dialogs/storagegovernancedialog.h",
+    "src/ui/docking/dockhost.cpp",
+    "src/ui/docking/dockhost.h",
+    "src/ui/docking/shellwidgetregistry.cpp",
+    "src/ui/docking/shellwidgetregistry.h",
+    "src/ui/edittools/editingsnappingstrip.cpp",
+    "src/ui/edittools/editingsnappingstrip.h",
     "src/ui/edittools/editingtoolbar.cpp",
     "src/ui/edittools/editingtoolbar.h",
     "src/ui/edittools/editingtoolbar_partition.cpp",
@@ -2034,6 +2186,10 @@
     "src/ui/interactionhighlight.h",
     "src/ui/layers/layerpropertiesdialog.cpp",
     "src/ui/layers/layerpropertiesdialog.h",
+    "src/ui/layers/layertreeadddialog.cpp",
+    "src/ui/layers/layertreeadddialog.h",
+    "src/ui/layers/layertreeitembar.cpp",
+    "src/ui/layers/layertreeitembar.h",
     "src/ui/layers/layertreepanel.cpp",
     "src/ui/layers/layertreepanel.h",
     "src/ui/layout/layoutexportactions.cpp",
@@ -2094,6 +2250,8 @@
     "src/ui/pages/datagraphsceneitems.cpp",
     "src/ui/pages/datagraphsceneitems.h",
     "src/ui/pages/datagraphstyle.h",
+    "src/ui/pages/datagraphview.cpp",
+    "src/ui/pages/datagraphview.h",
     "src/ui/pages/datalist.cpp",
     "src/ui/pages/datalist.h",
     "src/ui/pages/datalist_association.cpp",
@@ -2247,8 +2405,8 @@
     "src/ui/paleomainwindow_workbench_editflow.cpp",
     "src/ui/paleomainwindow_workbench_evidence.cpp",
     "src/ui/paleomainwindow_workbench_wells.cpp",
-    "src/ui/paleoribbon.cpp",
-    "src/ui/paleoribbon.h",
+    "src/ui/paleoqlementine.cpp",
+    "src/ui/paleoqlementine.h",
     "src/ui/paleostartupscreen.cpp",
     "src/ui/paleostartupscreen.h",
     "src/ui/paleotheme.cpp",
@@ -2264,11 +2422,7 @@
     "src/ui/realization/realizationpanel.h",
     "src/ui/releasepanel.cpp",
     "src/ui/releasepanel.h",
-    "src/ui/ribboncollapse.cpp",
-    "src/ui/ribboncollapse.h",
     "src/ui/ribbonpanels.cpp",
-    "src/ui/ribbontitlefit.cpp",
-    "src/ui/ribbontitlefit.h",
     "src/ui/seismic3d/faultsurfacerenderer.cpp",
     "src/ui/seismic3d/faultsurfacerenderer.h",
     "src/ui/seismic3d/horizonsurfacerenderer.cpp",
@@ -2289,6 +2443,7 @@
     "src/ui/seismic3d/seismic3dviewpanel_agent.cpp",
     "src/ui/seismic3d/seismic3dviewpanel_agent.h",
     "src/ui/seismic3d/seismic3dviewpanel_agent_apply.cpp",
+    "src/ui/seismic3d/seismic3dviewpanel_fault.cpp",
     "src/ui/seismic3d/seismic3dviewpanel_sweep.cpp",
     "src/ui/seismic3d/seismic3dviewpanel_volume.cpp",
     "src/ui/seismic3d/seismic3dviewportwidget.cpp",
@@ -2364,6 +2519,10 @@
     "src/ui/shortcuts/shortcutsheetdialog.h",
     "src/ui/sourcesinkdrawcontroller.cpp",
     "src/ui/sourcesinkdrawcontroller.h",
+    "src/ui/sourcesinkinspectorwidget.cpp",
+    "src/ui/sourcesinkinspectorwidget.h",
+    "src/ui/sourcesinkmarkerimportdialog.cpp",
+    "src/ui/sourcesinkmarkerimportdialog.h",
     "src/ui/subintervalselectorbar.cpp",
     "src/ui/subintervalselectorbar.h",
     "src/ui/subintervalselectorbar_wrap.cpp",
@@ -2477,6 +2636,8 @@
     "src/ui/wellcomposite/wellcompositeview.h",
     "src/ui/wellcomposite/wellpositionlegendwidget.cpp",
     "src/ui/wellcomposite/wellpositionlegendwidget.h",
+    "src/ui/wellsection/fenceview.cpp",
+    "src/ui/wellsection/fenceview.h",
     "src/ui/wellsection/fencewidget.cpp",
     "src/ui/wellsection/fencewidget.h",
     "src/ui/wellsection/wellsection_agentdisplay.cpp",
@@ -2557,6 +2718,7 @@
     "src/ui/workspace/workspaceviewloaders.h",
     "src/ui/workspacedockdocuments.cpp",
     "src/ui/workspacedockdocuments.h",
+    "src/ui/workspacedockdocuments_dockhost.cpp",
     "src/ui/workspacedockdocuments_session.cpp",
     "src/ui/workspacedockdocuments_session.h",
     "src/ui/workspacedocumentcaptions.h",
@@ -2790,12 +2952,12 @@
       "paleo_ui_preview"
     ],
     "tst_batchjobpanel": [
-      "paleo_batchjobpanel",
-      "paleo_batchqueue",
+      "paleo_batchjobpanel_obj",
+      "paleo_batchqueue_obj",
       "paleo_services_runtime"
     ],
     "tst_batchjobqueue": [
-      "paleo_batchqueue"
+      "paleo_batchqueue_obj"
     ],
     "tst_boundaryeditrules": [
       "paleo_workflow"
@@ -3357,6 +3519,12 @@
     "tst_dlisparser": [
       "Qt6::Core",
       "paleo_io_parse"
+    ],
+    "tst_docking": [
+      "paleo_ui_common",
+      "paleo_ui_docking",
+      "paleo_ui_edittools",
+      "paleo_ui_theme"
     ],
     "tst_dockmanager": [
       "paleo_services_capability",
@@ -4461,6 +4629,18 @@
     "tst_layerservice": [
       "paleo_qgis",
       "paleo_services"
+    ],
+    "tst_layertree_auxiliary": [
+      "paleo_linkage",
+      "paleo_qgis_map",
+      "paleo_services_runtime",
+      "paleo_store",
+      "paleo_ui_common",
+      "paleo_ui_icons",
+      "paleo_ui_mapping",
+      "paleo_ui_shell",
+      "paleo_ui_theme",
+      "paleo_workflow_mapping"
     ],
     "tst_layertreepanel": [
       "paleo_qgis_map",
@@ -5729,19 +5909,6 @@
     "tst_result": [
       "paleo_domain"
     ],
-    "tst_ribboncollapse": [
-      "paleo_services_capability",
-      "paleo_services_runtime",
-      "paleo_store",
-      "paleo_ui_common",
-      "paleo_ui_notify",
-      "paleo_ui_shell",
-      "paleo_ui_theme"
-    ],
-    "tst_ribbontitlefit": [
-      "paleo_ui_shell",
-      "paleo_ui_theme"
-    ],
     "tst_roles": [
       "paleo_store"
     ],
@@ -6196,6 +6363,15 @@
     "tst_smoke_realdata": [
       "paleo_workflow"
     ],
+    "tst_snapping_topology_tools": [
+      "paleo_domain",
+      "paleo_qgis_edit",
+      "paleo_qgis_map",
+      "paleo_store",
+      "paleo_ui_common",
+      "paleo_ui_edittools",
+      "paleo_ui_theme"
+    ],
     "tst_snapshot_dedup": [
       "Qt6::Core",
       "paleo_io"
@@ -6232,6 +6408,12 @@
       "paleo_qgis_map",
       "paleo_store",
       "paleo_workflow_mapping"
+    ],
+    "tst_spatialcompanionregistry": [
+      "paleo_domain",
+      "paleo_linkage",
+      "paleo_qgis_map",
+      "paleo_store"
     ],
     "tst_staleness": [
       "paleo_io",
@@ -6629,6 +6811,10 @@
       "paleo_io",
       "paleo_services_vdb"
     ],
+    "tst_vdbwirequery_v28": [
+      "Qt6::Network",
+      "paleo_services_vdb"
+    ],
     "tst_velocitymodel": [
       "paleo_algorithms"
     ],
@@ -6933,8 +7119,48 @@
       "Qt6::Sql",
       "paleo_workflow"
     ],
+    "tst_workbench_chrome": [
+      "paleo_app",
+      "paleo_domain",
+      "paleo_io",
+      "paleo_linkage",
+      "paleo_qgis_map",
+      "paleo_services_host",
+      "paleo_services_runtime",
+      "paleo_ui_chrome",
+      "paleo_ui_common",
+      "paleo_ui_data",
+      "paleo_ui_docking",
+      "paleo_ui_edittools",
+      "paleo_ui_host",
+      "paleo_ui_preview",
+      "paleo_ui_shell",
+      "paleo_ui_theme"
+    ],
     "tst_workbench_impactoutcome": [
       "paleo_ui_mapping"
+    ],
+    "tst_workbench_p5_views": [
+      "paleo_app",
+      "paleo_domain",
+      "paleo_io",
+      "paleo_linkage",
+      "paleo_qgis_map",
+      "paleo_services_host",
+      "paleo_services_runtime",
+      "paleo_ui_chrome",
+      "paleo_ui_common",
+      "paleo_ui_data",
+      "paleo_ui_docking",
+      "paleo_ui_edittools",
+      "paleo_ui_host",
+      "paleo_ui_preview",
+      "paleo_ui_seismic",
+      "paleo_ui_shell",
+      "paleo_ui_theme",
+      "paleo_ui_wellcomposite",
+      "paleo_ui_wellsection",
+      "paleo_workflow_seismic"
     ],
     "tst_workerexceptionsink": [
       "paleo_services"

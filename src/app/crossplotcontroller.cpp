@@ -100,10 +100,24 @@ CrossplotController::CrossplotController(AppContext *ctx,
             // 挪出关键路径——统一进共享任务服务的低优先级预热。
             scheduleSourceRefresh(/*interactive=*/false);
           });
-  // 关闭工程：同步清空旧通道清单，避免关闭/切换窗口期读取旧工程样本。
+  // 关闭工程：同步清空旧通道清单，并作废在途清单/样本任务。任务终态经
+  // 排队的 applyFinish 送达：若关闭后没有新工程打开（projectOpened 不再
+  // 推进代号），已成功但尚未送达的旧任务回包会把旧工程清单重新写回，
+  // 且 catalog 关闭路径不关、isOpen() 拦不住——因此这里同步推进两个代号、
+  // 丢弃任务指针与合并的待处理刷新。
   const auto clearSources = [this] {
+    if (m_loadTask)
+      m_loadTask->requestCancel();
+    if (m_sourceTask)
+      m_sourceTask->requestCancel();
+    ++m_generation;
+    ++m_sourceEpoch;
+    m_loadTask = nullptr;
+    m_sourceTask = nullptr;
+    m_sourceRefreshPending = false;
     m_sources.clear();
     m_panel->setSources({});
+    m_panel->setBusy(false);
   };
   connect(ctx->projectSvc(), &QgisProjectService::projectAboutToClose, this, clearSources);
   connect(ctx->projectSvc(), &QgisProjectService::projectClosed, this, clearSources);
@@ -220,6 +234,13 @@ CrossplotController::CrossplotController(AppContext *ctx,
 void CrossplotController::scheduleSourceRefresh(bool interactive) {
   if (m_context->previewsQuiesced())
     return; // A-W6：退出排空期不再提交（迟到请求以真实原因拒绝/丢弃）
+  if (m_context->projectSvc()->projectPath().isEmpty()) {
+    // 工程已关闭（catalog 仍保持打开）：关闭后迟到的 catalog 合并刷新、
+    // tab 激活等入口不得把旧工程清单重新装回面板。
+    m_sources.clear();
+    m_panel->setSources({});
+    return;
+  }
   if (m_sourceTask && m_sourceTask->running()) {
     // 有界合并：在途 + 最新待处理各一；同快照在途读取由激活方附着复用。
     m_sourceRefreshPending = true;

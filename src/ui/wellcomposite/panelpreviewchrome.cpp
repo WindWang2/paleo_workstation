@@ -98,9 +98,17 @@ void WellCompositePanel::setupPreviewFooter(QBoxLayout *root) {
   m_faciesStatus->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
   if(property("comparisonPreview").toBool())m_faciesStatus->hide();else row->addWidget(m_faciesStatus,1);
   auto *hidden=new QToolButton(footer);hidden->setText(tr("隐藏道"));hidden->setObjectName(QStringLiteral("previewHiddenTracks"));
-  auto *menu=new QMenu(hidden);auto *action=new QWidgetAction(menu);action->setDefaultWidget(m_hiddenBar);menu->addAction(action);
+  auto *menu=new QMenu(hidden);
+  auto *action=new QWidgetAction(menu);action->setDefaultWidget(m_hiddenBar);menu->addAction(action);
+  auto *empty=menu->addAction(tr("当前没有隐藏道"));
+  empty->setEnabled(false);
   hidden->setMenu(menu);hidden->setPopupMode(QToolButton::InstantPopup);row->addWidget(hidden);
-  connect(menu,&QMenu::aboutToShow,this,[this,action]{action->setEnabled(m_hiddenBar->hiddenCount()>0);});
+  connect(menu,&QMenu::aboutToShow,this,[this,action,empty]{
+    const bool any=m_hiddenBar->hiddenCount()>0;
+    action->setVisible(any);
+    action->setEnabled(any);
+    empty->setVisible(!any);
+  });
   auto *legend=m_legendWidget->findChild<QToolButton *>(QStringLiteral("btnOpenLegend"));
   if (legend) addPreviewAction(tr("地质图例"),[legend]{legend->click();});
   root->addWidget(footer);

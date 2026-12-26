@@ -142,8 +142,19 @@ void StratigraphyPage::buildEditor(QBoxLayout* layout) {
  button(tr("应用旋回属性"),"applyCycle",[this]{if(m_selectedCycle)m_workflow->editCycle(m_selectedWell,m_selectedObject,m_name->text(),m_level->currentData().toInt(),m_direction->currentData().toInt());});
  button(tr("编辑三级组合…"),"editHierarchy",[this]{showHierarchy();});
  m_source=new QLabel(editor);m_source->setObjectName(QStringLiteral("selectionSource"));m_source->setWordWrap(true);m_source->setTextFormat(Qt::PlainText);m_source->setTextInteractionFlags(Qt::TextSelectableByMouse);form->addRow(m_source);
- connect(m_workflow,&StratigraphyWorkflow::changed,editor,[this,editor]{editor->setEnabled(m_workflow->canEdit());});
- connect(m_workflow,&StratigraphyWorkflow::busyChanged,editor,[this,editor](bool){editor->setEnabled(m_workflow->canEdit());});editor->setEnabled(m_workflow->canEdit());
+ const auto syncEditor=[this,editor]{
+  const bool on=m_workflow->canEdit();
+  editor->setEnabled(on);
+  if(on)
+   editor->setToolTip(tr("编辑选中界线的名称、深度和旋回，或按当前深度新增界线"));
+  else if(m_workflow->isRunning())
+   editor->setToolTip(tr("地层对比正在计算，请等待结束或取消后再试"));
+  else
+   editor->setToolTip(tr("当前不能编辑地层对比：工程未打开或为只读"));
+ };
+ connect(m_workflow,&StratigraphyWorkflow::changed,editor,syncEditor);
+ connect(m_workflow,&StratigraphyWorkflow::busyChanged,editor,[syncEditor](bool){syncEditor();});
+ syncEditor();
  layout->addWidget(editor,1);
 }
 void StratigraphyPage::buildAdvanced(QBoxLayout* layout) {

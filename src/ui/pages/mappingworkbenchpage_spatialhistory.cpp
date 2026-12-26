@@ -57,8 +57,14 @@ void MappingWorkbenchPage::renderSpatialEditHistory() {
   auto *newer = commandButton(QStringLiteral("spatialHistoryNewer"));
   if (versionId.isEmpty()) {
     m_spatialHistory->setPlainText(tr("尚无图件版本，不能读取空间编辑历史。"));
-    if (older) older->setEnabled(false);
-    if (newer) newer->setEnabled(false);
+    if (older) {
+      older->setEnabled(false);
+      older->setToolTip(tr("尚无图件版本，不能翻阅更早的空间编辑"));
+    }
+    if (newer) {
+      newer->setEnabled(false);
+      newer->setToolTip(tr("尚无图件版本，不能返回较新的空间编辑"));
+    }
     return;
   }
   const auto page = m_workbench->spatialEditHistory(versionId, featureUid, 50, m_spatialCursor);
@@ -88,11 +94,15 @@ void MappingWorkbenchPage::renderSpatialEditHistory() {
   if (events.isEmpty()) lines << tr("这一页没有空间编辑事件。");
   m_spatialHistory->setPlainText(lines.join(QStringLiteral("\n\n")));
   if (older) {
-    older->setEnabled(!m_spatialNextCursor.isEmpty());
-    older->setToolTip(tr("继续读取更早的图件空间编辑，每次最多 50 条"));
+    const bool canOlder = !m_spatialNextCursor.isEmpty();
+    older->setEnabled(canOlder);
+    older->setToolTip(canOlder ? tr("继续读取更早的图件空间编辑，每次最多 50 条")
+                               : tr("没有更早的空间编辑记录"));
   }
   if (newer) {
-    newer->setEnabled(!m_spatialCursorStack.isEmpty());
-    newer->setToolTip(tr("返回较新的图件空间编辑"));
+    const bool canNewer = !m_spatialCursorStack.isEmpty();
+    newer->setEnabled(canNewer);
+    newer->setToolTip(canNewer ? tr("返回较新的图件空间编辑")
+                               : tr("已经是最新一页，没有较新的空间编辑"));
   }
 }

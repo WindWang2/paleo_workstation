@@ -366,6 +366,12 @@ void ConstraintPage::updateFactorActionStates()
     batch->setEnabled(selected && !busy);
     batch->setToolTip(busy ? tr("正在计算，可取消") : selected ? QString() : tr("在列表中按 Ctrl 或 Shift 多选约束"));
   }
+  if (auto *remove = child<QPushButton>(this, "constraintDeleteButton"))
+  {
+    const bool hasLine = rows && rows->currentItem();
+    remove->setEnabled(hasLine);
+    remove->setToolTip(hasLine ? tr("删除列表中选中的约束") : tr("请先选择一条约束"));
+  }
   const int r = checkedRow( factors );
   generate->setProperty("preparationTarget", QStringLiteral("factorTable"));
   if ( r < 0 )

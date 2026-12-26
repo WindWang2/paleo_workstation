@@ -53,6 +53,30 @@ class QgisProjectService;
 namespace paleo::dataops
 {
 
+inline QString versionStageLabel(const QString &stage)
+{
+  if (stage == QLatin1String("DERIVED"))
+    return QObject::tr("派生");
+  if (stage == QLatin1String("INTERMEDIATE"))
+    return QObject::tr("中间");
+  if (stage == QLatin1String("OUTPUT"))
+    return QObject::tr("输出");
+  if (stage == QLatin1String("NONE"))
+    return QObject::tr("没有版本");
+  if (stage.isEmpty() || stage.compare(QLatin1String("RAW"), Qt::CaseInsensitive) == 0)
+    return QObject::tr("原始");
+  return stage;
+}
+
+inline void syncVersionDiffButton(QPushButton *button, bool ready)
+{
+  if (!button)
+    return;
+  button->setEnabled(ready);
+  button->setToolTip(ready ? QObject::tr("比较当前勾选的两个版本")
+                           : QObject::tr("请先勾选两个版本"));
+}
+
 // ---- D4.3 版本卡 + 时间线 -------------------------------------------------------
 struct VersionCard
 {
@@ -95,10 +119,7 @@ struct VersionCard
   }
   QString stageText() const
   {
-    if (stage == QLatin1String("DERIVED")) return QObject::tr("派生");
-    if (stage == QLatin1String("INTERMEDIATE")) return QObject::tr("中间");
-    if (stage == QLatin1String("OUTPUT")) return QObject::tr("输出");
-    return QObject::tr("原始");
+    return versionStageLabel(stage);
   }
 };
 
@@ -124,7 +145,7 @@ public:
     hl->addStretch(1);
     m_diffBtn = new QPushButton(tr("比较所选两版"), head);
     m_diffBtn->setObjectName(QStringLiteral("versionDiffButton"));
-    m_diffBtn->setEnabled(false);
+    syncVersionDiffButton(m_diffBtn, false);
     hl->addWidget(m_diffBtn);
     lay->addWidget(head);
     m_scroll = new QScrollArea(this);
@@ -166,7 +187,7 @@ public:
     }
     m_cards.clear();
     m_checked.clear();
-    m_diffBtn->setEnabled(false);
+    syncVersionDiffButton(m_diffBtn, false);
     // 新→旧（versionNumber 降序）。
     QVector<CatalogVersion> sorted = versions;
     std::sort(sorted.begin(), sorted.end(),
@@ -229,7 +250,7 @@ public:
         }
         else
           m_checked.removeAll(vid);
-        m_diffBtn->setEnabled(m_checked.size() == 2);
+        syncVersionDiffButton(m_diffBtn, m_checked.size() == 2);
       });
       w->setProperty("versionId", vid);
       r1->addWidget(pick);
@@ -321,7 +342,8 @@ inline VersionDiff diffVersions(const CatalogVersion &a, const CatalogVersion &b
                         .arg(a.managed ? QObject::tr("受管") : QObject::tr("外链"),
                              b.managed ? QObject::tr("受管") : QObject::tr("外链"));
   if (a.stage != b.stage)
-    d.fieldNotes << QObject::tr("阶段：%1 → %2").arg(a.stage, b.stage);
+    d.fieldNotes << QObject::tr("阶段：%1 → %2").arg(versionStageLabel(a.stage),
+                                                     versionStageLabel(b.stage));
   if (d.sameSha)
     d.fieldNotes << QObject::tr("内容相同（SHA-256 一致）");
   return d;
@@ -351,9 +373,9 @@ public:
     QStringList lines;
     lines << QObject::tr("v%1（%2） ↔ v%3（%4）")
                  .arg(d.versionA)
-                 .arg(d.stageA.isEmpty() ? QStringLiteral("RAW") : d.stageA)
+                 .arg(versionStageLabel(d.stageA))
                  .arg(d.versionB)
-                 .arg(d.stageB.isEmpty() ? QStringLiteral("RAW") : d.stageB);
+                 .arg(versionStageLabel(d.stageB));
     if (d.sameSha)
       lines << QObject::tr("· 内容一致（SHA-256 相同）");
     else
@@ -436,7 +458,7 @@ public:
     {
       const QString name = overrides.displayName(e);
       auto *g = m_scene.addEllipse(6, 20 + row * vGap, 14, 14,
-                                   QPen(PaleoTheme::tokens().primary, 2),
+                                   QPen(PaleoTheme::tokens().text, 2),
                                    QBrush(PaleoTheme::tokens().surface));
       auto *t = m_scene.addSimpleText(name.isEmpty() ? e.id : name);
       t->setPos(26, 16 + row * vGap);

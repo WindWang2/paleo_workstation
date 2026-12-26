@@ -18,25 +18,20 @@ using PaleoBatchQueue::ItemState;
 
 namespace
 {
-/// 状态 → 展示色。用 PaleoTheme token（色值单一真源），不在本文件写 hex。
-QColor colorForState(ItemState state)
+/// 状态列语义色。ItemTextColor 浅色取 successText 等 AA 字色，暗色取同一角色的提亮 token。
+PaleoTheme::ItemTextColor roleForState(ItemState state)
 {
-    using PaleoTheme::kColorError;
-    using PaleoTheme::kColorSuccess;
-    using PaleoTheme::kColorTextMuted;
-    using PaleoTheme::kColorWarning;
     switch (state)
     {
         case ItemState::Succeeded:
-            return kColorSuccess;
-        case ItemState::Skipped:
-            return kColorTextMuted;
+            return PaleoTheme::ItemTextColor::Success;
         case ItemState::Failed:
-            return kColorError;
+            return PaleoTheme::ItemTextColor::Error;
         case ItemState::Cancelled:
-            return kColorWarning;
+            return PaleoTheme::ItemTextColor::Warning;
         default:
-            return kColorTextMuted;
+            // 待跑、排队、计算、跳过：中性字，仍配状态词。
+            return PaleoTheme::ItemTextColor::Muted;
     }
 }
 
@@ -151,8 +146,8 @@ static void applyItemToRow(QTreeWidgetItem *row, const PaleoBatchQueue::BatchIte
     // 末列：有原因先给原因（失败排查第一入口），否则给耗时。
     row->setText(4, it.error.isEmpty() ? formatElapsed(it.elapsedMs)
                                         : it.error);
-    // 用 itemWidget 上色代价高；状态列的前景色足够区分，且不引 hex。
-    row->setForeground(2, colorForState(it.state));
+    // 状态词在第 2 列；颜色只标语义，换主题时按角色重着色。
+    PaleoTheme::setItemTextColor(row, 2, roleForState(it.state));
 }
 
 void BatchJobPanel::updateRow(QTreeWidgetItem *row, const QString &itemId)

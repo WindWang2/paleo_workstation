@@ -65,6 +65,8 @@ ReleasePanel::ReleasePanel(QWidget *parent)
   auto *createBtn = new QPushButton(tr("创建发布（快照当前清单）"), this);
   createBtn->setObjectName(QStringLiteral("createReleaseButton"));
   createBtn->setAccessibleName(tr("创建发布"));
+  createBtn->setAttribute(Qt::WA_AlwaysShowToolTips);
+  createBtn->setToolTip(tr("把当前图层清单快照为一条发布"));
   lay->addWidget(createBtn);
 
   // Diff section: pick A/B, show added/removed/changed.
@@ -205,9 +207,15 @@ void ReleasePanel::refresh()
   comboA->clear();
   comboB->clear();
 
-  // 单写实例降级（§6）：只读实例禁用创建入口（读面/对比照常）。
+  // 单写实例降级（§6）：只读实例禁用创建入口（读面/对比照常），tooltip 写原因。
   if (auto *createBtn = findChild<QPushButton *>(QStringLiteral("createReleaseButton")))
-    createBtn->setEnabled(!projectReadOnly());
+  {
+    const bool locked = projectReadOnly();
+    createBtn->setEnabled(!locked);
+    createBtn->setToolTip(locked
+                              ? tr("工程被另一个实例锁定——只读，无法创建发布")
+                              : tr("把当前图层清单快照为一条发布"));
+  }
 
   // 空态文案：不留白板（无工程 / 库打不开 / 还没有发布，三种含义分清）。
   const auto showEmptyGuidance = [list](const QString &text) {

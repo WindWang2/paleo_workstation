@@ -24,6 +24,7 @@ SeismicAttrPanel::SeismicAttrPanel(QWidget *parent)
 
 void SeismicAttrPanel::buildUi()
 {
+    setAttribute(Qt::WA_AlwaysShowToolTips);
     auto *lay = new QVBoxLayout(this);
     lay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
     lay->setSpacing(PaleoTheme::tokens().spacingXs);
@@ -61,10 +62,12 @@ void SeismicAttrPanel::buildUi()
     row1->addWidget(m_cboScope);
     // 时间切片采样位（范围=时间切片时启用；范围值由 dock 按体回填）
     m_lblTimeSample = new QLabel(tr("采样:"));
+    m_lblTimeSample->setAttribute(Qt::WA_AlwaysShowToolTips);
     row1->addWidget(m_lblTimeSample);
     m_spinTimeSample = new QSpinBox();
     m_spinTimeSample->setObjectName(QStringLiteral("attrTimeSample"));
     m_spinTimeSample->setRange(0, 0);
+    m_spinTimeSample->setAttribute(Qt::WA_AlwaysShowToolTips);
     paleo::ui::fitWidthAtLeast(m_spinTimeSample, 64);
     row1->addWidget(m_spinTimeSample);
 
@@ -72,6 +75,7 @@ void SeismicAttrPanel::buildUi()
         auto *b = new QToolButton(this);
         b->setText(text);
         b->setToolTip(tip);
+        b->setAttribute(Qt::WA_AlwaysShowToolTips);
         // 运行类主色文案走 PaleoTheme token（#77：原裸 hex hover 底在暗色主题
         // 下不翻转）；applyThemedStyleSheet 随主题切换活体重算。
         if (primary) {
@@ -286,16 +290,35 @@ void SeismicAttrPanel::clearResult()
 void SeismicAttrPanel::syncEnabledState()
 {
     m_btnCompute->setEnabled(!m_busy);
+    m_btnCompute->setToolTip(m_busy ? tr("属性正在计算，请等待完成或先取消")
+                                    : tr("对当前剖面计算所选属性并叠加显示"));
     m_btnCancel->setEnabled(m_busy);
+    m_btnCancel->setToolTip(m_busy ? tr("取消在途属性任务")
+                                   : tr("当前没有在途属性任务"));
     // 「登记资产」只服务剖面结果（扫描产物在完成回调里自动登记——切片
     // 入层树、体入 3D，无需也不应手点：防「新参数 + 旧剖面图像」错配）。
-    m_btnRegister->setEnabled(!m_busy && m_hasResult && currentScope() == 0);
+    const bool sectionResult = !m_busy && m_hasResult && currentScope() == 0;
+    m_btnRegister->setEnabled(sectionResult);
+    QString registerTip = tr("把最近一次属性结果登记为派生资产（需应用层注入 catalog）");
+    if (m_busy)
+        registerTip = tr("计算进行中，完成后才能登记");
+    else if (currentScope() != 0)
+        registerTip = tr("时间切片和属性体完成后自动登记，不能在这里手点");
+    else if (!m_hasResult)
+        registerTip = tr("还没有本剖面的属性结果可登记");
+    m_btnRegister->setToolTip(registerTip);
     // 采样位仅时间切片范围有意义。
     const bool ts = currentScope() == 1;
-    if (m_spinTimeSample)
+    const QString sampleUse = tr("时间切片的采样序号（0 为首样）");
+    const QString sampleWhy = tr("采样位只在范围选「时间切片」时使用");
+    if (m_spinTimeSample) {
         m_spinTimeSample->setEnabled(ts);
-    if (m_lblTimeSample)
+        m_spinTimeSample->setToolTip(ts ? sampleUse : sampleWhy);
+    }
+    if (m_lblTimeSample) {
         m_lblTimeSample->setEnabled(ts);
+        m_lblTimeSample->setToolTip(ts ? sampleUse : sampleWhy);
+    }
 }
 
 } // namespace seismic

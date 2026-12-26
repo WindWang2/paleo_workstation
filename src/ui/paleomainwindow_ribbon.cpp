@@ -5,6 +5,7 @@
 #include "ui/docking/shellwidgetregistry.h"
 #include "workspacefocus.h"
 #include "paleomainwindow_internal.h"
+#include "actionmirror.h"
 
 #include "paleoicons.h"
 #include "paleotheme.h"
@@ -145,6 +146,14 @@ void PaleoMainWindow::buildFileMenu()
 {
   auto *menu = new QMenu(this);
   menu->setObjectName(QStringLiteral("fileMenu"));
+  menu->setToolTipsVisible(true);
+  const auto projectBlock = [this]() -> QString {
+    if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
+      return tr("请先打开工程");
+    if (m_projectSvc->isOpening())
+      return tr("工程正在打开，请稍候");
+    return {};
+  };
   const auto item = [this, menu](const char *commandId, const QString &fallbackText = {},
                                  const char *fallbackName = nullptr) {
     const QString cid = QLatin1String(commandId);
@@ -162,24 +171,25 @@ void PaleoMainWindow::buildFileMenu()
   attachProjectSetupAction(menu);
   menu->addSeparator()->setObjectName(QStringLiteral("fileMenuSaveAnchor"));
   auto *exportMap = item("compose.export.pdf", tr("导出工程地图／地质图…"), "fileExportGeologicalMap");
-  exportMap->setEnabled(false);
-  connect(menu, &QMenu::aboutToShow, this, [this, exportMap] {
-    exportMap->setEnabled(m_projectSvc && !m_projectSvc->projectPath().isEmpty() &&
-                          !m_projectSvc->isOpening() && m_canvasCtl && m_canvasCtl->hasLayers());
-  });
+  const auto refreshExport = [this, exportMap, projectBlock] {
+    QString reason = projectBlock();
+    if (reason.isEmpty() && !(m_canvasCtl && m_canvasCtl->hasLayers()))
+      reason = tr("当前地图没有可导出的图层");
+    PaleoActionMirror::applyGate(exportMap, reason);
+  };
+  refreshExport();
+  connect(menu, &QMenu::aboutToShow, this, refreshExport);
   auto *offline = item("data.import.offlineBasemap", tr("导入工程离线底图…"),
                        "projectOfflineBasemapAction");
   offline->setIcon(QIcon());
   connect(menu, &QMenu::aboutToShow, this, [this, offline] {
-    offline->setEnabled(commandDispatcher()
-                            ->state(QStringLiteral("data.import.offlineBasemap"),
-                                    commandDispatcher()->currentContext())
-                            .enabled);
+    const auto st = commandDispatcher()->state(QStringLiteral("data.import.offlineBasemap"),
+                                                commandDispatcher()->currentContext());
+    PaleoActionMirror::applyGate(offline, st.enabled ? QString() : st.reason);
   });
   auto *mapSettings = item("project.mapSettings");
-  connect(menu, &QMenu::aboutToShow, this, [this, mapSettings] {
-    mapSettings->setEnabled(m_projectSvc && !m_projectSvc->projectPath().isEmpty() &&
-                            !m_projectSvc->isOpening());
+  connect(menu, &QMenu::aboutToShow, this, [this, mapSettings, projectBlock] {
+    PaleoActionMirror::applyGate(mapSettings, projectBlock());
   });
   item("project.coordinateTools");
   if (m_projectSvc)

@@ -546,14 +546,14 @@ void AiToolResultView::buildOperation(const paleo::chat::ToolResultFacts &facts)
   auto *axes = new QHBoxLayout;
   axes->setSpacing(PaleoTheme::tokens().spacingXs);
   const struct {
-    const char *label;
+    QString label;
     QString value;
-  } axisList[] = {{"执行", facts.execution}, {"提交", facts.commitState},
-                  {"呈现", facts.presentation}};
+  } axisList[] = {{tr("执行"), facts.execution}, {tr("提交"), facts.commitState},
+                  {tr("呈现"), facts.presentation}};
   for (const auto &axis : axisList) {
     const bool known = !axis.value.isEmpty();
     auto *capsule = PaleoTheme::capsuleLabel(
-      tr("%1：%2").arg(QString::fromUtf8(axis.label), knownOrUnknown(axis.value)),
+      tr("%1：%2").arg(axis.label, knownOrUnknown(axis.value)),
       axisCapsuleKind(axis.value, known), this);
     axes->addWidget(capsule);
   }

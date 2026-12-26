@@ -25,6 +25,7 @@ InversionPanel::InversionPanel(QWidget *parent)
 
 void InversionPanel::buildUi()
 {
+    setAttribute(Qt::WA_AlwaysShowToolTips);
     auto *lay = new QVBoxLayout(this);
     lay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
     lay->setSpacing(PaleoTheme::tokens().spacingXs);
@@ -43,6 +44,7 @@ void InversionPanel::buildUi()
         auto *b = new QToolButton(this);
         b->setText(text);
         b->setToolTip(tip);
+        b->setAttribute(Qt::WA_AlwaysShowToolTips);
         if (primary) {
             PaleoTheme::applyThemedStyleSheet(b, [] {
                 const auto &t = PaleoTheme::tokens();
@@ -84,6 +86,7 @@ void InversionPanel::buildUi()
     m_spinLambda->setSingleStep(0.005);
     m_spinLambda->setValue(0.0);
     m_spinLambda->setSpecialValueText(tr("自动"));
+    m_spinLambda->setAttribute(Qt::WA_AlwaysShowToolTips);
     paleo::ui::fitWidthAtLeast(m_spinLambda, 72);
     row2->addWidget(m_spinLambda);
 
@@ -92,6 +95,7 @@ void InversionPanel::buildUi()
     m_spinIterations->setObjectName(QStringLiteral("invIterations"));
     m_spinIterations->setRange(8, 10000);
     m_spinIterations->setValue(200);
+    m_spinIterations->setAttribute(Qt::WA_AlwaysShowToolTips);
     paleo::ui::fitWidthAtLeast(m_spinIterations, 64);
     row2->addWidget(m_spinIterations);
     row2->addStretch();
@@ -187,10 +191,17 @@ void InversionPanel::syncEnabledState()
     // 「取消」若可点，用户点了只发一个无人受理的取消意图——初始即按
     // m_busy=false 落定。
     m_btnRun->setEnabled(!m_busy);
+    m_btnRun->setToolTip(m_busy ? tr("反演进行中，请等待完成或先取消")
+                                : tr("对整个地震体做确定性叠后反演，结果登记为派生版本"));
     m_btnCancel->setEnabled(m_busy);
+    m_btnCancel->setToolTip(m_busy ? tr("取消在途反演任务")
+                                   : tr("当前没有在途反演任务"));
     const bool sparse = m_cboMethod->currentData().toString() == QStringLiteral("sparse");
     m_spinLambda->setEnabled(sparse);
     m_spinIterations->setEnabled(sparse);
+    const QString sparseWhy = tr("λ 和迭代上限只用于稀疏脉冲反演");
+    m_spinLambda->setToolTip(sparse ? tr("稀疏脉冲的正则化强度；0 表示自动") : sparseWhy);
+    m_spinIterations->setToolTip(sparse ? tr("稀疏脉冲反演的迭代上限") : sparseWhy);
 }
 
 } // namespace seismic

@@ -36,6 +36,10 @@ using paleo::seismicobj::SeismicSectionObject;
 using paleo::seismicobj::SeismicSectionObjectController;
 using namespace paleo::workspace;
 
+QString sectionHistoryTip(bool readOnly, bool can, bool undo) {
+  if (readOnly) return SeismicSectionView::tr("只读工程不允许编辑剖面标注");
+  return can ? (undo ? SeismicSectionView::tr("撤销") : SeismicSectionView::tr("重做")) : (undo ? SeismicSectionView::tr("没有可撤销的操作") : SeismicSectionView::tr("没有可重做的操作"));
+}
 class SectionSnapshotUndoCommand final : public QUndoCommand {
 public:
   SectionSnapshotUndoCommand(SeismicSectionObjectController *controller, QWidget *host,
@@ -262,9 +266,9 @@ SeismicSectionView::SeismicSectionView(const QString &instanceId,
     emit dirtyStateChanged(!clean);
   });
   connect(m_undoStack, &QUndoStack::canUndoChanged, m_btnUndo,
-          [this](bool can) { m_btnUndo->setEnabled(!m_readOnly && can); });
+          [this](bool can) { m_btnUndo->setEnabled(!m_readOnly && can); m_btnUndo->setToolTip(sectionHistoryTip(m_readOnly, can, true)); });
   connect(m_undoStack, &QUndoStack::canRedoChanged, m_btnRedo,
-          [this](bool can) { m_btnRedo->setEnabled(!m_readOnly && can); });
+          [this](bool can) { m_btnRedo->setEnabled(!m_readOnly && can); m_btnRedo->setToolTip(sectionHistoryTip(m_readOnly, can, false)); });
   m_btnUndo->setEnabled(false);
   m_btnRedo->setEnabled(false);
 
@@ -339,9 +343,9 @@ void SeismicSectionView::buildToolbar() {
   lay->addWidget(m_btnZoneMode);
 
   m_btnUndo = makeCompactBtn(bar, QStringLiteral("ssvUndo"), QStringLiteral("↩"));
-  m_btnUndo->setToolTip(tr("撤销"));
+  m_btnUndo->setToolTip(sectionHistoryTip(m_readOnly, m_undoStack && m_undoStack->canUndo(), true));
   m_btnRedo = makeCompactBtn(bar, QStringLiteral("ssvRedo"), QStringLiteral("↪"));
-  m_btnRedo->setToolTip(tr("重做"));
+  m_btnRedo->setToolTip(sectionHistoryTip(m_readOnly, m_undoStack && m_undoStack->canRedo(), false));
   lay->addWidget(m_btnUndo);
   lay->addWidget(m_btnRedo);
 
@@ -461,7 +465,7 @@ void SeismicSectionView::wireCanvasAndController() {
                                     : 0.0;
             const double distM = frac * m_canvas->totalDistanceM();
             m_statusReadout.cursorText =
-                QStringLiteral("道 %1 · %2 m · TWT %3 ms · %4 · (%5, %6)")
+                tr("道 %1 · %2 m · TWT %3 ms · %4 · (%5, %6)")
                     .arg(traceIdx)
                     .arg(QString::number(distM, 'f', 0))
                     .arg(QString::number(twtMs, 'f', 1))
@@ -876,20 +880,24 @@ QWidget *SeismicSectionView::createContextToolWidget(QWidget *parent) {
   auto *znBtn = addBtn(QStringLiteral("ssvCtxZoneMode"), tr("区标"), tr("区间标注"), true);
   mirrorToggle(ptBtn, m_btnPointMode);
   mirrorToggle(znBtn, m_btnZoneMode);
-  auto *undoBtn = addBtn(QStringLiteral("ssvCtxUndo"), QStringLiteral("↩"), tr("撤销"));
-  auto *redoBtn = addBtn(QStringLiteral("ssvCtxRedo"), QStringLiteral("↪"), tr("重做"));
+  auto *undoBtn = addBtn(QStringLiteral("ssvCtxUndo"), QStringLiteral("↩"), sectionHistoryTip(m_readOnly, m_undoStack && m_undoStack->canUndo(), true));
+  auto *redoBtn = addBtn(QStringLiteral("ssvCtxRedo"), QStringLiteral("↪"), sectionHistoryTip(m_readOnly, m_undoStack && m_undoStack->canRedo(), false));
   if (m_undoStack) {
     undoBtn->setEnabled(!m_readOnly && m_undoStack->canUndo());
     redoBtn->setEnabled(!m_readOnly && m_undoStack->canRedo());
     connect(undoBtn, &QToolButton::clicked, m_undoStack, &QUndoStack::undo);
     connect(redoBtn, &QToolButton::clicked, m_undoStack, &QUndoStack::redo);
-    connect(m_undoStack, &QUndoStack::canUndoChanged, undoBtn, [self, undoBtn](bool can) { undoBtn->setEnabled(self && !self->m_readOnly && can); });
-    connect(m_undoStack, &QUndoStack::canRedoChanged, redoBtn, [self, redoBtn](bool can) { redoBtn->setEnabled(self && !self->m_readOnly && can); });
+    connect(m_undoStack, &QUndoStack::canUndoChanged, undoBtn, [self, undoBtn](bool can) {
+      undoBtn->setEnabled(self && !self->m_readOnly && can); if (self) undoBtn->setToolTip(sectionHistoryTip(self->m_readOnly, can, true)); });
+    connect(m_undoStack, &QUndoStack::canRedoChanged, redoBtn, [self, redoBtn](bool can) {
+      redoBtn->setEnabled(self && !self->m_readOnly && can); if (self) redoBtn->setToolTip(sectionHistoryTip(self->m_readOnly, can, false)); });
   }
   connect(this, &SeismicSectionView::readOnlyChanged, host, [self, ptBtn, znBtn, undoBtn, redoBtn](bool ro) {
     ptBtn->setEnabled(!ro); znBtn->setEnabled(!ro);
     undoBtn->setEnabled(!ro && self && self->m_undoStack && self->m_undoStack->canUndo());
+    if (self) undoBtn->setToolTip(sectionHistoryTip(ro, self->m_undoStack && self->m_undoStack->canUndo(), true));
     redoBtn->setEnabled(!ro && self && self->m_undoStack && self->m_undoStack->canRedo());
+    if (self) redoBtn->setToolTip(sectionHistoryTip(ro, self->m_undoStack && self->m_undoStack->canRedo(), false));
   });
   return host;
 }
@@ -919,11 +927,11 @@ void SeismicSectionView::setReadOnly(bool readOnly) {
   }
   if (m_btnUndo) {
     m_btnUndo->setEnabled(!readOnly && m_undoStack && m_undoStack->canUndo());
-    m_btnUndo->setToolTip(readOnly ? roReason : tr("撤销"));
+    m_btnUndo->setToolTip(sectionHistoryTip(readOnly, m_undoStack && m_undoStack->canUndo(), true));
   }
   if (m_btnRedo) {
     m_btnRedo->setEnabled(!readOnly && m_undoStack && m_undoStack->canRedo());
-    m_btnRedo->setToolTip(readOnly ? roReason : tr("重做"));
+    m_btnRedo->setToolTip(sectionHistoryTip(readOnly, m_undoStack && m_undoStack->canRedo(), false));
   }
   emit readOnlyChanged(readOnly);
 }

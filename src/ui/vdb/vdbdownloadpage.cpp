@@ -355,6 +355,9 @@ void VdbDownloadPage::updateRowStatus(int row) {
   btn->setAutoDefault(false);
   btn->setDefault(false);
   btn->setEnabled(canLocate);
+  const bool imported = stage == VdbTransferStage::Imported || stage == VdbTransferStage::AlreadyInProject;
+  btn->setToolTip(canLocate ? tr("在工程中定位这条已导入的数据")
+                            : (imported ? tr("没有可定位的工程资产") : tr("导入到工程后才能定位")));
   if (canLocate)
     connect(btn, &QPushButton::clicked, this, [this, assetId] { emit locateRequested(assetId); });
   m_resources->setCellWidget(row, kColLocate, btn);

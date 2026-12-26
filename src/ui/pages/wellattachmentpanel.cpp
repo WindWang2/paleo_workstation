@@ -139,12 +139,8 @@ void WellAttachmentPanel::buildUi()
             if (col != kColDepth)
               openEditorForRow(row);
           });
-  connect(m_table, &QTableWidget::itemSelectionChanged, this, [this] {
-    const int row = m_table->currentRow();
-    const bool has = row >= 0 && row < m_rows.size();
-    m_editBtn->setEnabled(has);
-    m_clearBtn->setEnabled(has && m_rows.at(row).hasAnchor);
-  });
+  connect(m_table, &QTableWidget::itemSelectionChanged, this,
+          &WellAttachmentPanel::syncRowButtons);
   lay->addWidget(m_table, 1);
 
   auto *btnRow = new QWidget(this);
@@ -153,7 +149,6 @@ void WellAttachmentPanel::buildUi()
   btnLay->setSpacing(PaleoTheme::tokens().spacingXs);
   m_editBtn = new QPushButton(tr("编辑锚深…"), btnRow);
   m_editBtn->setObjectName(QStringLiteral("wellAttachmentEditBtn"));
-  m_editBtn->setToolTip(tr("预览照片并输入新深度（单位米）"));
   connect(m_editBtn, &QPushButton::clicked, this, [this] {
     const int row = m_table->currentRow();
     if (row >= 0)
@@ -161,7 +156,6 @@ void WellAttachmentPanel::buildUi()
   });
   m_clearBtn = new QPushButton(tr("清除锚定"), btnRow);
   m_clearBtn->setObjectName(QStringLiteral("wellAttachmentClearBtn"));
-  m_clearBtn->setToolTip(tr("移除锚深（版本元数据操作，不删文件）"));
   connect(m_clearBtn, &QPushButton::clicked, this, [this] {
     const int row = m_table->currentRow();
     if (row >= 0)
@@ -183,8 +177,8 @@ void WellAttachmentPanel::buildUi()
   m_status->setObjectName(QStringLiteral("wellAttachmentStatus"));
   m_status->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   m_status->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(m_status, [this] { return statusStyleSheet(); });
   lay->addWidget(m_status);
+  syncRowButtons();
 }
 
 void WellAttachmentPanel::setCatalog(DataCatalog *cat)
@@ -338,8 +332,7 @@ void WellAttachmentPanel::refresh()
     decodeThumbnails(decodeJobs); // 后台解码，GUI 线程不等（D.4）
   m_rows = shown; // 表行号 ↔ m_rows 从此一一对齐
   m_updating = false;
-  m_clearBtn->setEnabled(false);
-  m_editBtn->setEnabled(false);
+  syncRowButtons();
   setWindowTitle(m_wellBox->currentText().isEmpty()
                      ? tr("井附件管理")
                      : tr("井附件管理 — %1").arg(m_wellBox->currentText()));
@@ -532,13 +525,20 @@ void WellAttachmentPanel::removeSelected()
   emit removeRequested(ids);
 }
 
-QString WellAttachmentPanel::statusStyleSheet() const
+void WellAttachmentPanel::syncRowButtons()
 {
-  if (m_statusTone == StatusTone::Success)
-    return QStringLiteral("color: %1;").arg(PaleoTheme::tokens().successText.name());
-  if (m_statusTone == StatusTone::Error)
-    return QStringLiteral("color: %1;").arg(PaleoTheme::tokens().errorText.name());
-  return QString();
+  if (!m_editBtn || !m_clearBtn || !m_table)
+    return;
+  const int row = m_table->currentRow();
+  const bool has = row >= 0 && row < m_rows.size();
+  const bool anchored = has && m_rows.at(row).hasAnchor;
+  m_editBtn->setEnabled(has);
+  m_editBtn->setToolTip(has ? tr("预览照片并输入新深度（单位米）")
+                            : tr("请先选择一行"));
+  m_clearBtn->setEnabled(anchored);
+  m_clearBtn->setToolTip(anchored ? tr("移除锚深（版本元数据操作，不删文件）")
+                                  : has ? tr("该照片未锚定")
+                                        : tr("请先选择一行"));
 }
 
 void WellAttachmentPanel::setStatus(const QString &text, bool success)
@@ -546,5 +546,9 @@ void WellAttachmentPanel::setStatus(const QString &text, bool success)
   m_status->setText(text);
   m_statusTone = text.isEmpty() ? StatusTone::Clear
                                 : (success ? StatusTone::Success : StatusTone::Error);
-  m_status->setStyleSheet(statusStyleSheet());
+  const PaleoTheme::TextRole role =
+      m_statusTone == StatusTone::Success ? PaleoTheme::TextRole::Success
+      : m_statusTone == StatusTone::Error ? PaleoTheme::TextRole::Error
+                                          : PaleoTheme::TextRole::Normal;
+  PaleoTheme::styleTextRole(m_status, role);
 }

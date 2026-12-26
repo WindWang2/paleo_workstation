@@ -5,7 +5,6 @@
 #include "domain/wellrecords.h"
 #include "services/previewdoc.h"
 #include "services/welllogset.h"
-#include "ui/paleotheme.h"
 #include "ui/wellcomposite/wellcompositepanel.h"
 #include "workflow/documentsession.h"
 #include "workflow/xmlpreviewsession.h"
@@ -23,12 +22,12 @@ WellComposite::CurveData toWellCompositeCurve(const QString &name,
                                               const QVector<double> &depths,
                                               const QVector<double> &values,
                                               int colorIndex) {
-  const auto &t = PaleoTheme::tokens();
-  const QColor palette[] = {t.primary, t.success, t.warning, t.error, t.primaryText, t.textMuted};
   WellComposite::CurveData cd;
-  cd.name = name;
+  // 纸面曲线沿用 CurveData 默认数据色。本文件没有别的曲线色，不用主色/状态色当分类色。
+  cd.name = name.isEmpty()
+                ? QCoreApplication::translate("WellCompositeView", "曲线 %1").arg(qMax(0, colorIndex) + 1)
+                : name;
   cd.unit = unit;
-  cd.color = palette[colorIndex >= 0 ? (colorIndex % 6) : 0];
   cd.depths.reserve(depths.size());
   for (double d : depths) {
     cd.depths.append(static_cast<float>(d));

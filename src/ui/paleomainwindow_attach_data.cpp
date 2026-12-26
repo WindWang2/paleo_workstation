@@ -289,7 +289,6 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
     auto *catalogError =
         PaleoTheme::capsuleLabel(QString(), PaleoTheme::CapsuleKind::Error, this);
     catalogError->setObjectName(QStringLiteral("statusCatalogError"));
-    catalogError->setMaximumWidth(360);
     catalogError->hide();
     statusBar()->addPermanentWidget(catalogError);
     // #481 P2-4：与 attach.cpp 的 applyProjectGate 同一套 tooltip 存还纪律
@@ -301,7 +300,8 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
             [catalogError, setImportsEnabled](const QString &error) {
               const QString fullMsg = tr("数据目录打开失败：%1").arg(error);
               catalogError->setToolTip(fullMsg);
-              catalogError->setText(catalogError->fontMetrics().elidedText(fullMsg, Qt::ElideMiddle, 340));
+              catalogError->setText(fullMsg);
+              catalogError->setMinimumWidth(catalogError->sizeHint().width());
               catalogError->show();
               setImportsEnabled(false);
             });

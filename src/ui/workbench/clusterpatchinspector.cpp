@@ -231,11 +231,31 @@ void ClusterPatchInspector::refresh() {
   const int index = m_target->findData(code);
   m_current->setText(index < 0 ? tr("待定") : m_target->itemText(index));
   m_target->setEnabled(!m_readOnly);
-  m_cancel->setEnabled(m_whole->isChecked() || m_target->currentIndex() >= 0);
-  m_apply->setEnabled(!m_readOnly && m_count > 0 && m_target->currentIndex() >= 0);
-  m_save->setEnabled(!m_readOnly && count > 0);
-  m_redo->setEnabled(canStep(false));
-  m_undo->setEnabled(canStep(true));
+  m_target->setToolTip(m_readOnly ? tr("工程只读，不能修改目标微相") : tr("选择要改成的目标微相"));
+  m_whole->setToolTip(m_whole->isEnabled() ? tr("把调整范围扩到整簇图斑")
+                                           : tr("当前图斑没有簇，不能按整簇调整"));
+  const bool pending = m_whole->isChecked() || m_target->currentIndex() >= 0;
+  m_cancel->setEnabled(pending);
+  m_cancel->setToolTip(pending ? tr("取消尚未应用的目标微相和整簇选择") : tr("没有待取消的调整"));
+  const bool canApply = !m_readOnly && m_count > 0 && m_target->currentIndex() >= 0;
+  m_apply->setEnabled(canApply);
+  m_apply->setToolTip(canApply ? tr("把所选目标微相应用到草稿")
+                               : m_readOnly ? tr("工程只读，不能应用到草稿")
+                               : m_count <= 0 ? tr("没有可调整的图斑")
+                                              : tr("先选择目标微相"));
+  const bool canSave = !m_readOnly && count > 0;
+  m_save->setEnabled(canSave);
+  m_save->setToolTip(canSave ? tr("把草稿调整保存为新版本")
+                             : m_readOnly ? tr("工程只读，不能保存新版本")
+                                          : tr("没有可保存的调整"));
+  const bool undoHistory = draft != m_drafts.cend() && draft->cursor > 0;
+  const bool redoHistory = draft != m_drafts.cend() && draft->cursor < draft->edits.size();
+  m_undo->setEnabled(!m_readOnly && undoHistory);
+  m_undo->setToolTip(m_readOnly ? tr("工程只读，不能撤销")
+                                : undoHistory ? tr("撤销上一次草稿调整") : tr("没有可撤销的调整"));
+  m_redo->setEnabled(!m_readOnly && redoHistory);
+  m_redo->setToolTip(m_readOnly ? tr("工程只读，不能重做")
+                                : redoHistory ? tr("重做刚才撤销的调整") : tr("没有可重做的调整"));
   m_feedback->setText(m_readOnly ? tr("工程只读") : (count ? tr("未保存 · %1 次调整").arg(count) : QString()));
   emit draftPreviewRequested(m_layer, count ? draft->edits.mid(0, count) : QVariantList{});
   emit historyChanged();

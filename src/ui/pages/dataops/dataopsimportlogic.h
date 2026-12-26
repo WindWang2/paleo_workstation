@@ -401,7 +401,7 @@ public:
                       .arg(m_items.size()).arg(done).arg(failed).arg(skipped).arg(canceled);
     for (const ImportQueueItem &it : m_items)
       if (it.state == ImportItemState::Failed && !it.error.isEmpty())
-        out += QStringLiteral("\n· 失败：%1（%2）").arg(it.path, it.error);
+        out += tr("\n· 失败：%1（%2）").arg(it.path, it.error);
     return out;
   }
 

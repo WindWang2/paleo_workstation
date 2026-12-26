@@ -199,7 +199,7 @@ void TestVdbUploadPage::uploadPageBlocksUntilRequiredFieldsAreFilled() {
   QVERIFY(status >= 0);
   QCOMPARE(table->item(0, status)->text(), QStringLiteral("待上传"));
   QCOMPARE(table->item(1, status)->text(), QStringLiteral("缺层底 MD"));
-  QCOMPARE(table->item(0, columnOf(table, QStringLiteral("数据集")))->text(), QStringLiteral("VDB_1")); // 带提示的格子文字还在
+  QCOMPARE(table->item(0, columnOf(table, QStringLiteral("数据集（必填）")))->text(), QStringLiteral("VDB_1")); // 带提示的格子文字还在
   QCOMPARE(table->item(1, status)->toolTip(), QStringLiteral("缺层底 MD：底界"));
   // 该行标红（语义色配文字；颜色只取主题 token）
   QVERIFY(table->item(1, status)->foreground().color() == PaleoTheme::tokens().errorText);

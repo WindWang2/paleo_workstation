@@ -407,7 +407,10 @@ void VdbUploadPage::setBusy(bool busy) {
   m_busy = busy;
   setProperty("vdbBusy", busy);
   if (m_progress) m_progress->setVisible(busy);
-  if (m_cancel) m_cancel->setEnabled(busy);
+  if (m_cancel) {
+    m_cancel->setEnabled(busy);
+    m_cancel->setToolTip(busy ? tr("取消正在进行的上传") : tr("当前没有进行中的上传"));
+  }
   updateReceivers();
   updateActions();
 }
@@ -460,6 +463,12 @@ void VdbUploadPage::resizeEvent(QResizeEvent *event) {
 bool VdbUploadPage::eventFilter(QObject *watched, QEvent *event) {
   if (watched == m_scrollHost && event->type() == QEvent::Resize) reflow();
   return QWidget::eventFilter(watched, event);
+}
+
+void VdbUploadPage::changeEvent(QEvent *event) {
+  QWidget::changeEvent(event);
+  if (event->type() == QEvent::ApplicationPaletteChange)
+    recolorRequiredHeaders();
 }
 
 void VdbUploadPage::reflow() {

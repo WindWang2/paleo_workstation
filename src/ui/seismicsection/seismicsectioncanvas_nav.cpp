@@ -215,8 +215,8 @@ double SeismicSectionCanvas::pixelToInline(double py) const {
 }
 
 QRect SeismicSectionCanvas::viewportRect() const {
-    // D2.5：双刻度时右缘多留 32px 给深度轴（色标仍占最右 m_rightMargin）
-    const int right = m_rightMargin + (m_dualScale ? 32 : 0);
+    // D2.5：双刻度时右缘留 72px 给深度数字（含负号），色标仍占最右 m_rightMargin
+    const int right = m_rightMargin + (m_dualScale ? 72 : 0);
     return QRect(m_leftMargin, m_topMargin,
                  std::max(1, width() - m_leftMargin - right),
                  std::max(1, height() - m_topMargin));

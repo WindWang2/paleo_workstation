@@ -9,8 +9,11 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLineEdit>
 #include <QMenu>
+#include <QPainter>
+#include <QPixmap>
 #include <QScrollArea>
 #include <QStackedWidget>
 #include <QToolButton>
@@ -59,6 +62,38 @@ QString channelLabel(paleo::workspace::LinkageChannel ch) {
     return QCoreApplication::translate("WorkbenchContextToolbar", "独立");
   }
   return QCoreApplication::translate("WorkbenchContextToolbar", "独立");
+}
+
+// A primaryText、B successText、C warningText、独立 textMuted，随主题翻转。
+QColor channelColor(paleo::workspace::LinkageChannel ch) {
+  const auto &t = PaleoTheme::tokens();
+  switch (ch) {
+  case paleo::workspace::LinkageChannel::A:
+    return t.primaryText;
+  case paleo::workspace::LinkageChannel::B:
+    return t.successText;
+  case paleo::workspace::LinkageChannel::C:
+    return t.warningText;
+  case paleo::workspace::LinkageChannel::None:
+    return t.textMuted;
+  }
+  return t.textMuted;
+}
+
+QIcon channelSwatchIcon(const QColor &color) {
+  QPixmap pm(12, 12);
+  pm.fill(Qt::transparent);
+  QPainter painter(&pm);
+  painter.setPen(Qt::NoPen);
+  painter.setBrush(color);
+  painter.drawRect(QRect(2, 2, 8, 8));
+  return QIcon(pm);
+}
+
+QString channelButtonStyleSheet(paleo::workspace::LinkageChannel ch) {
+  return PaleoTheme::metricStyleSheet(
+             QStringLiteral("QToolButton#workbenchChannelButton { color: %1; background: transparent; }"))
+      .arg(channelColor(ch).name());
 }
 
 } // namespace
@@ -154,7 +189,6 @@ WorkbenchContextToolbar::WorkbenchContextToolbar(QWidget *parent)
   m_editCapsule = new ChromeCapsule(this);
   m_editCapsule->setObjectName(QStringLiteral("workbenchEditCapsule"));
   m_editCapsule->setInteractive(true);
-  m_editCapsule->setToolTip(tr("点击切换编辑状态"));
   connect(m_editCapsule, &ChromeCapsule::clicked, this, [this] {
     if (!m_readOnly)
       emit editModeToggleRequested();
@@ -176,12 +210,19 @@ WorkbenchContextToolbar::WorkbenchContextToolbar(QWidget *parent)
   };
   for (auto ch : channels) {
     QAction *a = m_channelMenu->addAction(channelLabel(ch));
+    a->setData(static_cast<int>(ch));
     connect(a, &QAction::triggered, this, [this, ch] {
       setLinkageChannel(ch);
       emit linkageChannelSelected(ch);
     });
   }
   m_channelBtn->setMenu(m_channelMenu);
+  m_channelBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  m_channelBtn->setIconSize(QSize(12, 12));
+  PaleoTheme::applyThemedStyleSheet(m_channelBtn, [this] {
+    syncChannelChrome();
+    return m_channelBtn->styleSheet();
+  });
   h->addWidget(m_channelBtn);
 
   m_outputBtn = new QToolButton(this);
@@ -543,8 +584,22 @@ void WorkbenchContextToolbar::setEditState(bool editing, bool readOnly) {
 
 void WorkbenchContextToolbar::setLinkageChannel(paleo::workspace::LinkageChannel channel) {
   m_channel = channel;
-  if (m_channelBtn)
-    m_channelBtn->setText(channelLabel(channel));
+  syncChannelChrome();
+}
+
+void WorkbenchContextToolbar::syncChannelChrome() {
+  if (m_channelMenu) {
+    for (QAction *act : m_channelMenu->actions()) {
+      const auto ch = static_cast<paleo::workspace::LinkageChannel>(act->data().toInt());
+      act->setIcon(channelSwatchIcon(channelColor(ch)));
+    }
+  }
+  if (!m_channelBtn)
+    return;
+  m_channelBtn->setText(channelLabel(m_channel));
+  m_channelBtn->setAccessibleName(channelLabel(m_channel));
+  m_channelBtn->setIcon(channelSwatchIcon(channelColor(m_channel)));
+  m_channelBtn->setStyleSheet(channelButtonStyleSheet(m_channel));
 }
 
 bool WorkbenchContextToolbar::isSpatialSlotVisible() const {
@@ -562,14 +617,17 @@ void WorkbenchContextToolbar::syncEditCapsule() {
     m_editCapsule->setText(tr("只读"));
     m_editCapsule->setKind(ChromeCapsule::Kind::Neutral);
     m_editCapsule->setInteractive(false);
+    m_editCapsule->setToolTip(tr("工程只读，不能切换编辑状态"));
   } else if (m_editing) {
     m_editCapsule->setText(tr("编辑中"));
     m_editCapsule->setKind(ChromeCapsule::Kind::Warning);
     m_editCapsule->setInteractive(true);
+    m_editCapsule->setToolTip(tr("点击切换编辑状态"));
   } else {
     m_editCapsule->setText(tr("浏览"));
     m_editCapsule->setKind(ChromeCapsule::Kind::Neutral);
     m_editCapsule->setInteractive(true);
+    m_editCapsule->setToolTip(tr("点击切换编辑状态"));
   }
 }
 

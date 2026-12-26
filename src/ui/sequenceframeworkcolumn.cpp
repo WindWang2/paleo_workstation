@@ -1,6 +1,7 @@
 // 层：视图
 #include "sequenceframeworkcolumn.h"
 
+#include <QEvent>
 #include <QHash>
 #include <QMouseEvent>
 #include <QPainter>
@@ -24,6 +25,42 @@ namespace
     const double sat = depth >= 1 ? 0.42 : 0.30;
     const double lig = depth >= 1 ? 0.72 : 0.55;
     return QColor::fromHslF( hue, sat, lig );
+  }
+
+  QFont columnLabelFont()
+  {
+    QFont f = PaleoTheme::bodyFont();
+    f.setPointSize( PaleoTheme::kLabelPt );
+    return f;
+  }
+
+  QString columnBandLabel( const SequenceFramework::Framework &fw,
+                           const QStringList &horizons,
+                           const QString &unitId )
+  {
+    const QString path = SequenceFramework::unitPath( fw, unitId );
+    const QStringList covered =
+        SequenceFramework::horizonsCoveredBy( fw, unitId, horizons );
+    if ( covered.isEmpty() )
+      return path;
+    return QStringLiteral( "%1  %2–%3" ).arg( path, covered.first(), covered.last() );
+  }
+
+  QRect columnLabelRect( const QRect &bandRect )
+  {
+    return bandRect.adjusted( 6, 2, -6, -2 );
+  }
+
+  // 窄栏省略号或带高装不下 8pt 时，悬停需要全文。
+  bool columnLabelClipped( const QRect &bandRect, const QString &label )
+  {
+    if ( label.isEmpty() )
+      return false;
+    const QFontMetrics metrics( columnLabelFont() );
+    const QRect textRect = columnLabelRect( bandRect );
+    if ( textRect.width() <= 0 || textRect.height() < metrics.height() )
+      return true;
+    return metrics.elidedText( label, Qt::ElideRight, textRect.width() ) != label;
   }
 } // namespace
 
@@ -132,6 +169,7 @@ void SequenceFrameworkColumnView::relayout()
     Band b;
     b.unitId = u.id;
     b.rect = QRect( area.left() + indent, y, area.width() - indent, h );
+    b.label = columnBandLabel( m_fw, m_horizons, u.id );
     m_bands.append( b );
     y += h + gap;
   }
@@ -182,21 +220,14 @@ void SequenceFrameworkColumnView::paintEvent( QPaintEvent * )
     p.setPen( QPen( current ? tk.primary : tk.border, current ? 2 : 1 ) );
     p.drawRect( b.rect );
 
-    // 标签：单元路径 + 层位区间（有覆盖区间才显示区间，避免误导）。
-    const QString path = SequenceFramework::unitPath( m_fw, b.unitId );
-    const QStringList covered =
-        SequenceFramework::horizonsCoveredBy( m_fw, b.unitId, m_horizons );
-    const QString label = covered.isEmpty()
-                              ? path
-                              : QStringLiteral( "%1  %2–%3" ).arg( path, covered.first(),
-                                                                   covered.last() );
-    QFont f = PaleoTheme::bodyFont();
-    f.setPointSize( PaleoTheme::kLabelPt );
+    // 标签：单元路径 + 层位区间（有覆盖区间才显示区间，避免误导）。窄栏仍省略，全文在悬停。
+    const QFont f = columnLabelFont();
     p.setFont( f );
     p.setPen( current ? tk.primaryText : tk.text );
-    const QRect textRect = b.rect.adjusted( 6, 2, -6, -2 );
+    const QRect textRect = columnLabelRect( b.rect );
     p.drawText( textRect, Qt::AlignLeft | Qt::AlignVCenter,
-                QFontMetrics( f ).elidedText( label, Qt::ElideRight, textRect.width() ) );
+                QFontMetrics( f ).elidedText( b.label, Qt::ElideRight,
+                                              qMax( 0, textRect.width() ) ) );
   }
 }
 
@@ -213,4 +244,31 @@ void SequenceFrameworkColumnView::mousePressEvent( QMouseEvent *event )
     return;
   setCurrentUnit( hit );
   QWidget::mousePressEvent( event );
+}
+
+void SequenceFrameworkColumnView::mouseMoveEvent( QMouseEvent *event )
+{
+  QString tip;
+  const QString id = unitAt( event->pos() );
+  if ( !id.isEmpty() )
+  {
+    for ( const Band &b : m_bands )
+    {
+      if ( b.unitId != id )
+        continue;
+      if ( columnLabelClipped( b.rect, b.label ) )
+        tip = b.label;
+      break;
+    }
+  }
+  if ( toolTip() != tip )
+    setToolTip( tip );
+  QWidget::mouseMoveEvent( event );
+}
+
+void SequenceFrameworkColumnView::leaveEvent( QEvent *event )
+{
+  if ( !toolTip().isEmpty() )
+    setToolTip( QString() );
+  QWidget::leaveEvent( event );
 }

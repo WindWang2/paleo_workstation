@@ -850,6 +850,7 @@ void PaleoMainWindow::showProjectSaveFeedback()
   button->setText(tr("保存图层编辑"));
   button->setPopupMode(QToolButton::InstantPopup);
   auto *menu = new QMenu(button);
+  menu->setToolTipsVisible(true);
   button->setMenu(menu);
   QStringList names;
   const auto session = m_projectSvc->sessionId();
@@ -868,8 +869,10 @@ void PaleoMainWindow::showProjectSaveFeedback()
       if (!commitPendingLayer(safe->id(), &error)) statusBar()->showMessage(tr("图层编辑未提交：%1").arg(error), 15000);
       else if (!id.startsWith("draft.")) statusBar()->showMessage(tr("已保存「%1」：%2").arg(name, summary), 8000);
     });
-    const auto disable = [menu, button, action] {
+    const QString ended = tr("「%1」的编辑已经结束，不能再提交").arg(layer->name());
+    const auto disable = [menu, button, action, ended] {
       action->setEnabled(false);
+      action->setToolTip(ended);
       const auto actions = menu->actions();
       if (std::none_of(actions.begin(), actions.end(), [](auto *item) { return item->isEnabled(); })) button->hide();
     };

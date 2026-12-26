@@ -73,6 +73,27 @@ inline QString filterDimLabel(FilterDim d)
   return QString();
 }
 
+// 状态下拉和 chip 显示阶段名；匹配仍按目录阶段码（RAW / DERIVED）。
+inline QString canonicalFilterStatus(const QString &value)
+{
+  const QString v = value.trimmed();
+  if (v.compare(QLatin1String("RAW"), Qt::CaseInsensitive) == 0 || v == QObject::tr("原始"))
+    return QStringLiteral("RAW");
+  if (v.compare(QLatin1String("DERIVED"), Qt::CaseInsensitive) == 0 || v == QObject::tr("派生"))
+    return QStringLiteral("DERIVED");
+  return v;
+}
+
+inline QString filterStatusLabel(const QString &value)
+{
+  const QString code = canonicalFilterStatus(value);
+  if (code == QLatin1String("RAW"))
+    return QObject::tr("原始");
+  if (code == QLatin1String("DERIVED"))
+    return QObject::tr("派生");
+  return value;
+}
+
 // ---- 单条件 ----------------------------------------------------------------
 struct FilterCondition
 {
@@ -85,10 +106,11 @@ struct FilterCondition
     return dim == o.dim && value == o.value && negate == o.negate;
   }
 
-  // chip 文案：「类型: well_log」「非 状态: DERIVED」。
+  // chip 文案：「类型: well_log」「非 状态: 原始」。状态码显示成阶段名。
   QString display() const
   {
-    const QString base = filterDimLabel(dim) + QStringLiteral(": ") + value;
+    const QString shown = dim == FilterDim::Status ? filterStatusLabel(value) : value;
+    const QString base = filterDimLabel(dim) + QStringLiteral(": ") + shown;
     return negate ? QObject::tr("非 ") + base : base;
   }
 
@@ -112,7 +134,8 @@ struct FilterCondition
         hit = row.effectiveType.compare(value, Qt::CaseInsensitive) == 0;
         break;
       case FilterDim::Status:
-        hit = row.status.compare(value, Qt::CaseInsensitive) == 0;
+        hit = canonicalFilterStatus(row.status).compare(
+                  canonicalFilterStatus(value), Qt::CaseInsensitive) == 0;
         break;
       case FilterDim::Role:
         hit = row.roles.contains(value, Qt::CaseInsensitive);

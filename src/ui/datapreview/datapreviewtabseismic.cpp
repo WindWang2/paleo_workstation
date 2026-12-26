@@ -199,6 +199,26 @@ QString backendStatusText(const seismic::SeismicBackendStatus &s, const QString 
   return text;
 }
 
+// 禁用时 tooltip 写原因；可用时保留用法说明（含续跑/重建话术）。
+QString transcodeButtonTip(bool paged, bool canTranscode, bool workspaceReady, bool readOnly,
+                           const QString &usageOverride = QString())
+{
+  const QString usage = !usageOverride.isEmpty()
+      ? usageOverride
+      : (paged
+             ? QObject::tr("转码为 .sf3p 分页工作区并构建 L1/L2 金字塔（可续跑）；"
+                           "提供瓦片渐进时间片与拖动粗/静止细的渐进 LOD。Auto 后端不自动启用，需显式选择")
+             : QObject::tr("将 SEG-Y 转码为 .sf3c 分片工作区（可续跑）；转码后切片与任意剖面走随机访问后端"));
+  if (canTranscode && !workspaceReady)
+    return usage;
+  if (readOnly)
+    return QObject::tr("工程只读，不能转码");
+  if (!canTranscode)
+    return QObject::tr("工作区路径不可用，不能转码");
+  return paged ? QObject::tr(".sf3p 分页工作区已就绪，不必再转码")
+               : QObject::tr(".sf3c 工作区已就绪，不必再转码");
+}
+
 }
 
 QWidget *DataPreviewTabs::buildSeismicContent(
@@ -406,7 +426,7 @@ QWidget *DataPreviewTabs::buildSeismicContent(
   // 后端并把状态写在 backendLabel 上。取消后两条通道都可续跑。 ----
   auto *btnTranscode = new QToolButton(timeBar);
   btnTranscode->setText(tr("转码工作区 (.sf3c)"));
-  btnTranscode->setToolTip(tr("将 SEG-Y 转码为 .sf3c 分片工作区（可续跑）；转码后切片与任意剖面走随机访问后端"));
+  btnTranscode->setToolTip(transcodeButtonTip(false, canTranscode, !workspace.readyChunk.isEmpty(), cat->refusesWrites()));
   btnTranscode->setEnabled(canTranscode && workspace.readyChunk.isEmpty());
   // D1.2/D1.6：断点探测——半成品给「继续转码」入口，旧版/损坏给「重建」提示
   if (auto *probeSvc = (m_doc ? m_doc->seismicTaskService() : nullptr))
@@ -416,16 +436,16 @@ QWidget *DataPreviewTabs::buildSeismicContent(
     {
       btnTranscode->setEnabled(canTranscode && workspace.readyChunk.isEmpty());
       btnTranscode->setText(tr("继续转码 (.sf3c)"));
-      btnTranscode->setToolTip(tr("检测到未完成的 .sf3c 工作区（%1）。点击继续，已写分片自动跳过")
-                                   .arg(wp.stateText()));
+      btnTranscode->setToolTip(transcodeButtonTip(false, canTranscode, !workspace.readyChunk.isEmpty(), cat->refusesWrites(),
+          tr("检测到未完成的 .sf3c 工作区（%1）。点击继续，已写分片自动跳过").arg(wp.stateText())));
     }
     else if (wp.exists && !wp.readable)
     {
       btnTranscode->setEnabled(canTranscode && workspace.readyChunk.isEmpty());
       btnTranscode->setText(tr("重建工作区 (.sf3c)"));
-      btnTranscode->setToolTip(tr("现有 .sf3c 工作区不可读（%1，格式版本 v%2）。再次转码将自动重建")
-                                   .arg(wp.error.isEmpty() ? tr("格式不支持") : wp.error)
-                                   .arg(wp.formatVersion));
+      btnTranscode->setToolTip(transcodeButtonTip(false, canTranscode, !workspace.readyChunk.isEmpty(), cat->refusesWrites(),
+          tr("现有 .sf3c 工作区不可读（%1，格式版本 v%2）。再次转码将自动重建")
+              .arg(wp.error.isEmpty() ? tr("格式不支持") : wp.error).arg(wp.formatVersion)));
     }
   }
   timeBarLay->addWidget(btnTranscode);
@@ -433,8 +453,8 @@ QWidget *DataPreviewTabs::buildSeismicContent(
   auto *btnPagedTranscode = new QToolButton(timeBar);
   btnPagedTranscode->setObjectName(QStringLiteral("btnPagedTranscode"));
   btnPagedTranscode->setText(tr("转码分页工作区 (.sf3p)"));
-  btnPagedTranscode->setToolTip(tr("转码为 .sf3p 分页工作区并构建 L1/L2 金字塔（可续跑）；"
-                                   "提供瓦片渐进时间片与拖动粗/静止细的渐进 LOD。Auto 后端不自动启用，需显式选择"));
+  btnPagedTranscode->setToolTip(transcodeButtonTip(true, canTranscode, !workspace.readyPaged.isEmpty(),
+                                                   cat->refusesWrites()));
   const QString pagedPathForButtons = workspace.pagedFile;
   btnPagedTranscode->setEnabled(canTranscode && workspace.readyPaged.isEmpty());
   if (auto *probeSvc = (m_doc ? m_doc->seismicTaskService() : nullptr))
@@ -444,8 +464,8 @@ QWidget *DataPreviewTabs::buildSeismicContent(
     {
       btnPagedTranscode->setEnabled(canTranscode && workspace.readyPaged.isEmpty());
       btnPagedTranscode->setText(tr("继续转码 (.sf3p)"));
-      btnPagedTranscode->setToolTip(tr("检测到未完成的 .sf3p 分页工作区（%1）。点击继续，已完成页自动跳过")
-                                        .arg(pp.stateText()));
+      btnPagedTranscode->setToolTip(transcodeButtonTip(true, canTranscode, !workspace.readyPaged.isEmpty(), cat->refusesWrites(),
+          tr("检测到未完成的 .sf3p 分页工作区（%1）。点击继续，已完成页自动跳过").arg(pp.stateText())));
     }
   }
   timeBarLay->addWidget(btnPagedTranscode);
@@ -546,7 +566,7 @@ QWidget *DataPreviewTabs::buildSeismicContent(
       if (!guard)
         return;
       // D1.4：质量报告挂按钮 tooltip（道数/覆盖率/丢弃率/值域）
-      guard->setToolTip(report.summaryLine());
+      guard->setToolTip(report.ok ? QObject::tr(".sf3c 工作区已就绪，不必再转码") : report.summaryLine());
       if (report.ok)
         PaleoNotify::information(guard, QObject::tr("转码完成"), report.summaryLine());
       else if (report.damagedTraces > 0)
@@ -608,7 +628,7 @@ QWidget *DataPreviewTabs::buildSeismicContent(
         [guard](const seismic::SeismicTranscodeReport &report) {
       if (!guard)
         return;
-      guard->setToolTip(report.summaryLine());
+      guard->setToolTip(report.ok ? QObject::tr(".sf3p 分页工作区已就绪，不必再转码") : report.summaryLine());
       if (report.ok)
         PaleoNotify::information(guard, QObject::tr("分页转码完成"), report.summaryLine());
     });

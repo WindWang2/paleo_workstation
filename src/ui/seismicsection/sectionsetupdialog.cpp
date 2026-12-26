@@ -19,6 +19,7 @@
 #include <cmath>
 
 SectionSetupDialog::SectionSetupDialog(QWidget *parent) : QDialog(parent) {
+  setAttribute(Qt::WA_AlwaysShowToolTips);
   setObjectName("sectionSetupDialog");
   setWindowTitle(tr("连井剖面与时深对齐"));
   paleo::ui::resizeWithinScreen(this, 760, 600);  // #854
@@ -54,9 +55,11 @@ SectionSetupDialog::SectionSetupDialog(QWidget *parent) : QDialog(parent) {
   }
   auto *build = new QPushButton(tr("按顺序生成连井剖面"), this);
   build->setObjectName("buildWellSection");
+  build->setAttribute(Qt::WA_AlwaysShowToolTips);
   left->addWidget(build);
   auto *draw = new QPushButton(tr("地图绘制任意折线"), this);
   draw->setObjectName("drawArbitrarySection");
+  draw->setAttribute(Qt::WA_AlwaysShowToolTips);
   left->addWidget(draw);
   auto *clear = new QPushButton(tr("清除剖面连线"), this);
   clear->setObjectName("clearSectionRoute");
@@ -64,6 +67,7 @@ SectionSetupDialog::SectionSetupDialog(QWidget *parent) : QDialog(parent) {
   left->addWidget(clear);
   auto *reorder = new QPushButton(tr("按空间关系重排"), this);
   reorder->setObjectName("spatialReorderBtn");
+  reorder->setAttribute(Qt::WA_AlwaysShowToolTips);
   reorder->setToolTip(tr("对勾选井按井位空间关系自动排序：最近邻链或沿主轴投影"));
   auto *reorderMenu = new QMenu(reorder);
   auto *nearestAct = reorderMenu->addAction(tr("最近邻链（从最西端起贪心连接）"));
@@ -101,6 +105,7 @@ SectionSetupDialog::SectionSetupDialog(QWidget *parent) : QDialog(parent) {
   form->addRow(tr("整体时间平移"), m_shift);
   auto *apply = new QPushButton(tr("应用到当前剖面"), right);
   apply->setObjectName("applyAlignment");
+  apply->setAttribute(Qt::WA_AlwaysShowToolTips);
   form->addRow(apply);
   auto *note = new QLabel(tr("正值向下平移。分层优先 TVD，测井按 "
                              "MD。井道叠加需要有效时深及一致的地震时间基准。"
@@ -132,6 +137,7 @@ SectionSetupDialog::SectionSetupDialog(QWidget *parent) : QDialog(parent) {
   loadRow->addWidget(m_saved, 1);
   auto *load = new QPushButton(tr("恢复剖面版本"), this);
   load->setObjectName("restoreSectionSession");
+  load->setAttribute(Qt::WA_AlwaysShowToolTips);
   loadRow->addWidget(load);
   m_message = new QLabel(this);
   m_message->setObjectName("sectionSetupMessage");
@@ -238,9 +244,21 @@ void SectionSetupDialog::updateActions(){
   auto *build=findChild<QPushButton *>("buildWellSection");
   build->setEnabled(m_seismicReady&&selected>=2);
   build->setToolTip(!m_seismicReady?tr("地震体及测网就绪后可生成剖面"):selected<2?tr("至少勾选两口坐标不同的井"):tr("按列表从上到下生成剖面"));
-  findChild<QPushButton *>("drawArbitrarySection")->setEnabled(m_seismicReady);
-  findChild<QPushButton *>("restoreSectionSession")->setEnabled(m_seismicReady&&m_saved->count()>0);
-  findChild<QPushButton *>("spatialReorderBtn")->setEnabled(selected>=2);
+  auto *draw=findChild<QPushButton *>("drawArbitrarySection");
+  draw->setEnabled(m_seismicReady);
+  draw->setToolTip(m_seismicReady ? tr("在地图上绘制任意折线作为剖面路线")
+                                  : tr("地震体及测网就绪后可在地图绘制剖面"));
+  auto *restore=findChild<QPushButton *>("restoreSectionSession");
+  const bool canRestore=m_seismicReady&&m_saved->count()>0;
+  restore->setEnabled(canRestore);
+  restore->setToolTip(!m_seismicReady ? tr("地震体及测网就绪后可恢复剖面版本")
+                      : m_saved->count()>0 ? tr("恢复所选已保存的剖面版本")
+                                           : tr("工程尚无已保存的剖面版本"));
+  auto *reorder=findChild<QPushButton *>("spatialReorderBtn");
+  reorder->setEnabled(selected>=2);
+  reorder->setToolTip(selected>=2
+      ? tr("对勾选井按井位空间关系自动排序：最近邻链或沿主轴投影")
+      : tr("至少勾选两口井后才能按空间关系重排"));
 }
 void SectionSetupDialog::setMessage(const QString &text) {
   m_message->setText(text);
@@ -249,7 +267,10 @@ void SectionSetupDialog::showWell() {
   const auto row = m_wells->currentItem()
                        ? m_wells->currentItem()->data(Qt::UserRole).toMap()
                        : QVariantMap();
-  findChild<QPushButton *>("applyAlignment")->setEnabled(!row.isEmpty());
+  auto *apply=findChild<QPushButton *>("applyAlignment");
+  apply->setEnabled(!row.isEmpty());
+  apply->setToolTip(row.isEmpty() ? tr("请先在左侧选择一口井")
+                                  : tr("把对齐方式、近似速度和时间平移应用到选中井"));
   m_velocity->setToolTip(tr("仅常速近似模式使用此速度"));
   m_status->setText(row.isEmpty() ? tr("请选择有曲线的井；读取完成后列表显示可选井")
                                   : row.value("name").toString() + " · " +

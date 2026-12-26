@@ -9,6 +9,7 @@
 #include "wellsectiondialogs.h"
 #include "workflow/wellsectionworkflow.h"
 
+#include <QFontMetrics>
 #include <QHash>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -54,8 +55,8 @@ fromStoreOverrides(const QVector<metadata::WellSectionLinkOverride> &in) {
   return out;
 }
 
-// 井网预览：井点 + 各剖面折线（按剖面取色），交点井（多条剖面共用）画
-// 主色描边放大点。坐标系 = choices 井位归一到部件矩形（等比）。
+// 井网预览：井点 + 各剖面折线（按剖面取色）。交点井不用主色，改用色板
+// 已有数据色并在井名前标「交点」。坐标系 = choices 井位归一到部件矩形（等比）。
 class FencePreview : public QWidget
 {
   public:
@@ -152,15 +153,27 @@ class FencePreview : public QWidget
                 continue;
             const QPointF pt(mapX(c.x), mapY(c.y));
             const bool shared = dups.contains(c.id);
-            p.setPen(QPen(shared ? PaleoTheme::tokens().primary
-                                 : PaleoTheme::tokens().text,
-                          shared ? 2.0 : 1.0));
-            p.setBrush(QBrush(shared ? PaleoTheme::tokens().primary
-                                     : PaleoTheme::tokens().text));
+            // 交点井：色板第二色（数据符号，非 primary）+「交点」文字，不靠主色分类。
+            const QColor mark = shared ? palette.at(1) : PaleoTheme::tokens().text;
+            p.setPen(QPen(mark, shared ? 2.0 : 1.0));
+            p.setBrush(QBrush(mark));
             p.drawEllipse(pt, shared ? 4.5 : 3.0, shared ? 4.5 : 3.0);
+            const QString label =
+                shared ? QObject::tr("交点 %1").arg(c.name) : c.name;
             p.setPen(PaleoTheme::tokens().textMuted);
-            p.drawText(QRectF(pt.x() + 6, pt.y() - 8, 60, 14),
-                       Qt::AlignLeft | Qt::AlignVCenter, c.name);
+            const QFontMetrics fm(p.font());
+            const qreal th = fm.height();
+            const qreal tw = fm.horizontalAdvance(label) + 2.0;
+            qreal tx = pt.x() + 6.0;
+            if (tx + tw > width() - 2.0)
+                tx = qMax(2.0, pt.x() - 6.0 - tw);
+            qreal ty = pt.y() - th * 0.5;
+            if (ty < 1.0)
+                ty = 1.0;
+            else if (ty + th > height() - 1.0)
+                ty = qMax(1.0, height() - 1.0 - th);
+            p.drawText(QRectF(tx, ty, tw, th), Qt::AlignLeft | Qt::AlignVCenter,
+                       label);
         }
     }
 

@@ -556,7 +556,7 @@ void Seismic3DViewPanel::requestSliceUpdate(SeismicSliceSlot slot, SgySliceType 
                                       image->width * 4, QImage::Format_RGBA8888);
                     const int fs = slot == SeismicSliceSlot::Crossline ? 1 : (slot == SeismicSliceSlot::Time ? 2 : 0);
                     guard->fallback_->setSlice(fs, qimg.copy(),
-                                               QStringLiteral("%1 %2").arg(fs == 0 ? "IL" : (fs == 1 ? "XL" : "T")).arg(index),
+                                               (fs == 0 ? tr("纵测线 IL %1") : fs == 1 ? tr("横测线 XL %1") : tr("时间切片 Z %1")).arg(index),
                                                guard->agentBridge().contentRevision(),
                                                guard->agentBridge().cacheRevisionAt(int(si)),
                                                guard->agentBridge().state().renderRevision);
@@ -618,7 +618,7 @@ void Seismic3DViewPanel::requestSliceUpdate(SeismicSliceSlot slot, SgySliceType 
                                   image.width * 4, QImage::Format_RGBA8888);
                 const int fs = slot == SeismicSliceSlot::Crossline ? 1 : (slot == SeismicSliceSlot::Time ? 2 : 0);
                 fallback_->setSlice(fs, qimg.copy(),
-                                    QStringLiteral("%1 %2").arg(fs == 0 ? "IL" : (fs == 1 ? "XL" : "T")).arg(index),
+                                    (fs == 0 ? tr("纵测线 IL %1") : fs == 1 ? tr("横测线 XL %1") : tr("时间切片 Z %1")).arg(index),
                                     agentBridge().contentRevision(), agentBridge().cacheRevisionAt(int(si)),
                                     agentBridge().state().renderRevision);
             }
@@ -1083,7 +1083,7 @@ bool Seismic3DViewPanel::recolorizeSlice(SeismicSliceSlot slot) {
                           img.width, img.height, img.width * 4, QImage::Format_RGBA8888);
         const int fs = slot == SeismicSliceSlot::Crossline ? 1 : (slot == SeismicSliceSlot::Time ? 2 : 0);
         fallback_->setSlice(fs, qimg.copy(),
-                            QStringLiteral("%1 %2").arg(fs == 0 ? "IL" : (fs == 1 ? "XL" : "T")).arg(cachedIndex_[si]),
+                            (fs == 0 ? tr("纵测线 IL %1") : fs == 1 ? tr("横测线 XL %1") : tr("时间切片 Z %1")).arg(cachedIndex_[si]),
                             agentBridge().contentRevision(), agentBridge().cacheRevisionAt(int(si)),
                             viewport_->agentBridge().noteRenderRequested());
         return true;

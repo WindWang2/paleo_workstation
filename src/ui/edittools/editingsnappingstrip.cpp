@@ -286,15 +286,28 @@ void EditingSnappingStrip::setActiveLayerId(const QString &layerId)
   if (m_activeLayerId == layerId)
     return;
   m_activeLayerId = layerId;
-  m_inspectBtn->setEnabled(m_topologyGuard && !m_activeLayerId.isEmpty());
+  syncInspectButton();
   updateIssueBadge(0, false);
+}
+
+void EditingSnappingStrip::syncInspectButton()
+{
+  const bool hasLayer = !m_activeLayerId.isEmpty();
+  const bool ready = m_topologyGuard && hasLayer;
+  m_inspectBtn->setEnabled(ready);
+  if (ready)
+    m_inspectBtn->setToolTip(tr("检查当前编辑图层的几何有效性与重叠"));
+  else if (!hasLayer)
+    m_inspectBtn->setToolTip(tr("请先选择要质检的编辑图层。"));
+  else
+    m_inspectBtn->setToolTip(tr("拓扑质检尚未就绪。"));
 }
 
 void EditingSnappingStrip::refreshFromServices()
 {
   syncFromSnappingService();
   syncFromTopologyGuard();
-  m_inspectBtn->setEnabled(m_topologyGuard && !m_activeLayerId.isEmpty());
+  syncInspectButton();
 }
 
 void EditingSnappingStrip::rebuildSnapLayersMenu()

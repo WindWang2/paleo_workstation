@@ -1,6 +1,7 @@
 // 层：视图
 #include "workflow/projectopen.h"
 #include "paleomainwindow.h"
+#include "actionmirror.h"
 #include "dialogs/projectsetupdialog.h"
 #include "dialogs/dataserviceimportwizard.h"
 #include "../workflow/projectsetup.h"
@@ -78,8 +79,17 @@ void PaleoMainWindow::attachProjectSetupAction(QMenu *menu)
   routeCommand(copy, QStringLiteral("project.copyToDataVolume"));
   auto *action = menu->addAction(tr("工程资料设置…"));
   action->setObjectName(QStringLiteral("projectSourcesAction"));
+  action->setToolTip(tr("补充或调整当前工程的资料来源"));
+  menu->setToolTipsVisible(true);
   connect(menu, &QMenu::aboutToShow, this, [this, action] {
-    action->setEnabled(m_projectSvc && !m_projectSvc->projectPath().isEmpty() && !m_projectSvc->isOpening() && !isProjectReadOnly());
+    QString reason;
+    if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
+      reason = tr("请先打开工程");
+    else if (m_projectSvc->isOpening())
+      reason = tr("工程正在打开，请稍候");
+    else if (isProjectReadOnly())
+      reason = tr("工程处于只读模式");
+    PaleoActionMirror::applyGate(action, reason);
   });
   routeCommand(action, QStringLiteral("project.sources")); // 处理器见 paleomainwindow_commands.cpp
 }

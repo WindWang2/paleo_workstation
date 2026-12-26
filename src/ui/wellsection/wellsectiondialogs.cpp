@@ -172,7 +172,8 @@ WellSectionWellsDialog::WellSectionWellsDialog(
   auto *btnRow = new QHBoxLayout;
   auto *mapBtn = new QPushButton(tr("地图选中"), this);
   mapBtn->setObjectName(QStringLiteral("wellSectionPickMapButton"));
-  mapBtn->setToolTip(tr("勾选并追加地图上选中的井"));
+  mapBtn->setToolTip(mapSelection.isEmpty() ? tr("地图或图层树没有选中井")
+                                          : tr("勾选并追加地图上选中的井"));
   mapBtn->setEnabled(!mapSelection.isEmpty());
   auto *sortBtn = new QPushButton(tr("按井位排序"), this);
   sortBtn->setObjectName(QStringLiteral("wellSectionPickSortButton"));

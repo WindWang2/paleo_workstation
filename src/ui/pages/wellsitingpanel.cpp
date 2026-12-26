@@ -385,6 +385,7 @@ void WellSitingPanel::buildEvaluationSection( QVBoxLayout *lay )
     if ( auto *label = findChild<QLabel *>( QStringLiteral( "sitingEvalLabel" ) ) )
       label->setText( tr( "评估已取消" ) );
   } );
+  syncComputeButtons();
 }
 
 void WellSitingPanel::connectAsyncResults()
@@ -464,8 +465,39 @@ void WellSitingPanel::setComputeBusy( const QString &buttonName, bool busy )
     m_computeBusy.insert( buttonName );
   else
     m_computeBusy.remove( buttonName );
-  if ( auto *btn = findChild<QPushButton *>( buttonName ) )
-    btn->setEnabled( !busy && !m_evalBusy );
+  syncComputeButtons();
+}
+
+void WellSitingPanel::syncComputeButtons()
+{
+  const auto usage = [this]( const QString &name ) {
+    if ( name == QLatin1String( "sitingRunButton" ) )
+      return tr( "按井控半径和采样格宽诊断覆盖空洞" );
+    if ( name == QLatin1String( "sitingGenButton" ) )
+      return tr( "按当前参数生成布井候选点" );
+    return tr( "按当前计划井重新计算方案评估" );
+  };
+  const auto why = [this, usage]( const QString &name ) {
+    if ( m_evalBusy )
+      return tr( "评估计算中——请等待或取消" );
+    if ( m_computeBusy.contains( name ) )
+    {
+      if ( name == QLatin1String( "sitingRunButton" ) )
+        return tr( "覆盖诊断计算中——请等待结束" );
+      if ( name == QLatin1String( "sitingGenButton" ) )
+        return tr( "候选生成计算中——请等待结束" );
+      return tr( "计算进行中——请等待结束" );
+    }
+    return usage( name );
+  };
+  for ( const QString &name : { QStringLiteral( "sitingRunButton" ),
+                                QStringLiteral( "sitingGenButton" ),
+                                QStringLiteral( "sitingEvalButton" ) } )
+    if ( auto *btn = findChild<QPushButton *>( name ) )
+    {
+      btn->setEnabled( !m_evalBusy && !m_computeBusy.contains( name ) );
+      btn->setToolTip( why( name ) );
+    }
 }
 
 void WellSitingPanel::refreshDiagnosisLabels()
@@ -759,11 +791,7 @@ void WellSitingPanel::setEvalBusy( bool busy )
   if ( auto *bar = findChild<QProgressBar *>( QStringLiteral( "sitingEvalProgress" ) ) )
     bar->setVisible( busy );
   // 忙期禁掉会触发同类重算的动作；计划井增删改名仍可用（新意图走待办补跑）。
-  for ( const QString &name : { QStringLiteral( "sitingRunButton" ),
-                                QStringLiteral( "sitingGenButton" ),
-                                QStringLiteral( "sitingEvalButton" ) } )
-    if ( auto *btn = findChild<QPushButton *>( name ) )
-      btn->setEnabled( !busy && !m_computeBusy.contains( name ) );
+  syncComputeButtons();
   // finding-135：保存方案纳入忙期禁用清单——它内部会同步重算全场指标（与在飞
   // 评估重复采样、冻结界面）。解除忙态时按「有无计划井」恢复其启用条件（与
   // refreshPlannedTable 同口径），避免清空计划井后残留启用。

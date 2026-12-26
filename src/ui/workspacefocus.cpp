@@ -103,8 +103,11 @@ public:
       exit();
       if (auto *shell = m_window->workbenchShell()) {
         shell->setInspectorVisible(true);
-        if (shell->inspector())
-          shell->inspector()->setCurrentTab(paleo::chrome::WorkbenchInspector::TaskTab);
+        if (shell->inspector()) {
+          // 页签是「属性 | 任务 | 证据」。当前选中在属性页，不打开任务空态。
+          shell->inspector()->setCurrentTab(
+              paleo::chrome::WorkbenchInspector::PropertiesTab);
+        }
         return;
       }
       if (auto *dock = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(

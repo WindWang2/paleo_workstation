@@ -84,6 +84,8 @@ void FaultManagerPanel::setUndoReadOnly(bool readOnly)
     if (readOnly)
         cancelCutDraw();
     m_btnDrawCut->setEnabled(!readOnly);
+    m_btnDrawCut->setToolTip(readOnly ? tr("工程只读，不能绘制切割")
+                                      : tr("在层位平面图上绘制选中断层的切割多边形"));
     refreshUndoActions();
 }
 

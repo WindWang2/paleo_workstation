@@ -69,6 +69,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT WellSitingPanel : public QWidget
     void setEvalBusy( bool busy );
     void applyEvaluation( const QVariantMap &evaluation );
     void setComputeBusy( const QString &buttonName, bool busy );
+    void syncComputeButtons();
     void connectAsyncResults();
     WellSitingWorkflow *m_wf = nullptr;
     PaleoCoordinateEditor *m_pointEditor = nullptr;

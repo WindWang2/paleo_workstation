@@ -182,6 +182,9 @@ QVariantMap SeismicClusterInterpretation::chooseManual(MappingWorkbench *workben
     const auto row = patch->currentData().toMap();
     const bool hasCluster = row.value("cluster_id").toInt() > 0;
     whole->setEnabled(hasCluster);
+    whole->setToolTip(hasCluster
+        ? tr("把这次微相调整应用到与当前图斑同一簇的所有图斑。")
+        : tr("当前图斑不属于任何簇，不能应用到同簇。"));
     if (!hasCluster) {
       const QSignalBlocker quiet(whole);
       whole->setChecked(false);

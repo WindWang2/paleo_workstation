@@ -9,6 +9,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
+#include <QStringList>
 #include <QVBoxLayout>
 
 TimeDepthAlignmentDialog::TimeDepthAlignmentDialog(const QVariantMap &options,QWidget *parent):QDialog(parent){
@@ -62,5 +63,17 @@ TimeDepthAlignmentDialog::TimeDepthAlignmentDialog(const QVariantMap &options,QW
 void TimeDepthAlignmentDialog::setMessage(const QString &message){m_message->setText(message);}
 void TimeDepthAlignmentDialog::updateSave(){
   bool checked=false;for(int i=0;i<m_sources->count();++i)checked|=m_sources->item(i)->checkState()==Qt::Checked;
-  m_save->setEnabled(m_writable&&checked&&m_unit->currentIndex()>0&&m_type->currentIndex()>0&&m_sign->currentIndex()>0&&!m_reference->text().trimmed().isEmpty());
+  QStringList missing;
+  if(!m_writable)missing<<tr("工程为只读，不能保存");
+  if(m_sources->count()==0)missing<<tr("所选井没有数据服务时深来源");
+  else if(!checked)missing<<tr("未勾选时深来源");
+  if(m_unit->currentIndex()<=0)missing<<tr("未选择时间单位");
+  if(m_type->currentIndex()<=0)missing<<tr("未选择单／双程");
+  if(m_sign->currentIndex()<=0)missing<<tr("未选择时间正方向");
+  if(m_reference->text().trimmed().isEmpty())missing<<tr("未填写共同时间基准");
+  const bool ok=missing.isEmpty();
+  m_save->setEnabled(ok);
+  const QString reason=missing.join(tr("；"));
+  m_save->setToolTip(ok?tr("保存来源与时间基准"):reason);
+  setMessage(ok?QString():reason);
 }

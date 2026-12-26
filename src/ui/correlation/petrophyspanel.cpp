@@ -354,6 +354,8 @@ void PetroPhysPanel::syncEnabledState()
 {
   m_btnCompute->setEnabled(!m_busy);
   m_btnCancel->setEnabled(m_busy);
+  m_btnCancel->setToolTip(m_busy ? tr("取消在途批任务（已完成井成果保留）")
+                                 : tr("当前没有在途计算"));
 }
 
 } // namespace paleo::petrophys

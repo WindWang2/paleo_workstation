@@ -46,6 +46,7 @@ private:
   void syncFromSnappingService();
   void syncFromTopologyGuard();
   void updateIssueBadge(int count, bool checked);
+  void syncInspectButton();
 
   QPointer<QgisSnappingService> m_snappingSvc;
   QPointer<QgisTopologyGuard> m_topologyGuard;

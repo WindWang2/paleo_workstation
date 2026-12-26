@@ -558,7 +558,7 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
                 p.setPen(tok.textMuted);
                 if (tk.isMajor) {
                     p.drawLine(QPointF(tk.pixelPos, m_topMargin - 12.0), QPointF(tk.pixelPos, m_topMargin));
-                    const QString xlLabel = QStringLiteral("XL %1").arg(qRound(tk.value));
+                    const QString xlLabel = tr("XL %1").arg(qRound(tk.value));
                     const QFontMetrics fm(monoFont);
                     const int tw = fm.horizontalAdvance(xlLabel);
                     p.setPen(tok.text);
@@ -611,9 +611,9 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
                 QString distLabel;
                 if (std::abs(tk.value) >= 1000.0) {
                   distLabel =
-                      QStringLiteral("%1 km").arg(tk.value / 1000.0, 0, 'f', 1);
+                      tr("%1 km").arg(tk.value / 1000.0, 0, 'f', 1);
                 } else {
-                  distLabel = QStringLiteral("%1 m").arg(qRound(tk.value));
+                  distLabel = tr("%1 m").arg(qRound(tk.value));
                 }
                 const QFontMetrics fm(monoFont);
                 const int tw = fm.horizontalAdvance(distLabel);
@@ -654,7 +654,7 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
                 p.setPen(tok.textMuted);
                 if (tk.isMajor) {
                     p.drawLine(QPointF(m_leftMargin - 10.0, py), QPointF(m_leftMargin, py));
-                    const QString label = QStringLiteral("IL %1").arg(qRound(tk.value));
+                    const QString label = tr("IL %1").arg(qRound(tk.value));
                     const QFontMetrics fm(monoFont);
                     const int tw = fm.horizontalAdvance(label);
                     p.setPen(tok.text);
@@ -842,7 +842,7 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
             p.setPen(PaleoTheme::tokens().successText);
             p.drawLine(QPointF(depthAxisX, py), QPointF(depthAxisX + 4.0, py));
             p.setPen(PaleoTheme::tokens().textMuted);
-            p.drawText(QRectF(depthAxisX + 5.0, py - 6.0, 26.0, 12.0), Qt::AlignLeft,
+            p.drawText(QRectF(depthAxisX + 5.0, py - 6.0, std::max(0, colorBarX - depthAxisX - 5), 12.0), Qt::AlignLeft,
                        QStringLiteral("%1").arg(qRound(tk.value)));
         }
     }}

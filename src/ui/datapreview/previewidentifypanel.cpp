@@ -119,11 +119,13 @@ PreviewIdentifyPanel::PreviewIdentifyPanel( QWidget *parent )
            } );
   lay->addWidget( m_attrTable, 1 );
 
-  m_emptyLabel = new QLabel( QObject::tr( "未命中任何要素" ), this );
+  m_emptyLabel = new QLabel( QObject::tr( "在地图上点选，查看命中的要素" ), this );
   m_emptyLabel->setObjectName( QStringLiteral( "identifyEmptyLabel" ) );
   m_emptyLabel->setAlignment( Qt::AlignCenter );
+  m_emptyLabel->setWordWrap( true );
   PaleoTheme::styleMutedCaption(m_emptyLabel);
-  m_emptyLabel->setVisible( false );
+  m_resultList->setVisible( false );
+  m_attrTable->setVisible( false );
   lay->addWidget( m_emptyLabel, 1 );
 }
 
@@ -134,6 +136,7 @@ void PreviewIdentifyPanel::setResults( const QVector<PreviewIdentifyResult> &res
   m_attrTable->setRowCount( 0 );
   if ( results.isEmpty() )
   {
+    m_emptyLabel->setText( QObject::tr( "未命中任何要素" ) );
     m_emptyLabel->setVisible( true ); // D7.6 空命中反馈
     m_resultList->setVisible( false );
     m_attrTable->setVisible( false );

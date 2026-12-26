@@ -3,6 +3,8 @@
 #include "trackconfigdialog.h"
 #include "../windowsizing_internal.h"
 
+#include <QCoreApplication>
+
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
@@ -24,18 +26,18 @@ namespace WellComposite
 // 预置颜色集（D1.6「颜色集」）：经典测井 / 高对比 / 柔和三套，每套 4 槽
 struct ColorPaletteDef
 {
-  QString name;
+  const char *name;
   QColor colors[4];
 };
 
 static const ColorPaletteDef kPalettes[] = {
-    {QStringLiteral("经典测井"),
+    {QT_TRANSLATE_NOOP("WellComposite::TrackConfigDialog", "经典测井"),
      {QColor(QStringLiteral("#2E7D32")), QColor(QStringLiteral("#D32F2F")),
       QColor(QStringLiteral("#0288D1")), QColor(QStringLiteral("#7B1FA2"))}},
-    {QStringLiteral("高对比"),
+    {QT_TRANSLATE_NOOP("WellComposite::TrackConfigDialog", "高对比"),
      {QColor(QStringLiteral("#000000")), QColor(QStringLiteral("#E53935")),
       QColor(QStringLiteral("#1B73D0")), QColor(QStringLiteral("#F29900"))}},
-    {QStringLiteral("柔和"),
+    {QT_TRANSLATE_NOOP("WellComposite::TrackConfigDialog", "柔和"),
      {QColor(QStringLiteral("#66BB6A")), QColor(QStringLiteral("#EF7777")),
       QColor(QStringLiteral("#64B5F6")), QColor(QStringLiteral("#BA68C8"))}},
 };
@@ -44,7 +46,7 @@ QStringList TrackConfigDialog::paletteNames()
 {
   QStringList names;
   for (const auto &p : kPalettes)
-    names << p.name;
+    names << QCoreApplication::translate("WellComposite::TrackConfigDialog", p.name);
   return names;
 }
 
@@ -83,6 +85,7 @@ void TrackConfigDialog::buildUi()
   if (typeIdx >= 0)
     m_typeCombo->setCurrentIndex(typeIdx);
   m_typeCombo->setEnabled(false); // 既有道改类型 = 删旧建新（右键菜单「新建道」路径），此处禁改防误触
+  m_typeCombo->setToolTip(tr("已有道不能改类型。要换类型，请用右键菜单「新建道」再建一条"));
   form->addRow(tr("道类型:"), m_typeCombo);
 
   m_titleEdit = new QLineEdit(m_initial.title, this);

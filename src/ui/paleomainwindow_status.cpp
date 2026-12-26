@@ -26,11 +26,10 @@
 
 namespace {
 // 保存确认后直到工程接管结束，阻止旧工程收到新的编辑输入。
-// 绘制、计时器、关闭事件和仍可用的取消按钮保持响应。
+// 绘制、计时器、关闭，以及 WA_AlwaysShowToolTips 按钮保持响应（置灰也要能看原因）。
 class ProjectOpenInputGuard final : public QObject {
 public:
-  ProjectOpenInputGuard(QWidget *window, QWidget *cancel)
-    : QObject(window), m_window(window), m_cancel(cancel) {}
+  explicit ProjectOpenInputGuard(QWidget *window) : QObject(window), m_window(window) {}
   void setActive(bool active) { m_active = active; }
 protected:
   bool eventFilter(QObject *receiver, QEvent *event) override {
@@ -49,7 +48,8 @@ protected:
     // QObject ownership also reaches modeless project dialogs and their shortcuts.
     QObject *owner = receiver;
     while (owner && owner != m_window.data()) {
-      if (owner == m_cancel.data() && m_cancel->isEnabled())
+      if (const auto *widget = qobject_cast<QWidget *>(owner);
+          widget && widget->testAttribute(Qt::WA_AlwaysShowToolTips))
         return false;
       owner = owner->parent();
     }
@@ -61,9 +61,19 @@ protected:
   }
 private:
   QPointer<QWidget> m_window;
-  QPointer<QWidget> m_cancel;
   bool m_active = false;
 };
+
+QString startupButtonUsage(const QWidget *button)
+{
+  const QString name = button ? button->objectName() : QString();
+  if (name == QLatin1String("newProjectButton"))
+    return QCoreApplication::translate("PaleoCommands", "新建空白工程并设置资料来源");
+  if (name == QLatin1String("openProjectButton"))
+    return QCoreApplication::translate("PaleoCommands", "打开 .paleo / QGIS 工程");
+  return QCoreApplication::translate(
+      "PaleoCommands", "选择工区目录：已有工程直接打开，否则在目录内建工程并导入");
+}
 }
 
 // 状态栏族（原行序 883-1011；错误胶囊/ErrorHub 同步两段由 wireErrorHubStatus
@@ -175,32 +185,51 @@ void PaleoMainWindow::buildStatusBar()
     cancelOpen->setObjectName(QStringLiteral("cancelProjectOpenButton"));
     cancelOpen->setText(tr("取消打开"));
     cancelOpen->setAutoRaise(true);
+    cancelOpen->setAttribute(Qt::WA_AlwaysShowToolTips);
+    const QString cancelTip = tr("取消正在进行的工程打开");
+    const QString cancelLateTip = tr("正在接管图层与恢复视图，此阶段不能再取消");
+    cancelOpen->setToolTip(cancelTip);
     statusBar()->addPermanentWidget(openStatus);
     statusBar()->addPermanentWidget(openProgress);
     statusBar()->addPermanentWidget(cancelOpen);
     openStatus->hide(); openProgress->hide(); cancelOpen->hide();
-    auto *inputGuard = new ProjectOpenInputGuard(this, cancelOpen);
+    auto *inputGuard = new ProjectOpenInputGuard(this);
     qApp->installEventFilter(inputGuard);
+    const auto applyStartupButtons = [this](bool opening) {
+      for (auto *button : {m_openProjectButton.data(), m_newProjectButton.data(),
+                           m_importFromFolderButton.data()}) {
+        if (!button)
+          continue;
+        button->setAttribute(Qt::WA_AlwaysShowToolTips);
+        if (!button->property("paleoUsageTip").isValid())
+          button->setProperty("paleoUsageTip", startupButtonUsage(button));
+        button->setEnabled(!opening);
+        button->setToolTip(opening ? tr("工程正在打开，请稍候")
+                                   : button->property("paleoUsageTip").toString());
+      }
+    };
+    applyStartupButtons(m_projectSvc->isOpening());
     connect(cancelOpen, &QToolButton::clicked, m_projectSvc, &QgisProjectService::cancelOpen);
     connect(m_projectSvc, &QgisProjectService::openActiveChanged, this,
-            [this, openStatus, openProgress, cancelOpen, inputGuard](bool active) {
+            [this, openStatus, openProgress, cancelOpen, inputGuard, cancelTip, applyStartupButtons](bool active) {
       inputGuard->setActive(active);
       openStatus->setVisible(active); openProgress->setVisible(active); cancelOpen->setVisible(active);
       if (active) {
         openProgress->setValue(0);
         cancelOpen->setEnabled(true);
+        cancelOpen->setToolTip(cancelTip);
         cancelOpen->setFocus(Qt::OtherFocusReason);
       }
-      for (auto *button : {m_openProjectButton.data(), m_newProjectButton.data(), m_importFromFolderButton.data()})
-        if (button)
-          button->setEnabled(!active);
+      applyStartupButtons(active);
     });
     connect(m_projectSvc, &QgisProjectService::openProgress, this,
-            [openStatus, openProgress, cancelOpen](int percent, const QString &status) {
+            [openStatus, openProgress, cancelOpen, cancelTip, cancelLateTip](int percent, const QString &status) {
       openProgress->setValue(percent);
       openStatus->setText(status);
       openStatus->setToolTip(status);
-      cancelOpen->setEnabled(percent < 85);
+      const bool canCancel = percent < 85;
+      cancelOpen->setEnabled(canCancel);
+      cancelOpen->setToolTip(canCancel ? cancelTip : cancelLateTip);
     });
     connect(m_projectSvc, &QgisProjectService::openFinished, this, [this](bool success) {
       statusBar()->showMessage(success ? tr("工程打开完成") : m_projectSvc->lastOpenCancelled()

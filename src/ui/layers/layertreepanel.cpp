@@ -361,7 +361,7 @@ QWidget *LayerTreePanel::buildFilterRow()
 
 void LayerTreePanel::buildContextMenu()
 {
-  m_menu = new QMenu(m_view);
+  m_menu = new QMenu(m_view); m_menu->setToolTipsVisible(true);
   m_addLayerAction = m_menu->addAction(PaleoIcons::qgisTheme(QStringLiteral("mActionAddLayer.svg")), tr("引入辅助 / 参考图层…"));
   m_addLayerAction->setObjectName(QStringLiteral("layerTreeAddLayerAction"));
   connect(m_addLayerAction, &QAction::triggered, this, &LayerTreePanel::addLayerRequested); m_menu->addSeparator();
@@ -415,7 +415,6 @@ void LayerTreePanel::buildContextMenu()
 
   m_graphAction = m_menu->addAction(tr("资料关联 / 成果追溯"));
   m_graphAction->setObjectName(QStringLiteral("layerTreeDataGraphAction"));
-  m_graphAction->setToolTip(tr("查看该图层登记的资料版本、输入文件与生成证据"));
   connect(m_menu, &QMenu::aboutToShow, this, [this] {
     m_graphAction->setProperty("graphTarget", m_graphAction->data());
   });
@@ -616,7 +615,8 @@ void LayerTreePanel::updatePaleoActionStates()
   }
   const QString graphId = layer ? layer->customProperty(QStringLiteral("paleoLayerId")).toString() : QString();
   m_graphAction->setEnabled(!graphId.isEmpty()); m_graphAction->setData(graphId);
-  m_propertiesAction->setEnabled(layer != nullptr);
+  m_graphAction->setToolTip(graphId.isEmpty() ? (layer ? tr("该图层没有资料编号，不能查看资料关联") : tr("未选中图层")) : tr("查看该图层登记的资料版本、输入文件与生成证据"));
+  m_propertiesAction->setEnabled(layer != nullptr); m_propertiesAction->setToolTip(layer ? tr("打开该图层的属性") : tr("未选中图层"));
   const bool vectorLayer = qobject_cast<QgsVectorLayer *>(layer) != nullptr;
   m_attributeTableAction->setEnabled(vectorLayer);
   m_attributeTableAction->setToolTip(
@@ -624,9 +624,9 @@ void LayerTreePanel::updatePaleoActionStates()
                   : (layer ? tr("仅矢量图层可打开属性表") : tr("未选中图层")));
   // 面运算只对当前栅格层可见（右键当下即时判定，不用构造期捕获）
   m_surfaceOpsAction->setVisible(layer && layer->type() == Qgis::LayerType::Raster);
-  m_duplicateAction->setEnabled(layer != nullptr);
-  m_exportStyleAction->setEnabled(layer != nullptr);
-  m_importStyleAction->setEnabled(layer != nullptr);
+  m_duplicateAction->setEnabled(layer != nullptr); m_duplicateAction->setToolTip(layer ? tr("复制当前图层") : tr("未选中图层"));
+  m_exportStyleAction->setEnabled(layer != nullptr); m_exportStyleAction->setToolTip(layer ? tr("把当前图层样式导出为 .qml") : tr("未选中图层"));
+  m_importStyleAction->setEnabled(layer != nullptr); m_importStyleAction->setToolTip(layer ? tr("从 .qml 文件加载样式到当前图层") : tr("未选中图层"));
 
   // 深度域转换只对时间域层位层开（paleoLayerId "horizon.*"；手工层/深度
   // 产物/矢量层不给入口——DESIGN.md 禁用带 reason）。
@@ -697,9 +697,8 @@ void LayerTreePanel::duplicateCurrentLayer()
     return;
 
   QgsMapLayer *dup = layer->clone();
-  if (!dup)
-    return;
-  dup->setName(layer->name() + QStringLiteral(" 副本"));
+  if (!dup) return;
+  dup->setName(layer->name() + tr(" 副本"));
   // 副本不再是 manifest 管辖层：清空 paleoLayerId 自定义属性，
   // 防 decl 回查（属性/indicator/组映射）把副本当原层双匹配。
   dup->removeCustomProperty(QStringLiteral("paleoLayerId"));
@@ -825,12 +824,7 @@ void LayerTreePanel::setFilterText(const QString &text)
 
 QString LayerTreePanel::filterText() const { return m_filterText; }
 
-void LayerTreePanel::applyFilter()
-{
-  QgsLayerTreeModel *model = m_view->layerTreeModel();
-  if (model)
-    filterGroup(model->rootGroup());
-}
+void LayerTreePanel::applyFilter() { updateEmptyState(); }
 
 bool LayerTreePanel::filterGroup(QgsLayerTreeGroup *group)
 {
@@ -976,8 +970,12 @@ void LayerTreePanel::refreshIndicators()
 
 void LayerTreePanel::updateEmptyState()
 {
-  const bool empty = m_project && m_project->mapLayers().isEmpty();
-  m_emptyState->setHidden(!empty);
+  const bool projectEmpty = m_project && m_project->mapLayers().isEmpty();
+  QgsLayerTreeModel *model = m_view ? m_view->layerTreeModel() : nullptr;
+  const bool any = model && model->rootGroup() && filterGroup(model->rootGroup());
+  const bool miss = !m_filterText.isEmpty() && !projectEmpty && !any;
+  static_cast<PaleoEmptyStateLabel *>(m_emptyState)->setDetailText(miss ? tr("没有匹配的图层。换个关键字，或清空筛选。") : tr("图层树是空的 — 导入数据后图层会出现在这里"));
+  m_emptyState->setHidden(!(projectEmpty || miss));
 }
 
 void LayerTreePanel::expandNewLayerNodes(const QList<QgsMapLayer *> &layers)

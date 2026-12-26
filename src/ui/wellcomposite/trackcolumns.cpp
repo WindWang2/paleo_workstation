@@ -202,7 +202,8 @@ FormationTrack::FormationTrack(const QString &title, qreal width)
 
 void FormationTrack::paintHeader(QPainter &painter, const QRectF &headerRect, double /*currentDepth*/)
 {
-  paintHeaderChrome(painter, headerRect, QStringLiteral("顶深-底深 m"), QString());
+  paintHeaderChrome(painter, headerRect,
+                    QCoreApplication::translate("WellCompositeTrack", "顶深-底深 m"), QString());
 }
 
 void FormationTrack::paintBody(QPainter &painter, const QRectF &bodyRect,
@@ -258,7 +259,8 @@ LithologyTrack::LithologyTrack(const QString &title, qreal width)
 
 void LithologyTrack::paintHeader(QPainter &painter, const QRectF &headerRect, double /*currentDepth*/)
 {
-  paintHeaderChrome(painter, headerRect, QStringLiteral("岩性花纹"), QString());
+  paintHeaderChrome(painter, headerRect,
+                    QCoreApplication::translate("WellCompositeTrack", "岩性花纹"), QString());
 }
 
 QRectF LithologyTrack::blockRect(const LithologyInterval &it, const QRectF &bodyRect,
@@ -436,7 +438,8 @@ ImageTrack::ImageTrack(const QString &title, qreal width)
 
 void ImageTrack::paintHeader(QPainter &painter, const QRectF &headerRect, double /*currentDepth*/)
 {
-  paintHeaderChrome(painter, headerRect, QStringLiteral("深度等比"), QString());
+  paintHeaderChrome(painter, headerRect,
+                    QCoreApplication::translate("WellCompositeTrack", "深度等比"), QString());
 }
 
 QRectF ImageTrack::imageRect(int index, const QRectF &bodyRect,

@@ -350,8 +350,11 @@ void PropertyModelPanel::showResult(bool ok, const QString &summary)
 
 void PropertyModelPanel::syncEnabledState()
 {
-  const bool named = !topHorizon().isEmpty() && !bottomHorizon().isEmpty() &&
-                     !curveMnemonic().isEmpty() && topHorizon() != bottomHorizon();
+  const bool topEmpty = topHorizon().isEmpty();
+  const bool botEmpty = bottomHorizon().isEmpty();
+  const bool curveEmpty = curveMnemonic().isEmpty();
+  const bool sameName = !topEmpty && !botEmpty && topHorizon() == bottomHorizon();
+  const bool named = !topEmpty && !botEmpty && !curveEmpty && !sameName;
   m_build->setEnabled(!m_busy && named);
   m_cancel->setEnabled(m_busy);
   m_top->setEnabled(!m_busy);
@@ -371,4 +374,25 @@ void PropertyModelPanel::syncEnabledState()
   if (auto *form = qobject_cast<QFormLayout *>(m_objectGroup->layout()))
     for (int row = 0; row < form->rowCount(); ++row)
       form->setRowVisible(row, m_objectGroup->isChecked());
+
+  const QString incomplete = tr("还没填写顶面、底面或曲线");
+  const QString same = tr("顶面与底面同名，不能建立");
+  if (m_busy)
+    m_build->setToolTip(tr("正在计算中，请稍候…"));
+  else if (named)
+    m_build->setToolTip(tr("按当前参数发建模意图。计算在功能层，面板不改网格。"));
+  else if (topEmpty || botEmpty || curveEmpty)
+    m_build->setToolTip(incomplete);
+  else
+    m_build->setToolTip(same);
+  if (m_busy)
+    return;
+  const QString idle = tr("选择顶底面与曲线");
+  const QString current = m_status->text();
+  const bool guidance = current.isEmpty() || current == idle || current == incomplete ||
+                        current == same;
+  if (!named)
+    m_status->setText(topEmpty || botEmpty || curveEmpty ? incomplete : same);
+  else if (guidance)
+    m_status->setText(idle);
 }

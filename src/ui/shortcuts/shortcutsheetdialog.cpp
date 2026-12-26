@@ -82,8 +82,8 @@ ShortcutSheetDialog::ShortcutSheetDialog(const ShortcutRegistry &registry, QWidg
   footer->addWidget(m_count, 1);
   m_copy = new QPushButton(tr("复制所选"), this);
   m_copy->setObjectName(QStringLiteral("shortcutCopyButton"));
-  m_copy->setToolTip(tr("把所选条目以「按键、功能、适用范围」复制到剪贴板"));
   m_copy->setEnabled(false);
+  m_copy->setToolTip(tr("先选中一条快捷键"));
   footer->addWidget(m_copy);
   lay->addLayout(footer);
 
@@ -105,8 +105,12 @@ ShortcutSheetDialog::ShortcutSheetDialog(const ShortcutRegistry &registry, QWidg
 
   connect(m_search, &QLineEdit::textChanged, this, [this] { applyFilter(); });
   connect(m_contextOnly, &QCheckBox::toggled, this, [this] { applyFilter(); });
-  connect(m_tree, &QTreeWidget::itemSelectionChanged, this,
-          [this] { m_copy->setEnabled(!selectedEntryId().isEmpty()); });
+  connect(m_tree, &QTreeWidget::itemSelectionChanged, this, [this] {
+    const bool on = !selectedEntryId().isEmpty();
+    m_copy->setEnabled(on);
+    m_copy->setToolTip(on ? tr("把所选条目以「按键、功能、适用范围」复制到剪贴板")
+                          : tr("先选中一条快捷键"));
+  });
   connect(m_copy, &QPushButton::clicked, this, [this] { copySelected(); });
   connect(m_tree, &QTreeWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
     QTreeWidgetItem *item = m_tree->itemAt(pos);

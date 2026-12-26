@@ -5,6 +5,7 @@
 #include "../seismicsection/seismiccolormap.h"
 
 #include <QColor>
+#include <QCoreApplication>
 #include <algorithm>
 #include <cmath>
 
@@ -26,18 +27,29 @@ QVector<Seismic3DColorStop> sampleSectionStops(SectionColorMapType type)
     }
     return out;
 }
+
+// 显示名走翻译；preset() 仍认源文案，QStringLiteral 调用不用改。
+QString cmapPresetLabel(const char *id)
+{
+    return QCoreApplication::translate("Seismic3DColorMap", id);
+}
+
+bool cmapPresetIs(const QString &name, const char *id)
+{
+    return name == QString::fromUtf8(id) || name == cmapPresetLabel(id);
+}
 } // namespace
 
 QStringList Seismic3DColorMap::presetNames()
 {
-    return {QStringLiteral("红白蓝"),
-            QStringLiteral("蓝白红"),
-            QStringLiteral("灰度"),
-            QStringLiteral("彩虹谱"),
-            QStringLiteral("黑-白-蓝"),
-            QStringLiteral("绿-白-品红"),
-            QStringLiteral("青-白-橙"),
-            QStringLiteral("发热体")};
+    return {QCoreApplication::translate("Seismic3DColorMap", "红白蓝"),
+            QCoreApplication::translate("Seismic3DColorMap", "蓝白红"),
+            QCoreApplication::translate("Seismic3DColorMap", "灰度"),
+            QCoreApplication::translate("Seismic3DColorMap", "彩虹谱"),
+            QCoreApplication::translate("Seismic3DColorMap", "黑-白-蓝"),
+            QCoreApplication::translate("Seismic3DColorMap", "绿-白-品红"),
+            QCoreApplication::translate("Seismic3DColorMap", "青-白-橙"),
+            QCoreApplication::translate("Seismic3DColorMap", "发热体")};
 }
 
 Seismic3DColorMap Seismic3DColorMap::preset(const QString &name)
@@ -47,31 +59,31 @@ Seismic3DColorMap Seismic3DColorMap::preset(const QString &name)
     const auto stop = [](float pos, const QColor &c) {
         return Seismic3DColorStop{pos, c.rgba()};
     };
-    if (name == QStringLiteral("红白蓝"))
+    if (cmapPresetIs(name, "红白蓝"))
     {
         cmap.setStops(sampleSectionStops(SectionColorMapType::RedWhiteBlue));
     }
-    else if (name == QStringLiteral("蓝白红"))
+    else if (cmapPresetIs(name, "蓝白红"))
     {
         cmap.setStops(sampleSectionStops(SectionColorMapType::BlueWhiteRed));
     }
-    else if (name == QStringLiteral("灰度"))
+    else if (cmapPresetIs(name, "灰度"))
     {
         cmap.setStops(sampleSectionStops(SectionColorMapType::Grayscale));
     }
-    else if (name == QStringLiteral("彩虹谱"))
+    else if (cmapPresetIs(name, "彩虹谱"))
     {
         cmap.setStops(sampleSectionStops(SectionColorMapType::Rainbow));
     }
-    else if (name == QStringLiteral("黑-白-蓝"))
+    else if (cmapPresetIs(name, "黑-白-蓝"))
     {
         cmap.setStops(sampleSectionStops(SectionColorMapType::BlackWhiteBlue));
     }
-    else if (name == QStringLiteral("绿-白-品红"))
+    else if (cmapPresetIs(name, "绿-白-品红"))
     {
         cmap.setStops(sampleSectionStops(SectionColorMapType::GreenWhiteMagenta));
     }
-    else if (name == QStringLiteral("青-白-橙"))
+    else if (cmapPresetIs(name, "青-白-橙"))
     {
         cmap.setStops(sampleSectionStops(SectionColorMapType::CyanWhiteOrange));
     }

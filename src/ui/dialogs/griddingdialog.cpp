@@ -286,7 +286,7 @@ QString showVolumeReport(QWidget *parent, const QString &title,
   QObject::connect(exportBtn, &QPushButton::clicked, &dlg, [&]()
   {
     const QString path = QFileDialog::getSaveFileName(
-        parent, QObject::tr("导出体积报告"), QString(), QStringLiteral("CSV (*.csv)"));
+        parent, QObject::tr("导出体积报告"), QString(), QObject::tr("CSV (*.csv)"));
     if (path.isEmpty())
       return;
     QSaveFile f(path); // PW-046：原子写 + 写满 + commit 校验

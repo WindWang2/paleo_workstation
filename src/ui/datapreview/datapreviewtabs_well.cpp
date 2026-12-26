@@ -162,17 +162,17 @@ QWidget *DataPreviewTabs::buildWellBody(const CatalogAsset &asset, const QString
       auto *tm = new QTableWidgetItem(t.hasTime ? QString::number(t.timeMs, 'f', 1) : QString());
       for (QTableWidgetItem *it : {md, tvd, x, y, tm})
         setNumericItem(it); // JetBrains Mono 9pt 右对齐（§4/DESIGN.md）
-      table->setItem(r, 1, md);
-      table->setItem(r, 2, tvd);
-      table->setItem(r, 3, x);
-      table->setItem(r, 4, y);
-      table->setItem(r, 5, tm); // Time 空（-99999）就显示空，不填假时间
+      table->setItem(r, 1, md); table->setItem(r, 2, tvd); table->setItem(r, 3, x);
+      table->setItem(r, 4, y); table->setItem(r, 5, tm); // Time 空（-99999）就显示空，不填假时间
     }
     table->horizontalHeader()->setStretchLastSection(true);
     hl->addWidget(caption8(wellName.isEmpty() ? tr("分层表")
                                               : tr("%1 的分层表").arg(wellName),
                            holder));
-    hl->addWidget(table, 1);
+    if (table->rowCount() == 0)
+      hl->addWidget(stateLabel(wellName.isEmpty() ? tr("该文件没有分层")
+                               : tr("井 %1 不在该分层文件中").arg(wellName), holder, false, QStringLiteral("topsEmptyText")), 1);
+    if (table->rowCount() > 0) hl->addWidget(table, 1); else table->hide();
 
     // P2 D2.8 井位落图：分层行带坐标（X/Y）时把层位顶点打上图。
     bool anyCoords = false;

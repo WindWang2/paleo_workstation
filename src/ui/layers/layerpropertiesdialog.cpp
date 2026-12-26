@@ -229,6 +229,12 @@ class PaleoLayerConfigPage : public QgsMapLayerConfigWidget
         m_exportQmlButton->setObjectName(QStringLiteral("paleoExportQmlButton"));
         m_importQmlButton = new QPushButton(tr("导入 .qml…"), m_styleGroup);
         m_importQmlButton->setObjectName(QStringLiteral("paleoImportQmlButton"));
+        const QFont body = PaleoTheme::bodyFont(PaleoTheme::tokens().bodyPt);
+        m_savePresetButton->setFont(body);
+        m_presetCombo->setFont(body);
+        m_restorePresetButton->setFont(body);
+        m_exportQmlButton->setFont(body);
+        m_importQmlButton->setFont(body);
 
         grid->addWidget(m_savePresetButton, 0, 0);
         grid->addWidget(m_presetCombo, 0, 1);

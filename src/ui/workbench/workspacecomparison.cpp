@@ -32,6 +32,8 @@ WorkspaceComparison::WorkspaceComparison(QWidget *mainMap, QWidget *parent)
     m_tabs->setObjectName(QStringLiteral("comparisonMapTabs"));
     m_tabs->setAccessibleName(tr("对照地图"));
     m_tabs->setDocumentMode(true);
+    m_tabs->setElideMode(Qt::ElideNone);
+    m_tabs->setExpanding(false);
     m_tabs->addTab(tr("主图"));
     m_tabs->addTab(tr("参考图"));
     row->addWidget(m_tabs);
@@ -171,8 +173,15 @@ void WorkspaceComparison::arrange()
     if (panel) panel->setMapOnly(single && !m_settings->isChecked());
     m_settings->setVisible(single && m_tabs->currentIndex() == 1);
     const QString label = single ? single->compactTabTitle() : tr("参考图");
-    m_tabs->setTabText(1, m_tabs->fontMetrics().elidedText(label, Qt::ElideMiddle, qMax(84, width() / 4)));
-    m_tabs->setTabToolTip(1, single ? single->sourceDescription() : QString());
+    m_tabs->setTabText(1, label);
+    QString tip = label;
+    if (single) {
+        const QString detail = single->sourceDescription().trimmed();
+        if (!detail.isEmpty() && detail != label)
+            tip = label + QLatin1Char('\n') + detail;
+    }
+    m_tabs->setTabToolTip(1, tip);
+    m_tabs->setMinimumWidth(m_tabs->sizeHint().width());
     m_caption->setVisible(wide);
     m_tabs->setVisible(!wide);
     m_main->setVisible(wide || m_tabs->currentIndex() == 0);

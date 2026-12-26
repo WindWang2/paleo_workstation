@@ -1,6 +1,7 @@
 // 层：视图
 // 综合图面板·UI 搭建（工具条/深度读数条/隐藏道管理条/位置图例）——自 wellcompositepanel.cpp 拆出（方向 66，行为零变更）
 #include "wellcompositepanel.h"
+#include "editsession.h"
 #include "../../workflow/wellfaciesworkflow.h"
 #include "../paleoviewport.h"
 #include "../paleotheme.h"
@@ -14,6 +15,7 @@
 #include <QCheckBox>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QEvent>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLineEdit>
@@ -397,6 +399,52 @@ void WellCompositePanel::setupUi()
 
 namespace WellComposite
 {
+namespace
+{
+// 启用时放回用法说明；禁用时说明是未加载还是已经是默认布局。
+// setEnabled 状态没变时不发 EnabledChange，装井后的「仍禁用」靠信号再同步。
+class DefaultLayoutTip final : public QObject
+{
+public:
+  explicit DefaultLayoutTip(WellCompositePanel *panel, QToolButton *button)
+    : QObject(button), m_panel(panel), m_button(button)
+  {
+    button->installEventFilter(this);
+    sync();
+  }
+
+  void sync()
+  {
+    if (!m_panel || !m_button)
+      return;
+    if (m_button->isEnabled())
+    {
+      m_button->setToolTip(WellCompositePanel::tr(
+          "一键恢复默认测井查看：深度道、地层道、岩性道、三个测井曲线道（有 GR 时含 GR）、"
+          "沉积相（相/亚相/微相）、层序（有数据时）"));
+      return;
+    }
+    const WellCompositeCanvas *canvas = m_panel->canvas();
+    if (!canvas || canvas->trackCount() == 0)
+      m_button->setToolTip(WellCompositePanel::tr("尚未加载井，不能恢复默认布局"));
+    else
+      m_button->setToolTip(WellCompositePanel::tr("当前已是默认布局"));
+  }
+
+protected:
+  bool eventFilter(QObject *watched, QEvent *event) override
+  {
+    if (watched == m_button && event->type() == QEvent::EnabledChange)
+      sync();
+    return QObject::eventFilter(watched, event);
+  }
+
+private:
+  WellCompositePanel *m_panel = nullptr;
+  QToolButton *m_button = nullptr;
+};
+} // namespace
+
 void WellCompositePanel::setupLayoutButtons(QWidget *topBar, QBoxLayout *topLay, const std::function<QString()> &style)
 {
   Q_UNUSED(style);
@@ -412,7 +460,7 @@ void WellCompositePanel::setupLayoutButtons(QWidget *topBar, QBoxLayout *topLay,
   m_btnDefaultLayout->setObjectName(QStringLiteral("btnDefaultLayout"));
   m_btnDefaultLayout->setText(tr("恢复默认"));
   m_btnDefaultLayout->setAccessibleName(tr("恢复默认测井查看"));
-  m_btnDefaultLayout->setToolTip(tr("一键恢复默认测井查看：深度道、地层道、岩性道、三个测井曲线道（有 GR 时含 GR）、沉积相（相/亚相/微相）、层序（有数据时）"));
+  m_btnDefaultLayout->setToolTip(tr("尚未加载井，不能恢复默认布局"));
   m_btnDefaultLayout->setEnabled(false);
   PaleoTheme::styleToolButton(m_btnDefaultLayout);
   topLay->addWidget(m_btnDefaultLayout);
@@ -421,6 +469,17 @@ void WellCompositePanel::setupLayoutButtons(QWidget *topBar, QBoxLayout *topLay,
 void WellCompositePanel::connectDefaultLayoutButton()
 {
   connect(m_btnDefaultLayout, &QToolButton::clicked, this, &WellCompositePanel::restoreDefaultLayout);
-  connect(m_canvas, &WellCompositeCanvas::trackRemoved, this, [this](int) { updateDefaultLayoutButton(); });
+  auto *tip = new DefaultLayoutTip(this, m_btnDefaultLayout);
+  connect(m_canvas, &WellCompositeCanvas::trackRemoved, this, [this, tip](int) {
+    updateDefaultLayoutButton();
+    tip->sync();
+  });
+  // 这些信号的原连接已先调用 updateDefaultLayoutButton，这里只补 tooltip。
+  connect(m_canvas, &WellCompositeCanvas::trackVisibilityChanged, this, [tip](int) { tip->sync(); });
+  connect(m_canvas, &WellCompositeCanvas::trackOrderChanged, this, [tip] { tip->sync(); });
+  connect(m_canvas, &WellCompositeCanvas::trackWidthChanged, this, [tip](int) { tip->sync(); });
+  connect(this, &WellCompositePanel::wellLoaded, this, [tip](const QString &) { tip->sync(); });
+  connect(this, &WellCompositePanel::faciesDataChanged, this,
+          [tip](const ComprehensiveWellData &) { tip->sync(); });
 }
 } // namespace WellComposite

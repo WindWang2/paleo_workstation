@@ -72,13 +72,14 @@ QWidget *VdbUploadPage::buildList() {
   m_table = new QTableWidget(0, 12, box);
   m_table->setObjectName(QStringLiteral("vdbUploadTable"));
   m_table->setMinimumHeight(120);
-  m_table->setHorizontalHeaderLabels({QString(), tr("数据名称"), tr("数据集"), tr("对象类型"),
-                                      tr("对象名称"), tr("工区"), tr("文件路径"), tr("大小"),
-                                      tr("项目"), tr("状态"), tr("编辑"), tr("删除")});
+  m_table->setHorizontalHeaderLabels({QString(), tr("数据名称（必填）"), tr("数据集（必填）"),
+                                      tr("对象类型"), tr("对象名称"), tr("工区"), tr("文件路径"),
+                                      tr("大小"), tr("项目"), tr("状态"), tr("编辑"), tr("删除")});
   if (auto *hName = m_table->horizontalHeaderItem(kColName))
-    hName->setForeground(PaleoTheme::tokens().errorText);
+    hName->setToolTip(tr("必填。红色表示数据名称必须填写，缺少时不能提交"));
   if (auto *hDataset = m_table->horizontalHeaderItem(kColDataset))
-    hDataset->setForeground(PaleoTheme::tokens().errorText);
+    hDataset->setToolTip(tr("必填。红色表示数据集必须填写，缺少时不能提交"));
+  recolorRequiredHeaders();
   m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
   m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
   auto *hdr = m_table->horizontalHeader();
@@ -154,6 +155,7 @@ QWidget *VdbUploadPage::buildList() {
   m_cancel->setAutoDefault(false);
   m_cancel->setDefault(false);
   m_cancel->setEnabled(false);
+  m_cancel->setToolTip(tr("当前没有进行中的上传"));
   m_preview = new QPushButton(tr("预览"), box);
   m_preview->setObjectName(QStringLiteral("vdbUploadPreview"));
   m_preview->setAutoDefault(false);
@@ -183,6 +185,15 @@ QWidget *VdbUploadPage::buildList() {
   connect(m_submit, &QPushButton::clicked, this, &VdbUploadPage::confirmAndSubmit);
 
   return box;
+}
+
+void VdbUploadPage::recolorRequiredHeaders() {
+  // 表头项不进 refreshItemTextColors，换主题时由 changeEvent 再刷一次。
+  if (!m_table) return;
+  for (const int column : {kColName, kColDataset}) {
+    if (auto *header = m_table->horizontalHeaderItem(column))
+      PaleoTheme::setItemTextColor(header, PaleoTheme::ItemTextColor::Error);
+  }
 }
 
 void VdbUploadPage::addItems(const QVector<VdbUploadEntry> &items, const QStringList &notes) {

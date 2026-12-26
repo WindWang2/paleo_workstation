@@ -96,7 +96,7 @@ void PaleoMapBookPanel::buildUi()
   form->addRow( tr( "标题模板" ), m_title );
 
   m_footer = new QLineEdit(
-    QStringLiteral( "%{tile_label} · 中心 %{center_x}, %{center_y} · %{extent} · %{crs}" ), this );
+    tr( "%{tile_label} · 中心 %{center_x}, %{center_y} · %{extent} · %{crs}" ), this );
   m_footer->setObjectName( QStringLiteral( "mapbookFooterPattern" ) );
   form->addRow( tr( "页脚模板" ), m_footer );
 
@@ -114,9 +114,11 @@ void PaleoMapBookPanel::buildUi()
   auto *buttons = new QHBoxLayout;
   m_start = new QPushButton( tr( "开始批量导出" ), this );
   m_start->setObjectName( QStringLiteral( "mapbookStart" ) );
+  m_start->setToolTip( tr( "按当前网格开始批量导出" ) );
   m_cancel = new QPushButton( tr( "取消" ), this );
   m_cancel->setObjectName( QStringLiteral( "mapbookCancel" ) );
   m_cancel->setEnabled( false );
+  m_cancel->setToolTip( tr( "当前没有进行中的批量导出" ) );
   buttons->addWidget( m_start );
   buttons->addWidget( m_cancel );
 
@@ -243,6 +245,10 @@ void PaleoMapBookPanel::setBusy( bool busy )
 {
   m_start->setEnabled( !busy );
   m_cancel->setEnabled( busy );
+  m_start->setToolTip( busy ? tr( "批量导出进行中，不能再次开始" )
+                            : tr( "按当前网格开始批量导出" ) );
+  m_cancel->setToolTip( busy ? tr( "取消正在进行的批量导出" )
+                             : tr( "当前没有进行中的批量导出" ) );
   m_status->setText( busy ? tr( "批量导出中…" ) : tr( "待命" ) );
   if ( busy )
   {

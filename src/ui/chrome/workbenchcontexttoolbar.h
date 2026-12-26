@@ -65,6 +65,7 @@ private:
                                     QHBoxLayout *lay,
                                     QWidget *parent);
   void syncEditCapsule();
+  void syncChannelChrome();
 
   QScrollArea *m_leftScroll = nullptr;
   QWidget *m_leftHost = nullptr;

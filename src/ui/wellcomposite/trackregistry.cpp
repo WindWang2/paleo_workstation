@@ -1,6 +1,7 @@
 // 层：视图
 #include "trackregistry.h"
 
+#include <QCoreApplication>
 #include <QMap>
 #include <QVariantMap>
 
@@ -142,7 +143,10 @@ QStringList TrackRegistry::userCreatableTypeIds() const
 QString TrackRegistry::displayName(const QString &typeId) const
 {
   const auto *e = entry(typeId);
-  return e ? e->displayName : typeId;
+  if (!e)
+    return typeId;
+  const QByteArray source = e->displayName.toUtf8();
+  return QCoreApplication::translate("WellComposite::TrackRegistry", source.constData());
 }
 
 std::shared_ptr<WellTrack> TrackRegistry::createTrack(const TrackSpec &spec) const
@@ -189,7 +193,7 @@ void TrackRegistry::ensureBuiltins()
   // 公共捕获器：标题/宽度/可见性由 captureSpec 统一回填，这里只捕获类型参数
   const auto noParams = [](const std::shared_ptr<WellTrack> &) { return TrackSpec(); };
 
-  registerType({QStringLiteral("depth"), QStringLiteral("深度标尺道"), 64.0, false,
+  registerType({QStringLiteral("depth"), QStringLiteral(QT_TRANSLATE_NOOP("WellComposite::TrackRegistry", "深度标尺道")), 64.0, false,
                 [](const TrackSpec &spec) -> std::shared_ptr<WellTrack> {
                   auto t = std::make_shared<DepthScaleTrack>(spec.width);
                   const QString ratio = spec.params.value(QStringLiteral("scaleRatio")).toString();
@@ -205,13 +209,13 @@ void TrackRegistry::ensureBuiltins()
                   return spec;
                 }});
 
-  registerType({QStringLiteral("text"), QStringLiteral("文本道"), 110.0, true,
+  registerType({QStringLiteral("text"), QStringLiteral(QT_TRANSLATE_NOOP("WellComposite::TrackRegistry", "文本道")), 110.0, true,
                 [](const TrackSpec &) -> std::shared_ptr<WellTrack> {
                   return std::make_shared<TextTrack>();
                 },
                 noParams});
 
-  registerType({QStringLiteral("formation"), QStringLiteral("地层分层道"), 80.0, true,
+  registerType({QStringLiteral("formation"), QStringLiteral(QT_TRANSLATE_NOOP("WellComposite::TrackRegistry", "地层分层道")), 80.0, true,
                 [](const TrackSpec &spec) -> std::shared_ptr<WellTrack> {
                   auto t = std::make_shared<FormationTrack>();
                   // D-01：数据源身份随 spec 持久化/恢复（标题可被用户改名）。
@@ -239,7 +243,7 @@ void TrackRegistry::ensureBuiltins()
                   return spec;
                 }});
 
-  registerType({QStringLiteral("litho"), QStringLiteral("岩性道"), 80.0, true,
+  registerType({QStringLiteral("litho"), QStringLiteral(QT_TRANSLATE_NOOP("WellComposite::TrackRegistry", "岩性道")), 80.0, true,
                 [](const TrackSpec &spec) -> std::shared_ptr<WellTrack> {
                   auto t = std::make_shared<LithologyTrack>();
                   t->setGrainQuantum(spec.params.value(QStringLiteral("grainQuantum"), 1.0).toDouble());
@@ -256,31 +260,31 @@ void TrackRegistry::ensureBuiltins()
                   return spec;
                 }});
 
-  registerType({QStringLiteral("core"), QStringLiteral("取芯道"), 65.0, true,
+  registerType({QStringLiteral("core"), QStringLiteral(QT_TRANSLATE_NOOP("WellComposite::TrackRegistry", "取芯道")), 65.0, true,
                 [](const TrackSpec &) -> std::shared_ptr<WellTrack> {
                   return std::make_shared<CoreTrack>();
                 },
                 noParams});
 
-  registerType({QStringLiteral("image"), QStringLiteral("图片道"), 110.0, true,
+  registerType({QStringLiteral("image"), QStringLiteral(QT_TRANSLATE_NOOP("WellComposite::TrackRegistry", "图片道")), 110.0, true,
                 [](const TrackSpec &) -> std::shared_ptr<WellTrack> {
                   return std::make_shared<ImageTrack>();
                 },
                 noParams});
 
-  registerType({QStringLiteral("symbol"), QStringLiteral("符号道"), 48.0, true,
+  registerType({QStringLiteral("symbol"), QStringLiteral(QT_TRANSLATE_NOOP("WellComposite::TrackRegistry", "符号道")), 48.0, true,
                 [](const TrackSpec &) -> std::shared_ptr<WellTrack> {
                   return std::make_shared<SymbolTrack>();
                 },
                 noParams});
 
-  registerType({QStringLiteral("strat"), QStringLiteral("地层组合道 (系|统|组)"), 145.0, true,
+  registerType({QStringLiteral("strat"), QStringLiteral(QT_TRANSLATE_NOOP("WellComposite::TrackRegistry", "地层组合道 (系|统|组)")), 145.0, true,
                 [](const TrackSpec &) -> std::shared_ptr<WellTrack> {
                   return std::make_shared<StratigraphyCompoundTrack>();
                 },
                 noParams});
 
-  registerType({QStringLiteral("facies"), QStringLiteral("沉积相组合道 (相|亚|微)"), 180.0, true,
+  registerType({QStringLiteral("facies"), QStringLiteral(QT_TRANSLATE_NOOP("WellComposite::TrackRegistry", "沉积相组合道 (相|亚|微)")), 180.0, true,
                 [](const TrackSpec &) -> std::shared_ptr<WellTrack> {
                   return std::make_shared<FaciesCompoundTrack>();
                 },
@@ -315,7 +319,7 @@ void TrackRegistry::ensureBuiltins()
     }
     return ov;
   };
-  registerType({QStringLiteral("curve"), QStringLiteral("测井曲线道"), 170.0, true,
+  registerType({QStringLiteral("curve"), QStringLiteral(QT_TRANSLATE_NOOP("WellComposite::TrackRegistry", "测井曲线道")), 170.0, true,
                 [makeCurveTrack](const TrackSpec &spec) { return makeCurveTrack(spec, CurveDisplayMode::Continuous); },
                 [curveOverridesOf](const std::shared_ptr<WellTrack> &t) -> TrackSpec {
                   TrackSpec spec;
@@ -335,7 +339,7 @@ void TrackRegistry::ensureBuiltins()
                   }
                   return spec;
                 }});
-  registerType({QStringLiteral("gr"), QStringLiteral("GR 岩性曲线道"), 120.0, true,
+  registerType({QStringLiteral("gr"), QStringLiteral(QT_TRANSLATE_NOOP("WellComposite::TrackRegistry", "GR 岩性曲线道")), 120.0, true,
                 [makeCurveTrack](const TrackSpec &spec) { return makeCurveTrack(spec, CurveDisplayMode::Continuous); },
                 [curveOverridesOf](const std::shared_ptr<WellTrack> &t) -> TrackSpec {
                   TrackSpec spec;
@@ -350,7 +354,7 @@ void TrackRegistry::ensureBuiltins()
                   }
                   return spec;
                 }});
-  registerType({QStringLiteral("discrete"), QStringLiteral("离散实测散点道"), 160.0, true,
+  registerType({QStringLiteral("discrete"), QStringLiteral(QT_TRANSLATE_NOOP("WellComposite::TrackRegistry", "离散实测散点道")), 160.0, true,
                 [makeCurveTrack](const TrackSpec &spec) { return makeCurveTrack(spec, CurveDisplayMode::Discrete); },
                 [curveOverridesOf](const std::shared_ptr<WellTrack> &t) -> TrackSpec {
                   TrackSpec spec;

@@ -485,11 +485,27 @@ void AiAssistDock::updateActionStates() {
   const bool streaming = hasController && m_controller->streaming();
   const bool ready = hasController && m_controller->enabled();
   const bool hasContent = !m_transcript->document()->isEmpty();
-  m_rename->setEnabled(hasController && m_sessions->count() > 0);
-  m_delete->setEnabled(hasController && m_sessions->count() > 0);
-  m_copy->setEnabled(hasContent);
-  m_export->setEnabled(hasController && !m_controller->messages().isEmpty());
-  m_resend->setEnabled(ready && !streaming && m_controller->canRetry());
+  const bool hasSession = hasController && m_sessions->count() > 0;
+  const bool hasMessages = hasController && !m_controller->messages().isEmpty();
+  const auto gate = [](QAction *action, bool on, const QString &usage, const QString &reason) {
+    action->setEnabled(on);
+    action->setToolTip(on ? usage : reason);
+  };
+  gate(m_rename, hasSession, tr("给当前会话换一个标题"),
+       hasController ? tr("还没有可重命名的会话") : tr("助手尚未接入，不能重命名会话"));
+  gate(m_delete, hasSession, tr("删除当前会话"),
+       hasController ? tr("还没有可删除的会话") : tr("助手尚未接入，不能删除会话"));
+  gate(m_copy, hasContent, tr("把对话复制到剪贴板"), tr("当前对话是空的，没有可复制的内容"));
+  gate(m_export, hasMessages, tr("把当前会话导出为 Markdown"),
+       hasController ? tr("当前会话没有消息，无法导出") : tr("助手尚未接入，不能导出会话"));
+  QString resendReason = tr("没有可重发的上一条消息");
+  if (!hasController)
+    resendReason = tr("助手尚未接入，不能重发");
+  else if (!ready)
+    resendReason = tr("模型尚未就绪，不能重发");
+  else if (streaming)
+    resendReason = tr("正在回复，请等这一轮结束再重发");
+  gate(m_resend, ready && !streaming && m_controller->canRetry(), tr("重新发送上一条消息"), resendReason);
 }
 
 void AiAssistDock::renderSession() {

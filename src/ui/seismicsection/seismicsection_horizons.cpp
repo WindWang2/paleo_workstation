@@ -50,7 +50,7 @@ void SeismicSectionDockWidget::setupHorizonOverlayControl(QWidget *toolbar){
     if(!m_canvas || !button)return;
     const auto sync=[this,button,secondaryButton]{
       const bool vertical=m_canvas->orientation()==SectionOrientation::Vertical;
-      button->setOverlayStatus(m_canvas->horizonOverlays());
+      button->setOverlayStatus(m_canvas->horizonOverlays(),vertical);
       button->setEnabled(vertical);
       if(secondaryButton){
         secondaryButton->setOverlayStatus(m_canvas->horizonOverlays(),vertical);

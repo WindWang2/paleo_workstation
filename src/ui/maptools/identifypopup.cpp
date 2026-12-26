@@ -6,6 +6,7 @@
 #include <QEnterEvent>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QStringList>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -111,6 +112,17 @@ void IdentifyPopup::showIndex(int index)
     row->setWordWrap(true);
     row->setTextInteractionFlags(Qt::TextSelectableByMouse);
     m_fields->addWidget(row);
+  }
+  if (hit.fields.size() > limit)
+  {
+    QStringList rest;
+    for (int i = limit; i < hit.fields.size(); ++i)
+      rest.append(tr("%1：%2").arg(hit.fields.at(i).first, hit.fields.at(i).second));
+    auto *more = new QLabel(tr("还有 %1 项").arg(rest.size()), this);
+    more->setWordWrap(true);
+    more->setToolTip(rest.join(QLatin1Char('\n')));
+    PaleoTheme::styleMutedCaption(more);
+    m_fields->addWidget(more);
   }
   adjustSize();
 }

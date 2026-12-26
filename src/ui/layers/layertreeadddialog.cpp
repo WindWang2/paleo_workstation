@@ -282,6 +282,16 @@ void LayerTreeAddDialog::refreshProjectList()
     }
     fillListItem(m_projectList, c, i);
   }
+  if (m_projectList->count() == 0)
+  {
+    auto *empty = new QListWidgetItem(
+        m_candidates.isEmpty() ? tr("工程里还没有可引入的图层，可改用「外部文件」或「在线底图」。")
+                               : tr("没有匹配的图层。换个关键字或类别。"),
+        m_projectList);
+    empty->setData(Qt::UserRole, -1);
+    empty->setFlags(Qt::NoItemFlags);
+    PaleoTheme::setItemTextColor(empty, PaleoTheme::ItemTextColor::Muted);
+  }
 }
 
 void LayerTreeAddDialog::browseExternalFiles()

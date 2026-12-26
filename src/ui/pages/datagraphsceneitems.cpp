@@ -25,11 +25,11 @@ void DataGraphNodeItem::paintNetworkNode(QPainter *p) const {
   const auto &t = PaleoTheme::tokens(); const auto circle = connectionRect();
   const bool active = isSelected() || hasFocus(); const auto color = networkColor();
   p->setRenderHint(QPainter::Antialiasing);
-  if (active || isUnderMouse()) {
-    QColor halo = color; halo.setAlpha(active ? 38 : 22);
-    p->setPen(Qt::NoPen); p->setBrush(halo); p->drawEllipse(circle.adjusted(-9, -9, 9, 9));
-  }
-  p->setBrush(color); p->setPen(QPen(active ? t.text : t.surface, active ? 2.5 : 2)); p->drawEllipse(circle);
+  const bool focus = hasFocus();
+  p->setBrush(color);
+  p->setPen(QPen(focus ? t.focusRing : (active || isUnderMouse()) ? t.text : t.surface,
+                 focus || active ? 2 : 1));
+  p->drawEllipse(circle);
   QFont font = p->font(); font.setPointSize(t.bodyPt); font.setBold(true); p->setFont(font); p->setPen(PaleoTheme::graphInkColor());
   if (node.kind == Kind::Entity) p->drawText(circle, Qt::AlignCenter, QString::number(node.count));
   else {

@@ -444,7 +444,16 @@ void ConstraintPage::updateWellFactorActionState() {
                      : ready       ? tr("优先读取本层位已保存的单因素；缺少结果或来源变化时从井资料读取、计算并保存，供下次使用")
                                    : tr("请勾选因子并选择真实提取字段"));
   if (auto *recompute = child<QPushButton>(this, "recomputeWellFactorsButton"))
-    recompute->setEnabled(button->isEnabled());
+  {
+    const bool on = button->isEnabled();
+    recompute->setEnabled(on);
+    if (on)
+      recompute->setToolTip(tr("忽略已保存结果，按当前井资料重新计算并另存新版本"));
+    else if (!fromWells)
+      recompute->setToolTip(tr("当前因素不从井资料提取"));
+    else
+      recompute->setToolTip(button->toolTip());
+  }
   refreshWellFactorGeoHint();
   updateOneClickState();
 }

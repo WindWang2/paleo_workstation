@@ -37,6 +37,23 @@ QString setItemText( const paleo::realization::RealizationSet &set )
   }
   return text;
 }
+
+// 播放、成员滑块、成员下拉共用一份禁用原因：计算中与成员不足不是同一句。
+void syncMemberControls( QPushButton *play, QSlider *slider, QComboBox *members,
+                         bool busy, int frameCount )
+{
+  const bool canScrub = !busy && frameCount > 1;
+  play->setEnabled( canScrub );
+  slider->setEnabled( canScrub );
+  members->setEnabled( !busy );
+  const QString busyTip = RealizationPanel::tr( "正在计算中，请稍候…" );
+  const QString fewTip = RealizationPanel::tr( "成员不足两个，不能播放或拖动" );
+  play->setToolTip( canScrub ? RealizationPanel::tr( "按成员序播放集合动画" )
+                             : ( busy ? busyTip : fewTip ) );
+  slider->setToolTip( canScrub ? RealizationPanel::tr( "成员序滑块" )
+                               : ( busy ? busyTip : fewTip ) );
+  members->setToolTip( busy ? busyTip : RealizationPanel::tr( "切换集合成员" ) );
+}
 } // namespace
 
 RealizationPanel::RealizationPanel( QWidget *parent )
@@ -252,13 +269,16 @@ void RealizationPanel::setBusy( bool busy )
   if ( m_busy && m_playing )
     setPlaying( false );
   m_setCombo->setEnabled( !m_busy );
+  m_setCombo->setToolTip( m_busy ? tr( "正在计算中，请稍候…" )
+                                 : tr( "选择 realization 集合" ) );
   m_diffA->setEnabled( !m_busy );
+  m_diffA->setToolTip( m_setCombo->toolTip() );
   m_diffB->setEnabled( !m_busy );
+  m_diffB->setToolTip( m_setCombo->toolTip() );
   // #413：缺成员不追加可拖帧——判据与 rebuildMembers 同位
   // （frameOrder>1）；缺席成员不是帧，旧 || 分支可拖到不存在的成员。
-  m_memberSlider->setEnabled( !m_busy && frameOrder().size() > 1 );
-  m_memberCombo->setEnabled( !m_busy );
-  m_playButton->setEnabled( !m_busy && frameOrder().size() > 1 );
+  syncMemberControls( m_playButton, m_memberSlider, m_memberCombo, m_busy,
+                      frameOrder().size() );
   rebuildStats();
   const QString a = m_diffA->currentData().toString();
   const QString b = m_diffB->currentData().toString();
@@ -343,7 +363,6 @@ void RealizationPanel::rebuildMembers()
   }
   const QList<int> order = frameOrder();
   m_memberSlider->setRange( 0, qMax( 0, order.size() - 1 ) );
-  m_memberSlider->setEnabled( order.size() > 1 );
 
   // 诚实态文案：空集合 / 单成员 / 缺号。
   if ( set.isEmpty() )
@@ -359,7 +378,8 @@ void RealizationPanel::rebuildMembers()
         miss.isEmpty() ? tr( "%1 成员完整" ).arg( set.members.size() )
                        : tr( "%1 成员在场；%2" ).arg( set.members.size() ).arg( miss ) );
   }
-  m_playButton->setEnabled( order.size() > 1 );
+  syncMemberControls( m_playButton, m_memberSlider, m_memberCombo, m_busy,
+                      order.size() );
   m_frameLabel->setText( order.size() > 1
                              ? tr( "%1 帧" ).arg( order.size() )
                              : QString() );

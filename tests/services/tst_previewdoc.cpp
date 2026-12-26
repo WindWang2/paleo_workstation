@@ -489,6 +489,17 @@ void TestPreviewDoc::missingExecutorFailsImmediately()
     QCOMPARE(lasReady.count(), 0);
     QCOMPARE(lasFailed.count(), 1);
     QCOMPARE(lasFailed.at(0).at(1).toString(), paleo::tasks::missingExecutor().message);
+
+    int horizonCalls = 0;
+    PreviewDocService::HorizonPreview horizonResult;
+    doc.requestHorizonPreview(fixture(QStringLiteral("A1.Las")), this,
+                              [&](const PreviewDocService::HorizonPreview &preview) {
+                                ++horizonCalls;
+                                horizonResult = preview;
+                              });
+    QCOMPARE(horizonCalls, 1);
+    QCOMPARE(horizonResult.error, paleo::tasks::missingExecutor().message);
+    QVERIFY(horizonResult.path.isEmpty());
   }
 
   // T1：任务池路径——同 key 新请求作废旧代（陈旧 lasReady 压制在发射前）。

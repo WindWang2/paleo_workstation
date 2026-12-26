@@ -15,6 +15,7 @@
 #include "../domain/singlefactorrequest.h"
 #include "../domain/wellnumeric.h"
 #include "../metadata/constraintstore.h"
+#include "../io/areamodel.h"
 #include "../io/lasparser.h"
 #include "../io/projectwelllogread.h"
 #include "../qgis/facieshierarchyrenderer.h"
@@ -303,7 +304,7 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
     m_ps->session().parameters = {
       {"unitSelection",request.unitSelection}, {"cluster_count", clusterCount},
       {"horizon_source_format", useDataServiceWindow ? "dataservice_horizon_window" : (source == SeismicHorizonSource::Scatter ? "smi_xyz_inline_crossline" : "time_raster")},
-      {"horizon_source_uri", useDataServiceWindow ? (m_dir + QStringLiteral("/artifacts/metadata/area-model/data.sqlite")) : QFileInfo(horizonPath).absoluteFilePath()}};
+      {"horizon_source_uri", useDataServiceWindow ? (paleo::area_model::directory(m_dir) + QStringLiteral("/data.sqlite")) : QFileInfo(horizonPath).absoluteFilePath()}};
     beginPredictionTask(tr("地震聚类 · %1").arg(h));
     if (m_ps->task())
       m_ps->task()->reportDetail(tr("后台读取地震道与层位窗"));

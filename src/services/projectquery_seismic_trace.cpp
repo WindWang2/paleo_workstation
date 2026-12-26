@@ -3,6 +3,7 @@
 #include "../catalog/datacatalog.h"
 #include "pythonseismictrace.h"
 #include "pythonseismictracequery.h"
+#include "io/areamodel.h"
 #include <paleo_data/service.h>
 #include <QDir>
 #include <QFileInfo>
@@ -18,7 +19,7 @@ bool samePath(const QString &a,const QString &b) {
 }
 QString modelRoot(const DataCatalog *catalog) {
   const auto project=QFileInfo(catalog->projectDir()).canonicalFilePath();if(project.isEmpty())return {};
-  const auto root=QDir(project).filePath("artifacts/metadata/area-model");const QFileInfo directory(root),database(root+"/data.sqlite");
+  const auto root=paleo::area_model::directory(project);const QFileInfo directory(root),database(root+"/data.sqlite");
   if(!directory.isDir()||directory.isSymLink()||directory.isJunction()||!samePath(directory.canonicalFilePath(),root)||
       !database.isFile()||database.isSymLink()||database.isJunction()||!samePath(database.canonicalFilePath(),root+"/data.sqlite"))return {};
   return directory.canonicalFilePath();

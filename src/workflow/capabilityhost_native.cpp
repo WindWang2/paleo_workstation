@@ -8,6 +8,9 @@ CapabilityExecutionAdapter nativeAdapter(const HostBinding &binding) {
   adapter.intent=nativeIntent;
   adapter.freeze=freezeNativeOperation;
   adapter.normalize=[binding](ExecuteRequest &request,QVariantMap &effective) {
+    // WF-05-F01：新鲜 prepare 不得信任调用方自带的 interval_verified 标记（仅
+    // 崩溃恢复/重放路径沿用已冻结完整层段，防止绕过宿主当前单元绑定）。
+    request.inputs.remove(QStringLiteral("interval_verified"));
     QString code;if(binding.freeze)code=binding.freeze(request);
     if(code.isEmpty() && binding.validateInputs)code=binding.validateInputs(request);
     if(!code.isEmpty())return code;

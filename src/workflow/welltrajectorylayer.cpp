@@ -49,18 +49,25 @@ QByteArray wellTrajectoriesGeoJson(ProjectDataFacade *data, DataCatalog *catalog
     origin.append(w.surfaceY);
     QJsonArray coords;
     coords.append(origin);
+    bool hasDisplacement = false;
     for (const TrajectoryPoint &p : survey->points())
       if (p.md > 0.0 || p.tvd > 0.0 || p.north != 0.0 || p.east != 0.0)
+      {
+        if (p.east != 0.0 || p.north != 0.0)
+          hasDisplacement = true;
         coords.append(QJsonArray{w.surfaceX + p.east, w.surfaceY + p.north});
+      }
     const double td = catalog->entityById(w.id).td;
     if (td > survey->points().constLast().md)
     {
       // 井深超出末站：沿末站姿态延伸到 TD（与剖面井底线同源）。
       const TrajectoryPoint tip = survey->pointAt(td);
+      if (tip.east != 0.0 || tip.north != 0.0)
+        hasDisplacement = true;
       coords.append(QJsonArray{w.surfaceX + tip.east, w.surfaceY + tip.north});
     }
-    if (coords.size() < 2)
-      continue; // 全直井测斜（零位移）——线退化成点，不画
+    if (coords.size() < 2 || !hasDisplacement)
+      continue; // 全直井测斜（零水平位移）——线退化成点，不画（WF-15-F12）
 
     QJsonObject props;
     props.insert(QStringLiteral("id"), w.id);

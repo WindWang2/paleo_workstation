@@ -945,9 +945,9 @@ void StratigraphyWorkflow::divideFrameworkSequences(const StratigraphySequenceRe
     else {
       d->history.clear();
       d->future.clear();
+      d->advanceRevision();
     }
     d->document = std::move(*result);
-    d->dirty = true;
     emit documentReplaced();
     emit changed();
     emit statusChanged(*reportText);

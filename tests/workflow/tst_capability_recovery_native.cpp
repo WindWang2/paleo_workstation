@@ -302,6 +302,46 @@ private slots:
              QString());
     QCOMPARE(paleo::strat::fromMap(restored.inputs.value("unit_selection").toMap()).intervalId,unit.intervalId);
   }
+
+  // WF-05-F01：新鲜 CapabilityHost::prepare 必须忽略调用方伪造的 interval_verified，
+  // 宿主当前无选中层段时拒绝，不得借调用方自带的 unit_selection 绕过宿主绑定。
+  void freshPrepareStripsSpoofedIntervalVerified()
+  {
+    Host h;QVERIFY(h.init());
+    paleo::strat::UnitSelection unit;
+    {
+      std::string detail;paleo::data::DataService ds;
+      QVERIFY(ds.createProject(paleo::area_model::directory(h.root.path()).toStdString(),"p3-spoof",detail));
+      const auto raw=h.root.filePath(QStringLiteral("p3spoof-source.txt"));
+      {QFile file(raw);QVERIFY(file.open(QIODevice::WriteOnly));file.write("p3spoof");file.close();}
+      paleo::data::ParsedFile parsed;parsed.path=raw.toStdString();parsed.kind="test";parsed.status="parsed";
+      paleo::data::WellDataset well;well.wellInfo.wellName="W-1";well.wellInfo.wellheadX=0;well.wellInfo.wellheadY=0;
+      well.defaultDepthInfo.depthType="MD";well.defaultDepthInfo.depthUnit="m";parsed.wells.push_back(well);
+      long long sourceId=0;
+      QVERIFY(ds.importPreparedFile(raw.toStdString(),raw.toStdString(),raw.toStdString(),
+        QCryptographicHash::hash(QByteArray("p3spoof"),QCryptographicHash::Sha256).toHex().toStdString(),parsed,sourceId,detail));
+      std::vector<paleo::data::WellSummary> wells;QVERIFY(ds.listWells(wells,detail));
+      paleo::data::StratigraphicScheme scheme;std::vector<paleo::data::FrameworkIssue> issues;
+      QVERIFY(ds.commitStratigraphicScheme(paleo::strat::draftScheme("scheme","scheme",{"TOP","BASE"},
+        {{wells.front().id,{{"TOP",100.},{"BASE",200.}}}}),{},scheme,issues,detail));
+      unit=paleo::strat::makeSelection(scheme,QString::fromStdString(scheme.intervals.front().id.value));
+      ds.closeProject();
+    }
+    QVERIFY(unit.isValid());
+    h.host.setBindingProvider([&] {
+      auto b=h.binding();
+      b.freeze=[&](ExecuteRequest &r) {
+        return paleo::constraint_identity::freezeConstraintIdwRequest(r,h.root.path(),&h.catalog,paleo::strat::UnitSelection{});
+      };
+      return b;
+    });
+    ExecuteRequest spoofed;spoofed.capabilityId="constraint.idw";spoofed.contractVersion=1;
+    spoofed.publishIntent="compute-only";spoofed.clientRequestId="spoof-interval-verified";
+    spoofed.inputs={{"interval_verified",true},{"unit_selection",paleo::strat::toMap(unit)},{"interval_id",unit.intervalId}};
+    const auto prepared=h.host.prepare(spoofed,paleo::host::Caller::Agent,{},{},{},"chat-spoof");
+    QVERIFY(!prepared.ok);
+    QCOMPARE(prepared.code,QStringLiteral("constraint_idw_requires_unit"));
+  }
 };
 PALEO_QTEST_QGSAPP_MAIN( NativeRecoveryTests )
 

@@ -12,7 +12,7 @@
 
 namespace paleo::python::windows_detail {
 namespace {
-constexpr auto Schema = "paleo.python-sandbox-profile.v1";
+constexpr auto Schema = windows_view_logic::kProfileJournalSchema;
 bool removeNamed(const QString &moniker,QString *error) {
   const auto code=api().remove((PCWSTR)moniker.utf16());
   if(SUCCEEDED(code)||code==HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)||code==HRESULT_FROM_WIN32(ERROR_PATH_NOT_FOUND)||code==HRESULT_FROM_WIN32(ERROR_NOT_FOUND))return true;
@@ -77,11 +77,9 @@ bool cleanDeadProfiles(QString *error) {
     QFile file(info.absoluteFilePath());if(!file.open(QIODevice::ReadOnly)){*error="profile_journal_read";return false;}
     QJsonParseError parse;const auto doc=QJsonDocument::fromJson(file.readAll(),&parse);file.close();
     if(parse.error!=QJsonParseError::NoError||!doc.isObject()){*error="profile_journal_invalid";return false;}
-    const auto record=doc.object();const auto moniker=record.value("moniker").toString();bool numeric=false;
-    const auto started=record.value("hostCreated100ns").toString().toULongLong(&numeric);const auto pid=record.value("hostPid").toInteger(-1);
-    if(record.keys()!=QStringList{"hostCreated100ns","hostPid","moniker","schema"}||record.value("schema").toString()!=QLatin1String(Schema)||
-        !validMoniker(moniker)||info.fileName()!=moniker+".json"||!numeric||!started||pid<1||pid>0xffffffffLL){*error="profile_journal_identity";return false;}
-    bool known=false;if(!ownerStopped(DWORD(pid),started,known)){if(!known){*error="profile_owner_unknown";return false;}continue;}
+    QString moniker;windows_view_logic::OwnerIdentity owner;
+    if(!windows_view_logic::validateProfileJournalRecord(doc.object(),info.fileName(),&moniker,&owner)){*error="profile_journal_identity";return false;}
+    bool known=false;if(!ownerStopped(DWORD(owner.hostPid),owner.hostCreated100ns,known)){if(!known){*error="profile_owner_unknown";return false;}continue;}
     if(!removeNamed(moniker,error)||!QFile::remove(info.absoluteFilePath())){if(error->isEmpty())*error="profile_journal_remove";return false;}
   }
   return true;

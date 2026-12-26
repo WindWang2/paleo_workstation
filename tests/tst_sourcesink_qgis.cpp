@@ -1025,6 +1025,28 @@ class TstSourceSinkQgis : public QObject
       QVERIFY( !snkLayer->isEditable() );
       SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
     }
+
+    void map2DViewHostEnsureExtentVisibleRejectsInvalidCrs()
+    {
+      QgisProjectService projectSvc;
+      Map2DViewHost host( &projectSvc );
+      QVERIFY( host.canvas() != nullptr );
+      host.canvas()->setDestinationCrs( QgsCoordinateReferenceSystem( QStringLiteral( "EPSG:32650" ) ) );
+      host.setExtentRect( 500000.0, 3500000.0, 501000.0, 3501000.0 );
+
+      double minX = 0.0, minY = 0.0, maxX = 0.0, maxY = 0.0;
+      QVERIFY( host.currentExtent( &minX, &minY, &maxX, &maxY ) );
+
+      // 非空但无效的 crsAuthId 不得静默回退为画布 CRS 数值（QG-04-F02）。
+      QVERIFY( !host.ensureExtentVisible( 10.0, 20.0, 30.0, 40.0, QStringLiteral( "INVALID:CRS" ) ) );
+
+      double afterMinX = 0.0, afterMinY = 0.0, afterMaxX = 0.0, afterMaxY = 0.0;
+      QVERIFY( host.currentExtent( &afterMinX, &afterMinY, &afterMaxX, &afterMaxY ) );
+      QCOMPARE( afterMinX, minX );
+      QCOMPARE( afterMinY, minY );
+      QCOMPARE( afterMaxX, maxX );
+      QCOMPARE( afterMaxY, maxY );
+    }
 };
 
 QTEST_MAIN( TstSourceSinkQgis )

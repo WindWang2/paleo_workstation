@@ -5,6 +5,7 @@
 #include "../domain/faciescatalog.h"
 #include "../domain/faciestaxonomy.h"
 #include "../domain/welllogfacies.h"
+#include "../io/areamodel.h"
 #include "../qgis/wellattributestore.h"
 #include "../services/futuretask.h"
 #include "../services/jobrunner_types.h"
@@ -247,7 +248,7 @@ void WellPredictionService::prepare() {
         f.unitType=QStringLiteral("地震层位");source.data.formationIntervals.append(f);
       }
     }
-    if (!unit.isValid() && modelWellId > 0 && !m_dir.isEmpty() && QFileInfo::exists(m_dir + QStringLiteral("/artifacts/metadata/area-model/data.sqlite"))) {
+    if (!unit.isValid() && modelWellId > 0 && !m_dir.isEmpty() && QFileInfo::exists(paleo::area_model::directory(m_dir) + QStringLiteral("/data.sqlite"))) {
       paleo::data::WellIntervalLogQuery q;
       q.wellIds = {modelWellId};
       q.stratigraphy.source = paleo::data::StratigraphicTrackSource::WellIntervalTrack;

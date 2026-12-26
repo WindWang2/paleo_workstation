@@ -415,7 +415,6 @@ src/workflow/realizationworkflow.cpp:fn:differenceOfMeansAsync:253
 src/workflow/sectionworkbench.cpp:fn:sectionWells:245
 src/workflow/stratigraphygeometry.cpp:long:8
 src/workflow/stratigraphyworkflow.cpp:long:11
-src/workflow/stratigraphyworkflow_edit.cpp:long:1
 src/workflow/stratigraphyworkflow_settings.cpp:long:1
 src/workflow/surfacegridding.cpp:fn:gridHorizonText:252
 src/workflow/wellfaciesworkflow.cpp:long:1

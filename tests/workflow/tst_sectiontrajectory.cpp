@@ -35,6 +35,7 @@ private slots:
   void sectionWellWithoutTimeDepthKeepsOnlyLocation();
   void mapLayerEndpointsAreBottomProjection();
   void mapLayerEmptyWithoutSurveys();
+  void mapLayerSkipsPureVerticalSurvey();
 
 private:
 
@@ -261,6 +262,27 @@ void tst_sectiontrajectory::mapLayerEmptyWithoutSurveys()
   QString err;
   QVERIFY(paleo::wellTrajectoriesGeoJson(&facade, &m_cat, &err).isEmpty());
   QVERIFY(err.isEmpty()); // 没有测斜（区别于测斜坏：那种情况 error 非空）
+}
+
+void tst_sectiontrajectory::mapLayerSkipsPureVerticalSurvey()
+{
+  QTemporaryDir tmp;
+  QVERIFY(seed(tmp, true));
+  const CatalogVersion ver = m_cat.currentVersion(QStringLiteral("ast-dev"));
+  QVERIFY(!ver.id.isEmpty());
+  const QByteArray verticalDev =
+      "Well Name: A1\n"
+      "MD\tINC\tAZI\n"
+      "0.0\t0.0\t0.0\n"
+      "500.0\t0.0\t0.0\n"
+      "1500.0\t0.0\t0.0\n";
+  QVERIFY(!writeText(QDir(m_projectDir).filePath(ver.path), verticalDev).isEmpty());
+  ProjectDataFacade facade;
+  facade.setCatalog(&m_cat, m_projectDir);
+  QString err;
+  // WF-15-F12：全直井测斜（零水平位移）不得输出退化重复点 LineString。
+  QVERIFY(paleo::wellTrajectoriesGeoJson(&facade, &m_cat, &err).isEmpty());
+  QVERIFY(err.isEmpty());
 }
 
 PALEO_QTEST_MAIN(tst_sectiontrajectory)

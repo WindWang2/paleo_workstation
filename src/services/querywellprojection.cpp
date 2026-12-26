@@ -2,6 +2,7 @@
 #include "querywellprojection.h"
 #include "../catalog/datacatalog.h"
 #include "domain/wellref.h"
+#include "io/areamodel.h"
 #include <paleo_data/service.h>
 #include <QDir>
 #include <QFileInfo>
@@ -34,7 +35,7 @@ struct WellProjection::Impl {
   data::DataService service;
 };
 WellProjection::WellProjection(const QString &root) : m(std::make_unique<Impl>()) {
-  m->root = QDir(root).absoluteFilePath(QStringLiteral("artifacts/metadata/area-model"));
+  m->root = QFileInfo(paleo::area_model::directory(root)).absoluteFilePath();
 }
 WellProjection::~WellProjection() = default;
 QString WellProjection::open() {

@@ -54,7 +54,7 @@ namespace {
 using paleo::workspace::CompanionFeature;
 using paleo::workspace::CompanionGeometryKind;
 using paleo::workspace::CompanionVisualState;
-using paleo::workspace::DataItemKinds;
+namespace DataItemKinds = paleo::workspace::DataItemKinds;
 using paleo::workspace::DataItemRef;
 using paleo::workspace::LinkageChannel;
 using paleo::workspace::SpatialCompanionFootprint;

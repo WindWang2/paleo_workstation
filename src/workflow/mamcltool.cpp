@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QTimer>
 #include <QUuid>
 
 // 层：功能
@@ -68,12 +69,44 @@ MamclTool::MamclTool( PythonEnvService *env, QObject *parent )
 
 MamclTool::~MamclTool()
 {
+  cleanupPreflight( true );
   // 解包在途析构/中断：只回收本对象 UUID 路径，避免 pkg/ 永久残留。
   discardVerifiedZipCopy();
   if ( !m_extractTmpDir.isEmpty() )
   {
     QDir( m_extractTmpDir ).removeRecursively();
     m_extractTmpDir.clear();
+  }
+}
+
+void MamclTool::cleanupPreflight( bool destroying )
+{
+  if ( m_preflightTimer )
+  {
+    m_preflightTimer->stop();
+    m_preflightTimer->deleteLater();
+    m_preflightTimer.clear();
+  }
+  if ( m_preflightProc )
+  {
+    QProcess *proc = m_preflightProc.data();
+    m_preflightProc.clear();
+    disconnect( proc, nullptr, this, nullptr );
+    if ( proc->state() != QProcess::NotRunning )
+    {
+      if ( destroying )
+      {
+        proc->kill();
+        proc->waitForFinished( 500 );
+      }
+      else
+      {
+        connect( proc, &QProcess::finished, proc, &QObject::deleteLater );
+        proc->kill();
+        return;
+      }
+    }
+    proc->deleteLater();
   }
 }
 
@@ -404,42 +437,55 @@ void MamclTool::advance()
                         QDir( tkLib ).filePath( QStringLiteral( "tk8.6" ) ) );
         }
       }
-      // GUI 预检：MAMCL 是 tkinter 界面——缺 Tk 运行库（libtk8.6.so）时
-      // startDetached 照样返回成功，进程秒退且 ImportError 只进控制台，
-      // 用户侧表现为「已启动」但窗口永远不出现。预检失败如实报错并给
-      // 出系统依赖安装指引，不再假成功。
-      {
-        QProcess check;
-        check.setProgram( py );
-        check.setArguments( { QStringLiteral( "-c" ), QStringLiteral( "import tkinter" ) } );
-        check.setProcessEnvironment( env );
-        check.start();
-        if ( !check.waitForFinished( 15000 ) )
-        {
-          check.kill();
-          finish( false, tr( "MAMCL 启动预检超时（%1）" ).arg( py ) );
+      // GUI 异步预检（X-TASK-01-F02）：避免在界面线程 waitForFinished(15000)
+      // 冻结事件循环；预检通过后再 startDetached，超时/失败如实报错不假成功。
+      cleanupPreflight();
+      auto *check = new QProcess( this );
+      auto *timer = new QTimer( this );
+      timer->setSingleShot( true );
+      m_preflightProc = check;
+      m_preflightTimer = timer;
+      check->setProgram( py );
+      check->setArguments( { QStringLiteral( "-c" ), QStringLiteral( "import tkinter" ) } );
+      check->setProcessEnvironment( env );
+      connect( timer, &QTimer::timeout, this, [this, check, py]() {
+        if ( m_preflightProc != check )
           return;
-        }
-        if ( check.exitCode() != 0 )
-        {
-          const QString detail = QString::fromUtf8( check.readAllStandardError() )
-                                     .section( '\n', -2 )
-                                     .trimmed();
-          finish( false,
-                  tr( "MAMCL 需要 Tk 图形库，当前 Python 无法加载 tkinter：%1\n"
-                      "请安装系统 Tk 库后重试（Arch 系：sudo pacman -S tk）。" )
-                      .arg( detail ) );
+        cleanupPreflight();
+        finish( false, tr( "MAMCL 启动预检超时（%1）" ).arg( py ) );
+      } );
+      connect( check, &QProcess::errorOccurred, this, [this, check, py]( QProcess::ProcessError err ) {
+        if ( m_preflightProc != check || err != QProcess::FailedToStart )
           return;
-        }
-      }
-      QProcess proc;
-      proc.setProgram( py );
-      proc.setArguments( { appScript() } );
-      proc.setWorkingDirectory( packageDir() );
-      proc.setProcessEnvironment( env );
-      const bool ok = proc.startDetached();
-      finish( ok, ok ? tr( "MAMCL 已启动" )
-                     : tr( "MAMCL 启动失败：%1" ).arg( py ) );
+        cleanupPreflight();
+        finish( false, tr( "MAMCL 启动失败：%1" ).arg( py ) );
+      } );
+      connect( check, &QProcess::finished, this,
+               [this, check, py, env]( int exitCode, QProcess::ExitStatus exitStatus ) {
+                 if ( m_preflightProc != check )
+                   return;
+                 const QString stderrText = QString::fromUtf8( check->readAllStandardError() );
+                 cleanupPreflight();
+                 if ( exitStatus != QProcess::NormalExit || exitCode != 0 )
+                 {
+                   const QString detail = stderrText.section( '\n', -2 ).trimmed();
+                   finish( false,
+                           tr( "MAMCL 需要 Tk 图形库，当前 Python 无法加载 tkinter：%1\n"
+                               "请安装系统 Tk 库后重试（Arch 系：sudo pacman -S tk）。" )
+                               .arg( detail ) );
+                   return;
+                 }
+                 QProcess proc;
+                 proc.setProgram( py );
+                 proc.setArguments( { appScript() } );
+                 proc.setWorkingDirectory( packageDir() );
+                 proc.setProcessEnvironment( env );
+                 const bool ok = proc.startDetached();
+                 finish( ok, ok ? tr( "MAMCL 已启动" )
+                                : tr( "MAMCL 启动失败：%1" ).arg( py ) );
+               } );
+      check->start();
+      timer->start( 15000 );
       return;
     }
 
@@ -567,6 +613,7 @@ void MamclTool::onStepFinished( const QString &step, bool ok, const QString &mes
 
 void MamclTool::finish( bool ok, const QString &message )
 {
+  cleanupPreflight();
   discardVerifiedZipCopy();
   if ( !m_extractTmpDir.isEmpty() )
   {

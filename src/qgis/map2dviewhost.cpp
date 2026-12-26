@@ -474,15 +474,15 @@ bool Map2DViewHost::ensureExtentVisible(double minX,
             ? QgsCoordinateReferenceSystem::fromWkt(crsAuthId)
             : QgsCoordinateReferenceSystem(crsAuthId);
     const QgsCoordinateReferenceSystem dstCrs = m_canvas->mapSettings().destinationCrs();
-    if (srcCrs.isValid() && dstCrs.isValid() && srcCrs != dstCrs) {
+    if (!srcCrs.isValid() || !dstCrs.isValid()) return false;
+    if (srcCrs != dstCrs) {
       try {
         QgsCoordinateTransform xform(srcCrs, dstCrs, m_canvas->mapSettings().transformContext());
         if (!xform.isValid()) return false;
         rect = xform.transformBoundingBox(rect);
-      } catch (const QgsCsException &) {
-        return false;
-      }
+      } catch (const QgsCsException &) { return false; }
     }
+    if (!rect.isFinite()) return false;
   }
   const QgsRectangle cur = m_canvas->extent();
   if (!validFiniteExtent(cur) || cur.intersects(rect)) {

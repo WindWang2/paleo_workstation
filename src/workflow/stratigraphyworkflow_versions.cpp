@@ -23,6 +23,6 @@ bool StratigraphyWorkflow::loadVersion(const QString& id,const QString& revision
  if(!service.openProjectReadOnly(d->path.toStdString(),error)||!service.readInterpretationRevision(id.toStdString(),revision.toStdString(),loaded,error)) {
   emit statusChanged(QString::fromStdString(error));return false;
  }
- d->document=std::move(loaded);d->history.clear();d->future.clear();d->dirty=false;d->preferred={};
+ d->document=std::move(loaded);d->history.clear();d->future.clear();d->markSaved();d->preferred={};
  emit documentReplaced();emit changed();emit statusChanged(tr("已读取所选解释版本"));return true;
 }

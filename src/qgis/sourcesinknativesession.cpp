@@ -3,9 +3,15 @@
 
 #include "qgiscanvascontroller.h"
 
+#include <QFile>
+#include <QFileInfo>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QPointer>
 #include <QScopedValueRollback>
+#include <QSet>
 #include <QUndoStack>
+#include <QUuid>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -189,7 +195,24 @@ QgsGeometry makePolygonGeometry(const QPolygonF &rawPoly)
   return QgsGeometry::fromPolygonXY({pts});
 }
 
-void stampMissingExternalMetadata(QgsVectorLayer *vl, bool isSink)
+QMutex &sourceSinkGpkgWriteMutex()
+{
+  static QMutex s_mutex;
+  return s_mutex;
+}
+
+QString extractGpkgFilePath(QgsVectorLayer *vl)
+{
+  if (!vl)
+    return {};
+  const QString src = vl->source();
+  const int sep = src.indexOf(QLatin1Char('|'));
+  const QString path = (sep >= 0 ? src.left(sep) : src).trimmed();
+  const QFileInfo fi(path);
+  return (fi.exists() && fi.isFile()) ? fi.absoluteFilePath() : QString();
+}
+
+void stampMissingExternalMetadata(QgsVectorLayer *vl, bool isSink, int *nextSeqState)
 {
   if (!vl || !vl->isEditable())
     return;
@@ -197,21 +220,56 @@ void stampMissingExternalMetadata(QgsVectorLayer *vl, bool isSink)
   const int nameIdx = vl->fields().indexOf(QStringLiteral("name"));
   if (idIdx < 0)
     return;
+
+  const QString prefix = isSink ? QStringLiteral("snk-live-") : QStringLiteral("src-live-");
+  QSet<QString> existingIds;
+  QVector<QgsFeature> missing;
+  int maxSeq = nextSeqState ? *nextSeqState : 0;
+
   QgsFeatureIterator it = vl->getFeatures();
   QgsFeature f;
-  int seq = static_cast<int>(vl->featureCount()) + 1;
   while (it.nextFeature(f))
   {
-    if (!f.attribute(idIdx).toString().trimmed().isEmpty())
-      continue;
-    const QString genId = QStringLiteral("%1-live-%2")
-                              .arg(isSink ? QStringLiteral("snk") : QStringLiteral("src"))
-                              .arg(f.id() >= 0 ? QString::number(f.id()) : QString::number(seq++));
-    vl->changeAttributeValue(f.id(), idIdx, genId);
-    if (nameIdx >= 0 && f.attribute(nameIdx).toString().trimmed().isEmpty())
-      vl->changeAttributeValue(f.id(), nameIdx,
+    const QString fid = f.attribute(idIdx).toString().trimmed();
+    if (fid.isEmpty())
+    {
+      missing.append(f);
+    }
+    else
+    {
+      existingIds.insert(fid);
+      if (fid.startsWith(prefix))
+      {
+        bool ok = false;
+        const int n = fid.mid(prefix.size()).toInt(&ok);
+        if (ok && n > maxSeq)
+          maxSeq = n;
+      }
+    }
+  }
+
+  if (missing.isEmpty())
+    return;
+
+  vl->beginEditCommand(QObject::tr("补全源汇要素编号"));
+  int seq = maxSeq;
+  for (const QgsFeature &mf : std::as_const(missing))
+  {
+    QString genId;
+    do
+    {
+      ++seq;
+      genId = prefix + QString::number(seq);
+    } while (existingIds.contains(genId));
+    existingIds.insert(genId);
+    vl->changeAttributeValue(mf.id(), idIdx, genId);
+    if (nameIdx >= 0 && mf.attribute(nameIdx).toString().trimmed().isEmpty())
+      vl->changeAttributeValue(mf.id(), nameIdx,
                                isSink ? QObject::tr("汇 %1").arg(seq) : QObject::tr("源 %1").arg(seq));
   }
+  vl->endEditCommand();
+  if (nextSeqState)
+    *nextSeqState = seq;
 }
 
 } // namespace
@@ -226,6 +284,8 @@ struct SourceSinkNativeSession::Impl
   QPointer<QgisCanvasController> canvasCtl;
   bool readOnly = false;
   bool internalWrite = false;
+  int nextSourceSeq = 0;
+  int nextSinkSeq = 0;
   QList<QMetaObject::Connection> conns;
 
   bool ensureEditable(QgsVectorLayer *vl) const
@@ -242,32 +302,52 @@ struct SourceSinkNativeSession::Impl
     conns.clear();
   }
 
+  void closeLayerEditState(QgsVectorLayer *vl, bool preferCommit)
+  {
+    if (!vl || !vl->isEditable())
+      return;
+    QScopedValueRollback<bool> guard(internalWrite, true);
+    if (preferCommit && !readOnly && vl->isModified())
+    {
+      if (vl->commitChanges(true))
+        return;
+    }
+    vl->rollBack();
+  }
+
   void watchLayer(SourceSinkNativeSession *owner, QgsVectorLayer *vl, bool isSink)
   {
     if (!vl)
       return;
-    auto onChanged = [owner, this, vl, isSink] {
+    auto onEditCommandEnded = [owner, this, vl, isSink] {
       if (internalWrite)
         return;
+      if (!readOnly)
       {
         QScopedValueRollback<bool> guard(internalWrite, true);
-        stampMissingExternalMetadata(vl, isSink);
+        stampMissingExternalMetadata(vl, isSink, isSink ? &nextSinkSeq : &nextSourceSeq);
       }
-      emit owner->liveFeaturesChanged();
+      owner->notifyLiveFeaturesChanged();
     };
-    conns.append(QObject::connect(vl, &QgsVectorLayer::editCommandEnded, owner, onChanged));
-    conns.append(QObject::connect(vl, &QgsVectorLayer::afterRollBack, owner, onChanged));
+    auto onStateChanged = [owner, this] {
+      if (internalWrite)
+        return;
+      owner->notifyLiveFeaturesChanged();
+    };
+    conns.append(QObject::connect(vl, &QgsVectorLayer::editCommandEnded, owner, onEditCommandEnded));
+    conns.append(QObject::connect(vl, &QgsVectorLayer::afterRollBack, owner, onStateChanged));
     conns.append(QObject::connect(vl, &QgsVectorLayer::committedFeaturesAdded, owner,
-                                  [onChanged](const QString &, const QgsFeatureList &) { onChanged(); }));
+                                  [onStateChanged](const QString &, const QgsFeatureList &) { onStateChanged(); }));
     conns.append(QObject::connect(vl, &QgsVectorLayer::committedGeometriesChanges, owner,
-                                  [onChanged](const QString &, const QgsGeometryMap &) { onChanged(); }));
+                                  [onStateChanged](const QString &, const QgsGeometryMap &) { onStateChanged(); }));
     conns.append(QObject::connect(vl, &QgsVectorLayer::committedAttributeValuesChanges, owner,
-                                  [onChanged](const QString &, const QgsChangedAttributesMap &) { onChanged(); }));
+                                  [onStateChanged](const QString &, const QgsChangedAttributesMap &) { onStateChanged(); }));
     conns.append(QObject::connect(vl, &QgsVectorLayer::committedFeaturesRemoved, owner,
-                                  [onChanged](const QString &, const QgsFeatureIds &) { onChanged(); }));
+                                  [onStateChanged](const QString &, const QgsFeatureIds &) { onStateChanged(); }));
     if (QUndoStack *stack = vl->undoStack())
-      conns.append(QObject::connect(stack, &QUndoStack::indexChanged, owner, [onChanged](int) { onChanged(); }));
+      conns.append(QObject::connect(stack, &QUndoStack::indexChanged, owner, [onStateChanged](int) { onStateChanged(); }));
     conns.append(QObject::connect(vl, &QObject::destroyed, owner, [this, isSink] {
+      QPointer<QgsVectorLayer> sibling = isSink ? sourcesLayer : sinksLayer;
       if (isSink)
       {
         sinksLayer = nullptr;
@@ -278,9 +358,24 @@ struct SourceSinkNativeSession::Impl
         sourcesLayer = nullptr;
         sourcesLayerId.clear();
       }
+      // 另一侧图层不得滞留在脏编辑态：尝试刷盘或回滚退出编辑态，随后解绑会话。
+      if (sibling)
+        closeLayerEditState(sibling.data(), true);
+      clearConnections();
+      sourcesLayer = nullptr;
+      sinksLayer = nullptr;
+      sourcesLayerId.clear();
+      sinksLayerId.clear();
+      unitId.clear();
+      canvasCtl = nullptr;
     }));
   }
 };
+
+void SourceSinkNativeSession::notifyLiveFeaturesChanged()
+{
+  emit liveFeaturesChanged();
+}
 
 SourceSinkNativeSession::SourceSinkNativeSession(QObject *parent)
   : QObject(parent)
@@ -317,22 +412,42 @@ bool SourceSinkNativeSession::attach(const QString &unitId,
   m_impl->sinksLayer = snk;
   m_impl->canvasCtl = canvasCtl;
   m_impl->readOnly = readOnly;
+  m_impl->nextSourceSeq = 0;
+  m_impl->nextSinkSeq = 0;
   m_impl->watchLayer(this, src, false);
   m_impl->watchLayer(this, snk, true);
-  if (!readOnly)
+  if (readOnly)
   {
+    m_impl->closeLayerEditState(src, false);
+    m_impl->closeLayerEditState(snk, false);
+    src->setReadOnly(true);
+    snk->setReadOnly(true);
+  }
+  else
+  {
+    src->setReadOnly(false);
+    snk->setReadOnly(false);
     m_impl->ensureEditable(src);
     m_impl->ensureEditable(snk);
   }
   return true;
 }
 
-void SourceSinkNativeSession::detach(bool flushBeforeDetach)
+paleo::VoidResult SourceSinkNativeSession::detach(bool flushBeforeDetach)
 {
   if (!m_impl)
-    return;
+    return paleo::VoidResult::ok({});
   if (flushBeforeDetach && !m_impl->readOnly)
-    (void)flushToGpkg(false);
+  {
+    const paleo::VoidResult fl = flushToGpkg(false);
+    if (!fl)
+      return fl;
+  }
+  else
+  {
+    m_impl->closeLayerEditState(m_impl->sourcesLayer.data(), false);
+    m_impl->closeLayerEditState(m_impl->sinksLayer.data(), false);
+  }
   m_impl->clearConnections();
   m_impl->sourcesLayer = nullptr;
   m_impl->sinksLayer = nullptr;
@@ -340,6 +455,7 @@ void SourceSinkNativeSession::detach(bool flushBeforeDetach)
   m_impl->sinksLayerId.clear();
   m_impl->unitId.clear();
   m_impl->canvasCtl = nullptr;
+  return paleo::VoidResult::ok({});
 }
 
 bool SourceSinkNativeSession::isAttached() const
@@ -372,13 +488,25 @@ void SourceSinkNativeSession::setReadOnly(bool readOnly)
   if (readOnly)
   {
     QScopedValueRollback<bool> guard(m_impl->internalWrite, true);
-    if (m_impl->sourcesLayer->isEditable() && !m_impl->sourcesLayer->isModified())
-      m_impl->sourcesLayer->rollBack();
-    if (m_impl->sinksLayer->isEditable() && !m_impl->sinksLayer->isModified())
-      m_impl->sinksLayer->rollBack();
+    auto lockLayer = [](QgsVectorLayer *vl) {
+      if (!vl)
+        return;
+      if (vl->isEditable())
+      {
+        if (!vl->isModified() || !vl->commitChanges(true))
+          vl->rollBack();
+      }
+      vl->setReadOnly(true);
+    };
+    lockLayer(m_impl->sourcesLayer.data());
+    lockLayer(m_impl->sinksLayer.data());
   }
   else
   {
+    if (m_impl->sourcesLayer)
+      m_impl->sourcesLayer->setReadOnly(false);
+    if (m_impl->sinksLayer)
+      m_impl->sinksLayer->setReadOnly(false);
     m_impl->ensureEditable(m_impl->sourcesLayer);
     m_impl->ensureEditable(m_impl->sinksLayer);
   }
@@ -658,7 +786,29 @@ paleo::VoidResult SourceSinkNativeSession::flushToGpkg(bool keepEditable)
 {
   if (!isAttached())
     return paleo::VoidResult::ok({});
+  QMutexLocker writeLock(&sourceSinkGpkgWriteMutex());
   QScopedValueRollback<bool> guard(m_impl->internalWrite, true);
+
+  // 单文件双层提交原子性保护：提交前备份底层 GPKG，若第二层失败则回滚文件避免源/汇撕裂。
+  const QString srcGpkg = extractGpkgFilePath(m_impl->sourcesLayer.data());
+  const QString snkGpkg = extractGpkgFilePath(m_impl->sinksLayer.data());
+  const bool sameGpkg = !srcGpkg.isEmpty() && srcGpkg == snkGpkg;
+  QString backupPath;
+  if (sameGpkg)
+  {
+    backupPath = srcGpkg + QStringLiteral(".bak-%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    if (!QFile::copy(srcGpkg, backupPath))
+      backupPath.clear();
+  }
+
+  auto cleanupBackup = [&backupPath] {
+    if (!backupPath.isEmpty())
+    {
+      QFile::remove(backupPath);
+      backupPath.clear();
+    }
+  };
+
   auto flushOne = [this, keepEditable](QgsVectorLayer *vl) -> paleo::VoidResult {
     if (!vl || !vl->isEditable())
       return paleo::VoidResult::ok({});
@@ -673,12 +823,36 @@ paleo::VoidResult SourceSinkNativeSession::flushToGpkg(bool keepEditable)
     vl->triggerRepaint();
     return paleo::VoidResult::ok({});
   };
+
   const paleo::VoidResult r1 = flushOne(m_impl->sourcesLayer);
   if (!r1)
+  {
+    cleanupBackup();
     return r1;
+  }
   const paleo::VoidResult r2 = flushOne(m_impl->sinksLayer);
   if (!r2)
+  {
+    if (!backupPath.isEmpty() && QFileInfo::exists(backupPath))
+    {
+      if (m_impl->sourcesLayer && m_impl->sourcesLayer->isEditable())
+        m_impl->sourcesLayer->rollBack();
+      QFile::remove(srcGpkg + QStringLiteral("-wal"));
+      QFile::remove(srcGpkg + QStringLiteral("-shm"));
+      QFile::remove(srcGpkg);
+      QFile::copy(backupPath, srcGpkg);
+      if (m_impl->sourcesLayer)
+      {
+        m_impl->sourcesLayer->reload();
+        if (keepEditable && !m_impl->readOnly)
+          m_impl->sourcesLayer->startEditing();
+        m_impl->sourcesLayer->triggerRepaint();
+      }
+    }
+    cleanupBackup();
     return r2;
+  }
+  cleanupBackup();
   if (m_impl->canvasCtl)
   {
     if (QgsMapCanvas *c = m_impl->canvasCtl->canvasIfCreated())

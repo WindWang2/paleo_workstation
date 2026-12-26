@@ -1,5 +1,6 @@
 // 层：数据
 #include "documentsourceprojection.h"
+#include "areamodelpath.h"
 #include "datacatalog.h"
 #include <QCryptographicHash>
 #include <QDir>
@@ -24,8 +25,8 @@ SourceRecord recordFor(const CatalogVersion &version,const QString &documentId,c
     const auto source=version.extra.value("areaModelSourceId").toLongLong();
     const auto native=version.extra.value("nativeModel").toMap();
     if(source>0) {
-        record.ref.modelStoreId="area-model";record.ref.sourceId=source;
-        record.modelDirectory=QDir(project).filePath("artifacts/metadata/area-model");
+        record.ref.modelStoreId=paleo::catalog::areaModelStoreId();record.ref.sourceId=source;
+        record.modelDirectory=paleo::catalog::areaModelPath(project);
     } else if(native.value("sourceId").toLongLong()>0) {
         const auto database=native.value("path").toString();
         record.ref.modelStoreId=native.value("storeIdentity",database).toString();record.ref.sourceId=native.value("sourceId").toLongLong();

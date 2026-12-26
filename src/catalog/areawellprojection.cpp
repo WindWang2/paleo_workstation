@@ -1,5 +1,6 @@
 // 层：数据
 #include "areawellprojection.h"
+#include "areamodelpath.h"
 #include "datacatalog.h"
 #include "wellavailability.h"
 #include <paleo_data/service.h>
@@ -34,7 +35,7 @@ QString databaseStamp(const QString &root) {
   return stamp;
 }
 Snapshot snapshot(const QString &project) {
-  const QString root = QDir(project).absoluteFilePath("artifacts/metadata/area-model");
+  const QString root = paleo::catalog::areaModelAbsolutePath(project);
   Snapshot out; out.exists = QFileInfo::exists(root + "/data.sqlite");
   if (!out.exists) return out;
   out.stamp = databaseStamp(root);
@@ -155,7 +156,7 @@ QStringList matchingAreaWellIds(const QString &project, const QString &normalize
   return result;
 }
 bool cachedAreaWellRows(const QString &project, QVector<CatalogEntity> &rows) {
-  const QString root = QDir(project).absoluteFilePath("artifacts/metadata/area-model");
+  const QString root = paleo::catalog::areaModelAbsolutePath(project);
   const QString stamp = databaseStamp(root);
   QMutexLocker lock(&cacheMutex);
   const auto found = cache.constFind(root);

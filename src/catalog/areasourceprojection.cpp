@@ -1,5 +1,6 @@
 // 层：数据
 #include "domain/shaequals.h"
+#include "areamodelpath.h"
 #include "areasource_delta_internal.h"
 #include "../domain/projectclassifier.h"
 #include <paleo_data/service.h>
@@ -24,7 +25,7 @@ struct ModelSnapshot {
 };
 
 QString q(const std::string &value) { return QString::fromUtf8(value); }
-QString areaRoot(const QString &project) { return QDir(project).absoluteFilePath("artifacts/metadata/area-model"); }
+QString areaRoot(const QString &project) { return paleo::catalog::areaModelAbsolutePath(project); }
 QString sourcePath(const SourceIndexEntry &source) { return QDir::cleanPath(q(source.path)); }
 
 ProjectClassification classification(const SourceIndexEntry &source, const Relations &relations) {

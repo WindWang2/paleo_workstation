@@ -712,26 +712,13 @@ PaleoSplitFeatureTool::PaleoSplitFeatureTool( QgsMapCanvas *canvas,
   setCursor( QCursor( Qt::CrossCursor ) );
   setCurrentCaptureTechnique( Qgis::CaptureTechnique::StraightSegments );
   if ( layer )
-  {
-    connect( layer, &QObject::destroyed, this, [this] {
-      mLayer = nullptr;
-      if ( isActive() )
-        stopCapturing();
-    } );
-  }
+    connect( layer, &QObject::destroyed, this, [this] { mLayer = nullptr; if ( isActive() ) stopCapturing(); } );
   if ( canvas )
-  {
     // #1631：捕获按画布当前层 CRS 转坐标，中途换层即中止草图，避免跨 CRS 错位写入。
     connect( canvas, &QgsMapCanvas::currentLayerChanged, this, [this]( QgsMapLayer *current ) {
-      if ( !isActive() )
-        return;
-      if ( ( mBoundToLayer && current != targetLayer() ) || ( !mBoundToLayer && size() > 0 ) )
-      {
-        stopCapturing();
-        emit editAborted();
-      }
+      if ( isActive() && ( ( mBoundToLayer && current != targetLayer() ) || ( !mBoundToLayer && size() > 0 ) ) )
+      { stopCapturing(); emit editAborted(); }
     } );
-  }
 }
 
 PaleoSplitFeatureTool::~PaleoSplitFeatureTool() = default;
@@ -784,11 +771,7 @@ void PaleoSplitFeatureTool::lineCaptured( const QgsCurve *line )
     return;
   }
   if ( canvas() && canvas()->currentLayer() != vl )
-  {
-    emit messageEmitted( tr( "无法分割：画布当前图层已切换" ), Qgis::MessageLevel::Warning );
-    stopCapturing();
-    return;
-  }
+  { emit messageEmitted( tr( "无法分割：画布当前图层已切换" ), Qgis::MessageLevel::Warning ); stopCapturing(); return; }
 
   QgsProject *proj = vl->project() ? vl->project() : QgsProject::instance();
   const bool topo = proj && proj->topologicalEditing();
@@ -871,26 +854,13 @@ PaleoRingTool::PaleoRingTool( QgsMapCanvas *canvas,
   setCursor( QCursor( Qt::CrossCursor ) );
   setCurrentCaptureTechnique( Qgis::CaptureTechnique::StraightSegments );
   if ( layer )
-  {
-    connect( layer, &QObject::destroyed, this, [this] {
-      mLayer = nullptr;
-      if ( isActive() )
-        stopCapturing();
-    } );
-  }
+    connect( layer, &QObject::destroyed, this, [this] { mLayer = nullptr; if ( isActive() ) stopCapturing(); } );
   if ( canvas )
-  {
     // #1631：捕获按画布当前层 CRS 转坐标，中途换层即中止草图，避免跨 CRS 错位写入。
     connect( canvas, &QgsMapCanvas::currentLayerChanged, this, [this]( QgsMapLayer *current ) {
-      if ( !isActive() )
-        return;
-      if ( ( mBoundToLayer && current != targetLayer() ) || ( !mBoundToLayer && size() > 0 ) )
-      {
-        stopCapturing();
-        emit editAborted();
-      }
+      if ( isActive() && ( ( mBoundToLayer && current != targetLayer() ) || ( !mBoundToLayer && size() > 0 ) ) )
+      { stopCapturing(); emit editAborted(); }
     } );
-  }
 }
 
 PaleoRingTool::~PaleoRingTool() = default;
@@ -942,11 +912,7 @@ void PaleoRingTool::polygonCaptured( const QgsCurvePolygon *polygon )
     return;
   }
   if ( canvas() && canvas()->currentLayer() != vl )
-  {
-    emit messageEmitted( tr( "无法添加内环：画布当前图层已切换" ), Qgis::MessageLevel::Warning );
-    stopCapturing();
-    return;
-  }
+  { emit messageEmitted( tr( "无法添加内环：画布当前图层已切换" ), Qgis::MessageLevel::Warning ); stopCapturing(); return; }
 
   std::unique_ptr<QgsLineString> ringLine( polygon->exteriorRing()->curveToLine() );
   if ( !ringLine || ringLine->isEmpty() )

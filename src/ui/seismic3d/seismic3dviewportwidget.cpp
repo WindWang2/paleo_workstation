@@ -503,15 +503,11 @@ void Seismic3DViewportWidget::setFrameVisible(bool visible) {
     update();
 }
 
-bool Seismic3DViewportWidget::isFrameVisible() const {
-    return frameRenderer_.IsVisible();
-}
+bool Seismic3DViewportWidget::isFrameVisible() const { return frameRenderer_.IsVisible(); }
 
 void Seismic3DViewportWidget::setPresetView(SeismicCameraController::PresetView preset) {
     camera_.ApplyPreset(preset);
-    update();
-    emit cameraChanged();
-    agentBridge().noteUserCamera();
+    update(); emit cameraChanged(); agentBridge().noteUserCamera();
 }
 
 void Seismic3DViewportWidget::fitToBounds() {
@@ -519,19 +515,12 @@ void Seismic3DViewportWidget::fitToBounds() {
     if ((!volume_ || !volume_->IsLoaded()) && !faultMesh_.positions.empty()) {
         // #1638 L5-08：独立三维断层模式下按断层包围盒复位相机，而非空地震体默认尺寸。
         faultFit_ = fitFaultSceneCamera(camera_, faultMesh_, aspect);
-        update();
-        emit cameraChanged();
-        agentBridge().noteUserCamera();
-        return;
+    } else {
+        const float halfH = SeismicSliceRenderer::HorizontalScale() * 0.5f;
+        const float halfV = SeismicSliceRenderer::HeightScale() * 0.5f;
+        camera_.FitToBounds(glm::vec3(-halfH, -halfV, -halfH), glm::vec3(halfH, halfV, halfH), aspect);
     }
-    const float halfH = SeismicSliceRenderer::HorizontalScale() * 0.5f;
-    const float halfV = SeismicSliceRenderer::HeightScale() * 0.5f;
-    const glm::vec3 minBound(-halfH, -halfV, -halfH);
-    const glm::vec3 maxBound(halfH, halfV, halfH);
-    camera_.FitToBounds(minBound, maxBound, aspect);
-    update();
-    emit cameraChanged();
-    agentBridge().noteUserCamera();
+    update(); emit cameraChanged(); agentBridge().noteUserCamera();
 }
 
 void Seismic3DViewportWidget::mousePressEvent(QMouseEvent *event) {

@@ -47,9 +47,7 @@ VdbUploadPage::VdbUploadPage(QWidget *parent) : QWidget(parent), m_confirm(vdbMo
   m_requestError->setObjectName(QStringLiteral("vdbUploadRequestError"));
   m_requestError->setWordWrap(true);
   m_requestError->hide();
-  PaleoTheme::applyThemedStyleSheet(m_requestError, [] {
-    return QStringLiteral("QLabel { color: %1; }").arg(PaleoTheme::tokens().errorText.name().toUpper());
-  });
+  PaleoTheme::styleTextRole(m_requestError, PaleoTheme::TextRole::Error);
   m_rootGrid->addWidget(m_requestError, 1, 0);
 
   m_datasetColumn = buildDatasetColumn();

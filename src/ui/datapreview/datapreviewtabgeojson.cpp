@@ -135,7 +135,7 @@ QWidget *DataPreviewTabs::buildGeoJsonContent(
   QStringList faciesCandidates;
   for (const QString &k : propKeys)
   {
-    if (k == QLatin1String("相") || k == QLatin1String("微相") || k == QLatin1String("亚相") ||
+    if (k == QStringLiteral("相") || k == QStringLiteral("微相") || k == QStringLiteral("亚相") ||
         k.contains(QStringLiteral("相")) ||
         k.compare(QLatin1String("facies"), Qt::CaseInsensitive) == 0 ||
         k.compare(QLatin1String("sub_facies"), Qt::CaseInsensitive) == 0 ||

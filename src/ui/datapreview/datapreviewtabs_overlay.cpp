@@ -90,7 +90,7 @@ void DataPreviewTabs::addSiblingOverlayLayer(PreviewMapPage *page, const QString
     for (const QgsField &f : vl->fields())
     {
       const QString n = f.name();
-      if (n == QLatin1String("相") || n.contains(QLatin1String("相")) ||
+      if (n == QStringLiteral("相") || n.contains(QStringLiteral("相")) ||
           n.compare(QLatin1String("facies"), Qt::CaseInsensitive) == 0)
       {
         field = n;

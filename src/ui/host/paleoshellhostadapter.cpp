@@ -16,6 +16,7 @@
 #include <QDockWidget>
 
 #include <algorithm>
+#include <utility>
 
 namespace paleo::host {
 namespace {

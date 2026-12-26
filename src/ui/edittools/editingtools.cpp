@@ -19,6 +19,7 @@
 #include <qgscurve.h>
 #include <qgscurvepolygon.h>
 #include <qgsfeature.h>
+#include <qgsfeatureid.h>
 #include <qgsgeometry.h>
 #include <qgslinestring.h>
 #include <qgsmapcanvas.h>

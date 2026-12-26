@@ -172,6 +172,7 @@ int attachSourceSinkInspector(
                                QString::fromLatin1( paleo::host::ServiceIds::kQgisCanvasController ) ) )
                         ctl->zoomToPoint( x, y );
                     } );
+  return roHandle;
 }
 
 } // namespace

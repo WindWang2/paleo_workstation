@@ -6,6 +6,7 @@
 
 #include <QAction>
 #include <algorithm>
+#include <utility>
 #include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QLabel>

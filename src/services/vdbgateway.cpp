@@ -91,7 +91,8 @@ engine::TransportSettings wireSettings(const VdbConnectionSettings &settings) {
 QString connectionKey(const VdbConnectionSettings &settings) {
   return QStringList{settings.software, settings.softwareVersion, settings.baseUrl, settings.trustAnchorFile,
                      settings.intermediateCaFile, QString::number(settings.helperPort),
-                     QString::number(int(settings.developmentHttp)), QString::number(settings.inactivityTimeoutMs),
+                     QString::number(int(settings.developmentHttp)), QString::number(int(settings.allowTestHttp)),
+                     QString::number(settings.inactivityTimeoutMs),
                      QString::number(settings.maxDownloadBytes)}
       .join(QChar(0x1f));
 }

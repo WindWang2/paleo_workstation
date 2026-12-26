@@ -46,7 +46,8 @@ VdbError makeError(VdbErrorKind kind, const QString &message, int httpStatus = 0
 QString connKey(const VdbConnectionSettings &s) {
   return QStringList{s.software, s.softwareVersion, s.baseUrl, s.trustAnchorFile,
                      s.intermediateCaFile, QString::number(s.helperPort),
-                     QString::number(int(s.developmentHttp)), QString::number(s.inactivityTimeoutMs),
+                     QString::number(int(s.developmentHttp)), QString::number(int(s.allowTestHttp)),
+                     QString::number(s.inactivityTimeoutMs),
                      QString::number(s.maxDownloadBytes)}
       .join(QChar(0x1f));
 }

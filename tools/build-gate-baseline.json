@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_from": "2fce349481bb",
+  "generated_from": "64a3f4ee75d4",
   "note": "Gate 回落基线（git merge-base 不可用时使用）。刷新：python tools/check_ui_target_sources.py --write-baseline",
   "owners": {
     "src/ui/actionmirror.cpp": [

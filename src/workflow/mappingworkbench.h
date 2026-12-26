@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "../domain/result.h"
 #include "domain/paleoexport.h"
 #include "constraintimport.h"
 #include "mappingeditingversionservice.h"
@@ -94,7 +95,7 @@ public:
   QVariantList products(const QString &horizon) const;
   QVariantList baseMapCandidates(const QString &horizon, const QString &referenceBoundary = {}) const;
   QVariantList sourceSinkCandidatesForCurrentScope(const QString &horizon) const;
-  bool overlaySourceSinkReference(const QString &assetIdOrLayerId, QString *error = nullptr);
+  paleo::VoidResult overlaySourceSinkReference(const QString &assetIdOrLayerId);
   QVariantList mapBoundaries() const;
   QVariantMap prepareMapBoundary(const QString &id, QString *error) const;
   bool seedMapBoundary(const QString &draft, const QVariantMap &boundary, int code, QString *error);

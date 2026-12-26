@@ -171,7 +171,9 @@ WbCmdStep runWorkbenchQueryFamily(const CommandContext &d,
   else if (action == "show")
     ok = d.show(id, &error);
   else if (action == "overlaySourceSinkRef") {
-    ok = d.workbench->overlaySourceSinkReference(id, &error);
+    const auto r = d.workbench->overlaySourceSinkReference(id);
+    ok = static_cast<bool>(r);
+    if (!ok) error = r.message();
     if (ok) paleo::qgis::refreshCanvas(d.canvasCtl);
   }
   else if (action == "graph") {

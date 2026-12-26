@@ -2,6 +2,7 @@
 #include "qgistopologyguard.h"
 
 #include <cmath>
+#include <utility>
 
 #include <qgis.h>
 #include <qgsfeature.h>

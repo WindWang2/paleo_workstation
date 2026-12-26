@@ -91,7 +91,7 @@ class TestLayerTreeAuxiliary : public QObject
       QVERIFY(QgisAuxiliaryLayerHelper::setLayerOpacity(proj, &canvas, vl->id(), 45));
       QVERIFY(QgisAuxiliaryLayerHelper::setLayerBlendMode(
           proj, &canvas, vl->id(), int(QPainter::CompositionMode_Multiply)));
-      QVERIFY(QgisAuxiliaryLayerHelper::setLayerLocked(proj, vl->id(), true));
+      QVERIFY(QgisAuxiliaryLayerHelper::setLayerLocked(proj, vl->id(), true).hasValue());
 
       auto st = QgisAuxiliaryLayerHelper::inspectLayer(proj, vl->id());
       QVERIFY(st.valid);
@@ -102,11 +102,11 @@ class TestLayerTreeAuxiliary : public QObject
       QVERIFY(vl->readOnly());
 
       // 解锁后进入编辑态再尝试锁定，应如实拒绝。
-      QVERIFY(QgisAuxiliaryLayerHelper::setLayerLocked(proj, vl->id(), false));
+      QVERIFY(QgisAuxiliaryLayerHelper::setLayerLocked(proj, vl->id(), false).hasValue());
       QVERIFY(vl->startEditing());
-      QString err;
-      QVERIFY(!QgisAuxiliaryLayerHelper::setLayerLocked(proj, vl->id(), true, &err));
-      QVERIFY(!err.isEmpty());
+      const auto lockRes = QgisAuxiliaryLayerHelper::setLayerLocked(proj, vl->id(), true);
+      QVERIFY(!lockRes.hasValue());
+      QVERIFY(!lockRes.message().isEmpty());
       QVERIFY(vl->rollBack());
 
       // AdvancedConfiguration 模式下磁吸开关应同步更新 IndividualLayerSettings。
@@ -134,10 +134,9 @@ class TestLayerTreeAuxiliary : public QObject
       QgsProject *proj = QgsProject::instance();
       QgsMapCanvas canvas;
 
-      QString err;
-      QVERIFY2(QgisAuxiliaryLayerHelper::addExternalFileAsOverlay(
-                   proj, &canvas, nullptr, gj, QStringLiteral("参考断层"), true, &err),
-               qPrintable(err));
+      const auto extRes = QgisAuxiliaryLayerHelper::addExternalFileAsOverlay(
+          proj, &canvas, nullptr, gj, QStringLiteral("参考断层"), true);
+      QVERIFY2(extRes.hasValue(), qPrintable(extRes.message()));
       QgsLayerTreeGroup *refGroup = proj->layerTreeRoot()->findGroup(QStringLiteral("06_Reference"));
       QVERIFY(refGroup);
       bool foundAux = false;
@@ -193,10 +192,10 @@ class TestLayerTreeAuxiliary : public QObject
       }
       QVERIFY(hitRecommended);
 
-      QVERIFY2(QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(
-                   proj, &canvas, nullptr, &catalog, tmp.path(),
-                   saved.value().assetId, true, &err),
-               qPrintable(err));
+      const auto catRes = QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(
+          proj, &canvas, nullptr, &catalog, tmp.path(),
+          saved.value().assetId, true);
+      QVERIFY2(catRes.hasValue(), qPrintable(catRes.message()));
       QVERIFY(refGroup->findLayers().size() >= 3);
       bool sawSources = false;
       bool sawSinks = false;
@@ -330,9 +329,9 @@ class TestLayerTreeAuxiliary : public QObject
 
       QgsProject *proj = projectSvc.project();
       proj->layerTreeRoot()->setHasCustomLayerOrder(true);
-      QVERIFY2(QgisAuxiliaryLayerHelper::addDeclaredLayerAsOverlay(
-                   proj, &canvas, &layerSvc, decl.layerId, true, &err),
-               qPrintable(err));
+      const auto declRes1 = QgisAuxiliaryLayerHelper::addDeclaredLayerAsOverlay(
+          proj, &canvas, &layerSvc, decl.layerId, true);
+      QVERIFY2(declRes1.hasValue(), qPrintable(declRes1.message()));
 
       QgsMapLayer *layer = layerSvc.layer(decl.layerId);
       QVERIFY(layer);
@@ -386,11 +385,10 @@ class TestLayerTreeAuxiliary : public QObject
       win.showPage(QStringLiteral("compose"));
       selection.setActiveHorizon(QStringLiteral("D61"));
 
-      QString err;
-      QVERIFY2(QgisAuxiliaryLayerHelper::addDeclaredLayerAsOverlay(
-                   projectSvc.project(), canvasCtl.canvas(), &layerSvc,
-                   QStringLiteral("factor.aux_keep"), true, &err),
-               qPrintable(err));
+      const auto declRes2 = QgisAuxiliaryLayerHelper::addDeclaredLayerAsOverlay(
+          projectSvc.project(), canvasCtl.canvas(), &layerSvc,
+          QStringLiteral("factor.aux_keep"), true);
+      QVERIFY2(declRes2.hasValue(), qPrintable(declRes2.message()));
       auto *refLayer = layerSvc.instantiate(QStringLiteral("product.ref_keep"), &err);
       auto *peerLayer = layerSvc.instantiate(QStringLiteral("product.peer_hide"), &err);
       QVERIFY(refLayer && peerLayer);

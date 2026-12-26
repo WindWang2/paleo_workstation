@@ -389,33 +389,33 @@ int LayerTreeAddDialog::promptAndAddLayers(QWidget *parent,
   const bool lock = dlg.lockOnAdd();
   for (const auto &cand : dlg.selectedCandidates())
   {
-    QString err;
-    if (QgisAuxiliaryLayerHelper::addCandidateAsOverlay(
-            projectSvc, canvasCtl, layerSvc, catalog, projectDir, cand, lock, &err))
+    const auto r = QgisAuxiliaryLayerHelper::addCandidateAsOverlay(
+        projectSvc, canvasCtl, layerSvc, catalog, projectDir, cand, lock);
+    if (r)
       ++added;
-    else if (!err.isEmpty())
-      errors << err;
+    else if (!r.message().isEmpty())
+      errors << r.message();
   }
   const QStringList files = dlg.externalFilePaths();
   for (int i = 0; i < files.size(); ++i)
   {
-    QString err;
     const QString title = (files.size() == 1) ? dlg.externalCustomTitle() : QString();
-    if (QgisAuxiliaryLayerHelper::addExternalFileAsOverlay(
-            projectSvc, canvasCtl, layerSvc, files.at(i), title, lock, &err))
+    const auto r = QgisAuxiliaryLayerHelper::addExternalFileAsOverlay(
+        projectSvc, canvasCtl, layerSvc, files.at(i), title, lock);
+    if (r)
       ++added;
-    else if (!err.isEmpty())
-      errors << err;
+    else if (!r.message().isEmpty())
+      errors << r.message();
   }
   if (dlg.hasXyzRequest())
   {
-    QString err;
     QgisAuxiliaryLayerHelper::XyzOverlayRequest req{
         dlg.xyzTitle(), dlg.xyzUrl(), dlg.xyzMaxZoom()};
-    if (QgisAuxiliaryLayerHelper::addXyzBasemapAsOverlay(projectSvc, canvasCtl, req, &err))
+    const auto r = QgisAuxiliaryLayerHelper::addXyzBasemapAsOverlay(projectSvc, canvasCtl, req);
+    if (r)
       ++added;
-    else if (!err.isEmpty())
-      errors << err;
+    else if (!r.message().isEmpty())
+      errors << r.message();
   }
   if (!errors.isEmpty())
     PaleoNotify::warning(parent, tr("引入辅助图层"), errors.join(QLatin1Char('\n')));

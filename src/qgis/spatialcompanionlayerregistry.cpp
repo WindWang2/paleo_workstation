@@ -686,17 +686,14 @@ void SpatialCompanionLayerRegistry::pruneEmptyCompanionGroup() {
   }
 }
 
-bool SpatialCompanionLayerRegistry::pinLayerToReference(const QString &layerKey,
-                                                        QString *outPinnedLayerId,
-                                                        QString *error) {
+paleo::Result<QString> SpatialCompanionLayerRegistry::pinLayerToReference(const QString &layerKey) {
   QgsProject *proj = activeProject(m_projectSvc);
   QgsVectorLayer *src = resolveLayerByKey(proj, layerKey);
   if (!proj || !proj->layerTreeRoot() || !src ||
       !src->customProperty(kPropCompanion).toBool()) {
-    if (error) {
-      *error = tr("未找到可固定的伴生参考图层");
-    }
-    return false;
+    return paleo::Result<QString>::error(
+        QStringLiteral("companion.pin_not_found"),
+        tr("未找到可固定的伴生参考图层"));
   }
 
   const QString suffix = tr("（固定参考）");
@@ -708,10 +705,9 @@ bool SpatialCompanionLayerRegistry::pinLayerToReference(const QString &layerKey,
   auto pinned = std::make_unique<QgsVectorLayer>(
       cloneMemoryUri(src), title, QStringLiteral("memory"));
   if (!pinned->isValid()) {
-    if (error) {
-      *error = tr("创建固定参考图层失败");
-    }
-    return false;
+    return paleo::Result<QString>::error(
+        QStringLiteral("companion.pin_create_failed"),
+        tr("创建固定参考图层失败"));
   }
   if (src->crs().isValid()) {
     pinned->setCrs(src->crs());
@@ -770,11 +766,9 @@ bool SpatialCompanionLayerRegistry::pinLayerToReference(const QString &layerKey,
       c->refresh();
     }
   }
-  if (outPinnedLayerId) {
-    *outPinnedLayerId = raw->id();
-  }
-  emit companionLayerPinned(src->id(), raw->id());
-  return true;
+  const QString pinnedId = raw->id();
+  emit companionLayerPinned(src->id(), pinnedId);
+  return paleo::Result<QString>::ok(pinnedId);
 }
 
 QString SpatialCompanionLayerRegistry::companionLayerId(const QString &viewInstanceId,

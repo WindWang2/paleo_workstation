@@ -83,15 +83,15 @@ BuiltinViewCallbacks makeBuiltinViewCallbacks(
       return docs && docs->openDocument(QStringLiteral("seismic3dDock"));
     }
     if (typeId == QLatin1String(ViewTypeIds::kSeismicSection)) {
-      if (req.primaryItem.kind == QLatin1String(DataItemKinds::kSeismicSectionObject) &&
-          !req.primaryItem.id.isEmpty() && triggerCmd) {
-        triggerCmd(QStringLiteral("view.openSeismicSectionTab"),
-                   QVariantMap{{QStringLiteral("sectionId"), req.primaryItem.id}});
-        return true;
+      if (req.primaryItem.kind == QLatin1String(DataItemKinds::kSeismicSectionObject) && !req.primaryItem.id.isEmpty() && triggerCmd) {
+        triggerCmd(QStringLiteral("view.openSeismicSectionTab"), QVariantMap{{QStringLiteral("sectionId"), req.primaryItem.id}}); return true;
       }
       return docs && docs->openDocument(QStringLiteral("seismicSectionDock"));
     }
     if (typeId == QLatin1String(ViewTypeIds::kWellSection)) {
+      if (req.primaryItem.kind == QLatin1String(DataItemKinds::kWellSection) && !req.primaryItem.id.isEmpty() && triggerCmd) {
+        triggerCmd(QStringLiteral("view.openWellSectionTab"), QVariantMap{{QStringLiteral("sectionId"), req.primaryItem.id}}); return true;
+      }
       return docs && docs->openDocument(QStringLiteral("wellSectionDock"));
     }
     if (typeId == QLatin1String(ViewTypeIds::kStratigraphyCorr)) {

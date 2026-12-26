@@ -167,10 +167,9 @@ void wireWellSectionDockFootprintLifecycle(PaleoMainWindow *win,
   };
   QObject::connect(dock, &QDockWidget::visibilityChanged, win,
                    [win, safePanel, safeBand, clearDockFootprint](bool visible) {
-                     if (visible)
-                       syncDockWellSectionFootprint(win->linkageHub(), safePanel.data(), safeBand.data());
-                     else
-                       clearDockFootprint();
+                     if (visible) syncDockWellSectionFootprint(win->linkageHub(), safePanel.data(), safeBand.data());
+                     else clearDockFootprint();
+                     win->refreshWellSectionDataTreeAndFootprints();
                    });
   QObject::connect(dock, &QObject::destroyed, win, clearDockFootprint);
 }
@@ -912,13 +911,7 @@ void PaleoMainWindow::ensureWellSectionVisibleOnMaps(const QString &sectionId)
   if (m_wellSectionBand) m_wellSectionBand->ensureBoundsVisibleIfOutside(minX, minY, maxX, maxY);
   for (Map2DView *mv : findChildren<Map2DView *>()) {
     if (!mv || !mv->isVisible() || mv->linkageChannel() != paleo::workspace::LinkageChannel::A || !mv->host()) continue;
-    double curMinX = 0.0, curMinY = 0.0, curMaxX = 0.0, curMaxY = 0.0;
-    if (mv->host()->currentExtent(&curMinX, &curMinY, &curMaxX, &curMaxY) &&
-        !(maxX < curMinX || minX > curMaxX || maxY < curMinY || minY > curMaxY)) continue;
-    const QString crs = mv->host()->crsAuthId();
-    const double minPad = (crs.contains(QLatin1String("4326")) || crs.contains(QLatin1String("4490"))) ? 0.0005 : 50.0;
-    const double padX = qMax((maxX - minX) * 0.15, minPad), padY = qMax((maxY - minY) * 0.15, minPad);
-    mv->host()->setExtentRect(minX - padX, minY - padY, maxX + padX, maxY + padY, QString());
+    mv->host()->ensureExtentVisible(minX, minY, maxX, maxY, QString());
   }
 }
 
@@ -926,6 +919,9 @@ void PaleoMainWindow::focusOpenWellSectionTab(const QString &sectionId)
 {
   if (!m_workspaceDocuments || sectionId.trimmed().isEmpty()) return;
   const QString id = sectionId.trimmed();
+  if (id == QLatin1String("fence") && m_workspaceDocuments->isDocumentOpen(QStringLiteral("fence"))) {
+    m_workspaceDocuments->openDocument(QStringLiteral("fence")); return;
+  }
   const QString docId = QStringLiteral("well_section:") + id;
   if (m_workspaceDocuments->isDocumentOpen(docId)) {
     m_workspaceDocuments->openDocument(docId); syncWellSectionViewVisualStates(id); return;
@@ -939,10 +935,15 @@ void PaleoMainWindow::openWellSectionTab(const QString &sectionId)
   using namespace paleo::workspace;
   if (!m_workspaceDocuments || !viewRegistry() || sectionId.trimmed().isEmpty()) return;
   const QString id = sectionId.trimmed();
+  if (id == QLatin1String("fence")) { m_workspaceDocuments->openDocument(QStringLiteral("fence")); return; }
   const QString docId = QStringLiteral("well_section:") + id;
   if (m_workspaceDocuments->isDocumentOpen(docId)) {
     m_workspaceDocuments->openDocument(docId); syncWellSectionViewVisualStates(id);
     ensureWellSectionVisibleOnMaps(id); return;
+  }
+  if (id == QLatin1String("default") && m_workspaceDocuments->isDocumentOpen(QStringLiteral("wellSectionDock"))) {
+    m_workspaceDocuments->openDocument(QStringLiteral("wellSectionDock"));
+    syncWellSectionViewVisualStates(); ensureWellSectionVisibleOnMaps(id); return;
   }
   ViewOpenRequest req;
   req.preferredViewTypeId = QString::fromLatin1(ViewTypeIds::kWellSection);
@@ -955,10 +956,8 @@ void PaleoMainWindow::openWellSectionTab(const QString &sectionId)
   vw->setProperty("paleo.viewInstanceId", view->viewInstanceId());
   if (m_workbenchShell) if (auto *ws = qobject_cast<WellSectionView *>(vw)) ws->setEmbeddedToolbarVisible(false);
   const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
-  const QPointer<PaleoMainWindow> safeWin(this);
-  QObject::connect(vw, &QObject::destroyed, vw, [safeWin, view, ownsSelf] {
+  QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf] {
     if (!ownsSelf) delete view;
-    if (safeWin) safeWin->refreshWellSectionDataTreeAndFootprints();
   });
   m_workspaceDocuments->adoptDocument(docId, vw, tabTitle, true);
   m_workspaceDocuments->setDocumentViewType(docId, QString::fromLatin1(ViewTypeIds::kWellSection));
@@ -983,6 +982,14 @@ void PaleoMainWindow::wireWellSectionDataTreeAndCommands(QTimer *debounce)
   if (m_projectSvc && m_wellSectionPanel) {
     connect(m_projectSvc, &QgisProjectService::projectOpened, m_wellSectionPanel, [this] { refreshWellSectionDataTreeAndFootprints(); });
     connect(m_projectSvc, &QgisProjectService::projectAboutToClose, m_wellSectionPanel, [this] { m_wellSectionMapVisible.clear(); refreshWellSectionDataTreeAndFootprints(); });
+  }
+  if (m_workspaceDocuments) {
+    connect(m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this, [this](const QString &) { syncWellSectionViewVisualStates(); });
+    connect(m_workspaceDocuments, &WorkspaceDockDocuments::documentClosed, this, [this](const QString &docId) {
+      if (docId == QLatin1String("wellSectionDock") || docId.startsWith(QLatin1String("well_section:"))) {
+        refreshWellSectionDataTreeAndFootprints(); syncWellSectionViewVisualStates();
+      }
+    });
   }
   if (debounce) connect(debounce, &QTimer::timeout, this, [this] { refreshWellSectionDataTreeAndFootprints(); });
   refreshWellSectionDataTreeAndFootprints();

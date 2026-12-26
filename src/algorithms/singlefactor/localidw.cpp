@@ -963,16 +963,13 @@ QueryResult evaluateAt( const PreparedInput &input, std::span<const Point2> quer
   result.influence.assign( queryPoints.size(), 0 );
   const int total = static_cast<int>( queryPoints.size() );
   int done = 0;
+  const auto cancelQuery = [&]() {
+    result.status = Status::Cancelled; result.message = "已取消";
+    result.values.clear(); result.influence.clear(); return result;
+  };
   for ( std::size_t start = 0; start < queryPoints.size(); start += static_cast<std::size_t>( kBatch ) )
   {
-    if ( stopped( control ) )
-    {
-      result.status = Status::Cancelled;
-      result.message = "已取消";
-      result.values.clear();
-      result.influence.clear();
-      return result;
-    }
+    if ( stopped( control ) ) return cancelQuery();
     const std::size_t count = std::min( static_cast<std::size_t>( kBatch ), queryPoints.size() - start );
     std::vector<Point2> batch( queryPoints.begin() + static_cast<std::ptrdiff_t>( start ), queryPoints.begin() + static_cast<std::ptrdiff_t>( start + count ) );
     std::vector<double> values;
@@ -981,6 +978,7 @@ QueryResult evaluateAt( const PreparedInput &input, std::span<const Point2> quer
     int krigingCells = 0;
     int idwFallbackCells = 0;
     evaluateBatch( engine, batch, values, influence, &krigingCells, &idwFallbackCells, &control );
+    if ( stopped( control ) ) return cancelQuery();
     result.krigingCells += krigingCells;
     result.idwFallbackCells += idwFallbackCells;
     for ( std::size_t i = 0; i < count; ++i )
@@ -1201,17 +1199,13 @@ SurfaceResult evaluateLocalIdw( const PreparedInput &input, const GridSpec &grid
   {
     const std::vector<int> &indices = cellsOf[static_cast<std::size_t>( comp )];
     const Engine &engine = engines[static_cast<std::size_t>( comp )];
+    const auto cancelSurface = [&]() {
+      result.status = Status::Cancelled; result.message = "已取消";
+      result.values.clear(); result.marks.clear(); result.components.clear(); return result;
+    };
     for ( std::size_t start = 0; start < indices.size(); start += static_cast<std::size_t>( kBatch ) )
     {
-      if ( stopped( control ) )
-      {
-        result.status = Status::Cancelled;
-        result.message = "已取消";
-        result.values.clear();
-        result.marks.clear();
-        result.components.clear();
-        return result;
-      }
+      if ( stopped( control ) ) return cancelSurface();
       const std::size_t count = std::min( static_cast<std::size_t>( kBatch ), indices.size() - start );
       std::vector<Point2> batch;
       batch.reserve( count );
@@ -1225,6 +1219,7 @@ SurfaceResult evaluateLocalIdw( const PreparedInput &input, const GridSpec &grid
       std::vector<double> values;
       std::vector<double> influence;
       evaluateBatch( engine, batch, values, influence, &result.krigingCells, &result.idwFallbackCells, &control );
+      if ( stopped( control ) ) return cancelSurface();
       for ( std::size_t i = 0; i < count; ++i )
       {
         const std::size_t index = static_cast<std::size_t>( indices[start + i] );

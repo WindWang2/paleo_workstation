@@ -112,6 +112,7 @@
         "src/algorithms/faciesmapping/formationdominance.cpp",
         "src/algorithms/faciessliver.cpp",
         "src/algorithms/faultsurface/faultsurface.cpp",
+        "src/algorithms/faultsurface/worldsticksurface.cpp",
         "src/algorithms/frameworksuggester.cpp",
         "src/algorithms/geostat/cokriging.cpp",
         "src/algorithms/geostat/crossvalidation.cpp",
@@ -615,6 +616,7 @@
         "src/io/shacache.cpp",
         "src/io/shacache.h",
         "src/io/sourcefingerprint.cpp",
+        "src/io/vdb3dfaultrecords.cpp",
         "src/io/vdbwellrecords.cpp",
         "src/io/wellfileread.cpp",
         "src/io/wellfileread.h",
@@ -1591,7 +1593,8 @@
         "src/services/vdbtransferstore.h",
         "src/services/vdbtransferstore_json.cpp",
         "src/services/vdbwirequery.cpp",
-        "src/services/vdbwirequery.h"
+        "src/services/vdbwirequery.h",
+        "src/services/vdbwirequery_v28.cpp"
       ],
       "links": [
         "Paleo::vdb_exchange",
@@ -2402,6 +2405,7 @@
         "src/ui/seismic3d/seismic3dviewpanel_agent.cpp",
         "src/ui/seismic3d/seismic3dviewpanel_agent.h",
         "src/ui/seismic3d/seismic3dviewpanel_agent_apply.cpp",
+        "src/ui/seismic3d/seismic3dviewpanel_fault.cpp",
         "src/ui/seismic3d/seismic3dviewpanel_sweep.cpp",
         "src/ui/seismic3d/seismic3dviewpanel_volume.cpp",
         "src/ui/seismic3d/seismic3dviewportwidget.cpp",
@@ -3561,7 +3565,8 @@
         "src/workflow/vdbexchangeworkflow_download.cpp",
         "src/workflow/vdbexchangeworkflow_import.cpp",
         "src/workflow/vdbexchangeworkflow_prefill.cpp",
-        "src/workflow/vdbexchangeworkflow_upload.cpp"
+        "src/workflow/vdbexchangeworkflow_upload.cpp",
+        "src/workflow/vdbexchangeworkflow_v28.cpp"
       ],
       "links": [
         "Qt6::Core",

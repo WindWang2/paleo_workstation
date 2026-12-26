@@ -27784,10 +27784,6 @@ PDF：%3
       <source>默认连井剖面</source>
       <translation>默认连井剖面</translation>
     </message>
-    <message>
-      <source>栅状图</source>
-      <translation>栅状图</translation>
-    </message>
 </context>
 <context>
     <name>PaleoMapBookController</name>

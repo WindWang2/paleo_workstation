@@ -27444,7 +27444,7 @@ PDF：%3
     </message>
     <message>
         <source>栅状图</source>
-        <translation type="unfinished"></translation>
+        <translation>Fence Diagram</translation>
     </message>
     <message>
         <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="685"/>

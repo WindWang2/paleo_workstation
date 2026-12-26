@@ -635,7 +635,7 @@ bool Map2DViewHost::eventFilter(QObject *watched, QEvent *event) {
             if (!feat.hasGeometry()) continue;
             const double dist = feat.geometry().distance(pg);
             const double normDist = (tol > 0.0) ? (dist / tol) : dist;
-            if (!std::isfinite(dist) || dist > tol || normDist >= bestNormDist) continue;
+            if (!std::isfinite(dist) || !std::isfinite(normDist) || dist > tol || normDist >= bestNormDist) continue;
             QString kind = feat.attribute(QStringLiteral("paleo_object_kind")).toString().trimmed();
             QString id = feat.attribute(QStringLiteral("paleo_object_id")).toString().trimmed();
             if (kind.isEmpty() || id.isEmpty()) {

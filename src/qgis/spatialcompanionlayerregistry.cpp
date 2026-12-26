@@ -985,6 +985,7 @@ SpatialCompanionLayerRegistry::pickCompanionObjectAt(
       }
       if (kind.isEmpty() || id.isEmpty()) continue;
       const double normDist = (layerTol > 0.0) ? (dist / layerTol) : dist;
+      if (!std::isfinite(normDist)) continue;
       if (!best.has_value() || normDist < bestNormDist) {
         bestNormDist = normDist;
         best = CompanionPickHit{{kind, id, {}, {}}, vl->customProperty(kPropCompanionFpId).toString(),

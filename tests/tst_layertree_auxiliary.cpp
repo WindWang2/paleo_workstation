@@ -389,6 +389,7 @@ class TestLayerTreeAuxiliary : public QObject
           projectSvc.project(), canvasCtl.canvas(), &layerSvc,
           QStringLiteral("factor.aux_keep"), true);
       QVERIFY2(declRes2.hasValue(), qPrintable(declRes2.message()));
+      QString err;
       auto *refLayer = layerSvc.instantiate(QStringLiteral("product.ref_keep"), &err);
       auto *peerLayer = layerSvc.instantiate(QStringLiteral("product.peer_hide"), &err);
       QVERIFY(refLayer && peerLayer);

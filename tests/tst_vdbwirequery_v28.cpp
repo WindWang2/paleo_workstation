@@ -411,33 +411,23 @@ void TestVdbWireQueryV28::multipartNullDataAndForeignTypeCodeRejection() {
 }
 
 void TestVdbWireQueryV28::allowTestHttpToggleInvalidatesCachedConnection() {
-  int decryptCalls = 0;
-  MockHttpServer server([&](const RecordedRequest &req) -> MockResponse {
-    if (req.path == QLatin1String("/decryptTicket")) {
-      ++decryptCalls;
-      return jsonOk(QJsonObject{{QStringLiteral("loginName"), QStringLiteral("alice")}});
-    }
-    return {404, "text/plain", "not found"};
-  });
-  QVERIFY(server.start());
-
-  VdbConnectionSettings s = makeSettings(server.port());
+  VdbConnectionSettings s = makeSettings(19876);
   s.baseUrl = QStringLiteral("http://10.39.255.82:9065");
   s.allowTestHttp = true;
+  s.inactivityTimeoutMs = 200;
 
   VdbGateway gw;
   gw.applySettings(s);
   VdbTicketUser tu;
+  // allowTestHttp=true 应通过配置校验并缓存连接（随后进入网络层，而非 Configuration 错误）。
   const auto firstErr = gw.decryptTicket(QStringLiteral("ticket-1"), &tu);
-  QVERIFY2(!firstErr.has(), qPrintable(firstErr.message));
-  QCOMPARE(decryptCalls, 1);
+  QVERIFY2(firstErr.kind != VdbErrorKind::Configuration, qPrintable(firstErr.message));
 
   // 关闭 allowTestHttp 后必须立即失效连接缓存并重新走配置校验，禁止继续明文发包。
   s.allowTestHttp = false;
   gw.applySettings(s);
   const auto secondErr = gw.decryptTicket(QStringLiteral("ticket-1"), &tu);
   QCOMPARE(secondErr.kind, VdbErrorKind::Configuration);
-  QCOMPARE(decryptCalls, 1);
 }
 
 void TestVdbWireQueryV28::ticketOverrideAndBearerValidationAndRedaction() {

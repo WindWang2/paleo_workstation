@@ -963,25 +963,26 @@ class TstSourceSinkQgis : public QObject
     {
       QTemporaryDir tmp;
       QVERIFY( tmp.isValid() );
-      QgisProjectService projectSvc;
-      QgisCanvasController canvasCtl( &projectSvc );
-      QgsProject *proj = projectSvc.project();
-      QVERIFY( proj );
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *canvas = canvasCtl.canvas();
+      QVERIFY( canvas != nullptr );
 
       SourceSink::SystemDocument doc;
-      doc.binding.unitId = QStringLiteral( "unit-ro-test" );
       doc.title = QStringLiteral( "RO Test" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+      doc.binding.unitId = QStringLiteral( "unit-ro-test" );
       SourceSink::SourceFeature s1;
       s1.id = QStringLiteral( "src-live-1" );
       s1.name = QStringLiteral( "S1" );
-      s1.x = 500000.0;
-      s1.y = 3500000.0;
+      s1.point = QPointF( 500000.0, 3500000.0 );
       doc.sources.append( s1 );
       const QString gpkg = tmp.filePath( QStringLiteral( "ss_ro.gpkg" ) );
       QVERIFY( SourceSink::SourceSinkStore::writeGpkg( gpkg, doc ).hasValue() );
 
-      const auto loaded = SourceSink::syncToProject( gpkg, doc.binding.unitId, doc.title, &canvasCtl, false );
+      const auto loaded = SourceSink::loadIntoProject( gpkg, doc.title, doc.binding.unitId, &canvasCtl );
       QVERIFY2( loaded.hasValue(), qPrintable( loaded.message() ) );
+      QgsProject *proj = canvas->project() ? canvas->project() : QgsProject::instance();
+      QVERIFY( proj != nullptr );
       auto *srcLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sourcesLayerId ) );
       auto *snkLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sinksLayerId ) );
       QVERIFY( srcLayer && snkLayer );
@@ -994,8 +995,7 @@ class TstSourceSinkQgis : public QObject
       SourceSink::SourceFeature s2;
       s2.id = QStringLiteral( "src-live-2" );
       s2.name = QStringLiteral( "S2" );
-      s2.x = 500100.0;
-      s2.y = 3500100.0;
+      s2.point = QPointF( 500100.0, 3500100.0 );
       QVERIFY( session.addSourceFeature( s2 ).hasValue() );
       session.setReadOnly( true );
       QVERIFY( session.isReadOnly() );

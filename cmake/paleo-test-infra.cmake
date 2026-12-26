@@ -510,6 +510,15 @@ if(PALEO_PYTHON3)
   # #955：manifest / 离线索引 / 离线锁三者一致。
   add_test(NAME osgeo4w_lock COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_osgeo4w_lock.py)
+  # X-BLD-01-F09：CI 壳脚本守卫与英文 .ts 骨架同步接入本地 ctest。
+  add_test(NAME ci_scripts COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_ci_scripts.py)
+  add_test(NAME ci_scripts_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_ci_scripts.py --selftest)
+  add_test(NAME en_ts_skeleton COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/sync_en_ts_skeleton.py --check)
+  add_test(NAME en_ts_skeleton_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/sync_en_ts_skeleton.py --selftest)
   set_tests_properties(layering layering_strict layering_selftest
                        layering_symbol_audit layering_transitive
                        layering_qgs_audit layering_link_audit
@@ -524,7 +533,7 @@ if(PALEO_PYTHON3)
                        qgis_versions qgis_versions_selftest
                        qgis_resources_selftest env_redset_validate env_redset_selftest
                        pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest
-                       role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest giant_lib_sources giant_lib_sources_strict giant_lib_sources_selftest
+                       role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ci_scripts ci_scripts_selftest en_ts_skeleton en_ts_skeleton_selftest ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest giant_lib_sources giant_lib_sources_strict giant_lib_sources_selftest
                        PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # #767：Python 闸门项此前会在源码树留下字节码（tools/__pycache__/…、
   # tests/__pycache__/…）——ctest 跑完工作树即脏（git status 噪音），且跨平台
@@ -551,7 +560,7 @@ if(PALEO_PYTHON3)
       qgis_versions qgis_versions_selftest
       qgis_resources_selftest env_redset_validate env_redset_selftest
       pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest
-      role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest giant_lib_sources giant_lib_sources_strict giant_lib_sources_selftest)
+      role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ci_scripts ci_scripts_selftest en_ts_skeleton en_ts_skeleton_selftest ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest giant_lib_sources giant_lib_sources_strict giant_lib_sources_selftest)
   set_tests_properties(${_paleo_py_gates}
                        PROPERTIES ENVIRONMENT "PYTHONUTF8=1;PYTHONDONTWRITEBYTECODE=1")
 endif()

@@ -1300,7 +1300,7 @@ bool ConstraintWorkflow::importConstraintBatch( const QString &horizon,
       }
       localCreated << cid;
     }
-    if ( createdOut ) *createdOut = localCreated; return true;
+    if ( createdOut ) *createdOut << localCreated; return true;
   }
   // 预验证（W4）：所有可判定的拒绝条件在写库前批量发现——层位 subset、
   // 活会话互斥（会话快照提交会把批外写入整层覆盖）、几何提交门、参数 JSON。

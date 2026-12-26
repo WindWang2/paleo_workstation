@@ -15,7 +15,14 @@ class TstWorkspaceSession : public QObject {
 private slots:
   void testBuiltinPresetsValidity() {
     const auto presets = WorkspaceSessionService::builtinPresets();
-    QCOMPARE(presets.size(), 3);
+    QCOMPARE(presets.size(), 4);
+
+    const auto split = WorkspaceSessionService::builtinPreset(
+        QString::fromLatin1(CompositePresetIds::kMapSeismicSplit));
+    QVERIFY(split.has_value());
+    QVERIFY(split->builtin);
+    QVERIFY(split->rootLayout.isValid());
+    QCOMPARE(split->rootLayout.leafCount(), 2);
 
     const auto joint = WorkspaceSessionService::builtinPreset(
         QString::fromLatin1(CompositePresetIds::kWellSeismicJoint));

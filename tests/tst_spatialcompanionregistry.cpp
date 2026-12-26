@@ -351,6 +351,65 @@ private slots:
     QCOMPARE(reg.companionLayerId(QStringLiteral("s3d-1"), QStringLiteral("box")), id);
     QCOMPARE(vl->featureCount(), 0LL);
   }
+
+  void objectKeyDeduplicationThreeStatesAndPickReverseLookup() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QgisProjectService projectSvc;
+    QVERIFY(projectSvc.createProject(tmp.filePath(QStringLiteral("obj_dedup.qgz"))));
+    const auto cleanupProj = qScopeGuard([&] { projectSvc.project()->clear(); });
+
+    SpatialCompanionLayerRegistry reg(&projectSvc);
+    reg.setTargetChannel(LinkageChannel::A);
+
+    const DataItemRef secRef{QString::fromLatin1(DataItemKinds::kSeismicSectionObject),
+                             QStringLiteral("sec-99"), {}, {}};
+    auto objFp = makeLineFootprint(QStringLiteral("object.seismic_section:sec-99"),
+                                   QStringLiteral("section_line"),
+                                   QStringLiteral("剖面 L99"), LinkageChannel::A,
+                                   {{0, 0}, {200, 0}},
+                                   {{QStringLiteral("sectionId"), QStringLiteral("sec-99")}});
+    objFp.objectRef = secRef;
+    objFp.visualState = CompanionVisualState::ReferenceVisible;
+    reg.upsertFootprint(objFp);
+    QCOMPARE(reg.activeCompanionLayerCount(), 1);
+
+    const QString layerId = reg.companionLayerIdForObject(secRef, QStringLiteral("section_line"));
+    QVERIFY(!layerId.isEmpty());
+    auto *vl = qobject_cast<QgsVectorLayer *>(projectSvc.project()->mapLayer(layerId));
+    QVERIFY(vl != nullptr);
+    QCOMPARE(vl->customProperty(QStringLiteral("paleo.companionVisualState")).toString(),
+             QStringLiteral("reference_visible"));
+
+    // Second publisher (open active view) shares the SAME object key -> no duplicate layer, upgrades to Active!
+    auto activeFp = objFp;
+    activeFp.viewInstanceId = QStringLiteral("seismic_section:sec-99:view1");
+    activeFp.visualState = CompanionVisualState::Active;
+    reg.upsertFootprint(activeFp);
+    QCOMPARE(reg.activeCompanionLayerCount(), 1);
+    QCOMPARE(reg.companionLayerIdForObject(secRef, QStringLiteral("section_line")), layerId);
+    QCOMPARE(vl->customProperty(QStringLiteral("paleo.companionVisualState")).toString(),
+             QStringLiteral("active"));
+
+    // Feature carries paleo_object_kind & paleo_object_id and reverse pick hits it.
+    QgsFeature feat;
+    QVERIFY(vl->getFeatures().nextFeature(feat));
+    QCOMPARE(feat.attribute(QStringLiteral("paleo_object_kind")).toString(),
+             QString::fromLatin1(DataItemKinds::kSeismicSectionObject));
+    QCOMPARE(feat.attribute(QStringLiteral("paleo_object_id")).toString(), QStringLiteral("sec-99"));
+
+    const auto hit = reg.pickCompanionObjectAt(100.0, 2.0, DataCatalog::localGridCrsWkt(), 10.0);
+    QVERIFY(hit.has_value());
+    QCOMPARE(hit->objectRef, secRef);
+    const auto miss = reg.pickCompanionObjectAt(100.0, 80.0, DataCatalog::localGridCrsWkt(), 10.0);
+    QVERIFY(!miss.has_value());
+
+    // Closing the active view downgrades cleanly back to ReferenceVisible instead of deleting the layer.
+    reg.removeFootprint(activeFp.viewInstanceId, QStringLiteral("section_line"));
+    QCOMPARE(reg.activeCompanionLayerCount(), 1);
+    QCOMPARE(vl->customProperty(QStringLiteral("paleo.companionVisualState")).toString(),
+             QStringLiteral("reference_visible"));
+  }
 };
 
 QTEST_MAIN(TstSpatialCompanionRegistry)

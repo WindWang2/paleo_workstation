@@ -260,6 +260,36 @@ private slots:
     QCOMPARE(hub.clearViewFootprints(QStringLiteral("orphan-1")), 1);
     QCOMPARE(hub.allFootprints().size(), 0);
   }
+
+  void testObjectKeyedFootprintCanonicalKeyAndVisualStates() {
+    SpatialCompanionFootprint a;
+    a.viewInstanceId = QStringLiteral("view-1");
+    a.footprintId = QStringLiteral("section_line");
+    a.objectRef = {QString::fromLatin1(DataItemKinds::kSeismicSectionObject),
+                   QStringLiteral("sec-42"), {}, {}};
+    a.visualState = CompanionVisualState::Active;
+    QVERIFY(a.isValid());
+    QCOMPARE(a.canonicalKey(),
+             QStringLiteral("companion.obj.seismic_section_object:sec-42.section_line"));
+
+    SpatialCompanionFootprint b;
+    b.viewInstanceId = QStringLiteral("view-2");
+    b.footprintId = QStringLiteral("section_line");
+    b.objectRef = a.objectRef;
+    b.visualState = CompanionVisualState::OpenInactive;
+    QCOMPARE(b.canonicalKey(), a.canonicalKey());
+
+    // Object-keyed footprint without explicit viewInstanceId is valid and normalized by hub.
+    SpatialCompanionFootprint objOnly;
+    objOnly.footprintId = QStringLiteral("section_line");
+    objOnly.objectRef = a.objectRef;
+    objOnly.visualState = CompanionVisualState::ReferenceVisible;
+    QVERIFY(objOnly.isValid());
+    ViewLinkageHub hub;
+    QVERIFY(hub.publishFootprint(objOnly));
+    QCOMPARE(hub.allFootprints().size(), 1);
+    QVERIFY(hub.allFootprints().first().viewInstanceId.startsWith(QStringLiteral("object:")));
+  }
 };
 
 QTEST_MAIN(TstViewLinkageHub)

@@ -9323,6 +9323,11 @@ Points: %4</translation>
         <translation>Hide plan line</translation>
     </message>
     <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="150"/>
+        <source>勾选以在平面图显示或隐藏该剖面轨迹（无需打开纵向视图）</source>
+        <translation>Check to show or hide this section trajectory on 2D maps without opening the section view</translation>
+    </message>
+    <message>
         <location filename="../src/ui/pages/datalist_modelnav.cpp" line="147"/>
         <source>三维地震幕帘</source>
         <translation>3D seismic curtain</translation>
@@ -76527,6 +76532,17 @@ net_gross=0.62</translation>
         <message>
             <source>等轴测视角</source>
             <translation>Isometric view</translation>
+        </message>
+    </context>
+    <context>
+        <name>WorkspaceSessionService</name>
+        <message>
+            <source>左地图 + 右剖面分屏</source>
+            <translation>Left Map + Right Section Split</translation>
+        </message>
+        <message>
+            <source>左侧二维平面图、右侧地震剖面（频道 A 联动）</source>
+            <translation>Left 2D map and right seismic section (Channel A linkage)</translation>
         </message>
     </context>
 </TS>

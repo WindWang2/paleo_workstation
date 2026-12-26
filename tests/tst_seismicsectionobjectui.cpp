@@ -684,6 +684,47 @@ private slots:
     QVERIFY(!zoneLeaf);
   }
 
+  void dataListSeismicSectionTrailingToggleEmitsVisibilityWithoutActivation() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    DataImporter importer;
+    PreviewDocService doc(&importer);
+    DataListPanel panel(nullptr, nullptr);
+    panel.setDocService(&doc);
+    panel.setViewMode(0);
+    panel.refreshAssetTable();
+
+    SeismicSectionObject sec;
+    sec.id = QStringLiteral("sec-vis-toggle");
+    sec.name = QStringLiteral("ToggleSec");
+    sec.planar.polyline = {{0.0, 0.0}, {100.0, 0.0}};
+    sec.planar.visibleOnMap = true;
+    sec.planar.recomputeMetrics();
+    panel.setSeismicSections({sec});
+
+    auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
+    QVERIFY(tree != nullptr);
+    QTreeWidgetItem *secItem = nullptr;
+    for (auto *item : tree->findItems(QStringLiteral("*"), Qt::MatchWildcard | Qt::MatchRecursive)) {
+      if (item->data(0, Qt::UserRole + 2).toString() == QLatin1String("seismic_section_object") &&
+          item->data(0, Qt::UserRole + 3).toString() == sec.id) {
+        secItem = item;
+        break;
+      }
+    }
+    QVERIFY(secItem != nullptr);
+    QVERIFY(secItem->flags().testFlag(Qt::ItemIsUserCheckable));
+    QCOMPARE(secItem->checkState(1), Qt::Checked);
+
+    QSignalSpy visSpy(&panel, &DataListPanel::seismicSectionToggleMapVisibleRequested);
+    QSignalSpy actSpy(&panel, &DataListPanel::seismicSectionActivated);
+    secItem->setCheckState(1, Qt::Unchecked);
+    QCOMPARE(visSpy.count(), 1);
+    QCOMPARE(visSpy.at(0).at(0).toString(), sec.id);
+    QCOMPARE(visSpy.at(0).at(1).toBool(), false);
+    QCOMPARE(actSpy.count(), 0);
+  }
+
   void sectionAnd3DViewsPublishCompanionFootprintsAndSlimOverlay() {
     QTemporaryDir tmp;
     QVERIFY(tmp.isValid());

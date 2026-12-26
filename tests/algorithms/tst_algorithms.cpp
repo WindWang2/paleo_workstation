@@ -947,6 +947,33 @@ private slots:
                                  ->run( params3, ctx, &fb );
     QVERIFY( res3.isEmpty() || !QFile::exists( params3.value( "OUTPUT" ).toString() ) );
 
+    // Depth-positive-downward convention (shallow top=1000m, deep base=1200m):
+    // shortHelpString states the elevation-positive-upward contract and swapping
+    // inputs yields positive thickness (+200m) rather than negative thickness.
+    const auto *isoAlg = QgsApplication::processingRegistry()->algorithmById(
+        QStringLiteral( "paleo:paleo_isopach" ) );
+    QVERIFY( isoAlg != nullptr );
+    QVERIFY( isoAlg->shortHelpString().contains( QStringLiteral( "elevation-positive-upward" ) ) );
+    QVERIFY( isoAlg->shortHelpString().contains( QStringLiteral( "depth-positive-downward" ) ) );
+    const QString pDepthTop = makeRaster( QStringLiteral( "depth_top.tif" ), 2, 2, { 1000, 1000, 1000, 1000 } );
+    const QString pDepthBase = makeRaster( QStringLiteral( "depth_base.tif" ), 2, 2, { 1200, 1200, 1200, 1200 } );
+    auto *rDepthTop = new QgsRasterLayer( pDepthTop, QStringLiteral( "dtop" ), QStringLiteral( "gdal" ) );
+    auto *rDepthBase = new QgsRasterLayer( pDepthBase, QStringLiteral( "dbase" ), QStringLiteral( "gdal" ) );
+    QVERIFY( rDepthTop->isValid() && rDepthBase->isValid() );
+    const QString outDepthSwapped = mDir.filePath( QStringLiteral( "iso_depth_swapped.tif" ) );
+    QVariantMap depthParams;
+    depthParams.insert( QStringLiteral( "INPUT_TOP" ), QVariant::fromValue( rDepthBase ) );
+    depthParams.insert( QStringLiteral( "INPUT_BASE" ), QVariant::fromValue( rDepthTop ) );
+    depthParams.insert( QStringLiteral( "NEGATIVE_TO_NODATA" ), true );
+    depthParams.insert( QStringLiteral( "OUTPUT" ), outDepthSwapped );
+    QVERIFY( !isoAlg->run( depthParams, ctx, &fb ).isEmpty() );
+    QVector<float> pxDepth;
+    QVERIFY( readRaster( outDepthSwapped, w, h, pxDepth ) );
+    for ( float v : pxDepth )
+      QCOMPARE( v, 200.0f );
+
+    delete rDepthTop;
+    delete rDepthBase;
     delete rOdd;
     delete rTop;
     delete rBase;

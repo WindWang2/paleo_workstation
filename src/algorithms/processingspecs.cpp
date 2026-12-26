@@ -592,8 +592,8 @@ AlgorithmSpec isopachSpec()
 {
   AlgorithmSpec s = base( QStringLiteral( "paleo:paleo_isopach" ), QStringLiteral( "Paleo: Isopach" ) );
   s.inputs = {
-    rasterInput( QStringLiteral( "INPUT_TOP" ), QStringLiteral( "Top structural surface" ) ),
-    rasterInput( QStringLiteral( "INPUT_BASE" ), QStringLiteral( "Base structural surface" ) ),
+    rasterInput( QStringLiteral( "INPUT_TOP" ), QStringLiteral( "Top structural surface (elevation-positive-upward; swap for depth-downward)" ) ),
+    rasterInput( QStringLiteral( "INPUT_BASE" ), QStringLiteral( "Base structural surface (elevation-positive-upward; swap for depth-downward)" ) ),
     port( QStringLiteral( "LOCAL_GRID_WKT" ), QStringLiteral( "string" ), false, true ),
   };
   s.outputs = { rasterOutput( QStringLiteral( "OUTPUT" ), QStringLiteral( "Thickness (isopach) raster" ) ) };

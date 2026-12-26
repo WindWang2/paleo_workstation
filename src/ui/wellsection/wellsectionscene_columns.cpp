@@ -210,7 +210,9 @@ void ColumnItem::paintZoneTrack(QPainter *p, const QRectF &trackRect,
     zf.setBold(hot);
     p->setFont(zf);
     p->setPen(hot ? highlightColor() : m_st->theme.text);
-    p->drawText(band, Qt::AlignCenter | Qt::TextSingleLine, z.name);
+    const QRectF labelRect = band.adjusted(2, 0, -2, 0);
+    const QString zoneLabel = QFontMetricsF(zf).elidedText(z.name, Qt::ElideRight, qMax(8.0, labelRect.width()));
+    p->drawText(labelRect, Qt::AlignCenter | Qt::TextSingleLine, zoneLabel);
   }
   p->setFont(f);
 }

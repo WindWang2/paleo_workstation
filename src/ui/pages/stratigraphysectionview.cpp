@@ -36,8 +36,15 @@ wellsection::SectionTemplate defaultStratigraphyTemplate()
   wellsection::SectionTemplate tpl = wellsection::SectionTemplate::defaults();
   tpl.topFilter = wellsection::TopFilter::All;
   for (auto &track : tpl.tracks)
+  {
     if (track.kind == wellsection::TrackKind::Zone)
+    {
       track.title = QObject::tr("层位");
+      track.width = 64; // 避免 T32-T35 / T40-T50 / T73-T80 右侧裁切
+    }
+    else if (track.kind == wellsection::TrackKind::Lithology)
+      track.width = 68; // 避免「岩性解释…」表头窄列挤压折行
+  }
   wellsection::TrackSpec cycle;
   cycle.kind = wellsection::TrackKind::Cycle;
   cycle.title = QObject::tr("旋回");

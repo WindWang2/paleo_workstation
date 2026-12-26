@@ -15,7 +15,6 @@
 #include <QLockFile>
 #include <QMutex>
 #include <QMutexLocker>
-#include <QRegularExpression>
 #include <QSaveFile>
 #include <QScopeGuard>
 #include <QSet>
@@ -24,16 +23,13 @@
 
 namespace paleo::python::windows_detail {
 namespace {
-constexpr auto ViewSchema = "paleo.python-sandbox-view.v1";
-constexpr auto LeaseSchema = "paleo.python-sandbox-view-lease.v1";
+constexpr auto ViewSchema = windows_view_logic::kViewMarkerSchema;
+constexpr auto LeaseSchema = windows_view_logic::kViewLeaseSchema;
 // 视图缓存上限：同 generation 复用，最多保留 2 代无租约视图（按 marker
 // 时间戳逐出最旧）。单视图字节受 runtime manifest treeSize（≤1 GiB）约束。
-constexpr int MaxCachedViews = 2;
+constexpr int MaxCachedViews = windows_view_logic::kMaxCachedViews;
 // 复制/写入前的最小余量：视图 treeSize + 私有输入之外还要留的空闲盘。
 constexpr qint64 MinFreeDiskBytes = 64LL * 1024 * 1024;
-// 与视图内部记号（marker）保留冲突的 manifest 条目名——存在即拒绝构建
-//（fail-closed：不静默改写记号或漏验证该文件）。
-const QStringList kReservedNames{"view.json","staging.json"};
 
 view_test::FailureHook g_failCopy, g_failAcl, g_failLease, g_failRelease;
 std::function<void()> g_verifyHook;
@@ -57,16 +53,16 @@ bool writeRecord(const QString &path,const QJsonObject &record) {
   const auto bytes=QJsonDocument(record).toJson(QJsonDocument::Compact);
   return file.open(QIODevice::WriteOnly)&&file.write(bytes)==bytes.size()&&file.commit();
 }
-// 严格解析：固定键集 + schema；记录损坏一律返回 false（调用方 fail-closed，
-// 不盲删也不采纳记录内路径）。
-bool parseRecord(const QString &path,const QStringList &keys,const QString &schema,QJsonObject &record) {
+// 严格读取 JSON 对象（防重解析点/超大文件），字段与 schema 校验统一交由
+// windows_view_logic::validate* 完成（与跨平台单测同源）。
+bool readJsonRecord(const QString &path,QJsonObject &record) {
   const QFileInfo info(path);
   if(info.isSymLink()||info.isJunction()||!info.isFile()||info.size()>4096)return false;
   QFile file(path);if(!file.open(QIODevice::ReadOnly))return false;
   QJsonParseError parse;const auto doc=QJsonDocument::fromJson(file.readAll(),&parse);file.close();
   if(parse.error!=QJsonParseError::NoError||!doc.isObject())return false;
   record=doc.object();
-  return record.keys()==keys&&record.value("schema").toString()==schema;
+  return true;
 }
 qint64 freeBytes(const QString &root) {
   ULARGE_INTEGER available{};
@@ -95,15 +91,21 @@ struct Layout {
 };
 QString hostIdentity() {return QString::number(GetCurrentProcessId())+'-'+QString::number(processCreation(GetCurrentProcess()));}
 QString leaseFileName(const QString &manifestSha,const QString &moniker) {
-  return manifestSha+'.'+hostIdentity()+'.'+moniker+".json";
+  return windows_view_logic::buildLeaseFileName(manifestSha,quint64(GetCurrentProcessId()),
+      processCreation(GetCurrentProcess()),moniker);
 }
 // owner 判活与 profile journal 同口径（PID + 进程创建时间），杜绝 PID 复用
-// 误判。known=false 表示无法判定，调用方保留并诊断。
-bool ownerRecordAlive(const QJsonObject &record,bool &known) {
-  bool numeric=false;const auto started=record.value("hostCreated100ns").toString().toULongLong(&numeric);
-  const auto pid=record.value("hostPid").toInteger(-1);
-  if(!numeric||!started||pid<1||pid>0xffffffffLL){known=false;return false;}
-  return !ownerStopped(DWORD(pid),started,known);
+// 误判；返回 OwnerState 供 windows_view_logic::decideResourceRecovery 统一决策。
+windows_view_logic::OwnerState classifyOwnerState(const windows_view_logic::OwnerIdentity &owner,
+                                                  bool ownProcess,bool activeLease) {
+  if(!owner.valid)return windows_view_logic::OwnerState::Unknown;
+  bool known=false;
+  const bool stopped=ownerStopped(DWORD(owner.hostPid),owner.hostCreated100ns,known);
+  if(!known)return windows_view_logic::OwnerState::Unknown;
+  if(stopped)return windows_view_logic::OwnerState::Dead;
+  if(ownProcess)return activeLease?windows_view_logic::OwnerState::AliveSelfActive
+                                  :windows_view_logic::OwnerState::AliveSelfIdle;
+  return windows_view_logic::OwnerState::AliveOther;
 }
 // 每次运行的 profile 独占租约；调用方须持有 control 锁。
 bool removeOwnLease(const Layout &layout,const QString &manifestSha,const QString &moniker,QString *error) {
@@ -348,29 +350,29 @@ bool recoverViewResourcesLocked(const Layout &layout,QString *error) {
   const auto leases=QDir(layout.leases).entryList({"*.json"},QDir::Files|QDir::Hidden|QDir::System,QDir::Name);
   if(leases.size()>512){*error="python_view_lease_budget";return false;}
   QSet<QString> blocked; // 活租约或归属未知的 generation：逐出阶段视为占用
+  const quint64 selfPid=quint64(GetCurrentProcessId());
+  const quint64 selfCreated=processCreation(GetCurrentProcess());
   for(const auto &name:leases) {
     const auto path=QDir(layout.leases).filePath(name);
-    QJsonObject record;
-    if(!parseRecord(path,QStringList{"hostCreated100ns","hostPid","manifestSha256","schema","viewPath"},LeaseSchema,record)) {
-      const auto sha=hexDigestOrEmpty(QFileInfo(name).completeBaseName().section('.',0,0));
-      if(sha.isEmpty()){*error="python_view_lease_invalid";return false;}
-      blocked.insert(sha); // 文件名身份合法但内容损坏：保守视为占用
+    QJsonObject record;QString sha;windows_view_logic::OwnerIdentity owner;
+    if(!readJsonRecord(path,record)||!windows_view_logic::validateViewLeaseRecord(record,&sha,&owner)) {
+      const auto fileSha=hexDigestOrEmpty(QFileInfo(name).completeBaseName().section('.',0,0));
+      if(fileSha.isEmpty()){*error="python_view_lease_invalid";return false;}
+      blocked.insert(fileSha); // 文件名身份合法但内容损坏：保守视为占用
       continue;
     }
-    const auto sha=hexDigestOrEmpty(record.value("manifestSha256").toString());
-    if(sha.isEmpty()||record.value("viewPath").toString()!="runtime-views/"+sha){*error="python_view_lease_invalid";return false;}
-    bool known=false;const bool alive=ownerRecordAlive(record,known);
-    if(!known){blocked.insert(sha);*error="python_view_lease_owner_unknown";return false;}
-    if(alive) {
-      const auto moniker=name.section('.',2,3);
-      const bool own=record.value("hostPid").toInteger(-1)==qint64(GetCurrentProcessId())&&
-        record.value("hostCreated100ns").toString()==QString::number(processCreation(GetCurrentProcess()))&&
-        validMoniker(moniker)&&name==leaseFileName(sha,moniker);
-      if(!own||leaseIsActive(moniker)){blocked.insert(sha);continue;}
+    const auto moniker=name.section('.',2,3);
+    const bool own=owner.hostPid==selfPid&&owner.hostCreated100ns==selfCreated&&
+      validMoniker(moniker)&&name==leaseFileName(sha,moniker);
+    const auto state=classifyOwnerState(owner,own,own&&leaseIsActive(moniker));
+    const auto action=windows_view_logic::decideResourceRecovery(state,true);
+    if(action==windows_view_logic::RecoveryAction::FailClosed){
+      blocked.insert(sha);*error="python_view_lease_owner_unknown";return false;
+    }
+    if(action==windows_view_logic::RecoveryAction::Keep){blocked.insert(sha);continue;}
+    if(state==windows_view_logic::OwnerState::AliveSelfIdle) {
       const auto inputRoot=QDir(layout.inputs).filePath(moniker);
       if(QFileInfo::exists(inputRoot)&&!QDir(inputRoot).removeRecursively()){*error="python_view_input_remove";return false;}
-      if(!QFile::remove(path)){*error="python_view_lease_remove";return false;}
-      continue;
     }
     if(!QFile::remove(path)){*error="python_view_lease_remove";return false;}
   }
@@ -381,23 +383,22 @@ bool recoverViewResourcesLocked(const Layout &layout,QString *error) {
     if(!entry.fileName().endsWith(".staging"))continue;
     if(entry.isSymLink()||entry.isJunction()){*error="python_view_staging_invalid";return false;}
     const auto staging=entry.absoluteFilePath();
-    QJsonObject record;
-    const bool hasMarker=parseRecord(QDir(staging).filePath("staging.json"),QStringList{"hostCreated100ns","hostPid","manifestSha256","schema","state"},ViewSchema,record);
-    static const QRegularExpression stagingName(
-      "^[0-9a-f]{64}\\.([0-9]+)-([0-9]+)\\.(PaleoPython\\.[0-9a-f]{32})\\.staging$");
-    const auto match=stagingName.match(entry.fileName());
+    QJsonObject record;windows_view_logic::OwnerIdentity owner;
+    const bool hasMarker=readJsonRecord(QDir(staging).filePath("staging.json"),record)&&
+      windows_view_logic::validateStagingMarkerRecord(record,&owner);
+    const auto parsed=windows_view_logic::parseStagingDirName(entry.fileName());
     if(!hasMarker) {
-      if(!match.hasMatch()){
+      if(!parsed.valid){
         qWarning("pythonsandbox view: unattributed staging left in place: %s",qPrintable(staging));
         continue;
       }
-      record={{"hostPid",match.captured(1).toLongLong()},{"hostCreated100ns",match.captured(2)}};
+      owner={parsed.hostPid,parsed.hostCreated100ns,true};
     }
-    bool known=false;const bool alive=ownerRecordAlive(record,known);
-    if(!known){*error="python_view_staging_owner_unknown";return false;}
-    const bool own=match.hasMatch()&&record.value("hostPid").toInteger(-1)==qint64(GetCurrentProcessId())&&
-      record.value("hostCreated100ns").toString()==QString::number(processCreation(GetCurrentProcess()));
-    if((!alive||(own&&!leaseIsActive(match.captured(3))))&&!QDir(staging).removeRecursively()){
+    const bool own=parsed.valid&&owner.hostPid==selfPid&&owner.hostCreated100ns==selfCreated;
+    const auto state=classifyOwnerState(owner,own,own&&leaseIsActive(parsed.moniker));
+    const auto action=windows_view_logic::decideResourceRecovery(state,true);
+    if(action==windows_view_logic::RecoveryAction::FailClosed){*error="python_view_staging_owner_unknown";return false;}
+    if(action==windows_view_logic::RecoveryAction::Remove&&!QDir(staging).removeRecursively()){
       *error="python_view_staging_remove";return false;
     }
   }
@@ -405,14 +406,15 @@ bool recoverViewResourcesLocked(const Layout &layout,QString *error) {
   const auto inputs=QDir(layout.inputs).entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot,QDir::Name);
   for(const auto &entry:inputs) {
     const auto root=entry.absoluteFilePath();
-    QJsonObject record;
+    QJsonObject record;windows_view_logic::OwnerIdentity owner;
     if(!validMoniker(entry.fileName())){qWarning("pythonsandbox view: unattributed input left in place: %s",qPrintable(root));continue;}
-    if(!parseRecord(QDir(root).filePath("input.json"),QStringList{"hostCreated100ns","hostPid","schema","state"},ViewSchema,record))continue;
-    bool known=false;const bool alive=ownerRecordAlive(record,known);
-    if(!known){*error="python_view_input_owner_unknown";return false;}
-    const bool own=record.value("hostPid").toInteger(-1)==qint64(GetCurrentProcessId())&&
-      record.value("hostCreated100ns").toString()==QString::number(processCreation(GetCurrentProcess()));
-    if((!alive||(own&&!leaseIsActive(entry.fileName())))&&!QDir(root).removeRecursively()){*error="python_view_input_remove";return false;}
+    if(!readJsonRecord(QDir(root).filePath("input.json"),record)||
+       !windows_view_logic::validateInputMarkerRecord(record,&owner))continue;
+    const bool own=owner.hostPid==selfPid&&owner.hostCreated100ns==selfCreated;
+    const auto state=classifyOwnerState(owner,own,own&&leaseIsActive(entry.fileName()));
+    const auto action=windows_view_logic::decideResourceRecovery(state,true);
+    if(action==windows_view_logic::RecoveryAction::FailClosed){*error="python_view_input_owner_unknown";return false;}
+    if(action==windows_view_logic::RecoveryAction::Remove&&!QDir(root).removeRecursively()){*error="python_view_input_remove";return false;}
   }
   // 4) 视图缓存逐出：超出上限的无租约视图按 marker 修改时间回收；占用中
   // 的（活租约/归属未知）不动——一任务清理不碰另一运行中的资源。
@@ -422,9 +424,8 @@ bool recoverViewResourcesLocked(const Layout &layout,QString *error) {
     const auto sha=hexDigestOrEmpty(entry.fileName());
     QJsonObject record;
     const auto markerPath=QDir(entry.absoluteFilePath()).filePath("view.json");
-    if(sha.isEmpty()||blocked.contains(sha)||!parseRecord(markerPath,
-        QStringList{"files","hostCreated100ns","hostPid","manifestSha256","schema","state","treeSize"},ViewSchema,record))continue;
-    if(!windows_view_logic::validateReadyViewRecord(record,sha))continue;
+    if(sha.isEmpty()||blocked.contains(sha)||!readJsonRecord(markerPath,record)||
+       !windows_view_logic::validateReadyViewRecord(record,sha))continue;
     candidates.append({sha,entry.absoluteFilePath(),QFileInfo(markerPath).lastModified().toMSecsSinceEpoch()});
   }
   for(const auto &path:windows_view_logic::selectViewsToEvict(candidates,blocked,MaxCachedViews))
@@ -460,7 +461,7 @@ bool acquirePrivateView(const SandboxRequest &request,const LockedTree &runtime,
     const qint64 treeSize=manifest.value("treeSize").toInteger(-1);
     if(treeSize<0||treeSize>1024LL*1024*1024){*error="python_view_manifest_invalid";return false;}
     for(const auto &value:manifest.value("files").toArray())
-      if(kReservedNames.contains(value.toObject().value("path").toString(),Qt::CaseInsensitive)){
+      if(windows_view_logic::isReservedViewEntryName(value.toObject().value("path").toString())){
         *error="python_view_reserved_name";return false;}
     const qint64 available=freeBytes(layout.control);
     if(available>=0&&available<treeSize+request.policy.inputBytes+MinFreeDiskBytes){*error="python_view_disk_space";return false;}

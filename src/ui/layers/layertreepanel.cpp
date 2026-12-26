@@ -72,6 +72,9 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
   base.setPointSizeF(PaleoTheme::tokens().bodyPt);
   setFont(base);
 
+  connect(qGuiApp, &QGuiApplication::paletteChanged, this, [this] {
+    if (m_view) QgisLayerOrganizer::syncColorRampLegendTextColor(m_view->layerTreeModel(), PaleoTheme::tokens().text);
+  });
   m_view = new QgsLayerTreeView(this);
   m_view->setObjectName(QStringLiteral("layerTreeView"));
   if (m_project && m_project->layerTreeRoot())
@@ -901,7 +904,7 @@ void LayerTreePanel::refreshIndicators()
   QgsLayerTreeModel *model = m_view->layerTreeModel();
   if (!model)
     return;
-
+  QgisLayerOrganizer::syncColorRampLegendTextColor(model, PaleoTheme::tokens().text);
   const QList<QgsLayerTreeLayer *> layerNodes = model->rootGroup()->findLayers();
 
   // 全量重建：先清后加。

@@ -7,9 +7,11 @@
 
 #include "../metadata/layermanifest.h"
 
+class QColor;
 class QgsLayerTree;
 class QgsLayerTreeGroup;
 class QgsLayerTreeLayer;
+class QgsLayerTreeModel;
 class QgsMapLayer;
 class QgsProject;
 class QgisLayerService;
@@ -71,6 +73,8 @@ class PALEO_DATA_GIS_EXPORT QgisLayerOrganizer : public QObject
     //（02_Prediction）之上、仍在置顶共享数据之下。未启用自定义序时不动。
     // 返回是否改了序。
     static bool slotIntoCustomOrder( QgsLayerTree *root, QgsMapLayer *layer );
+    // 同步图层树内栅格色带图例节点（QgsColorRampLegendNode）的文字色，修复暗色模式下深字不可读。
+    static void syncColorRampLegendTextColor( QgsLayerTreeModel *model, const QColor &textColor );
 
   private:
     // decls 非空时复用调用方已取好的声明表（reorganize 批量归位一次取

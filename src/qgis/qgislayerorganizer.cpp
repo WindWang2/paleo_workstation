@@ -9,12 +9,16 @@
 #include <QHash>
 #include <QSet>
 
+#include <qgscolorramplegendnode.h>
+#include <qgscolorramplegendnodesettings.h>
 #include <qgslayertree.h>
 #include <qgslayertreegroup.h>
 #include <qgslayertreelayer.h>
+#include <qgslayertreemodel.h>
 #include <qgslayertreenode.h>
 #include <qgsmaplayer.h>
 #include <qgsproject.h>
+#include <qgstextformat.h>
 
 namespace
 {
@@ -201,6 +205,31 @@ void QgisLayerOrganizer::placeLayer( QgsMapLayer *layer, const QVector<LayerDecl
           && targetParent->children().indexOf( node ) == targetIndex ) )
     moveNode( currentParent, node, targetParent, targetIndex ); // 已在位——归位幂等
   slotIntoCustomOrder( root, layer );
+}
+
+void QgisLayerOrganizer::syncColorRampLegendTextColor( QgsLayerTreeModel *model,
+                                                       const QColor &textColor )
+{
+  if ( !model || !model->rootGroup() || !textColor.isValid() )
+    return;
+  const QList<QgsLayerTreeLayer *> layers = model->rootGroup()->findLayers();
+  for ( QgsLayerTreeLayer *layerNode : layers )
+  {
+    const QList<QgsLayerTreeModelLegendNode *> nodes = model->layerLegendNodes( layerNode );
+    for ( QgsLayerTreeModelLegendNode *ln : nodes )
+    {
+      auto *rampNode = qobject_cast<QgsColorRampLegendNode *>( ln );
+      if ( !rampNode )
+        continue;
+      QgsColorRampLegendNodeSettings settings = rampNode->settings();
+      QgsTextFormat tf = settings.textFormat();
+      if ( tf.color() == textColor )
+        continue;
+      tf.setColor( textColor );
+      settings.setTextFormat( tf );
+      rampNode->setSettings( settings );
+    }
+  }
 }
 
 bool QgisLayerOrganizer::slotIntoCustomOrder( QgsLayerTree *root, QgsMapLayer *layer )

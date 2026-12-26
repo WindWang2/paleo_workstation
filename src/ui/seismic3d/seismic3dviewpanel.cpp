@@ -680,12 +680,12 @@ void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
     spinRangeMin_->setRange(0.0, 0.9);
     spinRangeMin_->setSingleStep(0.05);
     spinRangeMin_->setValue(0.0);
-    paleo::ui::fitWidthAtLeast(spinRangeMin_, 48);
+    paleo::ui::fitWidthAtLeast(spinRangeMin_, 64);
     spinRangeMax_ = new QDoubleSpinBox(bar);
     spinRangeMax_->setRange(0.1, 1.0);
     spinRangeMax_->setSingleStep(0.05);
     spinRangeMax_->setValue(1.0);
-    paleo::ui::fitWidthAtLeast(spinRangeMax_, 48);
+    paleo::ui::fitWidthAtLeast(spinRangeMax_, 64);
     lay->addWidget(spinRangeMin_);
     lay->addWidget(new QLabel(QStringLiteral("–"), bar));
     lay->addWidget(spinRangeMax_);

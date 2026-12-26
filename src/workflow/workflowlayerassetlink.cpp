@@ -13,6 +13,23 @@ void PaleoWorkflowBindDerivedCatalog( QObject *workflow, DataCatalog *catalog,
 {
   if ( !workflow )
     return;
+  // WF-16-F01：三类工作流经 typed setCatalog 同步成员变量、抬升代次并取消在途任务，
+  // 避免仅盖动态属性导致成员态分裂与旧工程任务未取消。
+  if ( auto *pred = qobject_cast<PredictionWorkflow *>( workflow ) )
+  {
+    pred->setCatalog( catalog, projectDir );
+    return;
+  }
+  if ( auto *con = qobject_cast<ConstraintWorkflow *>( workflow ) )
+  {
+    con->setCatalog( catalog, projectDir );
+    return;
+  }
+  if ( auto *comp = qobject_cast<CompositionWorkflow *>( workflow ) )
+  {
+    comp->setCatalog( catalog, projectDir );
+    return;
+  }
   paleo::workflow_detail::stampDerivedCatalogBinding(workflow, catalog, projectDir);
 }
 

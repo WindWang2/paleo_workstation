@@ -159,12 +159,12 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
               this, [this](const QString &assetId) {
         DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
         const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
-        QString err;
-        if (!QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(
-                m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, assetId, true, &err))
+        const auto r = QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(
+            m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, assetId, true);
+        if (!r)
         {
-          if (!err.isEmpty())
-            PaleoNotify::warning(this, tr("叠加辅助图层"), err);
+          if (!r.message().isEmpty())
+            PaleoNotify::warning(this, tr("叠加辅助图层"), r.message());
         }
         else if (statusBar())
           statusBar()->showMessage(tr("已将资产叠加到当前地图（只读辅助参考）"), 5000);
@@ -192,12 +192,11 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
             [this](const QString &layerId) {
       if (!m_companionRegistry)
         return;
-      QString pinnedId;
-      QString err;
-      if (!m_companionRegistry->pinLayerToReference(layerId, &pinnedId, &err))
+      const auto pinned = m_companionRegistry->pinLayerToReference(layerId);
+      if (!pinned)
       {
-        if (!err.isEmpty())
-          PaleoNotify::warning(this, tr("固定伴生参考层"), err);
+        if (!pinned.message().isEmpty())
+          PaleoNotify::warning(this, tr("固定伴生参考层"), pinned.message());
       }
       else if (statusBar())
         statusBar()->showMessage(tr("已将伴生图层固定为常驻参考图层"), 5000);

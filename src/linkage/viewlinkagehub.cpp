@@ -7,6 +7,7 @@
 #include <QScopeGuard>
 
 #include <algorithm>
+#include <utility>
 
 namespace paleo::workspace {
 
@@ -28,14 +29,18 @@ bool ViewLinkageHub::registerView(const QString &viewInstanceId,
   m_endpoints.insert(viewInstanceId, {channel, capabilities, std::move(onEvent)});
   if (existed && prev != channel) {
     emit viewChannelChanged(viewInstanceId, channel);
+    QVector<SpatialCompanionFootprint> updated;
     auto fpIt = m_footprints.find(viewInstanceId);
     if (fpIt != m_footprints.end()) {
       for (SpatialCompanionFootprint &fp : fpIt.value()) {
         if (fp.channel != channel) {
           fp.channel = channel;
-          emit footprintUpserted(fp);
+          updated.append(fp);
         }
       }
+    }
+    for (const SpatialCompanionFootprint &fp : std::as_const(updated)) {
+      emit footprintUpserted(fp);
     }
   }
   return true;
@@ -57,14 +62,18 @@ bool ViewLinkageHub::setViewChannel(const QString &viewInstanceId, LinkageChanne
   }
   it->channel = channel;
   emit viewChannelChanged(viewInstanceId, channel);
+  QVector<SpatialCompanionFootprint> updated;
   auto fpIt = m_footprints.find(viewInstanceId);
   if (fpIt != m_footprints.end()) {
     for (SpatialCompanionFootprint &fp : fpIt.value()) {
       if (fp.channel != channel) {
         fp.channel = channel;
-        emit footprintUpserted(fp);
+        updated.append(fp);
       }
     }
+  }
+  for (const SpatialCompanionFootprint &fp : std::as_const(updated)) {
+    emit footprintUpserted(fp);
   }
   return true;
 }

@@ -144,8 +144,10 @@ FaultSceneMesh makeFaultSceneMesh(const paleo::fault::FaultSurfaceMesh &mesh, co
     const double maxSpan = std::max({1.0, xHi - xLo, yHi - yLo, zHi - zLo});
     const double scale = (opts.normalizeForScene && nVerts > 0) ? (10.0 / maxSpan) : 1.0;
 
-    // 默认符号：VDB_302 等负高程向上为正；正深度向下为正时取 -z，保持与既有测试一致。
-    const bool zAlreadyUp = (nVerts > 0 && zLo < 0.0 && zHi <= 0.0);
+    // 符号约定：出现负 Z（含跨海平面 zLo < 0 < zHi）说明为高程坐标（向上为正）；
+    // 全非负 Z 说明为正深度（向下为正），场景 Y 取 -z 以保持上浅下深。
+    const bool zAlreadyUp = (nVerts > 0 && zLo < 0.0);
+    scene.zUp = zAlreadyUp;
     const std::vector<QRgb> lut = opts.useDepthColormap
                                       ? Seismic3DColorMap::preset(QStringLiteral("彩虹谱")).buildLut()
                                       : std::vector<QRgb>{};
@@ -161,7 +163,8 @@ FaultSceneMesh makeFaultSceneMesh(const paleo::fault::FaultSurfaceMesh &mesh, co
         scene.positions.push_back(static_cast<float>(sy));
         scene.positions.push_back(static_cast<float>(sz));
         if (opts.useDepthColormap && !lut.empty()) {
-            const double t = std::clamp((v.z - zLo) / zSpan, 0.0, 1.0);
+            const double rawT = std::clamp((v.z - zLo) / zSpan, 0.0, 1.0);
+            const double t = zAlreadyUp ? rawT : (1.0 - rawT);
             const size_t idx = std::min<size_t>(lut.size() - 1, static_cast<size_t>(std::llround(t * (lut.size() - 1))));
             const QColor c(lut[idx]);
             scene.colors.push_back(static_cast<float>(c.redF()));
@@ -299,11 +302,13 @@ void drawFaultSceneOverlay(QPainter *p, const QRect &viewportRect, const glm::ma
         const glm::vec3 yMid = pickLowerMid(
             {fit.minBound.x, fit.minBound.y, fit.minBound.z}, {fit.minBound.x, fit.minBound.y, fit.maxBound.z},
             {fit.maxBound.x, fit.minBound.y, fit.minBound.z}, {fit.maxBound.x, fit.minBound.y, fit.maxBound.z});
+        const double zTop = mesh.zUp ? mesh.worldZMax : mesh.worldZMin;
+        const double zBottom = mesh.zUp ? mesh.worldZMin : mesh.worldZMax;
         const struct { glm::vec3 pos; QString text; } ticks[] = {
             {pushOut(xMid, 0.72f), QStringLiteral("X %1 – %2").arg(fmtCoord(mesh.worldXMin), fmtCoord(mesh.worldXMax))},
             {pushOut(yMid, 0.72f), QStringLiteral("Y %1 – %2").arg(fmtCoord(mesh.worldYMin), fmtCoord(mesh.worldYMax))},
-            {pushOut({fit.minBound.x, fit.maxBound.y, fit.minBound.z}, 0.50f), QStringLiteral("Z %1").arg(fmtCoord(mesh.worldZMax))},
-            {pushOut({fit.minBound.x, fit.minBound.y, fit.maxBound.z}, 0.55f), QStringLiteral("Z %1").arg(fmtCoord(mesh.worldZMin))},
+            {pushOut({fit.minBound.x, fit.maxBound.y, fit.minBound.z}, 0.50f), QStringLiteral("Z %1").arg(fmtCoord(zTop))},
+            {pushOut({fit.minBound.x, fit.minBound.y, fit.maxBound.z}, 0.55f), QStringLiteral("Z %1").arg(fmtCoord(zBottom))},
         };
         QVector<QRect> placed;
         if (!mesh.title.isEmpty() || mesh.triangleIndices.size() >= 3)
@@ -355,8 +360,11 @@ void drawFaultSceneOverlay(QPainter *p, const QRect &viewportRect, const glm::ma
 
             p->setFont(PaleoTheme::bodyFont(t.labelPt));
             p->setPen(t.text);
+            const double zTop = mesh.zUp ? mesh.worldZMax : mesh.worldZMin;
+            const double zBottom = mesh.zUp ? mesh.worldZMin : mesh.worldZMax;
             p->drawText(card.adjusted(t.spacingSm, t.spacingXs + 2, -t.spacingSm, 0),
-                        Qt::AlignLeft | Qt::AlignTop, QStringLiteral("高程 Z (m)"));
+                        Qt::AlignLeft | Qt::AlignTop,
+                        mesh.zUp ? QStringLiteral("高程 Z (m)") : QStringLiteral("深度 Z (m)"));
 
             const QRect bar(card.left() + t.spacingSm, card.top() + 30, 16, cardH - 44);
             QLinearGradient grad(bar.left(), bar.bottom(), bar.left(), bar.top());
@@ -377,7 +385,7 @@ void drawFaultSceneOverlay(QPainter *p, const QRect &viewportRect, const glm::ma
             p->setPen(t.textMuted);
             for (int s = 0; s <= 4; ++s) {
                 const double f = s / 4.0;
-                const double z = mesh.worldZMin + f * (mesh.worldZMax - mesh.worldZMin);
+                const double z = zBottom + f * (zTop - zBottom);
                 const int ty = int(bar.bottom() - f * bar.height());
                 p->drawText(QRect(bar.right() + 6, ty - 8, cardW - 36, 16),
                             Qt::AlignLeft | Qt::AlignVCenter, QString::number(z, 'f', 0));

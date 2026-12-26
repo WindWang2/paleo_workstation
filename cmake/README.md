@@ -36,12 +36,12 @@ paleo_workflow_dataops / paleo_services_pythonanalysis 等）。
 |---|---|
 | `paleo-compiler-launcher.cmake` | 可选编译缓存 launcher（ccache/sccache）；**在 `project()` 之前** include，其余文件都在之后 |
 | `paleo-build-options.cmake` | sanitizer / LTO / unity 开关 |
-| `paleo-dependencies.cmake` | QGIS/Qt/GDAL/GEOS/QScintilla 探测、4 层依赖伞、vendored 库（SARibbon/segyio/glm/sbm/ORT） |
+| `paleo-dependencies.cmake` | QGIS/Qt/GDAL/GEOS/QScintilla 探测、4 层依赖伞、vendored 库（segyio/glm/sbm/ORT） |
 | `paleo-onnxruntime.cmake` | 钉版 ONNX Runtime 探测，置 `PALEO_LOCKED_ORT`（由 `paleo-dependencies.cmake` 单点映射为 `PALEO_HAVE_ORT`） |
 | `paleo-deb-prefix.cmake` / `paleo-project-prefix.cmake` / `paleo-windows-runtime.cmake` | 平台依赖前缀定位与 Windows 运行时 DLL 部署辅助 |
 | `paleo-shared-module.cmake` | 共享库与插件目标统一宏（`paleo_add_core_shared` 等） |
 | `paleo-core-shared.cmake` | 4 个核心运行时 `SHARED` DLL 装配（`paleo_core_sdk` / `paleo_runtime` / `paleo_data_gis` / `paleo_ui_kit`） |
-| `paleo-domain-shared.cmake` | 7 个域级 `SHARED` DLL 装配（另含 `paleo_saribbon` 与 7 个 `MODULE` 插件） |
+| `paleo-domain-shared.cmake` | 7 个域级 `SHARED` DLL 装配（另含 7 个 `MODULE` 插件） |
 | `paleo-modules-data.cmake` | `paleo_deps` + 数据层 + QGIS 封装层模块库 |
 | `paleo-modules-ui.cmake` | 功能层 + 视图层 + 组装根 + 兼容伞 |
 | `paleo-test-infra.cmake` | 测试沙箱、`add_paleo_test()`、层边界护栏 |

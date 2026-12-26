@@ -893,7 +893,13 @@ QWidget *SeismicSectionView::createContextToolWidget(QWidget *parent) {
       redoBtn->setEnabled(self && !self->m_readOnly && can); if (self) redoBtn->setToolTip(sectionHistoryTip(self->m_readOnly, can, false)); });
   }
   connect(this, &SeismicSectionView::readOnlyChanged, host, [self, ptBtn, znBtn, undoBtn, redoBtn](bool ro) {
-    ptBtn->setEnabled(!ro); znBtn->setEnabled(!ro);
+    const QString roReason = tr("只读工程不允许编辑剖面标注");
+    auto syncToggle = [&](QToolButton *btn, const QString &tip) {
+      if (ro) { const QSignalBlocker b(btn); btn->setChecked(false); }
+      btn->setEnabled(!ro); btn->setToolTip(ro ? roReason : tip);
+    };
+    syncToggle(ptBtn, tr("点位标注"));
+    syncToggle(znBtn, tr("区间标注"));
     undoBtn->setEnabled(!ro && self && self->m_undoStack && self->m_undoStack->canUndo());
     if (self) undoBtn->setToolTip(sectionHistoryTip(ro, self->m_undoStack && self->m_undoStack->canUndo(), true));
     redoBtn->setEnabled(!ro && self && self->m_undoStack && self->m_undoStack->canRedo());
@@ -906,25 +912,14 @@ void SeismicSectionView::setReadOnly(bool readOnly) {
   m_readOnly = readOnly;
   if (m_editSession) m_editSession->setReadOnly(readOnly);
   const QString roReason = tr("只读工程不允许编辑剖面标注");
-  if (m_btnPointMode) {
-    if (readOnly) {
-      const QSignalBlocker blocker(m_btnPointMode);
-      m_btnPointMode->setChecked(false);
-    }
-    m_btnPointMode->setEnabled(!readOnly);
-    m_btnPointMode->setToolTip(readOnly ? roReason : tr("点位标注"));
-  }
-  if (m_btnZoneMode) {
-    if (readOnly) {
-      const QSignalBlocker blocker(m_btnZoneMode);
-      m_btnZoneMode->setChecked(false);
-    }
-    m_btnZoneMode->setEnabled(!readOnly);
-    m_btnZoneMode->setToolTip(readOnly ? roReason : tr("区间标注"));
-  }
-  if (readOnly && m_canvas) {
-    m_canvas->setPickMode(SectionPickMode::None);
-  }
+  auto syncToggle = [&](QToolButton *btn, const QString &tip) {
+    if (!btn) return;
+    if (readOnly) { const QSignalBlocker blocker(btn); btn->setChecked(false); }
+    btn->setEnabled(!readOnly); btn->setToolTip(readOnly ? roReason : tip);
+  };
+  syncToggle(m_btnPointMode, tr("点位标注"));
+  syncToggle(m_btnZoneMode, tr("区间标注"));
+  if (readOnly && m_canvas) m_canvas->setPickMode(SectionPickMode::None);
   if (m_btnUndo) {
     m_btnUndo->setEnabled(!readOnly && m_undoStack && m_undoStack->canUndo());
     m_btnUndo->setToolTip(sectionHistoryTip(readOnly, m_undoStack && m_undoStack->canUndo(), true));

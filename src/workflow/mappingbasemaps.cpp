@@ -144,23 +144,17 @@ QVariantList MappingWorkbench::sourceSinkCandidatesForCurrentScope(const QString
   return unitMatches + horizonMatches;
 }
 
-bool MappingWorkbench::overlaySourceSinkReference(const QString &assetIdOrLayerId, QString *error) {
-  if (!m_catalog || !m_layers) {
-    if (error) *error = tr("工程目录或图层服务未就绪，无法叠加源汇参考。");
-    return false;
-  }
+paleo::VoidResult MappingWorkbench::overlaySourceSinkReference(const QString &assetIdOrLayerId) {
+  if (!m_catalog || !m_layers)
+    return paleo::VoidResult::error(QStringLiteral("workbench.not_ready"), tr("工程目录或图层服务未就绪，无法叠加源汇参考。"));
   const QString assetId = stripSourceSinkPrefix(assetIdOrLayerId);
   const auto asset = m_catalog->assetById(assetId);
-  if (asset.id.isEmpty() || asset.type != QLatin1String("source_sink_system")) {
-    if (error) *error = tr("未找到指定的源汇系统资产。");
-    return false;
-  }
+  if (asset.id.isEmpty() || asset.type != QLatin1String("source_sink_system"))
+    return paleo::VoidResult::error(QStringLiteral("workbench.sourcesink_not_found"), tr("未找到指定的源汇系统资产。"));
   const auto ver = m_catalog->currentVersion(assetId);
   const QString gpkgAbs = DataCatalog::resolvedVersionPath(m_dir, ver);
-  if (ver.id.isEmpty() || gpkgAbs.isEmpty() || !QFileInfo::exists(gpkgAbs)) {
-    if (error) *error = tr("源汇系统数据文件不存在或版本无效。");
-    return false;
-  }
+  if (ver.id.isEmpty() || gpkgAbs.isEmpty() || !QFileInfo::exists(gpkgAbs))
+    return paleo::VoidResult::error(QStringLiteral("workbench.sourcesink_missing_file"), tr("源汇系统数据文件不存在或版本无效。"));
   const QString rawUnit = ver.extra.value(QStringLiteral("unitId")).toString();
   const QString baseUnitId = rawUnit.isEmpty() ? asset.id : rawUnit;
   QString loadUnitId = baseUnitId;
@@ -169,12 +163,10 @@ bool MappingWorkbench::overlaySourceSinkReference(const QString &assetIdOrLayerI
     loadUnitId = baseUnitId + QStringLiteral(".ref");
   const QString title = ver.extra.value(QStringLiteral("title"), asset.displayName).toString();
   const auto loaded = SourceSink::loadIntoProject(gpkgAbs, title, loadUnitId, nullptr, m_layers, true);
-  if (!loaded) {
-    if (error) *error = loaded.message();
-    return false;
-  }
+  if (!loaded)
+    return paleo::VoidResult::error(loaded.code(), loaded.message(), loaded.context());
   emit changed();
-  return true;
+  return paleo::VoidResult::ok({});
 }
 
 QVariantList MappingWorkbench::baseMapCandidates(const QString &horizon, const QString &referenceBoundary) const {

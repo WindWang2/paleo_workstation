@@ -76529,4 +76529,3154 @@ net_gross=0.62</translation>
             <translation>Isometric view</translation>
         </message>
     </context>
+
+    <context>
+        <name>AiAssistDock</name>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="494"/>
+            <source>给当前会话换一个标题</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="495"/>
+            <source>助手尚未接入，不能重命名会话</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="495"/>
+            <source>还没有可重命名的会话</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="496"/>
+            <source>删除当前会话</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="497"/>
+            <source>助手尚未接入，不能删除会话</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="497"/>
+            <source>还没有可删除的会话</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="498"/>
+            <source>当前对话是空的，没有可复制的内容</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="498"/>
+            <source>把对话复制到剪贴板</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="499"/>
+            <source>把当前会话导出为 Markdown</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="500"/>
+            <source>助手尚未接入，不能导出会话</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="500"/>
+            <source>当前会话没有消息，无法导出</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="501"/>
+            <source>没有可重发的上一条消息</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="503"/>
+            <source>助手尚未接入，不能重发</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="505"/>
+            <source>模型尚未就绪，不能重发</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="507"/>
+            <source>正在回复，请等这一轮结束再重发</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock.cpp" line="508"/>
+            <source>重新发送上一条消息</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock_sessions.cpp" line="51"/>
+            <source>无效</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>ClusterPatchInspector</name>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="234"/>
+            <source>工程只读，不能修改目标微相</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="234"/>
+            <source>选择要改成的目标微相</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="235"/>
+            <source>把调整范围扩到整簇图斑</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="236"/>
+            <source>当前图斑没有簇，不能按整簇调整</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="239"/>
+            <source>取消尚未应用的目标微相和整簇选择</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="239"/>
+            <source>没有待取消的调整</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="242"/>
+            <source>把所选目标微相应用到草稿</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="243"/>
+            <source>工程只读，不能应用到草稿</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="244"/>
+            <source>没有可调整的图斑</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="245"/>
+            <source>先选择目标微相</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="248"/>
+            <source>把草稿调整保存为新版本</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="249"/>
+            <source>工程只读，不能保存新版本</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="250"/>
+            <source>没有可保存的调整</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="254"/>
+            <source>工程只读，不能撤销</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="255"/>
+            <source>撤销上一次草稿调整</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="255"/>
+            <source>没有可撤销的调整</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="257"/>
+            <source>工程只读，不能重做</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="258"/>
+            <source>没有可重做的调整</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="258"/>
+            <source>重做刚才撤销的调整</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="294"/>
+            <source>图件版本已经变化，未保存新版本</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="309"/>
+            <source>未能保存新版本</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>CompiledQuery</name>
+        <message>
+            <location filename="../src/ui/pages/datalist_filter.cpp" line="79"/>
+            <source>已是第一页</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_filter.cpp" line="85"/>
+            <source>已是最后一页</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>ConstraintPage</name>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_interpolation.cpp" line="467"/>
+            <source>成图边界清单读取失败，已保留当前选项</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_interpolation.cpp" line="468"/>
+            <source>成图边界清单读取失败，已保留当前选项：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_interpolation.cpp" line="471"/>
+            <source>成图边界清单读取失败</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_interpolation.cpp" line="670"/>
+            <source>正在计算，像元大小暂时不能改</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_interpolation.cpp" line="695"/>
+            <source>构造面清单读取失败，已保留当前选项</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_interpolation.cpp" line="696"/>
+            <source>构造面清单读取失败，已保留当前选项：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_interpolation.cpp" line="700"/>
+            <source>构造面清单读取失败</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="453"/>
+            <source>当前因素不从井资料提取</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>CurveConfigDialog</name>
+        <message>
+            <location filename="../src/ui/wellcomposite/curveconfigdialog.cpp" line="459"/>
+            <source>当前没有可纳入标准测井组合的曲线</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>DataCatalog</name>
+        <message>
+            <location filename="../src/ui/wellcomposite/derivedsink.cpp" line="182"/>
+            <source>%1（编辑派生）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/derivedsink.cpp" line="195"/>
+            <source>派生 XML 序列化产物为空：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/derivedsink.cpp" line="205"/>
+            <source>无法写派生产物 %1</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>DataExportDialog</name>
+        <message>
+            <location filename="../src/ui/dialogs/dataexportdialog.cpp" line="99"/>
+            <source>原始文件只按原格式导出，不能改成其他格式。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/dataexportdialog.cpp" line="108"/>
+            <source>选择导出后的数据格式。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/dataexportdialog.cpp" line="115"/>
+            <source>仅在导出「成果及其制作源数据」时可以附带参考资料。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/dataexportdialog.cpp" line="183"/>
+            <source>按当前选项创建批次目录并开始导出。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/dataexportdialog.cpp" line="185"/>
+            <source>请先选择保存目录。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/dataexportdialog.cpp" line="187"/>
+            <source>有数据没有可导出版本，不能开始导出。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/dataexportdialog.cpp" line="189"/>
+            <source>正在检查所选版本，或检查未通过，还不能开始导出。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>DataGraphPage</name>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="61"/>
+            <source>没有可返回的图谱</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="70"/>
+            <source>正在计算图谱，完成后才能导出</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="71"/>
+            <source>当前图谱没有可导出的节点</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="308"/>
+            <source>正在计算图谱</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="642"/>
+            <source>预览当前选择的文件或版本</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="643"/>
+            <source>请选择可预览的文件或版本</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="645"/>
+            <source>在数据管理中定位当前选择</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="646"/>
+            <source>请选择一份资料或一个实体</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="649"/>
+            <source>当前选择没有可打开的文件路径</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="651"/>
+            <source>请选择一份资料</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="651"/>
+            <source>追溯这个成果的来源</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="658"/>
+            <source>请先选择一个节点</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="676"/>
+            <source>打开文件或版本操作</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>DataListPanel</name>
+        <message>
+            <location filename="../src/ui/pages/datalist_undo.cpp" line="471"/>
+            <source>工程未打开，暂无可回收清单</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>DataPreviewTabs</name>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="52"/>
+            <source>无法叠加「%1」：%2</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="57"/>
+            <source>预览页或目录未就绪</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="64"/>
+            <source>目录里找不到该资产</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabwelllog.cpp" line="128"/>
+            <source>没有数据体或解析失败</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabwelllog.cpp" line="132"/>
+            <source>列号 %1 越界（共 %2 列）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabwelllog.cpp" line="135"/>
+            <source>未装入曲线 %1（%2）：%3</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>DataServiceImportWizard</name>
+        <message>
+            <location filename="../src/ui/dialogs/dataserviceimportwizard.cpp" line="71"/>
+            <source>工程计算单位固定为米。选定坐标系后显示 m，不能改成其他单位。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>DepthTools</name>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="448"/>
+            <source>深度: %1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/panelsetup.cpp" line="338"/>
+            <source>当前测深: %1 | 井深跨度: %2 - %3</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/panelsetup.cpp" line="345"/>
+            <source>井深跨度: %1 - %2 | Ctrl+滚轮缩放 / 拖拽漫游</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>EditingSnappingStrip</name>
+        <message>
+            <location filename="../src/ui/edittools/editingsnappingstrip.cpp" line="301"/>
+            <source>请先选择要质检的编辑图层。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingsnappingstrip.cpp" line="303"/>
+            <source>拓扑质检尚未就绪。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>EntityPanel</name>
+        <message>
+            <location filename="../src/ui/pages/entitypanel_crud.cpp" line="183"/>
+            <source>工程未打开——无法重命名实体</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/entitypanel_crud.cpp" line="188"/>
+            <source>未选中实体——无法重命名</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/entitypanel_crud.cpp" line="194"/>
+            <source>实体已不在目录中——无法重命名</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/entitypanel_crud.cpp" line="286"/>
+            <source>工程未打开——无法删除实体</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/entitypanel_crud.cpp" line="291"/>
+            <source>未选中实体——无法删除</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/entitypanel_crud.cpp" line="297"/>
+            <source>实体已不在目录中——无法删除</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>FaciesMappingPanel</name>
+        <message>
+            <location filename="../src/ui/faciesmapping/faciesmappingpanel.cpp" line="255"/>
+            <source>正在生成，请稍候或取消</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/faciesmapping/faciesmappingpanel.cpp" line="259"/>
+            <source>当前没有在途生成</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>FaultManagerPanel</name>
+        <message>
+            <location filename="../src/ui/faults/faultmanagerpanel.cpp" line="87"/>
+            <source>工程只读，不能绘制切割</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>FullImageCache</name>
+        <message>
+            <location filename="../src/ui/dialogs/coreimageviewer.cpp" line="107"/>
+            <source>原图读取失败，不能按原始大小查看。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>IdentifyPopup</name>
+        <message>
+            <location filename="../src/ui/maptools/identifypopup.cpp" line="121"/>
+            <source>还有 %1 项</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>ImportSourceDialog</name>
+        <message>
+            <location filename="../src/ui/dialogs/importsourcedialog.cpp" line="123"/>
+            <source>请先选择文件夹。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/importsourcedialog.cpp" line="128"/>
+            <source>进入下一步，核对将要导入的资料。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/importsourcedialog.cpp" line="132"/>
+            <source>请先选择资料文件。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>InversionPanel</name>
+        <message>
+            <location filename="../src/ui/seismicsection/inversionpanel.cpp" line="194"/>
+            <source>反演进行中，请等待完成或先取消</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/inversionpanel.cpp" line="198"/>
+            <source>当前没有在途反演任务</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/inversionpanel.cpp" line="202"/>
+            <source>λ 和迭代上限只用于稀疏脉冲反演</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/inversionpanel.cpp" line="203"/>
+            <source>稀疏脉冲的正则化强度；0 表示自动</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/inversionpanel.cpp" line="204"/>
+            <source>稀疏脉冲反演的迭代上限</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>LayerTreeAddDialog</name>
+        <message>
+            <location filename="../src/ui/layers/layertreeadddialog.cpp" line="288"/>
+            <source>工程里还没有可引入的图层，可改用「外部文件」或「在线底图」。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layers/layertreeadddialog.cpp" line="289"/>
+            <source>没有匹配的图层。换个关键字或类别。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>LayerTreePanel</name>
+        <message>
+            <location filename="../src/ui/layers/layertreepanel.cpp" line="977"/>
+            <source>没有匹配的图层。换个关键字，或清空筛选。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>MappingEditBasis</name>
+        <message>
+            <location filename="../src/ui/pages/mappingeditbasis.cpp" line="321"/>
+            <source>从本次解释中移除选中的参考版本</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/mappingeditbasis.cpp" line="322"/>
+            <source>请先选中一条参考</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/mappingeditbasis.cpp" line="352"/>
+            <source>把当前说明记为选中图斑的备注</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/mappingeditbasis.cpp" line="353"/>
+            <source>请先在画布上选中一个图斑</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/mappingeditbasis.cpp" line="354"/>
+            <source>已保存图件不能直接加图斑备注</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>MappingTaskGuide</name>
+        <message>
+            <location filename="../src/ui/pages/mappingtaskguide_drafts.cpp" line="73"/>
+            <source>还没有工作副本，无法编辑相面。请先选择基础图，或新建空白相图。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>MappingWorkbenchPage</name>
+        <message>
+            <location filename="../src/ui/pages/mappingworkbenchpage_cluster.cpp" line="59"/>
+            <source>聚类数 K，范围 1 到 64</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/mappingworkbenchpage_spatialhistory.cpp" line="62"/>
+            <source>尚无图件版本，不能翻阅更早的空间编辑</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/mappingworkbenchpage_spatialhistory.cpp" line="66"/>
+            <source>尚无图件版本，不能返回较新的空间编辑</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/mappingworkbenchpage_spatialhistory.cpp" line="100"/>
+            <source>没有更早的空间编辑记录</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/mappingworkbenchpage_spatialhistory.cpp" line="106"/>
+            <source>已经是最新一页，没有较新的空间编辑</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>OfflineBasemapDialog</name>
+        <message>
+            <location filename="../src/ui/dialogs/offlinebasemapdialog.cpp" line="61"/>
+            <source>请先打开工程，再导入离线底图。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/offlinebasemapdialog.cpp" line="63"/>
+            <source>工程正在打开，请稍候再导入离线底图。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/offlinebasemapdialog.cpp" line="65"/>
+            <source>工程为只读，不能导入离线底图。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoDepthAnchorDialog</name>
+        <message>
+            <location filename="../src/ui/paleomainwindow_wellsection.cpp" line="503"/>
+            <source>深度锚未保存</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_wellsection.cpp" line="504"/>
+            <source>图片深度锚未能写入</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoIcons</name>
+        <message>
+            <location filename="../src/ui/wellsection/wellsectionpanel.cpp" line="133"/>
+            <source>尚无其他分层资产</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoLayoutExport</name>
+        <message>
+            <location filename="../src/ui/dialogs/geologicalexportdialog.cpp" line="79"/>
+            <source>把已登记的制作源数据和成果数据一起导出。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/geologicalexportdialog.cpp" line="83"/>
+            <source>请先勾选「附带所选图层的成果数据」。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/geologicalexportdialog.cpp" line="175"/>
+            <source>版面还没准备好，不能导出。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/geologicalexportdialog.cpp" line="177"/>
+            <source>请至少选择一种输出格式。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/geologicalexportdialog.cpp" line="181"/>
+            <source>按当前版面开始导出图件。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoLayoutExportActions</name>
+        <message>
+            <location filename="../src/ui/layout/layoutexportactions.cpp" line="325"/>
+            <source>已有导出正在进行</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layoutexportactions.cpp" line="333"/>
+            <source>把当前版面导出为 PNG</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layoutexportactions.cpp" line="334"/>
+            <source>把当前版面导出为 PDF</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layoutexportactions.cpp" line="335"/>
+            <source>把当前版面导出为 SVG</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layoutexportactions.cpp" line="336"/>
+            <source>把当前版面导出为 TIFF</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoLayoutUndoStack</name>
+        <message>
+            <location filename="../src/ui/layout/layoutundostack.cpp" line="123"/>
+            <source>工程只读，不能修改版面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layoutundostack.cpp" line="128"/>
+            <source>撤销上一步版面编辑</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layoutundostack.cpp" line="128"/>
+            <source>没有可撤销的版面编辑</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layoutundostack.cpp" line="131"/>
+            <source>没有可重做的版面编辑</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layoutundostack.cpp" line="131"/>
+            <source>重做刚才撤销的版面编辑</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoMainWindow</name>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="188"/>
+            <source>单因素%1失败：%2</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="189"/>
+            <source>上图</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="189"/>
+            <source>下图</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="535"/>
+            <source>请先打开工程，再导入资料</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="536"/>
+            <source>工程正在打开，请稍后再导入</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_models.cpp" line="719"/>
+            <source>属性体预览不可用</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_timedepth.cpp" line="58"/>
+            <source>工程目录不可用</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_timedepth.cpp" line="59"/>
+            <source>工程目录不可写</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_workbench.cpp" line="174"/>
+            <source>工程位于数据盘以外，本实例只读——写入操作已拒绝</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoMapBookPanel</name>
+        <message>
+            <location filename="../src/ui/layout/mapbookpanel.cpp" line="99"/>
+            <source>%{tile_label} · 中心 %{center_x}, %{center_y} · %{extent} · %{crs}</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/mapbookpanel.cpp" line="117"/>
+            <source>按当前网格开始批量导出</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/mapbookpanel.cpp" line="121"/>
+            <source>当前没有进行中的批量导出</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/mapbookpanel.cpp" line="248"/>
+            <source>批量导出进行中，不能再次开始</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/mapbookpanel.cpp" line="250"/>
+            <source>取消正在进行的批量导出</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoNotify</name>
+        <message>
+            <location filename="../src/ui/constraintdrawcontroller.cpp" line="131"/>
+            <source>约束未显示到地图</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="53"/>
+            <source>同目录叠加失败</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewidentifypanel.cpp" line="122"/>
+            <source>在地图上点选，查看命中的要素</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewidentifypanel.cpp" line="248"/>
+            <source>无法定位闪烁</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewidentifypanel.cpp" line="249"/>
+            <source>请先选中一条矢量识别结果</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewidentifypanel.cpp" line="255"/>
+            <source>当前图层</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewidentifypanel.cpp" line="257"/>
+            <source>「%1」是栅格取值，没有可闪烁的矢量要素</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewidentifypanel.cpp" line="263"/>
+            <source>图层已关闭，不能定位该要素</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewprofilepanel.cpp" line="415"/>
+            <source>没有剖面可导出为 CSV</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewprofilepanel.cpp" line="433"/>
+            <source>没有剖面可导出为 PNG</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="631"/>
+            <source>色带未更新</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="632"/>
+            <source>「%1」的直方图读取失败，色带和拉伸没有应用</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layers/layerpropertiesdialog.cpp" line="509"/>
+            <source>图层属性</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layouttemplates.cpp" line="174"/>
+            <source>从模板加载</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layouttemplates.cpp" line="175"/>
+            <source>加载模板「%1」将清空当前版面的 %2 个内容项，是否继续？</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/dataopspanelops.h" line="74"/>
+            <source>没有可见的匹配实体。请修改搜索，或点选列表中的一行。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/dataopspanelops.h" line="166"/>
+            <source>没有可见的匹配实体，请修改搜索或点选一行</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/importledgerdialog.h" line="75"/>
+            <source>没有可复制的导入明细。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="149"/>
+            <source>编辑选中界线的名称、深度和旋回，或按当前深度新增界线</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_docks.cpp" line="650"/>
+            <source>层位上图失败</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_docks.cpp" line="660"/>
+            <source>时间切片未能上图：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_docks.cpp" line="662"/>
+            <source>时间切片上图失败</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_faults.cpp" line="49"/>
+            <source>三维断层导入失败</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_faults.cpp" line="55"/>
+            <source>三维视口不可用</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_faults.cpp" line="55"/>
+            <source>未找到三维地震视口面板</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="78"/>
+            <source>当前工程只读，无法导入古地理图</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_setup.cpp" line="703"/>
+            <source>增益曲线</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_setup.cpp" line="856"/>
+            <source>属性资产登记失败</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_setup.cpp" line="857"/>
+            <source>属性资产没有登记到数据目录</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="473"/>
+            <source>平面测线坐标</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectdialogs.cpp" line="474"/>
+            <source>以下行无法解析为 X, Y，请改正后再确定：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionoutlinecontroller.cpp" line="218"/>
+            <source>可见性没有写入工程</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionoutlinecontroller.cpp" line="226"/>
+            <source>点位可见性</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionoutlinecontroller.cpp" line="233"/>
+            <source>区间可见性</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sequenceframeworkpanel.cpp" line="707"/>
+            <source>重新载入格架</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sequenceframeworkpanel.cpp" line="708"/>
+            <source>当前格架有未保存的修改。重新载入会丢弃这些修改。是否放弃修改并重新载入？</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sequenceframeworkpanel.cpp" line="713"/>
+            <source>已取消重新载入，未保存的格架修改仍保留</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sequenceframeworkpanel.cpp" line="718"/>
+            <source>格架已重新载入</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/typedconstraintdrawcontroller.cpp" line="141"/>
+            <source>类型化约束未显示到地图</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="589"/>
+            <source>钉注只从当前画面移除，没有写入井旁数据，重新打开会恢复。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/curveconfigdialog.cpp" line="726"/>
+            <source>当前没有可纳入标准测井组合的曲线。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellsection/wellsectiondialogs.cpp" line="196"/>
+            <source>时深对齐设置</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellsection/wellsectionpanel_preferences.cpp" line="122"/>
+            <source>按地图选井成剖面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellsection/wellsectionpanel_preferences.cpp" line="125"/>
+            <source>没有选井来源，无法按地图选井成剖面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellsection/wellsectionpanel_preferences.cpp" line="140"/>
+            <source>地图或图层树里没有选中可用井，至少需要两口井</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellsection/wellsectionpanel_preferences.cpp" line="141"/>
+            <source>只选中一口可用井，连井剖面至少需要两口井</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoRingTool</name>
+        <message>
+            <location filename="../src/ui/edittools/editingtools.cpp" line="946"/>
+            <source>无法添加内环：画布当前图层已切换</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoShapePreview</name>
+        <message>
+            <location filename="../src/ui/maptools/paleomaptools.cpp" line="286"/>
+            <source>无法生成矩形约束：坐标转换失败或宽高为零</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/maptools/paleoshapetools.cpp" line="163"/>
+            <source>无法生成圆形约束：坐标转换失败或半径为零</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/maptools/paleoshapetools.cpp" line="253"/>
+            <source>无法生成椭圆约束：坐标转换失败或轴长为零</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoSplitFeatureTool</name>
+        <message>
+            <location filename="../src/ui/edittools/editingtools.cpp" line="788"/>
+            <source>无法分割：画布当前图层已切换</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PaleoTheme</name>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="173"/>
+            <source>该文件没有分层</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="174"/>
+            <source>井 %1 不在该分层文件中</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabseismic.cpp" line="215"/>
+            <source>工程只读，不能转码</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabseismic.cpp" line="217"/>
+            <source>工作区路径不可用，不能转码</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabseismic.cpp" line="218"/>
+            <source>.sf3p 分页工作区已就绪，不必再转码</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabseismic.cpp" line="219"/>
+            <source>.sf3c 工作区已就绪，不必再转码</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewsectionpanel.h" line="86"/>
+            <source>该测线没有道</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="232"/>
+            <source>未选中矢量图层，不能打开属性表</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/projectstatisticspage.cpp" line="180"/>
+            <source>先打开工程，才能看工区全景地图</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/coreimageviewer.cpp" line="95"/>
+            <source>按原图像素显示（100%）。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/faults/faultmanagerpanel.cpp" line="161"/>
+            <source>从 VDB_302 等世界坐标断层棒 JSON 导入并在三维视口显示</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/faults/faultmanagerpanel.cpp" line="161"/>
+            <source>导入三维断层…</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layers/layertreeitembar.cpp" line="36"/>
+            <source>不透明</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layers/layertreeitembar.cpp" line="41"/>
+            <source>图层不透明度</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layoutexportactions.cpp" line="138"/>
+            <source>版面只有一页，不能改页面范围</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layoutexportactions.cpp" line="154"/>
+            <source>先选择「页面范围」再填写起止页</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layoutexportactions.cpp" line="155"/>
+            <source>范围起始页（含）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layout/layoutexportactions.cpp" line="156"/>
+            <source>范围结束页（含）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/composepage.cpp" line="255"/>
+            <source>版面库是空的，没有可打开的版面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/composepage.cpp" line="255"/>
+            <source>请先在版面库中选择一个版面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/composepage.cpp" line="262"/>
+            <source>版面库是空的，没有可删除的版面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_constraints.cpp" line="87"/>
+            <source>删除列表中选中的约束</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_constraints.cpp" line="87"/>
+            <source>请先选择一条约束</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datagraphpage.cpp" line="571"/>
+            <source>%1
+依据：%2</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_association.cpp" line="89"/>
+            <source>选择要更改的那一条已有关联</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_association.cpp" line="90"/>
+            <source>只有「更改已有归属或用途」才选择原关联</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_association.cpp" line="92"/>
+            <source>勾选后，这条关联成为该用途的主文件</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_association.cpp" line="93"/>
+            <source>添加或替换会自动决定主文件，不能在这里改</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_association.cpp" line="107"/>
+            <source>请从列表中选择井或地震测区</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_association.cpp" line="109"/>
+            <source>所选对象没有可用的资料用途</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_association.cpp" line="111"/>
+            <source>此文件还没有可更改的原关联</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_association.cpp" line="113"/>
+            <source>保存这条资料归属</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_table.cpp" line="287"/>
+            <source>请先选择要挂接的实体</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_table.cpp" line="290"/>
+            <source>把这条未决关联挂到所选实体</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_table.cpp" line="344"/>
+            <source>挂接失败：数据目录不可用</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_table.cpp" line="350"/>
+            <source>挂接失败：未决关联已变化或未选择实体</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/releasepanel.cpp" line="69"/>
+            <source>把当前图层清单快照为一条发布</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dtfeditor.cpp" line="208"/>
+            <source>负峰</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dtfeditor.cpp" line="210"/>
+            <source>正峰</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewpanel.cpp" line="750"/>
+            <source>自定义色标至少需要两个合法控制点（位置 0..1，颜色 #RRGGBB），画面未改</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="189"/>
+            <source>平面显隐</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/shortcuts/shortcutsheetdialog.cpp" line="86"/>
+            <source>先选中一条快捷键</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="56"/>
+            <source>测试平台（内网 HTTP）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="359"/>
+            <source>在工程中定位这条已导入的数据</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="360"/>
+            <source>导入到工程后才能定位</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="360"/>
+            <source>没有可定位的工程资产</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="135"/>
+            <source>筛选与目标坐标系</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="143"/>
+            <source>按 Code 搜索</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbuploadeditdialog.cpp" line="98"/>
+            <source>亚段</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbuploadeditdialog.cpp" line="98"/>
+            <source>砂组</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbuploadeditdialog.cpp" line="98"/>
+            <source>群</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbuploadpage_list.cpp" line="75"/>
+            <source>数据名称（必填）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbuploadpage_list.cpp" line="75"/>
+            <source>数据集（必填）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbuploadpage_list.cpp" line="79"/>
+            <source>必填。红色表示数据名称必须填写，缺少时不能提交</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbuploadpage_list.cpp" line="81"/>
+            <source>必填。红色表示数据集必须填写，缺少时不能提交</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="153"/>
+            <source>Δ%1 ft</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="227"/>
+            <source>%1~%2 (%3)</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="274"/>
+            <source>[%1~%2] 跨度:%3</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/panelpreviewchrome.cpp" line="103"/>
+            <source>当前没有隐藏道</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/wellpositionlegendwidget.cpp" line="457"/>
+            <source>暂无地层</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/wellpositionlegendwidget.cpp" line="495"/>
+            <source>暂无曲线</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellsection/fencewidget.cpp" line="162"/>
+            <source>交点 %1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellsection/fencewidget.cpp" line="292"/>
+            <source>没有当前剖面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellsection/wellsectiondialogs.cpp" line="175"/>
+            <source>地图或图层树没有选中井</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellsection/wellsectiondialogs.cpp" line="185"/>
+            <source>为勾选或点选的井打开时深对齐设置</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellsection/wellsectiondialogs.cpp" line="192"/>
+            <source>请先勾选或点选一口井，再打开时深对齐设置</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PetroPhysPanel</name>
+        <message>
+            <location filename="../src/ui/correlation/petrophyspanel.cpp" line="358"/>
+            <source>当前没有在途计算</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PredictPage</name>
+        <message>
+            <location filename="../src/ui/pages/predictpage_seismic.cpp" line="109"/>
+            <source>当前是时间切片，层段项不可用；把范围改为「层段综合（Interval）」</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/predictpage_seismic.cpp" line="119"/>
+            <source>层段综合要求的最低有效权重比</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/predictpage_seismic.cpp" line="123"/>
+            <source>各切片的相码和权重，只在层段综合时填写</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PreviewMapStates</name>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="109"/>
+            <source>图片未配准，不能叠到地图</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="117"/>
+            <source>图层范围为空</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="131"/>
+            <source>没有派生栅格</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PreviewRasterAnalysis</name>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="162"/>
+            <source>不支持叠加此类型</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="163"/>
+            <source>不支持叠加类型 %1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="628"/>
+            <source>当前栅格</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PreviewTocPanel</name>
+        <message>
+            <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="522"/>
+            <source>当前层不是矢量，没有属性表</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="523"/>
+            <source>未选中图层，不能打开属性表</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>ProjectAreaSummary</name>
+        <message>
+            <location filename="../src/ui/datapreview/projectstatisticspage.cpp" line="246"/>
+            <source>统计数据还没就绪，暂时不能打开全景地图</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>ProjectSetupDialog</name>
+        <message>
+            <location filename="../src/ui/dialogs/projectsetupdialog.cpp" line="218"/>
+            <source>已有工程的名称由工程文件决定，不能在此更改。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/projectsetupdialog.cpp" line="220"/>
+            <source>已有工程的保存位置由工程文件决定，不能在此更改。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PropertyModelPanel</name>
+        <message>
+            <location filename="../src/ui/propertymodel/propertymodelpanel.cpp" line="378"/>
+            <source>还没填写顶面、底面或曲线</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/propertymodel/propertymodelpanel.cpp" line="379"/>
+            <source>顶面与底面同名，不能建立</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PropertyModelWorkflow</name>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_models.cpp" line="505"/>
+            <source>无法启动属性建模任务（输出准备失败或已有任务在进行）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_models.cpp" line="508"/>
+            <source>属性建模失败：无法启动任务</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>PythonConsolePanel</name>
+        <message>
+            <location filename="../src/ui/python/pythonconsolepanel.cpp" line="342"/>
+            <source>请先选择一条产出</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QByteArray</name>
+        <message>
+            <location filename="../src/workflow/stratigraphyworkflow.cpp" line="315"/>
+            <source>正在加载 %1 口井道图…</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/stratigraphyworkflow.cpp" line="315"/>
+            <source>正在执行地层对比计算…</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QDateTime</name>
+        <message>
+            <location filename="../src/ui/notifications/errorhistorypanel.cpp" line="168"/>
+            <source>当前没有可复制的记录</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/notifications/errorhistorypanel.cpp" line="170"/>
+            <source>当前没有可清空的记录</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QDir</name>
+        <message>
+            <location filename="../src/ui/paleomainwindow_seismic.cpp" line="88"/>
+            <source>地震体未装载：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_seismic.cpp" line="89"/>
+            <source>当前解释未指定地震体，剖面与三维视图未装载</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_seismic.cpp" line="191"/>
+            <source>解释选择的地震体已变更，本次加载已取消</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_seismic.cpp" line="192"/>
+            <source>解释选择未指定地震体，本次加载已取消</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QFile</name>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="72"/>
+            <source>没有可用的文件路径</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="73"/>
+            <source>文件不存在（%1）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="86"/>
+            <source>图层打不开</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="137"/>
+            <source>派生栅格文件不存在</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="145"/>
+            <source>派生栅格打不开</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_overlay.cpp" line="145"/>
+            <source>派生栅格范围为空</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_seismic.cpp" line="127"/>
+            <source>没有文件路径</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_seismic.cpp" line="131"/>
+            <source>%1：超过 2GB，自动同步已跳过</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/derivedsink.cpp" line="222"/>
+            <source>派生产物写入不完整 %1（写入 %2/%3 字节%4）</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QFileDialog</name>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="396"/>
+            <source>找不到该成果的版本，无法追溯数据来源</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_faults.cpp" line="42"/>
+            <source>导入三维断层 JSON (VDB_302)</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_faults.cpp" line="43"/>
+            <source>三维断层 JSON (*.json *.bin);;所有文件 (*.*)</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="100"/>
+            <source>选择%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="101"/>
+            <source>PEM 证书 (*.pem *.crt *.cer);;所有文件 (*)</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QFileInfo</name>
+        <message>
+            <location filename="../src/ui/paleomainwindow_timedepth.cpp" line="62"/>
+            <source>缺少工区模型 data.sqlite</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QInputDialog</name>
+        <message>
+            <location filename="../src/ui/pages/stratigraphypage_options.cpp" line="35"/>
+            <source>请先在左侧井列表选中一口井，再选择该井的资料</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sequenceframeworkpanel.cpp" line="648"/>
+            <source>重命名失败</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/paneldepth.cpp" line="63"/>
+            <source>深度 %1 的标注文字:</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/paneldepth.cpp" line="143"/>
+            <source>书签名（深度 %1）:</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QPixmap</name>
+        <message>
+            <location filename="../src/ui/dialogs/coreimageviewer.cpp" line="117"/>
+            <source>原图读取未能开始，不能按原始大小查看。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QTimer</name>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabgeojson.cpp" line="404"/>
+            <source>图层无效，不能显示相图地图</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist.cpp" line="589"/>
+            <source>缺曲线 · 缺时深</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QToolTip</name>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewportwidget.cpp" line="784"/>
+            <source>至少需要两个拾取点才能提交剖面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioncanvas_interact.cpp" line="127"/>
+            <source>时间切片不能画断层（水平向无 TWT，请切回纵/横测线）</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QUrl</name>
+        <message>
+            <location filename="../src/ui/pages/datalist_batch.cpp" line="732"/>
+            <source>无法在文件管理器中显示该资料</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist_batch.cpp" line="752"/>
+            <source>没有可用系统程序打开的文件</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QUuid</name>
+        <message>
+            <location filename="../src/ui/paleomainwindow_timedepth.cpp" line="269"/>
+            <source>文档解释选择已保存；%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QWidget</name>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dtfeditor.cpp" line="290"/>
+            <source>删除这个停靠点</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dtfeditor.cpp" line="291"/>
+            <source>至少保留两个停靠点</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dtfeditor.cpp" line="292"/>
+            <source>端点是负峰和正峰的锚点，不能删除</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QgisAuxiliaryLayerHelper</name>
+        <message>
+            <location filename="../src/ui/layers/layertreepanel.cpp" line="618"/>
+            <source>该图层没有资料编号，不能查看资料关联</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layers/layertreepanel.cpp" line="619"/>
+            <source>打开该图层的属性</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layers/layertreepanel.cpp" line="627"/>
+            <source>复制当前图层</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layers/layertreepanel.cpp" line="628"/>
+            <source>把当前图层样式导出为 .qml</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layers/layertreepanel.cpp" line="629"/>
+            <source>从 .qml 文件加载样式到当前图层</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QgisEditingService</name>
+        <message>
+            <location filename="../src/ui/edittools/editingtools.cpp" line="233"/>
+            <source>无法添加要素：%1 未接受该几何</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtools.cpp" line="393"/>
+            <source>整形线没有改到任何所选要素</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="872"/>
+            <source>「%1」的编辑已经结束，不能再提交</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QgisProjectService</name>
+        <message>
+            <location filename="../src/ui/pages/dataopspanelextra.h" line="65"/>
+            <source>没有版本</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/dataopspanelextra.h" line="76"/>
+            <source>比较当前勾选的两个版本</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/dataopspanelextra.h" line="77"/>
+            <source>请先勾选两个版本</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QgsGeometry</name>
+        <message>
+            <location filename="../src/qgis/sourcesinknativesession.cpp" line="254"/>
+            <source>补全源汇要素编号</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QgsMapLayer</name>
+        <message>
+            <location filename="../src/ui/layers/layerpropertiesdialog.cpp" line="517"/>
+            <source>找不到该图层，无法打开属性。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/layers/layerpropertiesdialog.cpp" line="539"/>
+            <source>「%1」不是矢量或栅格图层，无法打开属性。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>QgsMessageLog</name>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_compose.cpp" line="376"/>
+            <source>未指定图层</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_compose.cpp" line="377"/>
+            <source>工程图层树不可用</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_compose.cpp" line="380"/>
+            <source>参考图无法切换：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>RealizationPanel</name>
+        <message>
+            <location filename="../src/ui/realization/realizationpanel.cpp" line="50"/>
+            <source>成员不足两个，不能播放或拖动</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SectionHorizonButton</name>
+        <message>
+            <location filename="../src/ui/seismicsection/sectionhorizoncontrols.h" line="17"/>
+            <source>水平时间切片不支持叠加地震层位。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SectionSetupDialog</name>
+        <message>
+            <location filename="../src/ui/seismicsection/sectionsetupdialog.cpp" line="249"/>
+            <source>在地图上绘制任意折线作为剖面路线</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/sectionsetupdialog.cpp" line="250"/>
+            <source>地震体及测网就绪后可在地图绘制剖面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/sectionsetupdialog.cpp" line="254"/>
+            <source>地震体及测网就绪后可恢复剖面版本</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/sectionsetupdialog.cpp" line="255"/>
+            <source>恢复所选已保存的剖面版本</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/sectionsetupdialog.cpp" line="261"/>
+            <source>至少勾选两口井后才能按空间关系重排</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/sectionsetupdialog.cpp" line="272"/>
+            <source>请先在左侧选择一口井</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/sectionsetupdialog.cpp" line="273"/>
+            <source>把对齐方式、近似速度和时间平移应用到选中井</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>Seismic3DColorMap</name>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dcolormap.cpp" line="48"/>
+            <source>彩虹谱</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dcolormap.cpp" line="49"/>
+            <source>黑-白-蓝</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dcolormap.cpp" line="52"/>
+            <source>发热体</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>Seismic3DTransferFunction</name>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dtf.cpp" line="27"/>
+            <source>均匀半透明</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dtf.cpp" line="28"/>
+            <source>双峰高亮</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dtf.cpp" line="29"/>
+            <source>正峰体</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dtf.cpp" line="30"/>
+            <source>递进不透明</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>Seismic3DViewPanel</name>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewpanel.cpp" line="559"/>
+            <source>时间切片 Z %1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewpanel.cpp" line="559"/>
+            <source>横测线 XL %1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewpanel.cpp" line="559"/>
+            <source>纵测线 IL %1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewpanel.cpp" line="1199"/>
+            <source>任意剖面需要先加载地震体</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewpanel.cpp" line="1361"/>
+            <source>体渲染需要先加载带采样轴的地震体</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewpanel_sweep.cpp" line="62"/>
+            <source>扫掠需要先加载地震体</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewpanel_sweep.cpp" line="67"/>
+            <source>当前扫掠轴没有可播放的切片</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewpanel_sweep.cpp" line="172"/>
+            <source>扫掠序列写入失败：当前帧没有图像</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewpanel_sweep.cpp" line="173"/>
+            <source>扫掠序列写入失败：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewpanel_volume.cpp" line="273"/>
+            <source>体渲染有 %1 层切片提取失败</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismic3d/seismic3dviewpanel_volume.cpp" line="274"/>
+            <source>体渲染有 %1 层切片提取失败：%2</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SeismicAttrPanel</name>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicattrpanel.cpp" line="293"/>
+            <source>属性正在计算，请等待完成或先取消</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicattrpanel.cpp" line="297"/>
+            <source>当前没有在途属性任务</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicattrpanel.cpp" line="304"/>
+            <source>计算进行中，完成后才能登记</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicattrpanel.cpp" line="306"/>
+            <source>时间切片和属性体完成后自动登记，不能在这里手点</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicattrpanel.cpp" line="308"/>
+            <source>还没有本剖面的属性结果可登记</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicattrpanel.cpp" line="312"/>
+            <source>时间切片的采样序号（0 为首样）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicattrpanel.cpp" line="313"/>
+            <source>采样位只在范围选「时间切片」时使用</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SeismicClusterInterpretation</name>
+        <message>
+            <location filename="../src/ui/dialogs/seismicclusterinterpretation.cpp" line="186"/>
+            <source>把这次微相调整应用到与当前图斑同一簇的所有图斑。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/dialogs/seismicclusterinterpretation.cpp" line="187"/>
+            <source>当前图斑不属于任何簇，不能应用到同簇。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SeismicSectionCanvas</name>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioncanvas_interact.cpp" line="247"/>
+            <source>%1 (%2)
+TWT: %3 ms%4</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SeismicSectionDockWidget</name>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_interpret.cpp" line="155"/>
+            <source>时间切片不能拾取同相轴（水平向无 TWT，请切回纵/横测线）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_setup.cpp" line="133"/>
+            <source>没有可应用的控制点（每行「TWT毫秒 倍数」，倍数 0.01–100）。已保留原曲线。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_setup.cpp" line="139"/>
+            <source>已跳过 %1 行格式不对或倍数越界的控制点。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_track.cpp" line="21"/>
+            <source>只读工程不能追踪同相轴</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_track.cpp" line="30"/>
+            <source>没有种子拾取（先在纵/横测线上拾取同相轴）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_track.cpp" line="34"/>
+            <source>当前剖面没有地震切片，无法追踪</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_track.cpp" line="40"/>
+            <source>当前剖面身份无效，无法追踪</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_track.cpp" line="76"/>
+            <source>当前剖面没有可用于追踪的手动拾取（置信度 1，且落在切片范围内）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_track.cpp" line="212"/>
+            <source>只读工程不能做三维传播</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SeismicSectionInspectorWidget</name>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="537"/>
+            <source>只读工程不允许修改</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="537"/>
+            <source>未选择剖面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="542"/>
+            <source>编辑剖面编号</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="543"/>
+            <source>编辑剖面名称</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="544"/>
+            <source>编辑测线起点标注</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="545"/>
+            <source>编辑测线终点标注</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="546"/>
+            <source>在平面图显示或隐藏这条测线</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="547"/>
+            <source>保存剖面元信息</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="548"/>
+            <source>在平面图定位这条测线</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="549"/>
+            <source>把剖面投影到三维幕帘</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="550"/>
+            <source>从层位刷新剖面地层</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="551"/>
+            <source>把测线发布为 GIS 图层</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="552"/>
+            <source>导出剖面 GeoJSON 与 CSV</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="553"/>
+            <source>导出汇报图</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="555"/>
+            <source>删除所选地层</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="556"/>
+            <source>应用点位修改</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="557"/>
+            <source>把点位记为证据</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="558"/>
+            <source>删除所选点位</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="559"/>
+            <source>应用区间修改</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectioninspectorwidget.cpp" line="560"/>
+            <source>删除所选区间</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SeismicSectionObjectPanel</name>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="448"/>
+            <source>把当前剖面捕获为剖面对象</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="449"/>
+            <source>新建剖面对象</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="450"/>
+            <source>编辑所选剖面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="451"/>
+            <source>删除所选剖面对象</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="452"/>
+            <source>为当前剖面新增地层</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="453"/>
+            <source>编辑所选地层</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="455"/>
+            <source>在剖面上拾取点位标注</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="456"/>
+            <source>新增点位标注</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="457"/>
+            <source>编辑所选点位</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="464"/>
+            <source>打开所选剖面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="465"/>
+            <source>在平面图定位所选剖面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="466"/>
+            <source>联动定位所选点位</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SeismicSectionS4</name>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionpresentationexport.cpp" line="292"/>
+            <source>汇报导出路径为空。</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionpresentationexport.cpp" line="303"/>
+            <source>未能生成汇报图临时文件：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionpresentationexport.cpp" line="308"/>
+            <source>无法覆盖已有汇报图（文件可能被占用或只读）：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionpresentationexport.cpp" line="313"/>
+            <source>无法完成汇报图保存：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionpresentationexport.cpp" line="360"/>
+            <source>无法保存 PNG 汇报图：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SeismicSectionView</name>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="41"/>
+            <source>没有可撤销的操作</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="41"/>
+            <source>没有可重做的操作</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="67"/>
+            <source>剖面标注没有写入工程</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="68"/>
+            <source>剖面标注未写入</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="468"/>
+            <source>道 %1 · %2 m · TWT %3 ms · %4 · (%5, %6)</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SequenceFramework</name>
+        <message>
+            <location filename="../src/ui/sequenceframeworkpanel.cpp" line="639"/>
+            <source>选中的格架单元已不存在，无法重命名</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sequenceframeworkpanel.cpp" line="673"/>
+            <source>选中的格架单元已不存在，无法上移</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sequenceframeworkpanel.cpp" line="677"/>
+            <source>已在同级最上，无法上移</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sequenceframeworkpanel.cpp" line="690"/>
+            <source>选中的格架单元已不存在，无法下移</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sequenceframeworkpanel.cpp" line="694"/>
+            <source>已在同级最下，无法下移</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SequenceFrameworkPanel</name>
+        <message>
+            <location filename="../src/ui/sequenceframeworkpanel.cpp" line="633"/>
+            <source>请先选中一个格架单元</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sequenceframeworkpanel.cpp" line="660"/>
+            <source>选中的格架单元已不存在，无法删除</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SourceSinkInspectorWidget</name>
+        <message>
+            <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="447"/>
+            <source>工程处于只读状态，不能修改源汇</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="461"/>
+            <source>请先选中一个源</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="462"/>
+            <source>编辑当前源的物源方位角</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="464"/>
+            <source>把方位角写入当前选中的源</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="465"/>
+            <source>删除当前选中的源</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="466"/>
+            <source>请先选中一个汇</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="467"/>
+            <source>删除当前选中的汇</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="468"/>
+            <source>汇图层尚未加载，不能检查拓扑</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="470"/>
+            <source>未打开源汇系统，不能检查汇拓扑</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="472"/>
+            <source>拓扑检查未接入</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="474"/>
+            <source>检查汇多边形的自相交、重叠和未闭合</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>StratigraphyPage</name>
+        <message>
+            <location filename="../src/ui/pages/stratigraphypage.cpp" line="147"/>
+            <source>地层对比正在计算，请等待结束或取消后再试</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/stratigraphypage.cpp" line="148"/>
+            <source>当前不能编辑地层对比：工程未打开或为只读</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>StratigraphyWorkflow</name>
+        <message>
+            <location filename="../src/workflow/stratigraphyworkflow.cpp" line="205"/>
+            <source>当前任务正在运行，请稍候完成</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/stratigraphyworkflow.cpp" line="207"/>
+            <source>当前工程为只读模式，无法执行计算或修改；仍可点击「加载井道图」预览曲线</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/stratigraphyworkflow.cpp" line="208"/>
+            <source>请先在左侧勾选至少一口井</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>SymbolPickerPanel</name>
+        <message>
+            <location filename="../src/ui/symbols/symbolpickerpanel.cpp" line="125"/>
+            <source>这一族没有符号</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>TimeDepthAlignmentDialog</name>
+        <message>
+            <location filename="../src/ui/seismicsection/timedepthalignmentdialog.cpp" line="69"/>
+            <source>未勾选时深来源</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/timedepthalignmentdialog.cpp" line="70"/>
+            <source>未选择时间单位</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/timedepthalignmentdialog.cpp" line="71"/>
+            <source>未选择单／双程</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/timedepthalignmentdialog.cpp" line="72"/>
+            <source>未选择时间正方向</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/seismicsection/timedepthalignmentdialog.cpp" line="73"/>
+            <source>未填写共同时间基准</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>TrackRegistry</name>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackconfigdialog.cpp" line="88"/>
+            <source>已有道不能改类型。要换类型，请用右键菜单「新建道」再建一条</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>ValidatePage</name>
+        <message>
+            <location filename="../src/ui/pages/validatepage.cpp" line="131"/>
+            <source>验证未能开始：已有验证任务正在运行</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>VdbConnectionDialog</name>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="249"/>
+            <source>当前使用开发/测试态明文 HTTP，无需配置 TLS 证书；切换为 HTTPS 后启用</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="335"/>
+            <source>连接验证成功：%1（已授权数据集 %2 个）</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>VdbExchangeWorkflow</name>
+        <message>
+            <location filename="../src/workflow/vdbexchangeworkflow_v28.cpp" line="193"/>
+            <source>分片 %1/%2</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/vdbexchangeworkflow_v28.cpp" line="200"/>
+            <source>合并分片</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>VdbProvenance</name>
+        <message>
+            <location filename="../src/ui/pages/dataops/vdbprovenance.h" line="61"/>
+            <source>来源：VDB</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/dataops/vdbprovenance.h" line="63"/>
+            <source>类型：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/dataops/vdbprovenance.h" line="65"/>
+            <source>资源号：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/dataops/vdbprovenance.h" line="69"/>
+            <source>上传日志：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/dataops/vdbprovenance.h" line="71"/>
+            <source>sha256：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>VdbUploadPage</name>
+        <message>
+            <location filename="../src/ui/vdb/vdbuploadpage.cpp" line="410"/>
+            <source>取消正在进行的上传</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbuploadpage.cpp" line="410"/>
+            <source>当前没有进行中的上传</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>ViewOutlineHost</name>
+        <message>
+            <location filename="../src/ui/workspace/viewoutlinehost.cpp" line="169"/>
+            <source>此视图没有实时大纲</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>VoidResult</name>
+        <message>
+            <location filename="../src/ui/crossplot/crossplotview.cpp" line="119"/>
+            <source>交会图面板不可用</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/crossplot/crossplotview.cpp" line="132"/>
+            <source>无法恢复已保存的交会图坐标轴</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>WellAttachmentPanel</name>
+        <message>
+            <location filename="../src/ui/pages/wellattachmentpanel.cpp" line="537"/>
+            <source>请先选择一行</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/wellattachmentpanel.cpp" line="540"/>
+            <source>该照片未锚定</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>WellComposite::TrackConfigDialog</name>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackconfigdialog.cpp" line="34"/>
+            <source>经典测井</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackconfigdialog.cpp" line="37"/>
+            <source>高对比</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackconfigdialog.cpp" line="40"/>
+            <source>柔和</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>WellComposite::TrackRegistry</name>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackregistry.cpp" line="196"/>
+            <source>深度标尺道</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackregistry.cpp" line="212"/>
+            <source>文本道</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackregistry.cpp" line="218"/>
+            <source>地层分层道</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackregistry.cpp" line="246"/>
+            <source>岩性道</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackregistry.cpp" line="263"/>
+            <source>取芯道</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackregistry.cpp" line="269"/>
+            <source>图片道</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackregistry.cpp" line="281"/>
+            <source>地层组合道 (系|统|组)</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackregistry.cpp" line="287"/>
+            <source>沉积相组合道 (相|亚|微)</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackregistry.cpp" line="342"/>
+            <source>GR 岩性曲线道</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackregistry.cpp" line="357"/>
+            <source>离散实测散点道</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>WellCompositeBody</name>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="658"/>
+            <source>文档绑定道由文档控制，不能在此隐藏</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="659"/>
+            <source>隐藏该道，可从隐藏道条恢复</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="662"/>
+            <source>文档绑定道由文档控制，不能在此复制</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="663"/>
+            <source>复制该道并插到它后面</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="666"/>
+            <source>文档绑定道由文档控制，不能在此导出 CSV</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="667"/>
+            <source>把该道数据导出为 CSV</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="673"/>
+            <source>文档绑定道由文档控制，不能在此改道配置</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="674"/>
+            <source>打开该道的配置</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="681"/>
+            <source>从画布删除该道</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="682"/>
+            <source>深度标尺道是基准道，不能删除</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/compositebody.cpp" line="683"/>
+            <source>该文档道不可编辑，不能删除</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>WellCompositeDerivedSink</name>
+        <message>
+            <location filename="../src/ui/wellcomposite/derivedsink.cpp" line="124"/>
+            <source>catalog 未绑定——派生版本无法登记（壳需先 bind）</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/derivedsink.cpp" line="137"/>
+            <source>工程目录未解析（catalog 未打开工程）——派生版本无法登记</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/derivedsink.cpp" line="145"/>
+            <source>派生序列化器未注入——组装根需绑定 io::writeComprehensiveWellXml（ui→io 白名单只放行 lasdoc.h，函数经装配期注入）</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>WellCompositePanel</name>
+        <message>
+            <location filename="../src/ui/wellcomposite/panelsetup.cpp" line="429"/>
+            <source>尚未加载井，不能恢复默认布局</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/panelsetup.cpp" line="431"/>
+            <source>当前已是默认布局</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/paneltracks.cpp" line="140"/>
+            <source>预测进行中，不能再次提交</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/paneltracks.cpp" line="141"/>
+            <source>预测进行中，不能更换模型</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/paneltracks.cpp" line="142"/>
+            <source>预测进行中，不能刷新模型</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/paneltracks.cpp" line="144"/>
+            <source>预测进行中，不能更改预测服务</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/paneltracks.cpp" line="168"/>
+            <source>整井预览按地层组逐组预测，范围已锁定，不能改选</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/paneltracks.cpp" line="344"/>
+            <source>文档绑定道不能在这里配置：曲线和样点来自井文档的当前测深窗口</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/paneltracks.cpp" line="622"/>
+            <source>当前没有井道，不能恢复默认布局</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/paneltracks.cpp" line="624"/>
+            <source>当前已经是默认测井查看，不必再恢复</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>WellCompositeTrack</name>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackcolumns.cpp" line="206"/>
+            <source>顶深-底深 m</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackcolumns.cpp" line="263"/>
+            <source>岩性花纹</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/wellcomposite/trackcolumns.cpp" line="442"/>
+            <source>深度等比</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>WellCompositeView</name>
+        <message>
+            <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="28"/>
+            <source>曲线 %1</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>WellPredictionPanel</name>
+        <message>
+            <location filename="../src/ui/pages/wellpredictionpanel.cpp" line="179"/>
+            <source>相表为空，不能修订预测相</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/wellpredictionpanel.cpp" line="181"/>
+            <source>请先在层段表选中一层段，再应用预测相</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/wellpredictionpanel.cpp" line="184"/>
+            <source>选择该井当前地层的预测相；首次修改会创建修订副本</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/wellpredictionpanel.cpp" line="191"/>
+            <source>相表为空，不能修改该井的预测相</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>WellSitingPanel</name>
+        <message>
+            <location filename="../src/ui/pages/wellsitingpanel.cpp" line="475"/>
+            <source>按井控半径和采样格宽诊断覆盖空洞</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/wellsitingpanel.cpp" line="477"/>
+            <source>按当前参数生成布井候选点</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/wellsitingpanel.cpp" line="478"/>
+            <source>按当前计划井重新计算方案评估</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/wellsitingpanel.cpp" line="486"/>
+            <source>覆盖诊断计算中——请等待结束</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/wellsitingpanel.cpp" line="488"/>
+            <source>候选生成计算中——请等待结束</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/wellsitingpanel.cpp" line="489"/>
+            <source>计算进行中——请等待结束</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>WellTopsEditorWorkflow</name>
+        <message>
+            <location filename="../src/ui/welltops/welltopseditordialog.cpp" line="305"/>
+            <source>catalog 只读——不能回滚</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>WorkbenchContextToolbar</name>
+        <message>
+            <location filename="../src/ui/chrome/workbenchcontexttoolbar.cpp" line="635"/>
+            <source>工程只读，不能切换编辑状态</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>WorkbenchText</name>
+        <message>
+            <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="833"/>
+            <source>编辑会话已变化，未切换图层</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="842"/>
+            <source>仍有未发布修改，未切换图层</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="846"/>
+            <source>未能放弃当前编辑，未切换图层</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="850"/>
+            <source>工程已切换，未继续</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>assetassociation</name>
+        <message>
+            <location filename="../src/ui/pages/datalist_table.cpp" line="376"/>
+            <source>未能写入关联</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/entitypanel_crud.cpp" line="175"/>
+            <source>已新建实体「%1」</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>commandplacement</name>
+        <message>
+            <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="177"/>
+            <source>当前地图没有可导出的图层</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>dataops</name>
+        <message>
+            <location filename="../src/ui/pages/entitypanel.cpp" line="1111"/>
+            <source>层序界面 (Sequence boundary)</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/entitypanel.cpp" line="1112"/>
+            <source>计划井 (Planned well)</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>datapreviewtabwelllog</name>
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabwelllog.cpp" line="106"/>
+            <source>未命名曲线</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>imports</name>
+        <message>
+            <location filename="../src/ui/pages/importledgerdialog.h" line="167"/>
+            <source>把当前批次的行级报告复制到剪贴板</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/importledgerdialog.h" line="168"/>
+            <source>暂无导入批次，没有可复制的明细</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>mapreference</name>
+        <message>
+            <location filename="../src/ui/paleomainwindow.cpp" line="697"/>
+            <source>坐标系换算后范围为空</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>previewtocpanel</name>
+        <message>
+            <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="48"/>
+            <source>切到「手动」拉伸后才能改值域</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="51"/>
+            <source>手动拉伸的下限</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="52"/>
+            <source>手动拉伸的上限</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>seismic</name>
+        <message>
+            <location filename="../src/ui/paleomainwindow_docks.cpp" line="648"/>
+            <source>层位未能上图：%1</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>seismicsectionobjectpanel</name>
+        <message>
+            <location filename="../src/ui/seismicsection/seismicsectionobjectpanel.cpp" line="32"/>
+            <source>尚未建立剖面。请使用「捕获当前剖面」或「新建」。</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
+    <context>
+        <name>ui_detail</name>
+        <message>
+            <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="171"/>
+            <source>预测失败 · %p%</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="272"/>
+            <source>打开最近一次多井连井的匹配与冲突报告</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="273"/>
+            <source>还没有连井报告，完成一次多井连井后再查看</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="298"/>
+            <source>特征序贯匹配的最低相似分；低于此值的井对不建立连线</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="299"/>
+            <source>序位对应按旋回序号对齐，不使用相似阈值</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_status.cpp" line="189"/>
+            <source>取消正在进行的工程打开</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_status.cpp" line="190"/>
+            <source>正在接管图层与恢复视图，此阶段不能再取消</source>
+            <translation type="unfinished"></translation>
+        </message>
+    </context>
 </TS>

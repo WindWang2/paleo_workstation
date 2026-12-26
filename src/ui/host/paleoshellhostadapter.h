@@ -79,6 +79,7 @@ private:
     QStringList createdPanelIds;
     QStringList registeredPlacementIds;
     QHash<QString, QPointer<QAction>> commandActions;
+    QVector<QPointer<QAction>> ownedCommandActions;
   };
 
   QDockWidget *resolvePanel(const QString &panelId) const;

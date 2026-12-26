@@ -105,9 +105,7 @@ VdbUploadEditDialog::VdbUploadEditDialog(QWidget *parent) : QDialog(parent) {
   m_searchError->setObjectName(QStringLiteral("vdbEditSearchError"));
   m_searchError->setWordWrap(true);
   m_searchError->hide();
-  PaleoTheme::applyThemedStyleSheet(m_searchError, [] {
-    return QStringLiteral("QLabel { color: %1; }").arg(PaleoTheme::tokens().errorText.name().toUpper());
-  });
+  PaleoTheme::styleTextRole(m_searchError, PaleoTheme::TextRole::Error);
   root->addWidget(m_searchError);
 
   root->addStretch(1);

@@ -39,6 +39,7 @@ public:
 
   bool isSpatialSlotVisible() const;
   bool isEditToolsVisible() const;
+  bool isEditing() const { return m_editing; }
   bool isViewToolsVisible() const;
   QList<QAction *> surfaceActions() const { return m_actions; }
   QList<QAction *> editModeOnlyActions() const { return m_editOnlyActions; }
@@ -49,6 +50,7 @@ signals:
 
 protected:
   void resizeEvent(QResizeEvent *event) override;
+  void changeEvent(QEvent *event) override;
 
 private:
   void syncLeftHostSize();

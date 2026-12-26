@@ -10,6 +10,8 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <algorithm>
+#include <limits>
 #include "../algorithms/faultsurface/faultsurface.h"
 
 namespace paleo::faultsurf {
@@ -128,11 +130,13 @@ WorldFaultLoadResult FaultSurfaceWorkflow::loadWorldFaultJson(const QString &jso
         out.error = QStringLiteral("无法打开三维断层文件：%1").arg(jsonPath);
         return out;
     }
-    paleo::io::vdbrecords::Vdb3DFaultData raw;
-    if (!paleo::io::vdbrecords::parseVdb3DFaultJson(f.readAll(), &raw, &out.error)) {
+    const auto parsed = paleo::io::vdbrecords::parseVdb3DFaultJson(f.readAll());
+    if (!parsed) {
         out.status = SurfaceBuildStatus::BadSection;
+        out.error = parsed.message();
         return out;
     }
+    const paleo::io::vdbrecords::Vdb3DFaultData &raw = parsed.value();
     QVector<WorldFaultStick> sticks;
     sticks.reserve(raw.sticks.size());
     for (const auto &s : raw.sticks) {
@@ -152,10 +156,26 @@ WorldFaultLoadResult FaultSurfaceWorkflow::loadWorldFaultJson(const QString &jso
     out.faultName = raw.faultName;
     out.surveyName = raw.surveyName;
     out.stickCount = built.mesh.stickOrder.size();
-    out.pointCount = raw.pointCount;
-    out.xMin = raw.xMin; out.xMax = raw.xMax;
-    out.yMin = raw.yMin; out.yMax = raw.yMax;
-    out.zMin = raw.zMin; out.zMax = raw.zMax;
+    out.pointCount = built.mesh.vertices.size();
+    if (!built.mesh.vertices.isEmpty()) {
+        double xMin = std::numeric_limits<double>::max();
+        double xMax = std::numeric_limits<double>::lowest();
+        double yMin = std::numeric_limits<double>::max();
+        double yMax = std::numeric_limits<double>::lowest();
+        double zMin = std::numeric_limits<double>::max();
+        double zMax = std::numeric_limits<double>::lowest();
+        for (const auto &v : built.mesh.vertices) {
+            xMin = std::min(xMin, v.x);
+            xMax = std::max(xMax, v.x);
+            yMin = std::min(yMin, v.y);
+            yMax = std::max(yMax, v.y);
+            zMin = std::min(zMin, v.z);
+            zMax = std::max(zMax, v.z);
+        }
+        out.xMin = xMin; out.xMax = xMax;
+        out.yMin = yMin; out.yMax = yMax;
+        out.zMin = zMin; out.zMax = zMax;
+    }
     out.mesh = built.mesh;
     return out;
 }

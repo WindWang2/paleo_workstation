@@ -456,7 +456,7 @@ void PaleoMainWindow::installWorkbenchShellChrome()
           this, [this] { m_workbenchShell->titleBar()->setSearchFocus(); });
   connect(m_workbenchShell->contextToolbar(), &paleo::chrome::WorkbenchContextToolbar::editModeToggleRequested,
           this, [this] {
-            const bool next = !m_workbenchShell->contextToolbar()->isEditToolsVisible();
+            const bool next = !m_workbenchShell->contextToolbar()->isEditing();
             m_workbenchShell->contextToolbar()->setEditState(next, m_isProjectReadOnly);
           });
   connect(m_workbenchShell->contextToolbar(), &paleo::chrome::WorkbenchContextToolbar::linkageChannelSelected,
@@ -477,7 +477,7 @@ void PaleoMainWindow::syncWorkbenchShellState()
   if (m_projectSvc && !m_projectSvc->projectPath().isEmpty())
     name = QFileInfo(m_projectSvc->projectPath()).completeBaseName();
   m_workbenchShell->titleBar()->setProjectTitle(name, isWindowModified(), m_isProjectReadOnly);
-  const bool editing = m_workbenchShell->contextToolbar()->isEditToolsVisible();
+  const bool editing = m_workbenchShell->contextToolbar()->isEditing();
   m_workbenchShell->contextToolbar()->setEditState(editing, m_isProjectReadOnly);
   m_workbenchShell->setStartupMode(m_currentPage == QLatin1String("startup") || m_currentPage.isEmpty());
 }

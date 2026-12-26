@@ -1,11 +1,13 @@
 // 层：数据
 #include "vdb3dfaultrecords.h"
 
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QMap>
+#include <QStringList>
 
 #include <algorithm>
 #include <cmath>
@@ -14,10 +16,19 @@
 namespace paleo::io::vdbrecords {
 namespace {
 
-bool readNumber(const QJsonValue &val, double *out)
+bool isNullSentinel(double v)
+{
+  return std::abs(v + 999.25) <= 1e-6 ||
+         std::abs(v + 9999.0) <= 1e-6 ||
+         std::abs(v + 99999.0) <= 1e-6;
+}
+
+bool readNumber(const QJsonValue &val, double *out, bool *wasSentinel)
 {
   if (!out)
     return false;
+  if (wasSentinel)
+    *wasSentinel = false;
   double v = 0.0;
   if (val.isDouble()) {
     v = val.toDouble();
@@ -31,103 +42,160 @@ bool readNumber(const QJsonValue &val, double *out)
   }
   if (!std::isfinite(v))
     return false;
+  if (isNullSentinel(v)) {
+    if (wasSentinel)
+      *wasSentinel = true;
+    return false;
+  }
   *out = v;
   return true;
 }
 
-QString readStickId(const QJsonObject &obj, int fallbackIndex)
+QString readStickId(const QJsonObject &obj)
 {
   const QJsonValue v = obj.value(QLatin1String("Index"));
-  if (v.isDouble())
-    return QString::number(static_cast<qint64>(std::llround(v.toDouble())));
-  if (v.isString()) {
-    const QString s = v.toString().trimmed();
-    if (!s.isEmpty())
-      return s;
+  if (v.isDouble()) {
+    const double d = v.toDouble();
+    if (!std::isfinite(d))
+      return {};
+    return QString::number(static_cast<qint64>(std::llround(d)));
   }
-  return QString::number(fallbackIndex);
+  if (v.isString()) {
+    return v.toString().trimmed();
+  }
+  return {};
 }
 
-void fail(QString *error, const QString &msg)
-{
-  if (error)
-    *error = msg;
-}
+struct FaultAccumulator {
+  Vdb3DFaultData data;
+  QMap<QString, Vdb3DFaultStick> grouped;
+};
 
 } // namespace
 
-bool parseVdb3DFaultJson(const QByteArray &jsonBytes, Vdb3DFaultData *out, QString *error)
+paleo::Result<QVector<Vdb3DFaultData>> parseVdb3DFaultJsonMulti(const QByteArray &jsonBytes)
 {
-  if (!out) {
-    fail(error, QStringLiteral("输出容器为空"));
-    return false;
-  }
-  *out = {};
-
   QJsonParseError parseErr;
   const QJsonDocument doc = QJsonDocument::fromJson(jsonBytes, &parseErr);
   if (parseErr.error != QJsonParseError::NoError || !doc.isArray()) {
-    fail(error, QStringLiteral("三维断层 JSON 解析失败：%1")
-                    .arg(parseErr.error != QJsonParseError::NoError
-                             ? parseErr.errorString()
-                             : QStringLiteral("根节点必须为数组")));
-    return false;
+    return paleo::Result<QVector<Vdb3DFaultData>>::error(
+        QStringLiteral("vdb3dfault.parse_error"),
+        QStringLiteral("三维断层 JSON 解析失败：%1")
+            .arg(parseErr.error != QJsonParseError::NoError
+                     ? parseErr.errorString()
+                     : QStringLiteral("根节点必须为数组")));
   }
 
   const QJsonArray arr = doc.array();
   if (arr.isEmpty()) {
-    fail(error, QStringLiteral("三维断层数据为空"));
-    return false;
+    return paleo::Result<QVector<Vdb3DFaultData>>::error(
+        QStringLiteral("vdb3dfault.empty"),
+        QStringLiteral("三维断层数据为空"));
   }
 
-  Vdb3DFaultData parsed;
-  parsed.xMin = parsed.yMin = parsed.zMin = std::numeric_limits<double>::max();
-  parsed.xMax = parsed.yMax = parsed.zMax = std::numeric_limits<double>::lowest();
-  QMap<QString, Vdb3DFaultStick> grouped;
+  QVector<QString> faultOrder;
+  QHash<QString, FaultAccumulator> byFault;
 
   for (int i = 0; i < arr.size(); ++i) {
     if (!arr[i].isObject()) {
-      fail(error, QStringLiteral("第 %1 条断层记录不是 JSON 对象").arg(i + 1));
-      return false;
+      return paleo::Result<QVector<Vdb3DFaultData>>::error(
+          QStringLiteral("vdb3dfault.invalid_record"),
+          QStringLiteral("第 %1 条断层记录不是 JSON 对象").arg(i + 1));
     }
     const QJsonObject obj = arr[i].toObject();
     double x = 0.0, y = 0.0, z = 0.0;
-    if (!readNumber(obj.value(QLatin1String("X")), &x) ||
-        !readNumber(obj.value(QLatin1String("Y")), &y) ||
-        !readNumber(obj.value(QLatin1String("Z")), &z)) {
-      fail(error, QStringLiteral("第 %1 条断层记录缺少合法的 X/Y/Z 坐标").arg(i + 1));
-      return false;
+    bool sx = false, sy = false, sz = false;
+    if (!readNumber(obj.value(QLatin1String("X")), &x, &sx) ||
+        !readNumber(obj.value(QLatin1String("Y")), &y, &sy) ||
+        !readNumber(obj.value(QLatin1String("Z")), &z, &sz)) {
+      if (sx || sy || sz) {
+        return paleo::Result<QVector<Vdb3DFaultData>>::error(
+            QStringLiteral("vdb3dfault.null_sentinel"),
+            QStringLiteral("第 %1 条断层记录包含空值哨兵坐标").arg(i + 1));
+      }
+      return paleo::Result<QVector<Vdb3DFaultData>>::error(
+          QStringLiteral("vdb3dfault.invalid_coord"),
+          QStringLiteral("第 %1 条断层记录缺少合法的 X/Y/Z 坐标").arg(i + 1));
     }
-    if (parsed.faultName.isEmpty())
-      parsed.faultName = obj.value(QLatin1String("Fault_Name")).toString().trimmed();
-    if (parsed.surveyName.isEmpty())
-      parsed.surveyName = obj.value(QLatin1String("Survey_Name")).toString().trimmed();
 
-    const QString sid = readStickId(obj, 0);
-    Vdb3DFaultStick &stick = grouped[sid];
+    const QString sid = readStickId(obj);
+    if (sid.isEmpty()) {
+      return paleo::Result<QVector<Vdb3DFaultData>>::error(
+          QStringLiteral("vdb3dfault.missing_index"),
+          QStringLiteral("第 %1 条断层记录缺少合法的 Index 断层棒编号").arg(i + 1));
+    }
+
+    const QString faultName = obj.value(QLatin1String("Fault_Name")).toString().trimmed();
+    const QString surveyName = obj.value(QLatin1String("Survey_Name")).toString().trimmed();
+    const QString faultKey = faultName;
+
+    auto it = byFault.find(faultKey);
+    if (it == byFault.end()) {
+      FaultAccumulator acc;
+      acc.data.faultName = faultName;
+      acc.data.surveyName = surveyName;
+      acc.data.xMin = acc.data.yMin = acc.data.zMin = std::numeric_limits<double>::max();
+      acc.data.xMax = acc.data.yMax = acc.data.zMax = std::numeric_limits<double>::lowest();
+      it = byFault.insert(faultKey, std::move(acc));
+      faultOrder.append(faultKey);
+    } else if (it->data.surveyName.isEmpty() && !surveyName.isEmpty()) {
+      it->data.surveyName = surveyName;
+    }
+
+    Vdb3DFaultStick &stick = it->grouped[sid];
     if (stick.stickId.isEmpty())
       stick.stickId = sid;
     stick.points.append({x, y, z});
 
-    parsed.xMin = std::min(parsed.xMin, x);
-    parsed.xMax = std::max(parsed.xMax, x);
-    parsed.yMin = std::min(parsed.yMin, y);
-    parsed.yMax = std::max(parsed.yMax, y);
-    parsed.zMin = std::min(parsed.zMin, z);
-    parsed.zMax = std::max(parsed.zMax, z);
-    ++parsed.pointCount;
+    it->data.xMin = std::min(it->data.xMin, x);
+    it->data.xMax = std::max(it->data.xMax, x);
+    it->data.yMin = std::min(it->data.yMin, y);
+    it->data.yMax = std::max(it->data.yMax, y);
+    it->data.zMin = std::min(it->data.zMin, z);
+    it->data.zMax = std::max(it->data.zMax, z);
+    ++it->data.pointCount;
   }
 
-  for (auto it = grouped.begin(); it != grouped.end(); ++it)
-    parsed.sticks.append(std::move(it.value()));
-
-  if (parsed.sticks.size() < 2) {
-    fail(error, QStringLiteral("有效三维断层棒不足 2 根（当前 %1 根）").arg(parsed.sticks.size()));
-    return false;
+  QVector<Vdb3DFaultData> result;
+  result.reserve(faultOrder.size());
+  for (const QString &key : faultOrder) {
+    FaultAccumulator &acc = byFault[key];
+    for (auto it = acc.grouped.begin(); it != acc.grouped.end(); ++it)
+      acc.data.sticks.append(std::move(it.value()));
+    if (acc.data.sticks.size() < 2) {
+      const QString label = acc.data.faultName.isEmpty() ? QStringLiteral("<未命名>") : acc.data.faultName;
+      return paleo::Result<QVector<Vdb3DFaultData>>::error(
+          QStringLiteral("vdb3dfault.too_few_sticks"),
+          QStringLiteral("断层 %1 的有效三维断层棒不足 2 根（当前 %2 根）")
+              .arg(label)
+              .arg(acc.data.sticks.size()));
+    }
+    result.append(std::move(acc.data));
   }
 
-  *out = std::move(parsed);
-  return true;
+  return paleo::Result<QVector<Vdb3DFaultData>>::ok(std::move(result));
+}
+
+paleo::Result<Vdb3DFaultData> parseVdb3DFaultJson(const QByteArray &jsonBytes)
+{
+  const auto multi = parseVdb3DFaultJsonMulti(jsonBytes);
+  if (!multi)
+    return paleo::Result<Vdb3DFaultData>::error(multi.code(), multi.message(), multi.context());
+
+  const QVector<Vdb3DFaultData> &faults = multi.value();
+  if (faults.size() > 1) {
+    QStringList names;
+    names.reserve(faults.size());
+    for (const Vdb3DFaultData &f : faults)
+      names.append(f.faultName.isEmpty() ? QStringLiteral("<未命名>") : f.faultName);
+    return paleo::Result<Vdb3DFaultData>::error(
+        QStringLiteral("vdb3dfault.multiple_faults"),
+        QStringLiteral("三维断层 JSON 包含 %1 条不同断层（%2），请拆分为单断层或改用多断层解析接口")
+            .arg(faults.size())
+            .arg(names.join(QStringLiteral("、"))));
+  }
+
+  return paleo::Result<Vdb3DFaultData>::ok(faults.first());
 }
 
 } // namespace paleo::io::vdbrecords

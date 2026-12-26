@@ -46,7 +46,8 @@ VdbError makeError(VdbErrorKind kind, const QString &message, int httpStatus = 0
 QString connKey(const VdbConnectionSettings &s) {
   return QStringList{s.software, s.softwareVersion, s.baseUrl, s.trustAnchorFile,
                      s.intermediateCaFile, QString::number(s.helperPort),
-                     QString::number(int(s.developmentHttp)), QString::number(s.inactivityTimeoutMs),
+                     QString::number(int(s.developmentHttp)), QString::number(int(s.allowTestHttp)),
+                     QString::number(s.inactivityTimeoutMs),
                      QString::number(s.maxDownloadBytes)}
       .join(QChar(0x1f));
 }
@@ -291,7 +292,15 @@ bool parseDeptNode(const QJsonValue &value, int depth, VdbDeptNode *out, VdbErro
 } // namespace
 
 VdbWireQuery::VdbWireQuery() = default;
-VdbWireQuery::~VdbWireQuery() = default;
+VdbWireQuery::~VdbWireQuery() {
+  m_ticket.fill('\0');
+  m_ticketOverride.fill('\0');
+}
+
+bool VdbWireQuery::isValidHeaderToken(const QByteArray &token) {
+  return !token.isEmpty() &&
+         !std::any_of(token.cbegin(), token.cend(), [](unsigned char b) { return b < 33 || b >= 127; });
+}
 
 QNetworkAccessManager *VdbWireQuery::ensureNetwork() {
   if (!m_network) {
@@ -317,6 +326,16 @@ void VdbWireQuery::clearSession() {
 
 void VdbWireQuery::setTicketOverride(const QByteArray &ticket) {
   m_ticketOverride.fill('\0');
+  m_ticketOverride.clear();
+  if (ticket.isEmpty()) {
+    m_ticketOverrideInvalid = false;
+    return;
+  }
+  if (!isValidHeaderToken(ticket)) {
+    m_ticketOverrideInvalid = true;
+    return;
+  }
+  m_ticketOverrideInvalid = false;
   m_ticketOverride = ticket;
 }
 
@@ -460,7 +479,8 @@ VdbError VdbWireQuery::receive(QNetworkReply *raw, bool helperRequest, QByteArra
   return {};
 }
 
-VdbError VdbWireQuery::decodeEnvelope(QNetworkReply *reply, bool helperRequest, QJsonValue *data) {
+VdbError VdbWireQuery::decodeEnvelope(QNetworkReply *reply, bool helperRequest, QJsonValue *data,
+                                      const QByteArray &extraSecret) {
   QByteArray raw;
   const VdbError netErr = receive(reply, helperRequest, &raw);
   if (netErr.has()) return netErr;
@@ -483,6 +503,14 @@ VdbError VdbWireQuery::decodeEnvelope(QNetworkReply *reply, bool helperRequest, 
     }
     QByteArray detail = msg.toUtf8();
     if (!m_ticket.isEmpty()) detail.replace(m_ticket, "[redacted]");
+    if (!m_ticketOverride.isEmpty()) detail.replace(m_ticketOverride, "[redacted]");
+    if (!extraSecret.isEmpty()) {
+      detail.replace(extraSecret, "[redacted]");
+      if (extraSecret.startsWith("Bearer ")) {
+        const QByteArray rawToken = extraSecret.mid(7);
+        if (!rawToken.isEmpty()) detail.replace(rawToken, "[redacted]");
+      }
+    }
     return makeError(VdbErrorKind::RemoteFailure,
                      QStringLiteral("VDB business failure %1: %2")
                          .arg(code)
@@ -552,6 +580,10 @@ VdbError VdbWireQuery::getWithAuth(const QByteArray &path, const QUrlQuery &quer
     return makeError(VdbErrorKind::InvalidInput, QStringLiteral("Transport called from a different thread"));
   if (authHeader.isEmpty() || authValue.isEmpty())
     return makeError(VdbErrorKind::Authentication, QStringLiteral("VDB request requires authentication header"));
+  const bool invalidHeaderValue =
+      std::any_of(authValue.cbegin(), authValue.cend(), [](unsigned char b) { return b < 32 || b >= 127; });
+  if (!isValidHeaderToken(authHeader) || invalidHeaderValue)
+    return makeError(VdbErrorKind::InvalidInput, QStringLiteral("Invalid VDB authentication header"));
   QUrl url = QUrl::fromEncoded(m_base.toEncoded() + path, QUrl::StrictMode);
   if (!query.isEmpty()) url.setQuery(query);
   QNetworkRequest req(url);
@@ -564,7 +596,7 @@ VdbError VdbWireQuery::getWithAuth(const QByteArray &path, const QUrlQuery &quer
   req.setRawHeader("Accept-Encoding", "identity");
   if (url.scheme() == QLatin1String("https")) req.setSslConfiguration(m_tls);
   req.setRawHeader(authHeader, authValue);
-  return decodeEnvelope(network->get(req), false, data);
+  return decodeEnvelope(network->get(req), false, data, authValue);
 }
 
 VdbError VdbWireQuery::post(const QByteArray &path, const QJsonValue &body, QJsonValue *data) {
@@ -621,6 +653,8 @@ VdbError VdbWireQuery::postHelper(const QByteArray &path, const QJsonObject &bod
 VdbError VdbWireQuery::guardedCall(const std::function<VdbError()> &operation) {
   const VdbError cfgErr = rebuild();
   if (cfgErr.has()) return cfgErr;
+  if (m_ticketOverrideInvalid)
+    return makeError(VdbErrorKind::InvalidInput, QStringLiteral("Invalid VDB ticket override"));
   if (!m_ticketOverride.isEmpty()) return operation();
   VdbError err = operation();
   if (err.kind != VdbErrorKind::Authentication) return err;

@@ -64,8 +64,10 @@ VdbConnectionDialog::VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings
                  : (settings.trustAnchorFile.isEmpty() ? 0 : 1));
   m_environment->setCurrentIndex(initialIndex);
   setProperty("vdbPresetActive", m_environment->currentIndex());
-  if (m_environment->currentIndex() != 2) {
+  if (m_environment->currentIndex() != 2 && m_environment->currentIndex() != 3) {
     setProperty("vdbSavedBaseUrl", settings.baseUrl);
+  }
+  if (m_environment->currentIndex() != 2) {
     setProperty("vdbSavedSoftware", settings.software);
     setProperty("vdbSavedSoftwareVersion", settings.softwareVersion);
     setProperty("vdbSavedHelperPort", settings.helperPort);
@@ -192,6 +194,8 @@ void VdbConnectionDialog::applyPreset(int index) {
   if (index == 2) {
     if (prev != 2 && prev != 3) {
       setProperty("vdbSavedBaseUrl", m_baseUrl->text());
+    }
+    if (prev != 2) {
       setProperty("vdbSavedSoftware", m_software->text());
       setProperty("vdbSavedSoftwareVersion", m_softwareVersion->text());
       setProperty("vdbSavedHelperPort", m_helperPort->value());
@@ -200,26 +204,39 @@ void VdbConnectionDialog::applyPreset(int index) {
     m_software->setText(software);
     m_softwareVersion->setText(softwareVersion);
     m_helperPort->setValue(19876);
+    syncTlsFieldsState();
     return;
   }
   if (index == 3) {
     if (prev != 2 && prev != 3) {
       setProperty("vdbSavedBaseUrl", m_baseUrl->text());
+    }
+    if (prev == 2) {
+      // 从本地模拟器切测试平台：恢复非模拟器快照，避免残留 fixture 软件代码与端口。
+      m_software->setText(property("vdbSavedSoftware").toString());
+      m_softwareVersion->setText(property("vdbSavedSoftwareVersion").toString());
+      const int port = property("vdbSavedHelperPort").toInt();
+      m_helperPort->setValue(port > 0 ? port : paleo::vdb::VdbConnectionSettings{}.helperPort);
+      m_baseUrl->setText(testBaseUrl);
+    } else {
       setProperty("vdbSavedSoftware", m_software->text());
       setProperty("vdbSavedSoftwareVersion", m_softwareVersion->text());
       setProperty("vdbSavedHelperPort", m_helperPort->value());
+      if (m_baseUrl->text().trimmed().isEmpty())
+        m_baseUrl->setText(testBaseUrl);
     }
-    if (m_baseUrl->text().trimmed().isEmpty() || prev == 2)
-      m_baseUrl->setText(testBaseUrl);
+    syncTlsFieldsState();
     return;
   }
   if (prev == 2 || prev == 3) {
-    // 离开本地模拟器：还原进入前快照，避免把 localhost/fixture 当生产/现场配置提交。
+    // 离开本地模拟器或测试平台：还原生产/现场地址快照（若无则清空，避免把测试 HTTP 填回生产）。
     m_baseUrl->setText(property("vdbSavedBaseUrl").toString());
-    m_software->setText(property("vdbSavedSoftware").toString());
-    m_softwareVersion->setText(property("vdbSavedSoftwareVersion").toString());
-    const int port = property("vdbSavedHelperPort").toInt();
-    if (port > 0) m_helperPort->setValue(port);
+    if (prev == 2) {
+      m_software->setText(property("vdbSavedSoftware").toString());
+      m_softwareVersion->setText(property("vdbSavedSoftwareVersion").toString());
+      const int port = property("vdbSavedHelperPort").toInt();
+      m_helperPort->setValue(port > 0 ? port : paleo::vdb::VdbConnectionSettings{}.helperPort);
+    }
   }
   syncTlsFieldsState();
 }

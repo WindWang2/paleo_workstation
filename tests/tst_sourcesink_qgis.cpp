@@ -958,6 +958,73 @@ class TstSourceSinkQgis : public QObject
       QVERIFY( hostA.availableMapThemes().contains( QStringLiteral( "ThemeBoth" ) ) );
       QVERIFY( hostA.availableMapThemes().contains( QStringLiteral( "ThemeOnlyL1" ) ) );
     }
+
+    void nativeSessionReadOnlyDetachAndMonotonicIds()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *canvas = canvasCtl.canvas();
+      QVERIFY( canvas != nullptr );
+
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "RO Test" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+      doc.binding.unitId = QStringLiteral( "unit-ro-test" );
+      SourceSink::SourceFeature s1;
+      s1.id = QStringLiteral( "src-live-1" );
+      s1.name = QStringLiteral( "S1" );
+      s1.point = QPointF( 500000.0, 3500000.0 );
+      doc.sources.append( s1 );
+      const QString gpkg = tmp.filePath( QStringLiteral( "ss_ro.gpkg" ) );
+      QVERIFY( SourceSink::SourceSinkStore::writeGpkg( gpkg, doc ).hasValue() );
+
+      const auto loaded = SourceSink::loadIntoProject( gpkg, doc.title, doc.binding.unitId, &canvasCtl );
+      QVERIFY2( loaded.hasValue(), qPrintable( loaded.message() ) );
+      QgsProject *proj = canvas->project() ? canvas->project() : QgsProject::instance();
+      QVERIFY( proj != nullptr );
+      auto *srcLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sourcesLayerId ) );
+      auto *snkLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sinksLayerId ) );
+      QVERIFY( srcLayer && snkLayer );
+
+      SourceSink::SourceSinkNativeSession session;
+      QVERIFY( session.attach( doc.binding.unitId, srcLayer->id(), snkLayer->id(), &canvasCtl, false ) );
+      QVERIFY( srcLayer->isEditable() && snkLayer->isEditable() );
+
+      // Modify layer then switch to read-only: must exit editable state and lock both layers.
+      SourceSink::SourceFeature s2;
+      s2.id = QStringLiteral( "src-live-2" );
+      s2.name = QStringLiteral( "S2" );
+      s2.point = QPointF( 500100.0, 3500100.0 );
+      QVERIFY( session.addSourceFeature( s2 ).hasValue() );
+      session.setReadOnly( true );
+      QVERIFY( session.isReadOnly() );
+      QVERIFY( !srcLayer->isEditable() );
+      QVERIFY( !snkLayer->isEditable() );
+      QVERIFY( srcLayer->readOnly() );
+      QVERIFY( snkLayer->readOnly() );
+
+      // Re-enable editing, delete src-live-1, and add external feature without feature_id -> must get src-live-3 (not collide with src-live-2).
+      session.setReadOnly( false );
+      QVERIFY( srcLayer->isEditable() );
+      QVERIFY( session.removeFeature( QStringLiteral( "src-live-1" ) ).hasValue() );
+      srcLayer->beginEditCommand( QStringLiteral( "ext" ) );
+      QgsFeature ext( srcLayer->fields() );
+      ext.setGeometry( QgsGeometry::fromPointXY( QgsPointXY( 500200.0, 3500200.0 ) ) );
+      QVERIFY( srcLayer->addFeature( ext ) );
+      srcLayer->endEditCommand();
+      QVector<SourceSink::SourceFeature> liveSrc;
+      QVector<SourceSink::SinkFeature> liveSnk;
+      QVERIFY( session.readLiveFeatures( &liveSrc, &liveSnk ) );
+      QCOMPARE( liveSrc.size(), 2 );
+      QVERIFY( liveSrc[0].id != liveSrc[1].id );
+
+      // detach(false) must roll back both layers out of editable state.
+      QVERIFY( session.detach( false ).hasValue() );
+      QVERIFY( !srcLayer->isEditable() );
+      QVERIFY( !snkLayer->isEditable() );
+      SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
+    }
 };
 
 QTEST_MAIN( TstSourceSinkQgis )

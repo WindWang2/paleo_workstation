@@ -84,6 +84,7 @@ private:
   QToolButton *m_themeBtn = nullptr;
   QMenu *m_themeMenu = nullptr;
   QToolButton *m_syncBtn = nullptr;
+  QPointer<QToolButton> m_ctxSyncBtn;
   paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
   paleo::workspace::ViewStatusReadout m_statusReadout;
   bool m_syncViewport = true;

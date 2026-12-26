@@ -265,8 +265,11 @@ QWidget *WellCompositeView::createContextToolWidget(QWidget *parent) {
   auto *expBtn = addBtn(QStringLiteral("wcCtxExport"), tr("导出"), tr("导出柱状图"));
   if (auto *srcExp = m_panel->findChild<QToolButton *>(QStringLiteral("btnCompExport"));
       srcExp && srcExp->menu()) {
-    expBtn->setMenu(srcExp->menu());
+    QMenu *menu = srcExp->menu();
+    expBtn->setMenu(menu);
     expBtn->setPopupMode(QToolButton::InstantPopup);
+    connect(menu, &QObject::destroyed, expBtn, [expBtn] { expBtn->setMenu(nullptr); });
+    connect(srcExp, &QObject::destroyed, expBtn, [expBtn] { expBtn->setMenu(nullptr); });
   } else {
     connect(expBtn, &QToolButton::clicked, host, [panel] { if (panel) panel->triggerExportPdf(); });
   }

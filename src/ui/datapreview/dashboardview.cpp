@@ -8,6 +8,7 @@
 
 #include <QCoreApplication>
 #include <QHBoxLayout>
+#include <QPointer>
 #include <QToolButton>
 #include <QUuid>
 #include <QVBoxLayout>
@@ -98,9 +99,10 @@ QWidget *DashboardView::createContextToolWidget(QWidget *parent) {
   btn->setAutoRaise(true);
   btn->setFixedHeight(24);
   btn->setFocusPolicy(Qt::TabFocus);
-  connect(btn, &QToolButton::clicked, host, [this] {
-    if (m_hooks.onSurveyMapRequested)
-      m_hooks.onSurveyMapRequested();
+  QPointer<DashboardView> self(this);
+  connect(btn, &QToolButton::clicked, this, [self] {
+    if (self && self->m_hooks.onSurveyMapRequested)
+      self->m_hooks.onSurveyMapRequested();
   });
   lay->addWidget(btn);
   return host;

@@ -163,20 +163,26 @@ void bindSectionExportAndEvidenceCommands(
       [safeMw, safeCtl](const paleo::command::CommandContext &, const QVariantMap &) {
         if (!safeMw || !safeCtl) return;
         const QString title = QCoreApplication::translate("SeismicSectionS4", "导出 GeoJSON/CSV");
+        const QString filterSpec = QCoreApplication::translate(
+            "SeismicSectionS4",
+            "GeoJSON (*.geojson);;点位标注 CSV (*.csv);;地层属性 CSV (*.csv);;区间标注 CSV (*.csv)");
+        const QStringList filters = filterSpec.split(QStringLiteral(";;"));
         QString selectedFilter;
         const QString path = QFileDialog::getSaveFileName(
-            safeMw, title, QStringLiteral("seismic_sections.geojson"),
-            QCoreApplication::translate("SeismicSectionS4",
-                                        "GeoJSON (*.geojson);;点位标注 CSV (*.csv);;地层属性 CSV (*.csv);;区间标注 CSV (*.csv)"),
-            &selectedFilter);
+            safeMw, title, QStringLiteral("seismic_sections.geojson"), filterSpec, &selectedFilter);
         if (path.isEmpty()) return;
+        const int filterIdx = filters.indexOf(selectedFilter);
         QByteArray bytes;
-        if (selectedFilter.contains(QStringLiteral("点位"))) {
+        if (filterIdx == 1) {
           bytes = paleo::seismicobj::exportMarkersToCsv(safeCtl->collection());
-        } else if (selectedFilter.contains(QStringLiteral("地层"))) {
+        } else if (filterIdx == 2) {
           bytes = paleo::seismicobj::exportStrataToCsv(safeCtl->collection());
-        } else if (selectedFilter.contains(QStringLiteral("区间"))) {
+        } else if (filterIdx == 3) {
           bytes = paleo::seismicobj::exportZonesToCsv(safeCtl->collection());
+        } else if (filterIdx == 0) {
+          bytes = paleo::seismicobj::exportCollectionToGeoJson(safeCtl->collection(), false);
+        } else if (path.endsWith(QLatin1String(".csv"), Qt::CaseInsensitive)) {
+          bytes = paleo::seismicobj::exportMarkersToCsv(safeCtl->collection());
         } else {
           bytes = paleo::seismicobj::exportCollectionToGeoJson(safeCtl->collection(), false);
         }

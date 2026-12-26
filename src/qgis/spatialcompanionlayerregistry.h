@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "domain/result.h"
 #include "domain/workspace/spatialcompanionfootprint.h"
 
 #include <QHash>
@@ -38,9 +39,7 @@ public:
       const QVector<paleo::workspace::SpatialCompanionFootprint> &footprints);
   void clearAllLiveLayers();
 
-  bool pinLayerToReference(const QString &layerKey,
-                           QString *outPinnedLayerId = nullptr,
-                           QString *error = nullptr);
+  paleo::Result<QString> pinLayerToReference(const QString &layerKey);
 
   QString companionLayerId(const QString &viewInstanceId, const QString &footprintId) const;
   int activeCompanionLayerCount() const;

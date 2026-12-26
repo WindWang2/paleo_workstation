@@ -355,6 +355,26 @@ bool writeSinksLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
   return true;
 }
 
+bool isSafeDraftIdSegment( const QString &raw )
+{
+  const QString s = raw.trimmed();
+  if ( s.isEmpty() || s == QLatin1String( "." ) || s == QLatin1String( ".." ) )
+    return false;
+  if ( s != raw )
+    return false;
+  if ( QDir::isAbsolutePath( s ) )
+    return false;
+  for ( const QChar ch : s )
+  {
+    const ushort code = ch.unicode();
+    if ( code < 0x20 || code == 0x7F )
+      return false;
+    if ( ch == QLatin1Char( '/' ) || ch == QLatin1Char( '\\' ) || ch == QLatin1Char( ':' ) )
+      return false;
+  }
+  return true;
+}
+
 } // namespace
 
 SourceSinkStore::SourceSinkStore( DataCatalog *catalog, const QString &projectDir )
@@ -365,6 +385,9 @@ SourceSinkStore::SourceSinkStore( DataCatalog *catalog, const QString &projectDi
 
 paleo::VoidResult SourceSinkStore::writeGpkg( const QString &gpkgPath, const SystemDocument &doc )
 {
+  if ( gpkgPath.trimmed().isEmpty() )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.invalid_path" ),
+                                     QStringLiteral( "源汇 GPKG 路径为空" ) );
   const paleo::VoidResult v = validateDocument( doc );
   if ( !v )
     return v;
@@ -766,9 +789,31 @@ paleo::Result<QStringList> SourceSinkStore::exportVector( const SystemDocument &
 
 QString SourceSinkStore::workingCopyPath( const QString &draftId ) const
 {
-  const QString safe = draftId.trimmed().isEmpty() ? QStringLiteral( "draft" ) : draftId.trimmed();
-  return QDir( m_projectDir )
-      .filePath( QStringLiteral( "artifacts/working/source_sink/%1/%2" ).arg( safe, payloadFileName() ) );
+  if ( m_projectDir.trimmed().isEmpty() || !isSafeDraftIdSegment( draftId ) )
+    return QString();
+  const QString rootPath = QDir::cleanPath(
+      QDir( m_projectDir ).absoluteFilePath( QStringLiteral( "artifacts/working/source_sink" ) ) );
+  const QString candidate = QDir::cleanPath(
+      QDir( rootPath ).filePath( QStringLiteral( "%1/%2" ).arg( draftId, payloadFileName() ) ) );
+  const QString rootPrefix = rootPath.endsWith( QLatin1Char( '/' ) )
+                                 ? rootPath
+                                 : ( rootPath + QLatin1Char( '/' ) );
+  if ( !candidate.startsWith( rootPrefix ) )
+    return QString();
+  const QString canonicalRoot = QFileInfo( rootPath ).canonicalFilePath();
+  if ( !canonicalRoot.isEmpty() )
+  {
+    const QString canonicalDraft = QFileInfo( QFileInfo( candidate ).absolutePath() ).canonicalFilePath();
+    if ( !canonicalDraft.isEmpty() )
+    {
+      const QString cPrefix = canonicalRoot.endsWith( QLatin1Char( '/' ) )
+                                  ? canonicalRoot
+                                  : ( canonicalRoot + QLatin1Char( '/' ) );
+      if ( !canonicalDraft.startsWith( cPrefix ) )
+        return QString();
+    }
+  }
+  return candidate;
 }
 
 QStringList SourceSinkStore::assetIds() const

@@ -256,6 +256,39 @@ class TstSourceSinkStore : public QObject
       QCOMPARE( readV1.value().sources[0].origin.kind, SourceSink::OriginKind::Manual );
       QVERIFY( !readV1.value().sources[0].origin.originStale );
     }
+
+    void workingCopyPathRejectsTraversalAndUnsafeDraftIds()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      SourceSink::SourceSinkStore store( nullptr, tmp.path() );
+
+      const QString ok = store.workingCopyPath( QStringLiteral( "sfu-2" ) );
+      QVERIFY( !ok.isEmpty() );
+      QVERIFY( ok.endsWith( QStringLiteral( "/artifacts/working/source_sink/sfu-2/source_sink.gpkg" ) ) );
+
+      for ( const QString &bad : { QString(),
+                                   QStringLiteral( "   " ),
+                                   QStringLiteral( "." ),
+                                   QStringLiteral( ".." ),
+                                   QStringLiteral( "../escape" ),
+                                   QStringLiteral( "a/b" ),
+                                   QStringLiteral( "a\\b" ),
+                                   QStringLiteral( "/etc/passwd" ),
+                                   QStringLiteral( "C:evil" ),
+                                   QStringLiteral( "bad\nid" ),
+                                   QStringLiteral( " sfu-2 " ) } )
+      {
+        QVERIFY2( store.workingCopyPath( bad ).isEmpty(), qPrintable( bad ) );
+      }
+
+      SourceSink::SystemDocument doc;
+      doc.binding.frameworkAssetId = QStringLiteral( "fw-1" );
+      doc.binding.unitId = QStringLiteral( "sfu-2" );
+      const auto emptyPathRes = SourceSink::SourceSinkStore::writeGpkg( QString(), doc );
+      QVERIFY( !emptyPathRes );
+      QCOMPARE( emptyPathRes.code(), QStringLiteral( "sourcesink.invalid_path" ) );
+    }
 };
 
 QTEST_MAIN( TstSourceSinkStore )

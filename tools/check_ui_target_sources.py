@@ -192,6 +192,13 @@ def run(root=ROOT, level="warn", base="origin/master", baseline_file=None,
         return 2
     findings, st = analyze(cur, b, seismic_enforce)
     print(f"Gate G1（ui 源归属，{'error' if level == 'error' else 'warn'} 档）：基线 = {desc}")
+    if desc.startswith("baseline 文件"):
+        stale = g.stale_baseline_entries(cur, b)
+        stale_total = len(stale["owners"]) + len(stale["ui_files"]) + len(stale["tests"])
+        if stale_total:
+            print(f"NOTE [G1] 回落基线含 {stale_total} 条已迁出/删除的僵尸条目"
+                  f"（owners {len(stale['owners'])} / ui_files {len(stale['ui_files'])} / tests {len(stale['tests'])}）；"
+                  "刷新：python tools/check_ui_target_sources.py --write-baseline")
     print(f"  扫描 cmake {len(cur.cmake_scanned)} 个（含 cmake/paleo-modules-ui.cmake 与 extra-*.cmake）；"
           f"src/ui 源文件 {st['ui_files']}，已登记归属 {st['registered']}")
     print(f"  相对基线新增/改挂 ui 源 {st['new_candidates']} 个")

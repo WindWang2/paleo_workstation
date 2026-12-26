@@ -6,6 +6,7 @@
 #include "io/lascache.h"
 #include "io/lascachecodec_p.h"
 #include "io/lasdoc.h" // LasDoc（缓存载荷契约）
+#include "io/laswriter.h"
 #include "io/perffixtures.h"
 #include "../perfbudget_relax.h"
 
@@ -391,16 +392,40 @@ void CacheLasTests::explicitInvalidate()
 
 void CacheLasTests::writePathInvalidation()
 {
-  // D1.10：写路径（重写同一 LAS）后缓存不得回吐旧内容。
+  // D1.10：经真实生产写入口 LasWriter::writeLasFile 覆盖重写同一 LAS 后，
+  // 即使不显式调用 invalidate()，缓存也必须按文件指纹失效并返回新内容。
   const QString las = m_dir.filePath("h.las");
   QVERIFY(PerfFixtures::makeSyntheticLas(las, 120));
   LasCache::shared().setDiskRoot(m_dir.filePath("idx9"));
   LasCache::shared().invalidate();
   QCOMPARE(LasCache::shared().load(las).curves.first().values.size(), 120);
 
-  // 「写入者」重写为 90 行的新文件。
-  QVERIFY(PerfFixtures::makeSyntheticLas(las, 90));
-  LasCache::shared().invalidate(las); // 写路径钩子
+  LasCurve dept;
+  dept.name = QStringLiteral("DEPT");
+  dept.unit = QStringLiteral("M");
+  LasCurve gr;
+  gr.name = QStringLiteral("GR");
+  gr.unit = QStringLiteral("GAPI");
+  dept.values.reserve(90);
+  gr.values.reserve(90);
+  for (int i = 0; i < 90; ++i)
+  {
+    dept.values.append(1000.0 + i * 0.5);
+    gr.values.append(40.0 + i * 0.25);
+  }
+  LasWriteOptions opt;
+  opt.wellName = QStringLiteral("H-REWRITTEN");
+  QString writeErr;
+  QVERIFY2(LasWriter::writeLasFile(las, {dept, gr}, opt, &writeErr), qPrintable(writeErr));
+
+  // 不手动 invalidate：校验真实写路径覆盖后 load() 自动失效并读回 90 行新曲线。
+  const LasDoc reloaded = LasCache::shared().load(las);
+  QVERIFY2(reloaded.ok, qPrintable(reloaded.error));
+  QCOMPARE(reloaded.curves.first().values.size(), 90);
+  QCOMPARE(reloaded.curves.at(1).values.first(), 40.0);
+
+  // 显式写路径钩子二次校验。
+  LasCache::shared().invalidate(las);
   QCOMPARE(LasCache::shared().load(las).curves.first().values.size(), 90);
 }
 

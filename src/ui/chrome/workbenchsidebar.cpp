@@ -182,6 +182,11 @@ int WorkbenchSidebar::moduleIndex(const QString &moduleId) const {
 
 void WorkbenchSidebar::rebuildCommands(const WorkbenchCommandBridge &bridge) {
   m_bridge = bridge;
+  if (m_importMenu)
+    m_importMenu->clear();
+  clearBox(m_headerActionsLay);
+  for (QAction *act : std::as_const(m_actions))
+    delete act;
   m_actions.clear();
   m_dataListActions.clear();
   rebuildHeaderActions(bridge);
@@ -348,8 +353,3 @@ void WorkbenchSidebar::setOutlineWidget(QWidget *widget) {
   if (m_outlineWidget) {
     m_outlineWidget->setParent(m_outlineLay->parentWidget());
     m_outlineLay->addWidget(m_outlineWidget, 1);
-    m_outlineWidget->show();
-  }
-}
-
-} // namespace paleo::chrome

@@ -55,15 +55,37 @@ namespace
 QgsRectangle combinedExtent( const QList<QgsMapLayer *> &layers, QgsLayoutItemMap *map )
 {
   QgsRectangle extent;
+  if ( !map || !map->layout() )
+    return extent;
+  const QgsCoordinateReferenceSystem mapCrs = map->crs();
   for ( QgsMapLayer *layer : layers )
   {
     if ( !layer )
       continue;
     if ( layer->customProperty( QStringLiteral( "paleoBasemap" ) ).toBool() )
       continue;
-    const auto bounds =
-        QgsCoordinateTransform( layer->crs(), map->crs(), map->layout()->project() )
-            .transformBoundingBox( layer->extent() );
+    QgsRectangle bounds = layer->extent();
+    if ( bounds.isNull() || !bounds.isFinite() )
+      continue;
+    const QgsCoordinateReferenceSystem layerCrs = layer->crs();
+    if ( mapCrs.isValid() && layerCrs != mapCrs )
+    {
+      if ( !layerCrs.isValid() )
+        continue;
+      try
+      {
+        QgsCoordinateTransform xf( layerCrs, mapCrs, map->layout()->project() );
+        if ( !xf.isValid() )
+          continue;
+        bounds = xf.transformBoundingBox( bounds );
+      }
+      catch ( const QgsCsException & )
+      {
+        continue;
+      }
+    }
+    if ( bounds.isNull() || !bounds.isFinite() )
+      continue;
     if ( extent.isNull() )
       extent = bounds;
     else

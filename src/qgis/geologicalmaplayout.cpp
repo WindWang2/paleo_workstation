@@ -77,6 +77,8 @@ QgsPrintLayout *build(QgsProject *project, const QList<QgsMapLayer *> &layers,
     if (printCrs != canvasCrs) {
       try {
         QgsCoordinateTransform transform(canvasCrs, printCrs, project->transformContext());
+        if (!transform.isValid())
+          return fail(QObject::tr("当前范围在主图层坐标系中无效。"));
         printExtent = transform.transformBoundingBox(extent);
       } catch (const QgsCsException &e) {
         return fail(QObject::tr("无法将当前范围转换至主图层坐标系：%1").arg(e.what()));

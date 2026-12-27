@@ -950,8 +950,12 @@ void SourceSinkCanvasToolHost::setEditSources( const QVector<QPair<QString, QPoi
     {
       try
       {
-        QgsCoordinateTransform xf( storeCrs, canvasCrs, QgsProject::instance() );
+        QgsCoordinateTransform xf( storeCrs, canvasCrs, canvas->mapSettings().transformContext() );
+        if ( !xf.isValid() )
+          continue;
         const QgsPointXY p = xf.transform( QgsPointXY( s.canvasPoint.x(), s.canvasPoint.y() ) );
+        if ( !std::isfinite( p.x() ) || !std::isfinite( p.y() ) )
+          continue;
         s.canvasPoint = QPointF( p.x(), p.y() );
       }
       catch ( const QgsCsException & )

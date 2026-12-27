@@ -699,17 +699,7 @@ QJsonObject toJson( const SystemDocument &doc )
   root.insert( QStringLiteral( "title" ), doc.title );
   root.insert( QStringLiteral( "crsWkt" ), doc.crsWkt );
 
-  QJsonObject b;
-  b.insert( QStringLiteral( "frameworkAssetId" ), doc.binding.frameworkAssetId );
-  b.insert( QStringLiteral( "frameworkVersionId" ), doc.binding.frameworkVersionId );
-  b.insert( QStringLiteral( "unitId" ), doc.binding.unitId );
-  b.insert( QStringLiteral( "unitPath" ), doc.binding.unitPath );
-  b.insert( QStringLiteral( "topHorizon" ), doc.binding.topHorizon );
-  b.insert( QStringLiteral( "baseHorizon" ), doc.binding.baseHorizon );
-  b.insert( QStringLiteral( "stale" ), doc.binding.stale );
-  if ( !doc.binding.staleReason.isEmpty() )
-    b.insert( QStringLiteral( "staleReason" ), doc.binding.staleReason );
-  root.insert( QStringLiteral( "binding" ), b );
+  root.insert( QStringLiteral( "binding" ), encodeBindingJson( doc.binding ) );
 
   QJsonArray sourcesArr;
   for ( const SourceFeature &s : doc.sources )
@@ -801,15 +791,7 @@ paleo::Result<SystemDocument> fromJson( const QJsonObject &obj )
   doc.title = obj.value( QStringLiteral( "title" ) ).toString();
   doc.crsWkt = obj.value( QStringLiteral( "crsWkt" ) ).toString();
 
-  const QJsonObject b = obj.value( QStringLiteral( "binding" ) ).toObject();
-  doc.binding.frameworkAssetId = b.value( QStringLiteral( "frameworkAssetId" ) ).toString();
-  doc.binding.frameworkVersionId = b.value( QStringLiteral( "frameworkVersionId" ) ).toString();
-  doc.binding.unitId = b.value( QStringLiteral( "unitId" ) ).toString();
-  doc.binding.unitPath = b.value( QStringLiteral( "unitPath" ) ).toString();
-  doc.binding.topHorizon = b.value( QStringLiteral( "topHorizon" ) ).toString();
-  doc.binding.baseHorizon = b.value( QStringLiteral( "baseHorizon" ) ).toString();
-  doc.binding.stale = b.value( QStringLiteral( "stale" ) ).toBool( false );
-  doc.binding.staleReason = b.value( QStringLiteral( "staleReason" ) ).toString();
+  doc.binding = decodeBindingJson( obj.value( QStringLiteral( "binding" ) ).toObject() );
 
   const QJsonValue sourcesVal = obj.value( QStringLiteral( "sources" ) );
   if ( !sourcesVal.isArray() )
@@ -959,42 +941,6 @@ paleo::Result<SystemDocument> fromJson( const QJsonObject &obj )
   }
 
   return paleo::Result<SystemDocument>::ok( doc );
-}
-
-QVariantMap bindingToCatalogExtra( const SystemDocument &doc )
-{
-  QVariantMap extra;
-  extra.insert( QStringLiteral( "schema_version" ), doc.schemaVersion );
-  extra.insert( QStringLiteral( "frameworkAssetId" ), doc.binding.frameworkAssetId );
-  extra.insert( QStringLiteral( "frameworkVersionId" ), doc.binding.frameworkVersionId );
-  extra.insert( QStringLiteral( "unitId" ), doc.binding.unitId );
-  extra.insert( QStringLiteral( "unitPath" ), doc.binding.unitPath );
-  extra.insert( QStringLiteral( "topHorizon" ), doc.binding.topHorizon );
-  extra.insert( QStringLiteral( "baseHorizon" ), doc.binding.baseHorizon );
-  extra.insert( QStringLiteral( "stale" ), doc.binding.stale );
-  if ( !doc.binding.staleReason.isEmpty() )
-    extra.insert( QStringLiteral( "staleReason" ), doc.binding.staleReason );
-  extra.insert( QStringLiteral( "source_count" ), doc.sources.size() );
-  extra.insert( QStringLiteral( "sink_count" ), doc.sinks.size() );
-  if ( !doc.title.isEmpty() )
-    extra.insert( QStringLiteral( "title" ), doc.title );
-  if ( !doc.crsWkt.isEmpty() )
-    extra.insert( QStringLiteral( "crs_wkt" ), doc.crsWkt );
-  return extra;
-}
-
-FrameworkBinding bindingFromCatalogExtra( const QVariantMap &extra )
-{
-  FrameworkBinding b;
-  b.frameworkAssetId = extra.value( QStringLiteral( "frameworkAssetId" ) ).toString();
-  b.frameworkVersionId = extra.value( QStringLiteral( "frameworkVersionId" ) ).toString();
-  b.unitId = extra.value( QStringLiteral( "unitId" ) ).toString();
-  b.unitPath = extra.value( QStringLiteral( "unitPath" ) ).toString();
-  b.topHorizon = extra.value( QStringLiteral( "topHorizon" ) ).toString();
-  b.baseHorizon = extra.value( QStringLiteral( "baseHorizon" ) ).toString();
-  b.stale = extra.value( QStringLiteral( "stale" ) ).toBool();
-  b.staleReason = extra.value( QStringLiteral( "staleReason" ) ).toString();
-  return b;
 }
 
 } // namespace SourceSink

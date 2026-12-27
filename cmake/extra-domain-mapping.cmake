@@ -151,6 +151,7 @@ target_sources(paleo_wf_propertymodel_obj PRIVATE
 )
 target_sources(paleo_wf_sourcesink_obj PRIVATE
   src/workflow/sourcesinkworkflow.cpp
+  src/workflow/sourcesinkworkflow_unit.cpp
   src/workflow/sourcesinkworkflow.h
 )
 target_sources(paleo_wf_facies_obj PRIVATE

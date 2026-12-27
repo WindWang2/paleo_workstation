@@ -146,6 +146,15 @@ bool prepare(DataCatalog *catalog, const QString &projectDir, const QString &sta
     return false;
   }
   CatalogVersion raw = oldRaw;
+  const auto activeUnit = existingAsset.isEmpty()
+      ? request.unitSelection
+      : paleo::strat::fromMap(current.extra.value(QStringLiteral("unitSelection")).toMap());
+  const QString effectiveHorizon = activeUnit.isValid()
+      ? paleo::strat::analysisLayerKey(activeUnit)
+      : horizon;
+  const QString unitDisplay = activeUnit.isValid()
+      ? paleo::strat::unitDisplayPath(activeUnit)
+      : QString();
   if (!reuse)
   {
     raw = {};
@@ -157,7 +166,13 @@ bool prepare(DataCatalog *catalog, const QString &projectDir, const QString &sta
     raw.path = relative;
     raw.fileName = name;
     raw.sourceUri = sourceUri;
-    metadata.insert("horizon", horizon);
+    metadata.insert("horizon", effectiveHorizon);
+    if (activeUnit.isValid())
+    {
+      metadata.insert(QStringLiteral("unitSelection"), paleo::strat::toMap(activeUnit));
+      metadata.insert(QStringLiteral("unit_display_name"), unitDisplay);
+      metadata.insert(QStringLiteral("strat_level"), activeUnit.isSecondaryInterval() ? 2 : 1);
+    }
     if (!request.titleOverride.trimmed().isEmpty())
       metadata.insert("title", request.titleOverride.trimmed());
     metadata.insert("paleomap", true);
@@ -230,7 +245,13 @@ bool prepare(DataCatalog *catalog, const QString &projectDir, const QString &sta
   }
   if (!converted.isEmpty())
   {
-    converted.insert("horizon", horizon);
+    converted.insert("horizon", effectiveHorizon);
+    if (activeUnit.isValid())
+    {
+      converted.insert(QStringLiteral("unitSelection"), paleo::strat::toMap(activeUnit));
+      converted.insert(QStringLiteral("unit_display_name"), unitDisplay);
+      converted.insert(QStringLiteral("strat_level"), activeUnit.isSecondaryInterval() ? 2 : 1);
+    }
     converted.insert("kind", "existing_paleomap");
     converted.insert("paleomap", true);
     converted.insert("group", "05_PaleoMap");

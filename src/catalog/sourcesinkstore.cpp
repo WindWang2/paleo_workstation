@@ -802,16 +802,25 @@ paleo::Result<SystemDocument> SourceSinkStore::load( const QString &assetId ) co
   if ( doc.title.isEmpty() )
     doc.title = asset.displayName;
 
-  // 对照当前地层格架检测单元改名/删除（保留原 unitPath 供显示并标记 stale）。
-  SequenceFramework::FrameworkStore fwStore( m_catalog, m_projectDir );
-  SequenceFramework::Framework currentFw;
-  QString fwErr;
-  const QString currentFwAssetId = fwStore.assetId();
-  const QString currentFwVerId = currentFwAssetId.isEmpty()
-                                     ? QString()
-                                     : m_catalog->currentVersion( currentFwAssetId ).id;
-  if ( fwStore.load( &currentFw, &fwErr ) )
-    refreshFrameworkBinding( &doc.binding, currentFw, currentFwAssetId, currentFwVerId );
+  // 直接绑定两级地震层段的文档不走 SequenceFramework 刷新（否则无手工格架时会误标 stale）。
+  if ( doc.binding.isStratigraphicUnit() )
+  {
+    doc.binding.stale = false;
+    doc.binding.staleReason.clear();
+  }
+  else
+  {
+    // 对照当前地层格架检测单元改名/删除（保留原 unitPath 供显示并标记 stale）。
+    SequenceFramework::FrameworkStore fwStore( m_catalog, m_projectDir );
+    SequenceFramework::Framework currentFw;
+    QString fwErr;
+    const QString currentFwAssetId = fwStore.assetId();
+    const QString currentFwVerId = currentFwAssetId.isEmpty()
+                                       ? QString()
+                                       : m_catalog->currentVersion( currentFwAssetId ).id;
+    if ( fwStore.load( &currentFw, &fwErr ) )
+      refreshFrameworkBinding( &doc.binding, currentFw, currentFwAssetId, currentFwVerId );
+  }
 
   return paleo::Result<SystemDocument>::ok( std::move( doc ) );
 }
@@ -897,7 +906,9 @@ paleo::Result<SaveResult> SourceSinkStore::saveVersion( const QString &existingA
     ver.parentVersionIds = { prev.id };
 
   QVariantMap extra = bindingToCatalogExtra( toSave );
-  if ( !toSave.binding.topHorizon.isEmpty() )
+  if ( toSave.binding.isStratigraphicUnit() )
+    extra.insert( QStringLiteral( "horizon" ), toSave.binding.analysisKey() );
+  else if ( !toSave.binding.topHorizon.isEmpty() )
     extra.insert( QStringLiteral( "horizon" ), toSave.binding.topHorizon );
   if ( !mapExports.isEmpty() )
     extra.insert( QStringLiteral( "map_exports" ), mapExports );

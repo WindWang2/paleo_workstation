@@ -41,6 +41,10 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
 
     SourceSinkWorkflow *workflow() const { return m_wf; }
 
+    // 注入当前选中的两级地震层段查询器（优先于传统 SequenceFramework 格架）。
+    void setStratigraphicUnitProvider( std::function<paleo::strat::UnitSelection()> provider );
+    paleo::strat::UnitSelection activeStratigraphicUnit() const;
+    void onActiveStratigraphicUnitChanged( const paleo::strat::UnitSelection &unit );
     // 注入当前选中的地层格架单元查询器（例如来自 SequenceFrameworkPanel::currentUnitId）。
     void setFrameworkUnitProvider( std::function<QString()> provider );
     void setSeismicMarkerProvider( std::function<QVector<SeismicMarkerSeed>()> provider );
@@ -50,6 +54,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
 
     // 程序化入口（按钮与测试共用）
     paleo::VoidResult createOrOpenForUnit( const QString &unitId );
+    paleo::VoidResult createOrOpenForStratigraphicUnit( const paleo::strat::UnitSelection &unit );
     paleo::VoidResult openAsset( const QString &assetId );
     paleo::VoidResult startDrawSource();
     paleo::VoidResult startDrawSink();
@@ -92,6 +97,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
   signals:
     void statusMessage( const QString &text );
     void documentChanged();
+    void stratigraphicUnitChanged();
     void versionCommitted( const QString &assetId, const QString &versionId );
     void drawingStateChanged( bool active );
     void editModeChanged( bool active );
@@ -107,6 +113,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
     SourceSinkWorkflow *m_wf = nullptr;
     SourceSinkCanvasToolHost *m_toolHost = nullptr;
     QPointer<QgisCanvasController> m_canvasCtl;
+    std::function<paleo::strat::UnitSelection()> m_stratUnitProvider;
     std::function<QString()> m_unitProvider;
     std::function<QVector<SeismicMarkerSeed>()> m_markerProvider;
     std::function<void( const QString &, const QString &, const QPointF &, double )> m_originJumpHandler;

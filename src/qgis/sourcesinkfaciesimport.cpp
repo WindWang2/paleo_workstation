@@ -422,6 +422,8 @@ struct CatalogLayerMatch
   QString versionId;
   QString mapTitle;
   QVariantList schema;
+  QString horizon;
+  paleo::strat::UnitSelection unitSelection;
 };
 
 CatalogLayerMatch resolveCatalogProvenance( QgsVectorLayer *vl,
@@ -466,6 +468,8 @@ CatalogLayerMatch resolveCatalogProvenance( QgsVectorLayer *vl,
       out.versionId = ref.id;
       out.mapTitle = ref.extra.value( QStringLiteral( "title" ), asset.displayName ).toString();
       out.schema = ref.extra.value( QStringLiteral( "facies" ) ).toList();
+      out.horizon = ref.extra.value( QStringLiteral( "horizon" ) ).toString();
+      out.unitSelection = paleo::strat::fromMap( ref.extra.value( QStringLiteral( "unitSelection" ) ).toMap() );
       return out;
     }
   }
@@ -675,6 +679,8 @@ paleo::Result<QVector<SelectedFaciesSinkSeed>> extractSinksFromSelectedFacies(
     seed.origin.featureUid = featureUid;
     seed.origin.faciesCode = faciesCode;
     seed.origin.faciesName = faciesName;
+    seed.sourceHorizon = match.horizon;
+    seed.sourceUnit = match.unitSelection;
     seeds.append( std::move( seed ) );
   }
 

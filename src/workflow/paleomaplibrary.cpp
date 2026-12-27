@@ -55,7 +55,8 @@ QStringList declareMaps(DataCatalog *catalog, QgisLayerService *layers) {
       if (!v.extra.value("spatial").toBool()) continue;
       LayerDeclaration d; d.layerId = v.extra.value("layer_id", "paleomap." + v.id).toString(); d.horizon = v.extra.value("horizon").toString();
       d.type = v.extra.value("source_type").toString(); d.source = catalog->versionFilePath(v) + v.extra.value("source_suffix").toString();
-      d.title = QObject::tr("%1 · %2 · v%3").arg(d.horizon, v.extra.value("title", asset.displayName).toString()).arg(v.versionNumber); d.group = "05_PaleoMap";
+      const QString displayUnit = v.extra.value(QStringLiteral("unit_display_name"), d.horizon).toString();
+      d.title = QObject::tr("%1 · %2 · v%3").arg(displayUnit, v.extra.value("title", asset.displayName).toString()).arg(v.versionNumber); d.group = "05_PaleoMap";
       QString why; if (!layers->declare(d, &why)) errors << why;
     }
   }
@@ -67,9 +68,11 @@ paleo::Result<PaleoTask *> importMaps(DataCatalog *catalog, QgisLayerService *la
   const auto rejected = []( const QString &message ) {
     return paleo::Result<PaleoTask *>::error( QStringLiteral( "paleomap.import_rejected" ), message );
   };
-  if (!catalog || !catalog->isOpen() || catalog->refusesWrites() || !tasks || (request.assetIds.isEmpty() && !isMappingHorizon(request.horizon)) ||
+  const bool hasValidUnit = request.unitSelection.isValid();
+  if (!catalog || !catalog->isOpen() || catalog->refusesWrites() || !tasks ||
+      (request.assetIds.isEmpty() && !hasValidUnit && !isMappingHorizon(request.horizon)) ||
       (!request.assetIds.isEmpty() && (!request.files.isEmpty() || !request.folder.isEmpty())))
-    return rejected(QObject::tr("请先打开可写工程并选择图件所属层位"));
+    return rejected(QObject::tr("请先打开可写工程并选择图件所属层位或层段"));
   const auto recyclePath = paleo::dataopsSidecarPath(catalog, "recycle_bin.json");
   bool readable = false;
   const auto recycled = paleo::readJsonFile(recyclePath, "paleomap recycle", &readable).object();
@@ -109,10 +112,16 @@ paleo::Result<PaleoTask *> importMaps(DataCatalog *catalog, QgisLayerService *la
           ? cat->versionById(current.extra.value("source_raw_version_id").toString()) : current;
       const auto path = existing.isEmpty() ? files[i] : DataCatalog::resolvedVersionPath(directory, raw);
       if (existing.isEmpty() && path.startsWith(QDir(directory).filePath("artifacts/"))) continue;
+      const auto existingUnit = existing.isEmpty()
+          ? request.unitSelection
+          : paleo::strat::fromMap(current.extra.value(QStringLiteral("unitSelection")).toMap());
+      const bool useExplicitUnit = existing.isEmpty() && request.unitSelection.isValid();
       const auto horizon = existing.isEmpty()
-          ? (request.inferHorizons ? PaleoMapFiles::inferredHorizon(path, horizons, request.horizon) : request.horizon)
+          ? (useExplicitUnit
+                 ? paleo::strat::analysisLayerKey(request.unitSelection)
+                 : (request.inferHorizons ? PaleoMapFiles::inferredHorizon(path, horizons, request.horizon) : request.horizon))
           : current.extra.value("horizon").toString();
-      if (!existing.isEmpty() && (path.isEmpty() || !isMappingHorizon(horizon)))
+      if (!existing.isEmpty() && (path.isEmpty() || (!isMappingHorizon(horizon) && !existingUnit.isValid())))
       { job->result.errors << QObject::tr("图件 %1 缺少有效原件或层位，未整理").arg(existing); continue; }
       QString error; PaleoMapImport::Prepared result;
       if (!PaleoMapImport::prepare(cat, directory, job->stage->path(), path, horizon, request, cancelled, &result,
@@ -269,16 +278,33 @@ StoreEditedResult storeEdited(DataCatalog *catalog, QgisLayerService *layers,
 
   const QString horizon = edited.extra.value(QStringLiteral("horizon"),
                                              sourceVer.extra.value(QStringLiteral("horizon"))).toString();
+  const auto unitMap = edited.extra.contains(QStringLiteral("unitSelection"))
+      ? edited.extra.value(QStringLiteral("unitSelection")).toMap()
+      : sourceVer.extra.value(QStringLiteral("unitSelection")).toMap();
+  const auto unitSel = paleo::strat::fromMap(unitMap);
+  QString unitDisplay = edited.extra.value(QStringLiteral("unit_display_name"),
+                                           sourceVer.extra.value(QStringLiteral("unit_display_name"))).toString();
+  if (unitDisplay.isEmpty() && unitSel.isValid())
+    unitDisplay = paleo::strat::unitDisplayPath(unitSel);
+  if (unitDisplay.isEmpty())
+    unitDisplay = horizon;
   QString title = request.titleOverride.trimmed();
   if (title.isEmpty()) {
     title = createNew
                 ? edited.extra.value(QStringLiteral("title"),
-                                     QObject::tr("%1 · 修订古地理图").arg(horizon)).toString()
+                                     QObject::tr("%1 · 修订古地理图").arg(unitDisplay)).toString()
                 : sourceVer.extra.value(QStringLiteral("title"), existingAsset.displayName).toString();
   }
 
   QVariantMap extra = edited.extra;
   extra.insert(QStringLiteral("horizon"), horizon);
+  if (unitSel.isValid()) {
+    extra.insert(QStringLiteral("unitSelection"), paleo::strat::toMap(unitSel));
+    extra.insert(QStringLiteral("unit_display_name"), unitDisplay);
+    extra.insert(QStringLiteral("strat_level"), unitSel.isSecondaryInterval() ? 2 : 1);
+  } else if (!unitDisplay.isEmpty() && unitDisplay != horizon) {
+    extra.insert(QStringLiteral("unit_display_name"), unitDisplay);
+  }
   extra.insert(QStringLiteral("kind"), QStringLiteral("existing_paleomap"));
   extra.insert(QStringLiteral("paleomap"), true);
   extra.insert(QStringLiteral("group"), QStringLiteral("05_PaleoMap"));

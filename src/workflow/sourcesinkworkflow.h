@@ -33,6 +33,7 @@ namespace SourceSink
 {
 
 class SourceSinkNativeSession;
+struct SelectedFaciesSinkSeed;
 
 struct PALEO_DOMAIN_MAPPING_WF_EXPORT CommitResult
 {
@@ -87,9 +88,14 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
     QString activeWorkingCopyPath() const { return m_workingCopyPath; }
     const SystemDocument &document() const { return m_doc; }
 
-    // 新建或打开指定格架单元的源汇系统（每格架单元一份文档）。
+    // 新建或打开指定格架单元/两级地震层段的源汇系统（每单元一份文档）。
     paleo::VoidResult createOrOpenForUnit( const QString &unitId );
+    paleo::VoidResult createOrOpenForStratigraphicUnit( const paleo::strat::UnitSelection &unit );
     paleo::VoidResult openAsset( const QString &assetId );
+    void closeActiveDocumentIfClean();
+
+    static paleo::VoidResult checkFaciesSinkUnitCompatibility(
+        const SystemDocument &doc, const SelectedFaciesSinkSeed &seed );
 
     // 源/汇编辑（均写入工作副本并刷新图层；只读工程拒绝）。
     paleo::Result<QString> addSource( const QPointF &localPoint, double azimuthDeg,

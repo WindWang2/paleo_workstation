@@ -55,6 +55,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkInspectorWidget : public QWidge
 
     QLabel *m_titleLabel = nullptr;
     QLabel *m_unitLabel = nullptr;
+    QPushButton *m_bindCurrentUnitBtn = nullptr;
     QPushButton *m_drawSourceBtn = nullptr;
     QPushButton *m_drawSinkBtn = nullptr;
     QPushButton *m_importSeismicBtn = nullptr;

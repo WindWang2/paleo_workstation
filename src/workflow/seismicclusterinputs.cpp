@@ -36,6 +36,7 @@ QVariantList seismicClusterCalibrationSources(DataCatalog *catalog,const QString
     if(unit.isValid()){
       const auto source=analysisResultUnitSelection(catalog,*it);
       if(!source.isValid()||source.schemeId!=unit.schemeId||source.intervalId!=unit.intervalId||
+          source.secondaryTop!=unit.secondaryTop||source.secondaryBottom!=unit.secondaryBottom||
           source.subIntervalId!=unit.subIntervalId||source.aggregate!=unit.aggregate||extra.value("stale").toBool())continue;
       if(intervals) {
         if(!paleo::strat::analysisUnitGeometryCurrentFor(project,source,paleo::strat::AnalysisGeometryDependency::WellRange,

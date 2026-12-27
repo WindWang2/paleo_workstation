@@ -147,7 +147,10 @@ bool WellSectionMapBand::ensureBoundsVisibleIfOutside(
       return false;
     }
   }
-  if (!bbox.isFinite() || bbox.isEmpty())
+  // QGIS 把单轴零跨度的包围盒判为 empty，但正东西/正南北向剖面天然零高/零宽——
+  // 下面的 padX/padY 会用 minPad 补足跨度，不能在这里 fail-closed，否则视野外的
+  // 正交剖面永远不再自动定位。只有 null/非有限/反向盒才是变换失败后的垃圾。
+  if (!bbox.isFinite() || bbox.isNull() || bbox.width() < 0.0 || bbox.height() < 0.0)
     return false;
   const QgsRectangle cur = m_canvas->extent();
   if (!cur.isEmpty() && cur.intersects(bbox))

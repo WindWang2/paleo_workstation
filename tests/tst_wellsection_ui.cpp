@@ -2289,6 +2289,25 @@ class TestWellSectionUi : public QObject
       QVERIFY(canvas.extent() == before);
     }
 
+    void mapBandAxisAlignedSectionStillAutoLocates() {
+      // 正东西/正南北向剖面的包围盒单轴跨度为零，QGIS 将其判为 empty——但 padding
+      // 本就用 minPad 补足跨度，不能把零跨当失败，否则视野外的正交剖面不再自动定位。
+      QgsMapCanvas canvas;
+      canvas.resize(400, 300);
+      canvas.show();
+      canvas.setExtent(QgsRectangle(0.0, 0.0, 100.0, 100.0));
+
+      WellSectionMapBand band(&canvas);
+      // 正东西向（零高）：视野外必须定位过去。
+      QVERIFY(band.ensureBoundsVisibleIfOutside(10000.0, 5000.0, 10100.0, 5000.0));
+      QVERIFY(canvas.extent().intersects(QgsRectangle(10000.0, 5000.0, 10100.0, 5000.0)));
+
+      canvas.setExtent(QgsRectangle(0.0, 0.0, 100.0, 100.0));
+      // 正南北向（零宽）：同样必须定位。
+      QVERIFY(band.ensureBoundsVisibleIfOutside(20000.0, 8000.0, 20000.0, 8100.0));
+      QVERIFY(canvas.extent().intersects(QgsRectangle(20000.0, 8000.0, 20000.0, 8100.0)));
+    }
+
     void wellSectionViewPublishesFootprintAndBandCompanionMode() {
       QTemporaryDir tmp;
       QVERIFY(tmp.isValid());

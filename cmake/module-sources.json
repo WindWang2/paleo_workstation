@@ -2643,8 +2643,12 @@
       ],
       "links": [
         "paleo_deps",
+        "paleo_qgis_map",
         "paleo_seismic_sbm_facade",
-        "paleo_ui_deps"
+        "paleo_services_preview",
+        "paleo_store",
+        "paleo_ui_deps",
+        "paleo_workflow_seismic"
       ]
     },
     "paleo_ui_shortcuts_obj": {

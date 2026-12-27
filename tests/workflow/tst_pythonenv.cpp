@@ -8,6 +8,11 @@
 #include <QCryptographicHash>
 #include <QScopeGuard>
 
+#ifdef Q_OS_UNIX
+#include <csignal>
+#include <unistd.h>
+#endif
+
 #include "../src/services/pythonenv.h"
 #include "../src/workflow/mamcltool.h"
 
@@ -231,6 +236,52 @@ class TestPythonEnv : public QObject
       qunsetenv("PALEO_PYTHON");
 #else
       QSKIP("hanging stub interpreter is Unix-specific");
+#endif
+    }
+
+    // #1659：取消不能只 terminate 直接子进程。假解释器扇出一个忽略 SIGTERM
+    // 的后代；递进回收必须走到整组 SIGKILL，stepFinished 后不得留下写 venv 的孤儿。
+    void cancelReapsWholeProcessTree()
+    {
+#ifdef Q_OS_UNIX
+      QTemporaryDir tmp;
+      const QString childPidPath = tmp.filePath(QStringLiteral("child.pid"));
+      const QString script = QStringLiteral(
+          "#!/bin/sh\n"
+          "sh -c 'echo $$ > \"$1\"; trap \"\" TERM; while :; do sleep 1; done' sh '%1' &\n"
+          "exec sleep 300\n").arg(childPidPath);
+      const QString hanger = writeStub(tmp.path(), QStringLiteral("tree-hanger"), script);
+      QVERIFY(!hanger.isEmpty());
+      qputenv("PALEO_PYTHON", hanger.toUtf8());
+      const auto restorePython = qScopeGuard([] { qunsetenv("PALEO_PYTHON"); });
+      PythonEnvService env(tmp.path());
+      QSignalSpy stepSpy(&env, &PythonEnvService::stepFinished);
+      env.createVenv(QStringLiteral("t"));
+      QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(childPidPath), 5000);
+      QFile pidFile(childPidPath);
+      QVERIFY(pidFile.open(QIODevice::ReadOnly));
+      const qint64 childPid = QString::fromUtf8(pidFile.readAll()).trimmed().toLongLong();
+      QVERIFY(childPid > 0);
+      QCOMPARE(::kill(static_cast<pid_t>(childPid), 0), 0);
+
+      env.cancel();
+      QVERIFY2(stepSpy.wait(15000), "cancelled process step never finished");
+      QCOMPARE(stepSpy.takeFirst().at(1).toBool(), false);
+      // kill(pid,0) 对僵尸仍成功；ctest/PID1 可能在测试进程退出后才收养回收。
+      // 僵尸已不能再写 venv，与不存在一样满足无孤儿工作负载断言。
+      const auto processReaped = []( qint64 pid ) {
+        if ( ::kill( static_cast<pid_t>( pid ), 0 ) != 0 )
+          return true;
+        QFile stat( QStringLiteral( "/proc/%1/stat" ).arg( pid ) );
+        if ( !stat.open( QIODevice::ReadOnly ) )
+          return false;
+        const QByteArray text = stat.readAll();
+        const qsizetype closeParen = text.lastIndexOf( ')' );
+        return closeParen >= 0 && closeParen + 2 < text.size() && text[closeParen + 2] == 'Z';
+      };
+      QTRY_VERIFY_WITH_TIMEOUT(processReaped(childPid), 5000);
+#else
+      QSKIP("process-group orphan assertion is Unix-specific");
 #endif
     }
 

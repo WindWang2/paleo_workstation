@@ -29,12 +29,14 @@ namespace {
 bool pointGrid(const data::SeismicCoordinateRange& g,double x,double y,int& il,int& xl){
  // #1381：号域非恒定正步长时 axisStep 为 0，inlineMin+索引*0 会把每口直井都
  // 映射到最小线号——号域无法线性还原则直井取道不可定位（宁失败不读错道）。
- if(!g.affineValid||g.corners.size()!=4||g.inlineStep<=0||g.crosslineStep<=0)return false;
+ if(!g.affineValid||g.corners.size()!=4||g.inlineStep<=0||g.crosslineStep<=0||
+    !std::isfinite(x)||!std::isfinite(y))return false;
  const auto& p=g.corners[0];const double ax=(g.corners[3].x-p.x)/std::max(1,g.inlineCount-1);
  const double ay=(g.corners[3].y-p.y)/std::max(1,g.inlineCount-1);
  const double bx=(g.corners[1].x-p.x)/std::max(1,g.crosslineCount-1),by=(g.corners[1].y-p.y)/std::max(1,g.crosslineCount-1);
- const double det=ax*by-ay*bx;if(std::abs(det)<1e-12)return false;
+ const double det=ax*by-ay*bx;if(!std::isfinite(det)||std::abs(det)<1e-12)return false;
  const double a=((x-p.x)*by-(y-p.y)*bx)/det,b=(ax*(y-p.y)-ay*(x-p.x))/det;
+ if(!std::isfinite(a)||!std::isfinite(b))return false;
  if(a<-.5||a>g.inlineCount-.5||b<-.5||b>g.crosslineCount-.5)return false;
  il=g.inlineMin+std::clamp(int(std::llround(a)),0,g.inlineCount-1)*g.inlineStep;
  xl=g.crosslineMin+std::clamp(int(std::llround(b)),0,g.crosslineCount-1)*g.crosslineStep;return true;

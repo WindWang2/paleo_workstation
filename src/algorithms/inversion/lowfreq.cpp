@@ -42,6 +42,7 @@ bool movingCell(const LowFreqModelInput& in,double x,double y,int* il,int* xl){
   if(!std::isfinite(x)||!std::isfinite(y))return false;
   const double dx=x-in.originX,dy=y-in.originY;
   const double det=in.ilStepX*in.xlStepY-in.ilStepY*in.xlStepX;
+  if(!std::isfinite(det))return false;
   double a=0,b=0;
   if(std::abs(det)>1e-12){a=(dx*in.xlStepY-dy*in.xlStepX)/det;b=(in.ilStepX*dy-in.ilStepY*dx)/det;}
   else {
@@ -50,6 +51,7 @@ bool movingCell(const LowFreqModelInput& in,double x,double y,int* il,int* xl){
     if(length2<=1e-12){if(std::hypot(dx,dy)>1e-6)return false;}
     else {const double f=(dx*vx+dy*vy)/length2;if(std::abs(dx*vy-dy*vx)>length2*.5)return false;if(alongInline)a=f;else b=f;}
   }
+  if(!std::isfinite(a)||!std::isfinite(b))return false;
   if(a<-.5||a>in.nIl-.5||b<-.5||b>in.nXl-.5)return false;
   *il=std::clamp(int(std::llround(a)),0,in.nIl-1);*xl=std::clamp(int(std::llround(b)),0,in.nXl-1);return true;
 }

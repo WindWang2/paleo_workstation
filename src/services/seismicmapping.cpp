@@ -54,7 +54,7 @@ SurveyGridGeometry SurveyGridGeometry::fromHorizonHeader( const HorizonHeader &h
   const double det = g.a * g.d - g.b * g.c;
   const bool finite = std::isfinite( g.a ) && std::isfinite( g.b ) &&
                       std::isfinite( g.c ) && std::isfinite( g.d );
-  g.valid = finite && std::fabs( det ) > 1e-12;
+  g.valid = finite && std::isfinite( det ) && std::fabs( det ) > 1e-12;
   return g;
 }
 
@@ -102,6 +102,26 @@ bool SurveyGridGeometry::xyToInlineXline( double x, double y, int *inlineNo, int
   }
   double ci = 0.0, cx = 0.0;
   xyToInlineXlineContinuous( x, y, &ci, &cx );
+  // 连续解先在 double 域判「网缘半道」范围：Inf/NaN 或整数不可表示的
+  // 巨大值绝不能先进入 lround/int（缩窄转换行为依赖平台）。
+  const double inlineHalfStep = 0.5 * inlineStep;
+  const double xlineHalfStep = 0.5 * xlineStep;
+  const bool insideContinuous =
+      std::isfinite( ci ) && std::isfinite( cx ) &&
+      ci >= inlineMin - inlineHalfStep && ci <= inlineMax + inlineHalfStep &&
+      cx >= xlineMin - xlineHalfStep && cx <= xlineMax + xlineHalfStep;
+  if ( !insideContinuous )
+  {
+    // 超网明确失败，绝不夹取（§40 依赖契约：调用方拿到的是失败而非边界值）。
+    setReason( reason, QStringLiteral( "坐标 (%1,%2) 超出测网 [inline %3–%4 × crossline %5–%6]" )
+                             .arg( x, 0, 'f', 2 )
+                             .arg( y, 0, 'f', 2 )
+                             .arg( inlineMin )
+                             .arg( inlineMax )
+                             .arg( xlineMin )
+                             .arg( xlineMax ) );
+    return false;
+  }
   // R3-7：按线号步长吸附到实际存在的格线（步长 1 时与旧式 lround 逐位一致）。
   const int inl = inlineStep > 1
       ? p1Inline + inlineStep * static_cast<int>( std::lround( ( ci - p1Inline ) / inlineStep ) )
@@ -111,7 +131,6 @@ bool SurveyGridGeometry::xyToInlineXline( double x, double y, int *inlineNo, int
       : static_cast<int>( std::lround( cx ) );
   if ( !inlineXlineInside( inl, xl ) )
   {
-    // 超网明确失败，绝不夹取（§40 依赖契约：调用方拿到的是失败而非边界值）。
     setReason( reason, QStringLiteral( "坐标 (%1,%2) 超出测网 [inline %3–%4 × crossline %5–%6]" )
                              .arg( x, 0, 'f', 2 )
                              .arg( y, 0, 'f', 2 )

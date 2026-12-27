@@ -105,6 +105,8 @@ private slots:
   void movingLayerMembershipUsesLocalHorizon();
   // #1377：轨迹格层位缺失回退层平均 TWT（与直井同口径），有限样不再整段丢弃
   void movingMissingHorizonFallsBackToLayerMean();
+  // #1656：轨迹样反解出 NaN 时必须在取整前丢弃，不得吸附到 0 号格。
+  void movingCellRejectsNonFiniteInverseBeforeRounding();
 };
 
 void TestInversionLowFreq::movingWellUsesActualSamplePosition(){
@@ -154,6 +156,30 @@ void TestInversionLowFreq::movingMissingHorizonFallsBackToLayerMean(){
   QVERIFY2(std::isfinite(rm.layerImpedance[k]),"回退后不得再有缺失层");
   QVERIFY(std::fabs(double(rm.layerImpedance[k])-double(rv.layerImpedance[k]))<1e-3);
  }
+}
+
+void TestInversionLowFreq::movingCellRejectsNonFiniteInverseBeforeRounding()
+{
+  LowFreqModelInput in;
+  in.nIl = 1;
+  in.nXl = 1;
+  in.nS = 10;
+  in.dtMs = 2.0;
+  in.ilStepX = 1e154;
+  in.ilStepY = 1e154;
+  in.xlStepX = 1e154;
+  in.xlStepY = 1.0000000000000002e154;
+  LowFreqWellTrace moving;
+  moving.impedance.assign(10, 5000.0f);
+  moving.xSamples.assign(10, 1e155);
+  moving.ySamples.assign(10, 1e155);
+  in.wells = {moving};
+  in.horizons.push_back({"far", std::vector<float>(1, 1000000.0f)});
+  const LowFreqModelResult result = lowFreqImpedance(in);
+  QVERIFY(result.ok);
+  QCOMPARE(result.layerImpedance.size(), size_t(2));
+  QVERIFY2(!std::isfinite(result.layerImpedance[0]),
+           "非有限连续反解必须先失败，不能经 llround 吸附进 0 号格");
 }
 
 void TestInversionLowFreq::layeredAtWellMatchesWellLowFreq()

@@ -1,5 +1,6 @@
 // 层：数据
 #include "pythonenv.h"
+#include "scriptprocessscope.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -8,11 +9,18 @@
 #include <QStandardPaths>
 #include <QTimer>
 
+#ifdef Q_OS_UNIX
+#include <csignal>
+#include <unistd.h>
+#endif
+
 namespace
 {
   // 取消/超时的优雅退出窗口：terminate 后给 pip/venv 清理机会，仍未退出
   // 再 kill（对照 scriptrunner 的递进击杀）。
   constexpr int kKillGraceMs = 2000;
+  // Windows：主进程先退后给 Job 内残留后代的有界收敛窗口（同 scriptrunner）。
+  constexpr int kTreeReapMs = 3000;
 } // namespace
 
 // 层：数据
@@ -42,8 +50,19 @@ PythonEnvService::~PythonEnvService()
     // finished/errorOccurred 槽（半销毁对象上 emit 是 UB），且析构后上层也
     // 不该再收到 busyChanged/stepFinished。
     disconnect( m_proc, nullptr, this, nullptr );
+    clearProcessLaunchModifier( m_proc );
+#ifdef Q_OS_UNIX
+    if ( m_pid > 0 )
+      ::kill( -m_pid, SIGKILL );
+#endif
+    if ( m_scope )
+    {
+      m_scope->terminateTree();
+      m_scope->waitForTreeIdle( kTreeReapMs );
+    }
     m_proc->kill();
     m_proc->waitForFinished( 3000 );
+    m_scope.reset();
   }
 }
 
@@ -131,8 +150,16 @@ void PythonEnvService::startStep( const QString &step, const QString &program,
   m_step = step;
   m_cancelRequested = false;
   m_timedOut = false;
+  m_pid = 0;
   m_proc = new QProcess( this );
+  m_scope = std::make_unique<ScriptProcessScope>();
   m_proc->setProcessChannelMode( QProcess::SeparateChannels );
+#ifdef Q_OS_UNIX
+  // 独立进程组：取消/超时时整组回收 pip/venv 扇出的后代，不留孤儿。
+  m_proc->setChildProcessModifier( [] { ::setsid(); } );
+#endif
+  // Windows：创建时 Job 归属；Unix 为 no-op（进程组语义见上）。
+  m_scope->configure( *m_proc );
   // Python 3 子进程 IO 统一 UTF-8（#479）：pip/venv 的管道输出编码钉死，
   // 宿主侧统一 fromUtf8——Windows 非 UTF-8 locale 下中文不再乱码。
   auto env = QProcessEnvironment::systemEnvironment();
@@ -150,6 +177,30 @@ void PythonEnvService::startStep( const QString &step, const QString &program,
     for ( const QString &line : lines )
       emit outputLine( line.trimmed() );
   } );
+  connect( m_proc, &QProcess::started, this, [this] {
+    if ( !m_proc )
+      return;
+    m_pid = m_proc->processId();
+    // start 刚排队即被取消/超时：pid 就位后补齐进程组/树终止，避免
+    // terminate 在 pid==0 时落空后只剩延迟 kill 作用于直接子进程。
+    if ( ( m_cancelRequested || m_timedOut ) && m_pid > 0 )
+    {
+      const bool graceElapsed = m_killTimer && !m_killTimer->isActive();
+#ifdef Q_OS_UNIX
+      ::kill( -m_pid, graceElapsed ? SIGKILL : SIGTERM );
+      if ( graceElapsed )
+        m_proc->kill();
+#else
+      if ( graceElapsed )
+      {
+        m_scope->terminateTree();
+        m_proc->kill();
+      }
+      else
+        m_proc->terminate();
+#endif
+    }
+  } );
   // FailedToStart 排队送达（scriptrunner 同款）：Windows 上 CreateProcess
   // 失败在 start() 内同步发 errorOccurred，直连会在 start() 返回前把
   // m_proc 置空——随后 new QTimer(m_proc) 得到无父定时器（每次失败泄漏
@@ -161,8 +212,11 @@ void PythonEnvService::startStep( const QString &step, const QString &program,
           return;
         const QString step = m_step;
         const QString program = m_proc->program();
+        clearProcessLaunchModifier( m_proc );
         m_proc->deleteLater();
         m_proc = nullptr;
+        m_scope.reset();
+        m_pid = 0;
         if ( m_killTimer )
         {
           m_killTimer->stop();
@@ -179,8 +233,20 @@ void PythonEnvService::startStep( const QString &step, const QString &program,
            [this]( int exitCode, QProcess::ExitStatus status ) {
              const QString step = m_step;
              const QString program = m_proc->program();
+             clearProcessLaunchModifier( m_proc );
+#ifdef Q_OS_UNIX
+             // finished 可能先于优雅窗口到期：主进程退出不代表后代已退。
+             // 组 id 在成员存活期间不可复用，SIGKILL 只命中本步骤进程组。
+             if ( m_pid > 0 )
+               ::kill( -m_pid, SIGKILL );
+#endif
+             const bool treeReclaimed = m_scope ? m_scope->reclaim( kTreeReapMs ) : true;
+             if ( !treeReclaimed )
+               qWarning( "pythonenv: process tree still busy after reclamation" );
              m_proc->deleteLater();
              m_proc = nullptr;
+             m_scope.reset();
+             m_pid = 0;
              if ( m_killTimer )
              {
                m_killTimer->stop();
@@ -198,6 +264,8 @@ void PythonEnvService::startStep( const QString &step, const QString &program,
                message = tr( "已取消：%1" ).arg( program );
              else
                message = tr( "%1 退出码 %2" ).arg( program ).arg( exitCode );
+             if ( !treeReclaimed )
+               message = tr( "无法确认 Python 进程树已完成清理：%1" ).arg( program );
              const bool ok = message.isEmpty();
              emit stepFinished( step, ok, message );
              emit busyChanged( false );
@@ -232,12 +300,29 @@ void PythonEnvService::terminateGracefully()
 {
   if ( !m_proc || m_killTimer )
     return;
+  const qint64 pid = m_pid > 0 ? m_pid : m_proc->processId();
+#ifdef Q_OS_UNIX
+  if ( pid > 0 )
+    ::kill( -pid, SIGTERM ); // 整组：pip/venv 拉起的后代一并收到
+  else
+    m_proc->terminate();
+#else
   m_proc->terminate();
+#endif
   m_killTimer = new QTimer( this );
   m_killTimer->setSingleShot( true );
   connect( m_killTimer, &QTimer::timeout, this, [this] {
-    if ( m_proc )
-      m_proc->kill();
+    if ( !m_proc )
+      return;
+    const qint64 killPid = m_pid > 0 ? m_pid : m_proc->processId();
+#ifdef Q_OS_UNIX
+    if ( killPid > 0 )
+      ::kill( -killPid, SIGKILL );
+#endif
+    // Windows：递进终止档整树强停；proc->kill() 保留 Qt 侧退出语义。
+    if ( m_scope )
+      m_scope->terminateTree();
+    m_proc->kill();
   } );
   m_killTimer->start( kKillGraceMs );
 }

@@ -1226,44 +1226,44 @@ QVariantMap IsopachAlgorithm::processAlgorithm( const QVariantMap &parameters,
   bandNodata( topBand, topNodataOk, topNodata );
   bandNodata( baseBand, baseNodataOk, baseNodata );
 
-  const double outNodata = topNodataOk ? topNodata : static_cast<double>( PALEO_NODATA );
+  double outNodata = topNodataOk ? topNodata : static_cast<double>( PALEO_NODATA );
+  QVector<float> topRow( grid.cols ), baseRow( grid.cols ), outRow( grid.cols );
+  const auto forEachRow = [&]( auto &&rowCallback ) {
+    for ( int r = 0; r < grid.rows; ++r ) {
+      if ( feedback && feedback->isCanceled() ) throw QgsProcessingException( QStringLiteral( "Canceled" ) );
+      if ( GDALRasterIO( topBand, GF_Read, 0, r, grid.cols, 1, topRow.data(), grid.cols, 1, GDT_Float32, 0, 0 ) != CE_None ||
+           GDALRasterIO( baseBand, GF_Read, 0, r, grid.cols, 1, baseRow.data(), grid.cols, 1, GDT_Float32, 0, 0 ) != CE_None )
+        throw QgsProcessingException( QStringLiteral( "GDAL read failed at row %1" ).arg( r ) );
+      rowCallback( r );
+    }
+  };
+  // 输出哨兵不能与真实厚度碰撞（nodata=0 时顶底相等仍是合法零厚度）。
+  bool nodataCollision = false;
+  forEachRow( [&]( int r ) {
+    for ( int c = 0; c < grid.cols; ++c ) {
+      const float thickness = topRow[c] - baseRow[c];
+      if ( !isNoData( topRow[c], topNodataOk, topNodata ) && !isNoData( baseRow[c], baseNodataOk, baseNodata ) &&
+           !( negToNodata && thickness < 0.0f ) && thickness == static_cast<float>( outNodata ) )
+        nodataCollision = true;
+    }
+  } );
+  if ( nodataCollision ) outNodata = static_cast<double>( std::numeric_limits<float>::lowest() );
   PaleoRasterOut::GdalDatasetPtr outDs( PaleoRasterOut::createFloatRaster(
       outPath, grid.cols, grid.rows, grid.gt, topLayer->crs(), outNodata,
       PaleoRasterOut::canonicalWktFromParameters( parameters ) ) );
-  if ( !outDs )
-    throw QgsProcessingException( QStringLiteral( "Cannot create output raster %1" ).arg( outPath ) );
+  if ( !outDs ) throw QgsProcessingException( QStringLiteral( "Cannot create output raster %1" ).arg( outPath ) );
   GDALRasterBandH outBand = GDALGetRasterBand( outDs.get(), 1 );
-
-  QVector<float> topRow( grid.cols ), baseRow( grid.cols ), outRow( grid.cols );
-  for ( int r = 0; r < grid.rows; ++r )
-  {
-    if ( feedback && feedback->isCanceled() )
-      throw QgsProcessingException( QStringLiteral( "Canceled" ) );
-    if ( GDALRasterIO( topBand, GF_Read, 0, r, grid.cols, 1, topRow.data(),
-                       grid.cols, 1, GDT_Float32, 0, 0 ) != CE_None ||
-         GDALRasterIO( baseBand, GF_Read, 0, r, grid.cols, 1, baseRow.data(),
-                       grid.cols, 1, GDT_Float32, 0, 0 ) != CE_None )
-      throw QgsProcessingException( QStringLiteral( "GDAL read failed at row %1" ).arg( r ) );
-    for ( int c = 0; c < grid.cols; ++c )
-    {
-      const float t = topRow[c], b = baseRow[c];
-      if ( isNoData( t, topNodataOk, topNodata ) || isNoData( b, baseNodataOk, baseNodata ) )
-      {
-        outRow[c] = static_cast<float>( outNodata );
-        continue;
-      }
-      const float thickness = t - b;
-      outRow[c] = ( negToNodata && thickness < 0.0f )
-                      ? static_cast<float>( outNodata )
-                      : thickness;
+  forEachRow( [&]( int r ) {
+    for ( int c = 0; c < grid.cols; ++c ) {
+      const float thickness = topRow[c] - baseRow[c];
+      const bool valid = !isNoData( topRow[c], topNodataOk, topNodata ) &&
+                         !isNoData( baseRow[c], baseNodataOk, baseNodata ) && !( negToNodata && thickness < 0.0f );
+      outRow[c] = valid ? thickness : static_cast<float>( outNodata );
     }
-    if ( GDALRasterIO( outBand, GF_Write, 0, r, grid.cols, 1, outRow.data(),
-                       grid.cols, 1, GDT_Float32, 0, 0 ) != CE_None )
+    if ( GDALRasterIO( outBand, GF_Write, 0, r, grid.cols, 1, outRow.data(), grid.cols, 1, GDT_Float32, 0, 0 ) != CE_None )
       throw QgsProcessingException( QStringLiteral( "GDAL write failed at row %1" ).arg( r ) );
-    if ( feedback )
-      feedback->setProgress( 100.0 * static_cast<double>( r + 1 ) / grid.rows );
-  }
-
+    if ( feedback ) feedback->setProgress( 100.0 * static_cast<double>( r + 1 ) / grid.rows );
+  } );
   QVariantMap out;
   out.insert( QStringLiteral( "OUTPUT" ), outPath );
   return out;

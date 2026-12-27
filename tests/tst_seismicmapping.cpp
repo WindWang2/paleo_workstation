@@ -338,6 +338,36 @@ private slots:
   }
   // review-fix-numerics R3-7：线号步长 >1 时吸附到实际存在的格线。
   void xyToInlineXlineHonoursLineStep();
+  // #1656：连续反解必须先证有限且在 double 半道域内。巨大但有限的系数/输入
+  // 可让分子 inf−inf 得到 NaN；NaN 直接进入 lround/int 在旧实现下可能吸附到 0 附近。
+  void xyToInlineXlineRejectsNonFiniteInverseBeforeRounding() {
+    SurveyGridGeometry g;
+    g.valid = true;
+    g.inlineMin = 0; g.inlineMax = 10;
+    g.xlineMin = 0; g.xlineMax = 10;
+    g.p1Inline = 0; g.p1Xline = 0;
+    g.p1x = 0.0; g.p1y = 0.0;
+    g.a = 1e154;
+    g.d = 1.0000000000000002e154;
+    g.b = 1e154;
+    g.c = 1e154;
+    int inl = 777, xl = 888;
+    QString reason;
+    QVERIFY( !g.xyToInlineXline( 1e155, 1e155, &inl, &xl, &reason ) );
+    QCOMPARE( inl, 777 );
+    QCOMPARE( xl, 888 );
+    QVERIFY( !reason.isEmpty() );
+
+    SurveyGridGeometry normal;
+    normal.valid = true;
+    normal.inlineMax = normal.xlineMax = 10;
+    normal.a = normal.d = 1.0;
+    inl = 777; xl = 888;
+    QVERIFY( !normal.xyToInlineXline( 3e9, 0.0, &inl, &xl, &reason ) );
+    QCOMPARE( inl, 777 );
+    QCOMPARE( xl, 888 );
+  }
+
   void capturedWellRouteExtendsSnappedEndsAndPreservesFreeVertices() {
     auto index=std::make_shared<seismic::SgyIndex>();
     index->complete=true; index->coordinateFieldsPresent=true;

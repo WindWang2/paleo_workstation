@@ -884,10 +884,10 @@ void DataListPanel::refreshAssetTree()
   m_treeStale = false;
   const paleo::pagesinternal::PagePerfStage perf("refreshAssetTree");
   const QVector<NavNodeSpec> specs = navTreeSpecsWithVdb();
-  if (reconcileNavTree(specs))
-    return;
+  if (reconcileNavTree(specs)) { syncDataTreeEmptyState(m_tree); return; }
   rebuildNavTree(specs);
   m_lastTreeRefreshMode = TreeRefreshMode::FullRebuild;
+  syncDataTreeEmptyState(m_tree);
 }
 
 void DataListPanel::setTreeSort(paleo::dataops::TreeSortKind kind)
@@ -997,4 +997,5 @@ void DataListPanel::applyFilterToTree(const QSet<QString> &visibleIds, bool filt
     }
   }
   m_treeWasFiltering = filtering;
+  syncDataTreeEmptyState(m_tree);
 }

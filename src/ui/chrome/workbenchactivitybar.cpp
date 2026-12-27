@@ -110,7 +110,7 @@ WorkbenchActivityBar::WorkbenchActivityBar(QWidget *parent)
 
   lay->addStretch(1);
 
-  m_sidebarToggleBtn = new ActivityButton(QStringLiteral("navigation/chevron-left"), tr("数据栏"), this);
+  m_sidebarToggleBtn = new ActivityButton(QStringLiteral("navigation/chevron-left"), tr("侧栏"), this);
   m_sidebarToggleBtn->setObjectName(QStringLiteral("activityBar.dataToggle"));
   m_sidebarToggleBtn->setToolTip(tr("收起左侧工区数据栏"));
   connect(m_sidebarToggleBtn, &QAbstractButton::clicked, this,

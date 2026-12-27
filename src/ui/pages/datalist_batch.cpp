@@ -7,6 +7,7 @@
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include "../paleotheme.h"
+#include "../paleoicons.h"
 #include <QToolButton>
 #include "../../workflow/dataexportworkflow.h"
 #include "../../services/paleotaskservice.h"
@@ -334,7 +335,10 @@ void DataListPanel::buildSearchActions(QWidget *searchRow, QHBoxLayout *layout, 
   actions->addWidget(recycle); actions->addStretch();
   auto *options = new QToolButton(searchRow);
   options->setObjectName(QStringLiteral("dataListOptionsButton"));
-  options->setText(tr("选项"));
+  options->setIcon(PaleoIcons::shellIcon(QStringLiteral("navigation/sliders-horizontal"), 16));
+  options->setIconSize(QSize(16, 16));
+  options->setAutoRaise(true);
+  options->setFixedSize(PaleoTheme::tokens().spacingLg, PaleoTheme::tokens().spacingLg);
   options->setToolTip(tr("展开筛选、视图、排序与标签选项"));
   options->setAccessibleName(options->toolTip());
   options->setCheckable(true);

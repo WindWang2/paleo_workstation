@@ -6,6 +6,7 @@
 #include "pageshared.h"
 #include "../paleotheme.h"
 #include "../paleoicons.h"
+#include "../paleoemptystate.h"
 #include "../../services/previewdoc.h"
 
 #include "../../workflow/storagegovernancecontroller.h"
@@ -90,6 +91,53 @@ static bool isSourceSinkNavAsset(const QString &t, PreviewDocService *doc, const
           doc->catalog()->assetById(id).type == QLatin1String("source_sink_system"));
 }
 
+namespace {
+void styleModernDataListChrome(QLineEdit *search, QTreeWidget *tree, QTableWidget *table, QWidget *advanced) {
+  if (search) {
+    search->addAction(PaleoIcons::shellIcon(QStringLiteral("navigation/search"), 14), QLineEdit::LeadingPosition);
+    PaleoTheme::applyThemedStyleSheet(search, [] {
+      const auto &t = PaleoTheme::tokens();
+      return PaleoTheme::metricStyleSheet(QStringLiteral(
+                 "QLineEdit { background: %1; border: 1px solid transparent; border-radius: {rounded.sm}px; padding: {spacing.xs}px {spacing.sm}px; }"
+                 "QLineEdit:hover { border-color: %2; } QLineEdit:focus { background: %3; border-color: %4; }"))
+          .arg(t.surfaceAlt.name(), t.border.name(), t.surface.name(), t.focusRing.name());
+    });
+  }
+  if (tree) {
+    tree->setHeaderHidden(true); tree->setFrameShape(QFrame::NoFrame); tree->setIndentation(14);
+    tree->setUniformRowHeights(true); tree->setIconSize(QSize(16, 16));
+    tree->setAnimated(false); tree->setAlternatingRowColors(false); tree->setExpandsOnDoubleClick(false);
+    PaleoTheme::applyThemedStyleSheet(tree, [] {
+      const auto &t = PaleoTheme::tokens();
+      return PaleoTheme::metricStyleSheet(QStringLiteral(
+                 "QTreeWidget { border: none; background: %1; outline: 0; }"
+                 "QTreeWidget::item { padding: {spacing.xs}px {spacing.sm}px; border-radius: {rounded.sm}px; margin: 0 {spacing.xs}px; }"
+                 "QTreeWidget::item:hover { background: %2; } QTreeWidget::item:selected { background: %3; color: %4; }"))
+          .arg(t.surface.name(), t.surfaceAlt.name(), t.primary.name(), t.onPrimary.name());
+    });
+  }
+  if (table) {
+    table->setFrameShape(QFrame::NoFrame); table->setAlternatingRowColors(false); table->setShowGrid(false);
+    PaleoTheme::applyThemedStyleSheet(table, [] {
+      const auto &t = PaleoTheme::tokens();
+      return PaleoTheme::metricStyleSheet(QStringLiteral(
+                 "QTableWidget { border: none; background: %1; outline: 0; }"
+                 "QHeaderView::section { background: %1; color: %2; border: none; border-bottom: 1px solid %3; padding: {spacing.xs}px {spacing.sm}px; }"
+                 "QTableWidget::item { border-bottom: 1px solid %3; }"))
+          .arg(t.surface.name(), t.textMuted.name(), t.border.name());
+    });
+  }
+  if (advanced) {
+    advanced->setAttribute(Qt::WA_StyledBackground, true);
+    PaleoTheme::applyThemedStyleSheet(advanced, [] {
+      const auto &t = PaleoTheme::tokens();
+      return QStringLiteral("QWidget#dataListAdvancedOptions { background: %1; border-bottom: 1px solid %2; }")
+          .arg(t.surface.name(), t.border.name());
+    });
+  }
+}
+} // namespace
+
 DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *storageController)
   : QWidget(parent), m_storageController(storageController)
 {
@@ -103,7 +151,9 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
               emit entityRefreshRequested();
             });
   setMinimumWidth(0);
-  auto *lay = panelLayout(this);
+  auto *lay = new QVBoxLayout(this);
+  lay->setContentsMargins(0, PaleoTheme::tokens().spacingXs, 0, 0);
+  lay->setSpacing(PaleoTheme::tokens().spacingXs);
 
   // 三段各自成件（objectName 见头文件），壳按 ribbon 布局重新安放。
   const auto section = [this](const char *name) {
@@ -187,12 +237,11 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   auto *searchRow = new QWidget(listSection);
   searchRow->setMinimumWidth(0);
   auto *srl = new QHBoxLayout(searchRow);
-  srl->setContentsMargins(0, 0, 0, 0);
+  srl->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
   srl->setSpacing(PaleoTheme::tokens().spacingXs);
-
   auto *search = new QLineEdit(searchRow);
   search->setObjectName(QStringLiteral("assetSearchEdit"));
-  search->setPlaceholderText(tr("搜索名称、类型、关联井"));
+  search->setPlaceholderText(tr("搜索数据…"));
   search->setAccessibleName(tr("搜索数据"));
   search->setClearButtonEnabled(true);
   search->setMinimumWidth(20);
@@ -259,23 +308,8 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   m_tree->setColumnHidden(1, false);
   m_tree->header()->setStretchLastSection(false);
   m_tree->setTextElideMode(Qt::ElideRight);
-  // DESIGN.md Motion：Qt Widgets 以即时切换为主、无编排动画——树展开
-  // 动画属违例项，goal/ui-experience-polish 移除（原来开启着）。
-  m_tree->setAnimated(false);
-  m_tree->setAlternatingRowColors(true);
-  // #236：双击展开改由激活 handler 显式 toggle——itemActivated 在双击时也会
-  // 发；若再留 QTreeWidget 缺省 expandsOnDoubleClick，三通道奇数次翻转「凑巧
-  // 正确」，任一通道调整即坏。关缺省展开，只留 itemActivated 单通道。
-  m_tree->setExpandsOnDoubleClick(false);
-  // 树 chrome 走 token（活体注册随主题）；选中态/hover/斑马纹由壳级
-  // PaleoTheme::itemViewStyleSheet 统一（primary 底 + onPrimary 字）——
-  // 这里不再自写 ::item:selected（原 #E6F0FA 与全局三分叉，已收敛）。
-  PaleoTheme::applyThemedStyleSheet(m_tree, [] {
-    const auto &t = PaleoTheme::tokens();
-    return QStringLiteral(
-               "QTreeWidget { border: 1px solid %1; background: %2; }")
-        .arg(t.border.name().toUpper(), t.surface.name().toUpper());
-  });
+  auto *treeEmpty = new PaleoEmptyStateLabel(tr("暂无工区数据\n点击「导入」或拖入文件"), m_tree);
+  treeEmpty->setObjectName(QStringLiteral("dataTreeEmptyLabel"));
   m_tree->installEventFilter(this);
   if (m_tree->viewport())
     m_tree->viewport()->installEventFilter(this);
@@ -498,8 +532,9 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   // remain available behind an explicit disclosure instead of seven tool rows.
   auto *advanced = new QWidget(listSection);
   advanced->setObjectName(QStringLiteral("dataListAdvancedOptions"));
+  styleModernDataListChrome(search, m_tree, table, advanced);
   auto *advancedLayout = new QVBoxLayout(advanced);
-  advancedLayout->setContentsMargins(0, 0, 0, 0);
+  advancedLayout->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
   advancedLayout->setSpacing(PaleoTheme::tokens().spacingXs);
   for (const char *name : {"dataListHeader", "dataOpsToolbar", "dataViewModeRow"})
     if (auto *row = findChild<QWidget *>(QLatin1String(name))) {

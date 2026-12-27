@@ -84,7 +84,7 @@ public:
   int requestCount() const { return m_requests.size(); }
   const QList<Request> &requests() const { return m_requests; }
   // 向此前 hold 的旧连接补发响应（制造迟到结果）；连接已断则返回 false。
-  bool releaseHeld(const Response &response = Response{}) {
+  bool releaseHeld(const Response &response) {
     if (!m_heldSocket)
       return false;
     QTcpSocket *sock = m_heldSocket;

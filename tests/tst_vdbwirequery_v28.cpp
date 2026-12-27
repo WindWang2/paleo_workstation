@@ -528,17 +528,27 @@ void TestVdbWireQueryV28::multipartPartNumberOverflowAndFilenameEscaping() {
   QCOMPARE(ovfErr.kind, VdbErrorKind::Contract);
 
   // uploadPart 文件名中的双引号必须转义，避免破坏 Content-Disposition 头结构。
+  // 断言不得嵌进 if (f.open(...))：创建失败时零断言恒绿（Windows 文件名禁止 '"'，
+  // 该车道原本一直空转）。Windows 上用不带引号的文件名钉住 uploadPart 通路，
+  // 转义契约由允许 '"' 文件名的车道覆盖。
   QTemporaryDir tmp;
   QVERIFY(tmp.isValid());
+#ifdef Q_OS_WIN
+  const QString trickyPath = tmp.filePath(QStringLiteral("ab.bin"));
+#else
   const QString trickyPath = tmp.filePath(QStringLiteral("a\"b.bin"));
+#endif
   QFile f(trickyPath);
-  if (f.open(QIODevice::WriteOnly)) {
-    f.write("hello");
-    f.close();
-    const auto upErr = gw.uploadPart(QStringLiteral("mp-ovf"), 1, trickyPath, 0, 5);
-    QVERIFY2(!upErr.has(), qPrintable(upErr.message));
-    QVERIFY(seenMultipartBody.contains("filename=\"a\\\"b.bin.part1\""));
-  }
+  QVERIFY2(f.open(QIODevice::WriteOnly), qPrintable(f.errorString()));
+  f.write("hello");
+  f.close();
+  const auto upErr = gw.uploadPart(QStringLiteral("mp-ovf"), 1, trickyPath, 0, 5);
+  QVERIFY2(!upErr.has(), qPrintable(upErr.message));
+#ifdef Q_OS_WIN
+  QVERIFY(seenMultipartBody.contains("filename=\"ab.bin.part1\""));
+#else
+  QVERIFY(seenMultipartBody.contains("filename=\"a\\\"b.bin.part1\""));
+#endif
 }
 
 QTEST_MAIN(TestVdbWireQueryV28)

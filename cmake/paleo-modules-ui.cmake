@@ -198,7 +198,7 @@ add_library(paleo_ui_shell_wellsectiontabs_obj OBJECT
 )
 target_include_directories(paleo_ui_shell_wellsectiontabs_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_shell_wellsectiontabs_obj PUBLIC
-  paleo_deps paleo_ui_deps paleo_seismic_sbm_facade)
+  paleo_deps paleo_ui_deps paleo_qgis_map paleo_services_preview paleo_store paleo_workflow_seismic paleo_seismic_sbm_facade)
 
 # P5：兼容旧链接名的 INTERFACE 伞
 add_library(paleo_ui INTERFACE)

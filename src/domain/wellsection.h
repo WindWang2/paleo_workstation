@@ -143,6 +143,7 @@ struct Well {
   // 不出几何。可用性三态见 tvdStatus()（方向 69：无链接如实标无测斜）。
   std::optional<paleo::WellDeviationSurvey> survey;
   QString surveyError;
+  QString crs;
   bool hasCoordinates() const; // 有限 x && y
   double topMd(const QString &name) const;            // 精确匹配；缺失 → NaN
   const Curve *curve(const QString &mnemonic) const;  // 大小写不敏感；缺失 → nullptr

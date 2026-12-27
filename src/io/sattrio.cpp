@@ -49,12 +49,28 @@ bool writeFloatBlock(QIODevice &file, const float *values, qint64 count)
 #endif
 }
 
+constexpr qint64 kMaxVolumeBlockBytes = qint64(256) * 1024 * 1024;
+constexpr qint64 kMaxVolumeBlockFloats = kMaxVolumeBlockBytes / qint64(sizeof(float));
+
 bool readFloatBlock(QDataStream &stream, float *values, qint64 count)
 {
+  if (count < 0 || count > std::numeric_limits<qint64>::max() / qint64(sizeof(float)))
+    return false;
+  if (count == 0)
+    return true;
 #if Q_BYTE_ORDER == Q_LITTLE_ENDIAN
-  return stream.readRawData(reinterpret_cast<char *>(values),
-                            int(std::min<qint64>(count * 4, std::numeric_limits<int>::max()))) ==
-         int(count) * 4;
+  char *dst = reinterpret_cast<char *>(values);
+  qint64 remaining = count * qint64(sizeof(float));
+  while (remaining > 0)
+  {
+    const int chunk = int(std::min<qint64>(remaining, std::numeric_limits<int>::max()));
+    const int got = stream.readRawData(dst, chunk);
+    if (got != chunk)
+      return false;
+    dst += got;
+    remaining -= got;
+  }
+  return true;
 #else
   for (qint64 i = 0; i < count; ++i)
     stream >> values[i];
@@ -415,9 +431,21 @@ bool SattrVolumeWriter::finish(double valueMin, double valueMax,
 
 // ---- SATV 体容器：读端 -------------------------------------------------------
 
+void SattrVolumeReader::close()
+{
+  if (file_.isOpen())
+    file_.close();
+  blocks_.clear();
+  blockScratch_.clear();
+  info_ = {};
+  lastBlock_ = -1;
+}
+
 bool SattrVolumeReader::open(const QString &path, QString *error)
 {
+  close();
   auto fail = [&](const QString &e) {
+    close();
     setError(error, e);
     return false;
   };
@@ -473,10 +501,16 @@ bool SattrVolumeReader::open(const QString &path, QString *error)
   for (const auto &v : xlArr)
     info.xlValues.append(v.toInt());
 
+  const qint64 maxCells = std::numeric_limits<int>::max();
   if (info.nIl <= 0 || info.nXl <= 0 || info.nS <= 0 || info.blockIl <= 0 ||
       info.ilValues.size() != info.nIl || info.xlValues.size() != info.nXl ||
-      qint64(info.nIl) * info.nXl * info.nS > std::numeric_limits<int>::max())
+      qint64(info.nXl) > maxCells / qint64(info.nS) ||
+      qint64(info.nIl) > maxCells / (qint64(info.nXl) * qint64(info.nS)))
     return fail(QStringLiteral("SATV 头几何/轴值表无效：%1").arg(path));
+  const qint64 sliceFloats = qint64(info.nXl) * qint64(info.nS);
+  const qint64 maxBlockRows = std::min<qint64>(info.blockIl, info.nIl);
+  if (maxBlockRows > kMaxVolumeBlockFloats / sliceFloats)
+    return fail(QStringLiteral("SATV 单块超 256MiB（blockIl 过大）：%1").arg(path));
   // 块数用 qint64。nIl + blockIl 在 int 里会回绕成负数，再和 JSON 里的 -1
   // 对上，blocks_.resize 会按 uint32 最大值分配。
   const qint64 expectBlocks64 =
@@ -510,11 +544,12 @@ bool SattrVolumeReader::open(const QString &path, QString *error)
                       .arg(path).arg(b));
     const qint64 rows64 = std::min(qint64(info.blockIl), qint64(info.nIl) - rowStart);
     const int rows = int(rows64);
-    const qint64 bytes = rows64 * qint64(info.nXl) * info.nS * 4;
+    const qint64 bytes = rows64 * sliceFloats * qint64(sizeof(float));
     stream >> blocks_[std::size_t(b)].offset >> blocks_[std::size_t(b)].bytes;
-    if (blocks_[std::size_t(b)].offset != quint64(offset) ||
+    if (bytes <= 0 || bytes > kMaxVolumeBlockBytes ||
+        blocks_[std::size_t(b)].offset != quint64(offset) ||
         blocks_[std::size_t(b)].bytes != quint64(bytes) ||
-        offset + bytes > fileSize)
+        bytes > fileSize - offset)
       return fail(QStringLiteral("SATV 块表寻址与文件不符：%1（块 %2）")
                       .arg(path).arg(b));
     offset += bytes;

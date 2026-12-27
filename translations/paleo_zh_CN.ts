@@ -27308,6 +27308,10 @@ PDF：%3
         <source>井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？</source>
         <translation>井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？</translation>
     </message><message>
+        <location filename="../../src/ui/paleomainwindow_wellsectiontabs.cpp" line="130"/>
+        <source>剖面「%1」的井序、连线改接或深度域未能写入磁盘。关闭标签前是否重试保存？</source>
+        <translation>剖面「%1」的井序、连线改接或深度域未能写入磁盘。关闭标签前是否重试保存？</translation>
+    </message><message>
         <location filename="../../src/ui/paleomainwindow_timedepth.cpp" line="124"/>
         <source>井</source>
         <translation>井</translation>

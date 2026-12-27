@@ -196,8 +196,24 @@ void FenceView::publishCompanionFootprint() {
   fp.strokeWidthMm = (m_visualState == CompanionVisualState::Active) ? 0.9 : 0.6;
   fp.dashed = (m_visualState == CompanionVisualState::ReferenceVisible);
   fp.snappable = true;
+  QString crsSpec;
   for (const auto &path : paths) {
-    if (path.points.size() < 2) continue;
+    if (path.points.size() < 2 || path.hasMixedCrs) {
+      if (path.hasMixedCrs)
+        qWarning("FenceView::publishCompanionFootprint: mixed well CRS in path %s, skipping",
+                 qPrintable(path.sectionId));
+      continue;
+    }
+    const QString pCrs = path.crs.trimmed();
+    if (!pCrs.isEmpty()) {
+      if (crsSpec.isEmpty()) {
+        crsSpec = pCrs;
+      } else if (crsSpec.compare(pCrs, Qt::CaseInsensitive) != 0) {
+        qWarning("FenceView::publishCompanionFootprint: path %s CRS %s differs from %s, skipping",
+                 qPrintable(path.sectionId), qPrintable(pCrs), qPrintable(crsSpec));
+        continue;
+      }
+    }
     CompanionFeature feat;
     feat.featureKey = path.sectionId;
     feat.label = path.title;
@@ -213,6 +229,7 @@ void FenceView::publishCompanionFootprint() {
     m_hooks.linkageHub->removeFootprint(m_instanceId, fpId);
     return;
   }
+  fp.crsWktOrAuthId = crsSpec;
   m_hooks.linkageHub->publishFootprint(fp);
 }
 

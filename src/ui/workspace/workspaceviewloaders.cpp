@@ -186,6 +186,7 @@ WellAnchorLocation resolveWellAnchorLocation(const paleo::workspace::DataItemRef
   out.wellName = ent.name;
   out.mapX = ent.surfaceX;
   out.mapY = ent.surfaceY;
+  out.crs = ent.extra.value(QStringLiteral("wellCoordinatesCrs")).toString().trimmed();
   return out;
 }
 

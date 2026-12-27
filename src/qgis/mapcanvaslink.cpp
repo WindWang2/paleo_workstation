@@ -68,18 +68,21 @@ void MapCanvasLink::sync(QgsMapCanvas *source, QgsMapCanvas *target) {
     extent = m_main->extent();
   }
   try {
-    if (m_main->mapSettings().destinationCrs() !=
-        m_reference->mapSettings().destinationCrs()) {
-      QgsCoordinateTransform transform(
-          m_main->mapSettings().destinationCrs(),
-          m_reference->mapSettings().destinationCrs(),
-          m_main->mapSettings().transformContext());
+    const auto srcCrs = m_main->mapSettings().destinationCrs();
+    const auto dstCrs = m_reference->mapSettings().destinationCrs();
+    if (srcCrs != dstCrs) {
+      if (!srcCrs.isValid() || !dstCrs.isValid())
+        return;
+      QgsCoordinateTransform transform(srcCrs, dstCrs,
+                                       m_main->mapSettings().transformContext());
+      if (!transform.isValid())
+        return;
       extent = transform.transformBoundingBox(extent);
     }
   } catch (const QgsCsException &) {
     return;
   }
-  if (!extent.isEmpty()) {
+  if (!extent.isEmpty() && extent.isFinite()) {
     m_reference->setExtent(extent);
     m_reference->refresh();
   }
@@ -88,17 +91,36 @@ void MapCanvasLink::cursor(QgsMapCanvas *source, QgsMapCanvas *target,
                            const QgsPointXY &point) {
   if (!m_enabled || !m_main || !m_reference)
     return;
+  auto &marker = target == m_main ? m_mainMarker : m_referenceMarker;
+  const auto hideMarker = [&marker]() {
+    if (marker)
+      marker->reset(Qgis::GeometryType::Point);
+  };
   auto p = point;
   try {
-    QgsCoordinateTransform transform(source->mapSettings().destinationCrs(),
-                                     target->mapSettings().destinationCrs(),
-                                     source->mapSettings().transformContext());
-    if (transform.isValid())
+    const auto srcCrs = source->mapSettings().destinationCrs();
+    const auto dstCrs = target->mapSettings().destinationCrs();
+    if (srcCrs != dstCrs) {
+      if (!srcCrs.isValid() || !dstCrs.isValid()) {
+        hideMarker();
+        return;
+      }
+      QgsCoordinateTransform transform(srcCrs, dstCrs,
+                                       source->mapSettings().transformContext());
+      if (!transform.isValid()) {
+        hideMarker();
+        return;
+      }
       p = transform.transform(point);
+    }
   } catch (const QgsCsException &) {
+    hideMarker();
     return;
   }
-  auto &marker = target == m_main ? m_mainMarker : m_referenceMarker;
+  if (!std::isfinite(p.x()) || !std::isfinite(p.y())) {
+    hideMarker();
+    return;
+  }
   if (!marker) {
     marker = new QgsRubberBand(target, Qgis::GeometryType::Point);
     marker->setIcon(QgsRubberBand::ICON_CROSS);

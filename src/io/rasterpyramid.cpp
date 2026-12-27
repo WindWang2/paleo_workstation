@@ -290,9 +290,15 @@ bool RasterPyramidService::ensure(const QString &rasterPath, PyramidMeta *out,
   meta.width = GDALGetRasterXSize(ds);
   meta.height = GDALGetRasterYSize(ds);
   meta.bandCount = GDALGetRasterCount(ds);
+  if (meta.width <= 0 || meta.height <= 0 || meta.bandCount < 1)
+  {
+    GDALClose(ds);
+    if (error) *error = QStringLiteral("empty raster %1").arg(rasterPath);
+    return false;
+  }
   GDALRasterBandH band = GDALGetRasterBand(ds, 1);
   int hasNd = 0;
-  const double nd = GDALGetRasterNoDataValue(band, &hasNd);
+  const double nd = band ? GDALGetRasterNoDataValue(band, &hasNd) : 0.0;
   meta.hasNodata = hasNd != 0;
   if (hasNd)
     meta.nodata = static_cast<float>(nd);
@@ -304,17 +310,14 @@ bool RasterPyramidService::ensure(const QString &rasterPath, PyramidMeta *out,
   if (proj)
     meta.crsWkt = QString::fromLatin1(proj);
   GDALClose(ds);
-  if (meta.width <= 0 || meta.height <= 0)
-  {
-    if (error) *error = QStringLiteral("empty raster %1").arg(rasterPath);
-    return false;
-  }
-  // 层级数：最高层缩到 ≤256×256 为止。
+  // 层级数：最高层缩到 ≤256×256 为止（上界 maxZ < 30 防止移位溢出或死循环）。
   int maxZ = 0;
-  while (true)
+  while (maxZ < 30)
   {
-    const int shift = 1 << maxZ;
-    if (qMax((meta.width + shift - 1) / shift, (meta.height + shift - 1) / shift) <= kTileSize)
+    const quint64 shift = quint64(1) << maxZ;
+    const quint64 w = (quint64(meta.width) + shift - 1) / shift;
+    const quint64 h = (quint64(meta.height) + shift - 1) / shift;
+    if (qMax(w, h) <= quint64(kTileSize))
       break;
     ++maxZ;
   }

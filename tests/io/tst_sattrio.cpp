@@ -648,6 +648,34 @@ private slots:
     QString err;
     QVERIFY2(!reader.open(path, &err), "wrapped block count must be rejected");
     QVERIFY2(!err.isEmpty(), qPrintable(err));
+    QVERIFY2(!reader.isOpen(), "failed open must close file handle");
+    QCOMPARE(reader.info().nIl, 0);
+    QVERIFY(QFile::remove(path));
+  }
+
+  void volumeReaderRejectsOversizedBlockAndCleansState()
+  {
+    const QByteArray json(
+        "{\"kind\":\"volume\",\"attrId\":\"rms\",\"nIl\":1,\"nXl\":1000,"
+        "\"nS\":70000,\"blockIl\":1,\"blockCount\":1,"
+        "\"ilValues\":[1],\"xlValues\":[" + QByteArray("1,").repeated(999) + "1]}");
+    const QString path = tempDir_.filePath(QStringLiteral("vol_oversized_block.sattr"));
+    {
+      QFile f(path);
+      QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+      QDataStream stream(&f);
+      stream.setByteOrder(QDataStream::LittleEndian);
+      QVERIFY(stream.writeRawData("SATV", 4) == 4);
+      stream << quint32(1) << quint32(json.size());
+      QVERIFY(stream.writeRawData(json.constData(), int(json.size())) == int(json.size()));
+      stream << quint32(1);
+    }
+    SattrVolumeReader reader;
+    QString err;
+    QVERIFY2(!reader.open(path, &err), "block > 256 MiB must be rejected");
+    QVERIFY2(err.contains(QStringLiteral("256MiB")), qPrintable(err));
+    QVERIFY(!reader.isOpen());
+    QVERIFY(QFile::remove(path));
   }
 
   // 用 GDAL 抠掉数据集级元数据键（测试辅助：模拟「旧版写盘缺键」的缓存产物）。

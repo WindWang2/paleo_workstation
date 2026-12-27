@@ -627,11 +627,12 @@ private slots:
       WellComposite::WellCompositeViewHooks wHooks;
       wHooks.linkageHub = &hub;
       wHooks.resolveWellLocation = [](const DataItemRef &item, QString *wellId,
-                                      QString *wellName, QPointF *pt) {
+                                      QString *wellName, QPointF *pt, QString *crs) {
         if (item.id != QLatin1String("42")) return false;
         if (wellId) *wellId = QStringLiteral("ent-w42");
         if (wellName) *wellName = QStringLiteral("HZ-42");
         if (pt) *pt = QPointF(345.0, 678.0);
+        if (crs) *crs = QStringLiteral("EPSG:4326");
         return true;
       };
       WellComposite::WellCompositeView wView(QStringLiteral("wc-test-42"), wHooks);
@@ -644,6 +645,7 @@ private slots:
       auto *vl = qobject_cast<QgsVectorLayer *>(projectSvc.project()->mapLayer(anchorId));
       QVERIFY(vl && vl->geometryType() == Qgis::GeometryType::Point &&
               vl->featureCount() == 1);
+      QCOMPARE(vl->crs().authid(), QStringLiteral("EPSG:4326"));
       QgsFeature feat;
       QVERIFY(vl->getFeatures().nextFeature(feat));
       QCOMPARE(feat.attribute(QStringLiteral("wellId")).toString(), QStringLiteral("ent-w42"));

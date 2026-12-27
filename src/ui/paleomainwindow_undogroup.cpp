@@ -141,7 +141,7 @@ struct WorkspaceFactoryRefs {
   std::function<bool(const QString &)> openPreviewDoc;
   std::function<void(const QString &, const QVariantMap &)> triggerCmd;
   std::function<void(const QStringList &, const QStringList &, const QStringList &)> onMapOverlayDropped;
-  std::function<bool(const paleo::workspace::DataItemRef &, QString *, QString *, QPointF *)>
+  std::function<bool(const paleo::workspace::DataItemRef &, QString *, QString *, QPointF *, QString *)>
       resolveWellLocation;
   std::function<WellSectionFenceWidget *(QWidget *)> createFence;
   QPointer<DataGraphWorkflow> dataGraphWf;
@@ -578,9 +578,9 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     refs.loadWellData = [this](WellComposite::WellCompositePanel *panel, const DataItemRef &item) {
       paleo::workspace_shell::loadWellCompositeItem(panel, item, m_previewDoc, m_taskSvc, m_documentSession);
     };
-    refs.resolveWellLocation = [this](const DataItemRef &item, QString *wId, QString *wName, QPointF *pt) {
+    refs.resolveWellLocation = [this](const DataItemRef &item, QString *wId, QString *wName, QPointF *pt, QString *crs) {
       const auto loc = paleo::workspace_shell::resolveWellAnchorLocation(item, m_previewDoc);
-      if (loc.valid) { if (wId) *wId = loc.wellId; if (wName) *wName = loc.wellName; if (pt) *pt = {loc.mapX, loc.mapY}; }
+      if (loc.valid) { if (wId) *wId = loc.wellId; if (wName) *wName = loc.wellName; if (pt) *pt = {loc.mapX, loc.mapY}; if (crs) *crs = loc.crs; }
       return loc.valid;
     };
     refs.loadTableData = [this](const DataItemRef &item) {
@@ -627,7 +627,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
       params.workflowFactory = m_wellSectionWorkflowFactory;
       if (m_wellSectionWf) {
         for (const auto &c : m_wellSectionWf->wellChoices())
-          params.choices.push_back({c.id, c.name, c.hasCoordinates, c.x, c.y, c.alignmentStatus});
+          params.choices.push_back({c.id, c.name, c.hasCoordinates, c.x, c.y, c.alignmentStatus, c.crs});
       }
       return new WellSectionFenceWidget(params, parent);
     };
@@ -851,9 +851,9 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
       const QString propId = content->property("paleo.viewInstanceId").toString();
       if (!propId.isEmpty()) hubId = propId;
     }
-    if (auto *hub = linkageHub())
-      hub->setViewChannel(hubId, ch);
+    if (auto *hub = linkageHub()) hub->setViewChannel(hubId, ch);
   });
+  tab->setPaneCloseGuard([this](const QString &p, QWidget *w) { return resolveCompositePaneClose(p, w); });
   m_workspaceDocuments->adoptDocument(docId, tab, QStringLiteral("⊞ ") + preset->name, true);
   m_workspaceDocuments->setDocumentViewType(docId, QString::fromLatin1(ViewTypeIds::kComposite));
 }

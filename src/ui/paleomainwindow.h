@@ -226,12 +226,13 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
         bool wsDiscard = false;
         QStringList layerDiscard;
         if (!maybeSaveProjectChain(&wsDiscard, &layerDiscard)) return false;
-        if (wsDiscard) m_wellSectionEditsDirty = false;
+        if (wsDiscard) applyWellSectionEditDiscards();
         applyLayerEditDiscards(layerDiscard); // #1389：图层编辑放弃此刻才回滚
         return true;
     }
     bool maybeSaveProjectChain(bool *wellSectionDiscard,
                                QStringList *layerDiscard);
+    void applyWellSectionEditDiscards();
     void applyLayerEditDiscards(const QStringList &layerIds);
     // C1/#282：编辑中的矢量图层缓冲三选一（maybeSaveProject 的第一步）。
     bool resolveDirtyLayerEdits(QStringList *discardRollback = nullptr);
@@ -892,6 +893,11 @@ public:
     bool resolveFaciesDrafts();
     bool resolveCompositeEdits();
     bool resolveInterpretationEdits();
+    void wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host);
+    bool resolveCompositePaneClose(const QString &paneId, QWidget *content);
+    bool resolveCompositeTabClose(const QString &docId);
+    bool canRestoreSeismicSectionTab(const QString &sectionId) const;
+    bool openSeismicSectionTabDocument(const QString &docId);
     void resetProjectScopedTaskUi();
     int m_faciesMappingGeneration = 0;
     int m_petroPhysGeneration = 0;

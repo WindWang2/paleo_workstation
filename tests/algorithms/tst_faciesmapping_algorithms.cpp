@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 using namespace paleo::faciesmapping;
 using paleo::singlefactor::ContourLevelLines;
@@ -82,6 +83,7 @@ class TestFaciesMappingAlgorithms : public QObject
     void dominantConfidenceWeighting();
     void dominantGatesAndEmptyEvidence();
     void dominantRejectsEmptyInput();
+    void dominantFiltersNonFiniteIntervalsAndConfidence();
     void formationDominanceByThickness();
     void formationDominanceLevelsOverlapAndTie();
 
@@ -232,6 +234,45 @@ void TestFaciesMappingAlgorithms::dominantRejectsEmptyInput()
   DominantFaciesResult result = computeDominantFacies( {} );
   QCOMPARE( result.status, paleo::singlefactor::Status::InvalidInput );
   QVERIFY( result.rows.empty() );
+}
+
+void TestFaciesMappingAlgorithms::dominantFiltersNonFiniteIntervalsAndConfidence()
+{
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  WellFaciesColumn badIntervals;
+  badIntervals.wellId = "W_NAN";
+  badIntervals.top = 1000.0;
+  badIntervals.bottom = 1100.0;
+  badIntervals.intervals = {
+    interval( nan, 1020.0, 1, 1.0 ),
+    interval( 1000.0, inf, 2, 1.0 ),
+    interval( 1000.0, 1050.0, 3, nan ), // 非有限置信度应跳过，不得污染 score 绕过门控
+    interval( 1000.0, 1060.0, 1, 1.0 ),
+    interval( 1060.0, 1100.0, 2, 1.0 )
+  };
+
+  WellFaciesColumn badBounds;
+  badBounds.wellId = "W_BAD_BOUNDS";
+  badBounds.top = nan;
+  badBounds.bottom = 1100.0;
+  badBounds.intervals = { interval( 1000.0, 1100.0, 1, 1.0 ) };
+
+  DominantFaciesOptions options;
+  options.minDominance = 0.7;
+  DominantFaciesResult result = computeDominantFacies( { badIntervals, badBounds }, options );
+  QCOMPARE( result.status, paleo::singlefactor::Status::Ok );
+  const DominantFaciesRow *row = rowFor( result, "W_NAN" );
+  QVERIFY( row );
+  QVERIFY( std::isfinite( row->dominance ) );
+  QVERIFY( std::abs( row->dominance - 0.6 ) < 1e-9 );
+  QCOMPARE( row->dominantCode, -1 ); // 0.6 < 0.7，门控正常生效
+
+  const DominantFaciesRow *rowBad = rowFor( result, "W_BAD_BOUNDS" );
+  QVERIFY( rowBad );
+  QCOMPARE( rowBad->horizonThickness, 0.0 );
+  QCOMPARE( rowBad->dominantCode, -1 );
 }
 
 // ---- 阶段2 ------------------------------------------------------------------

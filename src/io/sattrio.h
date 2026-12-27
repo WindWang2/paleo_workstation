@@ -133,6 +133,7 @@ public:
   SattrVolumeReader() = default;
 
   bool open(const QString &path, QString *error = nullptr);
+  void close();
   [[nodiscard]] bool isOpen() const { return file_.isOpen(); }
   [[nodiscard]] const SattrVolumeInfo &info() const { return info_; }
 

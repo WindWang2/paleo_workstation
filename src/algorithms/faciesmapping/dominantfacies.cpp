@@ -21,14 +21,26 @@ struct CodeAccumulator
 void accumulateColumn( const WellFaciesColumn &well,
                        std::map<int, CodeAccumulator> *codes, double *classified )
 {
-  std::vector<FaciesInterval> intervals = well.intervals;
+  if ( !std::isfinite( well.top ) || !std::isfinite( well.bottom ) || well.bottom <= well.top )
+    return;
+  // 过滤非有限深度与非有限置信度（对齐 evidencesynthesis.cpp）：
+  // 防止 NaN 破坏 std::sort 严格弱序 UB 或污染 score/dominance 绕过门控。
+  std::vector<FaciesInterval> intervals;
+  intervals.reserve( well.intervals.size() );
+  for ( const FaciesInterval &interval : well.intervals )
+  {
+    if ( !std::isfinite( interval.top ) || !std::isfinite( interval.bottom ) ||
+         interval.bottom <= interval.top )
+      continue;
+    if ( interval.faciesCode >= 0 && !std::isfinite( interval.confidence ) )
+      continue;
+    intervals.push_back( interval );
+  }
   std::sort( intervals.begin(), intervals.end(),
              []( const FaciesInterval &a, const FaciesInterval &b ) { return a.top < b.top; } );
   double cursor = well.top;
   for ( const FaciesInterval &interval : intervals )
   {
-    if ( interval.bottom <= interval.top )
-      continue; // 零长/倒置区间无效
     const double from = std::max( interval.top, cursor );
     const double to = std::min( interval.bottom, well.bottom );
     if ( to <= from )
@@ -78,7 +90,10 @@ DominantFaciesResult computeDominantFacies( const std::vector<WellFaciesColumn> 
     row.wellId = well.wellId;
     row.x = well.x;
     row.y = well.y;
-    row.horizonThickness = std::max( 0.0, well.bottom - well.top );
+    row.horizonThickness = ( std::isfinite( well.top ) && std::isfinite( well.bottom ) &&
+                             well.bottom > well.top )
+                               ? ( well.bottom - well.top )
+                               : 0.0;
 
     std::map<int, CodeAccumulator> codes;
     double classified = 0;
@@ -104,7 +119,7 @@ DominantFaciesResult computeDominantFacies( const std::vector<WellFaciesColumn> 
                                                    : a.faciesCode < b.faciesCode;
                } );
 
-    if ( totalScore <= 0 || row.frequencies.empty() )
+    if ( !std::isfinite( totalScore ) || totalScore <= 0 || row.frequencies.empty() )
     {
       noCodeRows++;
     }
@@ -133,8 +148,9 @@ DominantFaciesResult computeDominantFacies( const std::vector<WellFaciesColumn> 
         row.tie = true;
         tieRows++;
       }
-      if ( row.coverage + 1e-12 < options.minCoverage ||
-           row.dominance + 1e-12 < options.minDominance )
+      if ( !std::isfinite( row.coverage ) || !std::isfinite( row.dominance ) ||
+           ( std::isfinite( options.minCoverage ) && row.coverage + 1e-12 < options.minCoverage ) ||
+           ( std::isfinite( options.minDominance ) && row.dominance + 1e-12 < options.minDominance ) )
       {
         row.dominantCode = -1;
         gatedRows++;

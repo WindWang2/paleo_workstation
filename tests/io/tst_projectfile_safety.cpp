@@ -9,6 +9,7 @@
 #include "metadata/managedpath.h"
 #include "metadata/paleoprojectfile.h"
 
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryDir>
@@ -234,6 +235,37 @@ private slots:
     readProjectFile(p, &ok, &err);
     QVERIFY(!ok);
     QVERIFY(err.contains(QStringLiteral("newer")));
+  }
+
+  void isWithinRootRejectsDotDotThroughMissingDir()
+  {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString root = QDir(dir.path()).filePath(QStringLiteral("proj"));
+    QVERIFY(QDir().mkpath(root));
+
+    // 正常未创建子路径必须放行
+    QVERIFY(paleo::managedpath::isWithinRoot(root, root + QStringLiteral("/missing/nested/file.gpkg")));
+    // 经不存在目录再以 ".." 逃出根目录必须被拦截
+    QVERIFY(!paleo::managedpath::isWithinRoot(root, root + QStringLiteral("/missing/../../outside.gpkg")));
+    QVERIFY(!paleo::managedpath::isWithinRoot(root, root + QStringLiteral("/missing/../..")));
+    QVERIFY(!paleo::managedpath::isWithinRoot(root, root + QStringLiteral("/a/b/../../../sibling/x.gpkg")));
+    // 根内 ".." 但仍落在根内的未创建路径必须放行
+    QVERIFY(paleo::managedpath::isWithinRoot(root, root + QStringLiteral("/missing/../nested/file.gpkg")));
+#ifndef Q_OS_WIN
+    // 符号链接 + ".."：按文件系统语义，link/.. 是链接目标的父目录，不得被字面折叠掩盖
+    const QString outside = QDir(dir.path()).filePath(QStringLiteral("outside"));
+    QVERIFY(QDir().mkpath(outside + QStringLiteral("/dir")));
+    QFile secret(outside + QStringLiteral("/secret.gpkg"));
+    QVERIFY(secret.open(QIODevice::WriteOnly));
+    secret.close();
+    QVERIFY(QFile::link(outside + QStringLiteral("/dir"), root + QStringLiteral("/link")));
+    QVERIFY(!paleo::managedpath::isWithinRoot(root, root + QStringLiteral("/link/../secret.gpkg")));
+    QVERIFY(!paleo::managedpath::isWithinRoot(root, root + QStringLiteral("/link/../missing/x.gpkg")));
+    // 指向根内的符号链接仍放行
+    QVERIFY(QFile::link(root, root + QStringLiteral("/inner")));
+    QVERIFY(paleo::managedpath::isWithinRoot(root, root + QStringLiteral("/inner/missing/x.gpkg")));
+#endif
   }
 };
 

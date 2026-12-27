@@ -26,6 +26,7 @@ struct WellAnchorLocation {
   QString wellName;
   double mapX = 0.0;
   double mapY = 0.0;
+  QString crs;
 };
 
 // 解析井视图绑定的井位实体坐标（供伴生参考点层使用）。

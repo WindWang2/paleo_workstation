@@ -527,6 +527,46 @@ private slots:
     }
     QVERIFY( found );
   }
+
+  void restoreFileFromBackupPreservesWalOnFailureAndReplacesAtomically()
+  {
+    QTemporaryDir dir;
+    QVERIFY( dir.isValid() );
+    const QString gpkg = dir.filePath( QStringLiteral( "constraints.gpkg" ) );
+    const QString wal = gpkg + QStringLiteral( "-wal" );
+    const QString shm = gpkg + QStringLiteral( "-shm" );
+    const QString backup = dir.filePath( QStringLiteral( "constraints.gpkg.bak" ) );
+    const auto writeBytes = []( const QString &p, const QByteArray &data ) {
+      QFile f( p );
+      if ( !f.open( QIODevice::WriteOnly | QIODevice::Truncate ) ) return false;
+      return f.write( data ) == data.size();
+    };
+    const auto readBytes = []( const QString &p ) {
+      QFile f( p );
+      return f.open( QIODevice::ReadOnly ) ? f.readAll() : QByteArray();
+    };
+
+    QVERIFY( writeBytes( gpkg, "LIVE-MAIN" ) );
+    QVERIFY( writeBytes( wal, "LIVE-WAL" ) );
+    QVERIFY( writeBytes( shm, "LIVE-SHM" ) );
+    QVERIFY( writeBytes( backup, "BACKUP-MAIN" ) );
+
+    // 用目录充当损坏备份触发 QFile::copy 失败：现网主库及 -wal/-shm 必须全部完好保留
+    const QString badBackupDir = dir.filePath( QStringLiteral( "not-a-file.bak" ) );
+    QVERIFY( QDir().mkpath( badBackupDir ) );
+    QString err;
+    QVERIFY( !ConstraintStore::restoreFileFromBackup( gpkg, badBackupDir, &err ) );
+    QCOMPARE( readBytes( gpkg ), QByteArray( "LIVE-MAIN" ) );
+    QCOMPARE( readBytes( wal ), QByteArray( "LIVE-WAL" ) );
+    QCOMPARE( readBytes( shm ), QByteArray( "LIVE-SHM" ) );
+
+    // 正常备份还原：主库替换为备份，旧 -wal/-shm 一并移除，不留暂存/腾位残件
+    err.clear();
+    QVERIFY2( ConstraintStore::restoreFileFromBackup( gpkg, backup, &err ), qPrintable( err ) );
+    QCOMPARE( readBytes( gpkg ), QByteArray( "BACKUP-MAIN" ) );
+    QVERIFY( !QFile::exists( wal ) );
+    QVERIFY( !QFile::exists( shm ) );
+  }
 };
 
 PALEO_QTEST_QGSAPP_MAIN( TestConstraintStore )

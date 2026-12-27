@@ -57,6 +57,9 @@ CompositionWorkflow::CompositionWorkflow( QgisProcessingService *proc, QgisLayer
 
 void CompositionWorkflow::setCatalog( DataCatalog *catalog, const QString &projectDir )
 {
+  // L3-05：切工程/重绑目录时抬升代次并取消在途相多边形任务，防止 A→B→A 切回后过期结果写入。
+  ++m_projectGeneration;
+  cancelFaciesPolygons();
   m_catalog = catalog;
   m_projectDir = projectDir;
   paleo::workflow_detail::stampDerivedCatalogBinding(this, catalog, projectDir);
@@ -298,6 +301,7 @@ bool CompositionWorkflow::prepareFaciesPolygons( const QString &horizon, const Q
   job->rasterLayerId = rasterLayerId;
   job->catalog = m_catalog;
   job->projectDir = m_projectDir;
+  job->projectGeneration = m_projectGeneration;
   // worker 上独立建层：只冻结 URI（图层对象属主线程）。
   job->rasterUri = rasterUri;
   job->rasterCrsWkt = rasterCrsWkt;
@@ -370,8 +374,9 @@ bool CompositionWorkflow::commitFaciesPolygons( FaciesPolygonJob &job, QString *
   QgisLayerService *layers = m_layers.data();
   if ( !layers )
     return fail( tr( "composition workflow is not bound to services" ) );
-  // 会话守卫：任务期间工程切换/目录重绑 → 旧结果不写进新工程。
-  if ( !m_catalog || m_catalog != job.catalog || m_projectDir != job.projectDir )
+  // 会话守卫：任务期间工程切换/目录重绑（含 A→B→A 切回同目录同实例）→ 旧结果不写入。
+  if ( !m_catalog || m_catalog != job.catalog || m_projectDir != job.projectDir ||
+       m_projectGeneration != job.projectGeneration )
     return fail( tr( "工程已切换，相多边形结果已丢弃" ) );
   QVariantMap faciesExtra;
   faciesExtra.insert( QStringLiteral( "raster_layer" ), job.rasterLayerId );

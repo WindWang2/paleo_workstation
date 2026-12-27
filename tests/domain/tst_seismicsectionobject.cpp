@@ -1,6 +1,7 @@
 // 层：测试壳
 #include "../support/paleo_qtest_batch.h"
 #include <QtTest>
+#include <limits>
 
 #include "domain/seismic/seismicsectionexport.h"
 #include "domain/seismic/seismicsectionintersection.h"
@@ -487,6 +488,32 @@ private slots:
     QVERIFY(header.indexOf("section_id") < header.indexOf("unit_path"));
     QVERIFY(lines.at(1).contains("sfu-2"));
     QVERIFY(lines.at(1).contains("auto"));
+  }
+
+  void computeIntersectionsRejectsMixedCrsAndNonFiniteCumulative() {
+    SeismicSectionObject target;
+    target.id = QStringLiteral("sec-a");
+    target.name = QStringLiteral("A");
+    target.planar.crs = QStringLiteral("EPSG:32650");
+    target.planar.polyline = {{0.0, 50.0}, {100.0, 50.0}};
+
+    SeismicSectionObject noCrs;
+    noCrs.id = QStringLiteral("sec-nocrs");
+    noCrs.name = QStringLiteral("NoCrs");
+    noCrs.planar.polyline = {{50.0, 0.0}, {50.0, 100.0}};
+
+    SeismicSectionObject sameCrs = noCrs;
+    sameCrs.id = QStringLiteral("sec-same");
+    sameCrs.planar.crs = QStringLiteral("EPSG:32650");
+
+    // 单侧有 CRS、另一侧空 CRS 不得求交；同 CRS 正常求交
+    const auto hits = computeSectionIntersections(target, {noCrs, sameCrs}, false);
+    QCOMPARE(hits.size(), 1);
+    QCOMPARE(hits.first().otherSectionId, QStringLiteral("sec-same"));
+
+    // cumulativeDistancesM 含 NaN 时不得产生 NaN 交点或破坏排序
+    target.planar.cumulativeDistancesM = {0.0, std::numeric_limits<double>::quiet_NaN()};
+    QVERIFY(computeSectionIntersections(target, {sameCrs}, false).isEmpty());
   }
 
 };

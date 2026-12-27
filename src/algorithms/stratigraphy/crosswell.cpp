@@ -14,7 +14,8 @@
 namespace paleo::stratigraphy_web {
 
 FeatureBank::FeatureBank(const CurveSeries &curve, double stepM, double maximumGapM) {
-  if (curve.depth.empty() || !(stepM > 0.0) || !(maximumGapM > 0.0))
+  if (curve.depth.empty() || !detail::finite(stepM) || !(stepM > 0.0) ||
+      !detail::finite(maximumGapM) || !(maximumGapM > 0.0))
     throw std::invalid_argument("invalid FeatureBank input");
   const auto found = curve.channels.find("GR");
   if (found == curve.channels.end() || found->second.size() != curve.depth.size())
@@ -23,14 +24,22 @@ FeatureBank::FeatureBank(const CurveSeries &curve, double stepM, double maximumG
   std::vector<double> v;
   for (std::size_t i = 0; i < curve.depth.size(); ++i)
     if (detail::finite(curve.depth[i]) && detail::finite(found->second[i])) {
+      if (!z.empty() && curve.depth[i] < z.back())
+        throw std::invalid_argument("FeatureBank depth must be non-decreasing");
       z.push_back(curve.depth[i]);
       v.push_back(found->second[i]);
     }
   if (z.size() < 8)
     throw std::invalid_argument("insufficient finite GR");
-  for (double queryDepth = std::ceil(z.front()); queryDepth <= std::floor(z.back()) + .1;
-       queryDepth += stepM)
+  const double startDepth = std::ceil(z.front());
+  const double endDepth = std::min(z.back(), std::floor(z.back()) + 1e-9);
+  for (double queryDepth = startDepth; queryDepth <= endDepth; ) {
     this->depth.push_back(queryDepth);
+    const double nextDepth = queryDepth + stepM;
+    if (!(nextDepth > queryDepth))
+      break;
+    queryDepth = nextDepth;
+  }
   std::vector<double> raw(this->depth.size(), std::numeric_limits<double>::quiet_NaN());
   for (std::size_t i = 0; i < this->depth.size(); ++i) {
     const double query = this->depth[i];
@@ -38,12 +47,17 @@ FeatureBank::FeatureBank(const CurveSeries &curve, double stepM, double maximumG
     const std::size_t right = static_cast<std::size_t>(upper - z.begin());
     const std::size_t left = right == 0 ? 0 : right - 1;
     const std::size_t clippedRight = std::min(right, z.size() - 1);
-    if (z[clippedRight] - z[left] > maximumGapM)
+    const double span = z[clippedRight] - z[left];
+    if (span > maximumGapM)
       continue;
     if (clippedRight < z.size() && std::abs(z[clippedRight] - query) <= 1e-12) {
       raw[i] = v[clippedRight];
     } else if (left < z.size() && clippedRight < z.size()) {
-      const double fraction = (query - z[left]) / (z[clippedRight] - z[left]);
+      if (!(span > 0.0)) {
+        raw[i] = v[clippedRight];
+        continue;
+      }
+      const double fraction = (query - z[left]) / span;
       raw[i] = v[left] * (1.0 - fraction) + v[clippedRight] * fraction;
     }
   }

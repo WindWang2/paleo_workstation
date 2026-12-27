@@ -11,6 +11,9 @@
 #include "algorithms/stratigraphy/routing.h"
 
 #include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <utility>
 
 namespace {
 
@@ -48,6 +51,7 @@ private slots:
   void reversedTiesConflict();
   void confirmedTieHasPriority();
   void manualBendIsBounded();
+  void featureBankRejectsInvalidStepAndNonMonotonicDepth();
 };
 
 void TestStratigraphyWebCrosswell::orderedMatchesGolden() {
@@ -137,6 +141,36 @@ void TestStratigraphyWebCrosswell::manualBendIsBounded() {
   QVERIFY(bend->appliedControlOffset > 0.0);
   QVERIFY(bend->appliedControlOffset < 500.0);
   QVERIFY(!result.adjustments.empty());
+}
+
+void TestStratigraphyWebCrosswell::featureBankRejectsInvalidStepAndNonMonotonicDepth() {
+  const auto curve = sineCurve();
+  bool threwInf = false;
+  try {
+    const paleo::stratigraphy_web::FeatureBank bank(curve, std::numeric_limits<double>::infinity());
+    Q_UNUSED(bank);
+  } catch (const std::invalid_argument &) {
+    threwInf = true;
+  }
+  QVERIFY(threwInf);
+
+  auto unsorted = curve;
+  std::swap(unsorted.depth[2], unsorted.depth[5]);
+  bool threwUnsorted = false;
+  try {
+    const paleo::stratigraphy_web::FeatureBank bank(unsorted);
+    Q_UNUSED(bank);
+  } catch (const std::invalid_argument &) {
+    threwUnsorted = true;
+  }
+  QVERIFY(threwUnsorted);
+
+  // 细步长不得外推超过 z.back() 或在重复深度处除零
+  const paleo::stratigraphy_web::FeatureBank fineBank(curve, 0.05);
+  QVERIFY(!fineBank.depth.empty());
+  QVERIFY(fineBank.depth.back() <= curve.depth.back() + 1e-9);
+  for (double val : fineBank.normalizedGr)
+    QVERIFY(std::isfinite(val));
 }
 
 PALEO_QTEST_GUILESS_MAIN(TestStratigraphyWebCrosswell)

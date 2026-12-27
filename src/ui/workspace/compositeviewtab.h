@@ -40,6 +40,7 @@ public:
       std::function<QWidget *(const paleo::workspace::ViewLayoutNode &leaf, QWidget *parent)>;
   using OverlayCompatibilityChecker = std::function<bool(
       const QString &viewTypeId, const paleo::workspace::DataItemRef &item, const QString &assetType)>;
+  using PaneCloseGuard = std::function<bool(const QString &instanceId, QWidget *content)>;
 
   explicit CompositeViewTab(QWidget *parent = nullptr);
   ~CompositeViewTab() override = default;
@@ -59,6 +60,9 @@ public:
   void setPaneDirty(const QString &instanceId, bool dirty);
   void setPaneChannel(const QString &instanceId, paleo::workspace::LinkageChannel channel);
   void setOverlayCompatibilityChecker(OverlayCompatibilityChecker checker);
+  void setPaneCloseGuard(PaneCloseGuard guard);
+  bool canClosePane(const QString &instanceId) const;
+  bool canCloseAllPanes() const;
 
   QString focusedPaneId() const { return m_focusedPaneId; }
   bool isMaximized() const { return !m_maximizedPaneId.isEmpty(); }
@@ -132,4 +136,5 @@ private:
   QTabBar *m_narrowTabs = nullptr;
   QStackedWidget *m_narrowStack = nullptr;
   OverlayCompatibilityChecker m_overlayChecker;
+  PaneCloseGuard m_paneCloseGuard;
 };

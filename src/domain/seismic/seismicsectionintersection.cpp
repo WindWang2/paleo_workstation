@@ -132,19 +132,22 @@ QVector<SectionIntersection> computeSectionIntersections(
 
   const QVector<double> targetCum = ensuredCumulative(target.planar);
   const double targetLen = targetCum.last();
-  if (targetLen <= kEps) return out;
+  if (!(std::isfinite(targetLen) && targetLen > kEps)) return out;
+  const QString targetCrs = target.planar.crs.trimmed();
 
   for (const auto &cand : candidates) {
     if (cand.id == target.id || !cand.planar.isValid()) continue;
     if (visibleOnMapOnly && !cand.planar.visibleOnMap) continue;
-    if (!target.planar.crs.isEmpty() && !cand.planar.crs.isEmpty() &&
-        target.planar.crs.compare(cand.planar.crs, Qt::CaseInsensitive) != 0) {
+    const QString candCrs = cand.planar.crs.trimmed();
+    // 禁止单侧声明 CRS、另一侧空 CRS 的混合求交，也不允许不同 CRS 求交。
+    if (targetCrs.isEmpty() != candCrs.isEmpty() ||
+        (!targetCrs.isEmpty() && targetCrs.compare(candCrs, Qt::CaseInsensitive) != 0)) {
       continue;
     }
 
     const QVector<double> candCum = ensuredCumulative(cand.planar);
     const double candLen = candCum.last();
-    if (candLen <= kEps) continue;
+    if (!(std::isfinite(candLen) && candLen > kEps)) continue;
 
     const auto tieDiffs = computeHorizonTieDiffs(target.strata, cand.strata);
 
@@ -163,14 +166,20 @@ QVector<SectionIntersection> computeSectionIntersections(
 
         const double cd0 = candCum.at(j - 1);
         const double cd1 = candCum.at(j);
+        const double thisDist = td0 + t * (td1 - td0);
+        const double otherDist = cd0 + u * (cd1 - cd0);
+        if (!std::isfinite(thisDist) || !std::isfinite(otherDist) ||
+            !std::isfinite(ix) || !std::isfinite(iy)) {
+          continue;
+        }
         SectionIntersection hit;
         hit.otherSectionId = cand.id;
         hit.otherSectionName = cand.name;
         hit.otherLineCode = cand.lineCode;
-        hit.thisDistanceM = td0 + t * (td1 - td0);
-        hit.thisFrac = std::clamp(hit.thisDistanceM / targetLen, 0.0, 1.0);
-        hit.otherDistanceM = cd0 + u * (cd1 - cd0);
-        hit.otherFrac = std::clamp(hit.otherDistanceM / candLen, 0.0, 1.0);
+        hit.thisDistanceM = thisDist;
+        hit.thisFrac = std::clamp(thisDist / targetLen, 0.0, 1.0);
+        hit.otherDistanceM = otherDist;
+        hit.otherFrac = std::clamp(otherDist / candLen, 0.0, 1.0);
         hit.mapX = ix;
         hit.mapY = iy;
         hit.horizonDiffs = tieDiffs;

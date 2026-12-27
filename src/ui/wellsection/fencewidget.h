@@ -79,6 +79,8 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionFenceWidget : public QWidget
         QString title;
         QStringList wellIds;
         QVector<QPointF> points;
+        QString crs;
+        bool hasMixedCrs = false;
     };
     QVector<SectionPath> sectionPaths() const;
 

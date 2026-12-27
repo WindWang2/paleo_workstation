@@ -331,6 +331,7 @@
   "qgis": [
     "tst_attributetablehost",
     "tst_draftautosave",
+    "tst_edit_gesture_journal",
     "tst_faciespartition",
     "tst_featureidentity",
     "tst_folderimport",
@@ -341,6 +342,7 @@
     "tst_layerorganizer",
     "tst_layerplatform",
     "tst_manifestproj",
+    "tst_native_editing",
     "tst_onlinebasemap",
     "tst_perf",
     "tst_procdialog",

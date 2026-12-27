@@ -26,7 +26,7 @@ QVector<WellSectionPanel::WellChoice> toChoices(const QVector<WellSectionWorkflo
   QVector<WellSectionPanel::WellChoice> out;
   out.reserve(choices.size());
   for (const auto &choice : choices)
-    out.push_back({choice.id, choice.name, choice.hasCoordinates, choice.x, choice.y, choice.alignmentStatus});
+    out.push_back({choice.id, choice.name, choice.hasCoordinates, choice.x, choice.y, choice.alignmentStatus, choice.crs});
   return out;
 }
 
@@ -111,9 +111,14 @@ bool PaleoMainWindow::resolveWellSectionTabClose(const QString &docId)
   if (!docId.startsWith(prefix))
     return true;
   const QString sid = docId.mid(prefix.size());
-  WellSectionView *view = nullptr;
-  for (WellSectionView *v : findChildren<WellSectionView *>())
-    if (v && v->boundSectionId() == sid) { view = v; break; }
+  WellSectionView *view =
+      m_workspaceDocuments
+          ? qobject_cast<WellSectionView *>(m_workspaceDocuments->documentContent(docId))
+          : nullptr;
+  if (!view) {
+    for (WellSectionView *v : findChildren<WellSectionView *>())
+      if (v && v->boundSectionId() == sid) { view = v; break; }
+  }
   if (!view || !view->isDirty())
     return true;
   // 编辑即时落库，脏标只在保存失败后出现——关闭前三选一：重试写回、

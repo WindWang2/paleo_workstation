@@ -36,7 +36,7 @@ double len(Vec3 a) { return std::sqrt(dot(a, a)); }
 double clamp1(double v) { return std::max(-1.0, std::min(1.0, v)); }
 
 // 世界坐标折半到 [0, n-1] 格号：floor 可能给出 -1（浮点余量）或 n（恰落上界）。
-int clampCell(int v, int n) { return std::clamp(v, 0, n - 1); }
+int clampCell(double v, int n) { const double f = std::floor(v); return (!std::isfinite(f) || f <= 0.0) ? 0 : (f >= double(n - 1) ? n - 1 : static_cast<int>(f)); }
 
 bool finite3(Vec3 a)
 {
@@ -1059,12 +1059,12 @@ void SegmentMeshIndex::build(const std::vector<Triangle3> &tris)
     m_cells.assign(static_cast<std::size_t>(m_nx) * m_ny * m_nz, {});
     for (std::size_t ti = 0; ti < m_aabbs.size(); ++ti) {
         const Aabb &box = m_aabbs[ti];
-        const int i0 = clampCell(static_cast<int>(std::floor((box.x0 - m_loX) * m_invCell)), m_nx);
-        const int i1 = clampCell(static_cast<int>(std::floor((box.x1 - m_loX) * m_invCell)), m_nx);
-        const int j0 = clampCell(static_cast<int>(std::floor((box.y0 - m_loY) * m_invCell)), m_ny);
-        const int j1 = clampCell(static_cast<int>(std::floor((box.y1 - m_loY) * m_invCell)), m_ny);
-        const int k0 = clampCell(static_cast<int>(std::floor((box.z0 - m_loZ) * m_invCell)), m_nz);
-        const int k1 = clampCell(static_cast<int>(std::floor((box.z1 - m_loZ) * m_invCell)), m_nz);
+        const int i0 = clampCell((box.x0 - m_loX) * m_invCell, m_nx);
+        const int i1 = clampCell((box.x1 - m_loX) * m_invCell, m_nx);
+        const int j0 = clampCell((box.y0 - m_loY) * m_invCell, m_ny);
+        const int j1 = clampCell((box.y1 - m_loY) * m_invCell, m_ny);
+        const int k0 = clampCell((box.z0 - m_loZ) * m_invCell, m_nz);
+        const int k1 = clampCell((box.z1 - m_loZ) * m_invCell, m_nz);
         for (int k = k0; k <= k1; ++k)
             for (int j = j0; j <= j1; ++j)
                 for (int i = i0; i <= i1; ++i)
@@ -1077,8 +1077,8 @@ void SegmentMeshIndex::build(const std::vector<Triangle3> &tris)
 bool SegmentMeshIndex::segmentIntersects(double ax, double ay, double az, double bx, double by,
                                          double bz) const
 {
-    if (!m_ok)
-        return false; // 契约：usable() 为 false 时调用方须回退线性扫描
+    // 契约：usable() 为 false 或端点非有限时返回 false
+    if (!m_ok || !std::isfinite(ax) || !std::isfinite(ay) || !std::isfinite(az) || !std::isfinite(bx) || !std::isfinite(by) || !std::isfinite(bz)) return false;
     const double sloX = std::min(ax, bx), shiX = std::max(ax, bx);
     const double sloY = std::min(ay, by), shiY = std::max(ay, by);
     const double sloZ = std::min(az, bz), shiZ = std::max(az, bz);
@@ -1086,12 +1086,12 @@ bool SegmentMeshIndex::segmentIntersects(double ax, double ay, double az, double
     if (shiX < m_loX || sloX > m_hiX || shiY < m_loY || sloY > m_hiY || shiZ < m_loZ ||
         sloZ > m_hiZ)
         return false;
-    const int i0 = clampCell(static_cast<int>(std::floor((sloX - m_loX) * m_invCell)), m_nx);
-    const int i1 = clampCell(static_cast<int>(std::floor((shiX - m_loX) * m_invCell)), m_nx);
-    const int j0 = clampCell(static_cast<int>(std::floor((sloY - m_loY) * m_invCell)), m_ny);
-    const int j1 = clampCell(static_cast<int>(std::floor((shiY - m_loY) * m_invCell)), m_ny);
-    const int k0 = clampCell(static_cast<int>(std::floor((sloZ - m_loZ) * m_invCell)), m_nz);
-    const int k1 = clampCell(static_cast<int>(std::floor((shiZ - m_loZ) * m_invCell)), m_nz);
+    const int i0 = clampCell((sloX - m_loX) * m_invCell, m_nx);
+    const int i1 = clampCell((shiX - m_loX) * m_invCell, m_nx);
+    const int j0 = clampCell((sloY - m_loY) * m_invCell, m_ny);
+    const int j1 = clampCell((shiY - m_loY) * m_invCell, m_ny);
+    const int k0 = clampCell((sloZ - m_loZ) * m_invCell, m_nz);
+    const int k1 = clampCell((shiZ - m_loZ) * m_invCell, m_nz);
     const Vec3 a{ax, ay, az};
     const Vec3 b{bx, by, bz};
     for (int k = k0; k <= k1; ++k)

@@ -2,6 +2,7 @@
 // 尺子是导入链对 .dat 实际使用的解析器：文本写进临时文件再读回，逐项相等才算承载。
 // 上传方向（PR-D Task 1）反过来：Paleo 行 → 线格式记录，尺子是真正的编解码器
 // （VdbGateway::encode / decode）：写得出去、读回来逐字段相等才算承载。
+#include "../src/io/vdb3dfaultrecords.h"
 #include "../src/io/vdbwellrecords.h"
 #include "../src/io/wellfileparsers.h"
 #include "../src/io/welltable.h"
@@ -174,6 +175,8 @@ private slots:
   void uploadOutputIsDeterministic();
   void wellHeadRowsAcceptNumericCoordinateStrings();
   void v28NumericStringsAcceptedAcrossWellDatasets();
+  void wellHeadBottomCoordinatesSurviveRoundTrip();
+  void faultParserRejectsNullSentinelCoordinates();
 };
 
 void TestVdbWellRecords::wellHeadTableParsesBack() {
@@ -1200,7 +1203,9 @@ void TestVdbWellRecords::wellHeadRowsAcceptNumericCoordinateStrings() {
 void TestVdbWellRecords::v28NumericStringsAcceptedAcrossWellDatasets() {
   QStringList rejected;
 
-  // 井头：Bottom_X/Bottom_Y 与 KB/Drilled_MD 兼容十进制字符串，且 Bottom_X/Y 使用坐标精度哨兵判定。
+  // 井头：Bottom_X/Bottom_Y 与 KB/Drilled_MD 兼容十进制字符串。Bottom_X/Y 的哨兵判定按写出精度
+  //（kDepthDecimals=2）：-999.004 按 2 位写出就是 "-999"，读回必被归空，所以在读取侧就当缺失，
+  // 不留下 hasBottom=true 的假值（#1647）。
   QVector<WellHeadRow> heads;
   QVERIFY(wellHeadRows({record({txt("Well_Name", "HZ19-1-1A"), txt("X", "303512.5"), txt("Y", "2361325.3"),
                                 txt("KB", "22.5"), txt("Drilled_MD", "4452.1"),
@@ -1210,9 +1215,14 @@ void TestVdbWellRecords::v28NumericStringsAcceptedAcrossWellDatasets() {
   QCOMPARE(heads.size(), 1);
   QVERIFY(heads[0].hasKb && std::abs(heads[0].kb - 22.5) < 1e-6);
   QVERIFY(heads[0].hasTd && std::abs(heads[0].td - 4452.1) < 1e-6);
+  QVERIFY(!heads[0].hasBottom);
+  // 能在 2 位精度内忠实表示的井底坐标正常接受。
+  QVERIFY(wellHeadRows({record({txt("Well_Name", "HZ19-1-2A"), txt("X", "303512.5"), txt("Y", "2361325.3"),
+                                txt("Bottom_X", "303600.25"), txt("Bottom_Y", "2361400.5")})},
+                       &heads, &rejected));
   QVERIFY(heads[0].hasBottom);
-  QVERIFY(std::abs(heads[0].bottomX - (-999.004)) < 1e-6);
-  QVERIFY(std::abs(heads[0].bottomY - 2361400.125) < 1e-6);
+  QVERIFY(std::abs(heads[0].bottomX - 303600.25) < 1e-6);
+  QVERIFY(std::abs(heads[0].bottomY - 2361400.5) < 1e-6);
 
   // 分层：MD/Bottom_MD/TOP_TVD/Reflex_Duration 兼容十进制字符串。
   QVector<StratigraphyRow> tops;
@@ -1249,6 +1259,79 @@ void TestVdbWellRecords::v28NumericStringsAcceptedAcrossWellDatasets() {
   QVERIFY(std::abs(tdRows[0].tvdss - (-1100.5)) < 1e-6);
   QVERIFY(tdRows[0].hasTvd && std::abs(tdRows[0].tvd - 1120.5) < 1e-6);
   QVERIFY(tdRows[0].hasMd && std::abs(tdRows[0].md - 1130.0) < 1e-6);
+}
+
+void TestVdbWellRecords::wellHeadBottomCoordinatesSurviveRoundTrip() {
+  // #1647：读取侧哨兵判定精度必须与写出精度一致。往返尺子：
+  // wellHeadRows → wellHeadTable → parseWellHeadText（导入链实际使用的解析器）。
+  // 能在 2 位精度内忠实表示的井底坐标逐字段读回；表示不了的（-999.004 写出即 "-999"）
+  // 在读取侧就当缺失，表里落缺值约定 -99999——任何路径都不得让底坐标静默变成空值哨兵。
+  const QVector<VdbWireRecord> records = {
+      record({txt("Well_Name", "A-1"), num("X", 500000.12), num("Y", 4123456.79),
+              num("Bottom_X", 500100.5), num("Bottom_Y", 4123500.25)}),
+      record({txt("Well_Name", "A-2"), num("X", 500000.12), num("Y", 4123456.79),
+              num("Bottom_X", -999.004), num("Bottom_Y", 4123500.25)})};
+  QVector<WellHeadRow> rows;
+  QStringList rejected;
+  QVERIFY(wellHeadRows(records, &rows, &rejected));
+  QCOMPARE(rejected, QStringList());
+  QCOMPARE(rows.size(), 2);
+  QVERIFY(rows[0].hasBottom);
+  QVERIFY(!rows[1].hasBottom); // 写不出忠实表示的值在读取侧即缺失
+
+  const QByteArray text = wellHeadTable(rows);
+  // A-1 的底坐标按 2 位落笔；A-2 的底坐标列是缺值约定 -99999，不得出现裸 "-999" 底坐标列。
+  QCOMPARE(tokens(text, 0).value(5), QStringLiteral("500100.5"));
+  QCOMPARE(tokens(text, 0).value(6), QStringLiteral("4123500.25"));
+  QCOMPARE(tokens(text, 1).value(5), QStringLiteral("-99999"));
+  QCOMPARE(tokens(text, 1).value(6), QStringLiteral("-99999"));
+
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  const QString path = writeDat(dir, "heads-roundtrip.dat", text);
+  const QVector<WellHeadRecord> heads = parseWellHeadText(readAll(path));
+  QCOMPARE(heads.size(), 2);
+  QCOMPARE(heads[0].name, QStringLiteral("A-1"));
+  QVERIFY(heads[0].hasBottomX && heads[0].hasBottomY);
+  QCOMPARE(heads[0].bottomX, 500100.5);
+  QCOMPARE(heads[0].bottomY, 4123500.25);
+  QCOMPARE(heads[1].name, QStringLiteral("A-2"));
+  QVERIFY(!heads[1].hasBottomX && !heads[1].hasBottomY);
+}
+
+void TestVdbWellRecords::faultParserRejectsNullSentinelCoordinates() {
+  // #1654：VDB_302 三维断层空值哨兵词表与全工程统一词表一致（-99999/-999.25/-9999/-999），
+  // 数值与字符串两态都必须显式拒绝，不得把空值点当真实断层点放进构网。
+  const auto faultJson = [](const QByteArray &x, const QByteArray &y, const QByteArray &z) {
+    return QByteArray("[{\"Fault_Name\":\"F1\",\"Survey_Name\":\"S1\",\"Index\":1,"
+                      "\"X\":" +
+                      x + ",\"Y\":" + y + ",\"Z\":" + z + "}]");
+  };
+  for (const QByteArray sentinel : {QByteArray("-999"), QByteArray("-999.25"), QByteArray("-9999"),
+                                    QByteArray("-99999")}) {
+    const auto numeric = parseVdb3DFaultJson(faultJson(sentinel, "2361325.3", "-1200.5"));
+    QVERIFY2(!numeric.hasValue(), qPrintable(numeric.message()));
+    QCOMPARE(numeric.code(), QStringLiteral("vdb3dfault.null_sentinel"));
+    const auto asString = parseVdb3DFaultJson(faultJson('"' + sentinel + '"', "2361325.3", "-1200.5"));
+    QVERIFY2(!asString.hasValue(), qPrintable(asString.message()));
+    QCOMPARE(asString.code(), QStringLiteral("vdb3dfault.null_sentinel"));
+    const auto zNumeric = parseVdb3DFaultJson(faultJson("303512.5", "2361325.3", sentinel));
+    QVERIFY2(!zNumeric.hasValue(), qPrintable(zNumeric.message()));
+    QCOMPARE(zNumeric.code(), QStringLiteral("vdb3dfault.null_sentinel"));
+    const auto zString = parseVdb3DFaultJson(faultJson("303512.5", "2361325.3", '"' + sentinel + '"'));
+    QVERIFY2(!zString.hasValue(), qPrintable(zString.message()));
+    QCOMPARE(zString.code(), QStringLiteral("vdb3dfault.null_sentinel"));
+  }
+  // 词表是精确匹配口径：极接近哨兵的合法负坐标（如 -999.5 深度）不得被误杀。
+  const QByteArray legit =
+      "[{\"Fault_Name\":\"F1\",\"Survey_Name\":\"S1\",\"Index\":1,\"X\":303512.5,\"Y\":2361325.3,\"Z\":-999.5},"
+      "{\"Fault_Name\":\"F1\",\"Survey_Name\":\"S1\",\"Index\":1,\"X\":303513.5,\"Y\":2361326.3,\"Z\":-1000.5},"
+      "{\"Fault_Name\":\"F1\",\"Survey_Name\":\"S1\",\"Index\":2,\"X\":303612.5,\"Y\":2361425.3,\"Z\":-999.6},"
+      "{\"Fault_Name\":\"F1\",\"Survey_Name\":\"S1\",\"Index\":2,\"X\":303613.5,\"Y\":2361426.3,\"Z\":-1000.6}]";
+  const auto parsed = parseVdb3DFaultJson(legit);
+  QVERIFY2(parsed.hasValue(), qPrintable(parsed.message()));
+  QCOMPARE(parsed.value().sticks.size(), 2);
+  QCOMPARE(parsed.value().pointCount, 4);
 }
 
 QTEST_GUILESS_MAIN(TestVdbWellRecords)

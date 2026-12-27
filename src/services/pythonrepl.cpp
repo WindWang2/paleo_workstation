@@ -150,21 +150,26 @@ void PythonReplSession::armStopTimer(int timeoutMs)
 {
   if (m_stopTimer)
   {
-    m_stopTimer->stop();
-    delete m_stopTimer; // 立即销毁：不留可再触发的挂起 timer
-  }
-  m_stopTimer = new QTimer(this);
-  m_stopTimer->setSingleShot(true);
-  const quint64 generation = m_generation;
-  connect(m_stopTimer, &QTimer::timeout, this, [this, generation] {
-    if (generation != m_generation || !m_stopTimer)
-      return; // 旧会话的 timer 不命中新会话
-    m_stopTimer->stop();
-    delete m_stopTimer;
+    QTimer *old = m_stopTimer;
     m_stopTimer = nullptr;
+    old->stop();
+    old->disconnect(this);
+    old->deleteLater();
+  }
+  QTimer *timer = new QTimer(this);
+  m_stopTimer = timer;
+  timer->setSingleShot(true);
+  const quint64 generation = m_generation;
+  connect(timer, &QTimer::timeout, this, [this, generation, timer] {
+    if (generation != m_generation || m_stopTimer != timer)
+      return; // 旧会话或已替换的 timer 不命中新会话
+    m_stopTimer = nullptr;
+    timer->stop();
+    timer->disconnect(this);
+    timer->deleteLater(); // RUNTIME-04：禁止在 timeout 回调栈上同步 delete sender
     advanceStop();
   });
-  m_stopTimer->start(timeoutMs);
+  timer->start(timeoutMs);
 }
 
 void PythonReplSession::advanceStop()
@@ -231,9 +236,11 @@ void PythonReplSession::teardown(int exitCode, bool crashed)
   m_stopPhase = StopPhase::None;
   if (m_stopTimer)
   {
-    m_stopTimer->stop();
-    delete m_stopTimer;
+    QTimer *old = m_stopTimer;
     m_stopTimer = nullptr;
+    old->stop();
+    old->disconnect(this);
+    old->deleteLater();
   }
   // 有界接收残余输出：解释器退出前已写管道但未触发 readyRead 的字节不丢。
   const QByteArray out = proc->readAllStandardOutput();

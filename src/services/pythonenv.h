@@ -5,8 +5,11 @@
 #include <QString>
 #include <QStringList>
 
+#include <memory>
+
 class QProcess;
 class QTimer;
+class ScriptProcessScope;
 
 // services/pythonenv.h — 内嵌 Python/venv 环境管理：MAMCL 等外部 Python 工具
 // 的运行底座。只管「找解释器 / 建 venv / 装依赖 / 解 zip」四类原子操作，
@@ -64,7 +67,9 @@ class PALEO_RUNTIME_EXPORT PythonEnvService : public QObject
 
     QString m_rootDir;
     QProcess *m_proc = nullptr;
+    std::unique_ptr<ScriptProcessScope> m_scope; // 当前步骤的进程树所有权
     QTimer *m_killTimer = nullptr;
+    qint64 m_pid = 0;
     QString m_step;
     int m_timeoutMs = 600000;
     bool m_cancelRequested = false;

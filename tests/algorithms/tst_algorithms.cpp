@@ -22,6 +22,7 @@
 #include <QHash>
 #include <cmath>
 #include <memory>
+#include <limits>
 #include "../src/algorithms/paleoalgorithms.h"
 #include <cstring>
 
@@ -975,6 +976,60 @@ private slots:
     delete rDepthTop;
     delete rDepthBase;
     delete rOdd;
+    delete rTop;
+    delete rBase;
+  }
+
+  // #1653：输入 nodata=0 时真实零厚度不能被输出哨兵吞掉；哨兵碰撞时
+  // 输出必须换用不碰撞的哨兵。备用哨兵是 NaN：float 最低值本身仍可能与
+  // 合法负厚度碰撞（关闭 NEGATIVE_TO_NODATA 时），故像元 (2,2) 构造
+  // 恰好等于 lowest() 的真实厚度，必须原样保留在输出里。
+  void isopachOutputNodataAvoidsZeroThicknessCollision()
+  {
+    ensurePaleo();
+    const float halfMax = std::numeric_limits<float>::max() / 2.0f;
+    const QVector<float> top = { 5, 8, 9,
+                                 7, 6, 5,
+                                 4, 3, -halfMax };
+    const QVector<float> base = { 5, 7, 8,
+                                  6, 5, 4,
+                                  3, 2, halfMax };
+    const QString pTop = makeRaster( QStringLiteral( "iso_zero_top.tif" ), 3, 3, top, true, 0.0 );
+    const QString pBase = makeRaster( QStringLiteral( "iso_zero_base.tif" ), 3, 3, base, true, 0.0 );
+    QVERIFY( !pTop.isEmpty() && !pBase.isEmpty() );
+    auto *rTop = new QgsRasterLayer( pTop, QStringLiteral( "zero-top" ), QStringLiteral( "gdal" ) );
+    auto *rBase = new QgsRasterLayer( pBase, QStringLiteral( "zero-base" ), QStringLiteral( "gdal" ) );
+    QVERIFY( rTop->isValid() && rBase->isValid() );
+
+    const QString outPath = mDir.filePath( QStringLiteral( "iso_zero_collision.tif" ) );
+    QVariantMap params;
+    params.insert( QStringLiteral( "INPUT_TOP" ), QVariant::fromValue( rTop ) );
+    params.insert( QStringLiteral( "INPUT_BASE" ), QVariant::fromValue( rBase ) );
+    params.insert( QStringLiteral( "OUTPUT" ), outPath );
+    QgsProcessingContext ctx;
+    QgsProcessingFeedback fb;
+    const QVariantMap res = QgsApplication::processingRegistry()
+                                ->algorithmById( QStringLiteral( "paleo:paleo_isopach" ) )
+                                ->run( params, ctx, &fb );
+    QVERIFY2( !res.isEmpty(), qPrintable( fb.textLog() ) );
+
+    int w = 0, h = 0;
+    QVector<float> px;
+    QVERIFY( readRaster( outPath, w, h, px ) );
+    QCOMPARE( px[0], 0.0f ); // 顶底相等的真实零厚度仍在像元值里
+    GDALDatasetH ds = GDALOpen( outPath.toUtf8().constData(), GA_ReadOnly );
+    QVERIFY( ds != nullptr );
+    int hasNodata = 0;
+    const double outNodata = GDALGetRasterNoDataValue( GDALGetRasterBand( ds, 1 ), &hasNodata );
+    GDALClose( ds );
+    QVERIFY( hasNodata != 0 );
+    QVERIFY2( std::isnan( outNodata ),
+              qPrintable( QStringLiteral( "碰撞后备用哨兵应为 NaN，got %1" ).arg( outNodata ) ) );
+    QVERIFY2( px[0] != static_cast<float>( outNodata ),
+              "真实零厚度必须与输出 nodata 哨兵可区分" );
+    // 恰等于 float 最低值的合法负厚度不能被备用哨兵吞掉。
+    QCOMPARE( px[8], std::numeric_limits<float>::lowest() );
+
     delete rTop;
     delete rBase;
   }

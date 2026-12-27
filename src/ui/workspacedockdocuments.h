@@ -76,6 +76,7 @@ public:
   QStringList documentNames() const;      // 标签顺序下的全部文档标识（面不在内）
   QString currentDocumentId() const;      // 当前标签是文档时返回标识，否则空
   QWidget *currentDocumentContent() const;
+  QWidget *documentContent(const QString &name) const;
   bool closeDocument(const QString &name, bool askHost); // 关闭指定文档；askHost 时先问宿主
   void userActivateCurrent(); // 用户明确激活当前文档（快捷键等），用于大体积按需加载
   QString documentTitle(const QString &name) const;

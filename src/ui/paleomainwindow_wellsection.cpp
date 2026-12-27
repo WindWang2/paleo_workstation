@@ -27,6 +27,7 @@
 #include "wellsection/wellsectionpanel.h"
 #include "wellsection/wellsectionview.h"
 #include "pages/datalist.h"
+#include "workspace/compositeviewtab.h"
 #include "workspace/map2dview.h"
 #include "host/viewregistry.h"
 #include "notifications/paleonotify.h"
@@ -712,29 +713,95 @@ bool PaleoMainWindow::saveWellSectionEdits(QString *error)
 
 bool PaleoMainWindow::resolveWellSectionEdits(bool *discardChosen)
 {
-  if (!m_wellSectionEditsDirty)
-    return true;
+  auto askChoice = [this]() {
+    return m_wellSectionSaveAsk
+               ? m_wellSectionSaveAsk(
+                     tr("连井剖面尚未保存"),
+                     tr("井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？"))
+               : PaleoNotify::askSaveDiscard(
+                     this, PaleoNotify::AskIcon::Warning, tr("连井剖面尚未保存"),
+                     tr("井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？"),
+                     tr("保存"), tr("放弃"), tr("取消"));
+  };
   // #1388：放弃不在此清脏标——maybeSaveProject 链后续任一步（地层对比在跑/
   // 工程保存取消）中止关闭时编辑不得静默丢失；链全通过由调用方落清。
-  const auto choice =
-      m_wellSectionSaveAsk
-          ? m_wellSectionSaveAsk(tr("连井剖面尚未保存"),
-                                 tr("井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？"))
-          : PaleoNotify::askSaveDiscard(
-                this, PaleoNotify::AskIcon::Warning, tr("连井剖面尚未保存"),
-                tr("井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？"),
-                tr("保存"), tr("放弃"), tr("取消"));
-  if (choice == PaleoNotify::SaveChoice::Cancel)
-    return false;
-  if (choice == PaleoNotify::SaveChoice::Save)
-  {
-    QString err;
-    if (!saveWellSectionEdits(&err))
+  if (m_wellSectionEditsDirty) {
+    const auto choice = askChoice();
+    if (choice == PaleoNotify::SaveChoice::Cancel)
       return false;
+    if (choice == PaleoNotify::SaveChoice::Save) {
+      QString err;
+      if (!saveWellSectionEdits(&err))
+        return false;
+    } else if (discardChosen) {
+      *discardChosen = true;
+    }
   }
-  else if (discardChosen)
-    *discardChosen = true;
+  if (!m_workspaceDocuments)
+    return true;
+  const QString wsPrefix = QStringLiteral("well_section:");
+  const QString compPrefix = QStringLiteral("composite:");
+  auto resolveView = [&](WellSectionView *view, const QString &docId, const QString &fallbackSid) {
+    if (!view || !view->isDirty())
+      return true;
+    const auto choice = askChoice();
+    if (choice == PaleoNotify::SaveChoice::Cancel)
+      return false;
+    if (choice == PaleoNotify::SaveChoice::Save) {
+      const QString sid = !view->boundSectionId().isEmpty()
+                              ? view->boundSectionId()
+                              : (!fallbackSid.isEmpty() ? fallbackSid : QString::fromLatin1(kSectionId));
+      QString err;
+      if (!writeWellSectionEdits(view->panel(), sid, &err))
+        return false;
+      view->setEditsDirty(false);
+      if (!docId.isEmpty())
+        m_workspaceDocuments->setDocumentDirty(docId, false);
+    } else if (discardChosen) {
+      *discardChosen = true;
+    }
+    return true;
+  };
+  for (const QString &docId : m_workspaceDocuments->documentNames()) {
+    QWidget *content = m_workspaceDocuments->documentContent(docId);
+    if (docId.startsWith(wsPrefix)) {
+      if (!resolveView(qobject_cast<WellSectionView *>(content), docId, docId.mid(wsPrefix.size())))
+        return false;
+    } else if (docId.startsWith(compPrefix)) {
+      if (auto *tab = qobject_cast<CompositeViewTab *>(content)) {
+        for (const QString &paneId : tab->currentLayout().leafInstanceIds()) {
+          auto *wsView = qobject_cast<WellSectionView *>(tab->paneContent(paneId));
+          if (!resolveView(wsView, QString(), QString()))
+            return false;
+        }
+      }
+    }
+  }
   return true;
+}
+
+void PaleoMainWindow::applyWellSectionEditDiscards()
+{
+  m_wellSectionEditsDirty = false;
+  if (!m_workspaceDocuments)
+    return;
+  const QString wsPrefix = QStringLiteral("well_section:");
+  const QString compPrefix = QStringLiteral("composite:");
+  for (const QString &docId : m_workspaceDocuments->documentNames()) {
+    QWidget *content = m_workspaceDocuments->documentContent(docId);
+    if (docId.startsWith(wsPrefix)) {
+      if (auto *v = qobject_cast<WellSectionView *>(content))
+        v->setEditsDirty(false);
+      m_workspaceDocuments->setDocumentDirty(docId, false);
+    } else if (docId.startsWith(compPrefix)) {
+      if (auto *tab = qobject_cast<CompositeViewTab *>(content)) {
+        for (const QString &paneId : tab->currentLayout().leafInstanceIds()) {
+          if (auto *v = qobject_cast<WellSectionView *>(tab->paneContent(paneId)))
+            v->setEditsDirty(false);
+        }
+      }
+    }
+  }
 }
 
 void PaleoMainWindow::refreshWellSectionDataTreeAndFootprints()

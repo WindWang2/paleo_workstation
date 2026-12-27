@@ -832,7 +832,12 @@ QString WorkspaceDockDocuments::currentDocumentId() const
 
 QWidget *WorkspaceDockDocuments::currentDocumentContent() const
 {
-  const auto doc = m_documents.constFind(currentDocumentId());
+  return documentContent(currentDocumentId());
+}
+
+QWidget *WorkspaceDockDocuments::documentContent(const QString &name) const
+{
+  const auto doc = m_documents.constFind(name);
   return doc != m_documents.cend() ? doc->content.data() : nullptr;
 }
 

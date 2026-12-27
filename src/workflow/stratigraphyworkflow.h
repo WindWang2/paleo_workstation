@@ -28,6 +28,10 @@ struct StratigraphyWellPoint {
  QString crs;
  bool hasCoordinates() const { return std::isfinite(x) && std::isfinite(y); }
 };
+// 井位坐标系声明是自由文本（VDB `Horizontal_coordinate_system` 原文、工程坐标系等），
+// 同一坐标系常有多种写法（"EPSG:4490" / "epsg:4490" / "4490" / 完整 WKT）。比较或发布前
+// 先归一成权威码（无权威码时归一 WKT）；解析失败按原文返回，保证异写不误判、异系不错并。
+PALEO_DOMAIN_WORKFLOW_EXPORT QString canonicalizeCrsSpec(const QString &spec);
 struct StratigraphyRow { qlonglong wellId; QString well, id, name, level, status; double top, bottom;
  bool cycle=false,locked=false;int direction=0;QString source,evidence,segment,parent;double original=0;QString role; };
 struct StratigraphyGroup { QString cycle;int number=0,direction=0; };

@@ -1054,6 +1054,8 @@
         "src/qgis/seismicsectiontool.cpp",
         "src/qgis/seismicwellcalibration.cpp",
         "src/qgis/semanticlegend.cpp",
+        "src/qgis/sourcesinkfeatureeditutils.cpp",
+        "src/qgis/sourcesinkfeatureeditutils.h",
         "src/qgis/sourcesinklayerops.cpp",
         "src/qgis/sourcesinklayerops.h",
         "src/qgis/sourcesinknativesession.cpp",
@@ -1450,6 +1452,7 @@
         "Paleo::paleo_data_service",
         "Qt6::Core",
         "Qt6::Sql",
+        "paleo_io_obj",
         "paleo_services_pythonanalysis_obj",
         "paleo_store_obj"
       ]
@@ -3206,6 +3209,7 @@
         "src/workflow/wellpredictionreview.cpp",
         "src/workflow/wellpredictionservice.cpp",
         "src/workflow/wellpredictionservice.h",
+        "src/workflow/workflowderivedcatalogbinding.cpp",
         "src/workflow/workflows.cpp",
         "src/workflow/workflows_api.h",
         "src/workflow/workflows_internal.h",

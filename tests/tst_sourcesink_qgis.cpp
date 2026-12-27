@@ -12,6 +12,7 @@
 #include "qgis/qgislayerorganizer.h"
 #include "qgis/qgislayerservice.h"
 #include "qgis/qgisprojectservice.h"
+#include "qgis/sourcesinkfeatureeditutils.h"
 #include "qgis/sourcesinklayerops.h"
 #include "qgis/sourcesinknativesession.h"
 #include "qgis/sourcesinkrotationedit.h"
@@ -33,6 +34,10 @@
 #include <qgsproject.h>
 #include <qgssnappingconfig.h>
 #include <qgssnappingutils.h>
+
+#include <gdal.h>
+#include <ogr_api.h>
+#include <cpl_error.h>
 
 #include <QFile>
 #include <QFileInfo>
@@ -1024,6 +1029,245 @@ class TstSourceSinkQgis : public QObject
       QVERIFY( !srcLayer->isEditable() );
       QVERIFY( !snkLayer->isEditable() );
       SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
+    }
+
+    void nativeSessionCommitFailureIsAtomicAndKeepsEditBuffers()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *canvas = canvasCtl.canvas();
+      QVERIFY( canvas != nullptr );
+
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "Atomic Commit Test" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+      doc.binding.unitId = QStringLiteral( "unit-atomic-test" );
+      SourceSink::SourceFeature initialSource;
+      initialSource.id = QStringLiteral( "src-committed" );
+      initialSource.name = QStringLiteral( "已提交源" );
+      initialSource.point = QPointF( 500000.0, 3500000.0 );
+      doc.sources.append( initialSource );
+      SourceSink::SinkFeature initialSink;
+      initialSink.id = QStringLiteral( "snk-committed" );
+      initialSink.name = QStringLiteral( "已提交汇" );
+      initialSink.polygon = QPolygonF{ { 500000.0, 3500000.0 }, { 500100.0, 3500000.0 },
+                                       { 500100.0, 3500100.0 }, { 500000.0, 3500100.0 } };
+      doc.sinks.append( initialSink );
+      const QString gpkg = tmp.filePath( QStringLiteral( "ss_atomic.gpkg" ) );
+      QVERIFY( SourceSink::SourceSinkStore::writeGpkg( gpkg, doc ).hasValue() );
+
+      // 让汇层 commit 在数据库约束上确定失败：新编辑写入重复的 feature_id。
+      GDALDatasetH rawDs = GDALOpenEx( gpkg.toUtf8().constData(), GDAL_OF_UPDATE | GDAL_OF_VECTOR,
+                                       nullptr, nullptr, nullptr );
+      QVERIFY( rawDs != nullptr );
+      CPLErrorReset();
+      OGRLayerH sqlRows = GDALDatasetExecuteSQL(
+          rawDs, "CREATE UNIQUE INDEX ux_sourcesink_test_sinks_feature_id ON sinks(feature_id)",
+          nullptr, "SQLITE" );
+      if ( sqlRows )
+        GDALDatasetReleaseResultSet( rawDs, sqlRows );
+      QVERIFY2( CPLGetLastErrorType() < CE_Failure, CPLGetLastErrorMsg() );
+
+      // CREATE INDEX 对无结果 SQL 也可能返回 nullptr；必须读 sqlite_master 证明约束真的存在，
+      // 不能把“没有 CPL 错误”误当成约束注入成功。
+      CPLErrorReset();
+      OGRLayerH indexRows = GDALDatasetExecuteSQL(
+          rawDs, "SELECT name FROM sqlite_master WHERE type='index' AND name='ux_sourcesink_test_sinks_feature_id'",
+          nullptr, "SQLITE" );
+      QVERIFY2( CPLGetLastErrorType() < CE_Failure, CPLGetLastErrorMsg() );
+      QVERIFY( indexRows != nullptr );
+      QCOMPARE( OGR_L_GetFeatureCount( indexRows, 1 ), 1 );
+      GDALDatasetReleaseResultSet( rawDs, indexRows );
+      QCOMPARE( GDALClose( rawDs ), CE_None );
+
+      const auto loaded = SourceSink::loadIntoProject( gpkg, doc.title, doc.binding.unitId, &canvasCtl );
+      QVERIFY2( loaded.hasValue(), qPrintable( loaded.message() ) );
+      QgsProject *proj = canvas->project() ? canvas->project() : QgsProject::instance();
+      QVERIFY( proj != nullptr );
+      auto *srcLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sourcesLayerId ) );
+      auto *snkLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sinksLayerId ) );
+      QVERIFY( srcLayer && snkLayer );
+
+      SourceSink::SourceSinkNativeSession session;
+      QVERIFY( session.attach( doc.binding.unitId, srcLayer->id(), snkLayer->id(), &canvasCtl, false ) );
+
+      SourceSink::SourceFeature newSource;
+      newSource.id = QStringLiteral( "src-uncommitted" );
+      newSource.name = QStringLiteral( "不应落盘源" );
+      newSource.point = QPointF( 500200.0, 3500200.0 );
+      QVERIFY( session.addSourceFeature( newSource ).hasValue() );
+      SourceSink::SinkFeature duplicateSink;
+      duplicateSink.id = initialSink.id;
+      duplicateSink.name = QStringLiteral( "触发约束失败汇" );
+      duplicateSink.polygon = QPolygonF{ { 500200.0, 3500200.0 }, { 500300.0, 3500200.0 },
+                                         { 500300.0, 3500300.0 }, { 500200.0, 3500300.0 } };
+      QVERIFY( session.addSinkFeature( duplicateSink ).hasValue() );
+
+      // 模拟属性表新增字段并填写值：提交失败按快照恢复后，字段与值都不得丢失。
+      QVERIFY( srcLayer->addAttribute( QgsField( QStringLiteral( "user_memo" ), QMetaType::QString ) ) );
+      const int memoIdx = srcLayer->fields().indexFromName( QStringLiteral( "user_memo" ) );
+      QVERIFY( memoIdx >= 0 );
+      bool memoFilled = false;
+      QgsFeatureIterator memoIt = srcLayer->getFeatures();
+      QgsFeature memoFeature;
+      while ( memoIt.nextFeature( memoFeature ) )
+      {
+        QVERIFY( srcLayer->changeAttributeValue( memoFeature.id(), memoIdx, QStringLiteral( "手工备注" ) ) );
+        memoFilled = true;
+      }
+      QVERIFY( memoFilled );
+
+      const paleo::VoidResult flush = session.flushToGpkg( true );
+      QVERIFY( !flush.hasValue() );
+      QCOMPARE( flush.code(), QStringLiteral( "sourcesink.flush_failed" ) );
+      QVERIFY( !flush.message().isEmpty() );
+
+      // 同一 GPKG 的双层提交必须数据库级原子：源层新增不得因先 commit 而单独落盘。
+      const auto disk = SourceSink::SourceSinkStore::readGpkg( gpkg );
+      QVERIFY2( disk.hasValue(), qPrintable( disk.message() ) );
+      QCOMPARE( disk.value().sources.size(), 1 );
+      QCOMPARE( disk.value().sinks.size(), 1 );
+      QCOMPARE( disk.value().sources.constFirst().id, initialSource.id );
+      QCOMPARE( disk.value().sinks.constFirst().id, initialSink.id );
+
+      // commit 失败不能 rollback 用户编辑缓冲；两层内存编辑都保留，可修正后重试。
+      QVERIFY( srcLayer->isEditable() );
+      QVERIFY( snkLayer->isEditable() );
+      QVERIFY( srcLayer->isModified() );
+      QVERIFY( snkLayer->isModified() );
+      QVector<SourceSink::SourceFeature> liveSrc;
+      QVector<SourceSink::SinkFeature> liveSnk;
+      QVERIFY( session.readLiveFeatures( &liveSrc, &liveSnk ) );
+      QCOMPARE( liveSrc.size(), 2 );
+      QCOMPARE( liveSnk.size(), 2 );
+
+      // 属性表新增字段及其值必须随快照恢复保留（不允许领域快照有损重建吞掉用户列）。
+      const int memoIdxAfter = srcLayer->fields().indexFromName( QStringLiteral( "user_memo" ) );
+      QVERIFY( memoIdxAfter >= 0 );
+      bool memoSurvived = false;
+      QgsFeatureIterator memoCheckIt = srcLayer->getFeatures();
+      QgsFeature memoCheckFeature;
+      while ( memoCheckIt.nextFeature( memoCheckFeature ) )
+      {
+        if ( memoCheckFeature.attribute( memoIdxAfter ).toString() == QStringLiteral( "手工备注" ) )
+          memoSurvived = true;
+      }
+      QVERIFY( memoSurvived );
+
+      // 用第二个 SQLite/GDAL 写事务锁住同一 GPKG，让只读刷盘的数据库事务确定失败，覆盖 fail-closed 出口。
+      GDALDatasetH lockDs = GDALOpenEx( gpkg.toUtf8().constData(), GDAL_OF_UPDATE | GDAL_OF_VECTOR,
+                                        nullptr, nullptr, nullptr );
+      QVERIFY( lockDs != nullptr );
+      CPLErrorReset();
+      OGRLayerH beginRows = GDALDatasetExecuteSQL( lockDs, "BEGIN IMMEDIATE", nullptr, "SQLITE" );
+      if ( beginRows )
+        GDALDatasetReleaseResultSet( lockDs, beginRows );
+      QVERIFY2( CPLGetLastErrorType() < CE_Failure, CPLGetLastErrorMsg() );
+
+      // 只读切换复用同一受保护刷盘路径：失败有错误出口，且同样不得静默丢编辑。
+      // edit buffer 仍在时 QGIS 拒绝锁定编辑态图层，因此失败的只读切换必须整体不生效：
+      // 会话保持可写并与图层实际状态一致，而不是落在“声称只读但图层可写”的假保护态。
+      const paleo::VoidResult ro = session.setReadOnly( true );
+      QVERIFY( !ro.hasValue() );
+      QVERIFY( ro.message().contains( QStringLiteral( "未丢弃编辑缓冲" ) ) );
+      QVERIFY( !session.isReadOnly() );
+      QVERIFY( !srcLayer->readOnly() );
+      QVERIFY( !snkLayer->readOnly() );
+      QVERIFY( srcLayer->isEditable() );
+      QVERIFY( snkLayer->isEditable() );
+      QVERIFY( srcLayer->isModified() );
+      QVERIFY( snkLayer->isModified() );
+      liveSrc.clear();
+      liveSnk.clear();
+      QVERIFY( session.readLiveFeatures( &liveSrc, &liveSnk ) );
+      QCOMPARE( liveSrc.size(), 2 );
+      QCOMPARE( liveSnk.size(), 2 );
+
+      CPLErrorReset();
+      OGRLayerH rollbackRows = GDALDatasetExecuteSQL( lockDs, "ROLLBACK", nullptr, "SQLITE" );
+      if ( rollbackRows )
+        GDALDatasetReleaseResultSet( lockDs, rollbackRows );
+      QCOMPARE( GDALClose( lockDs ), CE_None );
+
+      QVERIFY( session.setReadOnly( false ).hasValue() );
+
+      // 修正唯一约束冲突后，用 allowCommit=false 验证实现仍走 QgsVectorLayer::commitChanges
+      // 的壳层契约，而不是绕过 veto 直接写 provider。
+      const int featureIdIdx = snkLayer->fields().indexOf( QStringLiteral( "feature_id" ) );
+      const int nameIdx = snkLayer->fields().indexOf( QStringLiteral( "name" ) );
+      QVERIFY( featureIdIdx >= 0 && nameIdx >= 0 );
+      bool fixedDuplicate = false;
+      QgsFeatureIterator liveIt = snkLayer->getFeatures();
+      QgsFeature liveFeature;
+      while ( liveIt.nextFeature( liveFeature ) )
+      {
+        if ( liveFeature.attribute( nameIdx ).toString() == QStringLiteral( "触发约束失败汇" ) )
+        {
+          QVERIFY( snkLayer->changeAttributeValue( liveFeature.id(), featureIdIdx, QStringLiteral( "snk-fixed" ) ) );
+          fixedDuplicate = true;
+          break;
+        }
+      }
+      QVERIFY( fixedDuplicate );
+
+      srcLayer->setAllowCommit( false );
+      const paleo::VoidResult vetoedFlush = session.flushToGpkg( true );
+      QVERIFY( !vetoedFlush.hasValue() );
+      srcLayer->setAllowCommit( true );
+      const auto vetoedDisk = SourceSink::SourceSinkStore::readGpkg( gpkg );
+      QVERIFY( vetoedDisk.hasValue() );
+      QCOMPARE( vetoedDisk.value().sources.size(), 1 );
+      QCOMPARE( vetoedDisk.value().sinks.size(), 1 );
+      liveSrc.clear();
+      liveSnk.clear();
+      QVERIFY( session.readLiveFeatures( &liveSrc, &liveSnk ) );
+      QCOMPARE( liveSrc.size(), 2 );
+      QCOMPARE( liveSnk.size(), 2 );
+
+      // 解除 veto 后，同一显式事务路径应能把两层一起落盘；keepEditable 保持编辑态但清掉脏标记。
+      QVERIFY( session.flushToGpkg( true ).hasValue() );
+      const auto committedDisk = SourceSink::SourceSinkStore::readGpkg( gpkg );
+      QVERIFY( committedDisk.hasValue() );
+      QCOMPARE( committedDisk.value().sources.size(), 2 );
+      QCOMPARE( committedDisk.value().sinks.size(), 2 );
+      QVERIFY( srcLayer->isEditable() );
+      QVERIFY( snkLayer->isEditable() );
+      QVERIFY( !srcLayer->isModified() );
+      QVERIFY( !snkLayer->isModified() );
+
+      const paleo::VoidResult readonlyNow = session.setReadOnly( true );
+      QVERIFY2( readonlyNow.hasValue(), qPrintable( readonlyNow.message() ) );
+      QVERIFY( !srcLayer->isEditable() );
+      QVERIFY( !snkLayer->isEditable() );
+
+      QVERIFY( session.detach( false ).hasValue() );
+      SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
+    }
+
+    void restoreLayerEditSnapshotReplacesCaseConflictingRolledBackField()
+    {
+      QgsVectorLayer layer( QStringLiteral( "Point?field=Name:string" ),
+                            QStringLiteral( "case-conflict-restore" ), QStringLiteral( "memory" ) );
+      QVERIFY( layer.isValid() );
+      QVERIFY( layer.startEditing() );
+      const int originalIdx = layer.fields().indexFromName( QStringLiteral( "Name" ) );
+      QVERIFY( originalIdx >= 0 );
+      QVERIFY( layer.deleteAttribute( originalIdx ) );
+      QVERIFY( layer.addAttribute( QgsField( QStringLiteral( "name" ), QMetaType::QString ) ) );
+
+      const SourceSink::LayerEditSnapshot snapshot = SourceSink::captureLayerEditSnapshot( &layer );
+      QVERIFY( SourceSink::restoreLayerEditSnapshot( &layer, snapshot ) );
+
+      QVERIFY( layer.fields().indexFromName( QStringLiteral( "Name" ) ) < 0 );
+      QVERIFY( layer.fields().indexFromName( QStringLiteral( "name" ) ) >= 0 );
+      int caseInsensitiveCount = 0;
+      for ( int i = 0; i < layer.fields().count(); ++i )
+      {
+        if ( layer.fields().at( i ).name().compare( QStringLiteral( "name" ), Qt::CaseInsensitive ) == 0 )
+          ++caseInsensitiveCount;
+      }
+      QCOMPARE( caseInsensitiveCount, 1 );
     }
 
     void map2DViewHostEnsureExtentVisibleRejectsInvalidCrs()

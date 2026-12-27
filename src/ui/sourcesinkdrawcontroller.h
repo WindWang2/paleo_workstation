@@ -33,7 +33,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
     void bindProject( DataCatalog *catalog, const QString &projectDir,
                       QgisCanvasController *canvasCtl,
                       QgisLayerService *layerSvc = nullptr );
-    void setReadOnly( bool readOnly );
+    paleo::VoidResult setReadOnly( bool readOnly );
     bool isReadOnly() const;
 
     SourceSinkWorkflow *workflow() const { return m_wf; }

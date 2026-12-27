@@ -36,7 +36,7 @@ public:
   QString sourcesLayerId() const;
   QString sinksLayerId() const;
 
-  void setReadOnly(bool readOnly);
+  paleo::VoidResult setReadOnly(bool readOnly);
   bool isReadOnly() const;
 
   paleo::VoidResult addSourceFeature(const SourceFeature &source);

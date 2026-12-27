@@ -29,7 +29,7 @@
 #include "pages/datalist.h"
 #include "workspace/map2dview.h"
 #include "qgis/map2dviewhost.h"
-#include "services/workspace/viewregistry.h"
+#include "host/viewregistry.h"
 #include "notifications/paleonotify.h"
 #include "workflow/sectionworkbench.h"
 #include "workflow/wellattachmentops.h"

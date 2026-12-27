@@ -12,6 +12,7 @@
 #include "qgis/qgislayerorganizer.h"
 #include "qgis/qgislayerservice.h"
 #include "qgis/qgisprojectservice.h"
+#include "qgis/sourcesinkfeatureeditutils.h"
 #include "qgis/sourcesinklayerops.h"
 #include "qgis/sourcesinknativesession.h"
 #include "qgis/sourcesinkrotationedit.h"
@@ -1242,6 +1243,31 @@ class TstSourceSinkQgis : public QObject
 
       QVERIFY( session.detach( false ).hasValue() );
       SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
+    }
+
+    void restoreLayerEditSnapshotReplacesCaseConflictingRolledBackField()
+    {
+      QgsVectorLayer layer( QStringLiteral( "Point?field=Name:string" ),
+                            QStringLiteral( "case-conflict-restore" ), QStringLiteral( "memory" ) );
+      QVERIFY( layer.isValid() );
+      QVERIFY( layer.startEditing() );
+      const int originalIdx = layer.fields().indexFromName( QStringLiteral( "Name" ) );
+      QVERIFY( originalIdx >= 0 );
+      QVERIFY( layer.deleteAttribute( originalIdx ) );
+      QVERIFY( layer.addAttribute( QgsField( QStringLiteral( "name" ), QMetaType::QString ) ) );
+
+      const SourceSink::LayerEditSnapshot snapshot = SourceSink::captureLayerEditSnapshot( &layer );
+      QVERIFY( SourceSink::restoreLayerEditSnapshot( &layer, snapshot ) );
+
+      QVERIFY( layer.fields().indexFromName( QStringLiteral( "Name" ) ) < 0 );
+      QVERIFY( layer.fields().indexFromName( QStringLiteral( "name" ) ) >= 0 );
+      int caseInsensitiveCount = 0;
+      for ( int i = 0; i < layer.fields().count(); ++i )
+      {
+        if ( layer.fields().at( i ).name().compare( QStringLiteral( "name" ), Qt::CaseInsensitive ) == 0 )
+          ++caseInsensitiveCount;
+      }
+      QCOMPARE( caseInsensitiveCount, 1 );
     }
 
     void map2DViewHostEnsureExtentVisibleRejectsInvalidCrs()

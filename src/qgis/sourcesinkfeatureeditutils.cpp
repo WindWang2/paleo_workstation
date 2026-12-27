@@ -121,7 +121,27 @@ bool restoreLayerEditSnapshot(QgsVectorLayer *layer, const LayerEditSnapshot &sn
   for (int i = 0; i < snapshot.fields.count() && ok; ++i)
   {
     const QgsField field = snapshot.fields.at(i);
-    if (layer->fields().indexFromName(field.name()) < 0 && !layer->addAttribute(field))
+    if (layer->fields().indexFromName(field.name()) >= 0)
+      continue;
+
+    // GeoPackage/SQLite 列名大小写不敏感。rollBack 可能恢复用户已在编辑
+    // 缓冲区里替换掉的旧列（如 Name），快照则只保留替换列（name）；直接
+    // 补列会在内存里形成大小写重复，修正原错误后重试提交仍被 provider 拒绝。
+    int caseConflict = -1;
+    for (int j = 0; j < layer->fields().count(); ++j)
+    {
+      if (layer->fields().at(j).name().compare(field.name(), Qt::CaseInsensitive) == 0)
+      {
+        caseConflict = j;
+        break;
+      }
+    }
+    if (caseConflict >= 0 && !layer->deleteAttribute(caseConflict))
+    {
+      ok = false;
+      break;
+    }
+    if (!layer->addAttribute(field))
       ok = false;
   }
 

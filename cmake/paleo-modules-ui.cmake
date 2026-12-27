@@ -174,13 +174,31 @@ add_library(paleo_ui_shell_obj OBJECT
   src/ui/paleomainwindow_seismic.cpp
   src/ui/paleomainwindow_agent_wellsectiondisplay.cpp
   src/ui/paleomainwindow_wellsection.cpp
-  src/ui/paleomainwindow_wellsectiontabs.cpp     # #1650/#1660：独立剖面标签域（file-budget 拆分）
   # C2a：seismic3d/seismicsection + seismic_shaders.qrc → paleo_ui_seismic（cmake/extra-domain-seismic.cmake）
   # C2a-theme：paleotheme.cpp + paleo_fonts.qrc → paleo_ui_theme（cmake/extra-domain-core.cmake）
   # E8-0b：paleoicons.cpp → paleo_ui_icons（cmake/extra-domain-core.cmake）
 )
 target_include_directories(paleo_ui_shell_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_shell_obj PUBLIC
+  paleo_ui_ai paleo_ui_chrome paleo_ui_common paleo_ui_data paleo_ui_docking paleo_ui_edittools paleo_ui_icons
+  paleo_ui_layout paleo_ui_mapping paleo_ui_notify paleo_ui_patterns paleo_ui_preview
+  paleo_ui_seismic paleo_ui_shortcuts paleo_ui_stratigraphy paleo_ui_theme
+  paleo_ui_wellcomposite paleo_ui_wellsection
+  paleo_deps paleo_ui_deps paleo_qgis_map paleo_qgis_edit paleo_qgis_layout
+  paleo_workflow_session paleo_workflow_mapping paleo_workflow_project paleo_workflow_seismic
+  paleo_workflow_stratigraphy paleo_workflow_ops paleo_workflow_aichat
+  paleo_services_core paleo_services_runtime paleo_services_preview paleo_services_seismic
+  paleo_services_well paleo_services_projectdata
+  paleo_store paleo_linkage paleo_domain paleo_seismic_sbm_facade paleo_io paleo_ai paleo_sbm paleo_qgis_attribute_table)
+
+# #1683：独立剖面标签的主窗粘合是 shell 方法实现，但巨库源冻结禁止继续向
+# paleo_ui_shell_obj 追加新 TU；单列 object target 后由 paleo_shell 聚合，既
+# 保住 file-budget 拆分，也不放松巨库冻结基线。
+add_library(paleo_ui_shell_wellsectiontabs_obj OBJECT
+  src/ui/paleomainwindow_wellsectiontabs.cpp
+)
+target_include_directories(paleo_ui_shell_wellsectiontabs_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_shell_wellsectiontabs_obj PUBLIC
   paleo_ui_ai paleo_ui_chrome paleo_ui_common paleo_ui_data paleo_ui_docking paleo_ui_edittools paleo_ui_icons
   paleo_ui_layout paleo_ui_mapping paleo_ui_notify paleo_ui_patterns paleo_ui_preview
   paleo_ui_seismic paleo_ui_shortcuts paleo_ui_stratigraphy paleo_ui_theme

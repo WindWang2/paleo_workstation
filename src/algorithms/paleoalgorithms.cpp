@@ -1247,7 +1247,7 @@ QVariantMap IsopachAlgorithm::processAlgorithm( const QVariantMap &parameters,
         nodataCollision = true;
     }
   } );
-  if ( nodataCollision ) outNodata = static_cast<double>( std::numeric_limits<float>::lowest() );
+  if ( nodataCollision ) outNodata = static_cast<double>( std::numeric_limits<float>::quiet_NaN() ); // NaN 无碰撞：有限输入之差永不产生 NaN（NaN 输入已按 nodata 处理），而 lowest() 仍会撞上合法负厚度
   PaleoRasterOut::GdalDatasetPtr outDs( PaleoRasterOut::createFloatRaster(
       outPath, grid.cols, grid.rows, grid.gt, topLayer->crs(), outNodata,
       PaleoRasterOut::canonicalWktFromParameters( parameters ) ) );

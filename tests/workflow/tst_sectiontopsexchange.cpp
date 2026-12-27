@@ -1,3 +1,4 @@
+#include <QCryptographicHash>
 #include <QtTest>
 #include "../support/paleo_qtest_batch.h"
 #include <QFileInfo>
@@ -159,6 +160,31 @@ private slots:
         const auto unrelated = temp.filePath("ordinary.csv");
         QVERIFY(write(unrelated, "depth,time,well\n1,2,W1\n"));
         QVERIFY(classifyImportFileDetailed(unrelated).cls.type != "time_depth");
+    }
+
+    void writeCheckshotExchangeDoesNotOverwriteOnValidationFailure()
+    {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        // 含 Petrel 头但无有效时深对，singleWell 必然失败
+        const QByteArray invalidPayload("# Petrel checkshots format\n# Well : W-BAD\n");
+        const QString frozen = temp.filePath(QStringLiteral("bad.checkshots"));
+        QVERIFY(write(frozen, invalidPayload));
+        const QString outPath = temp.filePath(QStringLiteral("existing.checkshots"));
+        QVERIFY(write(outPath, "KEEP-EXISTING-CONTENT"));
+
+        QVariantMap source;
+        source.insert(QStringLiteral("project_id"), QStringLiteral("p1"));
+        source.insert(QStringLiteral("asset_id"), QStringLiteral("a1"));
+        source.insert(QStringLiteral("version_id"), QStringLiteral("v1"));
+        source.insert(QStringLiteral("source_name"), QStringLiteral("bad.txt"));
+        source.insert(QStringLiteral("payload_sha256"),
+                      QString::fromLatin1(QCryptographicHash::hash(invalidPayload, QCryptographicHash::Sha256).toHex()));
+        QString err;
+        QVERIFY(!paleo::io::writeCheckshotExchange(frozen, outPath, source, &err));
+        QFile existing(outPath);
+        QVERIFY(existing.open(QIODevice::ReadOnly));
+        QCOMPARE(existing.readAll(), QByteArray("KEEP-EXISTING-CONTENT"));
     }
 };
 PALEO_QTEST_GUILESS_MAIN(TestSectionTopsExchange)

@@ -62,15 +62,29 @@ bool isPetrelCheckshotSource(const QString &path) {
 bool writeCheckshotExchange(const QString &frozenPath, const QString &path, const QVariantMap &source,
                            QString *error, const std::function<bool()> &cancelled) {
     QFile input(frozenPath);
-    QSaveFile file(path);
     const auto declaration = prefix + QJsonDocument::fromVariant(source).toJson(QJsonDocument::Compact) + '\n';
     if (!valid(source) || declaration.size() >= maxDeclaration) return reject(error, QStringLiteral("时深交换缺少可核对的来源工程和版本"));
-    if (!input.open(QIODevice::ReadOnly) || !file.open(QIODevice::WriteOnly) || file.write(declaration) != declaration.size())
+    if (!input.open(QIODevice::ReadOnly)) return reject(error, QStringLiteral("无法准备时深交换文件"));
+    QTemporaryDir temp;
+    if (!temp.isValid()) return reject(error, QStringLiteral("无法准备时深交换文件"));
+    const QString stagedPath = temp.filePath(QStringLiteral("staged.checkshots"));
+    QFile staged(stagedPath);
+    if (!staged.open(QIODevice::WriteOnly | QIODevice::Truncate) || staged.write(declaration) != declaration.size())
         return reject(error, QStringLiteral("无法准备时深交换文件"));
     QCryptographicHash whole(QCryptographicHash::Sha256);
-    if (!copyPayload(input, file, whole, source.value("payload_sha256").toString(), error, cancelled)) return false;
-    if (!file.commit()) return reject(error, file.errorString());
-    return singleWell(data::parseFile(path.toUtf8().toStdString(), {}, cancelled), error);
+    if (!copyPayload(input, staged, whole, source.value("payload_sha256").toString(), error, cancelled)) return false;
+    if (!staged.flush()) return reject(error, staged.errorString());
+    staged.close();
+    if (!singleWell(data::parseFile(stagedPath.toUtf8().toStdString(), {}, cancelled), error)) return false;
+    QSaveFile file(path);
+    if (!staged.open(QIODevice::ReadOnly) || !file.open(QIODevice::WriteOnly))
+        return reject(error, QStringLiteral("无法准备时深交换文件"));
+    while (!staged.atEnd()) {
+        const auto part = staged.read(1024 * 1024);
+        if (part.isEmpty() || file.write(part) != part.size())
+            return reject(error, QStringLiteral("时深交换文件读取或写入不完整"));
+    }
+    return file.commit() ? true : reject(error, file.errorString());
 }
 bool readCheckshotExchange(const QString &path, const QString &project, const QString &fileSha,
                           CheckshotExchange *out, QString *error, const std::function<bool()> &cancelled) {

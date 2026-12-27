@@ -698,12 +698,13 @@ bool PaleoMainWindow::saveWellSectionEdits(QString *error)
 {
   if (!m_wellSectionStore && !m_wellSectionEditsDirty)
     return true; // 无工程库且从未失败：编辑仅驻内存（既有契约）
-  QString err;
-  if (!writeWellSectionEdits(m_wellSectionPanel, QString::fromLatin1(kSectionId), &err))
+  const paleo::VoidResult written =
+      writeWellSectionEdits(m_wellSectionPanel, QString::fromLatin1(kSectionId));
+  if (!written.hasValue())
   {
     m_wellSectionEditsDirty = true;
     if (error)
-      *error = err;
+      *error = written.message();
     return false;
   }
   m_wellSectionEditsDirty = false;

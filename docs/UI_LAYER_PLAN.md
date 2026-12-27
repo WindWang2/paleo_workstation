@@ -271,6 +271,11 @@ Phase 4 Pilot #2：将 `paleomainwindow_vdb.cpp` 与 `app/vdbwiring.cpp` 整体�
 迁入独立运行时插件 `plugins/paleo_plugin_vdb.dll`（`src/app/plugins/vdbhostwiring.cpp` +
 `src/app/plugins/vdbfeatureplugin.cpp`），主窗家族降至 41 TU。
 
+**实测（2026-12-27，codex/swarm-fix-postmerge-gate-repair）：paleomainwindow.cpp 936 行（家族 42 TU）**
+`paleomainwindow_wellsectiontabs.cpp` 承载独立连井剖面标签域（#1650/#1660）——
+按 sectionId 的编辑落库核心、标签装配/恢复、脏标签关闭否决与会话宿主接线；
+该 TU 自 `_wellsection.cpp` 拆分，主窗本体未因本修复变动。
+
 撤销作用域由当前窗口内的焦点和编辑模式决定。Qt 原生历史由 `QUndoGroup` 管理，
 断层和工作台属性历史通过同一路由查询可用性和执行结果。项目切换、只读状态和
 隐藏编辑面会撤销相关入口的操作权限（#748）。
@@ -280,7 +285,7 @@ Phase 4 Pilot #2：将 `paleomainwindow_vdb.cpp` 与 `app/vdbwiring.cpp` 整体�
 层位和成果版本决定重算是否可用。参考窗口的证据加载由
 `MappingReferenceController` 维护，主窗口装配停靠面和导航入口（#749）。
 
-家族全表（`src/ui/paleomainwindow_*.cpp` 41 TU + 本体 1 行 = 表 42 行，平铺不
+家族全表（`src/ui/paleomainwindow_*.cpp` 42 TU + 本体 1 行 = 表 43 行，平铺不
 建子目录；行数为 2026-10-20 实测，#312 落点至今随各批次增长——漂移护栏按
 ±20% 容差盯本行；`_vdb.cpp` 已于 2026-12-19 Phase 4 迁入独立插件，不在此表）：
 
@@ -302,6 +307,7 @@ Phase 4 Pilot #2：将 `paleomainwindow_vdb.cpp` 与 `app/vdbwiring.cpp` 整体�
 | `_workbench.cpp` | 631 | 编图工作台 attachWorkbench 主函数（#473 拆分后；参考窗口经 `_references.cpp` 面板化） |
 | `_docks.cpp` | 607 | 壳构建域（#312）：中央面/左 dock/右栏/底栏/地震/连井/3D/Web dock 族 |
 | `_wellsection.cpp` | 538 | 连井剖面 dock 壳层编排：取数/井间缝/去抖刷新/逐工区井集持久化 |
+| `_wellsectiontabs.cpp` | 240 | 独立连井剖面标签域：按 sectionId 落库、标签装配/恢复、脏标签关闭否决（#1650/#1660） |
 | `_attach_compose.cpp` | 488 | 综合编图页接线（W4 段） |
 | `_attach_data.cpp` | 462 | 数据管理页接线（W4 段） |
 | `_attach_mapping.cpp` | 418 | 编图流水线与版本域接线（W4 段：导出接线/版本状态机/发布门） |

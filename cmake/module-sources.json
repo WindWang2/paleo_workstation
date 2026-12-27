@@ -1450,6 +1450,7 @@
         "Paleo::paleo_data_service",
         "Qt6::Core",
         "Qt6::Sql",
+        "paleo_io_obj",
         "paleo_services_pythonanalysis_obj",
         "paleo_store_obj"
       ]
@@ -2545,6 +2546,7 @@
         "src/ui/paleomainwindow_undogroup.cpp",
         "src/ui/paleomainwindow_unsaved.cpp",
         "src/ui/paleomainwindow_wellsection.cpp",
+        "src/ui/paleomainwindow_wellsectiontabs.cpp",
         "src/ui/paleomainwindow_workbench.cpp",
         "src/ui/paleomainwindow_workbench_editflow.cpp",
         "src/ui/paleomainwindow_workbench_evidence.cpp",

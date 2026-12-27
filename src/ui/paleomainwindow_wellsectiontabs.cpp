@@ -79,18 +79,15 @@ void PaleoMainWindow::wireWellSectionDocumentHost(WorkspaceDockDocuments::Host &
 // #1650：落库核心按 panel + sectionId 泛化——独立命名剖面标签与默认 dock
 // 共用同一写入路径；脏标管理归各调用方（dock 用 m_wellSectionEditsDirty，
 // 标签用视图自身 dirty）。失败一律日志 + 通知，不静默。
-bool PaleoMainWindow::writeWellSectionEdits(WellSectionPanel *panel,
-                                            const QString &sectionId,
-                                            QString *error)
+paleo::VoidResult PaleoMainWindow::writeWellSectionEdits(WellSectionPanel *panel,
+                                                          const QString &sectionId)
 {
-  auto fail = [this, error](const QString &why) {
-    if (error)
-      *error = why;
+  auto fail = [this](const QString &why) {
     paleo::qgis::logMessage(tr("连井剖面编辑保存失败：%1").arg(why),
                             QStringLiteral("Paleo"));
     PaleoNotify::warning(this, tr("连井剖面保存失败"),
                          why.isEmpty() ? tr("井序或连线改接未能写入。") : why);
-    return false;
+    return paleo::VoidResult::error(QStringLiteral("wellsection.save_failed"), why);
   };
   if (!m_wellSectionStore)
     return fail(tr("连井剖面存储未绑定"));
@@ -105,7 +102,7 @@ bool PaleoMainWindow::writeWellSectionEdits(WellSectionPanel *panel,
   if (!rec.valid())
     return fail(err);
   refreshWellSectionDataTreeAndFootprints();
-  return true;
+  return paleo::VoidResult::ok({});
 }
 
 bool PaleoMainWindow::resolveWellSectionTabClose(const QString &docId)
@@ -134,8 +131,7 @@ bool PaleoMainWindow::resolveWellSectionTabClose(const QString &docId)
     return false;
   if (choice == PaleoNotify::SaveChoice::Save)
   {
-    QString err;
-    if (!writeWellSectionEdits(view->panel(), sid, &err))
+    if (!writeWellSectionEdits(view->panel(), sid).hasValue())
       return false;
     view->setEditsDirty(false);
     if (m_workspaceDocuments)
@@ -193,8 +189,7 @@ bool PaleoMainWindow::loadWellSectionIntoPanel(WellSectionPanel *panel, const QS
       auto *wsView = qobject_cast<WellSectionView *>(sp->parentWidget());
       const QString targetId = (wsView && !wsView->boundSectionId().isEmpty())
                                    ? wsView->boundSectionId() : sid;
-      QString err;
-      const bool ok = writeWellSectionEdits(sp, targetId, &err);
+      const bool ok = writeWellSectionEdits(sp, targetId).hasValue();
       if (wsView)
         wsView->setEditsDirty(!ok);
       if (m_workspaceDocuments)

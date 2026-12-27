@@ -94,7 +94,7 @@ private slots:
     QVERIFY(s.generation() > g1);
     QVERIFY2(mockToken->load(), "resetForProject 必须置位 mock 取消令牌");
     QVERIFY2(prepareToken->load(), "resetForProject 必须置位 prepare 取消令牌");
-    QVERIFY(!s.cluster() && !s.task());
+    QVERIFY(!s.cluster() && s.task().isNull());
   }
 };
 

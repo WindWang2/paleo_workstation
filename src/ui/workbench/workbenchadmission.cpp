@@ -22,12 +22,12 @@ unsigned WorkbenchAdmission::missingCaps(const workbenchcmd::ActionSpec &spec,
         if (ok)
             missing &= ~cap;
     };
-    present(Cap::kCanvas, ctx.canvasCtl != nullptr);
-    present(Cap::kLayerService, ctx.layerSvc != nullptr);
-    present(Cap::kConstraintPage, ctx.constraint != nullptr);
-    present(Cap::kWellPanel, ctx.wellPanel != nullptr);
-    present(Cap::kWellDock, ctx.wellDock != nullptr);
-    present(Cap::kImpact, ctx.impact != nullptr);
+    present(Cap::kCanvas, !ctx.canvasCtl.isNull());
+    present(Cap::kLayerService, !ctx.layerSvc.isNull());
+    present(Cap::kConstraintPage, !ctx.constraint.isNull());
+    present(Cap::kWellPanel, !ctx.wellPanel.isNull());
+    present(Cap::kWellDock, !ctx.wellDock.isNull());
+    present(Cap::kImpact, !ctx.impact.isNull());
     present(Cap::kShownHistory, ctx.shown != nullptr);
     present(Cap::kShow, static_cast<bool>(ctx.show));
     present(Cap::kCompare, static_cast<bool>(ctx.compare));
@@ -47,7 +47,7 @@ WorkbenchAdmission::Verdict WorkbenchAdmission::admit(const workbenchcmd::Action
     Verdict v;
     v.allowed = true;
     // 基础上下文：反馈出口与业务宿主都在，命令才有地方执行和回报。
-    if (!ctx.dialogParent || !ctx.statusBar || !ctx.workbench || !ctx.page)
+    if (ctx.dialogParent.isNull() || ctx.statusBar.isNull() || ctx.workbench.isNull() || ctx.page.isNull())
     {
         v.allowed = false;
         v.reason = AdmissionText::tr("工作台上下文不完整（窗口/状态栏/工作台/页面）");

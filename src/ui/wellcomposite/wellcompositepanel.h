@@ -60,7 +60,7 @@ public:
   ~WellCompositePanel() override;
   // 组装根/壳显式注入功能层与层段分析选择；面板只发意图、接收可用性与绘图数据。
   void bindFaciesWorkflow(WellFaciesWorkflow *workflow);
-  bool hasFaciesWorkflow() const { return m_faciesWorkflow != nullptr; }
+  bool hasFaciesWorkflow() const { return !m_faciesWorkflow.isNull(); }
   void bindSelectionContext(SelectionContext *selection);
   void showFaciesPrediction(const WellFaciesResult &result);
   void showWellAttributes(const ComprehensiveWellData &data);

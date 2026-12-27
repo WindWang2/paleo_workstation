@@ -1103,6 +1103,20 @@ class TstSourceSinkQgis : public QObject
                                          { 500300.0, 3500300.0 }, { 500200.0, 3500300.0 } };
       QVERIFY( session.addSinkFeature( duplicateSink ).hasValue() );
 
+      // 模拟属性表新增字段并填写值：提交失败按快照恢复后，字段与值都不得丢失。
+      QVERIFY( srcLayer->addAttribute( QgsField( QStringLiteral( "user_memo" ), QMetaType::QString ) ) );
+      const int memoIdx = srcLayer->fields().indexFromName( QStringLiteral( "user_memo" ) );
+      QVERIFY( memoIdx >= 0 );
+      bool memoFilled = false;
+      QgsFeatureIterator memoIt = srcLayer->getFeatures();
+      QgsFeature memoFeature;
+      while ( memoIt.nextFeature( memoFeature ) )
+      {
+        QVERIFY( srcLayer->changeAttributeValue( memoFeature.id(), memoIdx, QStringLiteral( "手工备注" ) ) );
+        memoFilled = true;
+      }
+      QVERIFY( memoFilled );
+
       const paleo::VoidResult flush = session.flushToGpkg( true );
       QVERIFY( !flush.hasValue() );
       QCOMPARE( flush.code(), QStringLiteral( "sourcesink.flush_failed" ) );
@@ -1127,6 +1141,19 @@ class TstSourceSinkQgis : public QObject
       QCOMPARE( liveSrc.size(), 2 );
       QCOMPARE( liveSnk.size(), 2 );
 
+      // 属性表新增字段及其值必须随快照恢复保留（不允许领域快照有损重建吞掉用户列）。
+      const int memoIdxAfter = srcLayer->fields().indexFromName( QStringLiteral( "user_memo" ) );
+      QVERIFY( memoIdxAfter >= 0 );
+      bool memoSurvived = false;
+      QgsFeatureIterator memoCheckIt = srcLayer->getFeatures();
+      QgsFeature memoCheckFeature;
+      while ( memoCheckIt.nextFeature( memoCheckFeature ) )
+      {
+        if ( memoCheckFeature.attribute( memoIdxAfter ).toString() == QStringLiteral( "手工备注" ) )
+          memoSurvived = true;
+      }
+      QVERIFY( memoSurvived );
+
       // 用第二个 SQLite/GDAL 写事务锁住同一 GPKG，让只读刷盘的数据库事务确定失败，覆盖 fail-closed 出口。
       GDALDatasetH lockDs = GDALOpenEx( gpkg.toUtf8().constData(), GDAL_OF_UPDATE | GDAL_OF_VECTOR,
                                         nullptr, nullptr, nullptr );
@@ -1138,10 +1165,14 @@ class TstSourceSinkQgis : public QObject
       QVERIFY2( CPLGetLastErrorType() < CE_Failure, CPLGetLastErrorMsg() );
 
       // 只读切换复用同一受保护刷盘路径：失败有错误出口，且同样不得静默丢编辑。
+      // edit buffer 仍在时 QGIS 拒绝锁定编辑态图层，因此失败的只读切换必须整体不生效：
+      // 会话保持可写并与图层实际状态一致，而不是落在“声称只读但图层可写”的假保护态。
       const paleo::VoidResult ro = session.setReadOnly( true );
       QVERIFY( !ro.hasValue() );
       QVERIFY( ro.message().contains( QStringLiteral( "未丢弃编辑缓冲" ) ) );
-      QVERIFY( session.isReadOnly() );
+      QVERIFY( !session.isReadOnly() );
+      QVERIFY( !srcLayer->readOnly() );
+      QVERIFY( !snkLayer->readOnly() );
       QVERIFY( srcLayer->isEditable() );
       QVERIFY( snkLayer->isEditable() );
       QVERIFY( srcLayer->isModified() );

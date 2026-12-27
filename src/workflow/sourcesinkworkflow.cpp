@@ -44,7 +44,12 @@ paleo::VoidResult SourceSinkWorkflow::setReadOnly( bool readOnly )
     return paleo::VoidResult::ok( {} );
   const paleo::VoidResult r = m_nativeSession->setReadOnly( isReadOnly() );
   if ( !r )
+  {
+    // 刷盘失败时图层无法真正锁定为只读：回退工作流只读意图，
+    // 保持 工作流/会话/图层 三者状态一致，避免“声称只读但数据仍可写”。
+    m_readOnly = !readOnly;
     emit statusMessage( r.message() );
+  }
   return r;
 }
 

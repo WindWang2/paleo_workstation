@@ -45,51 +45,6 @@ void applyOriginToFeature(QgsFeature &feature, const SourceOriginProvenance &ori
   setFieldIfPresent(feature, "origin_stale_reason", origin.staleReason);
 }
 
-template<typename FeatureT, typename MakeFeature>
-bool restoreLayerSnapshot(QgsVectorLayer *layer, const QVector<FeatureT> &features, MakeFeature makeFeature)
-{
-  if (!layer)
-    return false;
-  if (layer->isEditable())
-    layer->rollBack(true);
-  if (!layer->isEditable() && !layer->startEditing())
-    return false;
-
-  if (layer->undoStack())
-    layer->undoStack()->beginMacro(QStringLiteral("恢复提交失败前源汇编辑快照"));
-
-  bool ok = true;
-  QgsFeatureIterator it = layer->getFeatures();
-  QgsFeature feature;
-  QgsFeatureIds existingIds;
-  while (it.nextFeature(feature))
-    existingIds.insert(feature.id());
-  for (const QgsFeatureId fid : existingIds)
-  {
-    if (!layer->deleteFeature(fid))
-    {
-      ok = false;
-      break;
-    }
-  }
-  if (ok)
-  {
-    for (const FeatureT &domainFeature : features)
-    {
-      QgsFeature qgsFeature = makeFeature(layer, domainFeature);
-      if (!layer->addFeature(qgsFeature))
-      {
-        ok = false;
-        break;
-      }
-    }
-  }
-  if (layer->undoStack())
-    layer->undoStack()->endMacro();
-  layer->triggerRepaint();
-  return ok;
-}
-
 } // namespace
 
 QgsGeometry makeSourceSinkPolygonGeometry(const QPolygonF &polygon, const QVector<QPolygonF> &holes)
@@ -136,18 +91,80 @@ QgsFeature makeSinkSessionFeature(QgsVectorLayer *layer, const SinkFeature &sink
   return feature;
 }
 
-bool restoreSourceLayerSnapshot(QgsVectorLayer *layer, const QVector<SourceFeature> &sources)
+LayerEditSnapshot captureLayerEditSnapshot(QgsVectorLayer *layer)
 {
-  return restoreLayerSnapshot(layer, sources, [](QgsVectorLayer *vl, const SourceFeature &source) {
-    return makeSourceSessionFeature(vl, source);
-  });
+  LayerEditSnapshot snapshot;
+  if (!layer)
+    return snapshot;
+  snapshot.fields = layer->fields();
+  QgsFeatureIterator it = layer->getFeatures();
+  QgsFeature feature;
+  while (it.nextFeature(feature))
+    snapshot.features.append(feature);
+  return snapshot;
 }
 
-bool restoreSinkLayerSnapshot(QgsVectorLayer *layer, const QVector<SinkFeature> &sinks)
+bool restoreLayerEditSnapshot(QgsVectorLayer *layer, const LayerEditSnapshot &snapshot)
 {
-  return restoreLayerSnapshot(layer, sinks, [](QgsVectorLayer *vl, const SinkFeature &sink) {
-    return makeSinkSessionFeature(vl, sink);
-  });
+  if (!layer)
+    return false;
+  if (layer->isEditable())
+    layer->rollBack(true);
+  if (!layer->isEditable() && !layer->startEditing())
+    return false;
+
+  if (layer->undoStack())
+    layer->undoStack()->beginMacro(QStringLiteral("恢复提交失败前源汇编辑快照"));
+
+  bool ok = true;
+  // 用户在属性表新增但未落盘的字段随 rollBack 丢失，先按快照补回再重建要素。
+  for (int i = 0; i < snapshot.fields.count() && ok; ++i)
+  {
+    const QgsField field = snapshot.fields.at(i);
+    if (layer->fields().indexFromName(field.name()) < 0 && !layer->addAttribute(field))
+      ok = false;
+  }
+
+  if (ok)
+  {
+    QgsFeatureIterator it = layer->getFeatures();
+    QgsFeature feature;
+    QgsFeatureIds existingIds;
+    while (it.nextFeature(feature))
+      existingIds.insert(feature.id());
+    for (const QgsFeatureId fid : existingIds)
+    {
+      if (!layer->deleteFeature(fid))
+      {
+        ok = false;
+        break;
+      }
+    }
+  }
+  if (ok)
+  {
+    for (const QgsFeature &snapshotFeature : snapshot.features)
+    {
+      QgsFeature feature(layer->fields());
+      feature.setGeometry(snapshotFeature.geometry());
+      const QgsFields &targetFields = layer->fields();
+      for (int i = 0; i < targetFields.count(); ++i)
+      {
+        const int srcIdx = snapshot.fields.indexFromName(targetFields.at(i).name());
+        if (srcIdx >= 0 && srcIdx < snapshotFeature.attributes().size())
+          feature.setAttribute(i, snapshotFeature.attribute(srcIdx));
+      }
+      if (!layer->addFeature(feature))
+      {
+        ok = false;
+        break;
+      }
+    }
+  }
+  if (layer->undoStack())
+    layer->undoStack()->endMacro();
+  layer->triggerRepaint();
+  return ok;
 }
 
 } // namespace SourceSink

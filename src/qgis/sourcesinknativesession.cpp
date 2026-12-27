@@ -474,22 +474,26 @@ paleo::VoidResult SourceSinkNativeSession::setReadOnly(bool readOnly)
 
   if (readOnly)
   {
-    // 切只读必须先尝试完整刷盘；失败时绝不 rollback 用户编辑缓冲。
-    // 即使失败，会话与图层仍进入只读保护，编辑态保留以便恢复可写后重试。
-    paleo::VoidResult flushed = paleo::VoidResult::ok({});
+    // 切只读必须先完整刷盘；失败时绝不 rollback 用户编辑缓冲。
+    // edit buffer 仍在时 QGIS 拒绝把编辑态图层锁定为只读（QgsVectorLayer::setReadOnly
+    // 返回 false），硬切只会落在“会话声称只读、图层实际可写”的不一致态。因此刷盘失败
+    // 时保持可写原状整体报错，编辑缓冲保留以便用户修正后重试——只读切换要么完整生效，
+    // 要么不生效。
     if (!m_impl->readOnly)
-      flushed = flushToGpkg(false);
+    {
+      const paleo::VoidResult flushed = flushToGpkg(false);
+      if (!flushed)
+      {
+        return paleo::VoidResult::error(
+            flushed.code(),
+            QStringLiteral("切换只读前保存源汇编辑失败，未丢弃编辑缓冲，图层保持可写：%1").arg(flushed.message()));
+      }
+    }
     m_impl->readOnly = true;
     if (m_impl->sourcesLayer)
       m_impl->sourcesLayer->setReadOnly(true);
     if (m_impl->sinksLayer)
       m_impl->sinksLayer->setReadOnly(true);
-    if (!flushed)
-    {
-      return paleo::VoidResult::error(
-          flushed.code(),
-          QStringLiteral("切换只读前保存源汇编辑失败，未丢弃编辑缓冲：%1").arg(flushed.message()));
-    }
   }
   else
   {
@@ -812,15 +816,11 @@ paleo::VoidResult SourceSinkNativeSession::flushToGpkg(bool keepEditable)
     }
   }
 
-  // 失败时 provider 可能已经把前序成功阶段从 edit buffer 清掉；先保存领域快照，
-  // 数据库回滚后按快照恢复，保证用户编辑不因失败静默丢失。
-  QVector<SourceFeature> beforeSources;
-  QVector<SinkFeature> beforeSinks;
-  if (!readLiveFeatures(&beforeSources, &beforeSinks))
-  {
-    return paleo::VoidResult::error(QStringLiteral("sourcesink.flush_precheck_failed"),
-                                    QStringLiteral("提交前读取内存编辑快照失败，已拒绝写入"));
-  }
+  // 失败时 provider 可能已经把前序成功阶段从 edit buffer 清掉；先按原始 QgsFeature
+  // 全字段保存快照（含属性表新增字段及值、无几何行），数据库回滚后按快照恢复，
+  // 保证用户编辑不因失败静默丢失。
+  const LayerEditSnapshot beforeSources = captureLayerEditSnapshot(sources);
+  const LayerEditSnapshot beforeSinks = captureLayerEditSnapshot(sinks);
 
   std::shared_ptr<QgsTransaction> transaction(QgsTransaction::create(conn, providerKey));
   if (!transaction)
@@ -895,8 +895,8 @@ paleo::VoidResult SourceSinkNativeSession::flushToGpkg(bool keepEditable)
     QString memoryNote = QStringLiteral("编辑尚未送入 provider，内存编辑缓冲保持原状");
     if (editBuffersTouched)
     {
-      sourcesRestored = !sourcesModified || restoreSourceLayerSnapshot(sources, beforeSources);
-      sinksRestored = !sinksModified || restoreSinkLayerSnapshot(sinks, beforeSinks);
+      sourcesRestored = !sourcesModified || restoreLayerEditSnapshot(sources, beforeSources);
+      sinksRestored = !sinksModified || restoreLayerEditSnapshot(sinks, beforeSinks);
       memoryNote = sourcesRestored && sinksRestored ? QStringLiteral("编辑缓冲已按提交前快照恢复")
                                                     : QStringLiteral("编辑缓冲恢复失败，请检查图层后重试");
     }

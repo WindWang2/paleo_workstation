@@ -3303,8 +3303,12 @@ class TestUiShell : public QObject
                                       wellsection::DepthDomain::MD, std::nullopt, &seedErr);
       QVERIFY2(seeded.valid(), qPrintable(seedErr));
 
-      QVERIFY(m_win->triggerCommand(QStringLiteral("view.openWellSectionTab"),
-                                  {{QStringLiteral("sectionId"), QStringLiteral("sec-north")}}));
+      // 用户路径：数据列表激活剖面（命令层 view.openWellSectionTab 为私有
+      // 装配面；测试走同一公开信号入口）。
+      auto *dataList = m_win->findChild<DataListPanel *>();
+      QVERIFY(dataList);
+      QVERIFY(QMetaObject::invokeMethod(dataList, "wellSectionActivated",
+                                        Q_ARG(QString, QStringLiteral("sec-north"))));
       QCoreApplication::processEvents();
       auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
       QVERIFY(tabs);

@@ -647,6 +647,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT CompositionWorkflow : public QObject
       // 的 staging（已入库文件删除即悬垂版本）。
       bool catalogPublished = false;
       QPointer<DataCatalog> catalog;
+      quint64 projectGeneration = 0;
     };
     bool prepareFaciesPolygons(const QString &horizon, const QString &rasterLayerId,
                                const QVariantMap &params, FaciesPolygonJob *job,
@@ -701,6 +702,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT CompositionWorkflow : public QObject
     QPointer<QgisLayerService> m_layers;
     QPointer<DataCatalog> m_catalog;
     QString m_projectDir;
+    quint64 m_projectGeneration = 0;
     QPointer<PaleoTaskService> m_taskSvc;
     std::shared_ptr<paleo::jobs::JobRunner<FaciesPolygonJob>> m_polygonRunner;
 };

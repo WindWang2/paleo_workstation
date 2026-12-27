@@ -838,7 +838,7 @@ void PaleoMainWindow::ensureWellSectionVisibleOnMaps(const QString &sectionId)
   if (m_wellSectionBand) m_wellSectionBand->ensureBoundsVisibleIfOutside(minX, minY, maxX, maxY);
   for (Map2DView *mv : findChildren<Map2DView *>()) {
     if (!mv || !mv->isVisible() || mv->linkageChannel() != paleo::workspace::LinkageChannel::A || !mv->host()) continue;
-    mv->host()->ensureExtentVisible(minX, minY, maxX, maxY, QString());
+    mv->ensureExtentVisible(minX, minY, maxX, maxY, QString());
   }
 }
 

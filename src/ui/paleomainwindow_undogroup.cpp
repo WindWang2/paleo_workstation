@@ -987,15 +987,10 @@ void PaleoMainWindow::syncInspectorSelection()
       wellOrEntity = QStringLiteral("%1 (%2)").arg(readable, wellOrEntity);
   }
   m_inspectorPanel->setGeologicalSelection(
-      m_selection->activeHorizon(),
-      m_selection->activeUnit().displayName,
-      wellOrEntity,
-      tgt.layerId);
+      m_selection->activeHorizon(), m_selection->activeUnit().displayName, wellOrEntity, tgt.layerId);
 }
 void PaleoMainWindow::resetUndoFocus()
 {
-  if (m_faultPanel)
-    m_faultPanel->cancelCutDraw();
-  if (m_undoRouter)
-    m_undoRouter->resetFocus();
+  if (m_faultPanel) m_faultPanel->cancelCutDraw();
+  if (m_undoRouter) m_undoRouter->resetFocus();
 }

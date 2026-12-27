@@ -301,7 +301,7 @@ void QgisEditGestureJournal::Impl::closeGesture()
       }
     }
     suppressing = false;
-    emit q->gestureRejected(rejection);
+    q->notifyGestureRejected(rejection);
     return;
   }
 
@@ -357,12 +357,22 @@ void QgisEditGestureJournal::Impl::closeGesture()
     QStringList layerIds;
     for (const auto &member : group->members)
       layerIds << member.id;
-    emit q->gestureCommitted(layerIds, group->title);
+    q->notifyGestureCommitted(layerIds, group->title);
   }
   else
   {
-    emit q->gestureCommitted({entries.first().id}, entries.first().title);
+    q->notifyGestureCommitted({entries.first().id}, entries.first().title);
   }
+}
+
+void QgisEditGestureJournal::notifyGestureCommitted(const QStringList &layerIds, const QString &title)
+{
+  emit gestureCommitted(layerIds, title);
+}
+
+void QgisEditGestureJournal::notifyGestureRejected(const QString &reason)
+{
+  emit gestureRejected(reason);
 }
 
 QgisEditGestureJournal::QgisEditGestureJournal(QObject *parent)

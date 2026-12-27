@@ -291,7 +291,7 @@ struct SourceSinkNativeSession::Impl
     }
     vl->undoStack()->endMacro();
     st.reset();
-    emit owner->liveFeaturesChanged();
+    owner->notifyLiveFeaturesChanged();
   }
 
   void onEditCommandDestroyed(QgsVectorLayer *vl, bool isSink)
@@ -382,28 +382,18 @@ struct SourceSinkNativeSession::Impl
         return;
       owner->notifyLiveFeaturesChanged();
     };
-    conns.append(QObject::connect(vl, &QgsVectorLayer::editCommandStarted, owner,
-                                  [this, vl, isSink] { onEditCommandStarted(vl, isSink); }));
-    conns.append(QObject::connect(vl, &QgsVectorLayer::editCommandEnded, owner,
-                                  [owner, this, vl, isSink] { onEditCommandEnded(owner, vl, isSink); }));
-    conns.append(QObject::connect(vl, &QgsVectorLayer::editCommandDestroyed, owner,
-                                  [this, vl, isSink] { onEditCommandDestroyed(vl, isSink); }));
-    conns.append(QObject::connect(vl, &QgsVectorLayer::beforeCommitChanges, owner,
-                                  [this, vl, isSink] { ensureUniqueIdsBeforeSave(vl, isSink); }));
-    conns.append(QObject::connect(vl, &QgsVectorLayer::afterRollBack, owner,
-                                  [this, isSink, notifyOnly] { cmdState(isSink).reset(); notifyOnly(); }));
-    conns.append(QObject::connect(vl, &QgsVectorLayer::committedFeaturesAdded, owner,
-                                  [notifyOnly](const QString &, const QgsFeatureList &) { notifyOnly(); }));
-    conns.append(QObject::connect(vl, &QgsVectorLayer::committedGeometriesChanges, owner,
-                                  [notifyOnly](const QString &, const QgsGeometryMap &) { notifyOnly(); }));
-    conns.append(QObject::connect(vl, &QgsVectorLayer::committedAttributeValuesChanges, owner,
-                                  [notifyOnly](const QString &, const QgsChangedAttributesMap &) { notifyOnly(); }));
-    conns.append(QObject::connect(vl, &QgsVectorLayer::committedFeaturesRemoved, owner,
-                                  [notifyOnly](const QString &, const QgsFeatureIds &) { notifyOnly(); }));
+    conns.append(QObject::connect(vl, &QgsVectorLayer::editCommandStarted, owner, [this, vl, isSink] { onEditCommandStarted(vl, isSink); }));
+    conns.append(QObject::connect(vl, &QgsVectorLayer::editCommandEnded, owner, [owner, this, vl, isSink] { onEditCommandEnded(owner, vl, isSink); }));
+    conns.append(QObject::connect(vl, &QgsVectorLayer::editCommandDestroyed, owner, [this, vl, isSink] { onEditCommandDestroyed(vl, isSink); }));
+    conns.append(QObject::connect(vl, &QgsVectorLayer::beforeCommitChanges, owner, [this, vl, isSink] { ensureUniqueIdsBeforeSave(vl, isSink); }));
+    conns.append(QObject::connect(vl, &QgsVectorLayer::afterRollBack, owner, [this, isSink, notifyOnly] { cmdState(isSink).reset(); notifyOnly(); }));
+    conns.append(QObject::connect(vl, &QgsVectorLayer::committedFeaturesAdded, owner, [notifyOnly](const QString &, const QgsFeatureList &) { notifyOnly(); }));
+    conns.append(QObject::connect(vl, &QgsVectorLayer::committedGeometriesChanges, owner, [notifyOnly](const QString &, const QgsGeometryMap &) { notifyOnly(); }));
+    conns.append(QObject::connect(vl, &QgsVectorLayer::committedAttributeValuesChanges, owner, [notifyOnly](const QString &, const QgsChangedAttributesMap &) { notifyOnly(); }));
+    conns.append(QObject::connect(vl, &QgsVectorLayer::committedFeaturesRemoved, owner, [notifyOnly](const QString &, const QgsFeatureIds &) { notifyOnly(); }));
     // 撤销/重做只发通知，绝不补号。
     if (QUndoStack *stack = vl->undoStack())
-      conns.append(QObject::connect(stack, &QUndoStack::indexChanged, owner,
-                                    [notifyOnly](int) { notifyOnly(); }));
+      conns.append(QObject::connect(stack, &QUndoStack::indexChanged, owner, [notifyOnly](int) { notifyOnly(); }));
     conns.append(QObject::connect(vl, &QObject::destroyed, owner, [this, isSink] {
       QPointer<QgsVectorLayer> sibling = isSink ? sourcesLayer : sinksLayer;
       if (isSink)
@@ -899,170 +889,93 @@ paleo::VoidResult SourceSinkNativeSession::flushToGpkg(bool keepEditable)
   QgsVectorLayer *sinks = m_impl->sinksLayer.data();
   const bool sourcesModified = sources && sources->isEditable() && sources->isModified();
   const bool sinksModified = sinks && sinks->isEditable() && sinks->isModified();
-  if (!sourcesModified && !sinksModified)
-  {
+  if (!sourcesModified && !sinksModified) {
     if (!keepEditable)
-    {
       for (QgsVectorLayer *layer : {sources, sinks})
-        if (layer && layer->isEditable())
-        {
+        if (layer && layer->isEditable()) {
           if (m_impl->editingSvc) m_impl->editingSvc->rollbackEdit(layer);
           else layer->commitChanges(true);
         }
-    }
     return paleo::VoidResult::ok({});
   }
-
   const QString srcGpkg = extractGpkgFilePath(sources);
   const QString snkGpkg = extractGpkgFilePath(sinks);
   if (srcGpkg.isEmpty() || srcGpkg != snkGpkg)
-  {
-    return paleo::VoidResult::error(
-        QStringLiteral("sourcesink.flush_transaction_unavailable"),
+    return paleo::VoidResult::error(QStringLiteral("sourcesink.flush_transaction_unavailable"),
         QStringLiteral("源汇图层不在同一 GPKG，已拒绝写入以避免源/汇撕裂"));
-  }
-
   QVector<QgsVectorLayer *> layersToCommit;
-  if (sourcesModified)
-    layersToCommit.append(sources);
-  if (sinksModified)
-    layersToCommit.append(sinks);
-
+  if (sourcesModified) layersToCommit.append(sources);
+  if (sinksModified) layersToCommit.append(sinks);
   const QString conn = QgsTransaction::connectionString(layersToCommit.constFirst()->source());
   const QString providerKey = layersToCommit.constFirst()->providerType();
-  for (QgsVectorLayer *layer : layersToCommit)
-  {
+  for (QgsVectorLayer *layer : layersToCommit) {
     if (!QgsTransaction::supportsTransaction(layer) ||
         QgsTransaction::connectionString(layer->source()) != conn || layer->providerType() != providerKey ||
         (layer->project() && layer->project()->transactionMode() == Qgis::TransactionMode::BufferedGroups))
-    {
-      return paleo::VoidResult::error(
-          QStringLiteral("sourcesink.flush_transaction_unavailable"),
+      return paleo::VoidResult::error(QStringLiteral("sourcesink.flush_transaction_unavailable"),
           QStringLiteral("源汇双层提交无法建立受控的同一数据库事务，已拒绝写入以避免源/汇撕裂"));
-    }
   }
-
-  for (QgsVectorLayer *layer : layersToCommit)
-    m_impl->ensureUniqueIdsBeforeSave(layer, layer == sinks);
-
-  // 失败时 provider 可能已经把前序成功阶段从 edit buffer 清掉；先按原始 QgsFeature
-  // 全字段保存快照（含属性表新增字段及值、无几何行），数据库回滚后按快照恢复，
-  // 保证用户编辑不因失败静默丢失。
+  for (QgsVectorLayer *layer : layersToCommit) m_impl->ensureUniqueIdsBeforeSave(layer, layer == sinks);
+  // 失败时 provider 可能已清空 edit buffer；先按全字段快照捕获，事务回滚后恢复。
   const LayerEditSnapshot beforeSources = captureLayerEditSnapshot(sources);
   const LayerEditSnapshot beforeSinks = captureLayerEditSnapshot(sinks);
-
   std::shared_ptr<QgsTransaction> transaction(QgsTransaction::create(conn, providerKey));
   if (!transaction)
-  {
-    return paleo::VoidResult::error(
-        QStringLiteral("sourcesink.flush_transaction_unavailable"),
+    return paleo::VoidResult::error(QStringLiteral("sourcesink.flush_transaction_unavailable"),
         QStringLiteral("源汇双层提交无法建立同一数据库事务，已拒绝写入以避免源/汇撕裂"));
-  }
-
   QString errorMsg;
   QStringList commitErrors;
   bool editBuffersTouched = false;
   bool success = transaction->begin(errorMsg);
-  if (!success)
-    commitErrors << QStringLiteral("无法开始数据库事务：%1").arg(errorMsg);
-
+  if (!success) commitErrors << QStringLiteral("无法开始数据库事务：%1").arg(errorMsg);
   if (success)
-  {
     for (QgsVectorLayer *layer : layersToCommit)
-    {
-      if (!transaction->addLayer(layer, true))
-      {
-        success = false;
-        commitErrors << QStringLiteral("无法把图层 %1 加入数据库事务").arg(layer->name());
-        break;
+      if (!transaction->addLayer(layer, true)) {
+        success = false; commitErrors << QStringLiteral("无法把图层 %1 加入数据库事务").arg(layer->name()); break;
       }
-    }
-  }
-
-  // 不使用 QgsVectorLayerEditBufferGroup：QGIS 3.44 的 group commit 在 add-features
-  // 阶段没有接收 commitChangesAddFeatures 返回值，OGR 约束失败会被吞掉并继续 COMMIT。
-  // 这里逐层调用 QgsVectorLayer::commitChanges(false) 以保留 allowCommit/commitErrors/
-  // updateFields/updateExtents 等壳层语义，但所有 provider 写入都在同一个显式事务中；
-  // 任一层失败时先 ROLLBACK，再恢复两层内存编辑快照。
-  if (success)
-  {
-    for (QgsVectorLayer *layer : layersToCommit)
-    {
+  if (success) {
+    for (QgsVectorLayer *layer : layersToCommit) {
       editBuffersTouched = true;
-      if (!layer->commitChanges(false))
-      {
+      if (!layer->commitChanges(false)) {
         success = false;
         QStringList layerErrors = layer->commitErrors();
-        if (layerErrors.isEmpty() && !layer->allowCommit())
-          layerErrors << QStringLiteral("图层 %1 当前禁止提交").arg(layer->name());
+        if (layerErrors.isEmpty() && !layer->allowCommit()) layerErrors << QStringLiteral("图层 %1 当前禁止提交").arg(layer->name());
         commitErrors << layerErrors;
         break;
       }
     }
   }
-
-  if (success)
-  {
+  if (success) {
     errorMsg.clear();
-    if (!transaction->commit(errorMsg))
-    {
-      success = false;
-      commitErrors << QStringLiteral("数据库事务提交失败：%1").arg(errorMsg);
-    }
+    if (!transaction->commit(errorMsg)) { success = false; commitErrors << QStringLiteral("数据库事务提交失败：%1").arg(errorMsg); }
   }
-
-  if (!success)
-  {
+  if (!success) {
     QString rollbackError;
     if (!transaction->rollback(rollbackError) && !rollbackError.isEmpty())
       commitErrors << QStringLiteral("数据库事务回滚失败：%1").arg(rollbackError);
-    if (commitErrors.isEmpty())
-      commitErrors << QStringLiteral("未知提交错误");
-
-    bool sourcesRestored = true;
-    bool sinksRestored = true;
+    if (commitErrors.isEmpty()) commitErrors << QStringLiteral("未知提交错误");
     QString memoryNote = QStringLiteral("编辑尚未送入 provider，内存编辑缓冲保持原状");
-    if (editBuffersTouched)
-    {
-      sourcesRestored = !sourcesModified || restoreLayerEditSnapshot(sources, beforeSources);
-      sinksRestored = !sinksModified || restoreLayerEditSnapshot(sinks, beforeSinks);
-      memoryNote = sourcesRestored && sinksRestored ? QStringLiteral("编辑缓冲已按提交前快照恢复")
-                                                    : QStringLiteral("编辑缓冲恢复失败，请检查图层后重试");
+    if (editBuffersTouched) {
+      const bool sr = !sourcesModified || restoreLayerEditSnapshot(sources, beforeSources);
+      const bool kr = !sinksModified || restoreLayerEditSnapshot(sinks, beforeSinks);
+      memoryNote = (sr && kr) ? QStringLiteral("编辑缓冲已按提交前快照恢复") : QStringLiteral("编辑缓冲恢复失败，请检查图层后重试");
     }
-    return paleo::VoidResult::error(
-        QStringLiteral("sourcesink.flush_failed"),
-        QStringLiteral("提交源汇图层编辑失败，数据库事务已回滚，%1：%2")
-            .arg(memoryNote, commitErrors.join(QStringLiteral("; "))));
+    return paleo::VoidResult::error(QStringLiteral("sourcesink.flush_failed"),
+        QStringLiteral("提交源汇图层编辑失败，数据库事务已回滚，%1：%2").arg(memoryNote, commitErrors.join(QStringLiteral("; "))));
   }
-
   if (!keepEditable)
-  {
     for (QgsVectorLayer *layer : {sources, sinks})
-      if (layer && layer->isEditable())
-        layer->commitChanges(true); // 编辑缓冲已空；第二次调用只负责按层契约退出编辑态
-  }
-  for (QgsVectorLayer *vl : {sources, sinks})
-    if (vl)
-      vl->triggerRepaint();
+      if (layer && layer->isEditable()) layer->commitChanges(true);
+  for (QgsVectorLayer *vl : {sources, sinks}) if (vl) vl->triggerRepaint();
   if (m_impl->canvasCtl)
-  {
     if (QgsMapCanvas *c = m_impl->canvasCtl->canvasIfCreated())
       c->refresh();
-  }
   return paleo::VoidResult::ok({});
 }
-
 bool SourceSinkNativeSession::canUndoSources() const
-{
-  return isAttached() && m_impl->sourcesLayer->undoStack() &&
-         m_impl->sourcesLayer->undoStack()->canUndo();
-}
-
+{ return isAttached() && m_impl->sourcesLayer->undoStack() && m_impl->sourcesLayer->undoStack()->canUndo(); }
 bool SourceSinkNativeSession::canUndoSinks() const
-{
-  return isAttached() && m_impl->sinksLayer->undoStack() &&
-         m_impl->sinksLayer->undoStack()->canUndo();
-}
+{ return isAttached() && m_impl->sinksLayer->undoStack() && m_impl->sinksLayer->undoStack()->canUndo(); }
 
 bool SourceSinkNativeSession::undoSources()
 {

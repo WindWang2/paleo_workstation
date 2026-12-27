@@ -54,6 +54,8 @@ class APP_EXPORT QgisApp : public QObject
     void projectRead();
 
   private:
+    void notifyNewProject() { emit newProject(); }
+    void notifyProjectRead() { emit projectRead(); }
     explicit QgisApp( QObject *parent = nullptr );
     ~QgisApp() override;
     friend class QgisNativeEditingHost;

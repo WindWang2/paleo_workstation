@@ -57,6 +57,8 @@ signals:
   void gestureRejected(const QString &reason);
 
 private:
+  void notifyGestureCommitted(const QStringList &layerIds, const QString &title);
+  void notifyGestureRejected(const QString &reason);
   struct Impl;
   std::unique_ptr<Impl> m;
 };

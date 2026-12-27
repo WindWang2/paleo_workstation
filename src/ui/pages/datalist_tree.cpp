@@ -990,9 +990,7 @@ void DataListPanel::applyFilterToTree(const QSet<QString> &visibleIds, bool filt
       cat->setExpanded(true);
     else if (!filtering && m_treeWasFiltering)
     {
-      // 默认收拢（用户契约）只在「清空搜索退出过滤态」那一跳执行——选中联动/
-      // 翻页等无过滤重放（applyListFilter 的良性再入）不得收掉用户手动展开
-      // 的一级组，否则点击三级节点会把树跳回一级并收拢。
+      // 默认收拢只在「清空搜索退出过滤态」时执行；无过滤重放不收掉用户手动展开的一级组。
       cat->setExpanded(false);
     }
   }

@@ -513,13 +513,13 @@ void SourceSinkInspectorWidget::updateSinkDetailPanel()
   if ( o.originStale )
     status = o.staleReason == QLatin1String( "asset_missing" ) ? tr( "来源已缺失" ) : tr( "来源已更新" );
   m_sinkDetailLabel->setText( tr( "来源：%1 · %2" ).arg( info.join( QStringLiteral( " · " ) ), status ) );
-  PaleoTheme::applyThemedStyleSheet( m_sinkDetailLabel, [o] {
-    const auto &t = PaleoTheme::tokens();
-    const QColor c = !o.originStale
-                         ? t.textMuted
-                         : ( o.staleReason == QLatin1String( "asset_missing" ) ? t.errorText : t.warningText );
-    return QStringLiteral( "QLabel { color: %1; }" ).arg( c.name() );
-  } );
+  const auto &t = PaleoTheme::tokens();
+  QPalette pal = m_sinkDetailLabel->palette();
+  const QColor c = !o.originStale
+                       ? t.textMuted
+                       : ( o.staleReason == QLatin1String( "asset_missing" ) ? t.errorText : t.warningText );
+  pal.setColor( QPalette::WindowText, c );
+  m_sinkDetailLabel->setPalette( pal );
   m_sinkDetailLabel->show();
 }
 

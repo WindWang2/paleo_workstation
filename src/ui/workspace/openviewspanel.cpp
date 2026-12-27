@@ -65,9 +65,8 @@ OpenViewsPanel::OpenViewsPanel(WorkspaceDockDocuments *documents,
 
   m_countLabel = new QLabel(tr("无已打开视图"), header);
   m_countLabel->setObjectName(QStringLiteral("openViewsCountLabel"));
-  PaleoTheme::applyThemedStyleSheet(m_countLabel, [] {
-    return PaleoTheme::mutedCaptionStyleSheet();
-  });
+  m_countLabel->setFont(PaleoTheme::bodyFont(t.labelPt));
+  m_countLabel->setForegroundRole(QPalette::PlaceholderText);
   hl->addWidget(m_countLabel, 1);
 
   m_redockAllBtn = new QToolButton(header);

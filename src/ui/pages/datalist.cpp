@@ -92,47 +92,33 @@ static bool isSourceSinkNavAsset(const QString &t, PreviewDocService *doc, const
 }
 
 namespace {
-void styleModernDataListChrome(QLineEdit *search, QTreeWidget *tree, QTableWidget *table, QWidget *advanced) {
-  if (search) {
+void styleModernDataListChrome(QWidget *owner, QLineEdit *search, QTreeWidget *tree, QTableWidget *table, QWidget *advanced) {
+  if (search)
     search->addAction(PaleoIcons::shellIcon(QStringLiteral("navigation/search"), 14), QLineEdit::LeadingPosition);
-    PaleoTheme::applyThemedStyleSheet(search, [] {
-      const auto &t = PaleoTheme::tokens();
-      return PaleoTheme::metricStyleSheet(QStringLiteral(
-                 "QLineEdit { background: %1; border: 1px solid transparent; border-radius: {rounded.sm}px; padding: {spacing.xs}px {spacing.sm}px; }"
-                 "QLineEdit:hover { border-color: %2; } QLineEdit:focus { background: %3; border-color: %4; }"))
-          .arg(t.surfaceAlt.name(), t.border.name(), t.surface.name(), t.focusRing.name());
-    });
-  }
   if (tree) {
     tree->setHeaderHidden(true); tree->setFrameShape(QFrame::NoFrame); tree->setIndentation(14);
     tree->setUniformRowHeights(true); tree->setIconSize(QSize(16, 16));
     tree->setAnimated(false); tree->setAlternatingRowColors(false); tree->setExpandsOnDoubleClick(false);
-    PaleoTheme::applyThemedStyleSheet(tree, [] {
-      const auto &t = PaleoTheme::tokens();
-      return PaleoTheme::metricStyleSheet(QStringLiteral(
-                 "QTreeWidget { border: none; background: %1; outline: 0; }"
-                 "QTreeWidget::item { padding: {spacing.xs}px {spacing.sm}px; border-radius: {rounded.sm}px; margin: 0 {spacing.xs}px; }"
-                 "QTreeWidget::item:hover { background: %2; } QTreeWidget::item:selected { background: %3; color: %4; }"))
-          .arg(t.surface.name(), t.surfaceAlt.name(), t.primary.name(), t.onPrimary.name());
-    });
   }
   if (table) {
     table->setFrameShape(QFrame::NoFrame); table->setAlternatingRowColors(false); table->setShowGrid(false);
-    PaleoTheme::applyThemedStyleSheet(table, [] {
+  }
+  if (advanced)
+    advanced->setAttribute(Qt::WA_StyledBackground, true);
+  if (owner) {
+    PaleoTheme::applyThemedStyleSheet(owner, [] {
       const auto &t = PaleoTheme::tokens();
       return PaleoTheme::metricStyleSheet(QStringLiteral(
-                 "QTableWidget { border: none; background: %1; outline: 0; }"
-                 "QHeaderView::section { background: %1; color: %2; border: none; border-bottom: 1px solid %3; padding: {spacing.xs}px {spacing.sm}px; }"
-                 "QTableWidget::item { border-bottom: 1px solid %3; }"))
-          .arg(t.surface.name(), t.textMuted.name(), t.border.name());
-    });
-  }
-  if (advanced) {
-    advanced->setAttribute(Qt::WA_StyledBackground, true);
-    PaleoTheme::applyThemedStyleSheet(advanced, [] {
-      const auto &t = PaleoTheme::tokens();
-      return QStringLiteral("QWidget#dataListAdvancedOptions { background: %1; border-bottom: 1px solid %2; }")
-          .arg(t.surface.name(), t.border.name());
+                 "QLineEdit#assetSearchEdit { background: %1; border: 1px solid transparent; border-radius: {rounded.sm}px; padding: {spacing.xs}px {spacing.sm}px; }"
+                 "QLineEdit#assetSearchEdit:hover { border-color: %2; } QLineEdit#assetSearchEdit:focus { background: %3; border-color: %4; }"
+                 "QTreeWidget#dataTree { border: none; background: %3; outline: 0; }"
+                 "QTreeWidget#dataTree::item { padding: {spacing.xs}px {spacing.sm}px; border-radius: {rounded.sm}px; margin: 0 {spacing.xs}px; }"
+                 "QTreeWidget#dataTree::item:hover { background: %1; } QTreeWidget#dataTree::item:selected { background: %5; color: %6; }"
+                 "QTableWidget#assetTable { border: none; background: %3; outline: 0; }"
+                 "QTableWidget#assetTable QHeaderView::section { background: %3; color: %7; border: none; border-bottom: 1px solid %2; padding: {spacing.xs}px {spacing.sm}px; }"
+                 "QTableWidget#assetTable::item { border-bottom: 1px solid %2; }"
+                 "QWidget#dataListAdvancedOptions { background: %3; border-bottom: 1px solid %2; }"))
+          .arg(t.surfaceAlt.name(), t.border.name(), t.surface.name(), t.focusRing.name(), t.primary.name(), t.onPrimary.name(), t.textMuted.name());
     });
   }
 }
@@ -532,7 +518,7 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   // remain available behind an explicit disclosure instead of seven tool rows.
   auto *advanced = new QWidget(listSection);
   advanced->setObjectName(QStringLiteral("dataListAdvancedOptions"));
-  styleModernDataListChrome(search, m_tree, table, advanced);
+  styleModernDataListChrome(this, search, m_tree, table, advanced);
   auto *advancedLayout = new QVBoxLayout(advanced);
   advancedLayout->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
   advancedLayout->setSpacing(PaleoTheme::tokens().spacingXs);

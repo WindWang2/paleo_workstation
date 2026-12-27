@@ -251,40 +251,29 @@ QWidget *Map2DView::buildLayerDrawer(QWidget *parent) {
   const auto &t = PaleoTheme::tokens();
   auto *drawer = new QWidget(parent);
   drawer->setObjectName(QStringLiteral("map2dLayerDrawer"));
-  drawer->setAttribute(Qt::WA_StyledBackground, true);
   drawer->setMinimumWidth(180);
   drawer->setMaximumWidth(320);
-  PaleoTheme::applyThemedStyleSheet(drawer, [] {
-    const auto &tk = PaleoTheme::tokens();
-    return QStringLiteral("QWidget#map2dLayerDrawer { background: %1; border-right: 1px solid %2; }")
-        .arg(tk.surface.name(), tk.border.name());
-  });
+  PaleoTheme::styleSurfaceContainer(drawer, PaleoTheme::SurfaceRole::Surface);
   auto *vl = new QVBoxLayout(drawer);
   vl->setContentsMargins(0, 0, 0, 0);
   vl->setSpacing(0);
 
   auto *header = new QWidget(drawer);
   header->setObjectName(QStringLiteral("map2dLayerDrawerHeader"));
-  header->setAttribute(Qt::WA_StyledBackground, true);
   header->setFixedHeight(kMiniToolbarHeight);
-  PaleoTheme::applyThemedStyleSheet(header, [] {
-    const auto &tk = PaleoTheme::tokens();
-    return QStringLiteral("QWidget#map2dLayerDrawerHeader { background: %1; border-bottom: 1px solid %2; }")
-        .arg(tk.surface.name(), tk.border.name());
-  });
+  PaleoTheme::styleSurfaceContainer(header, PaleoTheme::SurfaceRole::Surface);
   auto *hl = new QHBoxLayout(header);
   hl->setContentsMargins(t.spacingSm, 0, t.spacingXs, 0);
   hl->setSpacing(t.spacingXs);
   auto *title = new QLabel(tr("图层"), header);
-  PaleoTheme::applyThemedStyleSheet(title, [] {
-    const auto &tk = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-        "QLabel { color: %1; font-size: {typography.title}pt; font-weight: 600; }")).arg(tk.text.name());
-  });
+  QFont titleFont = PaleoTheme::bodyFont(t.titlePt);
+  titleFont.setWeight(QFont::DemiBold);
+  title->setFont(titleFont);
   hl->addWidget(title);
   m_layerDrawerMode = new QLabel(header);
   m_layerDrawerMode->setObjectName(QStringLiteral("map2dLayerDrawerMode"));
-  PaleoTheme::applyThemedStyleSheet(m_layerDrawerMode, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  m_layerDrawerMode->setFont(PaleoTheme::bodyFont(t.labelPt));
+  m_layerDrawerMode->setForegroundRole(QPalette::PlaceholderText);
   hl->addWidget(m_layerDrawerMode, 1);
   auto *hideBtn = makeMiniToolButton(QStringLiteral("map2dLayerDrawerCloseBtn"), tr("收起"),
                                      tr("折叠当前地图的图层列表"), header);

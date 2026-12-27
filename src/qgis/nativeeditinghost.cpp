@@ -337,5 +337,5 @@ bool QgisNativeEditingHost::saveEdits(QgsVectorLayer *layer)
   return m->editingService ? m->editingService->commitEdit(layer, &error) : layer->commitChanges();
 }
 
-void QgisNativeEditingHost::projectChanged() { if (m->app) emit m->app->newProject(); }
-void QgisNativeEditingHost::projectRead() { if (m->app) emit m->app->projectRead(); }
+void QgisNativeEditingHost::projectChanged() { if (m->app) m->app->notifyNewProject(); }
+void QgisNativeEditingHost::projectRead() { if (m->app) m->app->notifyProjectRead(); }

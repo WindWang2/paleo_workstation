@@ -54,12 +54,7 @@ namespace
   bool noFileDialogs() { return QGuiApplication::platformName() == QLatin1String("offscreen"); }
   void styleBar(QWidget *bar, const QString &name) {
     bar->setObjectName(name);
-    bar->setAttribute(Qt::WA_StyledBackground, true);
-    PaleoTheme::applyThemedStyleSheet(bar, [name] {
-      const auto &tk = PaleoTheme::tokens();
-      return QStringLiteral("QWidget#%1 { background: %2; border-bottom: 1px solid %3; }")
-          .arg(name, tk.surface.name(), tk.border.name());
-    });
+    PaleoTheme::styleSurfaceContainer(bar, PaleoTheme::SurfaceRole::Surface);
   }
 } // namespace
 

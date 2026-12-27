@@ -372,36 +372,24 @@ void installMainMapLayerDrawer(QWidget *canvasPane, QWidget *canvas,
 
   auto *drawer = new QWidget(splitter);
   drawer->setObjectName(QStringLiteral("mainMapLayerDrawer"));
-  drawer->setAttribute(Qt::WA_StyledBackground, true);
   drawer->setMinimumWidth(200);
   drawer->setMaximumWidth(360);
-  PaleoTheme::applyThemedStyleSheet(drawer, [] {
-    const auto &tk = PaleoTheme::tokens();
-    return QStringLiteral("QWidget#mainMapLayerDrawer { background: %1; border-right: 1px solid %2; }")
-        .arg(tk.surface.name(), tk.border.name());
-  });
+  PaleoTheme::styleSurfaceContainer(drawer, PaleoTheme::SurfaceRole::Surface);
   auto *dl = new QVBoxLayout(drawer);
   dl->setContentsMargins(0, 0, 0, 0);
   dl->setSpacing(0);
 
   auto *hdr = new QWidget(drawer);
   hdr->setObjectName(QStringLiteral("mainMapLayerDrawerHeader"));
-  hdr->setAttribute(Qt::WA_StyledBackground, true);
   hdr->setFixedHeight(28);
-  PaleoTheme::applyThemedStyleSheet(hdr, [] {
-    const auto &tk = PaleoTheme::tokens();
-    return QStringLiteral("QWidget#mainMapLayerDrawerHeader { background: %1; border-bottom: 1px solid %2; }")
-        .arg(tk.surface.name(), tk.border.name());
-  });
+  PaleoTheme::styleSurfaceContainer(hdr, PaleoTheme::SurfaceRole::Surface);
   auto *hl = new QHBoxLayout(hdr);
   hl->setContentsMargins(t.spacingSm, 0, t.spacingXs, 0);
   hl->setSpacing(t.spacingXs);
   auto *title = new QLabel(PaleoMainWindow::tr("图层"), hdr);
-  PaleoTheme::applyThemedStyleSheet(title, [] {
-    const auto &tk = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-        "QLabel { color: %1; font-size: {typography.title}pt; font-weight: 600; }")).arg(tk.text.name());
-  });
+  QFont titleFont = PaleoTheme::bodyFont(t.titlePt);
+  titleFont.setWeight(QFont::DemiBold);
+  title->setFont(titleFont);
   hl->addWidget(title, 1);
   auto *collapseBtn = new QToolButton(hdr);
   collapseBtn->setObjectName(QStringLiteral("mainMapLayersCollapseBtn"));
@@ -432,14 +420,7 @@ void installMainMapLayerDrawer(QWidget *canvasPane, QWidget *canvas,
     toggleBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionShowAllLayers.svg")));
     toggleBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     toggleBtn->setToolTip(PaleoMainWindow::tr("展开主地图的图层列表"));
-    PaleoTheme::applyThemedStyleSheet(toggleBtn, [] {
-      const auto &tk = PaleoTheme::tokens();
-      return PaleoTheme::metricStyleSheet(QStringLiteral(
-                 "QToolButton { background: %1; border: 1px solid %2; border-radius: {rounded.sm}px;"
-                 " padding: {spacing.xs}px {spacing.sm}px; color: %3; }"
-                 "QToolButton:hover { background: %4; }"))
-          .arg(tk.surface.name(), tk.border.name(), tk.text.name(), tk.surfaceAlt.name());
-    });
+    toggleBtn->setAutoRaise(false);
     auto *anchor = new CornerButtonAnchor(canvas, toggleBtn, t.spacingSm);
     toggleBtn->setText(PaleoMainWindow::tr("图层"));
     anchor->reposition();

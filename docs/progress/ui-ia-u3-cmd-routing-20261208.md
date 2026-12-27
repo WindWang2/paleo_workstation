@@ -187,6 +187,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `compose.sourcesink.publish` | 源汇 | 古地理编图 › 源汇「发布成果」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptPublishVersion`（发布 OUTPUT + `map_exports`） | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.exportVector` | 源汇 | 古地理编图 › 源汇「导出矢量」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → `SourceSinkDrawController::promptExportVector`（导出 GPKG/SHP/GeoJSON） | `src/app/plugins/mappingfeatureplugin.cpp` |
 | `compose.sourcesink.importFromSeismic` | 源汇 | 古地理编图 › 源汇「从地震导入」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin` 绑定 → `promptImportFromSeismicMarkers` | `src/app/plugins/mappingfeatureplugin.cpp::promptImportFromSeismicMarkers` |
+| `compose.sourcesink.importSinkFromFacies` | 源汇 | 古地理编图 › 源汇「从沉积相导入汇」 | `不切换中央` | `命令处理器` | `MappingFeaturePlugin::attachWindow` 绑定 → 从选中沉积相面导入 MultiPolygon 汇 | `src/app/plugins/mappingfeatureplugin.cpp::shell.bindCommand(QStringLiteral("compose.sourcesink.importSinkFromFacies"),` |
 | `compose.newMap` | 编图链 | 古地理编图 › 编图链「新建空白相图」 | `不切换中央` | `命令处理器` | `bindActionCommand`：发出 `commandRequested("newMap")`，交编图工作台命令控制器；不切中央 | — |
 | `compose.thicknessChain` | 编图链 | 古地理编图 › 编图链「生成等厚图」 | `不切换中央` | `镜像页面按钮` | `bindActionCommand`：发出 `commandRequested("newMap")`，交编图工作台命令控制器；不切中央 | — |
 | `compose.fuse` | 编图链 | 古地理编图 › 编图链「合成编图」 | `不切换中央` | `镜像页面按钮` | `bindActionCommand`：发出 `commandRequested("newMap")`，交编图工作台命令控制器；不切中央 | — |
@@ -196,6 +197,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `compose.mapbook` | 图件输出 | 古地理编图 › 图件输出「地图册」 | `右栏` | `停靠面板显隐` | `bindNative` → 显示右区地图册 dock（与右栏 tabify），不提升 | `src/ui/paleomainwindow_attach_shell.cpp::m_mapBookDock->show();` |
 | `compose.saveVersion` | 图件输出 | 古地理编图 › 图件输出「保存版本」 | `不切换中央` | `镜像页面按钮` | 镜像保存版本按钮 | — |
 | `compose.publish` | 图件输出 | 古地理编图 › 图件输出「发布」 | `不切换中央` | `镜像页面按钮` | 镜像发布按钮 | — |
+| `compose.library.store` | 图件输出 | 古地理编图 › 图件输出「存入图库」 | `不切换中央` | `命令处理器` | `PaleoMainWindow` 绑定 → 保存编辑后相图并同步 `Data_service` 图库 | `src/ui/paleomainwindow_paleomaps.cpp::bindCommand(QStringLiteral("compose.library.store"),` |
 | `compose.editBasis` | 编图上下文 | 古地理编图 › 编图链「解释依据…」 | `面:QGIS视图` | `showPage→showSurface` | `activateMappingCanvas`：当前页不是编图或中央不是地图内容时 `showPage("compose")`；再开右栏依据 | `src/ui/paleomainwindow_workbench.cpp::showPage(QStringLiteral("compose"));` |
 | `compose.references` | 编图上下文 | 古地理编图 › 编图链「参考证据」 | `底栏` | `停靠面板显隐` | 镜像 `referencePanel` → 参考证据 dock（默认底部独立行），不提升 | `src/ui/paleomainwindow_workbench.cpp::commandBinder()->bindMirror(reference, QStringLiteral("compose.references"));` |
 | `validate.run` | 验证 | 验证 › 验证「运行验证」 | `不切换中央` | `镜像页面按钮` | 镜像验证页运行按钮 | — |
@@ -223,6 +225,33 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `edit.cancel` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.undo` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
 | `edit.redo` | 矢量编辑 | 编图链三页 › 编辑 / 相面分区 | `不切换中央` | `原生动作` | `bindNative`：编辑工具条共享动作即实现，作用于 QGIS 主画布 | — |
+| `edit.capture.straight` | 矢量编辑 | 编图上下文条 › 绘制技术「直线绘制」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionCaptureStraight` | `src/ui/ribbonpanels.cpp::{editTb->actionCaptureStraight(), "edit.capture.straight"},` |
+| `edit.capture.circular` | 矢量编辑 | 编图上下文条 › 绘制技术「圆弧绘制」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionCaptureCircular` | `src/ui/ribbonpanels.cpp::{editTb->actionCaptureCircular(), "edit.capture.circular"},` |
+| `edit.capture.streaming` | 矢量编辑 | 编图上下文条 › 绘制技术「流式绘制」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionCaptureStreaming` | `src/ui/ribbonpanels.cpp::{editTb->actionCaptureStreaming(), "edit.capture.streaming"},` |
+| `edit.capture.bezier` | 矢量编辑 | 编图上下文条 › 绘制技术「贝塞尔曲线绘制」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionCaptureBezier` | `src/ui/ribbonpanels.cpp::{editTb->actionCaptureBezier(), "edit.capture.bezier"},` |
+| `edit.capture.nurbs` | 矢量编辑 | 编图上下文条 › 绘制技术「NURBS 曲线绘制」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionCaptureNurbs` | `src/ui/ribbonpanels.cpp::{editTb->actionCaptureNurbs(), "edit.capture.nurbs"},` |
+| `edit.capture.shape` | 矢量编辑 | 编图上下文条 › 绘制技术「形状绘制」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionCaptureShape` | `src/ui/ribbonpanels.cpp::{editTb->actionCaptureShape(), "edit.capture.shape"},` |
+| `edit.addOpenForm` | 矢量编辑 | 编图上下文条 › 绘制技术「绘制后填写属性」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionOpenFormAfterAdd` | `src/ui/ribbonpanels.cpp::{editTb->actionOpenFormAfterAdd(), "edit.addOpenForm"},` |
+| `edit.vertexAllLayers` | 矢量编辑 | 编图上下文条 › 节点「节点（所有图层）」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionVertexAllLayers` | `src/ui/ribbonpanels.cpp::{editTb->actionVertexAllLayers(), "edit.vertexAllLayers"},` |
+| `edit.vertexEditor` | 矢量编辑 | 编图上下文条 › 节点「节点表」 | `右栏` | `停靠面板显隐` | `bindEditingCommands` 原生动作 → `actionVertexEditorPanel` 显隐节点表停靠面板 | `src/ui/ribbonpanels.cpp::{editTb->actionVertexEditorPanel(), "edit.vertexEditor"},` |
+| `edit.copyMove` | 矢量编辑 | 编图上下文条 › 移动「复制并移动要素」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionCopyMove` | `src/ui/ribbonpanels.cpp::{editTb->actionCopyMove(), "edit.copyMove"},` |
+| `edit.splitParts` | 矢量编辑 | 编图上下文条 › 分割「分割部件」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionSplitParts` | `src/ui/ribbonpanels.cpp::{editTb->actionSplitParts(), "edit.splitParts"},` |
+| `edit.mergeFeatures` | 矢量编辑 | 编图上下文条 › 合并「合并所选要素」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionMergeFeatures` | `src/ui/ribbonpanels.cpp::{editTb->actionMergeFeatures(), "edit.mergeFeatures"},` |
+| `edit.mergeAttributes` | 矢量编辑 | 编图上下文条 › 合并「合并所选要素属性」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionMergeAttributes` | `src/ui/ribbonpanels.cpp::{editTb->actionMergeAttributes(), "edit.mergeAttributes"},` |
+| `edit.rotate` | 矢量编辑 | 编图上下文条 › 变形「旋转要素」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionRotate` | `src/ui/ribbonpanels.cpp::{editTb->actionRotate(), "edit.rotate"},` |
+| `edit.scale` | 矢量编辑 | 编图上下文条 › 变形「缩放要素」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionScale` | `src/ui/ribbonpanels.cpp::{editTb->actionScale(), "edit.scale"},` |
+| `edit.simplify` | 矢量编辑 | 编图上下文条 › 变形「简化要素」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionSimplify` | `src/ui/ribbonpanels.cpp::{editTb->actionSimplify(), "edit.simplify"},` |
+| `edit.offsetCurve` | 矢量编辑 | 编图上下文条 › 变形「偏移曲线」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionOffsetCurve` | `src/ui/ribbonpanels.cpp::{editTb->actionOffsetCurve(), "edit.offsetCurve"},` |
+| `edit.reverseLine` | 矢量编辑 | 编图上下文条 › 变形「反转线方向」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionReverseLine` | `src/ui/ribbonpanels.cpp::{editTb->actionReverseLine(), "edit.reverseLine"},` |
+| `edit.trimExtend` | 矢量编辑 | 编图上下文条 › 变形「修剪/延伸要素」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionTrimExtend` | `src/ui/ribbonpanels.cpp::{editTb->actionTrimExtend(), "edit.trimExtend"},` |
+| `edit.fillRing` | 矢量编辑 | 编图上下文条 › 环与部件「填充环」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionFillRing` | `src/ui/ribbonpanels.cpp::{editTb->actionFillRing(), "edit.fillRing"},` |
+| `edit.deleteRing` | 矢量编辑 | 编图上下文条 › 环与部件「删除环」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionDeleteRing` | `src/ui/ribbonpanels.cpp::{editTb->actionDeleteRing(), "edit.deleteRing"},` |
+| `edit.addPart` | 矢量编辑 | 编图上下文条 › 环与部件「添加部件」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionAddPart` | `src/ui/ribbonpanels.cpp::{editTb->actionAddPart(), "edit.addPart"},` |
+| `edit.deletePart` | 矢量编辑 | 编图上下文条 › 环与部件「删除部件」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionDeletePart` | `src/ui/ribbonpanels.cpp::{editTb->actionDeletePart(), "edit.deletePart"},` |
+| `edit.cut` | 矢量编辑 | 编图上下文条 › 剪贴板「剪切要素」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionCutFeatures` | `src/ui/ribbonpanels.cpp::{editTb->actionCutFeatures(), "edit.cut"},` |
+| `edit.copy` | 矢量编辑 | 编图上下文条 › 剪贴板「复制要素」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionCopyFeatures` | `src/ui/ribbonpanels.cpp::{editTb->actionCopyFeatures(), "edit.copy"},` |
+| `edit.paste` | 矢量编辑 | 编图上下文条 › 剪贴板「粘贴要素」 | `不切换中央` | `原生动作` | `bindEditingCommands` 原生动作 → `actionPasteFeatures` | `src/ui/ribbonpanels.cpp::{editTb->actionPasteFeatures(), "edit.paste"},` |
+| `edit.cad` | 矢量编辑 | 编图上下文条 › 辅助「高级数字化 (CAD)」；快捷键 `F4` | `右栏` | `停靠面板显隐` | `bindEditingCommands` 原生动作 → `actionCad` 显隐 CAD 辅助停靠面板 | `src/ui/ribbonpanels.cpp::{editTb->actionCad(), "edit.cad"}};` |
 | `depth.convert_batch` | Agent / 批处理能力 | 无 Ribbon 入口（Agent / 批处理） | `无 UI 路由` | `无（能力宿主）` | 能力宿主执行计算，成果经任务 / 目录登记；不经 `showPage` / 文档类 | — |
 | `seismic.attributes.compute` | Agent / 批处理能力 | 无 Ribbon 入口（Agent / 批处理） | `无 UI 路由` | `无（能力宿主）` | 能力宿主执行计算，成果经任务 / 目录登记；不经 `showPage` / 文档类 | — |
 | `geostat.kriging` | Agent / 批处理能力 | 无 Ribbon 入口（Agent / 批处理） | `无 UI 路由` | `无（能力宿主）` | 能力宿主执行计算，成果经任务 / 目录登记；不经 `showPage` / 文档类 | — |

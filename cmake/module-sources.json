@@ -2572,6 +2572,7 @@
         "src/ui/paleomainwindow_undogroup.cpp",
         "src/ui/paleomainwindow_unsaved.cpp",
         "src/ui/paleomainwindow_wellsection.cpp",
+        "src/ui/paleomainwindow_wellsectiontabs.cpp",
         "src/ui/paleomainwindow_workbench.cpp",
         "src/ui/paleomainwindow_workbench_editflow.cpp",
         "src/ui/paleomainwindow_workbench_evidence.cpp",

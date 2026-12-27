@@ -511,113 +511,6 @@ paleo::Result<QPolygonF> parseWktRingCoords( const QString &coords )
     return paleo::Result<QPolygonF>::error( vr.code(), vr.message(), vr.context() );
   return paleo::Result<QPolygonF>::ok( closed );
 }
-} // namespace
-
-QString polygonToWkt( const QPolygonF &poly )
-{
-  return polygonToWkt( poly, {} );
-}
-
-QString polygonToWkt( const QPolygonF &outer, const QVector<QPolygonF> &holes )
-{
-  const QPolygonF outerRing = closedRing( outer );
-  if ( outerRing.size() < 4 )
-    return QString();
-  QStringList ringStrings;
-  ringStrings.reserve( 1 + holes.size() );
-  ringStrings.append( QStringLiteral( "(%1)" ).arg( ringToWktCoords( outerRing ) ) );
-  for ( const QPolygonF &hole : holes )
-  {
-    const QPolygonF holeRing = closedRing( hole );
-    if ( holeRing.size() < 4 )
-      continue;
-    ringStrings.append( QStringLiteral( "(%1)" ).arg( ringToWktCoords( holeRing ) ) );
-  }
-  return QStringLiteral( "POLYGON (%1)" ).arg( ringStrings.join( QStringLiteral( ", " ) ) );
-}
-
-paleo::Result<QVector<QPolygonF>> wktToPolygonRings( const QString &wkt )
-{
-  static const QRegularExpression polyRe(
-      QStringLiteral( R"(^\s*POLYGON\s*(?:Z|M|ZM)?\s*\((.*)\)\s*$)" ),
-      QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption );
-  const QRegularExpressionMatch m = polyRe.match( wkt );
-  if ( !m.hasMatch() )
-    return paleo::Result<QVector<QPolygonF>>::error(
-        QStringLiteral( "sourcesink.invalid_wkt" ),
-        QStringLiteral( "无法解析 POLYGON WKT：%1" ).arg( wkt ) );
-  const QString body = m.captured( 1 ).trimmed();
-  static const QRegularExpression fullRingsRe(
-      QStringLiteral( R"(^\s*\([^()]+\)(?:\s*,\s*\([^()]+\))*\s*$)" ) );
-  if ( !fullRingsRe.match( body ).hasMatch() )
-    return paleo::Result<QVector<QPolygonF>>::error(
-        QStringLiteral( "sourcesink.invalid_wkt" ),
-        QStringLiteral( "无法解析 POLYGON WKT：%1" ).arg( wkt ) );
-  static const QRegularExpression ringRe( QStringLiteral( R"(\(([^()]+)\))" ) );
-  QVector<QPolygonF> rings;
-  auto it = ringRe.globalMatch( body );
-  while ( it.hasNext() )
-  {
-    const QRegularExpressionMatch rm = it.next();
-    const auto parsed = parseWktRingCoords( rm.captured( 1 ) );
-    if ( !parsed )
-      return paleo::Result<QVector<QPolygonF>>::error( parsed.code(), parsed.message(), parsed.context() );
-    rings.append( parsed.value() );
-  }
-  if ( rings.isEmpty() )
-    return paleo::Result<QVector<QPolygonF>>::error(
-        QStringLiteral( "sourcesink.invalid_wkt" ),
-        QStringLiteral( "无法解析 POLYGON WKT：%1" ).arg( wkt ) );
-  return paleo::Result<QVector<QPolygonF>>::ok( std::move( rings ) );
-}
-
-paleo::Result<QPolygonF> wktToPolygon( const QString &wkt )
-{
-  const auto rings = wktToPolygonRings( wkt );
-  if ( !rings )
-    return paleo::Result<QPolygonF>::error( rings.code(), rings.message(), rings.context() );
-  return paleo::Result<QPolygonF>::ok( rings.value().first() );
-}
-
-namespace
-{
-QString formatRingCoords( const QPolygonF &poly )
-{
-  const QPolygonF ring = closedRing( poly );
-  QStringList parts;
-  parts.reserve( ring.size() );
-  for ( const QPointF &pt : ring )
-    parts.append( formatCoord( pt.x() ) + QLatin1Char( ' ' ) + formatCoord( pt.y() ) );
-  return parts.join( QStringLiteral( ", " ) );
-}
-
-paleo::Result<QPolygonF> parseCoordPairs( const QString &text )
-{
-  const QStringList pairs = text.split( QLatin1Char( ',' ), Qt::SkipEmptyParts );
-  QPolygonF poly;
-  poly.reserve( pairs.size() );
-  for ( const QString &pair : pairs )
-  {
-    const QStringList toks = pair.trimmed().split( QRegularExpression( QStringLiteral( R"(\s+)" ) ),
-                                                   Qt::SkipEmptyParts );
-    if ( toks.size() < 2 )
-      return paleo::Result<QPolygonF>::error( QStringLiteral( "sourcesink.invalid_wkt" ),
-                                              QStringLiteral( "WKT 顶点坐标不足" ) );
-    bool okX = false, okY = false;
-    const double x = toks[0].toDouble( &okX );
-    const double y = toks[1].toDouble( &okY );
-    if ( !okX || !okY || !std::isfinite( x ) || !std::isfinite( y ) )
-      return paleo::Result<QPolygonF>::error( QStringLiteral( "sourcesink.invalid_wkt" ),
-                                              QStringLiteral( "WKT 顶点数值无效" ) );
-    poly.append( QPointF( x, y ) );
-  }
-  const QPolygonF closed = closedRing( poly );
-  const auto vr = validatePolygon( closed );
-  if ( !vr )
-    return paleo::Result<QPolygonF>::error( vr.code(), vr.message(), vr.context() );
-  return paleo::Result<QPolygonF>::ok( closed );
-}
-
 paleo::Result<SinkPolygonPart> parsePolygonBody( const QString &body )
 {
   static const QRegularExpression ringRe( QStringLiteral( R"(\(([^()]+)\))" ) );
@@ -627,7 +520,7 @@ paleo::Result<SinkPolygonPart> parsePolygonBody( const QString &body )
   while ( it.hasNext() )
   {
     const auto rm = it.next();
-    const auto r = parseCoordPairs( rm.captured( 1 ) );
+    const auto r = parseWktRingCoords( rm.captured( 1 ) );
     if ( !r )
       return paleo::Result<SinkPolygonPart>::error( r.code(), r.message(), r.context() );
     if ( idx == 0 )
@@ -646,12 +539,7 @@ QJsonArray encodeRingJson( const QPolygonF &ring )
 {
   QJsonArray arr;
   for ( const QPointF &pt : closedRing( ring ) )
-  {
-    QJsonArray xy;
-    xy.append( pt.x() );
-    xy.append( pt.y() );
-    arr.append( xy );
-  }
+    arr.append( QJsonArray{ pt.x(), pt.y() } );
   return arr;
 }
 
@@ -671,6 +559,57 @@ paleo::Result<QPolygonF> decodeRingJson( const QJsonArray &ringVal )
 }
 } // namespace
 
+QString polygonToWkt( const QPolygonF &poly )
+{
+  return polygonToWkt( poly, {} );
+}
+
+QString polygonToWkt( const QPolygonF &outer, const QVector<QPolygonF> &holes )
+{
+  const QPolygonF outerRing = closedRing( outer );
+  if ( outerRing.size() < 4 )
+    return QString();
+  QStringList ringStrings;
+  ringStrings.reserve( 1 + holes.size() );
+  ringStrings.append( QStringLiteral( "(%1)" ).arg( ringToWktCoords( outerRing ) ) );
+  for ( const QPolygonF &hole : holes )
+  {
+    const QPolygonF holeRing = closedRing( hole );
+    if ( holeRing.size() >= 4 )
+      ringStrings.append( QStringLiteral( "(%1)" ).arg( ringToWktCoords( holeRing ) ) );
+  }
+  return QStringLiteral( "POLYGON (%1)" ).arg( ringStrings.join( QStringLiteral( ", " ) ) );
+}
+
+paleo::Result<QVector<QPolygonF>> wktToPolygonRings( const QString &wkt )
+{
+  static const QRegularExpression polyRe(
+      QStringLiteral( R"(^\s*POLYGON\s*(?:Z|M|ZM)?\s*\((.*)\)\s*$)" ),
+      QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption );
+  const QRegularExpressionMatch m = polyRe.match( wkt );
+  if ( !m.hasMatch() )
+    return paleo::Result<QVector<QPolygonF>>::error(
+        QStringLiteral( "sourcesink.invalid_wkt" ), QStringLiteral( "无法解析 POLYGON WKT：%1" ).arg( wkt ) );
+  const QString body = m.captured( 1 ).trimmed();
+  static const QRegularExpression fullRingsRe(
+      QStringLiteral( R"(^\s*\([^()]+\)(?:\s*,\s*\([^()]+\))*\s*$)" ) );
+  if ( !fullRingsRe.match( body ).hasMatch() )
+    return paleo::Result<QVector<QPolygonF>>::error(
+        QStringLiteral( "sourcesink.invalid_wkt" ), QStringLiteral( "无法解析 POLYGON WKT：%1" ).arg( wkt ) );
+  const auto pRes = parsePolygonBody( body );
+  if ( !pRes ) return paleo::Result<QVector<QPolygonF>>::error( pRes.code(), pRes.message(), pRes.context() );
+  QVector<QPolygonF> rings{ pRes.value().exterior };
+  rings.append( pRes.value().holes );
+  return paleo::Result<QVector<QPolygonF>>::ok( std::move( rings ) );
+}
+
+paleo::Result<QPolygonF> wktToPolygon( const QString &wkt )
+{
+  const auto rings = wktToPolygonRings( wkt );
+  return rings ? paleo::Result<QPolygonF>::ok( rings.value().first() )
+               : paleo::Result<QPolygonF>::error( rings.code(), rings.message(), rings.context() );
+}
+
 QString multiPolygonToWkt( const QVector<SinkPolygonPart> &parts )
 {
   if ( parts.isEmpty() )
@@ -682,19 +621,16 @@ QString multiPolygonToWkt( const QVector<SinkPolygonPart> &parts )
     const QPolygonF ext = closedRing( part.exterior );
     if ( ext.size() < 4 )
       continue;
-    QStringList ringStrs;
-    ringStrs.append( QStringLiteral( "(%1)" ).arg( formatRingCoords( ext ) ) );
+    QStringList ringStrs{ QStringLiteral( "(%1)" ).arg( ringToWktCoords( ext ) ) };
     for ( const QPolygonF &hole : part.holes )
     {
       const QPolygonF ch = closedRing( hole );
       if ( ch.size() >= 4 )
-        ringStrs.append( QStringLiteral( "(%1)" ).arg( formatRingCoords( ch ) ) );
+        ringStrs.append( QStringLiteral( "(%1)" ).arg( ringToWktCoords( ch ) ) );
     }
     polyStrs.append( QStringLiteral( "(%1)" ).arg( ringStrs.join( QStringLiteral( ", " ) ) ) );
   }
-  if ( polyStrs.isEmpty() )
-    return QString();
-  return QStringLiteral( "MULTIPOLYGON (%1)" ).arg( polyStrs.join( QStringLiteral( ", " ) ) );
+  return polyStrs.isEmpty() ? QString() : QStringLiteral( "MULTIPOLYGON (%1)" ).arg( polyStrs.join( QStringLiteral( ", " ) ) );
 }
 
 paleo::Result<QVector<SinkPolygonPart>> wktToMultiPolygon( const QString &wkt )

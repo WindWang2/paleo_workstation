@@ -941,8 +941,7 @@ paleo::Result<CommitResult> SourceSinkWorkflow::commitVersion()
   if ( !wr )
     return paleo::Result<CommitResult>::error( wr.code(), wr.message() );
   if ( !m_hasDocument )
-    return paleo::Result<CommitResult>::error( QStringLiteral( "sourcesink.no_document" ),
-                                               QStringLiteral( "没有可提交的源汇系统" ) );
+    return paleo::Result<CommitResult>::error( QStringLiteral( "sourcesink.no_document" ), QStringLiteral( "没有可提交的源汇系统" ) );
 
   if ( m_nativeSession && m_nativeSession->isAttached() )
   {
@@ -952,9 +951,7 @@ paleo::Result<CommitResult> SourceSinkWorkflow::commitVersion()
   }
   SourceSinkStore store( m_catalog, m_projectDir );
   const auto res = store.saveVersion( m_activeAssetId, m_doc, QStringLiteral( "DERIVED" ) );
-  if ( !res )
-    return paleo::Result<CommitResult>::error( res.code(), res.message() );
-
+  if ( !res ) return paleo::Result<CommitResult>::error( res.code(), res.message() );
   m_activeAssetId = res.value().assetId;
   setDirty( false );
   emit versionCommitted( res.value().assetId, res.value().versionId );
@@ -968,37 +965,29 @@ paleo::Result<CommitResult> SourceSinkWorkflow::publishVersion( bool registerMap
   if ( !wr )
     return paleo::Result<CommitResult>::error( wr.code(), wr.message() );
   if ( !m_hasDocument )
-    return paleo::Result<CommitResult>::error( QStringLiteral( "sourcesink.no_document" ),
-                                               QStringLiteral( "没有可发布的源汇系统" ) );
+    return paleo::Result<CommitResult>::error( QStringLiteral( "sourcesink.no_document" ), QStringLiteral( "没有可发布的源汇系统" ) );
 
   QVariantList mapExports;
   if ( registerMapExport )
   {
     QVariantMap context;
-    if ( !m_doc.binding.topHorizon.isEmpty() )
-      context.insert( QStringLiteral( "horizon" ), m_doc.binding.topHorizon );
-    if ( !m_doc.binding.unitPath.isEmpty() )
-      context.insert( QStringLiteral( "unitPath" ), m_doc.binding.unitPath );
-    QVariantMap entry;
-    entry.insert( QStringLiteral( "kind" ), QStringLiteral( "source_sink_system" ) );
-    entry.insert( QStringLiteral( "title" ), m_doc.title );
-    entry.insert( QStringLiteral( "unitPath" ), m_doc.binding.unitPath );
-    entry.insert( QStringLiteral( "format" ), QStringLiteral( "gpkg" ) );
-    entry.insert( QStringLiteral( "context" ), context );
+    if ( !m_doc.binding.topHorizon.isEmpty() ) context.insert( QStringLiteral( "horizon" ), m_doc.binding.topHorizon );
+    if ( !m_doc.binding.unitPath.isEmpty() ) context.insert( QStringLiteral( "unitPath" ), m_doc.binding.unitPath );
+    QVariantMap entry{ { QStringLiteral( "kind" ), QStringLiteral( "source_sink_system" ) },
+                       { QStringLiteral( "title" ), m_doc.title },
+                       { QStringLiteral( "unitPath" ), m_doc.binding.unitPath },
+                       { QStringLiteral( "format" ), QStringLiteral( "gpkg" ) },
+                       { QStringLiteral( "context" ), context } };
     mapExports.append( entry );
   }
-
   if ( m_nativeSession && m_nativeSession->isAttached() )
   {
     const paleo::VoidResult fl = flushWorkingCopy();
-    if ( !fl )
-      return paleo::Result<CommitResult>::error( fl.code(), fl.message() );
+    if ( !fl ) return paleo::Result<CommitResult>::error( fl.code(), fl.message() );
   }
   SourceSinkStore store( m_catalog, m_projectDir );
   const auto res = store.saveVersion( m_activeAssetId, m_doc, QStringLiteral( "OUTPUT" ), mapExports );
-  if ( !res )
-    return paleo::Result<CommitResult>::error( res.code(), res.message() );
-
+  if ( !res ) return paleo::Result<CommitResult>::error( res.code(), res.message() );
   m_activeAssetId = res.value().assetId;
   setDirty( false );
   emit versionCommitted( res.value().assetId, res.value().versionId );
@@ -1006,8 +995,7 @@ paleo::Result<CommitResult> SourceSinkWorkflow::publishVersion( bool registerMap
   return paleo::Result<CommitResult>::ok( CommitResult{ res.value().assetId, res.value().versionId } );
 }
 
-paleo::Result<QStringList> SourceSinkWorkflow::exportVector( const QString &destPath,
-                                                             const QString &format ) const
+paleo::Result<QStringList> SourceSinkWorkflow::exportVector( const QString &destPath, const QString &format ) const
 {
   if ( !m_hasDocument )
     return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.no_document" ),

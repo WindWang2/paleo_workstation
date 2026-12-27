@@ -589,30 +589,44 @@ void TestSnappingTopologyTools::splitAndRingAbortOnCurrentLayerSwitch()
   QgsProject *proj = QgsProject::instance();
   QgsVectorLayer *vl1 = addMemoryPolygonLayer(proj, QStringLiteral("poly_layer_1"));
   QgsVectorLayer *vl2 = addMemoryPolygonLayer(proj, QStringLiteral("poly_layer_2"));
-  seedPolygon(vl1, QStringLiteral("POLYGON((10 10, 90 10, 90 90, 10 90, 10 10))"));
+  const QgsFeatureId fid =
+      seedPolygon(vl1, QStringLiteral("POLYGON((10 10, 90 10, 90 90, 10 90, 10 10))"));
   canvas->setLayers({vl1, vl2});
   canvas->setCurrentLayer(vl1);
-  vl1->startEditing();
+  canvas->refresh();
 
-  // 分割工具中途切换当前层应立即中止草图并发出 editAborted。
-  TestSplitTool split(canvas.get(), nullptr, vl1);
-  QSignalSpy splitAbort(&split, &PaleoSplitFeatureTool::editAborted);
-  canvas->setMapTool(&split);
-  clickMap(canvas.get(), &split, 50, 0);
+  PaleoEditingToolbar toolbar(canvas.get());
+  toolbar.setProject(proj);
+  toolbar.setLayers({vl1, vl2});
+  toolbar.setCurrentLayer(vl1);
+
+  // 原生分割工具中途切换当前层：不得污染 vl1 要素数或遗留草图。
+  toolbar.actionSplitFeature()->trigger();
+  QgsMapTool *split = canvas->mapTool();
+  QVERIFY(split && split->action() == toolbar.actionSplitFeature());
+  clickMap(canvas.get(), split, 50, 0);
   canvas->setCurrentLayer(vl2);
-  QCOMPARE(splitAbort.size(), 1);
+  toolbar.setCurrentLayer(vl2);
+  nativeedittest::pumpEvents();
   QCOMPARE(vl1->featureCount(), 1LL);
 
-  // 添加内环工具中途切换当前层同样中止草图并发出 editAborted。
+  // 原生添加内环工具中途切换当前层：不得写入半成品内环。
   canvas->setCurrentLayer(vl1);
-  TestRingTool ring(canvas.get(), nullptr, vl1);
-  QSignalSpy ringAbort(&ring, &PaleoRingTool::editAborted);
-  canvas->setMapTool(&ring);
-  clickMap(canvas.get(), &ring, 30, 30);
+  toolbar.setCurrentLayer(vl1);
+  toolbar.actionAddRing()->trigger();
+  QgsMapTool *ring = canvas->mapTool();
+  QVERIFY(ring && ring->action() == toolbar.actionAddRing());
+  clickMap(canvas.get(), ring, 30, 30);
   canvas->setCurrentLayer(vl2);
-  QCOMPARE(ringAbort.size(), 1);
-  canvas->unsetMapTool(&ring);
-  vl1->rollBack();
+  toolbar.setCurrentLayer(vl2);
+  nativeedittest::pumpEvents();
+  const auto *poly = qgsgeometry_cast<const QgsPolygon *>(
+      vl1->getFeature(fid).geometry().constGet());
+  QVERIFY(poly != nullptr);
+  QCOMPARE(poly->numInteriorRings(), 0);
+  toolbar.cancelEditing();
+  if (vl1->isEditable()) vl1->rollBack();
+  if (vl2->isEditable()) vl2->rollBack();
 }
 
 void TestSnappingTopologyTools::editingToolbarMirrorSpinSyncsFromSnappingService()

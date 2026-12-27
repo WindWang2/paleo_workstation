@@ -188,12 +188,17 @@ bool PaleoMainWindow::loadWellSectionIntoPanel(WellSectionPanel *panel, const QS
         return;
       if (!m_wellSectionStore)
         return; // 无工程库：编辑仅驻内存（与主面板同口径）
+      // 触发时取当前绑定 id：接线只在首次装配发生一次，若视图之后重绑定
+      // 另一节，写回目标必须跟随新 id，否则静默写进旧节档案。
+      auto *wsView = qobject_cast<WellSectionView *>(sp->parentWidget());
+      const QString targetId = (wsView && !wsView->boundSectionId().isEmpty())
+                                   ? wsView->boundSectionId() : sid;
       QString err;
-      const bool ok = writeWellSectionEdits(sp, sid, &err);
-      if (auto *wsView = qobject_cast<WellSectionView *>(sp->parentWidget()))
+      const bool ok = writeWellSectionEdits(sp, targetId, &err);
+      if (wsView)
         wsView->setEditsDirty(!ok);
       if (m_workspaceDocuments)
-        m_workspaceDocuments->setDocumentDirty(QStringLiteral("well_section:") + sid, !ok);
+        m_workspaceDocuments->setDocumentDirty(QStringLiteral("well_section:") + targetId, !ok);
     };
     connect(panel, &WellSectionPanel::wellIdsChanged, this,
             [saveTabEdits](const QStringList &) { saveTabEdits(); });

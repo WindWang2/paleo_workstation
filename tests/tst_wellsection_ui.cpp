@@ -26,6 +26,7 @@
 #include "../src/qgis/spatialcompanionlayerregistry.h"
 #include "../src/qgis/wellsectionmapband.h"
 #include <qgsattributes.h>
+#include <qgscoordinatetransform.h>
 #include <qgsfeature.h>
 #include <qgsgeometry.h>
 #include <qgsmapcanvas.h>
@@ -2261,6 +2262,31 @@ class TestWellSectionUi : public QObject
       QVERIFY(line);QVERIFY(line->isVisible());
       band.setSectionPath({{0,0},{qQNaN(),5},{100,100}});QVERIFY(!line->isVisible());
       delete canvas;band.setSectionPath({{0,0},{100,100}});band.flashWell(QString("missing"));
+    }
+
+    void mapBandInvalidCrsTransformDoesNotMoveCanvas() {
+      QgsMapCanvas canvas;
+      canvas.resize(400, 300);
+      canvas.show();
+      canvas.setDestinationCrs(QgsCoordinateReferenceSystem(QStringLiteral("EPSG:3857")));
+      canvas.setExtent(QgsRectangle(0.0, 0.0, 100.0, 100.0));
+      const QgsRectangle before = canvas.extent();
+
+      QgsVectorLayer layer(QStringLiteral("Point?field=id:string"),
+                           QStringLiteral("wells-local"), QStringLiteral("memory"));
+      QVERIFY(layer.isValid());
+      const QgsCoordinateReferenceSystem localCrs =
+          QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt());
+      QVERIFY(localCrs.isValid());
+      layer.setCrs(localCrs);
+      const QgsCoordinateTransform probe(localCrs, canvas.mapSettings().destinationCrs(),
+                                         canvas.mapSettings().transformContext());
+      QVERIFY(!probe.isValid());
+
+      WellSectionMapBand band(&canvas);
+      band.setWellLayer(&layer, QStringLiteral("id"));
+      QVERIFY(!band.ensureBoundsVisibleIfOutside(10000.0, 10000.0, 10100.0, 10100.0));
+      QVERIFY(canvas.extent() == before);
     }
 
     void wellSectionViewPublishesFootprintAndBandCompanionMode() {

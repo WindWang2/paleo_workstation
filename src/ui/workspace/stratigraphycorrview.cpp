@@ -7,6 +7,7 @@
 #include "workflow/stratigraphyworkflow.h"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QLabel>
 #include <QUuid>
 #include <QStringList>
@@ -147,16 +148,34 @@ void StratigraphyCorrView::publishCompanionFootprint() {
   QVector<QPointF> vertices;
   QStringList wellIds;
   QString crsSpec;
+  bool haveCrsSpec = false;
+  bool mixedCrs = false;
   for (const auto &pt : wellPts) {
     if (!pt.hasCoordinates()) continue;
+    const QString crs = pt.crs.trimmed();
+    if (!haveCrsSpec) {
+      crsSpec = crs;
+      haveCrsSpec = true;
+    } else if (crs != crsSpec) {
+      mixedCrs = true;
+    }
     vertices.append(QPointF(pt.x, pt.y));
     wellIds.append(QString::number(pt.wellId));
-    if (crsSpec.isEmpty() && !pt.crs.trimmed().isEmpty()) crsSpec = pt.crs.trimmed();
   }
   if (vertices.isEmpty()) {
     m_hooks.linkageHub->removeFootprint(m_instanceId, fpId);
     return;
   }
+
+  // 一个 footprint 只能声明一个 CRS。当前视图没有可靠的逐点坐标变换
+  // 上下文，因此混合 CRS（含空/非空混合）必须 fail-closed，不能把后续
+  // 井坐标静默按第一口井的 CRS 错置，也不能按 CRS 重连并伪造井间邻接。
+  if (mixedCrs) {
+    m_hooks.linkageHub->removeFootprint(m_instanceId, fpId);
+    qWarning() << "StratigraphyCorrView: refusing companion footprint with mixed well CRS";
+    return;
+  }
+
   const DataItemRef objRef =
       m_primaryItem.isValid()
           ? m_primaryItem

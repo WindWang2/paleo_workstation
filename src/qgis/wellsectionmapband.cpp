@@ -140,12 +140,15 @@ bool WellSectionMapBand::ensureBoundsVisibleIfOutside(
   if (m_layer && m_layer->crs().isValid() && dstCrs.isValid() && m_layer->crs() != dstCrs) {
     try {
       QgsCoordinateTransform xform(m_layer->crs(), dstCrs, m_canvas->mapSettings().transformContext());
-      if (xform.isValid())
-        bbox = xform.transformBoundingBox(bbox);
+      if (!xform.isValid())
+        return false;
+      bbox = xform.transformBoundingBox(bbox);
     } catch (const QgsCsException &) {
       return false;
     }
   }
+  if (!bbox.isFinite() || bbox.isEmpty())
+    return false;
   const QgsRectangle cur = m_canvas->extent();
   if (!cur.isEmpty() && cur.intersects(bbox))
     return false;

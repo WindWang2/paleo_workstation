@@ -978,6 +978,31 @@ private slots:
            {2, QStringLiteral("W2"), 110.0, 120.0, QStringLiteral("EPSG:3857")}};
     view.publishCompanionFootprint();
     QCOMPARE(hub.footprintsForChannel(LinkageChannel::A).size(), 1);
+
+    // Mixed declared CRS must never be concatenated into one geometry or
+    // regrouped into invented adjacency (W1-W3 across W2 below).  Until the
+    // view can transform every point into one explicit CRS, publication is
+    // fail-closed.
+    pts = {{1, QStringLiteral("W1"), 10.0, 20.0, QStringLiteral("EPSG:3857")},
+           {2, QStringLiteral("W2"), 1.0, 2.0, QStringLiteral("EPSG:4326")},
+           {3, QStringLiteral("W3"), 110.0, 120.0, QStringLiteral("EPSG:3857")},
+           {4, QStringLiteral("W4"), 3.0, 4.0, QStringLiteral("EPSG:4326")}};
+    view.publishCompanionFootprint();
+    QVERIFY(hub.footprintsForChannel(LinkageChannel::A).isEmpty());
+
+    // Returning to a homogeneous CRS recovers the footprint.
+    pts = {{1, QStringLiteral("W1"), 10.0, 20.0, QStringLiteral("EPSG:3857")},
+           {2, QStringLiteral("W2"), 110.0, 120.0, QStringLiteral("EPSG:3857")}};
+    view.publishCompanionFootprint();
+    const auto homogeneousFps = hub.footprintsForChannel(LinkageChannel::A);
+    QCOMPARE(homogeneousFps.size(), 1);
+    QCOMPARE(homogeneousFps.first().footprintId, QStringLiteral("stratigraphy_corr_line"));
+
+    // Unknown CRS must not be silently reinterpreted as the declared CRS.
+    pts = {{1, QStringLiteral("W1"), 10.0, 20.0, QStringLiteral("EPSG:3857")},
+           {2, QStringLiteral("W2"), 110.0, 120.0, QString()}};
+    view.publishCompanionFootprint();
+    QVERIFY(hub.footprintsForChannel(LinkageChannel::A).isEmpty());
   }
   QVERIFY(hub.footprintsForChannel(LinkageChannel::A).isEmpty());
  }

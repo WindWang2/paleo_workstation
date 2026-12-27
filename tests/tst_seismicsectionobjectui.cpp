@@ -687,7 +687,8 @@ private slots:
   void dataListSeismicSectionTrailingToggleEmitsVisibilityWithoutActivation() {
     QTemporaryDir tmp;
     QVERIFY(tmp.isValid());
-    DataImporter importer;
+    DataImportService importer;
+    importer.setProjectDir(tmp.path());
     PreviewDocService doc(&importer);
     DataListPanel panel(nullptr, nullptr);
     panel.setDocService(&doc);

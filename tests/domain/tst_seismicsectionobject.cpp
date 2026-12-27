@@ -495,12 +495,12 @@ private slots:
     target.id = QStringLiteral("sec-a");
     target.name = QStringLiteral("A");
     target.planar.crs = QStringLiteral("EPSG:32650");
-    target.planar.polyline = {QPointF(0.0, 50.0), QPointF(100.0, 50.0)};
+    target.planar.polyline = {{0.0, 50.0}, {100.0, 50.0}};
 
     SeismicSectionObject noCrs;
     noCrs.id = QStringLiteral("sec-nocrs");
     noCrs.name = QStringLiteral("NoCrs");
-    noCrs.planar.polyline = {QPointF(50.0, 0.0), QPointF(50.0, 100.0)};
+    noCrs.planar.polyline = {{50.0, 0.0}, {50.0, 100.0}};
 
     SeismicSectionObject sameCrs = noCrs;
     sameCrs.id = QStringLiteral("sec-same");

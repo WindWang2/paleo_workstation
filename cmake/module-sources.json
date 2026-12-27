@@ -1738,7 +1738,8 @@
         "paleo_ui_deps",
         "paleo_ui_kit",
         "paleo_ui_shell_host_obj",
-        "paleo_ui_shell_obj"
+        "paleo_ui_shell_obj",
+        "paleo_ui_shell_wellsectiontabs_obj"
       ]
     },
     "paleo_store_obj": {
@@ -2634,6 +2635,17 @@
         "paleo_workflow_seismic",
         "paleo_workflow_session",
         "paleo_workflow_stratigraphy"
+      ]
+    },
+    "paleo_ui_shell_wellsectiontabs_obj": {
+      "kind": "object",
+      "sources": [
+        "src/ui/paleomainwindow_wellsectiontabs.cpp"
+      ],
+      "links": [
+        "paleo_deps",
+        "paleo_seismic_sbm_facade",
+        "paleo_ui_deps"
       ]
     },
     "paleo_ui_shortcuts_obj": {

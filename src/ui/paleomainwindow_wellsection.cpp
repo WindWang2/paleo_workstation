@@ -28,7 +28,6 @@
 #include "wellsection/wellsectionview.h"
 #include "pages/datalist.h"
 #include "workspace/map2dview.h"
-#include "qgis/map2dviewhost.h"
 #include "host/viewregistry.h"
 #include "notifications/paleonotify.h"
 #include "workflow/sectionworkbench.h"
@@ -698,12 +697,13 @@ bool PaleoMainWindow::saveWellSectionEdits(QString *error)
 {
   if (!m_wellSectionStore && !m_wellSectionEditsDirty)
     return true; // 无工程库且从未失败：编辑仅驻内存（既有契约）
-  QString err;
-  if (!writeWellSectionEdits(m_wellSectionPanel, QString::fromLatin1(kSectionId), &err))
+  const paleo::VoidResult written =
+      writeWellSectionEdits(m_wellSectionPanel, QString::fromLatin1(kSectionId));
+  if (!written.hasValue())
   {
     m_wellSectionEditsDirty = true;
     if (error)
-      *error = err;
+      *error = written.message();
     return false;
   }
   m_wellSectionEditsDirty = false;
@@ -838,7 +838,7 @@ void PaleoMainWindow::ensureWellSectionVisibleOnMaps(const QString &sectionId)
   if (m_wellSectionBand) m_wellSectionBand->ensureBoundsVisibleIfOutside(minX, minY, maxX, maxY);
   for (Map2DView *mv : findChildren<Map2DView *>()) {
     if (!mv || !mv->isVisible() || mv->linkageChannel() != paleo::workspace::LinkageChannel::A || !mv->host()) continue;
-    mv->host()->ensureExtentVisible(minX, minY, maxX, maxY, QString());
+    mv->ensureExtentVisible(minX, minY, maxX, maxY, QString());
   }
 }
 

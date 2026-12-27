@@ -13,6 +13,7 @@
 #include <memory> // #558：run 状态 unique_ptr 成员（完整类型在 paleomainwindow_runners.h）
 
 #include "../domain/importrows.h"   // FolderPreviewRow / FolderRowResult（T22 静态面，W2 下沉 domain）
+#include "../domain/result.h"       // paleo::VoidResult（新增错误边界不再扩张 QString* 出参）
 #include "notifications/paleonotify.h"
 #include "paleodockwidget.h" // #282 maybeSaveProject 询问三选一（SaveChoice）
 #include "workspacedockdocuments.h" // wireWellSectionDocumentHost 的 Host 嵌套类型（#1650/#1660）
@@ -641,8 +642,7 @@ public:
     // UIS-D01：连井剖面即时保存失败要可见，并纳入 maybeSaveProject。
     bool saveWellSectionEdits(QString *error = nullptr);
     // #1650：按 panel + sectionId 落库核心（独立标签与默认 dock 共用）。
-    bool writeWellSectionEdits(WellSectionPanel *panel, const QString &sectionId,
-                               QString *error = nullptr);
+    paleo::VoidResult writeWellSectionEdits(WellSectionPanel *panel, const QString &sectionId);
     bool resolveWellSectionEdits(bool *discardChosen = nullptr);
     // #1650：独立剖面标签关闭否决——脏（保存失败未清）时询问重试/放弃/取消。
     bool resolveWellSectionTabClose(const QString &docId);

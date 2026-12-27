@@ -235,6 +235,21 @@ private slots:
     QVERIFY(!ok);
     QVERIFY(err.contains(QStringLiteral("newer")));
   }
+
+  void isWithinRootRejectsDotDotThroughMissingDir()
+  {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString root = QDir(dir.path()).filePath(QStringLiteral("proj"));
+    QVERIFY(QDir().mkpath(root));
+
+    // 正常未创建子路径必须放行
+    QVERIFY(paleo::managedpath::isWithinRoot(root, root + QStringLiteral("/missing/nested/file.gpkg")));
+    // 经不存在目录再以 ".." 逃出根目录必须被拦截
+    QVERIFY(!paleo::managedpath::isWithinRoot(root, root + QStringLiteral("/missing/../../outside.gpkg")));
+    QVERIFY(!paleo::managedpath::isWithinRoot(root, root + QStringLiteral("/missing/../..")));
+    QVERIFY(!paleo::managedpath::isWithinRoot(root, root + QStringLiteral("/a/b/../../../sibling/x.gpkg")));
+  }
 };
 
 PALEO_QTEST_GUILESS_MAIN(TestProjectFileSafety)

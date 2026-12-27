@@ -51,10 +51,15 @@ bool isWithinRoot(const QString &root, const QString &path)
   if (root.isEmpty() || path.isEmpty()) return false;
   const QString base = QFileInfo(root).canonicalFilePath();
   if (base.isEmpty()) return false;
-  QFileInfo existing(path);
+  // 先做 cleanPath 折叠所有 ".." 与 "."，避免不存在的中间目录把后续 ".." 一并向上剥离。
+  const QString cleaned = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
+  if (cleaned.isEmpty()) return false;
+  QFileInfo existing(cleaned);
   while (!existing.exists()) {
-    if (existing.isSymbolicLink() || existing.isJunction() || existing.absoluteFilePath() == existing.absolutePath()) return false;
-    existing.setFile(existing.absolutePath());
+    if (existing.isSymbolicLink() || existing.isJunction()) return false;
+    const QString parent = QDir::cleanPath(existing.absolutePath());
+    if (parent.isEmpty() || parent == existing.absoluteFilePath()) return false;
+    existing.setFile(parent);
   }
   const QString actual = existing.canonicalFilePath();
   if (actual.isEmpty()) return false;

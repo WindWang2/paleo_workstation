@@ -124,7 +124,7 @@ src/ui/datapreview/datapreviewtabmapproduct.cpp:fn:buildMapProductContent:325
 src/ui/datapreview/datapreviewtabs_well.cpp:fn:buildWellBody:250
 src/ui/datapreview/datapreviewtabseismic.cpp:fn:buildSeismicContent:624
 src/ui/datapreview/datapreviewtabwelllog.cpp:fn:buildWellLogContent:236
-src/ui/datapreview/previewtocpanel.cpp:fn:PreviewTocPanel:268
+src/ui/datapreview/previewtocpanel.cpp:fn:PreviewTocPanel:239
 src/ui/pages/composepage.cpp:fn:ComposePage:389
 src/ui/pages/constraintpage_constraints.cpp:fn:buildConstraintArea:357
 src/ui/pages/constraintpage_interpolation.cpp:fn:buildAdvancedSection:207

@@ -220,9 +220,9 @@ private slots:
       }
     }
 
-    // Selecting a primary task in sidebar opens Inspector Task tab with active run button.
-    emit shell->sidebar()->taskSelected(QStringLiteral("predict.run"),
-                                        QStringLiteral("运行预测"), true);
+    // Selecting a primary task in inspector opens Inspector Task tab with active run button.
+    emit shell->inspector()->taskSelected(QStringLiteral("predict.run"),
+                                          QStringLiteral("运行预测"), true);
     QVERIFY(shell->isInspectorVisible());
     QCOMPARE(shell->inspector()->currentTab(), WorkbenchInspector::TaskTab);
     QVERIFY(!shell->inspector()->runButton()->text().isEmpty());
@@ -265,8 +265,8 @@ private slots:
     captureIfRequested(win, QStringLiteral("p4_light_browse.png"));
 
     shell->contextToolbar()->setEditState(true, false);
-    emit shell->sidebar()->taskSelected(QStringLiteral("compose.thicknessChain"),
-                                        QStringLiteral("生成等厚图"), true);
+    emit shell->inspector()->taskSelected(QStringLiteral("compose.thicknessChain"),
+                                          QStringLiteral("生成等厚图"), true);
     captureIfRequested(win, QStringLiteral("p4_light_edit_inspector.png"));
     if (const QString dir = qEnvironmentVariable("PALEO_UI_SCREENSHOT_DIR"); !dir.isEmpty()) {
       if (auto *ssBtn = shell->contextToolbar()->findChild<QToolButton *>(QStringLiteral("workbenchSourceSinkMenuBtn"));
@@ -331,12 +331,24 @@ private slots:
     WorkbenchShell *shell = win.workbenchShell();
     QVERIFY(shell != nullptr);
 
-    // 1. 左侧栏「视图」管理已打开视图，不再包裹 ViewOutlineHost / LayerTreePanel
-    auto *openViews = shell->sidebar()->findChild<OpenViewsPanel *>(QStringLiteral("openViewsPanel"));
+    // 1. 左侧栏常驻「工区数据」（可收起/展开）；「视图」与非二维大纲在右侧检查器
+    auto *openViews = shell->inspector()->findChild<OpenViewsPanel *>(QStringLiteral("openViewsPanel"));
     QVERIFY(openViews != nullptr);
+    QVERIFY(!shell->sidebar()->findChild<OpenViewsPanel *>(QStringLiteral("openViewsPanel")));
     QVERIFY(!shell->sidebar()->findChild<ViewOutlineHost *>(QStringLiteral("viewOutlineHost")));
     QVERIFY(!shell->sidebar()->findChild<QWidget *>(QStringLiteral("layerTreeView")));
     QVERIFY(openViews->viewCount() >= 1);
+    QVERIFY(shell->isSidebarVisible());
+    auto *collapseLeft = shell->sidebar()->findChild<QToolButton *>(QStringLiteral("workbenchSidebarCollapseButton"));
+    auto *toggleLeft = shell->activityBar()->findChild<QAbstractButton *>(QStringLiteral("activityBar.dataToggle"));
+    QVERIFY(collapseLeft && toggleLeft);
+    collapseLeft->click();
+    QCoreApplication::processEvents();
+    QVERIFY(!shell->isSidebarVisible());
+    captureIfRequested(win, QStringLiteral("data_left_collapsed.png"));
+    toggleLeft->click();
+    QCoreApplication::processEvents();
+    QVERIFY(shell->isSidebarVisible());
 
     // 2. 主 QGIS 视图自带可折叠图层列表（默认折叠，不侵占画布占比）
     auto *drawer = win.findChild<QWidget *>(QStringLiteral("mainMapLayerDrawer"));
@@ -377,20 +389,26 @@ private slots:
     QVERIFY(!map2d->isLayerPanelVisible());
     map2d->setLayerPanelVisible(true);
     QVERIFY(map2d->isLayerPanelVisible());
-    QVERIFY(map2d->findChild<QWidget *>(QStringLiteral("map2dLayerList")) != nullptr);
+    auto *map2dTree = map2d->findChild<QWidget *>(QStringLiteral("map2dLayerList"));
+    QVERIFY(map2dTree != nullptr && map2dTree->inherits("QgsLayerTreeView"));
     const int beforeCount = openViews->viewCount();
     QVERIFY(docs->adoptDocument(QStringLiteral("map2d:test-drawer"), map2d, QStringLiteral("副二维图"), true));
     docs->setDocumentViewType(QStringLiteral("map2d:test-drawer"), QStringLiteral("paleo.view.map2d"));
     QCoreApplication::processEvents();
     QCOMPARE(openViews->viewCount(), beforeCount + 1);
-    captureIfRequested(win, QStringLiteral("map2d_layers_light_expanded.png"));
+    shell->setInspectorVisible(true);
+    shell->inspector()->setCurrentTab(WorkbenchInspector::ViewsTab);
+    captureIfRequested(win, QStringLiteral("map2d_qgis_tree_views_light.png"));
     win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
                                      win.commandDispatcher()->currentContext(),
                                      {{QStringLiteral("checked"), true}});
-    captureIfRequested(win, QStringLiteral("map2d_layers_dark_expanded.png"));
+    captureIfRequested(win, QStringLiteral("map2d_qgis_tree_views_dark.png"));
+    shell->inspector()->setCurrentTab(WorkbenchInspector::TaskTab);
+    captureIfRequested(win, QStringLiteral("right_tasks_dark.png"));
     win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
                                      win.commandDispatcher()->currentContext(),
                                      {{QStringLiteral("checked"), false}});
+    shell->setInspectorVisible(false);
     QVERIFY(docs->activateOpenView(QString(), QStringLiteral("compose")));
     QCoreApplication::processEvents();
     QVERIFY(docs->closeDocument(QStringLiteral("map2d:test-drawer"), false));

@@ -18,7 +18,6 @@
 #include <QSplitter>
 #include <QStringList>
 #include <QToolButton>
-#include <QTreeWidget>
 #include <QUuid>
 #include <QVBoxLayout>
 
@@ -136,11 +135,10 @@ Map2DView::Map2DView(const QString &instanceId, Map2DViewHooks hooks, QWidget *p
   m_splitter->setChildrenCollapsible(false);
   m_splitter->setHandleWidth(PaleoTheme::tokens().spacingXs);
 
+  m_host = new Map2DViewHost(m_hooks.projectSvc, m_hooks.referenceCanvasCtl, m_splitter);
   m_layerDrawer = buildLayerDrawer(m_splitter);
   m_layerDrawer->setVisible(m_layerPanelVisible);
   m_splitter->addWidget(m_layerDrawer);
-
-  m_host = new Map2DViewHost(m_hooks.projectSvc, m_hooks.referenceCanvasCtl, m_splitter);
   m_splitter->addWidget(m_host);
   m_splitter->setStretchFactor(0, 0);
   m_splitter->setStretchFactor(1, 1);
@@ -294,18 +292,9 @@ QWidget *Map2DView::buildLayerDrawer(QWidget *parent) {
   hl->addWidget(hideBtn);
   vl->addWidget(header);
 
-  m_layerTree = new QTreeWidget(drawer);
-  m_layerTree->setObjectName(QStringLiteral("map2dLayerList"));
-  m_layerTree->setHeaderHidden(true);
-  m_layerTree->setRootIsDecorated(false);
-  connect(m_layerTree, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *item, int col) {
-    if (!item || col != 0 || !m_host)
-      return;
-    const QString layerId = item->data(0, Qt::UserRole).toString();
-    if (!layerId.isEmpty())
-      (void)m_host->setLayerVisible(layerId, item->checkState(0) == Qt::Checked);
-  });
-  vl->addWidget(m_layerTree, 1);
+  m_layerTreeWidget = m_host ? m_host->createLayerTreeWidget(drawer) : nullptr;
+  if (m_layerTreeWidget)
+    vl->addWidget(m_layerTreeWidget, 1);
 
   auto *footer = new QHBoxLayout;
   footer->setContentsMargins(t.spacingXs, t.spacingXs, t.spacingXs, t.spacingXs);
@@ -348,28 +337,10 @@ bool Map2DView::isLayerPanelVisible() const {
 }
 
 void Map2DView::refreshLayerList() {
-  if (!m_layerTree || !m_host)
+  if (!m_host || !m_layerDrawerMode)
     return;
-  const QSignalBlocker block(m_layerTree);
-  m_layerTree->clear();
-  const auto entries = m_host->layerEntries();
-  if (m_layerDrawerMode) {
-    const QString active = m_host->activeMapTheme();
-    m_layerDrawerMode->setText(active.isEmpty() ? tr("主树") : active);
-  }
-  if (entries.isEmpty()) {
-    auto *empty = new QTreeWidgetItem(m_layerTree, QStringList{tr("暂无图层")});
-    empty->setFlags(Qt::NoItemFlags);
-    PaleoTheme::setItemTextColor(empty, 0, PaleoTheme::ItemTextColor::Muted);
-    return;
-  }
-  for (const auto &e : entries) {
-    auto *it = new QTreeWidgetItem(m_layerTree, QStringList{e.name.isEmpty() ? e.layerId : e.name});
-    it->setData(0, Qt::UserRole, e.layerId);
-    it->setFlags((it->flags() & ~Qt::ItemIsEditable) | Qt::ItemIsUserCheckable);
-    it->setCheckState(0, e.visible ? Qt::Checked : Qt::Unchecked);
-    it->setToolTip(0, e.isBasemap ? tr("底图图层：%1").arg(e.name) : e.name);
-  }
+  const QString active = m_host->activeMapTheme();
+  m_layerDrawerMode->setText(active.isEmpty() ? tr("主树") : active);
 }
 
 void Map2DView::setSyncViewport(bool sync) {

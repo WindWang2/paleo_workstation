@@ -276,8 +276,8 @@ PreviewMapPage::PreviewMapPage( QWidget *parent )
   m_sideTabs = new QTabWidget( this );
   m_sideTabs->setObjectName( QStringLiteral( "previewSideTabs" ) );
   m_sideTabs->setTabPosition( QTabWidget::North );
-
   m_toc = new PreviewTocPanel( m_sideTabs );
+  m_toc->setCanvas( m_canvas->canvas() );
   m_identify = new PreviewIdentifyPanel( m_sideTabs );
   m_profile = new PreviewProfilePanel( m_sideTabs );
   m_sideTabs->addTab( m_toc, QObject::tr( "图层" ) );

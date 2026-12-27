@@ -502,7 +502,7 @@ void PaleoMainWindow::installWorkbenchShellChrome()
     detachFromDock(m_openViewsPanel);
     m_openViewsPanel->setDocuments(m_workspaceDocuments);
     m_openViewsPanel->setLinkageHub(linkageHub());
-    m_workbenchShell->sidebar()->setViewsWidget(m_openViewsPanel);
+    m_workbenchShell->inspector()->setViewsWidget(m_openViewsPanel);
   }
   if (m_viewOutlineHost) {
     detachFromDock(m_viewOutlineHost);

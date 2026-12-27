@@ -53,6 +53,9 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <qgslayertree.h>
+#include <qgslayertreelayer.h>
+#include <qgslayertreeview.h>
 #include <QPushButton>
 #include <QSlider>
 #include <QSpinBox>
@@ -458,9 +461,9 @@ void TestPreviewMapAssets::tocOpacitySliderChangesLayerOpacity()
   QVERIFY(raster);
   auto *slider = page->findChild<QSlider *>(QStringLiteral("tocOpacitySlider"));
   QVERIFY(slider);
-  auto *list = page->findChild<QListWidget *>(QStringLiteral("previewTocList"));
-  QVERIFY(list);
-  list->setCurrentRow(1); // 选中层位栅格行（row 0 是等值线）——透明度作用于当前层
+  auto *tree = page->findChild<QgsLayerTreeView *>(QStringLiteral("previewTocList"));
+  QVERIFY(tree);
+  tree->setCurrentLayer(raster); // 选中层位栅格行（row 0 是等值线）——透明度作用于当前层
   QCOMPARE(raster->opacity(), 1.0);
   slider->setValue(50); // D4.2
   QCOMPARE(raster->opacity(), 0.5);
@@ -475,11 +478,12 @@ void TestPreviewMapAssets::tocStatePersistsAcrossRebuild()
   st->preview->openAsset(ids.d61);
   auto *page = st->preview->findChild<QWidget *>(QStringLiteral("horizonPreviewPage"));
   auto *toc = page->findChild<PreviewTocPanel *>();
-  auto *list = page->findChild<QListWidget *>(QStringLiteral("previewTocList"));
-  QVERIFY(list);
-  // 取消勾选「等值线」（index 0 = 顶 = 等值线）。
-  const QString contourName = list->item(0)->text();
-  list->item(0)->setCheckState(Qt::Unchecked);
+  auto *tree = toc->treeView();
+  QVERIFY(tree && toc->layerTreeRoot());
+  const auto topLayers = toc->layerTreeRoot()->findLayers();
+  QVERIFY(!topLayers.isEmpty());
+  const QString contourName = topLayers.first()->name();
+  topLayers.first()->setItemVisibilityChecked(false);
   auto *canvas = page->findChild<QgsMapCanvas *>(QStringLiteral("horizonMapCanvas"));
   QVERIFY(canvas);
   QTest::qWait(50);
@@ -506,12 +510,11 @@ void TestPreviewMapAssets::tocStatePersistsAcrossRebuild()
   comboBack->setCurrentIndex(derivedIdx);
   QTest::qWait(50);
   auto *page2 = st->preview->findChild<QWidget *>(QStringLiteral("horizonPreviewPage"));
-  auto *list2 = page2->findChild<QListWidget *>(QStringLiteral("previewTocList"));
-  QVERIFY(list2);
+  auto *toc2 = page2->findChild<PreviewTocPanel *>();
+  QVERIFY(toc2 && toc2->layerTreeRoot());
   bool foundUnChecked = false;
-  for (int i = 0; i < list2->count(); ++i)
-    if (list2->item(i)->text() == contourName &&
-        list2->item(i)->checkState() == Qt::Unchecked)
+  for (QgsLayerTreeLayer *n : toc2->layerTreeRoot()->findLayers())
+    if (n->name() == contourName && !n->itemVisibilityChecked())
       foundUnChecked = true;
   QVERIFY(foundUnChecked);
 }
@@ -554,9 +557,9 @@ void TestPreviewMapAssets::tocDragTwiceKeepsLayerOrder()
   toc.addLayer(&a, QStringLiteral("A"), QStringLiteral("/a"));
   toc.addLayer(&b, QStringLiteral("B"), QStringLiteral("/b"));
   toc.addLayer(&c, QStringLiteral("C"), QStringLiteral("/c")); // 顶到底：C B A
-  auto *list = toc.findChild<QListWidget *>(QStringLiteral("previewTocList"));
-  QVERIFY(list);
-  QCOMPARE(list->count(), 3);
+  auto *tree = toc.findChild<QgsLayerTreeView *>(QStringLiteral("previewTocList"));
+  QVERIFY(tree && toc.layerTreeRoot());
+  QCOMPARE(toc.layerTreeRoot()->findLayers().size(), 3);
 
   const auto names = [&toc] {
     QStringList out;
@@ -564,26 +567,31 @@ void TestPreviewMapAssets::tocDragTwiceKeepsLayerOrder()
       out << layer->name();
     return out;
   };
-  const auto listNames = [list] {
+  const auto treeNames = [&toc] {
     QStringList out;
-    for (int i = 0; i < list->count(); ++i)
-      out << list->item(i)->text();
+    for (QgsLayerTreeLayer *n : toc.layerTreeRoot()->findLayers())
+      out << n->name();
     return out;
   };
   QCOMPARE(names(), QStringList({QStringLiteral("C"), QStringLiteral("B"), QStringLiteral("A")}));
 
-  QVERIFY(list->model()->moveRow(QModelIndex(), 2, QModelIndex(), 0)); // A 置顶
-  QCOMPARE(listNames(), QStringList({QStringLiteral("A"), QStringLiteral("C"), QStringLiteral("B")}));
-  QCOMPARE(names(), listNames());
-  for (int i = 0; i < list->count(); ++i)
-    QCOMPARE(list->item(i)->data(Qt::UserRole).toInt(), i);
+  auto moveBottomToTop = [&toc] {
+    QgsLayerTreeLayer *last = toc.layerTreeRoot()->findLayers().last();
+    QgsLayerTreeNode *clone = last->clone();
+    toc.layerTreeRoot()->insertChildNode(0, clone);
+    toc.layerTreeRoot()->removeChildNode(last);
+    QCoreApplication::processEvents();
+  };
+  moveBottomToTop(); // A 置顶
+  QCOMPARE(treeNames(), QStringList({QStringLiteral("A"), QStringLiteral("C"), QStringLiteral("B")}));
+  QCOMPARE(names(), treeNames());
 
-  QVERIFY(list->model()->moveRow(QModelIndex(), 2, QModelIndex(), 0)); // B 置顶
-  QCOMPARE(listNames(), QStringList({QStringLiteral("B"), QStringLiteral("A"), QStringLiteral("C")}));
-  QCOMPARE(names(), listNames());
+  moveBottomToTop(); // B 置顶
+  QCOMPARE(treeNames(), QStringList({QStringLiteral("B"), QStringLiteral("A"), QStringLiteral("C")}));
+  QCOMPARE(names(), treeNames());
 
   QSignalSpy vis(&toc, &PreviewTocPanel::layerVisibilityChanged);
-  list->item(0)->setCheckState(Qt::Unchecked);
+  toc.layerTreeRoot()->findLayers().first()->setItemVisibilityChecked(false);
   QCOMPARE(vis.count(), 1);
   QCOMPARE(vis.at(0).at(0).value<QgsMapLayer *>(), toc.layersTopToBottom().at(0));
   QCOMPARE(toc.layersTopToBottom().at(0)->name(), QStringLiteral("B"));

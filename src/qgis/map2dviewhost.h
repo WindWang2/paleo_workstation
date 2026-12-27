@@ -68,6 +68,8 @@ public:
   };
   QVector<LayerEntry> layerEntries() const;
   bool setLayerVisible(const QString &layerId, bool visible);
+  // 构建与 QGIS 原生一致的图层树管理控件（含组、图例、拖拽排序、筛选、工具条与右键菜单）。
+  QWidget *createLayerTreeWidget(QWidget *parent);
 
 signals:
   void cursorMoved(double worldX, double worldY, const QString &crsAuthId, double scale);

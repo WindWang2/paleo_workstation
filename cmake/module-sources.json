@@ -1006,6 +1006,7 @@
         "src/qgis/manifestprojection.cpp",
         "src/qgis/map2dviewhost.cpp",
         "src/qgis/map2dviewhost.h",
+        "src/qgis/map2dviewhost_layertree.cpp",
         "src/qgis/mapcanvaslink.cpp",
         "src/qgis/mapextentwidget.cpp",
         "src/qgis/mapfeaturepicker.cpp",

@@ -115,8 +115,8 @@ private slots:
     for (const auto &p : builtins)
       QVERIFY2(presetTexts.contains(p.name), qPrintable(p.name));
 
-    emit shell->sidebar()->taskSelected(QStringLiteral("compose.thicknessChain"),
-                                        QStringLiteral("生成等厚图"), true);
+    emit shell->inspector()->taskSelected(QStringLiteral("compose.thicknessChain"),
+                                          QStringLiteral("生成等厚图"), true);
     QCoreApplication::processEvents();
     QVERIFY(shell->isInspectorVisible());
     auto *compose = win.findChild<ComposePage *>();

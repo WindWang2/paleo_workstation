@@ -22,10 +22,12 @@ public:
   void setActiveModule(const QString &moduleId);
   QString activeModule() const { return m_activeModule; }
   void setHelpMenu(QMenu *menu);
+  void setSidebarExpanded(bool expanded);
   QList<QAction *> surfaceActions() const { return m_actions; }
 
 signals:
   void moduleSelected(const QString &moduleId);
+  void sidebarToggleRequested();
   void settingsRequested();
   void helpRequested();
 
@@ -34,6 +36,7 @@ private:
   QHash<QString, QAbstractButton *> m_buttons;
   QHash<QString, QAction *> m_commandActions;
   QList<QAction *> m_actions;
+  QAbstractButton *m_sidebarToggleBtn = nullptr;
   QAbstractButton *m_helpBtn = nullptr;
   QMenu *m_helpMenu = nullptr;
   QString m_activeModule = QStringLiteral("data");

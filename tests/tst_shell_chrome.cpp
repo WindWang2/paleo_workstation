@@ -349,8 +349,8 @@ private slots:
     QVERIFY(!shell->isInspectorVisible());
   }
 
-  // 工作台外壳左侧统一侧栏 [工区数据 | 视图] 在所有工作区页面保持并存；
-  // 非二维大纲在检查器「大纲」页签，二维图层树跟随主 QGIS 视图。
+  // 工作台外壳左侧栏常驻「工区数据」（可收起）；
+  // 「视图」与非二维大纲在检查器，二维图层树跟随主 QGIS 视图。
   void leftSlotKeepsDataListAndOutlineOnAllPages()
   {
     QgisCanvasController canvas(m_ctx);
@@ -360,7 +360,7 @@ private slots:
     auto *shell = win.workbenchShell();
     QVERIFY(shell && shell->sidebar());
     QVERIFY(shell->sidebar()->findChild<QWidget *>(QStringLiteral("dataListPanel")) != nullptr);
-    QVERIFY(shell->sidebar()->findChild<QWidget *>(QStringLiteral("openViewsPanel")) != nullptr);
+    QVERIFY(shell->inspector()->findChild<QWidget *>(QStringLiteral("openViewsPanel")) != nullptr);
     QVERIFY(shell->inspector()->findChild<QWidget *>(QStringLiteral("viewOutlineHost")) != nullptr);
     win.showPage(QStringLiteral("predict"));
     QCoreApplication::processEvents();
@@ -408,7 +408,7 @@ private slots:
     auto *shell = win.workbenchShell();
     QVERIFY2(shell->isSidebarVisible(), "workbench sidebar vanished on data page");
     QVERIFY(shell->sidebar()->findChild<QWidget *>(QStringLiteral("dataListPanel")) != nullptr);
-    QVERIFY(shell->sidebar()->findChild<QWidget *>(QStringLiteral("openViewsPanel")) != nullptr);
+    QVERIFY(shell->inspector()->findChild<QWidget *>(QStringLiteral("openViewsPanel")) != nullptr);
     QVERIFY(shell->inspector()->findChild<QWidget *>(QStringLiteral("viewOutlineHost")) != nullptr);
   }
 
@@ -553,7 +553,7 @@ private slots:
       QApplication::sendEvent(navigation, &tip);
       return navigation->toolTip();
     };
-    const QString unifiedTip = QStringLiteral("显示或收起左侧『工区数据 / 视图』");
+    const QString unifiedTip = QStringLiteral("显示或收起左侧『工区数据』");
 
     for (const QString &id : {QStringLiteral("data"), QStringLiteral("predict"),
                               QStringLiteral("compose"), QStringLiteral("correlation")})

@@ -141,8 +141,30 @@ WorkbenchShell::WorkbenchShell(QWidget *hostWindow, QWidget *parent)
     selectModule(mod);
     emit moduleSelected(mod);
   });
+  connect(m_activityBar, &WorkbenchActivityBar::sidebarToggleRequested, this, [this] {
+    setSidebarVisible(!isSidebarVisible());
+  });
+  connect(m_sidebar, &WorkbenchSidebar::collapseRequested, this, [this] {
+    setSidebarVisible(false);
+  });
   connect(m_inspector, &WorkbenchInspector::closeRequested, this, [this] {
     setInspectorVisible(false);
+  });
+  connect(m_titleBar, &WorkbenchTitleBar::viewsRequested, this, [this] {
+    if (isInspectorVisible() && m_inspector->currentTab() == WorkbenchInspector::ViewsTab) {
+      setInspectorVisible(false);
+    } else {
+      setInspectorVisible(true);
+      m_inspector->setCurrentTab(WorkbenchInspector::ViewsTab);
+    }
+  });
+  connect(m_titleBar, &WorkbenchTitleBar::inspectorRequested, this, [this] {
+    if (isInspectorVisible() && m_inspector->currentTab() == WorkbenchInspector::TaskTab) {
+      setInspectorVisible(false);
+    } else {
+      setInspectorVisible(true);
+      m_inspector->setCurrentTab(WorkbenchInspector::TaskTab);
+    }
   });
   connect(m_titleBar, &WorkbenchTitleBar::tasksRequested, this,
           &WorkbenchShell::tasksCenterRequested);
@@ -150,7 +172,7 @@ WorkbenchShell::WorkbenchShell(QWidget *hostWindow, QWidget *parent)
     setInspectorVisible(true);
     m_inspector->setCurrentTab(WorkbenchInspector::EvidenceTab);
   });
-  connect(m_sidebar, &WorkbenchSidebar::taskSelected, this,
+  connect(m_inspector, &WorkbenchInspector::taskSelected, this,
           [this](const QString &cmdId, const QString &title, bool openInsp) {
             emit taskRouteRequested(cmdId, title);
             m_inspector->setActiveTask(cmdId, title);
@@ -256,6 +278,8 @@ bool WorkbenchShell::isInspectorVisible() const {
 void WorkbenchShell::setSidebarVisible(bool visible) {
   if (m_sidebar)
     m_sidebar->setVisible(visible);
+  if (m_activityBar)
+    m_activityBar->setSidebarExpanded(visible);
 }
 
 bool WorkbenchShell::isSidebarVisible() const {
@@ -267,7 +291,7 @@ void WorkbenchShell::rebuildCommands(const WorkbenchCommandBridge &bridge) {
   m_activityBar->rebuildCommands(bridge);
   m_contextToolbar->rebuildCommands(bridge);
   m_sidebar->rebuildCommands(bridge);
-  m_inspector->setCommandBridge(bridge);
+  m_inspector->rebuildCommands(bridge);
   m_frameBridge->refreshInteractiveWidgets();
 }
 
@@ -275,14 +299,15 @@ void WorkbenchShell::syncCommandStates(const WorkbenchCommandBridge &bridge) {
   m_titleBar->syncCommandStates(bridge);
   m_contextToolbar->syncCommandStates(bridge);
   m_sidebar->syncCommandStates(bridge);
-  m_inspector->setCommandBridge(bridge);
+  m_inspector->syncCommandStates(bridge);
 }
 
 void WorkbenchShell::selectModule(const QString &moduleId) {
   m_activityBar->setActiveModule(moduleId);
   m_sidebar->setActiveModule(moduleId);
-  if (!m_startupMode && !m_focusMode)
-    m_sidebar->setVisible(true);
+  m_inspector->setActiveModule(moduleId);
+  if (moduleId == QLatin1String("data") && !m_startupMode && !m_focusMode)
+    setSidebarVisible(true);
   const bool showSpatial = moduleId != QLatin1String("correlation") &&
                            moduleId != QLatin1String("data");
   m_contextToolbar->setViewContext(m_activityBar->activeModule(), {}, showSpatial);
@@ -294,14 +319,14 @@ void WorkbenchShell::setStartupMode(bool startup) {
   m_startupMode = startup;
   if (startup) {
     m_contextToolbar->setVisible(false);
-    m_sidebar->setVisible(false);
+    setSidebarVisible(false);
     m_inspector->setVisible(false);
     m_bottomHost->setVisible(false);
     if (m_rightToolSplitter)
       m_rightToolSplitter->setVisible(false);
   } else if (!m_focusMode) {
     m_contextToolbar->setVisible(true);
-    m_sidebar->setVisible(true);
+    setSidebarVisible(true);
     syncRightToolSplitter();
   }
 }
@@ -316,13 +341,13 @@ void WorkbenchShell::setFocusMode(bool focused) {
     m_bottomWasVisible = isBottomVisible();
     m_activityBar->setVisible(false);
     m_contextToolbar->setVisible(false);
-    m_sidebar->setVisible(false);
+    setSidebarVisible(false);
     m_inspector->setVisible(false);
     m_bottomHost->setVisible(false);
   } else {
     m_activityBar->setVisible(true);
     m_contextToolbar->setVisible(!m_startupMode);
-    m_sidebar->setVisible(!m_startupMode && m_sidebarWasVisible);
+    setSidebarVisible(!m_startupMode && m_sidebarWasVisible);
     m_inspector->setVisible(!m_startupMode && m_inspectorWasVisible);
     m_bottomHost->setVisible(!m_startupMode && m_bottomWasVisible);
   }
@@ -360,6 +385,7 @@ QSet<QString> WorkbenchShell::hostedCommandIds() const {
   collect(m_activityBar->surfaceActions());
   collect(m_contextToolbar->surfaceActions());
   collect(m_sidebar->surfaceActions());
+  collect(m_inspector->surfaceActions());
   return ids;
 }
 

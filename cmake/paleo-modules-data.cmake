@@ -196,6 +196,7 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/spatialcompanionlayerregistry.h
   src/qgis/previewmapcanvas.cpp                     # P2 D1.1 预览画布封装（私有层容器+CRS+历史栈+渐进渲染）
   src/qgis/map2dviewhost.cpp
+  src/qgis/map2dviewhost_layertree.cpp
   src/qgis/map2dviewhost.h
   src/qgis/wktlineparts.cpp
   src/qgis/wktlineparts.h

@@ -35,6 +35,7 @@
 #include "../src/ui/actionmirror.h"
 #include "../src/ui/chrome/workbenchactivitybar.h"
 #include "../src/ui/chrome/workbenchcontexttoolbar.h"
+#include "../src/ui/chrome/workbenchinspector.h"
 #include "../src/ui/chrome/workbenchshell.h"
 #include "../src/ui/chrome/workbenchsidebar.h"
 #include "../src/ui/chrome/workbenchtitlebar.h"
@@ -91,6 +92,8 @@ private:
       collect(a, QStringLiteral("contextToolbar"), out);
     for (QAction *a : shell->sidebar()->surfaceActions())
       collect(a, QStringLiteral("sidebar"), out);
+    for (QAction *a : shell->inspector()->surfaceActions())
+      collect(a, QStringLiteral("inspector"), out);
     if (auto *fileMenu = m_win->findChild<QMenu *>(QStringLiteral("fileMenu")))
       for (QAction *a : fileMenu->actions())
         collect(a, QStringLiteral("fileMenu"), out);

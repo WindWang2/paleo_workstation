@@ -18,7 +18,6 @@ class QLabel;
 class QMenu;
 class QSplitter;
 class QToolButton;
-class QTreeWidget;
 
 namespace paleo::workspace {
 class ViewLinkageHub;
@@ -94,7 +93,7 @@ private:
   QSplitter *m_splitter = nullptr;
   QWidget *m_layerDrawer = nullptr;
   QLabel *m_layerDrawerMode = nullptr;
-  QTreeWidget *m_layerTree = nullptr;
+  QWidget *m_layerTreeWidget = nullptr;
   QToolButton *m_layersBtn = nullptr;
   QPointer<QToolButton> m_ctxLayersBtn;
   Map2DViewHost *m_host = nullptr;

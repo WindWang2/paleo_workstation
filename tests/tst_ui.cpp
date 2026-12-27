@@ -1142,7 +1142,8 @@ class TestUiShell : public QObject
       QVERIFY(menu->actions().contains(dock->toggleViewAction()));
       m_win->showPage("data");
       QVERIFY(shell->isSidebarVisible());
-      QVERIFY(shell->sidebar()->findChild<QWidget *>("openViewsPanel") != nullptr);
+      QVERIFY(shell->sidebar()->findChild<QWidget *>("dataListPanel") != nullptr);
+      QVERIFY(shell->inspector()->findChild<QWidget *>("openViewsPanel") != nullptr);
       QVERIFY(shell->inspector()->findChild<QWidget *>("viewOutlineHost") != nullptr);
       for (const QString &page : {"predict", "constraint", "compose", "validate"}) {
         m_win->showPage(page);

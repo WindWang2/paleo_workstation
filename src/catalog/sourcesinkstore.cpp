@@ -1,5 +1,6 @@
 // 层：数据
 #include "sourcesinkstore.h"
+#include "sourcesinkstore_internal.h"
 #include "datacatalog.h"
 #include "frameworkstore.h"
 
@@ -17,31 +18,20 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRandomGenerator>
 
 #include <cmath>
 #include <limits>
-#include <memory>
 
 namespace SourceSink
 {
 
-namespace
+namespace store_detail
 {
 
 using paleo::io_detail::ensureGdalRegistered;
-
-struct DatasetDeleter
-{
-  void operator()( GDALDatasetH ds ) const
-  {
-    if ( ds )
-      GDALClose( ds );
-  }
-};
-using DatasetPtr = std::unique_ptr<void, DatasetDeleter>;
 
 // 显式关闭并检查 GDALClose 结果（DatasetPtr 的 deleter 吞掉关闭错误）。
 bool closeDataset( DatasetPtr &ds, QString *error )
@@ -58,36 +48,6 @@ bool closeDataset( DatasetPtr &ds, QString *error )
   }
   return true;
 }
-
-struct SrsDeleter
-{
-  void operator()( OGRSpatialReferenceH srs ) const
-  {
-    if ( srs )
-      OSRDestroySpatialReference( srs );
-  }
-};
-using SrsPtr = std::unique_ptr<void, SrsDeleter>;
-
-struct FeatureDeleter
-{
-  void operator()( OGRFeatureH f ) const
-  {
-    if ( f )
-      OGR_F_Destroy( f );
-  }
-};
-using FeaturePtr = std::unique_ptr<void, FeatureDeleter>;
-
-struct GeomDeleter
-{
-  void operator()( OGRGeometryH g ) const
-  {
-    if ( g )
-      OGR_G_DestroyGeometry( g );
-  }
-};
-using GeomPtr = std::unique_ptr<void, GeomDeleter>;
 
 SrsPtr makeSrsFromWkt( const QString &wkt )
 {
@@ -219,7 +179,7 @@ void setOptionalDoubleField( OGRFeatureH f, const char *name, double val )
 bool writeSourcesLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
                         const QVector<SourceFeature> &sources,
                         const char *layerName, QString *error,
-                        bool includeProvenance = true )
+                        bool includeProvenance )
 {
   OGRLayerH layer = GDALDatasetCreateLayer( ds, layerName, srs, wkbPoint, nullptr );
   if ( !layer )
@@ -304,11 +264,85 @@ bool writeSourcesLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
   return true;
 }
 
+QString readFieldAny( OGRFeatureH f, const char *primary, const char *fallback )
+{
+  const QString v = readStringField( f, primary );
+  return ( !v.isEmpty() || !fallback ) ? v : readStringField( f, fallback );
+}
+
+void setFieldStringIfPresent( OGRFeatureH f, const char *name, const QString &val )
+{
+  const int idx = OGR_F_GetFieldIndex( f, name );
+  if ( idx >= 0 )
+    OGR_F_SetFieldString( f, idx, val.toUtf8().constData() );
+}
+
+void setFieldIntIfPresent( OGRFeatureH f, const char *name, int val )
+{
+  const int idx = OGR_F_GetFieldIndex( f, name );
+  if ( idx >= 0 )
+    OGR_F_SetFieldInteger( f, idx, val );
+}
+
+QPolygonF ogrRingToQPolygon( OGRGeometryH ring )
+{
+  QPolygonF out;
+  if ( !ring )
+    return out;
+  const int nPts = OGR_G_GetPointCount( ring );
+  out.reserve( nPts );
+  for ( int i = 0; i < nPts; ++i )
+    out.append( QPointF( OGR_G_GetX( ring, i ), OGR_G_GetY( ring, i ) ) );
+  return closedRing( out );
+}
+
+QVector<SinkPolygonPart> ogrGeometryToSinkParts( OGRGeometryH geom )
+{
+  QVector<SinkPolygonPart> out;
+  if ( !geom )
+    return out;
+  const auto flat = wkbFlatten( OGR_G_GetGeometryType( geom ) );
+  const auto readSinglePoly = []( OGRGeometryH poly, SinkPolygonPart *dest ) {
+    const int ringCount = OGR_G_GetGeometryCount( poly );
+    if ( ringCount <= 0 )
+      return false;
+    dest->exterior = ogrRingToQPolygon( OGR_G_GetGeometryRef( poly, 0 ) );
+    if ( dest->exterior.size() < 4 )
+      return false;
+    for ( int r = 1; r < ringCount; ++r )
+    {
+      const QPolygonF hole = ogrRingToQPolygon( OGR_G_GetGeometryRef( poly, r ) );
+      if ( hole.size() >= 4 )
+        dest->holes.append( hole );
+    }
+    return true;
+  };
+  if ( flat == wkbPolygon )
+  {
+    SinkPolygonPart part;
+    if ( readSinglePoly( geom, &part ) )
+      out.append( std::move( part ) );
+  }
+  else if ( flat == wkbMultiPolygon )
+  {
+    const int polyCount = OGR_G_GetGeometryCount( geom );
+    out.reserve( polyCount );
+    for ( int p = 0; p < polyCount; ++p )
+    {
+      SinkPolygonPart part;
+      if ( readSinglePoly( OGR_G_GetGeometryRef( geom, p ), &part ) )
+        out.append( std::move( part ) );
+    }
+  }
+  return out;
+}
+
 bool writeSinksLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
                       const QVector<SinkFeature> &sinks,
-                      const char *layerName, QString *error )
+                      const char *layerName, QString *error,
+                      bool includeProvenance, bool shortFieldNames )
 {
-  OGRLayerH layer = GDALDatasetCreateLayer( ds, layerName, srs, wkbPolygon, nullptr );
+  OGRLayerH layer = GDALDatasetCreateLayer( ds, layerName, srs, wkbMultiPolygon, nullptr );
   if ( !layer )
   {
     if ( error )
@@ -326,35 +360,88 @@ bool writeSinksLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
       *error = QStringLiteral( "创建 sinks 字段失败" );
     return false;
   }
+  if ( includeProvenance )
+  {
+    const bool ok = shortFieldNames
+                        ? ( createField( layer, "orig_kind", OFTString ) &&
+                            createField( layer, "orig_asset", OFTString ) &&
+                            createField( layer, "orig_ver", OFTString ) &&
+                            createField( layer, "orig_fuid", OFTString ) &&
+                            createField( layer, "fac_code", OFTString ) &&
+                            createField( layer, "fac_name", OFTString ) &&
+                            createField( layer, "orig_stale", OFTInteger ) )
+                        : ( createField( layer, "origin_kind", OFTString ) &&
+                            createField( layer, "origin_asset_id", OFTString ) &&
+                            createField( layer, "origin_map_title", OFTString ) &&
+                            createField( layer, "origin_version_id", OFTString ) &&
+                            createField( layer, "origin_feature_uid", OFTString ) &&
+                            createField( layer, "origin_facies_code", OFTString ) &&
+                            createField( layer, "origin_facies_name", OFTString ) &&
+                            createField( layer, "origin_stale", OFTInteger ) &&
+                            createField( layer, "origin_stale_reason", OFTString ) );
+    if ( !ok )
+    {
+      if ( error )
+        *error = QStringLiteral( "创建 sinks 溯源字段失败" );
+      return false;
+    }
+  }
 
   OGRFeatureDefnH defn = OGR_L_GetLayerDefn( layer );
   for ( const SinkFeature &k : sinks )
   {
     FeaturePtr feat( OGR_F_Create( defn ) );
-    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "feature_id" ), k.id.toUtf8().constData() );
-    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "name" ), k.name.toUtf8().constData() );
-    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "link_id" ), k.linkId.toUtf8().constData() );
-    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "note" ), k.note.toUtf8().constData() );
-    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "fill_hex" ), k.fillColorHex.toUtf8().constData() );
-    OGR_F_SetFieldString( feat.get(), OGR_F_GetFieldIndex( feat.get(), "stroke_hex" ), k.strokeColorHex.toUtf8().constData() );
-
-    const QPolygonF ring = closedRing( k.polygon );
-    GeomPtr poly( OGR_G_CreateGeometry( wkbPolygon ) );
-    OGRGeometryH lr = OGR_G_CreateGeometry( wkbLinearRing );
-    for ( const QPointF &pt : ring )
-      OGR_G_AddPoint_2D( lr, pt.x(), pt.y() );
-    OGR_G_AddGeometryDirectly( poly.get(), lr );
-    for ( const QPolygonF &hole : k.holes )
+    setFieldStringIfPresent( feat.get(), "feature_id", k.id );
+    setFieldStringIfPresent( feat.get(), "name", k.name );
+    setFieldStringIfPresent( feat.get(), "link_id", k.linkId );
+    setFieldStringIfPresent( feat.get(), "note", k.note );
+    setFieldStringIfPresent( feat.get(), "fill_hex", k.fillColorHex );
+    setFieldStringIfPresent( feat.get(), "stroke_hex", k.strokeColorHex );
+    if ( includeProvenance )
     {
-      const QPolygonF holeRing = closedRing( hole );
-      if ( holeRing.size() < 4 )
-        continue;
-      OGRGeometryH holeLr = OGR_G_CreateGeometry( wkbLinearRing );
-      for ( const QPointF &pt : holeRing )
-        OGR_G_AddPoint_2D( holeLr, pt.x(), pt.y() );
-      OGR_G_AddGeometryDirectly( poly.get(), holeLr );
+      const SinkOriginProvenance &o = k.origin;
+      if ( shortFieldNames )
+      {
+        setFieldStringIfPresent( feat.get(), "orig_kind", sinkOriginKindToString( o.kind ) );
+        setFieldStringIfPresent( feat.get(), "orig_asset", o.mapAssetId );
+        setFieldStringIfPresent( feat.get(), "orig_ver", o.mapVersionId );
+        setFieldStringIfPresent( feat.get(), "orig_fuid", o.featureUid );
+        setFieldStringIfPresent( feat.get(), "fac_code", o.faciesCode );
+        setFieldStringIfPresent( feat.get(), "fac_name", o.faciesName );
+        setFieldIntIfPresent( feat.get(), "orig_stale", o.originStale ? 1 : 0 );
+      }
+      else
+      {
+        setFieldStringIfPresent( feat.get(), "origin_kind", sinkOriginKindToString( o.kind ) );
+        setFieldStringIfPresent( feat.get(), "origin_asset_id", o.mapAssetId );
+        setFieldStringIfPresent( feat.get(), "origin_map_title", o.mapTitle );
+        setFieldStringIfPresent( feat.get(), "origin_version_id", o.mapVersionId );
+        setFieldStringIfPresent( feat.get(), "origin_feature_uid", o.featureUid );
+        setFieldStringIfPresent( feat.get(), "origin_facies_code", o.faciesCode );
+        setFieldStringIfPresent( feat.get(), "origin_facies_name", o.faciesName );
+        setFieldIntIfPresent( feat.get(), "origin_stale", o.originStale ? 1 : 0 );
+        setFieldStringIfPresent( feat.get(), "origin_stale_reason", o.staleReason );
+      }
     }
-    OGR_F_SetGeometry( feat.get(), poly.get() );
+
+    GeomPtr multi( OGR_G_CreateGeometry( wkbMultiPolygon ) );
+    for ( const SinkPolygonPart &part : effectiveSinkParts( k ) )
+    {
+      OGRGeometryH poly = OGR_G_CreateGeometry( wkbPolygon );
+      OGRGeometryH extRing = OGR_G_CreateGeometry( wkbLinearRing );
+      for ( const QPointF &pt : closedRing( part.exterior ) )
+        OGR_G_AddPoint_2D( extRing, pt.x(), pt.y() );
+      OGR_G_AddGeometryDirectly( poly, extRing );
+      for ( const QPolygonF &hole : part.holes )
+      {
+        OGRGeometryH holeRing = OGR_G_CreateGeometry( wkbLinearRing );
+        for ( const QPointF &pt : closedRing( hole ) )
+          OGR_G_AddPoint_2D( holeRing, pt.x(), pt.y() );
+        OGR_G_AddGeometryDirectly( poly, holeRing );
+      }
+      OGR_G_AddGeometryDirectly( multi.get(), poly );
+    }
+    OGR_F_SetGeometry( feat.get(), multi.get() );
     if ( OGR_L_CreateFeature( layer, feat.get() ) != OGRERR_NONE )
     {
       if ( error )
@@ -365,27 +452,13 @@ bool writeSinksLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
   return true;
 }
 
-QPolygonF readOgrRing( OGRGeometryH ring ) {
-  QPolygonF poly;
-  const int nPts = ring ? OGR_G_GetPointCount( ring ) : 0;
-  poly.reserve( nPts );
-  for ( int i = 0; i < nPts; ++i )
-    poly.append( QPointF( OGR_G_GetX( ring, i ), OGR_G_GetY( ring, i ) ) );
-  return closedRing( poly );
-}
-
-QJsonArray ringToJsonArray( const QPolygonF &ring ) {
-  QJsonArray arr;
-  for ( const QPointF &pt : closedRing( ring ) )
-    arr.append( QJsonArray{ pt.x(), pt.y() } );
-  return arr;
-}
-
-bool isSafeDraftIdSegment( const QString &raw ) {
+bool isSafeDraftIdSegment( const QString &raw )
+{
   const QString s = raw.trimmed();
   if ( s.isEmpty() || s != raw || s == QLatin1String( "." ) || s == QLatin1String( ".." ) || QDir::isAbsolutePath( s ) )
     return false;
-  for ( const QChar ch : s ) {
+  for ( const QChar ch : s )
+  {
     const ushort code = ch.unicode();
     if ( code < 0x20 || code == 0x7F || ch == QLatin1Char( '/' ) || ch == QLatin1Char( '\\' ) || ch == QLatin1Char( ':' ) )
       return false;
@@ -393,66 +466,9 @@ bool isSafeDraftIdSegment( const QString &raw ) {
   return true;
 }
 
-paleo::Result<QStringList> exportGeoJson( const SystemDocument &doc, const QString &destPath ) {
-  // GeoJSON 原生支持混合 Point + Polygon FeatureCollection，并保留 azimuthDeg 字段。
-  QJsonObject fc;
-  fc.insert( QStringLiteral( "type" ), QStringLiteral( "FeatureCollection" ) );
-  fc.insert( QStringLiteral( "name" ), doc.title.isEmpty() ? doc.binding.unitPath : doc.title );
-  QJsonArray features;
-  for ( const SourceFeature &s : doc.sources ) {
-    QJsonObject geom{ { QStringLiteral( "type" ), QStringLiteral( "Point" ) },
-                      { QStringLiteral( "coordinates" ), QJsonArray{ s.point.x(), s.point.y() } } };
-    QJsonObject props{ { QStringLiteral( "kind" ), QStringLiteral( "source" ) },
-                       { QStringLiteral( "feature_id" ), s.id },
-                       { QStringLiteral( "name" ), s.name },
-                       { QStringLiteral( "azimuthDeg" ), normalizeAzimuthDeg( s.azimuthDeg ) },
-                       { QStringLiteral( "unitId" ), doc.binding.unitId },
-                       { QStringLiteral( "unitPath" ), doc.binding.unitPath } };
-    if ( !s.linkId.isEmpty() ) props.insert( QStringLiteral( "link_id" ), s.linkId );
-    if ( !s.note.isEmpty() ) props.insert( QStringLiteral( "note" ), s.note );
-    if ( s.origin.hasOrigin() ) {
-      props.insert( QStringLiteral( "originKind" ), originKindToString( s.origin.kind ) );
-      if ( !s.origin.sectionId.isEmpty() ) props.insert( QStringLiteral( "originSectionId" ), s.origin.sectionId );
-      if ( !s.origin.sectionTitle.isEmpty() ) props.insert( QStringLiteral( "originSectionTitle" ), s.origin.sectionTitle );
-      if ( !s.origin.markerId.isEmpty() ) props.insert( QStringLiteral( "originMarkerId" ), s.origin.markerId );
-      if ( !s.origin.markerLabel.isEmpty() ) props.insert( QStringLiteral( "originMarkerLabel" ), s.origin.markerLabel );
-      if ( std::isfinite( s.origin.twtMs ) ) props.insert( QStringLiteral( "originTwtMs" ), s.origin.twtMs );
-      if ( std::isfinite( s.origin.depthM ) ) props.insert( QStringLiteral( "originDepthM" ), s.origin.depthM );
-      if ( !s.origin.horizonName.isEmpty() ) props.insert( QStringLiteral( "originHorizon" ), s.origin.horizonName );
-      props.insert( QStringLiteral( "originStale" ), s.origin.originStale );
-      if ( !s.origin.staleReason.isEmpty() ) props.insert( QStringLiteral( "originStaleReason" ), s.origin.staleReason );
-    }
-    features.append( QJsonObject{ { QStringLiteral( "type" ), QStringLiteral( "Feature" ) },
-                                  { QStringLiteral( "geometry" ), geom },
-                                  { QStringLiteral( "properties" ), props } } );
-  }
-  for ( const SinkFeature &k : doc.sinks ) {
-    QJsonArray rings{ ringToJsonArray( k.polygon ) };
-    for ( const QPolygonF &hole : k.holes ) {
-      if ( closedRing( hole ).size() >= 4 ) rings.append( ringToJsonArray( hole ) );
-    }
-    QJsonObject geom{ { QStringLiteral( "type" ), QStringLiteral( "Polygon" ) },
-                      { QStringLiteral( "coordinates" ), rings } };
-    QJsonObject props{ { QStringLiteral( "kind" ), QStringLiteral( "sink" ) },
-                       { QStringLiteral( "feature_id" ), k.id },
-                       { QStringLiteral( "name" ), k.name },
-                       { QStringLiteral( "unitId" ), doc.binding.unitId },
-                       { QStringLiteral( "unitPath" ), doc.binding.unitPath } };
-    if ( !k.linkId.isEmpty() ) props.insert( QStringLiteral( "link_id" ), k.linkId );
-    if ( !k.note.isEmpty() ) props.insert( QStringLiteral( "note" ), k.note );
-    features.append( QJsonObject{ { QStringLiteral( "type" ), QStringLiteral( "Feature" ) },
-                                  { QStringLiteral( "geometry" ), geom },
-                                  { QStringLiteral( "properties" ), props } } );
-  }
-  fc.insert( QStringLiteral( "features" ), features );
-  QString writeErr;
-  if ( !paleoWriteFileAtomic( destPath, QJsonDocument( fc ).toJson( QJsonDocument::Indented ), &writeErr ) )
-    return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.geojson_write_failed" ),
-                                              QStringLiteral( "无法写入 GeoJSON：%1（%2）" ).arg( destPath, writeErr ) );
-  return paleo::Result<QStringList>::ok( QStringList{ destPath } );
-}
+} // namespace store_detail
 
-} // namespace
+using namespace store_detail;
 
 SourceSinkStore::SourceSinkStore( DataCatalog *catalog, const QString &projectDir )
   : m_catalog( catalog ), m_projectDir( projectDir )
@@ -667,140 +683,78 @@ paleo::Result<SystemDocument> SourceSinkStore::readGpkg( const QString &gpkgPath
     {
       FeaturePtr feat( raw );
       OGRGeometryH geom = OGR_F_GetGeometryRef( feat.get() );
-      if ( !geom ) continue;
-      const OGRwkbGeometryType flatType = wkbFlatten( OGR_G_GetGeometryType( geom ) );
-      QVector<OGRGeometryH> polygons;
-      if ( flatType == wkbPolygon ) polygons.append( geom );
-      else if ( flatType == wkbMultiPolygon ) {
-        for ( int p = 0; p < OGR_G_GetGeometryCount( geom ); ++p )
-          if ( OGRGeometryH sub = OGR_G_GetGeometryRef( geom, p ) ) polygons.append( sub );
-      } else continue;
-      const QString baseId = readStringField( feat.get(), "feature_id" );
-      const QString baseName = readStringField( feat.get(), "name" );
-      const QString baseLinkId = readStringField( feat.get(), "link_id" );
-      const QString baseNote = readStringField( feat.get(), "note" );
-      const QString baseFill = readStringField( feat.get(), "fill_hex" );
-      const QString baseStroke = readStringField( feat.get(), "stroke_hex" );
-      for ( int pIdx = 0; pIdx < polygons.size(); ++pIdx ) {
-        OGRGeometryH polyGeom = polygons[pIdx];
-        const int nRings = OGR_G_GetGeometryCount( polyGeom );
-        OGRGeometryH outerRing = nRings > 0 ? OGR_G_GetGeometryRef( polyGeom, 0 ) : nullptr;
-        if ( !outerRing ) continue;
-        SinkFeature k;
-        k.id = ( baseId.isEmpty() || pIdx > 0 ) ? nextSinkId( doc ) : baseId;
-        k.name = baseName;
-        k.polygon = readOgrRing( outerRing );
-        for ( int r = 1; r < nRings; ++r ) {
-          QPolygonF hole = readOgrRing( OGR_G_GetGeometryRef( polyGeom, r ) );
-          if ( hole.size() >= 4 ) k.holes.append( std::move( hole ) );
-        }
-        k.linkId = baseLinkId; k.note = baseNote;
-        k.fillColorHex = baseFill; k.strokeColorHex = baseStroke;
-        doc.sinks.append( std::move( k ) );
+      const QVector<SinkPolygonPart> parts = ogrGeometryToSinkParts( geom );
+      if ( parts.isEmpty() )
+        continue;
+      SinkFeature k;
+      k.id = readStringField( feat.get(), "feature_id" );
+      if ( k.id.isEmpty() )
+        k.id = nextSinkId( doc );
+      k.name = readStringField( feat.get(), "name" );
+      setSinkParts( &k, parts );
+      k.linkId = readStringField( feat.get(), "link_id" );
+      k.note = readStringField( feat.get(), "note" );
+      k.fillColorHex = readStringField( feat.get(), "fill_hex" );
+      k.strokeColorHex = readStringField( feat.get(), "stroke_hex" );
+      if ( OGR_F_GetFieldIndex( feat.get(), "origin_kind" ) >= 0 ||
+           OGR_F_GetFieldIndex( feat.get(), "orig_kind" ) >= 0 )
+      {
+        k.origin.kind = sinkOriginKindFromString( readFieldAny( feat.get(), "origin_kind", "orig_kind" ) );
+        k.origin.mapAssetId = readFieldAny( feat.get(), "origin_asset_id", "orig_asset" );
+        k.origin.mapTitle = readStringField( feat.get(), "origin_map_title" );
+        k.origin.mapVersionId = readFieldAny( feat.get(), "origin_version_id", "orig_ver" );
+        k.origin.featureUid = readFieldAny( feat.get(), "origin_feature_uid", "orig_fuid" );
+        k.origin.faciesCode = readFieldAny( feat.get(), "origin_facies_code", "fac_code" );
+        k.origin.faciesName = readFieldAny( feat.get(), "origin_facies_name", "fac_name" );
+        k.origin.originStale = ( OGR_F_GetFieldIndex( feat.get(), "origin_stale" ) >= 0
+                                     ? readIntField( feat.get(), "origin_stale", 0 )
+                                     : readIntField( feat.get(), "orig_stale", 0 ) ) != 0;
+        k.origin.staleReason = readStringField( feat.get(), "origin_stale_reason" );
       }
+      doc.sinks.append( k );
     }
   }
 
+  doc.schemaVersion = kSchemaVersion; // 读 v1/v2 时自动升级到 v3
   return paleo::Result<SystemDocument>::ok( std::move( doc ) );
 }
 
-paleo::Result<QStringList> SourceSinkStore::exportVector( const SystemDocument &doc,
-                                                          const QString &destPath,
-                                                          const QString &format )
+bool SourceSinkStore::needsWorkingCopyUpgrade( const QString &gpkgPath )
 {
-  const paleo::VoidResult v = validateDocument( doc );
-  if ( !v )
-    return paleo::Result<QStringList>::error( v.code(), v.message() );
-
-  const QString fmt = format.trimmed().toLower();
-  if ( fmt == QLatin1String( "gpkg" ) )
-  {
-    const paleo::VoidResult w = writeGpkg( destPath, doc );
-    if ( !w )
-      return paleo::Result<QStringList>::error( w.code(), w.message() );
-    return paleo::Result<QStringList>::ok( QStringList{ destPath } );
-  }
-
+  if ( !QFileInfo::exists( gpkgPath ) )
+    return false;
   ensureGdalRegistered();
-  const QFileInfo fi( destPath );
-  if ( !QDir().mkpath( fi.absolutePath() ) )
-    return paleo::Result<QStringList>::error(
-        QStringLiteral( "sourcesink.mkdir_failed" ),
-        QStringLiteral( "无法创建导出目录：%1" ).arg( fi.absolutePath() ) );
-
-  SrsPtr srs = makeSrsFromWkt( doc.crsWkt );
-  if ( !doc.crsWkt.trimmed().isEmpty() && !srs )
-    return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.invalid_crs" ),
-                                              QStringLiteral( "源汇文档包含无效的 CRS WKT" ) );
-
-  if ( fmt == QLatin1String( "shp" ) )
+  CPLErrorReset();
+  DatasetPtr ds( GDALOpenEx( gpkgPath.toUtf8().constData(),
+                             GDAL_OF_VECTOR | GDAL_OF_READONLY, nullptr, nullptr, nullptr ) );
+  if ( !ds )
+    return false;
+  OGRLayerH snkLayer = GDALDatasetGetLayerByName( ds.get(), "sinks" );
+  if ( !snkLayer )
+    return true;
+  if ( wkbFlatten( OGR_L_GetGeomType( snkLayer ) ) != wkbMultiPolygon )
+    return true;
+  if ( OGR_FD_GetFieldIndex( OGR_L_GetLayerDefn( snkLayer ), "origin_asset_id" ) < 0 )
+    return true;
+  if ( OGRLayerH metaLayer = GDALDatasetGetLayerByName( ds.get(), "source_sink_meta" ) )
   {
-    GDALDriverH drv = GDALGetDriverByName( "ESRI Shapefile" );
-    if ( !drv )
-      return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.missing_shp_driver" ),
-                                                QStringLiteral( "GDAL 缺少 ESRI Shapefile 驱动" ) );
-    const QString stem = fi.absolutePath() + QLatin1Char( '/' ) + fi.completeBaseName();
-    const QString srcShp = stem + QStringLiteral( "_sources.shp" );
-    const QString snkShp = stem + QStringLiteral( "_sinks.shp" );
-    QStringList written;
-    QString layerErr;
-    const auto writeShp = [&]( const QString &shpPath, bool sourcesLayer ) {
-      const QString tmpShp = uniqueTmpPath( shpPath );
-      removeShpFamily( tmpShp );
-      DatasetPtr ds( GDALCreate( drv, tmpShp.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr ) );
-      const bool wrote = ds && ( sourcesLayer
-                                     ? writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr, false )
-                                     : writeSinksLayer( ds.get(), srs.get(), doc.sinks, "sinks", &layerErr ) );
-      if ( !wrote )
+    OGR_L_ResetReading( metaLayer );
+    while ( OGRFeatureH raw = OGR_L_GetNextFeature( metaLayer ) )
+    {
+      FeaturePtr feat( raw );
+      if ( readStringField( feat.get(), "meta_key" ) == QLatin1String( "document_json" ) )
       {
-        ds.reset();
-        removeShpFamily( tmpShp );
-        return false;
+        const auto jdoc = QJsonDocument::fromJson( readStringField( feat.get(), "meta_val" ).toUtf8() );
+        if ( jdoc.isObject() )
+        {
+          const int sv = jdoc.object().value( QStringLiteral( "schemaVersion" ) ).toInt( 0 );
+          if ( sv < kSchemaVersion )
+            return true;
+        }
       }
-      QString closeErr;
-      if ( !closeDataset( ds, &closeErr ) )
-      {
-        removeShpFamily( tmpShp );
-        if ( layerErr.isEmpty() )
-          layerErr = closeErr;
-        return false;
-      }
-      return commitShpFamily( tmpShp, shpPath, &layerErr );
-    };
-    const auto shpFailed = [&]() {
-      return paleo::Result<QStringList>::error(
-          QStringLiteral( "sourcesink.shp_write_failed" ),
-          layerErr.isEmpty() ? QStringLiteral( "写入 Shapefile 失败" ) : layerErr );
-    };
-
-    if ( !doc.sources.isEmpty() )
-    {
-      if ( !writeShp( srcShp, true ) )
-        return shpFailed();
-      written.append( srcShp );
     }
-    if ( !doc.sinks.isEmpty() )
-    {
-      if ( !writeShp( snkShp, false ) )
-        return shpFailed();
-      written.append( snkShp );
-    }
-    if ( written.isEmpty() )
-    {
-      // 空文档也导出空 sources 层，保证输出可追踪。
-      if ( !writeShp( srcShp, true ) )
-        return shpFailed();
-      written.append( srcShp );
-    }
-    return paleo::Result<QStringList>::ok( std::move( written ) );
   }
-
-  if ( fmt == QLatin1String( "geojson" ) )
-    return exportGeoJson( doc, destPath );
-
-  return paleo::Result<QStringList>::error(
-      QStringLiteral( "sourcesink.unsupported_format" ),
-      QStringLiteral( "不支持的矢量导出格式：%1" ).arg( format ) );
+  return false;
 }
 
 QString SourceSinkStore::workingCopyPath( const QString &draftId ) const {

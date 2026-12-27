@@ -72,17 +72,6 @@ def find_dumpbin() -> Path:
     raise ValueError("MSVC x64 dumpbin was not found through vswhere")
 
 
-def office_editor_dir(build: Path, override: str | None) -> Path:
-    lock = REPO_ROOT / "vendor/office-editor-required.txt"
-    candidates = ([Path(override)] if override else
-                  [build / "office-editor", REPO_ROOT / "vendor/ranuts-document"])
-    for directory in candidates:
-        if all((directory / name).is_file() and (directory / name).stat().st_size
-               for name in lock.read_text(encoding="utf-8").splitlines()):
-            return directory.resolve(strict=True)
-    raise ValueError("Office 编辑组件缺失或不完整。请准备 vendor/ranuts-document 或指定 --office-editor")
-
-
 def is_os_import(name: str, system: Path) -> bool:
     return (name.startswith(("api-ms-win-", "ext-ms-win-"))
             or ((name.removesuffix(".dll") in OS_DLLS or name in OTHER_OS_IMPORTS)
@@ -176,7 +165,6 @@ def resolve_build_binary(build: Path, name: str) -> Path:
 def stage_windows(
     files: PackageFiles,
     build: Path,
-    office: Path,
     cache,
     dumpbin: Path,
     *,
@@ -250,7 +238,7 @@ def stage_windows(
         Path(os.environ["SystemRoot"]) / "System32",
         allow_missing=allow_missing,
     )
-    add_windows_resources(files, prefix, qt, gis, gdal, office)
+    add_windows_resources(files, prefix, qt, gis, gdal)
 
 
 def write_osgeo_license_map(files: PackageFiles, prefix: Path):
@@ -336,8 +324,7 @@ def is_release_dll(path: Path) -> bool:
             and not (path.stem.endswith("d") and path.with_name(path.stem[:-1] + ".dll").exists()))
 
 
-def add_windows_resources(files: PackageFiles, prefix: Path, qt: Path, gis: Path, gdal: Path,
-                          office: Path):
+def add_windows_resources(files: PackageFiles, prefix: Path, qt: Path, gis: Path, gdal: Path):
     files.copy(REPO_ROOT / "LICENSE", "share/paleo/licenses/LICENSE", "source", REPO_ROOT)
     files.copy(REPO_ROOT / "NOTICE.md", "share/paleo/licenses/NOTICE.md", "source", REPO_ROOT)
     files.copy(REPO_ROOT / "docs/licensing.md", "share/paleo/licenses/licensing.md", "source", REPO_ROOT)
@@ -377,18 +364,6 @@ def add_windows_resources(files: PackageFiles, prefix: Path, qt: Path, gis: Path
         files.tree(qt / "sbom", "share/paleo/licenses/qt/sbom", "osgeo4w", prefix)
     files.tree(REPO_ROOT / "resources/fonts", "share/paleo/licenses/fonts", "source", REPO_ROOT,
                lambda path: path.name.startswith("OFL") or path.name.endswith(".lock.json") or path.name == "README.md")
-    files.tree(office, "office-editor", "office-editor", office)
-    for name in ("office-editor-NOTICE.txt", "ONLYOFFICE-AGPL-3.0.txt",
-                 "ONLYOFFICE-NOTICE.txt", "ONLYOFFICE-FONT-LICENSES.md", "CC-BY-SA-4.0.txt"):
-        target = "NOTICE.txt" if name == "office-editor-NOTICE.txt" else name
-        files.copy(REPO_ROOT / "vendor" / name,
-                   f"share/paleo/licenses/office-editor/{target}", "source", REPO_ROOT)
-    files.copy(REPO_ROOT / "vendor/licenses/embedded/sheetjs/LICENSE",
-               "share/paleo/licenses/office-editor/sheetjs-Apache-2.0.txt", "source", REPO_ROOT)
-    files.copy(REPO_ROOT / "vendor/licenses/embedded/sheetjs/ATTRIBUTION.txt",
-               "share/paleo/licenses/office-editor/sheetjs-ATTRIBUTION.txt", "source", REPO_ROOT)
-    files.tree(REPO_ROOT / "vendor/licenses/office-fonts", "share/paleo/licenses/office-fonts", "source", REPO_ROOT)
-    files.tree(REPO_ROOT / "vendor/licenses/office-webjs", "share/paleo/licenses/office-webjs", "source", REPO_ROOT)
     files.tree(REPO_ROOT / "vendor/licenses/mamcl", "share/paleo/licenses/mamcl", "source", REPO_ROOT)
     files.copy(REPO_ROOT / "vendor/mamcl/NOTICE.md", "share/paleo/licenses/mamcl/NOTICE.md", "source", REPO_ROOT)
     write_osgeo_license_map(files, prefix)
@@ -418,7 +393,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--office-editor")
     parser.add_argument("--qgis-prefix", type=Path,
                         help="Override QGIS/OSGeo4W dependency prefix (or set PALEO_QGIS_PREFIX)")
     parser.add_argument("--deps", type=Path, action="append",
@@ -449,21 +423,19 @@ def main():
         if args.zip and (archive.exists() or archive.is_symlink() or output == archive):
             raise ValueError(f"压缩包路径已占用: {archive}")
         cache = load_cmake_cache(build)
-        office = office_editor_dir(build, args.office_editor or os.environ.get("PALEO_OFFICE_EDITOR"))
         with tempfile.TemporaryDirectory(prefix=".paleo-package-", dir=output.parent) as staging:
             package = Path(staging) / "runtime"
             package.mkdir()
             files = PackageFiles(package)
             stage_windows(
-                files, build, office, cache, find_dumpbin(),
+                files, build, cache, find_dumpbin(),
                 qgis_prefix=args.qgis_prefix,
                 deps=args.deps,
                 qt_pdf=args.qt_pdf,
                 allow_missing=args.allow_missing,
             )
             files.write([*PI_LOCKS, "vendor/osgeo4w-offline.lock.json", "vendor/manifest.json",
-                         "vendor/opencl-source.lock.json", "vendor/pdal-arrow-source.lock.json",
-                         "vendor/office-editor-required.txt", "vendor/fetch-ranuts-document.sh"])
+                         "vendor/opencl-source.lock.json", "vendor/pdal-arrow-source.lock.json"])
             from check_release_licenses import check_release_licenses
             check_release_licenses(package, args.allow_unlicensed or
                                    os.environ.get("PALEO_ALLOW_UNLICENSED") == "1")

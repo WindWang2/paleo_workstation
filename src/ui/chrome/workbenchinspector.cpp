@@ -4,10 +4,15 @@
 #include "ui/paleoicons.h"
 #include "ui/paleotheme.h"
 
+#include <QAction>
+#include <QCoreApplication>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QListWidget>
 #include <QPushButton>
+#include <QSplitter>
+#include <QStackedWidget>
 #include <QTabWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -17,7 +22,19 @@ namespace {
 
 constexpr int kDefaultWidth = 320;
 constexpr int kHeaderHeight = 32;
+constexpr int kTaskRowHeight = 28;
 constexpr int kIconPx = 16;
+
+constexpr const char *kTaskModules[] = {"data", "correlation", "predict", "seismic", "compose"};
+
+void clearBox(QLayout *lay) {
+  if (!lay)
+    return;
+  while (QLayoutItem *it = lay->takeAt(0)) {
+    delete it->widget();
+    delete it;
+  }
+}
 
 void replaceSingleChild(QVBoxLayout *lay, QPointer<QWidget> &slot, QWidget *next, QWidget *host) {
   if (slot == next)
@@ -78,23 +95,46 @@ WorkbenchInspector::WorkbenchInspector(QWidget *parent) : ChromePanel(Surface::S
   m_tabs->setObjectName(QStringLiteral("workbenchInspectorTabs"));
   m_tabs->setDocumentMode(true);
 
-  auto *propsPage = new QWidget(m_tabs);
-  m_propsLay = new QVBoxLayout(propsPage);
-  m_propsLay->setContentsMargins(0, 0, 0, 0);
-  m_propsLay->setSpacing(0);
-  m_tabs->addTab(propsPage, tr("属性"));
+  auto *viewsPage = new QWidget(m_tabs);
+  m_viewsLay = new QVBoxLayout(viewsPage);
+  m_viewsLay->setContentsMargins(0, 0, 0, 0);
+  m_viewsLay->setSpacing(0);
+  m_tabs->addTab(viewsPage, tr("视图"));
 
   auto *taskPage = new QWidget(m_tabs);
-  auto *taskLay = new QVBoxLayout(taskPage);
+  auto *taskPageLay = new QVBoxLayout(taskPage);
+  taskPageLay->setContentsMargins(0, 0, 0, 0);
+  taskPageLay->setSpacing(0);
+  auto *taskSplit = new QSplitter(Qt::Vertical, taskPage);
+  taskSplit->setObjectName(QStringLiteral("workbenchInspectorTaskSplitter"));
+  taskSplit->setChildrenCollapsible(false);
+  taskSplit->setHandleWidth(t.spacingXs);
+
+  m_taskStack = new QStackedWidget(taskSplit);
+  m_taskStack->setObjectName(QStringLiteral("workbenchInspectorTaskStack"));
+  for (const char *rawMod : kTaskModules) {
+    const QString mod = QString::fromLatin1(rawMod);
+    auto *mp = new QWidget(m_taskStack);
+    auto *ml = new QVBoxLayout(mp);
+    ml->setContentsMargins(0, 0, 0, 0);
+    ml->setSpacing(0);
+    m_taskPages.insert(mod, mp);
+    m_taskListLays.insert(mod, ml);
+    m_taskStack->addWidget(mp);
+  }
+  taskSplit->addWidget(m_taskStack);
+
+  auto *taskParamBox = new QWidget(taskSplit);
+  auto *taskLay = new QVBoxLayout(taskParamBox);
   taskLay->setContentsMargins(t.spacingSm, t.spacingSm, t.spacingSm, t.spacingSm);
   taskLay->setSpacing(t.spacingSm);
-  m_taskTitleLabel = new QLabel(tr("选择左侧任务以配置参数"), taskPage);
+  m_taskTitleLabel = new QLabel(tr("选择任务以配置参数"), taskParamBox);
   m_taskTitleLabel->setObjectName(QStringLiteral("workbenchInspectorTaskTitle"));
   m_taskTitleLabel->setWordWrap(true);
   PaleoTheme::styleSectionTitle(m_taskTitleLabel);
   taskLay->addWidget(m_taskTitleLabel);
 
-  m_taskHost = new QWidget(taskPage);
+  m_taskHost = new QWidget(taskParamBox);
   m_taskHost->setObjectName(QStringLiteral("workbenchInspectorTaskHost"));
   m_taskHost->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
   m_taskHost->installEventFilter(this);
@@ -103,11 +143,11 @@ WorkbenchInspector::WorkbenchInspector(QWidget *parent) : ChromePanel(Surface::S
   m_taskLay->setSpacing(0);
   taskLay->addWidget(m_taskHost, 1);
 
-  m_runBtn = new QPushButton(tr("运行任务"), taskPage);
+  m_runBtn = new QPushButton(tr("运行任务"), taskParamBox);
   m_runBtn->setObjectName(QStringLiteral("workbenchInspectorRunButton"));
   m_runBtn->setDefault(true);
   m_runBtn->setEnabled(false);
-  m_runBtn->setToolTip(tr("先在左侧选择可执行任务"));
+  m_runBtn->setToolTip(tr("先在上方选择可执行任务"));
   connect(m_runBtn, &QPushButton::clicked, this, [this] {
     if (m_activeTaskCommandId.isEmpty())
       return;
@@ -116,13 +156,31 @@ WorkbenchInspector::WorkbenchInspector(QWidget *parent) : ChromePanel(Surface::S
       m_bridge.trigger(m_activeTaskCommandId, {});
   });
   taskLay->addWidget(m_runBtn);
+  taskSplit->addWidget(taskParamBox);
+  taskSplit->setStretchFactor(0, 2);
+  taskSplit->setStretchFactor(1, 3);
+  taskSplit->setSizes({200, 320});
+  taskPageLay->addWidget(taskSplit, 1);
   m_tabs->addTab(taskPage, tr("任务"));
+
+  auto *propsPage = new QWidget(m_tabs);
+  m_propsLay = new QVBoxLayout(propsPage);
+  m_propsLay->setContentsMargins(0, 0, 0, 0);
+  m_propsLay->setSpacing(0);
+  m_tabs->addTab(propsPage, tr("属性"));
 
   auto *evidPage = new QWidget(m_tabs);
   m_evidenceLay = new QVBoxLayout(evidPage);
   m_evidenceLay->setContentsMargins(0, 0, 0, 0);
   m_evidenceLay->setSpacing(0);
   m_tabs->addTab(evidPage, tr("证据"));
+
+  auto *outlinePage = new QWidget(m_tabs);
+  m_outlineLay = new QVBoxLayout(outlinePage);
+  m_outlineLay->setContentsMargins(0, 0, 0, 0);
+  m_outlineLay->setSpacing(0);
+  m_tabs->addTab(outlinePage, tr("大纲"));
+  m_tabs->setTabVisible(OutlineTab, false);
 
   root->addWidget(m_tabs, 1);
 }
@@ -141,6 +199,11 @@ void WorkbenchInspector::setCurrentTab(TabIndex tab) {
 
 WorkbenchInspector::TabIndex WorkbenchInspector::currentTab() const {
   return m_tabs ? static_cast<TabIndex>(m_tabs->currentIndex()) : PropertiesTab;
+}
+
+void WorkbenchInspector::setViewsWidget(QWidget *widget) {
+  if (m_viewsLay && m_tabs)
+    replaceSingleChild(m_viewsLay, m_viewsWidget, widget, m_tabs->widget(ViewsTab));
 }
 
 void WorkbenchInspector::setPropertiesWidget(QWidget *widget) {
@@ -194,9 +257,125 @@ void WorkbenchInspector::setEvidenceWidget(QWidget *widget) {
     replaceSingleChild(m_evidenceLay, m_evidenceWidget, widget, m_tabs->widget(EvidenceTab));
 }
 
+void WorkbenchInspector::setOutlineWidget(QWidget *widget) {
+  if (m_outlineLay && m_tabs)
+    replaceSingleChild(m_outlineLay, m_outlineWidget, widget, m_tabs->widget(OutlineTab));
+}
+
+void WorkbenchInspector::setOutlineTabVisible(bool visible) {
+  if (!m_tabs)
+    return;
+  m_tabs->setTabVisible(OutlineTab, visible);
+  if (!visible && m_tabs->currentIndex() == OutlineTab)
+    m_tabs->setCurrentIndex(ViewsTab);
+}
+
+int WorkbenchInspector::moduleIndex(const QString &moduleId) const {
+  int i = 0;
+  for (const char *rawMod : kTaskModules) {
+    if (moduleId == QLatin1String(rawMod))
+      return i;
+    ++i;
+  }
+  return 0;
+}
+
+void WorkbenchInspector::setActiveModule(const QString &moduleId) {
+  const QString target = moduleId == QLatin1String("constraint") ? QStringLiteral("predict")
+                         : moduleId == QLatin1String("validate") ? QStringLiteral("compose")
+                                                                 : moduleId;
+  m_activeModule = m_taskPages.contains(target) ? target : QStringLiteral("data");
+  if (m_taskStack)
+    m_taskStack->setCurrentIndex(moduleIndex(m_activeModule));
+}
+
+void WorkbenchInspector::applyTaskItemState(QListWidgetItem *item) {
+  if (!item)
+    return;
+  const QString cmdId = item->data(Qt::UserRole).toString();
+  bool enabled = true;
+  QString reason;
+  if (m_bridge.queryState && !cmdId.isEmpty()) {
+    const auto st = m_bridge.queryState(cmdId);
+    enabled = st.enabled;
+    reason = st.reason;
+  }
+  Qt::ItemFlags flags = item->flags();
+  if (enabled)
+    flags |= Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+  else
+    flags &= ~(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+  item->setFlags(flags);
+  PaleoTheme::setItemTextColor(item, enabled ? PaleoTheme::ItemTextColor::Normal
+                                             : PaleoTheme::ItemTextColor::Muted);
+  const QString baseTip = item->data(Qt::UserRole + 2).toString();
+  item->setToolTip((!enabled && !reason.isEmpty()) ? reason : baseTip);
+  if (!enabled && item->listWidget() && item->listWidget()->currentItem() == item)
+    item->listWidget()->setCurrentItem(nullptr);
+}
+
+void WorkbenchInspector::rebuildCommands(const WorkbenchCommandBridge &bridge) {
+  m_bridge = bridge;
+  m_actions.clear();
+  rebuildTaskLists(bridge);
+  setActiveModule(m_activeModule);
+  syncTaskButtonState();
+}
+
+void WorkbenchInspector::rebuildTaskLists(const WorkbenchCommandBridge &bridge) {
+  m_taskItems.clear();
+  for (auto it = m_taskListLays.cbegin(); it != m_taskListLays.cend(); ++it)
+    clearBox(it.value());
+  const auto items = paleo::command::CommandPlacementRegistry::forShellSurface(
+      paleo::command::ShellSidebarTask);
+  QHash<QString, QListWidget *> listsByModule;
+  for (const auto &cp : items) {
+    QString mod = m_taskListLays.contains(cp.moduleId) ? cp.moduleId : QStringLiteral("compose");
+    QListWidget *list = listsByModule.value(mod);
+    if (!list) {
+      list = new QListWidget(m_taskPages.value(mod));
+      list->setObjectName(QStringLiteral("workbenchTaskList.") + mod);
+      list->setFrameShape(QFrame::NoFrame);
+      list->setIconSize(QSize(kIconPx, kIconPx));
+      list->setUniformItemSizes(true);
+      connect(list, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
+        if (!item || !(item->flags() & Qt::ItemIsEnabled))
+          return;
+        const QString cmdId = item->data(Qt::UserRole).toString();
+        if (m_bridge.queryState && !m_bridge.queryState(cmdId).enabled)
+          return;
+        if (item->data(Qt::UserRole + 1).toBool())
+          emit taskSelected(cmdId, item->text(), true);
+        else if (m_bridge.trigger)
+          m_bridge.trigger(cmdId, {});
+      });
+      m_taskListLays.value(mod)->addWidget(list, 1);
+      listsByModule.insert(mod, list);
+    }
+    QAction *act = makeCommandAction(cp, bridge, list);
+    m_actions.append(act);
+    auto *it = new QListWidgetItem(act->icon(), act->text(), list);
+    it->setData(Qt::UserRole, cp.commandId);
+    it->setData(Qt::UserRole + 1, cp.primaryRun);
+    it->setData(Qt::UserRole + 2, resolveCommandTooltip(cp));
+    it->setSizeHint(QSize(0, kTaskRowHeight));
+    m_taskItems.append(it);
+    applyTaskItemState(it);
+  }
+}
+
+void WorkbenchInspector::syncCommandStates(const WorkbenchCommandBridge &bridge) {
+  m_bridge = bridge;
+  for (QAction *act : m_actions)
+    syncCommandActionState(act, bridge);
+  for (QListWidgetItem *item : m_taskItems)
+    applyTaskItemState(item);
+  syncTaskButtonState();
+}
+
 void WorkbenchInspector::setActiveTask(const QString &commandId, const QString &title) {
   m_activeTaskCommandId = commandId;
-  m_taskTitleLabel->setText(title.isEmpty() ? tr("选择左侧任务以配置参数") : title);
+  m_taskTitleLabel->setText(title.isEmpty() ? tr("选择上方任务以配置参数") : title);
   syncTaskButtonState();
 }
 
@@ -214,7 +393,7 @@ void WorkbenchInspector::syncTaskButtonState() {
   if (m_activeTaskCommandId.isEmpty()) {
     m_runBtn->setEnabled(false);
     m_runBtn->setText(tr("运行任务"));
-    m_runBtn->setToolTip(tr("先在左侧选择可执行任务"));
+    m_runBtn->setToolTip(tr("先在上方选择可执行任务"));
     return;
   }
   const auto cp = paleo::command::CommandPlacementRegistry::placement(m_activeTaskCommandId);

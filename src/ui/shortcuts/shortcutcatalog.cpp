@@ -94,7 +94,11 @@ QList<ShortcutEntry> mapEditUndoEntries()
       << make("map.edit.toggleTracing", QKeySequence(Qt::Key_T), "main/map", S, "map",
               QT_TRANSLATE_NOOP("PaleoShortcuts", "开关地图编辑边缘追踪"),
               QT_TRANSLATE_NOOP("PaleoShortcuts", "地图画布"), "src/ui/edittools/editingtoolbar_shortcuts.cpp",
-              Qt::WidgetWithChildrenShortcut);
+              Qt::WidgetWithChildrenShortcut)
+      << make("map.edit.cad", QKeySequence(Qt::Key_F4), "main/map/edit-tool", S, "map",
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "打开/关闭高级数字化 (CAD) 面板"),
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "地图编辑工具（焦点内）"),
+              "src/ui/edittools/editingtoolbar_native.cpp");
   return out;
 }
 
@@ -324,13 +328,13 @@ QList<ShortcutEntry> catalogEntries()
               editTool, "src/ui/edittools/editingtools.cpp")
       << mapEditUndoEntries() << panelUndoEntries() // PW-118 / #869
       << make("map.vertex.delete", QKeySequence(Qt::Key_Delete), "main/map/vertex-tool", K, "map",
-              QT_TRANSLATE_NOOP("PaleoShortcuts", "删除光标处（按吸附结果）的节点"), vertexTool, "src/ui/edittools/vertexeditortools.cpp")
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "删除光标处（按吸附结果）的节点"), vertexTool, "vendor/qgis_editing/vertextool/qgsvertextool.cpp")
       << make("map.vertex.deleteBackspace", QKeySequence(Qt::Key_Backspace), "main/map/vertex-tool", K,
               "map", QT_TRANSLATE_NOOP("PaleoShortcuts", "同 Delete：删除光标处的节点"), vertexTool,
-              "src/ui/edittools/vertexeditortools.cpp")
+              "vendor/qgis_editing/vertextool/qgsvertextool.cpp")
       << make("map.vertex.cancel", QKeySequence(Qt::Key_Escape), "main/map/vertex-tool", K, "map",
               QT_TRANSLATE_NOOP("PaleoShortcuts", "拖动节点时放回原位；未拖动时退出工具"), vertexTool,
-              "src/ui/edittools/vertexeditortools.cpp")
+              "vendor/qgis_editing/vertextool/qgsvertextool.cpp")
       << make("map.siting.cancel", QKeySequence(Qt::Key_Escape), "main/map/siting-tool", K, "map",
               QT_TRANSLATE_NOOP("PaleoShortcuts", "取消布井拾取并退出工具"),
               QT_TRANSLATE_NOOP("PaleoShortcuts", "布井拾取工具（焦点内）"),

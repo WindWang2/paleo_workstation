@@ -101,6 +101,7 @@ class StratigraphyPage;
 class WorkspaceDockDocuments;
 class WorkspaceContextBar;
 class WorkspaceStatusBarController;
+class OpenViewsPanel;
 class ViewInteractionBanner;
 class ViewOutlineHost;
 class WorkspaceInspectorPanel;
@@ -732,6 +733,7 @@ public:
     QPointer<MappingWorkbenchPage> m_mappingPredictPage;
     bool m_previewMaximized = false;
     PaleoDockWidget *m_leftDock = nullptr;
+    OpenViewsPanel *m_openViewsPanel = nullptr;
     ViewOutlineHost *m_viewOutlineHost = nullptr;
     PaleoDockWidget *m_rightDock = nullptr;
     PaleoDockWidget *m_inspectorDock = nullptr;

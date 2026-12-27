@@ -469,20 +469,6 @@
     "reason": "DESIGN 数据符号例外：矢量符号编辑器的默认颜色，写入 QGIS renderer。"
   },
   {
-    "file": "src/ui/edittools/vertexeditortools.cpp",
-    "rule": "rgb",
-    "source": "QColor dragMarkerColor() { return QColor( 255, 0, 0 ); }",
-    "count": 1,
-    "reason": "DESIGN 数据符号例外：QGIS 顶点编辑的白色顶点与红色拖拽标记（原有覆盖符号）。"
-  },
-  {
-    "file": "src/ui/edittools/vertexeditortools.cpp",
-    "rule": "rgb",
-    "source": "QColor idleMarkerColor() { return QColor( 255, 255, 255 ); }",
-    "count": 1,
-    "reason": "DESIGN 数据符号例外：QGIS 顶点编辑的白色顶点与红色拖拽标记（原有覆盖符号）。"
-  },
-  {
     "file": "src/ui/seismic3d/seismic3dcolormap.cpp",
     "rule": "rgb",
     "source": "cmap.setStops({stop(0.0f, QColor(10, 10, 30)), stop(0.35f, QColor(183, 28, 28)),",

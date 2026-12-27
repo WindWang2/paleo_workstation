@@ -281,6 +281,23 @@ void EditingSnappingStrip::bindServices(QgisSnappingService *snappingSvc,
   refreshFromServices();
 }
 
+void EditingSnappingStrip::setUserInputWidget(QWidget *widget)
+{
+  if (m_userInputWidget == widget)
+    return;
+  auto *lay = qobject_cast<QHBoxLayout *>(layout());
+  if (!lay)
+    return;
+  if (m_userInputWidget)
+    lay->removeWidget(m_userInputWidget);
+  m_userInputWidget = widget;
+  if (m_userInputWidget)
+  {
+    m_userInputWidget->setParent(this);
+    lay->addWidget(m_userInputWidget);
+  }
+}
+
 void EditingSnappingStrip::setActiveLayerId(const QString &layerId)
 {
   if (m_activeLayerId == layerId)

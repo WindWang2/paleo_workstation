@@ -1,5 +1,6 @@
 // 层：数据
 #include "areamodel.h"
+#include "areamodelmaps_internal.h"
 #include "../catalog/datacatalog.h"
 #include <paleo_data/service.h>
 #include <QDir>
@@ -196,5 +197,107 @@ QString cacheToken(const QString &path) {
   }
   return result;
 }
+
+namespace detail {
+
+namespace {
+AreaGeologicalMap fromSdkMap(const paleo::data::GeologicalMap &m) {
+  AreaGeologicalMap out;
+  out.mapId = m.mapId;
+  out.mapName = QString::fromUtf8(m.mapName);
+  out.mapType = QString::fromUtf8(m.mapType);
+  out.areaName = QString::fromUtf8(m.areaName);
+  for (const auto &s : m.stratigraphicNames)
+    out.stratigraphicNames.append(QString::fromUtf8(s));
+  out.imagePath = QString::fromUtf8(m.imagePath);
+  out.sourceFile = QString::fromUtf8(m.sourceFile);
+  out.sourceLocation = QString::fromUtf8(m.sourceLocation);
+  out.coordinateSystem = QString::fromUtf8(m.coordinateSystem);
+  out.georeferenceStatus = m.georeferenceStatus;
+  out.georeferenceFile = QString::fromUtf8(m.georeferenceFile);
+  out.description = QString::fromUtf8(m.description);
+  return out;
+}
+
+paleo::data::GeologicalMap toSdkMap(const AreaGeologicalMap &m) {
+  paleo::data::GeologicalMap out;
+  out.mapId = m.mapId;
+  out.mapName = m.mapName.toUtf8().toStdString();
+  out.mapType = m.mapType.toUtf8().toStdString();
+  out.areaName = m.areaName.toUtf8().toStdString();
+  for (const QString &s : m.stratigraphicNames)
+    out.stratigraphicNames.push_back(s.toUtf8().toStdString());
+  out.imagePath = m.imagePath.toUtf8().toStdString();
+  out.sourceFile = m.sourceFile.toUtf8().toStdString();
+  out.sourceLocation = m.sourceLocation.toUtf8().toStdString();
+  out.coordinateSystem = m.coordinateSystem.toUtf8().toStdString();
+  out.georeferenceStatus = m.georeferenceStatus;
+  out.georeferenceFile = m.georeferenceFile.toUtf8().toStdString();
+  out.description = m.description.toUtf8().toStdString();
+  return out;
+}
+} // namespace
+
+bool rawFindMaps(const QString &areaModelRoot, const QString &area,
+                 const QString &type, const QString &stratum,
+                 QVector<AreaGeologicalMap> *result, QString *error) {
+  paleo::data::DataService service;
+  std::string detail;
+  if (!service.openProjectReadOnly(areaModelRoot.toUtf8().toStdString(), detail)) {
+    if (error) *error = QString::fromUtf8(detail);
+    return false;
+  }
+  std::vector<paleo::data::GeologicalMap> found;
+  if (!service.findMaps(area.toUtf8().toStdString(), type.toUtf8().toStdString(),
+                        stratum.toUtf8().toStdString(), found, detail)) {
+    if (error) *error = QString::fromUtf8(detail);
+    return false;
+  }
+  if (result) {
+    result->clear();
+    result->reserve(static_cast<qsizetype>(found.size()));
+    for (const auto &m : found)
+      result->append(fromSdkMap(m));
+  }
+  return true;
+}
+
+bool rawReadMap(const QString &areaModelRoot, long long id,
+                AreaGeologicalMap *result, QString *error) {
+  paleo::data::DataService service;
+  std::string detail;
+  if (!service.openProjectReadOnly(areaModelRoot.toUtf8().toStdString(), detail)) {
+    if (error) *error = QString::fromUtf8(detail);
+    return false;
+  }
+  paleo::data::GeologicalMap m;
+  if (!service.readMap(id, m, detail)) {
+    if (error) *error = QString::fromUtf8(detail);
+    return false;
+  }
+  if (result)
+    *result = fromSdkMap(m);
+  return true;
+}
+
+bool rawSaveMap(const QString &areaModelRoot, long long *id,
+                const AreaGeologicalMap &value, QString *error) {
+  paleo::data::DataService service;
+  std::string detail;
+  if (!service.openProject(areaModelRoot.toUtf8().toStdString(), detail)) {
+    if (error) *error = QString::fromUtf8(detail);
+    return false;
+  }
+  long long targetId = id ? *id : 0LL;
+  if (!service.saveMap(targetId, toSdkMap(value), detail)) {
+    if (error) *error = QString::fromUtf8(detail);
+    return false;
+  }
+  if (id)
+    *id = targetId;
+  return true;
+}
+
+} // namespace detail
 
 }

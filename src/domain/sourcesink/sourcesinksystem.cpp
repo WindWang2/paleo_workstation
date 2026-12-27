@@ -58,6 +58,108 @@ OriginKind originKindFromString( const QString &text )
   return OriginKind::Manual;
 }
 
+QString sinkOriginKindToString( SinkOriginKind kind )
+{
+  switch ( kind )
+  {
+    case SinkOriginKind::PaleogeographicMap: return QStringLiteral( "paleomap" );
+    case SinkOriginKind::ManualDraw: break;
+  }
+  return QStringLiteral( "manual" );
+}
+
+SinkOriginKind sinkOriginKindFromString( const QString &text )
+{
+  const QString k = text.trimmed().toLower();
+  if ( k == QLatin1String( "paleomap" ) || k == QLatin1String( "paleogeographic_map" ) )
+    return SinkOriginKind::PaleogeographicMap;
+  return SinkOriginKind::ManualDraw;
+}
+
+QVector<SinkPolygonPart> effectiveSinkParts( const SinkFeature &sink )
+{
+  QVector<SinkPolygonPart> out;
+  if ( !sink.parts.isEmpty() )
+  {
+    out.reserve( sink.parts.size() );
+    for ( const SinkPolygonPart &p : sink.parts )
+    {
+      SinkPolygonPart norm;
+      norm.exterior = closedRing( p.exterior );
+      norm.holes.reserve( p.holes.size() );
+      for ( const QPolygonF &h : p.holes )
+        norm.holes.append( closedRing( h ) );
+      out.append( std::move( norm ) );
+    }
+    return out;
+  }
+  if ( !sink.polygon.isEmpty() )
+  {
+    SinkPolygonPart single;
+    single.exterior = closedRing( sink.polygon );
+    out.append( std::move( single ) );
+  }
+  return out;
+}
+
+void setSinkParts( SinkFeature *sink, const QVector<SinkPolygonPart> &parts )
+{
+  if ( !sink )
+    return;
+  QVector<SinkPolygonPart> norm;
+  norm.reserve( parts.size() );
+  for ( const SinkPolygonPart &p : parts )
+  {
+    SinkPolygonPart item;
+    item.exterior = closedRing( p.exterior );
+    item.holes.reserve( p.holes.size() );
+    for ( const QPolygonF &h : p.holes )
+    {
+      const QPolygonF ch = closedRing( h );
+      if ( !ch.isEmpty() )
+        item.holes.append( ch );
+    }
+    if ( !item.exterior.isEmpty() )
+      norm.append( std::move( item ) );
+  }
+  sink->parts = std::move( norm );
+  sink->polygon = sink->parts.isEmpty() ? QPolygonF() : sink->parts.first().exterior;
+}
+
+bool refreshSinkOrigin( SinkFeature *sink,
+                        const QString &currentVersionId,
+                        const QString &currentMapTitle,
+                        bool assetExists )
+{
+  if ( !sink || !sink->origin.isPaleogeographicMap() )
+    return false;
+  const SinkOriginProvenance before = sink->origin;
+  if ( !assetExists )
+  {
+    sink->origin.originStale = true;
+    sink->origin.staleReason = QStringLiteral( "asset_missing" );
+  }
+  else
+  {
+    if ( !currentMapTitle.trimmed().isEmpty() )
+      sink->origin.mapTitle = currentMapTitle.trimmed();
+    if ( !currentVersionId.isEmpty() && !sink->origin.mapVersionId.isEmpty() &&
+         currentVersionId != sink->origin.mapVersionId )
+    {
+      sink->origin.originStale = true;
+      sink->origin.staleReason = QStringLiteral( "version_updated" );
+    }
+    else
+    {
+      sink->origin.originStale = false;
+      sink->origin.staleReason.clear();
+    }
+  }
+  return before.mapTitle != sink->origin.mapTitle ||
+         before.originStale != sink->origin.originStale ||
+         before.staleReason != sink->origin.staleReason;
+}
+
 bool refreshSourceOrigin( SourceFeature *src,
                           const QPointF *latestLocalPoint,
                           const QString &latestSectionTitle,
@@ -210,14 +312,22 @@ paleo::VoidResult validateSink( const SinkFeature &snk )
   if ( snk.id.trimmed().isEmpty() )
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.missing_id" ),
                                      QStringLiteral( "汇要素缺少 id" ) );
-  const auto outerRes = validatePolygon( snk.polygon );
-  if ( !outerRes )
-    return outerRes;
-  for ( const QPolygonF &hole : snk.holes )
+  const QVector<SinkPolygonPart> parts = effectiveSinkParts( snk );
+  if ( parts.isEmpty() )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.invalid_polygon" ),
+                                     QStringLiteral( "汇多边形不能为空" ) );
+  for ( const SinkPolygonPart &part : parts )
   {
-    const auto holeRes = validatePolygon( hole );
-    if ( !holeRes )
-      return holeRes;
+    const auto extRes = validatePolygon( part.exterior );
+    if ( !extRes )
+      return extRes;
+    for ( const QPolygonF &hole : part.holes )
+    {
+      const auto holeRes = validatePolygon( hole );
+      if ( !holeRes )
+        return paleo::VoidResult::error( holeRes.code(),
+                                         QStringLiteral( "汇内环无效：%1" ).arg( holeRes.message() ) );
+    }
   }
   return paleo::VoidResult::ok( {} );
 }
@@ -401,6 +511,52 @@ paleo::Result<QPolygonF> parseWktRingCoords( const QString &coords )
     return paleo::Result<QPolygonF>::error( vr.code(), vr.message(), vr.context() );
   return paleo::Result<QPolygonF>::ok( closed );
 }
+paleo::Result<SinkPolygonPart> parsePolygonBody( const QString &body )
+{
+  static const QRegularExpression ringRe( QStringLiteral( R"(\(([^()]+)\))" ) );
+  SinkPolygonPart part;
+  auto it = ringRe.globalMatch( body );
+  int idx = 0;
+  while ( it.hasNext() )
+  {
+    const auto rm = it.next();
+    const auto r = parseWktRingCoords( rm.captured( 1 ) );
+    if ( !r )
+      return paleo::Result<SinkPolygonPart>::error( r.code(), r.message(), r.context() );
+    if ( idx == 0 )
+      part.exterior = r.value();
+    else
+      part.holes.append( r.value() );
+    ++idx;
+  }
+  if ( part.exterior.isEmpty() )
+    return paleo::Result<SinkPolygonPart>::error( QStringLiteral( "sourcesink.invalid_wkt" ),
+                                                  QStringLiteral( "WKT 多边形缺少外环" ) );
+  return paleo::Result<SinkPolygonPart>::ok( part );
+}
+
+QJsonArray encodeRingJson( const QPolygonF &ring )
+{
+  QJsonArray arr;
+  for ( const QPointF &pt : closedRing( ring ) )
+    arr.append( QJsonArray{ pt.x(), pt.y() } );
+  return arr;
+}
+
+paleo::Result<QPolygonF> decodeRingJson( const QJsonArray &ringVal )
+{
+  QPolygonF poly;
+  poly.reserve( ringVal.size() );
+  for ( const QJsonValue &ptVal : ringVal )
+  {
+    const QJsonArray xy = ptVal.toArray();
+    if ( xy.size() < 2 || !xy[0].isDouble() || !xy[1].isDouble() )
+      return paleo::Result<QPolygonF>::error( QStringLiteral( "sourcesink.invalid_json" ),
+                                              QStringLiteral( "sink 多边形顶点格式错误" ) );
+    poly.append( QPointF( xy[0].toDouble(), xy[1].toDouble() ) );
+  }
+  return paleo::Result<QPolygonF>::ok( closedRing( poly ) );
+}
 } // namespace
 
 QString polygonToWkt( const QPolygonF &poly )
@@ -419,9 +575,8 @@ QString polygonToWkt( const QPolygonF &outer, const QVector<QPolygonF> &holes )
   for ( const QPolygonF &hole : holes )
   {
     const QPolygonF holeRing = closedRing( hole );
-    if ( holeRing.size() < 4 )
-      continue;
-    ringStrings.append( QStringLiteral( "(%1)" ).arg( ringToWktCoords( holeRing ) ) );
+    if ( holeRing.size() >= 4 )
+      ringStrings.append( QStringLiteral( "(%1)" ).arg( ringToWktCoords( holeRing ) ) );
   }
   return QStringLiteral( "POLYGON (%1)" ).arg( ringStrings.join( QStringLiteral( ", " ) ) );
 }
@@ -434,45 +589,113 @@ paleo::Result<QVector<QPolygonF>> wktToPolygonRings( const QString &wkt )
   const QRegularExpressionMatch m = polyRe.match( wkt );
   if ( !m.hasMatch() )
     return paleo::Result<QVector<QPolygonF>>::error(
-        QStringLiteral( "sourcesink.invalid_wkt" ),
-        QStringLiteral( "无法解析 POLYGON WKT：%1" ).arg( wkt ) );
+        QStringLiteral( "sourcesink.invalid_wkt" ), QStringLiteral( "无法解析 POLYGON WKT：%1" ).arg( wkt ) );
   const QString body = m.captured( 1 ).trimmed();
   static const QRegularExpression fullRingsRe(
       QStringLiteral( R"(^\s*\([^()]+\)(?:\s*,\s*\([^()]+\))*\s*$)" ) );
   if ( !fullRingsRe.match( body ).hasMatch() )
     return paleo::Result<QVector<QPolygonF>>::error(
-        QStringLiteral( "sourcesink.invalid_wkt" ),
-        QStringLiteral( "无法解析 POLYGON WKT：%1" ).arg( wkt ) );
-  static const QRegularExpression ringRe( QStringLiteral( R"(\(([^()]+)\))" ) );
-  QVector<QPolygonF> rings;
-  auto it = ringRe.globalMatch( body );
-  while ( it.hasNext() )
-  {
-    const QRegularExpressionMatch rm = it.next();
-    const auto parsed = parseWktRingCoords( rm.captured( 1 ) );
-    if ( !parsed )
-      return paleo::Result<QVector<QPolygonF>>::error( parsed.code(), parsed.message(), parsed.context() );
-    rings.append( parsed.value() );
-  }
-  if ( rings.isEmpty() )
-    return paleo::Result<QVector<QPolygonF>>::error(
-        QStringLiteral( "sourcesink.invalid_wkt" ),
-        QStringLiteral( "无法解析 POLYGON WKT：%1" ).arg( wkt ) );
+        QStringLiteral( "sourcesink.invalid_wkt" ), QStringLiteral( "无法解析 POLYGON WKT：%1" ).arg( wkt ) );
+  const auto pRes = parsePolygonBody( body );
+  if ( !pRes ) return paleo::Result<QVector<QPolygonF>>::error( pRes.code(), pRes.message(), pRes.context() );
+  QVector<QPolygonF> rings{ pRes.value().exterior };
+  rings.append( pRes.value().holes );
   return paleo::Result<QVector<QPolygonF>>::ok( std::move( rings ) );
 }
 
 paleo::Result<QPolygonF> wktToPolygon( const QString &wkt )
 {
   const auto rings = wktToPolygonRings( wkt );
-  if ( !rings )
-    return paleo::Result<QPolygonF>::error( rings.code(), rings.message(), rings.context() );
-  return paleo::Result<QPolygonF>::ok( rings.value().first() );
+  return rings ? paleo::Result<QPolygonF>::ok( rings.value().first() )
+               : paleo::Result<QPolygonF>::error( rings.code(), rings.message(), rings.context() );
+}
+
+QString multiPolygonToWkt( const QVector<SinkPolygonPart> &parts )
+{
+  if ( parts.isEmpty() )
+    return QString();
+  QStringList polyStrs;
+  polyStrs.reserve( parts.size() );
+  for ( const SinkPolygonPart &part : parts )
+  {
+    const QPolygonF ext = closedRing( part.exterior );
+    if ( ext.size() < 4 )
+      continue;
+    QStringList ringStrs{ QStringLiteral( "(%1)" ).arg( ringToWktCoords( ext ) ) };
+    for ( const QPolygonF &hole : part.holes )
+    {
+      const QPolygonF ch = closedRing( hole );
+      if ( ch.size() >= 4 )
+        ringStrs.append( QStringLiteral( "(%1)" ).arg( ringToWktCoords( ch ) ) );
+    }
+    polyStrs.append( QStringLiteral( "(%1)" ).arg( ringStrs.join( QStringLiteral( ", " ) ) ) );
+  }
+  return polyStrs.isEmpty() ? QString() : QStringLiteral( "MULTIPOLYGON (%1)" ).arg( polyStrs.join( QStringLiteral( ", " ) ) );
+}
+
+paleo::Result<QVector<SinkPolygonPart>> wktToMultiPolygon( const QString &wkt )
+{
+  const QString trimmed = wkt.trimmed();
+  static const QRegularExpression polyRe(
+      QStringLiteral( R"(^\s*POLYGON\s*(?:Z|M|ZM)?\s*\((.+)\)\s*$)" ),
+      QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption );
+  const QRegularExpressionMatch pm = polyRe.match( trimmed );
+  if ( pm.hasMatch() )
+  {
+    const auto pRes = parsePolygonBody( pm.captured( 1 ) );
+    if ( !pRes )
+      return paleo::Result<QVector<SinkPolygonPart>>::error( pRes.code(), pRes.message(), pRes.context() );
+    return paleo::Result<QVector<SinkPolygonPart>>::ok( { pRes.value() } );
+  }
+
+  static const QRegularExpression multiRe(
+      QStringLiteral( R"(^\s*MULTIPOLYGON\s*(?:Z|M|ZM)?\s*\((.+)\)\s*$)" ),
+      QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption );
+  const QRegularExpressionMatch mm = multiRe.match( trimmed );
+  if ( !mm.hasMatch() )
+    return paleo::Result<QVector<SinkPolygonPart>>::error(
+        QStringLiteral( "sourcesink.invalid_wkt" ),
+        QStringLiteral( "无法解析 POLYGON/MULTIPOLYGON WKT：%1" ).arg( wkt ) );
+
+  const QString body = mm.captured( 1 );
+  QVector<SinkPolygonPart> parts;
+  int depth = 0;
+  int partStart = -1;
+  for ( int i = 0; i < body.size(); ++i )
+  {
+    if ( body[i] == QLatin1Char( '(' ) )
+    {
+      if ( depth == 0 )
+        partStart = i + 1;
+      ++depth;
+    }
+    else if ( body[i] == QLatin1Char( ')' ) )
+    {
+      --depth;
+      if ( depth < 0 )
+        return paleo::Result<QVector<SinkPolygonPart>>::error(
+            QStringLiteral( "sourcesink.invalid_wkt" ), QStringLiteral( "MULTIPOLYGON 括号不匹配" ) );
+      if ( depth == 0 && partStart >= 0 )
+      {
+        const auto pRes = parsePolygonBody( body.mid( partStart, i - partStart ) );
+        if ( !pRes )
+          return paleo::Result<QVector<SinkPolygonPart>>::error(
+              pRes.code(), pRes.message(), pRes.context() );
+        parts.append( pRes.value() );
+        partStart = -1;
+      }
+    }
+  }
+  if ( depth != 0 || parts.isEmpty() )
+    return paleo::Result<QVector<SinkPolygonPart>>::error(
+        QStringLiteral( "sourcesink.invalid_wkt" ), QStringLiteral( "MULTIPOLYGON WKT 为空或括号不匹配" ) );
+  return paleo::Result<QVector<SinkPolygonPart>>::ok( std::move( parts ) );
 }
 
 QJsonObject toJson( const SystemDocument &doc )
 {
   QJsonObject root;
-  root.insert( QStringLiteral( "schemaVersion" ), doc.schemaVersion );
+  root.insert( QStringLiteral( "schemaVersion" ), doc.schemaVersion > 0 ? kSchemaVersion : kSchemaVersion );
   root.insert( QStringLiteral( "title" ), doc.title );
   root.insert( QStringLiteral( "crsWkt" ), doc.crsWkt );
 
@@ -525,36 +748,42 @@ QJsonObject toJson( const SystemDocument &doc )
     QJsonObject o;
     o.insert( QStringLiteral( "id" ), k.id );
     o.insert( QStringLiteral( "name" ), k.name );
-    QJsonArray ringArr;
-    for ( const QPointF &pt : closedRing( k.polygon ) )
+    const QVector<SinkPolygonPart> parts = effectiveSinkParts( k );
+    QJsonArray partsArr;
+    for ( const SinkPolygonPart &part : parts )
     {
-      QJsonArray xy;
-      xy.append( pt.x() );
-      xy.append( pt.y() );
-      ringArr.append( xy );
-    }
-    o.insert( QStringLiteral( "polygon" ), ringArr );
-    if ( !k.holes.isEmpty() )
-    {
-      QJsonArray holesArr;
-      for ( const QPolygonF &hole : k.holes )
+      QJsonObject partObj;
+      partObj.insert( QStringLiteral( "exterior" ), encodeRingJson( part.exterior ) );
+      if ( !part.holes.isEmpty() )
       {
-        QJsonArray hArr;
-        for ( const QPointF &pt : closedRing( hole ) )
-        {
-          QJsonArray xy;
-          xy.append( pt.x() );
-          xy.append( pt.y() );
-          hArr.append( xy );
-        }
-        holesArr.append( hArr );
+        QJsonArray holesArr;
+        for ( const QPolygonF &hole : part.holes )
+          holesArr.append( encodeRingJson( hole ) );
+        partObj.insert( QStringLiteral( "holes" ), holesArr );
       }
-      o.insert( QStringLiteral( "holes" ), holesArr );
+      partsArr.append( partObj );
     }
+    o.insert( QStringLiteral( "parts" ), partsArr );
+    const QPolygonF compatRing = parts.isEmpty() ? closedRing( k.polygon ) : parts.first().exterior;
+    o.insert( QStringLiteral( "polygon" ), encodeRingJson( compatRing ) );
     if ( !k.linkId.isEmpty() ) o.insert( QStringLiteral( "linkId" ), k.linkId );
     if ( !k.note.isEmpty() ) o.insert( QStringLiteral( "note" ), k.note );
     if ( !k.fillColorHex.isEmpty() ) o.insert( QStringLiteral( "fillColorHex" ), k.fillColorHex );
     if ( !k.strokeColorHex.isEmpty() ) o.insert( QStringLiteral( "strokeColorHex" ), k.strokeColorHex );
+    if ( k.origin.isPaleogeographicMap() )
+    {
+      QJsonObject orig;
+      orig.insert( QStringLiteral( "kind" ), sinkOriginKindToString( k.origin.kind ) );
+      orig.insert( QStringLiteral( "mapAssetId" ), k.origin.mapAssetId );
+      if ( !k.origin.mapTitle.isEmpty() ) orig.insert( QStringLiteral( "mapTitle" ), k.origin.mapTitle );
+      if ( !k.origin.mapVersionId.isEmpty() ) orig.insert( QStringLiteral( "mapVersionId" ), k.origin.mapVersionId );
+      if ( !k.origin.featureUid.isEmpty() ) orig.insert( QStringLiteral( "featureUid" ), k.origin.featureUid );
+      if ( !k.origin.faciesCode.isEmpty() ) orig.insert( QStringLiteral( "faciesCode" ), k.origin.faciesCode );
+      if ( !k.origin.faciesName.isEmpty() ) orig.insert( QStringLiteral( "faciesName" ), k.origin.faciesName );
+      orig.insert( QStringLiteral( "originStale" ), k.origin.originStale );
+      if ( !k.origin.staleReason.isEmpty() ) orig.insert( QStringLiteral( "staleReason" ), k.origin.staleReason );
+      o.insert( QStringLiteral( "origin" ), orig );
+    }
     sinksArr.append( o );
   }
   root.insert( QStringLiteral( "sinks" ), sinksArr );
@@ -568,7 +797,7 @@ paleo::Result<SystemDocument> fromJson( const QJsonObject &obj )
   if ( sv < 1 )
     return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_schema" ),
                                                  QStringLiteral( "源汇 JSON schemaVersion 无效" ) );
-  doc.schemaVersion = sv;
+  doc.schemaVersion = kSchemaVersion; // 读取 v1/v2 时自动升级到 v3
   doc.title = obj.value( QStringLiteral( "title" ) ).toString();
   doc.crsWkt = obj.value( QStringLiteral( "crsWkt" ) ).toString();
 
@@ -643,42 +872,86 @@ paleo::Result<SystemDocument> fromJson( const QJsonObject &obj )
     SinkFeature k;
     k.id = o.value( QStringLiteral( "id" ) ).toString();
     k.name = o.value( QStringLiteral( "name" ) ).toString();
-    for ( const QJsonValue &ptVal : o.value( QStringLiteral( "polygon" ) ).toArray() )
-    {
-      const QJsonArray xy = ptVal.toArray();
-      if ( xy.size() < 2 || !xy[0].isDouble() || !xy[1].isDouble() )
-        return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_json" ),
-                                                     QStringLiteral( "sink 多边形顶点格式错误" ) );
-      k.polygon.append( QPointF( xy[0].toDouble(), xy[1].toDouble() ) );
-    }
-    k.polygon = closedRing( k.polygon );
-    const QJsonValue holesVal = o.value( QStringLiteral( "holes" ) );
-    if ( !holesVal.isUndefined() && !holesVal.isNull() )
-    {
+    const auto decodeHoles = []( const QJsonValue &holesVal,
+                                 QVector<QPolygonF> *out ) -> paleo::VoidResult {
+      if ( holesVal.isUndefined() || holesVal.isNull() )
+        return paleo::VoidResult::ok( {} );
       if ( !holesVal.isArray() )
-        return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_json" ),
-                                                     QStringLiteral( "sink holes 不是数组" ) );
+        return paleo::VoidResult::error( QStringLiteral( "sourcesink.invalid_json" ),
+                                         QStringLiteral( "sink holes 不是数组" ) );
       for ( const QJsonValue &holeVal : holesVal.toArray() )
       {
         if ( !holeVal.isArray() )
-          return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_json" ),
-                                                       QStringLiteral( "sink hole 不是顶点数组" ) );
-        QPolygonF hole;
-        for ( const QJsonValue &ptVal : holeVal.toArray() )
-        {
-          const QJsonArray xy = ptVal.toArray();
-          if ( xy.size() < 2 || !xy[0].isDouble() || !xy[1].isDouble() )
-            return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_json" ),
-                                                         QStringLiteral( "sink 孔洞顶点格式错误" ) );
-          hole.append( QPointF( xy[0].toDouble(), xy[1].toDouble() ) );
-        }
-        k.holes.append( closedRing( hole ) );
+          return paleo::VoidResult::error( QStringLiteral( "sourcesink.invalid_json" ),
+                                           QStringLiteral( "sink hole 不是顶点数组" ) );
+        const auto holeRes = decodeRingJson( holeVal.toArray() );
+        if ( !holeRes )
+          return paleo::VoidResult::error( holeRes.code(), holeRes.message() );
+        out->append( holeRes.value() );
       }
+      return paleo::VoidResult::ok( {} );
+    };
+
+    const QJsonValue partsVal = o.value( QStringLiteral( "parts" ) );
+    if ( !partsVal.isUndefined() && !partsVal.isNull() )
+    {
+      if ( !partsVal.isArray() )
+        return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_json" ),
+                                                     QStringLiteral( "sink parts 不是数组" ) );
+      const QJsonArray partsArr = partsVal.toArray();
+      QVector<SinkPolygonPart> parts;
+      parts.reserve( partsArr.size() );
+      for ( const QJsonValue &partVal : partsArr )
+      {
+        if ( !partVal.isObject() )
+          return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_json" ),
+                                                       QStringLiteral( "sink part 不是对象" ) );
+        const QJsonObject partObj = partVal.toObject();
+        const QJsonValue extVal = partObj.value( QStringLiteral( "exterior" ) );
+        if ( !extVal.isArray() )
+          return paleo::Result<SystemDocument>::error( QStringLiteral( "sourcesink.invalid_json" ),
+                                                       QStringLiteral( "sink part exterior 不是数组" ) );
+        const auto extRes = decodeRingJson( extVal.toArray() );
+        if ( !extRes )
+          return paleo::Result<SystemDocument>::error( extRes.code(), extRes.message() );
+        SinkPolygonPart part;
+        part.exterior = extRes.value();
+        const auto holesRes = decodeHoles( partObj.value( QStringLiteral( "holes" ) ), &part.holes );
+        if ( !holesRes )
+          return paleo::Result<SystemDocument>::error( holesRes.code(), holesRes.message() );
+        parts.append( std::move( part ) );
+      }
+      setSinkParts( &k, parts );
+    }
+    else
+    {
+      const auto extRes = decodeRingJson( o.value( QStringLiteral( "polygon" ) ).toArray() );
+      if ( !extRes )
+        return paleo::Result<SystemDocument>::error( extRes.code(), extRes.message() );
+      SinkPolygonPart part{ extRes.value(), {} };
+      const auto holesRes = decodeHoles( o.value( QStringLiteral( "holes" ) ), &part.holes );
+      if ( !holesRes )
+        return paleo::Result<SystemDocument>::error( holesRes.code(), holesRes.message() );
+      setSinkParts( &k, { std::move( part ) } );
     }
     k.linkId = o.value( QStringLiteral( "linkId" ) ).toString();
     k.note = o.value( QStringLiteral( "note" ) ).toString();
     k.fillColorHex = o.value( QStringLiteral( "fillColorHex" ) ).toString();
     k.strokeColorHex = o.value( QStringLiteral( "strokeColorHex" ) ).toString();
+    const QJsonValue origVal = o.value( QStringLiteral( "origin" ) );
+    if ( origVal.isObject() )
+    {
+      const QJsonObject orig = origVal.toObject();
+      k.origin.kind = sinkOriginKindFromString( orig.value( QStringLiteral( "kind" ) ).toString() );
+      k.origin.mapAssetId = orig.value( QStringLiteral( "mapAssetId" ) ).toString();
+      k.origin.mapTitle = orig.value( QStringLiteral( "mapTitle" ) ).toString();
+      k.origin.mapVersionId = orig.value( QStringLiteral( "mapVersionId" ) ).toString();
+      k.origin.featureUid = orig.value( QStringLiteral( "featureUid" ) ).toString();
+      k.origin.faciesCode = orig.value( QStringLiteral( "faciesCode" ) ).toString();
+      k.origin.faciesName = orig.value( QStringLiteral( "faciesName" ) ).toString();
+      k.origin.originStale = orig.value( QStringLiteral( "originStale" ) ).toBool( false );
+      k.origin.staleReason = orig.value( QStringLiteral( "staleReason" ) ).toString();
+    }
     const auto vr = validateSink( k );
     if ( !vr )
       return paleo::Result<SystemDocument>::error( vr.code(), vr.message() );

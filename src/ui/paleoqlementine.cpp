@@ -747,6 +747,7 @@ namespace
         pal.setColor(QPalette::Inactive, QPalette::Text, t.textMuted);
         pal.setColor(QPalette::Disabled, QPalette::Text, t.textDisabled);
         w->setPalette(pal);
+        w->update();
         break;
       }
       case RoleKind::SectionTitle:
@@ -762,6 +763,7 @@ namespace
         pal.setColor(QPalette::Inactive, QPalette::Text, t.text);
         pal.setColor(QPalette::Disabled, QPalette::Text, t.textDisabled);
         w->setPalette(pal);
+        w->update();
         break;
       }
       case RoleKind::Text:

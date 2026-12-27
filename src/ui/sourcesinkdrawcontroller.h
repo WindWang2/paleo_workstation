@@ -13,6 +13,7 @@
 
 class DataCatalog;
 class QgisCanvasController;
+class QgisEditingService;
 class QgisLayerService;
 class QWidget;
 
@@ -32,7 +33,9 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
 
     void bindProject( DataCatalog *catalog, const QString &projectDir,
                       QgisCanvasController *canvasCtl,
-                      QgisLayerService *layerSvc = nullptr );
+                      QgisLayerService *layerSvc = nullptr,
+                      QgisEditingService *editingSvc = nullptr );
+    void setEditingService( QgisEditingService *editingSvc );
     paleo::VoidResult setReadOnly( bool readOnly );
     bool isReadOnly() const;
 
@@ -72,6 +75,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkDrawController : public QObject
     int refreshOriginStaleStates();
     paleo::VoidResult realignSourceToOrigin( const QString &sourceId );
     paleo::VoidResult jumpToSourceOrigin( const QString &sourceId );
+    paleo::Result<QStringList> importSinksFromSelectedFacies( QWidget *parent = nullptr );
     paleo::Result<CommitResult> commitVersion();
     paleo::Result<CommitResult> publishVersion( bool registerMapExport = true );
     paleo::Result<QStringList> exportVector( const QString &destPath, const QString &format ) const;

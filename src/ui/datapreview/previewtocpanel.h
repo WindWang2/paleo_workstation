@@ -10,31 +10,39 @@ class QLabel;
 #include "../../qgis/previewrasteranalysis.h"
 
 #include <functional>
+#include <memory>
 
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
-class QListWidget;
+class QLineEdit;
 class QPushButton;
 class QSlider;
 class QStackedWidget;
+class QgsLayerTree;
+class QgsLayerTreeGroup;
+class QgsLayerTreeLayer;
+class QgsLayerTreeModel;
+class QgsLayerTreeView;
+class QgsMapCanvas;
 class QgsMapLayer;
 class QgsRasterLayer;
 class QgsVectorLayer;
 
-// ui/datapreview/previewtocpanel — 预览迷你 TOC 与符号快调（P2 D4.x）。
-// 图层列表（可见性开关 + 拖拽排序，预览层序独立）+ 每层透明度/混合模式 +
-// 栅格符号快调（色带/拉伸/反转，即时应用）+ 矢量符号快调（分类字段/单色）
-// + 图层属性速览（源路径/类型/范围/单元大小）+ 图层移除（不动 catalog）+
-// 图例区（D2.4，相图分类图例）。TOC 状态经 PreviewStateMemory 随资产记忆
-//（D4.7）。
+// ui/datapreview/previewtocpanel — 预览图层管理（真实 QGIS QgsLayerTreeView）与符号快调。
+// 私有 QgsLayerTree + QgsLayerTreeModel + QgsLayerTreeView（组、图例、拖拽排序、筛选、
+// 工具条与 QGIS 默认右键菜单）+ 栅格/矢量快调 + 透明度/混合 + 图例 + PreviewStateMemory。
 class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewTocPanel : public QWidget
 {
     Q_OBJECT
   public:
     explicit PreviewTocPanel( QWidget *parent = nullptr );
+    ~PreviewTocPanel() override;
     void setTaskService(PaleoTaskService *tasks) { m_tasks = tasks; }
+    void setCanvas( QgsMapCanvas *canvas );
+    QgsLayerTreeView *treeView() const { return m_treeView; }
+    QgsLayerTree *layerTreeRoot() const { return m_root.get(); }
 
     // assetKey 非空时启用状态记忆（层名键）。
     void setAssetKey( const QString &assetKey );
@@ -93,21 +101,33 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewTocPanel : public QWidget
       double opacity = 1.0; // 滑杆当前值（0..1；D4.7 随资产记忆）
     };
     void rebuildList();
-    // 拖拽后按条目上的旧行号重排 m_rows，再把 UserRole 写成新视觉行号。
-    // 不回写的话，第二次拖拽仍用第一次之前的行号索引已经换过序的 m_rows。
-    void syncRowsFromListOrder();
+    void setupLayerTree( QWidget *parent, class QVBoxLayout *lay );
+    QWidget *buildTreeToolbar();
+    void showContextMenu( const QPoint &pos );
+    void queueOrderSync();
+    void syncOrderFromTree();
+    void applyFilter();
+    bool filterGroup( QgsLayerTreeGroup *group, const QString &needle );
+    void moveCurrentNode( int targetRow );
+    int currentNodeIndex( int *outCount = nullptr ) const;
+    RowInfo *findRow( const QgsMapLayer *layer );
+    const RowInfo *findRow( const QgsMapLayer *layer ) const;
     void rebuildQuickPanel();
     void applyRasterStyle( QgsRasterLayer *rl );
     void applyVectorStyle( QgsVectorLayer *vl );
-    // 透明度滑杆：记账（row.opacity，D4.7 记忆）+ 让宿主刷画布透明度。
     void applyOpacityFromSlider( int value );
 
     QString m_assetKey;
     QList<RowInfo> m_rows; // index 0 = 顶
     QVector<LegendEntry> m_legendEntries;
 
-    QListWidget *m_list = nullptr;
+    std::unique_ptr<QgsLayerTree> m_root;
+    QgsLayerTreeModel *m_model = nullptr;
+    QgsLayerTreeView *m_treeView = nullptr;
+    QgsMapCanvas *m_canvas = nullptr;
+    QLineEdit *m_filterEdit = nullptr;
     QLabel *m_listEmptyLabel = nullptr; // goal/ui-experience-polish：TOC 空态指引（PaleoEmptyStateLabel）
+    bool m_orderSyncQueued = false;
     QStackedWidget *m_quickPanel = nullptr;
     QLabel *m_propsLabel = nullptr;
     QWidget *m_legendBox = nullptr;

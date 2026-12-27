@@ -3,7 +3,6 @@
 #include "datapreviewtabs_internal.h"
 
 #include "officepreviewwidget.h"
-#include "../../workflow/officepreviewsession.h"  // OfficePreviewSession::supports/commitEdit
 #include <QFileDialog>
 #include <QPdfDocument>
 #include <QPdfView>
@@ -129,23 +128,12 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
     return host;
   }
 
-  // Office 原件交给本机编辑页。SHA 在后台核对。编辑结果另存为
-  // DERIVED 版本，不覆盖 RAW，也不生成 PDF。
-  if (OfficePreviewSession::supports(abs))
+  // Office / PDF 原件走轻量原生 C++/Qt 预览（无 WebEngine、无外部编辑器）。
+  if (OfficePreviewWidget::supports(abs))
   {
     auto *office = new OfficePreviewWidget(
         abs, sourceVersion.managed ? QString() : sourceVersion.sha256, host,
         m_doc ? m_doc->taskService() : nullptr, cat->refusesWrites() ? QString() : cat->projectDir());
-    const QString &editAsset = assetId; // 引用绑定：lambda 捕获时才拷一份
-    const QString editParent = sourceVersion.id;
-    connect(office, &OfficePreviewWidget::editSaved, host, [this, office, editAsset, editParent](const QString &saved) {
-      if (!m_doc || !m_doc->catalogQuery()) return;
-      QString error;
-      if (OfficePreviewSession::commitEdit(m_doc, editAsset, editParent, saved, &error))
-        office->showMessage(tr("已另存为工程中的新版本，原件未改"));
-      else
-        office->showMessage(error, true);
-    });
     lay->addWidget(office, 1);
     return host;
   }
@@ -176,7 +164,7 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
   if (asset.type == QLatin1String("document") || (asset.type == "paleogeographic_map" && v.extra.value("source_type") == "document"))
     return buildReferenceDocumentContent(abs, host, lay);
 
-  // SpreadsheetML XML 保留原生数据表；xls/xlsx 已由 Calligra 直接预览。
+  // SpreadsheetML XML 保留原生数据表；xls/xlsx 走原生表格/元信息预览。
   if (asset.type == QLatin1String("outsource_workbook")) {
     if (abs.endsWith(QLatin1String(".xml"), Qt::CaseInsensitive))
       return buildAuxiliaryXmlContent(abs, assetId, host, lay, sourceVersion.managed ? QString() : sourceVersion.sha256);
@@ -252,7 +240,7 @@ QString DataPreviewTabs::externalShaGateError(const QString &assetId,
     return QString();
   const CatalogAsset asset = cat->assetById(assetId);
   const bool shaCheckedElsewhere =
-      OfficePreviewSession::supports(abs) ||
+      OfficePreviewWidget::supports(abs) ||
       versionExtra.value(QStringLiteral("logCompositeTemplate")).toBool() ||
       (abs.endsWith(QLatin1String(".xml"), Qt::CaseInsensitive) &&
        (auxOnly || asset.type == QLatin1String("unknown") ||

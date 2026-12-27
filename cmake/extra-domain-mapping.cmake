@@ -550,13 +550,12 @@ add_library(paleo_ui_edittools_obj OBJECT)
 
 target_sources(paleo_ui_edittools_obj PRIVATE
   src/ui/edittools/editingtoolbar.cpp
+  src/ui/edittools/editingtoolbar_native.cpp
   src/ui/edittools/editingsnappingstrip.cpp
   src/ui/edittools/editingtoolbar_partition.cpp
   src/ui/edittools/editingtoolbar_shortcuts.cpp
   src/ui/edittools/editingtools.cpp
   src/ui/edittools/editingundostack.cpp
-  src/ui/edittools/vertexpartitionvalidation.cpp
-  src/ui/edittools/vertexeditortools.cpp
   src/ui/maptools/paleomaptools.cpp
   src/ui/maptools/paleoshapetools.cpp
 )
@@ -566,7 +565,6 @@ target_sources(paleo_ui_edittools_obj PRIVATE
   src/ui/edittools/editingsnappingstrip.h
   src/ui/edittools/editingtools.h
   src/ui/edittools/editingundostack.h
-  src/ui/edittools/vertexeditortools.h
   src/ui/maptools/paleomaptools.h
   src/ui/maptools/paleoshapetools.h
 )
@@ -581,6 +579,7 @@ target_link_libraries(paleo_ui_edittools_obj PUBLIC
     paleo_ui_notify
     paleo_ui_deps
     paleo_qgis_edit
+    paleo_qgis_editing
     paleo_services_runtime
     paleo_domain
     paleo_store

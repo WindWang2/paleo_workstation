@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #include "sourcesinkfeatureeditutils.h"
+#include "sourcesinkgeom_internal.h"
 
 #include <QVariant>
 #include <QUndoStack>
@@ -87,7 +88,9 @@ QgsFeature makeSinkSessionFeature(QgsVectorLayer *layer, const SinkFeature &sink
   setFieldIfPresent(feature, "note", sink.note);
   setFieldIfPresent(feature, "fill_hex", sink.fillColorHex);
   setFieldIfPresent(feature, "stroke_hex", sink.strokeColorHex);
-  feature.setGeometry(makeSourceSinkPolygonGeometry(sink.polygon, sink.holes));
+  qgis_detail::applySinkOriginToFeature(feature, sink.origin);
+  const bool asMulti = QgsWkbTypes::isMultiType(layer->wkbType());
+  feature.setGeometry(qgis_detail::sinkPartsToQgsGeometry(effectiveSinkParts(sink), asMulti));
   return feature;
 }
 

@@ -152,6 +152,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/dialogs/coreimageviewer.cpp
   src/ui/dialogs/provisionalregistrationdialog.cpp
   src/ui/workspace/viewinteractionbanner.cpp
+  src/ui/workspace/openviewspanel.cpp
   src/ui/workspace/viewinstancebudget.cpp
   src/ui/workspace/viewoutlinehost.cpp
   src/ui/workspace/workspacecontextbar.cpp

@@ -6,6 +6,8 @@
 #include "catalog/sourcesinkstore.h"
 #include "workflow/sourcesinkworkflow.h"
 
+#include <gdal.h>
+#include <ogr_api.h>
 #include <QDir>
 #include <QFileInfo>
 #include <QTemporaryDir>
@@ -280,6 +282,148 @@ class TstSourceSinkWorkflow : public QObject
       QCOMPARE( wf.document().sources[0].point, QPointF( 160.0, 240.0 ) );
       QVERIFY( !wf.document().sources[0].origin.originStale );
       QVERIFY( wf.document().sources[0].origin.staleReason.isEmpty() );
+    }
+
+    void legacyV2WorkingCopyUpgradesOnOpenAndSupportsMultiPolygonCommit()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString projDir = tmp.path();
+      DataCatalog cat;
+      QVERIFY( cat.open( projDir ) );
+
+      SequenceFramework::Framework fw;
+      fw.name = QStringLiteral( "默认格架" );
+      SequenceFramework::FrameworkUnit u;
+      u.id = QStringLiteral( "sfu-v2" );
+      u.name = QStringLiteral( "D61" );
+      u.level = SequenceFramework::UnitLevel::Sequence;
+      fw.units = { u };
+      SequenceFramework::FrameworkStore fwStore( &cat, projDir );
+      QString err;
+      QVERIFY2( fwStore.save( fw, &err ), qPrintable( err ) );
+
+      // Seed a v2 asset + legacy wkbPolygon working copy on disk
+      SourceSink::SourceSinkStore store( &cat, projDir );
+      SourceSink::SystemDocument seed;
+      seed.title = QStringLiteral( "D61 源汇" );
+      seed.crsWkt = DataCatalog::localGridCrsWkt();
+      seed.binding.unitId = u.id;
+      seed.binding.unitPath = QStringLiteral( "D61" );
+      const auto saveRes = store.saveVersion( QString(), seed, QStringLiteral( "DERIVED" ) );
+      QVERIFY2( saveRes.hasValue(), qPrintable( saveRes.message() ) );
+
+      const QString workingPath = store.workingCopyPath( u.id );
+      QDir().mkpath( QFileInfo( workingPath ).absolutePath() );
+      GDALDriverH drv = GDALGetDriverByName( "GPKG" );
+      GDALDatasetH ds = GDALCreate( drv, workingPath.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr );
+      QVERIFY( ds != nullptr );
+      OGRLayerH snkL = GDALDatasetCreateLayer( ds, "sinks", nullptr, wkbPolygon, nullptr );
+      for ( const char *fn : { "feature_id", "name", "link_id", "note", "fill_hex", "stroke_hex" } )
+      {
+        OGRFieldDefnH fd = OGR_Fld_Create( fn, OFTString );
+        QVERIFY( OGR_L_CreateField( snkL, fd, TRUE ) == OGRERR_NONE );
+        OGR_Fld_Destroy( fd );
+      }
+      OGRFeatureH f = OGR_F_Create( OGR_L_GetLayerDefn( snkL ) );
+      OGR_F_SetFieldString( f, OGR_F_GetFieldIndex( f, "feature_id" ), "snk-1" );
+      OGR_F_SetFieldString( f, OGR_F_GetFieldIndex( f, "name" ), "旧汇" );
+      OGRGeometryH poly = OGR_G_CreateGeometry( wkbPolygon );
+      OGRGeometryH ext = OGR_G_CreateGeometry( wkbLinearRing );
+      for ( const QPointF &pt : QVector<QPointF>{ { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 }, { 0, 0 } } )
+        OGR_G_AddPoint_2D( ext, pt.x(), pt.y() );
+      OGR_G_AddGeometryDirectly( poly, ext );
+      OGR_F_SetGeometryDirectly( f, poly );
+      QVERIFY( OGR_L_CreateFeature( snkL, f ) == OGRERR_NONE );
+      OGR_F_Destroy( f );
+      GDALClose( ds );
+      QVERIFY( SourceSink::SourceSinkStore::needsWorkingCopyUpgrade( workingPath ) );
+
+      SourceSink::SourceSinkWorkflow wf;
+      wf.setAutoSyncLayers( false );
+      wf.bindProject( &cat, projDir );
+      QVERIFY2( wf.openAsset( saveRes.value().assetId ).hasValue(), "openAsset upgrades v2" );
+      QVERIFY( !SourceSink::SourceSinkStore::needsWorkingCopyUpgrade( workingPath ) );
+
+      // Add a multi-part sink with hole and commit
+      SourceSink::SinkPolygonPart p1;
+      p1.exterior = QPolygonF{ { 200, 0 }, { 300, 0 }, { 300, 100 }, { 200, 100 } };
+      p1.holes = { QPolygonF{ { 220, 20 }, { 250, 20 }, { 250, 50 }, { 220, 50 } } };
+      QVERIFY2( wf.addSinkParts( { p1 }, QStringLiteral( "新多孔汇" ) ).hasValue(), "addSinkParts" );
+      QVERIFY2( wf.commitVersion().hasValue(), "commitVersion" );
+
+      SourceSink::SourceSinkWorkflow wf2;
+      wf2.setAutoSyncLayers( false );
+      wf2.bindProject( &cat, projDir );
+      QVERIFY2( wf2.openAsset( saveRes.value().assetId ).hasValue(), "reopen" );
+      QCOMPARE( wf2.document().sinks.size(), 2 );
+      QCOMPARE( wf2.document().sinks[1].parts[0].holes.size(), 1 );
+    }
+
+    void faciesOriginMarksStaleOnNewMapVersionWithoutMutatingGeometry()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString projDir = tmp.path();
+      DataCatalog cat;
+      QVERIFY( cat.open( projDir ) );
+
+      SequenceFramework::Framework fw;
+      fw.name = QStringLiteral( "默认格架" );
+      SequenceFramework::FrameworkUnit u;
+      u.id = QStringLiteral( "sfu-st" );
+      u.name = QStringLiteral( "D61" );
+      u.level = SequenceFramework::UnitLevel::Sequence;
+      fw.units = { u };
+      SequenceFramework::FrameworkStore fwStore( &cat, projDir );
+      QString err;
+      QVERIFY2( fwStore.save( fw, &err ), qPrintable( err ) );
+
+      CatalogAsset mapAsset;
+      mapAsset.id = QStringLiteral( "map-d61" );
+      mapAsset.type = QStringLiteral( "paleogeographic_map" );
+      mapAsset.format = QStringLiteral( "gpkg" );
+      mapAsset.displayName = QStringLiteral( "D61相图" );
+      QVERIFY( cat.addAsset( mapAsset ) );
+      CatalogVersion v1;
+      v1.id = QStringLiteral( "mv-1" );
+      v1.assetId = mapAsset.id;
+      v1.stage = QStringLiteral( "DERIVED" );
+      v1.versionNumber = 1;
+      QVERIFY( cat.addVersion( v1 ) );
+
+      SourceSink::SourceSinkWorkflow wf;
+      wf.setAutoSyncLayers( false );
+      wf.bindProject( &cat, projDir );
+      QVERIFY2( wf.createOrOpenForUnit( u.id ).hasValue(), "create" );
+
+      SourceSink::SinkPolygonPart p1;
+      p1.exterior = QPolygonF{ { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } };
+      p1.holes = { QPolygonF{ { 20, 20 }, { 40, 20 }, { 40, 40 }, { 20, 40 } } };
+      SourceSink::SinkOriginProvenance origin;
+      origin.kind = SourceSink::SinkOriginKind::PaleogeographicMap;
+      origin.mapAssetId = mapAsset.id;
+      origin.mapTitle = mapAsset.displayName;
+      origin.mapVersionId = v1.id;
+      origin.featureUid = QStringLiteral( "f-1" );
+      origin.faciesCode = QStringLiteral( "201" );
+      QVERIFY2( wf.addSinkParts( { p1 }, QStringLiteral( "分流河道" ), origin ).hasValue(), "addSinkParts" );
+      QVERIFY( !wf.document().sinks[0].origin.originStale );
+
+      // Adding v2 triggers DataCatalog::changed -> marks sink stale without mutating geometry
+      CatalogVersion v2;
+      v2.id = QStringLiteral( "mv-2" );
+      v2.assetId = mapAsset.id;
+      v2.stage = QStringLiteral( "DERIVED" );
+      v2.versionNumber = 2;
+      v2.parentVersionIds = { v1.id };
+      QVERIFY( cat.addVersion( v2 ) );
+
+      QVERIFY( wf.document().sinks[0].origin.originStale );
+      QCOMPARE( wf.document().sinks[0].origin.staleReason, QStringLiteral( "version_updated" ) );
+      QCOMPARE( wf.document().sinks[0].parts.size(), 1 );
+      QCOMPARE( wf.document().sinks[0].parts[0].holes.size(), 1 );
+      QCOMPARE( wf.document().sinks[0].parts[0].exterior.first(), QPointF( 0, 0 ) );
     }
 };
 

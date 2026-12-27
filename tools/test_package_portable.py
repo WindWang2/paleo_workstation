@@ -52,29 +52,15 @@ class PortablePackageTests(unittest.TestCase):
             build.mkdir()
             for name in ("paleo.exe", "paleo_data_snapshot_worker.exe"):
                 (build / name).touch()
-            editor = build / "office-editor"
-            required = package.REPO_ROOT / "vendor" / "office-editor-required.txt"
-            for relative in required.read_text(encoding="utf-8").splitlines():
-                asset = editor / relative
-                asset.parent.mkdir(parents=True, exist_ok=True)
-                asset.write_bytes(b"fixture")
             marker = root / "existing-file"
             marker.write_text("keep", encoding="utf-8")
-            argv = ["package_portable.py", "--build-dir", str(build), "--out", str(root),
-                    "--office-editor", str(editor)]
+            argv = ["package_portable.py", "--build-dir", str(build), "--out", str(root)]
             with (patch.object(sys, "argv", argv),
                   patch("sys.stderr"), self.assertRaises(SystemExit) as error):
                 package.main()
             self.assertEqual(error.exception.code, 1)
             self.assertEqual(marker.read_text(encoding="utf-8"), "keep")
             self.assertTrue((build / "paleo.exe").is_file())
-
-    def test_missing_office_runtime_assets_are_rejected(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            (root / "index.html").write_bytes(b"index")
-            with self.assertRaisesRegex(ValueError, "Office 编辑组件缺失或不完整"):
-                package.office_editor_dir(root, str(root))
 
     def test_unicode_manifest_names_round_trip(self):
         with tempfile.TemporaryDirectory() as temp:

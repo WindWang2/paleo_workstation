@@ -13,6 +13,7 @@
 #include <QString>
 
 class QgisCanvasController;
+class QgisEditingService;
 class QgisLayerService;
 
 // qgis/ — 源汇系统 QGIS 图层加载、符号（源点箭头由 azimuthDeg 属性驱动、汇面样式）、
@@ -70,6 +71,8 @@ class PALEO_DATA_GIS_EXPORT SourceSinkCanvasToolHost : public QObject
     explicit SourceSinkCanvasToolHost( QObject *parent = nullptr );
     ~SourceSinkCanvasToolHost() override;
 
+    void setEditingService( QgisEditingService *editingSvc );
+
     paleo::VoidResult startSourceCapture( QgisCanvasController *canvasCtl,
                                           const QString &unitId = QString() );
     paleo::VoidResult startSinkCapture( QgisCanvasController *canvasCtl,
@@ -95,6 +98,7 @@ class PALEO_DATA_GIS_EXPORT SourceSinkCanvasToolHost : public QObject
     void sourceCapturedWithOrigin( const QPointF &localPoint, double azimuthDeg,
                                    const SourceSink::SourceOriginProvenance &origin );
     void sinkCaptured( const QPolygonF &localPolygon );
+    void sinkPartsCaptured( const QVector<SourceSink::SinkPolygonPart> &localParts );
     void captureAborted();
     void captureError( const QString &message );
     void editAzimuthChanged( const QString &sourceId, double azimuthDeg );

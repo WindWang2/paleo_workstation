@@ -206,8 +206,6 @@ def stage_linux_resources(files, prefix, data_root):
         "share/paleo/licenses/LICENSE",
         "share/paleo/licenses/NOTICE.md",
         "share/paleo/licenses/licensing.md",
-        "share/paleo/licenses/office-editor/NOTICE.txt",
-        "share/paleo/licenses/office-editor/ONLYOFFICE-NOTICE.txt",
     ):
         path = files.output / required
         if not path.is_file() or not path.stat().st_size:
@@ -248,24 +246,10 @@ def stage_ca_bundle(files, scratch: Path):
 
 
 def install_application(files: PackageFiles, build: Path, cache):
-    print(f"Installing application and Office assets from {build}", flush=True)
+    print(f"Installing application from {build}", flush=True)
     subprocess.run([cache["CMAKE_COMMAND"], "--install", str(build), "--prefix", str(files.output)],
                    check=True, timeout=1800, stdout=subprocess.DEVNULL, text=True,
                    stderr=subprocess.PIPE)
-    editor = files.output / "libexec/office-editor"
-    required = (REPO_ROOT / "vendor/office-editor-required.txt").read_text(encoding="utf-8").splitlines()
-    for name in required:
-        path = editor / name
-        if not path.is_file() or not path.resolve().is_relative_to(files.output) or not path.stat().st_size:
-            raise ValueError(f"Office editor installation is missing a local runtime asset: {name}")
-    for path in sorted(editor.rglob("*")):
-        if path.is_file():
-            name = path.relative_to(editor).as_posix()
-            sha = digest(path)
-            files.origins[path.relative_to(files.output).as_posix()] = {
-                "origin": "office-editor", "source": name, "sourceSha256": sha,
-                "size": path.stat().st_size, "sha256": sha,
-            }
 
 
 def stage_linux(files: PackageFiles, build: Path, scratch: Path):
@@ -334,8 +318,7 @@ def stage_linux(files: PackageFiles, build: Path, scratch: Path):
         relative = os.path.relpath(files.output / "lib", path.parent)
         run(["patchelf", "--set-rpath", f"$ORIGIN/{relative}", str(path)])
         rewritten.append(path)
-    files.write([*locks, *PI_LOCKS, "vendor/manifest.json", "vendor/office-editor-required.txt",
-                 "vendor/fetch-ranuts-document.sh", CERT_LOCK],
+    files.write([*locks, *PI_LOCKS, "vendor/manifest.json", CERT_LOCK],
                 rewritten)
 
 

@@ -132,6 +132,16 @@ WorkbenchTitleBar::WorkbenchTitleBar(QWidget *parent)
 
   h->addWidget(new ChromeDivider(Qt::Vertical, this));
 
+  auto *viewsBtn = makeTextToolBtn(tr("视图"), QStringLiteral("misc/items-list"), tr("已打开视图"), this);
+  viewsBtn->setObjectName(QStringLiteral("workbenchViewsButton"));
+  connect(viewsBtn, &QToolButton::clicked, this, &WorkbenchTitleBar::viewsRequested);
+  h->addWidget(viewsBtn);
+
+  auto *inspBtn = makeTextToolBtn(tr("检查器"), QStringLiteral("misc/task-soon"), tr("任务 / 属性 / 证据面板"), this);
+  inspBtn->setObjectName(QStringLiteral("workbenchInspectorButton"));
+  connect(inspBtn, &QToolButton::clicked, this, &WorkbenchTitleBar::inspectorRequested);
+  h->addWidget(inspBtn);
+
   auto *tasksBtn = makeTextToolBtn(tr("任务"), QStringLiteral("misc/task"), tr("任务面板"), this);
   tasksBtn->setObjectName(QStringLiteral("workbenchTasksButton"));
   connect(tasksBtn, &QToolButton::clicked, this, &WorkbenchTitleBar::tasksRequested);

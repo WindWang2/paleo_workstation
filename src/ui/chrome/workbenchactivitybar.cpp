@@ -30,6 +30,13 @@ public:
     setAccessibleName(text);
   }
 
+  void setIconName(const QString &iconName) {
+    if (m_iconName == iconName)
+      return;
+    m_iconName = iconName;
+    update();
+  }
+
 protected:
   void paintEvent(QPaintEvent *) override {
     const auto &t = PaleoTheme::tokens();
@@ -103,6 +110,13 @@ WorkbenchActivityBar::WorkbenchActivityBar(QWidget *parent)
 
   lay->addStretch(1);
 
+  m_sidebarToggleBtn = new ActivityButton(QStringLiteral("navigation/chevron-left"), tr("侧栏"), this);
+  m_sidebarToggleBtn->setObjectName(QStringLiteral("activityBar.dataToggle"));
+  m_sidebarToggleBtn->setToolTip(tr("收起左侧工区数据栏"));
+  connect(m_sidebarToggleBtn, &QAbstractButton::clicked, this,
+          &WorkbenchActivityBar::sidebarToggleRequested);
+  lay->addWidget(m_sidebarToggleBtn);
+
   auto *settingsBtn = new ActivityButton(QStringLiteral("misc/tool"), tr("设置"), this);
   settingsBtn->setObjectName(QStringLiteral("activityBar.settings"));
   settingsBtn->setCheckable(false);
@@ -158,6 +172,17 @@ void WorkbenchActivityBar::setActiveModule(const QString &moduleId) {
 
 void WorkbenchActivityBar::setHelpMenu(QMenu *menu) {
   m_helpMenu = menu;
+}
+
+void WorkbenchActivityBar::setSidebarExpanded(bool expanded) {
+  if (!m_sidebarToggleBtn)
+    return;
+  m_sidebarToggleBtn->setChecked(expanded);
+  static_cast<ActivityButton *>(m_sidebarToggleBtn)
+      ->setIconName(expanded ? QStringLiteral("navigation/chevron-left")
+                             : QStringLiteral("navigation/chevron-right"));
+  m_sidebarToggleBtn->setToolTip(expanded ? tr("收起左侧工区数据栏") : tr("展开左侧工区数据栏"));
+  m_sidebarToggleBtn->update();
 }
 
 } // namespace paleo::chrome

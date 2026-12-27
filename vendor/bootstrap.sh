@@ -53,8 +53,6 @@ if [ "$FETCH_ONLY" = 1 ]; then
   exit 0
 fi
 
-bash vendor/fetch-ranuts-document.sh --ensure
-
 echo "== build and selfcheck =="
 ./paleo-dev build
 ./paleo-dev selfcheck

@@ -128,6 +128,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewMapPage : public QWidget
     void discardStaleSnapshot();
     void onRenderStarted();
     void buildToolBar();
+    void bindSideDockToggle();
     void buildStatusBar();
     void rebuildBookmarkMenu();
     void updateNavActions();
@@ -153,7 +154,9 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewMapPage : public QWidget
 
     QMainWindow *m_dockWorkspace = nullptr;
     PaleoDockManager *m_dockManager = nullptr;
+    QDockWidget *m_sideDock = nullptr;
     QDockWidget *m_analysisDock = nullptr;
+    QAction *m_layersAction = nullptr;
     QToolBar *m_toolBar = nullptr;
     QWidget *m_toolBarRow = nullptr;    // 工具条 + 扩展按钮条并排容器
     QWidget *m_toolBarExt = nullptr;    // 扩展按钮条（QToolButton 直挂——

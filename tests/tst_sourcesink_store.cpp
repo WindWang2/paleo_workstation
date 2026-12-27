@@ -119,7 +119,7 @@ class TstSourceSinkStore : public QObject
       OGR_F_Destroy( f );
       OGRLayerH snkLayer = GDALDatasetGetLayerByName( ds, "sinks" );
       QVERIFY( snkLayer != nullptr );
-      QCOMPARE( wkbFlatten( OGR_L_GetGeomType( snkLayer ) ), wkbPolygon );
+      QCOMPARE( wkbFlatten( OGR_L_GetGeomType( snkLayer ) ), wkbMultiPolygon );
       GDALClose( ds );
 
       // 6. Export vector in GPKG / SHP / GeoJSON and verify azimuthDeg preserved
@@ -149,7 +149,7 @@ class TstSourceSinkStore : public QObject
       QCOMPARE( feats[0].toObject().value( QStringLiteral( "properties" ) ).toObject().value( QStringLiteral( "azimuthDeg" ) ).toDouble(),
                 145.0 );
       QCOMPARE( feats[1].toObject().value( QStringLiteral( "geometry" ) ).toObject().value( QStringLiteral( "type" ) ).toString(),
-                QStringLiteral( "Polygon" ) );
+                QStringLiteral( "MultiPolygon" ) );
 
       // 7. Delete unit from framework -> load marks stale while preserving unitPath
       fw.units.removeLast();
@@ -314,8 +314,10 @@ class TstSourceSinkStore : public QObject
       SourceSink::SinkFeature sink;
       sink.id = QStringLiteral( "snk-1" );
       sink.name = QStringLiteral( "环形洼槽" );
-      sink.polygon = QPolygonF{ { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } };
-      sink.holes.append( QPolygonF{ { 20, 20 }, { 80, 20 }, { 80, 80 }, { 20, 80 } } );
+      SourceSink::SinkPolygonPart holePart;
+      holePart.exterior = QPolygonF{ { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } };
+      holePart.holes.append( QPolygonF{ { 20, 20 }, { 80, 20 }, { 80, 80 }, { 20, 80 } } );
+      SourceSink::setSinkParts( &sink, { holePart } );
       holeDoc.sinks.append( sink );
 
       const QString holeGpkg = tmp.filePath( QStringLiteral( "hole.gpkg" ) );
@@ -324,11 +326,12 @@ class TstSourceSinkStore : public QObject
       const auto readHole = SourceSink::SourceSinkStore::readGpkg( holeGpkg );
       QVERIFY2( readHole.hasValue(), qPrintable( readHole.message() ) );
       QCOMPARE( readHole.value().sinks.size(), 1 );
-      QCOMPARE( readHole.value().sinks[0].holes.size(), 1 );
-      QCOMPARE( readHole.value().sinks[0].holes[0].size(), 5 );
+      QCOMPARE( readHole.value().sinks[0].parts.size(), 1 );
+      QCOMPARE( readHole.value().sinks[0].parts[0].holes.size(), 1 );
+      QCOMPARE( readHole.value().sinks[0].parts[0].holes[0].size(), 5 );
 
       // WKT 往返保留内环。
-      const QString wkt = SourceSink::polygonToWkt( sink.polygon, sink.holes );
+      const QString wkt = SourceSink::polygonToWkt( holePart.exterior, holePart.holes );
       const auto ringsRes = SourceSink::wktToPolygonRings( wkt );
       QVERIFY2( ringsRes.hasValue(), qPrintable( ringsRes.message() ) );
       QCOMPARE( ringsRes.value().size(), 2 );
@@ -358,6 +361,133 @@ class TstSourceSinkStore : public QObject
       const auto corruptRes = SourceSink::SourceSinkStore::readGpkg( corruptGpkg );
       QVERIFY( !corruptRes );
       QCOMPARE( corruptRes.code(), QStringLiteral( "sourcesink.meta_corrupt" ) );
+    }
+
+    void multiPolygonHolesAndSinkOriginRoundTripAndV2UpgradeDetection()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "汇多部件测试" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+      doc.binding.unitId = QStringLiteral( "sfu-mp" );
+      doc.binding.unitPath = QStringLiteral( "D61" );
+
+      SourceSink::SinkPolygonPart part1;
+      part1.exterior = QPolygonF{ { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } };
+      part1.holes = { QPolygonF{ { 20, 20 }, { 40, 20 }, { 40, 40 }, { 20, 40 } } };
+      SourceSink::SinkPolygonPart part2;
+      part2.exterior = QPolygonF{ { 150, 0 }, { 200, 0 }, { 200, 50 }, { 150, 50 } };
+
+      SourceSink::SinkFeature k;
+      k.id = QStringLiteral( "snk-1" );
+      k.name = QStringLiteral( "三角洲前缘" );
+      SourceSink::setSinkParts( &k, { part1, part2 } );
+      k.origin.kind = SourceSink::SinkOriginKind::PaleogeographicMap;
+      k.origin.mapAssetId = QStringLiteral( "asset-map-1" );
+      k.origin.mapTitle = QStringLiteral( "D61 相图" );
+      k.origin.mapVersionId = QStringLiteral( "ver-1" );
+      k.origin.featureUid = QStringLiteral( "fuid-7" );
+      k.origin.faciesCode = QStringLiteral( "105" );
+      k.origin.faciesName = QStringLiteral( "三角洲前缘" );
+      k.origin.originStale = true;
+      k.origin.staleReason = QStringLiteral( "version_updated" );
+      doc.sinks.append( k );
+
+      // GPKG round-trip
+      const QString gpkgV3 = tmp.filePath( QStringLiteral( "mp_v3.gpkg" ) );
+      QVERIFY2( SourceSink::SourceSinkStore::writeGpkg( gpkgV3, doc ).hasValue(), "writeGpkg v3" );
+      QVERIFY( !SourceSink::SourceSinkStore::needsWorkingCopyUpgrade( gpkgV3 ) );
+      const auto readV3 = SourceSink::SourceSinkStore::readGpkg( gpkgV3 );
+      QVERIFY2( readV3.hasValue(), qPrintable( readV3.message() ) );
+      QCOMPARE( readV3.value().schemaVersion, 3 );
+      QCOMPARE( readV3.value().sinks.size(), 1 );
+      const auto &rk = readV3.value().sinks[0];
+      QCOMPARE( rk.parts.size(), 2 );
+      QCOMPARE( rk.parts[0].holes.size(), 1 );
+      QCOMPARE( rk.parts[0].holes[0].size(), 5 );
+      QVERIFY( rk.origin.isPaleogeographicMap() );
+      QCOMPARE( rk.origin.mapAssetId, QStringLiteral( "asset-map-1" ) );
+      QCOMPARE( rk.origin.mapVersionId, QStringLiteral( "ver-1" ) );
+      QCOMPARE( rk.origin.featureUid, QStringLiteral( "fuid-7" ) );
+      QCOMPARE( rk.origin.faciesCode, QStringLiteral( "105" ) );
+      QVERIFY( rk.origin.originStale );
+      QCOMPARE( rk.origin.staleReason, QStringLiteral( "version_updated" ) );
+
+      // GeoJSON export preserves MultiPolygon, holes, and origin
+      const QString gjPath = tmp.filePath( QStringLiteral( "mp_v3.geojson" ) );
+      QVERIFY( SourceSink::SourceSinkStore::exportVector( doc, gjPath, QStringLiteral( "geojson" ) ).hasValue() );
+      QFile gj( gjPath );
+      QVERIFY( gj.open( QIODevice::ReadOnly ) );
+      const QJsonObject feat = QJsonDocument::fromJson( gj.readAll() ).object()
+                                   .value( QStringLiteral( "features" ) ).toArray().first().toObject();
+      const QJsonObject geom = feat.value( QStringLiteral( "geometry" ) ).toObject();
+      QCOMPARE( geom.value( QStringLiteral( "type" ) ).toString(), QStringLiteral( "MultiPolygon" ) );
+      QCOMPARE( geom.value( QStringLiteral( "coordinates" ) ).toArray().size(), 2 );
+      QCOMPARE( geom.value( QStringLiteral( "coordinates" ) ).toArray()[0].toArray().size(), 2 );
+      QCOMPARE( feat.value( QStringLiteral( "properties" ) ).toObject()
+                    .value( QStringLiteral( "origin" ) ).toObject()
+                    .value( QStringLiteral( "featureUid" ) ).toString(),
+                QStringLiteral( "fuid-7" ) );
+
+      // SHP export preserves MultiPolygon parts and hole ring
+      const QString shpBase = tmp.filePath( QStringLiteral( "mp_v3.shp" ) );
+      const auto shpRes = SourceSink::SourceSinkStore::exportVector( doc, shpBase, QStringLiteral( "shp" ) );
+      QVERIFY2( shpRes.hasValue(), qPrintable( shpRes.message() ) );
+      GDALDatasetH shpDs = GDALOpenEx( shpRes.value().first().toUtf8().constData(),
+                                       GDAL_OF_VECTOR | GDAL_OF_READONLY, nullptr, nullptr, nullptr );
+      QVERIFY( shpDs != nullptr );
+      OGRLayerH shpLayer = GDALDatasetGetLayer( shpDs, 0 );
+      OGRFeatureH shpFeat = OGR_L_GetNextFeature( shpLayer );
+      QVERIFY( shpFeat != nullptr );
+      OGRGeometryH shpGeom = OGR_F_GetGeometryRef( shpFeat );
+      QVERIFY( shpGeom != nullptr );
+      const auto shpFlat = wkbFlatten( OGR_G_GetGeometryType( shpGeom ) );
+      QVERIFY( shpFlat == wkbMultiPolygon || shpFlat == wkbPolygon );
+      if ( shpFlat == wkbMultiPolygon )
+        QCOMPARE( OGR_G_GetGeometryCount( shpGeom ), 2 );
+      OGR_F_Destroy( shpFeat );
+      GDALClose( shpDs );
+
+      // Synthetic legacy v2 GPKG (wkbPolygon sinks without origin_asset_id) triggers upgrade
+      const QString gpkgV2 = tmp.filePath( QStringLiteral( "ss_v2_legacy.gpkg" ) );
+      GDALDriverH drv = GDALGetDriverByName( "GPKG" );
+      QVERIFY( drv != nullptr );
+      GDALDatasetH ds = GDALCreate( drv, gpkgV2.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr );
+      QVERIFY( ds != nullptr );
+      OGRLayerH snkL = GDALDatasetCreateLayer( ds, "sinks", nullptr, wkbPolygon, nullptr );
+      QVERIFY( snkL != nullptr );
+      for ( const char *fn : { "feature_id", "name", "link_id", "note", "fill_hex", "stroke_hex" } )
+      {
+        OGRFieldDefnH fd = OGR_Fld_Create( fn, OFTString );
+        QVERIFY( OGR_L_CreateField( snkL, fd, TRUE ) == OGRERR_NONE );
+        OGR_Fld_Destroy( fd );
+      }
+      OGRFeatureH f = OGR_F_Create( OGR_L_GetLayerDefn( snkL ) );
+      OGR_F_SetFieldString( f, OGR_F_GetFieldIndex( f, "feature_id" ), "snk-1" );
+      OGR_F_SetFieldString( f, OGR_F_GetFieldIndex( f, "name" ), "旧汇" );
+      OGRGeometryH poly = OGR_G_CreateGeometry( wkbPolygon );
+      OGRGeometryH ext = OGR_G_CreateGeometry( wkbLinearRing );
+      for ( const QPointF &pt : QVector<QPointF>{ { 0, 0 }, { 50, 0 }, { 50, 50 }, { 0, 50 }, { 0, 0 } } )
+        OGR_G_AddPoint_2D( ext, pt.x(), pt.y() );
+      OGR_G_AddGeometryDirectly( poly, ext );
+      OGRGeometryH hole = OGR_G_CreateGeometry( wkbLinearRing );
+      for ( const QPointF &pt : QVector<QPointF>{ { 10, 10 }, { 20, 10 }, { 20, 20 }, { 10, 20 }, { 10, 10 } } )
+        OGR_G_AddPoint_2D( hole, pt.x(), pt.y() );
+      OGR_G_AddGeometryDirectly( poly, hole );
+      OGR_F_SetGeometryDirectly( f, poly );
+      QVERIFY( OGR_L_CreateFeature( snkL, f ) == OGRERR_NONE );
+      OGR_F_Destroy( f );
+      GDALClose( ds );
+
+      QVERIFY( SourceSink::SourceSinkStore::needsWorkingCopyUpgrade( gpkgV2 ) );
+      const auto readV2 = SourceSink::SourceSinkStore::readGpkg( gpkgV2 );
+      QVERIFY2( readV2.hasValue(), qPrintable( readV2.message() ) );
+      QCOMPARE( readV2.value().schemaVersion, 3 );
+      QCOMPARE( readV2.value().sinks.size(), 1 );
+      QCOMPARE( readV2.value().sinks[0].parts.size(), 1 );
+      QCOMPARE( readV2.value().sinks[0].parts[0].holes.size(), 1 );
     }
 };
 

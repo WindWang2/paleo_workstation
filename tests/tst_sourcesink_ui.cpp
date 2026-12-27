@@ -16,6 +16,7 @@
 #include "ui/pages/mappingreferencepanel.h"
 #include "ui/pages/mappingworkbenchpage.h"
 #include "ui/seismicsection/seismicsectionview.h"
+#include "ui/paleotheme.h"
 #include "ui/sourcesinkdrawcontroller.h"
 #include "ui/sourcesinkinspectorwidget.h"
 #include "ui/sourcesinkmarkerimportdialog.h"
@@ -94,6 +95,7 @@ class TstSourceSinkUi : public QObject
           QStringLiteral( "compose.sourcesink.new" ),
           QStringLiteral( "compose.sourcesink.drawSource" ),
           QStringLiteral( "compose.sourcesink.drawSink" ),
+          QStringLiteral( "compose.sourcesink.importSinkFromFacies" ),
           QStringLiteral( "compose.sourcesink.importFromSeismic" ),
           QStringLiteral( "compose.sourcesink.open" ),
           QStringLiteral( "compose.sourcesink.editAzimuth" ),
@@ -732,7 +734,11 @@ class TstSourceSinkUi : public QObject
       auto *realignBtn = insp.findChild<QPushButton *>( QStringLiteral( "ssInspectorRealignOriginBtn" ) );
       auto *delSrcBtn = insp.findChild<QPushButton *>( QStringLiteral( "ssInspectorDeleteSourceBtn" ) );
       auto *delSnkBtn = insp.findChild<QPushButton *>( QStringLiteral( "ssInspectorDeleteSinkBtn" ) );
-      QVERIFY( srcTree && snkTree && azSpin && applyBtn && provCard && jumpBtn && realignBtn && delSrcBtn && delSnkBtn );
+      auto *importFaciesBtn = insp.findChild<QPushButton *>( QStringLiteral( "ssInspectorImportFaciesBtn" ) );
+      auto *sinkDetail = insp.findChild<QLabel *>( QStringLiteral( "ssInspectorSinkDetail" ) );
+      QVERIFY( srcTree && snkTree && azSpin && applyBtn && provCard && jumpBtn && realignBtn &&
+               delSrcBtn && delSnkBtn && importFaciesBtn && sinkDetail );
+      QVERIFY( importFaciesBtn->isEnabled() );
       QCOMPARE( srcTree->topLevelItemCount(), 1 );
       QCOMPARE( snkTree->topLevelItemCount(), 1 );
       QVERIFY( !provCard->isHidden() );
@@ -760,9 +766,62 @@ class TstSourceSinkUi : public QObject
       insp.runTopologyCheck();
       QCOMPARE( insp.topologyIssueCount(), 0 );
 
+      // Multi-part / hole sink with stale paleomap origin shows "来源已更新" and part/hole count
+      CatalogAsset mapAsset;
+      mapAsset.id = QStringLiteral( "ui-map-d61" );
+      mapAsset.type = QStringLiteral( "paleogeographic_map" );
+      mapAsset.format = QStringLiteral( "gpkg" );
+      mapAsset.displayName = QStringLiteral( "D61相图" );
+      QVERIFY( cat->addAsset( mapAsset ) );
+      CatalogVersion mv1;
+      mv1.id = QStringLiteral( "ui-mv-1" );
+      mv1.assetId = mapAsset.id;
+      mv1.stage = QStringLiteral( "DERIVED" );
+      mv1.versionNumber = 1;
+      QVERIFY( cat->addVersion( mv1 ) );
+
+      SourceSink::SinkPolygonPart hp;
+      hp.exterior = QPolygonF{ { 300, 100 }, { 420, 100 }, { 420, 220 }, { 300, 220 } };
+      hp.holes = { QPolygonF{ { 330, 130 }, { 360, 130 }, { 360, 160 }, { 330, 160 } } };
+      SourceSink::SinkOriginProvenance snkOrigin;
+      snkOrigin.kind = SourceSink::SinkOriginKind::PaleogeographicMap;
+      snkOrigin.mapAssetId = mapAsset.id;
+      snkOrigin.mapTitle = mapAsset.displayName;
+      snkOrigin.mapVersionId = mv1.id;
+      snkOrigin.featureUid = QStringLiteral( "uid-ui-1" );
+      snkOrigin.faciesCode = QStringLiteral( "201" );
+      QVERIFY2( wf.addSinkParts( { hp }, QStringLiteral( "河道汇" ), snkOrigin ).hasValue(), "addSinkParts" );
+
+      CatalogVersion mv2;
+      mv2.id = QStringLiteral( "ui-mv-2" );
+      mv2.assetId = mapAsset.id;
+      mv2.stage = QStringLiteral( "DERIVED" );
+      mv2.versionNumber = 2;
+      mv2.parentVersionIds = { mv1.id };
+      QVERIFY( cat->addVersion( mv2 ) );
+
+      QCOMPARE( snkTree->topLevelItemCount(), 2 );
+      snkTree->setCurrentItem( snkTree->topLevelItem( 1 ) );
+      QVERIFY( snkTree->topLevelItem( 1 )->text( 1 ).contains( QStringLiteral( "1部/1孔" ) ) );
+      QVERIFY( snkTree->topLevelItem( 1 )->text( 2 ).contains( QStringLiteral( "来源已更新" ) ) );
+      QVERIFY( sinkDetail->text().contains( QStringLiteral( "来源已更新" ) ) );
+      if ( const QString dir = qEnvironmentVariable( "PALEO_UI_SCREENSHOT_DIR" ); !dir.isEmpty() )
+      {
+        QVERIFY( QDir().mkpath( dir ) );
+        insp.resize( 380, 720 );
+        insp.show();
+        PaleoTheme::applyTheme( PaleoTheme::Theme::Light );
+        QTest::qWait( 80 );
+        insp.grab().save( QDir( dir ).filePath( QStringLiteral( "batch4_light_sourcesink_inspector.png" ) ) );
+        PaleoTheme::applyTheme( PaleoTheme::Theme::Dark );
+        QTest::qWait( 80 );
+        insp.grab().save( QDir( dir ).filePath( QStringLiteral( "batch4_dark_sourcesink_inspector.png" ) ) );
+        PaleoTheme::applyTheme( PaleoTheme::Theme::Light );
+      }
+
       // Delete sink & source
       delSnkBtn->click();
-      QCOMPARE( wf.document().sinks.size(), 0 );
+      QCOMPARE( wf.document().sinks.size(), 1 );
       delSrcBtn->click();
       QCOMPARE( wf.document().sources.size(), 0 );
     }

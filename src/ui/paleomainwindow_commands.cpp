@@ -16,7 +16,16 @@
 #include "ui/chrome/workbenchtitlebar.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "ui/edittools/editingtoolbar.h"
+#include "ui/paleoicons.h"
+#include "ui/workspace/openviewspanel.h"
 #include "ui/workspace/viewoutlinehost.h"
+#include "ui/layers/layertreepanel.h"
+#include <QEvent>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QSplitter>
+#include <QToolButton>
+#include <QVBoxLayout>
 #include "ui/workspace/workspacecontextbar.h"
 #include "ui/workspace/workspaceinspectorpanel.h"
 #include "uienv_internal.h"
@@ -298,7 +307,133 @@ paleo::chrome::WorkbenchCommandBridge makeWorkbenchBridge(PaleoMainWindow *win)
     const auto cp = paleo::command::CommandPlacementRegistry::placement(id);
     return cp.isValid() ? cp.initiallyVisible : true;
   };
+  bridge.submenuFor = [win](const QString &id) -> QMenu * {
+    if (id == QLatin1String("edit.capture.shape")) {
+      if (auto *editTb = win->findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar")))
+        return editTb->shapeMenu();
+    }
+    return nullptr;
+  };
   return bridge;
+}
+
+} // namespace
+
+namespace {
+
+class CornerButtonAnchor final : public QObject {
+public:
+  CornerButtonAnchor(QWidget *host, QWidget *btn, int margin)
+      : QObject(btn), m_host(host), m_btn(btn), m_margin(margin) {
+    if (m_host)
+      m_host->installEventFilter(this);
+    reposition();
+  }
+  void reposition() {
+    if (!m_host || !m_btn)
+      return;
+    m_btn->adjustSize();
+    const int x = qMax(m_margin, m_host->width() - m_btn->width() - m_margin);
+    m_btn->move(x, m_margin);
+    m_btn->raise();
+  }
+
+protected:
+  bool eventFilter(QObject *watched, QEvent *event) override {
+    if (watched == m_host && event &&
+        (event->type() == QEvent::Resize || event->type() == QEvent::Show)) {
+      reposition();
+    }
+    return QObject::eventFilter(watched, event);
+  }
+
+private:
+  QPointer<QWidget> m_host;
+  QPointer<QWidget> m_btn;
+  int m_margin = 8;
+};
+
+void installMainMapLayerDrawer(QWidget *canvasPane, QWidget *canvas,
+                               LayerTreePanel *layerPanel) {
+  if (!canvasPane || !layerPanel || canvasPane->findChild<QWidget *>(QStringLiteral("mainMapLayerDrawer")))
+    return;
+  auto *lay = qobject_cast<QVBoxLayout *>(canvasPane->layout());
+  if (!lay)
+    return;
+  QLayoutItem *existing = lay->takeAt(0);
+  QWidget *mapContent = existing ? existing->widget() : nullptr;
+  delete existing;
+
+  const auto &t = PaleoTheme::tokens();
+  auto *splitter = new QSplitter(Qt::Horizontal, canvasPane);
+  splitter->setObjectName(QStringLiteral("mainMapLayerSplitter"));
+  splitter->setChildrenCollapsible(false);
+  splitter->setHandleWidth(t.spacingXs);
+
+  auto *drawer = new QWidget(splitter);
+  drawer->setObjectName(QStringLiteral("mainMapLayerDrawer"));
+  drawer->setMinimumWidth(200);
+  drawer->setMaximumWidth(360);
+  PaleoTheme::styleSurfaceContainer(drawer, PaleoTheme::SurfaceRole::Surface);
+  auto *dl = new QVBoxLayout(drawer);
+  dl->setContentsMargins(0, 0, 0, 0);
+  dl->setSpacing(0);
+
+  auto *hdr = new QWidget(drawer);
+  hdr->setObjectName(QStringLiteral("mainMapLayerDrawerHeader"));
+  hdr->setFixedHeight(28);
+  PaleoTheme::styleSurfaceContainer(hdr, PaleoTheme::SurfaceRole::Surface);
+  auto *hl = new QHBoxLayout(hdr);
+  hl->setContentsMargins(t.spacingSm, 0, t.spacingXs, 0);
+  hl->setSpacing(t.spacingXs);
+  auto *title = new QLabel(PaleoMainWindow::tr("图层"), hdr);
+  QFont titleFont = PaleoTheme::bodyFont(t.titlePt);
+  titleFont.setWeight(QFont::DemiBold);
+  title->setFont(titleFont);
+  hl->addWidget(title, 1);
+  auto *collapseBtn = new QToolButton(hdr);
+  collapseBtn->setObjectName(QStringLiteral("mainMapLayersCollapseBtn"));
+  collapseBtn->setAutoRaise(true);
+  collapseBtn->setText(PaleoMainWindow::tr("收起"));
+  collapseBtn->setToolTip(PaleoMainWindow::tr("折叠主地图的图层列表"));
+  hl->addWidget(collapseBtn);
+  dl->addWidget(hdr);
+
+  layerPanel->setParent(drawer);
+  dl->addWidget(layerPanel, 1);
+  layerPanel->show();
+  drawer->setVisible(false);
+
+  splitter->addWidget(drawer);
+  if (mapContent) {
+    mapContent->setParent(splitter);
+    splitter->addWidget(mapContent);
+  }
+  splitter->setStretchFactor(0, 0);
+  splitter->setStretchFactor(1, 1);
+  splitter->setSizes({220, 900});
+  lay->addWidget(splitter, 1);
+
+  if (canvas) {
+    auto *toggleBtn = new QToolButton(canvas);
+    toggleBtn->setObjectName(QStringLiteral("mainMapLayersToggleBtn"));
+    toggleBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionShowAllLayers.svg")));
+    toggleBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    toggleBtn->setToolTip(PaleoMainWindow::tr("展开主地图的图层列表"));
+    toggleBtn->setAutoRaise(false);
+    auto *anchor = new CornerButtonAnchor(canvas, toggleBtn, t.spacingSm);
+    toggleBtn->setText(PaleoMainWindow::tr("图层"));
+    anchor->reposition();
+    const auto setOpen = [drawer, toggleBtn, anchor](bool open) {
+      drawer->setVisible(open);
+      toggleBtn->setVisible(!open);
+      if (!open)
+        anchor->reposition();
+    };
+    QObject::connect(toggleBtn, &QToolButton::clicked, drawer, [setOpen] { setOpen(true); });
+    QObject::connect(collapseBtn, &QToolButton::clicked, drawer, [setOpen] { setOpen(false); });
+    setOpen(false);
+  }
 }
 
 } // namespace
@@ -344,9 +479,20 @@ void PaleoMainWindow::installWorkbenchShellChrome()
     detachFromDock(m_dataListHost);
     m_workbenchShell->sidebar()->setDataListWidget(m_dataListHost);
   }
+  if (m_openViewsPanel) {
+    detachFromDock(m_openViewsPanel);
+    m_openViewsPanel->setDocuments(m_workspaceDocuments);
+    m_openViewsPanel->setLinkageHub(linkageHub());
+    m_workbenchShell->inspector()->setViewsWidget(m_openViewsPanel);
+  }
   if (m_viewOutlineHost) {
     detachFromDock(m_viewOutlineHost);
-    m_workbenchShell->sidebar()->setOutlineWidget(m_viewOutlineHost);
+    m_workbenchShell->inspector()->setOutlineWidget(m_viewOutlineHost);
+  }
+  if (m_layerPanel && m_workspaceStack) {
+    QWidget *canvasPane = m_workspaceStack->findChild<QWidget *>(QStringLiteral("canvasPane"));
+    installMainMapLayerDrawer(canvasPane, m_canvasCtl ? m_canvasCtl->canvasWidget() : nullptr,
+                              m_layerPanel);
   }
   if (m_inspectorPanel) {
     detachFromDock(m_inspectorPanel);
@@ -466,6 +612,7 @@ void PaleoMainWindow::installWorkbenchShellChrome()
           });
 
   refreshWorkbenchShellCommands();
+  syncWorkspaceContextBar();
   syncWorkbenchShellState();
 }
 

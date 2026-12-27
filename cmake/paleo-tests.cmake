@@ -40,7 +40,7 @@ add_paleo_test_batch(tst_algorithm_workflow_batch
 add_paleo_test(tst_dataservice_snapshot LIBS Paleo::paleo_data_service Qt6::Sql MODULE data_service)
 add_paleo_test(tst_runtime LIBS paleo_qgis MODULE qgis)                 # metadata,qgis
 add_paleo_test(tst_background_open LIBS paleo_workflow MODULE workflow)
-add_paleo_test(tst_officepreview LIBS paleo_store paleo_ui_common paleo_ui_preview paleo_ui_theme paleo_workflow_session MODULE store)
+add_paleo_test(tst_officepreview LIBS paleo_services_preview paleo_ui_preview paleo_ui_theme MODULE store)
 add_paleo_test(tst_identifybrowse LIBS paleo_ui_shell MODULE ui_shell)
 # #980 第九/十/十二/十三批：23 个 domain 纯记录/数值、证据/相域、地震/井轨迹与断层/单因素契约
 # QTest 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 23 份
@@ -463,7 +463,7 @@ add_paleo_test(tst_sourcesink_model LIBS paleo_domain MODULE domain)
 add_paleo_test(tst_sourcesink_store LIBS paleo_store paleo_domain MODULE store)
 add_paleo_test(tst_sourcesink_qgis LIBS paleo_qgis_map paleo_store paleo_domain MODULE qgis)
 add_paleo_test(tst_spatialcompanionregistry LIBS paleo_linkage paleo_qgis_map paleo_store paleo_domain MODULE qgis)
-add_paleo_test(tst_snapping_topology_tools LIBS paleo_ui_edittools paleo_qgis_edit paleo_qgis_map paleo_ui_common paleo_ui_theme paleo_store paleo_domain MODULE ui)
+add_paleo_test(tst_snapping_topology_tools LIBS paleo_ui_edittools paleo_qgis_edit paleo_qgis_editing paleo_qgis_map paleo_ui_common paleo_ui_theme paleo_store paleo_domain MODULE ui)
 add_paleo_test(tst_sourcesink_workflow LIBS paleo_workflow_mapping paleo_qgis_map paleo_store paleo_domain MODULE workflow)
 add_paleo_test(tst_sourcesink_ui LIBS paleo_ui_mapping paleo_ui_data paleo_workflow_mapping paleo_services_core paleo_qgis_map paleo_store paleo_domain MODULE ui)  # 源汇系统 P3/P4/P5 绘制控制器/Ribbon命令/数据列表「源汇系统」  # 源汇系统 P3/P6 工作流/发布/导出/只读门闩  # 源汇系统 P2 QGIS 图层/箭头符号/CRS/渲染  # 源汇系统 P1 受管 GPKG 读写/工程往返/矢量导出  # 源汇系统 P0 模型/方位属性/格架绑定/WKT/JSON
 add_paleo_test(tst_sequenceframework LIBS paleo_services MODULE services)  # 方向28：格架 CRUD/诊断/建议（零写入）断言
@@ -580,11 +580,19 @@ add_paleo_test_batch(tst_welllog_format_batch
     tests/io/tst_dlisparser.cpp
     tests/io/tst_lisparser.cpp
     tests/io/tst_io_laswriter.cpp)
-add_paleo_test(tst_constraintediting LIBS paleo_algorithms_qgs paleo_qgis_edit paleo_qgis_map paleo_store paleo_ui_edittools paleo_workflow_mapping MODULE algorithms_qgs)
+add_paleo_test(tst_constraintediting LIBS paleo_algorithms_qgs paleo_qgis_edit paleo_qgis_editing paleo_qgis_map paleo_store paleo_ui_edittools paleo_workflow_mapping MODULE algorithms_qgs)
 add_paleo_test(tst_attributetablehost LIBS paleo_qgis paleo_qgis_attribute_table
   SOURCES tests/qgis/tst_attributetablehost.cpp
   MODULE qgis
-) # FD-004/R2-SF-04：ask seam 契约（独立文件避开 PR #521 冲突面）
+)
+add_paleo_test(tst_native_editing LIBS paleo_qgis paleo_qgis_editing paleo_qgis_attribute_table
+  SOURCES tests/qgis/tst_native_editing.cpp
+  MODULE qgis
+) # §2.1 vendored original QGIS edit tools + factory enable rules + merge/paste
+add_paleo_test(tst_edit_gesture_journal LIBS paleo_qgis paleo_qgis_editing paleo_qgis_attribute_table
+  SOURCES tests/qgis/tst_edit_gesture_journal.cpp
+  MODULE qgis
+) # §2.2 gesture journal + cross-layer participation policy # FD-004/R2-SF-04：ask seam 契约（独立文件避开 PR #521 冲突面）
 add_paleo_test(tst_faciespartition LIBS paleo_qgis MODULE qgis)
 add_paleo_test(tst_layoutexport LIBS paleo_qgis_layout paleo_qgis_map paleo_services_runtime paleo_ui_layout paleo_ui_theme MODULE qgis_layout)
 add_paleo_test(tst_layoutdesigner_full LIBS paleo_qgis_map paleo_ui_layout MODULE qgis_map)
@@ -1351,7 +1359,7 @@ target_sources(tst_geosym_grp_batch PRIVATE tests/support/paleo_qtest_qgsapp_she
 
 add_paleo_test_batch(tst_edtool_grp_batch
   MODULE ui
-  LIBS paleo_qgis_edit paleo_qgis_map paleo_store paleo_ui_common paleo_ui_edittools paleo_ui_theme
+  LIBS paleo_qgis_edit paleo_qgis_editing paleo_qgis_attribute_table paleo_qgis_map paleo_store paleo_ui_common paleo_ui_edittools paleo_ui_theme
   TESTS
     tst_maptools
     tst_shapetools

@@ -953,7 +953,19 @@ void PaleoMainWindow::setEditingServices(QgisSnappingService *snappingSvc,
             });
   }
   m_snappingStrip->bindServices(m_snappingSvc, m_topologyGuard);
-  if (editTb && editTb->currentLayer())
-    m_snappingStrip->setActiveLayerId(editTb->currentLayer()->id());
+  if (editTb)
+  {
+    if (QWidget *inputBar = editTb->userInputBar())
+      m_snappingStrip->setUserInputWidget(inputBar);
+    if (m_workbenchShell)
+    {
+      if (QWidget *cad = editTb->cadDockWidget())
+        m_workbenchShell->addRightToolPanel(cad);
+      if (QWidget *ve = editTb->vertexEditorWidget())
+        m_workbenchShell->addRightToolPanel(ve);
+    }
+    if (editTb->currentLayer())
+      m_snappingStrip->setActiveLayerId(editTb->currentLayer()->id());
+  }
   m_snappingStrip->setVisible(editTb && editTb->isEditing());
 }

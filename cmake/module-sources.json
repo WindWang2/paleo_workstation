@@ -354,6 +354,7 @@
         "paleo_deps",
         "paleo_qgis_attribute_table_obj",
         "paleo_qgis_edit_obj",
+        "paleo_qgis_editing_obj",
         "paleo_qgis_layout_obj",
         "paleo_qgis_map_obj",
         "paleo_runtime",
@@ -554,6 +555,7 @@
         "src/io/areamodel_crs.cpp",
         "src/io/areamodel_import.cpp",
         "src/io/areamodel_log.cpp",
+        "src/io/areamodelmaps.cpp",
         "src/io/areamodelpublication.cpp",
         "src/io/attrgridout.cpp",
         "src/io/benchreport.cpp",
@@ -896,6 +898,25 @@
         "paleo_store"
       ]
     },
+    "paleo_qgis_editing_obj": {
+      "kind": "object",
+      "sources": [
+        "src/qgis/editgesturejournal.cpp",
+        "src/qgis/editgesturejournal.h",
+        "src/qgis/nativeeditinghost.cpp",
+        "src/qgis/nativeeditinghost.h",
+        "src/qgis/nativeedittools.cpp",
+        "src/qgis/nativeedittools.h",
+        "src/qgis/nativelayertools.cpp",
+        "src/qgis/nativelayertools.h"
+      ],
+      "links": [
+        "Qt6::Core5Compat",
+        "paleo_qgis_attribute_table_obj",
+        "paleo_qgis_edit_obj",
+        "paleo_qgis_map_obj"
+      ]
+    },
     "paleo_qgis_layout_obj": {
       "kind": "object",
       "sources": [
@@ -985,6 +1006,7 @@
         "src/qgis/manifestprojection.cpp",
         "src/qgis/map2dviewhost.cpp",
         "src/qgis/map2dviewhost.h",
+        "src/qgis/map2dviewhost_layertree.cpp",
         "src/qgis/mapcanvaslink.cpp",
         "src/qgis/mapextentwidget.cpp",
         "src/qgis/mapfeaturepicker.cpp",
@@ -1054,6 +1076,8 @@
         "src/qgis/seismicsectiontool.cpp",
         "src/qgis/seismicwellcalibration.cpp",
         "src/qgis/semanticlegend.cpp",
+        "src/qgis/sourcesinkfaciesimport.cpp",
+        "src/qgis/sourcesinkfaciesimport.h",
         "src/qgis/sourcesinkfeatureeditutils.cpp",
         "src/qgis/sourcesinkfeatureeditutils.h",
         "src/qgis/sourcesinklayerops.cpp",
@@ -1299,6 +1323,8 @@
     "paleo_services_preview_obj": {
       "kind": "object",
       "sources": [
+        "src/services/officedocumentreader.cpp",
+        "src/services/officedocumentreader.h",
         "src/services/previewdoc.cpp",
         "src/services/previewdoc.h",
         "src/services/previewdoc_api.h",
@@ -1754,6 +1780,7 @@
         "src/catalog/realizationset.cpp",
         "src/catalog/roleregistry.cpp",
         "src/catalog/sourcesinkstore.cpp",
+        "src/catalog/sourcesinkstore_export.cpp",
         "src/catalog/wellavailability.cpp",
         "src/metadata/constraintstore.cpp",
         "src/metadata/documentsourcestore.cpp",
@@ -1908,6 +1935,7 @@
         "src/ui/workspace/imagerefview.h",
         "src/ui/workspace/map2dview.cpp",
         "src/ui/workspace/map2dview.h",
+        "src/ui/workspace/openviewspanel.cpp",
         "src/ui/workspace/viewinstancebudget.cpp",
         "src/ui/workspace/viewinstancebudget.h",
         "src/ui/workspace/viewinteractionbanner.cpp",
@@ -2049,15 +2077,13 @@
         "src/ui/edittools/editingsnappingstrip.h",
         "src/ui/edittools/editingtoolbar.cpp",
         "src/ui/edittools/editingtoolbar.h",
+        "src/ui/edittools/editingtoolbar_native.cpp",
         "src/ui/edittools/editingtoolbar_partition.cpp",
         "src/ui/edittools/editingtoolbar_shortcuts.cpp",
         "src/ui/edittools/editingtools.cpp",
         "src/ui/edittools/editingtools.h",
         "src/ui/edittools/editingundostack.cpp",
         "src/ui/edittools/editingundostack.h",
-        "src/ui/edittools/vertexeditortools.cpp",
-        "src/ui/edittools/vertexeditortools.h",
-        "src/ui/edittools/vertexpartitionvalidation.cpp",
         "src/ui/maptools/paleomaptools.cpp",
         "src/ui/maptools/paleomaptools.h",
         "src/ui/maptools/paleoshapetools.cpp",
@@ -2067,6 +2093,7 @@
         "paleo_domain",
         "paleo_io",
         "paleo_qgis_edit",
+        "paleo_qgis_editing",
         "paleo_services_runtime",
         "paleo_store",
         "paleo_ui_common_obj",
@@ -2548,6 +2575,7 @@
         "src/ui/paleomainwindow_undogroup.cpp",
         "src/ui/paleomainwindow_unsaved.cpp",
         "src/ui/paleomainwindow_wellsection.cpp",
+        "src/ui/paleomainwindow_wellsectiontabs.cpp",
         "src/ui/paleomainwindow_workbench.cpp",
         "src/ui/paleomainwindow_workbench_editflow.cpp",
         "src/ui/paleomainwindow_workbench_evidence.cpp",
@@ -3477,7 +3505,6 @@
     "paleo_workflow_session_obj": {
       "kind": "object",
       "sources": [
-        "src/workflow/officepreviewsession.cpp",
         "src/workflow/operationprivatedir.cpp",
         "src/workflow/welltracksourcesession.cpp",
         "src/workflow/xmlpreviewsession.cpp"
@@ -3602,18 +3629,6 @@
       "links": [
         "paleo_qgis",
         "paleo_services"
-      ]
-    },
-    "paleo_office_renderer": {
-      "sources": [
-        "src/app/officepreviewrenderer.cpp"
-      ],
-      "links": [
-        "calligrasheetspartlib",
-        "komain",
-        "kopageapp",
-        "koplugin",
-        "wordsprivate"
       ]
     },
     "paleo_python_environment": {

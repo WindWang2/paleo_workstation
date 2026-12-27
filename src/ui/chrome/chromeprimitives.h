@@ -14,6 +14,7 @@
 #include <functional>
 
 class QAction;
+class QMenu;
 
 namespace paleo::chrome {
 
@@ -21,6 +22,7 @@ struct WorkbenchCommandBridge {
   std::function<bool(const QString &commandId, const QVariantMap &params)> trigger;
   std::function<paleo::command::CommandState(const QString &commandId)> queryState;
   std::function<bool(const QString &commandId)> isCommandVisible;
+  std::function<QMenu *(const QString &commandId)> submenuFor;
 };
 
 class PALEO_UI_KIT_EXPORT ChromePanel : public QWidget {

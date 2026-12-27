@@ -110,7 +110,7 @@ public:
       : QObject(mw), m_mw(mw), m_ctl(ctl) {}
 
   void watchTree(QObject *obj) {
-    if (!obj || m_watched.contains(obj)) return;
+    if (!obj || obj == this || m_watched.contains(obj)) return;
     m_watched.insert(obj);
     obj->installEventFilter(this);
     QObject::connect(obj, &QObject::destroyed, this, [this](QObject *dead) {

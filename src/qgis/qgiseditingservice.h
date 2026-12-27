@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #pragma once
 #include "domain/paleoexport.h"
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QHash>
@@ -30,11 +31,16 @@ class PALEO_DATA_GIS_EXPORT QgisEditingService : public QObject, public LayerEdi
     int undoDepth() const { return m_undoDepth; }
     QString availabilityError(const QgsVectorLayer *layer) const;
     static bool isConstraintLayer(const QgsVectorLayer *layer);
+    static bool isExclusiveLayer(const QgsVectorLayer *layer);
     static QString pendingEditSummary(const QgsVectorLayer *layer);
 
     bool beginEdit(QgsVectorLayer *layer, QString *error = nullptr);   // startEditing + markBusy("edit")
     bool commitEdit(QgsVectorLayer *layer, QString *error = nullptr);  // commitChanges via store queue
     bool rollbackEdit(QgsVectorLayer *layer) override;                 // rollBack + markFree
+    // Multi-layer session tracking (plan §2.3): layers started by beginEdit()
+    // so PaleoEditingToolbar can adopt them while still refusing foreign sessions.
+    bool isServiceSession(const QgsVectorLayer *layer) const;
+    QList<QgsVectorLayer *> activeServiceSessions() const;
     // 按 id 回滚（关窗检查链 #1389 用）：图层查找/qobject_cast 收在封装内，
     // 视图侧只传 id 不出现 Qgs 符号（qgis_spread 闸）。图层失踪/非矢量/未编辑
     // 视为已回滚成功（幂等——重复落锤不报错）。
@@ -66,8 +72,13 @@ class PALEO_DATA_GIS_EXPORT QgisEditingService : public QObject, public LayerEdi
                           const QStringList &removedIds);
 
   private:
+    void pruneSessions() const;
+    void trackServiceSession(QgsVectorLayer *layer);
+
     QPointer<PaleoProjectStore> m_store;
     int m_undoDepth = 100;
+    mutable QSet<QgsVectorLayer *> m_serviceSessions;
+    QSet<QgsVectorLayer *> m_watchedSessionLayers;
     QHash<QgsVectorLayer *, std::shared_ptr<QgisConstraintEditSession>> m_constraintSessions;
     QHash<QgsVectorLayer *, QMetaObject::Connection> m_constraintLifetimeConnections;
 };

@@ -17,6 +17,7 @@
 #include <qgsvectorlayer.h>
 #include <QEvent>
 #include <QScopedValueRollback>
+#include <QSet>
 #include <QVBoxLayout>
 
 #include <qgscoordinatereferencesystem.h>
@@ -122,6 +123,7 @@ Map2DViewHost::Map2DViewHost(QgisProjectService *projectSvc,
   connect(m_canvas, &QgsMapCanvas::layersChanged, this, [this] {
     if (!m_teardown) {
       emit stateChanged();
+      emit layerListChanged();
     }
   });
 
@@ -134,6 +136,9 @@ Map2DViewHost::~Map2DViewHost() {
     QObject::disconnect(m_themesConn);
     m_themesConn = {};
   }
+  if (m_treeVisConn) { QObject::disconnect(m_treeVisConn); m_treeVisConn = {}; }
+  if (m_treeAddConn) { QObject::disconnect(m_treeAddConn); m_treeAddConn = {}; }
+  if (m_treeRemConn) { QObject::disconnect(m_treeRemConn); m_treeRemConn = {}; }
   if (m_projectSvc) {
     disconnect(m_projectSvc, nullptr, this, nullptr);
   }
@@ -238,6 +243,7 @@ void Map2DViewHost::bindProject() {
     m_bridge = new QgsLayerTreeMapCanvasBridge(proj->layerTreeRoot(), m_canvas, this);
     m_bridge->setAutoSetupOnFirstLayer(false);
     connectThemeCollection(proj);
+    connectLayerTree(proj);
     applyInitialExtent(proj);
   }
 
@@ -262,9 +268,11 @@ void Map2DViewHost::bindProject() {
     m_bridge = new QgsLayerTreeMapCanvasBridge(p->layerTreeRoot(), m_canvas, this);
     m_bridge->setAutoSetupOnFirstLayer(false);
     connectThemeCollection(p);
+    connectLayerTree(p);
     applyInitialExtent(p);
     emit mapThemeChanged(QString());
     emit stateChanged();
+    emit layerListChanged();
   });
   connect(m_projectSvc, &QgisProjectService::projectClosed, this, [this] {
     if (m_teardown || !m_canvas) {
@@ -276,12 +284,16 @@ void Map2DViewHost::bindProject() {
       QObject::disconnect(m_themesConn);
       m_themesConn = {};
     }
+    if (m_treeVisConn) { QObject::disconnect(m_treeVisConn); m_treeVisConn = {}; }
+    if (m_treeAddConn) { QObject::disconnect(m_treeAddConn); m_treeAddConn = {}; }
+    if (m_treeRemConn) { QObject::disconnect(m_treeRemConn); m_treeRemConn = {}; }
     delete m_bridge;
     m_bridge = nullptr;
     m_canvas->setTheme(QString());
     m_canvas->setLayers({});
     emit mapThemeChanged(QString());
     emit stateChanged();
+    emit layerListChanged();
   });
   connect(m_projectSvc, &QgisProjectService::mapConfigurationChanged, this,
           &Map2DViewHost::handleMapConfigurationChanged);
@@ -692,6 +704,9 @@ void Map2DViewHost::connectThemeCollection(QgsProject *project) {
     QObject::disconnect(m_themesConn);
     m_themesConn = {};
   }
+  if (m_treeVisConn) { QObject::disconnect(m_treeVisConn); m_treeVisConn = {}; }
+  if (m_treeAddConn) { QObject::disconnect(m_treeAddConn); m_treeAddConn = {}; }
+  if (m_treeRemConn) { QObject::disconnect(m_treeRemConn); m_treeRemConn = {}; }
   QgsMapThemeCollection *themes = project ? project->mapThemeCollection() : nullptr;
   if (!themes) {
     return;
@@ -795,4 +810,97 @@ QString Map2DViewHost::captureCurrentVisibilityAsTheme(const QString &themeName)
   }
   (void)setMapTheme(name);
   return name;
+}
+
+void Map2DViewHost::connectLayerTree(QgsProject *project) {
+  if (m_treeVisConn) { QObject::disconnect(m_treeVisConn); m_treeVisConn = {}; }
+  if (m_treeAddConn) { QObject::disconnect(m_treeAddConn); m_treeAddConn = {}; }
+  if (m_treeRemConn) { QObject::disconnect(m_treeRemConn); m_treeRemConn = {}; }
+  QgsLayerTree *root = project ? project->layerTreeRoot() : nullptr;
+  if (!root)
+    return;
+  const auto notify = [this] {
+    if (!m_teardown)
+      emit layerListChanged();
+  };
+  m_treeVisConn = connect(root, &QgsLayerTreeNode::visibilityChanged, this,
+                          [notify](QgsLayerTreeNode *) { notify(); });
+  m_treeAddConn = connect(root, &QgsLayerTreeNode::addedChildren, this,
+                          [notify](QgsLayerTreeNode *, int, int) { notify(); });
+  m_treeRemConn = connect(root, &QgsLayerTreeNode::removedChildren, this,
+                          [notify](QgsLayerTreeNode *, int, int) { notify(); });
+}
+
+QVector<Map2DViewHost::LayerEntry> Map2DViewHost::layerEntries() const {
+  QVector<LayerEntry> out;
+  QgsProject *proj = m_projectSvc ? m_projectSvc->project() : QgsProject::instance();
+  QgsLayerTree *root = proj ? proj->layerTreeRoot() : nullptr;
+  if (!root)
+    return out;
+  QSet<QString> themeVisibleIds;
+  const bool useTheme = !m_activeTheme.isEmpty() && proj->mapThemeCollection() &&
+                        proj->mapThemeCollection()->hasMapTheme(m_activeTheme);
+  if (useTheme) {
+    for (QgsMapLayer *l : proj->mapThemeCollection()->mapThemeVisibleLayers(m_activeTheme)) {
+      if (l)
+        themeVisibleIds.insert(l->id());
+    }
+  }
+  const auto nodes = root->findLayers();
+  out.reserve(static_cast<qsizetype>(nodes.size()));
+  for (QgsLayerTreeLayer *node : nodes) {
+    if (!node)
+      continue;
+    QgsMapLayer *layer = node->layer();
+    LayerEntry entry;
+    entry.layerId = layer ? layer->id() : node->layerId();
+    entry.name = layer ? layer->name() : node->name();
+    entry.visible = useTheme ? themeVisibleIds.contains(entry.layerId)
+                             : node->itemVisibilityChecked();
+    entry.isBasemap = layer && layer->customProperty(QStringLiteral("paleoBasemap")).toBool();
+    out.append(std::move(entry));
+  }
+  return out;
+}
+
+bool Map2DViewHost::setLayerVisible(const QString &layerId, bool visible) {
+  QgsProject *proj = m_projectSvc ? m_projectSvc->project() : QgsProject::instance();
+  QgsLayerTree *root = proj ? proj->layerTreeRoot() : nullptr;
+  if (!proj || !root || layerId.isEmpty())
+    return false;
+  if (!m_activeTheme.isEmpty()) {
+    QgsMapThemeCollection *themes = proj->mapThemeCollection();
+    if (!themes || !themes->hasMapTheme(m_activeTheme))
+      return false;
+    QgsMapThemeCollection::MapThemeRecord rec = themes->mapThemeState(m_activeTheme);
+    if (visible) {
+      if (QgsMapLayer *l = proj->mapLayer(layerId)) {
+        bool exists = false;
+        for (const auto &r : rec.layerRecords()) {
+          if (r.layer() == l) { exists = true; break; }
+        }
+        if (!exists)
+          rec.addLayerRecord(QgsMapThemeCollection::MapThemeLayerRecord(l));
+      }
+    } else {
+      QList<QgsMapThemeCollection::MapThemeLayerRecord> kept;
+      for (const auto &r : rec.layerRecords()) {
+        if (r.layer() && r.layer()->id() != layerId)
+          kept.append(r);
+      }
+      rec.setLayerRecords(kept);
+    }
+    themes->update(m_activeTheme, rec);
+    applyThemeLayers(proj, m_activeTheme);
+    emit stateChanged();
+    emit layerListChanged();
+    return true;
+  }
+  QgsLayerTreeLayer *node = root->findLayer(layerId);
+  if (!node)
+    return false;
+  node->setItemVisibilityChecked(visible);
+  emit stateChanged();
+  emit layerListChanged();
+  return true;
 }

@@ -7,8 +7,21 @@
 #include "../../services/wellreadiness.h"
 #include "datalistops.h"
 #include "dataops/dataopsmodel.h"
+#include <QLabel>
+#include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <algorithm>
+
+inline void syncDataTreeEmptyState(QTreeWidget *tree)
+{
+  if (!tree) return;
+  auto *empty = tree->findChild<QLabel *>(QStringLiteral("dataTreeEmptyLabel"));
+  if (!empty) return;
+  bool anyVisible = false;
+  for (int i = 0; i < tree->topLevelItemCount() && !anyVisible; ++i)
+    if (const QTreeWidgetItem *it = tree->topLevelItem(i); it && !it->isHidden()) anyVisible = true;
+  empty->setVisible(!anyVisible);
+}
 
 inline int countItemNodes(const QTreeWidgetItem *item)
 {

@@ -19,6 +19,7 @@
 
 class DataCatalog;
 class QgisCanvasController;
+class QgisEditingService;
 class QgisLayerService;
 
 // workflow/ — 源汇沉积系统工作流编排（无 QtWidgets、无 Qgs* 符号）。
@@ -67,6 +68,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
     void bindProject( DataCatalog *catalog, const QString &projectDir );
     void setCanvasController( QgisCanvasController *canvasCtl ) { m_canvasCtl = canvasCtl; }
     void setLayerService( QgisLayerService *layerSvc ) { m_layerSvc = layerSvc; }
+    void setEditingService( QgisEditingService *editingSvc );
     DataCatalog *catalog() const { return m_catalog; }
     QString projectDir() const { return m_projectDir; }
 
@@ -113,6 +115,13 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
                                     const QString &name = QString(),
                                     const QString &linkId = QString(),
                                     const QString &note = QString() );
+    paleo::Result<QString> addSinkParts( const QVector<SinkPolygonPart> &localParts,
+                                         const QString &name = QString(),
+                                         const SinkOriginProvenance &origin = {},
+                                         const QString &linkId = QString(),
+                                         const QString &note = QString() );
+    paleo::Result<QStringList> importSinksFromSelectedFacies();
+    int refreshSinkOriginStaleStates();
     paleo::VoidResult removeFeature( const QString &featureId );
 
     // 提交版本（DERIVED）与发布（OUTPUT + 可选 map_exports 登记到「工区图件输出」）。
@@ -139,12 +148,15 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
   private:
     paleo::VoidResult ensureWritable() const;
     paleo::VoidResult persistWorkingCopy();
+    paleo::VoidResult upgradeWorkingCopyIfNeeded();
     void syncDocumentFromLiveSession();
     void setDirty( bool dirty );
 
     DataCatalog *m_catalog = nullptr;
+    QMetaObject::Connection m_catalogConn;
     QgisCanvasController *m_canvasCtl = nullptr;
     QgisLayerService *m_layerSvc = nullptr;
+    QgisEditingService *m_editingSvc = nullptr;
     SourceSinkNativeSession *m_nativeSession = nullptr;
     QString m_projectDir;
     bool m_readOnly = false;

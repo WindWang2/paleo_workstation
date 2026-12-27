@@ -80,6 +80,21 @@ public:
   void userActivateCurrent(); // 用户明确激活当前文档（快捷键等），用于大体积按需加载
   QString documentTitle(const QString &name) const;
 
+  struct OpenViewEntry {
+    QString id;           // 文档标识（面时为空）
+    QString surface;      // 面标识（"compose" / "data"，文档时为空）
+    QString title;
+    QString viewTypeId;
+    bool active = false;
+    bool dirty = false;
+    bool readOnly = false;
+    bool floating = false;
+    bool closable = true;
+    QWidget *content = nullptr;
+  };
+  QVector<OpenViewEntry> openViews() const;
+  bool activateOpenView(const QString &id, const QString &surface = {});
+
   struct DocumentState {
     bool open = false;
     bool visible = false;
@@ -91,6 +106,7 @@ signals:
   void openFailed(const QString &name);
   void documentClosed(const QString &name); // 文档被关闭（销毁或退回原宿主）后发出
   void currentChanged(const QString &id);   // 当前标签切换：文档标识，面为空
+  void openViewsChanged();                  // 已打开视图集合/标题/激活/浮窗/状态变化
   void documentUserActivated(const QString &id); // 用户明确点击文档标签（含当前标签）
   void documentContextMenuRequested(const QString &id, const QPoint &globalPos);
 

@@ -178,6 +178,11 @@ class SourceSinkRotationEditTool : public QgsMapTool
 
     bool isActiveTool() const { return m_active && canvas() && canvas()->mapTool() == this; }
 
+    void setLayerEditStarter( std::function<bool( QgsVectorLayer * )> starter )
+    {
+      m_editStarter = std::move( starter );
+    }
+
     void setSources( const QVector<RotationEditSource> &sources )
     {
       m_sources = sources;
@@ -443,6 +448,15 @@ class SourceSinkRotationEditTool : public QgsMapTool
       return std::nullopt;
     }
 
+    bool ensureLayerEditable( QgsVectorLayer *vl ) const
+    {
+      if ( !vl || vl->readOnly() )
+        return false;
+      if ( vl->isEditable() )
+        return true;
+      return m_editStarter ? m_editStarter( vl ) : vl->startEditing();
+    }
+
     void beginLiveEditCommand( const QString &featureId )
     {
       m_liveCommandOpen = false;
@@ -450,7 +464,7 @@ class SourceSinkRotationEditTool : public QgsMapTool
       m_liveFid.reset();
       m_liveAzIdx = -1;
       QgsVectorLayer *vl = findSourceLayer( featureId );
-      if ( !vl || !vl->isEditable() )
+      if ( !vl || !ensureLayerEditable( vl ) )
         return;
       const auto fidOpt = findFid( vl, featureId );
       const int azIdx = vl->fields().indexOf( QStringLiteral( "azimuthDeg" ) );
@@ -466,7 +480,7 @@ class SourceSinkRotationEditTool : public QgsMapTool
     void writeLiveAzimuthStep( const QString &featureId, double az )
     {
       QgsVectorLayer *vl = findSourceLayer( featureId );
-      if ( !vl || !vl->isEditable() )
+      if ( !vl || !ensureLayerEditable( vl ) )
         return;
       const auto fidOpt = findFid( vl, featureId );
       const int azIdx = vl->fields().indexOf( QStringLiteral( "azimuthDeg" ) );
@@ -629,6 +643,7 @@ class SourceSinkRotationEditTool : public QgsMapTool
     std::optional<qint64> m_liveFid;
     int m_liveAzIdx = -1;
     bool m_liveCommandOpen = false;
+    std::function<bool( QgsVectorLayer * )> m_editStarter;
 };
 
 SourceSinkRotationEditSession::SourceSinkRotationEditSession( QObject *parent )
@@ -639,6 +654,14 @@ SourceSinkRotationEditSession::SourceSinkRotationEditSession( QObject *parent )
 SourceSinkRotationEditSession::~SourceSinkRotationEditSession()
 {
   stop();
+}
+
+void SourceSinkRotationEditSession::setLayerEditStarter(
+    std::function<bool( QgsVectorLayer * )> starter )
+{
+  m_editStarter = std::move( starter );
+  if ( m_tool )
+    m_tool->setLayerEditStarter( m_editStarter );
 }
 
 void SourceSinkRotationEditSession::notifyAzimuthEdited( const QString &sourceId, double azimuthDeg )
@@ -670,6 +693,7 @@ bool SourceSinkRotationEditSession::start( QgsMapCanvas *canvas )
   stop();
   m_canvas = canvas;
   m_tool = new SourceSinkRotationEditTool( canvas, this );
+  m_tool->setLayerEditStarter( m_editStarter );
   canvas->setMapTool( m_tool );
   return m_tool->isActiveTool();
 }

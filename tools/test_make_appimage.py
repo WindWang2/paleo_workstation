@@ -201,12 +201,6 @@ class MakeAppImageTests(unittest.TestCase):
             compile_elf(self.cc, main_src, build / "paleo", (f"-L{prefix / 'lib'}", "-lpaleo_helper_956", "-Wl,--no-as-needed"))
             (build / "paleo").chmod(0o755)
 
-            office = build / "office-editor"
-            for rel in (REPO_ROOT / "vendor/office-editor-required.txt").read_text(encoding="utf-8").splitlines():
-                target = office / rel
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text("office fixture\n", encoding="utf-8")
-
             web_exe = build_minimal_elf(self.cc, root, "web_exe")
             plugin_so = build_minimal_elf(self.cc, root, "plugin_so", shared=True)
 
@@ -251,7 +245,6 @@ class MakeAppImageTests(unittest.TestCase):
             self.assertNotEqual(strict.returncode, 0, strict.stdout + strict.stderr)
             self.assertIn("SBM", strict.stdout + strict.stderr)
             self.assertIn("Data_service", strict.stdout + strict.stderr)
-            self.assertIn("Ranuts", strict.stdout + strict.stderr)
 
             res = self.run_script(
                 "--build-dir", str(build),

@@ -239,6 +239,8 @@ target_sources(paleo_services_preview_obj PRIVATE
   src/services/previewdoc_catalogquery.cpp
   src/services/previewdoc_survey.cpp
   src/services/previewdoc_xml.cpp
+  src/services/officedocumentreader.cpp
+  src/services/officedocumentreader.h
   src/services/previewwellbases.cpp
   src/services/previewwelltops.cpp
 )

@@ -677,7 +677,7 @@ private slots:
 
     // L4-03: syncCommandActionState restores original tooltip when re-enabled.
     QAction tipAct(QStringLiteral("Test"));
-    tipAct.setProperty("paleo.commandId", QStringLiteral("edit.undo"));
+    tipAct.setProperty("paleoCommandId", QStringLiteral("edit.undo"));
     tipAct.setToolTip(QStringLiteral("base-tooltip"));
     cmdEnabled = false;
     syncCommandActionState(&tipAct, bridge);

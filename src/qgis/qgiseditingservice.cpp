@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #include "qgiseditingservice.h"
+#include "faciespartitioneditor.h"
 #include "qgiserrors_internal.h"
 #include "qgisconstrainteditsession.h"
 #include <QUndoStack>
@@ -59,6 +60,54 @@ bool QgisEditingService::isConstraintLayer(const QgsVectorLayer *layer)
       .startsWith(QLatin1String("constraints."));
 }
 
+bool QgisEditingService::isExclusiveLayer(const QgsVectorLayer *layer)
+{
+  return isConstraintLayer(layer) || FaciesPartitionEditor::isPartition(layer);
+}
+
+void QgisEditingService::pruneSessions() const
+{
+  // QgsVectorLayer pointers are removed on destroyed(); guard against
+  // editingStopped missed by external code paths.
+  for (auto it = m_serviceSessions.begin(); it != m_serviceSessions.end(); )
+  {
+    QgsVectorLayer *vl = *it;
+    if (!vl || !vl->isEditable())
+      it = m_serviceSessions.erase(it);
+    else
+      ++it;
+  }
+}
+
+void QgisEditingService::trackServiceSession(QgsVectorLayer *layer)
+{
+  if (!layer)
+    return;
+  m_serviceSessions.insert(layer);
+  if (m_watchedSessionLayers.contains(layer))
+    return;
+  m_watchedSessionLayers.insert(layer);
+  connect(layer, &QgsVectorLayer::editingStopped, this, [this, layer] {
+    m_serviceSessions.remove(layer);
+  });
+  connect(layer, &QObject::destroyed, this, [this, layer] {
+    m_serviceSessions.remove(layer);
+    m_watchedSessionLayers.remove(layer);
+  });
+}
+
+bool QgisEditingService::isServiceSession(const QgsVectorLayer *layer) const
+{
+  pruneSessions();
+  return layer && layer->isEditable() && m_serviceSessions.contains(const_cast<QgsVectorLayer *>(layer));
+}
+
+QList<QgsVectorLayer *> QgisEditingService::activeServiceSessions() const
+{
+  pruneSessions();
+  return m_serviceSessions.values();
+}
+
 QString QgisEditingService::availabilityError(const QgsVectorLayer *layer) const
 {
   if (!m_store || m_store->isReadOnly())
@@ -112,9 +161,34 @@ bool QgisEditingService::beginEdit(QgsVectorLayer *layer, QString *error)
     setError(error, unavailable);
     return false;
   }
+  pruneSessions();
   if (layer->isEditable())
   {
-    setError(error, tr("图层「%1」已在编辑中").arg(layer->id()));
+    if (m_serviceSessions.contains(layer))
+      return true; // idempotent adoption of our own session
+    setError(error, isConstraintLayer(layer)
+                        ? tr("约束图层正由其他会话编辑")
+                        : tr("图层「%1」已在编辑中").arg(layer->id()));
+    return false;
+  }
+  for (QgsVectorLayer *other : std::as_const(m_serviceSessions))
+  {
+    if (!other || other == layer || !other->isEditable())
+      continue;
+    if (isConstraintLayer(other))
+    {
+      setError(error, tr("已有约束图层处于编辑会话中，请先保存或放弃当前约束编辑"));
+      return false;
+    }
+    if (FaciesPartitionEditor::isPartition(other))
+    {
+      setError(error, tr("已有相面分区图层处于编辑会话中，请先保存或放弃当前相面编辑"));
+      return false;
+    }
+  }
+  if (!m_serviceSessions.isEmpty() && isExclusiveLayer(layer))
+  {
+    setError(error, tr("当前已有其他图层处于编辑中，请先保存或放弃后再进入独占编辑"));
     return false;
   }
   QString busy;
@@ -158,6 +232,7 @@ bool QgisEditingService::beginEdit(QgsVectorLayer *layer, QString *error)
       }
     }));
   }
+  trackServiceSession(layer);
   m_store->markLayerBusy(busyKey(layer), QStringLiteral("edit"), tr("正在编辑"));
   emit editStarted(layer->id());
   return true;
@@ -186,6 +261,7 @@ bool QgisEditingService::commitEdit(QgsVectorLayer *layer, QString *error)
     }
     disconnect(m_constraintLifetimeConnections.take(layer));
     m_constraintSessions.remove(layer);
+    m_serviceSessions.remove(layer);
     m_store->releaseLayerBusy(busyKey(layer), QStringLiteral("edit")); // L-02
     emit editCommitted(layer->id());
     return true;
@@ -212,6 +288,8 @@ bool QgisEditingService::commitEdit(QgsVectorLayer *layer, QString *error)
       && busy.startsWith(QStringLiteral("edit — "));
   if (res.ok || orphanEdit)
     m_store->releaseLayerBusy(busyKey(layer), QStringLiteral("edit")); // L-02
+  if (res.ok || !layer->isEditable())
+    m_serviceSessions.remove(layer);
 
   if (!res.ok)
   {
@@ -234,6 +312,7 @@ bool QgisEditingService::rollbackEdit(QgsVectorLayer *layer)
   {
     disconnect(m_constraintLifetimeConnections.take(layer));
     m_constraintSessions.remove(layer);
+    m_serviceSessions.remove(layer);
     if (m_store)
       m_store->releaseLayerBusy(busyKey(layer), QStringLiteral("edit")); // L-02
   }

@@ -1,11 +1,19 @@
 // 层：QGIS 封装
 #include "paleomapsource.h"
+#include <QColor>
+#include <QDir>
 #include <QFileInfo>
+#include <QImage>
 #include <QSet>
 #include <cmath>
-#include <qgsvectorlayer.h>
-#include <qgsrasterlayer.h>
+#include <memory>
+#include <qgscoordinatereferencesystem.h>
 #include <qgsgeometry.h>
+#include <qgsmaprenderersequentialjob.h>
+#include <qgsmapsettings.h>
+#include <qgsrasterlayer.h>
+#include <qgsrectangle.h>
+#include <qgsvectorlayer.h>
 namespace PaleoMapSource {
 QVariantMap inspect(const QString &path, QString *error) {
   const auto extension = QFileInfo(path).suffix().toLower();
@@ -49,5 +57,67 @@ double surveyArea(const QVector<QVector<QPair<double, double>>> &polygons) {
   if (shapes.isEmpty()) return -1;
   const auto combined = QgsGeometry::unaryUnion(shapes);
   return combined.isNull() ? -1 : combined.area() / 1000000.;
+}
+bool renderPreviewPng(const QString &sourcePath, const QString &suffix, const QString &outPngPath,
+                      QString *layerNameOut, QString *crsOut, QString *error,
+                      int width, int height, bool overwrite) {
+  const QString ext = QFileInfo(sourcePath).suffix().toLower();
+  if (QStringList{"pdf", "svg"}.contains(ext)) {
+    if (error) *error = QObject::tr("参考文档暂不支持矢量渲染预览：%1").arg(sourcePath);
+    return false;
+  }
+  const QString fullSource = sourcePath + suffix;
+  std::unique_ptr<QgsMapLayer> layer;
+  if (QStringList{"shp", "gpkg", "geojson", "json"}.contains(ext)) {
+    auto v = std::make_unique<QgsVectorLayer>(fullSource, QFileInfo(sourcePath).completeBaseName(),
+                                              QStringLiteral("ogr"));
+    if (v->isValid()) {
+      if (layerNameOut) *layerNameOut = v->sourceName().isEmpty() ? v->name() : v->sourceName();
+      if (crsOut) *crsOut = v->crs().isValid() ? (v->crs().authid().isEmpty() ? v->crs().toWkt() : v->crs().authid()) : QString();
+      layer = std::move(v);
+    }
+  } else {
+    auto r = std::make_unique<QgsRasterLayer>(sourcePath, QFileInfo(sourcePath).completeBaseName(),
+                                              QStringLiteral("gdal"));
+    if (r->isValid()) {
+      if (layerNameOut) *layerNameOut = r->name();
+      if (crsOut) *crsOut = r->crs().isValid() ? (r->crs().authid().isEmpty() ? r->crs().toWkt() : r->crs().authid()) : QString();
+      layer = std::move(r);
+    }
+  }
+  if (!layer || !layer->isValid()) {
+    if (error) *error = QObject::tr("无法加载图件以生成预览：%1").arg(sourcePath);
+    return false;
+  }
+  if (!overwrite && QFileInfo::exists(outPngPath))
+    return true;
+  QDir().mkpath(QFileInfo(outPngPath).absolutePath());
+  if (QStringList{"png", "jpg", "jpeg"}.contains(ext) && !layer->crs().isValid()) {
+    QImage direct(sourcePath);
+    if (!direct.isNull() && direct.save(outPngPath, "PNG"))
+      return true;
+  }
+  QgsMapSettings settings;
+  settings.setOutputSize(QSize(qMax(64, width), qMax(64, height)));
+  settings.setBackgroundColor(QColor(Qt::white));
+  if (layer->crs().isValid())
+    settings.setDestinationCrs(layer->crs());
+  QgsRectangle extent = layer->extent();
+  if (extent.isNull() || extent.isEmpty()) {
+    extent = QgsRectangle(0, 0, 100, 100);
+  } else {
+    extent.scale(1.06);
+  }
+  settings.setExtent(extent);
+  settings.setLayers({layer.get()});
+  QgsMapRendererSequentialJob job(settings);
+  job.start();
+  job.waitForFinished();
+  const QImage img = job.renderedImage();
+  if (img.isNull() || !img.save(outPngPath, "PNG")) {
+    if (error) *error = QObject::tr("保存图件预览 PNG 失败：%1").arg(outPngPath);
+    return false;
+  }
+  return true;
 }
 }

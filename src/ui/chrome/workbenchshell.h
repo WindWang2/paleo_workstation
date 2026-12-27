@@ -39,6 +39,7 @@ public:
 
   void setCenterWidget(QWidget *widget);
   void setBottomWidget(QWidget *widget);
+  void addRightToolPanel(QWidget *panel);
   void setBottomVisible(bool visible);
   bool isBottomVisible() const;
   void setInspectorVisible(bool visible);
@@ -66,6 +67,8 @@ protected:
   bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+  void syncRightToolSplitter();
+
   QPointer<QWidget> m_hostWindow;
   WindowFrameBridge *m_frameBridge = nullptr;
   WorkbenchTitleBar *m_titleBar = nullptr;
@@ -77,6 +80,12 @@ private:
   QSplitter *m_vSplit = nullptr;
   QWidget *m_centerHost = nullptr;
   QVBoxLayout *m_centerLay = nullptr;
+  QSplitter *m_centerHSplit = nullptr;
+  QWidget *m_centerViewportHost = nullptr;
+  QVBoxLayout *m_centerViewportLay = nullptr;
+  QSplitter *m_rightToolSplitter = nullptr;
+  QList<QPointer<QWidget>> m_rightToolPanels;
+  bool m_rightToolSplitterSized = false;
   QWidget *m_bottomHost = nullptr;
   QVBoxLayout *m_bottomLay = nullptr;
   QPointer<QWidget> m_centerWidget;

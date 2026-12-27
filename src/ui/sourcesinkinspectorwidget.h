@@ -45,6 +45,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkInspectorWidget : public QWidge
     void refreshSources();
     void refreshSinks();
     void updateSourceDetailPanel();
+    void updateSinkDetailPanel();
     void updateActionStates();
 
     QPointer<SourceSinkDrawController> m_controller;
@@ -57,6 +58,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkInspectorWidget : public QWidge
     QPushButton *m_drawSourceBtn = nullptr;
     QPushButton *m_drawSinkBtn = nullptr;
     QPushButton *m_importSeismicBtn = nullptr;
+    QPushButton *m_importFaciesBtn = nullptr;
 
     QTreeWidget *m_sourcesTree = nullptr;
     QDoubleSpinBox *m_azimuthSpin = nullptr;
@@ -70,6 +72,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkInspectorWidget : public QWidge
     QPushButton *m_realignOriginBtn = nullptr;
 
     QTreeWidget *m_sinksTree = nullptr;
+    QLabel *m_sinkDetailLabel = nullptr;
     QPushButton *m_deleteSinkBtn = nullptr;
 
     QPushButton *m_topoCheckBtn = nullptr;

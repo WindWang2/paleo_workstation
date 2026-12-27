@@ -75751,6 +75751,114 @@ net_gross=0.62</translation>
         <translation>Split Feature</translation>
     </message>
     <message>
+        <source>直线绘制</source>
+        <translation>Straight Segments</translation>
+    </message>
+    <message>
+        <source>圆弧绘制</source>
+        <translation>Circular String</translation>
+    </message>
+    <message>
+        <source>流式绘制</source>
+        <translation>Streaming Digitize</translation>
+    </message>
+    <message>
+        <source>贝塞尔曲线绘制</source>
+        <translation>Bezier Curve</translation>
+    </message>
+    <message>
+        <source>NURBS 曲线绘制</source>
+        <translation>NURBS Curve</translation>
+    </message>
+    <message>
+        <source>形状绘制</source>
+        <translation>Digitize Shape</translation>
+    </message>
+    <message>
+        <source>绘制后填写属性</source>
+        <translation>Open Attribute Form After Digitizing</translation>
+    </message>
+    <message>
+        <source>节点（所有图层）</source>
+        <translation>Vertex Tool (All Layers)</translation>
+    </message>
+    <message>
+        <source>节点表</source>
+        <translation>Vertex Editor Table</translation>
+    </message>
+    <message>
+        <source>复制并移动要素</source>
+        <translation>Copy and Move Features</translation>
+    </message>
+    <message>
+        <source>分割部件</source>
+        <translation>Split Parts</translation>
+    </message>
+    <message>
+        <source>合并所选要素</source>
+        <translation>Merge Selected Features</translation>
+    </message>
+    <message>
+        <source>合并所选要素属性</source>
+        <translation>Merge Attributes of Selected Features</translation>
+    </message>
+    <message>
+        <source>旋转要素</source>
+        <translation>Rotate Features</translation>
+    </message>
+    <message>
+        <source>缩放要素</source>
+        <translation>Scale Features</translation>
+    </message>
+    <message>
+        <source>简化要素</source>
+        <translation>Simplify Features</translation>
+    </message>
+    <message>
+        <source>偏移曲线</source>
+        <translation>Offset Curve</translation>
+    </message>
+    <message>
+        <source>反转线方向</source>
+        <translation>Reverse Line</translation>
+    </message>
+    <message>
+        <source>修剪/延伸要素</source>
+        <translation>Trim/Extend Feature</translation>
+    </message>
+    <message>
+        <source>填充环</source>
+        <translation>Fill Ring</translation>
+    </message>
+    <message>
+        <source>删除环</source>
+        <translation>Delete Ring</translation>
+    </message>
+    <message>
+        <source>添加部件</source>
+        <translation>Add Part</translation>
+    </message>
+    <message>
+        <source>删除部件</source>
+        <translation>Delete Part</translation>
+    </message>
+    <message>
+        <source>剪切要素</source>
+        <translation>Cut Features</translation>
+    </message>
+    <message>
+        <source>复制要素</source>
+        <translation>Copy Features</translation>
+    </message>
+    <message>
+        <source>粘贴要素</source>
+        <translation>Paste Features</translation>
+    </message>
+    <message>
+        <source>高级数字化 (CAD)</source>
+        <translation>Advanced Digitizing (CAD)</translation>
+    </message>
+    <message>
         <source>添加环</source>
         <translation>Add Ring</translation>
     </message>
@@ -75761,6 +75869,22 @@ net_gross=0.62</translation>
     <message>
         <source>从工程地震剖面标注点批量引入源点并保留溯源</source>
         <translation>Batch import source points from seismic section markers with provenance</translation>
+    </message>
+    <message>
+        <source>从古地理图取汇</source>
+        <translation>Extract Sink from Paleogeographic Map</translation>
+    </message>
+    <message>
+        <source>从当前相面图层的选中要素生成汇，保留内环和部件并记录来源</source>
+        <translation>Create sinks from selected features on the active facies polygon layer, preserving interior rings, parts, and provenance</translation>
+    </message>
+    <message>
+        <source>存入图库</source>
+        <translation>Store in Map Library</translation>
+    </message>
+    <message>
+        <source>把已登记的编图版本存回古地理图库，并同步登记到数据底座</source>
+        <translation>Store a registered edited map version back into the paleogeographic map library and sync with the area model</translation>
     </message>
 </context>
 <context>

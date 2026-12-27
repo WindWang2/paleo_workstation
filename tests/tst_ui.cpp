@@ -1142,7 +1142,9 @@ class TestUiShell : public QObject
       QVERIFY(menu->actions().contains(dock->toggleViewAction()));
       m_win->showPage("data");
       QVERIFY(shell->isSidebarVisible());
-      QVERIFY(shell->sidebar()->findChild<QWidget *>("viewOutlineHost") != nullptr);
+      QVERIFY(shell->sidebar()->findChild<QWidget *>("dataListPanel") != nullptr);
+      QVERIFY(shell->inspector()->findChild<QWidget *>("openViewsPanel") != nullptr);
+      QVERIFY(shell->inspector()->findChild<QWidget *>("viewOutlineHost") != nullptr);
       for (const QString &page : {"predict", "constraint", "compose", "validate"}) {
         m_win->showPage(page);
         QVERIFY(shell->isSidebarVisible());
@@ -1883,7 +1885,12 @@ class TestUiShell : public QObject
       QVERIFY(hint->text().contains(second->name()));
       editor->actionAddLine()->trigger();
       QVERIFY(second->isEditable());
-      tree->setCurrentLayer(first); // live session refuses target switches everywhere
+      // Ordinary layers allow multi-layer switching while keeping background sessions open (QGIS_NATIVE_EDITING_PLAN §2.3).
+      tree->setCurrentLayer(first);
+      QCOMPARE(tree->currentLayer(), first);
+      QCOMPARE(editor->currentLayer(), first);
+      QVERIFY(second->isEditable());
+      tree->setCurrentLayer(second);
       QCOMPARE(tree->currentLayer(), second);
       QCOMPARE(editor->currentLayer(), second);
       pan->trigger();
@@ -1978,7 +1985,7 @@ class TestUiShell : public QObject
         texts << a->text();
       auto *rightDock = m_win->findChild<QDockWidget *>(QStringLiteral("pagePanelDock"));
       const QString rightDockTitle = rightDock ? rightDock->windowTitle() : QStringLiteral("页面面板");
-      for (const QString &t : {QStringLiteral("工区数据"), QStringLiteral("视图内容"),
+      for (const QString &t : {QStringLiteral("工区数据"), QStringLiteral("视图"),
                                QStringLiteral("检查器"), rightDockTitle,
                                QStringLiteral("日志 / 任务"), QStringLiteral("Web 服务")})
         QVERIFY2(texts.contains(t), qPrintable(t + " / got: " + texts.join(",")));

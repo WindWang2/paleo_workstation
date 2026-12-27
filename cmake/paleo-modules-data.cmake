@@ -133,6 +133,7 @@ add_library(paleo_store_obj OBJECT
   src/metadata/constraintstore.cpp                   # 约束 GPKG 持久化（#1027：io→metadata）
   src/catalog/frameworkstore.cpp                    # 方向28：格架落库（catalog 资产 + 受管版本）
   src/catalog/sourcesinkstore.cpp                   # 源汇系统受管 GPKG 落库与矢量导出
+  src/catalog/sourcesinkstore_export.cpp            # 源汇系统矢量导出（GPKG / SHP / GeoJSON）
   src/metadata/wellsitingstore.cpp                  # 方向34：布井方案集单行文档表
   src/metadata/projectlock.cpp                      # 两实例同开一工程写互斥（QLockFile）
   src/metadata/processprobe.cpp                     # 方向81：锁持有者 pid 存活探测 + 同机判据（Qt 陈旧锁回收兜底）
@@ -195,6 +196,7 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/spatialcompanionlayerregistry.h
   src/qgis/previewmapcanvas.cpp                     # P2 D1.1 预览画布封装（私有层容器+CRS+历史栈+渐进渲染）
   src/qgis/map2dviewhost.cpp
+  src/qgis/map2dviewhost_layertree.cpp
   src/qgis/map2dviewhost.h
   src/qgis/wktlineparts.cpp
   src/qgis/wktlineparts.h
@@ -230,6 +232,8 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/sourcesinkrotationedit.h
   src/qgis/sourcesinknativesession.cpp
   src/qgis/sourcesinknativesession.h
+  src/qgis/sourcesinkfaciesimport.cpp
+  src/qgis/sourcesinkfaciesimport.h
   src/qgis/mappinglocalgrid.cpp
   src/qgis/mappinglocalgrid.h
   src/qgis/mappingstyleops.cpp
@@ -286,6 +290,73 @@ target_include_directories(paleo_qgis_attribute_table_obj PUBLIC
   ${CMAKE_SOURCE_DIR}/src/qgis
   ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_qgis_attribute_table_obj PUBLIC paleo_qgis_map_obj paleo_qgis_edit_obj Qt6::Core5Compat)
+
+# QGIS 4.2.3 original vector editing tools (GPL-2.0-or-later), embedded through
+# the QgisApp shim in src/qgis/nativeeditinghost.cpp. App-only sources are
+# vendored because libqgis_app requires the QgisApp singleton; see
+# vendor/qgis_editing/README.md for the exact upstream file list and every
+# embedding change. Our shim/host sources live here too so the vendored tools
+# never leak into other modules.
+add_library(paleo_qgis_editing INTERFACE)
+add_library(paleo_qgis_editing_obj OBJECT
+  vendor/qgis_editing/qgisapp.h  # AUTOMOC: shim Q_OBJECT has no same-named cpp
+  vendor/qgis_editing/maptools/qgsavoidintersectionsoperation.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshapecircle2points.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshapecircle2tangentspoint.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshapecircle3points.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshapecircle3tangents.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshapecircleabstract.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshapecirclecenterpoint.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshapecircularstringabstract.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshapecircularstringradius.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshapeellipseabstract.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshapeellipsecenter2points.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshapeellipsecenterpoint.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshapeellipseextent.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshapeellipsefoci.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshaperectangle3points.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshaperectangleabstract.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshaperectanglecenter.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshaperectangleextent.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshaperegularpolygon2points.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshaperegularpolygonabstract.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshaperegularpolygoncentercorner.cpp
+  vendor/qgis_editing/maptools/qgsmaptoolshaperegularpolygoncenterpoint.cpp
+  vendor/qgis_editing/vertextool/qgslockedfeature.cpp
+  vendor/qgis_editing/vertextool/qgsvertexeditor.cpp
+  vendor/qgis_editing/vertextool/qgsvertextool.cpp
+  vendor/qgis_editing/qgsmaptooladdpart.cpp
+  vendor/qgis_editing/qgsmaptooladdring.cpp
+  vendor/qgis_editing/qgsmaptooldeletepart.cpp
+  vendor/qgis_editing/qgsmaptooldeletering.cpp
+  vendor/qgis_editing/qgsmaptoolfillring.cpp
+  vendor/qgis_editing/qgsmaptoolmovefeature.cpp
+  vendor/qgis_editing/qgsmaptooloffsetcurve.cpp
+  vendor/qgis_editing/qgsmaptoolreshape.cpp
+  vendor/qgis_editing/qgsmaptoolreverseline.cpp
+  vendor/qgis_editing/qgsmaptoolrotatefeature.cpp
+  vendor/qgis_editing/qgsmaptoolscalefeature.cpp
+  vendor/qgis_editing/qgsmaptoolsimplify.cpp
+  vendor/qgis_editing/qgsmaptoolsplitfeatures.cpp
+  vendor/qgis_editing/qgsmaptoolsplitparts.cpp
+  vendor/qgis_editing/qgsmaptooltrimextendfeature.cpp
+  vendor/qgis_editing/qgsmergeattributesdialog.cpp
+  src/qgis/nativelayertools.cpp
+  src/qgis/nativelayertools.h
+  src/qgis/nativeeditinghost.cpp
+  src/qgis/nativeeditinghost.h
+  src/qgis/nativeedittools.cpp
+  src/qgis/nativeedittools.h
+  src/qgis/editgesturejournal.cpp
+  src/qgis/editgesturejournal.h)
+target_include_directories(paleo_qgis_editing_obj PUBLIC
+  ${CMAKE_SOURCE_DIR}/vendor/qgis_editing
+  ${CMAKE_SOURCE_DIR}/vendor/qgis_editing/maptools
+  ${CMAKE_SOURCE_DIR}/vendor/qgis_editing/vertextool
+  ${CMAKE_SOURCE_DIR}/src/qgis
+  ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_qgis_editing_obj PUBLIC paleo_qgis_map_obj paleo_qgis_edit_obj paleo_qgis_attribute_table_obj Qt6::Core5Compat)
+
 
 # #1027：纯格式解析/字节读写子库。这里不放 catalog/metadata 持久化、
 # DataImportService 编排、缓存索引或 areamodel；那些消费者继续留在 paleo_io，

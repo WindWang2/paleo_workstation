@@ -8,6 +8,7 @@
 #include <QElapsedTimer>
 #include <QPointer>
 #include <QString>
+#include <QVector>
 #include <QWidget>
 
 class QgisCanvasController;
@@ -59,6 +60,17 @@ public:
   bool setMapTheme(const QString &themeName);
   QString captureCurrentVisibilityAsTheme(const QString &themeName = {});
 
+  struct LayerEntry {
+    QString layerId;
+    QString name;
+    bool visible = true;
+    bool isBasemap = false;
+  };
+  QVector<LayerEntry> layerEntries() const;
+  bool setLayerVisible(const QString &layerId, bool visible);
+  // 构建与 QGIS 原生一致的图层树管理控件（含组、图例、拖拽排序、筛选、工具条与右键菜单）。
+  QWidget *createLayerTreeWidget(QWidget *parent);
+
 signals:
   void cursorMoved(double worldX, double worldY, const QString &crsAuthId, double scale);
   void extentChanged(double minX,
@@ -68,6 +80,7 @@ signals:
                      const QString &crsAuthId,
                      double scale);
   void stateChanged();
+  void layerListChanged();
   void mapThemeChanged(const QString &themeName);
   void availableMapThemesChanged();
   void overlayDropped(const QStringList &assetIds,
@@ -86,6 +99,7 @@ private:
   void emitCurrentExtent();
   void handleMapConfigurationChanged();
   void connectThemeCollection(QgsProject *project);
+  void connectLayerTree(QgsProject *project);
   void applyThemeLayers(QgsProject *project, const QString &themeName);
 
   QPointer<QgisProjectService> m_projectSvc;
@@ -96,6 +110,9 @@ private:
   QPointer<QgsRubberBand> m_cursorMarker;
   QString m_activeTheme;
   QMetaObject::Connection m_themesConn;
+  QMetaObject::Connection m_treeVisConn;
+  QMetaObject::Connection m_treeAddConn;
+  QMetaObject::Connection m_treeRemConn;
   QElapsedTimer m_cursorTimer;
   qint64 m_lastCursorMs = 0;
   bool m_suppressExtentEmit = false;

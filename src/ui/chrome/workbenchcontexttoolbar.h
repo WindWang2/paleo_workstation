@@ -54,6 +54,7 @@ protected:
 
 private:
   void syncLeftHostSize();
+  void syncMapAuxButtonsVisibility();
   void buildSpatialToolGroup(const QVector<paleo::command::CommandPlacement> &items,
                              const WorkbenchCommandBridge &bridge,
                              QHash<QString, bool> &consumed);
@@ -78,6 +79,12 @@ private:
 
   QWidget *m_mapToolsHost = nullptr;
   QHBoxLayout *m_mapToolsLay = nullptr;
+  QPointer<QWidget> m_dataMaximizeBtn;
+  QPointer<QToolButton> m_editModeBtn;
+  QPointer<QWidget> m_seismicSectionBtn;
+  QPointer<QWidget> m_attrTableBtn;
+  QPointer<QWidget> m_constraintMenuBtn;
+  QPointer<QWidget> m_historyMenuBtn;
   QWidget *m_editToolsHost = nullptr;
   QHBoxLayout *m_editToolsLay = nullptr;
   QWidget *m_stratToolsHost = nullptr;

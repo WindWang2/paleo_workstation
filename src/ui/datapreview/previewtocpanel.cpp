@@ -7,8 +7,10 @@
 
 #include "../notifications/paleonotify.h"
 #include "../paleoemptystate.h"
+#include "../paleoicons.h"
 #include "../paleotheme.h"
 
+#include <QAction>
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
@@ -16,17 +18,25 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QStackedLayout>
-#include <QListWidget>
+#include <QLineEdit>
+#include <QMenu>
 #include <QPushButton>
 #include <QSet>
 #include <QSlider>
 #include <QStackedWidget>
 #include <QTimer>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <qgsfillsymbol.h>
+#include <qgslayertree.h>
+#include <qgslayertreegroup.h>
+#include <qgslayertreelayer.h>
+#include <qgslayertreemodel.h>
+#include <qgslayertreeview.h>
+#include <qgslayertreeviewdefaultactions.h>
 #include <qgslinesymbol.h>
+#include <qgsmapcanvas.h>
 #include <qgsmaplayer.h>
 #include <qgsmarkersymbol.h>
 #include <qgsrasterlayer.h>
@@ -60,36 +70,7 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
   lay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm);
   lay->setSpacing(PaleoTheme::tokens().spacingXs);
 
-  auto *title = new QLabel( QObject::tr( "图层" ), this );
-  PaleoTheme::styleSectionTitle(title);
-  lay->addWidget( title );
-
-  // 列表空态指引（goal/ui-experience-polish：列表空时不静默）——共享
-  // PaleoEmptyStateLabel 叠在列表上居中，rebuildList 按行数显隐。
-  m_list = new QListWidget( this );
-  m_list->setObjectName( QStringLiteral( "previewTocList" ) );
-  m_listEmptyLabel = new PaleoEmptyStateLabel(
-      tr( "预览打开后图层会列在这里" ), m_list );
-  m_listEmptyLabel->setObjectName( QStringLiteral( "previewTocEmptyLabel" ) );
-  m_list->setDragDropMode( QAbstractItemView::InternalMove ); // D4.1 拖拽排序
-  m_list->setSelectionMode( QAbstractItemView::SingleSelection );
-  connect( m_list, &QListWidget::itemChanged, this, [this]( QListWidgetItem *item ) {
-    if ( m_suppressSignals || !item )
-      return;
-    const int row = m_list->row( item );
-    if ( row < 0 || row >= m_rows.size() )
-      return;
-    // 记账与 UI 同步（saveMemory 读的是 row.visible——不同步就存错）。
-    m_rows[row].visible = item->checkState() == Qt::Checked;
-    emit layerVisibilityChanged( m_rows.at( row ).layer, m_rows[row].visible );
-    saveMemory();
-  } );
-  connect( m_list, &QListWidget::currentRowChanged, this, [this]( int ) { rebuildQuickPanel(); } );
-  connect( m_list->model(), &QAbstractItemModel::rowsMoved, this, [this] {
-    if ( !m_suppressSignals )
-      syncRowsFromListOrder();
-  } );
-  lay->addWidget( m_list, 2 );
+  setupLayerTree( this, lay );
 
   // ---- 符号快调堆叠（D4.3/D4.4/D4.5）----
   m_quickPanel = new QStackedWidget( this );
@@ -324,18 +305,305 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
   rebuildQuickPanel();
 }
 
+PreviewTocPanel::~PreviewTocPanel()
+{
+  m_suppressSignals = true;
+  if ( m_treeView )
+    m_treeView->setModel( nullptr );
+  m_model = nullptr;
+  m_root.reset();
+}
+
+void PreviewTocPanel::setCanvas( QgsMapCanvas *canvas )
+{
+  m_canvas = canvas;
+}
+
+PreviewTocPanel::RowInfo *PreviewTocPanel::findRow( const QgsMapLayer *layer )
+{
+  if ( !layer )
+    return nullptr;
+  for ( RowInfo &r : m_rows )
+    if ( r.layer == layer )
+      return &r;
+  return nullptr;
+}
+
+const PreviewTocPanel::RowInfo *PreviewTocPanel::findRow( const QgsMapLayer *layer ) const
+{
+  if ( !layer )
+    return nullptr;
+  for ( const RowInfo &r : m_rows )
+    if ( r.layer == layer )
+      return &r;
+  return nullptr;
+}
+
+void PreviewTocPanel::setupLayerTree( QWidget *parent, QVBoxLayout *lay ) {
+  auto *headerRow = new QHBoxLayout;
+  headerRow->setContentsMargins( 0, 0, 0, 0 );
+  headerRow->setSpacing( PaleoTheme::tokens().spacingXs );
+  auto *title = new QLabel( QObject::tr( "图层" ), parent );
+  PaleoTheme::styleSectionTitle( title );
+  headerRow->addWidget( title );
+  headerRow->addStretch( 1 );
+  auto *toolsToggle = new QToolButton( parent );
+  toolsToggle->setObjectName( QStringLiteral( "previewTocToolsToggle" ) );
+  toolsToggle->setText( QStringLiteral( "⋯" ) );
+  toolsToggle->setAutoRaise( true );
+  toolsToggle->setCheckable( true );
+  toolsToggle->setToolTip( QObject::tr( "展开或收起 QGIS 图层管理工具栏" ) );
+  headerRow->addWidget( toolsToggle );
+  lay->addLayout( headerRow );
+
+  m_filterEdit = new QLineEdit( parent );
+  m_filterEdit->setObjectName( QStringLiteral( "previewTocFilterEdit" ) );
+  m_filterEdit->setPlaceholderText( QObject::tr( "筛选图层…" ) );
+  m_filterEdit->setClearButtonEnabled( true );
+  connect( m_filterEdit, &QLineEdit::textChanged, this, [this] { applyFilter(); } );
+  lay->addWidget( m_filterEdit );
+
+  m_root = std::make_unique<QgsLayerTree>();
+  m_treeView = new QgsLayerTreeView( parent );
+  m_treeView->setObjectName( QStringLiteral( "previewTocList" ) );
+  m_treeView->setContextMenuPolicy( Qt::CustomContextMenu );
+  m_model = new QgsLayerTreeModel( m_root.get(), m_treeView );
+  m_model->setFlag( QgsLayerTreeModel::AllowNodeReorder );
+  m_model->setFlag( QgsLayerTreeModel::AllowNodeRename );
+  m_model->setFlag( QgsLayerTreeModel::AllowNodeChangeVisibility );
+  m_treeView->setModel( m_model );
+
+  QWidget *toolBar = buildTreeToolbar();
+  toolBar->setVisible( false );
+  connect( toolsToggle, &QToolButton::toggled, toolBar, &QWidget::setVisible );
+  lay->addWidget( toolBar );
+
+  m_listEmptyLabel = new PaleoEmptyStateLabel( tr( "预览打开后图层会列在这里" ), m_treeView );
+  m_listEmptyLabel->setObjectName( QStringLiteral( "previewTocEmptyLabel" ) );
+
+  connect( m_root.get(), &QgsLayerTreeNode::visibilityChanged, this, [this]( QgsLayerTreeNode *node ) {
+    if ( m_suppressSignals || !node ) return;
+    if ( auto *ln = qobject_cast<QgsLayerTreeLayer *>( node ) ) {
+      if ( RowInfo *r = findRow( ln->layer() ) ) {
+        r->visible = ln->isVisible();
+        emit layerVisibilityChanged( r->layer, r->visible );
+        saveMemory();
+      }
+    } else if ( auto *grp = qobject_cast<QgsLayerTreeGroup *>( node ) ) {
+      bool changed = false;
+      for ( QgsLayerTreeLayer *c : grp->findLayers() ) {
+        if ( RowInfo *r = c ? findRow( c->layer() ) : nullptr; r && r->visible != c->isVisible() ) {
+          r->visible = c->isVisible();
+          emit layerVisibilityChanged( r->layer, r->visible );
+          changed = true;
+        }
+      }
+      if ( changed ) saveMemory();
+    }
+  } );
+  connect( m_model, &QAbstractItemModel::rowsInserted, this, [this] { if ( !m_suppressSignals ) queueOrderSync(); } );
+  connect( m_model, &QAbstractItemModel::rowsRemoved, this, [this] { if ( !m_suppressSignals ) queueOrderSync(); } );
+  connect( m_treeView, &QgsLayerTreeView::currentLayerChanged, this, [this]( QgsMapLayer * ) { rebuildQuickPanel(); } );
+  connect( m_treeView, &QWidget::customContextMenuRequested, this, [this]( const QPoint &p ) { showContextMenu( p ); } );
+  lay->addWidget( m_treeView, 2 );
+}
+
+QWidget *PreviewTocPanel::buildTreeToolbar() {
+  auto *bar = new QWidget( this );
+  auto *hl = new QHBoxLayout( bar );
+  hl->setContentsMargins( 0, 0, 0, 0 );
+  hl->setSpacing( PaleoTheme::tokens().spacingXs );
+  auto *acts = m_treeView->defaultActions();
+  auto addBtn = [bar, hl]( const QString &obj, QAction *act ) {
+    auto *b = new QToolButton( bar );
+    b->setObjectName( obj );
+    b->setDefaultAction( act );
+    b->setAutoRaise( true );
+    b->setToolButtonStyle( Qt::ToolButtonIconOnly );
+    hl->addWidget( b );
+  };
+  QAction *addGrp = acts->actionAddGroup( this );
+  addGrp->setText( QObject::tr( "添加组" ) );
+  addGrp->setIcon( PaleoIcons::qgisTheme( QStringLiteral( "mActionAddGroup.svg" ) ) );
+  addBtn( QStringLiteral( "previewTocAddGroupBtn" ), addGrp );
+  auto *rmAct = new QAction( PaleoIcons::qgisTheme( QStringLiteral( "mActionRemoveLayer.svg" ) ), QObject::tr( "移除" ), this );
+  connect( rmAct, &QAction::triggered, this, [this] {
+    QgsLayerTreeNode *node = m_treeView ? m_treeView->currentNode() : nullptr;
+    if ( auto *ln = qobject_cast<QgsLayerTreeLayer *>( node ); ln && ln->layer() ) {
+      emit layerRemoveRequested( ln->layer() );
+    } else if ( auto *grp = qobject_cast<QgsLayerTreeGroup *>( node ); grp && grp != m_root.get() && grp->parent() ) {
+      QList<QgsMapLayer *> layers;
+      for ( QgsLayerTreeLayer *c : grp->findLayers() )
+        if ( c && c->layer() ) layers.append( c->layer() );
+      for ( QgsMapLayer *l : layers ) emit layerRemoveRequested( l );
+      if ( grp->parent() ) qobject_cast<QgsLayerTreeGroup *>( grp->parent() )->removeChildNode( grp );
+    }
+  } );
+  addBtn( QStringLiteral( "previewTocRemoveBtn" ), rmAct );
+  auto *upAct = new QAction( PaleoIcons::qgisTheme( QStringLiteral( "mActionArrowUp.svg" ) ), QObject::tr( "上移" ), this );
+  connect( upAct, &QAction::triggered, this, [this] { if ( int i = currentNodeIndex(); i > 0 ) moveCurrentNode( i - 1 ); } );
+  addBtn( QStringLiteral( "previewTocMoveUpBtn" ), upAct );
+  auto *downAct = new QAction( PaleoIcons::qgisTheme( QStringLiteral( "mActionArrowDown.svg" ) ), QObject::tr( "下移" ), this );
+  connect( downAct, &QAction::triggered, this, [this] {
+    int cnt = 0;
+    if ( int i = currentNodeIndex( &cnt ); i >= 0 && i + 1 < cnt ) moveCurrentNode( i + 1 );
+  } );
+  addBtn( QStringLiteral( "previewTocMoveDownBtn" ), downAct );
+  auto *expAct = new QAction( PaleoIcons::qgisTheme( QStringLiteral( "mActionExpandTree.svg" ) ), QObject::tr( "展开全部" ), this );
+  connect( expAct, &QAction::triggered, m_treeView, &QgsLayerTreeView::expandAllNodes );
+  addBtn( QStringLiteral( "previewTocExpandBtn" ), expAct );
+  auto *colAct = new QAction( PaleoIcons::qgisTheme( QStringLiteral( "mActionCollapseTree.svg" ) ), QObject::tr( "折叠全部" ), this );
+  connect( colAct, &QAction::triggered, m_treeView, &QgsLayerTreeView::collapseAllNodes );
+  addBtn( QStringLiteral( "previewTocCollapseBtn" ), colAct );
+  hl->addStretch( 1 );
+  return bar;
+}
+
+void PreviewTocPanel::showContextMenu( const QPoint &pos ) {
+  if ( !m_treeView ) return;
+  QMenu menu( m_treeView );
+  menu.setToolTipsVisible( true );
+  auto *acts = m_treeView->defaultActions();
+  if ( m_canvas ) {
+    menu.addAction( acts->actionZoomToLayers( m_canvas, &menu ) );
+    menu.addAction( acts->actionZoomToSelection( m_canvas, &menu ) );
+  }
+  menu.addAction( acts->actionShowFeatureCount( &menu ) );
+  menu.addSeparator();
+  connect( menu.addAction( QObject::tr( "上移" ) ), &QAction::triggered, this, [this] {
+    if ( int i = currentNodeIndex(); i > 0 ) moveCurrentNode( i - 1 );
+  } );
+  connect( menu.addAction( QObject::tr( "下移" ) ), &QAction::triggered, this, [this] {
+    int cnt = 0;
+    if ( int i = currentNodeIndex( &cnt ); i >= 0 && i + 1 < cnt ) moveCurrentNode( i + 1 );
+  } );
+  connect( menu.addAction( QObject::tr( "置顶（最上层）" ) ), &QAction::triggered, this, [this] {
+    if ( currentNodeIndex() > 0 ) moveCurrentNode( 0 );
+  } );
+  menu.addSeparator();
+  menu.addAction( acts->actionAddGroup( &menu ) );
+  menu.addAction( acts->actionRenameGroupOrLayer( &menu ) );
+  if ( QgsMapLayer *l = currentLayer() ) {
+    connect( menu.addAction( QObject::tr( "移除图层" ) ), &QAction::triggered, this, [this, l] { emit layerRemoveRequested( l ); } );
+    if ( auto *vl = qobject_cast<QgsVectorLayer *>( l ) )
+      connect( menu.addAction( QObject::tr( "打开属性表" ) ), &QAction::triggered, this, [this, vl] { emit attributeTableRequested( vl ); } );
+  }
+  menu.addSeparator();
+  connect( menu.addAction( QObject::tr( "展开全部" ) ), &QAction::triggered, m_treeView, &QgsLayerTreeView::expandAllNodes );
+  connect( menu.addAction( QObject::tr( "折叠全部" ) ), &QAction::triggered, m_treeView, &QgsLayerTreeView::collapseAllNodes );
+  menu.exec( m_treeView->viewport()->mapToGlobal( pos ) );
+}
+
+int PreviewTocPanel::currentNodeIndex( int *outCount ) const {
+  if ( !m_treeView ) return -1;
+  QgsLayerTreeNode *node = m_treeView->currentNode();
+  auto *parent = node ? qobject_cast<QgsLayerTreeGroup *>( node->parent() ) : nullptr;
+  if ( !node || !parent ) return -1;
+  const auto children = parent->children();
+  if ( outCount ) *outCount = static_cast<int>( children.size() );
+  return static_cast<int>( children.indexOf( node ) );
+}
+
+void PreviewTocPanel::moveCurrentNode( int targetRow ) {
+  if ( !m_treeView ) return;
+  QgsLayerTreeNode *node = m_treeView->currentNode();
+  auto *parent = node ? qobject_cast<QgsLayerTreeGroup *>( node->parent() ) : nullptr;
+  if ( !node || !parent ) return;
+  const auto children = parent->children();
+  const int from = static_cast<int>( children.indexOf( node ) );
+  if ( from < 0 || targetRow < 0 || targetRow >= children.size() || from == targetRow ) return;
+  QgsLayerTreeNode *clone = node->clone();
+  parent->insertChildNode( targetRow > from ? targetRow + 1 : targetRow, clone );
+  parent->removeChildNode( node );
+  m_treeView->setCurrentNode( clone );
+  syncOrderFromTree();
+}
+
+void PreviewTocPanel::queueOrderSync() {
+  if ( m_suppressSignals || m_orderSyncQueued ) return;
+  m_orderSyncQueued = true;
+  QTimer::singleShot( 0, this, [this] { m_orderSyncQueued = false; syncOrderFromTree(); } );
+}
+
+void PreviewTocPanel::syncOrderFromTree() {
+  if ( m_suppressSignals || !m_root ) return;
+  QList<RowInfo> reordered;
+  QSet<QgsMapLayer *> seen;
+  for ( QgsLayerTreeLayer *n : m_root->findLayers() ) {
+    QgsMapLayer *l = n ? n->layer() : nullptr;
+    if ( !l || seen.contains( l ) ) continue;
+    if ( const RowInfo *r = findRow( l ) ) {
+      RowInfo copy = *r;
+      copy.visible = n->isVisible();
+      reordered.append( copy );
+      seen.insert( l );
+    }
+  }
+  if ( reordered.size() != m_rows.size() ) return;
+  bool changed = false;
+  for ( int i = 0; i < reordered.size() && !changed; ++i )
+    changed = ( reordered.at( i ).layer != m_rows.at( i ).layer );
+  if ( !changed ) return;
+  m_rows = reordered;
+  emit layerOrderChanged( layersTopToBottom() );
+  saveMemory();
+}
+
+bool PreviewTocPanel::filterGroup( QgsLayerTreeGroup *group, const QString &needle ) {
+  if ( !m_treeView || !group || !m_model ) return false;
+  bool anyVisible = false;
+  const QModelIndex parentIdx = m_model->node2index( group );
+  const auto children = group->children();
+  for ( int i = 0; i < children.size(); ++i ) {
+    QgsLayerTreeNode *child = children.at( i );
+    bool visible = true;
+    if ( auto *sub = qobject_cast<QgsLayerTreeGroup *>( child ) ) {
+      visible = filterGroup( sub, needle ) || needle.isEmpty();
+    } else if ( auto *lyr = qobject_cast<QgsLayerTreeLayer *>( child ); lyr && !needle.isEmpty() ) {
+      visible = lyr->name().contains( needle, Qt::CaseInsensitive ) ||
+                ( lyr->layer() && ( lyr->layer()->name().contains( needle, Qt::CaseInsensitive ) ||
+                                    lyr->layer()->id().contains( needle, Qt::CaseInsensitive ) ) );
+    }
+    m_treeView->setRowHidden( i, parentIdx, !visible );
+    anyVisible |= visible;
+  }
+  return anyVisible;
+}
+
+void PreviewTocPanel::applyFilter()
+{
+  if ( m_root && m_filterEdit )
+    filterGroup( m_root.get(), m_filterEdit->text().trimmed() );
+}
+
 void PreviewTocPanel::setAssetKey( const QString &assetKey )
 {
   m_assetKey = assetKey;
 }
 
-void PreviewTocPanel::addLayerAtBottom( QgsMapLayer *layer, const QString &name, const QString &sourcePath )
+void PreviewTocPanel::addLayerAtBottom( QgsMapLayer *layer, const QString &name,
+                                        const QString &sourcePath )
 {
   addLayer( layer, name, sourcePath );
   for ( int i = 0; i < m_rows.size(); ++i )
     if ( m_rows[i].layer == layer && i != m_rows.size() - 1 )
     {
       m_rows.append( m_rows.takeAt( i ) );
+      if ( m_root )
+      {
+        if ( QgsLayerTreeLayer *n = m_root->findLayer( layer->id() ) )
+        {
+          m_suppressSignals = true;
+          auto *parent = qobject_cast<QgsLayerTreeGroup *>( n->parent() );
+          if ( parent )
+          {
+            QgsLayerTreeNode *clone = n->clone();
+            parent->addChildNode( clone );
+            parent->removeChildNode( n );
+          }
+          m_suppressSignals = false;
+        }
+      }
       rebuildList();
       break;
     }
@@ -344,11 +612,10 @@ void PreviewTocPanel::addLayerAtBottom( QgsMapLayer *layer, const QString &name,
 void PreviewTocPanel::addLayer( QgsMapLayer *layer, const QString &name, const QString &sourcePath,
                                 bool defaultVisible )
 {
-  if ( !layer )
+  if ( !layer || !m_root )
     return;
-  for ( const RowInfo &r : m_rows )
-    if ( r.layer == layer )
-      return; // 幂等
+  if ( findRow( layer ) )
+    return; // 幂等
   RowInfo row;
   row.layer = layer;
   row.name = name.isEmpty() ? layer->name() : name;
@@ -368,6 +635,16 @@ void PreviewTocPanel::addLayer( QgsMapLayer *layer, const QString &name, const Q
   row.visible = visible;
   row.opacity = opacity;
   m_rows.prepend( row );
+
+  m_suppressSignals = true;
+  if ( QgsLayerTreeLayer *node = m_root->insertLayer( 0, layer ) )
+  {
+    node->setName( row.name );
+    node->setItemVisibilityChecked( visible );
+    node->setCustomProperty( QStringLiteral( "paleoSourcePath" ), sourcePath );
+  }
+  m_suppressSignals = false;
+
   rebuildList();
   if ( !visible )
     emit layerVisibilityChanged( layer, false );
@@ -389,12 +666,24 @@ void PreviewTocPanel::removeLayer( QgsMapLayer *layer )
       m_rows.removeAt( i );
       break;
     }
+  if ( m_root && layer )
+  {
+    m_suppressSignals = true;
+    m_root->removeLayer( layer );
+    m_suppressSignals = false;
+  }
   rebuildList();
 }
 
 void PreviewTocPanel::clear()
 {
   m_rows.clear();
+  if ( m_root )
+  {
+    m_suppressSignals = true;
+    m_root->clear();
+    m_suppressSignals = false;
+  }
   rebuildList();
   saveMemory();
 }
@@ -414,25 +703,25 @@ QList<QgsMapLayer *> PreviewTocPanel::layersTopToBottom() const
 
 QgsMapLayer *PreviewTocPanel::currentLayer() const
 {
-  const int row = m_list->currentRow();
-  return ( row >= 0 && row < m_rows.size() ) ? m_rows.at( row ).layer : nullptr;
+  return m_treeView ? m_treeView->currentLayer() : nullptr;
 }
 
 void PreviewTocPanel::setLayerVisibleInUi( QgsMapLayer *layer, bool visible )
 {
-  for ( int i = 0; i < m_rows.size(); ++i )
-    if ( m_rows.at( i ).layer == layer )
+  RowInfo *r = findRow( layer );
+  if ( !r )
+    return;
+  r->visible = visible;
+  if ( m_root )
+  {
+    if ( QgsLayerTreeLayer *n = m_root->findLayer( layer->id() ) )
     {
-      m_rows[i].visible = visible;
-      if ( QListWidgetItem *item = m_list->item( i ) )
-      {
-        m_suppressSignals = true;
-        item->setCheckState( visible ? Qt::Checked : Qt::Unchecked );
-        m_suppressSignals = false;
-      }
-      saveMemory();
-      return;
+      m_suppressSignals = true;
+      n->setItemVisibilityChecked( visible );
+      m_suppressSignals = false;
     }
+  }
+  saveMemory();
 }
 
 void PreviewTocPanel::setLegendEntries( const QVector<LegendEntry> &entries )
@@ -447,68 +736,22 @@ void PreviewTocPanel::setLegendEntries( const QVector<LegendEntry> &entries )
   m_legendBox->setVisible( !entries.isEmpty() );
 }
 
-void PreviewTocPanel::syncRowsFromListOrder()
-{
-  if ( m_suppressSignals || m_list == nullptr )
-    return;
-  QList<RowInfo> reordered;
-  QSet<int> seen;
-  reordered.reserve( m_list->count() );
-  for ( int i = 0; i < m_list->count(); ++i )
-  {
-    QListWidgetItem *item = m_list->item( i );
-    bool ok = false;
-    const int idx = item != nullptr ? item->data( Qt::UserRole ).toInt( &ok ) : -1;
-    if ( item == nullptr || !ok || idx < 0 || idx >= m_rows.size() || seen.contains( idx ) )
-    {
-      QTimer::singleShot( 0, this, [this] { rebuildList(); } );
-      return;
-    }
-    seen.insert( idx );
-    reordered.append( m_rows.at( idx ) );
-  }
-  if ( reordered.size() != m_rows.size() )
-  {
-    QTimer::singleShot( 0, this, [this] { rebuildList(); } );
-    return;
-  }
-  m_rows = reordered;
-  m_suppressSignals = true;
-  for ( int i = 0; i < m_list->count(); ++i )
-    m_list->item( i )->setData( Qt::UserRole, i );
-  m_suppressSignals = false;
-  emit layerOrderChanged( layersTopToBottom() );
-  saveMemory();
-}
-
 void PreviewTocPanel::rebuildList()
 {
-  m_suppressSignals = true;
-  m_list->clear();
-  for ( int i = 0; i < m_rows.size(); ++i )
+  applyFilter();
+  if ( !m_rows.isEmpty() )
   {
-    const RowInfo &r = m_rows.at( i );
-    auto *item = new QListWidgetItem( r.name, m_list );
-    item->setFlags( Qt::ItemIsSelectable | Qt::ItemIsEnabled | Qt::ItemIsUserCheckable |
-                    Qt::ItemIsDragEnabled );
-    item->setCheckState( r.visible ? Qt::Checked : Qt::Unchecked );
-    item->setData( Qt::UserRole, i );
-    item->setToolTip( r.sourcePath );
-  }
-  m_suppressSignals = false;
-  // goal/ui-experience-polish：TOC 列表静默空态补指引（同页快调占位同款）。
-  if ( m_list->count() > 0 )
-  {
-    m_list->setCurrentRow( 0 );
     if ( m_listEmptyLabel )
       m_listEmptyLabel->hide();
+    if ( m_treeView && !m_treeView->currentLayer() )
+      m_treeView->setCurrentLayer( m_rows.first().layer );
   }
   else
   {
     if ( m_listEmptyLabel )
       m_listEmptyLabel->show();
-    rebuildQuickPanel();
   }
+  rebuildQuickPanel();
 }
 
 void PreviewTocPanel::rebuildQuickPanel()
@@ -573,12 +816,9 @@ void PreviewTocPanel::rebuildQuickPanel()
   }
 
   // 透明度滑杆回填当前层的记账值（D4.7 记忆恢复后选中层即见上次设定）。
-  {
-    const int row = m_list->currentRow();
-    if ( row >= 0 && row < m_rows.size() )
-      m_opacitySlider->setValue(
-          qRound( qBound( 0.0, m_rows.at( row ).opacity, 1.0 ) * 100.0 ) );
-  }
+  if ( const RowInfo *row = findRow( l ) )
+    m_opacitySlider->setValue(
+        qRound( qBound( 0.0, row->opacity, 1.0 ) * 100.0 ) );
 
   // 属性速览（D4.5：源路径/类型/范围/单元大小）。
   QString typeText;
@@ -680,10 +920,12 @@ void PreviewTocPanel::applyOpacityFromSlider( int value )
   if ( m_suppressSignals )
     return;
   // 记账先行：saveMemory 读 row.opacity——不同步就存错（D4.7 随资产记忆）。
-  if ( const int row = m_list->currentRow(); row >= 0 && row < m_rows.size() )
-    m_rows[row].opacity = value / 100.0;
   if ( QgsMapLayer *l = currentLayer() )
+  {
+    if ( RowInfo *row = findRow( l ) )
+      row->opacity = value / 100.0;
     emit layerOpacityChanged( l, value / 100.0 ); // D4.2
+  }
   saveMemory();
 }
 

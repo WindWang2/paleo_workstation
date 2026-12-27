@@ -37,6 +37,45 @@ bool intact(const QString &project, const CatalogVersion &raw, const std::functi
   }
   return true;
 }
+bool resolveExistingVersion(DataCatalog *catalog, const QString &existingAsset,
+                            const QString &path, const QString &horizon,
+                            const QSet<QString> &removedAssetIds,
+                            CatalogVersion *currentOut, QString *error)
+{
+  if (!existingAsset.isEmpty())
+  {
+    *currentOut = catalog->currentVersion(existingAsset);
+    if (currentOut->extra.value("method").toString() == QLatin1String("manual-edit-save") ||
+        currentOut->extra.value("manual_edits").toBool())
+    {
+      if (error)
+        *error = QObject::tr("当前版本含人工编辑成果，拒绝重新整理三级相以免覆盖人工成果");
+      return false;
+    }
+    return true;
+  }
+  // C-10（full-audit-20261020）：文件导入按 sourceUri+horizon 匹配现有资产时，
+  // 删除态（可回收清单内）资产不得被静默复活——同文件命中删除态资产即拒绝，
+  // 提示先恢复或永久删除（另建新资产会在恢复时产生同源双资产）。
+  for (const auto &asset : catalog->assets())
+  {
+    if (asset.type != "paleogeographic_map")
+      continue;
+    const auto v = catalog->currentVersion(asset.id);
+    if (v.sourceUri == path && v.extra.value("horizon") == horizon)
+    {
+      if (removedAssetIds.contains(asset.id))
+      {
+        if (error)
+          *error = QObject::tr("该图件已在可回收清单中（删除状态），请先恢复或永久删除后再导入");
+        return false;
+      }
+      *currentOut = v;
+      return true;
+    }
+  }
+  return true;
+}
 } // namespace
 namespace PaleoMapImport
 {
@@ -47,35 +86,8 @@ bool prepare(DataCatalog *catalog, const QString &projectDir, const QString &sta
   const auto configuration = readProjectFile(paleoProjectFilePath(projectDir));
   const auto targetCrs = configuration.georeference && configuration.georeference->kind == "crs" ? configuration.georeference->sourceCrs : QString();
   CatalogVersion current;
-  if (!existingAsset.isEmpty())
-    current = catalog->currentVersion(existingAsset);
-  else
-  {
-    // C-10（full-audit-20261020）：文件导入按 sourceUri+horizon 匹配现有资产时，
-    // 删除态（可回收清单内）资产不得被静默复活——同文件命中删除态资产即拒绝，
-    // 提示先恢复或永久删除（另建新资产会在恢复时产生同源双资产）。
-    bool removedMatch = false;
-    for (const auto &asset : catalog->assets())
-      if (asset.type == "paleogeographic_map")
-      {
-        const auto v = catalog->currentVersion(asset.id);
-        if (v.sourceUri == path && v.extra.value("horizon") == horizon)
-        {
-          if (removedAssetIds.contains(asset.id))
-          {
-            removedMatch = true;
-            break;
-          }
-          current = v;
-          break;
-        }
-      }
-    if (removedMatch)
-    {
-      if (error) *error = QObject::tr("该图件已在可回收清单中（删除状态），请先恢复或永久删除后再导入");
-      return false;
-    }
-  }
+  if (!resolveExistingVersion(catalog, existingAsset, path, horizon, removedAssetIds, &current, error))
+    return false;
   const auto oldRaw = current.extra.contains("source_raw_version_id")
                           ? catalog->versionById(current.extra.value("source_raw_version_id").toString())
                           : current;
@@ -146,6 +158,8 @@ bool prepare(DataCatalog *catalog, const QString &projectDir, const QString &sta
     raw.fileName = name;
     raw.sourceUri = sourceUri;
     metadata.insert("horizon", horizon);
+    if (!request.titleOverride.trimmed().isEmpty())
+      metadata.insert("title", request.titleOverride.trimmed());
     metadata.insert("paleomap", true);
     metadata.insert("kind", "existing_paleomap");
     metadata.insert("layer_id", "paleomap." + raw.id);
@@ -197,7 +211,8 @@ bool prepare(DataCatalog *catalog, const QString &projectDir, const QString &sta
     raw.extra.insert("normalization_policy", policy);
   if (!reuse)
   {
-    CatalogAsset asset{assetId, "paleogeographic_map", QFileInfo(path).suffix().toLower(), name};
+    const auto displayName = request.titleOverride.trimmed().isEmpty() ? name : request.titleOverride.trimmed();
+    CatalogAsset asset{assetId, "paleogeographic_map", QFileInfo(path).suffix().toLower(), displayName};
     if ((current.id.isEmpty() && !catalog->addAsset(asset, error)) || !catalog->addVersion(raw, error))
     {
       result->fatal = true;
@@ -219,7 +234,9 @@ bool prepare(DataCatalog *catalog, const QString &projectDir, const QString &sta
     converted.insert("kind", "existing_paleomap");
     converted.insert("paleomap", true);
     converted.insert("group", "05_PaleoMap");
-    converted.insert("title", QObject::tr("%1 · 三级相").arg(name));
+    converted.insert("title", request.titleOverride.trimmed().isEmpty()
+                                  ? QObject::tr("%1 · 三级相").arg(name)
+                                  : request.titleOverride.trimmed());
     converted.insert("mapping_product", true);
     converted.insert("layer_id", "product." + derived.id);
     converted.insert("source_raw_version_id", raw.id);
@@ -241,6 +258,45 @@ bool prepare(DataCatalog *catalog, const QString &projectDir, const QString &sta
     result->directories << QFileInfo(derived.path).path();
   }
   result->assetId = assetId;
+  return true;
+}
+bool resolveExistingVersion(DataCatalog *catalog, const QString &existingAsset,
+                            const QString &path, const QString &horizon,
+                            const QSet<QString> &removedAssetIds,
+                            CatalogVersion *currentOut, QString *error)
+{
+  if (!existingAsset.isEmpty())
+  {
+    *currentOut = catalog->currentVersion(existingAsset);
+    if (currentOut->extra.value("method").toString() == QLatin1String("manual-edit-save") ||
+        currentOut->extra.value("manual_edits").toBool())
+    {
+      if (error)
+        *error = QObject::tr("当前版本含人工编辑成果，拒绝重新整理三级相以免覆盖人工成果");
+      return false;
+    }
+    return true;
+  }
+  // C-10（full-audit-20261020）：文件导入按 sourceUri+horizon 匹配现有资产时，
+  // 删除态（可回收清单内）资产不得被静默复活——同文件命中删除态资产即拒绝，
+  // 提示先恢复或永久删除（另建新资产会在恢复时产生同源双资产）。
+  for (const auto &asset : catalog->assets())
+  {
+    if (asset.type != "paleogeographic_map")
+      continue;
+    const auto v = catalog->currentVersion(asset.id);
+    if (v.sourceUri == path && v.extra.value("horizon") == horizon)
+    {
+      if (removedAssetIds.contains(asset.id))
+      {
+        if (error)
+          *error = QObject::tr("该图件已在可回收清单中（删除状态），请先恢复或永久删除后再导入");
+        return false;
+      }
+      *currentOut = v;
+      return true;
+    }
+  }
   return true;
 }
 } // namespace PaleoMapImport

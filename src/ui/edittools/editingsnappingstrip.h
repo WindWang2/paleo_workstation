@@ -26,6 +26,7 @@ public:
 
   void bindServices(QgisSnappingService *snappingSvc, QgisTopologyGuard *topologyGuard);
   void setActiveLayerId(const QString &layerId);
+  void setUserInputWidget(QWidget *widget);
   void refreshFromServices();
 
   QString activeLayerId() const { return m_activeLayerId; }
@@ -67,4 +68,5 @@ private:
   QMenu *m_avoidLayersMenu = nullptr;
   QToolButton *m_inspectBtn = nullptr;
   QLabel *m_issueBadge = nullptr;
+  QPointer<QWidget> m_userInputWidget;
 };

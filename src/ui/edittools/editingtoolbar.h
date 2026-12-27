@@ -2,6 +2,7 @@
 #pragma once
 #include "domain/paleoexport.h"
 #include <QPointer>
+#include <QSet>
 #include <QWidget>
 #include <QString>
 #include <QList>
@@ -14,45 +15,37 @@
 class QgsMapCanvas;
 class QgsProject;
 class QgsVectorLayer;
+class QgsMapToolShapeMetadata;
+class QgsAdvancedDigitizingDockWidget;
+class QgsVertexEditor;
+class QgsRubberBand;
+class QgsMapTool;
 class QToolBar;
 class QComboBox;
 class QLabel;
 class QAction;
+class QActionGroup;
+class QMenu;
+class QSpinBox;
+class QToolButton;
+class QStatusBar;
 class QgisEditingService;
 class QgisSnappingService;
 class QgisTopologyGuard;
-class QSpinBox;
-class QgsRubberBand;
-class QgsAdvancedDigitizingDockWidget;
-class QToolButton;
-class QStatusBar;
+class QgisNativeEditingHost;
+class QgisEditGestureJournal;
+
+namespace paleo::nativeedit {
+enum class Tool;
+enum class Operation;
+} // namespace paleo::nativeedit
 
 // ui/edittools/ — PaleoEditingToolbar: the 「编辑」 toolbar host.
 //
-// Shape (per DESIGN.md): a plain QWidget hosting one QToolBar + a layer
-// combo + an edit-state label. NOT a dock, NOT modal — a floating tool
-// window the shell can reparent. Chrome stays native QToolBar/QToolButton,
-// icon-over-text (ribbon-button spec); icons come from the vendored QGIS
-// default theme via PaleoIcons::qgisTheme (qrc-resolved, no repo assets),
-// falling back to text when a name resolves empty. 4px button spacing
-// (spacing xs), IBM Plex Sans SC via the app font, no second signature element.
-// Disabled actions carry a reason tooltip (§35 discipline).
-//
-// Layer list: host-driven — setLayers() feeds candidates (or
-// refreshFromProject() pulls every project vector layer). Only layers
-// passing layerFilter() are listed. The horizon-constraint business rule
-// (活动层位约束下只能编辑该层位的图层) is NOT hard-coded here: the host injects
-// it as a filter so the toolbar stays business-agnostic plumbing.
-//
-// Edit session: edit-tool actions auto-start editing on the selected layer
-// (direct layer->startEditing(), or routed through QgisEditingService when
-// one is set — busy-marking discipline). saveEditing/cancelEditing stop the
-// session (commit / rollBack) and the combo + label re-render the state:
-// the editing layer is highlighted in the combo (● marker) and the label
-// shows 编辑中 with the layer name.
-//
-// Undo/redo: the internal PaleoUndoStack follows the selected layer (the
-// single current edit layer); its native stack drives the button states.
+// Owns QgisNativeEditingHost (QgisApp shim for vendored QGIS 4.2.3 editing
+// tools), QgisEditGestureJournal (multi-command/multi-layer undo grouping and
+// post-gesture guards), multi-layer edit session tracking, and the full action
+// surface exposed to WorkbenchContextToolbar and tests.
 class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
 {
     Q_OBJECT
@@ -60,79 +53,112 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     explicit PaleoEditingToolbar( QgsMapCanvas *canvas, QWidget *parent = nullptr );
     ~PaleoEditingToolbar() override;
 
-    // Candidate layers (host-driven; order preserved). Re-renders the combo;
-    // keeps the current selection when the layer is still listed.
     void setLayers( const QList<QgsVectorLayer *> &layers );
-    // Project whose vector layers refreshFromProject() lists. Null falls
-    // back to QgsProject::instance() so tests that own the singleton keep
-    // working. The application passes QgisProjectService::project().
     void setProject( QgsProject *project );
     void refreshFromProject();
 
-    // Business-linkage hook: only layers passing the filter are listed /
-    // editable. Default: accept every vector layer. Re-applies on set.
     using LayerFilter = std::function<bool( const QgsVectorLayer * )>;
     void setLayerFilter( LayerFilter filter );
     LayerFilter layerFilter() const { return mLayerFilter; }
 
-    // Host preflight for mutations; selection and session controls remain available.
-    void setMutationGuard(LayerFilter guard) { mMutationGuard = std::move(guard); }
+    void setMutationGuard( LayerFilter guard ) { mMutationGuard = std::move( guard ); }
 
-    // Optional routing of session transitions through the existing
-    // QgisEditingService (busy-marking + serialized commit). nullptr →
-    // direct startEditing/commitChanges/rollBack.
     void setEditingService( QgisEditingService *service );
     void setSnappingService( QgisSnappingService *service );
     void setTopologyGuard( QgisTopologyGuard *guard );
     QgisSnappingService *snappingService() const;
     QgisTopologyGuard *topologyGuard() const;
-    void bindStatusMessages(QStatusBar *status);
+    void bindStatusMessages( QStatusBar *status );
 
     QgsVectorLayer *currentLayer() const;
     QObject *currentLayerObj() const;
     QString currentLayerPaleoId() const;
     QString currentLayerName() const;
-    // Selects \a layer in the combo (null clears; otherwise a listed candidate) and makes
-    // it the canvas current layer.
     void setCurrentLayer( QgsVectorLayer *layer );
 
     bool isEditing() const;
+    bool isManagedSession( const QgsVectorLayer *layer ) const;
+    QList<QgsVectorLayer *> activeManagedLayers() const;
     PaleoUndoStack *undoStack() const { return mUndoStack.get(); }
 
-    // Action surface (for host wiring and tests).
+    // Native editing host & docks (placed by the shell in right tool panels / snapping strip).
+    QgisNativeEditingHost *nativeEditingHost() const { return mNativeHost.get(); }
+    QgisEditGestureJournal *gestureJournal() const { return mJournal.get(); }
+    QgsAdvancedDigitizingDockWidget *cadDock() const;
+    QgsVertexEditor *vertexEditorDock() const;
+    QWidget *cadDockWidget() const;
+    QWidget *vertexEditorWidget() const;
+    QWidget *userInputBar() const;
+    QMenu *shapeMenu() const { return mShapeMenu; }
+
+    // Action surface (for host wiring, WorkbenchContextToolbar, and tests).
     QAction *actionEditMode() const { return mActionEditMode; }
     QAction *actionSelect() const { return mActionSelect; }
-    QAction *actionAddFeature() const { return mActionAddFeature; } // menu: 点/线/面
+    QAction *actionAddFeature() const { return mActionAddFeature; }
     QAction *actionAddPoint() const { return mActionAddPoint; }
     QAction *actionAddLine() const { return mActionAddLine; }
     QAction *actionAddPolygon() const { return mActionAddPolygon; }
-    QAction *actionReshape() const { return mActionReshape; }
+    QAction *actionCaptureStraight() const { return mActionTechStraight; }
+    QAction *actionCaptureCircular() const { return mActionTechCircular; }
+    QAction *actionCaptureStreaming() const { return mActionTechStreaming; }
+    QAction *actionCaptureBezier() const { return mActionTechBezier; }
+    QAction *actionCaptureNurbs() const { return mActionTechNurbs; }
+    QAction *actionCaptureShape() const { return mActionTechShape; }
+    QAction *actionOpenFormAfterAdd() const { return mActionOpenFormAfterAdd; }
+
+    QAction *actionVertexEdit() const { return mActionVertexEdit; }
+    QAction *actionVertexAllLayers() const { return mActionVertexAllLayers; }
+    QAction *actionVertexEditorPanel() const { return mActionVertexEditorPanel; }
+
     QAction *actionMove() const { return mActionMove; }
-    QAction *actionSplitFeature() const { return mActionSplitFeature; }
-    QAction *actionAddRing() const { return mActionAddRing; }
+    QAction *actionCopyMove() const { return mActionCopyMove; }
+
     QAction *actionDeleteFeatures() const { return mActionDeleteFeatures; }
     QAction *actionDeleteSelection() const { return mDeleteSelection; }
-    QAction *actionVertexEdit() const { return mActionVertexEdit; }
+
+    QAction *actionSplitFeature() const { return mActionSplitFeature; }
+    QAction *actionSplitParts() const { return mActionSplitParts; }
+
+    QAction *actionMergeFeatures() const { return mActionMergeFeatures; }
+    QAction *actionMergeAttributes() const { return mActionMergeAttributes; }
+
+    QAction *actionRotate() const { return mActionRotate; }
+    QAction *actionScale() const { return mActionScale; }
+    QAction *actionSimplify() const { return mActionSimplify; }
+    QAction *actionReshape() const { return mActionReshape; }
+    QAction *actionOffsetCurve() const { return mActionOffsetCurve; }
+    QAction *actionReverseLine() const { return mActionReverseLine; }
+    QAction *actionTrimExtend() const { return mActionTrimExtend; }
+    QAction *actionAddRing() const { return mActionAddRing; }
+    QAction *actionRing() const { return mActionAddRing; }
+    QAction *actionFillRing() const { return mActionFillRing; }
+    QAction *actionDeleteRing() const { return mActionDeleteRing; }
+    QAction *actionAddPart() const { return mActionAddPart; }
+    QAction *actionDeletePart() const { return mActionDeletePart; }
+
+    QAction *actionCutFeatures() const { return mActionCutFeatures; }
+    QAction *actionCopyFeatures() const { return mActionCopyFeatures; }
+    QAction *actionPasteFeatures() const { return mActionPasteFeatures; }
+    QAction *actionCad() const { return mActionCad; }
+
     QAction *actionSplitFacies() const { return mActionSplitFacies; }
     QAction *actionPaintFacies() const { return mActionPaintFacies; }
     QAction *actionMergeFacies() const { return mActionMergeFacies; }
     QAction *actionFaciesOperations() const { return mActionFaciesOperations; }
     QComboBox *partitionCodeCombo() const { return mPartitionCode; }
-    // Mode toggle (not a tool action): same-layer topological editing —
-    // checkable, mirrors the project's topologicalEditing flag (persisted in
-    // .qgz), pushes live into an armed PaleoVertexTool.
+
     QAction *actionTopological() const { return mActionTopological; }
-    // 跨层拓扑（主线2）：checkable 叠加开关，仅拓扑开启时可用；镜像工程条目
-    // paleo/crossLayerTopologicalEditing（writeEntry，随 .qgz 持久化）。
     QAction *actionCrossLayerTopo() const { return mActionCrossLayerTopo; }
     QAction *actionSave() const { return mActionSave; }
     QAction *actionCancel() const { return mActionCancel; }
     QAction *actionUndo() const { return mActionUndo; }
     QAction *actionRedo() const { return mActionRedo; }
+
     void setSecondaryUndo( PaleoUndoTarget target );
     void setUndoRouter( PaleoUndoGroupRouter *router );
     void refreshUndoActions();
     PaleoUndoTarget canvasUndoTarget();
+    bool triggerShapeById( const QString &shapeId );
 
     QSpinBox *snapToleranceSpin() const { return mSnapTolerance; }
     QSpinBox *undoDepthSpin() const { return mUndoDepth; }
@@ -141,10 +167,6 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     QLabel *stateLabel() const { return mStateLabel; }
 
   public slots:
-    // Session transitions. startEditing: begin on current layer (refused
-    // with messageEmitted-style log when none). saveEditing/cancelEditing:
-    // stop the session (emit editingStopped(saved)); the QGIS-native stack
-    // clear on commit/rollback updates undo buttons via canUndoChanged.
     bool startEditing();
     bool saveEditing();
     bool cancelEditing();
@@ -152,55 +174,75 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
   signals:
     void editingStarted( const QString &layerId );
     void editingStopped( const QString &layerId, bool saved );
-    // A tool landed an edit command group on the current edit layer.
     void featureEdited( const QString &layerId );
-    // Emitted for the host log when a session transition is refused.
     void editRefused( const QString &reason );
-    // One notification after selection/session/action state is fully synchronized.
     void stateChanged();
 
   private:
     void buildUi();
+    void initNativeHost();
+    void buildCaptureTechniqueMenu( QMenu *addMenu );
+    void populateShapeMenu();
+    void buildNativeEditingMenus();
+    void wireNativeActions();
+    void syncDockToggles();
+    void updateCaptureTechniqueStates( const QString &noEdit );
+    void updateNativeActionStates( const QString &noEdit );
+    void applyTechniqueToActiveTool();
+    bool runNativeOperation( paleo::nativeedit::Operation op );
+    bool activateNativeTool( QAction *action, paleo::nativeedit::Tool tool );
+    QList<QAction *> allCheckableToolActions() const;
+    QAction *findNativeToolForAction( QAction *action, paleo::nativeedit::Tool *outTool ) const;
+    void pruneManagedSessions();
+    void trackManagedSession( QgsVectorLayer *layer );
+    int otherManagedSessionCount( const QgsVectorLayer *exclude ) const;
+    void finalizeAllSessions( const QString &reason );
+
     void buildPartitionControls();
     void buildAdvancedGeometryActions();
-    void updateAdvancedGeometryActions(const QString &noEdit);
+    void updateAdvancedGeometryActions( const QString &noEdit );
     int currentLayerGeometryKind() const;
-    void applyFallbackSnapTolerance(int px);
-    void onSnapToleranceSpinChanged(int px);
+    void applyFallbackSnapTolerance( int px );
+    void onSnapToleranceSpinChanged( int px );
     void buildAddFeatureControl();
     void buildDeleteSelectionAction();
     void updateDeleteSelectionAction();
     void wireToolActions();
     void installCanvasUndoShortcuts( QWidget *canvas );
     void uncheckTools();
-    void updatePartitionControls(const QString &noEdit);
+    void updatePartitionControls( const QString &noEdit );
     int choosePaintCode();
     void mergePartition();
     bool allowMutation();
-    void installTool( class QgsMapTool *tool ); // teardown-aware swap on the canvas
-    void refreshCombo();                        // rebuild from mLayers ∩ filter
-    void updateActionStates();                  // enable/disable + reason tooltips
+    void installTool( QgsMapTool *tool );
+    void refreshCombo( bool allowFallback = true );
+    void updateActionStates();
     void updateStateLabel();
     void updateEditHighlight();
-    void onEditToolTriggered();                 // shared: auto-start editing + install
-    QgsVectorLayer *editableTarget() const;     // current layer passing gates
+    void onEditToolTriggered();
+    QgsVectorLayer *editableTarget() const;
 
-    // 主线3：编辑会话生命周期加固。工程边界（切工程/关工程/编辑层被移除）上
-    // 的会话收尾——先提交保住编辑成果，provider 拒绝则回滚，绝不把悬挂编辑
-    // 缓冲留给图层析构。editingStopped(id, saved) 照常发出。
+    void finalizeSession( QgsVectorLayer *layer, const QString &reason );
     void finalizeSession( const QString &reason );
-    void finishSession(const QString &id, bool saved);
-    // 监听工程的 layersWillBeRemoved/cleared（null → 进程级 QgsProject::instance()）。
+    void finishSession( const QString &id, bool saved );
     void watchProject( QgsProject *project );
 
-    QPointer<QgsMapCanvas> mCanvas;              // not owned（MEM-07：析构期画布可先亡）
-    QList<QPointer<QgsVectorLayer>> mLayers;     // not owned candidates
-    LayerFilter mLayerFilter;                   // default: accept all
+    QPointer<QgsMapCanvas> mCanvas;
+    QList<QPointer<QgsVectorLayer>> mLayers;
+    LayerFilter mLayerFilter;
     LayerFilter mMutationGuard;
-    QgisEditingService *mEditingService = nullptr; // not owned, optional
+    QgisEditingService *mEditingService = nullptr;
     QPointer<QgisSnappingService> mSnappingService;
     QPointer<QgisTopologyGuard> mTopologyGuard;
-    QPointer<QgsVectorLayer> mEditLayer;       // not owned; layer in session
+    QPointer<QgsVectorLayer> mEditLayer;
+    QSet<QgsVectorLayer *> mManagedSessions;
+    QSet<QgsVectorLayer *> mWatchedSessionLayers;
+
+    std::unique_ptr<QgisNativeEditingHost> mNativeHost;
+    std::unique_ptr<QgisEditGestureJournal> mJournal;
+    QPointer<QgsAdvancedDigitizingDockWidget> mCadDock;
+    bool mDockSignalsWired = false;
+    bool mVertexDockSignalsWired = false;
 
     QToolBar *mToolBar = nullptr;
     QComboBox *mLayerCombo = nullptr;
@@ -212,27 +254,71 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     bool mSyncingSnapFromService = false;
     std::unique_ptr<QgsRubberBand> mEditHighlight;
     QList<QMetaObject::Connection> mHighlightConnections;
+
     QAction *mActionAddFeature = nullptr;
     QAction *mActionAddPoint = nullptr;
     QAction *mActionAddLine = nullptr;
     QAction *mActionAddPolygon = nullptr;
-    QAction *mActionReshape = nullptr;
+    QActionGroup *mTechniqueGroup = nullptr;
+    QAction *mActionTechStraight = nullptr;
+    QAction *mActionTechCircular = nullptr;
+    QAction *mActionTechStreaming = nullptr;
+    QAction *mActionTechBezier = nullptr;
+    QAction *mActionTechNurbs = nullptr;
+    QAction *mActionTechShape = nullptr;
+    QAction *mActionOpenFormAfterAdd = nullptr;
+    QMenu *mCaptureTechniqueMenu = nullptr;
+    QMenu *mShapeMenu = nullptr;
+    int mConfiguredTechnique = 0; // Qgis::CaptureTechnique::StraightSegments
+    const QgsMapToolShapeMetadata *mConfiguredShape = nullptr;
+
+    QAction *mActionVertexEdit = nullptr;
+    QAction *mActionVertexAllLayers = nullptr;
+    QAction *mActionVertexEditorPanel = nullptr;
+
     QAction *mActionMove = nullptr;
-    QAction *mActionSplitFeature = nullptr;
-    QAction *mActionAddRing = nullptr;
+    QAction *mActionCopyMove = nullptr;
+
     QAction *mActionDeleteFeatures = nullptr;
     QAction *mDeleteSelection = nullptr;
-    QAction *mActionVertexEdit = nullptr;
-    QAction *mActionSplitFacies = nullptr, *mActionPaintFacies = nullptr, *mActionMergeFacies = nullptr;
+
+    QAction *mActionSplitFeature = nullptr;
+    QAction *mActionSplitParts = nullptr;
+
+    QAction *mActionMergeFeatures = nullptr;
+    QAction *mActionMergeAttributes = nullptr;
+
+    QAction *mActionRotate = nullptr;
+    QAction *mActionScale = nullptr;
+    QAction *mActionSimplify = nullptr;
+    QAction *mActionReshape = nullptr;
+    QAction *mActionOffsetCurve = nullptr;
+    QAction *mActionReverseLine = nullptr;
+    QAction *mActionTrimExtend = nullptr;
+    QAction *mActionAddRing = nullptr;
+    QAction *mActionFillRing = nullptr;
+    QAction *mActionDeleteRing = nullptr;
+    QAction *mActionAddPart = nullptr;
+    QAction *mActionDeletePart = nullptr;
+
+    QAction *mActionCutFeatures = nullptr;
+    QAction *mActionCopyFeatures = nullptr;
+    QAction *mActionPasteFeatures = nullptr;
+    QAction *mActionCad = nullptr;
+
+    QAction *mActionSplitFacies = nullptr;
+    QAction *mActionPaintFacies = nullptr;
+    QAction *mActionMergeFacies = nullptr;
     QAction *mActionFaciesOperations = nullptr;
     QComboBox *mPartitionCode = nullptr;
     QToolButton *mPartitionButton = nullptr;
-    QAction *mActionTopological = nullptr;    // mode toggle, not in toolGroup
-    QAction *mActionCrossLayerTopo = nullptr; // mode toggle gated on mActionTopological
+    QAction *mActionTopological = nullptr;
+    QAction *mActionCrossLayerTopo = nullptr;
     QAction *mActionSave = nullptr;
     QAction *mActionCancel = nullptr;
     QAction *mActionUndo = nullptr;
     QAction *mActionRedo = nullptr;
+
     PaleoUndoTarget mSecondaryUndo;
     QPointer<PaleoUndoGroupRouter> mUndoRouter;
     QPointer<QStatusBar> mUndoStatus;
@@ -240,8 +326,9 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     void routeUndo( bool undo );
     PaleoUndoStep describeCanvasUndo( bool undo ) const;
     bool stepCanvasUndo( bool undo );
-    QPointer<class QgsMapTool> mActiveEditTool; // installed tool, not owned
+    QPointer<QgsMapTool> mActiveEditTool;
+    QList<QPointer<QgsMapTool>> mRetiredTools;
     std::unique_ptr<PaleoUndoStack> mUndoStack;
     QPointer<QgsProject> mProject;
-    QPointer<QgsProject> mWatchedProject; // 生命周期信号源（主线3）
+    QPointer<QgsProject> mWatchedProject;
 };

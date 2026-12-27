@@ -57,7 +57,8 @@ QString shellIconNameForCommand(const QString &commandId) {
     return QStringLiteral("misc/magnet");
   if (commandId == QLatin1String("view.theme.dark"))
     return QStringLiteral("misc/moon");
-  if (commandId == QLatin1String("view.params"))
+  if (commandId == QLatin1String("view.params") ||
+      commandId == QLatin1String("edit.cad"))
     return QStringLiteral("misc/tool");
   if (commandId == QLatin1String("view.stage.data"))
     return QStringLiteral("misc/library");
@@ -69,6 +70,12 @@ QString shellIconNameForCommand(const QString &commandId) {
     return QStringLiteral("misc/wave");
   if (commandId == QLatin1String("view.stage.compose"))
     return QStringLiteral("misc/globe");
+  if (commandId == QLatin1String("data.list.unresolved"))
+    return QStringLiteral("action/filter");
+  if (commandId == QLatin1String("data.list.refresh"))
+    return QStringLiteral("action/refresh");
+  if (commandId == QLatin1String("data.graph.open"))
+    return QStringLiteral("misc/items-tree");
   return {};
 }
 

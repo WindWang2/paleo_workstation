@@ -61,6 +61,8 @@
 #include "../src/services/storagegovernance.h"
 #include "../src/services/dataexport.h"
 #include "../src/services/paleotaskservice.h"
+#include "../src/io/areamodel.h"
+#include "../src/io/areamodelmaps.h"
 #include "../src/io/paleomapfiles.h"
 #include "../src/workflow/folderimport.h"
 #include "../src/workflow/paleomaplibrary.h"
@@ -1116,6 +1118,161 @@ private slots:
       QVERIFY(painted > 1000);
       const auto qa = qEnvironmentVariable("PALEO_PALEOMAP_QA_DIR"); if (!qa.isEmpty()) { QDir().mkpath(qa); QVERIFY(window.grab().save(qa + "/imported-map-" + mode + ".png")); }
     }
+  }
+  void storeEditedUpdatesSourcePreservesRawRefBlocksNormalizeAndRealD61() {
+    Fixture f;
+    QVERIFY(f.init());
+    QTemporaryDir local;
+    const QString realD61 = QStringLiteral("C:/Users/wangj.KEVIN/Downloads/paleo_comp_data/古地理图/D61_historical_facies_map.shp");
+    QString source = realD61;
+    if (!QFileInfo::exists(source)) {
+      source = local.filePath(QStringLiteral("D61_hole.shp"));
+      QVERIFY(microShape(source, {QVariantMap{{"microfacies", QStringLiteral("分流河道")}}}));
+    }
+
+    PaleoMapLibrary::Request req;
+    req.files = {source};
+    req.horizon = QStringLiteral("D61");
+    req.inferHorizons = false;
+    req.normalizeFacies = true;
+    const auto imported = f.run(req);
+    QVERIFY2(imported.errors.isEmpty(), qPrintable(imported.errors.join('\n')));
+    QCOMPARE(imported.assets.size(), 1);
+    auto *cat = f.importer.catalog();
+    const QString origAssetId = imported.assets.first();
+    const auto origCurrent = cat->currentVersion(origAssetId);
+    QCOMPARE(origCurrent.stage, QStringLiteral("DERIVED"));
+    const QString derivedLayerId = origCurrent.extra.value(QStringLiteral("layer_id")).toString();
+    QVERIFY(!derivedLayerId.isEmpty());
+
+    // 建编辑副本并修改一个要素的相码属性（保持真实 D61 分区拓扑合法）
+    QString error;
+    const QString draft = f.work.copyForEditing(derivedLayerId, {}, &error);
+    QVERIFY2(!draft.isEmpty(), qPrintable(error));
+    auto *vl = qobject_cast<QgsVectorLayer *>(f.layers.instantiate(draft));
+    QVERIFY(vl);
+    QVERIFY(vl->startEditing());
+    QgsFeature feat;
+    QVERIFY(vl->getFeatures().nextFeature(feat));
+    const int codeIdx = vl->fields().indexOf(QStringLiteral("facies_code"));
+    const int oldCode = codeIdx >= 0 ? feat.attribute(codeIdx).toInt() : 0;
+    int newCode = oldCode;
+    for (const auto &entry : origCurrent.extra.value(QStringLiteral("facies")).toList()) {
+      const int candidate = entry.toMap().value(QStringLiteral("code")).toInt();
+      if (candidate > 0 && candidate != oldCode) { newCode = candidate; break; }
+    }
+    if (codeIdx >= 0 && newCode != oldCode) {
+      QVERIFY(vl->changeAttributeValue(feat.id(), codeIdx, newCode));
+    } else {
+      QgsGeometry shifted = feat.geometry();
+      QVERIFY(shifted.translate(25.0, 10.0) == Qgis::GeometryOperationResult::Success);
+      QVERIFY(vl->changeGeometry(feat.id(), shifted));
+    }
+
+    // 编辑中与待登记状态下均必须拒绝存入图库
+    PaleoMapLibrary::StoreEditedRequest badReq;
+    badReq.versionId = origCurrent.id;
+    badReq.layerEditable = true;
+    QVERIFY(!PaleoMapLibrary::storeEdited(cat, &f.layers, badReq).ok);
+    QVERIFY2(vl->commitChanges(), qPrintable(vl->commitErrors().join('\n')));
+    badReq.layerEditable = false;
+    badReq.pendingRegistration = true;
+    QVERIFY(!PaleoMapLibrary::storeEdited(cat, &f.layers, badReq).ok);
+
+    // 保存编辑版本并存入图库（默认更新来源图件为新版本）
+    QVERIFY2(f.work.saveEditingVersion(draft, &error), qPrintable(error));
+    const CatalogVersion editedVer = f.work.versionForLayer(draft);
+    QVERIFY(!editedVer.id.isEmpty());
+
+    PaleoMapLibrary::StoreEditedRequest storeReq;
+    storeReq.versionId = editedVer.id;
+    const auto stored = PaleoMapLibrary::storeEdited(cat, &f.layers, storeReq);
+    QVERIFY2(stored.ok, qPrintable(stored.error));
+    QVERIFY(!stored.createdNewAsset);
+    QCOMPARE(stored.assetId, origAssetId);
+
+    const auto mapAssetsAfterUpdate = [&] {
+      int n = 0;
+      for (const auto &a : cat->assets())
+        if (a.type == QLatin1String("paleogeographic_map")) ++n;
+      return n;
+    };
+    QCOMPARE(mapAssetsAfterUpdate(), 1);
+    const CatalogVersion updatedVer = cat->currentVersion(origAssetId);
+    QCOMPARE(updatedVer.id, stored.versionId);
+    QCOMPARE(updatedVer.versionNumber, origCurrent.versionNumber + 1);
+    QVERIFY(PaleoMapLibrary::versionHasManualEdits(updatedVer));
+    QCOMPARE(updatedVer.extra.value(QStringLiteral("source_raw_version_id")).toString(),
+             origCurrent.extra.value(QStringLiteral("source_raw_version_id")).toString());
+    QCOMPARE(updatedVer.extra.value(QStringLiteral("normalization_policy")).toString(),
+             origCurrent.extra.value(QStringLiteral("normalization_policy")).toString());
+
+    // 重复导入同一原件仍判“内容未变”
+    const auto reimported = f.run(req);
+    QVERIFY2(reimported.errors.isEmpty(), qPrintable(reimported.errors.join('\n')));
+    QCOMPARE(reimported.unchanged, 1);
+    QVERIFY(reimported.assets.isEmpty());
+    QCOMPARE(cat->currentVersion(origAssetId).id, stored.versionId);
+
+    // “整理三级相”必须拒绝覆盖含人工编辑成果的当前版本
+    PaleoMapLibrary::Request normReq;
+    normReq.assetIds = {origAssetId};
+    const auto normRes = f.run(normReq);
+    QVERIFY(!normRes.errors.isEmpty());
+    QVERIFY(normRes.assets.isEmpty());
+    QVERIFY2(normRes.errors.join('\n').contains(QStringLiteral("人工编辑")),
+             qPrintable(normRes.errors.join('\n')));
+    QCOMPARE(cat->currentVersion(origAssetId).id, stored.versionId);
+
+    // 另存为新图件 -> 资产数增为 2
+    storeReq.saveAsNew = true;
+    storeReq.titleOverride = QStringLiteral("D61 修订副本");
+    const auto savedNew = PaleoMapLibrary::storeEdited(cat, &f.layers, storeReq);
+    QVERIFY2(savedNew.ok, qPrintable(savedNew.error));
+    QVERIFY(savedNew.createdNewAsset);
+    QVERIFY(savedNew.assetId != origAssetId);
+    QCOMPARE(mapAssetsAfterUpdate(), 2);
+
+    // 同步到数据底座：生成预览 PNG、记录相对路径、重复同步幂等
+    QVERIFY2(paleo::area_model::ensureProject(f.dir.path(), &error), qPrintable(error));
+    const auto syncOnce = [&] {
+      int updated = -1;
+      QStringList errs;
+      bool done = false;
+      QEventLoop loop;
+      auto *task = PaleoMapLibrary::syncAreaModelMaps(
+          cat, &f.tasks, &loop, [&](int u, const QStringList &e) {
+            updated = u; errs = e; done = true; loop.quit();
+          });
+      if (!task) return qMakePair(updated, errs);
+      QTimer timeout; timeout.setSingleShot(true);
+      QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+      timeout.start(20000);
+      loop.exec();
+      if (!done) errs << QStringLiteral("sync timed out");
+      return qMakePair(updated, errs);
+    };
+    const auto firstSync = syncOnce();
+    QVERIFY2(firstSync.second.isEmpty(), qPrintable(firstSync.second.join('\n')));
+    QCOMPARE(firstSync.first, 2);
+    const auto secondSync = syncOnce();
+    QVERIFY2(secondSync.second.isEmpty(), qPrintable(secondSync.second.join('\n')));
+    QCOMPARE(secondSync.first, 0);
+
+    QVector<paleo::area_model::AreaGeologicalMap> maps;
+    QVERIFY2(paleo::area_model::findMaps(f.dir.path(), {}, {}, QStringLiteral("D61"), &maps, &error),
+             qPrintable(error));
+    QCOMPARE(maps.size(), 2);
+    for (const auto &m : maps) {
+      QVERIFY(!QFileInfo(m.imagePath).isAbsolute());
+      QVERIFY(!QFileInfo(m.sourceFile).isAbsolute());
+      QVERIFY(QFileInfo::exists(paleo::area_model::resolveAreaRelativePath(f.dir.path(), m.imagePath)));
+      QCOMPARE(m.georeferenceStatus, 1);
+    }
+    QVector<paleo::area_model::AreaGeologicalMap> external;
+    QVERIFY2(paleo::area_model::listExternalMaps(cat, f.dir.path(), {}, {}, &external, &error),
+             qPrintable(error));
+    QCOMPARE(external.size(), 0);
   }
 };
 PALEO_QTEST_QGIS_MAIN( TestPaleomapLibrary )

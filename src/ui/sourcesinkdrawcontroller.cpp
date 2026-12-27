@@ -49,11 +49,11 @@ SourceSinkDrawController::SourceSinkDrawController( SourceSinkWorkflow *workflow
                emit statusMessage( tr( "已从地震标注点「%1」创建源点并记录溯源（方位角 %2°）" )
                                        .arg( origin.markerLabel ).arg( azimuthDeg, 0, 'f', 1 ) );
            } );
-  connect( m_toolHost, &SourceSinkCanvasToolHost::sinkCaptured, this,
-           [this]( const QPolygonF &localPoly ) {
-             if ( !m_wf )
+  connect( m_toolHost, &SourceSinkCanvasToolHost::sinkPartsCaptured, this,
+           [this]( const QVector<SinkPolygonPart> &localParts ) {
+             if ( !m_wf || localParts.isEmpty() )
                return;
-             const auto res = m_wf->addSink( localPoly );
+             const auto res = m_wf->addSinkParts( localParts );
              if ( !res && !res.message().isEmpty() )
                emit statusMessage( res.message() );
            } );
@@ -105,17 +105,45 @@ SourceSinkDrawController::~SourceSinkDrawController()
 
 void SourceSinkDrawController::bindProject( DataCatalog *catalog, const QString &projectDir,
                                             QgisCanvasController *canvasCtl,
-                                            QgisLayerService *layerSvc )
+                                            QgisLayerService *layerSvc,
+                                            QgisEditingService *editingSvc )
 {
   stopDrawing();
   leaveEditMode();
   m_canvasCtl = canvasCtl;
+  setEditingService( editingSvc );
   if ( m_wf )
   {
     m_wf->setCanvasController( canvasCtl );
     m_wf->setLayerService( layerSvc );
     m_wf->bindProject( catalog, projectDir );
   }
+}
+
+void SourceSinkDrawController::setEditingService( QgisEditingService *editingSvc )
+{
+  if ( m_wf )
+    m_wf->setEditingService( editingSvc );
+  if ( m_toolHost )
+    m_toolHost->setEditingService( editingSvc );
+}
+
+paleo::Result<QStringList> SourceSinkDrawController::importSinksFromSelectedFacies( QWidget *parent )
+{
+  if ( !m_wf )
+    return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                              QStringLiteral( "源汇工作流未初始化" ) );
+  if ( !m_wf->hasActiveDocument() && parent && !promptNewOrOpen( parent ) )
+    return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.no_document" ),
+                                              QStringLiteral( "请先新建或打开一个源汇系统" ) );
+  const auto res = m_wf->importSinksFromSelectedFacies();
+  if ( !res && !res.message().isEmpty() )
+  {
+    emit statusMessage( res.message() );
+    if ( parent )
+      PaleoNotify::warning( parent, tr( "从古地理图取汇" ), res.message() );
+  }
+  return res;
 }
 
 paleo::VoidResult SourceSinkDrawController::setReadOnly( bool readOnly )

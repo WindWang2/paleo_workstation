@@ -14,7 +14,9 @@
 class Map2DViewHost;
 class QgisCanvasController;
 class QgisProjectService;
+class QLabel;
 class QMenu;
+class QSplitter;
 class QToolButton;
 
 namespace paleo::workspace {
@@ -49,6 +51,8 @@ public:
   void setEmbeddedToolbarVisible(bool visible);
   bool ensureExtentVisible(double minX, double minY, double maxX, double maxY, const QString &crsAuthId = {});
   bool isEmbeddedToolbarVisible() const;
+  void setLayerPanelVisible(bool visible);
+  bool isLayerPanelVisible() const;
 
   // IPaleoView contract
   QString viewInstanceId() const override { return m_instanceId; }
@@ -76,14 +80,22 @@ signals:
 
 private:
   QWidget *buildMiniToolbar(QWidget *parent);
+  QWidget *buildLayerDrawer(QWidget *parent);
   void wireHostSignals();
   void refreshMetricsReadout();
+  void refreshLayerList();
   void rebuildThemeMenu();
   void syncThemeButtonText();
 
   QString m_instanceId;
   Map2DViewHooks m_hooks;
   paleo::workspace::DataItemRef m_primaryItem;
+  QSplitter *m_splitter = nullptr;
+  QWidget *m_layerDrawer = nullptr;
+  QLabel *m_layerDrawerMode = nullptr;
+  QWidget *m_layerTreeWidget = nullptr;
+  QToolButton *m_layersBtn = nullptr;
+  QPointer<QToolButton> m_ctxLayersBtn;
   Map2DViewHost *m_host = nullptr;
   QWidget *m_miniToolbar = nullptr;
   QToolButton *m_themeBtn = nullptr;
@@ -93,6 +105,7 @@ private:
   paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
   paleo::workspace::ViewStatusReadout m_statusReadout;
   bool m_syncViewport = true;
+  bool m_layerPanelVisible = false;
   bool m_applyingRemoteViewport = false;
 };
 

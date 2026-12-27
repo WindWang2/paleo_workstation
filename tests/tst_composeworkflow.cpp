@@ -11,7 +11,7 @@
 #include "../src/app/appcontext.h"
 #include "../src/ui/paleomainwindow.h"
 #include "../src/ui/edittools/editingtoolbar.h"
-#include "../src/ui/edittools/vertexeditortools.h" // PaleoVertexTool（QgsVertexTool 是 app-only）
+#include <qgsmaptool.h>
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/qgis/qgislayerservice.h"
 #include "../src/qgis/qgiscanvascontroller.h"
@@ -283,8 +283,9 @@ class TestComposeWorkflow : public QObject
       QVERIFY(editTb);
       QVERIFY(editTb->isEditing());
       QCOMPARE(editTb->currentLayer(), vl);
-      QVERIFY2(qobject_cast<PaleoVertexTool *>(m_ctx->canvasCtl()->canvas()->mapTool()),
-               "canvas tool is not PaleoVertexTool");
+      QVERIFY2(m_ctx->canvasCtl()->canvas()->mapTool() &&
+                   m_ctx->canvasCtl()->canvas()->mapTool()->action() == editTb->actionVertexEdit(),
+               "canvas tool is not the native vertex edit tool");
 
       // 页面相属性区：目标已指名、保存开闸。
       auto *save = m_win->findChild<QPushButton *>(QStringLiteral("faciesAttrSaveButton"));

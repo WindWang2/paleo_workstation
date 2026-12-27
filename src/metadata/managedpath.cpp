@@ -51,19 +51,71 @@ bool isWithinRoot(const QString &root, const QString &path)
   if (root.isEmpty() || path.isEmpty()) return false;
   const QString base = QFileInfo(root).canonicalFilePath();
   if (base.isEmpty()) return false;
-  // 先做 cleanPath 折叠所有 ".." 与 "."，避免不存在的中间目录把后续 ".." 一并向上剥离。
-  const QString cleaned = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
-  if (cleaned.isEmpty()) return false;
-  QFileInfo existing(cleaned);
-  while (!existing.exists()) {
-    if (existing.isSymbolicLink() || existing.isJunction()) return false;
-    const QString parent = QDir::cleanPath(existing.absolutePath());
-    if (parent.isEmpty() || parent == existing.absoluteFilePath()) return false;
-    existing.setFile(parent);
+  // 逐段遍历，不预先 cleanPath：cleanPath 会在解析符号链接之前按字面折叠 ".."，
+  // 使 "<root>/link/../x"（link 指向根外）被误判为根内。".." 必须作用于已解析路径的父目录；
+  // 同时不能像旧实现那样在向上剥离不存在分量时把 ".." 一并丢掉。
+  // 不用 QFileInfo::absoluteFilePath()：它会 cleanPath，在解析符号链接前就把 ".." 折叠掉。
+  QString absolute = QDir::fromNativeSeparators(path);
+  if (!QDir::isAbsolutePath(path))
+    absolute = QDir::fromNativeSeparators(QDir::currentPath()) + QLatin1Char('/') + absolute;
+  QString current;
+  QString rest;
+  if (absolute.startsWith(QLatin1String("//")))
+  {
+    // UNC：//server/share 作为根。
+    const QStringList parts = absolute.mid(2).split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    if (parts.size() < 2) return false;
+    current = QStringLiteral("//") + parts.at(0) + QLatin1Char('/') + parts.at(1);
+    rest = QStringList(parts.mid(2)).join(QLatin1Char('/'));
   }
-  const QString actual = existing.canonicalFilePath();
-  if (actual.isEmpty()) return false;
-  const QString relative = QDir(base).relativeFilePath(actual);
+  else if (absolute.size() >= 2 && absolute.at(1) == QLatin1Char(':'))
+  {
+    current = absolute.left(2) + QLatin1Char('/');
+    rest = absolute.mid(3);
+  }
+  else if (absolute.startsWith(QLatin1Char('/')))
+  {
+    current = QStringLiteral("/");
+    rest = absolute.mid(1);
+  }
+  else
+  {
+    return false;
+  }
+  const QStringList segments = rest.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+  for (const QString &segment : segments)
+  {
+    if (segment == QLatin1String(".")) continue;
+    if (segment == QLatin1String(".."))
+    {
+      const QString parent = QFileInfo(current).absolutePath();
+      if (parent.isEmpty()) return false;
+      current = parent;
+      continue;
+    }
+    QString next = current;
+    if (!next.endsWith(QLatin1Char('/'))) next += QLatin1Char('/');
+    next += segment;
+    const QFileInfo info(next);
+    if (info.isSymbolicLink() || info.isJunction())
+    {
+      if (!info.exists()) return false; // 悬空链接
+      const QString canonical = info.canonicalFilePath();
+      if (canonical.isEmpty()) return false;
+      current = canonical;
+    }
+    else if (info.exists())
+    {
+      const QString canonical = info.canonicalFilePath();
+      if (canonical.isEmpty()) return false;
+      current = canonical;
+    }
+    else
+    {
+      current = next; // 尚不存在的普通分量，按字面追加
+    }
+  }
+  const QString relative = QDir(base).relativeFilePath(current);
   return !QDir::isAbsolutePath(relative) && relative != QStringLiteral("..") && !relative.startsWith(QStringLiteral("../"));
 }
 

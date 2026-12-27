@@ -961,6 +961,60 @@ private slots:
     QCOMPARE(paleo::dataops::DataNavTree::seismicSectionIdFromMime(mime.get()), QStringLiteral("sec-1"));
     QVERIFY(!paleo::dataops::DataNavTree::isAssetMime(mime.get()));
   }
+
+  // #1657：右键「隐藏/显示平面测线」等控制器驱动的程序化刷新走增量
+  // reconcile —— applyNavSpec 重放字段时不得把 setText(1) 的 itemChanged
+  // 误当用户勾选反向写回（旧实现 QSignalBlocker 建立太晚，checkState 还是
+  // 旧值，会向控制器反向写旧可见性、抵消用户操作）。
+  void seismicSectionProgrammaticVisibilityRefreshDoesNotReverseWrite() {
+    QTemporaryDir dir; QVERIFY(PerfFixtures::makeSyntheticCatalogDir(dir.path(), 4));
+    DataImportService importer; importer.setProjectDir(dir.path()); PreviewDocService doc(&importer);
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc); panel.setViewMode(0);
+    panel.refreshAssetTable(); QCoreApplication::processEvents();
+
+    paleo::seismicobj::SeismicSectionObject sec;
+    sec.id = QStringLiteral("sec-prog-refresh");
+    sec.name = QStringLiteral("ProgSec");
+    sec.planar.polyline = {{0.0, 0.0}, {100.0, 0.0}};
+    sec.planar.visibleOnMap = true;
+    sec.planar.recomputeMetrics();
+    panel.setSeismicSections({sec});
+    QCoreApplication::processEvents();
+
+    auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
+    QVERIFY(tree);
+    const auto findItem = [&]() -> QTreeWidgetItem * {
+      for (auto *item : tree->findItems(QStringLiteral("*"), Qt::MatchWildcard | Qt::MatchRecursive)) {
+        if (item->data(0, Qt::UserRole + 2).toString() == QLatin1String("seismic_section_object") &&
+            item->data(0, Qt::UserRole + 3).toString() == sec.id)
+          return item;
+      }
+      return nullptr;
+    };
+    QTreeWidgetItem *secItem = findItem();
+    QVERIFY(secItem != nullptr);
+    QVERIFY(secItem->flags().testFlag(Qt::ItemIsUserCheckable));
+    QCOMPARE(secItem->checkState(1), Qt::Checked);
+
+    QSignalSpy visSpy(&panel, &DataListPanel::seismicSectionToggleMapVisibleRequested);
+    // 控制器同步刷新：同一对象转隐藏——增量 reconcile 重放既有节点字段。
+    sec.planar.visibleOnMap = false;
+    panel.setSeismicSections({sec});
+    QCoreApplication::processEvents();
+    QCOMPARE(panel.lastTreeRefreshMode(), DataListPanel::TreeRefreshMode::Incremental);
+    QCOMPARE(visSpy.count(), 0); // 程序化刷新不得反向写可见性
+    QCOMPARE(secItem->checkState(1), Qt::Unchecked);
+    QVERIFY(secItem->text(1).contains(QStringLiteral("隐藏")));
+
+    // 再显示回来：同样无反向写，树勾选/文本与控制器状态一致。
+    sec.planar.visibleOnMap = true;
+    panel.setSeismicSections({sec});
+    QCoreApplication::processEvents();
+    QCOMPARE(visSpy.count(), 0);
+    QCOMPARE(secItem->checkState(1), Qt::Checked);
+    QVERIFY(!secItem->text(1).contains(QStringLiteral("隐藏")));
+  }
 };
 PALEO_QTEST_MAIN(TestAssetPaging)
 #include "tst_assetpaging.moc"

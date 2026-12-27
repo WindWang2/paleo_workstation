@@ -193,15 +193,6 @@ QVector<WellSectionPanel::WellChoice> toChoices(const QVector<WellSectionWorkflo
   return out;
 }
 
-QVector<metadata::WellSectionLinkOverride>
-toStoreOverrides(const QVector<wellsection::LinkOverride> &in) {
-  QVector<metadata::WellSectionLinkOverride> out;
-  out.reserve(in.size());
-  for (const wellsection::LinkOverride &o : in)
-    out.push_back({o.leftWellId, o.rightWellId, o.topName, o.connected});
-  return out;
-}
-
 QVector<wellsection::LinkOverride>
 fromStoreOverrides(const QVector<metadata::WellSectionLinkOverride> &in) {
   QVector<wellsection::LinkOverride> out;
@@ -702,34 +693,17 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
 
 bool PaleoMainWindow::saveWellSectionEdits(QString *error)
 {
-  auto fail = [this, error](const QString &why) {
+  if (!m_wellSectionStore && !m_wellSectionEditsDirty)
+    return true; // 无工程库且从未失败：编辑仅驻内存（既有契约）
+  QString err;
+  if (!writeWellSectionEdits(m_wellSectionPanel, QString::fromLatin1(kSectionId), &err))
+  {
     m_wellSectionEditsDirty = true;
     if (error)
-      *error = why;
-    paleo::qgis::logMessage(tr("连井剖面编辑保存失败：%1").arg(why),
-                            QStringLiteral("Paleo"));
-    PaleoNotify::warning(this, tr("连井剖面保存失败"),
-                         why.isEmpty() ? tr("井序或连线改接未能写入。") : why);
+      *error = err;
     return false;
-  };
-  if (!m_wellSectionStore)
-  {
-    if (!m_wellSectionEditsDirty)
-      return true;
-    return fail(tr("连井剖面存储未绑定"));
   }
-  if (!m_wellSectionPanel)
-    return fail(tr("连井剖面面板不可用"));
-  QString err;
-  const metadata::WellSectionRecord rec = m_wellSectionStore->save(
-      QString::fromLatin1(kSectionId), m_wellSectionPanel->wellIds(),
-      toStoreOverrides(m_wellSectionPanel->linkOverrides()),
-      m_wellSectionPanel->depthDomain(), m_wellSectionPanel->spacingMode(),
-      &err);
-  if (!rec.valid())
-    return fail(err);
   m_wellSectionEditsDirty = false;
-  refreshWellSectionDataTreeAndFootprints();
   return true;
 }
 
@@ -757,56 +731,6 @@ bool PaleoMainWindow::resolveWellSectionEdits(bool *discardChosen)
   }
   else if (discardChosen)
     *discardChosen = true;
-  return true;
-}
-
-bool PaleoMainWindow::loadWellSectionIntoPanel(WellSectionPanel *panel, const QString &sectionId)
-{
-  if (!panel || sectionId.trimmed().isEmpty() || !m_previewDoc || !m_previewDoc->catalog() || !m_wellSectionWorkflowFactory)
-    return false;
-  auto *wf = panel->findChild<WellSectionWorkflow *>(QStringLiteral("tabWellSectionWorkflow"));
-  if (!wf) {
-    wf = m_wellSectionWorkflowFactory(m_previewDoc->catalog(), panel);
-    wf->setObjectName(QStringLiteral("tabWellSectionWorkflow"));
-    wf->setTaskService(m_taskSvc); wf->setSeismicTaskService(m_seismicTaskSvc);
-    wf->setSectionWorkbench(m_sectionWorkbench); wf->setFaultSetStore(m_wellSectionFaultStore);
-  }
-  if (!panel->property("paleo.wellSectionWfWired").toBool()) {
-    panel->setProperty("paleo.wellSectionWfWired", true);
-    const QPointer<WellSectionPanel> sp(panel); const QPointer<WellSectionWorkflow> sw(wf);
-    connect(panel, &WellSectionPanel::dataRequested, wf, [sp, sw](const QStringList &ids, const QStringList &mn) {
-      if (sp && sw) { sp->setBusy(true); sw->request(ids, mn); }
-    });
-    connect(panel, &WellSectionPanel::faultsRequested, wf, [sp, sw] {
-      if (!sp || !sw) return;
-      const auto fp = sw->faultProjection(sp->wells()); sp->setFaultTraces(fp.traces, fp.status);
-    });
-    connect(wf, &WellSectionWorkflow::sectionReady, panel, [sp, sw](int gen, const QVector<wellsection::Well> &wells, const QStringList &w) {
-      if (!sp || !sw || gen != sw->currentGeneration()) return;
-      sp->setBusy(false); sp->setWarnings(w); sp->setSection(wells);
-      if (auto *wsView = qobject_cast<WellSectionView *>(sp->parentWidget())) wsView->publishCompanionFootprint();
-    });
-  }
-  panel->setProjectScope((m_projectSvc && !m_projectSvc->projectPath().isEmpty())
-                             ? m_projectSvc->projectPath() : m_previewDoc->catalog()->catalogPath());
-  const auto choices = toChoices(wf->wellChoices());
-  panel->setWellChoices(choices);
-  QVector<WellSectionPanel::TopsSourceChoice> topsChoices;
-  for (const auto &tc : wf->topsSourceChoices({})) topsChoices.push_back({tc.assetId, tc.label});
-  panel->setTopsSourceChoices(topsChoices); wf->setTopsSource(panel->topsSource());
-  if (!m_wellSectionStore) return false;
-  QString err;
-  const metadata::WellSectionRecord rec = m_wellSectionStore->load(sectionId.trimmed(), &err);
-  if (!rec.valid() || rec.wellIds.isEmpty()) return false;
-  panel->setDepthDomain(rec.depthDomain);
-  if (rec.spacing.has_value()) panel->setSpacingMode(*rec.spacing);
-  panel->setLinkOverrides(fromStoreOverrides(rec.linkOverrides));
-  QSet<QString> existing;
-  for (const auto &c : choices) existing.insert(c.id);
-  QStringList ids;
-  for (const QString &id : rec.wellIds) if (existing.contains(id)) ids << id;
-  if (ids.isEmpty()) return false;
-  panel->setWellIds(ids);
   return true;
 }
 

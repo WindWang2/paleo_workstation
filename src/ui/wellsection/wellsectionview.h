@@ -55,8 +55,11 @@ public:
   QList<paleo::workspace::DataItemRef> boundItems() const override;
   paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &item) override;
   QString title() const override;
-  bool isDirty() const override { return false; }
-  bool mayClose() override { return true; }
+  // #1650：编辑即时落库，仅当保存失败时置脏——脏视图关闭前由壳层询问
+  // 重试/放弃，不再固定 false/true 放行静默丢失。
+  bool isDirty() const override { return m_editsDirty; }
+  bool mayClose() override { return !m_editsDirty; }
+  void setEditsDirty(bool dirty) { m_editsDirty = dirty; }
   paleo::workspace::ViewStatusReadout statusReadout() const override { return m_statusReadout; }
   paleo::workspace::LinkageChannel linkageChannel() const override { return m_channel; }
   void setLinkageChannel(paleo::workspace::LinkageChannel channel) override;
@@ -78,6 +81,7 @@ private:
   QString m_sectionId;
   paleo::workspace::CompanionVisualState m_visualState = paleo::workspace::CompanionVisualState::Active;
   WellSectionPanel *m_panel = nullptr;
+  bool m_editsDirty = false;
   paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
   paleo::workspace::ViewStatusReadout m_statusReadout;
 };

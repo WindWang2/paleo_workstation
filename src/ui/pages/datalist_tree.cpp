@@ -648,10 +648,11 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildNavTreeSpec() const
 void DataListPanel::applyNavSpec(QTreeWidgetItem *item, const NavNodeSpec &spec,
                                  bool newItem)
 {
+  // #1657：阻断先于一切 item 突变——否则 setText(1) 抢在复选态更新前发 itemChanged，被误当用户勾选反向写回旧可见性。
+  const QSignalBlocker blockItem(item->treeWidget());
   item->setText(0, spec.text0);
   item->setText(1, spec.text1);
   item->setToolTip(0, spec.tooltip0);
-  const QSignalBlocker blockItem(item->treeWidget());
   item->setToolTip(1, spec.tooltip1.isEmpty() ? spec.text1 : spec.tooltip1);
   item->setData(0, Qt::UserRole, spec.id);
   item->setData(0, Qt::UserRole + 1, spec.eid);

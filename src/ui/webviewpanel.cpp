@@ -49,6 +49,29 @@ public:
   }
 };
 
+// 下载保存对话框：无痕共享 profile 与具名 profile 同一处理。宿主 widget 按
+// 下载发起页定位（page 的 parent 是所属 QWebEngineView），共享无痕 profile
+// 被多面板复用时保存框仍挂在发起下载的那个面板上。
+void handleDownloadRequest(QWebEngineDownloadRequest *download)
+{
+  if (!download)
+    return;
+  QWidget *host = nullptr;
+  if (download->page())
+    host = qobject_cast<QWidget *>(download->page()->parent());
+  const QString path = QFileDialog::getSaveFileName(host,
+      WebViewPanel::tr("保存 Web 工作台成果"),
+      QDir(download->downloadDirectory()).filePath(download->downloadFileName()));
+  if (path.isEmpty())
+  {
+    download->cancel();
+    return;
+  }
+  download->setDownloadDirectory(QFileInfo(path).absolutePath());
+  download->setDownloadFileName(QFileInfo(path).fileName());
+  download->accept();
+}
+
 } // namespace
 #endif
 
@@ -256,7 +279,14 @@ bool WebViewPanel::ensureEngine(QString *error)
   {
     // 进程内只留一份无痕配置。具名持久配置在第二个 Office 视图创建时
     // 会和尚未析构的上一份撞名，页面停在加载。
-    static QWebEngineProfile *shared = new QWebEngineProfile(QCoreApplication::instance());
+    static QWebEngineProfile *shared = [] {
+      auto *profile = new QWebEngineProfile(QCoreApplication::instance());
+      // #1660：共享无痕 profile 只接一次下载信号——每个面板各接一次会让一次
+      // 下载弹出一串保存框；不接则用户在 Office 预览里点下载静默无响应。
+      QObject::connect(profile, &QWebEngineProfile::downloadRequested,
+                       QCoreApplication::instance(), &handleDownloadRequest);
+      return profile;
+    }();
     m_profile = shared;
     m_ownsProfile = false;
   }
@@ -272,21 +302,8 @@ bool WebViewPanel::ensureEngine(QString *error)
   m_engine->setPage(new GuardedWebEnginePage(m_profile, m_engine));
   installPageStyleSheet();
   if (m_ownsProfile)
-  {
-  connect(m_profile, &QWebEngineProfile::downloadRequested, this,
-          [this](QWebEngineDownloadRequest *download) {
-    const QString path = QFileDialog::getSaveFileName(this, tr("保存 Web 工作台成果"),
-        QDir(download->downloadDirectory()).filePath(download->downloadFileName()));
-    if (path.isEmpty())
-    {
-      download->cancel();
-      return;
-    }
-    download->setDownloadDirectory(QFileInfo(path).absolutePath());
-    download->setDownloadFileName(QFileInfo(path).fileName());
-    download->accept();
-  });
-  }
+    connect(m_profile, &QWebEngineProfile::downloadRequested, this,
+            &handleDownloadRequest);
   if (m_stack)
     m_stack->addWidget(m_engine);
 

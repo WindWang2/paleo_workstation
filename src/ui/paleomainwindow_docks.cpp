@@ -771,6 +771,7 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   };
   host.openDocument = [this](const QString &id) { return m_previewTabs && m_previewTabs->openDocumentById(id); };
   host.mayClose = [this](const QString &id) { return !m_previewTabs || m_previewTabs->mayCloseDocument(id); };
+  wireWellSectionDocumentHost(host); // #1650/#1660：well_section:<id> 会话恢复 + 脏标签关闭否决
   m_workspaceDocuments = new WorkspaceDockDocuments(m_visualizationTabs, m_workspaceStack, host);
   if (m_previewTabs) m_previewTabs->setWorkspaceDocuments(m_workspaceDocuments);
   connect(m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this,

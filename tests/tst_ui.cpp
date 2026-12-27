@@ -121,6 +121,8 @@
 #include "../src/ui/wellcomposite/derivedsink.h"
 #include "../src/ui/wellsection/fencewidget.h"
 #include "../src/ui/wellsection/wellsectionpanel.h"
+#include "../src/ui/wellsection/wellsectionview.h"
+#include "../src/metadata/wellsectionstore.h"
 #include "../src/io/wellcompositexml.h"
 #include "../src/workflow/derivedassets.h"
 #include "../src/workflow/mappingworkbench.h"
@@ -3265,6 +3267,87 @@ class TestUiShell : public QObject
       }
       QVERIFY(wellIndex >= 0 && seismicIndex >= 0);
       QCOMPARE(tabs->currentIndex(), seismicIndex);
+      m_ctx->projectSvc()->closeProject();
+    }
+
+    // #1650 + #1660-item1：独立命名剖面标签的用户编辑按 sectionId 即时写回
+    // 工程库；标签进会话清单，重开工程后恢复。
+    void wellSectionTabEditsPersistAndSessionRestores()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      const QString path = dir.filePath(QStringLiteral("wsec-tab.qgz"));
+      QVERIFY(m_ctx->projectSvc()->createProject(path));
+      QString error;
+      const QString heads = m_ctx->importSvc()->importProjectFile(
+          QFINDTESTDATA("../testdata/project_area/ExportWellHead.dat"), &error);
+      QVERIFY2(!heads.isEmpty(), qPrintable(error));
+      const QString las = m_ctx->importSvc()->importProjectFile(
+          QFINDTESTDATA("../testdata/project_area/A1.Las"), &error);
+      QVERIFY2(!las.isEmpty(), qPrintable(error));
+      auto *catalog = m_ctx->importSvc()->catalog();
+      const auto wells = catalog->entities(QStringLiteral("well"));
+      QVERIFY(!wells.isEmpty());
+      const QString wellId = wells.first().id;
+
+      m_win->resize(1440, 900);
+      m_win->showPage(QStringLiteral("compose"));
+      m_win->show();
+      QCoreApplication::processEvents();
+
+      // 种子：直接落库一个命名节（独立标签按节 id 打开/恢复）。
+      auto *store = m_ctx->wellSectionStore();
+      QVERIFY(store);
+      QString seedErr;
+      const auto seeded = store->save(QStringLiteral("sec-north"), {wellId}, {},
+                                      wellsection::DepthDomain::MD, std::nullopt, &seedErr);
+      QVERIFY2(seeded.valid(), qPrintable(seedErr));
+
+      QVERIFY(m_win->triggerCommand(QStringLiteral("view.openWellSectionTab"),
+                                  {{QStringLiteral("sectionId"), QStringLiteral("sec-north")}}));
+      QCoreApplication::processEvents();
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      QVERIFY(tabs);
+      const auto tabIndexOf = [tabs](const QString &docId) {
+        for (int index = 0; index < tabs->count(); ++index)
+          if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == docId)
+            return index;
+        return -1;
+      };
+      const QString docId = QStringLiteral("well_section:sec-north");
+      QVERIFY2(tabIndexOf(docId) >= 0, "独立剖面标签未打开");
+
+      WellSectionView *view = nullptr;
+      for (WellSectionView *v : m_win->findChildren<WellSectionView *>())
+        if (v->boundSectionId() == QLatin1String("sec-north")) { view = v; break; }
+      QVERIFY(view != nullptr);
+      WellSectionPanel *tabPanel = view->panel();
+      QVERIFY(tabPanel != nullptr);
+      QVERIFY(!view->isDirty());
+      QVERIFY(view->mayClose());
+
+      // #1650 核心回归：用户驱动深度域切换 → 按 sec-north 写回（修复前
+      // 独立标签根本没接持久化信号，编辑关闭即静默丢失）。
+      qRegisterMetaType<wellsection::DepthDomain>();
+      QVERIFY(QMetaObject::invokeMethod(tabPanel, "depthDomainChanged",
+                                        Q_ARG(wellsection::DepthDomain, wellsection::DepthDomain::TVD)));
+      QCoreApplication::processEvents();
+      QTRY_VERIFY_WITH_TIMEOUT(
+          store->load(QStringLiteral("sec-north")).depthDomain == wellsection::DepthDomain::TVD, 5000);
+      QVERIFY(!view->isDirty()); // 写回成功不留脏
+
+      // #1660-item1 回归：关工程再开，会话恢复独立标签。
+      m_ctx->projectSvc()->closeProject();
+      QCoreApplication::processEvents();
+      QVERIFY(m_ctx->projectSvc()->openProject(path));
+      QTRY_VERIFY_WITH_TIMEOUT(tabIndexOf(docId) >= 0, 8000);
+      // 恢复出的标签仍绑定同一节，且井序/深度域来自库。
+      WellSectionView *restored = nullptr;
+      for (WellSectionView *v : m_win->findChildren<WellSectionView *>())
+        if (v->boundSectionId() == QLatin1String("sec-north")) { restored = v; break; }
+      QVERIFY(restored != nullptr);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          restored->panel() && restored->panel()->depthDomain() == wellsection::DepthDomain::TVD, 5000);
       m_ctx->projectSvc()->closeProject();
     }
 

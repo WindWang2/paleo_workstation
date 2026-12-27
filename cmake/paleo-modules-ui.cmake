@@ -174,6 +174,7 @@ add_library(paleo_ui_shell_obj OBJECT
   src/ui/paleomainwindow_seismic.cpp
   src/ui/paleomainwindow_agent_wellsectiondisplay.cpp
   src/ui/paleomainwindow_wellsection.cpp
+  src/ui/paleomainwindow_wellsectiontabs.cpp     # #1650/#1660：独立剖面标签域（file-budget 拆分）
   # C2a：seismic3d/seismicsection + seismic_shaders.qrc → paleo_ui_seismic（cmake/extra-domain-seismic.cmake）
   # C2a-theme：paleotheme.cpp + paleo_fonts.qrc → paleo_ui_theme（cmake/extra-domain-core.cmake）
   # E8-0b：paleoicons.cpp → paleo_ui_icons（cmake/extra-domain-core.cmake）

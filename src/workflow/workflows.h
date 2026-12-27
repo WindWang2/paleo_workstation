@@ -60,7 +60,7 @@ using SeismicWorkflow = PredictionWorkflow;
 // （预测/约束IDW/融合+相多边形）共享这一个绑定语义：catalog 必须是工程唯一
 // 写实例，产物落 artifacts/derived/{asset}/{version}/ 并登记 DERIVED 版本。
 // 未绑定 catalog 时这些写出路径拒绝执行（不再退回 QDir::temp()）。
-void PaleoWorkflowBindDerivedCatalog(QObject *workflow, DataCatalog *catalog,
+PALEO_DOMAIN_MAPPING_WF_EXPORT void PaleoWorkflowBindDerivedCatalog(QObject *workflow, DataCatalog *catalog,
                                      const QString &projectDir);
 DataCatalog *PaleoWorkflowDerivedCatalog(const QObject *workflow);
 QString PaleoWorkflowDerivedProjectDir(const QObject *workflow);

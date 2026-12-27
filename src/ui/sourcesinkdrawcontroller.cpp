@@ -118,12 +118,17 @@ void SourceSinkDrawController::bindProject( DataCatalog *catalog, const QString 
   }
 }
 
-void SourceSinkDrawController::setReadOnly( bool readOnly )
+paleo::VoidResult SourceSinkDrawController::setReadOnly( bool readOnly )
 {
+  paleo::VoidResult r = paleo::VoidResult::ok( {} );
   if ( m_wf )
-    m_wf->setReadOnly( readOnly );
+    r = m_wf->setReadOnly( readOnly );
   if ( readOnly )
   {
+    // 刷盘失败时只读切换整体不生效（工作流/会话/图层保持可写），
+    // 此时不能拆画布编辑工具，否则 UI 落在“实际可写但工具被停”的不一致态。
+    if ( !r )
+      return r;
     stopDrawing();
     // 只读期间暂停画布编辑工具，但保留编辑意图，恢复可写后回到编辑模式。
     const bool was = m_toolHost && m_toolHost->isEditSessionActive();
@@ -136,6 +141,7 @@ void SourceSinkDrawController::setReadOnly( bool readOnly )
   {
     resumeEditModeAfterDrawing();
   }
+  return r;
 }
 
 bool SourceSinkDrawController::isReadOnly() const

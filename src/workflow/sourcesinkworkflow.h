@@ -70,7 +70,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
     DataCatalog *catalog() const { return m_catalog; }
     QString projectDir() const { return m_projectDir; }
 
-    void setReadOnly( bool readOnly );
+    paleo::VoidResult setReadOnly( bool readOnly );
     bool isReadOnly() const;
 
     // 格架前置查询：无格架时 UI 提示先建格架（格架先行）。

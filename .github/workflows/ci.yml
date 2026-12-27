@@ -158,11 +158,11 @@ jobs:
           python3 tools/check_qskip_reasons.py --selftest
           python3 tools/check_notice_coverage.py
           python3 tools/check_notice_coverage.py --selftest
-          python3 tools/check_error_api.py
+          python3 tools/check_error_api.py --strict
           python3 tools/check_error_api.py --selftest
           python3 tools/check_signal_ownership.py
           python3 tools/check_signal_ownership.py --selftest
-          python3 tools/check_qss_budget.py
+          python3 tools/check_qss_budget.py --strict
           python3 tools/check_qss_budget.py --selftest
           python3 tools/check_l10n.py
           python3 tools/check_l10n.py --selftest
@@ -199,6 +199,28 @@ jobs:
           python3 tools/check_agent_python_delivery.py --selftest
           python3 tools/check_pi_agent.py
           python3 tools/check_pi_agent.py --selftest
+          # 补齐 ctest 必过的纯 Python 静态门禁，确保在 lint 阶段早失败
+          python3 tools/check_giant_lib_sources.py --strict
+          python3 tools/check_giant_lib_sources.py --selftest
+          python3 tools/check_module_sources.py --check
+          python3 tools/check_module_sources.py --selftest
+          python3 tools/check_atomic_kernels.py
+          python3 tools/check_catalog_writes.py
+          python3 tools/check_catalog_writes.py --selftest
+          python3 tools/check_composition_root.py
+          python3 tools/check_composition_root.py --selftest
+          python3 tools/check_docking_boundary.py
+          python3 tools/check_docking_boundary.py --selftest
+          python3 tools/check_role_tables.py
+          python3 tools/check_role_tables.py --selftest
+          python3 tools/check_test_link_policy.py --level error
+          python3 tools/check_test_link_policy.py --selftest
+          python3 tools/check_test_modules.py --check
+          python3 tools/check_test_modules.py --selftest
+          python3 tools/check_ui_target_sources.py --seismic-enforce
+          python3 tools/check_ui_target_sources.py --selftest
+          python3 tools/ci_gate_rules.py --check-consistency
+          python3 tools/ci_gate_rules.py --selftest
           # C++ 主线边界护栏（零 Python 依赖的 cmake -P 检查器，ctest 项
           # cpp_mainline/cpp_mainline_selftest 的 CI 权威闸口；规则见
           # docs/CPP_PRIMARY_BOUNDARY.md）。

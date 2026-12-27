@@ -93,7 +93,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT PredictionWorkflow : public QObject
     QStringList availableAlgorithms() const;
 
     // T26：预测产物的登记通道（见 PaleoWorkflowBindDerivedCatalog）。
-    void setCatalog(DataCatalog *catalog, const QString &projectDir);
+    Q_INVOKABLE void setCatalog(DataCatalog *catalog, const QString &projectDir);
 
     bool runPrediction(const QString &horizon, const QString &algorithmId, const QVariantMap &params, QString *error = nullptr);
 
@@ -210,7 +210,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT ConstraintWorkflow : public QObject
     ConstraintStore *constraintStore() const;
 
     // T26：IDW 单因素栅格的登记通道（见 PaleoWorkflowBindDerivedCatalog）。
-    void setCatalog(DataCatalog *catalog, const QString &projectDir);
+    Q_INVOKABLE void setCatalog(DataCatalog *catalog, const QString &projectDir);
 
     // ARCH-06：厚度评估行表/文案的 typed 镜像（原 paleo.thickness.* 动态
     // 属性暗道的替代）。MappingWorkflow 产出时写入；ConstraintPage 渲染
@@ -611,7 +611,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT CompositionWorkflow : public QObject
     explicit CompositionWorkflow(QgisProcessingService *proc, QgisLayerService *layers, QObject *parent = nullptr);
 
     // T26：融合栅格与相多边形的登记通道（见 PaleoWorkflowBindDerivedCatalog）。
-    void setCatalog(DataCatalog *catalog, const QString &projectDir);
+    Q_INVOKABLE void setCatalog(DataCatalog *catalog, const QString &projectDir);
 
     bool fuseFactors(const QString &horizon, const QStringList &factorLayerIds, QString *error = nullptr);
 

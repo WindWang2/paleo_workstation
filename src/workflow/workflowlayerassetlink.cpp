@@ -6,6 +6,7 @@
 #include "../qgis/layerassetlink.h"
 #include "derivedassets.h"
 
+#include <QMetaMethod>
 #include <QObject>
 
 void PaleoWorkflowBindDerivedCatalog( QObject *workflow, DataCatalog *catalog,
@@ -13,22 +14,18 @@ void PaleoWorkflowBindDerivedCatalog( QObject *workflow, DataCatalog *catalog,
 {
   if ( !workflow )
     return;
-  // WF-16-F01：三类工作流经 typed setCatalog 同步成员变量、抬升代次并取消在途任务，
-  // 避免仅盖动态属性导致成员态分裂与旧工程任务未取消。
-  if ( auto *pred = qobject_cast<PredictionWorkflow *>( workflow ) )
+  // WF-16-F01 / #1672：paleo_domain_workflow 位于 paleo_domain_mapping_wf 下层，
+  // 不得反向引用 PredictionWorkflow / ConstraintWorkflow / CompositionWorkflow 符号；
+  // 经元对象分派到三类工作流的 Q_INVOKABLE setCatalog，避免成员态分裂与旧工程任务未取消，
+  // 同时保持 Linux/Windows 跨库链接无反向依赖。
+  if ( const QMetaObject *mo = workflow->metaObject() )
   {
-    pred->setCatalog( catalog, projectDir );
-    return;
-  }
-  if ( auto *con = qobject_cast<ConstraintWorkflow *>( workflow ) )
-  {
-    con->setCatalog( catalog, projectDir );
-    return;
-  }
-  if ( auto *comp = qobject_cast<CompositionWorkflow *>( workflow ) )
-  {
-    comp->setCatalog( catalog, projectDir );
-    return;
+    const int idx = mo->indexOfMethod( "setCatalog(DataCatalog*,QString)" );
+    if ( idx >= 0 && mo->method( idx ).invoke(
+            workflow, Qt::DirectConnection,
+            Q_ARG( DataCatalog*, catalog ),
+            Q_ARG( QString, projectDir ) ) )
+      return;
   }
   paleo::workflow_detail::stampDerivedCatalogBinding(workflow, catalog, projectDir);
 }

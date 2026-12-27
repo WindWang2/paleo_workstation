@@ -49,15 +49,17 @@ namespace
   // 组→编图页映射：词表单一权威在 qgis/layervocabulary.h（主线1）——
   // PaleoLayerVocabulary::pageForGroup 同时吸收旧组名（canonicalize 后再映射，
   // 旧 .qgz 声明的 "01_Prediction" 产层同样能跳 predict 页）。
-  QString pageForGroup(const QString &group, QString *reason)
-  {
-    return PaleoLayerVocabulary::pageForGroup(group, reason);
-  }
-
+  QString pageForGroup(const QString &group, QString *reason) { return PaleoLayerVocabulary::pageForGroup(group, reason); }
   // offscreen（测试/CI）无窗口系统：QFileDialog 一律跳过——硬纪律。
-  bool noFileDialogs()
-  {
-    return QGuiApplication::platformName() == QLatin1String("offscreen");
+  bool noFileDialogs() { return QGuiApplication::platformName() == QLatin1String("offscreen"); }
+  void styleBar(QWidget *bar, const QString &name) {
+    bar->setObjectName(name);
+    bar->setAttribute(Qt::WA_StyledBackground, true);
+    PaleoTheme::applyThemedStyleSheet(bar, [name] {
+      const auto &tk = PaleoTheme::tokens();
+      return QStringLiteral("QWidget#%1 { background: %2; border-bottom: 1px solid %3; }")
+          .arg(name, tk.surface.name(), tk.border.name());
+    });
   }
 } // namespace
 
@@ -215,7 +217,7 @@ QgsLayerTreeModel *LayerTreePanel::layerTreeModel() const { return m_view->layer
 
 QWidget *LayerTreePanel::buildToolbar()
 {
-  auto *bar = new QWidget(this);
+  auto *bar = new QWidget(this); styleBar(bar, QStringLiteral("layerTreeToolbar"));
   auto *lay = new QHBoxLayout(bar);
   lay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm); // DESIGN.md sm=8
   lay->setSpacing(PaleoTheme::tokens().spacingXs);                  // DESIGN.md xs=4（工具栏按钮间距）
@@ -324,7 +326,7 @@ QWidget *LayerTreePanel::buildToolbar()
 
 QWidget *LayerTreePanel::buildFilterRow()
 {
-  auto *bar = new QWidget(this);
+  auto *bar = new QWidget(this); styleBar(bar, QStringLiteral("layerTreeFilterBar"));
   auto *lay = new QHBoxLayout(bar);
   const auto &tokens = PaleoTheme::tokens();
   lay->setContentsMargins(tokens.spacingSm, tokens.spacingXs, tokens.spacingSm, tokens.spacingXs);

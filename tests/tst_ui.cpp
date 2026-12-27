@@ -1142,7 +1142,8 @@ class TestUiShell : public QObject
       QVERIFY(menu->actions().contains(dock->toggleViewAction()));
       m_win->showPage("data");
       QVERIFY(shell->isSidebarVisible());
-      QVERIFY(shell->sidebar()->findChild<QWidget *>("viewOutlineHost") != nullptr);
+      QVERIFY(shell->sidebar()->findChild<QWidget *>("openViewsPanel") != nullptr);
+      QVERIFY(shell->inspector()->findChild<QWidget *>("viewOutlineHost") != nullptr);
       for (const QString &page : {"predict", "constraint", "compose", "validate"}) {
         m_win->showPage(page);
         QVERIFY(shell->isSidebarVisible());
@@ -1978,7 +1979,7 @@ class TestUiShell : public QObject
         texts << a->text();
       auto *rightDock = m_win->findChild<QDockWidget *>(QStringLiteral("pagePanelDock"));
       const QString rightDockTitle = rightDock ? rightDock->windowTitle() : QStringLiteral("页面面板");
-      for (const QString &t : {QStringLiteral("工区数据"), QStringLiteral("视图内容"),
+      for (const QString &t : {QStringLiteral("工区数据"), QStringLiteral("视图"),
                                QStringLiteral("检查器"), rightDockTitle,
                                QStringLiteral("日志 / 任务"), QStringLiteral("Web 服务")})
         QVERIFY2(texts.contains(t), qPrintable(t + " / got: " + texts.join(",")));

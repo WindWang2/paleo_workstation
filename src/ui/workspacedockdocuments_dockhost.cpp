@@ -44,9 +44,13 @@ void WorkspaceDockDocuments::setDockHost(paleo::docking::DockHost *host)
               const QSignalBlocker block(m_tabs);
               m_tabs->setCurrentIndex(idx);
             }
-            if (!m_routing)
+            if (!m_routing) {
               emit currentChanged(id);
+              emit openViewsChanged();
+            }
           });
+  connect(m_dockHost, &paleo::docking::DockHost::viewFloatingChanged, this,
+          [this](const QString &, bool) { emit openViewsChanged(); });
 }
 
 bool WorkspaceDockDocuments::floatDocument(const QString &name, const QRect &globalGeometry)

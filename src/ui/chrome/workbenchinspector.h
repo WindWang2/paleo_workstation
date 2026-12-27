@@ -19,7 +19,8 @@ public:
   enum TabIndex {
     PropertiesTab = 0,
     TaskTab = 1,
-    EvidenceTab = 2
+    EvidenceTab = 2,
+    OutlineTab = 3
   };
 
   explicit WorkbenchInspector(QWidget *parent = nullptr);
@@ -31,6 +32,8 @@ public:
   void setPropertiesWidget(QWidget *widget);
   void setTaskParamsWidget(QWidget *widget);
   void setEvidenceWidget(QWidget *widget);
+  void setOutlineWidget(QWidget *widget);
+  void setOutlineTabVisible(bool visible);
   void setActiveTask(const QString &commandId, const QString &title);
   void setCommandBridge(const WorkbenchCommandBridge &bridge);
   void syncTaskButtonState();
@@ -52,6 +55,7 @@ private:
   QWidget *m_taskHost = nullptr;
   QVBoxLayout *m_taskLay = nullptr;
   QVBoxLayout *m_evidenceLay = nullptr;
+  QVBoxLayout *m_outlineLay = nullptr;
   QLabel *m_taskTitleLabel = nullptr;
   QPushButton *m_runBtn = nullptr;
   QString m_activeTaskCommandId;
@@ -59,6 +63,7 @@ private:
   QPointer<QWidget> m_propsWidget;
   QPointer<QWidget> m_taskParamsWidget;
   QPointer<QWidget> m_evidenceWidget;
+  QPointer<QWidget> m_outlineWidget;
 };
 
 } // namespace paleo::chrome

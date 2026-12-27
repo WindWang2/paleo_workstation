@@ -192,7 +192,7 @@ private:
   void syncNavigationToolTip()
   {
     if (!m_navigation) return;
-    const QString tip = tr("显示或收起左侧『工区数据 / 视图内容』");
+    const QString tip = tr("显示或收起左侧『工区数据 / 视图』");
     if (m_navigation->toolTip() != tip) m_navigation->setToolTip(tip);
   }
 

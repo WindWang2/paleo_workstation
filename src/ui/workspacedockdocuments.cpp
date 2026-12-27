@@ -515,6 +515,7 @@ void WorkspaceDockDocuments::showSurface(const QString &surface, const QString &
   // 不再走 selectAndActivate，避免 showPage → showSurface → showPage 重入。
   if (!m_routing)
     emit currentChanged(QString());
+  emit openViewsChanged();
 }
 
 void WorkspaceDockDocuments::routeCurrent(int index, const QString &forcedPage)
@@ -529,6 +530,7 @@ void WorkspaceDockDocuments::routeCurrent(int index, const QString &forcedPage)
   }
   const QString id = m_documents.contains(key(index)) ? key(index) : QString();
   emit currentChanged(id);
+  emit openViewsChanged();
   const auto data = m_tabs->tabData(index).toMap();
   if (data.contains(QStringLiteral("dockDocument")) || data.contains(QStringLiteral("document"))) {
     const QString page = m_host.currentPage();
@@ -587,11 +589,14 @@ void WorkspaceDockDocuments::finishClose(int index, bool restoreVisibility, bool
   }
   if (m_tabs->count() == 0) {
     emit currentChanged(QString());
+    emit openViewsChanged();
     m_host.showStartup();
     return;
   }
-  if (!wasActive)
+  if (!wasActive) {
+    emit openViewsChanged();
     return;
+  }
   int fallback = m_tabs->currentIndex();
   if (fallback < 0) fallback = 0;
   QString forcedPage;
@@ -599,6 +604,7 @@ void WorkspaceDockDocuments::finishClose(int index, bool restoreVisibility, bool
       m_tabs->tabData(fallback).toMap().value(QStringLiteral("surface")) == QStringLiteral("compose"))
     forcedPage = QStringLiteral("data");
   routeCurrent(fallback, forcedPage);
+  emit openViewsChanged();
 }
 
 void WorkspaceDockDocuments::onCloseRequested(int index)
@@ -619,6 +625,7 @@ void WorkspaceDockDocuments::closeAll()
   setWorkspaceDocumentCaption(m_tabs, QStringLiteral("compose"), {});
   while (m_tabs->count()) m_tabs->removeTab(0);
   emit currentChanged(QString());
+  emit openViewsChanged();
 }
 
 void WorkspaceDockDocuments::clear()
@@ -734,6 +741,7 @@ void WorkspaceDockDocuments::renameDocument(const QString &name, const QString &
     m_tabs->setTabText(index, title);
     m_tabs->setTabToolTip(index, title);
   }
+  emit openViewsChanged();
 }
 
 void WorkspaceDockDocuments::setDocumentDirty(const QString &name, bool dirty)
@@ -743,6 +751,7 @@ void WorkspaceDockDocuments::setDocumentDirty(const QString &name, bool dirty)
     return;
   it->dirty = dirty;
   refreshTabDecoration(indexOf(name));
+  emit openViewsChanged();
 }
 
 bool WorkspaceDockDocuments::isDocumentDirty(const QString &name) const
@@ -757,6 +766,7 @@ void WorkspaceDockDocuments::setDocumentReadOnly(const QString &name, bool readO
     return;
   it->readOnly = readOnly;
   refreshTabDecoration(indexOf(name));
+  emit openViewsChanged();
 }
 
 bool WorkspaceDockDocuments::isDocumentReadOnly(const QString &name) const
@@ -767,8 +777,10 @@ bool WorkspaceDockDocuments::isDocumentReadOnly(const QString &name) const
 void WorkspaceDockDocuments::setDocumentViewType(const QString &name, const QString &viewTypeId)
 {
   auto it = m_documents.find(name);
-  if (it != m_documents.end())
+  if (it != m_documents.end() && it->viewTypeId != viewTypeId) {
     it->viewTypeId = viewTypeId;
+    emit openViewsChanged();
+  }
 }
 
 QString WorkspaceDockDocuments::documentViewType(const QString &name) const
@@ -875,7 +887,65 @@ bool WorkspaceDockDocuments::detachDocument(const QString &name, QWidget **outCo
     *outTitle = title;
   if (wasActive && m_tabs->count() > 0)
     routeCurrent(qMax(0, m_tabs->currentIndex()));
+  emit openViewsChanged();
   return true;
+}
+
+QVector<WorkspaceDockDocuments::OpenViewEntry> WorkspaceDockDocuments::openViews() const
+{
+  QVector<OpenViewEntry> out;
+  if (!m_tabs)
+    return out;
+  out.reserve(m_tabs->count());
+  for (int index = 0; index < m_tabs->count(); ++index) {
+    const QVariantMap data = m_tabs->tabData(index).toMap();
+    OpenViewEntry entry;
+    entry.surface = data.value(QStringLiteral("surface")).toString();
+    entry.id = key(index);
+    entry.active = (index == m_tabs->currentIndex());
+    if (!entry.id.isEmpty()) {
+      const auto it = m_documents.constFind(entry.id);
+      if (it != m_documents.cend()) {
+        entry.title = it->baseTitle.isEmpty() ? m_tabs->tabText(index) : it->baseTitle;
+        entry.viewTypeId = it->viewTypeId;
+        entry.dirty = it->dirty;
+        entry.readOnly = it->readOnly;
+        entry.floating = it->inDockHost && m_dockHost && m_dockHost->viewState(entry.id).floating;
+        entry.closable = true;
+        entry.content = it->content.data();
+      } else {
+        entry.title = m_tabs->tabText(index);
+        entry.closable = true;
+      }
+    } else {
+      entry.title = m_tabs->tabText(index);
+      if (entry.surface == QLatin1String("compose")) {
+        entry.viewTypeId = QStringLiteral("paleo.view.map2d");
+        entry.closable = false;
+      } else if (entry.surface == QLatin1String("data")) {
+        entry.closable = true;
+      }
+    }
+    out.append(std::move(entry));
+  }
+  return out;
+}
+
+bool WorkspaceDockDocuments::activateOpenView(const QString &id, const QString &surface)
+{
+  if (!m_tabs)
+    return false;
+  if (!id.isEmpty()) {
+    const int idx = indexOf(id);
+    return idx >= 0 && selectAndActivate(idx);
+  }
+  if (!surface.isEmpty()) {
+    for (int index = 0; index < m_tabs->count(); ++index) {
+      if (m_tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString() == surface)
+        return selectAndActivate(index);
+    }
+  }
+  return false;
 }
 
 void WorkspaceDockDocuments::userActivateCurrent()

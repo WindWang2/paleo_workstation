@@ -124,6 +124,13 @@ WorkbenchInspector::WorkbenchInspector(QWidget *parent) : ChromePanel(Surface::S
   m_evidenceLay->setSpacing(0);
   m_tabs->addTab(evidPage, tr("证据"));
 
+  auto *outlinePage = new QWidget(m_tabs);
+  m_outlineLay = new QVBoxLayout(outlinePage);
+  m_outlineLay->setContentsMargins(0, 0, 0, 0);
+  m_outlineLay->setSpacing(0);
+  m_tabs->addTab(outlinePage, tr("大纲"));
+  m_tabs->setTabVisible(OutlineTab, false);
+
   root->addWidget(m_tabs, 1);
 }
 
@@ -192,6 +199,19 @@ void WorkbenchInspector::syncTaskParamsGeometry() {
 void WorkbenchInspector::setEvidenceWidget(QWidget *widget) {
   if (m_evidenceLay && m_tabs)
     replaceSingleChild(m_evidenceLay, m_evidenceWidget, widget, m_tabs->widget(EvidenceTab));
+}
+
+void WorkbenchInspector::setOutlineWidget(QWidget *widget) {
+  if (m_outlineLay && m_tabs)
+    replaceSingleChild(m_outlineLay, m_outlineWidget, widget, m_tabs->widget(OutlineTab));
+}
+
+void WorkbenchInspector::setOutlineTabVisible(bool visible) {
+  if (!m_tabs)
+    return;
+  m_tabs->setTabVisible(OutlineTab, visible);
+  if (!visible && m_tabs->currentIndex() == OutlineTab)
+    m_tabs->setCurrentIndex(PropertiesTab);
 }
 
 void WorkbenchInspector::setActiveTask(const QString &commandId, const QString &title) {

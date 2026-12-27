@@ -30,7 +30,8 @@ public:
   QString activeModule() const { return m_activeModule; }
 
   void setDataListWidget(QWidget *widget);
-  void setOutlineWidget(QWidget *widget);
+  void setViewsWidget(QWidget *widget);
+  void setOutlineWidget(QWidget *widget) { setViewsWidget(widget); }
   QList<QAction *> surfaceActions() const { return m_actions; }
 
 signals:
@@ -50,9 +51,9 @@ private:
   QStackedWidget *m_moduleStack = nullptr;
   QWidget *m_dataListSlot = nullptr;
   QVBoxLayout *m_dataListLay = nullptr;
-  QVBoxLayout *m_outlineLay = nullptr;
+  QVBoxLayout *m_viewsLay = nullptr;
   QPointer<QWidget> m_dataListWidget;
-  QPointer<QWidget> m_outlineWidget;
+  QPointer<QWidget> m_viewsWidget;
   QHash<QString, QWidget *> m_pages;
   QHash<QString, QVBoxLayout *> m_taskListLays;
   QList<QListWidgetItem *> m_taskItems;

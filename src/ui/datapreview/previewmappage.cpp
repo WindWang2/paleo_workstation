@@ -291,11 +291,11 @@ PreviewMapPage::PreviewMapPage( QWidget *parent )
   m_dockWorkspace->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
   m_dockWorkspace->setCentralWidget(m_mapStack);
   m_dockManager = new PaleoDockManager(m_dockWorkspace, QStringLiteral("ui/layout/preview"));
-  auto *sideDock = new QDockWidget(tr("图层 / 识别 / 剖面"), m_dockWorkspace);
-  sideDock->setObjectName(QStringLiteral("previewSideDock"));
-  sideDock->setWidget(m_sideTabs);
-  m_dockManager->addDock(Qt::RightDockWidgetArea, sideDock);
-
+  m_sideDock = new QDockWidget(tr("图层 / 识别 / 剖面"), m_dockWorkspace);
+  m_sideDock->setObjectName(QStringLiteral("previewSideDock"));
+  m_sideDock->setWidget(m_sideTabs);
+  m_dockManager->addDock(Qt::RightDockWidgetArea, m_sideDock);
+  bindSideDockToggle();
   m_analysisTabs = new QTabWidget(this);
   m_analysisTabs->setObjectName(QStringLiteral("previewAnalysisTabs"));
   m_analysisDock = new QDockWidget(tr("统计与分析"), m_dockWorkspace);
@@ -303,7 +303,7 @@ PreviewMapPage::PreviewMapPage( QWidget *parent )
   m_analysisDock->setWidget(m_analysisTabs);
   m_dockManager->addDock(Qt::BottomDockWidgetArea, m_analysisDock);
   m_analysisDock->hide();
-  m_dockWorkspace->resizeDocks({sideDock}, {240}, Qt::Horizontal);
+  m_dockWorkspace->resizeDocks({m_sideDock}, {240}, Qt::Horizontal);
   m_dockManager->captureDefaultLayout();
 
   buildStatusBar();

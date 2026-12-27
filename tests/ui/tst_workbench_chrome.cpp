@@ -7,6 +7,7 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QPushButton>
+#include <QTabWidget>
 #include <QScopeGuard>
 #include <QSet>
 #include <QSettings>
@@ -29,6 +30,10 @@
 #include "ui/chrome/workbenchtitlebar.h"
 #include "ui/paleomainwindow.h"
 #include "ui/paleotheme.h"
+#include "ui/workspace/map2dview.h"
+#include "ui/workspace/openviewspanel.h"
+#include "ui/workspace/viewoutlinehost.h"
+#include "ui/workspacedockdocuments.h"
 #include "workflow/commanddispatcher.h"
 
 #include <qgsmapcanvas.h>
@@ -308,6 +313,91 @@ private slots:
         outBtn->menu()->hide();
       }
     }
+  }
+
+  void openViewsPanelAndCollapsible2DLayers() {
+    QTemporaryDir project;
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(),
+                        m_ctx->toolSvc(), m_ctx->selection());
+    const auto closeProj = qScopeGuard([this] { m_ctx->projectSvc()->closeProject(); });
+    attachMinimalWorkflows(win);
+    win.resize(1440, 900);
+    win.show();
+    QVERIFY(m_ctx->projectSvc()->createProject(project.filePath(QStringLiteral("views_layers.qgz"))));
+    win.showPage(QStringLiteral("compose"));
+    QCoreApplication::processEvents();
+
+    WorkbenchShell *shell = win.workbenchShell();
+    QVERIFY(shell != nullptr);
+
+    // 1. 左侧栏「视图」管理已打开视图，不再包裹 ViewOutlineHost / LayerTreePanel
+    auto *openViews = shell->sidebar()->findChild<OpenViewsPanel *>(QStringLiteral("openViewsPanel"));
+    QVERIFY(openViews != nullptr);
+    QVERIFY(!shell->sidebar()->findChild<ViewOutlineHost *>(QStringLiteral("viewOutlineHost")));
+    QVERIFY(!shell->sidebar()->findChild<QWidget *>(QStringLiteral("layerTreeView")));
+    QVERIFY(openViews->viewCount() >= 1);
+
+    // 2. 主 QGIS 视图自带可折叠图层列表（默认折叠，不侵占画布占比）
+    auto *drawer = win.findChild<QWidget *>(QStringLiteral("mainMapLayerDrawer"));
+    auto *toggleBtn = win.findChild<QToolButton *>(QStringLiteral("mainMapLayersToggleBtn"));
+    auto *collapseBtn = win.findChild<QToolButton *>(QStringLiteral("mainMapLayersCollapseBtn"));
+    QVERIFY(drawer && toggleBtn && collapseBtn);
+    QVERIFY(drawer->findChild<QWidget *>(QStringLiteral("layerTreeView")) != nullptr);
+    QVERIFY(drawer->isHidden());
+    QVERIFY(toggleBtn->isVisible());
+    captureIfRequested(win, QStringLiteral("views_layers_light_collapsed.png"));
+
+    toggleBtn->click();
+    QCoreApplication::processEvents();
+    QVERIFY(drawer->isVisible());
+    QVERIFY(toggleBtn->isHidden());
+    captureIfRequested(win, QStringLiteral("views_layers_light_expanded.png"));
+
+    win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
+                                     win.commandDispatcher()->currentContext(),
+                                     {{QStringLiteral("checked"), true}});
+    captureIfRequested(win, QStringLiteral("views_layers_dark_expanded.png"));
+    win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
+                                     win.commandDispatcher()->currentContext(),
+                                     {{QStringLiteral("checked"), false}});
+
+    collapseBtn->click();
+    QCoreApplication::processEvents();
+    QVERIFY(drawer->isHidden());
+    QVERIFY(toggleBtn->isVisible());
+
+    // 3. 打开多实例 Map2DView：验证「视图」管理同步增长、单击切换、内嵌图层列表可折叠
+    auto *docs = win.findChild<WorkspaceDockDocuments *>();
+    QVERIFY(docs != nullptr);
+    Map2DViewHooks hooks;
+    hooks.projectSvc = m_ctx->projectSvc();
+    hooks.referenceCanvasCtl = &canvas;
+    auto *map2d = new Map2DView(QStringLiteral("map2d:test-drawer"), hooks, &win);
+    QVERIFY(!map2d->isLayerPanelVisible());
+    map2d->setLayerPanelVisible(true);
+    QVERIFY(map2d->isLayerPanelVisible());
+    QVERIFY(map2d->findChild<QWidget *>(QStringLiteral("map2dLayerList")) != nullptr);
+    const int beforeCount = openViews->viewCount();
+    QVERIFY(docs->adoptDocument(QStringLiteral("map2d:test-drawer"), map2d, QStringLiteral("副二维图"), true));
+    docs->setDocumentViewType(QStringLiteral("map2d:test-drawer"), QStringLiteral("paleo.view.map2d"));
+    QCoreApplication::processEvents();
+    QCOMPARE(openViews->viewCount(), beforeCount + 1);
+    QVERIFY(docs->activateOpenView(QString(), QStringLiteral("compose")));
+    QCoreApplication::processEvents();
+    QVERIFY(docs->closeDocument(QStringLiteral("map2d:test-drawer"), false));
+    QCoreApplication::processEvents();
+    QCOMPARE(openViews->viewCount(), beforeCount);
+
+    // 4. 非二维大纲迁移至检查器「大纲」页签，二维视图隐藏、非二维视图显现
+    auto *inspTabs = shell->inspector()->findChild<QTabWidget *>(QStringLiteral("workbenchInspectorTabs"));
+    QVERIFY(inspTabs != nullptr);
+    QVERIFY(shell->inspector()->findChild<ViewOutlineHost *>(QStringLiteral("viewOutlineHost")) != nullptr);
+    QVERIFY(!inspTabs->isTabVisible(WorkbenchInspector::OutlineTab));
+    shell->inspector()->setOutlineTabVisible(true);
+    QVERIFY(inspTabs->isTabVisible(WorkbenchInspector::OutlineTab));
+    shell->inspector()->setOutlineTabVisible(false);
+    QVERIFY(!inspTabs->isTabVisible(WorkbenchInspector::OutlineTab));
   }
 };
 

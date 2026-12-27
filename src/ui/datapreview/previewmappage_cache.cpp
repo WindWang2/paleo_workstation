@@ -1,10 +1,45 @@
 // 层：视图
 #include "previewmappage.h"
+#include "previewtocpanel.h"
+#include "../paleoicons.h"
 #include "../../qgis/previewrendercache.h"
 
+#include <QAction>
+#include <QDockWidget>
 #include <QEvent>
 #include <QLabel>
+#include <QSignalBlocker>
+#include <QTabWidget>
 #include <QTimer>
+#include <QToolBar>
+
+void PreviewMapPage::bindSideDockToggle()
+{
+  if ( !m_toolBar || !m_sideDock ) return;
+  if ( !m_layersAction ) {
+    m_layersAction = new QAction(
+        PaleoIcons::qgisTheme( QStringLiteral( "mActionShowAllLayers.svg" ) ),
+        QObject::tr( "图层" ), this );
+    m_layersAction->setObjectName( QStringLiteral( "previewLayersAction" ) );
+    m_layersAction->setCheckable( true );
+    m_layersAction->setChecked( !m_sideDock->isHidden() );
+    m_layersAction->setToolTip( QObject::tr( "展开或折叠当前预览地图的图层列表面板" ) );
+    connect( m_layersAction, &QAction::toggled, this, [this]( bool checked ) {
+      if ( m_sideDock ) {
+        m_sideDock->setVisible( checked );
+        if ( checked && m_sideTabs && m_toc )
+          m_sideTabs->setCurrentWidget( m_toc );
+      }
+    } );
+    m_toolBar->addAction( m_layersAction );
+  }
+  connect( m_sideDock, &QDockWidget::visibilityChanged, m_layersAction, [this]( bool vis ) {
+    if ( m_layersAction ) {
+      QSignalBlocker b( m_layersAction );
+      m_layersAction->setChecked( vis );
+    }
+  } );
+}
 
 void PreviewMapPage::setupRenderCache()
 {

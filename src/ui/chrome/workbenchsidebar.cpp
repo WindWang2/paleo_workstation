@@ -153,17 +153,17 @@ WorkbenchSidebar::WorkbenchSidebar(QWidget *parent) : ChromePanel(Surface::Surfa
   split->addWidget(m_moduleStack);
 
   auto *lower = new QWidget(split);
-  lower->setObjectName(QStringLiteral("workbenchSidebarOutline"));
+  lower->setObjectName(QStringLiteral("workbenchSidebarViews"));
   auto *lv = new QVBoxLayout(lower);
   lv->setContentsMargins(0, 0, 0, 0);
   lv->setSpacing(0);
-  lv->addWidget(makeSectionHeader(tr("视图内容"), lower));
+  lv->addWidget(makeSectionHeader(tr("视图"), lower));
   lv->addWidget(new ChromeDivider(Qt::Horizontal, lower));
-  auto *outlineHost = new QWidget(lower);
-  m_outlineLay = new QVBoxLayout(outlineHost);
-  m_outlineLay->setContentsMargins(0, 0, 0, 0);
-  m_outlineLay->setSpacing(0);
-  lv->addWidget(outlineHost, 1);
+  auto *viewsHost = new QWidget(lower);
+  m_viewsLay = new QVBoxLayout(viewsHost);
+  m_viewsLay->setContentsMargins(0, 0, 0, 0);
+  m_viewsLay->setSpacing(0);
+  lv->addWidget(viewsHost, 1);
   split->addWidget(lower);
   split->setStretchFactor(0, 3);
   split->setStretchFactor(1, 2);
@@ -344,18 +344,18 @@ void WorkbenchSidebar::setDataListWidget(QWidget *widget) {
   }
 }
 
-void WorkbenchSidebar::setOutlineWidget(QWidget *widget) {
-  if (m_outlineWidget == widget || !m_outlineLay)
+void WorkbenchSidebar::setViewsWidget(QWidget *widget) {
+  if (m_viewsWidget == widget || !m_viewsLay)
     return;
-  if (m_outlineWidget) {
-    m_outlineLay->removeWidget(m_outlineWidget);
-    m_outlineWidget->hide();
+  if (m_viewsWidget) {
+    m_viewsLay->removeWidget(m_viewsWidget);
+    m_viewsWidget->hide();
   }
-  m_outlineWidget = widget;
-  if (m_outlineWidget) {
-    m_outlineWidget->setParent(m_outlineLay->parentWidget());
-    m_outlineLay->addWidget(m_outlineWidget, 1);
-    m_outlineWidget->show();
+  m_viewsWidget = widget;
+  if (m_viewsWidget) {
+    m_viewsWidget->setParent(m_viewsLay->parentWidget());
+    m_viewsLay->addWidget(m_viewsWidget, 1);
+    m_viewsWidget->show();
   }
 }
 

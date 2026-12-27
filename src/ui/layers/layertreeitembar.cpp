@@ -17,6 +17,7 @@ LayerTreeItemBar::LayerTreeItemBar(QWidget *parent)
     : QWidget(parent)
 {
   setObjectName(QStringLiteral("layerTreeItemBar"));
+  setAttribute(Qt::WA_StyledBackground, true);
   PaleoTheme::applyThemedStyleSheet(this, [] {
     const auto &t = PaleoTheme::tokens();
     return QStringLiteral(

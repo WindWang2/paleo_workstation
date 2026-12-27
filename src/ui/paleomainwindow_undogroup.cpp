@@ -666,6 +666,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     m_workbenchShell->contextToolbar()->setViewContext(m_currentPage, viewTypeId, showStrat);
     m_workbenchShell->contextToolbar()->setActiveViewTools(viewTypeId, activeView);
     m_workbenchShell->inspector()->setTitleText(effectiveLabel);
+    m_workbenchShell->inspector()->setOutlineTabVisible(viewTypeId != QLatin1String(ViewTypeIds::kMap2D));
   }
 
   wireP5LiveOutlines(m_viewOutlineHost, m_workspaceDocuments, m_seismic3dPanel, m_wellSectionPanel, this);

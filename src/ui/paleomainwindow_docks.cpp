@@ -9,6 +9,7 @@
 #include "ui/docking/shellwidgetregistry.h"
 #include "workspacefocus.h"
 #include "workspace/builtinviewfactories.h"
+#include "workspace/openviewspanel.h"
 #include "workspace/viewinteractionbanner.h"
 #include "workspace/viewoutlinehost.h"
 #include "workspace/workspacecontextbar.h"
@@ -470,19 +471,20 @@ void PaleoMainWindow::buildCenterArea()
 // 图层集显隐（原行序 634-716；mapEmpty 经 objectName 取回——本文件建件规约）。
 void PaleoMainWindow::buildLayerTreeDock()
 {
-  // ---- left dock: 统一左侧「视图内容」页签（含图层树面板 + 动态视图大纲） ----
-  m_leftDock = new PaleoDockWidget(tr("视图内容"), this);
+  // ---- left dock: 统一左侧「视图」页签（管理已打开视图）；非二维大纲入检查器 ----
+  m_leftDock = new PaleoDockWidget(tr("视图"), this);
   m_leftDock->setObjectName(QStringLiteral("layerTreeDock"));
+  m_openViewsPanel = new OpenViewsPanel(m_workspaceDocuments, nullptr, m_leftDock);
+  m_leftDock->setWidget(m_openViewsPanel);
+  m_viewOutlineHost = new ViewOutlineHost(nullptr, this);
   if (m_projectSvc && m_projectSvc->project() && m_projectSvc->project()->layerTreeRoot())
   {
-    // 属性对话框 + 面板组装（objectName 兼容由面板自持：layerTreeView /
-    // layerTreeEmptyState，tst_ui 依赖）；页面档案服务由组装根经 setter 注入。
     m_layerProps = new LayerPropertiesDialog(
         m_layerSvc,
         {m_canvasCtl ? m_canvasCtl->canvas() : nullptr, nullptr}, this);
     m_layerPanel = new LayerTreePanel(
         m_projectSvc->project(), m_canvasCtl ? m_canvasCtl->canvas() : nullptr,
-        m_layerSvc, m_leftDock);
+        m_layerSvc, this);
     // 标注随图层 z 序：井位等标注默认会被 PAL 引擎画在所有层之上；
     // 该维护器给每层打 rendering/labelsWithLayer（vendored QGIS 补丁），
     // 让标注跟本层一起出图、被上层盖住。未打补丁的 QGIS 上属性为空值，无碍。
@@ -533,13 +535,6 @@ void PaleoMainWindow::buildLayerTreeDock()
       connect(m_layerSvc, &QgisLayerService::horizonReleased, this, queueProfileReplay);
       connect(m_layerSvc, &QgisLayerService::layerInstantiated, this, queueProfileReplay);
     }
-    m_viewOutlineHost = new ViewOutlineHost(m_layerPanel, m_leftDock);
-    m_leftDock->setWidget(m_viewOutlineHost);
-  }
-  else
-  {
-    m_viewOutlineHost = new ViewOutlineHost(nullptr, m_leftDock);
-    m_leftDock->setWidget(m_viewOutlineHost);
   }
   addDockWidget(Qt::LeftDockWidgetArea, m_leftDock);
   if (m_dataListDock)
@@ -552,9 +547,15 @@ void PaleoMainWindow::buildLayerTreeDock()
     // PaleoEmptyStateLabel 无 Q_OBJECT（Qt 6.11 findChild static_assert 拒绝）——
     // 经 QLabel 基类查（该块只用 setVisible，无派生面）。
     auto *mapEmpty = m_mapEmptyState.data();
-    const auto updateEmptyStates = [proj, mapEmpty]() {
-      if (mapEmpty)
-        mapEmpty->setVisible(proj->mapLayers().isEmpty());
+    QWidget *canvasWidget = m_canvasCtl ? m_canvasCtl->canvasWidget() : nullptr;
+    const auto updateEmptyStates = [proj, mapEmpty, canvasWidget]() {
+      const int n = static_cast<int>(proj->mapLayers().size());
+      if (mapEmpty) mapEmpty->setVisible(n == 0);
+      if (auto *btn = canvasWidget ? canvasWidget->findChild<QToolButton *>(QStringLiteral("mainMapLayersToggleBtn")) : nullptr) {
+        btn->setText(n > 0 ? tr("图层 (%1)").arg(n) : tr("图层"));
+        btn->adjustSize();
+        btn->move(qMax(8, canvasWidget->width() - btn->width() - 8), 8);
+      }
     };
     updateEmptyStates();
     connect(proj, &QgsProject::layersAdded, this,

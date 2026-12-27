@@ -612,7 +612,11 @@ private slots:
     QVERIFY(wellItem->child(0)->text(0).contains(QStringLiteral("主文件")));
     QVERIFY(wellItem->child(1)->text(0).contains(QStringLiteral("成员")));
 
-    QSignalSpy spyChanged(tree, &QTreeWidget::itemChanged);
+    // 就地改写证据看模型 dataChanged（视图真正消费的通道）。不能再以
+    // itemChanged 为证：#1657 起 applyNavSpec 全程阻断树控件 itemChanged——
+    // 程序化重放本就不该冒充用户编辑，阻断前那些 itemChanged 恰是反向写
+    // 的源头；dataChanged 由模型发出、不受控件阻断影响。
+    QSignalSpy spyChanged(tree->model(), &QAbstractItemModel::dataChanged);
     QSignalSpy spyInserted2(tree->model(), &QAbstractItemModel::rowsInserted);
     QSignalSpy spyRemoved2(tree->model(), &QAbstractItemModel::rowsRemoved);
     // setLinkPrimary 的 index 是 links() 全表序（非 linksForEntity 子集序）。
@@ -628,9 +632,9 @@ private slots:
     QCOMPARE(wellItem->childCount(), before + 2);
     QVERIFY(wellItem->child(0)->text(0).contains(QStringLiteral("成员")));
     QVERIFY(wellItem->child(1)->text(0).contains(QStringLiteral("主文件")));
-    // 就地改写证据：既有叶 itemChanged ≥ 2，无行增删。
+    // 就地改写证据：既有叶 dataChanged ≥ 2，无行增删。
     QVERIFY2(spyChanged.count() >= 2,
-             qPrintable(QStringLiteral("itemChanged=%1").arg(spyChanged.count())));
+             qPrintable(QStringLiteral("dataChanged=%1").arg(spyChanged.count())));
     QCOMPARE(spyInserted2.count(), 0);
     QCOMPARE(spyRemoved2.count(), 0);
 

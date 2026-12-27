@@ -34,6 +34,10 @@
 #include <qgssnappingconfig.h>
 #include <qgssnappingutils.h>
 
+#include <gdal.h>
+#include <ogr_api.h>
+#include <cpl_error.h>
+
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
@@ -1023,6 +1027,189 @@ class TstSourceSinkQgis : public QObject
       QVERIFY( session.detach( false ).hasValue() );
       QVERIFY( !srcLayer->isEditable() );
       QVERIFY( !snkLayer->isEditable() );
+      SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
+    }
+
+    void nativeSessionCommitFailureIsAtomicAndKeepsEditBuffers()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *canvas = canvasCtl.canvas();
+      QVERIFY( canvas != nullptr );
+
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "Atomic Commit Test" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+      doc.binding.unitId = QStringLiteral( "unit-atomic-test" );
+      SourceSink::SourceFeature initialSource;
+      initialSource.id = QStringLiteral( "src-committed" );
+      initialSource.name = QStringLiteral( "已提交源" );
+      initialSource.point = QPointF( 500000.0, 3500000.0 );
+      doc.sources.append( initialSource );
+      SourceSink::SinkFeature initialSink;
+      initialSink.id = QStringLiteral( "snk-committed" );
+      initialSink.name = QStringLiteral( "已提交汇" );
+      initialSink.polygon = QPolygonF{ { 500000.0, 3500000.0 }, { 500100.0, 3500000.0 },
+                                       { 500100.0, 3500100.0 }, { 500000.0, 3500100.0 } };
+      doc.sinks.append( initialSink );
+      const QString gpkg = tmp.filePath( QStringLiteral( "ss_atomic.gpkg" ) );
+      QVERIFY( SourceSink::SourceSinkStore::writeGpkg( gpkg, doc ).hasValue() );
+
+      // 让汇层 commit 在数据库约束上确定失败：新编辑写入重复的 feature_id。
+      GDALDatasetH rawDs = GDALOpenEx( gpkg.toUtf8().constData(), GDAL_OF_UPDATE | GDAL_OF_VECTOR,
+                                       nullptr, nullptr, nullptr );
+      QVERIFY( rawDs != nullptr );
+      CPLErrorReset();
+      OGRLayerH sqlRows = GDALDatasetExecuteSQL(
+          rawDs, "CREATE UNIQUE INDEX ux_sourcesink_test_sinks_feature_id ON sinks(feature_id)",
+          nullptr, "SQLITE" );
+      if ( sqlRows )
+        GDALDatasetReleaseResultSet( rawDs, sqlRows );
+      QVERIFY2( CPLGetLastErrorType() < CE_Failure, CPLGetLastErrorMsg() );
+
+      // CREATE INDEX 对无结果 SQL 也可能返回 nullptr；必须读 sqlite_master 证明约束真的存在，
+      // 不能把“没有 CPL 错误”误当成约束注入成功。
+      CPLErrorReset();
+      OGRLayerH indexRows = GDALDatasetExecuteSQL(
+          rawDs, "SELECT name FROM sqlite_master WHERE type='index' AND name='ux_sourcesink_test_sinks_feature_id'",
+          nullptr, "SQLITE" );
+      QVERIFY2( CPLGetLastErrorType() < CE_Failure, CPLGetLastErrorMsg() );
+      QVERIFY( indexRows != nullptr );
+      QCOMPARE( OGR_L_GetFeatureCount( indexRows, 1 ), 1 );
+      GDALDatasetReleaseResultSet( rawDs, indexRows );
+      QCOMPARE( GDALClose( rawDs ), CE_None );
+
+      const auto loaded = SourceSink::loadIntoProject( gpkg, doc.title, doc.binding.unitId, &canvasCtl );
+      QVERIFY2( loaded.hasValue(), qPrintable( loaded.message() ) );
+      QgsProject *proj = canvas->project() ? canvas->project() : QgsProject::instance();
+      QVERIFY( proj != nullptr );
+      auto *srcLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sourcesLayerId ) );
+      auto *snkLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sinksLayerId ) );
+      QVERIFY( srcLayer && snkLayer );
+
+      SourceSink::SourceSinkNativeSession session;
+      QVERIFY( session.attach( doc.binding.unitId, srcLayer->id(), snkLayer->id(), &canvasCtl, false ) );
+
+      SourceSink::SourceFeature newSource;
+      newSource.id = QStringLiteral( "src-uncommitted" );
+      newSource.name = QStringLiteral( "不应落盘源" );
+      newSource.point = QPointF( 500200.0, 3500200.0 );
+      QVERIFY( session.addSourceFeature( newSource ).hasValue() );
+      SourceSink::SinkFeature duplicateSink;
+      duplicateSink.id = initialSink.id;
+      duplicateSink.name = QStringLiteral( "触发约束失败汇" );
+      duplicateSink.polygon = QPolygonF{ { 500200.0, 3500200.0 }, { 500300.0, 3500200.0 },
+                                         { 500300.0, 3500300.0 }, { 500200.0, 3500300.0 } };
+      QVERIFY( session.addSinkFeature( duplicateSink ).hasValue() );
+
+      const paleo::VoidResult flush = session.flushToGpkg( true );
+      QVERIFY( !flush.hasValue() );
+      QCOMPARE( flush.code(), QStringLiteral( "sourcesink.flush_failed" ) );
+      QVERIFY( !flush.message().isEmpty() );
+
+      // 同一 GPKG 的双层提交必须数据库级原子：源层新增不得因先 commit 而单独落盘。
+      const auto disk = SourceSink::SourceSinkStore::readGpkg( gpkg );
+      QVERIFY2( disk.hasValue(), qPrintable( disk.message() ) );
+      QCOMPARE( disk.value().sources.size(), 1 );
+      QCOMPARE( disk.value().sinks.size(), 1 );
+      QCOMPARE( disk.value().sources.constFirst().id, initialSource.id );
+      QCOMPARE( disk.value().sinks.constFirst().id, initialSink.id );
+
+      // commit 失败不能 rollback 用户编辑缓冲；两层内存编辑都保留，可修正后重试。
+      QVERIFY( srcLayer->isEditable() );
+      QVERIFY( snkLayer->isEditable() );
+      QVERIFY( srcLayer->isModified() );
+      QVERIFY( snkLayer->isModified() );
+      QVector<SourceSink::SourceFeature> liveSrc;
+      QVector<SourceSink::SinkFeature> liveSnk;
+      QVERIFY( session.readLiveFeatures( &liveSrc, &liveSnk ) );
+      QCOMPARE( liveSrc.size(), 2 );
+      QCOMPARE( liveSnk.size(), 2 );
+
+      // 用第二个 SQLite/GDAL 写事务锁住同一 GPKG，让只读刷盘的数据库事务确定失败，覆盖 fail-closed 出口。
+      GDALDatasetH lockDs = GDALOpenEx( gpkg.toUtf8().constData(), GDAL_OF_UPDATE | GDAL_OF_VECTOR,
+                                        nullptr, nullptr, nullptr );
+      QVERIFY( lockDs != nullptr );
+      CPLErrorReset();
+      OGRLayerH beginRows = GDALDatasetExecuteSQL( lockDs, "BEGIN IMMEDIATE", nullptr, "SQLITE" );
+      if ( beginRows )
+        GDALDatasetReleaseResultSet( lockDs, beginRows );
+      QVERIFY2( CPLGetLastErrorType() < CE_Failure, CPLGetLastErrorMsg() );
+
+      // 只读切换复用同一受保护刷盘路径：失败有错误出口，且同样不得静默丢编辑。
+      const paleo::VoidResult ro = session.setReadOnly( true );
+      QVERIFY( !ro.hasValue() );
+      QVERIFY( ro.message().contains( QStringLiteral( "未丢弃编辑缓冲" ) ) );
+      QVERIFY( session.isReadOnly() );
+      QVERIFY( srcLayer->isEditable() );
+      QVERIFY( snkLayer->isEditable() );
+      QVERIFY( srcLayer->isModified() );
+      QVERIFY( snkLayer->isModified() );
+      liveSrc.clear();
+      liveSnk.clear();
+      QVERIFY( session.readLiveFeatures( &liveSrc, &liveSnk ) );
+      QCOMPARE( liveSrc.size(), 2 );
+      QCOMPARE( liveSnk.size(), 2 );
+
+      CPLErrorReset();
+      OGRLayerH rollbackRows = GDALDatasetExecuteSQL( lockDs, "ROLLBACK", nullptr, "SQLITE" );
+      if ( rollbackRows )
+        GDALDatasetReleaseResultSet( lockDs, rollbackRows );
+      QCOMPARE( GDALClose( lockDs ), CE_None );
+
+      QVERIFY( session.setReadOnly( false ).hasValue() );
+
+      // 修正唯一约束冲突后，用 allowCommit=false 验证实现仍走 QgsVectorLayer::commitChanges
+      // 的壳层契约，而不是绕过 veto 直接写 provider。
+      const int featureIdIdx = snkLayer->fields().indexOf( QStringLiteral( "feature_id" ) );
+      const int nameIdx = snkLayer->fields().indexOf( QStringLiteral( "name" ) );
+      QVERIFY( featureIdIdx >= 0 && nameIdx >= 0 );
+      bool fixedDuplicate = false;
+      QgsFeatureIterator liveIt = snkLayer->getFeatures();
+      QgsFeature liveFeature;
+      while ( liveIt.nextFeature( liveFeature ) )
+      {
+        if ( liveFeature.attribute( nameIdx ).toString() == QStringLiteral( "触发约束失败汇" ) )
+        {
+          QVERIFY( snkLayer->changeAttributeValue( liveFeature.id(), featureIdIdx, QStringLiteral( "snk-fixed" ) ) );
+          fixedDuplicate = true;
+          break;
+        }
+      }
+      QVERIFY( fixedDuplicate );
+
+      srcLayer->setAllowCommit( false );
+      const paleo::VoidResult vetoedFlush = session.flushToGpkg( true );
+      QVERIFY( !vetoedFlush.hasValue() );
+      srcLayer->setAllowCommit( true );
+      const auto vetoedDisk = SourceSink::SourceSinkStore::readGpkg( gpkg );
+      QVERIFY( vetoedDisk.hasValue() );
+      QCOMPARE( vetoedDisk.value().sources.size(), 1 );
+      QCOMPARE( vetoedDisk.value().sinks.size(), 1 );
+      liveSrc.clear();
+      liveSnk.clear();
+      QVERIFY( session.readLiveFeatures( &liveSrc, &liveSnk ) );
+      QCOMPARE( liveSrc.size(), 2 );
+      QCOMPARE( liveSnk.size(), 2 );
+
+      // 解除 veto 后，同一显式事务路径应能把两层一起落盘；keepEditable 保持编辑态但清掉脏标记。
+      QVERIFY( session.flushToGpkg( true ).hasValue() );
+      const auto committedDisk = SourceSink::SourceSinkStore::readGpkg( gpkg );
+      QVERIFY( committedDisk.hasValue() );
+      QCOMPARE( committedDisk.value().sources.size(), 2 );
+      QCOMPARE( committedDisk.value().sinks.size(), 2 );
+      QVERIFY( srcLayer->isEditable() );
+      QVERIFY( snkLayer->isEditable() );
+      QVERIFY( !srcLayer->isModified() );
+      QVERIFY( !snkLayer->isModified() );
+
+      const paleo::VoidResult readonlyNow = session.setReadOnly( true );
+      QVERIFY2( readonlyNow.hasValue(), qPrintable( readonlyNow.message() ) );
+      QVERIFY( !srcLayer->isEditable() );
+      QVERIFY( !snkLayer->isEditable() );
+
+      QVERIFY( session.detach( false ).hasValue() );
       SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
     }
 

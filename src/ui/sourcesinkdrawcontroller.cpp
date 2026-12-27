@@ -118,10 +118,11 @@ void SourceSinkDrawController::bindProject( DataCatalog *catalog, const QString 
   }
 }
 
-void SourceSinkDrawController::setReadOnly( bool readOnly )
+paleo::VoidResult SourceSinkDrawController::setReadOnly( bool readOnly )
 {
+  paleo::VoidResult r = paleo::VoidResult::ok( {} );
   if ( m_wf )
-    m_wf->setReadOnly( readOnly );
+    r = m_wf->setReadOnly( readOnly );
   if ( readOnly )
   {
     stopDrawing();
@@ -136,6 +137,7 @@ void SourceSinkDrawController::setReadOnly( bool readOnly )
   {
     resumeEditModeAfterDrawing();
   }
+  return r;
 }
 
 bool SourceSinkDrawController::isReadOnly() const

@@ -2,8 +2,9 @@
 #include "sourcesinknativesession.h"
 
 #include "qgiscanvascontroller.h"
+#include "sourcesinkfeatureeditutils.h"
+#include "../catalog/sourcesinkstore.h"
 
-#include <QFile>
 #include <QFileInfo>
 #include <QMutex>
 #include <QMutexLocker>
@@ -11,9 +12,9 @@
 #include <QScopedValueRollback>
 #include <QSet>
 #include <QUndoStack>
-#include <QUuid>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -27,6 +28,7 @@
 #include <qgspolygon.h>
 #include <qgsproject.h>
 #include <qgsvectorlayer.h>
+#include <qgstransaction.h>
 
 namespace SourceSink
 {
@@ -62,13 +64,6 @@ std::optional<qint64> findFeatureByKey(QgsVectorLayer *vl, const QString &featur
       return f.id();
   }
   return std::nullopt;
-}
-
-void setFieldIfPresent(QgsFeature &f, const char *name, const QVariant &val)
-{
-  const int idx = f.fields().indexOf(QLatin1String(name));
-  if (idx >= 0)
-    f.setAttribute(idx, val);
 }
 
 QString readStrAttr(const QgsFeature &f, const char *name)
@@ -111,20 +106,6 @@ QVariant optionalDoubleVar(double val)
   return std::isfinite(val) ? QVariant(val) : QVariant();
 }
 
-void applyOriginToFeature(QgsFeature &feat, const SourceOriginProvenance &o)
-{
-  setFieldIfPresent(feat, "origin_kind", originKindToString(o.kind));
-  setFieldIfPresent(feat, "origin_section_id", o.sectionId);
-  setFieldIfPresent(feat, "origin_section_title", o.sectionTitle);
-  setFieldIfPresent(feat, "origin_marker_id", o.markerId);
-  setFieldIfPresent(feat, "origin_marker_label", o.markerLabel);
-  setFieldIfPresent(feat, "origin_twt_ms", optionalDoubleVar(o.twtMs));
-  setFieldIfPresent(feat, "origin_depth_m", optionalDoubleVar(o.depthM));
-  setFieldIfPresent(feat, "origin_horizon", o.horizonName);
-  setFieldIfPresent(feat, "origin_stale", o.originStale ? 1 : 0);
-  setFieldIfPresent(feat, "origin_stale_reason", o.staleReason);
-}
-
 void applyOriginChanges(QgsVectorLayer *vl, qint64 fid, const SourceOriginProvenance &o)
 {
   const auto apply = [vl, fid](const char *field, const QVariant &val) {
@@ -163,11 +144,14 @@ SourceOriginProvenance readOriginFromFeature(const QgsFeature &f)
   return o;
 }
 
-QPolygonF extractExteriorPolygon(const QgsGeometry &geom)
+bool extractPolygonRings(const QgsGeometry &geom, QPolygonF *exteriorOut, QVector<QPolygonF> *holesOut)
 {
-  QPolygonF out;
-  if (geom.isNull() || geom.isEmpty() || geom.type() != Qgis::GeometryType::Polygon)
-    return out;
+  if (exteriorOut)
+    exteriorOut->clear();
+  if (holesOut)
+    holesOut->clear();
+  if (!exteriorOut || geom.isNull() || geom.isEmpty() || geom.type() != Qgis::GeometryType::Polygon)
+    return false;
   QgsPolygonXY poly;
   if (QgsWkbTypes::isMultiType(geom.wkbType()))
   {
@@ -180,20 +164,19 @@ QPolygonF extractExteriorPolygon(const QgsGeometry &geom)
     poly = geom.asPolygon();
   }
   if (poly.isEmpty())
-    return out;
-  for (const QgsPointXY &pt : poly.first())
-    out.append(QPointF(pt.x(), pt.y()));
-  return closedRing(out);
-}
+    return false;
 
-QgsGeometry makePolygonGeometry(const QPolygonF &rawPoly)
-{
-  const QPolygonF ring = closedRing(rawPoly);
-  QgsPolylineXY pts;
-  pts.reserve(ring.size());
-  for (const QPointF &p : ring)
-    pts.append(QgsPointXY(p.x(), p.y()));
-  return QgsGeometry::fromPolygonXY({pts});
+  auto convertRing = [](const QgsPolylineXY &ring) {
+    QPolygonF out;
+    for (const QgsPointXY &pt : ring)
+      out.append(QPointF(pt.x(), pt.y()));
+    return closedRing(out);
+  };
+  *exteriorOut = convertRing(poly.first());
+  if (holesOut)
+    for (int i = 1; i < poly.size(); ++i)
+      holesOut->append(convertRing(poly[i]));
+  return true;
 }
 
 QMutex &sourceSinkGpkgWriteMutex()
@@ -479,31 +462,38 @@ QString SourceSinkNativeSession::sinksLayerId() const
   return m_impl ? m_impl->sinksLayerId : QString();
 }
 
-void SourceSinkNativeSession::setReadOnly(bool readOnly)
+paleo::VoidResult SourceSinkNativeSession::setReadOnly(bool readOnly)
 {
   if (!m_impl)
-    return;
-  m_impl->readOnly = readOnly;
+    return paleo::VoidResult::ok({});
   if (!isAttached())
-    return;
+  {
+    m_impl->readOnly = readOnly;
+    return paleo::VoidResult::ok({});
+  }
+
   if (readOnly)
   {
-    QScopedValueRollback<bool> guard(m_impl->internalWrite, true);
-    auto lockLayer = [](QgsVectorLayer *vl) {
-      if (!vl)
-        return;
-      if (vl->isEditable())
-      {
-        if (!vl->isModified() || !vl->commitChanges(true))
-          vl->rollBack();
-      }
-      vl->setReadOnly(true);
-    };
-    lockLayer(m_impl->sourcesLayer.data());
-    lockLayer(m_impl->sinksLayer.data());
+    // 切只读必须先尝试完整刷盘；失败时绝不 rollback 用户编辑缓冲。
+    // 即使失败，会话与图层仍进入只读保护，编辑态保留以便恢复可写后重试。
+    paleo::VoidResult flushed = paleo::VoidResult::ok({});
+    if (!m_impl->readOnly)
+      flushed = flushToGpkg(false);
+    m_impl->readOnly = true;
+    if (m_impl->sourcesLayer)
+      m_impl->sourcesLayer->setReadOnly(true);
+    if (m_impl->sinksLayer)
+      m_impl->sinksLayer->setReadOnly(true);
+    if (!flushed)
+    {
+      return paleo::VoidResult::error(
+          flushed.code(),
+          QStringLiteral("切换只读前保存源汇编辑失败，未丢弃编辑缓冲：%1").arg(flushed.message()));
+    }
   }
   else
   {
+    m_impl->readOnly = false;
     if (m_impl->sourcesLayer)
       m_impl->sourcesLayer->setReadOnly(false);
     if (m_impl->sinksLayer)
@@ -511,6 +501,7 @@ void SourceSinkNativeSession::setReadOnly(bool readOnly)
     m_impl->ensureEditable(m_impl->sourcesLayer);
     m_impl->ensureEditable(m_impl->sinksLayer);
   }
+  return paleo::VoidResult::ok({});
 }
 
 bool SourceSinkNativeSession::isReadOnly() const
@@ -524,15 +515,7 @@ paleo::VoidResult SourceSinkNativeSession::addSourceFeature(const SourceFeature 
     return paleo::VoidResult::error(QStringLiteral("sourcesink.layer_not_editable"),
                                     QStringLiteral("源图层未就绪或只读"));
   QgsVectorLayer *vl = m_impl->sourcesLayer;
-  QgsFeature feat(vl->fields());
-  setFieldIfPresent(feat, "feature_id", source.id);
-  setFieldIfPresent(feat, "name", source.name);
-  setFieldIfPresent(feat, "azimuthDeg", normalizeAzimuthDeg(source.azimuthDeg));
-  setFieldIfPresent(feat, "link_id", source.linkId);
-  setFieldIfPresent(feat, "note", source.note);
-  setFieldIfPresent(feat, "color_hex", source.colorHex);
-  applyOriginToFeature(feat, source.origin);
-  feat.setGeometry(QgsGeometry::fromPointXY(QgsPointXY(source.point.x(), source.point.y())));
+  QgsFeature feat = makeSourceSessionFeature(vl, source);
 
   QScopedValueRollback<bool> guard(m_impl->internalWrite, true);
   vl->beginEditCommand(tr("添加源点"));
@@ -668,7 +651,7 @@ paleo::VoidResult SourceSinkNativeSession::addSinkFeature(const SinkFeature &sin
   if (!isAttached() || !m_impl->ensureEditable(m_impl->sinksLayer))
     return paleo::VoidResult::error(QStringLiteral("sourcesink.layer_not_editable"),
                                     QStringLiteral("汇图层未就绪或只读"));
-  const QgsGeometry geom = makePolygonGeometry(sink.polygon);
+  const QgsGeometry geom = makeSourceSinkPolygonGeometry(sink.polygon, sink.holes);
   QVector<QgsGeometry::Error> errors;
   QgsGeometryValidator::validateGeometry(geom, errors);
   if (!errors.isEmpty())
@@ -676,14 +659,7 @@ paleo::VoidResult SourceSinkNativeSession::addSinkFeature(const SinkFeature &sin
                                     errors.constFirst().what());
 
   QgsVectorLayer *vl = m_impl->sinksLayer;
-  QgsFeature feat(vl->fields());
-  setFieldIfPresent(feat, "feature_id", sink.id);
-  setFieldIfPresent(feat, "name", sink.name);
-  setFieldIfPresent(feat, "link_id", sink.linkId);
-  setFieldIfPresent(feat, "note", sink.note);
-  setFieldIfPresent(feat, "fill_hex", sink.fillColorHex);
-  setFieldIfPresent(feat, "stroke_hex", sink.strokeColorHex);
-  feat.setGeometry(geom);
+  QgsFeature feat = makeSinkSessionFeature(vl, sink);
 
   QScopedValueRollback<bool> guard(m_impl->internalWrite, true);
   vl->beginEditCommand(tr("添加汇多边形"));
@@ -764,8 +740,9 @@ bool SourceSinkNativeSession::readLiveFeatures(QVector<SourceFeature> *sourcesOu
     QgsFeature f;
     while (it.nextFeature(f))
     {
-      const QPolygonF poly = extractExteriorPolygon(f.geometry());
-      if (poly.size() < 4)
+      QPolygonF poly;
+      QVector<QPolygonF> holes;
+      if (!extractPolygonRings(f.geometry(), &poly, &holes) || poly.size() < 4)
         continue;
       SinkFeature k;
       k.id = readStrAttr(f, "feature_id");
@@ -773,6 +750,7 @@ bool SourceSinkNativeSession::readLiveFeatures(QVector<SourceFeature> *sourcesOu
         k.id = QStringLiteral("snk-live-%1").arg(f.id());
       k.name = readStrAttr(f, "name");
       k.polygon = poly;
+      k.holes = holes;
       k.linkId = readStrAttr(f, "link_id");
       k.note = readStrAttr(f, "note");
       k.fillColorHex = readStrAttr(f, "fill_hex");
@@ -790,70 +768,153 @@ paleo::VoidResult SourceSinkNativeSession::flushToGpkg(bool keepEditable)
   QMutexLocker writeLock(&sourceSinkGpkgWriteMutex());
   QScopedValueRollback<bool> guard(m_impl->internalWrite, true);
 
-  // 单文件双层提交原子性保护：提交前备份底层 GPKG，若第二层失败则回滚文件避免源/汇撕裂。
-  const QString srcGpkg = extractGpkgFilePath(m_impl->sourcesLayer.data());
-  const QString snkGpkg = extractGpkgFilePath(m_impl->sinksLayer.data());
-  const bool sameGpkg = !srcGpkg.isEmpty() && srcGpkg == snkGpkg;
-  QString backupPath;
-  if (sameGpkg)
+  QgsVectorLayer *sources = m_impl->sourcesLayer.data();
+  QgsVectorLayer *sinks = m_impl->sinksLayer.data();
+  const bool sourcesModified = sources && sources->isEditable() && sources->isModified();
+  const bool sinksModified = sinks && sinks->isEditable() && sinks->isModified();
+  if (!sourcesModified && !sinksModified)
   {
-    backupPath = srcGpkg + QStringLiteral(".bak-%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
-    if (!QFile::copy(srcGpkg, backupPath))
-      backupPath.clear();
+    if (!keepEditable)
+    {
+      for (QgsVectorLayer *layer : {sources, sinks})
+        if (layer && layer->isEditable())
+          layer->commitChanges(true); // 空提交只负责按层契约退出编辑态
+    }
+    return paleo::VoidResult::ok({});
   }
 
-  auto cleanupBackup = [&backupPath] {
-    if (!backupPath.isEmpty())
-    {
-      QFile::remove(backupPath);
-      backupPath.clear();
-    }
-  };
+  const QString srcGpkg = extractGpkgFilePath(sources);
+  const QString snkGpkg = extractGpkgFilePath(sinks);
+  if (srcGpkg.isEmpty() || srcGpkg != snkGpkg)
+  {
+    return paleo::VoidResult::error(
+        QStringLiteral("sourcesink.flush_transaction_unavailable"),
+        QStringLiteral("源汇图层不在同一 GPKG，已拒绝写入以避免源/汇撕裂"));
+  }
 
-  auto flushOne = [this, keepEditable](QgsVectorLayer *vl) -> paleo::VoidResult {
-    if (!vl || !vl->isEditable())
-      return paleo::VoidResult::ok({});
-    if (!vl->commitChanges(!keepEditable))
+  QVector<QgsVectorLayer *> layersToCommit;
+  if (sourcesModified)
+    layersToCommit.append(sources);
+  if (sinksModified)
+    layersToCommit.append(sinks);
+
+  const QString conn = QgsTransaction::connectionString(layersToCommit.constFirst()->source());
+  const QString providerKey = layersToCommit.constFirst()->providerType();
+  for (QgsVectorLayer *layer : layersToCommit)
+  {
+    if (!QgsTransaction::supportsTransaction(layer) ||
+        QgsTransaction::connectionString(layer->source()) != conn || layer->providerType() != providerKey ||
+        (layer->project() && layer->project()->transactionMode() == Qgis::TransactionMode::BufferedGroups))
     {
       return paleo::VoidResult::error(
-          QStringLiteral("sourcesink.flush_failed"),
-          QStringLiteral("提交源汇图层编辑失败：%1").arg(vl->commitErrors().join(QStringLiteral("; "))));
+          QStringLiteral("sourcesink.flush_transaction_unavailable"),
+          QStringLiteral("源汇双层提交无法建立受控的同一数据库事务，已拒绝写入以避免源/汇撕裂"));
     }
-    if (keepEditable && !m_impl->readOnly && !vl->isEditable())
-      vl->startEditing();
-    vl->triggerRepaint();
-    return paleo::VoidResult::ok({});
-  };
-
-  const paleo::VoidResult r1 = flushOne(m_impl->sourcesLayer);
-  if (!r1)
-  {
-    cleanupBackup();
-    return r1;
   }
-  const paleo::VoidResult r2 = flushOne(m_impl->sinksLayer);
-  if (!r2)
+
+  // 失败时 provider 可能已经把前序成功阶段从 edit buffer 清掉；先保存领域快照，
+  // 数据库回滚后按快照恢复，保证用户编辑不因失败静默丢失。
+  QVector<SourceFeature> beforeSources;
+  QVector<SinkFeature> beforeSinks;
+  if (!readLiveFeatures(&beforeSources, &beforeSinks))
   {
-    if (!backupPath.isEmpty() && QFileInfo::exists(backupPath))
+    return paleo::VoidResult::error(QStringLiteral("sourcesink.flush_precheck_failed"),
+                                    QStringLiteral("提交前读取内存编辑快照失败，已拒绝写入"));
+  }
+
+  std::shared_ptr<QgsTransaction> transaction(QgsTransaction::create(conn, providerKey));
+  if (!transaction)
+  {
+    return paleo::VoidResult::error(
+        QStringLiteral("sourcesink.flush_transaction_unavailable"),
+        QStringLiteral("源汇双层提交无法建立同一数据库事务，已拒绝写入以避免源/汇撕裂"));
+  }
+
+  QString errorMsg;
+  QStringList commitErrors;
+  bool editBuffersTouched = false;
+  bool success = transaction->begin(errorMsg);
+  if (!success)
+    commitErrors << QStringLiteral("无法开始数据库事务：%1").arg(errorMsg);
+
+  if (success)
+  {
+    for (QgsVectorLayer *layer : layersToCommit)
     {
-      if (m_impl->sourcesLayer && m_impl->sourcesLayer->isEditable())
-        m_impl->sourcesLayer->rollBack();
-      QFile::remove(srcGpkg + QStringLiteral("-wal"));
-      QFile::remove(srcGpkg + QStringLiteral("-shm"));
-      QFile::remove(srcGpkg);
-      QFile::copy(backupPath, srcGpkg);
-      if (m_impl->sourcesLayer)
+      if (!transaction->addLayer(layer, true))
       {
-        m_impl->sourcesLayer->reload();
-        if (keepEditable && !m_impl->readOnly)
-          m_impl->sourcesLayer->startEditing();
-        m_impl->sourcesLayer->triggerRepaint();
+        success = false;
+        commitErrors << QStringLiteral("无法把图层 %1 加入数据库事务").arg(layer->name());
+        break;
       }
     }
-    cleanupBackup();
-    return r2;
   }
-  cleanupBackup();
+
+  // 不使用 QgsVectorLayerEditBufferGroup：QGIS 3.44 的 group commit 在 add-features
+  // 阶段没有接收 commitChangesAddFeatures 返回值，OGR 约束失败会被吞掉并继续 COMMIT。
+  // 这里逐层调用 QgsVectorLayer::commitChanges(false) 以保留 allowCommit/commitErrors/
+  // updateFields/updateExtents 等壳层语义，但所有 provider 写入都在同一个显式事务中；
+  // 任一层失败时先 ROLLBACK，再恢复两层内存编辑快照。
+  if (success)
+  {
+    for (QgsVectorLayer *layer : layersToCommit)
+    {
+      editBuffersTouched = true;
+      if (!layer->commitChanges(false))
+      {
+        success = false;
+        QStringList layerErrors = layer->commitErrors();
+        if (layerErrors.isEmpty() && !layer->allowCommit())
+          layerErrors << QStringLiteral("图层 %1 当前禁止提交").arg(layer->name());
+        commitErrors << layerErrors;
+        break;
+      }
+    }
+  }
+
+  if (success)
+  {
+    errorMsg.clear();
+    if (!transaction->commit(errorMsg))
+    {
+      success = false;
+      commitErrors << QStringLiteral("数据库事务提交失败：%1").arg(errorMsg);
+    }
+  }
+
+  if (!success)
+  {
+    QString rollbackError;
+    if (!transaction->rollback(rollbackError) && !rollbackError.isEmpty())
+      commitErrors << QStringLiteral("数据库事务回滚失败：%1").arg(rollbackError);
+    if (commitErrors.isEmpty())
+      commitErrors << QStringLiteral("未知提交错误");
+
+    bool sourcesRestored = true;
+    bool sinksRestored = true;
+    QString memoryNote = QStringLiteral("编辑尚未送入 provider，内存编辑缓冲保持原状");
+    if (editBuffersTouched)
+    {
+      sourcesRestored = !sourcesModified || restoreSourceLayerSnapshot(sources, beforeSources);
+      sinksRestored = !sinksModified || restoreSinkLayerSnapshot(sinks, beforeSinks);
+      memoryNote = sourcesRestored && sinksRestored ? QStringLiteral("编辑缓冲已按提交前快照恢复")
+                                                    : QStringLiteral("编辑缓冲恢复失败，请检查图层后重试");
+    }
+    return paleo::VoidResult::error(
+        QStringLiteral("sourcesink.flush_failed"),
+        QStringLiteral("提交源汇图层编辑失败，数据库事务已回滚，%1：%2")
+            .arg(memoryNote, commitErrors.join(QStringLiteral("; "))));
+  }
+
+  if (!keepEditable)
+  {
+    for (QgsVectorLayer *layer : {sources, sinks})
+      if (layer && layer->isEditable())
+        layer->commitChanges(true); // 编辑缓冲已空；第二次调用只负责按层契约退出编辑态
+  }
+  for (QgsVectorLayer *vl : {sources, sinks})
+    if (vl)
+      vl->triggerRepaint();
   if (m_impl->canvasCtl)
   {
     if (QgsMapCanvas *c = m_impl->canvasCtl->canvasIfCreated())

@@ -37,11 +37,15 @@ void SourceSinkWorkflow::bindProject( DataCatalog *catalog, const QString &proje
   emit documentChanged();
 }
 
-void SourceSinkWorkflow::setReadOnly( bool readOnly )
+paleo::VoidResult SourceSinkWorkflow::setReadOnly( bool readOnly )
 {
   m_readOnly = readOnly;
-  if ( m_nativeSession )
-    m_nativeSession->setReadOnly( isReadOnly() );
+  if ( !m_nativeSession )
+    return paleo::VoidResult::ok( {} );
+  const paleo::VoidResult r = m_nativeSession->setReadOnly( isReadOnly() );
+  if ( !r )
+    emit statusMessage( r.message() );
+  return r;
 }
 
 bool SourceSinkWorkflow::isReadOnly() const
@@ -192,8 +196,7 @@ paleo::VoidResult SourceSinkWorkflow::syncWorkingCopyToLayers()
   if ( m_nativeSession && m_nativeSession->isAttached() &&
        m_nativeSession->unitId() == m_doc.binding.unitId )
   {
-    m_nativeSession->setReadOnly( isReadOnly() );
-    return paleo::VoidResult::ok( {} );
+    return m_nativeSession->setReadOnly( isReadOnly() );
   }
   const auto r = loadIntoProject( m_workingCopyPath, m_doc.title, m_doc.binding.unitId,
                                   m_canvasCtl, m_layerSvc, false );

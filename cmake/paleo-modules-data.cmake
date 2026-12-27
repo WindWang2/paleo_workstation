@@ -222,6 +222,8 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/geostatjobops.h
   src/qgis/constraintlayerops.cpp
   src/qgis/constraintlayerops.h
+  src/qgis/sourcesinkfeatureeditutils.cpp
+  src/qgis/sourcesinkfeatureeditutils.h
   src/qgis/sourcesinklayerops.cpp
   src/qgis/sourcesinklayerops.h
   src/qgis/sourcesinkrotationedit.cpp

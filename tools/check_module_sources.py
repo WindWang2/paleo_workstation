@@ -40,7 +40,6 @@ FIXED_SCAN_FILES = (
     "cmake/paleo-core-shared.cmake",
     "cmake/paleo-domain-shared.cmake",
     "cmake/paleo-tests.cmake",
-    "cmake/CalligraRenderer.cmake",
 )
 
 COMMAND_START = re.compile(

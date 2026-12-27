@@ -13,8 +13,7 @@ using namespace paleo::datapreview_detail;
 #include <QTableWidget>
 #include <QVBoxLayout>
 
-// SpreadsheetML XML 工作簿的数据表视图。XLS/XLSX 原件在主分支直接交给
-// Calligra 离线页面预览；此处只呈现 XML 的 sheet/表头/行。
+// SpreadsheetML XML 工作簿的数据表视图（sheet/表头/行）。
 namespace
 {
 // 预览截断阈值：与 geojson 要素表同一量级（大表防卡顿；表尾如实注明）。

@@ -68,7 +68,7 @@ OfficeDocumentView::OfficeDocumentView(const QString &instanceId,
   m_layout->setContentsMargins(0, 0, 0, 0);
   m_layout->setSpacing(0);
 
-  m_emptyLabel = new QLabel(tr("请从资料树选择 Office 文档以打开编辑预览"), this);
+  m_emptyLabel = new QLabel(tr("请从资料树选择文档以预览"), this);
   m_emptyLabel->setObjectName(QStringLiteral("officeDocumentEmptyLabel"));
   m_emptyLabel->setAlignment(Qt::AlignCenter);
   m_emptyLabel->setWordWrap(true);

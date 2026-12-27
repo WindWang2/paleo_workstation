@@ -538,33 +538,6 @@ find "$APPDIR/usr" -type f | while IFS= read -r f; do
   esac
 done
 
-# ---- Office 编辑组件 -----------------------------------------------------
-# cmake install/package_runtime_linux 使用 libexec/office-editor；AppRun 下
-# applicationDirPath=usr/bin，因此 ../libexec/office-editor 与便携式安装树同位。
-echo ">> 拷贝 Office 编辑组件"
-OFFICE_SRC=""
-for cand in "$BUILD/office-editor" "$ROOT/vendor/ranuts-document"; do
-  if [ -d "$cand" ]; then
-    OFFICE_SRC="$cand"
-    break
-  fi
-done
-if [ -z "$OFFICE_SRC" ]; then
-  echo "error: Office 编辑组件缺失：准备 vendor/ranuts-document 或构建目录 office-editor" >&2
-  exit 1
-fi
-office_bad=0
-while IFS= read -r rel; do
-  [ -n "$rel" ] || continue
-  if [ ! -s "$OFFICE_SRC/$rel" ]; then
-    echo "error: Office 编辑组件缺少 $rel（$OFFICE_SRC）" >&2
-    office_bad=$((office_bad + 1))
-  fi
-done < "$ROOT/vendor/office-editor-required.txt"
-[ "$office_bad" -eq 0 ] || exit 1
-mkdir -p "$APPDIR/usr/libexec/office-editor"
-cp -a "$OFFICE_SRC/." "$APPDIR/usr/libexec/office-editor/"
-
 # ---- 许可/归属证据 -------------------------------------------------------
 # AppImage 不经过 cmake --install/package_runtime_linux.py，因此必须在这里显式
 # 复制同一套许可证据；tools/check_release_licenses.py 随后对完整 AppDir 硬校验。
@@ -618,17 +591,6 @@ copy_license_file "$FREEXL_SRC/NOTICE.txt" "$LICDIR/freexl/NOTICE.txt"
 copy_license_file "$FREEXL_SRC/LGPL-2.1.txt" "$LICDIR/freexl/LGPL-2.1.txt"
 copy_license_file "$FREEXL_SRC/spreadsheet_compat.patch" "$LICDIR/freexl/spreadsheet_compat.patch"
 copy_license_file "$FREEXL_SRC/freexl-2.0.0/COPYING" "$LICDIR/freexl/freexl-2.0.0/COPYING"
-
-# Office/ONLYOFFICE 编辑器及其机器可读字体内嵌许可证据。
-copy_license_file "$ROOT/vendor/office-editor-NOTICE.txt" "$LICDIR/office-editor/NOTICE.txt"
-copy_license_file "$ROOT/vendor/ONLYOFFICE-AGPL-3.0.txt" "$LICDIR/office-editor/ONLYOFFICE-AGPL-3.0.txt"
-copy_license_file "$ROOT/vendor/ONLYOFFICE-NOTICE.txt" "$LICDIR/office-editor/ONLYOFFICE-NOTICE.txt"
-copy_license_file "$ROOT/vendor/ONLYOFFICE-FONT-LICENSES.md" "$LICDIR/office-editor/ONLYOFFICE-FONT-LICENSES.md"
-copy_license_file "$ROOT/vendor/CC-BY-SA-4.0.txt" "$LICDIR/office-editor/CC-BY-SA-4.0.txt"
-copy_license_file "$ROOT/vendor/licenses/embedded/sheetjs/LICENSE" "$LICDIR/office-editor/sheetjs-Apache-2.0.txt"
-copy_license_file "$ROOT/vendor/licenses/embedded/sheetjs/ATTRIBUTION.txt" "$LICDIR/office-editor/sheetjs-ATTRIBUTION.txt"
-copy_license_tree "$ROOT/vendor/licenses/office-fonts" "$LICDIR/office-fonts"
-copy_license_tree "$ROOT/vendor/licenses/office-webjs" "$LICDIR/office-webjs"
 
 # MAMCL 本体仍被发布闸门阻断；内部诊断包也必须携带归档分析和 PyPI 许可元数据。
 copy_license_tree "$ROOT/vendor/licenses/mamcl" "$LICDIR/mamcl"

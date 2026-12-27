@@ -24,7 +24,6 @@ add_library(paleo_workflow_session_obj OBJECT
   # P3b：aichat* → paleo_workflow_aichat（cmake/extra-domain-ai-agent.cmake）
   # P3c：project/session/import → paleo_workflow_project
   # P3d：seismic/fault/section/wellsection → paleo_workflow_seismic（cmake/extra-domain-seismic.cmake）
-  src/workflow/officepreviewsession.cpp
   src/workflow/xmlpreviewsession.cpp
   src/workflow/welltracksourcesession.cpp
   # 证据链组装 workflows.cpp 随 mapping 编译（god workflows.h 的 moc 与具体实现同归档）

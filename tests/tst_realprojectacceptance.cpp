@@ -40,7 +40,6 @@
 #include "ui/wellsection/wellsectionpanel.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "linkage/seismicmaplink.h"
-#include "workflow/officepreviewsession.h"
 
 class TestRealProjectAcceptance : public QObject {
   Q_OBJECT
@@ -48,13 +47,6 @@ class TestRealProjectAcceptance : public QObject {
   QJsonObject report;
   static std::string u(const QString &s) { return s.toUtf8().toStdString(); }
 private slots:
-  void deployedOfficeComponent() {
-    const auto root=OfficePreviewSession::editorRoot();
-    qInfo()<<"Deployed Office"<<root<<"application"<<QCoreApplication::applicationDirPath();
-    QVERIFY2(!root.isEmpty(),"The deployed application must include its Office component");
-    QVERIFY(QFileInfo::exists(root+"/index.html"));
-    report["officeComponent"]=root;
-  }
   void initTestCase() {
     project = qEnvironmentVariable("PALEO_ACCEPTANCE_PROJECT");
     if (project.isEmpty()) QSKIP("[optional] Set PALEO_ACCEPTANCE_PROJECT to an imported project directory.");

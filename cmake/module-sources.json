@@ -1321,6 +1321,8 @@
     "paleo_services_preview_obj": {
       "kind": "object",
       "sources": [
+        "src/services/officedocumentreader.cpp",
+        "src/services/officedocumentreader.h",
         "src/services/previewdoc.cpp",
         "src/services/previewdoc.h",
         "src/services/previewdoc_api.h",
@@ -3499,7 +3501,6 @@
     "paleo_workflow_session_obj": {
       "kind": "object",
       "sources": [
-        "src/workflow/officepreviewsession.cpp",
         "src/workflow/operationprivatedir.cpp",
         "src/workflow/welltracksourcesession.cpp",
         "src/workflow/xmlpreviewsession.cpp"
@@ -3624,18 +3625,6 @@
       "links": [
         "paleo_qgis",
         "paleo_services"
-      ]
-    },
-    "paleo_office_renderer": {
-      "sources": [
-        "src/app/officepreviewrenderer.cpp"
-      ],
-      "links": [
-        "calligrasheetspartlib",
-        "komain",
-        "kopageapp",
-        "koplugin",
-        "wordsprivate"
       ]
     },
     "paleo_python_environment": {

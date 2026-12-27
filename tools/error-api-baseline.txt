@@ -304,7 +304,6 @@ src/workflow/mappingworkflow.h:5
 src/workflow/mapversioncontroller.h:8
 src/workflow/mapversionvalidation_internal.h:2
 src/workflow/nativecppadapter.h:10
-src/workflow/officepreviewsession.h:2
 src/workflow/offlinebasemapimport.h:1
 src/workflow/paleomapimport_internal.h:1
 src/workflow/paleomaplibrary.h:1

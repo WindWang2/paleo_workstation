@@ -46,18 +46,6 @@ VENDORED_REQUIRED = (
     "share/paleo/licenses/paleo_io/NOTICE.txt",
 )
 
-OFFICE_REQUIRED = (
-    "share/paleo/licenses/office-editor/NOTICE.txt",
-    "share/paleo/licenses/office-editor/ONLYOFFICE-AGPL-3.0.txt",
-    "share/paleo/licenses/office-editor/ONLYOFFICE-NOTICE.txt",
-    "share/paleo/licenses/office-editor/ONLYOFFICE-FONT-LICENSES.md",
-    "share/paleo/licenses/office-editor/CC-BY-SA-4.0.txt",
-    "share/paleo/licenses/office-editor/sheetjs-Apache-2.0.txt",
-    "share/paleo/licenses/office-editor/sheetjs-ATTRIBUTION.txt",
-    "share/paleo/licenses/office-fonts/index.json",
-    "share/paleo/licenses/office-webjs/index.json",
-)
-
 FREEXL_NOTICE_FILES = (
     "share/paleo/licenses/freexl/NOTICE.txt",
     "share/paleo/licenses/freexl/LGPL-2.1.txt",
@@ -245,17 +233,11 @@ def validate_appimage_runtime_corpus(base: Path) -> list[str]:
     return [problem] if problem else []
 
 
-def validate_evidence_corpora(base: Path, *, office_required: bool, windows_payload: bool,
+def validate_evidence_corpora(base: Path, *, windows_payload: bool,
                               appimage: bool) -> None:
     problems = []
-    office_index = base / "share/paleo/licenses/office-fonts/index.json"
-    webjs_index = base / "share/paleo/licenses/office-webjs/index.json"
     osgeo_index = base / "share/paleo/licenses/osgeo4w/index.json"
     appimage_index = base / "share/paleo/licenses/appimage-runtime/index.json"
-    if office_required or office_index.is_file():
-        problems.extend(validate_office_font_corpus(base))
-    if office_required or webjs_index.is_file():
-        problems.extend(validate_office_webjs_corpus(base))
     if windows_payload or osgeo_index.is_file():
         problems.extend(validate_osgeo4w_corpus(base))
     if appimage or appimage_index.is_file():
@@ -276,8 +258,6 @@ def conditional_missing(base: Path, *, appimage=False) -> list[str]:
     program = has_program(base)
     if program:
         missing.extend(missing_exact(base, VENDORED_REQUIRED))
-    if program or (base / "office-editor").exists() or (base / "libexec/office-editor").exists():
-        missing.extend(missing_exact(base, OFFICE_REQUIRED))
 
     freexl_present = ((base / "paleo_freexl.dll").exists()
                       or (base / "bin/paleo_freexl.dll").exists()
@@ -356,13 +336,9 @@ def check_release_licenses(package, allow_unlicensed=False):
     # Parse them and validate every frozen evidence reference they carry; this is
     # what makes a partially copied office-webjs/osgeo4w/office-fonts tree fail.
     load_license_json(base / "share/paleo/licenses/components.json")
-    program = has_program(base)
-    office_required = (program or (base / "office-editor").exists()
-                       or (base / "libexec/office-editor").exists())
     windows_payload = any_file(base, "*.exe") or any_file(base, "bin/*.exe") or any_file(base, "Qt6Core*.dll")
     validate_evidence_corpora(
         base,
-        office_required=office_required,
         windows_payload=windows_payload,
         appimage=appimage,
     )
@@ -399,37 +375,7 @@ def write_json_fixture(root: Path, relative: str, data):
 def write_corpus_fixtures(base: Path):
     """Write minimal schema-valid corpus indexes plus matching evidence files."""
     write_json_fixture(base, "share/paleo/licenses/components.json", {})
-
-    font_payload = b"font evidence fixture"
-    font_name = hashlib.sha256(font_payload).hexdigest()
-    font_root = base / "share/paleo/licenses/office-fonts"
-    (font_root / "texts").mkdir(parents=True, exist_ok=True)
-    (font_root / f"texts/{font_name}.txt").write_bytes(font_payload + b"\n")
-    write_json_fixture(font_root, "index.json", {
-        "fonts": [{"licenseTextFiles": [f"texts/{font_name}.txt"]}],
-        "ranFonts": [],
-    })
-
-    webjs_payload = b"webjs evidence fixture"
-    webjs_name = hashlib.sha256(webjs_payload).hexdigest()
-    webjs_root = base / "share/paleo/licenses/office-webjs"
-    (webjs_root / "texts").mkdir(parents=True, exist_ok=True)
-    (webjs_root / f"texts/{webjs_name}.txt").write_bytes(webjs_payload)
-    write_json_fixture(webjs_root, "index.json", {
-        "packages": [{
-            "name": "fixture",
-            "instances": [{
-                "files": [{
-                    "text": f"texts/{webjs_name}.txt",
-                    "sha256": webjs_name,
-                }],
-            }],
-        }],
-    })
-    return {
-        "office-font": font_root / f"texts/{font_name}.txt",
-        "office-webjs": webjs_root / f"texts/{webjs_name}.txt",
-    }
+    return {}
 
 
 def selftest():
@@ -460,9 +406,9 @@ def selftest():
             assert "segyio" in str(error), error
         else:
             raise AssertionError("缺少静态 vendored 许可文本必须阻断，即使豁免未授权组件")
-        for path in VENDORED_REQUIRED + OFFICE_REQUIRED:
+        for path in VENDORED_REQUIRED:
             write_fixture(root, path)
-        corpus_files = write_corpus_fixtures(root)
+        write_corpus_fixtures(root)
         write_fixture(root, "share/paleo/licenses/deb/qgis/copyright")
         try:
             check_release_licenses(root)
@@ -472,14 +418,6 @@ def selftest():
             raise AssertionError("SBM/Data_service 未闭环必须阻断正式打包")
         check_release_licenses(root, allow_unlicensed=True)
 
-        corpus_files["office-webjs"].unlink()
-        try:
-            check_release_licenses(root, allow_unlicensed=True)
-        except ReleaseLicenseError as error:
-            assert "office-webjs" in str(error), error
-        else:
-            raise AssertionError("office-webjs 索引引用的许可文本缺失必须阻断")
-
         (root / PROJECT_REQUIRED[0]).unlink()
         try:
             check_release_licenses(root, allow_unlicensed=True)
@@ -487,30 +425,6 @@ def selftest():
             assert "LICENSE" in str(error), error
         else:
             raise AssertionError("缺少项目 LICENSE 必须阻断")
-
-    # Ranuts office-editor payload is internal-only (#967 owner decision).
-    for payload_rel in ("office-editor", "libexec/office-editor", "usr/libexec/office-editor"):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            base = root / "usr" if payload_rel.startswith("usr/") else root
-            for path in PROJECT_REQUIRED + OFFICE_REQUIRED:
-                write_fixture(base, path)
-            write_corpus_fixtures(base)
-            (root / payload_rel).mkdir(parents=True)
-            try:
-                check_release_licenses(root)
-            except ReleaseLicenseError as error:
-                assert "Ranuts" in str(error), error
-            else:
-                raise AssertionError(f"{payload_rel} 载荷必须阻断正式外发包")
-            check_release_licenses(root, allow_unlicensed=True)
-            (base / "share/paleo/licenses/office-editor/NOTICE.txt").unlink()
-            try:
-                check_release_licenses(root, allow_unlicensed=True)
-            except ReleaseLicenseError as error:
-                assert "许可" in str(error), error
-            else:
-                raise AssertionError("内部豁免不得豁免缺失的许可文件")
 
     # AppDir-style trees use usr/ as their payload base.
     with tempfile.TemporaryDirectory() as tmp:
@@ -520,7 +434,7 @@ def selftest():
         write_corpus_fixtures(root / "usr")
         check_release_licenses(root)
         write_fixture(root, "usr/bin/paleo")
-        for path in VENDORED_REQUIRED + OFFICE_REQUIRED:
+        for path in VENDORED_REQUIRED:
             write_fixture(root, "usr/" + path)
         write_corpus_fixtures(root / "usr")
         write_fixture(root, "usr/share/paleo/licenses/deb/qgis/copyright")

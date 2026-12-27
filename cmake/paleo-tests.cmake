@@ -40,7 +40,7 @@ add_paleo_test_batch(tst_algorithm_workflow_batch
 add_paleo_test(tst_dataservice_snapshot LIBS Paleo::paleo_data_service Qt6::Sql MODULE data_service)
 add_paleo_test(tst_runtime LIBS paleo_qgis MODULE qgis)                 # metadata,qgis
 add_paleo_test(tst_background_open LIBS paleo_workflow MODULE workflow)
-add_paleo_test(tst_officepreview LIBS paleo_store paleo_ui_common paleo_ui_preview paleo_ui_theme paleo_workflow_session MODULE store)
+add_paleo_test(tst_officepreview LIBS paleo_services_preview paleo_ui_preview paleo_ui_theme MODULE store)
 add_paleo_test(tst_identifybrowse LIBS paleo_ui_shell MODULE ui_shell)
 # #980 第九/十/十二/十三批：23 个 domain 纯记录/数值、证据/相域、地震/井轨迹与断层/单因素契约
 # QTest 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 23 份

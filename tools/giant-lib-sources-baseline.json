@@ -64,7 +64,6 @@
       "src/ui/workspacefocus.cpp"
     ],
     "paleo_workflow_session": [
-      "src/workflow/officepreviewsession.cpp",
       "src/workflow/operationprivatedir.cpp",
       "src/workflow/welltracksourcesession.cpp",
       "src/workflow/xmlpreviewsession.cpp"

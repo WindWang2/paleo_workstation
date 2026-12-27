@@ -5,7 +5,7 @@
 #include <QPdfView>
 using namespace paleo::datapreview_detail;
 QWidget *DataPreviewTabs::buildReferenceDocumentContent(const QString &path, QWidget *host, QVBoxLayout *layout) {
-    // PDF 原件仍走 QtPdf；Office 后缀已在上方接入 Calligra，绝不转换。
+    // PDF 原件使用内置 QtPdf。
     if (QFileInfo(path).suffix().compare(QLatin1String("pdf"), Qt::CaseInsensitive) == 0)
     {
       auto *doc = new QPdfDocument(host);

@@ -2,7 +2,6 @@
 param(
   [string]$OutDir,
   [string]$Executable,
-  [string]$OfficeEditor,
   [switch]$SkipPython,
   [switch]$Zip
 )
@@ -17,7 +16,6 @@ $build = if ($Executable) {
 }
 $arguments = @((Join-Path $PSScriptRoot 'package_portable.py'), '--build-dir', $build, '--verify')
 if ($OutDir) { $arguments += @('--out', $OutDir) }
-if ($OfficeEditor) { $arguments += @('--office-editor', $OfficeEditor) }
 if ($SkipPython) { $arguments += '--skip-python' }
 if ($Zip) { $arguments += '--zip' }
 & python @arguments

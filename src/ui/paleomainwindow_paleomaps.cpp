@@ -73,9 +73,10 @@ bool pickAreaModelMapDialog(QWidget *parent, const DataCatalog *catalog,
   const auto reload = [&] {
     tree->clear();
     rows.clear();
-    QString err;
-    if (!PaleoMapLibrary::listExternalAreaMaps(catalog, typeEdit->text(), stratumEdit->text(), &rows, &err)) {
-      status->setText(err);
+    const paleo::VoidResult listResult = PaleoMapLibrary::listExternalAreaMaps(
+        catalog, typeEdit->text(), stratumEdit->text(), &rows);
+    if (!listResult) {
+      status->setText(listResult.message());
       okBtn->setEnabled(false);
       return;
     }
@@ -293,16 +294,15 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
       PaleoNotify::warning(this, tr("三级相整理未开始"), tr("工程或目录已变化，请重新选择图件")); return;
     }
     PaleoMapLibrary::Request request; request.assetIds = ids; request.microfaciesField = microField;
-    QString error;
-    auto *task = PaleoMapLibrary::importMaps(catalog, m_layerSvc, m_taskSvc, request, this,
+    const auto importResult = PaleoMapLibrary::importMaps(catalog, m_layerSvc, m_taskSvc, request, this,
         [this, syncAreaMaps](const PaleoMapLibrary::Result &result) {
       const auto message = result.cancelled ? tr("三级相整理已取消")
           : tr("三级相整理：处理 %1 项，内容未变 %2 项，问题 %3 项").arg(result.assets.size()).arg(result.unchanged).arg(result.errors.size());
       statusBar()->showMessage(message, 15000);
       if (!result.errors.isEmpty()) PaleoNotify::warning(this, tr("三级相整理"), message + "\n" + result.errors.join("\n"));
       if (!result.assets.isEmpty()) syncAreaMaps();
-    }, &error);
-    statusBar()->showMessage(task ? tr("正在后台整理三级相与纹理，可在任务中心取消") : error, 15000);
+    });
+    statusBar()->showMessage(importResult ? tr("正在后台整理三级相与纹理，可在任务中心取消") : importResult.message(), 15000);
   });
 
   connect(page, &DataPage::importRequested, this, [this, syncAreaMaps](const QString &kind) {
@@ -354,14 +354,13 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
     if (m_projectSvc->sessionId() != session || isProjectReadOnly()) {
       PaleoNotify::warning(this, tr("导入古地理图"), tr("工程已变化，请重新选择资料。")); return;
     }
-    QString error;
-    auto *task = PaleoMapLibrary::importMaps(catalog, m_layerSvc, m_taskSvc, request, this,
+    const auto importResult = PaleoMapLibrary::importMaps(catalog, m_layerSvc, m_taskSvc, request, this,
         [this, syncAreaMaps](const PaleoMapLibrary::Result &result) {
       const auto message = result.cancelled ? tr("古地理图导入已取消") : tr("已导入 %1 项，内容未变 %2 项，问题 %3 项").arg(result.assets.size()).arg(result.unchanged).arg(result.errors.size());
       statusBar()->showMessage(message, 15000);
       if (!result.errors.isEmpty()) PaleoNotify::warning(this, tr("古地理图导入"), message + "\n" + result.errors.join("\n"));
       if (!result.assets.isEmpty()) syncAreaMaps();
-    }, &error);
-    statusBar()->showMessage(task ? tr("古地理图正在后台导入，可在任务中心查看或取消") : error, 15000);
+    });
+    statusBar()->showMessage(importResult ? tr("古地理图正在后台导入，可在任务中心查看或取消") : importResult.message(), 15000);
   });
 }

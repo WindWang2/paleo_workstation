@@ -100,10 +100,11 @@ class TestPaleomapLibrary : public QObject {
       importer.setProjectDir(dir.path()); work.bindCatalog(importer.catalog(), dir.path()); return importer.catalog()->isOpen();
     }
     PaleoMapLibrary::Result run(const PaleoMapLibrary::Request &request) {
-      PaleoMapLibrary::Result result; QEventLoop loop; bool completed = false; QString error;
-      auto *task = PaleoMapLibrary::importMaps(importer.catalog(), &layers, &tasks, request, &loop,
-          [&](const auto &r) { result = r; completed = true; loop.quit(); }, &error);
-      if (!task) { result.errors << error; return result; }
+      PaleoMapLibrary::Result result; QEventLoop loop; bool completed = false;
+      const auto importResult = PaleoMapLibrary::importMaps(importer.catalog(), &layers, &tasks, request, &loop,
+          [&](const auto &r) { result = r; completed = true; loop.quit(); });
+      if (!importResult) { result.errors << importResult.message(); return result; }
+      auto *task = importResult.value();
       QTimer timeout; timeout.setSingleShot(true); QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit); timeout.start(20000); loop.exec();
       if (!completed) { task->requestCancel(); result.errors << "timed out"; }
       return result;
@@ -480,7 +481,9 @@ private slots:
     paleo::dataops::RecycleBin bin; bin.load(cat); bin.remove(raw.assetId, "paleogeographic_map", "map", "test"); QVERIFY(bin.save());
     QTRY_VERIFY_WITH_TIMEOUT(called, 20000); QVERIFY(!result.errors.isEmpty()); QVERIFY(result.assets.isEmpty());
     QCOMPARE(cat->currentVersion(raw.assetId).id, raw.id); QCOMPARE(cat->versionsForAsset(raw.assetId).size(), 1);
-    QString error; QVERIFY(!PaleoMapLibrary::importMaps(cat, &f.layers, &f.tasks, request, this, {}, &error)); QVERIFY(!error.isEmpty());
+    const auto importResult = PaleoMapLibrary::importMaps(cat, &f.layers, &f.tasks, request, this, {});
+    QVERIFY(!importResult);
+    QVERIFY(!importResult.message().isEmpty());
   }
   // C-10（full-audit-20261020）：#579 的回收防线只盖 assetIds 路径——文件重导入
   // 命中软删资产必须拒绝（不得「导入成功但数据树仍隐藏」，也不得在恢复时产生
@@ -824,7 +827,9 @@ private slots:
     const auto result = f.run(request); QVERIFY(!result.errors.isEmpty()); QVERIFY(f.importer.catalog()->assets().isEmpty());
     const auto valid = source.filePath("D61/map.shp"); QVERIFY(shape(valid)); request.folder.clear(); request.files = {valid};
     bool called = false; PaleoMapLibrary::Result cancelled;
-    auto *task = PaleoMapLibrary::importMaps(f.importer.catalog(), &f.layers, &f.tasks, request, this, [&](const auto &r) { cancelled = r; called = true; }); QVERIFY(task);
+    const auto importResult = PaleoMapLibrary::importMaps(f.importer.catalog(), &f.layers, &f.tasks, request, this, [&](const auto &r) { cancelled = r; called = true; });
+    QVERIFY(importResult);
+    auto *task = importResult.value();
     task->requestCancel(); QTRY_VERIFY_WITH_TIMEOUT(called, 20000); QVERIFY(cancelled.cancelled); QVERIFY(f.importer.catalog()->assets().isEmpty());
     QVERIFY(f.layers.declared().isEmpty());
   }
@@ -1260,8 +1265,8 @@ private slots:
     QCOMPARE(secondSync.first, 0);
 
     QVector<paleo::area_model::AreaGeologicalMap> maps;
-    QVERIFY2(paleo::area_model::findMaps(f.dir.path(), {}, {}, QStringLiteral("D61"), &maps, &error),
-             qPrintable(error));
+    auto areaResult = paleo::area_model::findMaps(f.dir.path(), {}, {}, QStringLiteral("D61"), &maps);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(maps.size(), 2);
     for (const auto &m : maps) {
       QVERIFY(!QFileInfo(m.imagePath).isAbsolute());
@@ -1270,8 +1275,8 @@ private slots:
       QCOMPARE(m.georeferenceStatus, 1);
     }
     QVector<paleo::area_model::AreaGeologicalMap> external;
-    QVERIFY2(paleo::area_model::listExternalMaps(cat, f.dir.path(), {}, {}, &external, &error),
-             qPrintable(error));
+    areaResult = paleo::area_model::listExternalMaps(cat, f.dir.path(), {}, {}, &external);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(external.size(), 0);
   }
 };

@@ -188,53 +188,58 @@ paleo::Result<QStringList> SourceSinkStore::exportVector( const SystemDocument &
     const QString srcShp = stem + QStringLiteral( "_sources.shp" );
     const QString snkShp = stem + QStringLiteral( "_sinks.shp" );
     QStringList written;
-    QString layerErr;
-    const auto writeShp = [&]( const QString &shpPath, bool sourcesLayer ) {
+    const auto writeShp = [&]( const QString &shpPath, bool sourcesLayer ) -> paleo::VoidResult {
       const QString tmpShp = uniqueTmpPath( shpPath );
       removeShpFamily( tmpShp );
       DatasetPtr ds( GDALCreate( drv, tmpShp.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr ) );
-      const bool wrote =
-          ds && ( sourcesLayer
-                      ? writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr, false )
-                      : writeSinksLayer( ds.get(), srs.get(), doc.sinks, "sinks", &layerErr, true, true ) );
-      if ( !wrote )
+      if ( !ds )
+      {
+        removeShpFamily( tmpShp );
+        return paleo::VoidResult::error( QStringLiteral( "sourcesink.shp_create_failed" ),
+                                         QStringLiteral( "写入 Shapefile 失败" ) );
+      }
+      const paleo::VoidResult layerWrite = sourcesLayer
+          ? writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", false )
+          : writeSinksLayer( ds.get(), srs.get(), doc.sinks, "sinks", true, true );
+      if ( !layerWrite )
       {
         ds.reset();
         removeShpFamily( tmpShp );
-        return false;
+        return layerWrite;
       }
-      QString closeErr;
-      if ( !closeDataset( ds, &closeErr ) )
+      const paleo::VoidResult closeResult = closeDataset( ds );
+      if ( !closeResult )
       {
         removeShpFamily( tmpShp );
-        if ( layerErr.isEmpty() )
-          layerErr = closeErr;
-        return false;
+        return closeResult;
       }
-      return commitShpFamily( tmpShp, shpPath, &layerErr );
+      return commitShpFamily( tmpShp, shpPath );
     };
-    const auto shpFailed = [&]() {
+    const auto shpFailed = []( const paleo::VoidResult &result ) {
       return paleo::Result<QStringList>::error(
           QStringLiteral( "sourcesink.shp_write_failed" ),
-          layerErr.isEmpty() ? QStringLiteral( "写入 Shapefile 失败" ) : layerErr );
+          result.message().isEmpty() ? QStringLiteral( "写入 Shapefile 失败" ) : result.message() );
     };
 
     if ( !doc.sources.isEmpty() )
     {
-      if ( !writeShp( srcShp, true ) )
-        return shpFailed();
+      const paleo::VoidResult writeResult = writeShp( srcShp, true );
+      if ( !writeResult )
+        return shpFailed( writeResult );
       written.append( srcShp );
     }
     if ( !doc.sinks.isEmpty() )
     {
-      if ( !writeShp( snkShp, false ) )
-        return shpFailed();
+      const paleo::VoidResult writeResult = writeShp( snkShp, false );
+      if ( !writeResult )
+        return shpFailed( writeResult );
       written.append( snkShp );
     }
     if ( written.isEmpty() )
     {
-      if ( !writeShp( srcShp, true ) )
-        return shpFailed();
+      const paleo::VoidResult writeResult = writeShp( srcShp, true );
+      if ( !writeResult )
+        return shpFailed( writeResult );
       written.append( srcShp );
     }
     return paleo::Result<QStringList>::ok( std::move( written ) );

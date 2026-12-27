@@ -38,14 +38,13 @@ void ProjectSetupWorkflow::importMaps(const ProjectSetupSources &sources, const 
   request.inferHorizons = false; request.normalizeFacies = sources.normalizeMaps;
   for (const auto &map : preview.maps) if (map.included && map.horizon == request.horizon)
     for (const auto &member : map.members) request.expectedHashes.insert(member, preview.mapHashes.value(member));
-  QString error;
-  auto *task = PaleoMapLibrary::importMaps(m_imports->importService()->catalog(), m_mapLayers, m_mapTasks, request, this,
+  const auto importResult = PaleoMapLibrary::importMaps(m_imports->importService()->catalog(), m_mapLayers, m_mapTasks, request, this,
       [this, sources, preview, session, summary, success, group](const PaleoMapLibrary::Result &result) {
     if (!m_project || m_project->sessionId() != session) return;
     const QString detail = tr("古地理图：导入 %1 套，未变化 %2 套。%3").arg(result.assets.size()).arg(result.unchanged)
         .arg(result.cancelled ? tr("已取消") : result.errors.join('\n'));
     if (result.cancelled) { emit finished(summary + '\n' + detail, false); return; }
     importMaps(sources, preview, session, summary + '\n' + detail, success && result.errors.isEmpty(), group + 1);
-  }, &error);
-  if (!task) emit finished(summary + '\n' + error, false);
+  });
+  if (!importResult) emit finished(summary + '\n' + importResult.message(), false);
 }

@@ -114,65 +114,53 @@ QString catalogAssetIdFromMapSource( const QString &sourceFile )
   return QString();
 }
 
-bool findMaps( const QString &projectDir,
-               const QString &area,
-               const QString &type,
-               const QString &stratum,
-               QVector<AreaGeologicalMap> *result,
-               QString *error )
+paleo::VoidResult findMaps( const QString &projectDir,
+                            const QString &area,
+                            const QString &type,
+                            const QString &stratum,
+                            QVector<AreaGeologicalMap> *result )
 {
   if ( result )
     result->clear();
   if ( !hasMapDatabase( projectDir ) )
-  {
-    if ( error )
-      *error = QObject::tr( "当前工程尚未建立数据底座" );
-    return false;
-  }
-  return detail::rawFindMaps( directory( projectDir ), area, type, stratum, result, error );
+    return paleo::VoidResult::error( QStringLiteral( "area_model.database_missing" ),
+                                     QObject::tr( "当前工程尚未建立数据底座" ) );
+  return detail::rawFindMaps( directory( projectDir ), area, type, stratum, result );
 }
 
-bool readMap( const QString &projectDir,
-              long long id,
-              AreaGeologicalMap *result,
-              QString *error )
+paleo::VoidResult readMap( const QString &projectDir,
+                           long long id,
+                           AreaGeologicalMap *result )
 {
   if ( !hasMapDatabase( projectDir ) )
-  {
-    if ( error )
-      *error = QObject::tr( "当前工程尚未建立数据底座" );
-    return false;
-  }
-  return detail::rawReadMap( directory( projectDir ), id, result, error );
+    return paleo::VoidResult::error( QStringLiteral( "area_model.database_missing" ),
+                                     QObject::tr( "当前工程尚未建立数据底座" ) );
+  return detail::rawReadMap( directory( projectDir ), id, result );
 }
 
-bool saveMap( const QString &projectDir,
-              long long *id,
-              const AreaGeologicalMap &value,
-              QString *error )
+paleo::VoidResult saveMap( const QString &projectDir,
+                           long long *id,
+                           const AreaGeologicalMap &value )
 {
   if ( !hasMapDatabase( projectDir ) )
-  {
-    if ( error )
-      *error = QObject::tr( "当前工程尚未建立数据底座" );
-    return false;
-  }
-  return detail::rawSaveMap( directory( projectDir ), id, value, error );
+    return paleo::VoidResult::error( QStringLiteral( "area_model.database_missing" ),
+                                     QObject::tr( "当前工程尚未建立数据底座" ) );
+  return detail::rawSaveMap( directory( projectDir ), id, value );
 }
 
-bool syncCatalogMaps( const QString &projectDir,
-                      const QVector<CatalogMapSyncInput> &maps,
-                      int *updatedCount,
-                      QString *error )
+paleo::VoidResult syncCatalogMaps( const QString &projectDir,
+                                   const QVector<CatalogMapSyncInput> &maps,
+                                   int *updatedCount )
 {
   if ( updatedCount )
     *updatedCount = 0;
   if ( !hasMapDatabase( projectDir ) || maps.isEmpty() )
-    return true;
+    return paleo::VoidResult::ok( {} );
 
   QVector<AreaGeologicalMap> existing;
-  if ( !findMaps( projectDir, QString(), QString(), QString(), &existing, error ) )
-    return false;
+  const paleo::VoidResult findResult = findMaps( projectDir, QString(), QString(), QString(), &existing );
+  if ( !findResult )
+    return findResult;
 
   QHash<QString, AreaGeologicalMap> byAssetId;
   for ( const AreaGeologicalMap &m : existing )
@@ -219,8 +207,9 @@ bool syncCatalogMaps( const QString &projectDir,
       continue;
 
     long long saveId = found != byAssetId.cend() ? static_cast<long long>( found->mapId ) : 0LL;
-    if ( !saveMap( projectDir, &saveId, rec, error ) )
-      return false;
+    const paleo::VoidResult saveResult = saveMap( projectDir, &saveId, rec );
+    if ( !saveResult )
+      return saveResult;
     rec.mapId = static_cast<int>( saveId );
     byAssetId.insert( in.assetId, rec );
     ++count;
@@ -228,22 +217,22 @@ bool syncCatalogMaps( const QString &projectDir,
 
   if ( updatedCount )
     *updatedCount = count;
-  return true;
+  return paleo::VoidResult::ok( {} );
 }
 
-bool listExternalMaps( const DataCatalog *catalog,
-                       const QString &projectDir,
-                       const QString &typeFilter,
-                       const QString &stratumFilter,
-                       QVector<AreaGeologicalMap> *result,
-                       QString *error )
+paleo::VoidResult listExternalMaps( const DataCatalog *catalog,
+                                    const QString &projectDir,
+                                    const QString &typeFilter,
+                                    const QString &stratumFilter,
+                                    QVector<AreaGeologicalMap> *result )
 {
   if ( result )
     result->clear();
   QVector<AreaGeologicalMap> candidates;
-  if ( !findMaps( projectDir, QString(), typeFilter.trimmed(), stratumFilter.trimmed(),
-                  &candidates, error ) )
-    return false;
+  const paleo::VoidResult findResult = findMaps( projectDir, QString(), typeFilter.trimmed(), stratumFilter.trimmed(),
+                                                 &candidates );
+  if ( !findResult )
+    return findResult;
 
   QSet<QString> libraryAssetIds;
   QSet<QString> libraryFiles;
@@ -278,7 +267,7 @@ bool listExternalMaps( const DataCatalog *catalog,
     if ( result )
       result->append( m );
   }
-  return true;
+  return paleo::VoidResult::ok( {} );
 }
 
 } // namespace paleo::area_model

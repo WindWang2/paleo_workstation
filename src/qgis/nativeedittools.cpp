@@ -514,7 +514,9 @@ QString unavailableReason(Operation op, const QgsVectorLayer *layer)
   return QString();
 }
 
-bool run(Operation op, QgsVectorLayer *layer, QWidget *dialogParent, QString *error)
+namespace {
+
+bool runLegacyOperation(Operation op, QgsVectorLayer *layer, QWidget *dialogParent, QString *error)
 {
   QString localError;
   if (!error) error = &localError;
@@ -603,6 +605,17 @@ bool run(Operation op, QgsVectorLayer *layer, QWidget *dialogParent, QString *er
       return runMergeAttributes(layer, dialogParent, error);
   }
   return false;
+}
+
+} // namespace
+
+paleo::Result<bool> run(Operation op, QgsVectorLayer *layer, QWidget *dialogParent)
+{
+  QString error;
+  const bool completed = runLegacyOperation(op, layer, dialogParent, &error);
+  if (!completed && !error.isEmpty())
+    return paleo::Result<bool>::error(QStringLiteral("nativeedit.operation_failed"), error);
+  return paleo::Result<bool>::ok(completed);
 }
 
 void presetMergeAttributesChoice(qint64 sourceFeatureId)

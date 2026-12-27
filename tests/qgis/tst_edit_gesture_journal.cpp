@@ -92,14 +92,15 @@ private slots:
     QVERIFY2(desc->available, qPrintable(desc->text));
     QVERIFY(desc->text.contains(QStringLiteral("2")));
 
-    QString error;
-    QVERIFY2(fx.journal.step(fx.l1, true, &error), qPrintable(error));
+    const auto stepResult = fx.journal.step(fx.l1, true);
+    QVERIFY2(stepResult && stepResult.value(), qPrintable(stepResult.message()));
     QCOMPARE(wktOf(fx.l1, fx.id1), before1);
     QCOMPARE(wktOf(fx.l2, fx.id2), before2);
 
     // redo re-applies on both layers
     const QString moved1 = fx.l1 ? QString() : QString(); // silence unused
-    QVERIFY2(fx.journal.step(fx.l1, false, &error), qPrintable(error));
+    const auto redoResult = fx.journal.step(fx.l1, false);
+    QVERIFY2(redoResult && redoResult.value(), qPrintable(redoResult.message()));
     QVERIFY(wktOf(fx.l1, fx.id1) != before1);
     QVERIFY(wktOf(fx.l2, fx.id2) != before2);
     Q_UNUSED(moved1);
@@ -126,9 +127,9 @@ private slots:
              "reason should name the conflicting layer");
 
     const QString geomBefore = wktOf(fx.l1, fx.id1);
-    QString error;
-    QVERIFY(!fx.journal.step(fx.l1, true, &error));
-    QVERIFY(!error.isEmpty());
+    const auto stepResult = fx.journal.step(fx.l1, true);
+    QVERIFY(!stepResult);
+    QVERIFY(!stepResult.message().isEmpty());
     QCOMPARE(wktOf(fx.l1, fx.id1), geomBefore); // nothing changed
   }
 
@@ -181,8 +182,8 @@ private slots:
       const auto desc = fx.journal.describe(fx.l1, true);
       if (!desc.has_value() || !desc->available)
         break;
-      QString error;
-      if (!fx.journal.step(fx.l1, true, &error))
+      const auto stepResult = fx.journal.step(fx.l1, true);
+      if (!stepResult || !stepResult.value())
         break;
       ++stepped;
     }
@@ -220,14 +221,15 @@ private slots:
     layer->undoStack()->undo();
     const auto desc = fx.journal.describe(layer, true);
     QVERIFY2(desc.has_value() && desc->available, "trimmed block reaching the stack bottom must still be steppable");
-    QString error;
-    QVERIFY2(fx.journal.step(layer, true, &error), qPrintable(error));
+    const auto undoResult = fx.journal.step(layer, true);
+    QVERIFY2(undoResult && undoResult.value(), qPrintable(undoResult.message()));
     // the surviving command (c2) is undone: geometry back to the post-c1 state
     QgsFeature after;
     layer->getFeatures(QgsFeatureRequest(id)).nextFeature(after);
     QCOMPARE(after.geometry().asWkt(), QStringLiteral("Polygon ((0 0, 11 0, 11 11, 0 11, 0 0))"));
     // redo replays exactly what was undone (one command, not the recorded two)
-    QVERIFY2(fx.journal.step(layer, false, &error), qPrintable(error));
+    const auto redoResult = fx.journal.step(layer, false);
+    QVERIFY2(redoResult && redoResult.value(), qPrintable(redoResult.message()));
     layer->getFeatures(QgsFeatureRequest(id)).nextFeature(after);
     QCOMPARE(after.geometry().asWkt(), QStringLiteral("Polygon ((0 0, 12 0, 12 12, 0 12, 0 0))"));
   }

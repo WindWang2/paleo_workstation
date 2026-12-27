@@ -621,8 +621,8 @@ private slots:
     QVERIFY2(unavailableReason(Operation::MergeFeatures, poly).isEmpty(), qPrintable(unavailableReason(Operation::MergeFeatures, poly)));
 
     presetMergeAttributesChoice(a);
-    QString error;
-    QVERIFY2(run(Operation::MergeFeatures, poly, nullptr, &error), qPrintable(error));
+    const auto mergeResult = run(Operation::MergeFeatures, poly, nullptr);
+    QVERIFY2(mergeResult && mergeResult.value(), qPrintable(mergeResult.message()));
     QCOMPARE(poly->featureCount(), 1);
     QgsFeature merged;
     QVERIFY(poly->getFeatures(QgsFeatureRequest(a)).nextFeature(merged));
@@ -645,8 +645,8 @@ private slots:
     QVERIFY2(unavailableReason(Operation::MergeAttributes, poly).isEmpty(), qPrintable(unavailableReason(Operation::MergeAttributes, poly)));
 
     presetMergeAttributesChoice(a);
-    QString error;
-    QVERIFY2(run(Operation::MergeAttributes, poly, nullptr, &error), qPrintable(error));
+    const auto mergeResult = run(Operation::MergeAttributes, poly, nullptr);
+    QVERIFY2(mergeResult && mergeResult.value(), qPrintable(mergeResult.message()));
     QCOMPARE(poly->featureCount(), 2); // no geometry merge
     QgsFeature fb;
     QVERIFY(poly->getFeatures(QgsFeatureRequest(b)).nextFeature(fb));
@@ -665,14 +665,15 @@ private slots:
     seedFeature(src, squareWkt(), {QStringLiteral("copied")});
     src->startEditing();
     src->selectAll();
-    QString error;
-    QVERIFY2(run(Operation::Copy, src, nullptr, &error), qPrintable(error));
+    const auto copyResult = run(Operation::Copy, src, nullptr);
+    QVERIFY2(copyResult && copyResult.value(), qPrintable(copyResult.message()));
 
     // paste into a layer with a different CRS (EPSG:3857)
     auto *dst = new QgsVectorLayer(QStringLiteral("Polygon?crs=EPSG:3857&field=name:string"), QStringLiteral("dst"), QStringLiteral("memory"));
     dst->startEditing();
     QVERIFY(unavailableReason(Operation::Paste, dst).isEmpty());
-    QVERIFY2(run(Operation::Paste, dst, nullptr, &error), qPrintable(error));
+    const auto pasteResult = run(Operation::Paste, dst, nullptr);
+    QVERIFY2(pasteResult && pasteResult.value(), qPrintable(pasteResult.message()));
     QCOMPARE(dst->featureCount(), 1);
     QgsFeature f;
     QVERIFY(dst->getFeatures(QgsFeatureRequest().setLimit(1)).nextFeature(f));
@@ -693,8 +694,8 @@ private slots:
     seedFeature(poly, squareWkt(), {QStringLiteral("a")});
     poly->startEditing();
     poly->selectAll();
-    QString error;
-    QVERIFY2(run(Operation::Cut, poly, nullptr, &error), qPrintable(error));
+    const auto cutResult = run(Operation::Cut, poly, nullptr);
+    QVERIFY2(cutResult && cutResult.value(), qPrintable(cutResult.message()));
     QCOMPARE(poly->featureCount(), 0);
     poly->undoStack()->undo();
     QCOMPARE(poly->featureCount(), 1);

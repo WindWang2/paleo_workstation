@@ -306,7 +306,6 @@ src/workflow/mapversionvalidation_internal.h:2
 src/workflow/nativecppadapter.h:10
 src/workflow/offlinebasemapimport.h:1
 src/workflow/paleomapimport_internal.h:1
-src/workflow/paleomaplibrary.h:1
 src/workflow/projectsetup.h:3
 src/workflow/propertymodelworkflow.h:4
 src/workflow/pythonscriptoperation.h:1

@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #pragma once
 #include "domain/paleoexport.h"
+#include "domain/result.h"
 #include <QString>
 
 class QgsMapCanvas;
@@ -56,8 +57,9 @@ enum class Operation
 
 PALEO_DATA_GIS_EXPORT QString unavailableReason(Operation op, const QgsVectorLayer *layer);
 
-// Runs the operation; errors are reported through *error instead of a message bar.
-PALEO_DATA_GIS_EXPORT bool run(Operation op, QgsVectorLayer *layer, QWidget *dialogParent, QString *error);
+// Runs the operation. Error means the operation failed; a successful false value
+// means the user cancelled or the operation intentionally made no change.
+PALEO_DATA_GIS_EXPORT paleo::Result<bool> run(Operation op, QgsVectorLayer *layer, QWidget *dialogParent);
 
 // Test seam: preset the merge-attributes choice so tests do not need the dialog.
 // sourceFeatureId < 0 clears the preset (dialog shows again).

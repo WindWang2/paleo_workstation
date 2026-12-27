@@ -16,6 +16,7 @@
 #include "ui/pages/mappingreferencepanel.h"
 #include "ui/pages/mappingworkbenchpage.h"
 #include "ui/seismicsection/seismicsectionview.h"
+#include "ui/paleotheme.h"
 #include "ui/sourcesinkdrawcontroller.h"
 #include "ui/sourcesinkinspectorwidget.h"
 #include "ui/sourcesinkmarkerimportdialog.h"
@@ -804,6 +805,19 @@ class TstSourceSinkUi : public QObject
       QVERIFY( snkTree->topLevelItem( 1 )->text( 1 ).contains( QStringLiteral( "1部/1孔" ) ) );
       QVERIFY( snkTree->topLevelItem( 1 )->text( 2 ).contains( QStringLiteral( "来源已更新" ) ) );
       QVERIFY( sinkDetail->text().contains( QStringLiteral( "来源已更新" ) ) );
+      if ( const QString dir = qEnvironmentVariable( "PALEO_UI_SCREENSHOT_DIR" ); !dir.isEmpty() )
+      {
+        QVERIFY( QDir().mkpath( dir ) );
+        insp.resize( 380, 720 );
+        insp.show();
+        PaleoTheme::applyTheme( PaleoTheme::Theme::Light );
+        QTest::qWait( 80 );
+        insp.grab().save( QDir( dir ).filePath( QStringLiteral( "batch4_light_sourcesink_inspector.png" ) ) );
+        PaleoTheme::applyTheme( PaleoTheme::Theme::Dark );
+        QTest::qWait( 80 );
+        insp.grab().save( QDir( dir ).filePath( QStringLiteral( "batch4_dark_sourcesink_inspector.png" ) ) );
+        PaleoTheme::applyTheme( PaleoTheme::Theme::Light );
+      }
 
       // Delete sink & source
       delSnkBtn->click();

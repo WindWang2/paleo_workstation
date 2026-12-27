@@ -3,71 +3,309 @@
 #include "../services/previewdoc.h"
 #include "pages/datapage.h"
 #include "pages/datalist.h"
+#include "pages/mappingworkbenchpage.h"
 #include "notifications/paleonotify.h"
 #include "dialogs/importsourcedialog.h"
 #include "../catalog/datacatalog.h"
 #include "../domain/mappinghorizons.h"
 #include "../linkage/selectioncontext.h"
-
-#include "../workflow/paleomaplibrary.h"
+#include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgisprojectservice.h"
+#include "../qgis/qgisuiutils.h"
+#include "../workflow/mappingworkbench.h"
+#include "../workflow/paleomaplibrary.h"
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
-#include <QFileDialog>
+#include <QFileInfo>
 #include <QFormLayout>
+#include <QHBoxLayout>
+#include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
-#include <QStatusBar>
+#include <QMessageBox>
 #include <QPushButton>
+#include <QStatusBar>
+#include <QTreeWidget>
 #include <QVBoxLayout>
+
+namespace {
+
+bool pickAreaModelMapDialog(QWidget *parent, const DataCatalog *catalog,
+                            PaleoMapLibrary::AreaMapCandidate *selectedOut) {
+  QDialog dlg(parent);
+  dlg.setObjectName(QStringLiteral("areaModelMapPickerDialog"));
+  dlg.setWindowTitle(QObject::tr("从数据底座选取古地理图"));
+  dlg.resize(680, 420);
+  auto *lay = new QVBoxLayout(&dlg);
+  auto *filterRow = new QHBoxLayout;
+  auto *typeEdit = new QLineEdit(&dlg);
+  typeEdit->setObjectName(QStringLiteral("areaMapTypeFilter"));
+  typeEdit->setPlaceholderText(QObject::tr("按类型筛选（留空全部）"));
+  auto *stratumEdit = new QLineEdit(&dlg);
+  stratumEdit->setObjectName(QStringLiteral("areaMapStratumFilter"));
+  stratumEdit->setPlaceholderText(QObject::tr("按层位筛选（留空全部）"));
+  auto *searchBtn = new QPushButton(QObject::tr("筛选"), &dlg);
+  filterRow->addWidget(typeEdit, 1);
+  filterRow->addWidget(stratumEdit, 1);
+  filterRow->addWidget(searchBtn);
+  lay->addLayout(filterRow);
+
+  auto *tree = new QTreeWidget(&dlg);
+  tree->setObjectName(QStringLiteral("areaMapPickerTree"));
+  tree->setRootIsDecorated(false);
+  tree->setHeaderLabels({QObject::tr("图名"), QObject::tr("类型"), QObject::tr("层位"), QObject::tr("文件")});
+  tree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+  lay->addWidget(tree, 1);
+
+  auto *status = new QLabel(&dlg);
+  lay->addWidget(status);
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+  auto *okBtn = buttons->button(QDialogButtonBox::Ok);
+  okBtn->setText(QObject::tr("选取"));
+  okBtn->setEnabled(false);
+  buttons->button(QDialogButtonBox::Cancel)->setText(QObject::tr("取消"));
+  lay->addWidget(buttons);
+
+  QVector<PaleoMapLibrary::AreaMapCandidate> rows;
+  const auto reload = [&] {
+    tree->clear();
+    rows.clear();
+    QString err;
+    if (!PaleoMapLibrary::listExternalAreaMaps(catalog, typeEdit->text(), stratumEdit->text(), &rows, &err)) {
+      status->setText(err);
+      okBtn->setEnabled(false);
+      return;
+    }
+    for (int i = 0; i < rows.size(); ++i) {
+      const auto &r = rows[i];
+      auto *item = new QTreeWidgetItem(tree);
+      item->setText(0, r.mapName);
+      item->setText(1, r.mapType);
+      item->setText(2, r.stratigraphicNames.join(QStringLiteral(" / ")));
+      item->setText(3, QFileInfo(r.absSourceFile).fileName());
+      item->setData(0, Qt::UserRole, i);
+    }
+    status->setText(rows.isEmpty() ? QObject::tr("没有可从数据底座导入的新图件")
+                                   : QObject::tr("找到 %1 幅未入库图件").arg(rows.size()));
+    if (tree->topLevelItemCount() > 0)
+      tree->setCurrentItem(tree->topLevelItem(0));
+    okBtn->setEnabled(tree->currentItem() != nullptr);
+  };
+  QObject::connect(searchBtn, &QPushButton::clicked, &dlg, reload);
+  QObject::connect(tree, &QTreeWidget::itemSelectionChanged, &dlg,
+                   [&] { okBtn->setEnabled(tree->currentItem() != nullptr); });
+  QObject::connect(tree, &QTreeWidget::itemDoubleClicked, &dlg, &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+  reload();
+  if (dlg.exec() != QDialog::Accepted || !tree->currentItem())
+    return false;
+  const int idx = tree->currentItem()->data(0, Qt::UserRole).toInt();
+  if (idx < 0 || idx >= rows.size())
+    return false;
+  if (selectedOut) *selectedOut = rows[idx];
+  return true;
+}
+
+bool askStoreTargetAction(QWidget *parent, const QString &displayName, bool *saveAsNewOut) {
+  QMessageBox box(QMessageBox::Question, QObject::tr("存入古地理图库"),
+                  QObject::tr("检测到来源图件「%1」。\n选择更新来源图件为新版本，或另存为新图件。")
+                      .arg(displayName),
+                  QMessageBox::NoButton, parent);
+  auto *updateBtn = box.addButton(QObject::tr("更新来源图件"), QMessageBox::AcceptRole);
+  auto *newBtn = box.addButton(QObject::tr("另存为新图件"), QMessageBox::ActionRole);
+  box.addButton(QObject::tr("取消"), QMessageBox::RejectRole);
+  box.exec();
+  if (box.clickedButton() == updateBtn) { *saveAsNewOut = false; return true; }
+  if (box.clickedButton() == newBtn) { *saveAsNewOut = true; return true; }
+  return false;
+}
+
+bool showNormalizeDialog(QWidget *parent, int count, QString *microFieldOut) {
+  QDialog dialog(parent);
+  dialog.setObjectName(QStringLiteral("paleomapNormalizeDialog"));
+  dialog.setWindowTitle(QObject::tr("整理三级相与系统纹理"));
+  auto *layout = new QVBoxLayout(&dialog);
+  auto *hint = new QLabel(
+      QObject::tr("整理选中的 %1 套现有古地理图，沿用各自层位。从工程保存的原件识别微相，"
+                  "补齐相 → 亚相 → 微相，并应用系统纹理和分级图例。生成新的三级相版本，"
+                  "原图及历史版本保留。无法识别的类别会报告原因，不猜测归属。").arg(count), &dialog);
+  hint->setWordWrap(true); hint->setTextFormat(Qt::PlainText); layout->addWidget(hint);
+  auto *form = new QFormLayout;
+  auto *field = new QLineEdit(&dialog);
+  field->setObjectName(QStringLiteral("paleomapNormalizeField"));
+  field->setPlaceholderText(QObject::tr("自动识别；自定义字段如 SEDCLASS"));
+  form->addRow(QObject::tr("微相字段"), field); layout->addLayout(form);
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+  buttons->button(QDialogButtonBox::Ok)->setText(QObject::tr("开始整理"));
+  buttons->button(QDialogButtonBox::Cancel)->setText(QObject::tr("取消"));
+  layout->addWidget(buttons);
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  if (dialog.exec() != QDialog::Accepted) return false;
+  *microFieldOut = field->text().trimmed();
+  return true;
+}
+
+bool showPaleomapImportSettingsDialog(QWidget *parent, const QString &preferredHorizon,
+                                      const QString &activeHorizon, bool pickedFromAreaModel,
+                                      PaleoMapLibrary::Request *request) {
+  QDialog dialog(parent);
+  dialog.setObjectName(QStringLiteral("paleomapImportDialog"));
+  dialog.setWindowTitle(QObject::tr("古地理图层位归属"));
+  auto *layout = new QVBoxLayout(&dialog); auto *form = new QFormLayout;
+  auto *horizon = new QComboBox(&dialog);
+  horizon->setObjectName(QStringLiteral("paleomapImportHorizon"));
+  horizon->addItems(mappingHorizons());
+  if (!preferredHorizon.isEmpty() && horizon->findText(preferredHorizon) >= 0)
+    horizon->setCurrentText(preferredHorizon);
+  else if (!activeHorizon.isEmpty())
+    horizon->setCurrentText(activeHorizon);
+  form->addRow(QObject::tr("所属层位／未识别时使用"), horizon); layout->addLayout(form);
+  auto *infer = new QCheckBox(QObject::tr("优先按目录或文件名识别层位"), &dialog);
+  infer->setChecked(!pickedFromAreaModel); layout->addWidget(infer);
+  auto *normalize = new QCheckBox(QObject::tr("识别微相，补齐相／亚相并使用系统纹理"), &dialog);
+  normalize->setObjectName(QStringLiteral("paleomapNormalizeFacies"));
+  normalize->setChecked(true); layout->addWidget(normalize);
+  auto *microField = new QLineEdit(&dialog);
+  microField->setObjectName(QStringLiteral("paleomapMicrofaciesField"));
+  microField->setPlaceholderText(QObject::tr("自动识别；也可填写自定义微相字段名"));
+  form->addRow(QObject::tr("微相字段"), microField);
+  QObject::connect(normalize, &QCheckBox::toggled, microField, &QWidget::setEnabled);
+  auto *hint = new QLabel(
+      QObject::tr("Shapefile 按一套图件管理，须保留同名 SHP、SHX、DBF；配套坐标和样式文件会一并保存。"
+                  "无法识别或名称含多个层位时使用上方层位。微相优先匹配工程分类，再匹配内置模板；"
+                  "不能确定归属时保留原图并提示。三级相副本另存为 GeoPackage，原始数据不改。"
+                  "未配准图片和 PDF 作为参考图管理。"), &dialog);
+  hint->setWordWrap(true); hint->setTextFormat(Qt::PlainText); layout->addWidget(hint);
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+  layout->addWidget(buttons);
+  buttons->button(QDialogButtonBox::Ok)->setText(QObject::tr("开始导入"));
+  buttons->button(QDialogButtonBox::Cancel)->setText(QObject::tr("取消"));
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  if (dialog.exec() != QDialog::Accepted) return false;
+  request->normalizeFacies = normalize->isChecked();
+  request->microfaciesField = microField->text().trimmed();
+  request->horizon = horizon->currentText();
+  request->inferHorizons = infer->isChecked();
+  return true;
+}
+
+} // namespace
+
 void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
   if (!page) return;
-  const auto restore = [this] {
+  const auto syncAreaMaps = [this] {
+    if (!m_previewDoc || !m_taskSvc || isProjectReadOnly()) return;
+    auto *catalog = m_previewDoc->catalog();
+    if (!PaleoMapLibrary::hasAreaModelMaps(catalog)) return;
+    (void)PaleoMapLibrary::syncAreaModelMaps(catalog, m_taskSvc, this,
+                                             [this](int updated, const QStringList &errors) {
+      if (!errors.isEmpty())
+        statusBar()->showMessage(tr("数据底座图件同步有警告：%1").arg(errors.join(QStringLiteral("；"))), 12000);
+      else if (updated > 0)
+        statusBar()->showMessage(tr("已同步 %1 幅古地理图到数据底座").arg(updated), 8000);
+    });
+  };
+  const auto restore = [this, syncAreaMaps] {
     if (m_previewDoc) {
       const auto errors = PaleoMapLibrary::declareMaps(m_previewDoc->catalog(), m_layerSvc);
       if (!errors.isEmpty()) statusBar()->showMessage(errors.join("\n"), 10000);
+      syncAreaMaps();
     }
   };
   if (m_projectSvc) connect(m_projectSvc, &QgisProjectService::projectOpened, this, restore);
   restore();
+
+  bindCommand(QStringLiteral("compose.library.store"), [this, syncAreaMaps](const QVariantMap &params) {
+    auto *catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+    if (!catalog || !catalog->isOpen() || isProjectReadOnly() || catalog->refusesWrites()) {
+      const QString msg = tr("请先打开可写工程再存入图库");
+      PaleoNotify::warning(this, tr("存入图库"), msg);
+      statusBar()->showMessage(msg, 10000);
+      return;
+    }
+    if (!m_workbench) {
+      statusBar()->showMessage(tr("编图工作台未就绪"), 8000);
+      return;
+    }
+    QString layerId = params.value(QStringLiteral("layer")).toString();
+    if (layerId.isEmpty() && currentWorkbenchPage())
+      layerId = currentWorkbenchPage()->selectedLayer();
+    if (layerId.isEmpty() && m_canvasCtl)
+      layerId = paleo::qgis::canvasCurrentLayerPaleoId(m_canvasCtl);
+    const CatalogVersion ver = m_workbench->versionForLayer(layerId);
+    if (ver.id.isEmpty()) {
+      const QString msg = tr("请先选择已登记版本的编图图层或工作副本");
+      PaleoNotify::warning(this, tr("存入图库"), msg);
+      statusBar()->showMessage(msg, 10000);
+      return;
+    }
+    const bool editable = paleo::qgis::isVectorLayerEditable(paleo::qgis::layerObject(m_layerSvc, layerId));
+    const bool pending = layerId.startsWith(QLatin1String("draft.")) && m_workbench->hasUnpublishedChanges(layerId);
+    const QString srcAsset = PaleoMapLibrary::findSourceMapAsset(catalog, ver.id);
+    bool saveAsNew = params.value(QStringLiteral("saveAsNew"), srcAsset.isEmpty()).toBool();
+    if (!params.contains(QStringLiteral("saveAsNew")) && !srcAsset.isEmpty()) {
+      if (!askStoreTargetAction(this, catalog->assetById(srcAsset).displayName, &saveAsNew))
+        return;
+    }
+    PaleoMapLibrary::StoreEditedRequest req;
+    req.versionId = ver.id;
+    req.targetAssetId = srcAsset;
+    req.saveAsNew = saveAsNew;
+    req.layerEditable = editable;
+    req.pendingRegistration = pending;
+    req.titleOverride = params.value(QStringLiteral("title")).toString();
+    const auto res = PaleoMapLibrary::storeEdited(catalog, m_layerSvc, req);
+    if (!res.ok) {
+      PaleoNotify::warning(this, tr("存入图库"), res.error);
+      statusBar()->showMessage(res.error, 12000);
+      return;
+    }
+    const QString msg = res.createdNewAsset
+                            ? tr("已另存为古地理图库新图件（%1）").arg(res.assetId)
+                            : tr("已存为来源图件新版本（%1）").arg(res.versionId);
+    statusBar()->showMessage(msg, 12000);
+    syncAreaMaps();
+  });
+
   connect(page->listPanel(), &DataListPanel::normalizePaleomapsRequested, this,
-          [this](const QStringList &ids) {
+          [this, syncAreaMaps](const QStringList &ids) {
     auto *catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
     if (!catalog || catalog->refusesWrites()) return;
+    for (const QString &id : ids) {
+      if (PaleoMapLibrary::versionHasManualEdits(catalog->currentVersion(id))) {
+        const QString msg = tr("图件「%1」当前版本含人工编辑成果，已拒绝重新整理三级相以免覆盖人工成果")
+                                .arg(catalog->assetById(id).displayName);
+        PaleoNotify::warning(this, tr("三级相整理"), msg);
+        statusBar()->showMessage(msg, 12000);
+        return;
+      }
+    }
     const auto directory = catalog->projectDir(); const auto sequence = catalog->mutationSeq();
-    QDialog dialog(this); dialog.setObjectName("paleomapNormalizeDialog");
-    dialog.setWindowTitle(tr("整理三级相与系统纹理"));
-    auto *layout = new QVBoxLayout(&dialog);
-    auto *hint = new QLabel(tr("整理选中的 %1 套现有古地理图，沿用各自层位。从工程保存的原件识别微相，补齐相 → 亚相 → 微相，并应用系统纹理和分级图例。生成新的三级相版本，原图及历史版本保留。无法识别的类别会报告原因，不猜测归属。").arg(ids.size()), &dialog);
-    hint->setWordWrap(true); hint->setTextFormat(Qt::PlainText); layout->addWidget(hint);
-    auto *form = new QFormLayout;
-    auto *field = new QLineEdit(&dialog); field->setObjectName("paleomapNormalizeField");
-    field->setPlaceholderText(tr("自动识别；自定义字段如 SEDCLASS"));
-    form->addRow(tr("微相字段"), field); layout->addLayout(form);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-    buttons->button(QDialogButtonBox::Ok)->setText(tr("开始整理"));
-    buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
-    layout->addWidget(buttons);
-    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    if (dialog.exec() != QDialog::Accepted) return;
+    QString microField;
+    if (!showNormalizeDialog(this, ids.size(), &microField)) return;
     if (!m_previewDoc || m_previewDoc->catalog() != catalog || catalog->projectDir() != directory || catalog->mutationSeq() != sequence) {
       PaleoNotify::warning(this, tr("三级相整理未开始"), tr("工程或目录已变化，请重新选择图件")); return;
     }
-    PaleoMapLibrary::Request request; request.assetIds = ids; request.microfaciesField = field->text().trimmed();
+    PaleoMapLibrary::Request request; request.assetIds = ids; request.microfaciesField = microField;
     QString error;
     auto *task = PaleoMapLibrary::importMaps(catalog, m_layerSvc, m_taskSvc, request, this,
-        [this](const PaleoMapLibrary::Result &result) {
+        [this, syncAreaMaps](const PaleoMapLibrary::Result &result) {
       const auto message = result.cancelled ? tr("三级相整理已取消")
           : tr("三级相整理：处理 %1 项，内容未变 %2 项，问题 %3 项").arg(result.assets.size()).arg(result.unchanged).arg(result.errors.size());
       statusBar()->showMessage(message, 15000);
       if (!result.errors.isEmpty()) PaleoNotify::warning(this, tr("三级相整理"), message + "\n" + result.errors.join("\n"));
+      if (!result.assets.isEmpty()) syncAreaMaps();
     }, &error);
     statusBar()->showMessage(task ? tr("正在后台整理三级相与纹理，可在任务中心取消") : error, 15000);
   });
-  connect(page, &DataPage::importRequested, this, [this](const QString &kind) {
+
+  connect(page, &DataPage::importRequested, this, [this, syncAreaMaps](const QString &kind) {
     if (kind != "paleomap" && kind != "paleomap_folder") return;
     QString blocked;
     if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
@@ -82,38 +320,47 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
       return;
     }
     const auto session = m_projectSvc->sessionId();
-    ImportSourceDialog source(kind, this);
-    if (source.exec() != QDialog::Accepted || m_projectSvc->sessionId() != session) return;
+    auto *catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
     PaleoMapLibrary::Request request;
-    request.folder = source.folder(); request.files = source.files();
+    QString preferredHorizon;
+    ImportSourceDialog source(kind, this);
+    bool pickedFromAreaModel = false;
+    if (kind == QLatin1String("paleomap") && PaleoMapLibrary::hasAreaModelMaps(catalog)) {
+      if (auto *box = source.findChild<QDialogButtonBox *>()) {
+        auto *areaBtn = box->addButton(tr("从数据底座选取…"), QDialogButtonBox::ActionRole);
+        areaBtn->setObjectName(QStringLiteral("importFromAreaModelBtn"));
+        connect(areaBtn, &QPushButton::clicked, &source, [&] {
+          PaleoMapLibrary::AreaMapCandidate picked;
+          if (!pickAreaModelMapDialog(&source, catalog, &picked)) return;
+          request.files = {picked.absSourceFile};
+          request.titleOverride = picked.mapName;
+          preferredHorizon = picked.stratigraphicNames.value(0);
+          pickedFromAreaModel = true;
+          source.reject();
+        });
+      }
+    }
+    const int srcCode = source.exec();
+    if (m_projectSvc->sessionId() != session) return;
+    if (!pickedFromAreaModel) {
+      if (srcCode != QDialog::Accepted) return;
+      request.folder = source.folder();
+      request.files = source.files();
+    }
     if (request.folder.isEmpty() && request.files.isEmpty()) return;
-    QDialog dialog(this); dialog.setObjectName("paleomapImportDialog"); dialog.setWindowTitle(tr("古地理图层位归属"));
-    auto *layout = new QVBoxLayout(&dialog); auto *form = new QFormLayout;
-    auto *horizon = new QComboBox(&dialog); horizon->setObjectName("paleomapImportHorizon"); horizon->addItems(mappingHorizons());
-    if (m_selection) horizon->setCurrentText(m_selection->activeHorizon());
-    form->addRow(tr("所属层位／未识别时使用"), horizon); layout->addLayout(form);
-    auto *infer = new QCheckBox(tr("优先按目录或文件名识别层位"), &dialog); infer->setChecked(true); layout->addWidget(infer);
-    auto *normalize = new QCheckBox(tr("识别微相，补齐相／亚相并使用系统纹理"), &dialog);
-    normalize->setObjectName("paleomapNormalizeFacies"); normalize->setChecked(true); layout->addWidget(normalize);
-    auto *microField = new QLineEdit(&dialog); microField->setObjectName("paleomapMicrofaciesField");
-    microField->setPlaceholderText(tr("自动识别；也可填写自定义微相字段名")); form->addRow(tr("微相字段"), microField);
-    connect(normalize, &QCheckBox::toggled, microField, &QWidget::setEnabled);
-    auto *hint = new QLabel(tr("Shapefile 按一套图件管理，须保留同名 SHP、SHX、DBF；配套坐标和样式文件会一并保存。无法识别或名称含多个层位时使用上方层位。微相优先匹配工程分类，再匹配内置模板；不能确定归属时保留原图并提示。三级相副本另存为 GeoPackage，原始数据不改。未配准图片和 PDF 作为参考图管理。"), &dialog);
-    hint->setWordWrap(true); hint->setTextFormat(Qt::PlainText); layout->addWidget(hint);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog); layout->addWidget(buttons);
-    buttons->button(QDialogButtonBox::Ok)->setText(tr("开始导入")); buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
-    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept); connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    if (dialog.exec() != QDialog::Accepted) return;
+    const QString activeHorizon = m_selection ? m_selection->activeHorizon() : QString();
+    if (!showPaleomapImportSettingsDialog(this, preferredHorizon, activeHorizon, pickedFromAreaModel, &request))
+      return;
     if (m_projectSvc->sessionId() != session || isProjectReadOnly()) {
       PaleoNotify::warning(this, tr("导入古地理图"), tr("工程已变化，请重新选择资料。")); return;
     }
-    request.normalizeFacies = normalize->isChecked(); request.microfaciesField = microField->text().trimmed();
-    request.horizon = horizon->currentText(); request.inferHorizons = infer->isChecked(); QString error;
-    auto *task = PaleoMapLibrary::importMaps(m_previewDoc ? m_previewDoc->catalog() : nullptr, m_layerSvc, m_taskSvc, request, this,
-        [this](const PaleoMapLibrary::Result &result) {
+    QString error;
+    auto *task = PaleoMapLibrary::importMaps(catalog, m_layerSvc, m_taskSvc, request, this,
+        [this, syncAreaMaps](const PaleoMapLibrary::Result &result) {
       const auto message = result.cancelled ? tr("古地理图导入已取消") : tr("已导入 %1 项，内容未变 %2 项，问题 %3 项").arg(result.assets.size()).arg(result.unchanged).arg(result.errors.size());
       statusBar()->showMessage(message, 15000);
       if (!result.errors.isEmpty()) PaleoNotify::warning(this, tr("古地理图导入"), message + "\n" + result.errors.join("\n"));
+      if (!result.assets.isEmpty()) syncAreaMaps();
     }, &error);
     statusBar()->showMessage(task ? tr("古地理图正在后台导入，可在任务中心查看或取消") : error, 15000);
   });

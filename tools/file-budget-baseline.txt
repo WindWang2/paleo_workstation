@@ -338,7 +338,6 @@ src/ui/pages/stratigraphypage_templates.cpp:long:6
 src/ui/pages/stratigraphypage_view.cpp:long:1
 src/ui/pages/stratigraphyresultplot.cpp:long:1
 src/ui/paleomainwindow_docks.cpp:long:1
-src/ui/paleomainwindow_paleomaps.cpp:long:1
 src/ui/paleotheme.cpp:long:2
 src/ui/seismic3d/seismic3dviewpanel.cpp:long:4
 src/ui/seismicsection/timedepthalignmentdialog.cpp:long:4

@@ -75878,6 +75878,14 @@ net_gross=0.62</translation>
         <source>从当前相面图层的选中要素生成汇，保留内环和部件并记录来源</source>
         <translation>Create sinks from selected features on the active facies polygon layer, preserving interior rings, parts, and provenance</translation>
     </message>
+    <message>
+        <source>存入图库</source>
+        <translation>Store in Map Library</translation>
+    </message>
+    <message>
+        <source>把已登记的编图版本存回古地理图库，并同步登记到数据底座</source>
+        <translation>Store a registered edited map version back into the paleogeographic map library and sync with the area model</translation>
+    </message>
 </context>
 <context>
     <name>PaleoMainWindow</name>

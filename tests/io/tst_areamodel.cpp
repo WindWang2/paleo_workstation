@@ -5,6 +5,7 @@
 #include <cmath>
 #include <paleo_data/service.h>
 #include "io/areamodel.h"
+#include "io/areamodelmaps.h"
 #include "io/projectwelllogread.h"
 #include "services/previewdoc.h"
 #include "domain/wellcompositemodel.h"
@@ -851,6 +852,153 @@ private slots:
     QVERIFY(!registerAreaSources(rejected, &error));
     QVERIFY2(error.contains(QStringLiteral("测网时间单位无法换算")), qPrintable(error));
     QCOMPARE(rejected.storedEntities("seismic_survey").size(), 0);
+  }
+  static bool copyDirRecursive(const QString &src, const QString &dst) {
+    QDir srcDir(src);
+    if (!srcDir.exists() || !QDir().mkpath(dst)) return false;
+    for (const QFileInfo &entry : srcDir.entryInfoList(QDir::NoDotAndDotDot | QDir::AllEntries)) {
+      const QString target = QDir(dst).filePath(entry.fileName());
+      if (entry.isDir()) {
+        if (!copyDirRecursive(entry.filePath(), target)) return false;
+      } else if (!QFile::copy(entry.filePath(), target)) {
+        return false;
+      }
+    }
+    return true;
+  }
+  void geologicalMapSyncFindIdempotencyAndRelativePathPortability() {
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    const QString project = temp.filePath("project");
+    QString error;
+    DataCatalog catalog;
+    QVERIFY2(catalog.open(project, &error), qPrintable(error));
+    paleo::data::DataService ds;
+    std::string detail;
+    QVERIFY2(ds.createProject(paleo::area_model::directory(project).toStdString(), "maps", detail),
+             detail.c_str());
+    ds.closeProject();
+
+    const QString assetId = QStringLiteral("asset-map-001");
+    const QString v1Id = QStringLiteral("ver-map-001");
+    const QString v2Id = QStringLiteral("ver-map-002");
+    const auto makeFile = [&](const QString &rel, const QByteArray &bytes) {
+      const QString abs = QDir(project).filePath(rel);
+      QDir().mkpath(QFileInfo(abs).absolutePath());
+      QFile f(abs);
+      return f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size();
+    };
+    const QString v1Rel = QStringLiteral("artifacts/derived/%1/%2/facies.gpkg").arg(assetId, v1Id);
+    const QString v1PngRel = QStringLiteral("artifacts/metadata/area-model/previews/%1/%2.png").arg(assetId, v1Id);
+    const QString v2Rel = QStringLiteral("artifacts/derived/%1/%2/facies.gpkg").arg(assetId, v2Id);
+    const QString v2PngRel = QStringLiteral("artifacts/metadata/area-model/previews/%1/%2.png").arg(assetId, v2Id);
+    QVERIFY(makeFile(v1Rel, "gpkg-v1"));
+    QVERIFY(makeFile(v1PngRel, "png-v1"));
+    QVERIFY(makeFile(v2Rel, "gpkg-v2"));
+    QVERIFY(makeFile(v2PngRel, "png-v2"));
+
+    CatalogAsset asset;
+    asset.id = assetId;
+    asset.type = QStringLiteral("paleogeographic_map");
+    asset.format = QStringLiteral("gpkg");
+    asset.displayName = QStringLiteral("D61 古地理图");
+    QVERIFY2(catalog.addAsset(asset, &error), qPrintable(error));
+    CatalogVersion v1;
+    v1.id = v1Id; v1.assetId = assetId; v1.stage = QStringLiteral("DERIVED");
+    v1.versionNumber = 1; v1.managed = true; v1.path = v1Rel;
+    QVERIFY2(catalog.addVersion(v1, &error), qPrintable(error));
+
+    paleo::area_model::CatalogMapSyncInput in;
+    in.assetId = assetId;
+    in.versionId = v1Id;
+    in.mapName = QStringLiteral("D61 古地理图");
+    in.mapType = QStringLiteral("古地理图");
+    in.horizon = QStringLiteral("D61");
+    in.absSourceFile = QDir(project).filePath(v1Rel);
+    in.layerName = QStringLiteral("facies");
+    in.coordinateSystem = QStringLiteral("EPSG:32649");
+    in.absPreviewPng = QDir(project).filePath(v1PngRel);
+    in.description = QStringLiteral("paleomap:asset-map-001:ver-map-001");
+
+    int updated = -1;
+    QVERIFY2(paleo::area_model::syncCatalogMaps(project, {in}, &updated, &error), qPrintable(error));
+    QCOMPARE(updated, 1);
+
+    QVector<paleo::area_model::AreaGeologicalMap> found;
+    QVERIFY2(paleo::area_model::findMaps(project, {}, {}, QStringLiteral("D61"), &found, &error),
+             qPrintable(error));
+    QCOMPARE(found.size(), 1);
+    const int firstMapId = found.first().mapId;
+    QVERIFY(firstMapId > 0);
+    QCOMPARE(found.first().georeferenceStatus, 1);
+    QCOMPARE(found.first().coordinateSystem, QStringLiteral("EPSG:32649"));
+    QCOMPARE(found.first().stratigraphicNames, QStringList{QStringLiteral("D61")});
+    QVERIFY(!QFileInfo(found.first().imagePath).isAbsolute());
+    QVERIFY(!QFileInfo(found.first().sourceFile).isAbsolute());
+    QVERIFY(!QFileInfo(found.first().georeferenceFile).isAbsolute());
+    QCOMPARE(found.first().georeferenceFile, found.first().sourceFile);
+
+    // 重复同步必须幂等（零写入、mapId 不变）
+    QVERIFY2(paleo::area_model::syncCatalogMaps(project, {in}, &updated, &error), qPrintable(error));
+    QCOMPARE(updated, 0);
+    QVERIFY2(paleo::area_model::findMaps(project, {}, {}, QStringLiteral("D61"), &found, &error),
+             qPrintable(error));
+    QCOMPARE(found.size(), 1);
+    QCOMPARE(found.first().mapId, firstMapId);
+
+    // 同资产更新版本与标题 -> 原地更新，mapId 不变
+    in.versionId = v2Id;
+    in.mapName = QStringLiteral("D61 修订古地理图");
+    in.absSourceFile = QDir(project).filePath(v2Rel);
+    in.absPreviewPng = QDir(project).filePath(v2PngRel);
+    QVERIFY2(paleo::area_model::syncCatalogMaps(project, {in}, &updated, &error), qPrintable(error));
+    QCOMPARE(updated, 1);
+    QVERIFY2(paleo::area_model::findMaps(project, {}, {}, QStringLiteral("D61"), &found, &error),
+             qPrintable(error));
+    QCOMPARE(found.size(), 1);
+    QCOMPARE(found.first().mapId, firstMapId);
+    QCOMPARE(found.first().mapName, QStringLiteral("D61 修订古地理图"));
+
+    // 整体拷贝工程目录到新路径后，相对路径仍可解析到新位置下的真实文件
+    QTemporaryDir movedDir;
+    QVERIFY(movedDir.isValid());
+    const QString movedProject = movedDir.filePath("project_moved");
+    QVERIFY(copyDirRecursive(project, movedProject));
+    QVector<paleo::area_model::AreaGeologicalMap> movedFound;
+    QVERIFY2(paleo::area_model::findMaps(movedProject, {}, {}, QStringLiteral("D61"), &movedFound, &error),
+             qPrintable(error));
+    QCOMPARE(movedFound.size(), 1);
+    const QString movedSrc = paleo::area_model::resolveAreaRelativePath(movedProject, movedFound.first().sourceFile);
+    const QString movedImg = paleo::area_model::resolveAreaRelativePath(movedProject, movedFound.first().imagePath);
+    QVERIFY(QFileInfo::exists(movedSrc));
+    QVERIFY(QFileInfo::exists(movedImg));
+    QVERIFY(QDir::fromNativeSeparators(movedSrc).startsWith(QDir::fromNativeSeparators(movedProject)));
+    QVERIFY(QDir::fromNativeSeparators(movedImg).startsWith(QDir::fromNativeSeparators(movedProject)));
+
+    // 外部图件（未入古地理图库）必须被 listExternalMaps 返回且支持类型/层位筛选
+    const QString extRel = QStringLiteral("external/d62_struct.shp");
+    QVERIFY(makeFile(QStringLiteral("artifacts/metadata/area-model/") + extRel, "ext-shp"));
+    paleo::area_model::AreaGeologicalMap extMap;
+    extMap.mapName = QStringLiteral("D62 构造图");
+    extMap.mapType = QStringLiteral("构造图");
+    extMap.stratigraphicNames = {QStringLiteral("D62")};
+    extMap.sourceFile = extRel;
+    extMap.imagePath = QStringLiteral("previews/ext.png");
+    long long extId = 0;
+    QVERIFY2(paleo::area_model::saveMap(project, &extId, extMap, &error), qPrintable(error));
+    QVERIFY(extId > 0);
+    QVector<paleo::area_model::AreaGeologicalMap> extRows;
+    QVERIFY2(paleo::area_model::listExternalMaps(&catalog, project, {}, {}, &extRows, &error), qPrintable(error));
+    QCOMPARE(extRows.size(), 1);
+    QCOMPARE(extRows.first().mapId, static_cast<int>(extId));
+    QVERIFY2(paleo::area_model::listExternalMaps(&catalog, project, QStringLiteral("构造图"), {}, &extRows, &error), qPrintable(error));
+    QCOMPARE(extRows.size(), 1);
+    QVERIFY2(paleo::area_model::listExternalMaps(&catalog, project, QStringLiteral("沉积相图"), {}, &extRows, &error), qPrintable(error));
+    QCOMPARE(extRows.size(), 0);
+    QVERIFY2(paleo::area_model::listExternalMaps(&catalog, project, {}, QStringLiteral("D62"), &extRows, &error), qPrintable(error));
+    QCOMPARE(extRows.size(), 1);
+    QVERIFY2(paleo::area_model::listExternalMaps(&catalog, project, {}, QStringLiteral("D61"), &extRows, &error), qPrintable(error));
+    QCOMPARE(extRows.size(), 0);
   }
 };
 PALEO_QTEST_GUILESS_MAIN( TestAreaModel )

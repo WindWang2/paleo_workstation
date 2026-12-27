@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QListWidget>
+#include <QMenu>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QSet>
@@ -262,6 +263,22 @@ private slots:
     emit shell->sidebar()->taskSelected(QStringLiteral("compose.thicknessChain"),
                                         QStringLiteral("生成等厚图"), true);
     captureIfRequested(win, QStringLiteral("p4_light_edit_inspector.png"));
+    if (const QString dir = qEnvironmentVariable("PALEO_UI_SCREENSHOT_DIR"); !dir.isEmpty()) {
+      if (auto *ssBtn = shell->contextToolbar()->findChild<QToolButton *>(QStringLiteral("workbenchSourceSinkMenuBtn"));
+          ssBtn && ssBtn->menu()) {
+        ssBtn->menu()->popup(ssBtn->mapToGlobal(QPoint(0, ssBtn->height())));
+        QTest::qWait(80);
+        ssBtn->menu()->grab().save(QDir(dir).filePath(QStringLiteral("batch4_light_sourcesink_menu.png")));
+        ssBtn->menu()->hide();
+      }
+      if (auto *outBtn = shell->contextToolbar()->findChild<QToolButton *>(QStringLiteral("workbenchOutputButton"));
+          outBtn && outBtn->menu()) {
+        outBtn->menu()->popup(outBtn->mapToGlobal(QPoint(0, outBtn->height())));
+        QTest::qWait(80);
+        outBtn->menu()->grab().save(QDir(dir).filePath(QStringLiteral("batch4_light_output_menu.png")));
+        outBtn->menu()->hide();
+      }
+    }
 
     shell->contextToolbar()->setEditState(false, false);
     shell->setInspectorVisible(false);
@@ -273,6 +290,24 @@ private slots:
                                      win.commandDispatcher()->currentContext(),
                                      {{QStringLiteral("checked"), true}});
     captureIfRequested(win, QStringLiteral("p4_dark_browse.png"));
+    shell->contextToolbar()->setEditState(true, false);
+    captureIfRequested(win, QStringLiteral("p4_dark_edit_inspector.png"));
+    if (const QString dir = qEnvironmentVariable("PALEO_UI_SCREENSHOT_DIR"); !dir.isEmpty()) {
+      if (auto *ssBtn = shell->contextToolbar()->findChild<QToolButton *>(QStringLiteral("workbenchSourceSinkMenuBtn"));
+          ssBtn && ssBtn->menu()) {
+        ssBtn->menu()->popup(ssBtn->mapToGlobal(QPoint(0, ssBtn->height())));
+        QTest::qWait(80);
+        ssBtn->menu()->grab().save(QDir(dir).filePath(QStringLiteral("batch4_dark_sourcesink_menu.png")));
+        ssBtn->menu()->hide();
+      }
+      if (auto *outBtn = shell->contextToolbar()->findChild<QToolButton *>(QStringLiteral("workbenchOutputButton"));
+          outBtn && outBtn->menu()) {
+        outBtn->menu()->popup(outBtn->mapToGlobal(QPoint(0, outBtn->height())));
+        QTest::qWait(80);
+        outBtn->menu()->grab().save(QDir(dir).filePath(QStringLiteral("batch4_dark_output_menu.png")));
+        outBtn->menu()->hide();
+      }
+    }
   }
 };
 

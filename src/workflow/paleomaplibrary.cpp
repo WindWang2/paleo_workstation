@@ -3,6 +3,8 @@
 #include "paleomapimport_internal.h"
 #include "../catalog/datacatalog.h"
 #include "../domain/mappinghorizons.h"
+#include "../io/areamodel.h"
+#include "../io/areamodelmaps.h"
 #include "../io/paleomapfiles.h"
 #include <QJsonObject>
 #include "../services/jsonsidecar.h"
@@ -14,9 +16,26 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QPointer>
+#include <QQueue>
+#include <QSet>
 #include <QTemporaryDir>
 #include <memory>
 namespace PaleoMapLibrary {
+namespace {
+QSet<QString> removedPaleomapIds(const DataCatalog *catalog, bool *readableOut = nullptr) {
+  QSet<QString> removed;
+  bool readable = false;
+  const auto recycled = paleo::readJsonFile(
+      paleo::dataopsSidecarPath(const_cast<DataCatalog *>(catalog), "recycle_bin.json"),
+      "paleomap recycle", &readable).object();
+  if (readableOut) *readableOut = readable;
+  if (readable) {
+    for (const auto &value : recycled.value("removed").toArray())
+      removed.insert(value.toObject().value("assetId").toString());
+  }
+  return removed;
+}
+} // namespace
 QStringList declareMaps(DataCatalog *catalog, QgisLayerService *layers) {
   QStringList errors; if (!catalog || !layers) return errors;
   // C-10（full-audit-20261020）：删除态（可回收清单内）资产不声明图层——
@@ -125,11 +144,349 @@ PaleoTask *importMaps(DataCatalog *catalog, QgisLayerService *layers, PaleoTaskS
       }
       if (error.isEmpty()) owner->applyJournal(job->catalog->journal(), &error);
       if (!error.isEmpty()) { for (const auto &p : moved) QDir(p).removeRecursively(); job->result.errors << error; task->failPublication(error); job->result.assets.clear(); }
-      else job->result.errors << declareMaps(owner, layerService);
+      else {
+        job->result.errors << declareMaps(owner, layerService);
+        if (!job->result.assets.isEmpty())
+          (void)syncAreaModelMaps(owner, tasks, owner);
+      }
     } else { job->result.assets.clear(); if (!task->errorText().isEmpty() && job->result.errors.join("\n") != task->errorText()) job->result.errors << task->errorText(); }
     if (job->result.cancelled) { task->discardPublication(); job->result.assets.clear(); }
     job->catalog.reset(); job->stage.reset(); if (target && done) done(job->result);
   });
   return task;
+}
+
+bool versionHasManualEdits(const CatalogVersion &version) {
+  return version.extra.value(QStringLiteral("method")).toString() == QLatin1String("manual-edit-save") ||
+         version.extra.value(QStringLiteral("manual_edits")).toBool();
+}
+
+QString findSourceMapAsset(const DataCatalog *catalog, const QString &versionId) {
+  if (!catalog || versionId.trimmed().isEmpty())
+    return {};
+  QQueue<QString> queue;
+  QSet<QString> visited;
+  queue.enqueue(versionId.trimmed());
+  visited.insert(versionId.trimmed());
+  while (!queue.isEmpty()) {
+    const QString vid = queue.dequeue();
+    const CatalogVersion v = catalog->versionById(vid);
+    if (v.id.isEmpty())
+      continue;
+    if (catalog->assetById(v.assetId).type == QLatin1String("paleogeographic_map"))
+      return v.assetId;
+    QStringList parents = v.parentVersionIds;
+    for (const auto &p : v.extra.value(QStringLiteral("computational_parent_versions")).toStringList())
+      parents.append(p);
+    for (const QString &pid : parents) {
+      if (!pid.isEmpty() && !visited.contains(pid)) {
+        visited.insert(pid);
+        queue.enqueue(pid);
+      }
+    }
+  }
+  return {};
+}
+
+StoreEditedResult storeEdited(DataCatalog *catalog, QgisLayerService *layers,
+                              const StoreEditedRequest &request) {
+  StoreEditedResult out;
+  if (!catalog || !catalog->isOpen() || catalog->refusesWrites()) {
+    out.error = QObject::tr("请先打开可写工程");
+    return out;
+  }
+  if (request.layerEditable) {
+    out.error = QObject::tr("编辑副本仍在编辑中，请先点击“保存编辑”提交当前画布编辑");
+    return out;
+  }
+  if (request.pendingRegistration) {
+    out.error = QObject::tr("编辑副本有未完成的保存或版本登记，请先完成保存版本");
+    return out;
+  }
+  const CatalogVersion edited = catalog->versionById(request.versionId.trimmed());
+  if (edited.id.isEmpty()) {
+    out.error = QObject::tr("未找到已登记的编图版本：%1").arg(request.versionId);
+    return out;
+  }
+  const QString projectDir = catalog->projectDir();
+  const QString editedAbs = DataCatalog::resolvedVersionPath(projectDir, edited);
+  if (editedAbs.isEmpty() || !QFileInfo::exists(editedAbs)) {
+    out.error = QObject::tr("已登记编图版本的数据文件缺失：%1").arg(edited.path);
+    return out;
+  }
+  bool readable = false;
+  const QSet<QString> removed = removedPaleomapIds(catalog, &readable);
+  if (!readable) {
+    out.error = QObject::tr("无法读取可回收清单，请先修复后重试");
+    return out;
+  }
+
+  QString targetAssetId;
+  if (!request.saveAsNew) {
+    targetAssetId = request.targetAssetId.trimmed().isEmpty()
+                        ? findSourceMapAsset(catalog, edited.id)
+                        : request.targetAssetId.trimmed();
+  }
+  CatalogAsset existingAsset;
+  CatalogVersion sourceVer;
+  CatalogVersion rawVer;
+  if (!targetAssetId.isEmpty()) {
+    if (removed.contains(targetAssetId)) {
+      out.error = QObject::tr("来源图件已在可回收清单中，请先恢复或选择另存为新图件");
+      return out;
+    }
+    existingAsset = catalog->assetById(targetAssetId);
+    if (existingAsset.id.isEmpty() || existingAsset.type != QLatin1String("paleogeographic_map")) {
+      out.error = QObject::tr("目标不是有效的古地理图图件：%1").arg(targetAssetId);
+      return out;
+    }
+    sourceVer = catalog->currentVersion(targetAssetId);
+    const QString rawId = sourceVer.extra.value(QStringLiteral("source_raw_version_id")).toString();
+    rawVer = !rawId.isEmpty() ? catalog->versionById(rawId)
+                              : (sourceVer.stage == QLatin1String("RAW") ? sourceVer : CatalogVersion());
+  }
+
+  const bool createNew = targetAssetId.isEmpty();
+  const QString assetId = createNew ? catalog->nextAssetId() : targetAssetId;
+  const QString versionId = catalog->nextVersionId();
+  const QString ext = QFileInfo(editedAbs).suffix().toLower();
+  const QString fileName = ext == QLatin1String("gpkg") ? QStringLiteral("facies.gpkg")
+                                                        : QFileInfo(editedAbs).fileName();
+  const QString relPath = QStringLiteral("artifacts/") +
+                          DataCatalog::managedPath(QStringLiteral("derived"), assetId, versionId, fileName);
+  const QString destAbs = QDir(projectDir).filePath(relPath);
+  if (!QDir().mkpath(QFileInfo(destAbs).absolutePath()) || !QFile::copy(editedAbs, destAbs)) {
+    QDir(QFileInfo(destAbs).absolutePath()).removeRecursively();
+    out.error = QObject::tr("无法复制编图成果到古地理图库：%1").arg(destAbs);
+    return out;
+  }
+  QFile::setPermissions(destAbs, QFileDevice::ReadOwner | QFileDevice::ReadGroup | QFileDevice::ReadOther);
+
+  const QString horizon = edited.extra.value(QStringLiteral("horizon"),
+                                             sourceVer.extra.value(QStringLiteral("horizon"))).toString();
+  QString title = request.titleOverride.trimmed();
+  if (title.isEmpty()) {
+    title = createNew
+                ? edited.extra.value(QStringLiteral("title"),
+                                     QObject::tr("%1 · 修订古地理图").arg(horizon)).toString()
+                : sourceVer.extra.value(QStringLiteral("title"), existingAsset.displayName).toString();
+  }
+
+  QVariantMap extra = edited.extra;
+  extra.insert(QStringLiteral("horizon"), horizon);
+  extra.insert(QStringLiteral("kind"), QStringLiteral("existing_paleomap"));
+  extra.insert(QStringLiteral("paleomap"), true);
+  extra.insert(QStringLiteral("group"), QStringLiteral("05_PaleoMap"));
+  extra.insert(QStringLiteral("title"), title);
+  extra.insert(QStringLiteral("mapping_product"), true);
+  extra.insert(QStringLiteral("manual_edits"), true);
+  extra.insert(QStringLiteral("method"), QStringLiteral("manual-edit-save"));
+  extra.insert(QStringLiteral("stored_from_version_id"), edited.id);
+  extra.insert(QStringLiteral("layer_id"), QStringLiteral("product.") + versionId);
+  if (!createNew) {
+    // 沿用来源的原件引用与整理策略标记，使重复导入同一原件仍判“内容未变”。
+    if (!rawVer.id.isEmpty()) {
+      extra.insert(QStringLiteral("source_raw_version_id"), rawVer.id);
+      const QString bundleSha = sourceVer.extra.value(
+          QStringLiteral("source_bundle_sha256"),
+          rawVer.extra.value(QStringLiteral("bundle_sha256"))).toString();
+      if (!bundleSha.isEmpty())
+        extra.insert(QStringLiteral("source_bundle_sha256"), bundleSha);
+    }
+    const QString policy = sourceVer.extra.value(
+        QStringLiteral("normalization_policy"),
+        rawVer.extra.value(QStringLiteral("normalization_policy"))).toString();
+    if (!policy.isEmpty())
+      extra.insert(QStringLiteral("normalization_policy"), policy);
+  }
+
+  CatalogVersion newVer;
+  newVer.id = versionId;
+  newVer.assetId = assetId;
+  newVer.stage = QStringLiteral("DERIVED");
+  newVer.managed = true;
+  newVer.versionNumber = createNew ? 1 : sourceVer.versionNumber + 1;
+  newVer.path = relPath;
+  newVer.fileName = fileName;
+  newVer.sourceUri = (!createNew && !rawVer.sourceUri.isEmpty())
+                         ? rawVer.sourceUri
+                         : (!createNew ? sourceVer.sourceUri : edited.sourceUri);
+  newVer.sha256 = DataCatalog::sha256FileHex(destAbs);
+  newVer.parentVersionIds.append(edited.id);
+  if (!createNew && !sourceVer.id.isEmpty() && !newVer.parentVersionIds.contains(sourceVer.id))
+    newVer.parentVersionIds.append(sourceVer.id);
+  if (!createNew && !rawVer.id.isEmpty() && !newVer.parentVersionIds.contains(rawVer.id))
+    newVer.parentVersionIds.append(rawVer.id);
+  newVer.extra = extra;
+
+  DataCatalog::BatchSave batch(catalog);
+  QString err;
+  if (createNew) {
+    CatalogAsset newAsset;
+    newAsset.id = assetId;
+    newAsset.type = QStringLiteral("paleogeographic_map");
+    newAsset.format = QFileInfo(fileName).suffix().toLower();
+    newAsset.displayName = title;
+    if (!catalog->addAsset(newAsset, &err)) {
+      batch.abort();
+      QDir(QFileInfo(destAbs).absolutePath()).removeRecursively();
+      out.error = err;
+      return out;
+    }
+  }
+  if (!catalog->addVersion(newVer, &err) || !batch.flush(&err)) {
+    QDir(QFileInfo(destAbs).absolutePath()).removeRecursively();
+    out.error = err;
+    return out;
+  }
+  (void)declareMaps(catalog, layers);
+  out.ok = true;
+  out.assetId = assetId;
+  out.versionId = versionId;
+  out.createdNewAsset = createNew;
+  return out;
+}
+
+PaleoTask *syncAreaModelMaps(DataCatalog *catalog, PaleoTaskService *tasks,
+                             QObject *receiver,
+                             std::function<void(int updated, const QStringList &errors)> done) {
+  if (!catalog || !catalog->isOpen() || catalog->refusesWrites() || !tasks) {
+    if (done) done(0, {});
+    return nullptr;
+  }
+  const QString projectDir = catalog->projectDir();
+  if (!paleo::area_model::hasMapDatabase(projectDir)) {
+    if (done) done(0, {});
+    return nullptr;
+  }
+
+  struct SyncItem {
+    QString assetId;
+    QString versionId;
+    QString mapName;
+    QString horizon;
+    QString absSource;
+    QString suffix;
+    QString crs;
+    QString description;
+  };
+  const QSet<QString> removed = removedPaleomapIds(catalog);
+  QVector<SyncItem> items;
+  for (const CatalogAsset &asset : catalog->assets()) {
+    if (asset.type != QLatin1String("paleogeographic_map") || removed.contains(asset.id))
+      continue;
+    const CatalogVersion v = catalog->currentVersion(asset.id);
+    if (v.id.isEmpty())
+      continue;
+    const QString abs = DataCatalog::resolvedVersionPath(projectDir, v);
+    if (abs.isEmpty() || !QFileInfo::exists(abs))
+      continue;
+    const QString ext = QFileInfo(abs).suffix().toLower();
+    if (ext == QLatin1String("pdf") || ext == QLatin1String("svg"))
+      continue;
+    SyncItem item;
+    item.assetId = asset.id;
+    item.versionId = v.id;
+    item.mapName = v.extra.value(QStringLiteral("title"), asset.displayName).toString();
+    item.horizon = v.extra.value(QStringLiteral("horizon")).toString();
+    item.absSource = abs;
+    item.suffix = v.extra.value(QStringLiteral("source_suffix")).toString();
+    item.crs = v.extra.value(QStringLiteral("crs")).toString();
+    item.description = QStringLiteral("paleomap:%1:%2").arg(asset.id, v.id);
+    items.append(std::move(item));
+  }
+
+  auto state = std::make_shared<std::pair<int, QStringList>>(0, QStringList{});
+  QPointer<QObject> target(receiver ? receiver : tasks);
+  auto *task = tasks->start(QObject::tr("同步古地理图到数据底座"), [projectDir, items, state](PaleoTask *t) -> QString {
+    const QString areaDir = paleo::area_model::directory(projectDir);
+    QVector<paleo::area_model::CatalogMapSyncInput> syncList;
+    syncList.reserve(items.size());
+    for (int i = 0; i < items.size(); ++i) {
+      if (t->cancelRequested())
+        return {};
+      const SyncItem &it = items[i];
+      const QString previewPath = QDir(areaDir).filePath(
+          QStringLiteral("previews/%1/%2.png").arg(it.assetId, it.versionId));
+      QString layerName;
+      QString detectedCrs;
+      QString renderErr;
+      if (!PaleoMapSource::renderPreviewPng(it.absSource, it.suffix, previewPath,
+                                            &layerName, &detectedCrs, &renderErr,
+                                            640, 480, /*overwrite=*/false)) {
+        state->second.append(renderErr);
+        qWarning("paleomap area-model preview skipped (%s): %s",
+                 qPrintable(it.assetId), qPrintable(renderErr));
+        continue;
+      }
+      if (layerName.isEmpty()) {
+        const QString sfx = it.suffix;
+        const int idx = sfx.indexOf(QStringLiteral("layername="));
+        layerName = idx >= 0 ? sfx.mid(idx + 10).section(QLatin1Char('|'), 0, 0)
+                             : QFileInfo(it.absSource).completeBaseName();
+      }
+      paleo::area_model::CatalogMapSyncInput rec;
+      rec.assetId = it.assetId;
+      rec.versionId = it.versionId;
+      rec.mapName = it.mapName;
+      rec.mapType = QStringLiteral("古地理图");
+      rec.horizon = it.horizon;
+      rec.absSourceFile = it.absSource;
+      rec.layerName = layerName;
+      rec.coordinateSystem = !detectedCrs.isEmpty() ? detectedCrs : it.crs;
+      rec.absPreviewPng = previewPath;
+      rec.description = it.description;
+      syncList.append(std::move(rec));
+      t->reportBytes(i + 1, items.size());
+    }
+    int updated = 0;
+    QString syncErr;
+    if (!paleo::area_model::syncCatalogMaps(projectDir, syncList, &updated, &syncErr)) {
+      state->second.append(syncErr);
+      qWarning("paleomap area-model sync failed: %s", qPrintable(syncErr));
+    } else {
+      state->first = updated;
+    }
+    return {};
+  });
+  QObject::connect(task, &PaleoTask::finished, tasks, [target, state, done] {
+    if (target && done)
+      done(state->first, state->second);
+  });
+  return task;
+}
+
+bool hasAreaModelMaps(const DataCatalog *catalog) {
+  return catalog && catalog->isOpen() && paleo::area_model::hasMapDatabase(catalog->projectDir());
+}
+
+bool listExternalAreaMaps(const DataCatalog *catalog, const QString &typeFilter,
+                          const QString &stratumFilter, QVector<AreaMapCandidate> *out,
+                          QString *error) {
+  if (out) out->clear();
+  if (!catalog || !catalog->isOpen()) {
+    if (error) *error = QObject::tr("请先打开工程");
+    return false;
+  }
+  const QString projectDir = catalog->projectDir();
+  QVector<paleo::area_model::AreaGeologicalMap> maps;
+  if (!paleo::area_model::listExternalMaps(catalog, projectDir, typeFilter, stratumFilter, &maps, error))
+    return false;
+  if (out) {
+    out->reserve(maps.size());
+    for (const auto &m : maps) {
+      AreaMapCandidate c;
+      c.mapId = m.mapId;
+      c.mapName = m.mapName;
+      c.mapType = m.mapType;
+      c.areaName = m.areaName;
+      c.stratigraphicNames = m.stratigraphicNames;
+      c.absSourceFile = paleo::area_model::resolveAreaRelativePath(projectDir, m.sourceFile);
+      c.coordinateSystem = m.coordinateSystem;
+      c.description = m.description;
+      out->append(std::move(c));
+    }
+  }
+  return true;
 }
 }

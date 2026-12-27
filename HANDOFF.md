@@ -1,6 +1,6 @@
 # 交接：QGIS 原版矢量编辑 + 源汇 + 古地理图数据接口
 
-日期：2026-12-26（批 1 完成并提交后重写）。接手者：先读 §0 和 §2，再读设计文档。
+日期：2026-12-27（批 2 完成并提交后更新）。接手者：先读 §0 和 §2，再读设计文档。
 
 ---
 
@@ -8,7 +8,7 @@
 
 - **任务**：编图与源汇的矢量编辑改用 QGIS 桌面版原版工具（尽量还原），编辑成果存回工程内古地理图库并登记到 Data_service 图件接口。
 - **权威计划**：`docs/designs/QGIS_NATIVE_EDITING_PLAN.md`（119 行，通读，按它执行）。本文件只补充执行状态、上游行为陷阱和环境坑；**冲突时以设计文档为准**。
-- **当前进度**：四批中的**批 1 已完成、测试全绿、已提交**（`83f90e78`，分支 `codex/qgis-native-editing`）。**下一步是批 2：工具条迁移**。
+- **当前进度**：四批中的**批 1（`83f90e78`）和批 2（`52641662`）已完成、测试与门禁全绿、已提交**（分支 `codex/qgis-native-editing`）。**下一步是批 3：源汇 v3 MultiPolygon + 原生会话 + "从古地理图取汇"**。
 - 用户沟通用中文。commit/代码注释风格随仓库。
 
 ## §1. 已裁决事项（不用再问用户）
@@ -25,7 +25,7 @@
 - **worktree**：`C:\Users\wangj.KEVIN\projects\paleo_workstation-map-edit`，分支 `codex/qgis-native-editing`。
 - **主仓**：`C:\Users\wangj.KEVIN\projects\paleo_workstation`。主 checkout 有与本任务无关的脏状态（`M vendor/Data_service` 等），**不要动、不要清理**。
 - worktree 内 `vendor/Data_service` 子模块在 `26e34f28`，不要碰。
-- 基线 SHA：`3ea840c9`；批 1 提交：`83f90e78`。
+- 基线 SHA：`3ea840c9`；批 1 提交：`83f90e78`；批 2 提交：`52641662`。
 
 ## §3. 批 1 完成状态（已提交 `83f90e78`）
 
@@ -43,6 +43,29 @@
 **交付内容**：`vendor/qgis_editing/`（原版工具 + COPYING + README）；`src/qgis/` 新增 `nativeeditinghost`（QgisApp 替身单例）、`editgesturejournal`（跨层手势台账）、`nativeedittools`（工具工厂 + §2.4 图层策略表）、`nativelayertools`；新静态库 `paleo_qgis_editing`；测试 `tests/qgis/{nativeeditingtestharness.h,tst_native_editing.cpp,tst_edit_gesture_journal.cpp}`。
 
 **已修复的评审问题**（实施报告 + 抽查确认，供了解设计意图）：stopEditing 不再静默丢未保存缓冲；userInputBar/messageBar 用 QPointer 持有、宿主析构时仅删仍无父对象者；status hint 驱动 userInputBar 可见性（监听 QgsStatusBar 内部 QLineEdit 的 textChanged，因 QgsStatusBar 无消息变化信号）；台账收口时按图层给[首条命令槽位→栈顶]整段打标（抗非连续块）；undo-limit 截断按"到达栈底即完整"处理（`effectiveRun`/`undoneRun`）；describe 仅多图层时追加图层数；中文串全过 tr；watchProject 切工程时 unwatchAll 断连清场；图层在手势中途被删导致悬垂 command 指针的崩溃已修。
+
+## §3.1 批 2 完成状态（已提交 `52641662`）
+
+**交付内容**（44 个文件，+2872 / -6306，净减 3434 行）：
+
+- `PaleoEditingToolbar`（拆出 `src/ui/edittools/editingtoolbar_native.cpp`）接入 `QgisNativeEditingHost`、`QgisEditGestureJournal` 与 `paleo::nativeedit` 工具工厂/操作；支持多普通图层同时编辑并接管服务会话（独占约束/相面图层仍锁定）。
+- `PaleoAddFeatureTool` 改以 `QgsMapToolDigitizeFeature` 为基类，支持直线/圆弧/流式/贝塞尔/NURBS/参数化形状绘制与「绘制后填写属性」开关；删除手写 `PaleoVertexTool` / `PaleoMoveTool` / `PaleoReshapeTool` / `PaleoSplitFeatureTool` / `PaleoRingTool` 及 `src/ui/edittools/vertexeditortools.{h,cpp}`、`vertexpartitionvalidation.cpp`。
+- 壳层迁移：`WorkbenchContextToolbar` 编辑态工具组（`保存/放弃 · 添加▾ · 节点▾ · 移动▾ · 删除▾ · 分割▾ · 合并▾ · 几何▾ · 剪贴板▾ · CAD · 相面▾ · 源汇▾`）、`WorkbenchShell` 右侧停靠分栏承载 CAD（`F4`）与 `QgsVertexEditor` 节点表、`EditingSnappingStrip` 右端接入 `userInputBar`；新增 27 条 `edit.*` 命令（`commandspec.cpp`/`commandplacement.cpp`/`ribbonpanels.cpp`/`paleo_en.ts`）。
+- 同步收紧基线：`tools/file-budget-baseline.txt` -2 条，`tools/ui-token-baseline.txt` `318 436` → `316 434`（删 `vertexeditortools.cpp` 死例外）。
+
+**批 2 关键修复**：
+
+- `src/qgis/editgesturejournal.{h,cpp}`：修复 `commitChanges()`/`rollBack()` 销毁 `editBuffer` 前清空 `undoStack` 触发 `flush → closeGesture` 时的 `QUndoCommand` 悬垂 UAF（缓存 `Pending::title` 并校验 `stackContains`）；新增非冲刷查询 `peek()` 供 `PaleoEditingToolbar::describeCanvasUndo()` 在 `QUndoStack::indexChanged`/嵌套宏活跃期使用，避免提前拆散跨层手势或触发 `cannot undo in the middle of a macro`（`describe()` 保持隐式 flush 语义）。
+- `src/qgis/nativeeditinghost.cpp`：`userInputBar` 改为构造期传入 `Qt::ToolTip` + `Qt::NoFocus` + `WA_ShowWithoutActivating`，避免未挂父时抢焦点或后续 `setWindowFlag` 触发 `setParent` 清焦点。
+- `src/ui/edittools/editingtoolbar.cpp`：`startEditing()` 预登记 `mManagedSessions.insert(target)`，防止同步 `editingStarted` 信号把刚开启的会话误判为外部编辑而重置绘制方式。
+- `src/ui/edittools/editingtoolbar.cpp`：`mRetiredTools` 列表保证旧 native map tool 先于 `mNativeHost`/`mCadDock` 析构（消除 `tst_snapping_topology_tools` 退出堆损坏）。
+- `src/ui/edittools/editingtools.cpp`：`digitizingCanceled` 与 `cancelClick` 均检查 `targetLayer() && targetLayer()->isEditable()`，锁定图层拒绝不误发 `editAborted`。
+- `src/ui/chrome/workbenchcontexttoolbar.{h,cpp}` & `chromeprimitives.cpp`：编辑态折叠 `edit.mode` 为图标、隐藏 `map.drawSeismicSection`/`view.attributeTable`、修复 `edit.cad` 图标（`cadtools/cad.svg` + `misc/tool`）并在 `syncLeftHostSize()` 刷新子布局，解决 `tst_workbench_p5_views` 溢出。
+
+**验证结果**（`win-dev`，`CCACHE_DISABLE=1`，`QT_QPA_PLATFORM=offscreen`）：
+
+- **13/13 ctest 套件全部通过**（`Total Test time = 448.71 sec`）：`tst_snapping_topology_tools` (6.80s)、`tst_mappingworkbench` (311.12s)、`tst_composeworkflow` (13.27s)、`tst_constraintediting` (46.20s)、`tst_native_editing` (17.21s，保留 `trimExtendLine` `QSKIP`)、`tst_edit_gesture_journal` (5.48s)、`tst_edittools` (21.73s)、`tst_shortcuts_shell` (4.34s)、`tst_commandregistry` (0.50s)、`tst_shortcutregistry` (0.31s)、`tst_workbench_chrome` (7.47s)、`tst_workbench_p5_views` (8.94s)、`tst_commandshell` (5.20s)。
+- **11/11 严格源码闸门全部通过**（`TOTAL_FAILED=0`）：`file_budget --strict` (304/304)、`layering --strict` (0 违规 / 92)、`layering --qgs-audit --strict` (13/13)、`qgis_spread --strict` (14/14)、`i18n`、`ui_tokens --strict` (434/434, 0 违规)、`ui_invariants --strict` (0/0)、`giant_lib_sources --strict`、`ui_target_sources --level error`、`test_link_policy --level error`、`module_sources --check` (95 模块 / 2109 源)。
 
 ## §4. 上游行为陷阱（批 2 接线必须知道）
 
@@ -93,12 +116,11 @@
 
 ## §6. 接手顺序
 
-1. `cd` 到 worktree，`git log` 确认 `83f90e78` 在；读设计文档全文 + 本文件 §4/§5。
-2. **批 2**：迁移 `PaleoEditingToolbar` 到新 host + 台账 + 工具工厂。读批 1 测试 harness（`tests/qgis/nativeeditingtestharness.h`）了解工具驱动方式；`tst_native_editing.cpp` 里有 digitizingCompleted 接线范例。保留全部业务门控。跑 `tst_edittools` 基线 + 新集成测试。
-3. **批 3**：源汇 schema v3 + 工具迁移 + `feature_id` 修复 + "从古地理图取汇"。跑 `tst_sourcesink_*`。
-4. **批 4**：`PaleoMapLibrary::storeEdited()` + `src/io/areamodelmaps.{h,cpp}`（不改 Data_service 子模块）。跑 `tst_paleomaplibrary`、`tst_mappingworkbench`。
-5. 每批：编译 → 相关测试 → 源码门禁（至少 file_budget/layering/i18n/module_sources）。设计文档 §6 是总验收表。
-6. 最终验收前补浅色+深色截图核查。
+1. `cd` 到 worktree，`git log` 确认 `83f90e78` 与 `52641662` 在；读设计文档全文 + 本文件 §4/§5。
+2. **批 3（下一步）**：源汇 schema v3（`SinkFeature` 升级 `MultiPolygon` 带内环多部件 + v1/v2 自动升级）+ `feature_id` 编辑命令内补号修复 + `SourceSinkNativeSession` 延迟 `startEditing`（经 `QgisEditingService`）+ "从古地理图取汇"。跑 `tst_sourcesink_*`。
+3. **批 4**：`PaleoMapLibrary::storeEdited()` + `src/io/areamodelmaps.{h,cpp}`（不改 Data_service 子模块）。跑 `tst_paleomaplibrary`、`tst_mappingworkbench`。
+4. 每批：编译 → 相关测试 → 源码门禁（至少 file_budget/layering/i18n/module_sources）。设计文档 §6 是总验收表。
+5. 最终验收前补浅色+深色截图核查，并在提 PR 前 rebase 到 `origin/master` 重跑源码门禁。
 
 ## §7. 环境与构建
 

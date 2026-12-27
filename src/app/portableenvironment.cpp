@@ -80,8 +80,15 @@ namespace
     // cmd /c 的命令固定，路径经一次环境变量替换进入引号，避免解释路径中的 &、% 或 !。
     command.setNativeArguments(QStringLiteral(
         "/d /v:off /s /c \"mklink /J \"%PALEO_JUNCTION_LINK%\" \"%PALEO_JUNCTION_TARGET%\"\""));
+    constexpr int kJunctionTimeoutMs = 5000;
     command.start();
-    return command.waitForFinished() && command.exitStatus() == QProcess::NormalExit &&
+    if (!command.waitForFinished(kJunctionTimeoutMs))
+    {
+      command.kill();
+      command.waitForFinished(1000);
+      return false;
+    }
+    return command.exitStatus() == QProcess::NormalExit &&
            command.exitCode() == 0;
   }
 

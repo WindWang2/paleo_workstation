@@ -1,6 +1,8 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
+#include "../../domain/stratigraphicunit.h"
+#include <QHash>
 #include <QStringList>
 #include <QVariantMap>
 #include <QMap>
@@ -127,6 +129,7 @@ private:
   QProgressBar *m_progress = nullptr;
   QTableWidget *m_facies = nullptr;
   QMap<QString, QVariantList> m_faciesDrafts;
+  QHash<QString, paleo::strat::UnitSelection> m_faciesDraftUnits;
   bool m_faciesDirty = false, m_loadingFacies = false;
   QTimer *m_schemaRefresh = nullptr;
   QComboBox *m_editFacies = nullptr;

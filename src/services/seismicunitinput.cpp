@@ -45,12 +45,27 @@ bool readSeismicAnalysisWindow(const QString &project,const UnitSelection &unit,
   paleo::data::SeismicFileInfo info;if(!ds.inspectSeismic(volumeId,info,detail,cancelled))return fail();
   paleo::data::SeismicHorizonWindowQuery query;query.volumeId=volumeId;
   query.undeclaredTimeUnit="ms";query.undeclaredTimeType="TWT"; // current survey's explicit display convention
-  query.target.schemeId=frozen.schemeId.toStdString();query.target.revision=frozen.revision.toStdString();
-  query.target.intervalId.value=frozen.intervalId.toStdString();
+  if(frozen.isSecondaryInterval()){
+    const auto ids=resolveSecondaryHorizonIds(ds,frozen);
+    if(!ids){detail=ids.message().toStdString();return fail();}
+    query.target.schemeId.clear();query.target.revision.clear();query.target.intervalId.value.clear();
+    query.target.topHorizonId=ids.value().first;query.target.bottomHorizonId=ids.value().second;
+    const QString label=frozen.displayName.isEmpty()
+        ?frozen.secondaryTop+QStringLiteral("–")+frozen.secondaryBottom:frozen.displayName;
+    query.target.unitName=label.toStdString();
+  }else{
+    query.target.schemeId=frozen.schemeId.toStdString();query.target.revision=frozen.revision.toStdString();
+    query.target.intervalId.value=frozen.intervalId.toStdString();
+  }
   query.inlineStride=std::max(1,(info.inlineCount+63)/64);query.crosslineStride=std::max(1,(info.crosslineCount+63)/64);
   query.resampledSampleCount=16;query.computeDepthRange=false;query.maxValues=1048576;
   const QFileInfo before(QString::fromStdString(volume.dataFile));const auto size=before.size();const auto modified=before.lastModified();
   if(!ds.readSeismicHorizonWindow(query,out,detail,cancelled))return fail();
+  if(frozen.isSecondaryInterval()){
+    out.schemeId=frozen.schemeId.toStdString();
+    out.schemeRevision.value=frozen.revision.toStdString();
+    out.intervalId.value=frozen.intervalId.toStdString();
+  }
   const QFileInfo after(QString::fromStdString(volume.dataFile));
   if(after.size()!=size||after.lastModified()!=modified){detail="地震来源在层段取数过程中已变更，请重新运行";return fail();}
   if(sourceInfo)*sourceInfo=std::move(context);

@@ -23,8 +23,22 @@ bool sourceSinkMatchesHorizon(const QVariantMap &row, const QString &horizon) {
          row.value("base_horizon").toString() == horizon;
 }
 bool sourceSinkMatchesUnit(const QVariantMap &row, const paleo::strat::UnitSelection &unit) {
-  if (!unit.intervalId.isEmpty() && row.value("unit_id").toString() == unit.intervalId) return true;
-  if (!unit.topBoundary.isEmpty() && !unit.bottomBoundary.isEmpty()) {
+  if (!unit.isValid()) return false;
+  const QString token = paleo::strat::layerToken(unit);
+  if (!token.isEmpty() && row.value("unit_id").toString() == token) return true;
+  const QVariantMap params = row.value("parameters").toMap();
+  if (params.contains(QStringLiteral("unitSelection"))) {
+    const auto rowUnit = paleo::strat::fromMap(params.value(QStringLiteral("unitSelection")).toMap());
+    if (rowUnit.isValid()) {
+      return rowUnit.schemeId == unit.schemeId &&
+             rowUnit.intervalId == unit.intervalId &&
+             rowUnit.secondaryTop == unit.secondaryTop &&
+             rowUnit.secondaryBottom == unit.secondaryBottom;
+    }
+  }
+  const int stratLevel = params.value(QStringLiteral("stratLevel")).toInt(0);
+  if (stratLevel == 0 && !unit.isSecondaryInterval() &&
+      !unit.topBoundary.isEmpty() && !unit.bottomBoundary.isEmpty()) {
     return row.value("top_horizon").toString() == unit.topBoundary &&
            row.value("base_horizon").toString() == unit.bottomBoundary;
   }
@@ -130,7 +144,10 @@ QVariantList MappingWorkbench::sourceSinkCandidatesForCurrentScope(const QString
   for (const auto &v : rows) {
     auto row = v.toMap();
     const bool uMatch = sourceSinkMatchesUnit(row, unit);
-    const bool hMatch = sourceSinkMatchesHorizon(row, horizon);
+    const bool hMatch = unit.isValid()
+                            ? (row.value("horizon").toString() == horizon ||
+                               (!unit.isSecondaryInterval() && sourceSinkMatchesHorizon(row, horizon)))
+                            : sourceSinkMatchesHorizon(row, horizon);
     if (!uMatch && !hMatch) continue;
     const QString uid = row.value(QStringLiteral("unit_id")).toString();
     const QString baseKey = uid.isEmpty() ? row.value(QStringLiteral("asset_id")).toString() : uid;

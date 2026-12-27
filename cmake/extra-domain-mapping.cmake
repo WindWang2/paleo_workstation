@@ -141,6 +141,7 @@ add_library(paleo_workflow_mapping_obj OBJECT)
 target_sources(paleo_workflow_mapping_obj PRIVATE
   src/workflow/geologicalexport.cpp
   src/workflow/sourcesinkworkflow.cpp
+  src/workflow/sourcesinkworkflow_unit.cpp
   src/workflow/sourcesinkworkflow.h
   src/workflow/evidenceinteraction.cpp
   src/workflow/workflows.cpp

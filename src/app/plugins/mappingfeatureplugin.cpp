@@ -2,6 +2,7 @@
 #include "mappingfeatureplugin.h"
 
 #include "../../domain/workspace/viewlinkageevent.h"
+#include "../../linkage/selectioncontext.h"
 #include "../../linkage/viewlinkagehub.h"
 #include "../../qgis/qgiscanvascontroller.h"
 #include "../../qgis/qgiseditingservice.h"
@@ -253,6 +254,16 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
     m_shellReadOnlyHandle = shell.registerReadOnlyHook([this](bool ro) {
       if (m_sourceSinkCtl) m_sourceSinkCtl->setReadOnly(ro);
     });
+  }
+
+  if (auto *selCtx = m_app->findService<SelectionContext>(
+          QString::fromLatin1(paleo::host::ServiceIds::kSelectionContext))) {
+    const QPointer<SelectionContext> safeSel(selCtx);
+    m_sourceSinkCtl->setStratigraphicUnitProvider([safeSel]() {
+      return safeSel ? safeSel->activeUnit() : paleo::strat::UnitSelection{};
+    });
+    connect(selCtx, &SelectionContext::activeUnitChanged,
+            m_sourceSinkCtl.data(), &SourceSink::SourceSinkDrawController::onActiveStratigraphicUnitChanged);
   }
 
   m_sourceSinkCtl->setFrameworkUnitProvider([mwPtr = QPointer<QWidget>(mw)]() {

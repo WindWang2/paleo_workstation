@@ -1,6 +1,7 @@
 // 层：功能
 #pragma once
 #include "../domain/result.h"
+#include "../domain/stratigraphicunit.h"
 #include <QStringList>
 #include <QVariantList>
 #include <QVector>
@@ -31,6 +32,7 @@ struct Request {
   // each map's horizon. Mutually exclusive with files/folder.
   QStringList assetIds;
   QString folder, horizon;
+  paleo::strat::UnitSelection unitSelection;
   bool inferHorizons = true, normalizeFacies = true;
   QString microfaciesField;
   QString titleOverride;

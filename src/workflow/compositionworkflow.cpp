@@ -205,7 +205,8 @@ bool CompositionWorkflow::fuseFactors( const QString &horizon, const QStringList
   fusionExtra.insert( QStringLiteral( "horizon" ), horizon );
   fusionExtra.insert( QStringLiteral( "source_horizon" ), horizon );
   if ( horizon.startsWith( QStringLiteral( "agg-" ) ) )
-    fusionExtra.insert( QStringLiteral( "intervalId" ), horizon.mid( 4 ) );
+    fusionExtra.insert( QStringLiteral( "intervalId" ),
+                        horizon.mid( 4 ).section( QStringLiteral( "-s2-" ), 0, 0 ) );
   fusionExtra.insert( QStringLiteral( "method" ), QStringLiteral( "paleo:paleo_facies_fusion" ) );
   const QStringList fusionParents = registrar.parentVersionIdsFor( parentPaths );
   fusionExtra.insert( QStringLiteral( "evidence" ),

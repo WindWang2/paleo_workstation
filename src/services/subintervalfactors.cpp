@@ -1,5 +1,6 @@
 // 层：数据
 #include "subintervalfactors.h"
+#include "analysisunitcontext.h"
 
 #include "domain/litholexicon.h"
 #include "paleo_data/service.h"
@@ -658,16 +659,44 @@ bool queryProjectSeismicHorizonWindow( const QString &projectDir, const UnitSele
   paleo::data::DataService ds;
   if ( !openProjectStore( projectDir, ds, true, error ) )
     return false;
-  query.target.unitName.clear();
-  query.target.schemeId = sel.schemeId.toStdString();
-  query.target.revision = sel.revision.toStdString();
-  query.target.intervalId.value = sel.intervalId.toStdString();
+  if ( sel.isSecondaryInterval() )
+  {
+    const auto ids = resolveSecondaryHorizonIds( ds, sel );
+    if ( !ids )
+    {
+      if ( error )
+        *error = ids.message();
+      return false;
+    }
+    query.target.schemeId.clear();
+    query.target.revision.clear();
+    query.target.intervalId.value.clear();
+    query.target.topHorizonId = ids.value().first;
+    query.target.bottomHorizonId = ids.value().second;
+    const QString label = sel.displayName.isEmpty()
+                              ? ( sel.secondaryTop + QStringLiteral( "–" ) + sel.secondaryBottom )
+                              : sel.displayName;
+    query.target.unitName = label.toStdString();
+  }
+  else
+  {
+    query.target.unitName.clear();
+    query.target.schemeId = sel.schemeId.toStdString();
+    query.target.revision = sel.revision.toStdString();
+    query.target.intervalId.value = sel.intervalId.toStdString();
+  }
   std::string err;
   if ( !ds.readSeismicHorizonWindow( query, out, err, cancelled ) )
   {
     if ( error )
       *error = QString::fromStdString( err );
     return false;
+  }
+  if ( sel.isSecondaryInterval() )
+  {
+    out.schemeId = sel.schemeId.toStdString();
+    out.schemeRevision.value = sel.revision.toStdString();
+    out.intervalId.value = sel.intervalId.toStdString();
   }
   return true;
 }

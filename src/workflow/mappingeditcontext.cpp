@@ -446,6 +446,9 @@ QString MappingWorkbench::createBlankMap(const QString &horizon, QString *error,
     QDir(QFileInfo(path).absolutePath()).removeRecursively();
     return {};
   }
+  const auto activeUnit = m_as->unit();
+  const bool matchesActiveUnit = activeUnit.isValid() && horizon == paleo::strat::analysisLayerKey(activeUnit);
+  const QString displayUnit = matchesActiveUnit ? paleo::strat::unitDisplayPath(activeUnit) : horizon;
   QVariantMap extra{{"draft_id", draft},
                           {"working_path", relative},
                           {"facies", schema},
@@ -453,10 +456,14 @@ QString MappingWorkbench::createBlankMap(const QString &horizon, QString *error,
                           {"hierarchy_model", "shared-polygon-partition-v1"},
                           {"method", "manual-blank-map"},
                           {"display_mode", "micro_facies"}};
+  if (matchesActiveUnit) {
+    extra.insert(QStringLiteral("unit_display_name"), displayUnit);
+    extra.insert(QStringLiteral("strat_level"), activeUnit.isSecondaryInterval() ? 2 : 1);
+  }
   if (!boundary.isEmpty())
     extra.insert("initial_boundary", QVariantMap{{"layer", boundary.value("layer")}, {"name", boundary.value("name")},
         {"crs", boundary.value("crs")}, {"digest", QString::fromLatin1(boundary.value("digest").toByteArray())}});
-  const auto product = record(path, horizon, "edited_facies", tr("%1 新建古地理图").arg(horizon), "vector",
+  const auto product = record(path, horizon, "edited_facies", tr("%1 新建古地理图").arg(displayUnit), "vector",
                               {}, extra, error, "|layername=features", draft);
   if (product.isEmpty()) {
     QDir(QFileInfo(path).absolutePath()).removeRecursively();

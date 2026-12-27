@@ -94,6 +94,11 @@ void SourceSinkInspectorWidget::buildUi()
   } );
   root->addWidget( m_unitLabel );
 
+  m_bindCurrentUnitBtn = new QPushButton( tr( "新建/切换到当前地层源汇" ), this );
+  m_bindCurrentUnitBtn->setObjectName( QStringLiteral( "ssInspectorBindCurrentUnitBtn" ) );
+  m_bindCurrentUnitBtn->hide();
+  root->addWidget( m_bindCurrentUnitBtn );
+
   auto *quickRow = new QHBoxLayout();
   quickRow->setSpacing( tok.spacingXs );
   m_drawSourceBtn = new QPushButton( tr( "绘制源" ), this );
@@ -223,9 +228,17 @@ void SourceSinkInspectorWidget::wireSignals()
   {
     connect( m_controller, &SourceSinkDrawController::documentChanged,
              this, &SourceSinkInspectorWidget::refresh );
+    connect( m_controller, &SourceSinkDrawController::stratigraphicUnitChanged,
+             this, &SourceSinkInspectorWidget::refresh );
     connect( m_controller, &SourceSinkDrawController::editModeChanged,
              this, &SourceSinkInspectorWidget::updateActionStates );
   }
+  connect( m_bindCurrentUnitBtn, &QPushButton::clicked, this, [this] {
+    if ( !m_controller ) return;
+    const auto unit = m_controller->activeStratigraphicUnit();
+    if ( unit.isValid() )
+      (void)m_controller->createOrOpenForStratigraphicUnit( unit );
+  } );
   connect( m_drawSourceBtn, &QPushButton::clicked, this, [this] {
     if ( m_controller ) (void)m_controller->startDrawSource();
   } );
@@ -306,10 +319,29 @@ void SourceSinkInspectorWidget::refresh()
 {
   const bool hasDoc = m_controller && m_controller->workflow() &&
                       m_controller->workflow()->hasActiveDocument();
+  const auto activeUnit = m_controller ? m_controller->activeStratigraphicUnit()
+                                       : paleo::strat::UnitSelection{};
+  const QString activeKey = activeUnit.isValid() ? paleo::strat::layerToken( activeUnit ) : QString();
+  const QString activeLabel = activeUnit.isValid() ? stratigraphicDisplayPath( activeUnit ) : QString();
+  const QString activeBadge = activeUnit.isValid()
+                                  ? ( activeUnit.isSecondaryInterval() ? tr( "[二级]" ) : tr( "[一级]" ) )
+                                  : QString();
   if ( !hasDoc )
   {
     m_titleLabel->setText( tr( "未打开源汇系统" ) );
-    m_unitLabel->setText( tr( "可在功能区或工区数据中新建/打开源汇系统" ) );
+    if ( activeUnit.isValid() )
+    {
+      m_unitLabel->setText( tr( "当前选定地层：%1 %2（点击绘制或新建将绑定到此地层）" )
+                                .arg( activeBadge, activeLabel ) );
+      m_bindCurrentUnitBtn->setText( tr( "新建/打开 %1 源汇" ).arg( activeLabel ) );
+      m_bindCurrentUnitBtn->setEnabled( !m_readOnly && m_controller && !m_controller->isReadOnly() );
+      m_bindCurrentUnitBtn->show();
+    }
+    else
+    {
+      m_unitLabel->setText( tr( "可在顶部选择地层或在功能区/工区数据中新建或打开源汇系统" ) );
+      m_bindCurrentUnitBtn->hide();
+    }
     m_sourcesTree->clear();
     m_sinksTree->clear();
     m_provenanceCard->hide();
@@ -320,8 +352,29 @@ void SourceSinkInspectorWidget::refresh()
   const auto &doc = m_controller->workflow()->document();
   m_titleLabel->setText( doc.title.isEmpty() ? tr( "源汇系统" ) : doc.title );
   const QString unitText = doc.binding.unitPath.isEmpty() ? doc.binding.unitId : doc.binding.unitPath;
-  m_unitLabel->setText( tr( "%1 · 源 %2 / 汇 %3" )
-                            .arg( unitText ).arg( doc.sources.size() ).arg( doc.sinks.size() ) );
+  const QString levelBadge = doc.binding.stratLevel == 2 ? tr( "[二级]" )
+                             : doc.binding.stratLevel == 1 ? tr( "[一级]" )
+                             : tr( "[格架]" );
+  const bool mismatch = activeUnit.isValid() && doc.binding.unitId != activeKey;
+  if ( mismatch )
+  {
+    m_unitLabel->setText( tr( "⚠ %1 %2 · 源 %3 / 汇 %4（与当前选定地层 %5 %6 不一致）" )
+                              .arg( levelBadge, unitText )
+                              .arg( doc.sources.size() )
+                              .arg( doc.sinks.size() )
+                              .arg( activeBadge, activeLabel ) );
+    m_bindCurrentUnitBtn->setText( tr( "切换到当前地层：%1" ).arg( activeLabel ) );
+    m_bindCurrentUnitBtn->setEnabled( !m_readOnly && m_controller && !m_controller->isReadOnly() );
+    m_bindCurrentUnitBtn->show();
+  }
+  else
+  {
+    m_unitLabel->setText( tr( "%1 %2 · 源 %3 / 汇 %4" )
+                              .arg( levelBadge, unitText )
+                              .arg( doc.sources.size() )
+                              .arg( doc.sinks.size() ) );
+    m_bindCurrentUnitBtn->hide();
+  }
   refreshSources();
   refreshSinks();
   updateSourceDetailPanel();

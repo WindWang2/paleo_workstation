@@ -805,32 +805,6 @@ paleo::Result<QString> SourceSinkWorkflow::addSinkParts( const QVector<SinkPolyg
   return paleo::Result<QString>::ok( k.id );
 }
 
-paleo::Result<QStringList> SourceSinkWorkflow::importSinksFromSelectedFacies()
-{
-  const paleo::VoidResult wr = ensureWritable();
-  if ( !wr )
-    return paleo::Result<QStringList>::error( wr.code(), wr.message() );
-  if ( !m_hasDocument )
-    return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.no_document" ),
-                                              QStringLiteral( "请先新建或打开一个源汇系统" ) );
-  const QString dstCrs = m_doc.crsWkt.trimmed().isEmpty()
-                             ? DataCatalog::localGridCrsWkt()
-                             : m_doc.crsWkt;
-  const auto seedsRes = extractSinksFromSelectedFacies( m_canvasCtl, m_catalog, m_projectDir, dstCrs );
-  if ( !seedsRes )
-    return paleo::Result<QStringList>::error( seedsRes.code(), seedsRes.message() );
-  QStringList ids;
-  for ( const SelectedFaciesSinkSeed &seed : seedsRes.value() )
-  {
-    const auto addRes = addSinkParts( seed.parts, seed.name, seed.origin );
-    if ( !addRes )
-      return paleo::Result<QStringList>::error( addRes.code(), addRes.message() );
-    ids.append( addRes.value() );
-  }
-  emit statusMessage( QStringLiteral( "已从古地理图生成 %1 个汇" ).arg( ids.size() ) );
-  return paleo::Result<QStringList>::ok( std::move( ids ) );
-}
-
 int SourceSinkWorkflow::refreshSinkOriginStaleStates()
 {
   if ( !m_hasDocument || !m_catalog || !m_catalog->isOpen() )
@@ -957,8 +931,15 @@ paleo::Result<CommitResult> SourceSinkWorkflow::publishVersion( bool registerMap
   if ( registerMapExport )
   {
     QVariantMap context;
-    if ( !m_doc.binding.topHorizon.isEmpty() ) context.insert( QStringLiteral( "horizon" ), m_doc.binding.topHorizon );
-    if ( !m_doc.binding.unitPath.isEmpty() ) context.insert( QStringLiteral( "unitPath" ), m_doc.binding.unitPath );
+    if ( m_doc.binding.isStratigraphicUnit() )
+      context.insert( QStringLiteral( "horizon" ), m_doc.binding.analysisKey() );
+    else if ( !m_doc.binding.topHorizon.isEmpty() )
+      context.insert( QStringLiteral( "horizon" ), m_doc.binding.topHorizon );
+    if ( !m_doc.binding.unitPath.isEmpty() )
+    {
+      context.insert( QStringLiteral( "unitPath" ), m_doc.binding.unitPath );
+      context.insert( QStringLiteral( "unit_display_name" ), m_doc.binding.unitPath );
+    }
     QVariantMap entry{ { QStringLiteral( "kind" ), QStringLiteral( "source_sink_system" ) },
                        { QStringLiteral( "title" ), m_doc.title },
                        { QStringLiteral( "unitPath" ), m_doc.binding.unitPath },

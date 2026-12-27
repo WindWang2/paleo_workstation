@@ -36,6 +36,7 @@ add_library(paleo_domain_obj OBJECT
   src/domain/seismic/timedepthmodel.cpp
   src/domain/sequenceframework.cpp                  # 方向28：层序格架模型（单元/标志层 + JSON）
   src/domain/sourcesink/sourcesinksystem.cpp        # 源汇系统领域模型（点+方位属性、汇面、格架绑定）
+  src/domain/sourcesink/sourcesinkbinding.cpp       # 源汇系统两级地震层段绑定与序列化
   src/domain/frameworkdiagnostics.cpp               # 方向28：格架一致性诊断（悬空/空洞/重名/无归属）
   src/domain/seismic/sectionwellprojector.cpp
   src/domain/singlefactordef.cpp                    # m2：单因素定义注册表（自 services 下沉 Pure Core）

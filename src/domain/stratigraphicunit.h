@@ -91,6 +91,11 @@ UnitSelection fromMap( const QVariantMap &map );
 // 调用方不得再自行拆分「T70–T71」字符串。
 QString analysisLayerKey( const UnitSelection &selection, const QString &legacyHorizon = {} );
 
+// 人类可读的一级/二级层段显示路径：
+//   · 一级：displayName（回退 topBoundary–bottomBoundary / intervalId）
+//   · 二级：parentLabel / shortSecondaryTop–shortSecondaryBottom（避免裸哈希键出现在界面）
+QString unitDisplayPath( const UnitSelection &selection );
+
 } // namespace paleo::strat
 
 Q_DECLARE_METATYPE( paleo::strat::UnitSelection )

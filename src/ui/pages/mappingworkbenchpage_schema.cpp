@@ -156,7 +156,11 @@ QVariantList MappingWorkbenchPage::faciesRows() const {
 void MappingWorkbenchPage::setHorizon(const QString &h) {
   if (m_horizon == h)
     return;
-  if (m_faciesDirty) m_faciesDrafts[m_horizon] = faciesRows();
+  if (m_faciesDirty) {
+    m_faciesDrafts[m_horizon] = faciesRows();
+    if (m_workbench && m_workbench->analysisUnit().isValid())
+      m_faciesDraftUnits[m_horizon] = m_workbench->analysisUnit();
+  }
   m_horizon = h; emit horizonChanged(h);
   m_evidenceSnapshotOwned = false; m_evidenceSnapshot.clear();
   // 层位切换后反查结果属于旧层位上下文——清空，避免双击定位错层。
@@ -202,7 +206,7 @@ void MappingWorkbenchPage::wireFaciesUpdates() {
           });
   connect(m_workbench, &MappingWorkbench::catalogBound, this, [this] {
     // 换工程前 resolveFaciesDrafts 已问过；取消不会走到重新绑定。
-    m_faciesDrafts.clear(); m_faciesDirty = false;
+    m_faciesDrafts.clear(); m_faciesDraftUnits.clear(); m_faciesDirty = false;
     const auto horizon = m_horizon; m_horizon.clear(); setHorizon(horizon);
   });
 }
@@ -226,8 +230,11 @@ static paleo::strat::UnitSelection unitForDraftHorizon(
 bool MappingWorkbenchPage::resolveFaciesDrafts() {
   if (!m_facies)
     return true;
-  if (m_faciesDirty)
+  if (m_faciesDirty) {
     m_faciesDrafts.insert(m_horizon, faciesRows());
+    if (m_workbench && m_workbench->analysisUnit().isValid())
+      m_faciesDraftUnits.insert(m_horizon, m_workbench->analysisUnit());
+  }
   if (m_faciesDrafts.isEmpty())
     return true;
   const auto choice = PaleoNotify::askSaveDiscard(
@@ -245,8 +252,9 @@ bool MappingWorkbenchPage::resolveFaciesDrafts() {
   for (const auto &horizon : horizons) {
     if (m_horizon != horizon)
       setHorizon(horizon);
-    // 草稿可能属于非当前层段：保存前临时切换工作台分析单元（验证按单元键）。
-    const auto unit = unitForDraftHorizon(activeUnit, horizon);
+    // 草稿可能属于非当前层段：保存前优先使用采集草稿时记录的精确单元（支持二级层段），否则回退解析。
+    const auto savedUnit = m_faciesDraftUnits.value(horizon);
+    const auto unit = savedUnit.isValid() ? savedUnit : unitForDraftHorizon(activeUnit, horizon);
     const bool switched = unit.isValid() && !(unit == activeUnit);
     if (switched)
       m_workbench->setAnalysisUnit(unit);

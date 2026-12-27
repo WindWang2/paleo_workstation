@@ -4,6 +4,7 @@
 #include "notifications/paleonotify.h"
 
 #include "../catalog/datacatalog.h"
+#include "../catalog/sourcesinkstore.h"
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/sourcesinklayerops.h"
 
@@ -177,6 +178,51 @@ bool SourceSinkDrawController::isReadOnly() const
   return !m_wf || m_wf->isReadOnly();
 }
 
+void SourceSinkDrawController::setStratigraphicUnitProvider(
+    std::function<paleo::strat::UnitSelection()> provider )
+{
+  m_stratUnitProvider = std::move( provider );
+  emit stratigraphicUnitChanged();
+}
+
+paleo::strat::UnitSelection SourceSinkDrawController::activeStratigraphicUnit() const
+{
+  return m_stratUnitProvider ? m_stratUnitProvider() : paleo::strat::UnitSelection{};
+}
+
+void SourceSinkDrawController::onActiveStratigraphicUnitChanged(
+    const paleo::strat::UnitSelection &unit )
+{
+  if ( unit.isValid() && m_wf && m_wf->catalog() && !m_wf->projectDir().isEmpty() )
+  {
+    const QString unitKey = paleo::strat::layerToken( unit );
+    if ( m_wf->hasActiveDocument() && m_wf->document().binding.unitId == unitKey )
+    {
+      emit documentChanged();
+      emit stratigraphicUnitChanged();
+      return;
+    }
+    if ( !m_wf->isDirty() )
+    {
+      SourceSinkStore store( m_wf->catalog(), m_wf->projectDir() );
+      const QString existingId = store.assetIdForUnit( unitKey );
+      if ( !existingId.isEmpty() )
+      {
+        stopDrawing();
+        leaveEditMode();
+        (void)openAsset( existingId );
+      }
+      else if ( m_wf->hasActiveDocument() )
+      {
+        stopDrawing();
+        leaveEditMode();
+        m_wf->closeActiveDocumentIfClean();
+      }
+    }
+  }
+  emit stratigraphicUnitChanged();
+}
+
 void SourceSinkDrawController::setFrameworkUnitProvider( std::function<QString()> provider )
 {
   m_unitProvider = std::move( provider );
@@ -192,6 +238,21 @@ void SourceSinkDrawController::setOriginJumpHandler(
     std::function<void( const QString &, const QString &, const QPointF &, double )> handler )
 {
   m_originJumpHandler = std::move( handler );
+}
+
+paleo::VoidResult SourceSinkDrawController::createOrOpenForStratigraphicUnit(
+    const paleo::strat::UnitSelection &unit )
+{
+  if ( !m_wf )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
+                                     QStringLiteral( "源汇工作流未初始化" ) );
+  const paleo::VoidResult res = m_wf->createOrOpenForStratigraphicUnit( unit );
+  if ( res )
+  {
+    (void)refreshOriginStaleStates();
+    (void)enterEditMode();
+  }
+  return res;
 }
 
 paleo::VoidResult SourceSinkDrawController::createOrOpenForUnit( const QString &unitId )
@@ -634,10 +695,22 @@ QString SourceSinkDrawController::chooseFrameworkUnitInteractive( QWidget *paren
 
 bool SourceSinkDrawController::ensureFrameworkAndDocument( QWidget *parent )
 {
+  const paleo::strat::UnitSelection activeUnit = activeStratigraphicUnit();
+  if ( activeUnit.isValid() )
+  {
+    const paleo::VoidResult res = createOrOpenForStratigraphicUnit( activeUnit );
+    if ( !res )
+    {
+      PaleoNotify::warning( parent, tr( "源汇系统" ), res.message() );
+      emit statusMessage( res.message() );
+      return false;
+    }
+    return true;
+  }
   if ( !m_wf || !m_wf->hasFramework() )
   {
-    const QString msg = tr( "当前工程还没有地层格架，请先在「地层对比 / 地层格架」中创建地层格架并划分单元。" );
-    PaleoNotify::information( parent, tr( "需要先建立地层格架" ), msg );
+    const QString msg = tr( "请先在顶部选择地震层段（一级/二级），或在「地层对比 / 地层格架」中创建地层格架并划分单元。" );
+    PaleoNotify::information( parent, tr( "需要先选定地层" ), msg );
     emit statusMessage( msg );
     return false;
   }

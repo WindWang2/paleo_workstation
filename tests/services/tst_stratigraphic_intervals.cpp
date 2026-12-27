@@ -7,6 +7,7 @@
 #include <QLockFile>
 #include <paleo_data/service.h>
 #include "../../src/domain/stratigraphicunit.h"
+#include "../../src/services/analysisunitcontext.h"
 #include "../../src/services/stratigraphicsubintervals.h"
 #include "../../src/linkage/unitselectionbridge.h"
 #include "../../src/linkage/selectioncontext.h"
@@ -289,6 +290,82 @@ private slots:
     QVERIFY( none.items.isEmpty() );
   }
 
+  void resolvesSecondaryHorizonIdsAndValidatesSeismicGeometry()
+  {
+    QTemporaryDir project;
+    QVERIFY( project.isValid() );
+    const auto root = paleo::area_model::directory( project.path() );
+    paleo::data::StratigraphicScheme committed;
+    {
+      paleo::data::DataService ds;
+      std::string error;
+      QVERIFY2( ds.createProject( root.toStdString(), "HY", error ), error.c_str() );
+
+      const QString srcDir = project.filePath( QStringLiteral( "src" ) );
+      QVERIFY( QDir().mkpath( srcDir + QStringLiteral( "/horizon_charisma" ) ) );
+      auto importHor = [&]( const QString &rel, double twtBase, long long &hid ) {
+        const QString fullPath = srcDir + rel;
+        QFile f( fullPath );
+        QVERIFY( f.open( QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text ) );
+        const QString line1 = QStringLiteral( "INLINE :   100 XLINE :   200    1000.0   2000.0   %1\n" )
+                                  .arg( twtBase, 0, 'f', 2 );
+        const QString line2 = QStringLiteral( "INLINE :   102 XLINE :   204    1010.0   2020.0   %1\n" )
+                                  .arg( twtBase + 5.0, 0, 'f', 2 );
+        f.write( line1.toUtf8() );
+        f.write( line2.toUtf8() );
+        f.close();
+        paleo::data::ImportOptions opts;
+        opts.copySources = false;
+        paleo::data::ImportReport rep;
+        QVERIFY2( ds.importFile( fullPath.toStdString(), opts, rep, error ), error.c_str() );
+        std::vector<paleo::data::DataEntry> entries;
+        QVERIFY2( ds.listData( "horizons", 0, entries, error ), error.c_str() );
+        const QString targetName = QFileInfo( fullPath ).completeBaseName();
+        hid = 0;
+        for ( const auto &e : entries )
+          if ( QString::fromUtf8( e.name.c_str() ).compare( targetName, Qt::CaseInsensitive ) == 0 )
+            hid = e.id;
+        QVERIFY2( hid > 0, qPrintable( targetName ) );
+      };
+      long long l1TopId = 0, l1BotId = 0, l2TopId = 0, l2BotId = 0;
+      importHor( QStringLiteral( "/T70" ), 2700.0, l1TopId );
+      importHor( QStringLiteral( "/T72" ), 2900.0, l1BotId );
+      importHor( QStringLiteral( "/horizon_charisma/(70-72)1_charisma" ), 2750.0, l2TopId );
+      importHor( QStringLiteral( "/horizon_charisma/(70-72)7_charisma" ), 2820.0, l2BotId );
+      QVERIFY( l2TopId > 0 && l2BotId > 0 && l2TopId != l2BotId );
+
+      auto draft = draftScheme( "default", "HY", { QStringLiteral( "T70" ), QStringLiteral( "T72" ) }, tops() );
+      for ( auto &b : draft.boundaries )
+      {
+        if ( b.name == "T70" ) b.seismicHorizonResourceId = l1TopId;
+        if ( b.name == "T72" ) b.seismicHorizonResourceId = l1BotId;
+      }
+      std::vector<paleo::data::FrameworkIssue> issues;
+      QVERIFY2( ds.commitStratigraphicScheme( draft, {}, committed, issues, error ), error.c_str() );
+
+      UnitSelection l2 = makeSelection( committed, QString::fromStdString( committed.intervals.front().id.value ) );
+      l2.secondaryTop = QStringLiteral( "(70-72)1_charisma" );
+      l2.secondaryBottom = QStringLiteral( "(70-72)7_charisma" );
+      QVERIFY( l2.isValid() );
+
+      const auto resolved = resolveSecondaryHorizonIds( ds, l2 );
+      QVERIFY2( resolved.hasValue(), qPrintable( resolved.message() ) );
+      QCOMPARE( resolved.value().first, l2TopId );
+      QCOMPARE( resolved.value().second, l2BotId );
+
+      UnitSelection missing = l2;
+      missing.secondaryBottom = QStringLiteral( "(70-72)99_charisma" );
+      QVERIFY( !resolveSecondaryHorizonIds( ds, missing ).hasValue() );
+
+      QString geoErr;
+      QVERIFY2( analysisUnitGeometryCurrentFor( project.path(), l2,
+                                                AnalysisGeometryDependency::SeismicSurface, 0, &geoErr ),
+                qPrintable( geoErr ) );
+      QVERIFY( !analysisUnitGeometryCurrentFor( project.path(), l2,
+                                                AnalysisGeometryDependency::WellRange, 1, &geoErr ) );
+      QVERIFY( !geoErr.isEmpty() );
+    }
+  }
 };
 
 #include "../support/paleo_qtest_batch.h"

@@ -27254,6 +27254,11 @@ PDF：%3
             <translation>Well order, link overrides, or the depth domain could not be written. Retry saving before closing or switching projects?</translation>
         </message>
         <message>
+            <location filename="../../src/ui/paleomainwindow_wellsectiontabs.cpp" line="130" />
+            <source>剖面「%1」的井序、连线改接或深度域未能写入磁盘。关闭标签前是否重试保存？</source>
+            <translation>Well order, link overrides, or the depth domain for section &quot;%1&quot; could not be written. Retry saving before closing the tab?</translation>
+        </message>
+        <message>
             <location filename="../../src/ui/paleomainwindow_timedepth.cpp" line="124" />
             <source>井</source>
             <translation>Well</translation>

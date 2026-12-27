@@ -162,8 +162,12 @@ bool wellHeadRows(const QVector<VdbWireRecord> &records, QVector<WellHeadRow> *r
     row.coordinateSystem = recordText(record, QLatin1String("Horizontal_coordinate_system"));
     row.hasKb = optionalNumber(record, "KB", &row.kb, kDepthDecimals);
     row.hasTd = optionalNumber(record, "Drilled_MD", &row.td, kDepthDecimals);
-    row.hasBottom = optionalNumber(record, "Bottom_X", &row.bottomX, kCoordinateDecimals) &&
-                    optionalNumber(record, "Bottom_Y", &row.bottomY, kCoordinateDecimals);
+    // Bottom_X/Y 的哨兵判定精度必须与写出精度一致（kDepthDecimals=2，见 wellHeadTable /
+    // 上传线）：按坐标精度（6 位）判定会把 -999.004 这样的值放行，写出时按 2 位截成
+    // "-999"，读回被井表解析器归空——底坐标静默丢失。按写出精度判定时这类值当缺失，
+    // 不留下 hasBottom=true 的假值。
+    row.hasBottom = optionalNumber(record, "Bottom_X", &row.bottomX, kDepthDecimals) &&
+                    optionalNumber(record, "Bottom_Y", &row.bottomY, kDepthDecimals);
     *rows << row;
   }
   return !rows->isEmpty();

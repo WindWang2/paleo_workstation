@@ -15,6 +15,7 @@
 #include "../domain/importrows.h"   // FolderPreviewRow / FolderRowResult（T22 静态面，W2 下沉 domain）
 #include "notifications/paleonotify.h"
 #include "paleodockwidget.h" // #282 maybeSaveProject 询问三选一（SaveChoice）
+#include "workspacedockdocuments.h" // wireWellSectionDocumentHost 的 Host 嵌套类型（#1650/#1660）
 #include "../qgis/commandlocatorentry.h"   // Ctrl+K 命令过滤器数据行（无 QGIS 依赖）
 #include "../services/seismictaskservice.h" // m_seismicTaskSvc 的完整类型（非拥有指针）
 
@@ -638,7 +639,17 @@ public:
     bool bindWellSectionStores(PaleoProjectStore *store, QString *boundPath);
     // UIS-D01：连井剖面即时保存失败要可见，并纳入 maybeSaveProject。
     bool saveWellSectionEdits(QString *error = nullptr);
+    // #1650：按 panel + sectionId 落库核心（独立标签与默认 dock 共用）。
+    bool writeWellSectionEdits(WellSectionPanel *panel, const QString &sectionId,
+                               QString *error = nullptr);
     bool resolveWellSectionEdits(bool *discardChosen = nullptr);
+    // #1650：独立剖面标签关闭否决——脏（保存失败未清）时询问重试/放弃/取消。
+    bool resolveWellSectionTabClose(const QString &docId);
+    // #1660：well_section:<id> 会话恢复——校验节后交由 openWellSectionTab 重开。
+    bool canRestoreWellSectionTab(const QString &sectionId) const;
+    bool openWellSectionTabDocument(const QString &docId);
+    // #1650/#1660：把 well_section:<id> 的恢复/打开/关闭否决包进中央文档宿主。
+    void wireWellSectionDocumentHost(WorkspaceDockDocuments::Host &host);
     void wireWellSectionDataTreeAndCommands(QTimer *debounce);
     void refreshWellSectionDataTreeAndFootprints();
     void openWellSectionTab(const QString &sectionId);

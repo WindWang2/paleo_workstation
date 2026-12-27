@@ -1,6 +1,8 @@
 // 层：数据
 #include "vdb3dfaultrecords.h"
 
+#include "../domain/wellnumeric.h"
+
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -16,11 +18,11 @@
 namespace paleo::io::vdbrecords {
 namespace {
 
+// 空值哨兵复用全工程统一词表（domain/wellnumeric.h：-99999 / -999.25 / -9999 / -999），
+// 精确匹配口径与井表解析一致：词表不全（如漏 -999.0）会把空值点当真实断层点放进构网。
 bool isNullSentinel(double v)
 {
-  return std::abs(v + 999.25) <= 1e-6 ||
-         std::abs(v + 9999.0) <= 1e-6 ||
-         std::abs(v + 99999.0) <= 1e-6;
+  return paleo::wellnumeric::isNull(v);
 }
 
 bool readNumber(const QJsonValue &val, double *out, bool *wasSentinel)

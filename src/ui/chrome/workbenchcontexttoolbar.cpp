@@ -458,7 +458,7 @@ void WorkbenchContextToolbar::buildSpatialToolGroup(
                      "edit.facies.paint", "edit.facies.merge"}));
   addGroup(tr("源汇"), QStringLiteral("workbenchSourceSinkMenuBtn"),
            takeActs({"compose.sourcesink.drawSource", "compose.sourcesink.drawSink",
-                     "compose.sourcesink.editAzimuth"}),
+                     "compose.sourcesink.importSinkFromFacies", "compose.sourcesink.editAzimuth"}),
            takeActs({"edit.topological", "edit.crossLayerTopo"}));
 
   for (auto it = editById.cbegin(); it != editById.cend(); ++it)

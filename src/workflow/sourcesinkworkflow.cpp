@@ -4,11 +4,16 @@
 #include "../catalog/datacatalog.h"
 #include "../catalog/frameworkstore.h"
 #include "../catalog/sourcesinkstore.h"
+#include "../qgis/sourcesinkfaciesimport.h"
 #include "../qgis/sourcesinklayerops.h"
 #include "../qgis/sourcesinknativesession.h"
+#include "../services/jsonsidecar.h"
 
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QSet>
 #include <QVariantMap>
 #include <cmath>
 
@@ -23,12 +28,30 @@ SourceSinkWorkflow::SourceSinkWorkflow( QObject *parent )
            this, &SourceSinkWorkflow::syncDocumentFromLiveSession );
 }
 
+void SourceSinkWorkflow::setEditingService( QgisEditingService *editingSvc )
+{
+  m_editingSvc = editingSvc;
+  if ( m_nativeSession )
+    m_nativeSession->setEditingService( editingSvc );
+}
+
 void SourceSinkWorkflow::bindProject( DataCatalog *catalog, const QString &projectDir )
 {
+  if ( m_catalogConn )
+  {
+    disconnect( m_catalogConn );
+    m_catalogConn = {};
+  }
   if ( m_nativeSession )
     m_nativeSession->detach( false );
   m_catalog = catalog;
   m_projectDir = projectDir;
+  if ( m_catalog )
+  {
+    m_catalogConn = connect( m_catalog, &DataCatalog::changed, this, [this]() {
+      (void)refreshSinkOriginStaleStates();
+    } );
+  }
   m_hasDocument = false;
   m_activeAssetId.clear();
   m_workingCopyPath.clear();
@@ -39,18 +62,30 @@ void SourceSinkWorkflow::bindProject( DataCatalog *catalog, const QString &proje
 
 paleo::VoidResult SourceSinkWorkflow::setReadOnly( bool readOnly )
 {
+  const bool wasReadOnly = isReadOnly();
   m_readOnly = readOnly;
-  if ( !m_nativeSession )
-    return paleo::VoidResult::ok( {} );
-  const paleo::VoidResult r = m_nativeSession->setReadOnly( isReadOnly() );
-  if ( !r )
+  if ( m_nativeSession )
   {
-    // 刷盘失败时图层无法真正锁定为只读：回退工作流只读意图，
-    // 保持 工作流/会话/图层 三者状态一致，避免“声称只读但数据仍可写”。
-    m_readOnly = !readOnly;
-    emit statusMessage( r.message() );
+    const paleo::VoidResult r = m_nativeSession->setReadOnly( isReadOnly() );
+    if ( !r )
+    {
+      // 刷盘失败时图层无法真正锁定为只读：回退工作流只读意图，保持三者一致。
+      m_readOnly = !readOnly;
+      emit statusMessage( r.message() );
+      return r;
+    }
   }
-  return r;
+  if ( wasReadOnly && !isReadOnly() && m_hasDocument && !m_workingCopyPath.isEmpty() )
+  {
+    if ( SourceSinkStore::needsWorkingCopyUpgrade( m_workingCopyPath ) )
+    {
+      if ( m_nativeSession && m_nativeSession->isAttached() )
+        m_nativeSession->detach( false );
+      if ( upgradeWorkingCopyIfNeeded() && m_autoSyncLayers )
+        (void)syncWorkingCopyToLayers();
+    }
+  }
+  return paleo::VoidResult::ok( {} );
 }
 
 bool SourceSinkWorkflow::isReadOnly() const
@@ -135,6 +170,16 @@ bool samePoint( const QPointF &a, const QPointF &b )
   return std::abs( a.x() - b.x() ) <= 1e-6 && std::abs( a.y() - b.y() ) <= 1e-6;
 }
 
+bool sameRing( const QPolygonF &a, const QPolygonF &b )
+{
+  if ( a.size() != b.size() )
+    return false;
+  for ( int i = 0; i < a.size(); ++i )
+    if ( !samePoint( a[i], b[i] ) )
+      return false;
+  return true;
+}
+
 bool sameDocumentContent( const SystemDocument &a, const SystemDocument &b )
 {
   if ( a.title != b.title || a.sources.size() != b.sources.size() || a.sinks.size() != b.sinks.size() )
@@ -154,17 +199,39 @@ bool sameDocumentContent( const SystemDocument &a, const SystemDocument &b )
   {
     const auto &ka = a.sinks[i];
     const auto &kb = b.sinks[i];
-    if ( ka.id != kb.id || ka.name != kb.name || ka.polygon.size() != kb.polygon.size() ||
+    const auto pa = effectiveSinkParts( ka );
+    const auto pb = effectiveSinkParts( kb );
+    if ( ka.id != kb.id || ka.name != kb.name || pa.size() != pb.size() ||
          ka.linkId != kb.linkId || ka.note != kb.note ||
-         ka.fillColorHex != kb.fillColorHex || ka.strokeColorHex != kb.strokeColorHex )
+         ka.fillColorHex != kb.fillColorHex || ka.strokeColorHex != kb.strokeColorHex ||
+         ka.origin.kind != kb.origin.kind || ka.origin.mapAssetId != kb.origin.mapAssetId ||
+         ka.origin.mapVersionId != kb.origin.mapVersionId ||
+         ka.origin.featureUid != kb.origin.featureUid )
       return false;
-    for ( int j = 0; j < ka.polygon.size(); ++j )
-      if ( !samePoint( ka.polygon[j], kb.polygon[j] ) )
+    for ( int p = 0; p < pa.size(); ++p )
+    {
+      if ( !sameRing( pa[p].exterior, pb[p].exterior ) || pa[p].holes.size() != pb[p].holes.size() )
         return false;
+      for ( int h = 0; h < pa[p].holes.size(); ++h )
+        if ( !sameRing( pa[p].holes[h], pb[p].holes[h] ) )
+          return false;
+    }
   }
   return true;
 }
 } // namespace
+
+paleo::VoidResult SourceSinkWorkflow::upgradeWorkingCopyIfNeeded()
+{
+  if ( isReadOnly() || !m_hasDocument || m_workingCopyPath.isEmpty() )
+    return paleo::VoidResult::ok( {} );
+  if ( !SourceSinkStore::needsWorkingCopyUpgrade( m_workingCopyPath ) )
+    return paleo::VoidResult::ok( {} );
+  m_doc.schemaVersion = kSchemaVersion;
+  if ( m_autoSyncLayers )
+    (void)removeFromProject( m_doc.binding.unitId, m_canvasCtl );
+  return SourceSinkStore::writeGpkg( m_workingCopyPath, m_doc );
+}
 
 void SourceSinkWorkflow::syncDocumentFromLiveSession()
 {
@@ -176,6 +243,7 @@ void SourceSinkWorkflow::syncDocumentFromLiveSession()
     return;
   m_doc.sources = std::move( liveSrc );
   m_doc.sinks = std::move( liveSnk );
+  (void)refreshSinkOriginStaleStates();
   setDirty( true );
   emit documentChanged();
 }
@@ -188,7 +256,7 @@ paleo::VoidResult SourceSinkWorkflow::flushWorkingCopy()
   if ( m_nativeSession && m_nativeSession->isAttached() )
   {
     syncDocumentFromLiveSession();
-    return m_nativeSession->flushToGpkg( true );
+    return m_nativeSession->flushToGpkg( false );
   }
   return persistWorkingCopy();
 }
@@ -338,8 +406,10 @@ paleo::VoidResult SourceSinkWorkflow::openAsset( const QString &assetId )
       m_activeAssetId = assetId;
       m_workingCopyPath = workingPath;
       m_hasDocument = true;
+      (void)upgradeWorkingCopyIfNeeded();
       if ( m_autoSyncLayers )
         (void)syncWorkingCopyToLayers();
+      (void)refreshSinkOriginStaleStates();
       setDirty( true );
       emit documentChanged();
       emit statusMessage( QStringLiteral( "已恢复未提交的源汇系统工作副本：%1" ).arg( m_doc.title ) );
@@ -369,11 +439,19 @@ paleo::VoidResult SourceSinkWorkflow::openAsset( const QString &assetId )
         return pr;
       }
     }
-    else if ( m_autoSyncLayers )
+    else
     {
-      (void)syncWorkingCopyToLayers();
+      const paleo::VoidResult up = upgradeWorkingCopyIfNeeded();
+      if ( !up )
+      {
+        m_hasDocument = false;
+        return up;
+      }
+      if ( m_autoSyncLayers )
+        (void)syncWorkingCopyToLayers();
     }
   }
+  (void)refreshSinkOriginStaleStates();
   setDirty( false );
   emit documentChanged();
   emit statusMessage( QStringLiteral( "已打开源汇系统：%1" ).arg( m_doc.title ) );
@@ -693,6 +771,16 @@ paleo::VoidResult SourceSinkWorkflow::updateSourceAttributes( const QString &sou
 paleo::Result<QString> SourceSinkWorkflow::addSink( const QPolygonF &localPolygon, const QString &name,
                                                     const QString &linkId, const QString &note )
 {
+  return addSinkParts( { SinkPolygonPart{ closedRing( localPolygon ), {} } },
+                       name, {}, linkId, note );
+}
+
+paleo::Result<QString> SourceSinkWorkflow::addSinkParts( const QVector<SinkPolygonPart> &localParts,
+                                                         const QString &name,
+                                                         const SinkOriginProvenance &origin,
+                                                         const QString &linkId,
+                                                         const QString &note )
+{
   const paleo::VoidResult wr = ensureWritable();
   if ( !wr )
     return paleo::Result<QString>::error( wr.code(), wr.message() );
@@ -702,7 +790,8 @@ paleo::Result<QString> SourceSinkWorkflow::addSink( const QPolygonF &localPolygo
   SinkFeature k;
   k.id = nextSinkId( m_doc );
   k.name = name.trimmed().isEmpty() ? QStringLiteral( "汇 %1" ).arg( m_doc.sinks.size() + 1 ) : name.trimmed();
-  k.polygon = closedRing( localPolygon );
+  setSinkParts( &k, localParts );
+  k.origin = origin;
   k.linkId = linkId.trimmed();
   k.note = note.trimmed();
 
@@ -711,6 +800,11 @@ paleo::Result<QString> SourceSinkWorkflow::addSink( const QPolygonF &localPolygo
     return paleo::Result<QString>::error( vr.code(), vr.message() );
 
   m_doc.sinks.append( k );
+  const bool needSchemaUpgrade =
+      origin.isPaleogeographicMap() && m_nativeSession && m_nativeSession->isAttached() &&
+      !m_nativeSession->hasSinkProvenanceFields();
+  if ( needSchemaUpgrade )
+    m_nativeSession->detach( false );
   const paleo::VoidResult pr = ( m_autoSyncLayers && m_nativeSession && m_nativeSession->isAttached() )
       ? m_nativeSession->addSinkFeature( k )
       : persistWorkingCopy();
@@ -723,6 +817,71 @@ paleo::Result<QString> SourceSinkWorkflow::addSink( const QPolygonF &localPolygo
   emit documentChanged();
   emit statusMessage( QStringLiteral( "已添加汇多边形 %1" ).arg( k.name ) );
   return paleo::Result<QString>::ok( k.id );
+}
+
+paleo::Result<QStringList> SourceSinkWorkflow::importSinksFromSelectedFacies()
+{
+  const paleo::VoidResult wr = ensureWritable();
+  if ( !wr )
+    return paleo::Result<QStringList>::error( wr.code(), wr.message() );
+  if ( !m_hasDocument )
+    return paleo::Result<QStringList>::error( QStringLiteral( "sourcesink.no_document" ),
+                                              QStringLiteral( "请先新建或打开一个源汇系统" ) );
+  const QString dstCrs = m_doc.crsWkt.trimmed().isEmpty()
+                             ? DataCatalog::localGridCrsWkt()
+                             : m_doc.crsWkt;
+  const auto seedsRes = extractSinksFromSelectedFacies( m_canvasCtl, m_catalog, m_projectDir, dstCrs );
+  if ( !seedsRes )
+    return paleo::Result<QStringList>::error( seedsRes.code(), seedsRes.message() );
+  QStringList ids;
+  for ( const SelectedFaciesSinkSeed &seed : seedsRes.value() )
+  {
+    const auto addRes = addSinkParts( seed.parts, seed.name, seed.origin );
+    if ( !addRes )
+      return paleo::Result<QStringList>::error( addRes.code(), addRes.message() );
+    ids.append( addRes.value() );
+  }
+  emit statusMessage( QStringLiteral( "已从古地理图生成 %1 个汇" ).arg( ids.size() ) );
+  return paleo::Result<QStringList>::ok( std::move( ids ) );
+}
+
+int SourceSinkWorkflow::refreshSinkOriginStaleStates()
+{
+  if ( !m_hasDocument || !m_catalog || !m_catalog->isOpen() )
+    return 0;
+  QSet<QString> removedIds;
+  bool readable = false;
+  const auto recycled = paleo::readJsonFile(
+      paleo::dataopsSidecarPath( m_catalog, QStringLiteral( "recycle_bin.json" ) ),
+      "sourcesink recycle", &readable ).object();
+  if ( readable )
+  {
+    for ( const auto &v : recycled.value( QStringLiteral( "removed" ) ).toArray() )
+      removedIds.insert( v.toObject().value( QStringLiteral( "assetId" ) ).toString() );
+  }
+  bool anyChanged = false;
+  int staleCount = 0;
+  for ( SinkFeature &k : m_doc.sinks )
+  {
+    if ( !k.origin.isPaleogeographicMap() )
+      continue;
+    const CatalogAsset asset = m_catalog->assetById( k.origin.mapAssetId );
+    const CatalogVersion cur = asset.id.isEmpty() ? CatalogVersion() : m_catalog->currentVersion( asset.id );
+    const bool exists = !asset.id.isEmpty() && !removedIds.contains( asset.id ) && !cur.id.isEmpty();
+    const QString curTitle = cur.extra.value( QStringLiteral( "title" ), asset.displayName ).toString();
+    if ( refreshSinkOrigin( &k, cur.id, curTitle, exists ) )
+    {
+      anyChanged = true;
+      if ( !isReadOnly() && m_autoSyncLayers && m_nativeSession &&
+           m_nativeSession->isAttached() && m_nativeSession->hasSinkProvenanceFields() )
+        (void)m_nativeSession->updateSinkProvenance( k.id, k.origin );
+    }
+    if ( k.origin.originStale )
+      ++staleCount;
+  }
+  if ( anyChanged )
+    emit documentChanged();
+  return staleCount;
 }
 
 paleo::VoidResult SourceSinkWorkflow::removeFeature( const QString &featureId )

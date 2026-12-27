@@ -49,6 +49,14 @@ const SourceFeature *findSource( const SystemDocument &doc, const QString &id )
       return &s;
   return nullptr;
 }
+
+const SinkFeature *findSink( const SystemDocument &doc, const QString &id )
+{
+  for ( const SinkFeature &k : doc.sinks )
+    if ( k.id == id )
+      return &k;
+  return nullptr;
+}
 } // namespace
 
 SourceSinkInspectorWidget::SourceSinkInspectorWidget( SourceSinkDrawController *controller,
@@ -94,10 +102,13 @@ void SourceSinkInspectorWidget::buildUi()
   m_drawSinkBtn->setObjectName( QStringLiteral( "ssInspectorDrawSinkBtn" ) );
   m_importSeismicBtn = new QPushButton( tr( "引入源点" ), this );
   m_importSeismicBtn->setObjectName( QStringLiteral( "ssInspectorImportSeismicBtn" ) );
+  m_importFaciesBtn = new QPushButton( tr( "从古地理图取汇" ), this );
+  m_importFaciesBtn->setObjectName( QStringLiteral( "ssInspectorImportFaciesBtn" ) );
   quickRow->addWidget( m_drawSourceBtn );
   quickRow->addWidget( m_drawSinkBtn );
   quickRow->addWidget( m_importSeismicBtn );
   root->addLayout( quickRow );
+  root->addWidget( m_importFaciesBtn );
 
   // ---- 2. 源列表 + 内联方位编辑 + 溯源卡片 ----
   m_sourcesTree = new QTreeWidget( this );
@@ -167,10 +178,17 @@ void SourceSinkInspectorWidget::buildUi()
   m_sinksTree->setRootIsDecorated( false );
   m_sinksTree->setAlternatingRowColors( true );
   m_sinksTree->setMaximumHeight( 120 );
-  m_sinksTree->setHeaderLabels( { tr( "汇名称" ), tr( "顶点数" ) } );
+  m_sinksTree->setHeaderLabels( { tr( "汇名称" ), tr( "形态" ), tr( "来源" ) } );
   m_sinksTree->header()->setSectionResizeMode( 0, QHeaderView::Stretch );
   m_sinksTree->header()->setSectionResizeMode( 1, QHeaderView::ResizeToContents );
+  m_sinksTree->header()->setSectionResizeMode( 2, QHeaderView::ResizeToContents );
   root->addWidget( m_sinksTree );
+
+  m_sinkDetailLabel = new QLabel( this );
+  m_sinkDetailLabel->setObjectName( QStringLiteral( "ssInspectorSinkDetail" ) );
+  m_sinkDetailLabel->setWordWrap( true );
+  m_sinkDetailLabel->hide();
+  root->addWidget( m_sinkDetailLabel );
 
   auto *sinkRow = new QHBoxLayout();
   sinkRow->setSpacing( tok.spacingXs );
@@ -217,6 +235,9 @@ void SourceSinkInspectorWidget::wireSignals()
   connect( m_importSeismicBtn, &QPushButton::clicked, this, [this] {
     if ( m_controller ) (void)m_controller->promptImportFromSeismicMarkers( this );
   } );
+  connect( m_importFaciesBtn, &QPushButton::clicked, this, [this] {
+    if ( m_controller ) (void)m_controller->importSinksFromSelectedFacies( this );
+  } );
   connect( m_sourcesTree, &QTreeWidget::currentItemChanged, this, [this] {
     if ( m_syncing ) return;
     const QString id = selectedSourceId();
@@ -225,7 +246,11 @@ void SourceSinkInspectorWidget::wireSignals()
     updateSourceDetailPanel();
   } );
   connect( m_sinksTree, &QTreeWidget::currentItemChanged, this, [this] {
-    if ( !m_syncing ) updateActionStates();
+    if ( !m_syncing )
+    {
+      updateSinkDetailPanel();
+      updateActionStates();
+    }
   } );
   connect( m_applyAzimuthBtn, &QPushButton::clicked, this, [this] {
     const QString id = selectedSourceId();
@@ -288,6 +313,7 @@ void SourceSinkInspectorWidget::refresh()
     m_sourcesTree->clear();
     m_sinksTree->clear();
     m_provenanceCard->hide();
+    if ( m_sinkDetailLabel ) m_sinkDetailLabel->hide();
     updateActionStates();
     return;
   }
@@ -299,6 +325,7 @@ void SourceSinkInspectorWidget::refresh()
   refreshSources();
   refreshSinks();
   updateSourceDetailPanel();
+  updateSinkDetailPanel();
   updateActionStates();
 }
 
@@ -359,11 +386,43 @@ void SourceSinkInspectorWidget::refreshSinks()
   {
     auto *item = new QTreeWidgetItem( m_sinksTree );
     item->setText( 0, k.name.isEmpty() ? k.id : k.name );
-    const int nPts = k.polygon.size() >= 2 && k.polygon.first() == k.polygon.last()
-                         ? k.polygon.size() - 1
-                         : k.polygon.size();
-    item->setText( 1, QString::number( nPts ) );
+    const auto parts = effectiveSinkParts( k );
+    int holeCount = 0;
+    int vertCount = 0;
+    for ( const auto &p : parts )
+    {
+      vertCount += p.exterior.size() >= 2 && p.exterior.first() == p.exterior.last()
+                       ? p.exterior.size() - 1
+                       : p.exterior.size();
+      holeCount += p.holes.size();
+    }
+    const QString shapeText = ( parts.size() > 1 || holeCount > 0 )
+                                  ? tr( "%1部/%2孔" ).arg( parts.size() ).arg( holeCount )
+                                  : QString::number( vertCount );
+    item->setText( 1, shapeText );
     item->setFont( 1, PaleoTheme::monoFont() );
+    if ( k.origin.isPaleogeographicMap() )
+    {
+      if ( k.origin.originStale && k.origin.staleReason == QLatin1String( "asset_missing" ) )
+      {
+        item->setText( 2, tr( "来源已缺失" ) );
+        PaleoTheme::setItemTextColor( item, 2, PaleoTheme::ItemTextColor::Error );
+      }
+      else if ( k.origin.originStale )
+      {
+        item->setText( 2, tr( "来源已更新" ) );
+        PaleoTheme::setItemTextColor( item, 2, PaleoTheme::ItemTextColor::Warning );
+      }
+      else
+      {
+        item->setText( 2, tr( "相图" ) );
+      }
+    }
+    else
+    {
+      item->setText( 2, tr( "手绘" ) );
+      PaleoTheme::setItemTextColor( item, 2, PaleoTheme::ItemTextColor::Muted );
+    }
     item->setData( 0, kRoleFeatureId, k.id );
     if ( k.id == prevId ) restoreItem = item;
   }
@@ -432,6 +491,38 @@ void SourceSinkInspectorWidget::updateSourceDetailPanel()
   updateActionStates();
 }
 
+void SourceSinkInspectorWidget::updateSinkDetailPanel()
+{
+  if ( !m_sinkDetailLabel )
+    return;
+  const bool hasDoc = m_controller && m_controller->workflow() &&
+                      m_controller->workflow()->hasActiveDocument();
+  const SinkFeature *snk = hasDoc ? findSink( m_controller->workflow()->document(), selectedSinkId() ) : nullptr;
+  if ( !snk || !snk->origin.isPaleogeographicMap() )
+  {
+    m_sinkDetailLabel->hide();
+    return;
+  }
+  const auto &o = snk->origin;
+  QStringList info;
+  if ( !o.mapTitle.isEmpty() ) info << o.mapTitle;
+  if ( !o.mapVersionId.isEmpty() ) info << o.mapVersionId;
+  if ( !o.faciesCode.isEmpty() ) info << tr( "相码 %1" ).arg( o.faciesCode );
+  if ( !o.featureUid.isEmpty() ) info << tr( "要素 %1" ).arg( o.featureUid );
+  QString status = tr( "已同步" );
+  if ( o.originStale )
+    status = o.staleReason == QLatin1String( "asset_missing" ) ? tr( "来源已缺失" ) : tr( "来源已更新" );
+  m_sinkDetailLabel->setText( tr( "来源：%1 · %2" ).arg( info.join( QStringLiteral( " · " ) ), status ) );
+  PaleoTheme::applyThemedStyleSheet( m_sinkDetailLabel, [o] {
+    const auto &t = PaleoTheme::tokens();
+    const QColor c = !o.originStale
+                         ? t.textMuted
+                         : ( o.staleReason == QLatin1String( "asset_missing" ) ? t.errorText : t.warningText );
+    return QStringLiteral( "QLabel { color: %1; }" ).arg( c.name() );
+  } );
+  m_sinkDetailLabel->show();
+}
+
 void SourceSinkInspectorWidget::updateActionStates()
 {
   const bool hasDoc = m_controller && m_controller->workflow() &&
@@ -458,6 +549,8 @@ void SourceSinkInspectorWidget::updateActionStates()
   arm( m_drawSinkBtn, writable, tr( "在地图上绘制汇水区多边形" ), blocked );
   arm( m_importSeismicBtn, writable,
        tr( "从地震剖面标注点批量引入源点" ), blocked );
+  arm( m_importFaciesBtn, writable,
+       tr( "从当前相面图层的选中要素生成汇，保留内环与多部件" ), blocked );
   const QString srcReason = writable ? tr( "请先选中一个源" ) : blocked;
   arm( m_azimuthSpin, writable && hasSrc, tr( "编辑当前源的物源方位角" ), srcReason );
   arm( m_applyAzimuthBtn, writable && hasSrc,

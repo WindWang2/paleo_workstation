@@ -90,6 +90,12 @@
 #include "ui/edittools/editingundostack.h"
 #include "qgis/editgesturejournal.h"
 #include "qgis/nativeeditinghost.h"
+#include "qgis/qgiscanvascontroller.h"
+#include "qgis/sourcesinklayerops.h"
+#include "qgis/sourcesinknativesession.h"
+#include "catalog/datacatalog.h"
+#include "catalog/frameworkstore.h"
+#include "catalog/sourcesinkstore.h"
 #include "../qgis/nativeeditingtestharness.h"
 #include "qgis/nativeedittools.h"
 #include <qgsclipboard.h>
@@ -184,6 +190,7 @@ class TestEditTools : public QObject
     void toolbarCrossLayerGestureUndoAndConflicts();
     void toolbarNativeToolsAndOperationsEditAndUndo();
     void toolbarMultiLayerSessionsAndServiceAdoption();
+    void sourceSinkToolbarMoveRingSplitMergeUndoAndSave();
 };
 
 // ---------------------------------------------------------------------------
@@ -2484,6 +2491,227 @@ void TestEditTools::toolbarMultiLayerSessionsAndServiceAdoption()
   QVERIFY(!bar.startEditing());
   QVERIFY(!refused.isEmpty());
   QVERIFY(c.rollBack());
+}
+
+void TestEditTools::sourceSinkToolbarMoveRingSplitMergeUndoAndSave()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  DataCatalog cat;
+  QVERIFY(cat.open(dir.path()));
+
+  SequenceFramework::Framework fw;
+  fw.name = QStringLiteral("主格架");
+  SequenceFramework::FrameworkUnit unit;
+  unit.id = QStringLiteral("sfu-d61");
+  unit.name = QStringLiteral("D61");
+  unit.level = SequenceFramework::UnitLevel::Sequence;
+  fw.units = {unit};
+  SequenceFramework::FrameworkStore fwStore(&cat, dir.path());
+  QString fwErr;
+  QVERIFY2(fwStore.save(fw, &fwErr), qPrintable(fwErr));
+
+  SourceSink::SystemDocument doc;
+  doc.title = QStringLiteral("D61 源汇原生编辑");
+  doc.crsWkt = DataCatalog::localGridCrsWkt();
+  doc.binding.unitId = unit.id;
+  doc.binding.unitPath = QStringLiteral("D61");
+  SourceSink::SourceFeature s1;
+  s1.id = QStringLiteral("src-1");
+  s1.name = QStringLiteral("西北物源");
+  s1.point = QPointF(50.0, 85.0);
+  s1.azimuthDeg = 135.0;
+  doc.sources.append(s1);
+  SourceSink::SinkFeature k1;
+  k1.id = QStringLiteral("snk-1");
+  k1.name = QStringLiteral("主汇");
+  k1.polygon = QPolygonF{{10, 10}, {70, 10}, {70, 70}, {10, 70}};
+  doc.sinks.append(k1);
+  SourceSink::SinkFeature k2;
+  k2.id = QStringLiteral("snk-2");
+  k2.name = QStringLiteral("次汇");
+  k2.polygon = QPolygonF{{75, 10}, {90, 10}, {90, 30}, {75, 30}};
+  doc.sinks.append(k2);
+
+  SourceSink::SourceSinkStore ssStore(&cat, dir.path());
+  const QString workingGpkg = ssStore.workingCopyPath(unit.id);
+  QVERIFY2(SourceSink::SourceSinkStore::writeGpkg(workingGpkg, doc).hasValue(), "writeGpkg");
+
+  PaleoProjectStore projStore;
+  projStore.setProjectPaths(dir.filePath("p.qgz"), dir.filePath("p.gpkg"), dir.filePath("m.sqlite"));
+  QgisEditingService editSvc(&projStore);
+
+  QgisCanvasController canvasCtl;
+  QgsMapCanvas *canvas = canvasCtl.canvas();
+  QVERIFY(canvas != nullptr);
+  canvas->setDestinationCrs(QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt()));
+  canvas->resize(300, 300);
+  canvas->setExtent(QgsRectangle(0, 0, 100, 100));
+  canvas->refresh();
+
+  const auto loaded = SourceSink::loadIntoProject(workingGpkg, doc.title, unit.id, &canvasCtl);
+  QVERIFY2(loaded.hasValue(), qPrintable(loaded.message()));
+  QgsProject *proj = canvas->project() ? canvas->project() : QgsProject::instance();
+  auto *srcLayer = qobject_cast<QgsVectorLayer *>(proj->mapLayer(loaded.value().sourcesLayerId));
+  auto *snkLayer = qobject_cast<QgsVectorLayer *>(proj->mapLayer(loaded.value().sinksLayerId));
+  QVERIFY(srcLayer && snkLayer);
+
+  SourceSink::SourceSinkNativeSession session;
+  session.setEditingService(&editSvc);
+  QVERIFY(session.attach(unit.id, srcLayer->id(), snkLayer->id(), &canvasCtl, false));
+  // Lazy startEditing: neither layer starts editing on attach
+  QVERIFY(!srcLayer->isEditable() && !snkLayer->isEditable());
+
+  PaleoEditingToolbar bar(canvas);
+  bar.setProject(proj);
+  bar.setEditingService(&editSvc);
+  bar.refreshFromProject();
+
+  // 1. First write on sources starts a service-tracked session; toolbar adopts & moves source point
+  SourceSink::SourceFeature s2;
+  s2.id = QStringLiteral("src-2");
+  s2.name = QStringLiteral("东物源");
+  s2.point = QPointF(85.0, 85.0);
+  s2.azimuthDeg = 270.0;
+  QVERIFY2(session.addSourceFeature(s2).hasValue(), "addSourceFeature");
+  QVERIFY(editSvc.isServiceSession(srcLayer));
+  bar.setCurrentLayer(srcLayer);
+  QVERIFY(bar.isEditing());
+  srcLayer->selectAll();
+  QVERIFY(bar.actionMove()->isEnabled());
+  bar.actionMove()->trigger();
+  QVERIFY(canvas->mapTool() && canvas->mapTool()->action() == bar.actionMove());
+  nativeedittest::vertexDragTo(canvas->mapTool(), *canvas, pxAt(*canvas, 50, 85), pxAt(*canvas, 55, 80));
+  nativeedittest::pumpEvents();
+  if (bar.gestureJournal()) bar.gestureJournal()->flush();
+  QVector<SourceSink::SourceFeature> liveSrc;
+  QVERIFY(session.readLiveFeatures(&liveSrc, nullptr));
+  bool movedSrc1 = false;
+  for (const auto &sf : liveSrc)
+    if (sf.id == QLatin1String("src-1"))
+      movedSrc1 = std::hypot(sf.point.x() - 50.0, sf.point.y() - 85.0) > 1.0;
+  QVERIFY2(movedSrc1, "Source point must be movable via native QgsMapToolMoveFeature");
+
+  // 2. Switch toolbar to sinks layer: dig hole -> split -> merge via native toolbar gestures
+  bar.setCurrentLayer(snkLayer);
+  QVERIFY(bar.startEditing());
+  QCOMPARE(snkLayer->undoStack()->index(), 0);
+
+  // 2a. Dig interior hole in snk-1 (10,10)-(70,70)
+  QVERIFY(bar.actionAddRing()->isEnabled());
+  bar.actionAddRing()->trigger();
+  QgsMapTool *ringTool = canvas->mapTool();
+  QVERIFY(ringTool && ringTool->action() == bar.actionAddRing());
+  nativeedittest::clickAt(ringTool, *canvas, pxAt(*canvas, 20, 20), Qt::LeftButton);
+  nativeedittest::clickAt(ringTool, *canvas, pxAt(*canvas, 35, 20), Qt::LeftButton);
+  nativeedittest::clickAt(ringTool, *canvas, pxAt(*canvas, 35, 35), Qt::LeftButton);
+  nativeedittest::clickAt(ringTool, *canvas, pxAt(*canvas, 20, 35), Qt::LeftButton);
+  nativeedittest::clickAt(ringTool, *canvas, pxAt(*canvas, 20, 35), Qt::RightButton);
+  nativeedittest::pumpEvents();
+  if (bar.gestureJournal()) bar.gestureJournal()->flush();
+
+  // 2b. Split snk-1 vertically at x=45 (misses the hole [20..35])
+  snkLayer->removeSelection();
+  QVERIFY(bar.actionSplitFeature()->isEnabled());
+  bar.actionSplitFeature()->trigger();
+  QgsMapTool *splitTool = canvas->mapTool();
+  QVERIFY(splitTool && splitTool->action() == bar.actionSplitFeature());
+  nativeedittest::clickAt(splitTool, *canvas, pxAt(*canvas, 45, 5), Qt::LeftButton);
+  nativeedittest::clickAt(splitTool, *canvas, pxAt(*canvas, 45, 75), Qt::LeftButton);
+  nativeedittest::clickAt(splitTool, *canvas, pxAt(*canvas, 45, 75), Qt::RightButton);
+  nativeedittest::pumpEvents();
+  if (bar.gestureJournal()) bar.gestureJournal()->flush();
+  QCOMPARE(snkLayer->featureCount(), 3LL);
+
+  const int idIdx = snkLayer->fields().indexOf(QStringLiteral("feature_id"));
+  auto checkUniqueIds = [&]() {
+    QSet<QString> ids;
+    QgsFeatureIterator it = snkLayer->getFeatures();
+    QgsFeature f;
+    while (it.nextFeature(f)) {
+      const QString fidStr = f.attribute(idIdx).toString().trimmed();
+      QVERIFY2(!fidStr.isEmpty(), "feature_id must not be empty");
+      QVERIFY2(!ids.contains(fidStr), qPrintable(QStringLiteral("duplicate feature_id: ") + fidStr));
+      ids.insert(fidStr);
+    }
+    QCOMPARE(ids.size(), static_cast<int>(snkLayer->featureCount()));
+  };
+  checkUniqueIds();
+
+  // 2c. Merge the right split piece (x>=45) with snk-2 (75..90) into a 2-part MultiPolygon sink
+  QgsFeatureIds toMerge;
+  QgsFeatureId pickFid = -1;
+  {
+    QgsFeatureIterator it = snkLayer->getFeatures();
+    QgsFeature f;
+    while (it.nextFeature(f)) {
+      if (f.geometry().boundingBox().xMinimum() >= 44.0) {
+        toMerge.insert(f.id());
+        if (pickFid < 0) pickFid = f.id();
+      }
+    }
+  }
+  QCOMPARE(toMerge.size(), 2);
+  paleo::nativeedit::presetMergeAttributesChoice(pickFid);
+  snkLayer->selectByIds(toMerge);
+  QVERIFY(bar.actionMergeFeatures()->isEnabled());
+  bar.actionMergeFeatures()->trigger();
+  nativeedittest::pumpEvents();
+  if (bar.gestureJournal()) bar.gestureJournal()->flush();
+  QCOMPARE(snkLayer->featureCount(), 2LL);
+  checkUniqueIds();
+
+  // 3. Undo ALL the way back to index 0 on sinks layer -> zero re-stamping trap
+  int undoSteps = 0;
+  while (bar.actionUndo()->isEnabled() && undoSteps < 10) {
+    bar.actionUndo()->trigger();
+    nativeedittest::pumpEvents();
+    ++undoSteps;
+  }
+  QCOMPARE(undoSteps, 3);
+  QCOMPARE(snkLayer->undoStack()->index(), 0);
+  QCOMPARE(snkLayer->featureCount(), 2LL);
+  QVector<SourceSink::SinkFeature> revertedSinks;
+  QVERIFY(session.readLiveFeatures(nullptr, &revertedSinks));
+  for (const auto &sk : revertedSinks) {
+    const auto parts = SourceSink::effectiveSinkParts(sk);
+    QCOMPARE(parts.size(), 1);
+    QVERIFY(parts[0].holes.isEmpty());
+  }
+
+  // 4. Redo all 3 steps, save version to catalog, reopen, and verify exact MultiPolygon+hole geometry
+  for (int i = 0; i < 3; ++i) {
+    QVERIFY(bar.actionRedo()->isEnabled());
+    bar.actionRedo()->trigger();
+    nativeedittest::pumpEvents();
+  }
+  checkUniqueIds();
+
+  QVector<SourceSink::SourceFeature> finalSrc;
+  QVector<SourceSink::SinkFeature> finalSnk;
+  QVERIFY(session.readLiveFeatures(&finalSrc, &finalSnk));
+  QVERIFY2(session.flushToGpkg(false).hasValue(), "flushToGpkg");
+  doc.sources = finalSrc;
+  doc.sinks = finalSnk;
+  const auto saved = ssStore.saveVersion(QString(), doc, QStringLiteral("DERIVED"));
+  QVERIFY2(saved.hasValue(), qPrintable(saved.message()));
+
+  const auto reloaded = ssStore.load(saved.value().assetId);
+  QVERIFY2(reloaded.hasValue(), qPrintable(reloaded.message()));
+  QCOMPARE(reloaded.value().sinks.size(), 2);
+  QVERIFY(reloaded.value().sinks[0].id != reloaded.value().sinks[1].id);
+  int holeTotal = 0;
+  int multiPartSinks = 0;
+  for (const auto &sk : reloaded.value().sinks) {
+    const auto parts = SourceSink::effectiveSinkParts(sk);
+    if (parts.size() == 2) ++multiPartSinks;
+    for (const auto &p : parts) holeTotal += p.holes.size();
+  }
+  QCOMPARE(holeTotal, 1);
+  QCOMPARE(multiPartSinks, 1);
+
+  session.detach(false);
+  SourceSink::removeFromProject(unit.id, &canvasCtl);
 }
 
 

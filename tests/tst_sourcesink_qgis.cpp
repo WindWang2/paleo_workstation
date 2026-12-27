@@ -3,15 +3,20 @@
 #include "catalog/datacatalog.h"
 #include "catalog/sourcesinkstore.h"
 #include "metadata/layermanifest.h"
+#include "metadata/paleoprojectstore.h"
 #include "qgis/layervocabulary.h"
 #include "qgis/map2dviewhost.h"
 #include "qgis/mappingreferencecanvas.h"
 #include "qgis/mappingreferenceloader.h"
+#include "qgis/mappingfeatureidentity.h"
+#include "qgis/nativeeditinghost.h"
 #include "qgis/qgisauxiliarylayerhelper.h"
 #include "qgis/qgiscanvascontroller.h"
+#include "qgis/qgiseditingservice.h"
 #include "qgis/qgislayerorganizer.h"
 #include "qgis/qgislayerservice.h"
 #include "qgis/qgisprojectservice.h"
+#include "qgis/sourcesinkfaciesimport.h"
 #include "qgis/sourcesinkfeatureeditutils.h"
 #include "qgis/sourcesinklayerops.h"
 #include "qgis/sourcesinknativesession.h"
@@ -20,7 +25,12 @@
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QMimeData>
+#include <QUndoStack>
 #include <QUrl>
+#include <qgscoordinatereferencesystem.h>
+#include <qgscoordinatetransform.h>
+#include <qgsfeatureiterator.h>
+#include <qgsgeometry.h>
 #include <qgslayertree.h>
 #include <qgslayertreelayer.h>
 #include <qgsvectorlayer.h>
@@ -619,7 +629,8 @@ class TstSourceSinkQgis : public QObject
 
       SourceSink::SourceSinkNativeSession session;
       QVERIFY( session.attach( doc.binding.unitId, srcIdBefore, snkIdBefore, &canvasCtl, false ) );
-      QVERIFY( srcLayer->isEditable() && snkLayer->isEditable() );
+      // §2.3 / §3: lazy startEditing — neither layer is editable until first write
+      QVERIFY( !srcLayer->isEditable() && !snkLayer->isEditable() );
       QSignalSpy liveSpy( &session, &SourceSink::SourceSinkNativeSession::liveFeaturesChanged );
 
       SourceSink::SourceFeature s2;
@@ -628,6 +639,7 @@ class TstSourceSinkQgis : public QObject
       s2.point = QPointF( 300.0, 400.0 );
       s2.azimuthDeg = 90.0;
       QVERIFY2( session.addSourceFeature( s2 ).hasValue(), "addSourceFeature" );
+      QVERIFY( srcLayer->isEditable() && !snkLayer->isEditable() );
       QVERIFY2( session.updateSourceAzimuth( QStringLiteral( "src-2" ), 180.0 ).hasValue(), "updateAzimuth" );
 
       SourceSink::SinkFeature k1;
@@ -635,6 +647,7 @@ class TstSourceSinkQgis : public QObject
       k1.name = QStringLiteral( "新汇" );
       k1.polygon = QPolygonF{ { 200, 200 }, { 400, 200 }, { 400, 350 }, { 200, 350 } };
       QVERIFY2( session.addSinkFeature( k1 ).hasValue(), "addSinkFeature" );
+      QVERIFY( snkLayer->isEditable() );
 
       // Exact same layer pointer, ID, and user opacity — ZERO rebuild!
       QCOMPARE( proj->mapLayer( srcIdBefore ), srcLayer );
@@ -994,7 +1007,8 @@ class TstSourceSinkQgis : public QObject
 
       SourceSink::SourceSinkNativeSession session;
       QVERIFY( session.attach( doc.binding.unitId, srcLayer->id(), snkLayer->id(), &canvasCtl, false ) );
-      QVERIFY( srcLayer->isEditable() && snkLayer->isEditable() );
+      // Lazy edit contract (§2.3): attach does not enter editable state until first write.
+      QVERIFY( !srcLayer->isEditable() && !snkLayer->isEditable() );
 
       // Modify layer then switch to read-only: must exit editable state and lock both layers.
       SourceSink::SourceFeature s2;
@@ -1002,6 +1016,7 @@ class TstSourceSinkQgis : public QObject
       s2.name = QStringLiteral( "S2" );
       s2.point = QPointF( 500100.0, 3500100.0 );
       QVERIFY( session.addSourceFeature( s2 ).hasValue() );
+      QVERIFY( srcLayer->isEditable() );
       session.setReadOnly( true );
       QVERIFY( session.isReadOnly() );
       QVERIFY( !srcLayer->isEditable() );
@@ -1009,10 +1024,11 @@ class TstSourceSinkQgis : public QObject
       QVERIFY( srcLayer->readOnly() );
       QVERIFY( snkLayer->readOnly() );
 
-      // Re-enable editing, delete src-live-1, and add external feature without feature_id -> must get src-live-3 (not collide with src-live-2).
+      // Re-enable editing, delete src-live-1 (lazily enters edit mode), and add external feature without feature_id -> must get unique ID.
       session.setReadOnly( false );
-      QVERIFY( srcLayer->isEditable() );
+      QVERIFY( !srcLayer->readOnly() && !snkLayer->readOnly() );
       QVERIFY( session.removeFeature( QStringLiteral( "src-live-1" ) ).hasValue() );
+      QVERIFY( srcLayer->isEditable() );
       srcLayer->beginEditCommand( QStringLiteral( "ext" ) );
       QgsFeature ext( srcLayer->fields() );
       ext.setGeometry( QgsGeometry::fromPointXY( QgsPointXY( 500200.0, 3500200.0 ) ) );
@@ -1291,6 +1307,216 @@ class TstSourceSinkQgis : public QObject
       QCOMPARE( afterMinY, minY );
       QCOMPARE( afterMaxX, maxX );
       QCOMPARE( afterMaxY, maxY );
+    }
+
+    void nativeEditingHoleSplitMergeUniqueIdsAndFullUndo()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString gpkg = tmp.filePath( QStringLiteral( "native_ss_v3.gpkg" ) );
+
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "原生编辑汇测试" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+      doc.binding.unitId = QStringLiteral( "sfu-ne" );
+      SourceSink::SourceFeature s1;
+      s1.id = QStringLiteral( "src-1" );
+      s1.name = QStringLiteral( "源1" );
+      s1.point = QPointF( 100.0, 100.0 );
+      s1.azimuthDeg = 90.0;
+      doc.sources.append( s1 );
+      SourceSink::SinkFeature k1;
+      k1.id = QStringLiteral( "snk-1" );
+      k1.name = QStringLiteral( "汇1" );
+      k1.polygon = QPolygonF{ { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } };
+      doc.sinks.append( k1 );
+      QVERIFY2( SourceSink::SourceSinkStore::writeGpkg( gpkg, doc ).hasValue(), "writeGpkg" );
+
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *canvas = canvasCtl.canvas();
+      QVERIFY( canvas != nullptr );
+      PaleoProjectStore projStore;
+      projStore.setProjectPaths( tmp.filePath( QStringLiteral( "p.qgz" ) ),
+                                 tmp.filePath( QStringLiteral( "p.gpkg" ) ),
+                                 tmp.filePath( QStringLiteral( "m.sqlite" ) ) );
+      QgisEditingService editSvc( &projStore );
+      const auto loaded = SourceSink::loadIntoProject( gpkg, doc.title, doc.binding.unitId, &canvasCtl );
+      QVERIFY2( loaded.hasValue(), qPrintable( loaded.message() ) );
+      QgsProject *proj = canvas->project() ? canvas->project() : QgsProject::instance();
+      auto *srcLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sourcesLayerId ) );
+      auto *snkLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sinksLayerId ) );
+      QVERIFY( srcLayer && snkLayer );
+      QVERIFY( QgsWkbTypes::isMultiType( snkLayer->wkbType() ) );
+
+      SourceSink::SourceSinkNativeSession session;
+      session.setEditingService( &editSvc );
+      QVERIFY( session.attach( doc.binding.unitId, srcLayer->id(), snkLayer->id(), &canvasCtl, false ) );
+      QVERIFY( !srcLayer->isEditable() && !snkLayer->isEditable() );
+
+      QVERIFY( editSvc.beginEdit( snkLayer ) );
+      QVERIFY( editSvc.isServiceSession( snkLayer ) );
+      const int idIdx = snkLayer->fields().indexOf( QStringLiteral( "feature_id" ) );
+      QVERIFY( idIdx >= 0 );
+
+      auto collectIds = [&]() {
+        QStringList ids;
+        QgsFeatureIterator it = snkLayer->getFeatures();
+        QgsFeature f;
+        while ( it.nextFeature( f ) )
+          ids.append( f.attribute( idIdx ).toString() );
+        ids.sort();
+        return ids;
+      };
+
+      // Step 1: dig an interior hole in snk-1 via native edit command
+      {
+        QgsFeature f;
+        QVERIFY( snkLayer->getFeatures().nextFeature( f ) );
+        const QgsFeatureId origFid = f.id();
+        QgsGeometry holed = f.geometry();
+        const QgsPolylineXY holeRing{ { 20, 20 }, { 40, 20 }, { 40, 40 }, { 20, 40 }, { 20, 20 } };
+        QCOMPARE( holed.addRing( holeRing ), Qgis::GeometryOperationResult::Success );
+        snkLayer->beginEditCommand( QStringLiteral( "挖孔" ) );
+        QVERIFY( snkLayer->changeGeometry( origFid, holed ) );
+        snkLayer->endEditCommand();
+      }
+      QCOMPARE( snkLayer->undoStack()->count(), 1 );
+      QCOMPARE( collectIds(), QStringList{ QStringLiteral( "snk-1" ) } );
+
+      // Step 2: simulate split (new feature cloning snk-1) -> fresh unique ID in SAME single undo command
+      {
+        QgsFeature f;
+        QVERIFY( snkLayer->getFeatures().nextFeature( f ) );
+        QgsFeature copy( snkLayer->fields() );
+        copy.setAttributes( f.attributes() );
+        for ( int pk : snkLayer->primaryKeyAttributes() )
+          copy.setAttribute( pk, QVariant() );
+        copy.setGeometry( QgsGeometry::fromMultiPolygonXY(
+            { { { { 50, 0 }, { 100, 0 }, { 100, 100 }, { 50, 100 }, { 50, 0 } } } } ) );
+        QgsGeometry leftPart = QgsGeometry::fromMultiPolygonXY(
+            { { { { 0, 0 }, { 50, 0 }, { 50, 100 }, { 0, 100 }, { 0, 0 } },
+                { { 20, 20 }, { 40, 20 }, { 40, 40 }, { 20, 40 }, { 20, 20 } } } } );
+        snkLayer->beginEditCommand( QStringLiteral( "分割汇" ) );
+        QVERIFY( snkLayer->changeGeometry( f.id(), leftPart ) );
+        QVERIFY( snkLayer->addFeature( copy ) );
+        snkLayer->endEditCommand();
+      }
+      QCOMPARE( snkLayer->undoStack()->count(), 2 );
+      QStringList afterSplit = collectIds();
+      QCOMPARE( afterSplit.size(), 2 );
+      afterSplit.removeDuplicates();
+      QCOMPARE( afterSplit.size(), 2 );
+
+      // Step 3: paste duplicate with empty feature_id -> gets snk-3 in same single undo command
+      {
+        QgsFeature dup( snkLayer->fields() );
+        dup.setGeometry( QgsGeometry::fromMultiPolygonXY(
+            { { { { 120, 0 }, { 150, 0 }, { 150, 50 }, { 120, 50 }, { 120, 0 } } } } ) );
+        snkLayer->beginEditCommand( QStringLiteral( "粘贴汇" ) );
+        QVERIFY( snkLayer->addFeature( dup ) );
+        snkLayer->endEditCommand();
+      }
+      QCOMPARE( snkLayer->undoStack()->count(), 3 );
+      QStringList afterPaste = collectIds();
+      QCOMPARE( afterPaste.size(), 3 );
+      afterPaste.removeDuplicates();
+      QCOMPARE( afterPaste.size(), 3 );
+
+      // Undo ALL the way back to index 0 -> never re-stamps or traps undo!
+      snkLayer->undoStack()->undo();
+      QCOMPARE( snkLayer->undoStack()->index(), 2 );
+      QCOMPARE( snkLayer->featureCount(), 2LL );
+      snkLayer->undoStack()->undo();
+      QCOMPARE( snkLayer->undoStack()->index(), 1 );
+      QCOMPARE( snkLayer->featureCount(), 1LL );
+      snkLayer->undoStack()->undo();
+      QCOMPARE( snkLayer->undoStack()->index(), 0 );
+      QCOMPARE( snkLayer->featureCount(), 1LL );
+      QVERIFY( !snkLayer->undoStack()->canUndo() );
+
+      // Redo forward to index 2 and flush to GPKG -> hole + 2 unique IDs persist on disk
+      snkLayer->undoStack()->redo();
+      snkLayer->undoStack()->redo();
+      QCOMPARE( snkLayer->featureCount(), 2LL );
+      QVERIFY2( session.flushToGpkg( false ).hasValue(), "flushToGpkg" );
+      QVERIFY( !snkLayer->isEditable() );
+
+      const auto disk = SourceSink::SourceSinkStore::readGpkg( gpkg );
+      QVERIFY2( disk.hasValue(), qPrintable( disk.message() ) );
+      QCOMPARE( disk.value().sinks.size(), 2 );
+      QVERIFY( disk.value().sinks[0].id != disk.value().sinks[1].id );
+      int totalHoles = 0;
+      for ( const auto &s : disk.value().sinks )
+        for ( const auto &p : SourceSink::effectiveSinkParts( s ) )
+          totalHoles += p.holes.size();
+      QCOMPARE( totalHoles, 1 );
+
+      session.detach( false );
+      SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
+    }
+
+    void extractSinksFromSelectedFaciesPreservesHolesPartsTransformAndProvenance()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      DataCatalog cat;
+      QVERIFY( cat.open( tmp.path() ) );
+
+      CatalogAsset asset;
+      asset.id = QStringLiteral( "asset-d61" );
+      asset.type = QStringLiteral( "paleogeographic_map" );
+      asset.format = QStringLiteral( "gpkg" );
+      asset.displayName = QStringLiteral( "D61沉积相" );
+      QVERIFY( cat.addAsset( asset ) );
+      CatalogVersion ver;
+      ver.id = QStringLiteral( "ver-d61-1" );
+      ver.assetId = asset.id;
+      ver.stage = QStringLiteral( "DERIVED" );
+      ver.versionNumber = 1;
+      ver.extra.insert( QStringLiteral( "layer_id" ), QStringLiteral( "product.ver-d61-1" ) );
+      ver.extra.insert( QStringLiteral( "title" ), QStringLiteral( "D61 · 三级相" ) );
+      QVERIFY( cat.addVersion( ver ) );
+
+      QgisCanvasController canvasCtl;
+      QgsMapCanvas *canvas = canvasCtl.canvas();
+      QgsProject *proj = canvas->project() ? canvas->project() : QgsProject::instance();
+      const auto cleanupProj = qScopeGuard( [&] { proj->removeAllMapLayers(); } );
+
+      auto *faciesLayer = new QgsVectorLayer(
+          QStringLiteral( "MultiPolygon?crs=EPSG:3857&field=feature_uid:string&field=facies_code:integer&field=microfacies:string" ),
+          QStringLiteral( "D61相面" ), QStringLiteral( "memory" ) );
+      QVERIFY( faciesLayer->isValid() );
+      faciesLayer->setCustomProperty( QStringLiteral( "paleoLayerId" ), QStringLiteral( "product.ver-d61-1" ) );
+
+      QgsFeature feat( faciesLayer->fields() );
+      feat.setAttribute( 0, QStringLiteral( "uid-d61-hole" ) );
+      feat.setAttribute( 1, 201 );
+      feat.setAttribute( 2, QStringLiteral( "水下分流河道" ) );
+      const QgsMultiPolygonXY mp{
+          { { { 0, 0 }, { 1000, 0 }, { 1000, 1000 }, { 0, 1000 }, { 0, 0 } },
+            { { 200, 200 }, { 400, 200 }, { 400, 400 }, { 200, 400 }, { 200, 200 } } },
+          { { { 1500, 0 }, { 2000, 0 }, { 2000, 500 }, { 1500, 500 }, { 1500, 0 } } } };
+      feat.setGeometry( QgsGeometry::fromMultiPolygonXY( mp ) );
+      QgsFeatureList fl{ feat };
+      QVERIFY( faciesLayer->dataProvider()->addFeatures( fl ) );
+      proj->addMapLayer( faciesLayer );
+      canvas->setLayers( { faciesLayer } );
+      canvas->setCurrentLayer( faciesLayer );
+      faciesLayer->selectAll();
+
+      const auto res = SourceSink::extractSinksFromSelectedFacies(
+          &canvasCtl, &cat, tmp.path(), QgsCoordinateReferenceSystem( QStringLiteral( "EPSG:3857" ) ).toWkt() );
+      QVERIFY2( res.hasValue(), qPrintable( res.message() ) );
+      QCOMPARE( res.value().size(), 1 );
+      const auto &seed = res.value().first();
+      QCOMPARE( seed.name, QStringLiteral( "水下分流河道" ) );
+      QCOMPARE( seed.parts.size(), 2 );
+      QCOMPARE( seed.parts[0].holes.size(), 1 );
+      QCOMPARE( seed.origin.kind, SourceSink::SinkOriginKind::PaleogeographicMap );
+      QCOMPARE( seed.origin.mapAssetId, QStringLiteral( "asset-d61" ) );
+      QCOMPARE( seed.origin.mapVersionId, QStringLiteral( "ver-d61-1" ) );
+      QCOMPARE( seed.origin.featureUid, QStringLiteral( "uid-d61-hole" ) );
+      QCOMPARE( seed.origin.faciesCode, QStringLiteral( "201" ) );
     }
 };
 

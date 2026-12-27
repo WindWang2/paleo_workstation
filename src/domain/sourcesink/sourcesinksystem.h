@@ -19,13 +19,13 @@
 //   · 新资产类型 "source_sink_system"，每格架单元一份系统文档（多源多汇，不强制成对）。
 //   · 源（SourceFeature）几何仅为 Point，方向作为该点的属性 azimuthDeg ∈ [0, 360)
 //     （顺时针自北，0=北、90=东）；箭头仅是该属性的符号表现，不另存方向线；不加供给强度。
-//   · 汇（SinkFeature）几何为闭合 Polygon。
+//   · 汇（SinkFeature）几何为闭合 MultiPolygon（支持多部件与内环），并可选记录来源古地理图溯源。
 //   · 绑定 SequenceFramework 单元（frameworkAssetId/frameworkVersionId/unitId/unitPath）
 //     并冗余 topHorizon/baseHorizon；单元改名或删除时保留 unitPath 供显示并标记 stale。
 namespace SourceSink
 {
 
-inline constexpr int kSchemaVersion = 2;
+inline constexpr int kSchemaVersion = 3;
 inline constexpr const char *kAssetType = "source_sink_system";
 
 enum class OriginKind
@@ -85,16 +85,50 @@ struct PALEO_CORE_SDK_EXPORT SourceFeature
   SourceOriginProvenance origin;
 };
 
+enum class SinkOriginKind
+{
+  ManualDraw = 0,
+  PaleogeographicMap = 1,
+};
+
+PALEO_CORE_SDK_EXPORT QString sinkOriginKindToString( SinkOriginKind kind );
+PALEO_CORE_SDK_EXPORT SinkOriginKind sinkOriginKindFromString( const QString &text );
+
+struct PALEO_CORE_SDK_EXPORT SinkPolygonPart
+{
+  QPolygonF exterior;       // 闭合外环（首尾一致，>= 4 点即 >= 3 相异顶点）
+  QVector<QPolygonF> holes; // 0..M 个闭合内环（每个 >= 4 点即 >= 3 相异顶点）
+};
+
+struct PALEO_CORE_SDK_EXPORT SinkOriginProvenance
+{
+  SinkOriginKind kind = SinkOriginKind::ManualDraw;
+  QString mapAssetId;
+  QString mapTitle;
+  QString mapVersionId;
+  QString featureUid;
+  QString faciesCode;
+  QString faciesName;
+  bool originStale = false;
+  QString staleReason; // "", "version_updated", "asset_missing"
+
+  bool isPaleogeographicMap() const
+  {
+    return kind == SinkOriginKind::PaleogeographicMap && !mapAssetId.trimmed().isEmpty();
+  }
+};
+
 struct PALEO_CORE_SDK_EXPORT SinkFeature
 {
   QString id;              // "snk-1"
   QString name;
-  QPolygonF polygon;       // 本地工程网格坐标下的闭合外环多边形
-  QVector<QPolygonF> holes; // 可选内环（孔洞），每个元素为闭合线性环
-  QString linkId;          // 可选关联标识
+  QPolygonF polygon;             // 兼容单外环调用方（多部件时与 parts.first().exterior 同步）
+  QVector<SinkPolygonPart> parts; // v3 权威 MultiPolygon（支持多部件与内环）
+  QString linkId;                // 可选关联标识
   QString note;
   QString fillColorHex;
   QString strokeColorHex;
+  SinkOriginProvenance origin;
 };
 
 struct PALEO_CORE_SDK_EXPORT SystemDocument
@@ -150,17 +184,30 @@ PALEO_CORE_SDK_EXPORT bool realignSourceToOrigin(
     const QString &latestSectionTitle = QString(),
     const QString &latestMarkerLabel = QString() );
 
+// ---- 汇多部件几何辅助 ----
+PALEO_CORE_SDK_EXPORT QVector<SinkPolygonPart> effectiveSinkParts( const SinkFeature &sink );
+PALEO_CORE_SDK_EXPORT void setSinkParts( SinkFeature *sink, const QVector<SinkPolygonPart> &parts );
+
+// ---- 汇来源古地理图版本漂移检测（不自动修改汇几何）----
+PALEO_CORE_SDK_EXPORT bool refreshSinkOrigin(
+    SinkFeature *sink,
+    const QString &currentVersionId,
+    const QString &currentMapTitle,
+    bool assetExists );
+
 // ---- ID 分配 ----
 PALEO_CORE_SDK_EXPORT QString nextSourceId( const SystemDocument &doc );
 PALEO_CORE_SDK_EXPORT QString nextSinkId( const SystemDocument &doc );
 
-// ---- WKT 往返（Point / Polygon）----
+// ---- WKT 往返（Point / Polygon / MultiPolygon）----
 PALEO_CORE_SDK_EXPORT QString pointToWkt( const QPointF &p );
 PALEO_CORE_SDK_EXPORT paleo::Result<QPointF> wktToPoint( const QString &wkt );
 PALEO_CORE_SDK_EXPORT QString polygonToWkt( const QPolygonF &poly );
 PALEO_CORE_SDK_EXPORT QString polygonToWkt( const QPolygonF &outer, const QVector<QPolygonF> &holes );
 PALEO_CORE_SDK_EXPORT paleo::Result<QPolygonF> wktToPolygon( const QString &wkt );
 PALEO_CORE_SDK_EXPORT paleo::Result<QVector<QPolygonF>> wktToPolygonRings( const QString &wkt );
+PALEO_CORE_SDK_EXPORT QString multiPolygonToWkt( const QVector<SinkPolygonPart> &parts );
+PALEO_CORE_SDK_EXPORT paleo::Result<QVector<SinkPolygonPart>> wktToMultiPolygon( const QString &wkt );
 
 // ---- JSON 与 Catalog extra 序列化（未知键前向兼容）----
 PALEO_CORE_SDK_EXPORT QJsonObject toJson( const SystemDocument &doc );

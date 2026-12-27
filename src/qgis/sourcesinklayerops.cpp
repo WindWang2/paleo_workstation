@@ -3,9 +3,11 @@
 #include "constraintcrs.h"
 #include "layervocabulary.h"
 #include "qgiscanvascontroller.h"
+#include "qgiseditingservice.h"
 #include "qgislayerorganizer.h"
 #include "qgislayerservice.h"
 #include "qgisprojectservice.h"
+#include "sourcesinkgeom_internal.h"
 #include "sourcesinkrotationedit.h"
 #include "../domain/sourcesink/sourcesinksystem.h"
 #include "../metadata/layermanifest.h"
@@ -310,7 +312,7 @@ class SourcePointAzimuthTool : public QgsMapToolCapture
 class SinkNativeCaptureTool : public QgsMapToolCapture
 {
   public:
-    using DoneCb = std::function<void( const QPolygonF &, bool inLocalCrs )>;
+    using DoneCb = std::function<void( const QVector<SinkPolygonPart> &, bool inLocalCrs )>;
     using ErrorCb = std::function<void( const QString & )>;
     using AbortCb = std::function<void()>;
 
@@ -410,15 +412,7 @@ class SinkNativeCaptureTool : public QgsMapToolCapture
         return;
       }
 
-      QPolygonF ringPts;
-      const QgsPolygonXY polyXY = QgsWkbTypes::isMultiType( geom.wkbType() )
-          ? ( geom.asMultiPolygon().isEmpty() ? QgsPolygonXY() : geom.asMultiPolygon().first() )
-          : geom.asPolygon();
-      if ( !polyXY.isEmpty() )
-      {
-        for ( const QgsPointXY &p : polyXY.first() )
-          ringPts.append( QPointF( p.x(), p.y() ) );
-      }
+      const QVector<SinkPolygonPart> parts = qgis_detail::qgsGeometryToSinkParts( geom );
       const QgsCoordinateReferenceSystem storeCrs = paleo::constraintcrs::storeCrs();
       const QgsCoordinateReferenceSystem layerCrs = vl ? vl->crs()
           : ( canvas() ? canvas()->mapSettings().destinationCrs() : QgsCoordinateReferenceSystem() );
@@ -426,7 +420,7 @@ class SinkNativeCaptureTool : public QgsMapToolCapture
                            ( layerCrs == storeCrs || layerCrs.toWkt() == storeCrs.toWkt() );
       stopCapturing();
       if ( m_onDone )
-        m_onDone( closedRing( ringPts ), inLocal );
+        m_onDone( parts, inLocal );
     }
 
   private:
@@ -757,6 +751,7 @@ paleo::VoidResult renderGpkgPreviewPng( const QString &gpkgPath, const QString &
 struct SourceSinkCanvasToolHost::Impl
 {
   QPointer<QgisCanvasController> canvasCtl;
+  QPointer<QgisEditingService> editingSvc;
   QPointer<QgsMapTool> tool;
   SourceSinkRotationEditSession *edit = nullptr;
   QPointer<QgisCanvasController> editCanvasCtl;
@@ -773,6 +768,17 @@ SourceSinkCanvasToolHost::~SourceSinkCanvasToolHost()
   stopEditSession();
   delete m_impl;
   m_impl = nullptr;
+}
+
+void SourceSinkCanvasToolHost::setEditingService( QgisEditingService *editingSvc )
+{
+  if ( !m_impl )
+    return;
+  m_impl->editingSvc = editingSvc;
+  if ( m_impl->edit )
+    m_impl->edit->setLayerEditStarter( [svc = QPointer<QgisEditingService>( editingSvc )]( QgsVectorLayer *vl ) {
+      return svc ? svc->beginEdit( vl, nullptr ) : ( vl && vl->startEditing() );
+    } );
 }
 
 paleo::VoidResult SourceSinkCanvasToolHost::startSourceCapture( QgisCanvasController *canvasCtl,
@@ -826,19 +832,29 @@ paleo::VoidResult SourceSinkCanvasToolHost::startSinkCapture( QgisCanvasControll
   auto *tool = new SinkNativeCaptureTool(
       canvasCtl->canvas(),
       vl,
-      [this, ctl = QPointer<QgisCanvasController>( canvasCtl )]( const QPolygonF &poly, bool inLocal ) {
-        if ( inLocal )
+      [this, ctl = QPointer<QgisCanvasController>( canvasCtl )](
+          const QVector<SinkPolygonPart> &rawParts, bool inLocal ) {
+        QVector<SinkPolygonPart> outParts = rawParts;
+        if ( !inLocal )
         {
-          emit sinkCaptured( poly );
-          return;
+          outParts.clear();
+          for ( const SinkPolygonPart &p : rawParts )
+          {
+            const auto extRes = transformPolygonFromCanvas( ctl.data(), p.exterior );
+            if ( !extRes ) { emit captureError( extRes.message() ); return; }
+            SinkPolygonPart tp;
+            tp.exterior = extRes.value();
+            for ( const QPolygonF &h : p.holes )
+            {
+              const auto hRes = transformPolygonFromCanvas( ctl.data(), h );
+              if ( hRes ) tp.holes.append( hRes.value() );
+            }
+            outParts.append( std::move( tp ) );
+          }
         }
-        const auto res = transformPolygonFromCanvas( ctl.data(), poly );
-        if ( !res )
-        {
-          emit captureError( res.message() );
-          return;
-        }
-        emit sinkCaptured( res.value() );
+        emit sinkPartsCaptured( outParts );
+        if ( !outParts.isEmpty() )
+          emit sinkCaptured( outParts.first().exterior );
       },
       [this]( const QString &errMsg ) { emit captureError( errMsg ); },
       [this]() {
@@ -878,6 +894,10 @@ paleo::VoidResult SourceSinkCanvasToolHost::startEditSession( QgisCanvasControll
   if ( !m_impl->edit )
   {
     m_impl->edit = new SourceSinkRotationEditSession( this );
+    m_impl->edit->setLayerEditStarter(
+        [svc = m_impl->editingSvc]( QgsVectorLayer *vl ) {
+          return svc ? svc->beginEdit( vl, nullptr ) : ( vl && vl->startEditing() );
+        } );
     connect( m_impl->edit, &SourceSinkRotationEditSession::azimuthEdited,
              this, &SourceSinkCanvasToolHost::editAzimuthChanged );
     connect( m_impl->edit, &SourceSinkRotationEditSession::numericAzimuthRequested,

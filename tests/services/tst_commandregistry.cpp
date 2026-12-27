@@ -112,7 +112,7 @@ private slots:
     QVERIFY(CommandPlacementRegistry::forModule(QStringLiteral("data")).size() >= 15);
     const auto ss = CommandPlacementRegistry::forRibbonPanel(
         QStringLiteral("ribbonPanel.compose.sourcesink"));
-    QCOMPARE(ss.size(), 9);
+    QCOMPARE(ss.size(), 10);
     QCOMPARE(ss.first().commandId, QStringLiteral("compose.sourcesink.new"));
     QCOMPARE(ss.last().commandId, QStringLiteral("compose.sourcesink.exportVector"));
   }

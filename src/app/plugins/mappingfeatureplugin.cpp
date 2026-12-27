@@ -4,6 +4,7 @@
 #include "../../domain/workspace/viewlinkageevent.h"
 #include "../../linkage/viewlinkagehub.h"
 #include "../../qgis/qgiscanvascontroller.h"
+#include "../../qgis/qgiseditingservice.h"
 #include "../../qgis/qgislayerservice.h"
 #include "../../qgis/qgistopologyguard.h"
 #include "../../services/host/ipaleoappcontext.h"
@@ -231,7 +232,9 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
         QString::fromLatin1(paleo::host::ServiceIds::kQgisCanvasController));
     auto *layerSvc = m_app->findService<QgisLayerService>(
         QString::fromLatin1(paleo::host::ServiceIds::kQgisLayerService));
-    m_sourceSinkCtl->bindProject(m_app->catalog(), m_app->currentProjectDir(), canvasCtl, layerSvc);
+    auto *editSvc = m_app->findService<QgisEditingService>(
+        QString::fromLatin1(paleo::host::ServiceIds::kQgisEditingService));
+    m_sourceSinkCtl->bindProject(m_app->catalog(), m_app->currentProjectDir(), canvasCtl, layerSvc, editSvc);
     m_sourceSinkCtl->setReadOnly(m_app->isProjectReadOnly());
   };
   rebind();
@@ -299,6 +302,10 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
                         return;
                       }
                       (void)m_sourceSinkCtl->startDrawSink();
+                    });
+  shell.bindCommand(QStringLiteral("compose.sourcesink.importSinkFromFacies"),
+                    [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {
+                      if (m_sourceSinkCtl) (void)m_sourceSinkCtl->importSinksFromSelectedFacies(mwPtr.data());
                     });
   shell.bindCommand(QStringLiteral("compose.sourcesink.importFromSeismic"),
                     [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {

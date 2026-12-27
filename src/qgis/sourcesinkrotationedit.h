@@ -8,8 +8,10 @@
 #include <QPointer>
 #include <QString>
 #include <QVector>
+#include <functional>
 
 class QgsMapCanvas;
+class QgsVectorLayer;
 
 // qgis/ — 源汇系统「编辑模式」画布旋转手柄。
 // 选中已有源点后，在其箭头尖端外侧显示旋转手柄与方位角度数标签（均为画布覆盖物，不写入几何）；
@@ -50,6 +52,7 @@ class PALEO_DATA_GIS_EXPORT SourceSinkRotationEditSession : public QObject
     bool start( QgsMapCanvas *canvas );
     void stop();
     bool isActive() const;
+    void setLayerEditStarter( std::function<bool( QgsVectorLayer * )> starter );
 
     void setSources( const QVector<RotationEditSource> &sources );
     QString selectedSourceId() const;
@@ -77,6 +80,7 @@ class PALEO_DATA_GIS_EXPORT SourceSinkRotationEditSession : public QObject
     // QgsMapTool 是画布 QObject 子对象，画布先销毁时裸指针悬垂（QG-07-F05）。
     QPointer<SourceSinkRotationEditTool> m_tool;
     QPointer<QgsMapCanvas> m_canvas;
+    std::function<bool( QgsVectorLayer * )> m_editStarter;
     bool m_stopping = false;
 };
 

@@ -133,6 +133,7 @@ add_library(paleo_store_obj OBJECT
   src/metadata/constraintstore.cpp                   # 约束 GPKG 持久化（#1027：io→metadata）
   src/catalog/frameworkstore.cpp                    # 方向28：格架落库（catalog 资产 + 受管版本）
   src/catalog/sourcesinkstore.cpp                   # 源汇系统受管 GPKG 落库与矢量导出
+  src/catalog/sourcesinkstore_export.cpp            # 源汇系统矢量导出（GPKG / SHP / GeoJSON）
   src/metadata/wellsitingstore.cpp                  # 方向34：布井方案集单行文档表
   src/metadata/projectlock.cpp                      # 两实例同开一工程写互斥（QLockFile）
   src/metadata/processprobe.cpp                     # 方向81：锁持有者 pid 存活探测 + 同机判据（Qt 陈旧锁回收兜底）
@@ -230,6 +231,8 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/sourcesinkrotationedit.h
   src/qgis/sourcesinknativesession.cpp
   src/qgis/sourcesinknativesession.h
+  src/qgis/sourcesinkfaciesimport.cpp
+  src/qgis/sourcesinkfaciesimport.h
   src/qgis/mappinglocalgrid.cpp
   src/qgis/mappinglocalgrid.h
   src/qgis/mappingstyleops.cpp

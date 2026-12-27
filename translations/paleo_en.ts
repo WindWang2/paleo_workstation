@@ -75870,6 +75870,14 @@ net_gross=0.62</translation>
         <source>从工程地震剖面标注点批量引入源点并保留溯源</source>
         <translation>Batch import source points from seismic section markers with provenance</translation>
     </message>
+    <message>
+        <source>从古地理图取汇</source>
+        <translation>Extract Sink from Paleogeographic Map</translation>
+    </message>
+    <message>
+        <source>从当前相面图层的选中要素生成汇，保留内环和部件并记录来源</source>
+        <translation>Create sinks from selected features on the active facies polygon layer, preserving interior rings, parts, and provenance</translation>
+    </message>
 </context>
 <context>
     <name>PaleoMainWindow</name>

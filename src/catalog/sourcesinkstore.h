@@ -15,7 +15,8 @@
 // 契约要点：
 //   · 资产类型 "source_sink_system"，与 edited_facies / paleogeographic_map / ConstraintStore 独立。
 //   · 受管 GeoPackage：{stage}/{asset_id}/{version_id}/source_sink.gpkg
-//     含 sources（Point + azimuthDeg 字段）、sinks（Polygon）、source_sink_meta（绑定与文档元数据）。
+//     含 sources（Point + azimuthDeg 字段）、sinks（MultiPolygon + 溯源字段）、
+//     source_sink_meta（绑定与文档元数据）。
 //   · 写盘走 DataCatalog::BatchSave，遵守 refusesWrites 只读门闩；打包随 catalog 走，无旁路存储。
 //   · 工作副本放在 artifacts/working/source_sink/{draftId}/source_sink.gpkg，提交时登记新版本。
 namespace SourceSink
@@ -41,6 +42,8 @@ class PALEO_RUNTIME_EXPORT SourceSinkStore
     // 纯 GPKG 读写（GDAL/OGR，不依赖 QGIS）。
     static paleo::VoidResult writeGpkg( const QString &gpkgPath, const SystemDocument &doc );
     static paleo::Result<SystemDocument> readGpkg( const QString &gpkgPath );
+    // 检测既有工作副本是否为旧版（< v3 / 非 MultiPolygon / 缺汇溯源字段）。
+    static bool needsWorkingCopyUpgrade( const QString &gpkgPath );
 
     // 矢量导出：format 支持 "gpkg" / "shp" / "geojson"。
     // 保留源的点几何与 azimuthDeg 属性、汇的多边形几何。

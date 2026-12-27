@@ -152,7 +152,7 @@ class TstSourceSinkModel : public QObject
 
     void originProvenanceJsonV2AndV1BackwardCompatAndRefreshRealign()
     {
-      QCOMPARE( SourceSink::kSchemaVersion, 2 );
+      QCOMPARE( SourceSink::kSchemaVersion, 3 );
 
       SourceSink::SystemDocument doc;
       doc.binding.unitId = QStringLiteral( "sfu-1" );
@@ -198,7 +198,7 @@ class TstSourceSinkModel : public QObject
       legacy.insert( QStringLiteral( "sources" ), arr );
       const auto v1Res = SourceSink::fromJson( legacy );
       QVERIFY2( v1Res.hasValue(), qPrintable( v1Res.message() ) );
-      QCOMPARE( v1Res.value().schemaVersion, 1 );
+      QCOMPARE( v1Res.value().schemaVersion, SourceSink::kSchemaVersion );
       QCOMPARE( v1Res.value().sources[0].origin.kind, SourceSink::OriginKind::Manual );
       QVERIFY( !v1Res.value().sources[0].origin.hasOrigin() );
 
@@ -224,6 +224,91 @@ class TstSourceSinkModel : public QObject
       QCOMPARE( s.point, movedPt );
       QVERIFY( !s.origin.originStale );
       QVERIFY( s.origin.staleReason.isEmpty() );
+    }
+
+    void sinkMultiPolygonWithHolesOriginAndLegacyAutoUpgrade()
+    {
+      SourceSink::SystemDocument doc;
+      doc.binding.unitId = QStringLiteral( "sfu-mp" );
+      doc.binding.unitPath = QStringLiteral( "D61" );
+
+      SourceSink::SinkPolygonPart p1;
+      p1.exterior = QPolygonF{ { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } };
+      p1.holes = {
+          QPolygonF{ { 10, 10 }, { 30, 10 }, { 30, 30 }, { 10, 30 } },
+          QPolygonF{ { 60, 60 }, { 80, 60 }, { 80, 80 }, { 60, 80 } },
+      };
+      SourceSink::SinkPolygonPart p2;
+      p2.exterior = QPolygonF{ { 200, 0 }, { 260, 0 }, { 260, 60 }, { 200, 60 } };
+
+      SourceSink::SinkFeature k;
+      k.id = QStringLiteral( "snk-1" );
+      k.name = QStringLiteral( "水下分流河道" );
+      SourceSink::setSinkParts( &k, { p1, p2 } );
+      k.origin.kind = SourceSink::SinkOriginKind::PaleogeographicMap;
+      k.origin.mapAssetId = QStringLiteral( "asset-d61" );
+      k.origin.mapTitle = QStringLiteral( "D61沉积相" );
+      k.origin.mapVersionId = QStringLiteral( "ver-1" );
+      k.origin.featureUid = QStringLiteral( "uid-d61-1" );
+      k.origin.faciesCode = QStringLiteral( "201" );
+      k.origin.faciesName = QStringLiteral( "水下分流河道" );
+      doc.sinks.append( k );
+
+      QVERIFY2( SourceSink::validateSink( k ).hasValue(), "valid multipolygon sink" );
+
+      // MultiPolygon WKT round-trip preserves 2 parts and 2 holes on part 0
+      const QString mpWkt = SourceSink::multiPolygonToWkt( SourceSink::effectiveSinkParts( k ) );
+      QVERIFY( mpWkt.startsWith( QStringLiteral( "MULTIPOLYGON (" ) ) );
+      const auto parsedWkt = SourceSink::wktToMultiPolygon( mpWkt );
+      QVERIFY2( parsedWkt.hasValue(), qPrintable( parsedWkt.message() ) );
+      QCOMPARE( parsedWkt.value().size(), 2 );
+      QCOMPARE( parsedWkt.value()[0].holes.size(), 2 );
+      QCOMPARE( parsedWkt.value()[1].holes.size(), 0 );
+
+      // v3 JSON round-trip preserves parts, holes, and sink origin
+      const auto jsonRes = SourceSink::fromJson( SourceSink::toJson( doc ) );
+      QVERIFY2( jsonRes.hasValue(), qPrintable( jsonRes.message() ) );
+      QCOMPARE( jsonRes.value().schemaVersion, 3 );
+      const auto &rk = jsonRes.value().sinks[0];
+      QCOMPARE( rk.parts.size(), 2 );
+      QCOMPARE( rk.parts[0].holes.size(), 2 );
+      QVERIFY( rk.origin.isPaleogeographicMap() );
+      QCOMPARE( rk.origin.mapAssetId, QStringLiteral( "asset-d61" ) );
+      QCOMPARE( rk.origin.mapVersionId, QStringLiteral( "ver-1" ) );
+      QCOMPARE( rk.origin.featureUid, QStringLiteral( "uid-d61-1" ) );
+      QCOMPARE( rk.origin.faciesCode, QStringLiteral( "201" ) );
+
+      // Legacy v2 JSON without "parts" upgrades to v3 automatically
+      QJsonObject legacyV2 = SourceSink::toJson( doc );
+      legacyV2.insert( QStringLiteral( "schemaVersion" ), 2 );
+      QJsonArray sinksArr = legacyV2.value( QStringLiteral( "sinks" ) ).toArray();
+      QJsonObject sObj = sinksArr[0].toObject();
+      sObj.remove( QStringLiteral( "parts" ) );
+      sObj.remove( QStringLiteral( "origin" ) );
+      sinksArr[0] = sObj;
+      legacyV2.insert( QStringLiteral( "sinks" ), sinksArr );
+      const auto upRes = SourceSink::fromJson( legacyV2 );
+      QVERIFY2( upRes.hasValue(), qPrintable( upRes.message() ) );
+      QCOMPARE( upRes.value().schemaVersion, 3 );
+      QCOMPARE( upRes.value().sinks[0].parts.size(), 1 );
+      QVERIFY( upRes.value().sinks[0].parts[0].holes.isEmpty() );
+      QVERIFY( !upRes.value().sinks[0].origin.isPaleogeographicMap() );
+
+      // refreshSinkOrigin marks version_updated without mutating geometry
+      SourceSink::SinkFeature tracked = rk;
+      QVERIFY( !SourceSink::refreshSinkOrigin( &tracked, QStringLiteral( "ver-1" ),
+                                               QStringLiteral( "D61沉积相" ), true ) );
+      QVERIFY( !tracked.origin.originStale );
+      QVERIFY( SourceSink::refreshSinkOrigin( &tracked, QStringLiteral( "ver-2" ),
+                                              QStringLiteral( "D61沉积相" ), true ) );
+      QVERIFY( tracked.origin.originStale );
+      QCOMPARE( tracked.origin.staleReason, QStringLiteral( "version_updated" ) );
+      QCOMPARE( tracked.parts.size(), 2 );
+      QCOMPARE( tracked.parts[0].holes.size(), 2 );
+      QCOMPARE( tracked.parts[0].holes[0], rk.parts[0].holes[0] );
+
+      QVERIFY( SourceSink::refreshSinkOrigin( &tracked, QString(), QString(), false ) );
+      QCOMPARE( tracked.origin.staleReason, QStringLiteral( "asset_missing" ) );
     }
 };
 

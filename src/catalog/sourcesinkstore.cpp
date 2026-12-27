@@ -34,19 +34,16 @@ namespace store_detail
 using paleo::io_detail::ensureGdalRegistered;
 
 // 显式关闭并检查 GDALClose 结果（DatasetPtr 的 deleter 吞掉关闭错误）。
-bool closeDataset( DatasetPtr &ds, QString *error )
+paleo::VoidResult closeDataset( DatasetPtr &ds )
 {
   if ( !ds )
-    return true;
+    return paleo::VoidResult::ok( {} );
   GDALDatasetH raw = ds.release();
   CPLErrorReset();
   if ( GDALClose( raw ) != CE_None )
-  {
-    if ( error )
-      *error = QString::fromUtf8( CPLGetLastErrorMsg() );
-    return false;
-  }
-  return true;
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.dataset_close_failed" ),
+                                     QString::fromUtf8( CPLGetLastErrorMsg() ) );
+  return paleo::VoidResult::ok( {} );
 }
 
 SrsPtr makeSrsFromWkt( const QString &wkt )
@@ -116,7 +113,7 @@ void removeShpFamily( const QString &shpPath )
 
 // Shapefile 是多文件数据集：先在唯一临时 stem 写完并关闭，再逐件原子替换
 // 目标 stem（替换成功前旧文件保持完好）；临时 stem 多出的旧扩展名一并清掉。
-bool commitShpFamily( const QString &tmpShp, const QString &finalShp, QString *error )
+paleo::VoidResult commitShpFamily( const QString &tmpShp, const QString &finalShp )
 {
   const QFileInfo tmpInfo( tmpShp );
   const QFileInfo finalInfo( finalShp );
@@ -130,10 +127,9 @@ bool commitShpFamily( const QString &tmpShp, const QString &finalShp, QString *e
     {
       if ( !paleoReplaceFile( src, dst ) )
       {
-        if ( error )
-          *error = QStringLiteral( "替换 %1 失败" ).arg( dst );
         removeShpFamily( tmpShp );
-        return false;
+        return paleo::VoidResult::error( QStringLiteral( "sourcesink.shp_replace_failed" ),
+                                         QStringLiteral( "替换 %1 失败" ).arg( dst ) );
       }
     }
     else
@@ -142,7 +138,7 @@ bool commitShpFamily( const QString &tmpShp, const QString &finalShp, QString *e
     }
   }
   removeShpFamily( tmpShp );
-  return true;
+  return paleo::VoidResult::ok( {} );
 }
 
 QString readStringField( OGRFeatureH f, const char *name )
@@ -176,29 +172,24 @@ void setOptionalDoubleField( OGRFeatureH f, const char *name, double val )
     OGR_F_SetFieldDouble( f, idx, val );
 }
 
-bool writeSourcesLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
-                        const QVector<SourceFeature> &sources,
-                        const char *layerName, QString *error,
-                        bool includeProvenance )
+paleo::VoidResult writeSourcesLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
+                                     const QVector<SourceFeature> &sources,
+                                     const char *layerName,
+                                     bool includeProvenance )
 {
   OGRLayerH layer = GDALDatasetCreateLayer( ds, layerName, srs, wkbPoint, nullptr );
   if ( !layer )
-  {
-    if ( error )
-      *error = QStringLiteral( "创建 sources 点图层失败：%1" ).arg( QString::fromUtf8( CPLGetLastErrorMsg() ) );
-    return false;
-  }
+    return paleo::VoidResult::error(
+        QStringLiteral( "sourcesink.sources_layer_create_failed" ),
+        QStringLiteral( "创建 sources 点图层失败：%1" ).arg( QString::fromUtf8( CPLGetLastErrorMsg() ) ) );
   if ( !createField( layer, "feature_id", OFTString ) ||
        !createField( layer, "name", OFTString ) ||
        !createField( layer, "azimuthDeg", OFTReal ) ||
        !createField( layer, "link_id", OFTString ) ||
        !createField( layer, "note", OFTString ) ||
        !createField( layer, "color_hex", OFTString ) )
-  {
-    if ( error )
-      *error = QStringLiteral( "创建 sources 字段失败" );
-    return false;
-  }
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.sources_fields_create_failed" ),
+                                     QStringLiteral( "创建 sources 字段失败" ) );
   if ( includeProvenance )
   {
     if ( !createField( layer, "origin_kind", OFTString ) ||
@@ -211,11 +202,8 @@ bool writeSourcesLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
          !createField( layer, "origin_horizon", OFTString ) ||
          !createField( layer, "origin_stale", OFTInteger ) ||
          !createField( layer, "origin_stale_reason", OFTString ) )
-    {
-      if ( error )
-        *error = QStringLiteral( "创建 sources 溯源字段失败" );
-      return false;
-    }
+      return paleo::VoidResult::error( QStringLiteral( "sourcesink.sources_provenance_fields_create_failed" ),
+                                       QStringLiteral( "创建 sources 溯源字段失败" ) );
   }
 
   OGRFeatureDefnH defn = OGR_L_GetLayerDefn( layer );
@@ -255,13 +243,10 @@ bool writeSourcesLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
     OGR_G_SetPoint_2D( pt.get(), 0, s.point.x(), s.point.y() );
     OGR_F_SetGeometry( feat.get(), pt.get() );
     if ( OGR_L_CreateFeature( layer, feat.get() ) != OGRERR_NONE )
-    {
-      if ( error )
-        *error = QStringLiteral( "写入源要素失败：%1" ).arg( s.id );
-      return false;
-    }
+      return paleo::VoidResult::error( QStringLiteral( "sourcesink.source_feature_write_failed" ),
+                                       QStringLiteral( "写入源要素失败：%1" ).arg( s.id ) );
   }
-  return true;
+  return paleo::VoidResult::ok( {} );
 }
 
 QString readFieldAny( OGRFeatureH f, const char *primary, const char *fallback )
@@ -337,29 +322,24 @@ QVector<SinkPolygonPart> ogrGeometryToSinkParts( OGRGeometryH geom )
   return out;
 }
 
-bool writeSinksLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
-                      const QVector<SinkFeature> &sinks,
-                      const char *layerName, QString *error,
-                      bool includeProvenance, bool shortFieldNames )
+paleo::VoidResult writeSinksLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
+                                   const QVector<SinkFeature> &sinks,
+                                   const char *layerName,
+                                   bool includeProvenance, bool shortFieldNames )
 {
   OGRLayerH layer = GDALDatasetCreateLayer( ds, layerName, srs, wkbMultiPolygon, nullptr );
   if ( !layer )
-  {
-    if ( error )
-      *error = QStringLiteral( "创建 sinks 面图层失败：%1" ).arg( QString::fromUtf8( CPLGetLastErrorMsg() ) );
-    return false;
-  }
+    return paleo::VoidResult::error(
+        QStringLiteral( "sourcesink.sinks_layer_create_failed" ),
+        QStringLiteral( "创建 sinks 面图层失败：%1" ).arg( QString::fromUtf8( CPLGetLastErrorMsg() ) ) );
   if ( !createField( layer, "feature_id", OFTString ) ||
        !createField( layer, "name", OFTString ) ||
        !createField( layer, "link_id", OFTString ) ||
        !createField( layer, "note", OFTString ) ||
        !createField( layer, "fill_hex", OFTString ) ||
        !createField( layer, "stroke_hex", OFTString ) )
-  {
-    if ( error )
-      *error = QStringLiteral( "创建 sinks 字段失败" );
-    return false;
-  }
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.sinks_fields_create_failed" ),
+                                     QStringLiteral( "创建 sinks 字段失败" ) );
   if ( includeProvenance )
   {
     const bool ok = shortFieldNames
@@ -380,11 +360,8 @@ bool writeSinksLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
                             createField( layer, "origin_stale", OFTInteger ) &&
                             createField( layer, "origin_stale_reason", OFTString ) );
     if ( !ok )
-    {
-      if ( error )
-        *error = QStringLiteral( "创建 sinks 溯源字段失败" );
-      return false;
-    }
+      return paleo::VoidResult::error( QStringLiteral( "sourcesink.sinks_provenance_fields_create_failed" ),
+                                       QStringLiteral( "创建 sinks 溯源字段失败" ) );
   }
 
   OGRFeatureDefnH defn = OGR_L_GetLayerDefn( layer );
@@ -443,13 +420,10 @@ bool writeSinksLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
     }
     OGR_F_SetGeometry( feat.get(), multi.get() );
     if ( OGR_L_CreateFeature( layer, feat.get() ) != OGRERR_NONE )
-    {
-      if ( error )
-        *error = QStringLiteral( "写入汇要素失败：%1" ).arg( k.id );
-      return false;
-    }
+      return paleo::VoidResult::error( QStringLiteral( "sourcesink.sink_feature_write_failed" ),
+                                       QStringLiteral( "写入汇要素失败：%1" ).arg( k.id ) );
   }
-  return true;
+  return paleo::VoidResult::ok( {} );
 }
 
 bool isSafeDraftIdSegment( const QString &raw )
@@ -517,13 +491,15 @@ paleo::VoidResult SourceSinkStore::writeGpkg( const QString &gpkgPath, const Sys
                                      QStringLiteral( "源汇文档包含无效的 CRS WKT" ) );
   }
 
-  QString layerErr;
-  if ( !writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources", &layerErr ) ||
-       !writeSinksLayer( ds.get(), srs.get(), doc.sinks, "sinks", &layerErr ) )
+  const paleo::VoidResult sourcesWrite = writeSourcesLayer( ds.get(), srs.get(), doc.sources, "sources" );
+  const paleo::VoidResult sinksWrite = sourcesWrite
+      ? writeSinksLayer( ds.get(), srs.get(), doc.sinks, "sinks" )
+      : paleo::VoidResult::error( sourcesWrite.code(), sourcesWrite.message() );
+  if ( !sinksWrite )
   {
     ds.reset();
     removeIfExists( tmpPath );
-    return paleo::VoidResult::error( QStringLiteral( "sourcesink.gpkg_layer_write_failed" ), layerErr );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.gpkg_layer_write_failed" ), sinksWrite.message() );
   }
 
   // 元数据表：保存文档标题、格架绑定与 schemaVersion。
@@ -547,12 +523,12 @@ paleo::VoidResult SourceSinkStore::writeGpkg( const QString &gpkgPath, const Sys
                                      QStringLiteral( "写入 source_sink_meta 失败" ) );
   }
 
-  QString closeErr;
-  if ( !closeDataset( ds, &closeErr ) )
+  const paleo::VoidResult closeResult = closeDataset( ds );
+  if ( !closeResult )
   {
     removeIfExists( tmpPath );
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.gpkg_close_failed" ),
-                                     QStringLiteral( "关闭源汇 GPKG 失败：%1" ).arg( closeErr ) );
+                                     QStringLiteral( "关闭源汇 GPKG 失败：%1" ).arg( closeResult.message() ) );
   }
   {
     QFile tmpFile( tmpPath );

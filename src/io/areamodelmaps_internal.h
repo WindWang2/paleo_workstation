@@ -6,21 +6,18 @@
 namespace paleo::area_model::detail
 {
 
-bool rawFindMaps( const QString &areaModelRoot,
-                  const QString &area,
-                  const QString &type,
-                  const QString &stratum,
-                  QVector<AreaGeologicalMap> *result,
-                  QString *error );
+paleo::VoidResult rawFindMaps( const QString &areaModelRoot,
+                               const QString &area,
+                               const QString &type,
+                               const QString &stratum,
+                               QVector<AreaGeologicalMap> *result );
 
-bool rawReadMap( const QString &areaModelRoot,
-                 long long id,
-                 AreaGeologicalMap *result,
-                 QString *error );
+paleo::VoidResult rawReadMap( const QString &areaModelRoot,
+                              long long id,
+                              AreaGeologicalMap *result );
 
-bool rawSaveMap( const QString &areaModelRoot,
-                 long long *id,
-                 const AreaGeologicalMap &value,
-                 QString *error );
+paleo::VoidResult rawSaveMap( const QString &areaModelRoot,
+                              long long *id,
+                              const AreaGeologicalMap &value );
 
 } // namespace paleo::area_model::detail

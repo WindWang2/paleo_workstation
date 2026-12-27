@@ -161,9 +161,9 @@ private slots:
     PaleoTaskService tasks;
     PaleoMapLibrary::Request request; request.assetIds = assets;
     PaleoMapLibrary::Result result; QEventLoop loop; bool completed = false;
-    auto *task = PaleoMapLibrary::importMaps(&catalog, &layers, &tasks, request, &loop,
-        [&](const auto &value) { result = value; completed = true; loop.quit(); }, &error);
-    QVERIFY2(task, qPrintable(error));
+    const auto importResult = PaleoMapLibrary::importMaps(&catalog, &layers, &tasks, request, &loop,
+        [&](const auto &value) { result = value; completed = true; loop.quit(); });
+    QVERIFY2(importResult, qPrintable(importResult.message()));
     QTimer timeout; timeout.setSingleShot(true);
     connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit); timeout.start(120000); loop.exec();
     QVERIFY(completed); QVERIFY2(result.errors.isEmpty(), qPrintable(result.errors.join("\n")));

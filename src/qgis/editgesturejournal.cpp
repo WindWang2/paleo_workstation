@@ -442,18 +442,15 @@ std::optional<QgisEditGestureJournal::Step> QgisEditGestureJournal::describe(Qgs
   return peek(layer, undo);
 }
 
-bool QgisEditGestureJournal::step(QgsVectorLayer *layer, bool undo, QString *error)
+paleo::Result<bool> QgisEditGestureJournal::step(QgsVectorLayer *layer, bool undo)
 {
   flush();
   const auto group = adjacentGroup(layer, undo);
   if (!group || group->stepping)
-    return false;
+    return paleo::Result<bool>::ok(false);
   const QString reason = conflict(group, undo);
   if (!reason.isEmpty())
-  {
-    if (error) *error = reason;
-    return false;
-  }
+    return paleo::Result<bool>::error(QStringLiteral("editgesture.step_conflict"), reason);
   group->stepping = true;
   m->suppressing = true;
   QList<Member> moved;
@@ -499,10 +496,13 @@ bool QgisEditGestureJournal::step(QgsVectorLayer *layer, bool undo, QString *err
         else it->layer->undoStack()->undo();
       }
     }
-    if (error)
-      *error = QCoreApplication::translate("QgisEditGestureJournal", "跨层编辑状态已变化，请重新检查图层");
+    m->suppressing = false;
+    group->stepping = false;
+    return paleo::Result<bool>::error(
+        QStringLiteral("editgesture.step_state_changed"),
+        QCoreApplication::translate("QgisEditGestureJournal", "跨层编辑状态已变化，请重新检查图层"));
   }
   m->suppressing = false;
   group->stepping = false;
-  return !failed;
+  return paleo::Result<bool>::ok(true);
 }

@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #pragma once
 #include "domain/paleoexport.h"
+#include "domain/result.h"
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -49,8 +50,9 @@ public:
   std::optional<Step> peek(QgsVectorLayer *layer, bool undo) const;
 
   // Moves the whole gesture one step; when one layer's block cannot move,
-  // the blocks already moved are restored.
-  bool step(QgsVectorLayer *layer, bool undo, QString *error);
+  // the blocks already moved are restored. Error means the step failed;
+  // a successful false value means no adjacent gesture step is available.
+  paleo::Result<bool> step(QgsVectorLayer *layer, bool undo);
 
 signals:
   void gestureCommitted(const QStringList &layerIds, const QString &title);

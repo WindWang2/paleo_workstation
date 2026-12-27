@@ -142,9 +142,9 @@ bool PaleoEditingToolbar::stepCanvasUndo( bool undo )
     mJournal->flush();
   if ( mJournal && mUndoStack && mJournal->describe( mUndoStack->layer(), undo ) )
   {
-    QString reason;
-    const bool done = mJournal->step( mUndoStack->layer(), undo, &reason );
-    if ( !done && !reason.isEmpty() ) emit editRefused( reason );
+    const auto stepResult = mJournal->step( mUndoStack->layer(), undo );
+    if ( !stepResult ) emit editRefused( stepResult.message() );
+    const bool done = stepResult.hasValue() && stepResult.value();
     refreshUndoActions();
     return done;
   }

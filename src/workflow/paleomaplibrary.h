@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "../domain/result.h"
 #include <QStringList>
 #include <QVariantList>
 #include <QVector>
@@ -22,9 +23,8 @@ struct AreaMapCandidate {
   QString description;
 };
 bool hasAreaModelMaps(const DataCatalog *catalog);
-bool listExternalAreaMaps(const DataCatalog *catalog, const QString &typeFilter,
-                          const QString &stratumFilter, QVector<AreaMapCandidate> *out,
-                          QString *error = nullptr);
+paleo::VoidResult listExternalAreaMaps(const DataCatalog *catalog, const QString &typeFilter,
+                                       const QString &stratumFilter, QVector<AreaMapCandidate> *out);
 struct Request {
   QStringList files;
   // Reprocess registered maps from managed RAW bundles, retaining identity and
@@ -52,9 +52,9 @@ struct StoreEditedResult {
   bool createdNewAsset = false;
   QString error;
 };
-PaleoTask *importMaps(DataCatalog *catalog, QgisLayerService *layers, PaleoTaskService *tasks,
-                     const Request &request, QObject *receiver, std::function<void(const Result &)> done,
-                     QString *error = nullptr);
+paleo::Result<PaleoTask *> importMaps(DataCatalog *catalog, QgisLayerService *layers, PaleoTaskService *tasks,
+                                      const Request &request, QObject *receiver,
+                                      std::function<void(const Result &)> done);
 QStringList declareMaps(DataCatalog *catalog, QgisLayerService *layers);
 QString findSourceMapAsset(const DataCatalog *catalog, const QString &versionId);
 bool versionHasManualEdits(const CatalogVersion &version);

@@ -58,14 +58,14 @@ double surveyArea(const QVector<QVector<QPair<double, double>>> &polygons) {
   const auto combined = QgsGeometry::unaryUnion(shapes);
   return combined.isNull() ? -1 : combined.area() / 1000000.;
 }
-bool renderPreviewPng(const QString &sourcePath, const QString &suffix, const QString &outPngPath,
-                      QString *layerNameOut, QString *crsOut, QString *error,
-                      int width, int height, bool overwrite) {
+paleo::VoidResult renderPreviewPng(const QString &sourcePath, const QString &suffix, const QString &outPngPath,
+                                   QString *layerNameOut, QString *crsOut,
+                                   int width, int height, bool overwrite) {
   const QString ext = QFileInfo(sourcePath).suffix().toLower();
-  if (QStringList{"pdf", "svg"}.contains(ext)) {
-    if (error) *error = QObject::tr("参考文档暂不支持矢量渲染预览：%1").arg(sourcePath);
-    return false;
-  }
+  if (QStringList{"pdf", "svg"}.contains(ext))
+    return paleo::VoidResult::error(
+        QStringLiteral("paleomap.preview_unsupported_source"),
+        QObject::tr("参考文档暂不支持矢量渲染预览：%1").arg(sourcePath));
   const QString fullSource = sourcePath + suffix;
   std::unique_ptr<QgsMapLayer> layer;
   if (QStringList{"shp", "gpkg", "geojson", "json"}.contains(ext)) {
@@ -85,17 +85,17 @@ bool renderPreviewPng(const QString &sourcePath, const QString &suffix, const QS
       layer = std::move(r);
     }
   }
-  if (!layer || !layer->isValid()) {
-    if (error) *error = QObject::tr("无法加载图件以生成预览：%1").arg(sourcePath);
-    return false;
-  }
+  if (!layer || !layer->isValid())
+    return paleo::VoidResult::error(
+        QStringLiteral("paleomap.preview_layer_load_failed"),
+        QObject::tr("无法加载图件以生成预览：%1").arg(sourcePath));
   if (!overwrite && QFileInfo::exists(outPngPath))
-    return true;
+    return paleo::VoidResult::ok({});
   QDir().mkpath(QFileInfo(outPngPath).absolutePath());
   if (QStringList{"png", "jpg", "jpeg"}.contains(ext) && !layer->crs().isValid()) {
     QImage direct(sourcePath);
     if (!direct.isNull() && direct.save(outPngPath, "PNG"))
-      return true;
+      return paleo::VoidResult::ok({});
   }
   QgsMapSettings settings;
   settings.setOutputSize(QSize(qMax(64, width), qMax(64, height)));
@@ -114,10 +114,10 @@ bool renderPreviewPng(const QString &sourcePath, const QString &suffix, const QS
   job.start();
   job.waitForFinished();
   const QImage img = job.renderedImage();
-  if (img.isNull() || !img.save(outPngPath, "PNG")) {
-    if (error) *error = QObject::tr("保存图件预览 PNG 失败：%1").arg(outPngPath);
-    return false;
-  }
-  return true;
+  if (img.isNull() || !img.save(outPngPath, "PNG"))
+    return paleo::VoidResult::error(
+        QStringLiteral("paleomap.preview_png_save_failed"),
+        QObject::tr("保存图件预览 PNG 失败：%1").arg(outPngPath));
+  return paleo::VoidResult::ok({});
 }
 }

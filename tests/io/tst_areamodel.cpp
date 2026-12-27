@@ -921,12 +921,13 @@ private slots:
     in.description = QStringLiteral("paleomap:asset-map-001:ver-map-001");
 
     int updated = -1;
-    QVERIFY2(paleo::area_model::syncCatalogMaps(project, {in}, &updated, &error), qPrintable(error));
+    auto areaResult = paleo::area_model::syncCatalogMaps(project, {in}, &updated);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(updated, 1);
 
     QVector<paleo::area_model::AreaGeologicalMap> found;
-    QVERIFY2(paleo::area_model::findMaps(project, {}, {}, QStringLiteral("D61"), &found, &error),
-             qPrintable(error));
+    areaResult = paleo::area_model::findMaps(project, {}, {}, QStringLiteral("D61"), &found);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(found.size(), 1);
     const int firstMapId = found.first().mapId;
     QVERIFY(firstMapId > 0);
@@ -939,10 +940,11 @@ private slots:
     QCOMPARE(found.first().georeferenceFile, found.first().sourceFile);
 
     // 重复同步必须幂等（零写入、mapId 不变）
-    QVERIFY2(paleo::area_model::syncCatalogMaps(project, {in}, &updated, &error), qPrintable(error));
+    areaResult = paleo::area_model::syncCatalogMaps(project, {in}, &updated);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(updated, 0);
-    QVERIFY2(paleo::area_model::findMaps(project, {}, {}, QStringLiteral("D61"), &found, &error),
-             qPrintable(error));
+    areaResult = paleo::area_model::findMaps(project, {}, {}, QStringLiteral("D61"), &found);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(found.size(), 1);
     QCOMPARE(found.first().mapId, firstMapId);
 
@@ -951,10 +953,11 @@ private slots:
     in.mapName = QStringLiteral("D61 修订古地理图");
     in.absSourceFile = QDir(project).filePath(v2Rel);
     in.absPreviewPng = QDir(project).filePath(v2PngRel);
-    QVERIFY2(paleo::area_model::syncCatalogMaps(project, {in}, &updated, &error), qPrintable(error));
+    areaResult = paleo::area_model::syncCatalogMaps(project, {in}, &updated);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(updated, 1);
-    QVERIFY2(paleo::area_model::findMaps(project, {}, {}, QStringLiteral("D61"), &found, &error),
-             qPrintable(error));
+    areaResult = paleo::area_model::findMaps(project, {}, {}, QStringLiteral("D61"), &found);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(found.size(), 1);
     QCOMPARE(found.first().mapId, firstMapId);
     QCOMPARE(found.first().mapName, QStringLiteral("D61 修订古地理图"));
@@ -965,8 +968,8 @@ private slots:
     const QString movedProject = movedDir.filePath("project_moved");
     QVERIFY(copyDirRecursive(project, movedProject));
     QVector<paleo::area_model::AreaGeologicalMap> movedFound;
-    QVERIFY2(paleo::area_model::findMaps(movedProject, {}, {}, QStringLiteral("D61"), &movedFound, &error),
-             qPrintable(error));
+    areaResult = paleo::area_model::findMaps(movedProject, {}, {}, QStringLiteral("D61"), &movedFound);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(movedFound.size(), 1);
     const QString movedSrc = paleo::area_model::resolveAreaRelativePath(movedProject, movedFound.first().sourceFile);
     const QString movedImg = paleo::area_model::resolveAreaRelativePath(movedProject, movedFound.first().imagePath);
@@ -985,19 +988,25 @@ private slots:
     extMap.sourceFile = extRel;
     extMap.imagePath = QStringLiteral("previews/ext.png");
     long long extId = 0;
-    QVERIFY2(paleo::area_model::saveMap(project, &extId, extMap, &error), qPrintable(error));
+    areaResult = paleo::area_model::saveMap(project, &extId, extMap);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QVERIFY(extId > 0);
     QVector<paleo::area_model::AreaGeologicalMap> extRows;
-    QVERIFY2(paleo::area_model::listExternalMaps(&catalog, project, {}, {}, &extRows, &error), qPrintable(error));
+    areaResult = paleo::area_model::listExternalMaps(&catalog, project, {}, {}, &extRows);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(extRows.size(), 1);
     QCOMPARE(extRows.first().mapId, static_cast<int>(extId));
-    QVERIFY2(paleo::area_model::listExternalMaps(&catalog, project, QStringLiteral("构造图"), {}, &extRows, &error), qPrintable(error));
+    areaResult = paleo::area_model::listExternalMaps(&catalog, project, QStringLiteral("构造图"), {}, &extRows);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(extRows.size(), 1);
-    QVERIFY2(paleo::area_model::listExternalMaps(&catalog, project, QStringLiteral("沉积相图"), {}, &extRows, &error), qPrintable(error));
+    areaResult = paleo::area_model::listExternalMaps(&catalog, project, QStringLiteral("沉积相图"), {}, &extRows);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(extRows.size(), 0);
-    QVERIFY2(paleo::area_model::listExternalMaps(&catalog, project, {}, QStringLiteral("D62"), &extRows, &error), qPrintable(error));
+    areaResult = paleo::area_model::listExternalMaps(&catalog, project, {}, QStringLiteral("D62"), &extRows);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(extRows.size(), 1);
-    QVERIFY2(paleo::area_model::listExternalMaps(&catalog, project, {}, QStringLiteral("D61"), &extRows, &error), qPrintable(error));
+    areaResult = paleo::area_model::listExternalMaps(&catalog, project, {}, QStringLiteral("D61"), &extRows);
+    QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(extRows.size(), 0);
   }
 };

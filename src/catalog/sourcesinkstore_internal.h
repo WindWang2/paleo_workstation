@@ -1,6 +1,7 @@
 // 层：数据
 #pragma once
 
+#include "../domain/result.h"
 #include "../domain/sourcesink/sourcesinksystem.h"
 
 #include <gdal.h>
@@ -54,21 +55,21 @@ struct GeomDeleter
 };
 using GeomPtr = std::unique_ptr<void, GeomDeleter>;
 
-bool closeDataset( DatasetPtr &ds, QString *error );
+paleo::VoidResult closeDataset( DatasetPtr &ds );
 SrsPtr makeSrsFromWkt( const QString &wkt );
 bool createField( OGRLayerH layer, const char *name, OGRFieldType type );
 bool removeIfExists( const QString &path );
 QString uniqueTmpPath( const QString &path );
 void removeShpFamily( const QString &shpPath );
-bool commitShpFamily( const QString &tmpShp, const QString &finalShp, QString *error );
-bool writeSourcesLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
-                        const QVector<SourceFeature> &sources,
-                        const char *layerName, QString *error,
-                        bool includeProvenance = true );
-bool writeSinksLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
-                      const QVector<SinkFeature> &sinks,
-                      const char *layerName, QString *error,
-                      bool includeProvenance = true,
-                      bool shortFieldNames = false );
+paleo::VoidResult commitShpFamily( const QString &tmpShp, const QString &finalShp );
+paleo::VoidResult writeSourcesLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
+                                     const QVector<SourceFeature> &sources,
+                                     const char *layerName,
+                                     bool includeProvenance = true );
+paleo::VoidResult writeSinksLayer( GDALDatasetH ds, OGRSpatialReferenceH srs,
+                                   const QVector<SinkFeature> &sinks,
+                                   const char *layerName,
+                                   bool includeProvenance = true,
+                                   bool shortFieldNames = false );
 
 } // namespace SourceSink::store_detail

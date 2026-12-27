@@ -471,12 +471,16 @@ bool PaleoEditingToolbar::runNativeOperation( Operation op )
   }
   if ( mJournal )
     mJournal->flush();
-  QString err;
-  const bool ok = paleo::nativeedit::run( op, target, window(), &err );
+  const auto opResult = paleo::nativeedit::run( op, target, window() );
+  if ( !opResult )
+  {
+    emit editRefused( opResult.message() );
+    updateActionStates();
+    return false;
+  }
+  const bool ok = opResult.value();
   if ( !ok )
   {
-    if ( !err.isEmpty() )
-      emit editRefused( err );
     updateActionStates();
     return false;
   }

@@ -238,64 +238,52 @@ paleo::data::GeologicalMap toSdkMap(const AreaGeologicalMap &m) {
 }
 } // namespace
 
-bool rawFindMaps(const QString &areaModelRoot, const QString &area,
-                 const QString &type, const QString &stratum,
-                 QVector<AreaGeologicalMap> *result, QString *error) {
+paleo::VoidResult rawFindMaps(const QString &areaModelRoot, const QString &area,
+                              const QString &type, const QString &stratum,
+                              QVector<AreaGeologicalMap> *result) {
   paleo::data::DataService service;
   std::string detail;
-  if (!service.openProjectReadOnly(areaModelRoot.toUtf8().toStdString(), detail)) {
-    if (error) *error = QString::fromUtf8(detail);
-    return false;
-  }
+  if (!service.openProjectReadOnly(areaModelRoot.toUtf8().toStdString(), detail))
+    return paleo::VoidResult::error(QStringLiteral("area_model.open_failed"), QString::fromUtf8(detail));
   std::vector<paleo::data::GeologicalMap> found;
   if (!service.findMaps(area.toUtf8().toStdString(), type.toUtf8().toStdString(),
-                        stratum.toUtf8().toStdString(), found, detail)) {
-    if (error) *error = QString::fromUtf8(detail);
-    return false;
-  }
+                        stratum.toUtf8().toStdString(), found, detail))
+    return paleo::VoidResult::error(QStringLiteral("area_model.find_failed"), QString::fromUtf8(detail));
   if (result) {
     result->clear();
     result->reserve(static_cast<qsizetype>(found.size()));
     for (const auto &m : found)
       result->append(fromSdkMap(m));
   }
-  return true;
+  return paleo::VoidResult::ok({});
 }
 
-bool rawReadMap(const QString &areaModelRoot, long long id,
-                AreaGeologicalMap *result, QString *error) {
+paleo::VoidResult rawReadMap(const QString &areaModelRoot, long long id,
+                             AreaGeologicalMap *result) {
   paleo::data::DataService service;
   std::string detail;
-  if (!service.openProjectReadOnly(areaModelRoot.toUtf8().toStdString(), detail)) {
-    if (error) *error = QString::fromUtf8(detail);
-    return false;
-  }
+  if (!service.openProjectReadOnly(areaModelRoot.toUtf8().toStdString(), detail))
+    return paleo::VoidResult::error(QStringLiteral("area_model.open_failed"), QString::fromUtf8(detail));
   paleo::data::GeologicalMap m;
-  if (!service.readMap(id, m, detail)) {
-    if (error) *error = QString::fromUtf8(detail);
-    return false;
-  }
+  if (!service.readMap(id, m, detail))
+    return paleo::VoidResult::error(QStringLiteral("area_model.read_failed"), QString::fromUtf8(detail));
   if (result)
     *result = fromSdkMap(m);
-  return true;
+  return paleo::VoidResult::ok({});
 }
 
-bool rawSaveMap(const QString &areaModelRoot, long long *id,
-                const AreaGeologicalMap &value, QString *error) {
+paleo::VoidResult rawSaveMap(const QString &areaModelRoot, long long *id,
+                             const AreaGeologicalMap &value) {
   paleo::data::DataService service;
   std::string detail;
-  if (!service.openProject(areaModelRoot.toUtf8().toStdString(), detail)) {
-    if (error) *error = QString::fromUtf8(detail);
-    return false;
-  }
+  if (!service.openProject(areaModelRoot.toUtf8().toStdString(), detail))
+    return paleo::VoidResult::error(QStringLiteral("area_model.open_failed"), QString::fromUtf8(detail));
   long long targetId = id ? *id : 0LL;
-  if (!service.saveMap(targetId, toSdkMap(value), detail)) {
-    if (error) *error = QString::fromUtf8(detail);
-    return false;
-  }
+  if (!service.saveMap(targetId, toSdkMap(value), detail))
+    return paleo::VoidResult::error(QStringLiteral("area_model.save_failed"), QString::fromUtf8(detail));
   if (id)
     *id = targetId;
-  return true;
+  return paleo::VoidResult::ok({});
 }
 
 } // namespace detail

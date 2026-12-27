@@ -61,20 +61,23 @@ QStringList declareMaps(DataCatalog *catalog, QgisLayerService *layers) {
   }
   return errors;
 }
-PaleoTask *importMaps(DataCatalog *catalog, QgisLayerService *layers, PaleoTaskService *tasks,
-                     const Request &request, QObject *receiver, std::function<void(const Result &)> done, QString *error) {
+paleo::Result<PaleoTask *> importMaps(DataCatalog *catalog, QgisLayerService *layers, PaleoTaskService *tasks,
+                                      const Request &request, QObject *receiver,
+                                      std::function<void(const Result &)> done) {
+  const auto rejected = []( const QString &message ) {
+    return paleo::Result<PaleoTask *>::error( QStringLiteral( "paleomap.import_rejected" ), message );
+  };
   if (!catalog || !catalog->isOpen() || catalog->refusesWrites() || !tasks || (request.assetIds.isEmpty() && !isMappingHorizon(request.horizon)) ||
-      (!request.assetIds.isEmpty() && (!request.files.isEmpty() || !request.folder.isEmpty()))) {
-    if (error) *error = QObject::tr("请先打开可写工程并选择图件所属层位"); return nullptr;
-  }
+      (!request.assetIds.isEmpty() && (!request.files.isEmpty() || !request.folder.isEmpty())))
+    return rejected(QObject::tr("请先打开可写工程并选择图件所属层位"));
   const auto recyclePath = paleo::dataopsSidecarPath(catalog, "recycle_bin.json");
   bool readable = false;
   const auto recycled = paleo::readJsonFile(recyclePath, "paleomap recycle", &readable).object();
-  if (!readable) { if (error) *error = QObject::tr("无法读取可回收清单，请先修复后重试"); return nullptr; }
+  if (!readable)
+    return rejected(QObject::tr("无法读取可回收清单，请先修复后重试"));
   for (const auto &value : recycled.value("removed").toArray())
-    if (request.assetIds.contains(value.toObject().value("assetId").toString())) {
-      if (error) *error = QObject::tr("选中的图件已删除，请先从可回收清单恢复"); return nullptr;
-    }
+    if (request.assetIds.contains(value.toObject().value("assetId").toString()))
+      return rejected(QObject::tr("选中的图件已删除，请先从可回收清单恢复"));
   const auto recycleHash = DataCatalog::sha256FileHex(recyclePath);
   // C-10：文件导入路径与 assetIds 路径同享回收防线——removed 集传入 worker，
   // prepare 按 sourceUri 匹配到删除态资产时拒绝。
@@ -84,9 +87,11 @@ PaleoTask *importMaps(DataCatalog *catalog, QgisLayerService *layers, PaleoTaskS
   struct Job { std::unique_ptr<QTemporaryDir> stage; std::unique_ptr<DataCatalog> catalog; Result result; QStringList directories; };
   auto job = std::make_shared<Job>(); const auto directory = catalog->projectDir();
   job->stage = std::make_unique<QTemporaryDir>(QDir(directory).filePath(".paleomap-import-XXXXXX"));
-  if (!job->stage->isValid()) { if (error) *error = QObject::tr("无法创建古地理图暂存目录"); return nullptr; }
+  if (!job->stage->isValid())
+    return rejected(QObject::tr("无法创建古地理图暂存目录"));
   job->catalog = catalog->createStagingCopy(job->stage->path());
-  if (!job->catalog) { if (error) *error = QObject::tr("无法准备图件目录快照"); return nullptr; }
+  if (!job->catalog)
+    return rejected(QObject::tr("无法准备图件目录快照"));
   const auto sequence = catalog->mutationSeq(); QPointer<DataCatalog> owner(catalog); QPointer<QgisLayerService> layerService(layers);
   QPointer<QObject> target(receiver ? receiver : tasks); const auto horizons = mappingHorizons();
   auto *task = tasks->start(request.assetIds.isEmpty() ? QObject::tr("导入现有古地理图") : QObject::tr("整理三级古地理图"), [job, request, directory, horizons, removedAssetIds](PaleoTask *task) -> QString {
@@ -153,7 +158,7 @@ PaleoTask *importMaps(DataCatalog *catalog, QgisLayerService *layers, PaleoTaskS
     if (job->result.cancelled) { task->discardPublication(); job->result.assets.clear(); }
     job->catalog.reset(); job->stage.reset(); if (target && done) done(job->result);
   });
-  return task;
+  return paleo::Result<PaleoTask *>::ok( task );
 }
 
 bool versionHasManualEdits(const CatalogVersion &version) {
@@ -410,13 +415,13 @@ PaleoTask *syncAreaModelMaps(DataCatalog *catalog, PaleoTaskService *tasks,
           QStringLiteral("previews/%1/%2.png").arg(it.assetId, it.versionId));
       QString layerName;
       QString detectedCrs;
-      QString renderErr;
-      if (!PaleoMapSource::renderPreviewPng(it.absSource, it.suffix, previewPath,
-                                            &layerName, &detectedCrs, &renderErr,
-                                            640, 480, /*overwrite=*/false)) {
-        state->second.append(renderErr);
+      const paleo::VoidResult renderResult = PaleoMapSource::renderPreviewPng(
+          it.absSource, it.suffix, previewPath, &layerName, &detectedCrs,
+          640, 480, /*overwrite=*/false);
+      if (!renderResult) {
+        state->second.append(renderResult.message());
         qWarning("paleomap area-model preview skipped (%s): %s",
-                 qPrintable(it.assetId), qPrintable(renderErr));
+                 qPrintable(it.assetId), qPrintable(renderResult.message()));
         continue;
       }
       if (layerName.isEmpty()) {
@@ -440,10 +445,10 @@ PaleoTask *syncAreaModelMaps(DataCatalog *catalog, PaleoTaskService *tasks,
       t->reportBytes(i + 1, items.size());
     }
     int updated = 0;
-    QString syncErr;
-    if (!paleo::area_model::syncCatalogMaps(projectDir, syncList, &updated, &syncErr)) {
-      state->second.append(syncErr);
-      qWarning("paleomap area-model sync failed: %s", qPrintable(syncErr));
+    const paleo::VoidResult syncResult = paleo::area_model::syncCatalogMaps(projectDir, syncList, &updated);
+    if (!syncResult) {
+      state->second.append(syncResult.message());
+      qWarning("paleomap area-model sync failed: %s", qPrintable(syncResult.message()));
     } else {
       state->first = updated;
     }
@@ -460,18 +465,16 @@ bool hasAreaModelMaps(const DataCatalog *catalog) {
   return catalog && catalog->isOpen() && paleo::area_model::hasMapDatabase(catalog->projectDir());
 }
 
-bool listExternalAreaMaps(const DataCatalog *catalog, const QString &typeFilter,
-                          const QString &stratumFilter, QVector<AreaMapCandidate> *out,
-                          QString *error) {
+paleo::VoidResult listExternalAreaMaps(const DataCatalog *catalog, const QString &typeFilter,
+                                       const QString &stratumFilter, QVector<AreaMapCandidate> *out) {
   if (out) out->clear();
-  if (!catalog || !catalog->isOpen()) {
-    if (error) *error = QObject::tr("请先打开工程");
-    return false;
-  }
+  if (!catalog || !catalog->isOpen())
+    return paleo::VoidResult::error(QStringLiteral("paleomap.project_closed"), QObject::tr("请先打开工程"));
   const QString projectDir = catalog->projectDir();
   QVector<paleo::area_model::AreaGeologicalMap> maps;
-  if (!paleo::area_model::listExternalMaps(catalog, projectDir, typeFilter, stratumFilter, &maps, error))
-    return false;
+  const paleo::VoidResult listResult = paleo::area_model::listExternalMaps(catalog, projectDir, typeFilter, stratumFilter, &maps);
+  if (!listResult)
+    return listResult;
   if (out) {
     out->reserve(maps.size());
     for (const auto &m : maps) {
@@ -487,6 +490,6 @@ bool listExternalAreaMaps(const DataCatalog *catalog, const QString &typeFilter,
       out->append(std::move(c));
     }
   }
-  return true;
+  return paleo::VoidResult::ok( {} );
 }
 }

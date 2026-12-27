@@ -687,7 +687,8 @@ private slots:
   void dataListSeismicSectionTrailingToggleEmitsVisibilityWithoutActivation() {
     QTemporaryDir tmp;
     QVERIFY(tmp.isValid());
-    DataImporter importer;
+    DataImportService importer;
+    importer.setProjectDir(tmp.path());
     PreviewDocService doc(&importer);
     DataListPanel panel(nullptr, nullptr);
     panel.setDocService(&doc);
@@ -853,6 +854,7 @@ private slots:
     DataListPanel panel(nullptr, nullptr);
     panel.setDocService(&doc);
     panel.setViewMode(0);
+    panel.refreshAssetTable();
 
     DataListPanel::WellSectionNavEntry e;
     e.sectionId = QStringLiteral("sec-well-1");
@@ -863,7 +865,7 @@ private slots:
     e.visibleOnMap = true;
     panel.setWellSections({e});
 
-    auto *tree = panel.findChild<QTreeWidget *>();
+    auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
     QVERIFY(tree != nullptr);
     QTreeWidgetItem *found = nullptr;
     QTreeWidgetItemIterator it(tree);

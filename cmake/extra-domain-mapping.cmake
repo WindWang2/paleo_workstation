@@ -225,6 +225,7 @@ target_sources(paleo_workflow_mapping_obj PRIVATE
   src/workflow/wellpredictionreview.cpp
   src/workflow/wellpredictionservice.cpp
   src/workflow/mapediteventhistory.cpp
+  src/workflow/workflowderivedcatalogbinding.cpp
 )
 
 target_sources(paleo_workflow_mapping_obj PRIVATE

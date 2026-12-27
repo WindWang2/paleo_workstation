@@ -1,5 +1,9 @@
 // 层：功能
-#include "workflows.h"
+// #1672：本单元只保留 type-erased 绑定读取/盖章助手——typed dispatch
+// （PaleoWorkflowBindDerivedCatalog）引用 prediction/constraint/composition
+// 三类实现，它们编在 paleo_domain_mapping_wf（paleo_domain_workflow 的下游），
+// 故 dispatch 已移至 workflowderivedcatalogbinding.cpp（mapping 层），
+// 依赖方向恢复为 mapping_wf -> domain_workflow 单向。
 #include "workflows_internal.h"
 
 #include "../catalog/datacatalog.h"
@@ -7,31 +11,6 @@
 #include "derivedassets.h"
 
 #include <QObject>
-
-void PaleoWorkflowBindDerivedCatalog( QObject *workflow, DataCatalog *catalog,
-                                      const QString &projectDir )
-{
-  if ( !workflow )
-    return;
-  // WF-16-F01：三类工作流经 typed setCatalog 同步成员变量、抬升代次并取消在途任务，
-  // 避免仅盖动态属性导致成员态分裂与旧工程任务未取消。
-  if ( auto *pred = qobject_cast<PredictionWorkflow *>( workflow ) )
-  {
-    pred->setCatalog( catalog, projectDir );
-    return;
-  }
-  if ( auto *con = qobject_cast<ConstraintWorkflow *>( workflow ) )
-  {
-    con->setCatalog( catalog, projectDir );
-    return;
-  }
-  if ( auto *comp = qobject_cast<CompositionWorkflow *>( workflow ) )
-  {
-    comp->setCatalog( catalog, projectDir );
-    return;
-  }
-  paleo::workflow_detail::stampDerivedCatalogBinding(workflow, catalog, projectDir);
-}
 
 DataCatalog *PaleoWorkflowDerivedCatalog( const QObject *workflow )
 {

@@ -896,6 +896,8 @@ public:
     void wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host);
     bool resolveCompositePaneClose(const QString &paneId, QWidget *content);
     bool resolveCompositeTabClose(const QString &docId);
+    bool canRestoreSeismicSectionTab(const QString &sectionId) const;
+    bool openSeismicSectionTabDocument(const QString &docId);
     void resetProjectScopedTaskUi();
     int m_faciesMappingGeneration = 0;
     int m_petroPhysGeneration = 0;

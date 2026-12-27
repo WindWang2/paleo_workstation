@@ -11,8 +11,12 @@
 #include "notifications/paleonotify.h"
 #include "pages/mappingworkbenchpage.h"
 #include "seismicsection/seismicsectiondockwidget.h"
+#include "host/ipaleoview.h"
 #include "wellcomposite/wellcompositepanel.h"
+#include "wellsection/wellsectionview.h"
 #include "workbench/clusterpatchinspector.h"
+#include "workspace/compositeviewtab.h"
+#include "workspacedockdocuments.h"
 
 bool PaleoMainWindow::resolveClusterDrafts() {
   auto *panel = findChild<ClusterPatchInspector *>();
@@ -67,4 +71,63 @@ bool PaleoMainWindow::resolveInterpretationEdits() {
     }
   }
   return true;
+}
+
+bool PaleoMainWindow::resolveCompositePaneClose(const QString & /*paneId*/, QWidget *content) {
+  if (!content)
+    return true;
+  QList<WellSectionView *> wsViews;
+  if (auto *selfWs = qobject_cast<WellSectionView *>(content))
+    wsViews << selfWs;
+  else
+    wsViews = content->findChildren<WellSectionView *>();
+  for (WellSectionView *wsView : wsViews) {
+    if (!wsView || !wsView->isDirty())
+      continue;
+    const auto choice =
+        m_wellSectionSaveAsk
+            ? m_wellSectionSaveAsk(
+                  tr("连井剖面尚未保存"),
+                  tr("井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？"))
+            : PaleoNotify::askSaveDiscard(
+                  this, PaleoNotify::AskIcon::Warning, tr("连井剖面尚未保存"),
+                  tr("井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？"),
+                  tr("保存"), tr("放弃"), tr("取消"));
+    if (choice == PaleoNotify::SaveChoice::Cancel)
+      return false;
+    if (choice == PaleoNotify::SaveChoice::Save) {
+      const QString sid =
+          wsView->boundSectionId().isEmpty() ? QStringLiteral("default") : wsView->boundSectionId();
+      QString err;
+      if (!writeWellSectionEdits(wsView->panel(), sid, &err))
+        return false;
+      wsView->setEditsDirty(false);
+    }
+  }
+  if (auto *view = dynamic_cast<paleo::workspace::IPaleoView *>(content)) {
+    if (!qobject_cast<WellSectionView *>(content) && !view->mayClose())
+      return false;
+    return true;
+  }
+  for (auto *panel : content->findChildren<WellComposite::WellCompositePanel *>())
+    if (panel && !panel->resolveUnsavedEdits())
+      return false;
+  return true;
+}
+
+bool PaleoMainWindow::resolveCompositeTabClose(const QString &docId) {
+  const QString prefix = QStringLiteral("composite:");
+  if (!docId.startsWith(prefix) || !m_workspaceDocuments)
+    return true;
+  auto *tab = qobject_cast<CompositeViewTab *>(m_workspaceDocuments->documentContent(docId));
+  return !tab || tab->canCloseAllPanes();
+}
+
+void PaleoMainWindow::wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host) {
+  const auto close0 = host.mayClose;
+  host.mayClose = [this, close0](const QString &id) {
+    if (id.startsWith(QLatin1String("composite:")))
+      return resolveCompositeTabClose(id);
+    return close0 ? close0(id) : true;
+  };
 }

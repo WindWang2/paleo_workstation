@@ -1,5 +1,6 @@
 // 层：视图
 #include "ui/workspace/compositeviewtab.h"
+#include "ui/host/ipaleoview.h"
 
 #include "services/workspace/viewdescriptor.h"
 #include "ui/docking/dockhost.h"
@@ -243,8 +244,9 @@ CompositeViewTab::PaneFrame CompositeViewTab::createPaneFrame(const ViewLayoutNo
   closeBtn->setToolTip(tr("从组合中移除此窗格"));
   closeBtn->setAutoRaise(true);
   connect(closeBtn, &QToolButton::clicked, this, [this, id = leaf.viewInstanceId] {
-    emit paneClosed(id);
-    removePane(id);
+    if (removePane(id)) {
+      emit paneClosed(id);
+    }
   });
 
   hLay->addWidget(titleLabel, 1);
@@ -332,8 +334,45 @@ bool CompositeViewTab::splitPane(const QString &targetInstanceId,
   return true;
 }
 
+void CompositeViewTab::setPaneCloseGuard(PaneCloseGuard guard) {
+  m_paneCloseGuard = std::move(guard);
+}
+
+bool CompositeViewTab::canClosePane(const QString &instanceId) const {
+  const auto it = m_panes.constFind(instanceId);
+  if (it == m_panes.cend()) {
+    return true;
+  }
+  QWidget *content = it->content.data();
+  if (m_paneCloseGuard) {
+    return m_paneCloseGuard(instanceId, content);
+  }
+  if (auto *view = dynamic_cast<paleo::workspace::IPaleoView *>(content)) {
+    return view->mayClose();
+  }
+  return true;
+}
+
+bool CompositeViewTab::canCloseAllPanes() const {
+  if (!m_hasLayout) {
+    return true;
+  }
+  for (const QString &id : m_layout.leafInstanceIds()) {
+    if (!canClosePane(id)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool CompositeViewTab::removePane(const QString &instanceId) {
-  if (!m_hasLayout || !m_layout.removeLeaf(instanceId)) {
+  if (!m_hasLayout || !m_panes.contains(instanceId)) {
+    return false;
+  }
+  if (!canClosePane(instanceId)) {
+    return false;
+  }
+  if (!m_layout.removeLeaf(instanceId)) {
     return false;
   }
   detachAllPaneContainers();

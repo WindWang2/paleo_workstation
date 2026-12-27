@@ -4,6 +4,7 @@
 #include "../../src/linkage/viewlinkagehub.h"
 #include "../../src/services/workspace/viewdescriptor.h"
 #include "../../src/ui/paleotheme.h"
+#include "../../src/ui/host/ipaleoview.h"
 #include "../../src/ui/workspace/compositeviewtab.h"
 #include "../../src/ui/workspace/dragsplitoverlay.h"
 #include "../../src/ui/workspace/workspacefloatingwindow.h"
@@ -206,6 +207,98 @@ private slots:
     // Avoid double-delete when docs destructs before stack-allocated tab.
     QWidget *reclaimed = nullptr;
     docs.detachDocument(QStringLiteral("composite:iso"), &reclaimed, &title);
+    tab.setParent(nullptr);
+  }
+
+  void paneAndTabCloseGuardBlocksUnsavedEdits() {
+    class FakeDirtyView final : public QWidget, public IPaleoView {
+    public:
+      explicit FakeDirtyView(QString id, QWidget *parent = nullptr)
+          : QWidget(parent), m_id(std::move(id)) {}
+      bool allowClose = false;
+      int mayCloseCalls = 0;
+      QString viewInstanceId() const override { return m_id; }
+      QString viewTypeId() const override { return QString::fromLatin1(ViewTypeIds::kWellComposite); }
+      QWidget *widget() const override { return const_cast<FakeDirtyView *>(this); }
+      DataItemRef primaryItem() const override { return {}; }
+      paleo::VoidResult bindPrimary(const DataItemRef &) override { return paleo::VoidResult::ok({}); }
+      QString title() const override { return m_id; }
+      bool isDirty() const override { return !allowClose; }
+      bool mayClose() override { ++mayCloseCalls; return allowClose; }
+      LinkageChannel linkageChannel() const override { return LinkageChannel::A; }
+      void setLinkageChannel(LinkageChannel) override {}
+      QVariantMap saveViewState() const override { return {}; }
+      paleo::VoidResult restoreViewState(const QVariantMap &) override { return paleo::VoidResult::ok({}); }
+    private:
+      QString m_id;
+    };
+
+    CompositeViewTab tab;
+    tab.resize(1100, 620);
+    ViewLayoutNode root = ViewLayoutNode::makeSplit(
+        Qt::Horizontal, 0.5,
+        ViewLayoutNode::makeLeaf(QString::fromLatin1(ViewTypeIds::kWellComposite),
+                                 QStringLiteral("p-dirty"), LinkageChannel::A),
+        ViewLayoutNode::makeLeaf(QString::fromLatin1(ViewTypeIds::kWellSection),
+                                 QStringLiteral("p-clean"), LinkageChannel::A));
+    FakeDirtyView *dirtyView = nullptr;
+    tab.loadLayout(root, [&](const ViewLayoutNode &leaf, QWidget *parent) -> QWidget * {
+      if (leaf.viewInstanceId == QLatin1String("p-dirty")) {
+        dirtyView = new FakeDirtyView(leaf.viewInstanceId, parent);
+        return dirtyView;
+      }
+      return new QLabel(leaf.viewInstanceId, parent);
+    });
+    QVERIFY(dirtyView != nullptr);
+
+    QSignalSpy closedSpy(&tab, &CompositeViewTab::paneClosed);
+    auto *closeBtn = tab.findChild<QToolButton *>(QStringLiteral("compositePaneClose.p-dirty"));
+    QVERIFY(closeBtn != nullptr);
+    closeBtn->click();
+    QCOMPARE(tab.currentLayout().leafCount(), 2);
+    QCOMPARE(closedSpy.count(), 0);
+    QVERIFY(!tab.canCloseAllPanes());
+    QVERIFY(dirtyView->mayCloseCalls >= 2);
+
+    QWidget hostWin;
+    QTabBar tabs(&hostWin);
+    QStackedWidget stack(&hostWin);
+    WorkspaceDockDocuments::Host host;
+    host.currentPage = [] { return QStringLiteral("predict"); };
+    host.showPage = [](const QString &) {};
+    host.showStartup = [] {};
+    WorkspaceDockDocuments docs(&tabs, &stack, host);
+    host.mayClose = [&docs](const QString &id) {
+      auto *ct = qobject_cast<CompositeViewTab *>(docs.documentContent(id));
+      return !ct || ct->canCloseAllPanes();
+    };
+    docs.setHost(host);
+    QVERIFY(docs.adoptDocument(QStringLiteral("composite:guard"), &tab, QStringLiteral("组合保护"), true));
+    QCOMPARE(docs.documentContent(QStringLiteral("composite:guard")), &tab);
+    QVERIFY(!docs.closeDocument(QStringLiteral("composite:guard"), true));
+    QVERIFY(docs.isDocumentOpen(QStringLiteral("composite:guard")));
+
+    bool allowGuard = false;
+    int guardCalls = 0;
+    tab.setPaneCloseGuard([&](const QString &, QWidget *) {
+      ++guardCalls;
+      return allowGuard;
+    });
+    closeBtn->click();
+    QCOMPARE(tab.currentLayout().leafCount(), 2);
+    QCOMPARE(closedSpy.count(), 0);
+    QVERIFY(!docs.closeDocument(QStringLiteral("composite:guard"), true));
+    QVERIFY(guardCalls >= 2);
+
+    allowGuard = true;
+    closeBtn->click();
+    QCOMPARE(tab.currentLayout().leafCount(), 1);
+    QCOMPARE(closedSpy.count(), 1);
+    QCOMPARE(closedSpy.first().first().toString(), QStringLiteral("p-dirty"));
+
+    QWidget *reclaimed = nullptr;
+    QString title;
+    QVERIFY(docs.detachDocument(QStringLiteral("composite:guard"), &reclaimed, &title));
     tab.setParent(nullptr);
   }
 };

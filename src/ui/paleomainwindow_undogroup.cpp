@@ -851,9 +851,9 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
       const QString propId = content->property("paleo.viewInstanceId").toString();
       if (!propId.isEmpty()) hubId = propId;
     }
-    if (auto *hub = linkageHub())
-      hub->setViewChannel(hubId, ch);
+    if (auto *hub = linkageHub()) hub->setViewChannel(hubId, ch);
   });
+  tab->setPaneCloseGuard([this](const QString &p, QWidget *w) { return resolveCompositePaneClose(p, w); });
   m_workspaceDocuments->adoptDocument(docId, tab, QStringLiteral("⊞ ") + preset->name, true);
   m_workspaceDocuments->setDocumentViewType(docId, QString::fromLatin1(ViewTypeIds::kComposite));
 }

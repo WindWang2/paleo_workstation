@@ -893,6 +893,9 @@ public:
     bool resolveFaciesDrafts();
     bool resolveCompositeEdits();
     bool resolveInterpretationEdits();
+    void wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host);
+    bool resolveCompositePaneClose(const QString &paneId, QWidget *content);
+    bool resolveCompositeTabClose(const QString &docId);
     void resetProjectScopedTaskUi();
     int m_faciesMappingGeneration = 0;
     int m_petroPhysGeneration = 0;

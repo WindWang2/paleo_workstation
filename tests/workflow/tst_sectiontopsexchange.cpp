@@ -166,6 +166,9 @@ private slots:
     {
         QTemporaryDir temp;
         QVERIFY(temp.isValid());
+        const auto write = [](const QString &path, const QByteArray &bytes) {
+            QFile f(path); return f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size() && f.flush();
+        };
         // 含 Petrel 头但无有效时深对，singleWell 必然失败
         const QByteArray invalidPayload("# Petrel checkshots format\n# Well : W-BAD\n");
         const QString frozen = temp.filePath(QStringLiteral("bad.checkshots"));
@@ -181,7 +184,7 @@ private slots:
         source.insert(QStringLiteral("payload_sha256"),
                       QString::fromLatin1(QCryptographicHash::hash(invalidPayload, QCryptographicHash::Sha256).toHex()));
         QString err;
-        QVERIFY(!paleo::io::writeCheckshotExchange(frozen, outPath, source, &err));
+        QVERIFY(!paleo::io::writeCheckshotExchange(frozen, outPath, source, &err, {}));
         QFile existing(outPath);
         QVERIFY(existing.open(QIODevice::ReadOnly));
         QCOMPARE(existing.readAll(), QByteArray("KEEP-EXISTING-CONTENT"));

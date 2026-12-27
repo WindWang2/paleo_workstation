@@ -239,9 +239,9 @@ private slots:
     ViewLayoutNode root = ViewLayoutNode::makeSplit(
         Qt::Horizontal, 0.5,
         ViewLayoutNode::makeLeaf(QString::fromLatin1(ViewTypeIds::kWellComposite),
-                                 QStringLiteral("p-dirty"), LinkageChannel::A),
+                                 QStringLiteral("p-dirty"), DataItemRef{}, LinkageChannel::A),
         ViewLayoutNode::makeLeaf(QString::fromLatin1(ViewTypeIds::kWellSection),
-                                 QStringLiteral("p-clean"), LinkageChannel::A));
+                                 QStringLiteral("p-clean"), DataItemRef{}, LinkageChannel::A));
     FakeDirtyView *dirtyView = nullptr;
     tab.loadLayout(root, [&](const ViewLayoutNode &leaf, QWidget *parent) -> QWidget * {
       if (leaf.viewInstanceId == QLatin1String("p-dirty")) {

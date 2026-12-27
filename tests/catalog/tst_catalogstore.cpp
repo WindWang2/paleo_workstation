@@ -1471,8 +1471,9 @@ void TestCatalogStore::upsertEntitySanitizesNonFiniteNumericFields()
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
   CatalogStore store;
+  CatalogStore::Tables initial;
   QString err;
-  QVERIFY2(store.openProject(dir.path(), &err), qPrintable(err));
+  QVERIFY2(store.openProject(dir.path(), false, &initial, &err), qPrintable(err));
 
   CatalogEntity entity;
   entity.id = QStringLiteral("well-nan-1");
@@ -1490,12 +1491,14 @@ void TestCatalogStore::upsertEntitySanitizesNonFiniteNumericFields()
   entity.sampleIntervalUs = std::numeric_limits<double>::quiet_NaN();
   entity.startTimeMs = std::numeric_limits<double>::quiet_NaN();
 
-  QVERIFY2(store.beginTransaction(&err), qPrintable(err));
+  QVERIFY2(store.begin(&err), qPrintable(err));
   QVERIFY2(store.upsertEntity(entity, &err), qPrintable(err));
-  QVERIFY2(store.commitTransaction(&err), qPrintable(err));
+  QVERIFY2(store.commit(&err), qPrintable(err));
+  store.close();
 
+  CatalogStore reader;
   CatalogStore::Tables loaded;
-  QVERIFY2(store.loadAll(&loaded, &err), qPrintable(err));
+  QVERIFY2(reader.openProject(dir.path(), true, &loaded, &err), qPrintable(err));
   QCOMPARE(loaded.entities.size(), 1);
   const CatalogEntity &got = loaded.entities.first();
   QVERIFY(!got.hasSurface);
@@ -1510,14 +1513,15 @@ void TestCatalogStore::resumeConnectionClosesOnRevisionMismatch()
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
   CatalogStore store;
+  CatalogStore::Tables initial;
   QString err;
-  QVERIFY2(store.openProject(dir.path(), &err), qPrintable(err));
+  QVERIFY2(store.openProject(dir.path(), false, &initial, &err), qPrintable(err));
   store.close();
-  QVERIFY(!store.isOpen());
+  QVERIFY(!store.isWritable());
 
   // 传入不匹配的 expectedRevision：resumeConnection 必须失败并关闭连接，不残留 m_open=true。
   QVERIFY(!store.resumeConnection(false, 999999, &err));
-  QVERIFY(!store.isOpen());
+  QVERIFY(!store.isWritable());
   QVERIFY(!err.isEmpty());
 }
 

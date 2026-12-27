@@ -656,9 +656,9 @@ private slots:
   void volumeReaderRejectsOversizedBlockAndCleansState()
   {
     const QByteArray json(
-        "{"kind":"volume","attrId":"rms","nIl":1,"nXl":1000,"
-        ""nS":70000,"blockIl":1,"blockCount":1,"
-        ""ilValues":[1],"xlValues":[" + QByteArray("1,").repeated(999) + "1]}");
+        "{\"kind\":\"volume\",\"attrId\":\"rms\",\"nIl\":1,\"nXl\":1000,"
+        "\"nS\":70000,\"blockIl\":1,\"blockCount\":1,"
+        "\"ilValues\":[1],\"xlValues\":[" + QByteArray("1,").repeated(999) + "1]}");
     const QString path = tempDir_.filePath(QStringLiteral("vol_oversized_block.sattr"));
     {
       QFile f(path);

@@ -196,6 +196,14 @@ if(NOT TARGET qlementine)
   set(QLEMENTINE_SANDBOX OFF)
   set(QLEMENTINE_SHOWCASE OFF)
   _paleo_add_uishell_dep(qlementine "qlementine")
+  # #1663：vendored qlementine 使用 Qt 6.9 才有的 QPainterStateGuard，而仓库锁定的
+  # Debian 13 superbuild Qt 底座为 6.8.x。Qt < 6.9 时把仓库控制的兼容 shim 目录
+  # （vendor/patches/qlementine-qt68，语义最小子集，不改 vendored 上游源码）
+  # 注入 qlementine 私有 include 路径；Qt 底座升级到 >= 6.9 后本 wiring 自动失效。
+  if(TARGET qlementine AND Qt6_VERSION VERSION_LESS "6.9.0")
+    target_include_directories(qlementine PRIVATE
+      "${CMAKE_SOURCE_DIR}/vendor/patches/qlementine-qt68")
+  endif()
 endif()
 
 if(NOT TARGET qlementine-icons)

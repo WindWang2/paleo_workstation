@@ -1,0 +1,46 @@
+// Qt 6.8 兼容 shim：QPainterStateGuard 自 Qt 6.9 起才进入 QtGui，
+// 而 vendored qlementine（vendor/qlementine）使用了它。仓库锁定的
+// Debian 13 superbuild Qt 底座为 6.8.x，故在 cmake/paleo-dependencies.cmake
+// 中仅对 Qt < 6.9 把本目录注入 qlementine 的私有 include 路径。
+// 语义为 Qt 6.9 公开契约的最小子集：构造时 save（除非 InitialState::NoSave），
+// 析构时 restore；不可拷贝。升级 Qt 底座到 >= 6.9 后应移除本 shim 与注入 wiring。
+#ifndef PALEO_VENDOR_QPAINERSTATEGUARD_QT68_SHIM
+#define PALEO_VENDOR_QPAINERSTATEGUARD_QT68_SHIM
+
+#include <QtGui/QPainter>
+#include <QtCore/QtGlobal>
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+#error "QPainterStateGuard shim must not be used with Qt >= 6.9; remove the qlementine-qt68 include injection."
+#endif
+
+class QPainterStateGuard
+{
+public:
+    enum class InitialState : quint8 { Save, NoSave };
+
+    explicit QPainterStateGuard(QPainter *painter, InitialState state = InitialState::Save)
+        : m_painter(painter)
+    {
+        if (m_painter && state == InitialState::Save)
+        {
+            m_painter->save();
+            m_saved = true;
+        }
+    }
+
+    ~QPainterStateGuard()
+    {
+        if (m_saved)
+            m_painter->restore();
+    }
+
+    QPainterStateGuard(const QPainterStateGuard &) = delete;
+    QPainterStateGuard &operator=(const QPainterStateGuard &) = delete;
+
+private:
+    QPainter *m_painter;
+    bool m_saved = false;
+};
+
+#endif // PALEO_VENDOR_QPAINERSTATEGUARD_QT68_SHIM

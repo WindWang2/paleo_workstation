@@ -6,6 +6,7 @@
 #include "workspacedockdocuments.h"
 
 #include "catalog/datacatalog.h"
+#include "qgis/qgisprojectservice.h"
 #include "metadata/wellsectionstore.h"
 #include "notifications/paleonotify.h"
 #include "wellsection/wellsectionpanel.h"

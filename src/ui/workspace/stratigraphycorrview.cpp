@@ -152,7 +152,9 @@ void StratigraphyCorrView::publishCompanionFootprint() {
   bool mixedCrs = false;
   for (const auto &pt : wellPts) {
     if (!pt.hasCoordinates()) continue;
-    const QString crs = pt.crs.trimmed();
+    // 井位 CRS 是自由文本，同一坐标系常有多种写法（EPSG:4490 / epsg:4490 / 4490 /
+    // 完整 WKT）；按原文比较会把同系误判为混合，整条对比线从地图上消失。
+    const QString crs = canonicalizeCrsSpec(pt.crs);
     if (!haveCrsSpec) {
       crsSpec = crs;
       haveCrsSpec = true;

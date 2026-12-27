@@ -1003,6 +1003,17 @@ private slots:
            {2, QStringLiteral("W2"), 110.0, 120.0, QString()}};
     view.publishCompanionFootprint();
     QVERIFY(hub.footprintsForChannel(LinkageChannel::A).isEmpty());
+
+    // 同一坐标系的不同写法（VDB 沿用来源导入时常见）不是混合 CRS：
+    // 归一后必须照常发布，对比线不能从地图上消失。
+    pts = {{1, QStringLiteral("W1"), 10.0, 20.0, QStringLiteral("EPSG:3857")},
+           {2, QStringLiteral("W2"), 110.0, 120.0, QStringLiteral("epsg:3857")},
+           {3, QStringLiteral("W3"), 130.0, 140.0, QStringLiteral("3857")}};
+    view.publishCompanionFootprint();
+    const auto spellingFps = hub.footprintsForChannel(LinkageChannel::A);
+    QCOMPARE(spellingFps.size(), 1);
+    QCOMPARE(spellingFps.first().features.first().vertices.size(), 3);
+    QCOMPARE(spellingFps.first().crsWktOrAuthId, QStringLiteral("EPSG:3857"));
   }
   QVERIFY(hub.footprintsForChannel(LinkageChannel::A).isEmpty());
  }

@@ -12,6 +12,33 @@
 #include <QSet>
 #include <algorithm>
 #include <cmath>
+#include <cpl_conv.h>
+#include <ogr_spatialref.h>
+
+QString canonicalizeCrsSpec(const QString &spec) {
+  QString trimmed = spec.trimmed();
+  if (trimmed.isEmpty()) return {};
+  // 纯数字写法（"4490"）在 SET_FROM_USER_INPUT_LIMITATIONS 下拒绝解析，
+  // 与 vdbexchangeworkflow 的 normalizeCrsCode 同口径补 EPSG: 前缀。
+  bool digits = true;
+  for (const QChar c : trimmed) {
+    if (!c.isDigit()) { digits = false; break; }
+  }
+  if (digits) trimmed = QStringLiteral("EPSG:") + trimmed;
+  OGRSpatialReference srs;
+  if (srs.SetFromUserInput(trimmed.toUtf8().constData(),
+                           OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) != OGRERR_NONE)
+    return trimmed;
+  const char *auth = srs.GetAuthorityName(nullptr);
+  const char *code = srs.GetAuthorityCode(nullptr);
+  if (auth && code)
+    return QString::fromLatin1(auth) + QLatin1Char(':') + QString::fromLatin1(code);
+  char *wkt = nullptr;
+  if (srs.exportToWkt(&wkt) != OGRERR_NONE || !wkt) return trimmed;
+  const QString out = QString::fromUtf8(wkt);
+  CPLFree(wkt);
+  return out.isEmpty() ? trimmed : out;
+}
 
 QList<qlonglong> StratigraphyWorkflow::documentWellIds() const {
   QList<qlonglong> ids;

@@ -28,7 +28,6 @@
 #include "wellsection/wellsectionview.h"
 #include "pages/datalist.h"
 #include "workspace/map2dview.h"
-#include "qgis/map2dviewhost.h"
 #include "host/viewregistry.h"
 #include "notifications/paleonotify.h"
 #include "workflow/sectionworkbench.h"

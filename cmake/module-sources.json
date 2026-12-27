@@ -3209,6 +3209,7 @@
         "src/workflow/wellpredictionreview.cpp",
         "src/workflow/wellpredictionservice.cpp",
         "src/workflow/wellpredictionservice.h",
+        "src/workflow/workflowderivedcatalogbinding.cpp",
         "src/workflow/workflows.cpp",
         "src/workflow/workflows_api.h",
         "src/workflow/workflows_internal.h",

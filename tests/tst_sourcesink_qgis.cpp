@@ -1030,8 +1030,9 @@ class TstSourceSinkQgis : public QObject
     {
       QgisProjectService projectSvc;
       Map2DViewHost host( &projectSvc );
-      QVERIFY( host.canvas() != nullptr );
-      host.canvas()->setDestinationCrs( QgsCoordinateReferenceSystem( QStringLiteral( "EPSG:32650" ) ) );
+      auto *innerCanvas = host.findChild<QgsMapCanvas *>( QStringLiteral( "map2dViewInnerCanvas" ) );
+      QVERIFY( innerCanvas != nullptr );
+      innerCanvas->setDestinationCrs( QgsCoordinateReferenceSystem( QStringLiteral( "EPSG:32650" ) ) );
       host.setExtentRect( 500000.0, 3500000.0, 501000.0, 3501000.0 );
 
       double minX = 0.0, minY = 0.0, maxX = 0.0, maxY = 0.0;

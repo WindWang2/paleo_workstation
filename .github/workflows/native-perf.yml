@@ -19,6 +19,8 @@ on:
       - tests/io/tst_lisparser.cpp
       - src/algorithms/geostat/**
       - src/services/welllogset*
+      - src/services/wellreadiness.cpp
+      - src/services/crossplotsources.cpp
       - src/io/**
       - src/catalog/**
       - src/metadata/**
@@ -41,6 +43,8 @@ on:
       - tests/io/tst_lisparser.cpp
       - src/algorithms/geostat/**
       - src/services/welllogset*
+      - src/services/wellreadiness.cpp
+      - src/services/crossplotsources.cpp
       - src/io/**
       - src/catalog/**
       - src/metadata/**

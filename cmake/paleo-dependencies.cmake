@@ -196,6 +196,14 @@ if(NOT TARGET qlementine)
   set(QLEMENTINE_SANDBOX OFF)
   set(QLEMENTINE_SHOWCASE OFF)
   _paleo_add_uishell_dep(qlementine "qlementine")
+  # #1663：vendored qlementine 使用 Qt 6.9 才有的 QPainterStateGuard，而仓库锁定的
+  # Debian 13 superbuild Qt 底座为 6.8.x。Qt < 6.9 时把仓库控制的兼容 shim 目录
+  # （vendor/patches/qlementine-qt68，语义最小子集，不改 vendored 上游源码）
+  # 注入 qlementine 私有 include 路径；Qt 底座升级到 >= 6.9 后本 wiring 自动失效。
+  if(TARGET qlementine AND Qt6_VERSION VERSION_LESS "6.9.0")
+    target_include_directories(qlementine PRIVATE
+      "${CMAKE_SOURCE_DIR}/vendor/patches/qlementine-qt68")
+  endif()
 endif()
 
 if(NOT TARGET qlementine-icons)
@@ -204,6 +212,19 @@ if(NOT TARGET qlementine-icons)
 endif()
 
 if(NOT TARGET ads::qtadvanceddocking)
+  # #1668：vendored ADS 在 UNIX 非 FreeBSD 分支以裸 `PUBLIC xcb` 传播 `-lxcb`，
+  # 而仓库依赖闭包（superbuild/deb 前缀）不提供系统 linker symlink，裸名在
+  # canonical 链接命令中不可解析。这里在 add_subdirectory 之前用闭包内解析到的
+  # 绝对路径定义同名 imported target——CMake 会把 ADS 的裸 `xcb` 链接项按目标名
+  # 解析到它。NO_DEFAULT_PATH：只取仓库依赖前缀，不回退系统库；前缀缺失时保持
+  # 原裸名行为（不新增失败面）。
+  if(UNIX AND NOT APPLE AND NOT CMAKE_SYSTEM_NAME MATCHES "FreeBSD" AND NOT TARGET xcb)
+    find_library(PALEO_XCB_LIBRARY NAMES xcb PATHS ${_paleo_lib_paths} NO_DEFAULT_PATH)
+    if(PALEO_XCB_LIBRARY)
+      add_library(xcb UNKNOWN IMPORTED)
+      set_target_properties(xcb PROPERTIES IMPORTED_LOCATION "${PALEO_XCB_LIBRARY}")
+    endif()
+  endif()
   set(BUILD_STATIC ON)
   set(BUILD_EXAMPLES OFF)
   _paleo_add_uishell_dep(qtadvanceddocking "qt-advanced-docking-system")

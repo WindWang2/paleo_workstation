@@ -41,7 +41,7 @@ class PALEO_DOMAIN_WORKFLOW_EXPORT RealizationWorkflow : public QObject
     // 集合仍是完整 catalog 产物，图层可后补）。
     void bind( DataCatalog *catalog, const QString &projectDir,
                QgisLayerService *layers );
-    bool isBound() const { return m_catalog != nullptr && !m_projectDir.isEmpty(); }
+    bool isBound() const { return !m_catalog.isNull() && !m_projectDir.isEmpty(); }
 
     // 任务服务注入（#227 异步调度）
     void setTaskService( PaleoTaskService *tasks );

@@ -48,7 +48,7 @@ add_library(paleo_services_query_obj OBJECT
   src/services/projectquery_wells.cpp
   src/services/projectquery_lineage.cpp
 )
-target_link_libraries(paleo_services_query_obj PUBLIC paleo_store_obj Paleo::paleo_data_service Qt6::Core Qt6::Sql)
+target_link_libraries(paleo_services_query_obj PUBLIC paleo_store_obj paleo_io_obj Paleo::paleo_data_service Qt6::Core Qt6::Sql)
 target_link_libraries(paleo_services INTERFACE paleo_services_query)
 
 # 编排面（功能层）：会话 + 客户端 + 工具分发/执行回路的对外那一层。

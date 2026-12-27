@@ -35,16 +35,17 @@ struct Host {
   PaleoTaskService tasks;
   CapabilityHost service;
   bool providerOnline=true,writable=true;quint64 epoch=1;
+  HostBinding binding() {
+    HostBinding b;b.projectDir=root.path();b.operationDir=root.path()+"/.paleo/capability-ops";b.catalog=&catalog;b.writeClaim=lock.claim();
+    b.context.documentId="doc-native";b.context.epoch=epoch;b.context.open=true;b.context.persistentIdentity=true;
+    b.context.readOnly=!writable;b.context.ownsWrites=writable;b.context.allowedEffects=host::Read|host::PrivateStage|host::CatalogPublish|host::Presentation;
+    b.freeze=[this](ExecuteRequest &r){if(!providerOnline)return QString("provider_offline");r.bindingMode="pinned-value";return QString();};
+    b.validateInputs=[this](const ExecuteRequest&){return providerOnline?QString():QString("provider_offline");};return b;
+  }
   bool init() {
     if(!lock.tryLock() || !catalog.open(root.path()))return false;
     service.setTaskService(&tasks);service.setCallerScope(host::Caller::Agent,"agent");
-    service.setBindingProvider([this] {
-      HostBinding b;b.projectDir=root.path();b.operationDir=root.path()+"/.paleo/capability-ops";b.catalog=&catalog;b.writeClaim=lock.claim();
-      b.context.documentId="doc-native";b.context.epoch=epoch;b.context.open=true;b.context.persistentIdentity=true;
-      b.context.readOnly=!writable;b.context.ownsWrites=writable;b.context.allowedEffects=host::Read|host::PrivateStage|host::CatalogPublish|host::Presentation;
-      b.freeze=[this](ExecuteRequest &r){if(!providerOnline)return QString("provider_offline");r.bindingMode="pinned-value";return QString();};
-      b.validateInputs=[this](const ExecuteRequest&){return providerOnline?QString():QString("provider_offline");};return b;
-    });return true;
+    service.setBindingProvider([this] { return binding(); });return true;
   }
 };
 ExecuteRequest depth(const QString &id) {
@@ -328,7 +329,7 @@ private slots:
       ds.closeProject();
     }
     QVERIFY(unit.isValid());
-    h.host.setBindingProvider([&] {
+    h.service.setBindingProvider([&] {
       auto b=h.binding();
       b.freeze=[&](ExecuteRequest &r) {
         return paleo::constraint_identity::freezeConstraintIdwRequest(r,h.root.path(),&h.catalog,paleo::strat::UnitSelection{});
@@ -338,7 +339,7 @@ private slots:
     ExecuteRequest spoofed;spoofed.capabilityId="constraint.idw";spoofed.contractVersion=1;
     spoofed.publishIntent="compute-only";spoofed.clientRequestId="spoof-interval-verified";
     spoofed.inputs={{"interval_verified",true},{"unit_selection",paleo::strat::toMap(unit)},{"interval_id",unit.intervalId}};
-    const auto prepared=h.host.prepare(spoofed,paleo::host::Caller::Agent,{},{},{},"chat-spoof");
+    const auto prepared=h.service.prepare(spoofed,paleo::host::Caller::Agent,{},{},{},"chat-spoof");
     QVERIFY(!prepared.ok);
     QCOMPARE(prepared.code,QStringLiteral("constraint_idw_requires_unit"));
   }

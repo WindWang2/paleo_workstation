@@ -29,7 +29,7 @@
 #include "pages/datalist.h"
 #include "workspace/map2dview.h"
 #include "qgis/map2dviewhost.h"
-#include "services/workspace/viewregistry.h"
+#include "host/viewregistry.h"
 #include "notifications/paleonotify.h"
 #include "workflow/sectionworkbench.h"
 #include "workflow/wellattachmentops.h"
@@ -154,7 +154,8 @@ void wireStandaloneFenceFootprint(PaleoMainWindow *win, WellSectionFenceWidget *
 void wireWellSectionDockFootprintLifecycle(PaleoMainWindow *win,
                                            PaleoDockWidget *dock,
                                            WellSectionPanel *panel,
-                                           WellSectionMapBand *band)
+                                           WellSectionMapBand *band,
+                                           const std::function<void()> &refreshDataTreeAndFootprints)
 {
   if (!win || !dock) return;
   const QPointer<WellSectionPanel> safePanel(panel);
@@ -166,15 +167,17 @@ void wireWellSectionDockFootprintLifecycle(PaleoMainWindow *win,
       safeBand->setSectionPath({});
   };
   QObject::connect(dock, &QDockWidget::visibilityChanged, win,
-                   [win, safePanel, safeBand, clearDockFootprint](bool visible) {
+                   [win, safePanel, safeBand, clearDockFootprint, refreshDataTreeAndFootprints](bool visible) {
                      if (visible) syncDockWellSectionFootprint(win->linkageHub(), safePanel.data(), safeBand.data());
                      else clearDockFootprint();
-                     win->refreshWellSectionDataTreeAndFootprints();
+                     if (refreshDataTreeAndFootprints)
+                       refreshDataTreeAndFootprints();
                    });
   QObject::connect(dock, &QObject::destroyed, win, clearDockFootprint);
 }
 } // namespace
 
+#include <functional>
 #include <memory>
 
 #include <cmath>
@@ -544,7 +547,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
     if (band)
       band->flashWell(id);
   });
-  wireWellSectionDockFootprintLifecycle(this, m_wellSectionDock, panel, band);
+  wireWellSectionDockFootprintLifecycle(this, m_wellSectionDock, panel, band, [this] { refreshWellSectionDataTreeAndFootprints(); });
   // 图片锚双击（方向 79）：预览 + 深度输入 → catalog 就地更新（updateVersionExtra
   // 通道，审计进 #history）；changed() 的防抖重载链让剖面随新锚深重摆。
   connect(panel, &WellSectionPanel::imageAnchorEditRequested, this,

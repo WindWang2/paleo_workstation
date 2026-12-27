@@ -153,6 +153,7 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
                                     WorkspaceFactoryRefs refs) {
   using namespace paleo::workspace;
   if (!registry || registry->contains(QString::fromLatin1(ViewTypeIds::kMap2D))) { return; }
+  const std::function<void(const QString &, const QVariantMap &)> triggerCmd = refs.triggerCmd;
   registerBuiltinViewFactories(
       registry,
       paleo::workspace_shell::makeBuiltinViewCallbacks(
@@ -164,14 +165,14 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   mapHooks.referenceCanvasCtl = refs.canvasCtl;
   mapHooks.linkageHub = refs.hub;
   mapHooks.onOverlayDropped = std::move(refs.onMapOverlayDropped);
-  const QPointer<PaleoMainWindow> safeMapWin(refs.window); const auto dispatchCompanion = [safeMapWin](const DataItemRef &ref, bool open) {
-    if (!safeMapWin || ref.id.isEmpty()) return;
+  const QPointer<PaleoMainWindow> safeMapWin(refs.window); const auto dispatchCompanion = [safeMapWin, triggerCmd](const DataItemRef &ref, bool open) {
+    if (!safeMapWin || !triggerCmd || ref.id.isEmpty()) return;
     const QVariantMap p{{QStringLiteral("sectionId"), ref.id}};
     if (ref.kind == QLatin1String(DataItemKinds::kSeismicSectionObject)) {
-      safeMapWin->triggerCommand(QStringLiteral("seismicSection.setActive"), p);
-      safeMapWin->triggerCommand(open ? QStringLiteral("view.openSeismicSectionTab") : QStringLiteral("view.focusOpenSeismicSectionTab"), p);
+      triggerCmd(QStringLiteral("seismicSection.setActive"), p);
+      triggerCmd(open ? QStringLiteral("view.openSeismicSectionTab") : QStringLiteral("view.focusOpenSeismicSectionTab"), p);
     } else if (ref.kind == QLatin1String(DataItemKinds::kWellSection))
-      safeMapWin->triggerCommand(open ? QStringLiteral("view.openWellSectionTab") : QStringLiteral("view.focusOpenWellSectionTab"), p);
+      triggerCmd(open ? QStringLiteral("view.openWellSectionTab") : QStringLiteral("view.focusOpenWellSectionTab"), p);
   };
   mapHooks.onCompanionObjectClicked = [dispatchCompanion](const DataItemRef &r) { dispatchCompanion(r, false); };
   mapHooks.onCompanionObjectDoubleClicked = [dispatchCompanion](const DataItemRef &r) { dispatchCompanion(r, true); };

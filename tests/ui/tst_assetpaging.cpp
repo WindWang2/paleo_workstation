@@ -612,7 +612,11 @@ private slots:
     QVERIFY(wellItem->child(0)->text(0).contains(QStringLiteral("主文件")));
     QVERIFY(wellItem->child(1)->text(0).contains(QStringLiteral("成员")));
 
-    QSignalSpy spyChanged(tree, &QTreeWidget::itemChanged);
+    // 就地改写证据看模型 dataChanged（视图真正消费的通道）。不能再以
+    // itemChanged 为证：#1657 起 applyNavSpec 全程阻断树控件 itemChanged——
+    // 程序化重放本就不该冒充用户编辑，阻断前那些 itemChanged 恰是反向写
+    // 的源头；dataChanged 由模型发出、不受控件阻断影响。
+    QSignalSpy spyChanged(tree->model(), &QAbstractItemModel::dataChanged);
     QSignalSpy spyInserted2(tree->model(), &QAbstractItemModel::rowsInserted);
     QSignalSpy spyRemoved2(tree->model(), &QAbstractItemModel::rowsRemoved);
     // setLinkPrimary 的 index 是 links() 全表序（非 linksForEntity 子集序）。
@@ -628,9 +632,9 @@ private slots:
     QCOMPARE(wellItem->childCount(), before + 2);
     QVERIFY(wellItem->child(0)->text(0).contains(QStringLiteral("成员")));
     QVERIFY(wellItem->child(1)->text(0).contains(QStringLiteral("主文件")));
-    // 就地改写证据：既有叶 itemChanged ≥ 2，无行增删。
+    // 就地改写证据：既有叶 dataChanged ≥ 2，无行增删。
     QVERIFY2(spyChanged.count() >= 2,
-             qPrintable(QStringLiteral("itemChanged=%1").arg(spyChanged.count())));
+             qPrintable(QStringLiteral("dataChanged=%1").arg(spyChanged.count())));
     QCOMPARE(spyInserted2.count(), 0);
     QCOMPARE(spyRemoved2.count(), 0);
 
@@ -960,6 +964,60 @@ private slots:
     QVERIFY(paleo::dataops::DataNavTree::isSeismicSectionMime(mime.get()));
     QCOMPARE(paleo::dataops::DataNavTree::seismicSectionIdFromMime(mime.get()), QStringLiteral("sec-1"));
     QVERIFY(!paleo::dataops::DataNavTree::isAssetMime(mime.get()));
+  }
+
+  // #1657：右键「隐藏/显示平面测线」等控制器驱动的程序化刷新走增量
+  // reconcile —— applyNavSpec 重放字段时不得把 setText(1) 的 itemChanged
+  // 误当用户勾选反向写回（旧实现 QSignalBlocker 建立太晚，checkState 还是
+  // 旧值，会向控制器反向写旧可见性、抵消用户操作）。
+  void seismicSectionProgrammaticVisibilityRefreshDoesNotReverseWrite() {
+    QTemporaryDir dir; QVERIFY(PerfFixtures::makeSyntheticCatalogDir(dir.path(), 4));
+    DataImportService importer; importer.setProjectDir(dir.path()); PreviewDocService doc(&importer);
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc); panel.setViewMode(0);
+    panel.refreshAssetTable(); QCoreApplication::processEvents();
+
+    paleo::seismicobj::SeismicSectionObject sec;
+    sec.id = QStringLiteral("sec-prog-refresh");
+    sec.name = QStringLiteral("ProgSec");
+    sec.planar.polyline = {{0.0, 0.0}, {100.0, 0.0}};
+    sec.planar.visibleOnMap = true;
+    sec.planar.recomputeMetrics();
+    panel.setSeismicSections({sec});
+    QCoreApplication::processEvents();
+
+    auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
+    QVERIFY(tree);
+    const auto findItem = [&]() -> QTreeWidgetItem * {
+      for (auto *item : tree->findItems(QStringLiteral("*"), Qt::MatchWildcard | Qt::MatchRecursive)) {
+        if (item->data(0, Qt::UserRole + 2).toString() == QLatin1String("seismic_section_object") &&
+            item->data(0, Qt::UserRole + 3).toString() == sec.id)
+          return item;
+      }
+      return nullptr;
+    };
+    QTreeWidgetItem *secItem = findItem();
+    QVERIFY(secItem != nullptr);
+    QVERIFY(secItem->flags().testFlag(Qt::ItemIsUserCheckable));
+    QCOMPARE(secItem->checkState(1), Qt::Checked);
+
+    QSignalSpy visSpy(&panel, &DataListPanel::seismicSectionToggleMapVisibleRequested);
+    // 控制器同步刷新：同一对象转隐藏——增量 reconcile 重放既有节点字段。
+    sec.planar.visibleOnMap = false;
+    panel.setSeismicSections({sec});
+    QCoreApplication::processEvents();
+    QCOMPARE(panel.lastTreeRefreshMode(), DataListPanel::TreeRefreshMode::Incremental);
+    QCOMPARE(visSpy.count(), 0); // 程序化刷新不得反向写可见性
+    QCOMPARE(secItem->checkState(1), Qt::Unchecked);
+    QVERIFY(secItem->text(1).contains(QStringLiteral("隐藏")));
+
+    // 再显示回来：同样无反向写，树勾选/文本与控制器状态一致。
+    sec.planar.visibleOnMap = true;
+    panel.setSeismicSections({sec});
+    QCoreApplication::processEvents();
+    QCOMPARE(visSpy.count(), 0);
+    QCOMPARE(secItem->checkState(1), Qt::Checked);
+    QVERIFY(!secItem->text(1).contains(QStringLiteral("隐藏")));
   }
 };
 PALEO_QTEST_MAIN(TestAssetPaging)

@@ -11,6 +11,7 @@
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QTemporaryDir>
+#include <limits>
 
 #include "../../src/catalog/catalogstore.h"
 #include "../../src/metadata/metastore.h"
@@ -542,6 +543,8 @@ private slots:
   // L3.9：absorbSeqs 只认 "ast-N"/"ver-N" 前缀——非 ast- 前缀的资产 id
   // 不得抬高 assetSeq（否则 nextAssetId 永久跳过 ast-N 号）。
   void absorbSeqsIgnoresNonAstPrefixedAssetIds();
+  void upsertEntitySanitizesNonFiniteNumericFields();
+  void resumeConnectionClosesOnRevisionMismatch();
 };
 
 void TestCatalogStore::goldenJsonMigratesFieldForField()
@@ -1461,6 +1464,61 @@ void TestCatalogStore::absorbSeqsIgnoresNonAstPrefixedAssetIds()
   QCOMPARE(tables.assets.size(), 3);
   // 只认 ast-7：rogue id 不得把序号面抬到 12/7 以上。
   QCOMPARE(tables.meta.assetSeq, 7);
+}
+
+void TestCatalogStore::upsertEntitySanitizesNonFiniteNumericFields()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  CatalogStore store;
+  QString err;
+  QVERIFY2(store.openProject(dir.path(), &err), qPrintable(err));
+
+  CatalogEntity entity;
+  entity.id = QStringLiteral("well-nan-1");
+  entity.entityType = QStringLiteral("well");
+  entity.name = QStringLiteral("NaNWell");
+  entity.hasSurface = true;
+  entity.surfaceX = std::numeric_limits<double>::quiet_NaN();
+  entity.surfaceY = std::numeric_limits<double>::infinity();
+  entity.kb = std::numeric_limits<double>::quiet_NaN();
+  entity.td = -std::numeric_limits<double>::infinity();
+  entity.inlineMin = std::numeric_limits<double>::quiet_NaN();
+  entity.inlineMax = std::numeric_limits<double>::quiet_NaN();
+  entity.xlineMin = std::numeric_limits<double>::quiet_NaN();
+  entity.xlineMax = std::numeric_limits<double>::quiet_NaN();
+  entity.sampleIntervalUs = std::numeric_limits<double>::quiet_NaN();
+  entity.startTimeMs = std::numeric_limits<double>::quiet_NaN();
+
+  QVERIFY2(store.beginTransaction(&err), qPrintable(err));
+  QVERIFY2(store.upsertEntity(entity, &err), qPrintable(err));
+  QVERIFY2(store.commitTransaction(&err), qPrintable(err));
+
+  CatalogStore::Tables loaded;
+  QVERIFY2(store.loadAll(&loaded, &err), qPrintable(err));
+  QCOMPARE(loaded.entities.size(), 1);
+  const CatalogEntity &got = loaded.entities.first();
+  QVERIFY(!got.hasSurface);
+  QCOMPARE(got.surfaceX, 0.0);
+  QCOMPARE(got.surfaceY, 0.0);
+  QCOMPARE(got.inlineMin, 0.0);
+  QCOMPARE(got.startTimeMs, 0.0);
+}
+
+void TestCatalogStore::resumeConnectionClosesOnRevisionMismatch()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  CatalogStore store;
+  QString err;
+  QVERIFY2(store.openProject(dir.path(), &err), qPrintable(err));
+  store.close();
+  QVERIFY(!store.isOpen());
+
+  // 传入不匹配的 expectedRevision：resumeConnection 必须失败并关闭连接，不残留 m_open=true。
+  QVERIFY(!store.resumeConnection(false, 999999, &err));
+  QVERIFY(!store.isOpen());
+  QVERIFY(!err.isEmpty());
 }
 
 PALEO_QTEST_MAIN(TestCatalogStore)

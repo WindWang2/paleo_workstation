@@ -98,7 +98,8 @@ private slots:
     QVERIFY(scale.isHidden());
     QVERIFY(crs.isHidden());
     QVERIFY(!ctrl.viewMetricsLabel()->isHidden());
-    QVERIFY(ctrl.viewMetricsLabel()->text().contains(QStringLiteral("TWT")));
+    // #1610 removed fake "—" placeholders; live linkage events populate TWT below.
+    QVERIFY(ctrl.viewMetricsLabel()->text().contains(QStringLiteral("地震剖面")));
 
     ViewLinkageEvent ev;
     ev.kind = LinkageEventKind::SpatialCursor;

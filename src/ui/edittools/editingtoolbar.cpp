@@ -338,7 +338,7 @@ void PaleoEditingToolbar::setCurrentLayer( QgsVectorLayer *layer )
   {
     mEditLayer = nullptr;
   }
-  refreshCombo();
+  refreshCombo( layer != nullptr );
   updateActionStates();
 }
 
@@ -544,12 +544,12 @@ void PaleoEditingToolbar::installTool( QgsMapTool *tool )
   }
 }
 
-void PaleoEditingToolbar::refreshCombo()
+void PaleoEditingToolbar::refreshCombo( bool allowFallback )
 {
   pruneManagedSessions();
   QgsMapLayer *canvasLayer = mCanvas ? mCanvas->currentLayer() : nullptr;
   QgsVectorLayer *preferred = mEditLayer ? mEditLayer.data() : qobject_cast<QgsVectorLayer *>( canvasLayer );
-  if ( !preferred && !canvasLayer )
+  if ( !preferred && !canvasLayer && allowFallback )
     preferred = currentLayer();
   QgsVectorLayer *watched = mUndoStack ? mUndoStack->layer() : nullptr;
 
@@ -569,7 +569,7 @@ void PaleoEditingToolbar::refreshCombo()
       mLayerCombo->addItem( text, QVariant::fromValue( lyr ) );
     }
     int idx = comboIndexForLayer( mLayerCombo, preferred );
-    if ( idx < 0 && !canvasLayer && mLayerCombo->count() > 0 )
+    if ( idx < 0 && allowFallback && !canvasLayer && mLayerCombo->count() > 0 )
       idx = 0;
     mLayerCombo->setCurrentIndex( idx );
   }
@@ -711,6 +711,9 @@ void PaleoEditingToolbar::onEditToolTriggered()
   QAction *action = qobject_cast<QAction *>( sender() );
   if ( !action )
     return;
+
+  if ( mJournal )
+    mJournal->flush();
 
   QgsVectorLayer *target = editableTarget();
   if ( !target )

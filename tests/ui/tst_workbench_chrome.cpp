@@ -383,6 +383,14 @@ private slots:
     docs->setDocumentViewType(QStringLiteral("map2d:test-drawer"), QStringLiteral("paleo.view.map2d"));
     QCoreApplication::processEvents();
     QCOMPARE(openViews->viewCount(), beforeCount + 1);
+    captureIfRequested(win, QStringLiteral("map2d_layers_light_expanded.png"));
+    win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
+                                     win.commandDispatcher()->currentContext(),
+                                     {{QStringLiteral("checked"), true}});
+    captureIfRequested(win, QStringLiteral("map2d_layers_dark_expanded.png"));
+    win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
+                                     win.commandDispatcher()->currentContext(),
+                                     {{QStringLiteral("checked"), false}});
     QVERIFY(docs->activateOpenView(QString(), QStringLiteral("compose")));
     QCoreApplication::processEvents();
     QVERIFY(docs->closeDocument(QStringLiteral("map2d:test-drawer"), false));

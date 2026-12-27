@@ -1884,7 +1884,12 @@ class TestUiShell : public QObject
       QVERIFY(hint->text().contains(second->name()));
       editor->actionAddLine()->trigger();
       QVERIFY(second->isEditable());
-      tree->setCurrentLayer(first); // live session refuses target switches everywhere
+      // Ordinary layers allow multi-layer switching while keeping background sessions open (QGIS_NATIVE_EDITING_PLAN §2.3).
+      tree->setCurrentLayer(first);
+      QCOMPARE(tree->currentLayer(), first);
+      QCOMPARE(editor->currentLayer(), first);
+      QVERIFY(second->isEditable());
+      tree->setCurrentLayer(second);
       QCOMPARE(tree->currentLayer(), second);
       QCOMPARE(editor->currentLayer(), second);
       pan->trigger();

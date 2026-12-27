@@ -215,7 +215,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     void mergePartition();
     bool allowMutation();
     void installTool( QgsMapTool *tool );
-    void refreshCombo();
+    void refreshCombo( bool allowFallback = true );
     void updateActionStates();
     void updateStateLabel();
     void updateEditHighlight();

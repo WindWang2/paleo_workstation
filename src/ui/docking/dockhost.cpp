@@ -268,17 +268,14 @@ DockHost::~DockHost() {
     for (auto *fc : d->mgr->floatingWidgets())
       d->registry->unregisterSessionContainer(fc);
   }
-  auto releaseUnowned = [this](QHash<QString, Impl::Entry> &map) {
-    for (auto it = map.begin(); it != map.end(); ++it) {
-      if (!it->owned && it->dock && it->content) {
-        it->dock->takeWidget();
-        it->content->setParent(nullptr);
-      }
-    }
-    map.clear();
-  };
-  releaseUnowned(d->views);
-  releaseUnowned(d->panels);
+  // #1688：owned=false 的内容在最终析构时绝不能 takeWidget+setParent(nullptr)
+  // 「释放」——内容插入 dock 时 Qt 父子链就已转入 dock 树，释放后再无所有者：
+  // 整个 workspaceStack（含画布、图层树面板）会泄漏成永生碎片，其布局定时器
+  // 与排队回调随后访问已死工程与服务（跨用例/换工程段错误）。owned 标记的
+  // 语义只是「移出 dock 时不删除（内容要复用）」，与析构无关——这里什么
+  // 都不做，内容随 dock 子树按单父 ownership 正常销毁。
+  d->views.clear();
+  d->panels.clear();
 }
 
 void DockHost::applyTheme() {

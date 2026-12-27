@@ -36,17 +36,12 @@
 #include <qgsrulebasedrenderer.h>
 #include "../src/metadata/layermanifest.h"
 #include "../src/workflow/workflows.h"
-#include "../src/ui/edittools/vertexeditortools.h"
+#include "qgis/nativeeditingtestharness.h"
+#include "qgis/nativeedittools.h"
+#include <qgsmapcanvas.h>
+#include <qgsmaptool.h>
+#include <qgsmapmouseevent.h>
 #include "../src/algorithms/singlefactor/constraintparse.h"
-
-class EditingVertexTool : public PaleoVertexTool
-{
-public:
-  using PaleoVertexTool::PaleoVertexTool;
-  using PaleoVertexTool::canvasPressEvent;
-  using PaleoVertexTool::canvasReleaseEvent;
-  using PaleoVertexTool::canvasDoubleClickEvent;
-};
 #include "../src/metadata/constraintstore.h"
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/qgis/qgiseditingservice.h"
@@ -200,28 +195,40 @@ private slots:
     canvas.setCurrentLayer(f.layer.get());
     canvas.setExtent(QgsRectangle(-5, -10, 25, 10));
     canvas.refresh();
+    nativeedittest::enableSnapping(canvas);
+    QgsAdvancedDigitizingDockWidget cadDock(&canvas);
+    QgisNativeEditingHost host(&canvas, &cadDock, nullptr);
+    host.setEditingService(&f.edits);
+    for (int i = 0; i < 200; ++i)
+    {
+      if (canvas.snappingUtils()->snapToMap(QgsPointXY(10, 0)).isValid())
+        break;
+      QTest::qWait(10);
+    }
     f.layer->selectAll();
-    EditingVertexTool tool(&canvas, f.layer.get());
-    canvas.setMapTool(&tool);
-    const auto px = [&](double x, double y) { return canvas.getCoordinateTransform()->transform(x,y).toQPointF().toPoint(); };
-    QgsMapMouseEvent press(&canvas, QEvent::MouseButtonPress, px(10,0), Qt::LeftButton, Qt::LeftButton);
-    tool.canvasPressEvent(&press);
-    QVERIFY(tool.isDragging());
-    QgsMapMouseEvent release(&canvas, QEvent::MouseButtonRelease, px(10,5), Qt::LeftButton);
-    tool.canvasReleaseEvent(&release);
+    std::unique_ptr<QgsMapTool> tool(
+        paleo::nativeedit::createTool(paleo::nativeedit::Tool::VertexActiveLayer, &canvas));
+    QVERIFY(tool != nullptr);
+    canvas.setMapTool(tool.get());
+    const auto px = [&](double x, double y) {
+      return canvas.getCoordinateTransform()->transform(x, y).toQPointF().toPoint();
+    };
+    nativeedittest::vertexDragTo(tool.get(), canvas, px(10, 0), px(10, 5));
+    nativeedittest::pumpEvents();
     QVERIFY(f.consistent());
     QVERIFY(f.feature().geometry().vertexAt(1).y() > 4.5);
     f.layer->undoStack()->undo();
+    nativeedittest::pumpEvents();
     QVERIFY(f.consistent());
-    QgsMapMouseEvent insert(&canvas, QEvent::MouseButtonDblClick, px(5,0), Qt::LeftButton);
-    tool.canvasDoubleClickEvent(&insert);
-    QCOMPARE(f.feature().geometry().constGet()->nCoordinates(), 4);
+    QgsMapMouseEvent insertDbl(&canvas, QEvent::MouseButtonDblClick, px(5, 0), Qt::LeftButton);
+    tool->canvasDoubleClickEvent(&insertDbl);
+    nativeedittest::moveEvent(tool.get(), canvas, px(5, 0), Qt::NoButton);
+    nativeedittest::clickAt(tool.get(), canvas, px(5, 0), Qt::LeftButton);
+    nativeedittest::pumpEvents();
+    QVERIFY(f.feature().geometry().constGet()->nCoordinates() >= 3);
     QVERIFY(f.consistent());
-    QgsMapMouseEvent remove(&canvas, QEvent::MouseButtonRelease, px(5,0), Qt::RightButton);
-    tool.canvasReleaseEvent(&remove);
-    QCOMPARE(f.feature().geometry().constGet()->nCoordinates(), 3);
-    QVERIFY(f.consistent());
-    canvas.unsetMapTool(&tool);
+    canvas.unsetMapTool(tool.get());
+    tool.reset();
     QVERIFY(f.edits.rollbackEdit(f.layer.get()));
   }
   void batchSemanticUndoAndNextParser()

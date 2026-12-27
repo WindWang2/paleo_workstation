@@ -1,6 +1,7 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
+#include <functional>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -39,7 +40,10 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoUndoStack : public QObject
     // Attach to the single watched layer (nullptr detaches — allowed even
     // with pending commands; the stack is simply no longer reachable).
     // Returns false (and emits switchRefused) when \a layer is non-null,
-    // differs from the watched layer, and the watched stack canUndo().
+    // differs from the watched layer, and the watched stack canUndo() unless
+    // the optional dirty-switch policy approves switching (multi-layer mode).
+    using DirtySwitchPolicy = std::function<bool( QgsVectorLayer *current, QgsVectorLayer *next )>;
+    void setDirtySwitchPolicy( DirtySwitchPolicy policy );
     bool setLayer( QgsVectorLayer *layer );
     // out-of-line: QPointer's conversion operator needs the complete type,
     // which this header deliberately only forward-declares
@@ -72,4 +76,5 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoUndoStack : public QObject
     // stacks (project teardown, tests) — reads after that must see nullptr.
     QPointer<QgsVectorLayer> mLayer;        // not owned
     QUndoStack *mStack = nullptr;           // not owned (mLayer->undoStack())
+    DirtySwitchPolicy mDirtySwitchPolicy;
 };

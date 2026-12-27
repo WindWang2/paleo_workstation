@@ -31,7 +31,7 @@
 #include "../src/ui/chrome/workbenchshell.h"
 #include "../src/ui/edittools/editingtoolbar.h"
 #include <QLayout>
-#include "../src/ui/edittools/vertexeditortools.h"
+#include <qgsmaptool.h>
 #include "../src/ui/pages/mappingworkbenchpage.h"
 #include "../src/ui/pages/mappingeditbasis.h"
 #include "../src/ui/dialogs/dataexportdialog.h"
@@ -2547,11 +2547,10 @@ private slots:
     QVERIFY(toolbar.actionTopological()->isChecked());
     QVERIFY(!toolbar.actionTopological()->isEnabled());
     toolbar.actionVertexEdit()->trigger();
-    auto *tool = qobject_cast<PaleoVertexTool *>(canvas.mapTool());
-    QVERIFY(tool);
-    QVERIFY(tool->topologicalEditingEnabled());
+    QVERIFY(canvas.mapTool() && canvas.mapTool()->action() == toolbar.actionVertexEdit());
+    QVERIFY(f.project.project()->topologicalEditing());
     toolbar.actionTopological()->setChecked(false);
-    QVERIFY(tool->topologicalEditingEnabled());
+    QVERIFY(f.project.project()->topologicalEditing());
     QVERIFY(toolbar.actionTopological()->isChecked());
     QVERIFY(toolbar.cancelEditing());
   }
@@ -3350,7 +3349,8 @@ private slots:
     if (!qa.isEmpty()) { QCoreApplication::processEvents(); QVERIFY(window.grab().save(qa + "/explanation-enabled.png")); }
     f.work.clearEditEvidence();
     edit->actionVertexEdit()->trigger();
-    QVERIFY(qobject_cast<PaleoVertexTool *>(controller.canvas()->mapTool()));
+    QVERIFY(controller.canvas()->mapTool() &&
+            controller.canvas()->mapTool()->action() == edit->actionVertexEdit());
     QVERIFY(edit->cancelEditing());
   }
   void analysisUnitBlankMapUsesFrozenSchemeIdentity() {

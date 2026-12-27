@@ -37,16 +37,21 @@ QgsVectorLayer *PaleoUndoStack::layer() const
   return mLayer; // QPointer conversion; reads null once the layer died
 }
 
+void PaleoUndoStack::setDirtySwitchPolicy( DirtySwitchPolicy policy )
+{
+  mDirtySwitchPolicy = std::move( policy );
+}
+
 bool PaleoUndoStack::setLayer( QgsVectorLayer *layer )
 {
   if ( layer == mLayer.data() )
     return true; // idempotent: same layer, or detach while already detached
 
   // Single-edit-layer discipline: never orphan undoable, unsaved command
-  // groups on the watched layer. A commitChanges()/rollBack() clears the
-  // native stack, so a saved (or reverted) layer always passes this gate.
-  // nullptr never lands here — detaching is always allowed.
-  if ( layer && mStack && mStack->canUndo() )
+  // groups on the watched layer unless the host explicitly enables multi-layer
+  // switching for this layer pair.
+  if ( layer && mStack && mStack->canUndo() &&
+       !( mDirtySwitchPolicy && mDirtySwitchPolicy( mLayer.data(), layer ) ) )
   {
     emit switchRefused( mLayer->id(),
                         tr( "当前编辑图层仍有未保存的编辑命令；切换图层前请先保存或回滚。" ) );

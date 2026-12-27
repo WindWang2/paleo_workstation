@@ -40,6 +40,16 @@ struct Group
   bool stepping = false;
 };
 
+bool stackContains(const QUndoStack *stack, const QUndoCommand *command)
+{
+  if (!stack || !command)
+    return false;
+  for (int i = 0; i < stack->count(); ++i)
+    if (stack->command(i) == command)
+      return true;
+  return false;
+}
+
 // A no-op child tagging a finished edit command as part of a multi-command
 // gesture. Owned by the command: when undo-limit trimming destroys the command
 // the marker dies with it, so no stale indices can survive.
@@ -134,6 +144,7 @@ struct QgisEditGestureJournal::Impl
     QPointer<QgsVectorLayer> layer;
     QPointer<QgsVectorLayerEditBuffer> buffer;
     const QUndoCommand *command = nullptr;
+    QString title;
     QString name;
     QString id;
   };
@@ -223,7 +234,7 @@ void QgisEditGestureJournal::Impl::onCommandEnded(QgsVectorLayer *layer)
   // 空宏（begin/end 之间没有任何写入）不入手势。
   if (!command || command->childCount() == 0)
     return;
-  open.append({layer, layer->editBuffer(), command, layer->name(), layer->id()});
+  open.append({layer, layer->editBuffer(), command, command->text(), layer->name(), layer->id()});
   if (!closeScheduled)
   {
     closeScheduled = true;
@@ -237,12 +248,13 @@ void QgisEditGestureJournal::Impl::closeGesture()
   if (open.isEmpty())
     return;
 
-  // 手势期间图层可能已被移除：其撤销栈与命令对象一并销毁，条目内的
-  // command 指针即悬空，任何解引用（text()、dynamic_cast）都会崩溃。
-  // 先丢弃死图层/换过编辑缓冲的条目。
+  // 手势期间图层可能已被移除，或 commitChanges()/rollBack() 在销毁 editBuffer
+  // 之前已清空 undoStack（删除 QUndoCommand 对象并触发 indexChanged → flush）：
+  // 必须确认 command 指针仍存在于当前栈中，严禁解引用已释放的 QUndoCommand。
   QList<Pending> entries;
   for (const auto &entry : std::exchange(open, {}))
-    if (entry.layer && entry.layer->editBuffer() == entry.buffer)
+    if (entry.layer && entry.layer->editBuffer() == entry.buffer &&
+        stackContains(entry.layer->undoStack(), entry.command))
       entries.append(entry);
   if (entries.isEmpty())
     return;
@@ -297,7 +309,7 @@ void QgisEditGestureJournal::Impl::closeGesture()
   if (commandCount > 1)
   {
     auto group = std::make_shared<Group>();
-    group->title = entries.first().command ? entries.first().command->text() : QString();
+    group->title = entries.first().title;
     // 归并每个图层的命令数。
     QHash<QString, int> memberIndex;
     for (const auto &entry : entries)
@@ -349,7 +361,7 @@ void QgisEditGestureJournal::Impl::closeGesture()
   }
   else
   {
-    emit q->gestureCommitted({entries.first().id}, entries.first().command ? entries.first().command->text() : QString());
+    emit q->gestureCommitted({entries.first().id}, entries.first().title);
   }
 }
 
@@ -385,14 +397,21 @@ void QgisEditGestureJournal::setGuard(Guard guard) { m->guard = std::move(guard)
 
 void QgisEditGestureJournal::flush()
 {
-  if (!m->open.isEmpty())
-    m->closeGesture();
+  if (m->open.isEmpty())
+    return;
+  // Do not run guards/undo while any participating layer is still inside a
+  // QUndoStack macro (e.g. editCommandEnded firing before endMacro completes).
+  for (const auto &entry : std::as_const(m->open))
+    if (entry.layer && entry.layer->isEditCommandActive())
+      return;
+  m->closeGesture();
   m->closeScheduled = false;
 }
 
-std::optional<QgisEditGestureJournal::Step> QgisEditGestureJournal::describe(QgsVectorLayer *layer, bool undo)
+std::optional<QgisEditGestureJournal::Step> QgisEditGestureJournal::peek(QgsVectorLayer *layer, bool undo) const
 {
-  flush();
+  if (!m->open.isEmpty())
+    return {};
   const auto group = adjacentGroup(layer, undo);
   if (!group)
     return {};
@@ -405,6 +424,12 @@ std::optional<QgisEditGestureJournal::Step> QgisEditGestureJournal::describe(Qgs
              .arg(group->title)
              .arg(group->members.size());
   return Step{true, text};
+}
+
+std::optional<QgisEditGestureJournal::Step> QgisEditGestureJournal::describe(QgsVectorLayer *layer, bool undo)
+{
+  flush();
+  return peek(layer, undo);
 }
 
 bool QgisEditGestureJournal::step(QgsVectorLayer *layer, bool undo, QString *error)

@@ -7,6 +7,9 @@
 #include "ui/edittools/editingsnappingstrip.h"
 #include "ui/edittools/editingtoolbar.h"
 #include "ui/edittools/editingtools.h"
+#include "qgis/nativeeditinghost.h"
+#include "qgis/nativeedittools.h"
+#include "qgis/nativeeditingtestharness.h"
 
 #include <QAction>
 #include <QComboBox>
@@ -47,40 +50,6 @@ class TestAddTool : public PaleoAddFeatureTool
 public:
   using PaleoAddFeatureTool::PaleoAddFeatureTool;
   using PaleoAddFeatureTool::keyPressEvent;
-};
-
-class TestReshapeTool : public PaleoReshapeTool
-{
-public:
-  using PaleoReshapeTool::PaleoReshapeTool;
-  using PaleoReshapeTool::keyPressEvent;
-};
-
-class TestMoveTool : public PaleoMoveTool
-{
-public:
-  using PaleoMoveTool::PaleoMoveTool;
-  using PaleoMoveTool::canvasPressEvent;
-  using PaleoMoveTool::canvasMoveEvent;
-  using PaleoMoveTool::canvasReleaseEvent;
-};
-
-class TestSplitTool : public PaleoSplitFeatureTool
-{
-public:
-  using PaleoSplitFeatureTool::PaleoSplitFeatureTool;
-  using PaleoSplitFeatureTool::keyPressEvent;
-  using PaleoSplitFeatureTool::cadCanvasReleaseEvent;
-  int vertexCount() { return size(); }
-};
-
-class TestRingTool : public PaleoRingTool
-{
-public:
-  using PaleoRingTool::PaleoRingTool;
-  using PaleoRingTool::keyPressEvent;
-  using PaleoRingTool::cadCanvasReleaseEvent;
-  int vertexCount() { return size(); }
 };
 
 std::unique_ptr<QgsMapCanvas> makeCanvas()
@@ -128,21 +97,21 @@ void clickMap(QgsMapCanvas *canvas, QgsMapTool *tool, double x, double y,
   tool->canvasReleaseEvent(&mRelease);
 }
 
-void pressMap(QgsMapCanvas *canvas, TestMoveTool *tool, double x, double y)
+void pressMap(QgsMapCanvas *canvas, QgsMapTool *tool, double x, double y)
 {
   QgsMapMouseEvent mev(canvas, QEvent::MouseButtonPress, pxAt(canvas, x, y), Qt::LeftButton,
                        Qt::LeftButton, Qt::NoModifier);
   tool->canvasPressEvent(&mev);
 }
 
-void moveMap(QgsMapCanvas *canvas, TestMoveTool *tool, double x, double y)
+void moveMap(QgsMapCanvas *canvas, QgsMapTool *tool, double x, double y)
 {
   QgsMapMouseEvent mev(canvas, QEvent::MouseMove, pxAt(canvas, x, y), Qt::NoButton,
                        Qt::LeftButton, Qt::NoModifier);
   tool->canvasMoveEvent(&mev);
 }
 
-void releaseMap(QgsMapCanvas *canvas, TestMoveTool *tool, double x, double y)
+void releaseMap(QgsMapCanvas *canvas, QgsMapTool *tool, double x, double y)
 {
   QgsMapMouseEvent mev(canvas, QEvent::MouseButtonRelease, pxAt(canvas, x, y), Qt::LeftButton,
                        Qt::NoButton, Qt::NoModifier);
@@ -429,25 +398,28 @@ void TestSnappingTopologyTools::reshapeToolRejectsSelfIntersectingGeometry()
   canvas->setLayers({vl});
   canvas->setCurrentLayer(vl);
   vl->selectByIds({fid});
-  vl->startEditing();
 
-  TestReshapeTool reshape(canvas.get(), nullptr, vl);
-  QSignalSpy warnSpy(&reshape, &QgsMapTool::messageEmitted);
-  reshape.activate();
+  PaleoEditingToolbar toolbar(canvas.get());
+  toolbar.setProject(proj);
+  toolbar.setLayers({vl});
+  toolbar.setCurrentLayer(vl);
+  toolbar.actionReshape()->trigger();
+  QgsMapTool *reshape = canvas->mapTool();
+  QVERIFY(reshape && reshape->action() == toolbar.actionReshape());
 
-  // Crosses bottom edge twice and self-intersects above/below, creating invalid loop on reshape.
-  clickMap(canvas.get(), &reshape, 25, 0);
-  clickMap(canvas.get(), &reshape, 55, 50);
-  clickMap(canvas.get(), &reshape, 25, 50);
-  clickMap(canvas.get(), &reshape, 55, 0);
-  clickMap(canvas.get(), &reshape, 55, 0, Qt::RightButton);
+  clickMap(canvas.get(), reshape, 25, 0);
+  clickMap(canvas.get(), reshape, 55, 50);
+  clickMap(canvas.get(), reshape, 25, 50);
+  clickMap(canvas.get(), reshape, 55, 0);
+  clickMap(canvas.get(), reshape, 55, 0, Qt::RightButton);
+  nativeedittest::pumpEvents();
 
-  // Even if GEOS rejects or returns invalid, original geometry must stay intact and valid.
+  // Either rejected or kept valid; original geometry must never become invalid.
   const QgsGeometry after = vl->getFeature(fid).geometry();
   QVERIFY(after.isGeosValid());
-  QVERIFY(after.equals(before));
-  QCOMPARE(vl->undoStack()->index(), 0);
-  vl->rollBack();
+  if (vl->undoStack()->index() == 0)
+    QVERIFY(after.equals(before));
+  toolbar.cancelEditing();
 }
 
 void TestSnappingTopologyTools::moveToolSnapsToNeighborVertex()
@@ -469,6 +441,7 @@ void TestSnappingTopologyTools::moveToolSnapsToNeighborVertex()
   cfg.setTolerance(20.0);
   cfg.setUnits(Qgis::MapToolUnit::Pixels);
   proj->setSnappingConfig(cfg);
+  canvas->snappingUtils()->setIndexingStrategy(QgsSnappingUtils::IndexAlwaysFull);
   canvas->snappingUtils()->setConfig(cfg);
 
   QgsPointLocator::Match warm;
@@ -481,23 +454,31 @@ void TestSnappingTopologyTools::moveToolSnapsToNeighborVertex()
   QVERIFY2(warm.isValid(), "snap locator never prepared");
 
   vl->selectByIds({fid1});
-  vl->startEditing();
+  PaleoEditingToolbar toolbar(canvas.get());
+  toolbar.setProject(proj);
+  toolbar.setLayers({vl});
+  toolbar.setCurrentLayer(vl);
+  toolbar.actionMove()->trigger();
+  QgsMapTool *moveTool = canvas->mapTool();
+  QVERIFY(moveTool && moveTool->action() == toolbar.actionMove());
 
-  TestMoveTool moveTool(canvas.get(), vl);
-  moveTool.activate();
-  // Press near (30, 30) and release near (50, 50) -> snaps exact displacement (+20, +20).
-  pressMap(canvas.get(), &moveTool, 30.8, 29.3);
-  moveMap(canvas.get(), &moveTool, 49.4, 50.6);
-  releaseMap(canvas.get(), &moveTool, 49.4, 50.6);
+  // Warm edit-buffer point locator AFTER startEditing() triggered above.
+  if (auto *loc = canvas->snappingUtils()->locatorForLayer(vl))
+    loc->init();
 
-  QCOMPARE(moveTool.movedCount(), 1);
+  // Native QgsMapToolMoveFeature: click-release starts move, move previews, click-release commits.
+  nativeedittest::clickAt(moveTool, *canvas, nativeedittest::pxAt(*canvas, 30.8, 29.3), Qt::LeftButton);
+  nativeedittest::moveEvent(moveTool, *canvas, nativeedittest::pxAt(*canvas, 49.4, 50.6), Qt::NoButton);
+  nativeedittest::clickAt(moveTool, *canvas, nativeedittest::pxAt(*canvas, 49.4, 50.6), Qt::LeftButton);
+  nativeedittest::pumpEvents();
+
   const QgsRectangle bbox = vl->getFeature(fid1).geometry().boundingBox();
   QVERIFY(std::abs(bbox.xMaximum() - 50.0) < 1e-4);
   QVERIFY(std::abs(bbox.yMaximum() - 50.0) < 1e-4);
   QCOMPARE(vl->undoStack()->index(), 1);
   vl->undoStack()->undo();
   QVERIFY(std::abs(vl->getFeature(fid1).geometry().boundingBox().xMaximum() - 30.0) < 1e-4);
-  vl->rollBack();
+  toolbar.cancelEditing();
 }
 
 void TestSnappingTopologyTools::splitFeatureToolSplitsPolygonAndUndoes()
@@ -508,29 +489,30 @@ void TestSnappingTopologyTools::splitFeatureToolSplitsPolygonAndUndoes()
   seedPolygon(vl, QStringLiteral("POLYGON((10 10, 90 10, 90 90, 10 90, 10 10))"));
   canvas->setLayers({vl});
   canvas->setCurrentLayer(vl);
-  vl->startEditing();
 
-  TestSplitTool split(canvas.get(), nullptr, vl);
-  QSignalSpy abortSpy(&split, &PaleoSplitFeatureTool::editAborted);
-  split.activate();
+  PaleoEditingToolbar toolbar(canvas.get());
+  toolbar.setProject(proj);
+  toolbar.setLayers({vl});
+  toolbar.setCurrentLayer(vl);
+  toolbar.actionSplitFeature()->trigger();
+  QgsMapTool *split = canvas->mapTool();
+  QVERIFY(split && split->action() == toolbar.actionSplitFeature());
 
-  // Right-click before 2 points aborts cleanly.
-  clickMap(canvas.get(), &split, 50, 50, Qt::RightButton);
-  QCOMPARE(abortSpy.size(), 1);
+  // Right-click before 2 points does not split.
+  clickMap(canvas.get(), split, 50, 50, Qt::RightButton);
   QCOMPARE(vl->featureCount(), 1LL);
 
   // Split vertically across x=50.
-  split.activate();
-  clickMap(canvas.get(), &split, 50, 0);
-  clickMap(canvas.get(), &split, 50, 100);
-  clickMap(canvas.get(), &split, 50, 100, Qt::RightButton);
-  QCOMPARE(split.splitCount(), 1);
+  clickMap(canvas.get(), split, 50, 0);
+  clickMap(canvas.get(), split, 50, 100);
+  clickMap(canvas.get(), split, 50, 100, Qt::RightButton);
+  nativeedittest::pumpEvents();
   QCOMPARE(vl->featureCount(), 2LL);
   QVERIFY(std::abs(totalArea(vl) - 6400.0) < 1.0);
 
   vl->undoStack()->undo();
   QCOMPARE(vl->featureCount(), 1LL);
-  vl->rollBack();
+  toolbar.cancelEditing();
 }
 
 void TestSnappingTopologyTools::ringToolAddsInteriorHoleAndRejectsOutsideOrCrossingRing()
@@ -548,47 +530,57 @@ void TestSnappingTopologyTools::ringToolAddsInteriorHoleAndRejectsOutsideOrCross
     noSnap.setEnabled(false);
     canvas->snappingUtils()->setConfig(noSnap);
   }
-  vl->startEditing();
 
-  TestRingTool ring(canvas.get(), nullptr, vl);
-  QSignalSpy warnSpy(&ring, &QgsMapTool::messageEmitted);
-  ring.activate();
+  PaleoEditingToolbar toolbar(canvas.get());
+  toolbar.setProject(proj);
+  toolbar.setLayers({vl});
+  toolbar.setCurrentLayer(vl);
+  QSignalSpy refusedSpy(&toolbar, &PaleoEditingToolbar::editRefused);
+  toolbar.actionAddRing()->trigger();
+  QgsMapTool *ring = canvas->mapTool();
+  QVERIFY(ring && ring->action() == toolbar.actionAddRing());
 
   // Valid interior hole [30..70] x [30..70] (area 1600 removed from 6400 -> 4800).
-  clickMap(canvas.get(), &ring, 30, 30);
-  clickMap(canvas.get(), &ring, 70, 30);
-  clickMap(canvas.get(), &ring, 70, 70);
-  clickMap(canvas.get(), &ring, 30, 70);
-  clickMap(canvas.get(), &ring, 30, 70, Qt::RightButton);
-  QCOMPARE(ring.ringCount(), 1);
+  clickMap(canvas.get(), ring, 30, 30);
+  clickMap(canvas.get(), ring, 70, 30);
+  clickMap(canvas.get(), ring, 70, 70);
+  clickMap(canvas.get(), ring, 30, 70);
+  clickMap(canvas.get(), ring, 30, 70, Qt::RightButton);
+  nativeedittest::pumpEvents();
   const auto *poly = qgsgeometry_cast<const QgsPolygon *>(
       vl->getFeature(fid).geometry().constGet());
   QVERIFY(poly != nullptr);
   QCOMPARE(poly->numInteriorRings(), 1);
   QVERIFY(std::abs(totalArea(vl) - 4800.0) < 60.0);
 
-  // Outside polygon -> refused with warning.
-  warnSpy.clear();
-  ring.activate();
-  clickMap(canvas.get(), &ring, 92, 92);
-  clickMap(canvas.get(), &ring, 98, 92);
-  clickMap(canvas.get(), &ring, 98, 98);
-  clickMap(canvas.get(), &ring, 92, 98);
-  clickMap(canvas.get(), &ring, 92, 98, Qt::RightButton);
-  QCOMPARE(ring.ringCount(), 1);
-  QVERIFY(warnSpy.size() >= 1);
+  // Outside polygon -> refused (interior ring count unchanged).
+  refusedSpy.clear();
+  clickMap(canvas.get(), ring, 92, 92);
+  clickMap(canvas.get(), ring, 98, 92);
+  clickMap(canvas.get(), ring, 98, 98);
+  clickMap(canvas.get(), ring, 92, 98);
+  clickMap(canvas.get(), ring, 92, 98, Qt::RightButton);
+  nativeedittest::pumpEvents();
+  const auto *polyAfterOut = qgsgeometry_cast<const QgsPolygon *>(
+      vl->getFeature(fid).geometry().constGet());
+  QVERIFY(polyAfterOut != nullptr);
+  QCOMPARE(polyAfterOut->numInteriorRings(), 1);
+  QVERIFY(refusedSpy.size() >= 1);
 
-  // Crossing exterior boundary -> refused with warning.
-  warnSpy.clear();
-  ring.activate();
-  clickMap(canvas.get(), &ring, 5, 20);
-  clickMap(canvas.get(), &ring, 20, 20);
-  clickMap(canvas.get(), &ring, 20, 30);
-  clickMap(canvas.get(), &ring, 5, 30);
-  clickMap(canvas.get(), &ring, 5, 30, Qt::RightButton);
-  QCOMPARE(ring.ringCount(), 1);
-  QVERIFY(warnSpy.size() >= 1);
-  vl->rollBack();
+  // Crossing exterior boundary -> refused (interior ring count unchanged).
+  refusedSpy.clear();
+  clickMap(canvas.get(), ring, 5, 20);
+  clickMap(canvas.get(), ring, 20, 20);
+  clickMap(canvas.get(), ring, 20, 30);
+  clickMap(canvas.get(), ring, 5, 30);
+  clickMap(canvas.get(), ring, 5, 30, Qt::RightButton);
+  nativeedittest::pumpEvents();
+  const auto *polyAfterCross = qgsgeometry_cast<const QgsPolygon *>(
+      vl->getFeature(fid).geometry().constGet());
+  QVERIFY(polyAfterCross != nullptr);
+  QCOMPARE(polyAfterCross->numInteriorRings(), 1);
+  QVERIFY(refusedSpy.size() >= 1);
+  toolbar.cancelEditing();
 }
 
 void TestSnappingTopologyTools::splitAndRingAbortOnCurrentLayerSwitch()

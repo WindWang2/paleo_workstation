@@ -172,7 +172,9 @@ QgisNativeEditingHost::QgisNativeEditingHost(QgsMapCanvas *canvas, QgsAdvancedDi
   });
 
   // 用户输入条：addUserInputWidget 的容器 + 工具提示状态条。两者皆空时隐藏。
-  m->userInputBar = new QWidget(nullptr);
+  m->userInputBar = new QWidget(nullptr, Qt::ToolTip);
+  m->userInputBar->setFocusPolicy(Qt::NoFocus);
+  m->userInputBar->setAttribute(Qt::WA_ShowWithoutActivating, true);
   auto *layout = new QHBoxLayout(m->userInputBar);
   layout->setContentsMargins(4, 0, 4, 0);
   layout->setSpacing(6);

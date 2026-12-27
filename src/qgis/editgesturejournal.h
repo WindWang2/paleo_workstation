@@ -44,6 +44,10 @@ public:
   // Set only when the adjacent command belongs to a multi-command gesture.
   std::optional<Step> describe(QgsVectorLayer *layer, bool undo);
 
+  // Non-flushing query for UI refresh slots that may fire while a macro is active.
+  // Returns empty if an open gesture has not been closed yet.
+  std::optional<Step> peek(QgsVectorLayer *layer, bool undo) const;
+
   // Moves the whole gesture one step; when one layer's block cannot move,
   // the blocks already moved are restored.
   bool step(QgsVectorLayer *layer, bool undo, QString *error);

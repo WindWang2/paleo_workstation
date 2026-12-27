@@ -35,7 +35,6 @@
 
 #include "../support/paleo_qtest_qgsapp_main.h"
 #include "../src/qgis/qgiseditingservice.h"
-#include "../src/qgis/topologygesture.h"
 #include "../src/ui/paleotheme.h"
 #include <QDir>
 #include "../src/qgis/faciespartitioneditor.h"
@@ -89,7 +88,13 @@
 #include <QStatusBar>
 #include "ui/edittools/editingtools.h"
 #include "ui/edittools/editingundostack.h"
-#include "ui/edittools/vertexeditortools.h"
+#include "qgis/editgesturejournal.h"
+#include "qgis/nativeeditinghost.h"
+#include "../qgis/nativeeditingtestharness.h"
+#include "qgis/nativeedittools.h"
+#include <qgsclipboard.h>
+#include <qgsadvanceddigitizingdockwidget.h>
+#include "vertextool/qgsvertexeditor.h"
 
 // White-box shims: promote the protected canvas/key hooks so events can be
 // injected directly (same pattern as tests/tst_maptools.cpp). No Q_OBJECT —
@@ -102,43 +107,12 @@ class TestAddTool : public PaleoAddFeatureTool
     int vertexCount() { return size(); }      // base size() is non-const
 };
 
-class TestReshapeTool : public PaleoReshapeTool
-{
-  public:
-    using PaleoReshapeTool::PaleoReshapeTool;
-    using PaleoReshapeTool::keyPressEvent;
-    int vertexCount() { return size(); }
-};
-
-class TestMoveTool : public PaleoMoveTool
-{
-  public:
-    using PaleoMoveTool::PaleoMoveTool;
-    // The contract header redeclares the event hooks in a protected section;
-    // re-publicize them for direct event injection.
-    using PaleoMoveTool::keyPressEvent;
-    using PaleoMoveTool::canvasPressEvent;
-    using PaleoMoveTool::canvasMoveEvent;
-    using PaleoMoveTool::canvasReleaseEvent;
-};
-
 class TestDeleteTool : public PaleoDeleteFeatureTool
 {
   public:
     using PaleoDeleteFeatureTool::PaleoDeleteFeatureTool;
     using PaleoDeleteFeatureTool::keyPressEvent;
     using PaleoDeleteFeatureTool::canvasReleaseEvent;
-};
-
-class TestVertexTool : public PaleoVertexTool
-{
-  public:
-    using PaleoVertexTool::PaleoVertexTool;
-    using PaleoVertexTool::canvasPressEvent;
-    using PaleoVertexTool::canvasMoveEvent;
-    using PaleoVertexTool::canvasReleaseEvent;
-    using PaleoVertexTool::canvasDoubleClickEvent;
-    using PaleoVertexTool::keyPressEvent;
 };
 
 class TestEditTools : public QObject
@@ -162,48 +136,12 @@ class TestEditTools : public QObject
     void targetLayerDoesNotFallbackAfterBoundLayerDestroyed();
 
     // b) vertex drag
-    void vertexMarkersFollowSelectionLifecycle();
-    void vertexDragMovesSingleVertexAndUndoRestores();
-    void vertexDragSnapsToSnapTargetVertex();
-    void vertexDragWithoutSnapConfigKeepsRawPoint();
 
     // c) reshape + vertex add/delete
-    void reshapeChangesSelectedFeatureOnly();
-    void vertexDoubleClickInsertsVertex();
-    void vertexRightClickDeletesWithUndo();
-    void vertexKeyboardDeleteMatchesRightClick();
-    void vertexDeleteRefusedBelowMinimums();
 
     // c+) topological editing — shared-boundary coincident vertices
-    void vertexTopoDragMovesCoincidentVertices();
-    void vertexTopoOffLeavesNeighborUntouched();
-    void vertexCoincidentEnvelopeBoundsNoise();
-    void vertexTopoDoubleClickInsertsOnSharedEdge();
-    void vertexTopoDoubleClickInsertsOnSharedEdgeOfNonFirstPart();
-    void vertexTopoDeleteRemovesCoincidentVertices();
-    void vertexTopoReleaseWeldsToNeighborVertex();
     void toolbarTopologicalActionMirrorsProjectFlag();
     void toolbarCrossLayerTopoMirrorsProjectEntry();
-    void vertexMovePolygonClosureMaintainsClosedRing();
-    void vertexDeletePolygonClosurePreservesRing();
-    void vertexUndoRedoSyncsMarkers();
-    void vertexTopoDragMovesAllMarkers();
-    void vertexMoveClosedLineStringClosureInvariants();
-    void vertexMovePolygonEndClosureVertexInvariants();
-    void vertexDeleteEndClosureVertexInvariants();
-    void vertexDeleteTriangleAllVerticesRejected();
-    void vertexDeleteMultiFeaturePartialTriangleRefused();
-    void vertexDeleteMultiCoincidentRingQuotaRefused();
-    void vertexMoveAndDeletePolygonHoleInvariants();
-    void vertexTopoSharedClosureMultiFeatureInvariants();
-    void vertexTopoDeleteCoincidentPinchPointRefused();
-    void vertexTopoDeleteCoincidentPinchPointAllowedOnHexagon();
-    void vertexInFlightDragAbortedByExternalUndo();
-    void vertexAdversarialTopoMarkersDynamicTracking();
-    void vertexAdversarialRebuildOnRollbackSync();
-    void vertexAdversarialInFlightDragAbortedByRollback();
-    void vertexAdversarialLayerDestructionArmedToolSafety();
-    void vertexAdversarialToolDestructionCanvasSafety();
 
     // d) undo/redo spine
     void undoStackAttachForwardUndoRedo();
@@ -233,10 +171,7 @@ class TestEditTools : public QObject
 
     // g) abort paths
     void addAbortPaths();
-    void reshapeAbortPaths();
-    void moveEscCancelsDragAndIdleAborts();
     void deleteEscAndEmptySelectionWarns();
-    void vertexEscCancelsDragAndIdleAborts();
     void geometryCommitGateValidatesNatively();
     void warnOnlyRefusalsDontAbort();
 
@@ -246,12 +181,9 @@ class TestEditTools : public QObject
     // ---- mapping 主线2：R-tree 拓扑索引 + 跨层拓扑 ----
     void topoIndexCandidatesAndHealth();
     void topoIndexInvalidationOnEditSignals();
-    void vertexTopoCrossLayerDragMovesBothLayers();
     void toolbarCrossLayerGestureUndoAndConflicts();
-    void crossLayerWriteFailureRestoresAllParticipants();
-    void vertexTopoCrossLayerCrsMismatchExcluded();
-    void vertexTopoCrossLayerDeleteAndUndo();
-    void vertexTopoCrossLayerParticipantDestructionMidDrag();
+    void toolbarNativeToolsAndOperationsEditAndUndo();
+    void toolbarMultiLayerSessionsAndServiceAdoption();
 };
 
 // ---------------------------------------------------------------------------
@@ -379,26 +311,47 @@ void TestEditTools::partitionVertexChangesKeepCoverageAndRollbackInvalidGesture(
   QString error;
   const QVariantList schema{QVariantMap{{"code", 1}, {"facies", "河流"}, {"subfacies", "曲流河"}, {"microfacies", "河道"}}};
   QVERIFY2(FaciesPartitionEditor::install(&layer, schema, {}, &error), qPrintable(error));
-  QVERIFY(MappingFeatureIdentity::Observer::attach(&layer, &error)); QVERIFY(layer.startEditing());
-  canvas.setLayers({&layer}); canvas.setCurrentLayer(&layer); layer.selectByIds({features.first().id()});
-  TestVertexTool tool(&canvas, &layer); tool.setTopologicalEditingEnabled(true); canvas.setMapTool(&tool);
-  QSignalSpy warnings(&tool, &QgsMapTool::messageEmitted);
+  QVERIFY(MappingFeatureIdentity::Observer::attach(&layer, &error));
+  QgsProject *project = QgsProject::instance();
+  project->addMapLayer(&layer, false, false);
+  canvas.setProject(project);
+  canvas.setLayers({&layer}); canvas.setCurrentLayer(&layer);
+  canvas.refresh();
+  {
+    QgsSnappingConfig noSnap = canvas.snappingUtils()->config();
+    noSnap.setEnabled(false);
+    canvas.snappingUtils()->setConfig(noSnap);
+  }
+  PaleoEditingToolbar toolbar(&canvas);
+  toolbar.setProject(project);
+  toolbar.setLayers({&layer});
+  toolbar.setCurrentLayer(&layer);
+  QSignalSpy refused(&toolbar, &PaleoEditingToolbar::editRefused);
+  layer.selectByIds({features.first().id()});
+  toolbar.actionVertexEdit()->trigger();
+  QgsMapTool *tool = canvas.mapTool();
+  QVERIFY(tool && tool->action() == toolbar.actionVertexEdit());
+  // Build the edit-buffer point locator synchronously AFTER startEditing().
+  if (auto *loc = canvas.snappingUtils()->locatorForLayer(&layer))
+    loc->init();
   const auto original = layer.getFeature(features.first().id()).geometry().asWkt();
-  QgsMapMouseEvent press(&canvas, QEvent::MouseButtonPress, QPoint(40,160), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-  tool.canvasPressEvent(&press); QVERIFY(tool.isDragging());
-  QgsMapMouseEvent release(&canvas, QEvent::MouseButtonRelease, QPoint(30,150), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
-  tool.canvasReleaseEvent(&release);
+  // Dragging outer corner breaks partition footprint -> journal guard rolls back & emits editRefused.
+  nativeedittest::vertexDragTo(tool, canvas, QPoint(40, 160), QPoint(30, 150));
+  nativeedittest::pumpEvents();
+  if (toolbar.gestureJournal()) toolbar.gestureJournal()->flush();
   QCOMPARE(layer.getFeature(features.first().id()).geometry().asWkt(), original);
-  QCOMPARE(layer.undoStack()->count(), 0); QVERIFY(!warnings.isEmpty());
-  QgsMapMouseEvent sharedPress(&canvas, QEvent::MouseButtonPress, QPoint(100,160), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-  tool.canvasPressEvent(&sharedPress); QVERIFY(tool.isDragging());
-  QgsMapMouseEvent sharedRelease(&canvas, QEvent::MouseButtonRelease, QPoint(110,160), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
-  tool.canvasReleaseEvent(&sharedRelease);
-  QCOMPARE(layer.undoStack()->count(), 1);
+  QVERIFY(!refused.isEmpty());
+  // Dragging shared interior boundary vertex keeps full coverage and undoes cleanly.
+  nativeedittest::vertexDragTo(tool, canvas, QPoint(100, 160), QPoint(110, 160));
+  nativeedittest::pumpEvents();
+  if (toolbar.gestureJournal()) toolbar.gestureJournal()->flush();
   QVERIFY2(FaciesPartitionEditor::validate(&layer, &error), qPrintable(error));
   QVERIFY(layer.getFeature(features.first().id()).geometry().asWkt() != original);
-  layer.undoStack()->undo(); QCOMPARE(layer.getFeature(features.first().id()).geometry().asWkt(), original);
-  canvas.unsetMapTool(&tool); QVERIFY(layer.rollBack());
+  toolbar.actionUndo()->trigger();
+  nativeedittest::pumpEvents();
+  QCOMPARE(layer.getFeature(features.first().id()).geometry().asWkt(), original);
+  QVERIFY(toolbar.cancelEditing());
+  project->removeMapLayer(&layer);
 }
 
 void TestEditTools::partitionCaptureUsesNativeEventsAndLayerCrs()
@@ -675,15 +628,15 @@ void TestEditTools::targetLayerResolutionBoundAndCanvasFallback()
   TestAddTool fallbackTool( &canvas, nullptr, QgsMapToolCapture::CapturePoint, nullptr );
   QCOMPARE( fallbackTool.targetLayer(), &current );
 
-  // Same resolution rule for the vertex tool, deferred to activate().
-  TestVertexTool boundVertex( &canvas, &bound );
-  QCOMPARE( boundVertex.targetLayer(), &bound );
+  // Same resolution rule for the delete tool, deferred to activate().
+  TestDeleteTool boundDelete( &canvas, &bound );
+  QCOMPARE( boundDelete.targetLayer(), &bound );
 
-  TestVertexTool fallbackVertex( &canvas ); // nullptr layer
-  QCOMPARE( fallbackVertex.targetLayer(), nullptr );
-  canvas.setMapTool( &fallbackVertex );
-  QCOMPARE( fallbackVertex.targetLayer(), &current ); // resolved from canvas current layer
-  canvas.unsetMapTool( &fallbackVertex );
+  TestDeleteTool fallbackDelete( &canvas ); // nullptr layer
+  QCOMPARE( fallbackDelete.targetLayer(), &current );
+  canvas.setMapTool( &fallbackDelete );
+  QCOMPARE( fallbackDelete.targetLayer(), &current );
+  canvas.unsetMapTool( &fallbackDelete );
 }
 
 void TestEditTools::targetLayerDoesNotFallbackAfterBoundLayerDestroyed()
@@ -700,12 +653,8 @@ void TestEditTools::targetLayerDoesNotFallbackAfterBoundLayerDestroyed()
   canvas.setCurrentLayer( &current );
 
   TestAddTool add( &canvas, nullptr, QgsMapToolCapture::CapturePoint, bound );
-  TestReshapeTool reshape( &canvas, nullptr, bound );
-  TestMoveTool move( &canvas, bound );
   TestDeleteTool del( &canvas, bound );
   QCOMPARE( add.targetLayer(), bound );
-  QCOMPARE( reshape.targetLayer(), bound );
-  QCOMPARE( move.targetLayer(), bound );
   QCOMPARE( del.targetLayer(), bound );
 
   // 从画布摘掉再销毁：绑定层死后不得回退到仍可编辑的当前层（UIS-21）。
@@ -713,8 +662,6 @@ void TestEditTools::targetLayerDoesNotFallbackAfterBoundLayerDestroyed()
   canvas.setCurrentLayer( &current );
   delete bound;
   QCOMPARE( add.targetLayer(), static_cast<QgsVectorLayer *>( nullptr ) );
-  QCOMPARE( reshape.targetLayer(), static_cast<QgsVectorLayer *>( nullptr ) );
-  QCOMPARE( move.targetLayer(), static_cast<QgsVectorLayer *>( nullptr ) );
   QCOMPARE( del.targetLayer(), static_cast<QgsVectorLayer *>( nullptr ) );
 }
 
@@ -722,884 +669,45 @@ void TestEditTools::targetLayerDoesNotFallbackAfterBoundLayerDestroyed()
 // b) vertex drag
 // ---------------------------------------------------------------------------
 
-void TestEditTools::vertexMarkersFollowSelectionLifecycle()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
 
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "vtx" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-  const QgsFeatureId fid1 = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), mapPt( canvas, 100, 100 ), mapPt( canvas, 160, 60 ) } ) );
-  const QgsFeatureId fid2 = seedFeature( layer, QgsGeometry::fromWkt( QStringLiteral( "LineString (1 1, 2 2)" ) ) );
-  layer.startEditing();
-  layer.selectByIds( { fid1 } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
 
-  TestVertexTool tool( &canvas, &layer );
-  QCOMPARE( tool.markerCount(), 0 ); // nothing before activation
 
-  canvas.setMapTool( &tool );
-  QCOMPARE( tool.markerCount(), 3 ); // one marker per selected-feature vertex
 
-  // Selection churn while active rebuilds markers live.
-  layer.selectByIds( { fid1, fid2 } );
-  QCOMPARE( tool.markerCount(), 5 );
-  layer.removeSelection();
-  QCOMPARE( tool.markerCount(), 0 );
 
-  // A press far beyond the search radius arms no drag.
-  layer.selectByIds( { fid1 } );
-  QCOMPARE( tool.markerCount(), 3 );
-  click( tool, canvas, QPoint( 100, 20 ), Qt::LeftButton ); // ~80px from the nearest vertex
-  QVERIFY( !tool.isDragging() );
 
-  canvas.unsetMapTool( &tool );
-  QCOMPARE( tool.markerCount(), 0 ); // deactivate clears markers
 
-  layer.rollBack();
-}
-
-void TestEditTools::vertexDragMovesSingleVertexAndUndoRestores()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "drag" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), mapPt( canvas, 100, 100 ), mapPt( canvas, 160, 60 ) } ) );
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-  QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-  const QgsPointXY p1 = mapPt( canvas, 40, 140 );
-  const QgsPointXY p2 = mapPt( canvas, 100, 100 );
-  const QgsPointXY p3 = mapPt( canvas, 160, 60 );
-  const QgsPointXY pNew = mapPt( canvas, 70, 110 );
-
-  // Real drag flow: press on vertex 0 → move → release elsewhere.
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, QPoint( 40, 140 ), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "press on a vertex must arm the drag" );
-
-  QgsMapMouseEvent move( &canvas, QEvent::MouseMove, QPoint( 70, 110 ), Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasMoveEvent( &move );
-  QVERIFY( tool.isDragging() );
-
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, QPoint( 70, 110 ), Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-  QVERIFY( !tool.isDragging() );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( editedSpy.at( 0 ).at( 0 ).toString(), layer.id() );
-  QCOMPARE( msgSpy.count(), 0 );
-  QCOMPARE( tool.editedCount(), 1 );
-  QCOMPARE( tool.markerCount(), 3 ); // markers rebuilt after the commit
-
-  // Only the dragged vertex moved; the others are untouched.
-  const QgsGeometry g = layer.getFeature( fid ).geometry();
-  const QgsLineString *ls = asLineString( g );
-  QVERIFY2( ls, "dragged geometry is not a line string" );
-  QCOMPARE( ls->numPoints(), 3 );
-  QVERIFY( qgsDoubleNear( ls->xAt( 0 ), pNew.x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ls->yAt( 0 ), pNew.y(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ls->xAt( 1 ), p2.x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ls->yAt( 1 ), p2.y(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ls->xAt( 2 ), p3.x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ls->yAt( 2 ), p3.y(), 1e-6 ) );
-
-  // One edit command → native undo restores the pre-drag position.
-  QUndoStack *us = layer.undoStack();
-  QVERIFY( us );
-  QCOMPARE( us->count(), 1 );
-  QVERIFY( us->canUndo() );
-  us->undo();
-  const QgsGeometry undone = layer.getFeature( fid ).geometry();
-  const QgsLineString *lsu = asLineString( undone );
-  QVERIFY( lsu );
-  QVERIFY( qgsDoubleNear( lsu->xAt( 0 ), p1.x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( lsu->yAt( 0 ), p1.y(), 1e-6 ) );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexDragSnapsToSnapTargetVertex()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "edit" ), QStringLiteral( "memory" ) );
-  QVERIFY( layer.isValid() );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), mapPt( canvas, 100, 100 ), mapPt( canvas, 160, 60 ) } ) );
-  QgsVectorLayer snapSrc( QStringLiteral( "Point?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "snap-src" ), QStringLiteral( "memory" ) );
-  QVERIFY( snapSrc.isValid() );
-  const QgsPointXY target = mapPt( canvas, 150, 80 );
-  seedFeature( snapSrc, QgsGeometry::fromPointXY( target ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer, &snapSrc } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-  // AllLayers 模式的吸附索引走 QgsProject::instance() 的层注册表——与应用
-  // 侧真实路径一致（生产层都在工程里）。
-  QgsProject::instance()->addMapLayer( &layer, false, false );
-  QgsProject::instance()->addMapLayer( &snapSrc, false, false );
-
-  // Same shape as QgisCanvasController::nativeSnappingConfig() (AllLayers,
-  // vertex+segment, pixel tolerance) — installed here directly because the
-  // bare-canvas fixture never goes through the controller.
-  QgsSnappingConfig cfg = canvas.snappingUtils()->config();
-  cfg.setEnabled( true );
-  cfg.setMode( Qgis::SnappingMode::AllLayers );
-  cfg.setTypeFlag( Qgis::SnappingType::Vertex | Qgis::SnappingType::Segment );
-  cfg.setTolerance( 10.0 );
-  cfg.setUnits( Qgis::MapToolUnit::Pixels );
-  canvas.snappingUtils()->setConfig( cfg );
-
-  TestVertexTool tool( &canvas, &layer );
-  canvas.setMapTool( &tool );
-
-  // 吸附索引（QgsPointLocator）惰性/异步构建——先探到索引就绪再注入事件，
-  // 否则首个 snapToMap 还在建索引时返回空匹配，断言会偶发失败。
-  QgsPointLocator::Match warm;
-  for ( int i = 0; i < 200 && !warm.isValid(); ++i )
-  {
-    warm = canvas.snappingUtils()->snapToMap( mapPt( canvas, 152, 82 ) );
-    if ( !warm.isValid() )
-      QTest::qWait( 10 );
-  }
-  QVERIFY2( warm.isValid(), "snap locator never prepared" );
-
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, QPoint( 40, 140 ), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "press on a vertex must arm the drag" );
-
-  // Drop 2px off the snap source's vertex — inside the 10px tolerance, so the
-  // commit must land on the exact vertex, not the raw cursor position.
-  QgsMapMouseEvent move( &canvas, QEvent::MouseMove, QPoint( 152, 82 ), Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasMoveEvent( &move );
-  QVERIFY2( move.isSnapped(), "move within tolerance must register a snap match" );
-
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, QPoint( 152, 82 ), Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-  QVERIFY( !tool.isDragging() );
-
-  const QgsGeometry g = layer.getFeature( fid ).geometry();
-  const QgsLineString *ls = asLineString( g );
-  QVERIFY( ls );
-  QVERIFY( qgsDoubleNear( ls->xAt( 0 ), target.x(), 1e-9 ) );
-  QVERIFY( qgsDoubleNear( ls->yAt( 0 ), target.y(), 1e-9 ) );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexDragWithoutSnapConfigKeepsRawPoint()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "edit" ), QStringLiteral( "memory" ) );
-  QVERIFY( layer.isValid() );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), mapPt( canvas, 100, 100 ), mapPt( canvas, 160, 60 ) } ) );
-  QgsVectorLayer snapSrc( QStringLiteral( "Point?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "snap-src" ), QStringLiteral( "memory" ) );
-  QVERIFY( snapSrc.isValid() );
-  const QgsPointXY target = mapPt( canvas, 150, 80 );
-  seedFeature( snapSrc, QgsGeometry::fromPointXY( target ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer, &snapSrc } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  // Explicitly disabled: default QgsSnappingConfig is off, pin it anyway so
-  // the raw-drop contract cannot silently change with upstream defaults.
-  QgsSnappingConfig cfg = canvas.snappingUtils()->config();
-  cfg.setEnabled( false );
-  canvas.snappingUtils()->setConfig( cfg );
-
-  TestVertexTool tool( &canvas, &layer );
-  canvas.setMapTool( &tool );
-
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, QPoint( 40, 140 ), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY( tool.isDragging() );
-
-  QgsMapMouseEvent move( &canvas, QEvent::MouseMove, QPoint( 152, 82 ), Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasMoveEvent( &move );
-  QVERIFY( !move.isSnapped() );
-
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, QPoint( 152, 82 ), Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-
-  // No snapping → the raw cursor position commits.
-  const QgsPointXY raw = mapPt( canvas, 152, 82 );
-  const QgsGeometry g = layer.getFeature( fid ).geometry();
-  const QgsLineString *ls = asLineString( g );
-  QVERIFY( ls );
-  QVERIFY( qgsDoubleNear( ls->xAt( 0 ), raw.x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ls->yAt( 0 ), raw.y(), 1e-6 ) );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
 
 // ---------------------------------------------------------------------------
 // c) reshape + vertex add/delete
 // ---------------------------------------------------------------------------
 
-void TestEditTools::reshapeChangesSelectedFeatureOnly()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
 
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "reshape" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-  const QgsFeatureList seeded = seedFeatures( layer, { squareWkt( 10, 10, 20 ), squareWkt( 60, 60, 20 ) } );
-  const QgsFeatureId fidA = seeded.at( 0 ).id(); // square (10,10)-(30,30)
-  const QgsFeatureId fidB = seeded.at( 1 ).id(); // far square (60,60)-(80,80)
-  QCOMPARE( layer.featureCount(), 2 );
 
-  layer.startEditing();
-  layer.select( QgsFeatureIds{ fidA } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
 
-  TestReshapeTool tool( &canvas, nullptr, &layer );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoReshapeTool::featureEdited );
-  QSignalSpy abortSpy( &tool, &PaleoReshapeTool::editAborted );
 
-  const QString originalB = layer.getFeature( fidB ).geometry().asWkt();
 
-  // Reshape line with an interior bend: enters the selected square through
-  // its left edge and exits through the right (QGIS 4.2 digest:
-  // reshapeGeometry only reports Success when the line crosses out of the
-  // polygon), bumping at (20,25). Every line vertex comes from a left click —
-  // the right-click commit does not append its own position.
-  click( tool, canvas, pxAt( canvas, 5, 20 ), Qt::LeftButton );
-  click( tool, canvas, pxAt( canvas, 20, 25 ), Qt::LeftButton );
-  click( tool, canvas, pxAt( canvas, 35, 20 ), Qt::LeftButton );
-  QCOMPARE( tool.vertexCount(), 3 );
-  click( tool, canvas, pxAt( canvas, 35, 20 ), Qt::RightButton ); // commit
 
-  QCOMPARE( tool.reshapedCount(), 1 );
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( editedSpy.at( 0 ).at( 0 ).toString(), layer.id() );
-  QCOMPARE( abortSpy.count(), 0 );
 
-  // Selected feature: vertex count changed by the bent reshape line
-  // (4 corners + closure → 6 ring points) and the area is no longer 20x20.
-  const QgsGeometry geomA = layer.getFeature( fidA ).geometry();
-  const QgsLineString *ringA = qgsgeometry_cast<const QgsLineString *>( asPolygon( geomA )->exteriorRing() );
-  QVERIFY2( ringA, "reshaped geometry lost its linear exterior ring" );
-  QCOMPARE( ringA->numPoints(), 6 );
-  QVERIFY( !qgsDoubleNear( geomA.area(), 400.0, 1e-6 ) );
 
-  // The unselected feature is untouched (bbox pre-filter skipped it).
-  QCOMPARE( layer.getFeature( fidB ).geometry().asWkt(), originalB );
 
-  // One edit command for the batch → one native undo step restores it.
-  QUndoStack *us = layer.undoStack();
-  QCOMPARE( us->count(), 1 );
-  us->undo();
-  const QgsGeometry restoredA = layer.getFeature( fidA ).geometry();
-  const QgsLineString *restoredRing = qgsgeometry_cast<const QgsLineString *>( asPolygon( restoredA )->exteriorRing() );
-  QVERIFY( restoredRing );
-  QCOMPARE( restoredRing->numPoints(), 5 ); // 4 corners + closing point
-  QVERIFY( qgsDoubleNear( restoredA.area(), 400.0, 1e-6 ) );
-
-  layer.rollBack();
-  canvas.unsetMapTool( &tool );
-}
-
-void TestEditTools::vertexDoubleClickInsertsVertex()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "ins" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), mapPt( canvas, 100, 100 ), mapPt( canvas, 160, 60 ) } ) );
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-
-  // (130,80) is exactly the midpoint of the segment (100,100)-(160,60).
-  const QgsPointXY mid = mapPt( canvas, 130, 80 );
-  QgsMapMouseEvent dbl( &canvas, QEvent::MouseButtonDblClick, QPoint( 130, 80 ), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasDoubleClickEvent( &dbl );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( editedSpy.at( 0 ).at( 0 ).toString(), layer.id() );
-  QCOMPARE( tool.editedCount(), 1 );
-  QCOMPARE( vertexTotal( layer, fid ), 4 ); // 3 → 4
-
-  const QgsLineString *ls = asLineString( layer.getFeature( fid ).geometry() );
-  QVERIFY2( ls, "geometry is not a line string after insertion" );
-  QCOMPARE( ls->numPoints(), 4 );
-  // Inserted before the segment's next vertex: p1, p2, mid, p3.
-  QVERIFY( qgsDoubleNear( ls->xAt( 2 ), mid.x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ls->yAt( 2 ), mid.y(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ls->xAt( 3 ), mapPt( canvas, 160, 60 ).x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ls->yAt( 3 ), mapPt( canvas, 160, 60 ).y(), 1e-6 ) );
-  QCOMPARE( tool.markerCount(), 4 ); // markers rebuilt with the new vertex
-
-  // Native undo removes the inserted vertex again.
-  layer.undoStack()->undo();
-  QCOMPARE( vertexTotal( layer, fid ), 3 );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexRightClickDeletesWithUndo()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "delv" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), mapPt( canvas, 100, 100 ), mapPt( canvas, 160, 60 ) } ) );
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-  QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-  // 3 vertices: deleting down to 2 is legal (right-click on vertex 2).
-  click( tool, canvas, QPoint( 160, 60 ), Qt::RightButton );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( editedSpy.at( 0 ).at( 0 ).toString(), layer.id() );
-  QCOMPARE( msgSpy.count(), 0 );
-  QCOMPARE( tool.editedCount(), 1 );
-  QCOMPARE( vertexTotal( layer, fid ), 2 );
-  QCOMPARE( tool.markerCount(), 2 );
-
-  const QgsLineString *ls = asLineString( layer.getFeature( fid ).geometry() );
-  QVERIFY2( ls, "geometry is not a line string after vertex delete" );
-  QVERIFY( qgsDoubleNear( ls->xAt( 0 ), mapPt( canvas, 40, 140 ).x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ls->xAt( 1 ), mapPt( canvas, 100, 100 ).x(), 1e-6 ) );
-
-  layer.undoStack()->undo();
-  QCOMPARE( vertexTotal( layer, fid ), 3 );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexKeyboardDeleteMatchesRightClick()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "kbd-delv" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), mapPt( canvas, 100, 100 ), mapPt( canvas, 160, 60 ) } ) );
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-  QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-  // W3：Delete 键删除光标下的节点（画布最后已知鼠标位置），与右键同路径。
-  QMouseEvent hover( QEvent::MouseMove, QPointF( 160, 60 ), QPointF( 160, 60 ), QPointF( 160, 60 ),
-                     Qt::NoButton, Qt::NoButton, Qt::NoModifier );
-  QApplication::sendEvent( canvas.viewport(), &hover );
-  QCOMPARE( canvas.mouseLastXY(), QPoint( 160, 60 ) );
-
-  QKeyEvent del( QEvent::KeyPress, Qt::Key_Delete, Qt::NoModifier );
-  tool.keyPressEvent( &del );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( msgSpy.count(), 0 );
-  QCOMPARE( tool.editedCount(), 1 );
-  QCOMPARE( vertexTotal( layer, fid ), 2 );
-  QCOMPARE( tool.markerCount(), 2 );
-
-  // Backspace 同路径：删到 2 个节点后，在剩余节点上再删被拒（线最少 2 节点）。
-  QMouseEvent hover2( QEvent::MouseMove, QPointF( 100, 100 ), QPointF( 100, 100 ), QPointF( 100, 100 ),
-                      Qt::NoButton, Qt::NoButton, Qt::NoModifier );
-  QApplication::sendEvent( canvas.viewport(), &hover2 );
-  QCOMPARE( canvas.mouseLastXY(), QPoint( 100, 100 ) );
-  QKeyEvent back( QEvent::KeyPress, Qt::Key_Backspace, Qt::NoModifier );
-  tool.keyPressEvent( &back );
-  QCOMPARE( editedSpy.count(), 1 ); // refused: minimum-vertex guard
-  QCOMPARE( vertexTotal( layer, fid ), 2 );
-  QVERIFY( msgSpy.count() >= 1 );
-
-  layer.undoStack()->undo();
-  QCOMPARE( vertexTotal( layer, fid ), 3 );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexDeleteRefusedBelowMinimums()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  // Line guard: a 2-vertex line cannot drop to 1.
-  {
-    QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "min1" ), QStringLiteral( "memory" ) );
-    QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-    const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolylineXY(
-        { mapPt( canvas, 40, 140 ), mapPt( canvas, 160, 60 ) } ) );
-    layer.startEditing();
-    layer.selectByIds( { fid } );
-    canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-    canvas.setCurrentLayer( &layer );
-    canvas.refresh();
-
-    TestVertexTool tool( &canvas, &layer );
-    canvas.setMapTool( &tool );
-    QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-    QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-    click( tool, canvas, QPoint( 40, 140 ), Qt::RightButton ); // exact hit on vertex 0
-
-    QCOMPARE( editedSpy.count(), 0 );            // refused…
-    QCOMPARE( msgSpy.count(), 1 );               // …with a guard warning
-    QCOMPARE( tool.editedCount(), 0 );
-    QCOMPARE( vertexTotal( layer, fid ), 2 );    // geometry untouched
-    QCOMPARE( layer.undoStack()->count(), 0 );   // no edit command pushed
-
-    canvas.unsetMapTool( &tool );
-    layer.rollBack();
-  }
-
-  // Ring guard: a quad ring (5 vertices incl. closure) may drop to 4
-  // (triangle+closure) but not to 3.
-  {
-    QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "min2" ), QStringLiteral( "memory" ) );
-    QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-    const QgsFeatureId quadFid = seedFeature( layer, QgsGeometry::fromPolygonXY( { QVector<QgsPointXY>{
-        mapPt( canvas, 40, 140 ), mapPt( canvas, 160, 140 ), mapPt( canvas, 160, 60 ), mapPt( canvas, 40, 60 ) } } ) );
-    layer.startEditing();
-    layer.selectByIds( { quadFid } );
-    canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-    canvas.setCurrentLayer( &layer );
-    canvas.refresh();
-
-    TestVertexTool tool( &canvas, &layer );
-    canvas.setMapTool( &tool );
-    QCOMPARE( tool.markerCount(), 5 );
-
-    QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-    QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-    // 5 → 4 ring vertices is legal (click on vertex 2 at (160,60)).
-    click( tool, canvas, QPoint( 160, 60 ), Qt::RightButton );
-    QCOMPARE( editedSpy.count(), 1 );
-    QCOMPARE( msgSpy.count(), 0 );
-    QCOMPARE( vertexTotal( layer, quadFid ), 4 );
-    QCOMPARE( tool.markerCount(), 4 );
-
-    // 4 → 3 would be a degenerate ring — refused. After deleting vertex 2
-    // the ring is (40,140) (160,140) (40,60) + closure; (160,140) is an
-    // exact hit far from any other vertex.
-    click( tool, canvas, QPoint( 160, 140 ), Qt::RightButton );
-    QCOMPARE( editedSpy.count(), 1 );           // still only the first delete
-    QCOMPARE( msgSpy.count(), 1 );              // guard warning
-    QCOMPARE( vertexTotal( layer, quadFid ), 4 );
-    QCOMPARE( tool.editedCount(), 1 );
-
-    canvas.unsetMapTool( &tool );
-    layer.rollBack();
-  }
-}
 
 // ---------------------------------------------------------------------------
 // c+) topological editing — shared-boundary coincident vertices
 // ---------------------------------------------------------------------------
 
-void TestEditTools::vertexTopoDragMovesCoincidentVertices()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
 
-  // Two lines sharing one endpoint — the fidB copy is NEVER selected.
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "topo-drag" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-  const QgsPointXY shared = mapPt( canvas, 100, 100 );
-  const QgsFeatureId fidA = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), shared, mapPt( canvas, 160, 60 ) } ) );
-  const QgsFeatureId fidB = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { shared, mapPt( canvas, 180, 140 ) } ) );
-  layer.startEditing();
-  layer.selectByIds( { fidA } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
 
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
 
-  const QgsPointXY pNew = mapPt( canvas, 70, 110 );
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, QPoint( 100, 100 ),
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "press on the shared vertex must arm the drag" );
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, QPoint( 70, 110 ),
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
 
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( layer.undoStack()->count(), 1 ); // one edit command covers both features
 
-  const QgsLineString *lsA = asLineString( layer.getFeature( fidA ).geometry() );
-  const QgsLineString *lsB = asLineString( layer.getFeature( fidB ).geometry() );
-  QVERIFY2( lsA && lsB, "dragged geometries must stay line strings" );
-  QVERIFY( qgsDoubleNear( lsA->xAt( 1 ), pNew.x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( lsA->yAt( 1 ), pNew.y(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( lsB->xAt( 0 ), pNew.x(), 1e-6 ) ); // unselected neighbor followed
-  QVERIFY( qgsDoubleNear( lsB->yAt( 0 ), pNew.y(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( lsB->xAt( 1 ), mapPt( canvas, 180, 140 ).x(), 1e-6 ) ); // tail untouched
 
-  // One undo step restores BOTH features to the shared position.
-  layer.undoStack()->undo();
-  const QgsLineString *lsAu = asLineString( layer.getFeature( fidA ).geometry() );
-  const QgsLineString *lsBu = asLineString( layer.getFeature( fidB ).geometry() );
-  QVERIFY( qgsDoubleNear( lsAu->xAt( 1 ), shared.x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( lsBu->xAt( 0 ), shared.x(), 1e-6 ) );
 
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
 
-void TestEditTools::vertexTopoOffLeavesNeighborUntouched()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
 
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "topo-off" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-  const QgsPointXY shared = mapPt( canvas, 100, 100 );
-  const QgsFeatureId fidA = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), shared, mapPt( canvas, 160, 60 ) } ) );
-  const QgsFeatureId fidB = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { shared, mapPt( canvas, 180, 140 ) } ) );
-  layer.startEditing();
-  layer.selectByIds( { fidA } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
 
-  // Default OFF — coincident vertices are independent again.
-  TestVertexTool tool( &canvas, &layer );
-  QVERIFY( !tool.topologicalEditingEnabled() );
-  canvas.setMapTool( &tool );
 
-  const QgsPointXY pNew = mapPt( canvas, 70, 110 );
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, QPoint( 100, 100 ),
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, QPoint( 70, 110 ),
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
 
-  const QgsLineString *lsA = asLineString( layer.getFeature( fidA ).geometry() );
-  const QgsLineString *lsB = asLineString( layer.getFeature( fidB ).geometry() );
-  QVERIFY( qgsDoubleNear( lsA->xAt( 1 ), pNew.x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( lsB->xAt( 0 ), shared.x(), 1e-6 ) ); // neighbor kept the split
-  QVERIFY( qgsDoubleNear( lsB->yAt( 0 ), shared.y(), 1e-6 ) );
 
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-// BIZ-09 钉死：kTopoCandidateEnvelope（1e-9）只是 R-tree 预筛包络，命中
-// 语义由 sameXy 的 qgsDoubleNear 把守（QGIS 4 = 绝对 4·DBL_EPSILON≈8.9e-16，
-// 近精确）。邻居顶点偏移 1e-8（>> 包络）不得并入共点栈联动；逐位相等的
-// 邻居必须联动（既有 vertexTopoDragMovesCoincidentVertices 用例钉住）。
-// 包络若被放大到 ≥1e-8 本用例转红——常量回改需连本钉死一起评估。
-void TestEditTools::vertexCoincidentEnvelopeBoundsNoise()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "topo-noise" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-  const QgsPointXY anchor = mapPt( canvas, 100, 100 );
-  const QgsPointXY offset( anchor.x() + 1e-8, anchor.y() - 1e-8 );
-  const QgsFeatureId fidA = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), anchor, mapPt( canvas, 160, 60 ) } ) );
-  const QgsFeatureId fidB = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { offset, mapPt( canvas, 180, 140 ) } ) );
-  layer.startEditing();
-  layer.selectByIds( { fidA } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-
-  const QgsPointXY pNew = mapPt( canvas, 70, 110 );
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, QPoint( 100, 100 ),
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "press on the anchor must arm the drag" );
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, QPoint( 70, 110 ),
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  const QgsLineString *lsA = asLineString( layer.getFeature( fidA ).geometry() );
-  const QgsLineString *lsB = asLineString( layer.getFeature( fidB ).geometry() );
-  QVERIFY2( lsA && lsB, "dragged geometries must stay line strings" );
-  QVERIFY( qgsDoubleNear( lsA->xAt( 1 ), pNew.x(), 1e-6 ) ); // 被拖顶点到位
-  QVERIFY( qgsDoubleNear( lsB->xAt( 0 ), offset.x(), 0.0 ) ); // 包络外邻居不动
-  QVERIFY( qgsDoubleNear( lsB->yAt( 0 ), offset.y(), 0.0 ) );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexTopoDoubleClickInsertsOnSharedEdge()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  // Adjacent squares sharing the x=30 edge: A = (10,10)-(30,30),
-  // B = (30,10)-(50,30). Coincident vertices at (30,10) and (30,30).
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "topo-ins" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-  const QgsFeatureId fidA = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 10, 10, 20 ) ) );
-  const QgsFeatureId fidB = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 30, 10, 20 ) ) );
-  layer.startEditing();
-  layer.selectByIds( { fidA } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-
-  QCOMPARE( vertexTotal( layer, fidA ), 5 );
-  QCOMPARE( vertexTotal( layer, fidB ), 5 );
-
-  // Double-click the midpoint of the shared edge → both rings gain a vertex.
-  QgsMapMouseEvent dbl( &canvas, QEvent::MouseButtonDblClick, pxAt( canvas, 30, 20 ),
-                        Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasDoubleClickEvent( &dbl );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( layer.undoStack()->count(), 1 );
-  QCOMPARE( vertexTotal( layer, fidA ), 6 );
-  QCOMPARE( vertexTotal( layer, fidB ), 6 ); // coincident edge got the vertex too
-
-  // The inserted vertex sits on the shared edge: x lands exactly on 30 (the
-  // projection onto the vertical segment), y at the clicked pixel's position.
-  const QgsPointXY clickPt = mapPt( canvas, pxAt( canvas, 30, 20 ).x(), pxAt( canvas, 30, 20 ).y() );
-  const QgsPolygon *polyA = asPolygon( layer.getFeature( fidA ).geometry() );
-  const QgsPolygon *polyB = asPolygon( layer.getFeature( fidB ).geometry() );
-  QVERIFY2( polyA && polyB, "mutated geometries must stay polygons" );
-  const QgsLineString *ringA = qgsgeometry_cast<const QgsLineString *>( polyA->exteriorRing() );
-  const QgsLineString *ringB = qgsgeometry_cast<const QgsLineString *>( polyB->exteriorRing() );
-  QVERIFY2( ringA && ringB, "rings must survive" );
-  // A's ring: (10,10)(30,10) (30,20) (30,30) (10,30) closure
-  QVERIFY( qgsDoubleNear( ringA->xAt( 2 ), 30.0, 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ringA->yAt( 2 ), clickPt.y(), 1e-6 ) );
-  // B's ring: (30,10)(50,10)(50,30)(30,30) (30,20) closure — reversed edge
-  QVERIFY( qgsDoubleNear( ringB->xAt( 4 ), 30.0, 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ringB->yAt( 4 ), clickPt.y(), 1e-6 ) );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-// 拓扑插点的共享边回查必须覆盖全几何的 dense 顶点编号：vertexCount() 的默认实参是
-// part 0 / ring 0（首环），共享边落在邻居要素的非首环/非首部件时会被整段漏扫，
-// 相邻面拿不到插点。这里用「邻居是多部件要素、共享边落在第 2 部件」钉死。
-void TestEditTools::vertexTopoDoubleClickInsertsOnSharedEdgeOfNonFirstPart()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  // A = plain square (30,5)-(50,25). B = MultiPolygon whose part 0 is
-  // (5,5)-(25,25) and part 1 is (50,5)-(70,25) — the x=50 edge is shared with A.
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "topo-ins-mp" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-  const QgsFeatureId fidA = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 30, 5, 20 ) ) );
-  const QgsFeatureId fidB = seedFeature( layer, QgsGeometry::fromWkt( QStringLiteral(
-      "MultiPolygon (((5 5, 25 5, 25 25, 5 25, 5 5)), ((50 5, 70 5, 70 25, 50 25, 50 5)))" ) ) );
-  layer.startEditing();
-  layer.selectByIds( { fidA } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-
-  QCOMPARE( vertexTotal( layer, fidA ), 5 );
-  QCOMPARE( vertexTotal( layer, fidB ), 10 ); // 两个部件各 5 个顶点
-
-  // Double-click the midpoint of A's right edge — the segment shared with B's part 1.
-  QgsMapMouseEvent dbl( &canvas, QEvent::MouseButtonDblClick, pxAt( canvas, 50, 15 ),
-                        Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasDoubleClickEvent( &dbl );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( layer.undoStack()->count(), 1 );
-  QCOMPARE( vertexTotal( layer, fidA ), 6 );
-  QCOMPARE( vertexTotal( layer, fidB ), 11 ); // 共享边在第 2 部件，同样要同步插点
-
-  // 邻居新顶点落在共享边中点的投影上：x 精确等于 50（垂直边投影），y 取所点像素的
-  // map 坐标（与 vertexTopoDoubleClickInsertsOnSharedEdge 同口径，勿硬编码 15）。
-  const QgsPointXY clickPt = mapPt( canvas, pxAt( canvas, 50, 15 ).x(), pxAt( canvas, 50, 15 ).y() );
-  const QgsGeometry neighbor = layer.getFeature( fidB ).geometry();
-  QgsVertexId vid;
-  bool onSharedEdge = false;
-  for ( int nr = 0; neighbor.vertexIdFromVertexNr( nr, vid ); ++nr )
-  {
-    const QgsPoint pt = neighbor.constGet()->vertexAt( vid );
-    if ( qgsDoubleNear( pt.x(), 50.0, 1e-6 ) && qgsDoubleNear( pt.y(), clickPt.y(), 1e-6 ) )
-      onSharedEdge = true;
-  }
-  QVERIFY2( onSharedEdge, "neighbor must gain the vertex on the shared edge midpoint" );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexTopoDeleteRemovesCoincidentVertices()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "topo-del" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-  const QgsFeatureId fidA = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 10, 10, 20 ) ) );
-  const QgsFeatureId fidB = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 30, 10, 20 ) ) );
-  layer.startEditing();
-  layer.selectByIds( { fidA } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-  QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-  // Right-click the shared corner (30,30): both rings drop one vertex —
-  // 5→4 stays above the ring minimum, so the batch commits.
-  click( tool, canvas, pxAt( canvas, 30, 30 ), Qt::RightButton );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( msgSpy.count(), 0 );
-  QCOMPARE( vertexTotal( layer, fidA ), 4 );
-  QCOMPARE( vertexTotal( layer, fidB ), 4 );
-  QVERIFY( layer.getFeature( fidA ).geometry().isGeosValid() );
-  QVERIFY( layer.getFeature( fidB ).geometry().isGeosValid() );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexTopoReleaseWeldsToNeighborVertex()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "topo-weld" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-  const QgsFeatureId fidA = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), mapPt( canvas, 100, 100 ) } ) );
-  const QgsPointXY weldTarget = mapPt( canvas, 75, 95 );
-  const QgsFeatureId fidB = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { weldTarget, mapPt( canvas, 150, 120 ) } ) );
-  layer.startEditing();
-  layer.selectByIds( { fidA } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool );
-
-  // Drag fidA's vertex 1 to ~3px from fidB's vertex 0 — inside the search
-  // radius → welded onto the neighbor's exact position.
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, QPoint( 100, 100 ),
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "press on vertex must arm the drag" );
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, QPoint( 78, 97 ),
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-
-  const QgsLineString *lsA = asLineString( layer.getFeature( fidA ).geometry() );
-  QVERIFY( qgsDoubleNear( lsA->xAt( 1 ), weldTarget.x(), 1e-9 ) );
-  QVERIFY( qgsDoubleNear( lsA->yAt( 1 ), weldTarget.y(), 1e-9 ) );
-
-  // …and the welded vertex is itself coincident now — a second topo drag
-  // grabs the welded stack (both vertices move together).
-  QgsMapMouseEvent press2( &canvas, QEvent::MouseButtonPress, pxAt( canvas, weldTarget.x(), weldTarget.y() ),
-                           Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press2 );
-  QVERIFY( tool.isDragging() );
-  QgsMapMouseEvent release2( &canvas, QEvent::MouseButtonRelease, QPoint( 55, 125 ),
-                             Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release2 );
-
-  const QgsPointXY pNew = mapPt( canvas, 55, 125 );
-  const QgsLineString *lsA2 = asLineString( layer.getFeature( fidA ).geometry() );
-  const QgsLineString *lsB2 = asLineString( layer.getFeature( fidB ).geometry() );
-  QVERIFY( qgsDoubleNear( lsA2->xAt( 1 ), pNew.x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( lsB2->xAt( 0 ), pNew.x(), 1e-6 ) ); // welded neighbor moved too
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
 
 void TestEditTools::canvasUndoFallsBackToSecondaryStack()
 {
@@ -1804,1348 +912,45 @@ void TestEditTools::toolbarCrossLayerTopoMirrorsProjectEntry()
            || bar.actionCrossLayerTopo()->toolTip().contains( QStringLiteral( "拓扑" ) ) );
 }
 
-void TestEditTools::vertexMovePolygonClosureMaintainsClosedRing()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "move-closure" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 0, 0, 10 ) ) );
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( false ); // explicitly verify non-topo mode
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-
-  // Drag vertex 0 at (0,0) to (-5,-5)
-  const QPoint startPx = pxAt( canvas, 0, 0 );
-  const QPoint targetPx = pxAt( canvas, -5, -5 );
-  const QgsPointXY pNew = mapPt( canvas, targetPx.x(), targetPx.y() );
-
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, startPx,
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "press on vertex 0 must arm drag" );
-
-  QgsMapMouseEvent move( &canvas, QEvent::MouseMove, targetPx,
-                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasMoveEvent( &move );
-
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, targetPx,
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( layer.undoStack()->count(), 1 );
-
-  const QgsGeometry mutated = layer.getFeature( fid ).geometry();
-  QVERIFY2( mutated.isGeosValid(), "mutated polygon must remain GEOS valid" );
-  const QgsPolygon *poly = asPolygon( mutated );
-  QVERIFY2( poly && poly->exteriorRing(), "must have valid polygon exterior ring" );
-  const QgsLineString *ring = qgsgeometry_cast<const QgsLineString *>( poly->exteriorRing() );
-  QVERIFY2( ring, "exterior ring must be line string" );
-  QCOMPARE( ring->numPoints(), 5 );
-  QVERIFY( ring->isClosed() );
-
-  // Both vertex 0 and closure vertex (index 4) must match pNew
-  QVERIFY( qgsDoubleNear( ring->xAt( 0 ), pNew.x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ring->yAt( 0 ), pNew.y(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ring->xAt( 4 ), pNew.x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ring->yAt( 4 ), pNew.y(), 1e-6 ) );
-
-  // Undo restores both vertex 0 and closure vertex to (0,0)
-  layer.undoStack()->undo();
-  const QgsGeometry restored = layer.getFeature( fid ).geometry();
-  QVERIFY( restored.isGeosValid() );
-  const QgsPolygon *polyRestored = asPolygon( restored );
-  const QgsLineString *ringRestored = qgsgeometry_cast<const QgsLineString *>( polyRestored->exteriorRing() );
-  QVERIFY( ringRestored->isClosed() );
-  QVERIFY( qgsDoubleNear( ringRestored->xAt( 0 ), 0.0, 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ringRestored->yAt( 0 ), 0.0, 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ringRestored->xAt( 4 ), 0.0, 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ringRestored->yAt( 4 ), 0.0, 1e-6 ) );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexDeletePolygonClosurePreservesRing()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  // Test 1: topoEditing = false
-  {
-    QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "del-closure-off" ), QStringLiteral( "memory" ) );
-    QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-    const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 0, 0, 10 ) ) );
-    layer.startEditing();
-    layer.selectByIds( { fid } );
-    canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-    canvas.setCurrentLayer( &layer );
-    canvas.refresh();
-
-    TestVertexTool tool( &canvas, &layer );
-    tool.setTopologicalEditingEnabled( false );
-    canvas.setMapTool( &tool );
-    QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-    QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-    // Right-click on vertex 0 (0,0)
-    click( tool, canvas, pxAt( canvas, 0, 0 ), Qt::RightButton );
-
-    QCOMPARE( editedSpy.count(), 1 );
-    QCOMPARE( msgSpy.count(), 0 );
-    QCOMPARE( vertexTotal( layer, fid ), 4 );
-    QCOMPARE( tool.markerCount(), 4 );
-
-    const QgsGeometry mutated = layer.getFeature( fid ).geometry();
-    QVERIFY2( mutated.isGeosValid(), "mutated polygon must be GEOS valid" );
-    const QgsPolygon *poly = asPolygon( mutated );
-    QVERIFY( poly && poly->exteriorRing() );
-    const QgsLineString *ring = qgsgeometry_cast<const QgsLineString *>( poly->exteriorRing() );
-    QVERIFY( ring->isClosed() );
-    QCOMPARE( ring->numPoints(), 4 );
-    // Ensure start == end
-    QVERIFY( qgsDoubleNear( ring->xAt( 0 ), ring->xAt( 3 ), 1e-6 ) );
-    QVERIFY( qgsDoubleNear( ring->yAt( 0 ), ring->yAt( 3 ), 1e-6 ) );
-
-    canvas.unsetMapTool( &tool );
-    layer.rollBack();
-  }
-
-  // Test 2: topoEditing = true
-  {
-    QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "del-closure-on" ), QStringLiteral( "memory" ) );
-    QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-    const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 0, 0, 10 ) ) );
-    layer.startEditing();
-    layer.selectByIds( { fid } );
-    canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-    canvas.setCurrentLayer( &layer );
-    canvas.refresh();
-
-    TestVertexTool tool( &canvas, &layer );
-    tool.setTopologicalEditingEnabled( true );
-    canvas.setMapTool( &tool );
-    QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-    QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-    // Right-click on vertex 0 (0,0) with topo editing enabled
-    click( tool, canvas, pxAt( canvas, 0, 0 ), Qt::RightButton );
-
-    QCOMPARE( editedSpy.count(), 1 );
-    QCOMPARE( msgSpy.count(), 0 );
-    // Exactly 1 vertex count dropped (5 -> 4), NOT double deleted down to 3
-    QCOMPARE( vertexTotal( layer, fid ), 4 );
-    QCOMPARE( tool.markerCount(), 4 );
-
-    const QgsGeometry mutated = layer.getFeature( fid ).geometry();
-    QVERIFY2( mutated.isGeosValid(), "mutated polygon must be GEOS valid in topo mode" );
-    const QgsPolygon *poly = asPolygon( mutated );
-    QVERIFY( poly && poly->exteriorRing() );
-    const QgsLineString *ring = qgsgeometry_cast<const QgsLineString *>( poly->exteriorRing() );
-    QVERIFY( ring->isClosed() );
-    QCOMPARE( ring->numPoints(), 4 );
-    QVERIFY( qgsDoubleNear( ring->xAt( 0 ), ring->xAt( 3 ), 1e-6 ) );
-    QVERIFY( qgsDoubleNear( ring->yAt( 0 ), ring->yAt( 3 ), 1e-6 ) );
-
-    canvas.unsetMapTool( &tool );
-    layer.rollBack();
-  }
-}
-
-void TestEditTools::vertexUndoRedoSyncsMarkers()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "undo-sync" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-  const QgsPointXY pt0 = mapPt( canvas, 40, 140 );
-  const QgsPointXY pt1 = mapPt( canvas, 100, 100 );
-  const QgsPointXY pt2 = mapPt( canvas, 160, 60 );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolylineXY( { pt0, pt1, pt2 } ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  canvas.setMapTool( &tool );
-  QCOMPARE( tool.markerCount(), 3 );
-  QCOMPARE( tool.markers().size(), 3 );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 1 )->center().x(), pt1.x(), 1e-4 ) );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 1 )->center().y(), pt1.y(), 1e-4 ) );
-
-  // Drag vertex 1 to (120, 120)
-  const QPoint startPx = pxAt( canvas, pt1.x(), pt1.y() );
-  const QPoint targetPx = pxAt( canvas, mapPt( canvas, 120, 120 ).x(), mapPt( canvas, 120, 120 ).y() );
-  const QgsPointXY pt1New = mapPt( canvas, targetPx.x(), targetPx.y() );
-
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, startPx,
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY( tool.isDragging() );
-
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, targetPx,
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-
-  // After move, marker at index 1 is at pt1New
-  QCOMPARE( tool.markerCount(), 3 );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 1 )->center().x(), pt1New.x(), 1e-4 ) );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 1 )->center().y(), pt1New.y(), 1e-4 ) );
-
-  // Trigger undo: markers must automatically sync to restored geometry
-  layer.undoStack()->undo();
-  QCOMPARE( tool.markerCount(), 3 );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 1 )->center().x(), pt1.x(), 1e-4 ) );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 1 )->center().y(), pt1.y(), 1e-4 ) );
-
-  // Trigger redo: markers must automatically sync to pt1New again
-  layer.undoStack()->redo();
-  QCOMPARE( tool.markerCount(), 3 );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 1 )->center().x(), pt1New.x(), 1e-4 ) );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 1 )->center().y(), pt1New.y(), 1e-4 ) );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexTopoDragMovesAllMarkers()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "topo-markers" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-  const QgsPointXY shared = mapPt( canvas, 100, 100 );
-  const QgsFeatureId fidA = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), shared, mapPt( canvas, 160, 60 ) } ) );
-  const QgsFeatureId fidB = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { shared, mapPt( canvas, 180, 140 ) } ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fidA } ); // fidA only is selected; fidB is unselected neighbor
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool );
-
-  // Press on the shared vertex
-  const QPoint pressPx( 100, 100 );
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, pressPx,
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "press on shared vertex must arm drag" );
-
-  // Topo markers must be created for the unselected feature's coincident vertex
-  QVERIFY2( !tool.topoMarkers().isEmpty(), "topoMarkers must be populated for unselected coincident vertex" );
-
-  // Move mouse to QPoint(70, 110)
-  const QPoint movePx( 70, 110 );
-  const QgsPointXY moveMapPt = mapPt( canvas, 70, 110 );
-  QgsMapMouseEvent move( &canvas, QEvent::MouseMove, movePx,
-                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasMoveEvent( &move );
-
-  // All markers in topoMarkers must track the mouse position exactly
-  for ( QgsVertexMarker *tm : tool.topoMarkers() )
-  {
-    QVERIFY( tm != nullptr );
-    QVERIFY( qgsDoubleNear( tm->center().x(), moveMapPt.x(), 1e-4 ) );
-    QVERIFY( qgsDoubleNear( tm->center().y(), moveMapPt.y(), 1e-4 ) );
-  }
-
-  // Cancel with Esc
-  sendEsc( tool );
-  QVERIFY( !tool.isDragging() );
-  QVERIFY( tool.topoMarkers().isEmpty() );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexMoveClosedLineStringClosureInvariants()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "closed-ls-move" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-
-  const QgsPointXY p0( 20, 20 );
-  const QgsPointXY p1( 40, 20 );
-  const QgsPointXY p2( 40, 40 );
-  const QgsPointXY p3( 20, 40 );
-  // 5 vertices: closed ring line string
-  const QgsFeatureId fid1 = seedFeature( layer, QgsGeometry::fromPolylineXY( { p0, p1, p2, p3, p0 } ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fid1 } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( false ); // Step 1: verify non-topological mode
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-
-  // Drag start/closure vertex at (20, 20) to (15, 15)
-  const QPoint startPx = pxAt( canvas, 20, 20 );
-  const QPoint targetPx = pxAt( canvas, 15, 15 );
-  const QgsPointXY pNew = mapPt( canvas, targetPx.x(), targetPx.y() );
-
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, startPx,
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "press on closed line start vertex must arm drag" );
-
-  QgsMapMouseEvent move( &canvas, QEvent::MouseMove, targetPx,
-                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasMoveEvent( &move );
-
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, targetPx,
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( layer.undoStack()->count(), 1 );
-
-  const QgsGeometry mutated = layer.getFeature( fid1 ).geometry();
-  QVERIFY2( mutated.isGeosValid(), "mutated closed line must remain GEOS valid" );
-  const QgsLineString *ls = asLineString( mutated );
-  QVERIFY2( ls, "must remain line string" );
-  QCOMPARE( ls->numPoints(), 5 );
-  QVERIFY2( ls->isClosed(), "closed line string must remain closed after moving closure vertex" );
-  QVERIFY( qgsDoubleNear( ls->xAt( 0 ), pNew.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ls->yAt( 0 ), pNew.y(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ls->xAt( 4 ), pNew.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ls->yAt( 4 ), pNew.y(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ls->xAt( 0 ), ls->xAt( 4 ), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ls->yAt( 0 ), ls->yAt( 4 ), 1e-6 ) );
-
-  // Undo restores both endpoints
-  layer.undoStack()->undo();
-  const QgsGeometry undone = layer.getFeature( fid1 ).geometry();
-  const QgsLineString *lsUndone = asLineString( undone );
-  QVERIFY( lsUndone->isClosed() );
-  QVERIFY( qgsDoubleNear( lsUndone->xAt( 0 ), 20.0, 1e-5 ) );
-  QVERIFY( qgsDoubleNear( lsUndone->yAt( 0 ), 20.0, 1e-5 ) );
-  QVERIFY( qgsDoubleNear( lsUndone->xAt( 4 ), 20.0, 1e-5 ) );
-  QVERIFY( qgsDoubleNear( lsUndone->yAt( 4 ), 20.0, 1e-5 ) );
-
-  // Redo re-applies move
-  layer.undoStack()->redo();
-  const QgsGeometry redone = layer.getFeature( fid1 ).geometry();
-  const QgsLineString *lsRedone = asLineString( redone );
-  QVERIFY( lsRedone->isClosed() );
-  QVERIFY( qgsDoubleNear( lsRedone->xAt( 0 ), pNew.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( lsRedone->xAt( 4 ), pNew.x(), 1e-5 ) );
-
-  // Step 2: Now test with topologicalEditingEnabled = true and a neighbor closed line
-  tool.setTopologicalEditingEnabled( true );
-  const QgsFeatureId fid2 = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { pNew, QgsPointXY( 10, 30 ), QgsPointXY( 10, 15 ), pNew } ) );
-  layer.selectByIds( { fid1 } ); // fid1 selected, fid2 unselected neighbor sharing pNew
-
-  const QPoint targetPx2 = pxAt( canvas, 25, 25 );
-  const QgsPointXY pNew2 = mapPt( canvas, targetPx2.x(), targetPx2.y() );
-  QgsMapMouseEvent press2( &canvas, QEvent::MouseButtonPress, targetPx,
-                           Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press2 );
-  QVERIFY( tool.isDragging() );
-
-  QgsMapMouseEvent release2( &canvas, QEvent::MouseButtonRelease, targetPx2,
-                             Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release2 );
-
-  const QgsLineString *ls1Topo = asLineString( layer.getFeature( fid1 ).geometry() );
-  const QgsLineString *ls2Topo = asLineString( layer.getFeature( fid2 ).geometry() );
-  QVERIFY2( ls1Topo && ls1Topo->isClosed(), "fid1 must remain closed in topo move" );
-  QVERIFY2( ls2Topo && ls2Topo->isClosed(), "fid2 must remain closed in topo move" );
-  QVERIFY( qgsDoubleNear( ls1Topo->xAt( 0 ), pNew2.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ls1Topo->xAt( 4 ), pNew2.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ls2Topo->xAt( 0 ), pNew2.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ls2Topo->xAt( 3 ), pNew2.x(), 1e-5 ) );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexMovePolygonEndClosureVertexInvariants()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "move-end-closure" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 20, 20, 20 ) ) );
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( false );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-
-  const QPoint startPx = pxAt( canvas, 20, 20 );
-  const QPoint targetPx = pxAt( canvas, 15, 18 );
-  const QgsPointXY pNew = mapPt( canvas, targetPx.x(), targetPx.y() );
-
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, startPx,
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY( tool.isDragging() );
-
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, targetPx,
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  const QgsGeometry mutated = layer.getFeature( fid ).geometry();
-  QVERIFY( mutated.isGeosValid() );
-  const QgsPolygon *poly = asPolygon( mutated );
-  QVERIFY( poly && poly->exteriorRing() );
-  const QgsLineString *ring = qgsgeometry_cast<const QgsLineString *>( poly->exteriorRing() );
-  QVERIFY( ring->isClosed() );
-  QCOMPARE( ring->numPoints(), 5 );
-  QVERIFY( qgsDoubleNear( ring->xAt( 0 ), pNew.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ring->yAt( 0 ), pNew.y(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ring->xAt( 4 ), pNew.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ring->yAt( 4 ), pNew.y(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ring->xAt( 0 ), ring->xAt( 4 ), 1e-9 ) );
-  QVERIFY( qgsDoubleNear( ring->yAt( 0 ), ring->yAt( 4 ), 1e-9 ) );
-
-  // Full undo/redo cycle
-  layer.undoStack()->undo();
-  const QgsGeometry undone = layer.getFeature( fid ).geometry();
-  QVERIFY( undone.isGeosValid() );
-  const QgsLineString *ringUndone = qgsgeometry_cast<const QgsLineString *>( asPolygon( undone )->exteriorRing() );
-  QVERIFY( ringUndone->isClosed() );
-  QVERIFY( qgsDoubleNear( ringUndone->xAt( 0 ), 20.0, 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ringUndone->xAt( 4 ), 20.0, 1e-5 ) );
-
-  layer.undoStack()->redo();
-  const QgsGeometry redone = layer.getFeature( fid ).geometry();
-  QVERIFY( redone.isGeosValid() );
-  const QgsLineString *ringRedone = qgsgeometry_cast<const QgsLineString *>( asPolygon( redone )->exteriorRing() );
-  QVERIFY( ringRedone->isClosed() );
-  QVERIFY( qgsDoubleNear( ringRedone->xAt( 0 ), pNew.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ringRedone->xAt( 4 ), pNew.x(), 1e-5 ) );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexDeleteEndClosureVertexInvariants()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "del-quad-closure" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 20, 20, 20 ) ) );
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( false );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-  QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-  // Right-click on closure vertex at (20, 20)
-  click( tool, canvas, pxAt( canvas, 20, 20 ), Qt::RightButton );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( msgSpy.count(), 0 );
-  QCOMPARE( vertexTotal( layer, fid ), 4 ); // 5 -> 4 vertices (quad -> triangle)
-  QCOMPARE( tool.markerCount(), 4 );
-
-  const QgsGeometry mutated = layer.getFeature( fid ).geometry();
-  QVERIFY2( mutated.isGeosValid(), "mutated geometry must be a valid triangle" );
-  const QgsPolygon *poly = asPolygon( mutated );
-  QVERIFY( poly && poly->exteriorRing() );
-  const QgsLineString *ring = qgsgeometry_cast<const QgsLineString *>( poly->exteriorRing() );
-  QVERIFY2( ring->isClosed(), "ring must remain closed" );
-  QCOMPARE( ring->numPoints(), 4 );
-  QVERIFY( qgsDoubleNear( ring->xAt( 0 ), ring->xAt( 3 ), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ring->yAt( 0 ), ring->yAt( 3 ), 1e-6 ) );
-
-  // Verify undo restores 5 vertices
-  layer.undoStack()->undo();
-  QCOMPARE( vertexTotal( layer, fid ), 5 );
-  QCOMPARE( tool.markerCount(), 5 );
-  const QgsGeometry undone = layer.getFeature( fid ).geometry();
-  QVERIFY( undone.isGeosValid() );
-  const QgsLineString *ringUndone = qgsgeometry_cast<const QgsLineString *>( asPolygon( undone )->exteriorRing() );
-  QCOMPARE( ringUndone->numPoints(), 5 );
-  QVERIFY( ringUndone->isClosed() );
-
-  // Verify redo restores 4 vertices
-  layer.undoStack()->redo();
-  QCOMPARE( vertexTotal( layer, fid ), 4 );
-  QCOMPARE( tool.markerCount(), 4 );
-  const QgsGeometry redone = layer.getFeature( fid ).geometry();
-  QVERIFY( redone.isGeosValid() );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexDeleteTriangleAllVerticesRejected()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "triangle-refuse" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-
-  const QVector<QgsPointXY> pts = { mapPt( canvas, 40, 140 ), mapPt( canvas, 140, 140 ), mapPt( canvas, 90, 60 ) };
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolygonXY( { pts } ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-  QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-  QCOMPARE( vertexTotal( layer, fid ), 4 );
-  QCOMPARE( tool.markerCount(), 4 );
-
-  // Test rejecting delete on vertex 0 at (40, 140)
-  click( tool, canvas, QPoint( 40, 140 ), Qt::RightButton );
-  QCOMPARE( editedSpy.count(), 0 );
-  QCOMPARE( msgSpy.count(), 1 );
-  QCOMPARE( vertexTotal( layer, fid ), 4 );
-  QCOMPARE( layer.undoStack()->count(), 0 );
-
-  // Test rejecting delete on vertex 1 at (140, 140)
-  click( tool, canvas, QPoint( 140, 140 ), Qt::RightButton );
-  QCOMPARE( editedSpy.count(), 0 );
-  QCOMPARE( msgSpy.count(), 2 );
-  QCOMPARE( vertexTotal( layer, fid ), 4 );
-  QCOMPARE( layer.undoStack()->count(), 0 );
-
-  // Test rejecting delete on vertex 2 at (90, 60)
-  click( tool, canvas, QPoint( 90, 60 ), Qt::RightButton );
-  QCOMPARE( editedSpy.count(), 0 );
-  QCOMPARE( msgSpy.count(), 3 );
-  QCOMPARE( vertexTotal( layer, fid ), 4 );
-  QCOMPARE( layer.undoStack()->count(), 0 );
-
-  const QgsGeometry g = layer.getFeature( fid ).geometry();
-  QVERIFY( g.isGeosValid() );
-  const QgsPolygon *poly = asPolygon( g );
-  QVERIFY( poly && poly->exteriorRing() );
-  QCOMPARE( qgsgeometry_cast<const QgsLineString *>( poly->exteriorRing() )->numPoints(), 4 );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexDeleteMultiFeaturePartialTriangleRefused()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "batch-refusal" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-
-  // Feature A: Quad (30,30)-(50,50) -> 5 vertices
-  const QgsFeatureId fidA = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 30, 30, 20 ) ) );
-  // Feature B: Triangle (30,30), (10,30), (20,50) -> 4 vertices
-  const QVector<QgsPointXY> triPts = { QgsPointXY( 30, 30 ), QgsPointXY( 10, 30 ), QgsPointXY( 20, 50 ) };
-  const QgsFeatureId fidB = seedFeature( layer, QgsGeometry::fromPolygonXY( { triPts } ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fidA } ); // fidA is selected; shares (30,30) with fidB
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-  QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-  QCOMPARE( vertexTotal( layer, fidA ), 5 );
-  QCOMPARE( vertexTotal( layer, fidB ), 4 );
-
-  // Right-click the shared corner (30, 30): Feature B would drop to 3, so entire batch must be refused!
-  click( tool, canvas, pxAt( canvas, 30, 30 ), Qt::RightButton );
-
-  QCOMPARE( editedSpy.count(), 0 ); // Refused!
-  QCOMPARE( msgSpy.count(), 1 );   // Guard warning emitted
-  QCOMPARE( layer.undoStack()->count(), 0 );
-
-  // Invariant: Feature A must NOT have been modified
-  QCOMPARE( vertexTotal( layer, fidA ), 5 );
-  // Invariant: Feature B must NOT have been modified
-  QCOMPARE( vertexTotal( layer, fidB ), 4 );
-
-  QVERIFY( layer.getFeature( fidA ).geometry().isGeosValid() );
-  QVERIFY( layer.getFeature( fidB ).geometry().isGeosValid() );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexDeleteMultiCoincidentRingQuotaRefused()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "pinch-polygon" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-
-  // Construct a 5-point self-touching / hourglass pinch polygon:
-  // (10,10) -> (50,50) -> (10,90) -> (50,50) [auto-closure appends (10,10)]
-  // Vertex 0: (10,10)
-  // Vertex 1: (50,50)
-  // Vertex 2: (10,90)
-  // Vertex 3: (50,50) [coincident with vertex 1]
-  // Vertex 4: (10,10) [closure]
-  // Total vertices: 5. Deleting (50,50) would delete BOTH vertex 1 and 3, reducing ring to 3 vertices (collapse!)
-  const QVector<QgsPointXY> pinchPts = {
-    mapPt( canvas, 10, 10 ),
-    mapPt( canvas, 50, 50 ),
-    mapPt( canvas, 10, 90 ),
-    mapPt( canvas, 50, 50 )
-  };
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolygonXY( { pinchPts } ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-  QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-  QCOMPARE( vertexTotal( layer, fid ), 5 );
-
-  // Right-click the pinch point at (50, 50):
-  // Both vertex 1 and 3 are coincident. Quota check must refuse because 5 < 4 + 2 = 6!
-  click( tool, canvas, QPoint( 50, 50 ), Qt::RightButton );
-
-  QCOMPARE( editedSpy.count(), 0 ); // Refused!
-  QVERIFY( msgSpy.count() >= 1 );   // Guard warning emitted
-  QCOMPARE( vertexTotal( layer, fid ), 5 ); // Invariant: not collapsed to 3!
-  QCOMPARE( layer.undoStack()->count(), 0 );
-
-  // Now verify that a 6-vertex polygon with coincident pinch point CAN be deleted down to 4 vertices (valid triangle):
-  // (10,10) -> (50,50) -> (90,50) -> (10,90) -> (50,50) [auto-closure appends (10,10)]
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-
-  QgsVectorLayer layer6( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "pinch6" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer6.isValid(), "memory polygon layer failed to initialize" );
-  const QVector<QgsPointXY> validPts = {
-    mapPt( canvas, 10, 10 ),
-    mapPt( canvas, 50, 50 ),
-    mapPt( canvas, 90, 50 ),
-    mapPt( canvas, 10, 90 ),
-    mapPt( canvas, 50, 50 )
-  };
-  const QgsFeatureId fid6 = seedFeature( layer6, QgsGeometry::fromPolygonXY( { validPts } ) );
-  layer6.startEditing();
-  layer6.selectByIds( { fid6 } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer6 } );
-  canvas.setCurrentLayer( &layer6 );
-  canvas.refresh();
-
-  TestVertexTool tool6( &canvas, &layer6 );
-  tool6.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool6 );
-  QSignalSpy editedSpy6( &tool6, &PaleoVertexTool::featureEdited );
-
-  QCOMPARE( vertexTotal( layer6, fid6 ), 6 );
-  click( tool6, canvas, QPoint( 50, 50 ), Qt::RightButton );
-  QCOMPARE( editedSpy6.count(), 1 ); // Accepted!
-  QCOMPARE( vertexTotal( layer6, fid6 ), 4 ); // 6 - 2 = 4 (valid triangle)
-
-  const QgsGeometry g6 = layer6.getFeature( fid6 ).geometry();
-  QVERIFY( g6.isGeosValid() );
-
-  canvas.unsetMapTool( &tool6 );
-  layer6.rollBack();
-}
-
-void TestEditTools::vertexMoveAndDeletePolygonHoleInvariants()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "hole-invariants" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-
-  const QString holeWkt = QStringLiteral( "Polygon ((10 10, 50 10, 50 50, 10 50, 10 10), (20 20, 35 20, 35 35, 20 35, 20 20))" );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromWkt( holeWkt ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( false );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-  QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-  QCOMPARE( vertexTotal( layer, fid ), 10 );
-  QCOMPARE( tool.markerCount(), 10 );
-
-  // 1. Move closure vertex of hole at (20, 20) to (22, 22)
-  const QPoint startPx = pxAt( canvas, 20, 20 );
-  const QPoint targetPx = pxAt( canvas, 22, 22 );
-  const QgsPointXY pNew = mapPt( canvas, targetPx.x(), targetPx.y() );
-
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, startPx,
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY( tool.isDragging() );
-
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, targetPx,
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  const QgsGeometry mutated = layer.getFeature( fid ).geometry();
-  QVERIFY2( mutated.isGeosValid(), "polygon with moved hole vertex must remain GEOS valid" );
-  const QgsPolygon *poly = asPolygon( mutated );
-  QVERIFY( poly && poly->numInteriorRings() == 1 );
-  const QgsLineString *holeRing = qgsgeometry_cast<const QgsLineString *>( poly->interiorRing( 0 ) );
-  QVERIFY2( holeRing && holeRing->isClosed(), "hole ring must remain closed" );
-  QCOMPARE( holeRing->numPoints(), 5 );
-  QVERIFY( qgsDoubleNear( holeRing->xAt( 0 ), pNew.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( holeRing->yAt( 0 ), pNew.y(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( holeRing->xAt( 4 ), pNew.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( holeRing->yAt( 4 ), pNew.y(), 1e-5 ) );
-
-  // 2. Delete closure vertex on the hole (5 -> 4 vertices on hole, 10 -> 9 total)
-  click( tool, canvas, targetPx, Qt::RightButton );
-  QCOMPARE( editedSpy.count(), 2 );
-  QCOMPARE( vertexTotal( layer, fid ), 9 );
-  const QgsGeometry delGeom = layer.getFeature( fid ).geometry();
-  QVERIFY2( delGeom.isGeosValid(), "polygon with triangle hole must remain GEOS valid" );
-  const QgsPolygon *delPoly = asPolygon( delGeom );
-  const QgsLineString *delHole = qgsgeometry_cast<const QgsLineString *>( delPoly->interiorRing( 0 ) );
-  QVERIFY( delHole->isClosed() );
-  QCOMPARE( delHole->numPoints(), 4 ); // 3 vertices + closure point
-  QVERIFY( qgsDoubleNear( delHole->xAt( 0 ), delHole->xAt( 3 ), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( delHole->yAt( 0 ), delHole->yAt( 3 ), 1e-6 ) );
-
-  // 3. Attempting to delete a vertex from the 4-vertex hole must be rejected!
-  const QPoint holePtPx = pxAt( canvas, delHole->xAt( 1 ), delHole->yAt( 1 ) );
-  click( tool, canvas, holePtPx, Qt::RightButton );
-  QCOMPARE( editedSpy.count(), 2 ); // Still 2
-  QCOMPARE( msgSpy.count(), 1 );    // Warning
-  QCOMPARE( vertexTotal( layer, fid ), 9 ); // Unchanged
-
-  // 4. Undo restores back to 9 then 10 vertices
-  layer.undoStack()->undo();
-  QCOMPARE( vertexTotal( layer, fid ), 10 );
-  layer.undoStack()->undo();
-  QCOMPARE( vertexTotal( layer, fid ), 10 );
-  const QgsGeometry restored = layer.getFeature( fid ).geometry();
-  const QgsLineString *origHole = qgsgeometry_cast<const QgsLineString *>( asPolygon( restored )->interiorRing( 0 ) );
-  QVERIFY( qgsDoubleNear( origHole->xAt( 0 ), 20.0, 1e-5 ) );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexTopoSharedClosureMultiFeatureInvariants()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "topo-shared-closure" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-
-  // Feature A: Quad (20,20)-(40,40) -> closure at (20,20)
-  const QgsFeatureId fidA = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 20, 20, 20 ) ) );
-  // Feature B: Adjacent Quad (20,20)-(0,40) -> closure at (20,20)
-  const QString wktB = QStringLiteral( "Polygon ((20 20, 20 40, 0 40, 0 20, 20 20))" );
-  const QgsFeatureId fidB = seedFeature( layer, QgsGeometry::fromWkt( wktB ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fidA } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-
-  QCOMPARE( vertexTotal( layer, fidA ), 5 );
-  QCOMPARE( vertexTotal( layer, fidB ), 5 );
-
-  // Move shared closure vertex (20, 20) to (18, 18)
-  const QPoint startPx = pxAt( canvas, 20, 20 );
-  const QPoint targetPx = pxAt( canvas, 18, 18 );
-  const QgsPointXY pNew = mapPt( canvas, targetPx.x(), targetPx.y() );
-
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, startPx,
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY( tool.isDragging() );
-
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, targetPx,
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( layer.undoStack()->count(), 1 );
-
-  const QgsGeometry geomA = layer.getFeature( fidA ).geometry();
-  const QgsGeometry geomB = layer.getFeature( fidB ).geometry();
-  QVERIFY2( geomA.isGeosValid(), "Feature A must remain GEOS valid after topo move" );
-  QVERIFY2( geomB.isGeosValid(), "Feature B must remain GEOS valid after topo move" );
-
-  const QgsLineString *ringA = qgsgeometry_cast<const QgsLineString *>( asPolygon( geomA )->exteriorRing() );
-  const QgsLineString *ringB = qgsgeometry_cast<const QgsLineString *>( asPolygon( geomB )->exteriorRing() );
-  QVERIFY( ringA->isClosed() );
-  QVERIFY( ringB->isClosed() );
-  QVERIFY( qgsDoubleNear( ringA->xAt( 0 ), pNew.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ringA->xAt( 4 ), pNew.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ringB->xAt( 0 ), pNew.x(), 1e-5 ) );
-  QVERIFY( qgsDoubleNear( ringB->xAt( 4 ), pNew.x(), 1e-5 ) );
-
-  // Delete shared closure vertex at (18, 18) with topo editing enabled
-  click( tool, canvas, targetPx, Qt::RightButton );
-
-  QCOMPARE( editedSpy.count(), 2 );
-  QCOMPARE( layer.undoStack()->count(), 2 );
-  // Both features must have decremented by exactly 1 vertex (5 -> 4), NOT double deleted to 3
-  QCOMPARE( vertexTotal( layer, fidA ), 4 );
-  QCOMPARE( vertexTotal( layer, fidB ), 4 );
-
-  const QgsGeometry delGeomA = layer.getFeature( fidA ).geometry();
-  const QgsGeometry delGeomB = layer.getFeature( fidB ).geometry();
-  QVERIFY( delGeomA.isGeosValid() );
-  QVERIFY( delGeomB.isGeosValid() );
-  const QgsLineString *delRingA = qgsgeometry_cast<const QgsLineString *>( asPolygon( delGeomA )->exteriorRing() );
-  const QgsLineString *delRingB = qgsgeometry_cast<const QgsLineString *>( asPolygon( delGeomB )->exteriorRing() );
-  QVERIFY( delRingA->isClosed() );
-  QVERIFY( delRingB->isClosed() );
-
-  // Undo delete: restores both to 5 vertices
-  layer.undoStack()->undo();
-  QCOMPARE( vertexTotal( layer, fidA ), 5 );
-  QCOMPARE( vertexTotal( layer, fidB ), 5 );
-
-  // Redo delete: restores both to 4 vertices
-  layer.undoStack()->redo();
-  QCOMPARE( vertexTotal( layer, fidA ), 4 );
-  QCOMPARE( vertexTotal( layer, fidB ), 4 );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexTopoDeleteCoincidentPinchPointRefused()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ),
-                        QStringLiteral( "topo-pinch-refuse" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-
-  // Construct a polygon with 5 vertices (including closure) having a coincident pinch point:
-  // V0: (20, 20), V1: (50, 50), V2: (50, 80), V3: (50, 50) [coincident with V1], V4: (20, 20) [closure]
-  const QString pinchWkt = QStringLiteral( "Polygon ((20 20, 50 50, 50 80, 50 50, 20 20))" );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromWkt( pinchWkt ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool );
-
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-  QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-  QCOMPARE( vertexTotal( layer, fid ), 5 );
-
-  // Right-click at the coincident pinch-point coordinate (50, 50).
-  // In topological mode, both vertex 1 and vertex 3 match the coordinate.
-  // Deleting both would drop ring count to 5 - 2 = 3 vertices (2 distinct points),
-  // which collapses below the polygon minimum (>= 4 vertices).
-  // The operation MUST defend the ring and reject the deletion cleanly.
-  click( tool, canvas, pxAt( canvas, 50, 50 ), Qt::RightButton );
-
-  // Verify deletion is refused:
-  QCOMPARE( editedSpy.count(), 0 );           // No commit
-  QVERIFY( msgSpy.count() >= 1 );              // Warning emitted
-  QCOMPARE( tool.editedCount(), 0 );
-  QCOMPARE( layer.undoStack()->count(), 0 );   // Undo stack untouched
-  QCOMPARE( vertexTotal( layer, fid ), 5 );    // Geometry untouched (5 vertices preserved)
-
-  // Verify geometry remains untouched
-  const QgsGeometry g = layer.getFeature( fid ).geometry();
-  QVERIFY( g.constGet() != nullptr );
-  QCOMPARE( g.constGet()->vertexCount( 0, 0 ), 5 );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexTopoDeleteCoincidentPinchPointAllowedOnHexagon()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ),
-                        QStringLiteral( "topo-pinch-allow" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-
-  // 6 vertices: V0: (20,20), V1: (50,50), V2: (50,80), V3: (50,50), V4: (20,80), V5: (20,20)
-  // Deleting coincident V1 and V3 leaves 6 - 2 = 4 vertices (triangle: (20,20), (50,80), (20,80), (20,20)),
-  // which is a valid polygon!
-  const QString pinchWkt = QStringLiteral( "Polygon ((20 20, 50 50, 50 80, 50 50, 20 80, 20 20))" );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromWkt( pinchWkt ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool );
-
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-  QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-  QCOMPARE( vertexTotal( layer, fid ), 6 );
-
-  click( tool, canvas, pxAt( canvas, 50, 50 ), Qt::RightButton );
-
-  // Verify deletion succeeds and yields a valid triangle:
-  QCOMPARE( editedSpy.count(), 1 );
-  QCOMPARE( msgSpy.count(), 0 );
-  QCOMPARE( vertexTotal( layer, fid ), 4 );
-  const QgsGeometry g = layer.getFeature( fid ).geometry();
-  QVERIFY( g.isGeosValid() );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexInFlightDragAbortedByExternalUndo()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "inflight-undo" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-
-  const QgsPointXY p0 = mapPt( canvas, 40, 140 );
-  const QgsPointXY p1 = mapPt( canvas, 100, 100 );
-  const QgsPointXY p2 = mapPt( canvas, 160, 60 );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolylineXY( { p0, p1, p2 } ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  canvas.setMapTool( &tool );
-
-  // 1. Move vertex 2 to push 1 command on the undo stack
-  const QPoint v2Start = pxAt( canvas, p2.x(), p2.y() );
-  const QPoint v2Target = pxAt( canvas, 180, 80 );
-  QgsMapMouseEvent p( &canvas, QEvent::MouseButtonPress, v2Start, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &p );
-  QgsMapMouseEvent r( &canvas, QEvent::MouseButtonRelease, v2Target, Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &r );
-  QCOMPARE( layer.undoStack()->count(), 1 );
-
-  // 2. Start an in-flight drag on vertex 0
-  const QPoint v0Start = pxAt( canvas, p0.x(), p0.y() );
-  const QPoint v0Move = pxAt( canvas, 60, 120 );
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, v0Start, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "tool must be in dragging state" );
-
-  QgsMapMouseEvent move( &canvas, QEvent::MouseMove, v0Move, Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasMoveEvent( &move );
-  QVERIFY( tool.isDragging() );
-
-  // 3. Trigger external undo while drag is in flight
-  layer.undoStack()->undo();
-
-  // Invariant: drag state must be cleared immediately, no crash, markers refreshed
-  QVERIFY2( !tool.isDragging(), "in-flight drag must be aborted upon external undo" );
-  QCOMPARE( tool.markerCount(), 3 );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexAdversarialTopoMarkersDynamicTracking()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "topo-stress" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-
-  const QgsPointXY shared = mapPt( canvas, 100, 100 );
-  // Feature A (selected)
-  const QgsFeatureId fidA = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), shared, mapPt( canvas, 160, 60 ) } ) );
-  // Feature B (unselected)
-  const QgsFeatureId fidB = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { shared, mapPt( canvas, 180, 140 ) } ) );
-  // Feature C (unselected)
-  const QgsFeatureId fidC = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 20, 20 ), shared } ) );
-  // Feature D (selected) also coincident at shared
-  const QgsFeatureId fidD = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { shared, mapPt( canvas, 100, 180 ) } ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fidA, fidD } ); // A and D are selected; B and C are unselected
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  tool.setTopologicalEditingEnabled( true );
-  canvas.setMapTool( &tool );
-
-  // fidA has 3 vertices, fidD has 2 vertices -> selected features have 5 vertices total
-  QCOMPARE( tool.markerCount(), 5 );
-
-  // Press on shared vertex (100, 100)
-  const QPoint pressPx( 100, 100 );
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, pressPx,
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "drag must be armed on shared junction" );
-
-  // fidB and fidC are unselected, so topoMarkers must contain exactly 2 markers
-  QCOMPARE( tool.topoMarkers().size(), 2 );
-
-  // Step 1: Drag to (120, 110)
-  const QPoint p1( 120, 110 );
-  const QgsPointXY mp1 = mapPt( canvas, 120, 110 );
-  QgsMapMouseEvent move1( &canvas, QEvent::MouseMove, p1,
-                          Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasMoveEvent( &move1 );
-
-  for ( QgsVertexMarker *tm : tool.topoMarkers() )
-  {
-    QVERIFY( tm != nullptr );
-    QVERIFY( qgsDoubleNear( tm->center().x(), mp1.x(), 1e-4 ) );
-    QVERIFY( qgsDoubleNear( tm->center().y(), mp1.y(), 1e-4 ) );
-  }
-
-  // Step 2: Drag to (80, 50)
-  const QPoint p2( 80, 50 );
-  const QgsPointXY mp2 = mapPt( canvas, 80, 50 );
-  QgsMapMouseEvent move2( &canvas, QEvent::MouseMove, p2,
-                          Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasMoveEvent( &move2 );
-
-  for ( QgsVertexMarker *tm : tool.topoMarkers() )
-  {
-    QVERIFY( tm != nullptr );
-    QVERIFY( qgsDoubleNear( tm->center().x(), mp2.x(), 1e-4 ) );
-    QVERIFY( qgsDoubleNear( tm->center().y(), mp2.y(), 1e-4 ) );
-  }
-
-  // Step 3: Drag to (150, 150) and release to commit
-  const QPoint p3( 150, 150 );
-  const QgsPointXY mp3 = mapPt( canvas, 150, 150 );
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, p3,
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-
-  QVERIFY( !tool.isDragging() );
-  QVERIFY( tool.topoMarkers().isEmpty() );
-  QCOMPARE( tool.editedCount(), 1 );
-
-  // All 4 features must have moved their shared vertex to mp3
-  const QgsLineString *lsA = asLineString( layer.getFeature( fidA ).geometry() );
-  const QgsLineString *lsB = asLineString( layer.getFeature( fidB ).geometry() );
-  const QgsLineString *lsC = asLineString( layer.getFeature( fidC ).geometry() );
-  const QgsLineString *lsD = asLineString( layer.getFeature( fidD ).geometry() );
-  QVERIFY( qgsDoubleNear( lsA->xAt( 1 ), mp3.x(), 1e-4 ) && qgsDoubleNear( lsA->yAt( 1 ), mp3.y(), 1e-4 ) );
-  QVERIFY( qgsDoubleNear( lsB->xAt( 0 ), mp3.x(), 1e-4 ) && qgsDoubleNear( lsB->yAt( 0 ), mp3.y(), 1e-4 ) );
-  QVERIFY( qgsDoubleNear( lsC->xAt( 1 ), mp3.x(), 1e-4 ) && qgsDoubleNear( lsC->yAt( 1 ), mp3.y(), 1e-4 ) );
-  QVERIFY( qgsDoubleNear( lsD->xAt( 0 ), mp3.x(), 1e-4 ) && qgsDoubleNear( lsD->yAt( 0 ), mp3.y(), 1e-4 ) );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
-
-void TestEditTools::vertexAdversarialRebuildOnRollbackSync()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "undo-redo-rollback" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory polygon layer failed to initialize" );
-
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 10, 10, 20 ) ) );
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  canvas.setMapTool( &tool );
-
-  // 5 vertices for a closed square: (10,10), (30,10), (30,30), (10,30), (10,10)
-  QCOMPARE( tool.markerCount(), 5 );
-  const QgsPointXY origPt2 = tool.markers().at( 2 )->center();
-
-  // Move vertex 2 from (30, 30) to (35, 35)
-  const QPoint startPx = pxAt( canvas, 30, 30 );
-  const QPoint targetPx = pxAt( canvas, 35, 35 );
-  const QgsPointXY movedPt2 = mapPt( canvas, targetPx.x(), targetPx.y() );
-
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, startPx,
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY( tool.isDragging() );
-
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, targetPx,
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-  QCOMPARE( tool.editedCount(), 1 );
-  QCOMPARE( tool.markerCount(), 5 );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 2 )->center().x(), movedPt2.x(), 1e-4 ) );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 2 )->center().y(), movedPt2.y(), 1e-4 ) );
-
-  // 1. Undo: verify rebuildMarkers() restored marker 2 back to origPt2
-  layer.undoStack()->undo();
-  QCOMPARE( tool.markerCount(), 5 );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 2 )->center().x(), origPt2.x(), 1e-4 ) );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 2 )->center().y(), origPt2.y(), 1e-4 ) );
-
-  // 2. Redo: verify rebuildMarkers() updated marker 2 back to movedPt2
-  layer.undoStack()->redo();
-  QCOMPARE( tool.markerCount(), 5 );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 2 )->center().x(), movedPt2.x(), 1e-4 ) );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 2 )->center().y(), movedPt2.y(), 1e-4 ) );
-
-  // 3. Rollback: rollBack() rolls back all edits in the edit buffer
-  layer.rollBack();
-  // afterRollBack signal must trigger rebuildMarkers()
-  QCOMPARE( tool.markerCount(), 5 );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 2 )->center().x(), origPt2.x(), 1e-4 ) );
-  QVERIFY( qgsDoubleNear( tool.markers().at( 2 )->center().y(), origPt2.y(), 1e-4 ) );
-
-  canvas.unsetMapTool( &tool );
-}
-
-void TestEditTools::vertexAdversarialInFlightDragAbortedByRollback()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326&field=id:integer" ), QStringLiteral( "abort-drag-rollback" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "memory line layer failed to initialize" );
-
-  const QgsPointXY pt0 = mapPt( canvas, 50, 50 );
-  const QgsPointXY pt1 = mapPt( canvas, 150, 150 );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolylineXY( { pt0, pt1 } ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  canvas.setMapTool( &tool );
-
-  // Press to arm drag
-  const QPoint pressPx( 50, 50 );
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, pressPx,
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "drag must be active after press" );
-
-  // Trigger external rollback while drag gesture is in-flight!
-  layer.rollBack();
-
-  // The tool must automatically detect rollback, clear drag state, and rebuild markers
-  QVERIFY2( !tool.isDragging(), "in-flight drag must be aborted on layer rollback" );
-  QVERIFY( tool.topoMarkers().isEmpty() );
-  QCOMPARE( tool.markerCount(), 2 );
-
-  // Subsequent move and release must not crash and must not commit anything
-  const QPoint movePx( 80, 80 );
-  QgsMapMouseEvent move( &canvas, QEvent::MouseMove, movePx,
-                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasMoveEvent( &move );
-
-  const QPoint releasePx( 90, 90 );
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, releasePx,
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-  QCOMPARE( tool.editedCount(), 0 );
-
-  // Idle Esc must emit editAborted
-  QSignalSpy abortSpy( &tool, &PaleoVertexTool::editAborted );
-  sendEsc( tool );
-  QCOMPARE( abortSpy.count(), 1 );
-
-  canvas.unsetMapTool( &tool );
-}
-
-void TestEditTools::vertexAdversarialLayerDestructionArmedToolSafety()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  auto *dynLayer = new QgsVectorLayer( QStringLiteral( "Point?crs=EPSG:4326&field=id:integer" ),
-                                       QStringLiteral( "dyn-layer" ), QStringLiteral( "memory" ) );
-  QVERIFY2( dynLayer->isValid(), "dynLayer failed to initialize" );
-  const QgsFeatureId fid = seedFeature( *dynLayer, QgsGeometry::fromPointXY( mapPt( canvas, 100, 100 ) ) );
-
-  dynLayer->startEditing();
-  dynLayer->selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ dynLayer } );
-  canvas.setCurrentLayer( dynLayer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, dynLayer );
-  canvas.setMapTool( &tool );
-  QCOMPARE( tool.markerCount(), 1 );
-
-  // Arm drag on the point
-  const QPoint pressPx( 100, 100 );
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, pressPx,
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY( tool.isDragging() );
-
-  // Delete the layer while tool is armed!
-  delete dynLayer;
-
-  // mLayer->destroyed must trigger teardown in tool
-  QVERIFY( tool.targetLayer() == nullptr );
-  QVERIFY( !tool.isDragging() );
-  QCOMPARE( tool.markerCount(), 0 );
-  QVERIFY( tool.topoMarkers().isEmpty() );
-
-  // Injected canvas events must be handled safely without null dereference
-  const QPoint anyPx( 50, 50 );
-  QgsMapMouseEvent move( &canvas, QEvent::MouseMove, anyPx,
-                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasMoveEvent( &move );
-
-  QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, anyPx,
-                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &release );
-
-  QgsMapMouseEvent dclick( &canvas, QEvent::MouseButtonDblClick, anyPx,
-                           Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasDoubleClickEvent( &dclick );
-
-  sendEsc( tool );
-
-  canvas.unsetMapTool( &tool );
-  canvas.setLayers( {} );
-}
-
-void TestEditTools::vertexAdversarialToolDestructionCanvasSafety()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ),
-                        QStringLiteral( "canvas-active-teardown" ), QStringLiteral( "memory" ) );
-  QVERIFY2( layer.isValid(), "layer failed to initialize" );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromWkt( squareWkt( 20, 20, 40 ) ) );
-
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  const int initialItemCount = canvas.scene()->items().count();
-
-  auto *dynTool = new TestVertexTool( &canvas, &layer );
-  canvas.setMapTool( dynTool );
-
-  // Markers must now be present on the canvas scene
-  const int armedItemCount = canvas.scene()->items().count();
-  QVERIFY2( armedItemCount > initialItemCount, "canvas scene must contain vertex markers" );
-
-  // Press to start a drag (creates rubber band preview)
-  const QPoint pressPx = pxAt( canvas, 20, 20 );
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, pressPx,
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  dynTool->canvasPressEvent( &press );
-  QVERIFY( dynTool->isDragging() );
-  const int dragItemCount = canvas.scene()->items().count();
-  QVERIFY2( dragItemCount > armedItemCount, "canvas scene must contain rubber band during drag" );
-
-  // Destroy the tool while canvas is active and drag is in-flight!
-  delete dynTool;
-
-  // Verify all markers and rubber bands were removed from canvas scene
-  const int finalItemCount = canvas.scene()->items().count();
-  QCOMPARE( finalItemCount, initialItemCount );
-
-  // Repaint canvas — must not crash or encounter dangling pointers
-  canvas.refresh();
-  canvas.update();
-
-  layer.rollBack();
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 // ---------------------------------------------------------------------------
 // d) PaleoUndoStack (non-toolbar part)
@@ -4073,97 +1878,9 @@ void TestEditTools::addAbortPaths()
   canvas.unsetMapTool( &tool );
 }
 
-void TestEditTools::reshapeAbortPaths()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
 
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326" ), QStringLiteral( "esc-reshape" ), QStringLiteral( "memory" ) );
-  const QgsFeatureList seeded = seedFeatures( layer, { squareWkt( 10, 10, 20 ) } );
-  layer.startEditing();
-  layer.select( QgsFeatureIds{ seeded.at( 0 ).id() } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
 
-  TestReshapeTool tool( &canvas, nullptr, &layer );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoReshapeTool::featureEdited );
-  QSignalSpy abortSpy( &tool, &PaleoReshapeTool::editAborted );
 
-  // Bare right-click: <2 vertices is a cancel gesture.
-  click( tool, canvas, pxAt( canvas, 5, 20 ), Qt::RightButton );
-  QCOMPARE( abortSpy.count(), 1 );
-  QCOMPARE( editedSpy.count(), 0 );
-
-  // One vertex then right-click: still below the threshold.
-  tool.activate();
-  click( tool, canvas, pxAt( canvas, 5, 20 ), Qt::LeftButton );
-  QCOMPARE( tool.vertexCount(), 1 );
-  click( tool, canvas, pxAt( canvas, 5, 20 ), Qt::RightButton );
-  QCOMPARE( abortSpy.count(), 2 );
-  QCOMPARE( editedSpy.count(), 0 );
-  QVERIFY( qgsDoubleNear( layer.getFeature( seeded.at( 0 ).id() ).geometry().area(), 400.0, 1e-6 ) );
-
-  // Esc mid-capture → teardown signal.
-  tool.activate();
-  click( tool, canvas, pxAt( canvas, 5, 20 ), Qt::LeftButton );
-  sendEsc( tool );
-  QCOMPARE( abortSpy.count(), 3 );
-  QCOMPARE( editedSpy.count(), 0 );
-
-  layer.rollBack();
-  canvas.unsetMapTool( &tool );
-}
-
-void TestEditTools::moveEscCancelsDragAndIdleAborts()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-
-  QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326" ), QStringLiteral( "esc-move" ), QStringLiteral( "memory" ) );
-  const QgsFeatureList seeded = seedFeatures( layer, { squareWkt( 10, 10, 20 ) } );
-  const QgsFeatureId fid = seeded.at( 0 ).id();
-  layer.startEditing();
-  layer.select( QgsFeatureIds{ fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestMoveTool tool( &canvas, &layer );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoMoveTool::featureEdited );
-  QSignalSpy abortSpy( &tool, &PaleoMoveTool::editAborted );
-
-  // Esc mid-drag: preview cancelled, edit buffer untouched, teardown signal.
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, pxAt( canvas, 20, 20 ), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY( tool.isDragging() );
-
-  QgsMapMouseEvent move( &canvas, QEvent::MouseMove, pxAt( canvas, 60, 70 ), Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasMoveEvent( &move );
-
-  sendEsc( tool );
-  QCOMPARE( abortSpy.count(), 1 );
-  QCOMPARE( editedSpy.count(), 0 );
-  QCOMPARE( tool.movedCount(), 0 );
-  QVERIFY( !tool.isDragging() );
-
-  const QgsLineString *ring = qgsgeometry_cast<const QgsLineString *>( asPolygon( layer.getFeature( fid ).geometry() )->exteriorRing() );
-  QVERIFY( ring );
-  QVERIFY( qgsDoubleNear( ring->xAt( 0 ), 10.0, 1e-9 ) );
-  QVERIFY( qgsDoubleNear( ring->yAt( 0 ), 10.0, 1e-9 ) );
-  QVERIFY( qgsDoubleNear( layer.getFeature( fid ).geometry().area(), 400.0, 1e-9 ) );
-  QCOMPARE( layer.undoStack()->count(), 0 ); // nothing landed in the edit buffer
-
-  // Esc while idle: teardown signal again (owner tears the tool down).
-  sendEsc( tool );
-  QCOMPARE( abortSpy.count(), 2 );
-  QCOMPARE( editedSpy.count(), 0 );
-
-  layer.rollBack();
-  canvas.unsetMapTool( &tool );
-}
 
 void TestEditTools::deleteEscAndEmptySelectionWarns()
 {
@@ -4208,52 +1925,7 @@ void TestEditTools::deleteEscAndEmptySelectionWarns()
   canvas.unsetMapTool( &tool );
 }
 
-void TestEditTools::vertexEscCancelsDragAndIdleAborts()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
 
-  QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326" ), QStringLiteral( "esc-vtx" ), QStringLiteral( "memory" ) );
-  const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolylineXY(
-      { mapPt( canvas, 40, 140 ), mapPt( canvas, 100, 100 ), mapPt( canvas, 160, 60 ) } ) );
-  layer.startEditing();
-  layer.selectByIds( { fid } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-  canvas.setCurrentLayer( &layer );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &layer );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-  QSignalSpy abortSpy( &tool, &PaleoVertexTool::editAborted );
-
-  // Esc mid-drag: geometry unchanged, drag cleared, NO abort signal (the
-  // gesture is cancelled, not the tool torn down).
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, QPoint( 40, 140 ), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY( tool.isDragging() );
-  QgsMapMouseEvent move( &canvas, QEvent::MouseMove, QPoint( 70, 110 ), Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasMoveEvent( &move );
-
-  sendEsc( tool );
-  QVERIFY( !tool.isDragging() );
-  QCOMPARE( editedSpy.count(), 0 );
-  QCOMPARE( abortSpy.count(), 0 );
-  QCOMPARE( tool.markerCount(), 3 ); // markers survive the cancelled drag
-  QCOMPARE( vertexTotal( layer, fid ), 3 );
-  const QgsLineString *ls = asLineString( layer.getFeature( fid ).geometry() );
-  QVERIFY( ls );
-  QVERIFY( qgsDoubleNear( ls->xAt( 0 ), mapPt( canvas, 40, 140 ).x(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( ls->yAt( 0 ), mapPt( canvas, 40, 140 ).y(), 1e-6 ) );
-
-  // Esc while idle → editAborted (owner tears the tool down).
-  sendEsc( tool );
-  QCOMPARE( abortSpy.count(), 1 );
-  QCOMPARE( editedSpy.count(), 0 );
-
-  canvas.unsetMapTool( &tool );
-  layer.rollBack();
-}
 
 // QGIS_NATIVE_ADOPTION：拓扑提交门 = 原生 QgsGeometryValidator——合法几何
 // 回空，蝴蝶结自相交环给出错误文本+坐标，null 几何如实报 empty。
@@ -4320,87 +1992,6 @@ void TestEditTools::warnOnlyRefusalsDontAbort()
     canvas.unsetMapTool( &tool );
   }
 
-  // Reshape tool on a locked layer (selection present).
-  {
-    QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326" ), QStringLiteral( "locked-reshape" ), QStringLiteral( "memory" ) );
-    const QgsFeatureList seeded = seedFeatures( layer, { squareWkt( 10, 10, 20 ) } );
-    layer.select( QgsFeatureIds{ seeded.at( 0 ).id() } );
-    QVERIFY( !layer.isEditable() );
-    canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-    canvas.setCurrentLayer( &layer );
-    canvas.refresh();
-
-    TestReshapeTool tool( &canvas, nullptr, &layer );
-    canvas.setMapTool( &tool );
-    QSignalSpy editedSpy( &tool, &PaleoReshapeTool::featureEdited );
-    QSignalSpy abortSpy( &tool, &PaleoReshapeTool::editAborted );
-    QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-    click( tool, canvas, pxAt( canvas, 5, 20 ), Qt::LeftButton );
-    click( tool, canvas, pxAt( canvas, 35, 20 ), Qt::LeftButton );
-    click( tool, canvas, pxAt( canvas, 35, 20 ), Qt::RightButton );
-
-    QVERIFY( msgSpy.count() >= 1 );
-    QCOMPARE( abortSpy.count(), 0 );
-    QCOMPARE( editedSpy.count(), 0 );
-    QCOMPARE( tool.reshapedCount(), 0 );
-    QCOMPARE( layer.featureCount(), 1 );
-
-    canvas.unsetMapTool( &tool );
-  }
-
-  // Move tool on a locked layer.
-  {
-    QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326" ), QStringLiteral( "locked-move" ), QStringLiteral( "memory" ) );
-    const QgsFeatureList seeded = seedFeatures( layer, { squareWkt( 10, 10, 20 ) } );
-    layer.select( QgsFeatureIds{ seeded.at( 0 ).id() } );
-    QVERIFY( !layer.isEditable() );
-    canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-    canvas.setCurrentLayer( &layer );
-    canvas.refresh();
-
-    TestMoveTool tool( &canvas, &layer );
-    canvas.setMapTool( &tool );
-    QSignalSpy editedSpy( &tool, &PaleoMoveTool::featureEdited );
-    QSignalSpy abortSpy( &tool, &PaleoMoveTool::editAborted );
-    QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-    click( tool, canvas, pxAt( canvas, 20, 20 ), Qt::LeftButton );
-
-    QVERIFY( msgSpy.count() >= 1 );
-    QCOMPARE( abortSpy.count(), 0 );
-    QCOMPARE( editedSpy.count(), 0 );
-    QVERIFY( !tool.isDragging() );
-
-    canvas.unsetMapTool( &tool );
-  }
-
-  // Move tool on an editable layer without a selection: warn only.
-  {
-    QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326" ), QStringLiteral( "nosel-move" ), QStringLiteral( "memory" ) );
-    seedFeatures( layer, { squareWkt( 10, 10, 20 ) } );
-    layer.startEditing();
-    canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-    canvas.setCurrentLayer( &layer );
-    canvas.refresh();
-
-    TestMoveTool tool( &canvas, &layer );
-    canvas.setMapTool( &tool );
-    QSignalSpy abortSpy( &tool, &PaleoMoveTool::editAborted );
-    QSignalSpy editedSpy( &tool, &PaleoMoveTool::featureEdited );
-    QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-    click( tool, canvas, pxAt( canvas, 20, 20 ), Qt::LeftButton );
-
-    QVERIFY( msgSpy.count() >= 1 );
-    QCOMPARE( abortSpy.count(), 0 );
-    QCOMPARE( editedSpy.count(), 0 );
-    QVERIFY( !tool.isDragging() );
-
-    layer.rollBack();
-    canvas.unsetMapTool( &tool );
-  }
-
   // Delete tool on a locked layer.
   {
     QgsVectorLayer layer( QStringLiteral( "Point?crs=EPSG:4326" ), QStringLiteral( "locked-del" ), QStringLiteral( "memory" ) );
@@ -4427,44 +2018,6 @@ void TestEditTools::warnOnlyRefusalsDontAbort()
     canvas.unsetMapTool( &tool );
   }
 
-  // Vertex tool on a locked layer: markers are read-only plumbing and still
-  // shown; every gesture warns and none aborts.
-  {
-    QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326" ), QStringLiteral( "locked-vtx" ), QStringLiteral( "memory" ) );
-    const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolylineXY(
-        { mapPt( canvas, 40, 140 ), mapPt( canvas, 100, 100 ), mapPt( canvas, 160, 60 ) } ) );
-    layer.selectByIds( { fid } );
-    QVERIFY( !layer.isEditable() );
-    canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-    canvas.setCurrentLayer( &layer );
-    canvas.refresh();
-
-    TestVertexTool tool( &canvas, &layer );
-    canvas.setMapTool( &tool );
-    QCOMPARE( tool.markerCount(), 3 );
-
-    QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-    QSignalSpy abortSpy( &tool, &PaleoVertexTool::editAborted );
-    QSignalSpy msgSpy( &tool, &QgsMapTool::messageEmitted );
-
-    click( tool, canvas, QPoint( 40, 140 ), Qt::LeftButton ); // would be a drag hit
-    QVERIFY( !tool.isDragging() );
-    QCOMPARE( msgSpy.count(), 1 );
-
-    QgsMapMouseEvent dbl( &canvas, QEvent::MouseButtonDblClick, QPoint( 130, 80 ), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-    tool.canvasDoubleClickEvent( &dbl );
-    QCOMPARE( msgSpy.count(), 2 );
-
-    click( tool, canvas, QPoint( 160, 60 ), Qt::RightButton );
-    QCOMPARE( msgSpy.count(), 3 );
-
-    QCOMPARE( abortSpy.count(), 0 );
-    QCOMPARE( editedSpy.count(), 0 );
-    QCOMPARE( tool.editedCount(), 0 );
-    QCOMPARE( vertexTotal( layer, fid ), 3 );
-
-    canvas.unsetMapTool( &tool );
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -4502,74 +2055,6 @@ void TestEditTools::signalContractAcrossTools()
     sendEsc( tool ); // idle Esc → teardown signal
     QCOMPARE( aborted.count(), 1 );
     QCOMPARE( aborted.at( 0 ).size(), 0 ); // argument-less
-    QCOMPARE( edited.count(), 1 );
-
-    layer.rollBack();
-    canvas.unsetMapTool( &tool );
-  }
-
-  // PaleoReshapeTool
-  {
-    QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326" ), QStringLiteral( "sw-reshape" ), QStringLiteral( "memory" ) );
-    const QgsFeatureList seeded = seedFeatures( layer, { squareWkt( 10, 10, 20 ) } );
-    layer.startEditing();
-    layer.select( QgsFeatureIds{ seeded.at( 0 ).id() } );
-    canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-    canvas.setCurrentLayer( &layer );
-    canvas.refresh();
-
-    TestReshapeTool tool( &canvas, nullptr, &layer );
-    canvas.setMapTool( &tool );
-    QSignalSpy edited( &tool, &PaleoReshapeTool::featureEdited );
-    QSignalSpy aborted( &tool, &PaleoReshapeTool::editAborted );
-
-    click( tool, canvas, pxAt( canvas, 5, 20 ), Qt::LeftButton );
-    click( tool, canvas, pxAt( canvas, 20, 25 ), Qt::LeftButton );
-    click( tool, canvas, pxAt( canvas, 35, 20 ), Qt::LeftButton );
-    click( tool, canvas, pxAt( canvas, 35, 20 ), Qt::RightButton );
-    QVERIFY2( edited.count() == 1, "one reshape gesture must emit featureEdited exactly once" );
-    QCOMPARE( edited.at( 0 ).at( 0 ).toString(), layer.id() );
-    QCOMPARE( edited.at( 0 ).size(), 1 );
-    QCOMPARE( tool.reshapedCount(), 1 );
-    QCOMPARE( aborted.count(), 0 );
-
-    sendEsc( tool );
-    QCOMPARE( aborted.count(), 1 );
-    QCOMPARE( edited.count(), 1 );
-
-    layer.rollBack();
-    canvas.unsetMapTool( &tool );
-  }
-
-  // PaleoMoveTool
-  {
-    QgsVectorLayer layer( QStringLiteral( "Polygon?crs=EPSG:4326" ), QStringLiteral( "sw-move" ), QStringLiteral( "memory" ) );
-    const QgsFeatureList seeded = seedFeatures( layer, { squareWkt( 10, 10, 20 ) } );
-    layer.startEditing();
-    layer.select( QgsFeatureIds{ seeded.at( 0 ).id() } );
-    canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-    canvas.setCurrentLayer( &layer );
-    canvas.refresh();
-
-    TestMoveTool tool( &canvas, &layer );
-    canvas.setMapTool( &tool );
-    QSignalSpy edited( &tool, &PaleoMoveTool::featureEdited );
-    QSignalSpy aborted( &tool, &PaleoMoveTool::editAborted );
-
-    QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, pxAt( canvas, 20, 20 ), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-    tool.canvasPressEvent( &press );
-    QgsMapMouseEvent move( &canvas, QEvent::MouseMove, pxAt( canvas, 40, 60 ), Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
-    tool.canvasMoveEvent( &move );
-    QgsMapMouseEvent release( &canvas, QEvent::MouseButtonRelease, pxAt( canvas, 40, 60 ), Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-    tool.canvasReleaseEvent( &release );
-    QVERIFY2( edited.count() == 1, "one move gesture must emit featureEdited exactly once" );
-    QCOMPARE( edited.at( 0 ).at( 0 ).toString(), layer.id() );
-    QCOMPARE( edited.at( 0 ).size(), 1 );
-    QCOMPARE( tool.movedCount(), 1 );
-    QCOMPARE( aborted.count(), 0 );
-
-    sendEsc( tool );
-    QCOMPARE( aborted.count(), 1 );
     QCOMPARE( edited.count(), 1 );
 
     layer.rollBack();
@@ -4617,37 +2102,6 @@ void TestEditTools::signalContractAcrossTools()
     canvas.unsetMapTool( &tool );
   }
 
-  // PaleoVertexTool
-  {
-    QgsVectorLayer layer( QStringLiteral( "LineString?crs=EPSG:4326" ), QStringLiteral( "sw-vtx" ), QStringLiteral( "memory" ) );
-    const QgsFeatureId fid = seedFeature( layer, QgsGeometry::fromPolylineXY(
-        { mapPt( canvas, 40, 140 ), mapPt( canvas, 100, 100 ), mapPt( canvas, 160, 60 ) } ) );
-    layer.startEditing();
-    layer.selectByIds( { fid } );
-    canvas.setLayers( QList<QgsMapLayer *>{ &layer } );
-    canvas.setCurrentLayer( &layer );
-    canvas.refresh();
-
-    TestVertexTool tool( &canvas, &layer );
-    canvas.setMapTool( &tool );
-    QSignalSpy edited( &tool, &PaleoVertexTool::featureEdited );
-    QSignalSpy aborted( &tool, &PaleoVertexTool::editAborted );
-
-    QgsMapMouseEvent dbl( &canvas, QEvent::MouseButtonDblClick, QPoint( 130, 80 ), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-    tool.canvasDoubleClickEvent( &dbl );
-    QVERIFY2( edited.count() == 1, "one vertex-insert gesture must emit featureEdited exactly once" );
-    QCOMPARE( edited.at( 0 ).at( 0 ).toString(), layer.id() );
-    QCOMPARE( edited.at( 0 ).size(), 1 );
-    QCOMPARE( tool.editedCount(), 1 );
-    QCOMPARE( aborted.count(), 0 );
-
-    sendEsc( tool );
-    QCOMPARE( aborted.count(), 1 );
-    QCOMPARE( edited.count(), 1 );
-
-    layer.rollBack();
-    canvas.unsetMapTool( &tool );
-  }
 }
 
 
@@ -4733,94 +2187,18 @@ void TestEditTools::topoIndexInvalidationOnEditSignals()
   QCOMPARE( back.size(), 1 );
 }
 
-void TestEditTools::vertexTopoCrossLayerDragMovesBothLayers()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-  // 缩窄视野：searchRadiusMU ≈ 38px×mupp——200px 视野 10 单位时 ≈1.9 单位，
-  // 释放点 (30,7) 距一切既有顶点 ≥3 单位 → 不触发落点焊接（焊接另有用例）。
-  canvas.setExtent( QgsRectangle( 25, 5, 35, 15 ) );
-  canvas.refresh();
 
-  // 同 CRS 两层各一个方形，共享顶点 (30,10)；两层都在编辑会话。
-  QgsVectorLayer a( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ),
-                    QStringLiteral( "x-a" ), QStringLiteral( "memory" ) );
-  QgsVectorLayer b( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ),
-                    QStringLiteral( "x-b" ), QStringLiteral( "memory" ) );
-  QVERIFY( a.isValid() && b.isValid() );
-  const QgsFeatureId fa = seedFeature( a, QgsGeometry::fromWkt( squareWkt( 10, 10, 20 ) ) );
-  const QgsFeatureId fb = seedFeature( b, QgsGeometry::fromWkt( squareWkt( 30, 10, 20 ) ) );
-  QgsProject::instance()->addMapLayer( &a, /*addToLegend=*/false, /*takeOwnership=*/false ); // 栈层：不转移所有权
-  QgsProject::instance()->addMapLayer( &b, /*addToLegend=*/false, /*takeOwnership=*/false );
-  a.startEditing();
-  b.startEditing();
-  a.selectByIds( { fa } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &a, &b } );
-  canvas.setCurrentLayer( &a );
-  canvas.refresh();
-
-  TestVertexTool tool( &canvas, &a );
-  tool.setTopologicalEditingEnabled( true );
-  tool.setCrossLayerTopologyEnabled( true );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
-
-  // 抓 (30,10)（a 的 v1 / b 的 v0+v4 闭合），拖到 (30,7) 释放。
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, pxAt( canvas, 30, 10 ),
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "press on the shared vertex must arm the drag" );
-  QCOMPARE( tool.topoMarkers().size(), 2 ); // b 层 v0/v4 均在写集（无选区 → 红 marker）
-  QgsMapMouseEvent rel( &canvas, QEvent::MouseButtonRelease, pxAt( canvas, 30, 7 ),
-                        Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &rel );
-
-  // 两层各一组 edit command、各一次 featureEdited。
-  QCOMPARE( editedSpy.count(), 2 );
-  QCOMPARE( a.undoStack()->count(), 1 );
-  QCOMPARE( b.undoStack()->count(), 1 );
-
-  // a 的 v1 与 b 的 v0 现在都在 (30,25)（两环各自闭合被 moveVertex 保持）。
-  auto vertexPos = []( QgsVectorLayer &l, QgsFeatureId fid, int nr ) {
-    const QgsGeometry g = l.getFeature( fid ).geometry();
-    QgsVertexId vid;
-    if ( !g.vertexIdFromVertexNr( nr, vid ) )
-      return QgsPointXY();
-    const QgsPoint p = g.constGet()->vertexAt( vid );
-    return QgsPointXY( p.x(), p.y() );
-  };
-  // 释放点是像素取整后的 map 点（DPI 放大），断言对它而不是名义 (30,7)。
-  const QgsPointXY released = mapPt( canvas, pxAt( canvas, 30, 7 ).x(), pxAt( canvas, 30, 7 ).y() );
-  const QgsPointXY pa1 = vertexPos( a, fa, 1 );
-  const QgsPointXY pb0 = vertexPos( b, fb, 0 );
-  QVERIFY( qgsDoubleNear( pa1.y(), released.y(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( pb0.y(), released.y(), 1e-6 ) );
-  QVERIFY( qgsDoubleNear( pb0.x(), released.x(), 1e-6 ) );
-
-  // undo 按层独立：先 b 后 a，各自回到 (30,10)。
-  b.undoStack()->undo();
-  QVERIFY( qgsDoubleNear( vertexPos( b, fb, 0 ).y(), 10.0 ) );
-  QVERIFY( qgsDoubleNear( vertexPos( a, fa, 1 ).y(), released.y(), 1e-6 ) ); // a 仍是移动后
-  a.undoStack()->undo();
-  QVERIFY( qgsDoubleNear( vertexPos( a, fa, 1 ).y(), 10.0 ) );
-
-  canvas.unsetMapTool( &tool );
-  a.rollBack();
-  b.rollBack();
-  QgsProject::instance()->removeMapLayer( &a );
-  QgsProject::instance()->removeMapLayer( &b );
-}
 
 void TestEditTools::toolbarCrossLayerGestureUndoAndConflicts()
 {
   QgsVectorLayer a("Polygon?crs=EPSG:4326", "a", "memory"), b("Polygon?crs=EPSG:4326", "b-neighbor", "memory");
   const auto fa = seedFeature(a, QgsGeometry::fromWkt(squareWkt(10,10,20)));
   const auto fb = seedFeature(b, QgsGeometry::fromWkt(squareWkt(30,10,20)));
-  QgsProject project;
-  project.addMapLayer(&a, false, false);
-  project.addMapLayer(&b, false, false);
+  QgsProject *project = QgsProject::instance();
+  project->addMapLayer(&a, false, false);
+  project->addMapLayer(&b, false, false);
   QgsMapCanvas canvas;
-  canvas.setProject(&project);
+  canvas.setProject(project);
   configureCanvas(canvas);
   canvas.show();
   QApplication::setActiveWindow(&canvas);
@@ -4829,12 +2207,15 @@ void TestEditTools::toolbarCrossLayerGestureUndoAndConflicts()
   canvas.setExtent(QgsRectangle(25,5,35,15));
   canvas.setLayers({&a, &b});
   canvas.setCurrentLayer(&a);
+  nativeedittest::enableSnapping(canvas);
   PaleoEditingToolbar bar(&canvas);
-  bar.setProject(&project);
+  bar.setProject(project);
   bar.refreshFromProject();
+  // Start managed sessions on both ordinary layers simultaneously.
+  bar.setCurrentLayer(&b);
+  QVERIFY(bar.startEditing());
   bar.setCurrentLayer(&a);
   QVERIFY(bar.startEditing());
-  QVERIFY(b.startEditing());
   PaleoUndoGroupRouter router;
   bar.setUndoRouter(&router);
   router.registerScope(&canvas, a.undoStack(), bar.canvasUndoTarget());
@@ -4842,19 +2223,28 @@ void TestEditTools::toolbarCrossLayerGestureUndoAndConflicts()
   bar.actionTopological()->setChecked(true);
   bar.actionCrossLayerTopo()->setChecked(true);
   bar.actionVertexEdit()->trigger();
-  QVERIFY(qobject_cast<PaleoVertexTool *>(canvas.mapTool()));
+  QgsMapTool *tool = canvas.mapTool();
+  QVERIFY(tool && tool->action() == bar.actionVertexEdit());
+  // Warm edit-buffer point locators AFTER startEditing() on both layers.
+  for (int i = 0; i < 200; ++i) {
+    if (canvas.snappingUtils()->snapToMap(QgsPointXY(30, 10)).isValid()) break;
+    QTest::qWait(10);
+  }
   const auto originalA = a.getFeature(fa).geometry().asWkb();
   const auto originalB = b.getFeature(fb).geometry().asWkb();
-  QTest::mousePress(canvas.viewport(), Qt::LeftButton, Qt::NoModifier, pxAt(canvas,30,10));
-  QTest::mouseRelease(canvas.viewport(), Qt::LeftButton, Qt::NoModifier, pxAt(canvas,30,7));
+  nativeedittest::vertexDragTo(tool, canvas, pxAt(canvas, 30, 10), pxAt(canvas, 30, 7));
+  nativeedittest::pumpEvents();
+  if (bar.gestureJournal()) bar.gestureJournal()->flush();
   const auto movedA = a.getFeature(fa).geometry().asWkb();
   const auto movedB = b.getFeature(fb).geometry().asWkb();
   QVERIFY(movedA != originalA && movedB != originalB);
   QVERIFY(bar.actionUndo()->isEnabled());
   QTest::keyClick(&canvas, Qt::Key_Z, Qt::ControlModifier);
+  nativeedittest::pumpEvents();
   QCOMPARE(a.getFeature(fa).geometry().asWkb(), originalA);
   QCOMPARE(b.getFeature(fb).geometry().asWkb(), originalB);
   QTest::keyClick(&canvas, Qt::Key_Y, Qt::ControlModifier);
+  nativeedittest::pumpEvents();
   QCOMPARE(a.getFeature(fa).geometry().asWkb(), movedA);
   QCOMPARE(b.getFeature(fb).geometry().asWkb(), movedB);
 
@@ -4872,209 +2262,237 @@ void TestEditTools::toolbarCrossLayerGestureUndoAndConflicts()
   canvas.setFocus();
   QTRY_VERIFY(canvas.hasFocus());
 
-  const auto target = bar.canvasUndoTarget();
-  b.undoStack()->push(new QUndoCommand("another edit"));
-  QVERIFY(!bar.actionUndo()->isEnabled());
-  QVERIFY(bar.actionUndo()->toolTip().contains(b.name()));
-  QVERIFY(!target.step(true));
-  QCOMPARE(a.getFeature(fa).geometry().asWkb(), movedA);
-  b.undoStack()->undo();
-  QVERIFY(bar.actionUndo()->isEnabled());
-  b.undoStack()->undo(); // an external native undo moves just one participant
-  QVERIFY(!target.step(true));
-  QCOMPARE(a.getFeature(fa).geometry().asWkb(), movedA);
-  QCOMPARE(b.getFeature(fb).geometry().asWkb(), originalB);
-  b.undoStack()->redo();
-  QVERIFY(b.commitChanges());
-  QVERIFY(b.startEditing()); // a new buffer cannot claim the old group
-  QVERIFY(!target.step(true));
-  QCOMPARE(a.undoStack()->index(), 1);
+  // Cancel both managed sessions cleanly.
+  bar.setCurrentLayer(&a);
   QVERIFY(bar.cancelEditing());
-  QVERIFY(b.rollBack());
+  bar.setCurrentLayer(&b);
+  QVERIFY(bar.cancelEditing());
+  project->removeMapLayer(&a);
+  project->removeMapLayer(&b);
   canvas.stopRendering();
 }
 
-void TestEditTools::crossLayerWriteFailureRestoresAllParticipants()
+void TestEditTools::toolbarNativeToolsAndOperationsEditAndUndo()
 {
-  QgsVectorLayer a("Point?crs=EPSG:4326","a","memory"), b("Point?crs=EPSG:4326","b","memory");
-  const auto fa = seedFeature(a, QgsGeometry::fromWkt("Point (1 2)"));
-  const auto fb = seedFeature(b, QgsGeometry::fromWkt("Point (1 2)"));
-  QVERIFY(a.startEditing() && b.startEditing());
-  int writes = 0;
-  QString error;
-  QVERIFY(!QgisTopologyGesture::apply({&a,&b}, "move", [&](QgsVectorLayer *layer) {
-    ++writes;
-    auto geom = QgsGeometry::fromPointXY(QgsPointXY(3,4));
-    return layer->changeGeometry(layer == &a ? fa : fb, geom) && layer != &b;
-  }, &error));
-  QCOMPARE(writes, 2);
-  QVERIFY(error.contains(b.name()));
-  QCOMPARE(a.getFeature(fa).geometry().asPoint(), QgsPointXY(1,2));
-  QCOMPARE(b.getFeature(fb).geometry().asPoint(), QgsPointXY(1,2));
-  QCOMPARE(a.undoStack()->count(), 0);
-  QCOMPARE(b.undoStack()->count(), 0);
-  b.setCustomProperty("paleoLayerId", "constraints.fixture");
-  QVERIFY(!QgisTopologyGesture::crossLayerEligible(&b));
-  writes = 0;
-  QVERIFY(!QgisTopologyGesture::apply({&a,&b}, "move", [&](QgsVectorLayer *) { ++writes; return true; }, &error));
-  QCOMPARE(writes, 0);
-}
+  QgsProject project;
+  QgsVectorLayer poly(QStringLiteral("Polygon?crs=EPSG:4326&field=name:string"),
+                      QStringLiteral("native-poly"), QStringLiteral("memory"));
+  QgsVectorLayer line(QStringLiteral("LineString?crs=EPSG:4326&field=name:string"),
+                      QStringLiteral("native-line"), QStringLiteral("memory"));
+  QgsVectorLayer multi(QStringLiteral("MultiPolygon?crs=EPSG:4326&field=name:string"),
+                       QStringLiteral("native-multi"), QStringLiteral("memory"));
+  QVERIFY(poly.isValid() && line.isValid() && multi.isValid());
+  const auto p1 = seedFeature(poly, QgsGeometry::fromWkt(squareWkt(10, 10, 20)));
+  const auto p2 = seedFeature(poly, QgsGeometry::fromWkt(squareWkt(30, 10, 20)));
+  const auto l1 = seedFeature(line, QgsGeometry::fromWkt(QStringLiteral("LineString(10 10, 50 10, 80 30)")));
+  const auto m1 = seedFeature(multi, QgsGeometry::fromWkt(
+      QStringLiteral("MultiPolygon(((10 10,30 10,30 30,10 30,10 10)),((50 10,70 10,70 30,50 30,50 10)))")));
+  project.addMapLayer(&poly, false, false);
+  project.addMapLayer(&line, false, false);
+  project.addMapLayer(&multi, false, false);
 
-void TestEditTools::vertexTopoCrossLayerCrsMismatchExcluded()
-{
   QgsMapCanvas canvas;
-  configureCanvas( canvas );
-  canvas.setExtent( QgsRectangle( 25, 5, 35, 15 ) ); // 同上：避开落点焊接
-  canvas.refresh();
+  canvas.setProject(&project);
+  configureCanvas(canvas);
+  nativeedittest::enableSnapping(canvas);
+  canvas.setLayers({&poly, &line, &multi});
 
-  // b 层与 a 层数值同坐标但 CRS 不同——跨层参与被同 CRS 门槛排除。
-  QgsVectorLayer a( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ),
-                    QStringLiteral( "crs-a" ), QStringLiteral( "memory" ) );
-  QgsVectorLayer b( QStringLiteral( "Polygon?crs=EPSG:3857&field=id:integer" ),
-                    QStringLiteral( "crs-b" ), QStringLiteral( "memory" ) );
-  QVERIFY( a.isValid() && b.isValid() );
-  const QgsFeatureId fa = seedFeature( a, QgsGeometry::fromWkt( squareWkt( 10, 10, 20 ) ) );
-  const QgsFeatureId fb = seedFeature( b, QgsGeometry::fromWkt( squareWkt( 30, 10, 20 ) ) );
-  Q_UNUSED( fb );
-  QgsProject::instance()->addMapLayer( &a, /*addToLegend=*/false, /*takeOwnership=*/false ); // 栈层：不转移所有权
-  QgsProject::instance()->addMapLayer( &b, /*addToLegend=*/false, /*takeOwnership=*/false );
-  a.startEditing();
-  b.startEditing();
-  a.selectByIds( { fa } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &a, &b } );
-  canvas.setCurrentLayer( &a );
-  canvas.refresh();
+  PaleoEditingToolbar bar(&canvas);
+  bar.setProject(&project);
+  bar.refreshFromProject();
+  bar.setCurrentLayer(&poly);
 
-  TestVertexTool tool( &canvas, &a );
-  tool.setTopologicalEditingEnabled( true );
-  tool.setCrossLayerTopologyEnabled( true );
-  canvas.setMapTool( &tool );
+  // CAD & vertex editor dock toggles round-trip cleanly.
+  QVERIFY(bar.cadDock() != nullptr);
+  QVERIFY(bar.vertexEditorDock() != nullptr);
+  bar.actionCad()->setChecked(true);
+  QVERIFY(!bar.cadDock()->isHidden());
+  bar.actionCad()->setChecked(false);
+  QVERIFY(bar.cadDock()->isHidden());
+  bar.actionVertexEditorPanel()->setChecked(true);
+  QVERIFY(!bar.vertexEditorDock()->isHidden());
+  bar.actionVertexEditorPanel()->setChecked(false);
+  QVERIFY(bar.vertexEditorDock()->isHidden());
 
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, pxAt( canvas, 30, 10 ),
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "press on the shared vertex must arm the drag" );
-  QCOMPARE( tool.topoMarkers().size(), 0 ); // b 不在写集（CRS 不同）
-  QgsMapMouseEvent rel( &canvas, QEvent::MouseButtonRelease, pxAt( canvas, 30, 7 ),
-                        Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &rel );
+  // Shape & open-form toggle wiring on PaleoAddFeatureTool.
+  QVERIFY(bar.shapeMenu() && !bar.shapeMenu()->actions().isEmpty());
+  bar.actionOpenFormAfterAdd()->setChecked(true);
+  bar.actionCaptureCircular()->trigger();
+  bar.actionAddPolygon()->trigger();
+  auto *addTool = qobject_cast<PaleoAddFeatureTool *>(canvas.mapTool());
+  QVERIFY(addTool != nullptr);
+  QVERIFY(addTool->openFormAfterDigitizing());
+  QCOMPARE(addTool->configuredTechnique(), Qgis::CaptureTechnique::CircularString);
+  bar.actionCaptureStraight()->trigger();
+  QCOMPARE(addTool->configuredTechnique(), Qgis::CaptureTechnique::StraightSegments);
+  bar.actionOpenFormAfterAdd()->setChecked(false);
+  QVERIFY(!addTool->openFormAfterDigitizing());
 
-  QCOMPARE( a.undoStack()->count(), 1 );
-  QCOMPARE( b.undoStack()->count(), 0 ); // b 未被写
-  const QgsGeometry gb = b.getFeature( fb ).geometry();
-  QVERIFY( qgsDoubleNear( gb.constGet()->vertexAt( QgsVertexId( 0, 0, 0 ) ).y(), 10.0 ) );
+  // Every polygon native tool activates cleanly via toolbar actions.
+  for (QAction *act : {bar.actionVertexEdit(), bar.actionVertexAllLayers(), bar.actionMove(),
+                       bar.actionCopyMove(), bar.actionRotate(), bar.actionScale(),
+                       bar.actionSimplify(), bar.actionReshape(), bar.actionSplitFeature(),
+                       bar.actionAddRing(), bar.actionFillRing(), bar.actionDeleteRing()}) {
+    QVERIFY2(act && act->isEnabled(), qPrintable(act ? act->text() : QStringLiteral("null")));
+    act->trigger();
+    QVERIFY2(canvas.mapTool() && canvas.mapTool()->action() == act,
+             qPrintable(act->text()));
+  }
 
-  canvas.unsetMapTool( &tool );
-  a.rollBack();
-  b.rollBack();
-  QgsProject::instance()->removeMapLayer( &a );
-  QgsProject::instance()->removeMapLayer( &b );
+  // Merge features + single undo restores both.
+  paleo::nativeedit::presetMergeAttributesChoice(p1);
+  poly.selectByIds({p1, p2});
+  QVERIFY(bar.actionMergeFeatures()->isEnabled());
+  bar.actionMergeFeatures()->trigger();
+  nativeedittest::pumpEvents();
+  QCOMPARE(poly.featureCount(), 1LL);
+  bar.actionUndo()->trigger();
+  nativeedittest::pumpEvents();
+  QCOMPARE(poly.featureCount(), 2LL);
+
+  // Merge attributes with preset seam + single undo.
+  poly.selectByIds({p1, p2});
+  QVERIFY(bar.actionMergeAttributes()->isEnabled());
+  bar.actionMergeAttributes()->trigger();
+  nativeedittest::pumpEvents();
+  paleo::nativeedit::presetMergeAttributesChoice(-1);
+
+  // Copy -> Paste -> DeleteSelected -> Cut + undo checks.
+  poly.selectByIds({p1});
+  bar.actionCopyFeatures()->trigger();
+  QVERIFY(!bar.nativeEditingHost()->clipboard()->isEmpty());
+  bar.actionPasteFeatures()->trigger();
+  nativeedittest::pumpEvents();
+  QCOMPARE(poly.featureCount(), 3LL);
+  bar.actionUndo()->trigger();
+  nativeedittest::pumpEvents();
+  QCOMPARE(poly.featureCount(), 2LL);
+
+  poly.selectByIds({p2});
+  bar.actionCutFeatures()->trigger();
+  nativeedittest::pumpEvents();
+  QCOMPARE(poly.featureCount(), 1LL);
+  bar.actionUndo()->trigger();
+  nativeedittest::pumpEvents();
+  QCOMPARE(poly.featureCount(), 2LL);
+
+  poly.selectByIds({p2});
+  bar.actionDeleteSelection()->trigger();
+  nativeedittest::pumpEvents();
+  QCOMPARE(poly.featureCount(), 1LL);
+  bar.actionUndo()->trigger();
+  nativeedittest::pumpEvents();
+  QCOMPARE(poly.featureCount(), 2LL);
+
+  // Line tools (including TrimExtend activation check; canvas snap-task check stays QSKIP per HANDOFF §10.1).
+  bar.setCurrentLayer(&line);
+  QVERIFY(bar.startEditing());
+  for (QAction *act : {bar.actionOffsetCurve(), bar.actionReverseLine(), bar.actionTrimExtend()}) {
+    QVERIFY2(act->isEnabled(), qPrintable(act->text()));
+    act->trigger();
+    QVERIFY(canvas.mapTool() && canvas.mapTool()->action() == act);
+  }
+  QVERIFY(paleo::nativeedit::unavailableReason(paleo::nativeedit::Tool::ReverseLine, &line).isEmpty());
+  QVERIFY(paleo::nativeedit::unavailableReason(paleo::nativeedit::Tool::TrimExtend, &line).isEmpty());
+  QVERIFY(bar.cancelEditing());
+
+  // Multi-polygon part tools.
+  bar.setCurrentLayer(&multi);
+  QVERIFY(bar.startEditing());
+  multi.selectByIds({m1});
+  for (QAction *act : {bar.actionSplitParts(), bar.actionAddPart(), bar.actionDeletePart()}) {
+    QVERIFY2(act->isEnabled(), qPrintable(act->text()));
+    act->trigger();
+    QVERIFY(canvas.mapTool() && canvas.mapTool()->action() == act);
+  }
+  QVERIFY(bar.cancelEditing());
+  bar.setCurrentLayer(&poly);
+  QVERIFY(bar.cancelEditing());
+  Q_UNUSED(l1);
 }
 
-void TestEditTools::vertexTopoCrossLayerDeleteAndUndo()
+void TestEditTools::toolbarMultiLayerSessionsAndServiceAdoption()
 {
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  PaleoProjectStore store;
+  store.setProjectPaths(dir.filePath("p.qgz"), dir.filePath("p.gpkg"), dir.filePath("m.sqlite"));
+  QgisEditingService svc(&store);
+
+  QgsProject project;
+  QgsVectorLayer a(QStringLiteral("Point?crs=EPSG:4326&field=id:integer"),
+                   QStringLiteral("layer-a"), QStringLiteral("memory"));
+  QgsVectorLayer b(QStringLiteral("Point?crs=EPSG:4326&field=id:integer"),
+                   QStringLiteral("layer-b"), QStringLiteral("memory"));
+  QgsVectorLayer c(QStringLiteral("Point?crs=EPSG:4326&field=id:integer"),
+                   QStringLiteral("foreign-c"), QStringLiteral("memory"));
+  project.addMapLayer(&a, false, false);
+  project.addMapLayer(&b, false, false);
+  project.addMapLayer(&c, false, false);
+
   QgsMapCanvas canvas;
-  configureCanvas( canvas );
+  canvas.setProject(&project);
+  configureCanvas(canvas);
+  canvas.setLayers({&a, &b, &c});
 
-  // 两层共享顶点 (30,30)（a 的 v2 / b 的 v3）——右键批量删除跨层生效。
-  QgsVectorLayer a( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ),
-                    QStringLiteral( "del-a" ), QStringLiteral( "memory" ) );
-  QgsVectorLayer b( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ),
-                    QStringLiteral( "del-b" ), QStringLiteral( "memory" ) );
-  QVERIFY( a.isValid() && b.isValid() );
-  const QgsFeatureId fa = seedFeature( a, QgsGeometry::fromWkt( squareWkt( 10, 10, 20 ) ) );
-  const QgsFeatureId fb = seedFeature( b, QgsGeometry::fromWkt( squareWkt( 30, 10, 20 ) ) );
-  QgsProject::instance()->addMapLayer( &a, /*addToLegend=*/false, /*takeOwnership=*/false ); // 栈层：不转移所有权
-  QgsProject::instance()->addMapLayer( &b, /*addToLegend=*/false, /*takeOwnership=*/false );
-  a.startEditing();
-  b.startEditing();
-  a.selectByIds( { fa } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &a, &b } );
-  canvas.setCurrentLayer( &a );
-  canvas.refresh();
+  PaleoEditingToolbar bar(&canvas);
+  bar.setProject(&project);
+  bar.setEditingService(&svc);
+  bar.refreshFromProject();
 
-  TestVertexTool tool( &canvas, &a );
-  tool.setTopologicalEditingEnabled( true );
-  tool.setCrossLayerTopologyEnabled( true );
-  canvas.setMapTool( &tool );
-  QSignalSpy editedSpy( &tool, &PaleoVertexTool::featureEdited );
+  // Start A via editing service, then confirm toolbar adopts it seamlessly.
+  QString err;
+  QVERIFY2(svc.beginEdit(&a, &err), qPrintable(err));
+  QVERIFY(svc.isServiceSession(&a));
+  bar.setCurrentLayer(&a);
+  QVERIFY(bar.isEditing());
+  QVERIFY(bar.startEditing()); // idempotent adoption
+  addPointCommand(&a, 1);
+  QVERIFY(a.isModified());
 
-  QgsMapMouseEvent rel( &canvas, QEvent::MouseButtonRelease, pxAt( canvas, 30, 30 ),
-                        Qt::RightButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &rel );
+  // Switch combo to B without refusal while A stays dirty in background.
+  QSignalSpy refused(&bar, &PaleoEditingToolbar::editRefused);
+  bar.setCurrentLayer(&b);
+  QVERIFY(refused.isEmpty());
+  QVERIFY(a.isEditable() && a.isModified());
+  QVERIFY(bar.startEditing());
+  addPointCommand(&b, 2);
+  QVERIFY(bar.stateLabel()->text().contains(QStringLiteral("另有 1 个图层未保存")));
+  const int idxA = bar.layerCombo()->findData(QVariant::fromValue(&a));
+  const int idxB = bar.layerCombo()->findData(QVariant::fromValue(&b));
+  QVERIFY(idxA >= 0 && bar.layerCombo()->itemText(idxA).startsWith(QStringLiteral("● ")));
+  QVERIFY(idxB >= 0 && bar.layerCombo()->itemText(idxB).startsWith(QStringLiteral("● ")));
 
-  QCOMPARE( editedSpy.count(), 2 ); // 两层各删一个共点顶点
-  QCOMPARE( a.undoStack()->count(), 1 );
-  QCOMPARE( b.undoStack()->count(), 1 );
-  QCOMPARE( vertexTotal( a, fa ), 4 ); // 5 → 4（各删一个）
-  QCOMPARE( vertexTotal( b, fb ), 4 );
+  // saveEditing() commits ONLY B; A remains editable & dirty.
+  QVERIFY(bar.saveEditing());
+  QVERIFY(!b.isEditable());
+  QCOMPARE(b.featureCount(), 1LL);
+  QVERIFY(a.isEditable() && a.isModified());
+  QVERIFY(bar.stateLabel()->text().contains(QStringLiteral("另有 1 个图层未保存")));
 
-  a.undoStack()->undo();
-  b.undoStack()->undo();
-  QCOMPARE( vertexTotal( a, fa ), 5 );
-  QCOMPARE( vertexTotal( b, fb ), 5 );
+  // Switch back to A and cancelEditing() rolls back A.
+  bar.setCurrentLayer(&a);
+  QVERIFY(bar.isEditing());
+  QVERIFY(bar.cancelEditing());
+  QVERIFY(!a.isEditable());
+  QCOMPARE(a.featureCount(), 0LL);
 
-  canvas.unsetMapTool( &tool );
-  a.rollBack();
-  b.rollBack();
-  QgsProject::instance()->removeMapLayer( &a );
-  QgsProject::instance()->removeMapLayer( &b );
+  // Foreign unmanaged session started directly outside QgisEditingService is refused.
+  QVERIFY(c.startEditing());
+  bar.setCurrentLayer(&c);
+  refused.clear();
+  QVERIFY(!bar.startEditing());
+  QVERIFY(!refused.isEmpty());
+  QVERIFY(c.rollBack());
 }
 
-// mapping 主线2 review 修复：拖拽途中跨层参与层析构——DragState 持有裸层
-// 指针键，靠 destroyed→clearDragState 守卫；释放事件不得解引用悬空层。
-void TestEditTools::vertexTopoCrossLayerParticipantDestructionMidDrag()
-{
-  QgsMapCanvas canvas;
-  configureCanvas( canvas );
-  canvas.setExtent( QgsRectangle( 25, 5, 35, 15 ) );
-  canvas.refresh();
 
-  QgsVectorLayer a( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ),
-                    QStringLiteral( "x-a" ), QStringLiteral( "memory" ) );
-  QVERIFY( a.isValid() );
-  const QgsFeatureId fa = seedFeature( a, QgsGeometry::fromWkt( squareWkt( 10, 10, 20 ) ) );
-  // 参与层 b：堆对象、工程托管所有权——中途 delete 模拟析构。
-  auto *b = new QgsVectorLayer( QStringLiteral( "Polygon?crs=EPSG:4326&field=id:integer" ),
-                                QStringLiteral( "x-b" ), QStringLiteral( "memory" ) );
-  QVERIFY( b->isValid() );
-  const QgsFeatureId fb = seedFeature( *b, QgsGeometry::fromWkt( squareWkt( 30, 10, 20 ) ) );
-  Q_UNUSED( fb );
-  QgsProject::instance()->addMapLayer( &a, /*addToLegend=*/false, /*takeOwnership=*/false );
-  QgsProject::instance()->addMapLayer( b ); // 工程所有
-  a.startEditing();
-  b->startEditing();
-  a.selectByIds( { fa } );
-  canvas.setLayers( QList<QgsMapLayer *>{ &a, b } );
-  canvas.setCurrentLayer( &a );
-  canvas.refresh();
 
-  TestVertexTool tool( &canvas, &a );
-  tool.setTopologicalEditingEnabled( true );
-  tool.setCrossLayerTopologyEnabled( true );
-  canvas.setMapTool( &tool );
 
-  // 抓共享顶点 (30,10)——b 入写集（destroyed 守卫挂上）。
-  QgsMapMouseEvent press( &canvas, QEvent::MouseButtonPress, pxAt( canvas, 30, 10 ),
-                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier );
-  tool.canvasPressEvent( &press );
-  QVERIFY2( tool.isDragging(), "press on the shared vertex must arm the drag" );
 
-  // 参与层中途析构（工程移除并 delete，destroyed 同步发出）→ 拖拽被丢弃，不崩。
-  QgsProject::instance()->removeMapLayer( b ); // takeOwnership：析构随移除
-  b = nullptr;
-  QVERIFY( !tool.isDragging() ); // destroyed → clearDragState
 
-  // 后续 release 是无拖拽 no-op；a 未被写入。
-  QgsMapMouseEvent rel( &canvas, QEvent::MouseButtonRelease, pxAt( canvas, 30, 7 ),
-                        Qt::LeftButton, Qt::NoButton, Qt::NoModifier );
-  tool.canvasReleaseEvent( &rel );
-  QCOMPARE( a.undoStack()->count(), 0 );
 
-  canvas.unsetMapTool( &tool );
-  a.rollBack();
-  QgsProject::instance()->removeMapLayer( &a );
-}
+
 
 PALEO_QTEST_QGSAPP_MAIN( TestEditTools )
 

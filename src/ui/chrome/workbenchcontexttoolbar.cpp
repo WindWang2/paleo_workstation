@@ -302,11 +302,8 @@ void WorkbenchContextToolbar::buildSpatialToolGroup(
     const WorkbenchCommandBridge &bridge,
     QHash<QString, bool> &consumed) {
   QList<QAction *> constraintActs;
-  QList<QAction *> addFeatureActs;
-  QList<QAction *> modifyActs;
-  QList<QAction *> faciesActs;
-  QList<QAction *> topoSourceActs;
   QList<QAction *> historyActs;
+  QHash<QString, QAction *> editById;
 
   for (const auto &cp : items) {
     const QString &grp = cp.shellGroup;
@@ -322,7 +319,16 @@ void WorkbenchContextToolbar::buildSpatialToolGroup(
                cp.commandId == QLatin1String("data.preview.maximize")) {
       QAction *act = makeCommandAction(cp, bridge, m_mapToolsHost);
       const bool withText = cp.commandId == QLatin1String("edit.mode");
-      m_mapToolsLay->addWidget(makeToolBtn(act, m_mapToolsHost, withText));
+      QToolButton *btn = makeToolBtn(act, m_mapToolsHost, withText);
+      m_mapToolsLay->addWidget(btn);
+      if (cp.commandId == QLatin1String("edit.mode"))
+        m_editModeBtn = btn;
+      if (cp.commandId == QLatin1String("map.drawSeismicSection"))
+        m_seismicSectionBtn = btn;
+      if (cp.commandId == QLatin1String("view.attributeTable"))
+        m_attrTableBtn = btn;
+      if (cp.commandId == QLatin1String("data.preview.maximize"))
+        m_dataMaximizeBtn = btn;
       m_actions.append(act);
       consumed.insert(cp.commandId, true);
     } else if (grp == QLatin1String("task.constraint") ||
@@ -340,45 +346,123 @@ void WorkbenchContextToolbar::buildSpatialToolGroup(
       QAction *act = makeCommandAction(cp, bridge, m_editToolsHost);
       m_actions.append(act);
       m_editOnlyActions.append(act);
+      editById.insert(cp.commandId, act);
       consumed.insert(cp.commandId, true);
-      if (cp.commandId == QLatin1String("edit.addFeature") ||
-          cp.commandId == QLatin1String("edit.addPoint") ||
-          cp.commandId == QLatin1String("edit.addLine") ||
-          cp.commandId == QLatin1String("edit.addPolygon") ||
-          cp.commandId == QLatin1String("edit.addRing")) {
-        addFeatureActs.append(act);
-      } else if (cp.commandId == QLatin1String("edit.reshape") ||
-                 cp.commandId == QLatin1String("edit.move") ||
-                 cp.commandId == QLatin1String("edit.splitFeature") ||
-                 cp.commandId == QLatin1String("edit.deleteFeatures") ||
-                 cp.commandId == QLatin1String("edit.deleteSelection") ||
-                 cp.commandId == QLatin1String("edit.vertex")) {
-        modifyActs.append(act);
-      } else if (grp == QLatin1String("map.edit.facies")) {
-        faciesActs.append(act);
-      } else if (grp == QLatin1String("map.edit.sourcesink") ||
-                 cp.commandId == QLatin1String("edit.topological") ||
-                 cp.commandId == QLatin1String("edit.crossLayerTopo")) {
-        topoSourceActs.append(act);
-      } else {
-        m_editToolsLay->addWidget(makeToolBtn(act, m_editToolsHost));
-      }
     }
   }
 
-  addCompactMenuButton(tr("约束"), QStringLiteral("workbenchConstraintMenuBtn"),
-                       constraintActs, m_mapToolsLay, m_mapToolsHost);
+  m_constraintMenuBtn = addCompactMenuButton(tr("约束"), QStringLiteral("workbenchConstraintMenuBtn"),
+                                             constraintActs, m_mapToolsLay, m_mapToolsHost);
   if (!historyActs.isEmpty())
-    addCompactMenuButton(tr("历史"), QStringLiteral("workbenchHistoryMenuBtn"),
-                         historyActs, m_mapToolsLay, m_mapToolsHost);
-  addCompactMenuButton(tr("要素"), QStringLiteral("workbenchAddFeatureMenuBtn"),
-                       addFeatureActs, m_editToolsLay, m_editToolsHost);
-  addCompactMenuButton(tr("编辑"), QStringLiteral("workbenchEditModifyMenuBtn"),
-                       modifyActs, m_editToolsLay, m_editToolsHost);
-  addCompactMenuButton(tr("相面"), QStringLiteral("workbenchFaciesMenuBtn"),
-                       faciesActs, m_editToolsLay, m_editToolsHost);
-  addCompactMenuButton(tr("拓扑/源汇"), QStringLiteral("workbenchTopoSourceMenuBtn"),
-                       topoSourceActs, m_editToolsLay, m_editToolsHost);
+    m_historyMenuBtn = addCompactMenuButton(tr("历史"), QStringLiteral("workbenchHistoryMenuBtn"),
+                                            historyActs, m_mapToolsLay, m_mapToolsHost);
+
+  auto takeActs = [&editById](std::initializer_list<const char *> ids) {
+    QList<QAction *> out;
+    for (const char *id : ids)
+      if (QAction *a = editById.take(QLatin1String(id)))
+        out.append(a);
+    return out;
+  };
+  auto takeOne = [&editById](const char *id) -> QAction * {
+    return editById.take(QLatin1String(id));
+  };
+
+  if (QAction *saveAct = takeOne("edit.save"))
+    m_editToolsLay->addWidget(makeToolBtn(saveAct, m_editToolsHost));
+  if (QAction *cancelAct = takeOne("edit.cancel"))
+    m_editToolsLay->addWidget(makeToolBtn(cancelAct, m_editToolsHost));
+
+  // 添加▾ (点/线/面 + 绘制方式▾ + 形状▾ + 绘制后填写属性)
+  const QList<QAction *> addBase = takeActs({"edit.addFeature", "edit.addPoint", "edit.addLine", "edit.addPolygon"});
+  const QList<QAction *> techActs = takeActs({"edit.capture.straight", "edit.capture.circular",
+                                              "edit.capture.streaming", "edit.capture.bezier",
+                                              "edit.capture.nurbs"});
+  QAction *shapeAct = takeOne("edit.capture.shape");
+  QAction *openFormAct = takeOne("edit.addOpenForm");
+  if (!addBase.isEmpty() || !techActs.isEmpty() || shapeAct || openFormAct) {
+    auto *btn = new QToolButton(m_editToolsHost);
+    btn->setObjectName(QStringLiteral("workbenchAddFeatureMenuBtn"));
+    btn->setAutoRaise(true);
+    btn->setText(tr("添加"));
+    btn->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
+    btn->setFixedHeight(kToolBtnSize);
+    btn->setPopupMode(QToolButton::InstantPopup);
+    auto *menu = new QMenu(btn);
+    menu->setToolTipsVisible(true);
+    for (QAction *a : addBase)
+      menu->addAction(a);
+    if (!techActs.isEmpty() || shapeAct) {
+      menu->addSeparator();
+      auto *techMenu = menu->addMenu(tr("绘制方式"));
+      techMenu->setToolTipsVisible(true);
+      for (QAction *a : techActs)
+        techMenu->addAction(a);
+      QMenu *shapeSub = (bridge.submenuFor ? bridge.submenuFor(QStringLiteral("edit.capture.shape")) : nullptr);
+      if (shapeSub) {
+        shapeSub->setTitle(tr("形状"));
+        techMenu->addMenu(shapeSub);
+      } else if (shapeAct) {
+        techMenu->addAction(shapeAct);
+      }
+    }
+    if (openFormAct) {
+      menu->addSeparator();
+      menu->addAction(openFormAct);
+    }
+    btn->setMenu(menu);
+    m_editToolsLay->addWidget(btn);
+  }
+
+  // 节点▾ / 移动▾ / 删除▾ / 分割▾ / 合并▾ / 几何▾ / 剪贴板▾ / CAD / 相面▾ / 源汇▾
+  auto addGroup = [this](const QString &title, const QString &objName,
+                         const QList<QAction *> &acts, const QList<QAction *> &extra = {}) {
+    if (acts.isEmpty() && extra.isEmpty())
+      return;
+    QToolButton *b = addCompactMenuButton(title, objName, acts, m_editToolsLay, m_editToolsHost);
+    if (b && b->menu() && !extra.isEmpty()) {
+      if (!acts.isEmpty())
+        b->menu()->addSeparator();
+      for (QAction *a : extra)
+        b->menu()->addAction(a);
+    } else if (!b && !extra.isEmpty()) {
+      addCompactMenuButton(title, objName, extra, m_editToolsLay, m_editToolsHost);
+    }
+  };
+
+  addGroup(tr("节点"), QStringLiteral("workbenchVertexMenuBtn"),
+           takeActs({"edit.vertex", "edit.vertexAllLayers"}),
+           takeActs({"edit.vertexEditor"}));
+  addGroup(tr("移动"), QStringLiteral("workbenchMoveMenuBtn"),
+           takeActs({"edit.move", "edit.copyMove"}));
+  addGroup(tr("删除"), QStringLiteral("workbenchDeleteMenuBtn"),
+           takeActs({"edit.deleteFeatures", "edit.deleteSelection"}));
+  addGroup(tr("分割"), QStringLiteral("workbenchSplitMenuBtn"),
+           takeActs({"edit.splitFeature", "edit.splitParts"}));
+  addGroup(tr("合并"), QStringLiteral("workbenchMergeMenuBtn"),
+           takeActs({"edit.mergeFeatures", "edit.mergeAttributes"}));
+  addGroup(tr("几何"), QStringLiteral("workbenchGeometryMenuBtn"),
+           takeActs({"edit.rotate", "edit.scale", "edit.simplify", "edit.reshape",
+                     "edit.offsetCurve", "edit.reverseLine", "edit.trimExtend"}),
+           takeActs({"edit.addRing", "edit.fillRing", "edit.deleteRing",
+                     "edit.addPart", "edit.deletePart"}));
+  addGroup(tr("剪贴板"), QStringLiteral("workbenchClipboardMenuBtn"),
+           takeActs({"edit.cut", "edit.copy", "edit.paste"}));
+  if (QAction *cadAct = takeOne("edit.cad")) {
+    auto *cadBtn = makeToolBtn(cadAct, m_editToolsHost);
+    cadBtn->setObjectName(QStringLiteral("workbenchCadBtn"));
+    m_editToolsLay->addWidget(cadBtn);
+  }
+  addGroup(tr("相面"), QStringLiteral("workbenchFaciesMenuBtn"),
+           takeActs({"edit.faciesOperations", "edit.facies.split",
+                     "edit.facies.paint", "edit.facies.merge"}));
+  addGroup(tr("源汇"), QStringLiteral("workbenchSourceSinkMenuBtn"),
+           takeActs({"compose.sourcesink.drawSource", "compose.sourcesink.drawSink",
+                     "compose.sourcesink.editAzimuth"}),
+           takeActs({"edit.topological", "edit.crossLayerTopo"}));
+
+  for (auto it = editById.cbegin(); it != editById.cend(); ++it)
+    m_editToolsLay->addWidget(makeToolBtn(it.value(), m_editToolsHost));
 }
 
 void WorkbenchContextToolbar::buildStratigraphyToolGroup(
@@ -506,6 +590,7 @@ void WorkbenchContextToolbar::setActiveViewTools(const QString &viewTypeId,
     m_stratToolsHost->setVisible(isStrat);
   if (m_editToolsHost)
     m_editToolsHost->setVisible(isMapView && !isStrat && m_editing && !m_readOnly);
+  syncMapAuxButtonsVisibility();
   syncLeftHostSize();
 }
 
@@ -548,6 +633,7 @@ void WorkbenchContextToolbar::setViewContext(const QString &moduleId,
     m_stratToolsHost->setVisible(isStrat);
   if (m_editToolsHost)
     m_editToolsHost->setVisible(isMapView && !isStrat && m_editing && !m_readOnly);
+  syncMapAuxButtonsVisibility();
   syncLeftHostSize();
 }
 
@@ -567,13 +653,46 @@ void WorkbenchContextToolbar::changeEvent(QEvent *event) {
 void WorkbenchContextToolbar::syncLeftHostSize() {
   if (!m_leftScroll || !m_leftHost)
     return;
+  for (QHBoxLayout *sub : {m_spatialLay, m_mapToolsLay, m_editToolsLay, m_stratToolsLay}) {
+    if (sub) {
+      sub->invalidate();
+      sub->activate();
+    }
+  }
   if (QLayout *outer = layout())
     outer->activate();
-  if (QLayout *lay = m_leftHost->layout())
+  if (QLayout *lay = m_leftHost->layout()) {
+    lay->invalidate();
     lay->activate();
+  }
   const int hintW = m_leftHost->sizeHint().width();
   const int vpW = m_leftScroll->viewport()->width();
   m_leftHost->resize(qMax(hintW, vpW), kToolbarHeight - 1);
+}
+
+void WorkbenchContextToolbar::syncMapAuxButtonsVisibility() {
+  const bool showEdit = !m_readOnly && m_editing && m_moduleId != QLatin1String("correlation");
+  if (m_dataMaximizeBtn)
+    m_dataMaximizeBtn->setVisible(m_moduleId == QLatin1String("data"));
+  if (m_seismicSectionBtn)
+    m_seismicSectionBtn->setVisible(!showEdit);
+  if (m_attrTableBtn)
+    m_attrTableBtn->setVisible(!showEdit);
+  if (m_editModeBtn && !m_editModeBtn->icon().isNull()) {
+    if (showEdit) {
+      m_editModeBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+      m_editModeBtn->setFixedSize(kToolBtnSize, kToolBtnSize);
+    } else {
+      m_editModeBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+      m_editModeBtn->setMinimumWidth(0);
+      m_editModeBtn->setMaximumWidth(QWIDGETSIZE_MAX);
+      m_editModeBtn->setFixedHeight(kToolBtnSize);
+    }
+  }
+  if (m_constraintMenuBtn)
+    m_constraintMenuBtn->setVisible(!showEdit);
+  if (m_historyMenuBtn)
+    m_historyMenuBtn->setVisible(!showEdit);
 }
 
 void WorkbenchContextToolbar::setEditState(bool editing, bool readOnly) {
@@ -590,6 +709,7 @@ void WorkbenchContextToolbar::setEditState(bool editing, bool readOnly) {
     m_spatialDivider->setVisible(m_spatialSlot && m_spatialSlot->isVisible());
   if (m_editToolsHost)
     m_editToolsHost->setVisible(showEdit);
+  syncMapAuxButtonsVisibility();
   syncEditCapsule();
   syncLeftHostSize();
 }

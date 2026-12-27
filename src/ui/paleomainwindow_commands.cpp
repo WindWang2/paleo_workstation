@@ -298,6 +298,13 @@ paleo::chrome::WorkbenchCommandBridge makeWorkbenchBridge(PaleoMainWindow *win)
     const auto cp = paleo::command::CommandPlacementRegistry::placement(id);
     return cp.isValid() ? cp.initiallyVisible : true;
   };
+  bridge.submenuFor = [win](const QString &id) -> QMenu * {
+    if (id == QLatin1String("edit.capture.shape")) {
+      if (auto *editTb = win->findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar")))
+        return editTb->shapeMenu();
+    }
+    return nullptr;
+  };
   return bridge;
 }
 

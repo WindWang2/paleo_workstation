@@ -11,6 +11,7 @@
 #include "ui/paleotheme.h"
 
 #include <QAction>
+#include <QDockWidget>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QSettings>
@@ -75,6 +76,25 @@ WorkbenchShell::WorkbenchShell(QWidget *hostWindow, QWidget *parent)
   m_centerLay = new QVBoxLayout(m_centerHost);
   m_centerLay->setContentsMargins(0, 0, 0, 0);
   m_centerLay->setSpacing(0);
+  m_centerHSplit = new QSplitter(Qt::Horizontal, m_centerHost);
+  m_centerHSplit->setObjectName(QStringLiteral("workbenchCenterToolSplitter"));
+  m_centerHSplit->setChildrenCollapsible(false);
+  m_centerHSplit->setHandleWidth(t.spacingXs);
+  m_centerViewportHost = new QWidget(m_centerHSplit);
+  m_centerViewportHost->setObjectName(QStringLiteral("workbenchCenterViewportHost"));
+  m_centerViewportLay = new QVBoxLayout(m_centerViewportHost);
+  m_centerViewportLay->setContentsMargins(0, 0, 0, 0);
+  m_centerViewportLay->setSpacing(0);
+  m_centerHSplit->addWidget(m_centerViewportHost);
+  m_rightToolSplitter = new QSplitter(Qt::Vertical, m_centerHSplit);
+  m_rightToolSplitter->setObjectName(QStringLiteral("workbenchRightToolSplitter"));
+  m_rightToolSplitter->setChildrenCollapsible(false);
+  m_rightToolSplitter->setHandleWidth(t.spacingXs);
+  m_rightToolSplitter->setVisible(false);
+  m_centerHSplit->addWidget(m_rightToolSplitter);
+  m_centerHSplit->setStretchFactor(0, 1);
+  m_centerHSplit->setStretchFactor(1, 0);
+  m_centerLay->addWidget(m_centerHSplit, 1);
   m_vSplit->addWidget(m_centerHost);
 
   m_bottomHost = new QWidget(m_vSplit);
@@ -147,14 +167,52 @@ void WorkbenchShell::setCenterWidget(QWidget *widget) {
   if (m_centerWidget == widget)
     return;
   if (m_centerWidget) {
-    m_centerLay->removeWidget(m_centerWidget);
+    m_centerViewportLay->removeWidget(m_centerWidget);
     m_centerWidget->hide();
   }
   m_centerWidget = widget;
   if (m_centerWidget) {
-    m_centerWidget->setParent(m_centerHost);
-    m_centerLay->addWidget(m_centerWidget, 1);
+    m_centerWidget->setParent(m_centerViewportHost);
+    m_centerViewportLay->addWidget(m_centerWidget, 1);
     m_centerWidget->show();
+  }
+}
+
+void WorkbenchShell::addRightToolPanel(QWidget *panel) {
+  if (!panel || !m_rightToolSplitter)
+    return;
+  for (const auto &existing : std::as_const(m_rightToolPanels)) {
+    if (existing.data() == panel)
+      return;
+  }
+  if (auto *dock = qobject_cast<QDockWidget *>(panel)) {
+    dock->setFloating(false);
+    dock->setFeatures(QDockWidget::DockWidgetClosable);
+  }
+  panel->setParent(m_rightToolSplitter);
+  m_rightToolSplitter->addWidget(panel);
+  panel->installEventFilter(this);
+  m_rightToolPanels.append(panel);
+  syncRightToolSplitter();
+}
+
+void WorkbenchShell::syncRightToolSplitter() {
+  if (!m_rightToolSplitter)
+    return;
+  bool anyVisible = false;
+  for (const auto &p : std::as_const(m_rightToolPanels)) {
+    if (p && !p->isHidden()) {
+      anyVisible = true;
+      break;
+    }
+  }
+  const bool show = !m_startupMode && anyVisible;
+  m_rightToolSplitter->setVisible(show);
+  if (show && !m_rightToolSplitterSized && m_centerHSplit) {
+    m_rightToolSplitterSized = true;
+    const int total = qMax(720, m_centerHSplit->width());
+    const int toolW = 280;
+    m_centerHSplit->setSizes({qMax(400, total - toolW), toolW});
   }
 }
 
@@ -239,9 +297,12 @@ void WorkbenchShell::setStartupMode(bool startup) {
     m_sidebar->setVisible(false);
     m_inspector->setVisible(false);
     m_bottomHost->setVisible(false);
+    if (m_rightToolSplitter)
+      m_rightToolSplitter->setVisible(false);
   } else if (!m_focusMode) {
     m_contextToolbar->setVisible(true);
     m_sidebar->setVisible(true);
+    syncRightToolSplitter();
   }
 }
 
@@ -305,6 +366,15 @@ QSet<QString> WorkbenchShell::hostedCommandIds() const {
 bool WorkbenchShell::eventFilter(QObject *watched, QEvent *event) {
   if (watched == m_hostWindow && event && event->type() == QEvent::WindowStateChange)
     m_titleBar->setWindowMaximized(m_hostWindow->isMaximized());
+  if (event && (event->type() == QEvent::Show || event->type() == QEvent::Hide ||
+                event->type() == QEvent::ShowToParent || event->type() == QEvent::HideToParent)) {
+    for (const auto &p : std::as_const(m_rightToolPanels)) {
+      if (p.data() == watched) {
+        syncRightToolSplitter();
+        break;
+      }
+    }
+  }
   return QWidget::eventFilter(watched, event);
 }
 

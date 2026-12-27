@@ -2,58 +2,43 @@
 #include "editingtoolbar.h"
 
 #include <QAction>
-#include "../../qgis/mapfeaturepicker.h"
 #include <QActionGroup>
 #include <QComboBox>
-#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLayout>
 #include <QMenu>
-#include "../notifications/paleonotify.h"
-#include <QPoint>
+#include <QSettings>
+#include <QSignalBlocker>
+#include <QSpinBox>
+#include <QStatusBar>
 #include <QToolBar>
 #include <QToolButton>
+#include <QUndoStack>
 #include <QVariant>
-#include <QSpinBox>
-#include <QSettings>
-#include <QStatusBar>
-#include <QPushButton>
-#include <qgssnappingutils.h>
 
 #include <qgsadvanceddigitizingdockwidget.h>
-#include <qgsgeometry.h>
 #include <qgsmapcanvas.h>
 #include <qgsmaptool.h>
 #include <qgsproject.h>
 #include <qgsrubberband.h>
+#include <qgssnappingutils.h>
 #include <qgsvectorlayer.h>
 
+#include "../../qgis/editgesturejournal.h"
+#include "../../qgis/faciespartitioneditor.h"
+#include "../../qgis/mapfeaturepicker.h"
+#include "../../qgis/nativeeditinghost.h"
+#include "../../qgis/nativeedittools.h"
 #include "../../qgis/qgiseditingservice.h"
 #include "../../qgis/qgistopologyguard.h"
+#include "../notifications/paleonotify.h"
 #include "../paleoicons.h"
 #include "../paleotheme.h"
 #include "editingtools.h"
-#include "../../qgis/faciespartitioneditor.h" // #533：相面捕获工具经此门面创建——faciespartitiontool.h 的 QtWidgets 边归 QGIS 封装层
-#include "vertexeditortools.h"
 
 namespace
 {
-// One lazily created CAD dock is shared by capture tools so a
-// toolbar that never arms a capture tool never builds the dock.
-QgsAdvancedDigitizingDockWidget *sharedCadDock( PaleoEditingToolbar *host, QgsMapCanvas *canvas )
-{
-  const QString name = QStringLiteral( "paleo-editing-cad-dock" );
-  QgsAdvancedDigitizingDockWidget *dock = host->findChild<QgsAdvancedDigitizingDockWidget *>( name );
-  if ( !dock )
-  {
-    dock = new QgsAdvancedDigitizingDockWidget( canvas, host );
-    dock->setObjectName( name );
-    dock->hide(); // the host shell may reparent and show it; hidden by default
-  }
-  return dock;
-}
-
 int comboIndexForLayer( QComboBox *combo, const QgsVectorLayer *layer )
 {
   if ( !layer )
@@ -66,14 +51,11 @@ int comboIndexForLayer( QComboBox *combo, const QgsVectorLayer *layer )
   return -1;
 }
 
-// Programmatic combo selection: block signals — side effects run through the
-// caller (setCurrentLayer), never through the UI notification path.
 void selectComboLayer( QComboBox *combo, QgsVectorLayer *layer )
 {
   const QSignalBlocker block( combo );
   combo->setCurrentIndex( comboIndexForLayer( combo, layer ) );
 }
-
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -82,21 +64,21 @@ PaleoEditingToolbar::PaleoEditingToolbar( QgsMapCanvas *canvas, QWidget *parent 
   : QWidget( parent )
   , mCanvas( canvas )
 {
-  Q_ASSERT( mCanvas ); // the toolbar drives the canvas; a null one is a wiring bug
-  connect(mCanvas, &QObject::destroyed, this, [this] {
-    // The scene owns its graphics items and deletes them with the canvas.
-    // A host may destroy that child before this toolbar; do not delete twice.
-    //（mCanvas 现为 QPointer，析构自动置空——钩子只处理画布子项；活动
-    // 工具以画布为 QObject 父已随之销毁，置空防析构直删二次释放其子项。）
+  Q_ASSERT( mCanvas );
+  connect( mCanvas, &QObject::destroyed, this, [this] {
     mEditHighlight.release();
     mActiveEditTool = nullptr;
-  });
+  } );
   mLayerFilter = []( const QgsVectorLayer * ) { return true; };
 
+  initNativeHost();
   buildUi();
 
   mUndoStack = std::make_unique<PaleoUndoStack>( this );
-  // Layer-switch refusals (dirty native stack) surface as editRefused reasons.
+  mUndoStack->setDirtySwitchPolicy( []( QgsVectorLayer *cur, QgsVectorLayer *next ) {
+    return !QgisEditingService::isExclusiveLayer( cur ) &&
+           !QgisEditingService::isExclusiveLayer( next );
+  } );
   connect( mUndoStack.get(), &PaleoUndoStack::switchRefused, this,
            [this]( const QString &, const QString &reason ) { emit editRefused( reason ); } );
   connect( this, &PaleoEditingToolbar::featureEdited, this, &PaleoEditingToolbar::refreshUndoActions );
@@ -107,19 +89,33 @@ PaleoEditingToolbar::PaleoEditingToolbar( QgsMapCanvas *canvas, QWidget *parent 
   connect( mUndoStack.get(), &PaleoUndoStack::canRedoChanged, this, &PaleoEditingToolbar::updateActionStates );
   connect( mUndoStack.get(), &PaleoUndoStack::indexChanged, this, &PaleoEditingToolbar::updateActionStates );
   updateActionStates();
-  watchProject( nullptr ); // 默认监听进程级 QgsProject::instance()
+  watchProject( nullptr );
 }
 
 PaleoEditingToolbar::~PaleoEditingToolbar()
 {
-  // An open edit session is NOT committed or rolled back here — that call
-  // belongs to the host. Only tool/canvas-item resources are torn down.
+  // Critical teardown order: deactivate & delete any native map tool (active
+  // or deleteLater-retired) BEFORE destroying mNativeHost / mCadDock, because
+  // QgsMapToolCapture/QgsVertexTool read them during teardown.
   if ( mActiveEditTool )
   {
-    QgsMapTool *tool = mActiveEditTool;
-    if (mCanvas) mCanvas->unsetMapTool( tool );
-    delete tool; // direct delete: the destructor never runs inside tool code
+    QgsMapTool *tool = mActiveEditTool.data();
+    mActiveEditTool = nullptr;
+    if ( mCanvas )
+      mCanvas->unsetMapTool( tool );
+    delete tool;
   }
+  const auto retired = std::exchange( mRetiredTools, {} );
+  for ( const auto &ptr : retired )
+  {
+    if ( !ptr )
+      continue;
+    if ( mCanvas && mCanvas->mapTool() == ptr.data() )
+      mCanvas->unsetMapTool( ptr.data() );
+    delete ptr.data();
+  }
+  mJournal.reset();
+  mNativeHost.reset();
 }
 
 void PaleoEditingToolbar::setLayers( const QList<QgsVectorLayer *> &layers )
@@ -129,10 +125,10 @@ void PaleoEditingToolbar::setLayers( const QList<QgsVectorLayer *> &layers )
     {
       disconnect( layer, nullptr, this, nullptr );
       disconnect( layer->undoStack(), &QUndoStack::indexChanged, this, &PaleoEditingToolbar::refreshUndoActions );
-      disconnect(layer->undoStack(), &QUndoStack::indexChanged, this, &PaleoEditingToolbar::updateStateLabel);
+      disconnect( layer->undoStack(), &QUndoStack::indexChanged, this, &PaleoEditingToolbar::updateStateLabel );
     }
-  for (const auto &connection : mHighlightConnections)
-    disconnect(connection);
+  for ( const auto &connection : mHighlightConnections )
+    disconnect( connection );
   mHighlightConnections.clear();
   mLayers.clear();
   for ( QgsVectorLayer *layer : layers )
@@ -141,7 +137,6 @@ void PaleoEditingToolbar::setLayers( const QList<QgsVectorLayer *> &layers )
       continue;
     mLayers.append( layer );
     connect( layer, &QObject::destroyed, this, [this] {
-      // The combo stores raw QVariant pointers: remove them before any lookup.
       { const QSignalBlocker block( mLayerCombo ); mLayerCombo->clear(); }
       installTool( nullptr );
       refreshCombo();
@@ -153,17 +148,17 @@ void PaleoEditingToolbar::setLayers( const QList<QgsVectorLayer *> &layers )
     connect( layer, &QgsVectorLayer::editingStarted, this, &PaleoEditingToolbar::updateActionStates );
     connect( layer, &QgsVectorLayer::editingStopped, this, &PaleoEditingToolbar::updateActionStates );
     connect( layer->undoStack(), &QUndoStack::indexChanged, this, &PaleoEditingToolbar::refreshUndoActions );
-    connect(layer->undoStack(), &QUndoStack::indexChanged, this, &PaleoEditingToolbar::updateStateLabel, Qt::UniqueConnection);
-    connect(layer, &QgsVectorLayer::beforeCommitChanges, this, [this, layer](bool stopEditing) {
-      if (stopEditing && layer == mEditLayer)
-        m_saveSummary = QgisEditingService::pendingEditSummary(layer);
-    });
-    connect(layer, &QgsVectorLayer::selectionChanged, this, [this] { updateActionStates(); });
+    connect( layer->undoStack(), &QUndoStack::indexChanged, this, &PaleoEditingToolbar::updateStateLabel, Qt::UniqueConnection );
+    connect( layer, &QgsVectorLayer::beforeCommitChanges, this, [this, layer]( bool stopEditing ) {
+      if ( stopEditing && layer == mEditLayer )
+        m_saveSummary = QgisEditingService::pendingEditSummary( layer );
+    } );
+    connect( layer, &QgsVectorLayer::selectionChanged, this, [this] { updateActionStates(); } );
   }
-  if (isEditing())
+  if ( isEditing() )
   {
-    mHighlightConnections.append(connect(mEditLayer, &QgsVectorLayer::selectionChanged, this, [this] { updateEditHighlight(); }));
-    mHighlightConnections.append(connect(mEditLayer, &QgsVectorLayer::geometryChanged, this, [this] { updateEditHighlight(); }));
+    mHighlightConnections.append( connect( mEditLayer, &QgsVectorLayer::selectionChanged, this, [this] { updateEditHighlight(); } ) );
+    mHighlightConnections.append( connect( mEditLayer, &QgsVectorLayer::geometryChanged, this, [this] { updateEditHighlight(); } ) );
     updateEditHighlight();
   }
   refreshCombo();
@@ -173,14 +168,13 @@ void PaleoEditingToolbar::setLayers( const QList<QgsVectorLayer *> &layers )
 void PaleoEditingToolbar::setProject( QgsProject *project )
 {
   QgsProject *previous = mProject ? mProject.data() : QgsProject::instance();
-  // 工程边界（主线3）：编辑中的图层属于旧工程——切走前先收尾会话
-  //（提交优先、失败回滚），不能等图层随旧工程析构丢缓冲。
-  if ( isEditing() && project != previous )
-    finalizeSession( tr( "切换工程：编辑%1" ) );
+  if ( !activeManagedLayers().isEmpty() && project != previous )
+    finalizeAllSessions( tr( "切换工程：编辑%1" ) );
 
   mProject = project;
   watchProject( project );
-  // Adopt the stored flags without writing them back (toggled would re-set).
+  if ( mNativeHost && project != previous )
+    mNativeHost->projectChanged();
   const QSignalBlocker block( mActionTopological );
   const QSignalBlocker blockCross( mActionCrossLayerTopo );
   mActionTopological->setChecked( project ? project->topologicalEditing() : false );
@@ -193,8 +187,6 @@ void PaleoEditingToolbar::refreshFromProject()
 {
   QgsProject *project = mProject ? mProject.data() : QgsProject::instance();
   setLayers( project ? project->layers<QgsVectorLayer *>() : QList<QgsVectorLayer *>() );
-  // The persisted topo flag changes with the project — adopt it without
-  // firing toggled (which would write it straight back).
   const QSignalBlocker block( mActionTopological );
   const QSignalBlocker blockCross( mActionCrossLayerTopo );
   mActionTopological->setChecked( project && project->topologicalEditing() );
@@ -218,28 +210,33 @@ void PaleoEditingToolbar::setEditingService( QgisEditingService *service )
     disconnect( mEditingService, nullptr, this, nullptr );
 
   mEditingService = service;
+  if ( mNativeHost )
+    mNativeHost->setEditingService( service );
   if ( !mEditingService )
     return;
 
-  mEditingService->setUndoDepth(mUndoDepth->value());
-  connect(mEditingService, &QgisEditingService::availabilityChanged, this, &PaleoEditingToolbar::updateActionStates);
-  connect(mEditingService, &QgisEditingService::editFailed, this, &PaleoEditingToolbar::editRefused);
+  mEditingService->setUndoDepth( mUndoDepth->value() );
+  connect( mEditingService, &QgisEditingService::availabilityChanged, this, &PaleoEditingToolbar::updateActionStates );
+  connect( mEditingService, &QgisEditingService::editFailed, this, &PaleoEditingToolbar::editRefused );
   auto syncExternalEditEnd = [this]( const QString &layerId, bool saved ) {
-    if ( mEditLayer && ( mEditLayer->id() == layerId ||
-         mEditLayer->customProperty( QStringLiteral( "paleoLayerId" ) ).toString() == layerId ) )
+    for ( QgsVectorLayer *vl : activeManagedLayers() )
     {
-      finishSession(mEditLayer->id(), saved);
+      if ( vl && ( vl->id() == layerId ||
+                   vl->customProperty( QStringLiteral( "paleoLayerId" ) ).toString() == layerId ) )
+      {
+        finishSession( vl->id(), saved );
+        return;
+      }
     }
+    if ( mEditLayer && ( mEditLayer->id() == layerId ||
+                         mEditLayer->customProperty( QStringLiteral( "paleoLayerId" ) ).toString() == layerId ) )
+      finishSession( mEditLayer->id(), saved );
   };
 
   connect( mEditingService, &QgisEditingService::editCommitted, this,
-           [syncExternalEditEnd]( const QString &layerId ) {
-             syncExternalEditEnd( layerId, true );
-           } );
+           [syncExternalEditEnd]( const QString &layerId ) { syncExternalEditEnd( layerId, true ); } );
   connect( mEditingService, &QgisEditingService::editRolledBack, this,
-           [syncExternalEditEnd]( const QString &layerId ) {
-             syncExternalEditEnd( layerId, false );
-           } );
+           [syncExternalEditEnd]( const QString &layerId ) { syncExternalEditEnd( layerId, false ); } );
 }
 
 QgsVectorLayer *PaleoEditingToolbar::currentLayer() const
@@ -251,32 +248,55 @@ QgsVectorLayer *PaleoEditingToolbar::currentLayer() const
   return nullptr;
 }
 QObject *PaleoEditingToolbar::currentLayerObj() const { return currentLayer(); }
-QString PaleoEditingToolbar::currentLayerPaleoId() const { auto *l = currentLayer(); return l ? l->customProperty(QStringLiteral("paleoLayerId")).toString() : QString(); }
-QString PaleoEditingToolbar::currentLayerName() const { auto *l = currentLayer(); return l ? l->name() : QString(); }
-int PaleoEditingToolbar::currentLayerGeometryKind() const {
-  auto *l = currentLayer(); if (!l) return -1;
-  const auto t = l->geometryType();
-  return t == Qgis::GeometryType::Point ? 0 : t == Qgis::GeometryType::Line ? 1 : t == Qgis::GeometryType::Polygon ? 2 : -1;
+QString PaleoEditingToolbar::currentLayerPaleoId() const
+{
+  auto *l = currentLayer();
+  return l ? l->customProperty( QStringLiteral( "paleoLayerId" ) ).toString() : QString();
 }
-void PaleoEditingToolbar::applyFallbackSnapTolerance(int px) {
+QString PaleoEditingToolbar::currentLayerName() const
+{
+  auto *l = currentLayer();
+  return l ? l->name() : QString();
+}
+int PaleoEditingToolbar::currentLayerGeometryKind() const
+{
+  auto *l = currentLayer();
+  if ( !l )
+    return -1;
+  const auto t = l->geometryType();
+  return t == Qgis::GeometryType::Point ? 0
+       : t == Qgis::GeometryType::Line ? 1
+       : t == Qgis::GeometryType::Polygon ? 2 : -1;
+}
+
+void PaleoEditingToolbar::applyFallbackSnapTolerance( int px )
+{
   auto *p = mProject ? mProject.data() : QgsProject::instance();
   auto c = mCanvas->snappingUtils()->config();
-  if (p && c.project() != p) c.setProject(p);
-  c.setEnabled(true); c.setMode(Qgis::SnappingMode::AllLayers); c.setUnits(Qgis::MapToolUnit::Pixels);
-  c.setTypeFlag(Qgis::SnappingType::Vertex | Qgis::SnappingType::Segment); c.setTolerance(px);
-  mCanvas->snappingUtils()->setConfig(c); if (p) p->setSnappingConfig(c);
-  QSettings().setValue(QStringLiteral("editing/snapTolerancePx"), px);
+  if ( p && c.project() != p )
+    c.setProject( p );
+  c.setEnabled( true );
+  c.setMode( Qgis::SnappingMode::AllLayers );
+  c.setUnits( Qgis::MapToolUnit::Pixels );
+  c.setTypeFlag( Qgis::SnappingType::Vertex | Qgis::SnappingType::Segment );
+  c.setTolerance( px );
+  mCanvas->snappingUtils()->setConfig( c );
+  if ( p )
+    p->setSnappingConfig( c );
+  QSettings().setValue( QStringLiteral( "editing/snapTolerancePx" ), px );
 }
 
 void PaleoEditingToolbar::setCurrentLayer( QgsVectorLayer *layer )
 {
   if ( layer && comboIndexForLayer( mLayerCombo, layer ) < 0 )
-    return; // must be a listed candidate — unlisted layers are ignored
+    return;
 
-  // An armed session still owns its layer even when the undo stack is empty
-  // (tool selected, no geometry yet). Moving the watcher now would let the
-  // next startEditing() roll the old layer back.
-  if ( mEditLayer && mEditLayer != layer && mEditLayer->isEditable() )
+  if ( mJournal )
+    mJournal->flush();
+
+  // Exclusive sessions (constraint / facies partition) still lock switching.
+  if ( mEditLayer && mEditLayer != layer && mEditLayer->isEditable() &&
+       QgisEditingService::isExclusiveLayer( mEditLayer ) )
   {
     emit editRefused( tr( "先保存或取消图层 %1 的编辑，再切换图层" ).arg( mEditLayer->name() ) );
     selectComboLayer( mLayerCombo, mEditLayer );
@@ -284,16 +304,41 @@ void PaleoEditingToolbar::setCurrentLayer( QgsVectorLayer *layer )
     return;
   }
 
+  // Ordinary / source-sink multi-layer switching: keep background sessions open.
+  if ( mEditLayer && mEditLayer != layer )
+  {
+    installTool( nullptr );
+    uncheckTools();
+    for ( const auto &conn : mHighlightConnections )
+      disconnect( conn );
+    mHighlightConnections.clear();
+    mEditHighlight.reset();
+  }
+
   if ( mUndoStack->layer() != layer && !mUndoStack->setLayer( layer ) )
   {
-    // Refused: the watched stack still has unsaved commands. Snap the combo
-    // back to the watched layer (editRefused was relayed by switchRefused).
     selectComboLayer( mLayerCombo, mUndoStack->layer() );
     updateActionStates();
     return;
   }
+
   selectComboLayer( mLayerCombo, layer );
-  mCanvas->setCurrentLayer( layer );
+  if ( mCanvas )
+    mCanvas->setCurrentLayer( layer );
+
+  if ( isManagedSession( layer ) )
+  {
+    trackManagedSession( layer );
+    mEditLayer = layer;
+    mHighlightConnections.append( connect( layer, &QgsVectorLayer::selectionChanged, this, [this] { updateEditHighlight(); } ) );
+    mHighlightConnections.append( connect( layer, &QgsVectorLayer::geometryChanged, this, [this] { updateEditHighlight(); } ) );
+    updateEditHighlight();
+  }
+  else
+  {
+    mEditLayer = nullptr;
+  }
+  refreshCombo();
   updateActionStates();
 }
 
@@ -307,22 +352,21 @@ bool PaleoEditingToolbar::isEditing() const
 void PaleoEditingToolbar::buildUi()
 {
   mToolBar = new QToolBar( this );
-  // DESIGN.md ribbon-button：icon-over-text；图标 = QGIS 主题 svg（qrc），缺的走 PaleoIcons 自绘。
   mToolBar->setToolButtonStyle( Qt::ToolButtonTextUnderIcon );
-  mToolBar->setIconSize(PaleoIcons::toolbarSize()); // 9pt 正文的密度比，非 QGIS 24px
+  mToolBar->setIconSize( PaleoIcons::toolbarSize() );
   if ( QLayout *toolLayout = mToolBar->layout() )
-    toolLayout->setSpacing(PaleoTheme::tokens().spacingXs); // spacing xs (DESIGN.md toolbar button gap)
+    toolLayout->setSpacing( PaleoTheme::tokens().spacingXs );
 
   mLayerCombo = new QComboBox( this );
   mLayerCombo->setPlaceholderText( tr( "选择可编辑图层" ) );
   mStateLabel = new QLabel( this );
-  mStateLabel->setObjectName(QStringLiteral("canvasEditStatus"));
-  mStateLabel->setTextFormat(Qt::PlainText);
+  mStateLabel->setObjectName( QStringLiteral( "canvasEditStatus" ) );
+  mStateLabel->setTextFormat( Qt::PlainText );
 
   auto newToolAction = [this]( const QString &text, const QString &hint,
                                const QString &iconName ) -> QAction * {
     QAction *a = new QAction( PaleoIcons::qgisTheme( iconName ), text, this );
-    a->setProperty( "hint", hint ); // restored on re-enable (§35 tooltip cycling)
+    a->setProperty( "hint", hint );
     a->setToolTip( hint );
     a->setCheckable( true );
     mToolBar->addAction( a );
@@ -337,67 +381,67 @@ void PaleoEditingToolbar::buildUi()
     return a;
   };
 
-  mActionEditMode = newToolAction(tr("编辑模式"), tr("进入编辑；退出时保存或放弃本段编辑"),
-                                  QStringLiteral("mActionToggleEditing.svg"));
-  mActionEditMode->setObjectName(QStringLiteral("actionEditMode"));
-  connect(mActionEditMode, &QAction::triggered, this, [this](bool on) {
-    if (on)
+  mActionEditMode = newToolAction( tr( "编辑模式" ), tr( "进入编辑；退出时保存或放弃本段编辑" ),
+                                   QStringLiteral( "mActionToggleEditing.svg" ) );
+  mActionEditMode->setObjectName( QStringLiteral( "actionEditMode" ) );
+  connect( mActionEditMode, &QAction::triggered, this, [this]( bool on ) {
+    if ( on )
       startEditing();
-    else if (isEditing())
+    else if ( isEditing() )
     {
-      if (!mEditLayer->isModified())
+      if ( !mEditLayer->isModified() )
         cancelEditing();
       else
       {
         const auto choice = PaleoNotify::askSaveDiscard(
-            this, PaleoNotify::AskIcon::Question, tr("退出编辑"),
-            QgisEditingService::pendingEditSummary(mEditLayer) + QLatin1Char('\n') +
-                tr("本段编辑尚未确认保存。保存编辑，或放弃本段修改？"),
-            tr("保存"), tr("放弃"), tr("取消"));
-        if (choice == PaleoNotify::SaveChoice::Save)
+            this, PaleoNotify::AskIcon::Question, tr( "退出编辑" ),
+            QgisEditingService::pendingEditSummary( mEditLayer ) + QLatin1Char( '\n' ) +
+                tr( "本段编辑尚未确认保存。保存编辑，或放弃本段修改？" ),
+            tr( "保存" ), tr( "放弃" ), tr( "取消" ) );
+        if ( choice == PaleoNotify::SaveChoice::Save )
           saveEditing();
-        else if (choice == PaleoNotify::SaveChoice::Discard)
+        else if ( choice == PaleoNotify::SaveChoice::Discard )
           cancelEditing();
       }
     }
     updateActionStates();
-  });
+  } );
   mActionSelect = newToolAction( tr( "选择" ), tr( "单击或框选要素（Shift 追加 / Ctrl 去除）" ),
                                  QStringLiteral( "mActionSelectRectangle.svg" ) );
 
   buildAddFeatureControl();
-
-  mActionReshape = newToolAction( tr( "整形" ), tr( "沿画线重构所选要素的几何" ),
-                                  QStringLiteral( "mActionReshape.svg" ) );
+  mActionVertexEdit = newToolAction( tr( "节点" ), tr( "编辑当前图层的节点" ),
+                                     QStringLiteral( "mActionVertexToolActiveLayer.svg" ) );
   mActionMove = newToolAction( tr( "移动" ), tr( "拖动移动所选要素" ),
                                QStringLiteral( "mActionMoveFeature.svg" ) );
   mActionDeleteFeatures = newToolAction( tr( "删除" ), tr( "单击删除光标下的要素（命中式，不删整个选区）" ),
                                          QStringLiteral( "mActionDeleteSelected.svg" ) );
-  mActionVertexEdit = newToolAction( tr( "节点" ), tr( "编辑所选要素的节点" ),
-                                     QStringLiteral( "mActionVertexTool.svg" ) );
+  mActionReshape = newToolAction( tr( "整形" ), tr( "沿画线重构所选要素的几何" ),
+                                  QStringLiteral( "mActionReshape.svg" ) );
   buildPartitionControls();
   buildAdvancedGeometryActions();
+  buildNativeEditingMenus();
   buildDeleteSelectionAction();
-  // Mode toggle (checkable, NOT in the exclusive tool group): same-layer
-  // topological editing for the vertex tool — coincident vertices move/insert/
-  // delete together. State mirrors QgsProject::topologicalEditing so it
-  // persists in the .qgz; toggling also pushes live into an armed vertex tool.
+
   mActionTopological = newToolAction( tr( "拓扑" ), tr( "拓扑编辑：共边节点随选区节点一起动/增/删" ),
                                       QStringLiteral( "mIconTopologicalEditing.svg" ) );
   connect( mActionTopological, &QAction::toggled, this, [this]( bool on ) {
+    if ( !on && FaciesPartitionEditor::isPartition( currentLayer() ) )
+    {
+      const QSignalBlocker block( mActionTopological );
+      mActionTopological->setChecked( true );
+      return;
+    }
     QgsProject *project = mProject ? mProject.data() : QgsProject::instance();
     if ( mTopologyGuard )
       mTopologyGuard->setTopologicalEditing( on );
     else if ( project && project->topologicalEditing() != on )
       project->setTopologicalEditing( on );
-    if ( auto *vt = qobject_cast<PaleoVertexTool *>( mActiveEditTool.data() ) )
-      vt->setTopologicalEditingEnabled( on || FaciesPartitionEditor::isPartition( currentLayer() ) );
-    updateActionStates(); // 跨层开关的可用性随拓扑开关联动
+    if ( project && project != QgsProject::instance() && QgsProject::instance()->topologicalEditing() != on )
+      QgsProject::instance()->setTopologicalEditing( on );
+    updateActionStates();
   } );
 
-  // 跨层拓扑（mapping 主线2）：写集延伸到「同 CRS 且处于编辑会话的相邻层」。
-  // 参与层必须可写（native 语义），画布撤销整组进行。持久化走工程自定义属性
-  // paleo/crossLayerTopologicalEditing（随 .qgz）。仅在拓扑编辑开启时可用。
   mActionCrossLayerTopo = newToolAction( tr( "跨层" ), tr( "跨层拓扑：同坐标系普通图层的共点节点一起编辑和撤销" ),
                                          QStringLiteral( "mIconTopologicalEditing.svg" ) );
   mActionCrossLayerTopo->setObjectName( QStringLiteral( "actionCrossLayerTopo" ) );
@@ -405,8 +449,6 @@ void PaleoEditingToolbar::buildUi()
     QgsProject *project = mProject ? mProject.data() : QgsProject::instance();
     if ( project )
       project->writeEntry( QStringLiteral( "paleo" ), QStringLiteral( "crossLayerTopologicalEditing" ), on );
-    if ( auto *vt = qobject_cast<PaleoVertexTool *>( mActiveEditTool.data() ) )
-      vt->setCrossLayerTopologyEnabled( on && !QgisEditingService::isConstraintLayer(currentLayer()) && !FaciesPartitionEditor::isPartition(currentLayer()) );
   } );
 
   mToolBar->addSeparator();
@@ -422,76 +464,92 @@ void PaleoEditingToolbar::buildUi()
                                 QStringLiteral( "mActionRedo.svg" ) );
 
   wireToolActions();
-  installCanvasUndoShortcuts( mCanvas ); // PW-118
+  wireNativeActions();
+  installCanvasUndoShortcuts( mCanvas );
   connect( mActionSave, &QAction::triggered, this, &PaleoEditingToolbar::saveEditing );
   connect( mActionCancel, &QAction::triggered, this, [this] {
-    // 一键 rollBack 整个编辑会话：有未提交命令时先确认（程序化 cancelEditing()
-    // 不确认——调用方已决断；消息措辞如实报出爆炸半径）。
     QgsVectorLayer *layer = mEditLayer;
     if ( layer && layer->isEditable() && layer->undoStack() && layer->undoStack()->canUndo() )
     {
       if ( !PaleoNotify::ask(
-             this, tr( "放弃编辑" ),
-             tr( "将放弃图层 %1 的全部未保存编辑（%2 条命令），是否继续？" )
-               .arg( layer->name() )
-               .arg( layer->undoStack()->index() ),
-             PaleoNotify::AskButtons::OkCancel, PaleoNotify::AskDefault::Reject ) )
+               this, tr( "放弃编辑" ),
+               tr( "将放弃图层 %1 的全部未保存编辑（%2 条命令），是否继续？" )
+                   .arg( layer->name() )
+                   .arg( layer->undoStack()->index() ),
+               PaleoNotify::AskButtons::OkCancel, PaleoNotify::AskDefault::Reject ) )
         return;
     }
     cancelEditing();
   } );
 
-  // activated() fires on user picks only — programmatic rebuilds re-sync via
-  // setCurrentLayer/refreshCombo and never re-enter this path.
   connect( mLayerCombo, &QComboBox::activated, this, [this]( int index ) {
     setCurrentLayer( qvariant_cast<QgsVectorLayer *>( mLayerCombo->itemData( index ) ) );
   } );
 
   auto *layout = new QHBoxLayout( this );
-  layout->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm);
-  layout->setSpacing(PaleoTheme::tokens().spacingSm);
-  layout->addWidget( mLayerCombo ); layout->addWidget( mToolBar ); layout->addStretch( 1 ); layout->addWidget( mStateLabel );
-  mSnapTolerance = new QSpinBox(this);
-  mSnapTolerance->setObjectName(QStringLiteral("editingSnapToleranceSpin")); mSnapTolerance->setRange(1, 100);
-  mSnapTolerance->setFont(PaleoTheme::monoFont()); mSnapTolerance->setSuffix(tr(" px"));
-  mSnapTolerance->setAccessibleName(tr("捕捉容差"));
-  mSnapTolerance->setToolTip(tr("井点、层位边界与既有约束顶点/线段的屏幕捕捉容差"));
-  mSnapTolerance->setValue(QSettings().value(QStringLiteral("editing/snapTolerancePx"), 10).toInt());
-  mToolBar->addWidget(mSnapTolerance);
-  connect(mSnapTolerance, &QSpinBox::valueChanged, this, &PaleoEditingToolbar::onSnapToleranceSpinChanged);
-  mUndoDepth = new QSpinBox(this);
-  mUndoDepth->setObjectName(QStringLiteral("editingUndoDepthSpin")); mUndoDepth->setRange(1, 10000);
-  mUndoDepth->setFont(PaleoTheme::monoFont()); mUndoDepth->setAccessibleName(tr("撤销栈深度"));
-  mUndoDepth->setValue(QSettings().value(QStringLiteral("editing/undoDepth"), 100).toInt());
-  mUndoDepth->setToolTip(tr("下一段编辑会话的最大撤销命令数；放弃编辑仍恢复整段起始快照"));
-  mToolBar->addWidget(mUndoDepth);
-  connect(mUndoDepth, &QSpinBox::valueChanged, this, [this](int depth) {
-    QSettings().setValue(QStringLiteral("editing/undoDepth"), depth);
-    if (mEditingService) mEditingService->setUndoDepth(depth);
-  });
+  const int sm = PaleoTheme::tokens().spacingSm;
+  layout->setContentsMargins( sm, sm, sm, sm );
+  layout->setSpacing( sm );
+  layout->addWidget( mLayerCombo );
+  layout->addWidget( mToolBar );
+  layout->addStretch( 1 );
+  layout->addWidget( mStateLabel );
 
+  mSnapTolerance = new QSpinBox( this );
+  mSnapTolerance->setObjectName( QStringLiteral( "editingSnapToleranceSpin" ) );
+  mSnapTolerance->setRange( 1, 100 );
+  mSnapTolerance->setFont( PaleoTheme::monoFont() );
+  mSnapTolerance->setSuffix( tr( " px" ) );
+  mSnapTolerance->setAccessibleName( tr( "捕捉容差" ) );
+  mSnapTolerance->setToolTip( tr( "井点、层位边界与既有约束顶点/线段的屏幕捕捉容差" ) );
+  mSnapTolerance->setValue( QSettings().value( QStringLiteral( "editing/snapTolerancePx" ), 10 ).toInt() );
+  mToolBar->addWidget( mSnapTolerance );
+  connect( mSnapTolerance, &QSpinBox::valueChanged, this, &PaleoEditingToolbar::onSnapToleranceSpinChanged );
+
+  mUndoDepth = new QSpinBox( this );
+  mUndoDepth->setObjectName( QStringLiteral( "editingUndoDepthSpin" ) );
+  mUndoDepth->setRange( 1, 10000 );
+  mUndoDepth->setFont( PaleoTheme::monoFont() );
+  mUndoDepth->setAccessibleName( tr( "撤销栈深度" ) );
+  mUndoDepth->setValue( QSettings().value( QStringLiteral( "editing/undoDepth" ), 100 ).toInt() );
+  mUndoDepth->setToolTip( tr( "下一段编辑会话的最大撤销命令数；放弃编辑仍恢复整段起始快照" ) );
+  mToolBar->addWidget( mUndoDepth );
+  connect( mUndoDepth, &QSpinBox::valueChanged, this, [this]( int depth ) {
+    QSettings().setValue( QStringLiteral( "editing/undoDepth" ), depth );
+    if ( mEditingService )
+      mEditingService->setUndoDepth( depth );
+  } );
 }
 
 void PaleoEditingToolbar::installTool( QgsMapTool *tool )
 {
-  if (mActiveEditTool) {
-    auto *old = mActiveEditTool.data(); mActiveEditTool = nullptr;
-    if (mCanvas) mCanvas->unsetMapTool(old);
-    old->deleteLater(); // may run inside the tool's own editAborted signal
+  mRetiredTools.removeIf( []( const QPointer<QgsMapTool> &p ) { return p.isNull(); } );
+  if ( mActiveEditTool )
+  {
+    auto *old = mActiveEditTool.data();
+    mActiveEditTool = nullptr;
+    if ( mCanvas )
+      mCanvas->unsetMapTool( old );
+    mRetiredTools.append( QPointer<QgsMapTool>( old ) );
+    old->deleteLater();
   }
-  if (tool) {
-    connect(tool, &QgsMapTool::messageEmitted, this, [this](const QString &message, Qgis::MessageLevel level) {
-      if (level == Qgis::MessageLevel::Warning || level == Qgis::MessageLevel::Critical) emit editRefused(message);
-    });
-    mActiveEditTool = tool; mCanvas->setMapTool(tool);
+  if ( tool )
+  {
+    connect( tool, &QgsMapTool::messageEmitted, this, [this]( const QString &message, Qgis::MessageLevel level ) {
+      if ( level == Qgis::MessageLevel::Warning || level == Qgis::MessageLevel::Critical )
+        emit editRefused( message );
+    } );
+    mActiveEditTool = tool;
+    mCanvas->setMapTool( tool );
   }
 }
 
 void PaleoEditingToolbar::refreshCombo()
 {
+  pruneManagedSessions();
   QgsMapLayer *canvasLayer = mCanvas ? mCanvas->currentLayer() : nullptr;
-  QgsVectorLayer *preferred = mEditLayer ? mEditLayer.data() : qobject_cast<QgsVectorLayer *>(canvasLayer);
-  if (!preferred && !canvasLayer)
+  QgsVectorLayer *preferred = mEditLayer ? mEditLayer.data() : qobject_cast<QgsVectorLayer *>( canvasLayer );
+  if ( !preferred && !canvasLayer )
     preferred = currentLayer();
   QgsVectorLayer *watched = mUndoStack ? mUndoStack->layer() : nullptr;
 
@@ -505,20 +563,22 @@ void PaleoEditingToolbar::refreshCombo()
         continue;
       if ( mLayerFilter && !mLayerFilter( lyr ) )
         continue;
-      const QString text = ( lyr == mEditLayer && lyr->isEditable() )
-                               ? tr( "● %1" ).arg( lyr->name() ) // session marker
+      const QString text = isManagedSession( lyr )
+                               ? tr( "● %1" ).arg( lyr->name() )
                                : lyr->name();
       mLayerCombo->addItem( text, QVariant::fromValue( lyr ) );
     }
-    int idx = comboIndexForLayer(mLayerCombo, preferred);
-    if (idx < 0 && !canvasLayer && mLayerCombo->count() > 0)
+    int idx = comboIndexForLayer( mLayerCombo, preferred );
+    if ( idx < 0 && !canvasLayer && mLayerCombo->count() > 0 )
       idx = 0;
     mLayerCombo->setCurrentIndex( idx );
   }
 
-  // The rebuild can change what "current" means — keep canvas/undo watching
-  // whatever the combo now shows (a dirty stack keeps its watched layer).
-  QgsVectorLayer *sel = currentLayer(); if ( !sel && watched && mUndoStack->canUndo() ) sel = watched; // 脏栈保留 watched，不静默 detach
+  QgsVectorLayer *sel = currentLayer();
+  if ( !sel && watched && mUndoStack->canUndo() )
+    sel = watched;
+  if ( isManagedSession( sel ) && mEditLayer != sel )
+    mEditLayer = sel;
   if ( sel != watched )
   {
     if ( !mUndoStack->setLayer( sel ) )
@@ -526,60 +586,58 @@ void PaleoEditingToolbar::refreshCombo()
       sel = mUndoStack->layer();
       selectComboLayer( mLayerCombo, sel );
     }
-    if (mCanvas && sel)
-      mCanvas->setCurrentLayer(sel);
+    if ( mCanvas && sel )
+      mCanvas->setCurrentLayer( sel );
   }
 }
 
 void PaleoEditingToolbar::updateActionStates()
 {
+  pruneManagedSessions();
   QgsVectorLayer *target = editableTarget();
   const bool hasTarget = target && target->isValid() && target->isSpatial();
+  const bool foreignEdit = hasTarget && target->isEditable() && !isManagedSession( target );
   const QString noTarget = tr( "先在图层树或图层下拉框选择矢量图层" );
   const QString noEdit = !hasTarget ? noTarget
       : target->readOnly() ? tr( "当前图层为只读，可选择要素，不能修改" )
       : !target->supportsEditing() ? tr( "当前图层的数据源不支持编辑" )
-      : target->isEditable() && target != mEditLayer ? tr( "图层 %1 已在编辑中" ).arg(target->name())
-      : QgisEditingService::isConstraintLayer(target) && !mEditingService ? tr("约束编辑需要工程 store 同步服务")
-      : mEditingService ? mEditingService->availabilityError(target) : QString();
+      : foreignEdit ? tr( "图层 %1 已在编辑中" ).arg( target->name() )
+      : QgisEditingService::isConstraintLayer( target ) && !mEditingService ? tr( "约束编辑需要工程 store 同步服务" )
+      : mEditingService ? mEditingService->availabilityError( target ) : QString();
   const auto gate = []( QAction *action, const QString &reason ) {
     action->setEnabled( reason.isEmpty() );
     action->setToolTip( reason.isEmpty() ? action->property( "hint" ).toString() : reason );
     action->setStatusTip( action->toolTip() );
   };
-  gate(mActionEditMode, noEdit);
+  gate( mActionEditMode, noEdit );
   {
-    QSignalBlocker blocked(mActionEditMode);
-    mActionEditMode->setChecked(isEditing());
+    QSignalBlocker blocked( mActionEditMode );
+    mActionEditMode->setChecked( isEditing() );
   }
   gate( mActionSelect, hasTarget ? QString() : noTarget );
-  for ( QAction *action : { mActionAddFeature, mActionMove, mActionDeleteFeatures,
-                            mActionVertexEdit, mActionTopological } )
+  for ( QAction *action : { mActionAddFeature, mActionDeleteFeatures, mActionTopological } )
     gate( action, noEdit );
-  if (FaciesPartitionEditor::isPartition(target)) {
-    if (!mActionTopological->isChecked()) mActionTopological->setChecked(true);
-    gate(mActionTopological, tr("三级相面共用边界，必须保持拓扑编辑"));
+  if ( FaciesPartitionEditor::isPartition( target ) )
+  {
+    if ( !mActionTopological->isChecked() )
+      mActionTopological->setChecked( true );
+    gate( mActionTopological, tr( "三级相面共用边界，必须保持拓扑编辑" ) );
   }
-  // 跨层拓扑叠加在拓扑编辑之上：拓扑关或不可编辑 → 禁用并带 reason。
   gate( mActionCrossLayerTopo, !noEdit.isEmpty() ? noEdit
           : !mActionTopological->isChecked() ? tr( "先开启拓扑编辑，再考虑跨层联动" ) : QString() );
-  const auto geometryGate = [&]( QAction *action, Qgis::GeometryType geometry,
-                                  const QString &reason ) {
+  const auto geometryGate = [&]( QAction *action, Qgis::GeometryType geometry, const QString &reason ) {
     gate( action, !noEdit.isEmpty() ? noEdit
                 : target->geometryType() != geometry ? reason : QString() );
   };
   geometryGate( mActionAddPoint, Qgis::GeometryType::Point, tr( "添加点仅适用于点图层" ) );
   geometryGate( mActionAddLine, Qgis::GeometryType::Line, tr( "添加线仅适用于线图层" ) );
   geometryGate( mActionAddPolygon, Qgis::GeometryType::Polygon, tr( "添加面仅适用于面图层" ) );
-  gate( mActionReshape, !noEdit.isEmpty() ? noEdit
-      : target->geometryType() == Qgis::GeometryType::Point ? tr( "整形仅适用于线或面图层" ) : QString() );
-
-  if (QgisEditingService::isConstraintLayer(target))
+  if ( QgisEditingService::isConstraintLayer( target ) )
   {
-    const QString capture = tr("约束新增请使用约束页的类型化绘制入口");
-    for (QAction *a : {mActionAddFeature, mActionAddPoint, mActionAddLine, mActionAddPolygon})
-      gate(a, capture);
-    gate(mActionCrossLayerTopo, tr("约束编辑使用单图层与 store 一致的撤销会话"));
+    const QString capture = tr( "约束新增请使用约束页的类型化绘制入口" );
+    for ( QAction *a : { mActionAddFeature, mActionAddPoint, mActionAddLine, mActionAddPolygon } )
+      gate( a, capture );
+    gate( mActionCrossLayerTopo, tr( "约束编辑使用单图层与 store 一致的撤销会话" ) );
   }
 
   const bool editing = isEditing();
@@ -590,9 +648,10 @@ void PaleoEditingToolbar::updateActionStates()
   mActionCancel->setToolTip( editing ? mActionCancel->property( "hint" ).toString() : noSession );
 
   refreshUndoActions();
-
-  updatePartitionControls(noEdit);
-  updateAdvancedGeometryActions(noEdit);
+  updateCaptureTechniqueStates( noEdit );
+  updateNativeActionStates( noEdit );
+  updatePartitionControls( noEdit );
+  updateAdvancedGeometryActions( noEdit );
   updateDeleteSelectionAction();
   updateStateLabel();
   emit stateChanged();
@@ -601,31 +660,42 @@ void PaleoEditingToolbar::updateActionStates()
 void PaleoEditingToolbar::updateStateLabel()
 {
   QPalette palette = mStateLabel->palette();
-  palette.setColor(QPalette::WindowText, PaleoTheme::tokens().textMuted);
-  mStateLabel->setPalette(palette);
-  if (isEditing()) {
-    const auto changes = QgisEditingService::pendingEditSummary(mEditLayer);
-    auto label = tr("编辑中：%1").arg(mEditLayer->name());
-    if (!changes.isEmpty()) label += QStringLiteral(" · ") + changes;
-    mStateLabel->setText(label);
-  } else
-    mStateLabel->setText(currentLayer() ? tr("浏览：%1").arg(currentLayer()->name()) : tr("未选择矢量图层"));
+  palette.setColor( QPalette::WindowText, PaleoTheme::tokens().textMuted );
+  mStateLabel->setPalette( palette );
+  QString label;
+  int others = 0;
+  if ( isEditing() )
+  {
+    const auto changes = QgisEditingService::pendingEditSummary( mEditLayer );
+    label = tr( "编辑中：%1" ).arg( mEditLayer->name() );
+    if ( !changes.isEmpty() )
+      label += QStringLiteral( " · " ) + changes;
+    others = otherManagedSessionCount( mEditLayer );
+  }
+  else
+  {
+    label = currentLayer() ? tr( "浏览：%1" ).arg( currentLayer()->name() ) : tr( "未选择矢量图层" );
+    others = otherManagedSessionCount( nullptr );
+  }
+  if ( others > 0 )
+    label += tr( " · 另有 %1 个图层未保存" ).arg( others );
+  mStateLabel->setText( label );
 }
 
 void PaleoEditingToolbar::updateEditHighlight()
 {
-  if (!mCanvas || !mEditLayer || !mEditLayer->isEditable())
+  if ( !mCanvas || !mEditLayer || !mEditLayer->isEditable() )
   {
     mEditHighlight.reset();
     return;
   }
-  if (!mEditHighlight)
-    mEditHighlight = std::make_unique<QgsRubberBand>(mCanvas, Qgis::GeometryType::Line);
-  mEditHighlight->reset(Qgis::GeometryType::Line);
-  mEditHighlight->setColor(mCanvas->mapSettings().selectionColor());
-  mEditHighlight->setLineStyle(Qt::DashLine);
-  for (const auto &feature : mEditLayer->selectedFeatures())
-    mEditHighlight->addGeometry(feature.geometry(), mEditLayer);
+  if ( !mEditHighlight )
+    mEditHighlight = std::make_unique<QgsRubberBand>( mCanvas, Qgis::GeometryType::Line );
+  mEditHighlight->reset( Qgis::GeometryType::Line );
+  mEditHighlight->setColor( mCanvas->mapSettings().selectionColor() );
+  mEditHighlight->setLineStyle( Qt::DashLine );
+  for ( const auto &feature : mEditLayer->selectedFeatures() )
+    mEditHighlight->addGeometry( feature.geometry(), mEditLayer );
 }
 
 QgsVectorLayer *PaleoEditingToolbar::editableTarget() const
@@ -642,11 +712,6 @@ void PaleoEditingToolbar::onEditToolTriggered()
   if ( !action )
     return;
 
-  // NB: the exclusive QActionGroup RE-CHECKS a triggered action, so an armed
-  // tool cannot be toggled off by clicking it again — a re-trigger lands here
-  // checked and re-arms (same tool kept, see the early-out below). Tools are
-  // dropped by switching (group swap) or ending the session (save/cancel).
-
   QgsVectorLayer *target = editableTarget();
   if ( !target )
   {
@@ -655,60 +720,58 @@ void PaleoEditingToolbar::onEditToolTriggered()
     updateActionStates();
     return;
   }
-  if (action != mActionSelect && (!allowMutation() || !startEditing()))
+  if ( action != mActionSelect && ( !allowMutation() || !startEditing() ) )
   {
-    action->setChecked( false ); // preflight/session refused — no mutation tool
+    action->setChecked( false );
     updateActionStates();
     return;
   }
-  if ( mActiveEditTool && mCanvas->mapTool() == mActiveEditTool
-       && mActiveEditTool->property( "paleo-action" ).value<QAction *>() == action )
-    return; // already armed with this exact tool — idempotent re-trigger
+  if ( mActiveEditTool && mCanvas->mapTool() == mActiveEditTool &&
+       mActiveEditTool->property( "paleo-action" ).value<QAction *>() == action )
+    return;
 
-  // One wiring lambda for the whole family: the tool classes share the signal
-  // contract but not a common Qt ancestor exposing it, so the concrete pointer
-  // type drives the connect.
+  paleo::nativeedit::Tool nativeTool{};
+  if ( findNativeToolForAction( action, &nativeTool ) )
+  {
+    activateNativeTool( action, nativeTool );
+    return;
+  }
+
   auto wireAborted = [this, action]( auto *t ) -> QgsMapTool * {
     connect( t, &std::remove_pointer_t<decltype( t )>::editAborted, this, [this, action] {
-      installTool( nullptr ); // unsets + deleteLater (may run inside the emit)
+      installTool( nullptr );
       action->setChecked( false );
     } );
     return t;
   };
 
   QgsMapTool *tool = nullptr;
-  QgsAdvancedDigitizingDockWidget *cadDock = sharedCadDock( this, mCanvas );
+  QgsAdvancedDigitizingDockWidget *dock = cadDock();
   if ( action == mActionSelect )
-    tool = MapFeaturePicker::createSelectionTool(mCanvas); // no abort wiring: selection never aborts
-  else if ( action == mActionAddPoint )
-    tool = wireAborted( new PaleoAddFeatureTool( mCanvas, cadDock, QgsMapToolCapture::CapturePoint, target ) );
-  else if ( action == mActionAddLine )
-    tool = wireAborted( new PaleoAddFeatureTool( mCanvas, cadDock, QgsMapToolCapture::CaptureLine, target ) );
-  else if (action == mActionSplitFacies || action == mActionPaintFacies ||
-           (action == mActionAddPolygon && FaciesPartitionEditor::isPartition(target)))
-    tool = FaciesPartitionEditor::createCaptureTool(mCanvas, cadDock, target,
+    tool = MapFeaturePicker::createSelectionTool( mCanvas );
+  else if ( action == mActionAddPoint || action == mActionAddLine ||
+            ( action == mActionAddPolygon && !FaciesPartitionEditor::isPartition( target ) ) )
+  {
+    const auto mode = action == mActionAddPoint ? QgsMapToolCapture::CapturePoint
+                    : action == mActionAddLine ? QgsMapToolCapture::CaptureLine
+                    : QgsMapToolCapture::CapturePolygon;
+    auto *add = new PaleoAddFeatureTool( mCanvas, dock, mode, target );
+    add->setOpenFormAfterDigitizing( mActionOpenFormAfterAdd && mActionOpenFormAfterAdd->isChecked() );
+    if ( mode != QgsMapToolCapture::CapturePoint )
+      add->applyCaptureTechnique( static_cast<Qgis::CaptureTechnique>( mConfiguredTechnique ), mConfiguredShape );
+    connect( add, &PaleoAddFeatureTool::commitRefused, this, &PaleoEditingToolbar::editRefused );
+    tool = wireAborted( add );
+  }
+  else if ( action == mActionSplitFacies || action == mActionPaintFacies ||
+            ( action == mActionAddPolygon && FaciesPartitionEditor::isPartition( target ) ) )
+  {
+    tool = FaciesPartitionEditor::createCaptureTool( mCanvas, dock, target,
         action == mActionSplitFacies ? FaciesPartitionEditor::PartitionOperation::Split : FaciesPartitionEditor::PartitionOperation::Paint,
-        [host = QPointer<PaleoEditingToolbar>(this)] { return host ? host->choosePaintCode() : 0; },
-        [this, action] { installTool( nullptr ); action->setChecked( false ); }, this);
-  else if ( action == mActionAddPolygon )
-    tool = wireAborted( new PaleoAddFeatureTool( mCanvas, cadDock, QgsMapToolCapture::CapturePolygon, target ) );
-  else if ( action == mActionReshape )
-    tool = wireAborted( new PaleoReshapeTool( mCanvas, cadDock, target ) );
-  else if ( action == mActionMove )
-    tool = wireAborted( new PaleoMoveTool( mCanvas, target ) );
-  else if ( action == mActionSplitFeature )
-    tool = wireAborted( new PaleoSplitFeatureTool( mCanvas, cadDock, target ) );
-  else if ( action == mActionAddRing )
-    tool = wireAborted( new PaleoRingTool( mCanvas, cadDock, target ) );
+        [host = QPointer<PaleoEditingToolbar>( this )] { return host ? host->choosePaintCode() : 0; },
+        [this, action] { installTool( nullptr ); action->setChecked( false ); }, this );
+  }
   else if ( action == mActionDeleteFeatures )
     tool = wireAborted( new PaleoDeleteFeatureTool( mCanvas, target ) );
-  else if ( action == mActionVertexEdit )
-  {
-    auto *vt = new PaleoVertexTool( mCanvas, target );
-    vt->setTopologicalEditingEnabled( mActionTopological->isChecked() || FaciesPartitionEditor::isPartition( target ) );
-    vt->setCrossLayerTopologyEnabled( mActionCrossLayerTopo->isChecked() && !QgisEditingService::isConstraintLayer(target) && !FaciesPartitionEditor::isPartition(target) );
-    tool = wireAborted( vt );
-  }
 
   if ( !tool )
   {
@@ -716,17 +779,10 @@ void PaleoEditingToolbar::onEditToolTriggered()
     return;
   }
 
-  // Relay edit landings; a string-based connect crosses the distinct classes
-  // (all declare featureEdited(QString) with identical semantics). The select
-  // tool has no such signal — it owns no Q_OBJECT and never edits.
   if ( action != mActionSelect )
     connect( tool, SIGNAL( featureEdited( QString ) ), this, SIGNAL( featureEdited( QString ) ) );
-
-  tool->setProperty( "paleo-action", QVariant::fromValue( action ) ); // idempotence tag
-  tool->setAction( action ); // native activation/deactivation owns the checkmark
-
-  // The tool is explicitly bound to the target; the canvas current layer is
-  // synced too so current-layer fallbacks (and the select utils) agree.
+  tool->setProperty( "paleo-action", QVariant::fromValue( action ) );
+  tool->setAction( action );
   mCanvas->setCurrentLayer( target );
   installTool( tool );
 }
@@ -739,74 +795,114 @@ bool PaleoEditingToolbar::startEditing()
     emit editRefused( tr( "先选择一个可编辑图层" ) );
     return false;
   }
-  if (QgisEditingService::isConstraintLayer(target) && !mEditingService)
+  if ( QgisEditingService::isConstraintLayer( target ) && !mEditingService )
   {
-    emit editRefused(tr("约束编辑需要工程 store 同步服务"));
+    emit editRefused( tr( "约束编辑需要工程 store 同步服务" ) );
     return false;
   }
   if ( target->isEditable() )
   {
-    if ( mEditLayer == target )
-      return true; // our own live session — idempotent
+    if ( isManagedSession( target ) )
+    {
+      trackManagedSession( target );
+      mEditLayer = target;
+      mUndoStack->setLayer( target );
+      refreshCombo();
+      updateActionStates();
+      return true;
+    }
     emit editRefused( tr( "图层 %1 已在编辑中" ).arg( target->name() ) );
-    return false; // foreign session: never adopted silently
-  }
-
-  if ( mEditLayer && mEditLayer->isEditable() && mEditLayer != target )
-  {
-    emit editRefused( tr( "先保存或取消图层 %1 的编辑，再编辑其他图层" ).arg( mEditLayer->name() ) );
     return false;
   }
 
+  const auto actives = activeManagedLayers();
+  for ( QgsVectorLayer *other : actives )
+  {
+    if ( other && other != target && QgisEditingService::isExclusiveLayer( other ) )
+    {
+      emit editRefused( tr( "先保存或取消图层 %1 的编辑，再编辑其他图层" ).arg( other->name() ) );
+      return false;
+    }
+  }
+  if ( !actives.isEmpty() && QgisEditingService::isExclusiveLayer( target ) )
+  {
+    emit editRefused( tr( "进入「%1」独占编辑前，请先保存或放弃其他未保存图层" ).arg( target->name() ) );
+    return false;
+  }
+
+  // Pre-register before startEditing()/beginEdit() so the synchronous
+  // editingStarted signal does not see this layer as a foreign session
+  // (which would reset capture technique state).
+  mManagedSessions.insert( target );
   QString err;
   if ( mEditingService )
   {
     if ( !mEditingService->beginEdit( target, &err ) )
     {
+      mManagedSessions.remove( target );
       emit editRefused( err );
       return false;
     }
   }
   else if ( !target->startEditing() )
   {
+    mManagedSessions.remove( target );
     emit editRefused( tr( "无法开始编辑图层 %1" ).arg( target->name() ) );
     return false;
   }
 
+  trackManagedSession( target );
   mEditLayer = target;
+  mUndoStack->setLayer( target );
   m_saveSummary.clear();
-  mHighlightConnections.append(connect(target, &QgsVectorLayer::selectionChanged, this, [this] { updateEditHighlight(); }));
-  mHighlightConnections.append(connect(target, &QgsVectorLayer::geometryChanged, this, [this] { updateEditHighlight(); }));
+  mHighlightConnections.append( connect( target, &QgsVectorLayer::selectionChanged, this, [this] { updateEditHighlight(); } ) );
+  mHighlightConnections.append( connect( target, &QgsVectorLayer::geometryChanged, this, [this] { updateEditHighlight(); } ) );
   updateEditHighlight();
   emit editingStarted( target->id() );
-  refreshCombo(); // ● marker moves to the session layer
+  refreshCombo();
   updateActionStates();
   return true;
 }
 
-void PaleoEditingToolbar::finishSession(const QString &id, bool saved)
+void PaleoEditingToolbar::finishSession( const QString &id, bool saved )
 {
-  // Service commits synchronously notify us before saveEditing() returns.
-  // Consume the session once so each edit produces exactly one new version.
-  if (!mEditLayer || mEditLayer->id() != id)
+  QgsVectorLayer *closed = nullptr;
+  for ( QgsVectorLayer *vl : std::as_const( mManagedSessions ) )
+  {
+    if ( vl && vl->id() == id )
+    {
+      closed = vl;
+      break;
+    }
+  }
+  const bool wasActive = mEditLayer && mEditLayer->id() == id;
+  if ( !wasActive && !closed )
     return;
-  for (const auto &connection : mHighlightConnections)
-    disconnect(connection);
-  mHighlightConnections.clear();
-  mEditHighlight.reset();
-  if (saved && mUndoStatus && !m_saveSummary.isEmpty())
-    mUndoStatus->showMessage(tr("已保存「%1」：%2").arg(mEditLayer->name(), m_saveSummary), 8000);
-  mEditLayer = nullptr;
-  installTool(nullptr);
-  uncheckTools();
-  emit editingStopped(id, saved);
+  QString closedName = wasActive ? mEditLayer->name() : ( closed ? closed->name() : id );
+  if ( closed )
+    mManagedSessions.remove( closed );
+  if ( wasActive )
+  {
+    for ( const auto &connection : mHighlightConnections )
+      disconnect( connection );
+    mHighlightConnections.clear();
+    mEditHighlight.reset();
+    if ( saved && mUndoStatus && !m_saveSummary.isEmpty() )
+      mUndoStatus->showMessage( tr( "已保存「%1」：%2" ).arg( closedName, m_saveSummary ), 8000 );
+    mEditLayer = nullptr;
+    installTool( nullptr );
+    uncheckTools();
+  }
+  emit editingStopped( id, saved );
   refreshCombo();
   updateActionStates();
 }
 
 bool PaleoEditingToolbar::saveEditing()
 {
-  QgsVectorLayer *layer = mEditLayer;
+  if ( mJournal )
+    mJournal->flush();
+  QgsVectorLayer *layer = mEditLayer ? mEditLayer.data() : ( isManagedSession( currentLayer() ) ? currentLayer() : nullptr );
   if ( !layer || !layer->isEditable() )
   {
     emit editRefused( tr( "当前没有进行中的编辑会话" ) );
@@ -815,86 +911,22 @@ bool PaleoEditingToolbar::saveEditing()
 
   const QString id = layer->id();
   QString err;
-  const bool ok = mEditingService ? mEditingService->commitEdit( layer, &err )
-                                  : layer->commitChanges();
+  const bool ok = mEditingService ? mEditingService->commitEdit( layer, &err ) : layer->commitChanges();
   if ( !ok )
   {
-    // Provider refused the commit: KEEP the session (the user may fix and
-    // retry or roll back); only a rollBack stops with saved=false.
     emit editRefused( mEditingService ? err : tr( "提交图层 %1 的编辑失败" ).arg( layer->name() ) );
     return false;
   }
 
-  finishSession(id, true);
+  finishSession( id, true );
   return true;
-}
-
-void PaleoEditingToolbar::finalizeSession( const QString &reason )
-{
-  QgsVectorLayer *layer = mEditLayer;
-  if ( !layer || !layer->isEditable() )
-    return; // 无会话（或会话已在外部结束）：幂等
-
-  const QString id = layer->id();
-  QString err;
-  bool saved = mEditingService ? mEditingService->commitEdit( layer, &err )
-                               : layer->commitChanges();
-  if ( !saved )
-  {
-    // Provider 拒绝提交：工程边界上不能保留会话——回滚兜底（错误经 reason 上报）。
-    saved = false;
-    if ( !( mEditingService ? mEditingService->rollbackEdit( layer ) : layer->rollBack() ) )
-      emit editRefused( tr( "回滚图层 %1 失败" ).arg( layer->name() ) );
-  }
-
-  finishSession(id, saved);
-  emit editRefused( reason.arg( saved ? tr( "已提交" ) : tr( "已放弃" ) ) );
-}
-
-void PaleoEditingToolbar::watchProject( QgsProject *project )
-{
-  QgsProject *watched = project ? project : QgsProject::instance();
-  if ( mWatchedProject == watched )
-    return;
-  if ( mWatchedProject )
-  {
-    disconnect( mWatchedProject.data(),
-                qOverload<const QStringList &>( &QgsProject::layersWillBeRemoved ), this, nullptr );
-    disconnect( mWatchedProject.data(), &QgsProject::cleared, this, nullptr );
-  }
-  mWatchedProject = watched;
-  if ( !watched )
-    return;
-
-  // 编辑层即将被移除（含 clear()/切工程 的移除波）：先收尾会话——此时图层
-  // 对象仍活着，提交窗口还在；拖到析构就只能是静默丢缓冲。
-  connect( watched, qOverload<const QStringList &>( &QgsProject::layersWillBeRemoved ), this,
-           [this]( const QStringList &ids ) {
-             if ( !mEditLayer || !ids.contains( mEditLayer->id() ) )
-               return;
-             finalizeSession( tr( "编辑图层被移除：编辑%1" ) );
-           } );
-  // clear() 收尾波（layersWillBeRemoved 已处理会话；这里只清残余状态）。
-  connect( watched, &QgsProject::cleared, this, [this] {
-    if ( !mEditLayer )
-    {
-      updateActionStates();
-      return;
-    }
-    const QString id = mEditLayer->id();
-    mEditLayer = nullptr; // 缓冲随层析构丢弃
-    installTool( nullptr );
-    uncheckTools();
-    emit editingStopped( id, false );
-    emit editRefused( tr( "工程已清空：编辑已丢弃" ) );
-    refreshCombo();
-    updateActionStates();
-  } );
 }
 
 bool PaleoEditingToolbar::cancelEditing()
 {
-  QgsVectorLayer *layer = mEditLayer;
+  if ( mJournal )
+    mJournal->flush();
+  QgsVectorLayer *layer = mEditLayer ? mEditLayer.data() : ( isManagedSession( currentLayer() ) ? currentLayer() : nullptr );
   if ( !layer || !layer->isEditable() )
   {
     emit editRefused( tr( "当前没有进行中的编辑会话" ) );
@@ -902,98 +934,13 @@ bool PaleoEditingToolbar::cancelEditing()
   }
 
   const QString id = layer->id();
-  const bool ok = mEditingService ? mEditingService->rollbackEdit( layer )
-                                  : layer->rollBack();
+  const bool ok = mEditingService ? mEditingService->rollbackEdit( layer ) : layer->rollBack();
   if ( !ok )
   {
     emit editRefused( tr( "回滚图层 %1 失败" ).arg( layer->name() ) );
     return false;
   }
 
-  finishSession(id, false);
+  finishSession( id, false );
   return true;
-}
-
-void PaleoEditingToolbar::buildDeleteSelectionAction() {
-  auto *menu = new QMenu(mToolBar);
-  mDeleteSelection = menu->addAction(QString());
-  mDeleteSelection->setObjectName(QStringLiteral("deleteSelectedFeatures"));
-  mActionDeleteFeatures->setMenu(menu);
-  if (auto *button = qobject_cast<QToolButton *>(mToolBar->widgetForAction(mActionDeleteFeatures)))
-    button->setPopupMode(QToolButton::MenuButtonPopup);
-  connect(mDeleteSelection, &QAction::triggered, this, [this] {
-    auto *layer = currentLayer();
-    if (!layer || !mActionDeleteFeatures->isEnabled() || !allowMutation()) return;
-    const auto ids = layer->selectedFeatureIds();
-    if (ids.isEmpty() || !startEditing() || currentLayer() != layer || layer->selectedFeatureIds() != ids) return;
-    layer->beginEditCommand(tr("删除所选要素"));
-    if (!layer->deleteFeatures(ids)) {
-      layer->destroyEditCommand();
-      emit editRefused(tr("删除所选要素失败"));
-      return;
-    }
-    layer->endEditCommand();
-    emit featureEdited(layer->id());
-  });
-}
-
-void PaleoEditingToolbar::updateDeleteSelectionAction() {
-  auto *layer = currentLayer();
-  const auto count = layer ? layer->selectedFeatureCount() : 0;
-  mDeleteSelection->setText(tr("删除所选 %1 项").arg(count));
-  mDeleteSelection->setEnabled(mActionDeleteFeatures->isEnabled() && count > 0);
-  mDeleteSelection->setToolTip(!mActionDeleteFeatures->isEnabled() ? mActionDeleteFeatures->toolTip() :
-                              count ? tr("删除所选要素") : tr("请先在当前图层选择要素"));
-}
-
-void PaleoEditingToolbar::buildAddFeatureControl()
-{
-  // Geometry-specific capture actions share a single menu button.
-  mActionAddFeature = new QAction( PaleoIcons::qgisTheme( QStringLiteral( "mActionAdd.svg" ) ),
-                                   tr( "添加" ), this );
-  const QString addHint = tr( "添加要素：点 / 线 / 面" );
-  mActionAddFeature->setProperty( "hint", addHint );
-  mActionAddFeature->setToolTip( addHint );
-  QMenu *addMenu = new QMenu( mToolBar );
-  auto newCaptureAction = [this, addMenu]( const QString &text, const QString &hint,
-                                         const QString &iconName ) -> QAction * {
-    QAction *a = new QAction( PaleoIcons::qgisTheme( iconName ), text, this );
-    a->setProperty( "hint", hint );
-    a->setToolTip( hint );
-    a->setCheckable( true );
-    addMenu->addAction( a );
-    return a;
-  };
-  mActionAddPoint = newCaptureAction( tr( "添加点" ), tr( "单击添加点；Esc 结束工具" ),
-                                      QStringLiteral( "mActionCapturePoint.svg" ) );
-  mActionAddLine = newCaptureAction( tr( "添加线" ), tr( "左键添加节点，右键完成线；Esc 结束工具" ),
-                                     QStringLiteral( "mActionCaptureLine.svg" ) );
-  mActionAddPolygon = newCaptureAction( tr( "添加面" ), tr( "左键添加节点，右键完成面；Esc 结束工具" ),
-                                        QStringLiteral( "mActionCapturePolygon.svg" ) );
-  // 菜单挂在动作上：宿主（ribbon「要素编辑」组）用同一颗动作建按钮时也带
-  // 点/线/面下拉。
-  mActionAddFeature->setMenu( addMenu );
-  addMenu->setToolTipsVisible( true );
-  mActionAddFeature->setCheckable( true );
-  connect( mCanvas, &QgsMapCanvas::mapToolSet, this, [this]( QgsMapTool *tool, QgsMapTool * ) {
-    QAction *active = tool ? tool->action() : nullptr;
-    for ( QAction *action : { mActionSelect, mActionAddPoint, mActionAddLine,
-                              mActionAddPolygon, mActionReshape, mActionMove,
-                              mActionSplitFeature, mActionAddRing,
-                              mActionDeleteFeatures, mActionVertexEdit, mActionSplitFacies, mActionPaintFacies } )
-      action->setChecked( action == active );
-    const bool capture = active == mActionAddPoint || active == mActionAddLine || active == mActionAddPolygon;
-    mActionAddFeature->setChecked( capture );
-    mActionAddFeature->setText( capture ? active->text() : tr( "添加" ) );
-  } );
-  QToolButton *addButton = new QToolButton( mToolBar );
-  addButton->setDefaultAction( mActionAddFeature );
-  addButton->setMenu( addMenu );
-  addButton->setPopupMode(QToolButton::MenuButtonPopup);
-  connect(mActionAddFeature, &QAction::triggered, this, [this] {
-    for (auto *action : {mActionAddPoint, mActionAddLine, mActionAddPolygon})
-      if (action->isEnabled()) { action->trigger(); break; }
-  });
-  addButton->setToolButtonStyle( Qt::ToolButtonTextUnderIcon );
-  mToolBar->addWidget( addButton );
 }

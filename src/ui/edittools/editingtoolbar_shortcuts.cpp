@@ -1,9 +1,9 @@
 // 层：视图
 // PaleoEditingToolbar：画布撤销/重做快捷键（file-budget 拆分自 editingtoolbar.cpp）。
 #include "editingtoolbar.h"
+#include "../../qgis/editgesturejournal.h"
 #include "../../qgis/qgissnappingservice.h"
 #include "../../qgis/qgistopologyguard.h"
-#include "../../qgis/topologygesture.h"
 #include "../shortcuts/shortcutcatalog.h"
 #include <QAction>
 #include <QSettings>
@@ -128,8 +128,8 @@ PaleoUndoTarget PaleoEditingToolbar::canvasUndoTarget()
 
 PaleoUndoStep PaleoEditingToolbar::describeCanvasUndo( bool undo ) const
 {
-  if ( mUndoStack )
-    if ( const auto step = QgisTopologyGesture::describe( mUndoStack->layer(), undo ) )
+  if ( mJournal && mUndoStack )
+    if ( const auto step = mJournal->peek( mUndoStack->layer(), undo ) )
       return { step->available, step->text };
   if ( mUndoStack && ( undo ? mUndoStack->canUndo() : mUndoStack->canRedo() ) )
     return { true, undo ? mUndoStack->undoText() : mUndoStack->redoText() };
@@ -138,10 +138,12 @@ PaleoUndoStep PaleoEditingToolbar::describeCanvasUndo( bool undo ) const
 
 bool PaleoEditingToolbar::stepCanvasUndo( bool undo )
 {
-  if ( mUndoStack && QgisTopologyGesture::describe( mUndoStack->layer(), undo ) )
+  if ( mJournal )
+    mJournal->flush();
+  if ( mJournal && mUndoStack && mJournal->describe( mUndoStack->layer(), undo ) )
   {
     QString reason;
-    const bool done = QgisTopologyGesture::step( mUndoStack->layer(), undo, &reason );
+    const bool done = mJournal->step( mUndoStack->layer(), undo, &reason );
     if ( !done && !reason.isEmpty() ) emit editRefused( reason );
     refreshUndoActions();
     return done;

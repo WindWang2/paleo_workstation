@@ -3332,7 +3332,12 @@ class TestUiShell : public QObject
 
       // #1650 核心回归：用户驱动深度域切换 → 按 sec-north 写回（修复前
       // 独立标签根本没接持久化信号，编辑关闭即静默丢失）。
+      // 用户路径同口径：TVD 菜单动作处理器 = setDepthDomain + emit
+      // depthDomainChanged（动作在 aboutToShow 里重建，offscreen 不便弹
+      // 菜单；程序化 setDepthDomain 本身不发信号，正是恢复不写回的契约，
+      // 因此这里复刻用户处理器的两步）。
       qRegisterMetaType<wellsection::DepthDomain>();
+      tabPanel->setDepthDomain(wellsection::DepthDomain::TVD);
       QVERIFY(QMetaObject::invokeMethod(tabPanel, "depthDomainChanged",
                                         Q_ARG(wellsection::DepthDomain, wellsection::DepthDomain::TVD)));
       QCoreApplication::processEvents();

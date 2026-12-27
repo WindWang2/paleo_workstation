@@ -733,3 +733,29 @@ bool SattrVolumeReader::extractTimePlanes(const std::vector<int> &sIdx,
     }
   }
   return true;
+}
+
+bool SattrVolumeReader::readCell(int ilIdx, int xlIdx, int sIdx, float *out,
+                                 QString *error)
+{
+  if (!isOpen() || !out)
+  {
+    setError(error, QStringLiteral("SATV 读端未打开"));
+    return false;
+  }
+  if (ilIdx < 0 || ilIdx >= info_.nIl || xlIdx < 0 || xlIdx >= info_.nXl ||
+      sIdx < 0 || sIdx >= info_.nS)
+  {
+    setError(error, QStringLiteral("SATV 单元索引越界（%1,%2,%3）").arg(ilIdx).arg(xlIdx).arg(sIdx));
+    return false;
+  }
+  if (!readBlock(ilIdx / info_.blockIl, error))
+    return false;
+  const int localIl = ilIdx - (ilIdx / info_.blockIl) * info_.blockIl;
+  const std::size_t traceLen = std::size_t(info_.nXl) * info_.nS;
+  *out = blockScratch_[std::size_t(localIl) * traceLen + std::size_t(xlIdx) * info_.nS +
+                       std::size_t(sIdx)];
+  return true;
+}
+
+} // namespace paleo::sattr

@@ -323,7 +323,7 @@ struct SourceSinkNativeSession::Impl
 
   void ensureUniqueIdsBeforeSave(QgsVectorLayer *vl, bool isSink)
   {
-    if (!vl || !vl->isEditable())
+    if (internalWrite || !vl || !vl->isEditable())
       return;
     const int idIdx = vl->fields().indexOf(QStringLiteral("feature_id"));
     if (idIdx < 0)
@@ -915,7 +915,6 @@ paleo::VoidResult SourceSinkNativeSession::flushToGpkg(bool keepEditable)
       return paleo::VoidResult::error(QStringLiteral("sourcesink.flush_transaction_unavailable"),
           QStringLiteral("源汇双层提交无法建立受控的同一数据库事务，已拒绝写入以避免源/汇撕裂"));
   }
-  for (QgsVectorLayer *layer : layersToCommit) m_impl->ensureUniqueIdsBeforeSave(layer, layer == sinks);
   // 失败时 provider 可能已清空 edit buffer；先按全字段快照捕获，事务回滚后恢复。
   const LayerEditSnapshot beforeSources = captureLayerEditSnapshot(sources);
   const LayerEditSnapshot beforeSinks = captureLayerEditSnapshot(sinks);
@@ -977,36 +976,20 @@ bool SourceSinkNativeSession::canUndoSources() const
 bool SourceSinkNativeSession::canUndoSinks() const
 { return isAttached() && m_impl->sinksLayer->undoStack() && m_impl->sinksLayer->undoStack()->canUndo(); }
 
-bool SourceSinkNativeSession::undoSources()
-{
-  if (!canUndoSources())
-    return false;
-  m_impl->sourcesLayer->undoStack()->undo();
-  m_impl->sourcesLayer->triggerRepaint();
-  return true;
+bool SourceSinkNativeSession::undoSources() {
+  if (!canUndoSources()) return false;
+  m_impl->sourcesLayer->undoStack()->undo(); m_impl->sourcesLayer->triggerRepaint(); return true;
 }
-
-bool SourceSinkNativeSession::undoSinks()
-{
-  if (!canUndoSinks())
-    return false;
-  m_impl->sinksLayer->undoStack()->undo();
-  m_impl->sinksLayer->triggerRepaint();
-  return true;
+bool SourceSinkNativeSession::undoSinks() {
+  if (!canUndoSinks()) return false;
+  m_impl->sinksLayer->undoStack()->undo(); m_impl->sinksLayer->triggerRepaint(); return true;
 }
-
-bool SourceSinkNativeSession::setActiveLayerForCapture(bool sinksLayer)
-{
-  if (!isAttached() || !m_impl->canvasCtl)
-    return false;
+bool SourceSinkNativeSession::setActiveLayerForCapture(bool sinksLayer) {
+  if (!isAttached() || !m_impl->canvasCtl) return false;
   QgsMapCanvas *canvas = m_impl->canvasCtl->canvasIfCreated();
-  if (!canvas)
-    return false;
   QgsVectorLayer *target = sinksLayer ? m_impl->sinksLayer.data() : m_impl->sourcesLayer.data();
-  if (!target)
-    return false;
-  canvas->setCurrentLayer(target);
-  return true;
+  if (!canvas || !target) return false;
+  canvas->setCurrentLayer(target); return true;
 }
 
 } // namespace SourceSink

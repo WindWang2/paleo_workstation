@@ -88,7 +88,7 @@ QgsFeature makeSinkSessionFeature(QgsVectorLayer *layer, const SinkFeature &sink
   setFieldIfPresent(feature, "note", sink.note);
   setFieldIfPresent(feature, "fill_hex", sink.fillColorHex);
   setFieldIfPresent(feature, "stroke_hex", sink.strokeColorHex);
-  applySinkOriginToFeature(feature, sink.origin);
+  qgis_detail::applySinkOriginToFeature(feature, sink.origin);
   const bool asMulti = QgsWkbTypes::isMultiType(layer->wkbType());
   feature.setGeometry(qgis_detail::sinkPartsToQgsGeometry(effectiveSinkParts(sink), asMulti));
   return feature;

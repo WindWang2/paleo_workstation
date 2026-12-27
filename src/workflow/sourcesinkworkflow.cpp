@@ -60,38 +60,24 @@ void SourceSinkWorkflow::bindProject( DataCatalog *catalog, const QString &proje
   emit documentChanged();
 }
 
-paleo::VoidResult SourceSinkWorkflow::setReadOnly( bool readOnly )
-{
+paleo::VoidResult SourceSinkWorkflow::setReadOnly( bool readOnly ) {
   const bool wasReadOnly = isReadOnly();
   m_readOnly = readOnly;
-  if ( m_nativeSession )
-  {
+  if ( m_nativeSession ) {
     const paleo::VoidResult r = m_nativeSession->setReadOnly( isReadOnly() );
-    if ( !r )
-    {
-      // 刷盘失败时图层无法真正锁定为只读：回退工作流只读意图，保持三者一致。
-      m_readOnly = !readOnly;
-      emit statusMessage( r.message() );
-      return r;
+    if ( !r ) {
+      m_readOnly = !readOnly; emit statusMessage( r.message() ); return r;
     }
   }
-  if ( wasReadOnly && !isReadOnly() && m_hasDocument && !m_workingCopyPath.isEmpty() )
-  {
-    if ( SourceSinkStore::needsWorkingCopyUpgrade( m_workingCopyPath ) )
-    {
-      if ( m_nativeSession && m_nativeSession->isAttached() )
-        m_nativeSession->detach( false );
-      if ( upgradeWorkingCopyIfNeeded() && m_autoSyncLayers )
-        (void)syncWorkingCopyToLayers();
-    }
+  if ( wasReadOnly && !isReadOnly() && m_hasDocument && !m_workingCopyPath.isEmpty() &&
+       SourceSinkStore::needsWorkingCopyUpgrade( m_workingCopyPath ) ) {
+    if ( m_nativeSession && m_nativeSession->isAttached() ) m_nativeSession->detach( false );
+    if ( upgradeWorkingCopyIfNeeded() && m_autoSyncLayers ) (void)syncWorkingCopyToLayers();
   }
   return paleo::VoidResult::ok( {} );
 }
-
 bool SourceSinkWorkflow::isReadOnly() const
-{
-  return m_readOnly || ( m_catalog != nullptr && m_catalog->refusesWrites() );
-}
+{ return m_readOnly || ( m_catalog != nullptr && m_catalog->refusesWrites() ); }
 
 bool SourceSinkWorkflow::hasFramework() const
 {

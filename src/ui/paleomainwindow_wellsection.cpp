@@ -547,8 +547,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
     if (band)
       band->flashWell(id);
   });
-  wireWellSectionDockFootprintLifecycle(this, m_wellSectionDock, panel, band,
-                                        [this] { refreshWellSectionDataTreeAndFootprints(); });
+  wireWellSectionDockFootprintLifecycle(this, m_wellSectionDock, panel, band, [this] { refreshWellSectionDataTreeAndFootprints(); });
   // 图片锚双击（方向 79）：预览 + 深度输入 → catalog 就地更新（updateVersionExtra
   // 通道，审计进 #history）；changed() 的防抖重载链让剖面随新锚深重摆。
   connect(panel, &WellSectionPanel::imageAnchorEditRequested, this,

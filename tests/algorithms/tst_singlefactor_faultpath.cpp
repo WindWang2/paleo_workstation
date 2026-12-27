@@ -66,7 +66,7 @@ void SingleFactorFaultPathTests::detourAddsTravelInsteadOfDropping()
 void SingleFactorFaultPathTests::noObstacleMeansEuclidean()
 {
   const std::vector<Point2> wells{ { 2, 5 }, { 8, 5 } };
-  const FaultPathMetric metric( wells, {} );
+  const FaultPathMetric metric( wells, std::span<const FaultLine>{} );
   QVERIFY( !metric.hasDetourNodes() );
   const std::vector<double> d = metric.distances( v( { { 4, 5 }, { 8, 6 } } ) );
   QVERIFY( std::abs( d[0] - 2.0 ) <= 1e-12 );

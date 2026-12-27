@@ -211,9 +211,9 @@ src/algorithms/singlefactor/fieldcontours.cpp:file:1305
 src/algorithms/singlefactor/fieldcontours.cpp:fn:buildMesh:203
 src/algorithms/singlefactor/localdirectionalgorithm.cpp:file:1382
 src/algorithms/singlefactor/localdirectionalgorithm.cpp:fn:processAlgorithm:325
-src/algorithms/singlefactor/localidw.cpp:file:1303
+src/algorithms/singlefactor/localidw.cpp:file:1298
 src/algorithms/singlefactor/localidw.cpp:fn:evaluateBatch:442
-src/algorithms/singlefactor/localidw.cpp:fn:evaluateLocalIdw:297
+src/algorithms/singlefactor/localidw.cpp:fn:evaluateLocalIdw:294
 src/algorithms/singlefactor/structural.cpp:fn:buildStructuralSurface:437
 src/algorithms/singlefactor/structuralalgorithm.cpp:fn:processAlgorithm:527
 src/algorithms/stratgrid/objectmodel.cpp:fn:placeObjects:221

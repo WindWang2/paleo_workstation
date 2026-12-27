@@ -41,7 +41,6 @@ src/ui/pages/mappingworkbenchpage_references.cpp 1
 src/ui/pages/pageshared.h 1
 src/ui/pages/stratigraphysectionview.cpp 2
 src/ui/pages/validatepage.cpp 1
-src/ui/pages/wellattachmentpanel.cpp 2
 src/ui/paleoemptystate.cpp 1
 src/ui/paleomainwindow_docks.cpp 1
 src/ui/paleostartupscreen.cpp 1

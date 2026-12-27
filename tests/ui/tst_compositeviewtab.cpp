@@ -222,6 +222,7 @@ private slots:
       QWidget *widget() const override { return const_cast<FakeDirtyView *>(this); }
       DataItemRef primaryItem() const override { return {}; }
       paleo::VoidResult bindPrimary(const DataItemRef &) override { return paleo::VoidResult::ok({}); }
+      QList<DataItemRef> boundItems() const override { return {}; }
       QString title() const override { return m_id; }
       bool isDirty() const override { return !allowClose; }
       bool mayClose() override { ++mayCloseCalls; return allowClose; }

@@ -2542,9 +2542,9 @@ class TestWellSectionUi : public QObject
       hooks.createFence = [](QWidget *parent) {
         WellSectionFenceWidget::Params p;
         p.choices = {
-            {QStringLiteral("W1"), QStringLiteral("W1"), true, 0.0, 0.0, {}},
-            {QStringLiteral("W2"), QStringLiteral("W2"), true, 100.0, 0.0, {}},
-            {QStringLiteral("W3"), QStringLiteral("W3"), true, 100.0, 100.0, {}},
+            {QStringLiteral("W1"), QStringLiteral("W1"), true, 0.0, 0.0, {}, QStringLiteral("EPSG:4326")},
+            {QStringLiteral("W2"), QStringLiteral("W2"), true, 100.0, 0.0, {}, QStringLiteral("EPSG:4326")},
+            {QStringLiteral("W3"), QStringLiteral("W3"), true, 100.0, 100.0, {}, QStringLiteral("EPSG:4326")},
         };
         auto *w = new WellSectionFenceWidget(p, parent);
         w->setSections({{QStringLiteral("W1"), QStringLiteral("W2")},
@@ -2559,12 +2559,39 @@ class TestWellSectionUi : public QObject
         QCOMPARE(fps.size(), 1);
         QCOMPARE(fps.first().footprintId, QStringLiteral("fence_lines"));
         QCOMPARE(fps.first().geometryKind, CompanionGeometryKind::Polyline);
+        QCOMPARE(fps.first().crsWktOrAuthId, QStringLiteral("EPSG:4326"));
         QCOMPARE(fps.first().features.size(), 2);
         QCOMPARE(fps.first().features.at(0).vertices.size(), 2);
         QCOMPARE(fps.first().features.at(1).vertices.size(), 2);
         QCOMPARE(fps.first().features.at(0).attributes.value(QStringLiteral("paleo_object_kind")).toString(),
                  QString::fromLatin1(DataItemKinds::kWellSection));
       }
+      QVERIFY(hub.footprintsForChannel(LinkageChannel::A).isEmpty());
+    }
+
+    void wellSectionViewFootprintPropagatesCrsAndRejectsMixedCrs() {
+      using namespace paleo::workspace;
+      ViewLinkageHub hub;
+      WellSectionViewHooks hooks;
+      hooks.linkageHub = &hub;
+      WellSectionView view(QStringLiteral("ws-crs-test"), hooks);
+      QVERIFY(view.panel() != nullptr);
+
+      wellsection::Well w1;
+      w1.id = QStringLiteral("W1"); w1.name = QStringLiteral("W1");
+      w1.x = 116.3; w1.y = 39.9; w1.crs = QStringLiteral("EPSG:4326");
+      wellsection::Well w2;
+      w2.id = QStringLiteral("W2"); w2.name = QStringLiteral("W2");
+      w2.x = 116.4; w2.y = 39.95; w2.crs = QStringLiteral("EPSG:4326");
+      view.panel()->setSection({w1, w2});
+      view.publishCompanionFootprint();
+      const auto fps = hub.footprintsForChannel(LinkageChannel::A);
+      QCOMPARE(fps.size(), 1);
+      QCOMPARE(fps.first().crsWktOrAuthId, QStringLiteral("EPSG:4326"));
+
+      w2.crs = QStringLiteral("EPSG:32650");
+      view.panel()->setSection({w1, w2});
+      view.publishCompanionFootprint();
       QVERIFY(hub.footprintsForChannel(LinkageChannel::A).isEmpty());
     }
 };

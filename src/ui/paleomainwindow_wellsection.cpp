@@ -192,7 +192,7 @@ QVector<WellSectionPanel::WellChoice> toChoices(const QVector<WellSectionWorkflo
   QVector<WellSectionPanel::WellChoice> out;
   out.reserve(choices.size());
   for (const auto &choice : choices)
-    out.push_back({choice.id, choice.name, choice.hasCoordinates, choice.x, choice.y, choice.alignmentStatus});
+    out.push_back({choice.id, choice.name, choice.hasCoordinates, choice.x, choice.y, choice.alignmentStatus, choice.crs});
   return out;
 }
 
@@ -751,8 +751,7 @@ bool PaleoMainWindow::resolveWellSectionEdits(bool *discardChosen)
       const QString sid = !view->boundSectionId().isEmpty()
                               ? view->boundSectionId()
                               : (!fallbackSid.isEmpty() ? fallbackSid : QString::fromLatin1(kSectionId));
-      QString err;
-      if (!writeWellSectionEdits(view->panel(), sid, &err))
+      if (!writeWellSectionEdits(view->panel(), sid).hasValue())
         return false;
       view->setEditsDirty(false);
       if (!docId.isEmpty())

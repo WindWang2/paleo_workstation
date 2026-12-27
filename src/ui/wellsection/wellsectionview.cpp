@@ -316,13 +316,24 @@ void WellSectionView::publishCompanionFootprint() {
   }
   QVector<QPointF> points;
   QStringList wellIds;
+  QString crsSpec;
+  bool mixedCrs = false;
   for (const wellsection::Well &w : m_panel->wells()) {
     if (w.hasCoordinates() && std::isfinite(w.x) && std::isfinite(w.y)) {
       points.append(QPointF(w.x, w.y));
       wellIds.append(w.id);
+      const QString wCrs = w.crs.trimmed();
+      if (!wCrs.isEmpty()) {
+        if (crsSpec.isEmpty())
+          crsSpec = wCrs;
+        else if (crsSpec.compare(wCrs, Qt::CaseInsensitive) != 0)
+          mixedCrs = true;
+      }
     }
   }
-  if (points.size() < 2) {
+  if (points.size() < 2 || mixedCrs) {
+    if (mixedCrs)
+      qWarning("WellSectionView::publishCompanionFootprint: mixed well CRS detected, skipping footprint");
     m_hooks.linkageHub->removeFootprint(m_instanceId, QStringLiteral("well_section_line"));
     return;
   }
@@ -344,6 +355,7 @@ void WellSectionView::publishCompanionFootprint() {
   fp.visualState = m_visualState;
   fp.channel = m_channel;
   fp.geometryKind = CompanionGeometryKind::Polyline;
+  fp.crsWktOrAuthId = crsSpec;
   fp.strokeWidthMm = (m_visualState == CompanionVisualState::Active) ? 0.9 : 0.6;
   fp.dashed = (m_visualState == CompanionVisualState::ReferenceVisible);
   fp.snappable = true;

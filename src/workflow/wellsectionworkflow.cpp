@@ -195,7 +195,7 @@ WellSectionWorkflow::wellChoices() const {
                    usableCoords(w) ? w.surfaceX : qQNaN(),
                    usableCoords(w) ? w.surfaceY : qQNaN(),
                    readiness.value(w.id).tdUsable?tr("有可用时深；叠加仍校验地震基准"):
-                   readiness.value(w.id).hasTimeDepth?tr("有时深；时间对齐不可用，MD 井道可显示"):tr("无时深；MD 井道可显示")});
+                   readiness.value(w.id).hasTimeDepth?tr("有时深；时间对齐不可用，MD 井道可显示"):tr("无时深；MD 井道可显示"), w.coordinateSystem.trimmed()});
   return out;
 }
 
@@ -258,8 +258,8 @@ int WellSectionWorkflow::request(const QStringList &wellIds,
     well.id = pw->id;
     well.name = pw->name;
     if (usableCoords(*pw)) {
-      well.x = pw->surfaceX;
-      well.y = pw->surfaceY;
+      well.x = pw->surfaceX; well.y = pw->surfaceY;
+      well.crs = pw->coordinateSystem.trimmed();
     }
     // 缺 KB（NaN）原样带上。真实 KB 为 0 是海平面，同样原样拷贝。
     well.kb = pw->kb;

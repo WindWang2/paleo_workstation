@@ -808,8 +808,16 @@ QVector<WellSectionFenceWidget::SectionPath> WellSectionFenceWidget::sectionPath
         path.wellIds = m_wellIds.at(i);
         for (const QString &wid : path.wellIds) {
             const auto *c = byId.value(wid, nullptr);
-            if (c && c->hasCoordinates && std::isfinite(c->x) && std::isfinite(c->y))
+            if (c && c->hasCoordinates && std::isfinite(c->x) && std::isfinite(c->y)) {
                 path.points.append(QPointF(c->x, c->y));
+                const QString wCrs = c->crs.trimmed();
+                if (!wCrs.isEmpty()) {
+                    if (path.crs.isEmpty())
+                        path.crs = wCrs;
+                    else if (path.crs.compare(wCrs, Qt::CaseInsensitive) != 0)
+                        path.hasMixedCrs = true;
+                }
+            }
         }
         out.append(std::move(path));
     }

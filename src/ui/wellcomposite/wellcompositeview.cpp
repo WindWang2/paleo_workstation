@@ -341,8 +341,9 @@ void WellCompositeView::publishCompanionFootprint() {
   QString wellId;
   QString wellName;
   QPointF pt;
+  QString crsSpec;
   const bool ok = m_hooks.resolveWellLocation &&
-                  m_hooks.resolveWellLocation(m_primaryItem, &wellId, &wellName, &pt) &&
+                  m_hooks.resolveWellLocation(m_primaryItem, &wellId, &wellName, &pt, &crsSpec) &&
                   std::isfinite(pt.x()) && std::isfinite(pt.y());
   if (!ok) {
     m_hooks.linkageHub->removeFootprint(m_instanceId, QStringLiteral("well_anchor"));
@@ -356,6 +357,7 @@ void WellCompositeView::publishCompanionFootprint() {
   fp.sourceViewType = QString::fromLatin1(ViewTypeIds::kWellComposite);
   fp.channel = m_channel;
   fp.geometryKind = CompanionGeometryKind::Point;
+  fp.crsWktOrAuthId = crsSpec.trimmed();
   fp.snappable = true;
   CompanionFeature feat;
   feat.featureKey = wellId.isEmpty() ? m_primaryItem.id : wellId;

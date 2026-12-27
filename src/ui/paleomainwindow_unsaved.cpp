@@ -98,8 +98,7 @@ bool PaleoMainWindow::resolveCompositePaneClose(const QString & /*paneId*/, QWid
     if (choice == PaleoNotify::SaveChoice::Save) {
       const QString sid =
           wsView->boundSectionId().isEmpty() ? QStringLiteral("default") : wsView->boundSectionId();
-      QString err;
-      if (!writeWellSectionEdits(wsView->panel(), sid, &err))
+      if (!writeWellSectionEdits(wsView->panel(), sid).hasValue())
         return false;
       wsView->setEditsDirty(false);
     }

@@ -36,6 +36,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionPanel : public QWidget
       bool hasCoordinates = false;
       double x = qQNaN(), y = qQNaN(); // 井位排序（PCA）用
       QString alignmentStatus;
+      QString crs;
     };
     explicit WellSectionPanel(SelectionContext *ctx, QWidget *parent = nullptr);
     ~WellSectionPanel() override;

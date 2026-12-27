@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace
 {
@@ -123,13 +124,18 @@ bool SurveyGridGeometry::xyToInlineXline( double x, double y, int *inlineNo, int
     return false;
   }
   // R3-7：按线号步长吸附到实际存在的格线（步长 1 时与旧式 lround 逐位一致）。
-  const int inl = inlineStep > 1
-      ? p1Inline + inlineStep * static_cast<int>( std::lround( ( ci - p1Inline ) / inlineStep ) )
-      : static_cast<int>( std::lround( ci ) );
-  const int xl = xlineStep > 1
-      ? p1Xline + xlineStep * static_cast<int>( std::lround( ( cx - p1Xline ) / xlineStep ) )
-      : static_cast<int>( std::lround( cx ) );
-  if ( !inlineXlineInside( inl, xl ) )
+  // 先在 long long 域完成 round/乘加并证 int 线号域；int 乘法溢出或 Windows
+  // 32-bit long 的 lround 溢出都不能先发生（#1656）。
+  const long long inlCandidate = inlineStep > 1
+      ? static_cast<long long>( p1Inline ) +
+            static_cast<long long>( inlineStep ) * std::llround( ( ci - p1Inline ) / inlineStep )
+      : std::llround( ci );
+  const long long xlCandidate = xlineStep > 1
+      ? static_cast<long long>( p1Xline ) +
+            static_cast<long long>( xlineStep ) * std::llround( ( cx - p1Xline ) / xlineStep )
+      : std::llround( cx );
+  if ( inlCandidate < inlineMin || inlCandidate > inlineMax ||
+       xlCandidate < xlineMin || xlCandidate > xlineMax )
   {
     setReason( reason, QStringLiteral( "坐标 (%1,%2) 超出测网 [inline %3–%4 × crossline %5–%6]" )
                              .arg( x, 0, 'f', 2 )
@@ -140,6 +146,8 @@ bool SurveyGridGeometry::xyToInlineXline( double x, double y, int *inlineNo, int
                              .arg( xlineMax ) );
     return false;
   }
+  const int inl = static_cast<int>( inlCandidate );
+  const int xl = static_cast<int>( xlCandidate );
   if ( inlineNo )
     *inlineNo = inl;
   if ( xline )
@@ -249,7 +257,21 @@ bool LineCdpMap::xlineFor( int inlineNo, qint64 cdp, int *xline, QString *reason
   }
   const double xl = it->firstXline +
                     static_cast<double>( cdp - it->baseCdp ) / it->cdpPerXline;
-  const int rounded = static_cast<int>( std::lround( xl ) );
+  constexpr double kIntLow =
+      static_cast<double>( std::numeric_limits<int>::min() ) - 1.0;
+  constexpr double kIntHigh =
+      static_cast<double>( std::numeric_limits<int>::max() ) + 1.0;
+  const bool roundedRepresentable =
+      std::isfinite( xl ) && xl >= kIntLow && xl <= kIntHigh;
+  const long long roundedWide = roundedRepresentable ? std::llround( xl ) : 0;
+  if ( !roundedRepresentable ||
+       roundedWide < std::numeric_limits<int>::min() ||
+       roundedWide > std::numeric_limits<int>::max() )
+  {
+    setReason( reason, QStringLiteral( "CDP %1 不在测线 %2 的格点序列上" ).arg( cdp ).arg( inlineNo ) );
+    return false;
+  }
+  const int rounded = static_cast<int>( roundedWide );
   // 反解必须可逆：roundtrip 对不上说明该 CDP 不落在本线格点上。
   qint64 back = 0;
   if ( !cdpFor( inlineNo, rounded, &back ) || back != cdp )

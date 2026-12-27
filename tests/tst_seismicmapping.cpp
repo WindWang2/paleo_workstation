@@ -2,6 +2,7 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <limits>
 
 #include "../src/io/horizonbinner.h"
 #include "../src/domain/timedeptool.h"
@@ -366,6 +367,18 @@ private slots:
     QVERIFY( !normal.xyToInlineXline( 3e9, 0.0, &inl, &xl, &reason ) );
     QCOMPARE( inl, 777 );
     QCOMPARE( xl, 888 );
+
+    // int 线号域的半道上沿也要先在宽整数域判定：INT_MAX+0.5 会 round 到
+    // INT_MAX+1，不能依赖 32-bit long/int 溢出的平台行为。
+    SurveyGridGeometry extreme;
+    extreme.valid = true;
+    extreme.inlineMin = extreme.xlineMin = std::numeric_limits<int>::min();
+    extreme.inlineMax = extreme.xlineMax = std::numeric_limits<int>::max();
+    extreme.a = extreme.d = 1.0;
+    const double upperHalfCell = static_cast<double>( std::numeric_limits<int>::max() ) + 0.5;
+    QVERIFY( !extreme.xyToInlineXline( 0.0, upperHalfCell, &inl, &xl, &reason ) );
+    QVERIFY( extreme.xyToInlineXline( 0.0, upperHalfCell - 1.0, &inl, &xl, &reason ) );
+    QCOMPARE( inl, std::numeric_limits<int>::max() );
   }
 
   void capturedWellRouteExtendsSnappedEndsAndPreservesFreeVertices() {

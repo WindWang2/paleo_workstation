@@ -48,8 +48,6 @@
 #include "layers/layerpropertiesdialog.h"
 #include "pages/constraintpage.h"
 #include "pages/pageshared.h"
-#include "pages/stratigraphypage.h"
-#include "../workflow/stratigraphyworkflow.h"
 #include "../linkage/selectioncontext.h"
 #include <QFrame>
 #include <QTabBar>
@@ -804,9 +802,18 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   setupWorkspaceDockHost(visualizations, visualLayout);
   m_impl->m_centerStack->addWidget(visualizations);
 
-  if (m_impl->m_stratigraphy) {
-  m_impl->m_stratigraphyPage = new StratigraphyPage(m_impl->m_stratigraphy, m_impl->m_workspaceStack);
-  connect(m_impl->m_stratigraphy, &StratigraphyWorkflow::classificationChanged, this, [this](const QStringList &horizons) {
+  auto *corrHost = new QStackedWidget(m_impl->m_workspaceStack);
+  corrHost->setObjectName(QStringLiteral("correlationPageHost"));
+  auto *ph = new QWidget(corrHost);
+  ph->setObjectName(QStringLiteral("stratigraphyUnavailablePlaceholder"));
+  PaleoTheme::styleSurfaceContainer(ph, PaleoTheme::SurfaceRole::Surface);
+  (new QVBoxLayout(ph))->addWidget(new QLabel(tr("地层对比工作流未初始化"), ph), 1, Qt::AlignCenter);
+  corrHost->addWidget(ph);
+  corrHost->setCurrentWidget(ph);
+  m_impl->m_workspaceStack->addWidget(corrHost);
+
+  bindCommand(QStringLiteral("shell.onClassificationChanged"), [this](const QVariantMap &params) {
+    const QStringList horizons = params.value(QStringLiteral("horizons")).toStringList();
     if (auto *chips = findChild<HorizonChipBar *>()) chips->reloadHorizons();
     if (m_impl->m_subIntervalSelectorBar) {
       const QString dir = m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
@@ -821,24 +828,18 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
     }
     if (constraint) constraint->setHorizons(horizons);
     if (m_impl->m_selection && !horizons.isEmpty() && !horizons.contains(m_impl->m_selection->activeHorizon())) {
-      if (m_impl->m_layerSvc)
-      {
+      if (m_impl->m_layerSvc) {
         m_impl->m_layerSvc->setActiveHorizon(horizons.first());
         if (m_impl->m_layerSvc->activeHorizon() == horizons.first())
           m_impl->m_selection->setActiveHorizon(horizons.first());
-      }
-      else
+      } else {
         m_impl->m_selection->setActiveHorizon(horizons.first());
+      }
     }
   });
-  m_impl->m_workspaceStack->addWidget(m_impl->m_stratigraphyPage);
+
   if (m_impl->m_projectSvc) {
-    connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this, [this](const QString &path) {
-      const QString dir = QFileInfo(path).absolutePath();
-      m_impl->m_stratigraphy->setProject(dir, m_impl->m_projectSvc->isReadOnly());
-    });
     connect(m_impl->m_projectSvc, &QgisProjectService::projectAboutToClose, this, [this] {
-      m_impl->m_stratigraphy->setProject({}, false);
       if (m_impl->m_subIntervalSelectorBar)
         m_impl->m_subIntervalSelectorBar->reloadFromProject({}, {});
       if (m_impl->m_workspaceDocuments && !m_impl->m_projectSvc->projectPath().isEmpty()) {
@@ -846,12 +847,9 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
         saveViewSession(s, m_impl->m_projectSvc->projectPath(), m_impl->m_workspaceDocuments->saveSession(),
                         readRecentProjects());
       }
-      m_impl->m_workspaceDocuments->closeAll();
-    }); }
-  } else {
-    auto *ph = new QWidget(m_impl->m_workspaceStack); ph->setObjectName(QStringLiteral("stratigraphyUnavailablePlaceholder"));
-    PaleoTheme::styleSurfaceContainer(ph, PaleoTheme::SurfaceRole::Surface);
-    (new QVBoxLayout(ph))->addWidget(new QLabel(tr("地层对比工作流未初始化"), ph), 1, Qt::AlignCenter); m_impl->m_workspaceStack->addWidget(ph);
+      if (m_impl->m_workspaceDocuments)
+        m_impl->m_workspaceDocuments->closeAll();
+    });
   }
 }
 

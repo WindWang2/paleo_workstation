@@ -20,7 +20,7 @@ struct SectionPresentationOptions {
 // Exports a presentation-ready seismic section figure (PNG / SVG / PDF) with
 // header metadata, optional corner inset locator map (A—A' + North arrow + scale bar),
 // and optional bottom point-marker & zone annotation table.
-PALEO_DOMAIN_UI_SEISMIC_EXPORT paleo::VoidResult exportSectionPresentation(
+paleo::VoidResult exportSectionPresentation(
     const paleo::seismicobj::SeismicSectionObject &section,
     const paleo::seismicobj::SeismicSectionCollection &allSections,
     const QImage &sectionImage,

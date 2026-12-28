@@ -11,7 +11,7 @@ class QLabel;
 class QMenu;
 class StratigraphySectionView;
 class QBoxLayout;class QComboBox;class QLineEdit;class QDoubleSpinBox;class QCheckBox;
-class PALEO_DOMAIN_UI_WELLS_EXPORT StratigraphyPage : public QWidget {
+class StratigraphyPage : public QWidget {
  Q_OBJECT
 public:
  explicit StratigraphyPage(StratigraphyWorkflow *workflow,QWidget *parent=nullptr);

@@ -202,11 +202,37 @@ target_link_libraries(paleo_ui INTERFACE paleo_ui_wellcomposite)
 # P2i：paleo_ui_stratigraphy —— 地层对比/correlation UI 生产 STATIC 切分。
 # 叶子面板：不引入新 RESCAN。
 
+# Shell-shared stratigraphy widgets (remain in paleo_domain_ui_wells for PaleoMainWindow map toolbar & bottom tabs).
+add_library(paleo_ui_stratigraphy_shared INTERFACE)
+add_library(paleo_ui_stratigraphy_shared_obj OBJECT
+  src/ui/correlation/petrophyspanel.cpp
+  src/ui/correlation/petrophyspanel.h
+  src/ui/subintervalselectorbar.cpp
+  src/ui/subintervalselectorbar_wrap.cpp
+  src/ui/subintervalselectorbar.h
+)
+target_include_directories(paleo_ui_stratigraphy_shared_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_stratigraphy_shared_obj PUBLIC
+    paleo_ui_theme
+    paleo_ui_icons
+    paleo_ui_notify
+    paleo_ui_deps
+    paleo_services_stratigraphy
+    paleo_linkage
+    paleo_store
+    paleo_domain
+    Qt6::Widgets
+)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_stratigraphy_shared)
+
+# PR-4.1: Stratigraphy correlation page & views owned by paleo_plugin_stratigraphy;
+# tests link paleo_ui_stratigraphy INTERFACE ($<TARGET_OBJECTS:...>) directly (extra-vdb.cmake pattern).
 add_library(paleo_ui_stratigraphy INTERFACE)
 add_library(paleo_ui_stratigraphy_obj OBJECT)
+set_target_properties(paleo_ui_stratigraphy_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_ui_stratigraphy_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
 
 target_sources(paleo_ui_stratigraphy_obj PRIVATE
-  src/ui/correlation/petrophyspanel.cpp
   src/ui/pages/stratigraphypage.cpp
   src/ui/pages/stratigraphypage.h
   src/ui/pages/stratigraphypage_controls.cpp
@@ -219,33 +245,32 @@ target_sources(paleo_ui_stratigraphy_obj PRIVATE
   src/ui/pages/stratigraphypage_view.cpp
   src/ui/pages/stratigraphypage_web.cpp
   src/ui/pages/stratigraphyresultplot.cpp
-)
-
-target_sources(paleo_ui_stratigraphy_obj PRIVATE
-  src/ui/correlation/petrophyspanel.h
-  src/ui/pages/stratigraphypage.h
   src/ui/pages/stratigraphyresultplot.h
-)
-
-
-# P4b：巨库吸干
-target_sources(paleo_ui_stratigraphy_obj PRIVATE
   src/ui/sequenceframeworkcolumn.cpp
-  src/ui/sequenceframeworkpanel.cpp
-  src/ui/subintervalselectorbar.cpp
-  src/ui/subintervalselectorbar_wrap.cpp
-  src/ui/workspace/stratigraphycorrview.cpp
-)
-target_sources(paleo_ui_stratigraphy_obj PRIVATE
   src/ui/sequenceframeworkcolumn.h
+  src/ui/sequenceframeworkpanel.cpp
   src/ui/sequenceframeworkpanel.h
-  src/ui/subintervalselectorbar.h
+  src/ui/workspace/stratigraphycorrview.cpp
   src/ui/workspace/stratigraphycorrview.h
 )
 target_include_directories(paleo_ui_stratigraphy_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_stratigraphy_obj PUBLIC
     paleo_ui_wellsection_obj
+    paleo_ui_theme
+    paleo_ui_icons
+    paleo_ui_notify
+    paleo_ui_deps
+    paleo_workflow_stratigraphy_obj
+    paleo_linkage
+    paleo_services_preview
+    paleo_store
+    paleo_domain
+    Qt6::Widgets
+)
+target_sources(paleo_ui_stratigraphy INTERFACE $<TARGET_OBJECTS:paleo_ui_stratigraphy_obj>)
+target_link_libraries(paleo_ui_stratigraphy INTERFACE
+    paleo_ui_wellsection
     paleo_ui_theme
     paleo_ui_icons
     paleo_ui_notify
@@ -257,8 +282,6 @@ target_link_libraries(paleo_ui_stratigraphy_obj PUBLIC
     paleo_domain
     Qt6::Widgets
 )
-
-target_link_libraries(paleo_ui INTERFACE paleo_ui_stratigraphy)
 
 # ==== merged from cmake/extra-workflow-stratigraphy.cmake ====
 # E7 第一刀：paleo_workflow_stratigraphy —— 对比组（stratigraphy*）生产 STATIC 切分。
@@ -314,9 +337,12 @@ target_include_directories(paleo_workflow_stratigraphy_obj PUBLIC ${CMAKE_SOURCE
 # 子库只链下层：services / algorithms / io / store / domain / vendor。
 # 禁止链回 paleo_workflow（防环；C2a PaleoTheme 教训）。
 # paleo_domain：头/源 include domain/*；paleo_store：catalog/*；paleo_io：areamodel。
+set_target_properties(paleo_workflow_stratigraphy_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_workflow_stratigraphy_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
 target_link_libraries(paleo_workflow_stratigraphy_obj PUBLIC
     paleo_services_preview
     paleo_services_stratigraphy
+    paleo_services_stratigraphy_edit_obj
     paleo_services_well
     paleo_algorithms
     paleo_io
@@ -326,9 +352,20 @@ target_link_libraries(paleo_workflow_stratigraphy_obj PUBLIC
     Paleo::paleo_stratigraphy_service
     Qt6::Core
 )
-
-# 生产切分：主库 PUBLIC 链子库，经 paleo_ui → paleo_app 进入应用链接闭包。
-target_link_libraries(paleo_workflow INTERFACE paleo_workflow_stratigraphy)
+target_sources(paleo_workflow_stratigraphy INTERFACE $<TARGET_OBJECTS:paleo_workflow_stratigraphy_obj>)
+target_link_libraries(paleo_workflow_stratigraphy INTERFACE
+    paleo_services_preview
+    paleo_services_stratigraphy
+    paleo_services_stratigraphy_edit
+    paleo_services_well
+    paleo_algorithms
+    paleo_io
+    paleo_store
+    paleo_domain
+    Paleo::paleo_data_service
+    Paleo::paleo_stratigraphy_service
+    Qt6::Core
+)
 
 # ==== merged from cmake/extra-services-well.cmake ====
 # P4c：paleo_services_well —— 测井/曲线/岩相/井簇服务生产 STATIC 切分。
@@ -439,8 +476,6 @@ add_library(paleo_services_stratigraphy_obj OBJECT)
 target_sources(paleo_services_stratigraphy_obj PRIVATE
   src/services/analysisunitcontext.cpp
   src/services/stratigraphicsubintervals.cpp
-  src/services/stratigraphyediting.cpp
-  src/services/stratigraphyexport.cpp
   src/services/stratigraphymodel.cpp
   src/services/subintervalfactors.cpp
 )
@@ -448,10 +483,36 @@ target_sources(paleo_services_stratigraphy_obj PRIVATE
 target_sources(paleo_services_stratigraphy_obj PRIVATE
   src/services/analysisunitcontext.h
   src/services/stratigraphicsubintervals.h
-  src/services/stratigraphyediting.h
-  src/services/stratigraphyexport.h
   src/services/stratigraphymodel.h
   src/services/subintervalfactors.h
+)
+
+# PR-4.1: Stratigraphy edit/export services owned by paleo_plugin_stratigraphy;
+# tests link via paleo_services_stratigraphy_edit INTERFACE ($<TARGET_OBJECTS:...>).
+add_library(paleo_services_stratigraphy_edit INTERFACE)
+add_library(paleo_services_stratigraphy_edit_obj OBJECT
+  src/services/stratigraphyediting.cpp
+  src/services/stratigraphyediting.h
+  src/services/stratigraphyexport.cpp
+  src/services/stratigraphyexport.h
+)
+set_target_properties(paleo_services_stratigraphy_edit_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_services_stratigraphy_edit_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
+target_include_directories(paleo_services_stratigraphy_edit_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_services_stratigraphy_edit_obj PUBLIC
+    paleo_domain
+    paleo_store
+    paleo_io
+    paleo_algorithms
+    Qt6::Core
+)
+target_sources(paleo_services_stratigraphy_edit INTERFACE $<TARGET_OBJECTS:paleo_services_stratigraphy_edit_obj>)
+target_link_libraries(paleo_services_stratigraphy_edit INTERFACE
+    paleo_domain
+    paleo_store
+    paleo_io
+    paleo_algorithms
+    Qt6::Core
 )
 
 target_include_directories(paleo_services_stratigraphy_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)

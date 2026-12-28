@@ -3,7 +3,6 @@
 //（子页面/域接线已解耦至 paleomainwindow_attach_<domain>.cpp，严格保证类定义与 API 零变更）。
 #include "paleomainwindow.h"
 #include "paleomainwindow_impl.h"
-#include "../workflow/stratigraphyworkflow.h"
 #include "../domain/stratigraphicunit.h"
 
 #include "paleotheme_tokens.h"
@@ -545,7 +544,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   auto *stack = host ? qobject_cast<QStackedLayout *>(host->layout()) : nullptr;
   if (!stack)
     return;
-  m_impl->m_taskSvc = taskSvc; if (m_impl->m_stratigraphy) m_impl->m_stratigraphy->setTaskService(taskSvc);
+  m_impl->m_taskSvc = taskSvc;
   m_impl->m_projectStore = store; // #275：三入口（网格化/编辑分层/面运算）调用时现取 gpkg
   m_impl->m_importSvc = importSvc; // 「从工区文件夹新建」直达入口
   resolvePreviewServices(); // A-W1（#974）/#973：门面只取组装根/夹具注入

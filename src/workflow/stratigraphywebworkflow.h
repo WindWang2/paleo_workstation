@@ -18,7 +18,7 @@ namespace metadata {
 struct StratigraphyWebRecord;
 }
 
-class PALEO_DOMAIN_WORKFLOW_EXPORT StratigraphyWebWorkflow : public QObject {
+class StratigraphyWebWorkflow : public QObject {
   Q_OBJECT
 public:
   explicit StratigraphyWebWorkflow(PaleoTaskService *tasks, QObject *parent = nullptr);

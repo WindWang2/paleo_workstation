@@ -4,6 +4,7 @@
   "note": "巨库源初冻基线（paleo_ui_shell / paleo_workflow_session / paleo_services_core）。只缩不涨；刷新：python tools/check_giant_lib_sources.py --write-baseline。规则见 docs/build-gate.md。",
   "targets": {
     "paleo_ui_shell": [
+      "src/ui/chrome/contexttoolbaractions.cpp",
       "src/ui/commandactionbinder.cpp",
       "src/ui/dialogs/geologicalexportdialog.cpp",
       "src/ui/dialogs/griddingdialog.cpp",
@@ -37,12 +38,12 @@
       "src/ui/paleomainwindow_docks.cpp",
       "src/ui/paleomainwindow_errorhub.cpp",
       "src/ui/paleomainwindow_faults.cpp",
+      "src/ui/paleomainwindow_menus.cpp",
       "src/ui/paleomainwindow_pages.cpp",
       "src/ui/paleomainwindow_paleomaps.cpp",
       "src/ui/paleomainwindow_project.cpp",
       "src/ui/paleomainwindow_projectsetup.cpp",
       "src/ui/paleomainwindow_references.cpp",
-      "src/ui/paleomainwindow_ribbon.cpp",
       "src/ui/paleomainwindow_sections.cpp",
       "src/ui/paleomainwindow_seismic.cpp",
       "src/ui/paleomainwindow_shortcuts.cpp",
@@ -58,7 +59,6 @@
       "src/ui/paleomainwindow_workbench_wells.cpp",
       "src/ui/paleostartupscreen.cpp",
       "src/ui/releasepanel.cpp",
-      "src/ui/ribbonpanels.cpp",
       "src/ui/symbols/symbolpickerpanel.cpp",
       "src/ui/taskpanel.cpp",
       "src/ui/workspacefocus.cpp"

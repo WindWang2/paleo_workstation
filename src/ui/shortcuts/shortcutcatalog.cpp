@@ -39,7 +39,7 @@ const GroupRow kGroups[] = {
 };
 
 // 主窗六页的页名（页序/键序由 pagesinternal::kRibbonIds 决定，与
-// PaleoMainWindow::buildRibbon 的旧 "Ctrl+%1" 循环逐位一致）。
+// PaleoMainWindow::setupWorkbenchMenus 的旧 "Ctrl+%1" 循环逐位一致）。
 const char *pageDescription(const QString &pageId)
 {
   static const QHash<QString, const char *> descriptions = {
@@ -153,7 +153,7 @@ const BuiltRegistry &built()
 }
 void appendWorkspaceNavigation(QList<ShortcutEntry> &out, const char *mainPanel)
 {
-  // ===== 全局导航（paleomainwindow.cpp buildRibbon / attach_shell）=====
+  // ===== 全局导航（paleomainwindow.cpp setupWorkbenchMenus / attach_shell）=====
   // W5：Ctrl+1..N 直切工作流 ribbon 页（N = kRibbonIds.size()）——id 尾段 = 页 id，键序 = 页序 + 1。
   for (int i = 0; i < pagesinternal::kRibbonIds.size(); ++i)
   {
@@ -165,11 +165,11 @@ void appendWorkspaceNavigation(QList<ShortcutEntry> &out, const char *mainPanel)
     out.append(e);
   }
   out << make("main.agent.open", QKeySequence(QStringLiteral("Ctrl+J")), "main", S, "navigation",
-              QT_TRANSLATE_NOOP("PaleoShortcuts", "打开 AI Agent"), mainPanel, "src/ui/paleomainwindow_ribbon.cpp");
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "打开 AI Agent"), mainPanel, "src/ui/paleomainwindow_menus.cpp");
   out << make("main.workspace.focus", QKeySequence(Qt::Key_F8), "main", S, "navigation",
               QT_TRANSLATE_NOOP("PaleoShortcuts", "切换专注工作区"), mainPanel, "src/ui/workspacefocus.cpp");
   out << make("main.workspace.inspector", QKeySequence(QStringLiteral("Ctrl+Alt+I")), "main", S, "navigation",
-              QT_TRANSLATE_NOOP("PaleoShortcuts", "打开右侧「检查器」面板"), mainPanel, "src/ui/paleomainwindow_ribbon.cpp");
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "打开右侧「检查器」面板"), mainPanel, "src/ui/paleomainwindow_menus.cpp");
   out << make("main.document.close", QKeySequence(QKeySequence::Close), "main", S, "navigation",
               QT_TRANSLATE_NOOP("PaleoShortcuts", "关闭当前可关闭的视图页签"), mainPanel, "src/ui/paleomainwindow_shortcuts.cpp");
 }

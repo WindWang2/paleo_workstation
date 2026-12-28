@@ -195,8 +195,7 @@ endif()
 # ==== absorbed from cmake/extra-python-scripting.cmake ====
 # Python 脚本面（方向68：脚本运行服务 / JSON 行协议 / REPL 会话桥 / 控制台面板 / 结果落地通道）。
 # 契约与示例：tools/reference/scripts/README.md。
-target_sources(paleo_ui_shell_obj PRIVATE
-  src/ui/paleomainwindow_attach_python.cpp)
+# PR-3.2: paleomainwindow_attach_python.cpp -> paleo_ui_shell_workflow_obj
 
 add_paleo_test(tst_scriptrunner LIBS paleo_services MODULE services)
 target_compile_definitions(tst_scriptrunner PRIVATE

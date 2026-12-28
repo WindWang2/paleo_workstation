@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "agentnavigationadapter.h"
 #include "../linkage/selectioncontext.h"
 #include "../linkage/wellmaplink.h"
@@ -18,9 +19,9 @@ AgentNavigationAdapter *PaleoMainWindow::attachAgentNavigation(SelectionContext 
   if (auto *existing = findChild<AgentNavigationAdapter *>(
           QStringLiteral("agentNavigationAdapter")))
     return existing;
-  if (!m_previewTabs || !selection)
+  if (!m_impl->m_previewTabs || !selection)
     return nullptr;
-  auto *adapter = new AgentNavigationAdapter(m_previewTabs, selection, wellLink, this);
+  auto *adapter = new AgentNavigationAdapter(m_impl->m_previewTabs, selection, wellLink, this);
   adapter->setObjectName(QStringLiteral("agentNavigationAdapter"));
   return adapter;
 }

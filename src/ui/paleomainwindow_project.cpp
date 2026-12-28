@@ -4,6 +4,7 @@
 // （T22/§3：目录拾取 + 对话框 exec + 视图出口回调）、注入编排器接线。工程打开
 // 后的壳落地（onProjectOpened）留在本体（生命周期域）。自本体移入，逐行保持。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "../qgis/qgiseditingservice.h"
 #include "uienv_internal.h"
 
@@ -58,35 +59,35 @@ void PaleoMainWindow::runFolderImport(DataImportService *svc)
 
 FolderImportWorkflow *PaleoMainWindow::folderImportWorkflow()
 {
-  return m_folderImportWf;
+  return m_impl->m_folderImportWf;
 }
 
 void PaleoMainWindow::setFolderImportWorkflow(FolderImportWorkflow *workflow)
 {
   // #973 project-open 批：编排在组装根构造；壳接线只在本 setter 打一次。
-  if (m_folderImportWf == workflow)
+  if (m_impl->m_folderImportWf == workflow)
     return;
-  if (m_folderImportWf)
-    m_folderImportWf->disconnect(this);
-  m_folderImportWf = workflow;
-  if (!m_folderImportWf)
+  if (m_impl->m_folderImportWf)
+    m_impl->m_folderImportWf->disconnect(this);
+  m_impl->m_folderImportWf = workflow;
+  if (!m_impl->m_folderImportWf)
     return;
-  connect(m_folderImportWf, &FolderImportWorkflow::importActiveChanged, this,
-          [this](bool active) { m_folderImportActive = active; });
+  connect(m_impl->m_folderImportWf, &FolderImportWorkflow::importActiveChanged, this,
+          [this](bool active) { m_impl->m_folderImportActive = active; });
 }
 
 void PaleoMainWindow::setDerivationWorkflow(DerivationWorkflow *workflow)
 {
-  m_derivationWf = workflow;
-  if (m_dataPage)
-    m_dataPage->setDerivationWorkflow(workflow);
+  m_impl->m_derivationWf = workflow;
+  if (m_impl->m_dataPage)
+    m_impl->m_dataPage->setDerivationWorkflow(workflow);
 }
 
 void PaleoMainWindow::setGraphWorkflows(DataGraphWorkflow *graphWorkflow, DerivationWorkflow *derivationWorkflow)
 {
-  m_dataGraphWf = graphWorkflow; m_derivationWf = derivationWorkflow;
-  if (m_dataPage)
-    m_dataPage->setGraphWorkflows(graphWorkflow, derivationWorkflow);
+  m_impl->m_dataGraphWf = graphWorkflow; m_impl->m_derivationWf = derivationWorkflow;
+  if (m_impl->m_dataPage)
+    m_impl->m_dataPage->setGraphWorkflows(graphWorkflow, derivationWorkflow);
 }
 
 void PaleoMainWindow::runFolderImportAt(DataImportService *svc,
@@ -99,8 +100,8 @@ void PaleoMainWindow::runFolderImportAt(DataImportService *svc,
     statusBar()->showMessage(tr("文件夹导入编排未注入，无法导入"), 8000);
     return;
   }
-  const auto session = m_projectSvc ? m_projectSvc->sessionId() : 0;
-  const auto current = importProjectGuard(this, m_projectSvc, session);
+  const auto session = m_impl->m_projectSvc ? m_impl->m_projectSvc->sessionId() : 0;
+  const auto current = importProjectGuard(this, m_impl->m_projectSvc, session);
   wf->previewFolderAsync(dir, [this, wf, dir, kind, current](const QVector<FolderPreviewRow> &preview,
                                              const QString &error) {
     if (!current()) {
@@ -113,7 +114,7 @@ void PaleoMainWindow::runFolderImportAt(DataImportService *svc,
       return;
     }
     QDialog dlg(this);
-    connect(m_projectSvc, &QgisProjectService::projectAboutToClose, &dlg, &QDialog::reject);
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectAboutToClose, &dlg, &QDialog::reject);
     PaleoFolderConfirm::Hooks hooks;
     auto cancelImport = std::make_shared<FolderImportWorkflow::CancelImport>();
     hooks.cancelImport = [cancelImport] { if (*cancelImport) (*cancelImport)(); };
@@ -161,8 +162,8 @@ void PaleoMainWindow::runFolderImportAt(DataImportService *svc,
       QMetaObject::invokeMethod(
           this,
           [this, assetId, current] {
-            if (current() && m_previewTabs)
-              m_previewTabs->openAsset(assetId);
+            if (current() && m_impl->m_previewTabs)
+              m_impl->m_previewTabs->openAsset(assetId);
           },
           Qt::QueuedConnection);
     };
@@ -189,8 +190,8 @@ void PaleoMainWindow::runFilesImportAt(DataImportService *svc, const QStringList
   auto *wf = folderImportWorkflow();
   if (!wf)
     return;
-  const auto session = m_projectSvc ? m_projectSvc->sessionId() : 0;
-  const auto current = importProjectGuard(this, m_projectSvc, session);
+  const auto session = m_impl->m_projectSvc ? m_impl->m_projectSvc->sessionId() : 0;
+  const auto current = importProjectGuard(this, m_impl->m_projectSvc, session);
   wf->previewFilesAsync(
       paths,
       [this, paths, kind, session, current](const QVector<FolderPreviewRow> &preview,
@@ -213,15 +214,15 @@ void PaleoMainWindow::confirmFileImport(const QStringList &paths, const QVector<
                                         const QString &kind, quint64 session, const FileImportReport &report)
 {
   auto *wf = folderImportWorkflow();
-  if (!wf || !m_projectSvc || paths.isEmpty() || preview.isEmpty())
+  if (!wf || !m_impl->m_projectSvc || paths.isEmpty() || preview.isEmpty())
     return;
-  const auto current = importProjectGuard(this, m_projectSvc, session);
+  const auto current = importProjectGuard(this, m_impl->m_projectSvc, session);
   if (!current())
     return;
   const QString displayDir = QFileInfo(paths.first()).absolutePath() + QStringLiteral("/") +
                             tr("%n 个所选文件", nullptr, paths.size());
   QDialog dlg(this);
-  connect(m_projectSvc, &QgisProjectService::projectAboutToClose, &dlg, &QDialog::reject);
+  connect(m_impl->m_projectSvc, &QgisProjectService::projectAboutToClose, &dlg, &QDialog::reject);
   bool submitted = false;
   PaleoFolderConfirm::Hooks hooks;
   auto cancelImport = std::make_shared<FolderImportWorkflow::CancelImport>();
@@ -281,8 +282,8 @@ void PaleoMainWindow::confirmFileImport(const QStringList &paths, const QVector<
       showPage(QStringLiteral("data"));
       if (auto *page = findChild<DataPage *>())
         page->selectAsset(assetId);
-      if (m_previewTabs)
-        m_previewTabs->openAsset(assetId);
+      if (m_impl->m_previewTabs)
+        m_impl->m_previewTabs->openAsset(assetId);
     });
   };
   auto rows = preview;
@@ -313,21 +314,21 @@ void PaleoMainWindow::stampSourceArea(const QString &dir,
 
 ProjectOpenWorkflow *PaleoMainWindow::projectOpenWorkflow()
 {
-  return m_projectOpenWf;
+  return m_impl->m_projectOpenWf;
 }
 
 void PaleoMainWindow::setProjectOpenWorkflow(ProjectOpenWorkflow *workflow)
 {
   // W2：openPath 编排在 workflow/projectopen（路径判别/新建/sourceArea
   // 回写）；#973 project-open 批改为组装根构造，壳接线只在本 setter 打一次。
-  if (m_projectOpenWf == workflow)
+  if (m_impl->m_projectOpenWf == workflow)
     return;
-  if (m_projectOpenWf)
-    m_projectOpenWf->disconnect(this);
-  m_projectOpenWf = workflow;
-  if (!m_projectOpenWf)
+  if (m_impl->m_projectOpenWf)
+    m_impl->m_projectOpenWf->disconnect(this);
+  m_impl->m_projectOpenWf = workflow;
+  if (!m_impl->m_projectOpenWf)
     return;
-  connect(m_projectOpenWf, &ProjectOpenWorkflow::openFailed, this,
+  connect(m_impl->m_projectOpenWf, &ProjectOpenWorkflow::openFailed, this,
           [this](const QString &title, const QString &detail, bool fatal) {
             if (isOffscreen())
               return;
@@ -336,14 +337,14 @@ void PaleoMainWindow::setProjectOpenWorkflow(ProjectOpenWorkflow *workflow)
             else
               PaleoNotify::warning(this, title, detail);
           });
-  connect(m_projectOpenWf, &ProjectOpenWorkflow::copySourceReviewRequested, this, [this](const QStringList &rows) {
+  connect(m_impl->m_projectOpenWf, &ProjectOpenWorkflow::copySourceReviewRequested, this, [this](const QStringList &rows) {
     PaleoNotify::warning(this, tr("工程副本中有旧路径来源"),
       tr("以下来源仍引用原工程中的文件。请在数据页核对并重定位到所需副本（最多列出 20 条）。") + '\n' + rows.join('\n'));
   });
-  connect(m_projectOpenWf, &ProjectOpenWorkflow::folderImportRequested, this,
+  connect(m_impl->m_projectOpenWf, &ProjectOpenWorkflow::folderImportRequested, this,
           [this](const QString &dir) {
-            if (m_importSvc)
-              runFolderImportAt(m_importSvc, dir);
+            if (m_impl->m_importSvc)
+              runFolderImportAt(m_impl->m_importSvc, dir);
             else if (!isOffscreen())
               PaleoNotify::information(
                   this, tr("从工区文件夹新建"),
@@ -370,12 +371,12 @@ bool PaleoMainWindow::openPath(const QString &path)
 
 bool PaleoMainWindow::resolveDirtyLayerEdits(QStringList *discardRollback)
 {
-  if (!m_projectSvc || !m_projectSvc->project())
+  if (!m_impl->m_projectSvc || !m_impl->m_projectSvc->project())
     return true;
-  if (isOffscreen() && !m_projectSaveAsk)
+  if (isOffscreen() && !m_impl->m_projectSaveAsk)
     return true;
   // 枚举/审查细节收在 qgis 封装内——本文件不出现 Qgs 符号（qgis_spread 闸）。
-  const auto dirtyEntries = m_projectSvc->dirtyEditableVectorLayers();
+  const auto dirtyEntries = m_impl->m_projectSvc->dirtyEditableVectorLayers();
   QStringList dirtyIds;
   QStringList dirtyNames;
   QHash<QString, QString> paleoIdByLayerId;
@@ -390,8 +391,8 @@ bool PaleoMainWindow::resolveDirtyLayerEdits(QStringList *discardRollback)
   const QString text = tr("以下图层有未保存的编辑：\n%1\n\n继续之前如何处理？")
                            .arg(dirtyNames.join(QLatin1Char('\n')));
   const auto choice =
-      m_projectSaveAsk
-          ? m_projectSaveAsk(tr("未保存的编辑"), text)
+      m_impl->m_projectSaveAsk
+          ? m_impl->m_projectSaveAsk(tr("未保存的编辑"), text)
           : PaleoNotify::askSaveDiscard(this, PaleoNotify::AskIcon::Warning,
                                         tr("未保存的编辑"), text, tr("保存"),
                                         tr("放弃"), tr("取消"));
@@ -419,8 +420,8 @@ bool PaleoMainWindow::resolveDirtyLayerEdits(QStringList *discardRollback)
   else // 无登记口的直接调用维持就地回滚旧语义
     for (const QString &id : dirtyIds)
     {
-      if (m_editSvc)
-        m_editSvc->rollbackEditById(id);
+      if (m_impl->m_editSvc)
+        m_impl->m_editSvc->rollbackEditById(id);
       else
         QgisEditingService::rollbackUnmanagedById(id);
     }
@@ -432,8 +433,8 @@ void PaleoMainWindow::applyLayerEditDiscards(const QStringList &layerIds)
 {
   for (const QString &id : layerIds)
   {
-    if (m_editSvc)
-      m_editSvc->rollbackEditById(id);
+    if (m_impl->m_editSvc)
+      m_impl->m_editSvc->rollbackEditById(id);
     else
       QgisEditingService::rollbackUnmanagedById(id);
   }

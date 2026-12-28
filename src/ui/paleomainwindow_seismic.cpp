@@ -2,6 +2,7 @@
 // paleomainwindow：地震体同步到各停靠面板（file-budget 拆分）
 
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "windowsizing_internal.h"
 #include "paleomainwindow_internal.h"
 #include "uienv_internal.h"
@@ -66,21 +67,21 @@
 
 void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
 {
-  if (m_projectSvc && m_projectSvc->isOpening()) return;
-  DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
-  if (!cat || !cat->isOpen() || !m_seismicTaskSvc)
+  if (m_impl->m_projectSvc && m_impl->m_projectSvc->isOpening()) return;
+  DataCatalog *cat = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
+  if (!cat || !cat->isOpen() || !m_impl->m_seismicTaskSvc)
     return;
-  const auto selection=m_documentSession ? m_documentSession->interpretationSelection()
+  const auto selection=m_impl->m_documentSession ? m_impl->m_documentSession->interpretationSelection()
                                          : paleo::document::InterpretationSelection{};
   const bool pinned=selection.context.has_value();
   const auto &target=selection.volume;
   QStringList skipped;
-  if ((pinned || !selection.error.isEmpty()) && m_seismicOpenTask && m_seismicOpenTask->running() &&
-      (target.path.isEmpty() || QDir::cleanPath(target.path)!=QDir::cleanPath(m_seismicOpenPath)))
-    m_seismicOpenTask->requestCancel();
+  if ((pinned || !selection.error.isEmpty()) && m_impl->m_seismicOpenTask && m_impl->m_seismicOpenTask->running() &&
+      (target.path.isEmpty() || QDir::cleanPath(target.path)!=QDir::cleanPath(m_impl->m_seismicOpenPath)))
+    m_impl->m_seismicOpenTask->requestCancel();
   const auto seismicViewWaiting = [this, includeLargeVolumes] {
-    const bool sectionWaiting = m_seismicSectionDock && m_seismicSectionDock->isVisible() && !m_seismicSectionDock->volume();
-    const auto *p3 = m_seismic3dPanel; const auto *docs = m_workspaceDocuments;
+    const bool sectionWaiting = m_impl->m_seismicSectionDock && m_impl->m_seismicSectionDock->isVisible() && !m_impl->m_seismicSectionDock->volume();
+    const auto *p3 = m_impl->m_seismic3dPanel; const auto *docs = m_impl->m_workspaceDocuments;
     return includeLargeVolumes || sectionWaiting || (p3 && !p3->volume() && (p3->isVisible() || (docs && docs->isDocumentVisible("seismic3dDock"))));
   };
   if (!selection.error.isEmpty() || (pinned && !selection.context->targetVolume)) {
@@ -107,20 +108,20 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
     // 解释产物目录（工程受管 artifacts/derived/interpretation：拾取 CSV/
     // 断层/属性扫描产物全部落此并登记 DERIVED，对 catalog/治理/版本溯源
     // 可见）。调用时现取工程目录（attach 期没有工程——同 #275 口径）。
-    if (m_seismicSectionDock && !version.id.isEmpty())
+    if (m_impl->m_seismicSectionDock && !version.id.isEmpty())
     {
       const QString projDir =
-          m_projectSvc && !m_projectSvc->projectPath().isEmpty()
-              ? QFileInfo(m_projectSvc->projectPath()).absolutePath()
+          m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty()
+              ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath()
               : QString();
-      m_seismicSectionDock->setInterpretationCatalog(
+      m_impl->m_seismicSectionDock->setInterpretationCatalog(
           cat, asset.id, version.id,
           projDir.isEmpty()
               ? QString()
               : QDir(projDir).filePath(
                     QStringLiteral("artifacts/derived/interpretation")));
     }
-    const QString path = pinned ? target.path : m_previewDoc->absolutePathForVersion(version);
+    const QString path = pinned ? target.path : m_impl->m_previewDoc->absolutePathForVersion(version);
     const QString label = !asset.displayName.isEmpty() ? asset.displayName
         : (path.isEmpty() ? asset.id : QFileInfo(path).fileName());
     if (path.isEmpty() || !QFile::exists(path)) {
@@ -134,33 +135,33 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
     const auto matches = [&path](const auto &volume) {
       return volume && QDir::cleanPath(paleo::fromFsPath(volume->Path()))==QDir::cleanPath(path);
     };
-    const bool need3d = m_seismic3dPanel && !matches(m_seismic3dPanel->volume());
-    const bool needSection = m_seismicSectionDock && !matches(m_seismicSectionDock->volume());
+    const bool need3d = m_impl->m_seismic3dPanel && !matches(m_impl->m_seismic3dPanel->volume());
+    const bool needSection = m_impl->m_seismicSectionDock && !matches(m_impl->m_seismicSectionDock->volume());
     // #481 P3-3：已就位/已记账/在途的体 continue 跳过（旧 return 吞后续体）；余体由终态回调串行推进。
-    if ((!need3d && !needSection) || ((!pinned || !includeLargeVolumes) && m_seismicAutoLoadedPaths.contains(path)) ||
-        (m_seismicOpenPath == path && m_seismicOpenTask && m_seismicOpenTask->running()))
+    if ((!need3d && !needSection) || ((!pinned || !includeLargeVolumes) && m_impl->m_seismicAutoLoadedPaths.contains(path)) ||
+        (m_impl->m_seismicOpenPath == path && m_impl->m_seismicOpenTask && m_impl->m_seismicOpenTask->running()))
       continue;
-    if (m_seismicOpenTask)
-      m_seismicOpenTask->requestCancel();
-    const quint64 generation = ++m_seismicOpenGeneration;
-    m_seismicOpenPath = path;
-    m_seismicAutoLoadedPaths.insert(path);
-    const quint64 session = m_projectSvc ? m_projectSvc->sessionId() : 0;
+    if (m_impl->m_seismicOpenTask)
+      m_impl->m_seismicOpenTask->requestCancel();
+    const quint64 generation = ++m_impl->m_seismicOpenGeneration;
+    m_impl->m_seismicOpenPath = path;
+    m_impl->m_seismicAutoLoadedPaths.insert(path);
+    const quint64 session = m_impl->m_projectSvc ? m_impl->m_projectSvc->sessionId() : 0;
     double origin = 0;
     for (const auto &link : cat->linksForAsset(asset.id))
       if (!link.unresolved && link.entityType == QLatin1String("seismic_survey")) {
         origin = cat->entityById(link.entityId).startTimeMs;
         break;
       }
-    auto *status = m_projectSeismicLoadStatus.data();
-    auto *progress = m_projectSeismicLoadProgress.data();
+    auto *status = m_impl->m_projectSeismicLoadStatus.data();
+    auto *progress = m_impl->m_projectSeismicLoadProgress.data();
     if (!status) {
       status = new QLabel(this);
       status->setObjectName(QStringLiteral("projectSeismicLoadStatus"));
-      m_projectSeismicLoadStatus = status;
+      m_impl->m_projectSeismicLoadStatus = status;
       progress = new QProgressBar(this);
       progress->setObjectName(QStringLiteral("projectSeismicLoadProgress"));
-      m_projectSeismicLoadProgress = progress;
+      m_impl->m_projectSeismicLoadProgress = progress;
       progress->setMaximumWidth(paleo::ui_detail::charColumns(progress, 22)); // R6 #845
       statusBar()->addPermanentWidget(status);
       statusBar()->addPermanentWidget(progress);
@@ -172,17 +173,17 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
     // #481 P3-6：状态条控件按 QPointer 捕获（attach_models 范本），窗口先亡不解引用。
     const QPointer<QLabel> statusGuard(status);
     const QPointer<QProgressBar> progressGuard(progress);
-    m_seismicOpenTask = m_seismicTaskSvc->startVolumeLoad(path,
+    m_impl->m_seismicOpenTask = m_impl->m_seismicTaskSvc->startVolumeLoad(path,
         [guard, generation, session, origin, statusGuard, progressGuard, includeLargeVolumes, path,
          assetId = asset.id, versionId = version.id, targeted](bool ok,
               std::shared_ptr<seismic::SgyVolume> volume, const QString &error) {
-      if (!guard || generation != guard->m_seismicOpenGeneration ||
-          (guard->m_projectSvc && session != guard->m_projectSvc->sessionId()))
+      if (!guard || generation != guard->m_impl->m_seismicOpenGeneration ||
+          (guard->m_impl->m_projectSvc && session != guard->m_impl->m_projectSvc->sessionId()))
         return;
       if (statusGuard) statusGuard->hide();
       if (progressGuard) progressGuard->hide();
-      guard->m_seismicOpenPath.clear();
-      const auto current=guard->m_documentSession ? guard->m_documentSession->interpretationSelection()
+      guard->m_impl->m_seismicOpenPath.clear();
+      const auto current=guard->m_impl->m_documentSession ? guard->m_impl->m_documentSession->interpretationSelection()
                                                  : paleo::document::InterpretationSelection{};
       if (!current.error.isEmpty() || (current.context &&
           (!current.context->targetVolume || QDir::cleanPath(current.volume.path)!=QDir::cleanPath(path)))) {
@@ -200,42 +201,42 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
           guard->syncSeismicVolumeToDocks(includeLargeVolumes); // #481 P3-8：失败终态同样推进余体
         return;
       }
-      if (guard->m_seismic3dPanel) {
-        guard->m_seismic3dPanel->setTaskService(guard->m_seismicTaskSvc);
-        guard->m_seismic3dPanel->setVolume(volume);
-        if (guard->m_seismic3dPanel->viewport() &&
-            guard->m_seismic3dPanel->volume().get() == volume.get()) {
+      if (guard->m_impl->m_seismic3dPanel) {
+        guard->m_impl->m_seismic3dPanel->setTaskService(guard->m_impl->m_seismicTaskSvc);
+        guard->m_impl->m_seismic3dPanel->setVolume(volume);
+        if (guard->m_impl->m_seismic3dPanel->viewport() &&
+            guard->m_impl->m_seismic3dPanel->volume().get() == volume.get()) {
           seismic::AgentSeismic3DSourceBinding binding;
-          binding.documentId = guard->m_documentSession
-                                   ? guard->m_documentSession->documentId()
+          binding.documentId = guard->m_impl->m_documentSession
+                                   ? guard->m_impl->m_documentSession->documentId()
                                    : QString();
           binding.projectSession = session;
           binding.hostLoadGeneration = generation;
           binding.assetId = assetId;
           binding.versionId = versionId;
           binding.volumeIdentity = volume.get();
-          guard->m_seismic3dPanel->agentBridge().bindSource(binding);
+          guard->m_impl->m_seismic3dPanel->agentBridge().bindSource(binding);
         }
-        if (guard->m_seismic3dPanel->viewport()) {
-          guard->m_seismic3dPanel->viewport()->setPresetView(seismic::SeismicCameraController::PresetView::Isometric);
-          guard->m_seismic3dPanel->viewport()->fitToBounds();
+        if (guard->m_impl->m_seismic3dPanel->viewport()) {
+          guard->m_impl->m_seismic3dPanel->viewport()->setPresetView(seismic::SeismicCameraController::PresetView::Isometric);
+          guard->m_impl->m_seismic3dPanel->viewport()->fitToBounds();
         }
       }
       bool sectionSwitched = true;
-      if (guard->m_seismicSectionDock) {
-        const double prevOrigin = guard->m_seismicSectionDock->timeOriginMs();
-        guard->m_seismicSectionDock->setTimeOriginMs(origin);
-        if (guard->m_sectionLink)
-          paleo::mainwindow_internal::setSectionLinkVolume(guard->m_sectionLink, volume);
+      if (guard->m_impl->m_seismicSectionDock) {
+        const double prevOrigin = guard->m_impl->m_seismicSectionDock->timeOriginMs();
+        guard->m_impl->m_seismicSectionDock->setTimeOriginMs(origin);
+        if (guard->m_impl->m_sectionLink)
+          paleo::mainwindow_internal::setSectionLinkVolume(guard->m_impl->m_sectionLink, volume);
         else
-          guard->m_seismicSectionDock->setVolume(volume);
+          guard->m_impl->m_seismicSectionDock->setVolume(volume);
         // LNK-06 / 未保存取消：link 拒绝切体或 dock 早退时保持旧体状态，
         // 不得改写时间原点、绑定 Agent 来源或报成功。
-        sectionSwitched = guard->m_seismicSectionDock->volume().get() == volume.get();
+        sectionSwitched = guard->m_impl->m_seismicSectionDock->volume().get() == volume.get();
         if (!sectionSwitched)
-          guard->m_seismicSectionDock->setTimeOriginMs(prevOrigin);
-        else if (guard->m_seismicSectionDock->agentDisplay())
-          guard->m_seismicSectionDock->agentDisplay()->bindSource(assetId, versionId);
+          guard->m_impl->m_seismicSectionDock->setTimeOriginMs(prevOrigin);
+        else if (guard->m_impl->m_seismicSectionDock->agentDisplay())
+          guard->m_impl->m_seismicSectionDock->agentDisplay()->bindSource(assetId, versionId);
       }
       if (sectionSwitched)
         guard->statusBar()->showMessage(QObject::tr("地震体加载完成"), 5000);
@@ -246,10 +247,10 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
       if (!current.context && !targeted)
         guard->syncSeismicVolumeToDocks(includeLargeVolumes);
     }, /*quiet=*/true); // 状态栏已有进度；自动加载不反复展开/收起底栏。
-    if (m_seismicOpenTask) {
-      QPointer<PaleoTask> task = m_seismicOpenTask;
+    if (m_impl->m_seismicOpenTask) {
+      QPointer<PaleoTask> task = m_impl->m_seismicOpenTask;
       connect(task, &PaleoTask::changed, this, [task, progressGuard, generation, this] {
-        if (!task || !progressGuard || generation != m_seismicOpenGeneration) return;
+        if (!task || !progressGuard || generation != m_impl->m_seismicOpenGeneration) return;
         const int percent = task->percent();
         progressGuard->setRange(0, percent < 0 ? 0 : 100);
         if (percent >= 0) progressGuard->setValue(percent);
@@ -258,9 +259,9 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
     return;
   }
   if (!skipped.isEmpty() && seismicViewWaiting() && statusBar() &&
-      !(m_seismicOpenTask && m_seismicOpenTask->running()) &&
-      (!m_seismic3dPanel || !m_seismic3dPanel->volume()) &&
-      (!m_seismicSectionDock || !m_seismicSectionDock->volume())) {
+      !(m_impl->m_seismicOpenTask && m_impl->m_seismicOpenTask->running()) &&
+      (!m_impl->m_seismic3dPanel || !m_impl->m_seismic3dPanel->volume()) &&
+      (!m_impl->m_seismicSectionDock || !m_impl->m_seismicSectionDock->volume())) {
     const QString text = tr("地震体未装载：%1").arg(skipped.mid(0, 3).join(QStringLiteral("；")));
     if (statusBar()->currentMessage() != text) statusBar()->showMessage(text, 12000);
   }

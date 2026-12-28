@@ -616,8 +616,8 @@ target_sources(paleo_services_core_obj PRIVATE src/services/timedepthalignment.c
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_algorithms_obj PRIVATE src/algorithms/inversion/volumestream.cpp)
 # C2a：timedepthalignmentdialog / sectionsetupdialog* → paleo_ui_seismic；壳侧粘合留 paleo_ui
-target_sources(paleo_ui_shell_obj PRIVATE src/ui/paleomainwindow_timedepth.cpp)
-target_sources(paleo_ui_shell_obj PRIVATE src/ui/paleomainwindow_sections.cpp)
+# PR-3.2: paleomainwindow_timedepth.cpp -> paleo_ui_shell_seismic_obj
+# PR-3.2: paleomainwindow_sections.cpp -> paleo_ui_shell_seismic_obj
 add_paleo_test(tst_sections_alignment LIBS paleo_ui_seismic MODULE ui_seismic)
 # C3 第二撮：Theme 经 seismic PUBLIC；canvas 在 paleo_ui_seismic
 add_paleo_test(tst_deviatedseismic LIBS paleo_ui_seismic paleo_workflow
@@ -811,8 +811,7 @@ endif()
 target_sources(paleo_ai_obj PRIVATE
   src/ai/chat/welldisplaytools.cpp)
 # P3e：capability 源已迁 paleo_workflow_capability
-target_sources(paleo_ui_shell_obj PRIVATE
-  src/ui/paleomainwindow_agent_welldisplay.cpp)
+# PR-3.2: paleomainwindow_agent_welldisplay.cpp -> paleo_ui_shell_agent_obj
 target_sources(paleo_app_obj PRIVATE
   src/app/agentwelldisplaywiring.cpp)
 

@@ -1,6 +1,8 @@
 // 层：视图
 #include "ui/docking/shellwidgetregistry.h"
 #include "workspacefocus.h"
+#include <QDockWidget>
+#include "paleodockwidget.h"
 #include "workspacelayoutscope.h"
 
 #include "paleomainwindow.h"

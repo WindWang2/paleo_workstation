@@ -6,6 +6,7 @@
 #include "linkage/selectioncontext.h"
 #include "paleoicons.h"
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "interactionhighlight.h" // #1001：路径橡皮筋取主题 primary
 #include "qgis/qgiscanvascontroller.h"
 #include "qgis/seismicsectiontool.h"
@@ -215,20 +216,20 @@ void paleo::mainwindow_internal::setSectionLinkVolume(
 // 右侧页或当前工程资料恰好存在（dock 构造已不自建私有任务池/缓存）。
 seismic::SeismicSectionDockWidget *
 PaleoMainWindow::attachSectionDockService(SeismicMapLink *link) {
-  m_sectionLink = link;
-  auto *dock = m_seismicSectionDock;
-  if (dock && m_seismicTaskSvc)
-    dock->setTaskService(m_seismicTaskSvc);
-  return (link && dock && m_previewDoc) ? dock : nullptr;
+  m_impl->m_sectionLink = link;
+  auto *dock = m_impl->m_seismicSectionDock;
+  if (dock && m_impl->m_seismicTaskSvc)
+    dock->setTaskService(m_impl->m_seismicTaskSvc);
+  return (link && dock && m_impl->m_previewDoc) ? dock : nullptr;
 }
 
 void PaleoMainWindow::attachSections(SeismicMapLink *link) {
   auto *dock = attachSectionDockService(link); // A-W1：注入先于早退
   if (!dock) return;
-  auto *workbench = new SectionWorkbench(m_previewDoc->catalog(), this);
-  workbench->setTaskService(m_taskSvc);
-  m_sectionWorkbench = workbench; // 连井剖面共享逐井时深校正
-  wireWellCompositeAlignmentSink(m_wellCompositeDerivedSink, m_previewDoc->catalog(), workbench);
+  auto *workbench = new SectionWorkbench(m_impl->m_previewDoc->catalog(), this);
+  workbench->setTaskService(m_impl->m_taskSvc);
+  m_impl->m_sectionWorkbench = workbench; // 连井剖面共享逐井时深校正
+  wireWellCompositeAlignmentSink(m_impl->m_wellCompositeDerivedSink, m_impl->m_previewDoc->catalog(), workbench);
   auto *setup = createSectionSetup(this,[this](const QStringList &ids){showTimeDepthAlignment(ids);});
   connect(workbench,&SectionWorkbench::alignmentsChanged,dock,&seismic::SeismicSectionDockWidget::invalidateInterpretation);
   auto route = std::make_shared<std::vector<glm::dvec2>>();
@@ -241,9 +242,9 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
     statusBar()->showMessage(message, 10000);
   };
   auto open = wireSectionSetup(setup,link,workbench,refresh,[this]{
-      if(!m_seismicOpenTask||!m_seismicOpenTask->running())m_seismicAutoLoadedPaths.clear();
+      if(!m_impl->m_seismicOpenTask||!m_impl->m_seismicOpenTask->running())m_impl->m_seismicAutoLoadedPaths.clear();
       syncSeismicVolumeToDocks(true);
-      return m_seismicOpenTask.data();
+      return m_impl->m_seismicOpenTask.data();
   });
   auto drawingFromSetup = std::make_shared<bool>(false);
   auto *action = new QAction(tr("连井 / 时深对齐"), this);
@@ -268,10 +269,10 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
     route->clear();
   });
   auto catalogPath =
-      std::make_shared<QString>(m_previewDoc->catalog()->catalogPath());
-  connect(m_previewDoc->catalog(), &DataCatalog::changed, this,
+      std::make_shared<QString>(m_impl->m_previewDoc->catalog()->catalogPath());
+  connect(m_impl->m_previewDoc->catalog(), &DataCatalog::changed, this,
           [this, catalogPath, link, refresh, setup] {
-            const auto path = m_previewDoc->catalog()->catalogPath();
+            const auto path = m_impl->m_previewDoc->catalog()->catalogPath();
             if (*catalogPath != path) {
               *catalogPath = path;
               setup->requestWellOrder({});
@@ -300,10 +301,10 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
             setup->show();
             setup->raise();
           });
-  if (QgsMapCanvas *canvas = m_canvasCtl->canvas())
+  if (QgsMapCanvas *canvas = m_impl->m_canvasCtl->canvas())
     connect(canvas, &QgsMapCanvas::mapToolSet, this,
             [this, setup, drawingFromSetup](QgsMapTool *now, QgsMapTool *old) {
-              if (*drawingFromSetup && old == m_sectionCaptureTool && now != old)
+              if (*drawingFromSetup && old == m_impl->m_sectionCaptureTool && now != old)
                 *drawingFromSetup = false, setup->show(), setup->raise();
             });
   // 「清除剖面连线」：清路线与 dock 侧 route（平面测线显示统一由 SeismicSectionMapOverlay 负责）。
@@ -322,7 +323,7 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
             if(!extractWithInterpretation(workbench,dock,setup,volume,points,title,line,selectedWellIds,sectionWells))return;
             *route = line;
             *routeHorizon =
-                m_selection ? m_selection->activeHorizon() : QString();
+                m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
             dock->show();
             dock->raise();
           });
@@ -344,42 +345,42 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
             showPage("constraint");
             setup->hide();
             link->requestSectionCapture();
-            m_canvasCtl->canvas()->setFocus();
+            m_impl->m_canvasCtl->canvas()->setFocus();
             report(tr("左键添加节点，右键完成；退格撤回节点，Esc 取消。"));
           });
   connect(link, &SeismicMapLink::sectionCaptureRequested, this,
           [this, workbench, setup, link] {
-    QgsMapCanvas *canvas = m_canvasCtl ? m_canvasCtl->canvas() : nullptr;
+    QgsMapCanvas *canvas = m_impl->m_canvasCtl ? m_impl->m_canvasCtl->canvas() : nullptr;
     if (!canvas)
       return;
-    if (!m_sectionCaptureTool)
+    if (!m_impl->m_sectionCaptureTool)
     {
-      m_sectionCaptureTool = new SeismicSectionTool(canvas);
-      wireCapturedSection(m_sectionCaptureTool, m_sectionLink, workbench);
+      m_impl->m_sectionCaptureTool = new SeismicSectionTool(canvas);
+      wireCapturedSection(m_impl->m_sectionCaptureTool, m_impl->m_sectionLink, workbench);
       // 吸附成线的井序同步回设置对话框（≥2 口 → 勾选与顺序随吸附序）。
-      connect(m_sectionCaptureTool, &SeismicSectionTool::sectionPathCaptured,
+      connect(m_impl->m_sectionCaptureTool, &SeismicSectionTool::sectionPathCaptured,
               setup, [setup](const QVector<QgsPointXY> &, const QStringList &wellIds) {
                 if (wellIds.size() >= 2)
                   setup->applyWellOrder(wellIds);
               });
-      connect(m_sectionCaptureTool, &SeismicSectionTool::captureCancelled,
-              m_sectionLink, &SeismicMapLink::sectionCaptureCancelled);
+      connect(m_impl->m_sectionCaptureTool, &SeismicSectionTool::captureCancelled,
+              m_impl->m_sectionLink, &SeismicMapLink::sectionCaptureCancelled);
       // 画布先死则置空不 delete（工具析构会碰已死场景的橡皮带——
       // tst_sectionlifecycle 既有坑序；正常收尾走 ~PaleoMainWindow）。
-      m_sectionCaptureConn = connect(canvas, &QObject::destroyed, this, [this]() {
-        m_sectionCaptureTool = nullptr;
+      m_impl->m_sectionCaptureConn = connect(canvas, &QObject::destroyed, this, [this]() {
+        m_impl->m_sectionCaptureTool = nullptr;
       });
     }
-    m_sectionCaptureTool->setSnapWells(workbench->wellSnapWells(true),link->sourceCrs()); // 每次激活前刷新分析井集
-    canvas->setMapTool(m_sectionCaptureTool);
+    m_impl->m_sectionCaptureTool->setSnapWells(workbench->wellSnapWells(true),link->sourceCrs()); // 每次激活前刷新分析井集
+    canvas->setMapTool(m_impl->m_sectionCaptureTool);
   });
   auto buildOrdered=[link,workbench,open,report,setup](const QStringList &ids) {
     if(!link->activeVolume()||!link->gridGeometry().valid){setup->requestWellOrder(ids);open();}
     buildOrderedSeismicSection(link,workbench,ids,report);
   };
   connect(setup,&SectionSetupDialog::buildRequested,this,buildOrdered);
-  if(m_wellSectionPanel)
-    connect(m_wellSectionPanel,&WellSectionPanel::linkedSeismicSectionRequested,this,buildOrdered);
+  if(m_impl->m_wellSectionPanel)
+    connect(m_impl->m_wellSectionPanel,&WellSectionPanel::linkedSeismicSectionRequested,this,buildOrdered);
   // 「按空间关系重排」：算法在 workbench（domain 纯函数），结果落回列表。
   connect(setup, &SectionSetupDialog::spatialReorderRequested, this,
           [workbench, setup](const QString &mode, const QStringList &ids) {
@@ -449,11 +450,11 @@ void PaleoMainWindow::teardownSectionCaptureTool()
   // R4 信号化（方向 49）：剖面捕获工具壳持有，随壳析构。画布存活时先摘
   // 当前工具再拆（直接 delete 活动工具会把画布 mTool 留成悬空指针）；画布
   // 若先死，destroyed 接线已把指针置空，这里自然跳过。
-  if (m_sectionCaptureTool)
+  if (m_impl->m_sectionCaptureTool)
   {
-    if (m_canvasCtl && m_canvasCtl->canvas())
-      m_canvasCtl->canvas()->unsetMapTool(m_sectionCaptureTool);
-    delete m_sectionCaptureTool;
-    m_sectionCaptureTool = nullptr;
+    if (m_impl->m_canvasCtl && m_impl->m_canvasCtl->canvas())
+      m_impl->m_canvasCtl->canvas()->unsetMapTool(m_impl->m_sectionCaptureTool);
+    delete m_impl->m_sectionCaptureTool;
+    m_impl->m_sectionCaptureTool = nullptr;
   }
 }

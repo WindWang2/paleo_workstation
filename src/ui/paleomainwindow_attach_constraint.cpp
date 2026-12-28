@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_constraint — 约束与单因素页接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "../services/previewdoc.h"
 #include "../linkage/unitselectionbridge.h"
 #include "../linkage/selectioncontext.h"
@@ -217,9 +218,9 @@ void rejectFactorVisibility(ConstraintPage *page, const QString &layerId, bool v
 void PaleoMainWindow::attachConstraintDrawController(ConstraintPage *constraintPage,
                                                     ConstraintWorkflow *constraint)
 {
-  if (!m_canvasCtl)
+  if (!m_impl->m_canvasCtl)
     return;
-  auto *drawCtl = new ConstraintDrawController(m_canvasCtl, constraint, this);
+  auto *drawCtl = new ConstraintDrawController(m_impl->m_canvasCtl, constraint, this);
   connect(constraintPage, &ConstraintPage::drawConstraintRequested, drawCtl,
           [drawCtl](const QString &horizon, const QString &shape, int faciesCode) {
             drawCtl->startCapture(horizon, shape, faciesCode);
@@ -232,41 +233,41 @@ void PaleoMainWindow::attachConstraintDrawController(ConstraintPage *constraintP
 
 void PaleoMainWindow::showDrawnConstraintLines(const QString &horizon)
 {
-  if (horizon.isEmpty() || !m_layerSvc)
+  if (horizon.isEmpty() || !m_impl->m_layerSvc)
     return;
   const QString layerId = QStringLiteral("constraints.%1").arg(horizon);
   if (!revealDeclaredLayer(layerId, false))
     return;
-  if (m_workbench)
-    m_workbench->styleLayer(layerId);
-  else if (auto *vector = qobject_cast<QgsVectorLayer *>(m_layerSvc->layer(layerId)))
+  if (m_impl->m_workbench)
+    m_impl->m_workbench->styleLayer(layerId);
+  else if (auto *vector = qobject_cast<QgsVectorLayer *>(m_impl->m_layerSvc->layer(layerId)))
     QgisStyleService::applyConstraintLayerStyle(vector);
   const QString lineViewId =
       QStringLiteral("%1%2.line").arg(PaleoLayerVocabulary::kConstraintGeometryViewPrefix, horizon);
-  if (!m_layerSvc->declaration(lineViewId).layerId.isEmpty())
+  if (!m_impl->m_layerSvc->declaration(lineViewId).layerId.isEmpty())
     revealDeclaredLayer(lineViewId, false);
-  if (auto *vector = qobject_cast<QgsVectorLayer *>(m_layerSvc->layer(layerId)))
+  if (auto *vector = qobject_cast<QgsVectorLayer *>(m_impl->m_layerSvc->layer(layerId)))
     vector->triggerRepaint();
-  if (m_canvasCtl)
+  if (m_impl->m_canvasCtl)
   {
-    if (QgsMapCanvas *canvas = m_canvasCtl->canvas())
+    if (QgsMapCanvas *canvas = m_impl->m_canvasCtl->canvas())
     {
-      if (QgsMapLayer *layer = m_layerSvc->layer(layerId))
+      if (QgsMapLayer *layer = m_impl->m_layerSvc->layer(layerId))
         canvas->setCurrentLayer(layer);
       canvas->refresh();
     }
   }
-  if (m_profileSvc)
-    m_profileSvc->captureCurrentAsTheme(QgisLayerProfileService::pageThemeName(currentPage()));
+  if (m_impl->m_profileSvc)
+    m_impl->m_profileSvc->captureCurrentAsTheme(QgisLayerProfileService::pageThemeName(currentPage()));
 }
 
 void PaleoMainWindow::attachConstraintMapSelection(ConstraintPage *constraintPage)
 {
   connect(constraintPage, &ConstraintPage::constraintSelectionChanged, this,
           [this](const QString &horizon, const QStringList &ids) {
-    if (!m_layerSvc)
+    if (!m_impl->m_layerSvc)
       return;
-    auto *layer = qobject_cast<QgsVectorLayer *>(m_layerSvc->instantiate(QStringLiteral("constraints.%1").arg(horizon)));
+    auto *layer = qobject_cast<QgsVectorLayer *>(m_impl->m_layerSvc->instantiate(QStringLiteral("constraints.%1").arg(horizon)));
     if (!layer)
       return;
     QgsFeatureIds selection;
@@ -279,9 +280,9 @@ void PaleoMainWindow::attachConstraintMapSelection(ConstraintPage *constraintPag
   });
   connect(constraintPage, &ConstraintPage::constraintLocateRequested, this,
           [this](const QString &horizon, const QString &id) {
-    if (!m_layerSvc || !m_canvasCtl || !m_canvasCtl->canvas())
+    if (!m_impl->m_layerSvc || !m_impl->m_canvasCtl || !m_impl->m_canvasCtl->canvas())
       return;
-    auto *layer = qobject_cast<QgsVectorLayer *>(m_layerSvc->instantiate(QStringLiteral("constraints.%1").arg(horizon)));
+    auto *layer = qobject_cast<QgsVectorLayer *>(m_impl->m_layerSvc->instantiate(QStringLiteral("constraints.%1").arg(horizon)));
     if (!layer)
       return;
     QgsFeatureIds selection;
@@ -293,8 +294,8 @@ void PaleoMainWindow::attachConstraintMapSelection(ConstraintPage *constraintPag
     if (selection.isEmpty())
       return;
     layer->selectByIds(selection);
-    m_canvasCtl->canvas()->zoomToSelected(layer);
-    m_canvasCtl->canvas()->refresh();
+    m_impl->m_canvasCtl->canvas()->zoomToSelected(layer);
+    m_impl->m_canvasCtl->canvas()->refresh();
   });
 }
 
@@ -302,36 +303,36 @@ void PaleoMainWindow::setRealizationWorkflow(RealizationWorkflow *workflow)
 {
   // #973 批4：workflow 归组装根，壳接线只在本 setter 打一次。重复注入先摘
   // 旧实例发往本窗的全部接线再重接（防御双连；生产/测试装配只调一次）。
-  if (m_realizationWf == workflow)
+  if (m_impl->m_realizationWf == workflow)
     return;
-  if (m_realizationWf)
-    m_realizationWf->disconnect(this);
-  m_realizationWf = workflow;
-  if (!m_realizationWf)
+  if (m_impl->m_realizationWf)
+    m_impl->m_realizationWf->disconnect(this);
+  m_impl->m_realizationWf = workflow;
+  if (!m_impl->m_realizationWf)
     return;
 
   // 注入发生在 projectOpened 之后时立即按当前工程补绑；attachConstraintPage
   // 内的 projectOpened 接线仍负责后续换工程重绑。taskSvc 由组装根注入。
-  DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+  DataCatalog *cat = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
   const QString projectDir =
-      m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
-  m_realizationWf->bind(cat, projectDir, m_layerSvc);
+      m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
+  m_impl->m_realizationWf->bind(cat, projectDir, m_impl->m_layerSvc);
 
-  connect(m_realizationWf, &RealizationWorkflow::busyChanged, this,
+  connect(m_impl->m_realizationWf, &RealizationWorkflow::busyChanged, this,
           [this](bool busy) {
             if (auto *rsPanel = findChild<RealizationPanel *>(QStringLiteral("realizationPanel")))
               rsPanel->setBusy(busy);
           });
   // 异步 commit 失败（staging/复制/登记）经 errorOccurred 上状态栏，不静默吞掉。
-  connect(m_realizationWf, &RealizationWorkflow::errorOccurred, this,
+  connect(m_impl->m_realizationWf, &RealizationWorkflow::errorOccurred, this,
           [this](const QString &text) { statusBar()->showMessage(text, 8000); });
   // 派生/差值成功 → 直接上图反馈（统计亮均值面，图签口径词同源）。
-  connect(m_realizationWf, &RealizationWorkflow::realizationStatsDerived, this,
+  connect(m_impl->m_realizationWf, &RealizationWorkflow::realizationStatsDerived, this,
           [this](const QString &setId, const QStringList &tokens) {
             if (tokens.contains(paleo::realization::kStatMean))
               showRealizationStat(setId, paleo::realization::kStatMean);
           });
-  connect(m_realizationWf, &RealizationWorkflow::realizationDiffReady, this,
+  connect(m_impl->m_realizationWf, &RealizationWorkflow::realizationDiffReady, this,
           [this](const QString &, const QString &, const QString &layerId) {
             showRealizationLayer(
                 layerId,
@@ -347,7 +348,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
   if (constraint && constraintPage)
   {
     // 分析就绪读 UnitSelection；页内 horizonCombo 仅 legacy，不可驱动分析。
-    wireConstraintUnitRefresh(constraintPage, m_selection);
+    wireConstraintUnitRefresh(constraintPage, m_impl->m_selection);
     connect(constraint, &ConstraintWorkflow::wellAttributeTableRequested, this, &PaleoMainWindow::showAttributeTable);
     connect(constraintPage, &ConstraintPage::maintainWellFactorsRequested, this,
             [this, constraint, constraintPage](const QString &horizon) {
@@ -359,19 +360,19 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
     attachConstraintDrawController(constraintPage, constraint);
     connect(constraintPage, &ConstraintPage::runIdwRequested, this,
             [this, constraint, constraintPage](const QString &pageHorizon) {
-              runConstraintPageIdw(constraint, constraintPage, m_selection, m_layerSvc,
-                                   m_factorTask, pageHorizon);
+              runConstraintPageIdw(constraint, constraintPage, m_impl->m_selection, m_impl->m_layerSvc,
+                                   m_impl->m_factorTask, pageHorizon);
             });
 
     // ---- m2(B): 单因素图页（deliverable 2）接线——三入口的类型化捕获。----
     // 状态列刷新：页面监听 layerDeclared/factorGenerated（含重开工程重读）。
-    if (m_layerSvc)
-      constraintPage->bindLayerService(m_layerSvc);
+    if (m_impl->m_layerSvc)
+      constraintPage->bindLayerService(m_impl->m_layerSvc);
     connect(constraintPage, &ConstraintPage::taskCenterRequested, this,
             &PaleoMainWindow::openTaskCenter);
     connect(constraintPage, &ConstraintPage::constraintImportRequested, this,
             [this, constraintPage](const QString &horizon, const QString &role) {
-              if (!m_workbench) {
+              if (!m_impl->m_workbench) {
                 statusBar()->showMessage(tr("约束导入服务未就绪"));
                 return;
               }
@@ -381,29 +382,29 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
               if (path.isEmpty())
                 return;
               QString error;
-              if (!m_workbench->startConstraintImport(horizon, path, role, &error))
+              if (!m_impl->m_workbench->startConstraintImport(horizon, path, role, &error))
                 statusBar()->showMessage(error, 15000);
               constraintPage->refreshConstraintList();
               constraintPage->refreshFactorResults();
             });
     connect(constraintPage, &ConstraintPage::factorResultRequested, this,
             [this](const QString &versionId, const QString &action) {
-              if (!m_workbench)
+              if (!m_impl->m_workbench)
                 return;
               if (action == QLatin1String("graph")) {
-                const auto version = m_workbench->versionForLayer(QStringLiteral("product.") + versionId);
+                const auto version = m_impl->m_workbench->versionForLayer(QStringLiteral("product.") + versionId);
                 if (version.id.isEmpty())
                   statusBar()->showMessage(tr("找不到该成果的版本，无法追溯数据来源"), 8000);
                 else openDataGraph(version.assetId, version.id);
                 return;
               }
               QString error;
-              const auto id = m_workbench->layerForVersion(versionId, &error);
+              const auto id = m_impl->m_workbench->layerForVersion(versionId, &error);
               if (id.isEmpty()) {
                 statusBar()->showMessage(error, 15000);
                 return;
               }
-              const auto declaration = m_workbench->declaration(id);
+              const auto declaration = m_impl->m_workbench->declaration(id);
               if (action == QLatin1String("compose")) {
                 showPage(QStringLiteral("compose"));
                 for (auto *page : findChildren<MappingWorkbenchPage *>())
@@ -430,7 +431,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
             [this, constraint, constraintPage](const QString &factorId, const QString &horizon,
                                          const QVariantMap &params) {
               QString error;
-              const auto run = makeAnalysisRun(m_selection, horizon, params);
+              const auto run = makeAnalysisRun(m_impl->m_selection, horizon, params);
               if (!run.bind.hasUnit || run.bind.analysisKey.isEmpty())
               {
                 constraintPage->showStatus(tr("分析须先在顶部层段选择器选择分析范围"));
@@ -465,17 +466,17 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                                            const QString &horizon,
                                            const QVariantMap &params) {
           QString error;
-          const auto run = makeAnalysisRun(m_selection, horizon, params);
+          const auto run = makeAnalysisRun(m_impl->m_selection, horizon, params);
           if (!run.bind.hasUnit || run.bind.analysisKey.isEmpty())
           {
             constraintPage->showStatus(tr("分析须先在顶部层段选择器选择分析范围"));
             return;
           }
-          bool ready = !(m_factorTask && m_factorTask->running()) && !constraint->factorBusy()
+          bool ready = !(m_impl->m_factorTask && m_impl->m_factorTask->running()) && !constraint->factorBusy()
                        && constraint->saveConstraintEdits(run.bind.constraintHorizon, &error);
           // Freeze editable constraints as a managed input version before any surface calculation.
-          if (ready && m_workbench && !constraint->loadConstraints(run.bind.constraintHorizon).isEmpty())
-            ready = !m_workbench->snapshotConstraints(run.bind.constraintHorizon, {}, &error).isEmpty();
+          if (ready && m_impl->m_workbench && !constraint->loadConstraints(run.bind.constraintHorizon).isEmpty())
+            ready = !m_impl->m_workbench->snapshotConstraints(run.bind.constraintHorizon, {}, &error).isEmpty();
           if (!ready || !constraint->generateFactor(run.bind.analysisKey, factorId, run.params, &error)) {
             constraintPage->showStatus(error.isEmpty()
                                   ? tr("已有单因素任务，请在任务中心查看进度")
@@ -485,8 +486,8 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
     connect(constraintPage, &ConstraintPage::runCancelRequested, this,
             [this, constraint] {
               constraint->cancelFactorTask();
-              if (m_factorTask && m_factorTask->running())
-                m_factorTask->requestCancel();
+              if (m_impl->m_factorTask && m_impl->m_factorTask->running())
+                m_impl->m_factorTask->requestCancel();
             });
     // 等值线（§12 GIS LineString）：horizon 从 factor layerId 前缀取（"factor.<h>.<fid>"）。
     connect(constraint, &ConstraintWorkflow::contoursGenerated, this,
@@ -517,14 +518,14 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
             const std::function<void(const QString &)> &fail) {
           constraintPage->setRunBusy(true);
           constraintPage->noteRunStage(stageText, stagePercent);
-          PaleoTask *task = m_taskSvc->start(title, compute, QString(),
+          PaleoTask *task = m_impl->m_taskSvc->start(title, compute, QString(),
                                              PaleoTask::Priority::High, true);
-          m_factorTask = task;
+          m_impl->m_factorTask = task;
           connect(task, &PaleoTask::finished, this,
                   [this, constraintPage, failText, tempPaths, publish, fail, task] {
                     const auto clearTask = [this, task] {
-                      if (m_factorTask == task)
-                        m_factorTask.clear();
+                      if (m_impl->m_factorTask == task)
+                        m_impl->m_factorTask.clear();
                     };
                     // #1101：结束时再读作业路径。prepare 尚未赋值，按值捕获会漏删。
                     // 删除仍只认 paleo-sf- 目录名前缀。
@@ -578,7 +579,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 constraintPage->setFactorContourHint(msg);
                 QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
               };
-              if (!m_taskSvc)
+              if (!m_impl->m_taskSvc)
               {
                 constraintPage->setRunBusy(true);
                 QString err;
@@ -590,7 +591,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 return;
               }
               if (constraint->factorBusy() ||
-                  (m_factorTask && m_factorTask->running())) {
+                  (m_impl->m_factorTask && m_impl->m_factorTask->running())) {
                 fail(tr("已有单因素计算在进行"));
                 return;
               }
@@ -636,7 +637,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 constraintPage->setFactorContourHint(msg);
                 QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
               };
-              if (!m_taskSvc)
+              if (!m_impl->m_taskSvc)
               {
                 constraintPage->setRunBusy(true);
                 QString err;
@@ -648,7 +649,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 return;
               }
               if (constraint->factorBusy() ||
-                  (m_factorTask && m_factorTask->running())) {
+                  (m_impl->m_factorTask && m_impl->m_factorTask->running())) {
                 fail(tr("已有单因素计算在进行"));
                 return;
               }
@@ -685,15 +686,15 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
     // 其它已实例化层取消勾选；false 只取消该层（业务上同时只看一张单因素图）。
     connect(constraintPage, &ConstraintPage::factorVisibilityRequested, this,
             [this, constraintPage](const QString &layerId, bool visible) {
-              if (!m_layerSvc || layerId.isEmpty())
+              if (!m_impl->m_layerSvc || layerId.isEmpty())
                 return rejectFactorVisibility(constraintPage, layerId, visible,
                                               layerId.isEmpty() ? tr("未指定图层") : tr("图层服务未就绪"));
-              QgsProject *proj = m_projectSvc ? m_projectSvc->project() : nullptr;
+              QgsProject *proj = m_impl->m_projectSvc ? m_impl->m_projectSvc->project() : nullptr;
               QgsLayerTree *treeRoot = proj ? proj->layerTreeRoot() : nullptr;
               if (!treeRoot)
                 return rejectFactorVisibility(constraintPage, layerId, visible, tr("工程图层树不可用"));
               const auto setNodeChecked = [this, treeRoot](const QString &id, bool checked) {
-                QgsMapLayer *layer = m_layerSvc->layer(id); // 只拨已实例化层
+                QgsMapLayer *layer = m_impl->m_layerSvc->layer(id); // 只拨已实例化层
                 if (!layer)
                   return;
                 if (QgsLayerTreeLayer *node = treeRoot->findLayer(layer->id()))
@@ -702,7 +703,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
               if (visible)
               {
                 QString err;
-                QgsMapLayer *layer = m_layerSvc->instantiate(layerId, &err);
+                QgsMapLayer *layer = m_impl->m_layerSvc->instantiate(layerId, &err);
                 if (!layer)
                 {
                   rejectFactorVisibility(constraintPage, layerId, true, err.isEmpty() ? layerId : err);
@@ -710,7 +711,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 }
                 // 组内互斥：04_SingleFactor（含 Contours 子组，按前缀）先全下。
                 QVector<LayerDeclaration> decls;
-                if (m_layerSvc->tryDeclared(&decls))
+                if (m_impl->m_layerSvc->tryDeclared(&decls))
                 {
                   for (const LayerDeclaration &d : decls)
                   {
@@ -733,15 +734,15 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
               // 回写页主题：切页/换层位会按 page:* 主题回放树态；程序化拨
               // 勾选后不回写，用户切走再回来即被旧主题静默回滚（预测页
               // 显示结果同款场景已回写——此处对齐，消除不对称）。
-              if (m_profileSvc)
-                m_profileSvc->captureCurrentAsTheme(
+              if (m_impl->m_profileSvc)
+                m_impl->m_profileSvc->captureCurrentAsTheme(
                     QgisLayerProfileService::pageThemeName(currentPage()));
             });
     // 类型化约束线五入口（五种 Semantic 各一按钮）：类型化捕获工具
     //（type 列落地质类型词表）。CAD dock 复用编辑条那只（方向23 收敛四处懒建）。
-    if (m_canvasCtl)
+    if (m_impl->m_canvasCtl)
     {
-      auto *typedCtl = new TypedConstraintDrawController(m_canvasCtl, constraint, this);
+      auto *typedCtl = new TypedConstraintDrawController(m_impl->m_canvasCtl, constraint, this);
       if (auto *dock = findChild<QgsAdvancedDigitizingDockWidget *>(
                QStringLiteral("paleo-editing-cad-dock")))
         typedCtl->shareCadDock(dock);
@@ -761,9 +762,9 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
     }
     attachConstraintMapSelection(constraintPage);
     const auto beginConstraintEdit = [this, constraintPage](const QString &horizon) -> QgsVectorLayer * {
-      if (!m_layerSvc)
+      if (!m_impl->m_layerSvc)
         return nullptr;
-      auto *layer = qobject_cast<QgsVectorLayer *>(m_layerSvc->instantiate(QStringLiteral("constraints.%1").arg(horizon)));
+      auto *layer = qobject_cast<QgsVectorLayer *>(m_impl->m_layerSvc->instantiate(QStringLiteral("constraints.%1").arg(horizon)));
       auto *toolbar = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar"));
       if (!layer || !toolbar)
         return nullptr;
@@ -817,10 +818,10 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 noteConstraintDeleteFailed(constraintPage, err);
                 return;
               }
-              if (m_layerSvc)
+              if (m_impl->m_layerSvc)
               {
                 const QString layerId = QStringLiteral("constraints.%1").arg(horizon);
-                if (auto *layer = m_layerSvc->instantiate(layerId))
+                if (auto *layer = m_impl->m_layerSvc->instantiate(layerId))
                 {
                   if (auto *vl = qobject_cast<QgsVectorLayer *>(layer))
                   {
@@ -876,15 +877,15 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
       // catalog 换绑：工程打开后 catalog/projectDir 才就绪；接线时已在场则
       // 立即换绑。bind 幂等（成员寻址按调用时刻状态查询）。taskSvc 由组装根注入。
       const auto rebindRealization = [this, rsPanel] {
-        DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+        DataCatalog *cat = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
         const QString projectDir =
-            m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
-        if (m_realizationWf)
-          m_realizationWf->bind(cat, projectDir, m_layerSvc);
+            m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
+        if (m_impl->m_realizationWf)
+          m_impl->m_realizationWf->bind(cat, projectDir, m_impl->m_layerSvc);
         rsPanel->bindCatalog(cat);
       };
-      if (m_projectSvc)
-        connect(m_projectSvc, &QgisProjectService::projectOpened, this,
+      if (m_impl->m_projectSvc)
+        connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this,
                 rebindRealization);
       rebindRealization();
 
@@ -904,36 +905,36 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
       // 派生/差值走异步三段式（#227：取数/计算/写盘在任务池，主线程只贴结果；面板置 busy 防连点重跑）。
       connect(rsPanel, &RealizationPanel::deriveStatsRequested, this,
               [this, rsPanel, realizationMissing](const QString &setId) {
-                if (!m_realizationWf)
+                if (!m_impl->m_realizationWf)
                 {
                   realizationMissing();
                   return;
                 }
                 rsPanel->setBusy(true);
                 QString err;
-                PaleoTask *task = m_realizationWf->deriveAllStatisticsAsync(setId, &err);
+                PaleoTask *task = m_impl->m_realizationWf->deriveAllStatisticsAsync(setId, &err);
                 if (!task) // L-13：busy 只提示不回退同步重跑（GUI 冻结+与在飞任务同算→同 token 双版本）
                 {
-                  const bool busy = m_realizationWf->isBusy();
-                  if (busy || !m_realizationWf->deriveAllStatistics(setId, &err))
+                  const bool busy = m_impl->m_realizationWf->isBusy();
+                  if (busy || !m_impl->m_realizationWf->deriveAllStatistics(setId, &err))
                     statusBar()->showMessage(busy ? tr("正在进行计算，请稍候") : err.isEmpty() ? tr("统计派生失败") : err, 8000);
                   rsPanel->setBusy(false);
                 }
               });
       connect(rsPanel, &RealizationPanel::diffRequested, this,
               [this, rsPanel, realizationMissing](const QString &setIdA, const QString &setIdB) {
-                if (!m_realizationWf)
+                if (!m_impl->m_realizationWf)
                 {
                   realizationMissing();
                   return;
                 }
                 rsPanel->setBusy(true);
                 QString err;
-                PaleoTask *task = m_realizationWf->differenceOfMeansAsync(setIdA, setIdB, &err);
+                PaleoTask *task = m_impl->m_realizationWf->differenceOfMeansAsync(setIdA, setIdB, &err);
                 if (!task) // L-13：同上，busy 只提示不回退同步重跑
                 {
-                  const bool busy = m_realizationWf->isBusy();
-                  if (busy || !m_realizationWf->differenceOfMeans(setIdA, setIdB, &err))
+                  const bool busy = m_impl->m_realizationWf->isBusy();
+                  if (busy || !m_impl->m_realizationWf->differenceOfMeans(setIdA, setIdB, &err))
                     statusBar()->showMessage(busy ? tr("正在进行计算，请稍候") : err.isEmpty() ? tr("集合差值失败") : err, 8000);
                   rsPanel->setBusy(false);
                 }

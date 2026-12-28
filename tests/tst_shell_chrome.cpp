@@ -39,6 +39,7 @@
 #include "../src/ui/paleodockmanager.h"
 #include "../src/services/toolavailability.h"
 #include "../src/ui/paleomainwindow.h"
+#include "../src/ui/paleodockwidget.h"
 #include "../src/ui/workspacedockdocuments.h"
 #include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/windowsizing_internal.h"

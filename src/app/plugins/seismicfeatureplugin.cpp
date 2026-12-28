@@ -151,6 +151,7 @@ paleo::VoidResult SeismicFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
 }
 
 void SeismicFeaturePlugin::detachWindow(paleo::host::IPaleoShellHost &shell) {
+  shell.setPanelContent(QStringLiteral("seismicSectionObjectsDock"), nullptr);
   QWidget *mw = shell.mainWindowWidget();
   if (!mw) return;
   if (auto *overlay = mw->findChild<SeismicSectionMapOverlay *>(QStringLiteral("seismicSectionMapOverlay"))) {

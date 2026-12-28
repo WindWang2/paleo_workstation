@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "../services/previewdoc.h"
 #include "paleotheme.h"
 #include "common/screenfit.h"
@@ -25,9 +26,9 @@
 #include <memory>
 
 void PaleoMainWindow::showTimeDepthAlignment(const QStringList &ids){
-  if(!m_sectionWorkbench)return;
-  QString error;auto options=m_sectionWorkbench->timeDepthAlignmentOptions(ids,&error);
-  const bool interpretationAvailable=m_documentSession && !m_documentSession->readOnly();
+  if(!m_impl->m_sectionWorkbench)return;
+  QString error;auto options=m_impl->m_sectionWorkbench->timeDepthAlignmentOptions(ids,&error);
+  const bool interpretationAvailable=m_impl->m_documentSession && !m_impl->m_documentSession->readOnly();
   if(!error.isEmpty() && !interpretationAvailable){statusBar()->showMessage(error,15000);return;}
   options.insert("interpretationAvailable",interpretationAvailable);
   auto *parent=QApplication::activeModalWidget();
@@ -37,7 +38,7 @@ void PaleoMainWindow::showTimeDepthAlignment(const QStringList &ids){
     dialog.reject();showInterpretationSelection(ids);
   });
   connect(&dialog,&TimeDepthAlignmentDialog::saveRequested,this,[this,&dialog](const QVariantMap &selection){
-    QString detail;if(!m_sectionWorkbench->saveTimeDepthAlignment(selection,&detail)){dialog.setMessage(detail);return;}
+    QString detail;if(!m_impl->m_sectionWorkbench->saveTimeDepthAlignment(selection,&detail)){dialog.setMessage(detail);return;}
     dialog.accept();
     statusBar()->showMessage(detail.isEmpty()?tr("时深来源与地震时间基准已保存，正在刷新连井数据"):detail,15000);
     // 口径已变：井上按旧口径物化的地震层位道随之重建（完成提示接替上面这条）。
@@ -48,7 +49,7 @@ void PaleoMainWindow::showTimeDepthAlignment(const QStringList &ids){
 
 void PaleoMainWindow::startSeismicStratigraphyRefresh(const QString &note){
   // 工程路径与可写性在 GUI 线程取定；重建本身只依赖路径，可在池线程执行。
-  auto *catalog=m_previewDoc?m_previewDoc->catalog():nullptr;
+  auto *catalog=m_impl->m_previewDoc?m_impl->m_previewDoc->catalog():nullptr;
   const QString prefix=note.isEmpty()?QString():note+QStringLiteral("；");
   const auto blocked=[this,prefix](const QString &why){
     const QString text=prefix+tr("地震层位道未重建：%1").arg(why);
@@ -64,12 +65,12 @@ void PaleoMainWindow::startSeismicStratigraphyRefresh(const QString &note){
   setProperty("paleo.stratigraphyRefreshBlocked",QVariant());
   // 重建只能串行：A 发布后，若 B 仍读旧 head 会被版本检查拒绝，留下 A 的旧口径。
   // 新请求合并为一次后续重建，且使用当时的最新优选/口径；换工程则取消旧任务。
-  if(m_seismicRefreshTask){
-    m_seismicRefreshQueued=true;m_seismicRefreshNote=note;
-    if(m_seismicRefreshProjectDir!=projectDir)m_seismicRefreshTask->requestCancel();
+  if(m_impl->m_seismicRefreshTask){
+    m_impl->m_seismicRefreshQueued=true;m_impl->m_seismicRefreshNote=note;
+    if(m_impl->m_seismicRefreshProjectDir!=projectDir)m_impl->m_seismicRefreshTask->requestCancel();
     return;
   }
-  m_seismicRefreshProjectDir=projectDir;m_seismicRefreshNote=note;
+  m_impl->m_seismicRefreshProjectDir=projectDir;m_impl->m_seismicRefreshNote=note;
   // 重建要扫全部层位点，放任务服务；summary 经 shared_ptr 从池线程交回 GUI 线程。
   auto summary=std::make_shared<QVariantMap>();
   const auto work=[projectDir,summary](PaleoTask *task)->QString{
@@ -89,15 +90,15 @@ void PaleoMainWindow::startSeismicStratigraphyRefresh(const QString &note){
           :tr("地震层位道已按确认的时深口径重建：%1 口井；已打开的井道图需重新打开").arg(wells)),15000);
     } else statusBar()->showMessage(prefix+tr("地震层位道未重建：%1").arg(error),15000);
   };
-  if(!m_taskSvc){QString error;done(paleo::refreshSeismicStratigraphyTracks(projectDir,&error,{},summary.get()),error);return;}
-  auto *task=m_taskSvc->start(tr("重建地震层位道"),work,QString(),false);
-  m_seismicRefreshTask=task;
+  if(!m_impl->m_taskSvc){QString error;done(paleo::refreshSeismicStratigraphyTracks(projectDir,&error,{},summary.get()),error);return;}
+  auto *task=m_impl->m_taskSvc->start(tr("重建地震层位道"),work,QString(),false);
+  m_impl->m_seismicRefreshTask=task;
   connect(task,&PaleoTask::finished,this,[this,task,done]{
-    m_seismicRefreshTask=nullptr;
+    m_impl->m_seismicRefreshTask=nullptr;
     done(task->state()==PaleoTask::State::Succeeded,task->errorText());
-    if(m_seismicRefreshQueued){
-      m_seismicRefreshQueued=false;
-      const QString nextNote=m_seismicRefreshNote;m_seismicRefreshNote.clear();
+    if(m_impl->m_seismicRefreshQueued){
+      m_impl->m_seismicRefreshQueued=false;
+      const QString nextNote=m_impl->m_seismicRefreshNote;m_impl->m_seismicRefreshNote.clear();
       startSeismicStratigraphyRefresh(nextNote);
     }
   });
@@ -150,7 +151,7 @@ struct ExactTimeDepthFields {
 
 void PaleoMainWindow::showInterpretationSelection(const QStringList &ids) {
   setProperty("paleo.stratigraphyRefreshBlocked",QVariant());
-  const QPointer<DocumentSession> document=m_documentSession;
+  const QPointer<DocumentSession> document=m_impl->m_documentSession;
   if(!document || document->readOnly())return;
   QString error;
   const auto options=document->interpretationOptions(ids,&error);

@@ -2,6 +2,7 @@
 // ribbonpanels — 页面板命令、镜像动作、编辑工具与菜单绑定（P6 迁离 SARibbon）。
 // 页面板按钮仍是命令状态源：动作经 PaleoActionMirror::mirror 镜像并统一走 CommandDispatcher。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "workspacedockdocuments.h"
 #include "chrome/workbenchshell.h"
 #include "actionmirror.h"
@@ -92,7 +93,7 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
     return commandBinder()->bindMirror(a, cid);
   };
 
-  if (QAction *paramsAct = m_rightDock ? m_rightDock->toggleViewAction() : nullptr)
+  if (QAction *paramsAct = m_impl->m_rightDock ? m_impl->m_rightDock->toggleViewAction() : nullptr)
   {
     const auto cp = paleo::command::CommandPlacementRegistry::placement(QStringLiteral("view.params"));
     commandBinder()->bindNative(paramsAct, QStringLiteral("view.params"));
@@ -114,22 +115,22 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
     return commandAction(placed(commandId), commandId,
                          [this, bottomTabs, tab, after](const QVariantMap &) {
       bottomTabs->setCurrentWidget(tab);
-      if (m_workbenchShell)
-        m_workbenchShell->setBottomVisible(true);
+      if (m_impl->m_workbenchShell)
+        m_impl->m_workbenchShell->setBottomVisible(true);
       if (after) after();
     });
   };
 
   QAction *wellSectionAct = nullptr;
-  if (m_wellSectionDock)
+  if (m_impl->m_wellSectionDock)
     wellSectionAct = commandAction(placed("view.wellSection"), "view.wellSection",
                                    [this](const QVariantMap &) {
-      WorkspaceDockDocuments::open(this, m_wellSectionDock);
+      WorkspaceDockDocuments::open(this, m_impl->m_wellSectionDock);
     });
   (void)bottomAction(findChild<QWidget *>(QStringLiteral("attributeTablePanel")),
                      "view.attributeTable", [this] {
-    if (!m_canvasCtl) return;
-    if (auto *layer = qobject_cast<QgsVectorLayer *>(m_canvasCtl->canvas()->currentLayer())) {
+    if (!m_impl->m_canvasCtl) return;
+    if (auto *layer = qobject_cast<QgsVectorLayer *>(m_impl->m_canvasCtl->canvas()->currentLayer())) {
       const QString id = layer->customProperty(QStringLiteral("paleoLayerId")).toString();
       showAttributeTable(id.isEmpty() ? layer->id() : id);
     }
@@ -140,23 +141,23 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
 
   QAction *panAct = nullptr, *zoomInAct = nullptr, *zoomOutAct = nullptr,
           *fullAct = nullptr, *identifyAct = nullptr;
-  if (m_canvasCtl)
+  if (m_impl->m_canvasCtl)
   {
-    QgsMapCanvas *cv = m_canvasCtl->canvas();
+    QgsMapCanvas *cv = m_impl->m_canvasCtl->canvas();
     const auto toolAction = [this, &placed, &commandAction](QgsMapTool *tool, const char *commandId) {
       QAction *a = placed(commandId);
       a->setCheckable(true);
       tool->setAction(a);
       return commandAction(a, commandId, [this, tool](const QVariantMap &) {
-        m_canvasCtl->setMapTool(tool);
-        m_canvasCtl->canvas()->setFocus(Qt::OtherFocusReason);
+        m_impl->m_canvasCtl->setMapTool(tool);
+        m_impl->m_canvasCtl->canvas()->setFocus(Qt::OtherFocusReason);
       });
     };
     panAct = toolAction(new QgsMapToolPan(cv), "map.pan");
     zoomInAct = toolAction(new QgsMapToolZoom(cv, false), "map.zoomIn");
     zoomOutAct = toolAction(new QgsMapToolZoom(cv, true), "map.zoomOut");
     fullAct = commandAction(placed("map.zoomFull"), "map.zoomFull",
-                            [this](const QVariantMap &) { m_canvasCtl->zoomToFullExtent(); });
+                            [this](const QVariantMap &) { m_impl->m_canvasCtl->zoomToFullExtent(); });
     identifyAct = toolAction(createIdentifyTool(cv, new IdentifyPopup(cv)), "map.identify");
   }
 
@@ -181,21 +182,21 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
     });
   }
 
-  auto *maxBtn = m_previewTabs
-                     ? m_previewTabs->findChild<QToolButton *>(QStringLiteral("previewMaxButton"))
+  auto *maxBtn = m_impl->m_previewTabs
+                     ? m_impl->m_previewTabs->findChild<QToolButton *>(QStringLiteral("previewMaxButton"))
                      : nullptr;
-  if (maxBtn && m_previewTabs)
+  if (maxBtn && m_impl->m_previewTabs)
   {
     QAction *maxAct = placed("data.preview.maximize", PaleoIcons::maximize());
     maxAct->setCheckable(true);
     maxAct->setToolTip(QString());
-    bindPreviewMaximizeCommand(maxAct, maxBtn, m_previewTabs);
+    bindPreviewMaximizeCommand(maxAct, maxBtn, m_impl->m_previewTabs);
     connect(maxBtn, &QAbstractButton::toggled, maxAct, [maxAct](bool on) {
       maxAct->setChecked(on);
       maxAct->setText(on ? tr("还原预览") : tr("最大化预览"));
       maxAct->setIcon(on ? PaleoIcons::restore() : PaleoIcons::maximize());
     });
-    wirePreviewMaximize(maxAct, m_previewTabs, m_workspaceDocuments);
+    wirePreviewMaximize(maxAct, m_impl->m_previewTabs, m_impl->m_workspaceDocuments);
   }
   routeCommand(placed("view.seismic3d"), QStringLiteral("view.seismic3d"));
   routeCommand(placed("view.seismic2d"), QStringLiteral("view.seismic2d"));
@@ -209,7 +210,7 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
   placedMirror(compose, "compose.fuse");
   placedMirror(compose, "compose.polygonize");
   placedMirror(compose, "compose.export.pdf");
-  commandBinder()->bindNative(m_designerAction.data(), QStringLiteral("compose.designer"));
+  commandBinder()->bindNative(m_impl->m_designerAction.data(), QStringLiteral("compose.designer"));
   commandBinder()->bindNative(findChild<QAction *>(QStringLiteral("ribbonMapBookAction")),
                               QStringLiteral("compose.mapbook"));
   placedMirror(compose, "compose.saveVersion", true);
@@ -229,16 +230,16 @@ void PaleoMainWindow::bindSeismicViewCommands()
 {
   bindCommand(QStringLiteral("view.seismic3d"), [this](const QVariantMap &) {
     syncSeismicVolumeToDocks(true);
-    if (!m_seismic3dPanel || !m_workspaceDocuments) return;
-    m_workspaceDocuments->openDocument(QStringLiteral("seismic3dDock"));
-    if (m_seismic3dPanel && m_seismic3dPanel->viewport()) {
-      m_seismic3dPanel->viewport()->fitToBounds();
-      m_seismic3dPanel->viewport()->update();
+    if (!m_impl->m_seismic3dPanel || !m_impl->m_workspaceDocuments) return;
+    m_impl->m_workspaceDocuments->openDocument(QStringLiteral("seismic3dDock"));
+    if (m_impl->m_seismic3dPanel && m_impl->m_seismic3dPanel->viewport()) {
+      m_impl->m_seismic3dPanel->viewport()->fitToBounds();
+      m_impl->m_seismic3dPanel->viewport()->update();
     }
   });
   bindCommand(QStringLiteral("view.seismic2d"), [this](const QVariantMap &) {
     syncSeismicVolumeToDocks(true);
-    WorkspaceDockDocuments::open(this, m_seismicSectionDock);
+    WorkspaceDockDocuments::open(this, m_impl->m_seismicSectionDock);
   });
 }
 

@@ -2,6 +2,7 @@
 // paleomainwindow_attach — 壳接线聚合胶水层：attachWorkflows 入口 + 静态辅助函数 + 跨页图层显隐辅助
 //（子页面/域接线已解耦至 paleomainwindow_attach_<domain>.cpp，严格保证类定义与 API 零变更）。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "../workflow/stratigraphyworkflow.h"
 #include "../domain/stratigraphicunit.h"
 
@@ -456,35 +457,35 @@ void PaleoMainWindow::setSharedServices(PreviewDocService *previewDoc,
 {
   // A-W1/#973：只暂存待用实例（attachWorkflows 装配时取用，之后的调用不改
   // 已接线实例）；重复调用以最后一次为准，空参即不接对应服务。
-  m_sharedPreviewDoc = previewDoc;
-  m_sharedSeismicSvc = seismicSvc;
-  m_sharedPetroPhysSvc = petroPhysSvc;
-  m_sharedWellSectionStore = wellSectionStore;       // #973 第二批：剖面两库同口径（空 = 落库降级）
-  m_sharedWellSectionFaultStore = wellSectionFaultStore;
+  m_impl->m_sharedPreviewDoc = previewDoc;
+  m_impl->m_sharedSeismicSvc = seismicSvc;
+  m_impl->m_sharedPetroPhysSvc = petroPhysSvc;
+  m_impl->m_sharedWellSectionStore = wellSectionStore;       // #973 第二批：剖面两库同口径（空 = 落库降级）
+  m_impl->m_sharedWellSectionFaultStore = wellSectionFaultStore;
 }
 
 void PaleoMainWindow::setStorageGovernanceController(StorageGovernanceController *controller)
 {
-  m_storageGovernance = controller;
+  m_impl->m_storageGovernance = controller;
 }
 
 void PaleoMainWindow::setGriddingWorkflow(SurfaceGriddingWorkflow *workflow)
 {
   // #973 批2：接线只在本 setter 打一次。重复注入先摘旧实例发往本窗的
   // 全部接线再重接（防御双连；生产/测试装配只调一次）。
-  if (m_griddingWf == workflow)
+  if (m_impl->m_griddingWf == workflow)
     return;
-  if (m_griddingWf)
-    m_griddingWf->disconnect(this);
-  m_griddingWf = workflow;
-  if (!m_griddingWf)
+  if (m_impl->m_griddingWf)
+    m_impl->m_griddingWf->disconnect(this);
+  m_impl->m_griddingWf = workflow;
+  if (!m_impl->m_griddingWf)
     return;
-  QgisLayerService *layerSvc = m_layerSvc;
-  connect(m_griddingWf, &SurfaceGriddingWorkflow::rasterReady, this,
+  QgisLayerService *layerSvc = m_impl->m_layerSvc;
+  connect(m_impl->m_griddingWf, &SurfaceGriddingWorkflow::rasterReady, this,
           [layerSvc](const QString &layerId, const QString &source,
                      const QString &title, const QString &horizon)
           { declareGriddedRaster(layerSvc, layerId, source, title, horizon); });
-  connect(m_griddingWf, &SurfaceGriddingWorkflow::griddingFailed, this,
+  connect(m_impl->m_griddingWf, &SurfaceGriddingWorkflow::griddingFailed, this,
           [this](const QString &, const QString &error)
           {
             QgsMessageLog::logMessage(error, QStringLiteral("Paleo"),
@@ -497,30 +498,30 @@ QAction *PaleoMainWindow::registerProjectGateAction(QAction *action)
 {
   if (!action)
     return nullptr;
-  for (const QPointer<QAction> &existing : m_projectGateActions)
+  for (const QPointer<QAction> &existing : m_impl->m_projectGateActions)
     if (existing.data() == action)
       return action;
-  m_projectGateActions.append(QPointer<QAction>(action));
+  m_impl->m_projectGateActions.append(QPointer<QAction>(action));
   return action;
 }
 
 void PaleoMainWindow::setDataGraphWorkflow(DataGraphWorkflow *workflow)
 {
-  m_dataGraphWf = workflow;
-  if (m_dataPage)
-    m_dataPage->setDataGraphWorkflow(workflow);
+  m_impl->m_dataGraphWf = workflow;
+  if (m_impl->m_dataPage)
+    m_impl->m_dataPage->setDataGraphWorkflow(workflow);
 }
 
 void PaleoMainWindow::resolvePreviewServices()
 {
   // A-W1（#974）/ #973：预览与地震任务门面只取组装根/测试夹具注入；
   // 壳不再按 importSvc 自建业务对象。缺注入保持空，各消费点走既有降级/显式失败。
-  m_previewDoc = m_sharedPreviewDoc; // 壳唯一数据门面（页属性/预览/剖面共用）
-  if (m_sharedSeismicSvc)
-    m_seismicTaskSvc = m_sharedSeismicSvc;
-  m_petroPhysSvc = m_sharedPetroPhysSvc; // #973：同口径——装配时取用，此后不再变
-  if (m_seismicTaskSvc && m_seismic3dPanel)
-    m_seismic3dPanel->setTaskService(m_seismicTaskSvc);
+  m_impl->m_previewDoc = m_impl->m_sharedPreviewDoc; // 壳唯一数据门面（页属性/预览/剖面共用）
+  if (m_impl->m_sharedSeismicSvc)
+    m_impl->m_seismicTaskSvc = m_impl->m_sharedSeismicSvc;
+  m_impl->m_petroPhysSvc = m_impl->m_sharedPetroPhysSvc; // #973：同口径——装配时取用，此后不再变
+  if (m_impl->m_seismicTaskSvc && m_impl->m_seismic3dPanel)
+    m_impl->m_seismic3dPanel->setTaskService(m_impl->m_seismicTaskSvc);
 }
 
 void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkflow *constraint,
@@ -538,17 +539,16 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   // 后续用例段错误。测试套件会二次触达同一窗口（tst_ui 单跑用例的补调
   // 路径 + attachWorkflowsIsIdempotent 直证），因此首次完整接线后早退；
   // rightPanelHost 缺席的早退不算完成，不置位。
-  if (m_workflowsAttached)
+  if (m_impl->m_workflowsAttached)
     return;
   auto *host = findChild<QWidget *>(QStringLiteral("rightPanelHost"));
   auto *stack = host ? qobject_cast<QStackedLayout *>(host->layout()) : nullptr;
   if (!stack)
     return;
-  m_taskSvc = taskSvc; if (m_stratigraphy) m_stratigraphy->setTaskService(taskSvc);
-  m_projectStore = store; // #275：三入口（网格化/编辑分层/面运算）调用时现取 gpkg
-  m_importSvc = importSvc; // 「从工区文件夹新建」直达入口
+  m_impl->m_taskSvc = taskSvc; if (m_impl->m_stratigraphy) m_impl->m_stratigraphy->setTaskService(taskSvc);
+  m_impl->m_projectStore = store; // #275：三入口（网格化/编辑分层/面运算）调用时现取 gpkg
+  m_impl->m_importSvc = importSvc; // 「从工区文件夹新建」直达入口
   resolvePreviewServices(); // A-W1（#974）/#973：门面只取组装根/夹具注入
-
   // Replace placeholders in page order (data, predict, constraint, compose, validate).
   while (stack->count() > 0)
   {
@@ -561,7 +561,8 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   // 数据管理页（ribbon 布局）：DataPage 本体进中央「数据列表」；实体数据
   // 视图段挂到右 dock 第 0 页「数据属性」；导入段藏起——导入命令在 ribbon
   // 「数据导入」组（镜像这些按钮，门控/原因仍写在按钮上）。
-  auto *dataPage = new DataPage(m_dataListHost ? m_dataListHost : host, m_storageGovernance); dataPage->setGraphWorkflows(m_dataGraphWf, m_derivationWf);
+  auto *dataPage = new DataPage(m_impl->m_dataListHost ? m_impl->m_dataListHost : host,
+      m_impl->m_storageGovernance); dataPage->setGraphWorkflows(m_impl->m_dataGraphWf, m_impl->m_derivationWf);
   auto *dataProps = new QWidget(host);
   dataProps->setObjectName(QStringLiteral("dataPropertiesPage"));
   {
@@ -572,10 +573,10 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
     auto *detailsLayout = new QVBoxLayout(previewDetails);
     detailsLayout->setContentsMargins(0, 0, 0, 0);
     pl->addWidget(previewDetails);
-    m_previewTabs->setDetailsHost(previewDetails);
-    if (m_dataListHost)
+    m_impl->m_previewTabs->setDetailsHost(previewDetails);
+    if (m_impl->m_dataListHost)
     {
-      m_dataListHost->layout()->addWidget(dataPage);
+      m_impl->m_dataListHost->layout()->addWidget(dataPage);
       if (QWidget *entity = dataPage->entityViewSection())
         pl->addWidget(entity, 1); // 重新挂父：刷新按段查找，不受影响
       dataPage->setImportSectionVisible(false);
@@ -583,15 +584,15 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
     else
       pl->addWidget(dataPage);
   }
-  auto *predictPage = new PredictPage(pred, m_layerSvc, host);
+  auto *predictPage = new PredictPage(pred, m_impl->m_layerSvc, host);
   auto *constraintPage = new ConstraintPage(constraint, host);
-  auto *composePage = new ComposePage(compose, m_layerSvc, host);
+  auto *composePage = new ComposePage(compose, m_impl->m_layerSvc, host);
   auto *validatePage = new ValidatePage(validate, host);
-  m_dataPage = dataPage;
-  m_predictPage = predictPage;
-  m_constraintPage = constraintPage;
-  m_composePage = composePage;
-  m_validatePage = validatePage;
+  m_impl->m_dataPage = dataPage;
+  m_impl->m_predictPage = predictPage;
+  m_impl->m_constraintPage = constraintPage;
+  m_impl->m_composePage = composePage;
+  m_impl->m_validatePage = validatePage;
   stack->addWidget(dataProps);
   stack->addWidget(new QWidget(host)); // 地层对比使用原生中央视图，无右侧属性页
   stack->addWidget(predictPage);
@@ -599,7 +600,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   stack->addWidget(composePage);
   stack->addWidget(validatePage);
 
-  m_wellCompositeDerivedSink = attachWellCompositeDerived(this, m_previewDoc ? m_previewDoc->catalog() : nullptr);
+  m_impl->m_wellCompositeDerivedSink = attachWellCompositeDerived(this, m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr);
   attachSections(seismicLink);
   attachWellSection(taskSvc, store); // 连井剖面 dock ← workflow + 编辑产物落库（store）
 
@@ -611,19 +612,19 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
     auto *petroPanel = new paleo::petrophys::PetroPhysPanel(bottomTabs);
     petroPanel->setObjectName(QStringLiteral("petrophysPanel"));
     bottomTabs->addTab(petroPanel, tr("测井计算"));
-    if (m_petroPhysSvc)
+    if (m_impl->m_petroPhysSvc)
     {
       connect(petroPanel, &paleo::petrophys::PetroPhysPanel::computeRequested, this,
               [this, petroPanel](
                   const paleo::petrophys::PetroPhysTaskService::BatchRequest &intent) {
-                if (m_petroPhysWellIds.isEmpty())
+                if (m_impl->m_petroPhysWellIds.isEmpty())
                 {
                   petroPanel->showResult(
                       false, tr("井集为空——先在数据页导入井（含 LAS）"));
                   return;
                 }
-                const QStringList wellIds = m_petroPhysWellIds;
-                auto *catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+                const QStringList wellIds = m_impl->m_petroPhysWellIds;
+                auto *catalog = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
                 // projectDir = catalogPath 去固定后缀（derivedsink.cpp 同先例；
                 // 形状异常 → 空 = 工程目录未解析，如实报错）
                 const QString catSuffix =
@@ -664,13 +665,13 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                   return;
                 }
                 petroPanel->setBusy(true);
-                m_petroPhysTask = m_petroPhysSvc->startBatch(
+                m_impl->m_petroPhysTask = m_impl->m_petroPhysSvc->startBatch(
                     req, catalog, projDir + QStringLiteral("/artifacts/derived/petrophys"),
                     // #973：批任务服务由组装根持有、可比本窗长寿——窗口/面板已销毁即不回调界面。
                     [self = QPointer<PaleoMainWindow>(this), petroPanel = QPointer<paleo::petrophys::PetroPhysPanel>(petroPanel),
-                     runGeneration = m_petroPhysGeneration](
+                     runGeneration = m_impl->m_petroPhysGeneration](
                         bool ok, const paleo::petrophys::PetroPhysTaskService::BatchResult &res) {
-                      if (!self || !petroPanel || runGeneration != self->m_petroPhysGeneration) return;
+                      if (!self || !petroPanel || runGeneration != self->m_impl->m_petroPhysGeneration) return;
                       int produced = 0;
                       for (const auto &w : res.wells)
                       {
@@ -685,20 +686,20 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                                   .arg(produced)
                                   .arg(extra));
                     });
-                if (m_petroPhysTask)
+                if (m_impl->m_petroPhysTask)
                 {
-                  connect(m_petroPhysTask, &PaleoTask::changed, this,
-                          [this, petroPanel, runGeneration = m_petroPhysGeneration] {
-                            if (runGeneration != m_petroPhysGeneration) return;
-                            if (PaleoTask *t = m_petroPhysTask.data())
+                  connect(m_impl->m_petroPhysTask, &PaleoTask::changed, this,
+                          [this, petroPanel, runGeneration = m_impl->m_petroPhysGeneration] {
+                            if (runGeneration != m_impl->m_petroPhysGeneration) return;
+                            if (PaleoTask *t = m_impl->m_petroPhysTask.data())
                               petroPanel->updateProgress(t->percent(), t->stage());
                           });
                 }
               });
       connect(petroPanel, &paleo::petrophys::PetroPhysPanel::cancelRequested, this,
               [this]() {
-                if (m_petroPhysTask)
-                  m_petroPhysTask->requestCancel();
+                if (m_impl->m_petroPhysTask)
+                  m_impl->m_petroPhysTask->requestCancel();
               });
     }
     else
@@ -716,24 +717,24 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
 
   // goal/gridding-surface-ops：层位右键「网格化…」→ 参数表 → 异步任务 →
   // 受管派生 + manifest 声明上图。视图只发意图信号（gridHorizonRequested）。
-  if (dataPage && dataPage->listPanel() && m_previewDoc && m_previewDoc->catalog())
+  if (dataPage && dataPage->listPanel() && m_impl->m_previewDoc && m_impl->m_previewDoc->catalog())
   {
     // #481 P3-10：catalog() 返回壳唯一写实例，旧代码自造 const 再 const_cast 偷写权（假只读签名）——直持可写指针。
-    DataCatalog *catalog = m_previewDoc->catalog();
+    DataCatalog *catalog = m_impl->m_previewDoc->catalog();
     // #275：projectDir/gpkg 调用时现取——attach 期工程未打开，按值捕获的空
     // 串会让三入口恒报「先打开工程」，且若 attach 前已开工程会钉死旧目录。
     connect(dataPage->listPanel(), &DataListPanel::gridHorizonRequested, this,
             [this, catalog, taskSvc](const QString &assetId)
             {
               const QString projectDir =
-                  m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+                  m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
               if (projectDir.isEmpty())
               {
                 statusBar()->showMessage(tr("先打开工程再网格化（派生产物需要受管目录）"));
                 return;
               }
-              const QString gpkg = m_projectStore ? m_projectStore->gpkgPath() : QString();
-              runHorizonGridding(this, m_griddingWf, catalog, projectDir,
+              const QString gpkg = m_impl->m_projectStore ? m_impl->m_projectStore->gpkgPath() : QString();
+              runHorizonGridding(this, m_impl->m_griddingWf, catalog, projectDir,
                                  taskSvc, gpkg, assetId);
             });
     // 方向 47：集合树的成员/统计叶节点 → 同上图通道（图签文案同源）。
@@ -750,7 +751,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
             [this, catalog](const QString &assetId)
             {
               const QString projectDir =
-                  m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+                  m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
               if (projectDir.isEmpty())
               {
                 statusBar()->showMessage(tr("先打开工程再编辑分层（新版本需要受管目录）"));
@@ -761,18 +762,18 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
               dlg.exec();
             });
     // 图层树栅格「面运算（等厚/体积）…」。
-    if (m_layerPanel)
-      connect(m_layerPanel, &LayerTreePanel::surfaceOpsRequested, this,
+    if (m_impl->m_layerPanel)
+      connect(m_impl->m_layerPanel, &LayerTreePanel::surfaceOpsRequested, this,
               [this, catalog](const QString &)
               {
                 const QString projectDir =
-                    m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
-                if (projectDir.isEmpty() || !m_layerSvc)
+                    m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
+                if (projectDir.isEmpty() || !m_impl->m_layerSvc)
                 {
                   statusBar()->showMessage(tr("面运算需要已打开的工程与图层声明"));
                   return;
                 }
-                runSurfaceOps(this, m_griddingWf, m_layerSvc, catalog, m_selection,
+                runSurfaceOps(this, m_impl->m_griddingWf, m_impl->m_layerSvc, catalog, m_impl->m_selection,
                               projectDir);
               });
   }
@@ -782,9 +783,9 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   if (editTb)
     connect(editTb, &PaleoEditingToolbar::editingStopped, this,
             [this](const QString &nativeId, bool saved) {
-              if (!saved || !m_projectSvc || !m_projectSvc->project())
+              if (!saved || !m_impl->m_projectSvc || !m_impl->m_projectSvc->project())
                 return;
-              auto *layer = m_projectSvc->project()->mapLayer(nativeId);
+              auto *layer = m_impl->m_projectSvc->project()->mapLayer(nativeId);
               const QString id = layer ? layer->customProperty(QStringLiteral("paleoLayerId")).toString()
                                        : QString();
               const QString prefix = QStringLiteral("constraints.");
@@ -796,7 +797,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   buildRibbonPanels(dataPage, predictPage, constraintPage, composePage, validatePage, editTb);
 
   // Re-sync visible page index with current tab.
-  const int idx = paleo::pagesinternal::kPageIds.indexOf(m_currentPage);
+  const int idx = paleo::pagesinternal::kPageIds.indexOf(m_impl->m_currentPage);
   stack->setCurrentIndex(idx >= 0 ? idx : 0);
 
   if (store)
@@ -818,11 +819,11 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   // setImportsEnabled）——两条件取与、谁的禁令用谁的理由，否则一次
   // availabilityChanged（如图层忙 tick）会把目录禁令冲掉。
   const auto applyProjectGate = [this] {
-    if (!m_tools)
+    if (!m_impl->m_tools)
       return;
     QString reason;
-    bool ok = m_tools->check(QString(), &reason);
-    if (ok && m_previewDoc && !m_previewDoc->catalogOpenError().isEmpty())
+    bool ok = m_impl->m_tools->check(QString(), &reason);
+    if (ok && m_impl->m_previewDoc && !m_impl->m_previewDoc->catalogOpenError().isEmpty())
     {
       ok = false;
       reason = tr("数据目录打开失败 — 导入暂不可用（见状态栏）");
@@ -830,26 +831,26 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
     // ribbon 命令一律走 applyGate；动作在创建时显式登记，不靠 objectName
     // 回查对象树。镜像的经 paleoGateReason 与源按钮取与，非镜像的（图件
     // 设计）直接写 action。owner 管使能的命令（层位/勾选/忙）门控只关不放。
-    for (const QPointer<QAction> &action : m_projectGateActions)
+    for (const QPointer<QAction> &action : m_impl->m_projectGateActions)
       if (action)
         PaleoActionMirror::applyGate(action.data(), ok ? QString() : reason);
     // 页内按钮只硬门「恒使能、无其它 owner」的（导入口 + 编图三入口）；
     // 原 tooltip 保存/恢复纪律收进各页面自己的 typed gate API。
-    if (m_dataPage)
-      m_dataPage->setImportToolsEnabled(ok, reason);
-    if (m_composePage)
-      m_composePage->setOutputToolsEnabled(ok, reason);
+    if (m_impl->m_dataPage)
+      m_impl->m_dataPage->setImportToolsEnabled(ok, reason);
+    if (m_impl->m_composePage)
+      m_impl->m_composePage->setOutputToolsEnabled(ok, reason);
   };
-  if (m_tools)
-    connect(m_tools, &ToolAvailabilityService::availabilityChanged, this,
+  if (m_impl->m_tools)
+    connect(m_impl->m_tools, &ToolAvailabilityService::availabilityChanged, this,
             [applyProjectGate](const QString &) { applyProjectGate(); });
   applyProjectGate();
   // 拖拽入队与按钮同一道门：面板够不到工程服务，壳供一个只读探针。
   if (dataPage && dataPage->listPanel())
     dataPage->listPanel()->setProjectOpenProvider(
-        [this] { return m_projectSvc && !m_projectSvc->projectPath().isEmpty(); });
+        [this] { return m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty(); });
 
-  m_workflowsAttached = true;
+  m_impl->m_workflowsAttached = true;
 }
 
 // ---------------------------------------------------------------------------
@@ -857,17 +858,17 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
 // ---------------------------------------------------------------------------
 bool PaleoMainWindow::revealDeclaredLayer(const QString &layerId, bool zoomTo)
 {
-  if (!m_layerSvc || layerId.isEmpty())
+  if (!m_impl->m_layerSvc || layerId.isEmpty())
     return false;
   QString err;
-  QgsMapLayer *layer = m_layerSvc->instantiate(layerId, &err);
+  QgsMapLayer *layer = m_impl->m_layerSvc->instantiate(layerId, &err);
   if (!layer)
   {
     QgsMessageLog::logMessage(tr("图层上图失败：%1").arg(err.isEmpty() ? layerId : err),
                               QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
     return false;
   }
-  QgsProject *proj = m_projectSvc ? m_projectSvc->project() : nullptr;
+  QgsProject *proj = m_impl->m_projectSvc ? m_impl->m_projectSvc->project() : nullptr;
   QgsLayerTree *tree = proj ? proj->layerTreeRoot() : nullptr;
   if (tree)
   {
@@ -878,14 +879,14 @@ bool PaleoMainWindow::revealDeclaredLayer(const QString &layerId, bool zoomTo)
         view->setCurrentLayer(layer);
     }
   }
-  if (zoomTo && m_canvasCtl)
+  if (zoomTo && m_impl->m_canvasCtl)
   {
-    if (QgsMapCanvas *canvas = m_canvasCtl->canvas())
+    if (QgsMapCanvas *canvas = m_impl->m_canvasCtl->canvas())
       canvas->setCurrentLayer(layer);
-    const auto group = m_layerSvc->declaration(layerId).group;
+    const auto group = m_impl->m_layerSvc->declaration(layerId).group;
     const QString area = QStringLiteral("boundary.project_range");
     const bool factor = group == QLatin1String("04_SingleFactor") || group.startsWith(QLatin1String("04_SingleFactor/"));
-    m_canvasCtl->zoomToLayer(factor && m_layerSvc->layer(area) ? area : layerId);
+    m_impl->m_canvasCtl->zoomToLayer(factor && m_impl->m_layerSvc->layer(area) ? area : layerId);
   }
   return true;
 }
@@ -911,37 +912,37 @@ void PaleoMainWindow::showRealizationLayer(const QString &layerId,
     mutexPrefix = layerId.left(memberPos) + QStringLiteral(".m");
   if (!mutexPrefix.isEmpty())
   {
-    QgsProject *proj = m_projectSvc ? m_projectSvc->project() : nullptr;
+    QgsProject *proj = m_impl->m_projectSvc ? m_impl->m_projectSvc->project() : nullptr;
     QgsLayerTree *tree = proj ? proj->layerTreeRoot() : nullptr;
-    if (tree && m_layerSvc)
+    if (tree && m_impl->m_layerSvc)
     {
-      const QVector<LayerDeclaration> decls = m_layerSvc->declared();
+      const QVector<LayerDeclaration> decls = m_impl->m_layerSvc->declared();
       for (const LayerDeclaration &d : decls)
       {
         if (d.layerId == layerId || !d.layerId.startsWith(mutexPrefix))
           continue;
-        if (QgsMapLayer *other = m_layerSvc->layer(d.layerId))
+        if (QgsMapLayer *other = m_impl->m_layerSvc->layer(d.layerId))
           if (auto *node = tree->findLayer(other->id()))
             node->setItemVisibilityChecked(false);
       }
     }
   }
   // 不确定性图签：图签只随集合面在画布期间存在；badgeTitle 空 = 关。
-  if (m_decorMgr)
+  if (m_impl->m_decorMgr)
   {
     if (badgeTitle.isEmpty())
-      m_decorMgr->clearUncertaintyBadge();
+      m_impl->m_decorMgr->clearUncertaintyBadge();
     else
-      m_decorMgr->setUncertaintyBadge(badgeTitle, badgeSub);
+      m_impl->m_decorMgr->setUncertaintyBadge(badgeTitle, badgeSub);
   }
 }
 
 void PaleoMainWindow::pinLayoutTheme(QgsLayoutItemMap *mapItem, const QString &pageId)
 {
   const QString theme = QgisLayerProfileService::pageThemeName(pageId);
-  if (m_profileSvc)
+  if (m_impl->m_profileSvc)
   {
-    m_profileSvc->setLayoutMapTheme(mapItem, theme);
+    m_impl->m_profileSvc->setLayoutMapTheme(mapItem, theme);
     return;
   }
   mapItem->setFollowVisibilityPreset(true);

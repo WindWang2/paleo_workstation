@@ -6,6 +6,7 @@
 // 定位、D11 临时配准、地震体后台装载。页切换在 _pages.cpp、工程打开/导入
 // 编排在 _project.cpp。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "workspacefocus.h"
 #include "../workflow/stratigraphyworkflow.h"
 #include "paleomainwindow_internal.h"
@@ -124,14 +125,15 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
                                  StratigraphyWorkflow *stratigraphy,
                                  QWidget *parent)
   : QMainWindow(parent)
-  , m_canvasCtl(canvasCtl)
-  , m_projectSvc(projectSvc)
-  , m_layerSvc(layerSvc)
-  , m_tools(tools)
-  , m_selection(selection)
-  , m_stratigraphy(stratigraphy)
+  , m_impl(std::make_unique<Impl>())
 {
-  m_referencePanelRegistry = new paleo::workbench::MappingReferencePanelRegistry(this);
+  m_impl->m_canvasCtl = canvasCtl;
+  m_impl->m_projectSvc = projectSvc;
+  m_impl->m_layerSvc = layerSvc;
+  m_impl->m_tools = tools;
+  m_impl->m_selection = selection;
+  m_impl->m_stratigraphy = stratigraphy;
+  m_impl->m_referencePanelRegistry = new paleo::workbench::MappingReferencePanelRegistry(this);
   // 暗色翻案（DESIGN.md 决策日志 2026-09-28）：main() 落的浅色只是无用户
   // 设置时的缺省；窗口构造按 QSettings 显式钉一次（读取无副作用——写只
   // 发生在用户切换主题时，测试路径不产生新写者）。
@@ -147,14 +149,14 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
   // （QgsLayerTreeMapCanvasBridge 节律），这里再补一次显式 refresh 兜底。
   // 档案服务本体由组装根创建并经 setLayerProfileService 注入；视图端
   // profileApplied → refresh 的信号接线在 setter 内完成。
-  if (m_selection)
+  if (m_impl->m_selection)
   {
     // chip 切换 = setActiveHorizon（chipbar 里 layerSvc 先、接受后再改
     // selection）+ 重应用当前页档案。queued：档案过滤读到已同步的新层位。
-    connect(m_selection, &SelectionContext::activeHorizonChanged, this,
+    connect(m_impl->m_selection, &SelectionContext::activeHorizonChanged, this,
             [this](const QString &h) {
               // 已选层段时，单因素兼容框继续指向该层段上界。
-              auto *constraint = m_selection->activeUnit().isValid() ? findChild<ConstraintPage *>() : nullptr;
+              auto *constraint = m_impl->m_selection->activeUnit().isValid() ? findChild<ConstraintPage *>() : nullptr;
               for (auto *combo : findChildren<QComboBox *>(QStringLiteral("horizonCombo")))
                 if (!constraint || !constraint->isAncestorOf(combo))
                   combo->setCurrentText(h);
@@ -163,35 +165,35 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
             });
   }
 
-  if (m_projectSvc)
+  if (m_impl->m_projectSvc)
   {
-    connect(m_projectSvc, &QgisProjectService::projectAboutToClose, this,
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectAboutToClose, this,
             [this] { resetProjectScopedState(); });
-    connect(m_projectSvc, &QgisProjectService::projectOpened, this,
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this,
             [this](const QString &) { onProjectOpened(); });
     // 全局门控跟随工程开合：无工程时 check() 一律返回失败原因，
     // availabilityChanged 由 attach 侧把原因刷到被门控的命令上。
     // 不走 showStartup/onProjectOpened——showStartup 也是「回首页」导航。
     const auto syncProjectGate = [this] {
-      if (m_tools && m_projectSvc)
+      if (m_impl->m_tools && m_impl->m_projectSvc)
       {
-        const bool open = !m_projectSvc->projectPath().isEmpty();
-        m_tools->setGlobalGate(open, open ? QString() : tr("先新建或打开工程"));
+        const bool open = !m_impl->m_projectSvc->projectPath().isEmpty();
+        m_impl->m_tools->setGlobalGate(open, open ? QString() : tr("先新建或打开工程"));
       }
     };
-    connect(m_projectSvc, &QgisProjectService::projectOpened, this,
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this,
             [syncProjectGate](const QString &) { syncProjectGate(); });
-    connect(m_projectSvc, &QgisProjectService::projectClosed, this, syncProjectGate);
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectClosed, this, syncProjectGate);
     syncProjectGate();
     // #282：writeProject 落盘后 setFileName 重靶权威路径，QGIS 把「文件名
     // 变更」计为未保存改动——内容刚整本写入，这里把状态拉回干净。否则标题
     // [*] 保存后常驻，且切工程/关窗会拿刚保存过的工程反复询问。
-    connect(m_projectSvc, &QgisProjectService::projectWritten, this, [this] {
-      if (QgsProject *p = m_projectSvc ? m_projectSvc->project() : nullptr)
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectWritten, this, [this] {
+      if (QgsProject *p = m_impl->m_projectSvc ? m_impl->m_projectSvc->project() : nullptr)
         p->setDirty(false);
     });
     // 窗口标题/修改标记：dirty → [*] 显示，保存/改名 → 刷新工程名。
-    if (QgsProject *proj = m_projectSvc->project())
+    if (QgsProject *proj = m_impl->m_projectSvc->project())
     {
       connect(proj, &QgsProject::isDirtyChanged, this, [this](bool dirty) {
         setWindowModified(dirty);
@@ -206,7 +208,7 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
     }
   }
 
-  m_dockManager->captureDefaultLayout();
+  m_impl->m_dockManager->captureDefaultLayout();
   restoreWindowState();
   showStartup(); // Restore dock intent first; the home page has no project panels.
 
@@ -222,60 +224,79 @@ PaleoMainWindow::~PaleoMainWindow()
   // #777：先断开画布 destroyed 接线（见 m_sectionCaptureConn 头注释）——本类
   // 析构函数体内 vptr 仍为派生类，断开安全；否则画布作为子对象在 ~QObject
   // 阶段删除时才触发该 lambda，会写已降级对象触发 UBSan vptr。
-  disconnect(m_sectionCaptureConn);
-  if (m_horizonFlashTimer)
+  disconnect(m_impl->m_sectionCaptureConn);
+  if (m_impl->m_horizonFlashTimer)
   {
-    m_horizonFlashTimer->stop();
-    delete m_horizonFlashTimer.data();
+    m_impl->m_horizonFlashTimer->stop();
+    delete m_impl->m_horizonFlashTimer.data();
   }
-  if (m_horizonFlashBand)
+  if (m_impl->m_horizonFlashBand)
   {
-    delete m_horizonFlashBand.data();
+    delete m_impl->m_horizonFlashBand.data();
   }
   teardownSectionCaptureTool();
+  // Disconnect all child & external-service signals targeting this window BEFORE
+  // m_impl is destroyed, so ~QMainWindow() / ~QObject() child teardown cannot
+  // invoke PaleoMainWindow slots/lambdas on a null/destroyed m_impl.
+  for (QObject *child : findChildren<QObject *>())
+  {
+    child->disconnect(this);
+  }
+  if (m_impl->m_canvasCtl)
+  {
+    m_impl->m_canvasCtl->disconnect(this);
+    if (auto *c = m_impl->m_canvasCtl->canvas())
+      c->disconnect(this);
+  }
+  if (m_impl->m_projectSvc)
+    m_impl->m_projectSvc->disconnect(this);
+  if (m_impl->m_layerSvc)
+    m_impl->m_layerSvc->disconnect(this);
+  if (m_impl->m_selection)
+    m_impl->m_selection->disconnect(this);
   // #1003/#973 第二批：剖面编辑/断层两库归组装根（AppContext 值成员），本窗
   // 只持非拥有指针，换工程由组装根值重绑；析构无需处理。
 }
 
 void PaleoMainWindow::setLayerProfileService(QgisLayerProfileService *service)
 {
-  if (m_profileSvc == service) return;
-  if (m_profileAppliedConn) { disconnect(m_profileAppliedConn); m_profileAppliedConn = {}; }
-  m_profileSvc = service;
-  if (!m_profileSvc) return;
-  if (m_layerPanel) m_profileSvc->setLayerTreeModel(m_layerPanel->layerTreeModel());
-  m_profileAppliedConn = connect(m_profileSvc, &QgisLayerProfileService::profileApplied, this, [this] {
-    if (m_canvasCtl && m_canvasCtl->canvas()) m_canvasCtl->canvas()->refresh();
+  if (m_impl->m_profileSvc == service) return;
+  if (m_impl->m_profileAppliedConn) { disconnect(m_impl->m_profileAppliedConn); m_impl->m_profileAppliedConn = {}; }
+  m_impl->m_profileSvc = service;
+  if (!m_impl->m_profileSvc) return;
+  if (m_impl->m_layerPanel) m_impl->m_profileSvc->setLayerTreeModel(m_impl->m_layerPanel->layerTreeModel());
+  m_impl->m_profileAppliedConn = connect(m_impl->m_profileSvc, &QgisLayerProfileService::profileApplied, this, [this] {
+    if (m_impl->m_canvasCtl && m_impl->m_canvasCtl->canvas()) m_impl->m_canvasCtl->canvas()->refresh();
   });
 }
 
 void PaleoMainWindow::applyCurrentPageProfile()
 {
-  if (!m_profileSvc) {
-    if (paleo::pagesinternal::kPageIds.contains(m_currentPage) && !m_profileMissingWarned) {
-      m_profileMissingWarned = true;
+  if (!m_impl->m_profileSvc) {
+    if (paleo::pagesinternal::kPageIds.contains(m_impl->m_currentPage) && !m_impl->m_profileMissingWarned) {
+      m_impl->m_profileMissingWarned = true;
       if (statusBar()) statusBar()->showMessage(tr("图层档案服务未注入，页面图层档案不可用"), 8000);
     }
     return;
   }
-  if (!paleo::pagesinternal::kPageIds.contains(m_currentPage)) return;
-  m_profileSvc->applyPageProfile(m_currentPage);
+  if (!paleo::pagesinternal::kPageIds.contains(m_impl->m_currentPage)) return;
+  m_impl->m_profileSvc->applyPageProfile(m_impl->m_currentPage);
 }
 
 void PaleoMainWindow::addDockWidget(Qt::DockWidgetArea area, QDockWidget *dock)
 {
   QWidget *inner = dock ? dock->widget() : nullptr;
-  m_dockManager->addDock(area, dock);
-  if (m_widgetRegistry && dock) {
+  m_impl->m_dockManager->addDock(area, dock);
+  if (m_impl->m_widgetRegistry && dock) {
     if (!dock->objectName().isEmpty())
-      m_widgetRegistry->registerWidget(dock->objectName(), dock, QStringLiteral("dock"));
+      m_impl->m_widgetRegistry->registerWidget(dock->objectName(), dock, QStringLiteral("dock"));
     else
-      m_widgetRegistry->registerWidgetRole(QStringLiteral("dock"), dock);
+      m_impl->m_widgetRegistry->registerWidgetRole(QStringLiteral("dock"), dock);
     if (inner && !inner->objectName().isEmpty()) {
       const QString key = inner->objectName() == QLatin1String("dataListPanel")
                               ? QStringLiteral("dataListHost")
                               : inner->objectName();
-      m_widgetRegistry->registerWidget(key, inner);
+      m_impl->m_widgetRegistry->registerWidget(key, inner);
     }
   }
 }
@@ -284,12 +305,12 @@ void PaleoMainWindow::addDockWidget(Qt::DockWidgetArea area, QDockWidget *dock)
 // 单函数巨石；拆分只加函数边界，语句序/连接序零变化）。
 void PaleoMainWindow::buildShell()
 {
-  m_widgetRegistry = new paleo::docking::ShellWidgetRegistry(this, this);
-  m_dockManager = new PaleoDockManager(this, QStringLiteral("ui/layout/workbench"));
+  m_impl->m_widgetRegistry = new paleo::docking::ShellWidgetRegistry(this, this);
+  m_impl->m_dockManager = new PaleoDockManager(this, QStringLiteral("ui/layout/workbench"));
   // 布局恢复会经 setVisible 把页策略隐藏误记成用户意愿——capture 取
   // 意愿快照，apply 还愿意愿后按当前页重落 dock 策略（不切页，避免
   // 图层档案重应用与工具停用的副作用）。
-  m_dockManager->setIntentHooks(
+  m_impl->m_dockManager->setIntentHooks(
       {[this] {
          QVariantMap intent;
          for (auto *dock : findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly))
@@ -302,12 +323,12 @@ void PaleoMainWindow::buildShell()
            if (auto *pd = qobject_cast<PaleoDockWidget *>(dock))
              if (intent.contains(dock->objectName()))
                pd->setUserWantsVisible(intent.value(dock->objectName()).toBool());
-         if (paleo::pagesinternal::kPageIds.contains(m_currentPage))
+         if (paleo::pagesinternal::kPageIds.contains(m_impl->m_currentPage))
          {
            paleo::mainwindow_internal::applyPageDockPolicy(
-               m_currentPage, {m_leftDock, m_dataListDock,
-                               m_wellSectionDock, m_previewMaximized,
-                               m_rightDock, m_inspectorDock}, this);
+               m_impl->m_currentPage, {m_impl->m_leftDock, m_impl->m_dataListDock,
+                               m_impl->m_wellSectionDock, m_impl->m_previewMaximized,
+                               m_impl->m_rightDock, m_impl->m_inspectorDock}, this);
          }
        }});
   // R6 #835（用户 2026-10-31 决定「不要限制」，取代 PLAN §42.11 的 1280×800 最小窗口）：
@@ -323,11 +344,11 @@ void PaleoMainWindow::buildShell()
   //      error history / 3D / web dock 族 ----
   buildPageDocks();
 
-  if (m_widgetRegistry) {
+  if (m_impl->m_widgetRegistry) {
     for (const char *id : {"layerTreeView", "workspaceInspectorPanel", "bottomTabs",
                            "wellSectionPanel", "seismic3dPanel"}) {
       if (auto *w = findChild<QWidget *>(QLatin1String(id)))
-        m_widgetRegistry->registerWidget(QLatin1String(id), w);
+        m_impl->m_widgetRegistry->registerWidget(QLatin1String(id), w);
     }
   }
 
@@ -347,10 +368,10 @@ void PaleoMainWindow::reapplyThemeChrome()
 {
   setStyleSheet(QString());
   setContentsMargins(0, 0, 0, 0);
-  if (m_workbenchShell)
-    m_workbenchShell->applyTheme();
-  if (m_dockHost)
-    m_dockHost->applyTheme();
+  if (m_impl->m_workbenchShell)
+    m_impl->m_workbenchShell->applyTheme();
+  if (m_impl->m_dockHost)
+    m_impl->m_dockHost->applyTheme();
   // 表行高不随 QSS 走——补扫一遍（新建的表也在此统一落档）。
   PaleoTheme::applyDensityToViewTree(this);
 }
@@ -383,26 +404,26 @@ void PaleoMainWindow::setDarkThemeEnabled(bool dark)
 
 void PaleoMainWindow::flashHorizonLayer(QgsMapLayer *layer)
 {
-  if (!m_canvasCtl || !layer)
+  if (!m_impl->m_canvasCtl || !layer)
     return;
-  QgsMapCanvas *cv = m_canvasCtl->canvas();
+  QgsMapCanvas *cv = m_impl->m_canvasCtl->canvas();
   if (!cv)
     return;
 
   // Clean up previous in-flight flash timer and rubber band if active
-  if (m_horizonFlashTimer)
+  if (m_impl->m_horizonFlashTimer)
   {
-    m_horizonFlashTimer->stop();
-    delete m_horizonFlashTimer.data();
+    m_impl->m_horizonFlashTimer->stop();
+    delete m_impl->m_horizonFlashTimer.data();
   }
   else if (auto *oldTimer = findChild<QTimer *>(QStringLiteral("horizonFlashTimer")))
   {
     oldTimer->stop();
     delete oldTimer;
   }
-  if (m_horizonFlashBand)
+  if (m_impl->m_horizonFlashBand)
   {
-    delete m_horizonFlashBand.data();
+    delete m_impl->m_horizonFlashBand.data();
   }
   else if (auto *oldBand = cv->findChild<QgsRubberBand *>(QStringLiteral("horizonFlashRubberBand")))
   {
@@ -415,7 +436,7 @@ void PaleoMainWindow::flashHorizonLayer(QgsMapLayer *layer)
   auto *band = new QgsRubberBand(cv, Qgis::GeometryType::Polygon);
   band->setParent(cv);
   band->setObjectName(QStringLiteral("horizonFlashRubberBand"));
-  m_horizonFlashBand = band;
+  m_impl->m_horizonFlashBand = band;
   band->setToGeometry(QgsGeometry::fromRect(layer->extent()),
                       layer->crs());
   band->setColor(paleo::ui::interactionFill());
@@ -424,7 +445,7 @@ void PaleoMainWindow::flashHorizonLayer(QgsMapLayer *layer)
   setProperty("horizonFlashActive", true);
   auto *timer = new QTimer(this);
   timer->setObjectName(QStringLiteral("horizonFlashTimer"));
-  m_horizonFlashTimer = timer;
+  m_impl->m_horizonFlashTimer = timer;
   int blinks = 4;
   QPointer<QgsRubberBand> safeBand(band);
   QPointer<QTimer> safeTimer(timer);
@@ -456,17 +477,17 @@ void PaleoMainWindow::flashHorizonLayer(QgsMapLayer *layer)
 
 void PaleoMainWindow::onProjectOpened()
 {
-  if (m_centerStack)
-    m_centerStack->setCurrentIndex(1); // startup -> workspace canvas
+  if (m_impl->m_centerStack)
+    m_impl->m_centerStack->setCurrentIndex(1); // startup -> workspace canvas
 
   updateWindowTitle(); // 标题跟随工程名（「<工程名> — Paleo Workbench [*]」）
   refreshWorkbenchShellCommands();
 
-  if (m_projectSvc && !m_projectSvc->projectPath().isEmpty())
+  if (m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty())
   {
     QStringList recent = readRecentProjects();
-    recent.removeAll(m_projectSvc->projectPath());
-    recent.prepend(m_projectSvc->projectPath());
+    recent.removeAll(m_impl->m_projectSvc->projectPath());
+    recent.prepend(m_impl->m_projectSvc->projectPath());
     while (recent.size() > 10)
       recent.removeLast();
     writeRecentProjects(recent);
@@ -482,11 +503,11 @@ void PaleoMainWindow::onProjectOpened()
     }
   }
 
-  if (m_projectSvc && m_projectSvc->project())
+  if (m_impl->m_projectSvc && m_impl->m_projectSvc->project())
   {
-    const auto config = m_projectSvc->project()->snappingConfig();
-    if (m_canvasCtl)
-      m_canvasCtl->canvas()->snappingUtils()->setConfig(config);
+    const auto config = m_impl->m_projectSvc->project()->snappingConfig();
+    if (m_impl->m_canvasCtl)
+      m_impl->m_canvasCtl->canvas()->snappingUtils()->setConfig(config);
     if (config.units() == Qgis::MapToolUnit::Pixels)
       if (auto *toolbar = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar")))
       {
@@ -501,8 +522,8 @@ void PaleoMainWindow::onProjectOpened()
   // #156：测井对比井集来自 catalog（不再只由本会话的导入事件填充）。
   refreshCorrelationWells();
 
-  if (m_wellSitingPanel)
-    m_wellSitingPanel->reloadFromWorkflow();
+  if (m_impl->m_wellSitingPanel)
+    m_impl->m_wellSitingPanel->reloadFromWorkflow();
 
   refreshMappingHorizons();
   // 工区打开默认进入数据看板；具体预览页在目录绑定完成后由 attachDataPage 激活。
@@ -514,54 +535,54 @@ void PaleoMainWindow::refreshMappingHorizons()
   // 工程级参数驱动的层位 UI（AreaRules 已在 AppContext::projectOpened 装载）：
   // chip 条按新词表重建；标定层位相关文案重写。
   const QStringList horizonWords = mappingHorizons();
-  const QString project = m_projectSvc && !m_projectSvc->projectPath().isEmpty()
-                            ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+  const QString project = m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty()
+                            ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
   for (auto *bar : findChildren<HorizonChipBar *>())
     bar->reloadHorizons();
-  if (m_subIntervalSelectorBar)
-    m_subIntervalSelectorBar->reloadFromProject(project, horizonWords);
-  if (m_selection && !m_selection->activeHorizon().isEmpty() &&
-      !horizonWords.isEmpty() && !horizonWords.contains(m_selection->activeHorizon()))
+  if (m_impl->m_subIntervalSelectorBar)
+    m_impl->m_subIntervalSelectorBar->reloadFromProject(project, horizonWords);
+  if (m_impl->m_selection && !m_impl->m_selection->activeHorizon().isEmpty() &&
+      !horizonWords.isEmpty() && !horizonWords.contains(m_impl->m_selection->activeHorizon()))
   {
-    if (m_layerSvc)
+    if (m_impl->m_layerSvc)
     {
-      m_layerSvc->setActiveHorizon(horizonWords.first());
-      if (m_layerSvc->activeHorizon() == horizonWords.first())
-        m_selection->setActiveHorizon(horizonWords.first());
+      m_impl->m_layerSvc->setActiveHorizon(horizonWords.first());
+      if (m_impl->m_layerSvc->activeHorizon() == horizonWords.first())
+        m_impl->m_selection->setActiveHorizon(horizonWords.first());
     }
     else
-      m_selection->setActiveHorizon(horizonWords.first());
+      m_impl->m_selection->setActiveHorizon(horizonWords.first());
   }
   // 同一词表填充预测/单因素页的层位下拉（此前生产链从未填充，页面发出的
   // 意图恒携带空层位）；已选层位原样跟随，未选时下拉给词表首项。
   {
-    if (m_predictPage)
-      m_predictPage->setHorizons(horizonWords);
-    auto *cp = m_constraintPage.data();
+    if (m_impl->m_predictPage)
+      m_impl->m_predictPage->setHorizons(horizonWords);
+    auto *cp = m_impl->m_constraintPage.data();
     if (cp)
       cp->setHorizons(horizonWords);
-    if (m_selection && !m_selection->activeHorizon().isEmpty())
+    if (m_impl->m_selection && !m_impl->m_selection->activeHorizon().isEmpty())
       for (auto *combo : findChildren<QComboBox *>(QStringLiteral("horizonCombo")))
-        if (!m_selection->activeUnit().isValid() || !cp || !cp->isAncestorOf(combo))
-          combo->setCurrentText(m_selection->activeHorizon());
+        if (!m_impl->m_selection->activeUnit().isValid() || !cp || !cp->isAncestorOf(combo))
+          combo->setCurrentText(m_impl->m_selection->activeHorizon());
   }
   {
     const QString tgt = AreaRules::active().targetHorizon;
     const QString base = baseHorizonFor(tgt);
-    if (m_validatePage)
-      m_validatePage->setAnalysisCaptions(tgt, base);
-    if (m_predictPage)
-      m_predictPage->setOnnxGridCaption(tr("正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖"));
-    if (m_constraintPage)
-      m_constraintPage->setThicknessHorizons(tgt, base);
+    if (m_impl->m_validatePage)
+      m_impl->m_validatePage->setAnalysisCaptions(tgt, base);
+    if (m_impl->m_predictPage)
+      m_impl->m_predictPage->setOnnxGridCaption(tr("正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖"));
+    if (m_impl->m_constraintPage)
+      m_impl->m_constraintPage->setThicknessHorizons(tgt, base);
   }
 }
 
 void PaleoMainWindow::closeEvent(QCloseEvent *event)
 {
   // Stop the pending switch before asking how to handle edits in the old project.
-  if (m_projectSvc && m_projectSvc->isOpening())
-    m_projectSvc->cancelOpen();
+  if (m_impl->m_projectSvc && m_impl->m_projectSvc->isOpening())
+    m_impl->m_projectSvc->cancelOpen();
   // C1 关窗数据保护 + #282（UIS-09）工程级脏状态：maybeSaveProject 先查
   // 编辑缓冲（resolveDirtyLayerEdits）再查 QgsProject::isDirty（版面/样式/
   // 图层树/主题只存 .qgz）——保存/放弃/取消三选一，取消（含 Esc/窗口 ✕）
@@ -578,9 +599,9 @@ void PaleoMainWindow::closeEvent(QCloseEvent *event)
 void PaleoMainWindow::updateWindowTitle()
 {
   QString name;
-  if (m_projectSvc && !m_projectSvc->projectPath().isEmpty())
-    name = QFileInfo(m_projectSvc->projectPath()).completeBaseName();
-  if (m_isProjectReadOnly)
+  if (m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty())
+    name = QFileInfo(m_impl->m_projectSvc->projectPath()).completeBaseName();
+  if (m_impl->m_isProjectReadOnly)
   {
     setWindowTitle(name.isEmpty() ? tr("Paleo Workbench [只读]")
                                   : tr("%1 — Paleo Workbench [只读]").arg(name));
@@ -595,8 +616,8 @@ void PaleoMainWindow::updateWindowTitle()
 
 void PaleoMainWindow::setProjectReadOnly(bool readOnly)
 {
-  if (m_isProjectReadOnly != readOnly) {
-    m_isProjectReadOnly = readOnly;
+  if (m_impl->m_isProjectReadOnly != readOnly) {
+    m_impl->m_isProjectReadOnly = readOnly;
     emit projectReadOnlyChanged(readOnly);
   }
   if (auto *inspector = findChild<QWidget *>(QStringLiteral("clusterPatchInspector")))
@@ -622,7 +643,7 @@ void PaleoMainWindow::setProjectReadOnly(bool readOnly)
 
   if (statusBar() && readOnly)
   {
-    const bool external = m_projectSvc && !m_projectSvc->allowsProjectWritesAt(QFileInfo(m_projectSvc->projectPath()).absolutePath());
+    const bool external = m_impl->m_projectSvc && !m_impl->m_projectSvc->allowsProjectWritesAt(QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath());
     const QString message = external ? tr("工程位于数据盘以外，以只读模式打开。要继续编辑，请在工程菜单中选择“复制工程到数据盘并打开”。")
                                      : tr("工程以只读模式运行（写操作已禁用）");
     statusBar()->setProperty("projectReadOnlyNotice", message);
@@ -634,29 +655,29 @@ void PaleoMainWindow::setProjectReadOnly(bool readOnly)
 
 void PaleoMainWindow::saveCanvasExtent()
 {
-  if (!m_canvasCtl || !m_projectSvc || !m_projectSvc->project() || m_projectSvc->projectPath().isEmpty())
+  if (!m_impl->m_canvasCtl || !m_impl->m_projectSvc || !m_impl->m_projectSvc->project() || m_impl->m_projectSvc->projectPath().isEmpty())
     return;
-  QgsMapCanvas *cv = m_canvasCtl->canvas();
+  QgsMapCanvas *cv = m_impl->m_canvasCtl->canvas();
   const QgsRectangle e = cv->extent();
   if (e.isEmpty())
     return;
   const QString encoded = QStringLiteral("%1,%2,%3,%4")
                               .arg(e.xMinimum(), 0, 'g', 17).arg(e.yMinimum(), 0, 'g', 17)
                               .arg(e.xMaximum(), 0, 'g', 17).arg(e.yMaximum(), 0, 'g', 17);
-  m_projectSvc->project()->writeEntry(QStringLiteral("paleo"),
+  m_impl->m_projectSvc->project()->writeEntry(QStringLiteral("paleo"),
                                       QStringLiteral("canvasExtent"), encoded);
-  m_projectSvc->project()->writeEntry("paleo", "canvasExtentCrs", cv->mapSettings().destinationCrs().toWkt());
+  m_impl->m_projectSvc->project()->writeEntry("paleo", "canvasExtentCrs", cv->mapSettings().destinationCrs().toWkt());
 }
 
 void PaleoMainWindow::restoreCanvasExtent()
 {
-  if (!m_canvasCtl || !m_projectSvc || !m_projectSvc->project())
+  if (!m_impl->m_canvasCtl || !m_impl->m_projectSvc || !m_impl->m_projectSvc->project())
     return;
   bool ok = false;
-  const QString raw = m_projectSvc->project()->readEntry(
+  const QString raw = m_impl->m_projectSvc->project()->readEntry(
       QStringLiteral("paleo"), QStringLiteral("canvasExtent"), QString(), &ok);
   if (!ok) {
-    QTimer::singleShot(0, this, [this] { m_canvasCtl->zoomToFullExtent(); });
+    QTimer::singleShot(0, this, [this] { m_impl->m_canvasCtl->zoomToFullExtent(); });
     return;
   }
   // 坏值分支与「键缺失」分支同口径：排队 zoomToFullExtent 兜底，并落一条
@@ -667,7 +688,7 @@ void PaleoMainWindow::restoreCanvasExtent()
     QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
     if (statusBar())
       statusBar()->showMessage(msg, 12000);
-    QTimer::singleShot(0, this, [this] { m_canvasCtl->zoomToFullExtent(); });
+    QTimer::singleShot(0, this, [this] { m_impl->m_canvasCtl->zoomToFullExtent(); });
   };
   const QStringList parts = raw.split(QLatin1Char(','));
   if (parts.size() != 4) {
@@ -689,16 +710,16 @@ void PaleoMainWindow::restoreCanvasExtent()
     fallbackFullExtent(tr("范围过大或不是有限数值"));
     return;
   }
-  const auto savedCrs = m_projectSvc->project()->readEntry("paleo", "canvasExtentCrs");
+  const auto savedCrs = m_impl->m_projectSvc->project()->readEntry("paleo", "canvasExtentCrs");
   const auto source = QgsCoordinateReferenceSystem::fromWkt(savedCrs.isEmpty() ? DataCatalog::localGridCrsWkt() : savedCrs);
-  e = paleo::mapreference::mapExtent(m_canvasCtl->canvas(), e, source);
+  e = paleo::mapreference::mapExtent(m_impl->m_canvasCtl->canvas(), e, source);
   if (e.isEmpty())
   {
     fallbackFullExtent(tr("坐标系换算后范围为空"));
     return;
   }
-  m_canvasCtl->canvas()->setExtent(e);
-  m_canvasCtl->canvas()->refresh();
+  m_impl->m_canvasCtl->canvas()->setExtent(e);
+  m_impl->m_canvasCtl->canvas()->refresh();
 }
 
 void PaleoMainWindow::resetProjectScopedState()
@@ -706,68 +727,68 @@ void PaleoMainWindow::resetProjectScopedState()
   resetUndoFocus();
   // 属性建模：作业取消（任务已随任务会话取消，这里同步收 UI 忙态的入口；
   // jobCompleted 到达时 finishPropertyModelRun 按「已取消」收尾）。
-  m_propModelCancel = true;
+  m_impl->m_propModelCancel = true;
   cancelPropModelRun(); // #558：run 状态桥（懒建，未建时 no-op）
-  if (m_factorTask && m_factorTask->running())
-    m_factorTask->requestCancel();
+  if (m_impl->m_factorTask && m_impl->m_factorTask->running())
+    m_impl->m_factorTask->requestCancel();
 
   // #154：预览标签全部关闭 + PreviewDoc 按 assetId 的会话缓存清空。
-  if (m_previewTabs)
-    m_previewTabs->closeAllTabs();
-  if (m_previewDoc)
-    m_previewDoc->resetProjectState();
+  if (m_impl->m_previewTabs)
+    m_impl->m_previewTabs->closeAllTabs();
+  if (m_impl->m_previewDoc)
+    m_impl->m_previewDoc->resetProjectState();
 
   // #156：测井计算井集清空；新工程打开后从 catalog 重灌。
-  m_petroPhysWellIds.clear();
+  m_impl->m_petroPhysWellIds.clear();
 
-  ++m_seismicOpenGeneration;
-  if (m_sectionWorkbench) m_sectionWorkbench->cancelPreviewData();
-  if (m_seismicOpenTask)
-    m_seismicOpenTask->requestCancel();
-  m_seismicOpenPath.clear();
-  if (m_projectSeismicLoadStatus)
-    m_projectSeismicLoadStatus->hide();
+  ++m_impl->m_seismicOpenGeneration;
+  if (m_impl->m_sectionWorkbench) m_impl->m_sectionWorkbench->cancelPreviewData();
+  if (m_impl->m_seismicOpenTask)
+    m_impl->m_seismicOpenTask->requestCancel();
+  m_impl->m_seismicOpenPath.clear();
+  if (m_impl->m_projectSeismicLoadStatus)
+    m_impl->m_projectSeismicLoadStatus->hide();
   if (auto *progress = findChild<QProgressBar *>(QStringLiteral("projectSeismicLoadProgress")))
     progress->hide();
   // #158：3D 视图与剖面 dock 的地震体清空；新工程若有地震，打开后由
   // syncSeismicVolumeToDocks 重新装载。
-  if (m_seismic3dPanel)
-    m_seismic3dPanel->setVolume(nullptr);
-  if (m_sectionLink)
-    m_sectionLink->setActiveVolume(nullptr);
-  else if (m_seismicSectionDock)
-    m_seismicSectionDock->setVolume(nullptr);
+  if (m_impl->m_seismic3dPanel)
+    m_impl->m_seismic3dPanel->setVolume(nullptr);
+  if (m_impl->m_sectionLink)
+    m_impl->m_sectionLink->setActiveVolume(nullptr);
+  else if (m_impl->m_seismicSectionDock)
+    m_impl->m_seismicSectionDock->setVolume(nullptr);
 
   // #236：剖面解释态跨工程残留清理——会话/可登记属性结果/在途 SATV+预览/
   // 书签下拉清空（setVolume 只换体不清解释会话，链路在场时 dock 甚至收不到
   // setVolume(nullptr)）；不确定性图签（集合均值 · N 成员口径签）同理——
   // 只随集合面在画布期间存在，工程边界即关。
-  if (m_seismicSectionDock)
-    m_seismicSectionDock->resetInterpretationState();
-  if (m_decorMgr)
-    m_decorMgr->clearUncertaintyBadge();
+  if (m_impl->m_seismicSectionDock)
+    m_impl->m_seismicSectionDock->resetInterpretationState();
+  if (m_impl->m_decorMgr)
+    m_impl->m_decorMgr->clearUncertaintyBadge();
   // #226：登记上下文随工程边界清空（新工程由 syncSeismicVolumeToDocks 重注；
   // 旧工程 catalog 指针下不得残留「可登记」上下文）。
-  if (m_seismicSectionDock)
-    m_seismicSectionDock->setInterpretationCatalog(nullptr, QString(), QString(),
+  if (m_impl->m_seismicSectionDock)
+    m_impl->m_seismicSectionDock->setInterpretationCatalog(nullptr, QString(), QString(),
                                                   QString());
 
   // #148：地图册在途一册取消（下一版边界停，不再碰旧工程图层），迟到结果
   // 作废；范围清空，新工程下次打开面板时按画布范围重新预填。
-  if (m_mapBookCtl)
-    m_mapBookCtl->resetProject();
-  if (m_mapBookPanel)
+  if (m_impl->m_mapBookCtl)
+    m_impl->m_mapBookCtl->resetProject();
+  if (m_impl->m_mapBookPanel)
   {
-    m_mapBookPanel->setArea(PaleoMapBook::Area());
-    m_mapBookPanel->setOutputDir(QString());
+    m_impl->m_mapBookPanel->setArea(PaleoMapBook::Area());
+    m_impl->m_mapBookPanel->setOutputDir(QString());
   }
 
   // 临时配准水印跨工程残留：旧工程的临时层不随新工程存在——计数清零、
   // 水印关闭（RegistrationWorkflow 的计数只增不减且不接工程边界信号，
   // 窗口侧收口；否则新工程被永久误标「非权威坐标」）。
-  m_provisionalLayers = 0;
-  if (m_decorMgr)
-    m_decorMgr->setWatermarkEnabled(false);
+  m_impl->m_provisionalLayers = 0;
+  if (m_impl->m_decorMgr)
+    m_impl->m_decorMgr->setWatermarkEnabled(false);
 
   // 工程边界（2026-10-12 深化）：验证页收回上一工程的验证产物展示——
   // 问题/残差表、剖面导航 armed 载荷与摘要随工程清空（#371 反演面板同类
@@ -776,8 +797,8 @@ void PaleoMainWindow::resetProjectScopedState()
     validatePage->clearResults();
 
   resetProjectScopedTaskUi();
-  if (m_shellHooks)
-    m_shellHooks->runProjectResetHooks();
+  if (m_impl->m_shellHooks)
+    m_impl->m_shellHooks->runProjectResetHooks();
 }
 
 void PaleoMainWindow::resetProjectScopedTaskUi()
@@ -786,9 +807,9 @@ void PaleoMainWindow::resetProjectScopedTaskUi()
   cancelFaciesMappingForProjectSwitch();
 
   // UIS-02：测井计算忙态/结果文案不得串工程。
-  ++m_petroPhysGeneration;
-  if (m_petroPhysTask)
-    m_petroPhysTask->requestCancel();
+  ++m_impl->m_petroPhysGeneration;
+  if (m_impl->m_petroPhysTask)
+    m_impl->m_petroPhysTask->requestCancel();
   if (auto *petro = findChild<paleo::petrophys::PetroPhysPanel *>())
   {
     petro->setBusy(false);
@@ -802,8 +823,8 @@ void PaleoMainWindow::resetProjectScopedTaskUi()
         queue->resetForProjectSwitch();
 
   // UIS-17：布井面板按新工程 workflow 重灌，避免按旧序号 id 误删/误改。
-  if (m_wellSitingPanel)
-    m_wellSitingPanel->resetForProjectSwitch();
+  if (m_impl->m_wellSitingPanel)
+    m_impl->m_wellSitingPanel->resetForProjectSwitch();
 }
 
 // C1/#282：编辑中且有未提交改动的矢量图层 → 保存/放弃/取消三选一。走编辑
@@ -812,8 +833,8 @@ void PaleoMainWindow::resetProjectScopedTaskUi()
 // ——弹了没人点会挂死事件循环，保持旧行为直接放行。返回 false = 取消。
 bool PaleoMainWindow::commitPendingLayer(const QString &nativeId, QString *error)
 {
-  if (!m_projectSvc || !m_projectSvc->project() || m_projectSvc->isReadOnly()) return false;
-  auto *layer = qobject_cast<QgsVectorLayer *>(m_projectSvc->project()->mapLayer(nativeId));
+  if (!m_impl->m_projectSvc || !m_impl->m_projectSvc->project() || m_impl->m_projectSvc->isReadOnly()) return false;
+  auto *layer = qobject_cast<QgsVectorLayer *>(m_impl->m_projectSvc->project()->mapLayer(nativeId));
   if (!layer) return false;
   if (auto *panel = findChild<AttributeTablePanel *>(); panel && panel->currentLayer() == layer) {
     // Flush the active cell or native feature form before committing the shared buffer.
@@ -823,7 +844,7 @@ bool PaleoMainWindow::commitPendingLayer(const QString &nativeId, QString *error
     disconnect(reason);
     return ok;
   }
-  if (m_editSvc) return m_editSvc->commitEdit(layer, error);
+  if (m_impl->m_editSvc) return m_impl->m_editSvc->commitEdit(layer, error);
   const bool ok = layer->commitChanges();
   if (!ok && error) *error = layer->commitErrors().join(QLatin1Char('\n'));
   return ok;
@@ -843,30 +864,30 @@ bool PaleoMainWindow::maybeSaveProjectChain(bool *wellSectionDiscard, QStringLis
   if (!resolveCompositeEdits()) return false;
   if (!resolveInterpretationEdits()) return false;
   if (!resolveWellSectionEdits(wellSectionDiscard)) return false;
-  if (m_shellHooks && !m_shellHooks->runUnsavedGuards()) return false;
-  if(m_stratigraphy&&m_stratigraphy->isRunning()) {
+  if (m_impl->m_shellHooks && !m_impl->m_shellHooks->runUnsavedGuards()) return false;
+  if(m_impl->m_stratigraphy&&m_impl->m_stratigraphy->isRunning()) {
     PaleoNotify::warning(this,tr("地层对比仍在计算"),tr("请等待计算完成或取消计算后再关闭或切换工程。"));return false;
   }
   // 没有打开工程文件时，QgsProject 仍可能被标脏（空工程、标题 [*]）。
   // 关窗和换工程直接放行，不弹保存/放弃。
-  if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
+  if (!m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty())
     return true;
   if (!resolveDirtyLayerEdits(layerDiscard))
     return false;
-  QgsProject *proj = m_projectSvc->project();
-  if ((!proj || !proj->isDirty())&&(!m_stratigraphy||!m_stratigraphy->hasUnsavedChanges()))
+  QgsProject *proj = m_impl->m_projectSvc->project();
+  if ((!proj || !proj->isDirty())&&(!m_impl->m_stratigraphy||!m_impl->m_stratigraphy->hasUnsavedChanges()))
     return true; // 不脏：直接放行
-  if (isOffscreen() && !m_projectSaveAsk)
+  if (isOffscreen() && !m_impl->m_projectSaveAsk)
     return true;
-  if (m_isProjectReadOnly || (m_projectStore && m_projectStore->isReadOnly()))
+  if (m_impl->m_isProjectReadOnly || (m_impl->m_projectStore && m_impl->m_projectStore->isReadOnly()))
   {
     // PW-008: a read-only instance must never write the .qgz another
     // instance holds the lock for — offer only Discard/Cancel.
     const QString roText =
         tr("当前工程以只读模式打开，改动无法保存。\n\n放弃改动并继续？");
     const auto roChoice =
-        m_projectSaveAsk
-            ? m_projectSaveAsk(tr("放弃工程改动？"), roText)
+        m_impl->m_projectSaveAsk
+            ? m_impl->m_projectSaveAsk(tr("放弃工程改动？"), roText)
             : PaleoNotify::askSaveDiscard(this, PaleoNotify::AskIcon::Warning,
                                           tr("放弃工程改动？"), roText,
                                           QString(), tr("放弃"), tr("取消"));
@@ -877,8 +898,8 @@ bool PaleoMainWindow::maybeSaveProjectChain(bool *wellSectionDiscard, QStringLis
       tr("当前工程有未保存的改动（版面、图层样式、图层树顺序、地图主题等"
          "保存在工程文件里；地层对比的人工解释另存为数据服务修订）。\n\n继续之前是否保存？");
   const auto choice =
-      m_projectSaveAsk
-          ? m_projectSaveAsk(tr("保存工程改动？"), text)
+      m_impl->m_projectSaveAsk
+          ? m_impl->m_projectSaveAsk(tr("保存工程改动？"), text)
           : PaleoNotify::askSaveDiscard(this, PaleoNotify::AskIcon::Warning,
                                         tr("保存工程改动？"), text,
                                         tr("保存"), tr("放弃"), tr("取消"));
@@ -902,22 +923,22 @@ bool PaleoMainWindow::saveProjectThroughStore(PaleoProjectStore *store, QString 
       *error = why;
     return false;
   };
-  if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
+  if (!m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty())
     return fail(tr("无打开工程 — 无法保存"));
   if (!store)
-    store = m_projectStore;
-  if (m_isProjectReadOnly || m_projectSvc->isReadOnly() || (store && store->isReadOnly()))
+    store = m_impl->m_projectStore;
+  if (m_impl->m_isProjectReadOnly || m_impl->m_projectSvc->isReadOnly() || (store && store->isReadOnly()))
     return fail(tr("工程目录被另一个实例锁定——本实例只读，工程保存被拒绝"));
-  if(m_stratigraphy&&m_stratigraphy->isRunning())return fail(tr("地层对比仍在计算，请等待完成或取消计算"));
-  if(m_stratigraphy&&m_stratigraphy->hasUnsavedChanges()) {
-    m_stratigraphy->save();
-    if(m_stratigraphy->hasUnsavedChanges())return fail(tr("地层解释修订未能保存，工程保持打开；请查看地层对比中的错误提示。"));
+  if(m_impl->m_stratigraphy&&m_impl->m_stratigraphy->isRunning())return fail(tr("地层对比仍在计算，请等待完成或取消计算"));
+  if(m_impl->m_stratigraphy&&m_impl->m_stratigraphy->hasUnsavedChanges()) {
+    m_impl->m_stratigraphy->save();
+    if(m_impl->m_stratigraphy->hasUnsavedChanges())return fail(tr("地层解释修订未能保存，工程保持打开；请查看地层对比中的错误提示。"));
   }
   auto writeQgz = [this] {
     saveCanvasExtent(); // display state travels inside the .qgz
-    const bool ok = m_projectSvc->writeProject();
+    const bool ok = m_impl->m_projectSvc->writeProject();
     return PaleoProjectStore::WriteResult{
-        ok, ok ? QString() : m_projectSvc->lastErrors().join(QLatin1Char(';'))};
+        ok, ok ? QString() : m_impl->m_projectSvc->lastErrors().join(QLatin1Char(';'))};
   };
   const PaleoProjectStore::WriteResult res =
       store ? store->saveAll([] { return PaleoProjectStore::WriteResult{true, QString()}; }, writeQgz)
@@ -929,8 +950,32 @@ bool PaleoMainWindow::saveProjectThroughStore(PaleoProjectStore *store, QString 
 
 void PaleoMainWindow::refreshCorrelationWells()
 {
-  if (!m_previewDoc)
+  if (!m_impl->m_previewDoc)
     return;
-  m_petroPhysWellIds = m_previewDoc->assetIds(QStringLiteral("well_log"));
+  m_impl->m_petroPhysWellIds = m_impl->m_previewDoc->assetIds(QStringLiteral("well_log"));
 }
 
+
+PaleoMainWindow::Impl::Impl() = default;
+PaleoMainWindow::Impl::~Impl() = default;
+
+QString PaleoMainWindow::currentPage() const { return m_impl ? m_impl->m_currentPage : QString(); }
+void PaleoMainWindow::setProjectSaveAskForTesting(const ProjectSaveAsk &ask) { m_impl->m_projectSaveAsk = ask; }
+void PaleoMainWindow::setWellSectionSaveAskForTesting(const ProjectSaveAsk &ask) { m_impl->m_wellSectionSaveAsk = ask; }
+void PaleoMainWindow::setWellSectionEditsDirtyForTesting(bool dirty) { m_impl->m_wellSectionEditsDirty = dirty; }
+QStringList PaleoMainWindow::petroPhysWellIds() const { return m_impl->m_petroPhysWellIds; }
+void PaleoMainWindow::setPetroPhysWellIdsForTesting(const QStringList &ids) { m_impl->m_petroPhysWellIds = ids; }
+bool PaleoMainWindow::isProjectReadOnly() const { return m_impl ? m_impl->m_isProjectReadOnly : false; }
+paleo::docking::ShellWidgetRegistry *PaleoMainWindow::widgetRegistry() const { return m_impl ? m_impl->m_widgetRegistry : nullptr; }
+paleo::docking::DockHost *PaleoMainWindow::dockHost() const { return m_impl ? m_impl->m_dockHost : nullptr; }
+paleo::chrome::WorkbenchShell *PaleoMainWindow::workbenchShell() const { return m_impl ? m_impl->m_workbenchShell : nullptr; }
+bool PaleoMainWindow::isWorkbenchShellActive() const { return m_impl && m_impl->m_workbenchShell != nullptr; }
+bool PaleoMainWindow::isWorkbenchAttached() const { return m_impl && m_impl->m_workbenchAttached; }
+void PaleoMainWindow::setProjectSetupWorkflowFactory(const std::function<ProjectSetupWorkflow *(QObject *)> &factory) { m_impl->m_projectSetupWorkflowFactory = factory; }
+void PaleoMainWindow::setWellSectionWorkflowFactory(const std::function<WellSectionWorkflow *(DataCatalog *, QObject *)> &factory)
+{
+  m_impl->m_wellSectionWorkflowFactory = factory;
+}
+WellComposite::WellCompositeDerivedSink *PaleoMainWindow::wellCompositeDerivedSink() const { return m_impl->m_wellCompositeDerivedSink; }
+seismic::SeismicSectionDockWidget *PaleoMainWindow::seismicSectionDock() const { return m_impl ? m_impl->m_seismicSectionDock : nullptr; }
+seismic::Seismic3DViewPanel *PaleoMainWindow::seismic3dPanel() const { return m_impl ? m_impl->m_seismic3dPanel : nullptr; }

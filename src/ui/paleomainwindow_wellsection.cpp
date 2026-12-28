@@ -3,6 +3,7 @@
 // 取数（连井剖面）+ SeismicTaskService 井间缝 + catalog 变更去抖刷新 +
 // 逐工区井集持久化。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "../services/previewdoc.h"
 #include "workspacedockdocuments.h"
 #include "windowsizing_internal.h"
@@ -237,58 +238,58 @@ WellSectionFenceWidget *createFence(DataCatalog *catalog, SelectionContext *sele
 void PaleoMainWindow::pushLithoSelectionsToPrediction()
 {
   // #213：预测服务按这张表取岩性；无 workbench/服务（未接编图链）时静默跳过。
-  auto *service = m_workbench ? m_workbench->wellPredictionService() : nullptr;
+  auto *service = m_impl->m_workbench ? m_impl->m_workbench->wellPredictionService() : nullptr;
   if (!service)
     return;
-  service->setLithoAssetSelections(m_wellSectionWf ? m_wellSectionWf->lithoAssetSelections()
+  service->setLithoAssetSelections(m_impl->m_wellSectionWf ? m_impl->m_wellSectionWf->lithoAssetSelections()
                                                    : QHash<QString, QString>{});
 }
 
 void PaleoMainWindow::clearWellSectionStores()
 {
-  if (m_wellSectionWf) {
-    m_wellSectionWf->setFaultSetStore(nullptr);
-    m_wellSectionWf->setLithoAssetSelections({});
+  if (m_impl->m_wellSectionWf) {
+    m_impl->m_wellSectionWf->setFaultSetStore(nullptr);
+    m_impl->m_wellSectionWf->setLithoAssetSelections({});
   }
   pushLithoSelectionsToPrediction(); // 选择表已清空：预测回落默认仲裁
-  if (m_wellSectionFence) m_wellSectionFence->setStore(nullptr, nullptr);
-  m_wellSectionStore = nullptr;      // #973 第二批：非拥有，只摘指针不删库
-  m_wellSectionFaultStore = nullptr;
-  if (m_wellSectionPanel)
-    m_wellSectionPanel->setFaultsAvailable(false, tr("工程内无断层解释"));
+  if (m_impl->m_wellSectionFence) m_impl->m_wellSectionFence->setStore(nullptr, nullptr);
+  m_impl->m_wellSectionStore = nullptr;      // #973 第二批：非拥有，只摘指针不删库
+  m_impl->m_wellSectionFaultStore = nullptr;
+  if (m_impl->m_wellSectionPanel)
+    m_impl->m_wellSectionPanel->setFaultsAvailable(false, tr("工程内无断层解释"));
 }
 
 bool PaleoMainWindow::bindWellSectionStores(PaleoProjectStore *store, QString *boundPath)
 {
-  if (!store || store->metaDbPath().isEmpty() || !m_sharedWellSectionStore ||
-      !m_sharedWellSectionFaultStore) {
+  if (!store || store->metaDbPath().isEmpty() || !m_impl->m_sharedWellSectionStore ||
+      !m_impl->m_sharedWellSectionFaultStore) {
     clearWellSectionStores(); boundPath->clear(); return false;
   }
   // #973 第二批：两库由组装根（AppContext 值成员）随 projectOpened 重绑并打开，
   // 主窗只接非拥有指针，不再自建；值成员地址稳定，重绑不悬空消费方指针。
-  m_wellSectionStore = m_sharedWellSectionStore;
-  m_wellSectionFaultStore = m_sharedWellSectionFaultStore;
+  m_impl->m_wellSectionStore = m_impl->m_sharedWellSectionStore;
+  m_impl->m_wellSectionFaultStore = m_impl->m_sharedWellSectionFaultStore;
   QString error;
   // 打开校验保持旧语义（open 幂等）：库打不开即绑定失败，不把失败读成「无存档」。
-  if (!m_wellSectionStore->open(&error) || !m_wellSectionFaultStore->open(&error)) {
+  if (!m_impl->m_wellSectionStore->open(&error) || !m_impl->m_wellSectionFaultStore->open(&error)) {
     paleo::qgis::logMessage(tr("连井剖面编辑库打开失败：%1").arg(error), QStringLiteral("Paleo"));
     clearWellSectionStores(); boundPath->clear(); return false;
   }
   *boundPath = store->metaDbPath();
-  m_wellSectionWf->setFaultSetStore(m_wellSectionFaultStore);
+  m_impl->m_wellSectionWf->setFaultSetStore(m_impl->m_wellSectionFaultStore);
   paleo::fault::FaultSet probe;
-  const bool has = m_wellSectionFaultStore->load(probe, &error) && probe.faultCount() > 0;
-  m_wellSectionPanel->setFaultsAvailable(has, has ? QString() : tr("工程内无断层解释"));
-  if (m_wellSectionBand)
-    paleo::qgis::setBandWellLayerByPaleoId(m_wellSectionBand, QStringLiteral("wells"),
+  const bool has = m_impl->m_wellSectionFaultStore->load(probe, &error) && probe.faultCount() > 0;
+  m_impl->m_wellSectionPanel->setFaultsAvailable(has, has ? QString() : tr("工程内无断层解释"));
+  if (m_impl->m_wellSectionBand)
+    paleo::qgis::setBandWellLayerByPaleoId(m_impl->m_wellSectionBand, QStringLiteral("wells"),
                                            QStringLiteral("id"));
-  if (m_wellSectionFence) m_wellSectionFence->setStore(m_wellSectionStore, m_wellSectionFaultStore);
+  if (m_impl->m_wellSectionFence) m_impl->m_wellSectionFence->setStore(m_impl->m_wellSectionStore, m_impl->m_wellSectionFaultStore);
   // #213：剖面页的解释岩性资产选择（含整表恢复）→ 推给测井预测服务，预测输入
   // 的岩性与界面展示同源。连接只需建一次；恢复路径由
   // setLithoAssetSelections 的逐条广播触发（本函数先于恢复调用）。
-  if (m_wellSectionWf && !m_lithoSyncConnected) {
-    m_lithoSyncConnected = true;
-    connect(m_wellSectionWf, &WellSectionWorkflow::lithoSelectionChanged, this,
+  if (m_impl->m_wellSectionWf && !m_impl->m_lithoSyncConnected) {
+    m_impl->m_lithoSyncConnected = true;
+    connect(m_impl->m_wellSectionWf, &WellSectionWorkflow::lithoSelectionChanged, this,
             [this] { pushLithoSelectionsToPrediction(); });
   }
   return true;
@@ -297,16 +298,16 @@ bool PaleoMainWindow::bindWellSectionStores(PaleoProjectStore *store, QString *b
 void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
                                         PaleoProjectStore *store)
 {
-  if (!m_wellSectionPanel || !m_previewDoc || !m_previewDoc->catalog())
+  if (!m_impl->m_wellSectionPanel || !m_impl->m_previewDoc || !m_impl->m_previewDoc->catalog())
     return;
-  auto *panel = m_wellSectionPanel;
-  if (!m_wellSectionWorkflowFactory) {
+  auto *panel = m_impl->m_wellSectionPanel;
+  if (!m_impl->m_wellSectionWorkflowFactory) {
     PaleoNotify::warning(this, tr("连井剖面"), tr("连井剖面编排工厂未注入"));
     return;
   }
-  auto *wf = m_wellSectionWorkflowFactory(m_previewDoc->catalog(), this);
-  m_wellSectionWf = wf; wf->setTaskService(taskSvc);
-  wf->setSeismicTaskService(m_seismicTaskSvc); wf->setSectionWorkbench(m_sectionWorkbench);
+  auto *wf = m_impl->m_wellSectionWorkflowFactory(m_impl->m_previewDoc->catalog(), this);
+  m_impl->m_wellSectionWf = wf; wf->setTaskService(taskSvc);
+  wf->setSeismicTaskService(m_impl->m_seismicTaskSvc); wf->setSectionWorkbench(m_impl->m_sectionWorkbench);
   connect(panel,&WellSectionPanel::timeDepthSettingsRequested,this,&PaleoMainWindow::showTimeDepthAlignment);
   // 剖面编辑产物落库（井序 + 连线改接 + 深度域 + 井间距；每次落盘版本 +1
   // ——Oracle #2）。深度域/间距进剖面状态（方向 69/98 工程级 round-trip）：
@@ -331,20 +332,20 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
   // 反向（fence 内动作 → 主面板）在 fence 创建处接线。
   connect(panel, &WellSectionPanel::depthDomainChanged, this,
           [this](wellsection::DepthDomain domain) {
-            if (m_wellSectionFence)
-              m_wellSectionFence->setDepthDomain(domain);
+            if (m_impl->m_wellSectionFence)
+              m_impl->m_wellSectionFence->setDepthDomain(domain);
           });
   connect(panel, &WellSectionPanel::spacingModeChanged, this,
           [this](wellsection::SpacingMode mode) {
-            if (m_wellSectionFence)
-              m_wellSectionFence->setSpacingMode(mode);
+            if (m_impl->m_wellSectionFence)
+              m_impl->m_wellSectionFence->setSpacingMode(mode);
           });
 
   // #128：结果按 workflow 的当前世代过滤（wf->currentGeneration()），不记
   // request() 的返回值——同步/早退路径在返回前就已 emit，旧实现把那一次
   // 结果当陈旧丢掉（面板卡在忙碌、地震缝状态不显示）。
   auto catalogPath =
-      std::make_shared<QString>(m_previewDoc->catalog()->catalogPath());
+      std::make_shared<QString>(m_impl->m_previewDoc->catalog()->catalogPath());
 
   // 井集/连线改接/深度域持久化：用户改动才写（程序化恢复不发这些信号）。
   const auto saveSectionEdits = [this] { saveWellSectionEdits(); };
@@ -405,7 +406,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
 
   connect(panel, &WellSectionPanel::seismicRequested, this,
           [this, wf, panel] {
-            const auto volume=m_sectionLink?m_sectionLink->activeVolume():nullptr;
+            const auto volume=m_impl->m_sectionLink?m_impl->m_sectionLink->activeVolume():nullptr;
             const auto src=wf->seismicSource(volume?paleo::fromFsPath(volume->Path()):QString());
             wf->requestSeismic(panel->wells(), src);
           });
@@ -418,13 +419,13 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
 
   // 地震可用性：初始一次 + 剖面体变更跟随（禁用按钮带原因，§35）。
   const auto syncSeismic = [this, wf, panel] {
-    const auto volume=m_sectionLink?m_sectionLink->activeVolume():nullptr;
+    const auto volume=m_impl->m_sectionLink?m_impl->m_sectionLink->activeVolume():nullptr;
     const auto source=wf->seismicSource(volume?paleo::fromFsPath(volume->Path()):QString());
     panel->setSeismicAvailable(!source.path.isEmpty(),source.status);
   };
   syncSeismic();
-  if (m_sectionLink)
-    connect(m_sectionLink, &SeismicMapLink::sectionVolumeChanged, panel,
+  if (m_impl->m_sectionLink)
+    connect(m_impl->m_sectionLink, &SeismicMapLink::sectionVolumeChanged, panel,
             [syncSeismic](std::shared_ptr<const seismic::SgyVolume>) {
               syncSeismic();
             });
@@ -437,11 +438,11 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
   const auto restoreWells = [this, wf, panel, bindStores](const QVector<WellSectionPanel::WellChoice> &choices) {
     QStringList saved;
     QVector<wellsection::LinkOverride> overrides;
-    if (bindStores() && m_wellSectionStore)
+    if (bindStores() && m_impl->m_wellSectionStore)
     {
       QString err;
       const metadata::WellSectionRecord rec =
-          m_wellSectionStore->load(QString::fromLatin1(kSectionId), &err);
+          m_impl->m_wellSectionStore->load(QString::fromLatin1(kSectionId), &err);
       saved = rec.wellIds;
       overrides = fromStoreOverrides(rec.linkOverrides);
       // 深度域是剖面状态（方向 69）：仅库中有记录（version>0）才以工程级
@@ -460,7 +461,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
       //（资产删链）由消费侧回落 + 告警。
       QString selErr;
       wf->setLithoAssetSelections(
-          m_wellSectionStore->loadInterpretationSelections(&selErr));
+          m_impl->m_wellSectionStore->loadInterpretationSelections(&selErr));
       if (!selErr.isEmpty())
         reportWellSection(this, tr("解释岩性来源"),
                           tr("解释岩性来源读回失败：%1").arg(selErr),
@@ -490,7 +491,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
             syncSeismic();
             const auto freshChoices = toChoices(wf->wellChoices());
             panel->setWellChoices(freshChoices);
-            const QString path = m_previewDoc->catalog()->catalogPath();
+            const QString path = m_impl->m_previewDoc->catalog()->catalogPath();
             const bool catalogChanged = path != *catalogPath;
             if (catalogChanged)
             {
@@ -505,8 +506,8 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
             // 分层来源候选随 catalog 链接刷新；面板侧对失效选择自动回落
             // 默认——同步 workflow 保持一致。
             panel->setTopsSourceChoices(toTopsChoices(wf->topsSourceChoices({}))); wf->setTopsSource(panel->topsSource());
-            if (m_wellSectionFence) // 栅格井选项随 catalog 刷新
-              m_wellSectionFence->setChoices(freshChoices);
+            if (m_impl->m_wellSectionFence) // 栅格井选项随 catalog 刷新
+              m_impl->m_wellSectionFence->setChoices(freshChoices);
             if (catalogChanged)
               restoreWells(freshChoices);
             else if (!panel->wellIds().isEmpty())
@@ -515,20 +516,20 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
               wf->request(panel->wellIds(), panel->sectionTemplate().mnemonics());
             }
           });
-  connect(m_previewDoc->catalog(), &DataCatalog::changed, debounce,
+  connect(m_impl->m_previewDoc->catalog(), &DataCatalog::changed, debounce,
           qOverload<>(&QTimer::start));
-  if (m_sectionWorkbench)
-    connect(m_sectionWorkbench, &SectionWorkbench::alignmentsChanged, debounce,
+  if (m_impl->m_sectionWorkbench)
+    connect(m_impl->m_sectionWorkbench, &SectionWorkbench::alignmentsChanged, debounce,
             qOverload<>(&QTimer::start));
 
   // 剖面-平面联动：剖面线位高亮（井序连线）+ 点名反向闪烁。线位随
   // 井集/井序/取数回填刷新；闪烁经 well 层 fid 解析。
-  if (m_canvasCtl && !m_wellSectionBand)
+  if (m_impl->m_canvasCtl && !m_impl->m_wellSectionBand)
   {
-    m_wellSectionBand = new WellSectionMapBand(m_canvasCtl->canvas(), this);
+    m_impl->m_wellSectionBand = new WellSectionMapBand(m_impl->m_canvasCtl->canvas(), this);
     bindStores(); // 首次解析井位层（band 就位后）
   }
-  WellSectionMapBand *const band = m_wellSectionBand;
+  WellSectionMapBand *const band = m_impl->m_wellSectionBand;
   const auto syncBand = [this, panel, band] {
     syncDockWellSectionFootprint(linkageHub(), panel, band);
   };
@@ -538,12 +539,12 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
     if (band)
       band->flashWell(id);
   });
-  wireWellSectionDockFootprintLifecycle(this, m_wellSectionDock, panel, band, [this] { refreshWellSectionDataTreeAndFootprints(); });
+  wireWellSectionDockFootprintLifecycle(this, m_impl->m_wellSectionDock, panel, band, [this] { refreshWellSectionDataTreeAndFootprints(); });
   // 图片锚双击（方向 79）：预览 + 深度输入 → catalog 就地更新（updateVersionExtra
   // 通道，审计进 #history）；changed() 的防抖重载链让剖面随新锚深重摆。
   connect(panel, &WellSectionPanel::imageAnchorEditRequested, this,
           [this, panel](const QString &wellId, const QString &assetId, double curDepth) {
-            auto *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+            auto *cat = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
             if (!cat)
               return;
             const CatalogVersion v = cat->currentVersion(assetId);
@@ -558,7 +559,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
             ctx.currentDepth = curDepth;
             ctx.anchorSource =
                 v.extra.value(QLatin1String("depthMd#source")).toString();
-            ctx.imagePath = m_previewDoc->absolutePathForVersion(v);
+            ctx.imagePath = m_impl->m_previewDoc->absolutePathForVersion(v);
             PaleoDepthAnchorDialog::Result res;
             if (!PaleoDepthAnchorDialog::prompt(panel, ctx, &res))
               return;
@@ -608,9 +609,9 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
             const int idx = items.indexOf(picked);
             const QString assetId =
                 idx <= 0 ? QString() : choices.at(idx - 1).assetId;
-            if (m_wellSectionStore) {
+            if (m_impl->m_wellSectionStore) {
               QString storeErr;
-              if (!m_wellSectionStore->saveInterpretationSelection(wellId, assetId, &storeErr)) {
+              if (!m_impl->m_wellSectionStore->saveInterpretationSelection(wellId, assetId, &storeErr)) {
                 reportWellSection(this, tr("解释岩性来源"),
                                   tr("解释岩性来源保存失败：%1").arg(storeErr),
                                   false);
@@ -630,45 +631,45 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
 
   // 栅状图（fence）：面板入口 → 中央文档；工厂只建内容，标签生命周期归文档类。
   connect(panel, &WellSectionPanel::fenceRequested, this, [this] {
-    if (m_workspaceDocuments)
-      m_workspaceDocuments->openDocument(QStringLiteral("fence"));
+    if (m_impl->m_workspaceDocuments)
+      m_impl->m_workspaceDocuments->openDocument(QStringLiteral("fence"));
   });
-  if (m_workspaceDocuments) {
-    m_workspaceDocuments->registerDocument(
+  if (m_impl->m_workspaceDocuments) {
+    m_impl->m_workspaceDocuments->registerDocument(
         QStringLiteral("fence"), [this, wf, taskSvc, panel, saveSectionEdits]() -> QWidget * {
-          auto *fence = createFence(m_previewDoc ? m_previewDoc->catalog() : nullptr,
-                                    m_selection, taskSvc, m_wellSectionStore,
-                                    m_wellSectionFaultStore,
-                                    toChoices(wf->wellChoices()), m_wellSectionWorkflowFactory, panel,
+          auto *fence = createFence(m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr,
+                                    m_impl->m_selection, taskSvc, m_impl->m_wellSectionStore,
+                                    m_impl->m_wellSectionFaultStore,
+                                    toChoices(wf->wellChoices()), m_impl->m_wellSectionWorkflowFactory, panel,
                                     saveSectionEdits, this);
           if (!fence)
             return nullptr;
-          wireStandaloneFenceFootprint(this, fence, &m_wellSectionFence);
+          wireStandaloneFenceFootprint(this, fence, &m_impl->m_wellSectionFence);
           return fence;
         });
   }
   // #124：工程即将切换——作废在途取数/井间缝（迟到结果按世代丢弃）并清空
   // 面板。新工程在 projectOpened 恢复，catalog 去抖仍负责后续数据刷新；
   // 恢复为空时面板保持空，不再残留上一工程的井。
-  if (m_projectSvc) {
-    connect(m_projectSvc, &QgisProjectService::projectAboutToClose, panel,
+  if (m_impl->m_projectSvc) {
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectAboutToClose, panel,
             [this, wf, panel, sessionClosed, boundPath] {
       *sessionClosed = true;
       wf->cancel();
       wf->setTopsSource(QString());
       panel->setBusy(false); panel->setWarnings({}); panel->setSection({});
       panel->setProjectScope(QString()); // UIV-D01：先丢掉上一工程的 ast-N
-      m_wellSectionEditsDirty = false;
+      m_impl->m_wellSectionEditsDirty = false;
       clearWellSectionStores();
       boundPath->clear();
     });
     // AppContext 已先绑定工程元数据库；不依赖 catalogPath 是否变化或 300ms 去抖。
-    connect(m_projectSvc, &QgisProjectService::projectOpened, panel,
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, panel,
             [this, wf, panel, sessionClosed, catalogPath, restoreWells, toTopsChoices] {
       *sessionClosed = false;
-      *catalogPath = m_previewDoc->catalog()->catalogPath();
-      const QString scope = (m_projectSvc && !m_projectSvc->projectPath().isEmpty())
-                                ? m_projectSvc->projectPath()
+      *catalogPath = m_impl->m_previewDoc->catalog()->catalogPath();
+      const QString scope = (m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty())
+                                ? m_impl->m_projectSvc->projectPath()
                                 : *catalogPath;
       panel->setProjectScope(scope);
       const auto choices = toChoices(wf->wellChoices());
@@ -683,10 +684,10 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
   // 初始装配同恢复路径。分层来源：先喂候选（面板对失效 id 自动回落
   // 默认），再按面板当前有效值同步 workflow——恢复口径单源在面板。
   const auto initialChoices = toChoices(wf->wellChoices());
-  if (m_projectSvc && !m_projectSvc->projectPath().isEmpty())
-    panel->setProjectScope(m_projectSvc->projectPath());
-  else if (m_previewDoc && m_previewDoc->catalog())
-    panel->setProjectScope(m_previewDoc->catalog()->catalogPath());
+  if (m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty())
+    panel->setProjectScope(m_impl->m_projectSvc->projectPath());
+  else if (m_impl->m_previewDoc && m_impl->m_previewDoc->catalog())
+    panel->setProjectScope(m_impl->m_previewDoc->catalog()->catalogPath());
   panel->setWellChoices(initialChoices);
   panel->setTopsSourceChoices(toTopsChoices(wf->topsSourceChoices({}))); wf->setTopsSource(panel->topsSource());
   restoreWells(initialChoices);
@@ -696,26 +697,26 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
 
 bool PaleoMainWindow::saveWellSectionEdits(QString *error)
 {
-  if (!m_wellSectionStore && !m_wellSectionEditsDirty)
+  if (!m_impl->m_wellSectionStore && !m_impl->m_wellSectionEditsDirty)
     return true; // 无工程库且从未失败：编辑仅驻内存（既有契约）
   const paleo::VoidResult written =
-      writeWellSectionEdits(m_wellSectionPanel, QString::fromLatin1(kSectionId));
+      writeWellSectionEdits(m_impl->m_wellSectionPanel, QString::fromLatin1(kSectionId));
   if (!written.hasValue())
   {
-    m_wellSectionEditsDirty = true;
+    m_impl->m_wellSectionEditsDirty = true;
     if (error)
       *error = written.message();
     return false;
   }
-  m_wellSectionEditsDirty = false;
+  m_impl->m_wellSectionEditsDirty = false;
   return true;
 }
 
 bool PaleoMainWindow::resolveWellSectionEdits(bool *discardChosen)
 {
   auto askChoice = [this]() {
-    return m_wellSectionSaveAsk
-               ? m_wellSectionSaveAsk(
+    return m_impl->m_wellSectionSaveAsk
+               ? m_impl->m_wellSectionSaveAsk(
                      tr("连井剖面尚未保存"),
                      tr("井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？"))
                : PaleoNotify::askSaveDiscard(
@@ -725,7 +726,7 @@ bool PaleoMainWindow::resolveWellSectionEdits(bool *discardChosen)
   };
   // #1388：放弃不在此清脏标——maybeSaveProject 链后续任一步（地层对比在跑/
   // 工程保存取消）中止关闭时编辑不得静默丢失；链全通过由调用方落清。
-  if (m_wellSectionEditsDirty) {
+  if (m_impl->m_wellSectionEditsDirty) {
     const auto choice = askChoice();
     if (choice == PaleoNotify::SaveChoice::Cancel)
       return false;
@@ -737,7 +738,7 @@ bool PaleoMainWindow::resolveWellSectionEdits(bool *discardChosen)
       *discardChosen = true;
     }
   }
-  if (!m_workspaceDocuments)
+  if (!m_impl->m_workspaceDocuments)
     return true;
   const QString wsPrefix = QStringLiteral("well_section:");
   const QString compPrefix = QStringLiteral("composite:");
@@ -755,14 +756,14 @@ bool PaleoMainWindow::resolveWellSectionEdits(bool *discardChosen)
         return false;
       view->setEditsDirty(false);
       if (!docId.isEmpty())
-        m_workspaceDocuments->setDocumentDirty(docId, false);
+        m_impl->m_workspaceDocuments->setDocumentDirty(docId, false);
     } else if (discardChosen) {
       *discardChosen = true;
     }
     return true;
   };
-  for (const QString &docId : m_workspaceDocuments->documentNames()) {
-    QWidget *content = m_workspaceDocuments->documentContent(docId);
+  for (const QString &docId : m_impl->m_workspaceDocuments->documentNames()) {
+    QWidget *content = m_impl->m_workspaceDocuments->documentContent(docId);
     if (docId.startsWith(wsPrefix)) {
       if (!resolveView(qobject_cast<WellSectionView *>(content), docId, docId.mid(wsPrefix.size())))
         return false;
@@ -781,17 +782,17 @@ bool PaleoMainWindow::resolveWellSectionEdits(bool *discardChosen)
 
 void PaleoMainWindow::applyWellSectionEditDiscards()
 {
-  m_wellSectionEditsDirty = false;
-  if (!m_workspaceDocuments)
+  m_impl->m_wellSectionEditsDirty = false;
+  if (!m_impl->m_workspaceDocuments)
     return;
   const QString wsPrefix = QStringLiteral("well_section:");
   const QString compPrefix = QStringLiteral("composite:");
-  for (const QString &docId : m_workspaceDocuments->documentNames()) {
-    QWidget *content = m_workspaceDocuments->documentContent(docId);
+  for (const QString &docId : m_impl->m_workspaceDocuments->documentNames()) {
+    QWidget *content = m_impl->m_workspaceDocuments->documentContent(docId);
     if (docId.startsWith(wsPrefix)) {
       if (auto *v = qobject_cast<WellSectionView *>(content))
         v->setEditsDirty(false);
-      m_workspaceDocuments->setDocumentDirty(docId, false);
+      m_impl->m_workspaceDocuments->setDocumentDirty(docId, false);
     } else if (docId.startsWith(compPrefix)) {
       if (auto *tab = qobject_cast<CompositeViewTab *>(content)) {
         for (const QString &paneId : tab->currentLayout().leafInstanceIds()) {
@@ -808,18 +809,18 @@ void PaleoMainWindow::refreshWellSectionDataTreeAndFootprints()
   using namespace paleo::workspace;
   QVector<DataListPanel::WellSectionNavEntry> entries;
   QHash<QString, WellSectionWorkflow::WellChoice> choiceById;
-  if (m_wellSectionWf) for (const auto &c : m_wellSectionWf->wellChoices()) choiceById.insert(c.id, c);
+  if (m_impl->m_wellSectionWf) for (const auto &c : m_impl->m_wellSectionWf->wellChoices()) choiceById.insert(c.id, c);
   QSet<QString> openSectionIds;
   for (WellSectionView *v : findChildren<WellSectionView *>())
     if (v && !v->boundSectionId().isEmpty()) openSectionIds.insert(v->boundSectionId());
-  if (m_wellSectionDock && m_wellSectionDock->isVisible()) openSectionIds.insert(QStringLiteral("default"));
+  if (m_impl->m_wellSectionDock && m_impl->m_wellSectionDock->isVisible()) openSectionIds.insert(QStringLiteral("default"));
 
   auto *hub = linkageHub();
   QSet<QString> nextPublishedIds;
-  if (m_wellSectionStore) {
-    for (const QString &secId : m_wellSectionStore->sectionIds()) {
+  if (m_impl->m_wellSectionStore) {
+    for (const QString &secId : m_impl->m_wellSectionStore->sectionIds()) {
       if (secId.trimmed().isEmpty()) continue;
-      const metadata::WellSectionRecord rec = m_wellSectionStore->load(secId);
+      const metadata::WellSectionRecord rec = m_impl->m_wellSectionStore->load(secId);
       if (!rec.valid() || rec.wellIds.isEmpty()) continue;
       DataListPanel::WellSectionNavEntry entry;
       entry.sectionId = secId;
@@ -836,7 +837,7 @@ void PaleoMainWindow::refreshWellSectionDataTreeAndFootprints()
         } else { entry.wellNames << wid; }
       }
       entry.hasPlanarCoords = (pts.size() >= 2);
-      entry.visibleOnMap = m_wellSectionMapVisible.value(secId, true);
+      entry.visibleOnMap = m_impl->m_wellSectionMapVisible.value(secId, true);
       entries.append(entry);
       if (hub && entry.hasPlanarCoords && entry.visibleOnMap && !openSectionIds.contains(secId)) {
         SpatialCompanionFootprint fp;
@@ -863,11 +864,11 @@ void PaleoMainWindow::refreshWellSectionDataTreeAndFootprints()
     }
   }
   if (hub) {
-    for (const QString &oldId : std::as_const(m_publishedWellSectionObjIds))
+    for (const QString &oldId : std::as_const(m_impl->m_publishedWellSectionObjIds))
       if (!nextPublishedIds.contains(oldId))
         hub->clearViewFootprints(QStringLiteral("object.well_section:") + oldId);
   }
-  m_publishedWellSectionObjIds = nextPublishedIds;
+  m_impl->m_publishedWellSectionObjIds = nextPublishedIds;
   if (auto *dataList = findChild<DataListPanel *>()) dataList->setWellSections(entries);
 }
 
@@ -877,7 +878,7 @@ void PaleoMainWindow::syncWellSectionViewVisualStates(const QString &activeSecti
   for (WellSectionView *v : findChildren<WellSectionView *>()) {
     if (!v || v->boundSectionId().isEmpty()) continue;
     const bool active = activeSectionId.isEmpty()
-                            ? (m_workspaceDocuments && m_workspaceDocuments->currentDocumentContent() == v)
+                            ? (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->currentDocumentContent() == v)
                             : (v->boundSectionId() == activeSectionId);
     v->setCompanionVisualState(active ? CompanionVisualState::Active : CompanionVisualState::OpenInactive);
   }
@@ -885,11 +886,11 @@ void PaleoMainWindow::syncWellSectionViewVisualStates(const QString &activeSecti
 
 void PaleoMainWindow::ensureWellSectionVisibleOnMaps(const QString &sectionId)
 {
-  if (!m_wellSectionStore || !m_wellSectionWf || sectionId.trimmed().isEmpty()) return;
-  const metadata::WellSectionRecord rec = m_wellSectionStore->load(sectionId.trimmed());
+  if (!m_impl->m_wellSectionStore || !m_impl->m_wellSectionWf || sectionId.trimmed().isEmpty()) return;
+  const metadata::WellSectionRecord rec = m_impl->m_wellSectionStore->load(sectionId.trimmed());
   if (!rec.valid() || rec.wellIds.isEmpty()) return;
   QHash<QString, WellSectionWorkflow::WellChoice> choiceById;
-  for (const auto &c : m_wellSectionWf->wellChoices()) choiceById.insert(c.id, c);
+  for (const auto &c : m_impl->m_wellSectionWf->wellChoices()) choiceById.insert(c.id, c);
   double minX = std::numeric_limits<double>::infinity(), minY = minX;
   double maxX = -std::numeric_limits<double>::infinity(), maxY = maxX;
   int coordCount = 0;
@@ -901,7 +902,7 @@ void PaleoMainWindow::ensureWellSectionVisibleOnMaps(const QString &sectionId)
     }
   }
   if (coordCount < 2) return;
-  if (m_wellSectionBand) m_wellSectionBand->ensureBoundsVisibleIfOutside(minX, minY, maxX, maxY);
+  if (m_impl->m_wellSectionBand) m_impl->m_wellSectionBand->ensureBoundsVisibleIfOutside(minX, minY, maxX, maxY);
   for (Map2DView *mv : findChildren<Map2DView *>()) {
     if (!mv || !mv->isVisible() || mv->linkageChannel() != paleo::workspace::LinkageChannel::A || !mv->host()) continue;
     mv->ensureExtentVisible(minX, minY, maxX, maxY, QString());
@@ -910,32 +911,32 @@ void PaleoMainWindow::ensureWellSectionVisibleOnMaps(const QString &sectionId)
 
 void PaleoMainWindow::focusOpenWellSectionTab(const QString &sectionId)
 {
-  if (!m_workspaceDocuments || sectionId.trimmed().isEmpty()) return;
+  if (!m_impl->m_workspaceDocuments || sectionId.trimmed().isEmpty()) return;
   const QString id = sectionId.trimmed();
-  if (id == QLatin1String("fence") && m_workspaceDocuments->isDocumentOpen(QStringLiteral("fence"))) {
-    m_workspaceDocuments->openDocument(QStringLiteral("fence")); return;
+  if (id == QLatin1String("fence") && m_impl->m_workspaceDocuments->isDocumentOpen(QStringLiteral("fence"))) {
+    m_impl->m_workspaceDocuments->openDocument(QStringLiteral("fence")); return;
   }
   const QString docId = QStringLiteral("well_section:") + id;
-  if (m_workspaceDocuments->isDocumentOpen(docId)) {
-    m_workspaceDocuments->openDocument(docId); syncWellSectionViewVisualStates(id); return;
+  if (m_impl->m_workspaceDocuments->isDocumentOpen(docId)) {
+    m_impl->m_workspaceDocuments->openDocument(docId); syncWellSectionViewVisualStates(id); return;
   }
-  if (id == QLatin1String("default") && m_workspaceDocuments->isDocumentOpen(QStringLiteral("wellSectionDock")))
-    m_workspaceDocuments->openDocument(QStringLiteral("wellSectionDock"));
+  if (id == QLatin1String("default") && m_impl->m_workspaceDocuments->isDocumentOpen(QStringLiteral("wellSectionDock")))
+    m_impl->m_workspaceDocuments->openDocument(QStringLiteral("wellSectionDock"));
 }
 
 void PaleoMainWindow::openWellSectionTab(const QString &sectionId)
 {
   using namespace paleo::workspace;
-  if (!m_workspaceDocuments || !viewRegistry() || sectionId.trimmed().isEmpty()) return;
+  if (!m_impl->m_workspaceDocuments || !viewRegistry() || sectionId.trimmed().isEmpty()) return;
   const QString id = sectionId.trimmed();
-  if (id == QLatin1String("fence")) { m_workspaceDocuments->openDocument(QStringLiteral("fence")); return; }
+  if (id == QLatin1String("fence")) { m_impl->m_workspaceDocuments->openDocument(QStringLiteral("fence")); return; }
   const QString docId = QStringLiteral("well_section:") + id;
-  if (m_workspaceDocuments->isDocumentOpen(docId)) {
-    m_workspaceDocuments->openDocument(docId); syncWellSectionViewVisualStates(id);
+  if (m_impl->m_workspaceDocuments->isDocumentOpen(docId)) {
+    m_impl->m_workspaceDocuments->openDocument(docId); syncWellSectionViewVisualStates(id);
     ensureWellSectionVisibleOnMaps(id); return;
   }
-  if (id == QLatin1String("default") && m_workspaceDocuments->isDocumentOpen(QStringLiteral("wellSectionDock"))) {
-    m_workspaceDocuments->openDocument(QStringLiteral("wellSectionDock"));
+  if (id == QLatin1String("default") && m_impl->m_workspaceDocuments->isDocumentOpen(QStringLiteral("wellSectionDock"))) {
+    m_impl->m_workspaceDocuments->openDocument(QStringLiteral("wellSectionDock"));
     syncWellSectionViewVisualStates(); ensureWellSectionVisibleOnMaps(id); return;
   }
   ViewOpenRequest req;
@@ -947,14 +948,14 @@ void PaleoMainWindow::openWellSectionTab(const QString &sectionId)
   IPaleoView *view = created.value(); QWidget *vw = view->widget();
   const QString tabTitle = view->title().isEmpty() ? tr("连井剖面") : view->title();
   vw->setProperty("paleo.viewInstanceId", view->viewInstanceId());
-  if (m_workbenchShell) if (auto *ws = qobject_cast<WellSectionView *>(vw)) ws->setEmbeddedToolbarVisible(false);
+  if (m_impl->m_workbenchShell) if (auto *ws = qobject_cast<WellSectionView *>(vw)) ws->setEmbeddedToolbarVisible(false);
   const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
   QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf] {
     if (!ownsSelf) delete view;
   });
-  m_workspaceDocuments->adoptDocument(docId, vw, tabTitle, true);
-  m_workspaceDocuments->setDocumentViewType(docId, QString::fromLatin1(ViewTypeIds::kWellSection));
-  m_workspaceDocuments->openDocument(docId);
+  m_impl->m_workspaceDocuments->adoptDocument(docId, vw, tabTitle, true);
+  m_impl->m_workspaceDocuments->setDocumentViewType(docId, QString::fromLatin1(ViewTypeIds::kWellSection));
+  m_impl->m_workspaceDocuments->openDocument(docId);
   syncWellSectionViewVisualStates(id); refreshWellSectionDataTreeAndFootprints();
   ensureWellSectionVisibleOnMaps(id);
 }
@@ -964,21 +965,22 @@ void PaleoMainWindow::wireWellSectionDataTreeAndCommands(QTimer *debounce)
   bindCommand(QStringLiteral("view.focusOpenWellSectionTab"), [this](const QVariantMap &p) { focusOpenWellSectionTab(p.value(QStringLiteral("sectionId")).toString().trimmed()); });
   bindCommand(QStringLiteral("view.openWellSectionTab"), [this](const QVariantMap &p) { openWellSectionTab(p.value(QStringLiteral("sectionId")).toString().trimmed()); });
   if (auto *dl = findChild<DataListPanel *>()) {
-    if (!m_wellSectionDataListWired) {
-      m_wellSectionDataListWired = true;
+    if (!m_impl->m_wellSectionDataListWired) {
+      m_impl->m_wellSectionDataListWired = true;
       connect(dl, &DataListPanel::wellSectionActivated, this, [this](const QString &id) { openWellSectionTab(id); });
       connect(dl, &DataListPanel::wellSectionToggleMapVisibleRequested, this, [this](const QString &id, bool vis) {
-        if (!id.isEmpty()) { m_wellSectionMapVisible.insert(id, vis); refreshWellSectionDataTreeAndFootprints(); }
+        if (!id.isEmpty()) { m_impl->m_wellSectionMapVisible.insert(id, vis); refreshWellSectionDataTreeAndFootprints(); }
       });
     }
   }
-  if (m_projectSvc && m_wellSectionPanel) {
-    connect(m_projectSvc, &QgisProjectService::projectOpened, m_wellSectionPanel, [this] { refreshWellSectionDataTreeAndFootprints(); });
-    connect(m_projectSvc, &QgisProjectService::projectAboutToClose, m_wellSectionPanel, [this] { m_wellSectionMapVisible.clear(); refreshWellSectionDataTreeAndFootprints(); });
+  if (m_impl->m_projectSvc && m_impl->m_wellSectionPanel) {
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, m_impl->m_wellSectionPanel, [this] { refreshWellSectionDataTreeAndFootprints(); });
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectAboutToClose, m_impl->m_wellSectionPanel,
+            [this] { m_impl->m_wellSectionMapVisible.clear(); refreshWellSectionDataTreeAndFootprints(); });
   }
-  if (m_workspaceDocuments) {
-    connect(m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this, [this](const QString &) { syncWellSectionViewVisualStates(); });
-    connect(m_workspaceDocuments, &WorkspaceDockDocuments::documentClosed, this, [this](const QString &docId) {
+  if (m_impl->m_workspaceDocuments) {
+    connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this, [this](const QString &) { syncWellSectionViewVisualStates(); });
+    connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::documentClosed, this, [this](const QString &docId) {
       if (docId == QLatin1String("wellSectionDock") || docId.startsWith(QLatin1String("well_section:"))) {
         refreshWellSectionDataTreeAndFootprints(); syncWellSectionViewVisualStates();
       }

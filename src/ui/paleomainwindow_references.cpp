@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "paleomainwindow_internal.h"
 #include "workbench/mappingreferencecontroller.h"
@@ -216,7 +217,7 @@ void paleo::mainwindow_internal::finishReferenceDockLayout(QMainWindow *window)
 
 PaleoDockWidget *PaleoMainWindow::prepareMappingReferenceDock()
 {
-    if (!m_workbench || !m_canvasCtl || !m_layerSvc || !m_selection)
+    if (!m_impl->m_workbench || !m_impl->m_canvasCtl || !m_impl->m_layerSvc || !m_impl->m_selection)
         return nullptr;
 
     using paleo::workbench::MappingReferenceController;
@@ -227,12 +228,12 @@ PaleoDockWidget *PaleoMainWindow::prepareMappingReferenceDock()
         dock = new ReferenceDock(tr("参考证据"), this);
         dock->setObjectName(QStringLiteral("mappingReferenceDock"));
         dock->setProperty("paleo.mappingReference", true);
-        if (m_widgetRegistry)
-            m_widgetRegistry->registerWidget(QStringLiteral("mappingReferenceDock"), dock,
+        if (m_impl->m_widgetRegistry)
+            m_impl->m_widgetRegistry->registerWidget(QStringLiteral("mappingReferenceDock"), dock,
                                              QStringLiteral("mappingReference"));
         auto *controller = new MappingReferenceController(
-            *dock, *m_workbench, *m_canvasCtl, *m_layerSvc, m_projectSvc, *m_selection,
-            m_referencePanelRegistry);
+            *dock, *m_impl->m_workbench, *m_impl->m_canvasCtl, *m_impl->m_layerSvc, m_impl->m_projectSvc, *m_impl->m_selection,
+            m_impl->m_referencePanelRegistry);
         const bool restored = restoreDockWidget(dock);
         if (!restored) {
             addDockWidget(Qt::BottomDockWidgetArea, dock);
@@ -242,18 +243,18 @@ PaleoDockWidget *PaleoMainWindow::prepareMappingReferenceDock()
         }
         dock->setUserWantsVisible(restored && !dock->isHidden());
         auto *workspace = findChild<WorkspaceComparison *>();
-        if (workspace) workspace->setPrimaryLegend(m_decorMgr);
+        if (workspace) workspace->setPrimaryLegend(m_impl->m_decorMgr);
         dock->connectWorkspace(workspace, controller->panel());
         dock->rememberGlobalLayout(restored);
-        connect(m_workbench, &MappingWorkbench::catalogBound, dock, [this, dock] {
+        connect(m_impl->m_workbench, &MappingWorkbench::catalogBound, dock, [this, dock] {
             QTimer::singleShot(0, dock, [this, dock] {
                 prepareMappingReferenceDock();
-                const bool editingPage = m_currentPage == "predict" || m_currentPage == "constraint" || m_currentPage == "compose";
+                const bool editingPage = m_impl->m_currentPage == "predict" || m_impl->m_currentPage == "constraint" || m_impl->m_currentPage == "compose";
                 dock->setProgrammaticVisible(editingPage && dock->userWantsVisible());
             });
         });
     }
-    const QString scope = paleoProjectScopeKey(m_projectSvc ? m_projectSvc->project() : nullptr);
+    const QString scope = paleoProjectScopeKey(m_impl->m_projectSvc ? m_impl->m_projectSvc->project() : nullptr);
     dock->selectProject(scope);
     return dock;
 }

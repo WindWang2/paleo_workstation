@@ -2,6 +2,7 @@
 // paleomainwindow_ribbon — 主窗口命令与全局菜单装配（P6 迁离 SARibbon）：
 // 绑定五流程导航、地层对比命令、「文件」/「在线底图」/「帮助」菜单与布局面板菜单。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "workspacefocus.h"
 #include "paleomainwindow_internal.h"
@@ -70,13 +71,13 @@ void PaleoMainWindow::buildRibbon()
     bindCommand(commandId, [this, page, type](const QVariantMap &) {
       if (page == QLatin1String("predict") || page == QLatin1String("constraint")) {
         exitWorkspaceFocus(this);
-        if (m_rightDock) m_rightDock->show();
+        if (m_impl->m_rightDock) m_impl->m_rightDock->show();
       }
       showPage(page);
-      if (!type.isEmpty() && m_predictPage)
-        m_predictPage->selectPredictionType(type);
-      if (!type.isEmpty() && m_mappingPredictPage)
-        m_mappingPredictPage->selectPredictionKind(
+      if (!type.isEmpty() && m_impl->m_predictPage)
+        m_impl->m_predictPage->selectPredictionType(type);
+      if (!type.isEmpty() && m_impl->m_mappingPredictPage)
+        m_impl->m_mappingPredictPage->selectPredictionKind(
             type == QLatin1String("well_log_facies") ? QStringLiteral("wells")
                                                      : QStringLiteral("seismic_clusters"));
       if (auto *tabs = findChild<QTabWidget *>(QStringLiteral("workbenchTabs.") + page))
@@ -90,43 +91,43 @@ void PaleoMainWindow::buildRibbon()
   const auto pageCmd = [this](const QString &commandId, auto &&fn) {
     auto *action = paleo::ui::commandplacement::createPlacedAction(commandId, this);
     bindCommand(commandId, [this, fn = std::forward<decltype(fn)>(fn)](const QVariantMap &) {
-      if (!m_stratigraphyPage) return;
+      if (!m_impl->m_stratigraphyPage) return;
       showPage(QStringLiteral("correlation"));
       fn();
     });
     routeCommand(action, commandId);
     return action;
   };
-  pageCmd(QStringLiteral("stratigraphy.cluster"), [this] { m_stratigraphyPage->cmdClusterWells(); });
-  pageCmd(QStringLiteral("stratigraphy.framework"), [this] { m_stratigraphyPage->cmdComputeFramework(); });
-  pageCmd(QStringLiteral("stratigraphy.sequence"), [this] { m_stratigraphyPage->cmdDivideSequences(); });
-  pageCmd(QStringLiteral("stratigraphy.crosswell"), [this] { m_stratigraphyPage->cmdRunCrosswellStep(); });
+  pageCmd(QStringLiteral("stratigraphy.cluster"), [this] { m_impl->m_stratigraphyPage->cmdClusterWells(); });
+  pageCmd(QStringLiteral("stratigraphy.framework"), [this] { m_impl->m_stratigraphyPage->cmdComputeFramework(); });
+  pageCmd(QStringLiteral("stratigraphy.sequence"), [this] { m_impl->m_stratigraphyPage->cmdDivideSequences(); });
+  pageCmd(QStringLiteral("stratigraphy.crosswell"), [this] { m_impl->m_stratigraphyPage->cmdRunCrosswellStep(); });
 
   auto *linkEditAction = paleo::ui::commandplacement::createPlacedAction(
       QStringLiteral("stratigraphy.linkEdit"), this);
   linkEditAction->setCheckable(true);
   bindCommand(QStringLiteral("stratigraphy.linkEdit"), [this, linkEditAction](const QVariantMap &params) {
-    if (!m_stratigraphyPage) return;
+    if (!m_impl->m_stratigraphyPage) return;
     showPage(QStringLiteral("correlation"));
     const bool target = params.contains(QStringLiteral("checked"))
         ? params.value(QStringLiteral("checked")).toBool()
-        : !m_stratigraphyPage->linkEditModeActive();
-    m_stratigraphyPage->cmdSetLinkEditMode(target);
-    linkEditAction->setChecked(m_stratigraphyPage->linkEditModeActive());
+        : !m_impl->m_stratigraphyPage->linkEditModeActive();
+    m_impl->m_stratigraphyPage->cmdSetLinkEditMode(target);
+    linkEditAction->setChecked(m_impl->m_stratigraphyPage->linkEditModeActive());
   });
   routeCommand(linkEditAction, QStringLiteral("stratigraphy.linkEdit"));
-  pageCmd(QStringLiteral("stratigraphy.undoEdit"), [this] { m_stratigraphyPage->cmdUndoEdit(); });
-  pageCmd(QStringLiteral("stratigraphy.redoEdit"), [this] { m_stratigraphyPage->cmdRedoEdit(); });
-  pageCmd(QStringLiteral("stratigraphy.saveVersion"), [this] { m_stratigraphyPage->cmdSaveVersion(); });
+  pageCmd(QStringLiteral("stratigraphy.undoEdit"), [this] { m_impl->m_stratigraphyPage->cmdUndoEdit(); });
+  pageCmd(QStringLiteral("stratigraphy.redoEdit"), [this] { m_impl->m_stratigraphyPage->cmdRedoEdit(); });
+  pageCmd(QStringLiteral("stratigraphy.saveVersion"), [this] { m_impl->m_stratigraphyPage->cmdSaveVersion(); });
   pageCmd(QStringLiteral("stratigraphy.loadWells"),
-          [this] { m_stratigraphyPage->cmdPressButton("loadCorrelationWells"); });
-  pageCmd(QStringLiteral("stratigraphy.fitAll"), [this] { m_stratigraphyPage->cmdFitAll(); });
+          [this] { m_impl->m_stratigraphyPage->cmdPressButton("loadCorrelationWells"); });
+  pageCmd(QStringLiteral("stratigraphy.fitAll"), [this] { m_impl->m_stratigraphyPage->cmdFitAll(); });
   pageCmd(QStringLiteral("stratigraphy.resultsTable"),
-          [this] { m_stratigraphyPage->cmdPressButton("stratigraphyTableToggle"); });
+          [this] { m_impl->m_stratigraphyPage->cmdPressButton("stratigraphyTableToggle"); });
   pageCmd(QStringLiteral("stratigraphy.advanced"),
-          [this] { m_stratigraphyPage->cmdPressButton("stratigraphyAdvancedToggle"); });
+          [this] { m_impl->m_stratigraphyPage->cmdPressButton("stratigraphyAdvancedToggle"); });
   pageCmd(QStringLiteral("stratigraphy.results"),
-          [this] { m_stratigraphyPage->cmdPressButton("stratigraphyResultsButton"); });
+          [this] { m_impl->m_stratigraphyPage->cmdPressButton("stratigraphyResultsButton"); });
 
   addTask(QStringLiteral("view.open.wellPrediction"), QStringLiteral("predict"),
           QStringLiteral("well_log_facies"));
@@ -148,9 +149,9 @@ void PaleoMainWindow::buildFileMenu()
   menu->setObjectName(QStringLiteral("fileMenu"));
   menu->setToolTipsVisible(true);
   const auto projectBlock = [this]() -> QString {
-    if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
+    if (!m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty())
       return tr("请先打开工程");
-    if (m_projectSvc->isOpening())
+    if (m_impl->m_projectSvc->isOpening())
       return tr("工程正在打开，请稍候");
     return {};
   };
@@ -173,7 +174,7 @@ void PaleoMainWindow::buildFileMenu()
   auto *exportMap = item("compose.export.pdf", tr("导出工程地图／地质图…"), "fileExportGeologicalMap");
   const auto refreshExport = [this, exportMap, projectBlock] {
     QString reason = projectBlock();
-    if (reason.isEmpty() && !(m_canvasCtl && m_canvasCtl->hasLayers()))
+    if (reason.isEmpty() && !(m_impl->m_canvasCtl && m_impl->m_canvasCtl->hasLayers()))
       reason = tr("当前地图没有可导出的图层");
     PaleoActionMirror::applyGate(exportMap, reason);
   };
@@ -192,20 +193,20 @@ void PaleoMainWindow::buildFileMenu()
     PaleoActionMirror::applyGate(mapSettings, projectBlock());
   });
   item("project.coordinateTools");
-  if (m_projectSvc)
-    connect(m_projectSvc, &QgisProjectService::mapConfigurationChanged, this, [this] {
-      if (m_previewTabs) {
+  if (m_impl->m_projectSvc)
+    connect(m_impl->m_projectSvc, &QgisProjectService::mapConfigurationChanged, this, [this] {
+      if (m_impl->m_previewTabs) {
         bool surveyOpen = false;
-        for (int i = 0; i < m_previewTabs->tabCount(); ++i)
-          surveyOpen |= m_previewTabs->assetIdAt(i) == QLatin1String("survey_area");
+        for (int i = 0; i < m_impl->m_previewTabs->tabCount(); ++i)
+          surveyOpen |= m_impl->m_previewTabs->assetIdAt(i) == QLatin1String("survey_area");
         if (surveyOpen) {
-          m_previewTabs->closeAssetTab(QStringLiteral("survey_area"));
-          m_previewTabs->openSurveyArea();
+          m_impl->m_previewTabs->closeAssetTab(QStringLiteral("survey_area"));
+          m_impl->m_previewTabs->openSurveyArea();
         }
       }
-      if (m_canvasCtl) QTimer::singleShot(0, this, [this] { m_canvasCtl->zoomToFullExtent(); });
+      if (m_impl->m_canvasCtl) QTimer::singleShot(0, this, [this] { m_impl->m_canvasCtl->zoomToFullExtent(); });
     });
-  addOnlineBasemapMenu(menu, m_projectSvc, m_canvasCtl, commandBinder());
+  addOnlineBasemapMenu(menu, m_impl->m_projectSvc, m_impl->m_canvasCtl, commandBinder());
   item("project.home");
   menu->addSeparator();
   item("app.quit");
@@ -230,11 +231,11 @@ void PaleoMainWindow::buildGlobalCommandMenus()
 
 void PaleoMainWindow::showPanelMenu(const QPoint &globalPos)
 {
-  if (QMenu *menu = m_dockManager->createMenu(this))
+  if (QMenu *menu = m_impl->m_dockManager->createMenu(this))
   {
     menu->setAttribute(Qt::WA_DeleteOnClose);
     menu->addSeparator();
-    if (m_errorHistoryPanelDock || findChild<QWidget *>(QStringLiteral("errorHistoryPanel")))
+    if (m_impl->m_errorHistoryPanelDock || findChild<QWidget *>(QStringLiteral("errorHistoryPanel")))
     {
       QAction *history = menu->addAction(tr("错误历史"));
       history->setObjectName(QStringLiteral("errorHistoryAction"));

@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_mapping — 编图流水线与版本域接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "../linkage/unitselectionbridge.h"
 
 #include "../qgis/qgiscanvascontroller.h"
@@ -63,17 +64,17 @@ void PaleoMainWindow::attachMapping(MappingWorkflow *mapping, MapVersionControll
   connect(composePage, &ComposePage::cancelSnapshotRequested, versions, &MapVersionController::cancelSnapshot);
   connect(versions, &MapVersionController::snapshotQueryProgress, this,
           [this, composePage](const QString &h, qint64 checked, qint64 total) {
-    if (m_selection && m_selection->activeHorizon() == h)
+    if (m_impl->m_selection && m_impl->m_selection->activeHorizon() == h)
       composePage->showStatus(tr("正在校验证据：%1/%2 个要素，可取消").arg(checked).arg(total));
   });
   // A terminal result from an earlier project session is deliberately dropped,
   // but its busy transition must still release the current page's save gate.
   connect(versions, &MapVersionController::snapshotBusyChanged, this, [this](bool) {
-    if (m_refreshPublishGate) m_refreshPublishGate();
+    if (m_impl->m_refreshPublishGate) m_impl->m_refreshPublishGate();
   });
   connect(versions, &MapVersionController::snapshotFinished, this,
           [this, composePage, versions](const QString &h, const QString &operation, bool success, bool cancelled, const QString &error) {
-    if (m_selection && m_selection->activeHorizon() == h) {
+    if (m_impl->m_selection && m_impl->m_selection->activeHorizon() == h) {
       if (composePage) {
         const auto outcome = versions->lastSaveOutcome();
         const bool followUp = operation == QLatin1String("save") &&
@@ -86,22 +87,22 @@ void PaleoMainWindow::attachMapping(MappingWorkflow *mapping, MapVersionControll
             : error);
       }
     }
-    if (m_refreshPublishGate) m_refreshPublishGate();
+    if (m_impl->m_refreshPublishGate) m_impl->m_refreshPublishGate();
   });
-  if (m_mapBookCtl)
-    m_mapBookCtl->setCatalog(catalog); // #148：逐版产物登记进 catalog
+  if (m_impl->m_mapBookCtl)
+    m_impl->m_mapBookCtl->setCatalog(catalog); // #148：逐版产物登记进 catalog
 
   // 工程打开时恢复发布门状态（版本行的 PDF 资产 + 残差覆盖重算）。
-  if (m_projectSvc)
-    connect(m_projectSvc, &QgisProjectService::projectOpened, this,
-            [this]() { if (m_refreshPublishGate) m_refreshPublishGate(); });
+  if (m_impl->m_projectSvc)
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this,
+            [this]() { if (m_impl->m_refreshPublishGate) m_impl->m_refreshPublishGate(); });
   // 发布门按当前层位取版本/残差——chip 切层后必须重算，否则按钮态与
   // 版本胶囊滞留旧层位（对照下方 setThicknessHorizon 的同源联动）。
-  if (m_selection)
-    connect(m_selection, &SelectionContext::activeHorizonChanged, this,
-            [this]() { if (m_refreshPublishGate) m_refreshPublishGate(); });
-  if (m_refreshPublishGate)
-    m_refreshPublishGate(); // 初始态：缺什么写什么，按钮禁用
+  if (m_impl->m_selection)
+    connect(m_impl->m_selection, &SelectionContext::activeHorizonChanged, this,
+            [this]() { if (m_impl->m_refreshPublishGate) m_impl->m_refreshPublishGate(); });
+  if (m_impl->m_refreshPublishGate)
+    m_impl->m_refreshPublishGate(); // 初始态：缺什么写什么，按钮禁用
 }
 
 // ---------------------------------------------------------------------------
@@ -118,7 +119,7 @@ void PaleoMainWindow::attachMappingPublishGate(ComposePage *composePage,
     composePage->showStatus(text);
   };
   const auto activeHorizon = [this]() -> QString {
-    return m_selection ? m_selection->activeHorizon() : QString();
+    return m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
   };
   // 发布门（§177/§260）：版本行上的 PDF 资产 id + 逐井残差摘要完整性共同
   // 决定按钮状态；tooltip 写缺的那条。导出成功 / 保存 / 发布 / 验证跑完 /
@@ -128,7 +129,7 @@ void PaleoMainWindow::attachMappingPublishGate(ComposePage *composePage,
     if (!page)
       return;
     page->setSnapshotBusy(versions->snapshotBusy());
-    const QString h = m_selection ? m_selection->activeHorizon() : QString();
+    const QString h = m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
     const MapVersion v = (versionStore && !h.isEmpty()) ? versionStore->latest(h)
                                                        : MapVersion();
     const QString summary = h.isEmpty()
@@ -143,7 +144,7 @@ void PaleoMainWindow::attachMappingPublishGate(ComposePage *composePage,
     page->appendPublishAdvisory(MapVersionController::stalePublishAdvisory(catalog));
     page->setSnapshotBusy(versions->snapshotBusy());
   };
-  m_refreshPublishGate = refreshPublishGate;
+  m_impl->m_refreshPublishGate = refreshPublishGate;
 
   // 逐井残差摘要随发布冻结进版本行。B 包 staleness-lite：有过时下游产物
   // 时确认文案如实列出（advisory——不阻断，Ok/Cancel 照常由人决断）。
@@ -185,7 +186,7 @@ void PaleoMainWindow::attachMappingPublishGate(ComposePage *composePage,
             if (versions->startPublish(h, summary, &err)) status(tr("正在准备发布快照，可在任务中心查看进度或取消"));
             else
               status(err.isEmpty() ? tr("发布失败") : err);
-            if (m_refreshPublishGate) m_refreshPublishGate();
+            if (m_impl->m_refreshPublishGate) m_impl->m_refreshPublishGate();
           });
 
 }
@@ -203,13 +204,13 @@ void PaleoMainWindow::attachMappingExport(ComposePage *composePage,
     composePage->showStatus(text);
   };
   const auto activeHorizon = [this]() -> QString {
-    return m_selection ? m_selection->activeHorizon() : QString();
+    return m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
   };
   const auto analysisBind = [this](const QString &pageHorizon = {}) {
     const QString fallback = !pageHorizon.isEmpty()
                                  ? pageHorizon
-                                 : ( m_selection ? m_selection->activeHorizon() : QString() );
-    return paleo::strat::bindAnalysis(m_selection, fallback);
+                                 : ( m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString() );
+    return paleo::strat::bindAnalysis(m_impl->m_selection, fallback);
   };
 
   // 链路状态文案走 statusLabel（成功/失败都落页面，再进日志）。
@@ -243,8 +244,8 @@ void PaleoMainWindow::attachMappingExport(ComposePage *composePage,
 
   // D8 使能态：无层位时按钮禁用（tooltip 写原因）；chip 切换即时联动命名。
   composePage->setThicknessHorizon(activeHorizon());
-  if (m_selection)
-    connect(m_selection, &SelectionContext::activeHorizonChanged, composePage,
+  if (m_impl->m_selection)
+    connect(m_impl->m_selection, &SelectionContext::activeHorizonChanged, composePage,
             &ComposePage::setThicknessHorizon);
 
   // 层位图 PDF（阶段C+E）：导出 → catalog OUTPUT 资产登记 → 布局产物记录 →
@@ -252,21 +253,21 @@ void PaleoMainWindow::attachMappingExport(ComposePage *composePage,
   connect(composePage, &ComposePage::exportPdfRequested, this,
           [this, versionStore, catalog, activeHorizon, analysisBind, status]() {
     const auto bind = analysisBind();
-    auto *canvas = m_canvasCtl ? m_canvasCtl->canvas() : nullptr;
-    if (!canvas || !m_projectSvc || !m_projectSvc->project() || !catalog || !catalog->isOpen()) {
+    auto *canvas = m_impl->m_canvasCtl ? m_impl->m_canvasCtl->canvas() : nullptr;
+    if (!canvas || !m_impl->m_projectSvc || !m_impl->m_projectSvc->project() || !catalog || !catalog->isOpen()) {
       status(tr("请先打开工程并选择地图")); return;
     }
-    auto *project = m_projectSvc->project();
+    auto *project = m_impl->m_projectSvc->project();
     const auto layers = canvas->layers();
     const auto extent = canvas->extent();
     for (auto *layer : layers) {
       if (auto *vector = qobject_cast<QgsVectorLayer *>(layer);
           (vector && vector->isEditable()) ||
-          (m_workbench && m_workbench->hasUnpublishedEdits(layer->customProperty("paleoLayerId").toString()))) {
+          (m_impl->m_workbench && m_impl->m_workbench->hasUnpublishedEdits(layer->customProperty("paleoLayerId").toString()))) {
         status(tr("请先保存地图中正在编辑的图层，再输出图件。")); return;
       }
     }
-    const auto session = m_taskSvc ? m_taskSvc->session() : 0;
+    const auto session = m_impl->m_taskSvc ? m_impl->m_taskSvc->session() : 0;
     QPointer<QgsProject> projectGuard(project);
     QList<QPointer<QgsMapLayer>> layerGuards;
     for (auto *layer : layers) layerGuards << layer;
@@ -277,7 +278,7 @@ void PaleoMainWindow::attachMappingExport(ComposePage *composePage,
     for (auto *layer : layers) {
       const auto id = layer->customProperty("paleoLayerId").toString();
       if (id.startsWith("facies.") || PaleoGeologicalMapLayout::isFaciesPolygon(layer) ||
-          (m_layerSvc && m_layerSvc->declaration(id).group == "05_PaleoMap")) {
+          (m_impl->m_layerSvc && m_impl->m_layerSvc->declaration(id).group == "05_PaleoMap")) {
         settings.kind = PaleoStandardElements::FigureKind::Facies; primary = layer; primaryName = layer->name(); break;
       }
       if (layer->type() == Qgis::LayerType::Raster && layer->providerType() == "gdal" && primaryName.isEmpty()) {
@@ -287,11 +288,11 @@ void PaleoMainWindow::attachMappingExport(ComposePage *composePage,
     if (primary) settings.primaryLayerId = primary->id();
     // An imported boundary map can be visible as a reference while an interval
     // is selected. Its printed title and publication record belong to that map.
-    const auto primaryLayer = primary && m_layerSvc
-        ? m_layerSvc->declaration(primary->customProperty("paleoLayerId").toString()) : LayerDeclaration{};
+    const auto primaryLayer = primary && m_impl->m_layerSvc
+        ? m_impl->m_layerSvc->declaration(primary->customProperty("paleoLayerId").toString()) : LayerDeclaration{};
     const bool boundaryMap = !primaryLayer.horizon.isEmpty() && primaryLayer.group == QLatin1String("05_PaleoMap") &&
-        (primaryLayer.layerId.startsWith(QLatin1String("paleomap.")) || (m_workbench &&
-         m_workbench->versionForLayer(primaryLayer.layerId).extra.value("kind").toString() == QLatin1String("existing_paleomap")));
+        (primaryLayer.layerId.startsWith(QLatin1String("paleomap.")) || (m_impl->m_workbench &&
+         m_impl->m_workbench->versionForLayer(primaryLayer.layerId).extra.value("kind").toString() == QLatin1String("existing_paleomap")));
     QString horizon = bind.analysisKey.isEmpty() ? activeHorizon() : bind.analysisKey;
     auto publishId = bind.publishIdentity();
     if (boundaryMap && primaryLayer.horizon != bind.analysisKey) {
@@ -334,7 +335,7 @@ void PaleoMainWindow::attachMappingExport(ComposePage *composePage,
           return PaleoGeologicalMapLayout::buildHandle(projectGuard, current, extent, settings, error);
         }, !inputs.isEmpty(), this, unbound, catalog->projectDir());
     if (dialog.exec() != QDialog::Accepted) return;
-    if (!m_taskSvc || m_taskSvc->session() != session || !projectGuard) { status(tr("工程已切换，请重新打开导出")); return; }
+    if (!m_impl->m_taskSvc || m_impl->m_taskSvc->session() != session || !projectGuard) { status(tr("工程已切换，请重新打开导出")); return; }
     auto request = dialog.request();
     request.sourceVersionIds = inputs;
     request.context = {{"project", project->title()}, {"horizon", horizon},
@@ -343,7 +344,7 @@ void PaleoMainWindow::attachMappingExport(ComposePage *composePage,
     for (auto it = publishId.constBegin(); it != publishId.constEnd(); ++it)
       request.context.insert(it.key(), it.value());
     QString error;
-    auto *task = PaleoGeologicalExport::start(dialog.layout(), catalog, m_taskSvc, request, this,
+    auto *task = PaleoGeologicalExport::start(dialog.layout(), catalog, m_impl->m_taskSvc, request, this,
         [this, versionStore, status, horizon](const PaleoGeologicalExport::Result &result) {
       if (result.cancelled) { status(tr("图件导出已取消或工程已切换")); return; }
       if (!result.error.isEmpty()) { status(result.error); PaleoNotify::warning(this, tr("图件导出失败"), result.error); return; }
@@ -355,7 +356,7 @@ void PaleoMainWindow::attachMappingExport(ComposePage *composePage,
       const auto summary = tr("已导出 %1 个文件：%2").arg(result.files.size()).arg(result.directory);
       status(summary);
       PaleoNotify::report(this, tr("地质图导出完成"), summary + "\n" + result.warnings.join("\n"));
-      if (m_refreshPublishGate) m_refreshPublishGate();
+      if (m_impl->m_refreshPublishGate) m_impl->m_refreshPublishGate();
     }, &error);
     status(task ? tr("地质图正在后台导出，可在任务中心查看进度或取消") : error);
   });
@@ -373,7 +374,7 @@ void PaleoMainWindow::attachMappingVersions(ComposePage *composePage,
     composePage->showStatus(text);
   };
   const auto activeHorizon = [this]() -> QString {
-    return m_selection ? m_selection->activeHorizon() : QString();
+    return m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
   };
 
   connect(composePage, &ComposePage::saveVersionRequested, this,
@@ -387,14 +388,14 @@ void PaleoMainWindow::attachMappingVersions(ComposePage *composePage,
             QVariantMap provenance;
             provenance.insert(QStringLiteral("saved_from"),
                               QStringLiteral("compose_page"));
-            if (m_selection && m_selection->activeUnit().isValid())
+            if (m_impl->m_selection && m_impl->m_selection->activeUnit().isValid())
               provenance.insert(QStringLiteral("unitSelection"),
-                                paleo::strat::toMap(m_selection->activeUnit()));
+                                paleo::strat::toMap(m_impl->m_selection->activeUnit()));
             QString err;
             if (versions->startSaveVersion(h, provenance, &err)) status(tr("正在保存成果快照，可在任务中心查看进度或取消"));
             else
               status(err.isEmpty() ? tr("保存版本失败") : err);
-            if (m_refreshPublishGate) m_refreshPublishGate();
+            if (m_impl->m_refreshPublishGate) m_impl->m_refreshPublishGate();
           });
 
 }

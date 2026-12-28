@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "agentseismicdisplayadapter.h"
 #include "seismicsection/seismicsectiondockwidget.h"
 
@@ -14,9 +15,9 @@ AgentSeismicDisplayAdapter *PaleoMainWindow::attachAgentSeismicDisplay()
     using Adapter = ::AgentSeismicDisplayAdapter;
     if (auto *existing = findChild<Adapter *>(QStringLiteral("agentSeismicDisplayAdapter")))
         return existing;
-    if (!m_seismicSectionDock)
+    if (!m_impl->m_seismicSectionDock)
         return nullptr;
-    auto *adapter = new Adapter(m_seismicSectionDock, this);
+    auto *adapter = new Adapter(m_impl->m_seismicSectionDock, this);
     adapter->setObjectName(QStringLiteral("agentSeismicDisplayAdapter"));
     return adapter;
 }

@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "commandactionbinder.h"
 
 #include "paleoicons.h"
@@ -50,13 +51,13 @@ void PaleoMainWindow::buildCoordinateTools(QLabel *coordLabel)
   coordLabel->setToolTip(tr("地图坐标由 QGIS 格式化；使用右侧“坐标”菜单定位、转换或复制。"));
 
   const auto copy = [this, coordLabel](bool geographic) {
-    if (!coordLabel->property("mapX").isValid() || !m_canvasCtl)
+    if (!coordLabel->property("mapX").isValid() || !m_impl->m_canvasCtl)
     {
       statusBar()->showMessage(tr("请先把鼠标移入地图，再复制坐标。"), 5000);
       return;
     }
     QString error;
-    const QString text = m_canvasCtl->coordinateClipboardText(
+    const QString text = m_impl->m_canvasCtl->coordinateClipboardText(
         QPointF(coordLabel->property("mapX").toDouble(), coordLabel->property("mapY").toDouble()),
         geographic, &error);
     if (!error.isEmpty())
@@ -71,8 +72,8 @@ void PaleoMainWindow::buildCoordinateTools(QLabel *coordLabel)
   connect(copyMapAction, &QAction::triggered, this, [copy] { copy(false); });
   connect(copyWgsAction, &QAction::triggered, this, [copy] { copy(true); });
   connect(toolsAction, &QAction::triggered, this, [this, coordLabel] {
-    if (!m_canvasCtl) return;
-    auto *canvas = m_canvasCtl->canvas();
+    if (!m_impl->m_canvasCtl) return;
+    auto *canvas = m_impl->m_canvasCtl->canvas();
     auto *dialog = new PaleoCoordinateToolsDialog(canvas, this);
     dialog->dialog()->setAttribute(Qt::WA_DeleteOnClose);
     // WA_DeleteOnClose 只删内层 QDialog——QObject 包装是主窗子对象会长期
@@ -97,12 +98,12 @@ void PaleoMainWindow::buildCoordinateTools(QLabel *coordLabel)
               // 不发取消会把本对话框的 restore 回调孤儿化——对话框永久隐藏
               // 且无提示。已完成的 native 已自清，cancelIfActive 判活为假
               // 不再补发（再发会把早已关闭的对话框重新拉起）。
-              if (m_sitingPickTool) {
-                m_sitingPickTool->cancelIfActive();
-                m_sitingPickTool->deleteLater();
+              if (m_impl->m_sitingPickTool) {
+                m_impl->m_sitingPickTool->cancelIfActive();
+                m_impl->m_sitingPickTool->deleteLater();
               }
               auto *tool = new PaleoCoordinateMapTool(canvas);
-              m_sitingPickTool = tool;
+              m_impl->m_sitingPickTool = tool;
               const auto restore = [guard = QPointer<PaleoCoordinateToolsDialog>(dialog)] {
                 // dialog() 判空：内层已毁、包装待删的窗口内保持结构安全
                 //（R2-D3 硬化——把正确性从时序论证变成显式守卫）。
@@ -115,7 +116,7 @@ void PaleoMainWindow::buildCoordinateTools(QLabel *coordLabel)
                         restore();
                       });
               connect(tool, &PaleoCoordinateMapTool::cancelled, dialog, [restore] { restore(); });
-              m_canvasCtl->setMapTool(tool->nativeTool());
+              m_impl->m_canvasCtl->setMapTool(tool->nativeTool());
               dialog->dialog()->hide();
               statusBar()->showMessage(tr("在地图上单击回填坐标；Esc 或右键取消。"), 8000);
             });

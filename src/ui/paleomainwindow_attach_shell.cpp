@@ -13,6 +13,7 @@
 #include "ui/workspace/workspacestatusbar.h"
 #include <algorithm>
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "commandactionbinder.h"
 #include "../domain/stratigraphicunit.h"
 #include "../qgis/commandlocatorfilter.h"
@@ -157,7 +158,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
     QgisEditingService *editSvc, QgisLayoutService *layoutSvc,
     PaleoTaskService *taskSvc)
 {
-  m_editSvc = editSvc; // closeEvent 的保存/放弃编辑走服务（busy 挂账随终态清）
+  m_impl->m_editSvc = editSvc; // closeEvent 的保存/放弃编辑走服务（busy 挂账随终态清）
   // G05：约束编辑保存成功 → 提示下游影响已可分析（不自动改动任何成果版本；
   // 状态栏指路，分析与重算由用户在证据面板/数据图谱发起）。
   if (editSvc)
@@ -175,11 +176,11 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
   wireWorkspaceTaskStatus(taskSvc);
 
   // ---- 搜索定位器（嵌入标题栏）+ 保存工程命令 ----
-  if (m_layerSvc && m_selection && m_canvasCtl)
+  if (m_impl->m_layerSvc && m_impl->m_selection && m_impl->m_canvasCtl)
   {
     auto *locatorWidget = new QgsLocatorWidget(this);
     locatorWidget->setObjectName(QStringLiteral("paleoLocator"));
-    locatorWidget->setMapCanvas(m_canvasCtl->canvas());
+    locatorWidget->setMapCanvas(m_impl->m_canvasCtl->canvas());
     const QString locatorKey = paleo::shortcuts::displayKey(
         paleo::shortcuts::keyFor(QStringLiteral("main.locator.focus")));
     locatorWidget->setPlaceholderText(
@@ -194,9 +195,9 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
 
     WellLocatorFilter::WellLayerProvider wellProvider = [this]() {
       QPair<QgsVectorLayer *, QString> out{nullptr, QString()};
-      QgsMapLayer *l = m_layerSvc->layer(QStringLiteral("wells"));
+      QgsMapLayer *l = m_impl->m_layerSvc->layer(QStringLiteral("wells"));
       if (!l)
-        l = m_layerSvc->instantiate(QStringLiteral("wells"));
+        l = m_impl->m_layerSvc->instantiate(QStringLiteral("wells"));
       auto *vl = qobject_cast<QgsVectorLayer *>(l);
       if (!vl)
         return out;
@@ -208,13 +209,13 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
       return out;
     };
     locatorWidget->locator()->registerFilter(
-        new WellLocatorFilter(wellProvider, m_canvasCtl->canvas()));
+        new WellLocatorFilter(wellProvider, m_impl->m_canvasCtl->canvas()));
 
     HorizonLocatorFilter::HorizonListProvider horizonProvider = [this]() {
       QStringList hs;
       QVector<LayerDeclaration> declared;
       QString manifestErr;
-      if (!m_layerSvc || !m_layerSvc->tryDeclared(&declared, &manifestErr))
+      if (!m_impl->m_layerSvc || !m_impl->m_layerSvc->tryDeclared(&declared, &manifestErr))
       {
         QgsMessageLog::logMessage(tr("层位搜索：图层清单读取失败：%1")
                                       .arg(manifestErr),
@@ -223,14 +224,14 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
       }
       for (const LayerDeclaration &d : declared)
         if (!d.horizon.isEmpty() && !hs.contains(d.horizon) &&
-            !(m_selection ? m_selection->isRetiredAnalysisHorizon(d.horizon) : paleo::strat::isRetiredLayerHorizon(d.horizon)))
+            !(m_impl->m_selection ? m_impl->m_selection->isRetiredAnalysisHorizon(d.horizon) : paleo::strat::isRetiredLayerHorizon(d.horizon)))
           hs << d.horizon;
       hs.sort();
       return hs;
     };
     HorizonLocatorFilter::ActivateFn activate = [this](const QString &h) {
       QString editingName;
-      if (m_layerSvc && m_layerSvc->isEditingAnyLayer(&editingName))
+      if (m_impl->m_layerSvc && m_impl->m_layerSvc->isEditingAnyLayer(&editingName))
       {
         const QString msg =
             tr("正在编辑「%1」——先保存或放弃编辑，再切换层位（定位器切换已拒绝）")
@@ -238,10 +239,10 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
         reportStatus(statusBar(), msg, Qgis::MessageLevel::Warning);
         return;
       }
-      if (!locatorHorizonAccepted(m_layerSvc, h, statusBar()))
+      if (!locatorHorizonAccepted(m_impl->m_layerSvc, h, statusBar()))
         return;
-      if (m_selection)
-        m_selection->setActiveHorizon(h);
+      if (m_impl->m_selection)
+        m_impl->m_selection->setActiveHorizon(h);
     };
     locatorWidget->locator()->registerFilter(
         new HorizonLocatorFilter(horizonProvider, activate));
@@ -254,19 +255,19 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
     });
   }
 
-  if (store && m_projectSvc)
+  if (store && m_impl->m_projectSvc)
   {
     auto *saveAct = new QAction(PaleoIcons::qgisTheme(QStringLiteral("mActionFileSave.svg")),
                                 tr("保存工程"), this);
     saveAct->setObjectName(QStringLiteral("saveProjectAction"));
     paleo::shortcuts::setActionShortcutActive(QStringLiteral("main.project.save"), saveAct,
-                                              m_currentPage != QLatin1String("correlation"));
+                                              m_impl->m_currentPage != QLatin1String("correlation"));
     const QString saveKey = paleo::shortcuts::displayKey(
         paleo::shortcuts::keyFor(QStringLiteral("main.project.save")));
     saveAct->setToolTip(
         saveKey.isEmpty() ? tr("保存工程") : tr("保存工程（%1）").arg(saveKey));
     auto saveFn = [this, store]() {
-      if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
+      if (!m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty())
       {
         QgsMessageLog::logMessage(tr("无打开工程 — 无法保存"),
                                 QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
@@ -281,7 +282,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
       if (res.ok)
       {
         if (statusBar()) showProjectSaveFeedback();
-        (void)settleActiveViewOnProjectSave(m_workspaceDocuments, statusBar());
+        (void)settleActiveViewOnProjectSave(m_impl->m_workspaceDocuments, statusBar());
         updateWindowTitle();
       }
       else if (QGuiApplication::platformName() != QLatin1String("offscreen"))
@@ -312,10 +313,10 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
       auto *taskPanel = new TaskPanel(store, taskSvc, bottomTabs);
       connect(taskPanel, &TaskPanel::graphRequested, this,
               [this, taskSvc](const QVariantMap &context, const QString &layer, quint64 session) {
-        if (!taskSvc || session != taskSvc->session() || !m_previewDoc || !m_previewDoc->catalog()) {
+        if (!taskSvc || session != taskSvc->session() || !m_impl->m_previewDoc || !m_impl->m_previewDoc->catalog()) {
           statusBar()->showMessage(tr("该任务属于已关闭的工区"), 8000); return;
         }
-        auto *cat = m_previewDoc->catalog();
+        auto *cat = m_impl->m_previewDoc->catalog();
         if (!context.value("catalog_path").toString().isEmpty() &&
             context.value("catalog_path").toString() != cat->catalogPath()) {
           statusBar()->showMessage(tr("该任务属于其他工区"), 8000); return;
@@ -326,8 +327,8 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
         else if (focus.startsWith("asset:")) openDataGraph(focus.mid(6));
         else if (focus.startsWith("entity:")) openDataGraph({}, {}, focus.mid(7));
         else if (!context.value("version_id").toString().isEmpty()) openDataGraph({}, context.value("version_id").toString());
-        else if (!layer.isEmpty() && m_workbench) {
-          const auto version = m_workbench->versionForLayer(layer);
+        else if (!layer.isEmpty() && m_impl->m_workbench) {
+          const auto version = m_impl->m_workbench->versionForLayer(layer);
           if (version.id.isEmpty()) { statusBar()->showMessage(tr("该任务暂未登记可追溯的成果版本"), 8000); return; }
           openDataGraph(version.assetId, version.id);
         } else openDataGraph();
@@ -342,16 +343,16 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
       else
         bottomTabs->addTab(taskPanel, tr("任务"));
 
-      if (m_layerSvc && m_canvasCtl)
+      if (m_impl->m_layerSvc && m_impl->m_canvasCtl)
       {
         auto *attrPanel = new AttributeTablePanel(
-            m_canvasCtl->canvas(),
+            m_impl->m_canvasCtl->canvas(),
             [this](const QString &layerId) -> QgsVectorLayer * {
-              QgsMapLayer *l = m_layerSvc->layer(layerId);
+              QgsMapLayer *l = m_impl->m_layerSvc->layer(layerId);
               if (!l)
                 l = QgsProject::instance()->mapLayer(layerId);
               if (!l)
-                l = m_layerSvc->instantiate(layerId);
+                l = m_impl->m_layerSvc->instantiate(layerId);
               return qobject_cast<QgsVectorLayer *>(l);
             },
             bottomTabs);
@@ -360,7 +361,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
         auto refreshIds = [this, attrPanel] {
           QVector<LayerDeclaration> declared;
           QString manifestErr;
-          if (!m_layerSvc->tryDeclared(&declared, &manifestErr))
+          if (!m_impl->m_layerSvc->tryDeclared(&declared, &manifestErr))
           {
             QgsMessageLog::logMessage(tr("属性表面板：图层清单读取失败：%1")
                                           .arg(manifestErr),
@@ -372,23 +373,23 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
           for (const LayerDeclaration &d : declared)
           {
             ids << d.layerId;
-            const QgsMapLayer *live = m_layerSvc->layer(d.layerId);
+            const QgsMapLayer *live = m_impl->m_layerSvc->layer(d.layerId);
             names << (live ? live->name() : d.title);
           }
           attrPanel->setLayerIds(ids, names);
         };
         refreshIds();
-        connect(m_layerSvc, &QgisLayerService::layerInstantiated, this,
+        connect(m_impl->m_layerSvc, &QgisLayerService::layerInstantiated, this,
                 [refreshIds](const QString &) { refreshIds(); });
-        connect(m_layerSvc, &QgisLayerService::horizonReleased, this,
+        connect(m_impl->m_layerSvc, &QgisLayerService::horizonReleased, this,
                 [this, attrPanel, refreshIds](const QString &) {
                   refreshIds();
                   const QString cur = attrPanel->currentLayerId();
-                  if (!cur.isEmpty() && (!m_layerSvc->isInstantiated(cur) || !m_layerSvc->layer(cur)))
+                  if (!cur.isEmpty() && (!m_impl->m_layerSvc->isInstantiated(cur) || !m_impl->m_layerSvc->layer(cur)))
                     attrPanel->showLayer(cur);
                 });
-        if (m_projectSvc)
-          connect(m_projectSvc, &QgisProjectService::projectOpened, this,
+        if (m_impl->m_projectSvc)
+          connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this,
                   [refreshIds](const QString &) { refreshIds(); });
         bottomTabs->addTab(attrPanel, tr("属性表"));
       }
@@ -437,15 +438,15 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
   // 的「要素编辑」组（buildRibbonPanels），撤销/重做进快速访问栏。页作用域
   // = 只有编图链三页的页签里有这组命令。
   PaleoEditingToolbar *editTb = nullptr;
-  if (m_canvasCtl)
+  if (m_impl->m_canvasCtl)
   {
-    editTb = new PaleoEditingToolbar(m_canvasCtl->canvas(), this);
+    editTb = new PaleoEditingToolbar(m_impl->m_canvasCtl->canvas(), this);
     editTb->setObjectName(QStringLiteral("editingToolbar"));
     bindUndoGroup(editTb);
     if (editSvc)
       editTb->setEditingService(editSvc);
-    if (m_projectSvc)
-      editTb->setProject(m_projectSvc->project());
+    if (m_impl->m_projectSvc)
+      editTb->setProject(m_impl->m_projectSvc->project());
     // 层位业务规则按工具条头文件契约由宿主注入（保持工具条业务无关）：
     // 声明了层位的图层只在它属于当前活动层位时可编辑——.qgz 收编层/跨层
     // 位实例化层（验证等显式 instantiate）不再能从其它层位的页签进入编辑。
@@ -455,26 +456,26 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
     // 生命周期：filter 归工具条所有并捕获 this——宿主必须活得比工具条久
     //（editTb 以 this 为 parent，析构序天然满足；改 reparent 前须复核）。
     editTb->setLayerFilter([this](const QgsVectorLayer *layer) {
-      if (!m_layerSvc || !m_selection)
+      if (!m_impl->m_layerSvc || !m_impl->m_selection)
         return true;
       const QString id =
           layer->customProperty(QStringLiteral("paleoLayerId")).toString();
       if (id.isEmpty())
         return true; // 用户自建/收编层不受层位规则约束
-      const QString active = m_selection->activeHorizon();
+      const QString active = m_impl->m_selection->activeHorizon();
       if (active.isEmpty())
         return true; // 无活动层位上下文：不设限
-      const QString horizon = m_layerSvc->declaration(id).horizon;
+      const QString horizon = m_impl->m_layerSvc->declaration(id).horizon;
       if (horizon.isEmpty())
         return true; // 层位无关共享层
       return horizon == active;
     });
     editTb->refreshFromProject();
-    if (m_projectSvc)
+    if (m_impl->m_projectSvc)
     {
-      connect(m_projectSvc, &QgisProjectService::projectOpened, editTb,
+      connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, editTb,
               [editTb](const QString &) { editTb->refreshFromProject(); });
-      if (QgsProject *proj = m_projectSvc->project())
+      if (QgsProject *proj = m_impl->m_projectSvc->project())
       {
         connect(proj, &QgsProject::layersAdded, editTb,
                 [editTb](const QList<QgsMapLayer *> &) { editTb->refreshFromProject(); });
@@ -484,16 +485,16 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
     }
     // 层位切换不必然伴随图层增删（目标层位图层已显式实例化时无信号）——
     // 过滤器随活动层位重算需要显式触发，否则下拉滞留旧层位的可编辑集。
-    if (m_selection)
-      connect(m_selection, &SelectionContext::activeHorizonChanged, editTb,
+    if (m_impl->m_selection)
+      connect(m_impl->m_selection, &SelectionContext::activeHorizonChanged, editTb,
               [editTb](const QString &) { editTb->refreshFromProject(); });
     // The selected tree layer, canvas target and ribbon target form one context.
-    QgsMapCanvas *canvas = m_canvasCtl->canvas();
+    QgsMapCanvas *canvas = m_impl->m_canvasCtl->canvas();
     connect(canvas, &QgsMapCanvas::mapToolSet, this, [this, canvas](QgsMapTool *tool, QgsMapTool *) {
       if (!tool || !tool->property("paleo-action").isValid() || !canvas->currentLayer() ||
-          !m_projectSvc || !m_projectSvc->project() || !m_projectSvc->project()->layerTreeRoot())
+          !m_impl->m_projectSvc || !m_impl->m_projectSvc->project() || !m_impl->m_projectSvc->project()->layerTreeRoot())
         return;
-      auto *node = m_projectSvc->project()->layerTreeRoot()->findLayer(canvas->currentLayer()->id());
+      auto *node = m_impl->m_projectSvc->project()->layerTreeRoot()->findLayer(canvas->currentLayer()->id());
       if (node && !node->isVisible())
       {
         node->setItemVisibilityCheckedParentRecursive(true);
@@ -538,12 +539,12 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
     auto *designerAct = new QAction(
         PaleoIcons::qgisTheme(QStringLiteral("mActionNewLayout.svg")), tr("图件设计"), this);
     designerAct->setObjectName(QStringLiteral("ribbonDesignerAction"));
-    m_designerAction = designerAct;
+    m_impl->m_designerAction = designerAct;
     registerProjectGateAction(designerAct);
     designerAct->setToolTip(tr("新建布局并打开图件设计器"));
     designerAct->setWhatsThis(tr("新建布局并打开图件设计器"));
     connect(designerAct, &QAction::triggered, this, [this, layoutSvc] {
-      if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
+      if (!m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty())
       {
         const QString msg = tr("无打开工程 — 无法创建布局");
         reportLayoutCreateFailed(this, msg);
@@ -570,43 +571,43 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
 
 void PaleoMainWindow::attachMapBookSurface()
 {
-  if (!m_taskSvc || m_mapBookPanel) return;
-  m_mapBookPanel = new PaleoMapBookPanel(this);
-  m_mapBookPanel->setObjectName(QStringLiteral("mapBookPanel"));
-  if (m_canvasCtl) m_mapBookPanel->setMapCanvas(m_canvasCtl->canvasWidget());
-  m_mapBookPanel->hide();
-  connect(m_mapBookPanel, &PaleoMapBookPanel::canvasVisibilityRequested, this,
+  if (!m_impl->m_taskSvc || m_impl->m_mapBookPanel) return;
+  m_impl->m_mapBookPanel = new PaleoMapBookPanel(this);
+  m_impl->m_mapBookPanel->setObjectName(QStringLiteral("mapBookPanel"));
+  if (m_impl->m_canvasCtl) m_impl->m_mapBookPanel->setMapCanvas(m_impl->m_canvasCtl->canvasWidget());
+  m_impl->m_mapBookPanel->hide();
+  connect(m_impl->m_mapBookPanel, &PaleoMapBookPanel::canvasVisibilityRequested, this,
           [this](bool visible) {
-            if (!m_workspaceDocuments) return;
+            if (!m_impl->m_workspaceDocuments) return;
             if (visible)
-              m_workspaceDocuments->openDocument(QStringLiteral("mapBookDock"));
+              m_impl->m_workspaceDocuments->openDocument(QStringLiteral("mapBookDock"));
             else
-              m_workspaceDocuments->closeDocument(QStringLiteral("mapBookDock"), false);
+              m_impl->m_workspaceDocuments->closeDocument(QStringLiteral("mapBookDock"), false);
           });
-  m_mapBookCtl = new PaleoMapBookController(m_mapBookPanel, m_taskSvc, this);
-  m_mapBookCtl->setObjectName(QStringLiteral("mapBookController"));
-  m_mapBookCtl->setProjectProvider([this]() -> QObject * {
-    return m_projectSvc && !m_projectSvc->projectPath().isEmpty() ? m_projectSvc->project() : nullptr;
+  m_impl->m_mapBookCtl = new PaleoMapBookController(m_impl->m_mapBookPanel, m_impl->m_taskSvc, this);
+  m_impl->m_mapBookCtl->setObjectName(QStringLiteral("mapBookController"));
+  m_impl->m_mapBookCtl->setProjectProvider([this]() -> QObject * {
+    return m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty() ? m_impl->m_projectSvc->project() : nullptr;
   });
-  m_mapBookCtl->setProjectDirProvider([this]() {
-    return m_projectSvc && !m_projectSvc->projectPath().isEmpty()
-               ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+  m_impl->m_mapBookCtl->setProjectDirProvider([this]() {
+    return m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty()
+               ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
   });
-  m_mapBookCtl->setLayersProvider([this]() {
+  m_impl->m_mapBookCtl->setLayersProvider([this]() {
     QList<QObject *> out;
-    if (m_canvasCtl && m_canvasCtl->canvas()) {
-      for (QgsMapLayer *layer : m_canvasCtl->canvas()->layers())
+    if (m_impl->m_canvasCtl && m_impl->m_canvasCtl->canvas()) {
+      for (QgsMapLayer *layer : m_impl->m_canvasCtl->canvas()->layers())
         out.append(layer);
     }
     return out;
   });
-  m_mapBookCtl->setCrsTextProvider([this]() {
-    return m_canvasCtl && m_canvasCtl->canvas()
-               ? m_canvasCtl->canvas()->mapSettings().destinationCrs().authid() : QString();
+  m_impl->m_mapBookCtl->setCrsTextProvider([this]() {
+    return m_impl->m_canvasCtl && m_impl->m_canvasCtl->canvas()
+               ? m_impl->m_canvasCtl->canvas()->mapSettings().destinationCrs().authid() : QString();
   });
-  m_mapBookCtl->setHorizonProvider(
-      [this]() { return m_selection ? m_selection->activeHorizon() : QString(); });
-  connect(m_mapBookCtl, &PaleoMapBookController::statusMessage, this,
+  m_impl->m_mapBookCtl->setHorizonProvider(
+      [this]() { return m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString(); });
+  connect(m_impl->m_mapBookCtl, &PaleoMapBookController::statusMessage, this,
           [this](const QString &msg) { if (statusBar()) statusBar()->showMessage(msg, 6000); });
   auto *mapBookAct = new QAction(
       PaleoIcons::qgisTheme(QStringLiteral("mActionAtlasSettings.svg")), tr("地图册"), this);
@@ -614,23 +615,23 @@ void PaleoMainWindow::attachMapBookSurface()
   mapBookAct->setToolTip(tr("按网格分幅批量导出地图册"));
   mapBookAct->setWhatsThis(tr("按网格分幅批量导出地图册"));
   connect(mapBookAct, &QAction::triggered, this, [this] {
-    if (!m_mapBookPanel) return;
-    if (!m_mapBookCtl->busy() && !m_mapBookPanel->area().valid() && m_canvasCtl &&
-        m_canvasCtl->canvas())
+    if (!m_impl->m_mapBookPanel) return;
+    if (!m_impl->m_mapBookCtl->busy() && !m_impl->m_mapBookPanel->area().valid() && m_impl->m_canvasCtl &&
+        m_impl->m_canvasCtl->canvas())
     {
-      const QgsRectangle e = m_canvasCtl->canvas()->extent();
+      const QgsRectangle e = m_impl->m_canvasCtl->canvas()->extent();
       PaleoMapBook::Area area;
       area.xMin = e.xMinimum(); area.yMin = e.yMinimum();
       area.xMax = e.xMaximum(); area.yMax = e.yMaximum();
-      m_mapBookPanel->setArea(area);
+      m_impl->m_mapBookPanel->setArea(area);
     }
-    if (m_mapBookPanel->outputDir().isEmpty() && m_projectSvc &&
-        !m_projectSvc->projectPath().isEmpty())
-      m_mapBookPanel->setOutputDir(QDir(QFileInfo(m_projectSvc->projectPath()).absolutePath())
+    if (m_impl->m_mapBookPanel->outputDir().isEmpty() && m_impl->m_projectSvc &&
+        !m_impl->m_projectSvc->projectPath().isEmpty())
+      m_impl->m_mapBookPanel->setOutputDir(QDir(QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath())
                                        .filePath(QStringLiteral("exports/mapbook")));
     // P1/PR-0.4：地图册直接作为工作台标签打开，彻底退场旧 QDockWidget。
-    if (m_workspaceDocuments)
-      m_workspaceDocuments->openDocument(QStringLiteral("mapBookDock"));
+    if (m_impl->m_workspaceDocuments)
+      m_impl->m_workspaceDocuments->openDocument(QStringLiteral("mapBookDock"));
   });
 }
 
@@ -658,23 +659,23 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
   auto *dock = new AiAssistDock(controller, host);
   dock->setWorkspaceLabels([this] {
     QStringList labels;
-    if (m_projectSvc && !m_projectSvc->projectPath().isEmpty())
-      labels << tr("工程 %1").arg(QFileInfo(m_projectSvc->projectPath()).completeBaseName());
-    if (m_inspectorPanel && !m_inspectorPanel->activeViewTypeId().isEmpty()) {
-      QString viewLabel = m_inspectorPanel->viewValueText();
-      if (m_viewOutlineHost && m_viewOutlineHost->isCompositePaneContext())
+    if (m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty())
+      labels << tr("工程 %1").arg(QFileInfo(m_impl->m_projectSvc->projectPath()).completeBaseName());
+    if (m_impl->m_inspectorPanel && !m_impl->m_inspectorPanel->activeViewTypeId().isEmpty()) {
+      QString viewLabel = m_impl->m_inspectorPanel->viewValueText();
+      if (m_impl->m_viewOutlineHost && m_impl->m_viewOutlineHost->isCompositePaneContext())
         viewLabel += tr("（组合分屏聚焦窗格）");
       labels << tr("当前视图 %1").arg(viewLabel);
     }
-    if (m_statusController && m_statusController->channelPill()) {
-      const auto ch = m_statusController->channelPill()->channel();
+    if (m_impl->m_statusController && m_impl->m_statusController->channelPill()) {
+      const auto ch = m_impl->m_statusController->channelPill()->channel();
       labels << (ch == paleo::workspace::LinkageChannel::None
                      ? tr("联动频道 独立")
                      : tr("联动频道 %1").arg(paleo::workspace::linkageChannelId(ch)));
     }
-    const auto *layer = m_canvasCtl && m_canvasCtl->canvas() ? m_canvasCtl->canvas()->currentLayer() : nullptr;
+    const auto *layer = m_impl->m_canvasCtl && m_impl->m_canvasCtl->canvas() ? m_impl->m_canvasCtl->canvas()->currentLayer() : nullptr;
     const auto layerId = layer ? layer->customProperty("paleoLayerId").toString() : QString();
-    const auto version = m_workbench && !layerId.isEmpty() ? m_workbench->versionForLayer(layerId) : CatalogVersion{};
+    const auto version = m_impl->m_workbench && !layerId.isEmpty() ? m_impl->m_workbench->versionForLayer(layerId) : CatalogVersion{};
     if (!version.id.isEmpty())
       labels << tr("主图 %1 · v%2（%3）").arg(layer->name()).arg(version.versionNumber).arg(version.id);
     else
@@ -682,8 +683,8 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
     return labels;
   });
   dock->setObjectName(QStringLiteral("aiAssistantDock"));
-  if (m_widgetRegistry)
-    m_widgetRegistry->registerWidget(QStringLiteral("aiAssistantDock"), dock);
+  if (m_impl->m_widgetRegistry)
+    m_impl->m_widgetRegistry->registerWidget(QStringLiteral("aiAssistantDock"), dock);
   host->layout()->addWidget(dock);
   panel->toggleViewAction()->setEnabled(true);
   auto *open = findChild<QAction *>(QStringLiteral("openAiAgentAction"));
@@ -692,9 +693,9 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
   connect(open, &QAction::triggered, dock, [this, panel, dock] {
     exitWorkspaceFocus(this);
     setProperty("inspectorBeforeAgent", false);
-    if (m_workbenchShell && m_workbenchShell->inspector()) {
-      m_workbenchShell->setInspectorVisible(true);
-      m_workbenchShell->inspector()->setCurrentTab(paleo::chrome::WorkbenchInspector::EvidenceTab);
+    if (m_impl->m_workbenchShell && m_impl->m_workbenchShell->inspector()) {
+      m_impl->m_workbenchShell->setInspectorVisible(true);
+      m_impl->m_workbenchShell->inspector()->setCurrentTab(paleo::chrome::WorkbenchInspector::EvidenceTab);
     } else if (panel) {
       panel->show();
       panel->raise();
@@ -786,8 +787,8 @@ void PaleoMainWindow::showAttributeTable(const QString &layerId) {
   if (!panel || !tabs) return;
   panel->showLayer(layerId);
   tabs->setCurrentWidget(panel);
-  if (m_workbenchShell)
-    m_workbenchShell->setBottomVisible(true);
+  if (m_impl->m_workbenchShell)
+    m_impl->m_workbenchShell->setBottomVisible(true);
 }
 
 // 底栏「发布」页（§44 发布语义 UI）。三个注入面全部来自工程存储：
@@ -808,7 +809,7 @@ void PaleoMainWindow::attachReleasePanel(PaleoProjectStore *store)
         [this]() {
           QVector<LayerDeclaration> declared;
           QString manifestErr;
-          if (m_layerSvc && !m_layerSvc->tryDeclared(&declared, &manifestErr))
+          if (m_impl->m_layerSvc && !m_impl->m_layerSvc->tryDeclared(&declared, &manifestErr))
             QgsMessageLog::logMessage(tr("发布面板：图层清单读取失败：%1")
                                           .arg(manifestErr),
                                       QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
@@ -821,8 +822,8 @@ void PaleoMainWindow::attachReleasePanel(PaleoProjectStore *store)
               if (statusBar())
                 statusBar()->showMessage(msg, 12000);
             });
-    if (m_projectSvc)
-      connect(m_projectSvc, &QgisProjectService::projectOpened, releasePanel,
+    if (m_impl->m_projectSvc)
+      connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, releasePanel,
               &ReleasePanel::refresh);
     // 锁状态变化（持锁/放锁）即时反映到创建入口，不等到下一次开工程。
     connect(store, &PaleoProjectStore::readOnlyChanged, releasePanel,
@@ -833,7 +834,7 @@ void PaleoMainWindow::attachReleasePanel(PaleoProjectStore *store)
 
 bool PaleoMainWindow::needsDraftSaveRetry(const QString &id) const
 {
-  return m_workbench && m_workbench->pendingEditSave(id) != MappingWorkbench::EditSaveStage::Idle;
+  return m_impl->m_workbench && m_impl->m_workbench->pendingEditSave(id) != MappingWorkbench::EditSaveStage::Idle;
 }
 
 void PaleoMainWindow::showProjectSaveFeedback()
@@ -849,14 +850,14 @@ void PaleoMainWindow::showProjectSaveFeedback()
   menu->setToolTipsVisible(true);
   button->setMenu(menu);
   QStringList names;
-  const auto session = m_projectSvc->sessionId();
-  for (auto *mapLayer : m_projectSvc->project()->mapLayers()) {
+  const auto session = m_impl->m_projectSvc->sessionId();
+  for (auto *mapLayer : m_impl->m_projectSvc->project()->mapLayers()) {
     auto *layer = qobject_cast<QgsVectorLayer *>(mapLayer);
     if (!layer || !layer->isEditable() || !layer->isModified()) continue;
     names << layer->name();
     auto *action = menu->addAction(tr("%1 · %2").arg(layer->name(), QgisEditingService::pendingEditSummary(layer)));
     connect(action, &QAction::triggered, this, [this, session, safe = QPointer<QgsVectorLayer>(layer)] {
-      if (!safe || !m_projectSvc || m_projectSvc->sessionId() != session ||
+      if (!safe || !m_impl->m_projectSvc || m_impl->m_projectSvc->sessionId() != session ||
           !safe->isEditable() || !safe->isModified()) return;
       QString error;
       const auto name = safe->name();
@@ -877,11 +878,11 @@ void PaleoMainWindow::showProjectSaveFeedback()
   }
   if (names.isEmpty()) {
     delete button;
-    bar->showMessage(tr("工程已保存：%1").arg(m_projectSvc->projectPath()), 5000);
+    bar->showMessage(tr("工程已保存：%1").arg(m_impl->m_projectSvc->projectPath()), 5000);
     return;
   }
   bar->addPermanentWidget(button);
-  connect(m_projectSvc, &QgisProjectService::projectAboutToClose, button, &QWidget::hide);
+  connect(m_impl->m_projectSvc, &QgisProjectService::projectAboutToClose, button, &QWidget::hide);
   bar->showMessage(tr("工程已保存，以下图层仍有修改：%1").arg(names.join(QStringLiteral("、"))), 15000);
 }
 
@@ -902,43 +903,43 @@ void PaleoMainWindow::wireWorkspaceTaskStatus(PaleoTaskService *taskSvc)
 void PaleoMainWindow::setEditingServices(QgisSnappingService *snappingSvc,
                                          QgisTopologyGuard *topologyGuard)
 {
-  m_snappingSvc = snappingSvc;
-  m_topologyGuard = topologyGuard;
-  if (m_snappingSvc && m_canvasCtl)
-    m_snappingSvc->bindCanvas(m_canvasCtl->canvas());
+  m_impl->m_snappingSvc = snappingSvc;
+  m_impl->m_topologyGuard = topologyGuard;
+  if (m_impl->m_snappingSvc && m_impl->m_canvasCtl)
+    m_impl->m_snappingSvc->bindCanvas(m_impl->m_canvasCtl->canvas());
 
   auto *editTb = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar"));
   if (editTb)
   {
-    editTb->setSnappingService(m_snappingSvc);
-    editTb->setTopologyGuard(m_topologyGuard);
+    editTb->setSnappingService(m_impl->m_snappingSvc);
+    editTb->setTopologyGuard(m_impl->m_topologyGuard);
   }
 
   auto *canvasPane = findChild<QWidget *>(QStringLiteral("canvasPane"));
   if (!canvasPane)
     return;
-  if (!m_snappingStrip)
+  if (!m_impl->m_snappingStrip)
   {
-    m_snappingStrip = new EditingSnappingStrip(canvasPane);
+    m_impl->m_snappingStrip = new EditingSnappingStrip(canvasPane);
     if (auto *lay = qobject_cast<QVBoxLayout *>(canvasPane->layout()))
-      lay->insertWidget(0, m_snappingStrip);
+      lay->insertWidget(0, m_impl->m_snappingStrip);
     if (editTb)
     {
-      connect(editTb, &PaleoEditingToolbar::stateChanged, m_snappingStrip, [this, editTb] {
-        if (!m_snappingStrip)
+      connect(editTb, &PaleoEditingToolbar::stateChanged, m_impl->m_snappingStrip, [this, editTb] {
+        if (!m_impl->m_snappingStrip)
           return;
         auto *layer = editTb->currentLayer();
-        m_snappingStrip->setActiveLayerId(layer ? layer->id() : QString());
-        m_snappingStrip->setVisible(editTb->isEditing());
+        m_impl->m_snappingStrip->setActiveLayerId(layer ? layer->id() : QString());
+        m_impl->m_snappingStrip->setVisible(editTb->isEditing());
       });
-      connect(m_snappingStrip, &EditingSnappingStrip::topologicalToggled, editTb,
+      connect(m_impl->m_snappingStrip, &EditingSnappingStrip::topologicalToggled, editTb,
               [editTb](bool on) {
                 if (editTb->actionTopological() &&
                     editTb->actionTopological()->isChecked() != on)
                   editTb->actionTopological()->setChecked(on);
               });
     }
-    connect(m_snappingStrip, &EditingSnappingStrip::topologyIssuesFound, this,
+    connect(m_impl->m_snappingStrip, &EditingSnappingStrip::topologyIssuesFound, this,
             [this](const QString &, const QList<paleo::editing::TopologyIssue> &issues) {
               if (!statusBar())
                 return;
@@ -948,20 +949,20 @@ void PaleoMainWindow::setEditingServices(QgisSnappingService *snappingSvc,
               statusBar()->showMessage(msg, 8000);
             });
   }
-  m_snappingStrip->bindServices(m_snappingSvc, m_topologyGuard);
+  m_impl->m_snappingStrip->bindServices(m_impl->m_snappingSvc, m_impl->m_topologyGuard);
   if (editTb)
   {
     if (QWidget *inputBar = editTb->userInputBar())
-      m_snappingStrip->setUserInputWidget(inputBar);
-    if (m_workbenchShell)
+      m_impl->m_snappingStrip->setUserInputWidget(inputBar);
+    if (m_impl->m_workbenchShell)
     {
       if (QWidget *cad = editTb->cadDockWidget())
-        m_workbenchShell->addRightToolPanel(cad);
+        m_impl->m_workbenchShell->addRightToolPanel(cad);
       if (QWidget *ve = editTb->vertexEditorWidget())
-        m_workbenchShell->addRightToolPanel(ve);
+        m_impl->m_workbenchShell->addRightToolPanel(ve);
     }
     if (editTb->currentLayer())
-      m_snappingStrip->setActiveLayerId(editTb->currentLayer()->id());
+      m_impl->m_snappingStrip->setActiveLayerId(editTb->currentLayer()->id());
   }
-  m_snappingStrip->setVisible(editTb && editTb->isEditing());
+  m_impl->m_snappingStrip->setVisible(editTb && editTb->isEditing());
 }

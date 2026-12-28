@@ -4,6 +4,7 @@
 // dock 族。原 buildShell 六段中的三段，按原文行序自本体移入（初始化序/
 // 连接序逐行保持；编排见 paleomainwindow.cpp 的 buildShell）。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "ui/chrome/workbenchshell.h"
 #include "ui/chrome/workbenchsidebar.h"
 #include "ui/docking/shellwidgetregistry.h"
@@ -302,30 +303,30 @@ SubIntervalSelectorBar *installSubIntervalSelectorBar(PaleoMainWindow *mw, Selec
 void PaleoMainWindow::buildCenterArea()
 {
   // ---- center: startup page stacked under the workspace ----
-  m_centerStack = new PaleoViewportStack(this);
-  m_centerStack->setObjectName(QStringLiteral("centerStack"));
+  m_impl->m_centerStack = new PaleoViewportStack(this);
+  m_impl->m_centerStack->setObjectName(QStringLiteral("centerStack"));
 
   QWidget *startup = makeStartupPage();
-  m_newProjectButton = startup->property("paleo.startup.newProject").value<QPushButton *>();
-  m_openProjectButton = startup->property("paleo.startup.openProject").value<QPushButton *>();
-  m_importFromFolderButton = startup->property("paleo.startup.importFromFolder").value<QPushButton *>();
-  m_recentProjectsList = startup->property("paleo.startup.recentProjects").value<QListWidget *>();
-  m_centerStack->addWidget(startup); // index 0
+  m_impl->m_newProjectButton = startup->property("paleo.startup.newProject").value<QPushButton *>();
+  m_impl->m_openProjectButton = startup->property("paleo.startup.openProject").value<QPushButton *>();
+  m_impl->m_importFromFolderButton = startup->property("paleo.startup.importFromFolder").value<QPushButton *>();
+  m_impl->m_recentProjectsList = startup->property("paleo.startup.recentProjects").value<QListWidget *>();
+  m_impl->m_centerStack->addWidget(startup); // index 0
 
   // 工作区两面（用户裁决：数据管理是列表面，另外四页以 QGIS 画布为主）：
   //   0 画布面 = 层位 chip 条 + QgsMapCanvas（智能预测/单因素图/智能编图/验证）
   //   1 数据面 = 可视化预览；数据列表独立停靠在主窗口左侧（数据管理）
-  m_workspaceStack = new PaleoViewportStack(m_centerStack);
-  m_workspaceStack->setObjectName(QStringLiteral("workspaceStack"));
+  m_impl->m_workspaceStack = new PaleoViewportStack(m_impl->m_centerStack);
+  m_impl->m_workspaceStack->setObjectName(QStringLiteral("workspaceStack"));
 
-  auto *canvasPane = new QWidget(m_workspaceStack);
+  auto *canvasPane = new QWidget(m_impl->m_workspaceStack);
   canvasPane->setObjectName(QStringLiteral("canvasPane"));
   auto *canvasLay = new QVBoxLayout(canvasPane);
   canvasLay->setContentsMargins(0, 0, 0, 0);
   canvasLay->setSpacing(0);
   // 界限入口：ribbon 之下、画布之上，并入层段分析条最左端（不再单独一行）。
   // 界限 chip 收进「界限」下拉（见 makeBoundaryPicker）；切换 = activeHorizon + 懒加载。
-  auto *chips = new HorizonChipBar(m_selection, m_layerSvc, canvasPane);
+  auto *chips = new HorizonChipBar(m_impl->m_selection, m_impl->m_layerSvc, canvasPane);
   chips->setObjectName(QStringLiteral("horizonChips"));
   chips->setAccessibleName(tr("界限切换"));
   // C2：编辑中拒切界限的原因此前无人接（信号发出去就丢了）——落状态栏。
@@ -334,20 +335,20 @@ void PaleoMainWindow::buildCenterArea()
             if (statusBar())
               statusBar()->showMessage(reason, 8000);
           });
-  auto *boundaryPicker = makeBoundaryPicker(chips, m_selection, canvasPane);
-  m_subIntervalSelectorBar =
-      installSubIntervalSelectorBar(this, m_selection, mappingHorizons(), canvasPane, canvasLay,
+  auto *boundaryPicker = makeBoundaryPicker(chips, m_impl->m_selection, canvasPane);
+  m_impl->m_subIntervalSelectorBar =
+      installSubIntervalSelectorBar(this, m_impl->m_selection, mappingHorizons(), canvasPane, canvasLay,
                                     boundaryPicker);
-  canvasLay->removeWidget(m_subIntervalSelectorBar);
-  if (m_canvasCtl)
+  canvasLay->removeWidget(m_impl->m_subIntervalSelectorBar);
+  if (m_impl->m_canvasCtl)
   {
-    QgsMapCanvas *canvas = m_canvasCtl->canvas();
+    QgsMapCanvas *canvas = m_impl->m_canvasCtl->canvas();
     canvas->setProperty("workspaceMapToolKeys", true);
     canvas->viewport()->setProperty("workspaceMapToolKeys", true);
     auto *banner = new ViewInteractionBanner(
         canvas, QStringLiteral("mapInteractionContext"),
         QStringLiteral("mapInteractionHint"), QStringLiteral("stopMapToolButton"));
-    connect(banner, &ViewInteractionBanner::stopRequested, this, [this] { m_canvasCtl->deactivateTool(); });
+    connect(banner, &ViewInteractionBanner::stopRequested, this, [this] { m_impl->m_canvasCtl->deactivateTool(); });
     const auto syncContext = [banner, canvas] {
       QgsMapTool *tool = canvas->mapTool();
       const bool operation = tool && !qobject_cast<QgsMapToolPan *>(tool)
@@ -375,95 +376,95 @@ void PaleoMainWindow::buildCenterArea()
   }
   else
     canvasLay->addStretch(1);
-  m_workspaceStack->addWidget(canvasPane); // 0
+  m_impl->m_workspaceStack->addWidget(canvasPane); // 0
 
   // Data navigation participates in the same native dock layout as map panels.
   setTabPosition(Qt::LeftDockWidgetArea, QTabWidget::North);
   setTabPosition(Qt::RightDockWidgetArea, QTabWidget::North);
-  m_dataListDock = new PaleoDockWidget(tr("工区数据"), this);
-  m_dataListDock->setObjectName(QStringLiteral("dataListDock"));
-  m_dataListHost = new QWidget(m_dataListDock);
-  m_dataListHost->setObjectName(QStringLiteral("dataListPanel"));
-  auto *listHostLay = new QVBoxLayout(m_dataListHost);
+  m_impl->m_dataListDock = new PaleoDockWidget(tr("工区数据"), this);
+  m_impl->m_dataListDock->setObjectName(QStringLiteral("dataListDock"));
+  m_impl->m_dataListHost = new QWidget(m_impl->m_dataListDock);
+  m_impl->m_dataListHost->setObjectName(QStringLiteral("dataListPanel"));
+  auto *listHostLay = new QVBoxLayout(m_impl->m_dataListHost);
   listHostLay->setContentsMargins(0, 0, 0, 0);
-  m_dataListDock->setWidget(m_dataListHost);
-  addDockWidget(Qt::LeftDockWidgetArea, m_dataListDock);
-  m_previewTabs = new DataPreviewTabs(m_workspaceStack);
-  m_previewTabs->setObjectName(QStringLiteral("dataPreview"));
+  m_impl->m_dataListDock->setWidget(m_impl->m_dataListHost);
+  addDockWidget(Qt::LeftDockWidgetArea, m_impl->m_dataListDock);
+  m_impl->m_previewTabs = new DataPreviewTabs(m_impl->m_workspaceStack);
+  m_impl->m_previewTabs->setObjectName(QStringLiteral("dataPreview"));
   setWellCompositePanelConfigurator({}); // 先装壳内派生 sink 接线；组装根后续叠加业务 configurator
-  m_previewTabs->setAccessibleName(tr("数据预览"));
-  m_previewTabs->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
-  m_workspaceStack->addWidget(m_previewTabs); // 1: all remaining space is visualization
+  m_impl->m_previewTabs->setAccessibleName(tr("数据预览"));
+  m_impl->m_previewTabs->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+  m_impl->m_workspaceStack->addWidget(m_impl->m_previewTabs); // 1: all remaining space is visualization
   buildVisualizationWorkspace();
-  connect(m_previewTabs, &DataPreviewTabs::activePreviewCaptionChanged, this,
+  connect(m_impl->m_previewTabs, &DataPreviewTabs::activePreviewCaptionChanged, this,
           [this](const QString &title, const QString &detail) {
-    setWorkspaceDocumentCaption(m_visualizationTabs, QStringLiteral("data"), title, detail);
+    setWorkspaceDocumentCaption(m_impl->m_visualizationTabs, QStringLiteral("data"), title, detail);
   });
 
   // 画布装饰管理器（D11 临时配准水印等）：parent 到 canvas，renderComplete
   // 自连；各项默认关，按需 setEnabled。
-  if (m_canvasCtl && m_canvasCtl->canvas())
-    m_decorMgr = new PaleoDecorationManager(m_canvasCtl->canvas(), this);
+  if (m_impl->m_canvasCtl && m_impl->m_canvasCtl->canvas())
+    m_impl->m_decorMgr = new PaleoDecorationManager(m_impl->m_canvasCtl->canvas(), this);
 
-  connect(m_previewTabs, &DataPreviewTabs::previewMaximizeToggled, this,
+  connect(m_impl->m_previewTabs, &DataPreviewTabs::previewMaximizeToggled, this,
           [this, widths = QList<int>(), sbVis = true, insVis = false](bool on) mutable {
     WorkspaceLayoutScope ordinaryLayout(this);
-    m_previewMaximized = on;
-    if (!m_workbenchShell) return;
-    auto *hSplit = m_workbenchShell->sidebar() ? qobject_cast<QSplitter *>(m_workbenchShell->sidebar()->parentWidget()) : nullptr;
+    m_impl->m_previewMaximized = on;
+    if (!m_impl->m_workbenchShell) return;
+    auto *hSplit = m_impl->m_workbenchShell->sidebar() ? qobject_cast<QSplitter *>(m_impl->m_workbenchShell->sidebar()->parentWidget()) : nullptr;
     if (on) {
-      sbVis = m_workbenchShell->isSidebarVisible(); insVis = m_workbenchShell->isInspectorVisible();
+      sbVis = m_impl->m_workbenchShell->isSidebarVisible(); insVis = m_impl->m_workbenchShell->isInspectorVisible();
       if (hSplit) widths = hSplit->sizes();
-      m_workbenchShell->setSidebarVisible(false); m_workbenchShell->setInspectorVisible(false);
+      m_impl->m_workbenchShell->setSidebarVisible(false); m_impl->m_workbenchShell->setInspectorVisible(false);
     } else {
-      m_workbenchShell->setSidebarVisible(sbVis); m_workbenchShell->setInspectorVisible(insVis);
+      m_impl->m_workbenchShell->setSidebarVisible(sbVis); m_impl->m_workbenchShell->setInspectorVisible(insVis);
       if (hSplit && widths.size() == hSplit->count()) hSplit->setSizes(widths);
       widths.clear();
     }
   });
   const auto resetMaxIfEmpty = [this] {
-    if (m_previewTabs && m_previewTabs->tabCount() == 0 && m_previewMaximized)
-      if (auto *button = m_previewTabs->findChild<QToolButton *>(QStringLiteral("previewMaxButton")))
+    if (m_impl->m_previewTabs && m_impl->m_previewTabs->tabCount() == 0 && m_impl->m_previewMaximized)
+      if (auto *button = m_impl->m_previewTabs->findChild<QToolButton *>(QStringLiteral("previewMaxButton")))
         button->setChecked(false);
   };
-  if (m_workspaceDocuments) {
-    connect(m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this, resetMaxIfEmpty);
-    connect(m_workspaceDocuments, &WorkspaceDockDocuments::documentClosed, this, resetMaxIfEmpty,
+  if (m_impl->m_workspaceDocuments) {
+    connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this, resetMaxIfEmpty);
+    connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::documentClosed, this, resetMaxIfEmpty,
             Qt::QueuedConnection); // removeTab 后再判断是否已无预览
   }
-  if (auto *inner = m_previewTabs->findChild<QTabWidget *>(QStringLiteral("dataPreviewTabs")))
+  if (auto *inner = m_impl->m_previewTabs->findChild<QTabWidget *>(QStringLiteral("dataPreviewTabs")))
     connect(inner, &QTabWidget::currentChanged, this, resetMaxIfEmpty);
 
   // ---- T31 空态：地图没有图层时画布上的居中指引（共享组件）----
-  if (m_canvasCtl)
+  if (m_impl->m_canvasCtl)
   {
     auto *mapEmpty = new PaleoEmptyStateLabel(
         QCoreApplication::translate("PaleoMainWindow",
                                     "地图上还没有图层 — 先在「数据管理」导入工区文件夹，或在「智能预测」运行预测"),
-        m_canvasCtl->canvas());
+        m_impl->m_canvasCtl->canvas());
     mapEmpty->setObjectName(QStringLiteral("mapEmptyState")); // tst_ui 依赖的稳定名
-    m_mapEmptyState = mapEmpty;
+    m_impl->m_mapEmptyState = mapEmpty;
     mapEmpty->raise();
   }
 
   // Startup-page actions: dialogs only exist when a real platform is present;
   // offscreen the buttons exist but stay inert (no modal QFileDialog).
   // U1：起始页三钮与文件菜单是同一批命令的两个入口（处理器见 paleomainwindow_commands.cpp）。
-  for (const auto &[button, command] : {std::pair{m_newProjectButton.data(), "project.new"},
-                                        std::pair{m_openProjectButton.data(), "project.open"},
-                                        std::pair{m_importFromFolderButton.data(), "project.newFromFolder"}})
+  for (const auto &[button, command] : {std::pair{m_impl->m_newProjectButton.data(), "project.new"},
+                                        std::pair{m_impl->m_openProjectButton.data(), "project.open"},
+                                        std::pair{m_impl->m_importFromFolderButton.data(), "project.newFromFolder"}})
     if (button)
       connect(button, &QPushButton::clicked, this,
               [this, id = QLatin1String(command)] { triggerCommand(id); });
-  if (m_recentProjectsList)
-    connect(m_recentProjectsList, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
+  if (m_impl->m_recentProjectsList)
+    connect(m_impl->m_recentProjectsList, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
       const QString p = item ? item->data(Qt::UserRole).toString() : QString();
-      if (p.isEmpty() || !m_projectSvc)
+      if (p.isEmpty() || !m_impl->m_projectSvc)
         return;
       openPath(p); // 脏状态检查在 openPath 内（#282）
     });
 
-  setCentralWidget(m_centerStack);
+  setCentralWidget(m_impl->m_centerStack);
 }
 
 // 左 dock 图层平台（档案服务/属性对话框/图层树/标注 z 序）+ 地图空态随工程
@@ -471,23 +472,23 @@ void PaleoMainWindow::buildCenterArea()
 void PaleoMainWindow::buildLayerTreeDock()
 {
   // ---- left dock: 统一左侧「视图」页签（管理已打开视图）；非二维大纲入检查器 ----
-  m_leftDock = new PaleoDockWidget(tr("视图"), this);
-  m_leftDock->setObjectName(QStringLiteral("layerTreeDock"));
-  m_openViewsPanel = new OpenViewsPanel(m_workspaceDocuments, nullptr, m_leftDock);
-  m_leftDock->setWidget(m_openViewsPanel);
-  m_viewOutlineHost = new ViewOutlineHost(nullptr, this);
-  if (m_projectSvc && m_projectSvc->project() && m_projectSvc->project()->layerTreeRoot())
+  m_impl->m_leftDock = new PaleoDockWidget(tr("视图"), this);
+  m_impl->m_leftDock->setObjectName(QStringLiteral("layerTreeDock"));
+  m_impl->m_openViewsPanel = new OpenViewsPanel(m_impl->m_workspaceDocuments, nullptr, m_impl->m_leftDock);
+  m_impl->m_leftDock->setWidget(m_impl->m_openViewsPanel);
+  m_impl->m_viewOutlineHost = new ViewOutlineHost(nullptr, this);
+  if (m_impl->m_projectSvc && m_impl->m_projectSvc->project() && m_impl->m_projectSvc->project()->layerTreeRoot())
   {
-    m_layerProps = new LayerPropertiesDialog(
-        m_layerSvc,
-        {m_canvasCtl ? m_canvasCtl->canvas() : nullptr, nullptr}, this);
-    m_layerPanel = new LayerTreePanel(
-        m_projectSvc->project(), m_canvasCtl ? m_canvasCtl->canvas() : nullptr,
-        m_layerSvc, this);
+    m_impl->m_layerProps = new LayerPropertiesDialog(
+        m_impl->m_layerSvc,
+        {m_impl->m_canvasCtl ? m_impl->m_canvasCtl->canvas() : nullptr, nullptr}, this);
+    m_impl->m_layerPanel = new LayerTreePanel(
+        m_impl->m_projectSvc->project(), m_impl->m_canvasCtl ? m_impl->m_canvasCtl->canvas() : nullptr,
+        m_impl->m_layerSvc, this);
     // 标注随图层 z 序：井位等标注默认会被 PAL 引擎画在所有层之上；
     // 该维护器给每层打 rendering/labelsWithLayer（vendored QGIS 补丁），
     // 让标注跟本层一起出图、被上层盖住。未打补丁的 QGIS 上属性为空值，无碍。
-    m_labelZOrder = new QgisLabelZOrder(m_projectSvc->project(), this);
+    m_impl->m_labelZOrder = new QgisLabelZOrder(m_impl->m_projectSvc->project(), this);
     // #138 降级方案：未打补丁的 QGIS（apt / OSGeo4W 二进制路）标注不随图层
     // z 序——启动后在状态栏如实提示一次，而不是只留 qInfo 日志。
     if (!QgisLabelZOrder::labelsWithLayerSupported()) {
@@ -498,55 +499,55 @@ void PaleoMainWindow::buildLayerTreeDock()
               15000);
       });
     }
-    connect(m_layerPanel, &LayerTreePanel::propertiesRequested, m_layerProps,
+    connect(m_impl->m_layerPanel, &LayerTreePanel::propertiesRequested, m_impl->m_layerProps,
             &LayerPropertiesDialog::openLayerProperties);
-    connect(m_layerPanel, &LayerTreePanel::attributeTableRequested, this,
+    connect(m_impl->m_layerPanel, &LayerTreePanel::attributeTableRequested, this,
             &PaleoMainWindow::showAttributeTable);
-    connect(m_layerPanel, &LayerTreePanel::mappingPageRequested, this,
+    connect(m_impl->m_layerPanel, &LayerTreePanel::mappingPageRequested, this,
             &PaleoMainWindow::showPage);
-    connect(m_layerPanel, &LayerTreePanel::graphRequested, this,
+    connect(m_impl->m_layerPanel, &LayerTreePanel::graphRequested, this,
             [this](const QString &layer) {
-      if (!m_workbench) return;
-      const auto version = m_workbench->versionForLayer(layer);
+      if (!m_impl->m_workbench) return;
+      const auto version = m_impl->m_workbench->versionForLayer(layer);
       if (!version.id.isEmpty()) openDataGraph(version.assetId, version.id);
       else statusBar()->showMessage(tr("该图层尚未登记资料版本，请先导入或保存图件"), 8000);
     });
-    connect(m_layerProps, &LayerPropertiesDialog::assetInspectionRequested, this,
+    connect(m_impl->m_layerProps, &LayerPropertiesDialog::assetInspectionRequested, this,
             [this](const QString &) { showPage(QStringLiteral("data")); });
     // 层位切换 → 重放页面档案：horizonReleased 早于 activeHorizon 落位
     //（qgislayerservice 实测），排队到事件循环尾，钉死「先换层位（实例化/
     // 释放）再应用主题」的时序；多信号去抖合并为一次重放。
-    if (m_layerSvc)
+    if (m_impl->m_layerSvc)
     {
       const auto queueProfileReplay = [this]() {
-        if (m_profileReplayQueued)
+        if (m_impl->m_profileReplayQueued)
           return;
-        m_profileReplayQueued = true;
+        m_impl->m_profileReplayQueued = true;
         QMetaObject::invokeMethod(
             this,
             [this]() {
-              m_profileReplayQueued = false;
-              if (m_profileSvc)
-                m_profileSvc->applyCurrentPageProfile();
+              m_impl->m_profileReplayQueued = false;
+              if (m_impl->m_profileSvc)
+                m_impl->m_profileSvc->applyCurrentPageProfile();
             },
             Qt::QueuedConnection);
       };
-      connect(m_layerSvc, &QgisLayerService::horizonReleased, this, queueProfileReplay);
-      connect(m_layerSvc, &QgisLayerService::layerInstantiated, this, queueProfileReplay);
+      connect(m_impl->m_layerSvc, &QgisLayerService::horizonReleased, this, queueProfileReplay);
+      connect(m_impl->m_layerSvc, &QgisLayerService::layerInstantiated, this, queueProfileReplay);
     }
   }
-  addDockWidget(Qt::LeftDockWidgetArea, m_leftDock);
-  if (m_dataListDock)
-    tabifyDockWidget(m_dataListDock, m_leftDock);
+  addDockWidget(Qt::LeftDockWidgetArea, m_impl->m_leftDock);
+  if (m_impl->m_dataListDock)
+    tabifyDockWidget(m_impl->m_dataListDock, m_impl->m_leftDock);
 
   // 地图空态随工程图层集显隐（T31）；图层树空态由 LayerTreePanel 自持。
   // mapEmpty 在 buildCenterArea 建件（objectName "mapEmptyState" 唯一）。
-  if (QgsProject *proj = m_projectSvc ? m_projectSvc->project() : nullptr)
+  if (QgsProject *proj = m_impl->m_projectSvc ? m_impl->m_projectSvc->project() : nullptr)
   {
     // PaleoEmptyStateLabel 无 Q_OBJECT（Qt 6.11 findChild static_assert 拒绝）——
     // 经 QLabel 基类查（该块只用 setVisible，无派生面）。
-    auto *mapEmpty = m_mapEmptyState.data();
-    QWidget *canvasWidget = m_canvasCtl ? m_canvasCtl->canvasWidget() : nullptr;
+    auto *mapEmpty = m_impl->m_mapEmptyState.data();
+    QWidget *canvasWidget = m_impl->m_canvasCtl ? m_impl->m_canvasCtl->canvasWidget() : nullptr;
     const auto updateEmptyStates = [proj, mapEmpty, canvasWidget]() {
       const int n = static_cast<int>(proj->mapLayers().size());
       if (mapEmpty) mapEmpty->setVisible(n == 0);
@@ -570,9 +571,9 @@ void PaleoMainWindow::buildPageDocks()
 {
   // ---- right dock: per-page panel stack (placeholders until attachWorkflows) ----
   // 标题随页（pageDockTitles()）；ribbon 里的「参数」钮就是它的 toggleViewAction。
-  m_rightDock = new PaleoDockWidget(pageDockTitles().first(), this);
-  m_rightDock->setObjectName(QStringLiteral("pagePanelDock"));
-  auto *panelHost = new PaleoPanelHost(m_rightDock);
+  m_impl->m_rightDock = new PaleoDockWidget(pageDockTitles().first(), this);
+  m_impl->m_rightDock->setObjectName(QStringLiteral("pagePanelDock"));
+  auto *panelHost = new PaleoPanelHost(m_impl->m_rightDock);
   panelHost->setObjectName(QStringLiteral("rightPanelHost"));
   auto *panelStack = qobject_cast<QStackedLayout *>(panelHost->layout());
   for (const QString &label : pageLabels())
@@ -582,10 +583,10 @@ void PaleoMainWindow::buildPageDocks()
     placeholder->setMargin(12);
     panelStack->addWidget(placeholder);
   }
-  m_rightDock->setWidget(panelHost);
-  addDockWidget(Qt::RightDockWidgetArea, m_rightDock);
-  m_rightDock->setUserWantsVisible(false);
-  m_rightDock->setProgrammaticVisible(false);
+  m_impl->m_rightDock->setWidget(panelHost);
+  addDockWidget(Qt::RightDockWidgetArea, m_impl->m_rightDock);
+  m_impl->m_rightDock->setUserWantsVisible(false);
+  m_impl->m_rightDock->setProgrammaticVisible(false);
 
   // Register before restoreState, even though the conversation service attaches later.
   auto *agent = new PaleoDockWidget(tr("AI Agent"), this);
@@ -596,7 +597,7 @@ void PaleoMainWindow::buildPageDocks()
   agentLayout->setContentsMargins(0, 0, 0, 0);
   agent->setWidget(agentHost);
   addDockWidget(Qt::RightDockWidgetArea, agent);
-  tabifyDockWidget(m_rightDock, agent);
+  tabifyDockWidget(m_impl->m_rightDock, agent);
   agent->hide();
   agent->toggleViewAction()->setEnabled(false);
   buildWorkspaceInspectorDock();
@@ -615,30 +616,30 @@ void PaleoMainWindow::buildPageDocks()
   bottomTabs->hide();
 
   // ---- seismic section dock (Phase 4: 2D arbitrary line & well section dock) ----
-  m_seismicSectionDock = new seismic::SeismicSectionDockWidget(tr("地震剖面 / 井震综合"), this);
-  m_seismicSectionDock->setObjectName(QStringLiteral("seismicSectionDock"));
+  m_impl->m_seismicSectionDock = new seismic::SeismicSectionDockWidget(tr("地震剖面 / 井震综合"), this);
+  m_impl->m_seismicSectionDock->setObjectName(QStringLiteral("seismicSectionDock"));
   auto *router = undoRouter();
-  QWidget *sectionContent = m_seismicSectionDock->widget();
-  const auto bindSectionUndo = [dock = m_seismicSectionDock, sectionContent, router] {
+  QWidget *sectionContent = m_impl->m_seismicSectionDock->widget();
+  const auto bindSectionUndo = [dock = m_impl->m_seismicSectionDock, sectionContent, router] {
     router->registerScope(sectionContent, dock->interpretationNativeUndoStack(), dock->interpretationUndoTarget());
   };
   bindSectionUndo();
-  connect(m_seismicSectionDock, &seismic::SeismicSectionDockWidget::interpretationUndoScopeChanged,
+  connect(m_impl->m_seismicSectionDock, &seismic::SeismicSectionDockWidget::interpretationUndoScopeChanged,
           router, bindSectionUndo);
-  connect(m_seismicSectionDock, &seismic::SeismicSectionDockWidget::interpretationUndoStateChanged,
+  connect(m_impl->m_seismicSectionDock, &seismic::SeismicSectionDockWidget::interpretationUndoStateChanged,
           router, &PaleoUndoGroupRouter::targetChanged);
-  connect(m_seismicSectionDock, &QDockWidget::visibilityChanged, router, [sectionContent, router](bool visible) {
+  connect(m_impl->m_seismicSectionDock, &QDockWidget::visibilityChanged, router, [sectionContent, router](bool visible) {
     if (!visible)
       router->clearScopeFocus(sectionContent);
   });
-  addDockWidget(Qt::BottomDockWidgetArea, m_seismicSectionDock);
-  m_seismicSectionDock->hide();
+  addDockWidget(Qt::BottomDockWidgetArea, m_impl->m_seismicSectionDock);
+  m_impl->m_seismicSectionDock->hide();
   // goal/horizon-autotrack — 追踪层位资产登记产出 → 层清单/画布上图
   // （同 dataimport layerDeclared → declare 装配先例）
-  connect(m_seismicSectionDock, &seismic::SeismicSectionDockWidget::horizonLayerDeclared,
+  connect(m_impl->m_seismicSectionDock, &seismic::SeismicSectionDockWidget::horizonLayerDeclared,
           this, [this](const LayerDeclaration &decl) {
             QString err;
-            if (!m_layerSvc->declare(decl, &err)) {
+            if (!m_impl->m_layerSvc->declare(decl, &err)) {
               const QString text = tr("层位未能上图：%1").arg(err.isEmpty() ? decl.layerId : err);
               if (statusBar()) statusBar()->showMessage(text, 8000);
               PaleoNotify::warning(this, tr("层位上图失败"), text);
@@ -646,18 +647,18 @@ void PaleoMainWindow::buildPageDocks()
           });
   // goal/attr-volume — 时间切片属性层树条目（诚实栅格 URI）→ 上图；
   // 属性体扫描完成 → 3D 体视喂入（三槽切片 + 堆叠层体渲染）。
-  connect(m_seismicSectionDock,
+  connect(m_impl->m_seismicSectionDock,
           &seismic::SeismicSectionDockWidget::timeSliceAttrLayerReady, this,
           [this](const LayerDeclaration &decl) {
             QString err;
-            if (!m_layerSvc->declare(decl, &err)) {
+            if (!m_impl->m_layerSvc->declare(decl, &err)) {
               const QString text = tr("时间切片未能上图：%1").arg(err.isEmpty() ? decl.layerId : err);
               if (statusBar()) statusBar()->showMessage(text, 8000);
               PaleoNotify::warning(this, tr("时间切片上图失败"), text);
             } else if (statusBar())
               statusBar()->showMessage(tr("时间切片属性已上图：%1").arg(decl.title), 8000);
           });
-  connect(m_seismicSectionDock,
+  connect(m_impl->m_seismicSectionDock,
           &seismic::SeismicSectionDockWidget::attrVolumeReady, this,
           [this](const seismic::SeismicTaskService::AttributeVolumePreview &preview,
                  bool ok, const QString &message) {
@@ -665,20 +666,20 @@ void PaleoMainWindow::buildPageDocks()
           });
 
   // ---- 连井剖面 dock（地层对比图件；默认隐藏，显隐随页规则同底栏）----
-  m_wellSectionDock = new PaleoDockWidget(tr("连井剖面"), this);
-  m_wellSectionDock->setObjectName(QStringLiteral("wellSectionDock"));
-  m_wellSectionPanel = new WellSectionPanel(m_selection, m_wellSectionDock);
-  m_wellSectionPanel->setObjectName(QStringLiteral("wellSectionPanel"));
-  m_wellSectionDock->setWidget(m_wellSectionPanel);
-  addDockWidget(Qt::BottomDockWidgetArea, m_wellSectionDock);
-  m_wellSectionDock->setUserWantsVisible(false);
-  m_wellSectionDock->setProgrammaticVisible(false);
+  m_impl->m_wellSectionDock = new PaleoDockWidget(tr("连井剖面"), this);
+  m_impl->m_wellSectionDock->setObjectName(QStringLiteral("wellSectionDock"));
+  m_impl->m_wellSectionPanel = new WellSectionPanel(m_impl->m_selection, m_impl->m_wellSectionDock);
+  m_impl->m_wellSectionPanel->setObjectName(QStringLiteral("wellSectionPanel"));
+  m_impl->m_wellSectionDock->setWidget(m_impl->m_wellSectionPanel);
+  addDockWidget(Qt::BottomDockWidgetArea, m_impl->m_wellSectionDock);
+  m_impl->m_wellSectionDock->setUserWantsVisible(false);
+  m_impl->m_wellSectionDock->setProgrammaticVisible(false);
 
   // ---- seismic 3D viewport (workbench tab, no legacy QDockWidget) ----
-  m_seismic3dPanel = new seismic::Seismic3DViewPanel(this);
-  m_seismic3dPanel->setObjectName(QStringLiteral("seismic3dPanel"));
-  m_seismic3dPanel->setProperty("workspaceAllowFloatingPromotion", false); // W1-1: floating reparent resets the GL camera.
-  m_seismic3dPanel->hide();
+  m_impl->m_seismic3dPanel = new seismic::Seismic3DViewPanel(this);
+  m_impl->m_seismic3dPanel->setObjectName(QStringLiteral("seismic3dPanel"));
+  m_impl->m_seismic3dPanel->setProperty("workspaceAllowFloatingPromotion", false); // W1-1: floating reparent resets the GL camera.
+  m_impl->m_seismic3dPanel->hide();
 
   // ---- web shell dock (goal/webui-host): embed already-built web services.
   // Hidden by default; the WebViewPanel inside is lazily constructed on first
@@ -741,67 +742,67 @@ void PaleoMainWindow::buildPageDocks()
 }
 
 void PaleoMainWindow::buildVisualizationWorkspace() {
-  auto *visualizations = new QWidget(m_centerStack);
+  auto *visualizations = new QWidget(m_impl->m_centerStack);
   auto *visualLayout = new QVBoxLayout(visualizations);
   visualLayout->setContentsMargins(0, 0, 0, 0); visualLayout->setSpacing(0);
-  m_visualizationTabs = new QTabBar(visualizations);
-  m_visualizationTabs->setObjectName(QStringLiteral("visualizationTabs"));
-  m_visualizationTabs->setAccessibleName(tr("可视化视图"));
-  m_visualizationTabs->setDocumentMode(true);
-  m_visualizationTabs->setExpanding(false);
-  m_visualizationTabs->setUsesScrollButtons(true);
-  m_visualizationTabs->setTabsClosable(true);
+  m_impl->m_visualizationTabs = new QTabBar(visualizations);
+  m_impl->m_visualizationTabs->setObjectName(QStringLiteral("visualizationTabs"));
+  m_impl->m_visualizationTabs->setAccessibleName(tr("可视化视图"));
+  m_impl->m_visualizationTabs->setDocumentMode(true);
+  m_impl->m_visualizationTabs->setExpanding(false);
+  m_impl->m_visualizationTabs->setUsesScrollButtons(true);
+  m_impl->m_visualizationTabs->setTabsClosable(true);
   WorkspaceDockDocuments::Host host;
-  host.currentPage = [this] { return m_currentPage; };
+  host.currentPage = [this] { return m_impl->m_currentPage; };
   host.showPage = [this](const QString &pageId) { showPage(pageId); };
   host.showStartup = [this] { showStartup(); };
   // W4：预览页是中央文档——没有工厂的 preview:<页键> 交给预览组件开，关标签前问未保存 TOP。
   host.canOpenDocument = [this](const QString &id) {
-    return m_previewTabs && m_previewTabs->canRestoreDocumentById(id);
+    return m_impl->m_previewTabs && m_impl->m_previewTabs->canRestoreDocumentById(id);
   };
-  host.openDocument = [this](const QString &id) { return m_previewTabs && m_previewTabs->openDocumentById(id); };
-  host.mayClose = [this](const QString &id) { return !m_previewTabs || m_previewTabs->mayCloseDocument(id); };
+  host.openDocument = [this](const QString &id) { return m_impl->m_previewTabs && m_impl->m_previewTabs->openDocumentById(id); };
+  host.mayClose = [this](const QString &id) { return !m_impl->m_previewTabs || m_impl->m_previewTabs->mayCloseDocument(id); };
   wireWellSectionDocumentHost(host); // #1650/#1660：well_section:<id> 会话恢复 + 脏标签关闭否决
   wireExtraDocumentHosts(host);
-  m_workspaceDocuments = new WorkspaceDockDocuments(m_visualizationTabs, m_workspaceStack, host);
-  if (m_previewTabs) m_previewTabs->setWorkspaceDocuments(m_workspaceDocuments);
-  connect(m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this,
+  m_impl->m_workspaceDocuments = new WorkspaceDockDocuments(m_impl->m_visualizationTabs, m_impl->m_workspaceStack, host);
+  if (m_impl->m_previewTabs) m_impl->m_previewTabs->setWorkspaceDocuments(m_impl->m_workspaceDocuments);
+  connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this,
           [this](const QString &id) {
     if (id != QStringLiteral("seismicSectionDock") && id != QStringLiteral("seismic3dDock"))
       return;
     QTimer::singleShot(0, this, [this, id] {
-      if (!m_projectSvc || m_projectSvc->isOpening() || m_projectSvc->projectPath().isEmpty() ||
-          !m_workspaceDocuments || m_workspaceDocuments->currentDocumentId() != id)
+      if (!m_impl->m_projectSvc || m_impl->m_projectSvc->isOpening() || m_impl->m_projectSvc->projectPath().isEmpty() ||
+          !m_impl->m_workspaceDocuments || m_impl->m_workspaceDocuments->currentDocumentId() != id)
         return;
       if (id == QStringLiteral("seismic3dDock")) {
-        if (m_seismic3dPanel && !m_seismic3dPanel->volume())
+        if (m_impl->m_seismic3dPanel && !m_impl->m_seismic3dPanel->volume())
           syncSeismicVolumeToDocks(false);
-      } else if (m_seismicSectionDock && !m_seismicSectionDock->volume()) {
+      } else if (m_impl->m_seismicSectionDock && !m_impl->m_seismicSectionDock->volume()) {
         syncSeismicVolumeToDocks(false);
       }
     });
   });
-  connect(m_workspaceDocuments, &WorkspaceDockDocuments::documentUserActivated, this,
+  connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::documentUserActivated, this,
           [this](const QString &id) {
     if (id == QStringLiteral("seismicSectionDock") || id == QStringLiteral("seismic3dDock"))
       syncSeismicVolumeToDocks(true); // 用户明确点击：允许加载 >2GB 体
   });
-  installWorkspaceFocus(this, m_visualizationTabs, visualLayout);
-  connect(m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this,
+  installWorkspaceFocus(this, m_impl->m_visualizationTabs, visualLayout);
+  connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this,
           [this](const QString &) { syncWorkspaceContextBar(); });
-  connect(m_visualizationTabs, &QTabBar::currentChanged, this,
+  connect(m_impl->m_visualizationTabs, &QTabBar::currentChanged, this,
           [this](int) { syncWorkspaceContextBar(); });
   syncWorkspaceContextBar();
   setupWorkspaceDockHost(visualizations, visualLayout);
-  m_centerStack->addWidget(visualizations);
+  m_impl->m_centerStack->addWidget(visualizations);
 
-  if (m_stratigraphy) {
-  m_stratigraphyPage = new StratigraphyPage(m_stratigraphy, m_workspaceStack);
-  connect(m_stratigraphy, &StratigraphyWorkflow::classificationChanged, this, [this](const QStringList &horizons) {
+  if (m_impl->m_stratigraphy) {
+  m_impl->m_stratigraphyPage = new StratigraphyPage(m_impl->m_stratigraphy, m_impl->m_workspaceStack);
+  connect(m_impl->m_stratigraphy, &StratigraphyWorkflow::classificationChanged, this, [this](const QStringList &horizons) {
     if (auto *chips = findChild<HorizonChipBar *>()) chips->reloadHorizons();
-    if (m_subIntervalSelectorBar) {
-      const QString dir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
-      m_subIntervalSelectorBar->reloadFromProject(dir, horizons);
+    if (m_impl->m_subIntervalSelectorBar) {
+      const QString dir = m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
+      m_impl->m_subIntervalSelectorBar->reloadFromProject(dir, horizons);
     }
     // horizonCombo：历史兼容刷新名单；分析身份走 SubIntervalSelectorBar → UnitSelection。
     auto *constraint = findChild<ConstraintPage *>();
@@ -811,38 +812,38 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
       if (horizons.contains(selected)) combo->setCurrentText(selected);
     }
     if (constraint) constraint->setHorizons(horizons);
-    if (m_selection && !horizons.isEmpty() && !horizons.contains(m_selection->activeHorizon())) {
-      if (m_layerSvc)
+    if (m_impl->m_selection && !horizons.isEmpty() && !horizons.contains(m_impl->m_selection->activeHorizon())) {
+      if (m_impl->m_layerSvc)
       {
-        m_layerSvc->setActiveHorizon(horizons.first());
-        if (m_layerSvc->activeHorizon() == horizons.first())
-          m_selection->setActiveHorizon(horizons.first());
+        m_impl->m_layerSvc->setActiveHorizon(horizons.first());
+        if (m_impl->m_layerSvc->activeHorizon() == horizons.first())
+          m_impl->m_selection->setActiveHorizon(horizons.first());
       }
       else
-        m_selection->setActiveHorizon(horizons.first());
+        m_impl->m_selection->setActiveHorizon(horizons.first());
     }
   });
-  m_workspaceStack->addWidget(m_stratigraphyPage);
-  if (m_projectSvc) {
-    connect(m_projectSvc, &QgisProjectService::projectOpened, this, [this](const QString &path) {
+  m_impl->m_workspaceStack->addWidget(m_impl->m_stratigraphyPage);
+  if (m_impl->m_projectSvc) {
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this, [this](const QString &path) {
       const QString dir = QFileInfo(path).absolutePath();
-      m_stratigraphy->setProject(dir, m_projectSvc->isReadOnly());
+      m_impl->m_stratigraphy->setProject(dir, m_impl->m_projectSvc->isReadOnly());
     });
-    connect(m_projectSvc, &QgisProjectService::projectAboutToClose, this, [this] {
-      m_stratigraphy->setProject({}, false);
-      if (m_subIntervalSelectorBar)
-        m_subIntervalSelectorBar->reloadFromProject({}, {});
-      if (m_workspaceDocuments && !m_projectSvc->projectPath().isEmpty()) {
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectAboutToClose, this, [this] {
+      m_impl->m_stratigraphy->setProject({}, false);
+      if (m_impl->m_subIntervalSelectorBar)
+        m_impl->m_subIntervalSelectorBar->reloadFromProject({}, {});
+      if (m_impl->m_workspaceDocuments && !m_impl->m_projectSvc->projectPath().isEmpty()) {
         QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
-        saveViewSession(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveSession(),
+        saveViewSession(s, m_impl->m_projectSvc->projectPath(), m_impl->m_workspaceDocuments->saveSession(),
                         readRecentProjects());
       }
-      m_workspaceDocuments->closeAll();
+      m_impl->m_workspaceDocuments->closeAll();
     }); }
   } else {
-    auto *ph = new QWidget(m_workspaceStack); ph->setObjectName(QStringLiteral("stratigraphyUnavailablePlaceholder"));
+    auto *ph = new QWidget(m_impl->m_workspaceStack); ph->setObjectName(QStringLiteral("stratigraphyUnavailablePlaceholder"));
     PaleoTheme::styleSurfaceContainer(ph, PaleoTheme::SurfaceRole::Surface);
-    (new QVBoxLayout(ph))->addWidget(new QLabel(tr("地层对比工作流未初始化"), ph), 1, Qt::AlignCenter); m_workspaceStack->addWidget(ph);
+    (new QVBoxLayout(ph))->addWidget(new QLabel(tr("地层对比工作流未初始化"), ph), 1, Qt::AlignCenter); m_impl->m_workspaceStack->addWidget(ph);
   }
 }
 
@@ -856,32 +857,32 @@ void PaleoMainWindow::saveWindowState()
   QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
   s.setValue(QStringLiteral("ui/layout/schemaVersion"), kWorkspaceLayoutSchemaVersion);
   s.setValue(QStringLiteral("windowGeometry"), saveGeometry());
-  auto intent = m_dockManager->captureIntent();
+  auto intent = m_impl->m_dockManager->captureIntent();
   intent.insert(QStringLiteral("inspectorBeforeAgent"), paleo::mainwindow_internal::inspectorPrecedesAgent(this));
   s.setValue(QStringLiteral("windowState"), saveState());
   s.setValue(QStringLiteral("windowDockIntent"), intent);
   // lastPage 不再写入：#565 起恢复侧固定打开工区看板（读取已删，写即死写）。
-  if (m_workspaceDocuments && m_projectSvc && !m_projectSvc->projectPath().isEmpty()) {
-    saveViewSession(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveSession(), readRecentProjects());
-    saveViewDockLayout(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveDockLayout(), readRecentProjects());
+  if (m_impl->m_workspaceDocuments && m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty()) {
+    saveViewSession(s, m_impl->m_projectSvc->projectPath(), m_impl->m_workspaceDocuments->saveSession(), readRecentProjects());
+    saveViewDockLayout(s, m_impl->m_projectSvc->projectPath(), m_impl->m_workspaceDocuments->saveDockLayout(), readRecentProjects());
   }
 }
 
 int PaleoMainWindow::restoreViewSession(quint64 openedSession)
 {
-  if (!m_workspaceDocuments || !m_projectSvc) return 0;
-  const QString path = m_projectSvc->projectPath();
+  if (!m_impl->m_workspaceDocuments || !m_impl->m_projectSvc) return 0;
+  const QString path = m_impl->m_projectSvc->projectPath();
   // 工程已经切走或关掉：什么都不做。
-  if (m_projectSvc->sessionId() != openedSession || path.isEmpty()) return 0;
+  if (m_impl->m_projectSvc->sessionId() != openedSession || path.isEmpty()) return 0;
   QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
   const auto session = loadViewSession(s, path);
   // 新工程会话：上一工程的自动装载记账不得让恢复路径跳过体同步。
-  m_seismicAutoLoadedPaths.clear();
-  const int n = m_workspaceDocuments->restoreSession(session, {}, [this, openedSession] {
-    return !m_projectSvc || m_projectSvc->sessionId() != openedSession || m_projectSvc->isOpening();
+  m_impl->m_seismicAutoLoadedPaths.clear();
+  const int n = m_impl->m_workspaceDocuments->restoreSession(session, {}, [this, openedSession] {
+    return !m_impl->m_projectSvc || m_impl->m_projectSvc->sessionId() != openedSession || m_impl->m_projectSvc->isOpening();
   });
   if (const QByteArray dl = loadViewDockLayout(s, path); !dl.isEmpty())
-    m_workspaceDocuments->restoreDockLayout(dl);
+    m_impl->m_workspaceDocuments->restoreDockLayout(dl);
   return n;
 }
 
@@ -904,7 +905,7 @@ void PaleoMainWindow::restoreWindowState()
   {
     // P3 upgrade: old dock positions are not converted — reset once while keeping open views.
     const int width = PaleoTheme::tokens().spacingLg * 9;
-    resizeDocks({m_leftDock, m_dataListDock}, {width, width}, Qt::Horizontal);
+    resizeDocks({m_impl->m_leftDock, m_impl->m_dataListDock}, {width, width}, Qt::Horizontal);
     s.remove(QStringLiteral("ui/workspace/dockLayout"));
     s.setValue(QStringLiteral("ui/layout/schemaVersion"), kWorkspaceLayoutSchemaVersion);
   }
@@ -915,16 +916,16 @@ void PaleoMainWindow::restoreWindowState()
     if (hasIntent)
       intent = s.value(QStringLiteral("windowDockIntent")).toMap();
     else
-      m_rightDock->setUserWantsVisible(true); // 原版有布局、无意愿键时的参数面板默认值
+      m_impl->m_rightDock->setUserWantsVisible(true); // 原版有布局、无意愿键时的参数面板默认值
     setProperty("inspectorBeforeAgent", intent.value(QStringLiteral("inspectorBeforeAgent")).toBool());
-    if (!m_dockManager->restoreLayout(state, hasIntent ? &intent : nullptr)) {
-      m_dockManager->restoreDefaultLayout();
+    if (!m_impl->m_dockManager->restoreLayout(state, hasIntent ? &intent : nullptr)) {
+      m_impl->m_dockManager->restoreDefaultLayout();
       statusBar()->showMessage(tr("窗口布局无法读取，已恢复默认布局。"), 8000);
     }
   }
   else {
     const int width = PaleoTheme::tokens().spacingLg * 9;
-    resizeDocks({m_leftDock, m_dataListDock}, {width, width}, Qt::Horizontal);
+    resizeDocks({m_impl->m_leftDock, m_impl->m_dataListDock}, {width, width}, Qt::Horizontal);
   }
   // Page restore happens in onProjectOpened (a page without a project is empty).
 }
@@ -936,34 +937,34 @@ void PaleoMainWindow::setRegistrationWorkflow(RegistrationWorkflow *workflow)
 {
   // #973 批3：接线只在本 setter 打一次。重复注入先摘旧实例发往本窗的
   // 全部接线再重接（防御双连；生产/测试装配只调一次）。
-  if (m_registrationWf == workflow)
+  if (m_impl->m_registrationWf == workflow)
     return;
-  if (m_registrationWf)
-    m_registrationWf->disconnect(this);
-  m_registrationWf = workflow;
-  if (!m_registrationWf)
+  if (m_impl->m_registrationWf)
+    m_impl->m_registrationWf->disconnect(this);
+  m_impl->m_registrationWf = workflow;
+  if (!m_impl->m_registrationWf)
     return;
   // W3：编排在 workflow/registration（catalog 写 + 图层实例化 + 计数）；
   // 壳只接信号做状态栏文案/画布水印/zoomToLayer。
-  connect(m_registrationWf, &RegistrationWorkflow::registrationFailed, this,
+  connect(m_impl->m_registrationWf, &RegistrationWorkflow::registrationFailed, this,
           [this](const QString &text) {
             if (statusBar())
               statusBar()->showMessage(text, 8000);
             QgsMessageLog::logMessage(text, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
           });
-  connect(m_registrationWf, &RegistrationWorkflow::provisionalRegistered, this,
+  connect(m_impl->m_registrationWf, &RegistrationWorkflow::provisionalRegistered, this,
           [this](const QString &layerId, const QString &title, int featureCount) {
-            if (m_canvasCtl)
-              m_canvasCtl->zoomToLayer(layerId);
+            if (m_impl->m_canvasCtl)
+              m_impl->m_canvasCtl->zoomToLayer(layerId);
             if (statusBar())
               statusBar()->showMessage(
                   tr("临时配准已上图：%1 · %2 个要素（手工仿射，非权威坐标）").arg(title).arg(featureCount), 8000);
           });
-  connect(m_registrationWf, &RegistrationWorkflow::provisionalLayerCountChanged, this,
+  connect(m_impl->m_registrationWf, &RegistrationWorkflow::provisionalLayerCountChanged, this,
           [this](int n) {
-            m_provisionalLayers = n; // 单向锁存语义原样（计数只增）
-            if (m_decorMgr)
-              m_decorMgr->setWatermarkEnabled(n > 0);
+            m_impl->m_provisionalLayers = n; // 单向锁存语义原样（计数只增）
+            if (m_impl->m_decorMgr)
+              m_impl->m_decorMgr->setWatermarkEnabled(n > 0);
           });
 }
 
@@ -972,11 +973,11 @@ void PaleoMainWindow::applyProvisionalRegistration(const QString &assetId,
 {
   // #973 批3：workflow 归组装根（setRegistrationWorkflow 注入）。未注入是
   // 装配缺口——状态栏明确失败，不再隐式自建。
-  if (!m_registrationWf)
+  if (!m_impl->m_registrationWf)
   {
     if (statusBar())
       statusBar()->showMessage(tr("临时配准服务未注入，无法应用临时配准"), 8000);
     return;
   }
-  m_registrationWf->applyProvisionalRegistration(assetId, params);
+  m_impl->m_registrationWf->applyProvisionalRegistration(assetId, params);
 }

@@ -3,6 +3,7 @@
 // 原生地层对比页的中央面与 dock 显隐编排）、地层对比页进出时的 dock
 // 保存/恢复、任务驱动的底栏自动露出。自本体移入，逻辑逐行保持。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "ui/chrome/workbenchshell.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "workspacedockdocuments.h"
@@ -62,16 +63,16 @@ QString taskStageLabel(const QString &stage)
 
 void PaleoMainWindow::refreshSubIntervalProjectResults()
 {
-  if (m_subIntervalSelectorBar) m_subIntervalSelectorBar->refreshProjectResults();
+  if (m_impl->m_subIntervalSelectorBar) m_impl->m_subIntervalSelectorBar->refreshProjectResults();
 }
 
 void PaleoMainWindow::setWellCompositePanelConfigurator(
     const std::function<void(WellComposite::WellCompositePanel *)> &configurator)
 {
-  if (!m_previewTabs) return;
-  m_previewTabs->setWellCompositePanelConfigurator(
+  if (!m_impl->m_previewTabs) return;
+  m_impl->m_previewTabs->setWellCompositePanelConfigurator(
       [this, configurator](WellComposite::WellCompositePanel *panel) {
-        if (panel && m_wellCompositeDerivedSink) m_wellCompositeDerivedSink->watchPanel(panel);
+        if (panel && m_impl->m_wellCompositeDerivedSink) m_impl->m_wellCompositeDerivedSink->watchPanel(panel);
         if (configurator) configurator(panel);
       });
 }
@@ -208,30 +209,30 @@ void PaleoMainWindow::showPage(const QString &pageId)
     qWarning() << "PaleoMainWindow::showPage — unknown page id:" << pageId;
     return;
   }
-  if (pageId != QLatin1String("data") && m_previewMaximized)
-    if (auto *button = m_previewTabs->findChild<QToolButton *>(QStringLiteral("previewMaxButton")))
+  if (pageId != QLatin1String("data") && m_impl->m_previewMaximized)
+    if (auto *button = m_impl->m_previewTabs->findChild<QToolButton *>(QStringLiteral("previewMaxButton")))
       button->setChecked(false);
   auto *agent = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
       this, QStringLiteral("aiAgentDock"));
   const bool agentInFront = agent && !agent->visibleRegion().isEmpty();
   const bool inspectorFirst = paleo::mainwindow_internal::inspectorPrecedesAgent(this);
-  const bool leavingCorrelation = m_currentPage == QLatin1String("correlation") &&
-                                  pageId != m_currentPage;
-  m_currentPage = pageId;
+  const bool leavingCorrelation = m_impl->m_currentPage == QLatin1String("correlation") &&
+                                  pageId != m_impl->m_currentPage;
+  m_impl->m_currentPage = pageId;
   bool toMap = true;
-  if (m_workspaceDocuments) {
+  if (m_impl->m_workspaceDocuments) {
     // W4（D6）：数据管理页没有固定面——中央区保持当前文档；当前是别的面或标签条为空时退回地图。
     const bool dataPage = pageId == QLatin1String("data");
-    const QString current = m_workspaceDocuments->currentSurface();
-    toMap = !dataPage || m_workspaceDocuments->count() == 0 ||
+    const QString current = m_impl->m_workspaceDocuments->currentSurface();
+    toMap = !dataPage || m_impl->m_workspaceDocuments->count() == 0 ||
             (!current.isEmpty() && current != QLatin1String("compose"));
     const QString surface = pageId == QLatin1String("correlation") ? QStringLiteral("correlation")
                                                                    : QStringLiteral("compose");
     const QString title = surface == QLatin1String("correlation") ? tr("地层对比") : tr("QGIS 视图");
     if (toMap)
-      m_workspaceDocuments->showSurface(surface, dataPage ? QStringLiteral("compose") : pageId, title,
+      m_impl->m_workspaceDocuments->showSurface(surface, dataPage ? QStringLiteral("compose") : pageId, title,
                                         tr("QGIS 视图"),
-                                        m_projectSvc && !m_projectSvc->projectPath().isEmpty());
+                                        m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty());
   }
   // 编图过程不必需预先填写解释说明（解释可后台自动生成，非阻断步骤）。
 
@@ -239,8 +240,8 @@ void PaleoMainWindow::showPage(const QString &pageId)
   if (auto *host = findChild<QWidget *>(QStringLiteral("rightPanelHost")))
     if (auto *stack = qobject_cast<QStackedLayout *>(host->layout()))
       stack->setCurrentIndex(idx);
-  if (m_rightDock)
-    m_rightDock->setWindowTitle(pageDockTitles().at(idx));
+  if (m_impl->m_rightDock)
+    m_impl->m_rightDock->setWindowTitle(pageDockTitles().at(idx));
 
   // ---- m2(D): 页面图层档案——切到编图页即应用该页档案（数据页 no-op）。
   // 档案表在 QgisLayerProfileService（predict/constraint/compose/validate）。
@@ -248,32 +249,32 @@ void PaleoMainWindow::showPage(const QString &pageId)
 
   // A workflow step implies the workspace: leave the startup page once a
   // project exists (with no project the startup page stays — nothing to show).
-  if (m_centerStack && m_centerStack->currentIndex() == 0 && m_projectSvc &&
-      !m_projectSvc->projectPath().isEmpty())
-    m_centerStack->setCurrentIndex(1);
+  if (m_impl->m_centerStack && m_impl->m_centerStack->currentIndex() == 0 && m_impl->m_projectSvc &&
+      !m_impl->m_projectSvc->projectPath().isEmpty())
+    m_impl->m_centerStack->setCurrentIndex(1);
 
   // 数据管理页是列表面（数据列表 + 中央预览文档），其余四页是画布面。井上
   // 图层状态不受影响——回到画布页照常看图。W4：数据页的中央区由文档类决定
   //（当前文档或地图），这里不再切到预览组件。
-  if (m_workspaceStack &&
+  if (m_impl->m_workspaceStack &&
       (pageId != QLatin1String("data") || toMap ||
-       (m_workspaceDocuments && m_workspaceDocuments->currentSurface() == QLatin1String("compose"))))
-    m_workspaceStack->setCurrentIndex(pageId == QLatin1String("correlation") ? 2 : 0);
+       (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->currentSurface() == QLatin1String("compose"))))
+    m_impl->m_workspaceStack->setCurrentIndex(pageId == QLatin1String("correlation") ? 2 : 0);
 
-  if (m_projectSvc && !m_projectSvc->projectPath().isEmpty() && kEditingToolPages.contains(pageId))
+  if (m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty() && kEditingToolPages.contains(pageId))
     prepareMappingReferenceDock();
   paleo::mainwindow_internal::applyPageDockPolicy(
-      pageId, {m_leftDock, m_dataListDock, m_wellSectionDock,
-               m_previewMaximized, m_rightDock, m_inspectorDock}, this);
+      pageId, {m_impl->m_leftDock, m_impl->m_dataListDock, m_impl->m_wellSectionDock,
+               m_impl->m_previewMaximized, m_impl->m_rightDock, m_impl->m_inspectorDock}, this);
 
   if (pageId == QLatin1String("correlation"))
   {
-    m_centerStack->setCurrentIndex(1); // 显示原生地层对比视图（停靠栏保留用户意愿，全屏专注统一走 F8）
+    m_impl->m_centerStack->setCurrentIndex(1); // 显示原生地层对比视图（停靠栏保留用户意愿，全屏专注统一走 F8）
     // Native correlation shares the current Paleo project. No external process.
   }
-  else if (leavingCorrelation && (!m_projectSvc || m_projectSvc->projectPath().isEmpty()) &&
-           m_centerStack && m_centerStack->currentIndex() != 0)
-    m_centerStack->setCurrentIndex(0);
+  else if (leavingCorrelation && (!m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty()) &&
+           m_impl->m_centerStack && m_impl->m_centerStack->currentIndex() != 0)
+    m_impl->m_centerStack->setCurrentIndex(0);
 
   // 图层平台：页面档案——不同页面激活不同图层组（QgsMapThemeCollection，
   // data 页 no-op）。本函数前段 applyCurrentPageProfile() 已按 m_currentPage
@@ -282,24 +283,24 @@ void PaleoMainWindow::showPage(const QString &pageId)
 
   // 编图链三页的图层列表必须带测井基础图层（存在才物化；2026-10-10 用户
   // 要求）。覆盖首预测落盘后与跨工程重开两种时机。
-  if (m_workbench && (pageId == QLatin1String("predict") ||
+  if (m_impl->m_workbench && (pageId == QLatin1String("predict") ||
                       pageId == QLatin1String("constraint") ||
                       pageId == QLatin1String("compose")))
-    m_workbench->ensureWellBaseLayers();
+    m_impl->m_workbench->ensureWellBaseLayers();
 
   // 页作用域工具面：编辑命令组只在编图链三页的 ribbon 里。落到非编辑页
   // 时停用活动画布工具——各工具 deactivate() 统一发 abort 信号，约束捕获/
   // 编辑会话经 owner 的 abort 路径拆台（等价 §42.15 的 Esc）。
-  if (!kEditingToolPages.contains(pageId) && m_canvasCtl)
-    m_canvasCtl->deactivateTool();
-  if (!m_rightDock->isHidden() && tabifiedDockWidgets(m_rightDock).contains(agent)) {
-    if (inspectorFirst) m_rightDock->raise();
+  if (!kEditingToolPages.contains(pageId) && m_impl->m_canvasCtl)
+    m_impl->m_canvasCtl->deactivateTool();
+  if (!m_impl->m_rightDock->isHidden() && tabifiedDockWidgets(m_impl->m_rightDock).contains(agent)) {
+    if (inspectorFirst) m_impl->m_rightDock->raise();
     else if (agentInFront) agent->raise();
     setProperty("inspectorBeforeAgent", false);
   }
-  if (m_workbenchShell) {
-    m_workbenchShell->setStartupMode(false);
-    m_workbenchShell->selectModule(pageId);
+  if (m_impl->m_workbenchShell) {
+    m_impl->m_workbenchShell->setStartupMode(false);
+    m_impl->m_workbenchShell->selectModule(pageId);
     syncWorkspaceContextBar();
     syncWorkbenchShellState();
   }
@@ -311,8 +312,8 @@ void PaleoMainWindow::syncTaskStatus()
   if (!status) return;
   QStringList details;
   QString stage;
-  if (m_taskSvc) {
-    for (const PaleoTask *task : m_taskSvc->tasks()) {
+  if (m_impl->m_taskSvc) {
+    for (const PaleoTask *task : m_impl->m_taskSvc->tasks()) {
       if (!task->running() || task->quiet()) continue;
       const QString progress = task->stagePercent() >= 0
           ? tr("%1%").arg(task->stagePercent()) : QString();
@@ -335,17 +336,17 @@ void PaleoMainWindow::showStartup()
   setProperty("inspectorBeforeAgent", paleo::mainwindow_internal::inspectorPrecedesAgent(this));
   // 只读工程（另一实例持锁打开）回起始页不得重置只读态——现取 store 真源，
   // 否则编辑工具条重新点亮、进入最终无法保存的编辑会话。
-  setProjectReadOnly(m_projectStore && m_projectStore->isReadOnly());
-  m_currentPage = QStringLiteral("startup");
-  if (m_leftDock) m_leftDock->setProgrammaticVisible(false);
-  if (m_rightDock) m_rightDock->setProgrammaticVisible(false);
-  if (m_inspectorDock) m_inspectorDock->setProgrammaticVisible(false);
-  if (m_dataListDock)
-    m_dataListDock->setProgrammaticVisible(false);
-  if (m_centerStack)
-    m_centerStack->setCurrentIndex(0);
-  if (m_workbenchShell) {
-    m_workbenchShell->setStartupMode(true);
+  setProjectReadOnly(m_impl->m_projectStore && m_impl->m_projectStore->isReadOnly());
+  m_impl->m_currentPage = QStringLiteral("startup");
+  if (m_impl->m_leftDock) m_impl->m_leftDock->setProgrammaticVisible(false);
+  if (m_impl->m_rightDock) m_impl->m_rightDock->setProgrammaticVisible(false);
+  if (m_impl->m_inspectorDock) m_impl->m_inspectorDock->setProgrammaticVisible(false);
+  if (m_impl->m_dataListDock)
+    m_impl->m_dataListDock->setProgrammaticVisible(false);
+  if (m_impl->m_centerStack)
+    m_impl->m_centerStack->setCurrentIndex(0);
+  if (m_impl->m_workbenchShell) {
+    m_impl->m_workbenchShell->setStartupMode(true);
     syncWorkbenchShellState();
   }
 }

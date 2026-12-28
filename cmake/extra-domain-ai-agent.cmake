@@ -74,9 +74,7 @@ endif()
 target_link_libraries(paleo_workflow INTERFACE paleo_workflow_tile)
 
 # 视图层：助手 dock + 配置对话框（方向62）+ 工具结果结构化视图（方向93）。
-target_sources(paleo_ui_shell_obj PRIVATE
-  src/ui/paleomainwindow_agentimport.cpp
-)
+# PR-3.2: paleomainwindow_agentimport.cpp -> paleo_ui_shell_agent_obj
 
 # ---- 测试 ----
 # 刻意不走 ORT 门：异步路由/降级语义用桩 LocalPredictor 即可覆盖，
@@ -899,8 +897,7 @@ target_sources(paleo_ai_obj PRIVATE
 # P3e：capability 源已迁 paleo_workflow_capability
 target_sources(paleo_qgis_map_obj PRIVATE
   src/qgis/agentmapnavigation.cpp)
-target_sources(paleo_ui_shell_obj PRIVATE
-  src/ui/paleomainwindow_agent_navigation.cpp)
+# PR-3.2: paleomainwindow_agent_navigation.cpp -> paleo_ui_shell_agent_obj
 target_sources(paleo_app_obj PRIVATE
   src/app/agentnavigationwiring.cpp)
 # 导航原子覆盖真实选择总线/主画布/预览页与 runner 分派：链 paleo_ui +

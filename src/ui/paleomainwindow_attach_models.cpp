@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_models — 属性建模/相图/时深转换接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "workspacedockdocuments.h"
 #include "../services/previewdoc.h"
 #include "paleomainwindow_runners.h" // #558：PropModel/FaciesMapping RunState（runner/job/computed 完整类型）
@@ -42,10 +43,10 @@
 // ---------------------------------------------------------------------------
 void PaleoMainWindow::attachDepthConversion(DepthConversionWorkflow *depth)
 {
-  m_depthWf = depth;
-  if (!depth || !m_layerPanel)
+  m_impl->m_depthWf = depth;
+  if (!depth || !m_impl->m_layerPanel)
     return;
-  connect(m_layerPanel, &LayerTreePanel::depthConversionRequested, this,
+  connect(m_impl->m_layerPanel, &LayerTreePanel::depthConversionRequested, this,
           [this, depth](const QString &layerId) {
     const auto status = [this](const QString &text, bool warn) {
       paleo::qgis::logMessage(text, QStringLiteral("Paleo"),
@@ -54,13 +55,13 @@ void PaleoMainWindow::attachDepthConversion(DepthConversionWorkflow *depth)
         statusBar()->showMessage(text, 8000);
     };
     const QString horizon = layerId.mid(QStringLiteral("horizon.").size());
-    if (!m_layerSvc)
+    if (!m_impl->m_layerSvc)
     {
       status(tr("层服务不可用——深度域转换未接线"), true);
       return;
     }
     QString timeRaster;
-    for (const LayerDeclaration &d : m_layerSvc->declared())
+    for (const LayerDeclaration &d : m_impl->m_layerSvc->declared())
       if (d.layerId == layerId)
         timeRaster = d.source;
     if (timeRaster.isEmpty())
@@ -106,26 +107,26 @@ void PaleoMainWindow::attachDepthConversion(DepthConversionWorkflow *depth)
 void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
 {
   if (wf)
-    m_faciesMappingWf = wf;
-  if (m_faciesMappingPanel)
+    m_impl->m_faciesMappingWf = wf;
+  if (m_impl->m_faciesMappingPanel)
     return;
 
-  m_faciesMappingPanel = new FaciesMappingPanel(this);
-  m_faciesMappingPanel->setObjectName(QStringLiteral("faciesMappingPanel"));
-  m_faciesMappingPanel->hide();
+  m_impl->m_faciesMappingPanel = new FaciesMappingPanel(this);
+  m_impl->m_faciesMappingPanel->setObjectName(QStringLiteral("faciesMappingPanel"));
+  m_impl->m_faciesMappingPanel->hide();
 
-  connect(m_faciesMappingPanel, &FaciesMappingPanel::cancelRequested, this, [this]() {
+  connect(m_impl->m_faciesMappingPanel, &FaciesMappingPanel::cancelRequested, this, [this]() {
     faciesMappingRun()->runner.requestCancel();
-    if (m_faciesMappingTask)
-      m_faciesMappingTask->requestCancel();
+    if (m_impl->m_faciesMappingTask)
+      m_impl->m_faciesMappingTask->requestCancel();
   });
 
   // QA 行点击 → 画布定位（问题逐条可定位；无画布时状态栏如实说明）。
-  connect(m_faciesMappingPanel, &FaciesMappingPanel::issueSelected, this,
+  connect(m_impl->m_faciesMappingPanel, &FaciesMappingPanel::issueSelected, this,
           [this](const QString &regionId, double x, double y) {
-            if (m_canvasCtl)
+            if (m_impl->m_canvasCtl)
             {
-              m_canvasCtl->zoomToPoint(x, y);
+              m_impl->m_canvasCtl->zoomToPoint(x, y);
               if (statusBar())
                 statusBar()->showMessage(tr("已定位到问题单元 %1").arg(regionId), 5000);
             }
@@ -137,15 +138,15 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
             }
           });
 
-  connect(m_faciesMappingPanel, &FaciesMappingPanel::generateRequested, this,
+  connect(m_impl->m_faciesMappingPanel, &FaciesMappingPanel::generateRequested, this,
           [this](const QString &horizon, double wellWeight, double factorWeight,
                  double predictionWeight, double assignThreshold, double minRegionArea,
                  double minIslandArea, double wellCoverageRadius) {
-            if (!m_faciesMappingWf || m_faciesMappingRunning || !m_faciesMappingPanel)
+            if (!m_impl->m_faciesMappingWf || m_impl->m_faciesMappingRunning || !m_impl->m_faciesMappingPanel)
               return;
             if (horizon.isEmpty())
             {
-              m_faciesMappingPanel->showResult(false, tr("需要层位"));
+              m_impl->m_faciesMappingPanel->showResult(false, tr("需要层位"));
               return;
             }
 
@@ -163,55 +164,55 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
               request.crsWkt = DataCatalog::localGridCrsWkt();
 
             // #1084：生产入口必须装配当前层位的井相柱；工作流不会伪造该输入。
-            DataCatalog *catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
-            const QString projectDir = m_projectSvc && !m_projectSvc->projectPath().isEmpty()
-                                           ? QFileInfo(m_projectSvc->projectPath()).absolutePath()
+            DataCatalog *catalog = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
+            const QString projectDir = m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty()
+                                           ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath()
                                            : QString();
             QString err;
-            if (!paleo::faciesmapping::assembleWellColumns(projectDir, m_layerSvc, catalog,
+            if (!paleo::faciesmapping::assembleWellColumns(projectDir, m_impl->m_layerSvc, catalog,
                                                                horizon, &request.wellColumns, &err))
             {
-              m_faciesMappingPanel->showResult(false, err);
+              m_impl->m_faciesMappingPanel->showResult(false, err);
               if (statusBar())
                 statusBar()->showMessage(tr("草稿相图失败：%1").arg(err), 8000);
               return;
             }
-            if (!m_faciesMappingWf->assembleConstraintInputs(&request, &err))
+            if (!m_impl->m_faciesMappingWf->assembleConstraintInputs(&request, &err))
             {
-              m_faciesMappingPanel->showResult(false, err);
+              m_impl->m_faciesMappingPanel->showResult(false, err);
               if (statusBar())
                 statusBar()->showMessage(tr("草稿相图失败：%1").arg(err), 8000);
               return;
             }
 
-            m_faciesMappingRunning = true;
-            m_faciesMappingPanel->setBusy(true);
-            const int runGeneration = m_faciesMappingGeneration;
-            if (m_taskSvc)
+            m_impl->m_faciesMappingRunning = true;
+            m_impl->m_faciesMappingPanel->setBusy(true);
+            const int runGeneration = m_impl->m_faciesMappingGeneration;
+            if (m_impl->m_taskSvc)
             {
               // JobRunner 三段式：compute 在任务池 worker，commit 回 owner 线程
               //（catalog 登记线程亲和由框架断言）。进度接 PaleoTask::changed 读
               // stagePercent()/stage()——不再把面板指针传进 worker（#163 形态）。
               // #1085 / #159：收尾接 jobCompleted（commit/drop 之后），不接
               // PaleoTask::finished，否则 UI 可能读到未登记结果。
-              faciesMappingRun()->runner.setTaskService(m_taskSvc);
+              faciesMappingRun()->runner.setTaskService(m_impl->m_taskSvc);
               faciesMappingRun()->job.reset();
-              m_faciesMappingTask = m_faciesMappingWf->startJob(
+              m_impl->m_faciesMappingTask = m_impl->m_faciesMappingWf->startJob(
                   faciesMappingRun()->runner, request, &faciesMappingRun()->job);
-              if (!m_faciesMappingTask)
+              if (!m_impl->m_faciesMappingTask)
               {
-                m_faciesMappingRunning = false;
-                m_faciesMappingPanel->showResult(
+                m_impl->m_faciesMappingRunning = false;
+                m_impl->m_faciesMappingPanel->showResult(
                     false, tr("无法启动草稿相图任务（输出准备失败或已有任务在进行）"));
                 if (statusBar())
                   statusBar()->showMessage(tr("草稿相图失败：无法启动任务"), 8000);
                 return;
               }
-              connect(m_faciesMappingTask.data(), &PaleoTask::changed, this,
+              connect(m_impl->m_faciesMappingTask.data(), &PaleoTask::changed, this,
                       [this] {
-                        if (PaleoTask *t = m_faciesMappingTask.data())
-                          if (m_faciesMappingPanel)
-                            m_faciesMappingPanel->updateProgress(t->stagePercent(),
+                        if (PaleoTask *t = m_impl->m_faciesMappingTask.data())
+                          if (m_impl->m_faciesMappingPanel)
+                            m_impl->m_faciesMappingPanel->updateProgress(t->stagePercent(),
                                                                  t->stage());
                       });
               connect(&faciesMappingRun()->runner, &paleo::jobs::JobRunnerBase::jobCompleted, this,
@@ -227,21 +228,21 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
             // 另先 runCompute 一次，把 QA 行留给 finishFaciesMappingRun。
             auto computed = FaciesMappingWorkflow::runCompute(
                 request, [this](double fraction, const QString &stage) {
-                  if (m_faciesMappingPanel)
-                    m_faciesMappingPanel->updateProgress(
+                  if (m_impl->m_faciesMappingPanel)
+                    m_impl->m_faciesMappingPanel->updateProgress(
                         static_cast<int>(fraction * 100.0), stage);
                   return true;
                 });
             if (!computed.ok)
             {
-              m_faciesMappingRunning = false;
-              m_faciesMappingPanel->showResult(false, computed.error);
+              m_impl->m_faciesMappingRunning = false;
+              m_impl->m_faciesMappingPanel->showResult(false, computed.error);
               return;
             }
-            if (!m_faciesMappingWf->run(request, &err))
+            if (!m_impl->m_faciesMappingWf->run(request, &err))
             {
-              m_faciesMappingRunning = false;
-              m_faciesMappingPanel->showResult(false, err);
+              m_impl->m_faciesMappingRunning = false;
+              m_impl->m_faciesMappingPanel->showResult(false, err);
               if (statusBar())
                 statusBar()->showMessage(tr("草稿相图失败：%1").arg(err), 8000);
               return;
@@ -254,32 +255,32 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
 
 void PaleoMainWindow::cancelFaciesMappingForProjectSwitch()
 {
-  ++m_faciesMappingGeneration;
-  if (m_faciesMappingRun)
-    m_faciesMappingRun->runner.requestCancel();
-  if (m_faciesMappingTask)
-    m_faciesMappingTask->requestCancel();
-  m_faciesMappingRunning = false;
-  if (m_faciesMappingRun)
-    m_faciesMappingRun->job.reset();
-  if (m_faciesMappingPanel)
+  ++m_impl->m_faciesMappingGeneration;
+  if (m_impl->m_faciesMappingRun)
+    m_impl->m_faciesMappingRun->runner.requestCancel();
+  if (m_impl->m_faciesMappingTask)
+    m_impl->m_faciesMappingTask->requestCancel();
+  m_impl->m_faciesMappingRunning = false;
+  if (m_impl->m_faciesMappingRun)
+    m_impl->m_faciesMappingRun->job.reset();
+  if (m_impl->m_faciesMappingPanel)
   {
-    m_faciesMappingPanel->setBusy(false);
-    m_faciesMappingPanel->setQaRows({});
-    m_faciesMappingPanel->setSummary(QString());
+    m_impl->m_faciesMappingPanel->setBusy(false);
+    m_impl->m_faciesMappingPanel->setQaRows({});
+    m_impl->m_faciesMappingPanel->setSummary(QString());
   }
 }
 
 void PaleoMainWindow::finishFaciesMappingRun(int runGeneration, bool committed)
 {
-  const bool stale = runGeneration != m_faciesMappingGeneration;
-  m_faciesMappingRunning = false;
+  const bool stale = runGeneration != m_impl->m_faciesMappingGeneration;
+  m_impl->m_faciesMappingRunning = false;
   const bool cancelled =
-      m_faciesMappingTask && m_faciesMappingTask->state() == PaleoTask::State::Cancelled;
-  m_faciesMappingTask = nullptr;
+      m_impl->m_faciesMappingTask && m_impl->m_faciesMappingTask->state() == PaleoTask::State::Cancelled;
+  m_impl->m_faciesMappingTask = nullptr;
   if (stale)
     return;
-  if (!m_faciesMappingPanel)
+  if (!m_impl->m_faciesMappingPanel)
     return;
 
   // 三段式 commit 段成功时结果已在 job 里回填；同步兜底路径由调用方先行
@@ -289,14 +290,14 @@ void PaleoMainWindow::finishFaciesMappingRun(int runGeneration, bool committed)
       faciesMappingRun()->job ? &faciesMappingRun()->job->computed : nullptr;
   if (cancelled)
   {
-    m_faciesMappingPanel->showResult(false, tr("已取消"));
+    m_impl->m_faciesMappingPanel->showResult(false, tr("已取消"));
     return;
   }
   if (!committed)
   {
     const QString why = computed && !computed->error.isEmpty() ? computed->error
                                                               : tr("草稿相图未提交");
-    m_faciesMappingPanel->showResult(false, why);
+    m_impl->m_faciesMappingPanel->showResult(false, why);
     if (statusBar())
       statusBar()->showMessage(tr("草稿相图失败：%1").arg(why), 8000);
     return;
@@ -304,7 +305,7 @@ void PaleoMainWindow::finishFaciesMappingRun(int runGeneration, bool committed)
   if (!computed || !computed->ok)
   {
     const QString why = computed ? computed->error : tr("无计算结果");
-    m_faciesMappingPanel->showResult(false, why);
+    m_impl->m_faciesMappingPanel->showResult(false, why);
     if (statusBar())
       statusBar()->showMessage(tr("草稿相图失败：%1").arg(why), 8000);
     return;
@@ -330,10 +331,10 @@ void PaleoMainWindow::finishFaciesMappingRun(int runGeneration, bool committed)
     row.y = issue.location.y;
     rows.append(row);
   }
-  m_faciesMappingPanel->setQaRows(rows);
+  m_impl->m_faciesMappingPanel->setQaRows(rows);
   const int regionCount = computed->extra.value(QStringLiteral("region_count")).toInt();
   const int issues = static_cast<int>(computed->qaIssues.size());
-  m_faciesMappingPanel->showResult(
+  m_impl->m_faciesMappingPanel->showResult(
       true, tr("草稿相图完成：%1 个单元 · %2 条 QA 问题").arg(regionCount).arg(issues));
   if (statusBar())
     statusBar()->showMessage(
@@ -345,79 +346,79 @@ void PaleoMainWindow::finishFaciesMappingRun(int runGeneration, bool committed)
 // 本文件是唯一展开点）。
 PropModelRunState *PaleoMainWindow::propModelRun()
 {
-  if (!m_propModelRun)
-    m_propModelRun = new PropModelRunState(this);
-  return m_propModelRun;
+  if (!m_impl->m_propModelRun)
+    m_impl->m_propModelRun = new PropModelRunState(this);
+  return m_impl->m_propModelRun;
 }
 
 FaciesMappingRunState *PaleoMainWindow::faciesMappingRun()
 {
-  if (!m_faciesMappingRun)
-    m_faciesMappingRun = new FaciesMappingRunState(this);
-  return m_faciesMappingRun;
+  if (!m_impl->m_faciesMappingRun)
+    m_impl->m_faciesMappingRun = new FaciesMappingRunState(this);
+  return m_impl->m_faciesMappingRun;
 }
 
 void PaleoMainWindow::cancelPropModelRun()
 {
-  if (m_propModelRun)
-    m_propModelRun->runner.requestCancel();
+  if (m_impl->m_propModelRun)
+    m_impl->m_propModelRun->runner.requestCancel();
 }
 
 void PaleoMainWindow::attachPropertyModel(PropertyModelWorkflow *wf,
                                            paleo::fault::FaultInterpretationController *faults)
 {
-  m_propModelWf = wf;
-  m_propModelFaults = faults;
-  if (m_propModelPanel)
+  m_impl->m_propModelWf = wf;
+  m_impl->m_propModelFaults = faults;
+  if (m_impl->m_propModelPanel)
     return;
 
-  m_propModelPanel = new PropertyModelPanel(this);
-  m_propModelPanel->setObjectName(QStringLiteral("propertyModelPanel"));
-  m_propModelPanel->hide();
+  m_impl->m_propModelPanel = new PropertyModelPanel(this);
+  m_impl->m_propModelPanel->setObjectName(QStringLiteral("propertyModelPanel"));
+  m_impl->m_propModelPanel->hide();
 
-  connect(m_propModelPanel, &PropertyModelPanel::cancelRequested, this, [this]() {
-    m_propModelCancel = true;
+  connect(m_impl->m_propModelPanel, &PropertyModelPanel::cancelRequested, this, [this]() {
+    m_impl->m_propModelCancel = true;
     // 方向20：取消经框架传播（会同时置本代 cancel 标志与任务自身的取消位）。
     // 同步兜底路径没有任务，靠 m_propModelCancel 那个布尔的原逻辑仍有效。
     propModelRun()->runner.requestCancel();
-    if (m_propModelTask)
-      m_propModelTask->requestCancel();
+    if (m_impl->m_propModelTask)
+      m_impl->m_propModelTask->requestCancel();
   });
-  connect(m_propModelPanel, &PropertyModelPanel::alphaChanged, this, [this](double alpha) {
-    if (m_seismicSectionDock && m_seismicSectionDock->canvas())
-      m_seismicSectionDock->canvas()->setZoneOverlayAlpha(alpha);
+  connect(m_impl->m_propModelPanel, &PropertyModelPanel::alphaChanged, this, [this](double alpha) {
+    if (m_impl->m_seismicSectionDock && m_impl->m_seismicSectionDock->canvas())
+      m_impl->m_seismicSectionDock->canvas()->setZoneOverlayAlpha(alpha);
   });
-  connect(m_propModelPanel, &PropertyModelPanel::buildRequested, this,
+  connect(m_impl->m_propModelPanel, &PropertyModelPanel::buildRequested, this,
           [this](const QString &top, const QString &bot, const QString &curve, int nLayers,
                  int aggregator, double idwPower, double overlayAlpha) {
-            if (m_workspaceDocuments)
+            if (m_impl->m_workspaceDocuments)
             {
               // P1/PR-0.4：属性建模直接作为工作台标签打开，彻底退场旧 QDockWidget。
-              m_workspaceDocuments->openDocument(QStringLiteral("propertyModelDock"));
+              m_impl->m_workspaceDocuments->openDocument(QStringLiteral("propertyModelDock"));
             }
-            if (!m_propModelWf || m_propModelRunning || !m_propModelPanel)
+            if (!m_impl->m_propModelWf || m_impl->m_propModelRunning || !m_impl->m_propModelPanel)
               return;
 
             QString err;
-            PropertyModelRequest req = m_propModelWf->requestFromCatalog(
+            PropertyModelRequest req = m_impl->m_propModelWf->requestFromCatalog(
                 top, bot, curve, nLayers, static_cast<paleo::stratgrid::Aggregator>(aggregator),
                 idwPower, &err);
             if (!err.isEmpty())
             {
-              m_propModelPanel->showResult(false, err);
+              m_impl->m_propModelPanel->showResult(false, err);
               if (statusBar())
                 statusBar()->showMessage(tr("属性建模失败：%1").arg(err), 8000);
               return;
             }
-            if (m_propModelFaults)
+            if (m_impl->m_propModelFaults)
             {
               // V2：断距提取——cut.extra 带 throw_z 且盘侧已知 → 断块错位；
               // 其余段照旧只进竖帘（口径由 provenance 如实标注）。
               const auto extracted = PropertyModelWorkflow::throwSegmentsFromFaultSet(
-                  m_propModelFaults->faultSet());
+                  m_impl->m_propModelFaults->faultSet());
               // 竖帘全集（含断距段几何——错位后跨断层仍不连通）
               const auto segs =
-                  PropertyModelWorkflow::segmentsFromFaultSet(m_propModelFaults->faultSet());
+                  PropertyModelWorkflow::segmentsFromFaultSet(m_impl->m_propModelFaults->faultSet());
               req.faults.insert(req.faults.end(), segs.begin(), segs.end());
               req.faultThrows = extracted.throws;
               req.faultThrowUnknownSideCuts = extracted.unknownSideCuts;
@@ -431,79 +432,79 @@ void PaleoMainWindow::attachPropertyModel(PropertyModelWorkflow *wf,
             }
 
             // V2：方法/SGS/对象/相带参数（面板纯值 getter → 请求翻译）。
-            const int method = m_propModelPanel->method();
+            const int method = m_impl->m_propModelPanel->method();
             req.method = method == 1 ? PropertyMethod::Sgs : PropertyMethod::Idw;
             if (req.method == PropertyMethod::Sgs)
             {
               req.variogram.type = static_cast<paleo::geostat::VariogramModelType>(
-                  m_propModelPanel->variogramType());
-              req.variogram.nugget = m_propModelPanel->nugget();
-              req.variogram.sill = m_propModelPanel->sill();
-              req.variogram.range = m_propModelPanel->rangeMeters();
-              req.variogram.azimuthDeg = m_propModelPanel->azimuthDeg();
-              req.variogram.anisotropyRatio = m_propModelPanel->anisotropyRatio();
-              req.variogram.verticalRangeRatio = m_propModelPanel->verticalRangeRatio();
-              req.sgsRealizations = m_propModelPanel->realizations();
-              req.sgsSeed = m_propModelPanel->seed();
+                  m_impl->m_propModelPanel->variogramType());
+              req.variogram.nugget = m_impl->m_propModelPanel->nugget();
+              req.variogram.sill = m_impl->m_propModelPanel->sill();
+              req.variogram.range = m_impl->m_propModelPanel->rangeMeters();
+              req.variogram.azimuthDeg = m_impl->m_propModelPanel->azimuthDeg();
+              req.variogram.anisotropyRatio = m_impl->m_propModelPanel->anisotropyRatio();
+              req.variogram.verticalRangeRatio = m_impl->m_propModelPanel->verticalRangeRatio();
+              req.sgsRealizations = m_impl->m_propModelPanel->realizations();
+              req.sgsSeed = m_impl->m_propModelPanel->seed();
               req.sgsMaxPoints = 16;
             }
-            if (m_propModelPanel->objectEnabled())
+            if (m_impl->m_propModelPanel->objectEnabled())
             {
               paleo::stratgrid::ObjectSpec spec;
-              spec.type = m_propModelPanel->objectType() == 1
+              spec.type = m_impl->m_propModelPanel->objectType() == 1
                               ? paleo::stratgrid::ObjectType::PointBar
                               : paleo::stratgrid::ObjectType::Channel;
-              spec.azimuthDeg = m_propModelPanel->objectAzimuthDeg();
-              spec.length = m_propModelPanel->objectLengthMeters();
-              spec.width = m_propModelPanel->objectWidthMeters();
-              spec.thickness = m_propModelPanel->objectThicknessMeters();
-              spec.curvature = m_propModelPanel->objectCurvatureMeters();
-              spec.value = m_propModelPanel->objectValue();
-              spec.count = m_propModelPanel->objectCount();
+              spec.azimuthDeg = m_impl->m_propModelPanel->objectAzimuthDeg();
+              spec.length = m_impl->m_propModelPanel->objectLengthMeters();
+              spec.width = m_impl->m_propModelPanel->objectWidthMeters();
+              spec.thickness = m_impl->m_propModelPanel->objectThicknessMeters();
+              spec.curvature = m_impl->m_propModelPanel->objectCurvatureMeters();
+              spec.value = m_impl->m_propModelPanel->objectValue();
+              spec.count = m_impl->m_propModelPanel->objectCount();
               req.objectSpecs = {spec};
-              req.objectSeed = m_propModelPanel->objectSeed();
+              req.objectSeed = m_impl->m_propModelPanel->objectSeed();
             }
-            if (m_propModelPanel->faciesEnabled())
+            if (m_impl->m_propModelPanel->faciesEnabled())
             {
               QString faciesErr;
-              if (!m_propModelWf->collectFaciesPolygons(&req, &faciesErr))
+              if (!m_impl->m_propModelWf->collectFaciesPolygons(&req, &faciesErr))
               {
                 // 没有相带资产不是建模失败：降级全域单一域并如实标注。
-                m_propModelPanel->setCaliberNote(
+                m_impl->m_propModelPanel->setCaliberNote(
                     tr("相带约束已请求但不可用（%1）——本次全域单一参数域").arg(faciesErr));
               }
             }
 
-            m_propModelRunning = true;
-            m_propModelCancel = false;
+            m_impl->m_propModelRunning = true;
+            m_impl->m_propModelCancel = false;
             propModelRun()->job.reset(); // 新一代：别让 UI 段读到上一代的登记结果
-            m_propModelPanel->setBusy(true);
+            m_impl->m_propModelPanel->setBusy(true);
 
-            if (m_taskSvc)
+            if (m_impl->m_taskSvc)
             {
               // #85 + 方向20：重计算段（格架/粗化/IDW）跑任务池 worker，不再占
               // GUI 线程。catalog 登记（#106 owner-thread 写守卫）与切片/叠置
               // 留在 commit 段——框架把它排在 owner 线程执行并在入口断言线程
               // 亲和，#80 的纪律由此变成机制。忙则拒绝由框架 busy() 门控承担
               // （原 m_propModelRunning 布尔的等价物）。
-              propModelRun()->runner.setTaskService(m_taskSvc);
-              m_propModelTask = m_propModelWf->startJob(propModelRun()->runner, req,
+              propModelRun()->runner.setTaskService(m_impl->m_taskSvc);
+              m_impl->m_propModelTask = m_impl->m_propModelWf->startJob(propModelRun()->runner, req,
                                                         overlayAlpha, &propModelRun()->job);
-              if (!m_propModelTask)
+              if (!m_impl->m_propModelTask)
               {
-                m_propModelRunning = false;
+                m_impl->m_propModelRunning = false;
                 const QString why =
                     tr("无法启动属性建模任务（输出准备失败或已有任务在进行）");
-                m_propModelPanel->showResult(false, why);
+                m_impl->m_propModelPanel->showResult(false, why);
                 if (statusBar())
                   statusBar()->showMessage(tr("属性建模失败：无法启动任务"), 8000);
                 return;
               }
               // #163：进度经任务对象回主线程（任务属服务，服务排空前不析构），
               // 由主窗口转给面板——worker 不再持有面板裸指针。
-              const QPointer<PaleoTask> task = m_propModelTask;
-              const QPointer<PropertyModelPanel> panel = m_propModelPanel;
-              connect(m_propModelTask.data(), &PaleoTask::changed, this, [task, panel] {
+              const QPointer<PaleoTask> task = m_impl->m_propModelTask;
+              const QPointer<PropertyModelPanel> panel = m_impl->m_propModelPanel;
+              connect(m_impl->m_propModelTask.data(), &PaleoTask::changed, this, [task, panel] {
                 if (task && panel && task->running())
                   panel->updateProgress(qMax(0, task->stagePercent()), task->stage());
               });
@@ -517,11 +518,11 @@ void PaleoMainWindow::attachPropertyModel(PropertyModelWorkflow *wf,
             }
 
             // 无任务池（未接线壳/旧测试）：同步直跑，不泵事件。
-            propModelRun()->computed = m_propModelWf->runCompute(
+            propModelRun()->computed = m_impl->m_propModelWf->runCompute(
                 req, [this](double fraction, const QString &stage) {
-                  if (m_propModelPanel)
-                    m_propModelPanel->updateProgress(static_cast<int>(fraction * 100.0), stage);
-                  return !m_propModelCancel;
+                  if (m_impl->m_propModelPanel)
+                    m_impl->m_propModelPanel->updateProgress(static_cast<int>(fraction * 100.0), stage);
+                  return !m_impl->m_propModelCancel;
                 });
             finishPropertyModelRun(overlayAlpha);
           });
@@ -529,11 +530,11 @@ void PaleoMainWindow::attachPropertyModel(PropertyModelWorkflow *wf,
 
 void PaleoMainWindow::finishPropertyModelRun(double overlayAlpha)
 {
-  m_propModelRunning = false;
+  m_impl->m_propModelRunning = false;
   const bool cancelled =
-      m_propModelTask && m_propModelTask->state() == PaleoTask::State::Cancelled;
-  m_propModelTask = nullptr;
-  if (!m_propModelWf || !m_propModelPanel)
+      m_impl->m_propModelTask && m_impl->m_propModelTask->state() == PaleoTask::State::Cancelled;
+  m_impl->m_propModelTask = nullptr;
+  if (!m_impl->m_propModelWf || !m_impl->m_propModelPanel)
     return;
 
   // 异步路径由 JobRunnerBase::jobCompleted 调到这里：commit（成功或失败）/
@@ -561,7 +562,7 @@ void PaleoMainWindow::finishPropertyModelRun(double overlayAlpha)
   else if (!cancelled && !propModelRun()->computed.empty() &&
            propModelRun()->computed.front().ok)
   {
-    m_propModelWf->commitAll(&propModelRun()->computed); // 无池兜底：同步直连
+    m_impl->m_propModelWf->commitAll(&propModelRun()->computed); // 无池兜底：同步直连
   }
   if (out.error.isEmpty())
   {
@@ -587,14 +588,14 @@ void PaleoMainWindow::finishPropertyModelRun(double overlayAlpha)
   if (out.ok && !computedPtr->empty())
   {
     // 诚实口径标签：竖直近似井数 / 断层竖帘与错位 / 相带 / 种子（首实现 extra）。
-    m_propModelPanel->setCaliberNote(
+    m_impl->m_propModelPanel->setCaliberNote(
         computedPtr->front().extra.value(QStringLiteral("caliber")).toString());
   }
 
   if (!out.ok)
   {
     const QString why = out.error.isEmpty() ? tr("属性建模失败") : out.error;
-    m_propModelPanel->showResult(false, why);
+    m_impl->m_propModelPanel->showResult(false, why);
     if (statusBar())
       statusBar()->showMessage(tr("属性建模失败：%1").arg(why), 8000);
     return;
@@ -603,7 +604,7 @@ void PaleoMainWindow::finishPropertyModelRun(double overlayAlpha)
   const QString fileName = QFileInfo(out.path).fileName();
   const QString realizationNote =
       out.realizationCount > 1 ? tr(" · %1 个实现").arg(out.realizationCount) : QString();
-  m_propModelPanel->showResult(
+  m_impl->m_propModelPanel->showResult(
       true, tr("已充填 %1 个单元 · %2%3").arg(out.filledCells).arg(fileName).arg(realizationNote));
   if (statusBar())
     statusBar()->showMessage(
@@ -615,10 +616,10 @@ void PaleoMainWindow::finishPropertyModelRun(double overlayAlpha)
   if (ni <= 0 || nj <= 0 || nk <= 0)
     return;
 
-  seismic::Seismic3DViewPanel *panel3d = m_seismic3dPanel;
+  seismic::Seismic3DViewPanel *panel3d = m_impl->m_seismic3dPanel;
   seismic::Seismic3DViewportWidget *vp = panel3d ? panel3d->viewport() : nullptr;
   seismic::SeismicSectionCanvas *canvas =
-      m_seismicSectionDock ? m_seismicSectionDock->canvas() : nullptr;
+      m_impl->m_seismicSectionDock ? m_impl->m_seismicSectionDock->canvas() : nullptr;
 
   seismic::PropertyBrickAxes axes;
   axes.iMin = 0;
@@ -709,7 +710,7 @@ void PaleoMainWindow::showAttributeVolumeIn3D(
       statusBar()->showMessage(tr("属性体 3D 显示失败：%1").arg(why), 8000);
     return;
   }
-  seismic::Seismic3DViewPanel *panel3d = m_seismic3dPanel;
+  seismic::Seismic3DViewPanel *panel3d = m_impl->m_seismic3dPanel;
   seismic::Seismic3DViewportWidget *vp = panel3d ? panel3d->viewport() : nullptr;
   if (!vp)
   {
@@ -753,7 +754,7 @@ void PaleoMainWindow::showAttributeVolumeIn3D(
 void PaleoMainWindow::showRealizationMember(const QString &setId, int index)
 {
   QString subtitle;
-  if (DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr)
+  if (DataCatalog *cat = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr)
   {
     const paleo::realization::RealizationSet set =
         paleo::realization::setById(*cat, setId);
@@ -773,7 +774,7 @@ void PaleoMainWindow::showRealizationMember(const QString &setId, int index)
 void PaleoMainWindow::showRealizationStat(const QString &setId, const QString &token)
 {
   QString subtitle;
-  if (DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr)
+  if (DataCatalog *cat = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr)
   {
     const auto stats = paleo::realization::statSurfaces(*cat, setId);
     for (const auto &s : stats)

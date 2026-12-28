@@ -2,7 +2,7 @@
 // paleomainwindow_shortcuts — 页快捷键域（方向 63 注册表 / 方向 83 自成 TU）：
 // Ctrl+1..N 直切工作流 ribbon 页（N = kRibbonIds.size()，现为 5）+ Ctrl+Tab / Ctrl+Shift+Tab 循环切中央视图页签。键序唯一
 // 真源在 shortcuts/shortcutcatalog（main.page.<页 id> / main.page.next/prev）；
-// buildRibbon 在页签创建后、tab 切换接线前调用（原行序）。
+// setupWorkbenchMenus 在页签创建后、tab 切换接线前调用（原行序）。
 #include "paleomainwindow.h"
 #include "workspacedockdocuments.h"
 

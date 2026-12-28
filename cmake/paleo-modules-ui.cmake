@@ -94,7 +94,7 @@ add_library(paleo_ui_shell_obj OBJECT
   src/ui/paleomainwindow_docks.cpp               # 壳构建：中央面与 dock 族（方向83）
   src/ui/paleomainwindow_status.cpp              # 状态栏族（方向83）
   src/ui/paleomainwindow_errorhub.cpp            # 错误呈现域（方向64/83）
-  src/ui/paleomainwindow_ribbon.cpp              # ribbon 骨架与面板菜单（方向83）
+  src/ui/paleomainwindow_menus.cpp               # 全局菜单与命令骨架（方向83；原 paleomainwindow_ribbon.cpp）
   # 地震体→停靠面板同步（file-budget 拆分）
   src/ui/paleomainwindow_shortcuts.cpp           # 页快捷键注册（方向63/83）
   src/ui/paleomainwindow_pages.cpp               # 页切换域（方向83）
@@ -109,7 +109,7 @@ add_library(paleo_ui_shell_obj OBJECT
   src/ui/paleomainwindow_attach_shell.cpp          # 壳面与全局组件接线
   src/ui/paleomainwindow_attach_mapping.cpp        # 编图流水线与版本接线
   src/ui/paleomainwindow_attach_models.cpp         # 属性建模/相图/时深转换接线
-  src/ui/ribbonpanels.cpp                          # W4 ribbon 命令组构建迁出
+  src/ui/chrome/contexttoolbaractions.cpp          # W4 上下文工具条动作构建（原 ribbonpanels.cpp）
   # 相类固定显示层级列表
   # 画布右键固定显示层级子菜单
   # W5 数据页·列表侧（胶水层）

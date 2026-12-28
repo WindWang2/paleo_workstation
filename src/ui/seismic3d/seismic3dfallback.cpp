@@ -3,7 +3,7 @@
 
 #include <QPainter>
 #include <QWindow>
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 #include <array>
 #include <algorithm>

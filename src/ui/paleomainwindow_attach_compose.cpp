@@ -10,7 +10,7 @@
 #include "../qgis/qgislayerprofile.h"
 #include "../qgis/qgislayoutservice.h"
 #include "../linkage/selectioncontext.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/catalog_ids.h"
 #include "../workflow/workflows.h"
 #include "../workflow/horizonbatchexport.h"
 #include "pages/pagepanels.h"
@@ -36,7 +36,7 @@
 #include <QComboBox>
 #include <QSpinBox>
 #include <QFormLayout>
-#include <QFileDialog>
+#include "paleofiledialog.h"
 #include <QDir>
 #include <QDateTime>
 #include <QUuid>
@@ -48,6 +48,7 @@
 #include <QProgressDialog>
 #include <QPointer>
 #include <QStatusBar>
+#include "paleonotify.h"
 
 
 // ---------------------------------------------------------------------------
@@ -211,12 +212,12 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
               runComposePolygonize(compose, composePage, m_selection, this, rasterId, minArea,
                                    simplify, &msg);
               if (!msg.isEmpty())
-                statusBar()->showMessage(msg, 10000);
+                paleo::ui::PaleoNotify::statusHint(this, msg, 10000);
             });
     connect(compose, &CompositionWorkflow::faciesPolygonsFailed, this,
             [this](const QString &, const QString &error) {
               if (!error.isEmpty())
-                statusBar()->showMessage(tr("相多边形转换未完成：%1").arg(error), 10000);
+                paleo::ui::PaleoNotify::statusHint(this, tr("相多边形转换未完成：%1").arg(error), 10000);
             });
 
     // ---- m2(C): 矢量化成功 → 自动进入相界编辑态（z3 PaleoVertexTool）------
@@ -515,7 +516,7 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
               double dpi = 300.0;
               if (!askHorizonBatchExportOptions(this, &format, &dpi))
                 return;
-              const auto destination = QFileDialog::getExistingDirectory(this, tr("选择批量图件导出父目录"));
+              const auto destination = PaleoFileDialog::getExistingDirectory(this, tr("选择批量图件导出父目录"));
               if (destination.isEmpty()) return;
               request.format = format;
               request.dpi = dpi;
@@ -551,7 +552,7 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
                 if (!PaleoHorizonBatchExport::startAsync(request, m_taskSvc, report, &error))
                   PaleoNotify::warning(this, tr("批量出图"), error);
                 else
-                  statusBar()->showMessage(
+                  paleo::ui::PaleoNotify::statusHint(this,
                       tr("批量出图已在后台按层位执行，进度见底栏任务中心；期间请勿编辑该版面。"), 10000);
                 return;
               }

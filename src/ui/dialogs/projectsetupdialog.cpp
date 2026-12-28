@@ -1,13 +1,13 @@
 // 层：视图
 #include "projectsetupdialog.h"
 #include "../../workflow/projectsetup.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../../domain/mappinghorizons.h"
 #include "qgis/crsselector.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -78,8 +78,8 @@ QWidget *ProjectSetupDialog::pathRow(QLineEdit *edit, bool directory, const QStr
   if (edit == m_output) button->setObjectName(QStringLiteral("projectDirectoryBrowse"));
   layout->addWidget(button);
   connect(button, &QPushButton::clicked, this, [this, edit, directory, filter] {
-    const QString path = directory ? QFileDialog::getExistingDirectory(this, tr("选择文件夹"), edit->text())
-                                  : QFileDialog::getOpenFileName(this, tr("选择资料"), edit->text(), filter);
+    const QString path = directory ? PaleoFileDialog::getExistingDirectory(this, tr("选择文件夹"), edit->text())
+                                  : PaleoFileDialog::getOpenFileName(this, tr("选择资料"), edit->text(), filter);
     if (path.isEmpty()) return;
     // 归一化后再回填，m_lastPointFile 与编辑框文本同源——否则 editingFinished
     // 的「文本未变则不重扫」判等因分隔符差异误判为已修改，白扫一次井点。

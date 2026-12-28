@@ -494,7 +494,7 @@ private slots:
   void noButtonClickIndirectionInRibbonSources()
   {
     const QRegularExpression re(QStringLiteral(R"(findChild<\s*QPushButton\s*\*\s*>\([^;]*\)\s*\)?\s*->\s*click\(\))"));
-    for (const char *rel : {"src/ui/paleomainwindow_ribbon.cpp", "src/ui/ribbonpanels.cpp"})
+    for (const char *rel : {"src/ui/paleomainwindow_menus.cpp", "src/ui/chrome/contexttoolbaractions.cpp"})
     {
       QFile f(QStringLiteral(PALEO_SOURCE_DIR "/") + QLatin1String(rel));
       QVERIFY2(f.open(QIODevice::ReadOnly), rel);

@@ -202,13 +202,10 @@ void VdbUploadPage::addItems(const QVector<VdbUploadEntry> &items, const QString
   QSet<QString> existing;
   for (const VdbUploadEntry &entry : m_items)
     existing.insert(recordKey(entry.wellId, entry.dataset, entry.versionId));
-  const QString crs = selectedCrs();
   for (VdbUploadEntry entry : items) {
     const QString key = recordKey(entry.wellId, entry.dataset, entry.versionId);
     if (existing.contains(key)) continue;
     existing.insert(key);
-    if (entry.dataset == QLatin1String("VDB_1") && entry.crs.isEmpty() && !crs.isEmpty())
-      entry.crs = crs;
     m_items.append(entry);
     m_checked.append(true);
     m_runStatuses.append(QString());
@@ -442,13 +439,7 @@ QVector<int> VdbUploadPage::checkedRows() const {
 
 QVector<VdbUploadEntry> VdbUploadPage::checkedItems() const {
   QVector<VdbUploadEntry> out;
-  const QString crs = selectedCrs();
-  for (const int row : checkedRows()) {
-    VdbUploadEntry entry = m_items.at(row);
-    if (entry.dataset == QLatin1String("VDB_1") && entry.crs.isEmpty() && !crs.isEmpty())
-      entry.crs = crs;
-    out.append(entry);
-  }
+  for (const int row : checkedRows()) out.append(m_items.at(row));
   return out;
 }
 

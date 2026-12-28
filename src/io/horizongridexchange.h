@@ -7,7 +7,7 @@
 namespace paleo::io {
 struct InterpretationPoint {
     int inlineNumber, crosslineNumber;
-    double twtMs, confidence;
+    double twtMs, confidence; // 深度域时 twtMs 字段承载深度值（单位由 source["z_unit"] 确定，如 "m"）
 };
 bool isHorizonGridExchange(const QString &path);
 bool writeHorizonGridExchange(const QString &verifiedCsv, const QString &destination,

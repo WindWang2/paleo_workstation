@@ -18,13 +18,14 @@
 #include "../workflow/workflows.h"
 #include "../services/errorhub.h"
 
-#include <QFileDialog>
+#include "paleofiledialog.h"
 #include "notifications/paleonotify.h"
 #include <QStackedLayout>
 
 #include <QStatusBar>
 #include <QSet>
 #include <QTabWidget>
+#include "paleonotify.h"
 
 // ---------------------------------------------------------------------------
 // 验证页接线：三方定位 + 剖面跳页 + 发布门刷新钩（W4 拆分段）
@@ -99,7 +100,7 @@ void PaleoMainWindow::attachValidatePage(ValidatePage *validatePage,
                              tr("地震剖面跳转失败"),
                              tr("%1（inline=%2，候选 %3 个）")
                                  .arg(msg).arg(line).arg(candidates.size()));
-                statusBar()->showMessage(msg, 12000);
+                paleo::ui::PaleoNotify::statusHint(this, msg, 12000);
                 return;
               }
               const QString assetId = *candidates.cbegin();
@@ -192,10 +193,10 @@ void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
                   m_wellSitingPanel->placeMapPoint(point.x(), point.y());
               });
       connect(tool, &PaleoCoordinateMapTool::cancelled, this, [this] {
-        statusBar()->showMessage(tr("已取消地图布点"), 5000);
+        paleo::ui::PaleoNotify::statusHint(this, tr("已取消地图布点"), 5000);
       });
       m_canvasCtl->setMapTool(tool->nativeTool());
-      statusBar()->showMessage(tr("在地图上单击放置计划井（Esc 或右键取消）"), 8000);
+      paleo::ui::PaleoNotify::statusHint(this, tr("在地图上单击放置计划井（Esc 或右键取消）"), 8000);
     });
 
     // 导出：面板只报场景，文件对话框由壳统一管。
@@ -205,7 +206,7 @@ void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
                 return;
               if (kind == QLatin1String("csv"))
               {
-                const QString path = QFileDialog::getSaveFileName(
+                const QString path = PaleoFileDialog::getSaveFileName(
                     this, tr("导出方案点位表"), QString(), tr("CSV 表 (*.csv)"));
                 if (path.isEmpty())
                   return;
@@ -213,11 +214,11 @@ void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
                 if (!m_wellSitingWf->exportScenarioCsv(scenarioId, path, &err))
                   PaleoNotify::warning(this, tr("导出方案点位表"), err);
                 else
-                  statusBar()->showMessage(tr("已导出：%1").arg(path), 8000);
+                  paleo::ui::PaleoNotify::statusHint(this, tr("已导出：%1").arg(path), 8000);
               }
               else if (kind == QLatin1String("chart"))
               {
-                const QString path = QFileDialog::getSaveFileName(
+                const QString path = PaleoFileDialog::getSaveFileName(
                     this, tr("导出覆盖对比图"), QString(), tr("PNG 图 (*.png)"));
                 if (path.isEmpty())
                   return;
@@ -225,7 +226,7 @@ void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
                 if (!m_wellSitingWf->exportComparisonChart(path, &err))
                   PaleoNotify::warning(this, tr("导出覆盖对比图"), err);
                 else
-                  statusBar()->showMessage(tr("已导出：%1").arg(path), 8000);
+                  paleo::ui::PaleoNotify::statusHint(this, tr("已导出：%1").arg(path), 8000);
               }
             });
   }

@@ -6,7 +6,7 @@
 #include "paleomainwindow_internal.h"
 #include "uienv_internal.h"
 #include "paleodockmanager.h"
-#include "paleotheme.h" // T32：焦点环/mono 数字面 token 出口；暗色翻案 token 全集
+#include "paleotheme_tokens.h" // T32：焦点环/mono 数字面 token 出口；暗色翻案 token 全集
 #include "datapreview/datapreviewtabs.h"
 #include "decorations/paleodecorations.h"
 #include "edittools/editingtoolbar.h"
@@ -39,7 +39,7 @@
 #include "../qgis/qgislayerprofile.h"
 #include "../qgis/qgiseditingservice.h" // resolveDirtyLayerEdits 走编辑服务提交/回滚
 
-#include "../services/paleotaskservice.h"
+#include "../services/paleotask.h"
 #include "../services/toolavailability.h" // 全局门控（无工程置灰导入命令）
 #include "../domain/fspathutils.h" // #291 QString↔filesystem::path 走 UTF-16（MSVC 窄构造按 ANSI 解码）
 #include "../workflow/registration.h"
@@ -63,6 +63,7 @@
 #include <QTableWidget>
 #include <QTimer>
 #include <memory>
+#include "paleonotify.h"
 
 void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
 {
@@ -87,7 +88,7 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
     if (seismicViewWaiting() && statusBar()) {
       const QString why = !selection.error.isEmpty() ? tr("地震体未装载：%1").arg(selection.error)
           : tr("当前解释未指定地震体，剖面与三维视图未装载");
-      if (statusBar()->currentMessage() != why) statusBar()->showMessage(why, 10000);
+      if (statusBar()->currentMessage() != why) paleo::ui::PaleoNotify::statusHint(this, why, 10000);
     }
     return;
   }
@@ -190,12 +191,12 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
         const QString why = !current.error.isEmpty() ? QObject::tr("地震体未装载：%1").arg(current.error)
             : (changed ? QObject::tr("解释选择的地震体已变更，本次加载已取消")
                        : QObject::tr("解释选择未指定地震体，本次加载已取消"));
-        if (guard->statusBar()) guard->statusBar()->showMessage(why, 10000);
+        if (guard->statusBar()) paleo::ui::PaleoNotify::statusHint(guard, why, 10000);
         if (changed && !targeted) guard->syncSeismicVolumeToDocks(includeLargeVolumes);
         return;
       }
       if (!ok || !volume) {
-        guard->statusBar()->showMessage(error, 10000);
+        paleo::ui::PaleoNotify::statusHint(guard, error, 10000);
         if (!current.context && !targeted)
           guard->syncSeismicVolumeToDocks(includeLargeVolumes); // #481 P3-8：失败终态同样推进余体
         return;
@@ -238,9 +239,9 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
           guard->m_seismicSectionDock->agentDisplay()->bindSource(assetId, versionId);
       }
       if (sectionSwitched)
-        guard->statusBar()->showMessage(QObject::tr("地震体加载完成"), 5000);
+        paleo::ui::PaleoNotify::statusHint(guard, QObject::tr("地震体加载完成"), 5000);
       else
-        guard->statusBar()->showMessage(QObject::tr("地震剖面未切换地震体（当前体保留）"), 8000);
+        paleo::ui::PaleoNotify::statusHint(guard, QObject::tr("地震剖面未切换地震体（当前体保留）"), 8000);
       // #481 P3-8 后半：终态后重扫余体（多体串行装载，已记账路径不重试）；循环尾 return 保单在途体。
       // 「打开方式」只装载指定资产，不推进其它体。
       if (!current.context && !targeted)
@@ -262,6 +263,6 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
       (!m_seismic3dPanel || !m_seismic3dPanel->volume()) &&
       (!m_seismicSectionDock || !m_seismicSectionDock->volume())) {
     const QString text = tr("地震体未装载：%1").arg(skipped.mid(0, 3).join(QStringLiteral("；")));
-    if (statusBar()->currentMessage() != text) statusBar()->showMessage(text, 12000);
+    if (statusBar()->currentMessage() != text) paleo::ui::PaleoNotify::statusHint(this, text, 12000);
   }
 }

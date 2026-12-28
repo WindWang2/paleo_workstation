@@ -6,7 +6,7 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -120,8 +120,8 @@ QWidget *DataServiceImportWizard::pathRow(QLineEdit *edit, bool directory)
   auto *browse = new QPushButton(tr("浏览…"), host);
   connect(browse, &QPushButton::clicked, this, [this, edit, directory] {
     const QString current = edit->text().trimmed();
-    const QString path = directory ? QFileDialog::getExistingDirectory(this, tr("选择目录"), current)
-                                   : QFileDialog::getOpenFileName(this, tr("选择井位坐标表"), current,
+    const QString path = directory ? PaleoFileDialog::getExistingDirectory(this, tr("选择目录"), current)
+                                   : PaleoFileDialog::getOpenFileName(this, tr("选择井位坐标表"), current,
                                          tr("表格文件 (*.csv *.txt *.xls *.xlsx *.xml)"));
     if (!path.isEmpty()) edit->setText(path);
   });

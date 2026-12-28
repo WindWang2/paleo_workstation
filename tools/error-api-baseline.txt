@@ -262,7 +262,6 @@ src/workflow/algorithmpublish.h:2
 src/workflow/assetassociation.h:5
 src/workflow/assetops.h:3
 src/workflow/atomicjob.h:2
-src/workflow/batchjobqueue.h:5
 src/workflow/capabilityhost.h:2
 src/workflow/capabilitynativeoperation.h:6
 src/workflow/capabilitypublication_internal.h:4

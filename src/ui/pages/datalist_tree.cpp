@@ -19,7 +19,7 @@
 
 #include <QFont>
 #include <QSignalBlocker>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLineEdit>
 #include <QQueue>
 #include <QScrollBar>
@@ -903,11 +903,12 @@ void DataListPanel::openGroupConfig()
   if (!m_groupTree)
     return;
   QStringList dims = {tr("按类型"), tr("按实体"), tr("按标签"), tr("按版本")};
-  bool ok = false;
-  const QString chosen = QInputDialog::getItem(
-      this, tr("分组维度"), tr("按什么分组:"), dims, m_groupMode, false, &ok);
-  if (!ok)
+  PaleoPrompt::ItemOptions opt;
+  opt.current = m_groupMode;
+  const auto picked = PaleoPrompt::getItem(this, tr("分组维度"), tr("按什么分组:"), dims, opt);
+  if (!picked)
     return;
+  const QString chosen = *picked;
   m_groupMode = dims.indexOf(chosen);
   if (m_groupMode < 0)
     m_groupMode = 0;

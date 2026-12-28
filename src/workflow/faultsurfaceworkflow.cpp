@@ -121,22 +121,11 @@ bool FaultSurfaceWorkflow::saveToStore(FaultSetStore &store, paleo::fault::Fault
     return store.save(set, error);
 }
 
-WorldFaultLoadResult FaultSurfaceWorkflow::loadWorldFaultJson(const QString &jsonPath, double maxStickGap) const
+namespace {
+WorldFaultLoadResult buildWorldFaultFromRaw(const paleo::io::vdbrecords::Vdb3DFaultData &raw,
+                                            double maxStickGap)
 {
     WorldFaultLoadResult out;
-    QFile f(jsonPath);
-    if (!f.open(QIODevice::ReadOnly)) {
-        out.status = SurfaceBuildStatus::BadSection;
-        out.error = QStringLiteral("无法打开三维断层文件：%1").arg(jsonPath);
-        return out;
-    }
-    const auto parsed = paleo::io::vdbrecords::parseVdb3DFaultJson(f.readAll());
-    if (!parsed) {
-        out.status = SurfaceBuildStatus::BadSection;
-        out.error = parsed.message();
-        return out;
-    }
-    const paleo::io::vdbrecords::Vdb3DFaultData &raw = parsed.value();
     QVector<WorldFaultStick> sticks;
     sticks.reserve(raw.sticks.size());
     for (const auto &s : raw.sticks) {
@@ -178,6 +167,51 @@ WorldFaultLoadResult FaultSurfaceWorkflow::loadWorldFaultJson(const QString &jso
     }
     out.mesh = built.mesh;
     return out;
+}
+} // namespace
+
+WorldFaultLoadResult FaultSurfaceWorkflow::loadWorldFaultJson(const QString &jsonPath, double maxStickGap) const
+{
+    WorldFaultLoadResult out;
+    QFile f(jsonPath);
+    if (!f.open(QIODevice::ReadOnly)) {
+        out.status = SurfaceBuildStatus::BadSection;
+        out.error = QStringLiteral("无法打开三维断层文件：%1").arg(jsonPath);
+        return out;
+    }
+    const auto parsed = paleo::io::vdbrecords::parseVdb3DFaultJson(f.readAll());
+    if (!parsed) {
+        out.status = SurfaceBuildStatus::BadSection;
+        out.error = parsed.message();
+        return out;
+    }
+    return buildWorldFaultFromRaw(parsed.value(), maxStickGap);
+}
+
+QVector<WorldFaultLoadResult> FaultSurfaceWorkflow::loadWorldFaultJsonMulti(const QString &jsonPath,
+                                                                            double maxStickGap) const
+{
+    QVector<WorldFaultLoadResult> results;
+    QFile f(jsonPath);
+    if (!f.open(QIODevice::ReadOnly)) {
+        WorldFaultLoadResult err;
+        err.status = SurfaceBuildStatus::BadSection;
+        err.error = QStringLiteral("无法打开三维断层文件：%1").arg(jsonPath);
+        results.append(std::move(err));
+        return results;
+    }
+    const auto parsed = paleo::io::vdbrecords::parseVdb3DFaultJsonMulti(f.readAll());
+    if (!parsed) {
+        WorldFaultLoadResult err;
+        err.status = SurfaceBuildStatus::BadSection;
+        err.error = parsed.message();
+        results.append(std::move(err));
+        return results;
+    }
+    results.reserve(parsed.value().size());
+    for (const auto &raw : parsed.value())
+        results.append(buildWorldFaultFromRaw(raw, maxStickGap));
+    return results;
 }
 
 QVector<QPair<double, double>> FaultSurfaceWorkflow::sectionCut(const paleo::fault::FaultSurfaceMesh &mesh,

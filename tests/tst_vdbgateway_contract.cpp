@@ -361,6 +361,7 @@ private slots:
   void invalidSettingsAreReportedBeforeAnyRequest();
   void invalidSettingsDoNotCreateTheDestinationDirectory();
   void simulatorDownloadsWellHeaders();
+  void simulatorAcceptsPaleoLithofaciesIdentityAndWkt1Crs();
   void simulatorVideoParityEndpoints();
   void simulatorUploadsAndSubmits();
   void simulatorRejectsMissingMetadata();
@@ -982,6 +983,92 @@ void TestVdbGatewayContract::standardJsonRoundTrip() {
 
 // 视频/端点对齐：packages、deptTree、datasets、resources、geoscope 各端点
 // 与模拟器返回一致（与设置变更隔离无关）。
+void TestVdbGatewayContract::simulatorAcceptsPaleoLithofaciesIdentityAndWkt1Crs() {
+  Simulator simulator;
+  Simulator::requireAvailable();
+  QVERIFY2(simulator.start({QStringLiteral("--software"), QString::fromLatin1(kDefaultSoftware),
+                            QStringLiteral("--software-version"), QString::fromLatin1(kDefaultSoftwareVersion),
+                            QStringLiteral("--crs-parameters"), QStringLiteral("body")}),
+           qPrintable(simulator.failure()));
+  VdbConnectionSettings cfg = simulator.settings();
+  cfg.software = QString::fromLatin1(kDefaultSoftware);
+  cfg.softwareVersion = QString::fromLatin1(kDefaultSoftwareVersion);
+  VdbGateway gateway;
+  gateway.applySettings(cfg);
+  const auto authErr = gateway.authenticate();
+  QVERIFY2(!authErr.has(), qPrintable(errorText(authErr)));
+
+  QVector<VdbCrs> utm50, mercator;
+  QVERIFY2(!gateway.coordinateSystems(true, 1, 10, QStringLiteral("32650"), &utm50).has(), "getCrsListByPage 32650");
+  QVERIFY2(!gateway.coordinateSystems(true, 1, 10, QStringLiteral("3857"), &mercator).has(), "getCrsListByPage 3857");
+  QVERIFY(!utm50.isEmpty() && !utm50.first().wkt.isEmpty());
+  QVERIFY(!mercator.isEmpty() && !mercator.first().wkt.isEmpty());
+
+  // 上传 VDB_1（携带 WKT1 crs）并等待入库成功
+  QVector<VdbDataset> upDatasets;
+  QVERIFY2(!gateway.datasets(true, QString(), &upDatasets).has(), "upload datasets");
+  const UploadDataset upHead = uploadDataset(upDatasets, "VDB_1");
+  QVERIFY(!upHead.typeId.isEmpty() && !upHead.bot.isEmpty());
+  QTemporaryDir dir;
+  const QString path = dir.filePath(QStringLiteral("VDB_1_wkt.json"));
+  QString encodeErr;
+  VdbWireRecord headRec = geographicWellHead(QStringLiteral("PALEO-WKT-1"));
+  headRec.set(QStringLiteral("X"), VdbWireValue::fromNumber(837170.0));
+  headRec.set(QStringLiteral("Y"), VdbWireValue::fromNumber(3350500.0));
+  headRec.set(QStringLiteral("Horizontal_coordinate_system"), VdbWireValue::fromString(utm50.first().wkt));
+  headRec.set(QStringLiteral("Coord_Units"), VdbWireValue::fromString(QStringLiteral("m")));
+  QVERIFY2(encodeGatewayForTest(QStringLiteral("VDB_1"), {headRec}, path, &encodeErr), qPrintable(encodeErr));
+  QString fileId;
+  QVERIFY2(!gateway.upload(path, QStringLiteral("VDB_1_wkt.json"), &fileId).has(), "upload file");
+  VdbUploadItem upItem;
+  upItem.bo = QStringLiteral("PALEO-WKT-1");
+  upItem.bot = upHead.bot;
+  upItem.resourceId = QStringLiteral("paleo-wkt-1");
+  upItem.resourceName = QStringLiteral("PALEO-WKT-1 well header");
+  upItem.typeId = upHead.typeId;
+  upItem.fileIds = {fileId};
+  upItem.crs = utm50.first().wkt;
+  QVERIFY2(!gateway.validateSubmission({upItem}, {}, QString()).has(), "validate WKT1 upload");
+  QStringList upLogs;
+  QVERIFY2(!gateway.submit({upItem}, {}, QString(), &upLogs).has(), "submit WKT1 upload");
+  QCOMPARE(upLogs.size(), 1);
+  const VdbExchangeStatus upDone = waitTerminal(gateway, upLogs.first());
+  QVERIFY2(upDone.state == VdbExchangeState::Success, qPrintable(upDone.errorMessage));
+
+  // 下载 VDB_1 并请求目标 WKT1（EPSG:3857），验证服务端按 WKT1 转换坐标并返回文件
+  QVector<VdbDataset> dlDatasets;
+  QVERIFY2(!gateway.datasets(false, QString(), &dlDatasets).has(), "download datasets");
+  QString headTypeId, headBot;
+  for (const auto &d : dlDatasets) {
+    if (d.typeCode == QLatin1String("VDB_1")) {
+      headTypeId = d.typeId;
+      headBot = d.bot.isEmpty() ? QStringLiteral("井筒") : d.bot;
+      break;
+    }
+  }
+  VdbResourceQuery rq;
+  rq.bot = headBot;
+  rq.typeIds = {headTypeId};
+  QVector<VdbResource> resources;
+  QVERIFY2(!gateway.resources(rq, &resources).has(), "list resources");
+  QVERIFY(!resources.isEmpty());
+  QVector<VdbDownloadLog> dlLogs;
+  const auto dlReqErr = gateway.requestDownload(headBot, headTypeId, {resources.first()},
+                                                mercator.first().wkt, &dlLogs);
+  QVERIFY2(!dlReqErr.has(), qPrintable(errorText(dlReqErr)));
+  const QString dlFileId = waitForSuccess(gateway, dlLogs.first().logId);
+  QVERIFY(!dlFileId.isEmpty());
+  const QString dlPath = simulator.filePath(QStringLiteral("VDB_1_3857.json"));
+  VdbDownloadReceipt receipt;
+  QVERIFY2(!gateway.download(dlFileId, dlPath, &receipt).has(), "download 3857");
+  QVector<VdbWireRecord> decoded;
+  QString decodeErr;
+  QVERIFY2(decodeGatewayForTest(QStringLiteral("VDB_1"), dlPath, &decoded, &decodeErr), qPrintable(decodeErr));
+  QVERIFY(!decoded.isEmpty());
+  QCOMPARE(decoded.first().value(QStringLiteral("Horizontal_coordinate_system"))->text,
+           QStringLiteral("EPSG:3857"));
+}
+
 void TestVdbGatewayContract::simulatorVideoParityEndpoints() {
   Simulator simulator;
   Simulator::requireAvailable();

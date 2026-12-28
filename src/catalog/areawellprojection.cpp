@@ -1,5 +1,6 @@
 // 层：数据
 #include "areawellprojection.h"
+#include "catalogindex.h"
 #include "areamodelpath.h"
 #include "datacatalog.h"
 #include "wellavailability.h"

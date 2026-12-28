@@ -1,6 +1,6 @@
 // 层：视图
 #include "mappingreferencepanel.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 #include <QComboBox>
 #include <QLabel>

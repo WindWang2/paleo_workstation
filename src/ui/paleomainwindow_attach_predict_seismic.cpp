@@ -15,6 +15,7 @@
 #include <QStatusBar>
 #include "../workflow/mamcltool.h"
 #include <QVariantMap>
+#include "paleonotify.h"
 
 void PaleoMainWindow::publishSeismicMaskAggregate(PredictPage *page, PredictionWorkflow *workflow,
                                                   const QVariantMap &params)
@@ -23,7 +24,7 @@ void PaleoMainWindow::publishSeismicMaskAggregate(PredictPage *page, PredictionW
   const auto feedback = publishSeismicAggregate(workflow ? workflow->projectDir() : QString(), binding.unit, params);
   if (page)
     page->showStatus(feedback.message);
-  if (feedback.ok) statusBar()->showMessage(feedback.message, 8000);
+  if (feedback.ok) paleo::ui::PaleoNotify::statusHint(this, feedback.message, 8000);
 }
 
 void PaleoMainWindow::setMamclTool(MamclTool *tool)
@@ -48,7 +49,7 @@ void PaleoMainWindow::attachPredictPageTools(PredictPage *predictPage, Predictio
     const QString hint = tr("已切到「数据管理」：在数据列表中打开一口井的综合显示，"
                             "在测井相面板选择模型、检查输入并运行预测");
     predictPage->showStatus(hint);
-    statusBar()->showMessage(hint, 10000);
+    paleo::ui::PaleoNotify::statusHint(this, hint, 10000);
   });
   connect(predictPage, &PredictPage::seismicMaskPublishRequested, this,
           [this, pred, predictPage](const QVariantMap &params) {

@@ -8,7 +8,7 @@
 #include <QClipboard>
 #include <QComboBox>
 #include <QFile>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QHash>
 #include <QHeaderView>
 #include <QHBoxLayout>
@@ -199,7 +199,7 @@ void PreviewIdentifyPanel::exportCsv()
   if ( m_results.isEmpty() )
     return;
   const QString path = m_csvTarget.isEmpty()
-      ? QFileDialog::getSaveFileName( this, QObject::tr( "导出识别结果 CSV" ),
+      ? PaleoFileDialog::getSaveFileName( this, QObject::tr( "导出识别结果 CSV" ),
                                       QString(), QStringLiteral( "CSV (*.csv)" ) )
       : m_csvTarget;
   if ( path.isEmpty() )

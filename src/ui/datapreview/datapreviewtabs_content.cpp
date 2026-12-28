@@ -4,7 +4,7 @@
 
 #include "officepreviewwidget.h"
 #include "ui/workspace/documentpreviewfactory.h"
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QPdfDocument>
 #include <QPdfView>
 
@@ -17,11 +17,14 @@ bool hasPreviewType(const QString &type)
 {
   static const QStringList types = {
       QStringLiteral("well_log"), QStringLiteral("well_head"), QStringLiteral("well_stratification"),
-      QStringLiteral("time_depth"), QStringLiteral("horizon"), QStringLiteral("seismic"),
+      QStringLiteral("well_deviation"), QStringLiteral("time_depth"), QStringLiteral("vdb_table"),
+      QStringLiteral("horizon"), QStringLiteral("seismic"), QStringLiteral("wavelet"),
+      QStringLiteral("fault"), QStringLiteral("fault_set"), QStringLiteral("fault_surface"),
       QStringLiteral("image_reference"), QStringLiteral("document"), QStringLiteral("outsource_workbook"),
       QStringLiteral("geojson"), QStringLiteral("boundary"), QStringLiteral("seismic_prediction"),
-      QStringLiteral("wells_prediction"), QStringLiteral("composed_facies"), QStringLiteral("facies_polygons"),
-      QStringLiteral("edited_facies"), QStringLiteral("single_factor_raster"), QStringLiteral("contour_lines"),
+      QStringLiteral("wells_prediction"), QStringLiteral("composed_facies"),
+      QStringLiteral("facies_polygons"), QStringLiteral("edited_facies"),
+      QStringLiteral("single_factor_raster"), QStringLiteral("contour_lines"),
       QStringLiteral("facies_fusion_raster")};
   return types.contains(type);
 }
@@ -108,7 +111,7 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
       btn->setObjectName(QStringLiteral("relocateBtn"));
       const QString versionId = sourceVersion.id;
       connect(btn, &QPushButton::clicked, host, [this, assetId, versionId] {
-        const QString picked = QFileDialog::getOpenFileName(
+        const QString picked = PaleoFileDialog::getOpenFileName(
             this, tr("重新定位源文件"), QString(), QString());
         if (!picked.isEmpty())
           relocateMissingSourceWith(assetId, versionId, picked);
@@ -130,17 +133,12 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
   }
 
   // Office / PDF 原件走轻量原生 C++/Qt 预览（无 WebEngine、无外部编辑器）。
-  if (paleo::workspace::documentPreviewSupportsOffice(abs))
-  {
-    // PR-3.3：Office/PDF 渲染器统一经文档预览工厂创建（与 workspace 的
-    // OfficeDocumentView 共用同一入口），不再在页签里直接 new。
-    paleo::workspace::OfficePreviewRendererRequest officeReq;
-    officeReq.absPath = abs;
-    officeReq.expectedSha = sourceVersion.managed ? QString() : sourceVersion.sha256;
-    officeReq.taskService = m_doc ? m_doc->taskService() : nullptr;
-    officeReq.projectDir = cat->refusesWrites() ? QString() : cat->projectDir();
-    auto *office = paleo::workspace::createOfficePreviewRenderer(officeReq, host);
-    lay->addWidget(office, 1);
+  if (paleo::workspace::documentPreviewSupportsOffice(abs)) {
+    // PR-3.3：Office/PDF 渲染器统一经文档预览工厂创建，不再在页签里直接 new。
+    paleo::workspace::OfficePreviewRendererRequest req{
+        abs, sourceVersion.managed ? QString() : sourceVersion.sha256,
+        m_doc ? m_doc->taskService() : nullptr, cat->refusesWrites() ? QString() : cat->projectDir()};
+    lay->addWidget(paleo::workspace::createOfficePreviewRenderer(req, host), 1);
     return host;
   }
 
@@ -153,6 +151,7 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
 
   const bool wellFilterable = asset.type == QLatin1String("well_head") ||
                               asset.type == QLatin1String("well_stratification") ||
+                              asset.type == QLatin1String("well_deviation") ||
                               asset.type == QLatin1String("time_depth");
 
   if (wellFilterable && !auxOnly)
@@ -163,6 +162,16 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
 
   if (asset.type == QLatin1String("seismic"))
     return buildSeismicContent(cat, asset, v, abs, assetId, links, host, lay);
+
+  if (asset.type == QLatin1String("vdb_table"))
+    return buildVdbTableContent(asset, v, abs, host, lay);
+
+  if (asset.type == QLatin1String("wavelet"))
+    return buildWaveletContent(asset, abs, host, lay);
+
+  if (asset.type == QLatin1String("fault") || asset.type == QLatin1String("fault_set") ||
+      asset.type == QLatin1String("fault_surface"))
+    return buildFaultSummaryContent(asset, v, abs, host, lay);
 
   if ((asset.type == "document" && QStringList{"png", "jpg", "jpeg", "tif", "tiff"}.contains(asset.format)) || asset.type == QLatin1String("image_reference") || (asset.type == "paleogeographic_map" && !v.extra.value("spatial").toBool() && v.extra.value("source_type") == "raster"))
     return buildImageReferenceContent(cat, asset, v, abs, assetId, host, lay);

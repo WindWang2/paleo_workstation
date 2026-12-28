@@ -3,6 +3,9 @@
 #include <QtTest>
 
 #include <QApplication>
+#include <QStyle>
+#include <QStyleOptionSpinBox>
+#include <QAbstractSpinBox>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -279,6 +282,89 @@ private slots:
         QVERIFY(result->boolean(QStringLiteral("flag")));
     }
 
+
+
+    void numericFieldsFitSuffixWithoutClipping()
+    {
+        // P1：带后缀的数值框必须宽到能完整显示「数值 + 后缀」，不被右侧步进按钮遮住。
+        const auto checkSpin = [](QAbstractSpinBox *spin) {
+            QVERIFY(spin);
+            auto *edit = spin->findChild<QLineEdit *>();
+            QVERIFY(edit);
+            QStyleOptionSpinBox opt;
+            opt.initFrom(spin);
+            opt.rect = spin->rect();
+            opt.buttonSymbols = spin->buttonSymbols();
+            opt.frame = spin->hasFrame();
+            const QRect field =
+                spin->style()->subControlRect(QStyle::CC_SpinBox, &opt, QStyle::SC_SpinBoxEditField, spin);
+            const int textWidth = spin->fontMetrics().horizontalAdvance(spin->text());
+            const int margins = edit->textMargins().left() + edit->textMargins().right();
+            QVERIFY2(field.width() - margins >= textWidth,
+                     qPrintable(QStringLiteral("'%1' needs %2px, edit field %3px")
+                                    .arg(spin->text()).arg(textWidth).arg(field.width() - margins)));
+        };
+        driveModal([&](QDialog *d) {
+            QTest::qWait(30);
+            checkSpin(d->findChild<QDoubleSpinBox *>(QStringLiteral("paleoPromptField.base")));
+            checkSpin(d->findChild<QSpinBox *>(QStringLiteral("paleoPromptField.order")));
+            button(d, "paleoDialogReject")->click();
+        });
+        QVector<PaleoPrompt::Field> fields{
+            PaleoPrompt::Field::makeReal(QStringLiteral("base"), QStringLiteral("底界深度"), 2310.5, 0.0, 9000.0, 1,
+                                         QStringLiteral(" m")),
+            PaleoPrompt::Field::makeInteger(QStringLiteral("order"), QStringLiteral("序号"), 12, 0, 100000,
+                                           QStringLiteral(" 层")),
+        };
+        PaleoPrompt::getForm(nullptr, QStringLiteral("新增层序"), fields);
+
+        driveModal([&](QDialog *d) {
+            QTest::qWait(30);
+            checkSpin(d->findChild<QDoubleSpinBox *>(QStringLiteral("paleoPromptDoubleSpin")));
+            button(d, "paleoDialogReject")->click();
+        });
+        PaleoPrompt::DoubleOptions opt;
+        opt.value = 2310.5;
+        opt.minimum = 0.0;
+        opt.maximum = 9000.0;
+        opt.decimals = 1;
+        opt.suffix = QStringLiteral(" m");
+        PaleoPrompt::getDouble(nullptr, QStringLiteral("深度"), QStringLiteral("底界深度"), opt);
+    }
+
+    void dependentItemFieldFollowsParentChoice()
+    {
+        driveModal([](QDialog *d) {
+            auto *type = d->findChild<QComboBox *>(QStringLiteral("paleoPromptField.type"));
+            auto *resource = d->findChild<QComboBox *>(QStringLiteral("paleoPromptField.resource"));
+            auto *az = d->findChild<QDoubleSpinBox *>(QStringLiteral("paleoPromptField.azimuth"));
+            QVERIFY(type && resource && az);
+            QCOMPARE(resource->count(), 2);
+            type->setCurrentIndex(1);
+            QCOMPARE(resource->count(), 3);
+            QCOMPARE(resource->currentIndex(), 0);
+            QCOMPARE(az->value(), 200.0);
+            button(d, "paleoDialogAccept")->click();
+        });
+        auto type = PaleoPrompt::Field::makeItem(QStringLiteral("type"), QStringLiteral("类型"),
+                                                 {QStringLiteral("A"), QStringLiteral("B")});
+        auto resource = PaleoPrompt::Field::makeItem(QStringLiteral("resource"), QStringLiteral("资料"),
+                                                     {QStringLiteral("a1"), QStringLiteral("a2")});
+        resource.dependsOn = QStringLiteral("type");
+        resource.itemsFor = [](int index) {
+            return index == 0 ? QStringList{QStringLiteral("a1"), QStringLiteral("a2")}
+                              : QStringList{QStringLiteral("b1"), QStringLiteral("b2"), QStringLiteral("b3")};
+        };
+        auto az = PaleoPrompt::Field::makeReal(QStringLiteral("azimuth"), QStringLiteral("方位"), 30.0, 0.0, 360.0, 1,
+                                               QStringLiteral("°"));
+        az.dependsOn = QStringLiteral("type");
+        az.numberFor = [](int index) { return index == 0 ? 30.0 : 200.0; };
+        const auto result = PaleoPrompt::getForm(nullptr, QStringLiteral("选择"), {type, resource, az});
+        QVERIFY(result.has_value());
+        QCOMPARE(result->itemIndex(QStringLiteral("type")), 1);
+        QCOMPARE(result->text(QStringLiteral("resource")), QStringLiteral("b1"));
+        QCOMPARE(result->real(QStringLiteral("azimuth")), 200.0);
+    }
 
     void previewCapture()
     {

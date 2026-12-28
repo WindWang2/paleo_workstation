@@ -15,7 +15,7 @@
 #include <QDoubleSpinBox>
 #include <QCheckBox>
 #include <QLabel>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QSignalBlocker>
 #include <QTableWidget>
 void StratigraphyPage::buildActions(QBoxLayout* layout) {
@@ -184,8 +184,11 @@ void StratigraphyPage::buildAdvanced(QBoxLayout* layout) {
  m_template=new QComboBox(widget);m_template->setObjectName(QStringLiteral("referenceTemplate"));second->addWidget(m_template,1);
  auto* propagate=new QPushButton(tr("各井各段模板传播…"),widget);second->addWidget(propagate);connect(propagate,&QPushButton::clicked,this,[this]{showAssignments();});
  auto* extract=new QPushButton(tr("保存人工标准模板…"),widget);second->addWidget(extract);connect(extract,&QPushButton::clicked,this,[this]{
-  bool ok=false;const auto name=QInputDialog::getText(this,tr("人工标准模板"),tr("模板名称"),QLineEdit::Normal,{},&ok);if(!ok||name.trimmed().isEmpty())return;
-  const double tolerance=QInputDialog::getDouble(this,tr("人工解释端点协调"),tr("模板提取容差 / m（0 为严格一致，不移动原井端点）"),0,0,20,2,&ok);if(ok)m_workflow->makeTemplate(m_selectedWell,name,tolerance);
+  // P1：模板名称与容差原先连弹两个原生输入框，合并为一个表单。
+  auto toleranceField=PaleoPrompt::Field::makeReal(QStringLiteral("tolerance"),tr("模板提取容差 / m（0 为严格一致，不移动原井端点）"),0,0,20,2,tr(" m"));
+  PaleoPrompt::FormOptions opt;opt.acceptText=tr("保存");
+  const auto form=PaleoPrompt::getForm(this,tr("人工标准模板"),{PaleoPrompt::Field::makeText(QStringLiteral("name"),tr("模板名称")),toleranceField},opt);
+  if(form)m_workflow->makeTemplate(m_selectedWell,form->text(QStringLiteral("name")),form->real(QStringLiteral("tolerance")));
  });
  auto* history=new QHBoxLayout;box->addLayout(history);m_saved=new QComboBox(widget);m_saved->setObjectName(QStringLiteral("savedInterpretation"));m_revision=new QComboBox(widget);m_revision->setObjectName(QStringLiteral("interpretationRevision"));history->addWidget(m_saved,1);history->addWidget(m_revision,1);
  auto* read=new QPushButton(tr("读取所选版本"),widget);read->setObjectName(QStringLiteral("readInterpretation"));history->addWidget(read);

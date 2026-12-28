@@ -4,6 +4,8 @@
 #include <QPushButton>
 #include <QMessageBox>
 #include <QTimer>
+#include <QDialog>
+#include <QApplication>
 #include <QDoubleSpinBox>
 #include <QComboBox>
 #include <QLineEdit>
@@ -1061,6 +1063,51 @@ private slots:
   QCOMPARE(doc.wells[0].cycles[0].id,std::string("l3-1"));
   QCOMPARE(doc.wells[0].cycles[1].parentId,std::string("l3-1"));
   QCOMPARE(doc.edits.size(),size_t(0));
+ }
+
+ // UI 优化 P1：「选择输入资料」先检查是否选中井，再只弹一个 PaleoPrompt 表单。
+ void resourceChoiceChecksWellBeforeSingleFormDialog() {
+  Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));
+  StratigraphyWorkflow workflow(nullptr);
+  StratigraphyPage page(&workflow);
+  workflow.setProject(fixture.directory.path(),false);
+  page.show();
+  QVERIFY(QTest::qWaitForWindowExposed(&page));
+  auto *wells=page.findChild<QListWidget*>("stratigraphyWells");
+  auto *inputs=page.findChild<QPushButton*>("stratigraphyInputs");
+  auto *status=page.findChild<QLabel*>("stratigraphyStatus");
+  QVERIFY(wells && inputs && status);
+  wells->setCurrentItem(nullptr);
+  wells->clearSelection();
+
+  struct Seen { bool form=false; bool legacy=false; int typeCount=-1; QString accept; };
+  auto drive=[&](Seen &seen) {
+   QTimer::singleShot(0,&page,[&seen]{
+    auto *modal=QApplication::activeModalWidget();
+    if(!modal)return;
+    seen.legacy=modal->inherits("QInputDialog");
+    seen.form=modal->objectName()==QLatin1String("paleoPromptForm");
+    if(auto *type=modal->findChild<QComboBox*>(QStringLiteral("paleoPromptField.type")))seen.typeCount=type->count();
+    if(auto *accept=modal->findChild<QPushButton*>(QStringLiteral("paleoDialogAccept")))seen.accept=accept->text();
+    if(auto *reject=modal->findChild<QPushButton*>(QStringLiteral("paleoDialogReject")))reject->click();
+    else if(auto *d=qobject_cast<QDialog*>(modal))d->reject();
+   });
+  };
+
+  Seen noWell;drive(noWell);
+  inputs->click();
+  QVERIFY(!noWell.legacy);
+  QVERIFY2(noWell.form,"未选井时应直接打开一个 PaleoPrompt 表单");
+  QCOMPARE(noWell.typeCount,4); // 只有 T70/T72/T73/T80 区域层位面
+  QCOMPARE(noWell.accept,QStringLiteral("应用"));
+  QVERIFY2(status->text().contains(QStringLiteral("选中一口井")),qPrintable(status->text()));
+
+  QVERIFY(wells->count()>0);
+  wells->setCurrentRow(0);
+  Seen withWell;drive(withWell);
+  inputs->click();
+  QVERIFY(withWell.form);
+  QCOMPARE(withWell.typeCount,10); // 6 类井资料 + 4 个区域层位面
  }
 };
 QTEST_MAIN(StratigraphyEditingTest)

@@ -2,13 +2,12 @@
 #include "sequenceframeworkpanel.h"
 #include "notifications/paleonotify.h"
 #include "paleotheme.h"
+#include "paleoprompt.h"
 
 #include <QDir>
 #include <QFile>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QInputDialog>
-#include <QLineEdit>
 #include <QLabel>
 #include <QPushButton>
 #include <QSet>
@@ -562,28 +561,32 @@ void SequenceFrameworkPanel::onColumnUnitChanged( const QString &unitId )
 void SequenceFrameworkPanel::onAddSequence()
 {
   const QStringList horizons = mappingHorizons();
-  bool ok = false;
-  const QString name = QInputDialog::getText( this, tr( "新增层序" ), tr( "层序名称" ),
-                                              QLineEdit::Normal, QString(), &ok );
-  if ( !ok || name.trimmed().isEmpty() )
-    return;
-  QString top;
+  // P1：原先名称、顶界、底界连弹三个原生输入框，合并为一个表单。
+  QVector<PaleoPrompt::Field> fields;
+  fields.append( PaleoPrompt::Field::makeText( QStringLiteral( "name" ), tr( "层序名称" ), QString() ) );
   if ( !horizons.isEmpty() )
   {
-    top = QInputDialog::getItem( this, tr( "新增层序" ), tr( "顶界层序界面" ), horizons, 0,
-                                 false, &ok );
-    if ( !ok )
-      return;
+    fields.append( PaleoPrompt::Field::makeItem( QStringLiteral( "top" ), tr( "顶界层序界面" ), horizons, 0 ) );
+    QStringList withEmpty = horizons;
+    withEmpty.prepend( tr( "（最深层）" ) );
+    fields.append( PaleoPrompt::Field::makeItem( QStringLiteral( "base" ), tr( "底界层序界面" ), withEmpty, 0 ) );
   }
+  PaleoPrompt::FormOptions formOpt;
+  formOpt.acceptText = tr( "创建" );
+  const auto form = PaleoPrompt::getForm( this, tr( "新增层序" ), fields, formOpt );
+  if ( !form )
+    return;
+  const QString name = form->text( QStringLiteral( "name" ) );
+  if ( name.isEmpty() )
+    return;
+  QString top;
   QString base;
   if ( !horizons.isEmpty() )
   {
-    QStringList withEmpty = horizons;
-    withEmpty.prepend( QString() );
-    base = QInputDialog::getItem( this, tr( "新增层序" ), tr( "底界层序界面（空=最深层）" ),
-                                  withEmpty, 0, false, &ok );
-    if ( !ok )
-      return;
+    top = form->text( QStringLiteral( "top" ) );
+    const int baseIndex = form->itemIndex( QStringLiteral( "base" ) );
+    if ( baseIndex > 0 )
+      base = horizons.at( baseIndex - 1 );
   }
   if ( !addSequence( name, top, base, 0.0 ) )
     emit statusMessage( tr( "新增层序失败" ) );
@@ -598,28 +601,32 @@ void SequenceFrameworkPanel::onAddTract()
     return;
   }
   const QStringList horizons = mappingHorizons();
-  bool ok = false;
-  const QString name = QInputDialog::getText( this, tr( "新增体系域" ), tr( "体系域名称" ),
-                                              QLineEdit::Normal, QStringLiteral( "TST" ), &ok );
-  if ( !ok || name.trimmed().isEmpty() )
-    return;
-  QString top;
+  // P1：原先名称、顶界、底界连弹三个原生输入框，合并为一个表单。
+  QVector<PaleoPrompt::Field> fields;
+  fields.append( PaleoPrompt::Field::makeText( QStringLiteral( "name" ), tr( "体系域名称" ), QStringLiteral( "TST" ) ) );
   if ( !horizons.isEmpty() )
   {
-    top = QInputDialog::getItem( this, tr( "新增体系域" ), tr( "顶界层序界面" ), horizons, 0,
-                                 false, &ok );
-    if ( !ok )
-      return;
+    fields.append( PaleoPrompt::Field::makeItem( QStringLiteral( "top" ), tr( "顶界层序界面" ), horizons, 0 ) );
+    QStringList withEmpty = horizons;
+    withEmpty.prepend( tr( "（最深层）" ) );
+    fields.append( PaleoPrompt::Field::makeItem( QStringLiteral( "base" ), tr( "底界层序界面" ), withEmpty, 0 ) );
   }
+  PaleoPrompt::FormOptions formOpt;
+  formOpt.acceptText = tr( "创建" );
+  const auto form = PaleoPrompt::getForm( this, tr( "新增体系域" ), fields, formOpt );
+  if ( !form )
+    return;
+  const QString name = form->text( QStringLiteral( "name" ) );
+  if ( name.isEmpty() )
+    return;
+  QString top;
   QString base;
   if ( !horizons.isEmpty() )
   {
-    QStringList withEmpty = horizons;
-    withEmpty.prepend( QString() );
-    base = QInputDialog::getItem( this, tr( "新增体系域" ), tr( "底界层序界面（空=最深层）" ),
-                                  withEmpty, 0, false, &ok );
-    if ( !ok )
-      return;
+    top = form->text( QStringLiteral( "top" ) );
+    const int baseIndex = form->itemIndex( QStringLiteral( "base" ) );
+    if ( baseIndex > 0 )
+      base = horizons.at( baseIndex - 1 );
   }
   if ( !addSystemsTract( parent, name, top, base, 0.0 ) )
     emit statusMessage( tr( "新增体系域失败" ) );
@@ -639,11 +646,13 @@ void SequenceFrameworkPanel::onRename()
     emit statusMessage( tr( "选中的格架单元已不存在，无法重命名" ) );
     return;
   }
-  bool ok = false;
-  const QString name = QInputDialog::getText( this, tr( "重命名" ), tr( "单元名称" ),
-                                              QLineEdit::Normal, u->name, &ok );
-  if ( !ok || name.trimmed().isEmpty() )
+  PaleoPrompt::TextOptions renameOpt;
+  renameOpt.text = u->name;
+  renameOpt.acceptText = tr( "重命名" );
+  const auto entered = PaleoPrompt::getText( this, tr( "重命名" ), tr( "单元名称" ), renameOpt );
+  if ( !entered || entered->isEmpty() )
     return;
+  const QString &name = *entered;
   if ( !renameUnit( id, name ) )
     emit statusMessage( tr( "重命名失败" ) );
 }

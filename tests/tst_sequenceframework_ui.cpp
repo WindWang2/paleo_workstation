@@ -1,5 +1,10 @@
 // 层：视图（测试壳位于 tests/，被测对象为 ui 层格架面板 + 柱状视图）
 #include <QtTest>
+#include <QLineEdit>
+#include <QComboBox>
+#include <QApplication>
+#include <QDialog>
+#include <QTimer>
 #include <QDir>
 #include <QFile>
 #include <QPushButton>
@@ -389,6 +394,64 @@ private slots:
                   == QStringLiteral( "无井分层资料，诊断结果可能不完整" ),
               qPrintable( status2.at( 1 ).at( 0 ).toString() ) );
   }
+
+  // UI 优化 P1：「新增层序」把名称、顶界、底界合并为一个 PaleoPrompt 表单，主按钮为「创建」。
+  void addSequenceUsesSinglePaleoPromptForm()
+  {
+    QTemporaryDir dir;
+    QVERIFY( dir.isValid() );
+    DataCatalog cat;
+    QVERIFY( cat.open( dir.path() ) );
+    FrameworkService service( dir.path() );
+    service.attachCatalog( &cat );
+    QString err;
+    QVERIFY2( service.save( seedFramework(), &err ), qPrintable( err ) );
+
+    SequenceFrameworkPanel panel;
+    panel.setService( &service );
+    auto *tree = findTree( &panel, QStringLiteral( "sfFrameworkTree" ) );
+    QVERIFY( tree != nullptr );
+    const int before = tree->topLevelItemCount();
+    QPushButton *addSeq = nullptr;
+    for ( auto *b : panel.findChildren<QPushButton *>() )
+      if ( b->text() == QStringLiteral( "新增层序" ) )
+        addSeq = b;
+    QVERIFY( addSeq != nullptr );
+
+    bool legacy = false;
+    QString objectName;
+    QString accept;
+    int fieldCount = 0;
+    QTimer::singleShot( 0, &panel, [&] {
+      auto *modal = QApplication::activeModalWidget();
+      if ( !modal )
+        return;
+      legacy = modal->inherits( "QInputDialog" );
+      objectName = modal->objectName();
+      for ( const char *id : { "paleoPromptField.name", "paleoPromptField.top", "paleoPromptField.base" } )
+        if ( modal->findChild<QWidget *>( QLatin1String( id ) ) )
+          ++fieldCount;
+      if ( auto *name = modal->findChild<QLineEdit *>( QStringLiteral( "paleoPromptField.name" ) ) )
+        name->setText( QStringLiteral( "SQ9" ) );
+      if ( auto *base = modal->findChild<QComboBox *>( QStringLiteral( "paleoPromptField.base" ) ) )
+        QCOMPARE( base->itemText( 0 ), QStringLiteral( "（最深层）" ) );
+      if ( auto *btn = modal->findChild<QPushButton *>( QStringLiteral( "paleoDialogAccept" ) ) )
+      {
+        accept = btn->text();
+        btn->click();
+        return;
+      }
+      if ( auto *d = qobject_cast<QDialog *>( modal ) )
+        d->reject();
+    } );
+    addSeq->click();
+    QVERIFY( !legacy );
+    QCOMPARE( objectName, QStringLiteral( "paleoPromptForm" ) );
+    QCOMPARE( accept, QStringLiteral( "创建" ) );
+    QVERIFY( fieldCount >= 1 );
+    QCOMPARE( tree->topLevelItemCount(), before + 1 );
+  }
+
 };
 
 int main( int argc, char *argv[] )

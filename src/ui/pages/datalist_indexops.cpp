@@ -5,7 +5,7 @@
 #include "../../workflow/dataopscommandservice.h"
 #include "../../workflow/assetops.h"
 #include "../notifications/paleonotify.h"
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLineEdit>
 
 void DataListPanel::renameSelectedAsset()
@@ -18,11 +18,15 @@ void DataListPanel::renameSelectedAsset()
   const QString prev = m_ctx.cat->assetById(id).displayName;
   if (prev.isEmpty())
     return;
-  bool ok = false;
-  const QString next = QInputDialog::getText(this, tr("重命名数据对象"),
-                                             tr("新名称（物理文件名不变）："),
-                                             QLineEdit::Normal, prev, &ok).trimmed();
-  if (!ok || next.isEmpty() || next == prev)
+  PaleoPrompt::TextOptions opt;
+  opt.text = prev;
+  opt.acceptText = tr("重命名");
+  const auto entered = PaleoPrompt::getText(this, tr("重命名数据对象"),
+                                            tr("新名称（物理文件名不变）："), opt);
+  if (!entered)
+    return;
+  const QString next = entered->trimmed();
+  if (next.isEmpty() || next == prev)
     return;
   // P1-W6：重命名走命令服务（守卫+回执确认后再报成功）。
   const paleo::dataops::BatchReceipt r = m_cmdSvc.renameAsset(id, next);

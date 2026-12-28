@@ -35,6 +35,9 @@
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QApplication>
+#include <QDialog>
+#include <QTimer>
 #include <QTreeWidget>
 
 #include <qgsmapcanvas.h>
@@ -825,6 +828,106 @@ class TstSourceSinkUi : public QObject
       delSrcBtn->click();
       QCOMPARE( wf.document().sources.size(), 0 );
     }
+
+    // UI 优化 P1：「编辑源方位」不再使用原生 QInputDialog；多源点时选源点与输方位合并为一个表单。
+    void editAzimuthPromptsUsePaleoPromptAndCollapseChainedDialogs()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString projDir = tmp.path();
+      DataImportService importSvc;
+      importSvc.setProjectDir( projDir );
+      DataCatalog *cat = importSvc.catalog();
+      QVERIFY( cat != nullptr );
+
+      SequenceFramework::Framework fw;
+      fw.name = QStringLiteral( "主格架" );
+      SequenceFramework::FrameworkUnit sq;
+      sq.id = QStringLiteral( "sfu-1" );
+      sq.name = QStringLiteral( "SQ1" );
+      sq.level = SequenceFramework::UnitLevel::Sequence;
+      sq.topBoundary = QStringLiteral( "T1" );
+      sq.baseBoundary = QStringLiteral( "T3" );
+      fw.units = { sq };
+      SequenceFramework::FrameworkStore fwStore( cat, projDir );
+      QString err;
+      QVERIFY2( fwStore.save( fw, &err ), qPrintable( err ) );
+
+      SourceSink::SourceSinkWorkflow wf;
+      wf.setAutoSyncLayers( false );
+      SourceSink::SourceSinkDrawController ctl( &wf );
+      ctl.bindProject( cat, projDir, nullptr );
+      QVERIFY( ctl.createOrOpenForUnit( QStringLiteral( "sfu-1" ) ).hasValue() );
+      const auto a = ctl.workflow()->addSource( QPointF( 100.0, 100.0 ), 30.0, QStringLiteral( "源A" ) );
+      const auto b = ctl.workflow()->addSource( QPointF( 300.0, 300.0 ), 200.0, QStringLiteral( "源B" ) );
+      QVERIFY( a.hasValue() && b.hasValue() );
+
+      struct Seen { QString objectName; bool legacy = false; QString accept; double spin = -1.0; bool switched = false; };
+      Seen seen;
+      QTimer::singleShot( 0, &ctl, [&seen] {
+        auto *modal = QApplication::activeModalWidget();
+        if ( !modal )
+          return;
+        seen.legacy = modal->inherits( "QInputDialog" );
+        seen.objectName = modal->objectName();
+        if ( auto *accept = modal->findChild<QPushButton *>( QStringLiteral( "paleoDialogAccept" ) ) )
+        {
+          seen.accept = accept->text();
+          if ( auto *source = modal->findChild<QComboBox *>( QStringLiteral( "paleoPromptField.source" ) ) )
+          {
+            source->setCurrentIndex( 1 );
+            if ( auto *spin = modal->findChild<QDoubleSpinBox *>( QStringLiteral( "paleoPromptField.azimuth" ) ) )
+            {
+              seen.switched = qFuzzyCompare( spin->value(), 200.0 );
+              spin->setValue( 245.0 );
+            }
+          }
+          accept->click();
+          return;
+        }
+        if ( auto *d = qobject_cast<QDialog *>( modal ) )
+          d->reject();
+      } );
+      QVERIFY( ctl.promptEditSourceAzimuth( nullptr ) );
+      QVERIFY( !seen.legacy );
+      QCOMPARE( seen.objectName, QStringLiteral( "paleoPromptForm" ) );
+      QCOMPARE( seen.accept, QStringLiteral( "应用" ) );
+      QVERIFY2( seen.switched, "切换源点后方位框应显示该源点当前方位" );
+      for ( const auto &s : ctl.workflow()->document().sources )
+      {
+        if ( s.id == b.value() )
+          QCOMPARE( s.azimuthDeg, 245.0 );
+        if ( s.id == a.value() )
+          QCOMPARE( s.azimuthDeg, 30.0 );
+      }
+
+      Seen single;
+      QTimer::singleShot( 0, &ctl, [&single] {
+        auto *modal = QApplication::activeModalWidget();
+        if ( !modal )
+          return;
+        single.legacy = modal->inherits( "QInputDialog" );
+        single.objectName = modal->objectName();
+        if ( auto *spin = modal->findChild<QDoubleSpinBox *>( QStringLiteral( "paleoPromptDoubleSpin" ) ) )
+          spin->setValue( 75.0 );
+        if ( auto *accept = modal->findChild<QPushButton *>( QStringLiteral( "paleoDialogAccept" ) ) )
+        {
+          single.accept = accept->text();
+          accept->click();
+          return;
+        }
+        if ( auto *d = qobject_cast<QDialog *>( modal ) )
+          d->reject();
+      } );
+      QVERIFY( ctl.promptEditSourceAzimuthFor( a.value(), nullptr ) );
+      QVERIFY( !single.legacy );
+      QCOMPARE( single.objectName, QStringLiteral( "paleoPromptDouble" ) );
+      QCOMPARE( single.accept, QStringLiteral( "应用" ) );
+      for ( const auto &s : ctl.workflow()->document().sources )
+        if ( s.id == a.value() )
+          QCOMPARE( s.azimuthDeg, 75.0 );
+    }
+
 };
 
 QTEST_MAIN( TstSourceSinkUi )

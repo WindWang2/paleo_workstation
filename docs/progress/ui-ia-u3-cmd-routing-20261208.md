@@ -194,7 +194,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `compose.polygonize` | 编图链 | 古地理编图 › 编图链「转为相多边形」 | `不切换中央` | `镜像页面按钮` | `bindActionCommand`：发出 `commandRequested("newMap")`，交编图工作台命令控制器；不切中央 | — |
 | `compose.export.pdf` | 图件输出 | 古地理编图 › 图件输出「导出地质图」；文件菜单 | `不切换中央` | `镜像页面按钮` | 镜像导出按钮 → 导出流程 | — |
 | `compose.designer` | 图件输出 | 古地理编图 › 图件输出「图件设计」 | `独立窗口` | `对话框 / 向导` | `bindNative` → 新建布局并打开 `PaleoLayoutDesignerShell`（独立对话框窗口） | `src/ui/paleomainwindow_attach_shell.cpp::auto *shell = newLayoutShell(layout);` |
-| `compose.mapbook` | 图件输出 | 古地理编图 › 图件输出「地图册」 | `右栏` | `停靠面板显隐` | `bindNative` → 显示右区地图册 dock（与右栏 tabify），不提升 | `src/ui/paleomainwindow_attach_shell.cpp::m_mapBookDock->show();` |
+| `compose.mapbook` | 图件输出 | 古地理编图 › 图件输出「地图册」 | `右栏` | `停靠面板显隐` | `bindNative` → 经 WorkspaceDockDocuments::open 作为工作台标签打开（UI 优化 P1） | `src/ui/paleomainwindow_attach_shell.cpp::WorkspaceDockDocuments::open(this, m_mapBookDock);` |
 | `compose.saveVersion` | 图件输出 | 古地理编图 › 图件输出「保存版本」 | `不切换中央` | `镜像页面按钮` | 镜像保存版本按钮 | — |
 | `compose.publish` | 图件输出 | 古地理编图 › 图件输出「发布」 | `不切换中央` | `镜像页面按钮` | 镜像发布按钮 | — |
 | `compose.library.store` | 图件输出 | 古地理编图 › 图件输出「存入图库」 | `不切换中央` | `命令处理器` | `PaleoMainWindow` 绑定 → 保存编辑后相图并同步 `Data_service` 图库 | `src/ui/paleomainwindow_paleomaps.cpp::bindCommand(QStringLiteral("compose.library.store"),` |

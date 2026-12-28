@@ -95,6 +95,12 @@ struct Field
     bool checked = false;
     bool allowEmpty = false;
     TextValidator validator;
+    // 级联选项（P1）：Item 字段可依赖同一表单里更靠前的 Item 字段。
+    // 依赖字段变化时，本字段的选项由 itemsFor 按依赖字段当前下标重新生成，并回到第 0 项。
+    QString dependsOn;
+    std::function<QStringList(int)> itemsFor;
+    // Double 字段依赖某个 Item 字段时：依赖字段变化后按新下标重置数值（例如切换源点后显示该源点当前方位）。
+    std::function<double(int)> numberFor;
 
     static Field makeText(const QString &id, const QString &label, const QString &value = QString());
     static Field makeItem(const QString &id, const QString &label, const QStringList &items, int current = 0);

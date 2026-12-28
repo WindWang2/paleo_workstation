@@ -84,7 +84,7 @@ VdbBatchProgressDialog::VdbBatchProgressDialog(VdbDirection direction, QWidget *
   setWindowTitle(direction == VdbDirection::Download ? tr("批量下载进度") : tr("批量上传进度"));
   setModal(false);
   setSizeGripEnabled(true);
-  paleo::ui::resizeWithinScreen(this, 880, 520);
+  paleo::ui::resizeWithinScreen(this, 960, 540);
 
   const auto &tokens = PaleoTheme::tokens();
   auto *root = new QVBoxLayout(this);
@@ -100,12 +100,17 @@ VdbBatchProgressDialog::VdbBatchProgressDialog(VdbDirection direction, QWidget *
   m_elapsedLabel = new QLabel(this);
   m_elapsedLabel->setObjectName(QStringLiteral("vdbBatchElapsed"));
   m_elapsedLabel->setFont(PaleoTheme::monoFont());
+  m_elapsedLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+  m_elapsedLabel->setMinimumWidth(m_elapsedLabel->fontMetrics().horizontalAdvance(QStringLiteral("总耗时 999 ms")) + 8);
+  m_elapsedLabel->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Preferred);
   PaleoTheme::styleTextRole(m_elapsedLabel, PaleoTheme::TextRole::Muted);
   m_percentLabel = new QLabel(QStringLiteral("0%"), this);
   m_percentLabel->setObjectName(QStringLiteral("vdbBatchPercent"));
   QFont pctFont = PaleoTheme::monoFont(tokens.titlePt);
   pctFont.setWeight(QFont::DemiBold);
   m_percentLabel->setFont(pctFont);
+  m_percentLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+  m_percentLabel->setMinimumWidth(m_percentLabel->fontMetrics().horizontalAdvance(QStringLiteral("100%")) + 4);
   header->addWidget(m_summaryLabel, 1);
   header->addWidget(m_elapsedLabel);
   header->addWidget(m_percentLabel);

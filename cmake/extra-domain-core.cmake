@@ -1186,3 +1186,16 @@ target_sources(paleo_services_pythonruntime_obj PRIVATE
 # tst_scriptprocessscope 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
 # tst_pythonsandbox_view_journal 已并入 extra-agent-python.cmake 的 #980 第三十九批 runner。
 
+
+# PR-2.4：ExportJobPipeline 与 io 超大文件拆出的兄弟 TU。
+# ExportJobPipeline 落 paleo_services_runtime_obj（与 paleo_services_core_obj 同在
+# paleo_runtime 共享库）：巨库源冻结闸禁止向 paleo_services_core 追加新源。
+# dlisparser / outsourceworkbook 原登记在 cmake/paleo-modules-data.cmake（#1695 亦修改该文件），此处不改它。
+target_sources(paleo_services_runtime_obj PRIVATE src/services/exportjobpipeline.cpp src/services/exportjobpipeline.h)
+target_sources(paleo_io_parse_obj PRIVATE
+  src/io/outsourceworkbook_read.cpp
+  src/io/outsourceworkbook_internal.h
+  src/io/dlisparser_eflr.cpp
+  src/io/dlisparser_walk.cpp
+  src/io/dlisparser_internal.h)
+target_sources(paleo_workflow_ops_obj PRIVATE src/workflow/wellsitingworkflow_scenario.cpp src/workflow/wellsitingworkflow_internal.h)

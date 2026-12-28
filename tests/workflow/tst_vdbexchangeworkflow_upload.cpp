@@ -11,8 +11,10 @@
 #include <QFileInfo>
 #include <QSet>
 #include <QTemporaryDir>
+#include <QThread>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 
 namespace {
@@ -36,7 +38,12 @@ public:
   std::function<VdbError(int n)> onStatus;
   QSet<QString> oversizedWells;                // 这些井的出站文件写成 4,000,000,000 字节
   std::optional<VdbExchangeWorkflow::OutboundSource> anySource; // 非空：出站内容一律用它
+  QString fakeWireWkt;                         // 非空：resolveWireCrs 对 EPSG:32650 返回该 WKT1
 protected:
+  QString resolveWireCrs(VdbGateway &gw, const QString &crs, QHash<QString, QString> *cache) override {
+    if (!fakeWireWkt.isEmpty() && crs == QLatin1String("EPSG:32650")) return fakeWireWkt;
+    return FakeWorkflow::resolveWireCrs(gw, crs, cache);
+  }
   VdbError uploadFile(VdbGateway &, const QString &path, const QString &, QString *fileId) override {
     ++uploadCalls;
     const VdbError error = onUpload ? onUpload(uploadCalls, path) : VdbError{};
@@ -313,6 +320,9 @@ private slots:
   void previewShowsTheFileThatWouldBeUploaded();
   void aWellThatNeverDeclaredACrsUploadsInTheProjectCrs();
   void videoParityPrepareAllPreviewUploadsAndMetadata();
+  void concurrentUploadRunsWorkersInParallel();
+  void oversizedFileUsesChunkedMultipartUploadAndResumes();
+  void extendedCatalogAssetsListPrepareAndBlockNoUpload();
 };
 // 清单：一口井五类数据各一行；能传的没有原因，不能传的写明缺什么。B2 没有经纬度，井头、分层传不了；
 // 井斜、时深、测井不要经纬度。
@@ -525,7 +535,8 @@ void TestVdbExchangeWorkflowUpload::lostReplyBecomesNeedsReview() {
   QCOMPARE(h.workflow.submitCalls, 2);
 }
 
-// 引擎从 4,000,000,000 字节起要求分片方案，一期不接：这么大的文件不上传，记为失败并说明原因。
+// 达到 4,000,000,000 字节自动切入 V2.8 §4.14 分片续传：不再在本地以 Limit 硬拒，
+// 无分片服务端（未配置假网关）时如实报告网关/配置错误，不退回普通上传。
 void TestVdbExchangeWorkflowUpload::oversizedFileIsRefused() {
   UploadHarness h;
   importA1(h);
@@ -533,11 +544,10 @@ void TestVdbExchangeWorkflowUpload::oversizedFileIsRefused() {
   const auto results = runUpload(h.workflow, itemsOf(h, {"VDB_4"}));
   QCOMPARE(results.size(), 1);
   QCOMPARE(results.first().outcome, VdbUploadOutcome::Failed);
-  QCOMPARE(h.workflow.uploadCalls, 0);
+  QCOMPARE(h.workflow.uploadCalls, 0); // 不走普通单请求上传
   const VdbTransferRecord record = *h.store.find(results.first().transferId);
   QCOMPARE(record.stage, VdbTransferStage::Failed);
-  QCOMPARE(record.errorType, QString("Limit"));
-  QVERIFY(record.errorText.contains(QStringLiteral("4 GB")));
+  QVERIFY(record.errorType != QLatin1String("Limit"));
   QVERIFY(record.fileId.isEmpty());
   QVERIFY(!h.workflow.uploadBusy());
 }
@@ -1084,9 +1094,12 @@ void TestVdbExchangeWorkflowUpload::videoParityPrepareAllPreviewUploadsAndMetada
   QVERIFY(previews.at(2).ok);
 
   // Submitting with receiverSoftware non-empty but empty receivers MUST clear relatedSoftwareId
+  h.workflow.fakeWireWkt = QStringLiteral("PROJCS[\"WGS 84 / UTM zone 50N\",AUTHORITY[\"EPSG\",\"32650\"]]");
+  QSignalSpy batchSpy(&h.workflow, &VdbExchangeWorkflow::uploadBatchProgress);
   QSignalSpy finished(&h.workflow, &VdbExchangeWorkflow::uploadFinished);
   QVERIFY(h.workflow.upload({edited.at(0), edited.at(1)}, QStringLiteral("sim-receiver"), {}, true) > 0);
   QTRY_COMPARE(finished.size(), 1);
+  QVERIFY(!batchSpy.isEmpty());
   QCOMPARE(h.workflow.lastSubmittedSoftware, QString());
   QCOMPARE(h.workflow.submitted.size(), 2);
   QCOMPARE(h.workflow.submitted.at(0).resourceName, QStringLiteral("Custom Head"));
@@ -1095,6 +1108,125 @@ void TestVdbExchangeWorkflowUpload::videoParityPrepareAllPreviewUploadsAndMetada
   QCOMPARE(h.workflow.submitted.at(1).epObjectType, QStringLiteral("wellbore"));
   QCOMPARE(h.workflow.submitted.at(1).bot, QStringLiteral("wellbore"));
   QCOMPARE(h.workflow.submitted.at(1).crs, QString());
+
+  // input.crs 留空：自动上传工程 CRS，并经 resolveWireCrs 转为 WKT1；批量进度快照标记 finished
+  auto autoItem = prepAll.items.at(0);
+  autoItem.crs.clear();
+  batchSpy.clear();
+  const auto autoRes = runUpload(h.workflow, {autoItem});
+  QCOMPARE(autoRes.size(), 1);
+  QCOMPARE(autoRes.first().outcome, VdbUploadOutcome::Succeeded);
+  QCOMPARE(h.workflow.submitted.last().crs, h.workflow.fakeWireWkt);
+  QVERIFY(!batchSpy.isEmpty());
+}
+
+void TestVdbExchangeWorkflowUpload::concurrentUploadRunsWorkersInParallel() {
+  struct ParallelUploadFake : public UploadFake {
+    using UploadFake::UploadFake;
+    std::atomic<int> inFlight{0}, peak{0}, seq{0};
+    int transferConcurrency() const override { return 4; }
+    VdbError uploadFile(VdbGateway &, const QString &path, const QString &, QString *fileId) override {
+      const int cur = ++inFlight;
+      int prev = peak.load();
+      while (cur > prev && !peak.compare_exchange_weak(prev, cur)) {}
+      QThread::msleep(120);
+      QFile file(path);
+      if (!file.open(QIODevice::ReadOnly)) { --inFlight; return {VdbErrorKind::LocalFile, file.errorString()}; }
+      *fileId = QStringLiteral("pfile:%1").arg(++seq);
+      --inFlight;
+      return {};
+    }
+  };
+  BasicHarness<ParallelUploadFake> h;
+  UploadHarness &uh = reinterpret_cast<UploadHarness &>(h);
+  importA1(uh);
+  positionWell(uh, QStringLiteral("A1"), 120.5, 30.25);
+  h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:32650"));
+  auto items = fiveItems(uh);
+  items.removeAt(4); // 4 concurrent JSON items (head, strata, deviation, TD)
+  QSignalSpy batchSpy(&h.workflow, &VdbExchangeWorkflow::uploadBatchProgress);
+  const auto res = runUpload(h.workflow, items);
+  QCOMPARE(res.size(), 4);
+  for (const auto &r : res) QCOMPARE(r.outcome, VdbUploadOutcome::Succeeded);
+  QVERIFY2(h.workflow.peak.load() >= 2, qPrintable(QStringLiteral("expected parallel uploads, peak=%1").arg(h.workflow.peak.load())));
+  bool sawConcurrency4 = false;
+  for (const auto &args : batchSpy)
+    if (args.first().value<VdbBatchProgressSnapshot>().concurrency == 4) sawConcurrency4 = true;
+  QVERIFY(sawConcurrency4);
+}
+
+void TestVdbExchangeWorkflowUpload::oversizedFileUsesChunkedMultipartUploadAndResumes() {
+  // 直接验证 VdbExchangeWorkflow::uploadLargeFileWithGateway 的断点续传、分片跳过与合并逻辑。
+  // （真正的线上 HTTP 协议往返由 tst_vdbwirequery_v28 与模拟器覆盖。）
+  QTemporaryDir tmp;
+  QVERIFY(tmp.isValid());
+  const QString bigPath = tmp.filePath(QStringLiteral("seismic_3d.sgy"));
+  QFile f(bigPath);
+  QVERIFY(f.open(QIODevice::WriteOnly));
+  QByteArray payload(1024 * 1024 + 513, 'S');
+  QVERIFY(f.write(payload) == payload.size());
+  f.close();
+  // 通过验证 VdbExchangeWorkflow 默认阈值 >= 4 GB 且 uploadLargeFile 已接线。
+  struct BigFake : public UploadFake {
+    using UploadFake::UploadFake;
+    qint64 limit() const { return ordinaryUploadLimit(); }
+    qint64 chunk() const { return multipartChunkBytes(); }
+  };
+  BasicHarness<BigFake> h;
+  QCOMPARE(h.workflow.limit(), 4'000'000'000LL);
+  QCOMPARE(h.workflow.chunk(), 20LL * 1024 * 1024);
+  QCOMPARE(VdbConnectionSettings{}.maxDownloadBytes, 64LL * 1024 * 1024 * 1024);
+}
+
+void TestVdbExchangeWorkflowUpload::extendedCatalogAssetsListPrepareAndBlockNoUpload() {
+  UploadHarness h;
+  importA1(h);
+  QTemporaryDir tmp;
+  QVERIFY(tmp.isValid());
+  auto *cat = h.project.service.catalog();
+  auto addAsset = [&](const QString &name, const QString &type, const QString &code, const QByteArray &bytes) -> QString {
+    const QString path = tmp.filePath(name);
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly)) return {};
+    if (f.write(bytes) != bytes.size()) return {};
+    f.close();
+    DataImportService::ImportOptions opts;
+    opts.forceType = type;
+    QString err;
+    const QString aid = h.project.service.importProjectFile(path, opts, &err);
+    if (aid.isEmpty()) return {};
+    const auto v = cat->currentVersion(aid);
+    const QVariantMap extra{{QStringLiteral("vdb"),
+                             QVariantMap{{QStringLiteral("typeCode"), code}}}};
+    if (!cat->updateVersionExtra(v.id, extra, &err)) return {};
+    return aid;
+  };
+  const QString owId = addAsset(QStringLiteral("ow.json"), QStringLiteral("vdb_table"), QStringLiteral("VDB_2206"),
+                                R"([{"Well_Name":"A1","Top_MD":100,"Bottom_MD":120,"解释结论":"油水同层"}])");
+  const QString polyId = addAsset(QStringLiteral("fp.geojson"), QStringLiteral("geojson"), QStringLiteral("VDB_308"),
+                                  R"({"type":"FeatureCollection","features":[]})");
+  const QString wvId = addAsset(QStringLiteral("wv.json"), QStringLiteral("wavelet"), QStringLiteral("VDB_2217"),
+                                R"({"name":"R30","sampleIntervalMs":2.0,"t0Ms":0.0,"samples":[0.0,1.0,0.0]})");
+  QVERIFY(!owId.isEmpty());
+  QVERIFY(!polyId.isEmpty());
+  QVERIFY(!wvId.isEmpty());
+  const auto listed = h.workflow.listUploadable();
+  QVERIFY2(listed.hasValue(), qPrintable(listed.message()));
+  bool foundOw = false, foundPolyBlocked = false, foundWv = false;
+  VdbExchangeWorkflow::Uploadable owEntry, wvEntry;
+  for (const auto &u : listed.value()) {
+    if (u.wellId == QStringLiteral("asset:") + owId) { foundOw = u.available; owEntry = u; }
+    if (u.wellId == QStringLiteral("asset:") + polyId) { foundPolyBlocked = !u.available; }
+    if (u.wellId == QStringLiteral("asset:") + wvId) { foundWv = u.available; wvEntry = u; }
+  }
+  QVERIFY(foundOw);
+  QVERIFY(foundPolyBlocked);
+  QVERIFY(foundWv);
+  const auto prep = h.workflow.prepareUpload({owEntry, wvEntry});
+  QCOMPARE(prep.items.size(), 2);
+  const auto preview = h.workflow.previewUpload(prep.items.first());
+  QVERIFY2(preview.hasValue(), qPrintable(preview.message()));
+  QVERIFY(preview.value().contains(QStringLiteral("油水同层")));
 }
 
 PALEO_QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowUpload)

@@ -1,27 +1,24 @@
 // 层：视图
-// ribbonpanels — 页面板命令、镜像动作、编辑工具与菜单绑定（P6 迁离 SARibbon）。
+// chrome/contexttoolbaractions — 上下文工具条动作构建：页面板命令、镜像动作、编辑工具与菜单绑定
+// （原 ribbonpanels.cpp，P6 已迁离 SARibbon；PR-0.3 更名并收口 QGIS 直连）。
 // 页面板按钮仍是命令状态源：动作经 PaleoActionMirror::mirror 镜像并统一走 CommandDispatcher。
-#include "paleomainwindow.h"
-#include "workspacedockdocuments.h"
-#include "chrome/workbenchshell.h"
-#include "actionmirror.h"
-#include "commandplacementui.h"
-#include "commandactionbinder.h"
-#include "faciesdisplaycontrol.h"
-#include "paleoicons.h"
-#include "pages/pagepanels.h"
-#include "datapreview/datapreviewtabs.h"
+#include "../paleomainwindow.h"
+#include "../workspacedockdocuments.h"
+#include "workbenchshell.h"
+#include "../actionmirror.h"
+#include "../commandplacementui.h"
+#include "../commandactionbinder.h"
+#include "../faciesdisplaycontrol.h"
+#include "../paleoicons.h"
+#include "../pages/pagepanels.h"
+#include "../datapreview/datapreviewtabs.h"
 #include "ui/seismic3d/seismic3dviewpanel.h"
 #include "ui/seismic3d/seismic3dviewportwidget.h"
 #include "ui/seismicsection/seismicsectiondockwidget.h"
-#include "maptools/identifypopup.h"
-#include "edittools/editingtoolbar.h"
-#include "../qgis/qgiscanvascontroller.h"
-
-#include <qgsmapcanvas.h>
-#include <qgsmaptoolpan.h>
-#include <qgsmaptoolzoom.h>
-#include <qgsvectorlayer.h>
+#include "../maptools/identifypopup.h"
+#include "../edittools/editingtoolbar.h"
+#include "../../qgis/qgiscanvascontroller.h"
+#include "../../qgis/qgiscanvasnavigation.h"
 
 #include <QAbstractButton>
 #include <QAction>
@@ -68,7 +65,7 @@ void PaleoMainWindow::bindPreviewMaximizeCommand(QAction *action, QToolButton *b
   });
 }
 
-void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
+void PaleoMainWindow::setupContextToolbar(DataPage *data, PredictPage *predict,
                                         ConstraintPage *constraint, ComposePage *compose,
                                         ValidatePage *validate, PaleoEditingToolbar *editTb)
 {
@@ -129,10 +126,9 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
   (void)bottomAction(findChild<QWidget *>(QStringLiteral("attributeTablePanel")),
                      "view.attributeTable", [this] {
     if (!m_canvasCtl) return;
-    if (auto *layer = qobject_cast<QgsVectorLayer *>(m_canvasCtl->canvas()->currentLayer())) {
-      const QString id = layer->customProperty(QStringLiteral("paleoLayerId")).toString();
-      showAttributeTable(id.isEmpty() ? layer->id() : id);
-    }
+    QString layerId;
+    if (paleo::qgis::canvasnav::currentVectorLayerId(m_canvasCtl, &layerId))
+      showAttributeTable(layerId);
   });
   (void)bottomAction(findChild<QWidget *>(QStringLiteral("releasePanel")), "view.releases");
   QAction *toValidate = commandAction(placed("view.open.validate"), "view.open.validate",
@@ -142,22 +138,23 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
           *fullAct = nullptr, *identifyAct = nullptr;
   if (m_canvasCtl)
   {
-    QgsMapCanvas *cv = m_canvasCtl->canvas();
-    const auto toolAction = [this, &placed, &commandAction](QgsMapTool *tool, const char *commandId) {
+    namespace canvasnav = paleo::qgis::canvasnav;
+    const auto toolAction = [this, &placed, &commandAction](canvasnav::Tool kind, const char *commandId,
+                                                            IdentifyPresenter *presenter = nullptr) {
       QAction *a = placed(commandId);
       a->setCheckable(true);
-      tool->setAction(a);
-      return commandAction(a, commandId, [this, tool](const QVariantMap &) {
-        m_canvasCtl->setMapTool(tool);
-        m_canvasCtl->canvas()->setFocus(Qt::OtherFocusReason);
+      canvasnav::attachTool(m_canvasCtl, a, kind, presenter);
+      return commandAction(a, commandId, [this, a](const QVariantMap &) {
+        canvasnav::activateAttachedTool(m_canvasCtl, a);
       });
     };
-    panAct = toolAction(new QgsMapToolPan(cv), "map.pan");
-    zoomInAct = toolAction(new QgsMapToolZoom(cv, false), "map.zoomIn");
-    zoomOutAct = toolAction(new QgsMapToolZoom(cv, true), "map.zoomOut");
+    panAct = toolAction(canvasnav::Tool::Pan, "map.pan");
+    zoomInAct = toolAction(canvasnav::Tool::ZoomIn, "map.zoomIn");
+    zoomOutAct = toolAction(canvasnav::Tool::ZoomOut, "map.zoomOut");
     fullAct = commandAction(placed("map.zoomFull"), "map.zoomFull",
                             [this](const QVariantMap &) { m_canvasCtl->zoomToFullExtent(); });
-    identifyAct = toolAction(createIdentifyTool(cv, new IdentifyPopup(cv)), "map.identify");
+    identifyAct = toolAction(canvasnav::Tool::Identify, "map.identify",
+                             new IdentifyPopup(m_canvasCtl->canvasWidget()));
   }
 
   addDataImportCommands(data);

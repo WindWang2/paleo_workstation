@@ -6,7 +6,7 @@
 #include "workflow/documentsession.h"
 #include "workflow/sectionworkbench.h"
 #include "seismicsection/timedepthalignmentdialog.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "services/paleotaskservice.h"
 
 #include "services/timedepthalignment.h"
@@ -48,7 +48,7 @@ void PaleoMainWindow::showTimeDepthAlignment(const QStringList &ids){
 
 void PaleoMainWindow::startSeismicStratigraphyRefresh(const QString &note){
   // 工程路径与可写性在 GUI 线程取定；重建本身只依赖路径，可在池线程执行。
-  auto *catalog=m_previewDoc?m_previewDoc->catalog():nullptr;
+  const CatalogQuery catalog=m_previewDoc?m_previewDoc->catalogQuery():CatalogQuery();
   const QString prefix=note.isEmpty()?QString():note+QStringLiteral("；");
   const auto blocked=[this,prefix](const QString &why){
     const QString text=prefix+tr("地震层位道未重建：%1").arg(why);

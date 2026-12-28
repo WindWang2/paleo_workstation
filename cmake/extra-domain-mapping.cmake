@@ -136,12 +136,24 @@ target_link_libraries(paleo_ui INTERFACE paleo_ui_mapping)
 # 语义对照：paleo_workflow_stratigraphy / paleo_ui_seismic。
 
 add_library(paleo_workflow_mapping INTERFACE)
+# PR-1.4：paleo_workflow_mapping_obj（70 TU）拆为 4 个聚焦工作流 OBJECT 子模块，
+# 仍全部汇总进 paleo_domain_mapping_wf（cmake/paleo-domain-shared.cmake），ABI 不变。
+# paleo_workflow_mapping_obj 保留为空 OBJECT 目标，仅承载原有 include/link usage
+# requirements，供 paleo_workflow_capability_obj 等既有链接方沿用。
 add_library(paleo_workflow_mapping_obj OBJECT)
+add_library(paleo_wf_constraint_obj OBJECT)
+add_library(paleo_wf_facies_obj OBJECT)
+add_library(paleo_wf_sourcesink_obj OBJECT)
+add_library(paleo_wf_propertymodel_obj OBJECT)
 
-target_sources(paleo_workflow_mapping_obj PRIVATE
+target_sources(paleo_wf_propertymodel_obj PRIVATE
   src/workflow/geologicalexport.cpp
+)
+target_sources(paleo_wf_sourcesink_obj PRIVATE
   src/workflow/sourcesinkworkflow.cpp
   src/workflow/sourcesinkworkflow.h
+)
+target_sources(paleo_wf_facies_obj PRIVATE
   src/workflow/evidenceinteraction.cpp
   src/workflow/workflows.cpp
   # ---- 原 paleo-modules-ui.cmake（paleo_workflow 基座）----
@@ -179,7 +191,7 @@ target_sources(paleo_workflow_mapping_obj PRIVATE
   src/workflow/mappingeditsave.cpp
 )
 
-target_sources(paleo_workflow_mapping_obj PRIVATE
+target_sources(paleo_wf_facies_obj PRIVATE
   src/workflow/mappingworkbench.h
   src/workflow/mappingworkflow.h
   src/workflow/faciesmappingworkflow.h
@@ -195,9 +207,20 @@ target_sources(paleo_workflow_mapping_obj PRIVATE
 
 
 # P3f：从 paleo_workflow 吸干的编图/约束/预测/验证编排
-target_sources(paleo_workflow_mapping_obj PRIVATE
+target_sources(paleo_wf_facies_obj PRIVATE
   src/workflow/boundaryeditrules.cpp
   src/workflow/compositionworkflow.cpp
+  src/workflow/factorevidenceconfirmation.cpp
+  src/workflow/mappingpredictionmetadata.cpp
+  src/workflow/predictionpublication.cpp
+  src/workflow/predictionworkflow.cpp
+  src/workflow/validationworkflow.cpp
+  src/workflow/wellpredictionreview.cpp
+  src/workflow/wellpredictionservice.cpp
+  src/workflow/mapediteventhistory.cpp
+  src/workflow/workflowderivedcatalogbinding.cpp
+)
+target_sources(paleo_wf_constraint_obj PRIVATE
   src/workflow/constraintanalysisidentity.cpp
   src/workflow/constraintfactorjobs_contours.cpp
   src/workflow/constraintfactorjobs_factor.cpp
@@ -209,56 +232,57 @@ target_sources(paleo_workflow_mapping_obj PRIVATE
   src/workflow/constraintwellfactors.cpp
   src/workflow/constraintworkflow.cpp
   src/workflow/constraintworkflow_batch.cpp
-  src/workflow/factorevidenceconfirmation.cpp
+)
+target_sources(paleo_wf_propertymodel_obj PRIVATE
   src/workflow/horizonbatchexport.cpp
   src/workflow/layouttemplatelibrary.cpp
-  src/workflow/mappingpredictionmetadata.cpp
   src/workflow/mapbook.cpp
   src/workflow/mapbookqueue.cpp
   src/workflow/mapexport.cpp
   src/workflow/mapversioncontroller.cpp
   src/workflow/mapversioncontroller_async.cpp
-  src/workflow/predictionpublication.cpp
-  src/workflow/predictionworkflow.cpp
   src/workflow/surfacegridding.cpp
-  src/workflow/validationworkflow.cpp
-  src/workflow/wellpredictionreview.cpp
-  src/workflow/wellpredictionservice.cpp
-  src/workflow/mapediteventhistory.cpp
-  src/workflow/workflowderivedcatalogbinding.cpp
 )
 
-target_sources(paleo_workflow_mapping_obj PRIVATE
+target_sources(paleo_wf_facies_obj PRIVATE
   src/workflow/boundaryeditrules.h
-  src/workflow/constraintanalysisidentity.h
-  src/workflow/constraintimport.h
-  src/workflow/constraintuseplan.h
   src/workflow/factorevidenceconfirmation.h
-  src/workflow/horizonbatchexport.h
-  src/workflow/layouttemplatelibrary.h
-  src/workflow/mapbook.h
-  src/workflow/mapbookqueue.h
   src/workflow/mapediteventhistory.h
-  src/workflow/mapexport.h
-  src/workflow/mapversioncontroller.h
   src/workflow/mappingpredictionmetadata.h
   src/workflow/predictionpublication.h
-  src/workflow/surfacegridding.h
   src/workflow/wellpredictionservice.h
   src/workflow/boundarysemantics.h
   src/workflow/closureeditstack.h
-  src/workflow/constraintfactorjobs_internal.h
-  src/workflow/constraintjobs.h
-  src/workflow/constraintworkflow_internal.h
   src/workflow/faciesmappinginputs.h
   src/workflow/mappingsamples.h
   src/workflow/mappingworkbench_types.h
-  src/workflow/mapversionvalidation_internal.h
   src/workflow/workflows_api.h
   src/workflow/workflows_internal.h
   src/workflow/workflows_types.h
 )
+target_sources(paleo_wf_constraint_obj PRIVATE
+  src/workflow/constraintanalysisidentity.h
+  src/workflow/constraintimport.h
+  src/workflow/constraintuseplan.h
+  src/workflow/constraintfactorjobs_internal.h
+  src/workflow/constraintjobs.h
+  src/workflow/constraintworkflow_internal.h
+)
+target_sources(paleo_wf_propertymodel_obj PRIVATE
+  src/workflow/horizonbatchexport.h
+  src/workflow/layouttemplatelibrary.h
+  src/workflow/mapbook.h
+  src/workflow/mapbookqueue.h
+  src/workflow/mapexport.h
+  src/workflow/mapversioncontroller.h
+  src/workflow/surfacegridding.h
+  src/workflow/mapversionvalidation_internal.h
+)
 target_include_directories(paleo_workflow_mapping_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_wf_constraint_obj PUBLIC paleo_workflow_mapping_obj)
+target_link_libraries(paleo_wf_facies_obj PUBLIC paleo_workflow_mapping_obj)
+target_link_libraries(paleo_wf_sourcesink_obj PUBLIC paleo_workflow_mapping_obj)
+target_link_libraries(paleo_wf_propertymodel_obj PUBLIC paleo_workflow_mapping_obj)
 
 target_link_libraries(paleo_workflow_mapping_obj PUBLIC
     paleo_workflow_project
@@ -646,7 +670,7 @@ endforeach()
 # ==== merged from cmake/extra-crossplot-facies.cmake ====
 # Crossplot / unsupervised facies. Existing module targets preserve layering.
 # tst_cluster 已并入 #980 第十八批 tst_cluster_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms_obj PRIVATE src/algorithms/cluster/cluster.cpp)
+target_sources(paleo_algo_well_obj PRIVATE src/algorithms/cluster/cluster.cpp)
 target_sources(paleo_services_core_obj PRIVATE src/services/crossplotsamples.cpp)
 # tst_crossplot_samples 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/crossplotmaplink.cpp)
@@ -662,8 +686,9 @@ add_paleo_test(tst_crossplot_controller LIBS paleo_app MODULE app)
 # scripts/new_module.sh。
 
 # tst_evolution_kernel 已并入 #980 第二十批 tst_analysis_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms_obj PRIVATE
-  src/algorithms/evolution/compare.cpp)
+target_sources(paleo_algo_facies_obj PRIVATE
+  src/algorithms/evolution/compare.cpp
+)
 
 target_sources(paleo_io_obj PRIVATE
   src/io/faciescoveragereader.cpp)
@@ -721,9 +746,10 @@ add_paleo_test(tst_faultsectionui LIBS paleo_linkage paleo_services_runtime pale
 # 源文件与测试集中在此。根 CMakeLists 的模块源列表不改；清单只加本文件。
 # faultsurface 是既有 algorithms 模块下的子目录，不走 scripts/new_module.sh。
 
-target_sources(paleo_algorithms_obj PRIVATE
+target_sources(paleo_algo_seismic_obj PRIVATE
   src/algorithms/faultsurface/faultsurface.cpp
-  src/algorithms/faultsurface/worldsticksurface.cpp)
+  src/algorithms/faultsurface/worldsticksurface.cpp
+)
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
 target_link_libraries(paleo_workflow INTERFACE paleo_algorithms)
 
@@ -743,14 +769,15 @@ add_paleo_test(tst_faultsurfaceview LIBS paleo_ui_seismic MODULE ui_seismic)
 # geostat 是既有 algorithms 模块下的子目录（同 faultsurface 口径），
 # 不走 scripts/new_module.sh。
 
-target_sources(paleo_algorithms_obj PRIVATE
+target_sources(paleo_algo_geostat_obj PRIVATE
   src/algorithms/geostat/variogram.cpp
   src/algorithms/geostat/linsolve.cpp
   src/algorithms/geostat/kriging.cpp
   src/algorithms/geostat/sgs.cpp
   src/algorithms/geostat/sgs3.cpp
   src/algorithms/geostat/faultpath.cpp
-  src/algorithms/geostat/crossvalidation.cpp) # P4：LOO 自 workflow 抽出
+  src/algorithms/geostat/crossvalidation.cpp # P4：LOO 自 workflow 抽出
+)
 
 # tst_geostat_variogram / tst_geostat_kriging / tst_geostat_sgs / tst_geostat_sgs3 /
 # tst_geostat_faultpath 已并入 #980 第六批 tst_geostat_algorithms_batch
@@ -820,7 +847,7 @@ add_paleo_test(tst_mappingconstraintimportjob LIBS paleo_workflow MODULE workflo
 # 夹具依赖、perf/RUN_SERIAL 属性或自定义 main。`PALEO_SOURCE_DIR` 窄依赖源码闸
 # 原样挂到 runner，保持四个消费测试的源码树判定不变。
 # #978 收口：5 个工作台窄状态组件（各自拥有 generation 与状态容器）入既有 paleo_workflow_mapping_obj。
-target_sources(paleo_workflow_mapping_obj PRIVATE
+target_sources(paleo_wf_facies_obj PRIVATE
   src/workflow/mappingviewstate.h
   src/workflow/mappingviewstate.cpp
   src/workflow/mappinganalysisunitstate.h
@@ -888,7 +915,7 @@ add_paleo_test(tst_shell_horizonstate LIBS paleo_app paleo_domain paleo_io paleo
 
 # tst_ensemblestats 已并入 #980 第二十批 tst_analysis_algorithms_batch，保留 ctest 逻辑名不变。
 target_sources(paleo_store_obj PRIVATE src/catalog/realizationset.cpp)
-target_sources(paleo_algorithms_obj PRIVATE src/algorithms/ensemblestats.cpp)
+target_sources(paleo_algo_geostat_obj PRIVATE src/algorithms/ensemblestats.cpp)
 
 # 契约：集合/成员寻址 round-trip + 缺号诚实面 + 缺键兼容（无 epoch bump）。
 # tst_realizationset 已并入 #980 第四批 tst_metadata_store_batch
@@ -925,8 +952,9 @@ add_paleo_test_batch(tst_realization_workflow_batch
 #  - 测试：隔断行为回归（tst_geostat_barrier_partition）、协变量采样跨 CRS
 #   一致性（tst_geostat_covariate_sampling）。
 
-target_sources(paleo_algorithms_obj PRIVATE
-  src/algorithms/singlefactor/sgsbarrier.cpp)
+target_sources(paleo_algo_singlefactor_obj PRIVATE
+  src/algorithms/singlefactor/sgsbarrier.cpp
+)
 
 target_sources(paleo_qgis_map_obj PRIVATE
   src/qgis/geostatcovariatesampler.cpp)
@@ -960,8 +988,10 @@ add_paleo_test(tst_p3_factor_evidence LIBS paleo_workflow paleo_qgis
 # 禁止直接改根 CMakeLists 的模块源列表）。
 
 # gridsolver/rasteralgebra/surfacevolumes 已并入 #980 第十六批 tst_surface_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms_obj PRIVATE
+target_sources(paleo_algo_geostat_obj PRIVATE
   src/algorithms/gridsolver.cpp       # 最小曲率/连续曲率张力样条网格化核 + 守卫 + CV
+)
+target_sources(paleo_algo_well_obj PRIVATE
   src/algorithms/rasteralgebra.cpp    # 栅格代数核（NaN 传播/零除→null 语义）
   src/algorithms/surfacevolumes.cpp   # 面间体积/基准面上方体积量算核
 )

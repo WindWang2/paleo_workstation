@@ -793,7 +793,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
               showDrawnConstraintLines(id.mid(prefix.size()));
             });
 
-  buildRibbonPanels(dataPage, predictPage, constraintPage, composePage, validatePage, editTb);
+  setupContextToolbar(dataPage, predictPage, constraintPage, composePage, validatePage, editTb);
 
   // Re-sync visible page index with current tab.
   const int idx = paleo::pagesinternal::kPageIds.indexOf(m_currentPage);

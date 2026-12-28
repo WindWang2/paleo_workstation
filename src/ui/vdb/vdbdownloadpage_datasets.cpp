@@ -132,25 +132,9 @@ QWidget *VdbDownloadPage::buildFiltersBar() {
   layout->setContentsMargins(0, 0, 0, 0);
   layout->setSpacing(PaleoTheme::tokens().spacingXs);
 
-  m_crsTitle = new QLabel(tr("筛选与目标坐标系"), bar);
-  m_crsTitle->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
-  layout->addWidget(m_crsTitle);
-
-  m_crsLayout = new QGridLayout;
-  m_crsLayout->setContentsMargins(0, 0, 0, 0);
-  m_crsLayout->setSpacing(PaleoTheme::tokens().spacingXs);
-  m_crsLabel = new QLabel(tr("坐标系"), bar);
-  m_crsByCode = new QCheckBox(tr("按 Code 搜索"), bar);
-  m_crsByCode->setObjectName(QStringLiteral("vdbCrsByCode"));
-  m_crsKeyword = new QLineEdit(bar);
-  m_crsKeyword->setObjectName(QStringLiteral("vdbCrsSearch"));
-  m_crsKeyword->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-  m_crsKeyword->setPlaceholderText(tr("输入名称或 EPSG Code 回车搜索"));
-  m_targetCrs = new QComboBox(bar);
-  m_targetCrs->setObjectName(QStringLiteral("vdbTargetCrs"));
-  m_targetCrs->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-  m_targetCrs->setMinimumContentsLength(4);
-  layout->addLayout(m_crsLayout);
+  m_filtersTitle = new QLabel(tr("筛选条件"), bar);
+  m_filtersTitle->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
+  layout->addWidget(m_filtersTitle);
 
   m_queryGrid = new QGridLayout;
   m_queryGrid->setContentsMargins(0, 0, 0, 0);
@@ -188,13 +172,6 @@ QWidget *VdbDownloadPage::buildFiltersBar() {
   layout->addLayout(m_queryGrid);
   reflowFilters(true);
 
-  connect(m_crsKeyword, &QLineEdit::returnPressed, this, [this] {
-    emit crsSearchRequested(m_crsByCode->isChecked(), m_crsKeyword->text().trimmed());
-  });
-  connect(m_targetCrs, &QComboBox::currentIndexChanged, this, [this](int index) {
-    if (!m_populatingCrs && !m_loadingCatalog)
-      m_targetCrsChosen = !(m_hasGeoreference && !m_projectCrs.isEmpty() && index == 1);
-  });
   connect(m_botCombo, &QComboBox::currentIndexChanged, this, [this] {
     if (m_loadingCatalog) return;
     emitObjectsQuery();
@@ -216,26 +193,6 @@ QWidget *VdbDownloadPage::buildFiltersBar() {
 
 void VdbDownloadPage::reflowFilters(bool stacked) {
   if (m_datasets) m_datasets->setMinimumHeight(stacked ? 48 : 220);
-  if (m_crsLabel) m_crsLabel->setVisible(!stacked);
-  if (m_crsLayout) {
-    while (QLayoutItem *it = m_crsLayout->takeAt(0)) delete it;
-    for (int c = 0; c < 6; ++c) m_crsLayout->setColumnStretch(c, 0);
-    if (stacked) {
-      m_crsLayout->addWidget(m_crsByCode, 0, 0);
-      m_crsLayout->addWidget(m_crsKeyword, 0, 1);
-      m_crsLayout->addWidget(m_targetCrs, 1, 0, 1, 2);
-      m_crsLayout->setColumnStretch(1, 1);
-    } else {
-      m_crsLayout->addWidget(m_crsLabel, 0, 0);
-      m_crsLayout->addWidget(m_crsByCode, 0, 1);
-      m_crsLayout->addWidget(m_crsKeyword, 0, 2);
-      m_crsLayout->addWidget(m_targetCrs, 0, 3);
-      m_crsLayout->setColumnStretch(2, 1);
-      m_crsLayout->setColumnStretch(3, 2);
-    }
-    m_crsLayout->invalidate();
-    m_crsLayout->activate();
-  }
   if (m_queryGrid) {
     while (QLayoutItem *it = m_queryGrid->takeAt(0)) delete it;
     for (int c = 0; c < 10; ++c) m_queryGrid->setColumnStretch(c, 0);
@@ -271,11 +228,23 @@ void VdbDownloadPage::reflowFilters(bool stacked) {
 }
 
 void VdbDownloadPage::populateDatasetsTree(const QVector<VdbDataset> &datasets, bool defaultChecked) {
-  static const QSet<QString> kSupportedDownloadCodes{QStringLiteral("VDB_1"), QStringLiteral("VDB_3"),
-                                                   QStringLiteral("VDB_4"), QStringLiteral("VDB_5"),
-                                                   QStringLiteral("VDB_16")};
+  static const QSet<QString> kSupportedDownloadCodes{
+      QStringLiteral("VDB_1"),    QStringLiteral("VDB_3"),    QStringLiteral("VDB_4"),
+      QStringLiteral("VDB_5"),    QStringLiteral("VDB_6"),    QStringLiteral("VDB_7"),
+      QStringLiteral("VDB_8"),    QStringLiteral("VDB_10"),   QStringLiteral("VDB_11"),
+      QStringLiteral("VDB_15"),   QStringLiteral("VDB_16"),   QStringLiteral("VDB_17"),
+      QStringLiteral("VDB_18"),   QStringLiteral("VDB_2034"), QStringLiteral("VDB_2067"),
+      QStringLiteral("VDB_301"),  QStringLiteral("VDB_302"),  QStringLiteral("VDB_303"),
+      QStringLiteral("VDB_304"),  QStringLiteral("VDB_305"),  QStringLiteral("VDB_306"),
+      QStringLiteral("VDB_308"),  QStringLiteral("VDB_313"),  QStringLiteral("VDB_314"),
+      QStringLiteral("VDB_315"),  QStringLiteral("VDB_316"),  QStringLiteral("VDB_2201"),
+      QStringLiteral("VDB_2205"), QStringLiteral("VDB_2206"), QStringLiteral("VDB_2208"),
+      QStringLiteral("VDB_2216"), QStringLiteral("VDB_2217"), QStringLiteral("VDB_2268")};
+  static const QSet<QString> kDefaultCheckedCodes{
+      QStringLiteral("VDB_1"), QStringLiteral("VDB_3"), QStringLiteral("VDB_4"),
+      QStringLiteral("VDB_5"), QStringLiteral("VDB_16")};
   m_datasetCatalog = datasets;
-  populateVdbDatasetTree(m_datasets, datasets, defaultChecked, kSupportedDownloadCodes);
+  populateVdbDatasetTree(m_datasets, datasets, defaultChecked, kSupportedDownloadCodes, kDefaultCheckedCodes);
   syncSelectAllDatasetsCheck();
   refreshBotCombo();
 }
@@ -320,34 +289,6 @@ void VdbDownloadPage::setObjects(const QVector<VdbChoice> &objects) {
   m_objectCombo->setChoices(choices, true);
 }
 
-void VdbDownloadPage::populateCrsCombo(const QVector<VdbCrs> &systems) {
-  if (!m_targetCrs) return;
-  m_populatingCrs = true;
-  m_crsSystems = systems;
-  const QString previous = m_targetCrs->currentData().toString();
-  const QSignalBlocker blocker(m_targetCrs);
-  m_targetCrs->clear();
-  m_targetCrs->addItem(tr("沿用来源"), QString());
-  if (m_hasGeoreference && !m_projectCrs.isEmpty())
-    m_targetCrs->addItem(tr("工程坐标系 (%1)").arg(m_projectCrs), vdbNormalizeCrsCode(m_projectCrs));
-  for (const VdbCrs &crs : systems) {
-    const QString code = vdbNormalizeCrsCode(crs.code);
-    if (!code.isEmpty() && m_targetCrs->findData(code) < 0)
-      m_targetCrs->addItem(vdbFormatCrsChoice(crs), code);
-  }
-  if (!m_targetCrsChosen && m_hasGeoreference && !m_projectCrs.isEmpty() && m_targetCrs->count() > 1) {
-    m_targetCrs->setCurrentIndex(1);
-  } else if (!previous.isEmpty()) {
-    const int idx = m_targetCrs->findData(previous);
-    if (idx >= 0) m_targetCrs->setCurrentIndex(idx);
-  }
-  m_populatingCrs = false;
-}
-
-void VdbDownloadPage::setCoordinateSystems(const QVector<VdbCrs> &systems) {
-  populateCrsCombo(systems);
-}
-
 void VdbDownloadPage::setCatalog(const VdbCatalogSnapshot &snapshot) {
   m_loadingCatalog = true;
   m_allCatalogDatasets = snapshot.datasets;
@@ -364,7 +305,6 @@ void VdbDownloadPage::setCatalog(const VdbCatalogSnapshot &snapshot) {
     }
   }
   setObjects(snapshot.objects);
-  populateCrsCombo(snapshot.coordinateSystems);
 
   if (!snapshot.packages.isEmpty()) {
     if (!snapshot.lastSelection.package.isEmpty()) m_selectedPackageId = snapshot.lastSelection.package;
@@ -378,10 +318,6 @@ void VdbDownloadPage::setCatalog(const VdbCatalogSnapshot &snapshot) {
   restoreChoice(m_projectCombo, snapshot.lastSelection.workArea);
   if (!snapshot.lastSelection.object.isEmpty() && m_objectCombo)
     m_objectCombo->setSelectedValues({snapshot.lastSelection.object});
-  if (!snapshot.lastSelection.targetCrs.isEmpty()) {
-    restoreChoice(m_targetCrs, vdbNormalizeCrsCode(snapshot.lastSelection.targetCrs));
-    m_targetCrsChosen = m_targetCrs->currentIndex() > 0;
-  }
   if (!snapshot.lastSelection.datasetIds.isEmpty()) {
     const QSet<QString> wanted(snapshot.lastSelection.datasetIds.cbegin(), snapshot.lastSelection.datasetIds.cend());
     const QSignalBlocker treeBlocker(m_datasets);

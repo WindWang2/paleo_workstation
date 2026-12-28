@@ -361,6 +361,16 @@ private:
     m_view->setModel(m_model.get());
     m_view->expandAllNodes();
 
+    // #1688：模型寿命不得超过根节点寿命。宿主控件经 ADS 停靠/延迟删除逃逸
+    // 同步销毁时，工程可能先死——树的延迟布局定时器随后在空节点上 rowCount
+    // 崩溃。根（或镜像）一死立即摘模型：节点虽已在树根析构里先行销毁，但
+    // destroyed() 仍在同一线程同步发射，定时器没有插入窗口，摘绑后视图不再
+    // 查询模型，崩溃路径封闭。
+    QObject::connect(targetRoot, &QObject::destroyed, m_view, [view = QPointer<QgsLayerTreeView>(m_view)] {
+      if (view)
+        view->QAbstractItemView::setModel(nullptr);
+    });
+
     const QString lockedTip = tr("独立组合模式下仅调整图层显隐；切回「跟随主树」可管理组与顺序");
     for (QAction *a : {m_addGroupAct, m_removeAct, m_moveUpAct, m_moveDownAct}) {
       if (!a)

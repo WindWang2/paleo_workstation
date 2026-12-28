@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "policy": "ratchet-only: tracked header transitive_tus must not exceed baseline",
+  "total_src_tus": 1473,
+  "headers": {
+    "catalog/catalogindex.h": {
+      "direct_tus": 10,
+      "transitive_tus": 12
+    },
+    "catalog/datacatalog.h": {
+      "direct_tus": 248,
+      "transitive_tus": 329
+    },
+    "catalog/datacatalog_types.h": {
+      "direct_tus": 5,
+      "transitive_tus": 427
+    },
+    "catalog/icatalogreader.h": {
+      "direct_tus": 0,
+      "transitive_tus": 329
+    },
+    "catalog/icatalogwriter.h": {
+      "direct_tus": 0,
+      "transitive_tus": 329
+    },
+    "catalog/catalog_ids.h": {
+      "direct_tus": 2,
+      "transitive_tus": 427
+    },
+    "catalog/well_catalog_types.h": {
+      "direct_tus": 0,
+      "transitive_tus": 427
+    },
+    "catalog/seismic_catalog_types.h": {
+      "direct_tus": 0,
+      "transitive_tus": 427
+    },
+    "catalog/mapping_catalog_types.h": {
+      "direct_tus": 0,
+      "transitive_tus": 427
+    },
+    "catalog/datacatalog_read.h": {
+      "direct_tus": 1,
+      "transitive_tus": 214
+    },
+    "catalog/catalogquery.h": {
+      "direct_tus": 1,
+      "transitive_tus": 213
+    },
+    "ui/paleotheme.h": {
+      "direct_tus": 226,
+      "transitive_tus": 280
+    },
+    "services/paleotaskservice.h": {
+      "direct_tus": 106,
+      "transitive_tus": 231
+    }
+  }
+}

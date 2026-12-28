@@ -123,7 +123,7 @@ private slots:
   void emptyStates();
   void datasetTreeMarksUnsupportedAndUnauthorizedTypes();
   void targetCrsFollowsProjectGeoreference();
-  void targetCrsDefaultsToTheProjectCrsUntilTheUserChooses();
+  void targetCrsAutomaticallyFollowsProjectWithoutUi();
   void progressAppearsOnlyAfterOneSecond();
   void errorTextIsLocalized();
   // 下载结束后的通知文案（Task 6，vdbresulttext）：只有已取消的不弹；成功走状态栏信息；
@@ -311,41 +311,26 @@ void TestVdbPanel::datasetTreeMarksUnsupportedAndUnauthorizedTypes() {
 
 void TestVdbPanel::targetCrsFollowsProjectGeoreference() {
   VdbDownloadPage page;
-  auto *target = page.findChild<QComboBox *>("vdbTargetCrs");
-  QVERIFY(target);
+  QVERIFY(!page.findChild<QComboBox *>("vdbTargetCrs"));
+  QVERIFY(!page.findChild<QLineEdit *>("vdbCrsSearch"));
+  QVERIFY(!page.findChild<QCheckBox *>("vdbCrsByCode"));
   page.setProjectOpen(true, false, QString());
-  QCOMPARE(target->count(), 1);
   QVERIFY(page.targetCrs().isEmpty());
   page.setProjectOpen(true, true, "EPSG:32650");
-  QCOMPARE(target->count(), 2);
-  QVERIFY(target->itemText(1).contains(QStringLiteral("工程坐标系")));
-  target->setCurrentIndex(1);
   QCOMPARE(page.targetCrs(), QStringLiteral("EPSG:32650"));
 }
 
-void TestVdbPanel::targetCrsDefaultsToTheProjectCrsUntilTheUserChooses() {
+void TestVdbPanel::targetCrsAutomaticallyFollowsProjectWithoutUi() {
   VdbDownloadPage page;
-  auto *target = page.findChild<QComboBox *>("vdbTargetCrs");
-  QVERIFY(target);
-  // 先没工程、后来开了有大地参考的工程：默认落在“工程坐标系”，不是“沿用来源”（设计 §5.3-4）。
   page.setProjectOpen(true, false, QString());
-  page.setProjectOpen(true, true, "EPSG:32650");
-  QCOMPARE(page.targetCrs(), QStringLiteral("EPSG:32650"));
-  // 用户自己选了“沿用来源”：同一工程再报一次（元数据更新）不改用户的选择。
-  target->setCurrentIndex(0);
   QVERIFY(page.targetCrs().isEmpty());
   page.setProjectOpen(true, true, "EPSG:32650");
-  QVERIFY(page.targetCrs().isEmpty());
-  // 用户选了“工程坐标系”，换到坐标系不同的工程：跟随新工程的坐标系。
-  target->setCurrentIndex(1);
   QCOMPARE(page.targetCrs(), QStringLiteral("EPSG:32650"));
   page.setProjectOpen(true, true, "EPSG:4326");
   QCOMPARE(page.targetCrs(), QStringLiteral("EPSG:4326"));
-  // 关工程再开：上一个工程里的选择不带过来，回到默认。
-  target->setCurrentIndex(0);
-  QVERIFY(page.targetCrs().isEmpty());
   page.setProjectOpen(false, false, QString());
-  page.setProjectOpen(true, true, "EPSG:4326");
+  QVERIFY(page.targetCrs().isEmpty());
+  page.setProjectOpen(true, true, "4326");
   QCOMPARE(page.targetCrs(), QStringLiteral("EPSG:4326"));
 }
 

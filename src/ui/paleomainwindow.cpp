@@ -333,7 +333,7 @@ void PaleoMainWindow::buildShell()
 
   // ---- ribbon 骨架（页签 / 文件菜单 / 右侧按钮组；右侧组要挂 Web dock
   //      的 toggleViewAction，所以放在 dock 建好之后）----
-  buildRibbon();
+  setupWorkbenchMenus();
 
   // ---- status bar 族（层位/坐标/比例尺/CRS/来源 + 错误胶囊 + 打开进度）----
   buildStatusBar();

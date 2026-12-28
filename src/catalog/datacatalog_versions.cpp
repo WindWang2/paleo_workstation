@@ -90,7 +90,7 @@ paleo::VoidResult DataCatalog::addVersionResult(const CatalogVersion &v)
   // （map_versions(horizon,version)）。0/1 档 = 未编号/首版（存量调用面广，
   // 允许重复）；>1 的显式编号族（assetops 等 current+1 单调面）唯一，
   // currentVersion 的 >= 行序 tie-break 在该族内从此不可达。
-  for (int r : m_idx.versionRowsForAsset(v.assetId)) // D5.1 O(命中集) 非全表
+  for (int r : m_idx->versionRowsForAsset(v.assetId)) // D5.1 O(命中集) 非全表
   {
     if (v.versionNumber > 1 && m_versions.at(r).versionNumber == v.versionNumber)
     {
@@ -163,7 +163,7 @@ paleo::VoidResult DataCatalog::addVersionResult(const CatalogVersion &v)
   // 仍是「版本与 stale 标记同进同退」的同一纪律，只是回退成本从 O(N)/次
   // 降到 O(undo)/次（undo 大小 = 下游闭包命中数，通常个位数）。
   m_versions.append(v);
-  m_idx.versionAdded(m_versions.size() - 1, v); // D5.2
+  m_idx->versionAdded(m_versions.size() - 1, v); // D5.2
   // B 包 staleness-lite：新版本入库 = 同资产 versionNumber 更低的旧版本被
   // 取代（supersede）——其下游闭包中的 DERIVED 版本输入失效，随本次
   // addVersion 同一原子写落 extra["stale"]/["staleReason"]，不二次落盘。
@@ -172,7 +172,7 @@ paleo::VoidResult DataCatalog::addVersionResult(const CatalogVersion &v)
   bool locationOnly=relocatedParent.id!=v.id && relocatedParent.versionNumber<v.versionNumber &&
     contentEquivalentRelocation(v,relocatedParent);
   if(locationOnly)
-    for(int r : m_idx.versionRowsForAsset(v.assetId))
+    for(int r : m_idx->versionRowsForAsset(v.assetId))
     {
       const auto &raw=m_versions.at(r);
       // Re-publishing historical A after a different RAW B restores A as the
@@ -188,7 +188,7 @@ paleo::VoidResult DataCatalog::addVersionResult(const CatalogVersion &v)
   // A verified locator update changes no computational input. Preserve derived
   // validity and original parent IDs; a later content replacement still stales them.
   if(!locationOnly)
-    for (int r : m_idx.versionRowsForAsset(v.assetId)) // D5.1 O(命中集) 非全表
+    for (int r : m_idx->versionRowsForAsset(v.assetId)) // D5.1 O(命中集) 非全表
       if (m_versions.at(r).versionNumber < v.versionNumber)
         superseded.append(m_versions.at(r).id);
   QVector<QPair<int, CatalogVersion>> staleUndo;
@@ -209,7 +209,7 @@ paleo::VoidResult DataCatalog::addVersionResult(const CatalogVersion &v)
   for (int i = staleUndo.size() - 1; i >= 0; --i) // 逆序：同行的最早原值最后落
     m_versions[staleUndo[i].first] = staleUndo[i].second;
   m_versions.removeLast();
-  m_idx.versionsMutated(m_versions);
+  m_idx->versionsMutated(m_versions);
   return saveWriteFailure(saveError, context);
 }
 
@@ -240,7 +240,7 @@ paleo::VoidResult DataCatalog::updateVersionExtraResult(
         QStringLiteral("extra key 不能为空、不能含 '#'（#history/#source 是审计保留字）"),
         context);
   }
-  const int row = m_idx.versionRow(versionId);
+  const int row = m_idx->versionRow(versionId);
   if (row < 0 || row >= m_versions.size() || m_versions.at(row).id != versionId)
   {
     return paleo::catalog_detail::catalogError(
@@ -311,7 +311,7 @@ CatalogVersion DataCatalog::versionBySha256(const QString &sha256) const
   // WP2：sha 命中行集走索引（旧实现线性全表扫——导入 dedup 每行调一次，
   // N 文件导入即 O(N²)）。行集升序＝表序——「第一个匹配」语义逐字节不变；
   // 命中后照旧复核文件在且字节一致（死路径旧记录不冒充命中）。
-  const QVector<int> rows = m_idx.versionRowsForSha(sha256.toLower());
+  const QVector<int> rows = m_idx->versionRowsForSha(sha256.toLower());
   for (int r : rows)
   {
     const CatalogVersion &v = m_versions.at(r);
@@ -378,7 +378,7 @@ paleo::VoidResult DataCatalog::removeStaleVersionsResult(const QStringList &vers
               .arg(v.id, retained.first()),
           failureContext);
     }
-    for (const QString &child : m_idx.childVersionIds(id))
+    for (const QString &child : m_idx->childVersionIds(id))
       if (!selected.contains(child)) {
         failureContext.insert(QStringLiteral("childVersionId"), child);
         return paleo::catalog_detail::catalogError(
@@ -392,12 +392,12 @@ paleo::VoidResult DataCatalog::removeStaleVersionsResult(const QStringList &vers
   m_versions.erase(std::remove_if(m_versions.begin(), m_versions.end(),
     [&](const auto &v) { return selected.contains(v.id); }), m_versions.end());
   m_removedVersions.unite(selected);
-  m_idx.rebuild(m_entities, m_assets, m_versions, m_links);
+  m_idx->rebuild(m_entities, m_assets, m_versions, m_links);
   QString saveError;
   if (save(&saveError)) { ++m_mutationSeq; return paleo::catalog_detail::catalogOk(); }
   m_versions = previous;
   m_removedVersions = previousRemoved;
-  m_idx.rebuild(m_entities, m_assets, m_versions, m_links);
+  m_idx->rebuild(m_entities, m_assets, m_versions, m_links);
   return saveWriteFailure(saveError, context);
 }
 
@@ -433,7 +433,7 @@ paleo::VoidResult DataCatalog::updateVersionExtraResult(
               .arg(it.key()),
           invalidContext);
     }
-  const int row = m_idx.versionRow(versionId);
+  const int row = m_idx->versionRow(versionId);
   if (row < 0 || row >= m_versions.size())
   {
     return paleo::catalog_detail::catalogError(
@@ -555,7 +555,7 @@ QVector<CatalogVersion> DataCatalog::versionsForAsset(const QString &assetId) co
   if (!noteRead("versionsForAsset"))
     return {};
   QVector<CatalogVersion> out;
-  const QVector<int> rows = m_idx.versionRowsForAsset(assetId); // D5.1 O(1)+收集
+  const QVector<int> rows = m_idx->versionRowsForAsset(assetId); // D5.1 O(1)+收集
   out.reserve(rows.size());
   for (int r : rows)
     out.append(m_versions.at(r));
@@ -566,7 +566,7 @@ CatalogVersion DataCatalog::versionById(const QString &id) const
 {
   if (!noteRead("versionById"))
     return {};
-  const int row = m_idx.versionRow(id); // D5.1 O(1)
+  const int row = m_idx->versionRow(id); // D5.1 O(1)
   return row >= 0 ? m_versions.at(row) : CatalogVersion();
 }
 
@@ -675,7 +675,7 @@ CatalogVersion DataCatalog::currentVersion(const QString &assetId) const
 {
   if (!noteRead("currentVersion"))
     return {};
-  const int row = m_idx.currentVersionRow(assetId);
+  const int row = m_idx->currentVersionRow(assetId);
   return row < 0 ? CatalogVersion{} : m_versions.at(row);
 }
 

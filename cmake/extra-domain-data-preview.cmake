@@ -504,3 +504,6 @@ target_sources(paleo_io_parse_obj PRIVATE
 target_sources(paleo_io_obj PRIVATE
   src/io/segyreadercache.cpp
 )
+
+# PR-2.4：entitypanel.cpp 拆出的 refresh TU。
+target_sources(paleo_ui_data_obj PRIVATE src/ui/pages/entitypanel_refresh.cpp)

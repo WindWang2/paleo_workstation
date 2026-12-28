@@ -1058,3 +1058,10 @@ if(NOT PALEO_HAVE_ORT)
   add_paleo_test(tst_agent_noort LIBS paleo_workflow MODULE workflow)
   add_paleo_test(tst_unit_onnx_noort LIBS paleo_workflow MODULE workflow)
 endif()
+
+# PR-2.4：超大文件拆出的兄弟 TU（原文件登记在 #1695 热区 cmake/extra-domain-mapping.cmake，故在此追加到同一 owner）。
+target_sources(paleo_wf_constraint_obj PRIVATE
+  src/workflow/constraintfactorjobs_geostat_stages.cpp
+  src/workflow/constraintfactorjobs_geostat_methods.cpp
+  src/workflow/constraintfactorjobs_geostat_internal.h)
+target_sources(paleo_algorithms_qgs_obj PRIVATE src/algorithms/faciespolygonize_graph.cpp src/algorithms/faciespolygonize_internal.h)

@@ -385,6 +385,7 @@
     "tst_errorhub",
     "tst_errorhub_storm",
     "tst_evidenceindex",
+    "tst_exportjobpipeline",
     "tst_futuretask",
     "tst_horizontrackperf",
     "tst_horizontracksvc",

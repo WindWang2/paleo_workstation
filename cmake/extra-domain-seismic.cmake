@@ -680,3 +680,5 @@ add_paleo_test(tst_seismicsectionobjectui
   MODULE ui_seismic
 )
 
+# PR-2.4：seismic3dviewpanel.cpp 拆出的 buildUi / 显示控制行 TU。
+target_sources(paleo_ui_seismic_obj PRIVATE src/ui/seismic3d/seismic3dviewpanel_controls.cpp src/ui/seismic3d/seismic3dviewpanel_internal.h)

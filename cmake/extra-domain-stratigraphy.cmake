@@ -867,3 +867,5 @@ if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_S
     "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")
 endif()
 
+# PR-2.4：wellsectionpanel.cpp 拆出的构造 / 工具栏同步 TU。
+target_sources(paleo_ui_wellsection_obj PRIVATE src/ui/wellsection/wellsectionpanel_build.cpp)

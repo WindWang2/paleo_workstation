@@ -1824,3 +1824,6 @@ set_tests_properties(tst_wellbore_curve_window PROPERTIES LABELS "workflow" TIME
 set_tests_properties(tst_wellsection_imagetrack PROPERTIES LABELS "ui_wellsection" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_workspacecontextbar PROPERTIES LABELS "ui" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_workspacesession PROPERTIES LABELS "workflow" TIMEOUT 300 RUN_SERIAL FALSE)
+
+# PR-2.4：ExportJobPipeline 单元测试
+add_paleo_test(tst_exportjobpipeline LIBS paleo_services_core MODULE services)

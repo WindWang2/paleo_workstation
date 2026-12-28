@@ -3315,6 +3315,29 @@
         "paleo_ai"
       ]
     },
+    "paleo_workflow_mapping_obj": {
+      "kind": "object",
+      "sources": [
+        "src/workflow/constraintworkflow_edit.cpp"
+      ],
+      "links": [
+        "Qt6::Core",
+        "paleo_ai",
+        "paleo_algorithms",
+        "paleo_domain",
+        "paleo_io",
+        "paleo_qgis_edit",
+        "paleo_qgis_layout",
+        "paleo_qgis_map",
+        "paleo_services_capability",
+        "paleo_services_preview",
+        "paleo_services_projectdata",
+        "paleo_store",
+        "paleo_workflow_ops",
+        "paleo_workflow_project",
+        "paleo_workflow_seismic"
+      ]
+    },
     "paleo_workflow_ops_obj": {
       "kind": "object",
       "sources": [
@@ -3366,10 +3389,14 @@
         "src/workflow/petrophysbatch.cpp",
         "src/workflow/propertymodelworkflow.cpp",
         "src/workflow/propertymodelworkflow.h",
+        "src/workflow/propertymodelworkflow_commit.cpp",
+        "src/workflow/propertymodelworkflow_internal.h",
         "src/workflow/realizationworkflow.cpp",
         "src/workflow/realizationworkflow.h",
         "src/workflow/storagegovernancecontroller.cpp",
         "src/workflow/storagegovernancecontroller.h",
+        "src/workflow/versionedassetsession.cpp",
+        "src/workflow/versionedassetsession.h",
         "src/workflow/wellattachmentops.cpp",
         "src/workflow/wellattachmentops.h",
         "src/workflow/wellfaciesworkflow.cpp",

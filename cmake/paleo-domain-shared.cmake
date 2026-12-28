@@ -97,6 +97,10 @@ paleo_add_core_shared(paleo_domain_mapping_wf
   EXPORT_DEFINE PALEO_DOMAIN_MAPPING_WF_EXPORTS
   OBJECT_LIBS
     paleo_workflow_mapping_obj
+    paleo_wf_constraint_obj
+    paleo_wf_facies_obj
+    paleo_wf_sourcesink_obj
+    paleo_wf_propertymodel_obj
     paleo_workflow_capability_obj
     paleo_workflow_aichat_obj
   LINK_PUBLIC

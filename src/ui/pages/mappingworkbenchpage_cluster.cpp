@@ -3,7 +3,7 @@
 #include "../../workflow/mappingworkbench.h"
 #include "../paleotheme.h"
 #include <QComboBox>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -45,7 +45,7 @@ void MappingWorkbenchPage::buildClusterInputs(QWidget *body, QFormLayout *form) 
   horizonSource->addWidget(m_chooseHorizonFile);
   form->addRow(m_horizonSourceRow);
   connect(m_chooseHorizonFile, &QPushButton::clicked, this, [this] {
-    const auto path = QFileDialog::getOpenFileName(this,
+    const auto path = PaleoFileDialog::getOpenFileName(this,
         tr("选择 %1 的层位时间文件").arg(m_horizon), m_horizonFile->text(),
         tr("SMI 层位文件 (*.dat *.txt);;所有文件 (*)"));
     if (!path.isEmpty()) m_horizonFile->setText(path);

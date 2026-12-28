@@ -32,6 +32,7 @@
 #include <QDomDocument>
 #include <QFile>
 #include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -785,7 +786,7 @@ void LayerTreePanel::exportCurrentStyle()
   QgsMapLayer *layer = m_view->layerTreeModel() ? m_view->currentLayer() : nullptr;
   if (!layer || noFileDialogs())
     return;
-  const QString path = QFileDialog::getSaveFileName(
+  const QString path = PaleoFileDialog::getSaveFileName(
       this, tr("导出样式"),
       layer->name() + QStringLiteral(".qml"), tr("QGIS 样式文件 (*.qml)"));
   if (path.isEmpty())
@@ -800,7 +801,7 @@ void LayerTreePanel::importCurrentStyle()
   QgsMapLayer *layer = m_view->layerTreeModel() ? m_view->currentLayer() : nullptr;
   if (!layer || noFileDialogs())
     return;
-  const QString path = QFileDialog::getOpenFileName(
+  const QString path = PaleoFileDialog::getOpenFileName(
       this, tr("加载样式"), QString(), tr("QGIS 样式文件 (*.qml)"));
   if (path.isEmpty())
     return;

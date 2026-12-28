@@ -36,7 +36,7 @@
 #include <QComboBox>
 #include <QSpinBox>
 #include <QFormLayout>
-#include <QFileDialog>
+#include "paleofiledialog.h"
 #include <QDir>
 #include <QDateTime>
 #include <QUuid>
@@ -515,7 +515,7 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
               double dpi = 300.0;
               if (!askHorizonBatchExportOptions(this, &format, &dpi))
                 return;
-              const auto destination = QFileDialog::getExistingDirectory(this, tr("选择批量图件导出父目录"));
+              const auto destination = PaleoFileDialog::getExistingDirectory(this, tr("选择批量图件导出父目录"));
               if (destination.isEmpty()) return;
               request.format = format;
               request.dpi = dpi;

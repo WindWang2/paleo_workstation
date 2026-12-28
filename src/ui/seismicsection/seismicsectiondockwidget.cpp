@@ -8,7 +8,7 @@
 #include "ui/seismicsection/seismicattrpanel.h"
 
 #include <QComboBox>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFileInfo>
 #include <QImage>
 #include <QLabel>
@@ -578,7 +578,7 @@ void SeismicSectionDockWidget::onTraceHovered(
 }
 
 void SeismicSectionDockWidget::onExportSnapshot() {
-    const QString filePath = QFileDialog::getSaveFileName(
+    const QString filePath = PaleoFileDialog::getSaveFileName(
         this, tr("导出剖面图件"), QStringLiteral("seismic_section.png"),
         tr("PNG 图像 (*.png);;JPEG 图像 (*.jpg *.jpeg)"));
     if (filePath.isEmpty())

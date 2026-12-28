@@ -18,7 +18,7 @@
 #include "../workflow/workflows.h"
 #include "../services/errorhub.h"
 
-#include <QFileDialog>
+#include "paleofiledialog.h"
 #include "notifications/paleonotify.h"
 #include <QStackedLayout>
 
@@ -205,7 +205,7 @@ void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
                 return;
               if (kind == QLatin1String("csv"))
               {
-                const QString path = QFileDialog::getSaveFileName(
+                const QString path = PaleoFileDialog::getSaveFileName(
                     this, tr("导出方案点位表"), QString(), tr("CSV 表 (*.csv)"));
                 if (path.isEmpty())
                   return;
@@ -217,7 +217,7 @@ void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
               }
               else if (kind == QLatin1String("chart"))
               {
-                const QString path = QFileDialog::getSaveFileName(
+                const QString path = PaleoFileDialog::getSaveFileName(
                     this, tr("导出覆盖对比图"), QString(), tr("PNG 图 (*.png)"));
                 if (path.isEmpty())
                   return;

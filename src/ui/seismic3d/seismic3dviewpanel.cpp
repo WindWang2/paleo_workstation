@@ -21,10 +21,10 @@
 #include <QTextEdit>
 #include <QComboBox>
 #include <QDoubleSpinBox>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QDir>
 #include <QHBoxLayout>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QVBoxLayout>
 #include <QGridLayout>
 #include "../notifications/paleonotify.h"
@@ -928,7 +928,7 @@ void Seismic3DViewPanel::buildSweepControls(QHBoxLayout *lay, QWidget *bar) {
             sweepTimer_->setInterval(1000 / std::clamp(fps, 1, 60));
     });
     connect(btnSweepExport_, &QToolButton::clicked, this, [this]() {
-        const QString dir = QFileDialog::getExistingDirectory(
+        const QString dir = PaleoFileDialog::getExistingDirectory(
             this, tr("选择扫掠 PNG 序列导出目录"));
         if (dir.isEmpty())
             return;
@@ -965,7 +965,7 @@ void Seismic3DViewPanel::buildViewControls(QHBoxLayout *lay, QWidget *bar) {
             PaleoNotify::information(this, tr("三维截图"), tr("当前处于 2D 回退模式，请使用右键另存。"));
             return;
         }
-        const QString path = QFileDialog::getSaveFileName(
+        const QString path = PaleoFileDialog::getSaveFileName(
             this, tr("导出三维视口截图"), QStringLiteral("seismic3d.png"),
             tr("PNG 图像 (*.png)"));
         if (path.isEmpty())
@@ -981,12 +981,12 @@ void Seismic3DViewPanel::buildViewControls(QHBoxLayout *lay, QWidget *bar) {
             PaleoNotify::critical(this, tr("导出失败"), tr("保存 PNG 失败。"));
     });
     connect(btnCamSave_, &QToolButton::clicked, this, [this]() {
-        bool ok = false;
-        const QString name = QInputDialog::getText(this, tr("保存视角书签"),
-                                                   tr("视角名："), QLineEdit::Normal,
-                                                   tr("视角 %1").arg(camBookmarks_.size() + 1), &ok);
-        if (!ok || name.trimmed().isEmpty())
+        PaleoPrompt::TextOptions opt;
+        opt.text = tr("视角 %1").arg(camBookmarks_.size() + 1);
+        const auto entered = PaleoPrompt::getText(this, tr("保存视角书签"), tr("视角名："), opt);
+        if (!entered || entered->trimmed().isEmpty())
             return;
+        const QString name = *entered;
         saveCameraBookmark(name.trimmed());
     });
     connect(btnCamDel_, &QToolButton::clicked, this, [this]() {

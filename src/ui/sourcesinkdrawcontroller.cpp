@@ -9,7 +9,7 @@
 #include "../qgis/sourcesinklayerops.h"
 
 #include <QDialog>
-#include <QFileDialog>
+#include "paleofiledialog.h"
 #include <QFileInfo>
 #include <QScopedValueRollback>
 #include <QSet>
@@ -849,7 +849,7 @@ bool SourceSinkDrawController::promptExportVector( QWidget *parent )
     return false;
   }
   QString selectedFilter;
-  const QString path = QFileDialog::getSaveFileName(
+  const QString path = PaleoFileDialog::getSaveFileName(
       parent, tr( "导出源汇系统矢量" ), QStringLiteral( "source_sink.gpkg" ),
       tr( "GeoPackage (*.gpkg);;GeoJSON (*.geojson);;ESRI Shapefile (*.shp)" ),
       &selectedFilter );

@@ -44,7 +44,7 @@
 
 #include <QCoreApplication>
 #include <QDockWidget>
-#include <QFileDialog>
+#include "paleofiledialog.h"
 #include <QFileInfo>
 #include <QMenu>
 #include <QPointer>
@@ -127,7 +127,7 @@ void PaleoMainWindow::promptOpenProject()
 {
   if (isOffscreen() || !m_projectSvc)
     return;
-  const QString p = QFileDialog::getOpenFileName(this, tr("打开工程"), QString(),
+  const QString p = PaleoFileDialog::getOpenFileName(this, tr("打开工程"), QString(),
                                                  tr("Paleo 工程 (*.paleo);;QGIS 工程 (*.qgz *.qgs)"));
   if (p.isEmpty())
     return;
@@ -143,7 +143,7 @@ void PaleoMainWindow::promptNewProjectFromFolder()
 {
   if (isOffscreen() || !m_projectSvc)
     return;
-  const QString dir = QFileDialog::getExistingDirectory(this, tr("从工区文件夹新建工程"));
+  const QString dir = PaleoFileDialog::getExistingDirectory(this, tr("从工区文件夹新建工程"));
   if (dir.isEmpty())
     return;
   if (ProjectSetupWorkflow::containsProject(dir))

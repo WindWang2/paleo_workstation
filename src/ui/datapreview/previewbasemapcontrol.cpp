@@ -8,9 +8,9 @@
 #include "../paleotheme.h"
 
 #include <QComboBox>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QHBoxLayout>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLabel>
 #include <QMenu>
 #include <QSignalBlocker>
@@ -164,17 +164,15 @@ bool PreviewBasemapControl::applyChoice(const QString &spec, bool remember)
 
 void PreviewBasemapControl::promptXyz()
 {
-  bool ok = false;
-  const QString url = QInputDialog::getText(
+  const auto entered = PaleoPrompt::getText(
       this, tr("自定义 XYZ 瓦片底图"),
-      tr("瓦片地址模板（含 {x} {y} {z}，如 https://example.com/{z}/{x}/{y}.png）："),
-      QLineEdit::Normal, QString(), &ok);
-  if (ok && !url.trimmed().isEmpty()) applyChoice(bm::encode({bm::Kind::Xyz, url.trimmed()}));
+      tr("瓦片地址模板（含 {x} {y} {z}，如 https://example.com/{z}/{x}/{y}.png）："));
+  if (entered && !entered->trimmed().isEmpty()) applyChoice(bm::encode({bm::Kind::Xyz, entered->trimmed()}));
 }
 
 void PreviewBasemapControl::promptFile()
 {
-  const QString path = QFileDialog::getOpenFileName(
+  const QString path = PaleoFileDialog::getOpenFileName(
       this, tr("选择底图文件"), QString(),
       tr("GIS 底图 (*.tif *.tiff *.img *.jpg *.png *.mbtiles *.vrt *.shp *.gpkg *.geojson *.json *.kml);;所有文件 (*)"));
   if (!path.isEmpty()) applyChoice(bm::encode({bm::Kind::File, path}));

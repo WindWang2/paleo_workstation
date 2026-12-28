@@ -19,7 +19,8 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QHeaderView>
-#include <QInputDialog>
+#include <QDialog>
+#include <QLineEdit>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -2576,12 +2577,13 @@ class TestPanelsDataOps : public QObject
             QItemSelectionModel::Select | QItemSelectionModel::Rows);
         // 两拍：输入标签名 → 确认。
         driveModalNextTick([](QWidget *w) {
-            if (auto *dlg = qobject_cast<QInputDialog *>(w))
+            auto *dlg = qobject_cast<QDialog *>(w);
+            auto *edit = dlg ? dlg->findChild<QLineEdit *>(QStringLiteral("paleoPromptTextEdit")) : nullptr;
+            if (dlg && edit && dlg->objectName() == QLatin1String("paleoPromptText"))
             {
-                dlg->setTextValue(QStringLiteral("核心资产"));
-                // 直接捕指针 accept：Windows 下嵌套拍里 activeModalWidget()
-                // 可能尚未就绪（曾致 accept 落空、3s 兜底 close 被当取消）。
-                QPointer<QInputDialog> guard(dlg);
+                edit->setText(QStringLiteral("核心资产"));
+                // 直接捕指针 accept：Windows 下嵌套拍里 activeModalWidget() 可能尚未就绪。
+                QPointer<QDialog> guard(dlg);
                 QTimer::singleShot(0, [guard] {
                     if (guard)
                         guard->accept();

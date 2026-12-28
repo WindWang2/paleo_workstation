@@ -129,10 +129,10 @@ src/ui/pages/composepage.cpp:fn:ComposePage:389
 src/ui/pages/constraintpage_constraints.cpp:fn:buildConstraintArea:357
 src/ui/pages/constraintpage_interpolation.cpp:fn:buildAdvancedSection:207
 src/ui/pages/datalist.cpp:fn:DataListPanel:420
-src/ui/pages/datalist.cpp:fn:buildDataOpsUi:308
+src/ui/pages/datalist.cpp:fn:buildDataOpsUi:307
 src/ui/pages/datalist_table.cpp:fn:renderAssetPage:386
 src/ui/pages/datalist_tree.cpp:fn:buildNavTreeSpec:556
-src/ui/pages/entitypanel.cpp:file:1450
+src/ui/pages/entitypanel.cpp:file:1449
 src/ui/pages/entitypanel.cpp:fn:buildD4Ui:217
 src/ui/pages/entitypanel.cpp:fn:refresh:778
 src/ui/pages/mappingworkbenchpage.cpp:file:1155
@@ -144,7 +144,7 @@ src/ui/paleomainwindow_attach_compose.cpp:fn:attachComposePage:364
 src/ui/paleomainwindow_attach_constraint.cpp:fn:attachConstraintPage:598
 src/ui/paleomainwindow_attach_shell.cpp:fn:attachShellSurfaces:411
 src/ui/paleomainwindow_sections.cpp:fn:attachSections:222
-src/ui/paleomainwindow_wellsection.cpp:fn:attachWellSection:397
+src/ui/paleomainwindow_wellsection.cpp:fn:attachWellSection:396
 src/ui/paleomainwindow_workbench.cpp:fn:attachWorkbench:238
 src/ui/propertymodel/propertymodelpanel.cpp:fn:buildUi:253
 src/ui/seismic3d/seismic3dviewpanel.cpp:file:1607
@@ -158,7 +158,7 @@ src/ui/wellcomposite/wellpositionlegendwidget.cpp:fn:setupUi:262
 src/ui/wellsection/wellsectiondialogs.cpp:fn:WellSectionTracksDialog:247
 src/ui/wellsection/wellsectionpanel.cpp:file:1458
 src/ui/wellsection/wellsectionpanel.cpp:fn:WellSectionPanel:423
-src/ui/welltops/welltopseditordialog.cpp:file:1006
+src/ui/welltops/welltopseditordialog.cpp:file:1003
 src/ai/chat/curveexpressiontools.cpp:long:2
 src/ai/chat/domaintools.cpp:file:1055
 src/ai/chat/domaintools.cpp:fn:builtinAiToolSpecs:278

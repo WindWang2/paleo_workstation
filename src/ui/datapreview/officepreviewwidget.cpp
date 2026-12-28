@@ -6,7 +6,7 @@
 
 #include <QDesktopServices>
 #include <QFile>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -456,7 +456,7 @@ void OfficePreviewWidget::exportCurrentSheetCsv() {
   const auto &sheet = m_lastResult.sheets.at(idx);
   const QString suggested = QFileInfo(m_path).completeBaseName() + QLatin1Char('_') + sheet.name +
                             QStringLiteral(".csv");
-  const QString dest = QFileDialog::getSaveFileName(
+  const QString dest = PaleoFileDialog::getSaveFileName(
       this, tr("导出当前工作表为 CSV"), suggested, tr("CSV 文件 (*.csv)"));
   if (dest.isEmpty())
     return;

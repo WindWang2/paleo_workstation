@@ -6,8 +6,8 @@
 #include "../workflow/aichatcontroller.h"
 #include "../workflow/folderimport.h"
 #include <QDir>
-#include <QFileDialog>
-#include <QInputDialog>
+#include "paleofiledialog.h"
+#include "paleoprompt.h"
 #include <QFileInfo>
 #include <QStatusBar>
 
@@ -44,8 +44,12 @@ QString importReceipt(const QString &project, const QVector<FolderRowResult> &ro
 
 namespace {
 QString legacySender(QWidget *window) {
-  return window ? QInputDialog::getText(window, PaleoMainWindow::tr("旧包的来源工程"),
-      PaleoMainWindow::tr("输入发送方的稳定工程标识。再次接收同一工程的资料时请使用相同标识。")) : QString{};
+  if (!window) return QString{};
+  PaleoPrompt::TextOptions opt;
+  opt.allowEmpty = true; // 原 QInputDialog 无 ok 出参：确认空串与取消都返回空串
+  return PaleoPrompt::getText(window, PaleoMainWindow::tr("旧包的来源工程"),
+      PaleoMainWindow::tr("输入发送方的稳定工程标识。再次接收同一工程的资料时请使用相同标识。"),
+      opt).value_or(QString{});
 }
 QString receiptSummary(qsizetype count, qsizetype reused, const QString &error, bool cancelled) {
   QString text = PaleoMainWindow::tr("原件已收 %1 份，其中 %2 份为此前收件。").arg(count).arg(reused);
@@ -60,7 +64,7 @@ void PaleoMainWindow::pickOriginalPackage(quint64 session) {
     statusBar()->showMessage(tr("文件导入编排未注入，无法接收原件包"), 8000);
     return;
   }
-  const QString directory = QFileDialog::getExistingDirectory(this, tr("选择 LAS 或 SEG-Y 原件包目录"));
+  const QString directory = PaleoFileDialog::getExistingDirectory(this, tr("选择 LAS 或 SEG-Y 原件包目录"));
   if (directory.isEmpty()) return;
   const QPointer<PaleoMainWindow> window(this);
   const auto current = [window, session] {

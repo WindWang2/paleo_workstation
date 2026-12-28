@@ -5,7 +5,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QDomDocument>
 #include <QFileInfo>
 #include "../notifications/paleonotify.h"
@@ -144,7 +144,7 @@ PaleoLayoutTemplates::PaleoLayoutTemplates( QObject *parent )
       fail( outcome, QString() );
       return;
     }
-    const QString path = QFileDialog::getSaveFileName( dialogParent( this ), tr( "保存版面模板" ),
+    const QString path = PaleoFileDialog::getSaveFileName( dialogParent( this ), tr( "保存版面模板" ),
                                                        QString(), tr( "QGIS 版面模板 (*.qpt)" ) );
     if ( path.isEmpty() )
       return; // user canceled — no signal
@@ -163,7 +163,7 @@ PaleoLayoutTemplates::PaleoLayoutTemplates( QObject *parent )
       fail( outcome, QString() );
       return;
     }
-    const QString path = QFileDialog::getOpenFileName( dialogParent( this ), tr( "加载版面模板" ),
+    const QString path = PaleoFileDialog::getOpenFileName( dialogParent( this ), tr( "加载版面模板" ),
                                                        QString(), tr( "QGIS 版面模板 (*.qpt)" ) );
     if ( path.isEmpty() )
       return; // user canceled — no signal

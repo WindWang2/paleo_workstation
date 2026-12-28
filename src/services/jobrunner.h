@@ -32,7 +32,7 @@ QString dropReasonText(DropReason reason);
 /// 跨线程共享的状态放在 Shared 里并以 shared_ptr 副本交给 worker——worker 捕获
 /// 的是 Shared 而不是 `this`，因此 JobRunner 析构时在飞的 worker 不会悬垂。
 /// finished 回包以 JobRunner 自身为 QObject context，析构即自动断连。
-class PALEO_RUNTIME_EXPORT JobRunnerBase : public QObject
+class PALEO_RUNTIME_HOST_EXPORT JobRunnerBase : public QObject
 {
   Q_OBJECT
 public:

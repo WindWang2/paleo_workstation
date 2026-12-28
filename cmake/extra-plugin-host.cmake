@@ -95,7 +95,7 @@ paleo_add_feature_plugin(paleo_plugin_data_preview
     paleo_ui_host
     paleo_services_host
     paleo_ui_kit
-    paleo_runtime
+    paleo_runtime_host
     paleo_core_sdk
     Qt6::Widgets
 )
@@ -115,7 +115,9 @@ paleo_add_feature_plugin(paleo_plugin_stratigraphy
     paleo_ui_host
     paleo_services_host
     paleo_ui_kit
-    paleo_runtime
+    paleo_store
+    paleo_io
+    paleo_runtime_host
     paleo_core_sdk
     Paleo::paleo_data_service
     Paleo::paleo_stratigraphy_service
@@ -144,7 +146,8 @@ paleo_add_feature_plugin(paleo_plugin_seismic
     paleo_services_host
     paleo_data_gis
     paleo_ui_kit
-    paleo_runtime
+    paleo_store
+    paleo_runtime_host
     paleo_core_sdk
     Qt6::Widgets
 )
@@ -158,7 +161,7 @@ paleo_add_feature_plugin(paleo_plugin_ai_agent
     paleo_ui_host
     paleo_services_host
     paleo_ui_kit
-    paleo_runtime
+    paleo_runtime_host
     paleo_core_sdk
     Qt6::Widgets
 )
@@ -182,7 +185,7 @@ target_link_libraries(paleo_mapping_wiring_obj PUBLIC
   paleo_ui_host
   paleo_services_host
   paleo_ui_kit
-  paleo_runtime
+  paleo_runtime_host
   paleo_core_sdk
   Qt6::Widgets
 )
@@ -196,7 +199,7 @@ target_link_libraries(paleo_mapping_wiring INTERFACE
   paleo_ui_host
   paleo_services_host
   paleo_ui_kit
-  paleo_runtime
+  paleo_runtime_host
   paleo_core_sdk
   Qt6::Widgets
 )
@@ -213,7 +216,7 @@ paleo_add_feature_plugin(paleo_plugin_mapping
     paleo_ui_host
     paleo_services_host
     paleo_ui_kit
-    paleo_runtime
+    paleo_runtime_host
     paleo_core_sdk
     Qt6::Widgets
 )
@@ -281,12 +284,12 @@ endif()
 paleo_add_feature_plugin(tst_singleton_probe_plugin
   OUTPUT_DIR "${PALEO_TEST_PLUGIN_OUTPUT_DIR}"
   SOURCES tests/plugins/tst_singleton_probe_plugin.cpp
-  LINK_PRIVATE paleo_core_sdk paleo_runtime paleo_data_gis paleo_ui_kit
+  LINK_PRIVATE paleo_core_sdk paleo_runtime_host paleo_data_gis paleo_ui_kit
 )
 
 add_paleo_test(tst_core_dll_singletons
   MODULE services
-  LIBS paleo_core_sdk paleo_runtime paleo_data_gis paleo_ui_kit
+  LIBS paleo_core_sdk paleo_runtime_host paleo_data_gis paleo_ui_kit
   SOURCES tests/services/tst_core_dll_singletons.cpp tests/support/qgsheadlesstestfixture.cpp
 )
 add_dependencies(tst_core_dll_singletons tst_singleton_probe_plugin)

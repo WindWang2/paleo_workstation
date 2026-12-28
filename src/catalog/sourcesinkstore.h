@@ -22,13 +22,13 @@
 namespace SourceSink
 {
 
-struct PALEO_RUNTIME_EXPORT SaveResult
+struct PALEO_STORE_EXPORT SaveResult
 {
   QString assetId;
   QString versionId;
 };
 
-class PALEO_RUNTIME_EXPORT SourceSinkStore
+class PALEO_STORE_EXPORT SourceSinkStore
 {
   public:
     SourceSinkStore( DataCatalog *catalog, const QString &projectDir );

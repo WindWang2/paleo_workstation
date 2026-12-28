@@ -226,7 +226,9 @@ target_link_libraries(paleo_vdb_wiring INTERFACE
 
 set(_paleo_vdb_plugin_private
   paleo_core_sdk
-  paleo_runtime
+  paleo_store
+  paleo_io
+  paleo_runtime_host
   paleo_data_gis
   paleo_ui_kit
   paleo_ui_host

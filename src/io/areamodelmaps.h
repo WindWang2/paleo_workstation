@@ -15,7 +15,7 @@ class DataCatalog;
 namespace paleo::area_model
 {
 
-struct PALEO_RUNTIME_EXPORT AreaGeologicalMap
+struct PALEO_IO_EXPORT AreaGeologicalMap
 {
   int mapId = 0;
   QString mapName;
@@ -31,7 +31,7 @@ struct PALEO_RUNTIME_EXPORT AreaGeologicalMap
   QString description;
 };
 
-struct PALEO_RUNTIME_EXPORT CatalogMapSyncInput
+struct PALEO_IO_EXPORT CatalogMapSyncInput
 {
   QString assetId;
   QString versionId;
@@ -45,33 +45,33 @@ struct PALEO_RUNTIME_EXPORT CatalogMapSyncInput
   QString description;
 };
 
-PALEO_RUNTIME_EXPORT bool hasMapDatabase( const QString &projectDir );
-PALEO_RUNTIME_EXPORT QString toAreaRelativePath( const QString &projectDir, const QString &absPath );
-PALEO_RUNTIME_EXPORT QString resolveAreaRelativePath( const QString &projectDir, const QString &relPath );
-PALEO_RUNTIME_EXPORT QString catalogAssetIdFromMapSource( const QString &sourceFile );
+PALEO_IO_EXPORT bool hasMapDatabase( const QString &projectDir );
+PALEO_IO_EXPORT QString toAreaRelativePath( const QString &projectDir, const QString &absPath );
+PALEO_IO_EXPORT QString resolveAreaRelativePath( const QString &projectDir, const QString &relPath );
+PALEO_IO_EXPORT QString catalogAssetIdFromMapSource( const QString &sourceFile );
 
-PALEO_RUNTIME_EXPORT paleo::VoidResult findMaps( const QString &projectDir,
+PALEO_IO_EXPORT paleo::VoidResult findMaps( const QString &projectDir,
                                                  const QString &area,
                                                  const QString &type,
                                                  const QString &stratum,
                                                  QVector<AreaGeologicalMap> *result );
 
-PALEO_RUNTIME_EXPORT paleo::VoidResult readMap( const QString &projectDir,
+PALEO_IO_EXPORT paleo::VoidResult readMap( const QString &projectDir,
                                                 long long id,
                                                 AreaGeologicalMap *result );
 
-PALEO_RUNTIME_EXPORT paleo::VoidResult saveMap( const QString &projectDir,
+PALEO_IO_EXPORT paleo::VoidResult saveMap( const QString &projectDir,
                                                 long long *id,
                                                 const AreaGeologicalMap &value );
 
 // 按来源文件路径中的资产标识匹配已有记录并更新（mapId 不变），未登记则新增。
 // 无底座库时静默跳过并成功返回。
-PALEO_RUNTIME_EXPORT paleo::VoidResult syncCatalogMaps( const QString &projectDir,
+PALEO_IO_EXPORT paleo::VoidResult syncCatalogMaps( const QString &projectDir,
                                                         const QVector<CatalogMapSyncInput> &maps,
                                                         int *updatedCount = nullptr );
 
 // 列出数据底座中不属于当前工程古地理图库的图件，支持按类型与层位筛选。
-PALEO_RUNTIME_EXPORT paleo::VoidResult listExternalMaps( const DataCatalog *catalog,
+PALEO_IO_EXPORT paleo::VoidResult listExternalMaps( const DataCatalog *catalog,
                                                          const QString &projectDir,
                                                          const QString &typeFilter,
                                                          const QString &stratumFilter,

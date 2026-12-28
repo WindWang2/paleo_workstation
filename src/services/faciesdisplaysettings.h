@@ -4,7 +4,7 @@
 #include "../domain/facieshierarchy.h"
 #include <QObject>
 
-class PALEO_RUNTIME_EXPORT FaciesDisplaySettings : public QObject {
+class PALEO_RUNTIME_HOST_EXPORT FaciesDisplaySettings : public QObject {
   Q_OBJECT
 public:
   static FaciesDisplaySettings &instance();

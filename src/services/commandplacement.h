@@ -70,7 +70,7 @@ struct CommandPlacement {
   bool hasVisibleShellSurface() const { return (shellSurfaces & kVisibleShellSurfaceMask) != 0; }
 };
 
-class PALEO_RUNTIME_EXPORT CommandPlacementRegistry {
+class PALEO_RUNTIME_HOST_EXPORT CommandPlacementRegistry {
 public:
   static QVector<CommandPlacement> all();
   static CommandPlacement placement(const QString &commandId);

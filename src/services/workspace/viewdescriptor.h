@@ -67,7 +67,7 @@ struct ViewBindingRule {
 };
 
 // Pure metadata descriptor advertised by built-in or plugin-provided view factories.
-struct PALEO_RUNTIME_EXPORT ViewTypeDescriptor {
+struct PALEO_RUNTIME_HOST_EXPORT ViewTypeDescriptor {
   QString viewTypeId;
   QString displayName;
   QString iconName;

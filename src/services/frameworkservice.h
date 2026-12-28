@@ -24,7 +24,7 @@
 namespace SequenceFramework
 {
 
-class PALEO_RUNTIME_EXPORT FrameworkService : public QObject
+class PALEO_RUNTIME_HOST_EXPORT FrameworkService : public QObject
 {
   Q_OBJECT
   public:

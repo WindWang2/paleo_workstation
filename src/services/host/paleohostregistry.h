@@ -12,7 +12,7 @@
 namespace paleo::host {
 
 // Shared service locator and lifecycle-hook table used by IPaleoAppContext adapters and tests.
-class PALEO_RUNTIME_EXPORT PaleoHostRegistry {
+class PALEO_RUNTIME_HOST_EXPORT PaleoHostRegistry {
 public:
   bool registerService(const QString &serviceId, void *servicePtr);
   void unregisterService(const QString &serviceId);

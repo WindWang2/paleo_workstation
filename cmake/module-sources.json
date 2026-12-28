@@ -352,12 +352,14 @@
         "Qt6::Core5Compat",
         "paleo_core_sdk",
         "paleo_deps",
+        "paleo_io",
         "paleo_qgis_attribute_table_obj",
         "paleo_qgis_edit_obj",
         "paleo_qgis_editing_obj",
         "paleo_qgis_layout_obj",
         "paleo_qgis_map_obj",
-        "paleo_runtime",
+        "paleo_runtime_host",
+        "paleo_store",
         "paleo_ui_deps"
       ]
     },
@@ -380,7 +382,10 @@
         "paleo_deps",
         "paleo_domain_services",
         "paleo_domain_workflow",
-        "paleo_runtime",
+        "paleo_io",
+        "paleo_python_runtime",
+        "paleo_runtime_host",
+        "paleo_store",
         "paleo_workflow_aichat_obj",
         "paleo_workflow_capability_obj",
         "paleo_workflow_mapping_obj"
@@ -480,8 +485,9 @@
         "paleo_domain_services",
         "paleo_domain_ui_wells",
         "paleo_domain_workflow",
-        "paleo_runtime",
+        "paleo_runtime_host",
         "paleo_seismic_sbm_facade",
+        "paleo_store",
         "paleo_ui_deps",
         "paleo_ui_kit",
         "paleo_ui_seismic_obj"
@@ -496,7 +502,8 @@
         "paleo_data_gis",
         "paleo_domain_services",
         "paleo_domain_workflow",
-        "paleo_runtime",
+        "paleo_runtime_host",
+        "paleo_store",
         "paleo_ui_common_obj",
         "paleo_ui_deps",
         "paleo_ui_edittools_obj",
@@ -519,7 +526,9 @@
         "paleo_domain_ui_seismic",
         "paleo_domain_ui_wells",
         "paleo_domain_workflow",
-        "paleo_runtime",
+        "paleo_python_runtime",
+        "paleo_runtime_host",
+        "paleo_store",
         "paleo_ui_ai_obj",
         "paleo_ui_data_obj",
         "paleo_ui_deps",
@@ -544,6 +553,21 @@
         "paleo_workflow_session_obj",
         "paleo_workflow_tile_obj",
         "paleo_workflow_unitonnx_obj"
+      ]
+    },
+    "paleo_io": {
+      "kind": "shared",
+      "sources": [],
+      "links": [
+        "${_paleo_io_private_libs}",
+        "Qt6::Core",
+        "Qt6::Gui",
+        "Qt6::Sql",
+        "paleo_core_sdk",
+        "paleo_deps",
+        "paleo_io_obj",
+        "paleo_seismic_sbm_facade",
+        "paleo_store"
       ]
     },
     "paleo_io_obj": {
@@ -746,7 +770,7 @@
         "Qt6::Widgets",
         "paleo_core_sdk",
         "paleo_qgis_map",
-        "paleo_runtime",
+        "paleo_runtime_host",
         "paleo_services_host",
         "paleo_ui_data",
         "paleo_ui_docking",
@@ -765,7 +789,7 @@
       "links": [
         "Qt6::Widgets",
         "paleo_core_sdk",
-        "paleo_runtime",
+        "paleo_runtime_host",
         "paleo_services_host",
         "paleo_ui_host",
         "paleo_ui_kit",
@@ -781,7 +805,7 @@
       "links": [
         "Qt6::Widgets",
         "paleo_core_sdk",
-        "paleo_runtime",
+        "paleo_runtime_host",
         "paleo_services_host",
         "paleo_ui_data",
         "paleo_ui_host",
@@ -816,8 +840,9 @@
         "paleo_core_sdk",
         "paleo_data_gis",
         "paleo_qgis_map",
-        "paleo_runtime",
+        "paleo_runtime_host",
         "paleo_services_host",
+        "paleo_store",
         "paleo_ui_data",
         "paleo_ui_docking",
         "paleo_ui_host",
@@ -843,9 +868,11 @@
         "paleo_domain_services",
         "paleo_domain_ui_wells",
         "paleo_domain_workflow",
-        "paleo_runtime",
+        "paleo_io",
+        "paleo_runtime_host",
         "paleo_services_host",
         "paleo_services_stratigraphy_edit_obj",
+        "paleo_store",
         "paleo_ui_host",
         "paleo_ui_kit",
         "paleo_ui_stratigraphy_obj",
@@ -864,6 +891,22 @@
         "paleo_ui_vdb_obj",
         "paleo_vdb_wiring_obj",
         "paleo_workflow_vdb_obj"
+      ]
+    },
+    "paleo_python_runtime": {
+      "kind": "shared",
+      "sources": [],
+      "links": [
+        "${_paleo_python_runtime_private_libs}",
+        "Qt6::Core",
+        "Qt6::Gui",
+        "paleo_core_sdk",
+        "paleo_deps",
+        "paleo_services_artifactreader_obj",
+        "paleo_services_pythonanalysis_obj",
+        "paleo_services_pythonruntime_obj",
+        "paleo_services_toolresults_obj",
+        "paleo_store"
       ]
     },
     "paleo_qgis_attribute_table_obj": {
@@ -1121,34 +1164,28 @@
         "psapi"
       ]
     },
-    "paleo_runtime": {
+    "paleo_runtime_host": {
       "kind": "shared",
       "sources": [],
       "links": [
-        "${_paleo_runtime_private_libs}",
         "Qt6::Core",
         "Qt6::Gui",
         "Qt6::Network",
         "Qt6::Sql",
         "paleo_algorithms_qgs_obj",
         "paleo_core_sdk",
-        "paleo_data_service",
         "paleo_deps",
-        "paleo_io_obj",
+        "paleo_io",
+        "paleo_python_runtime",
         "paleo_seismic_sbm_facade",
-        "paleo_services_artifactreader_obj",
         "paleo_services_capability_obj",
         "paleo_services_core_obj",
         "paleo_services_fusion_obj",
         "paleo_services_host_obj",
         "paleo_services_hostcontext_obj",
-        "paleo_services_pythonanalysis_obj",
-        "paleo_services_pythonruntime_obj",
         "paleo_services_query_obj",
         "paleo_services_runtime_obj",
-        "paleo_services_toolresults_obj",
-        "paleo_store_obj",
-        "paleo_stratigraphy_service"
+        "paleo_store"
       ]
     },
     "paleo_seismic_sbm_facade": {
@@ -1744,17 +1781,9 @@
         "paleo_app_agentproviders_obj",
         "paleo_app_obj",
         "paleo_core_sdk",
-        "paleo_data_gis",
         "paleo_deps",
-        "paleo_domain_mapping_wf",
-        "paleo_domain_services",
-        "paleo_domain_ui_seismic",
-        "paleo_domain_ui_wells",
         "paleo_domain_ui_workspace",
-        "paleo_domain_workflow",
-        "paleo_runtime",
-        "paleo_sbm",
-        "paleo_seismic_sbm_facade",
+        "paleo_runtime_host",
         "paleo_ui_deps",
         "paleo_ui_kit",
         "paleo_ui_shell_agent_obj",
@@ -1765,6 +1794,20 @@
         "paleo_ui_shell_seismic_obj",
         "paleo_ui_shell_wells_obj",
         "paleo_ui_shell_workflow_obj"
+      ]
+    },
+    "paleo_store": {
+      "kind": "shared",
+      "sources": [],
+      "links": [
+        "Qt6::Core",
+        "Qt6::Gui",
+        "Qt6::Sql",
+        "paleo_core_sdk",
+        "paleo_data_service",
+        "paleo_deps",
+        "paleo_store_obj",
+        "paleo_stratigraphy_service"
       ]
     },
     "paleo_store_obj": {
@@ -2173,7 +2216,7 @@
         "ads::qtadvanceddocking",
         "paleo_core_sdk",
         "paleo_qgis_iface",
-        "paleo_runtime",
+        "paleo_runtime_host",
         "paleo_ui_chrome_obj",
         "paleo_ui_docking_obj",
         "paleo_ui_host_obj",

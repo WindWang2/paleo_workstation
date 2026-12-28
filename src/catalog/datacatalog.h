@@ -43,7 +43,7 @@ class CatalogStore;
 #include "datacatalog_types.h"
 
 
-class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
+class PALEO_STORE_EXPORT DataCatalog : public QObject
 {
   Q_OBJECT
   public:

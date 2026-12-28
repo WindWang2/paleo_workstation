@@ -73,10 +73,10 @@ struct CommandState {
   bool checkable = false;
 };
 
-PALEO_RUNTIME_EXPORT QStringList commandTitleAliases(const CommandSpec &spec);
-PALEO_RUNTIME_EXPORT QString commandKindName(CommandKind kind);
+PALEO_RUNTIME_HOST_EXPORT QStringList commandTitleAliases(const CommandSpec &spec);
+PALEO_RUNTIME_HOST_EXPORT QString commandKindName(CommandKind kind);
 
-class PALEO_RUNTIME_EXPORT CommandRegistry {
+class PALEO_RUNTIME_HOST_EXPORT CommandRegistry {
 public:
   static QVector<CommandSpec> all();
   // 找不到返回 commandId 为空的条目。

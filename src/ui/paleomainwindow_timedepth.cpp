@@ -1,7 +1,7 @@
 // 层：视图
 #include "paleomainwindow.h"
 #include "../services/previewdoc.h"
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 #include "common/screenfit.h"
 #include "workflow/documentsession.h"
 #include "workflow/sectionworkbench.h"

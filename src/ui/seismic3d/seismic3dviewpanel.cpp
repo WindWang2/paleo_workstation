@@ -7,7 +7,7 @@
 #include "../paleotheme.h"
 #include "domain/seismic/sgysectionbuilder.h"
 #include "seismic3dtfeditor.h"
-#include "services/paleotaskservice.h" // PaleoTask 完整类型（QPointer 在途句柄）
+#include "services/paleotask.h" // PaleoTask 完整类型（QPointer 在途句柄）
 
 #include <QApplication>
 #include <QCheckBox>

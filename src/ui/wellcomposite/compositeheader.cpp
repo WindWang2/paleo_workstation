@@ -1,7 +1,7 @@
 // 层：视图
 // 综合图画布·置顶道头（D1.3 拖拽换位 / D1.4 分隔线调宽 / D7.2 焦点环）——自 wellcompositecanvas.cpp 拆出（方向 66，行为零变更）
 #include "wellcompositecanvas.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>

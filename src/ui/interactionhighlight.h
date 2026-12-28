@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 
 #include <QColor>
 

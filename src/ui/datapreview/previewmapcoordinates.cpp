@@ -1,7 +1,7 @@
 // 层：视图
 #include "previewmappage.h"
 
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../pages/pageshared.h"
 #include "qgis/coordinateeditor.h"
 #include "qgis/coordinatemaptool.h"

@@ -19,6 +19,7 @@ add_library(paleo_ui_theme_obj OBJECT)
 target_sources(paleo_ui_theme_obj PRIVATE
   src/ui/paleotheme.cpp
   src/ui/paleotheme.h
+  src/ui/paleotheme_tokens.h
   src/ui/paleoqlementine.cpp
   src/ui/paleoqlementine.h
 )
@@ -599,6 +600,8 @@ target_sources(paleo_services_runtime_obj PRIVATE
   src/services/jobrunner.h
   src/services/jobrunner_types.h
   src/services/paleotaskservice.h
+  src/services/paleotask.h
+  src/services/itaskdispatcher.h
   src/services/errorhub.h
   src/services/shortcutregistry.h
 )

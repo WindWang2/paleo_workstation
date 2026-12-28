@@ -1,7 +1,7 @@
 // 层：视图
 #include "llmdiagnosticspanel.h"
 
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 #include <QSaveFile>
 #include <QFileDialog>

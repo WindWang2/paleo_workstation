@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 #include "domain/seismic/sectionhorizons.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QHash>

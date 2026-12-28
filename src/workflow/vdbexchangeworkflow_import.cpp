@@ -2,7 +2,7 @@
 #include "vdbexchangeworkflow.h"
 
 #include "../catalog/datacatalog.h"
-#include "../services/paleotaskservice.h"
+#include "../services/paleotask.h"
 #include "../services/projectdata.h"
 #include "../services/vdbtransferstore.h"
 #include "../workflow/folderimport.h"

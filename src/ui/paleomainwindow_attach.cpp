@@ -5,7 +5,7 @@
 #include "../workflow/stratigraphyworkflow.h"
 #include "../domain/stratigraphicunit.h"
 
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 #include "paleoicons.h"
 #include "actionmirror.h"
 

@@ -1,6 +1,6 @@
 // 层：视图
 #include "layoutexportactions.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 #include <QAction>
 #include <QButtonGroup>

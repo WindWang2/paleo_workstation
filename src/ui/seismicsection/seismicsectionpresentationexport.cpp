@@ -1,7 +1,7 @@
 // 层：视图
 #include "ui/seismicsection/seismicsectionpresentationexport.h"
 
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "services/exportjobpipeline.h"
 
 #include <QCoreApplication>

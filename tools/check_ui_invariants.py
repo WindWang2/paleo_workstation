@@ -36,7 +36,7 @@ SETSTYLE_RE = re.compile(r"setStyleSheet\s*\(")
 # 剥 // 行注释与 /* */ 块注释——gl-dpr 的子串判定只看真实代码。
 CPP_COMMENT_RE = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
 
-EXEMPT_FILES = ("src/ui/paleotheme.cpp", "src/ui/paleotheme.h")
+EXEMPT_FILES = ("src/ui/paleotheme.cpp", "src/ui/paleotheme.h", "src/ui/paleotheme_tokens.h")
 
 
 def _balanced(text, open_idx):

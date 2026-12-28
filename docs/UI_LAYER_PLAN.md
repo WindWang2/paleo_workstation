@@ -649,3 +649,26 @@ m2 兜底 qgislayerprofile API 调用点收口为 `PaleoMainWindow::pinLayoutThe
 句为拆分前时点口径，保留作历史记录，不再描述现状。本计划的行数漂移教训由
 方向 100 的 `tools/check_docs_drift.py` 护栏接管：现行口径必须以 W8 段
 「实测（日期）：…行」日期戳行承载，护栏按 ±20% 容差比对实测。
+
+## 12. Phase 0–4 架构落点（PR-4.4，2026-12-29，基于 #1713）
+
+2026-12-28 系统评审实施方案（Phase 0 → Phase 4）之后的现行结构：
+
+- **统一 `WorkbenchShell`**：`src/ui/chrome/workbenchshell.*` 承载标题栏、活动栏、侧栏、
+  检查器与上下文工具栏；旧 `m_bottomDock` 与 Ribbon 遗留、旧 `QDockWidget` 已退场（Phase 0）。
+- **Plugin ABI v3**：`src/services/host/ipaleofeatureplugin.h` 中 `kPaleoPluginAbiVersion = 3`；
+  宿主经 `IPaleoAppContext` / `IPaleoShellHost` / 视图注册表与检查器、上下文工具栏扩展点装配插件（Phase 3）。
+- **Pimpl `PaleoMainWindow`**：`paleomainwindow.h` 只保留 `struct Impl; std::unique_ptr<Impl> m_impl;`，
+  成员与域接线移入 `paleomainwindow_impl.h` 与按域拆分的 `paleo_ui_shell_*_obj` 适配器（Phase 3）。
+- **自包含插件**：功能插件以 `paleo_add_feature_plugin` 生成 MODULE 库，插件内部 UI/workflow 源
+  以插件私有 `*_obj` 编入插件本身。#1713 栈（PR-4.1 + PR-4.3）上的运行时插件：
+  `paleo_plugin_onnx`、`paleo_plugin_vdb`、`paleo_plugin_data_preview`、`paleo_plugin_stratigraphy`、
+  `paleo_plugin_seismic`、`paleo_plugin_ai_agent`、`paleo_plugin_mapping`；wells 插件与 ai_agent /
+  data_preview 的进一步内聚在并行分支 PR-4.2（#1712）。
+- **`paleo_runtime` 四分拆**（PR-4.3）：单体 261 TU 拆为 `paleo_store`（58 TU）、`paleo_io`（61 TU）、
+  `paleo_python_runtime`（60 TU）、`paleo_runtime_host`（82 TU）；`paleo_runtime` 保留为链接四者的
+  INTERFACE 兼容伞。`paleo_shell` 直接 Paleo 共享库链接收敛为 4 个：`paleo_core_sdk`、
+  `paleo_runtime_host`、`paleo_ui_kit`、`paleo_domain_ui_workspace`。
+- **防回归门禁**（PR-4.4）：`tools/check_plugin_self_containment.py` 锁定插件互不链接、壳不链插件内部、
+  壳共享库直链棘轮与运行时四分拆；`check_ui_target_sources.py` / `check_test_link_policy.py` 默认升为
+  阻断档。规则见 [build-gate.md](build-gate.md#plugin-self-containment)。

@@ -219,8 +219,10 @@ jobs:
           python3 tools/check_test_link_policy.py --selftest
           python3 tools/check_test_modules.py --check
           python3 tools/check_test_modules.py --selftest
-          python3 tools/check_ui_target_sources.py --seismic-enforce
+          python3 tools/check_ui_target_sources.py --seismic-enforce --level error
           python3 tools/check_ui_target_sources.py --selftest
+          python3 tools/check_plugin_self_containment.py --strict
+          python3 tools/check_plugin_self_containment.py --selftest
           python3 tools/ci_gate_rules.py --check-consistency
           python3 tools/ci_gate_rules.py --selftest
           # C++ 主线边界护栏（零 Python 依赖的 cmake -P 检查器，ctest 项

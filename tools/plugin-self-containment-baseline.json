@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "note": "PR-4.4 插件自包含/壳隔离基线，只缩不涨。刷新：python tools/check_plugin_self_containment.py --write-baseline",
+  "shell_shared_links": [
+    "paleo_core_sdk",
+    "paleo_domain_ui_workspace",
+    "paleo_runtime_host",
+    "paleo_ui_kit"
+  ],
+  "shell_allowed_plugin_internal": [
+    "paleo_ui_stratigraphy",
+    "paleo_workflow_stratigraphy"
+  ],
+  "runtime_sublib_max_tu": {
+    "paleo_store": 58,
+    "paleo_io": 61,
+    "paleo_python_runtime": 60,
+    "paleo_runtime_host": 82
+  }
+}

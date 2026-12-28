@@ -22,6 +22,18 @@ SEISMIC_RE = re.compile(r"^src/ui/(?:seismic3d|seismicsection)/")
 CPP_EXT = (".cpp", ".cc", ".cxx")
 BARE_UI = "paleo_ui"
 SEISMIC_TARGET = "paleo_ui_seismic"
+# PR-4.1 把剖面对象 dock/inspector/export UI 拆成 paleo_plugin_seismic 内部对象库；
+# 它仍是地震域归属（不是裸 paleo_ui），G1 视为合法地震 owner。
+SEISMIC_OWNERS = frozenset({
+    SEISMIC_TARGET,
+    f"{SEISMIC_TARGET}_obj",
+    "paleo_ui_seismic_sectionobj_obj",
+    "paleo_ui_seismic_sectionobj",
+})
+
+
+def is_seismic_owner(owners):
+    return any(o in SEISMIC_OWNERS for o in owners)
 # G3 口径：\bpaleo_ui\b 精确匹配，排除 paleo_ui_*（paleo_ui_deps / paleo_ui_seismic …）
 HEAVY_LIBS = ("paleo_ui", "paleo_core")
 KEYWORDS = {"LIBS", "SOURCES", "MODULE", "TESTS"}

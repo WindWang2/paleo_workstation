@@ -1,5 +1,6 @@
 // 层：视图
 #include "datalist.h"
+#include "../paleoprompt.h"
 #include "datalist_navspec_internal.h"
 #include "../../catalog/datacatalog_api.h"
 #include "../../services/previewdoc.h"
@@ -7,7 +8,6 @@
 #include "../../services/wellreadiness.h"
 #include "../notifications/paleonotify.h"
 #include <QAction>
-#include <QInputDialog>
 #include <QLineEdit>
 #include <QMenu>
 #include <QTreeWidget>
@@ -247,7 +247,7 @@ bool DataListPanel::tryShowSeismicSectionContextMenu(const QPoint &pos) {
   }
 
   if (nodeType == QLatin1String("seismic_section_marker")) {
-    const QString sectionId = sub;
+    const QString &sectionId = sub;
     const QString markerId = item->data(0, Qt::UserRole + 4).toString();
     if (sectionId.isEmpty() || markerId.isEmpty()) return false;
     const paleo::seismicobj::SectionPointMarker *mkPtr = nullptr;
@@ -265,9 +265,12 @@ bool DataListPanel::tryShowSeismicSectionContextMenu(const QPoint &pos) {
     });
     auto *renameAct = menu.addAction(tr("重命名…"));
     connect(renameAct, &QAction::triggered, this, [this, sectionId, markerId, name = mkPtr->name] {
-      bool ok = false;
-      const QString next = QInputDialog::getText(this, tr("重命名点位"), tr("名称"), QLineEdit::Normal, name, &ok).trimmed();
-      if (ok && !next.isEmpty()) emit seismicSectionMarkerRenameRequested(sectionId, markerId, next);
+      PaleoPrompt::TextOptions opt;
+      opt.text = name;
+      opt.acceptText = tr("重命名");
+      const auto entered = PaleoPrompt::getText(this, tr("重命名点位"), tr("名称"), opt);
+      if (entered && !entered->trimmed().isEmpty())
+        emit seismicSectionMarkerRenameRequested(sectionId, markerId, entered->trimmed());
     });
     auto *editAct = menu.addAction(tr("编辑属性…"));
     connect(editAct, &QAction::triggered, this, [this, sectionId, markerId] {
@@ -341,11 +344,12 @@ bool DataListPanel::tryShowSeismicSectionContextMenu(const QPoint &pos) {
   menu.addSeparator();
   auto *renameAct = menu.addAction(tr("重命名…"));
   connect(renameAct, &QAction::triggered, this, [this, sectionId, currentName] {
-    bool ok = false;
-    const QString next =
-        QInputDialog::getText(this, tr("重命名地震剖面"), tr("新名称："), QLineEdit::Normal, currentName, &ok)
-            .trimmed();
-    if (ok && !next.isEmpty() && next != currentName) {
+    PaleoPrompt::TextOptions opt;
+    opt.text = currentName;
+    opt.acceptText = tr("重命名");
+    const auto entered = PaleoPrompt::getText(this, tr("重命名地震剖面"), tr("新名称："), opt);
+    const QString next = entered ? entered->trimmed() : QString();
+    if (entered && !next.isEmpty() && next != currentName) {
       emit seismicSectionRenameRequested(sectionId, next);
     }
   });

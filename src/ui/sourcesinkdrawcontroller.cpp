@@ -2,6 +2,7 @@
 #include "sourcesinkdrawcontroller.h"
 #include "sourcesinkmarkerimportdialog.h"
 #include "notifications/paleonotify.h"
+#include "paleoprompt.h"
 
 #include "../catalog/datacatalog.h"
 #include "../qgis/qgiscanvascontroller.h"
@@ -10,7 +11,6 @@
 #include <QDialog>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QInputDialog>
 #include <QScopedValueRollback>
 #include <QSet>
 
@@ -395,7 +395,6 @@ bool SourceSinkDrawController::promptImportFromSeismicMarkers( QWidget *parent )
   if ( isReadOnly() )
   {
     const QString msg = tr( "工程处于只读状态，禁止引入地震源点" );
-    PaleoNotify::warning( parent, tr( "引入地震源点" ), msg );
     emit statusMessage( msg );
     return false;
   }
@@ -410,7 +409,6 @@ bool SourceSinkDrawController::promptImportFromSeismicMarkers( QWidget *parent )
   if ( candidates.isEmpty() )
   {
     const QString msg = tr( "当前工程尚无可供引入的地震剖面标注点" );
-    PaleoNotify::information( parent, tr( "引入地震源点" ), msg );
     emit statusMessage( msg );
     return false;
   }
@@ -537,7 +535,6 @@ bool SourceSinkDrawController::promptEditSourceAzimuthFor( const QString &source
   if ( isReadOnly() )
   {
     const QString msg = tr( "工程处于只读状态，禁止修改源方位角" );
-    PaleoNotify::warning( parent, tr( "编辑源方位角" ), msg );
     emit statusMessage( msg );
     return false;
   }
@@ -547,14 +544,19 @@ bool SourceSinkDrawController::promptEditSourceAzimuthFor( const QString &source
   {
     if ( s.id != sourceId )
       continue;
-    bool okAz = false;
-    const double newAz = QInputDialog::getDouble(
+    PaleoPrompt::DoubleOptions azOpt;
+    azOpt.value = s.azimuthDeg;
+    azOpt.minimum = -360.0;
+    azOpt.maximum = 720.0;
+    azOpt.decimals = 1;
+    azOpt.suffix = tr( "°" );
+    azOpt.acceptText = tr( "应用" );
+    const auto newAz = PaleoPrompt::getDouble(
         parent, tr( "编辑源方位角" ),
-        tr( "源点「%1」方位角属性 azimuthDeg（0°–360°，正北 0° 顺时针）：" ).arg( s.name ),
-        s.azimuthDeg, -360.0, 720.0, 1, &okAz );
-    if ( !okAz )
+        tr( "源点「%1」方位角属性 azimuthDeg（0°–360°，正北 0° 顺时针）：" ).arg( s.name ), azOpt );
+    if ( !newAz )
       return false;
-    const paleo::VoidResult res = editSourceAzimuth( s.id, newAz );
+    const paleo::VoidResult res = editSourceAzimuth( s.id, *newAz );
     if ( !res )
     {
       PaleoNotify::warning( parent, tr( "编辑源方位角失败" ), res.message() );
@@ -621,14 +623,15 @@ QString SourceSinkDrawController::chooseFrameworkUnitInteractive( QWidget *paren
     labels.append( label );
     ids.append( u.id );
   }
-  bool ok = false;
-  const QString picked = QInputDialog::getItem(
+  PaleoPrompt::ItemOptions unitOpt;
+  unitOpt.acceptText = tr( "选择" );
+  const auto picked = PaleoPrompt::getItem(
       parent, tr( "选择地层格架单元" ),
       tr( "源汇系统归属在具体地层格架单元下，请选择单元：" ),
-      labels, 0, false, &ok );
-  if ( !ok )
+      labels, unitOpt );
+  if ( !picked )
     return QString();
-  const int idx = labels.indexOf( picked );
+  const int idx = labels.indexOf( *picked );
   return ( idx >= 0 && idx < ids.size() ) ? ids[idx] : QString();
 }
 
@@ -637,7 +640,6 @@ bool SourceSinkDrawController::ensureFrameworkAndDocument( QWidget *parent )
   if ( !m_wf || !m_wf->hasFramework() )
   {
     const QString msg = tr( "当前工程还没有地层格架，请先在「地层对比 / 地层格架」中创建地层格架并划分单元。" );
-    PaleoNotify::information( parent, tr( "需要先建立地层格架" ), msg );
     emit statusMessage( msg );
     return false;
   }
@@ -687,14 +689,15 @@ bool SourceSinkDrawController::promptOpenExisting( QWidget *parent )
   if ( assetIds.isEmpty() )
     return ensureFrameworkAndDocument( parent );
 
-  bool ok = false;
-  const QString picked = QInputDialog::getItem(
+  PaleoPrompt::ItemOptions openOpt;
+  openOpt.acceptText = tr( "打开" );
+  const auto picked = PaleoPrompt::getItem(
       parent, tr( "打开 / 编辑源汇系统" ),
       tr( "选择要打开编辑的源汇系统：" ),
-      labels, 0, false, &ok );
-  if ( !ok )
+      labels, openOpt );
+  if ( !picked )
     return false;
-  const int idx = labels.indexOf( picked );
+  const int idx = labels.indexOf( *picked );
   if ( idx < 0 || idx >= assetIds.size() )
     return false;
   const paleo::VoidResult res = openAsset( assetIds[idx] );
@@ -712,14 +715,12 @@ bool SourceSinkDrawController::promptEditSourceAzimuth( QWidget *parent )
   if ( isReadOnly() )
   {
     const QString msg = tr( "工程处于只读状态，禁止修改源方位角" );
-    PaleoNotify::warning( parent, tr( "编辑源方位角" ), msg );
     emit statusMessage( msg );
     return false;
   }
   if ( !m_wf || !m_wf->hasActiveDocument() )
   {
     const QString msg = tr( "请先打开或新建一个源汇系统" );
-    PaleoNotify::information( parent, tr( "编辑源方位角" ), msg );
     emit statusMessage( msg );
     return false;
   }
@@ -727,42 +728,61 @@ bool SourceSinkDrawController::promptEditSourceAzimuth( QWidget *parent )
   if ( sources.isEmpty() )
   {
     const QString msg = tr( "当前源汇系统尚无源点，请先点击「绘制源」添加源点" );
-    PaleoNotify::information( parent, tr( "编辑源方位角" ), msg );
     emit statusMessage( msg );
     return false;
   }
 
   int idx = 0;
+  double newAz = 0.0;
   if ( sources.size() > 1 )
   {
+    // P1：原先「先选源点、再输方位」连弹两个原生输入框，合并为一个两字段表单。
     QStringList labels;
+    QVector<double> azimuths;
     for ( const auto &s : sources )
     {
       labels.append( tr( "%1 · %2（当前 %3°）" )
                          .arg( s.id, s.name )
                          .arg( s.azimuthDeg, 0, 'f', 1 ) );
+      azimuths.append( s.azimuthDeg );
     }
-    bool okPick = false;
-    const QString picked = QInputDialog::getItem(
-        parent, tr( "选择要编辑方位的源点" ),
-        tr( "源方向作为点属性 azimuthDeg 存储，请选择源点：" ),
-        labels, 0, false, &okPick );
-    if ( !okPick )
+    auto sourceField = PaleoPrompt::Field::makeItem( QStringLiteral( "source" ), tr( "源点" ), labels, 0 );
+    auto azField = PaleoPrompt::Field::makeReal(
+        QStringLiteral( "azimuth" ), tr( "方位角 azimuthDeg" ), azimuths.first(), -360.0, 720.0, 1, tr( "°" ) );
+    azField.dependsOn = QStringLiteral( "source" );
+    azField.numberFor = [azimuths]( int index ) {
+      return ( index >= 0 && index < azimuths.size() ) ? azimuths.at( index ) : 0.0;
+    };
+    PaleoPrompt::FormOptions formOpt;
+    formOpt.subtitle = tr( "源方向作为点属性 azimuthDeg 存储（0°–360°，正北 0° 顺时针）" );
+    formOpt.acceptText = tr( "应用" );
+    const auto form = PaleoPrompt::getForm( parent, tr( "编辑源方位角" ), { sourceField, azField }, formOpt );
+    if ( !form )
       return false;
-    idx = labels.indexOf( picked );
+    idx = form->itemIndex( QStringLiteral( "source" ) );
     if ( idx < 0 || idx >= sources.size() )
       return false;
+    newAz = form->real( QStringLiteral( "azimuth" ) );
+  }
+  else
+  {
+    const SourceFeature &only = sources.first();
+    PaleoPrompt::DoubleOptions azOpt;
+    azOpt.value = only.azimuthDeg;
+    azOpt.minimum = -360.0;
+    azOpt.maximum = 720.0;
+    azOpt.decimals = 1;
+    azOpt.suffix = tr( "°" );
+    azOpt.acceptText = tr( "应用" );
+    const auto az = PaleoPrompt::getDouble(
+        parent, tr( "编辑源方位角" ),
+        tr( "源点「%1」方位角属性 azimuthDeg（0°–360°，正北 0° 顺时针）：" ).arg( only.name ), azOpt );
+    if ( !az )
+      return false;
+    newAz = *az;
   }
 
   const SourceFeature &target = sources[idx];
-  bool okAz = false;
-  const double newAz = QInputDialog::getDouble(
-      parent, tr( "编辑源方位角" ),
-      tr( "源点「%1」方位角属性 azimuthDeg（0°–360°，正北 0° 顺时针）：" ).arg( target.name ),
-      target.azimuthDeg, -360.0, 720.0, 1, &okAz );
-  if ( !okAz )
-    return false;
-
   const paleo::VoidResult res = editSourceAzimuth( target.id, newAz );
   if ( !res )
   {
@@ -778,14 +798,12 @@ bool SourceSinkDrawController::promptCommitVersion( QWidget *parent )
   if ( isReadOnly() )
   {
     const QString msg = tr( "工程处于只读状态，禁止保存源汇版本" );
-    PaleoNotify::warning( parent, tr( "保存源汇版本" ), msg );
     emit statusMessage( msg );
     return false;
   }
   if ( !m_wf || !m_wf->hasActiveDocument() )
   {
     const QString msg = tr( "请先打开或新建一个源汇系统" );
-    PaleoNotify::information( parent, tr( "保存源汇版本" ), msg );
     emit statusMessage( msg );
     return false;
   }
@@ -804,14 +822,12 @@ bool SourceSinkDrawController::promptPublishVersion( QWidget *parent )
   if ( isReadOnly() )
   {
     const QString msg = tr( "工程处于只读状态，禁止发布源汇成果" );
-    PaleoNotify::warning( parent, tr( "发布源汇成果" ), msg );
     emit statusMessage( msg );
     return false;
   }
   if ( !m_wf || !m_wf->hasActiveDocument() )
   {
     const QString msg = tr( "请先打开或新建一个源汇系统" );
-    PaleoNotify::information( parent, tr( "发布源汇成果" ), msg );
     emit statusMessage( msg );
     return false;
   }

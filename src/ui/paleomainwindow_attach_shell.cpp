@@ -627,8 +627,8 @@ void PaleoMainWindow::attachMapBookSurface()
         !m_projectSvc->projectPath().isEmpty())
       m_mapBookPanel->setOutputDir(QDir(QFileInfo(m_projectSvc->projectPath()).absolutePath())
                                        .filePath(QStringLiteral("exports/mapbook")));
-    m_mapBookDock->show();
-    m_mapBookDock->raise();
+    // P1：地图册作为工作台标签打开，不再弹出旧式独立 dock。
+    WorkspaceDockDocuments::open(this, m_mapBookDock);
   });
 }
 

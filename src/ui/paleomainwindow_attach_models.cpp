@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_models — 属性建模/相图/时深转换接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "workspacedockdocuments.h"
 #include "../services/previewdoc.h"
 #include "paleomainwindow_runners.h" // #558：PropModel/FaciesMapping RunState（runner/job/computed 完整类型）
 
@@ -401,8 +402,8 @@ void PaleoMainWindow::attachPropertyModel(PropertyModelWorkflow *wf,
                  int aggregator, double idwPower, double overlayAlpha) {
             if (m_propModelDock)
             {
-              m_propModelDock->show();
-              m_propModelDock->raise();
+              // P1：属性建模作为工作台标签打开，不再弹出旧式独立 dock。
+              WorkspaceDockDocuments::open(this, m_propModelDock);
             }
             if (!m_propModelWf || m_propModelRunning || !m_propModelPanel)
               return;

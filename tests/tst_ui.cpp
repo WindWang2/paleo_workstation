@@ -669,8 +669,12 @@ class TestUiShell : public QObject
         QVERIFY(m_win->workbenchShell()->hostedCommandIds().contains(QStringLiteral("compose.mapbook")));
         QVERIFY(m_win->commandDispatcher()->trigger(
             QStringLiteral("compose.mapbook"), m_win->commandDispatcher()->currentContext()));
-        QVERIFY(!dock->isHidden());
-        dock->hide();
+        // UI 优化 P1：地图册作为工作台标签打开，旧 dock 本体保持隐藏。
+        auto *documents = m_win->findChild<WorkspaceDockDocuments *>(QStringLiteral("workspaceDockDocuments"));
+        QVERIFY(documents);
+        QVERIFY(documents->isDocumentOpen(QStringLiteral("mapBookDock")));
+        auto *panel = m_win->findChild<QWidget *>(QStringLiteral("mapBookPanel"));
+        QVERIFY(panel && panel->isVisible());
       }
       // designerButton 需要带 layoutSvc 的 attachWorkflows——套件内缺席则跳过。
       if (auto *d = m_win->findChild<QToolButton *>(QStringLiteral("designerButton")))

@@ -49783,6 +49783,18 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>无井分层资料，诊断结果可能不完整</source>
         <translation>无井分层资料，诊断结果可能不完整</translation>
     </message>
+    <message>
+        <source>创建</source>
+        <translation>创建</translation>
+    </message>
+    <message>
+        <source>底界层序界面</source>
+        <translation>底界层序界面</translation>
+    </message>
+    <message>
+        <source>（最深层）</source>
+        <translation>（最深层）</translation>
+    </message>
 </context>
 <context>
     <name>StorageGovernance</name>
@@ -51821,6 +51833,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="447"/>
         <source>无</source>
         <translation>无</translation>
+    </message>
+    <message>
+        <source>未在左侧井列表选中井：本次只能选择区域层位面；井资料请先选中一口井</source>
+        <translation>未在左侧井列表选中井：本次只能选择区域层位面；井资料请先选中一口井</translation>
+    </message>
+    <message>
+        <source>未选中井，仅可选择区域层位面</source>
+        <translation>未选中井，仅可选择区域层位面</translation>
     </message>
 </context>
 <context>
@@ -74242,6 +74262,18 @@ net_gross=0.62</translation>
         <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="348"/>
         <source>未找到源点：%1</source>
         <translation>未找到源点：%1</translation>
+    </message>
+    <message>
+        <source>方位角 azimuthDeg</source>
+        <translation>方位角 azimuthDeg</translation>
+    </message>
+    <message>
+        <source>源方向作为点属性 azimuthDeg 存储（0°–360°，正北 0° 顺时针）</source>
+        <translation>源方向作为点属性 azimuthDeg 存储（0°–360°，正北 0° 顺时针）</translation>
+    </message>
+    <message>
+        <source>源点</source>
+        <translation>源点</translation>
     </message>
 </context>
 <context>

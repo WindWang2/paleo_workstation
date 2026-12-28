@@ -49815,7 +49815,19 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>无井分层资料，诊断结果可能不完整</source>
             <translation type="unfinished" />
         </message>
-    </context>
+        <message>
+            <source>创建</source>
+        <translation>Create</translation>
+    </message>
+    <message>
+        <source>底界层序界面</source>
+        <translation>Base sequence boundary</translation>
+    </message>
+    <message>
+        <source>（最深层）</source>
+        <translation>(deepest level)</translation>
+    </message>
+</context>
     <context>
         <name>StorageGovernance</name>
         <message>
@@ -51840,6 +51852,14 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
         <location filename="../src/ui/pages/stratigraphypage_web.cpp" line="380"/>
         <source>缺失 T70/T72/T73/T80 时从本井层位/标志层补齐框架（不覆盖已有界线）</source>
         <translation>Fill missing T70/T72/T73/T80 from this well's horizons/markers (do not overwrite existing boundaries)</translation>
+    </message>
+    <message>
+        <source>未在左侧井列表选中井：本次只能选择区域层位面；井资料请先选中一口井</source>
+        <translation>No well selected in the left well list: only regional horizon surfaces can be chosen this time; select a well first for well data</translation>
+    </message>
+    <message>
+        <source>未选中井，仅可选择区域层位面</source>
+        <translation>No well selected; only regional horizon surfaces can be chosen</translation>
     </message>
 </context>
     <context>
@@ -74835,6 +74855,18 @@ net_gross=0.62</translation>
         <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="348"/>
         <source>未找到源点：%1</source>
         <translation>Source point not found: %1</translation>
+    </message>
+    <message>
+        <source>方位角 azimuthDeg</source>
+        <translation>Azimuth azimuthDeg</translation>
+    </message>
+    <message>
+        <source>源方向作为点属性 azimuthDeg 存储（0°–360°，正北 0° 顺时针）</source>
+        <translation>Source direction is stored as the point attribute azimuthDeg (0°–360°, 0° at north, clockwise)</translation>
+    </message>
+    <message>
+        <source>源点</source>
+        <translation>Source point</translation>
     </message>
 </context>
 <context>

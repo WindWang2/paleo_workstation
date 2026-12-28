@@ -4,17 +4,21 @@
 #include "paleodialog.h"
 #include "paleotheme.h"
 
+#include <QAbstractSpinBox>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDoubleSpinBox>
+#include <QFontMetrics>
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QVBoxLayout>
+#include <QWidget>
 
 namespace PaleoPrompt
 {
@@ -79,6 +83,142 @@ bool textAcceptable(const QString &raw, const TextRule &rule)
         return rule.allowEmpty;
     return !rule.validator || rule.validator(value).isEmpty();
 }
+
+// P1：数值框宽度。Qlementine 风格的步进按钮画在右侧 20px，QFormLayout 对
+// 非 Expanding 的数值框只给 sizeHint，sizeHint 又没给后缀留够余量，
+// 「2310.5 m」的后缀会被步进按钮遮住。这里按「最长可能文本 + 步进区 + 内边距」
+// 设最小宽度，并允许随表单变宽，保证带后缀的数值永不裁切。
+constexpr int kSpinStepperWidth = 20;
+
+void fitSpinWidth(QAbstractSpinBox *spin, const QStringList &samples)
+{
+    const QFontMetrics fm(spin->fontMetrics());
+    int textWidth = 0;
+    for (const QString &sample : samples)
+        textWidth = qMax(textWidth, fm.horizontalAdvance(sample));
+    if (!spin->specialValueText().isEmpty())
+        textWidth = qMax(textWidth, fm.horizontalAdvance(spin->specialValueText()));
+    const auto &t = PaleoTheme::tokens();
+    const bool hasButtons = spin->buttonSymbols() != QAbstractSpinBox::NoButtons;
+    const int chrome = (hasButtons ? kSpinStepperWidth : 0) + 2 * t.spacingMd + t.spacingXs;
+    spin->setMinimumWidth(textWidth + chrome);
+    spin->setSizePolicy(QSizePolicy::MinimumExpanding, spin->sizePolicy().verticalPolicy());
+}
+
+QString doubleSample(const QDoubleSpinBox *spin, double value)
+{
+    return spin->prefix() + spin->locale().toString(value, 'f', spin->decimals()) + spin->suffix();
+}
+
+void fitDoubleSpin(QDoubleSpinBox *spin)
+{
+    fitSpinWidth(spin, {doubleSample(spin, spin->minimum()), doubleSample(spin, spin->maximum()),
+                        spin->text()});
+}
+
+QString intSample(const QSpinBox *spin, int value)
+{
+    return spin->prefix() + spin->locale().toString(value) + spin->suffix();
+}
+
+void fitIntSpin(QSpinBox *spin)
+{
+    fitSpinWidth(spin, {intSample(spin, spin->minimum()), intSample(spin, spin->maximum()), spin->text()});
+}
+template <typename Refresh>
+void wireDependentFields(PaleoDialog &dlg, const QVector<Field> &fields, const QVector<QWidget *> &editors,
+                         const Refresh &refresh)
+{
+    // 级联选项：依赖字段切换时重建本字段选项。
+    for (int i = 0; i < fields.size(); ++i)
+    {
+        const Field &f = fields.at(i);
+        const bool itemDep = f.kind == FieldKind::Item && static_cast<bool>(f.itemsFor);
+        const bool numberDep = f.kind == FieldKind::Double && static_cast<bool>(f.numberFor);
+        if (f.dependsOn.isEmpty() || !(itemDep || numberDep))
+            continue;
+        const int parentIndex = [&fields, &f] {
+            for (int j = 0; j < fields.size(); ++j)
+                if (fields.at(j).id == f.dependsOn && fields.at(j).kind == FieldKind::Item)
+                    return j;
+            return -1;
+        }();
+        if (parentIndex < 0 || parentIndex >= i)
+            continue;
+        auto *parentCombo = qobject_cast<QComboBox *>(editors.at(parentIndex));
+        QWidget *child = editors.at(i);
+        const auto provider = f.itemsFor;
+        const auto numbers = f.numberFor;
+        QObject::connect(parentCombo, &QComboBox::currentIndexChanged, &dlg,
+                         [parentCombo, child, provider, numbers, itemDep, refresh](int) {
+                             const int index = parentCombo->currentIndex();
+                             if (itemDep)
+                             {
+                                 auto *childCombo = qobject_cast<QComboBox *>(child);
+                                 const QSignalBlocker block(childCombo);
+                                 childCombo->clear();
+                                 childCombo->addItems(provider(index));
+                                 if (childCombo->count() > 0)
+                                     childCombo->setCurrentIndex(0);
+                             }
+                             else if (auto *spin = qobject_cast<QDoubleSpinBox *>(child))
+                             {
+                                 spin->setValue(numbers(index));
+                             }
+                             refresh(false);
+                         });
+    }
+
+}
+
+FormResult collectFormResult(const QVector<Field> &fields, const QVector<QWidget *> &editors)
+{
+    FormResult result;
+    result.fields = fields;
+    for (int i = 0; i < fields.size(); ++i)
+    {
+        const Field &f = fields.at(i);
+        int itemIndex = -1;
+        QVariant value;
+        switch (f.kind)
+        {
+        case FieldKind::Text:
+        {
+            const auto *edit = qobject_cast<QLineEdit *>(editors.at(i));
+            value = edit->text().trimmed();
+            break;
+        }
+        case FieldKind::Item:
+        {
+            const auto *combo = qobject_cast<QComboBox *>(editors.at(i));
+            value = combo->currentText();
+            itemIndex = combo->currentIndex();
+            break;
+        }
+        case FieldKind::Double:
+        {
+            auto *spin = qobject_cast<QDoubleSpinBox *>(editors.at(i));
+            spin->interpretText();
+            value = spin->value();
+            break;
+        }
+        case FieldKind::Int:
+        {
+            auto *spin = qobject_cast<QSpinBox *>(editors.at(i));
+            spin->interpretText();
+            value = spin->value();
+            break;
+        }
+        case FieldKind::Bool:
+            value = qobject_cast<QCheckBox *>(editors.at(i))->isChecked();
+            break;
+        }
+        result.values.append(value);
+        result.itemIndexes.append(itemIndex);
+    }
+    return result;
+}
+
 } // namespace
 
 Field Field::makeText(const QString &id, const QString &label, const QString &value)
@@ -286,6 +426,7 @@ std::optional<double> getDouble(QWidget *parent, const QString &title, const QSt
     spin->setSingleStep(options.step);
     spin->setSuffix(options.suffix);
     spin->setValue(options.value);
+    fitDoubleSpin(spin);
     auto *form = makeForm(dlg);
     form->addRow(label, spin);
     spin->setFocus();
@@ -312,6 +453,7 @@ std::optional<int> getInt(QWidget *parent, const QString &title, const QString &
     spin->setSingleStep(options.step);
     spin->setSuffix(options.suffix);
     spin->setValue(options.value);
+    fitIntSpin(spin);
     auto *form = makeForm(dlg);
     form->addRow(label, spin);
     spin->setFocus();
@@ -366,6 +508,7 @@ std::optional<FormResult> getForm(QWidget *parent, const QString &title, const Q
             spin->setSingleStep(f.step);
             spin->setSuffix(f.suffix);
             spin->setValue(f.number);
+            fitDoubleSpin(spin);
             editor = spin;
             break;
         }
@@ -376,6 +519,7 @@ std::optional<FormResult> getForm(QWidget *parent, const QString &title, const Q
             spin->setSingleStep(static_cast<int>(f.step));
             spin->setSuffix(f.suffix);
             spin->setValue(static_cast<int>(f.number));
+            fitIntSpin(spin);
             editor = spin;
             break;
         }
@@ -425,6 +569,8 @@ std::optional<FormResult> getForm(QWidget *parent, const QString &title, const Q
         dlg.setPrimaryEnabled(ok);
         dlg.setValidationMessage(message);
     };
+    wireDependentFields(dlg, fields, editors, refresh);
+
     refresh(true);
     for (int i = 0; i < fields.size(); ++i)
     {
@@ -440,50 +586,7 @@ std::optional<FormResult> getForm(QWidget *parent, const QString &title, const Q
     if (dlg.exec() != QDialog::Accepted)
         return std::nullopt;
 
-    FormResult result;
-    result.fields = fields;
-    for (int i = 0; i < fields.size(); ++i)
-    {
-        const Field &f = fields.at(i);
-        int itemIndex = -1;
-        QVariant value;
-        switch (f.kind)
-        {
-        case FieldKind::Text:
-        {
-            const auto *edit = qobject_cast<QLineEdit *>(editors.at(i));
-            value = edit->text().trimmed();
-            break;
-        }
-        case FieldKind::Item:
-        {
-            const auto *combo = qobject_cast<QComboBox *>(editors.at(i));
-            value = combo->currentText();
-            itemIndex = combo->currentIndex();
-            break;
-        }
-        case FieldKind::Double:
-        {
-            auto *spin = qobject_cast<QDoubleSpinBox *>(editors.at(i));
-            spin->interpretText();
-            value = spin->value();
-            break;
-        }
-        case FieldKind::Int:
-        {
-            auto *spin = qobject_cast<QSpinBox *>(editors.at(i));
-            spin->interpretText();
-            value = spin->value();
-            break;
-        }
-        case FieldKind::Bool:
-            value = qobject_cast<QCheckBox *>(editors.at(i))->isChecked();
-            break;
-        }
-        result.values.append(value);
-        result.itemIndexes.append(itemIndex);
-    }
-    return result;
+    return collectFormResult(fields, editors);
 }
 
 } // namespace PaleoPrompt

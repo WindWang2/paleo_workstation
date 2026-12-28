@@ -169,10 +169,13 @@ private:
 
 QWidget *makeWellDeviationView(PreviewDocService *doc, const CatalogAsset &asset, const QString &absPath,
                                const QString &wellName, QWidget *parent) {
-  DeviationTable table;
-  QString err;
-  if (!doc || !doc->deviationAt(absPath, &table, &err))
-    return stateLabel(err.isEmpty() ? DataPreviewTabs::tr("读取井斜数据失败") : err, parent, true);
+  if (!doc)
+    return stateLabel(DataPreviewTabs::tr("读取井斜数据失败"), parent, true);
+  const auto deviation = doc->deviationAt(absPath);
+  if (!deviation.hasValue())
+    return stateLabel(deviation.message().isEmpty() ? DataPreviewTabs::tr("读取井斜数据失败")
+                                                    : deviation.message(), parent, true);
+  const DeviationTable &table = deviation.value();
   if (table.stations.isEmpty())
     return stateLabel(DataPreviewTabs::tr("无有效井斜站数据"), parent, false,
                       QStringLiteral("noDeviationText"));

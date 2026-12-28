@@ -4,7 +4,6 @@
 
 #include "../domain/faultset.h"
 #include "../domain/result.h"
-#include "vdb3dfaultrecords.h"
 
 #include <QByteArray>
 #include <QString>

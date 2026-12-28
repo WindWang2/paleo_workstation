@@ -113,14 +113,15 @@ private slots:
             "155.0 12.625 271.25\n");
     f.close();
 
-    DeviationTable tbl;
-    QString err;
-    QVERIFY2(PreviewDocService::deviationAt(path, &tbl, &err), qPrintable(err));
+    const auto dev = PreviewDocService::deviationAt(path);
+    QVERIFY2(dev.hasValue(), qPrintable(dev.message()));
+    const DeviationTable &tbl = dev.value();
     QCOMPARE(tbl.wellName, QStringLiteral("SYN-01"));
     QCOMPARE(tbl.stations.size(), 3);
     QCOMPARE(tbl.stations[1].md, 140.5);
-    QVERIFY(!PreviewDocService::deviationAt(tmp.filePath(QStringLiteral("nope.dat")), &tbl, &err));
-    QVERIFY(!err.isEmpty());
+    const auto missing = PreviewDocService::deviationAt(tmp.filePath(QStringLiteral("nope.dat")));
+    QVERIFY(!missing.hasValue());
+    QVERIFY(!missing.message().isEmpty());
   }
 
   // F-16（full-audit-20261028）：>64 张工作表的 SpreadsheetML 预览不整翻硬

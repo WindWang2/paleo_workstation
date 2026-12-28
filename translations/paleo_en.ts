@@ -10752,6 +10752,194 @@ Wells: %3</translation>
         <source>资料图谱</source>
         <translation>Data graph</translation>
     </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="251"/>
+        <source>Z 范围</source>
+        <translation>Z Range</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="253"/>
+        <source>ΔE (m)</source>
+        <translation>ΔE (m)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="253"/>
+        <source>ΔN (m)</source>
+        <translation>ΔN (m)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="194"/>
+        <source>主频</source>
+        <translation>Dominant frequency</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="247"/>
+        <source>井斜 / 方位曲线</source>
+        <translation>Inclination / azimuth curves</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="251"/>
+        <source>井斜角 (°)</source>
+        <translation>Inclination (°)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="243"/>
+        <source>井斜角 INCL</source>
+        <translation>Inclination INCL</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="228"/>
+        <source>井眼轨迹</source>
+        <translation>Well trajectory</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="191"/>
+        <source>子波</source>
+        <translation>Wavelet</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="220"/>
+        <source>子波采样表</source>
+        <translation>Wavelet sample table</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="195"/>
+        <source>峰值振幅</source>
+        <translation>Peak amplitude</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="245"/>
+        <source>总点数</source>
+        <translation>Total points</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="132"/>
+        <source>按类别 / 深度 / 属性筛选…</source>
+        <translation>Filter by category / depth / property…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="251"/>
+        <source>断层名称</source>
+        <translation>Fault name</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="243"/>
+        <source>断层数</source>
+        <translation>Fault count</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="252"/>
+        <source>方位角 (°)</source>
+        <translation>Azimuth (°)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="245"/>
+        <source>方位角 AZIM</source>
+        <translation>Azimuth AZIM</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="232"/>
+        <source>无井斜曲线</source>
+        <translation>No deviation curves</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="180"/>
+        <source>无有效井斜站数据</source>
+        <translation>No valid survey stations</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="205"/>
+        <source>时间 (ms)</source>
+        <translation>Time (ms)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="219"/>
+        <source>最大井斜</source>
+        <translation>Max inclination</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="220"/>
+        <source>最大位移</source>
+        <translation>Max displacement</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="196"/>
+        <source>样点数</source>
+        <translation>Sample count</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="251"/>
+        <source>棒号</source>
+        <translation>Stick ID</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="254"/>
+        <source>水平位移 HD (m)</source>
+        <translation>Horizontal displacement HD (m)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="202"/>
+        <source>波形 / 振幅谱</source>
+        <translation>Waveform / amplitude spectrum</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="283"/>
+        <source>测斜站表</source>
+        <translation>Survey station table</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="216"/>
+        <source>测站</source>
+        <translation>Stations</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="251"/>
+        <source>测网 / 测线</source>
+        <translation>Survey / line</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="251"/>
+        <source>点数</source>
+        <translation>Point count</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="242"/>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="251"/>
+        <source>纵向域</source>
+        <translation>Vertical domain</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="121"/>
+        <source>规范</source>
+        <translation>Specification</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="120"/>
+        <source>记录数</source>
+        <translation>Record count</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="173"/>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="176"/>
+        <source>读取井斜数据失败</source>
+        <translation>Failed to read the deviation survey</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="193"/>
+        <source>起始时间</source>
+        <translation>Start time</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="224"/>
+        <source>轨迹解算提示：%1（仅显示原始站表与曲线）</source>
+        <translation>Trajectory solution note: %1 (only the raw station table and curves are shown)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="192"/>
+        <source>采样间隔</source>
+        <translation>Sample interval</translation>
+    </message>
+
 </context>
     <context>
         <name>DataServiceImportWizard</name>
@@ -27770,6 +27958,22 @@ PDF：%3
       <source>默认连井剖面</source>
       <translation>Default Well Section</translation>
     </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_faults.cpp" line="75"/>
+        <source>已识别多条三维断层</source>
+        <translation>Multiple 3D faults detected</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_faults.cpp" line="76"/>
+        <source>文件共含 %1 条断层，当前三维视口已显示首条：%2</source>
+        <translation>The file contains %1 faults; the 3D view currently shows the first one: %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_faults.cpp" line="49"/>
+        <source>断层文件为空</source>
+        <translation>The fault file is empty</translation>
+    </message>
+
 </context>
     <context>
         <name>PaleoMapBookController</name>
@@ -46057,6 +46261,82 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>隐藏</source>
             <translation>Hidden</translation>
         </message>
+    <message>
+        <location filename="../src/ui/datapreview/previewmapstates.cpp" line="253"/>
+        <source>fault / fault_set — 断层（断层棒与纵向域明细表）</source>
+        <translation>fault / fault_set — Faults (fault sticks and vertical-domain detail table)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/previewmapstates.cpp" line="251"/>
+        <source>vdb_table — 井属性/解释表（岩性/油水解释/原油性质等）</source>
+        <translation>vdb_table — Well property/interpretation tables (lithology, oil-water interpretation, crude oil properties, etc.)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/previewmapstates.cpp" line="255"/>
+        <source>wavelet — 地震子波（波形 + 振幅谱 + 采样表）</source>
+        <translation>wavelet — Seismic wavelet (waveform + amplitude spectrum + sample table)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/previewmapstates.cpp" line="249"/>
+        <source>well_deviation — 井斜数据（轨迹投影 + 测斜/方位曲线 + 站表）</source>
+        <translation>well_deviation — Deviation survey (trajectory projection + inclination/azimuth curves + station table)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="109"/>
+        <source>东向 ΔE (m)</source>
+        <translation>East ΔE (m)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/dialogs/folderconfirm.cpp" line="43"/>
+        <source>井属性表</source>
+        <translation>Well property table</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/dialogs/folderconfirm.cpp" line="42"/>
+        <source>地震子波</source>
+        <translation>Seismic wavelet</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="148"/>
+        <source>垂向剖面 (HD–TVD)</source>
+        <translation>Vertical section (HD–TVD)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="34"/>
+        <source>子波波形 (Time–Amplitude)</source>
+        <translation>Wavelet waveform (Time–Amplitude)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="35"/>
+        <source>归一化振幅</source>
+        <translation>Normalized amplitude</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="37"/>
+        <source>归一化谱幅</source>
+        <translation>Normalized spectral amplitude</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="36"/>
+        <source>振幅谱 (Frequency–Amplitude)</source>
+        <translation>Amplitude spectrum (Frequency–Amplitude)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="42"/>
+        <source>无有效轨迹点</source>
+        <translation>No valid trajectory points</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="109"/>
+        <source>水平投影 (ΔE–ΔN)</source>
+        <translation>Horizontal projection (ΔE–ΔN)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="36"/>
+        <source>频率 (Hz)</source>
+        <translation>Frequency (Hz)</translation>
+    </message>
+
 </context>
     <context>
         <name>QgisCanvasController</name>
@@ -69227,6 +69507,127 @@ Well-based suggestion: %1</translation>
             <source>测井</source>
             <translation>Well logs</translation>
         </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="72"/>
+        <source>井壁取心</source>
+        <translation>Sidewall core</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="78"/>
+        <source>单井相</source>
+        <translation>Single-well facies</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="91"/>
+        <source>压汞毛管压力</source>
+        <translation>Mercury-injection capillary pressure</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="97"/>
+        <source>原油性质</source>
+        <translation>Crude oil properties</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="73"/>
+        <source>取心信息</source>
+        <translation>Core information</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="99"/>
+        <source>地震子波1026</source>
+        <translation>Seismic wavelet 1026</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="93"/>
+        <source>地震数据</source>
+        <translation>Seismic data</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="92"/>
+        <source>地震数据体3D</source>
+        <translation>3D seismic volume</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="84"/>
+        <source>层位网格(时间)</source>
+        <translation>Horizon grid (time)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="85"/>
+        <source>层位网格(深度)</source>
+        <translation>Horizon grid (depth)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="76"/>
+        <source>岩心物性分析</source>
+        <translation>Core petrophysics analysis</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="75"/>
+        <source>录井解释</source>
+        <translation>Mud-log interpretation</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="82"/>
+        <source>断层(时间2D)</source>
+        <translation>Fault (time 2D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="80"/>
+        <source>断层(时间3D)</source>
+        <translation>Fault (time 3D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="83"/>
+        <source>断层(深度2D)</source>
+        <translation>Fault (depth 2D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="81"/>
+        <source>断层(深度3D)</source>
+        <translation>Fault (depth 3D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="86"/>
+        <source>断层多边形</source>
+        <translation>Fault polygon</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="96"/>
+        <source>断层多边形-解释体</source>
+        <translation>Fault polygon - interpretation</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="95"/>
+        <source>油水解释</source>
+        <translation>Oil-water interpretation</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="74"/>
+        <source>测井解释</source>
+        <translation>Well-log interpretation</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="89"/>
+        <source>解释层位(时间2D)</source>
+        <translation>Interpreted horizon (time 2D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="87"/>
+        <source>解释层位(时间3D)</source>
+        <translation>Interpreted horizon (time 3D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="90"/>
+        <source>解释层位(深度2D)</source>
+        <translation>Interpreted horizon (depth 2D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="88"/>
+        <source>解释层位(深度3D)</source>
+        <translation>Interpreted horizon (depth 3D)</translation>
+    </message>
+
     </context>
     <context>
         <name>VdbResultText</name>
@@ -70076,6 +70477,38 @@ Well-based suggestion: %1</translation>
             <source>时深表没有同一行同时具备时间、MD 与垂深</source>
             <translation type="unfinished" />
         </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="235"/>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="371"/>
+        <source>A01/A02 规范中该数据集上传方向待平台确认</source>
+        <translation>Upload direction for this dataset is pending platform confirmation in the A01/A02 specification</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_v28.cpp" line="235"/>
+        <source>无法复制出站资产文件</source>
+        <translation>Cannot copy the outbound asset file</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="241"/>
+        <source>源文件不存在</source>
+        <translation>The source file does not exist</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="284"/>
+        <source>资产 %1：上传方向待平台确认</source>
+        <translation>Asset %1: upload direction pending platform confirmation</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="280"/>
+        <source>资产 %1：源文件不存在</source>
+        <translation>Asset %1: the source file does not exist</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="369"/>
+        <source>资产源文件不存在</source>
+        <translation>The asset source file does not exist</translation>
+    </message>
+
     </context>
     <context>
         <name>paleo::vdb::VdbPreviewDialog</name>

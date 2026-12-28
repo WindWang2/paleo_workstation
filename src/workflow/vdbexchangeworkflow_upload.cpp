@@ -389,8 +389,8 @@ qint64 VdbExchangeWorkflow::upload(const QVector<UploadItemInput> &items, const 
   const auto alive = QPointer<VdbExchangeWorkflow>(this);
   const auto decline = [&alive] {
     // 不做任何上传。排一发空结果：接了信号的一侧不会一直等。
-    QMetaObject::invokeMethod(alive.data(), [alive] {
-      if (alive && !alive->m_destroying) emit alive->uploadFinished(0, {});
+    QMetaObject::invokeMethod(alive.data(), [self = alive] {
+      if (self && !self->m_destroying) emit self->uploadFinished(0, {});
     }, Qt::QueuedConnection);
     return qint64(0);
   };

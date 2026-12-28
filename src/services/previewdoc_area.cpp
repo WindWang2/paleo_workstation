@@ -208,12 +208,8 @@ bool PreviewDocService::wellCompositeForWell(const QString &areaPath, qlonglong 
   return readAreaWellChart(service,wellId,*out,error,{});
 }
 
-bool PreviewDocService::deviationAt(const QString &absPath, DeviationTable *out,
-                                    QString *error) {
-  DeviationTable table;
-  if (!readDeviation(absPath, table, error)) return false;
-  if (out) *out = std::move(table);
-  return true;
+paleo::Result<DeviationTable> PreviewDocService::deviationAt(const QString &absPath) {
+  return readDeviation(absPath);
 }
 
 VdbPropertyTablePreview PreviewDocService::vdbPropertyTableAt(const QString &absPath,

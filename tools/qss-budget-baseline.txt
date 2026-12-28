@@ -58,7 +58,6 @@ src/ui/vdb/vdbpreviewdialog.cpp 1
 src/ui/vdb/vdbprojectpicker.cpp 1
 src/ui/vdb/vdbreceiverdialog.cpp 1
 src/ui/vdb/vdbuploadpage_list.cpp 1
-src/ui/vdb/vdbwidgets.cpp 1
 src/ui/webviewpanel.cpp 1
 src/ui/wellcomposite/curveconfigdialog.cpp 16
 src/ui/wellcomposite/depthtools.cpp 1

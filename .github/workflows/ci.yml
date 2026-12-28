@@ -164,6 +164,8 @@ jobs:
           python3 tools/check_signal_ownership.py --selftest
           python3 tools/check_qss_budget.py --strict
           python3 tools/check_qss_budget.py --selftest
+          python3 tools/check_ui_dialogs.py --strict
+          python3 tools/check_ui_dialogs.py --selftest
           python3 tools/check_l10n.py
           python3 tools/check_l10n.py --selftest
           python3 tools/check_i18n.py

@@ -1,0 +1,358 @@
+// 层：测试壳
+// UI 优化 P0：PaleoDialog / PaleoPrompt 统一对话框底座。
+#include <QtTest>
+
+#include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QDoubleSpinBox>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QSpinBox>
+#include <QTimer>
+#include <QPainter>
+
+#include <functional>
+
+#include "../../src/ui/pages/pageshared.h"
+
+#include "../../src/ui/paleodialog.h"
+#include "../../src/ui/paleoprompt.h"
+#include "../../src/ui/paleotheme.h"
+
+namespace
+{
+// 在模态对话框出现后执行 drive；超时则拒绝，避免测试悬挂。
+void driveModal(const std::function<void(QDialog *)> &drive)
+{
+    auto *timer = new QTimer(qApp);
+    timer->setInterval(10);
+    auto *tries = new int(0);
+    QObject::connect(timer, &QTimer::timeout, qApp, [timer, tries, drive] {
+        ++*tries;
+        auto *dlg = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dlg && *tries < 200)
+            return;
+        timer->stop();
+        timer->deleteLater();
+        delete tries;
+        if (dlg)
+            drive(dlg);
+        else if (auto *stuck = qobject_cast<QDialog *>(QApplication::activeModalWidget()))
+            stuck->reject();
+        else
+        {
+            for (QWidget *w : QApplication::topLevelWidgets())
+                if (auto *d = qobject_cast<QDialog *>(w); d && d->isVisible())
+                    d->reject();
+        }
+    });
+    timer->start();
+}
+
+QPushButton *button(QDialog *dlg, const char *name)
+{
+    return dlg->findChild<QPushButton *>(QLatin1String(name));
+}
+} // namespace
+
+class TestPaleoDialog : public QObject
+{
+    Q_OBJECT
+private slots:
+    void initTestCase()
+    {
+        PaleoTheme::ensureApplicationFonts();
+        PaleoTheme::applyTheme(PaleoTheme::Theme::Light);
+    }
+
+    void dialogFooterOrderAndDefaultPrimary()
+    {
+        PaleoDialog dlg;
+        dlg.setHeaderTitle(QStringLiteral("新增层序"));
+        dlg.setSubtitle(QStringLiteral("填写名称并选择顶界、底界"));
+        QCOMPARE(dlg.headerTitle(), QStringLiteral("新增层序"));
+        QCOMPARE(dlg.windowTitle(), QStringLiteral("新增层序"));
+        auto *accept = dlg.acceptButton();
+        auto *reject = dlg.rejectButton();
+        QVERIFY(accept && reject);
+        QVERIFY(accept->isDefault());
+        QVERIFY(!reject->autoDefault());
+        dlg.setAcceptButton(QStringLiteral("创建"));
+        QCOMPARE(accept->text(), QStringLiteral("创建"));
+        dlg.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&dlg));
+        QVERIFY2(reject->x() < accept->x(), "取消应在主按钮左侧");
+        QVERIFY(dlg.width() >= 420);
+        dlg.reject();
+    }
+
+    void validationDisablesPrimaryAndShowsInlineMessage()
+    {
+        PaleoDialog dlg;
+        dlg.setPrimaryEnabled(false);
+        QVERIFY(!dlg.isPrimaryEnabled());
+        dlg.setValidationMessage(QStringLiteral("名称不能为空"));
+        QCOMPARE(dlg.validationMessage(), QStringLiteral("名称不能为空"));
+        dlg.setPrimaryEnabled(true);
+        QVERIFY(dlg.isPrimaryEnabled());
+        dlg.setValidationMessage(QString());
+        QVERIFY(dlg.validationMessage().isEmpty());
+    }
+
+    void escapeRejectsAndEnterAccepts()
+    {
+        PaleoDialog dlg;
+        dlg.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&dlg));
+        QSignalSpy rejected(&dlg, &QDialog::rejected);
+        QTest::keyClick(&dlg, Qt::Key_Escape);
+        QCOMPARE(rejected.count(), 1);
+        QCOMPARE(dlg.result(), int(QDialog::Rejected));
+
+        PaleoDialog ok;
+        ok.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&ok));
+        QSignalSpy accepted(&ok, &QDialog::accepted);
+        QTest::keyClick(ok.acceptButton(), Qt::Key_Return);
+        QCOMPARE(accepted.count(), 1);
+    }
+
+    void getTextReturnsTrimmedValueAndRejectsEmpty()
+    {
+        bool sawDisabled = false;
+        bool sawMessage = false;
+        driveModal([&](QDialog *d) {
+            auto *edit = d->findChild<QLineEdit *>(QStringLiteral("paleoPromptTextEdit"));
+            auto *primary = button(d, "paleoDialogAccept");
+            QVERIFY(edit && primary);
+            sawDisabled = !primary->isEnabled();
+            edit->setText(QStringLiteral("   "));
+            sawMessage = !qobject_cast<PaleoDialog *>(d)->validationMessage().isEmpty();
+            edit->setText(QStringLiteral("  T3y 层序  "));
+            QVERIFY(primary->isEnabled());
+            primary->click();
+        });
+        const auto value = PaleoPrompt::getText(nullptr, QStringLiteral("新增层序"), QStringLiteral("层序名称"));
+        QVERIFY(value.has_value());
+        QCOMPARE(*value, QStringLiteral("T3y 层序"));
+        QVERIFY(sawDisabled);
+        QVERIFY(sawMessage);
+    }
+
+    void getTextCancelReturnsNullopt()
+    {
+        driveModal([](QDialog *d) { button(d, "paleoDialogReject")->click(); });
+        PaleoPrompt::TextOptions opt;
+        opt.text = QStringLiteral("旧名");
+        const auto value = PaleoPrompt::getText(nullptr, QStringLiteral("重命名"), QStringLiteral("名称"), opt);
+        QVERIFY(!value.has_value());
+    }
+
+    void getTextCustomValidator()
+    {
+        driveModal([](QDialog *d) {
+            auto *edit = d->findChild<QLineEdit *>(QStringLiteral("paleoPromptTextEdit"));
+            auto *dlg = qobject_cast<PaleoDialog *>(d);
+            edit->setText(QStringLiteral("ab"));
+            QVERIFY(!dlg->isPrimaryEnabled());
+            QVERIFY(dlg->validationMessage().contains(QStringLiteral("至少")));
+            edit->setText(QStringLiteral("abcd"));
+            QVERIFY(dlg->isPrimaryEnabled());
+            dlg->acceptButton()->click();
+        });
+        PaleoPrompt::TextOptions opt;
+        opt.validator = [](const QString &s) {
+            return s.size() < 3 ? QStringLiteral("至少 3 个字符") : QString();
+        };
+        const auto value = PaleoPrompt::getText(nullptr, QStringLiteral("名称"), QStringLiteral("名称"), opt);
+        QVERIFY(value.has_value());
+        QCOMPARE(*value, QStringLiteral("abcd"));
+    }
+
+    void getItemComboAndList()
+    {
+        const QStringList items{QStringLiteral("长兴组"), QStringLiteral("飞仙关组"), QStringLiteral("嘉陵江组")};
+        driveModal([](QDialog *d) {
+            auto *combo = d->findChild<QComboBox *>(QStringLiteral("paleoPromptItemCombo"));
+            QVERIFY(combo);
+            QCOMPARE(combo->currentIndex(), 1);
+            combo->setCurrentIndex(2);
+            button(d, "paleoDialogAccept")->click();
+        });
+        PaleoPrompt::ItemOptions opt;
+        opt.current = 1;
+        auto value = PaleoPrompt::getItem(nullptr, QStringLiteral("选择"), QStringLiteral("层位"), items, opt);
+        QVERIFY(value.has_value());
+        QCOMPARE(*value, QStringLiteral("嘉陵江组"));
+
+        driveModal([](QDialog *d) {
+            auto *list = d->findChild<QListWidget *>(QStringLiteral("paleoPromptItemList"));
+            QVERIFY(list);
+            list->setCurrentRow(0);
+            button(d, "paleoDialogAccept")->click();
+        });
+        opt.useList = true;
+        opt.description = QStringLiteral("选择本次使用的资料");
+        value = PaleoPrompt::getItem(nullptr, QStringLiteral("选择"), QStringLiteral("资料"), items, opt);
+        QVERIFY(value.has_value());
+        QCOMPARE(*value, QStringLiteral("长兴组"));
+    }
+
+    void getDoubleAndIntRespectRangeAndSuffix()
+    {
+        driveModal([](QDialog *d) {
+            auto *spin = d->findChild<QDoubleSpinBox *>(QStringLiteral("paleoPromptDoubleSpin"));
+            QVERIFY(spin);
+            QCOMPARE(spin->suffix(), QStringLiteral(" °"));
+            spin->setValue(725.0); // 超出上限，夹到 360
+            button(d, "paleoDialogAccept")->click();
+        });
+        PaleoPrompt::DoubleOptions dopt;
+        dopt.value = 45.0;
+        dopt.minimum = 0.0;
+        dopt.maximum = 360.0;
+        dopt.suffix = QStringLiteral(" °");
+        const auto az = PaleoPrompt::getDouble(nullptr, QStringLiteral("编辑源方位"), QStringLiteral("方位角"), dopt);
+        QVERIFY(az.has_value());
+        QCOMPARE(*az, 360.0);
+
+        driveModal([](QDialog *d) { button(d, "paleoDialogReject")->click(); });
+        const auto page = PaleoPrompt::getInt(nullptr, QStringLiteral("跳转到页"), QStringLiteral("页码"));
+        QVERIFY(!page.has_value());
+
+        driveModal([](QDialog *d) {
+            auto *spin = d->findChild<QSpinBox *>(QStringLiteral("paleoPromptIntSpin"));
+            QVERIFY(spin);
+            spin->setValue(3);
+            button(d, "paleoDialogAccept")->click();
+        });
+        PaleoPrompt::IntOptions iopt;
+        iopt.minimum = 1;
+        iopt.maximum = 10;
+        const auto n = PaleoPrompt::getInt(nullptr, QStringLiteral("跳转到页"), QStringLiteral("页码"), iopt);
+        QVERIFY(n.has_value());
+        QCOMPARE(*n, 3);
+    }
+
+    void getFormCollectsAllFieldKinds()
+    {
+        driveModal([](QDialog *d) {
+            auto *name = d->findChild<QLineEdit *>(QStringLiteral("paleoPromptField.name"));
+            auto *top = d->findChild<QComboBox *>(QStringLiteral("paleoPromptField.top"));
+            auto *base = d->findChild<QDoubleSpinBox *>(QStringLiteral("paleoPromptField.base"));
+            auto *order = d->findChild<QSpinBox *>(QStringLiteral("paleoPromptField.order"));
+            auto *flag = d->findChild<QCheckBox *>(QStringLiteral("paleoPromptField.flag"));
+            auto *primary = button(d, "paleoDialogAccept");
+            QVERIFY(name && top && base && order && flag && primary);
+            QVERIFY2(!primary->isEnabled(), "名称为空时主按钮应禁用");
+            name->setText(QStringLiteral("SQ1"));
+            QVERIFY(primary->isEnabled());
+            top->setCurrentIndex(1);
+            base->setValue(1234.5);
+            order->setValue(2);
+            flag->setChecked(true);
+            primary->click();
+        });
+        const QStringList horizons{QStringLiteral("顶界 A"), QStringLiteral("顶界 B")};
+        QVector<PaleoPrompt::Field> fields{
+            PaleoPrompt::Field::makeText(QStringLiteral("name"), QStringLiteral("层序名称")),
+            PaleoPrompt::Field::makeItem(QStringLiteral("top"), QStringLiteral("顶界"), horizons),
+            PaleoPrompt::Field::makeReal(QStringLiteral("base"), QStringLiteral("底界深度"), 0.0, -10000.0, 10000.0, 1,
+                                     QStringLiteral(" m")),
+            PaleoPrompt::Field::makeInteger(QStringLiteral("order"), QStringLiteral("序号"), 1, 1, 99),
+            PaleoPrompt::Field::makeBoolean(QStringLiteral("flag"), QStringLiteral("锁定"), false),
+        };
+        PaleoPrompt::FormOptions opt;
+        opt.subtitle = QStringLiteral("一次填写名称、顶界与底界");
+        opt.acceptText = QStringLiteral("创建");
+        const auto result = PaleoPrompt::getForm(nullptr, QStringLiteral("新增层序"), fields, opt);
+        QVERIFY(result.has_value());
+        QCOMPARE(result->text(QStringLiteral("name")), QStringLiteral("SQ1"));
+        QCOMPARE(result->text(QStringLiteral("top")), QStringLiteral("顶界 B"));
+        QCOMPARE(result->itemIndex(QStringLiteral("top")), 1);
+        QCOMPARE(result->real(QStringLiteral("base")), 1234.5);
+        QCOMPARE(result->integer(QStringLiteral("order")), 2);
+        QVERIFY(result->boolean(QStringLiteral("flag")));
+    }
+
+
+    void previewCapture()
+    {
+        const QString out = qEnvironmentVariable("PALEO_DIALOG_PREVIEW");
+        if (out.isEmpty())
+            QSKIP("PALEO_DIALOG_PREVIEW not set");
+        QList<QImage> shots;
+        for (auto theme : {PaleoTheme::Theme::Light, PaleoTheme::Theme::Dark})
+        {
+            PaleoTheme::applyTheme(theme);
+            driveModal([&](QDialog *d) {
+                auto *name = d->findChild<QLineEdit *>(QStringLiteral("paleoPromptField.name"));
+                name->setText(QStringLiteral("SQ2 长兴组"));
+                QTest::qWait(50);
+                shots.append(d->grab().toImage());
+                button(d, "paleoDialogReject")->click();
+            });
+            QVector<PaleoPrompt::Field> fields{
+                PaleoPrompt::Field::makeText(QStringLiteral("name"), QStringLiteral("层序名称")),
+                PaleoPrompt::Field::makeItem(QStringLiteral("top"), QStringLiteral("顶界层序界面"),
+                                             {QStringLiteral("长兴组顶"), QStringLiteral("飞仙关组顶")}),
+                PaleoPrompt::Field::makeReal(QStringLiteral("base"), QStringLiteral("底界深度"), 2310.5, 0.0, 9000.0, 1,
+                                             QStringLiteral(" m")),
+                PaleoPrompt::Field::makeBoolean(QStringLiteral("lock"), QStringLiteral("锁定顶底界"), true),
+            };
+            PaleoPrompt::FormOptions opt;
+            opt.subtitle = QStringLiteral("一次填写名称、顶界与底界，替代连续弹出的多个输入框");
+            opt.acceptText = QStringLiteral("创建");
+            PaleoPrompt::getForm(nullptr, QStringLiteral("新增层序"), fields, opt);
+
+            driveModal([&](QDialog *d) {
+                QTest::qWait(50);
+                shots.append(d->grab().toImage());
+                button(d, "paleoDialogReject")->click();
+            });
+            PaleoPrompt::TextOptions topt;
+            topt.placeholder = QStringLiteral("例如：T3y");
+            PaleoPrompt::getText(nullptr, QStringLiteral("重命名数据对象"), QStringLiteral("新名称"), topt);
+        }
+        PaleoTheme::applyTheme(PaleoTheme::Theme::Light);
+        int w = 24, rowH = 0;
+        for (const auto &im : shots) { w += im.width() + 24; rowH = qMax(rowH, im.height()); }
+        QImage canvas(w, rowH + 48, QImage::Format_ARGB32);
+        canvas.fill(QColor(0xE5, 0xE9, 0xEE));
+        QPainter pt(&canvas);
+        int x = 24;
+        for (const auto &im : shots) { pt.drawImage(x, 24, im); x += im.width() + 24; }
+        pt.end();
+        QVERIFY(canvas.save(out));
+    }
+
+    void primaryButtonHelperMarksDefault()
+    {
+        QPushButton b(QStringLiteral("保存"));
+        QVERIFY(!b.isDefault());
+        PaleoTheme::markPrimaryButton(&b);
+        QVERIFY(b.isDefault());
+        paleo::pagesinternal::markPrimaryButton(&b);
+        QVERIFY(b.isDefault());
+        PaleoTheme::markPrimaryButton(nullptr);
+    }
+
+    void messageBoxAlignmentMarksDefaultButton()
+    {
+        QMessageBox box(QMessageBox::Question, QStringLiteral("退出编辑"), QStringLiteral("保存？"),
+                        QMessageBox::Yes | QMessageBox::No);
+        box.setDefaultButton(QMessageBox::Yes);
+        PaleoDialog::alignMessageBox(&box);
+        auto *yes = qobject_cast<QPushButton *>(box.button(QMessageBox::Yes));
+        QVERIFY(yes);
+        QVERIFY(yes->isDefault());
+        PaleoDialog::alignMessageBox(nullptr);
+    }
+};
+
+QTEST_MAIN(TestPaleoDialog)
+#include "tst_paleo_dialog.moc"

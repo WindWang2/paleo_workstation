@@ -1,5 +1,6 @@
 // 层：视图
 #include "notificationcenter.h"
+#include "../paleodialog.h"
 
 #include "../paleotheme.h"
 #include "toastcard.h"
@@ -173,6 +174,7 @@ void NotificationCenter::onRaised(const ErrorHub::Entry &entry, bool firstInWind
         box->setTextFormat(Qt::PlainText);
         box->setAttribute(Qt::WA_DeleteOnClose);
         box->setObjectName(QStringLiteral("paleoSevereErrorBox"));
+        PaleoDialog::alignMessageBox(box);
         box->open();
         ++m_modalShown;
         return;

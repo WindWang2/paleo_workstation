@@ -600,10 +600,22 @@ void PaleoMainWindow::installWorkbenchShellChrome()
           });
   connect(m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::searchRequested,
           this, [this] { m_workbenchShell->titleBar()->setSearchFocus(); });
+  // 编辑胶囊与「编辑模式」按钮走同一条命令 edit.mode：进入/退出真实编辑会话
+  //（退出时同样询问保存/放弃）。胶囊状态只由 editingStarted/Stopped 与命令可用性回写，
+  // 不再自行翻转，避免显示「编辑中」而图层并未进入编辑。
   connect(m_workbenchShell->contextToolbar(), &paleo::chrome::WorkbenchContextToolbar::editModeToggleRequested,
           this, [this] {
-            const bool next = !m_workbenchShell->contextToolbar()->isEditing();
-            m_workbenchShell->contextToolbar()->setEditState(next, m_isProjectReadOnly);
+            if (m_isProjectReadOnly)
+              return;
+            QString reason;
+            CommandDispatcher *d = commandDispatcher();
+            const bool ok = d && d->trigger(QStringLiteral("edit.mode"), d->currentContext(), {}, &reason);
+            if (!ok && !reason.isEmpty() && statusBar())
+              statusBar()->showMessage(reason, 4000);
+            // 以真实编辑会话回写胶囊（命令被拒或用户在退出询问里选取消时，状态不变）。
+            if (auto *editTb = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar")))
+              m_workbenchShell->contextToolbar()->setEditState(editTb->isEditing(), m_isProjectReadOnly);
+            m_workbenchShell->syncCommandStates(makeWorkbenchBridge(this));
           });
   connect(m_workbenchShell->contextToolbar(), &paleo::chrome::WorkbenchContextToolbar::linkageChannelSelected,
           this, [this](paleo::workspace::LinkageChannel ch) {
@@ -624,7 +636,10 @@ void PaleoMainWindow::syncWorkbenchShellState()
   if (m_projectSvc && !m_projectSvc->projectPath().isEmpty())
     name = QFileInfo(m_projectSvc->projectPath()).completeBaseName();
   m_workbenchShell->titleBar()->setProjectTitle(name, isWindowModified(), m_isProjectReadOnly);
-  const bool editing = m_workbenchShell->contextToolbar()->isEditing();
+  // 胶囊/编辑态以编辑工具条的真实会话为准，不沿用工具条自己上一次的显示状态。
+  auto *editTb = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar"));
+  const bool editing = editTb ? editTb->isEditing()
+                              : m_workbenchShell->contextToolbar()->isEditing();
   m_workbenchShell->contextToolbar()->setEditState(editing, m_isProjectReadOnly);
   m_workbenchShell->setStartupMode(m_currentPage == QLatin1String("startup") || m_currentPage.isEmpty());
 }

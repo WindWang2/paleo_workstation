@@ -17,19 +17,8 @@
 namespace paleo::vdb {
 
 void vdbMarkPrimaryButton(QPushButton *button) {
-  button->setDefault(true);
-  button->setAutoDefault(true);
-  PaleoTheme::applyThemedStyleSheet(button, [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QPushButton { background: %1; color: %2; border: 1px solid %1;"
-               " border-radius: {rounded.sm}px; padding: {spacing.xs}px {spacing.md}px; font-weight: 600; }"
-               "QPushButton:hover { background: %3; border-color: %3; }"
-               "QPushButton:disabled { background: %4; color: %5; border-color: %4; }"))
-        .arg(t.primary.name().toUpper(), t.onPrimary.name().toUpper(),
-             t.primaryHover.name().toUpper(), t.surfaceAltRaised.name().toUpper(),
-             t.textDisabled.name().toUpper()) + PaleoTheme::focusRingStyleSheet();
-  });
+  // 统一到 paleo_ui_kit 的 PaleoTheme::markPrimaryButton（默认键 = primary 底），不再单独写 QSS。
+  PaleoTheme::markPrimaryButton(button);
 }
 
 int vdbAvailableWidth(const QWidget *page, const QWidget *scrollHost) {

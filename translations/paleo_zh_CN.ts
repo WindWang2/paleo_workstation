@@ -75731,6 +75731,18 @@ net_gross=0.62</translation>
 <context>
     <name>paleo::chrome::WorkbenchContextToolbar</name>
     <message>
+        <source>点击退出编辑模式</source>
+        <translation>点击退出编辑模式</translation>
+    </message>
+    <message>
+        <source>点击进入编辑模式</source>
+        <translation>点击进入编辑模式</translation>
+    </message>
+    <message>
+        <source>当前没有可编辑的图层</source>
+        <translation>当前没有可编辑的图层</translation>
+    </message>
+    <message>
         <source>拓扑/源汇</source>
         <translation>拓扑/源汇</translation>
     </message>
@@ -79185,4 +79197,26 @@ TWT: %3 ms%4</translation>
             <translation>正在接管图层与恢复视图，此阶段不能再取消</translation>
         </message>
     </context>
+  <context>
+    <name>PaleoDialog</name>
+    <message>
+        <source>确定</source>
+        <translation>确定</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>取消</translation>
+    </message>
+  </context>
+  <context>
+    <name>PaleoPrompt</name>
+    <message>
+        <source>内容不能为空</source>
+        <translation>内容不能为空</translation>
+    </message>
+    <message>
+        <source>没有可选项</source>
+        <translation>没有可选项</translation>
+    </message>
+  </context>
 </TS>

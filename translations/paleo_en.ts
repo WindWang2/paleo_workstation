@@ -76412,6 +76412,18 @@ net_gross=0.62</translation>
 <context>
     <name>paleo::chrome::WorkbenchContextToolbar</name>
     <message>
+        <source>点击退出编辑模式</source>
+        <translation>Click to exit edit mode</translation>
+    </message>
+    <message>
+        <source>点击进入编辑模式</source>
+        <translation>Click to enter edit mode</translation>
+    </message>
+    <message>
+        <source>当前没有可编辑的图层</source>
+        <translation>No editable layer is available</translation>
+    </message>
+    <message>
         <source>拓扑/源汇</source>
         <translation>Topology / Source-Sink</translation>
     </message>
@@ -79864,4 +79876,26 @@ TWT: %3 ms%4</source>
             <translation type="unfinished"></translation>
         </message>
     </context>
+  <context>
+    <name>PaleoDialog</name>
+    <message>
+        <source>确定</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message>
+  </context>
+  <context>
+    <name>PaleoPrompt</name>
+    <message>
+        <source>内容不能为空</source>
+        <translation>Cannot be empty</translation>
+    </message>
+    <message>
+        <source>没有可选项</source>
+        <translation>No items to choose from</translation>
+    </message>
+  </context>
 </TS>

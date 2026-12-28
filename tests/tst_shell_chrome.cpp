@@ -20,11 +20,14 @@
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTabBar>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QToolButton>
 
 #include "../src/ui/chrome/workbenchactivitybar.h"
 #include "../src/ui/chrome/workbenchcontexttoolbar.h"
+#include "../src/ui/chrome/chromeprimitives.h"
+#include "../src/workflow/commanddispatcher.h"
 #include "../src/ui/chrome/workbenchinspector.h"
 #include "../src/ui/chrome/workbenchshell.h"
 #include "../src/ui/chrome/workbenchsidebar.h"
@@ -711,6 +714,120 @@ private slots:
     for (const char *cid : {"edit.select", "edit.mode", "edit.save", "edit.cancel"})
       QVERIFY2(hosted.contains(QLatin1String(cid)), cid);
     QVERIFY2(missing.isEmpty(), qPrintable(missing.join(QLatin1Char('\n'))));
+  }
+
+
+  // UI 优化 P0：情境工具行「浏览 / 编辑中」胶囊点击必须走真实的 edit.mode 命令，
+  // 且胶囊显示与真实编辑会话一致；没有可编辑图层时胶囊只作状态指示，不可点击。
+  void editCapsuleTogglesRealEditSessionAndStaysInSync()
+  {
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                        m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc(), m_ctx->petroPhysSvc(),
+                          m_ctx->wellSectionStore(), m_ctx->wellSectionFaultStore());
+    win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
+                        m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
+                        m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
+                        m_ctx->layoutSvc(), m_ctx->taskSvc());
+    win.attachWorkbench(m_ctx->mappingWorkbench());
+    win.resize(1440, 900);
+    win.show();
+    win.showPage(QStringLiteral("compose"));
+    QCoreApplication::processEvents();
+    auto *editing = win.findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar"));
+    auto *capsule = win.findChild<paleo::chrome::ChromeCapsule *>(QStringLiteral("workbenchEditCapsule"));
+    auto *toolbar = win.workbenchShell() ? win.workbenchShell()->contextToolbar() : nullptr;
+    QVERIFY(editing && capsule && toolbar);
+    QgsVectorLayer target(QStringLiteral("Polygon?crs=EPSG:3857"), QStringLiteral("capsule-target"),
+                          QStringLiteral("memory"));
+    QVERIFY(target.isValid());
+    const auto resetTarget = qScopeGuard([editing] {
+      editing->setCurrentLayer(nullptr);
+      editing->setLayers({});
+    });
+
+    // 没有可编辑图层：胶囊不可点击，点击不会把显示改成「编辑中」。
+    editing->setLayers({});
+    editing->setCurrentLayer(nullptr);
+    win.refreshWorkbenchShellCommands();
+    QCoreApplication::processEvents();
+    if (!editing->actionEditMode()->isEnabled()) {
+      QCOMPARE(capsule->cursor().shape(), Qt::ArrowCursor);
+      QTest::mouseClick(capsule, Qt::LeftButton);
+      QCoreApplication::processEvents();
+      QVERIFY(!editing->isEditing());
+      QVERIFY(!toolbar->isEditing());
+      QCOMPARE(capsule->text(), QStringLiteral("浏览"));
+    }
+
+    editing->setLayerFilter({});
+    editing->setLayers({&target});
+    editing->setCurrentLayer(&target);
+    QCoreApplication::processEvents();
+    if (!editing->actionEditMode()->isEnabled())
+      QSKIP(qPrintable(QStringLiteral("edit.mode 不可用：") + editing->actionEditMode()->toolTip()));
+    win.refreshWorkbenchShellCommands();
+    QCOMPARE(capsule->cursor().shape(), Qt::PointingHandCursor);
+
+    QTest::mouseClick(capsule, Qt::LeftButton);
+    QTRY_VERIFY(editing->isEditing());
+    QTRY_COMPARE(capsule->text(), QStringLiteral("编辑中"));
+    QVERIFY(toolbar->isEditing());
+
+    QTest::mouseClick(capsule, Qt::LeftButton);
+    QTRY_VERIFY(!editing->isEditing());
+    QTRY_COMPARE(capsule->text(), QStringLiteral("浏览"));
+    QVERIFY(!toolbar->isEditing());
+
+    // 「编辑模式」按钮进入后，胶囊同步显示「编辑中」。
+    editing->actionEditMode()->trigger();
+    QTRY_VERIFY(editing->isEditing());
+    QTRY_COMPARE(capsule->text(), QStringLiteral("编辑中"));
+    editing->actionEditMode()->trigger();
+    QTRY_VERIFY(!editing->isEditing());
+    QTRY_COMPARE(capsule->text(), QStringLiteral("浏览"));
+  }
+
+  // UI 优化 P0：「属性表」「发布记录」命令打开外壳底栏并切到对应页签，
+  // 不再显示已搬空的旧 bottomDock。
+  void bottomBarCommandsOpenShellBottomInsteadOfLegacyDock()
+  {
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                        m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc(), m_ctx->petroPhysSvc(),
+                          m_ctx->wellSectionStore(), m_ctx->wellSectionFaultStore());
+    win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
+                        m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
+                        m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
+                        m_ctx->layoutSvc(), m_ctx->taskSvc());
+    win.attachWorkbench(m_ctx->mappingWorkbench());
+    win.resize(1440, 900);
+    win.show();
+    QCoreApplication::processEvents();
+    auto *shell = win.workbenchShell();
+    auto *tabs = win.findChild<QTabWidget *>(QStringLiteral("bottomTabs"));
+    auto *legacy = win.findChild<QDockWidget *>(QStringLiteral("bottomDock"));
+    QVERIFY(shell && tabs && legacy);
+    auto *dispatcher = win.commandDispatcher();
+    QVERIFY(dispatcher);
+
+    const QList<QPair<QString, QString>> cases{
+        {QStringLiteral("view.attributeTable"), QStringLiteral("attributeTablePanel")},
+        {QStringLiteral("view.releases"), QStringLiteral("releasePanel")}};
+    for (const auto &c : cases) {
+      auto *panel = win.findChild<QWidget *>(c.second);
+      QVERIFY2(panel, qPrintable(c.second));
+      shell->setBottomVisible(false);
+      QCoreApplication::processEvents();
+      QString reason;
+      QVERIFY2(dispatcher->trigger(c.first, dispatcher->currentContext(), {}, &reason),
+               qPrintable(c.first + QStringLiteral(": ") + reason));
+      QTRY_VERIFY2(shell->isBottomVisible(), qPrintable(c.first));
+      QCOMPARE(tabs->currentWidget(), panel);
+      QVERIFY2(legacy->isHidden(), qPrintable(c.first + QStringLiteral(" 不应显示旧 bottomDock")));
+    }
   }
 
   // C（通用门控接入既有 QAction，必须是本文件最后一个用例：它会开关 AppContext 里的工程）：

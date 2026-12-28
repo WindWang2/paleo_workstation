@@ -34,7 +34,7 @@ struct PluginLoadRecord {
 
 // Runtime plugin host: discovers, ABI-checks, topologically orders, initializes,
 // attaches to shell hosts, and shuts down IPaleoFeaturePlugin libraries.
-class PALEO_RUNTIME_EXPORT PaleoPluginHost {
+class PALEO_RUNTIME_HOST_EXPORT PaleoPluginHost {
 public:
   PaleoPluginHost();
   ~PaleoPluginHost();

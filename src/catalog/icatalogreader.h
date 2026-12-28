@@ -4,7 +4,7 @@
 // ICatalogReader — DataCatalog 纯只读查询虚接口（PR-1.1）。
 // 供只读面板、服务层与单元测试通过窄接口消费目录查询，不暴露写方法、
 // CatalogStore 或 CatalogIndex 实现细节。
-// DataCatalog 继承本接口（PALEO_RUNTIME_EXPORT 锚定 DLL/SO 虚表导出）。
+// DataCatalog 继承本接口（PALEO_STORE_EXPORT 锚定 DLL/SO 虚表导出）。
 
 #include "domain/paleoexport.h"
 #include "catalog_ids.h"
@@ -20,7 +20,7 @@
 namespace paleo::catalog
 {
 
-class PALEO_RUNTIME_EXPORT ICatalogReader
+class PALEO_STORE_EXPORT ICatalogReader
 {
   public:
     virtual ~ICatalogReader();

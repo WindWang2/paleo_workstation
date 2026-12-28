@@ -113,7 +113,7 @@ target_link_libraries(paleo_algo_seismic_obj PUBLIC paleo_algorithms_obj)
 target_link_libraries(paleo_algo_well_obj PUBLIC paleo_algorithms_obj)
 
 # catalog + metadata 同库（互依环）
-add_library(paleo_store INTERFACE)
+# paleo_store is assembled directly as a SHARED runtime library in cmake/paleo-core-shared.cmake (PR-4.3).
 add_library(paleo_store_obj OBJECT
   src/catalog/datacatalog_projection.cpp
   src/catalog/datacatalog_publications.cpp
@@ -415,7 +415,7 @@ target_include_directories(paleo_io_parse_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_io_parse_obj PUBLIC paleo_qt_core paleo_domain_obj PRIVATE ZLIB::ZLIB)
 target_compile_definitions(paleo_io_parse_obj PRIVATE PALEO_HAVE_ZLIB=1)
 
-add_library(paleo_io INTERFACE)
+# paleo_io is assembled directly as a SHARED runtime library in cmake/paleo-core-shared.cmake (PR-4.3).
 add_library(paleo_io_obj OBJECT
   src/io/projectcopy.cpp
   src/io/projectcopylayers.cpp

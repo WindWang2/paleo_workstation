@@ -13,7 +13,7 @@
 // PaleoTask::requestCancel（服务本身没有按 id 取消的入口）；isBusy 等价于
 // runningCount() > 0。PaleoTaskService 实现本接口，既有 start 等成员函数
 // 签名与行为不变（不改为 virtual，避免改动既有 vtable 布局）。
-class PALEO_RUNTIME_EXPORT ITaskDispatcher
+class PALEO_RUNTIME_HOST_EXPORT ITaskDispatcher
 {
 public:
   virtual ~ITaskDispatcher();

@@ -30,7 +30,7 @@ class PaleoTaskService;
 #include "itaskdispatcher.h"
 
 
-class PALEO_RUNTIME_EXPORT PaleoTaskService : public QObject, public ITaskDispatcher
+class PALEO_RUNTIME_HOST_EXPORT PaleoTaskService : public QObject, public ITaskDispatcher
 {
   Q_OBJECT
 public:

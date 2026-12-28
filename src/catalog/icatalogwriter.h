@@ -3,7 +3,7 @@
 
 // ICatalogWriter — DataCatalog 写/发布虚接口（PR-1.1）。
 // 仅 workflow / io 等写路径引入；不含 CatalogIndex / CatalogStore 细节。
-// DataCatalog 继承本接口（PALEO_RUNTIME_EXPORT 锚定 DLL/SO 虚表导出）。
+// DataCatalog 继承本接口（PALEO_STORE_EXPORT 锚定 DLL/SO 虚表导出）。
 
 #include "domain/paleoexport.h"
 #include "domain/result.h"
@@ -21,7 +21,7 @@
 namespace paleo::catalog
 {
 
-class PALEO_RUNTIME_EXPORT ICatalogWriter
+class PALEO_STORE_EXPORT ICatalogWriter
 {
   public:
     virtual ~ICatalogWriter();

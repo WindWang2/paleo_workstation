@@ -15,7 +15,7 @@ class PaleoTaskService;
 // 的 TU 直接包含本头，不必连带包含 PaleoTaskService 的调度/线程池/保留策略定义。
 // paleotaskservice.h 包含本头，未迁移调用方源码完全兼容。
 
-class PALEO_RUNTIME_EXPORT PaleoTask : public QObject
+class PALEO_RUNTIME_HOST_EXPORT PaleoTask : public QObject
 {
   Q_OBJECT
 public:

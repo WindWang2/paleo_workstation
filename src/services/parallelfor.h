@@ -19,11 +19,11 @@ namespace paleo::tasks {
 // 当前 worker 所属池查询（导出符号：TLS 槽仅在 paleo_runtime.dll 的
 // paleotaskservice.cpp 存一份。MSVC 下 inline 函数的局部 static thread_local
 // 按二进制模块各生成一份，跨 DLL 时调用方会读不到 TaskRunner 写入的池）。
-PALEO_RUNTIME_EXPORT QThreadPool *currentWorkerPool();
+PALEO_RUNTIME_HOST_EXPORT QThreadPool *currentWorkerPool();
 
 // RAII 标记/恢复当前 worker 所属池（构造/析构在 paleotaskservice.cpp 导出，
 // 与 currentWorkerPool() 共享同一 TLS 变量；作用域嵌套时恢复旧值）。
-class PALEO_RUNTIME_EXPORT CurrentWorkerPoolScope
+class PALEO_RUNTIME_HOST_EXPORT CurrentWorkerPoolScope
 {
 public:
   explicit CurrentWorkerPoolScope(QThreadPool *pool);

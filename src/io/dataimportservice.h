@@ -29,7 +29,7 @@ struct ImportSession; // 见文件尾：produce-then-commit 的一次导入（�
 // 导入外部文件：分类 → 解析元数据 → 解析/创建实体 → 受管 RAW 复制（边复制边算
 // SHA-256，落盘只读）或外部链接 → 显式 entity_asset_link →（层位）派生时间栅格。
 // catalog.json 是唯一主存储；.dat 不再交给 OGR，不再声明成矢量。
-class PALEO_RUNTIME_EXPORT DataImportService : public QObject
+class PALEO_IO_EXPORT DataImportService : public QObject
 {
   Q_OBJECT
   public:

@@ -7,7 +7,10 @@
 # 1. Domain Services + Linkage + Remote/Chat AI
 set(_paleo_domain_services_public
   paleo_core_sdk
-  paleo_runtime
+  paleo_store
+  paleo_io
+  paleo_python_runtime
+  paleo_runtime_host
   paleo_data_gis
   paleo_deps
   paleo_seismic_sbm_facade
@@ -52,7 +55,10 @@ target_link_libraries(paleo_ai INTERFACE paleo_domain_services)
 # 2. Core & Domain Workflow
 set(_paleo_domain_workflow_public
   paleo_core_sdk
-  paleo_runtime
+  paleo_store
+  paleo_io
+  paleo_python_runtime
+  paleo_runtime_host
   paleo_data_gis
   paleo_domain_services
   paleo_deps
@@ -101,7 +107,10 @@ paleo_add_core_shared(paleo_domain_mapping_wf
     paleo_workflow_aichat_obj
   LINK_PUBLIC
     paleo_core_sdk
-    paleo_runtime
+    paleo_store
+    paleo_io
+    paleo_python_runtime
+    paleo_runtime_host
     paleo_data_gis
     paleo_domain_services
     paleo_domain_workflow
@@ -123,7 +132,8 @@ paleo_add_core_shared(paleo_domain_ui_wells
     paleo_ui_stratigraphy_shared_obj
   LINK_PUBLIC
     paleo_core_sdk
-    paleo_runtime
+    paleo_store
+    paleo_runtime_host
     paleo_data_gis
     paleo_ui_kit
     paleo_domain_services
@@ -146,7 +156,8 @@ paleo_add_core_shared(paleo_domain_ui_seismic
     resources/seismic_shaders.qrc
   LINK_PUBLIC
     paleo_core_sdk
-    paleo_runtime
+    paleo_store
+    paleo_runtime_host
     paleo_data_gis
     paleo_ui_kit
     paleo_domain_services
@@ -170,7 +181,9 @@ paleo_add_core_shared(paleo_domain_ui_workspace
     paleo_ui_ai_obj
   LINK_PUBLIC
     paleo_core_sdk
-    paleo_runtime
+    paleo_store
+    paleo_python_runtime
+    paleo_runtime_host
     paleo_data_gis
     paleo_ui_kit
     paleo_domain_services
@@ -204,17 +217,9 @@ paleo_add_core_shared(paleo_shell
     paleo_app_obj
   LINK_PUBLIC
     paleo_core_sdk
-    paleo_runtime
-    paleo_data_gis
+    paleo_runtime_host
     paleo_ui_kit
-    paleo_domain_services
-    paleo_domain_workflow
-    paleo_domain_mapping_wf
-    paleo_domain_ui_wells
-    paleo_domain_ui_seismic
     paleo_domain_ui_workspace
-    paleo_sbm
-    paleo_seismic_sbm_facade
     paleo_deps
     paleo_ui_deps
     Qt6::Widgets

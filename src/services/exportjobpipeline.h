@@ -49,7 +49,7 @@ struct ExportJobResult
   explicit operator bool() const { return ok; }
 };
 
-class PALEO_RUNTIME_EXPORT ExportJobPipeline
+class PALEO_RUNTIME_HOST_EXPORT ExportJobPipeline
 {
   public:
     /// 只做路径与覆盖策略校验，不创建目录、不写文件。

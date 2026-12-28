@@ -9,7 +9,8 @@ class TstPluginBadAbi final : public QObject, public paleo::host::IPaleoFeatureP
   Q_PLUGIN_METADATA(IID PALEO_FEATURE_PLUGIN_IID)
   Q_INTERFACES(paleo::host::IPaleoFeaturePlugin)
 public:
-  int abiVersion() const override { return 999; }
+  // 模拟按 ABI v2 编译的旧插件：IID 相同但 abiVersion 为 2，宿主必须拒绝加载。
+  int abiVersion() const override { return 2; }
   QString pluginId() const override { return QStringLiteral("test.badabi"); }
   QString displayName() const override { return QStringLiteral("Test Bad ABI"); }
 

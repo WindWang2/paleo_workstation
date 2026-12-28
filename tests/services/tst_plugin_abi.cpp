@@ -9,6 +9,9 @@
 #include "../../src/services/host/paleopluginhost.h"
 #include "../../src/ui/host/ipaleoshellhost.h"
 #include "../../src/ui/host/paleoshellhostadapter.h"
+#include "../../src/ui/chrome/workbenchcontexttoolbar.h"
+#include "../../src/ui/chrome/workbenchinspector.h"
+#include "../../src/ui/chrome/workbenchshell.h"
 #include "../../src/ui/paleomainwindow.h"
 #include "../../src/workflow/commanddispatcher.h"
 
@@ -16,6 +19,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QDockWidget>
+#include <QLabel>
 #include <QFile>
 #include <QFileInfo>
 #include <QSettings>
@@ -26,6 +30,26 @@
 #endif
 
 namespace {
+
+class TestInspectorProvider final : public QWidget, public paleo::chrome::IInspectorProvider {
+public:
+  explicit TestInspectorProvider(const QString &title) : m_title(title) {}
+  QWidget *inspectorWidget() override { return this; }
+  QString title() const override { return m_title; }
+
+private:
+  QString m_title;
+};
+
+class TestContextToolbarProvider final : public QWidget, public paleo::chrome::IContextToolbarProvider {
+public:
+  explicit TestContextToolbarProvider(const QString &title) : m_title(title) {}
+  QWidget *contextToolbarWidget() override { return this; }
+  QString title() const override { return m_title; }
+
+private:
+  QString m_title;
+};
 
 #if defined(Q_OS_WIN)
 struct PeSection {
@@ -268,7 +292,7 @@ private slots:
     QVERIFY(appHost->findServiceRaw(QString::fromLatin1(paleo::host::ServiceIds::kLocalOnnxBackend)) == nullptr);
 #endif
 
-    QCOMPARE(paleo::host::kPaleoPluginAbiVersion, 2);
+    QCOMPARE(paleo::host::kPaleoPluginAbiVersion, 3);
     const auto modules = shellHost->declaredModules();
     QCOMPARE(modules.size(), 5);
     QCOMPARE(modules[0].moduleId, QStringLiteral("data"));
@@ -311,6 +335,99 @@ private slots:
     QVERIFY(appHost->findServiceRaw(QString::fromLatin1(paleo::host::ServiceIds::kVdbExchangeWorkflow)) == nullptr);
     QVERIFY(appHost->findServiceRaw(QString::fromLatin1(paleo::host::ServiceIds::kSeismicSectionObjectController)) == nullptr);
 
+    delete win;
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+  }
+
+  void pluginShellDeclarationV3InspectorAndContextToolbarProviders() {
+    paleo::host::PluginShellDeclaration decl;
+    QVERIFY(decl.isEmpty());
+    paleo::host::PluginInspectorDeclaration insp;
+    insp.providerId = QStringLiteral("test.inspector");
+    insp.moduleId = QStringLiteral("seismic");
+    insp.order = 2;
+    decl.inspectors.append(insp);
+    QVERIFY(!decl.isEmpty());
+    paleo::host::PluginContextToolbarDeclaration tb;
+    tb.providerId = QStringLiteral("test.toolbar");
+    tb.viewTypeId = QStringLiteral("map2d");
+    decl.contextToolbars.append(tb);
+    QCOMPARE(decl.inspectors.size(), 1);
+    QCOMPARE(decl.contextToolbars.size(), 1);
+    QCOMPARE(decl.inspectors.first().providerId, QStringLiteral("test.inspector"));
+    QCOMPARE(decl.contextToolbars.first().providerId, QStringLiteral("test.toolbar"));
+
+    QVERIFY2(m_ctx && m_ctx->ready(), "AppContext failed to initialize QGIS runtime");
+    auto *win = new PaleoMainWindow(m_ctx->canvasCtl(), m_ctx->projectSvc(), m_ctx->layerSvc(),
+                                    m_ctx->toolSvc(), m_ctx->selection(), m_ctx->stratigraphyWf());
+    win->show();
+    QApplication::processEvents();
+    auto *shellHost = paleo::host::PaleoShellHostAdapter::ensureForWindow(win);
+    QVERIFY(shellHost);
+    QVERIFY(win->workbenchShell());
+    auto *inspector = win->workbenchShell()->inspector();
+    auto *toolbar = win->workbenchShell()->contextToolbar();
+    QVERIFY(inspector && toolbar);
+    auto *defaultProvider = inspector->inspectorProvider();
+
+    const auto applied = shellHost->applyPluginDeclaration(QStringLiteral("test.v3"), decl);
+    QVERIFY2(applied.hasValue(), qPrintable(applied.message()));
+    QCOMPARE(shellHost->declaredInspectors().size(), 1);
+    QCOMPARE(shellHost->declaredContextToolbars().size(), 1);
+
+    auto *inspProvider = new TestInspectorProvider(QStringLiteral("Plugin Inspector"));
+    auto *tbProvider = new TestContextToolbarProvider(QStringLiteral("Plugin Tools"));
+    QVERIFY(shellHost->registerInspectorProvider(QStringLiteral("test.inspector"), inspProvider));
+    QVERIFY(!shellHost->registerInspectorProvider(QStringLiteral("test.inspector"), inspProvider));
+    QVERIFY(!shellHost->registerInspectorProvider(QString(), inspProvider));
+    QVERIFY(shellHost->registerContextToolbarProvider(QStringLiteral("test.toolbar"), tbProvider));
+    QVERIFY(!shellHost->registerContextToolbarProvider(QStringLiteral("test.toolbar"), tbProvider));
+
+    QCOMPARE(shellHost->inspectorProvider(QStringLiteral("test.inspector")),
+             static_cast<paleo::chrome::IInspectorProvider *>(inspProvider));
+    QCOMPARE(shellHost->contextToolbarProvider(QStringLiteral("test.toolbar")),
+             static_cast<paleo::chrome::IContextToolbarProvider *>(tbProvider));
+    QVERIFY(shellHost->registeredInspectorProviderIds().contains(QStringLiteral("test.inspector")));
+    QVERIFY(shellHost->registeredContextToolbarProviderIds().contains(QStringLiteral("test.toolbar")));
+    QVERIFY(inspector->hasInspectorProvider(QStringLiteral("test.inspector")));
+    QCOMPARE(inspector->inspectorProvider(), static_cast<paleo::chrome::IInspectorProvider *>(inspProvider));
+    QVERIFY(toolbar->hasContextToolbarProvider(QStringLiteral("test.toolbar")));
+    QCOMPARE(tbProvider->parentWidget(), toolbar->pluginToolsHost());
+
+    // 显式注销：控件交还提供者，检查器恢复默认提供者。
+    QVERIFY(shellHost->unregisterInspectorProvider(QStringLiteral("test.inspector")));
+    QVERIFY(!shellHost->unregisterInspectorProvider(QStringLiteral("test.inspector")));
+    QVERIFY(shellHost->inspectorProvider(QStringLiteral("test.inspector")) == nullptr);
+    QVERIFY(!inspector->hasInspectorProvider(QStringLiteral("test.inspector")));
+    QCOMPARE(inspector->inspectorProvider(), defaultProvider);
+    QCOMPARE(inspProvider->parentWidget(), static_cast<QWidget *>(nullptr));
+    QVERIFY(shellHost->unregisterContextToolbarProvider(QStringLiteral("test.toolbar")));
+    QVERIFY(!toolbar->hasContextToolbarProvider(QStringLiteral("test.toolbar")));
+    QCOMPARE(tbProvider->parentWidget(), static_cast<QWidget *>(nullptr));
+
+    // 重新注册后不显式注销，removePluginDeclaration 按声明 ID 兜底回收。
+    QVERIFY(shellHost->registerInspectorProvider(QStringLiteral("test.inspector"), inspProvider));
+    QVERIFY(shellHost->registerContextToolbarProvider(QStringLiteral("test.toolbar"), tbProvider));
+    shellHost->removePluginDeclaration(QStringLiteral("test.v3"));
+    QVERIFY(shellHost->registeredInspectorProviderIds().isEmpty());
+    QVERIFY(shellHost->registeredContextToolbarProviderIds().isEmpty());
+    QVERIFY(!inspector->hasInspectorProvider(QStringLiteral("test.inspector")));
+    QVERIFY(!toolbar->hasContextToolbarProvider(QStringLiteral("test.toolbar")));
+    QCOMPARE(inspector->inspectorProvider(), defaultProvider);
+    QVERIFY(shellHost->declaredInspectors().isEmpty());
+    QVERIFY(shellHost->declaredContextToolbars().isEmpty());
+
+    // 提供者控件先于注销被销毁：登记自动清除，不留悬空指针。
+    auto *transient = new TestInspectorProvider(QStringLiteral("Transient"));
+    QVERIFY(shellHost->registerInspectorProvider(QStringLiteral("test.transient"), transient));
+    delete transient;
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(shellHost->inspectorProvider(QStringLiteral("test.transient")) == nullptr);
+    QVERIFY(!inspector->hasInspectorProvider(QStringLiteral("test.transient")));
+    QCOMPARE(inspector->inspectorProvider(), defaultProvider);
+
+    delete inspProvider;
+    delete tbProvider;
     delete win;
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
   }

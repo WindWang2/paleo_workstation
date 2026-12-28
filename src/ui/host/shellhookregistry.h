@@ -4,9 +4,12 @@
 #include "domain/paleoexport.h"
 
 #include <QHash>
+#include <QList>
+#include <QPair>
 #include <QMap>
 #include <QPointer>
 #include <QString>
+#include <QStringList>
 #include <QWidget>
 
 #include <functional>
@@ -31,6 +34,17 @@ public:
   void unregisterUiBridge(const QString &bridgeId);
   void *findUiBridgeRaw(const QString &bridgeId) const;
 
+  // ABI v3 插件扩展点登记表：记录插件注册的检查器 / 上下文工具栏提供者（不持有所有权）。
+  bool registerInspectorProvider(const QString &providerId, void *provider);
+  bool unregisterInspectorProvider(const QString &providerId);
+  void *inspectorProviderRaw(const QString &providerId) const;
+  QStringList inspectorProviderIds() const;
+
+  bool registerContextToolbarProvider(const QString &providerId, void *provider);
+  bool unregisterContextToolbarProvider(const QString &providerId);
+  void *contextToolbarProviderRaw(const QString &providerId) const;
+  QStringList contextToolbarProviderIds() const;
+
 private:
   struct UndoScopeEntry {
     QPointer<QWidget> widget;
@@ -43,6 +57,8 @@ private:
   QMap<int, std::function<void(bool)>> m_readOnlyHooks;
   QMap<int, UndoScopeEntry> m_undoScopes;
   QHash<QString, void *> m_uiBridges;
+  QList<QPair<QString, void *>> m_inspectorProviders;
+  QList<QPair<QString, void *>> m_contextToolbarProviders;
 };
 
 } // namespace paleo::host

@@ -6,6 +6,7 @@
 #include "../../src/services/host/ipaleoappcontext.h"
 #include "../../src/services/host/paleohostregistry.h"
 #include "../../src/services/host/paleopluginhost.h"
+#include "../../src/services/host/ipaleofeatureplugin.h"
 
 #include <QDir>
 #include <QTemporaryDir>
@@ -82,6 +83,9 @@ private slots:
         sawBadAbi = true;
         QCOMPARE(rec.status, QStringLiteral("failed_abi"));
         QCOMPARE(rec.errorCode, QStringLiteral("plugin.abi_mismatch"));
+        QCOMPARE(rec.abiVersion, 2);
+        QVERIFY2(rec.errorMessage.contains(QStringLiteral("Expected ABI v3, got v2")),
+                 qPrintable(rec.errorMessage));
       }
     }
     QVERIFY(sawBadAbi);
@@ -143,6 +147,34 @@ private slots:
     QVERIFY(res.hasValue());
     QVERIFY(host.pluginById(QStringLiteral("com.paleo.plugin.onnx")) == nullptr);
 #endif
+  }
+
+  void testPluginShellDeclarationV3Metadata() {
+    QCOMPARE(paleo::host::kPaleoPluginAbiVersion, 3);
+    paleo::host::PluginShellDeclaration decl;
+    QVERIFY(decl.isEmpty());
+
+    paleo::host::PluginInspectorDeclaration inspector;
+    inspector.providerId = QStringLiteral("alpha.inspector");
+    inspector.moduleId = QStringLiteral("data");
+    inspector.title = "Alpha Inspector";
+    decl.inspectors.append(inspector);
+    QVERIFY(!decl.isEmpty());
+
+    paleo::host::PluginContextToolbarDeclaration toolbar;
+    toolbar.providerId = QStringLiteral("beta.toolbar");
+    toolbar.moduleId = QStringLiteral("correlation");
+    toolbar.viewTypeId = QStringLiteral("stratigraphy");
+    decl.contextToolbars.append(toolbar);
+    QCOMPARE(decl.inspectors.size(), 1);
+    QCOMPARE(decl.inspectors.first().providerId, QStringLiteral("alpha.inspector"));
+    QCOMPARE(decl.contextToolbars.size(), 1);
+    QCOMPARE(decl.contextToolbars.first().viewTypeId, QStringLiteral("stratigraphy"));
+
+    decl.inspectors.clear();
+    QVERIFY(!decl.isEmpty());
+    decl.contextToolbars.clear();
+    QVERIFY(decl.isEmpty());
   }
 };
 

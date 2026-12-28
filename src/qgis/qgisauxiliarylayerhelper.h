@@ -108,6 +108,24 @@ class PALEO_DATA_GIS_EXPORT QgisAuxiliaryLayerHelper
                                                       DataCatalog *catalog,
                                                       const QString &projectDir,
                                                       const QString &assetId, bool markLocked);
+    // 将古地理图/相多边形资产以可编辑矢量层方式加载或解锁定位到主画布，返回图层 id。
+    static paleo::Result<QString> ensureCatalogAssetEditableOnMap(
+        QgisProjectService *projectSvc,
+        QgisCanvasController *canvasCtl,
+        QgisLayerService *layerSvc,
+        DataCatalog *catalog,
+        const QString &projectDir,
+        const QString &assetId);
+    // 按优先级解析当前可编辑古地理图矢量层（当前层 → 匹配层位/层段 → 其他已加载 → 目录资产）。
+    // 若工程与目录中均无古地理图矢量资产，返回空字符串 ok("") 由宿主引导新建。
+    static paleo::Result<QString> resolveEditablePaleomapLayer(
+        QgisProjectService *projectSvc,
+        QgisCanvasController *canvasCtl,
+        QgisLayerService *layerSvc,
+        DataCatalog *catalog,
+        const QString &projectDir,
+        const QString &activeHorizon,
+        const QString &activeUnitId);
 
     // 候选列表收集（含推荐标记与已加载状态）。
     static QVector<AuxiliaryCandidate> collectCandidates(QgsProject *project,

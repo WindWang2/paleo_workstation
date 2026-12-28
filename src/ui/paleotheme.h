@@ -139,4 +139,15 @@ namespace PaleoTheme
   // 统一主按钮入口（UI 优化 P0）：设为默认键，由 SafeQlementineStyle 画成 primary 底。
   // pagesinternal::markPrimaryButton 与 paleo::vdb::vdbMarkPrimaryButton 都转发到这里。
   PALEO_UI_KIT_EXPORT void markPrimaryButton(QPushButton *button);
+
+  // ---- 共享活体组件样式出口（收敛各面板重复 inline QSS，随主题切换自动重算）----
+  PALEO_UI_KIT_EXPORT void styleCompactBorderedButton(QWidget *button, bool pill = false,
+                                                      bool tightPadding = true);
+  PALEO_UI_KIT_EXPORT void styleCardFrame(QWidget *card, const QString &objectName);
+  PALEO_UI_KIT_EXPORT void styleSegmentedTabBar(QWidget *bar, const QString &objectName);
+  PALEO_UI_KIT_EXPORT void styleSubtleHoverSplitter(QWidget *splitter, const QString &objectName);
+  PALEO_UI_KIT_EXPORT void styleInteractionBanner(QWidget *banner,
+                                                  const QString &bannerObjectName,
+                                                  const QString &stopObjectName);
+  PALEO_UI_KIT_EXPORT void styleDropZoneOverlay(QWidget *overlay);
 } // namespace PaleoTheme

@@ -1,5 +1,7 @@
 // 层：QGIS 封装
 #include "map2dviewhost.h"
+#include "qgislivelayerstylingwidget.h"
+#include "qgisnativelayerops.h"
 #include "qgisprojectservice.h"
 
 #include <QAction>
@@ -9,6 +11,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMetaMethod>
 #include <QPainter>
 #include <QPointer>
 #include <QSet>
@@ -167,6 +170,11 @@ public:
 
     connect(m_view, &QWidget::customContextMenuRequested, this,
             [this](const QPoint &pt) { showContextMenu(pt); });
+    connect(m_view, &QAbstractItemView::doubleClicked, this,
+            [this](const QModelIndex &idx) {
+              if (QgsMapLayer *l = QgisNativeLayerOps::layerForTreeIndex(m_view, idx))
+                openPropertiesFor(l);
+            });
     connect(m_view, &QgsLayerTreeView::currentLayerChanged, this,
             [this](QgsMapLayer *) { syncStyleBar(); });
     if (m_host) {
@@ -182,7 +190,7 @@ public:
         syncStyleBar();
       });
     }
-    if (m_projectSvc) {
+    if (!m_host && m_projectSvc) {
       connect(m_projectSvc, &QgisProjectService::projectOpened, this, [this] {
         rebindModel();
       });
@@ -190,10 +198,13 @@ public:
     rebindModel();
   }
 
+  QgsLayerTreeView *treeView() const { return m_view; }
+
   ~Map2DQgisLayerTreeWidget() override {
     if (m_visConn)
       QObject::disconnect(m_visConn);
-    m_view->setModel(nullptr);
+    delete m_view;
+    m_view = nullptr;
     m_model.reset();
     m_mirror.reset();
   }
@@ -282,6 +293,8 @@ private:
     m_blendCombo->addItem(tr("正片叠底"), int(QPainter::CompositionMode_Multiply));
     m_blendCombo->addItem(tr("叠加"), int(QPainter::CompositionMode_Overlay));
     m_blendCombo->addItem(tr("滤色"), int(QPainter::CompositionMode_Screen));
+    m_blendCombo->addItem(tr("变暗"), int(QPainter::CompositionMode_Darken));
+    m_blendCombo->addItem(tr("变亮"), int(QPainter::CompositionMode_Lighten));
     vl->addWidget(m_blendCombo);
     connect(m_opacitySlider, &QSlider::valueChanged, this, [this](int pct) {
       if (m_syncingStyle)
@@ -314,23 +327,21 @@ private:
       QObject::disconnect(m_visConn);
       m_visConn = {};
     }
-    m_view->setModel(nullptr);
-    m_model.reset();
-    m_mirror.reset();
+    std::unique_ptr<QgsLayerTreeModel> oldModel = std::move(m_model);
+    std::unique_ptr<QgsLayerTree> oldMirror = std::move(m_mirror);
 
     QgsProject *proj = currentProject();
     QgsLayerTree *projRoot = proj ? proj->layerTreeRoot() : nullptr;
-    if (!projRoot) {
-      syncStyleBar();
-      return;
-    }
 
     const QString theme = m_host ? m_host->activeMapTheme() : QString();
-    const bool followMain = theme.isEmpty() || !proj->mapThemeCollection() ||
-                            !proj->mapThemeCollection()->hasMapTheme(theme);
+    const bool followMain = projRoot && (theme.isEmpty() || !proj->mapThemeCollection() ||
+                                         !proj->mapThemeCollection()->hasMapTheme(theme));
 
     QgsLayerTree *targetRoot = projRoot;
-    if (!followMain) {
+    if (!projRoot) {
+      m_mirror = std::make_unique<QgsLayerTree>();
+      targetRoot = m_mirror.get();
+    } else if (!followMain) {
       m_mirror.reset(projRoot->clone());
       applyThemeVisibilityToMirror(m_mirror.get(), proj, theme);
       targetRoot = m_mirror.get();
@@ -352,13 +363,16 @@ private:
                           });
     }
 
-    m_model = std::make_unique<QgsLayerTreeModel>(targetRoot, m_view);
+    m_model = std::make_unique<QgsLayerTreeModel>(targetRoot, nullptr);
     if (followMain) {
       m_model->setFlag(QgsLayerTreeModel::AllowNodeReorder);
       m_model->setFlag(QgsLayerTreeModel::AllowNodeRename);
     }
     m_model->setFlag(QgsLayerTreeModel::AllowNodeChangeVisibility);
+    m_model->setFlag(QgsLayerTreeModel::AllowLegendChangeState);
     m_view->setModel(m_model.get());
+    oldModel.reset();
+    oldMirror.reset();
     m_view->expandAllNodes();
 
     // #1688：模型寿命不得超过根节点寿命。宿主控件经 ADS 停靠/延迟删除逃逸
@@ -417,6 +431,24 @@ private:
     m_syncingStyle = false;
   }
 
+  static QString layerKey(QgsMapLayer *l) {
+    if (!l)
+      return {};
+    const QString paleoId = l->customProperty(QStringLiteral("paleoLayerId")).toString();
+    return paleoId.isEmpty() ? l->id() : paleoId;
+  }
+
+  void openPropertiesFor(QgsMapLayer *l) {
+    if (!l)
+      return;
+    const QString key = layerKey(l);
+    if (m_host && m_host->hasLayerPropertiesListener()) {
+      m_host->notifyLayerPropertiesRequested(key);
+      return;
+    }
+    (void)QgisNativeLayerOps::openNativePropertiesDialog(l, m_canvas, m_view);
+  }
+
   void showContextMenu(const QPoint &pt) {
     QMenu menu(m_view);
     menu.setToolTipsVisible(true);
@@ -441,6 +473,33 @@ private:
       menu.addAction(acts->actionRenameGroupOrLayer(&menu));
       menu.addAction(m_removeAct);
     }
+    if (QgsMapLayer *l = m_view->currentLayer()) {
+      menu.addSeparator();
+      auto *propsAct = menu.addAction(tr("属性…"));
+      propsAct->setObjectName(QStringLiteral("map2dLayerPropertiesAction"));
+      connect(propsAct, &QAction::triggered, this, [this, l] { openPropertiesFor(l); });
+      if (qobject_cast<QgsVectorLayer *>(l)) {
+        auto *attrAct = menu.addAction(tr("打开属性表"));
+        attrAct->setObjectName(QStringLiteral("map2dLayerAttributeTableAction"));
+        connect(attrAct, &QAction::triggered, this, [this, l] {
+          if (m_host)
+            m_host->notifyAttributeTableRequested(layerKey(l));
+        });
+      }
+      if (followMain) {
+        auto *dupAct = menu.addAction(tr("复制图层"));
+        dupAct->setObjectName(QStringLiteral("map2dDuplicateLayerAction"));
+        connect(dupAct, &QAction::triggered, this, [this, l] {
+          (void)QgisNativeLayerOps::duplicateLayer(currentProject(), m_view, l);
+        });
+      }
+    }
+    QgisNativeLayerOps::populateNativeLayerActions(
+        &menu, m_view, m_canvas, currentProject(), m_view, followMain, /*includeStyleQml=*/true,
+        {}, [this] {
+          if (m_host)
+            m_host->notifyLiveStylingRequested();
+        });
     menu.addSeparator();
     auto *exp = menu.addAction(tr("展开全部"));
     connect(exp, &QAction::triggered, m_view, &QgsLayerTreeView::expandAllNodes);
@@ -471,6 +530,41 @@ private:
 
 } // namespace
 
+bool Map2DViewHost::hasLayerPropertiesListener() const {
+  return isSignalConnected(QMetaMethod::fromSignal(&Map2DViewHost::layerPropertiesRequested));
+}
+
+void Map2DViewHost::notifyLayerPropertiesRequested(const QString &layerId) {
+  emit layerPropertiesRequested(layerId);
+}
+
+void Map2DViewHost::notifyAttributeTableRequested(const QString &layerId) {
+  emit attributeTableRequested(layerId);
+}
+
+void Map2DViewHost::notifyLiveStylingRequested() {
+  emit liveStylingRequested();
+}
+
 QWidget *Map2DViewHost::createLayerTreeWidget(QWidget *parent) {
-  return new Map2DQgisLayerTreeWidget(this, m_projectSvc, m_canvas, parent);
+  auto *w = new Map2DQgisLayerTreeWidget(this, m_projectSvc, m_canvas, parent);
+  m_layerTreeView = w->treeView();
+  if (auto *live = qobject_cast<QgisLiveLayerStylingWidget *>(m_liveStyling))
+    live->bindLayerTreeView(m_layerTreeView);
+  return w;
+}
+
+QWidget *Map2DViewHost::createLiveStylingWidget(QWidget *parent) {
+  auto *w = new QgisLiveLayerStylingWidget(parent);
+  w->setObjectName(QStringLiteral("map2dLiveStylingWidget"));
+  w->setCanvasWidget(m_canvas);
+  w->setMessageBar(m_messageBar);
+  if (m_layerTreeView)
+    w->bindLayerTreeView(m_layerTreeView);
+  connect(w, &QgisLiveLayerStylingWidget::fullPropertiesRequested,
+          this, &Map2DViewHost::layerPropertiesRequested);
+  connect(w, &QgisLiveLayerStylingWidget::closeRequested,
+          this, &Map2DViewHost::liveStylingCloseRequested);
+  m_liveStyling = w;
+  return w;
 }

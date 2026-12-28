@@ -16,7 +16,7 @@
 namespace paleo::chrome {
 namespace {
 
-constexpr int kDefaultWidth = 240;
+constexpr int kMinWidth = 180;
 constexpr int kHeaderHeight = 32;
 constexpr int kIconPx = 16;
 
@@ -34,7 +34,7 @@ void clearBox(QLayout *lay) {
 WorkbenchSidebar::WorkbenchSidebar(QWidget *parent) : ChromePanel(Surface::Surface, parent) {
   setObjectName(QStringLiteral("workbenchSidebar"));
   setBorderEdges(Qt::RightEdge);
-  setMinimumWidth(kDefaultWidth);
+  setMinimumWidth(kMinWidth);
 
   const auto &t = PaleoTheme::tokens();
   auto *root = new QVBoxLayout(this);

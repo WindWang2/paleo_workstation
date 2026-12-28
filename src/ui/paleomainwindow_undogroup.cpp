@@ -22,6 +22,7 @@
 #include "workspace/datatableview.h"
 #include "workspace/imagerefview.h"
 #include "workspace/map2dview.h"
+#include "layers/layerpropertiesdialog.h"
 #include "workspace/officedocumentview.h"
 #include "workspace/workspaceviewloaders.h"
 #include "wellcomposite/wellcompositeview.h"
@@ -173,6 +174,8 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   };
   mapHooks.onCompanionObjectClicked = [dispatchCompanion](const DataItemRef &r) { dispatchCompanion(r, false); };
   mapHooks.onCompanionObjectDoubleClicked = [dispatchCompanion](const DataItemRef &r) { dispatchCompanion(r, true); };
+  mapHooks.onLayerPropertiesRequested = [safeMapWin](const QString &id) { if (auto *p = safeMapWin ? safeMapWin->layerPropertiesDialog() : nullptr) p->openLayerProperties(id); };
+  mapHooks.onAttributeTableRequested = [safeMapWin](const QString &id) { if (safeMapWin) safeMapWin->showAttributeTable(id); };
   (void)registry->registerFactory(createMap2DViewFactory(std::move(mapHooks)));
 
   registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kWellComposite));

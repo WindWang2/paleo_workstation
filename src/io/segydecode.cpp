@@ -43,29 +43,49 @@ float paleo::segycodec::ibmToIeeeFloat(quint32 ibm)
   return static_cast<float>(sign * val);
 }
 
+QByteArray paleo::segycodec::decodeTextHeaderToAscii(const QByteArray &record)
+{
+  // 判断是否基本为 ASCII（含换行/空格/可打印字符）
+  int printable = 0;
+  for (unsigned char ch : record)
+  {
+    if ((ch >= 32 && ch <= 126) || ch == '\r' || ch == '\n' || ch == '\t')
+      ++printable;
+  }
+  if (!record.isEmpty() && printable * 10 >= record.size() * 9)
+    return record;
+
+  // EBCDIC → ASCII（保留字母、数字、常见分隔符，其余映射空格）
+  QByteArray ascii;
+  ascii.reserve(record.size());
+  for (unsigned char ch : record)
+  {
+    if (ch >= 0xc1 && ch <= 0xc9) ascii.append(char('A' + ch - 0xc1));
+    else if (ch >= 0xd1 && ch <= 0xd9) ascii.append(char('J' + ch - 0xd1));
+    else if (ch >= 0xe2 && ch <= 0xe9) ascii.append(char('S' + ch - 0xe2));
+    else if (ch >= 0x81 && ch <= 0x89) ascii.append(char('A' + ch - 0x81));
+    else if (ch >= 0x91 && ch <= 0x99) ascii.append(char('J' + ch - 0x91));
+    else if (ch >= 0xa2 && ch <= 0xa9) ascii.append(char('S' + ch - 0xa2));
+    else if (ch >= 0xf0 && ch <= 0xf9) ascii.append(char('0' + ch - 0xf0));
+    else if (ch == 0x4d) ascii.append('(');
+    else if (ch == 0x5d) ascii.append(')');
+    else if (ch == 0x7a) ascii.append(':');
+    else if (ch == 0x7e) ascii.append('=');
+    else if (ch == 0x60) ascii.append('-');
+    else if (ch == 0x6d) ascii.append('_');
+    else if (ch == 0x6b) ascii.append(',');
+    else if (ch == 0x40) ascii.append(' ');
+    else ascii.append(' ');
+  }
+  return ascii;
+}
+
 bool paleo::segycodec::isEndTextHeaderRecord(const QByteArray &record)
 {
   const QByteArray marker = QByteArrayLiteral("((SEG: ENDTEXT))");
   if (record.toUpper().contains(marker))
     return true;
-  // EBCDIC 文本头只解码 EndText 标记所需字节；其它字节映射 '?'，不会误匹配标记。
-  QByteArray ascii;
-  ascii.reserve(record.size());
-  for (unsigned char ch : record)
-  {
-    if (ch >= 0xc1 && ch <= 0xc9) ascii.append('A' + ch - 0xc1);
-    else if (ch >= 0xd1 && ch <= 0xd9) ascii.append('J' + ch - 0xd1);
-    else if (ch >= 0xe2 && ch <= 0xe9) ascii.append('S' + ch - 0xe2);
-    else if (ch >= 0x81 && ch <= 0x89) ascii.append('A' + ch - 0x81);
-    else if (ch >= 0x91 && ch <= 0x99) ascii.append('J' + ch - 0x91);
-    else if (ch >= 0xa2 && ch <= 0xa9) ascii.append('S' + ch - 0xa2);
-    else if (ch == 0x4d) ascii.append('(');
-    else if (ch == 0x5d) ascii.append(')');
-    else if (ch == 0x7a) ascii.append(':');
-    else if (ch == 0x40) ascii.append(' ');
-    else ascii.append('?');
-  }
-  return ascii.contains(marker);
+  return decodeTextHeaderToAscii(record).toUpper().contains(marker);
 }
 
 paleo::segycodec::TraceNsValue paleo::segycodec::classifyTraceNsValue(quint16 rawTraceNs, int binNs)

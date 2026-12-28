@@ -317,15 +317,15 @@ QList<ShortcutEntry> catalogEntries()
   out << make("layers.remove", QKeySequence(Qt::Key_Delete), "main/layer-tree", S, "map",
               QT_TRANSLATE_NOOP("PaleoShortcuts", "删除图层树中所选的图层或组（正在编辑的图层会被拒绝）"),
               QT_TRANSLATE_NOOP("PaleoShortcuts", "图层树"), "src/ui/layers/layertreepanel.cpp", Qt::WidgetWithChildrenShortcut)
+      << make("layers.liveStyling", QKeySequence(Qt::Key_F7), "main/layer-styling", S, "map",
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "展开或收起实时图层样式面板"), QT_TRANSLATE_NOOP("PaleoShortcuts", "图层树"),
+              "src/ui/paleomainwindow_commands.cpp", Qt::WidgetWithChildrenShortcut)
       << make("map.draw.finish", QKeySequence(Qt::Key_Return), "main/map/draw-tool", K, "map",
-              QT_TRANSLATE_NOOP("PaleoShortcuts", "完成当前绘制"), drawTool,
-              "src/ui/maptools/paleomaptools.cpp")
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "完成当前绘制"), drawTool, "src/ui/maptools/paleomaptools.cpp")
       << make("map.draw.cancel", QKeySequence(Qt::Key_Escape), "main/map/draw-tool", K, "map",
-              QT_TRANSLATE_NOOP("PaleoShortcuts", "放弃当前绘制并退出工具"), drawTool,
-              "src/ui/maptools/paleomaptools.cpp")
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "放弃当前绘制并退出工具"), drawTool, "src/ui/maptools/paleomaptools.cpp")
       << make("map.edit.cancel", QKeySequence(Qt::Key_Escape), "main/map/edit-tool", K, "map",
-              QT_TRANSLATE_NOOP("PaleoShortcuts", "取消当前要素编辑并退出工具（移动工具先撤回拖动预览）"),
-              editTool, "src/ui/edittools/editingtools.cpp")
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "取消当前要素编辑并退出工具（移动工具先撤回拖动预览）"), editTool, "src/ui/edittools/editingtools.cpp")
       << mapEditUndoEntries() << panelUndoEntries() // PW-118 / #869
       << make("map.vertex.delete", QKeySequence(Qt::Key_Delete), "main/map/vertex-tool", K, "map",
               QT_TRANSLATE_NOOP("PaleoShortcuts", "删除光标处（按吸附结果）的节点"), vertexTool, "vendor/qgis_editing/vertextool/qgsvertextool.cpp")

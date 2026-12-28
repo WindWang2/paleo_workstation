@@ -275,21 +275,35 @@ public:
   {
     setObjectName(QStringLiteral("multiDimFilterBar"));
     setMinimumWidth(0);
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     auto *lay = new QVBoxLayout(this);
     lay->setContentsMargins(0, 0, 0, 0);
     lay->setSpacing(PaleoTheme::tokens().spacingXs);
     auto *row1 = new QWidget(this);
     row1->setMinimumWidth(0);
+    row1->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     auto *r1 = new QHBoxLayout(row1);
     r1->setContentsMargins(0, 0, 0, 0);
     r1->setSpacing(PaleoTheme::tokens().spacingXs);
     auto *row2 = new QWidget(this);
     row2->setMinimumWidth(0);
+    row2->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     auto *r2 = new QHBoxLayout(row2);
     r2->setContentsMargins(0, 0, 0, 0);
     r2->setSpacing(PaleoTheme::tokens().spacingXs);
+    auto *row3 = new QWidget(this);
+    row3->setMinimumWidth(0);
+    row3->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    auto *r3 = new QHBoxLayout(row3);
+    r3->setContentsMargins(0, 0, 0, 0);
+    r3->setSpacing(PaleoTheme::tokens().spacingXs);
     lay->addWidget(row1);
     lay->addWidget(row2);
+    lay->addWidget(row3);
+
+    auto styleCompactBtn = [](QAbstractButton *btn) {
+      PaleoTheme::styleCompactBorderedButton(btn, false, true);
+    };
 
     m_dim = new QComboBox(this);
     m_dim->setObjectName(QStringLiteral("filterDimCombo"));
@@ -313,9 +327,10 @@ public:
     for (const auto &k : kDims)
       m_dim->addItem(tr(k.label), int(k.d));
     m_dim->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-    m_dim->setMinimumContentsLength(2);
+    m_dim->setMinimumContentsLength(3);
+    m_dim->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_dim->setMinimumWidth(0);
-    r1->addWidget(m_dim);
+    r1->addWidget(m_dim, 2);
 
     m_value = new QComboBox(this);
     m_value->setObjectName(QStringLiteral("filterValueCombo"));
@@ -323,31 +338,37 @@ public:
     m_value->setAccessibleName(tr("过滤值"));
     m_value->setInsertPolicy(QComboBox::NoInsert);
     m_value->setMinimumWidth(30);
+    m_value->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_value->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     m_value->setMinimumContentsLength(2);
-    r1->addWidget(m_value, 1);
+    r1->addWidget(m_value, 3);
 
     m_add = new QPushButton(tr("添加"), this);
     m_add->setObjectName(QStringLiteral("filterAddButton"));
     m_add->setToolTip(tr("添加过滤条件"));
+    m_add->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    styleCompactBtn(m_add);
     connect(m_add, &QPushButton::clicked, this, &FilterBar::addCurrent);
-    r1->addWidget(m_add);
+    r2->addWidget(m_add, 1);
 
     m_mode = new QToolButton(this);
     m_mode->setObjectName(QStringLiteral("filterModeButton"));
     m_mode->setText(tr("AND"));
     m_mode->setToolTip(tr("切换条件组合方式：AND（全部满足）/ OR（任一满足）"));
     m_mode->setCheckable(true);
+    m_mode->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    styleCompactBtn(m_mode);
     connect(m_mode, &QToolButton::toggled, this, [this](bool or_) {
       m_mode->setText(or_ ? tr("OR") : tr("AND"));
       emit modeChanged(or_);
     });
-    r1->addWidget(m_mode);
+    r2->addWidget(m_mode, 0);
 
     m_preset = new QComboBox(this);
     m_preset->setObjectName(QStringLiteral("filterPresetCombo"));
     m_preset->setAccessibleName(tr("保存的过滤器"));
-    m_preset->addItem(tr("保存的过滤器"), QString());
+    m_preset->setToolTip(tr("应用已保存的过滤器预设"));
+    m_preset->addItem(tr("预设…"), QString());
     connect(m_preset, &QComboBox::activated, this, [this](int idx) {
       const QString name = m_preset->itemData(idx).toString();
       if (!name.isEmpty())
@@ -356,25 +377,29 @@ public:
     });
     m_preset->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     m_preset->setMinimumContentsLength(2);
+    m_preset->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_preset->setMinimumWidth(0);
-    r2->addWidget(m_preset);
+    r2->addWidget(m_preset, 1);
 
     auto *saveBtn = new QToolButton(this);
     saveBtn->setObjectName(QStringLiteral("filterSavePresetButton"));
     saveBtn->setText(tr("存为预设"));
     saveBtn->setToolTip(tr("把当前过滤条件存为命名预设"));
+    saveBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    styleCompactBtn(saveBtn);
     connect(saveBtn, &QToolButton::clicked, this,
             [this] { emit savePresetRequested(); });
-    r2->addWidget(saveBtn);
+    r3->addWidget(saveBtn, 1);
 
     auto *shareBtn = new QToolButton(this);
     shareBtn->setObjectName(QStringLiteral("filterShareButton"));
-    shareBtn->setText(tr("复制状态串"));
+    shareBtn->setText(tr("复制条件"));
     shareBtn->setToolTip(tr("过滤器 ↔ URL-like 状态串（可复制共享）"));
+    shareBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    styleCompactBtn(shareBtn);
     connect(shareBtn, &QToolButton::clicked, this,
             [this] { emit shareStateRequested(); });
-    r2->addWidget(shareBtn);
-    r2->addStretch(1);
+    r3->addWidget(shareBtn, 1);
 
     // 维度切换 → 值输入形态（词表下拉 / 自由输入 / 开关型无值）。
     connect(m_dim, &QComboBox::currentIndexChanged, this, [this] { refillValueEdit(); });
@@ -392,7 +417,7 @@ public:
   {
     const QString keep = m_preset->currentData().toString();
     m_preset->clear();
-    m_preset->addItem(tr("保存的过滤器"), QString());
+    m_preset->addItem(tr("预设…"), QString());
     for (const QString &n : savedFilterNames())
       m_preset->addItem(n, n);
     m_preset->setCurrentIndex(qMax(0, m_preset->findData(keep)));
@@ -479,9 +504,8 @@ public:
     : QWidget(parent)
   {
     setObjectName(QStringLiteral("pendingQuickBar"));
-    auto *lay = new QHBoxLayout(this);
-    lay->setContentsMargins(0, 0, 0, 0);
-    lay->setSpacing(PaleoTheme::tokens().spacingXs);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
+    auto *lay = new FlowLayout(this, 0, PaleoTheme::tokens().spacingXs);
     // 宽度契约（D9）：无 caption——按钮自带文字即语义，tooltip 给细节。
     const struct
     {
@@ -498,7 +522,20 @@ public:
       auto *btn = new QPushButton(tr(k.text), this);
       btn->setObjectName(QLatin1String(k.name));
       btn->setCheckable(true);
-      btn->setStyleSheet(PaleoTheme::metricStyleSheet(QStringLiteral("font-size: {typography.label}pt; padding: {spacing.xs}px {spacing.sm}px;")));
+      PaleoTheme::applyThemedStyleSheet(btn, [] {
+        const auto &t = PaleoTheme::tokens();
+        return PaleoTheme::metricStyleSheet(QStringLiteral(
+                   "QPushButton { background: %1; color: %2; border: 1px solid %3;"
+                   " border-radius: %4px; font-size: {typography.label}pt;"
+                   " padding: {spacing.xs}px {spacing.sm}px; }"
+                   "QPushButton:hover { background: %5; }"
+                   "QPushButton:checked { background: %6; color: %7; border-color: %6; }"))
+            .arg(t.surfaceAlt.name().toUpper(), t.text.name().toUpper(),
+                 t.border.name().toUpper())
+            .arg(PaleoTheme::chipRadius(PaleoTheme::bodyFont(t.labelPt)))
+            .arg(t.surfaceAltRaised.name().toUpper(), t.primary.name().toUpper(),
+                 t.onPrimary.name().toUpper());
+      });
       // 徽标文本随计数刷新（「未挂接 (12)」）。
       connect(btn, &QPushButton::toggled, this, [this, btn, d = k.dim](bool on) {
         btn->setProperty("dim", int(d));
@@ -507,7 +544,6 @@ public:
       m_buttons.append({btn, FilterDim(k.dim)});
       lay->addWidget(btn);
     }
-    lay->addStretch(1);
   }
   // 计数徽标：三个快捷口径的命中数（装填方从快照算）。
   void setCounts(int unlinked, int unknown, int warned)
@@ -573,6 +609,13 @@ public:
     lay->addWidget(m_empty);
   }
 
+  void setAutoHideWhenEmpty(bool on)
+  {
+    m_autoHideWhenEmpty = on;
+    if (on && m_empty)
+      setVisible(!m_empty->isVisible());
+  }
+
   void setCloud(const QVector<QPair<QString, int>> &cloud, const QString &activeTag)
   {
     while (m_flow->count() > 0)
@@ -584,6 +627,8 @@ public:
     }
     m_empty->setVisible(cloud.isEmpty());
     m_host->setVisible(!cloud.isEmpty());
+    if (m_autoHideWhenEmpty)
+      setVisible(!cloud.isEmpty());
     for (const auto &tc : cloud)
     {
       auto *chip = new QPushButton(
@@ -622,6 +667,7 @@ private:
   QWidget *m_host = nullptr;
   QLayout *m_flow = nullptr;
   QLabel *m_empty = nullptr;
+  bool m_autoHideWhenEmpty = false;
 };
 
 // ---- D2.9 空结果态（放宽条件快捷钮）----------------------------------------

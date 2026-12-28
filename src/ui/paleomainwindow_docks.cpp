@@ -370,7 +370,7 @@ void PaleoMainWindow::buildCenterArea()
       syncContext();
     });
     connect(canvas, &QgsMapCanvas::currentLayerChanged, banner, syncContext);
-    canvas->addOverlayWidget(banner, Qt::TopEdge);
+    canvas->addOverlayWidget(banner, Qt::BottomEdge);
     syncContext();
     canvasLay->addWidget(new WorkspaceComparison(canvas, canvasPane), 1);
   }
@@ -559,8 +559,9 @@ void PaleoMainWindow::buildLayerTreeDock()
       if (mapEmpty) mapEmpty->setVisible(n == 0);
       if (auto *btn = canvasWidget ? canvasWidget->findChild<QToolButton *>(QStringLiteral("mainMapLayersToggleBtn")) : nullptr) {
         btn->setText(n > 0 ? tr("图层 (%1)").arg(n) : tr("图层"));
-        btn->adjustSize();
-        btn->move(qMax(8, canvasWidget->width() - btn->width() - 8), 8);
+        QWidget *anchor = canvasWidget->findChild<QWidget *>(QStringLiteral("mainMapCornerActions"));
+        if (!anchor) anchor = btn;
+        anchor->adjustSize(); anchor->move(qMax(8, canvasWidget->width() - anchor->width() - 8), 8);
       }
     };
     updateEmptyStates();

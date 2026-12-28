@@ -224,6 +224,7 @@ QRect SeismicSectionCanvas::viewportRect() const {
 
 
 void SeismicSectionCanvas::resizeEvent(QResizeEvent *) {
+    repositionCornerAnnotationBar();
     update();
 }
 

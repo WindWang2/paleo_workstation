@@ -4,7 +4,9 @@
 #include "domain/seismic/seismicsectionintersection.h"
 #include "linkage/viewlinkagehub.h"
 #include "ui/notifications/paleonotify.h"
+#include "ui/paleoicons.h"
 #include "ui/paleotheme.h"
+#include <QFrame>
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "ui/seismicsection/seismicsectionobjectdialogs.h"
 #include "workflow/seismicsectionobjectcontroller.h"
@@ -319,10 +321,14 @@ void SeismicSectionView::buildToolbar() {
   m_cboDisplayMode->setMinimumContentsLength(2);
   lay->addWidget(m_cboDisplayMode);
 
-  m_btnPointMode = makeCompactBtn(bar, QStringLiteral("ssvPointMode"), tr("点标"), true);
-  m_btnPointMode->setToolTip(tr("点位标注"));
-  m_btnZoneMode = makeCompactBtn(bar, QStringLiteral("ssvZoneMode"), tr("区标"), true);
-  m_btnZoneMode->setToolTip(tr("区间标注"));
+  m_btnPointMode = makeCompactBtn(bar, QStringLiteral("ssvPointMode"), tr("标点"), true);
+  m_btnPointMode->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionCapturePoint.svg")));
+  m_btnPointMode->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  m_btnPointMode->setToolTip(tr("点位标注（单击剖面落点，自动投影到平面图）"));
+  m_btnZoneMode = makeCompactBtn(bar, QStringLiteral("ssvZoneMode"), tr("标区"), true);
+  m_btnZoneMode->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionCapturePolygon.svg")));
+  m_btnZoneMode->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  m_btnZoneMode->setToolTip(tr("区间标注（拖曳框选剖面区间）"));
   lay->addWidget(m_btnPointMode);
   lay->addWidget(m_btnZoneMode);
 
@@ -406,21 +412,31 @@ void SeismicSectionView::wireCanvasAndController() {
   connect(m_btnRedo, &QToolButton::clicked, m_undoStack, &QUndoStack::redo);
 
   connect(m_btnPointMode, &QToolButton::toggled, this, [this](bool on) {
-    if (m_readOnly && on) {
-      m_btnPointMode->setChecked(false);
-      return;
-    }
+    if (m_readOnly && on) { m_btnPointMode->setChecked(false); return; }
     if (on) m_btnZoneMode->setChecked(false);
     m_canvas->setPickMode(on ? SectionPickMode::PointMarker : SectionPickMode::None);
+    m_canvas->syncCornerAnnotationState(!m_sectionId.isEmpty(), m_readOnly, on, m_btnZoneMode->isChecked());
   });
   connect(m_btnZoneMode, &QToolButton::toggled, this, [this](bool on) {
-    if (m_readOnly && on) {
-      m_btnZoneMode->setChecked(false);
-      return;
-    }
+    if (m_readOnly && on) { m_btnZoneMode->setChecked(false); return; }
     if (on) m_btnPointMode->setChecked(false);
     m_canvas->setPickMode(on ? SectionPickMode::ZoneBox : SectionPickMode::None);
+    m_canvas->syncCornerAnnotationState(!m_sectionId.isEmpty(), m_readOnly, m_btnPointMode->isChecked(), on);
   });
+  connect(m_canvas, &SeismicSectionCanvas::cornerPointModeToggled, m_btnPointMode, &QToolButton::setChecked);
+  connect(m_canvas, &SeismicSectionCanvas::cornerZoneModeToggled, m_btnZoneMode, &QToolButton::setChecked);
+  connect(m_canvas, &SeismicSectionCanvas::blankContextRequested, this,
+          [this](double tf, double twt, double dep, double mx, double my, const QPoint &gp) {
+            QMenu menu(this);
+            QAction *add = menu.addAction(PaleoIcons::qgisTheme(QStringLiteral("mActionCapturePoint.svg")), tr("在此添加标注点…"));
+            add->setEnabled(!m_readOnly);
+            connect(add, &QAction::triggered, this, [this, tf, twt, dep, mx, my] { handlePointMarkerPlaced(0, tf, twt, dep, mx, my); });
+            QAction *pm = menu.addAction(tr("点位标注模式")); pm->setCheckable(true); pm->setChecked(m_btnPointMode->isChecked()); pm->setEnabled(!m_readOnly);
+            connect(pm, &QAction::triggered, m_btnPointMode, &QToolButton::setChecked);
+            QAction *zm = menu.addAction(tr("区间标注模式")); zm->setCheckable(true); zm->setChecked(m_btnZoneMode->isChecked()); zm->setEnabled(!m_readOnly);
+            connect(zm, &QAction::triggered, m_btnZoneMode, &QToolButton::setChecked);
+            menu.exec(gp);
+          });
 
   connect(m_canvas, &SeismicSectionCanvas::pointMarkerPlaced,
           this, &SeismicSectionView::handlePointMarkerPlaced);
@@ -515,6 +531,9 @@ void SeismicSectionView::bindSectionId(const QString &sectionId) {
   if (m_sectionId == sectionId) return;
   m_sectionId = sectionId;
   syncFromController();
+  if (m_canvas)
+    m_canvas->syncCornerAnnotationState(!m_sectionId.isEmpty(), m_readOnly,
+      m_btnPointMode && m_btnPointMode->isChecked(), m_btnZoneMode && m_btnZoneMode->isChecked());
   if (m_sectionLoader && m_controller && !m_sectionId.isEmpty()) {
     if (const auto *sec = m_controller->sectionById(m_sectionId)) m_sectionLoader(this, *sec);
   }
@@ -604,7 +623,7 @@ void SeismicSectionView::publishCompanionFootprints() {
     f.attributes.insert(QStringLiteral("wellId"), mk.wellId);
     mkFeatures.append(std::move(f));
   }
-  if (!mkFeatures.isEmpty() && sec->planar.visibleOnMap) {
+  if (!mkFeatures.isEmpty()) {
     SpatialCompanionFootprint mkFp;
     mkFp.viewInstanceId = m_instanceId;
     mkFp.footprintId = QStringLiteral("section_markers");
@@ -881,8 +900,11 @@ QWidget *SeismicSectionView::createContextToolWidget(QWidget *parent) {
   connect(addBtn(QStringLiteral("ssvCtxFit"), tr("适应"), tr("适应窗口")), &QToolButton::clicked, host, [self] { if (self && self->m_canvas) self->m_canvas->fitToWindow(); });
   mirrorCombo(QStringLiteral("ssvCtxColorMap"), 3, m_cboColorMap);
   mirrorCombo(QStringLiteral("ssvCtxDisplayMode"), 2, m_cboDisplayMode);
-  auto *ptBtn = addBtn(QStringLiteral("ssvCtxPointMode"), tr("点标"), tr("点位标注"), true);
-  auto *znBtn = addBtn(QStringLiteral("ssvCtxZoneMode"), tr("区标"), tr("区间标注"), true);
+  auto *sep = new QFrame(host); sep->setFrameShape(QFrame::VLine); sep->setFixedHeight(16); lay->addWidget(sep);
+  auto *ptBtn = addBtn(QStringLiteral("ssvCtxPointMode"), tr("标点"), tr("点位标注（单击剖面落点，自动投影到平面图）"), true);
+  ptBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionCapturePoint.svg"))); ptBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  auto *znBtn = addBtn(QStringLiteral("ssvCtxZoneMode"), tr("标区"), tr("区间标注（拖曳框选剖面区间）"), true);
+  znBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionCapturePolygon.svg"))); znBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   mirrorToggle(ptBtn, m_btnPointMode);
   mirrorToggle(znBtn, m_btnZoneMode);
   auto *undoBtn = addBtn(QStringLiteral("ssvCtxUndo"), QStringLiteral("↩"), sectionHistoryTip(m_readOnly, m_undoStack && m_undoStack->canUndo(), true));
@@ -922,59 +944,46 @@ void SeismicSectionView::setReadOnly(bool readOnly) {
     if (readOnly) { const QSignalBlocker blocker(btn); btn->setChecked(false); }
     btn->setEnabled(!readOnly); btn->setToolTip(readOnly ? roReason : tip);
   };
-  syncToggle(m_btnPointMode, tr("点位标注"));
-  syncToggle(m_btnZoneMode, tr("区间标注"));
-  if (readOnly && m_canvas) m_canvas->setPickMode(SectionPickMode::None);
+  syncToggle(m_btnPointMode, tr("点位标注")); syncToggle(m_btnZoneMode, tr("区间标注"));
+  if (m_canvas) {
+    m_canvas->syncCornerAnnotationState(!m_sectionId.isEmpty(), readOnly, m_btnPointMode && m_btnPointMode->isChecked(), m_btnZoneMode && m_btnZoneMode->isChecked());
+    if (readOnly) m_canvas->setPickMode(SectionPickMode::None);
+  }
   if (m_btnUndo) {
-    m_btnUndo->setEnabled(!readOnly && m_undoStack && m_undoStack->canUndo());
-    m_btnUndo->setToolTip(sectionHistoryTip(readOnly, m_undoStack && m_undoStack->canUndo(), true));
+    const bool c = m_undoStack && m_undoStack->canUndo();
+    m_btnUndo->setEnabled(!readOnly && c); m_btnUndo->setToolTip(sectionHistoryTip(readOnly, c, true));
   }
   if (m_btnRedo) {
-    m_btnRedo->setEnabled(!readOnly && m_undoStack && m_undoStack->canRedo());
-    m_btnRedo->setToolTip(sectionHistoryTip(readOnly, m_undoStack && m_undoStack->canRedo(), false));
+    const bool c = m_undoStack && m_undoStack->canRedo();
+    m_btnRedo->setEnabled(!readOnly && c); m_btnRedo->setToolTip(sectionHistoryTip(readOnly, c, false));
   }
   emit readOnlyChanged(readOnly);
 }
-
 void SeismicSectionView::setLinkageChannel(LinkageChannel channel) {
   m_channel = channel;
-  if (m_linkageHub) {
-    m_linkageHub->setViewChannel(m_instanceId, channel);
-  }
+  if (m_linkageHub) m_linkageHub->setViewChannel(m_instanceId, channel);
 }
-
 void SeismicSectionView::onLinkageEvent(const ViewLinkageEvent &event) {
-  if (!m_canvas || m_channel == LinkageChannel::None || event.channel != m_channel) return;
-  if (event.originViewId == m_instanceId) return;
+  if (!m_canvas || m_channel == LinkageChannel::None || event.channel != m_channel || event.originViewId == m_instanceId) return;
   if (event.kind == LinkageEventKind::SpatialCursor) {
-    if (!event.cursorVisible) {
-      m_canvas->setMapSyncCursor(false, 0.0);
-      return;
-    }
+    if (!event.cursorVisible) { m_canvas->setMapSyncCursor(false, 0.0); return; }
     if (m_controller && std::isfinite(event.worldX) && std::isfinite(event.worldY)) {
       if (const auto *sec = m_controller->sectionById(m_sectionId); sec && sec->planar.isValid()) {
         double frac = 0.0, dist = 0.0, perp = 0.0;
-        if (sec->planar.projectMapPoint(event.worldX, event.worldY, &frac, &dist, &perp)) {
-          m_canvas->setMapSyncCursor(true, frac);
-        }
+        if (sec->planar.projectMapPoint(event.worldX, event.worldY, &frac, &dist, &perp)) m_canvas->setMapSyncCursor(true, frac);
       }
     }
-  } else if (event.kind == LinkageEventKind::LocationFocus) {
-    if (event.sectionId == m_sectionId && event.traceFraction >= 0.0) {
-      m_canvas->centerOnTraceFrac(event.traceFraction, event.hasTwtMs ? event.twtMs : qQNaN());
-    }
+  } else if (event.kind == LinkageEventKind::LocationFocus && event.sectionId == m_sectionId && event.traceFraction >= 0.0) {
+    m_canvas->centerOnTraceFrac(event.traceFraction, event.hasTwtMs ? event.twtMs : qQNaN());
   }
 }
-
 QVariantMap SeismicSectionView::saveViewState() const {
-  QVariantMap state;
-  state.insert(QStringLiteral("sectionId"), m_sectionId);
+  QVariantMap state{{QStringLiteral("sectionId"), m_sectionId}};
   if (m_cboColorMap) state.insert(QStringLiteral("colorMap"), m_cboColorMap->currentIndex());
   if (m_cboDisplayMode) state.insert(QStringLiteral("displayMode"), m_cboDisplayMode->currentIndex());
   if (m_spinGain) state.insert(QStringLiteral("gain"), m_spinGain->value());
   return state;
 }
-
 paleo::VoidResult SeismicSectionView::restoreViewState(const QVariantMap &state) {
   if (state.contains(QStringLiteral("sectionId"))) bindSectionId(state.value(QStringLiteral("sectionId")).toString());
   if (state.contains(QStringLiteral("colorMap")) && m_cboColorMap) m_cboColorMap->setCurrentIndex(state.value(QStringLiteral("colorMap")).toInt());
@@ -982,11 +991,7 @@ paleo::VoidResult SeismicSectionView::restoreViewState(const QVariantMap &state)
   if (state.contains(QStringLiteral("gain")) && m_spinGain) m_spinGain->setValue(state.value(QStringLiteral("gain")).toDouble());
   return paleo::VoidResult::ok({});
 }
-
-std::shared_ptr<IPaleoViewFactory> createSeismicSectionViewFactory(
-    SeismicSectionObjectController *controller,
-    SeismicSectionViewFactoryHooks hooks) {
+std::shared_ptr<IPaleoViewFactory> createSeismicSectionViewFactory(SeismicSectionObjectController *controller, SeismicSectionViewFactoryHooks hooks) {
   return std::make_shared<SeismicSectionViewFactory>(controller, std::move(hooks));
 }
-
 } // namespace seismic

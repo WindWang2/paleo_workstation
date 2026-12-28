@@ -532,6 +532,9 @@ bool SegyReader::open(const QString &path, QString *error,
     return false;
   const qint64 offset = m_firstTraceOffset;
 
+  // ---- 探针：若默认 188/192 全 0 则从 3200B 文本头解析显式 INLINE/X-LINE 字节位 ----
+  resolveTextHeaderLineOffsets(file, m_littleEndian, m_sampleBytes, offset, fileSize, binNs,
+                               &m_indexingRules);
   // ---- 探针：道头方言 + ordinal 判定（#290 快照进 m_dialect） ----
   bool ordinalIndex = false;
   probeDialect(file, offset, fileSize, binNs, &ordinalIndex);

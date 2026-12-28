@@ -967,12 +967,12 @@ void DataListPanel::applyFilterToTree(const QSet<QString> &visibleIds, bool filt
     }
     if (!id.isEmpty() && nodeType != QLatin1String("well"))
     {
-      // 资产叶 / 测线 / 测区：资产在可见集；测区/测线随文本。
-      const bool ok = selfMatch &&
-                      (nodeType == QLatin1String("survey_area") ||
-                       visibleIds.contains(id));
-      node->setHidden(!ok);
-      return ok;
+      const bool selfOk = selfMatch && (nodeType == QLatin1String("survey_area") || visibleIds.contains(id));
+      bool childOk = false;
+      for (int k = 0; k < node->childCount(); ++k) childOk |= visit(node->child(k));
+      node->setHidden(!(selfOk || childOk));
+      if (filtering && childOk) node->setExpanded(true);
+      return selfOk || childOk;
     }
     // 井节点 / 标签叶 / 其它无 id 结构节点。
     bool any = selfMatch;

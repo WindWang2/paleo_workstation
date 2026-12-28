@@ -37,6 +37,7 @@
 #include "../paleotheme.h"
 #include "metadata/layermanifest.h"
 #include "qgis/qgislayerservice.h"
+#include "qgis/qgisnativelayerops.h"
 
 namespace
 {
@@ -470,6 +471,16 @@ LayerPropertiesDialog::~LayerPropertiesDialog()
         delete m_messageBar; // 自造持有的 QgsMessageBar（Deps 缺省时）
 }
 
+void LayerPropertiesDialog::setMessageBar(QWidget *bar)
+{
+    if (m_ownMessageBar)
+    {
+        delete m_messageBar;
+        m_ownMessageBar = false;
+    }
+    m_messageBar = qobject_cast<QgsMessageBar *>(bar);
+}
+
 bool LayerPropertiesDialog::canCreateBusinessPage(const QString &layerId) const
 {
     // 与 createBusinessPage 的 nullptr 契约同源（未知 layerId = 既无声明
@@ -510,8 +521,6 @@ void LayerPropertiesDialog::openLayerProperties(const QString &layerId)
         PaleoNotify::warning(host, LayerPropertiesDialog::tr("图层属性"), text);
     };
 
-    // 解析链 a) 实例缓存 → b) 工程 paleoLayerId 扫描 → c) QgsMapLayer::id()
-    // 兜底（手工层回退契约）→ 都没有：说明原因，不打开对话框。
     QgsMapLayer *layer = resolveLayer(m_layerService, layerId);
     if (!layer)
     {
@@ -519,20 +528,7 @@ void LayerPropertiesDialog::openLayerProperties(const QString &layerId)
         return;
     }
 
-    if (!m_messageBar)
-    {
-        m_messageBar = new QgsMessageBar(); // 无父对象：本类持有，析构删除
-        m_ownMessageBar = true;
-    }
-
-    // 按类型分发原生壳（探针证据：两壳在嵌入式 offscreen 进程均可构造）；
-    // mesh 等其他类型说明原因后返回，不构造原生壳。
-    QgsLayerPropertiesDialog *native = nullptr;
-    if (auto *vl = qobject_cast<QgsVectorLayer *>(layer))
-        native = new QgsVectorLayerProperties(m_canvas, m_messageBar, vl);
-    else if (auto *rl = qobject_cast<QgsRasterLayer *>(layer))
-        native = new QgsRasterLayerProperties(rl, m_canvas);
-    else
+    if (!QgisNativeLayerOps::supportsNativeProperties(layer, m_canvas))
     {
         QString label = layer->name();
         if (label.isEmpty())
@@ -540,35 +536,23 @@ void LayerPropertiesDialog::openLayerProperties(const QString &layerId)
         warn(tr("「%1」不是矢量或栅格图层，无法打开属性。").arg(label));
         return;
     }
-    native->setObjectName(QStringLiteral("paleoLayerPropertiesDialog"));
 
-    // 业务页挂进原生壳（须在 show/exec 之前）。工厂非 QObject——挂对话框
-    // destroyed 删除，保证活到对话框销毁。
-    // 守卫：PaleoPageFactory::createWidget 会把 createBusinessPage 的结果
-    // 直交 QGIS 原生壳，而 QGIS 侧对 nullptr 页无保护（qgslayerproperties
-    // dialog 源码：createWidget→mConfigWidgets<<page→addPage→page->
-    // syncToLayer(mLayer) 全无空检查）。当前解析链使该路径不可达，
-    // 这里按同一 nullptr 契约收口：页不可造时不挂工厂，原生壳不带 Paleo
-    // 页，也不把 nullptr 交给 QGIS（L5.5）。
-    if (canCreateBusinessPage(layerId))
-    {
-        auto *factory = new PaleoPageFactory(this, layerId);
-        connect(native, &QObject::destroyed, native, [factory] { delete factory; });
-        native->addPropertiesPageFactory(factory);
-    }
+    QWidget *host = qobject_cast<QWidget *>(parent());
+    if (!host)
+        host = m_canvas;
 
-    if (isOffscreen())
-    {
-        // offscreen 纪律：构造不 exec（不模态阻塞），交 deleteLater 回收
-        //（QTest 在 processEvents 前可检查再冲掉）。
-        native->deleteLater();
-        return;
-    }
-
-    const bool accepted = native->exec() == QDialog::Accepted;
+    const bool canBiz = canCreateBusinessPage(layerId);
+    const bool accepted = QgisNativeLayerOps::openNativePropertiesDialog(
+        layer, m_canvas, host, m_messageBar,
+        [this, layerId, canBiz](QgsLayerPropertiesDialog *native) {
+            if (!canBiz)
+                return;
+            auto *factory = new PaleoPageFactory(this, layerId);
+            connect(native, &QObject::destroyed, native, [factory] { delete factory; });
+            native->addPropertiesPageFactory(factory);
+        });
     if (accepted)
         emit layerPropertiesApplied(layerId);
-    native->deleteLater();
 }
 
 #include "layerpropertiesdialog.moc"

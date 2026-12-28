@@ -34,6 +34,7 @@ struct DecodedSampleBlock
 };
 
 float ibmToIeeeFloat(quint32 ibm);
+QByteArray decodeTextHeaderToAscii(const QByteArray &record);
 bool isEndTextHeaderRecord(const QByteArray &record);
 TraceNsValue classifyTraceNsValue(quint16 rawTraceNs, int binNs);
 paleo::Result<DecodedSampleBlock> decodeSampleBytes(const QByteArray &raw, int ns,

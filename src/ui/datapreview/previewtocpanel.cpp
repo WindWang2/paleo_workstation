@@ -4,6 +4,7 @@
 #include <QPointer>
 
 #include "previewmapstates.h"
+#include "../../qgis/qgisnativelayerops.h"
 
 #include "../notifications/paleonotify.h"
 #include "../paleoemptystate.h"
@@ -308,16 +309,14 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
 PreviewTocPanel::~PreviewTocPanel()
 {
   m_suppressSignals = true;
-  if ( m_treeView )
-    m_treeView->setModel( nullptr );
+  delete m_treeView;
+  m_treeView = nullptr;
   m_model = nullptr;
   m_root.reset();
 }
 
-void PreviewTocPanel::setCanvas( QgsMapCanvas *canvas )
-{
-  m_canvas = canvas;
-}
+void PreviewTocPanel::setCanvas( QgsMapCanvas *canvas ) { m_canvas = canvas; }
+QWidget *PreviewTocPanel::treeViewWidget() const { return m_treeView; }
 
 PreviewTocPanel::RowInfo *PreviewTocPanel::findRow( const QgsMapLayer *layer )
 {
@@ -371,6 +370,7 @@ void PreviewTocPanel::setupLayerTree( QWidget *parent, QVBoxLayout *lay ) {
   m_model->setFlag( QgsLayerTreeModel::AllowNodeReorder );
   m_model->setFlag( QgsLayerTreeModel::AllowNodeRename );
   m_model->setFlag( QgsLayerTreeModel::AllowNodeChangeVisibility );
+  m_model->setFlag( QgsLayerTreeModel::AllowLegendChangeState );
   m_treeView->setModel( m_model );
 
   QWidget *toolBar = buildTreeToolbar();
@@ -404,6 +404,9 @@ void PreviewTocPanel::setupLayerTree( QWidget *parent, QVBoxLayout *lay ) {
   connect( m_model, &QAbstractItemModel::rowsInserted, this, [this] { if ( !m_suppressSignals ) queueOrderSync(); } );
   connect( m_model, &QAbstractItemModel::rowsRemoved, this, [this] { if ( !m_suppressSignals ) queueOrderSync(); } );
   connect( m_treeView, &QgsLayerTreeView::currentLayerChanged, this, [this]( QgsMapLayer * ) { rebuildQuickPanel(); } );
+  connect( m_treeView, &QAbstractItemView::doubleClicked, this, [this]( const QModelIndex &idx ) {
+    if ( QgsMapLayer *l = QgisNativeLayerOps::layerForTreeIndex( m_treeView, idx ) ) openLayerProperties( l );
+  } );
   connect( m_treeView, &QWidget::customContextMenuRequested, this, [this]( const QPoint &p ) { showContextMenu( p ); } );
   lay->addWidget( m_treeView, 2 );
 }
@@ -459,6 +462,14 @@ QWidget *PreviewTocPanel::buildTreeToolbar() {
   return bar;
 }
 
+void PreviewTocPanel::openLayerProperties( QgsMapLayer *layer ) {
+  if ( QgisNativeLayerOps::openNativePropertiesDialog( layer, m_canvas, this ) ) {
+    rebuildQuickPanel();
+    if ( auto *rl = qobject_cast<QgsRasterLayer *>( layer ) ) emit rasterStyleChanged( rl );
+    if ( m_canvas ) m_canvas->refresh();
+  }
+}
+
 void PreviewTocPanel::showContextMenu( const QPoint &pos ) {
   if ( !m_treeView ) return;
   QMenu menu( m_treeView );
@@ -470,24 +481,22 @@ void PreviewTocPanel::showContextMenu( const QPoint &pos ) {
   }
   menu.addAction( acts->actionShowFeatureCount( &menu ) );
   menu.addSeparator();
-  connect( menu.addAction( QObject::tr( "上移" ) ), &QAction::triggered, this, [this] {
-    if ( int i = currentNodeIndex(); i > 0 ) moveCurrentNode( i - 1 );
-  } );
+  connect( menu.addAction( QObject::tr( "上移" ) ), &QAction::triggered, this, [this] { if ( int i = currentNodeIndex(); i > 0 ) moveCurrentNode( i - 1 ); } );
   connect( menu.addAction( QObject::tr( "下移" ) ), &QAction::triggered, this, [this] {
-    int cnt = 0;
-    if ( int i = currentNodeIndex( &cnt ); i >= 0 && i + 1 < cnt ) moveCurrentNode( i + 1 );
-  } );
-  connect( menu.addAction( QObject::tr( "置顶（最上层）" ) ), &QAction::triggered, this, [this] {
-    if ( currentNodeIndex() > 0 ) moveCurrentNode( 0 );
-  } );
+    int cnt = 0; if ( int i = currentNodeIndex( &cnt ); i >= 0 && i + 1 < cnt ) moveCurrentNode( i + 1 ); } );
+  connect( menu.addAction( QObject::tr( "置顶（最上层）" ) ), &QAction::triggered, this, [this] { if ( currentNodeIndex() > 0 ) moveCurrentNode( 0 ); } );
   menu.addSeparator();
   menu.addAction( acts->actionAddGroup( &menu ) );
   menu.addAction( acts->actionRenameGroupOrLayer( &menu ) );
   if ( QgsMapLayer *l = currentLayer() ) {
+    QAction *props = menu.addAction( QObject::tr( "属性…" ) );
+    props->setObjectName( QStringLiteral( "previewTocPropertiesAction" ) );
+    connect( props, &QAction::triggered, this, [this, l] { openLayerProperties( l ); } );
     connect( menu.addAction( QObject::tr( "移除图层" ) ), &QAction::triggered, this, [this, l] { emit layerRemoveRequested( l ); } );
     if ( auto *vl = qobject_cast<QgsVectorLayer *>( l ) )
       connect( menu.addAction( QObject::tr( "打开属性表" ) ), &QAction::triggered, this, [this, vl] { emit attributeTableRequested( vl ); } );
   }
+  QgisNativeLayerOps::populateNativeLayerActions( &menu, m_treeView, m_canvas, nullptr, this, false, true, {}, [this] { emit liveStylingRequested(); } );
   menu.addSeparator();
   connect( menu.addAction( QObject::tr( "展开全部" ) ), &QAction::triggered, m_treeView, &QgsLayerTreeView::expandAllNodes );
   connect( menu.addAction( QObject::tr( "折叠全部" ) ), &QAction::triggered, m_treeView, &QgsLayerTreeView::collapseAllNodes );

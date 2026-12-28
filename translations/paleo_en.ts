@@ -9571,6 +9571,219 @@ Horizon range: %3 ~ %4
 Sources: %5 · Sinks: %6
 %7</translation>
     </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="163"/>
+        <source>%1
+所属剖面：%2
+类别：%3
+剖面位置：%4
+TWT：%5 ms
+平面：(%6, %7)
+地层：%8</source>
+        <translation>%1
+Section: %2
+Category: %3
+Position: %4
+TWT: %5 ms
+Map: (%6, %7)
+Stratigraphy: %8</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_navspec_internal.h" line="112"/>
+        <source>%1
+所属层段：%2</source>
+        <translation>%1
+Interval: %2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="545"/>
+        <source>%1 (%2 二级)</source>
+        <translation>%1 (%2 L2)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="546"/>
+        <source>%1（一级层位）
+点数：%2
+下伏二级层位：%3（%4 个）</source>
+        <translation>%1 (Level-1 horizon)
+Points: %2
+Underlying L2 horizons: %3 (%4)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="753"/>
+        <source>10px</source>
+        <translation>10px</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="754"/>
+        <source>16px</source>
+        <translation>16px</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="752"/>
+        <source>8px</source>
+        <translation>8px</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="562"/>
+        <source>一级 · %1 二级</source>
+        <translation>L1 · %1 L2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="541"/>
+        <source>一级 · %1 点</source>
+        <translation>L1 · %1 pt(s)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="764"/>
+        <source>仅勾选</source>
+        <translation>Check Only</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="720"/>
+        <source>仅名称单列</source>
+        <translation>Name Only</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="720"/>
+        <source>仅显隐勾选（名称加宽）</source>
+        <translation>Visibility Check Only (wider name)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="767"/>
+        <source>切换右侧列显示模式</source>
+        <translation>Toggle right column display mode</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="840"/>
+        <source>列配置</source>
+        <translation>Columns</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="241"/>
+        <source>剖面标注点 (%1)</source>
+        <translation>Section Markers (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="161"/>
+        <source>勾选以在平面图显示或隐藏该剖面标注点</source>
+        <translation>Check to show or hide this section marker on the 2D map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="765"/>
+        <source>单列</source>
+        <translation>1 Col</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="763"/>
+        <source>双列</source>
+        <translation>2 Cols</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="720"/>
+        <source>双列（名称 + 摘要）</source>
+        <translation>Two Columns (Name + Summary)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="828"/>
+        <source>右侧</source>
+        <translation>Right</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="717"/>
+        <source>右侧列</source>
+        <translation>Right Column</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_batch.cpp" line="113"/>
+        <source>在地图上编辑此古地理图</source>
+        <translation>Edit This Paleomap on Map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="710"/>
+        <source>宽松 (16 px)</source>
+        <translation>Relaxed (16 px)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="850"/>
+        <source>展开</source>
+        <translation>Expand</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="242"/>
+        <source>工区剖面点位数据对象</source>
+        <translation>Project section point marker objects</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="735"/>
+        <source>恢复默认列宽</source>
+        <translation>Reset Default Column Widths</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="775"/>
+        <source>恢复默认列宽比例</source>
+        <translation>Restore default column width ratios</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_batch.cpp" line="835"/>
+        <source>成果图件</source>
+        <translation>Deliverable Maps</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="851"/>
+        <source>折叠</source>
+        <translation>Collapse</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="832"/>
+        <source>排序</source>
+        <translation>Sort</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="574"/>
+        <source>未匹配一级层段 (%1)</source>
+        <translation>Unmatched L1 Intervals (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="710"/>
+        <source>标准 (10 px)</source>
+        <translation>Standard (10 px)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist.cpp" line="296"/>
+        <source>状态 / 摘要</source>
+        <translation>Status / Summary</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="710"/>
+        <source>紧凑 (8 px)</source>
+        <translation>Compact (8 px)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="707"/>
+        <source>缩进</source>
+        <translation>Indent</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="728"/>
+        <source>自适应列宽</source>
+        <translation>Auto-fit Column Widths</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="756"/>
+        <source>调整树节点缩进（8px 紧凑 / 10px 标准 / 16px 宽松）</source>
+        <translation>Adjust tree node indentation (8px compact / 10px standard / 16px relaxed)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="774"/>
+        <source>重置</source>
+        <translation>Reset</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_modelnav.cpp" line="852"/>
+        <source>重置列宽</source>
+        <translation>Reset Widths</translation>
+    </message>
 </context>
     <context>
         <name>DataPage</name>
@@ -28497,6 +28710,106 @@ PDF：%3
             <source>请先选择已登记版本的编图图层或工作副本</source>
             <translation type="unfinished" />
         </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="587"/>
+        <source>2D 对比图 %1</source>
+        <translation>2D Compare Map %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="651"/>
+        <source>其他参考资料</source>
+        <translation>Other References</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="684"/>
+        <source>叠加为平面图层</source>
+        <translation>Overlay as 2D Layer</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="719"/>
+        <source>叠加参考图层</source>
+        <translation>Overlay Reference Layer</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="687"/>
+        <source>右侧同屏打开</source>
+        <translation>Open Split Right</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="627"/>
+        <source>同屏对比与参考图层</source>
+        <translation>Split Compare &amp; Reference Layers</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_commands.cpp" line="507"/>
+        <source>在平面图上绘制地震剖面（左键选点自动吸附井口，右键/双击完成，Esc 取消）</source>
+        <translation>Draw a seismic section on the 2D map (left-click to snap wells, right-click/double-click to finish, Esc to cancel)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_commands.cpp" line="558"/>
+        <source>实时图层样式面板</source>
+        <translation>Layer Styling Panel</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_commands.cpp" line="439"/>
+        <source>展开或收起实时图层样式面板 (F7)</source>
+        <translation>Expand or collapse Layer Styling panel (F7)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="567"/>
+        <source>已进入古地理图编辑模式</source>
+        <translation>Entered paleomap editing mode</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="650"/>
+        <source>平面图 / 成果图件</source>
+        <translation>2D Maps / Deliverables</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="560"/>
+        <source>当前层位尚无古地理图矢量层，已引导新建相图</source>
+        <translation>No paleomap vector layer exists for the current horizon yet; guided to create a new facies map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="539"/>
+        <source>当前工程为只读模式，不能编辑古地理图。</source>
+        <translation>The current project is read-only and paleomaps cannot be edited.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="682"/>
+        <source>新建联动 2D 对比图</source>
+        <translation>New Linked 2D Compare Map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="632"/>
+        <source>筛选视图、平面图或参考资料…</source>
+        <translation>Filter views, 2D maps, or references...</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="638"/>
+        <source>类型 / 说明</source>
+        <translation>Type / Notes</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_workbench_wells.cpp" line="164"/>
+        <source>绘制剖面…</source>
+        <translation>Draw Section...</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_workbench_wells.cpp" line="174"/>
+        <source>绘制汇区…</source>
+        <translation>Draw Sink...</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_workbench_wells.cpp" line="173"/>
+        <source>绘制源点…</source>
+        <translation>Draw Source...</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="535"/>
+        <source>请先打开工程。</source>
+        <translation>Please open a project first.</translation>
+    </message>
 </context>
     <context>
         <name>PaleoMapBookController</name>
@@ -46901,6 +47214,16 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>请先打开可写工程并选择图件所属层位或层段</source>
         <translation>Please open a writable project and select the horizon or interval for the map</translation>
     </message>
+    <message>
+        <location filename="../src/ui/shortcuts/shortcutcatalog.cpp" line="321"/>
+        <source>展开或收起实时图层样式面板</source>
+        <translation>Expand or collapse Layer Styling panel</translation>
+    </message>
+    <message>
+        <location filename="../src/app/plugins/seismicfeatureplugin_datalist_draw.cpp" line="507"/>
+        <source>结束绘制</source>
+        <translation>Finish Drawing</translation>
+    </message>
 </context>
     <context>
         <name>QgisCanvasController</name>
@@ -60931,7 +61254,22 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
             <source>（开关条件）</source>
             <translation type="unfinished" />
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/pages/dataopswidgets.h" line="396"/>
+        <source>复制条件</source>
+        <translation>Copy Filter</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/dataopswidgets.h" line="370"/>
+        <source>应用已保存的过滤器预设</source>
+        <translation>Apply a saved filter preset</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/dataopswidgets.h" line="371"/>
+        <source>预设…</source>
+        <translation>Presets...</translation>
+    </message>
+</context>
     <context>
         <name>paleo::dataops::FilterChipBar</name>
         <message>
@@ -64197,7 +64535,27 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
             <source>仅井位：%1</source>
             <translation>Location only: %1</translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/seismicsection/seismicsectioncanvas.cpp" line="69"/>
+        <source>区间标注（拖曳框选剖面区间）</source>
+        <translation>Interval marker (drag to select a section interval)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioncanvas.cpp" line="69"/>
+        <source>标区</source>
+        <translation>Interval</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioncanvas.cpp" line="66"/>
+        <source>标点</source>
+        <translation>Marker</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectioncanvas.cpp" line="66"/>
+        <source>点位标注（单击剖面落点，自动投影到平面图）</source>
+        <translation>Point marker (click on section to place and project to 2D map)</translation>
+    </message>
+</context>
     <context>
         <name>seismic::SeismicSectionDockWidget</name>
         <message>
@@ -66442,6 +66800,38 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
         <message>
             <source>打开编图参考资料面板</source>
             <translation>Open the mapping references panel</translation>
+        </message>
+        <message>
+            <source>编辑古地理图</source>
+            <translation>Edit paleogeographic map</translation>
+        </message>
+        <message>
+            <source>加载或定位古地理图矢量层并进入面要素编辑模式</source>
+            <translation>Load or locate a vector paleogeographic map layer and enter polygon editing mode</translation>
+        </message>
+        <message>
+            <source>叠加参考图层…</source>
+            <translation>Overlay reference layer…</translation>
+        </message>
+        <message>
+            <source>将平面图、单因素图、已有古地理图或外部文件作为参考图层叠加到当前地图</source>
+            <translation>Overlay a plan map, single-factor raster, existing paleomap, or external file onto the current map</translation>
+        </message>
+        <message>
+            <source>新建同屏 2D 对比图</source>
+            <translation>New side-by-side 2D map</translation>
+        </message>
+        <message>
+            <source>在右侧分屏新建联动视口的独立 2D 地图，可切换独立图层组合对照编辑</source>
+            <translation>Open a linked independent 2D map split on the right with its own layer combination for comparison</translation>
+        </message>
+        <message>
+            <source>同屏打开其他视图…</source>
+            <translation>Open reference view side by side…</translation>
+        </message>
+        <message>
+            <source>选择井道图、地震剖面、单因素图或参考图片在右侧同屏对照显示</source>
+            <translation>Choose a well log, seismic section, single-factor map, or reference image to compare side by side</translation>
         </message>
         <message>
             <source>运行验证</source>
@@ -68945,6 +69335,16 @@ Well-based suggestion: %1</translation>
             <source>显示或收起左侧『工区数据』</source>
             <translation type="unfinished" />
         </message>
+    <message>
+        <location filename="../src/ui/workspacefocus.cpp" line="87"/>
+        <source>当前视图向下分屏</source>
+        <translation>Split Current View Down</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspacefocus.cpp" line="81"/>
+        <source>当前视图向右分屏</source>
+        <translation>Split Current View Right</translation>
+    </message>
 </context>
     <context>
         <name>AgentMapObservationAdapter</name>
@@ -72492,6 +72892,36 @@ net_gross=0.62</translation></message>
         <source>跟随主树</source>
         <translation type="unfinished" />
     </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="223"/>
+        <source>展开或折叠当前二维地图的实时样式面板</source>
+        <translation>Expand or collapse the live styling panel for this 2D map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="189"/>
+        <source>框选</source>
+        <translation>Zoom Box</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="189"/>
+        <source>框选放大地图区域</source>
+        <translation>Drag a rectangle to zoom in</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="193"/>
+        <source>测距</source>
+        <translation>Distance</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="195"/>
+        <source>测面</source>
+        <translation>Area</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="191"/>
+        <source>点选或框选识别要素</source>
+        <translation>Click or drag to identify features</translation>
+    </message>
 </context>
 <context>
     <name>OfficeDocumentView</name>
@@ -75487,6 +75917,31 @@ net_gross=0.62</translation>
         <source>当前文档为只读状态</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../src/ui/workspacedockdocuments_dockhost.cpp" line="59"/>
+        <source>停回标签栏</source>
+        <translation>Dock Back to Tabs</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspacedockdocuments_dockhost.cpp" line="404"/>
+        <source>全部合并为标签</source>
+        <translation>Merge All into Tabs</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspacedockdocuments_dockhost.cpp" line="409"/>
+        <source>关闭标签</source>
+        <translation>Close Tab</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspacedockdocuments_dockhost.cpp" line="56"/>
+        <source>向上分屏</source>
+        <translation>Split Up</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspacedockdocuments_dockhost.cpp" line="50"/>
+        <source>向左分屏</source>
+        <translation>Split Left</translation>
+    </message>
 </context>
 <context>
     <name>WorkspaceFloatingWindow</name>
@@ -76867,6 +77322,118 @@ net_gross=0.62</translation>
 <context>
     <name>PaleoCommands</name>
     <message>
+        <source>打开地震剖面页签</source>
+        <translation>Open Seismic Section Tab</translation>
+    </message>
+    <message>
+        <source>在独立页签中打开指定地震剖面对象视图</source>
+        <translation>Open the specified seismic section object view in its own tab</translation>
+    </message>
+    <message>
+        <source>分屏打开地震剖面</source>
+        <translation>Open Seismic Section Split View</translation>
+    </message>
+    <message>
+        <source>在平面与剖面分屏视图中打开指定地震剖面对象</source>
+        <translation>Open the specified seismic section object in a map and section split view</translation>
+    </message>
+    <message>
+        <source>定位已打开地震剖面</source>
+        <translation>Focus Open Seismic Section Tab</translation>
+    </message>
+    <message>
+        <source>切换到已打开的地震剖面页签</source>
+        <translation>Switch to the already open seismic section tab</translation>
+    </message>
+    <message>
+        <source>打开连井剖面页签</source>
+        <translation>Open Well Section Tab</translation>
+    </message>
+    <message>
+        <source>在独立页签中打开指定连井剖面视图</source>
+        <translation>Open the specified well section view in its own tab</translation>
+    </message>
+    <message>
+        <source>定位已打开连井剖面</source>
+        <translation>Focus Open Well Section Tab</translation>
+    </message>
+    <message>
+        <source>切换到已打开的连井剖面页签</source>
+        <translation>Switch to the already open well section tab</translation>
+    </message>
+    <message>
+        <source>投影剖面到三维</source>
+        <translation>Project Section to 3D</translation>
+    </message>
+    <message>
+        <source>将指定地震剖面对象投影到三维地震视口</source>
+        <translation>Project the specified seismic section object into the 3D seismic viewport</translation>
+    </message>
+    <message>
+        <source>设为当前剖面</source>
+        <translation>Set Active Section</translation>
+    </message>
+    <message>
+        <source>切换当前激活的地震剖面对象</source>
+        <translation>Switch the currently active seismic section object</translation>
+    </message>
+    <message>
+        <source>导出剖面 GeoJSON/CSV</source>
+        <translation>Export Section GeoJSON/CSV</translation>
+    </message>
+    <message>
+        <source>导出地震剖面测线与标注点为 GeoJSON 或 CSV</source>
+        <translation>Export seismic section lines and point markers as GeoJSON or CSV</translation>
+    </message>
+    <message>
+        <source>导出剖面展示图</source>
+        <translation>Export Section Presentation</translation>
+    </message>
+    <message>
+        <source>导出带标注的地震剖面展示图</source>
+        <translation>Export an annotated seismic section presentation image</translation>
+    </message>
+    <message>
+        <source>标注点关联为证据</source>
+        <translation>Link Marker as Evidence</translation>
+    </message>
+    <message>
+        <source>将剖面标注点登记为地质解释证据</source>
+        <translation>Register a seismic section marker as geological interpretation evidence</translation>
+    </message>
+    <message>
+        <source>发布剖面 GIS 图层</source>
+        <translation>Publish Section GIS Layer</translation>
+    </message>
+    <message>
+        <source>将地震剖面对象及标注发布为 GIS 图层</source>
+        <translation>Publish seismic section objects and markers as GIS layers</translation>
+    </message>
+    <message>
+        <source>从剖面标注添加源汇</source>
+        <translation>Add Source/Sink from Section Marker</translation>
+    </message>
+    <message>
+        <source>以剖面标注点创建或关联源汇要素</source>
+        <translation>Create or link a source/sink feature from a seismic section marker</translation>
+    </message>
+    <message>
+        <source>跳转到源汇来源</source>
+        <translation>Jump to Source/Sink Origin</translation>
+    </message>
+    <message>
+        <source>从源汇要素跳回其来源剖面与标注位置</source>
+        <translation>Jump back from a source/sink feature to its origin section and marker</translation>
+    </message>
+    <message>
+        <source>对齐源汇来源位置</source>
+        <translation>Realign Source/Sink Origin</translation>
+    </message>
+    <message>
+        <source>按来源剖面标注点重新对齐源汇位置</source>
+        <translation>Realign the source/sink position to its origin seismic section marker</translation>
+    </message>
+    <message>
         <source>分割要素</source>
         <translation>Split Feature</translation>
     </message>
@@ -77023,6 +77590,21 @@ net_gross=0.62</translation>
     <message>
         <source>只读工程不允许添加源汇源点</source>
         <translation>Cannot add source-sink sources in a read-only project</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="436"/>
+        <source>区间标注模式</source>
+        <translation>Interval Marker Mode</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="431"/>
+        <source>在此添加标注点…</source>
+        <translation>Add Marker Here...</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionview.cpp" line="434"/>
+        <source>点位标注模式</source>
+        <translation>Point Marker Mode</translation>
     </message>
 </context>
 <context>
@@ -77256,6 +77838,46 @@ net_gross=0.62</translation>
     <message>
         <source>视图组合 %1</source>
         <translation>Layer View %1</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/map2dviewhost_tools.cpp" line="75"/>
+        <source>[%1] 波段 %2：无有效值</source>
+        <translation>[%1] Band %2: no valid value</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/map2dviewhost_tools.cpp" line="69"/>
+        <source>[%1] 波段 %2：最近邻 %3，双线性 %4</source>
+        <translation>[%1] Band %2: nearest %3, bilinear %4</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/map2dviewhost_tools.cpp" line="78"/>
+        <source>[%1] 要素 ID %2</source>
+        <translation>[%1] Feature ID %2</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/map2dviewhost_tools.cpp" line="303"/>
+        <source>刷新画布</source>
+        <translation>Refresh Canvas</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/map2dviewhost_tools.cpp" line="62"/>
+        <source>未命中任何要素或栅格像元。</source>
+        <translation>No features or raster cells hit.</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/map2dviewhost_tools.cpp" line="227"/>
+        <source>缩放到全图</source>
+        <translation>Zoom to Full Extent</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/map2dviewhost_tools.cpp" line="205"/>
+        <source>要素识别结果</source>
+        <translation>Identify Results</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/map2dviewhost_tools.cpp" line="296"/>
+        <source>顶层图层属性（%1）…</source>
+        <translation>Top Layer Properties (%1)...</translation>
     </message>
 </context>
 <context>
@@ -77597,6 +78219,36 @@ net_gross=0.62</translation>
         <source>已打开视图</source>
         <translation type="unfinished" />
     </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchtitlebar.cpp" line="340"/>
+        <source>单井任务</source>
+        <translation>Well Tasks</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchtitlebar.cpp" line="339"/>
+        <source>地层任务</source>
+        <translation>Stratigraphy Tasks</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchtitlebar.cpp" line="341"/>
+        <source>地震任务</source>
+        <translation>Seismic Tasks</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchtitlebar.cpp" line="344"/>
+        <source>展开/收起「%1」任务与属性面板</source>
+        <translation>Expand/collapse "%1" tasks and properties panel</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchtitlebar.cpp" line="140"/>
+        <source>数据面板</source>
+        <translation>Data Panel</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchtitlebar.cpp" line="342"/>
+        <source>编图任务</source>
+        <translation>Mapping Tasks</translation>
+    </message>
 </context>
 <context>
     <name>WorkbenchTitleBar</name>
@@ -77765,6 +78417,11 @@ net_gross=0.62</translation>
         <location filename="../src/ui/chrome/workbenchinspector.cpp" line="131" />
         <source>选择任务以配置参数</source>
         <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchinspector.cpp" line="380"/>
+        <source>%1 · 检查器</source>
+        <translation>%1 · Inspector</translation>
     </message>
 </context>
     <context>
@@ -79863,7 +80520,22 @@ net_gross=0.62</translation>
             <source>从 .qml 文件加载样式到当前图层</source>
             <translation type="unfinished"></translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/qgis/qgisauxiliarylayerhelper_paleomap.cpp" line="192"/>
+        <source>「%1」是栅格图件，不能直接编辑多边形；请先「转为相多边形」或将其作为辅助参考叠加。</source>
+        <translation>"%1" is a raster map and cannot be polygon-edited directly; please convert to facies polygons first or overlay it as a reference.</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/qgisauxiliarylayerhelper_paleomap.cpp" line="186"/>
+        <source>古地理图加载后未出现在当前工程中</source>
+        <translation>Paleomap did not appear in the current project after loading</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/qgisauxiliarylayerhelper_paleomap.cpp" line="174"/>
+        <source>工程或古地理图资产无效</source>
+        <translation>Invalid project or paleomap asset</translation>
+    </message>
+</context>
     <context>
         <name>QgisEditingService</name>
         <message>
@@ -81002,7 +81674,22 @@ TWT: %3 ms%4</source>
             <source>工程只读，不能切换编辑状态</source>
             <translation type="unfinished"></translation>
         </message>
-    </context>
+        <message>
+        <location filename="../src/ui/chrome/workbenchcontexttoolbar.cpp" line="604"/>
+        <source>参考 / 同屏</source>
+        <translation>Reference / Split</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchcontexttoolbar.cpp" line="611"/>
+        <source>叠加平面参考图层、打开参考证据或同屏分屏对照其他视图</source>
+        <translation>Overlay 2D reference layers, open reference evidence, or split-compare with other views</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchcontexttoolbar.cpp" line="114"/>
+        <source>绘制源/汇、引入地震源点与管理当前层段源汇系统</source>
+        <translation>Draw sources/sinks, import seismic source points, and manage the active interval source-sink system</translation>
+    </message>
+</context>
     <context>
         <name>WorkbenchText</name>
         <message>
@@ -81655,4 +82342,67 @@ TWT: %3 ms%4</source>
             <translation type="unfinished" />
         </message>
     </context>
+<context>
+    <name>QgisLiveLayerStylingWidget</name>
+    <message>
+        <location filename="../src/qgis/qgislivelayerstylingwidget.cpp" line="173"/>
+        <source>修改符号或标注参数后自动应用并刷新地图</source>
+        <translation>Automatically apply symbol or label changes and refresh the map</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/qgislivelayerstylingwidget.cpp" line="170"/>
+        <source>实时更新</source>
+        <translation>Live update</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/qgislivelayerstylingwidget.cpp" line="308"/>
+        <source>实时样式</source>
+        <translation>Live Styling</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/qgislivelayerstylingwidget.cpp" line="122"/>
+        <source>打开完整的 QGIS 原生图层属性对话框</source>
+        <translation>Open the full native QGIS Layer Properties dialog</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/qgislivelayerstylingwidget.cpp" line="129"/>
+        <source>折叠实时图层样式面板 (F7)</source>
+        <translation>Collapse Layer Styling panel (F7)</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/qgislivelayerstylingwidget.cpp" line="136"/>
+        <source>未选中图层 — 请在图层列表选择图层</source>
+        <translation>No layer selected — select a layer in the layer tree</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/qgislivelayerstylingwidget.cpp" line="339"/>
+        <source>栅格符号化</source>
+        <translation>Raster Symbology</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/qgislivelayerstylingwidget.cpp" line="160"/>
+        <source>样式管理</source>
+        <translation>Style Manager</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/qgislivelayerstylingwidget.cpp" line="353"/>
+        <source>点云符号化</source>
+        <translation>Point Cloud Symbology</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/qgislivelayerstylingwidget.cpp" line="179"/>
+        <source>立即将当前样式修改应用到图层并刷新画布</source>
+        <translation>Apply current style changes to the layer and refresh the canvas immediately</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/qgislivelayerstylingwidget.cpp" line="52"/>
+        <source>符号化</source>
+        <translation>Symbology</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/qgislivelayerstylingwidget.cpp" line="346"/>
+        <source>网格符号化</source>
+        <translation>Mesh Symbology</translation>
+    </message>
+</context>
 </TS>

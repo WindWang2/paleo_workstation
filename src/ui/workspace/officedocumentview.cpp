@@ -4,6 +4,7 @@
 #include "linkage/viewlinkagehub.h"
 #include "services/paleotaskservice.h"
 #include "ui/datapreview/officepreviewwidget.h"
+#include "ui/workspace/documentpreviewfactory.h"
 #include "ui/paleotheme.h"
 
 #include <QCoreApplication>
@@ -114,8 +115,13 @@ paleo::VoidResult OfficeDocumentView::bindPrimary(const DataItemRef &item) {
     m_preview = nullptr;
   }
   m_emptyLabel->hide();
-  m_preview = new OfficePreviewWidget(
-      doc.absPath, doc.sha256, this, m_hooks.taskService, doc.projectDir);
+  // PR-3.3：与 datapreview 页签共用文档预览渲染器工厂入口。
+  OfficePreviewRendererRequest rendererReq;
+  rendererReq.absPath = doc.absPath;
+  rendererReq.expectedSha = doc.sha256;
+  rendererReq.taskService = m_hooks.taskService;
+  rendererReq.projectDir = doc.projectDir;
+  m_preview = createOfficePreviewRenderer(rendererReq, this);
   m_preview->setMinimumSize(0, 0);
   m_layout->addWidget(m_preview, 1);
   m_statusReadout.primaryMetrics = title();

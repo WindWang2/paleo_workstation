@@ -1,26 +1,4 @@
 # Consolidated modular domain manifest: extra-domain-core.cmake
-# ==== merged from cmake/extra-batch.cmake ====
-# wave/batch-jobqueue —— 批处理与作业队列编排（方向 33）。
-# 挂载点纪律见 CMakeLists.txt「并行开发挂点」段：源文件与测试一律放本文件，
-# 禁止直接改 CMakeLists.txt 的模块源列表（并行分支在此汇合零冲突）。
-#
-# #1011：BatchQueue/BatchJobPanel 目前没有生产 executor 装配，属于实验性
-# 非生产组件。它们不编入 paleo_workflow/paleo_ui，也不进入应用目标；仅由
-# 独立静态库承载，供契约测试链接。接入生产前必须补真实 executor、进度、
-# 取消与恢复入口，并补端到端测试。
-add_library(paleo_batchqueue INTERFACE)
-add_library(paleo_batchqueue_obj OBJECT
-  src/workflow/batchjobqueue.cpp)
-target_link_libraries(paleo_batchqueue_obj PUBLIC paleo_services_runtime Qt6::Core)
-
-add_library(paleo_batchjobpanel INTERFACE)
-add_library(paleo_batchjobpanel_obj OBJECT
-  src/ui/batchjobpanel.cpp)
-target_link_libraries(paleo_batchjobpanel_obj PUBLIC paleo_ui_theme paleo_batchqueue)
-
-add_paleo_test(tst_batchjobqueue LIBS paleo_batchqueue_obj MODULE batchqueue)  # 幂等/恢复/隔离/取消/熔断/报告
-add_paleo_test(tst_batchjobpanel LIBS paleo_batchjobpanel_obj paleo_batchqueue_obj paleo_services_runtime MODULE batchjobpanel)  # 面板只观察信号
-
 # ==== merged from cmake/extra-ui-theme.cmake ====
 # C2a-theme：paleo_ui_theme —— 薄拆 DESIGN token 真源（paleotheme + fonts.qrc）。
 # 动机：paleo_ui_seismic 引用 PaleoTheme，但 Theme 原在 paleo_ui；C3 测例只链
@@ -41,6 +19,7 @@ add_library(paleo_ui_theme_obj OBJECT)
 target_sources(paleo_ui_theme_obj PRIVATE
   src/ui/paleotheme.cpp
   src/ui/paleotheme.h
+  src/ui/paleotheme_tokens.h
   src/ui/paleoqlementine.cpp
   src/ui/paleoqlementine.h
 )
@@ -284,8 +263,16 @@ add_library(paleo_ui_notify_obj OBJECT)
 target_sources(paleo_ui_notify_obj PRIVATE
   src/ui/notifications/paleonotify.cpp
   src/ui/notifications/paleonotify.h
+  src/ui/actionguard.cpp
+  src/ui/actionguard.h
+  src/ui/paleoconfirm.cpp
+  src/ui/paleoconfirm.h
+  src/ui/paleonotify.cpp
+  src/ui/paleonotify.h
   src/ui/paleodialog.cpp
   src/ui/paleodialog.h
+  src/ui/paleofiledialog.cpp
+  src/ui/paleofiledialog.h
   src/ui/paleoprompt.cpp
   src/ui/paleoprompt.h
   src/ui/notifications/notificationcenter.cpp
@@ -487,6 +474,7 @@ target_sources(paleo_workflow_ops_obj PRIVATE
   src/workflow/derivationworkflow.cpp
   src/workflow/derivedassets.cpp
   src/workflow/derivedassets_set.cpp
+  src/workflow/versionedassetsession.cpp
   src/workflow/evidencerecord.cpp
   src/workflow/evolutionworkflow.cpp
   src/workflow/faciesclassify.cpp
@@ -500,6 +488,7 @@ target_sources(paleo_workflow_ops_obj PRIVATE
   src/workflow/paleomaplibrary.cpp
   src/workflow/petrophysbatch.cpp
   src/workflow/propertymodelworkflow.cpp
+  src/workflow/propertymodelworkflow_commit.cpp
   src/workflow/realizationworkflow.cpp
   src/workflow/storagegovernancecontroller.cpp
   src/workflow/wellattachmentops.cpp
@@ -521,6 +510,7 @@ target_sources(paleo_workflow_ops_obj PRIVATE
   src/workflow/datagraphworkflow.h
   src/workflow/derivationworkflow.h
   src/workflow/derivedassets.h
+  src/workflow/versionedassetsession.h
   src/workflow/evidencerecord.h
   src/workflow/evolutionworkflow.h
   src/workflow/faciesclassify.h
@@ -530,6 +520,7 @@ target_sources(paleo_workflow_ops_obj PRIVATE
   src/workflow/offlinebasemapimport.h
   src/workflow/paleomaplibrary.h
   src/workflow/propertymodelworkflow.h
+  src/workflow/propertymodelworkflow_internal.h
   src/workflow/realizationworkflow.h
   src/workflow/storagegovernancecontroller.h
   src/workflow/wellattachmentops.h
@@ -615,6 +606,8 @@ target_sources(paleo_services_runtime_obj PRIVATE
   src/services/jobrunner.h
   src/services/jobrunner_types.h
   src/services/paleotaskservice.h
+  src/services/paleotask.h
+  src/services/itaskdispatcher.h
   src/services/errorhub.h
   src/services/shortcutregistry.h
 )
@@ -1014,13 +1007,14 @@ target_sources(paleo_io_obj PRIVATE
 # goal/prop-model-v2 增量：断块错位（faultoffset）+ 序贯高斯充填（sgsfill，
 # 消费 geostat::sgs3——paleo_algorithms 内部跨子目录链接）。
 # 五个无夹具 stratgrid 纯数值核测试已并入 #980 第十七批 tst_property_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms_obj PRIVATE
+target_sources(paleo_algo_well_obj PRIVATE
   src/algorithms/stratgrid/stratgrid.cpp
   src/algorithms/stratgrid/upscale.cpp
   src/algorithms/stratgrid/propfill.cpp
   src/algorithms/stratgrid/faultoffset.cpp
   src/algorithms/stratgrid/sgsfill.cpp
-  src/algorithms/stratgrid/objectmodel.cpp)
+  src/algorithms/stratgrid/objectmodel.cpp
+)
 # P3h：ops 源已迁 paleo_workflow_ops
 # P4c：源已迁出 paleo_ui
 add_paleo_test(tst_upscale LIBS paleo_algorithms paleo_io
@@ -1030,6 +1024,8 @@ add_paleo_test(tst_upscale LIBS paleo_algorithms paleo_io
 target_compile_definitions(tst_upscale PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 add_paleo_test(tst_propworkflow LIBS paleo_workflow MODULE workflow)
+# PR-2.1：VersionedAssetSession / GpkgWorkingCopyStore 生命周期与旧工程兼容。
+add_paleo_test(tst_versionedassetsession LIBS paleo_workflow MODULE workflow)
 # paleo_ui_link_reason: 主测 propertymodelpanel；虽用 seismic3d 视口，面板仍在裸 paleo_ui
 add_paleo_test(tst_propmodelperf LIBS paleo_workflow MODULE workflow)
 target_compile_definitions(tst_propmodelperf PRIVATE
@@ -1209,3 +1205,16 @@ target_sources(paleo_services_pythonruntime_obj PRIVATE
 # tst_scriptprocessscope 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
 # tst_pythonsandbox_view_journal 已并入 extra-agent-python.cmake 的 #980 第三十九批 runner。
 
+
+# PR-2.4：ExportJobPipeline 与 io 超大文件拆出的兄弟 TU。
+# ExportJobPipeline 落 paleo_services_runtime_obj（与 paleo_services_core_obj 同在
+# paleo_runtime 共享库）：巨库源冻结闸禁止向 paleo_services_core 追加新源。
+# dlisparser / outsourceworkbook 原登记在 cmake/paleo-modules-data.cmake（#1695 亦修改该文件），此处不改它。
+target_sources(paleo_services_runtime_obj PRIVATE src/services/exportjobpipeline.cpp src/services/exportjobpipeline.h)
+target_sources(paleo_io_parse_obj PRIVATE
+  src/io/outsourceworkbook_read.cpp
+  src/io/outsourceworkbook_internal.h
+  src/io/dlisparser_eflr.cpp
+  src/io/dlisparser_walk.cpp
+  src/io/dlisparser_internal.h)
+target_sources(paleo_workflow_ops_obj PRIVATE src/workflow/wellsitingworkflow_scenario.cpp src/workflow/wellsitingworkflow_internal.h)

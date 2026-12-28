@@ -517,7 +517,7 @@ target_sources(paleo_store_obj PRIVATE src/metadata/stratigraphywebstore.cpp)
 # stratigraphy web/adapter/crosswell workflow 源已迁 paleo_workflow_stratigraphy
 # （见 cmake/extra-workflow-stratigraphy.cmake / E7）。
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
-target_sources(paleo_algorithms_obj PRIVATE
+target_sources(paleo_algo_well_obj PRIVATE
   src/algorithms/stratigraphy/resample.cpp
   src/algorithms/stratigraphy/filters.cpp
   src/algorithms/stratigraphy/interpolation.cpp
@@ -532,9 +532,11 @@ target_sources(paleo_algorithms_obj PRIVATE
   src/algorithms/stratigraphy/sequence_orchestration.cpp
   src/algorithms/stratigraphy/wavelet.cpp
   src/algorithms/stratigraphy/crosswell.cpp
-  src/algorithms/stratigraphy/routing.cpp)
+  src/algorithms/stratigraphy/routing.cpp
+)
 
 target_link_libraries(paleo_algorithms_obj PUBLIC Paleo::paleo_stratigraphy_core)
+# PR-1.4：5 个算法子模块经 paleo_algorithms_obj 继承上述 usage requirements（见 paleo-modules-data.cmake）。
 
 # #980 第七批：numeric/cluster/spatial/sequence/crosswell/real 六个算法核测试
 # 集中登记在 cmake/paleo-tests.cmake 的 tst_stratigraphy_web_algorithms_batch；
@@ -561,7 +563,7 @@ add_paleo_test(tst_dataservice_sectionhorizons LIBS Paleo::paleo_data_service Qt
 # 沉积相自动编图辅助链：优势相/相界提取/证据合成/QA 检测器（algorithms）
 # + FaciesMappingWorkflow 编排（workflow）+ 合成/QA 面板（ui）。
 
-target_sources(paleo_algorithms_obj PRIVATE
+target_sources(paleo_algo_facies_obj PRIVATE
   src/algorithms/faciesmapping/dominantfacies.cpp
   src/algorithms/faciesmapping/formationdominance.cpp
   src/algorithms/faciesmapping/candidateboundaries.cpp
@@ -578,9 +580,10 @@ add_paleo_test(tst_faciesmapping_attach LIBS paleo_app paleo_io paleo_linkage pa
 # ==== merged from cmake/extra-petrophys.cmake ====
 # wave/petrophysics-logs —— 测井岩石物理计算面（公式核/计算器/LAS 写出/
 # 批处理/QC/UI 面板）。挂载点纪律见 CMakeLists.txt「并行开发挂点」段。
-target_sources(paleo_algorithms_obj PRIVATE
+target_sources(paleo_algo_well_obj PRIVATE
   src/algorithms/petrophys.cpp
-  src/algorithms/curveexpr.cpp)
+  src/algorithms/curveexpr.cpp
+)
 # #1027 批3：LAS 写出是纯格式字节写出，编入可独立链接的 paleo_io_parse。
 target_sources(paleo_io_parse_obj PRIVATE src/io/laswriter.cpp)
 # P4c：well 源已迁 paleo_services_well
@@ -614,7 +617,7 @@ target_sources(paleo_services_core_obj PRIVATE src/services/timedepthalignment.c
 # P4c：well 源已迁 paleo_services_well
 # P4c：well 源已迁 paleo_services_well
 # P3h：ops 源已迁 paleo_workflow_ops
-target_sources(paleo_algorithms_obj PRIVATE src/algorithms/inversion/volumestream.cpp)
+target_sources(paleo_algo_seismic_obj PRIVATE src/algorithms/inversion/volumestream.cpp)
 # C2a：timedepthalignmentdialog / sectionsetupdialog* → paleo_ui_seismic；壳侧粘合留 paleo_ui
 # PR-3.2: paleomainwindow_timedepth.cpp -> paleo_ui_shell_seismic_obj
 # PR-3.2: paleomainwindow_sections.cpp -> paleo_ui_shell_seismic_obj
@@ -629,7 +632,7 @@ add_paleo_test(tst_deviatedseismic LIBS paleo_ui_seismic paleo_workflow
 # goal/time-depth-velocity：时深转换与速度建模（algorithms 核 / workflow 执行器 / 测试）
 # tst_timedepthmodel 已并入 #980 第十二批 tst_domain_batch，保留 ctest 逻辑名不变。
 # tst_velocitymodel 已并入 #980 第二十批 tst_analysis_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms_obj PRIVATE src/algorithms/velocitymodel.cpp)
+target_sources(paleo_algo_seismic_obj PRIVATE src/algorithms/velocitymodel.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 
 
@@ -863,3 +866,5 @@ if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_S
     "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")
 endif()
 
+# PR-2.4：wellsectionpanel.cpp 拆出的构造 / 工具栏同步 TU。
+target_sources(paleo_ui_wellsection_obj PRIVATE src/ui/wellsection/wellsectionpanel_build.cpp)

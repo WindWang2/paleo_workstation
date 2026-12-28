@@ -7,7 +7,7 @@
 
 #include <QColor>
 #include <QFile>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QHBoxLayout>
 #include <QLabel>
 #include "../notifications/paleonotify.h"
@@ -416,7 +416,7 @@ void PreviewProfilePanel::exportCsv()
     return;
   }
   const QString path = m_csvTarget.isEmpty()
-      ? QFileDialog::getSaveFileName( this, QObject::tr( "导出剖面 CSV" ), QString(),
+      ? PaleoFileDialog::getSaveFileName( this, QObject::tr( "导出剖面 CSV" ), QString(),
                                       QStringLiteral( "CSV (*.csv)" ) )
       : m_csvTarget;
   if ( path.isEmpty() )
@@ -434,7 +434,7 @@ void PreviewProfilePanel::exportPng()
     return;
   }
   const QString path = m_pngTarget.isEmpty()
-      ? QFileDialog::getSaveFileName( this, QObject::tr( "导出剖面 PNG" ), QString(),
+      ? PaleoFileDialog::getSaveFileName( this, QObject::tr( "导出剖面 PNG" ), QString(),
                                       QStringLiteral( "PNG (*.png)" ) )
       : m_pngTarget;
   if ( path.isEmpty() )

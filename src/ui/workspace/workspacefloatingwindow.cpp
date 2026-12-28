@@ -1,7 +1,7 @@
 // 层：视图
 #include "ui/workspace/workspacefloatingwindow.h"
 
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "ui/workspace/workspacestatusbar.h"
 
 #include <QCloseEvent>

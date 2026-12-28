@@ -31,7 +31,8 @@ class VdbCheckableComboBox;
 constexpr int kVdbPageSize = 15;
 
 // 下载页（设计 §5.3 + 视频 1 三栏对齐）：
-// 左栏「数据上传记录」15 条/页 -> 中栏「数据集导航树」 -> 右栏「查询|选择坐标系」+ 9 列「数据列表」。
+// 左栏「数据上传记录」15 条/页 -> 中栏「数据集导航树」 -> 右栏「查询」+ 9 列「数据列表」；
+// 下载坐标系自动沿用当前工程 CRS 并在入库前完成转换，不设手动 CRS 选择 UI。
 class VdbDownloadPage : public QWidget {
   Q_OBJECT
 public:
@@ -49,7 +50,6 @@ public:
                    int pageSize = kVdbPageSize, bool emitSelected = true);
   void setDatasets(const QVector<VdbDataset> &datasets);
   void setObjects(const QVector<VdbChoice> &objects);
-  void setCoordinateSystems(const QVector<VdbCrs> &systems);
   void setResources(const QVector<VdbResource> &resources, qint64 total = -1);
   void setResources(const Page &page);
   void setResults(const QVector<VdbDownloadResult> &results);
@@ -77,7 +77,6 @@ protected:
 signals:
   void packagesRequested(int page, int size, const QString &software, const QString &creator);
   void packageSelected(const QString &packageId);
-  void crsSearchRequested(bool byCode, const QString &keyword);
   void objectsRequested(const QString &bot, const QString &projectId, const QString &keyword);
   void filtersChanged(const QVector<VdbResourceQuery> &queries);
   void previewRequested(const VdbDownloadRequest &request);
@@ -101,7 +100,6 @@ private:
   void syncSelectAllDatasetsCheck();
   void refreshBotCombo();
   void emitObjectsQuery();
-  void populateCrsCombo(const QVector<VdbCrs> &systems);
   void requery(bool immediate = false);
   void emitResourceQueries();
   void reflow();
@@ -155,11 +153,8 @@ private:
   QVector<VdbDataset> m_datasetCatalog;
   QVector<VdbDataset> m_allCatalogDatasets;
 
-  // 右栏查询区与坐标系
-  QLabel *m_crsLabel = nullptr;
-  QCheckBox *m_crsByCode = nullptr;
-  QLineEdit *m_crsKeyword = nullptr;
-  QComboBox *m_targetCrs = nullptr;
+  // 右栏查询区
+  QLabel *m_filtersTitle = nullptr;
   QLabel *m_botLabel = nullptr;
   QComboBox *m_botCombo = nullptr;
   QLabel *m_objectLabel = nullptr;
@@ -185,8 +180,6 @@ private:
   QPushButton *m_next = nullptr;
   QLineEdit *m_pageJump = nullptr;
   QPushButton *m_pageJumpBtn = nullptr;
-  QGridLayout *m_crsLayout = nullptr;
-  QLabel *m_crsTitle = nullptr;
   QGridLayout *m_queryGrid = nullptr;
   QGridLayout *m_actionGrid = nullptr;
   QPushButton *m_selectAll = nullptr;
@@ -202,15 +195,12 @@ private:
   QHash<QString, VdbTransferStage> m_stages;
   QHash<QString, QString> m_messages;
   QHash<QString, QString> m_assetIds;
-  QVector<VdbCrs> m_crsSystems;
   bool m_hasGeoreference = false;
   QString m_projectCrs;
-  bool m_targetCrsChosen = false;
   bool m_connected = false;
   bool m_projectOpen = false;
   bool m_busy = false;
   bool m_downloading = false;
-  bool m_populatingCrs = false;
   bool m_permissionDenied = false;
   bool m_loadingCatalog = false;
   QString m_errorText;

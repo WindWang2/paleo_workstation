@@ -1,7 +1,7 @@
 // 层：视图
 #include "stratigraphysectionview.h"
 
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "ui/wellsection/wellsectionscene.h"
 
 #include <QEvent>

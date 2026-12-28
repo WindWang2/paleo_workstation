@@ -2,7 +2,7 @@
 // 综合图道·曲线充填与符号（CurveTrack 1-4 根合并 / SymbolTrack）——自 wellcompositetrack.cpp 拆出（方向 66，行为零变更）
 #include "wellcompositetrack.h"
 #include "depthtools.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "ui/common/curvescale.h"
 #include <algorithm>
 #include <cmath>
@@ -484,6 +484,28 @@ void SymbolTrack::paintBody(QPainter &painter, const QRectF &bodyRect,
       painter.setPen(Qt::NoPen);
       painter.setBrush(QColor(QStringLiteral("#1976D2")));
       painter.drawEllipse(QPointF(bodyRect.center().x(), y0 + h * 0.5), 5.0, 5.0);
+    }
+    else if (sym.kind == SymbolKind::OilWater) // 油水同层：左红右蓝双半圆（图例同口径）
+    {
+      const auto &lt = PaleoTheme::tokens(PaleoTheme::Theme::Light);
+      const QRectF circle(bodyRect.center().x() - 5.5, y0 + h * 0.5 - 5.5, 11.0, 11.0);
+      painter.setPen(Qt::NoPen);
+      painter.setBrush(lt.error);
+      painter.drawPie(circle, 90 * 16, 180 * 16);
+      painter.setBrush(lt.primary);
+      painter.drawPie(circle, 270 * 16, 180 * 16);
+      painter.setBrush(Qt::NoBrush);
+      painter.setPen(QPen(lt.text, 0.9));
+      painter.drawEllipse(circle);
+    }
+    else if (sym.kind == SymbolKind::Dry) // 干层：浅灰空心圆加斜杠
+    {
+      const auto &lt = PaleoTheme::tokens(PaleoTheme::Theme::Light);
+      const QPointF c(bodyRect.center().x(), y0 + h * 0.5);
+      painter.setPen(QPen(lt.textMuted, 1.5));
+      painter.setBrush(lt.surfaceAlt);
+      painter.drawEllipse(c, 5.0, 5.0);
+      painter.drawLine(QPointF(c.x() - 3.5, c.y() + 3.5), QPointF(c.x() + 3.5, c.y() - 3.5));
     }
     else if (sym.kind == SymbolKind::PressureTest) // 测压取样：菱形
     {

@@ -5,7 +5,7 @@
 #include <QPainter>
 #include <QToolTip>
 
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 #include <algorithm>
 #include <array>

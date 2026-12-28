@@ -10,7 +10,7 @@
 #include "services/seismictaskservice.h"
 #include "workflow/wellimpedancetwt.h"
 
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 
 #include <QCheckBox>
 #include <QDialog>

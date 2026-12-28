@@ -1,6 +1,9 @@
 // 层：数据
 #pragma once
-#include "datacatalog.h"
+#include "catalog_ids.h"
+#include "../domain/result.h"
+#include <QString>
+#include <QVariantMap>
 #include <vector>
 namespace paleo::data {struct ModelChangeHead;struct ModelChangeItem;}
 struct AreaSourceProjectionStats {

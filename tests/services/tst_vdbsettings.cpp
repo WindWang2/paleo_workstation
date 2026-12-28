@@ -55,11 +55,21 @@ void TestVdbSettings::defaultsKeepTheEntryHidden() {
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
   const auto settings = loadVdbConnectionSettings(store(dir).get());
-  QVERIFY(settings.software.isEmpty());
+  QCOMPARE(settings.software, QStringLiteral("PaleoLithofacies"));
+  QCOMPARE(settings.softwareVersion, QStringLiteral("1.0.0"));
   QVERIFY(settings.baseUrl.isEmpty());
   QCOMPARE(settings.helperPort, 9876);
   QVERIFY(!settings.developmentHttp);
   QVERIFY(!settings.entryEnabled); // 没配置过的机器上看不到入口
+  // 旧配置里留下的空软件标识在读取时回落到默认值
+  auto legacy = store(dir);
+  legacy->beginGroup(QStringLiteral("vdb"));
+  legacy->setValue(QStringLiteral("software"), QString());
+  legacy->setValue(QStringLiteral("softwareVersion"), QString());
+  legacy->endGroup();
+  const auto migrated = loadVdbConnectionSettings(legacy.get());
+  QCOMPARE(migrated.software, QStringLiteral("PaleoLithofacies"));
+  QCOMPARE(migrated.softwareVersion, QStringLiteral("1.0.0"));
 }
 
 void TestVdbSettings::roundTrip() {

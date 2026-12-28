@@ -289,6 +289,8 @@ public:
                               const QString &badgeSub);
     void showRealizationMember(const QString &setId, int index);
     void showRealizationStat(const QString &setId, const QString &token);
+    // 壳面（locator/保存/底栏面板/处理算法/编辑条/图件设计）；返回编辑条
+    // 逻辑宿主供 setupContextToolbar 镜像。
     PaleoEditingToolbar *attachShellSurfaces(PaleoProjectStore *store,
                                              QgisProcessingService *procSvc,
                                              QgisEditingService *editSvc,
@@ -317,7 +319,9 @@ public:
     void installWorkbenchShellChrome();
     void syncWorkbenchShellState();
     void buildShell();
-    void buildRibbon();
+    // 命令与菜单骨架：五流程页签命令、地层对比命令、「文件」/「在线底图」/「帮助」菜单。
+    // 页面板命令动作在 attachWorkflows 末尾由 setupContextToolbar 补充绑定。
+    void setupWorkbenchMenus();
     void buildGlobalCommandMenus();
     void buildVisualizationWorkspace();
     void setupWorkspaceDockHost(QWidget *hostParent, QBoxLayout *visualLayout);
@@ -332,7 +336,7 @@ public:
     void syncInspectorSelection();
     PaleoDockWidget *prepareMappingReferenceDock();
     bool showMappingReference(const QString &layerId, QString *error);
-    void buildRibbonPanels(DataPage *data, PredictPage *predict, ConstraintPage *constraint,
+    void setupContextToolbar(DataPage *data, PredictPage *predict, ConstraintPage *constraint,
                            ComposePage *compose, ValidatePage *validate,
                            PaleoEditingToolbar *editTb);
     void addEditingCommands(PaleoEditingToolbar *editTb);

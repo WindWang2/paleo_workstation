@@ -1,6 +1,6 @@
 // 层：数据
 #include "partition.h"
-#include "singlefactor_internal.h"
+#include "singlefactor_cancel.h"
 
 #include "support.h"
 

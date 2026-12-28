@@ -2,7 +2,7 @@
 // 综合图道·复合道（地层系统组 StratigraphyCompound / 沉积相 FaciesCompound）与访问器——自 wellcompositetrack.cpp 拆出（方向 66，行为零变更）
 #include "wellcompositetrack.h"
 #include "chronostratcolors.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include <QCoreApplication>
 #include <cmath>
 

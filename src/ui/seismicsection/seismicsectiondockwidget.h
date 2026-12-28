@@ -3,7 +3,7 @@
 #include "domain/paleoexport.h"
 
 #include "domain/faultset.h"
-#include "services/paleotaskservice.h"
+#include "services/paleotask.h"
 #include "services/seismictaskservice.h"
 #include <QComboBox>
 #include <QDockWidget>

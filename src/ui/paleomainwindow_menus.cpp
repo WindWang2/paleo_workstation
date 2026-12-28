@@ -1,5 +1,5 @@
 // 层：视图
-// paleomainwindow_ribbon — 主窗口命令与全局菜单装配（P6 迁离 SARibbon）：
+// paleomainwindow_menus — 主窗口命令与全局菜单装配（原 paleomainwindow_ribbon.cpp，P6 迁离 SARibbon）：
 // 绑定五流程导航、地层对比命令、「文件」/「在线底图」/「帮助」菜单与布局面板菜单。
 #include "paleomainwindow.h"
 #include "paleomainwindow_impl.h"
@@ -63,7 +63,7 @@ void addOnlineBasemapMenu(QMenu *fileMenu, QgisProjectService *projectService,
 
 } // namespace
 
-void PaleoMainWindow::buildRibbon()
+void PaleoMainWindow::setupWorkbenchMenus()
 {
   const auto addTask = [this](const QString &commandId, const QString &page,
                               const QString &type = {}) {

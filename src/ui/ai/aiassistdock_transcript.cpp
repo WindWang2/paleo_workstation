@@ -1,5 +1,6 @@
 // 层：视图
 #include "aiassistdock.h"
+#include "../paleotheme.h" // 样式辅助函数（metricStyleSheet 等）在 paleotheme.h，aiassistdock.h 只带 token
 
 #include "../../ai/chat/markdown.h"
 #include <QDesktopServices>

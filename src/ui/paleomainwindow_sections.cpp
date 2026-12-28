@@ -15,7 +15,7 @@
 #include "seismicsection/seismicsectiondockwidget.h"
 #include "domain/fspathutils.h" // #291 QString↔filesystem::path 走 UTF-16（MSVC 窄构造按 ANSI 解码）
 
-#include "services/paleotaskservice.h"
+#include "services/paleotask.h"
 #include "workflow/sectionworkbench.h"
 #include "wellcomposite/derivedsink.h"
 #include "wellcomposite/wellcompositepanel.h"
@@ -28,6 +28,7 @@
 #include <qgsmaptool.h>
 #include <qgsrubberband.h>
 #include <qgsgeometry.h>
+#include "paleonotify.h"
 
 // 剖面画布 → 地图定位接线（attachSections 拆出：hover 十字标 + 点击居中，
 // TimeSlice 域按测网几何换算）。只用入参局部，无壳成员。
@@ -239,7 +240,7 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
   };
   auto report = [this, setup](const QString &message) {
     setup->setMessage(message);
-    statusBar()->showMessage(message, 10000);
+    paleo::ui::PaleoNotify::statusHint(this, message, 10000);
   };
   auto open = wireSectionSetup(setup,link,workbench,refresh,[this]{
       if(!m_impl->m_seismicOpenTask||!m_impl->m_seismicOpenTask->running())m_impl->m_seismicAutoLoadedPaths.clear();

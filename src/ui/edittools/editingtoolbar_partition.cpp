@@ -5,7 +5,7 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QComboBox>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QMenu>
 #include <QSignalBlocker>
 #include <QStatusBar>
@@ -119,9 +119,10 @@ int PaleoEditingToolbar::choosePaintCode() {
   for (int i = 1; i < combo->count(); ++i)
     names << combo->itemText(i);
   if (names.isEmpty()) return 0;
-  bool accepted = false;
-  const auto name = QInputDialog::getItem(window(), tr("选择相面微相"), tr("这个相面属于哪个微相？"),
-                                          names, 0, false, &accepted);
+  const auto picked = PaleoPrompt::getItem(window(), tr("选择相面微相"), tr("这个相面属于哪个微相？"),
+                                           names);
+  const bool accepted = picked.has_value();
+  const QString name = picked.value_or(QString());
   if (!accepted || !combo || !combo->isEnabled() || combo->property("layer") != layer ||
       combo->property("schema") != schema)
     return 0;

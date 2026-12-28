@@ -9,7 +9,7 @@
 #include <QDoubleSpinBox>
 #include <QFile>
 #include <QSaveFile>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QLabel>
@@ -285,7 +285,7 @@ QString showVolumeReport(QWidget *parent, const QString &title,
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::close);
   QObject::connect(exportBtn, &QPushButton::clicked, &dlg, [&]()
   {
-    const QString path = QFileDialog::getSaveFileName(
+    const QString path = PaleoFileDialog::getSaveFileName(
         parent, QObject::tr("导出体积报告"), QString(), QObject::tr("CSV (*.csv)"));
     if (path.isEmpty())
       return;

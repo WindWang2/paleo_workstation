@@ -572,3 +572,17 @@ void PaleoTaskService::clearFinished()
     }
   emit tasksChanged();
 }
+
+// ITaskDispatcher（PR-1.2）：接口锚点析构，保证 vtable 只在运行时库内生成一份。
+ITaskDispatcher::~ITaskDispatcher() = default;
+
+void PaleoTaskService::cancelTask(PaleoTask *task)
+{
+  if (task)
+    task->requestCancel();
+}
+
+bool PaleoTaskService::isBusy() const
+{
+  return runningCount() > 0;
+}

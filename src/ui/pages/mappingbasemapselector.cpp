@@ -2,7 +2,7 @@
 #include "mappingbasemapselector.h"
 #include "mappingworkbenchpage.h"
 #include "mappingeditbasis.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../../workflow/mappingworkbench.h"
 #include "../../qgis/faciesmapboundary.h"
 #include <QComboBox>

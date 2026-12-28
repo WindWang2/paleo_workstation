@@ -8,7 +8,7 @@
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include "../notifications/paleonotify.h"
 #include <QDialog>  // 原经 <QMessageBox> 传递引入
 #include <QVBoxLayout>
@@ -549,13 +549,13 @@ void CurveConfigDialog::onRenameSelected()
   if (trkIdx < 0 || trkIdx >= m_tracks.size())
     return;
 
-  bool ok = false;
-  const QString currentTitle = m_tracks[trkIdx].title;
-  const QString newTitle = QInputDialog::getText(
-      this, tr("重命名井道"), tr("请输入井道名称:"), QLineEdit::Normal, currentTitle, &ok);
-  if (ok && !newTitle.trimmed().isEmpty())
+  PaleoPrompt::TextOptions opt;
+  opt.text = m_tracks[trkIdx].title;
+  opt.acceptText = tr("重命名");
+  const auto entered = PaleoPrompt::getText(this, tr("重命名井道"), tr("请输入井道名称:"), opt);
+  if (entered && !entered->trimmed().isEmpty())
   {
-    renameTrack(trkIdx, newTitle);
+    renameTrack(trkIdx, *entered);
   }
 }
 
@@ -635,12 +635,12 @@ void CurveConfigDialog::onCombineSelected()
     return;
   }
 
-  bool ok = false;
-  const QString defaultTitle = tr("组合道: %1").arg(curveNames.join(QLatin1String("+")));
-  const QString title = QInputDialog::getText(
-      this, tr("合并曲线道"), tr("请输入新建曲线道的名称:"), QLineEdit::Normal, defaultTitle, &ok);
-  if (!ok || title.trimmed().isEmpty())
+  PaleoPrompt::TextOptions opt;
+  opt.text = tr("组合道: %1").arg(curveNames.join(QLatin1String("+")));
+  const auto entered = PaleoPrompt::getText(this, tr("合并曲线道"), tr("请输入新建曲线道的名称:"), opt);
+  if (!entered || entered->trimmed().isEmpty())
     return;
+  const QString title = *entered;
 
   combineCurves(indices, title.trimmed());
 }

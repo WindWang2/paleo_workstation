@@ -75,14 +75,14 @@ add_library(paleo_ui_shell_obj OBJECT
   src/ui/paleomainwindow_docks.cpp               # 壳构建：中央面与 dock 族（方向83）
   src/ui/paleomainwindow_status.cpp              # 状态栏族（方向83）
   src/ui/paleomainwindow_errorhub.cpp            # 错误呈现域（方向64/83）
-  src/ui/paleomainwindow_ribbon.cpp              # ribbon 骨架与面板菜单（方向83）
+  src/ui/paleomainwindow_menus.cpp              # ribbon 骨架与面板菜单（方向83）
   src/ui/paleomainwindow_shortcuts.cpp           # 页快捷键注册（方向63/83）
   src/ui/paleomainwindow_pages.cpp               # 页切换域（方向83）
   src/ui/paleomainwindow_project.cpp             # 工程打开/导入编排入口（方向83）
   src/ui/paleomainwindow_undogroup.cpp           # #748 主窗口撤销组
   src/ui/paleomainwindow_unsaved.cpp             # 未保存编辑收口
   src/ui/paleostartupscreen.cpp
-  src/ui/ribbonpanels.cpp                        # W4 ribbon 命令组构建迁出
+  src/ui/chrome/contexttoolbaractions.cpp                        # W4 ribbon 命令组构建迁出
   src/ui/workspacefocus.cpp
 )
 target_include_directories(paleo_ui_shell_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)

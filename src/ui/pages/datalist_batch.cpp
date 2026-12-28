@@ -25,7 +25,7 @@
 #include <QDesktopServices>
 #include <QDialog>
 #include <QFileInfo>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLineEdit>
 #include <QMenu>
 #include <QTableWidget>
@@ -413,13 +413,13 @@ void DataListPanel::batchAddTag()
   const QSet<QString> ids = currentAssetSelection();
   if (ids.isEmpty() || !m_ctx.valid())
     return;
-  bool ok = false;
-  const QString tag = QInputDialog::getText(this, tr("打标签"),
-                                            tr("标签名（选中 %1 个资产）:")
-                                                .arg(ids.size()),
-                                            QLineEdit::Normal, QString(), &ok);
-  if (!ok)
+  PaleoPrompt::TextOptions opt;
+  opt.allowEmpty = true; // 与原 QInputDialog 一致：确认空标签仍交给批量服务判定
+  const auto entered = PaleoPrompt::getText(this, tr("打标签"),
+                                            tr("标签名（选中 %1 个资产）:").arg(ids.size()), opt);
+  if (!entered)
     return;
+  const QString tag = *entered;
   // P1-W4：预写 store + N 次落盘已移除——服务先保存前态、单次侧车提交，
   // 回执确认后再报成功与「可撤销」。
   const paleo::dataops::BatchReceipt r =

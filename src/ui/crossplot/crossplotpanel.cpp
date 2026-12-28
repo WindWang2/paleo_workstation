@@ -1,6 +1,6 @@
 // 层：视图
 #include "crossplotpanel.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>

@@ -2,7 +2,7 @@
 #include "vdbexchangeworkflow.h"
 
 #include "../catalog/datacatalog.h"
-#include "../services/paleotaskservice.h"
+#include "../services/paleotask.h"
 #include "../services/projectdata.h"
 #include "../services/vdbtransferstore.h"
 #include "../workflow/folderimport.h"
@@ -59,7 +59,9 @@ void VdbExchangeWorkflow::importStaged(qint64 jobId) {
       row.resourceId = file.resource.resourceId; row.transferId = file.transferId;
       row.outcome = VdbDownloadOutcome::Failed;
       row.message = tr("工程里没有井 %1，先下载它的井头信息").arg(file.wellName);
-      job->results.append(row); settleTransfer(file.transferId, VdbTransferStage::Failed, "WellMissing", row.message);
+      job->results.append(row);
+      job->batch.setPhase(file.resource.resourceId, VdbBatchPhase::Failed, row.message);
+      settleTransfer(file.transferId, VdbTransferStage::Failed, "WellMissing", row.message);
     } else ready.append(file);
   }
   job->staged = ready;
@@ -72,8 +74,10 @@ void VdbExchangeWorkflow::importStaged(qint64 jobId) {
     paths.append(file.path); overrides.insert(file.path, file.importType);
     // 井头表的坐标系随表交给导入器：工程有坐标系时，导入器要求井口表声明来源（#664）。
     if (file.importType == "well_head" && !file.crs.isEmpty()) tableMappings.insert(file.path, {{"crs", file.crs}});
+    job->batch.setPhase(file.resource.resourceId, VdbBatchPhase::Importing, {});
     settleTransfer(file.transferId, VdbTransferStage::Importing, {}, {});
   }
+  if (!m_destroying) emit downloadBatchProgress(job->batch.snapshot());
   const auto alive = QPointer<VdbExchangeWorkflow>(this);
   const auto project = QPointer<ProjectDataFacade>(m_project);
   const auto catalog = QPointer<DataCatalog>(m_catalog);
@@ -101,12 +105,16 @@ void VdbExchangeWorkflow::importStaged(qint64 jobId) {
         result.errorType = "Import";
         settleTransfer(file.transferId, result.outcome == VdbDownloadOutcome::Cancelled
                          ? VdbTransferStage::Cancelled : VdbTransferStage::Failed, "Import", result.message);
+        job->batch.setPhase(file.resource.resourceId,
+                            result.outcome == VdbDownloadOutcome::Cancelled ? VdbBatchPhase::Cancelled : VdbBatchPhase::Failed,
+                            result.message);
         job->results.append(result); continue;
       }
       const auto &row = found.value();
       if (row.outcome != FolderRowResult::Outcome::Imported) {
         result.outcome = VdbDownloadOutcome::Failed; result.message = row.message; result.errorType = "Import";
         settleTransfer(file.transferId, VdbTransferStage::Failed, "Import", row.message);
+        job->batch.setPhase(file.resource.resourceId, VdbBatchPhase::Failed, row.message);
         job->results.append(result); continue;
       }
       const auto version = m_catalog->currentVersion(row.assetId); QString publicationError;
@@ -119,6 +127,7 @@ void VdbExchangeWorkflow::importStaged(qint64 jobId) {
         result.message = publicationError.isEmpty() ? tr("找不到导入版本") : publicationError;
         result.errorType = "Publication";
         settleTransfer(file.transferId, VdbTransferStage::Failed, "Publication", result.message);
+        job->batch.setPhase(file.resource.resourceId, VdbBatchPhase::Failed, result.message);
         if (job->task) job->task->failPublication(result.message);
         job->results.append(result); continue;
       }
@@ -130,6 +139,8 @@ void VdbExchangeWorkflow::importStaged(qint64 jobId) {
           result.wellId = well.id;
       settleTransfer(file.transferId, result.outcome == VdbDownloadOutcome::AlreadyInProject
                    ? VdbTransferStage::AlreadyInProject : VdbTransferStage::Imported, {}, {});
+      job->batch.setPhase(file.resource.resourceId, VdbBatchPhase::Succeeded,
+                          result.outcome == VdbDownloadOutcome::AlreadyInProject ? tr("工程中已存在") : QString());
       m_store->update(file.transferId, [this, result, file](VdbTransferRecord &record) {
         record.assetId = result.assetId; record.versionId = result.versionId; record.wellId = result.wellId;
         record.stagingPath = QDir(m_catalog->projectDir()).relativeFilePath(file.path);

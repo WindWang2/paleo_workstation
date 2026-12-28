@@ -1,6 +1,6 @@
 // 层：视图
 #include "vdbdownloadpage.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "vdbdatasettree.h"
 #include "vdbwidgets.h"
 

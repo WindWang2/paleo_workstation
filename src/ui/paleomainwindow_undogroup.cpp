@@ -57,6 +57,7 @@
 #include "services/previewdoc.h"
 #include "services/workspace/viewdescriptor.h"
 #include "ui/paleotheme.h"
+#include "services/paleotaskservice.h" // officeHooks.taskService（QPointer<PaleoTaskService>）赋值需要完整类型
 #include <QLabel>
 #include <QPushButton>
 #include <QTreeWidget>

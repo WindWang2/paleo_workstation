@@ -2,7 +2,7 @@
 #pragma once
 #include "wellsectionscene.h"
 
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 
 #include <QColor>
 

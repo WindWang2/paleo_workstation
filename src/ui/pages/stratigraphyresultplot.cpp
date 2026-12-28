@@ -1,6 +1,6 @@
 // 层：视图
 #include "stratigraphyresultplot.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <algorithm>

@@ -4,7 +4,7 @@
 #include "../../ai/chat/chatmessage.h"
 #include "../../ai/chat/chatsessionindex.h"
 #include "../../workflow/aiconversationpresentation.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QHash>
 #include <QString>
 #include <QVector>

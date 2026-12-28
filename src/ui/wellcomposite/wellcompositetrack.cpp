@@ -1,6 +1,6 @@
 // 层：视图
 // token 例外：DESIGN 地质文档纸面例外：岩性/地层/曲线域配色、纸面纹理与数据标注，保持导出一致；标准纸面中性色已转 Light token。（tools/ui-token-exceptions.json 精确计数）。
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "wellcompositetrack.h"
 
 namespace WellComposite

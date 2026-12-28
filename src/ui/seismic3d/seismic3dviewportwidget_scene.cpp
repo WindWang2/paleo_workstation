@@ -4,7 +4,7 @@
 #include "seismic3dviewportwidget.h"
 #include <QKeyEvent>
 #include <QPainter>
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

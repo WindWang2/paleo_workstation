@@ -18,7 +18,7 @@ using namespace paleo::datapreview_detail;
 #include "../../services/previewdoc.h"    // 唯一数据门面——解析/解码/SHA/PDF 编排全经它（W1）
 #include "../../services/welllogset.h"    // 井曲线并集（综合柱状图；只读 ~C 头）
 #include "../../workflow/wellsectionworkflow.h" // 岩性道：解释岩性 / 岩屑录井
-#include "../../services/paleotaskservice.h" // PaleoTask 进度/取消（地震转码区）
+#include "../../services/paleotask.h" // PaleoTask 进度/取消（地震转码区）
 #include "../seismic3d/seismic3dviewpanel.h"
 #include "../seismicsection/seismicsectioncanvas.h"
 #include "../wellcomposite/wellcompositepanel.h"

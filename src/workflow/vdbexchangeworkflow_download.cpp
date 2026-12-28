@@ -3,7 +3,7 @@
 
 #include "../io/lasparser.h"
 #include "../io/vdbwellrecords.h"
-#include "../services/paleotaskservice.h"
+#include "../services/paleotask.h"
 #include "../services/projectdata.h"
 #include "../services/vdbgateway.h"
 #include "../services/vdbtransferstore.h"

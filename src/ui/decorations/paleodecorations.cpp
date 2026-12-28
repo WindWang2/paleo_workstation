@@ -1,6 +1,6 @@
 // 层：视图
 #include "paleodecorations.h"
-#include "../paleotheme.h" // 画布装饰取色（显式 Light：见各 render 注释）
+#include "../paleotheme_tokens.h" // 画布装饰取色（显式 Light：见各 render 注释）
 #include "../../domain/faciescatalog.h"
 #include "../../domain/facieshierarchy.h"
 #include "../../qgis/faciesmaplegend.h"

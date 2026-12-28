@@ -1,7 +1,7 @@
 // 层：视图
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "symbolpickerpanel.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 #include "../../qgis/geopatterns.h"
 

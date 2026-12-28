@@ -1,5 +1,5 @@
 // 层：视图
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "ui/common/screenfit.h"
 #include "sectionsetupdialog.h"
 #include <QComboBox>

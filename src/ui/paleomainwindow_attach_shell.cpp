@@ -570,18 +570,19 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
 
 void PaleoMainWindow::attachMapBookSurface()
 {
-  if (!m_taskSvc || m_mapBookDock) return;
+  if (!m_taskSvc || m_mapBookPanel) return;
   m_mapBookPanel = new PaleoMapBookPanel(this);
   m_mapBookPanel->setObjectName(QStringLiteral("mapBookPanel"));
   if (m_canvasCtl) m_mapBookPanel->setMapCanvas(m_canvasCtl->canvasWidget());
-  m_mapBookDock = new QDockWidget(tr("地图册"), this);
-  m_mapBookDock->setObjectName(QStringLiteral("mapBookDock"));
-  m_mapBookDock->setWidget(m_mapBookPanel);
-  connect(m_mapBookPanel, &PaleoMapBookPanel::canvasVisibilityRequested,
-          m_mapBookDock, &QDockWidget::setVisible);
-  addDockWidget(Qt::RightDockWidgetArea, m_mapBookDock);
-  if (m_rightDock) tabifyDockWidget(m_rightDock, m_mapBookDock);
-  m_mapBookDock->hide();
+  m_mapBookPanel->hide();
+  connect(m_mapBookPanel, &PaleoMapBookPanel::canvasVisibilityRequested, this,
+          [this](bool visible) {
+            if (!m_workspaceDocuments) return;
+            if (visible)
+              m_workspaceDocuments->openDocument(QStringLiteral("mapBookDock"));
+            else
+              m_workspaceDocuments->closeDocument(QStringLiteral("mapBookDock"), false);
+          });
   m_mapBookCtl = new PaleoMapBookController(m_mapBookPanel, m_taskSvc, this);
   m_mapBookCtl->setObjectName(QStringLiteral("mapBookController"));
   m_mapBookCtl->setProjectProvider([this]() -> QObject * {
@@ -613,7 +614,7 @@ void PaleoMainWindow::attachMapBookSurface()
   mapBookAct->setToolTip(tr("按网格分幅批量导出地图册"));
   mapBookAct->setWhatsThis(tr("按网格分幅批量导出地图册"));
   connect(mapBookAct, &QAction::triggered, this, [this] {
-    if (!m_mapBookDock || !m_mapBookPanel) return;
+    if (!m_mapBookPanel) return;
     if (!m_mapBookCtl->busy() && !m_mapBookPanel->area().valid() && m_canvasCtl &&
         m_canvasCtl->canvas())
     {
@@ -627,8 +628,9 @@ void PaleoMainWindow::attachMapBookSurface()
         !m_projectSvc->projectPath().isEmpty())
       m_mapBookPanel->setOutputDir(QDir(QFileInfo(m_projectSvc->projectPath()).absolutePath())
                                        .filePath(QStringLiteral("exports/mapbook")));
-    // P1：地图册作为工作台标签打开，不再弹出旧式独立 dock。
-    WorkspaceDockDocuments::open(this, m_mapBookDock);
+    // P1/PR-0.4：地图册直接作为工作台标签打开，彻底退场旧 QDockWidget。
+    if (m_workspaceDocuments)
+      m_workspaceDocuments->openDocument(QStringLiteral("mapBookDock"));
   });
 }
 

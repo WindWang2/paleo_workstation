@@ -80,8 +80,8 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
     m_seismicOpenTask->requestCancel();
   const auto seismicViewWaiting = [this, includeLargeVolumes] {
     const bool sectionWaiting = m_seismicSectionDock && m_seismicSectionDock->isVisible() && !m_seismicSectionDock->volume();
-    const bool view3dWaiting = m_seismic3dDock && m_seismic3dDock->isVisible() && m_seismic3dPanel && !m_seismic3dPanel->volume();
-    return includeLargeVolumes || sectionWaiting || view3dWaiting;
+    const auto *p3 = m_seismic3dPanel; const auto *docs = m_workspaceDocuments;
+    return includeLargeVolumes || sectionWaiting || (p3 && !p3->volume() && (p3->isVisible() || (docs && docs->isDocumentVisible("seismic3dDock"))));
   };
   if (!selection.error.isEmpty() || (pinned && !selection.context->targetVolume)) {
     if (seismicViewWaiting() && statusBar()) {

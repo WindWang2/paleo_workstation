@@ -40,7 +40,6 @@
 #include "ui/workspace/officedocumentview.h"
 #include "ui/workspace/stratigraphycorrview.h"
 #include "ui/workspace/viewoutlinehost.h"
-#include "ui/workspace/workspacecontextbar.h"
 #include "ui/workspace/workspaceinspectorpanel.h"
 #include "ui/workspacedockdocuments.h"
 #include "workflow/commanddispatcher.h"
@@ -248,7 +247,8 @@ private slots:
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
     auto *docs = win.findChild<WorkspaceDockDocuments *>();
-    auto *ctxBar = win.findChild<WorkspaceContextBar *>(QStringLiteral("workspaceContextBar"));
+    QVERIFY(!win.findChild<QWidget *>(QStringLiteral("workspaceContextBar")));
+    auto *ctxBar = win.workbenchShell() ? win.workbenchShell()->contextToolbar() : nullptr;
     QVERIFY(docs && ctxBar);
 
     docs->adoptDocument(QStringLiteral("preview:my_well_report.pdf"), new QWidget(&win),

@@ -12,7 +12,6 @@
 #include "workspace/openviewspanel.h"
 #include "workspace/viewinteractionbanner.h"
 #include "workspace/viewoutlinehost.h"
-#include "workspace/workspacecontextbar.h"
 #include "workspacelayoutscope.h"
 #include "workspacedocumentcaptions.h"
 #include "workspacedockdocuments.h"
@@ -675,15 +674,11 @@ void PaleoMainWindow::buildPageDocks()
   m_wellSectionDock->setUserWantsVisible(false);
   m_wellSectionDock->setProgrammaticVisible(false);
 
-  // ---- seismic 3D viewport dock ----
-  m_seismic3dDock = new QDockWidget(tr("三维地震视口 (3D)"), this);
-  m_seismic3dDock->setObjectName(QStringLiteral("seismic3dDock"));
-  m_seismic3dDock->setProperty("workspaceAllowFloatingPromotion", false); // W1-1: floating reparent resets the GL camera.
-  m_seismic3dPanel = new seismic::Seismic3DViewPanel(m_seismic3dDock);
+  // ---- seismic 3D viewport (workbench tab, no legacy QDockWidget) ----
+  m_seismic3dPanel = new seismic::Seismic3DViewPanel(this);
   m_seismic3dPanel->setObjectName(QStringLiteral("seismic3dPanel"));
-  m_seismic3dDock->setWidget(m_seismic3dPanel);
-  addDockWidget(Qt::RightDockWidgetArea, m_seismic3dDock);
-  m_seismic3dDock->hide();
+  m_seismic3dPanel->setProperty("workspaceAllowFloatingPromotion", false); // W1-1: floating reparent resets the GL camera.
+  m_seismic3dPanel->hide();
 
   // ---- web shell dock (goal/webui-host): embed already-built web services.
   // Hidden by default; the WebViewPanel inside is lazily constructed on first
@@ -792,10 +787,6 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
       syncSeismicVolumeToDocks(true); // 用户明确点击：允许加载 >2GB 体
   });
   installWorkspaceFocus(this, m_visualizationTabs, visualLayout);
-  m_workspaceContextBar = new WorkspaceContextBar(visualizations);
-  if (m_subIntervalSelectorBar)
-    m_workspaceContextBar->setStratigraphicBar(m_subIntervalSelectorBar);
-  visualLayout->addWidget(m_workspaceContextBar);
   connect(m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this,
           [this](const QString &) { syncWorkspaceContextBar(); });
   connect(m_visualizationTabs, &QTabBar::currentChanged, this,

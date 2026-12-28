@@ -50,8 +50,6 @@ void PaleoMainWindow::attachFaults(paleo::fault::FaultInterpretationController *
                 PaleoNotify::warning(this, tr("三维断层导入失败"), msg);
                 return;
             }
-            if (!m_seismic3dPanel && m_seismic3dDock)
-                m_seismic3dPanel = m_seismic3dDock->findChild<seismic::Seismic3DViewPanel *>();
             if (!m_seismic3dPanel) {
                 PaleoNotify::warning(this, tr("三维视口不可用"), tr("未找到三维地震视口面板"));
                 return;
@@ -67,8 +65,8 @@ void PaleoMainWindow::attachFaults(paleo::fault::FaultInterpretationController *
                              : (loaded.surveyName.isEmpty()
                                     ? loaded.faultName
                                     : QStringLiteral("%1 · %2").arg(loaded.faultName, loaded.surveyName));
-            if (m_seismic3dDock)
-                WorkspaceDockDocuments::open(this, m_seismic3dDock);
+            if (m_workspaceDocuments)
+                m_workspaceDocuments->openDocument(QStringLiteral("seismic3dDock"));
             m_seismic3dPanel->showWorldFaultSurface(seismic::makeFaultSceneMesh(loaded.mesh, opts));
             if (loadedList.size() > 1) {
                 PaleoNotify::information(

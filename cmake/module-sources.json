@@ -1982,8 +1982,6 @@
         "src/ui/workspace/viewinteractionbanner.h",
         "src/ui/workspace/viewoutlinehost.cpp",
         "src/ui/workspace/viewoutlinehost.h",
-        "src/ui/workspace/workspacecontextbar.cpp",
-        "src/ui/workspace/workspacecontextbar.h",
         "src/ui/workspace/workspacefloatingwindow.cpp",
         "src/ui/workspace/workspacefloatingwindow.h",
         "src/ui/workspace/workspaceinspectorpanel.cpp",

@@ -3,6 +3,7 @@
 
 #include "domain/paleoexport.h"
 #include "domain/workspace/viewlinkageevent.h"
+#include "ui/chrome/workbenchinspector.h"
 
 #include <QHash>
 #include <QPointer>
@@ -19,7 +20,8 @@ class QVBoxLayout;
 //   1. Identity summary (title + muted guidance)
 //   2. High-frequency active view & geological selection properties
 //   3. Collapsible "更多详情与核验" section (default collapsed)
-class PALEO_DOMAIN_UI_WELLS_EXPORT WorkspaceInspectorPanel : public QWidget {
+class PALEO_DOMAIN_UI_WELLS_EXPORT WorkspaceInspectorPanel : public QWidget,
+                                                             public paleo::chrome::IInspectorProvider {
   Q_OBJECT
 public:
   explicit WorkspaceInspectorPanel(QWidget *parent = nullptr);
@@ -34,6 +36,9 @@ public:
   QString activeViewTypeId() const { return m_activeViewTypeId; }
 
   bool isMoreExpanded() const;
+  QWidget *inspectorWidget() override { return this; }
+  QString title() const override { return summaryTitle(); }
+
   QString summaryTitle() const;
   QString viewValueText() const;
   QString horizonValueText() const;

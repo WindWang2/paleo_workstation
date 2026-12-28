@@ -206,9 +206,18 @@ void WorkbenchInspector::setViewsWidget(QWidget *widget) {
     replaceSingleChild(m_viewsLay, m_viewsWidget, widget, m_tabs->widget(ViewsTab));
 }
 
+IInspectorProvider::~IInspectorProvider() = default;
+
 void WorkbenchInspector::setPropertiesWidget(QWidget *widget) {
   if (m_propsLay && m_tabs)
     replaceSingleChild(m_propsLay, m_propsWidget, widget, m_tabs->widget(PropertiesTab));
+}
+
+void WorkbenchInspector::setInspectorProvider(IInspectorProvider *provider) {
+  m_inspectorProvider = provider;
+  setPropertiesWidget(provider ? provider->inspectorWidget() : nullptr);
+  if (provider && !provider->title().isEmpty())
+    setTitleText(provider->title());
 }
 
 void WorkbenchInspector::setTaskParamsWidget(QWidget *widget) {

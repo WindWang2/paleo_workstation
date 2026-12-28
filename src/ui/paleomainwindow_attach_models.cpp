@@ -107,17 +107,12 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
 {
   if (wf)
     m_faciesMappingWf = wf;
-  if (m_faciesMappingDock)
+  if (m_faciesMappingPanel)
     return;
 
   m_faciesMappingPanel = new FaciesMappingPanel(this);
-  m_faciesMappingDock = new QDockWidget(tr("相图合成"), this);
-  m_faciesMappingDock->setObjectName(QStringLiteral("faciesMappingDock"));
-  m_faciesMappingDock->setWidget(m_faciesMappingPanel);
-  addDockWidget(Qt::RightDockWidgetArea, m_faciesMappingDock);
-  if (m_rightDock)
-    tabifyDockWidget(m_rightDock, m_faciesMappingDock);
-  m_faciesMappingDock->hide();
+  m_faciesMappingPanel->setObjectName(QStringLiteral("faciesMappingPanel"));
+  m_faciesMappingPanel->hide();
 
   connect(m_faciesMappingPanel, &FaciesMappingPanel::cancelRequested, this, [this]() {
     faciesMappingRun()->runner.requestCancel();
@@ -373,17 +368,12 @@ void PaleoMainWindow::attachPropertyModel(PropertyModelWorkflow *wf,
 {
   m_propModelWf = wf;
   m_propModelFaults = faults;
-  if (m_propModelDock)
+  if (m_propModelPanel)
     return;
 
   m_propModelPanel = new PropertyModelPanel(this);
-  m_propModelDock = new QDockWidget(tr("属性建模"), this);
-  m_propModelDock->setObjectName(QStringLiteral("propertyModelDock"));
-  m_propModelDock->setWidget(m_propModelPanel);
-  addDockWidget(Qt::RightDockWidgetArea, m_propModelDock);
-  if (m_rightDock)
-    tabifyDockWidget(m_rightDock, m_propModelDock);
-  m_propModelDock->hide();
+  m_propModelPanel->setObjectName(QStringLiteral("propertyModelPanel"));
+  m_propModelPanel->hide();
 
   connect(m_propModelPanel, &PropertyModelPanel::cancelRequested, this, [this]() {
     m_propModelCancel = true;
@@ -400,10 +390,10 @@ void PaleoMainWindow::attachPropertyModel(PropertyModelWorkflow *wf,
   connect(m_propModelPanel, &PropertyModelPanel::buildRequested, this,
           [this](const QString &top, const QString &bot, const QString &curve, int nLayers,
                  int aggregator, double idwPower, double overlayAlpha) {
-            if (m_propModelDock)
+            if (m_workspaceDocuments)
             {
-              // P1：属性建模作为工作台标签打开，不再弹出旧式独立 dock。
-              WorkspaceDockDocuments::open(this, m_propModelDock);
+              // P1/PR-0.4：属性建模直接作为工作台标签打开，彻底退场旧 QDockWidget。
+              m_workspaceDocuments->openDocument(QStringLiteral("propertyModelDock"));
             }
             if (!m_propModelWf || m_propModelRunning || !m_propModelPanel)
               return;
@@ -626,9 +616,6 @@ void PaleoMainWindow::finishPropertyModelRun(double overlayAlpha)
     return;
 
   seismic::Seismic3DViewPanel *panel3d = m_seismic3dPanel;
-  // #411：dock->widget() 是 DockScrollArea 包装，直 cast 恒 null——向里找真面板。
-  if (!panel3d && m_seismic3dDock)
-    panel3d = m_seismic3dDock->findChild<seismic::Seismic3DViewPanel *>();
   seismic::Seismic3DViewportWidget *vp = panel3d ? panel3d->viewport() : nullptr;
   seismic::SeismicSectionCanvas *canvas =
       m_seismicSectionDock ? m_seismicSectionDock->canvas() : nullptr;
@@ -723,8 +710,6 @@ void PaleoMainWindow::showAttributeVolumeIn3D(
     return;
   }
   seismic::Seismic3DViewPanel *panel3d = m_seismic3dPanel;
-  if (!panel3d && m_seismic3dDock)
-    panel3d = m_seismic3dDock->findChild<seismic::Seismic3DViewPanel *>(); // #411：同 519——widget() 是 DockScrollArea
   seismic::Seismic3DViewportWidget *vp = panel3d ? panel3d->viewport() : nullptr;
   if (!vp)
   {

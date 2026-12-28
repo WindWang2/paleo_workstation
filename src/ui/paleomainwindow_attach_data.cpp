@@ -473,8 +473,8 @@ void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &v
     setProperty("paleo.seismicTargetAsset", assetId);
     syncSeismicVolumeToDocks(true);
     setProperty("paleo.seismicTargetAsset", QVariant());
-    if (m_seismic3dDock)
-      WorkspaceDockDocuments::open(this, m_seismic3dDock);
+    if (m_workspaceDocuments)
+      m_workspaceDocuments->openDocument(QStringLiteral("seismic3dDock"));
     return;
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kSeismicSection)) {

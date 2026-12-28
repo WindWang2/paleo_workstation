@@ -41,6 +41,8 @@ public:
   bool isEditToolsVisible() const;
   bool isEditing() const { return m_editing; }
   bool isViewToolsVisible() const;
+  QString activeViewTypeId() const { return m_viewTypeId; }
+  paleo::workspace::LinkageChannel linkageChannel() const { return m_channel; }
   QList<QAction *> surfaceActions() const { return m_actions; }
   QList<QAction *> editModeOnlyActions() const { return m_editOnlyActions; }
 

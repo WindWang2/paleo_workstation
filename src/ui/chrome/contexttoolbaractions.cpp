@@ -226,8 +226,8 @@ void PaleoMainWindow::bindSeismicViewCommands()
 {
   bindCommand(QStringLiteral("view.seismic3d"), [this](const QVariantMap &) {
     syncSeismicVolumeToDocks(true);
-    if (!m_seismic3dDock) return;
-    WorkspaceDockDocuments::open(this, m_seismic3dDock);
+    if (!m_seismic3dPanel || !m_workspaceDocuments) return;
+    m_workspaceDocuments->openDocument(QStringLiteral("seismic3dDock"));
     if (m_seismic3dPanel && m_seismic3dPanel->viewport()) {
       m_seismic3dPanel->viewport()->fitToBounds();
       m_seismic3dPanel->viewport()->update();

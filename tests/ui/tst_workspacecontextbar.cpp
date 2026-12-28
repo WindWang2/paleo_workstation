@@ -1,12 +1,14 @@
 // 层：测试壳
 #include <QtTest>
 
+#include "../../src/ui/chrome/workbenchcontexttoolbar.h"
+#include "../../src/ui/chrome/workbenchinspector.h"
 #include "../../src/ui/host/ipaleoview.h"
 #include "../../src/ui/host/viewregistry.h"
 #include "../../src/ui/paleotheme.h"
 #include "../../src/ui/workspace/builtinviewfactories.h"
 #include "../../src/ui/workspace/viewinteractionbanner.h"
-#include "../../src/ui/workspace/workspacecontextbar.h"
+#include "../../src/ui/workspace/workspaceinspectorpanel.h"
 #include "../../src/ui/workspacedockdocuments.h"
 
 #include <QLabel>
@@ -89,56 +91,67 @@ private slots:
     QVERIFY(!banner.stopButton()->isEnabled());
   }
 
-  void testWorkspaceContextBarVisibilityAndToolCaching() {
+  void testWorkbenchContextToolbarVisibilityAndToolCaching() {
     QWidget window;
     auto *layout = new QVBoxLayout(&window);
-    WorkspaceContextBar bar(&window);
+    paleo::chrome::WorkbenchContextToolbar bar(&window);
     layout->addWidget(&bar);
 
     auto *stratBar = new QWidget(&window);
     stratBar->setObjectName(QStringLiteral("mockStratBar"));
-    bar.setStratigraphicBar(stratBar);
+    bar.setStratigraphicWidget(stratBar);
 
-    auto *badge = bar.findChild<QLabel *>(QStringLiteral("workspaceContextViewBadge"));
-    auto *pill = bar.findChild<QLabel *>(QStringLiteral("workspaceEditModePill"));
-    auto *toolsStack = bar.findChild<QStackedWidget *>(QStringLiteral("workspaceContextToolsStack"));
-    QVERIFY(badge && pill && toolsStack);
+    // 2D map default: spatial slot visible.
+    bar.setViewContext(QStringLiteral("compose"), QString::fromLatin1(ViewTypeIds::kMap2D), true);
+    QCOMPARE(bar.activeViewTypeId(), QString::fromLatin1(ViewTypeIds::kMap2D));
+    QVERIFY(bar.isSpatialSlotVisible());
 
-    // 2D map default: empty view label, stratigraphic bar shown, pill hidden.
-    bar.setActiveContext(QString::fromLatin1(ViewTypeIds::kMap2D), {}, true, false, nullptr);
-    QVERIFY(!bar.isHidden());
-    QVERIFY(bar.isStratigraphicBarVisible());
-    QVERIFY(badge->isHidden());
-    QVERIFY(pill->isHidden());
+    // Non-spatial doc view hides spatial slot.
+    bar.setViewContext(QStringLiteral("data"), QString::fromLatin1(ViewTypeIds::kOffice), false);
+    QCOMPARE(bar.activeViewTypeId(), QString::fromLatin1(ViewTypeIds::kOffice));
+    QVERIFY(!bar.isSpatialSlotVisible());
 
-    // Non-stratigraphic doc view without badge/tools/pill hides entire strip.
-    bar.setActiveContext(QString::fromLatin1(ViewTypeIds::kOffice), {}, false, false, nullptr);
-    QVERIFY(bar.isHidden());
+    // Edit & read-only state: read-only keeps the edit tools hidden even while editing.
+    bar.setViewContext(QStringLiteral("compose"), QString::fromLatin1(ViewTypeIds::kMap2D), true);
+    bar.setEditState(true, true);
+    QVERIFY(bar.isEditing());
+    QVERIFY(!bar.isEditToolsVisible());
+    bar.setEditState(true, false);
+    QVERIFY(bar.isEditing());
+    QVERIFY(bar.isEditToolsVisible());
+    bar.setEditState(false, false);
+    QVERIFY(!bar.isEditing());
 
-    // Read-only pill and editing pill.
-    bar.setProjectReadOnly(true);
-    QVERIFY(!bar.isHidden());
-    QVERIFY(!pill->isHidden());
-    QCOMPARE(pill->text(), QStringLiteral("只读"));
-
-    bar.setProjectReadOnly(false);
-    bar.setActiveContext(QString::fromLatin1(ViewTypeIds::kSeismicSection),
-                         QStringLiteral("地震剖面"), true, true, nullptr);
-    QVERIFY(!badge->isHidden());
-    QCOMPARE(badge->text(), QStringLiteral("地震剖面"));
-    QVERIFY(!pill->isHidden());
-    QCOMPARE(pill->text(), QStringLiteral("编辑中"));
+    // Linkage channel tracking.
+    bar.setLinkageChannel(LinkageChannel::B);
+    QCOMPARE(bar.linkageChannel(), LinkageChannel::B);
+    bar.setLinkageChannel(LinkageChannel::None);
+    QCOMPARE(bar.linkageChannel(), LinkageChannel::None);
 
     // Custom IPaleoView context tool widget is cached per viewInstanceId.
     ToolStubView viewA(QStringLiteral("sec-a"), QString::fromLatin1(ViewTypeIds::kSeismicSection), &window);
-    bar.setActiveContext(viewA.viewTypeId(), QStringLiteral("地震剖面"), true, false, &viewA);
+    bar.setActiveViewTools(viewA.viewTypeId(), &viewA);
     QCOMPARE(viewA.toolCreateCount, 1);
-    QVERIFY(!toolsStack->isHidden());
-    bar.setActiveContext(viewA.viewTypeId(), QStringLiteral("地震剖面"), true, false, &viewA);
+    QVERIFY(bar.isViewToolsVisible());
+    bar.setActiveViewTools(viewA.viewTypeId(), &viewA);
     QCOMPARE(viewA.toolCreateCount, 1);
 
     bar.clearCachedViewTools(viewA.viewInstanceId());
-    QVERIFY(toolsStack->isHidden());
+    QVERIFY(!bar.isViewToolsVisible());
+  }
+
+  void testWorkbenchInspectorProviderAdapter() {
+    QWidget window;
+    paleo::chrome::WorkbenchInspector inspector(&window);
+    auto *panel = new WorkspaceInspectorPanel(&window);
+    panel->setActiveViewContext(QString::fromLatin1(ViewTypeIds::kMap2D),
+                                QStringLiteral("二维地图"),
+                                QStringLiteral("m1"),
+                                LinkageChannel::A, 1, false);
+    inspector.setInspectorProvider(panel);
+    QCOMPARE(inspector.inspectorProvider(), static_cast<paleo::chrome::IInspectorProvider *>(panel));
+    QCOMPARE(panel->inspectorWidget(), static_cast<QWidget *>(panel));
+    QCOMPARE(panel->title(), panel->summaryTitle());
   }
 
   void testWorkspaceDockDocumentsDirtyAndReadOnly() {
@@ -210,42 +223,6 @@ private slots:
         {kAsset, QStringLiteral("d1"), {}, {}}, QStringLiteral("document"));
     QVERIFY(docPrimary.has_value());
     QCOMPARE(docPrimary->viewTypeId, QString::fromLatin1(ViewTypeIds::kOffice));
-  }
-
-  void testNonStratContextBarDoesNotStretchPills() {
-    QWidget window;
-    window.resize(1600, 120);
-    auto *layout = new QVBoxLayout(&window);
-    layout->setContentsMargins(0, 0, 0, 0);
-    WorkspaceContextBar bar(&window);
-    layout->addWidget(&bar);
-    auto *stratBar = new QWidget(&window);
-    bar.setStratigraphicBar(stratBar);
-    window.show();
-
-    bar.setLinkageChannel(LinkageChannel::None);
-    bar.setActiveContext(QString::fromLatin1(ViewTypeIds::kDashboard),
-                         QStringLiteral("工区看板"), false, false, nullptr);
-    QCoreApplication::processEvents();
-
-    auto *badge = bar.findChild<QLabel *>(QStringLiteral("workspaceContextViewBadge"));
-    auto *channel = bar.findChild<QWidget *>(QStringLiteral("workspaceContextChannelPill"));
-    QVERIFY(badge && channel);
-    QVERIFY(!badge->isHidden() && !channel->isHidden());
-    QVERIFY2(badge->width() < 260, qPrintable(QStringLiteral("badge stretched to %1px").arg(badge->width())));
-    QVERIFY2(channel->width() < 200, qPrintable(QStringLiteral("channel stretched to %1px").arg(channel->width())));
-    QVERIFY2(bar.height() <= PaleoTheme::tokens().spacingXl,
-             qPrintable(QStringLiteral("single-row context bar height %1px > %2px")
-                            .arg(bar.height())
-                            .arg(PaleoTheme::tokens().spacingXl)));
-
-    // Dynamic wrap signal from stratigraphic bar relaxes max height, then restores 32px cap.
-    bar.setActiveContext(QString::fromLatin1(ViewTypeIds::kMap2D), {}, true, false, nullptr);
-    QCOMPARE(bar.maximumHeight(), PaleoTheme::tokens().spacingXl);
-    stratBar->setProperty("paleo.wrapped", true);
-    QVERIFY(bar.maximumHeight() > PaleoTheme::tokens().spacingXl);
-    stratBar->setProperty("paleo.wrapped", false);
-    QCOMPARE(bar.maximumHeight(), PaleoTheme::tokens().spacingXl);
   }
 };
 

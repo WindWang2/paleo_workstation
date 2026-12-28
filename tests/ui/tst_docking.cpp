@@ -173,6 +173,31 @@ private slots:
     QVERIFY(host.viewState(QStringLiteral("view:b")).visible);
     QVERIFY(host.viewState(QStringLiteral("view:c")).floating);
 
+    // Legacy perspective XML containing retired dock names (bottomDock, mapBookDock,
+    // seismic3dDock, etc.) or legacy aliases restores cleanly without dropping valid views.
+    // ADS 默认压缩保存（qCompress），先解压成 XML 再注入旧 dock 名，最后按原格式压回。
+    const bool savedCompressed = !saved.startsWith("<?xml");
+    QByteArray legacyXml = savedCompressed ? qUncompress(saved) : saved;
+    QVERIFY(legacyXml.contains("QtAdvancedDockingSystem"));
+    const int insertAt = legacyXml.indexOf("<Widget Name=\"view.");
+    QVERIFY(insertAt > 0);
+    legacyXml.insert(
+        insertAt,
+        QByteArrayLiteral("<Widget Name=\"bottomDock\" Closed=\"0\"/>"
+                          "<Widget Name=\"workspaceInspectorDock\" Closed=\"0\"/>"
+                          "<Widget Name=\"faciesMappingDock\" Closed=\"0\"/>"
+                          "<Widget Name=\"propertyModelDock\" Closed=\"0\"/>"));
+    QVERIFY(legacyXml.contains("bottomDock"));
+    if (savedCompressed)
+      legacyXml = qCompress(legacyXml, 9);
+    host.resetLayoutToTabs();
+    QTest::qWait(30);
+    QVERIFY(host.restoreLayout(legacyXml));
+    QTest::qWait(30);
+    QVERIFY(host.viewState(QStringLiteral("view:a")).visible);
+    QVERIFY(host.viewState(QStringLiteral("view:b")).visible);
+    QVERIFY(host.viewState(QStringLiteral("view:c")).floating);
+
     // Corrupt bytes fail gracefully and never drop open views.
     QVERIFY(!host.restoreLayout(QByteArrayLiteral("not-an-ads-layout")));
     host.resetLayoutToTabs();

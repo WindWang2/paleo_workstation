@@ -26,7 +26,6 @@
 #include <QSplitter>
 #include <QToolButton>
 #include <QVBoxLayout>
-#include "ui/workspace/workspacecontextbar.h"
 #include "ui/workspace/workspaceinspectorpanel.h"
 #include "uienv_internal.h"
 #include "dialogs/projectmapsettingsdialog.h"
@@ -458,8 +457,6 @@ void PaleoMainWindow::installWorkbenchShellChrome()
       dock->hide();
   }
 
-  if (m_workspaceContextBar)
-    m_workspaceContextBar->setSuppressedByShell(true);
   if (m_centerStack)
     m_workbenchShell->setCenterWidget(m_centerStack);
   auto detachFromDock = [](QWidget *w) {
@@ -500,7 +497,7 @@ void PaleoMainWindow::installWorkbenchShellChrome()
   }
   if (m_inspectorPanel) {
     detachFromDock(m_inspectorPanel);
-    m_workbenchShell->inspector()->setPropertiesWidget(m_inspectorPanel);
+    m_workbenchShell->inspector()->setInspectorProvider(m_inspectorPanel);
   }
   if (auto *rightHost = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(
           this, QStringLiteral("rightPanelHost"))) {
@@ -620,11 +617,6 @@ void PaleoMainWindow::installWorkbenchShellChrome()
             if (auto *editTb = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar")))
               m_workbenchShell->contextToolbar()->setEditState(editTb->isEditing(), m_isProjectReadOnly);
             m_workbenchShell->syncCommandStates(makeWorkbenchBridge(this));
-          });
-  connect(m_workbenchShell->contextToolbar(), &paleo::chrome::WorkbenchContextToolbar::linkageChannelSelected,
-          this, [this](paleo::workspace::LinkageChannel ch) {
-            if (m_workspaceContextBar)
-              m_workspaceContextBar->selectLinkageChannel(ch);
           });
 
   refreshWorkbenchShellCommands();

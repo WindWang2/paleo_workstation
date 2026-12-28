@@ -39,7 +39,6 @@
 #include "workflow/datagraphworkflow.h"
 #include "workflow/wellsectionworkflow.h"
 #include "workspace/viewoutlinehost.h"
-#include "workspace/workspacecontextbar.h"
 #include "workspace/workspaceinspectorpanel.h"
 #include "workspace/workspacestatusbar.h"
 #include "workspace/compositeviewtab.h"
@@ -426,8 +425,10 @@ void PaleoMainWindow::updateUndoProjectGate(bool readOnly)
       undo->setReadOnly(readOnly);
   if (m_shellHooks)
     m_shellHooks->runReadOnlyHooks(readOnly);
-  if (m_workspaceContextBar)
-    m_workspaceContextBar->setProjectReadOnly(readOnly);
+  if (m_workbenchShell && m_workbenchShell->contextToolbar()) {
+    auto *ctxTb = m_workbenchShell->contextToolbar();
+    ctxTb->setEditState(ctxTb->isEditing(), readOnly);
+  }
 }
 
 paleo::host::ShellHookRegistry *PaleoMainWindow::shellHooks()
@@ -537,7 +538,7 @@ ActiveViewInfo classifyActiveView(const QString &docId, const QString &surface, 
 
 void PaleoMainWindow::syncWorkspaceContextBar()
 {
-  if (!m_workspaceContextBar)
+  if (!m_workbenchShell && !m_workspaceDocuments)
     return;
   using namespace paleo::workspace;
   QString docId, surface, docType;
@@ -651,8 +652,6 @@ void PaleoMainWindow::syncWorkspaceContextBar()
                             : 0;
   const QString effectiveLabel = viewLabel.isEmpty() ? tr("二维地图") : viewLabel;
 
-  m_workspaceContextBar->setProjectReadOnly(m_isProjectReadOnly);
-  m_workspaceContextBar->setLinkageChannel(activeChannel);
   paleo::workspace::IPaleoView *activeView = nullptr;
   if (m_workspaceDocuments) {
     QWidget *cur = m_workspaceDocuments->currentDocumentContent();
@@ -660,8 +659,6 @@ void PaleoMainWindow::syncWorkspaceContextBar()
       cur = comp->paneContent(comp->focusedPaneId());
     activeView = dynamic_cast<IPaleoView *>(cur);
   }
-  m_workspaceContextBar->setActiveContext(viewTypeId, viewLabel, showStrat, false,
-                                          m_workbenchShell ? nullptr : activeView);
   if (m_workbenchShell) {
     m_workbenchShell->contextToolbar()->setLinkageChannel(activeChannel);
     m_workbenchShell->contextToolbar()->setViewContext(m_currentPage, viewTypeId, showStrat);
@@ -688,8 +685,8 @@ void PaleoMainWindow::syncWorkspaceContextBar()
 
   if (m_statusController) {
     m_statusController->setActiveView(viewTypeId, activeInstanceId, activeChannel);
-    if (!m_workspaceContextBar->property("paleo.channelWired").toBool()) {
-      m_workspaceContextBar->setProperty("paleo.channelWired", true);
+    if (!property("paleo.channelWired").toBool()) {
+      setProperty("paleo.channelWired", true);
       const auto applyChannel = [this](LinkageChannel ch) {
         if (m_workspaceDocuments) {
           if (auto *comp = qobject_cast<CompositeViewTab *>(m_workspaceDocuments->currentDocumentContent())) {
@@ -713,10 +710,12 @@ void PaleoMainWindow::syncWorkspaceContextBar()
           }
         }
         if (auto *h = linkageHub()) h->setViewChannel(curId, ch);
-        if (m_workspaceContextBar) m_workspaceContextBar->setLinkageChannel(ch);
+        if (m_workbenchShell && m_workbenchShell->contextToolbar())
+          m_workbenchShell->contextToolbar()->setLinkageChannel(ch);
         if (m_statusController && m_statusController->channelPill()) m_statusController->channelPill()->setChannel(ch);
       };
-      connect(m_workspaceContextBar, &WorkspaceContextBar::linkageChannelSelected, this, applyChannel);
+      if (m_workbenchShell && m_workbenchShell->contextToolbar())
+        connect(m_workbenchShell->contextToolbar(), &paleo::chrome::WorkbenchContextToolbar::linkageChannelSelected, this, applyChannel);
       connect(m_statusController, &WorkspaceStatusBarController::activeChannelSelected, this, applyChannel);
     }
   }
@@ -810,10 +809,6 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
   });
   connect(tab, &CompositeViewTab::focusedPaneChanged, this,
           [this, tab](const QString &paneId, const QString &viewTypeId, const QString &title, LinkageChannel ch) {
-    if (m_workspaceContextBar) {
-      m_workspaceContextBar->setLinkageChannel(ch);
-      m_workspaceContextBar->setActiveContext(viewTypeId, title, true, false, nullptr);
-    }
     if (m_workbenchShell) {
       const bool showSpatial =
           viewTypeId != QLatin1String(ViewTypeIds::kStratigraphyCorr) &&

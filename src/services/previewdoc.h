@@ -34,6 +34,7 @@ struct AreaWellChartQuery;
 struct CatalogEntity;
 struct CatalogVersion;
 struct TimeDepthTable;    // domain/wellrecords.h（timeDepthAt 出参）
+struct DeviationTable;    // domain/wellrecords.h（deviationAt 出参）
 struct WellHeadRecord;    // domain/wellrecords.h（wellHeadsAt 出参）
 struct WellTopRecord;     // domain/wellrecords.h（wellTopsAt 出参）
 
@@ -164,6 +165,8 @@ class PALEO_DOMAIN_SERVICES_EXPORT PreviewDocService : public QObject
     void wellTopsForLog(const QString &wellId, QVector<WellTopRecord> *out,
                         QStringList *warnings = nullptr, QHash<QString, double> *bases = nullptr) const;
     static bool timeDepthAt(const QString &absPath, TimeDepthTable *out,
+                            QString *error = nullptr);
+    static bool deviationAt(const QString &absPath, DeviationTable *out,
                             QString *error = nullptr);
 
     // ---- GeoJSON 门面（io/geojsonaffine 的视图侧出口）----

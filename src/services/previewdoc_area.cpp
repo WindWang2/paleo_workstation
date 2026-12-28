@@ -3,6 +3,8 @@
 #include "areawellchart.h"
 #include "../io/areamodel.h"
 #include "../domain/wellcompositemodel.h"
+#include "../domain/wellrecords.h"
+#include "../io/wellfileread.h"
 #include <paleo_data/service.h>
 #include <QFileInfo>
 #include <QHash>
@@ -198,4 +200,12 @@ bool PreviewDocService::wellCompositeForWell(const QString &areaPath, qlonglong 
     if(error)*error=QString::fromUtf8(detail);return false;
   }
   return readAreaWellChart(service,wellId,*out,error,{});
+}
+
+bool PreviewDocService::deviationAt(const QString &absPath, DeviationTable *out,
+                                    QString *error) {
+  DeviationTable table;
+  if (!readDeviation(absPath, table, error)) return false;
+  if (out) *out = std::move(table);
+  return true;
 }

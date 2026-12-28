@@ -22,3 +22,5 @@ bool readTimeDepth(const QString &path, TimeDepthTable &table,
                    QString *error = nullptr, QString *parseNote = nullptr);
 // parseNote：解析完成但零可用行（Petrel 整表拒收/全哨兵）时的首个诊断；
 // false 仅表示 IO 失败（error 承载）。
+bool readDeviation(const QString &path, DeviationTable &table,
+                   QString *error = nullptr, QString *parseNote = nullptr);

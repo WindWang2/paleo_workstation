@@ -246,6 +246,7 @@ QStringList supportedPreviewTypes()
   return { QObject::tr("well_log — 测井曲线（多曲线叠合/综合柱状图）"),
            QObject::tr("well_head — 井位表（信息卡 + 井位图）"),
            QObject::tr("well_stratification — 分层表（表格 + 井位落图）"),
+           QObject::tr("well_deviation — 井斜数据（轨迹投影 + 测斜/方位曲线 + 站表）"),
            QObject::tr("time_depth — 时深表（曲线）"),
            QObject::tr("horizon — 层位（栅格地图 + 等值线 + 剖面分析）"),
            QObject::tr("seismic — 地震（测线剖面/三维/时间切片）"),

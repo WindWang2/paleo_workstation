@@ -1,10 +1,12 @@
 // 层：数据
 // io 角色：持久化
 #include "wellfileread.h"
+#include "wellcompositexml.h"
 #include "wellfileparsers.h"
 #include "nativemodel.h"
 #include "lasparser.h"
 #include <QFile>
+#include <QFileInfo>
 namespace {
 bool bytes(const QString &path,QByteArray &out,QString *error) {
   QFile file(path);
@@ -51,6 +53,39 @@ bool readTimeDepth(const QString &path,TimeDepthTable &table,QString *error,QStr
   if(table.rows.isEmpty()&&parseNote) {
     *parseNote=report.issues.isEmpty()
         ?QStringLiteral("时深表没有可用数据行")
+        :report.issues.constFirst();
+  }
+  return true;
+}
+bool readDeviation(const QString &path,DeviationTable &table,QString *error,QString *parseNote) {
+  table={}; if(error)error->clear(); if(parseNote)parseNote->clear();
+  if(path.endsWith(QLatin1String(".xml"),Qt::CaseInsensitive)) {
+    QVector<WellComposite::XmlDeviationStation> xmlRows;
+    QString xerr;
+    if(!WellComposite::parseDeviationSurvey(path,xmlRows,&xerr)) {
+      if(error)*error=xerr;
+      return false;
+    }
+    table.wellName=QFileInfo(path).completeBaseName();
+    table.stations.reserve(xmlRows.size());
+    for(const auto &r:xmlRows) table.stations.append({r.md,r.inclinationDeg,r.azimuthDeg});
+    if(table.stations.isEmpty()&&parseNote) *parseNote=QStringLiteral("井斜表没有可用数据行");
+    return true;
+  }
+  QFile file(path);
+  if(!file.open(QIODevice::ReadOnly)) { if(error)*error=file.errorString(); return false; }
+  if(file.size()>LasParser::fileSizeLimit()) {
+    if(error)*error=QStringLiteral("file too large (%1 MB limit): %2")
+        .arg(LasParser::fileSizeLimit()/(1024*1024)).arg(path);
+    return false;
+  }
+  WellParseReport report;
+  const auto parsed=parseDeviationDevice(&file,nullptr,&report,error);
+  if(!parsed.has_value()) return false;
+  table=*parsed;
+  if(table.stations.isEmpty()&&parseNote) {
+    *parseNote=report.issues.isEmpty()
+        ?QStringLiteral("井斜表没有可用数据行")
         :report.issues.constFirst();
   }
   return true;

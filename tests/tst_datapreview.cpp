@@ -111,6 +111,7 @@ private slots:
   void wellCompositePanelConfiguratorWiresPreviewPanels();
   void surveyAreaOpensQgisCanvasAndEmitsShowOnMain();
   void surveyWellPointsNavigateAndDraggingDoesNot();
+  void wellDeviationOpensWithTrajectoryCurveAndTable();
 
 private:
   // 共享一次导入的夹具集（每个测试自建栈，互不污染）。
@@ -1728,4 +1729,54 @@ void TestDataPreview::surveyWellPointsNavigateAndDraggingDoesNot() {
   QCOMPARE(selected.first().first().toString(), QString("well-0"));
   QTest::mouseClick(canvas->viewport(), Qt::LeftButton, {}, QPoint(5, 5));
   QTest::qWait(30); QCOMPARE(selected.count(), 1);
+}
+
+void TestDataPreview::wellDeviationOpensWithTrajectoryCurveAndTable()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  auto stack = makeStack(dir.path());
+  QVERIFY(stack);
+  auto *cat = stack->importSvc->catalog();
+  CatalogEntity well;
+  well.id = QStringLiteral("well-syn-01");
+  well.name = QStringLiteral("SYN-01");
+  well.entityType = QStringLiteral("well");
+  QVERIFY(cat->addEntity(well));
+
+  const QString devPath = dir.filePath(QStringLiteral("SYN-01_dev.dat"));
+  QFile f(devPath);
+  QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+  f.write("# Well : SYN-01\n0.0 0.0 0.0\n140.5 11.125 270.75\n155.0 12.625 271.25\n");
+  f.close();
+
+  QString err;
+  DataImportService::ImportOptions opts;
+  opts.forceType = QStringLiteral("well_deviation");
+  const QString aid = stack->importSvc->importProjectFile(devPath, opts, &err);
+  QVERIFY2(!aid.isEmpty(), qPrintable(err));
+  if (cat->linksForAsset(aid).isEmpty()) {
+    EntityAssetLink link;
+    link.entityType = QStringLiteral("well");
+    link.entityId = well.id;
+    link.assetId = aid;
+    link.role = QStringLiteral("trajectory");
+    link.unresolved = false;
+    QVERIFY2(cat->addLink(link, &err), qPrintable(err));
+  }
+  stack->preview->resize(1000, 640);
+  stack->preview->show();
+  stack->preview->openAsset(aid);
+  QTest::qWait(150);
+
+  auto *tabs = stack->preview->findChild<QTabWidget *>(QStringLiteral("deviationTabs"));
+  QVERIFY2(tabs != nullptr, "well_deviation should open built-in deviationTabs preview");
+  QCOMPARE(tabs->count(), 3);
+  QVERIFY(stack->preview->findChild<QWidget *>(QStringLiteral("deviationTrajectoryCanvas")) != nullptr);
+  QVERIFY(stack->preview->findChild<QWidget *>(QStringLiteral("deviationCurvePanel")) != nullptr);
+  auto *tbl = stack->preview->findChild<QTableWidget *>(QStringLiteral("deviationTable"));
+  QVERIFY(tbl != nullptr);
+  QCOMPARE(tbl->rowCount(), 3);
+  QCOMPARE(tbl->item(1, 0)->text(), QStringLiteral("140.50"));
+  QVERIFY(!tbl->item(1, 3)->text().isEmpty()); // computed TVD
 }

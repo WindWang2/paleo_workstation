@@ -91,15 +91,16 @@ target_link_libraries(paleo_workflow_tile INTERFACE paleo_domain_workflow)
 target_link_libraries(paleo_workflow_unitonnx INTERFACE paleo_domain_workflow)
 target_link_libraries(paleo_workflow_stratigraphy INTERFACE paleo_domain_workflow)
 target_link_libraries(paleo_workflow_seismic INTERFACE paleo_domain_workflow)
-# #1011：BatchQueue/BatchJobPanel 是实验性非生产组件，不进生产 DLL；
-# 契约测试经 INTERFACE 目标直接链其 OBJECT 库。
-target_link_libraries(paleo_batchqueue INTERFACE paleo_batchqueue_obj)
 
 # 3. Mapping & AI Capability Workflow
 paleo_add_core_shared(paleo_domain_mapping_wf
   EXPORT_DEFINE PALEO_DOMAIN_MAPPING_WF_EXPORTS
   OBJECT_LIBS
     paleo_workflow_mapping_obj
+    paleo_wf_constraint_obj
+    paleo_wf_facies_obj
+    paleo_wf_sourcesink_obj
+    paleo_wf_propertymodel_obj
     paleo_workflow_capability_obj
     paleo_workflow_aichat_obj
   LINK_PUBLIC
@@ -139,7 +140,6 @@ target_link_libraries(paleo_ui_edittools INTERFACE paleo_domain_ui_wells)
 target_link_libraries(paleo_ui_wellcomposite INTERFACE paleo_domain_ui_wells)
 target_link_libraries(paleo_ui_wellsection INTERFACE paleo_domain_ui_wells)
 target_link_libraries(paleo_ui_stratigraphy INTERFACE paleo_domain_ui_wells)
-target_link_libraries(paleo_batchjobpanel INTERFACE paleo_batchjobpanel_obj)
 
 # 5. Seismic Section & 3D UI
 paleo_add_core_shared(paleo_domain_ui_seismic

@@ -1,26 +1,4 @@
 # Consolidated modular domain manifest: extra-domain-core.cmake
-# ==== merged from cmake/extra-batch.cmake ====
-# wave/batch-jobqueue —— 批处理与作业队列编排（方向 33）。
-# 挂载点纪律见 CMakeLists.txt「并行开发挂点」段：源文件与测试一律放本文件，
-# 禁止直接改 CMakeLists.txt 的模块源列表（并行分支在此汇合零冲突）。
-#
-# #1011：BatchQueue/BatchJobPanel 目前没有生产 executor 装配，属于实验性
-# 非生产组件。它们不编入 paleo_workflow/paleo_ui，也不进入应用目标；仅由
-# 独立静态库承载，供契约测试链接。接入生产前必须补真实 executor、进度、
-# 取消与恢复入口，并补端到端测试。
-add_library(paleo_batchqueue INTERFACE)
-add_library(paleo_batchqueue_obj OBJECT
-  src/workflow/batchjobqueue.cpp)
-target_link_libraries(paleo_batchqueue_obj PUBLIC paleo_services_runtime Qt6::Core)
-
-add_library(paleo_batchjobpanel INTERFACE)
-add_library(paleo_batchjobpanel_obj OBJECT
-  src/ui/batchjobpanel.cpp)
-target_link_libraries(paleo_batchjobpanel_obj PUBLIC paleo_ui_theme paleo_batchqueue)
-
-add_paleo_test(tst_batchjobqueue LIBS paleo_batchqueue_obj MODULE batchqueue)  # 幂等/恢复/隔离/取消/熔断/报告
-add_paleo_test(tst_batchjobpanel LIBS paleo_batchjobpanel_obj paleo_batchqueue_obj paleo_services_runtime MODULE batchjobpanel)  # 面板只观察信号
-
 # ==== merged from cmake/extra-ui-theme.cmake ====
 # C2a-theme：paleo_ui_theme —— 薄拆 DESIGN token 真源（paleotheme + fonts.qrc）。
 # 动机：paleo_ui_seismic 引用 PaleoTheme，但 Theme 原在 paleo_ui；C3 测例只链
@@ -1016,13 +994,14 @@ target_sources(paleo_io_obj PRIVATE
 # goal/prop-model-v2 增量：断块错位（faultoffset）+ 序贯高斯充填（sgsfill，
 # 消费 geostat::sgs3——paleo_algorithms 内部跨子目录链接）。
 # 五个无夹具 stratgrid 纯数值核测试已并入 #980 第十七批 tst_property_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms_obj PRIVATE
+target_sources(paleo_algo_well_obj PRIVATE
   src/algorithms/stratgrid/stratgrid.cpp
   src/algorithms/stratgrid/upscale.cpp
   src/algorithms/stratgrid/propfill.cpp
   src/algorithms/stratgrid/faultoffset.cpp
   src/algorithms/stratgrid/sgsfill.cpp
-  src/algorithms/stratgrid/objectmodel.cpp)
+  src/algorithms/stratgrid/objectmodel.cpp
+)
 # P3h：ops 源已迁 paleo_workflow_ops
 # P4c：源已迁出 paleo_ui
 add_paleo_test(tst_upscale LIBS paleo_algorithms paleo_io

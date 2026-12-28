@@ -305,7 +305,7 @@ void PaleoMainWindow::buildShell()
          if (paleo::pagesinternal::kPageIds.contains(m_currentPage))
          {
            paleo::mainwindow_internal::applyPageDockPolicy(
-               m_currentPage, {m_leftDock, m_dataListDock, m_bottomDock,
+               m_currentPage, {m_leftDock, m_dataListDock,
                                m_wellSectionDock, m_previewMaximized,
                                m_rightDock, m_inspectorDock}, this);
          }

@@ -228,19 +228,19 @@ private slots:
     win.resize(1440, 900);
     win.show();
 
-    auto *bottomDock = win.findChild<PaleoDockWidget *>(QStringLiteral("bottomDock"));
-    auto *errorDock = win.findChild<PaleoDockWidget *>(QStringLiteral("errorHistoryDock"));
-    QVERIFY(bottomDock && errorDock);
-    QVERIFY(bottomDock->isHidden() && errorDock->isHidden());
+    QVERIFY(!win.findChild<QDockWidget *>(QStringLiteral("bottomDock")));
+    auto *shell = win.workbenchShell();
+    auto *tabs = win.findChild<QTabWidget *>(QStringLiteral("bottomTabs"));
+    auto *errorPanel = win.findChild<QWidget *>(QStringLiteral("errorHistoryPanel"));
+    QVERIFY(shell && tabs && errorPanel);
+    QVERIFY(tabs->indexOf(errorPanel) >= 0);
+    QVERIFY(!shell->isBottomVisible());
 
-    // Qt's tabifiedDockWidgets() only reports currently visible tabified peers.
-    bottomDock->show();
-    errorDock->show();
+    win.showErrorHistory();
     QCoreApplication::processEvents();
-    QVERIFY2(win.tabifiedDockWidgets(bottomDock).contains(errorDock),
-             "errorHistoryDock must be tabified onto bottomDock");
-    errorDock->hide();
-    bottomDock->hide();
+    QVERIFY(shell->isBottomVisible());
+    QCOMPARE(tabs->currentWidget(), errorPanel);
+    shell->setBottomVisible(false);
   }
 
   void testPreviewDocIdClassificationStrictPrefix() {

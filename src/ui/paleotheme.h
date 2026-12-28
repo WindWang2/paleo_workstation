@@ -163,13 +163,7 @@ namespace PaleoTheme
   PALEO_UI_KIT_EXPORT Theme themeFromSettings();
   PALEO_UI_KIT_EXPORT void writeThemeToSettings(Theme theme);
 
-  // ---- 壳级样式表（原散在 paleomainwindow/paleoribbon 的字面量收编）----
-  // 主窗壳 QSS：QMainWindow/QDockWidget 标题/QStatusBar/地图上下文行/
-  // 层位 chip 行及共用原生控件。
-  PALEO_UI_KIT_EXPORT QString shellStyleSheet(Theme theme = currentTheme());
-  // 原生表单、普通页签和表头共用的中性 chrome；应用级与 ribbon 壳级
-  // 同时安装，独立窗口与主窗口不再继承不同的默认样式。
-  PALEO_UI_KIT_EXPORT QString controlStyleSheet(Theme theme = currentTheme());
+  // ---- 局部样式表辅助（Qlementine 接管全局 chrome 后的轻量出口）----
   // 紧凑工具按钮（剖面、断层、井道导航）：正文 9pt、4px 圆角，完整
   // hover/pressed/checked/disabled/focus 状态，不使用装饰性蓝色。
   PALEO_UI_KIT_EXPORT QString toolButtonStyleSheet(Theme theme = currentTheme());
@@ -202,7 +196,7 @@ namespace PaleoTheme
   // 选中 = primary 底 + onPrimary 字（palette 同款，QGIS 惯例——收敛各
   // 面板自写 ::item:selected）；hover = surfaceAltRaised；斑马纹底 =
   // surfaceAltRaised token；树/列表 item 纵向 padding 随密度。随主题与
-  // 密度活体重算（拼进 shellStyleSheet）。
+  // 密度活体重算（树/列表条目 padding 随密度更新）。
   PALEO_UI_KIT_EXPORT QString itemViewStyleSheet(Theme theme = currentTheme(),
                                                  Density density = currentDensity());
 

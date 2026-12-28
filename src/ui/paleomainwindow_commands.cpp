@@ -239,7 +239,11 @@ void PaleoMainWindow::bindProjectCommands()
 
   // 布局右键菜单 / 「布局」按钮菜单（showPanelMenu 每次现建动作，按 commandId 路由）。
   bindCommand(QStringLiteral("view.errorHistory"), [this](const QVariantMap &) { showErrorHistory(); },
-              [this]() -> QString { return m_errorHistoryPanelDock ? QString() : tr("错误历史面板未就绪"); });
+              [this]() -> QString {
+      const bool ready = m_errorHistoryPanelDock ||
+          findChild<QWidget *>(QStringLiteral("errorHistoryPanel")) != nullptr;
+      return ready ? QString() : tr("错误历史面板未就绪");
+    });
   bindCommand(QStringLiteral("view.theme.dark"), [this](const QVariantMap &p) {
     setDarkThemeEnabled(CommandActionBinder::targetChecked(p, PaleoTheme::currentTheme() == PaleoTheme::Theme::Dark));
   });

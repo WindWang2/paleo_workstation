@@ -602,10 +602,8 @@ void PaleoMainWindow::buildPageDocks()
   agent->toggleViewAction()->setEnabled(false);
   buildWorkspaceInspectorDock();
 
-  // ---- bottom dock: log + tasks tabs ----
-  m_bottomDock = new PaleoDockWidget(tr("日志 / 任务"), this);
-  m_bottomDock->setObjectName(QStringLiteral("bottomDock"));
-  auto *bottomTabs = new QTabWidget(m_bottomDock);
+  // ---- bottom tabs: log + tasks (mounted into WorkbenchShell bottom bar) ----
+  auto *bottomTabs = new QTabWidget(this);
   bottomTabs->setObjectName(QStringLiteral("bottomTabs"));
   bottomTabs->setAccessibleName(tr("底部面板页签"));
   // Qt::Widget flags keep the QDialog-based viewer embeddable as a tab page.
@@ -615,10 +613,7 @@ void PaleoMainWindow::buildPageDocks()
   tasks->setReadOnly(true);
   tasks->setPlaceholderText(tr("任务队列 — 待实现"));
   bottomTabs->addTab(tasks, tr("任务"));
-  m_bottomDock->setWidget(bottomTabs);
-  addDockWidget(Qt::BottomDockWidgetArea, m_bottomDock);
-  m_bottomDock->setUserWantsVisible(false);
-  m_bottomDock->setProgrammaticVisible(false);
+  bottomTabs->hide();
 
   // ---- seismic section dock (Phase 4: 2D arbitrary line & well section dock) ----
   m_seismicSectionDock = new seismic::SeismicSectionDockWidget(tr("地震剖面 / 井震综合"), this);
@@ -638,7 +633,6 @@ void PaleoMainWindow::buildPageDocks()
       router->clearScopeFocus(sectionContent);
   });
   addDockWidget(Qt::BottomDockWidgetArea, m_seismicSectionDock);
-  tabifyDockWidget(m_bottomDock, m_seismicSectionDock);
   m_seismicSectionDock->hide();
   // goal/horizon-autotrack — 追踪层位资产登记产出 → 层清单/画布上图
   // （同 dataimport layerDeclared → declare 装配先例）

@@ -1991,8 +1991,12 @@ class TestUiShell : public QObject
       const QString rightDockTitle = rightDock ? rightDock->windowTitle() : QStringLiteral("页面面板");
       for (const QString &t : {QStringLiteral("工区数据"), QStringLiteral("视图"),
                                QStringLiteral("检查器"), rightDockTitle,
-                               QStringLiteral("日志 / 任务"), QStringLiteral("Web 服务")})
+                               QStringLiteral("Web 服务")})
         QVERIFY2(texts.contains(t), qPrintable(t + " / got: " + texts.join(",")));
+      // m_bottomDock 已删除；底部日志/任务改由 WorkbenchShell 底栏承载，不再出现在 dock 弹出菜单。
+      QVERIFY2(!texts.contains(QStringLiteral("日志 / 任务")),
+               qPrintable(QStringLiteral("legacy bottomDock title still listed / got: ") + texts.join(",")));
+      QVERIFY(!m_win->findChild<QDockWidget *>(QStringLiteral("bottomDock")));
       // 每个非分隔符条目是 dock 的 toggleViewAction——可勾选
       const QList<QAction *> acts = menu->actions(); // 迭代器必须同一容器
       QVERIFY(std::all_of(acts.begin(), acts.end(),

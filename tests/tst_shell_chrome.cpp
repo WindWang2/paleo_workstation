@@ -308,22 +308,20 @@ private slots:
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
                         m_ctx->layoutSvc(), m_ctx->taskSvc());
     win.show();
-    auto *bottom = win.findChild<PaleoDockWidget *>(QStringLiteral("bottomDock"));
+    QVERIFY(!win.findChild<QDockWidget *>(QStringLiteral("bottomDock")));
     auto *status = win.findChild<QToolButton *>(QStringLiteral("workspaceTaskStatus"));
-    QVERIFY(bottom && status);
+    QVERIFY(status);
     auto *task = m_ctx->taskSvc()->beginExternal(QStringLiteral("workspace QA"));
     QVERIFY(task);
     const auto finish = qScopeGuard([task] { task->finishExternal(); });
     task->reportStage(QStringLiteral("index"), 45);
     QTRY_VERIFY(status->toolTip().contains(QStringLiteral("45%")));
-    QVERIFY(bottom->isHidden() && !bottom->userWantsVisible());
     auto *shell = win.workbenchShell();
     QVERIFY(shell && !shell->isBottomVisible());
     status->click();
     auto *taskPanel = win.findChild<QWidget *>(QStringLiteral("taskPanel"));
     QVERIFY(taskPanel);
     QTRY_VERIFY(shell->isBottomVisible() && taskPanel->isVisible());
-    QVERIFY(bottom->isHidden());
   }
 
   void homeRoundTripRestoresParameterDockIntent()
@@ -808,8 +806,8 @@ private slots:
     QCoreApplication::processEvents();
     auto *shell = win.workbenchShell();
     auto *tabs = win.findChild<QTabWidget *>(QStringLiteral("bottomTabs"));
-    auto *legacy = win.findChild<QDockWidget *>(QStringLiteral("bottomDock"));
-    QVERIFY(shell && tabs && legacy);
+    QVERIFY(shell && tabs);
+    QVERIFY(!win.findChild<QDockWidget *>(QStringLiteral("bottomDock")));
     auto *dispatcher = win.commandDispatcher();
     QVERIFY(dispatcher);
 
@@ -826,7 +824,6 @@ private slots:
                qPrintable(c.first + QStringLiteral(": ") + reason));
       QTRY_VERIFY2(shell->isBottomVisible(), qPrintable(c.first));
       QCOMPARE(tabs->currentWidget(), panel);
-      QVERIFY2(legacy->isHidden(), qPrintable(c.first + QStringLiteral(" 不应显示旧 bottomDock")));
     }
   }
 

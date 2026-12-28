@@ -8,11 +8,14 @@
 #include "paleomainwindow.h"
 
 #include "paleoicons.h" // 状态胶囊图标（方向 83 拆 TU 后 include 自带；MSVC 非 unity 链缺此头即 C2653）
+#include "chrome/workbenchshell.h"
+#include "docking/shellwidgetregistry.h"
 #include "notifications/errorhistorypanel.h"
 #include "notifications/notificationcenter.h"
 #include "../services/errorhub.h"
 
 #include <QStatusBar>
+#include <QTabWidget>
 #include <QToolButton>
 #include <QIcon>
 #include <QStyle>
@@ -35,13 +38,7 @@ void PaleoMainWindow::wireErrorHubStatus()
   m_statusErrorBtn->setAutoRaise(true);
   m_statusErrorBtn->setCursor(Qt::PointingHandCursor);
   m_statusErrorBtn->setVisible(false);
-  connect(m_statusErrorBtn, &QToolButton::clicked, this, [this] {
-    if (m_errorHistoryPanelDock) {
-      m_errorHistoryPanelDock->show();
-      m_errorHistoryPanelDock->raise();
-      m_errorHistoryPanelDock->activateWindow();
-    }
-  });
+  connect(m_statusErrorBtn, &QToolButton::clicked, this, &PaleoMainWindow::showErrorHistory);
   statusBar()->addPermanentWidget(m_statusErrorBtn);
 
   // 方向76：徽标与错误历史同源，订阅全局 ErrorHub。未装配时 global()
@@ -79,20 +76,35 @@ void PaleoMainWindow::attachErrorHub(ErrorHub *hub)
     return;
   m_notifications = new NotificationCenter(this, hub);
   m_notifications->setStatusBar(statusBar());
+  if (auto *bottomTabs = paleo::docking::ShellWidgetRegistry::findIn<QTabWidget>(
+          this, QStringLiteral("bottomTabs"))) {
+    auto *panel = new ErrorHistoryPanel(hub, bottomTabs);
+    bottomTabs->addTab(panel, tr("错误历史"));
+    return;
+  }
   auto *panel = new ErrorHistoryPanel(hub, this);
   m_errorHistoryPanelDock = new PaleoDockWidget(tr("错误历史"), this);
   m_errorHistoryPanelDock->setObjectName(QStringLiteral("errorHistoryDock"));
   m_errorHistoryPanelDock->setWidget(panel);
   addDockWidget(Qt::BottomDockWidgetArea, m_errorHistoryPanelDock);
-  if (m_bottomDock)
-    tabifyDockWidget(m_bottomDock, m_errorHistoryPanelDock);
   m_errorHistoryPanelDock->hide(); // 按需唤出（布局与面板菜单 / showErrorHistory）
 }
 
 void PaleoMainWindow::showErrorHistory()
 {
+  if (auto *bottomTabs = paleo::docking::ShellWidgetRegistry::findIn<QTabWidget>(
+          this, QStringLiteral("bottomTabs"))) {
+    if (auto *panel = bottomTabs->findChild<ErrorHistoryPanel *>(
+            QStringLiteral("errorHistoryPanel"))) {
+      bottomTabs->setCurrentWidget(panel);
+      if (m_workbenchShell)
+        m_workbenchShell->setBottomVisible(true);
+      return;
+    }
+  }
   if (!m_errorHistoryPanelDock)
     return;
   m_errorHistoryPanelDock->show();
   m_errorHistoryPanelDock->raise();
+  m_errorHistoryPanelDock->activateWindow();
 }

@@ -17,7 +17,7 @@
 #include "Engine/ReadPlan.h"
 #include "domain/seismic/sgyvolume.h"
 #include "domain/seismic/sgysectionbuilder.h"
-#include "domain/seismic/seismiccolormap.h"
+#include "Render/ColorMap.h"
 
 #include <segyio/segy.h>
 

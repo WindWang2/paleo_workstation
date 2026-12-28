@@ -285,26 +285,6 @@
         "paleo_workflow_unitonnx"
       ]
     },
-    "paleo_batchjobpanel_obj": {
-      "kind": "object",
-      "sources": [
-        "src/ui/batchjobpanel.cpp"
-      ],
-      "links": [
-        "paleo_batchqueue",
-        "paleo_ui_theme"
-      ]
-    },
-    "paleo_batchqueue_obj": {
-      "kind": "object",
-      "sources": [
-        "src/workflow/batchjobqueue.cpp"
-      ],
-      "links": [
-        "Qt6::Core",
-        "paleo_services_runtime"
-      ]
-    },
     "paleo_core": {
       "kind": "interface",
       "sources": [],
@@ -1148,7 +1128,6 @@
     "paleo_seismic_sbm_facade": {
       "kind": "interface",
       "sources": [
-        "src/domain/seismic/seismiccolormap.h",
         "src/domain/seismic/sgycoordinatemapper.h",
         "src/domain/seismic/sgydatacache.h",
         "src/domain/seismic/sgyindex.h",

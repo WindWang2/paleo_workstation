@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gate G1：新增 src/ui/** 源的 target 归属（警告档）。
+"""Gate G1：新增 src/ui/** 源的 target 归属（PR-4.4 起阻断档，默认 error）。
 
 规则（docs/build-gate.md#g1）：
   - 新增 src/ui/**/*.{cpp,h} 鼓励挂进具名域子库 paleo_ui_<domain>；
@@ -14,7 +14,7 @@ untracked 新文件）；git 基线不可用时回落 tools/build-gate-baseline.
 存量不报，所以干净 master 上 warn 档恒 exit 0。
 
 用法：
-  python tools/check_ui_target_sources.py                     # warn 档（默认）
+  python tools/check_ui_target_sources.py                     # error 档（默认，PR-4.4 起阻断）
   python tools/check_ui_target_sources.py --level error       # 违规 exit 1
   python tools/check_ui_target_sources.py --base origin/master
   python tools/check_ui_target_sources.py --baseline-mode file   # 只用 baseline 文件
@@ -100,7 +100,7 @@ def analyze(cur, base, seismic_enforce=False):
                 and s not in new_regs else ("seismic_new_bare_ui" if seismic else "new_bare_ui")
             findings.append({"rule": "G1", "kind": kind, "src": s, "owners": owners,
                              "where": where(entries), "seismic": seismic, "exempt": reason})
-        elif seismic and g.SEISMIC_TARGET not in owners and f"{g.SEISMIC_TARGET}_obj" not in owners:
+        elif seismic and not g.is_seismic_owner(owners):
             findings.append({"rule": "G1", "kind": "seismic_new_other", "src": s,
                              "owners": owners, "where": where(entries), "seismic": True,
                              "exempt": None})
@@ -112,7 +112,7 @@ def analyze(cur, base, seismic_enforce=False):
         flagged = {f["src"] for f in findings}
         for s in seismic_all:
             owners = owner_names(cur.owners[s])
-            if (g.SEISMIC_TARGET in owners or f"{g.SEISMIC_TARGET}_obj" in owners) and g.BARE_UI not in owners:
+            if g.is_seismic_owner(owners) and g.BARE_UI not in owners:
                 continue
             if s in flagged:
                 for f in findings:
@@ -130,8 +130,7 @@ def analyze(cur, base, seismic_enforce=False):
         "seismic_registered": len(seismic_all),
         "seismic_bare_ui": len(seismic_bare),
         "seismic_in_target": sum(1 for s in seismic_all
-                                 if g.SEISMIC_TARGET in owner_names(cur.owners[s])
-                                 or f"{g.SEISMIC_TARGET}_obj" in owner_names(cur.owners[s])),
+                                 if g.is_seismic_owner(owner_names(cur.owners[s]))),
         "has_seismic_target": g.SEISMIC_TARGET in cur.targets,
     }
     return findings, stats
@@ -262,7 +261,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--level", choices=["warn", "error"],
-                    default=os.environ.get("PALEO_BUILD_GATE_LEVEL", "warn"))
+                    default="error",
+                    help="PR-4.4 起默认 error（阻断档）；--level warn 仅供本地诊断，CI/ctest 不使用")
     ap.add_argument("--base", default="origin/master", help="git 基线 ref（默认 origin/master）")
     ap.add_argument("--baseline", default=None, help=f"回落 baseline 文件（默认 {g.BASELINE_REL}）")
     ap.add_argument("--baseline-mode", choices=["auto", "git", "file"], default="auto")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gate G2：新增 add_paleo_test 的链接策略（警告档）。
+"""Gate G2：新增 add_paleo_test 的链接策略（PR-4.4 起阻断档，默认 error）。
 
 规则（docs/build-gate.md#g2）：
   - 相对基线**新增**的 add_paleo_test，或既有测试**新加上**的重库链接，若 LIBS 含
@@ -13,7 +13,7 @@
 基线默认 git merge-base(origin/master, HEAD)；不可用时回落 tools/build-gate-baseline.json。
 
 用法：
-  python tools/check_test_link_policy.py                  # warn 档（默认）
+  python tools/check_test_link_policy.py                  # error 档（默认，PR-4.4 起阻断）
   python tools/check_test_link_policy.py --level error    # 违规 exit 1
   python tools/check_test_link_policy.py --base <ref>
   python tools/check_test_link_policy.py --baseline-mode file
@@ -161,7 +161,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--level", choices=["warn", "error"],
-                    default=os.environ.get("PALEO_BUILD_GATE_LEVEL", "warn"))
+                    default="error",
+                    help="PR-4.4 起默认 error（阻断档）；--level warn 仅供本地诊断，CI/ctest 不使用")
     ap.add_argument("--base", default="origin/master")
     ap.add_argument("--baseline", default=None)
     ap.add_argument("--baseline-mode", choices=["auto", "git", "file"], default="auto")

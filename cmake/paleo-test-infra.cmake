@@ -493,19 +493,23 @@ if(PALEO_PYTHON3)
            ${CMAKE_SOURCE_DIR}/tools/check_test_modules.py --check)
   add_test(NAME test_modules_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_test_modules.py --selftest)
-  # Gate（编译门禁，警告档）G1/G2：相对 merge-base(origin/master) 的「新增」
+  # Gate（编译门禁，PR-4.4 起阻断档）G1/G2：相对 merge-base(origin/master) 的「新增」
   # src/ui/** 源归属与新增 add_paleo_test 重链（裸 paleo_ui / paleo_core）。
-  # 默认 warn：只打 NOTE，exit 0，不阻断；升 error 档见 docs/build-gate.md
-  # 「升档」——给 ui_target_sources / test_link_policy 两项追加 --level error（或环境变量 PALEO_BUILD_GATE_LEVEL=error）。
+  # 两脚本默认 --level error：未豁免违规 exit 1，阻断 ctest；见 docs/build-gate.md。
   # E2 S2: C2a on master; enable --seismic-enforce (see docs/planning/BUILD_GATE_E2_CALENDAR.md).
   add_test(NAME ui_target_sources COMMAND ${PALEO_PYTHON3}
-           ${CMAKE_SOURCE_DIR}/tools/check_ui_target_sources.py --seismic-enforce)
+           ${CMAKE_SOURCE_DIR}/tools/check_ui_target_sources.py --seismic-enforce --level error)
   add_test(NAME ui_target_sources_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_ui_target_sources.py --selftest)
   add_test(NAME test_link_policy COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_test_link_policy.py --level error)
   add_test(NAME test_link_policy_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_test_link_policy.py --selftest)
+  # PR-4.4：插件自包含 / paleo_shell 隔离 / paleo_runtime 四分拆防回流（阻断档）。
+  add_test(NAME plugin_self_containment COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_plugin_self_containment.py --strict)
+  add_test(NAME plugin_self_containment_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_plugin_self_containment.py --selftest)
   # 模块化 P0：巨库源冻结——禁止新源挂进裸 paleo_ui / paleo_workflow /
   # paleo_services（初冻基线只缩不涨；见 docs/build-gate.md）。
   add_test(NAME giant_lib_sources COMMAND ${PALEO_PYTHON3}

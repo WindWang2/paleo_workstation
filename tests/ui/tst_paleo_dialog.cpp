@@ -377,7 +377,7 @@ private slots:
     {
         const QString out = qEnvironmentVariable("PALEO_DIALOG_PREVIEW");
         if (out.isEmpty())
-            QSKIP("PALEO_DIALOG_PREVIEW not set");
+            QSKIP("[optional] PALEO_DIALOG_PREVIEW not set");
         QList<QImage> shots;
         for (auto theme : {PaleoTheme::Theme::Light, PaleoTheme::Theme::Dark})
         {

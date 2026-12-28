@@ -1,4 +1,4 @@
-# 编译门禁 Gate（警告档）：新 ui 源归属 + 新测试链接
+# 编译门禁 Gate（PR-4.4 起阻断档）：新 ui 源归属 + 新测试链接 + 插件自包含
 
 > 对应实施方案 §4.2 Gate 与附录 A「挂 Gate」E9（PR 模板强制 target 归属）。
 > 本门禁**只闸相对基线的新增**，存量（例如 `LIBS paleo_ui` = 155 处）不在本 PR 清零，
@@ -16,6 +16,7 @@ PR 模板要求作者写明 target 归属。
 |---|---|---|
 | `ui_target_sources` / `ui_target_sources_selftest` | `tools/check_ui_target_sources.py` | G1 新 ui 源归属 |
 | `test_link_policy` / `test_link_policy_selftest` | `tools/check_test_link_policy.py` | G2 新测试链接 |
+| `plugin_self_containment` / `plugin_self_containment_selftest` | `tools/check_plugin_self_containment.py` | PR-4.4 插件自包含 / `paleo_shell` 隔离 / `paleo_runtime` 四分拆防回流 |
 
 注册位置：`cmake/paleo-test-infra.cmake`（与 `module_sources` / `test_modules` 并列，
 无标签 ctest 项，随 `ctest -LE 'core|perf'` 跑）。
@@ -45,7 +46,7 @@ PR 模板要求作者写明 target 归属。
 | 归属 | 判定 |
 |---|---|
 | `paleo_ui_<domain>`（具名域子库，如 C2a 的 `paleo_ui_seismic`） | 鼓励，不报 |
-| 裸 `paleo_ui` | 过渡允许 → NOTE；PR 描述「target 归属」栏须写明为何不能进子包 |
+| 裸 `paleo_ui` | 过渡允许但未豁免即 FAIL（阻断档）；PR 描述「target 归属」栏须写明为何不能进子包 |
 | 新增 `.cpp` 未登记到任何 target | NOTE（构建也会漏编） |
 | 新增 `.h` 未登记 | 不闸（多数头文件不进 `target_sources`，AUTOMOC 经 cpp 收录） |
 
@@ -106,31 +107,29 @@ python tools/check_test_link_policy.py --inventory
 
 ## 输出模板与退出码
 
-warn 档（默认）违规行以 `NOTE [G1]` / `NOTE [G2]` 开头；error 档以 `FAIL` 开头。
+默认 error 档（PR-4.4 起）未豁免违规行以 `FAIL [G1]` / `FAIL [G2]` 开头；显式 `--level warn` 仅供本地诊断，以 `NOTE` 开头且不改变 CI/ctest 的阻断。
 每条包含：违规文件/测试与 cmake 位置、当前 owner / 当前 LIBS、期望 target / 期望最小链接、
 下一条命令（改挂写法）、豁免注释格式、文档锚点。已带豁免注释的条目标「已豁免」，不计违规。
 
 | 退出码 | 含义 |
 |---|---|
-| 0 | 无违规，或 warn 档仅 NOTE |
-| 1 | error 档有未豁免违规（或 `--seismic-enforce` 发现地震路径未归 `paleo_ui_seismic`） |
+| 0 | 无违规，或仅已豁免条目（显式 `--level warn` 诊断时 NOTE 也 exit 0） |
+| 1 | 默认 error 档有未豁免违规（或 `--seismic-enforce` 发现地震路径未归地震域 owner） |
 | 2 | 基线不可解析（git 基线与 baseline 文件都不可用） |
 
-## 升档（warn → error）
+## 升档（warn → error）——PR-4.4 已完成
 
 - **E2 S2（2026-12-08）已打开** `--seismic-enforce`（`cmake/paleo-test-infra.cmake` -> `ui_target_sources`）。阶段日历：[BUILD_GATE_E2_CALENDAR](planning/BUILD_GATE_E2_CALENDAR.md)。
 - **E2 S4（2026-12-08）已打开** `test_link_policy --level error`（仅 G2；不用 PALEO_BUILD_GATE_LEVEL）。
-
-时机按 E2：C2a + C3 之后再定日历。升档方法二选一：
-
-1. `cmake/paleo-test-infra.cmake` 中给 `ui_target_sources` / `test_link_policy` 两项命令追加 `--level error`；
-2. 环境变量 `PALEO_BUILD_GATE_LEVEL=error`（本地或 CI）。
+- **PR-4.4 已升格**：`check_ui_target_sources.py` 与 `check_test_link_policy.py` 的**默认档位改为 error**，直接调用即阻断；`PALEO_BUILD_GATE_LEVEL` 不再参与默认值。CI lint 与 ctest 均显式传 `--level error`（G1 同时保留 `--seismic-enforce`）。`--level warn` 只保留为本地诊断开关。
+- G1 地震 owner 口径：`paleo_ui_seismic`、`paleo_ui_seismic_obj`，以及 PR-4.1 拆给 `paleo_plugin_seismic` 的内部对象库 `paleo_ui_seismic_sectionobj_obj`（及其 INTERFACE 包装 `paleo_ui_seismic_sectionobj`）。裸 `paleo_ui` 仍不算。
 
 ## 用法速查
 
 ```bash
-python tools/check_ui_target_sources.py                 # G1 warn
-python tools/check_test_link_policy.py                  # G2 warn
+python tools/check_ui_target_sources.py                 # G1 error（默认阻断）
+python tools/check_test_link_policy.py                  # G2 error（默认阻断）
+python tools/check_plugin_self_containment.py --strict  # PR-4.4 插件自包含（阻断）
 python tools/check_ui_target_sources.py --base origin/master
 python tools/check_ui_target_sources.py --baseline-mode file   # 强制用 baseline 文件
 python tools/check_ui_target_sources.py --selftest
@@ -175,3 +174,45 @@ ctest：`giant_lib_sources` / `giant_lib_sources_strict` / `giant_lib_sources_se
 
 `.github/pull_request_template.md` 增加「构建组件归属（Gate）」清单：新 ui 源进哪个
 `paleo_*`、新测试为何链 `paleo_ui`/`paleo_core`、构建拓扑变化时本地需重跑的命令与回滚。
+
+<a id="plugin-self-containment"></a>
+## 插件自包含与壳隔离（PR-4.4）
+
+`tools/check_plugin_self_containment.py` 读取 `cmake/module-sources.json` 的 `links`，并直接扫描
+cmake（复用 `check_module_sources.py` 解析器，覆盖清单会丢弃的无源插件，如 `paleo_plugin_mapping`）；
+`${var}` 形式的链接列表按 `set()` / `list(APPEND)` 展开。始终阻断，无 warn 档。
+
+| 规则 | 判定 |
+|---|---|
+| R1 插件互不链接 | `paleo_plugin_*` 不得链接另一个 `paleo_plugin_*`，也不得链接另一个插件的内部 `*_obj` 或其 `$<TARGET_OBJECTS:>` INTERFACE 包装 |
+| R2 壳不链插件内部 | `paleo_shell` 及其 OBJECT_LIBS 内的 `*_obj` 不得链接 `paleo_plugin_*` 或插件内部 target |
+| R3 壳共享库直链棘轮 | `paleo_shell` 直接 Paleo SHARED 链接只允许基线 `shell_shared_links`（#1713：`paleo_core_sdk`、`paleo_runtime_host`、`paleo_ui_kit`、`paleo_domain_ui_workspace`） |
+| R4 运行时四分拆锁定 | `paleo_runtime` 必须保持 INTERFACE 伞；`paleo_store` / `paleo_io` / `paleo_python_runtime` / `paleo_runtime_host` 必须存在且为 SHARED，TU 不超过 `runtime_sublib_max_tu`（#1713：58 / 61 / 60 / 82） |
+
+插件内部 target = 插件直接 OBJECT_LIBS/链接的 `*_obj`，以及把它们暴露给测试的 INTERFACE 包装
+（如 `paleo_ui_vdb`、`paleo_workflow_stratigraphy`、`paleo_ui_seismic_sectionobj`）。
+
+**存量冻结**：#1713（PR-4.1 栈，未含 PR-4.2）上 `paleo_ui_shell_wells_obj` 与
+`paleo_ui_shell_workflow_obj` 仍链接 stratigraphy 插件的 `paleo_ui_stratigraphy` /
+`paleo_workflow_stratigraphy`。这两条记入基线 `shell_allowed_plugin_internal`，只缩不涨；
+解除后运行 `--write-baseline` 删除。
+
+基线 `tools/plugin-self-containment-baseline.json` 只缩不涨：`--write-baseline` 拒绝任何上涨；
+`--strict` 在基线可收缩时报红。
+
+```bash
+python tools/check_plugin_self_containment.py
+python tools/check_plugin_self_containment.py --strict
+python tools/check_plugin_self_containment.py --selftest
+python tools/check_plugin_self_containment.py --write-baseline   # 仅在收缩后
+```
+
+## 基线棘轮规则（PR-4.4 封顶）
+
+所有 `tools/*baseline*` 只缩不涨：当前值高于冻结值即红；低于冻结值时 `--strict` 要求同 PR 下调。
+PR-4.4 按 #1713 实测收紧 `file-budget-baseline.txt` 3 项
+（`src/app/appcontext.cpp` file 1012→1010、fn:AppContext 348→347、`src/app/main.cpp` fn:main 457→454）；
+`giant-lib-sources-baseline.json`、`qgis-spread-baseline.txt`、`qss-budget-baseline.txt`、
+`ui-dialogs-baseline.txt`、`ui-token-baseline.txt`、`layering` / `qgs-audit` / `paleo-data-include` /
+`transitive` 基线已与实测一致。仓库没有 `header-fanout-baseline.json`。
+新增真实违规不得靠补登基线换绿。

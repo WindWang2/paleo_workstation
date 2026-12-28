@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "agentwelldisplayadapter.h"
 #include "datapreview/datapreviewtabs.h"
 
@@ -14,9 +15,9 @@ AgentWellDisplayAdapter *PaleoMainWindow::attachAgentWellDisplay()
   if (auto *existing = findChild<AgentWellDisplayAdapter *>(
           QStringLiteral("agentWellDisplayAdapter")))
     return existing;
-  if (!m_previewTabs)
+  if (!m_impl->m_previewTabs)
     return nullptr;
-  auto *adapter = new AgentWellDisplayAdapter(m_previewTabs, this);
+  auto *adapter = new AgentWellDisplayAdapter(m_impl->m_previewTabs, this);
   adapter->setObjectName(QStringLiteral("agentWellDisplayAdapter"));
   return adapter;
 }

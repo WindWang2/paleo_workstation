@@ -52,6 +52,7 @@
 #include "paleoicons.h"
 #include "paleotheme_tokens.h"
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "ui/chrome/workbenchinspector.h"
 #include "ui/chrome/workbenchshell.h"
 #include "ui/docking/shellwidgetregistry.h"
@@ -287,21 +288,21 @@ MappingWorkbenchPage *PaleoMainWindow::currentWorkbenchPage() const {
 }
 
 void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInteraction *evidence) {
-  if (!workbench || m_workbenchAttached)
+  if (!workbench || m_impl->m_workbenchAttached)
     return;
   // C-W7：前置校验——必要基础对象（页面栈宿主、画布控制器）先于任何页面栈
   // 改动确认在场；失败直接返回且**不置完成标记**，装配可整体重试。
   // （m_selection 可缺席：#994 起切层回调一律判空；小宿主/测试壳按实际能力运行。）
   auto *host = findChild<QWidget *>("rightPanelHost");
   auto *stack = host ? qobject_cast<QStackedLayout *>(host->layout()) : nullptr;
-  if (!stack || stack->count() < paleo::pagesinternal::kPageIds.size() || !m_canvasCtl)
+  if (!stack || stack->count() < paleo::pagesinternal::kPageIds.size() || !m_impl->m_canvasCtl)
     return;
-  m_workbench = workbench;
+  m_impl->m_workbench = workbench;
   bindWorkbenchSelection(workbench);
   if (auto *chips = findChild<HorizonChipBar *>())
     chips->setAllowEmptyHorizons(true);
   auto *edit = findChild<PaleoEditingToolbar *>("editingToolbar");
-  auto *constraint = m_constraintPage.data();
+  auto *constraint = m_impl->m_constraintPage.data();
   QList<MappingWorkbenchPage *> pages;
   int current = stack->currentIndex();
   const QStringList modes{"predict", "constraint", "compose"};
@@ -320,7 +321,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
       tabs->addTab(old, tr("高级工具"));
     }
     stack->insertWidget(index, tabs);
-    if (modes[i] == QLatin1String("predict")) m_mappingPredictPage = page;
+    if (modes[i] == QLatin1String("predict")) m_impl->m_mappingPredictPage = page;
     pages << page; PaleoIcons::applyCommandIcons(page);
     // X9：后台索引同步完成后，页面若有未完成的反查则自动重发一次。
     connect(workbench, &MappingWorkbench::evidenceIndexSynced, page,
@@ -330,9 +331,9 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
   // #473：证据面板/图谱联动接线（原 if (evidence) 块逐字平移）。
   if (evidence)
     attachWorkbenchEvidence(evidence, pages);
-  if (m_decorMgr) {
-    m_decorMgr->setNorthArrowEnabled(true);
-    m_decorMgr->setScaleBarEnabled(true);
+  if (m_impl->m_decorMgr) {
+    m_impl->m_decorMgr->setNorthArrowEnabled(true);
+    m_impl->m_decorMgr->setScaleBarEnabled(true);
   }
   // WS-C5：约束页「导入边界…」——面图层进 00_Data 共享置顶区（图层树
   // 布局器摆位），structural_idw 的 boundaryLayerId 从其声明选择。
@@ -360,21 +361,21 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
   legendRefresh->setSingleShot(true);
   legendRefresh->setInterval(50);
   connect(legendRefresh, &QTimer::timeout, this, [legend] { legend(); });
-  connect(m_canvasCtl->canvas(), &QgsMapCanvas::layersChanged, legendRefresh, qOverload<>(&QTimer::start));
-  connect(m_canvasCtl->canvas(), &QgsMapCanvas::scaleChanged, legendRefresh, qOverload<>(&QTimer::start));
-  connect(m_canvasCtl->canvas(), &QgsMapCanvas::currentLayerChanged, legendRefresh, qOverload<>(&QTimer::start));
+  connect(m_impl->m_canvasCtl->canvas(), &QgsMapCanvas::layersChanged, legendRefresh, qOverload<>(&QTimer::start));
+  connect(m_impl->m_canvasCtl->canvas(), &QgsMapCanvas::scaleChanged, legendRefresh, qOverload<>(&QTimer::start));
+  connect(m_impl->m_canvasCtl->canvas(), &QgsMapCanvas::currentLayerChanged, legendRefresh, qOverload<>(&QTimer::start));
   connect(workbench, &MappingWorkbench::changed, legendRefresh, qOverload<>(&QTimer::start));
   const auto watchLegendLayer = [this, legendRefresh](const QString &id) {
-    if (auto *layer = m_layerSvc->layer(id)) {
+    if (auto *layer = m_impl->m_layerSvc->layer(id)) {
       connect(layer, &QgsMapLayer::rendererChanged, legendRefresh, qOverload<>(&QTimer::start));
       connect(layer, &QgsMapLayer::dataChanged, legendRefresh, qOverload<>(&QTimer::start));
     }
   };
-  for (const auto &d : m_layerSvc->declared()) watchLegendLayer(d.layerId);
-  connect(m_layerSvc, &QgisLayerService::layerInstantiated, this, watchLegendLayer);
+  for (const auto &d : m_impl->m_layerSvc->declared()) watchLegendLayer(d.layerId);
+  connect(m_impl->m_layerSvc, &QgisLayerService::layerInstantiated, this, watchLegendLayer);
   auto shown = std::make_shared<QHash<QString, QString>>();
-  if (m_projectSvc) {
-    connect(m_projectSvc, &QgisProjectService::projectOpened, this,
+  if (m_impl->m_projectSvc) {
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this,
             [shown] { shown->clear(); });
   }
   const auto show = makeWorkbenchShow(workbench, legend, shown);
@@ -385,18 +386,18 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
         if (currentPage() != QLatin1String("compose")) return;
         if (edit->currentLayer() && workbench->needsEditEvidence(edit->currentLayer()->customProperty("paleoLayerId").toString())) return;
         // 首次绘面给出入口；用户关闭过参考面板后，不因再次绘面反复拉起。
-        if (m_referencePanelRegistry && !m_referencePanelRegistry->panels().isEmpty()) return;
+        if (m_impl->m_referencePanelRegistry && !m_impl->m_referencePanelRegistry->panels().isEmpty()) return;
         QString error;
         compare(QString(), &error);
-        m_canvasCtl->canvas()->setFocus();
+        m_impl->m_canvasCtl->canvas()->setFocus();
       });
   attachClusterInspector(workbench, show);
   routeCanvasUndo(this, edit, workbench);
   const auto wells = attachWorkbenchWells(workbench, edit, pages, legend, show, compare);
   auto *wellDock = wells.dock;
   const auto openWells = wells.openWells;
-  workbench->updateDisplayScale(m_canvasCtl->canvas()->scale());
-  connect(m_canvasCtl->canvas(), &QgsMapCanvas::scaleChanged, workbench,
+  workbench->updateDisplayScale(m_impl->m_canvasCtl->canvas()->scale());
+  connect(m_impl->m_canvasCtl->canvas(), &QgsMapCanvas::scaleChanged, workbench,
           &MappingWorkbench::updateDisplayScale);
   attachFaciesDisplayControls(workbench);
   connect(workbench, &MappingWorkbench::displayChanged, this,
@@ -404,21 +405,21 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
             // 当前层可以是约束过程；固定层级仍要刷新真正的相图图例。
             if (workbench->supportsFaciesDisplay(id))
               legend(id);
-            auto *layer = m_canvasCtl->canvas()->currentLayer();
+            auto *layer = m_impl->m_canvasCtl->canvas()->currentLayer();
             if (layer &&
                 layer->customProperty("paleoLayerId").toString() == id) {
               if (!workbench->supportsFaciesDisplay(id))
                 legend(id);
-              if (m_profileSvc)
-                m_profileSvc->captureCurrentAsTheme(
+              if (m_impl->m_profileSvc)
+                m_impl->m_profileSvc->captureCurrentAsTheme(
                     QgisLayerProfileService::pageThemeName(currentPage()));
             }
           });
   // D-03（full-audit-20261021）：结果面复用（showConsistencyReport 内实现）。
   connect(workbench, &MappingWorkbench::consistencyReady, this,
           [this, show](const QVariantMap &report) {
-            showConsistencyReport(this, report, m_canvasCtl, m_layerSvc,
-                                  m_projectSvc, show);
+            showConsistencyReport(this, report, m_impl->m_canvasCtl, m_impl->m_layerSvc,
+                                  m_impl->m_projectSvc, show);
           });
   attachWorkbenchCommands(workbench, pages, edit, constraint, wells, legend, show, compare, shown);
   connect(workbench, &MappingWorkbench::polygonizeFinished, this,
@@ -439,9 +440,9 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
             // A result can arrive while the user is drawing. Changing the native
             // current layer would discard the vertices in the unfinished polygon.
             const bool keepEditing =
-                editingAnotherFaciesDraft(editor, m_canvasCtl ? m_canvasCtl->canvas() : nullptr,
+                editingAnotherFaciesDraft(editor, m_impl->m_canvasCtl ? m_impl->m_canvasCtl->canvas() : nullptr,
                                           workbench, id);
-            if (!keepEditing && matchesWorkbenchHorizon(m_selection, h)) {
+            if (!keepEditing && matchesWorkbenchHorizon(m_impl->m_selection, h)) {
               QString error;
               if (!show(id, &error))
                 paleo::ui::PaleoNotify::statusHint(this, error, 10000);
@@ -462,22 +463,22 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
           });
   connect(workbench, &MappingWorkbench::errorOccurred, this,
           [this, pages](const QString &error) {
-            const QString shown = rewriteWorkbenchError(m_projectSvc, error);
+            const QString shown = rewriteWorkbenchError(m_impl->m_projectSvc, error);
             paleo::ui::PaleoNotify::statusHint(this, shown, 15000);
             for (auto *page : pages) page->showMessage(shown);
             PaleoNotify::warning(this, tr("编图操作未完成"), shown);
           });
   // #994：选择服务缺席的宿主不接切层联动（回调内已判空，这里连 connect 都省）。
-  if (m_selection) {
-    connect(m_selection, &SelectionContext::activeHorizonChanged, this,
+  if (m_impl->m_selection) {
+    connect(m_impl->m_selection, &SelectionContext::activeHorizonChanged, this,
             [legend] { legend(); });
-    connect(m_selection, &SelectionContext::activeHorizonChanged, this,
+    connect(m_impl->m_selection, &SelectionContext::activeHorizonChanged, this,
             [this, show, shown, pages](const QString &h) {
               QMetaObject::invokeMethod(
                   this,
                   [this, show, shown, pages, h, id = shown->value(h)] {
                     // 排队回调执行时选择服务可能已被拆除（#994）：判空后跳过。
-                    if (!m_selection || m_selection->activeHorizon() != h ||
+                    if (!m_impl->m_selection || m_impl->m_selection->activeHorizon() != h ||
                         id.isEmpty() || shown->value(h) != id)
                       return;
                     QString error;
@@ -496,8 +497,8 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
                            : QString());
             });
   const auto publishCommit = [this, workbench, pages](const QString &nativeId) {
-              auto *layer = (m_projectSvc && m_projectSvc->project())
-                                ? m_projectSvc->project()->mapLayer(nativeId)
+              auto *layer = (m_impl->m_projectSvc && m_impl->m_projectSvc->project())
+                                ? m_impl->m_projectSvc->project()->mapLayer(nativeId)
                                 : nullptr;
               const auto id =
                   layer ? layer->customProperty("paleoLayerId").toString()
@@ -513,7 +514,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
                 page->showMessage(message);
               }
             };
-  if (m_editSvc) connect(m_editSvc, &QgisEditingService::editCommitted, this, publishCommit);
+  if (m_impl->m_editSvc) connect(m_impl->m_editSvc, &QgisEditingService::editCommitted, this, publishCommit);
   else if (edit) connect(edit, &PaleoEditingToolbar::editingStopped, this,
       [publishCommit](const QString &id, bool saved) { if (saved) publishCommit(id); });
   attachWorkbenchRibbonMirrors(this, pages, modes);
@@ -522,12 +523,12 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
   // C-W7：完成标记只在全部接线成功后置位（与 attachWorkflows 的「成功才置位」
   // 契约同型，但两者职责不同、不合并）。此前标记在入口即写，前置失败后
   // 重试会被幂等守卫挡掉，半装配状态被当成已完成。
-  m_workbenchAttached = true;
+  m_impl->m_workbenchAttached = true;
 }
 
 void PaleoMainWindow::activateMappingCanvas(MappingWorkbenchPage *page) {
   // A section or another dock document can occupy the centre while the compose page is active.
-  if (currentPage() != QLatin1String("compose") || (m_workspaceStack && m_workspaceStack->currentIndex() != 0))
+  if (currentPage() != QLatin1String("compose") || (m_impl->m_workspaceStack && m_impl->m_workspaceStack->currentIndex() != 0))
     showPage(QStringLiteral("compose"));
   if (auto *tabs = findChild<QTabWidget *>("workbenchTabs.compose")) tabs->setCurrentWidget(page);
 }
@@ -535,7 +536,7 @@ void PaleoMainWindow::activateMappingCanvas(MappingWorkbenchPage *page) {
 void PaleoMainWindow::attachMappingEntries(MappingWorkbench *workbench, MappingWorkbenchPage *page) {
   const auto openBasis = [this, page] {
     activateMappingCanvas(page);
-    if (m_rightDock) { m_rightDock->show(); m_rightDock->raise(); }
+    if (m_impl->m_rightDock) { m_impl->m_rightDock->show(); m_impl->m_rightDock->raise(); }
     page->showEditBasis();
   };
   {
@@ -549,7 +550,7 @@ void PaleoMainWindow::attachMappingEntries(MappingWorkbench *workbench, MappingW
     const auto updateNewMap = [this, page, workbench, selector, newMap, tip] {
       QString reason;
       const auto *catalog = workbench->catalog();
-      if (m_projectSvc && m_projectSvc->isOpening()) reason = tr("工程正在打开，请稍候");
+      if (m_impl->m_projectSvc && m_impl->m_projectSvc->isOpening()) reason = tr("工程正在打开，请稍候");
       else if (!catalog || !catalog->isOpen()) reason = tr("请先打开工程");
       else if (isProjectReadOnly() || catalog->refusesWrites()) reason = tr("工程处于只读模式");
       else if (page->horizon().isEmpty()) reason = tr("请先选择层位");
@@ -559,7 +560,7 @@ void PaleoMainWindow::attachMappingEntries(MappingWorkbench *workbench, MappingW
     };
     connect(page, &MappingWorkbenchPage::horizonChanged, newMap, updateNewMap);
     connect(workbench, &MappingWorkbench::catalogBound, newMap, updateNewMap);
-    if (m_projectSvc) connect(m_projectSvc, &QgisProjectService::openActiveChanged, newMap, updateNewMap);
+    if (m_impl->m_projectSvc) connect(m_impl->m_projectSvc, &QgisProjectService::openActiveChanged, newMap, updateNewMap);
     connect(this, &PaleoMainWindow::projectReadOnlyChanged, newMap, updateNewMap);
     updateNewMap();
     bindActionCommand(newMap, spec.commandId, [page = QPointer<MappingWorkbenchPage>(page)](const QVariantMap &) {
@@ -606,11 +607,11 @@ void PaleoMainWindow::attachMappingEntries(MappingWorkbench *workbench, MappingW
 PaleoMainWindow::WorkbenchLegendFn PaleoMainWindow::makeWorkbenchLegend(
     MappingWorkbench *workbench) {
   return [this, workbench](const QString &id = QString()) {
-    if (!m_decorMgr)
+    if (!m_impl->m_decorMgr)
       return;
     // #994：无 SelectionContext 的宿主按空层位处理（图例无层位即清空面）。
-    const auto h = m_selection ? m_selection->activeHorizon() : QString();
-    auto *canvas = m_canvasCtl->canvas();
+    const auto h = m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
+    auto *canvas = m_impl->m_canvasCtl->canvas();
     const auto visible = canvas->layers();
     const auto eligible = [&](QgsMapLayer *layer) {
       if (!layer || !layer->isInScaleRange(canvas->scale())) return false;
@@ -626,14 +627,14 @@ PaleoMainWindow::WorkbenchLegendFn PaleoMainWindow::makeWorkbenchLegend(
         if (!node || !node->isVisible()) return false;
       }
       const auto horizon = d.horizon.isEmpty() ? extra.value("horizon").toString() : d.horizon;
-      if (!horizon.isEmpty() && !matchesWorkbenchHorizon(m_selection,horizon)) return false;
+      if (!horizon.isEmpty() && !matchesWorkbenchHorizon(m_impl->m_selection,horizon)) return false;
       return !layer->customProperty("paleo/faciesDisplayLegend").toList().isEmpty() ||
           raw ||
           workbench->supportsFaciesDisplay(layerId) ||
           paleo::singlefactor::isAnalysisFactorRaster(extra.value("kind").toString(), extra.value("value_source").toString()) ||
           paleo::singlefactor::rejectsQuantitativeUse(extra.value("kind").toString(), extra.value("value_source").toString());
     };
-    auto *symbolLayer = m_layerSvc->layer(id);
+    auto *symbolLayer = m_impl->m_layerSvc->layer(id);
     if (!eligible(symbolLayer)) symbolLayer = canvas->currentLayer();
     if (!eligible(symbolLayer)) {
       symbolLayer = nullptr;
@@ -642,7 +643,7 @@ PaleoMainWindow::WorkbenchLegendFn PaleoMainWindow::makeWorkbenchLegend(
     const auto isCompanion = [](const QgsMapLayer *layer) {
       return layer && layer->customProperty(QStringLiteral("paleo.companionLayer")).toBool();
     };
-    auto *document = m_layerSvc->layer(id);
+    auto *document = m_impl->m_layerSvc->layer(id);
     if (document != symbolLayer && !visible.contains(document)) document = nullptr;
     if (isCompanion(document)) document = nullptr;
     auto *current = canvas->currentLayer();
@@ -667,7 +668,7 @@ PaleoMainWindow::WorkbenchLegendFn PaleoMainWindow::makeWorkbenchLegend(
       const bool draft = source.startsWith(QStringLiteral("draft."));
       documentTitle = paleo::mapcaption::productTitle(documentTitle, documentDetail,
           version.extra.value(QStringLiteral("unitSelection")).toMap(),
-          m_selection ? m_selection->activeUnit() : paleo::strat::UnitSelection{},
+          m_impl->m_selection ? m_impl->m_selection->activeUnit() : paleo::strat::UnitSelection{},
           draft || version.id.isEmpty() ? 0 : version.versionNumber);
       if (draft) {
         documentTitle = tr("工作副本 · %1").arg(documentTitle);
@@ -677,9 +678,9 @@ PaleoMainWindow::WorkbenchLegendFn PaleoMainWindow::makeWorkbenchLegend(
         }
       }
     }
-    setWorkspaceDocumentCaption(m_visualizationTabs, QStringLiteral("compose"), documentTitle, documentDetail);
+    setWorkspaceDocumentCaption(m_impl->m_visualizationTabs, QStringLiteral("compose"), documentTitle, documentDetail);
     if (h.isEmpty() || !symbolLayer) {
-      m_decorMgr->setFaciesLegend(QString(), {});
+      m_impl->m_decorMgr->setFaciesLegend(QString(), {});
       return;
     }
     const auto layerId = symbolLayer->customProperty("paleoLayerId").toString();
@@ -687,7 +688,7 @@ PaleoMainWindow::WorkbenchLegendFn PaleoMainWindow::makeWorkbenchLegend(
     auto d = workbench->declaration(layerId);
     const auto legendKind = v.extra.value("kind").toString();
     if (paleo::seismic::isRawClusterProduct(legendKind)) {
-      m_decorMgr->setFaciesLegend(tr("%1 · 地震聚类 · v%2").arg(h).arg(v.versionNumber),
+      m_impl->m_decorMgr->setFaciesLegend(tr("%1 · 地震聚类 · v%2").arg(h).arg(v.versionNumber),
           QgisStyleService::seismicClusterLegend(v.extra.value("cluster_ids").toList()));
       return;
     }
@@ -696,7 +697,7 @@ PaleoMainWindow::WorkbenchLegendFn PaleoMainWindow::makeWorkbenchLegend(
         paleo::singlefactor::isAnalysisFactorRaster(legendKind, legendSource);
     const bool cartographic =
         paleo::singlefactor::rejectsQuantitativeUse(legendKind, legendSource);
-    const bool product = matchesWorkbenchHorizon(m_selection,d.horizon) && workbench->supportsFaciesDisplay(layerId);
+    const bool product = matchesWorkbenchHorizon(m_impl->m_selection,d.horizon) && workbench->supportsFaciesDisplay(layerId);
     QVariantList schema;
     if (product) {
       // 旧成果冻结的平级分类也迁进三级体系，图例不出现未定义相。
@@ -742,7 +743,7 @@ PaleoMainWindow::WorkbenchLegendFn PaleoMainWindow::makeWorkbenchLegend(
         title += tr(" · Mock");
     }
     if (!analysisRaster && !cartographic) schema = FaciesMapLegend::presentEntries(symbolLayer, schema);
-    m_decorMgr->setFaciesLegend(title, schema);
+    m_impl->m_decorMgr->setFaciesLegend(title, schema);
   };
 }
 
@@ -757,21 +758,21 @@ PaleoMainWindow::WorkbenchShowFn PaleoMainWindow::makeWorkbenchShow(
         if (error) *error = r.message();
         return false;
       }
-      if (m_canvasCtl && m_canvasCtl->canvasIfCreated())
-        m_canvasCtl->canvasIfCreated()->refresh();
+      if (m_impl->m_canvasCtl && m_impl->m_canvasCtl->canvasIfCreated())
+        m_impl->m_canvasCtl->canvasIfCreated()->refresh();
       return true;
     }
     const auto d = workbench->declaration(id);
-    if (!d.horizon.isEmpty() && !matchesWorkbenchHorizon(m_selection,d.horizon)) {
+    if (!d.horizon.isEmpty() && !matchesWorkbenchHorizon(m_impl->m_selection,d.horizon)) {
       if (error)
         *error = tr("请切换至图件所属层位 %1，或打开参考面板").arg(d.horizon);
       return false;
     }
-    auto *layer = m_layerSvc->instantiate(id, error);
+    auto *layer = m_impl->m_layerSvc->instantiate(id, error);
     if (!layer)
       return false;
     // 初次实例化和编辑/比例尺变化已负责样式；显示缓存图层无需重建。
-    auto *canvas = m_canvasCtl->canvas();
+    auto *canvas = m_impl->m_canvasCtl->canvas();
     const bool wasFrozen = canvas->isFrozen();
     canvas->freeze(true);
     if (!canvas->mapTool()) {
@@ -785,22 +786,22 @@ PaleoMainWindow::WorkbenchShowFn PaleoMainWindow::makeWorkbenchShow(
     }
     // Focus one generated result while retaining base data. History stays in
     // the result list and can be compared in independent panels.
-    auto *treeRoot = (m_projectSvc && m_projectSvc->project())
-                         ? m_projectSvc->project()->layerTreeRoot()
+    auto *treeRoot = (m_impl->m_projectSvc && m_impl->m_projectSvc->project())
+                         ? m_impl->m_projectSvc->project()->layerTreeRoot()
                          : nullptr;
     if (treeRoot) {
       // The imported original can be an opaque polygon above its classified
       // copy. Keep unrelated reference maps visible when showing the result.
       const auto rawVersion = workbench->versionForLayer(id).extra.value("source_raw_version_id").toString();
       const auto original = rawVersion.isEmpty() ? QString() : QStringLiteral("paleomap.") + rawVersion;
-      for (const auto &other : m_layerSvc->declared())
+      for (const auto &other : m_impl->m_layerSvc->declared())
         if (other.layerId != id && other.horizon == d.horizon &&
             (other.layerId == original || other.layerId.startsWith("product.") ||
              other.layerId.startsWith("factor.") ||
              other.layerId.startsWith("contours.") ||
              other.layerId.startsWith("cartographic.") ||
              other.layerId.startsWith("draft."))) {
-          if (auto *old = m_layerSvc->layer(other.layerId)) {
+          if (auto *old = m_impl->m_layerSvc->layer(other.layerId)) {
             if (old->customProperty(QStringLiteral("paleo.auxiliaryOverlay")).toBool() ||
                 old->customProperty(QStringLiteral("paleo.companionLayer")).toBool() ||
                 other.group == QLatin1String("06_Reference") ||
@@ -834,15 +835,15 @@ PaleoMainWindow::WorkbenchShowFn PaleoMainWindow::makeWorkbenchShow(
     if (auto *tree = findChild<QgsLayerTreeView *>())
       tree->setCurrentLayer(layer);
     canvas->setCurrentLayer(layer);
-    if (m_profileSvc)
-      m_profileSvc->captureCurrentAsTheme(
+    if (m_impl->m_profileSvc)
+      m_impl->m_profileSvc->captureCurrentAsTheme(
           QgisLayerProfileService::pageThemeName(currentPage()));
     // 创建编辑副本或保存版本后的上图保持当前视图；
     // 主动显示图件和新生成成果仍缩放定位。
     if (!workbench->consumeSuppressedProductZoom()) {
       const QString area=QStringLiteral("boundary.project_range");
       const bool factor=d.group==QLatin1String("04_SingleFactor")||d.group.startsWith(QLatin1String("04_SingleFactor/"));
-      m_canvasCtl->zoomToLayer(factor&&m_layerSvc&&m_layerSvc->layer(area)?area:id);
+      m_impl->m_canvasCtl->zoomToLayer(factor&&m_impl->m_layerSvc&&m_impl->m_layerSvc->layer(area)?area:id);
     }
     canvas->freeze(wasFrozen);
     if (!wasFrozen) canvas->refresh();
@@ -862,7 +863,7 @@ PaleoMainWindow::WorkbenchShowFn PaleoMainWindow::makeWorkbenchCompare(
 
 void PaleoMainWindow::attachFaciesDisplayControls(MappingWorkbench *workbench) {
   const auto controls = findChildren<FaciesDisplayControl *>();
-  auto *canvas = m_canvasCtl->canvas();
+  auto *canvas = m_impl->m_canvasCtl->canvas();
   const auto refresh = [this, workbench, canvas, controls] {
     const auto visible = canvas->layers();
     const auto eligible = [this, workbench, canvas, &visible](QgsMapLayer *layer) {
@@ -870,8 +871,8 @@ void PaleoMainWindow::attachFaciesDisplayControls(MappingWorkbench *workbench) {
           !layer->isInScaleRange(canvas->scale())) return false;
       const auto id = layer->customProperty("paleoLayerId").toString();
       const auto horizon = workbench->declaration(id).horizon;
-      if (m_selection && !m_selection->activeHorizon().isEmpty() &&
-          !matchesWorkbenchHorizon(m_selection,horizon)) return false;
+      if (m_impl->m_selection && !m_impl->m_selection->activeHorizon().isEmpty() &&
+          !matchesWorkbenchHorizon(m_impl->m_selection,horizon)) return false;
       return !workbench->isWellPrediction(id) && workbench->supportsFaciesDisplay(id);
     };
     auto *target = canvas->currentLayer();
@@ -895,7 +896,7 @@ void PaleoMainWindow::attachFaciesDisplayControls(MappingWorkbench *workbench) {
   connect(canvas, &QgsMapCanvas::scaleChanged, timer, qOverload<>(&QTimer::start));
   connect(workbench, &MappingWorkbench::displayChanged, timer, qOverload<>(&QTimer::start));
   connect(workbench, &MappingWorkbench::changed, timer, qOverload<>(&QTimer::start));
-  if (m_selection) connect(m_selection, &SelectionContext::activeHorizonChanged, timer, qOverload<>(&QTimer::start));
+  if (m_impl->m_selection) connect(m_impl->m_selection, &SelectionContext::activeHorizonChanged, timer, qOverload<>(&QTimer::start));
   for (auto *control : controls) {
     connect(control, &FaciesDisplayControl::displayModeRequested, this,
         [this, workbench, refresh](const QString &id, const QString &mode) {
@@ -914,15 +915,15 @@ void PaleoMainWindow::attachFaciesDisplayControls(MappingWorkbench *workbench) {
 }
 
 void PaleoMainWindow::attachClusterInspector(MappingWorkbench *workbench, const WorkbenchShowFn &show) {
-  if (!m_canvasCtl) return;
-  QScrollArea *scroll = m_rightDock ? qobject_cast<QScrollArea *>(m_rightDock->widget()) : nullptr;
-  QWidget *tasks = scroll ? scroll->takeWidget() : (m_rightDock ? m_rightDock->widget() : nullptr);
+  if (!m_impl->m_canvasCtl) return;
+  QScrollArea *scroll = m_impl->m_rightDock ? qobject_cast<QScrollArea *>(m_impl->m_rightDock->widget()) : nullptr;
+  QWidget *tasks = scroll ? scroll->takeWidget() : (m_impl->m_rightDock ? m_impl->m_rightDock->widget() : nullptr);
   if (!tasks)
     tasks = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(this, QStringLiteral("rightPanelHost"));
   if (!tasks) return;
-  QWidget *tabsParent = (m_workbenchShell && m_workbenchShell->inspector())
-      ? static_cast<QWidget *>(m_workbenchShell->inspector())
-      : static_cast<QWidget *>(m_rightDock);
+  QWidget *tabsParent = (m_impl->m_workbenchShell && m_impl->m_workbenchShell->inspector())
+      ? static_cast<QWidget *>(m_impl->m_workbenchShell->inspector())
+      : static_cast<QWidget *>(m_impl->m_rightDock);
   auto *tabs = new QTabWidget(tabsParent);
   tabs->setObjectName(QStringLiteral("workspaceContextTabs"));
   tabs->setAccessibleName(tr("右侧工作面板"));
@@ -932,10 +933,10 @@ void PaleoMainWindow::attachClusterInspector(MappingWorkbench *workbench, const 
   tabs->addTab(tasks, tr("任务"));
   tasks->show();
   tabs->addTab(inspector, tr("选中上下文"));
-  if (m_workbenchShell && m_workbenchShell->inspector()) m_workbenchShell->inspector()->setTaskParamsWidget(tabs);
+  if (m_impl->m_workbenchShell && m_impl->m_workbenchShell->inspector()) m_impl->m_workbenchShell->inspector()->setTaskParamsWidget(tabs);
   else if (scroll) scroll->setWidget(tabs);
-  else if (m_rightDock) m_rightDock->setWidget(tabs);
-  auto *canvas = m_canvasCtl->canvas();
+  else if (m_impl->m_rightDock) m_impl->m_rightDock->setWidget(tabs);
+  auto *canvas = m_impl->m_canvasCtl->canvas();
   auto *picker = new ClusterPatchPicker(canvas);
   connect(picker, &ClusterPatchPicker::cleared, inspector, &ClusterPatchInspector::clearSelection);
   connect(inspector, &ClusterPatchInspector::draftPreviewRequested, picker, &ClusterPatchPicker::previewDraft);
@@ -944,20 +945,20 @@ void PaleoMainWindow::attachClusterInspector(MappingWorkbench *workbench, const 
   });
   connect(picker, &ClusterPatchPicker::picked, inspector, [this, workbench, inspector, tabs](const QString &id, qint64 fid) {
     const auto horizon = workbench->declaration(id).horizon;
-    if (m_selection && !matchesWorkbenchHorizon(m_selection, horizon)) { inspector->clearSelection(); return; }
+    if (m_impl->m_selection && !matchesWorkbenchHorizon(m_impl->m_selection, horizon)) { inspector->clearSelection(); return; }
     if (!inspector->inspect(id, fid) || tabs->property("preferTask").toBool() ||
         tabs->property("inspectorManuallyHidden").toBool() || property("workspaceFocused").toBool()) return;
     tabs->setCurrentIndex(1);
-    if (m_workbenchShell && m_workbenchShell->inspector()) {
-      m_workbenchShell->setInspectorVisible(true);
-      m_workbenchShell->inspector()->setCurrentTab(paleo::chrome::WorkbenchInspector::TaskTab);
-    } else if (m_rightDock && m_rightDock->isHidden()) {
-      m_rightDock->show();
+    if (m_impl->m_workbenchShell && m_impl->m_workbenchShell->inspector()) {
+      m_impl->m_workbenchShell->setInspectorVisible(true);
+      m_impl->m_workbenchShell->inspector()->setCurrentTab(paleo::chrome::WorkbenchInspector::TaskTab);
+    } else if (m_impl->m_rightDock && m_impl->m_rightDock->isHidden()) {
+      m_impl->m_rightDock->show();
     }
   });
   connect(tabs, &QTabWidget::currentChanged, tabs, [tabs](int index) { tabs->setProperty("preferTask", index == 0); });
-  if (m_rightDock)
-    connect(m_rightDock, &PaleoDockWidget::userVisibilityChanged, tabs, [tabs](bool visible) {
+  if (m_impl->m_rightDock)
+    connect(m_impl->m_rightDock, &PaleoDockWidget::userVisibilityChanged, tabs, [tabs](bool visible) {
       tabs->setProperty("inspectorManuallyHidden", !visible);
     });
   connect(workbench, &MappingWorkbench::catalogBound, tabs, [tabs] {
@@ -988,9 +989,9 @@ void PaleoMainWindow::attachClusterInspector(MappingWorkbench *workbench, const 
     }
     inspector->inspect(id, fid);
   });
-  if (m_selection) {
-    connect(m_selection, &SelectionContext::activeHorizonChanged, inspector, &ClusterPatchInspector::clearSelection);
-    connect(m_selection, &SelectionContext::activeUnitChanged, inspector, &ClusterPatchInspector::clearSelection);
+  if (m_impl->m_selection) {
+    connect(m_impl->m_selection, &SelectionContext::activeHorizonChanged, inspector, &ClusterPatchInspector::clearSelection);
+    connect(m_impl->m_selection, &SelectionContext::activeUnitChanged, inspector, &ClusterPatchInspector::clearSelection);
   }
   if (auto *edit = findChild<PaleoEditingToolbar *>()) {
     connect(inspector, &ClusterPatchInspector::historyChanged, edit, &PaleoEditingToolbar::refreshUndoActions);

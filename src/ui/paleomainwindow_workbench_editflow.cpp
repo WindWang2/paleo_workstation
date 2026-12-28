@@ -3,6 +3,7 @@
 // 编辑流本体是 MappingWorkbenchCommandController::runMappingEditFlow。
 // 用户可见文案的 tr 上下文保持 PaleoMainWindow，已有 .ts 不因类名失效。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "../linkage/selectioncontext.h"
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgislayerservice.h"
@@ -39,17 +40,17 @@ void bindWorkbenchPageHorizon(MappingWorkbenchPage *page, SelectionContext *sele
 }
 
 void PaleoMainWindow::bindWorkbenchSelection(MappingWorkbench *workbench) {
-  if (m_selection) {
+  if (m_impl->m_selection) {
     const auto syncRetired = [this, workbench] {
-      workbench->setRetiredAnalysisHorizons(m_selection->retiredAnalysisHorizons());
+      workbench->setRetiredAnalysisHorizons(m_impl->m_selection->retiredAnalysisHorizons());
     };
     syncRetired();
-    connect(m_selection, &SelectionContext::analysisHorizonIdentitiesChanged, this, syncRetired);
-    workbench->setAnalysisUnit(m_selection->activeUnit());
-    connect(m_selection, &SelectionContext::activeUnitChanged,
+    connect(m_impl->m_selection, &SelectionContext::analysisHorizonIdentitiesChanged, this, syncRetired);
+    workbench->setAnalysisUnit(m_impl->m_selection->activeUnit());
+    connect(m_impl->m_selection, &SelectionContext::activeUnitChanged,
             workbench, &MappingWorkbench::setAnalysisUnit);
     connect(workbench, &MappingWorkbench::catalogBound, this, [this, workbench] {
-      workbench->setAnalysisUnit(m_selection->activeUnit());
+      workbench->setAnalysisUnit(m_impl->m_selection->activeUnit());
     });
   }
   // 编图过程不必需预先填写解释说明，不再强制开启阻断模式。
@@ -67,14 +68,14 @@ void PaleoMainWindow::attachWorkbenchCommands(
   context.workbench = workbench;
   context.dialogParent = this;
   context.statusBar = statusBar();
-  context.canvasCtl = m_canvasCtl;
-  context.layerSvc = m_layerSvc;
+  context.canvasCtl = m_impl->m_canvasCtl;
+  context.layerSvc = m_impl->m_layerSvc;
   context.impact = impact;
-  context.factorBusy = [this] { return m_factorTask && m_factorTask->running(); };
-  context.taskService = [this] { return m_taskSvc; };
+  context.factorBusy = [this] { return m_impl->m_factorTask && m_impl->m_factorTask->running(); };
+  context.taskService = [this] { return m_impl->m_taskSvc; };
   context.edit = edit;
   context.constraint = constraint;
-  context.referencePanels = m_referencePanelRegistry;
+  context.referencePanels = m_impl->m_referencePanelRegistry;
   context.wellPanel = wells.panel;
   context.wellDock = wells.dock;
   context.legend = legend;
@@ -103,7 +104,7 @@ void PaleoMainWindow::attachWorkbenchCommands(
     auto *data = findChild<DataPage *>();
     if (!data) return false;
     showPage(QStringLiteral("data"));
-    if (m_previewTabs) m_previewTabs->openVersion(version);
+    if (m_impl->m_previewTabs) m_impl->m_previewTabs->openVersion(version);
     data->focusVersion(asset, version);
     return true;
   };
@@ -112,11 +113,11 @@ void PaleoMainWindow::attachWorkbenchCommands(
       compose->requestPdfExport();
   };
   // C-W2：宿主状态钩子——触发时刻现读（只读翻转/工程切换即时生效）。
-  context.projectSession = [this] { return m_projectSvc ? m_projectSvc->sessionId() : 0; };
+  context.projectSession = [this] { return m_impl->m_projectSvc ? m_impl->m_projectSvc->sessionId() : 0; };
   context.projectReadOnly = [this] { return isProjectReadOnly(); };
-  context.projectSwitching = [this] { return m_projectSvc && m_projectSvc->isOpening(); };
+  context.projectSwitching = [this] { return m_impl->m_projectSvc && m_impl->m_projectSvc->isOpening(); };
   for (auto *page : pages) {
-    if (m_selection) bindWorkbenchPageHorizon(page, m_selection);
+    if (m_impl->m_selection) bindWorkbenchPageHorizon(page, m_impl->m_selection);
     impact->addPage(page);
     if (auto *guide = page->findChild<MappingTaskGuide *>()) guide->watchEditor(edit);
     context.page = page;

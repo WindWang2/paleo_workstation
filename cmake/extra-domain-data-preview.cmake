@@ -298,10 +298,10 @@ target_sources(paleo_io_parse_obj PRIVATE src/io/welllayerintervals.h src/io/wel
 # #1027 批11：SEG-Y 样点/IBM 浮点/道 ns 判据/EndText 标记纯字节 codec（脱离缓存索引与磁盘扫描门面）。
 target_sources(paleo_io_parse_obj PRIVATE src/io/segydecode.h src/io/segydecode.cpp)
 target_sources(paleo_io_obj PRIVATE src/io/projectsetupmaps.cpp)
-target_sources(paleo_ui_shell_obj PRIVATE src/ui/dialogs/projectsetupdialog.cpp src/ui/paleomainwindow_projectsetup.cpp)
+target_sources(paleo_ui_shell_obj PRIVATE src/ui/paleomainwindow_projectsetup.cpp)
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/offlinebasemapvalidation.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
-target_sources(paleo_ui_shell_obj PRIVATE src/ui/dialogs/offlinebasemapdialog.cpp)
+# PR-3.2: offlinebasemapdialog.cpp -> paleo_ui_shell_panels_obj
 # P2j：mapping UI 源已迁 paleo_ui_mapping
 # P2j：mapping UI 源已迁 paleo_ui_mapping
 if(PALEO_PYTHON3)

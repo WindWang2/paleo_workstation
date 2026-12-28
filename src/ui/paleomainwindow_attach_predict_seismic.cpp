@@ -3,6 +3,7 @@
 // 本 TU 禁止直连 qgs* / Qgs 符号（qgis-spread / qgs-audit 只缩不涨）；
 // MessageLog 仍由 attach_predict.cpp（已在基线）承接。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 
 #include "../qgis/qgisprojectservice.h"
 #include "../workflow/seismicresultpublisher.h"
@@ -20,7 +21,7 @@
 void PaleoMainWindow::publishSeismicMaskAggregate(PredictPage *page, PredictionWorkflow *workflow,
                                                   const QVariantMap &params)
 {
-  const auto binding = paleo::strat::bindAnalysis(m_selection);
+  const auto binding = paleo::strat::bindAnalysis(m_impl->m_selection);
   const auto feedback = publishSeismicAggregate(workflow ? workflow->projectDir() : QString(), binding.unit, params);
   if (page)
     page->showStatus(feedback.message);
@@ -29,7 +30,7 @@ void PaleoMainWindow::publishSeismicMaskAggregate(PredictPage *page, PredictionW
 
 void PaleoMainWindow::setMamclTool(MamclTool *tool)
 {
-  m_mamclTool = tool;
+  m_impl->m_mamclTool = tool;
 }
 
 void PaleoMainWindow::attachPredictPageTools(PredictPage *predictPage, PredictionWorkflow *pred)
@@ -37,8 +38,8 @@ void PaleoMainWindow::attachPredictPageTools(PredictPage *predictPage, Predictio
   if (!predictPage)
     return;
 
-  if (m_mamclTool) {
-    connect(predictPage, &PredictPage::mamclLaunchRequested, m_mamclTool, &MamclTool::open);
+  if (m_impl->m_mamclTool) {
+    connect(predictPage, &PredictPage::mamclLaunchRequested, m_impl->m_mamclTool, &MamclTool::open);
   } else {
     connect(predictPage, &PredictPage::mamclLaunchRequested, this, [this, predictPage] {
       predictPage->showStatus(tr("MAMCL 服务未注入，无法启动"));
@@ -55,13 +56,13 @@ void PaleoMainWindow::attachPredictPageTools(PredictPage *predictPage, Predictio
           [this, pred, predictPage](const QVariantMap &params) {
             publishSeismicMaskAggregate(predictPage, pred, params);
           });
-  if (m_mamclTool) {
-    connect(m_mamclTool, &MamclTool::busyChanged, predictPage, &PredictPage::setMamclBusy);
-    connect(m_mamclTool, &MamclTool::statusMessage, predictPage, [predictPage](const QString &msg) {
+  if (m_impl->m_mamclTool) {
+    connect(m_impl->m_mamclTool, &MamclTool::busyChanged, predictPage, &PredictPage::setMamclBusy);
+    connect(m_impl->m_mamclTool, &MamclTool::statusMessage, predictPage, [predictPage](const QString &msg) {
       predictPage->showStatus(msg);
     });
     // QgsMessageLog 接线留在 attach_predict.cpp（基线内 TU），避免本文件新增 Qgs 散布。
-    connect(m_mamclTool, &MamclTool::launchFinished, predictPage, [predictPage](bool ok, const QString &msg) {
+    connect(m_impl->m_mamclTool, &MamclTool::launchFinished, predictPage, [predictPage](bool ok, const QString &msg) {
       predictPage->showStatus(msg);
       Q_UNUSED(ok);
     });

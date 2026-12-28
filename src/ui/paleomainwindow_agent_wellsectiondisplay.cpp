@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "agentwellsectiondisplayadapter.h"
 #include "wellsection/wellsectionpanel.h"
 
@@ -13,9 +14,9 @@ AgentWellSectionDisplayAdapter *PaleoMainWindow::attachAgentWellSectionDisplay()
   using Adapter = ::AgentWellSectionDisplayAdapter;
   if (auto *existing = findChild<Adapter *>(QStringLiteral("agentWellSectionDisplayAdapter")))
     return existing;
-  if (!m_wellSectionPanel)
+  if (!m_impl->m_wellSectionPanel)
     return nullptr;
-  auto *adapter = new Adapter(m_wellSectionDock, m_wellSectionPanel, this);
+  auto *adapter = new Adapter(m_impl->m_wellSectionDock, m_impl->m_wellSectionPanel, this);
   adapter->setObjectName(QStringLiteral("agentWellSectionDisplayAdapter"));
   return adapter;
 }

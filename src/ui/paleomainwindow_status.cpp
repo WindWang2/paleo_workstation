@@ -3,6 +3,7 @@
 // 底图来源读数 + 工程打开进度与取消钮。原 buildShell 的状态栏段按原文行序
 // 移入（错误胶囊段在 paleomainwindow_errorhub.cpp 的 wireErrorHubStatus）。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "windowsizing_internal.h"
 
 #include "paleotheme.h" // T32：坐标/比例尺读数的 mono 数字面 token
@@ -96,7 +97,7 @@ void PaleoMainWindow::buildStatusBar()
   const auto horizonText = [](const QString &h) {
     return tr("层位：%1").arg(h.isEmpty() ? QStringLiteral("—") : h);
   };
-  horizonLabel->setText(horizonText(m_selection ? m_selection->activeHorizon() : QString()));
+  horizonLabel->setText(horizonText(m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString()));
   horizonLabel->setToolTip(tr("界面编辑模式的当前层位（上方层位条）。"));
   statusBar()->addPermanentWidget(horizonLabel);
 
@@ -105,13 +106,13 @@ void PaleoMainWindow::buildStatusBar()
   const auto unitText = [](const paleo::strat::UnitSelection &u) {
     return tr("分析层段：%1").arg(u.isValid() ? u.displayName : QStringLiteral("—"));
   };
-  unitLabel->setText(unitText(m_selection ? m_selection->activeUnit() : paleo::strat::UnitSelection{}));
+  unitLabel->setText(unitText(m_impl->m_selection ? m_impl->m_selection->activeUnit() : paleo::strat::UnitSelection{}));
   unitLabel->setToolTip(tr("显示当前分析层段。切换层段时保留地图视角和当前编辑层位。"));
   statusBar()->addPermanentWidget(unitLabel);
 
   // Canvas-fed status readouts (the dedicated QGIS statusbar coordinate/scale
   // widgets are app-only in 4.2 — plain labels fed by canvas signals instead).
-  if (m_canvasCtl)
+  if (m_impl->m_canvasCtl)
   {
     auto *coordLabel = new QLabel(this);
     coordLabel->setObjectName(QStringLiteral("statusCoords"));
@@ -149,14 +150,14 @@ void PaleoMainWindow::buildStatusBar()
       sources->setText(attr);
       sources->setVisible(!attr.isEmpty());
     };
-    paleo::qgis::connectCanvasStatus(m_canvasCtl, m_projectSvc, this,
+    paleo::qgis::connectCanvasStatus(m_impl->m_canvasCtl, m_impl->m_projectSvc, this,
                                      tr("工程坐标 · 米 · 未投影"), std::move(handlers));
   }
-  if (m_selection)
+  if (m_impl->m_selection)
   {
-    connect(m_selection, &SelectionContext::activeHorizonChanged, horizonLabel,
+    connect(m_impl->m_selection, &SelectionContext::activeHorizonChanged, horizonLabel,
             [horizonLabel, horizonText](const QString &h) { horizonLabel->setText(horizonText(h)); });
-    connect(m_selection, &SelectionContext::activeUnitChanged, unitLabel,
+    connect(m_impl->m_selection, &SelectionContext::activeUnitChanged, unitLabel,
             [unitLabel, unitText](const paleo::strat::UnitSelection &u) {
               unitLabel->setText(unitText(u));
             });
@@ -165,17 +166,17 @@ void PaleoMainWindow::buildStatusBar()
   // ---- 错误历史状态栏胶囊 + ErrorHub 计数同步（方向 64 呈现域 TU）----
   wireErrorHubStatus();
 
-  m_statusController = new WorkspaceStatusBarController(statusBar(), this);
-  m_statusController->registerMap2DReadoutWidgets(
+  m_impl->m_statusController = new WorkspaceStatusBarController(statusBar(), this);
+  m_impl->m_statusController->registerMap2DReadoutWidgets(
       statusBar()->findChild<QWidget *>(QStringLiteral("statusCoords")),
       statusBar()->findChild<QWidget *>(QStringLiteral("statusScale")),
       statusBar()->findChild<QWidget *>(QStringLiteral("statusCrs")));
   if (auto *hub = linkageHub()) {
     connect(hub, &paleo::workspace::ViewLinkageHub::eventBroadcast,
-            m_statusController, &WorkspaceStatusBarController::updateFromLinkageEvent);
+            m_impl->m_statusController, &WorkspaceStatusBarController::updateFromLinkageEvent);
   }
 
-  if (m_projectSvc) {
+  if (m_impl->m_projectSvc) {
     auto *openStatus = new QLabel(this);
     openStatus->setObjectName(QStringLiteral("projectOpenStatus"));
     auto *openProgress = new QProgressBar(this);
@@ -197,8 +198,8 @@ void PaleoMainWindow::buildStatusBar()
     auto *inputGuard = new ProjectOpenInputGuard(this);
     qApp->installEventFilter(inputGuard);
     const auto applyStartupButtons = [this](bool opening) {
-      for (auto *button : {m_openProjectButton.data(), m_newProjectButton.data(),
-                           m_importFromFolderButton.data()}) {
+      for (auto *button : {m_impl->m_openProjectButton.data(), m_impl->m_newProjectButton.data(),
+                           m_impl->m_importFromFolderButton.data()}) {
         if (!button)
           continue;
         button->setAttribute(Qt::WA_AlwaysShowToolTips);
@@ -209,9 +210,9 @@ void PaleoMainWindow::buildStatusBar()
                                    : button->property("paleoUsageTip").toString());
       }
     };
-    applyStartupButtons(m_projectSvc->isOpening());
-    connect(cancelOpen, &QToolButton::clicked, m_projectSvc, &QgisProjectService::cancelOpen);
-    connect(m_projectSvc, &QgisProjectService::openActiveChanged, this,
+    applyStartupButtons(m_impl->m_projectSvc->isOpening());
+    connect(cancelOpen, &QToolButton::clicked, m_impl->m_projectSvc, &QgisProjectService::cancelOpen);
+    connect(m_impl->m_projectSvc, &QgisProjectService::openActiveChanged, this,
             [this, openStatus, openProgress, cancelOpen, inputGuard, cancelTip, applyStartupButtons](bool active) {
       inputGuard->setActive(active);
       openStatus->setVisible(active); openProgress->setVisible(active); cancelOpen->setVisible(active);
@@ -223,7 +224,7 @@ void PaleoMainWindow::buildStatusBar()
       }
       applyStartupButtons(active);
     });
-    connect(m_projectSvc, &QgisProjectService::openProgress, this,
+    connect(m_impl->m_projectSvc, &QgisProjectService::openProgress, this,
             [openStatus, openProgress, cancelOpen, cancelTip, cancelLateTip](int percent, const QString &status) {
       openProgress->setValue(percent);
       openStatus->setText(status);
@@ -232,8 +233,8 @@ void PaleoMainWindow::buildStatusBar()
       cancelOpen->setEnabled(canCancel);
       cancelOpen->setToolTip(canCancel ? cancelTip : cancelLateTip);
     });
-    connect(m_projectSvc, &QgisProjectService::openFinished, this, [this](bool success) {
-      paleo::ui::PaleoNotify::statusHint(this, success ? tr("工程打开完成") : m_projectSvc->lastOpenCancelled()
+    connect(m_impl->m_projectSvc, &QgisProjectService::openFinished, this, [this](bool success) {
+      paleo::ui::PaleoNotify::statusHint(this, success ? tr("工程打开完成") : m_impl->m_projectSvc->lastOpenCancelled()
           ? tr("已取消打开工程") : tr("工程打开失败"), 5000);
     });
   }

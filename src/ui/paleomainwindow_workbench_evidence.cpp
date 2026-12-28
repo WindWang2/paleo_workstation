@@ -3,6 +3,7 @@
 // 证据面板/图谱联动接线逐字平移自 paleomainwindow_workbench.cpp，行为守恒。
 // 私有成员访问经 paleomainwindow.h 的成员函数声明（同 W4 拆分段先例）。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 
 #include "../workflow/evidenceinteraction.h"
 #include "pages/datagraphpage.h"

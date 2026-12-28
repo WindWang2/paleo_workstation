@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 
 #include "../workflow/pythonconsolecontroller.h"
 #include "python/pythonconsolepanel.h"

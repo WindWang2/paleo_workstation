@@ -197,7 +197,12 @@ paleo_add_core_shared(paleo_shell
   EXPORT_DEFINE PALEO_SHELL_EXPORTS
   OBJECT_LIBS
     paleo_ui_shell_obj
-    paleo_ui_shell_wellsectiontabs_obj
+    paleo_ui_shell_agent_obj
+    paleo_ui_shell_seismic_obj
+    paleo_ui_shell_wells_obj
+    paleo_ui_shell_mapping_obj
+    paleo_ui_shell_workflow_obj
+    paleo_ui_shell_panels_obj
     paleo_ui_shell_host_obj
     paleo_app_agentproviders_obj
     paleo_app_obj

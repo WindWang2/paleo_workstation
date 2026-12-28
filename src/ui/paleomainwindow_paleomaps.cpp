@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "../services/previewdoc.h"
 #include "pages/datapage.h"
 #include "pages/datalist.h"
@@ -217,10 +218,10 @@ bool showPaleomapImportSettingsDialog(QWidget *parent, const QString &preferredH
 void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
   if (!page) return;
   const auto syncAreaMaps = [this] {
-    if (!m_previewDoc || !m_taskSvc || isProjectReadOnly()) return;
-    auto *catalog = m_previewDoc->catalog();
+    if (!m_impl->m_previewDoc || !m_impl->m_taskSvc || isProjectReadOnly()) return;
+    auto *catalog = m_impl->m_previewDoc->catalog();
     if (!PaleoMapLibrary::hasAreaModelMaps(catalog)) return;
-    (void)PaleoMapLibrary::syncAreaModelMaps(catalog, m_taskSvc, this,
+    (void)PaleoMapLibrary::syncAreaModelMaps(catalog, m_impl->m_taskSvc, this,
                                              [this](int updated, const QStringList &errors) {
       if (!errors.isEmpty())
         paleo::ui::PaleoNotify::statusHint(this, tr("数据底座图件同步有警告：%1").arg(errors.join(QStringLiteral("；"))), 12000);
@@ -229,17 +230,17 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
     });
   };
   const auto restore = [this, syncAreaMaps] {
-    if (m_previewDoc) {
-      const auto errors = PaleoMapLibrary::declareMaps(m_previewDoc->catalog(), m_layerSvc);
+    if (m_impl->m_previewDoc) {
+      const auto errors = PaleoMapLibrary::declareMaps(m_impl->m_previewDoc->catalog(), m_impl->m_layerSvc);
       if (!errors.isEmpty()) paleo::ui::PaleoNotify::statusHint(this, errors.join("\n"), 10000);
       syncAreaMaps();
     }
   };
-  if (m_projectSvc) connect(m_projectSvc, &QgisProjectService::projectOpened, this, restore);
+  if (m_impl->m_projectSvc) connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this, restore);
   restore();
 
   bindCommand(QStringLiteral("compose.library.store"), [this, syncAreaMaps](const QVariantMap &params) {
-    auto *catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+    auto *catalog = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
     const QString writableMsg = tr("请先打开可写工程再存入图库");
     const QString workbenchMsg = tr("编图工作台未就绪");
     if (!paleo::ui::ActionGuard::requireAll(
@@ -247,7 +248,7 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
                       return catalog && catalog->isOpen() && !isProjectReadOnly() && !catalog->refusesWrites();
                     },
                     writableMsg},
-                   {[this] { return m_workbench != nullptr; }, workbenchMsg}})) {
+                   {[this] { return m_impl->m_workbench != nullptr; }, workbenchMsg}})) {
       const bool writable = catalog && catalog->isOpen() && !isProjectReadOnly() && !catalog->refusesWrites();
       if (writable) paleo::ui::PaleoNotify::statusHint(this, workbenchMsg, 8000);
       else {
@@ -258,17 +259,17 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
     QString layerId = params.value(QStringLiteral("layer")).toString();
     if (layerId.isEmpty() && currentWorkbenchPage())
       layerId = currentWorkbenchPage()->selectedLayer();
-    if (layerId.isEmpty() && m_canvasCtl)
-      layerId = paleo::qgis::canvasCurrentLayerPaleoId(m_canvasCtl);
-    const CatalogVersion ver = m_workbench->versionForLayer(layerId);
+    if (layerId.isEmpty() && m_impl->m_canvasCtl)
+      layerId = paleo::qgis::canvasCurrentLayerPaleoId(m_impl->m_canvasCtl);
+    const CatalogVersion ver = m_impl->m_workbench->versionForLayer(layerId);
     const QString versionMsg = tr("请先选择已登记版本的编图图层或工作副本");
     if (!paleo::ui::ActionGuard::requireAll(
             this, {{[&ver] { return !ver.id.isEmpty(); }, versionMsg}})) {
       paleo::ui::PaleoNotify::statusHint(this, versionMsg, 10000);
       return;
     }
-    const bool editable = paleo::qgis::isVectorLayerEditable(paleo::qgis::layerObject(m_layerSvc, layerId));
-    const bool pending = layerId.startsWith(QLatin1String("draft.")) && m_workbench->hasUnpublishedChanges(layerId);
+    const bool editable = paleo::qgis::isVectorLayerEditable(paleo::qgis::layerObject(m_impl->m_layerSvc, layerId));
+    const bool pending = layerId.startsWith(QLatin1String("draft.")) && m_impl->m_workbench->hasUnpublishedChanges(layerId);
     const QString srcAsset = PaleoMapLibrary::findSourceMapAsset(catalog, ver.id);
     bool saveAsNew = params.value(QStringLiteral("saveAsNew"), srcAsset.isEmpty()).toBool();
     if (!params.contains(QStringLiteral("saveAsNew")) && !srcAsset.isEmpty()) {
@@ -282,7 +283,7 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
     req.layerEditable = editable;
     req.pendingRegistration = pending;
     req.titleOverride = params.value(QStringLiteral("title")).toString();
-    const auto res = PaleoMapLibrary::storeEdited(catalog, m_layerSvc, req);
+    const auto res = PaleoMapLibrary::storeEdited(catalog, m_impl->m_layerSvc, req);
     if (!res.ok) {
       PaleoNotify::warning(this, tr("存入图库"), res.error);
       paleo::ui::PaleoNotify::statusHint(this, res.error, 12000);
@@ -297,7 +298,7 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
 
   connect(page->listPanel(), &DataListPanel::normalizePaleomapsRequested, this,
           [this, syncAreaMaps](const QStringList &ids) {
-    auto *catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+    auto *catalog = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
     if (!catalog || catalog->refusesWrites()) return;
     for (const QString &id : ids) {
       if (PaleoMapLibrary::versionHasManualEdits(catalog->currentVersion(id))) {
@@ -311,11 +312,11 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
     const auto directory = catalog->projectDir(); const auto sequence = catalog->mutationSeq();
     QString microField;
     if (!showNormalizeDialog(this, ids.size(), &microField)) return;
-    if (!m_previewDoc || m_previewDoc->catalog() != catalog || catalog->projectDir() != directory || catalog->mutationSeq() != sequence) {
+    if (!m_impl->m_previewDoc || m_impl->m_previewDoc->catalog() != catalog || catalog->projectDir() != directory || catalog->mutationSeq() != sequence) {
       PaleoNotify::warning(this, tr("三级相整理未开始"), tr("工程或目录已变化，请重新选择图件")); return;
     }
     PaleoMapLibrary::Request request; request.assetIds = ids; request.microfaciesField = microField;
-    const auto importResult = PaleoMapLibrary::importMaps(catalog, m_layerSvc, m_taskSvc, request, this,
+    const auto importResult = PaleoMapLibrary::importMaps(catalog, m_impl->m_layerSvc, m_impl->m_taskSvc, request, this,
         [this, syncAreaMaps](const PaleoMapLibrary::Result &result) {
       const auto message = result.cancelled ? tr("三级相整理已取消")
           : tr("三级相整理：处理 %1 项，内容未变 %2 项，问题 %3 项").arg(result.assets.size()).arg(result.unchanged).arg(result.errors.size());
@@ -329,9 +330,9 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
   connect(page, &DataPage::importRequested, this, [this, syncAreaMaps](const QString &kind) {
     if (kind != "paleomap" && kind != "paleomap_folder") return;
     QString blocked;
-    if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
+    if (!m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty())
       blocked = tr("请先打开工程");
-    else if (m_projectSvc->isOpening())
+    else if (m_impl->m_projectSvc->isOpening())
       blocked = tr("工程正在打开，请稍候");
     else if (isProjectReadOnly())
       blocked = tr("当前工程只读，无法导入古地理图");
@@ -340,8 +341,8 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
       paleo::ui::PaleoNotify::statusHint(this, blocked, 8000);
       return;
     }
-    const auto session = m_projectSvc->sessionId();
-    auto *catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+    const auto session = m_impl->m_projectSvc->sessionId();
+    auto *catalog = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
     PaleoMapLibrary::Request request;
     QString preferredHorizon;
     ImportSourceDialog source(kind, this);
@@ -362,20 +363,20 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
       }
     }
     const int srcCode = source.exec();
-    if (m_projectSvc->sessionId() != session) return;
+    if (m_impl->m_projectSvc->sessionId() != session) return;
     if (!pickedFromAreaModel) {
       if (srcCode != QDialog::Accepted) return;
       request.folder = source.folder();
       request.files = source.files();
     }
     if (request.folder.isEmpty() && request.files.isEmpty()) return;
-    const QString activeHorizon = m_selection ? m_selection->activeHorizon() : QString();
+    const QString activeHorizon = m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
     if (!showPaleomapImportSettingsDialog(this, preferredHorizon, activeHorizon, pickedFromAreaModel, &request))
       return;
-    if (m_projectSvc->sessionId() != session || isProjectReadOnly()) {
+    if (m_impl->m_projectSvc->sessionId() != session || isProjectReadOnly()) {
       PaleoNotify::warning(this, tr("导入古地理图"), tr("工程已变化，请重新选择资料。")); return;
     }
-    const auto importResult = PaleoMapLibrary::importMaps(catalog, m_layerSvc, m_taskSvc, request, this,
+    const auto importResult = PaleoMapLibrary::importMaps(catalog, m_impl->m_layerSvc, m_impl->m_taskSvc, request, this,
         [this, syncAreaMaps](const PaleoMapLibrary::Result &result) {
       const auto message = result.cancelled ? tr("古地理图导入已取消") : tr("已导入 %1 项，内容未变 %2 项，问题 %3 项").arg(result.assets.size()).arg(result.unchanged).arg(result.errors.size());
       paleo::ui::PaleoNotify::statusHint(this, message, 15000);

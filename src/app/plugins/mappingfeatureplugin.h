@@ -3,7 +3,9 @@
 
 #include "../../services/host/ipaleofeatureplugin.h"
 
+#include <QMetaObject>
 #include <QObject>
+#include <QVector>
 #include <QPointer>
 
 namespace SourceSink {
@@ -41,6 +43,8 @@ private:
   int m_readOnlyHandle = 0;
   int m_shellReadOnlyHandle = 0;
   int m_sourceSinkInspectorReadOnlyHandle = 0;
+  int m_shellProjectResetHandle = 0;
+  QVector<QMetaObject::Connection> m_windowConnections;
 };
 
 } // namespace paleo::app::plugins

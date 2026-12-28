@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_data — 数据管理页接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "ui/chrome/workbenchshell.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "workspacedockdocuments.h" // W4：看板让位给已开文档/会话恢复
@@ -158,10 +159,10 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
       dataPage->listPanel()->setProperty("paleo.overlayAssetWired", true);
       connect(dataPage->listPanel(), &DataListPanel::overlayAssetOnMapRequested,
               this, [this](const QString &assetId) {
-        DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
-        const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+        DataCatalog *cat = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
+        const QString projDir = m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
         const auto r = QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(
-            m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, assetId, true);
+            m_impl->m_projectSvc, m_impl->m_canvasCtl, m_impl->m_layerSvc, cat, projDir, assetId, true);
         if (!r)
         {
           if (!r.message().isEmpty())
@@ -172,28 +173,28 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
       });
     }
   }
-  if (m_layerPanel && !m_layerPanel->property("paleo.auxLayerPanelWired").toBool()) {
-    m_layerPanel->setProperty("paleo.auxLayerPanelWired", true);
-    connect(m_layerPanel, &LayerTreePanel::addLayerRequested, this, [this] {
-      DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
-      const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
-      const QString activeH = m_selection ? m_selection->activeHorizon() : QString();
-      const QString activeU = m_selection ? m_selection->activeUnit().intervalId : QString();
+  if (m_impl->m_layerPanel && !m_impl->m_layerPanel->property("paleo.auxLayerPanelWired").toBool()) {
+    m_impl->m_layerPanel->setProperty("paleo.auxLayerPanelWired", true);
+    connect(m_impl->m_layerPanel, &LayerTreePanel::addLayerRequested, this, [this] {
+      DataCatalog *cat = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
+      const QString projDir = m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
+      const QString activeH = m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
+      const QString activeU = m_impl->m_selection ? m_impl->m_selection->activeUnit().intervalId : QString();
       QString status;
       const int n = LayerTreeAddDialog::promptAndAddLayers(
-          this, m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, activeH, activeU, &status);
+          this, m_impl->m_projectSvc, m_impl->m_canvasCtl, m_impl->m_layerSvc, cat, projDir, activeH, activeU, &status);
       if (n > 0 && statusBar() && !status.isEmpty())
         paleo::ui::PaleoNotify::statusHint(this, status, 5000);
     });
-    connect(m_layerPanel, &LayerTreePanel::layerActionFeedback, this, [this](const QString &msg) {
+    connect(m_impl->m_layerPanel, &LayerTreePanel::layerActionFeedback, this, [this](const QString &msg) {
       if (statusBar())
         paleo::ui::PaleoNotify::statusHint(this, msg, 6000);
     });
-    connect(m_layerPanel, &LayerTreePanel::pinCompanionLayerRequested, this,
+    connect(m_impl->m_layerPanel, &LayerTreePanel::pinCompanionLayerRequested, this,
             [this](const QString &layerId) {
-      if (!m_companionRegistry)
+      if (!m_impl->m_companionRegistry)
         return;
-      const auto pinned = m_companionRegistry->pinLayerToReference(layerId);
+      const auto pinned = m_impl->m_companionRegistry->pinLayerToReference(layerId);
       if (!pinned)
       {
         if (!pinned.message().isEmpty())
@@ -203,30 +204,30 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
         paleo::ui::PaleoNotify::statusHint(this, tr("已将伴生图层固定为常驻参考图层"), 5000);
     });
   }
-  if (m_canvasCtl && !m_canvasCtl->property("paleo.overlayDropWired").toBool()) {
-    m_canvasCtl->setProperty("paleo.overlayDropWired", true);
-    connect(m_canvasCtl, &QgisCanvasController::overlayDropped, this,
+  if (m_impl->m_canvasCtl && !m_impl->m_canvasCtl->property("paleo.overlayDropWired").toBool()) {
+    m_impl->m_canvasCtl->setProperty("paleo.overlayDropWired", true);
+    connect(m_impl->m_canvasCtl, &QgisCanvasController::overlayDropped, this,
             [this](const QStringList &assets, const QStringList &decls, const QStringList &files) {
-      DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
-      const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+      DataCatalog *cat = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
+      const QString projDir = m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
       QStringList errs;
       const int added = QgisAuxiliaryLayerHelper::applyOverlayDrop(
-          m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, assets, decls, files, true, &errs);
+          m_impl->m_projectSvc, m_impl->m_canvasCtl, m_impl->m_layerSvc, cat, projDir, assets, decls, files, true, &errs);
       if (!errs.isEmpty())
         PaleoNotify::warning(this, tr("拖放叠加辅助图层"), errs.join(QLatin1Char('\n')));
       if (added > 0 && statusBar())
         paleo::ui::PaleoNotify::statusHint(this, tr("已拖入并叠加 %1 个辅助参考图层").arg(added), 5000);
     });
   }
-  if (!m_projectSvc) return;
-  dataPage->setProjectService(m_projectSvc);
-  connect(m_projectSvc, &QgisProjectService::openFinished, this, [this](bool success) {
+  if (!m_impl->m_projectSvc) return;
+  dataPage->setProjectService(m_impl->m_projectSvc);
+  connect(m_impl->m_projectSvc, &QgisProjectService::openFinished, this, [this](bool success) {
     if (!success) return;
-    const auto session = m_projectSvc->sessionId();
+    const auto session = m_impl->m_projectSvc->sessionId();
     QTimer::singleShot(16, this, [this, session] {
-      if (m_projectSvc && m_projectSvc->sessionId() == session) {
+      if (m_impl->m_projectSvc && m_impl->m_projectSvc->sessionId() == session) {
         // #481 P3-3：自动装载记账随会话重置（新工程重扫）。
-        m_seismicAutoLoadedPaths.clear();
+        m_impl->m_seismicAutoLoadedPaths.clear();
         syncSeismicVolumeToDocks(false);
       }
     });
@@ -239,30 +240,30 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
 void PaleoMainWindow::setImportToolsEnabled(bool enabled)
 {
   QString reason;
-  if (enabled && m_tools && !m_tools->check(QString(), &reason))
+  if (enabled && m_impl->m_tools && !m_impl->m_tools->check(QString(), &reason))
     enabled = false;
-  if (m_dataPage)
-    m_dataPage->setImportToolsEnabled(enabled, reason);
+  if (m_impl->m_dataPage)
+    m_impl->m_dataPage->setImportToolsEnabled(enabled, reason);
 }
 
 void PaleoMainWindow::attachDataPage(DataPage *dataPage,
                                      DataImportService *importSvc,
                                      PaleoTaskService *taskSvc)
 {
-  if (m_widgetRegistry && dataPage && dataPage->listPanel())
-    m_widgetRegistry->registerWidget(QStringLiteral("dataListPanel"), dataPage->listPanel(),
+  if (m_impl->m_widgetRegistry && dataPage && dataPage->listPanel())
+    m_impl->m_widgetRegistry->registerWidget(QStringLiteral("dataListPanel"), dataPage->listPanel(),
                                      QStringLiteral("dataListPanel"));
   attachPaleomapLibrary(dataPage);
   attachDataProjectOpen(dataPage);
   // Panel intents → workflows / selection. Params stay minimal for the shell
   // milestone — full parameter dialogs are per-panel follow-up work.
-  if (importSvc && dataPage && !m_previewDoc && statusBar()) paleo::ui::PaleoNotify::statusHint(this, tr("数据预览服务未注入，数据页导入与预览不可用"), 8000);
-  if (importSvc && dataPage && m_previewDoc)
+  if (importSvc && dataPage && !m_impl->m_previewDoc && statusBar()) paleo::ui::PaleoNotify::statusHint(this, tr("数据预览服务未注入，数据页导入与预览不可用"), 8000);
+  if (importSvc && dataPage && m_impl->m_previewDoc)
   {
     // §3/§4 数据契约接线：数据页绑定导入服务，资产表跟 catalog 走，
     // 列表选中在中央预览标签（地图下方分栏）打开（确认入库后才开标签）。
-    dataPage->setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(m_previewDoc));
-    const auto refreshCatalog = connectCatalogRefresh(m_previewDoc->catalog(), m_projectSvc, dataPage,
+    dataPage->setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(m_impl->m_previewDoc));
+    const auto refreshCatalog = connectCatalogRefresh(m_impl->m_previewDoc->catalog(), m_impl->m_projectSvc, dataPage,
                                                      [this] { syncSeismicVolumeToDocks(false); });
     dataPage->refreshAssetTable(); syncSeismicVolumeToDocks(false);
     // B2（wave/deepen-perf）：导入队列生产 runner（GAPS G-2.3 收口）——串行
@@ -270,13 +271,13 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
     //（shared_ptr Hub 续命，GUI 线程投递），适配器本体随本栈析构不悬空。
     if (taskSvc && dataPage->listPanel())
     {
-      paleo::dataops::FolderImportQueueAdapter importRunner(m_previewDoc, taskSvc);
+      paleo::dataops::FolderImportQueueAdapter importRunner(m_impl->m_previewDoc, taskSvc);
       importRunner.attach(dataPage->listPanel()->importQueuePanel());
     }
     // D6 地图→表联动：画布上拾取的实体（WellMapLink → ctx）→ 资产表选中
     // 其已决关联的行；选中走同一条 assetActivated → 预览照开。
-    if (m_selection)
-      connect(m_selection, &SelectionContext::selectionChanged, dataPage,
+    if (m_impl->m_selection)
+      connect(m_impl->m_selection, &SelectionContext::selectionChanged, dataPage,
               [dataPage](const QStringList &ids, const QString &origin) {
                 if (origin != QLatin1String("datapreview") && origin != QLatin1String("datatree"))
                   dataPage->selectAssetsForEntities(ids);
@@ -296,7 +297,7 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
     // 解除≠全局门放开，谁的禁令用谁的理由（旧实现开门清空原 tooltip、不
     // 看工程门就 enable）。
     const auto setImportsEnabled = [this](bool enabled) { setImportToolsEnabled(enabled); };
-    connect(m_previewDoc, &PreviewDocService::catalogOpenFailed, this,
+    connect(m_impl->m_previewDoc, &PreviewDocService::catalogOpenFailed, this,
             [catalogError, setImportsEnabled](const QString &error) {
               const QString fullMsg = tr("数据目录打开失败：%1").arg(error);
               catalogError->setToolTip(fullMsg);
@@ -307,12 +308,12 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
             });
     // 恢复：projectOpened 后（AppContext 已同步重设 projectDir）错误清空 →
     // 收告警、放开导入。
-    if (m_projectSvc)
-      connect(m_projectSvc, &QgisProjectService::projectOpened, this,
+    if (m_impl->m_projectSvc)
+      connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this,
               [this, catalogError, setImportsEnabled, refreshCatalog](const QString &) {
-                if (m_previewTabs && m_projectSvc)
-                  m_previewTabs->setProject(m_projectSvc->project());
-                if (m_previewDoc->catalogOpenError().isEmpty())
+                if (m_impl->m_previewTabs && m_impl->m_projectSvc)
+                  m_impl->m_previewTabs->setProject(m_impl->m_projectSvc->project());
+                if (m_impl->m_previewDoc->catalogOpenError().isEmpty())
                 {
                   catalogError->hide();
                   setImportsEnabled(true);
@@ -321,11 +322,11 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
                   setImportsEnabled(false); // 换了个工程仍然失败 → 保持禁用
                 refreshCatalog();
               });
-    DataPreviewTabs *preview = m_previewTabs;
+    DataPreviewTabs *preview = m_impl->m_previewTabs;
     if (preview)
     {
-      if (m_previewDoc)
-        preview->setDocService(m_previewDoc);
+      if (m_impl->m_previewDoc)
+        preview->setDocService(m_impl->m_previewDoc);
       connect(dataPage->listPanel(), &DataListPanel::assetAssociationChanged, preview, &DataPreviewTabs::refreshAssetAssociations);
       preview->setTaskService(taskSvc); // D1：剖面索引/解码异步化（nullptr 时请求按 missingExecutor 立即失败，#1170）
       const auto openGraph = [this](const QString &asset, const QString &version) {
@@ -337,7 +338,7 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
       connect(preview, &DataPreviewTabs::graphRequested, this, openGraph);
       connect(dataPage->graphPage(), &DataGraphPage::taskCenterRequested,
               this, &PaleoMainWindow::openTaskCenter);
-      connectGraphManagement(this, dataPage, m_previewDoc);
+      connectGraphManagement(this, dataPage, m_impl->m_previewDoc);
       attachProjectDashboard(dataPage, preview);
       // D11 临时配准：GeoJSON 标签手工仿射 → DERIVED + 水印图层（#973 批3：编排归组装根注入）。
       connect(preview, &DataPreviewTabs::provisionalRegistrationRequested, this,
@@ -365,43 +366,43 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
               });
 
       connect(preview, &DataPreviewTabs::requestShowOnMainCanvas, this, [this]() {
-        if (m_workspaceStack)
-          m_workspaceStack->setCurrentIndex(0);
+        if (m_impl->m_workspaceStack)
+          m_impl->m_workspaceStack->setCurrentIndex(0);
       });
       connectPreviewContext(dataPage, preview);
       // well_head 预览 / 井树选中 → 地图高亮该井（§4；Direction B 经 SelectionContext）。
-      if (m_selection)
+      if (m_impl->m_selection)
       {
         connect(dataPage, &DataPage::wellSelected, this,
                 [this](const QString &wellEntityId) {
-                  m_selection->setSelection({wellEntityId}, QStringLiteral("datatree"));
+                  m_impl->m_selection->setSelection({wellEntityId}, QStringLiteral("datatree"));
                 });
         connect(preview, &DataPreviewTabs::wellSelected, this,
                 [this, dataPage](const QString &wellEntityId) {
-                  dataPage->focusWell(wellEntityId); m_selection->setSelection({wellEntityId}, QStringLiteral("datapreview"));
+                  dataPage->focusWell(wellEntityId); m_impl->m_selection->setSelection({wellEntityId}, QStringLiteral("datapreview"));
                 });
       }
       // horizon 预览「在地图上显示」（§4/T29 双向同步）：实例化派生栅格 →
       // 缩放到该图层 → 闪烁定位 ~400ms → 勾上图层树节点 → 按钮置「已在
       // 地图上」；图层树里取消勾选时按钮态跟随（node visibilityChanged，
       // QGIS 4：可见性归图层树管，不在 QgsMapLayer 上）。
-      if (m_layerSvc)
+      if (m_impl->m_layerSvc)
         connect(preview, &DataPreviewTabs::showHorizonOnMapRequested, this,
                 [this, preview](const QString &layerId) {
                   QString err;
-                  QgsMapLayer *layer = m_layerSvc->instantiate(layerId, &err);
+                  QgsMapLayer *layer = m_impl->m_layerSvc->instantiate(layerId, &err);
                   if (!layer)
                   {
                     QgsMessageLog::logMessage(tr("在地图上显示失败：%1").arg(err),
                                               QStringLiteral("Paleo"), Qgis::Critical);
                     return;
                   }
-                  if (m_canvasCtl)
+                  if (m_impl->m_canvasCtl)
                   {
-                    m_canvasCtl->zoomToLayer(layerId);
+                    m_impl->m_canvasCtl->zoomToLayer(layerId);
                     flashHorizonLayer(layer);
                   }
-                  QgsProject *proj = m_projectSvc ? m_projectSvc->project() : nullptr;
+                  QgsProject *proj = m_impl->m_projectSvc ? m_impl->m_projectSvc->project() : nullptr;
                   QgsLayerTree *treeRoot = proj ? proj->layerTreeRoot() : nullptr;
                   if (QgsLayerTreeLayer *node =
                           treeRoot ? treeRoot->findLayer(layer->id()) : nullptr)
@@ -427,14 +428,14 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
     // Imported assets feed the bottom-dock correlation panel and the central
     // preview tabs (§4: the preview tab opens only after the import is
     // confirmed; 地震预览不再走底栏面板，预览壳直接按资产渲染测线控件)。
-    DataPreviewTabs *previewForImport = m_previewTabs;
+    DataPreviewTabs *previewForImport = m_impl->m_previewTabs;
     // m_previewDoc 只由组装根/测试夹具注入；无注入的壳在此处
     // connect(nullptr)——产生空连接告警且接线静默失效，一并挪进守卫。
-    if (m_previewDoc)
-      connect(m_previewDoc, &PreviewDocService::assetImported, this,
+    if (m_impl->m_previewDoc)
+      connect(m_impl->m_previewDoc, &PreviewDocService::assetImported, this,
               [this, previewForImport](const QString &kind, const QString &assetId, const QString &) {
                 // 文件夹导入期间不逐文件开标签——确认后只开井口标签（§4）。
-                if (previewForImport && !m_folderImportActive)
+                if (previewForImport && !m_impl->m_folderImportActive)
                   previewForImport->openAsset(assetId);
                 // (#156：井集与工程打开同一来源——catalog 全部 well_log)。
                 if (kind == QLatin1String("well_log"))
@@ -445,8 +446,8 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
 void PaleoMainWindow::openDataGraph(const QString &asset, const QString &version,
                                    const QString &entity, bool lineage) {
   auto *dataPage = findChild<DataPage *>();
-  if (!dataPage || !m_previewTabs || !m_previewDoc || !m_previewDoc->catalog()) return;
-  auto *catalog = m_previewDoc->catalog();
+  if (!dataPage || !m_impl->m_previewTabs || !m_impl->m_previewDoc || !m_impl->m_previewDoc->catalog()) return;
+  auto *catalog = m_impl->m_previewDoc->catalog();
   if ((!version.isEmpty() && catalog->versionById(version).id.isEmpty()) ||
       (!asset.isEmpty() && catalog->assetById(asset).id.isEmpty()) ||
       (!entity.isEmpty() && catalog->entityById(entity).id.isEmpty())) {
@@ -461,7 +462,7 @@ void PaleoMainWindow::openDataGraph(const QString &asset, const QString &version
   graph->setProperty("paleo.graph.versionId", version);
   graph->setProperty("paleo.graph.entityId", entity);
   graph->setPresentation(dataPage->listPanel()->graphPresentation());
-  m_previewTabs->openWorkspace(graph, tr("资料图谱"));
+  m_impl->m_previewTabs->openWorkspace(graph, tr("资料图谱"));
   if (lineage) graph->openLineage(asset, version);
   else graph->openRelations(asset, version, entity);
 } // W4：资料图谱是中央文档（openWorkspace 已登记并激活），不再硬切堆叠面板
@@ -474,8 +475,8 @@ void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &v
     setProperty("paleo.seismicTargetAsset", assetId);
     syncSeismicVolumeToDocks(true);
     setProperty("paleo.seismicTargetAsset", QVariant());
-    if (m_workspaceDocuments)
-      m_workspaceDocuments->openDocument(QStringLiteral("seismic3dDock"));
+    if (m_impl->m_workspaceDocuments)
+      m_impl->m_workspaceDocuments->openDocument(QStringLiteral("seismic3dDock"));
     return;
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kSeismicSection)) {
@@ -492,19 +493,19 @@ void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &v
     return;
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kWellSection)) {
-    if (m_wellSectionDock)
-      WorkspaceDockDocuments::open(this, m_wellSectionDock);
+    if (m_impl->m_wellSectionDock)
+      WorkspaceDockDocuments::open(this, m_impl->m_wellSectionDock);
     return;
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kMap2D)) {
     showPage(QStringLiteral("compose"));
-    if (m_previewTabs)
-      m_previewTabs->openAsset(assetId);
+    if (m_impl->m_previewTabs)
+      m_impl->m_previewTabs->openAsset(assetId);
     return;
   }
   showPage(QStringLiteral("data"));
-  if (m_previewTabs)
-    m_previewTabs->openAsset(assetId);
+  if (m_impl->m_previewTabs)
+    m_impl->m_previewTabs->openAsset(assetId);
 }
 
 void PaleoMainWindow::openTaskCenter() {
@@ -515,32 +516,32 @@ void PaleoMainWindow::openTaskCenter() {
             this, QStringLiteral("taskPanel"))) {
       tabs->setCurrentWidget(panel); panel->refresh();
     }
-  if (m_workbenchShell)
-    m_workbenchShell->setBottomVisible(true);
+  if (m_impl->m_workbenchShell)
+    m_impl->m_workbenchShell->setBottomVisible(true);
 }
 
 void PaleoMainWindow::wireDataImportRequests(DataPage *dataPage, DataImportService *importSvc, DataPreviewTabs *preview) {
     connect(dataPage, &DataPage::importRequested, this,
             [this, importSvc, preview](const QString &kind) {
               if (kind.startsWith(QLatin1String("paleomap"))) return;
-              if (kind == QLatin1String("offline_basemap")) { openOfflineBasemapImport(m_projectSvc, m_layerSvc, m_taskSvc, this); return; }
-              if (!m_projectSvc || m_projectSvc->projectPath().isEmpty() ||
-                  isProjectReadOnly() || m_projectSvc->isOpening())
+              if (kind == QLatin1String("offline_basemap")) { openOfflineBasemapImport(m_impl->m_projectSvc, m_impl->m_layerSvc, m_impl->m_taskSvc, this); return; }
+              if (!m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty() ||
+                  isProjectReadOnly() || m_impl->m_projectSvc->isOpening())
               {
-                const QString msg = !m_projectSvc || m_projectSvc->projectPath().isEmpty()
+                const QString msg = !m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty()
                                         ? tr("请先打开工程，再导入资料")
-                                    : m_projectSvc->isOpening() ? tr("工程正在打开，请稍后再导入")
+                                    : m_impl->m_projectSvc->isOpening() ? tr("工程正在打开，请稍后再导入")
                                                                 : tr("工程以只读模式运行（写操作已禁用）");
                 if (statusBar())
                   paleo::ui::PaleoNotify::statusHint(this, msg, 12000);
                 PaleoNotify::warning(this, tr("导入资料"), msg);
                 return;
               }
-              const auto session = m_projectSvc->sessionId();
+              const auto session = m_impl->m_projectSvc->sessionId();
               if (kind == QLatin1String("original_package")) { pickOriginalPackage(session); return; }
               ImportSourceDialog source(kind, this);
               if (source.exec() != QDialog::Accepted) return;
-              if (m_projectSvc->sessionId() != session) { PaleoNotify::warning(this, tr("导入资料"), tr("工程已变化，请重新选择资料。")); return; }
+              if (m_impl->m_projectSvc->sessionId() != session) { PaleoNotify::warning(this, tr("导入资料"), tr("工程已变化，请重新选择资料。")); return; }
               if (!source.folder().isEmpty()) { runFolderImportAt(importSvc, source.folder(), kind); return; }
               const auto picked = source.files();
               if (picked.isEmpty()) return;
@@ -553,18 +554,18 @@ void PaleoMainWindow::attachProjectDashboard(DataPage *dataPage, DataPreviewTabs
 {
   connect(dataPage, &DataPage::surveyAreaActivated, preview, &DataPreviewTabs::openSurveyArea);
   connect(dataPage, &DataPage::projectDashboardActivated, preview, &DataPreviewTabs::openProjectDashboard);
-  if (!m_projectSvc) return;
-  preview->setProject(m_projectSvc->project());
+  if (!m_impl->m_projectSvc) return;
+  preview->setProject(m_impl->m_projectSvc->project());
   const auto schedule = [this, dataPage, preview] {
-    const auto session = m_projectSvc->sessionId();
+    const auto session = m_impl->m_projectSvc->sessionId();
     const auto page = currentPage();
     // projectOpened 的同步槽先完成目录绑定；新建、同步打开与后台打开共用此入口。
     QTimer::singleShot(0, this, [this, dataPage, preview, session, page] {
-      if (!m_projectSvc || m_projectSvc->sessionId() != session || m_projectSvc->projectPath().isEmpty()) return;
+      if (!m_impl->m_projectSvc || m_impl->m_projectSvc->sessionId() != session || m_impl->m_projectSvc->projectPath().isEmpty()) return;
       // W4 D7：先按会话恢复；恢复不出任何文档且页面没变才开看板（看板自己也是预览文档）。
       const int restored = restoreViewSession(session);
       // 已开过任何文档（含停靠文档）也视为显式导航：不把看板压到用户刚开的视图上。
-      const bool noDocuments = !m_workspaceDocuments || m_workspaceDocuments->documentNames().isEmpty();
+      const bool noDocuments = !m_impl->m_workspaceDocuments || m_impl->m_workspaceDocuments->documentNames().isEmpty();
       if (restored == 0 && noDocuments && preview->tabCount() == 0 && currentPage() == page) {
         showPage(QStringLiteral("data"));
         preview->openProjectDashboard();
@@ -572,6 +573,6 @@ void PaleoMainWindow::attachProjectDashboard(DataPage *dataPage, DataPreviewTabs
       }
     });
   };
-  connect(m_projectSvc, &QgisProjectService::projectOpened, this, schedule);
-  if (!m_projectSvc->projectPath().isEmpty()) schedule();
+  connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this, schedule);
+  if (!m_impl->m_projectSvc->projectPath().isEmpty()) schedule();
 }

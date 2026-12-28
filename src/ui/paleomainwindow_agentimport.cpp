@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "ai/aiassistdock.h"
 #include "../metadata/paleoprojectstore.h"
 #include "../qgis/qgisprojectservice.h"
@@ -70,41 +71,41 @@ void PaleoMainWindow::pickOriginalPackage(quint64 session) {
   const QPointer<PaleoMainWindow> window(this);
   const auto current = [window, session] {
     return window && window->agentImportUnavailableReason().isEmpty() &&
-           window->m_projectSvc->sessionId() == session;
+           window->m_impl->m_projectSvc->sessionId() == session;
   };
   folderImportWorkflow()->receiveOriginalPackage(directory, current,
     [window, current](const QStringList &files, qsizetype reused, const QString &error, bool cancelled) {
       if (!window || !current()) return;
       paleo::ui::PaleoNotify::statusHint(window, receiptSummary(files.size(), reused, error, cancelled), 15000);
       if (!files.isEmpty() && !cancelled)
-        window->runFilesImportAt(window->m_importSvc, files, QStringLiteral("files"));
+        window->runFilesImportAt(window->m_impl->m_importSvc, files, QStringLiteral("files"));
     }, [window] { return legacySender(window); });
 }
 
 QString PaleoMainWindow::agentImportUnavailableReason() const {
-  if (!m_projectSvc || m_projectSvc->projectPath().isEmpty()) return tr("请先打开可写工程");
-  if (m_projectSvc->isOpening()) return tr("工程正在切换，请稍后再导入");
-  if (isProjectReadOnly() || m_projectSvc->isReadOnly()) return tr("当前工程只读，无法导入文件");
-  if (!m_importSvc) return tr("工程导入服务未接入");
-  if (!m_folderImportWf) return tr("文件导入编排未注入");
+  if (!m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty()) return tr("请先打开可写工程");
+  if (m_impl->m_projectSvc->isOpening()) return tr("工程正在切换，请稍后再导入");
+  if (isProjectReadOnly() || m_impl->m_projectSvc->isReadOnly()) return tr("当前工程只读，无法导入文件");
+  if (!m_impl->m_importSvc) return tr("工程导入服务未接入");
+  if (!m_impl->m_folderImportWf) return tr("文件导入编排未注入");
   return {};
 }
 
 void PaleoMainWindow::wireAgentFileImport(AiAssistDock *dock) {
   const auto refresh = [this, dock] {
-    dock->setFileImportContext(m_projectSvc ? m_projectSvc->sessionId() : 0, agentImportUnavailableReason());
+    dock->setFileImportContext(m_impl->m_projectSvc ? m_impl->m_projectSvc->sessionId() : 0, agentImportUnavailableReason());
   };
   refresh();
-  if (m_projectSvc) {
-    connect(m_projectSvc, &QgisProjectService::openActiveChanged, dock, refresh);
-    connect(m_projectSvc, &QgisProjectService::projectOpened, dock, refresh);
-    connect(m_projectSvc, &QgisProjectService::projectClosed, dock, refresh);
-    connect(m_projectSvc, &QgisProjectService::projectAboutToClose, dock, [dock] {
+  if (m_impl->m_projectSvc) {
+    connect(m_impl->m_projectSvc, &QgisProjectService::openActiveChanged, dock, refresh);
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, dock, refresh);
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectClosed, dock, refresh);
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectAboutToClose, dock, [dock] {
       dock->setFileImportContext(0, tr("工程正在切换，请稍后再导入"));
     });
   }
-  if (m_projectStore)
-    connect(m_projectStore, &PaleoProjectStore::readOnlyChanged, dock, refresh);
+  if (m_impl->m_projectStore)
+    connect(m_impl->m_projectStore, &PaleoProjectStore::readOnlyChanged, dock, refresh);
   connect(dock, &AiAssistDock::importFilesRequested, this,
     [this, dock](const QStringList &paths, quint64 projectSession) {
       const QPointer<PaleoMainWindow> window(this);
@@ -112,14 +113,14 @@ void PaleoMainWindow::wireAgentFileImport(AiAssistDock *dock) {
       const QPointer<AiAssistDock> panel(dock);
       const auto current = [window, projectSession] {
         return window && window->agentImportUnavailableReason().isEmpty() &&
-               window->m_projectSvc->sessionId() == projectSession;
+               window->m_impl->m_projectSvc->sessionId() == projectSession;
       };
       if (!current() || !chat || paths.isEmpty()) {
         dock->showFileImportStatus(tr("无法导入；请在当前可写工程中重新选择文件。"));
         return;
       }
       const QString session = chat->session().id;
-      const QString project = QFileInfo(m_projectSvc->projectPath()).dir().dirName().simplified().left(128);
+      const QString project = QFileInfo(m_impl->m_projectSvc->projectPath()).dir().dirName().simplified().left(128);
       const auto record = [chat, session, window](const QString &text) {
         if (!chat) return;
         QString error;

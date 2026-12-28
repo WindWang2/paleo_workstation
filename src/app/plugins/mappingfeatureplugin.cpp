@@ -254,6 +254,11 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
       if (m_sourceSinkCtl) m_sourceSinkCtl->setReadOnly(ro);
     });
   }
+  if (m_shellProjectResetHandle == 0) {
+    m_shellProjectResetHandle = shell.registerProjectResetHook([this]() {
+      if (m_sourceSinkCtl) m_sourceSinkCtl->stopDrawing();
+    });
+  }
 
   m_sourceSinkCtl->setFrameworkUnitProvider([mwPtr = QPointer<QWidget>(mw)]() {
     if (!mwPtr) return QString();
@@ -271,10 +276,10 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
   });
 
   if (auto *mainWin = qobject_cast<QMainWindow *>(mw)) {
-    connect(m_sourceSinkCtl.data(), &SourceSink::SourceSinkDrawController::statusMessage,
+    m_windowConnections.append(connect(m_sourceSinkCtl.data(), &SourceSink::SourceSinkDrawController::statusMessage,
             mainWin, [mainWin](const QString &msg) {
               if (mainWin->statusBar()) mainWin->statusBar()->showMessage(msg, 8000);
-            });
+            }));
   }
 
   const auto mwPtr = QPointer<QWidget>(mw);
@@ -370,7 +375,7 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
 
   if (auto *listPanel = paleo::docking::ShellWidgetRegistry::findIn<DataListPanel>(
           mw, QStringLiteral("dataListPanel"))) {
-    connect(listPanel, &DataListPanel::sourceSinkActivated, this,
+    m_windowConnections.append(connect(listPanel, &DataListPanel::sourceSinkActivated, this,
             [this, mwPtr, shellPtr = &shell](const QString &assetId) {
               if (!m_sourceSinkCtl) return;
               const paleo::VoidResult res = m_sourceSinkCtl->openAsset(assetId);
@@ -381,13 +386,21 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
                   if (mainWin->statusBar()) mainWin->statusBar()->showMessage(res.message(), 8000);
                 }
               }
-            });
+            }));
   }
 
   return paleo::VoidResult::ok({});
 }
 
 void MappingFeaturePlugin::detachWindow(paleo::host::IPaleoShellHost &shell) {
+  for (const auto &conn : m_windowConnections) {
+    QObject::disconnect(conn);
+  }
+  m_windowConnections.clear();
+  if (m_shellProjectResetHandle > 0) {
+    shell.unregisterShellHook(m_shellProjectResetHandle);
+    m_shellProjectResetHandle = 0;
+  }
   if (m_sourceSinkInspectorReadOnlyHandle > 0) {
     shell.unregisterShellHook(m_sourceSinkInspectorReadOnlyHandle);
     m_sourceSinkInspectorReadOnlyHandle = 0;

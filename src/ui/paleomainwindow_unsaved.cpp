@@ -6,6 +6,7 @@
 // 上限。这段不碰画布，故不随 workbench 的 Qgs 直连入册。私有成员访问经
 // paleomainwindow.h 的成员函数声明（同 #473 拆分段先例）。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "ui/docking/shellwidgetregistry.h"
 
 #include "notifications/paleonotify.h"
@@ -58,7 +59,7 @@ bool PaleoMainWindow::resolveCompositeEdits() {
 }
 
 bool PaleoMainWindow::resolveInterpretationEdits() {
-  auto *dock = m_seismicSectionDock;
+  auto *dock = m_impl->m_seismicSectionDock;
   if (!dock || !dock->hasUnsavedInterpretation())
     return true;
   const auto choice = PaleoNotify::askSaveDiscard(
@@ -90,8 +91,8 @@ bool PaleoMainWindow::resolveCompositePaneClose(const QString & /*paneId*/, QWid
     if (!wsView || !wsView->isDirty())
       continue;
     const auto choice =
-        m_wellSectionSaveAsk
-            ? m_wellSectionSaveAsk(
+        m_impl->m_wellSectionSaveAsk
+            ? m_impl->m_wellSectionSaveAsk(
                   tr("连井剖面尚未保存"),
                   tr("井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？"))
             : PaleoNotify::askSaveDiscard(
@@ -121,16 +122,16 @@ bool PaleoMainWindow::resolveCompositePaneClose(const QString & /*paneId*/, QWid
 
 bool PaleoMainWindow::resolveCompositeTabClose(const QString &docId) {
   const QString prefix = QStringLiteral("composite:");
-  if (!docId.startsWith(prefix) || !m_workspaceDocuments)
+  if (!docId.startsWith(prefix) || !m_impl->m_workspaceDocuments)
     return true;
-  auto *tab = qobject_cast<CompositeViewTab *>(m_workspaceDocuments->documentContent(docId));
+  auto *tab = qobject_cast<CompositeViewTab *>(m_impl->m_workspaceDocuments->documentContent(docId));
   return !tab || tab->canCloseAllPanes();
 }
 
 bool PaleoMainWindow::canRestoreSeismicSectionTab(const QString &sectionId) const {
   const QString sid = sectionId.trimmed();
-  if (sid.isEmpty() || !m_viewRegistry ||
-      !m_viewRegistry->contains(QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection)))
+  if (sid.isEmpty() || !m_impl->m_viewRegistry ||
+      !m_impl->m_viewRegistry->contains(QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection)))
     return false;
   if (auto *ctl = QCoreApplication::instance()
                       ? QCoreApplication::instance()
@@ -143,14 +144,14 @@ bool PaleoMainWindow::canRestoreSeismicSectionTab(const QString &sectionId) cons
 
 bool PaleoMainWindow::openSeismicSectionTabDocument(const QString &docId) {
   const QString prefix = QStringLiteral("seismic_section:");
-  if (!docId.startsWith(prefix) || !m_workspaceDocuments)
+  if (!docId.startsWith(prefix) || !m_impl->m_workspaceDocuments)
     return false;
   const QString sid = docId.mid(prefix.size());
   if (!canRestoreSeismicSectionTab(sid))
     return false;
   triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
                  QVariantMap{{QStringLiteral("sectionId"), sid}});
-  return m_workspaceDocuments->isDocumentOpen(docId);
+  return m_impl->m_workspaceDocuments->isDocumentOpen(docId);
 }
 
 void PaleoMainWindow::wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host) {
@@ -180,8 +181,8 @@ void PaleoMainWindow::wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host)
   };
   host.openDocument = [this, isSeismicDoc, panelDocumentFor, open0](const QString &id) {
     const auto panelDoc = panelDocumentFor(id);
-    if (panelDoc.first != nullptr && m_workspaceDocuments)
-      return m_workspaceDocuments->adoptDocument(id, panelDoc.first, panelDoc.second, false);
+    if (panelDoc.first != nullptr && m_impl->m_workspaceDocuments)
+      return m_impl->m_workspaceDocuments->adoptDocument(id, panelDoc.first, panelDoc.second, false);
     if (isSeismicDoc(id))
       return openSeismicSectionTabDocument(id);
     return open0 ? open0(id) : false;

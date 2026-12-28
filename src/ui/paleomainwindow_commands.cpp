@@ -5,6 +5,7 @@
 // 原先文件菜单经 findChild<QPushButton>()->click() 转调起始页/数据页按钮，现在
 // 两个入口调同一条命令（处理器即原按钮的实现）。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 
 #include "commandactionbinder.h"
 #include "host/paleoshellhostadapter.h"
@@ -63,28 +64,28 @@ using paleo::ui_detail::isOffscreen;
 
 CommandDispatcher *PaleoMainWindow::commandDispatcher()
 {
-  if (m_commands)
-    return m_commands;
-  m_commands = new CommandDispatcher(this);
-  m_commands->setObjectName(QStringLiteral("paleoCommandDispatcher"));
+  if (m_impl->m_commands)
+    return m_impl->m_commands;
+  m_impl->m_commands = new CommandDispatcher(this);
+  m_impl->m_commands->setObjectName(QStringLiteral("paleoCommandDispatcher"));
   // 宿主上下文：Agent 不可伪造——callerScope 之外的字段只从这里来。
-  m_commands->setContextProvider([this] {
+  m_impl->m_commands->setContextProvider([this] {
     CommandContext ctx;
-    ctx.documentId = m_documentSession ? m_documentSession->documentId() : QString();
-    ctx.activeViewId = m_currentPage;
-    ctx.horizon = m_selection ? m_selection->activeHorizon() : QString();
+    ctx.documentId = m_impl->m_documentSession ? m_impl->m_documentSession->documentId() : QString();
+    ctx.activeViewId = m_impl->m_currentPage;
+    ctx.horizon = m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
     ctx.callerScope = QStringLiteral("ui");
     return ctx;
   });
-  m_commandBinder = new CommandActionBinder(m_commands, this);
+  m_impl->m_commandBinder = new CommandActionBinder(m_impl->m_commands, this);
   bindProjectCommands();
-  return m_commands;
+  return m_impl->m_commands;
 }
 
 CommandActionBinder *PaleoMainWindow::commandBinder()
 {
   commandDispatcher();
-  return m_commandBinder;
+  return m_impl->m_commandBinder;
 }
 
 void PaleoMainWindow::bindCommand(const QString &commandId, std::function<void(const QVariantMap &)> handler,
@@ -126,7 +127,7 @@ bool PaleoMainWindow::triggerCommand(const QString &commandId, const QVariantMap
 
 void PaleoMainWindow::promptOpenProject()
 {
-  if (isOffscreen() || !m_projectSvc)
+  if (isOffscreen() || !m_impl->m_projectSvc)
     return;
   const QString p = PaleoFileDialog::getOpenFileName(this, tr("打开工程"), QString(),
                                                  tr("Paleo 工程 (*.paleo);;QGIS 工程 (*.qgz *.qgs)"));
@@ -142,7 +143,7 @@ void PaleoMainWindow::promptOpenProject()
 //   否则     → 在目录内建 <目录名>.qgz + project.paleo，再跑工区导入。
 void PaleoMainWindow::promptNewProjectFromFolder()
 {
-  if (isOffscreen() || !m_projectSvc)
+  if (isOffscreen() || !m_impl->m_projectSvc)
     return;
   const QString dir = PaleoFileDialog::getExistingDirectory(this, tr("从工区文件夹新建工程"));
   if (dir.isEmpty())
@@ -158,20 +159,20 @@ void PaleoMainWindow::applyOnlineBasemapPreset(const QString &presetId)
   for (auto *preview : findChildren<DataPreviewTabs *>())
     if (preview->applyBasemapToCurrentMap(presetId))
       return;
-  if (!m_projectSvc || m_projectSvc->isOpening() || m_projectSvc->projectPath().isEmpty())
+  if (!m_impl->m_projectSvc || m_impl->m_projectSvc->isOpening() || m_impl->m_projectSvc->projectPath().isEmpty())
     return;
   QString error;
-  auto *layer = paleo::onlinebasemap::addPresetToProject(m_projectSvc->project(), presetId, &error);
+  auto *layer = paleo::onlinebasemap::addPresetToProject(m_impl->m_projectSvc->project(), presetId, &error);
   if (!layer)
   {
     PaleoNotify::warning(this, tr("在线底图未加载"), error);
     return;
   }
   paleo::ui::PaleoNotify::statusHint(this, tr("在线底图已加入图层树，正在按当前视图范围加载"), 5000);
-  if (m_canvasCtl)
+  if (m_impl->m_canvasCtl)
   {
     QPointer<PaleoMainWindow> guard(this);
-    paleo::onlinebasemap::watchFailures(m_canvasCtl->canvas(), layer, 15000, [guard](const QString &message) {
+    paleo::onlinebasemap::watchFailures(m_impl->m_canvasCtl->canvas(), layer, 15000, [guard](const QString &message) {
       if (guard)
         paleo::ui::PaleoNotify::statusHint(guard, message, 10000);
     });
@@ -182,15 +183,15 @@ void PaleoMainWindow::bindProjectCommands()
 {
   // 工程打开途中起始页三钮被置灰（paleomainwindow_status.cpp）；文件菜单入口同一状态。
   const auto notOpening = [this]() -> QString {
-    return m_projectSvc && m_projectSvc->isOpening() ? tr("工程正在打开，请稍候") : QString();
+    return m_impl->m_projectSvc && m_impl->m_projectSvc->isOpening() ? tr("工程正在打开，请稍候") : QString();
   };
   const auto needProject = [this]() -> QString {
-    if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
+    if (!m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty())
       return tr("请先打开工程");
-    return m_projectSvc->isOpening() ? tr("工程正在打开，请稍候") : QString();
+    return m_impl->m_projectSvc->isOpening() ? tr("工程正在打开，请稍候") : QString();
   };
   bindCommand(QStringLiteral("project.new"), [this](const QVariantMap &) {
-    if (!isOffscreen() && m_projectSvc)
+    if (!isOffscreen() && m_impl->m_projectSvc)
       runNewProject();
   }, notOpening);
   bindCommand(QStringLiteral("project.open"), [this](const QVariantMap &) { promptOpenProject(); }, notOpening);
@@ -202,16 +203,16 @@ void PaleoMainWindow::bindProjectCommands()
                 return why.isEmpty() && isProjectReadOnly() ? tr("工程处于只读模式") : why;
               });
   bindCommand(QStringLiteral("project.mapSettings"), [this](const QVariantMap &) {
-    if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
+    if (!m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty())
       return;
-    auto *dialog = new ProjectMapSettingsDialog(m_projectSvc->mapConfiguration(), this);
+    auto *dialog = new ProjectMapSettingsDialog(m_impl->m_projectSvc->mapConfiguration(), this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
-    const auto session = m_projectSvc->sessionId();
+    const auto session = m_impl->m_projectSvc->sessionId();
     connect(dialog, &ProjectMapSettingsDialog::saveRequested, this, [this, dialog, session] {
       QString error;
-      if (session != m_projectSvc->sessionId())
+      if (session != m_impl->m_projectSvc->sessionId())
         error = tr("工程已切换，请重新打开设置");
-      else if (m_projectSvc->updateMapConfiguration(dialog->configuration(), &error))
+      else if (m_impl->m_projectSvc->updateMapConfiguration(dialog->configuration(), &error))
       {
         dialog->accept();
         paleo::ui::PaleoNotify::statusHint(this, tr("工程坐标与底图设置已保存"), 5000);
@@ -229,18 +230,18 @@ void PaleoMainWindow::bindProjectCommands()
 
   for (const QString &page : paleo::pagesinternal::kRibbonIds)
     bindCommand(QStringLiteral("view.stage.") + page, [this, page](const QVariantMap &) {
-      if (m_workbenchShell) {
+      if (m_impl->m_workbenchShell) {
         const QString hostPage =
             page == QLatin1String("seismic") ? QStringLiteral("compose") : page;
         showPage(hostPage);
-        m_workbenchShell->selectModule(page);
+        m_impl->m_workbenchShell->selectModule(page);
       }
     });
 
   // 布局右键菜单 / 「布局」按钮菜单（showPanelMenu 每次现建动作，按 commandId 路由）。
   bindCommand(QStringLiteral("view.errorHistory"), [this](const QVariantMap &) { showErrorHistory(); },
               [this]() -> QString {
-      const bool ready = m_errorHistoryPanelDock ||
+      const bool ready = m_impl->m_errorHistoryPanelDock ||
           findChild<QWidget *>(QStringLiteral("errorHistoryPanel")) != nullptr;
       return ready ? QString() : tr("错误历史面板未就绪");
     });
@@ -444,12 +445,12 @@ void installMainMapLayerDrawer(QWidget *canvasPane, QWidget *canvas,
 
 void PaleoMainWindow::installWorkbenchShellChrome()
 {
-  if (m_workbenchShell)
+  if (m_impl->m_workbenchShell)
     return;
   setStyleSheet(QString());
   setContentsMargins(0, 0, 0, 0);
 
-  m_workbenchShell = new paleo::chrome::WorkbenchShell(this, this);
+  m_impl->m_workbenchShell = new paleo::chrome::WorkbenchShell(this, this);
   const auto docks = findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly);
   for (QDockWidget *dock : docks) {
     if (auto *pd = qobject_cast<PaleoDockWidget *>(dock))
@@ -458,8 +459,8 @@ void PaleoMainWindow::installWorkbenchShellChrome()
       dock->hide();
   }
 
-  if (m_centerStack)
-    m_workbenchShell->setCenterWidget(m_centerStack);
+  if (m_impl->m_centerStack)
+    m_impl->m_workbenchShell->setCenterWidget(m_impl->m_centerStack);
   auto detachFromDock = [](QWidget *w) {
     if (!w) return;
     QWidget *p = w->parentWidget();
@@ -477,28 +478,28 @@ void PaleoMainWindow::installWorkbenchShellChrome()
       p = p->parentWidget();
     }
   };
-  if (m_dataListHost) {
-    detachFromDock(m_dataListHost);
-    m_workbenchShell->sidebar()->setDataListWidget(m_dataListHost);
+  if (m_impl->m_dataListHost) {
+    detachFromDock(m_impl->m_dataListHost);
+    m_impl->m_workbenchShell->sidebar()->setDataListWidget(m_impl->m_dataListHost);
   }
-  if (m_openViewsPanel) {
-    detachFromDock(m_openViewsPanel);
-    m_openViewsPanel->setDocuments(m_workspaceDocuments);
-    m_openViewsPanel->setLinkageHub(linkageHub());
-    m_workbenchShell->inspector()->setViewsWidget(m_openViewsPanel);
+  if (m_impl->m_openViewsPanel) {
+    detachFromDock(m_impl->m_openViewsPanel);
+    m_impl->m_openViewsPanel->setDocuments(m_impl->m_workspaceDocuments);
+    m_impl->m_openViewsPanel->setLinkageHub(linkageHub());
+    m_impl->m_workbenchShell->inspector()->setViewsWidget(m_impl->m_openViewsPanel);
   }
-  if (m_viewOutlineHost) {
-    detachFromDock(m_viewOutlineHost);
-    m_workbenchShell->inspector()->setOutlineWidget(m_viewOutlineHost);
+  if (m_impl->m_viewOutlineHost) {
+    detachFromDock(m_impl->m_viewOutlineHost);
+    m_impl->m_workbenchShell->inspector()->setOutlineWidget(m_impl->m_viewOutlineHost);
   }
-  if (m_layerPanel && m_workspaceStack) {
-    QWidget *canvasPane = m_workspaceStack->findChild<QWidget *>(QStringLiteral("canvasPane"));
-    installMainMapLayerDrawer(canvasPane, m_canvasCtl ? m_canvasCtl->canvasWidget() : nullptr,
-                              m_layerPanel);
+  if (m_impl->m_layerPanel && m_impl->m_workspaceStack) {
+    QWidget *canvasPane = m_impl->m_workspaceStack->findChild<QWidget *>(QStringLiteral("canvasPane"));
+    installMainMapLayerDrawer(canvasPane, m_impl->m_canvasCtl ? m_impl->m_canvasCtl->canvasWidget() : nullptr,
+                              m_impl->m_layerPanel);
   }
-  if (m_inspectorPanel) {
-    detachFromDock(m_inspectorPanel);
-    m_workbenchShell->inspector()->setInspectorProvider(m_inspectorPanel);
+  if (m_impl->m_inspectorPanel) {
+    detachFromDock(m_impl->m_inspectorPanel);
+    m_impl->m_workbenchShell->inspector()->setInspectorProvider(m_impl->m_inspectorPanel);
   }
   if (auto *rightHost = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(
           this, QStringLiteral("rightPanelHost"))) {
@@ -509,21 +510,21 @@ void PaleoMainWindow::installWorkbenchShellChrome()
         ctxTabs->tabBar()->hide();
       ctxTabs->setDocumentMode(true);
     }
-    m_workbenchShell->inspector()->setTaskParamsWidget(rightHost);
+    m_impl->m_workbenchShell->inspector()->setTaskParamsWidget(rightHost);
   }
   if (auto *agentHost = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(
           this, QStringLiteral("aiAgentPanelHost"))) {
     detachFromDock(agentHost);
-    m_workbenchShell->inspector()->setEvidenceWidget(agentHost);
+    m_impl->m_workbenchShell->inspector()->setEvidenceWidget(agentHost);
   }
   if (auto *bottomTabs = paleo::docking::ShellWidgetRegistry::findIn<QWidget>(
           this, QStringLiteral("bottomTabs"))) {
     detachFromDock(bottomTabs);
-    m_workbenchShell->setBottomWidget(bottomTabs);
+    m_impl->m_workbenchShell->setBottomWidget(bottomTabs);
   }
-  if (m_subIntervalSelectorBar) {
-    m_subIntervalSelectorBar->setAllowWrap(false);
-    m_workbenchShell->contextToolbar()->setStratigraphicWidget(m_subIntervalSelectorBar);
+  if (m_impl->m_subIntervalSelectorBar) {
+    m_impl->m_subIntervalSelectorBar->setAllowWrap(false);
+    m_impl->m_workbenchShell->contextToolbar()->setStratigraphicWidget(m_impl->m_subIntervalSelectorBar);
   }
 
   if (QStatusBar *sb = statusBar()) {
@@ -537,30 +538,30 @@ void PaleoMainWindow::installWorkbenchShellChrome()
     QList<QPair<QString, QString>> presets;
     for (const auto &p : paleo::workspace::WorkspaceSessionService::builtinPresets())
       presets.append({p.id, p.name});
-    m_workbenchShell->titleBar()->setLayoutPresets(presets);
+    m_impl->m_workbenchShell->titleBar()->setLayoutPresets(presets);
   }
-  setCentralWidget(m_workbenchShell);
-  m_workbenchShell->attachWindowFrame();
+  setCentralWidget(m_impl->m_workbenchShell);
+  m_impl->m_workbenchShell->attachWindowFrame();
 
-  if (m_widgetRegistry) {
-    m_widgetRegistry->registerWidget(QStringLiteral("workbenchShell"), m_workbenchShell);
-    m_widgetRegistry->registerWidget(QStringLiteral("workbenchTitleBar"), m_workbenchShell->titleBar());
-    m_widgetRegistry->registerWidget(QStringLiteral("workbenchActivityBar"), m_workbenchShell->activityBar());
-    m_widgetRegistry->registerWidget(QStringLiteral("workbenchContextToolbar"), m_workbenchShell->contextToolbar());
-    m_widgetRegistry->registerWidget(QStringLiteral("workbenchSidebar"), m_workbenchShell->sidebar());
-    m_widgetRegistry->registerWidget(QStringLiteral("workbenchInspector"), m_workbenchShell->inspector());
+  if (m_impl->m_widgetRegistry) {
+    m_impl->m_widgetRegistry->registerWidget(QStringLiteral("workbenchShell"), m_impl->m_workbenchShell);
+    m_impl->m_widgetRegistry->registerWidget(QStringLiteral("workbenchTitleBar"), m_impl->m_workbenchShell->titleBar());
+    m_impl->m_widgetRegistry->registerWidget(QStringLiteral("workbenchActivityBar"), m_impl->m_workbenchShell->activityBar());
+    m_impl->m_widgetRegistry->registerWidget(QStringLiteral("workbenchContextToolbar"), m_impl->m_workbenchShell->contextToolbar());
+    m_impl->m_widgetRegistry->registerWidget(QStringLiteral("workbenchSidebar"), m_impl->m_workbenchShell->sidebar());
+    m_impl->m_widgetRegistry->registerWidget(QStringLiteral("workbenchInspector"), m_impl->m_workbenchShell->inspector());
   }
 
-  connect(m_workbenchShell, &paleo::chrome::WorkbenchShell::moduleSelected, this,
+  connect(m_impl->m_workbenchShell, &paleo::chrome::WorkbenchShell::moduleSelected, this,
           [this](const QString &mod) {
             const QString hostPage =
                 mod == QLatin1String("seismic") ? QStringLiteral("compose") : mod;
             showPage(hostPage);
-            m_workbenchShell->selectModule(mod);
+            m_impl->m_workbenchShell->selectModule(mod);
           });
-  connect(m_workbenchShell, &paleo::chrome::WorkbenchShell::tasksCenterRequested, this,
+  connect(m_impl->m_workbenchShell, &paleo::chrome::WorkbenchShell::tasksCenterRequested, this,
           [this] { openTaskCenter(); });
-  connect(m_workbenchShell, &paleo::chrome::WorkbenchShell::taskRouteRequested, this,
+  connect(m_impl->m_workbenchShell, &paleo::chrome::WorkbenchShell::taskRouteRequested, this,
           [this](const QString &cmdId, const QString &) {
             QString targetPage;
             if (cmdId.startsWith(QLatin1String("predict.")))
@@ -590,24 +591,24 @@ void PaleoMainWindow::installWorkbenchShellChrome()
               }
             }
           });
-  connect(m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::layoutPresetRequested,
+  connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::layoutPresetRequested,
           this, [this](const QString &presetId) { openCompositePreset(presetId); });
-  connect(m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::saveLayoutRequested,
+  connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::saveLayoutRequested,
           this, [this] { saveWindowState(); });
-  connect(m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::restoreLayoutRequested,
+  connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::restoreLayoutRequested,
           this, [this] { restoreWindowState(); });
-  connect(m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::themeToggleRequested,
+  connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::themeToggleRequested,
           this, [this] {
             setDarkThemeEnabled(PaleoTheme::currentTheme() != PaleoTheme::Theme::Dark);
           });
-  connect(m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::searchRequested,
-          this, [this] { m_workbenchShell->titleBar()->setSearchFocus(); });
+  connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::searchRequested,
+          this, [this] { m_impl->m_workbenchShell->titleBar()->setSearchFocus(); });
   // 编辑胶囊与「编辑模式」按钮走同一条命令 edit.mode：进入/退出真实编辑会话
   //（退出时同样询问保存/放弃）。胶囊状态只由 editingStarted/Stopped 与命令可用性回写，
   // 不再自行翻转，避免显示「编辑中」而图层并未进入编辑。
-  connect(m_workbenchShell->contextToolbar(), &paleo::chrome::WorkbenchContextToolbar::editModeToggleRequested,
+  connect(m_impl->m_workbenchShell->contextToolbar(), &paleo::chrome::WorkbenchContextToolbar::editModeToggleRequested,
           this, [this] {
-            if (m_isProjectReadOnly)
+            if (m_impl->m_isProjectReadOnly)
               return;
             QString reason;
             CommandDispatcher *d = commandDispatcher();
@@ -616,8 +617,8 @@ void PaleoMainWindow::installWorkbenchShellChrome()
               paleo::ui::PaleoNotify::statusHint(this, reason, 4000);
             // 以真实编辑会话回写胶囊（命令被拒或用户在退出询问里选取消时，状态不变）。
             if (auto *editTb = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar")))
-              m_workbenchShell->contextToolbar()->setEditState(editTb->isEditing(), m_isProjectReadOnly);
-            m_workbenchShell->syncCommandStates(makeWorkbenchBridge(this));
+              m_impl->m_workbenchShell->contextToolbar()->setEditState(editTb->isEditing(), m_impl->m_isProjectReadOnly);
+            m_impl->m_workbenchShell->syncCommandStates(makeWorkbenchBridge(this));
           });
 
   refreshWorkbenchShellCommands();
@@ -627,42 +628,42 @@ void PaleoMainWindow::installWorkbenchShellChrome()
 
 void PaleoMainWindow::syncWorkbenchShellState()
 {
-  if (!m_workbenchShell)
+  if (!m_impl->m_workbenchShell)
     return;
   QString name;
-  if (m_projectSvc && !m_projectSvc->projectPath().isEmpty())
-    name = QFileInfo(m_projectSvc->projectPath()).completeBaseName();
-  m_workbenchShell->titleBar()->setProjectTitle(name, isWindowModified(), m_isProjectReadOnly);
+  if (m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty())
+    name = QFileInfo(m_impl->m_projectSvc->projectPath()).completeBaseName();
+  m_impl->m_workbenchShell->titleBar()->setProjectTitle(name, isWindowModified(), m_impl->m_isProjectReadOnly);
   // 胶囊/编辑态以编辑工具条的真实会话为准，不沿用工具条自己上一次的显示状态。
   auto *editTb = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar"));
   const bool editing = editTb ? editTb->isEditing()
-                              : m_workbenchShell->contextToolbar()->isEditing();
-  m_workbenchShell->contextToolbar()->setEditState(editing, m_isProjectReadOnly);
-  m_workbenchShell->setStartupMode(m_currentPage == QLatin1String("startup") || m_currentPage.isEmpty());
+                              : m_impl->m_workbenchShell->contextToolbar()->isEditing();
+  m_impl->m_workbenchShell->contextToolbar()->setEditState(editing, m_impl->m_isProjectReadOnly);
+  m_impl->m_workbenchShell->setStartupMode(m_impl->m_currentPage == QLatin1String("startup") || m_impl->m_currentPage.isEmpty());
 }
 
 void PaleoMainWindow::refreshWorkbenchShellCommands()
 {
-  if (!m_workbenchShell)
+  if (!m_impl->m_workbenchShell)
     return;
   if (auto *basemap = findChild<QMenu *>(QStringLiteral("onlineBasemapPresetsMenu")))
-    m_workbenchShell->titleBar()->setOnlineBasemapMenu(basemap);
+    m_impl->m_workbenchShell->titleBar()->setOnlineBasemapMenu(basemap);
   if (auto *helpMenu = findChild<QMenu *>(QStringLiteral("helpMenu")))
-    m_workbenchShell->activityBar()->setHelpMenu(helpMenu);
+    m_impl->m_workbenchShell->activityBar()->setHelpMenu(helpMenu);
   if (auto *locator = findChild<QWidget *>(QStringLiteral("paleoLocator")))
-    m_workbenchShell->titleBar()->embedLocatorWidget(locator);
+    m_impl->m_workbenchShell->titleBar()->embedLocatorWidget(locator);
   if (auto *editTb = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar"));
       editTb && !editTb->property("paleo.wbWired").toBool()) {
     editTb->setProperty("paleo.wbWired", true);
     connect(editTb, &PaleoEditingToolbar::editingStarted, this, [this](const QString &) {
-      if (m_workbenchShell)
-        m_workbenchShell->contextToolbar()->setEditState(true, m_isProjectReadOnly);
+      if (m_impl->m_workbenchShell)
+        m_impl->m_workbenchShell->contextToolbar()->setEditState(true, m_impl->m_isProjectReadOnly);
     });
     connect(editTb, &PaleoEditingToolbar::editingStopped, this, [this](const QString &, bool) {
-      if (m_workbenchShell)
-        m_workbenchShell->contextToolbar()->setEditState(false, m_isProjectReadOnly);
+      if (m_impl->m_workbenchShell)
+        m_impl->m_workbenchShell->contextToolbar()->setEditState(false, m_impl->m_isProjectReadOnly);
     });
   }
   const auto bridge = makeWorkbenchBridge(this);
-  m_workbenchShell->rebuildCommands(bridge);
+  m_impl->m_workbenchShell->rebuildCommands(bridge);
 }

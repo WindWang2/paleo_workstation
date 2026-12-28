@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_predict — 智能预测页接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgisprojectservice.h"
@@ -35,12 +36,12 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
   if (pred && predictPage)
   {
     // 分析就绪读 UnitSelection；页内 horizonCombo 仅 legacy，不可驱动分析。
-    if (m_selection)
+    if (m_impl->m_selection)
     {
       predictPage->setProperty("paleo.selection",
-                               QVariant::fromValue(static_cast<QObject *>(m_selection)));
-      connect(m_selection, &SelectionContext::analysisHorizonIdentitiesChanged, predictPage, &PredictPage::refreshHistory);
-      connect(m_selection, &SelectionContext::activeUnitChanged, predictPage,
+                               QVariant::fromValue(static_cast<QObject *>(m_impl->m_selection)));
+      connect(m_impl->m_selection, &SelectionContext::analysisHorizonIdentitiesChanged, predictPage, &PredictPage::refreshHistory);
+      connect(m_impl->m_selection, &SelectionContext::activeUnitChanged, predictPage,
               [predictPage](const paleo::strat::UnitSelection &) {
                 predictPage->updateReadiness();
                 predictPage->refreshHistory();
@@ -50,8 +51,8 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
     // 列表随之刷新（未装模型 → 页面如实降级文案）。projectSvc 为空的装配
     // （测试壳传 nullptr）不连，否则 Qt 只打「Cannot connect (null)」告警、
     // 连接静默失效。
-    if (m_projectSvc)
-      connect(m_projectSvc, &QgisProjectService::projectOpened, this,
+    if (m_impl->m_projectSvc)
+      connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this,
               [this, pred, predictPage] {
                 predictPage->setAlgorithms(pred->availableAlgorithms());
               });
@@ -72,7 +73,7 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
               };
               // 层段分析：只认 UnitSelection；页内 horizon 字符串不可驱动分析键。
               Q_UNUSED(horizon);
-              const auto bind = paleo::strat::bindAnalysis(m_selection);
+              const auto bind = paleo::strat::bindAnalysis(m_impl->m_selection);
               if (!bind.hasUnit || bind.analysisKey.isEmpty())
               {
                 logFail(tr("分析须先在顶部层段选择器选择分析范围"));
@@ -81,9 +82,9 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
               const QVariantMap runParams = bind.enrich(params);
               const QString dataHorizon =
                   !bind.constraintHorizon.isEmpty() ? bind.constraintHorizon : bind.analysisKey;
-              if (m_taskSvc)
+              if (m_impl->m_taskSvc)
               {
-                for (PaleoTask *t : m_taskSvc->tasks())
+                for (PaleoTask *t : m_impl->m_taskSvc->tasks())
                 {
                   if (t && t->running() && t->title().startsWith(tr("预测")))
                   {
@@ -92,7 +93,7 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
                   }
                 }
               }
-              if (!m_taskSvc)
+              if (!m_impl->m_taskSvc)
               {
                 QString err;
                 if (!pred->runPrediction(dataHorizon, algId, runParams, &err))
@@ -109,7 +110,7 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
                 return;
               }
               predictPage->setRunBusy(true);
-              PaleoTask *task = m_taskSvc->start(
+              PaleoTask *task = m_impl->m_taskSvc->start(
                   tr("预测 %1 · %2").arg(bind.hasUnit ? bind.unit.displayName : dataHorizon, algId),
                   [pred, job](PaleoTask *t) -> QString {
                     job->isCancelled = [t]() -> bool { return t ? t->cancelRequested() : false; };
@@ -185,12 +186,12 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
             });
     // 取消按钮 → 协作式取消请求（worker 自查 cancelRequested）。
     connect(predictPage, &PredictPage::runCancelRequested, this, [this]( ) {
-      if (!m_taskSvc || m_taskSvc->tasks().isEmpty())
+      if (!m_impl->m_taskSvc || m_impl->m_taskSvc->tasks().isEmpty())
         return;
       // 最近一个「预测 ·」任务是本页发起的运行（页内同一时刻至多一个）。
-      for (int i = m_taskSvc->tasks().size() - 1; i >= 0; --i)
+      for (int i = m_impl->m_taskSvc->tasks().size() - 1; i >= 0; --i)
       {
-        PaleoTask *t = m_taskSvc->tasks().at(i);
+        PaleoTask *t = m_impl->m_taskSvc->tasks().at(i);
         if (t->running() && t->title().startsWith(tr("预测")))
         {
           t->requestCancel();
@@ -201,19 +202,19 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
     // 历史结果「显示」：instantiate → 图层树勾选 → zoomToLayer（§37 按需实例化）。
     connect(predictPage, &PredictPage::showResultRequested, this,
             [this](const QString &layerId) {
-              if (!m_layerSvc)
+              if (!m_impl->m_layerSvc)
                 return;
               QString err;
-              QgsMapLayer *layer = m_layerSvc->instantiate(layerId, &err);
+              QgsMapLayer *layer = m_impl->m_layerSvc->instantiate(layerId, &err);
               if (!layer)
               {
                 QgsMessageLog::logMessage(tr("在地图上显示失败：%1").arg(err),
                                           QStringLiteral("Paleo"), Qgis::Critical);
                 return;
               }
-              if (m_canvasCtl)
-                m_canvasCtl->zoomToLayer(layerId);
-              QgsProject *proj = m_projectSvc ? m_projectSvc->project() : nullptr;
+              if (m_impl->m_canvasCtl)
+                m_impl->m_canvasCtl->zoomToLayer(layerId);
+              QgsProject *proj = m_impl->m_projectSvc ? m_impl->m_projectSvc->project() : nullptr;
               QgsLayerTree *treeRoot = proj ? proj->layerTreeRoot() : nullptr;
               if (QgsLayerTreeLayer *node =
                       treeRoot ? treeRoot->findLayer(layer->id()) : nullptr)

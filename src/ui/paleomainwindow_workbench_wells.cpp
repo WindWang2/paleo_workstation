@@ -8,6 +8,7 @@
 // 显式传入、私有段回调类型（WorkbenchShowFn 等）展开为等价的 std::function
 // 特化——#538 只许改三个 workbench .cpp，不在头文件加成员声明。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 
 #include "../domain/faciescatalog.h"
 #include "../linkage/selectioncontext.h"
@@ -281,7 +282,7 @@ PaleoMainWindow::WorkbenchWells PaleoMainWindow::attachWorkbenchWells(
     connect(dataPage, &DataPage::mappingReferenceRequested, this,
             [this, workbench, compare](const QString &version) {
               const QPointer<QgsMapLayer> target =
-                  m_canvasCtl->canvas()->currentLayer();
+                  m_impl->m_canvasCtl->canvas()->currentLayer();
               QString error;
               const auto id = workbench->layerForVersion(version, &error);
               if (id.isEmpty() || !compare(id, &error)) {
@@ -291,15 +292,15 @@ PaleoMainWindow::WorkbenchWells PaleoMainWindow::attachWorkbenchWells(
               showPage("compose");
               if (target) {
                 if (auto *node =
-                        m_projectSvc->project()->layerTreeRoot()->findLayer(
+                        m_impl->m_projectSvc->project()->layerTreeRoot()->findLayer(
                             target->id()))
                   node->setItemVisibilityCheckedParentRecursive(true);
                 if (auto *tree = findChild<QgsLayerTreeView *>())
                   tree->setCurrentLayer(target);
-                m_canvasCtl->canvas()->setCurrentLayer(target);
-                m_canvasCtl->canvas()->refresh();
-                if (m_profileSvc)
-                  m_profileSvc->captureCurrentAsTheme(
+                m_impl->m_canvasCtl->canvas()->setCurrentLayer(target);
+                m_impl->m_canvasCtl->canvas()->refresh();
+                if (m_impl->m_profileSvc)
+                  m_impl->m_profileSvc->captureCurrentAsTheme(
                       QgisLayerProfileService::pageThemeName(currentPage()));
               }
               paleo::ui::PaleoNotify::statusHint(this, tr("已打开所选保存版本的联动参考图。"),
@@ -313,7 +314,7 @@ PaleoMainWindow::WorkbenchWells PaleoMainWindow::attachWorkbenchWells(
         id, wells,
         workbench->versionForLayer(id).extra.value("facies").toList(),
         workbench->versionForLayer(id).extra.value("mock").toBool());
-    if (auto *v = qobject_cast<QgsVectorLayer *>(m_layerSvc->layer(id)))
+    if (auto *v = qobject_cast<QgsVectorLayer *>(m_impl->m_layerSvc->layer(id)))
       wellPanel->setUndoAvailable(
           (v->isEditable() && v->undoStack()->canUndo()) ||
           (DraftAutosave::of(v) && DraftAutosave::of(v)->canUndo()));
@@ -341,13 +342,13 @@ PaleoMainWindow::WorkbenchWells PaleoMainWindow::attachWorkbenchWells(
             DraftAutosave::of(guard)->canUndo());
     });
   };
-  if (m_projectSvc && m_projectSvc->project()) {
-    connect(m_projectSvc->project(), &QgsProject::layersAdded, this,
+  if (m_impl->m_projectSvc && m_impl->m_projectSvc->project()) {
+    connect(m_impl->m_projectSvc->project(), &QgsProject::layersAdded, this,
             [attachAutosave](const QList<QgsMapLayer *> &layers) {
               for (auto *layer : layers)
                 attachAutosave(qobject_cast<QgsVectorLayer *>(layer));
             });
-    for (auto *layer : m_projectSvc->project()->mapLayers())
+    for (auto *layer : m_impl->m_projectSvc->project()->mapLayers())
       attachAutosave(qobject_cast<QgsVectorLayer *>(layer));
   }
   connect(wellPanel, &WellPredictionPanel::graphRequested, this,
@@ -370,11 +371,11 @@ PaleoMainWindow::WorkbenchWells PaleoMainWindow::attachWorkbenchWells(
                   ? QStringLiteral("predict") : kind.startsWith("single_factor") || kind.startsWith("constraint") || kind == "contour_lines"
                   ? QStringLiteral("constraint") : QStringLiteral("compose");
               // #994：无选择服务的宿主跳过切层，页面按声明层位对齐。
-              if (m_selection) {
-                if (!declaration.horizon.isEmpty()) m_selection->setActiveHorizon(declaration.horizon);
+              if (m_impl->m_selection) {
+                if (!declaration.horizon.isEmpty()) m_impl->m_selection->setActiveHorizon(declaration.horizon);
               }
               showPage(pageId);
-              const auto horizon = m_selection ? m_selection->activeHorizon() : declaration.horizon;
+              const auto horizon = m_impl->m_selection ? m_impl->m_selection->activeHorizon() : declaration.horizon;
               for (auto *page : pages) {
                 page->setHorizon(horizon); page->refresh(); page->selectLayer(id);
               }
@@ -386,7 +387,7 @@ PaleoMainWindow::WorkbenchWells PaleoMainWindow::attachWorkbenchWells(
               paleo::ui::PaleoNotify::statusHint(this, ok ? tr("已打开图谱中选择的保存版本") : error, ok ? 8000 : 15000);
             });
   auto beginEdit = [this, edit, attachAutosave](const QString &id) {
-    auto *vector = qobject_cast<QgsVectorLayer *>(m_layerSvc->instantiate(id));
+    auto *vector = qobject_cast<QgsVectorLayer *>(m_impl->m_layerSvc->instantiate(id));
     attachAutosave(vector);
     if (edit && vector) {
       const bool sameSession = edit->isEditing() && edit->currentLayer() == vector;
@@ -400,38 +401,38 @@ PaleoMainWindow::WorkbenchWells PaleoMainWindow::attachWorkbenchWells(
     return false;
   };
   // #538：面板信号动作族与画布右键改相菜单拆至文件内自由函数（>200 行闸）。
-  attachWellPanelActions(this, workbench, wellPanel, edit, m_layerSvc,
+  attachWellPanelActions(this, workbench, wellPanel, edit, m_impl->m_layerSvc,
                          openWells, beginEdit);
   connect(
       workbench, &MappingWorkbench::faciesEdited, this,
       [this, workbench, wellPanel, legend](const QString &id) {
         workbench->styleLayer(id);
-        m_canvasCtl->canvas()->refresh();
+        m_impl->m_canvasCtl->canvas()->refresh();
         legend(id);
         if (wellPanel->layerId() == id) {
           wellPanel->setResult(
               id, workbench->wellPredictions(id),
               workbench->versionForLayer(id).extra.value("facies").toList(),
               workbench->versionForLayer(id).extra.value("mock").toBool());
-          if (auto *v = qobject_cast<QgsVectorLayer *>(m_layerSvc->layer(id)))
+          if (auto *v = qobject_cast<QgsVectorLayer *>(m_impl->m_layerSvc->layer(id)))
             wellPanel->setUndoAvailable(
                 (v->isEditable() && v->undoStack()->canUndo()) ||
                 (DraftAutosave::of(v) && DraftAutosave::of(v)->canUndo()));
         }
       });
-  if (m_selection)
-    connect(m_selection, &SelectionContext::activeHorizonChanged, wellPanel,
+  if (m_impl->m_selection)
+    connect(m_impl->m_selection, &SelectionContext::activeHorizonChanged, wellPanel,
             [wellPanel, wellDock] {
               wellPanel->clear();
               wellDock->hide();
             });
-  if (m_projectSvc) {
-    connect(m_projectSvc, &QgisProjectService::projectOpened, wellPanel,
+  if (m_impl->m_projectSvc) {
+    connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, wellPanel,
             [wellPanel, wellDock] {
               wellPanel->clear();
               wellDock->hide();
             });
   }
-  attachCanvasFaciesMenu(this, workbench, m_canvasCtl, m_layerSvc, beginEdit);
+  attachCanvasFaciesMenu(this, workbench, m_impl->m_canvasCtl, m_impl->m_layerSvc, beginEdit);
   return {wellPanel, wellDock, openWells, beginEdit};
 }

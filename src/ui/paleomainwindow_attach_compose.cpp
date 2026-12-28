@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_compose — 综合编图页接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "../services/previewdoc.h"
 #include "../linkage/unitselectionbridge.h"
 
@@ -204,12 +205,12 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
   {
     connect(composePage, &ComposePage::fuseRequested, this,
             [this, compose, composePage](const QStringList &factorIds) {
-              runComposeFuse(compose, composePage, m_selection, factorIds);
+              runComposeFuse(compose, composePage, m_impl->m_selection, factorIds);
             });
     connect(composePage, &ComposePage::polygonizeRequested, this,
             [this, compose, composePage](const QString &rasterId, double minArea, double simplify) {
               QString msg;
-              runComposePolygonize(compose, composePage, m_selection, this, rasterId, minArea,
+              runComposePolygonize(compose, composePage, m_impl->m_selection, this, rasterId, minArea,
                                    simplify, &msg);
               if (!msg.isEmpty())
                 paleo::ui::PaleoNotify::statusHint(this, msg, 10000);
@@ -231,12 +232,12 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
             [this](const QString &, const QString &layerId) {
               revealDeclaredLayer(layerId, true);
             });
-    if (m_selection)
+    if (m_impl->m_selection)
     {
-      composePage->setProperty("paleo.selection", QVariant::fromValue(static_cast<QObject *>(m_selection)));
-      connect(m_selection, &SelectionContext::analysisHorizonIdentitiesChanged, composePage, &ComposePage::refreshFactors);
-      composePage->setComposeHorizon(m_selection->activeHorizon());
-      connect(m_selection, &SelectionContext::activeHorizonChanged, composePage,
+      composePage->setProperty("paleo.selection", QVariant::fromValue(static_cast<QObject *>(m_impl->m_selection)));
+      connect(m_impl->m_selection, &SelectionContext::analysisHorizonIdentitiesChanged, composePage, &ComposePage::refreshFactors);
+      composePage->setComposeHorizon(m_impl->m_selection->activeHorizon());
+      connect(m_impl->m_selection, &SelectionContext::activeHorizonChanged, composePage,
               &ComposePage::setComposeHorizon);
     }
     connect(compose, &CompositionWorkflow::faciesPolygonsReady, this,
@@ -250,7 +251,7 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
               // 工作副本不再就位，后续 saveFaciesAttributes 会走「只读派生件
               // → 重铺工作副本 → 重实例化」，外部手持的旧图层指针随之悬垂。
               const QString active =
-                  m_selection ? m_selection->activeHorizon() : QString();
+                  m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
               if (!active.isEmpty() && h != active)
               {
                 if (composePage)
@@ -259,7 +260,7 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
                 return;
               }
               composePage->setFaciesEditTarget(layerId);
-              if (!m_layerSvc)
+              if (!m_impl->m_layerSvc)
                 return;
               QString target = layerId;
               QString prepErr;
@@ -279,10 +280,10 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
               }
               target = prepared;
               revealDeclaredLayer(target, true);
-              QgsMapLayer *l = m_layerSvc->instantiate(target);
+              QgsMapLayer *l = m_impl->m_layerSvc->instantiate(target);
               auto *vl = qobject_cast<QgsVectorLayer *>(l);
               auto *editTb = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar"));
-              if (vl && editTb && m_canvasCtl)
+              if (vl && editTb && m_impl->m_canvasCtl)
               {
                 editTb->refreshFromProject(); // 新层入列（instantiate 已挂工程）
                 editTb->setCurrentLayer(vl);
@@ -296,8 +297,8 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
                 }
               }
               // 降级：选中层 + 文案提示手动进入编辑（如实报告，不假装在编辑）。
-              if (vl && m_canvasCtl)
-                m_canvasCtl->canvas()->setCurrentLayer(vl);
+              if (vl && m_impl->m_canvasCtl)
+                m_impl->m_canvasCtl->canvas()->setCurrentLayer(vl);
               if (composePage)
                 composePage->showStatus(tr("相界就绪：%1 — 请在「要素编辑」组手动进入编辑")
                                     .arg(layerId));
@@ -370,11 +371,11 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
     connect(composePage, &ComposePage::referenceVisibilityRequested, this,
             [this, composePage](const QString &layerId, bool visible) {
               QgsMapLayer *l = nullptr;
-              if (m_layerSvc && !layerId.isEmpty())
-                l = visible ? m_layerSvc->instantiate(layerId) : m_layerSvc->layer(layerId);
-              QgsProject *proj = m_projectSvc ? m_projectSvc->project() : nullptr;
+              if (m_impl->m_layerSvc && !layerId.isEmpty())
+                l = visible ? m_impl->m_layerSvc->instantiate(layerId) : m_impl->m_layerSvc->layer(layerId);
+              QgsProject *proj = m_impl->m_projectSvc ? m_impl->m_projectSvc->project() : nullptr;
               QgsLayerTree *root = proj ? proj->layerTreeRoot() : nullptr;
-              const QString why = !m_layerSvc ? tr("图层服务未就绪") : (layerId.isEmpty() ? tr("未指定图层")
+              const QString why = !m_impl->m_layerSvc ? tr("图层服务未就绪") : (layerId.isEmpty() ? tr("未指定图层")
                                   : (!l ? layerId : tr("工程图层树不可用")));
               if (!l || !root)
                 return rejectReferenceVisibility(composePage, layerId, visible, l != nullptr,
@@ -389,8 +390,8 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
                 }
               // 回写页主题：切页按 page:* 主题回放树态，程序化拨勾选后不
               // 回写会被旧主题回滚（对齐预测页「显示结果」的既有回写）。
-              if (m_profileSvc)
-                m_profileSvc->captureCurrentAsTheme(
+              if (m_impl->m_profileSvc)
+                m_impl->m_profileSvc->captureCurrentAsTheme(
                     QgisLayerProfileService::pageThemeName(currentPage()));
             });
 
@@ -405,7 +406,7 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
                              false);
         return;
       }
-      if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
+      if (!m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty())
       {
         noteLayoutOpenFailed(this, composePage, tr("无打开工程 — 无法打开图件设计器"),
                              false);
@@ -433,7 +434,7 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
     };
     connect(composePage, &ComposePage::layoutDesignerRequested, this,
             [this, openLayoutDesigner]() {
-              const QString h = m_selection ? m_selection->activeHorizon() : QString();
+              const QString h = m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
               openLayoutDesigner(h.isEmpty() ? tr("编图布局")
                                              : QStringLiteral("%1_map").arg(h));
             });
@@ -466,7 +467,7 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
     connect(composePage, &ComposePage::batchFigureExportRequested, this,
             [this, composePage, layoutSvc]() {
               // 骨架版面：活动层位版面优先，退第一个现存版面；都没有 → 提示。
-              const QString h = m_selection ? m_selection->activeHorizon() : QString();
+              const QString h = m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
               QString skeletonName = h.isEmpty() ? QString()
                                                  : QStringLiteral("%1_map").arg(h);
               QgsPrintLayout *skeleton = skeletonName.isEmpty()
@@ -491,12 +492,12 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
                     tr("先在设计器里准备一个版面（作为批量出图的骨架）。"));
                 return;
               }
-              if (!m_layerSvc)
+              if (!m_impl->m_layerSvc)
                 return;
-              DataCatalog *catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+              DataCatalog *catalog = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
               const QString projectDir =
-                  m_projectSvc && !m_projectSvc->projectPath().isEmpty()
-                      ? QFileInfo(m_projectSvc->projectPath()).absolutePath()
+                  m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty()
+                      ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath()
                       : QString();
               if (!catalog || projectDir.isEmpty())
               {
@@ -509,7 +510,7 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
               request.layout = skeleton;
               request.projectName = QFileInfo(projectDir).fileName();
               request.horizonLayers =
-                  PaleoHorizonBatchExport::resolveHorizonLayers(m_layerSvc);
+                  PaleoHorizonBatchExport::resolveHorizonLayers(m_impl->m_layerSvc);
               request.catalog = catalog;
               request.projectDir = projectDir;
               PaleoHorizonBatchExport::Format format = PaleoHorizonBatchExport::Format::Pdf;
@@ -547,9 +548,9 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
               };
               // UIS-03：任务中心驱动（逐层位出图，层位间界面可响应、可取消）；
               // 无任务服务时保留同步旧路径。
-              if (m_taskSvc) {
+              if (m_impl->m_taskSvc) {
                 QString error;
-                if (!PaleoHorizonBatchExport::startAsync(request, m_taskSvc, report, &error))
+                if (!PaleoHorizonBatchExport::startAsync(request, m_impl->m_taskSvc, report, &error))
                   PaleoNotify::warning(this, tr("批量出图"), error);
                 else
                   paleo::ui::PaleoNotify::statusHint(this,
@@ -568,10 +569,10 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
 PaleoLayoutDesignerShell *PaleoMainWindow::newLayoutShell(QgsLayout *layout)
 {
   auto *shell = new PaleoLayoutDesignerShell(layout, this);
-  shell->setTaskService(m_taskSvc); // #85：导出走任务池 worker
+  shell->setTaskService(m_impl->m_taskSvc); // #85：导出走任务池 worker
   if (PaleoLayoutUndoStack *undo = shell->undoStack(); undo && undo->stack())
   {
-    undo->setReadOnly(m_isProjectReadOnly);
+    undo->setReadOnly(m_impl->m_isProjectReadOnly);
     undoRouter()->registerScope(shell, undo->stack());
   }
   return shell;

@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_validate — 验证与布井辅助接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "workspacedockdocuments.h"
 
@@ -39,7 +40,7 @@ void PaleoMainWindow::attachValidatePage(ValidatePage *validatePage,
     // 问题 → 地图/连井联动（阶段C，预览壳重排）：地图移到井点 + 连井滚到
     // 井/分层；地震测线不再走底栏 gotoLine，由「在数据页看这条剖面」显式
     // 切页打开（threewaylocator.h）。缺面板的字段自动跳过。
-    auto *threeWay = new ThreeWayLocator(m_canvasCtl, this);
+    auto *threeWay = new ThreeWayLocator(m_impl->m_canvasCtl, this);
     // 验证定位先挂上声明图层，再缩放。问题行的 layerId 是清单 id，不是临时画布对象。
     connect(validatePage, &ValidatePage::locateRequested, this,
             [this](const QString &layerId, const QString &, const QVariantMap &) {
@@ -52,16 +53,16 @@ void PaleoMainWindow::attachValidatePage(ValidatePage *validatePage,
     // 地图定位，不强行换剖面。
     connect(threeWay, &ThreeWayLocator::bottomTabFocusRequested, this,
             [this](const QString &tabId) {
-              if (tabId == QLatin1String("correlation") && m_wellSectionDock)
+              if (tabId == QLatin1String("correlation") && m_impl->m_wellSectionDock)
               {
-                WorkspaceDockDocuments::open(this, m_wellSectionDock);
+                WorkspaceDockDocuments::open(this, m_impl->m_wellSectionDock);
               }
             });
     connect(threeWay, &ThreeWayLocator::correlationFocusRequested, this,
             [this](const QString &wellId, const QString &) {
-              if (m_wellSectionPanel &&
-                  m_wellSectionPanel->wellIds().contains(wellId))
-                m_wellSectionPanel->selectWell(wellId);
+              if (m_impl->m_wellSectionPanel &&
+                  m_impl->m_wellSectionPanel->wellIds().contains(wellId))
+                m_impl->m_wellSectionPanel->selectWell(wellId);
             });
     // 「在数据页看这条剖面」：切到数据管理页（预览分栏随之可见），打开/
     // 聚焦地震资产标签并把测线拨到载荷里的 inline/time_ms。载荷没有
@@ -69,14 +70,14 @@ void PaleoMainWindow::attachValidatePage(ValidatePage *validatePage,
     // （主关联优先）；一条地震资产都没有就不跳页，不造假定位。
     connect(validatePage, &ValidatePage::seismicSectionRequested, this,
             [this, importSvc](const QVariantMap &payload) {
-              if (!m_previewTabs || !importSvc)
+              if (!m_impl->m_previewTabs || !importSvc)
                 return;
               const int line = payload.value(QStringLiteral("inline"), -1).toInt();
               if (line < 0)
                 return;
               const double timeMs =
                   payload.value(QStringLiteral("time_ms"), -1.0).toDouble();
-              DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+              DataCatalog *cat = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr;
               if (!cat) return;
               QSet<QString> candidates;
               const QString requested = payload.value(QStringLiteral("asset_id")).toString();
@@ -105,13 +106,13 @@ void PaleoMainWindow::attachValidatePage(ValidatePage *validatePage,
               }
               const QString assetId = *candidates.cbegin();
               showPage(QStringLiteral("data"));
-              m_previewTabs->openSeismicLine(
+              m_impl->m_previewTabs->openSeismicLine(
                   assetId, QStringLiteral("inline"), line, timeMs);
             });
     // 阶段E 发布门：验证跑完 → 重算逐井残差覆盖（attachMapping 装的钩子，
     // 未装则无事发生）。
     connect(validate, &ValidationWorkflow::validationDone, this,
-            [this](int) { if (m_refreshPublishGate) m_refreshPublishGate(); });
+            [this](int) { if (m_impl->m_refreshPublishGate) m_impl->m_refreshPublishGate(); });
   }
 }
 
@@ -120,13 +121,13 @@ void PaleoMainWindow::attachValidatePage(ValidatePage *validatePage,
 // ---------------------------------------------------------------------------
 void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
 {
-  m_wellSitingWf = wf;
+  m_impl->m_wellSitingWf = wf;
   if (!wf)
     return;
 
   // 幂等：页签已建则只刷面板（重挂工程作用域数据）。过滤器注入与
   // plannedWellsChanged→refreshAssetTable 连接也在守卫内——二次调用不叠加。
-  if (!m_wellSitingPanel)
+  if (!m_impl->m_wellSitingPanel)
   {
     // M2 可见性统一：数据页「计划井」组与 siting 文档 retired 面一致——
     // siting 面删的计划井不滞留数据页；变化即刷资产树（公共槽）。
@@ -162,8 +163,8 @@ void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
     tabs->setObjectName(QStringLiteral("validatePageTabs"));
     tabs->addTab(validatePage, tr("验证"));
     auto *panel = new WellSitingPanel(wf, tabs);
-    m_wellSitingPanel = panel;
-    if (m_canvasCtl) panel->setCoordinateCanvas(m_canvasCtl->canvasWidget());
+    m_impl->m_wellSitingPanel = panel;
+    if (m_impl->m_canvasCtl) panel->setCoordinateCanvas(m_impl->m_canvasCtl->canvasWidget());
     tabs->addTab(panel, tr("布井辅助"));
     stack->insertWidget(idx, tabs);
     if (prevCurrent >= 0 && prevCurrent < stack->count())
@@ -172,37 +173,37 @@ void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
 
     // 地图布点意图 → 装拾取工具；拾取点回调面板入 catalog 计划井。
     connect(panel, &WellSitingPanel::mapPlacementRequested, this, [this]() {
-      if (!m_canvasCtl || !m_wellSitingPanel)
+      if (!m_impl->m_canvasCtl || !m_impl->m_wellSitingPanel)
         return;
       // #411：重复请求时拆掉仍挂着的旧工具（拾取/Esc 已自清，覆盖的是
       // 「还没点就再点一次」的替换泄漏）。顶替前补发 cancelled——旧工具
       // 可能是坐标对话框的地图选点（共用槽位），不发取消其 restore 回调
       // 被孤儿化、对话框永久隐藏（paleomainwindow_coordinates 同款）；仅
       // 对仍挂在画布上的旧工具补发，已完成的不再打扰。
-      if (m_sitingPickTool) {
+      if (m_impl->m_sitingPickTool) {
         // #989：cancelled 归工具自己发——cancelIfActive 内部判活，
         // 顶替方只按序调用 + deleteLater，不再替工具伪发。
-        m_sitingPickTool->cancelIfActive();
-        m_sitingPickTool->deleteLater();
+        m_impl->m_sitingPickTool->cancelIfActive();
+        m_impl->m_sitingPickTool->deleteLater();
       }
-      auto *tool = new PaleoCoordinateMapTool(m_canvasCtl->canvas());
-      m_sitingPickTool = tool;
+      auto *tool = new PaleoCoordinateMapTool(m_impl->m_canvasCtl->canvas());
+      m_impl->m_sitingPickTool = tool;
       connect(tool, &PaleoCoordinateMapTool::pointPicked, this,
               [this](const auto &point) {
-                if (m_wellSitingPanel)
-                  m_wellSitingPanel->placeMapPoint(point.x(), point.y());
+                if (m_impl->m_wellSitingPanel)
+                  m_impl->m_wellSitingPanel->placeMapPoint(point.x(), point.y());
               });
       connect(tool, &PaleoCoordinateMapTool::cancelled, this, [this] {
         paleo::ui::PaleoNotify::statusHint(this, tr("已取消地图布点"), 5000);
       });
-      m_canvasCtl->setMapTool(tool->nativeTool());
+      m_impl->m_canvasCtl->setMapTool(tool->nativeTool());
       paleo::ui::PaleoNotify::statusHint(this, tr("在地图上单击放置计划井（Esc 或右键取消）"), 8000);
     });
 
     // 导出：面板只报场景，文件对话框由壳统一管。
     connect(panel, &WellSitingPanel::exportRequested, this,
             [this](const QString &kind, const QString &scenarioId) {
-              if (!m_wellSitingWf)
+              if (!m_impl->m_wellSitingWf)
                 return;
               if (kind == QLatin1String("csv"))
               {
@@ -211,7 +212,7 @@ void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
                 if (path.isEmpty())
                   return;
                 QString err;
-                if (!m_wellSitingWf->exportScenarioCsv(scenarioId, path, &err))
+                if (!m_impl->m_wellSitingWf->exportScenarioCsv(scenarioId, path, &err))
                   PaleoNotify::warning(this, tr("导出方案点位表"), err);
                 else
                   paleo::ui::PaleoNotify::statusHint(this, tr("已导出：%1").arg(path), 8000);
@@ -223,7 +224,7 @@ void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
                 if (path.isEmpty())
                   return;
                 QString err;
-                if (!m_wellSitingWf->exportComparisonChart(path, &err))
+                if (!m_impl->m_wellSitingWf->exportComparisonChart(path, &err))
                   PaleoNotify::warning(this, tr("导出覆盖对比图"), err);
                 else
                   paleo::ui::PaleoNotify::statusHint(this, tr("已导出：%1").arg(path), 8000);
@@ -232,6 +233,6 @@ void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
   }
   else
   {
-    m_wellSitingPanel->reloadFromWorkflow();
+    m_impl->m_wellSitingPanel->reloadFromWorkflow();
   }
 }

@@ -431,6 +431,48 @@ private slots:
     delete win;
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
   }
+  void repeatedAttachResetDetachHasZeroDanglingHooks() {
+    QVERIFY2(m_ctx && m_ctx->ready(), "AppContext failed to initialize QGIS runtime");
+    auto *win = new PaleoMainWindow(m_ctx->canvasCtl(), m_ctx->projectSvc(), m_ctx->layerSvc(),
+                                    m_ctx->toolSvc(), m_ctx->selection(), m_ctx->stratigraphyWf());
+    win->setSharedServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc(), m_ctx->petroPhysSvc(),
+                           m_ctx->wellSectionStore(), m_ctx->wellSectionFaultStore());
+    win->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
+                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
+                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
+                         m_ctx->layoutSvc(), m_ctx->taskSvc());
+    win->show();
+    QApplication::processEvents();
+
+    auto *appHost = paleo::app::AppContextHostAdapter::ensureForContext(m_ctx);
+    auto *shellHost = paleo::host::PaleoShellHostAdapter::ensureForWindow(win);
+    QVERIFY(appHost && shellHost);
+
+    paleo::host::PaleoPluginHost host;
+    const auto loadRes = host.loadDirectory(QStringLiteral(PALEO_PROD_PLUGIN_DIR), m_ctx->errorHub());
+    QVERIFY2(loadRes.hasValue(), qPrintable(loadRes.message()));
+    const auto initRes = host.initializeAll(*appHost);
+    QVERIFY2(initRes.hasValue(), qPrintable(initRes.message()));
+
+    for (int cycle = 0; cycle < 3; ++cycle) {
+      const auto attachRes = host.attachWindowAll(*shellHost);
+      QVERIFY2(attachRes.hasValue(), qPrintable(attachRes.message()));
+      win->setProjectReadOnly(cycle % 2 == 1);
+      win->resetProjectScopedState();
+      QApplication::processEvents();
+      host.detachWindowAll(*shellHost);
+      QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    }
+
+    // Trigger reset & readOnly AFTER detach to verify zero dangling hooks/connections.
+    win->setProjectReadOnly(false);
+    win->resetProjectScopedState();
+    QApplication::processEvents();
+
+    host.shutdownAll();
+    delete win;
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+  }
 };
 
 int main(int argc, char *argv[]) {

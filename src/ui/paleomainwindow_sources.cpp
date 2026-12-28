@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 #include "datapreview/datapreviewtabs.h"
 #include "workflow/documentsession.h"
 #include "workflow/sectionworkbench.h"
@@ -7,13 +8,13 @@
 #include <QUuid>
 
 void PaleoMainWindow::attachDocumentSession(paleo::document::DocumentSession *session) {
-    m_documentSession=session;
-    if(!m_previewTabs || !session) return;
-    m_previewTabs->setDocumentSession(session);
-    if(m_sectionWorkbench)m_sectionWorkbench->setDocumentSession(session);
-    if(m_wellSectionWf)m_wellSectionWf->setDocumentSession(session);
+    m_impl->m_documentSession=session;
+    if(!m_impl->m_previewTabs || !session) return;
+    m_impl->m_previewTabs->setDocumentSession(session);
+    if(m_impl->m_sectionWorkbench)m_impl->m_sectionWorkbench->setDocumentSession(session);
+    if(m_impl->m_wellSectionWf)m_impl->m_wellSectionWf->setDocumentSession(session);
     const QPointer<paleo::document::DocumentSession> document(session);
-    m_previewTabs->setSourceRelocationHandler([this,document](const QString &version,const QString &path,DataPreviewTabs::RelocationReply done){
+    m_impl->m_previewTabs->setSourceRelocationHandler([this,document](const QString &version,const QString &path,DataPreviewTabs::RelocationReply done){
         if(!document || !document->isOpen()) {done({},tr("来源文档未打开"));return;}
         auto command=document->command(paleo::document::SourceCommand::Kind::Relocate);
         command.source=document->sourceForVersion(version).ref;command.path=path;

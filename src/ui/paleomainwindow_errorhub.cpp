@@ -6,6 +6,7 @@
 // ErrorHub 由 AppContext 持有并 installGlobal；这里只把呈现层与历史面板挂到
 // 本窗口（视图层不持有服务生命周期）。
 #include "paleomainwindow.h"
+#include "paleomainwindow_impl.h"
 
 #include "paleoicons.h" // 状态胶囊图标（方向 83 拆 TU 后 include 自带；MSVC 非 unity 链缺此头即 C2653）
 #include "chrome/workbenchshell.h"
@@ -27,34 +28,34 @@
 void PaleoMainWindow::wireErrorHubStatus()
 {
   // 错误历史状态栏胶囊按钮
-  m_statusErrorBtn = new QToolButton(this);
-  m_statusErrorBtn->setObjectName(QStringLiteral("statusErrorHistoryButton"));
+  m_impl->m_statusErrorBtn = new QToolButton(this);
+  m_impl->m_statusErrorBtn->setObjectName(QStringLiteral("statusErrorHistoryButton"));
   // R6 #860：QGIS 主题图标缺失时（打包/路径差异）回退到内置警告图标，避免只剩一个孤立数字。
   QIcon errorIcon = PaleoIcons::qgisTheme(QStringLiteral("mActionHistory.svg"));
   if (errorIcon.isNull() || errorIcon.pixmap(16, 16).isNull())
     errorIcon = style()->standardIcon(QStyle::SP_MessageBoxWarning);
-  m_statusErrorBtn->setIcon(errorIcon);
-  m_statusErrorBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-  m_statusErrorBtn->setAutoRaise(true);
-  m_statusErrorBtn->setCursor(Qt::PointingHandCursor);
-  m_statusErrorBtn->setVisible(false);
-  connect(m_statusErrorBtn, &QToolButton::clicked, this, &PaleoMainWindow::showErrorHistory);
-  statusBar()->addPermanentWidget(m_statusErrorBtn);
+  m_impl->m_statusErrorBtn->setIcon(errorIcon);
+  m_impl->m_statusErrorBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  m_impl->m_statusErrorBtn->setAutoRaise(true);
+  m_impl->m_statusErrorBtn->setCursor(Qt::PointingHandCursor);
+  m_impl->m_statusErrorBtn->setVisible(false);
+  connect(m_impl->m_statusErrorBtn, &QToolButton::clicked, this, &PaleoMainWindow::showErrorHistory);
+  statusBar()->addPermanentWidget(m_impl->m_statusErrorBtn);
 
   // 方向76：徽标与错误历史同源，订阅全局 ErrorHub。未装配时 global()
   // 为空，徽标保持隐藏。计数是环形历史条数。
   if (ErrorHub *hub = ErrorHub::global()) {
     const auto syncErrorStatus = [this, hub] {
-      if (!m_statusErrorBtn)
+      if (!m_impl->m_statusErrorBtn)
         return;
       const int count = hub->size();
       if (count <= 0) {
-        m_statusErrorBtn->setVisible(false);
+        m_impl->m_statusErrorBtn->setVisible(false);
       } else {
-        m_statusErrorBtn->setVisible(true);
+        m_impl->m_statusErrorBtn->setVisible(true);
         // R6 #860：带文字说明，不再只显示无标识的数字。
-        m_statusErrorBtn->setText(tr("%1 条错误/警告").arg(count));
-        m_statusErrorBtn->setToolTip(tr("错误与警告历史（共 %1 条记录），点击查看").arg(count));
+        m_impl->m_statusErrorBtn->setText(tr("%1 条错误/警告").arg(count));
+        m_impl->m_statusErrorBtn->setToolTip(tr("错误与警告历史（共 %1 条记录），点击查看").arg(count));
       }
     };
     connect(hub, &ErrorHub::errorRaised, this,
@@ -66,16 +67,16 @@ void PaleoMainWindow::wireErrorHubStatus()
 
 QAction *PaleoMainWindow::errorHistoryAction() const
 {
-  return m_errorHistoryPanelDock ? m_errorHistoryPanelDock->toggleViewAction() : nullptr;
+  return m_impl->m_errorHistoryPanelDock ? m_impl->m_errorHistoryPanelDock->toggleViewAction() : nullptr;
 }
 
 // 方向64：错误呈现接线。幂等（已接则忽略）。
 void PaleoMainWindow::attachErrorHub(ErrorHub *hub)
 {
-  if (!hub || m_notifications)
+  if (!hub || m_impl->m_notifications)
     return;
-  m_notifications = new NotificationCenter(this, hub);
-  m_notifications->setStatusBar(statusBar());
+  m_impl->m_notifications = new NotificationCenter(this, hub);
+  m_impl->m_notifications->setStatusBar(statusBar());
   if (auto *bottomTabs = paleo::docking::ShellWidgetRegistry::findIn<QTabWidget>(
           this, QStringLiteral("bottomTabs"))) {
     auto *panel = new ErrorHistoryPanel(hub, bottomTabs);
@@ -83,11 +84,11 @@ void PaleoMainWindow::attachErrorHub(ErrorHub *hub)
     return;
   }
   auto *panel = new ErrorHistoryPanel(hub, this);
-  m_errorHistoryPanelDock = new PaleoDockWidget(tr("错误历史"), this);
-  m_errorHistoryPanelDock->setObjectName(QStringLiteral("errorHistoryDock"));
-  m_errorHistoryPanelDock->setWidget(panel);
-  addDockWidget(Qt::BottomDockWidgetArea, m_errorHistoryPanelDock);
-  m_errorHistoryPanelDock->hide(); // 按需唤出（布局与面板菜单 / showErrorHistory）
+  m_impl->m_errorHistoryPanelDock = new PaleoDockWidget(tr("错误历史"), this);
+  m_impl->m_errorHistoryPanelDock->setObjectName(QStringLiteral("errorHistoryDock"));
+  m_impl->m_errorHistoryPanelDock->setWidget(panel);
+  addDockWidget(Qt::BottomDockWidgetArea, m_impl->m_errorHistoryPanelDock);
+  m_impl->m_errorHistoryPanelDock->hide(); // 按需唤出（布局与面板菜单 / showErrorHistory）
 }
 
 void PaleoMainWindow::showErrorHistory()
@@ -97,14 +98,14 @@ void PaleoMainWindow::showErrorHistory()
     if (auto *panel = bottomTabs->findChild<ErrorHistoryPanel *>(
             QStringLiteral("errorHistoryPanel"))) {
       bottomTabs->setCurrentWidget(panel);
-      if (m_workbenchShell)
-        m_workbenchShell->setBottomVisible(true);
+      if (m_impl->m_workbenchShell)
+        m_impl->m_workbenchShell->setBottomVisible(true);
       return;
     }
   }
-  if (!m_errorHistoryPanelDock)
+  if (!m_impl->m_errorHistoryPanelDock)
     return;
-  m_errorHistoryPanelDock->show();
-  m_errorHistoryPanelDock->raise();
-  m_errorHistoryPanelDock->activateWindow();
+  m_impl->m_errorHistoryPanelDock->show();
+  m_impl->m_errorHistoryPanelDock->raise();
+  m_impl->m_errorHistoryPanelDock->activateWindow();
 }

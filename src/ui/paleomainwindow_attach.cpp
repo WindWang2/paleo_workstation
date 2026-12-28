@@ -29,7 +29,6 @@
 #include "pages/datalist.h"
 #include "dialogs/griddingdialog.h"
 #include "correlation/petrophyspanel.h"
-#include "io/lasdoc.h"
 #include "datapreview/datapreviewtabs.h"
 #include "wellcomposite/derivedsink.h"
 #include "../catalog/datacatalog_api.h"

@@ -11,7 +11,7 @@ using namespace paleo::datapreview_detail;
 #include "../../domain/seismic/nicestep.h"
 #include "../../domain/wellrecords.h"     // WellTopRecord/TimeDepthTable（domain 纯数据）
 #include "../../domain/sectiontrace.h"    // SegyTrace/SegySectionGrid（domain 纯数据）
-#include "../../io/lasdoc.h"              // LasCurve（白名单：数据模型）
+#include "../../services/lasdoctypes.h"              // LasCurve/LasDoc（经 services 门面，PR-3.3 不再直连 io/）
 #include "../../services/imagelod.h"      // 图片 LOD：解码期降采样装载（未配准大图护栏）
 #include "../../services/previewdoc.h"    // 唯一数据门面——解析/解码/SHA/PDF 编排全经它（W1）
 #include "../../services/welllogset.h"    // 井曲线并集（综合柱状图；只读 ~C 头）

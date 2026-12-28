@@ -2,7 +2,7 @@
 #include "llmconfigdialog.h"
 
 #include "../../ai/chat/llmkeystore.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "llmdiagnosticspanel.h"
 
 #include <QCheckBox>

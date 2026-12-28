@@ -12,7 +12,7 @@
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFileInfo>
 #include <QGraphicsObject>
 #include <QGraphicsScene>
@@ -206,15 +206,16 @@ DataGraphPage::DataGraphPage(QWidget *parent)
     syncDataGraphBack(m_back, !m_backHistory.isEmpty());
   });
   connect(m_export, &QToolButton::clicked, this, [this] {
-    QFileDialog dialog(this, tr("导出当前图谱与生成证据"));
-    dialog.setAcceptMode(QFileDialog::AcceptSave);
-    dialog.setNameFilter(tr("JSON (*.json)"));
-    dialog.setDefaultSuffix(QStringLiteral("json"));
-    dialog.selectFile(QStringLiteral("data-graph.json"));
-    if (dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty())
+    QString target = PaleoFileDialog::getSaveFileName(this, tr("导出当前图谱与生成证据"),
+                                                     QStringLiteral("data-graph.json"), tr("JSON (*.json)"),
+                                                     nullptr, QFileDialog::Options(),
+                                                     QStringLiteral("datagraph.export"));
+    if (target.isEmpty())
       return;
+    if (QFileInfo(target).suffix().isEmpty())
+      target += QStringLiteral(".json"); // 原 QFileDialog::setDefaultSuffix("json")
     if (!m_workflow) { m_status->setText(tr("资料图谱编排未注入，无法导出")); return; }
-    m_workflow->exportGraph(m_graph, dialog.selectedFiles().first());
+    m_workflow->exportGraph(m_graph, target);
   });
   layout->addWidget(createGraphPanels(), 1);
   m_status = new QLabel(this);

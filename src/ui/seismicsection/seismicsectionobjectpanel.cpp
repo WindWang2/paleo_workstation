@@ -2,7 +2,7 @@
 #include "ui/seismicsection/seismicsectionobjectpanel.h"
 #include "ui/seismicsection/seismicsectionobjectdialogs.h"
 #include "ui/notifications/paleonotify.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "workflow/seismicsectionobjectcontroller.h"
 
 #include <QAbstractItemView>

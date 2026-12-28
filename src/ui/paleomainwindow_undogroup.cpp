@@ -23,7 +23,6 @@
 #include "workspace/imagerefview.h"
 #include "workspace/map2dview.h"
 #include "workspace/officedocumentview.h"
-#include "workspace/stratigraphycorrview.h"
 #include "workspace/workspaceviewloaders.h"
 #include "wellcomposite/wellcompositeview.h"
 #include "wellcomposite/derivedsink.h"
@@ -48,7 +47,6 @@
 #include "ui/docking/dockhost.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "workflow/documentsession.h"
-#include "workflow/stratigraphyworkflow.h"
 #include "workflow/workspace/workspacesessionservice.h"
 #include "workspacedockdocuments.h"
 #include "workspacefocus.h"
@@ -56,10 +54,12 @@
 #include "services/previewdoc.h"
 #include "services/workspace/viewdescriptor.h"
 #include "ui/paleotheme.h"
+#include "services/paleotaskservice.h" // officeHooks.taskService（QPointer<PaleoTaskService>）赋值需要完整类型
 #include <QLabel>
 #include <QPushButton>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
+#include "paleonotify.h"
 
 namespace paleo::workspace_shell {
 BuiltinViewCallbacks makeBuiltinViewCallbacks(
@@ -130,7 +130,6 @@ struct WorkspaceFactoryRefs {
   seismic::SeismicTaskService *seismicTaskSvc = nullptr;
   seismic::Seismic3DViewPanel *seismic3dPanel = nullptr;
   PaleoTaskService *taskSvc = nullptr;
-  StratigraphyWorkflow *stratigraphy = nullptr;
   std::function<bool()> isReadOnly;
   std::function<void(WellComposite::WellCompositeView *)> onWellViewCreated;
   std::function<void(WellComposite::WellCompositePanel *, const paleo::workspace::DataItemRef &)> loadWellData;
@@ -235,12 +234,6 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   officeHooks.linkageHub = refs.hub;
   officeHooks.resolveDocument = std::move(refs.resolveDocument);
   (void)registry->registerFactory(createOfficeDocumentViewFactory(std::move(officeHooks)));
-
-  registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kStratigraphyCorr));
-  StratigraphyCorrViewHooks stratHooks;
-  stratHooks.workflow = refs.stratigraphy;
-  stratHooks.linkageHub = refs.hub;
-  (void)registry->registerFactory(createStratigraphyCorrViewFactory(std::move(stratHooks)));
 
   registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kFence));
   FenceViewHooks fenceHooks;
@@ -558,8 +551,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     refs.seismicTaskSvc = m_impl->m_seismicTaskSvc;
     refs.seismic3dPanel = m_impl->m_seismic3dPanel;
     refs.taskSvc = m_impl->m_taskSvc;
-    refs.stratigraphy = m_impl->m_stratigraphy;
-    refs.isReadOnly = [this] { return m_impl->m_isProjectReadOnly; };
+      refs.isReadOnly = [this] { return m_impl->m_isProjectReadOnly; };
     refs.onWellViewCreated = [this](WellComposite::WellCompositeView *view) {
       const QPointer<WellComposite::WellCompositeView> safeView(view);
       if (auto *hooks = shellHooks()) {
@@ -602,7 +594,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
       if (!errs.isEmpty())
         PaleoNotify::warning(this, tr("拖放叠加辅助图层"), errs.join(QLatin1Char('\n')));
       if (added > 0 && statusBar())
-        statusBar()->showMessage(tr("已拖入并叠加 %1 个辅助参考图层").arg(added), 5000);
+        paleo::ui::PaleoNotify::statusHint(this, tr("已拖入并叠加 %1 个辅助参考图层").arg(added), 5000);
     };
     refs.dataGraphWf = m_impl->m_dataGraphWf;
     refs.previewDoc = m_impl->m_previewDoc;
@@ -864,10 +856,10 @@ void PaleoMainWindow::tearOffCurrentTab()
   const QString docId = m_impl->m_workspaceDocuments->currentDocumentId();
   if (docId.isEmpty()) {
     if (statusBar())
-      statusBar()->showMessage(tr("当前固定视图不支持移至独立窗口"), 4000); return; }
+      paleo::ui::PaleoNotify::statusHint(this, tr("当前固定视图不支持移至独立窗口"), 4000); return; }
   if (!m_impl->m_workspaceDocuments->floatDocument(docId)) {
     if (statusBar())
-      statusBar()->showMessage(tr("当前标签页不支持移至独立窗口"), 4000);
+      paleo::ui::PaleoNotify::statusHint(this, tr("当前标签页不支持移至独立窗口"), 4000);
   }
 }
 

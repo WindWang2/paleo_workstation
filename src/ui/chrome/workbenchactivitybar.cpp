@@ -2,7 +2,7 @@
 #include "workbenchactivitybar.h"
 
 #include "ui/paleoicons.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 
 #include <QAction>
 #include <QButtonGroup>

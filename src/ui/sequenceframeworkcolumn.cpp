@@ -11,7 +11,7 @@
 
 #include <cmath>
 
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 
 namespace
 {

@@ -2,11 +2,11 @@
 #include "importsourcedialog.h"
 #include "folderconfirm.h"
 #include "../../domain/projectclassifier.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -65,13 +65,13 @@ ImportSourceDialog::ImportSourceDialog(const QString &kind, QWidget *parent)
   connect(m_mode, &QComboBox::currentIndexChanged, this, [this](int index) { m_pages->setCurrentIndex(index); refresh(); });
   connect(m_folder, &QLineEdit::textChanged, this, &ImportSourceDialog::refresh);
   connect(add, &QPushButton::clicked, this, [this] {
-    const auto picked = QFileDialog::getOpenFileNames(this, windowTitle(), {}, fileFilter());
+    const auto picked = PaleoFileDialog::getOpenFileNames(this, windowTitle(), {}, fileFilter());
     if (picked.isEmpty()) return;
     setSources(files() + picked);
   });
   connect(remove, &QPushButton::clicked, this, [this] { qDeleteAll(m_files->selectedItems()); refresh(); });
   connect(browse, &QPushButton::clicked, this, [this] {
-    const auto path = QFileDialog::getExistingDirectory(this, windowTitle(), m_folder->text());
+    const auto path = PaleoFileDialog::getExistingDirectory(this, windowTitle(), m_folder->text());
     if (!path.isEmpty()) m_folder->setText(QDir::fromNativeSeparators(path));
   });
   m_mode->setCurrentIndex(kind == "folder" || kind == "paleomap_folder" ? 1 : 0); refresh();

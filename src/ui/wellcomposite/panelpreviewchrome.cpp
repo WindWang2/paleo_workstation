@@ -2,7 +2,7 @@
 #include "wellcompositepanel.h"
 #include "hiddentrackbar.h"
 #include "wellpositionlegendwidget.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QBoxLayout>
 #include <QEvent>
 #include <QHash>

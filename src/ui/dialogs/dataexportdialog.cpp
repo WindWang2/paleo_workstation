@@ -1,6 +1,6 @@
 // 层：视图
 #include "dataexportdialog.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../../workflow/dataexportworkflow.h"
 #include "../../services/paleotaskservice.h"
 #include <QCheckBox>
@@ -8,7 +8,7 @@
 #include <QDateTime>
 #include <QDialogButtonBox>
 #include <QDir>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFormLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -38,7 +38,7 @@ DataExportDialog::DataExportDialog(CatalogQuery catalog, const QStringList &asse
   auto *directoryRow = new QHBoxLayout; directoryRow->addWidget(m_directory, 1); directoryRow->addWidget(choose);
   form->addRow(tr("保存到"), directoryRow); root->addLayout(form);
   connect(choose, &QPushButton::clicked, this, [this] {
-    const auto path = QFileDialog::getExistingDirectory(this, tr("选择导出父目录"), m_directory->text());
+    const auto path = PaleoFileDialog::getExistingDirectory(this, tr("选择导出父目录"), m_directory->text());
     if (!path.isEmpty()) m_directory->setText(path);
   });
   m_references = new QCheckBox(tr("附带仅作参考的资料（非计算输入）"), this);

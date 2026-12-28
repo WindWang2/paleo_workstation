@@ -4,7 +4,7 @@
 #include "../../workflow/aichatcontroller.h"
 
 #include <QComboBox>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLineEdit>
 #include <QSignalBlocker>
 #include <QStandardItemModel>
@@ -82,11 +82,12 @@ void AiAssistDock::renameComboSession() {
   const int index = m_sessions->currentIndex();
   if (index < 0 || index >= m_sessionIds.size())
     return;
-  bool ok = false;
-  const QString title = QInputDialog::getText(
-    this, tr("重命名会话"), tr("会话标题："), QLineEdit::Normal,
-    m_sessions->itemText(index), &ok);
-  if (!ok || title.trimmed().isEmpty())
+  PaleoPrompt::TextOptions opt;
+  opt.text = m_sessions->itemText(index);
+  opt.acceptText = tr("重命名");
+  const auto entered = PaleoPrompt::getText(this, tr("重命名会话"), tr("会话标题："), opt);
+  if (!entered || entered->trimmed().isEmpty())
     return;
+  const QString title = *entered;
   emit renameSessionRequested(m_sessionIds.at(index), title.trimmed());
 }

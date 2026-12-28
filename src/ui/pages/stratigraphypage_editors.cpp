@@ -16,7 +16,6 @@
 #include <QCheckBox>
 #include <QLineEdit>
 #include <QLabel>
-#include <QInputDialog>
 #include <QListWidget>
 #include <algorithm>
 #include <map>

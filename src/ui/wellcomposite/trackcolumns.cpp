@@ -3,7 +3,7 @@
 #include "wellcompositetrack.h"
 #include "../../domain/lithologystyle.h"
 #include "services/imagelod.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include <QCoreApplication>
 #include <cmath>
 

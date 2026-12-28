@@ -77,8 +77,6 @@ namespace WellComposite {
 class WellCompositePanel;
 class WellCompositeDerivedSink;
 }
-class StratigraphyWorkflow;
-class StratigraphyPage;
 class WorkspaceDockDocuments;
 class WorkspaceStatusBarController;
 class OpenViewsPanel;
@@ -194,8 +192,6 @@ struct PaleoMainWindow::Impl {
   ToolAvailabilityService *m_tools;
   SelectionContext *m_selection;
   std::function<void()> m_refreshPublishGate;
-  StratigraphyWorkflow *m_stratigraphy = nullptr;
-  StratigraphyPage *m_stratigraphyPage = nullptr;
   WorkspaceDockDocuments *m_workspaceDocuments = nullptr;
   QTabBar *m_visualizationTabs = nullptr;
   QStackedWidget *m_centerStack = nullptr;   // page0=startup, page1=workspace

@@ -2,13 +2,18 @@
 // 尺子是导入链对 .dat 实际使用的解析器：文本写进临时文件再读回，逐项相等才算承载。
 // 上传方向（PR-D Task 1）反过来：Paleo 行 → 线格式记录，尺子是真正的编解码器
 // （VdbGateway::encode / decode）：写得出去、读回来逐字段相等才算承载。
+#include "../src/io/horizongridexchange.h"
 #include "../src/io/vdb3dfaultrecords.h"
+#include "../src/io/vdbgeologyrecords.h"
+#include "../src/io/vdbpropertyrecords.h"
 #include "../src/io/vdbwellrecords.h"
 #include "../src/io/wellfileparsers.h"
 #include "../src/io/welltable.h"
 #include "../src/services/vdbgateway.h"
 
+#include <QCryptographicHash>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
@@ -177,6 +182,11 @@ private slots:
   void v28NumericStringsAcceptedAcrossWellDatasets();
   void wellHeadBottomCoordinatesSurviveRoundTrip();
   void faultParserRejectsNullSentinelCoordinates();
+  void propertyTablesRoundTripOfficialAndGeoScopeCodes();
+  void horizonsRoundTrip2D3DAndTimeDepth();
+  void faultsRoundTrip2D3DAndTimeDepth();
+  void faultPolygonsCloseAndRoundTripGeoJson();
+  void horizonGridsSupportTimeAndDepthDomains();
 };
 
 void TestVdbWellRecords::wellHeadTableParsesBack() {
@@ -1332,6 +1342,169 @@ void TestVdbWellRecords::faultParserRejectsNullSentinelCoordinates() {
   QVERIFY2(parsed.hasValue(), qPrintable(parsed.message()));
   QCOMPARE(parsed.value().sticks.size(), 2);
   QCOMPARE(parsed.value().pointCount, 4);
+}
+
+void TestVdbWellRecords::propertyTablesRoundTripOfficialAndGeoScopeCodes() {
+  using namespace paleo::io::vdbprops;
+  // A01/A02 官方岩性剖面 VDB_15 校核区间与无损往返
+  const QByteArray vdb15 = R"([{"Well_Name":"SYN-01","Top_MD":100.5,"Bottom_MD":120.25,"Lithology":"细砂岩","Color":"灰白"}])";
+  const auto p15 = parsePropertyTableJson(QStringLiteral("VDB_15"), vdb15);
+  QVERIFY2(p15.hasValue(), qPrintable(p15.message()));
+  QCOMPARE(p15.value().wellName, QStringLiteral("SYN-01"));
+  QCOMPARE(p15.value().schemaSource, QStringLiteral("A01/A02"));
+  QVERIFY(p15.value().categoryCol >= 0);
+  QVERIFY(p15.value().topDepthCol >= 0 && p15.value().bottomDepthCol >= 0);
+  const auto enc15 = encodePropertyTableJson(p15.value());
+  QVERIFY2(enc15.hasValue(), qPrintable(enc15.message()));
+  const auto re15 = parsePropertyTableJson(QStringLiteral("VDB_15"), enc15.value());
+  QVERIFY2(re15.hasValue(), qPrintable(re15.message()));
+  QCOMPARE(re15.value().rows, p15.value().rows);
+
+  // 倒置深度区间必须拒收
+  const QByteArray bad15 = R"([{"Well_Name":"SYN-01","Top_MD":150,"Bottom_MD":120,"Lithology":"泥岩"}])";
+  QVERIFY(!parsePropertyTableJson(QStringLiteral("VDB_15"), bad15).hasValue());
+
+  // GeoScope V2.8 编码：VDB_2205 岩性 / VDB_2206 油水解释 / VDB_2216 原油性质
+  const QByteArray vdb2205 = R"([{"Well_Name":"HZ19-1-1A","Top_MD":2100,"Bottom_MD":2150,"岩性":"中砂岩"}])";
+  const QByteArray vdb2206 = R"([{"Well_Name":"HZ19-1-1A","Top_MD":2110,"Bottom_MD":2125,"解释结论":"油水同层","So":48.5}])";
+  const QByteArray vdb2216 = R"([{"Well_Name":"HZ19-1-1A","MD":2115,"密度":0.85,"粘度":3.2,"API":34.9}])";
+  for (const auto &pair : QVector<QPair<QString, QByteArray>>{
+           {QStringLiteral("VDB_2205"), vdb2205},
+           {QStringLiteral("VDB_2206"), vdb2206},
+           {QStringLiteral("VDB_2216"), vdb2216}}) {
+    const auto p = parsePropertyTableJson(pair.first, pair.second);
+    QVERIFY2(p.hasValue(), qPrintable(p.message()));
+    QVERIFY(!isOfficialSchemaPropertyCode(pair.first));
+    const auto enc = encodePropertyTableJson(p.value());
+    QVERIFY2(enc.hasValue(), qPrintable(enc.message()));
+    const auto re = parsePropertyTableJson(pair.first, enc.value());
+    QVERIFY2(re.hasValue(), qPrintable(re.message()));
+    QCOMPARE(re.value().rows, p.value().rows);
+  }
+}
+
+void TestVdbWellRecords::horizonsRoundTrip2D3DAndTimeDepth() {
+  using namespace paleo::io::vdbgeo;
+  const QByteArray h313 = R"([{"Strata_Name":"SYN-H3","Survey_Name":"SYN-3D","Inline":"10","Crossline":"20","X":501450.25,"Y":3320410.75,"Longitude":117.015,"Latitude":30.014,"Z":415.25}])";
+  const auto p313 = parseVdbHorizonJson(QStringLiteral("VDB_313"), h313);
+  QVERIFY2(p313.hasValue(), qPrintable(p313.message()));
+  QCOMPARE(p313.value().verticalDomain, paleo::fault::VerticalDomain::TwtMs);
+  QCOMPARE(p313.value().dimension, 3);
+  QCOMPARE(p313.value().zUnit, QStringLiteral("ms"));
+  QVERIFY(horizonToScatterText(p313.value()).contains("# VerticalDomain : ms"));
+  QVERIFY(horizonToGeoJson(p313.value()).contains("\"type\":\"FeatureCollection\""));
+
+  // VDB_314 深度域 3D：严格模式下拒绝未确认类型的非空 Inline/Crossline/Survey_Name
+  const QByteArray h314Bad = R"([{"Strata_Name":"SYN-HD","Survey_Name":"SYN-3D","X":501450.25,"Y":3320410.75,"Z":600.25}])";
+  QVERIFY(!parseVdbHorizonJson(QStringLiteral("VDB_314"), h314Bad, true).hasValue());
+  const QByteArray h314Ok = R"([{"Strata_Name":"SYN-HD","X":501450.25,"Y":3320410.75,"Z":600.25}])";
+  const auto p314 = parseVdbHorizonJson(QStringLiteral("VDB_314"), h314Ok, true);
+  QVERIFY2(p314.hasValue(), qPrintable(p314.message()));
+  QCOMPARE(p314.value().verticalDomain, paleo::fault::VerticalDomain::Depth);
+  QCOMPARE(p314.value().zUnit, QStringLiteral("m"));
+
+  // 2D 时间/深度层位往返
+  const QByteArray h315 = R"([{"Strata_Name":"SYN-H2","Line_Name":"L-02","Trace":"7","X":501450.25,"Y":3320410.75,"Z":400.25}])";
+  const auto p315 = parseVdbHorizonJson(QStringLiteral("VDB_315"), h315);
+  QVERIFY2(p315.hasValue(), qPrintable(p315.message()));
+  QCOMPARE(p315.value().dimension, 2);
+  const auto e315 = encodeVdbHorizonJson(p315.value());
+  QVERIFY2(e315.hasValue(), qPrintable(e315.message()));
+  QCOMPARE(parseVdbHorizonJson(QStringLiteral("VDB_315"), e315.value()).value().points.size(), 1);
+}
+
+void TestVdbWellRecords::faultsRoundTrip2D3DAndTimeDepth() {
+  using namespace paleo::io::vdbgeo;
+  const QByteArray f301 = R"([
+    {"Fault_Name":"F1","Survey_Name":"SYN-3D","Index":1,"X":501450,"Y":3320410,"Z":410.25,"Inline":"1","Crossline":"20"},
+    {"Fault_Name":"F1","Survey_Name":"SYN-3D","Index":1,"X":501547,"Y":3320466,"Z":414.75,"Inline":"2","Crossline":"21"},
+    {"Fault_Name":"F2","Survey_Name":"SYN-3D","Index":1,"X":501600,"Y":3320500,"Z":420.0,"Inline":"3","Crossline":"22"}
+  ])";
+  const auto parsed = parseVdbFaultJson(QStringLiteral("VDB_301"), f301);
+  QVERIFY2(parsed.hasValue(), qPrintable(parsed.message()));
+  QCOMPARE(parsed.value().size(), 2);
+  QCOMPARE(parsed.value()[0].verticalDomain, paleo::fault::VerticalDomain::TwtMs);
+  const auto encoded = encodeVdbFaultJson(parsed.value());
+  QVERIFY2(encoded.hasValue(), qPrintable(encoded.message()));
+  const auto re = parseVdbFaultJson(QStringLiteral("VDB_301"), encoded.value());
+  QVERIFY2(re.hasValue(), qPrintable(re.message()));
+  QCOMPARE(re.value().size(), 2);
+  QVERIFY(faultsToGeoJson(re.value()).contains("\"LineString\""));
+
+  const QByteArray f304 = R"([{"Fault_Name":"F2D","Line_Name":"L-01","Index":1,"Trace":"5","X":500100,"Y":3320100,"Z":1200.5}])";
+  const auto p304 = parseVdbFaultJson(QStringLiteral("VDB_304"), f304);
+  QVERIFY2(p304.hasValue(), qPrintable(p304.message()));
+  QCOMPARE(p304.value()[0].dimension, 2);
+  QCOMPARE(p304.value()[0].verticalDomain, paleo::fault::VerticalDomain::Depth);
+}
+
+void TestVdbWellRecords::faultPolygonsCloseAndRoundTripGeoJson() {
+  using namespace paleo::io::vdbgeo;
+  // 故意省略闭合尾点，核验 GeoJSON 自动闭合且保留 closed_input=false 留痕
+  const QByteArray poly = R"([
+    {"Strata_Name":"SYN-H1","Fault_Name":"FB","Fault_Property":"normal","Index":1,"X":501450.25,"Y":3320410.75,"Longitude":117.015,"Latitude":30.014,"Z":400},
+    {"Strata_Name":"SYN-H1","Fault_Name":"FB","Fault_Property":"normal","Index":1,"X":501547.5,"Y":3320466.0,"Longitude":117.016,"Latitude":30.015,"Z":405},
+    {"Strata_Name":"SYN-H1","Fault_Name":"FB","Fault_Property":"normal","Index":1,"X":501450.25,"Y":3320577.0,"Longitude":117.015,"Latitude":30.016,"Z":410}
+  ])";
+  const auto parsed = parseVdbFaultPolygonJson(QStringLiteral("VDB_308"), poly);
+  QVERIFY2(parsed.hasValue(), qPrintable(parsed.message()));
+  QCOMPARE(parsed.value().size(), 1);
+  QVERIFY(!parsed.value()[0].closed);
+
+  const auto gj = faultPolygonsToGeoJson(parsed.value(), true);
+  QVERIFY2(gj.hasValue(), qPrintable(gj.message()));
+  const auto re = faultPolygonsFromGeoJson(gj.value(), QStringLiteral("VDB_308"));
+  QVERIFY2(re.hasValue(), qPrintable(re.message()));
+  QCOMPARE(re.value().size(), 1);
+  QVERIFY(re.value()[0].closed);
+  QCOMPARE(re.value()[0].vertices.size(), 4);
+  QVERIFY(encodeVdbFaultPolygonJson(re.value()).hasValue());
+}
+
+void TestVdbWellRecords::horizonGridsSupportTimeAndDepthDomains() {
+  using namespace paleo::io::vdbgeo;
+  const QByteArray g306 = R"([
+    {"Strata_Name":"H-DEPTH","Inline":10,"Crossline":20,"Z":1500.25,"confidence":0.95},
+    {"Strata_Name":"H-DEPTH","Inline":10,"Crossline":21,"Z":1502.50,"confidence":0.90}
+  ])";
+  const auto parsed = parseVdbHorizonGridJson(QStringLiteral("VDB_306"), g306);
+  QVERIFY2(parsed.hasValue(), qPrintable(parsed.message()));
+  QCOMPARE(parsed.value().verticalDomain, paleo::fault::VerticalDomain::Depth);
+  QCOMPARE(parsed.value().zUnit, QStringLiteral("m"));
+  const QByteArray csv = horizonGridToCsv(parsed.value());
+  QVERIFY(csv.startsWith("inline,xline,depth_m,confidence\n"));
+
+  // 验证 horizongridexchange v2 深度域 SHA-256 往返
+  QTemporaryDir tmp;
+  QVERIFY(tmp.isValid());
+  const QString rawCsv = tmp.filePath(QStringLiteral("raw.csv"));
+  const QString outCsv = tmp.filePath(QStringLiteral("depth_grid.csv"));
+  QFile rf(rawCsv);
+  QVERIFY(rf.open(QIODevice::WriteOnly));
+  rf.write(csv);
+  rf.close();
+  const QString payloadSha = QString::fromLatin1(QCryptographicHash::hash(csv, QCryptographicHash::Sha256).toHex());
+  const QVariantMap meta{
+      {QStringLiteral("project_id"), QStringLiteral("p1")},
+      {QStringLiteral("asset_id"), QStringLiteral("a1")},
+      {QStringLiteral("version_id"), QStringLiteral("v1")},
+      {QStringLiteral("parent_asset_id"), QStringLiteral("pa1")},
+      {QStringLiteral("parent_version_id"), QStringLiteral("pv1")},
+      {QStringLiteral("horizon_name"), QStringLiteral("H-DEPTH")},
+      {QStringLiteral("survey_ids"), QStringList{QStringLiteral("s1")}},
+      {QStringLiteral("vertical_domain"), QStringLiteral("depth")},
+      {QStringLiteral("z_unit"), QStringLiteral("m")},
+      {QStringLiteral("payload_sha256"), payloadSha}};
+  QString err;
+  QVERIFY2(paleo::io::writeHorizonGridExchange(rawCsv, outCsv, meta, &err), qPrintable(err));
+  QVERIFY(paleo::io::isHorizonGridExchange(outCsv));
+  QVariantMap readMeta;
+  int count = 0;
+  QVERIFY2(paleo::io::readHorizonGridExchange(outCsv, {}, readMeta, &err, {},
+                                              [&](const paleo::io::InterpretationPoint &) { ++count; }),
+           qPrintable(err));
+  QCOMPARE(count, 2);
+  QCOMPARE(readMeta.value(QStringLiteral("vertical_domain")).toString(), QStringLiteral("depth"));
 }
 
 QTEST_GUILESS_MAIN(TestVdbWellRecords)

@@ -1,10 +1,10 @@
 // 层：视图
 #include "llmdiagnosticspanel.h"
 
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 #include <QSaveFile>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -169,7 +169,7 @@ void LlmDiagnosticsPanel::exportSummary() {
     showNotice(tr("尚无报告可导出"));
     return;
   }
-  const QString path = QFileDialog::getSaveFileName(
+  const QString path = PaleoFileDialog::getSaveFileName(
     this, tr("导出诊断摘要"), QStringLiteral("llm-diagnostics.txt"),
     tr("文本文件 (*.txt)"));
   if (path.isEmpty())

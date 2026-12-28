@@ -1,6 +1,6 @@
 // 层：视图
 #include "offlinebasemapdialog.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../notifications/paleonotify.h"
 #include "../../workflow/offlinebasemapimport.h"
 #include "../../qgis/qgisprojectservice.h"
@@ -8,7 +8,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -41,7 +41,7 @@ OfflineBasemapDialog::OfflineBasemapDialog(bool registered, QWidget *parent) : Q
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
   connect(m_path, &QLineEdit::textChanged, this, [this] { m_import->setEnabled(!path().isEmpty()); m_error->clear(); });
   connect(browse, &QPushButton::clicked, this, [this] {
-    const auto selected = QFileDialog::getOpenFileName(this, tr("选择离线底图"), m_path->text(),
+    const auto selected = PaleoFileDialog::getOpenFileName(this, tr("选择离线底图"), m_path->text(),
         tr("离线栅格底图 (*.mbtiles *.tif *.tiff *.img *.gpkg *.png *.jpg *.jpeg);;所有文件 (*)"));
     if (!selected.isEmpty()) m_path->setText(selected);
   });

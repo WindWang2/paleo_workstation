@@ -3,7 +3,7 @@
 #include "stratigraphysectionview.h"
 #include "../../domain/wellsection.h"
 #include "../../workflow/stratigraphyworkflow.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QBoxLayout>
 #include <QListWidget>
 #include <QTableWidget>

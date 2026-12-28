@@ -36,6 +36,7 @@
 #include <QPointer>
 #include <QStatusBar>
 #include <memory>
+#include "paleonotify.h"
 
 // ---------------------------------------------------------------------------
 // goal/time-depth-velocity：层树「转换为深度域…」意图信号 → 建模/换算/登记
@@ -52,7 +53,7 @@ void PaleoMainWindow::attachDepthConversion(DepthConversionWorkflow *depth)
       paleo::qgis::logMessage(text, QStringLiteral("Paleo"),
                               warn ? paleo::qgis::LogLevel::Warning : paleo::qgis::LogLevel::Info);
       if (statusBar())
-        statusBar()->showMessage(text, 8000);
+        paleo::ui::PaleoNotify::statusHint(this, text, 8000);
     };
     const QString horizon = layerId.mid(QStringLiteral("horizon.").size());
     if (!m_impl->m_layerSvc)
@@ -83,7 +84,7 @@ void PaleoMainWindow::attachDepthConversion(DepthConversionWorkflow *depth)
     paleo::qgis::logMessage(text, QStringLiteral("Paleo"),
                             warn ? paleo::qgis::LogLevel::Warning : paleo::qgis::LogLevel::Info);
     if (statusBar())
-      statusBar()->showMessage(text, 8000);
+      paleo::ui::PaleoNotify::statusHint(this, text, 8000);
   };
   connect(depth, &DepthConversionWorkflow::modelStored, this, [report](const QString &) {
     report(tr("已建立并存档速度模型（层间平均）"), false);
@@ -128,11 +129,11 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
             {
               m_impl->m_canvasCtl->zoomToPoint(x, y);
               if (statusBar())
-                statusBar()->showMessage(tr("已定位到问题单元 %1").arg(regionId), 5000);
+                paleo::ui::PaleoNotify::statusHint(this, tr("已定位到问题单元 %1").arg(regionId), 5000);
             }
             else if (statusBar())
             {
-              statusBar()->showMessage(
+              paleo::ui::PaleoNotify::statusHint(this,
                   tr("画布不可用——问题单元 %1 位于 (%2, %3)").arg(regionId).arg(x).arg(y),
                   8000);
             }
@@ -174,14 +175,14 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
             {
               m_impl->m_faciesMappingPanel->showResult(false, err);
               if (statusBar())
-                statusBar()->showMessage(tr("草稿相图失败：%1").arg(err), 8000);
+                paleo::ui::PaleoNotify::statusHint(this, tr("草稿相图失败：%1").arg(err), 8000);
               return;
             }
             if (!m_impl->m_faciesMappingWf->assembleConstraintInputs(&request, &err))
             {
               m_impl->m_faciesMappingPanel->showResult(false, err);
               if (statusBar())
-                statusBar()->showMessage(tr("草稿相图失败：%1").arg(err), 8000);
+                paleo::ui::PaleoNotify::statusHint(this, tr("草稿相图失败：%1").arg(err), 8000);
               return;
             }
 
@@ -205,7 +206,7 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
                 m_impl->m_faciesMappingPanel->showResult(
                     false, tr("无法启动草稿相图任务（输出准备失败或已有任务在进行）"));
                 if (statusBar())
-                  statusBar()->showMessage(tr("草稿相图失败：无法启动任务"), 8000);
+                  paleo::ui::PaleoNotify::statusHint(this, tr("草稿相图失败：无法启动任务"), 8000);
                 return;
               }
               connect(m_impl->m_faciesMappingTask.data(), &PaleoTask::changed, this,
@@ -244,7 +245,7 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
               m_impl->m_faciesMappingRunning = false;
               m_impl->m_faciesMappingPanel->showResult(false, err);
               if (statusBar())
-                statusBar()->showMessage(tr("草稿相图失败：%1").arg(err), 8000);
+                paleo::ui::PaleoNotify::statusHint(this, tr("草稿相图失败：%1").arg(err), 8000);
               return;
             }
             faciesMappingRun()->job = std::make_shared<FaciesMappingWorkflow::DraftFaciesJob>();
@@ -299,7 +300,7 @@ void PaleoMainWindow::finishFaciesMappingRun(int runGeneration, bool committed)
                                                               : tr("草稿相图未提交");
     m_impl->m_faciesMappingPanel->showResult(false, why);
     if (statusBar())
-      statusBar()->showMessage(tr("草稿相图失败：%1").arg(why), 8000);
+      paleo::ui::PaleoNotify::statusHint(this, tr("草稿相图失败：%1").arg(why), 8000);
     return;
   }
   if (!computed || !computed->ok)
@@ -307,7 +308,7 @@ void PaleoMainWindow::finishFaciesMappingRun(int runGeneration, bool committed)
     const QString why = computed ? computed->error : tr("无计算结果");
     m_impl->m_faciesMappingPanel->showResult(false, why);
     if (statusBar())
-      statusBar()->showMessage(tr("草稿相图失败：%1").arg(why), 8000);
+      paleo::ui::PaleoNotify::statusHint(this, tr("草稿相图失败：%1").arg(why), 8000);
     return;
   }
 
@@ -337,7 +338,7 @@ void PaleoMainWindow::finishFaciesMappingRun(int runGeneration, bool committed)
   m_impl->m_faciesMappingPanel->showResult(
       true, tr("草稿相图完成：%1 个单元 · %2 条 QA 问题").arg(regionCount).arg(issues));
   if (statusBar())
-    statusBar()->showMessage(
+    paleo::ui::PaleoNotify::statusHint(this,
         tr("草稿相图完成：%1 个单元，QA 问题 %2 条").arg(regionCount).arg(issues), 8000);
 }
 
@@ -407,7 +408,7 @@ void PaleoMainWindow::attachPropertyModel(PropertyModelWorkflow *wf,
             {
               m_impl->m_propModelPanel->showResult(false, err);
               if (statusBar())
-                statusBar()->showMessage(tr("属性建模失败：%1").arg(err), 8000);
+                paleo::ui::PaleoNotify::statusHint(this, tr("属性建模失败：%1").arg(err), 8000);
               return;
             }
             if (m_impl->m_propModelFaults)
@@ -425,7 +426,7 @@ void PaleoMainWindow::attachPropertyModel(PropertyModelWorkflow *wf,
               // #207：有断距但盘侧未定的切割本次不参与错位——非零时给一条非阻断
               // 提示，别让用户以为声明的 throw_z 生效了。
               if (extracted.unknownSideCuts > 0 && statusBar())
-                statusBar()->showMessage(
+                paleo::ui::PaleoNotify::statusHint(this,
                     tr("%1 条切割填了断距但未定盘侧，本次未参与断块错位")
                         .arg(extracted.unknownSideCuts),
                     10000);
@@ -497,7 +498,7 @@ void PaleoMainWindow::attachPropertyModel(PropertyModelWorkflow *wf,
                     tr("无法启动属性建模任务（输出准备失败或已有任务在进行）");
                 m_impl->m_propModelPanel->showResult(false, why);
                 if (statusBar())
-                  statusBar()->showMessage(tr("属性建模失败：无法启动任务"), 8000);
+                  paleo::ui::PaleoNotify::statusHint(this, tr("属性建模失败：无法启动任务"), 8000);
                 return;
               }
               // #163：进度经任务对象回主线程（任务属服务，服务排空前不析构），
@@ -597,7 +598,7 @@ void PaleoMainWindow::finishPropertyModelRun(double overlayAlpha)
     const QString why = out.error.isEmpty() ? tr("属性建模失败") : out.error;
     m_impl->m_propModelPanel->showResult(false, why);
     if (statusBar())
-      statusBar()->showMessage(tr("属性建模失败：%1").arg(why), 8000);
+      paleo::ui::PaleoNotify::statusHint(this, tr("属性建模失败：%1").arg(why), 8000);
     return;
   }
 
@@ -607,7 +608,7 @@ void PaleoMainWindow::finishPropertyModelRun(double overlayAlpha)
   m_impl->m_propModelPanel->showResult(
       true, tr("已充填 %1 个单元 · %2%3").arg(out.filledCells).arg(fileName).arg(realizationNote));
   if (statusBar())
-    statusBar()->showMessage(
+    paleo::ui::PaleoNotify::statusHint(this,
         tr("属性建模完成：%1（%2 个单元）").arg(fileName).arg(out.filledCells), 8000);
 
   const int ni = out.volume.grid.ni;
@@ -707,7 +708,7 @@ void PaleoMainWindow::showAttributeVolumeIn3D(
                                   ? preview.error
                                   : tr("属性体预览不可用"));
     if (statusBar())
-      statusBar()->showMessage(tr("属性体 3D 显示失败：%1").arg(why), 8000);
+      paleo::ui::PaleoNotify::statusHint(this, tr("属性体 3D 显示失败：%1").arg(why), 8000);
     return;
   }
   seismic::Seismic3DViewPanel *panel3d = m_impl->m_seismic3dPanel;
@@ -715,7 +716,7 @@ void PaleoMainWindow::showAttributeVolumeIn3D(
   if (!vp)
   {
     if (statusBar())
-      statusBar()->showMessage(tr("属性体已产出（%1×%2×%3）——三维视口不可用")
+      paleo::ui::PaleoNotify::statusHint(this, tr("属性体已产出（%1×%2×%3）——三维视口不可用")
                                    .arg(preview.nIl)
                                    .arg(preview.nXl)
                                    .arg(preview.nS), 8000);
@@ -741,7 +742,7 @@ void PaleoMainWindow::showAttributeVolumeIn3D(
     vp->updatePropertyStackLayer(k, preview.stackKIndexes[k], axes,
                                  preview.stackLayers[std::size_t(k)]);
   if (statusBar())
-    statusBar()->showMessage(
+    paleo::ui::PaleoNotify::statusHint(this,
         tr("属性体已入 3D 视口（%1×%2×%3，堆叠 %4 层——栈模式开关查看）%5")
             .arg(preview.nIl)
             .arg(preview.nXl)

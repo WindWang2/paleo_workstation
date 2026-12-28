@@ -33,7 +33,13 @@ MUTATORS = (
     "attachLink", "setLinkUnresolved", "setLinkPrimary", "clearLinkPrimary",
     "removeAsset", "removeAssets", "removeStaleVersions",
 )
+# 指针调用 `->name(`；点号调用只在接收者名字含 catalog 时计入，避免误伤
+# paleo::dataops 命令服务与 QPainter::save 等无关同名方法。
 PATTERNS = tuple(re.compile(r"->\s*%s\s*\(" % name) for name in MUTATORS)
+DOT_PATTERNS = tuple(
+    re.compile(r"\b\w*[Cc]atalog\w*\s*\.\s*%s\s*\(" % name) for name in MUTATORS
+)
+WRITE_HEADER = re.compile(r'#\s*include\s*[<"][^>"]*datacatalog_write\.h[>"]')
 
 # #977 第一批查询边界：datapreview 是「只读预览」子树，已完成 CatalogQuery
 # 迁移。这里的禁令不是「不许读 catalog」，而是不许重新拿回可写能力：
@@ -85,7 +91,10 @@ def scan(root=ROOT):
         for number, line in enumerate(text.splitlines(), 1):
             if line.lstrip().startswith("//"):
                 continue
-            for pattern in PATTERNS:
+            if WRITE_HEADER.search(line):
+                problems.append(f"{path.relative_to(root).as_posix()}:{number}: {line.strip()}")
+                continue
+            for pattern in PATTERNS + DOT_PATTERNS:
                 if pattern.search(line):
                     problems.append(f"{path.relative_to(root).as_posix()}:{number}: {line.strip()}")
                     break

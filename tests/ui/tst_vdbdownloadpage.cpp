@@ -96,7 +96,7 @@ private slots:
   void narrowPagesStackTheirColumns();
   void emptyStateIsNotClippedWhenNarrow();
   void packageTablePaginatesAt15AndAutoSelectsRow0();
-  void crsSearchByCodeEmitsRequest();
+  void hasNoCrsUiAndFollowsProjectCrs();
   void downloadProgressShowsBarAndCount();
 };
 
@@ -270,7 +270,9 @@ void TestVdbDownloadPage::lastSelectionRestoredFromCatalog() {
   page.setCatalog(snapshot);
   QCOMPARE(page.findChild<QComboBox *>("vdbSourceFilter")->currentData().toString(), QStringLiteral("SRC"));
   QCOMPARE(page.currentPackageId(), QStringLiteral("PKG-1"));
-  QCOMPARE(page.findChild<QComboBox *>("vdbTargetCrs")->currentData().toString(), QStringLiteral("EPSG:32650"));
+  QVERIFY(!page.findChild<QComboBox *>("vdbTargetCrs"));
+  QVERIFY(!page.findChild<QLineEdit *>("vdbCrsSearch"));
+  QVERIFY(!page.findChild<QCheckBox *>("vdbCrsByCode"));
   auto *tree = page.findChild<QTreeWidget *>("vdbDatasetTree");
   QCOMPARE(findDataset(tree, "VDB_1")->checkState(0), Qt::Checked);
   QCOMPARE(findDataset(tree, "VDB_3")->checkState(0), Qt::Unchecked);
@@ -430,18 +432,17 @@ void TestVdbDownloadPage::packageTablePaginatesAt15AndAutoSelectsRow0() {
   QCOMPARE(pkgReq.last().at(1).toInt(), 15);
 }
 
-void TestVdbDownloadPage::crsSearchByCodeEmitsRequest() {
+void TestVdbDownloadPage::hasNoCrsUiAndFollowsProjectCrs() {
   VdbDownloadPage page;
-  QSignalSpy crsReq(&page, &VdbDownloadPage::crsSearchRequested);
-  auto *byCode = page.findChild<QCheckBox *>("vdbCrsByCode");
-  auto *kw = page.findChild<QLineEdit *>("vdbCrsSearch");
-  QVERIFY(byCode && kw);
-  byCode->setChecked(true);
-  kw->setText(QStringLiteral("4326"));
-  emit kw->returnPressed();
-  QCOMPARE(crsReq.count(), 1);
-  QCOMPARE(crsReq.first().at(0).toBool(), true);
-  QCOMPARE(crsReq.first().at(1).toString(), QStringLiteral("4326"));
+  QVERIFY(!page.findChild<QComboBox *>("vdbTargetCrs"));
+  QVERIFY(!page.findChild<QLineEdit *>("vdbCrsSearch"));
+  QVERIFY(!page.findChild<QCheckBox *>("vdbCrsByCode"));
+  page.setProjectOpen(true, false, QStringLiteral("EPSG:32650"));
+  QVERIFY(page.targetCrs().isEmpty());
+  page.setProjectOpen(true, true, QStringLiteral("32650"));
+  QCOMPARE(page.targetCrs(), QStringLiteral("EPSG:32650"));
+  page.setProjectOpen(false, true, QStringLiteral("EPSG:32650"));
+  QVERIFY(page.targetCrs().isEmpty());
 }
 
 void TestVdbDownloadPage::downloadProgressShowsBarAndCount() {

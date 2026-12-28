@@ -4,7 +4,7 @@
 #include "../../domain/mappinghorizons.h"
 #include "../../linkage/selectioncontext.h"
 #include "../../qgis/qgislayerservice.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 #include <QHBoxLayout>
 #include <QLabel>

@@ -90,18 +90,6 @@ QWidget *VdbUploadPage::buildHeader() {
   m_receiversButton->setDefault(false);
   m_receiversButton->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
 
-  m_headerCrsLbl = new QLabel(tr("坐标系"), box);
-  m_crsByCode = new QCheckBox(tr("按 Code 搜索"), box);
-  m_crsByCode->setObjectName(QStringLiteral("vdbUploadCrsByCode"));
-  m_crsKeyword = new QLineEdit(box);
-  m_crsKeyword->setObjectName(QStringLiteral("vdbUploadCrsSearch"));
-  m_crsKeyword->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-  m_crsKeyword->setPlaceholderText(tr("坐标系名称或 Code 回车搜索"));
-  m_crsCombo = new QComboBox(box);
-  m_crsCombo->setObjectName(QStringLiteral("vdbUploadCrs"));
-  m_crsCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-  m_crsCombo->setMinimumContentsLength(4);
-
   m_add = new QPushButton(tr("从项目添加…"), box);
   m_add->setObjectName(QStringLiteral("vdbAddButton"));
   m_add->setAutoDefault(false);
@@ -118,9 +106,6 @@ QWidget *VdbUploadPage::buildHeader() {
   });
   connect(m_receiversButton, &QPushButton::clicked, this, [this] {
     emit receiversRequested(m_receivers);
-  });
-  connect(m_crsKeyword, &QLineEdit::returnPressed, this, [this] {
-    emit crsSearchRequested(m_crsByCode->isChecked(), m_crsKeyword->text().trimmed());
   });
   connect(m_add, &QPushButton::clicked, this, &VdbUploadPage::pickRequested);
   connect(m_batchEdit, &QPushButton::clicked, this, [this] {
@@ -140,26 +125,18 @@ void VdbUploadPage::reflowHeader(bool stacked) {
     m_headerGrid->addWidget(m_receiverSoftware, 0, 1);
     m_headerGrid->addWidget(m_headerReceiverLbl, 1, 0);
     m_headerGrid->addWidget(m_receiversButton, 1, 1);
-    m_headerGrid->addWidget(m_headerCrsLbl, 2, 0);
-    m_headerGrid->addWidget(m_crsCombo, 2, 1);
-    m_headerGrid->addWidget(m_crsByCode, 3, 0);
-    m_headerGrid->addWidget(m_crsKeyword, 3, 1);
-    m_headerGrid->addWidget(m_add, 4, 0, 1, 2);
-    m_headerGrid->addWidget(m_batchEdit, 5, 0, 1, 2);
+    m_headerGrid->addWidget(m_add, 2, 0, 1, 2);
+    m_headerGrid->addWidget(m_batchEdit, 3, 0, 1, 2);
     m_headerGrid->setColumnStretch(1, 1);
   } else {
     m_headerGrid->addWidget(m_headerSoftwareLbl, 0, 0);
     m_headerGrid->addWidget(m_receiverSoftware, 0, 1);
-    m_headerGrid->addWidget(m_headerCrsLbl, 0, 2);
-    m_headerGrid->addWidget(m_crsCombo, 0, 3, 1, 2);
-    m_headerGrid->addWidget(m_add, 0, 5);
-    m_headerGrid->addWidget(m_batchEdit, 0, 6);
+    m_headerGrid->addWidget(m_add, 0, 3);
+    m_headerGrid->addWidget(m_batchEdit, 0, 4);
     m_headerGrid->addWidget(m_headerReceiverLbl, 1, 0);
     m_headerGrid->addWidget(m_receiversButton, 1, 1);
-    m_headerGrid->addWidget(m_crsByCode, 1, 3);
-    m_headerGrid->addWidget(m_crsKeyword, 1, 4, 1, 3);
     m_headerGrid->setColumnStretch(1, 2);
-    m_headerGrid->setColumnStretch(4, 3);
+    m_headerGrid->setColumnStretch(2, 1);
   }
 }
 
@@ -190,7 +167,6 @@ void VdbUploadPage::setCatalog(const VdbCatalogSnapshot &snapshot) {
   m_loadingCatalog = true;
   m_directDeliveryError = snapshot.directDeliveryError;
   setUploadDatasets(snapshot.uploadDatasets);
-  populateCrsCombo(snapshot.coordinateSystems);
 
   const QString previous = receiverSoftware();
   {
@@ -294,14 +270,11 @@ void VdbUploadPage::syncDatasetRows(const QString &typeCode, bool checked) {
     QSet<QString> existing;
     for (const auto &it : next)
       existing.insert(recordKey(it.wellId, it.dataset, it.versionId));
-    const QString crs = selectedCrs();
     for (VdbUploadEntry entry : m_localPool) {
       if (entry.dataset != typeCode) continue;
       const QString key = recordKey(entry.wellId, entry.dataset, entry.versionId);
       if (existing.contains(key)) continue;
       existing.insert(key);
-      if (entry.dataset == QLatin1String("VDB_1") && entry.crs.isEmpty() && !crs.isEmpty())
-        entry.crs = crs;
       next.append(entry);
       nextChecked.append(true);
       nextStatuses.append(QString());
@@ -314,32 +287,6 @@ void VdbUploadPage::syncDatasetRows(const QString &typeCode, bool checked) {
   m_runOutcomes = std::move(nextOutcomes);
   rebuildRows();
   emit itemsChanged(m_items);
-}
-
-void VdbUploadPage::populateCrsCombo(const QVector<VdbCrs> &systems) {
-  if (!m_crsCombo) return;
-  m_crsSystems = systems;
-  const QString previous = m_crsCombo->currentData().toString();
-  const QSignalBlocker blocker(m_crsCombo);
-  m_crsCombo->clear();
-  if (m_hasGeoreference && !m_projectCrs.isEmpty())
-    m_crsCombo->addItem(tr("工程坐标系 (%1)").arg(m_projectCrs), vdbNormalizeCrsCode(m_projectCrs));
-  else
-    m_crsCombo->addItem(tr("沿用数据来源坐标系"), QString());
-  for (const VdbCrs &crs : systems) {
-    const QString code = vdbNormalizeCrsCode(crs.code);
-    if (!code.isEmpty() && m_crsCombo->findData(code) < 0)
-      m_crsCombo->addItem(vdbFormatCrsChoice(crs), code);
-  }
-  if (!previous.isEmpty()) {
-    const int idx = m_crsCombo->findData(previous);
-    if (idx >= 0) m_crsCombo->setCurrentIndex(idx);
-  }
-}
-
-void VdbUploadPage::setCoordinateSystems(const QVector<VdbCrs> &systems) {
-  showError({});
-  populateCrsCombo(systems);
 }
 
 void VdbUploadPage::showError(const QString &text) {
@@ -387,10 +334,9 @@ void VdbUploadPage::setConnected(bool connected) {
 }
 
 void VdbUploadPage::setProjectOpen(bool open, bool hasGeoreference, const QString &projectCrs) {
+  Q_UNUSED(hasGeoreference);
+  Q_UNUSED(projectCrs);
   m_projectOpen = open;
-  m_hasGeoreference = hasGeoreference;
-  m_projectCrs = projectCrs;
-  populateCrsCombo(m_crsSystems);
   if (!open) {
     m_uploadable.clear();
     m_localPool.clear();
@@ -420,10 +366,6 @@ QString VdbUploadPage::receiverSoftware() const {
 }
 
 QStringList VdbUploadPage::receivers() const { return m_receivers; }
-
-QString VdbUploadPage::selectedCrs() const {
-  return m_crsCombo ? m_crsCombo->currentData().toString() : QString();
-}
 
 QStringList VdbUploadPage::authorizedBotsFor(const QString &typeCode) const {
   return m_botsByCode.value(typeCode);

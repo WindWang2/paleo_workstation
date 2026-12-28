@@ -18,12 +18,13 @@
 #include "../qgis/qgisprojectservice.h"
 
 #include <QDialog>
-#include <QFileDialog>
+#include "paleofiledialog.h"
 #include <QMetaObject>
 #include <QStatusBar>
 #include <QTimer>
 #include <QVariantMap>
 #include <memory>
+#include "paleonotify.h"
 
 using paleo::ui_detail::isOffscreen;
 
@@ -51,7 +52,7 @@ void PaleoMainWindow::runFolderImport(DataImportService *svc)
   if (!svc)
     return;
   const QString dir =
-      QFileDialog::getExistingDirectory(this, tr("导入工区文件夹"));
+      PaleoFileDialog::getExistingDirectory(this, tr("导入工区文件夹"));
   if (dir.isEmpty())
     return;
   runFolderImportAt(svc, dir);
@@ -97,7 +98,7 @@ void PaleoMainWindow::runFolderImportAt(DataImportService *svc,
     return;
   auto *wf = folderImportWorkflow();
   if (!wf) {
-    statusBar()->showMessage(tr("文件夹导入编排未注入，无法导入"), 8000);
+    paleo::ui::PaleoNotify::statusHint(this, tr("文件夹导入编排未注入，无法导入"), 8000);
     return;
   }
   const auto session = m_impl->m_projectSvc ? m_impl->m_projectSvc->sessionId() : 0;
@@ -363,7 +364,7 @@ bool PaleoMainWindow::openPath(const QString &path)
     return false;
   auto *wf = projectOpenWorkflow();
   if (!wf) {
-    statusBar()->showMessage(tr("工程打开编排未注入，无法打开工程"), 8000);
+    paleo::ui::PaleoNotify::statusHint(this, tr("工程打开编排未注入，无法打开工程"), 8000);
     return false;
   }
   return wf->openPath(path);

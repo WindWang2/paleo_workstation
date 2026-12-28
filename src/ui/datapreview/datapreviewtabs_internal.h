@@ -72,9 +72,8 @@
 // ---- 项目内依赖（照 datapreviewtabs.cpp 的 include 列表，不逐个编译错误补）----
 #include "datapreviewtabs.h"
 #include "../paleotheme.h"
-#include "../../catalog/datacatalog.h"
 #include "../../domain/sectiontrace.h" // SegyTrace（方向 59：previewdoc.h 瘦身后直取）
-#include "../../io/lasdoc.h"           // LasCurve/LasDoc（同上，白名单门面）
+#include "../../services/lasdoctypes.h"           // LasCurve/LasDoc（经 services 门面，PR-3.3 不再直连 io/）
 #include "../../services/previewdoc.h"
 #include "../../services/welllogset.h"
 #include "../seismic3d/seismic3dviewpanel.h"
@@ -540,7 +539,7 @@ static std::unique_ptr<QgsSymbol> createFaciesSymbol(Qgis::GeometryType geomType
 // 工程局部网格内存点层（井位/分层顶点；私有层不进 QgsProject）。
 inline QgsVectorLayer *makeMemoryPointLayer( const QString &name, QWidget *owner )
 {
-  const QString wkt = DataCatalog::localGridCrsWkt();
+  const QString wkt = paleo::metadata::localGridCrsWkt();
   auto *vl = new QgsVectorLayer(
       QStringLiteral( "Point?crs=WKT:%1&field=name:string(64)&field=role:string(16)&field=entity_id:string(128)&index=yes" )
           .arg( wkt ),

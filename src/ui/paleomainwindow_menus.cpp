@@ -1,5 +1,5 @@
 // 层：视图
-// paleomainwindow_ribbon — 主窗口命令与全局菜单装配（P6 迁离 SARibbon）：
+// paleomainwindow_menus — 主窗口命令与全局菜单装配（原 paleomainwindow_ribbon.cpp，P6 迁离 SARibbon）：
 // 绑定五流程导航、地层对比命令、「文件」/「在线底图」/「帮助」菜单与布局面板菜单。
 #include "paleomainwindow.h"
 #include "paleomainwindow_impl.h"
@@ -15,7 +15,6 @@
 #include "commandactionbinder.h"
 #include "../workflow/commanddispatcher.h"
 #include "shortcuts/shortcutcatalog.h"
-#include "pages/stratigraphypage.h"
 #include "pages/predictpage.h"
 #include "pages/mappingworkbenchpage.h"
 #include "help/helpsurface.h"
@@ -63,7 +62,7 @@ void addOnlineBasemapMenu(QMenu *fileMenu, QgisProjectService *projectService,
 
 } // namespace
 
-void PaleoMainWindow::buildRibbon()
+void PaleoMainWindow::setupWorkbenchMenus()
 {
   const auto addTask = [this](const QString &commandId, const QString &page,
                               const QString &type = {}) {
@@ -88,46 +87,27 @@ void PaleoMainWindow::buildRibbon()
   addTask(QStringLiteral("view.open.data"), QStringLiteral("data"));
   addTask(QStringLiteral("view.open.correlation"), QStringLiteral("correlation"));
 
-  const auto pageCmd = [this](const QString &commandId, auto &&fn) {
+  const auto registerStratAction = [this](const QString &commandId, bool checkable = false) {
     auto *action = paleo::ui::commandplacement::createPlacedAction(commandId, this);
-    bindCommand(commandId, [this, fn = std::forward<decltype(fn)>(fn)](const QVariantMap &) {
-      if (!m_impl->m_stratigraphyPage) return;
-      showPage(QStringLiteral("correlation"));
-      fn();
-    });
+    if (checkable) action->setCheckable(true);
+    action->setObjectName(QStringLiteral("action_") + commandId);
+    bindCommand(commandId, [](const QVariantMap &) {});
     routeCommand(action, commandId);
     return action;
   };
-  pageCmd(QStringLiteral("stratigraphy.cluster"), [this] { m_impl->m_stratigraphyPage->cmdClusterWells(); });
-  pageCmd(QStringLiteral("stratigraphy.framework"), [this] { m_impl->m_stratigraphyPage->cmdComputeFramework(); });
-  pageCmd(QStringLiteral("stratigraphy.sequence"), [this] { m_impl->m_stratigraphyPage->cmdDivideSequences(); });
-  pageCmd(QStringLiteral("stratigraphy.crosswell"), [this] { m_impl->m_stratigraphyPage->cmdRunCrosswellStep(); });
-
-  auto *linkEditAction = paleo::ui::commandplacement::createPlacedAction(
-      QStringLiteral("stratigraphy.linkEdit"), this);
-  linkEditAction->setCheckable(true);
-  bindCommand(QStringLiteral("stratigraphy.linkEdit"), [this, linkEditAction](const QVariantMap &params) {
-    if (!m_impl->m_stratigraphyPage) return;
-    showPage(QStringLiteral("correlation"));
-    const bool target = params.contains(QStringLiteral("checked"))
-        ? params.value(QStringLiteral("checked")).toBool()
-        : !m_impl->m_stratigraphyPage->linkEditModeActive();
-    m_impl->m_stratigraphyPage->cmdSetLinkEditMode(target);
-    linkEditAction->setChecked(m_impl->m_stratigraphyPage->linkEditModeActive());
-  });
-  routeCommand(linkEditAction, QStringLiteral("stratigraphy.linkEdit"));
-  pageCmd(QStringLiteral("stratigraphy.undoEdit"), [this] { m_impl->m_stratigraphyPage->cmdUndoEdit(); });
-  pageCmd(QStringLiteral("stratigraphy.redoEdit"), [this] { m_impl->m_stratigraphyPage->cmdRedoEdit(); });
-  pageCmd(QStringLiteral("stratigraphy.saveVersion"), [this] { m_impl->m_stratigraphyPage->cmdSaveVersion(); });
-  pageCmd(QStringLiteral("stratigraphy.loadWells"),
-          [this] { m_impl->m_stratigraphyPage->cmdPressButton("loadCorrelationWells"); });
-  pageCmd(QStringLiteral("stratigraphy.fitAll"), [this] { m_impl->m_stratigraphyPage->cmdFitAll(); });
-  pageCmd(QStringLiteral("stratigraphy.resultsTable"),
-          [this] { m_impl->m_stratigraphyPage->cmdPressButton("stratigraphyTableToggle"); });
-  pageCmd(QStringLiteral("stratigraphy.advanced"),
-          [this] { m_impl->m_stratigraphyPage->cmdPressButton("stratigraphyAdvancedToggle"); });
-  pageCmd(QStringLiteral("stratigraphy.results"),
-          [this] { m_impl->m_stratigraphyPage->cmdPressButton("stratigraphyResultsButton"); });
+  registerStratAction(QStringLiteral("stratigraphy.cluster"));
+  registerStratAction(QStringLiteral("stratigraphy.framework"));
+  registerStratAction(QStringLiteral("stratigraphy.sequence"));
+  registerStratAction(QStringLiteral("stratigraphy.crosswell"));
+  registerStratAction(QStringLiteral("stratigraphy.linkEdit"), true);
+  registerStratAction(QStringLiteral("stratigraphy.undoEdit"));
+  registerStratAction(QStringLiteral("stratigraphy.redoEdit"));
+  registerStratAction(QStringLiteral("stratigraphy.saveVersion"));
+  registerStratAction(QStringLiteral("stratigraphy.loadWells"));
+  registerStratAction(QStringLiteral("stratigraphy.fitAll"));
+  registerStratAction(QStringLiteral("stratigraphy.resultsTable"));
+  registerStratAction(QStringLiteral("stratigraphy.advanced"));
+  registerStratAction(QStringLiteral("stratigraphy.results"));
 
   addTask(QStringLiteral("view.open.wellPrediction"), QStringLiteral("predict"),
           QStringLiteral("well_log_facies"));

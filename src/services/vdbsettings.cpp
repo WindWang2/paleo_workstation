@@ -66,8 +66,10 @@ VdbConnectionSettings loadVdbConnectionSettings(QSettings *store) {
   QSettings &settings = store ? *store : *owned;
   VdbConnectionSettings result;
   settings.beginGroup(QStringLiteral("vdb"));
-  result.software = settings.value(kSoftware).toString();
-  result.softwareVersion = settings.value(kSoftwareVersion).toString();
+  const QString savedSoftware = settings.value(kSoftware).toString().trimmed();
+  const QString savedVersion = settings.value(kSoftwareVersion).toString().trimmed();
+  result.software = savedSoftware.isEmpty() ? result.software : savedSoftware;
+  result.softwareVersion = savedVersion.isEmpty() ? result.softwareVersion : savedVersion;
   result.baseUrl = settings.value(kBaseUrl).toString();
   result.trustAnchorFile = settings.value(kTrustAnchorFile).toString();
   result.intermediateCaFile = settings.value(kIntermediateCaFile).toString();

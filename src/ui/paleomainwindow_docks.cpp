@@ -48,8 +48,6 @@
 #include "layers/layerpropertiesdialog.h"
 #include "pages/constraintpage.h"
 #include "pages/pageshared.h"
-#include "pages/stratigraphypage.h"
-#include "../workflow/stratigraphyworkflow.h"
 #include "../linkage/selectioncontext.h"
 #include <QFrame>
 #include <QTabBar>
@@ -79,6 +77,8 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include "actionguard.h"
+#include "paleonotify.h"
 #include <QListWidget>
 #include <QPushButton>
 #include <QStackedLayout>
@@ -285,12 +285,12 @@ SubIntervalSelectorBar *installSubIntervalSelectorBar(PaleoMainWindow *mw, Selec
   QObject::connect(unitBar, &SubIntervalSelectorBar::readinessMessage, mw,
                    [mw](const QString &msg) {
                      if (mw->statusBar())
-                       mw->statusBar()->showMessage(msg, 8000);
+                       paleo::ui::PaleoNotify::statusHint(mw, msg, 8000);
                    });
   QObject::connect(unitBar, &SubIntervalSelectorBar::unitSelectionCommitted, mw,
                    [mw](const paleo::strat::UnitSelection &u) {
                      if (mw->statusBar() && u.isValid())
-                       mw->statusBar()->showMessage(
+                       paleo::ui::PaleoNotify::statusHint(mw,
                            PaleoMainWindow::tr("分析层段：%1").arg(u.displayName), 4000);
                    });
   PaleoIcons::applyCommandIcons(unitBar);
@@ -333,7 +333,7 @@ void PaleoMainWindow::buildCenterArea()
   connect(chips, &HorizonChipBar::horizonSwitchRefused, this,
           [this](const QString &reason) {
             if (statusBar())
-              statusBar()->showMessage(reason, 8000);
+              paleo::ui::PaleoNotify::statusHint(this, reason, 8000);
           });
   auto *boundaryPicker = makeBoundaryPicker(chips, m_impl->m_selection, canvasPane);
   m_impl->m_subIntervalSelectorBar =
@@ -494,7 +494,7 @@ void PaleoMainWindow::buildLayerTreeDock()
     if (!QgisLabelZOrder::labelsWithLayerSupported()) {
       QTimer::singleShot(0, this, [this]() {
         if (statusBar())
-          statusBar()->showMessage(
+          paleo::ui::PaleoNotify::statusHint(this,
               tr("提示：当前 QGIS 未含「标注随图层」补丁，地图标注将始终置顶显示"),
               15000);
       });
@@ -509,8 +509,14 @@ void PaleoMainWindow::buildLayerTreeDock()
             [this](const QString &layer) {
       if (!m_impl->m_workbench) return;
       const auto version = m_impl->m_workbench->versionForLayer(layer);
-      if (!version.id.isEmpty()) openDataGraph(version.assetId, version.id);
-      else statusBar()->showMessage(tr("该图层尚未登记资料版本，请先导入或保存图件"), 8000);
+      if (!paleo::ui::ActionGuard::requireAll(
+              this, {{[&version] { return !version.id.isEmpty(); },
+                      tr("该图层尚未登记资料版本，请先导入或保存图件")}}))
+      {
+        paleo::ui::PaleoNotify::statusHint(this, tr("该图层尚未登记资料版本，请先导入或保存图件"), 8000);
+        return;
+      }
+      openDataGraph(version.assetId, version.id);
     });
     connect(m_impl->m_layerProps, &LayerPropertiesDialog::assetInspectionRequested, this,
             [this](const QString &) { showPage(QStringLiteral("data")); });
@@ -641,7 +647,7 @@ void PaleoMainWindow::buildPageDocks()
             QString err;
             if (!m_impl->m_layerSvc->declare(decl, &err)) {
               const QString text = tr("层位未能上图：%1").arg(err.isEmpty() ? decl.layerId : err);
-              if (statusBar()) statusBar()->showMessage(text, 8000);
+              if (statusBar()) paleo::ui::PaleoNotify::statusHint(this, text, 8000);
               PaleoNotify::warning(this, tr("层位上图失败"), text);
             }
           });
@@ -653,10 +659,10 @@ void PaleoMainWindow::buildPageDocks()
             QString err;
             if (!m_impl->m_layerSvc->declare(decl, &err)) {
               const QString text = tr("时间切片未能上图：%1").arg(err.isEmpty() ? decl.layerId : err);
-              if (statusBar()) statusBar()->showMessage(text, 8000);
+              if (statusBar()) paleo::ui::PaleoNotify::statusHint(this, text, 8000);
               PaleoNotify::warning(this, tr("时间切片上图失败"), text);
             } else if (statusBar())
-              statusBar()->showMessage(tr("时间切片属性已上图：%1").arg(decl.title), 8000);
+              paleo::ui::PaleoNotify::statusHint(this, tr("时间切片属性已上图：%1").arg(decl.title), 8000);
           });
   connect(m_impl->m_seismicSectionDock,
           &seismic::SeismicSectionDockWidget::attrVolumeReady, this,
@@ -796,9 +802,18 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   setupWorkspaceDockHost(visualizations, visualLayout);
   m_impl->m_centerStack->addWidget(visualizations);
 
-  if (m_impl->m_stratigraphy) {
-  m_impl->m_stratigraphyPage = new StratigraphyPage(m_impl->m_stratigraphy, m_impl->m_workspaceStack);
-  connect(m_impl->m_stratigraphy, &StratigraphyWorkflow::classificationChanged, this, [this](const QStringList &horizons) {
+  auto *corrHost = new QStackedWidget(m_impl->m_workspaceStack);
+  corrHost->setObjectName(QStringLiteral("correlationPageHost"));
+  auto *ph = new QWidget(corrHost);
+  ph->setObjectName(QStringLiteral("stratigraphyUnavailablePlaceholder"));
+  PaleoTheme::styleSurfaceContainer(ph, PaleoTheme::SurfaceRole::Surface);
+  (new QVBoxLayout(ph))->addWidget(new QLabel(tr("地层对比工作流未初始化"), ph), 1, Qt::AlignCenter);
+  corrHost->addWidget(ph);
+  corrHost->setCurrentWidget(ph);
+  m_impl->m_workspaceStack->addWidget(corrHost);
+
+  bindCommand(QStringLiteral("shell.onClassificationChanged"), [this](const QVariantMap &params) {
+    const QStringList horizons = params.value(QStringLiteral("horizons")).toStringList();
     if (auto *chips = findChild<HorizonChipBar *>()) chips->reloadHorizons();
     if (m_impl->m_subIntervalSelectorBar) {
       const QString dir = m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
@@ -813,24 +828,18 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
     }
     if (constraint) constraint->setHorizons(horizons);
     if (m_impl->m_selection && !horizons.isEmpty() && !horizons.contains(m_impl->m_selection->activeHorizon())) {
-      if (m_impl->m_layerSvc)
-      {
+      if (m_impl->m_layerSvc) {
         m_impl->m_layerSvc->setActiveHorizon(horizons.first());
         if (m_impl->m_layerSvc->activeHorizon() == horizons.first())
           m_impl->m_selection->setActiveHorizon(horizons.first());
-      }
-      else
+      } else {
         m_impl->m_selection->setActiveHorizon(horizons.first());
+      }
     }
   });
-  m_impl->m_workspaceStack->addWidget(m_impl->m_stratigraphyPage);
+
   if (m_impl->m_projectSvc) {
-    connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this, [this](const QString &path) {
-      const QString dir = QFileInfo(path).absolutePath();
-      m_impl->m_stratigraphy->setProject(dir, m_impl->m_projectSvc->isReadOnly());
-    });
     connect(m_impl->m_projectSvc, &QgisProjectService::projectAboutToClose, this, [this] {
-      m_impl->m_stratigraphy->setProject({}, false);
       if (m_impl->m_subIntervalSelectorBar)
         m_impl->m_subIntervalSelectorBar->reloadFromProject({}, {});
       if (m_impl->m_workspaceDocuments && !m_impl->m_projectSvc->projectPath().isEmpty()) {
@@ -838,12 +847,9 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
         saveViewSession(s, m_impl->m_projectSvc->projectPath(), m_impl->m_workspaceDocuments->saveSession(),
                         readRecentProjects());
       }
-      m_impl->m_workspaceDocuments->closeAll();
-    }); }
-  } else {
-    auto *ph = new QWidget(m_impl->m_workspaceStack); ph->setObjectName(QStringLiteral("stratigraphyUnavailablePlaceholder"));
-    PaleoTheme::styleSurfaceContainer(ph, PaleoTheme::SurfaceRole::Surface);
-    (new QVBoxLayout(ph))->addWidget(new QLabel(tr("地层对比工作流未初始化"), ph), 1, Qt::AlignCenter); m_impl->m_workspaceStack->addWidget(ph);
+      if (m_impl->m_workspaceDocuments)
+        m_impl->m_workspaceDocuments->closeAll();
+    });
   }
 }
 
@@ -920,7 +926,7 @@ void PaleoMainWindow::restoreWindowState()
     setProperty("inspectorBeforeAgent", intent.value(QStringLiteral("inspectorBeforeAgent")).toBool());
     if (!m_impl->m_dockManager->restoreLayout(state, hasIntent ? &intent : nullptr)) {
       m_impl->m_dockManager->restoreDefaultLayout();
-      statusBar()->showMessage(tr("窗口布局无法读取，已恢复默认布局。"), 8000);
+      paleo::ui::PaleoNotify::statusHint(this, tr("窗口布局无法读取，已恢复默认布局。"), 8000);
     }
   }
   else {
@@ -949,7 +955,7 @@ void PaleoMainWindow::setRegistrationWorkflow(RegistrationWorkflow *workflow)
   connect(m_impl->m_registrationWf, &RegistrationWorkflow::registrationFailed, this,
           [this](const QString &text) {
             if (statusBar())
-              statusBar()->showMessage(text, 8000);
+              paleo::ui::PaleoNotify::statusHint(this, text, 8000);
             QgsMessageLog::logMessage(text, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
           });
   connect(m_impl->m_registrationWf, &RegistrationWorkflow::provisionalRegistered, this,
@@ -957,7 +963,7 @@ void PaleoMainWindow::setRegistrationWorkflow(RegistrationWorkflow *workflow)
             if (m_impl->m_canvasCtl)
               m_impl->m_canvasCtl->zoomToLayer(layerId);
             if (statusBar())
-              statusBar()->showMessage(
+              paleo::ui::PaleoNotify::statusHint(this,
                   tr("临时配准已上图：%1 · %2 个要素（手工仿射，非权威坐标）").arg(title).arg(featureCount), 8000);
           });
   connect(m_impl->m_registrationWf, &RegistrationWorkflow::provisionalLayerCountChanged, this,
@@ -976,7 +982,7 @@ void PaleoMainWindow::applyProvisionalRegistration(const QString &assetId,
   if (!m_impl->m_registrationWf)
   {
     if (statusBar())
-      statusBar()->showMessage(tr("临时配准服务未注入，无法应用临时配准"), 8000);
+      paleo::ui::PaleoNotify::statusHint(this, tr("临时配准服务未注入，无法应用临时配准"), 8000);
     return;
   }
   m_impl->m_registrationWf->applyProvisionalRegistration(assetId, params);

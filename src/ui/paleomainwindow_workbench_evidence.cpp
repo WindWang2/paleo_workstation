@@ -11,10 +11,11 @@
 #include "pages/mappingworkbenchpage.h"
 
 #include <QStatusBar>
+#include "paleonotify.h"
 
 void PaleoMainWindow::attachWorkbenchEvidence(EvidenceInteraction *evidence,
                                               const QList<MappingWorkbenchPage *> &pages) {
-  connect(evidence, &EvidenceInteraction::navigationFailed, this, [this](const QString &error) { statusBar()->showMessage(error, 12000); });
+  connect(evidence, &EvidenceInteraction::navigationFailed, this, [this](const QString &error) { paleo::ui::PaleoNotify::statusHint(this, error, 12000); });
   for (auto *page : pages) {
     connect(page, &MappingWorkbenchPage::evidenceDetailsRequested, evidence, [evidence, page](bool enabled) {
       if (page->isVisible()) evidence->setDetailsEnabled(enabled);

@@ -409,7 +409,7 @@ target_compile_definitions(tst_seismic_budgets PRIVATE
 
 # goal/horizon-autotrack — 层位自动追踪核（纯数值：互相关主干+相干门+
 # 多种子合并+3D 前沿扫掠+协作取消）；数值面测试在 tst_horizontrack
-target_sources(paleo_algorithms_obj PRIVATE src/algorithms/horizontrack.cpp)
+target_sources(paleo_algo_seismic_obj PRIVATE src/algorithms/horizontrack.cpp)
 # tst_horizontrack 已并入 paleo-tests.cmake 的 #980 第四十六批 runner。
 # #146/#147：剖面列↔线号、样点↔TWT 唯一换算（header-only domain/seismic/sectionaxis.h）
 
@@ -445,13 +445,14 @@ set_tests_properties(tst_horizontracksvc_perf PROPERTIES LABELS services)
 # inversion 与 dsp 是既有 algorithms 模块下的子目录，不走 scripts/new_module.sh。
 
 # 六个 inversion 数值核测试已并入 #980 第十四批 tst_inversion_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms_obj PRIVATE
+target_sources(paleo_algo_seismic_obj PRIVATE
   src/algorithms/dsp/fft.cpp
   src/algorithms/inversion/wavelet.cpp
   src/algorithms/inversion/lowfreq.cpp
   src/algorithms/inversion/bandlimit.cpp
   src/algorithms/inversion/sparse.cpp
-  src/algorithms/inversion/volume.cpp)
+  src/algorithms/inversion/volume.cpp
+)
 
 
 
@@ -481,8 +482,9 @@ set_tests_properties(tst_inversion_perf PROPERTIES RUN_SERIAL TRUE)
 
 # tst_singlefactor_strategy 已并入 #980 第十三批 tst_domain_batch，保留 ctest 逻辑名不变。
 # tst_singlefactor_kriging 已并入 #980 第十九批 tst_wellsiting_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms_obj PRIVATE
-  src/algorithms/singlefactor/krigingsurface.cpp)
+target_sources(paleo_algo_singlefactor_obj PRIVATE
+  src/algorithms/singlefactor/krigingsurface.cpp
+)
 
 # #1027：ZIP/SFPKG/外委工作簿都是纯格式字节读写，编入可独立链接的
 # paleo_io_parse；zlib 链接与 PALEO_HAVE_ZLIB 编译定义随 ziparchive 收进该子库
@@ -509,8 +511,9 @@ target_sources(paleo_domain_obj PRIVATE
 # 源文件与测试集中在此（根 CMakeLists 的模块源列表不改，并行分支零冲突）。
 
 # tst_io_sfpkg_write 已并入 #980 第二十一批 tst_io_parse_format_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms_obj PRIVATE
-  src/algorithms/geostat/cokriging.cpp)
+target_sources(paleo_algo_geostat_obj PRIVATE
+  src/algorithms/geostat/cokriging.cpp
+)
 
 # tst_geostat_cokriging / tst_geostat_variogram_barrier 已并入 #980 第六批
 # tst_geostat_algorithms_batch（cmake/paleo-tests.cmake），ctest 逻辑名不变。
@@ -545,8 +548,7 @@ target_sources(paleo_qgis_map_obj PRIVATE
   src/qgis/constraintcrs.cpp)
 
 # P2：网格化引擎（距离变换 / 最小曲率）按统一语义读完全阻断打断线并出回执。
-target_sources(paleo_algorithms_obj PRIVATE
-  )
+# PR-1.4：原空 target_sources(paleo_algorithms_obj PRIVATE) 随拆分移除
 
 # ==== merged from cmake/extra-l2-agent-seismic-display-atoms.cmake ====
 # 并行方向挂点：codex/paleo-l2-agent-seismic-display-atoms-20261130（L2 原生地震剖面导航与显示原子）
@@ -653,18 +655,52 @@ target_sources(paleo_qgis_map_obj PRIVATE
 target_sources(paleo_ui_seismic_obj PRIVATE
   src/ui/seismicsection/seismicsectionobjectdialogs.h
   src/ui/seismicsection/seismicsectionobjectdialogs.cpp
+  src/ui/seismicsection/seismicsectionoutlinecontroller.h
+  src/ui/seismicsection/seismicsectionoutlinecontroller.cpp
+  src/ui/seismicsection/seismicsectionview.h
+  src/ui/seismicsection/seismicsectionview.cpp
+)
+
+# PR-4.1: Plugin-internal seismic section-object dock/inspector/export UI owned by
+# paleo_plugin_seismic; tests link paleo_ui_seismic_sectionobj INTERFACE ($<TARGET_OBJECTS:...>).
+add_library(paleo_ui_seismic_sectionobj INTERFACE)
+add_library(paleo_ui_seismic_sectionobj_obj OBJECT
   src/ui/seismicsection/seismicsectionobjectdockwiring.h
   src/ui/seismicsection/seismicsectionobjectdockwiring.cpp
   src/ui/seismicsection/seismicsectioninspectorwidget.h
   src/ui/seismicsection/seismicsectioninspectorwidget.cpp
   src/ui/seismicsection/seismicsectionobjectpanel.h
   src/ui/seismicsection/seismicsectionobjectpanel.cpp
-  src/ui/seismicsection/seismicsectionoutlinecontroller.h
-  src/ui/seismicsection/seismicsectionoutlinecontroller.cpp
   src/ui/seismicsection/seismicsectionpresentationexport.h
   src/ui/seismicsection/seismicsectionpresentationexport.cpp
-  src/ui/seismicsection/seismicsectionview.h
-  src/ui/seismicsection/seismicsectionview.cpp
+)
+set_target_properties(paleo_ui_seismic_sectionobj_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_ui_seismic_sectionobj_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
+target_include_directories(paleo_ui_seismic_sectionobj_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_seismic_sectionobj_obj PUBLIC
+  paleo_ui_seismic
+  paleo_ui_data
+  paleo_qgis_map
+  paleo_workflow_seismic
+  paleo_ui_theme
+  paleo_ui_icons
+  paleo_ui_notify
+  paleo_store
+  paleo_domain
+  Qt6::Widgets
+)
+target_sources(paleo_ui_seismic_sectionobj INTERFACE $<TARGET_OBJECTS:paleo_ui_seismic_sectionobj_obj>)
+target_link_libraries(paleo_ui_seismic_sectionobj INTERFACE
+  paleo_ui_seismic
+  paleo_ui_data
+  paleo_qgis_map
+  paleo_workflow_seismic
+  paleo_ui_theme
+  paleo_ui_icons
+  paleo_ui_notify
+  paleo_store
+  paleo_domain
+  Qt6::Widgets
 )
 
 add_paleo_test(tst_seismicsectionobjectstore
@@ -674,7 +710,9 @@ add_paleo_test(tst_seismicsectionobjectstore
 
 
 add_paleo_test(tst_seismicsectionobjectui
-  LIBS paleo_ui_seismic paleo_ui_data paleo_qgis_map paleo_workflow_seismic paleo_store paleo_domain
+  LIBS paleo_ui_seismic_sectionobj paleo_ui_seismic paleo_ui_data paleo_qgis_map paleo_workflow_seismic paleo_store paleo_domain
   MODULE ui_seismic
 )
 
+# PR-2.4：seismic3dviewpanel.cpp 拆出的 buildUi / 显示控制行 TU。
+target_sources(paleo_ui_seismic_obj PRIVATE src/ui/seismic3d/seismic3dviewpanel_controls.cpp src/ui/seismic3d/seismic3dviewpanel_internal.h)

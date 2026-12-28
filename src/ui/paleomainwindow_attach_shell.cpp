@@ -78,6 +78,7 @@
 #include <QMenu>
 #include "notifications/paleonotify.h"
 #include <QShortcut>
+#include "paleonotify.h"
 #include <QSignalBlocker>
 #include <QStatusBar>
 #include <QTabWidget>
@@ -150,7 +151,7 @@ bool settleActiveViewOnProjectSave(WorkspaceDockDocuments *docs, QStatusBar *bar
 
 // ---------------------------------------------------------------------------
 // 壳面接线：locator / 保存 / 底栏面板 / 处理算法 / 编辑工具 / 图件设计
-// （W4 拆分段）——返回逻辑宿主编辑条供 buildRibbonPanels 镜像进 ribbon。
+// （W4 拆分段）——返回逻辑宿主编辑条供 setupContextToolbar 镜像进 ribbon。
 // ---------------------------------------------------------------------------
 PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
     PaleoProjectStore *store, QgisProcessingService *procSvc,
@@ -164,7 +165,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
     connect(editSvc, &QgisEditingService::constraintsSaved, this,
             [this](const QString &horizon, const QStringList &changed,
                    const QStringList &removed) {
-              statusBar()->showMessage(
+              paleo::ui::PaleoNotify::statusHint(this,
                   tr("约束已保存（%1：%2 变更 / %3 删除）——受影响成果可在数据图谱"
                      "「下游影响」或证据面板复核")
                       .arg(horizon)
@@ -313,12 +314,12 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
       connect(taskPanel, &TaskPanel::graphRequested, this,
               [this, taskSvc](const QVariantMap &context, const QString &layer, quint64 session) {
         if (!taskSvc || session != taskSvc->session() || !m_impl->m_previewDoc || !m_impl->m_previewDoc->catalog()) {
-          statusBar()->showMessage(tr("该任务属于已关闭的工区"), 8000); return;
+          paleo::ui::PaleoNotify::statusHint(this, tr("该任务属于已关闭的工区"), 8000); return;
         }
         auto *cat = m_impl->m_previewDoc->catalog();
         if (!context.value("catalog_path").toString().isEmpty() &&
             context.value("catalog_path").toString() != cat->catalogPath()) {
-          statusBar()->showMessage(tr("该任务属于其他工区"), 8000); return;
+          paleo::ui::PaleoNotify::statusHint(this, tr("该任务属于其他工区"), 8000); return;
         }
         const auto focus = context.value("graph_focus").toString();
         if (focus.startsWith("version:")) openDataGraph({}, focus.mid(8));
@@ -328,7 +329,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
         else if (!context.value("version_id").toString().isEmpty()) openDataGraph({}, context.value("version_id").toString());
         else if (!layer.isEmpty() && m_impl->m_workbench) {
           const auto version = m_impl->m_workbench->versionForLayer(layer);
-          if (version.id.isEmpty()) { statusBar()->showMessage(tr("该任务暂未登记可追溯的成果版本"), 8000); return; }
+          if (version.id.isEmpty()) { paleo::ui::PaleoNotify::statusHint(this, tr("该任务暂未登记可追溯的成果版本"), 8000); return; }
           openDataGraph(version.assetId, version.id);
         } else openDataGraph();
       });
@@ -434,7 +435,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
   // vertex editing routed through the editing service; undo/redo follows the
   // selected layer. Ribbon 形态：PaleoEditingToolbar 只当逻辑宿主（工具
   // 生命周期、图层下拉、门控/原因），本体不上屏；它的 QAction 进三个编图页
-  // 的「要素编辑」组（buildRibbonPanels），撤销/重做进快速访问栏。页作用域
+  // 的「要素编辑」组（setupContextToolbar），撤销/重做进快速访问栏。页作用域
   // = 只有编图链三页的页签里有这组命令。
   PaleoEditingToolbar *editTb = nullptr;
   if (m_impl->m_canvasCtl)
@@ -497,7 +498,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
       if (node && !node->isVisible())
       {
         node->setItemVisibilityCheckedParentRecursive(true);
-        statusBar()->showMessage(tr("已显示操作图层：%1").arg(canvas->currentLayer()->name()), 5000);
+        paleo::ui::PaleoNotify::statusHint(this, tr("已显示操作图层：%1").arg(canvas->currentLayer()->name()), 5000);
       }
     });
     auto *tree = findChild<QgsLayerTreeView *>(QStringLiteral("layerTreeView"));
@@ -532,7 +533,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
   }
   attachMapBookSurface();
 
-  // 图件设计入口：经 layout service 非模态打开设计器；buildRibbonPanels 复用本处登记的句柄。
+  // 图件设计入口：经 layout service 非模态打开设计器；setupContextToolbar 复用本处登记的句柄。
   if (layoutSvc)
   {
     auto *designerAct = new QAction(
@@ -607,7 +608,7 @@ void PaleoMainWindow::attachMapBookSurface()
   m_impl->m_mapBookCtl->setHorizonProvider(
       [this]() { return m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString(); });
   connect(m_impl->m_mapBookCtl, &PaleoMapBookController::statusMessage, this,
-          [this](const QString &msg) { if (statusBar()) statusBar()->showMessage(msg, 6000); });
+          [this](const QString &msg) { if (statusBar()) paleo::ui::PaleoNotify::statusHint(this, msg, 6000); });
   auto *mapBookAct = new QAction(
       PaleoIcons::qgisTheme(QStringLiteral("mActionAtlasSettings.svg")), tr("地图册"), this);
   mapBookAct->setObjectName(QStringLiteral("ribbonMapBookAction"));
@@ -722,7 +723,7 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
               return;
             QString error;
             if (!controller->loadSession(sessionId, &error) && statusBar())
-              statusBar()->showMessage(
+              paleo::ui::PaleoNotify::statusHint(this,
                 error.isEmpty() ? tr("打开会话失败") : error, 6000);
           });
   connect(dock, &AiAssistDock::renameSessionRequested, this,
@@ -733,7 +734,7 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
             QString error;
             if (!controller->renameSession(sessionId, title, &error) &&
                 statusBar())
-              statusBar()->showMessage(
+              paleo::ui::PaleoNotify::statusHint(this,
                 error.isEmpty() ? tr("重命名会话失败") : error, 6000);
           });
   connect(dock, &AiAssistDock::deleteSessionRequested, this,
@@ -749,7 +750,7 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
               return;
             QString error;
             if (!controller->removeSession(sessionId, &error) && statusBar())
-              statusBar()->showMessage(
+              paleo::ui::PaleoNotify::statusHint(this,
                 error.isEmpty() ? tr("删除会话失败") : error, 6000);
           });
   // 方向 93：结果卡导航意图 → 数据页定位（先例：assetActivated 通道与
@@ -819,7 +820,7 @@ void PaleoMainWindow::attachReleasePanel(PaleoProjectStore *store)
             [this](const QString &msg) {
               QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::MessageLevel::Info);
               if (statusBar())
-                statusBar()->showMessage(msg, 12000);
+                paleo::ui::PaleoNotify::statusHint(this, msg, 12000);
             });
     if (m_impl->m_projectSvc)
       connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, releasePanel,
@@ -862,8 +863,8 @@ void PaleoMainWindow::showProjectSaveFeedback()
       const auto name = safe->name();
       const auto id = safe->customProperty("paleoLayerId").toString();
       const auto summary = QgisEditingService::pendingEditSummary(safe);
-      if (!commitPendingLayer(safe->id(), &error)) statusBar()->showMessage(tr("图层编辑未提交：%1").arg(error), 15000);
-      else if (!id.startsWith("draft.")) statusBar()->showMessage(tr("已保存「%1」：%2").arg(name, summary), 8000);
+      if (!commitPendingLayer(safe->id(), &error)) paleo::ui::PaleoNotify::statusHint(this, tr("图层编辑未提交：%1").arg(error), 15000);
+      else if (!id.startsWith("draft.")) paleo::ui::PaleoNotify::statusHint(this, tr("已保存「%1」：%2").arg(name, summary), 8000);
     });
     const QString ended = tr("「%1」的编辑已经结束，不能再提交").arg(layer->name());
     const auto disable = [menu, button, action, ended] {
@@ -945,7 +946,7 @@ void PaleoMainWindow::setEditingServices(QgisSnappingService *snappingSvc,
               const QString msg = issues.isEmpty()
                   ? tr("拓扑质检通过：未发现无效几何或重叠")
                   : tr("拓扑质检发现 %1 处问题").arg(issues.size());
-              statusBar()->showMessage(msg, 8000);
+              paleo::ui::PaleoNotify::statusHint(this, msg, 8000);
             });
   }
   m_impl->m_snappingStrip->bindServices(m_impl->m_snappingSvc, m_impl->m_topologyGuard);

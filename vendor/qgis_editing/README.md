@@ -50,6 +50,24 @@ Embedding changes (upstream files are otherwise byte-identical):
    transitive-include reason).
 5. `qgsmaptoolsimplify.cpp`: direct `#include "qgsunittypes.h"` added (same
    transitive-include reason).
+6. `qgsmaptoolsimplify.cpp` `clearSelection()`: the user input widget is
+   destroyed with `hide()` + `deleteLater()` instead of a synchronous `delete`.
+   `storeSimplified()` reaches `clearSelection()` while the widget is still
+   inside key-event delivery (`accepted()` is emitted from its own event
+   filter), so the synchronous upstream delete makes Qt unwind through a
+   destroyed receiver (`SIGSEGV` in `QMetaObject::cast`) and any following key
+   release targeting the widget dereferences dangling memory. Upstream uses
+   `deleteLater()` for the rotate/scale/offset input widgets but not for
+   simplify; this patch aligns simplify with the host contract documented in
+   `QgisNativeEditingHost::addUserInputWidgetForShim` (input widgets
+   self-destroy via `deleteLater`). Reported crash: paleo_workstation#1687.
+7. `qgsmaptoolsimplify.cpp` `storeSimplified()`: early-return when there is no
+   current vector layer or the selection is empty. Upstream relies on the
+   synchronous widget delete to prevent the key release that follows the Enter
+   key press from re-emitting `accepted()` through `keyReleaseEvent`; with the
+   deferred destruction of patch 6 the release reaches the still-alive widget
+   and would otherwise push a second, empty "Geometry simplified" edit command
+   (breaking single-step undo).
 
 `qgisapp.h` / `qgis_app.h` are paleo shim headers, not upstream files;
 `APP_EXPORT` is empty. The merge-features / merge-attributes operations are

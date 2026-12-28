@@ -405,6 +405,9 @@ void TestVdbUploadWiring::uploadRunsOneJobAndSettlesBusy() {
   auto *page = panel.uploadPage();
   widget<QPushButton>(page, "vdbSubmitButton")->click();
   QCOMPARE(h.workflow.held.size(), 1);
+  auto *batchDlg = panel.findChild<QDialog *>(QStringLiteral("vdbBatchUploadDialog"));
+  QVERIFY2(batchDlg && batchDlg->isVisible(), "批量上传 (>=2 条) 应打开批量进度对话框");
+  QCOMPARE(batchDlg->findChild<QPushButton *>("vdbBatchActionButton")->text(), QStringLiteral("取消"));
   QVERIFY(!widget<QPushButton>(page, "vdbAddButton")->isEnabled());
   QVERIFY(widget<QPushButton>(page, "vdbSubmitButton")->toolTip().contains(QStringLiteral("正在传输")));
   // 记录已经登记，并且属于那个在途的作业
@@ -415,6 +418,7 @@ void TestVdbUploadWiring::uploadRunsOneJobAndSettlesBusy() {
   QCOMPARE(rowButtonCount(transfers, QStringLiteral("取消")), 5);
   finishRun(h.workflow);
   QTRY_VERIFY(addEnabled(panel));
+  QCOMPARE(batchDlg->findChild<QPushButton *>("vdbBatchActionButton")->text(), QStringLiteral("确定"));
   QCOMPARE(host.uploaded.size(), 1);
   QCOMPARE(host.uploaded.first().size(), 5);
   for (const auto &result : host.uploaded.first()) QCOMPARE(result.outcome, VdbUploadOutcome::Succeeded);

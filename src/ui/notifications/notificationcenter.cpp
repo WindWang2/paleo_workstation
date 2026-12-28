@@ -2,7 +2,7 @@
 #include "notificationcenter.h"
 #include "../paleodialog.h"
 
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "toastcard.h"
 
 #include <QEvent>

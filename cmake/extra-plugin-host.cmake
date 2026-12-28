@@ -22,6 +22,7 @@ add_library(paleo_ui_host INTERFACE)
 add_library(paleo_ui_host_obj OBJECT
   src/ui/host/idatapagehost.h
   src/ui/host/ipaleoshellhost.h
+  src/ui/host/iprojectsaveparticipant.h
   src/ui/host/ipaleoview.h
   src/ui/host/shellhookregistry.h
   src/ui/host/shellhookregistry.cpp
@@ -105,20 +106,31 @@ paleo_add_feature_plugin(paleo_plugin_data_preview
 )
 
 paleo_add_feature_plugin(paleo_plugin_stratigraphy
+  OBJECT_LIBS
+    paleo_services_stratigraphy_edit_obj
+    paleo_workflow_stratigraphy_obj
+    paleo_ui_stratigraphy_obj
   SOURCES
     src/app/plugins/stratigraphyfeatureplugin.h
     src/app/plugins/stratigraphyfeatureplugin.cpp
   LINK_PRIVATE
-    paleo_workflow_stratigraphy
+    paleo_domain_ui_wells
+    paleo_domain_workflow
+    paleo_domain_services
     paleo_ui_host
     paleo_services_host
     paleo_ui_kit
     paleo_runtime
     paleo_core_sdk
+    Paleo::paleo_data_service
+    Paleo::paleo_stratigraphy_service
+    Qt6::Core
     Qt6::Widgets
 )
 
 paleo_add_feature_plugin(paleo_plugin_seismic
+  OBJECT_LIBS
+    paleo_ui_seismic_sectionobj_obj
   SOURCES
     src/app/plugins/seismicfeatureplugin.h
     src/app/plugins/seismicfeatureplugin.cpp
@@ -182,10 +194,47 @@ paleo_add_feature_plugin(paleo_plugin_wells
     Qt6::Widgets
 )
 
+# PR-4.1: Mapping plugin wiring object library (mirrors paleo_vdb_wiring_obj in extra-vdb.cmake;
+# keeps cmake/extra-domain-mapping.cmake untouched while #1695 is open).
+add_library(paleo_mapping_wiring INTERFACE)
+add_library(paleo_mapping_wiring_obj OBJECT
+  src/app/plugins/mappingfeatureplugin.h
+  src/app/plugins/mappingfeatureplugin.cpp
+)
+set_target_properties(paleo_mapping_wiring_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_mapping_wiring_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
+target_include_directories(paleo_mapping_wiring_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_mapping_wiring_obj PUBLIC
+  paleo_ui_mapping
+  paleo_ui_data
+  paleo_workflow_mapping
+  paleo_qgis_map
+  paleo_ui_docking
+  paleo_ui_host
+  paleo_services_host
+  paleo_ui_kit
+  paleo_runtime
+  paleo_core_sdk
+  Qt6::Widgets
+)
+target_sources(paleo_mapping_wiring INTERFACE $<TARGET_OBJECTS:paleo_mapping_wiring_obj>)
+target_link_libraries(paleo_mapping_wiring INTERFACE
+  paleo_ui_mapping
+  paleo_ui_data
+  paleo_workflow_mapping
+  paleo_qgis_map
+  paleo_ui_docking
+  paleo_ui_host
+  paleo_services_host
+  paleo_ui_kit
+  paleo_runtime
+  paleo_core_sdk
+  Qt6::Widgets
+)
+
 paleo_add_feature_plugin(paleo_plugin_mapping
-  SOURCES
-    src/app/plugins/mappingfeatureplugin.h
-    src/app/plugins/mappingfeatureplugin.cpp
+  OBJECT_LIBS
+    paleo_mapping_wiring_obj
   LINK_PRIVATE
     paleo_ui_mapping
     paleo_ui_data

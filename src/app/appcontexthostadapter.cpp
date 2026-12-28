@@ -17,7 +17,6 @@
 #include "../workflow/documentsession.h"
 #include "../workflow/folderimport.h"
 #include "../workflow/mappingworkbench.h"
-#include "../workflow/stratigraphyworkflow.h"
 
 #include <QFileInfo>
 
@@ -38,7 +37,6 @@ AppContextHostAdapter::AppContextHostAdapter(AppContext *ctx)
   m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kProjectDataService), m_ctx->projectData());
   m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kFolderImportWorkflow), m_ctx->folderImportWf());
   m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kAiChatController), m_ctx->aiChat());
-  m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kStratigraphyWorkflow), m_ctx->stratigraphyWf());
   m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kMappingWorkbench), m_ctx->mappingWorkbench());
   m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kPreviewDocService), m_ctx->previewDoc());
   m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kDataImportService), m_ctx->importSvc());

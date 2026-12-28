@@ -1,7 +1,7 @@
 // 层：视图
 #include "ui/windowsizing_internal.h"
 #include "ui/paleoicons.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "constraintpage.h"
 #include "constraintpage_internal.h"
 

@@ -2,18 +2,24 @@
 #pragma once
 
 #include "../../services/host/ipaleofeatureplugin.h"
+#include "../../ui/host/iprojectsaveparticipant.h"
 
 #include <QMetaObject>
 #include <QObject>
+#include <QPointer>
 #include <QVector>
 
+#include <memory>
 #include <unordered_map>
 
 class QWidget;
+class StratigraphyPage;
+class StratigraphyWorkflow;
 
 namespace paleo::app::plugins {
 
-// Runtime feature plugin representing the Stratigraphy & Well-Correlation domain.
+// Runtime feature plugin owning the Stratigraphy & Well-Correlation domain
+// (StratigraphyWorkflow, StratigraphyPage, StratigraphyCorrView, and edit/export services).
 class StratigraphyFeaturePlugin final : public QObject, public paleo::host::IPaleoFeaturePlugin {
   Q_OBJECT
   Q_PLUGIN_METADATA(IID PALEO_FEATURE_PLUGIN_IID)
@@ -34,12 +40,31 @@ public:
   void shutdown() override;
 
 private:
+  class SaveParticipant final : public paleo::host::IProjectSaveParticipant {
+  public:
+    explicit SaveParticipant(QPointer<StratigraphyWorkflow> wf);
+    bool isBusy() const override;
+    QString busyWarningTitle() const override;
+    QString busyWarningText() const override;
+    bool hasUnsavedChanges() const override;
+    bool savePendingChanges(QString *error) override;
+
+  private:
+    QPointer<StratigraphyWorkflow> m_workflow;
+  };
+
   struct WindowAttachment {
+    QPointer<StratigraphyPage> page;
+    std::unique_ptr<SaveParticipant> saveParticipant;
     QVector<int> shellHookHandles;
     QVector<QMetaObject::Connection> connections;
+    bool registeredViewFactory = false;
   };
 
   paleo::host::IPaleoAppContext *m_app = nullptr;
+  QPointer<StratigraphyWorkflow> m_workflow;
+  QVector<int> m_appHookHandles;
+  QVector<QMetaObject::Connection> m_appConnections;
   bool m_projectReadOnly = false;
   std::unordered_map<QWidget *, WindowAttachment> m_attachments;
 };

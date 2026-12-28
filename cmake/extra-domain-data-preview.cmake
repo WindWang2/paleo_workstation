@@ -17,6 +17,7 @@ target_sources(paleo_ui_preview_obj PRIVATE
   src/ui/datapreview/datapreviewtabs_basemap.cpp
   src/ui/datapreview/previewbasemapcontrol.cpp
   src/ui/datapreview/datapreviewtabs_well.cpp
+  src/ui/datapreview/datapreviewtabs_vdb.cpp
   src/ui/datapreview/datapreviewtabs_overlay.cpp
   src/ui/datapreview/datapreviewtabs.cpp
   src/ui/datapreview/datapreviewtabs_documents.cpp
@@ -41,6 +42,7 @@ target_sources(paleo_ui_preview_obj PRIVATE
   src/ui/datapreview/datapreviewtabs_welldisplay.cpp
   src/ui/datapreview/previewmapcoordinates.cpp
   src/ui/workspace/officedocumentview.cpp
+  src/ui/workspace/documentpreviewfactory.cpp
   src/ui/workspace/workspaceviewloaders.cpp
 )
 
@@ -55,6 +57,7 @@ target_sources(paleo_ui_preview_obj PRIVATE
   src/ui/datapreview/projectstatisticspage.h
   src/ui/datapreview/previewmappage.h
   src/ui/workspace/officedocumentview.h
+  src/ui/workspace/documentpreviewfactory.h
   src/ui/workspace/workspaceviewloaders.h
 )
 
@@ -536,3 +539,6 @@ target_sources(paleo_io_parse_obj PRIVATE
 target_sources(paleo_io_obj PRIVATE
   src/io/segyreadercache.cpp
 )
+
+# PR-2.4：entitypanel.cpp 拆出的 refresh TU。
+target_sources(paleo_ui_data_obj PRIVATE src/ui/pages/entitypanel_refresh.cpp)

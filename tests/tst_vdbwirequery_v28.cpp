@@ -125,6 +125,7 @@ private slots:
   void allowTestHttpToggleInvalidatesCachedConnection();
   void ticketOverrideAndBearerValidationAndRedaction();
   void multipartPartNumberOverflowAndFilenameEscaping();
+  void multipartResumeSkipsUploadedPartsAndPreservesBytes();
 };
 
 void TestVdbWireQueryV28::allV28EndpointsAndFallbacks() {
@@ -549,6 +550,80 @@ void TestVdbWireQueryV28::multipartPartNumberOverflowAndFilenameEscaping() {
 #else
   QVERIFY(seenMultipartBody.contains("filename=\"a\\\"b.bin.part1\""));
 #endif
+}
+
+void TestVdbWireQueryV28::multipartResumeSkipsUploadedPartsAndPreservesBytes() {
+  QByteArray expected;
+  expected.reserve(10000);
+  for (int i = 0; i < 10000; ++i) expected.append(char((i * 31 + 7) & 0x7f));
+  const int chunk = 4096;
+  QMap<int, QByteArray> receivedParts;
+  bool merged = false;
+  int portRef = 0;
+  MockHttpServer server([&](const RecordedRequest &req) -> MockResponse {
+    if (req.path == QLatin1String("/getTicket")) {
+      return jsonOk(QJsonObject{
+          {QStringLiteral("software"), QStringLiteral("PaleoLithofacies")},
+          {QStringLiteral("softwareVersion"), QStringLiteral("1.0.0")},
+          {QStringLiteral("domain"), QStringLiteral("http://127.0.0.1:%1").arg(portRef)},
+          {QStringLiteral("ticket"), QStringLiteral("tk-mp")},
+      });
+    }
+    if (req.path == QLatin1String("/exchange/getMultipartlargefile")) {
+      return jsonOk(QJsonObject{
+          {QStringLiteral("id"), QStringLiteral("mp-resume")},
+          {QStringLiteral("isMerge"), false},
+          {QStringLiteral("parts"), QJsonArray{
+              QJsonObject{{QStringLiteral("partNumber"), 1}, {QStringLiteral("uploaded"), true}},
+              QJsonObject{{QStringLiteral("partNumber"), 2}, {QStringLiteral("uploaded"), false}},
+              QJsonObject{{QStringLiteral("partNumber"), 3}, {QStringLiteral("uploaded"), false}},
+          }}});
+    }
+    if (req.path == QLatin1String("/exchange/multipartUploadlargefile")) {
+      const QByteArray b = req.body;
+      const int pPos = b.indexOf("name=\"partNumber\"\r\n\r\n");
+      const int pEnd = b.indexOf("\r\n", pPos + 21);
+      const int partNo = b.mid(pPos + 21, pEnd - (pPos + 21)).trimmed().toInt();
+      const int dPos = b.indexOf("\r\n\r\n", b.indexOf("name=\"partData\""));
+      const int dEnd = b.lastIndexOf("\r\n--");
+      receivedParts.insert(partNo, b.mid(dPos + 4, dEnd - (dPos + 4)));
+      return jsonOk(QJsonValue(true));
+    }
+    if (req.path == QLatin1String("/exchange/mergeChunkedfiles")) {
+      merged = true;
+      return jsonOk(QJsonValue(true));
+    }
+    return {404, "text/plain", "not found"};
+  });
+  QVERIFY(server.start());
+  portRef = server.port();
+
+  QTemporaryDir tmp;
+  QVERIFY(tmp.isValid());
+  const QString path = tmp.filePath(QStringLiteral("vol.sgy"));
+  QFile f(path);
+  QVERIFY(f.open(QIODevice::WriteOnly));
+  QCOMPARE(f.write(expected), qint64(expected.size()));
+  f.close();
+
+  VdbGateway gw;
+  gw.applySettings(makeSettings(server.port()));
+  VdbMultipartState state;
+  QVERIFY(!gw.multipartState(QStringLiteral("vol.sgy"), expected.size(), chunk, QStringLiteral("mp-resume"), &state).has());
+  QCOMPARE(state.fileId, QStringLiteral("mp-resume"));
+  // 断点续传：跳过已上传的第 1 片，流式上传第 2、3 片
+  receivedParts.insert(1, expected.mid(0, chunk));
+  for (const auto &p : state.parts) {
+    if (p.uploaded) continue;
+    const qint64 off = qint64(p.partNumber - 1) * chunk;
+    const qint64 len = qMin(qint64(chunk), qint64(expected.size()) - off);
+    QVERIFY(!gw.uploadPart(state.fileId, p.partNumber, path, off, len).has());
+  }
+  QVERIFY(!gw.mergeChunks(state.fileId).has());
+  QVERIFY(merged);
+  QCOMPARE(receivedParts.size(), 3);
+  const QByteArray assembled = receivedParts.value(1) + receivedParts.value(2) + receivedParts.value(3);
+  QCOMPARE(assembled, expected);
 }
 
 QTEST_MAIN(TestVdbWireQueryV28)

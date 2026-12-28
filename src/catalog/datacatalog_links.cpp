@@ -1,5 +1,6 @@
 // 层：数据
 #include "datacatalog.h"
+#include "catalogindex.h"
 #include "catalogresult_internal.h"
 #include "../metadata/storeerrors_internal.h"
 
@@ -113,7 +114,7 @@ paleo::VoidResult DataCatalog::addLinkResult(const EntityAssetLink &l)
   // 主关联——同角色旧主关联（例如同井同角色的旧版本资产）降级为非主。
   QVector<int> demotedRows;
   if (stored.isPrimary && !stored.unresolved)
-    for (int i : m_idx.linkRowsForEntity(stored.entityId)) // D5.1 O(命中集)
+    for (int i : m_idx->linkRowsForEntity(stored.entityId)) // D5.1 O(命中集)
       if (i != m_links.size() - 1 && m_links[i].isPrimary && !m_links[i].unresolved &&
           m_links[i].entityType == stored.entityType &&
           m_links[i].entityId == stored.entityId &&
@@ -128,7 +129,7 @@ paleo::VoidResult DataCatalog::addLinkResult(const EntityAssetLink &l)
   QString saveError;
   if (save(&saveError))
   {
-    m_idx.linkAdded(m_links.size() - 1, m_links.last()); // D5.2：纯追加——旧主关联
+    m_idx->linkAdded(m_links.size() - 1, m_links.last()); // D5.2：纯追加——旧主关联
     CatalogOp op;                                         // 只降标志，邻接键不变
     op.kind = CatalogOp::Kind::AddLink;
     op.link = l; // 重放走同一 addLink（诊断/降级在目标 catalog 上重算）
@@ -138,7 +139,7 @@ paleo::VoidResult DataCatalog::addLinkResult(const EntityAssetLink &l)
   for (int i : demotedRows)
     m_links[i].isPrimary = true;
   m_links.removeLast();
-  m_idx.linksMutated(m_links);
+  m_idx->linksMutated(m_links);
   return saveWriteFailure(saveError, context);
 }
 
@@ -209,13 +210,13 @@ paleo::VoidResult DataCatalog::updateLinkResult(int index, const EntityAssetLink
       }
   QString saveError;
   if (save(&saveError)) {
-    m_idx.linksMutated(m_links);
+    m_idx->linksMutated(m_links);
     CatalogOp op; op.kind = CatalogOp::Kind::UpdateLink; op.index = index; op.link = link;
     recordOp(std::move(op));
     return paleo::catalog_detail::catalogOk();
   }
   m_links = previous;
-  m_idx.linksMutated(m_links);
+  m_idx->linksMutated(m_links);
   return saveWriteFailure(saveError, context);
 }
 
@@ -258,7 +259,7 @@ bool DataCatalog::attachLink(int index, const QString &entityId, QString *error)
   // sectionworkbench 快照恢复、mapping logVersion 都读 isPrimary——挂接
   // 换主会让这些面静默漂移（快照恢复直接拒绝），故收口。
   bool hasExistingPrimary = false;
-  for (int i : m_idx.linkRowsForEntity(entityId)) // D5.1 O(命中集)
+  for (int i : m_idx->linkRowsForEntity(entityId)) // D5.1 O(命中集)
     if (i != index && m_links[i].isPrimary && !m_links[i].unresolved &&
         m_links[i].entityType == l.entityType && m_links[i].entityId == entityId &&
         m_links[i].role == l.role)
@@ -267,7 +268,7 @@ bool DataCatalog::attachLink(int index, const QString &entityId, QString *error)
   m_dirtyLinkOrds.insert(index);
   if (save(error))
   {
-    m_idx.linksMutated(m_links); // entityId 获值——entity 邻接变化
+    m_idx->linksMutated(m_links); // entityId 获值——entity 邻接变化
     CatalogOp op;
     op.kind = CatalogOp::Kind::AttachLink;
     op.index = index;
@@ -276,7 +277,7 @@ bool DataCatalog::attachLink(int index, const QString &entityId, QString *error)
     return true;
   }
   m_links[index] = previousLink;
-  m_idx.linksMutated(m_links);
+  m_idx->linksMutated(m_links);
   return false;
 }
 
@@ -307,7 +308,7 @@ bool DataCatalog::setLinkUnresolved(int index, QString *error)
   m_dirtyLinkOrds.insert(index);
   if (save(error))
   {
-    m_idx.linksMutated(m_links); // entityId 被清空——entity 邻接变化
+    m_idx->linksMutated(m_links); // entityId 被清空——entity 邻接变化
     CatalogOp op;
     op.kind = CatalogOp::Kind::SetLinkUnresolved;
     op.index = index;
@@ -315,7 +316,7 @@ bool DataCatalog::setLinkUnresolved(int index, QString *error)
     return true;
   }
   m_links[index] = previousLink;
-  m_idx.linksMutated(m_links);
+  m_idx->linksMutated(m_links);
   return false;
 }
 
@@ -343,7 +344,7 @@ bool DataCatalog::setLinkPrimary(int index, QString *error)
   // 这一条主关联——同井同角色的旧版本资产降级为非主，不复制字节。
   // 行集是提升前的快照——index 行本就在 entity 行集里，须显式排除。
   QVector<int> demotedRows;
-  for (int i : m_idx.linkRowsForEntity(l.entityId)) // D5.1 O(命中集)
+  for (int i : m_idx->linkRowsForEntity(l.entityId)) // D5.1 O(命中集)
     if (i != index && m_links[i].isPrimary && !m_links[i].unresolved &&
         m_links[i].entityType == l.entityType && m_links[i].entityId == l.entityId &&
         m_links[i].role == l.role)
@@ -366,7 +367,7 @@ bool DataCatalog::setLinkPrimary(int index, QString *error)
   m_links[index] = previousLink;
   for (int i : demotedRows)
     m_links[i].isPrimary = true;
-  m_idx.linksMutated(m_links);
+  m_idx->linksMutated(m_links);
   return false;
 }
 bool DataCatalog::clearLinkPrimary(int index, QString *error)
@@ -445,7 +446,7 @@ QVector<EntityAssetLink> DataCatalog::linksForEntity(const QString &entityId) co
   if (entityId.isEmpty())
     return {};
   QVector<EntityAssetLink> out;
-  const QVector<int> rows = m_idx.linkRowsForEntity(entityId); // D5.1（行升序）
+  const QVector<int> rows = m_idx->linkRowsForEntity(entityId); // D5.1（行升序）
   out.reserve(rows.size());
   for (int r : rows)
     out.append(m_links.at(r));
@@ -475,7 +476,7 @@ QVector<EntityAssetLink> DataCatalog::linksForAsset(const QString &assetId) cons
   if (!noteRead("linksForAsset"))
     return {};
   QVector<EntityAssetLink> out;
-  const QVector<int> rows = m_idx.linkRowsForAsset(assetId); // D5.1（行升序）
+  const QVector<int> rows = m_idx->linkRowsForAsset(assetId); // D5.1（行升序）
   out.reserve(rows.size());
   for (int r : rows)
     out.append(m_links.at(r));

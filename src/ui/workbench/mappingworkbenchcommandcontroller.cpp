@@ -36,9 +36,9 @@
 #include <QCoreApplication>
 #include <QDialog>
 #include <QDockWidget>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QHash>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QPointer>
 #include <QStatusBar>
 #include <QStringList>
@@ -507,7 +507,7 @@ WbCmdStep runWorkbenchLifecycleFamily(const CommandContext &d,
       }
     }
   } else if (action == "import") {
-    const auto path = QFileDialog::getOpenFileName(
+    const auto path = PaleoFileDialog::getOpenFileName(
         d.dialogParent, WorkbenchText::tr("导入局部米制约束线"), QString(),
         WorkbenchText::tr("矢量文件 (*.gpkg *.geojson *.json *.shp)"));
     if (path.isEmpty())
@@ -524,11 +524,13 @@ WbCmdStep runWorkbenchLifecycleFamily(const CommandContext &d,
     // constraintimport 的 QObject::tr 上下文、与本文件的 PaleoMainWindow::tr
     // 上下文不同，启用翻译后两者不再保持子串包含关系，对话框会静默失配不弹。
     if (!ok && failure == paleo::ConstraintImportFailure::RoleUndetermined) {
-      const QString choice = QInputDialog::getItem(
+      const auto picked = PaleoPrompt::getItem(
           d.dialogParent, WorkbenchText::tr("约束线类型"), WorkbenchText::tr("无法自动判断，请选择约束线类型："),
-          {WorkbenchText::tr("方向线"), WorkbenchText::tr("打断线")}, 0, false, &ok);
+          {WorkbenchText::tr("方向线"), WorkbenchText::tr("打断线")});
+      ok = picked.has_value();
       if (!ok)
         return WbCmdStep::Return;
+      const QString choice = *picked;
       // C-W4：角色选择也是模态边界——返回后同样复核再导入。
       if (!postModalUsable(d, action, &error)) {
         ok = false;

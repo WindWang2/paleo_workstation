@@ -29,6 +29,7 @@ namespace UiBridgeIds {
 inline constexpr const char *kDataPageHost = "paleo.ui.dataPageHost";
 inline constexpr const char *kSeismicDisplayHost = "paleo.ui.seismicDisplayHost";
 inline constexpr const char *kMappingHost = "paleo.ui.mappingHost";
+inline constexpr const char *kStratigraphySaveParticipant = "paleo.stratigraphy.saveParticipant";
 } // namespace UiBridgeIds
 
 // View-layer host contract (v3, WORKBENCH_SHELL_PLAN.md §5) exposed by PaleoMainWindow

@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 #include "../../services/datagraph.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QCoreApplication>
 #include <QGraphicsObject>
 #include <QGraphicsSceneMouseEvent>

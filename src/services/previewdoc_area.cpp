@@ -3,6 +3,14 @@
 #include "areawellchart.h"
 #include "../io/areamodel.h"
 #include "../domain/wellcompositemodel.h"
+#include "../domain/wellrecords.h"
+#include "../io/vdbgeologyrecords.h"
+#include "../io/vdbpropertyrecords.h"
+#include "../io/wellfileread.h"
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <paleo_data/service.h>
 #include <QFileInfo>
 #include <QHash>
@@ -198,4 +206,130 @@ bool PreviewDocService::wellCompositeForWell(const QString &areaPath, qlonglong 
     if(error)*error=QString::fromUtf8(detail);return false;
   }
   return readAreaWellChart(service,wellId,*out,error,{});
+}
+
+paleo::Result<DeviationTable> PreviewDocService::deviationAt(const QString &absPath) {
+  return readDeviation(absPath);
+}
+
+VdbPropertyTablePreview PreviewDocService::vdbPropertyTableAt(const QString &absPath,
+                                                              const QString &typeCode) {
+  VdbPropertyTablePreview out;
+  const auto res = paleo::io::vdbprops::readPropertyTableFile(absPath, typeCode);
+  if (!res) { out.error = res.message(); return out; }
+  const auto &t = res.value();
+  out.ok = true;
+  out.typeCode = t.typeCode;
+  out.title = t.title;
+  out.wellName = t.wellName;
+  out.schemaSource = t.schemaSource;
+  out.columns = t.columns;
+  out.rows = t.rows;
+  out.categoryCol = t.categoryCol;
+  out.topDepthCol = t.topDepthCol;
+  out.bottomDepthCol = t.bottomDepthCol;
+  return out;
+}
+
+WaveletPreview PreviewDocService::waveletPreviewAt(const QString &absPath) {
+  WaveletPreview out;
+  QFile f(absPath);
+  if (!f.open(QIODevice::ReadOnly)) { out.error = f.errorString(); return out; }
+  QJsonParseError pe;
+  const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &pe);
+  if (pe.error != QJsonParseError::NoError || !doc.isObject()) {
+    out.error = QStringLiteral("子波 JSON 格式无效：%1").arg(pe.errorString());
+    return out;
+  }
+  const QJsonObject o = doc.object();
+  out.name = o.value(QLatin1String("name")).toString(QFileInfo(absPath).completeBaseName());
+  out.sampleIntervalMs = o.value(QLatin1String("sampleIntervalMs")).toDouble(0.0);
+  out.t0Ms = o.value(QLatin1String("t0Ms")).toDouble(0.0);
+  out.amplitudeScale = o.value(QLatin1String("amplitudeScale")).toDouble(0.0);
+  const QJsonArray arr = o.value(QLatin1String("samples")).toArray();
+  if (out.sampleIntervalMs <= 0.0 || arr.isEmpty()) {
+    out.error = QStringLiteral("子波缺少合法的 sampleIntervalMs 或 samples");
+    return out;
+  }
+  out.samples.reserve(arr.size());
+  out.timesMs.reserve(arr.size());
+  double peak = 0.0;
+  for (int i = 0; i < arr.size(); ++i) {
+    const double s = arr[i].toDouble(0.0);
+    out.samples.append(s);
+    out.timesMs.append(out.t0Ms + i * out.sampleIntervalMs);
+    peak = qMax(peak, std::abs(s));
+  }
+  out.peakAmplitude = peak;
+  // 计算幅度谱（零填充 DFT，子波长度通常 21..512，毫秒级返回）
+  int nFft = 256;
+  while (nFft < out.samples.size() && nFft < 2048) nFft *= 2;
+  const int half = nFft / 2;
+  const double df = 1000.0 / (nFft * out.sampleIntervalMs);
+  constexpr double kTwoPi = 6.28318530717958647692;
+  double maxAmp = 0.0;
+  double domFreq = 0.0;
+  out.freqsHz.reserve(half + 1);
+  out.amplitudes.reserve(half + 1);
+  for (int k = 0; k <= half; ++k) {
+    double re = 0.0, im = 0.0;
+    const double step = -kTwoPi * double(k) / double(nFft);
+    for (int n = 0; n < out.samples.size(); ++n) {
+      const double ang = step * n;
+      re += out.samples[n] * std::cos(ang);
+      im += out.samples[n] * std::sin(ang);
+    }
+    const double mag = std::hypot(re, im);
+    const double freq = k * df;
+    out.freqsHz.append(freq);
+    out.amplitudes.append(mag);
+    if (mag > maxAmp) { maxAmp = mag; domFreq = freq; }
+  }
+  out.dominantFreqHz = domFreq;
+  if (maxAmp > 0.0) {
+    for (double &a : out.amplitudes) a /= maxAmp;
+  }
+  for (auto it = o.begin(); it != o.end(); ++it) {
+    if (it.key() == QLatin1String("samples")) continue;
+    out.metaLines.append(QStringLiteral("%1: %2").arg(it.key(), it.value().toVariant().toString()));
+  }
+  out.ok = true;
+  return out;
+}
+
+FaultSummaryPreview PreviewDocService::faultSummaryAt(const QString &absPath,
+                                                      const QString &typeCode) {
+  FaultSummaryPreview out;
+  QFile f(absPath);
+  if (!f.open(QIODevice::ReadOnly)) { out.error = f.errorString(); return out; }
+  const QByteArray raw = f.readAll();
+  const QString effectiveCode = typeCode.isEmpty() ? QStringLiteral("VDB_302") : typeCode;
+  const auto parsed = paleo::io::vdbgeo::parseVdbFaultJson(effectiveCode, raw);
+  if (parsed) {
+    const auto &faults = parsed.value();
+    out.ok = true;
+    out.typeCode = effectiveCode;
+    const bool isDepth = faults.first().verticalDomain == paleo::fault::VerticalDomain::Depth;
+    out.verticalDomainLabel = isDepth ? QStringLiteral("深度域") : QStringLiteral("时间域 TWT");
+    out.zUnit = faults.first().zUnit;
+    out.faultCount = faults.size();
+    for (const auto &fl : faults) {
+      out.stickCount += fl.sticks.size();
+      out.pointCount += fl.pointCount;
+      for (const auto &st : fl.sticks) {
+        double zLo = std::numeric_limits<double>::max(), zHi = std::numeric_limits<double>::lowest();
+        for (const auto &pt : st.points) { zLo = std::min(zLo, pt.z); zHi = std::max(zHi, pt.z); }
+        out.rows.append({fl.faultName, st.surveyOrLine.isEmpty() ? fl.surveyOrLine : st.surveyOrLine,
+                         st.stickId, out.verticalDomainLabel,
+                         QString::number(st.points.size()),
+                         st.points.isEmpty() ? QString()
+                                             : QStringLiteral("%1–%2 %3").arg(QString::number(zLo, 'f', 1),
+                                                                              QString::number(zHi, 'f', 1),
+                                                                              out.zUnit)});
+      }
+    }
+    return out;
+  }
+  out.error = parsed.message();
+  return out;
 }

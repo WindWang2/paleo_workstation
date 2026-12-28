@@ -1,6 +1,6 @@
 // 层：视图
 #include "datalist_navspec_internal.h"
-#include "../../catalog/datacatalog.h"
+#include "../../catalog/datacatalog_api.h"
 #include "../../catalog/catalogroles.h"
 #include "../../services/previewdoc.h"
 
@@ -26,8 +26,8 @@ void DataListPanel::describeWellAssetNode(NavNodeSpec &node, const CatalogAsset 
     // 旧工程不补扫文件：缺少入库摘要时保留原显示，避免树刷新触发整文件解析。
     node.text0 = tr("%1 · %2 (%3)").arg(asset.displayName, kind, role);
     node.text1 = tr("%1 · %2").arg(kind, asset.displayName);
-    if (m_doc && m_doc->catalog()) {
-      const auto version = m_doc->catalog()->currentVersion(asset.id);
+    if (m_doc && m_doc->catalogQuery()) {
+      const auto version = m_doc->catalogQuery()->currentVersion(asset.id);
       const QStringList curves = version.extra.value(QStringLiteral("logCurves")).toStringList();
       if (!curves.isEmpty()) {
         node.text0 = tr("%1 · 测井数据 · %2条曲线").arg(asset.displayName).arg(curves.size());

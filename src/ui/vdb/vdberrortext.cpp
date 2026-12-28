@@ -69,6 +69,34 @@ QString vdbUploadDatasetName(const QString &typeCode) {
   else if (typeCode == QLatin1String("VDB_4")) text = QT_TRANSLATE_NOOP("VdbErrorText", "井斜");
   else if (typeCode == QLatin1String("VDB_16")) text = QT_TRANSLATE_NOOP("VdbErrorText", "时深");
   else if (typeCode == QLatin1String("VDB_5")) text = QT_TRANSLATE_NOOP("VdbErrorText", "测井");
+  else if (typeCode == QLatin1String("VDB_6")) text = QT_TRANSLATE_NOOP("VdbErrorText", "井壁取心");
+  else if (typeCode == QLatin1String("VDB_7")) text = QT_TRANSLATE_NOOP("VdbErrorText", "取心信息");
+  else if (typeCode == QLatin1String("VDB_8")) text = QT_TRANSLATE_NOOP("VdbErrorText", "测井解释");
+  else if (typeCode == QLatin1String("VDB_10")) text = QT_TRANSLATE_NOOP("VdbErrorText", "录井解释");
+  else if (typeCode == QLatin1String("VDB_11")) text = QT_TRANSLATE_NOOP("VdbErrorText", "岩心物性分析");
+  else if (typeCode == QLatin1String("VDB_15")) text = QT_TRANSLATE_NOOP("VdbErrorText", "岩性剖面");
+  else if (typeCode == QLatin1String("VDB_17")) text = QT_TRANSLATE_NOOP("VdbErrorText", "单井相");
+  else if (typeCode == QLatin1String("VDB_18")) text = QT_TRANSLATE_NOOP("VdbErrorText", "岩屑录井");
+  else if (typeCode == QLatin1String("VDB_301")) text = QT_TRANSLATE_NOOP("VdbErrorText", "断层(时间3D)");
+  else if (typeCode == QLatin1String("VDB_302")) text = QT_TRANSLATE_NOOP("VdbErrorText", "断层(深度3D)");
+  else if (typeCode == QLatin1String("VDB_303")) text = QT_TRANSLATE_NOOP("VdbErrorText", "断层(时间2D)");
+  else if (typeCode == QLatin1String("VDB_304")) text = QT_TRANSLATE_NOOP("VdbErrorText", "断层(深度2D)");
+  else if (typeCode == QLatin1String("VDB_305")) text = QT_TRANSLATE_NOOP("VdbErrorText", "层位网格(时间)");
+  else if (typeCode == QLatin1String("VDB_306")) text = QT_TRANSLATE_NOOP("VdbErrorText", "层位网格(深度)");
+  else if (typeCode == QLatin1String("VDB_308")) text = QT_TRANSLATE_NOOP("VdbErrorText", "断层多边形");
+  else if (typeCode == QLatin1String("VDB_313")) text = QT_TRANSLATE_NOOP("VdbErrorText", "解释层位(时间3D)");
+  else if (typeCode == QLatin1String("VDB_314")) text = QT_TRANSLATE_NOOP("VdbErrorText", "解释层位(深度3D)");
+  else if (typeCode == QLatin1String("VDB_315")) text = QT_TRANSLATE_NOOP("VdbErrorText", "解释层位(时间2D)");
+  else if (typeCode == QLatin1String("VDB_316")) text = QT_TRANSLATE_NOOP("VdbErrorText", "解释层位(深度2D)");
+  else if (typeCode == QLatin1String("VDB_2034")) text = QT_TRANSLATE_NOOP("VdbErrorText", "压汞毛管压力");
+  else if (typeCode == QLatin1String("VDB_2067")) text = QT_TRANSLATE_NOOP("VdbErrorText", "地震数据体3D");
+  else if (typeCode == QLatin1String("VDB_2201")) text = QT_TRANSLATE_NOOP("VdbErrorText", "地震数据");
+  else if (typeCode == QLatin1String("VDB_2205")) text = QT_TRANSLATE_NOOP("VdbErrorText", "岩性");
+  else if (typeCode == QLatin1String("VDB_2206")) text = QT_TRANSLATE_NOOP("VdbErrorText", "油水解释");
+  else if (typeCode == QLatin1String("VDB_2208")) text = QT_TRANSLATE_NOOP("VdbErrorText", "断层多边形-解释体");
+  else if (typeCode == QLatin1String("VDB_2216")) text = QT_TRANSLATE_NOOP("VdbErrorText", "原油性质");
+  else if (typeCode == QLatin1String("VDB_2217")) text = QT_TRANSLATE_NOOP("VdbErrorText", "地震子波");
+  else if (typeCode == QLatin1String("VDB_2268")) text = QT_TRANSLATE_NOOP("VdbErrorText", "地震子波1026");
   return text ? QCoreApplication::translate("VdbErrorText", text) : typeCode;
 }
 }

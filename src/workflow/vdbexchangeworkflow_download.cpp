@@ -2,6 +2,8 @@
 #include "vdbexchangeworkflow.h"
 
 #include "../io/lasparser.h"
+#include "../io/vdbgeologyrecords.h"
+#include "../io/vdbpropertyrecords.h"
 #include "../io/vdbwellrecords.h"
 #include "../services/paleotaskservice.h"
 #include "../services/projectdata.h"
@@ -16,11 +18,14 @@
 #include <QJsonDocument>
 #include <QJsonParseError>
 #include <QMetaObject>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QSet>
 #include <QTemporaryDir>
 #include <QVariantMap>
 
 #include <algorithm>
+#include <atomic>
 
 namespace paleo::vdb {
 namespace {
@@ -36,6 +41,13 @@ QString importType(const QString &code) {
   if (code == "VDB_4") return "well_deviation";
   if (code == "VDB_16") return "time_depth";
   if (code == "VDB_5") return "well_log";
+  if (paleo::io::vdbprops::isVdbWellPropertyCode(code)) return "vdb_table";
+  if (paleo::io::vdbgeo::isVdbHorizonCode(code) || paleo::io::vdbgeo::isVdbHorizonGridCode(code))
+    return "horizon";
+  if (paleo::io::vdbgeo::isVdbFaultCode(code)) return "fault";
+  if (paleo::io::vdbgeo::isVdbFaultPolygonCode(code)) return "geojson";
+  if (paleo::io::vdbgeo::isVdbSeismicCode(code)) return "seismic";
+  if (paleo::io::vdbgeo::isVdbWaveletCode(code)) return "wavelet";
   return {};
 }
 
@@ -63,20 +75,20 @@ bool convertRecords(const QString &code, const QVector<VdbWireRecord> &records,
                     const QString &source, const QString &destination,
                     QByteArray *table, QString *error, QString *tableCrs = nullptr) {
   QStringList rejected;
+  // 选了目标坐标系就换算；resource.crs 先归一（支持纯数字/EPSG:/WKT1）。
+  const QString targetCrs = normalizeVdbCrs(destination);
   if (code == "VDB_1") {
     QVector<WellHeadRow> rows; wellHeadRows(records, &rows, &rejected);
-    // 选了目标坐标系就换算，来源逐行判定在 io 的重载里（行自己的声明 → 经纬度按 EPSG:4326 → 资源行的
-    // 坐标系）；只在这一步看 destination：资源行没带坐标系不能成为“不换算”的理由。
-    if (destination.isEmpty()) {
+    if (targetCrs.isEmpty()) {
       *table = wellHeadTable(rows);
-      if (tableCrs) *tableCrs = commonSourceCrs(rows, source);
+      if (tableCrs) *tableCrs = commonSourceCrs(rows, normalizeVdbCrs(source));
     } else {
-      const paleo::VoidResult converted = wellHeadTable(rows, source, destination, table);
+      const paleo::VoidResult converted = wellHeadTable(rows, normalizeVdbCrs(source), targetCrs, table);
       if (!converted) {
         if (error) *error = converted.message();
         return false;
       }
-      if (tableCrs) *tableCrs = destination; // 换算过了：表里的坐标是目标坐标系的
+      if (tableCrs) *tableCrs = targetCrs; // 换算过了：表里的坐标是目标坐标系的
     }
   } else if (code == "VDB_3") {
     QVector<StratigraphyRow> rows; stratigraphyRows(records, &rows, &rejected); *table = stratigraphyTable(rows);
@@ -103,17 +115,16 @@ bool writeFile(const QString &path, const QByteArray &bytes, QString *error) {
   return true;
 }
 
-QString normalizeCrsCode(const QString &crs) {
-  const QString trimmed = crs.trimmed();
-  if (trimmed.isEmpty()) return {};
-  bool digits = true;
-  for (const QChar c : trimmed) {
-    if (!c.isDigit()) { digits = false; break; }
-  }
-  return digits ? QStringLiteral("EPSG:") + trimmed : trimmed;
-}
-
 QString formatPreviewPayload(const QString &typeCode, const QString &path, QString *error) {
+  const QFileInfo fi(path);
+  if (paleo::io::vdbgeo::isVdbSeismicCode(typeCode) ||
+      fi.suffix().compare(QLatin1String("sgy"), Qt::CaseInsensitive) == 0 ||
+      fi.suffix().compare(QLatin1String("segy"), Qt::CaseInsensitive) == 0) {
+    return QStringLiteral("[SEG-Y 二进制地震数据体]\n文件：%1\n大小：%2 字节\n数据集：%3\n提示：二进制体文件已跳过文本格式化预览，下载导入后可在地震剖面/三维视口查看。")
+        .arg(fi.fileName())
+        .arg(fi.size())
+        .arg(typeCode);
+  }
   QFile file(path);
   if (!file.open(QIODevice::ReadOnly)) {
     if (error) *error = file.errorString();
@@ -144,9 +155,13 @@ QString safeStem(const QString &name) {
 
 struct FetchOps {
   std::function<VdbError(const QString &, const QString &, VdbDownloadReceipt *)> download;
+  std::function<VdbError(VdbGateway &, const QString &, const QString &, VdbDownloadReceipt *)> downloadWith;
+  std::function<void(int, int, const std::function<void(int, VdbGateway &)> &)> parallelDownload;
   std::function<bool(const QString &, const QString &, QVector<VdbWireRecord> *, QString *)> decode;
   std::function<VdbError(const QStringList &, QVector<VdbExchangeStatus> *)> statuses;
   std::function<void(const QString &, VdbTransferStage, const QString &, const QString &)> publish;
+  std::function<void(const QString &, VdbBatchPhase, const QString &)> batchPhase;
+  std::function<void(const QString &, qint64, qint64)> batchBytes;
 };
 
 bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QString &rawPath,
@@ -155,9 +170,11 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
                    VdbStagedFile *staged, QString *errorType, QString *errorText) {
   staged->resource = resource;
   ops.publish(resource.resourceId, VdbTransferStage::Downloading, {}, {});
+  if (ops.batchPhase) ops.batchPhase(resource.resourceId, VdbBatchPhase::Transferring, {});
   staged->receipt = {};
   VdbError error = ops.download(fileId, rawPath, &staged->receipt);
   if (error.has()) { *errorType = vdbErrorTypeName(error.kind); *errorText = error.message; return false; }
+  if (ops.batchBytes) ops.batchBytes(resource.resourceId, staged->receipt.bytes, staged->receipt.bytes);
   context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "下载 %1")).arg(resource.resourceName), staged->receipt.bytes, staged->receipt.bytes);
   if (context.cancelled && context.cancelled()) {
     *errorType = "Cancelled"; *errorText = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "已取消")); return false;
@@ -171,6 +188,67 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
       *errorType = "Conversion"; *errorText = headerError; return false;
     }
     if (staged->wellName.isEmpty()) staged->wellName = resource.resourceName;
+    return true;
+  }
+  if (paleo::io::vdbgeo::isVdbSeismicCode(resource.typeCode)) {
+    staged->path = rawPath; staged->importType = "seismic";
+    return true;
+  }
+  if (paleo::io::vdbprops::isVdbWellPropertyCode(resource.typeCode)) {
+    const auto parsed = paleo::io::vdbprops::readPropertyTableFile(rawPath, resource.typeCode);
+    if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }
+    staged->wellName = parsed.value().wellName;
+    staged->path = rawPath; staged->importType = "vdb_table";
+    return true;
+  }
+  if (paleo::io::vdbgeo::isVdbFaultCode(resource.typeCode)) {
+    QFile rf(rawPath);
+    if (!rf.open(QIODevice::ReadOnly)) { *errorType = "LocalFile"; *errorText = rf.errorString(); return false; }
+    const auto parsed = paleo::io::vdbgeo::parseVdbFaultJson(resource.typeCode, rf.readAll());
+    if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }
+    staged->path = rawPath; staged->importType = "fault";
+    return true;
+  }
+  if (paleo::io::vdbgeo::isVdbFaultPolygonCode(resource.typeCode)) {
+    QFile rf(rawPath);
+    if (!rf.open(QIODevice::ReadOnly)) { *errorType = "LocalFile"; *errorText = rf.errorString(); return false; }
+    const auto parsed = paleo::io::vdbgeo::parseVdbFaultPolygonJson(resource.typeCode, rf.readAll());
+    if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }
+    const auto gj = paleo::io::vdbgeo::faultPolygonsToGeoJson(parsed.value(), true);
+    if (!gj) { *errorType = "Conversion"; *errorText = gj.message(); return false; }
+    const QString gjPath = tablePath + QStringLiteral(".geojson");
+    QString werr;
+    if (!writeFile(gjPath, gj.value(), &werr)) { *errorType = "LocalFile"; *errorText = werr; return false; }
+    staged->path = gjPath; staged->importType = "geojson";
+    return true;
+  }
+  if (paleo::io::vdbgeo::isVdbHorizonCode(resource.typeCode)) {
+    QFile rf(rawPath);
+    if (!rf.open(QIODevice::ReadOnly)) { *errorType = "LocalFile"; *errorText = rf.errorString(); return false; }
+    const auto parsed = paleo::io::vdbgeo::parseVdbHorizonJson(resource.typeCode, rf.readAll());
+    if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }
+    QString werr;
+    if (!writeFile(tablePath, paleo::io::vdbgeo::horizonToScatterText(parsed.value()), &werr)) {
+      *errorType = "LocalFile"; *errorText = werr; return false;
+    }
+    staged->path = tablePath; staged->importType = "horizon";
+    return true;
+  }
+  if (paleo::io::vdbgeo::isVdbHorizonGridCode(resource.typeCode)) {
+    QFile rf(rawPath);
+    if (!rf.open(QIODevice::ReadOnly)) { *errorType = "LocalFile"; *errorText = rf.errorString(); return false; }
+    const auto parsed = paleo::io::vdbgeo::parseVdbHorizonGridJson(resource.typeCode, rf.readAll());
+    if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }
+    const QString csvPath = tablePath + QStringLiteral(".csv");
+    QString werr;
+    if (!writeFile(csvPath, paleo::io::vdbgeo::horizonGridToCsv(parsed.value()), &werr)) {
+      *errorType = "LocalFile"; *errorText = werr; return false;
+    }
+    staged->path = csvPath; staged->importType = "horizon";
+    return true;
+  }
+  if (paleo::io::vdbgeo::isVdbWaveletCode(resource.typeCode)) {
+    staged->path = rawPath; staged->importType = "wavelet";
     return true;
   }
   QVector<VdbWireRecord> records; QString decodeError;
@@ -204,6 +282,7 @@ template <class Job> struct DownloadState {
   std::function<void(const QString &, VdbTransferStage, const QString &, const QString &)> publish;
   std::function<void(const QString &, std::function<void(VdbTransferRecord &)>)> update;
   std::function<void(int, int, int, int, const QString &)> emitProgress;
+  std::function<void()> emitBatch;
 };
 
 template <class Job> void failDownload(DownloadState<Job> &state, const VdbResource &resource,
@@ -212,7 +291,9 @@ template <class Job> void failDownload(DownloadState<Job> &state, const VdbResou
   row.resourceId = resource.resourceId; row.transferId = state.job->transferIds.value(resource.resourceId);
   row.outcome = VdbDownloadOutcome::Failed; row.message = text; row.errorType = type; state.job->results.append(row);
   ++state.failed;
+  state.job->batch.setPhase(resource.resourceId, VdbBatchPhase::Failed, text);
   state.publish(resource.resourceId, VdbTransferStage::Failed, type, text);
+  if (state.emitBatch) state.emitBatch();
 }
 
 template <class Job> VdbError cancelRemaining(DownloadState<Job> &state) {
@@ -224,8 +305,10 @@ template <class Job> VdbError cancelRemaining(DownloadState<Job> &state) {
     VdbDownloadResult row;
     row.resourceId = resource.resourceId; row.transferId = state.job->transferIds.value(resource.resourceId);
     row.outcome = VdbDownloadOutcome::Cancelled; state.job->results.append(row);
+    state.job->batch.setPhase(resource.resourceId, VdbBatchPhase::Cancelled, {});
     state.publish(resource.resourceId, VdbTransferStage::Cancelled, {}, {});
   }
+  if (state.emitBatch) state.emitBatch();
   return {VdbErrorKind::Cancelled, text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "已取消"))};
 }
 
@@ -237,7 +320,11 @@ template <class Job> void requestConversions(DownloadState<Job> &state,
     context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "转换")), 0, state.job->request.resources.size());
     QVector<VdbResource> groupResources;
     groupResources.reserve(it.value().size());
-    for (const auto &id : it.value()) groupResources.append(state.resources.value(id));
+    for (const auto &id : it.value()) {
+      groupResources.append(state.resources.value(id));
+      state.job->batch.setPhase(id, VdbBatchPhase::Submitting, {});
+    }
+    if (state.emitBatch) state.emitBatch();
     QVector<VdbDownloadLog> requested;
     const auto error = request(it.key().second, it.key().first, groupResources, &requested);
     if (error.has()) {
@@ -247,11 +334,13 @@ template <class Job> void requestConversions(DownloadState<Job> &state,
     for (const auto &log : requested) {
       state.logs.insert(log.logId, log.resourceId);
       state.resourceLogs.insert(log.resourceId, log.logId);
+      state.job->batch.setPhase(log.resourceId, VdbBatchPhase::Converting, {});
       state.update(log.resourceId, [log](VdbTransferRecord &record) {
         record.uploadLogId = log.logId; record.conversionLogId = log.logId;
         record.stage = VdbTransferStage::Converting;
       });
     }
+    if (state.emitBatch) state.emitBatch();
   }
 }
 
@@ -285,6 +374,7 @@ template <class Job> void pollConversions(DownloadState<Job> &state,
     QHash<QString, VdbExchangeStatus> byLog;
     for (const auto &status : statuses) byLog.insert(status.logId, status);
     QStringList waiting;
+    QVector<VdbExchangeStatus> readyBatch;
     for (const auto &log : pending) {
       if (!byLog.contains(log)) { waiting.append(log); continue; }
       const auto status = byLog.value(log); const auto resource = state.resources.value(status.resourceId);
@@ -294,27 +384,61 @@ template <class Job> void pollConversions(DownloadState<Job> &state,
         continue;
       }
       if (status.state != VdbExchangeState::Success) { waiting.append(log); continue; }
-      const QString stem = QString::number(state.positions.value(resource.resourceId)) + "-" + safeStem(resource.resourceName);
-      const QString suffix = resource.typeCode == "VDB_5"
-          ? (QFileInfo(resource.resourceName).suffix().isEmpty() ? "las" : QFileInfo(resource.resourceName).suffix()) : "json";
-      const QString rawPath = state.job->staging->filePath(stem + "." + suffix);
-      const QString tablePath = state.job->staging->filePath(stem + ".dat");
-      VdbStagedFile staged; QString errorType, errorText;
-      if (!fetchAndStage(resource, status.fileId, rawPath, tablePath, resource.crs,
-                         state.job->request.crs, context, ops, &staged, &errorType, &errorText)) {
-        if (errorType == "Cancelled") return;
-        failDownload(state, resource, errorType, errorText); ++completed;
-        if (state.emitProgress) state.emitProgress(completed, total, state.succeeded, state.failed, resource.resourceName);
-        continue;
+      readyBatch.append(status);
+    }
+    if (!readyBatch.isEmpty()) {
+      QMutex batchMutex;
+      std::atomic_bool wasCancelled{false};
+      const auto downloadOne = [&](const VdbExchangeStatus &status, const FetchOps &itemOps) {
+        const auto resource = state.resources.value(status.resourceId);
+        const QString stem = QString::number(state.positions.value(resource.resourceId)) + "-" + safeStem(resource.resourceName);
+        const QString suffix = resource.typeCode == "VDB_5"
+            ? (QFileInfo(resource.resourceName).suffix().isEmpty() ? "las" : QFileInfo(resource.resourceName).suffix()) : "json";
+        const QString rawPath = state.job->staging->filePath(stem + "." + suffix);
+        const QString tablePath = state.job->staging->filePath(stem + ".dat");
+        VdbStagedFile staged; QString errorType, errorText;
+        if (!fetchAndStage(resource, status.fileId, rawPath, tablePath, resource.crs,
+                           state.job->request.crs, context, itemOps, &staged, &errorType, &errorText)) {
+          if (errorType == "Cancelled") { wasCancelled.store(true); return; }
+          QMutexLocker lock(&batchMutex);
+          failDownload(state, resource, errorType, errorText); ++completed;
+          if (state.emitProgress) state.emitProgress(completed, total, state.succeeded, state.failed, resource.resourceName);
+          return;
+        }
+        staged.transferId = state.job->transferIds.value(resource.resourceId);
+        int curCompleted = 0, curSucceeded = 0, curFailed = 0;
+        {
+          QMutexLocker lock(&batchMutex);
+          state.job->staged.append(staged);
+          ++state.succeeded; ++completed;
+          curCompleted = completed; curSucceeded = state.succeeded; curFailed = state.failed;
+        }
+        state.job->batch.setPhase(resource.resourceId, VdbBatchPhase::Importing,
+                                  text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "等待导入")));
+        state.update(resource.resourceId, [status, staged](VdbTransferRecord &record) {
+          record.fileId = status.fileId; record.sha256 = staged.receipt.sha256;
+          record.bytes = staged.receipt.bytes; record.stagingPath = staged.path;
+        });
+        if (state.emitProgress) state.emitProgress(curCompleted, total, curSucceeded, curFailed, resource.resourceName);
+        if (state.emitBatch) state.emitBatch();
+      };
+      const int workers = qMax(1, state.job->concurrency);
+      if (readyBatch.size() > 1 && workers > 1 && ops.parallelDownload) {
+        ops.parallelDownload(readyBatch.size(), workers, [&](int idx, VdbGateway &workerGateway) {
+          FetchOps itemOps = ops;
+          itemOps.download = [ops, &workerGateway](const QString &file, const QString &path, VdbDownloadReceipt *receipt) {
+            return ops.downloadWith(workerGateway, file, path, receipt);
+          };
+          downloadOne(readyBatch.at(idx), itemOps);
+        });
+      } else {
+        for (const auto &status : readyBatch) {
+          if (context.cancelled && context.cancelled()) { wasCancelled.store(true); break; }
+          downloadOne(status, ops);
+          if (wasCancelled.load()) break;
+        }
       }
-      staged.transferId = state.job->transferIds.value(resource.resourceId); state.job->staged.append(staged);
-      ++state.succeeded;
-      state.update(resource.resourceId, [status, staged](VdbTransferRecord &record) {
-        record.fileId = status.fileId; record.sha256 = staged.receipt.sha256;
-        record.bytes = staged.receipt.bytes; record.stagingPath = staged.path;
-      });
-      ++completed;
-      if (state.emitProgress) state.emitProgress(completed, total, state.succeeded, state.failed, resource.resourceName);
+      if (wasCancelled.load()) return;
     }
     context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "转换")), completed, total);
     pending = waiting; delayMs = qMin(delayMs * 2, 30000);
@@ -366,19 +490,34 @@ VdbError VdbExchangeWorkflow::runDownload(const std::shared_ptr<DownloadJob> &jo
       emit self->downloadProgress(jobId, completed, total, succeeded, failed, detail);
     }, Qt::QueuedConnection);
   };
-  const QString requestedCrs = normalizeCrsCode(job->request.crs);
-  auto request = [alive, &gateway, requestedCrs](const QString &bot, const QString &type,
-                                                 const QVector<VdbResource> &groupResources,
-                                                 QVector<VdbDownloadLog> *out) {
+  state.emitBatch = [alive, job, generation] {
+    if (!alive) return;
+    const VdbBatchProgressSnapshot snap = job->batch.snapshot();
+    QMetaObject::invokeMethod(alive.data(), [self = alive, generation, snap] {
+      if (self && self->m_projectGeneration == generation && !self->m_destroying)
+        emit self->downloadBatchProgress(snap);
+    }, Qt::QueuedConnection);
+  };
+  const QString requestedCrs = normalizeVdbCrs(job->request.crs);
+  QHash<QString, QString> crsCache;
+  auto request = [alive, &gateway, requestedCrs, &crsCache](const QString &bot, const QString &type,
+                                                           const QVector<VdbResource> &groupResources,
+                                                           QVector<VdbDownloadLog> *out) {
     if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
     QString effectiveCrs;
-    if (!groupResources.isEmpty() && groupResources.first().typeCode == QLatin1String("VDB_1"))
-      effectiveCrs = requestedCrs;
+    if (!groupResources.isEmpty() && groupResources.first().typeCode == QLatin1String("VDB_1") &&
+        !requestedCrs.isEmpty())
+      effectiveCrs = alive->resolveWireCrs(gateway, requestedCrs, &crsCache);
     return alive->requestDownloadWithCrs(gateway, bot, type, groupResources, effectiveCrs, out);
   };
   FetchOps ops{[alive, &gateway](const QString &file, const QString &path, VdbDownloadReceipt *receipt) {
                  if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
                  return alive->download(gateway, file, path, receipt); },
+               [alive](VdbGateway &workerGateway, const QString &file, const QString &path, VdbDownloadReceipt *receipt) {
+                 if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
+                 return alive->download(workerGateway, file, path, receipt); },
+               [job, context](int count, int workers, const std::function<void(int, VdbGateway &)> &fn) {
+                 runVdbParallelWorkers(count, workers, job->settings, context.cancelled, fn); },
                [alive](const QString &code, const QString &path, QVector<VdbWireRecord> *records, QString *error) {
                  if (!alive) return false;
                  const paleo::VoidResult decoded = alive->decodeRecords(code, path, records);
@@ -386,7 +525,15 @@ VdbError VdbExchangeWorkflow::runDownload(const std::shared_ptr<DownloadJob> &jo
                  return decoded.hasValue(); },
                [alive, &gateway](const QStringList &ids, QVector<VdbExchangeStatus> *out) {
                  if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
-                 return alive->statuses(gateway, ids, out); }, state.publish};
+                 return alive->statuses(gateway, ids, out); },
+               state.publish,
+               [job, &state](const QString &key, VdbBatchPhase phase, const QString &detail) {
+                 job->batch.setPhase(key, phase, detail);
+                 if (state.emitBatch) state.emitBatch();
+               },
+               [job](const QString &key, qint64 done, qint64 total) {
+                 job->batch.setTransferBytes(key, done, total);
+               }};
   if (context.cancelled && context.cancelled()) return cancelRemaining(state);
   requestConversions(state, request, context);
   if (context.cancelled && context.cancelled()) return cancelRemaining(state);
@@ -410,7 +557,9 @@ qint64 VdbExchangeWorkflow::previewDownloads(
   const auto files = std::make_shared<QVector<VdbPreviewFile>>();
   const auto alive = QPointer<VdbExchangeWorkflow>(this);
   const auto settings = m_settings;
-  const QString reqCrs = normalizeCrsCode(request.crs);
+  QString reqCrs = normalizeVdbCrs(request.crs);
+  if (reqCrs.isEmpty() && m_hasGeoreference && !m_projectCrs.trimmed().isEmpty())
+    reqCrs = normalizeVdbCrs(m_projectCrs);
   return postTrackedJob(VdbLane::Interactive,
       [alive, settings, request, reqCrs, files](VdbGateway &gateway, const VdbJobContext &context) {
         if (!alive) return VdbError{VdbErrorKind::Cancelled, QStringLiteral("VDB workflow is closed")};
@@ -427,13 +576,15 @@ qint64 VdbExchangeWorkflow::previewDownloads(
         }
         QHash<QString, VdbPreviewFile> results;
         QHash<QString, QString> logToRes;
+        QHash<QString, QString> crsCache;
         QStringList pending;
         for (auto it = groups.cbegin(); it != groups.cend(); ++it) {
           if (context.cancelled && context.cancelled())
             return VdbError{VdbErrorKind::Cancelled, tr("已取消")};
           QVector<VdbDownloadLog> logs;
-          const QString groupCrs = (!it.value().isEmpty() && it.value().first().typeCode == QLatin1String("VDB_1"))
-                                       ? reqCrs : QString();
+          const QString groupCrs = (!it.value().isEmpty() && it.value().first().typeCode == QLatin1String("VDB_1") &&
+                                    !reqCrs.isEmpty())
+                                       ? alive->resolveWireCrs(gateway, reqCrs, &crsCache) : QString();
           const VdbError err = alive->requestDownloadWithCrs(
               gateway, it.key().second, it.key().first, it.value(), groupCrs, &logs);
           if (err.has()) {

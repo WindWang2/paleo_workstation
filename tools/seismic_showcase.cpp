@@ -17,7 +17,6 @@
 #include "domain/fspathutils.h"
 #include "domain/seismic/nicestep.h"
 #include "domain/seismic/sectionwellprojector.h"
-#include "domain/seismic/seismiccolormap.h"
 #include "domain/seismic/sgyindexcache.h"
 #include "domain/seismic/sgyvolume.h"
 #include "domain/seismic/timedepthmodel.h"

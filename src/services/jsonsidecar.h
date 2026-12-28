@@ -96,7 +96,7 @@ inline bool writeJsonFile( const QString &path, const QJsonDocument &doc,
 // 工程目录：catalog 在 <projectDir>/artifacts/metadata/catalog.json → 从该
 // 文件纯词法上退三级（metadata → artifacts → projectDir），不查盘上存在性。
 // catalog 未开/路径空 → 空串（调用方按「无 sidecar」空转）。
-inline QString projectDirForCatalog( DataCatalog *cat )
+inline QString projectDirForCatalog( const DataCatalog *cat )
 {
   const DataCatalogRead read( cat );
   if ( !read || !read.isOpen() || read.catalogPath().isEmpty() )

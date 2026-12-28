@@ -62,17 +62,16 @@ target_sources(paleo_seismic_sbm_facade INTERFACE
   src/domain/seismic/sgysectionbuilder.h
   src/domain/seismic/sgyvolume.h
   src/domain/seismic/welltracelocate.h
-  src/domain/seismic/seismiccolormap.h
 )
 target_link_libraries(paleo_seismic_sbm_facade INTERFACE paleo_domain paleo_sbm paleo_segyio)
 
 add_library(paleo_algorithms INTERFACE)
-add_library(paleo_algorithms_obj OBJECT
-  # P6：Qgs 适配 → paleo_algorithms_qgs
-  src/algorithms/faciessliver.cpp                   # A11：小图斑吸收（并查集 + 小顶堆，可取消）
-  src/algorithms/seismicattr.cpp
-  src/algorithms/seisattrgroup.cpp
-  src/algorithms/depthbatch.cpp
+# PR-1.4：paleo_algorithms_obj（81 TU）按学科拆为 5 个原子算法 OBJECT 子模块；
+# 仍全部汇总进 paleo_core_sdk（cmake/paleo-core-shared.cmake），ABI 不变。
+# paleo_algorithms_obj 保留为空 OBJECT 目标，仅承载原有 usage requirements
+# （paleo_deps / paleo_domain_obj / paleo_stratigraphy_core），供既有门禁沿用。
+add_library(paleo_algorithms_obj OBJECT)
+add_library(paleo_algo_singlefactor_obj OBJECT
   src/algorithms/singlefactor/curvekernel.cpp
   src/algorithms/constraintbarriers_grid.cpp        # P6：纯 supercover 栅格遍历（无 QGIS 适配依赖）
   src/algorithms/singlefactor/support.cpp
@@ -89,11 +88,29 @@ add_library(paleo_algorithms_obj OBJECT
   src/algorithms/singlefactor/structural.cpp         # 上游 structural_idw 面核（GEOS C API）
   src/algorithms/singlefactor/cartographicsmooth.cpp # 上游制图平滑折线辅助（纯数学）
   src/algorithms/singlefactor/fieldcontours.cpp      # 上游 field_contours/contour_work_field 移植
-  src/algorithms/frameworksuggester.cpp              # 方向28：井间格架建议核（只出候选，不写库）
   src/algorithms/singlefactor/contourlevels.cpp      # 上游等值线级别助手（_nice_number 等）
+)
+add_library(paleo_algo_geostat_obj OBJECT
+)
+add_library(paleo_algo_facies_obj OBJECT
+  # P6：Qgs 适配 → paleo_algorithms_qgs
+  src/algorithms/faciessliver.cpp                   # A11：小图斑吸收（并查集 + 小顶堆，可取消）
+)
+add_library(paleo_algo_seismic_obj OBJECT
+  src/algorithms/seismicattr.cpp
+  src/algorithms/seisattrgroup.cpp
+  src/algorithms/depthbatch.cpp
+)
+add_library(paleo_algo_well_obj OBJECT
+  src/algorithms/frameworksuggester.cpp              # 方向28：井间格架建议核（只出候选，不写库）
   src/algorithms/wellsiting/wellsiting.cpp           # 方向34：井网覆盖诊断/候选/评估纯核
 )
 target_link_libraries(paleo_algorithms_obj PUBLIC paleo_deps paleo_domain_obj)
+target_link_libraries(paleo_algo_singlefactor_obj PUBLIC paleo_algorithms_obj)
+target_link_libraries(paleo_algo_geostat_obj PUBLIC paleo_algorithms_obj)
+target_link_libraries(paleo_algo_facies_obj PUBLIC paleo_algorithms_obj)
+target_link_libraries(paleo_algo_seismic_obj PUBLIC paleo_algorithms_obj)
+target_link_libraries(paleo_algo_well_obj PUBLIC paleo_algorithms_obj)
 
 # catalog + metadata 同库（互依环）
 add_library(paleo_store INTERFACE)
@@ -107,6 +124,12 @@ add_library(paleo_store_obj OBJECT
   src/catalog/documentsourceprojection.cpp
   src/metadata/documentsourcestore.cpp
   src/catalog/purgelease.cpp
+  src/catalog/catalog_ids.h
+  src/catalog/well_catalog_types.h
+  src/catalog/seismic_catalog_types.h
+  src/catalog/mapping_catalog_types.h
+  src/catalog/icatalogreader.h
+  src/catalog/icatalogwriter.h
   src/catalog/datacatalog.cpp                       # 生命周期/open/落盘面（方向 99 拆分主 TU）
   src/catalog/catalogquery.cpp                      # #977：视图侧只读 catalog 能力句柄
   src/catalog/datacatalog_read.cpp                  # 模块化 P1：DataCatalogRead 只读转发代理

@@ -16,11 +16,14 @@ bool hasPreviewType(const QString &type)
 {
   static const QStringList types = {
       QStringLiteral("well_log"), QStringLiteral("well_head"), QStringLiteral("well_stratification"),
-      QStringLiteral("time_depth"), QStringLiteral("horizon"), QStringLiteral("seismic"),
+      QStringLiteral("well_deviation"), QStringLiteral("time_depth"), QStringLiteral("vdb_table"),
+      QStringLiteral("horizon"), QStringLiteral("seismic"), QStringLiteral("wavelet"),
+      QStringLiteral("fault"), QStringLiteral("fault_set"), QStringLiteral("fault_surface"),
       QStringLiteral("image_reference"), QStringLiteral("document"), QStringLiteral("outsource_workbook"),
       QStringLiteral("geojson"), QStringLiteral("boundary"), QStringLiteral("seismic_prediction"),
-      QStringLiteral("wells_prediction"), QStringLiteral("composed_facies"), QStringLiteral("facies_polygons"),
-      QStringLiteral("edited_facies"), QStringLiteral("single_factor_raster"), QStringLiteral("contour_lines"),
+      QStringLiteral("wells_prediction"), QStringLiteral("composed_facies"),
+      QStringLiteral("facies_polygons"), QStringLiteral("edited_facies"),
+      QStringLiteral("single_factor_raster"), QStringLiteral("contour_lines"),
       QStringLiteral("facies_fusion_raster")};
   return types.contains(type);
 }
@@ -147,6 +150,7 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
 
   const bool wellFilterable = asset.type == QLatin1String("well_head") ||
                               asset.type == QLatin1String("well_stratification") ||
+                              asset.type == QLatin1String("well_deviation") ||
                               asset.type == QLatin1String("time_depth");
 
   if (wellFilterable && !auxOnly)
@@ -157,6 +161,16 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
 
   if (asset.type == QLatin1String("seismic"))
     return buildSeismicContent(cat, asset, v, abs, assetId, links, host, lay);
+
+  if (asset.type == QLatin1String("vdb_table"))
+    return buildVdbTableContent(asset, v, abs, host, lay);
+
+  if (asset.type == QLatin1String("wavelet"))
+    return buildWaveletContent(asset, abs, host, lay);
+
+  if (asset.type == QLatin1String("fault") || asset.type == QLatin1String("fault_set") ||
+      asset.type == QLatin1String("fault_surface"))
+    return buildFaultSummaryContent(asset, v, abs, host, lay);
 
   if ((asset.type == "document" && QStringList{"png", "jpg", "jpeg", "tif", "tiff"}.contains(asset.format)) || asset.type == QLatin1String("image_reference") || (asset.type == "paleogeographic_map" && !v.extra.value("spatial").toBool() && v.extra.value("source_type") == "raster"))
     return buildImageReferenceContent(cat, asset, v, abs, assetId, host, lay);

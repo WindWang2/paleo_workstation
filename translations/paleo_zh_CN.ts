@@ -1587,46 +1587,6 @@
     </message>
 </context>
 <context>
-    <name>BatchJobPanel</name>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="94"/>
-        <source>层位</source>
-        <translation>层位</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="94"/>
-        <source>方法</source>
-        <translation>方法</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="94"/>
-        <source>状态</source>
-        <translation>状态</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="94"/>
-        <source>进度</source>
-        <translation>进度</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="95"/>
-        <source>耗时 / 原因</source>
-        <translation>耗时 / 原因</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="166"/>
-        <location filename="../src/ui/batchjobpanel.cpp" line="201"/>
-        <source>批次队列未就绪</source>
-        <translation>批次队列未就绪</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="172"/>
-        <location filename="../src/ui/batchjobpanel.cpp" line="207"/>
-        <source>当前无批次</source>
-        <translation>当前无批次</translation>
-    </message>
-</context>
-<context>
     <name>CatalogHealthDialog</name>
     <message>
         <location filename="../src/ui/dialogs/cataloghealthdialog.cpp" line="28"/>
@@ -10786,6 +10746,194 @@ TWT：%4 ms
         <source>资料图谱</source>
         <translation>资料图谱</translation>
     </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="251"/>
+        <source>Z 范围</source>
+        <translation>Z 范围</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="253"/>
+        <source>ΔE (m)</source>
+        <translation>ΔE (m)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="253"/>
+        <source>ΔN (m)</source>
+        <translation>ΔN (m)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="194"/>
+        <source>主频</source>
+        <translation>主频</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="247"/>
+        <source>井斜 / 方位曲线</source>
+        <translation>井斜 / 方位曲线</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="251"/>
+        <source>井斜角 (°)</source>
+        <translation>井斜角 (°)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="243"/>
+        <source>井斜角 INCL</source>
+        <translation>井斜角 INCL</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="228"/>
+        <source>井眼轨迹</source>
+        <translation>井眼轨迹</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="191"/>
+        <source>子波</source>
+        <translation>子波</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="220"/>
+        <source>子波采样表</source>
+        <translation>子波采样表</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="195"/>
+        <source>峰值振幅</source>
+        <translation>峰值振幅</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="245"/>
+        <source>总点数</source>
+        <translation>总点数</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="132"/>
+        <source>按类别 / 深度 / 属性筛选…</source>
+        <translation>按类别 / 深度 / 属性筛选…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="251"/>
+        <source>断层名称</source>
+        <translation>断层名称</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="243"/>
+        <source>断层数</source>
+        <translation>断层数</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="252"/>
+        <source>方位角 (°)</source>
+        <translation>方位角 (°)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="245"/>
+        <source>方位角 AZIM</source>
+        <translation>方位角 AZIM</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="232"/>
+        <source>无井斜曲线</source>
+        <translation>无井斜曲线</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="180"/>
+        <source>无有效井斜站数据</source>
+        <translation>无有效井斜站数据</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="205"/>
+        <source>时间 (ms)</source>
+        <translation>时间 (ms)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="219"/>
+        <source>最大井斜</source>
+        <translation>最大井斜</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="220"/>
+        <source>最大位移</source>
+        <translation>最大位移</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="196"/>
+        <source>样点数</source>
+        <translation>样点数</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="251"/>
+        <source>棒号</source>
+        <translation>棒号</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="254"/>
+        <source>水平位移 HD (m)</source>
+        <translation>水平位移 HD (m)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="202"/>
+        <source>波形 / 振幅谱</source>
+        <translation>波形 / 振幅谱</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="283"/>
+        <source>测斜站表</source>
+        <translation>测斜站表</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="216"/>
+        <source>测站</source>
+        <translation>测站</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="251"/>
+        <source>测网 / 测线</source>
+        <translation>测网 / 测线</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="251"/>
+        <source>点数</source>
+        <translation>点数</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="242"/>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="251"/>
+        <source>纵向域</source>
+        <translation>纵向域</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="121"/>
+        <source>规范</source>
+        <translation>规范</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="120"/>
+        <source>记录数</source>
+        <translation>记录数</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="173"/>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="176"/>
+        <source>读取井斜数据失败</source>
+        <translation>读取井斜数据失败</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="193"/>
+        <source>起始时间</source>
+        <translation>起始时间</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="224"/>
+        <source>轨迹解算提示：%1（仅显示原始站表与曲线）</source>
+        <translation>轨迹解算提示：%1（仅显示原始站表与曲线）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="192"/>
+        <source>采样间隔</source>
+        <translation>采样间隔</translation>
+    </message>
+
 </context>
 <context>
     <name>DataServiceImportWizard</name>
@@ -27788,6 +27936,22 @@ PDF：%3
       <source>默认连井剖面</source>
       <translation>默认连井剖面</translation>
     </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_faults.cpp" line="75"/>
+        <source>已识别多条三维断层</source>
+        <translation>已识别多条三维断层</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_faults.cpp" line="76"/>
+        <source>文件共含 %1 条断层，当前三维视口已显示首条：%2</source>
+        <translation>文件共含 %1 条断层，当前三维视口已显示首条：%2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_faults.cpp" line="49"/>
+        <source>断层文件为空</source>
+        <translation>断层文件为空</translation>
+    </message>
+
 </context>
 <context>
     <name>PaleoMapBookController</name>
@@ -33973,51 +34137,26 @@ PDF：%3
         <translation>默认只建立索引引用原文件，不复制；勾选后复制进工程 artifacts/raw</translation>
     </message>
     <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="49"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="48"/>
-        <source>待跑</source>
-        <translation>待跑</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="51"/>
         <location filename="../src/ui/pages/dataops/dataopsimportlogic.h" line="269"/>
         <source>排队</source>
         <translation>排队</translation>
     </message>
     <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="53"/>
-        <source>计算</source>
-        <translation>计算</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="55"/>
         <location filename="../src/ui/pages/dataops/dataopsimportlogic.h" line="271"/>
         <source>完成</source>
         <translation>完成</translation>
     </message>
     <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="63"/>
-        <location filename="../src/ui/dialogs/folderconfirm.cpp" line="56"/>
-        <location filename="../src/ui/pages/versiondialog.h" line="47"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="62"/>
-        <location filename="../src/workflow/boundaryeditrules.cpp" line="18"/>
-        <source>未知</source>
-        <translation>未知</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="72"/>
-        <source>%1 ms</source>
-        <translation>%1 ms</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="74"/>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="219"/>
         <source>%1 s</source>
         <translation>%1 s</translation>
     </message>
     <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="77"/>
-        <source>%1 分 %2 秒</source>
-        <translation>%1 分 %2 秒</translation>
+        <location filename="../src/ui/dialogs/folderconfirm.cpp" line="56"/>
+        <location filename="../src/ui/pages/versiondialog.h" line="47"/>
+        <location filename="../src/workflow/boundaryeditrules.cpp" line="18"/>
+        <source>未知</source>
+        <translation>未知</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/folderconfirm.cpp" line="69"/>
@@ -34069,16 +34208,13 @@ PDF：%3
     </message>
     <message>
         <location filename="../src/services/seismictaskservice_transcode.cpp" line="793"/>
-        <location filename="../src/ui/batchjobpanel.cpp" line="57"/>
         <location filename="../src/ui/dialogs/folderconfirm.cpp" line="202"/>
         <location filename="../src/ui/pages/dataops/dataopsimportlogic.h" line="272"/>
         <location filename="../src/ui/pages/importledgerdialog.h" line="129"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="56"/>
         <source>失败</source>
         <translation>失败</translation>
     </message>
     <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="59"/>
         <location filename="../src/ui/dialogs/folderconfirm.cpp" line="205"/>
         <location filename="../src/ui/pages/dataops/dataopsimportlogic.h" line="273"/>
         <location filename="../src/ui/pages/importledgerdialog.h" line="131"/>
@@ -34660,7 +34796,6 @@ PDF：%3
         <translation>确认导入</translation>
     </message>
     <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="61"/>
         <location filename="../src/ui/dialogs/folderconfirm.cpp" line="447"/>
         <source>取消</source>
         <translation>取消</translation>
@@ -35544,7 +35679,6 @@ PDF：%3
     </message>
     <message>
         <location filename="../src/services/seismictaskservice_transcode.cpp" line="785"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="54"/>
         <source>已完成</source>
         <translation>已完成</translation>
     </message>
@@ -37445,8 +37579,6 @@ PDF：%3
         <location filename="../src/services/seismictaskservice_interp.cpp" line="105"/>
         <location filename="../src/services/seismictaskservice_interp.cpp" line="213"/>
         <location filename="../src/ui/pages/dataops/dataopsimportlogic.h" line="274"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="60"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="1052"/>
         <location filename="../src/workflow/horizonbatchexport.cpp" line="465"/>
         <location filename="../src/workflow/mappingworkbench_consistency.cpp" line="163"/>
         <source>已取消</source>
@@ -38588,162 +38720,6 @@ PDF：%3
         <location filename="../src/ui/wellsection/fencewidget.cpp" line="109"/>
         <source>井位坐标缺失</source>
         <translation>井位坐标缺失</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="50"/>
-        <source>排队中</source>
-        <translation>排队中</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="52"/>
-        <source>计算中</source>
-        <translation>计算中</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="58"/>
-        <source>已跳过</source>
-        <translation>已跳过</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="136"/>
-        <source>批次标识为空</source>
-        <translation>批次标识为空</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="142"/>
-        <source>层位集合为空——无可运行作业</source>
-        <translation>层位集合为空——无可运行作业</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="148"/>
-        <source>方法集合为空——无可运行作业</source>
-        <translation>方法集合为空——无可运行作业</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="245"/>
-        <source>未注明原因</source>
-        <translation>未注明原因</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="265"/>
-        <source>批次 %1 熔断：%2（成功 %3 / 失败 %4 / 跳过 %5 / 取消 %6）</source>
-        <translation>批次 %1 熔断：%2（成功 %3 / 失败 %4 / 跳过 %5 / 取消 %6）</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="271"/>
-        <source>批次 %1：成功 %2 / 失败 %3 / 跳过 %4 / 取消 %5（共 %6）</source>
-        <translation>批次 %1：成功 %2 / 失败 %3 / 跳过 %4 / 取消 %5（共 %6）</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="317"/>
-        <source>报告导出路径为空</source>
-        <translation>报告导出路径为空</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="324"/>
-        <source>无法创建报告目录 %1</source>
-        <translation>无法创建报告目录 %1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="332"/>
-        <source>无法写入 %1：%2</source>
-        <translation>无法写入 %1：%2</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="340"/>
-        <source>报告写入不完整：%1</source>
-        <translation>报告写入不完整：%1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="346"/>
-        <source>无法提交报告 %1：%2</source>
-        <translation>无法提交报告 %1：%2</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="487"/>
-        <source>批次已取消</source>
-        <translation>批次已取消</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="536"/>
-        <source>无法创建批次状态目录</source>
-        <translation>无法创建批次状态目录</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="585"/>
-        <source>无工程目录，无法读取批次状态</source>
-        <translation>无工程目录，无法读取批次状态</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="592"/>
-        <source>无既有批次状态（首跑）</source>
-        <translation>无既有批次状态（首跑）</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="600"/>
-        <source>批次状态文件损坏：%1</source>
-        <translation>批次状态文件损坏：%1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="607"/>
-        <source>批次状态版本不兼容</source>
-        <translation>批次状态版本不兼容</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="649"/>
-        <source>该参数指纹此前已完成，本批未重复执行</source>
-        <translation>该参数指纹此前已完成，本批未重复执行</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="669"/>
-        <source>批次编排未绑定任务服务</source>
-        <translation>批次编排未绑定任务服务</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="675"/>
-        <source>批次编排未设置作业执行体</source>
-        <translation>批次编排未设置作业执行体</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="681"/>
-        <source>上一批次尚未结束</source>
-        <translation>上一批次尚未结束</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="693"/>
-        <source>批次定义为空</source>
-        <translation>批次定义为空</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="736"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="1153"/>
-        <source>参数指纹与批内已完成项相同</source>
-        <translation>参数指纹与批内已完成项相同</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="800"/>
-        <source>工程已切换或关闭</source>
-        <translation>工程已切换或关闭</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="965"/>
-        <source>批次作业 %1 · %2</source>
-        <translation>批次作业 %1 · %2</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="1013"/>
-        <source>作业未收尾</source>
-        <translation>作业未收尾</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="1158"/>
-        <source>同指纹孪生项失败：%1</source>
-        <translation>同指纹孪生项失败：%1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="1162"/>
-        <source>同指纹孪生项已取消</source>
-        <translation>同指纹孪生项已取消</translation>
     </message>
     <message>
         <location filename="../src/workflow/boundaryeditrules.cpp" line="32"/>
@@ -46023,6 +45999,82 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>隐藏</source>
         <translation>隐藏</translation>
     </message>
+    <message>
+        <location filename="../src/ui/datapreview/previewmapstates.cpp" line="253"/>
+        <source>fault / fault_set — 断层（断层棒与纵向域明细表）</source>
+        <translation>fault / fault_set — 断层（断层棒与纵向域明细表）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/previewmapstates.cpp" line="251"/>
+        <source>vdb_table — 井属性/解释表（岩性/油水解释/原油性质等）</source>
+        <translation>vdb_table — 井属性/解释表（岩性/油水解释/原油性质等）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/previewmapstates.cpp" line="255"/>
+        <source>wavelet — 地震子波（波形 + 振幅谱 + 采样表）</source>
+        <translation>wavelet — 地震子波（波形 + 振幅谱 + 采样表）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/previewmapstates.cpp" line="249"/>
+        <source>well_deviation — 井斜数据（轨迹投影 + 测斜/方位曲线 + 站表）</source>
+        <translation>well_deviation — 井斜数据（轨迹投影 + 测斜/方位曲线 + 站表）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="109"/>
+        <source>东向 ΔE (m)</source>
+        <translation>东向 ΔE (m)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/dialogs/folderconfirm.cpp" line="43"/>
+        <source>井属性表</source>
+        <translation>井属性表</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/dialogs/folderconfirm.cpp" line="42"/>
+        <source>地震子波</source>
+        <translation>地震子波</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="148"/>
+        <source>垂向剖面 (HD–TVD)</source>
+        <translation>垂向剖面 (HD–TVD)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="34"/>
+        <source>子波波形 (Time–Amplitude)</source>
+        <translation>子波波形 (Time–Amplitude)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="35"/>
+        <source>归一化振幅</source>
+        <translation>归一化振幅</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="37"/>
+        <source>归一化谱幅</source>
+        <translation>归一化谱幅</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="36"/>
+        <source>振幅谱 (Frequency–Amplitude)</source>
+        <translation>振幅谱 (Frequency–Amplitude)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="42"/>
+        <source>无有效轨迹点</source>
+        <translation>无有效轨迹点</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_well.cpp" line="109"/>
+        <source>水平投影 (ΔE–ΔN)</source>
+        <translation>水平投影 (ΔE–ΔN)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="36"/>
+        <source>频率 (Hz)</source>
+        <translation>频率 (Hz)</translation>
+    </message>
+
 </context>
 <context>
     <name>QgisCanvasController</name>
@@ -69206,6 +69258,127 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>测井</source>
         <translation>测井</translation>
     </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="72"/>
+        <source>井壁取心</source>
+        <translation>井壁取心</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="78"/>
+        <source>单井相</source>
+        <translation>单井相</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="91"/>
+        <source>压汞毛管压力</source>
+        <translation>压汞毛管压力</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="97"/>
+        <source>原油性质</source>
+        <translation>原油性质</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="73"/>
+        <source>取心信息</source>
+        <translation>取心信息</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="99"/>
+        <source>地震子波1026</source>
+        <translation>地震子波1026</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="93"/>
+        <source>地震数据</source>
+        <translation>地震数据</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="92"/>
+        <source>地震数据体3D</source>
+        <translation>地震数据体3D</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="84"/>
+        <source>层位网格(时间)</source>
+        <translation>层位网格(时间)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="85"/>
+        <source>层位网格(深度)</source>
+        <translation>层位网格(深度)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="76"/>
+        <source>岩心物性分析</source>
+        <translation>岩心物性分析</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="75"/>
+        <source>录井解释</source>
+        <translation>录井解释</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="82"/>
+        <source>断层(时间2D)</source>
+        <translation>断层(时间2D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="80"/>
+        <source>断层(时间3D)</source>
+        <translation>断层(时间3D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="83"/>
+        <source>断层(深度2D)</source>
+        <translation>断层(深度2D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="81"/>
+        <source>断层(深度3D)</source>
+        <translation>断层(深度3D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="86"/>
+        <source>断层多边形</source>
+        <translation>断层多边形</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="96"/>
+        <source>断层多边形-解释体</source>
+        <translation>断层多边形-解释体</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="95"/>
+        <source>油水解释</source>
+        <translation>油水解释</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="74"/>
+        <source>测井解释</source>
+        <translation>测井解释</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="89"/>
+        <source>解释层位(时间2D)</source>
+        <translation>解释层位(时间2D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="87"/>
+        <source>解释层位(时间3D)</source>
+        <translation>解释层位(时间3D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="90"/>
+        <source>解释层位(深度2D)</source>
+        <translation>解释层位(深度2D)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="88"/>
+        <source>解释层位(深度3D)</source>
+        <translation>解释层位(深度3D)</translation>
+    </message>
+
 </context>
 <context>
     <name>VdbResultText</name>
@@ -70055,6 +70228,38 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>时深表没有同一行同时具备时间、MD 与垂深</source>
         <translation>时深表没有同一行同时具备时间、MD 与垂深</translation>
     </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="235"/>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="371"/>
+        <source>A01/A02 规范中该数据集上传方向待平台确认</source>
+        <translation>A01/A02 规范中该数据集上传方向待平台确认</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_v28.cpp" line="235"/>
+        <source>无法复制出站资产文件</source>
+        <translation>无法复制出站资产文件</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="241"/>
+        <source>源文件不存在</source>
+        <translation>源文件不存在</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="284"/>
+        <source>资产 %1：上传方向待平台确认</source>
+        <translation>资产 %1：上传方向待平台确认</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="280"/>
+        <source>资产 %1：源文件不存在</source>
+        <translation>资产 %1：源文件不存在</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="369"/>
+        <source>资产源文件不存在</source>
+        <translation>资产源文件不存在</translation>
+    </message>
+
 </context>
 <context>
     <name>paleo::vdb::VdbPreviewDialog</name>
@@ -79219,4 +79424,285 @@ TWT: %3 ms%4</translation>
         <translation>没有可选项</translation>
     </message>
   </context>
+<context>
+    <name>paleo::vdb::VdbBatchProgressDialog</name>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>批量下载进度</source>
+        <translation>批量下载进度</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>批量上传进度</source>
+        <translation>批量上传进度</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>批量下载</source>
+        <translation>批量下载</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>批量上传</source>
+        <translation>批量上传</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>关闭窗口不会中断后台传输</source>
+        <translation>关闭窗口不会中断后台传输</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>全部条目已结束</source>
+        <translation>全部条目已结束</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>取消中…</source>
+        <translation>取消中…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>名称</source>
+        <translation>名称</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>当前状态</source>
+        <translation>当前状态</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>提交请求耗时</source>
+        <translation>提交请求耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>服务端转换耗时</source>
+        <translation>服务端转换耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>下载文件耗时</source>
+        <translation>下载文件耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>上传文件耗时</source>
+        <translation>上传文件耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>服务端入库耗时</source>
+        <translation>服务端入库耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>导入耗时</source>
+        <translation>导入耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>总耗时</source>
+        <translation>总耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>总耗时 %1</source>
+        <translation>总耗时 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>%1m %2s</source>
+        <translation>%1m %2s</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>服务端转换中</source>
+        <translation>服务端转换中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>服务端入库中</source>
+        <translation>服务端入库中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>下载文件中</source>
+        <translation>下载文件中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>上传文件中</source>
+        <translation>上传文件中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>成功（%1）</source>
+        <translation>成功（%1）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>%1已取消：成功 %2，失败 %3</source>
+        <translation>%1已取消：成功 %2，失败 %3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>%1完成：成功 %2，失败 %3</source>
+        <translation>%1完成：成功 %2，失败 %3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>已完成 %1/%2，成功 %3，失败 %4</source>
+        <translation>已完成 %1/%2，成功 %3，失败 %4</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>，待复核 %1</source>
+        <translation>，待复核 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>等待 %1</source>
+        <translation>等待 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>提交请求 %1</source>
+        <translation>提交请求 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>服务端转换 %1</source>
+        <translation>服务端转换 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>下载文件 %1</source>
+        <translation>下载文件 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>导入 %1</source>
+        <translation>导入 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>上传文件 %1</source>
+        <translation>上传文件 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>服务端入库 %1</source>
+        <translation>服务端入库 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>成功 %1</source>
+        <translation>成功 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>失败 %1</source>
+        <translation>失败 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>待复核 %1</source>
+        <translation>待复核 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>已取消 %1</source>
+        <translation>已取消 %1</translation>
+    </message>
+    <message>
+        <source>总下载数：%1 条</source>
+        <translation>总下载数：%1 条</translation>
+    </message>
+    <message>
+        <source>总上传数：%1 条</source>
+        <translation>总上传数：%1 条</translation>
+    </message>
+    <message>
+        <source>成功：%1 条</source>
+        <translation>成功：%1 条</translation>
+    </message>
+    <message>
+        <source>失败：%1 条</source>
+        <translation>失败：%1 条</translation>
+    </message>
+    <message>
+        <source>等待中：%1 条</source>
+        <translation>等待中：%1 条</translation>
+    </message>
+    <message>
+        <source>提交中：%1 条</source>
+        <translation>提交中：%1 条</translation>
+    </message>
+    <message>
+        <source>转换中：%1 条</source>
+        <translation>转换中：%1 条</translation>
+    </message>
+    <message>
+        <source>下载中：%1 条</source>
+        <translation>下载中：%1 条</translation>
+    </message>
+    <message>
+        <source>导入中：%1 条</source>
+        <translation>导入中：%1 条</translation>
+    </message>
+    <message>
+        <source>上传中：%1 条</source>
+        <translation>上传中：%1 条</translation>
+    </message>
+    <message>
+        <source>入库中：%1 条</source>
+        <translation>入库中：%1 条</translation>
+    </message>
+    <message>
+        <source>待复核：%1 条</source>
+        <translation>待复核：%1 条</translation>
+    </message>
+    <message>
+        <source>已取消：%1 条</source>
+        <translation>已取消：%1 条</translation>
+    </message>
+    <message>
+        <source>并发线程：%1</source>
+        <translation>并发线程：%1</translation>
+    </message>
+</context>
+<context>
+    <name>VdbConnectionDialog</name>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="1"/>
+        <source>平台地址和本机代理只用于当前工作站；凭据由数智 CEC 管理，不保存在这里。默认软件标识：%1（%2 %3）。</source>
+        <translation>平台地址和本机代理只用于当前工作站；凭据由数智 CEC 管理，不保存在这里。默认软件标识：%1（%2 %3）。</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::vdb::VdbDownloadPage</name>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="1"/>
+        <source>筛选条件</source>
+        <translation>筛选条件</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::vdb::VdbExchangeWorkflow</name>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_download.cpp" line="1"/>
+        <source>等待导入</source>
+        <translation>等待导入</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::vdb::VdbExchangeWorkflow</name>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_upload.cpp" line="1"/>
+        <source>已受理，待查询</source>
+        <translation>已受理，待查询</translation>
+    </message>
+</context>
 </TS>

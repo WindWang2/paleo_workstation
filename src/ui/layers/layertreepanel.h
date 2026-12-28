@@ -3,6 +3,7 @@
 #include "domain/paleoexport.h"
 
 #include <QList>
+#include <QPointer>
 #include <QSet>
 #include <QString>
 #include <QWidget>
@@ -120,9 +121,11 @@ class PALEO_SHELL_EXPORT LayerTreePanel : public QWidget
 
     // ---- 空态 label 由 PaleoEmptyStateLabel 自持（含宿主 resize 居中） ----
 
-    QgsProject *m_project = nullptr;
-    QgsMapCanvas *m_canvas = nullptr;
-    QgisLayerService *m_layerService = nullptr;
+    // #1688：ADS 停靠/重挂可能让面板比工程与服务长寿；QPointer 让宿主
+    // 死亡可见，各入口判空即退（裸指针则悬空）。
+    QPointer<QgsProject> m_project;
+    QPointer<QgsMapCanvas> m_canvas;
+    QPointer<QgisLayerService> m_layerService;
     QgsLayerTreeView *m_view = nullptr;
     QLineEdit *m_filterEdit = nullptr;
     QToolButton *m_moreTools = nullptr;

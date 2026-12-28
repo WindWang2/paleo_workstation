@@ -20,7 +20,6 @@
 #include "../workflow/mappingworkbench.h"
 #include "edittools/editingtoolbar.h"
 #include "faciespinmenu.h"
-#include "io/lasdoc.h" // WellPredictionPanel::setLog 参数类型（ui io 白名单）
 #include "notifications/paleonotify.h"
 #include "pages/datagraphpage.h"
 #include "pages/datapage.h"

@@ -10,7 +10,7 @@
 #include "../../domain/seismic/nicestep.h"
 #include "../../domain/wellrecords.h"     // WellTopRecord/TimeDepthTable（domain 纯数据）
 #include "../../domain/sectiontrace.h"    // SegyTrace/SegySectionGrid（domain 纯数据）
-#include "../../io/lasdoc.h"              // LasCurve（白名单：数据模型）
+#include "../../services/lasdoctypes.h"              // LasCurve/LasDoc（经 services 门面，PR-3.3 不再直连 io/）
 #include "../../services/previewdoc.h"    // 唯一数据门面——解析/解码/SHA/PDF 编排全经它（W1）
 #include "../../services/seismictaskservice.h" // 瓦片渐进时间片信号（timeSliceTileReady 路由）
 #include "../../services/sectiondoc.h"   // SectionDoc 完整定义（方向 59 拆细头；onSectionReady 触碰成员）

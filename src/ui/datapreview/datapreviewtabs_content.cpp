@@ -3,6 +3,7 @@
 #include "datapreviewtabs_internal.h"
 
 #include "officepreviewwidget.h"
+#include "ui/workspace/documentpreviewfactory.h"
 #include <QFileDialog>
 #include <QPdfDocument>
 #include <QPdfView>
@@ -129,11 +130,16 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
   }
 
   // Office / PDF 原件走轻量原生 C++/Qt 预览（无 WebEngine、无外部编辑器）。
-  if (OfficePreviewWidget::supports(abs))
+  if (paleo::workspace::documentPreviewSupportsOffice(abs))
   {
-    auto *office = new OfficePreviewWidget(
-        abs, sourceVersion.managed ? QString() : sourceVersion.sha256, host,
-        m_doc ? m_doc->taskService() : nullptr, cat->refusesWrites() ? QString() : cat->projectDir());
+    // PR-3.3：Office/PDF 渲染器统一经文档预览工厂创建（与 workspace 的
+    // OfficeDocumentView 共用同一入口），不再在页签里直接 new。
+    paleo::workspace::OfficePreviewRendererRequest officeReq;
+    officeReq.absPath = abs;
+    officeReq.expectedSha = sourceVersion.managed ? QString() : sourceVersion.sha256;
+    officeReq.taskService = m_doc ? m_doc->taskService() : nullptr;
+    officeReq.projectDir = cat->refusesWrites() ? QString() : cat->projectDir();
+    auto *office = paleo::workspace::createOfficePreviewRenderer(officeReq, host);
     lay->addWidget(office, 1);
     return host;
   }
@@ -240,7 +246,7 @@ QString DataPreviewTabs::externalShaGateError(const QString &assetId,
     return QString();
   const CatalogAsset asset = cat->assetById(assetId);
   const bool shaCheckedElsewhere =
-      OfficePreviewWidget::supports(abs) ||
+      paleo::workspace::documentPreviewSupportsOffice(abs) ||
       versionExtra.value(QStringLiteral("logCompositeTemplate")).toBool() ||
       (abs.endsWith(QLatin1String(".xml"), Qt::CaseInsensitive) &&
        (auxOnly || asset.type == QLatin1String("unknown") ||

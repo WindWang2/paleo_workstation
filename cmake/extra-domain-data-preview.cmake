@@ -42,6 +42,7 @@ target_sources(paleo_ui_preview_obj PRIVATE
   src/ui/datapreview/datapreviewtabs_welldisplay.cpp
   src/ui/datapreview/previewmapcoordinates.cpp
   src/ui/workspace/officedocumentview.cpp
+  src/ui/workspace/documentpreviewfactory.cpp
   src/ui/workspace/workspaceviewloaders.cpp
 )
 
@@ -57,6 +58,7 @@ target_sources(paleo_ui_preview_obj PRIVATE
   src/ui/datapreview/dashboardview.h
   src/ui/datapreview/previewmappage.h
   src/ui/workspace/officedocumentview.h
+  src/ui/workspace/documentpreviewfactory.h
   src/ui/workspace/workspaceviewloaders.h
 )
 

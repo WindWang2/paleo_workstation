@@ -44,7 +44,6 @@
 #include "../services/pythonrepl.h"    // 方向68：REPL 会话桥（实验性）
 #include "../services/pythonenv.h" // #973 MAMCL 批：外部 Python 环境底座（组装根持有）
 #include "../workflow/mamcltool.h" // #973 MAMCL 批：MAMCL 外部程序编排（组装根持有）
-#include "../workflow/pythonconsolecontroller.h" // 方向68：脚本面编排
 #include "../services/startuptrace.h" // goal/perf-systematize 簇1：启动分段打点
 #include "../services/crashreport.h" // wave4：projectOpened → 报告头工程路径
 #include "../domain/arearules.h"         // wave4 接线点：projectOpened → setProjectDir
@@ -362,7 +361,6 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   }
   // 方向68：Python 脚本面三件；脚本执行恒为显式用户动作，无沙箱，安全性用户自担。
   m_scriptRunner = new ScriptRunnerService(this); m_pythonRepl = new PythonReplSession(this);
-  m_pythonConsole = new PythonConsoleController(m_scriptRunner, m_pythonRepl, this);
   m_pythonEnvSvc = new PythonEnvService(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/external/mamcl"), this);
   m_mamclTool = new MamclTool(m_pythonEnvSvc, this); m_compositionWf = new CompositionWorkflow(m_procSvc, m_layerSvc, this);
   m_compositionWf->setTaskService(m_taskSvc); // facies-ux 1：相多边形转换进任务中心

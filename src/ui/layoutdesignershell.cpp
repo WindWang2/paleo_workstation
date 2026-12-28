@@ -1,7 +1,7 @@
 // 层：视图
 #include "ui/paleoicons.h"
 #include "windowsizing_internal.h"
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 #include "layoutdesignershell.h"
 
 #include "layout/layoutexportactions.h"
@@ -22,7 +22,7 @@
 #include <QDockWidget>
 #include <QGridLayout>
 #include <QHBoxLayout>
-#include <QInputDialog>
+#include "paleoprompt.h"
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
@@ -565,11 +565,14 @@ void PaleoLayoutDesignerShell::buildLayoutMenu()
     const int count = m_layout && m_layout->pageCollection() ? m_layout->pageCollection()->pageCount() : 0;
     if ( count < 1 )
       return;
-    bool ok = false;
-    const int page = QInputDialog::getInt( this, tr( "跳转到页" ), tr( "页码：" ),
-                                           m_view->currentPage() + 1, 1, count, 1, &ok );
-    if ( ok )
-      gotoPage( page - 1 );
+    PaleoPrompt::IntOptions opt;
+    opt.value = m_view->currentPage() + 1;
+    opt.minimum = 1;
+    opt.maximum = count;
+    opt.step = 1;
+    const auto page = PaleoPrompt::getInt( this, tr( "跳转到页" ), tr( "页码：" ), opt );
+    if ( page )
+      gotoPage( *page - 1 );
   } );
   layout->addAction( m_prevPageAction );
   layout->addAction( m_nextPageAction );

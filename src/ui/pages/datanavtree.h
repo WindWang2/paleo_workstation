@@ -28,7 +28,7 @@
 #include <QTimer>
 #include <QTreeWidget>
 
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 namespace paleo::dataops
 {

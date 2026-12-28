@@ -4,7 +4,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -333,7 +333,7 @@ void PaleoMapBookPanel::onCancel() { emit cancelRequested(); }
 
 void PaleoMapBookPanel::onPickDir()
 {
-  const QString dir = QFileDialog::getExistingDirectory( this, tr( "选择地图册输出目录" ),
+  const QString dir = PaleoFileDialog::getExistingDirectory( this, tr( "选择地图册输出目录" ),
                                                           outputDir() );
   if ( !dir.isEmpty() )
     setOutputDir( dir );

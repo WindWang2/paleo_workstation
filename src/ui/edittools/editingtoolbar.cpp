@@ -34,7 +34,7 @@
 #include "../../qgis/qgistopologyguard.h"
 #include "../notifications/paleonotify.h"
 #include "../paleoicons.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "editingtools.h"
 
 namespace

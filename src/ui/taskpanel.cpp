@@ -1,5 +1,5 @@
 // 层：视图
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 #include "taskpanel.h"
 
 #include "../metadata/paleoprojectstore.h"

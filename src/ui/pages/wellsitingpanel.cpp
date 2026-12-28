@@ -10,7 +10,7 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLabel>
 #include <QLineEdit>
 #include "../notifications/paleonotify.h"
@@ -710,11 +710,13 @@ void WellSitingPanel::renameSelectedPlanned()
     return;
   const QString id = table->item( row, 0 )->data( Qt::UserRole ).toString();
   const QString old = table->item( row, 0 )->text();
-  bool ok = false;
-  const QString name = QInputDialog::getText( this, tr( "重命名计划井" ),
-                                              tr( "计划井新名称" ), QLineEdit::Normal, old, &ok );
-  if ( !ok || name.trimmed().isEmpty() )
+  PaleoPrompt::TextOptions opt;
+  opt.text = old;
+  opt.acceptText = tr( "重命名" );
+  const auto entered = PaleoPrompt::getText( this, tr( "重命名计划井" ), tr( "计划井新名称" ), opt );
+  if ( !entered || entered->trimmed().isEmpty() )
     return;
+  const QString name = *entered;
   QString error;
   if ( !m_wf->renamePlannedWell( id, name, &error ) )
     PaleoNotify::warning( this, tr( "重命名计划井" ), error );

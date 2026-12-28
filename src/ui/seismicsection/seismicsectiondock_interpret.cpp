@@ -311,8 +311,13 @@ void SeismicSectionDockWidget::refreshFaultStickOverlay() {
     paleo::fault::FaultSectionRef section;
     QVector<SeismicSectionCanvas::FaultStickDisplay> displays;
     if (currentFaultSection(&section)) {
+        const auto expectedDomain = m_canvas->verticalUnit() == SectionVerticalUnit::DepthMeters
+                                        ? paleo::fault::VerticalDomain::Depth
+                                        : paleo::fault::VerticalDomain::TwtMs;
         const QStringList selected = m_faultController->selectedFaultIds();
         for (const auto &pair : m_faultController->faultSet().sticksForSection(section)) {
+            if (pair.second.verticalDomain != expectedDomain)
+                continue;
             SeismicSectionCanvas::FaultStickDisplay d;
             d.points = pair.second.points;
             d.highlighted = selected.contains(pair.first);

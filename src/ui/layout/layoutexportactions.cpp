@@ -1,6 +1,6 @@
 // 层：视图
 #include "layoutexportactions.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 #include <QAction>
 #include <QButtonGroup>
@@ -8,7 +8,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -283,7 +283,7 @@ void PaleoLayoutExportActions::runExportUi( Format format )
   }
 
   QWidget *dialogParent = qobject_cast<QWidget *>( parent() );
-  const QString path = QFileDialog::getSaveFileName( dialogParent, tr( "导出版面" ),
+  const QString path = PaleoFileDialog::getSaveFileName( dialogParent, tr( "导出版面" ),
                                                      QString(), fileDialogFilter( format ) );
   if ( path.isEmpty() )
     return; // user canceled — no export, no signal

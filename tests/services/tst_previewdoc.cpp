@@ -100,6 +100,29 @@ private slots:
   void requestLasGenerationsDiscardStale();   // T1：世代号压制陈旧结果
   void simultaneousLasResultsKeepUiResponsive();
   void catalogRecoveredFromBackupForwards();  // T5：门面转发恢复告警
+  void deviationFacadeReadsTextAndMissing()
+  {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QString path = tmp.filePath(QStringLiteral("dev.dat"));
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    f.write("# Well : SYN-01\n"
+            "0.0 0.0 0.0\n"
+            "140.5 11.125 270.75\n"
+            "155.0 12.625 271.25\n");
+    f.close();
+
+    const auto dev = PreviewDocService::deviationAt(path);
+    QVERIFY2(dev.hasValue(), qPrintable(dev.message()));
+    const DeviationTable &tbl = dev.value();
+    QCOMPARE(tbl.wellName, QStringLiteral("SYN-01"));
+    QCOMPARE(tbl.stations.size(), 3);
+    QCOMPARE(tbl.stations[1].md, 140.5);
+    const auto missing = PreviewDocService::deviationAt(tmp.filePath(QStringLiteral("nope.dat")));
+    QVERIFY(!missing.hasValue());
+    QVERIFY(!missing.message().isEmpty());
+  }
 
   // F-16（full-audit-20261028）：>64 张工作表的 SpreadsheetML 预览不整翻硬
   // 失败——保留前 64 张 + issues 留痕（与同函数 1000 行软上限口径一致）。

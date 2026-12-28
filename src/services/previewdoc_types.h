@@ -64,3 +64,48 @@ struct WorkbookPreview
     QStringList issues;          // 文件级 issues
 };
 
+struct VdbPropertyTablePreview
+{
+    bool ok = false;
+    QString error;
+    QString typeCode;
+    QString title;
+    QString wellName;
+    QString schemaSource;
+    QStringList columns;
+    QVector<QStringList> rows;
+    int categoryCol = -1;
+    int topDepthCol = -1;
+    int bottomDepthCol = -1;
+};
+
+struct WaveletPreview
+{
+    bool ok = false;
+    QString error;
+    QString name;
+    double sampleIntervalMs = 0.0;
+    double t0Ms = 0.0;
+    double amplitudeScale = 0.0;
+    double peakAmplitude = 0.0;
+    double dominantFreqHz = 0.0;
+    QVector<double> timesMs;
+    QVector<double> samples;
+    QVector<double> freqsHz;
+    QVector<double> amplitudes;
+    QStringList metaLines;
+};
+
+struct FaultSummaryPreview
+{
+    bool ok = false;
+    QString error;
+    QString typeCode;
+    QString verticalDomainLabel;
+    QString zUnit;
+    int faultCount = 0;
+    int stickCount = 0;
+    int pointCount = 0;
+    QVector<QStringList> rows; // [断层名, 测网/测线, 棒号, 域, 点数, Z范围]
+};
+

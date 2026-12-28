@@ -2,7 +2,7 @@
 #pragma once
 #include "domain/paleoexport.h"
 #include "domain/faciesclassification.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include <QImage>
 #include <QPixmap>
 #include <QWidget>

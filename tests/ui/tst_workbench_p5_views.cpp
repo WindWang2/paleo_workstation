@@ -28,6 +28,8 @@
 #include "ui/chrome/workbenchsidebar.h"
 #include "ui/chrome/workbenchtitlebar.h"
 #include "ui/crossplot/crossplotview.h"
+#include "linkage/viewlinkagehub.h"
+#include "services/previewdoc.h"
 #include "ui/datapreview/dashboardview.h"
 #include "ui/host/viewregistry.h"
 #include "ui/pages/composepage.h"
@@ -315,6 +317,12 @@ private slots:
     auto *docs = win.findChild<WorkspaceDockDocuments *>();
     auto *shell = win.workbenchShell();
     QVERIFY(reg && docs && shell);
+    if (!reg->factory(QString::fromLatin1(ViewTypeIds::kDashboard))) {
+      DashboardViewHooks dashHooks;
+      dashHooks.docService = m_ctx->previewDoc();
+      dashHooks.linkageHub = win.linkageHub();
+      (void)reg->registerFactory(createDashboardViewFactory(std::move(dashHooks)));
+    }
 
     const QStringList viewTypes = {
         QString::fromLatin1(ViewTypeIds::kFence),

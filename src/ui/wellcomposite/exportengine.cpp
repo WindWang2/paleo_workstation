@@ -1,6 +1,6 @@
 // 层：视图
 // token 例外：DESIGN 地质文档纸面例外：输出井柱状图/图例的固定纸面与数据标记。（tools/ui-token-exceptions.json 精确计数）。
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "exportengine.h"
 
 #include <QDate>

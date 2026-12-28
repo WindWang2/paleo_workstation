@@ -5,7 +5,7 @@
 #include "datagraphstyle.h"
 #include "../paleotheme.h"
 #include "../../services/previewdoc.h"
-#include "../../catalog/datacatalog.h"
+#include "../../catalog/datacatalog_api.h"
 #include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QHeaderView>
@@ -172,12 +172,12 @@ QWidget *DataGraphPage::createGraphPanels() {
       if (action == "show" && !m_selected.featureUid.isEmpty()) {
         emit evidenceTargetRequested(nodeTarget(m_selected)); return;
       }
-      if (!m_doc || !m_doc->catalog())
+      if (!m_doc || !m_doc->catalogQuery())
         return;
       const auto version =
           m_selected.versionId.isEmpty()
-              ? m_doc->catalog()->currentVersion(m_selected.assetId)
-              : m_doc->catalog()->versionById(m_selected.versionId);
+              ? m_doc->catalogQuery()->currentVersion(m_selected.assetId)
+              : m_doc->catalogQuery()->versionById(m_selected.versionId);
       if (!version.id.isEmpty())
         emit workspaceRequested(version.id, action);
     });

@@ -14,7 +14,7 @@
 #include <QPushButton>
 #include <QPlainTextEdit>
 #include <QJsonDocument>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QSignalBlocker>
 #include <algorithm>
 #include <cmath>
@@ -37,5 +37,5 @@ void StratigraphyPage::showResults() {
  connect(info,&QPushButton::clicked,&dialog,[&]{const auto& s=*all[size_t(combo->currentIndex())];QDialog details(&dialog);details.setWindowTitle(tr("计算参数与来源"));paleo::ui_detail::resizeWithinScreen(&details,QSize(750,500));auto* l=new QVBoxLayout(&details);auto* text=new QPlainTextEdit(&details);text->setReadOnly(true);
   text->setPlainText(tr("曲线：%1\n运行：%2\n输入摘要：%3\n段：%4\n状态：%5\n\n").arg(QString::fromStdString(s.id),QString::fromStdString(s.runId),QString::fromStdString(s.inputFingerprint),QString::fromStdString(s.segmentId),QString::fromStdString(s.status))+QString::fromUtf8(QJsonDocument::fromJson(QByteArray::fromStdString(s.parametersJson)).toJson(QJsonDocument::Indented)));l->addWidget(text);details.exec();
  });
- connect(csv,&QPushButton::clicked,&dialog,[&]{const auto path=QFileDialog::getSaveFileName(&dialog,tr("导出计算曲线"),{},tr("CSV 文件 (*.csv)"));if(!path.isEmpty())m_workflow->exportCurve(*all[size_t(combo->currentIndex())],path);});refresh();dialog.exec();
+ connect(csv,&QPushButton::clicked,&dialog,[&]{const auto path=PaleoFileDialog::getSaveFileName(&dialog,tr("导出计算曲线"),{},tr("CSV 文件 (*.csv)"));if(!path.isEmpty())m_workflow->exportCurve(*all[size_t(combo->currentIndex())],path);});refresh();dialog.exec();
 }

@@ -3,7 +3,7 @@
 #include "ui/docking/shellwidgetregistry.h"
 #include "workspacelayoutscope.h"
 #include "workspacedockdocuments.h"
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 
 #include <QApplication>
 #include <QDockWidget>

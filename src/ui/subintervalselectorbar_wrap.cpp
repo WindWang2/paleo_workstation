@@ -3,7 +3,7 @@
 // 宽度不够时把容器方向切成上下两行，宽窗仍单行（拆出以守 #502 文件规模闸）。
 #include "subintervalselectorbar.h"
 
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 
 #include <QBoxLayout>
 #include <QHBoxLayout>

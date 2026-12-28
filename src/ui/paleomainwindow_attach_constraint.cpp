@@ -19,7 +19,7 @@
 #include "../workflow/mappingworkbench.h"
 #include "pages/mappingworkbenchpage.h"
 #include "../services/paleotaskservice.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/catalog_ids.h"
 #include "../catalog/realizationset.h"
 #include "../workflow/realizationworkflow.h"
 #include "realization/realizationpanel.h"
@@ -40,7 +40,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
-#include <QFileDialog>
+#include "paleofiledialog.h"
 #include <QLabel>
 #include <QSignalBlocker>
 #include <QStatusBar>
@@ -49,6 +49,7 @@
 #include <QUndoStack>
 #include <functional>
 #include <memory>
+#include "paleonotify.h"
 
 namespace {
 struct AnalysisRun
@@ -325,7 +326,7 @@ void PaleoMainWindow::setRealizationWorkflow(RealizationWorkflow *workflow)
           });
   // 异步 commit 失败（staging/复制/登记）经 errorOccurred 上状态栏，不静默吞掉。
   connect(m_impl->m_realizationWf, &RealizationWorkflow::errorOccurred, this,
-          [this](const QString &text) { statusBar()->showMessage(text, 8000); });
+          [this](const QString &text) { paleo::ui::PaleoNotify::statusHint(this, text, 8000); });
   // 派生/差值成功 → 直接上图反馈（统计亮均值面，图签口径词同源）。
   connect(m_impl->m_realizationWf, &RealizationWorkflow::realizationStatsDerived, this,
           [this](const QString &setId, const QStringList &tokens) {
@@ -354,7 +355,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
             [this, constraint, constraintPage](const QString &horizon) {
               QString error;
               if (!constraint->maintainWellFactors(horizon, &error))
-                statusBar()->showMessage(error);
+                paleo::ui::PaleoNotify::statusHint(this, error);
             });
     // 约束页端到端: 绘制请求 → 画布上的捕获工具 → workflow 提交 (§42).
     attachConstraintDrawController(constraintPage, constraint);
@@ -373,17 +374,17 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
     connect(constraintPage, &ConstraintPage::constraintImportRequested, this,
             [this, constraintPage](const QString &horizon, const QString &role) {
               if (!m_impl->m_workbench) {
-                statusBar()->showMessage(tr("约束导入服务未就绪"));
+                paleo::ui::PaleoNotify::statusHint(this, tr("约束导入服务未就绪"));
                 return;
               }
-              const auto path = QFileDialog::getOpenFileName(
+              const auto path = PaleoFileDialog::getOpenFileName(
                   this, role == QLatin1String("barrier") ? tr("导入间隔线") : tr("导入方向线"), {},
                   tr("矢量文件 (*.gpkg *.geojson *.json *.shp)"));
               if (path.isEmpty())
                 return;
               QString error;
               if (!m_impl->m_workbench->startConstraintImport(horizon, path, role, &error))
-                statusBar()->showMessage(error, 15000);
+                paleo::ui::PaleoNotify::statusHint(this, error, 15000);
               constraintPage->refreshConstraintList();
               constraintPage->refreshFactorResults();
             });
@@ -394,14 +395,14 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
               if (action == QLatin1String("graph")) {
                 const auto version = m_impl->m_workbench->versionForLayer(QStringLiteral("product.") + versionId);
                 if (version.id.isEmpty())
-                  statusBar()->showMessage(tr("找不到该成果的版本，无法追溯数据来源"), 8000);
+                  paleo::ui::PaleoNotify::statusHint(this, tr("找不到该成果的版本，无法追溯数据来源"), 8000);
                 else openDataGraph(version.assetId, version.id);
                 return;
               }
               QString error;
               const auto id = m_impl->m_workbench->layerForVersion(versionId, &error);
               if (id.isEmpty()) {
-                statusBar()->showMessage(error, 15000);
+                paleo::ui::PaleoNotify::statusHint(this, error, 15000);
                 return;
               }
               const auto declaration = m_impl->m_workbench->declaration(id);
@@ -890,10 +891,10 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
       rebindRealization();
 
       const auto realizationMissing = [this] {
-        statusBar()->showMessage(tr("不确定性集合服务未注入，无法执行集合计算"), 8000);
+        paleo::ui::PaleoNotify::statusHint(this, tr("不确定性集合服务未注入，无法执行集合计算"), 8000);
       };
       connect(rsPanel, &RealizationPanel::statusMessage, this,
-              [this](const QString &text) { statusBar()->showMessage(text, 8000); });
+              [this](const QString &text) { paleo::ui::PaleoNotify::statusHint(this, text, 8000); });
       connect(rsPanel, &RealizationPanel::memberShowRequested, this,
               [this](const QString &setId, int index) {
                 showRealizationMember(setId, index);
@@ -917,7 +918,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 {
                   const bool busy = m_impl->m_realizationWf->isBusy();
                   if (busy || !m_impl->m_realizationWf->deriveAllStatistics(setId, &err))
-                    statusBar()->showMessage(busy ? tr("正在进行计算，请稍候") : err.isEmpty() ? tr("统计派生失败") : err, 8000);
+                    paleo::ui::PaleoNotify::statusHint(this, busy ? tr("正在进行计算，请稍候") : err.isEmpty() ? tr("统计派生失败") : err, 8000);
                   rsPanel->setBusy(false);
                 }
               });
@@ -935,7 +936,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 {
                   const bool busy = m_impl->m_realizationWf->isBusy();
                   if (busy || !m_impl->m_realizationWf->differenceOfMeans(setIdA, setIdB, &err))
-                    statusBar()->showMessage(busy ? tr("正在进行计算，请稍候") : err.isEmpty() ? tr("集合差值失败") : err, 8000);
+                    paleo::ui::PaleoNotify::statusHint(this, busy ? tr("正在进行计算，请稍候") : err.isEmpty() ? tr("集合差值失败") : err, 8000);
                   rsPanel->setBusy(false);
                 }
               });

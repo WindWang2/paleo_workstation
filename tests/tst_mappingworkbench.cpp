@@ -51,7 +51,6 @@
 #include "../src/services/faciesdisplaysettings.h"
 #include <QDialog>
 #include <QDialogButtonBox>
-#include <QInputDialog>
 #include <QMouseEvent>
 #include <QStatusBar>
 #include <qgsmapmouseevent.h>
@@ -3238,10 +3237,12 @@ private slots:
       QTimer respond;
       respond.setSingleShot(true);
       connect(&respond, &QTimer::timeout, this, [&] {
-        if (auto *picker = qobject_cast<QInputDialog *>(QApplication::activeModalWidget())) {
-          prompted = choice.isEmpty() || picker->comboBoxItems().contains(choice);
+        auto *picker = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        auto *combo = picker ? picker->findChild<QComboBox *>(QStringLiteral("paleoPromptItemCombo")) : nullptr;
+        if (picker && combo && picker->objectName() == QLatin1String("paleoPromptItem")) {
+          prompted = choice.isEmpty() || combo->findText(choice) >= 0;
           if (prompted && !choice.isEmpty()) {
-            picker->setTextValue(choice);
+            combo->setCurrentIndex(combo->findText(choice));
             if (switchToReadOnly) window.setProjectReadOnly(true);
             picker->accept();
           } else {

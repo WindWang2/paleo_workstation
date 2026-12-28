@@ -1,12 +1,12 @@
 // 层：视图
 #include "projectmapsettingsdialog.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "qgis/crsselector.h"
 #include "qgis/coordinateeditor.h"
 #include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -134,7 +134,7 @@ ProjectMapSettingsDialog::ProjectMapSettingsDialog(const PaleoProjectFile &confi
     auto *browse = new QPushButton(tr("选择…"), row);
     line->addWidget(edit, 1); line->addWidget(browse);
     connect(browse, &QPushButton::clicked, this, [this, edit] {
-      const auto selected = QFileDialog::getOpenFileName(this, tr("选择已下载的离线底图"), edit->text(), tr("离线栅格底图 (*.mbtiles *.tif *.tiff *.img *.gpkg *.png *.jpg *.jpeg)"));
+      const auto selected = PaleoFileDialog::getOpenFileName(this, tr("选择已下载的离线底图"), edit->text(), tr("离线栅格底图 (*.mbtiles *.tif *.tiff *.img *.gpkg *.png *.jpg *.jpeg)"));
       if (!selected.isEmpty()) edit->setText(selected);
     });
     mapForm->addRow(caption, row);

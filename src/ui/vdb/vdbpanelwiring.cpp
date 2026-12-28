@@ -1,5 +1,6 @@
 // 层：视图
 #include "vdbpanelwiring.h"
+#include "vdbbatchprogressdialog.h"
 #include "vdbconnectiondialog.h"
 #include "vdbdownloadpage.h"
 #include "vdberrortext.h"
@@ -25,7 +26,6 @@ namespace {
 VdbLastSelection buildLastSelection(const VdbDownloadPage *page, const QVector<VdbResourceQuery> &queries) {
   VdbLastSelection last;
   last.package = page->currentPackageId();
-  last.targetCrs = page->targetCrs();
   if (!queries.isEmpty()) {
     last.source = queries.first().source;
     last.workArea = queries.first().projectId;
@@ -321,6 +321,29 @@ public:
     dlg->open();
   }
 
+  void showBatchProgress(const VdbBatchProgressSnapshot &snap) {
+    if (!aliveUi() || snap.total <= 1) return;
+    QPointer<VdbBatchProgressDialog> &slot =
+        snap.direction == VdbDirection::Download ? batchDownloadDialog : batchUploadDialog;
+    qint64 &openedJob =
+        snap.direction == VdbDirection::Download ? openedBatchDownloadJob : openedBatchUploadJob;
+    if (!slot) {
+      slot = new VdbBatchProgressDialog(snap.direction,
+                                        dialogParentFor(snap.direction == VdbDirection::Download
+                                                            ? static_cast<QWidget *>(download)
+                                                            : static_cast<QWidget *>(upload)));
+      QPointer<WiringState> alive(this);
+      QObject::connect(slot, &VdbBatchProgressDialog::cancelRequested, slot, [alive](qint64 jobId) {
+        if (alive && alive->workflow && jobId > 0) alive->workflow->cancel(jobId);
+      });
+    }
+    slot->applySnapshot(snap);
+    if (snap.jobId > 0 && openedJob != snap.jobId) {
+      openedJob = snap.jobId;
+      presentDialog(slot);
+    }
+  }
+
   QPointer<VdbExchangeWorkflow> workflow;
   VdbPanelHost host;
   QPointer<VdbExchangeDialog> downloadDialog;
@@ -330,6 +353,8 @@ public:
   QPointer<VdbUploadPage> upload;
   QPointer<VdbTransferRecordsPage> records;
   QPointer<VdbProjectPicker> openPicker;
+  QPointer<VdbBatchProgressDialog> batchDownloadDialog;
+  QPointer<VdbBatchProgressDialog> batchUploadDialog;
 
   VdbCatalogSnapshot snapshot;
   VdbLastSelection lastRemembered;
@@ -340,12 +365,12 @@ public:
   int packageEpoch = 0;
   int datasetEpoch = 0;
   int objectEpoch = 0;
-  int downloadCrsEpoch = 0;
   int uploadDatasetEpoch = 0;
-  int uploadCrsEpoch = 0;
   int queryEpoch = 0;
   qint64 activeDownloadJob = 0;
   qint64 activeUploadJob = 0;
+  qint64 openedBatchDownloadJob = 0;
+  qint64 openedBatchUploadJob = 0;
 };
 
 void connectWorkflowSignals(WiringState *state) {
@@ -369,6 +394,14 @@ void connectWorkflowSignals(WiringState *state) {
                      if (!alive || !alive->download) return;
                      if (alive->activeDownloadJob == 0 || jobId == alive->activeDownloadJob)
                        alive->download->setDownloadProgress(completed, total, succeeded, failed, detail);
+                   });
+  QObject::connect(state->workflow, &VdbExchangeWorkflow::downloadBatchProgress, state,
+                   [alive](const VdbBatchProgressSnapshot &snap) {
+                     if (alive) alive->showBatchProgress(snap);
+                   });
+  QObject::connect(state->workflow, &VdbExchangeWorkflow::uploadBatchProgress, state,
+                   [alive](const VdbBatchProgressSnapshot &snap) {
+                     if (alive) alive->showBatchProgress(snap);
                    });
   QObject::connect(state->workflow, &VdbExchangeWorkflow::downloadFinished, state,
                    [alive](qint64 jobId, const QVector<VdbDownloadResult> &results) {
@@ -452,20 +485,6 @@ void connectDownloadPage(WiringState *state) {
       alive->download->setDatasets(ds);
     });
   });
-  QObject::connect(dl, &VdbDownloadPage::crsSearchRequested, state, [alive](bool byCode, const QString &kw) {
-    if (!alive || !alive->workflow) return;
-    const int epoch = ++alive->downloadCrsEpoch;
-    alive->workflow->searchCoordinateSystems(
-        byCode, kw, [alive, epoch](const QVector<VdbCrs> &crs, const VdbError &err) {
-          if (!alive || !alive->download || epoch != alive->downloadCrsEpoch) return;
-          if (err.has()) {
-            alive->download->setCoordinateSystems({});
-            alive->download->showError(vdbErrorText(err));
-            return;
-          }
-          alive->download->setCoordinateSystems(crs);
-        });
-  });
   QObject::connect(dl, &VdbDownloadPage::objectsRequested, state,
                    [alive](const QString &bot, const QString &projectId, const QString &kw) {
                      if (!alive || !alive->workflow) return;
@@ -493,11 +512,10 @@ void connectDownloadPage(WiringState *state) {
   });
   QObject::connect(dl, &VdbDownloadPage::downloadRequested, state, [alive](const VdbDownloadRequest &req) {
     if (!alive || !alive->workflow || !alive->download || !alive->aliveUi()) return;
-    // 下载只刷新包/坐标系，保留已记住的筛选（空 queries 重建会清掉来源/工区/数据集）。
+    // 下载只刷新包，保留已记住的筛选（空 queries 重建会清掉来源/工区/数据集）。
     if (alive->hasRemembered) {
       VdbLastSelection last = alive->lastRemembered;
       last.package = alive->download->currentPackageId();
-      last.targetCrs = alive->download->targetCrs();
       alive->rememberSelection(last, true);
     } else {
       alive->rememberSelection(buildLastSelection(alive->download, {}), true);
@@ -573,20 +591,6 @@ void connectUploadPage(WiringState *state) {
         alive->upload->setReceivers(dlgPtr->selected(), dlgPtr->selectedDisplayNames());
     });
     dlg->open();
-  });
-  QObject::connect(up, &VdbUploadPage::crsSearchRequested, state, [alive](bool byCode, const QString &kw) {
-    if (!alive || !alive->workflow || !alive->upload) return;
-    const int epoch = ++alive->uploadCrsEpoch;
-    alive->workflow->searchCoordinateSystems(
-        byCode, kw, [alive, epoch](const QVector<VdbCrs> &crs, const VdbError &err) {
-          if (!alive || !alive->upload || epoch != alive->uploadCrsEpoch) return;
-          if (err.has()) {
-            alive->upload->setCoordinateSystems({});
-            alive->upload->showError(vdbErrorText(err));
-            return;
-          }
-          alive->upload->setCoordinateSystems(crs);
-        });
   });
   QObject::connect(up, &VdbUploadPage::editItemRequested, state, [alive](int row) {
     if (alive) alive->openUploadEdit({row}, false);

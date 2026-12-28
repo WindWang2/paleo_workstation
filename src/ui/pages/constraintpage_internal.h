@@ -14,7 +14,7 @@
 #include <QVector>
 #include <QVBoxLayout>
 
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../../domain/stratigraphicunit.h"
 #include "../../linkage/selectioncontext.h"
 

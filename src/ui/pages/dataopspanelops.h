@@ -17,7 +17,7 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFormLayout>
 #include <QGuiApplication>
 #include <QLabel>
@@ -416,7 +416,7 @@ inline QString exportRowsToFile(QWidget *parent, const QVector<AssetRowInfo> &ro
     return QString();
   const QString base = QStringLiteral("paleo_export_%1")
                            .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_hhmmss")));
-  const QString csvPath = QFileDialog::getSaveFileName(
+  const QString csvPath = PaleoFileDialog::getSaveFileName(
       parent, QObject::tr("导出清单（CSV）"), base + QStringLiteral(".csv"),
       QObject::tr("CSV 清单 (*.csv);;JSON 清单 (*.json)"));
   if (csvPath.isEmpty())

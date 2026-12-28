@@ -1,6 +1,6 @@
 // 层：视图
 #include "datalist.h"
-#include "../../catalog/datacatalog.h"
+#include "../../catalog/datacatalog_api.h"
 #include "../../services/previewdoc.h"
 #include "dataops/dataopsselection.h"
 #include "dataopswidgets.h"
@@ -72,7 +72,7 @@ void DataListPanel::restoreAssetSelection()
   if (auto *tree = qobject_cast<QTreeWidget *>(view)) {
     for (QTreeWidgetItemIterator it(tree); *it; ++it) {
       const auto id = (*it)->data(0, Qt::UserRole).toString();
-      if (m_doc && m_doc->catalog() && !m_doc->catalog()->assetById(id).id.isEmpty())
+      if (m_doc && m_doc->catalogQuery() && !m_doc->catalogQuery()->assetById(id).id.isEmpty())
         (*it)->setSelected(m_visibleAssetIds.contains(id) && m_pageSelection.contains(id));
     }
   } else {
@@ -93,7 +93,7 @@ void DataListPanel::selectAssetsForEntities(const QStringList &entityIds)
   // 实体 → 已决关联资产集合（未决链接实体 id 为空，天然不命中）。
   QSet<QString> wanted;
   for (const QString &eid : entityIds)
-    for (const EntityAssetLink &l : svc->catalog()->linksForEntity(eid))
+    for (const EntityAssetLink &l : svc->catalogQuery()->linksForEntity(eid))
       if (!l.unresolved)
         wanted.insert(l.assetId);
   QSet<QString> live;
@@ -248,9 +248,9 @@ QSet<QString> DataListPanel::currentAssetSelection() const
   using namespace paleo::dataops;
   QSet<QString> out = m_pageSelection & m_visibleAssetIds;
   // 树中的井、测线与统计节点不能冒充资产参与批量删除。
-  if (!m_doc || !m_doc->catalog()) return {};
+  if (!m_doc || !m_doc->catalogQuery()) return {};
   for (auto it = out.begin(); it != out.end(); ) {
-    if (m_doc->catalog()->assetById(*it).id.isEmpty() || m_recycle.isRemoved(*it)) it = out.erase(it);
+    if (m_doc->catalogQuery()->assetById(*it).id.isEmpty() || m_recycle.isRemoved(*it)) it = out.erase(it);
     else ++it;
   }
   return out;

@@ -5,6 +5,7 @@
 #include <QString>
 #include <QVector>
 
+#include "../domain/result.h"
 #include "../domain/wellrecords.h" // WellHeadRecord/WellTopRecord/TimeDepthTable/WellParseReport
 
 // io/ — 工程内井表持久化感知读门面。
@@ -21,4 +22,5 @@ bool readWellTops(const QString &path, QVector<WellTopRecord> &rows,
 bool readTimeDepth(const QString &path, TimeDepthTable &table,
                    QString *error = nullptr, QString *parseNote = nullptr);
 // parseNote：解析完成但零可用行（Petrel 整表拒收/全哨兵）时的首个诊断；
-// false 仅表示 IO 失败（error 承载）。
+// 无值仅表示 IO 失败（message 承载原因）。
+paleo::Result<DeviationTable> readDeviation(const QString &path, QString *parseNote = nullptr);

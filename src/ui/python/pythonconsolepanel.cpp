@@ -4,7 +4,7 @@
 #include "../../domain/projectclassifier.h"
 #include "../paleotheme.h"
 
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -268,7 +268,7 @@ void PythonConsolePanel::onStopClicked()
 
 void PythonConsolePanel::onBrowseScript()
 {
-  const QString picked = QFileDialog::getOpenFileName(
+  const QString picked = PaleoFileDialog::getOpenFileName(
       this, tr("选择 Python 脚本"), m_scriptEdit->text(),
       tr("Python 脚本 (*.py);;所有文件 (*)"));
   if (!picked.isEmpty())
@@ -277,7 +277,7 @@ void PythonConsolePanel::onBrowseScript()
 
 void PythonConsolePanel::onBrowseWorkdir()
 {
-  const QString picked = QFileDialog::getExistingDirectory(
+  const QString picked = PaleoFileDialog::getExistingDirectory(
       this, tr("选择工作目录"), m_workdirEdit->text());
   if (!picked.isEmpty())
     m_workdirEdit->setText(picked);

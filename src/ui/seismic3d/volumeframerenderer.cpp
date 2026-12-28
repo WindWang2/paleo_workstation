@@ -11,7 +11,7 @@
 #include <glm/gtc/type_ptr.hpp>
 
 #include "seismicslicerenderer.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 namespace seismic {
 

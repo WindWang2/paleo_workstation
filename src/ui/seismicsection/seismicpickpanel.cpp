@@ -7,10 +7,10 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLabel>
 #include <QLineEdit>
 #include "../notifications/paleonotify.h"
@@ -250,12 +250,13 @@ void SeismicPickPanel::onRenameSelected()
     if (sel.isEmpty() || !dock_)
         return;
     const int id = table_->item(sel.first().row(), 0)->text().toInt();
-    bool ok = false;
-    const QString name = QInputDialog::getText(this, tr("重命名层位"),
-                                               tr("新层位名："), QLineEdit::Normal,
-                                               editHorizon_->text(), &ok);
-    if (!ok || name.trimmed().isEmpty())
+    PaleoPrompt::TextOptions opt;
+    opt.text = editHorizon_->text();
+    opt.acceptText = tr("重命名");
+    const auto entered = PaleoPrompt::getText(this, tr("重命名层位"), tr("新层位名："), opt);
+    if (!entered || entered->trimmed().isEmpty())
         return;
+    const QString name = *entered;
     dock_->renamePickHorizon(id, name.trimmed());
 }
 
@@ -263,7 +264,7 @@ void SeismicPickPanel::onExportCsv()
 {
     if (!dock_)
         return;
-    const QString path = QFileDialog::getSaveFileName(
+    const QString path = PaleoFileDialog::getSaveFileName(
         this, tr("导出拾取 CSV"), QStringLiteral("picks.csv"), tr("CSV (*.csv)"));
     if (path.isEmpty())
         return;

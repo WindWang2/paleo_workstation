@@ -4,7 +4,7 @@
 #include "../../qgis/qgissnappingservice.h"
 #include "../../qgis/qgistopologyguard.h"
 #include "../paleoicons.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 #include <QAction>
 #include <QComboBox>

@@ -1,5 +1,6 @@
 // 层：数据
 #include "datacatalog.h"
+#include "catalogindex.h"
 #include "../metadata/storeerrors_internal.h"
 
 #include <QSet>
@@ -30,11 +31,11 @@ QVector<CatalogVersion> DataCatalog::downstreamClosure(const QString &versionId)
   {
     // 值拷贝：frontier.append 可能重分配 QList 存储，引用会悬垂。
     const QString cur = frontier.at(head);
-    for (const QString &childId : m_idx.childVersionIds(cur))
+    for (const QString &childId : m_idx->childVersionIds(cur))
     {
       if (seen.contains(childId))
         continue;
-      const int row = m_idx.versionRow(childId);
+      const int row = m_idx->versionRow(childId);
       if (row < 0)
         continue;
       seen.insert(childId);
@@ -67,7 +68,7 @@ int DataCatalog::markStaleDownstreamOf(const QString &versionId, const QString &
       continue;
     // WP2：行号走邻接索引 O(1)——旧实现每次全表建 id→row QHash，是
     // addVersion 路径隐藏的 O(N)/调用（N 次导入即 O(N²)）。
-    const int i = m_idx.versionRow(d.id);
+    const int i = m_idx->versionRow(d.id);
     if (i < 0)
       continue; // 闭包快照自洽——防御性跳过
     CatalogVersion &m = m_versions[i];
@@ -124,26 +125,26 @@ bool DataCatalog::markDownstreamStale(const QString &versionId, const QString &r
 
 QSet<QString> DataCatalog::timeDepthConsumers() const
 {
-  return noteRead("timeDepthConsumers") ? m_idx.timeDepthConsumers() : QSet<QString>{};
+  return noteRead("timeDepthConsumers") ? m_idx->timeDepthConsumers() : QSet<QString>{};
 }
 
 QSet<QString> DataCatalog::timeDepthConsumersForSlot(const QString &slot) const
 {
-  return noteRead("timeDepthConsumersForSlot") ? m_idx.timeDepthConsumersForSlot(slot) : QSet<QString>{};
+  return noteRead("timeDepthConsumersForSlot") ? m_idx->timeDepthConsumersForSlot(slot) : QSet<QString>{};
 }
 
 QSet<QString> DataCatalog::timeDepthConsumersForTable(qlonglong tableId) const
 {
-  return noteRead("timeDepthConsumersForTable") ? m_idx.timeDepthConsumersForTable(tableId) : QSet<QString>{};
+  return noteRead("timeDepthConsumersForTable") ? m_idx->timeDepthConsumersForTable(tableId) : QSet<QString>{};
 }
 
 QSet<QString> DataCatalog::timeDepthConsumersForObjects(const QSet<qlonglong> &sourceIds, qlonglong volumeId) const
 {
   if (!noteRead("timeDepthConsumersForObjects"))
     return {};
-  QSet<QString> out = m_idx.timeDepthConsumersForVolume(volumeId);
+  QSet<QString> out = m_idx->timeDepthConsumersForVolume(volumeId);
   for (const auto sourceId : sourceIds)
-    out.unite(m_idx.timeDepthConsumersForSource(sourceId));
+    out.unite(m_idx->timeDepthConsumersForSource(sourceId));
   return out;
 }
 
@@ -160,14 +161,14 @@ bool DataCatalog::markDerivedInputsStale(const QSet<QString> &seeds, const QStri
   for (qsizetype i = 0; i < frontier.size(); ++i)
   {
     const QString id = frontier.at(i);
-    for (const auto &child : m_idx.childVersionIds(id))
+    for (const auto &child : m_idx->childVersionIds(id))
       if (!seen.contains(child))
       {
         seen.insert(child);
         frontier.append(child);
       }
 
-    const int row = m_idx.versionRow(id);
+    const int row = m_idx->versionRow(id);
     if (row < 0)
       continue;
     const auto &version = m_versions.at(row);

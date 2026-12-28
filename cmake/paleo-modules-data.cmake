@@ -106,6 +106,12 @@ add_library(paleo_store_obj OBJECT
   src/catalog/documentsourceprojection.cpp
   src/metadata/documentsourcestore.cpp
   src/catalog/purgelease.cpp
+  src/catalog/catalog_ids.h
+  src/catalog/well_catalog_types.h
+  src/catalog/seismic_catalog_types.h
+  src/catalog/mapping_catalog_types.h
+  src/catalog/icatalogreader.h
+  src/catalog/icatalogwriter.h
   src/catalog/datacatalog.cpp                       # 生命周期/open/落盘面（方向 99 拆分主 TU）
   src/catalog/catalogquery.cpp                      # #977：视图侧只读 catalog 能力句柄
   src/catalog/datacatalog_read.cpp                  # 模块化 P1：DataCatalogRead 只读转发代理

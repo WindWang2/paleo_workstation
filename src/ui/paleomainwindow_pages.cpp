@@ -124,7 +124,6 @@ void applyPageDockPolicy(const QString &pageId, const PageDockState &s,
     hideManaged(s.left);
     hideManaged(s.right);
     hideManaged(s.inspector);
-    hideManaged(s.bottom);
     if (auto *agent = paleo::docking::ShellWidgetRegistry::findIn<QDockWidget>(
             window, QStringLiteral("aiAgentDock"))) {
       if (auto *pd = qobject_cast<PaleoDockWidget *>(agent)) pd->setProgrammaticVisible(false);
@@ -170,15 +169,11 @@ void applyPageDockPolicy(const QString &pageId, const PageDockState &s,
   // 数据页面底部保留给预览与视图空间；离开数据页面后恢复用户期望的底栏状态。
   if (pageId == QLatin1String("data"))
   {
-    if (s.bottom)
-      s.bottom->setProgrammaticVisible(false);
     if (s.wellSection)
       s.wellSection->setProgrammaticVisible(false);
   }
   else
   {
-    if (s.bottom && s.bottom->userWantsVisible())
-      s.bottom->setProgrammaticVisible(true);
     if (s.wellSection && s.wellSection->userWantsVisible() && !s.wellSection->property("workspaceCentralDocument").toBool())
       s.wellSection->setProgrammaticVisible(true);
   }
@@ -268,7 +263,7 @@ void PaleoMainWindow::showPage(const QString &pageId)
   if (m_projectSvc && !m_projectSvc->projectPath().isEmpty() && kEditingToolPages.contains(pageId))
     prepareMappingReferenceDock();
   paleo::mainwindow_internal::applyPageDockPolicy(
-      pageId, {m_leftDock, m_dataListDock, m_bottomDock, m_wellSectionDock,
+      pageId, {m_leftDock, m_dataListDock, m_wellSectionDock,
                m_previewMaximized, m_rightDock, m_inspectorDock}, this);
 
   if (pageId == QLatin1String("correlation"))

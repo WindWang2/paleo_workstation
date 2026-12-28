@@ -9,6 +9,7 @@
 #include "qgis/qgisprojectservice.h"
 #include "services/faciestraining.h"
 #include "catalog/datacatalog.h"
+#include "ui/chrome/workbenchshell.h"
 #include "ui/crossplot/crossplotpanel.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "ui/paleomainwindow.h"
@@ -40,12 +41,8 @@ CrossplotController::CrossplotController(AppContext *ctx,
   paleo::shortcuts::bindAction(QStringLiteral("main.crossplot.open"), action); // 方向63 登记
   window->addAction(action);
   connect(action, &QAction::triggered, this, [window, tabs, this] {
-    if (auto *dock = paleo::docking::ShellWidgetRegistry::findIn<PaleoDockWidget>(
-            window, QStringLiteral("bottomDock"))) {
-      dock->setUserWantsVisible(true);
-      dock->setProgrammaticVisible(true);
-      dock->raise();
-    }
+    if (auto *shell = window->workbenchShell())
+      shell->setBottomVisible(true);
     if (tabs)
       tabs->setCurrentWidget(m_panel);
     scheduleSourceRefresh(/*interactive=*/true);

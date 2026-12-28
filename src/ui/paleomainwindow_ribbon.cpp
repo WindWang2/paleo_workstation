@@ -234,7 +234,7 @@ void PaleoMainWindow::showPanelMenu(const QPoint &globalPos)
   {
     menu->setAttribute(Qt::WA_DeleteOnClose);
     menu->addSeparator();
-    if (m_errorHistoryPanelDock)
+    if (m_errorHistoryPanelDock || findChild<QWidget *>(QStringLiteral("errorHistoryPanel")))
     {
       QAction *history = menu->addAction(tr("错误历史"));
       history->setObjectName(QStringLiteral("errorHistoryAction"));

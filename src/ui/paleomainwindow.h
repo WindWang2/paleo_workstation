@@ -739,7 +739,6 @@ public:
     PaleoDockWidget *m_rightDock = nullptr;
     PaleoDockWidget *m_inspectorDock = nullptr;
     WorkspaceInspectorPanel *m_inspectorPanel = nullptr;
-    PaleoDockWidget *m_bottomDock = nullptr;
     // ---- wave/layer-platform：左 dock 图层平台（面板 + 档案工具条 + 服务） ----
     LayerTreePanel *m_layerPanel = nullptr;
     QgisLayerProfileService *m_profileSvc = nullptr; // #973：非拥有——组装根注入

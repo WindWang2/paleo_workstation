@@ -715,10 +715,9 @@ class TestUxTheme : public QObject
       QVERIFY(PaleoTheme::focusRingStyleSheet(PaleoTheme::Theme::Dark)
                   .contains(QStringLiteral("2px solid #5FA5F0")));
 
-      const QString shell = PaleoTheme::shellStyleSheet(PaleoTheme::Theme::Dark);
-      QVERIFY(shell.contains(QStringLiteral("QMainWindow { background: #1B212A; }")));
-      QVERIFY(shell.contains(QStringLiteral("QStatusBar { background: #1B212A; color: #A3B1BF; }")));
-      QVERIFY(!shell.contains(QStringLiteral("background: #FFFFFF")));
+      const QString btn = PaleoTheme::toolButtonStyleSheet(PaleoTheme::Theme::Dark);
+      QVERIFY(btn.contains(QStringLiteral("background: #252C36;")));
+      QVERIFY(!btn.contains(QStringLiteral("background: #FFFFFF")));
 
       const QString capsule =
           PaleoTheme::capsuleStyleSheet(PaleoTheme::CapsuleKind::Error,
@@ -727,8 +726,8 @@ class TestUxTheme : public QObject
       QVERIFY(capsule.contains(QStringLiteral("#F76A61")));
 
       // 浅色输出不受暗色影响（显式 Theme 参数的两态独立）。
-      QVERIFY(PaleoTheme::shellStyleSheet(PaleoTheme::Theme::Light)
-                  .contains(QStringLiteral("background: #EDF1F5;")));
+      QVERIFY(PaleoTheme::toolButtonStyleSheet(PaleoTheme::Theme::Light)
+                  .contains(QStringLiteral("background: #FFFFFF;")));
     }
 
     // 缺省实参跟随当前主题：applyDarkTheme 后无参调用给暗色阶。

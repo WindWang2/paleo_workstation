@@ -514,13 +514,8 @@ void PaleoMainWindow::openTaskCenter() {
             this, QStringLiteral("taskPanel"))) {
       tabs->setCurrentWidget(panel); panel->refresh();
     }
-  if (m_workbenchShell) {
+  if (m_workbenchShell)
     m_workbenchShell->setBottomVisible(true);
-    return;
-  }
-  if (!m_bottomDock) return;
-  m_bottomDock->show();
-  m_bottomDock->raise();
 }
 
 void PaleoMainWindow::wireDataImportRequests(DataPage *dataPage, DataImportService *importSvc, DataPreviewTabs *preview) {

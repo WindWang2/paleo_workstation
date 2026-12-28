@@ -784,14 +784,8 @@ void PaleoMainWindow::showAttributeTable(const QString &layerId) {
   if (!panel || !tabs) return;
   panel->showLayer(layerId);
   tabs->setCurrentWidget(panel);
-  if (m_workbenchShell) {
+  if (m_workbenchShell)
     m_workbenchShell->setBottomVisible(true);
-    return;
-  }
-  if (!m_bottomDock) return;
-  m_bottomDock->setUserWantsVisible(true);
-  m_bottomDock->setProgrammaticVisible(true);
-  m_bottomDock->raise();
 }
 
 // 底栏「发布」页（§44 发布语义 UI）。三个注入面全部来自工程存储：

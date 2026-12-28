@@ -29,7 +29,6 @@ struct PageDockState
 {
   PaleoDockWidget *left;
   PaleoDockWidget *dataList;
-  PaleoDockWidget *bottom;
   PaleoDockWidget *wellSection;
   bool previewMaximized;
   PaleoDockWidget *right = nullptr;

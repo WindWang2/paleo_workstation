@@ -114,13 +114,8 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
     return commandAction(placed(commandId), commandId,
                          [this, bottomTabs, tab, after](const QVariantMap &) {
       bottomTabs->setCurrentWidget(tab);
-      // bottomTabs 已搬进外壳底栏；旧 m_bottomDock 已被搬空，显示它只会弹出空壳。
-      if (m_workbenchShell) {
+      if (m_workbenchShell)
         m_workbenchShell->setBottomVisible(true);
-      } else if (m_bottomDock) {
-        m_bottomDock->show();
-        m_bottomDock->raise();
-      }
       if (after) after();
     });
   };

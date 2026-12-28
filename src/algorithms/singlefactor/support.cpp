@@ -1,7 +1,7 @@
 // 层：数据
 #include "support.h"
 #include "../constraintbarriers_grid.h"
-#include "singlefactor_internal.h"
+#include "singlefactor_cancel.h"
 
 #include <QPointF>
 #include <QVector>

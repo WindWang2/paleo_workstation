@@ -990,13 +990,14 @@ target_sources(paleo_io_obj PRIVATE
 # goal/prop-model-v2 增量：断块错位（faultoffset）+ 序贯高斯充填（sgsfill，
 # 消费 geostat::sgs3——paleo_algorithms 内部跨子目录链接）。
 # 五个无夹具 stratgrid 纯数值核测试已并入 #980 第十七批 tst_property_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms_obj PRIVATE
+target_sources(paleo_algo_well_obj PRIVATE
   src/algorithms/stratgrid/stratgrid.cpp
   src/algorithms/stratgrid/upscale.cpp
   src/algorithms/stratgrid/propfill.cpp
   src/algorithms/stratgrid/faultoffset.cpp
   src/algorithms/stratgrid/sgsfill.cpp
-  src/algorithms/stratgrid/objectmodel.cpp)
+  src/algorithms/stratgrid/objectmodel.cpp
+)
 # P3h：ops 源已迁 paleo_workflow_ops
 # P4c：源已迁出 paleo_ui
 add_paleo_test(tst_upscale LIBS paleo_algorithms paleo_io

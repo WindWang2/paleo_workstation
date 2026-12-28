@@ -151,6 +151,50 @@ qint64 VdbExchangeWorkflow::decryptLocalTicket(const QString &ticket,
   return id;
 }
 
+VdbError VdbExchangeWorkflow::uploadLargeFileWithGateway(VdbGateway &gateway, const QString &localPath,
+    const QString &fileName, qint64 partBytes, const QString &existingFileId,
+    const VdbJobContext &ctx, QString *outFileId) {
+  const QFileInfo info(localPath);
+  if (!info.exists() || !info.isFile() || info.size() <= 0)
+    return {VdbErrorKind::LocalFile, QStringLiteral("Local file missing or empty")};
+  const qint64 totalBytes = info.size();
+  const qint64 chunkSize = partBytes > 0 ? partBytes : (20LL * 1024 * 1024);
+  const QString uploadName = fileName.trimmed().isEmpty() ? info.fileName() : fileName.trimmed();
+  VdbMultipartState state;
+  VdbError err = gateway.multipartState(uploadName, totalBytes, chunkSize, existingFileId, &state);
+  if (err.has()) return err;
+  if (outFileId) *outFileId = state.fileId;
+  if (state.isMerge) return {};
+  const qint64 partCount = (totalBytes + chunkSize - 1) / chunkSize;
+  qint64 uploadedBytes = 0;
+  for (const VdbMultipartPart &part : state.parts) {
+    if (part.uploaded && part.partNumber >= 1 && part.partNumber <= partCount) {
+      const qint64 off = qint64(part.partNumber - 1) * chunkSize;
+      uploadedBytes += std::min(chunkSize, totalBytes - off);
+    }
+  }
+  auto isDone = [&](int num) {
+    return std::any_of(state.parts.cbegin(), state.parts.cend(),
+                       [num](const VdbMultipartPart &p) { return p.partNumber == num && p.uploaded; });
+  };
+  for (int partNo = 1; partNo <= int(partCount); ++partNo) {
+    if (ctx.cancelled && ctx.cancelled())
+      return {VdbErrorKind::Cancelled, QStringLiteral("Multipart upload cancelled")};
+    if (isDone(partNo)) continue;
+    const qint64 off = qint64(partNo - 1) * chunkSize;
+    const qint64 len = std::min(chunkSize, totalBytes - off);
+    if (ctx.progress)
+      ctx.progress(tr("分片 %1/%2").arg(partNo).arg(partCount), uploadedBytes, totalBytes);
+    err = gateway.uploadPart(state.fileId, partNo, localPath, off, len);
+    if (err.has()) return err;
+    uploadedBytes += len;
+  }
+  if (ctx.cancelled && ctx.cancelled())
+    return {VdbErrorKind::Cancelled, QStringLiteral("Multipart upload cancelled")};
+  if (ctx.progress) ctx.progress(tr("合并分片"), uploadedBytes, totalBytes);
+  return gateway.mergeChunks(state.fileId);
+}
+
 qint64 VdbExchangeWorkflow::uploadLargeFile(const QString &localPath, const QString &fileName, qint64 partBytes,
     const QString &existingFileId, const std::function<void(const QString &, const VdbError &)> &done) {
   auto outFileId = std::make_shared<QString>();
@@ -159,46 +203,8 @@ qint64 VdbExchangeWorkflow::uploadLargeFile(const QString &localPath, const QStr
   const qint64 id = postTrackedJob(VdbLane::Transfer,
       [settings, localPath, fileName, partBytes, existingFileId, outFileId](
           VdbGateway &gateway, const VdbJobContext &ctx) -> VdbError {
-        const QFileInfo info(localPath);
-        if (!info.exists() || !info.isFile() || info.size() <= 0)
-          return {VdbErrorKind::LocalFile, QStringLiteral("Local file missing or empty")};
-        const qint64 totalBytes = info.size();
-        const qint64 chunkSize = partBytes > 0 ? partBytes : (20LL * 1024 * 1024);
-        const QString uploadName = fileName.trimmed().isEmpty() ? info.fileName() : fileName.trimmed();
         gateway.applySettings(settings);
-        VdbMultipartState state;
-        VdbError err = gateway.multipartState(uploadName, totalBytes, chunkSize, existingFileId, &state);
-        if (err.has()) return err;
-        *outFileId = state.fileId;
-        if (state.isMerge) return {};
-        const qint64 partCount = (totalBytes + chunkSize - 1) / chunkSize;
-        qint64 uploadedBytes = 0;
-        for (const VdbMultipartPart &part : state.parts) {
-          if (part.uploaded && part.partNumber >= 1 && part.partNumber <= partCount) {
-            const qint64 off = qint64(part.partNumber - 1) * chunkSize;
-            uploadedBytes += std::min(chunkSize, totalBytes - off);
-          }
-        }
-        auto isDone = [&](int num) {
-          return std::any_of(state.parts.cbegin(), state.parts.cend(),
-                             [num](const VdbMultipartPart &p) { return p.partNumber == num && p.uploaded; });
-        };
-        for (int partNo = 1; partNo <= int(partCount); ++partNo) {
-          if (ctx.cancelled && ctx.cancelled())
-            return {VdbErrorKind::Cancelled, QStringLiteral("Multipart upload cancelled")};
-          if (isDone(partNo)) continue;
-          const qint64 off = qint64(partNo - 1) * chunkSize;
-          const qint64 len = std::min(chunkSize, totalBytes - off);
-          if (ctx.progress)
-            ctx.progress(tr("分片 %1/%2").arg(partNo).arg(partCount), uploadedBytes, totalBytes);
-          err = gateway.uploadPart(state.fileId, partNo, localPath, off, len);
-          if (err.has()) return err;
-          uploadedBytes += len;
-        }
-        if (ctx.cancelled && ctx.cancelled())
-          return {VdbErrorKind::Cancelled, QStringLiteral("Multipart upload cancelled")};
-        if (ctx.progress) ctx.progress(tr("合并分片"), uploadedBytes, totalBytes);
-        return gateway.mergeChunks(state.fileId);
+        return uploadLargeFileWithGateway(gateway, localPath, fileName, partBytes, existingFileId, ctx, outFileId.get());
       },
       [alive, done, outFileId](const VdbError &error) {
         if (alive && done) done(*outFileId, error);

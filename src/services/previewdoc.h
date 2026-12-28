@@ -168,6 +168,11 @@ class PALEO_DOMAIN_SERVICES_EXPORT PreviewDocService : public QObject
                             QString *error = nullptr);
     static bool deviationAt(const QString &absPath, DeviationTable *out,
                             QString *error = nullptr);
+    static VdbPropertyTablePreview vdbPropertyTableAt(const QString &absPath,
+                                                      const QString &typeCode = {});
+    static WaveletPreview waveletPreviewAt(const QString &absPath);
+    static FaultSummaryPreview faultSummaryAt(const QString &absPath,
+                                              const QString &typeCode = {});
 
     // ---- GeoJSON 门面（io/geojsonaffine 的视图侧出口）----
     static bool geoJsonBounds(const QString &absPath, double bounds[4],

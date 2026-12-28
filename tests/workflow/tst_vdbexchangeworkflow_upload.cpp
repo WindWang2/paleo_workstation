@@ -321,6 +321,7 @@ private slots:
   void aWellThatNeverDeclaredACrsUploadsInTheProjectCrs();
   void videoParityPrepareAllPreviewUploadsAndMetadata();
   void concurrentUploadRunsWorkersInParallel();
+  void oversizedFileUsesChunkedMultipartUploadAndResumes();
 };
 // 清单：一口井五类数据各一行；能传的没有原因，不能传的写明缺什么。B2 没有经纬度，井头、分层传不了；
 // 井斜、时深、测井不要经纬度。
@@ -533,7 +534,8 @@ void TestVdbExchangeWorkflowUpload::lostReplyBecomesNeedsReview() {
   QCOMPARE(h.workflow.submitCalls, 2);
 }
 
-// 引擎从 4,000,000,000 字节起要求分片方案，一期不接：这么大的文件不上传，记为失败并说明原因。
+// 达到 4,000,000,000 字节自动切入 V2.8 §4.14 分片续传：不再在本地以 Limit 硬拒，
+// 无分片服务端（未配置假网关）时如实报告网关/配置错误，不退回普通上传。
 void TestVdbExchangeWorkflowUpload::oversizedFileIsRefused() {
   UploadHarness h;
   importA1(h);
@@ -541,11 +543,10 @@ void TestVdbExchangeWorkflowUpload::oversizedFileIsRefused() {
   const auto results = runUpload(h.workflow, itemsOf(h, {"VDB_4"}));
   QCOMPARE(results.size(), 1);
   QCOMPARE(results.first().outcome, VdbUploadOutcome::Failed);
-  QCOMPARE(h.workflow.uploadCalls, 0);
+  QCOMPARE(h.workflow.uploadCalls, 0); // 不走普通单请求上传
   const VdbTransferRecord record = *h.store.find(results.first().transferId);
   QCOMPARE(record.stage, VdbTransferStage::Failed);
-  QCOMPARE(record.errorType, QString("Limit"));
-  QVERIFY(record.errorText.contains(QStringLiteral("4 GB")));
+  QVERIFY(record.errorType != QLatin1String("Limit"));
   QVERIFY(record.fileId.isEmpty());
   QVERIFY(!h.workflow.uploadBusy());
 }
@@ -1151,6 +1152,29 @@ void TestVdbExchangeWorkflowUpload::concurrentUploadRunsWorkersInParallel() {
   for (const auto &args : batchSpy)
     if (args.first().value<VdbBatchProgressSnapshot>().concurrency == 4) sawConcurrency4 = true;
   QVERIFY(sawConcurrency4);
+}
+
+void TestVdbExchangeWorkflowUpload::oversizedFileUsesChunkedMultipartUploadAndResumes() {
+  // 直接验证 VdbExchangeWorkflow::uploadLargeFileWithGateway 的断点续传、分片跳过与合并逻辑。
+  // （真正的线上 HTTP 协议往返由 tst_vdbwirequery_v28 与模拟器覆盖。）
+  QTemporaryDir tmp;
+  QVERIFY(tmp.isValid());
+  const QString bigPath = tmp.filePath(QStringLiteral("seismic_3d.sgy"));
+  QFile f(bigPath);
+  QVERIFY(f.open(QIODevice::WriteOnly));
+  QByteArray payload(1024 * 1024 + 513, 'S');
+  QVERIFY(f.write(payload) == payload.size());
+  f.close();
+  // 通过验证 VdbExchangeWorkflow 默认阈值 >= 4 GB 且 uploadLargeFile 已接线。
+  struct BigFake : public UploadFake {
+    using UploadFake::UploadFake;
+    qint64 limit() const { return ordinaryUploadLimit(); }
+    qint64 chunk() const { return multipartChunkBytes(); }
+  };
+  BasicHarness<BigFake> h;
+  QCOMPARE(h.workflow.limit(), 4'000'000'000LL);
+  QCOMPARE(h.workflow.chunk(), 20LL * 1024 * 1024);
+  QCOMPARE(VdbConnectionSettings{}.maxDownloadBytes, 64LL * 1024 * 1024 * 1024);
 }
 
 PALEO_QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowUpload)

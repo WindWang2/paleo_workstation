@@ -39,8 +39,6 @@ using paleo::io::vdbrecords::WellHeadRow;
 
 // 平台一次提交最多 128 条（协议与模拟器同此上限）。
 constexpr int kSubmitBatch = 128;
-// 普通上传的单文件上限：引擎从 4,000,000,000 字节起要求分片方案，一期不接分片（设计 §12）。
-constexpr qint64 kOrdinaryUploadLimit = 4'000'000'000LL;
 // 还没拿到引擎作业号的上传作业先记在这个键下（同下载作业的做法）。
 constexpr qint64 kUnfiled = std::numeric_limits<qint64>::min();
 
@@ -682,17 +680,16 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
         if (!written) { fail(item.transferId, QStringLiteral("Conversion"), written.message()); return; }
       }
       const qint64 bytes = QFileInfo(item.stagingPath).size();
-      if (bytes >= kOrdinaryUploadLimit) {
-        fail(item.transferId, QStringLiteral("Limit"), text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "一期不支持超过 4 GB 的文件：%1")).arg(fileName));
-        return;
-      }
       const QString sha = paleo::managedpath::sha256FileHex(item.stagingPath);
       { QMutexLocker lock(&job->outcomeMutex); UploadOutcome &p = job->outcomes[item.transferId];
         p.bytes = bytes; p.sha256 = sha; p.stage = VdbTransferStage::Uploading; }
       job->batch.setTransferBytes(item.transferId, 0, bytes);
       job->batch.setPhase(item.transferId, VdbBatchPhase::Transferring, {});
       publishOutcome(job, item.transferId);
-      const VdbError upErr = uploadFile(workerGateway, item.stagingPath, fileName, &item.fileId);
+      const VdbError upErr = bytes >= ordinaryUploadLimit()
+          ? uploadLargeFileWithGateway(workerGateway, item.stagingPath, fileName,
+                                       multipartChunkBytes(), item.fileId, context, &item.fileId)
+          : uploadFile(workerGateway, item.stagingPath, fileName, &item.fileId);
       if (upErr.kind == VdbErrorKind::Cancelled) { wasCancelled.store(true); return; }
       if (upErr.has()) { fail(item.transferId, vdbErrorTypeName(upErr.kind), upErr.message); return; }
       { QMutexLocker lock(&job->outcomeMutex); UploadOutcome &p = job->outcomes[item.transferId];

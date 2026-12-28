@@ -2,6 +2,8 @@
 #include "vdbexchangeworkflow.h"
 
 #include "../io/lasparser.h"
+#include "../io/vdbgeologyrecords.h"
+#include "../io/vdbpropertyrecords.h"
 #include "../io/vdbwellrecords.h"
 #include "../services/paleotaskservice.h"
 #include "../services/projectdata.h"
@@ -39,6 +41,13 @@ QString importType(const QString &code) {
   if (code == "VDB_4") return "well_deviation";
   if (code == "VDB_16") return "time_depth";
   if (code == "VDB_5") return "well_log";
+  if (paleo::io::vdbprops::isVdbWellPropertyCode(code)) return "vdb_table";
+  if (paleo::io::vdbgeo::isVdbHorizonCode(code) || paleo::io::vdbgeo::isVdbHorizonGridCode(code))
+    return "horizon";
+  if (paleo::io::vdbgeo::isVdbFaultCode(code)) return "fault";
+  if (paleo::io::vdbgeo::isVdbFaultPolygonCode(code)) return "geojson";
+  if (paleo::io::vdbgeo::isVdbSeismicCode(code)) return "seismic";
+  if (paleo::io::vdbgeo::isVdbWaveletCode(code)) return "wavelet";
   return {};
 }
 
@@ -107,6 +116,15 @@ bool writeFile(const QString &path, const QByteArray &bytes, QString *error) {
 }
 
 QString formatPreviewPayload(const QString &typeCode, const QString &path, QString *error) {
+  const QFileInfo fi(path);
+  if (paleo::io::vdbgeo::isVdbSeismicCode(typeCode) ||
+      fi.suffix().compare(QLatin1String("sgy"), Qt::CaseInsensitive) == 0 ||
+      fi.suffix().compare(QLatin1String("segy"), Qt::CaseInsensitive) == 0) {
+    return QStringLiteral("[SEG-Y 二进制地震数据体]\n文件：%1\n大小：%2 字节\n数据集：%3\n提示：二进制体文件已跳过文本格式化预览，下载导入后可在地震剖面/三维视口查看。")
+        .arg(fi.fileName())
+        .arg(fi.size())
+        .arg(typeCode);
+  }
   QFile file(path);
   if (!file.open(QIODevice::ReadOnly)) {
     if (error) *error = file.errorString();
@@ -170,6 +188,67 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
       *errorType = "Conversion"; *errorText = headerError; return false;
     }
     if (staged->wellName.isEmpty()) staged->wellName = resource.resourceName;
+    return true;
+  }
+  if (paleo::io::vdbgeo::isVdbSeismicCode(resource.typeCode)) {
+    staged->path = rawPath; staged->importType = "seismic";
+    return true;
+  }
+  if (paleo::io::vdbprops::isVdbWellPropertyCode(resource.typeCode)) {
+    const auto parsed = paleo::io::vdbprops::readPropertyTableFile(rawPath, resource.typeCode);
+    if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }
+    staged->wellName = parsed.value().wellName;
+    staged->path = rawPath; staged->importType = "vdb_table";
+    return true;
+  }
+  if (paleo::io::vdbgeo::isVdbFaultCode(resource.typeCode)) {
+    QFile rf(rawPath);
+    if (!rf.open(QIODevice::ReadOnly)) { *errorType = "LocalFile"; *errorText = rf.errorString(); return false; }
+    const auto parsed = paleo::io::vdbgeo::parseVdbFaultJson(resource.typeCode, rf.readAll());
+    if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }
+    staged->path = rawPath; staged->importType = "fault";
+    return true;
+  }
+  if (paleo::io::vdbgeo::isVdbFaultPolygonCode(resource.typeCode)) {
+    QFile rf(rawPath);
+    if (!rf.open(QIODevice::ReadOnly)) { *errorType = "LocalFile"; *errorText = rf.errorString(); return false; }
+    const auto parsed = paleo::io::vdbgeo::parseVdbFaultPolygonJson(resource.typeCode, rf.readAll());
+    if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }
+    const auto gj = paleo::io::vdbgeo::faultPolygonsToGeoJson(parsed.value(), true);
+    if (!gj) { *errorType = "Conversion"; *errorText = gj.message(); return false; }
+    const QString gjPath = tablePath + QStringLiteral(".geojson");
+    QString werr;
+    if (!writeFile(gjPath, gj.value(), &werr)) { *errorType = "LocalFile"; *errorText = werr; return false; }
+    staged->path = gjPath; staged->importType = "geojson";
+    return true;
+  }
+  if (paleo::io::vdbgeo::isVdbHorizonCode(resource.typeCode)) {
+    QFile rf(rawPath);
+    if (!rf.open(QIODevice::ReadOnly)) { *errorType = "LocalFile"; *errorText = rf.errorString(); return false; }
+    const auto parsed = paleo::io::vdbgeo::parseVdbHorizonJson(resource.typeCode, rf.readAll());
+    if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }
+    QString werr;
+    if (!writeFile(tablePath, paleo::io::vdbgeo::horizonToScatterText(parsed.value()), &werr)) {
+      *errorType = "LocalFile"; *errorText = werr; return false;
+    }
+    staged->path = tablePath; staged->importType = "horizon";
+    return true;
+  }
+  if (paleo::io::vdbgeo::isVdbHorizonGridCode(resource.typeCode)) {
+    QFile rf(rawPath);
+    if (!rf.open(QIODevice::ReadOnly)) { *errorType = "LocalFile"; *errorText = rf.errorString(); return false; }
+    const auto parsed = paleo::io::vdbgeo::parseVdbHorizonGridJson(resource.typeCode, rf.readAll());
+    if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }
+    const QString csvPath = tablePath + QStringLiteral(".csv");
+    QString werr;
+    if (!writeFile(csvPath, paleo::io::vdbgeo::horizonGridToCsv(parsed.value()), &werr)) {
+      *errorType = "LocalFile"; *errorText = werr; return false;
+    }
+    staged->path = csvPath; staged->importType = "horizon";
+    return true;
+  }
+  if (paleo::io::vdbgeo::isVdbWaveletCode(resource.typeCode)) {
+    staged->path = rawPath; staged->importType = "wavelet";
     return true;
   }
   QVector<VdbWireRecord> records; QString decodeError;

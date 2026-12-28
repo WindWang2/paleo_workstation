@@ -51,6 +51,9 @@ public:
 
     // 读取并构建世界坐标三维断层 JSON（如 VDB_302），供三维视口直接显示。
     WorldFaultLoadResult loadWorldFaultJson(const QString &jsonPath, double maxStickGap = 1500.0) const;
+    // 读取并构建包含多条断层的世界坐标三维断层 JSON，按 Fault_Name 分组返回全部断层面。
+    QVector<WorldFaultLoadResult> loadWorldFaultJsonMulti(const QString &jsonPath,
+                                                          double maxStickGap = 1500.0) const;
 
     // stage → 写 mesh JSON → commit。校验或成面失败时不 stage。
     FaultSurfaceProduceResult produce(const FaultSurfaceRequest &request, DerivedAssetRegistrar &registrar) const;

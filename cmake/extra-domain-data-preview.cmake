@@ -18,6 +18,7 @@ target_sources(paleo_ui_preview_obj PRIVATE
   src/ui/datapreview/datapreviewtabs_basemap.cpp
   src/ui/datapreview/previewbasemapcontrol.cpp
   src/ui/datapreview/datapreviewtabs_well.cpp
+  src/ui/datapreview/datapreviewtabs_vdb.cpp
   src/ui/datapreview/datapreviewtabs_overlay.cpp
   src/ui/datapreview/datapreviewtabs.cpp
   src/ui/datapreview/datapreviewtabs_documents.cpp

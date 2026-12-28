@@ -154,7 +154,6 @@ add_library(paleo_ui_shell_workflow_obj OBJECT
   src/ui/paleomainwindow_attach_data.cpp
   src/ui/paleomainwindow_attach_predict.cpp
   src/ui/paleomainwindow_attach_validate.cpp
-  src/ui/paleomainwindow_attach_python.cpp
   src/ui/paleomainwindow_attach_shell.cpp
 )
 target_include_directories(paleo_ui_shell_workflow_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)

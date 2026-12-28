@@ -139,7 +139,7 @@ src/ui/pages/mappingworkbenchpage.cpp:file:1155
 src/ui/pages/mappingworkbenchpage.cpp:fn:MappingWorkbenchPage:351
 src/ui/pages/mappingworkbenchpage.cpp:fn:updateState:273
 src/ui/pages/wellsitingpanel.cpp:fn:WellSitingPanel:223
-src/ui/paleomainwindow_attach.cpp:fn:attachWorkflows:322
+src/ui/paleomainwindow_attach.cpp:fn:attachWorkflows:317
 src/ui/paleomainwindow_attach_compose.cpp:fn:attachComposePage:364
 src/ui/paleomainwindow_attach_constraint.cpp:fn:attachConstraintPage:598
 src/ui/paleomainwindow_attach_shell.cpp:fn:attachShellSurfaces:411
@@ -216,10 +216,10 @@ src/algorithms/singlefactor/structural.cpp:fn:buildStructuralSurface:437
 src/algorithms/singlefactor/structuralalgorithm.cpp:fn:processAlgorithm:527
 src/algorithms/stratgrid/objectmodel.cpp:fn:placeObjects:221
 src/algorithms/stratgrid/sgsfill.cpp:fn:fillSgs:314
-src/app/appcontext.cpp:file:1012
-src/app/appcontext.cpp:fn:AppContext:348
+src/app/appcontext.cpp:file:1010
+src/app/appcontext.cpp:fn:AppContext:347
 src/app/appcontext.cpp:fn:bindProjectOpened:285
-src/app/main.cpp:fn:main:457
+src/app/main.cpp:fn:main:425
 src/app/mkproject.cpp:file:1082
 src/app/mkproject.cpp:fn:main:381
 src/app/mkproject.cpp:fn:runManifest:266

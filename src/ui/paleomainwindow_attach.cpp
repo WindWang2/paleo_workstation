@@ -17,7 +17,6 @@
 #include "../linkage/selectioncontext.h"
 #include "../linkage/seismicmaplink.h"
 #include "layers/layertreepanel.h"
-#include "welltops/welltopseditordialog.h"
 #include "../workflow/workflows_api.h"
 #include "../workflow/surfacegridding.h"
 #include "../metadata/paleoprojectstore.h"
@@ -746,20 +745,15 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
             [this](const QString &setId, const QString &token) {
               showRealizationStat(setId, token);
             });
-    // 方向 32：井分层右键「编辑分层…」→ 版本化编辑对话框（GUI 线程单事务）。
+    // 方向 32：井分层右键「编辑分层…」→ 经 wells 插件命令通道打开版本化编辑对话框。
     connect(dataPage->listPanel(), &DataListPanel::topsEditRequested, this,
-            [this, catalog](const QString &assetId)
+            [this](const QString &assetId)
             {
-              const QString projectDir =
-                  m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
-              if (projectDir.isEmpty())
+              if (!triggerCommand(QStringLiteral("wells.editTops"),
+                                  {{QStringLiteral("assetId"), assetId}}))
               {
-                statusBar()->showMessage(tr("先打开工程再编辑分层（新版本需要受管目录）"));
-                return;
+                statusBar()->showMessage(tr("井分层编辑插件未加载"));
               }
-              WellTopsEditorDialog dlg(catalog, projectDir,
-                                       assetId, this);
-              dlg.exec();
             });
     // 图层树栅格「面运算（等厚/体积）…」。
     if (m_impl->m_layerPanel)

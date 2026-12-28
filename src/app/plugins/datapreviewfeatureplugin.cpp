@@ -1,9 +1,14 @@
 // 层：组装根
 #include "datapreviewfeatureplugin.h"
 
+#include "../../linkage/viewlinkagehub.h"
 #include "../../services/host/ipaleoappcontext.h"
+#include "../../services/previewdoc.h"
+#include "../../ui/datapreview/dashboardview.h"
+#include "../../ui/datapreview/datapreviewtabs.h"
 #include "../../ui/host/idatapagehost.h"
 #include "../../ui/host/ipaleoshellhost.h"
+#include "../../ui/host/viewregistry.h"
 #include "../../ui/pages/datapage.h"
 
 #include <QPointer>
@@ -66,10 +71,36 @@ paleo::VoidResult DataPreviewFeaturePlugin::attachWindow(paleo::host::IPaleoShel
     slot = std::make_unique<DataPageHostBridge>(mw);
   }
   shell.registerUiBridge(QString::fromLatin1(paleo::host::UiBridgeIds::kDataPageHost), slot.get());
+
+  if (auto *registry = shell.viewRegistry()) {
+    registry->unregisterFactory(QString::fromLatin1(paleo::workspace::ViewTypeIds::kDashboard));
+    DashboardViewHooks dashHooks;
+    auto *docSvc = m_app ? m_app->findService<PreviewDocService>(
+                               QString::fromLatin1(paleo::host::ServiceIds::kPreviewDocService))
+                         : nullptr;
+    QPointer<PreviewDocService> docForDash(docSvc);
+    dashHooks.catalogProvider = [docForDash] {
+      return docForDash ? docForDash->catalogQuery() : CatalogQuery();
+    };
+    dashHooks.docService = docSvc;
+    dashHooks.linkageHub = shell.linkageHub();
+    QPointer<QWidget> mwPtr(mw);
+    dashHooks.onSurveyMapRequested = [mwPtr] {
+      if (!mwPtr) return;
+      if (auto *tabs = mwPtr->findChild<DataPreviewTabs *>()) {
+        (void)tabs->openDocumentById(QStringLiteral("survey_area"));
+      }
+    };
+    (void)registry->registerFactory(createDashboardViewFactory(std::move(dashHooks)));
+  }
+
   return paleo::VoidResult::ok({});
 }
 
 void DataPreviewFeaturePlugin::detachWindow(paleo::host::IPaleoShellHost &shell) {
+  if (auto *registry = shell.viewRegistry()) {
+    registry->unregisterFactory(QString::fromLatin1(paleo::workspace::ViewTypeIds::kDashboard));
+  }
   shell.unregisterUiBridge(QString::fromLatin1(paleo::host::UiBridgeIds::kDataPageHost));
   if (QWidget *mw = shell.mainWindowWidget()) {
     m_bridges.erase(mw);

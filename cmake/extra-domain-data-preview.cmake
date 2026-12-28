@@ -9,7 +9,6 @@ add_library(paleo_ui_preview_obj OBJECT)
 target_sources(paleo_ui_preview_obj PRIVATE
   # ---- 原 paleo-modules-ui.cmake ----
   src/ui/datapreview/projectstatisticspage.cpp
-  src/ui/datapreview/dashboardview.cpp
   src/ui/datapreview/datapreviewtabdocument.cpp
   src/ui/datapreview/officepreviewwidget.cpp
   src/ui/datapreview/datapreviewtabxml.cpp
@@ -54,7 +53,6 @@ target_sources(paleo_ui_preview_obj PRIVATE
   src/ui/datapreview/previewtocpanel.h
   src/ui/datapreview/previewprofilepanel.h
   src/ui/datapreview/projectstatisticspage.h
-  src/ui/datapreview/dashboardview.h
   src/ui/datapreview/previewmappage.h
   src/ui/workspace/officedocumentview.h
   src/ui/workspace/workspaceviewloaders.h
@@ -63,6 +61,41 @@ target_sources(paleo_ui_preview_obj PRIVATE
 target_link_libraries(paleo_ui_preview_obj PRIVATE paleo_services_well paleo_workflow_project)
 
 target_include_directories(paleo_ui_preview_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+
+# PR-4.2：工程总览 DashboardView 独立子库，运行时归 paleo_plugin_data_preview，单测经 INTERFACE 链接 OBJECT。
+add_library(paleo_ui_dashboard INTERFACE)
+add_library(paleo_ui_dashboard_obj OBJECT
+  src/ui/datapreview/dashboardview.cpp
+  src/ui/datapreview/dashboardview.h
+)
+set_target_properties(paleo_ui_dashboard_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_ui_dashboard_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
+target_include_directories(paleo_ui_dashboard_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_dashboard_obj PUBLIC
+  paleo_ui_host
+  paleo_ui_theme
+  paleo_ui_icons
+  paleo_ui_deps
+  paleo_services_preview
+  paleo_services_well
+  paleo_linkage
+  paleo_store
+  paleo_domain
+  Qt6::Widgets
+)
+target_sources(paleo_ui_dashboard INTERFACE $<TARGET_OBJECTS:paleo_ui_dashboard_obj>)
+target_link_libraries(paleo_ui_dashboard INTERFACE
+  paleo_ui_host
+  paleo_ui_theme
+  paleo_ui_icons
+  paleo_ui_deps
+  paleo_services_preview
+  paleo_services_well
+  paleo_linkage
+  paleo_store
+  paleo_domain
+  Qt6::Widgets
+)
 
 target_link_libraries(paleo_ui_preview_obj PUBLIC
     paleo_ui_seismic

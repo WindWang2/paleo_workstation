@@ -535,7 +535,6 @@
       "links": [
         "${_paleo_domain_workflow_public}",
         "paleo_workflow_dataops_obj",
-        "paleo_workflow_llmdiagnostics_obj",
         "paleo_workflow_ops_obj",
         "paleo_workflow_project_obj",
         "paleo_workflow_python_obj",
@@ -744,13 +743,22 @@
         "src/app/plugins/aiagentfeatureplugin.h"
       ],
       "links": [
+        "Qt6::Network",
         "Qt6::Widgets",
+        "paleo_ai",
         "paleo_core_sdk",
         "paleo_runtime",
         "paleo_services_host",
+        "paleo_services_pythonruntime",
+        "paleo_ui_ai",
+        "paleo_ui_aiconfig_obj",
         "paleo_ui_host",
         "paleo_ui_kit",
-        "paleo_workflow_aichat"
+        "paleo_ui_pythonconsole_obj",
+        "paleo_workflow_aichat",
+        "paleo_workflow_llmdiagnostics_obj",
+        "paleo_workflow_python",
+        "paleo_workflow_pythonconsole_obj"
       ]
     },
     "paleo_plugin_data_preview": {
@@ -762,8 +770,12 @@
       "links": [
         "Qt6::Widgets",
         "paleo_core_sdk",
+        "paleo_linkage",
         "paleo_runtime",
         "paleo_services_host",
+        "paleo_services_preview",
+        "paleo_services_well",
+        "paleo_ui_dashboard_obj",
         "paleo_ui_data",
         "paleo_ui_host",
         "paleo_ui_kit",
@@ -856,6 +868,23 @@
         "paleo_ui_vdb_obj",
         "paleo_vdb_wiring_obj",
         "paleo_workflow_vdb_obj"
+      ]
+    },
+    "paleo_plugin_wells": {
+      "kind": "plugin",
+      "sources": [
+        "src/app/plugins/wellsfeatureplugin.cpp",
+        "src/app/plugins/wellsfeatureplugin.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_core_sdk",
+        "paleo_runtime",
+        "paleo_services_host",
+        "paleo_ui_host",
+        "paleo_ui_kit",
+        "paleo_ui_welltops_obj",
+        "paleo_workflow_ops"
       ]
     },
     "paleo_qgis_attribute_table_obj": {
@@ -1830,8 +1859,6 @@
         "src/ui/ai/aiassistdock_layout.cpp",
         "src/ui/ai/aiassistdock_sessions.cpp",
         "src/ui/ai/aiassistdock_transcript.cpp",
-        "src/ui/ai/aiconfigurationwiring.cpp",
-        "src/ui/ai/aiconfigurationwiring.h",
         "src/ui/ai/aicontextbar.cpp",
         "src/ui/ai/aicontextbar.h",
         "src/ui/ai/aiconversationcard.cpp",
@@ -1843,17 +1870,7 @@
         "src/ui/ai/aitoolresultview.cpp",
         "src/ui/ai/aitoolresultview.h",
         "src/ui/ai/aitoolselectionstatus.cpp",
-        "src/ui/ai/aitoolselectionstatus.h",
-        "src/ui/ai/llmconfigdialog.cpp",
-        "src/ui/ai/llmconfigdialog.h",
-        "src/ui/ai/llmdiagnosticspanel.cpp",
-        "src/ui/ai/llmdiagnosticspanel.h",
-        "src/ui/ai/pythonenvironmentdialog.cpp",
-        "src/ui/ai/pythonenvironmentdialog.h",
-        "src/ui/python/pythonconsolepanel.cpp",
-        "src/ui/python/pythonconsolepanel.h",
-        "src/ui/python/pythonreplpanel.cpp",
-        "src/ui/python/pythonreplpanel.h"
+        "src/ui/ai/aitoolselectionstatus.h"
       ],
       "links": [
         "Qt6::Network",
@@ -1867,8 +1884,34 @@
         "paleo_ui_preview_obj",
         "paleo_ui_theme",
         "paleo_ui_wellcomposite",
+        "paleo_workflow_aichat"
+      ]
+    },
+    "paleo_ui_aiconfig_obj": {
+      "kind": "object",
+      "sources": [
+        "src/ui/ai/aiconfigurationwiring.cpp",
+        "src/ui/ai/aiconfigurationwiring.h",
+        "src/ui/ai/llmconfigdialog.cpp",
+        "src/ui/ai/llmconfigdialog.h",
+        "src/ui/ai/llmdiagnosticspanel.cpp",
+        "src/ui/ai/llmdiagnosticspanel.h",
+        "src/ui/ai/pythonenvironmentdialog.cpp",
+        "src/ui/ai/pythonenvironmentdialog.h"
+      ],
+      "links": [
+        "Qt6::Network",
+        "Qt6::Widgets",
+        "paleo_ai",
+        "paleo_services_pythonruntime",
+        "paleo_ui_ai",
+        "paleo_ui_deps",
+        "paleo_ui_icons",
+        "paleo_ui_notify",
+        "paleo_ui_theme",
         "paleo_workflow_aichat",
-        "paleo_workflow_llmdiagnostics"
+        "paleo_workflow_llmdiagnostics_obj",
+        "paleo_workflow_python"
       ]
     },
     "paleo_ui_chrome_obj": {
@@ -1976,6 +2019,25 @@
         "paleo_ui_host",
         "paleo_ui_icons",
         "paleo_ui_notify",
+        "paleo_ui_theme"
+      ]
+    },
+    "paleo_ui_dashboard_obj": {
+      "kind": "object",
+      "sources": [
+        "src/ui/datapreview/dashboardview.cpp",
+        "src/ui/datapreview/dashboardview.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_domain",
+        "paleo_linkage",
+        "paleo_services_preview",
+        "paleo_services_well",
+        "paleo_store",
+        "paleo_ui_deps",
+        "paleo_ui_host",
+        "paleo_ui_icons",
         "paleo_ui_theme"
       ]
     },
@@ -2346,8 +2408,6 @@
     "paleo_ui_preview_obj": {
       "kind": "object",
       "sources": [
-        "src/ui/datapreview/dashboardview.cpp",
-        "src/ui/datapreview/dashboardview.h",
         "src/ui/datapreview/datapreviewtabdocument.cpp",
         "src/ui/datapreview/datapreviewtabgeojson.cpp",
         "src/ui/datapreview/datapreviewtabhorizon.cpp",
@@ -2412,6 +2472,24 @@
         "paleo_workflow_project",
         "paleo_workflow_seismic",
         "paleo_workflow_session"
+      ]
+    },
+    "paleo_ui_pythonconsole_obj": {
+      "kind": "object",
+      "sources": [
+        "src/ui/python/pythonconsolepanel.cpp",
+        "src/ui/python/pythonconsolepanel.h",
+        "src/ui/python/pythonreplpanel.cpp",
+        "src/ui/python/pythonreplpanel.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_services_pythonruntime",
+        "paleo_ui_deps",
+        "paleo_ui_icons",
+        "paleo_ui_notify",
+        "paleo_ui_theme",
+        "paleo_workflow_pythonconsole_obj"
       ]
     },
     "paleo_ui_seismic_obj": {
@@ -2722,7 +2800,6 @@
         "src/ui/paleomainwindow_attach.cpp",
         "src/ui/paleomainwindow_attach_data.cpp",
         "src/ui/paleomainwindow_attach_predict.cpp",
-        "src/ui/paleomainwindow_attach_python.cpp",
         "src/ui/paleomainwindow_attach_shell.cpp",
         "src/ui/paleomainwindow_attach_validate.cpp"
       ],
@@ -2942,11 +3019,7 @@
         "src/ui/wellcomposite/wellcompositeview.cpp",
         "src/ui/wellcomposite/wellcompositeview.h",
         "src/ui/wellcomposite/wellpositionlegendwidget.cpp",
-        "src/ui/wellcomposite/wellpositionlegendwidget.h",
-        "src/ui/welltops/welltopseditordialog.cpp",
-        "src/ui/welltops/welltopseditordialog.h",
-        "src/ui/welltops/welltopsmergedialog.cpp",
-        "src/ui/welltops/welltopsmergedialog.h"
+        "src/ui/wellcomposite/wellpositionlegendwidget.h"
       ],
       "links": [
         "paleo_domain",
@@ -3010,6 +3083,25 @@
         "paleo_ui_patterns",
         "paleo_ui_theme",
         "paleo_workflow_seismic"
+      ]
+    },
+    "paleo_ui_welltops_obj": {
+      "kind": "object",
+      "sources": [
+        "src/ui/welltops/welltopseditordialog.cpp",
+        "src/ui/welltops/welltopseditordialog.h",
+        "src/ui/welltops/welltopsmergedialog.cpp",
+        "src/ui/welltops/welltopsmergedialog.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_domain",
+        "paleo_store",
+        "paleo_ui_deps",
+        "paleo_ui_icons",
+        "paleo_ui_notify",
+        "paleo_ui_theme",
+        "paleo_workflow_ops"
       ]
     },
     "paleo_vdb_wiring_obj": {
@@ -3531,8 +3623,6 @@
         "src/workflow/pythonanalysisoperation.h",
         "src/workflow/pythonanalysisoperation_internal.h",
         "src/workflow/pythonanalysisworker.cpp",
-        "src/workflow/pythonconsolecontroller.cpp",
-        "src/workflow/pythonconsolecontroller.h",
         "src/workflow/pythonenvironmentcontroller.cpp",
         "src/workflow/pythonenvironmentcontroller.h",
         "src/workflow/pythonenvironmentdiagnostics.cpp",
@@ -3576,6 +3666,18 @@
         "paleo_services_pythonruntime",
         "paleo_services_runtime",
         "paleo_store"
+      ]
+    },
+    "paleo_workflow_pythonconsole_obj": {
+      "kind": "object",
+      "sources": [
+        "src/workflow/pythonconsolecontroller.cpp",
+        "src/workflow/pythonconsolecontroller.h"
+      ],
+      "links": [
+        "Qt6::Core",
+        "paleo_domain",
+        "paleo_services_pythonruntime"
       ]
     },
     "paleo_workflow_results_obj": {

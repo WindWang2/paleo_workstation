@@ -406,7 +406,6 @@ target_sources(paleo_workflow_python_obj PRIVATE
   src/workflow/pythonseismictraceenvironment.cpp
   src/workflow/pythonanalysisoperation.cpp
   src/workflow/pythonanalysisworker.cpp
-  src/workflow/pythonconsolecontroller.cpp
   src/workflow/pythonenvironmentcontroller.cpp
   src/workflow/pythonenvironmentdiagnostics.cpp
   src/workflow/pythonenvironmentoperation.cpp
@@ -424,7 +423,6 @@ target_sources(paleo_workflow_python_obj PRIVATE
 
 target_sources(paleo_workflow_python_obj PRIVATE
   src/workflow/pythonanalysisoperation.h
-  src/workflow/pythonconsolecontroller.h
   src/workflow/pythonenvironmentcontroller.h
   src/workflow/pythonenvironmentoperation.h
   src/workflow/pythongeneratedoperation.h
@@ -447,6 +445,27 @@ target_sources(paleo_workflow_python_obj PRIVATE
 )
 
 target_include_directories(paleo_workflow_python_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+
+# PR-4.2：Python 控制台编排器独立子库，运行时归 paleo_plugin_ai_agent，单测经 INTERFACE 链接 OBJECT。
+add_library(paleo_workflow_pythonconsole INTERFACE)
+add_library(paleo_workflow_pythonconsole_obj OBJECT
+  src/workflow/pythonconsolecontroller.cpp
+  src/workflow/pythonconsolecontroller.h
+)
+set_target_properties(paleo_workflow_pythonconsole_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_workflow_pythonconsole_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
+target_include_directories(paleo_workflow_pythonconsole_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_workflow_pythonconsole_obj PUBLIC
+  paleo_services_pythonruntime
+  paleo_domain
+  Qt6::Core
+)
+target_sources(paleo_workflow_pythonconsole INTERFACE $<TARGET_OBJECTS:paleo_workflow_pythonconsole_obj>)
+target_link_libraries(paleo_workflow_pythonconsole INTERFACE
+  paleo_services_pythonruntime
+  paleo_domain
+  Qt6::Core
+)
 
 target_link_libraries(paleo_workflow_python_obj PUBLIC
     paleo_services_pythonruntime
@@ -596,7 +615,7 @@ target_sources(paleo_ui_shortcuts_obj PRIVATE
 # tst_shortcutregistry（注册/查重/上下文优先级）已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
 add_paleo_test(tst_shortcuthelp LIBS paleo_ui_common paleo_ui_data paleo_ui_shortcuts MODULE ui_common)           # 目录零冲突+变异/R0 收编/总表/帮助面（offscreen）
 target_compile_definitions(tst_shortcuthelp PRIVATE PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # 源码闸
-add_paleo_test(tst_shortcuts_shell LIBS paleo_app paleo_qgis_map paleo_ui_common paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_ui_shortcuts paleo_ui_wellcomposite MODULE app)                      # 真实主窗：键位行为回归 + F1/Shift+F1 + whatsThis 落点
+add_paleo_test(tst_shortcuts_shell LIBS paleo_app paleo_qgis_map paleo_ui_common paleo_ui_dashboard paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_ui_shortcuts paleo_ui_wellcomposite MODULE app)                      # 真实主窗：键位行为回归 + F1/Shift+F1 + whatsThis 落点
 
 # ==== merged from cmake/extra-services-runtime.cmake ====
 # P4b：paleo_services_runtime —— 任务/错误/命令与快捷键治理生产 STATIC 切分。
@@ -1138,7 +1157,7 @@ add_paleo_test(tst_workbench_chrome
   MODULE ui
 )
 add_paleo_test(tst_workbench_p5_views
-  LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_chrome paleo_ui_common paleo_ui_data paleo_ui_docking paleo_ui_edittools paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_ui_theme paleo_ui_wellcomposite paleo_ui_wellsection paleo_workflow_seismic paleo_linkage paleo_ui_host paleo_services_host paleo_domain
+  LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_chrome paleo_ui_common paleo_ui_data paleo_ui_docking paleo_ui_edittools paleo_ui_dashboard paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_ui_theme paleo_ui_wellcomposite paleo_ui_wellsection paleo_workflow_seismic paleo_linkage paleo_ui_host paleo_services_host paleo_domain
   SOURCES tests/ui/tst_workbench_p5_views.cpp
   MODULE ui
 )

@@ -1626,7 +1626,7 @@ add_paleo_test(tst_vdbtransferstore LIBS paleo_services_vdb paleo_store MODULE s
 # #980 收口 S2：按被测模块合并同质独立 runner（共享链接闭包；逐项逻辑名独立进程运行）。
 add_paleo_test_batch(tst_s980_mui_g1_batch
   MODULE ui
-  LIBS Qt6::Widgets paleo_domain paleo_linkage paleo_services_host paleo_ui_ai paleo_ui_common paleo_ui_data paleo_ui_host paleo_ui_mapping paleo_ui_seismic paleo_ui_stratigraphy paleo_ui_wellsection
+  LIBS Qt6::Widgets paleo_domain paleo_linkage paleo_services_host paleo_ui_ai paleo_ui_aiconfig paleo_ui_common paleo_ui_data paleo_ui_host paleo_ui_mapping paleo_ui_seismic paleo_ui_stratigraphy paleo_ui_wellsection
   TESTS
     tst_pythonenvironmentdialog
     tst_workspacecontextbar
@@ -1746,7 +1746,7 @@ add_paleo_test_batch(tst_s980_mapp_g6_batch
 
 add_paleo_test_batch(tst_s980_mai_g7_batch
   MODULE ai
-  LIBS Qt6::Network Qt6::Widgets paleo_ai paleo_services paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_theme paleo_workflow paleo_workflow_aichat paleo_workflow_capability paleo_workflow_llmdiagnostics paleo_workflow_results
+  LIBS Qt6::Network Qt6::Widgets paleo_ai paleo_services paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_aiconfig paleo_ui_theme paleo_workflow paleo_workflow_aichat paleo_workflow_capability paleo_workflow_llmdiagnostics paleo_workflow_results
   TESTS
     tst_h6_llmconfiguration
     tst_m3_tool_selection_controller

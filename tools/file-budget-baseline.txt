@@ -372,7 +372,6 @@ src/workflow/constraintfactorjobs_interpretive.cpp:fn:publishInterpretiveContour
 src/workflow/constraintfactorjobs_localdirection.cpp:fn:publishLocalDirectionJob:210
 src/workflow/constraintwellfactors.cpp:file:1380
 src/workflow/constraintwellfactors.cpp:fn:extractWellFactorsImpl:236
-src/workflow/constraintworkflow.cpp:file:1727
 src/workflow/constraintworkflow.cpp:fn:addConstraintInternal:209
 src/workflow/documentsession_bindings.cpp:long:1
 src/workflow/evidenceinteraction.cpp:long:3
@@ -397,7 +396,6 @@ src/workflow/predictionworkflow.cpp:file:1073
 src/workflow/predictionworkflow.cpp:fn:computePredictionJob:212
 src/workflow/predictionworkflow.cpp:fn:preparePredictionJob:288
 src/workflow/projectsetup_area.cpp:long:2
-src/workflow/propertymodelworkflow.cpp:file:1482
 src/workflow/propertymodelworkflow.cpp:fn:computeSnapshot:343
 src/workflow/pythongeneratedoperation.cpp:long:2
 src/workflow/pythongeneratedoutputoperation.cpp:long:1

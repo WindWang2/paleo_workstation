@@ -820,6 +820,7 @@
     "tst_timedepthperf",
     "tst_unit_onnx_noort",
     "tst_unit_onnx_operation",
+    "tst_versionedassetsession",
     "tst_versions",
     "tst_wellattachmentops",
     "tst_wellbore_curve_window",

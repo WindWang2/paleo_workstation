@@ -258,3 +258,10 @@ install(TARGETS
   RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+
+# PR-2.1：constraintworkflow.cpp 拆出的 constraintworkflow_edit.cpp 仍归 paleo_workflow_mapping_obj
+#（同一 paleo_domain_mapping_wf，类导出宏不变）。#1695 仍 OPEN，按约定不改 cmake/extra-domain-mapping.cmake，
+# 故在其之后加载的本文件追加登记。
+target_sources(paleo_workflow_mapping_obj PRIVATE
+  src/workflow/constraintworkflow_edit.cpp
+)

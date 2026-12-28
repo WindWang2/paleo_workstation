@@ -485,6 +485,7 @@ target_sources(paleo_workflow_ops_obj PRIVATE
   src/workflow/derivationworkflow.cpp
   src/workflow/derivedassets.cpp
   src/workflow/derivedassets_set.cpp
+  src/workflow/versionedassetsession.cpp
   src/workflow/evidencerecord.cpp
   src/workflow/evolutionworkflow.cpp
   src/workflow/faciesclassify.cpp
@@ -498,6 +499,7 @@ target_sources(paleo_workflow_ops_obj PRIVATE
   src/workflow/paleomaplibrary.cpp
   src/workflow/petrophysbatch.cpp
   src/workflow/propertymodelworkflow.cpp
+  src/workflow/propertymodelworkflow_commit.cpp
   src/workflow/realizationworkflow.cpp
   src/workflow/storagegovernancecontroller.cpp
   src/workflow/wellattachmentops.cpp
@@ -519,6 +521,7 @@ target_sources(paleo_workflow_ops_obj PRIVATE
   src/workflow/datagraphworkflow.h
   src/workflow/derivationworkflow.h
   src/workflow/derivedassets.h
+  src/workflow/versionedassetsession.h
   src/workflow/evidencerecord.h
   src/workflow/evolutionworkflow.h
   src/workflow/faciesclassify.h
@@ -528,6 +531,7 @@ target_sources(paleo_workflow_ops_obj PRIVATE
   src/workflow/offlinebasemapimport.h
   src/workflow/paleomaplibrary.h
   src/workflow/propertymodelworkflow.h
+  src/workflow/propertymodelworkflow_internal.h
   src/workflow/realizationworkflow.h
   src/workflow/storagegovernancecontroller.h
   src/workflow/wellattachmentops.h
@@ -1028,6 +1032,8 @@ add_paleo_test(tst_upscale LIBS paleo_algorithms paleo_io
 target_compile_definitions(tst_upscale PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 add_paleo_test(tst_propworkflow LIBS paleo_workflow MODULE workflow)
+# PR-2.1：VersionedAssetSession / GpkgWorkingCopyStore 生命周期与旧工程兼容。
+add_paleo_test(tst_versionedassetsession LIBS paleo_workflow MODULE workflow)
 # paleo_ui_link_reason: 主测 propertymodelpanel；虽用 seismic3d 视口，面板仍在裸 paleo_ui
 add_paleo_test(tst_propmodelperf LIBS paleo_workflow MODULE workflow)
 target_compile_definitions(tst_propmodelperf PRIVATE

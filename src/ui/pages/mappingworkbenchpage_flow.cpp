@@ -1,7 +1,7 @@
 // 层：视图
 #include "../windowsizing_internal.h"
 #include "../../workflow/mappingworkbench.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "mappingeditbasis.h"
 #include "mappingworkbenchpage.h"
 #include <QFormLayout>

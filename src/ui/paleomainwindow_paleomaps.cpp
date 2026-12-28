@@ -30,6 +30,8 @@
 #include <QStatusBar>
 #include <QTreeWidget>
 #include <QVBoxLayout>
+#include "actionguard.h"
+#include "paleonotify.h"
 
 namespace {
 
@@ -221,15 +223,15 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
     (void)PaleoMapLibrary::syncAreaModelMaps(catalog, m_taskSvc, this,
                                              [this](int updated, const QStringList &errors) {
       if (!errors.isEmpty())
-        statusBar()->showMessage(tr("数据底座图件同步有警告：%1").arg(errors.join(QStringLiteral("；"))), 12000);
+        paleo::ui::PaleoNotify::statusHint(this, tr("数据底座图件同步有警告：%1").arg(errors.join(QStringLiteral("；"))), 12000);
       else if (updated > 0)
-        statusBar()->showMessage(tr("已同步 %1 幅古地理图到数据底座").arg(updated), 8000);
+        paleo::ui::PaleoNotify::statusHint(this, tr("已同步 %1 幅古地理图到数据底座").arg(updated), 8000);
     });
   };
   const auto restore = [this, syncAreaMaps] {
     if (m_previewDoc) {
       const auto errors = PaleoMapLibrary::declareMaps(m_previewDoc->catalog(), m_layerSvc);
-      if (!errors.isEmpty()) statusBar()->showMessage(errors.join("\n"), 10000);
+      if (!errors.isEmpty()) paleo::ui::PaleoNotify::statusHint(this, errors.join("\n"), 10000);
       syncAreaMaps();
     }
   };
@@ -238,14 +240,19 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
 
   bindCommand(QStringLiteral("compose.library.store"), [this, syncAreaMaps](const QVariantMap &params) {
     auto *catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
-    if (!catalog || !catalog->isOpen() || isProjectReadOnly() || catalog->refusesWrites()) {
-      const QString msg = tr("请先打开可写工程再存入图库");
-      PaleoNotify::warning(this, tr("存入图库"), msg);
-      statusBar()->showMessage(msg, 10000);
-      return;
-    }
-    if (!m_workbench) {
-      statusBar()->showMessage(tr("编图工作台未就绪"), 8000);
+    const QString writableMsg = tr("请先打开可写工程再存入图库");
+    const QString workbenchMsg = tr("编图工作台未就绪");
+    if (!paleo::ui::ActionGuard::requireAll(
+            this, {{[this, catalog] {
+                      return catalog && catalog->isOpen() && !isProjectReadOnly() && !catalog->refusesWrites();
+                    },
+                    writableMsg},
+                   {[this] { return m_workbench != nullptr; }, workbenchMsg}})) {
+      const bool writable = catalog && catalog->isOpen() && !isProjectReadOnly() && !catalog->refusesWrites();
+      if (writable) paleo::ui::PaleoNotify::statusHint(this, workbenchMsg, 8000);
+      else {
+        paleo::ui::PaleoNotify::statusHint(this, writableMsg, 10000);
+      }
       return;
     }
     QString layerId = params.value(QStringLiteral("layer")).toString();
@@ -254,10 +261,10 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
     if (layerId.isEmpty() && m_canvasCtl)
       layerId = paleo::qgis::canvasCurrentLayerPaleoId(m_canvasCtl);
     const CatalogVersion ver = m_workbench->versionForLayer(layerId);
-    if (ver.id.isEmpty()) {
-      const QString msg = tr("请先选择已登记版本的编图图层或工作副本");
-      PaleoNotify::warning(this, tr("存入图库"), msg);
-      statusBar()->showMessage(msg, 10000);
+    const QString versionMsg = tr("请先选择已登记版本的编图图层或工作副本");
+    if (!paleo::ui::ActionGuard::requireAll(
+            this, {{[&ver] { return !ver.id.isEmpty(); }, versionMsg}})) {
+      paleo::ui::PaleoNotify::statusHint(this, versionMsg, 10000);
       return;
     }
     const bool editable = paleo::qgis::isVectorLayerEditable(paleo::qgis::layerObject(m_layerSvc, layerId));
@@ -278,13 +285,13 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
     const auto res = PaleoMapLibrary::storeEdited(catalog, m_layerSvc, req);
     if (!res.ok) {
       PaleoNotify::warning(this, tr("存入图库"), res.error);
-      statusBar()->showMessage(res.error, 12000);
+      paleo::ui::PaleoNotify::statusHint(this, res.error, 12000);
       return;
     }
     const QString msg = res.createdNewAsset
                             ? tr("已另存为古地理图库新图件（%1）").arg(res.assetId)
                             : tr("已存为来源图件新版本（%1）").arg(res.versionId);
-    statusBar()->showMessage(msg, 12000);
+    paleo::ui::PaleoNotify::statusHint(this, msg, 12000);
     syncAreaMaps();
   });
 
@@ -297,7 +304,7 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
         const QString msg = tr("图件「%1」当前版本含人工编辑成果，已拒绝重新整理三级相以免覆盖人工成果")
                                 .arg(catalog->assetById(id).displayName);
         PaleoNotify::warning(this, tr("三级相整理"), msg);
-        statusBar()->showMessage(msg, 12000);
+        paleo::ui::PaleoNotify::statusHint(this, msg, 12000);
         return;
       }
     }
@@ -312,11 +319,11 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
         [this, syncAreaMaps](const PaleoMapLibrary::Result &result) {
       const auto message = result.cancelled ? tr("三级相整理已取消")
           : tr("三级相整理：处理 %1 项，内容未变 %2 项，问题 %3 项").arg(result.assets.size()).arg(result.unchanged).arg(result.errors.size());
-      statusBar()->showMessage(message, 15000);
+      paleo::ui::PaleoNotify::statusHint(this, message, 15000);
       if (!result.errors.isEmpty()) PaleoNotify::warning(this, tr("三级相整理"), message + "\n" + result.errors.join("\n"));
       if (!result.assets.isEmpty()) syncAreaMaps();
     });
-    statusBar()->showMessage(importResult ? tr("正在后台整理三级相与纹理，可在任务中心取消") : importResult.message(), 15000);
+    paleo::ui::PaleoNotify::statusHint(this, importResult ? tr("正在后台整理三级相与纹理，可在任务中心取消") : importResult.message(), 15000);
   });
 
   connect(page, &DataPage::importRequested, this, [this, syncAreaMaps](const QString &kind) {
@@ -330,7 +337,7 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
       blocked = tr("当前工程只读，无法导入古地理图");
     if (!blocked.isEmpty()) {
       PaleoNotify::warning(this, tr("导入古地理图"), blocked);
-      statusBar()->showMessage(blocked, 8000);
+      paleo::ui::PaleoNotify::statusHint(this, blocked, 8000);
       return;
     }
     const auto session = m_projectSvc->sessionId();
@@ -371,10 +378,10 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
     const auto importResult = PaleoMapLibrary::importMaps(catalog, m_layerSvc, m_taskSvc, request, this,
         [this, syncAreaMaps](const PaleoMapLibrary::Result &result) {
       const auto message = result.cancelled ? tr("古地理图导入已取消") : tr("已导入 %1 项，内容未变 %2 项，问题 %3 项").arg(result.assets.size()).arg(result.unchanged).arg(result.errors.size());
-      statusBar()->showMessage(message, 15000);
+      paleo::ui::PaleoNotify::statusHint(this, message, 15000);
       if (!result.errors.isEmpty()) PaleoNotify::warning(this, tr("古地理图导入"), message + "\n" + result.errors.join("\n"));
       if (!result.assets.isEmpty()) syncAreaMaps();
     });
-    statusBar()->showMessage(importResult ? tr("古地理图正在后台导入，可在任务中心查看或取消") : importResult.message(), 15000);
+    paleo::ui::PaleoNotify::statusHint(this, importResult ? tr("古地理图正在后台导入，可在任务中心查看或取消") : importResult.message(), 15000);
   });
 }

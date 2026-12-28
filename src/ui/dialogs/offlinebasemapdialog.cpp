@@ -1,6 +1,6 @@
 // 层：视图
 #include "offlinebasemapdialog.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../notifications/paleonotify.h"
 #include "../../workflow/offlinebasemapimport.h"
 #include "../../qgis/qgisprojectservice.h"

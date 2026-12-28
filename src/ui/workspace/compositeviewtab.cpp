@@ -4,7 +4,7 @@
 
 #include "services/workspace/viewdescriptor.h"
 #include "ui/docking/dockhost.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "ui/workspace/dragsplitoverlay.h"
 #include "ui/workspace/workspacestatusbar.h"
 

@@ -2,7 +2,7 @@
 #pragma once
 #include "domain/horizonhierarchy.h"
 #include "domain/seismic/sectionhorizons.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "sectionhorizonbands.h"
 #include <QPainter>
 #include <QPainterPath>

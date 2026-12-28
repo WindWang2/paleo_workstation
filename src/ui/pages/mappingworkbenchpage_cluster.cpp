@@ -1,7 +1,7 @@
 // 层：视图
 #include "mappingworkbenchpage.h"
 #include "../../workflow/mappingworkbench.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QComboBox>
 #include "../paleofiledialog.h"
 #include <QFormLayout>

@@ -1,6 +1,6 @@
 // 层：视图
 #include "pythonenvironmentdialog.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>

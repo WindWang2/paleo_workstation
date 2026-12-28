@@ -7,7 +7,7 @@
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgisprojectservice.h"
-#include "../services/paleotaskservice.h"
+#include "../services/paleotask.h"
 #include "../workflow/mappingworkbench.h"
 #include "datapreview/datapreviewtabs.h"
 #include "edittools/editingtoolbar.h"

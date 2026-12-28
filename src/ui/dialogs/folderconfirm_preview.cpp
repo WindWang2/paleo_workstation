@@ -1,6 +1,6 @@
 // 层：视图
 #include "folderconfirm_internal.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../../domain/projectclassifier.h"
 #include <QComboBox>
 #include <QDialog>

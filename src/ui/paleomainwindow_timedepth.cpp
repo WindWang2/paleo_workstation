@@ -1,12 +1,12 @@
 // 层：视图
 #include "paleomainwindow.h"
 #include "../services/previewdoc.h"
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 #include "common/screenfit.h"
 #include "workflow/documentsession.h"
 #include "workflow/sectionworkbench.h"
 #include "seismicsection/timedepthalignmentdialog.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "services/paleotaskservice.h"
 
 #include "services/timedepthalignment.h"
@@ -23,12 +23,13 @@
 #include <QUuid>
 #include <QVBoxLayout>
 #include <memory>
+#include "paleonotify.h"
 
 void PaleoMainWindow::showTimeDepthAlignment(const QStringList &ids){
   if(!m_sectionWorkbench)return;
   QString error;auto options=m_sectionWorkbench->timeDepthAlignmentOptions(ids,&error);
   const bool interpretationAvailable=m_documentSession && !m_documentSession->readOnly();
-  if(!error.isEmpty() && !interpretationAvailable){statusBar()->showMessage(error,15000);return;}
+  if(!error.isEmpty() && !interpretationAvailable){paleo::ui::PaleoNotify::statusHint(this, error,15000);return;}
   options.insert("interpretationAvailable",interpretationAvailable);
   auto *parent=QApplication::activeModalWidget();
   TimeDepthAlignmentDialog dialog(options,parent?parent:this);
@@ -39,7 +40,7 @@ void PaleoMainWindow::showTimeDepthAlignment(const QStringList &ids){
   connect(&dialog,&TimeDepthAlignmentDialog::saveRequested,this,[this,&dialog](const QVariantMap &selection){
     QString detail;if(!m_sectionWorkbench->saveTimeDepthAlignment(selection,&detail)){dialog.setMessage(detail);return;}
     dialog.accept();
-    statusBar()->showMessage(detail.isEmpty()?tr("时深来源与地震时间基准已保存，正在刷新连井数据"):detail,15000);
+    paleo::ui::PaleoNotify::statusHint(this, detail.isEmpty()?tr("时深来源与地震时间基准已保存，正在刷新连井数据"):detail,15000);
     // 口径已变：井上按旧口径物化的地震层位道随之重建（完成提示接替上面这条）。
     startSeismicStratigraphyRefresh(detail);
   });
@@ -48,11 +49,11 @@ void PaleoMainWindow::showTimeDepthAlignment(const QStringList &ids){
 
 void PaleoMainWindow::startSeismicStratigraphyRefresh(const QString &note){
   // 工程路径与可写性在 GUI 线程取定；重建本身只依赖路径，可在池线程执行。
-  auto *catalog=m_previewDoc?m_previewDoc->catalog():nullptr;
+  const CatalogQuery catalog=m_previewDoc?m_previewDoc->catalogQuery():CatalogQuery();
   const QString prefix=note.isEmpty()?QString():note+QStringLiteral("；");
   const auto blocked=[this,prefix](const QString &why){
     const QString text=prefix+tr("地震层位道未重建：%1").arg(why);
-    statusBar()->showMessage(text,15000);
+    paleo::ui::PaleoNotify::statusHint(this, text,15000);
     setProperty("paleo.stratigraphyRefreshBlocked",text);
   };
   if(!catalog){blocked(tr("工程目录不可用"));return;}
@@ -84,10 +85,10 @@ void PaleoMainWindow::startSeismicStratigraphyRefresh(const QString &note){
     if(ok){
       const int wells=summary->value("matchedWells").toInt();
       const int hints=summary->value("warnings").toStringList().size();
-      statusBar()->showMessage(prefix+(hints
+      paleo::ui::PaleoNotify::statusHint(this, prefix+(hints
           ?tr("地震层位道已按确认的时深口径重建：%1 口井，%2 条层位/时深提示见日志；已打开的井道图需重新打开").arg(wells).arg(hints)
           :tr("地震层位道已按确认的时深口径重建：%1 口井；已打开的井道图需重新打开").arg(wells)),15000);
-    } else statusBar()->showMessage(prefix+tr("地震层位道未重建：%1").arg(error),15000);
+    } else paleo::ui::PaleoNotify::statusHint(this, prefix+tr("地震层位道未重建：%1").arg(error),15000);
   };
   if(!m_taskSvc){QString error;done(paleo::refreshSeismicStratigraphyTracks(projectDir,&error,{},summary.get()),error);return;}
   auto *task=m_taskSvc->start(tr("重建地震层位道"),work,QString(),false);
@@ -154,7 +155,7 @@ void PaleoMainWindow::showInterpretationSelection(const QStringList &ids) {
   if(!document || document->readOnly())return;
   QString error;
   const auto options=document->interpretationOptions(ids,&error);
-  if(!error.isEmpty()){statusBar()->showMessage(error,15000);return;}
+  if(!error.isEmpty()){paleo::ui::PaleoNotify::statusHint(this, error,15000);return;}
   const auto epoch=document->epoch();
   const auto active=document->interpretationSelection();
   QDialog dialog(QApplication::activeModalWidget()?QApplication::activeModalWidget():this);
@@ -265,7 +266,7 @@ void PaleoMainWindow::showInterpretationSelection(const QStringList &ids) {
   if(dialog.exec()==QDialog::Accepted){
     const QString blocked=property("paleo.stratigraphyRefreshBlocked").toString();
     setProperty("paleo.stratigraphyRefreshBlocked",QVariant());
-    statusBar()->showMessage(blocked.isEmpty()?tr("文档解释选择已保存")
+    paleo::ui::PaleoNotify::statusHint(this, blocked.isEmpty()?tr("文档解释选择已保存")
         :tr("文档解释选择已保存；%1").arg(blocked),15000);
   }
 }

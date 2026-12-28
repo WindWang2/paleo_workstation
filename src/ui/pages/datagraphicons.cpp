@@ -1,6 +1,6 @@
 // 层：视图
 #include "datagraphstyle.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QIconEngine>
 #include <QPainter>
 #include <QPainterPath>

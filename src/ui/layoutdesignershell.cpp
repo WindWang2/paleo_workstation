@@ -1,7 +1,7 @@
 // 层：视图
 #include "ui/paleoicons.h"
 #include "windowsizing_internal.h"
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 #include "layoutdesignershell.h"
 
 #include "layout/layoutexportactions.h"

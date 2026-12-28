@@ -1,6 +1,6 @@
 // 层：视图
 #include "ui/pages/datagraphview.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 
 #include "services/previewdoc.h"
 #include "ui/pages/datagraphpage.h"

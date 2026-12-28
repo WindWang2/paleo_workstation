@@ -16,7 +16,7 @@ LayerT *pinPreviewCrsToLayer(PreviewMapPage *page, LayerT *layer)
   return layer;
 }
 
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../paleoicons.h"
 #include "../../qgis/previewrendercache.h"
 #include "../../domain/faciescatalog.h"

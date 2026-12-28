@@ -4,7 +4,7 @@
 #include "../../catalog/datacatalog.h"
 #include "../../catalog/realizationset.h"
 #include "../pages/pageshared.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 #include <QComboBox>
 #include <QHBoxLayout>

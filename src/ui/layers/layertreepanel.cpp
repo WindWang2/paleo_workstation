@@ -25,7 +25,6 @@
 #include <qgsmaplayer.h>
 #include <qgsvectorlayer.h>
 #include <qgsproject.h>
-
 #include <QAction>
 #include <QHash>
 #include <QItemSelectionModel>
@@ -84,6 +83,10 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
     // 模型默认行为即显示图例（ShowLegend 默认开，ShowLegendAsTree 相关默认
     // 不动）；新增图层的 legend 展开由 expandNewLayerNodes 兜底。
     m_view->setModel(model);
+    // #1688：模型寿命不得超过树根寿命——根一死立即摘绑（vendored
+    // QgsLayerTreeView::setModel(nullptr) 是空操作，须用基类限定调用）。
+    connect(m_project->layerTreeRoot(), &QObject::destroyed, m_view,
+            [view = QPointer<QgsLayerTreeView>(m_view)] { if (view) view->QAbstractItemView::setModel(nullptr); });
     // 自定义绘制序生效时画布完全忽略树序——而拖拽 InternalMove 走 mime
     // 克隆（QgsLayerTreeModel::dropMimeData → insertChildNodes + 源
     // removeChildren），不经 moveCurrentNode；此处收集插入子树的图层，
@@ -98,7 +101,7 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
     // 绘制序仍可能把图件压到不透明栅格之下；用户再次勾选时按树位补齐。
     connect(m_project->layerTreeRoot(), &QgsLayerTreeNode::visibilityChanged, this,
             [this](QgsLayerTreeNode *node) {
-      if (!node || !node->isVisible()) return;
+      if (!node || !node->isVisible() || !m_project) return;
       auto *root = m_project->layerTreeRoot();
       if (auto *item = qobject_cast<QgsLayerTreeLayer *>(node)) {
         if (item->layer()) QgisLayerOrganizer::slotIntoCustomOrder(root, item->layer());
@@ -893,6 +896,7 @@ void LayerTreePanel::scheduleIndicatorRefresh()
 
 void LayerTreePanel::refreshIndicators()
 {
+  if (!m_project) return; // #1688：宿主工程已死——本面板是碎片，立即退出
   QgsLayerTreeModel *model = m_view->layerTreeModel();
   if (!model)
     return;

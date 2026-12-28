@@ -2,7 +2,7 @@
 #include "importsourcedialog.h"
 #include "folderconfirm.h"
 #include "../../domain/projectclassifier.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>

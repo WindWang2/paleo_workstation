@@ -14,7 +14,9 @@
 #include "roleregistry.h"
 #include "../domain/result.h"
 
-#include "catalogindex.h" // D5 邻接索引（纯派生加速结构，四张 QVector 仍是唯一事实源）
+#include "catalogpage.h"
+#include "icatalogreader.h"
+#include "icatalogwriter.h"
 #include "projectioncheckpoint.h"
 #include "publicationreceipt.h"
 
@@ -43,7 +45,9 @@ class CatalogStore;
 #include "datacatalog_types.h"
 
 
-class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
+class PALEO_RUNTIME_EXPORT DataCatalog : public QObject,
+                                         public paleo::catalog::ICatalogReader,
+                                         public paleo::catalog::ICatalogWriter
 {
   Q_OBJECT
   public:
@@ -61,16 +65,16 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
     // transfers parsed tables/indexes to this stable QObject without re-reading.
     static std::shared_ptr<DataCatalog> prepareOpen(const QString &projectDir, bool readOnly);
     bool adoptPrepared(const std::shared_ptr<DataCatalog> &prepared, QString *error = nullptr);
-    bool isOpen() const { return m_isOpen; }
+    bool isOpen() const override { return m_isOpen; }
     // 拒绝写入态：open() 失败、从未成功 open 过、或被锁降级只读 → true。
     // mutator 一律 return false + error，不落盘不改内存——绝不让空 catalog
     // 覆盖坏文件（audit row 36，§9 回滚语义）。
-    bool refusesWrites() const { return !m_isOpen || m_lockedReadOnly; }
+    bool refusesWrites() const override { return !m_isOpen || m_lockedReadOnly; }
     QString openError() const { return m_openError; } // open() 失败原因（无则空）
-    QString catalogPath() const { return m_dir + QStringLiteral("/artifacts/metadata/catalog.json"); }
+    QString catalogPath() const override { return m_dir + QStringLiteral("/artifacts/metadata/catalog.json"); }
     // 工程根目录（open 的入参原样；未 open = 空）。受管相对路径解析与
     // 面板路径问答用（resolvedVersionPath 的第一参）。
-    QString projectDir() const { return m_dir; }
+    QString projectDir() const override { return m_dir; }
     // 即使 store 还没建也返回该路径。不表示文件一定存在。
     QString sqliteCatalogPath() const
     {
@@ -85,16 +89,16 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
     // 案），mutator 因 save 失败回滚内存；读查询不受影响。open() 不清除该
     // 标志——它是实例级模式，由拥有者（AppContext）管理生命周期。
     void setLockedReadOnly(bool readOnly) { m_lockedReadOnly = readOnly; }
-    bool isLockedReadOnly() const { return m_lockedReadOnly; }
+    bool isLockedReadOnly() const override { return m_lockedReadOnly; }
 
     // ---- 腐败恢复面（open() 的 .bak 回退结果）----
     bool recoveredFromBackup() const { return m_recoveredFromBackup; }
     QString lastBackupRecoveryReason() const { return m_backupRecoveryReason; }
-    int catalogRevision() const { return m_revision; }
+    int catalogRevision() const override { return m_revision; }
     // 审计 02 M-8：内存变更序号——每次成功的 mutator 与 next*Id 分配都 +1
     //（不落盘、不随批次延迟）。ImportSession 以它做提交基线：produce 期间
     // owner 侧任何写入/分配都会让提交返回 Conflict。
-    quint64 mutationSeq() const { return m_mutationSeq; }
+    quint64 mutationSeq() const override { return m_mutationSeq; }
 
     // 工程角色词表（DATA_FABRIC_ADOPTION A 包）：open() 时读
     // <projectDir>/project_area.json 的 roles 节覆盖内置词表；缺文件/坏 JSON
@@ -105,7 +109,7 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
 
     // ---- wave/io-perf-cache D5：索引化查询 + 计数缓存 + 备份轮转 ----
     // 类型计数缓存（D5.3）：邻接索引维护，不再每次全量算。
-    QHash<QString, int> entityCountsByType() const;
+    QHash<QString, int> entityCountsByType() const override;
     // 索引健康对账（诊断/测试面：索引 vs 四表线性扫描）。
     bool indexHealthy(QString *mismatch = nullptr) const;
     // 备份轮转保留代数（D5.6）：catalog.bak（最新一代）+ .bak.2 … .bak.N；
@@ -123,7 +127,7 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
     // 文件夹导入 ~5N 次全量序列化因此收敛成一次；中途崩溃不留「资产入库但
     // 链接没落盘」的半截状态。嵌套安全（深度计数）。析构 flush 失败只记
     // qWarning——需要错误面的调用方请自己调 flush()。
-    bool hasActiveBatch() const { return m_batchDepth > 0; }
+    bool hasActiveBatch() const override { return m_batchDepth > 0; }
     CatalogProjectionCheckpoint projectionCheckpoint(const QString &projection) const;
     // #982 批8：projection maintenance mutator 直接返回结构化 Result。
     // 生产调用面只在 catalog 投影链内；失败码/context 见 docs/ERROR_CODES.md。
@@ -146,32 +150,32 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
     };
 
     // 变更：每次落盘（原子写：temp + rename），revision 单调递增。
-    bool addEntity(const CatalogEntity &e, QString *error = nullptr);
+    bool addEntity(const CatalogEntity &e, QString *error = nullptr) override;
     // 就地更新既有实体（按 id；entityType 不许改换）。走 journal——
     // staging 副本上记录，applyJournal 重放（F5：井位表回填测井建井的坐标）。
-    bool updateEntity(const CatalogEntity &e, QString *error = nullptr);
-    bool addAsset(const CatalogAsset &a, QString *error = nullptr);
-    bool addVersion(const CatalogVersion &v, QString *error = nullptr);
-    bool addLink(const EntityAssetLink &l, QString *error = nullptr);
+    bool updateEntity(const CatalogEntity &e, QString *error = nullptr) override;
+    bool addAsset(const CatalogAsset &a, QString *error = nullptr) override;
+    bool addVersion(const CatalogVersion &v, QString *error = nullptr) override;
+    bool addLink(const EntityAssetLink &l, QString *error = nullptr) override;
     // 更改单条关联；资产身份不变，同角色主关联冲突原子降级。
-    bool updateLink(int index, const EntityAssetLink &link, QString *error = nullptr);
+    bool updateLink(int index, const EntityAssetLink &link, QString *error = nullptr) override;
 
     // #982 批2：注册/就地更新主写链的结构化边界。旧 bool+QString* API
     // 全部保留为薄 shim（message 翻译），行为不变；新调用方消费稳定 code
     // 与结构化 context。码表与 context 键登记在 docs/ERROR_CODES.md。
-    paleo::VoidResult addEntityResult(const CatalogEntity &e);
-    paleo::VoidResult updateEntityResult(const CatalogEntity &e);
-    paleo::VoidResult addAssetResult(const CatalogAsset &a);
-    paleo::VoidResult addVersionResult(const CatalogVersion &v);
-    paleo::VoidResult addLinkResult(const EntityAssetLink &l);
-    paleo::VoidResult updateLinkResult(int index, const EntityAssetLink &link);
+    paleo::VoidResult addEntityResult(const CatalogEntity &e) override;
+    paleo::VoidResult updateEntityResult(const CatalogEntity &e) override;
+    paleo::VoidResult addAssetResult(const CatalogAsset &a) override;
+    paleo::VoidResult addVersionResult(const CatalogVersion &v) override;
+    paleo::VoidResult addLinkResult(const EntityAssetLink &l) override;
+    paleo::VoidResult updateLinkResult(int index, const EntityAssetLink &link) override;
 
     // 重命名数据资产（方向：数据对象自定义名称）：就地更新 assets.displayName。
     // 物理文件名（CatalogVersion::fileName）不动。trim 后为空 → false+error；
     // 同名 → true 无落盘（不空涨 revision，removeStaleVersions 同口径）。
     // staging 副本拒绝（journal 无此 op——removeAsset 同一先例）。
-    bool renameAsset(const QString &assetId, const QString &newName, QString *error = nullptr);
-    paleo::VoidResult renameAssetResult(const QString &assetId, const QString &newName);
+    bool renameAsset(const QString &assetId, const QString &newName, QString *error = nullptr) override;
+    paleo::VoidResult renameAssetResult(const QString &assetId, const QString &newName) override;
 
     // 版本 extra 就地更新（方向 79 锚深后补编辑通道）。契约（定案判据
     // 「审计面与撤销语义」记录于 ledger 与 docs/progress）：导入元数据
@@ -186,9 +190,9 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
     // 不开放为用户键）。staging 副本上正常可用（journal 记 op；重放重算
     // history——值序确定，时间戳取重放时刻，审计语义不变）。
     bool updateVersionExtra(const QString &versionId, const QString &key,
-                            const QVariant &value, QString *error = nullptr);
+                            const QVariant &value, QString *error = nullptr) override;
     paleo::VoidResult updateVersionExtraResult(const QString &versionId, const QString &key,
-                                               const QVariant &value);
+                                               const QVariant &value) override;
 
     // 把 links() 序中第 index 条未决链接挂到 entityId：置已决、清备注。
     // 方向 44 挂接契约（收口）：主文件只由显式操作变更——挂接不夺主。
@@ -196,22 +200,22 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
     // （isPrimary=false，现任主不动）；无主 → 补主（首份语义）。显式夺主
     // 唯一入口是 setLinkPrimary（「设为主文件」）。§3 不变量不变：同角色
     // 至多一条主关联。index 越界 / 链接已决 / entityId 为空 → false。
-    bool attachLink(int index, const QString &entityId, QString *error = nullptr);
+    bool attachLink(int index, const QString &entityId, QString *error = nullptr) override;
 
     // attachLink 的撤销面（资产表「未决」行的会话内回退，§4）：links() 序第
     // index 条已决链接改回未决——entityId 清空、unresolved=true、isPrimary 降级、
     // 备注清空。资产与被共享的井实体都保留（未决不是删除）。index 越界或链接
     // 本来就是未决 → false。
-    bool setLinkUnresolved(int index, QString *error = nullptr);
+    bool setLinkUnresolved(int index, QString *error = nullptr) override;
 
     // 「将此版本设为主版本」（§4）：links() 序第 index 条已决链接提升为同角色
     // 主关联——本链接 isPrimary=true，同一 (entityType, entityId, role) 下的
     // 其他主关联降级（§3 不变量）。这是变更主文件的唯一显式入口（方向 44
     // 挂接契约的另一半）。只动链接标志，不复制版本字节。index 越界 /
     // 链接未决或实体 id 为空 → false。
-    bool setLinkPrimary(int index, QString *error = nullptr);
+    bool setLinkPrimary(int index, QString *error = nullptr) override;
     // 撤销「第一次设主」：该角色原先没有主文件时，把这一条的主标记清掉。
-    bool clearLinkPrimary(int index, QString *error = nullptr);
+    bool clearLinkPrimary(int index, QString *error = nullptr) override;
 
     // 物理删除资产（方向 30 回收站「物理删除」的 catalog 面）：一次事务删除
     // 资产行 + 其全部版本行 + 其全部链接行。血缘保护——待删版本被其他资产的
@@ -219,27 +223,27 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
     // 实体行保留（实体可能仍挂别的资产；孤儿实体的发现归体检面）。磁盘上的
     // 受管字节不在此职责内——调用方（workflow/assetops purgeAssets）在提交
     // 成功后清理。staging 副本拒绝（journal 无删除 op，重放不了）。
-    bool removeAsset(const QString &assetId, QString *error = nullptr);
-    bool removeAssets(const QStringList &assetIds, QString *error = nullptr);
+    bool removeAsset(const QString &assetId, QString *error = nullptr) override;
+    bool removeAssets(const QStringList &assetIds, QString *error = nullptr) override;
     // #982 批4：删除族结构化边界。旧 API 是 message 薄 shim；删除仍不走
     // journal（staging 副本拒绝），失败分类与 context 键见 docs/ERROR_CODES.md。
-    paleo::VoidResult removeAssetResult(const QString &assetId);
-    paleo::VoidResult removeAssetsResult(const QStringList &assetIds);
+    paleo::VoidResult removeAssetResult(const QString &assetId) override;
+    paleo::VoidResult removeAssetsResult(const QStringList &assetIds) override;
     // Governance mutator: exact stale DERIVED versions only, one atomic save.
     // Retained descendants block removal; asset/link identities remain intact.
     // Versions cited by a saved map result (extra retained_by_map_results) are
     // refused too — the saved evidence row still points at them.
-    bool removeStaleVersions(const QStringList &versionIds, QString *error = nullptr);
-    paleo::VoidResult removeStaleVersionsResult(const QStringList &versionIds);
+    bool removeStaleVersions(const QStringList &versionIds, QString *error = nullptr) override;
+    paleo::VoidResult removeStaleVersionsResult(const QStringList &versionIds) override;
 
     // 更新版本 / 资产当前版本 extra 字典（合并键值，落盘原子写）
-    bool updateVersionExtra(const QString &versionId, const QVariantMap &extra, QString *error = nullptr);
-    bool updateAssetExtra(const QString &assetId, const QVariantMap &extra, QString *error = nullptr);
-    paleo::VoidResult updateVersionExtraResult(const QString &versionId, const QVariantMap &extra);
-    paleo::VoidResult updateAssetExtraResult(const QString &assetId, const QVariantMap &extra);
+    bool updateVersionExtra(const QString &versionId, const QVariantMap &extra, QString *error = nullptr) override;
+    bool updateAssetExtra(const QString &assetId, const QVariantMap &extra, QString *error = nullptr) override;
+    paleo::VoidResult updateVersionExtraResult(const QString &versionId, const QVariantMap &extra) override;
+    paleo::VoidResult updateAssetExtraResult(const QString &assetId, const QVariantMap &extra) override;
 
     // SHA-256 已在库（dedup，§3）：返回第一个匹配版本；sha 为空或无匹配回空版本。
-    CatalogVersion versionBySha256(const QString &sha256) const;
+    CatalogVersion versionBySha256(const QString &sha256) const override;
     // Returns an empty path for an unsafe managed path, including symlinked
     // ancestors. External links retain their absolute source path.
     static QString resolvedVersionPath(const QString &projectDir, const CatalogVersion &version);
@@ -257,9 +261,9 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
     // 其他控制字符。任一不满足即非法段。
     static bool isSafePathSegment(const QString &segment);
 
-    bool hasEntity(const QString &id) const;
-    QVector<CatalogEntity> entities(const QString &entityType = QString()) const;
-    CatalogEntity entityById(const QString &id) const;
+    bool hasEntity(const QString &id) const override;
+    QVector<CatalogEntity> entities(const QString &entityType = QString()) const override;
+    CatalogEntity entityById(const QString &id) const override;
     // Stored metadata only, O(1). Does not open the model or infer a well ID by name.
     CatalogEntity storedEntityById(const QString &id) const;
     // Stored fact rows, stable ID order. The query service overlays a bounded
@@ -271,14 +275,14 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
                                                int limit, int maxScan = 256, bool *cursorValid = nullptr) const;
     CatalogPage<QString> versionParentsPage(const QString &id, const QString &after, int limit) const;
     CatalogPage<QString> versionChildrenPage(const QString &id, const QString &after, int limit) const;
-    QHash<QString, int> assetCountsByType() const;
+    QHash<QString, int> assetCountsByType() const override;
     CatalogPage<CatalogEntity> wellNamePage(const QString &normalizedName, const QString &after, int limit) const;
     CatalogPage<CatalogEntity> modelWellPage(qlonglong id, const QString &after, int limit) const;
     CatalogPage<CatalogAsset> assetNamePage(const QString &name, const QString &after, int limit) const;
     void setReadObserver(std::function<void(const char *)> observer) { m_readObserver = std::move(observer); }
-    QVector<CatalogAsset> assets() const;
-    CatalogAsset assetById(const QString &id) const;
-    QVector<CatalogVersion> versionsForAsset(const QString &assetId) const;
+    QVector<CatalogAsset> assets() const override;
+    CatalogAsset assetById(const QString &id) const override;
+    QVector<CatalogVersion> versionsForAsset(const QString &assetId) const override;
     // 全量版本表（只读快照口径——IngestPlan 构建 worker 线程用；COW O(1)）。
     // #476 线程门同其它读方法：跨线程调用回空集（默认拒绝，见 noteRead）。
     QVector<CatalogVersion> versions() const
@@ -287,18 +291,18 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
         return {};
       return m_versions;
     }
-    CatalogVersion versionById(const QString &id) const;
+    CatalogVersion versionById(const QString &id) const override;
     PublicationLookup publication(const QString &documentId, const QString &operationId,
                                   const QString &requestHash) const;
     // Only inside the output-set batch after its exact member versions exist.
-    bool stagePublication(const PublicationReceipt &receipt, QString *error = nullptr);
-    CatalogVersion currentVersion(const QString &assetId) const; // 最高 versionNumber
+    bool stagePublication(const PublicationReceipt &receipt, QString *error = nullptr) override;
+    CatalogVersion currentVersion(const QString &assetId) const override; // 最高 versionNumber
     // 空 entityId 是调用方 bug（audit row 35）：如实返回空集，不再静默命中
     // 全部未决链接。要未决集合请用 unresolvedLinks()。
-    QVector<EntityAssetLink> linksForEntity(const QString &entityId) const;
-    QVector<EntityAssetLink> linksForAsset(const QString &assetId) const;
-    QVector<EntityAssetLink> links() const;
-    QVector<EntityAssetLink> unresolvedLinks() const; // unresolved==true 的全部链接
+    QVector<EntityAssetLink> linksForEntity(const QString &entityId) const override;
+    QVector<EntityAssetLink> linksForAsset(const QString &assetId) const override;
+    QVector<EntityAssetLink> links() const override;
+    QVector<EntityAssetLink> unresolvedLinks() const override; // unresolved==true 的全部链接
 
     // ---- B 包：下游闭包与 staleness-lite（DATA_FABRIC_ADOPTION；上游
     // impact/entity_views 的裁剪面） ----
@@ -306,7 +310,7 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
     // parentVersionIds 反查全闭包：versionId 的全部下游版本（BFS，环安全，
     // 不含种子本身）。空 id → 空集；未知 id 如实回空集（下游按链接表存在性
     // 判定，种子是否在库不影响边扫描）。
-    QVector<CatalogVersion> downstreamClosure(const QString &versionId) const;
+    QVector<CatalogVersion> downstreamClosure(const QString &versionId) const override;
     QSet<QString> timeDepthConsumers() const;
     QSet<QString> timeDepthConsumersForSlot(const QString &slot) const;
     QSet<QString> timeDepthConsumersForTable(qlonglong tableId) const;
@@ -319,14 +323,14 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
     // 「父版本源字节变了 ⇒ 下游产物过期」。空/未知 versionId → false+error；
     // 无下游或标记未变 → true 不落盘（不空涨 revision）。
     bool markDownstreamStale(const QString &versionId, const QString &reason,
-                             QString *error = nullptr);
+                             QString *error = nullptr) override;
 
     // 身份解析 §3：井名比较前去首尾空白、连字符、空格，忽略大小写。
     // 返回按此规范化后命中的全部井 id——0/1/2+ 个候选由调用方分别处置
     // （恰好一个挂接；零个再走文件名主名；仍零或两个→unresolved，实体 id 留空、
     // 备注记名，不建井不并井）。
     static QString normalizeWellName(const QString &name);
-    QStringList wellsMatchingName(const QString &name) const;
+    QStringList wellsMatchingName(const QString &name) const override;
 
     // 受管路径 {stage}/{asset_id}/{version_id}/{filename}。
     // 任一段不是合法路径段（isSafePathSegment）时回空串——catalog 不产出坏路径。
@@ -334,9 +338,9 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
                                const QString &versionId, const QString &fileName);
 
     // id 分配（单调）：受 "ast-N" / "ver-N"；带前缀实体序号（"aux-3"）。
-    QString nextAssetId();
-    QString nextVersionId();
-    QString nextEntityId(const QString &prefix);
+    QString nextAssetId() override;
+    QString nextVersionId() override;
+    QString nextEntityId(const QString &prefix) override;
 
     // 井位快照（§4 地图高亮）：实体表里有 surface 坐标的井写成点要素
     // GeoJSON（properties: id/name/coordinate_status，legacy "crs" 成员写
@@ -377,7 +381,7 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
     }
     // 版本文件绝对路径：staging 副本上新增的受管版本解析到暂存根，其余同
     // resolvedVersionPath(projectDir, v)。
-    QString versionFilePath(const CatalogVersion &v) const;
+    QString versionFilePath(const CatalogVersion &v) const override;
     // owner 线程：把 journal 原样重放进本 catalog——全部成功才落一次盘；任一
     // op 失败或落盘失败 → 内存逐字段还原、盘上不动（事务语义），返回 false。
     // 空 journal → true 且不落盘（不空涨 revision）。
@@ -471,7 +475,7 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
     QVector<EntityAssetLink> m_links;
     int m_assetSeq = 0, m_versionSeq = 0;
     RoleRegistry m_roles;            // 见 roleRegistry()——open() 时装载
-    CatalogIndex m_idx;              // D5 邻接索引（随 mutator 增量维护）
+    std::unique_ptr<CatalogIndex> m_idx;              // D5 邻接索引（随 mutator 增量维护）
     int m_backupKeep = 3;            // D5.6 备份轮转代数
     // 审计 02 M-8 staging 副本态（见 createStagingCopy）
     bool m_staging = false;
@@ -496,21 +500,6 @@ class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
     bool m_linksFullRewrite = false; // 删链接行 → 后续 ord 整体位移，只能整表重写
     // #169：最外层批次开始时的内存快照。批次结算落盘失败 → 回滚到此，避免
     // 「内存有、盘上无、脏集已清永不再写」的分叉。四表 COW，拍照近乎零成本。
-    struct BatchSnapshot
-    {
-      QVector<CatalogEntity> entities;
-      QVector<CatalogAsset> assets;
-      QVector<CatalogVersion> versions;
-      QVector<EntityAssetLink> links;
-      QJsonObject projectionCheckpoints;
-      int assetSeq = 0, versionSeq = 0;
-      CatalogIndex idx;
-      QSet<QString> dirtyEntities, dirtyAssets, dirtyVersions;
-      QSet<int> dirtyLinkOrds;
-      QSet<QString> removedAssets, removedVersions;
-      bool linksFullRewrite = false;
-      QHash<QString, PublicationReceipt> publications;
-      QSet<QString> dirtyPublications;
-    };
+    struct BatchSnapshot;
     std::unique_ptr<BatchSnapshot> m_batchSnapshot;
 };

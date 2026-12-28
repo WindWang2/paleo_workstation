@@ -23,6 +23,7 @@
 #include <QTimer>
 #include <QVariantMap>
 #include <memory>
+#include "paleonotify.h"
 
 using paleo::ui_detail::isOffscreen;
 
@@ -96,7 +97,7 @@ void PaleoMainWindow::runFolderImportAt(DataImportService *svc,
     return;
   auto *wf = folderImportWorkflow();
   if (!wf) {
-    statusBar()->showMessage(tr("文件夹导入编排未注入，无法导入"), 8000);
+    paleo::ui::PaleoNotify::statusHint(this, tr("文件夹导入编排未注入，无法导入"), 8000);
     return;
   }
   const auto session = m_projectSvc ? m_projectSvc->sessionId() : 0;
@@ -362,7 +363,7 @@ bool PaleoMainWindow::openPath(const QString &path)
     return false;
   auto *wf = projectOpenWorkflow();
   if (!wf) {
-    statusBar()->showMessage(tr("工程打开编排未注入，无法打开工程"), 8000);
+    paleo::ui::PaleoNotify::statusHint(this, tr("工程打开编排未注入，无法打开工程"), 8000);
     return false;
   }
   return wf->openPath(path);

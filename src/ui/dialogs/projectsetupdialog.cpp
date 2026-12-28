@@ -1,7 +1,7 @@
 // 层：视图
 #include "projectsetupdialog.h"
 #include "../../workflow/projectsetup.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../../domain/mappinghorizons.h"
 #include "qgis/crsselector.h"
 #include <QCheckBox>

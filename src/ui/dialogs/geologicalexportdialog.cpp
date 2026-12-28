@@ -1,7 +1,7 @@
 // 层：视图
 #include "geologicalexportdialog.h"
 #include "../windowsizing_internal.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>

@@ -43,7 +43,13 @@ VdbConnectionDialog::VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings
   layout->setContentsMargins(tokens.spacingMd, tokens.spacingMd, tokens.spacingMd, tokens.spacingMd);
   layout->setSpacing(tokens.spacingSm);
 
-  auto *hint = new QLabel(tr("平台地址和本机代理只用于当前工作站；凭据由数智 CEC 管理，不保存在这里。"), this);
+  auto *hint = new QLabel(
+      tr("平台地址和本机代理只用于当前工作站；凭据由数智 CEC 管理，不保存在这里。"
+         "默认软件标识：%1（%2 %3）。")
+          .arg(QString::fromUtf8(paleo::vdb::kDefaultSoftwareDisplayName),
+               QString::fromLatin1(paleo::vdb::kDefaultSoftware),
+               QString::fromLatin1(paleo::vdb::kDefaultSoftwareVersion)),
+      this);
   hint->setWordWrap(true);
   PaleoTheme::styleMutedCaption(hint);
   layout->addWidget(hint);
@@ -213,8 +219,10 @@ void VdbConnectionDialog::applyPreset(int index) {
     }
     if (prev == 2) {
       // 从本地模拟器切测试平台：恢复非模拟器快照，避免残留 fixture 软件代码与端口。
-      m_software->setText(property("vdbSavedSoftware").toString());
-      m_softwareVersion->setText(property("vdbSavedSoftwareVersion").toString());
+      const QString savedSw = property("vdbSavedSoftware").toString().trimmed();
+      const QString savedVer = property("vdbSavedSoftwareVersion").toString().trimmed();
+      m_software->setText(savedSw.isEmpty() ? QString::fromLatin1(paleo::vdb::kDefaultSoftware) : savedSw);
+      m_softwareVersion->setText(savedVer.isEmpty() ? QString::fromLatin1(paleo::vdb::kDefaultSoftwareVersion) : savedVer);
       const int port = property("vdbSavedHelperPort").toInt();
       m_helperPort->setValue(port > 0 ? port : paleo::vdb::VdbConnectionSettings{}.helperPort);
       m_baseUrl->setText(testBaseUrl);
@@ -232,8 +240,10 @@ void VdbConnectionDialog::applyPreset(int index) {
     // 离开本地模拟器或测试平台：还原生产/现场地址快照（若无则清空，避免把测试 HTTP 填回生产）。
     m_baseUrl->setText(property("vdbSavedBaseUrl").toString());
     if (prev == 2) {
-      m_software->setText(property("vdbSavedSoftware").toString());
-      m_softwareVersion->setText(property("vdbSavedSoftwareVersion").toString());
+      const QString savedSw = property("vdbSavedSoftware").toString().trimmed();
+      const QString savedVer = property("vdbSavedSoftwareVersion").toString().trimmed();
+      m_software->setText(savedSw.isEmpty() ? QString::fromLatin1(paleo::vdb::kDefaultSoftware) : savedSw);
+      m_softwareVersion->setText(savedVer.isEmpty() ? QString::fromLatin1(paleo::vdb::kDefaultSoftwareVersion) : savedVer);
       const int port = property("vdbSavedHelperPort").toInt();
       m_helperPort->setValue(port > 0 ? port : paleo::vdb::VdbConnectionSettings{}.helperPort);
     }

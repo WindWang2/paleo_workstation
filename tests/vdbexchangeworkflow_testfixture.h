@@ -144,6 +144,7 @@ protected:
     else if (done) done(completionError.has() ? completionError : error);
     return id;
   }
+  int transferConcurrency() const override { return 1; }
   VdbError requestDownload(VdbGateway &, const QString &, const QString &, const QStringList &ids,
                            QVector<VdbDownloadLog> *out) override {
     if (requestError.has()) return requestError;

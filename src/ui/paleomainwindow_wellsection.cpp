@@ -40,6 +40,7 @@
 #include <QStatusBar>
 #include <QTimer>
 #include "../qgis/qgisuiutils.h"
+#include "paleonotify.h"
 
 namespace {
 void reportWellSection(PaleoMainWindow *window, const QString &title,
@@ -49,7 +50,7 @@ void reportWellSection(PaleoMainWindow *window, const QString &title,
   if (!window)
     return;
   if (window->statusBar())
-    window->statusBar()->showMessage(text, 15000);
+    paleo::ui::PaleoNotify::statusHint(window, text, 15000);
   if (!window->isVisible())
     return;
   if (info)

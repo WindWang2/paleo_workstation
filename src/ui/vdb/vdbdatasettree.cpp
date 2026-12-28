@@ -19,7 +19,17 @@ QString canonicalDatasetName(const QString &code) {
   if (code == QLatin1String("VDB_3")) return uiText("井分层");
   if (code == QLatin1String("VDB_4")) return uiText("井斜数据");
   if (code == QLatin1String("VDB_5")) return uiText("测井曲线");
+  if (code == QLatin1String("VDB_6")) return uiText("井壁取心");
+  if (code == QLatin1String("VDB_7")) return uiText("取心信息");
+  if (code == QLatin1String("VDB_8")) return uiText("测井解释");
+  if (code == QLatin1String("VDB_10")) return uiText("录井解释");
+  if (code == QLatin1String("VDB_11")) return uiText("岩心物性分析");
+  if (code == QLatin1String("VDB_15")) return uiText("岩性剖面");
   if (code == QLatin1String("VDB_16")) return uiText("时深关系");
+  if (code == QLatin1String("VDB_17")) return uiText("单井相");
+  if (code == QLatin1String("VDB_18")) return uiText("岩屑录井");
+  if (code == QLatin1String("VDB_2034")) return uiText("压汞毛管压力实验");
+  if (code == QLatin1String("VDB_2067")) return uiText("地震数据体_3D");
   if (code == QLatin1String("VDB_301")) return uiText("断层_时间域_3D");
   if (code == QLatin1String("VDB_302")) return uiText("断层_深度域_3D");
   if (code == QLatin1String("VDB_303")) return uiText("断层_时间域_2D");
@@ -58,14 +68,18 @@ QString vdbDatasetCategoryName(const QString &typeCode) {
       typeCode == QLatin1String("VDB_303") || typeCode == QLatin1String("VDB_304") ||
       typeCode == QLatin1String("VDB_308") || typeCode == QLatin1String("VDB_313") ||
       typeCode == QLatin1String("VDB_314") || typeCode == QLatin1String("VDB_315") ||
-      typeCode == QLatin1String("VDB_316") || typeCode == QLatin1String("VDB_2201") ||
-      typeCode == QLatin1String("VDB_2208") || typeCode == QLatin1String("VDB_2217") ||
-      typeCode == QLatin1String("VDB_2268"))
+      typeCode == QLatin1String("VDB_316") || typeCode == QLatin1String("VDB_2067") ||
+      typeCode == QLatin1String("VDB_2201") || typeCode == QLatin1String("VDB_2208") ||
+      typeCode == QLatin1String("VDB_2217") || typeCode == QLatin1String("VDB_2268"))
     return uiText("地震解释");
   if (typeCode == QLatin1String("VDB_1") || typeCode == QLatin1String("VDB_3") ||
-      typeCode == QLatin1String("VDB_4") || typeCode == QLatin1String("VDB_16") ||
-      typeCode == QLatin1String("VDB_2205") || typeCode == QLatin1String("VDB_2206") ||
-      typeCode == QLatin1String("VDB_2216"))
+      typeCode == QLatin1String("VDB_4") || typeCode == QLatin1String("VDB_6") ||
+      typeCode == QLatin1String("VDB_7") || typeCode == QLatin1String("VDB_8") ||
+      typeCode == QLatin1String("VDB_10") || typeCode == QLatin1String("VDB_11") ||
+      typeCode == QLatin1String("VDB_15") || typeCode == QLatin1String("VDB_16") ||
+      typeCode == QLatin1String("VDB_17") || typeCode == QLatin1String("VDB_18") ||
+      typeCode == QLatin1String("VDB_2034") || typeCode == QLatin1String("VDB_2205") ||
+      typeCode == QLatin1String("VDB_2206") || typeCode == QLatin1String("VDB_2216"))
     return uiText("井筒信息");
   return uiText("其他数据");
 }
@@ -100,7 +114,8 @@ QString vdbNormalizeCrsCode(const QString &raw) {
 }
 
 void populateVdbDatasetTree(QTreeWidget *tree, const QVector<VdbDataset> &datasets, bool defaultChecked,
-                            const QSet<QString> &supportedCodes) {
+                            const QSet<QString> &supportedCodes,
+                            const QSet<QString> &defaultCheckedCodes) {
   if (!tree) return;
   const QSignalBlocker blocker(tree);
   tree->clear();
@@ -159,7 +174,8 @@ void populateVdbDatasetTree(QTreeWidget *tree, const QVector<VdbDataset> &datase
     leaf->setToolTip(0, supported ? entry.primary.typeCode
                                   : QStringLiteral("%1（%2）").arg(entry.primary.typeCode,
                                                                   uiText("当前版本仅支持浏览/预览，暂不支持导入")));
-    const bool leafChecked = defaultChecked && supported;
+    const bool leafChecked = defaultChecked && supported &&
+                             (defaultCheckedCodes.isEmpty() || defaultCheckedCodes.contains(entry.primary.typeCode));
     leaf->setCheckState(0, leafChecked ? Qt::Checked : Qt::Unchecked);
   }
   for (int i = 0; i < tree->topLevelItemCount(); ++i) {

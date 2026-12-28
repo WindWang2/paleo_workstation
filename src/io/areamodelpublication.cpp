@@ -1,5 +1,6 @@
 // 层：数据
 #include "areamodelpublication.h"
+#include "../catalog/datacatalog.h"
 #include "areamodel.h"
 #include "../catalog/areasourceprojection.h"
 #include "../catalog/areawellprojection.h"

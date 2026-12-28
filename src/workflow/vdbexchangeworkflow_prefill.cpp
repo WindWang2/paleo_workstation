@@ -2,6 +2,8 @@
 #include "vdbexchangeworkflow.h"
 
 #include "../catalog/datacatalog.h"
+#include "../io/vdbgeologyrecords.h"
+#include "../io/vdbpropertyrecords.h"
 #include "../io/vdbwellrecords.h"
 #include "../metadata/paleoprojectfile.h"
 #include "../services/projectdata.h"
@@ -201,6 +203,45 @@ paleo::Result<QVector<VdbExchangeWorkflow::Uploadable>> VdbExchangeWorkflow::lis
     add("VDB_5", text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "测井")),
         facts.logs.isEmpty() ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有测井")) : QString());
   }
+  // 扩展工区资产（井属性表、断层、断层多边形、层位/网格、地震体、子波）
+  const auto defaultCodeForType = [](const QString &type) -> QString {
+    if (type == QLatin1String("seismic")) return QStringLiteral("VDB_2067");
+    if (type == QLatin1String("wavelet")) return QStringLiteral("VDB_2217");
+    if (type == QLatin1String("fault") || type == QLatin1String("fault_set") || type == QLatin1String("fault_surface"))
+      return QStringLiteral("VDB_302");
+    if (type == QLatin1String("horizon")) return QStringLiteral("VDB_313");
+    if (type == QLatin1String("geojson")) return QStringLiteral("VDB_2208");
+    return {};
+  };
+  for (const CatalogAsset &asset : m_catalog->assets()) {
+    const CatalogVersion ver = m_catalog->currentVersion(asset.id);
+    if (ver.id.isEmpty()) continue;
+    QString code = ver.extra.value(QStringLiteral("vdb")).toMap().value(QStringLiteral("typeCode")).toString();
+    if (code.isEmpty()) code = defaultCodeForType(asset.type);
+    const bool isExtended = asset.type == QLatin1String("vdb_table") || asset.type == QLatin1String("wavelet") ||
+                            asset.type == QLatin1String("seismic") || asset.type == QLatin1String("horizon") ||
+                            asset.type == QLatin1String("fault") || asset.type == QLatin1String("fault_set") ||
+                            asset.type == QLatin1String("fault_surface") ||
+                            (asset.type == QLatin1String("geojson") &&
+                             (code == QLatin1String("VDB_308") || code == QLatin1String("VDB_2208")));
+    if (!isExtended || code.isEmpty()) continue;
+    Uploadable row;
+    row.wellId = QStringLiteral("asset:") + asset.id;
+    row.wellName = asset.displayName.isEmpty() ? asset.id : asset.displayName;
+    row.dataset = code;
+    row.displayName = QStringLiteral("%1 (%2)").arg(row.wellName, code);
+    if (code == QLatin1String("VDB_308") || code == QLatin1String("VDB_314")) {
+      row.available = false;
+      row.reason = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow",
+                                          "A01/A02 规范中该数据集上传方向待平台确认"));
+    } else {
+      const QString abs = DataCatalog::resolvedVersionPath(m_catalog->projectDir(), ver);
+      row.available = QFileInfo::exists(abs);
+      if (!row.available)
+        row.reason = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "源文件不存在"));
+    }
+    out.append(row);
+  }
   return paleo::Result<QVector<Uploadable>>::ok(out);
 }
 
@@ -231,6 +272,24 @@ VdbExchangeWorkflow::prepareUpload(const QVector<Uploadable> &chosen) const {
     item.displayName = entry.displayName;
     item.objectName = entry.wellName;
     item.projectName = projectName();
+    if (entry.wellId.startsWith(QLatin1String("asset:")) && hasProject()) {
+      const QString assetId = entry.wellId.mid(6);
+      const CatalogVersion ver = m_catalog->currentVersion(assetId);
+      const QString abs = ver.id.isEmpty() ? QString() : DataCatalog::resolvedVersionPath(m_catalog->projectDir(), ver);
+      if (ver.id.isEmpty() || !QFileInfo::exists(abs)) {
+        out.refused << text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "资产 %1：源文件不存在")).arg(entry.wellName);
+        continue;
+      }
+      if (entry.dataset == QLatin1String("VDB_308") || entry.dataset == QLatin1String("VDB_314")) {
+        out.refused << text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "资产 %1：上传方向待平台确认")).arg(entry.wellName);
+        continue;
+      }
+      item.versionId = ver.id;
+      item.filePath = abs;
+      item.bytes = QFileInfo(abs).size();
+      out.items.append(item);
+      continue;
+    }
     // 以现在的工程为准重新看一遍能不能传：选好之后工程可能变过。
     const Uploadable *current = nullptr;
     for (const Uploadable &candidate : all)
@@ -302,6 +361,21 @@ VdbExchangeWorkflow::outboundSource(const UploadItemInput &item, QString *reason
   if (!hasProject()) return refuse(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有打开的工程")));
   if (item.wellId.trimmed().isEmpty())
     return refuse(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "上传条目缺少井 ID")));
+  if (item.wellId.startsWith(QLatin1String("asset:"))) {
+    const QString assetId = item.wellId.mid(6);
+    const CatalogVersion ver = m_catalog->currentVersion(assetId);
+    const QString abs = ver.id.isEmpty() ? QString() : DataCatalog::resolvedVersionPath(m_catalog->projectDir(), ver);
+    if (ver.id.isEmpty() || !QFileInfo::exists(abs))
+      return refuse(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "资产源文件不存在")));
+    if (item.dataset == QLatin1String("VDB_308") || item.dataset == QLatin1String("VDB_314"))
+      return refuse(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "A01/A02 规范中该数据集上传方向待平台确认")));
+    OutboundSource src;
+    src.typeCode = item.dataset;
+    src.well = item.wellName;
+    src.wellbore = item.wellboreName;
+    src.assetPath = abs;
+    return src;
+  }
   WellFacts facts;
   for (const ProjectWell &well : m_project->wells()) {
     if (well.id != item.wellId) continue;

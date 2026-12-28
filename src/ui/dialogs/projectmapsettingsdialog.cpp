@@ -1,6 +1,6 @@
 // 层：视图
 #include "projectmapsettingsdialog.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "qgis/crsselector.h"
 #include "qgis/coordinateeditor.h"
 #include <QCheckBox>

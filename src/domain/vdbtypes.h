@@ -27,7 +27,7 @@ struct VdbConnectionSettings {
   bool developmentHttp = false;   // 明文 HTTP；默认仅允许回环，内网测试地址需同时启用 allowTestHttp
   bool allowTestHttp = false;     // 允许 RFC1918 内网测试 HTTP（如 V2.8 测试环境 10.39.255.82:9065）
   int inactivityTimeoutMs = 30000;
-  qint64 maxDownloadBytes = 4LL * 1024 * 1024 * 1024; // 一期单个文件上限 4 GB
+  qint64 maxDownloadBytes = 64LL * 1024 * 1024 * 1024; // 对齐 Data_service 64 GiB 流式下载上限
   bool entryEnabled = false;      // 是否显示面板入口；默认不显示（设计 §14 U7）
 };
 

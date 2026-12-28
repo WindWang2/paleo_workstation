@@ -2,7 +2,8 @@
 #include "datapreviewtabs.h"
 #include "datapreviewtabs_internal.h"
 
-#include "../../domain/wellrecords.h"     // WellTopRecord/WellHeadRecord/TimeDepthTable
+#include "../../domain/deviationsurvey.h" // WellDeviationSurvey（井斜轨迹最小曲率计算）
+#include "../../domain/wellrecords.h"     // WellTopRecord/WellHeadRecord/TimeDepthTable/DeviationTable
 #include "../../qgis/projectmapreference.h" // 底图克隆（well_head 井位预览）
 #include <qgsmapcanvas.h>
 #include <qgslayertree.h>
@@ -10,13 +11,282 @@
 #include "../paleoviewport.h"
 #include <QScrollArea>
 #include <QStackedWidget>
+#include <QTabWidget>
 #include <QTimer>
+#include <cmath>
 
 // 共享辅助来自内部头——与 datapreviewtabs.cpp 用同一 using 引入（族内先例：
 // datapreviewtabworkbook/tabxml 同款）。
 using namespace paleo::datapreview_detail;
 
-// buildContent 的 wellFilterable 分支（well_head/well_stratification/time_depth）
+namespace {
+// 井眼轨迹二维投影画布：左为水平投影（ΔE–ΔN，含井口锚点与北向指示），右为垂向剖面（HD–TVD，垂深向下）。
+class DeviationTrajectoryWidget final : public QWidget {
+public:
+  DeviationTrajectoryWidget(const QVector<paleo::TrajectoryPoint> &pts, QWidget *parent = nullptr)
+      : QWidget(parent), m_pts(pts) {
+    setObjectName(QStringLiteral("deviationTrajectoryCanvas"));
+    setMinimumSize(480, 260);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+  }
+
+protected:
+  void paintEvent(QPaintEvent *) override {
+    const auto &t = PaleoTheme::tokens();
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.fillRect(rect(), t.surface);
+    if (m_pts.isEmpty()) {
+      p.setPen(t.textMuted);
+      p.setFont(PaleoTheme::bodyFont(t.bodyPt));
+      p.drawText(rect(), Qt::AlignCenter, QObject::tr("无有效轨迹点"));
+      return;
+    }
+    const int gap = t.spacingMd;
+    const int halfW = qMax(120, (width() - gap * 3) / 2);
+    const QRectF planRect(gap, gap, halfW, qMax(120, height() - gap * 2));
+    const QRectF vertRect(planRect.right() + gap, gap, qMax(120.0, double(width()) - planRect.right() - gap * 2),
+                          planRect.height());
+    drawPlanView(p, planRect, t);
+    drawVerticalView(p, vertRect, t);
+  }
+
+private:
+  void drawAxes(QPainter &p, const QRectF &box, const QString &title, const QString &xLabel,
+                const QString &yLabel, const PaleoTheme::ThemeTokens &t, double xMin, double xMax,
+                double yMin, double yMax, bool invertY, QRectF *plotOut) const {
+    p.setPen(QPen(t.border, 1.0));
+    p.setBrush(t.surfaceAlt);
+    p.drawRoundedRect(box, t.radiusSm, t.radiusSm);
+    p.setPen(t.text);
+    QFont titleFont = PaleoTheme::bodyFont(t.labelPt);
+    titleFont.setWeight(QFont::Medium);
+    p.setFont(titleFont);
+    p.drawText(QRectF(box.left() + 10, box.top() + 6, box.width() - 20, 18), Qt::AlignLeft | Qt::AlignVCenter,
+               title);
+    const QRectF plot(box.left() + 60, box.top() + 44, qMax(40.0, box.width() - 78),
+                      qMax(40.0, box.height() - 80));
+    p.fillRect(plot, t.surface);
+    p.setPen(QPen(t.border, 1.0));
+    for (int i = 0; i <= 4; ++i) {
+      const double f = i / 4.0;
+      const double x = plot.left() + plot.width() * f;
+      const double y = plot.top() + plot.height() * f;
+      p.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()));
+      p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
+    }
+    p.setPen(t.textMuted);
+    p.setFont(PaleoTheme::monoFont(t.labelPt));
+    for (int i = 0; i <= 2; ++i) {
+      const double f = i / 2.0;
+      const double xv = xMin + (xMax - xMin) * f;
+      const double yv = invertY ? (yMin + (yMax - yMin) * f) : (yMax - (yMax - yMin) * f);
+      p.drawText(QRectF(plot.left() + plot.width() * f - 36, plot.bottom() + 4, 72, 14), Qt::AlignCenter,
+                 QString::number(xv, 'f', 1));
+      p.drawText(QRectF(box.left() + 4, plot.top() + plot.height() * f - 8, 52, 16),
+                 Qt::AlignRight | Qt::AlignVCenter, QString::number(yv, 'f', 1));
+    }
+    p.setFont(PaleoTheme::bodyFont(t.labelPt));
+    p.drawText(QRectF(plot.left(), plot.bottom() + 19, plot.width(), 14), Qt::AlignCenter, xLabel);
+    p.drawText(QRectF(box.left() + 6, box.top() + 24, 72, 14), Qt::AlignLeft | Qt::AlignVCenter, yLabel);
+    if (plotOut) *plotOut = plot;
+  }
+
+  void drawPlanView(QPainter &p, const QRectF &box, const PaleoTheme::ThemeTokens &t) const {
+    double eMin = 0.0, eMax = 0.0, nMin = 0.0, nMax = 0.0;
+    for (const auto &pt : m_pts) {
+      eMin = qMin(eMin, pt.east);
+      eMax = qMax(eMax, pt.east);
+      nMin = qMin(nMin, pt.north);
+      nMax = qMax(nMax, pt.north);
+    }
+    const double span = qMax(qMax(eMax - eMin, nMax - nMin), 10.0) * 1.15;
+    const double eMid = (eMin + eMax) * 0.5;
+    const double nMid = (nMin + nMax) * 0.5;
+    const double x0 = eMid - span * 0.5, x1 = eMid + span * 0.5;
+    const double y0 = nMid - span * 0.5, y1 = nMid + span * 0.5;
+    QRectF plot;
+    drawAxes(p, box, QObject::tr("水平投影 (ΔE–ΔN)"), QObject::tr("东向 ΔE (m)"), QObject::tr("ΔN (m)"), t, x0, x1,
+             y0, y1, false, &plot);
+    auto mapPt = [&](double e, double n) {
+      return QPointF(plot.left() + (e - x0) / (x1 - x0) * plot.width(),
+                     plot.bottom() - (n - y0) / (y1 - y0) * plot.height());
+    };
+    QPolygonF poly;
+    poly.reserve(m_pts.size() + 1);
+    poly.append(mapPt(0.0, 0.0));
+    for (const auto &pt : m_pts) poly.append(mapPt(pt.east, pt.north));
+    p.setPen(QPen(t.primary, 2.0));
+    p.drawPolyline(poly);
+    p.setBrush(t.success);
+    p.setPen(QPen(t.surface, 1.0));
+    p.drawEllipse(mapPt(0.0, 0.0), 4.5, 4.5);
+    p.setBrush(t.error);
+    p.drawEllipse(poly.constLast(), 4.5, 4.5);
+    // 左上北向箭标（DESIGN.md 图件规范）
+    const QPointF nTop(plot.left() + 14, plot.top() + 8);
+    p.setPen(QPen(t.text, 1.2));
+    p.drawLine(QPointF(nTop.x(), nTop.y() + 18), nTop);
+    p.drawLine(nTop, QPointF(nTop.x() - 4, nTop.y() + 6));
+    p.drawLine(nTop, QPointF(nTop.x() + 4, nTop.y() + 6));
+    QFont nFont = PaleoTheme::bodyFont(t.labelPt);
+    nFont.setWeight(QFont::Medium);
+    p.setFont(nFont);
+    p.drawText(QRectF(nTop.x() - 8, nTop.y() + 18, 16, 12), Qt::AlignCenter, QStringLiteral("N"));
+  }
+
+  void drawVerticalView(QPainter &p, const QRectF &box, const PaleoTheme::ThemeTokens &t) const {
+    double hdMax = 0.0, tvdMin = 0.0, tvdMax = 0.0;
+    for (const auto &pt : m_pts) {
+      hdMax = qMax(hdMax, std::hypot(pt.east, pt.north));
+      tvdMin = qMin(tvdMin, pt.tvd);
+      tvdMax = qMax(tvdMax, pt.tvd);
+    }
+    const double x1 = qMax(hdMax, 10.0) * 1.15;
+    const double y1 = qMax(tvdMax, 10.0) * 1.05;
+    QRectF plot;
+    drawAxes(p, box, QObject::tr("垂向剖面 (HD–TVD)"), QObject::tr("水平位移 HD (m)"), QObject::tr("TVD (m)"), t,
+             0.0, x1, tvdMin, y1, true, &plot);
+    auto mapPt = [&](double hd, double tvd) {
+      return QPointF(plot.left() + hd / x1 * plot.width(),
+                     plot.top() + (tvd - tvdMin) / qMax(1.0, y1 - tvdMin) * plot.height());
+    };
+    QPolygonF poly;
+    poly.reserve(m_pts.size() + 1);
+    poly.append(mapPt(0.0, 0.0));
+    for (const auto &pt : m_pts) poly.append(mapPt(std::hypot(pt.east, pt.north), pt.tvd));
+    p.setPen(QPen(t.primary, 2.0));
+    p.drawPolyline(poly);
+    p.setBrush(t.success);
+    p.setPen(QPen(t.surface, 1.0));
+    p.drawEllipse(mapPt(0.0, 0.0), 4.5, 4.5);
+    p.setBrush(t.error);
+    p.drawEllipse(poly.constLast(), 4.5, 4.5);
+  }
+
+  QVector<paleo::TrajectoryPoint> m_pts;
+};
+
+QWidget *makeWellDeviationView(PreviewDocService *doc, const CatalogAsset &asset, const QString &absPath,
+                               const QString &wellName, QWidget *parent) {
+  if (!doc)
+    return stateLabel(DataPreviewTabs::tr("读取井斜数据失败"), parent, true);
+  const auto deviation = doc->deviationAt(absPath);
+  if (!deviation.hasValue())
+    return stateLabel(deviation.message().isEmpty() ? DataPreviewTabs::tr("读取井斜数据失败")
+                                                    : deviation.message(), parent, true);
+  const DeviationTable &table = deviation.value();
+  if (table.stations.isEmpty())
+    return stateLabel(DataPreviewTabs::tr("无有效井斜站数据"), parent, false,
+                      QStringLiteral("noDeviationText"));
+
+  QVector<paleo::DeviationStation> stations;
+  stations.reserve(table.stations.size());
+  for (const auto &s : table.stations) stations.append({s.md, s.inclinationDeg, s.azimuthDeg});
+  QString surveyErr;
+  const auto survey = paleo::WellDeviationSurvey::fromStations(stations, &surveyErr);
+  const auto pts = survey.has_value() ? survey->points() : QVector<paleo::TrajectoryPoint>();
+  const auto stList = survey.has_value() ? survey->stations() : stations;
+
+  auto *holder = new QWidget(parent);
+  holder->setObjectName(QStringLiteral("wellDeviationPreview"));
+  auto *hl = new QVBoxLayout(holder);
+  hl->setContentsMargins(0, 0, 0, 0);
+  hl->setSpacing(PaleoTheme::tokens().spacingSm);
+
+  double maxMd = 0.0, maxTvd = 0.0, maxIncl = 0.0, maxHd = 0.0;
+  for (const auto &s : stList) {
+    maxMd = qMax(maxMd, s.md);
+    maxIncl = qMax(maxIncl, s.inclinationDeg);
+  }
+  for (const auto &pt : pts) {
+    maxTvd = qMax(maxTvd, pt.tvd);
+    maxHd = qMax(maxHd, std::hypot(pt.east, pt.north));
+  }
+
+  auto *info = new QWidget(holder);
+  auto *grid = new QHBoxLayout(info);
+  grid->setContentsMargins(0, 0, 0, 0);
+  grid->setSpacing(PaleoTheme::tokens().spacingSm * 2);
+  const auto addField = [&](const QString &k, const QString &val, bool mono = false) {
+    grid->addWidget(caption8(k, info));
+    grid->addWidget(valueLabel(val, info, mono));
+  };
+  addField(DataPreviewTabs::tr("井名"), wellName.isEmpty() ? table.wellName : wellName);
+  addField(DataPreviewTabs::tr("测站"), QString::number(stList.size()), true);
+  addField(DataPreviewTabs::tr("MD"), QString::number(maxMd, 'f', 2) + QStringLiteral(" m"), true);
+  addField(DataPreviewTabs::tr("TVD"), survey.has_value() ? QString::number(maxTvd, 'f', 2) + QStringLiteral(" m") : QString(), true);
+  addField(DataPreviewTabs::tr("最大井斜"), QString::number(maxIncl, 'f', 2) + QStringLiteral("°"), true);
+  addField(DataPreviewTabs::tr("最大位移"), survey.has_value() ? QString::number(maxHd, 'f', 2) + QStringLiteral(" m") : QString(), true);
+  grid->addStretch(1);
+  hl->addWidget(new PaleoToolRow(info, holder));
+  if (!survey.has_value() && !surveyErr.isEmpty())
+    hl->addWidget(warnLabel(DataPreviewTabs::tr("轨迹解算提示：%1（仅显示原始站表与曲线）").arg(surveyErr), holder));
+
+  auto *tabs = new QTabWidget(holder);
+  tabs->setObjectName(QStringLiteral("deviationTabs"));
+  tabs->addTab(new DeviationTrajectoryWidget(pts, tabs), DataPreviewTabs::tr("井眼轨迹"));
+
+  auto *curvePanel = new CurvePanel(tabs);
+  curvePanel->setObjectName(QStringLiteral("deviationCurvePanel"));
+  curvePanel->setEmptyText(DataPreviewTabs::tr("无井斜曲线"));
+  curvePanel->setDepthBasis(QStringLiteral("MD"));
+  QVector<double> mds, incls, azims;
+  mds.reserve(stList.size());
+  incls.reserve(stList.size());
+  azims.reserve(stList.size());
+  for (const auto &s : stList) {
+    mds.append(s.md);
+    incls.append(s.inclinationDeg);
+    azims.append(s.azimuthDeg);
+  }
+  curvePanel->addCurve(DataPreviewTabs::tr("井斜角 INCL"), QStringLiteral("°"), incls, mds,
+                       PaleoTheme::tokens().primary, true);
+  curvePanel->addCurve(DataPreviewTabs::tr("方位角 AZIM"), QStringLiteral("°"), azims, mds,
+                       PaleoTheme::tokens().warning, true);
+  tabs->addTab(curvePanel, DataPreviewTabs::tr("井斜 / 方位曲线"));
+
+  auto *tbl = new QTableWidget(stList.size(), 7, tabs);
+  tbl->setObjectName(QStringLiteral("deviationTable"));
+  tbl->setHorizontalHeaderLabels({DataPreviewTabs::tr("MD (m)"), DataPreviewTabs::tr("井斜角 (°)"),
+                                  DataPreviewTabs::tr("方位角 (°)"), DataPreviewTabs::tr("TVD (m)"),
+                                  DataPreviewTabs::tr("ΔN (m)"), DataPreviewTabs::tr("ΔE (m)"),
+                                  DataPreviewTabs::tr("水平位移 HD (m)")});
+  tbl->verticalHeader()->setVisible(false);
+  tbl->setEditTriggers(QAbstractItemView::NoEditTriggers);
+  tbl->setSelectionBehavior(QAbstractItemView::SelectRows);
+  tbl->setAlternatingRowColors(true);
+  tbl->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+  const QFont mono = PaleoTheme::monoFont(PaleoTheme::tokens().bodyPt);
+  for (int i = 0; i < stList.size(); ++i) {
+    const auto &s = stList.at(i);
+    auto cell = [&](int col, const QString &text) {
+      auto *item = new QTableWidgetItem(text);
+      item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+      item->setFont(mono);
+      tbl->setItem(i, col, item);
+    };
+    cell(0, QString::number(s.md, 'f', 2));
+    cell(1, QString::number(s.inclinationDeg, 'f', 2));
+    cell(2, QString::number(s.azimuthDeg, 'f', 2));
+    if (i < pts.size()) {
+      const auto &pt = pts.at(i);
+      cell(3, QString::number(pt.tvd, 'f', 2));
+      cell(4, QString::number(pt.north, 'f', 2));
+      cell(5, QString::number(pt.east, 'f', 2));
+      cell(6, QString::number(std::hypot(pt.east, pt.north), 'f', 2));
+    } else {
+      for (int c = 3; c < 7; ++c) cell(c, QString());
+    }
+  }
+  Q_UNUSED(asset);
+  tabs->addTab(tbl, DataPreviewTabs::tr("测斜站表"));
+  hl->addWidget(tabs, 1);
+  return holder;
+}
+} // namespace
+
+// buildContent 的 wellFilterable 分支（well_head/well_stratification/well_deviation/time_depth）
 // 析出（方向97）：单井直滤/死胡同文案/多井下拉框语义逐字节不变。
 QWidget *DataPreviewTabs::buildWellFilteredContent(
     CatalogQuery cat, const CatalogAsset &asset, const QString &abs,
@@ -29,7 +299,10 @@ QWidget *DataPreviewTabs::buildWellFilteredContent(
     const QString wellId = wells.front().first;
     m_wellEntityOfAsset[assetId] = wellId;
     m_titleSuffixOfAsset[assetId] = wells.front().second;
-    lay->addWidget(attachOnlineBasemap(buildWellBody(asset, abs, wellId, wells.front().second, host)), 1);
+    QWidget *body = asset.type == QLatin1String("well_deviation")
+                        ? makeWellDeviationView(m_doc, asset, abs, wells.front().second, host)
+                        : buildWellBody(asset, abs, wellId, wells.front().second, host);
+    lay->addWidget(attachOnlineBasemap(body), 1);
     return host;
   }
   // T31 死胡同文案：多井 tab 无井可挂（下拉会是空的）时不留空白页——
@@ -89,7 +362,10 @@ QWidget *DataPreviewTabs::buildWellFilteredContent(
       bodyLay->addWidget(stateLabel(tr("先选择一口井"), bodyHost), 1);
     else
     {
-      bodyLay->addWidget(attachOnlineBasemap(buildWellBody(asset, abs, wellId, wname, bodyHost)), 1);
+      QWidget *body = asset.type == QLatin1String("well_deviation")
+                          ? makeWellDeviationView(m_doc, asset, abs, wname, bodyHost)
+                          : buildWellBody(asset, abs, wellId, wname, bodyHost);
+      bodyLay->addWidget(attachOnlineBasemap(body), 1);
       if (asset.type == QLatin1String("well_head"))
         emit wellSelected(wellId); // §4：选中时地图同时高亮该井
     }

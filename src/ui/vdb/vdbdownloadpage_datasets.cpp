@@ -228,11 +228,23 @@ void VdbDownloadPage::reflowFilters(bool stacked) {
 }
 
 void VdbDownloadPage::populateDatasetsTree(const QVector<VdbDataset> &datasets, bool defaultChecked) {
-  static const QSet<QString> kSupportedDownloadCodes{QStringLiteral("VDB_1"), QStringLiteral("VDB_3"),
-                                                   QStringLiteral("VDB_4"), QStringLiteral("VDB_5"),
-                                                   QStringLiteral("VDB_16")};
+  static const QSet<QString> kSupportedDownloadCodes{
+      QStringLiteral("VDB_1"),    QStringLiteral("VDB_3"),    QStringLiteral("VDB_4"),
+      QStringLiteral("VDB_5"),    QStringLiteral("VDB_6"),    QStringLiteral("VDB_7"),
+      QStringLiteral("VDB_8"),    QStringLiteral("VDB_10"),   QStringLiteral("VDB_11"),
+      QStringLiteral("VDB_15"),   QStringLiteral("VDB_16"),   QStringLiteral("VDB_17"),
+      QStringLiteral("VDB_18"),   QStringLiteral("VDB_2034"), QStringLiteral("VDB_2067"),
+      QStringLiteral("VDB_301"),  QStringLiteral("VDB_302"),  QStringLiteral("VDB_303"),
+      QStringLiteral("VDB_304"),  QStringLiteral("VDB_305"),  QStringLiteral("VDB_306"),
+      QStringLiteral("VDB_308"),  QStringLiteral("VDB_313"),  QStringLiteral("VDB_314"),
+      QStringLiteral("VDB_315"),  QStringLiteral("VDB_316"),  QStringLiteral("VDB_2201"),
+      QStringLiteral("VDB_2205"), QStringLiteral("VDB_2206"), QStringLiteral("VDB_2208"),
+      QStringLiteral("VDB_2216"), QStringLiteral("VDB_2217"), QStringLiteral("VDB_2268")};
+  static const QSet<QString> kDefaultCheckedCodes{
+      QStringLiteral("VDB_1"), QStringLiteral("VDB_3"), QStringLiteral("VDB_4"),
+      QStringLiteral("VDB_5"), QStringLiteral("VDB_16")};
   m_datasetCatalog = datasets;
-  populateVdbDatasetTree(m_datasets, datasets, defaultChecked, kSupportedDownloadCodes);
+  populateVdbDatasetTree(m_datasets, datasets, defaultChecked, kSupportedDownloadCodes, kDefaultCheckedCodes);
   syncSelectAllDatasetsCheck();
   refreshBotCombo();
 }

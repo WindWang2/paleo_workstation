@@ -193,7 +193,9 @@ QStringList projectClassifierTypes()
   return {QStringLiteral("well_head"),        QStringLiteral("well_log"),
           QStringLiteral("well_stratification"), QStringLiteral("time_depth"),
           QStringLiteral("well_deviation"),    QStringLiteral("horizon"),
-          QStringLiteral("seismic"),           QStringLiteral("tabular"),
+          QStringLiteral("seismic"),           QStringLiteral("fault"),
+          QStringLiteral("wavelet"),           QStringLiteral("vdb_table"),
+          QStringLiteral("tabular"),
           QStringLiteral("geojson"),           QStringLiteral("boundary"),
           QStringLiteral("document"),
           QStringLiteral("image_reference"),   QStringLiteral("single_factor_package"),
@@ -214,6 +216,8 @@ QStringList projectImportExtensions(const QString &type)
   if (type == "time_depth" || type == "well_deviation") return {"dat", "txt", "csv", "tsv", "xml"};
   if (type == "horizon") return {"dat", "txt", "csv", "tsv"};
   if (type == "seismic") return {"sgy", "segy"};
+  if (type == "fault" || type == "wavelet") return {"json", "dat", "txt", "csv"};
+  if (type == "vdb_table") return {"json"};
   if (type == "geojson" || type == "boundary") return {"geojson", "shp", "gpkg"};
   if (type == "tabular") return {"csv", "txt", "tsv", "dat"};
   if (type == "document") return {"pdf", "ppt", "pptx", "doc", "docx"};

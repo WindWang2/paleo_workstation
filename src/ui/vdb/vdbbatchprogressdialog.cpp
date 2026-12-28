@@ -11,7 +11,6 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSignalBlocker>
-#include <QStyle>
 #include <QTableWidget>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -121,13 +120,6 @@ VdbBatchProgressDialog::VdbBatchProgressDialog(VdbDirection direction, QWidget *
   m_progressBar->setRange(0, 100);
   m_progressBar->setValue(0);
   m_progressBar->setTextVisible(false);
-  PaleoTheme::applyThemedStyleSheet(m_progressBar, [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QProgressBar { background: %1; border: 1px solid %2; border-radius: {rounded.sm}px; height: 10px; }"
-               "QProgressBar::chunk { background: %3; border-radius: {rounded.sm}px; }"))
-        .arg(t.surfaceAlt.name().toUpper(), t.border.name().toUpper(), t.primary.name().toUpper());
-  });
   root->addWidget(m_progressBar);
 
   m_phaseStrip = new QLabel(this);
@@ -153,18 +145,6 @@ VdbBatchProgressDialog::VdbBatchProgressDialog(VdbDirection direction, QWidget *
   m_actionButton->setObjectName(QStringLiteral("vdbBatchActionButton"));
   m_actionButton->setAutoDefault(false);
   m_actionButton->setDefault(false);
-  m_actionButton->setProperty("vdbPrimary", false);
-  PaleoTheme::applyThemedStyleSheet(m_actionButton, [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QPushButton[vdbPrimary=\"true\"] { background: %1; color: %2; border: 1px solid %1;"
-               " border-radius: {rounded.sm}px; padding: {spacing.xs}px {spacing.md}px; font-weight: 600; }"
-               "QPushButton[vdbPrimary=\"true\"]:hover { background: %3; border-color: %3; }"
-               "QPushButton[vdbPrimary=\"true\"]:disabled { background: %4; color: %5; border-color: %4; }"))
-        .arg(t.primary.name().toUpper(), t.onPrimary.name().toUpper(),
-             t.primaryHover.name().toUpper(), t.surfaceAltRaised.name().toUpper(),
-             t.textDisabled.name().toUpper()) + PaleoTheme::focusRingStyleSheet();
-  });
   footer->addWidget(m_hintLabel, 1);
   footer->addWidget(m_actionButton);
   root->addLayout(footer);
@@ -429,12 +409,6 @@ void VdbBatchProgressDialog::updateFooter(const VdbBatchProgressSnapshot &snapsh
       m_actionButton->setEnabled(true);
       m_actionButton->setText(tr("取消"));
     }
-  }
-  if (m_actionButton->property("vdbPrimary").toBool() != snapshot.finished) {
-    m_actionButton->setProperty("vdbPrimary", snapshot.finished);
-    m_actionButton->style()->unpolish(m_actionButton);
-    m_actionButton->style()->polish(m_actionButton);
-    m_actionButton->update();
   }
 }
 

@@ -1453,7 +1453,7 @@ private slots:
   void realHyDataRoundTripsViaDataServiceAndSimulator() {
     const QString hyRoot = qEnvironmentVariable("PALEO_HY_SOURCE_ROOT");
     if (hyRoot.isEmpty())
-      QSKIP("Set PALEO_HY_SOURCE_ROOT for real D: drive Data_service + VDB round-trip validation.");
+      QSKIP("[data] Set PALEO_HY_SOURCE_ROOT for real D: drive Data_service + VDB round-trip validation.");
     paleo::vdb::test::Simulator::requireAvailable();
     if (QTest::currentTestFailed()) return;
 

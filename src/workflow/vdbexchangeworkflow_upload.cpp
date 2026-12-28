@@ -199,6 +199,7 @@ VdbError VdbExchangeWorkflow::submitUpload(VdbGateway &gateway, const QVector<Vd
 
 paleo::VoidResult VdbExchangeWorkflow::writeOutbound(const OutboundSource &source, const QString &path) const {
   QFile::remove(path); // 编解码器不覆盖已有文件；重新生成时先清掉旧的
+  if (!source.assetPath.isEmpty()) return writeOutboundAsset(source, path);
   if (!source.logPath.isEmpty()) {
     // 测井：原件是 LAS 就原样上传；否则读出曲线写成 LAS 2.0（原件不动，交换期间暂存件不变）。
     if (source.logIsLas) {

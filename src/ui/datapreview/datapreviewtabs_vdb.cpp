@@ -120,13 +120,21 @@ QWidget *DataPreviewTabs::buildVdbTableContent(const CatalogAsset &asset, const 
   addField(tr("记录数"), QString::number(data.rows.size()), true);
   addField(tr("规范"), data.schemaSource);
   grid->addStretch(1);
-  auto *filter = new QLineEdit(info);
-  filter->setObjectName(QStringLiteral("vdbTableFilter"));
-  filter->setPlaceholderText(tr("筛选类别 / 深度 / 属性…"));
-  filter->setClearButtonEnabled(true);
-  filter->setMaximumWidth(240);
-  grid->addWidget(filter);
   lay->addWidget(new PaleoToolRow(info, host));
+
+  auto *filterBar = new QWidget(host);
+  auto *filterLay = new QHBoxLayout(filterBar);
+  filterLay->setContentsMargins(0, 0, 0, 0);
+  filterLay->setSpacing(PaleoTheme::tokens().spacingSm);
+  filterLay->addWidget(caption8(tr("筛选"), filterBar));
+  auto *filter = new QLineEdit(filterBar);
+  filter->setObjectName(QStringLiteral("vdbTableFilter"));
+  filter->setPlaceholderText(tr("按类别 / 深度 / 属性筛选…"));
+  filter->setClearButtonEnabled(true);
+  filter->setMaximumWidth(300);
+  filterLay->addWidget(filter);
+  filterLay->addStretch(1);
+  lay->addWidget(filterBar);
 
   auto *tbl = new QTableWidget(data.rows.size(), data.columns.size(), host);
   tbl->setObjectName(QStringLiteral("vdbPropertyTable"));

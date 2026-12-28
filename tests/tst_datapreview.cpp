@@ -50,6 +50,10 @@
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QToolButton>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <cmath>
 #include <QtEndian>
 
 // plan §4 数据页预览标签：重选聚焦、可关闭、空态/失败/外链缺失文案、
@@ -112,6 +116,7 @@ private slots:
   void surveyAreaOpensQgisCanvasAndEmitsShowOnMain();
   void surveyWellPointsNavigateAndDraggingDoesNot();
   void wellDeviationOpensWithTrajectoryCurveAndTable();
+  void vdbExtendedPreviewsOpenAndCapture();
 
 private:
   // 共享一次导入的夹具集（每个测试自建栈，互不污染）。
@@ -1779,4 +1784,139 @@ void TestDataPreview::wellDeviationOpensWithTrajectoryCurveAndTable()
   QCOMPARE(tbl->rowCount(), 3);
   QCOMPARE(tbl->item(1, 0)->text(), QStringLiteral("140.50"));
   QVERIFY(!tbl->item(1, 3)->text().isEmpty()); // computed TVD
+}
+
+void TestDataPreview::vdbExtendedPreviewsOpenAndCapture()
+{
+  const QString shotDir = qEnvironmentVariable("PALEO_VDB_EXT_SHOT_DIR");
+  if (!shotDir.isEmpty()) {
+    PaleoTheme::ensureApplicationFonts();
+    PaleoTheme::applyLightTheme();
+  }
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  auto stack = makeStack(dir.path());
+  QVERIFY(stack);
+  auto *cat = stack->importSvc->catalog();
+  auto grab = [&](const char *name) {
+    if (shotDir.isEmpty()) return;
+    QDir().mkpath(shotDir);
+    QTest::qWait(120);
+    stack->preview->grab().save(QDir(shotDir).filePath(QString::fromLatin1(name)), "PNG");
+  };
+
+  // 1) 井斜数据预览截图（含轨迹/曲线/测站表）
+  CatalogEntity well;
+  well.id = QStringLiteral("well-syn-01");
+  well.name = QStringLiteral("SYN-01");
+  well.entityType = QStringLiteral("well");
+  QVERIFY(cat->addEntity(well));
+  const QString devPath = dir.filePath(QStringLiteral("SYN-01_dev.dat"));
+  {
+    QFile f(devPath);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write("# Well : SYN-01\n0.0 0.0 0.0\n140.5 11.125 270.75\n300.0 24.5 275.0\n480.0 36.25 280.5\n");
+  }
+  DataImportService::ImportOptions devOpts;
+  devOpts.forceType = QStringLiteral("well_deviation");
+  QString err;
+  const QString devId = stack->importSvc->importProjectFile(devPath, devOpts, &err);
+  QVERIFY2(!devId.isEmpty(), qPrintable(err));
+  stack->preview->resize(1060, 660);
+  stack->preview->show();
+  stack->preview->openAsset(devId);
+  QTest::qWait(100);
+  if (auto *tabs = stack->preview->findChild<QTabWidget *>(QStringLiteral("deviationTabs"))) {
+    tabs->setCurrentIndex(0); grab("ext_01_deviation_traj.png");
+    tabs->setCurrentIndex(1); grab("ext_02_deviation_curve.png");
+    tabs->setCurrentIndex(2); grab("ext_03_deviation_table.png");
+  }
+
+  // 2) 油水解释 / 岩性 / 原油性质（vdb_table 内置表预览）
+  const QString owPath = dir.filePath(QStringLiteral("HZ19-1-1A_oilwater.json"));
+  {
+    QFile f(owPath);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(R"json([
+      {"Well_Name":"HZ19-1-1A","Top_MD":2100.0,"Bottom_MD":2118.5,"解释结论":"油层","孔隙度(%)":18.6,"渗透率(mD)":42.3,"含油饱和度(%)":68.2},
+      {"Well_Name":"HZ19-1-1A","Top_MD":2118.5,"Bottom_MD":2132.0,"解释结论":"油水同层","孔隙度(%)":16.1,"渗透率(mD)":21.7,"含油饱和度(%)":46.5},
+      {"Well_Name":"HZ19-1-1A","Top_MD":2132.0,"Bottom_MD":2148.0,"解释结论":"水层","孔隙度(%)":15.4,"渗透率(mD)":18.0,"含油饱和度(%)":12.1},
+      {"Well_Name":"HZ19-1-1A","Top_MD":2148.0,"Bottom_MD":2160.0,"解释结论":"干层","孔隙度(%)":6.8,"渗透率(mD)":0.4,"含油饱和度(%)":0.0}
+    ])json");
+  }
+  DataImportService::ImportOptions tblOpts;
+  tblOpts.forceType = QStringLiteral("vdb_table");
+  const QString owId = stack->importSvc->importProjectFile(owPath, tblOpts, &err);
+  QVERIFY2(!owId.isEmpty(), qPrintable(err));
+  const auto owVer = cat->currentVersion(owId);
+  const QVariantMap owExtra{{QStringLiteral("vdb"),
+                             QVariantMap{{QStringLiteral("typeCode"), QStringLiteral("VDB_2206")}}}};
+  QVERIFY2(cat->updateVersionExtra(owVer.id, owExtra, &err), qPrintable(err));
+  stack->preview->openAsset(owId);
+  QTest::qWait(100);
+  auto *propTbl = stack->preview->findChild<QTableWidget *>(QStringLiteral("vdbPropertyTable"));
+  QVERIFY(propTbl != nullptr);
+  QCOMPARE(propTbl->rowCount(), 4);
+  grab("ext_04_vdb_oilwater_table.png");
+
+  // 3) 多断层（VDB_302 深度域 3D 断层明细预览）
+  const QString fPath = dir.filePath(QStringLiteral("HZ_faults_3d.json"));
+  {
+    QFile f(fPath);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(R"([
+      {"Fault_Name":"F-West","Survey_Name":"XJ30-3D","Index":1,"X":303500,"Y":2361200,"Z":-1420.5},
+      {"Fault_Name":"F-West","Survey_Name":"XJ30-3D","Index":1,"X":303560,"Y":2361260,"Z":-1680.0},
+      {"Fault_Name":"F-West","Survey_Name":"XJ30-3D","Index":2,"X":303800,"Y":2361450,"Z":-1450.0},
+      {"Fault_Name":"F-West","Survey_Name":"XJ30-3D","Index":2,"X":303860,"Y":2361510,"Z":-1710.0},
+      {"Fault_Name":"F-East","Survey_Name":"XJ30-3D","Index":1,"X":304100,"Y":2361800,"Z":-1510.0},
+      {"Fault_Name":"F-East","Survey_Name":"XJ30-3D","Index":1,"X":304180,"Y":2361860,"Z":-1820.0}
+    ])");
+  }
+  DataImportService::ImportOptions fOpts;
+  fOpts.forceType = QStringLiteral("fault");
+  const QString fId = stack->importSvc->importProjectFile(fPath, fOpts, &err);
+  QVERIFY2(!fId.isEmpty(), qPrintable(err));
+  const auto fVer = cat->currentVersion(fId);
+  const QVariantMap fExtra{{QStringLiteral("vdb"),
+                            QVariantMap{{QStringLiteral("typeCode"), QStringLiteral("VDB_302")}}}};
+  QVERIFY2(cat->updateVersionExtra(fVer.id, fExtra, &err), qPrintable(err));
+  stack->preview->openAsset(fId);
+  QTest::qWait(100);
+  auto *fTbl = stack->preview->findChild<QTableWidget *>(QStringLiteral("faultSummaryTable"));
+  QVERIFY(fTbl != nullptr);
+  QCOMPARE(fTbl->rowCount(), 3);
+  grab("ext_05_fault_summary.png");
+
+  // 4) 地震子波预览（Ricker 30 Hz 波形 + 振幅谱 + 采样表）
+  const QString wPath = dir.filePath(QStringLiteral("ricker_30hz.json"));
+  {
+    QJsonArray samples;
+    const double dt = 2.0, f0 = 30.0;
+    for (int i = -25; i <= 25; ++i) {
+      const double t = i * dt * 0.001;
+      const double a = 3.14159265358979 * f0 * t;
+      const double a2 = a * a;
+      samples.append((1.0 - 2.0 * a2) * std::exp(-a2));
+    }
+    QJsonObject obj{{QStringLiteral("name"), QStringLiteral("Ricker-30Hz")},
+                    {QStringLiteral("sampleIntervalMs"), dt},
+                    {QStringLiteral("t0Ms"), -50.0},
+                    {QStringLiteral("amplitudeScale"), 1.0},
+                    {QStringLiteral("samples"), samples}};
+    QFile f(wPath);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+  }
+  DataImportService::ImportOptions wOpts;
+  wOpts.forceType = QStringLiteral("wavelet");
+  const QString wId = stack->importSvc->importProjectFile(wPath, wOpts, &err);
+  QVERIFY2(!wId.isEmpty(), qPrintable(err));
+  stack->preview->openAsset(wId);
+  QTest::qWait(100);
+  auto *wTabs = stack->preview->findChild<QTabWidget *>(QStringLiteral("waveletTabs"));
+  QVERIFY(wTabs != nullptr);
+  QCOMPARE(wTabs->count(), 2);
+  wTabs->setCurrentIndex(0); grab("ext_06_wavelet_plot.png");
+  wTabs->setCurrentIndex(1); grab("ext_07_wavelet_table.png");
 }

@@ -1,8 +1,10 @@
 // 层：功能
 #include "vdbexchangeworkflow.h"
 
+#include "../io/vdbgeologyrecords.h"
 #include "../services/vdbgateway.h"
 
+#include <QFile>
 #include <QFileInfo>
 #include <QPointer>
 
@@ -211,6 +213,27 @@ qint64 VdbExchangeWorkflow::uploadLargeFile(const QString &localPath, const QStr
       });
   if (id <= 0 && done) done({}, {VdbErrorKind::Configuration, tr("VDB 引擎未接受作业")});
   return id;
+}
+
+paleo::VoidResult VdbExchangeWorkflow::writeOutboundAsset(const OutboundSource &source, const QString &path) {
+  QFile in(source.assetPath);
+  if (!in.open(QIODevice::ReadOnly))
+    return paleo::VoidResult::error(QStringLiteral("vdb_io_failed"), in.errorString(), {});
+  if (paleo::io::vdbgeo::isVdbFaultPolygonCode(source.typeCode) &&
+      source.assetPath.endsWith(QLatin1String(".geojson"), Qt::CaseInsensitive)) {
+    const auto parsed = paleo::io::vdbgeo::faultPolygonsFromGeoJson(in.readAll(), source.typeCode);
+    if (!parsed) return paleo::VoidResult::error(parsed.code(), parsed.message(), parsed.context());
+    const auto encoded = paleo::io::vdbgeo::encodeVdbFaultPolygonJson(parsed.value());
+    if (!encoded) return paleo::VoidResult::error(encoded.code(), encoded.message(), encoded.context());
+    QFile outFile(path);
+    if (!outFile.open(QIODevice::WriteOnly) || outFile.write(encoded.value()) != encoded.value().size())
+      return paleo::VoidResult::error(QStringLiteral("vdb_io_failed"), outFile.errorString(), {});
+    return paleo::VoidResult::ok(paleo::Unit{});
+  }
+  in.close();
+  if (!QFile::copy(source.assetPath, path))
+    return paleo::VoidResult::error(QStringLiteral("vdb_io_failed"), tr("无法复制出站资产文件"), {});
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 } // namespace paleo::vdb

@@ -16,7 +16,6 @@
 #include <QComboBox>
 #include <QTableWidget>
 #include <QHeaderView>
-#include <QInputDialog>
 #include <QLabel>
 #include <QJsonObject>
 #include <algorithm>

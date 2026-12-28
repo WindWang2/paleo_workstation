@@ -3,7 +3,7 @@
 #include "datapreviewtabs_internal.h"
 
 #include "officepreviewwidget.h"
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QPdfDocument>
 #include <QPdfView>
 
@@ -110,7 +110,7 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
       btn->setObjectName(QStringLiteral("relocateBtn"));
       const QString versionId = sourceVersion.id;
       connect(btn, &QPushButton::clicked, host, [this, assetId, versionId] {
-        const QString picked = QFileDialog::getOpenFileName(
+        const QString picked = PaleoFileDialog::getOpenFileName(
             this, tr("重新定位源文件"), QString(), QString());
         if (!picked.isEmpty())
           relocateMissingSourceWith(assetId, versionId, picked);

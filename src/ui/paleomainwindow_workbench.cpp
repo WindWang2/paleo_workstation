@@ -63,8 +63,7 @@
 #include "actionmirror.h"
 #include <QAction>
 #include <QDockWidget>
-#include <QFileDialog>
-#include <QInputDialog>
+#include "paleofiledialog.h"
 #include <QLabel>
 #include <QMenu>
 #include <QPointer>
@@ -340,7 +339,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
   if (constraint)
     connect(constraint, &ConstraintPage::boundaryImportRequested, this,
             [this, workbench]() {
-              const auto path = QFileDialog::getOpenFileName(
+              const auto path = PaleoFileDialog::getOpenFileName(
                   this, tr("导入测区边界面图层"), QString(),
                   tr("矢量文件 (*.gpkg *.geojson *.json *.shp)"));
               if (path.isEmpty())

@@ -25,7 +25,7 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QClipboard>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
@@ -260,12 +260,12 @@ PreviewMapPage::PreviewMapPage( QWidget *parent )
              menu.addSeparator();
              QAction *bm = menu.addAction( QObject::tr( "把当前视图存为书签…" ) );
              connect( bm, &QAction::triggered, this, [this] {
-               bool ok = false;
-               const QString name = QInputDialog::getText(
-                   this, QObject::tr( "新建书签" ), QObject::tr( "书签名" ),
-                   QLineEdit::Normal, QObject::tr( "视图 %1" ).arg( bookmarkCount() + 1 ), &ok );
-               if ( ok && !name.isEmpty() )
-                 addBookmarkNamed( name );
+               PaleoPrompt::TextOptions opt;
+               opt.text = QObject::tr( "视图 %1" ).arg( bookmarkCount() + 1 );
+               const auto entered = PaleoPrompt::getText(
+                   this, QObject::tr( "新建书签" ), QObject::tr( "书签名" ), opt );
+               if ( entered && !entered->isEmpty() )
+                 addBookmarkNamed( *entered );
              } );
              menu.exec( m_canvas->canvas()->mapToGlobal( pos ) );
            } );
@@ -822,12 +822,12 @@ void PreviewMapPage::rebuildBookmarkMenu()
   m_bookmarkMenu->clear();
   QAction *add = m_bookmarkMenu->addAction( QObject::tr( "保存当前视图…" ) );
   connect( add, &QAction::triggered, this, [this] {
-    bool ok = false;
-    const QString name = QInputDialog::getText(
-        this, QObject::tr( "新建书签" ), QObject::tr( "书签名" ), QLineEdit::Normal,
-        QObject::tr( "视图 %1" ).arg( bookmarkCount() + 1 ), &ok );
-    if ( ok && !name.isEmpty() )
-      addBookmarkNamed( name );
+    PaleoPrompt::TextOptions opt;
+    opt.text = QObject::tr( "视图 %1" ).arg( bookmarkCount() + 1 );
+    const auto entered = PaleoPrompt::getText(
+        this, QObject::tr( "新建书签" ), QObject::tr( "书签名" ), opt );
+    if ( entered && !entered->isEmpty() )
+      addBookmarkNamed( *entered );
   } );
   const auto bms = PreviewStateMemory::bookmarks( m_assetKey );
   if ( !bms.isEmpty() )

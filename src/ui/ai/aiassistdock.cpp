@@ -19,7 +19,7 @@
 #include <QClipboard>
 #include <QComboBox>
 #include <QEvent>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFrame>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -812,7 +812,7 @@ void AiAssistDock::exportSession() {
     (session.displayTitle().isEmpty() ? tr("会话") : session.displayTitle())
       .remove(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|]"))) +
     QStringLiteral(".md");
-  const QString path = QFileDialog::getSaveFileName(
+  const QString path = PaleoFileDialog::getSaveFileName(
     this, tr("导出会话"), suggested, tr("Markdown 文件 (*.md)"));
   if (path.isEmpty())
     return; // 用户取消

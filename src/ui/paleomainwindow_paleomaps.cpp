@@ -25,7 +25,7 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMessageBox>
+#include "paleodialog.h"
 #include <QPushButton>
 #include <QStatusBar>
 #include <QTreeWidget>
@@ -114,16 +114,30 @@ bool pickAreaModelMapDialog(QWidget *parent, const DataCatalog *catalog,
 }
 
 bool askStoreTargetAction(QWidget *parent, const QString &displayName, bool *saveAsNewOut) {
-  QMessageBox box(QMessageBox::Question, QObject::tr("存入古地理图库"),
-                  QObject::tr("检测到来源图件「%1」。\n选择更新来源图件为新版本，或另存为新图件。")
-                      .arg(displayName),
-                  QMessageBox::NoButton, parent);
-  auto *updateBtn = box.addButton(QObject::tr("更新来源图件"), QMessageBox::AcceptRole);
-  auto *newBtn = box.addButton(QObject::tr("另存为新图件"), QMessageBox::ActionRole);
-  box.addButton(QObject::tr("取消"), QMessageBox::RejectRole);
-  box.exec();
-  if (box.clickedButton() == updateBtn) { *saveAsNewOut = false; return true; }
-  if (box.clickedButton() == newBtn) { *saveAsNewOut = true; return true; }
+  // UI 优化 P2：三选一确认改用 PaleoDialog 底座（原为裸 QMessageBox）。
+  PaleoDialog dlg(parent);
+  dlg.setObjectName(QStringLiteral("paleomapStoreTargetDialog"));
+  dlg.setHeaderTitle(QObject::tr("存入古地理图库"));
+  auto *body = new QLabel(QObject::tr("检测到来源图件「%1」。\n选择更新来源图件为新版本，或另存为新图件。")
+                              .arg(displayName), &dlg);
+  body->setWordWrap(true);
+  body->setTextFormat(Qt::PlainText);
+  dlg.contentLayout()->addWidget(body);
+  QPushButton *updateBtn = dlg.setAcceptButton(QObject::tr("更新来源图件"));
+  dlg.setRejectButton(QObject::tr("取消"));
+  auto *newBtn = new QPushButton(QObject::tr("另存为新图件"), &dlg);
+  newBtn->setObjectName(QStringLiteral("paleomapStoreAsNew"));
+  newBtn->setAutoDefault(false);
+  dlg.addFooterWidget(newBtn);
+  bool saveAsNew = false;
+  QObject::connect(newBtn, &QPushButton::clicked, &dlg, [&dlg, &saveAsNew] {
+    saveAsNew = true;
+    dlg.done(QDialog::Accepted + 1);
+  });
+  Q_UNUSED(updateBtn);
+  const int rc = dlg.exec();
+  if (saveAsNew && rc == QDialog::Accepted + 1) { *saveAsNewOut = true; return true; }
+  if (rc == QDialog::Accepted) { *saveAsNewOut = false; return true; }
   return false;
 }
 

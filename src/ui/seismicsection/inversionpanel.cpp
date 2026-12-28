@@ -5,7 +5,7 @@
 
 #include <QComboBox>
 #include <QDoubleSpinBox>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -133,7 +133,7 @@ void InversionPanel::buildUi()
     connect(m_btnExtractWavelet, &QToolButton::clicked, this,
             [this]() { emit extractWaveletRequested(); });
     connect(m_btnWaveletBrowse, &QToolButton::clicked, this, [this]() {
-        const QString path = QFileDialog::getOpenFileName(
+        const QString path = PaleoFileDialog::getOpenFileName(
             this, tr("选择子波文件"), QString(), tr("子波 (*.json)"));
         if (!path.isEmpty())
             m_editWavelet->setText(path);

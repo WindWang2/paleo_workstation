@@ -9,7 +9,7 @@
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QCoreApplication>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -102,7 +102,7 @@ VdbConnectionDialog::VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings
     browse->setAutoDefault(false);
     browse->setDefault(false);
     connect(browse, &QPushButton::clicked, this, [this, edit, label] {
-      const QString selected = QFileDialog::getOpenFileName(
+      const QString selected = PaleoFileDialog::getOpenFileName(
           this, tr("选择%1").arg(label), edit->text(),
           tr("PEM 证书 (*.pem *.crt *.cer);;所有文件 (*)"));
       if (!selected.isEmpty()) edit->setText(selected);

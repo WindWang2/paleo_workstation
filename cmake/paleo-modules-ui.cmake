@@ -75,6 +75,7 @@ add_library(paleo_ui_shell_obj OBJECT
   src/ui/paleostartupscreen.cpp
   src/ui/paleomainwindow_paleomaps.cpp
   # E8-0b：notificationcenter/toastcard/paleonotify → paleo_ui_notify（cmake/extra-domain-core.cmake）
+  # UI 优化 P2：paleoconfirm/paleofiledialog → paleo_ui_notify（cmake/extra-domain-core.cmake，随 paleo_ui_kit 导出）
   # PR-2.3：actionguard / ui/paleonotify（分级提示路由）→ paleo_ui_notify（cmake/extra-domain-core.cmake，随 paleo_ui_kit 导出）
   # 方向64：错误历史面板（过滤/复制/清空）
   src/ui/symbols/symbolpickerpanel.cpp             # 方向31：符号选择器面板（花纹/线型浏览 + 语义过滤）

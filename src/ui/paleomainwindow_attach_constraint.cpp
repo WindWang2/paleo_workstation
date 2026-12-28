@@ -39,7 +39,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
-#include <QFileDialog>
+#include "paleofiledialog.h"
 #include <QLabel>
 #include <QSignalBlocker>
 #include <QStatusBar>
@@ -376,7 +376,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 paleo::ui::PaleoNotify::statusHint(this, tr("约束导入服务未就绪"));
                 return;
               }
-              const auto path = QFileDialog::getOpenFileName(
+              const auto path = PaleoFileDialog::getOpenFileName(
                   this, role == QLatin1String("barrier") ? tr("导入间隔线") : tr("导入方向线"), {},
                   tr("矢量文件 (*.gpkg *.geojson *.json *.shp)"));
               if (path.isEmpty())

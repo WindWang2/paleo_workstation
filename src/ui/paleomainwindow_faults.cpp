@@ -15,7 +15,7 @@
 #include "workspacedockdocuments.h"
 
 #include <QDockWidget>
-#include <QFileDialog>
+#include "paleofiledialog.h"
 #include <QFileInfo>
 
 void PaleoMainWindow::attachFaults(paleo::fault::FaultInterpretationController *controller)
@@ -38,7 +38,7 @@ void PaleoMainWindow::attachFaults(paleo::fault::FaultInterpretationController *
                 router->clearScopeFocus(dock);
         });
         connect(m_faultPanel, &paleo::fault::FaultManagerPanel::importWorldFaultRequested, this, [this] {
-            const QString path = QFileDialog::getOpenFileName(
+            const QString path = PaleoFileDialog::getOpenFileName(
                 this, tr("导入三维断层 JSON (VDB_302)"), QString(),
                 tr("三维断层 JSON (*.json *.bin);;所有文件 (*.*)"));
             if (path.isEmpty())

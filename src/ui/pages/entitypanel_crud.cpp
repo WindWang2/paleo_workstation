@@ -24,7 +24,6 @@
 #include <QGraphicsView>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QInputDialog>
 #include "../notifications/paleonotify.h"
 #include <QDialog>  // 原经 <QMessageBox> 传递引入
 #include <QPointer>

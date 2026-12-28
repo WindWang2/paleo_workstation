@@ -13,7 +13,6 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QHeaderView>
-#include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>

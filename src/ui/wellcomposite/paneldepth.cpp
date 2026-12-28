@@ -8,7 +8,7 @@
 #include <QClipboard>
 #include <QDialog>
 #include <QHBoxLayout>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLineEdit>
 #include <QMenu>
 #include <QPlainTextEdit>
@@ -58,12 +58,13 @@ void WellCompositePanel::onIntervalSelected(double top, double bottom)
 
 void WellCompositePanel::onPinCreateRequested(double depth)
 {
-  bool ok = false;
-  const QString text = QInputDialog::getText(this, tr("添加深度标注"),
-                                             tr("深度 %1 的标注文字:").arg(DepthTools::formatDepthWithUnit(depth, m_depthFeet)),
-                                             QLineEdit::Normal, QString(), &ok);
-  if (!ok)
+  PaleoPrompt::TextOptions opt;
+  opt.allowEmpty = true; // 与原 QInputDialog 一致：允许空标注文字
+  const auto entered = PaleoPrompt::getText(this, tr("添加深度标注"),
+                                            tr("深度 %1 的标注文字:").arg(DepthTools::formatDepthWithUnit(depth, m_depthFeet)), opt);
+  if (!entered)
     return;
+  const QString text = *entered;
 
   QList<DepthPin> pins = m_canvas->pins();
   DepthTools::addPin(&pins, depth, text);
@@ -81,13 +82,15 @@ void WellCompositePanel::onPinEditRequested(int pinIndex)
   if (pinIndex < 0 || pinIndex >= pins.size())
     return;
 
-  bool ok = false;
-  const QString text = QInputDialog::getText(this, tr("编辑深度标注"),
-                                             tr("深度 %1 的标注文字:").arg(
-                                                 DepthTools::formatDepthWithUnit(pins.at(pinIndex).depth, m_depthFeet)),
-                                             QLineEdit::Normal, pins.at(pinIndex).text, &ok);
-  if (!ok)
+  PaleoPrompt::TextOptions opt;
+  opt.text = pins.at(pinIndex).text;
+  opt.allowEmpty = true; // 与原 QInputDialog 一致：允许清空标注文字
+  const auto entered = PaleoPrompt::getText(this, tr("编辑深度标注"),
+                                            tr("深度 %1 的标注文字:").arg(
+                                                DepthTools::formatDepthWithUnit(pins.at(pinIndex).depth, m_depthFeet)), opt);
+  if (!entered)
     return;
+  const QString text = *entered;
 
   DepthTools::updatePinText(&pins, pinIndex, text);
   m_canvas->setPins(pins);
@@ -138,13 +141,13 @@ void WellCompositePanel::onBookmarkMenuAboutToShow()
 
   QAction *actAdd = menu->addAction(tr("在视口顶部添加书签…"));
   connect(actAdd, &QAction::triggered, this, [this]() {
-    bool ok = false;
-    const QString name = QInputDialog::getText(this, tr("添加书签"),
-                                               tr("书签名（深度 %1）:")
-                                                   .arg(DepthTools::formatDepthWithUnit(m_canvas->visibleTopDepth(), m_depthFeet)),
-                                               QLineEdit::Normal, QString(), &ok);
-    if (ok)
-      addBookmark(name, m_canvas->visibleTopDepth());
+    PaleoPrompt::TextOptions opt;
+    opt.allowEmpty = true; // 与原 QInputDialog 一致：允许空书签名
+    const auto entered = PaleoPrompt::getText(this, tr("添加书签"),
+                                              tr("书签名（深度 %1）:")
+                                                  .arg(DepthTools::formatDepthWithUnit(m_canvas->visibleTopDepth(), m_depthFeet)), opt);
+    if (entered)
+      addBookmark(*entered, m_canvas->visibleTopDepth());
   });
 
   if (!m_bookmarks.isEmpty())

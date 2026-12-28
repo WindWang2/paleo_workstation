@@ -29,7 +29,7 @@
 #include <QFontMetrics>
 #include <QGuiApplication>
 #include <QHeaderView>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QItemSelectionModel>
 #include <QKeyEvent>
 #include <QLabel>
@@ -827,14 +827,13 @@ void DataListPanel::buildDataOpsUi()
     emit statusMessage(tr("已应用过滤器预设「%1」").arg(name));
   });
   connect(m_filterBar, &FilterBar::savePresetRequested, this, [this] {
-    bool ok = false;
-    const QString name = QInputDialog::getText(this, tr("保存过滤器"),
-                                               tr("预设名称:"), QLineEdit::Normal,
-                                               QString(), &ok);
-    if (ok && paleo::dataops::query::saveQueryPreset(name, m_query))
+    PaleoPrompt::TextOptions opt;
+    opt.allowEmpty = true; // 与原 QInputDialog 一致：允许确认空名，由 saveQueryPreset 判定
+    const auto entered = PaleoPrompt::getText(this, tr("保存过滤器"), tr("预设名称:"), opt);
+    if (entered && paleo::dataops::query::saveQueryPreset(*entered, m_query))
     {
       m_filterBar->reloadPresets();
-      emit statusMessage(tr("过滤器已存为预设「%1」").arg(name));
+      emit statusMessage(tr("过滤器已存为预设「%1」").arg(*entered));
     }
   });
   connect(m_filterBar, &FilterBar::shareStateRequested, this, [this] {

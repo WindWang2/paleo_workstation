@@ -14,7 +14,7 @@
 
 #include <QActionGroup>
 #include <QCursor>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QGraphicsScene>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -353,7 +353,7 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
   });
   connect(m_fitBtn, &QToolButton::clicked, this, [this] { fitToView(); });
   connect(m_exportBtn, &QToolButton::clicked, this, [this] {
-    const QString path = QFileDialog::getSaveFileName(this, tr("导出剖面图"), QString(),
+    const QString path = PaleoFileDialog::getSaveFileName(this, tr("导出剖面图"), QString(),
         tr("PNG 图片 (*.png);;PDF 文档 (*.pdf);;SVG 矢量图 (*.svg);;层位井深表 CSV (*.csv)"));
     if (!path.isEmpty() && !exportTo(path)) // L5.3：导出失败不再静默（旧实现丢弃返回值）
       PaleoNotify::critical(this, tr("导出失败"),

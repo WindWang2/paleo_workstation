@@ -9,7 +9,7 @@
 #include "workflow/wellsectionexport.h"
 
 #include <QActionGroup>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QGraphicsItem>
 #include <QGraphicsScene>
 #include <QGridLayout>
@@ -280,7 +280,7 @@ void StratigraphySectionView::buildToolbar(QWidget *bar)
   m_exportBtn = mkBtn("stratigraphySectionExportButton", "mActionSaveMapAsImage.svg",
                       tr("导出连井剖面图（PNG / PDF / SVG / CSV）"));
   connect(m_exportBtn, &QToolButton::clicked, this, [this] {
-    const QString path = QFileDialog::getSaveFileName(
+    const QString path = PaleoFileDialog::getSaveFileName(
         this, tr("导出当前连井图"), QString(),
         tr("PNG 图片 (*.png);;PDF 文档 (*.pdf);;SVG 矢量图 (*.svg);;层位井深表 CSV (*.csv)"));
     if (!path.isEmpty() && !exportTo(path))

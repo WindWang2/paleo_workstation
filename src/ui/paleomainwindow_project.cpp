@@ -17,7 +17,7 @@
 #include "../qgis/qgisprojectservice.h"
 
 #include <QDialog>
-#include <QFileDialog>
+#include "paleofiledialog.h"
 #include <QMetaObject>
 #include <QStatusBar>
 #include <QTimer>
@@ -51,7 +51,7 @@ void PaleoMainWindow::runFolderImport(DataImportService *svc)
   if (!svc)
     return;
   const QString dir =
-      QFileDialog::getExistingDirectory(this, tr("导入工区文件夹"));
+      PaleoFileDialog::getExistingDirectory(this, tr("导入工区文件夹"));
   if (dir.isEmpty())
     return;
   runFolderImportAt(svc, dir);

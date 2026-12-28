@@ -11,7 +11,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QInputDialog>
+#include <QDialog>
+#include <QLineEdit>
 #include <QJsonObject>
 #include <QMessageBox>
 #include <QPointer>
@@ -121,10 +122,13 @@ void TestDataOpsUiReceipts::menuBatchTagSuccessUndoRedo()
   QTest::qWaitFor([lp] { return lp->currentAssetSelection().size() == 2; });
 
   driveModalNextTick([](QWidget *w) {
-    if (auto *dlg = qobject_cast<QInputDialog *>(w))
+    auto *dlg = qobject_cast<QDialog *>(w);
+    auto *edit = dlg ? dlg->findChild<QLineEdit *>(QStringLiteral("paleoPromptTextEdit")) : nullptr;
+    if (dlg && edit && dlg->objectName() == QLatin1String("paleoPromptText"))
     {
-      dlg->setTextValue(QStringLiteral("验收标签"));
-      QPointer<QInputDialog> guard(dlg);
+        edit->setText(QStringLiteral("验收标签"));
+        // 直接捕指针 accept：Windows 下嵌套拍里 activeModalWidget() 可能尚未就绪。
+        QPointer<QDialog> guard(dlg);
       QTimer::singleShot(0, [guard] {
         if (guard)
           guard->accept();
@@ -242,10 +246,13 @@ void TestDataOpsUiReceipts::batchSidecarFailureSurfacesHonestMessage()
   QVERIFY(QDir().mkdir(tagsPath));
 
   driveModalNextTick([](QWidget *w) {
-    if (auto *dlg = qobject_cast<QInputDialog *>(w))
+    auto *dlg = qobject_cast<QDialog *>(w);
+    auto *edit = dlg ? dlg->findChild<QLineEdit *>(QStringLiteral("paleoPromptTextEdit")) : nullptr;
+    if (dlg && edit && dlg->objectName() == QLatin1String("paleoPromptText"))
     {
-      dlg->setTextValue(QStringLiteral("堵"));
-      QPointer<QInputDialog> guard(dlg);
+        edit->setText(QStringLiteral("堵"));
+        // 直接捕指针 accept：Windows 下嵌套拍里 activeModalWidget() 可能尚未就绪。
+        QPointer<QDialog> guard(dlg);
       QTimer::singleShot(0, [guard] {
         if (guard)
           guard->accept();
@@ -263,10 +270,13 @@ void TestDataOpsUiReceipts::batchSidecarFailureSurfacesHonestMessage()
   // 解除堵塞 → 同一入口第二次操作成功（无残留失败态）。
   QVERIFY(QDir(tagsPath).removeRecursively());
   driveModalNextTick([](QWidget *w) {
-    if (auto *dlg = qobject_cast<QInputDialog *>(w))
+    auto *dlg = qobject_cast<QDialog *>(w);
+    auto *edit = dlg ? dlg->findChild<QLineEdit *>(QStringLiteral("paleoPromptTextEdit")) : nullptr;
+    if (dlg && edit && dlg->objectName() == QLatin1String("paleoPromptText"))
     {
-      dlg->setTextValue(QStringLiteral("恢复"));
-      QPointer<QInputDialog> guard(dlg);
+        edit->setText(QStringLiteral("恢复"));
+        // 直接捕指针 accept：Windows 下嵌套拍里 activeModalWidget() 可能尚未就绪。
+        QPointer<QDialog> guard(dlg);
       QTimer::singleShot(0, [guard] {
         if (guard)
           guard->accept();

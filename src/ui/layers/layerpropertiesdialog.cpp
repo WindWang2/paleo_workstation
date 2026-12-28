@@ -8,12 +8,12 @@
 #include <QDomDocument>
 #include <QFile>
 #include <QSaveFile>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QGuiApplication>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLabel>
 #include <QLineEdit>
 #include "../notifications/paleonotify.h"
@@ -292,11 +292,12 @@ class PaleoLayerConfigPage : public QgsMapLayerConfigWidget
         QString name = defaultPresetName();
         if (!isOffscreen())
         {
-            bool ok = false;
-            name = QInputDialog::getText(this, tr("保存样式预设"), tr("预设名："),
-                                         QLineEdit::Normal, name, &ok);
-            if (!ok || name.trimmed().isEmpty())
+            PaleoPrompt::TextOptions opt;
+            opt.text = name;
+            const auto entered = PaleoPrompt::getText(this, tr("保存样式预设"), tr("预设名："), opt);
+            if (!entered || entered->trimmed().isEmpty())
                 return;
+            name = *entered;
             name = name.trimmed();
         }
         // addStyleFromLayer 拒绝非唯一名 → 数字后缀递增避免静默失败。
@@ -343,7 +344,7 @@ class PaleoLayerConfigPage : public QgsMapLayerConfigWidget
     {
         if (isOffscreen() || !mLayer)
             return; // offscreen 守卫：跳过文件对话框（QTest 环境）
-        const QString path = QFileDialog::getSaveFileName(
+        const QString path = PaleoFileDialog::getSaveFileName(
             this, tr("导出样式 .qml"),
             QStringLiteral("%1.qml").arg(mLayer->name()), tr("QGIS 样式文件 (*.qml)"));
         if (path.isEmpty())
@@ -369,7 +370,7 @@ class PaleoLayerConfigPage : public QgsMapLayerConfigWidget
     {
         if (isOffscreen() || !mLayer)
             return;
-        const QString path = QFileDialog::getOpenFileName(
+        const QString path = PaleoFileDialog::getOpenFileName(
             this, tr("导入样式 .qml"), QString(), tr("QGIS 样式文件 (*.qml)"));
         if (path.isEmpty())
             return;

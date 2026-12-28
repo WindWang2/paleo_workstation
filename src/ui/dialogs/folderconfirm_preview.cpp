@@ -5,7 +5,7 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QFileInfo>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
@@ -40,10 +40,12 @@ void addWellChoice(const std::shared_ptr<DialogState> &state, int row) {
                    [state, choice, row](int) {
     QString target = choice->currentData().toString();
     if (target == QLatin1String("__new__")) {
-      bool accepted = false;
-      const QString name = QInputDialog::getText(state->dialog, QObject::tr("新建井"),
-          QObject::tr("井名（确认导入后创建）"), QLineEdit::Normal,
-          state->preview[row].proposedWellName, &accepted).trimmed();
+      PaleoPrompt::TextOptions opt;
+      opt.text = state->preview[row].proposedWellName;
+      const auto entered = PaleoPrompt::getText(state->dialog, QObject::tr("新建井"),
+          QObject::tr("井名（确认导入后创建）"), opt);
+      const bool accepted = entered.has_value();
+      const QString name = entered ? entered->trimmed() : QString();
       if (!accepted || name.isEmpty()) {
         choice->setCurrentIndex(0);
         return;

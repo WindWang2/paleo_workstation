@@ -86,12 +86,17 @@ if(PALEO_HAVE_ORT)
 endif()
 
 paleo_add_feature_plugin(paleo_plugin_data_preview
+  OBJECT_LIBS
+    paleo_ui_dashboard_obj
   SOURCES
     src/app/plugins/datapreviewfeatureplugin.h
     src/app/plugins/datapreviewfeatureplugin.cpp
   LINK_PRIVATE
     paleo_ui_data
     paleo_ui_preview
+    paleo_services_preview
+    paleo_services_well
+    paleo_linkage
     paleo_ui_host
     paleo_services_host
     paleo_ui_kit
@@ -150,11 +155,37 @@ paleo_add_feature_plugin(paleo_plugin_seismic
 )
 
 paleo_add_feature_plugin(paleo_plugin_ai_agent
+  OBJECT_LIBS
+    paleo_workflow_llmdiagnostics_obj
+    paleo_ui_aiconfig_obj
+    paleo_workflow_pythonconsole_obj
+    paleo_ui_pythonconsole_obj
   SOURCES
     src/app/plugins/aiagentfeatureplugin.h
     src/app/plugins/aiagentfeatureplugin.cpp
   LINK_PRIVATE
+    paleo_ui_ai
     paleo_workflow_aichat
+    paleo_workflow_python
+    paleo_ai
+    paleo_services_pythonruntime
+    paleo_ui_host
+    paleo_services_host
+    paleo_ui_kit
+    paleo_runtime
+    paleo_core_sdk
+    Qt6::Network
+    Qt6::Widgets
+)
+
+paleo_add_feature_plugin(paleo_plugin_wells
+  OBJECT_LIBS
+    paleo_ui_welltops_obj
+  SOURCES
+    src/app/plugins/wellsfeatureplugin.h
+    src/app/plugins/wellsfeatureplugin.cpp
+  LINK_PRIVATE
+    paleo_workflow_ops
     paleo_ui_host
     paleo_services_host
     paleo_ui_kit
@@ -224,6 +255,7 @@ install(TARGETS
   paleo_plugin_seismic
   paleo_plugin_ai_agent
   paleo_plugin_mapping
+  paleo_plugin_wells
   LIBRARY DESTINATION plugins
   RUNTIME DESTINATION plugins)
 
@@ -234,6 +266,7 @@ set(_paleo_runtime_plugins
   paleo_plugin_seismic
   paleo_plugin_ai_agent
   paleo_plugin_mapping
+  paleo_plugin_wells
 )
 if(PALEO_HAVE_ORT)
   list(APPEND _paleo_runtime_plugins paleo_plugin_onnx)

@@ -1,6 +1,5 @@
 // 层：视图
 #pragma once
-#include "domain/paleoexport.h"
 #include <QDialog>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -18,7 +17,7 @@ class QVBoxLayout;
 
 // A form and status projection only. Host services own verification, policy,
 // installation, persistence and tasks; readiness never grants checkbox consent.
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PythonEnvironmentDialog : public QDialog {
+class PythonEnvironmentDialog : public QDialog {
   Q_OBJECT
 public:
   explicit PythonEnvironmentDialog(QWidget *parent = nullptr);

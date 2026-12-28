@@ -166,18 +166,47 @@ target_sources(paleo_ui_wellcomposite_obj PRIVATE
 )
 
 
-# P4c：巨库吸干
+# P4c：巨库吸干（welltops 对话框已独立至 paleo_ui_welltops_obj 并迁入 paleo_plugin_wells）
 target_sources(paleo_ui_wellcomposite_obj PRIVATE
   src/ui/crossplot/crossplotpanel.cpp
   src/ui/crossplot/crossplotview.cpp
-  src/ui/welltops/welltopseditordialog.cpp
-  src/ui/welltops/welltopsmergedialog.cpp
 )
 target_sources(paleo_ui_wellcomposite_obj PRIVATE
   src/ui/crossplot/crossplotpanel.h
   src/ui/crossplot/crossplotview.h
+)
+
+# PR-4.2：井分层编辑器 UI 独立子库，运行时归 paleo_plugin_wells，单测经 INTERFACE 链接 OBJECT。
+add_library(paleo_ui_welltops INTERFACE)
+add_library(paleo_ui_welltops_obj OBJECT
+  src/ui/welltops/welltopseditordialog.cpp
+  src/ui/welltops/welltopsmergedialog.cpp
   src/ui/welltops/welltopseditordialog.h
   src/ui/welltops/welltopsmergedialog.h
+)
+set_target_properties(paleo_ui_welltops_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_ui_welltops_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
+target_include_directories(paleo_ui_welltops_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_welltops_obj PUBLIC
+  paleo_ui_theme
+  paleo_ui_icons
+  paleo_ui_notify
+  paleo_ui_deps
+  paleo_workflow_ops
+  paleo_domain
+  paleo_store
+  Qt6::Widgets
+)
+target_sources(paleo_ui_welltops INTERFACE $<TARGET_OBJECTS:paleo_ui_welltops_obj>)
+target_link_libraries(paleo_ui_welltops INTERFACE
+  paleo_ui_theme
+  paleo_ui_icons
+  paleo_ui_notify
+  paleo_ui_deps
+  paleo_workflow_ops
+  paleo_domain
+  paleo_store
+  Qt6::Widgets
 )
 target_include_directories(paleo_ui_wellcomposite_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
@@ -775,7 +804,7 @@ add_paleo_test(tst_wellcomposite_perf LIBS paleo_domain paleo_qgis_map paleo_ui_
 # ==== merged from cmake/extra-welltops.cmake ====
 # 方向 32：井分层编辑与质量管理（well-tops-editor）
 add_paleo_test(tst_welltopsedit LIBS paleo_workflow MODULE workflow)
-add_paleo_test(tst_welltopseditor_ui LIBS paleo_domain paleo_io_parse paleo_store paleo_ui_wellcomposite MODULE domain)
+add_paleo_test(tst_welltopseditor_ui LIBS paleo_domain paleo_io_parse paleo_store paleo_ui_welltops MODULE domain)
 
 # ==== merged from cmake/extra-wellsection.cmake ====
 # goal/wellsection — 连井剖面（well correlation）：domain 数据核 + workflow

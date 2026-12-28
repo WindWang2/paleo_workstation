@@ -42,7 +42,6 @@
 #include "layout/mapbookcontroller.h"
 #include "layoutdesignershell.h"
 #include "ai/aiassistdock.h"                    // 方向51：AI 助手 dock
-#include "ai/aiconfigurationwiring.h"
 #include "pages/datapage.h"                     // 方向93：结果卡导航 → 数据页定位
 #include "../workflow/aichatcontroller.h"
 #include "../workflow/mappingworkbench.h"
@@ -712,8 +711,8 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
   // 落盘/钥匙串/应用编排走 controller->applyConfig（功能层），
   // 结果回灌对话框（失败停留，成功关窗）。钥匙串回调以对话框为
   // context——对话框先走则回调自然作废，不会悬垂。
-  connect(dock, &AiAssistDock::configureRequested, this, [this, dock] {
-    openAiConfiguration(dock, this);
+  connect(dock, &AiAssistDock::configureRequested, this, [this] {
+    (void)triggerCommand(QStringLiteral("ai.openConfiguration"));
   });
   // 会话管理（方向62）：dock 只发意图，打开/重命名/删除落编排器；
   // 删除的确认对话框归宿主（面板不管破坏性动作的确认）。

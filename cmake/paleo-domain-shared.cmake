@@ -73,7 +73,6 @@ paleo_add_core_shared(paleo_domain_workflow
     paleo_workflow_dataops_obj
     paleo_workflow_results_obj
     paleo_workflow_python_obj
-    paleo_workflow_llmdiagnostics_obj
     paleo_workflow_tile_obj
     paleo_workflow_unitonnx_obj
     paleo_workflow_seismic_obj
@@ -85,7 +84,6 @@ target_link_libraries(paleo_workflow_session INTERFACE paleo_domain_workflow)
 target_link_libraries(paleo_workflow_dataops INTERFACE paleo_domain_workflow)
 target_link_libraries(paleo_workflow_results INTERFACE paleo_domain_workflow)
 target_link_libraries(paleo_workflow_python INTERFACE paleo_domain_workflow)
-target_link_libraries(paleo_workflow_llmdiagnostics INTERFACE paleo_domain_workflow)
 target_link_libraries(paleo_workflow_tile INTERFACE paleo_domain_workflow)
 target_link_libraries(paleo_workflow_unitonnx INTERFACE paleo_domain_workflow)
 target_link_libraries(paleo_workflow_seismic INTERFACE paleo_domain_workflow)

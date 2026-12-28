@@ -218,8 +218,6 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
     class AgentSeismic3DDisplayAdapter *attachAgentSeismic3DDisplay();
     class AgentWellSectionDisplayAdapter *attachAgentWellSectionDisplay();
     bool loadWellSectionIntoPanel(WellSectionPanel *panel, const QString &sectionId);
-    class PythonConsolePanel *attachPythonConsole(
-        class PythonConsoleController *controller);
     void attachFaults(paleo::fault::FaultInterpretationController *controller);
     void attachWellSiting(class WellSitingWorkflow *wf);
     void attachErrorHub(ErrorHub *hub);

@@ -10,6 +10,9 @@
 #include "../qgis/qgislayoutservice.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../services/projectdata.h"
+#include "../services/previewdoc.h"
+#include "../services/pythonrepl.h"
+#include "../services/scriptrunner.h"
 #include "../workflow/aichatcontroller.h"
 #include "../workflow/documentsession.h"
 #include "../workflow/folderimport.h"
@@ -35,6 +38,10 @@ AppContextHostAdapter::AppContextHostAdapter(AppContext *ctx)
   m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kFolderImportWorkflow), m_ctx->folderImportWf());
   m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kAiChatController), m_ctx->aiChat());
   m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kMappingWorkbench), m_ctx->mappingWorkbench());
+  m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kPreviewDocService), m_ctx->previewDoc());
+  m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kDataImportService), m_ctx->importSvc());
+  m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kScriptRunnerService), m_ctx->scriptRunner());
+  m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kPythonReplSession), m_ctx->pythonRepl());
 
   if (auto *projSvc = m_ctx->projectSvc()) {
     connect(projSvc, &QgisProjectService::projectOpened, this,

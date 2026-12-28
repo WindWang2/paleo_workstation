@@ -106,7 +106,7 @@ add_paleo_test(tst_aichatcontroller LIBS paleo_workflow paleo_ai MODULE workflow
 # perf/RUN_SERIAL 属性或自定义 main。迁移后仅修正 ../src 与 fixture 相对包含层级；
 # 同名 FakeLlmServer 测试 fixture 按文件重命名，行为不变。tst_aitoolresultview 与
 # tst_g5_conversation_workbench 在独立对照二进制下也有既有失败，保持独立不纳入。
-add_paleo_test_batch(tst_ai_ui_batch MODULE ui LIBS paleo_ai paleo_services_hostcontext paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_theme paleo_workflow_aichat paleo_workflow_capability TESTS tst_aiassistdock tst_h2_sessioncombo tst_h5_plan_workbench tst_llmconfigdialog SOURCES tests/ui/tst_aiassistdock.cpp tests/ui/tst_h2_sessioncombo.cpp tests/ui/tst_h5_plan_workbench.cpp tests/ui/tst_llmconfigdialog.cpp)
+add_paleo_test_batch(tst_ai_ui_batch MODULE ui LIBS paleo_ai paleo_services_hostcontext paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_aiconfig paleo_ui_theme paleo_workflow_aichat paleo_workflow_capability TESTS tst_aiassistdock tst_h2_sessioncombo tst_h5_plan_workbench tst_llmconfigdialog SOURCES tests/ui/tst_aiassistdock.cpp tests/ui/tst_h2_sessioncombo.cpp tests/ui/tst_h5_plan_workbench.cpp tests/ui/tst_llmconfigdialog.cpp)
 # 方向93：工具结果结构化视图（分派/表格/键值对/血缘小图/兜底折叠）。
 add_paleo_test(tst_aitoolresultview LIBS paleo_ai paleo_services_toolresults paleo_store paleo_ui_ai paleo_ui_data paleo_ui_theme paleo_workflow_aichat MODULE ai)
 # 方向62：markdown 转换器（纯逻辑，无 UI）。
@@ -140,30 +140,22 @@ target_sources(paleo_ui_ai_obj PRIVATE
   src/ui/ai/aiassistdock_layout.cpp
   src/ui/ai/aiassistdock_sessions.cpp
   src/ui/ai/aiassistdock_transcript.cpp
-  src/ui/ai/aiconfigurationwiring.cpp
   src/ui/ai/aicontextbar.cpp
   src/ui/ai/aiconversationcard.cpp
   src/ui/ai/aioperationdetailwidget.cpp
   src/ui/ai/aiplanreviewwidget.cpp
   src/ui/ai/aitoolresultview.cpp
   src/ui/ai/aitoolselectionstatus.cpp
-  src/ui/ai/llmconfigdialog.cpp
-  src/ui/ai/llmdiagnosticspanel.cpp
-  src/ui/ai/pythonenvironmentdialog.cpp
 )
 
 target_sources(paleo_ui_ai_obj PRIVATE
   src/ui/ai/aiassistdock.h
-  src/ui/ai/aiconfigurationwiring.h
   src/ui/ai/aicontextbar.h
   src/ui/ai/aiconversationcard.h
   src/ui/ai/aioperationdetailwidget.h
   src/ui/ai/aiplanreviewwidget.h
   src/ui/ai/aitoolresultview.h
   src/ui/ai/aitoolselectionstatus.h
-  src/ui/ai/llmconfigdialog.h
-  src/ui/ai/llmdiagnosticspanel.h
-  src/ui/ai/pythonenvironmentdialog.h
 )
 
 
@@ -179,12 +171,8 @@ target_sources(paleo_ui_ai_obj PRIVATE
 
 # P4c：巨库吸干
 target_sources(paleo_ui_ai_obj PRIVATE
-  src/ui/python/pythonconsolepanel.cpp
-  src/ui/python/pythonreplpanel.cpp
 )
 target_sources(paleo_ui_ai_obj PRIVATE
-  src/ui/python/pythonconsolepanel.h
-  src/ui/python/pythonreplpanel.h
 )
 target_include_directories(paleo_ui_ai_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
@@ -196,7 +184,6 @@ target_link_libraries(paleo_ui_ai_obj PUBLIC
     paleo_ui_notify
     paleo_ui_deps
     paleo_workflow_aichat
-    paleo_workflow_llmdiagnostics
     paleo_ai
     paleo_services_piagent
     paleo_services_preview
@@ -205,6 +192,82 @@ target_link_libraries(paleo_ui_ai_obj PUBLIC
 )
 
 target_link_libraries(paleo_ui INTERFACE paleo_ui_ai)
+
+# PR-4.2：AI 配置/诊断对话框 UI 独立子库，运行时归 paleo_plugin_ai_agent，单测经 INTERFACE 链接 OBJECT。
+add_library(paleo_ui_aiconfig INTERFACE)
+add_library(paleo_ui_aiconfig_obj OBJECT
+  src/ui/ai/aiconfigurationwiring.cpp
+  src/ui/ai/aiconfigurationwiring.h
+  src/ui/ai/llmconfigdialog.cpp
+  src/ui/ai/llmconfigdialog.h
+  src/ui/ai/llmdiagnosticspanel.cpp
+  src/ui/ai/llmdiagnosticspanel.h
+  src/ui/ai/pythonenvironmentdialog.cpp
+  src/ui/ai/pythonenvironmentdialog.h
+)
+set_target_properties(paleo_ui_aiconfig_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_ui_aiconfig_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
+target_include_directories(paleo_ui_aiconfig_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_aiconfig_obj PUBLIC
+  paleo_ui_ai
+  paleo_ui_theme
+  paleo_ui_icons
+  paleo_ui_notify
+  paleo_ui_deps
+  paleo_workflow_aichat
+  paleo_workflow_llmdiagnostics_obj
+  paleo_workflow_python
+  paleo_ai
+  paleo_services_pythonruntime
+  Qt6::Widgets
+  Qt6::Network
+)
+target_sources(paleo_ui_aiconfig INTERFACE $<TARGET_OBJECTS:paleo_ui_aiconfig_obj>)
+target_link_libraries(paleo_ui_aiconfig INTERFACE
+  paleo_ui_ai
+  paleo_ui_theme
+  paleo_ui_icons
+  paleo_ui_notify
+  paleo_ui_deps
+  paleo_workflow_aichat
+  paleo_workflow_llmdiagnostics
+  paleo_workflow_python
+  paleo_ai
+  paleo_services_pythonruntime
+  Qt6::Widgets
+  Qt6::Network
+)
+
+# PR-4.2：Python 脚本控制台/REPL UI 独立子库，运行时归 paleo_plugin_ai_agent，单测经 INTERFACE 链接 OBJECT。
+add_library(paleo_ui_pythonconsole INTERFACE)
+add_library(paleo_ui_pythonconsole_obj OBJECT
+  src/ui/python/pythonconsolepanel.cpp
+  src/ui/python/pythonconsolepanel.h
+  src/ui/python/pythonreplpanel.cpp
+  src/ui/python/pythonreplpanel.h
+)
+set_target_properties(paleo_ui_pythonconsole_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_ui_pythonconsole_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
+target_include_directories(paleo_ui_pythonconsole_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_pythonconsole_obj PUBLIC
+  paleo_ui_theme
+  paleo_ui_icons
+  paleo_ui_notify
+  paleo_ui_deps
+  paleo_workflow_pythonconsole_obj
+  paleo_services_pythonruntime
+  Qt6::Widgets
+)
+target_sources(paleo_ui_pythonconsole INTERFACE $<TARGET_OBJECTS:paleo_ui_pythonconsole_obj>)
+target_link_libraries(paleo_ui_pythonconsole INTERFACE
+  paleo_ui_theme
+  paleo_ui_icons
+  paleo_ui_notify
+  paleo_ui_deps
+  paleo_workflow_pythonconsole
+  paleo_services_pythonruntime
+  Qt6::Widgets
+)
 
 # ==== merged from cmake/extra-workflow-aichat.cmake ====
 # P3b：paleo_workflow_aichat —— AI 聊天编排生产 STATIC 切分。
@@ -406,8 +469,11 @@ target_sources(paleo_workflow_llmdiagnostics_obj PRIVATE
 )
 target_include_directories(paleo_workflow_llmdiagnostics_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 # llmcredentialguard 在 paleo_ai；网络诊断用 Qt Network。禁止链回 paleo_workflow。
+set_target_properties(paleo_workflow_llmdiagnostics_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_workflow_llmdiagnostics_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
 target_link_libraries(paleo_workflow_llmdiagnostics_obj PUBLIC paleo_ai Qt6::Core Qt6::Network)
-target_link_libraries(paleo_workflow INTERFACE paleo_workflow_llmdiagnostics)
+target_sources(paleo_workflow_llmdiagnostics INTERFACE $<TARGET_OBJECTS:paleo_workflow_llmdiagnostics_obj>)
+target_link_libraries(paleo_workflow_llmdiagnostics INTERFACE paleo_ai Qt6::Core Qt6::Network)
 # P2e：ai UI 源已迁 paleo_ui_ai
 
 # 诊断服务回归（QTcpServer 假服务器：目录/文本/流式/工具往返/取消/迟到/

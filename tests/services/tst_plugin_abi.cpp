@@ -198,6 +198,7 @@ private slots:
         QStringLiteral("paleo_plugin_seismic"),
         QStringLiteral("paleo_plugin_ai_agent"),
         QStringLiteral("paleo_plugin_mapping"),
+        QStringLiteral("paleo_plugin_wells"),
     };
 #if PALEO_HAVE_ORT
     expectedFiles << QStringLiteral("paleo_plugin_onnx");
@@ -257,6 +258,7 @@ private slots:
     QVERIFY(ids.contains(QStringLiteral("paleo.seismic")));
     QVERIFY(ids.contains(QStringLiteral("paleo.ai_agent")));
     QVERIFY(ids.contains(QStringLiteral("paleo.mapping")));
+    QVERIFY(ids.contains(QStringLiteral("paleo.wells")));
 #if PALEO_HAVE_ORT
     QVERIFY(ids.contains(QStringLiteral("com.paleo.plugin.onnx")));
 #else
@@ -268,6 +270,7 @@ private slots:
     QVERIFY(ids.indexOf(QStringLiteral("paleo.data_preview")) < ids.indexOf(QStringLiteral("paleo.stratigraphy")));
     QVERIFY(ids.indexOf(QStringLiteral("paleo.data_preview")) < ids.indexOf(QStringLiteral("paleo.seismic")));
     QVERIFY(ids.indexOf(QStringLiteral("paleo.data_preview")) < ids.indexOf(QStringLiteral("paleo.ai_agent")));
+    QVERIFY(ids.indexOf(QStringLiteral("paleo.data_preview")) < ids.indexOf(QStringLiteral("paleo.wells")));
     QVERIFY(ids.indexOf(QStringLiteral("paleo.stratigraphy")) < ids.indexOf(QStringLiteral("paleo.mapping")));
     QVERIFY(ids.indexOf(QStringLiteral("paleo.seismic")) < ids.indexOf(QStringLiteral("paleo.mapping")));
 

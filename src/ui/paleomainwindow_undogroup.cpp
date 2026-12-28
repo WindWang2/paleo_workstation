@@ -31,7 +31,6 @@
 #include "wellsection/fencewidget.h"
 #include "wellsection/fenceview.h"
 #include "crossplot/crossplotview.h"
-#include "datapreview/dashboardview.h"
 #include "pages/datagraphview.h"
 #include "seismic3d/seismic3dview.h"
 #include "seismic3d/seismic3dviewpanel.h"
@@ -145,7 +144,6 @@ struct WorkspaceFactoryRefs {
   std::function<WellSectionFenceWidget *(QWidget *)> createFence;
   QPointer<DataGraphWorkflow> dataGraphWf;
   QPointer<PreviewDocService> previewDoc;
-  std::function<void()> openSurveyMap;
 };
 
 void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
@@ -254,14 +252,7 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   graphHooks.docService = refs.previewDoc;
   (void)registry->registerFactory(createDataGraphViewFactory(std::move(graphHooks)));
 
-  registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kDashboard));
-  DashboardViewHooks dashHooks;
-  QPointer<PreviewDocService> docForDash(refs.previewDoc);
-  dashHooks.catalogProvider = [docForDash] { return docForDash ? docForDash->catalogQuery() : CatalogQuery(); };
-  dashHooks.docService = refs.previewDoc;
-  dashHooks.linkageHub = refs.hub;
-  dashHooks.onSurveyMapRequested = std::move(refs.openSurveyMap);
-  (void)registry->registerFactory(createDashboardViewFactory(std::move(dashHooks)));
+  // Dashboard view factory is registered by paleo_plugin_data_preview.
 }
 
 void hideEmbeddedViewChrome(QWidget *vw)
@@ -607,9 +598,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     };
     refs.dataGraphWf = m_impl->m_dataGraphWf;
     refs.previewDoc = m_impl->m_previewDoc;
-    refs.openSurveyMap = [this] {
-      if (m_impl->m_previewTabs) (void)m_impl->m_previewTabs->openDocumentById(QStringLiteral("survey_area"));
-    };
+
     refs.createFence = [this](QWidget *parent) -> WellSectionFenceWidget * {
       if (!m_impl->m_wellSectionWorkflowFactory) return nullptr;
       WellSectionFenceWidget::Params params;

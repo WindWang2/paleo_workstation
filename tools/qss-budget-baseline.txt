@@ -72,6 +72,5 @@ src/ui/wellsection/fencewidget.cpp 2
 src/ui/wellsection/wellsectiondialogs.cpp 1
 src/ui/wellsection/wellsectionpanel.cpp 2
 src/ui/workspace/viewoutlinehost.cpp 1
-src/ui/workspace/workspacecontextbar.cpp 2
 src/ui/workspace/workspaceinspectorpanel.cpp 1
 src/ui/workspace/workspacestatusbar.cpp 2

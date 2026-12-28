@@ -664,8 +664,7 @@ class TestUiShell : public QObject
       }
       // #148：地图册入口在工作台命令体系中（任务服务在场即接线）。
       {
-        auto *dock = m_win->findChild<QDockWidget *>(QStringLiteral("mapBookDock"));
-        QVERIFY(dock);
+        QVERIFY(!m_win->findChild<QDockWidget *>(QStringLiteral("mapBookDock")));
         QVERIFY(m_win->workbenchShell()->hostedCommandIds().contains(QStringLiteral("compose.mapbook")));
         QVERIFY(m_win->commandDispatcher()->trigger(
             QStringLiteral("compose.mapbook"), m_win->commandDispatcher()->currentContext()));
@@ -1624,7 +1623,7 @@ class TestUiShell : public QObject
       for (const char *name : {"editingToolbar",
                                "releasePanel", "attributeTablePanel",
                                "statusCatalogError", "wellSectionDock",
-                               "wellSectionPanel", "mapBookDock", "mapBookPanel"})
+                               "wellSectionPanel", "mapBookPanel"})
         QCOMPARE(namedCount(name), 1);
       QCOMPARE(m_win->findChildren<QMenu *>(QStringLiteral("processingMenu")).size(), 1);
       auto *host = m_win->findChild<QWidget *>(QStringLiteral("rightPanelHost"));
@@ -1637,7 +1636,7 @@ class TestUiShell : public QObject
       for (const char *name : {"editingToolbar",
                                "releasePanel", "attributeTablePanel",
                                "statusCatalogError", "wellSectionDock",
-                               "wellSectionPanel", "mapBookDock", "mapBookPanel"})
+                               "wellSectionPanel", "mapBookPanel"})
         QCOMPARE(namedCount(name), 1);
       QCOMPARE(m_win->findChildren<QMenu *>(QStringLiteral("processingMenu")).size(), 1);
       QCOMPARE(static_cast<QStackedLayout *>(host->layout())->count(), 6);
@@ -2876,6 +2875,8 @@ class TestUiShell : public QObject
       m_win->showPage(QStringLiteral("compose"));QCOMPARE(workspace->currentIndex(),0);
     }
 
+    // PR-0.4：三维地震视口已退场旧 QDockWidget，直接作为工作台标签（seismic3dDock）打开；
+    // W1-1 的浮动重挂载禁令改由面板属性 workspaceAllowFloatingPromotion=false 约束。
     void seismic3dDocumentSurvivesReparent()
     {
       if (QGuiApplication::platformName() == QLatin1String("offscreen"))
@@ -2886,10 +2887,12 @@ class TestUiShell : public QObject
       m_win->showPage(QStringLiteral("compose"));
       m_win->resize(1400, 900);
       m_win->show();
-      auto *dock = m_win->seismic3dDock();
+      QVERIFY(!m_win->findChild<QDockWidget *>(QStringLiteral("seismic3dDock")));
       auto *panel = m_win->seismic3dPanel();
       auto *stack = m_win->findChild<QStackedWidget *>("workspaceStack");
-      QVERIFY(dock && panel && panel->viewport() && stack);
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      auto *documents = m_win->findChild<WorkspaceDockDocuments *>(QStringLiteral("workspaceDockDocuments"));
+      QVERIFY(panel && panel->viewport() && stack && tabs && documents);
       const QString sgy = QFINDTESTDATA("../testdata/segy/synthetic_4x5.sgy");
       QVERIFY(!sgy.isEmpty());
       auto volume = std::make_shared<seismic::SgyVolume>();
@@ -2931,106 +2934,47 @@ class TestUiShell : public QObject
         panel->viewport()->restoreCamera(state);
         return state;
       };
+      const QString docId = QStringLiteral("seismic3dDock");
 
-      QWidget *content = dock->widget();
-      qInfo() << "W1-1 dock content" << content << content->metaObject()->className()
-              << "panel" << panel << "panel parent" << panel->parentWidget();
-      QVERIFY(content && content->isAncestorOf(panel));
-      dock->show();
-      QVERIFY(QTest::qWaitForWindowExposed(dock));
-      QVERIFY(waitForGl());
-      const seismic::SeismicCameraController::CameraState dockedCamera = setCamera();
-      QTest::qWait(80);
-      capture("docked baseline");
-
-      stack->addWidget(content);
-      stack->setCurrentWidget(content);
-      QCoreApplication::processEvents();
-      QVERIFY(waitForGl());
-      QTest::qWait(80);
-      capture("docked to central stack");
-      QVERIFY(sameCamera(panel->viewport()->camera().state(), dockedCamera));
-
-      dock->setWidget(content);
-      content->show();
-      QCoreApplication::processEvents();
-      QVERIFY(waitForGl());
-      QTest::qWait(80);
-      capture("central stack back to dock");
-      QVERIFY(sameCamera(panel->viewport()->camera().state(), dockedCamera));
-
-      stack->addWidget(content);
-      stack->setCurrentWidget(content);
-      QCoreApplication::processEvents();
-      QVERIFY(waitForGl());
-      QTest::qWait(80);
-      capture("docked to central stack again");
-      QVERIFY(sameCamera(panel->viewport()->camera().state(), dockedCamera));
-      dock->setWidget(content);
-      content->show();
-
-      dock->setFloating(true);
-      dock->show();
-      dock->raise();
-      QCoreApplication::processEvents();
-      QVERIFY(waitForGl());
-      const seismic::SeismicCameraController::CameraState floatingCamera = setCamera();
-      QTest::qWait(80);
-      capture("floating baseline");
-
-      QElapsedTimer rebuild;
-      rebuild.start();
-      stack->addWidget(content);
-      stack->setCurrentWidget(content);
-      QCoreApplication::processEvents();
-      QVERIFY(waitForGl());
-      QTest::qWait(80);
-      capture("floating to central stack");
-      qInfo() << "W1-1 floating reparent milliseconds" << rebuild.elapsed()
-              << "cameraPreserved" << sameCamera(panel->viewport()->camera().state(), floatingCamera);
-
-      dock->setWidget(content);
-      content->show();
-      QCoreApplication::processEvents();
-      QVERIFY(waitForGl());
-      QTest::qWait(80);
-      capture("floating central stack back to dock");
-
-      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
-      QVERIFY(tabs);
-      const int count = tabs->count();
-      const seismic::SeismicCameraController::CameraState guardedCamera = setCamera();
-      QTest::qWait(80);
-      WorkspaceDockDocuments::open(m_win, dock);
-      QCoreApplication::processEvents();
-      QCOMPARE(tabs->count(), count);
-      QVERIFY(dock->isFloating());
-      QVERIFY(!dock->isHidden());
-      QVERIFY(sameCamera(panel->viewport()->camera().state(), guardedCamera));
-      capture("floating open stays in panel");
-
-      dock->setFloating(false);
-      dock->show();
-      QCoreApplication::processEvents();
-      QVERIFY(waitForGl());
-      const seismic::SeismicCameraController::CameraState promotedCamera = setCamera();
-      QTest::qWait(80);
       auto *open3d = m_win->findChild<QAction *>("ribbonActionSeismic3D");
       QVERIFY(open3d);
+      const int count = tabs->count();
       open3d->trigger();
       QCoreApplication::processEvents();
+      QVERIFY(documents->isDocumentOpen(docId));
       QCOMPARE(tabs->count(), count + 1);
+      QWidget *content = documents->documentContent(docId);
+      QVERIFY(content && (content == panel || content->isAncestorOf(panel)));
       QCOMPARE(stack->currentWidget(), content);
-      QVERIFY(dock->isHidden());
-      capture("docked ribbon action promotes content");
-      const int promoted = tabs->currentIndex();
-      QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, promoted)));
-      QCOMPARE(dock->widget(), content);
+      QVERIFY(waitForGl());
+      const seismic::SeismicCameraController::CameraState tabCamera = setCamera();
+      QTest::qWait(80);
+      capture("workbench tab baseline");
+
+      // 三维视口禁止浮动提升：拒绝后仍留在中央标签，相机不变。
+      QVERIFY(!documents->floatDocument(docId));
+      QCoreApplication::processEvents();
+      QVERIFY(!documents->isDocumentFloating(docId));
+      QCOMPARE(stack->currentWidget(), content);
+      QVERIFY(sameCamera(panel->viewport()->camera().state(), tabCamera));
+
+      // 关闭标签只摘除、不销毁面板；重新打开后相机状态保留。
+      QVERIFY(documents->closeDocument(docId, false));
+      QCoreApplication::processEvents();
+      QVERIFY(!documents->isDocumentOpen(docId));
+      QCOMPARE(m_win->seismic3dPanel(), panel);
+      QVERIFY(documents->openDocument(docId));
+      QCoreApplication::processEvents();
+      QVERIFY(waitForGl());
+      QTest::qWait(80);
+      QCOMPARE(documents->documentContent(docId), content);
+      QVERIFY(sameCamera(panel->viewport()->camera().state(), tabCamera));
+      capture("closed and reopened workbench tab");
       m_ctx->projectSvc()->closeProject();
     }
 
-    // W1-1 无 GL 部分：offscreen/ctest 也能验证标签页提升/回填、dock↔stack
-    // 重挂载的 widget 所有权与相机状态保留；原生 GL 像素断言留在上面的槽。
+    // W1-1 无 GL 部分：offscreen/ctest 也能验证三维视口作为工作台标签的
+    // 打开/关闭所有权、禁止浮动提升与相机状态保留；原生 GL 像素断言留在上面的槽。
     void seismic3dReparentOwnershipWithoutGl()
     {
       attachShellWorkflows();
@@ -3039,12 +2983,14 @@ class TestUiShell : public QObject
       m_win->showPage(QStringLiteral("compose"));
       m_win->resize(1400, 900);
       m_win->show();
-      auto *dock = m_win->seismic3dDock();
+      QVERIFY(!m_win->findChild<QDockWidget *>(QStringLiteral("seismic3dDock")));
       auto *panel = m_win->seismic3dPanel();
       auto *stack = m_win->findChild<QStackedWidget *>("workspaceStack");
-      QVERIFY(dock && panel && panel->viewport() && stack);
-      QWidget *content = dock->widget();
-      QVERIFY(content && content->isAncestorOf(panel));
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      auto *documents = m_win->findChild<WorkspaceDockDocuments *>(QStringLiteral("workspaceDockDocuments"));
+      QVERIFY(panel && panel->viewport() && stack && tabs && documents);
+      const QVariant allowFloat = panel->property("workspaceAllowFloatingPromotion");
+      QVERIFY(allowFloat.isValid() && !allowFloat.toBool());
 
       const auto sameCamera = [](const seismic::SeismicCameraController::CameraState &left,
                                  const seismic::SeismicCameraController::CameraState &right) {
@@ -3060,58 +3006,44 @@ class TestUiShell : public QObject
         panel->viewport()->restoreCamera(state);
         return state;
       };
-
-      dock->show();
-      QCoreApplication::processEvents();
-      const auto dockedCamera = setCamera();
-      QCoreApplication::processEvents();
-
-      // dock → central stack → dock：所有权与相机状态保持
-      stack->addWidget(content);
-      stack->setCurrentWidget(content);
-      QCoreApplication::processEvents();
-      QCOMPARE(stack->currentWidget(), content);
-      QVERIFY(content->isAncestorOf(panel));
-      QVERIFY(sameCamera(panel->viewport()->camera().state(), dockedCamera));
-      dock->setWidget(content);
-      content->show();
-      QCoreApplication::processEvents();
-      QCOMPARE(dock->widget(), content);
-      QVERIFY(content->isAncestorOf(panel));
-      QVERIFY(sameCamera(panel->viewport()->camera().state(), dockedCamera));
-
-      // 浮动面板上 WorkspaceDockDocuments::open 保持面板内打开
-      dock->setFloating(true);
-      dock->show();
-      dock->raise();
-      QCoreApplication::processEvents();
-      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
-      QVERIFY(tabs);
+      const QString docId = QStringLiteral("seismic3dDock");
       const int count = tabs->count();
-      const auto guardedCamera = setCamera();
-      QCoreApplication::processEvents();
-      WorkspaceDockDocuments::open(m_win, dock);
-      QCoreApplication::processEvents();
-      QCOMPARE(tabs->count(), count);
-      QVERIFY(dock->isFloating());
-      QVERIFY(!dock->isHidden());
-      QVERIFY(sameCamera(panel->viewport()->camera().state(), guardedCamera));
 
-      // 停靠后 ribbon 动作提升为中央标签，关闭标签回填 dock
-      dock->setFloating(false);
-      dock->show();
-      QCoreApplication::processEvents();
-      QCoreApplication::processEvents();
+      // ribbon 动作把三维视口作为中央标签打开
       auto *open3d = m_win->findChild<QAction *>("ribbonActionSeismic3D");
       QVERIFY(open3d);
       open3d->trigger();
       QCoreApplication::processEvents();
+      QVERIFY(documents->isDocumentOpen(docId));
       QCOMPARE(tabs->count(), count + 1);
+      QWidget *content = documents->documentContent(docId);
+      QVERIFY(content && (content == panel || content->isAncestorOf(panel)));
       QCOMPARE(stack->currentWidget(), content);
-      QVERIFY(dock->isHidden());
+      QVERIFY(panel->isVisible());
+      const auto tabCamera = setCamera();
+      QCoreApplication::processEvents();
+
+      // 禁止浮动提升：floatDocument 拒绝，标签与相机保持
+      QVERIFY(!documents->floatDocument(docId));
+      QCoreApplication::processEvents();
+      QVERIFY(!documents->isDocumentFloating(docId));
+      QVERIFY(documents->isDocumentOpen(docId));
+      QCOMPARE(stack->currentWidget(), content);
+      QVERIFY(sameCamera(panel->viewport()->camera().state(), tabCamera));
+
+      // 关闭标签回填：面板不被销毁，重新打开仍是同一内容，相机保持
       const int promoted = tabs->currentIndex();
       QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, promoted)));
-      QCOMPARE(dock->widget(), content);
+      QCoreApplication::processEvents();
+      QVERIFY(!documents->isDocumentOpen(docId));
+      QCOMPARE(tabs->count(), count);
+      QCOMPARE(m_win->seismic3dPanel(), panel);
+      QVERIFY(documents->openDocument(docId));
+      QCoreApplication::processEvents();
+      QVERIFY(documents->isDocumentOpen(docId));
+      QCOMPARE(documents->documentContent(docId), content);
+      QVERIFY(content == panel || content->isAncestorOf(panel));
+      QVERIFY(sameCamera(panel->viewport()->camera().state(), tabCamera));
       m_ctx->projectSvc()->closeProject();
     }
 

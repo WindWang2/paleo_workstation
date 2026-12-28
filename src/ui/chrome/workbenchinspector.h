@@ -18,6 +18,13 @@ class QVBoxLayout;
 
 namespace paleo::chrome {
 
+class PALEO_UI_KIT_EXPORT IInspectorProvider {
+public:
+  virtual ~IInspectorProvider();
+  virtual QWidget *inspectorWidget() = 0;
+  virtual QString title() const = 0;
+};
+
 class PALEO_UI_KIT_EXPORT WorkbenchInspector final : public ChromePanel {
   Q_OBJECT
 public:
@@ -37,6 +44,8 @@ public:
 
   void setViewsWidget(QWidget *widget);
   void setPropertiesWidget(QWidget *widget);
+  void setInspectorProvider(IInspectorProvider *provider);
+  IInspectorProvider *inspectorProvider() const { return m_inspectorProvider; }
   void setTaskParamsWidget(QWidget *widget);
   void setEvidenceWidget(QWidget *widget);
   void setOutlineWidget(QWidget *widget);
@@ -85,6 +94,7 @@ private:
   WorkbenchCommandBridge m_bridge;
   QPointer<QWidget> m_viewsWidget;
   QPointer<QWidget> m_propsWidget;
+  IInspectorProvider *m_inspectorProvider = nullptr;
   QPointer<QWidget> m_taskParamsWidget;
   QPointer<QWidget> m_evidenceWidget;
   QPointer<QWidget> m_outlineWidget;

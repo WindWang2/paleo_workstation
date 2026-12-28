@@ -157,15 +157,31 @@ void PaleoMainWindow::wireExtraDocumentHosts(WorkspaceDockDocuments::Host &host)
   const auto isSeismicDoc = [](const QString &id) {
     return id.startsWith(QLatin1String("seismic_section:"));
   };
+  const auto panelDocumentFor = [this](const QString &id) -> QPair<QWidget *, QString> {
+    if (id == QLatin1String("seismic3dDock"))
+      return {findChild<QWidget *>(QStringLiteral("seismic3dPanel")), tr("三维地震视口 (3D)")};
+    if (id == QLatin1String("mapBookDock"))
+      return {findChild<QWidget *>(QStringLiteral("mapBookPanel")), tr("地图册")};
+    if (id == QLatin1String("faciesMappingDock"))
+      return {findChild<QWidget *>(QStringLiteral("faciesMappingPanel")), tr("相图合成")};
+    if (id == QLatin1String("propertyModelDock"))
+      return {findChild<QWidget *>(QStringLiteral("propertyModelPanel")), tr("属性建模")};
+    return {nullptr, {}};
+  };
   const auto canOpen0 = host.canOpenDocument;
   const auto open0 = host.openDocument;
   const auto close0 = host.mayClose;
-  host.canOpenDocument = [this, isSeismicDoc, canOpen0](const QString &id) {
+  host.canOpenDocument = [this, isSeismicDoc, panelDocumentFor, canOpen0](const QString &id) {
+    if (panelDocumentFor(id).first != nullptr)
+      return true;
     if (isSeismicDoc(id))
       return canRestoreSeismicSectionTab(id.mid(QStringLiteral("seismic_section:").size()));
     return canOpen0 ? canOpen0(id) : false;
   };
-  host.openDocument = [this, isSeismicDoc, open0](const QString &id) {
+  host.openDocument = [this, isSeismicDoc, panelDocumentFor, open0](const QString &id) {
+    const auto panelDoc = panelDocumentFor(id);
+    if (panelDoc.first != nullptr && m_workspaceDocuments)
+      return m_workspaceDocuments->adoptDocument(id, panelDoc.first, panelDoc.second, false);
     if (isSeismicDoc(id))
       return openSeismicSectionTabDocument(id);
     return open0 ? open0(id) : false;

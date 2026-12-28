@@ -100,7 +100,6 @@ class WellCompositeDerivedSink;
 class StratigraphyWorkflow;
 class StratigraphyPage;
 class WorkspaceDockDocuments;
-class WorkspaceContextBar;
 class WorkspaceStatusBarController;
 class OpenViewsPanel;
 class ViewInteractionBanner;
@@ -510,8 +509,7 @@ public:
     // folderconfirm.{h,cpp}（PaleoFolderConfirm 命名空间，W2）。
 
     seismic::SeismicSectionDockWidget *seismicSectionDock() const { return m_seismicSectionDock; }
-    QDockWidget *seismic3dDock() const { return m_seismic3dDock; }
-    seismic::Seismic3DViewPanel *seismic3dPanel() const { return m_seismic3dPanel; }
+      seismic::Seismic3DViewPanel *seismic3dPanel() const { return m_seismic3dPanel; }
     QAction *errorHistoryAction() const;
 
   protected:
@@ -752,8 +750,7 @@ public:
     bool m_profileReplayQueued = false; // 层位切换后的页面档案重放去抖旗标
     seismic::SeismicSectionDockWidget *m_seismicSectionDock = nullptr;
     PaleoUndoGroupRouter *m_undoRouter = nullptr; // #748，QObject 子对象
-    QDockWidget *m_seismic3dDock = nullptr;
-    seismic::Seismic3DViewPanel *m_seismic3dPanel = nullptr;
+      seismic::Seismic3DViewPanel *m_seismic3dPanel = nullptr;
     QToolButton *m_statusErrorBtn = nullptr;
     // goal/fault-interpretation：断层管理面板 dock（attachFaults 建一次）
     QDockWidget *m_faultPanelDock = nullptr;
@@ -794,12 +791,10 @@ public:
     DepthConversionWorkflow *m_depthWf = nullptr;
     PropertyModelWorkflow *m_propModelWf = nullptr;
     paleo::fault::FaultInterpretationController *m_propModelFaults = nullptr;
-    QDockWidget *m_propModelDock = nullptr;
-    PropertyModelPanel *m_propModelPanel = nullptr;
+      PropertyModelPanel *m_propModelPanel = nullptr;
     // #148：地图册批量导出（「智能编图 › 图件输出 › 地图册」），工程关闭时
     // resetProjectScopedState 里 resetProject。
-    QDockWidget *m_mapBookDock = nullptr;
-    // 方向64：错误呈现层 + 错误历史 dock（attachErrorHub 建）。
+      // 方向64：错误呈现层 + 错误历史 dock（attachErrorHub 建）。
     NotificationCenter *m_notifications = nullptr;
     QDockWidget *m_errorHistoryPanelDock = nullptr;
     PaleoMapBookPanel *m_mapBookPanel = nullptr;
@@ -820,8 +815,7 @@ public:
     // attachPropertyModel 形态）。runner 承担忙则拒绝/取消传播/commit 亲和
     //（#558 同上）。
     FaciesMappingWorkflow *m_faciesMappingWf = nullptr;
-    QDockWidget *m_faciesMappingDock = nullptr;
-    FaciesMappingPanel *m_faciesMappingPanel = nullptr;
+      FaciesMappingPanel *m_faciesMappingPanel = nullptr;
     FaciesMappingRunState *m_faciesMappingRun = nullptr;
     // #558 run 状态桥访问点（实现 paleomainwindow_attach_models.cpp）：
     // 懒建（首次使用时挂到本窗口）；cancelPropModelRun 未建时 no-op
@@ -964,6 +958,5 @@ public:
   QPointer<QgisSnappingService> m_snappingSvc;
   QPointer<QgisTopologyGuard> m_topologyGuard;
   QPointer<EditingSnappingStrip> m_snappingStrip;
-    QPointer<WorkspaceContextBar> m_workspaceContextBar;
-    QPointer<WorkspaceStatusBarController> m_statusController;
+      QPointer<WorkspaceStatusBarController> m_statusController;
 };

@@ -155,7 +155,6 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/openviewspanel.cpp
   src/ui/workspace/viewinstancebudget.cpp
   src/ui/workspace/viewoutlinehost.cpp
-  src/ui/workspace/workspacecontextbar.cpp
   src/ui/workspace/workspaceinspectorpanel.cpp
   src/ui/workspace/workspacestatusbar.cpp
   src/ui/workspace/dragsplitoverlay.cpp
@@ -189,7 +188,6 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/viewinteractionbanner.h
   src/ui/workspace/viewinstancebudget.h
   src/ui/workspace/viewoutlinehost.h
-  src/ui/workspace/workspacecontextbar.h
   src/ui/workspace/workspaceinspectorpanel.h
   src/ui/workspace/workspacestatusbar.h
   src/ui/workspace/dragsplitoverlay.h

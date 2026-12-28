@@ -61,6 +61,9 @@ bool WorkspaceDockDocuments::floatDocument(const QString &name, const QRect &glo
   if (it == m_documents.end() || !it->content)
     return false;
   QWidget *content = it->content.data();
+  const QVariant allowFloat = content->property("workspaceAllowFloatingPromotion");
+  if (allowFloat.isValid() && !allowFloat.toBool())
+    return false;
   const QString title = it->baseTitle.isEmpty() ? name : it->baseTitle;
   if (!it->inDockHost) {
     m_stack->removeWidget(content);

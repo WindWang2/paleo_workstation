@@ -204,6 +204,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
     void showPage(const QString &pageId);
     QString currentPage() const { return m_currentPage; }
     void showAttributeTable(const QString &layerId);
+    LayerPropertiesDialog *layerPropertiesDialog() const { return m_layerProps; }
     void openDataGraph(const QString &assetId = {}, const QString &versionId = {},
                        const QString &entityId = {}, bool lineage = false);
     void openTaskCenter();
@@ -276,6 +277,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
     paleo::host::ShellHookRegistry *shellHooks();
     paleo::docking::ShellWidgetRegistry *widgetRegistry() const { return m_widgetRegistry; }
     paleo::docking::DockHost *dockHost() const { return m_dockHost; }
+    WorkspaceDockDocuments *workspaceDocuments() const { return m_workspaceDocuments; }
     paleo::chrome::WorkbenchShell *workbenchShell() const { return m_workbenchShell; }
     bool isWorkbenchShellActive() const { return m_workbenchShell != nullptr; }
     void refreshWorkbenchShellCommands();
@@ -285,6 +287,11 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
   void setEditingServices(QgisSnappingService *snappingSvc, QgisTopologyGuard *topologyGuard);
     void syncWorkspaceContextBar();
     void openAssetWithView(const QString &assetId, const QString &viewTypeId);
+    bool openPaleogeographicMapForEditing(const QString &assetId = {});
+    void openReferenceOverlayDialog();
+    void openSplitMap2DView(const QString &title = {});
+    void openAssetSplitRight(const QString &assetId);
+    void openReferenceSplitPicker();
     void openCompositePreset(const QString &presetId);
     void tearOffCurrentTab();
     void openWorkspaceInspector();

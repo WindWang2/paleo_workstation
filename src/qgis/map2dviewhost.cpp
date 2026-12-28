@@ -83,9 +83,7 @@ Map2DViewHost::Map2DViewHost(QgisProjectService *projectSvc,
     vp->installEventFilter(this);
   }
 
-  m_panTool = new QgsMapToolPan(m_canvas);
-  m_panTool->setParent(m_canvas);
-  m_canvas->setMapTool(m_panTool);
+  setupMapToolsAndContextMenu();
 
   auto *lay = new QVBoxLayout(this);
   lay->setContentsMargins(0, 0, 0, 0);
@@ -94,7 +92,7 @@ Map2DViewHost::Map2DViewHost(QgisProjectService *projectSvc,
 
   connect(m_canvas, &QObject::destroyed, this, [this] {
     m_canvas = nullptr;
-    m_panTool = nullptr;
+    m_tools = nullptr;
     m_cursorMarker = nullptr;
     delete m_bridge;
     m_bridge = nullptr;
@@ -103,6 +101,9 @@ Map2DViewHost::Map2DViewHost(QgisProjectService *projectSvc,
     if (m_teardown || !std::isfinite(pt.x()) || !std::isfinite(pt.y())) {
       return;
     }
+    m_lastMouseX = pt.x();
+    m_lastMouseY = pt.y();
+    m_hasLastMousePos = true;
     const qint64 now = m_cursorTimer.isValid() ? m_cursorTimer.elapsed() : 0;
     if (m_lastCursorMs != 0 && now - m_lastCursorMs < 33) {
       return;
@@ -333,9 +334,7 @@ void Map2DViewHost::handleMapConfigurationChanged() {
 }
 
 void Map2DViewHost::activatePanTool() {
-  if (m_canvas && m_panTool) {
-    m_canvas->setMapTool(m_panTool);
-  }
+  activateTool(QStringLiteral("pan"));
 }
 
 void Map2DViewHost::zoomIn() {

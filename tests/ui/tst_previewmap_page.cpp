@@ -13,11 +13,15 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QDialog>
 #include <QLabel>
 #include <QTabWidget>
 #include <QToolBar>
 
 #include <qgscoordinatereferencesystem.h>
+#include <qgslayertree.h>
+#include <qgslayertreemodel.h>
+#include <qgslayertreeview.h>
 #include <qgsmapcanvas.h>
 #include <qgsmapmouseevent.h>
 #include <qgsmaptool.h>
@@ -86,6 +90,7 @@ class TestPreviewMapPage : public QObject
     void overviewRendersManagedGridVector();
     // #482：鹰眼点选限定左键——中键按压不得带动主画布中心。
     void overviewOnlyLeftButtonCenters();
+    void tocAllowsLegendCheckAndDoubleClickOpensProperties();
 
   private:
     QgsVectorLayer *addPointLayer(int n);
@@ -148,10 +153,10 @@ void TestPreviewMapPage::toolBarButtonsExist()
                                 QStringLiteral("previewOverviewAction")};
   for (const QString &name : expected)
     QVERIFY2(m_page->findChild<QAction *>(name), qPrintable(name));
-  // 侧栏三页签：图层/识别/剖面。
+  // 侧栏四页签：图层/识别/剖面/样式。
   auto *side = m_page->findChild<QTabWidget *>(QStringLiteral("previewSideTabs"));
   QVERIFY(side);
-  QCOMPARE(side->count(), 3);
+  QCOMPARE(side->count(), 4);
 }
 
 void TestPreviewMapPage::toolActionActivationIsExclusive()
@@ -658,6 +663,37 @@ void TestPreviewMapPage::overviewOnlyLeftButtonCenters()
   const QgsPointXY afterLeft = m_page->mapCanvas()->currentExtent().center();
   QVERIFY2(qAbs(afterLeft.x() - before.x()) > 1e-6 || qAbs(afterLeft.y() - before.y()) > 1e-6,
            "左键点选必须移动主画布中心");
+}
+
+void TestPreviewMapPage::tocAllowsLegendCheckAndDoubleClickOpensProperties()
+{
+  QgsVectorLayer *vl = addPointLayer(2);
+  QVERIFY(vl != nullptr);
+  auto *tree = m_page->findChild<QgsLayerTreeView *>(QStringLiteral("previewTocList"));
+  QVERIFY(tree != nullptr);
+  QgsLayerTreeModel *model = tree->layerTreeModel();
+  QVERIFY(model != nullptr);
+  QVERIFY(model->testFlag(QgsLayerTreeModel::AllowLegendChangeState));
+  const auto nodes = model->rootGroup()->findLayers();
+  QVERIFY(!nodes.isEmpty());
+  const QModelIndex idx = tree->node2index(nodes.first());
+  QVERIFY(idx.isValid());
+  emit tree->doubleClicked(idx);
+  QDialog *native = nullptr;
+  for (QWidget *w : m_page->findChildren<QWidget *>(QStringLiteral("paleoLayerPropertiesDialog")))
+    if ((native = qobject_cast<QDialog *>(w))) break;
+  if (!native) {
+    for (QWidget *w : QApplication::topLevelWidgets())
+      if (w->objectName() == QLatin1String("paleoLayerPropertiesDialog"))
+        if ((native = qobject_cast<QDialog *>(w))) break;
+  }
+  QVERIFY2(native != nullptr, "double-click on preview TOC layer must open native properties dialog");
+  QCoreApplication::processEvents();
+  QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+  auto *side = m_page->findChild<QTabWidget *>(QStringLiteral("previewSideTabs"));
+  QVERIFY(side != nullptr);
+  QVERIFY(side->count() >= 4);
+  QVERIFY(m_page->findChild<QWidget *>(QStringLiteral("previewLiveStylingWidget")) != nullptr);
 }
 
 #include "tst_previewmap_page.moc"

@@ -47,6 +47,7 @@ class PALEO_SHELL_EXPORT LayerTreePanel : public QWidget
                    QgisLayerService *layerService, QWidget *parent = nullptr);
 
     QgsLayerTreeView *treeView() const;
+    QWidget *treeViewWidget() const;
     QgsLayerTreeModel *layerTreeModel() const;
 
     // 工具条筛选框：按 layer title/name/id 大小写不敏感包含匹配；组内任一
@@ -62,6 +63,7 @@ class PALEO_SHELL_EXPORT LayerTreePanel : public QWidget
 
   signals:
     void addLayerRequested();
+    void liveStylingRequested();
     void pinCompanionLayerRequested(const QString &layerId);
     void snapParticipationChanged(const QString &layerId, bool enabled);
     void layerActionFeedback(const QString &message);
@@ -88,6 +90,7 @@ class PALEO_SHELL_EXPORT LayerTreePanel : public QWidget
     QWidget *buildToolbar();
     QWidget *buildFilterRow();
     void buildContextMenu();
+    void refreshNativeMenuActions();
     void updateEmptyState();
     void updatePaleoActionStates();
     void expandNewLayerNodes(const QList<QgsMapLayer *> &layers);
@@ -144,6 +147,7 @@ class PALEO_SHELL_EXPORT LayerTreePanel : public QWidget
     QAction *m_importStyleAction = nullptr;    // objectName: layerTreeImportStyleAction
     QAction *m_openPageAction = nullptr;       // objectName: layerTreeOpenMappingPageAction
     QAction *m_depthConvertAction = nullptr;   // objectName: layerTreeDepthConvertAction
+    QList<QAction *> m_nativeMenuActions;
     QString m_filterText;
     bool m_refreshQueued = false;
     QSet<QgsMapLayer *> m_pendingOrderLayers; // 待回填自定义序的移动图层集

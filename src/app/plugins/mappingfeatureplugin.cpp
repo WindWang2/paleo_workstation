@@ -297,8 +297,9 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
                       if (m_sourceSinkCtl) m_sourceSinkCtl->promptNewOrOpen(mwPtr.data());
                     });
   shell.bindCommand(QStringLiteral("compose.sourcesink.drawSource"),
-                    [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {
+                    [this, mwPtr, shellPtr = &shell](const paleo::command::CommandContext &, const QVariantMap &) {
                       if (!m_sourceSinkCtl || !m_sourceSinkWf) return;
+                      shellPtr->showPage(QStringLiteral("compose"));
                       if (!m_sourceSinkWf->hasActiveDocument() &&
                           !m_sourceSinkCtl->promptNewOrOpen(mwPtr.data())) {
                         return;
@@ -306,8 +307,9 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
                       (void)m_sourceSinkCtl->startDrawSource();
                     });
   shell.bindCommand(QStringLiteral("compose.sourcesink.drawSink"),
-                    [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {
+                    [this, mwPtr, shellPtr = &shell](const paleo::command::CommandContext &, const QVariantMap &) {
                       if (!m_sourceSinkCtl || !m_sourceSinkWf) return;
+                      shellPtr->showPage(QStringLiteral("compose"));
                       if (!m_sourceSinkWf->hasActiveDocument() &&
                           !m_sourceSinkCtl->promptNewOrOpen(mwPtr.data())) {
                         return;

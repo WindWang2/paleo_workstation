@@ -133,18 +133,35 @@ void SeismicSectionCanvas::mousePressEvent(QMouseEvent *event) {
         m_isPanning = false;
         return;
     }
-    // 点位右键上下文菜单请求
-    if (m_showPointMarkers && event->button() == Qt::RightButton && hasData() &&
+    // 点位右键上下文菜单请求（未命中点位时转发空白处右键菜单）
+    if (event->button() == Qt::RightButton && hasData() &&
         m_orientation == SectionOrientation::Vertical && viewportRect().contains(event->pos())) {
-        for (const auto &m : m_pointMarkerOverlays) {
-            if (!m.visible) continue;
-            const double px = traceToPixelX(m.traceFrac * std::max(1, m_traces - 1));
-            const double py = timeToPixelY(m.twtMs);
-            if (std::hypot(event->pos().x() - px, event->pos().y() - py) <= 10.0) {
-                emit pointMarkerContextRequested(m.id, event->globalPosition().toPoint());
-                return;
+        if (m_showPointMarkers) {
+            for (const auto &m : m_pointMarkerOverlays) {
+                if (!m.visible) continue;
+                const double px = traceToPixelX(m.traceFrac * std::max(1, m_traces - 1));
+                const double py = timeToPixelY(m.twtMs);
+                if (std::hypot(event->pos().x() - px, event->pos().y() - py) <= 10.0) {
+                    emit pointMarkerContextRequested(m.id, event->globalPosition().toPoint());
+                    return;
+                }
             }
         }
+        const double trace = std::clamp(pixelToTrace(event->pos().x()), 0.0, double(std::max(0, m_traces - 1)));
+        const double frac = m_traces > 1 ? trace / double(m_traces - 1) : 0.0;
+        const double twt = pixelToTime(event->pos().y());
+        const double depth = m_tdModel.TwtMsToDepth(twt);
+        double mx = std::numeric_limits<double>::quiet_NaN();
+        double my = std::numeric_limits<double>::quiet_NaN();
+        if (!m_mapCoords.empty()) {
+            const int idx0 = std::clamp(static_cast<int>(std::floor(trace)), 0, static_cast<int>(m_mapCoords.size()) - 1);
+            const int idx1 = std::min(idx0 + 1, static_cast<int>(m_mapCoords.size()) - 1);
+            const double t = std::clamp(trace - idx0, 0.0, 1.0);
+            mx = m_mapCoords[idx0].x * (1.0 - t) + m_mapCoords[idx1].x * t;
+            my = m_mapCoords[idx0].y * (1.0 - t) + m_mapCoords[idx1].y * t;
+        }
+        emit blankContextRequested(frac, twt, depth, mx, my, event->globalPosition().toPoint());
+        return;
     }
     // 点位拖拽起点检测
     if (m_showPointMarkers && m_pickMode == SectionPickMode::None && event->button() == Qt::LeftButton && hasData() &&

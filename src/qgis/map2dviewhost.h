@@ -11,11 +11,13 @@
 #include <QVector>
 #include <QWidget>
 
+class QDialog;
 class QgisCanvasController;
 class QgisProjectService;
+class PreviewIdentifyCore;
+class PreviewMapToolManager;
 class QgsLayerTreeMapCanvasBridge;
 class QgsMapCanvas;
-class QgsMapToolPan;
 class QgsProject;
 class QgsRubberBand;
 
@@ -30,6 +32,10 @@ public:
   ~Map2DViewHost() override;
 
   void activatePanTool();
+  void activateTool(const QString &toolId);
+  QString activeToolId() const;
+  void openNativeLayerProperties(const QString &layerId);
+  bool hasLayerPropertiesListener() const;
   void zoomIn();
   void zoomOut();
   void zoomToFullExtent();
@@ -70,6 +76,8 @@ public:
   bool setLayerVisible(const QString &layerId, bool visible);
   // 构建与 QGIS 原生一致的图层树管理控件（含组、图例、拖拽排序、筛选、工具条与右键菜单）。
   QWidget *createLayerTreeWidget(QWidget *parent);
+  QWidget *createLiveStylingWidget(QWidget *parent);
+  QWidget *messageBar() const { return m_messageBar; }
 
 signals:
   void cursorMoved(double worldX, double worldY, const QString &crsAuthId, double scale);
@@ -80,6 +88,13 @@ signals:
                      const QString &crsAuthId,
                      double scale);
   void stateChanged();
+  void activeToolChanged(const QString &toolId);
+  void measurementTextChanged(const QString &text);
+  void identifySummaryReady(const QString &summary);
+  void layerPropertiesRequested(const QString &layerId);
+  void liveStylingRequested();
+  void liveStylingCloseRequested();
+  void attributeTableRequested(const QString &layerId);
   void layerListChanged();
   void mapThemeChanged(const QString &themeName);
   void availableMapThemesChanged();
@@ -94,6 +109,11 @@ protected:
 
 private:
   void bindProject();
+  void setupMapToolsAndContextMenu();
+  void showCanvasContextMenu(const QPoint &pos);
+  void runIdentifyAtPoint(double x, double y);
+  void runIdentifyInRect(double minX, double minY, double maxX, double maxY);
+  void presentIdentifyResults(const QString &summary);
   void applyProjectCrs(QgsProject *project);
   void applyInitialExtent(QgsProject *project);
   void emitCurrentExtent();
@@ -106,8 +126,16 @@ private:
   QPointer<QgisCanvasController> m_referenceCanvasCtl;
   QgsMapCanvas *m_canvas = nullptr;
   QgsLayerTreeMapCanvasBridge *m_bridge = nullptr;
-  QgsMapToolPan *m_panTool = nullptr;
+  PreviewMapToolManager *m_tools = nullptr;
+  PreviewIdentifyCore *m_identifyCore = nullptr;
+  QPointer<QDialog> m_identifyDialog;
+  QPointer<QWidget> m_messageBar;
+  QPointer<QWidget> m_layerTreeView;
+  QPointer<QWidget> m_liveStyling;
   QPointer<QgsRubberBand> m_cursorMarker;
+  double m_lastMouseX = 0.0;
+  double m_lastMouseY = 0.0;
+  bool m_hasLastMousePos = false;
   QString m_activeTheme;
   QMetaObject::Connection m_themesConn;
   QMetaObject::Connection m_treeVisConn;

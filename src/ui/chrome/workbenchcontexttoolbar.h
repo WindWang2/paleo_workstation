@@ -58,6 +58,9 @@ private:
   void buildSpatialToolGroup(const QVector<paleo::command::CommandPlacement> &items,
                              const WorkbenchCommandBridge &bridge,
                              QHash<QString, bool> &consumed);
+  void buildModuleStageGroups(const QVector<paleo::command::CommandPlacement> &items,
+                              const WorkbenchCommandBridge &bridge,
+                              QHash<QString, bool> &consumed);
   void buildStratigraphyToolGroup(const QVector<paleo::command::CommandPlacement> &items,
                                   const WorkbenchCommandBridge &bridge,
                                   QHash<QString, bool> &consumed);
@@ -80,9 +83,17 @@ private:
   QWidget *m_mapToolsHost = nullptr;
   QHBoxLayout *m_mapToolsLay = nullptr;
   QPointer<QWidget> m_dataMaximizeBtn;
+  QPointer<QWidget> m_dataStageHost;
+  QPointer<QWidget> m_predictStageHost;
+  QPointer<QWidget> m_seismicStageHost;
+  QPointer<QToolButton> m_composeChainMenuBtn;
+  QPointer<QToolButton> m_referenceMenuBtn;
   QPointer<QToolButton> m_editModeBtn;
-  QPointer<QWidget> m_seismicSectionBtn;
+  QPointer<QToolButton> m_seismicSectionBtn;
+  QPointer<QToolButton> m_sourceSinkMenuBtn;
   QPointer<QWidget> m_attrTableBtn;
+  QPointer<QWidget> m_mapActionDivider;
+  QPointer<QWidget> m_mapMenuDivider;
   QPointer<QWidget> m_constraintMenuBtn;
   QPointer<QWidget> m_historyMenuBtn;
   QWidget *m_editToolsHost = nullptr;

@@ -138,11 +138,24 @@ Map2DView::Map2DView(const QString &instanceId, Map2DViewHooks hooks, QWidget *p
   m_host = new Map2DViewHost(m_hooks.projectSvc, m_hooks.referenceCanvasCtl, m_splitter);
   m_layerDrawer = buildLayerDrawer(m_splitter);
   m_layerDrawer->setVisible(m_layerPanelVisible);
+  m_styleDrawer = new QWidget(m_splitter);
+  m_styleDrawer->setObjectName(QStringLiteral("map2dStyleDrawer"));
+  m_styleDrawer->setMinimumWidth(260);
+  m_styleDrawer->setMaximumWidth(420);
+  PaleoTheme::styleSurfaceContainer(m_styleDrawer, PaleoTheme::SurfaceRole::Surface);
+  auto *styleLay = new QVBoxLayout(m_styleDrawer);
+  styleLay->setContentsMargins(0, 0, 0, 0);
+  m_liveStylingWidget = m_host->createLiveStylingWidget(m_styleDrawer);
+  if (m_liveStylingWidget)
+    styleLay->addWidget(m_liveStylingWidget, 1);
+  m_styleDrawer->setVisible(m_stylePanelVisible);
   m_splitter->addWidget(m_layerDrawer);
   m_splitter->addWidget(m_host);
+  m_splitter->addWidget(m_styleDrawer);
   m_splitter->setStretchFactor(0, 0);
   m_splitter->setStretchFactor(1, 1);
-  m_splitter->setSizes({200, 680});
+  m_splitter->setStretchFactor(2, 0);
+  m_splitter->setSizes({200, 680, 300});
   lay->addWidget(m_splitter, 1);
 
   if (m_hooks.linkageHub) {
@@ -170,7 +183,23 @@ QWidget *Map2DView::buildMiniToolbar(QWidget *parent) {
   row->setSpacing(gap);
 
   auto *panBtn = makeMiniToolButton(
-      QStringLiteral("map2dPanBtn"), tr("平移"), tr("拖动平移地图视图"), bar);
+      QStringLiteral("map2dPanBtn"), tr("平移"), tr("拖动平移地图视图"), bar, true);
+  panBtn->setChecked(true);
+  auto *boxZoomBtn = makeMiniToolButton(
+      QStringLiteral("map2dBoxZoomInBtn"), tr("框选"), tr("框选放大地图区域"), bar, true);
+  auto *identifyBtn = makeMiniToolButton(
+      QStringLiteral("map2dIdentifyBtn"), tr("识别"), tr("点选或框选识别要素"), bar, true);
+  auto *measureLineBtn = makeMiniToolButton(
+      QStringLiteral("map2dMeasureLineBtn"), tr("测距"), tr("距离测量"), bar, true);
+  auto *measureAreaBtn = makeMiniToolButton(
+      QStringLiteral("map2dMeasureAreaBtn"), tr("测面"), tr("面积测量"), bar, true);
+  m_miniToolBtns = {
+      {QStringLiteral("pan"), panBtn},
+      {QStringLiteral("zoomIn"), boxZoomBtn},
+      {QStringLiteral("identify"), identifyBtn},
+      {QStringLiteral("measureLine"), measureLineBtn},
+      {QStringLiteral("measureArea"), measureAreaBtn},
+  };
   auto *zoomInBtn = makeMiniToolButton(
       QStringLiteral("map2dZoomInBtn"), tr("+"), tr("放大"), bar);
   auto *zoomOutBtn = makeMiniToolButton(
@@ -189,25 +218,39 @@ QWidget *Map2DView::buildMiniToolbar(QWidget *parent) {
       QStringLiteral("map2dLayersToggleBtn"), tr("图层"),
       tr("展开或折叠当前二维地图的图层列表"), bar, true);
   m_layersBtn->setChecked(m_layerPanelVisible);
+  m_styleBtn = makeMiniToolButton(
+      QStringLiteral("map2dStyleToggleBtn"), tr("样式"),
+      tr("展开或折叠当前二维地图的实时样式面板"), bar, true);
+  m_styleBtn->setChecked(m_stylePanelVisible);
   m_syncBtn = makeMiniToolButton(
       QStringLiteral("map2dSyncViewportBtn"), tr("同步视野"),
       tr("与同频道二维地图同步显示范围"), bar, true);
   m_syncBtn->setChecked(m_syncViewport);
 
   row->addWidget(panBtn);
+  row->addWidget(boxZoomBtn);
+  row->addWidget(identifyBtn);
+  row->addWidget(measureLineBtn);
+  row->addWidget(measureAreaBtn);
   row->addWidget(zoomInBtn);
   row->addWidget(zoomOutBtn);
   row->addWidget(fullBtn);
   row->addStretch(1);
   row->addWidget(m_layersBtn);
+  row->addWidget(m_styleBtn);
   row->addWidget(m_themeBtn);
   row->addWidget(m_syncBtn);
 
   connect(m_layersBtn, &QToolButton::toggled, this, &Map2DView::setLayerPanelVisible);
+  connect(m_styleBtn, &QToolButton::toggled, this, &Map2DView::setStylePanelVisible);
 
-  connect(panBtn, &QToolButton::clicked, this, [this] {
-    if (m_host) m_host->activatePanTool();
-  });
+  for (auto it = m_miniToolBtns.cbegin(); it != m_miniToolBtns.cend(); ++it) {
+    const QString toolId = it.key();
+    connect(it.value(), &QToolButton::clicked, this, [this, toolId] {
+      if (m_host)
+        m_host->activateTool(toolId);
+    });
+  }
   connect(zoomInBtn, &QToolButton::clicked, this, [this] {
     if (m_host) m_host->zoomIn();
   });
@@ -325,6 +368,24 @@ bool Map2DView::isLayerPanelVisible() const {
   return m_layerPanelVisible;
 }
 
+void Map2DView::setStylePanelVisible(bool visible) {
+  m_stylePanelVisible = visible;
+  if (m_styleDrawer)
+    m_styleDrawer->setVisible(visible);
+  if (m_styleBtn) {
+    QSignalBlocker block(m_styleBtn);
+    m_styleBtn->setChecked(visible);
+  }
+  if (m_ctxStyleBtn) {
+    QSignalBlocker block(m_ctxStyleBtn);
+    m_ctxStyleBtn->setChecked(visible);
+  }
+}
+
+bool Map2DView::isStylePanelVisible() const {
+  return m_stylePanelVisible;
+}
+
 void Map2DView::refreshLayerList() {
   if (!m_host || !m_layerDrawerMode)
     return;
@@ -366,7 +427,18 @@ QWidget *Map2DView::createContextToolWidget(QWidget *parent) {
   row->setContentsMargins(0, 0, 0, 0);
   row->setSpacing(PaleoTheme::tokens().spacingXs);
 
-  auto *panBtn = makeMiniToolButton(QStringLiteral("map2dCtxPanBtn"), tr("平移"), tr("拖动平移地图视图"), strip);
+  auto *panBtn = makeMiniToolButton(QStringLiteral("map2dCtxPanBtn"), tr("平移"), tr("拖动平移地图视图"), strip, true);
+  auto *boxZoomBtn = makeMiniToolButton(QStringLiteral("map2dCtxBoxZoomInBtn"), tr("框选"), tr("框选放大地图区域"), strip, true);
+  auto *identifyBtn = makeMiniToolButton(QStringLiteral("map2dCtxIdentifyBtn"), tr("识别"), tr("点选或框选识别要素"), strip, true);
+  auto *measureLineBtn = makeMiniToolButton(QStringLiteral("map2dCtxMeasureLineBtn"), tr("测距"), tr("距离测量"), strip, true);
+  auto *measureAreaBtn = makeMiniToolButton(QStringLiteral("map2dCtxMeasureAreaBtn"), tr("测面"), tr("面积测量"), strip, true);
+  m_ctxToolBtns = {
+      {QStringLiteral("pan"), panBtn},
+      {QStringLiteral("zoomIn"), boxZoomBtn},
+      {QStringLiteral("identify"), identifyBtn},
+      {QStringLiteral("measureLine"), measureLineBtn},
+      {QStringLiteral("measureArea"), measureAreaBtn},
+  };
   auto *zoomInBtn = makeMiniToolButton(QStringLiteral("map2dCtxZoomInBtn"), QStringLiteral("+"), tr("放大"), strip);
   auto *zoomOutBtn = makeMiniToolButton(QStringLiteral("map2dCtxZoomOutBtn"), QStringLiteral("−"), tr("缩小"), strip);
   auto *fullBtn = makeMiniToolButton(QStringLiteral("map2dCtxFullBtn"), tr("全图"), tr("缩放至全图范围"), strip);
@@ -374,22 +446,39 @@ QWidget *Map2DView::createContextToolWidget(QWidget *parent) {
                                        tr("展开或折叠当前二维地图的图层列表"), strip, true);
   layersBtn->setChecked(m_layerPanelVisible);
   m_ctxLayersBtn = layersBtn;
+  auto *styleBtn = makeMiniToolButton(QStringLiteral("map2dCtxStyleBtn"), tr("样式"),
+                                      tr("展开或折叠当前二维地图的实时样式面板"), strip, true);
+  styleBtn->setChecked(m_stylePanelVisible);
+  m_ctxStyleBtn = styleBtn;
   auto *syncBtn = makeMiniToolButton(QStringLiteral("map2dCtxSyncBtn"), tr("同步视野"), tr("与同频道二维地图同步显示范围"), strip, true);
   syncBtn->setChecked(m_syncViewport);
   m_ctxSyncBtn = syncBtn;
 
   row->addWidget(panBtn);
+  row->addWidget(boxZoomBtn);
+  row->addWidget(identifyBtn);
+  row->addWidget(measureLineBtn);
+  row->addWidget(measureAreaBtn);
   row->addWidget(zoomInBtn);
   row->addWidget(zoomOutBtn);
   row->addWidget(fullBtn);
   row->addWidget(layersBtn);
+  row->addWidget(styleBtn);
   row->addWidget(syncBtn);
 
-  connect(panBtn, &QToolButton::clicked, this, [this] { if (m_host) m_host->activatePanTool(); });
+  for (auto it = m_ctxToolBtns.cbegin(); it != m_ctxToolBtns.cend(); ++it) {
+    const QString toolId = it.key();
+    connect(it.value(), &QToolButton::clicked, this, [this, toolId] {
+      if (m_host)
+        m_host->activateTool(toolId);
+    });
+  }
+  syncActiveToolButtons(m_host ? m_host->activeToolId() : QStringLiteral("pan"));
   connect(zoomInBtn, &QToolButton::clicked, this, [this] { if (m_host) m_host->zoomIn(); });
   connect(zoomOutBtn, &QToolButton::clicked, this, [this] { if (m_host) m_host->zoomOut(); });
   connect(fullBtn, &QToolButton::clicked, this, [this] { if (m_host) m_host->zoomToFullExtent(); });
   connect(layersBtn, &QToolButton::toggled, this, &Map2DView::setLayerPanelVisible);
+  connect(styleBtn, &QToolButton::toggled, this, &Map2DView::setStylePanelVisible);
   connect(syncBtn, &QToolButton::toggled, this, [this](bool on) { setSyncViewport(on); });
   return strip;
 }
@@ -530,6 +619,28 @@ void Map2DView::wireHostSignals() {
             m_hooks.linkageHub->publish(std::move(ev));
           });
   connect(m_host, &Map2DViewHost::stateChanged, this, [this] { refreshMetricsReadout(); });
+  connect(m_host, &Map2DViewHost::activeToolChanged, this, &Map2DView::syncActiveToolButtons);
+  connect(m_host, &Map2DViewHost::measurementTextChanged, this, [this](const QString &text) {
+    m_measureText = text;
+    refreshMetricsReadout();
+  });
+  connect(m_host, &Map2DViewHost::layerPropertiesRequested, this, [this](const QString &layerId) {
+    if (m_hooks.onLayerPropertiesRequested)
+      m_hooks.onLayerPropertiesRequested(layerId);
+    else if (m_host)
+      m_host->openNativeLayerProperties(layerId);
+  });
+  connect(m_host, &Map2DViewHost::liveStylingRequested, this, [this] {
+    setStylePanelVisible(true);
+  });
+  connect(m_host, &Map2DViewHost::liveStylingCloseRequested, this, [this] {
+    setStylePanelVisible(false);
+  });
+  connect(m_host, &Map2DViewHost::attributeTableRequested, this, [this](const QString &layerId) {
+    if (m_hooks.onAttributeTableRequested)
+      m_hooks.onAttributeTableRequested(layerId);
+  });
+  syncActiveToolButtons(m_host->activeToolId());
   connect(m_host, &Map2DViewHost::layerListChanged, this, [this] {
     if (m_layerPanelVisible)
       refreshLayerList();
@@ -564,6 +675,18 @@ void Map2DView::wireHostSignals() {
           });
 }
 
+void Map2DView::syncActiveToolButtons(const QString &toolId) {
+  const QString active = toolId.isEmpty() ? QStringLiteral("pan") : toolId;
+  for (const auto *map : {&m_miniToolBtns, &m_ctxToolBtns}) {
+    for (auto it = map->cbegin(); it != map->cend(); ++it) {
+      if (QToolButton *btn = it.value()) {
+        QSignalBlocker block(btn);
+        btn->setChecked(it.key() == active);
+      }
+    }
+  }
+}
+
 void Map2DView::refreshMetricsReadout() {
   if (!m_host) {
     return;
@@ -578,6 +701,7 @@ void Map2DView::refreshMetricsReadout() {
   if (!scaleText.isEmpty()) parts.append(scaleText);
   if (!crs.isEmpty()) parts.append(crs);
   parts.append(layersText);
+  if (!m_measureText.isEmpty()) parts.append(m_measureText);
   m_statusReadout.primaryMetrics = parts.join(QStringLiteral(" · "));
   emit statusReadoutChanged(m_statusReadout);
 }

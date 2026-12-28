@@ -17,9 +17,11 @@
 #include "../qgis/qgislayerprofile.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgisprojectservice.h"
+#include "../workflow/commanddispatcher.h"
 #include "../workflow/mappingworkbench.h"
 #include "edittools/editingtoolbar.h"
 #include "faciespinmenu.h"
+#include "paleoicons.h"
 #include "io/lasdoc.h" // WellPredictionPanel::setLog 参数类型（ui io 白名单）
 #include "notifications/paleonotify.h"
 #include "pages/datagraphpage.h"
@@ -154,6 +156,33 @@ void attachCanvasFaciesMenu(PaleoMainWindow *self, MappingWorkbench *workbench,
   QObject::connect(
       canvasCtl->canvas(), &QgsMapCanvas::contextMenuAboutToShow, self,
       [self, workbench, canvasCtl, layerSvc, beginEdit](QMenu *menu, QgsMapMouseEvent *event) {
+        if (auto *disp = self->commandDispatcher();
+            disp && disp->isBound(QStringLiteral("map.drawSeismicSection"))) {
+          QAction *drawSec = menu->addAction(
+              PaleoIcons::qgisTheme(QStringLiteral("mActionAddPolyline.svg")),
+              PaleoMainWindow::tr("绘制剖面…"));
+          drawSec->setObjectName(QStringLiteral("canvasDrawSeismicSectionAction"));
+          QObject::connect(drawSec, &QAction::triggered, self, [self] {
+            if (auto *d = self->commandDispatcher())
+              d->trigger(QStringLiteral("map.drawSeismicSection"), d->currentContext());
+          });
+        }
+        if (auto *disp = self->commandDispatcher()) {
+          const struct { const char *cmd; const char *obj; const char *icon; const char *txt; } kSsActs[] = {
+              {"compose.sourcesink.drawSource", "canvasDrawSourceAction", "mActionCapturePoint.svg", QT_TR_NOOP("绘制源点…")},
+              {"compose.sourcesink.drawSink", "canvasDrawSinkAction", "mActionCapturePolygon.svg", QT_TR_NOOP("绘制汇区…")},
+          };
+          for (const auto &it : kSsActs) {
+            const QString cid = QLatin1String(it.cmd);
+            if (!disp->isBound(cid)) continue;
+            QAction *a = menu->addAction(PaleoIcons::qgisTheme(QLatin1String(it.icon)),
+                                         PaleoMainWindow::tr(it.txt));
+            a->setObjectName(QLatin1String(it.obj));
+            QObject::connect(a, &QAction::triggered, self, [self, cid] {
+              if (auto *d = self->commandDispatcher()) d->trigger(cid, d->currentContext());
+            });
+          }
+        }
         auto *v = qobject_cast<QgsVectorLayer *>(
             canvasCtl->canvas()->currentLayer());
         if (!v || v->fields().indexOf("facies_code") < 0)

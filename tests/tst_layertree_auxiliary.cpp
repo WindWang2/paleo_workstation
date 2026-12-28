@@ -410,6 +410,57 @@ class TestLayerTreeAuxiliary : public QObject
       QVERIFY(root->findLayer(targetLayer->id())->itemVisibilityChecked());
       QVERIFY(!root->findLayer(peerLayer->id())->itemVisibilityChecked());
     }
+
+    void ensureCatalogAssetEditableAndResolvePaleomap()
+    {
+      QTemporaryDir tmp;
+      QVERIFY(tmp.isValid());
+      const QString gj = writeTempGeoJson(tmp.path(), QStringLiteral("paleomap_edit.geojson"));
+
+      QgisProjectService projectSvc;
+      QVERIFY(projectSvc.createProject(QDir(tmp.path()).filePath(QStringLiteral("pm.qgz"))));
+      LayerManifest manifest(QDir(tmp.path()).filePath(QStringLiteral("pm_manifest.sqlite")));
+      QString err;
+      QVERIFY2(manifest.open(&err), qPrintable(err));
+      QgisLayerService layerSvc(&projectSvc, &manifest);
+      QgisCanvasController canvasCtl;
+      DataCatalog catalog;
+      QVERIFY(catalog.open(tmp.path()));
+
+      CatalogAsset asset;
+      asset.id = QStringLiteral("pm-asset-1");
+      asset.type = QStringLiteral("paleogeographic_map");
+      asset.format = QStringLiteral("geojson");
+      asset.displayName = QStringLiteral("T70 古地理图");
+      QVERIFY(catalog.addAsset(asset));
+      CatalogVersion ver;
+      ver.id = QStringLiteral("pm-ver-1");
+      ver.assetId = asset.id;
+      ver.versionNumber = 1;
+      ver.managed = false;
+      ver.path = gj;
+      ver.extra = {{QStringLiteral("horizon"), QStringLiteral("T70")}};
+      QVERIFY(catalog.addVersion(ver));
+
+      // 先以锁定参考层叠加，再调用 ensureCatalogAssetEditableOnMap 必须解锁并设为当前层。
+      const auto ov = QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(
+          projectSvc.project(), canvasCtl.canvas(), &layerSvc, &catalog,
+          tmp.path(), asset.id, true);
+      QVERIFY2(ov.hasValue(), qPrintable(ov.message()));
+      const auto editRes = QgisAuxiliaryLayerHelper::ensureCatalogAssetEditableOnMap(
+          &projectSvc, &canvasCtl, &layerSvc, &catalog, tmp.path(), asset.id);
+      QVERIFY2(editRes.hasValue(), qPrintable(editRes.message()));
+      QgsMapLayer *loaded = projectSvc.project()->mapLayer(editRes.value());
+      QVERIFY(loaded != nullptr);
+      QVERIFY(!loaded->customProperty(QStringLiteral("paleo.locked")).toBool());
+      QCOMPARE(canvasCtl.canvas()->currentLayer(), loaded);
+
+      const auto resolved = QgisAuxiliaryLayerHelper::resolveEditablePaleomapLayer(
+          &projectSvc, &canvasCtl, &layerSvc, &catalog, tmp.path(),
+          QStringLiteral("T70"), QString());
+      QVERIFY2(resolved.hasValue(), qPrintable(resolved.message()));
+      QCOMPARE(resolved.value(), loaded->id());
+    }
 };
 
 PALEO_QTEST_QGIS_MAIN(TestLayerTreeAuxiliary)

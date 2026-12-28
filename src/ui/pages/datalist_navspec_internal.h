@@ -7,7 +7,10 @@
 #include "../../services/wellreadiness.h"
 #include "datalistops.h"
 #include "dataops/dataopsmodel.h"
+#include <QHash>
 #include <QLabel>
+#include <QMap>
+#include <QSet>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <algorithm>
@@ -90,81 +93,80 @@ inline void DataListPanel::appendHorizonNavBranch(NavNodeSpec &seismicRoot,
     for (const CatalogAsset &a : primaryAssets)
     {
       NavNodeSpec hItem;
-      hItem.text0 = a.displayName;
-      hItem.id = a.id;
-      hItem.type = QStringLiteral("horizon");
-      hItem.icon = QStringLiteral("mActionOpenTable.svg");
+      hItem.text0 = a.displayName; hItem.id = a.id;
+      hItem.type = QStringLiteral("horizon"); hItem.icon = QStringLiteral("mActionOpenTable.svg");
       hItem.text1 = tr("一级层位");
       horRoot.children.append(hItem);
     }
   }
   else
   {
-    NavNodeSpec pGroup;
-    pGroup.text0 = tr("一级层位 (%1)").arg(primaryAssets.size());
-    pGroup.text1 = tr("区域主层序界面");
-    pGroup.type = QStringLiteral("category");
-    pGroup.sub = QStringLiteral("horizons_primary");
-    pGroup.icon = QStringLiteral("mActionOpenTable.svg");
-    for (const CatalogAsset &a : primaryAssets)
-    {
-      NavNodeSpec hItem;
-      hItem.text0 = a.displayName;
-      hItem.id = a.id;
-      hItem.type = QStringLiteral("horizon");
-      hItem.icon = QStringLiteral("mActionOpenTable.svg");
-      hItem.text1 = tr("一级层位");
-      pGroup.children.append(hItem);
-    }
-    if (!pGroup.children.isEmpty())
-      horRoot.children.append(pGroup);
-
-    NavNodeSpec sRoot;
-    sRoot.text0 = tr("二级层位 (%1)").arg(secondaryAssets.size());
-    sRoot.text1 = tr("按一级层段分组");
-    sRoot.type = QStringLiteral("category");
-    sRoot.sub = QStringLiteral("horizons_secondary");
-    sRoot.icon = QStringLiteral("mActionFolder.svg");
-    QMap<QString, QVector<NavNodeSpec>> byParent;
+    QHash<QString, QMap<QString, QVector<NavNodeSpec>>> byTop;
     QVector<NavNodeSpec> unresolved;
     for (const CatalogAsset &a : secondaryAssets)
     {
       const auto parsed = paleo::horizon::parseSecondaryHorizonName(a.displayName, primaryNames);
       NavNodeSpec hItem;
       hItem.text0 = paleo::horizon::shortHorizonDisplayName(a.displayName);
-      hItem.tooltip0 = a.displayName;
-      hItem.id = a.id;
-      hItem.type = QStringLiteral("horizon");
-      hItem.icon = QStringLiteral("mIconLineLayer.svg");
+      hItem.tooltip0 = parsed.resolvedParents()
+                           ? tr("%1\n所属层段：%2").arg(a.displayName, parsed.parentIntervalKey())
+                           : a.displayName;
+      hItem.id = a.id; hItem.type = QStringLiteral("horizon"); hItem.icon = QStringLiteral("mIconLineLayer.svg");
       hItem.text1 = parsed.sourceIndex > 0 ? tr("#%1 · 二级层位").arg(parsed.sourceIndex) : tr("二级层位");
       if (parsed.resolvedParents())
-        byParent[parsed.parentIntervalKey()].append(hItem);
+        byTop[parsed.canonicalTop.trimmed().toLower()][parsed.parentIntervalKey()].append(hItem);
       else
         unresolved.append(hItem);
     }
-    for (auto it = byParent.cbegin(); it != byParent.cend(); ++it)
+    QSet<QString> consumedTops;
+    for (const CatalogAsset &a : primaryAssets)
     {
-      NavNodeSpec g;
-      g.text0 = tr("%1 (%2)").arg(it.key()).arg(it.value().size());
-      g.text1 = tr("二级解释层位");
-      g.type = QStringLiteral("category");
-      g.sub = QStringLiteral("horizons_secondary:") + it.key();
-      g.icon = QStringLiteral("mActionFolder.svg");
-      g.children = it.value();
-      sRoot.children.append(g);
+      NavNodeSpec hItem;
+      hItem.text0 = a.displayName; hItem.id = a.id;
+      hItem.type = QStringLiteral("horizon"); hItem.icon = QStringLiteral("mActionOpenTable.svg");
+      const QString topKey = a.displayName.trimmed().toLower();
+      const auto intervals = byTop.value(topKey);
+      if (intervals.isEmpty())
+      {
+        hItem.text1 = tr("一级层位");
+      }
+      else if (intervals.size() == 1)
+      {
+        consumedTops.insert(topKey);
+        const auto it = intervals.cbegin();
+        hItem.text1 = tr("%1 (%2 二级)").arg(it.key()).arg(it.value().size());
+        hItem.children = it.value();
+      }
+      else
+      {
+        consumedTops.insert(topKey);
+        int total = 0;
+        for (auto it = intervals.cbegin(); it != intervals.cend(); ++it)
+        {
+          total += it.value().size();
+          NavNodeSpec g;
+          g.text0 = tr("%1 (%2)").arg(it.key()).arg(it.value().size());
+          g.text1 = tr("二级解释层位"); g.type = QStringLiteral("category");
+          g.sub = QStringLiteral("horizons_secondary:") + it.key();
+          g.icon = QStringLiteral("mActionFolder.svg"); g.children = it.value();
+          hItem.children.append(g);
+        }
+        hItem.text1 = tr("一级 · %1 二级").arg(total);
+      }
+      horRoot.children.append(hItem);
     }
+    for (auto topIt = byTop.cbegin(); topIt != byTop.cend(); ++topIt)
+      if (!consumedTops.contains(topIt.key()))
+        for (auto it = topIt.value().cbegin(); it != topIt.value().cend(); ++it)
+          unresolved.append(it.value());
     if (!unresolved.isEmpty())
     {
       NavNodeSpec unk;
-      unk.text0 = tr("未匹配父层段 (%1)").arg(unresolved.size());
-      unk.text1 = tr("需核对一级界面命名");
-      unk.type = QStringLiteral("category");
-      unk.sub = QStringLiteral("horizons_secondary_unresolved");
-      unk.icon = QStringLiteral("mActionFolder.svg");
-      unk.children = unresolved;
-      sRoot.children.append(unk);
+      unk.text0 = tr("未匹配一级层段 (%1)").arg(unresolved.size());
+      unk.text1 = tr("需核对一级界面命名"); unk.type = QStringLiteral("category");
+      unk.sub = QStringLiteral("horizons_secondary_unresolved"); unk.icon = QStringLiteral("mActionFolder.svg");
+      unk.children = unresolved; horRoot.children.append(unk);
     }
-    horRoot.children.append(sRoot);
   }
   seismicRoot.children.append(horRoot);
   appendSeismicSectionsNavBranch(seismicRoot);

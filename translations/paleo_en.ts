@@ -65560,6 +65560,38 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
             <translation>Open the mapping references panel</translation>
         </message>
         <message>
+            <source>编辑古地理图</source>
+            <translation>Edit paleogeographic map</translation>
+        </message>
+        <message>
+            <source>加载或定位古地理图矢量层并进入面要素编辑模式</source>
+            <translation>Load or locate a vector paleogeographic map layer and enter polygon editing mode</translation>
+        </message>
+        <message>
+            <source>叠加参考图层…</source>
+            <translation>Overlay reference layer…</translation>
+        </message>
+        <message>
+            <source>将平面图、单因素图、已有古地理图或外部文件作为参考图层叠加到当前地图</source>
+            <translation>Overlay a plan map, single-factor raster, existing paleomap, or external file onto the current map</translation>
+        </message>
+        <message>
+            <source>新建同屏 2D 对比图</source>
+            <translation>New side-by-side 2D map</translation>
+        </message>
+        <message>
+            <source>在右侧分屏新建联动视口的独立 2D 地图，可切换独立图层组合对照编辑</source>
+            <translation>Open a linked independent 2D map split on the right with its own layer combination for comparison</translation>
+        </message>
+        <message>
+            <source>同屏打开其他视图…</source>
+            <translation>Open reference view side by side…</translation>
+        </message>
+        <message>
+            <source>选择井道图、地震剖面、单因素图或参考图片在右侧同屏对照显示</source>
+            <translation>Choose a well log, seismic section, single-factor map, or reference image to compare side by side</translation>
+        </message>
+        <message>
             <source>运行验证</source>
             <translation>Run validation</translation>
         </message>
@@ -75751,6 +75783,118 @@ net_gross=0.62</translation>
 </context>
 <context>
     <name>PaleoCommands</name>
+    <message>
+        <source>打开地震剖面页签</source>
+        <translation>Open Seismic Section Tab</translation>
+    </message>
+    <message>
+        <source>在独立页签中打开指定地震剖面对象视图</source>
+        <translation>Open the specified seismic section object view in its own tab</translation>
+    </message>
+    <message>
+        <source>分屏打开地震剖面</source>
+        <translation>Open Seismic Section Split View</translation>
+    </message>
+    <message>
+        <source>在平面与剖面分屏视图中打开指定地震剖面对象</source>
+        <translation>Open the specified seismic section object in a map and section split view</translation>
+    </message>
+    <message>
+        <source>定位已打开地震剖面</source>
+        <translation>Focus Open Seismic Section Tab</translation>
+    </message>
+    <message>
+        <source>切换到已打开的地震剖面页签</source>
+        <translation>Switch to the already open seismic section tab</translation>
+    </message>
+    <message>
+        <source>打开连井剖面页签</source>
+        <translation>Open Well Section Tab</translation>
+    </message>
+    <message>
+        <source>在独立页签中打开指定连井剖面视图</source>
+        <translation>Open the specified well section view in its own tab</translation>
+    </message>
+    <message>
+        <source>定位已打开连井剖面</source>
+        <translation>Focus Open Well Section Tab</translation>
+    </message>
+    <message>
+        <source>切换到已打开的连井剖面页签</source>
+        <translation>Switch to the already open well section tab</translation>
+    </message>
+    <message>
+        <source>投影剖面到三维</source>
+        <translation>Project Section to 3D</translation>
+    </message>
+    <message>
+        <source>将指定地震剖面对象投影到三维地震视口</source>
+        <translation>Project the specified seismic section object into the 3D seismic viewport</translation>
+    </message>
+    <message>
+        <source>设为当前剖面</source>
+        <translation>Set Active Section</translation>
+    </message>
+    <message>
+        <source>切换当前激活的地震剖面对象</source>
+        <translation>Switch the currently active seismic section object</translation>
+    </message>
+    <message>
+        <source>导出剖面 GeoJSON/CSV</source>
+        <translation>Export Section GeoJSON/CSV</translation>
+    </message>
+    <message>
+        <source>导出地震剖面测线与标注点为 GeoJSON 或 CSV</source>
+        <translation>Export seismic section lines and point markers as GeoJSON or CSV</translation>
+    </message>
+    <message>
+        <source>导出剖面展示图</source>
+        <translation>Export Section Presentation</translation>
+    </message>
+    <message>
+        <source>导出带标注的地震剖面展示图</source>
+        <translation>Export an annotated seismic section presentation image</translation>
+    </message>
+    <message>
+        <source>标注点关联为证据</source>
+        <translation>Link Marker as Evidence</translation>
+    </message>
+    <message>
+        <source>将剖面标注点登记为地质解释证据</source>
+        <translation>Register a seismic section marker as geological interpretation evidence</translation>
+    </message>
+    <message>
+        <source>发布剖面 GIS 图层</source>
+        <translation>Publish Section GIS Layer</translation>
+    </message>
+    <message>
+        <source>将地震剖面对象及标注发布为 GIS 图层</source>
+        <translation>Publish seismic section objects and markers as GIS layers</translation>
+    </message>
+    <message>
+        <source>从剖面标注添加源汇</source>
+        <translation>Add Source/Sink from Section Marker</translation>
+    </message>
+    <message>
+        <source>以剖面标注点创建或关联源汇要素</source>
+        <translation>Create or link a source/sink feature from a seismic section marker</translation>
+    </message>
+    <message>
+        <source>跳转到源汇来源</source>
+        <translation>Jump to Source/Sink Origin</translation>
+    </message>
+    <message>
+        <source>从源汇要素跳回其来源剖面与标注位置</source>
+        <translation>Jump back from a source/sink feature to its origin section and marker</translation>
+    </message>
+    <message>
+        <source>对齐源汇来源位置</source>
+        <translation>Realign Source/Sink Origin</translation>
+    </message>
+    <message>
+        <source>按来源剖面标注点重新对齐源汇位置</source>
+        <translation>Realign the source/sink position to its origin seismic section marker</translation>
+    </message>
     <message>
         <source>分割要素</source>
         <translation>Split Feature</translation>

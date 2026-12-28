@@ -20,6 +20,9 @@
 #include "ui/workspace/openviewspanel.h"
 #include "ui/workspace/viewoutlinehost.h"
 #include "ui/layers/layertreepanel.h"
+#include "ui/layers/layerpropertiesdialog.h"
+#include "ui/shortcuts/shortcutcatalog.h"
+#include <QAction>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -31,6 +34,7 @@
 #include "uienv_internal.h"
 #include "dialogs/projectmapsettingsdialog.h"
 #include "datapreview/datapreviewtabs.h"
+#include "pages/datalist.h"
 #include "pages/pageshared.h"
 #include "paleotheme.h"
 #include "subintervalselectorbar.h"
@@ -40,6 +44,8 @@
 #include "../workflow/workspace/workspacesessionservice.h"
 #include "../linkage/selectioncontext.h"
 #include "../qgis/qgiscanvascontroller.h"
+#include "../qgis/qgisnativelayerops.h"
+#include <memory>
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/onlinebasemap.h"
 
@@ -201,6 +207,26 @@ void PaleoMainWindow::bindProjectCommands()
                 const QString why = needProject();
                 return why.isEmpty() && isProjectReadOnly() ? tr("工程处于只读模式") : why;
               });
+  const auto needWritable = [this, needProject]() -> QString {
+    const QString why = needProject();
+    return why.isEmpty() && isProjectReadOnly() ? tr("工程处于只读模式") : why;
+  };
+  bindCommand(QStringLiteral("compose.editPaleomap"),
+              [this](const QVariantMap &p) {
+                (void)openPaleogeographicMapForEditing(p.value(QStringLiteral("assetId")).toString());
+              },
+              needWritable);
+  bindCommand(QStringLiteral("compose.overlayLayer"),
+              [this](const QVariantMap &) { openReferenceOverlayDialog(); },
+              needProject);
+  bindCommand(QStringLiteral("compose.splitMap2D"),
+              [this](const QVariantMap &p) {
+                openSplitMap2DView(p.value(QStringLiteral("title")).toString());
+              },
+              needProject);
+  bindCommand(QStringLiteral("compose.splitReferenceView"),
+              [this](const QVariantMap &) { openReferenceSplitPicker(); },
+              needProject);
   bindCommand(QStringLiteral("project.mapSettings"), [this](const QVariantMap &) {
     if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
       return;
@@ -353,8 +379,29 @@ private:
   int m_margin = 8;
 };
 
+void styleMapCornerPill(QToolButton *btn) {
+  if (!btn)
+    return;
+  btn->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
+  btn->setIconSize(QSize(14, 14));
+  PaleoTheme::applyThemedStyleSheet(btn, [] {
+    const auto &t = PaleoTheme::tokens();
+    return PaleoTheme::metricStyleSheet(QStringLiteral(
+               "QToolButton { background: %1; color: %2; border: 1px solid %3;"
+               " border-radius: {rounded.sm}px; font-size: {typography.label}pt;"
+               " padding: {spacing.xs}px {spacing.sm}px; min-height: 0; }"
+               "QToolButton:hover { background: %4; }"
+               "QToolButton:checked { background: %5; color: %6; border-color: %5; }"))
+        .arg(t.surface.name().toUpper(), t.text.name().toUpper(), t.border.name().toUpper(),
+             t.surfaceAltRaised.name().toUpper(), t.primary.name().toUpper(),
+             t.onPrimary.name().toUpper());
+  });
+}
+
 void installMainMapLayerDrawer(QWidget *canvasPane, QWidget *canvas,
-                               LayerTreePanel *layerPanel) {
+                               LayerTreePanel *layerPanel,
+                               LayerPropertiesDialog *layerProps,
+                               const std::function<void()> &onDrawSection) {
   if (!canvasPane || !layerPanel || canvasPane->findChild<QWidget *>(QStringLiteral("mainMapLayerDrawer")))
     return;
   auto *lay = qobject_cast<QVBoxLayout *>(canvasPane->layout());
@@ -391,6 +438,12 @@ void installMainMapLayerDrawer(QWidget *canvasPane, QWidget *canvas,
   titleFont.setWeight(QFont::DemiBold);
   title->setFont(titleFont);
   hl->addWidget(title, 1);
+  auto *drawerStyleBtn = new QToolButton(hdr);
+  drawerStyleBtn->setObjectName(QStringLiteral("mainMapDrawerStyleBtn"));
+  drawerStyleBtn->setAutoRaise(true);
+  drawerStyleBtn->setText(PaleoMainWindow::tr("样式"));
+  drawerStyleBtn->setToolTip(PaleoMainWindow::tr("展开或收起实时图层样式面板 (F7)"));
+  hl->addWidget(drawerStyleBtn);
   auto *collapseBtn = new QToolButton(hdr);
   collapseBtn->setObjectName(QStringLiteral("mainMapLayersCollapseBtn"));
   collapseBtn->setAutoRaise(true);
@@ -404,35 +457,118 @@ void installMainMapLayerDrawer(QWidget *canvasPane, QWidget *canvas,
   layerPanel->show();
   drawer->setVisible(false);
 
+  auto *msgBar = QgisNativeLayerOps::attachCanvasMessageBar(
+      canvas, QStringLiteral("mainMapMessageBar"));
+  if (layerProps && msgBar)
+    layerProps->setMessageBar(msgBar);
+
+  auto *styleDrawer = new QWidget(splitter);
+  styleDrawer->setObjectName(QStringLiteral("mainMapStyleDrawer"));
+  styleDrawer->setMinimumWidth(260);
+  styleDrawer->setMaximumWidth(420);
+  PaleoTheme::styleSurfaceContainer(styleDrawer, PaleoTheme::SurfaceRole::Surface);
+  auto *sl = new QVBoxLayout(styleDrawer);
+  sl->setContentsMargins(0, 0, 0, 0);
+  sl->setSpacing(0);
+  auto closeStyleFn = std::make_shared<std::function<void()>>();
+  auto *liveStyling = QgisNativeLayerOps::createLiveLayerStylingWidget(
+      styleDrawer, canvas, layerPanel->treeViewWidget(), msgBar,
+      QStringLiteral("mainMapLiveStylingWidget"), true,
+      [layerProps](const QString &layerId) {
+        if (layerProps)
+          layerProps->openLayerProperties(layerId);
+      },
+      [closeStyleFn] {
+        if (closeStyleFn && *closeStyleFn)
+          (*closeStyleFn)();
+      });
+  sl->addWidget(liveStyling, 1);
+  styleDrawer->setVisible(false);
+
   splitter->addWidget(drawer);
   if (mapContent) {
     mapContent->setParent(splitter);
     splitter->addWidget(mapContent);
   }
+  splitter->addWidget(styleDrawer);
   splitter->setStretchFactor(0, 0);
   splitter->setStretchFactor(1, 1);
-  splitter->setSizes({220, 900});
+  splitter->setStretchFactor(2, 0);
+  splitter->setSizes({220, 900, 300});
   lay->addWidget(splitter, 1);
 
   if (canvas) {
-    auto *toggleBtn = new QToolButton(canvas);
+    auto *corner = new QWidget(canvas);
+    corner->setObjectName(QStringLiteral("mainMapCornerActions"));
+    corner->setAttribute(Qt::WA_TranslucentBackground);
+    auto *cl = new QHBoxLayout(corner);
+    cl->setContentsMargins(0, 0, 0, 0);
+    cl->setSpacing(t.spacingXs);
+
+    auto *drawBtn = new QToolButton(corner);
+    drawBtn->setObjectName(QStringLiteral("mainMapDrawSectionBtn"));
+    drawBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionAddPolyline.svg")));
+    drawBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    drawBtn->setText(PaleoMainWindow::tr("绘制剖面"));
+    drawBtn->setToolTip(PaleoMainWindow::tr("在平面图上绘制地震剖面（左键选点自动吸附井口，右键/双击完成，Esc 取消）"));
+    drawBtn->setCheckable(true);
+    drawBtn->setAutoRaise(false);
+    styleMapCornerPill(drawBtn);
+    if (onDrawSection)
+      QObject::connect(drawBtn, &QToolButton::clicked, canvas, [onDrawSection] { onDrawSection(); });
+    cl->addWidget(drawBtn);
+
+    auto *styleBtn = new QToolButton(corner);
+    styleBtn->setObjectName(QStringLiteral("mainMapStyleToggleBtn"));
+    styleBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionStyleManager.svg")));
+    styleBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    styleBtn->setText(PaleoMainWindow::tr("样式"));
+    styleBtn->setToolTip(PaleoMainWindow::tr("展开或收起实时图层样式面板 (F7)"));
+    styleBtn->setCheckable(true);
+    styleBtn->setAutoRaise(false);
+    styleMapCornerPill(styleBtn);
+    cl->addWidget(styleBtn);
+
+    auto *toggleBtn = new QToolButton(corner);
     toggleBtn->setObjectName(QStringLiteral("mainMapLayersToggleBtn"));
     toggleBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionShowAllLayers.svg")));
     toggleBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     toggleBtn->setToolTip(PaleoMainWindow::tr("展开主地图的图层列表"));
     toggleBtn->setAutoRaise(false);
-    auto *anchor = new CornerButtonAnchor(canvas, toggleBtn, t.spacingSm);
     toggleBtn->setText(PaleoMainWindow::tr("图层"));
-    anchor->reposition();
+    styleMapCornerPill(toggleBtn);
+    cl->addWidget(toggleBtn);
+
+    auto *anchor = new CornerButtonAnchor(canvas, corner, t.spacingSm);
     const auto setOpen = [drawer, toggleBtn, anchor](bool open) {
       drawer->setVisible(open);
       toggleBtn->setVisible(!open);
-      if (!open)
-        anchor->reposition();
+      anchor->reposition();
     };
+    const auto setStyleOpen = [styleDrawer, styleBtn, anchor](bool open) {
+      styleDrawer->setVisible(open);
+      if (styleBtn) {
+        QSignalBlocker b(styleBtn);
+        styleBtn->setChecked(open);
+      }
+      anchor->reposition();
+    };
+    *closeStyleFn = [setStyleOpen] { setStyleOpen(false); };
     QObject::connect(toggleBtn, &QToolButton::clicked, drawer, [setOpen] { setOpen(true); });
     QObject::connect(collapseBtn, &QToolButton::clicked, drawer, [setOpen] { setOpen(false); });
+    QObject::connect(styleBtn, &QToolButton::toggled, styleDrawer, setStyleOpen);
+    QObject::connect(drawerStyleBtn, &QToolButton::clicked, styleDrawer,
+                     [styleDrawer, setStyleOpen] { setStyleOpen(styleDrawer->isHidden()); });
+    QObject::connect(layerPanel, &LayerTreePanel::liveStylingRequested,
+                     styleDrawer, [setStyleOpen] { setStyleOpen(true); });
+    auto *styleAct = new QAction(PaleoMainWindow::tr("实时图层样式面板"), canvasPane);
+    styleAct->setObjectName(QStringLiteral("mainMapLiveStylingAction"));
+    paleo::shortcuts::bindAction(QStringLiteral("layers.liveStyling"), styleAct);
+    QObject::connect(styleAct, &QAction::triggered, styleDrawer,
+                     [styleDrawer, setStyleOpen] { setStyleOpen(styleDrawer->isHidden()); });
+    canvasPane->addAction(styleAct);
     setOpen(false);
+    setStyleOpen(false);
   }
 }
 
@@ -491,8 +627,13 @@ void PaleoMainWindow::installWorkbenchShellChrome()
   }
   if (m_layerPanel && m_workspaceStack) {
     QWidget *canvasPane = m_workspaceStack->findChild<QWidget *>(QStringLiteral("canvasPane"));
-    installMainMapLayerDrawer(canvasPane, m_canvasCtl ? m_canvasCtl->canvasWidget() : nullptr,
-                              m_layerPanel);
+    installMainMapLayerDrawer(
+        canvasPane, m_canvasCtl ? m_canvasCtl->canvasWidget() : nullptr,
+        m_layerPanel, m_layerProps,
+        [this] {
+          if (auto *d = commandDispatcher())
+            d->trigger(QStringLiteral("map.drawSeismicSection"), d->currentContext());
+        });
   }
   if (m_inspectorPanel) {
     detachFromDock(m_inspectorPanel);
@@ -555,6 +696,8 @@ void PaleoMainWindow::installWorkbenchShellChrome()
                 mod == QLatin1String("seismic") ? QStringLiteral("compose") : mod;
             showPage(hostPage);
             m_workbenchShell->selectModule(mod);
+            if (auto *dl = m_dataListHost ? m_dataListHost->findChild<DataListPanel *>() : nullptr)
+              dl->focusModuleCategory(mod);
           });
   connect(m_workbenchShell, &paleo::chrome::WorkbenchShell::tasksCenterRequested, this,
           [this] { openTaskCenter(); });

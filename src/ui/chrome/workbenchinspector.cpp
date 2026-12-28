@@ -20,7 +20,7 @@
 namespace paleo::chrome {
 namespace {
 
-constexpr int kDefaultWidth = 320;
+constexpr int kMinWidth = 240;
 constexpr int kHeaderHeight = 32;
 constexpr int kTaskRowHeight = 28;
 constexpr int kIconPx = 16;
@@ -56,7 +56,7 @@ void replaceSingleChild(QVBoxLayout *lay, QPointer<QWidget> &slot, QWidget *next
 WorkbenchInspector::WorkbenchInspector(QWidget *parent) : ChromePanel(Surface::Surface, parent) {
   setObjectName(QStringLiteral("workbenchInspector"));
   setBorderEdges(Qt::LeftEdge);
-  setMinimumWidth(kDefaultWidth);
+  setMinimumWidth(kMinWidth);
 
   const auto &t = PaleoTheme::tokens();
   auto *root = new QVBoxLayout(this);
@@ -287,6 +287,14 @@ void WorkbenchInspector::setActiveModule(const QString &moduleId) {
   m_activeModule = m_taskPages.contains(target) ? target : QStringLiteral("data");
   if (m_taskStack)
     m_taskStack->setCurrentIndex(moduleIndex(m_activeModule));
+  if (m_titleLabel) {
+    QString prefix = tr("数据");
+    if (m_activeModule == QLatin1String("correlation")) prefix = tr("地层");
+    else if (m_activeModule == QLatin1String("predict")) prefix = tr("单井");
+    else if (m_activeModule == QLatin1String("seismic")) prefix = tr("地震");
+    else if (m_activeModule == QLatin1String("compose")) prefix = tr("编图");
+    m_titleLabel->setText(tr("%1 · 检查器").arg(prefix));
+  }
 }
 
 void WorkbenchInspector::applyTaskItemState(QListWidgetItem *item) {

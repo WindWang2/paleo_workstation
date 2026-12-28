@@ -21,11 +21,16 @@
 namespace paleo::chrome {
 namespace {
 
-constexpr int kSidebarDefaultWidth = 240;
+constexpr int kSidebarDefaultWidth = 264;
+constexpr int kSidebarMinWidth = 180;
+constexpr int kSidebarMaxWidth = 640;
 constexpr int kInspectorDefaultWidth = 320;
-constexpr int kCenterDefaultWidth = 880;
+constexpr int kInspectorMinWidth = 240;
+constexpr int kInspectorMaxWidth = 680;
+constexpr int kCenterDefaultWidth = 856;
 constexpr int kCenterDefaultHeight = 640;
 constexpr int kBottomDefaultHeight = 180;
+constexpr int kMainSplitHandleWidth = 6;
 
 } // namespace
 
@@ -61,7 +66,14 @@ WorkbenchShell::WorkbenchShell(QWidget *hostWindow, QWidget *parent)
   m_hSplit = new QSplitter(Qt::Horizontal, this);
   m_hSplit->setObjectName(QStringLiteral("workbenchMainSplitter"));
   m_hSplit->setChildrenCollapsible(false);
-  m_hSplit->setHandleWidth(t.spacingXs);
+  m_hSplit->setHandleWidth(kMainSplitHandleWidth);
+  PaleoTheme::applyThemedStyleSheet(m_hSplit, [] {
+    const auto &tk = PaleoTheme::tokens();
+    return QStringLiteral(
+               "QSplitter#workbenchMainSplitter::handle { background: transparent; }"
+               "QSplitter#workbenchMainSplitter::handle:hover { background: %1; }")
+        .arg(tk.primary.name());
+  });
 
   m_sidebar = new WorkbenchSidebar(m_hSplit);
   m_hSplit->addWidget(m_sidebar);
@@ -117,7 +129,24 @@ WorkbenchShell::WorkbenchShell(QWidget *hostWindow, QWidget *parent)
   m_hSplit->setStretchFactor(0, 0);
   m_hSplit->setStretchFactor(1, 1);
   m_hSplit->setStretchFactor(2, 0);
-  m_hSplit->setSizes({kSidebarDefaultWidth, kCenterDefaultWidth, kInspectorDefaultWidth});
+  QSettings splitCfg(QStringLiteral("paleo"), QStringLiteral("paleo"));
+  const int savedSide = splitCfg.contains(QStringLiteral("workbench/sidebarWidth"))
+                            ? qBound(kSidebarMinWidth, splitCfg.value(QStringLiteral("workbench/sidebarWidth")).toInt(), kSidebarMaxWidth)
+                            : kSidebarDefaultWidth;
+  const int savedInsp = splitCfg.contains(QStringLiteral("workbench/inspectorWidth"))
+                            ? qBound(kInspectorMinWidth, splitCfg.value(QStringLiteral("workbench/inspectorWidth")).toInt(), kInspectorMaxWidth)
+                            : kInspectorDefaultWidth;
+  m_hSplit->setSizes({savedSide, kCenterDefaultWidth, savedInsp});
+  connect(m_hSplit, &QSplitter::splitterMoved, this, [this](int, int) {
+    if (!m_hSplit) return;
+    const auto sz = m_hSplit->sizes();
+    if (sz.size() < 3) return;
+    QSettings cfg(QStringLiteral("paleo"), QStringLiteral("paleo"));
+    if (m_sidebar && !m_sidebar->isHidden() && sz[0] >= kSidebarMinWidth)
+      cfg.setValue(QStringLiteral("workbench/sidebarWidth"), qBound(kSidebarMinWidth, sz[0], kSidebarMaxWidth));
+    if (m_inspector && !m_inspector->isHidden() && sz[2] >= kInspectorMinWidth)
+      cfg.setValue(QStringLiteral("workbench/inspectorWidth"), qBound(kInspectorMinWidth, sz[2], kInspectorMaxWidth));
+  });
 
   body->addWidget(m_hSplit, 1);
   root->addLayout(body, 1);
@@ -304,6 +333,7 @@ void WorkbenchShell::syncCommandStates(const WorkbenchCommandBridge &bridge) {
 
 void WorkbenchShell::selectModule(const QString &moduleId) {
   m_activityBar->setActiveModule(moduleId);
+  m_titleBar->setActiveModule(moduleId);
   m_sidebar->setActiveModule(moduleId);
   m_inspector->setActiveModule(moduleId);
   if (moduleId == QLatin1String("data") && !m_startupMode && !m_focusMode)

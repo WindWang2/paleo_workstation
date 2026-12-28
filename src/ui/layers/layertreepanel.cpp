@@ -2,6 +2,7 @@
 #include "layertreepanel.h"
 #include "layertreeitembar.h"
 #include "../../qgis/qgisauxiliarylayerhelper.h"
+#include "../../qgis/qgisnativelayerops.h"
 
 #include "../paleoemptystate.h"
 #include "../paleoicons.h"
@@ -65,9 +66,8 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
   // DESIGN.md：面板 surface 底（palette 活体注册，随主题重算）；正文 9pt
   //（pointSize 跟随系统缩放）。
   PaleoTheme::styleSurfaceContainer(this, PaleoTheme::SurfaceRole::Surface);
-  QFont base = font();
-  base.setPointSizeF(PaleoTheme::tokens().bodyPt);
-  setFont(base);
+  QFont base = font(); base.setPointSizeF(PaleoTheme::tokens().bodyPt); setFont(base);
+  if (m_canvas) connect(m_canvas, &QObject::destroyed, this, [this] { m_canvas = nullptr; });
 
   connect(qGuiApp, &QGuiApplication::paletteChanged, this, [this] {
     if (m_view) QgisLayerOrganizer::syncColorRampLegendTextColor(m_view->layerTreeModel(), PaleoTheme::tokens().text);
@@ -80,21 +80,12 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
     model->setFlag(QgsLayerTreeModel::AllowNodeReorder);
     model->setFlag(QgsLayerTreeModel::AllowNodeRename);
     model->setFlag(QgsLayerTreeModel::AllowNodeChangeVisibility);
-    // 模型默认行为即显示图例（ShowLegend 默认开，ShowLegendAsTree 相关默认
-    // 不动）；新增图层的 legend 展开由 expandNewLayerNodes 兜底。
+    model->setFlag(QgsLayerTreeModel::AllowLegendChangeState);
     m_view->setModel(model);
-    // 自定义绘制序生效时画布完全忽略树序——而拖拽 InternalMove 走 mime
-    // 克隆（QgsLayerTreeModel::dropMimeData → insertChildNodes + 源
-    // removeChildren），不经 moveCurrentNode；此处收集插入子树的图层，
-    // 排队到事务落地（源节点移除完毕）后按终态树序回填 customLayerOrder。
-    // 工具条挪组/跨组拖拽同被覆盖；「显示预测点位」特意置顶的条目因
-    // slotIntoCustomOrder 的定点插入语义不被打平。
     connect(model, &QAbstractItemModel::rowsInserted, this,
             [this](const QModelIndex &parent, int first, int last) {
               queueCustomOrderSync(parent, first, last);
             });
-    // 勾选已有节点不触发 rowsInserted。旧工程或其它操作保留的自定义
-    // 绘制序仍可能把图件压到不透明栅格之下；用户再次勾选时按树位补齐。
     connect(m_project->layerTreeRoot(), &QgsLayerTreeNode::visibilityChanged, this,
             [this](QgsLayerTreeNode *node) {
       if (!node || !node->isVisible()) return;
@@ -139,9 +130,20 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
   connect(m_itemBar, &LayerTreeItemBar::pinCompanionRequested, this, &LayerTreePanel::pinCompanionLayerRequested);
 
   buildContextMenu();
+  connect(m_view, &QAbstractItemView::doubleClicked, this, [this](const QModelIndex &idx) {
+    if (QgsMapLayer *layer = QgisNativeLayerOps::layerForTreeIndex(m_view, idx)) {
+      const QString paleoId = layer->customProperty(QStringLiteral("paleoLayerId")).toString();
+      emit propertiesRequested(paleoId.isEmpty() ? layer->id() : paleoId);
+    }
+  });
   connect(m_view, &QWidget::customContextMenuRequested, this, [this](const QPoint &p) {
-    updatePaleoActionStates(); // 弹出前按当前选中刷新 Paleo 项可用态
+    updatePaleoActionStates();
+    refreshNativeMenuActions();
     m_menu->popup(m_view->viewport()->mapToGlobal(p));
+  });
+  connect(m_menu, &QMenu::aboutToShow, this, [this] {
+    updatePaleoActionStates();
+    refreshNativeMenuActions();
   });
   m_view->setContextMenuPolicy(Qt::CustomContextMenu);
   if (m_view->selectionModel())
@@ -205,6 +207,7 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
 }
 
 QgsLayerTreeView *LayerTreePanel::treeView() const { return m_view; }
+QWidget *LayerTreePanel::treeViewWidget() const { return m_view; }
 
 QgsLayerTreeModel *LayerTreePanel::layerTreeModel() const { return m_view->layerTreeModel(); }
 
@@ -462,7 +465,6 @@ void LayerTreePanel::buildContextMenu()
   });
   m_menu->addAction(m_openPageAction);
 
-  // goal/time-depth-velocity：时间域层位 → 深度域（意图信号，编排在壳外）。
   m_depthConvertAction = new QAction(tr("转换为深度域…"), m_menu);
   m_depthConvertAction->setObjectName(QStringLiteral("layerTreeDepthConvertAction"));
   connect(m_depthConvertAction, &QAction::triggered, this, [this]() {
@@ -472,10 +474,28 @@ void LayerTreePanel::buildContextMenu()
     const QString paleoId =
         layer->customProperty(QStringLiteral("paleoLayerId")).toString();
     if (!paleoId.startsWith(QStringLiteral("horizon.")))
-      return; // 仅时间域层位（守卫与可用态同口径）
+      return;
     emit depthConversionRequested(paleoId);
   });
   m_menu->addAction(m_depthConvertAction);
+}
+
+void LayerTreePanel::refreshNativeMenuActions()
+{
+  if (!m_menu)
+    return;
+  for (QAction *a : std::as_const(m_nativeMenuActions))
+  {
+    m_menu->removeAction(a);
+    if (QMenu *sub = a->menu())
+      sub->deleteLater();
+    a->deleteLater();
+  }
+  m_nativeMenuActions.clear();
+  m_nativeMenuActions = QgisNativeLayerOps::populateNativeLayerActions(
+      m_menu, m_view, m_canvas, m_project, this, true, false,
+      [this](const QString &msg) { emit layerActionFeedback(msg); },
+      [this] { emit liveStylingRequested(); });
 }
 
 int LayerTreePanel::currentNodeIndex(int *siblingCount) const
@@ -692,25 +712,9 @@ void LayerTreePanel::duplicateCurrentLayer()
   QgsMapLayer *layer = model ? m_view->currentLayer() : nullptr;
   if (!layer || !m_project)
     return;
-
-  QgsMapLayer *dup = layer->clone();
-  if (!dup) return;
-  dup->setName(layer->name() + tr(" 副本"));
-  // 副本不再是 manifest 管辖层：清空 paleoLayerId 自定义属性，
-  // 防 decl 回查（属性/indicator/组映射）把副本当原层双匹配。
-  dup->removeCustomProperty(QStringLiteral("paleoLayerId"));
-
-  // 不进 legend（addToLegend=false）：手动建节点插回原层同一父组（树根则根）。
-  m_project->addMapLayer(dup, false);
-  QgsLayerTree *root = model->rootGroup();
-  QgsLayerTreeGroup *parent = root;
-  if (QgsLayerTreeLayer *origNode = root->findLayer(layer->id()))
-    if (QgsLayerTreeNode *p = origNode->parent())
-      if (QgsLayerTree::isGroup(p))
-        parent = QgsLayerTree::toGroup(p);
-  parent->insertChildNode(-1, new QgsLayerTreeLayer(dup));
-  m_view->setCurrentLayer(dup);
-  // addToLegend=false 直加不触发 legendLayersAdded——手动补一次空态/indicator。
+  QgsMapLayer *dup = QgisNativeLayerOps::duplicateLayer(m_project, m_view, layer);
+  if (!dup)
+    return;
   updateEmptyState();
   refreshIndicators();
 }

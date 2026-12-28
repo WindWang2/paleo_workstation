@@ -3,8 +3,16 @@
 
 #include "ui/docking/shellwidgetregistry.h"
 
+#include <QApplication>
 #include <QDataStream>
+#include "ui/paleotheme.h"
+#include <QEvent>
 #include <QIODevice>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QMenu>
+#include <QMouseEvent>
+#include <QScopedValueRollback>
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QTabBar>
@@ -12,6 +20,162 @@
 namespace {
 constexpr quint32 kDockLayoutMagic = 0x50444C33u; // "PDL3"
 constexpr quint32 kDockLayoutVersion = 1u;
+
+struct DropZone {
+  enum class Kind { None, Left, Right, Top, Bottom, Center, Float };
+  Kind kind = Kind::None;
+  QRect globalRect;
+  QString label;
+};
+
+DropZone computeDropZone(paleo::docking::DockHost *host, const QPoint &globalPos, bool inDockHost)
+{
+  if (!host)
+    return {};
+  const QRect hostRect(host->mapToGlobal(QPoint(0, 0)), host->size());
+  if (!hostRect.isValid() || !hostRect.contains(globalPos)) {
+    return {DropZone::Kind::Float,
+            QRect(globalPos - QPoint(80, 22), QSize(160, 44)),
+            WorkspaceDockDocuments::tr("移至独立窗口")};
+  }
+  const double rx = double(globalPos.x() - hostRect.x()) / qMax(1, hostRect.width());
+  const double ry = double(globalPos.y() - hostRect.y()) / qMax(1, hostRect.height());
+  const int hw = hostRect.width() / 2;
+  const int hh = hostRect.height() / 2;
+  if (rx >= 0.65)
+    return {DropZone::Kind::Right, QRect(hostRect.x() + hw, hostRect.y(), hw, hostRect.height()),
+            WorkspaceDockDocuments::tr("向右分屏")};
+  if (rx <= 0.35)
+    return {DropZone::Kind::Left, QRect(hostRect.x(), hostRect.y(), hw, hostRect.height()),
+            WorkspaceDockDocuments::tr("向左分屏")};
+  if (ry >= 0.65)
+    return {DropZone::Kind::Bottom, QRect(hostRect.x(), hostRect.y() + hh, hostRect.width(), hh),
+            WorkspaceDockDocuments::tr("向下分屏")};
+  if (ry <= 0.25)
+    return {DropZone::Kind::Top, QRect(hostRect.x(), hostRect.y(), hostRect.width(), hh),
+            WorkspaceDockDocuments::tr("向上分屏")};
+  if (inDockHost) {
+    return {DropZone::Kind::Center, hostRect.adjusted(24, 24, -24, -24),
+            WorkspaceDockDocuments::tr("停回标签栏")};
+  }
+  return {};
+}
+
+class TabBarDockDragFilter final : public QObject {
+public:
+  TabBarDockDragFilter(WorkspaceDockDocuments *docs, QTabBar *tabs)
+      : QObject(tabs), m_docs(docs), m_tabs(tabs) {}
+
+protected:
+  bool eventFilter(QObject *watched, QEvent *ev) override
+  {
+    if (watched != m_tabs || !m_docs || !m_docs->dockHost())
+      return false;
+    if (ev->type() == QEvent::MouseButtonPress) {
+      auto *me = static_cast<QMouseEvent *>(ev);
+      if (me->button() == Qt::LeftButton) {
+        const int idx = m_tabs->tabAt(me->position().toPoint());
+        const QString id = idx >= 0 ? tabKey(idx) : QString();
+        m_pressDocId = id;
+        m_pressGlobal = me->globalPosition().toPoint();
+        m_dragging = false;
+      }
+      return false;
+    }
+    if (ev->type() == QEvent::MouseMove) {
+      auto *me = static_cast<QMouseEvent *>(ev);
+      if (m_pressDocId.isEmpty() || !(me->buttons() & Qt::LeftButton))
+        return false;
+      const QPoint gp = me->globalPosition().toPoint();
+      const QRect barZone = m_tabs->rect().adjusted(0, -10, 0, 14);
+      if (!m_dragging) {
+        const bool leftBar = !barZone.contains(me->position().toPoint());
+        const bool farVert = qAbs(gp.y() - m_pressGlobal.y()) >= 18;
+        if (!leftBar && !farVert)
+          return false;
+        m_dragging = true;
+      }
+      updateOverlay(gp);
+      return true;
+    }
+    if (ev->type() == QEvent::MouseButtonRelease && m_dragging) {
+      auto *me = static_cast<QMouseEvent *>(ev);
+      const QString docId = m_pressDocId;
+      const QPoint gp = me->globalPosition().toPoint();
+      cancelDrag();
+      (void)m_docs->handleTabDropAtGlobalPos(docId, gp);
+      return true;
+    }
+    if (ev->type() == QEvent::MouseButtonRelease) {
+      m_pressDocId.clear();
+      return false;
+    }
+    if (ev->type() == QEvent::KeyPress && m_dragging) {
+      if (static_cast<QKeyEvent *>(ev)->key() == Qt::Key_Escape) {
+        cancelDrag();
+        return true;
+      }
+    }
+    if (ev->type() == QEvent::FocusOut && m_dragging)
+      cancelDrag();
+    return false;
+  }
+
+private:
+  QString tabKey(int idx) const
+  {
+    const auto data = m_tabs->tabData(idx).toMap();
+    const QString doc = data.value(QStringLiteral("dockDocument")).toString();
+    return doc.isEmpty() ? data.value(QStringLiteral("document")).toString() : doc;
+  }
+
+  void updateOverlay(const QPoint &globalPos)
+  {
+    const DropZone z = computeDropZone(m_docs->dockHost(), globalPos,
+                                       m_docs->isDocumentInDockHost(m_pressDocId));
+    if (z.kind == DropZone::Kind::None || !z.globalRect.isValid()) {
+      if (m_overlay)
+        m_overlay->hide();
+      return;
+    }
+    if (!m_overlay) {
+      m_overlay = new QLabel();
+      m_overlay->setWindowFlags(Qt::ToolTip | Qt::FramelessWindowHint |
+                                Qt::WindowTransparentForInput);
+      m_overlay->setAttribute(Qt::WA_ShowWithoutActivating);
+      m_overlay->setAlignment(Qt::AlignCenter);
+      PaleoTheme::applyThemedStyleSheet(m_overlay, [] {
+        const auto &t = PaleoTheme::tokens();
+        QColor fill = t.primary;
+        fill.setAlpha(58);
+        return PaleoTheme::metricStyleSheet(
+                   QStringLiteral("QLabel { background: %1; border: 2px solid %2;"
+                                  " border-radius: {rounded.sm}px; color: %3;"
+                                  " font-weight: 600; font-size: {typography.body}pt; }"))
+            .arg(fill.name(QColor::HexArgb), t.primary.name(), t.text.name());
+      });
+    }
+    m_overlay->setText(z.label);
+    m_overlay->setGeometry(z.globalRect);
+    m_overlay->show();
+    m_overlay->raise();
+  }
+
+  void cancelDrag()
+  {
+    m_dragging = false;
+    m_pressDocId.clear();
+    if (m_overlay)
+      m_overlay->hide();
+  }
+
+  QPointer<WorkspaceDockDocuments> m_docs;
+  QPointer<QTabBar> m_tabs;
+  QPointer<QLabel> m_overlay;
+  QString m_pressDocId;
+  QPoint m_pressGlobal;
+  bool m_dragging = false;
+};
 } // namespace
 
 void WorkspaceDockDocuments::setDockHost(paleo::docking::DockHost *host)
@@ -51,6 +215,39 @@ void WorkspaceDockDocuments::setDockHost(paleo::docking::DockHost *host)
           });
   connect(m_dockHost, &paleo::docking::DockHost::viewFloatingChanged, this,
           [this](const QString &, bool) { emit openViewsChanged(); });
+  installTabDragHandler();
+}
+
+void WorkspaceDockDocuments::installTabDragHandler()
+{
+  if (!m_tabs || m_tabDragFilter)
+    return;
+  auto *filter = new TabBarDockDragFilter(this, m_tabs);
+  m_tabs->installEventFilter(filter);
+  m_tabDragFilter = filter;
+}
+
+void WorkspaceDockDocuments::ensureWorkspaceBaseVisible(const QString &movedId)
+{
+  Q_UNUSED(movedId);
+  if (!m_tabs || !m_host.showPage)
+    return;
+  int composeIdx = -1;
+  for (int i = 0; i < m_tabs->count(); ++i) {
+    if (m_tabs->tabData(i).toMap().value(QStringLiteral("surface")).toString() ==
+        QLatin1String("compose")) {
+      composeIdx = i;
+      break;
+    }
+  }
+  if (composeIdx < 0)
+    return;
+  QScopedValueRollback<bool> routing(m_routing, true);
+  {
+    const QSignalBlocker block(m_tabs);
+    m_tabs->setCurrentIndex(composeIdx);
+  }
+  m_host.showPage(QStringLiteral("compose"));
 }
 
 bool WorkspaceDockDocuments::floatDocument(const QString &name, const QRect &globalGeometry)
@@ -73,7 +270,12 @@ bool WorkspaceDockDocuments::floatDocument(const QString &name, const QRect &glo
       return false;
     }
   }
-  return m_dockHost->floatView(name, globalGeometry);
+  const bool ok = m_dockHost->floatView(name, globalGeometry);
+  if (ok) {
+    ensureWorkspaceBaseVisible(name);
+    emit openViewsChanged();
+  }
+  return ok;
 }
 
 bool WorkspaceDockDocuments::splitDocument(const QString &name, paleo::docking::DockSide side)
@@ -89,23 +291,31 @@ bool WorkspaceDockDocuments::splitDocument(const QString &name, paleo::docking::
                                                                : m_dockHost->viewIds().first());
   QWidget *content = it->content.data();
   const QString title = it->baseTitle.isEmpty() ? name : it->baseTitle;
+  bool ok = false;
   if (!it->inDockHost) {
     m_stack->removeWidget(content);
     content->setParent(nullptr);
     content->show();
     it->inDockHost = true;
-    const bool ok = refId.isEmpty()
-                        ? m_dockHost->addView(name, title, content, {}, true, false, true, true)
-                        : m_dockHost->splitNewView(name, title, content, refId, side, {}, true, false);
+    ok = refId.isEmpty()
+             ? m_dockHost->addView(name, title, content, {}, true, false, true, true)
+             : m_dockHost->splitNewView(name, title, content, refId, side, {}, true, false);
     if (!ok) {
       it->inDockHost = false;
       m_stack->addWidget(content);
       return false;
     }
-    return true;
-  }
-  return refId.isEmpty() ? m_dockHost->dockViewToCenter(name)
+  } else {
+    ok = refId.isEmpty() ? m_dockHost->dockViewToCenter(name)
                          : m_dockHost->splitView(name, refId, side);
+  }
+  if (ok) {
+    if (!refId.isEmpty() && side != paleo::docking::DockSide::Center)
+      (void)m_dockHost->setSplitRatio(refId, name, 0.5);
+    ensureWorkspaceBaseVisible(name);
+    emit openViewsChanged();
+  }
+  return ok;
 }
 
 bool WorkspaceDockDocuments::redockDocument(const QString &name)
@@ -126,7 +336,124 @@ bool WorkspaceDockDocuments::redockDocument(const QString &name)
   it->content = content;
   if (m_stack->indexOf(content) < 0)
     m_stack->addWidget(content);
-  return selectAndActivate(indexOf(name));
+  const bool ok = selectAndActivate(indexOf(name));
+  emit openViewsChanged();
+  return ok;
+}
+
+void WorkspaceDockDocuments::redockAllDocuments()
+{
+  redockAllFromHost();
+  emit openViewsChanged();
+}
+
+bool WorkspaceDockDocuments::hasAnyDockedDocuments() const
+{
+  for (auto it = m_documents.cbegin(); it != m_documents.cend(); ++it) {
+    if (it->inDockHost)
+      return true;
+  }
+  return false;
+}
+
+void WorkspaceDockDocuments::setTabContextMenuExtender(
+    std::function<void(const QString &id, QMenu *menu)> extender)
+{
+  m_tabMenuExtender = std::move(extender);
+}
+
+QMenu *WorkspaceDockDocuments::buildTabContextMenu(const QString &id, QWidget *parent)
+{
+  if (!m_dockHost)
+    return nullptr;
+  const bool isDoc = !id.isEmpty() && m_documents.contains(id);
+  const bool anyDocked = hasAnyDockedDocuments();
+  if (!isDoc && !anyDocked)
+    return nullptr;
+
+  auto *menu = new QMenu(parent);
+  if (isDoc) {
+    QAction *splitRight = menu->addAction(tr("向右分屏"));
+    splitRight->setObjectName(QStringLiteral("tabSplitRightAction"));
+    connect(splitRight, &QAction::triggered, this,
+            [this, id] { (void)splitDocument(id, paleo::docking::DockSide::Right); });
+
+    QAction *splitBottom = menu->addAction(tr("向下分屏"));
+    splitBottom->setObjectName(QStringLiteral("tabSplitBottomAction"));
+    connect(splitBottom, &QAction::triggered, this,
+            [this, id] { (void)splitDocument(id, paleo::docking::DockSide::Bottom); });
+
+    QAction *splitLeft = menu->addAction(tr("向左分屏"));
+    splitLeft->setObjectName(QStringLiteral("tabSplitLeftAction"));
+    connect(splitLeft, &QAction::triggered, this,
+            [this, id] { (void)splitDocument(id, paleo::docking::DockSide::Left); });
+
+    menu->addSeparator();
+    const bool docked = isDocumentInDockHost(id);
+    const bool floating = isDocumentFloating(id);
+    if (docked) {
+      QAction *redockAct = menu->addAction(tr("停回标签栏"));
+      redockAct->setObjectName(QStringLiteral("tabRedockAction"));
+      connect(redockAct, &QAction::triggered, this, [this, id] { (void)redockDocument(id); });
+    }
+    if (!floating) {
+      QAction *floatAct = menu->addAction(tr("移至独立窗口"));
+      floatAct->setObjectName(QStringLiteral("tabFloatAction"));
+      connect(floatAct, &QAction::triggered, this, [this, id] { (void)floatDocument(id); });
+    }
+    if (m_tabMenuExtender) {
+      menu->addSeparator();
+      m_tabMenuExtender(id, menu);
+    }
+    if (anyDocked) {
+      menu->addSeparator();
+      QAction *redockAll = menu->addAction(tr("全部合并为标签"));
+      redockAll->setObjectName(QStringLiteral("tabRedockAllAction"));
+      connect(redockAll, &QAction::triggered, this, [this] { redockAllDocuments(); });
+    }
+    menu->addSeparator();
+    QAction *closeAct = menu->addAction(tr("关闭标签"));
+    closeAct->setObjectName(QStringLiteral("tabCloseAction"));
+    connect(closeAct, &QAction::triggered, this, [this, id] { (void)closeDocument(id, true); });
+  } else {
+    QAction *redockAll = menu->addAction(tr("全部合并为标签"));
+    redockAll->setObjectName(QStringLiteral("tabRedockAllAction"));
+    connect(redockAll, &QAction::triggered, this, [this] { redockAllDocuments(); });
+  }
+  return menu;
+}
+
+void WorkspaceDockDocuments::showTabContextMenu(const QString &id, const QPoint &globalPos)
+{
+  QMenu *menu = buildTabContextMenu(id, m_tabs);
+  if (!menu)
+    return;
+  menu->setAttribute(Qt::WA_DeleteOnClose);
+  menu->exec(globalPos);
+}
+
+bool WorkspaceDockDocuments::handleTabDropAtGlobalPos(const QString &name, const QPoint &globalPos)
+{
+  if (!m_dockHost || !m_documents.contains(name))
+    return false;
+  const DropZone z = computeDropZone(m_dockHost, globalPos, isDocumentInDockHost(name));
+  switch (z.kind) {
+  case DropZone::Kind::Float:
+    return floatDocument(name, QRect(globalPos - QPoint(120, 20), QSize(960, 640)));
+  case DropZone::Kind::Right:
+    return splitDocument(name, paleo::docking::DockSide::Right);
+  case DropZone::Kind::Left:
+    return splitDocument(name, paleo::docking::DockSide::Left);
+  case DropZone::Kind::Bottom:
+    return splitDocument(name, paleo::docking::DockSide::Bottom);
+  case DropZone::Kind::Top:
+    return splitDocument(name, paleo::docking::DockSide::Top);
+  case DropZone::Kind::Center:
+    return redockDocument(name);
+  case DropZone::Kind::None:
+    return false;
+  }
+  return false;
 }
 
 bool WorkspaceDockDocuments::isDocumentFloating(const QString &name) const

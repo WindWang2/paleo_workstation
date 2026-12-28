@@ -36,6 +36,8 @@ class PALEO_SHELL_EXPORT LayerPropertiesDialog : public QObject
                           QObject *parent = nullptr);
     ~LayerPropertiesDialog() override;
 
+    void setMessageBar(QWidget *bar);
+
     // Paleo 业务页（只读字段 + 「在数据页查看资产」按钮）；offscreen 测试
     // 通道，openLayerProperties 内部复用。未知 layerId → nullptr——
     // 该 nullptr 契约由 canCreateBusinessPage 收口：openLayerProperties

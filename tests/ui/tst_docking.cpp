@@ -12,6 +12,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMainWindow>
+#include <QMenu>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QStackedWidget>
@@ -412,6 +413,81 @@ private slots:
     QVERIFY(reopened.open);
     QVERIFY(reopened.visible);
     QVERIFY(reopened.generation > gen1);
+  }
+
+  void tabContextMenuSplitFloatAndRedock() {
+    WorkspaceFixture f;
+    f.docs->showSurface(QStringLiteral("compose"), QStringLiteral("compose"),
+                        QStringLiteral("平面"), QStringLiteral("平面"), true);
+    QVERIFY(f.docs->adoptDocument(QStringLiteral("doc:sec"), new QLabel(QStringLiteral("Sec")),
+                                  QStringLiteral("剖面 A-A'"), true));
+
+    std::unique_ptr<QMenu> m1(f.docs->buildTabContextMenu(QStringLiteral("doc:sec"), &f.win));
+    QVERIFY(m1 != nullptr);
+    QAction *sr = m1->findChild<QAction *>(QStringLiteral("tabSplitRightAction"));
+    QAction *fl = m1->findChild<QAction *>(QStringLiteral("tabFloatAction"));
+    QVERIFY(sr && fl);
+    QVERIFY(m1->findChild<QAction *>(QStringLiteral("tabRedockAction")) == nullptr);
+    sr->trigger();
+    QTest::qWait(30);
+    QVERIFY(f.docs->isDocumentInDockHost(QStringLiteral("doc:sec")));
+    QVERIFY(f.docs->hasAnyDockedDocuments());
+
+    std::unique_ptr<QMenu> m2(f.docs->buildTabContextMenu(QStringLiteral("doc:sec"), &f.win));
+    QVERIFY(m2 != nullptr);
+    QAction *rd = m2->findChild<QAction *>(QStringLiteral("tabRedockAction"));
+    QAction *ra = m2->findChild<QAction *>(QStringLiteral("tabRedockAllAction"));
+    QVERIFY(rd && ra);
+    rd->trigger();
+    QTest::qWait(30);
+    QVERIFY(!f.docs->isDocumentInDockHost(QStringLiteral("doc:sec")));
+    QVERIFY(!f.docs->hasAnyDockedDocuments());
+  }
+
+  void splitDocumentPreservesComposeSurface() {
+    WorkspaceFixture f;
+    f.docs->showSurface(QStringLiteral("compose"), QStringLiteral("compose"),
+                        QStringLiteral("平面"), QStringLiteral("平面"), true);
+    f.currentPage = QStringLiteral("seismic");
+    QVERIFY(f.docs->adoptDocument(QStringLiteral("doc:sec"), new QLabel(QStringLiteral("Sec")),
+                                  QStringLiteral("剖面"), true));
+    QVERIFY(f.docs->splitDocument(QStringLiteral("doc:sec"), DockSide::Right));
+    QTest::qWait(30);
+    QCOMPARE(f.currentPage, QStringLiteral("compose"));
+    QVERIFY(f.docs->isDocumentInDockHost(QStringLiteral("doc:sec")));
+    QVERIFY(f.dockHost->viewState(QStringLiteral("doc:sec")).visible);
+  }
+
+  void tabDragDropSplitsAndFloats() {
+    WorkspaceFixture f;
+    f.docs->showSurface(QStringLiteral("compose"), QStringLiteral("compose"),
+                        QStringLiteral("平面"), QStringLiteral("平面"), true);
+    QVERIFY(f.docs->adoptDocument(QStringLiteral("doc:a"), new QLabel(QStringLiteral("A")),
+                                  QStringLiteral("View A"), true));
+    const QPoint origin = f.dockHost->mapToGlobal(QPoint(0, 0));
+    const QSize sz = f.dockHost->size();
+    QVERIFY(sz.width() > 100 && sz.height() > 100);
+
+    QVERIFY(f.docs->handleTabDropAtGlobalPos(
+        QStringLiteral("doc:a"), origin + QPoint(sz.width() * 85 / 100, sz.height() / 2)));
+    QTest::qWait(30);
+    QVERIFY(f.docs->isDocumentInDockHost(QStringLiteral("doc:a")));
+    QVERIFY(!f.docs->isDocumentFloating(QStringLiteral("doc:a")));
+
+    QVERIFY(f.docs->handleTabDropAtGlobalPos(
+        QStringLiteral("doc:a"), origin + QPoint(sz.width() / 2, sz.height() / 2)));
+    QTest::qWait(30);
+    QVERIFY(!f.docs->isDocumentInDockHost(QStringLiteral("doc:a")));
+
+    QVERIFY(f.docs->handleTabDropAtGlobalPos(
+        QStringLiteral("doc:a"), origin + QPoint(-200, -120)));
+    QTest::qWait(30);
+    QVERIFY(f.docs->isDocumentFloating(QStringLiteral("doc:a")));
+
+    f.docs->redockAllDocuments();
+    QTest::qWait(30);
+    QVERIFY(!f.docs->hasAnyDockedDocuments());
+    QVERIFY(!f.docs->isDocumentFloating(QStringLiteral("doc:a")));
   }
 };
 

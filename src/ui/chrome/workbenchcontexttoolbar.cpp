@@ -93,6 +93,55 @@ QIcon channelSwatchIcon(const QColor &color) {
   return QIcon(pm);
 }
 
+QToolButton *addSourceSinkMenuButton(QHash<QString, QAction *> &ssById,
+                                      QHBoxLayout *lay,
+                                      QWidget *parent) {
+  auto addGroup = [&](QMenu *menu, std::initializer_list<const char *> ids) {
+    bool added = false;
+    for (const char *id : ids)
+      if (QAction *a = ssById.take(QLatin1String(id))) { menu->addAction(a); added = true; }
+    return added;
+  };
+  if (ssById.isEmpty())
+    return nullptr;
+  auto *btn = new QToolButton(parent);
+  btn->setObjectName(QStringLiteral("workbenchSourceSinkMenuBtn"));
+  btn->setAutoRaise(true);
+  btn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionCapturePoint.svg")));
+  btn->setIconSize(QSize(kIconPx, kIconPx));
+  btn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  btn->setText(QCoreApplication::translate("WorkbenchContextToolbar", "源汇"));
+  btn->setToolTip(QCoreApplication::translate("WorkbenchContextToolbar", "绘制源/汇、引入地震源点与管理当前层段源汇系统"));
+  btn->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
+  btn->setFixedHeight(kToolBtnSize);
+  btn->setPopupMode(QToolButton::InstantPopup);
+  auto *menu = new QMenu(btn);
+  menu->setObjectName(QStringLiteral("workbenchSourceSinkMenu"));
+  menu->setToolTipsVisible(true);
+  const bool g1 = addGroup(menu, {"compose.sourcesink.drawSource", "compose.sourcesink.drawSink",
+                                  "compose.sourcesink.editAzimuth"});
+  if (g1) menu->addSeparator();
+  const bool g2 = addGroup(menu, {"compose.sourcesink.importFromSeismic",
+                                  "compose.sourcesink.importSinkFromFacies"});
+  if (g2) menu->addSeparator();
+  addGroup(menu, {"compose.sourcesink.new", "compose.sourcesink.open"});
+  for (auto it = ssById.cbegin(); it != ssById.cend(); ++it)
+    menu->addAction(it.value());
+  ssById.clear();
+  btn->setMenu(menu);
+  lay->addWidget(btn);
+  return btn;
+}
+
+QWidget *makeStageHost(const QString &objName, QWidget *parent) {
+  auto *w = new QWidget(parent);
+  w->setObjectName(objName);
+  auto *l = new QHBoxLayout(w);
+  l->setContentsMargins(0, 0, 0, 0);
+  l->setSpacing(PaleoTheme::tokens().spacingXs);
+  return w;
+}
+
 } // namespace
 
 WorkbenchContextToolbar::WorkbenchContextToolbar(QWidget *parent)
@@ -279,6 +328,7 @@ void WorkbenchContextToolbar::rebuildCommands(const WorkbenchCommandBridge &brid
   const auto items = paleo::command::CommandPlacementRegistry::forShellSurface(
       paleo::command::ShellContextToolbar);
   QHash<QString, bool> consumed;
+  buildModuleStageGroups(items, bridge, consumed);
   buildSpatialToolGroup(items, bridge, consumed);
   buildStratigraphyToolGroup(items, bridge, consumed);
 
@@ -301,61 +351,81 @@ void WorkbenchContextToolbar::buildSpatialToolGroup(
     const QVector<paleo::command::CommandPlacement> &items,
     const WorkbenchCommandBridge &bridge,
     QHash<QString, bool> &consumed) {
-  QList<QAction *> constraintActs;
-  QList<QAction *> historyActs;
-  QHash<QString, QAction *> editById;
+  QList<QAction *> navActs, constraintActs, historyActs;
+  QAction *selectAct = nullptr, *attrAct = nullptr, *drawSecAct = nullptr, *editAct = nullptr, *maxAct = nullptr;
+  QHash<QString, QAction *> editById, sourceSinkById;
 
   for (const auto &cp : items) {
     const QString &grp = cp.shellGroup;
     if (grp == QLatin1String("map.nav")) {
       QAction *act = makeCommandAction(cp, bridge, m_mapToolsHost);
-      m_mapToolsLay->addWidget(makeToolBtn(act, m_mapToolsHost));
-      m_actions.append(act);
-      consumed.insert(cp.commandId, true);
+      navActs.append(act); m_actions.append(act); consumed.insert(cp.commandId, true);
+    } else if (cp.commandId.startsWith(QLatin1String("compose.sourcesink."))) {
+      QAction *act = makeCommandAction(cp, bridge, m_mapToolsHost);
+      sourceSinkById.insert(cp.commandId, act);
+      m_actions.append(act); consumed.insert(cp.commandId, true);
     } else if (cp.commandId == QLatin1String("edit.select") ||
                cp.commandId == QLatin1String("edit.mode") ||
                cp.commandId == QLatin1String("map.drawSeismicSection") ||
                cp.commandId == QLatin1String("view.attributeTable") ||
                cp.commandId == QLatin1String("data.preview.maximize")) {
       QAction *act = makeCommandAction(cp, bridge, m_mapToolsHost);
-      const bool withText = cp.commandId == QLatin1String("edit.mode");
-      QToolButton *btn = makeToolBtn(act, m_mapToolsHost, withText);
-      m_mapToolsLay->addWidget(btn);
-      if (cp.commandId == QLatin1String("edit.mode"))
-        m_editModeBtn = btn;
-      if (cp.commandId == QLatin1String("map.drawSeismicSection"))
-        m_seismicSectionBtn = btn;
-      if (cp.commandId == QLatin1String("view.attributeTable"))
-        m_attrTableBtn = btn;
-      if (cp.commandId == QLatin1String("data.preview.maximize"))
-        m_dataMaximizeBtn = btn;
-      m_actions.append(act);
-      consumed.insert(cp.commandId, true);
-    } else if (grp == QLatin1String("task.constraint") ||
-               grp == QLatin1String("constraint.more")) {
+      if (cp.commandId == QLatin1String("edit.select")) selectAct = act;
+      else if (cp.commandId == QLatin1String("view.attributeTable")) attrAct = act;
+      else if (cp.commandId == QLatin1String("map.drawSeismicSection")) drawSecAct = act;
+      else if (cp.commandId == QLatin1String("edit.mode")) editAct = act;
+      else maxAct = act;
+      m_actions.append(act); consumed.insert(cp.commandId, true);
+    } else if (grp == QLatin1String("task.constraint") || grp == QLatin1String("constraint.more")) {
       QAction *act = makeCommandAction(cp, bridge, m_mapToolsHost);
-      constraintActs.append(act);
-      m_actions.append(act);
-      consumed.insert(cp.commandId, true);
+      constraintActs.append(act); m_actions.append(act); consumed.insert(cp.commandId, true);
     } else if (grp == QLatin1String("map.edit.history")) {
       QAction *act = makeCommandAction(cp, bridge, m_mapToolsHost);
-      historyActs.append(act);
-      m_actions.append(act);
-      consumed.insert(cp.commandId, true);
+      historyActs.append(act); m_actions.append(act); consumed.insert(cp.commandId, true);
     } else if (cp.editModeOnly) {
       QAction *act = makeCommandAction(cp, bridge, m_editToolsHost);
-      m_actions.append(act);
-      m_editOnlyActions.append(act);
-      editById.insert(cp.commandId, act);
-      consumed.insert(cp.commandId, true);
+      m_actions.append(act); m_editOnlyActions.append(act);
+      editById.insert(cp.commandId, act); consumed.insert(cp.commandId, true);
     }
   }
 
+  for (QAction *a : navActs) m_mapToolsLay->addWidget(makeToolBtn(a, m_mapToolsHost));
+  if (selectAct) m_mapToolsLay->addWidget(makeToolBtn(selectAct, m_mapToolsHost));
+  if (attrAct) { m_attrTableBtn = makeToolBtn(attrAct, m_mapToolsHost); m_mapToolsLay->addWidget(m_attrTableBtn); }
+  if (drawSecAct || editAct) {
+    m_mapActionDivider = new ChromeDivider(Qt::Vertical, m_mapToolsHost);
+    m_mapToolsLay->addSpacing(PaleoTheme::tokens().spacingXs);
+    m_mapToolsLay->addWidget(m_mapActionDivider);
+    m_mapToolsLay->addSpacing(PaleoTheme::tokens().spacingXs);
+  }
+  if (m_dataStageHost) m_mapToolsLay->addWidget(m_dataStageHost);
+  if (m_predictStageHost) m_mapToolsLay->addWidget(m_predictStageHost);
+  if (m_seismicStageHost) m_mapToolsLay->addWidget(m_seismicStageHost);
+  if (drawSecAct) {
+    m_seismicSectionBtn = makeToolBtn(drawSecAct, m_mapToolsHost, true);
+    m_seismicSectionBtn->setObjectName(QStringLiteral("workbenchDrawSectionBtn"));
+    m_seismicSectionBtn->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
+    m_seismicSectionBtn->setCheckable(true);
+    m_mapToolsLay->addWidget(m_seismicSectionBtn);
+  }
+  m_sourceSinkMenuBtn = addSourceSinkMenuButton(sourceSinkById, m_mapToolsLay, m_mapToolsHost);
+  if (editAct) {
+    m_editModeBtn = makeToolBtn(editAct, m_mapToolsHost, true);
+    m_editModeBtn->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
+    m_mapToolsLay->addWidget(m_editModeBtn);
+  }
+  m_mapMenuDivider = new ChromeDivider(Qt::Vertical, m_mapToolsHost);
+  m_mapToolsLay->addSpacing(PaleoTheme::tokens().spacingXs);
+  m_mapToolsLay->addWidget(m_mapMenuDivider);
+  m_mapToolsLay->addSpacing(PaleoTheme::tokens().spacingXs);
+  if (m_composeChainMenuBtn) m_mapToolsLay->addWidget(m_composeChainMenuBtn);
+  if (m_referenceMenuBtn) m_mapToolsLay->addWidget(m_referenceMenuBtn);
   m_constraintMenuBtn = addCompactMenuButton(tr("约束"), QStringLiteral("workbenchConstraintMenuBtn"),
                                              constraintActs, m_mapToolsLay, m_mapToolsHost);
   if (!historyActs.isEmpty())
     m_historyMenuBtn = addCompactMenuButton(tr("历史"), QStringLiteral("workbenchHistoryMenuBtn"),
                                             historyActs, m_mapToolsLay, m_mapToolsHost);
+  if (maxAct) { m_dataMaximizeBtn = makeToolBtn(maxAct, m_mapToolsHost); m_mapToolsLay->addWidget(m_dataMaximizeBtn); }
 
   auto takeActs = [&editById](std::initializer_list<const char *> ids) {
     QList<QAction *> out;
@@ -455,14 +525,88 @@ void WorkbenchContextToolbar::buildSpatialToolGroup(
   }
   addGroup(tr("相面"), QStringLiteral("workbenchFaciesMenuBtn"),
            takeActs({"edit.faciesOperations", "edit.facies.split",
-                     "edit.facies.paint", "edit.facies.merge"}));
-  addGroup(tr("源汇"), QStringLiteral("workbenchSourceSinkMenuBtn"),
-           takeActs({"compose.sourcesink.drawSource", "compose.sourcesink.drawSink",
-                     "compose.sourcesink.importSinkFromFacies", "compose.sourcesink.editAzimuth"}),
+                     "edit.facies.paint", "edit.facies.merge"}),
            takeActs({"edit.topological", "edit.crossLayerTopo"}));
 
   for (auto it = editById.cbegin(); it != editById.cend(); ++it)
     m_editToolsLay->addWidget(makeToolBtn(it.value(), m_editToolsHost));
+}
+
+void WorkbenchContextToolbar::buildModuleStageGroups(
+    const QVector<paleo::command::CommandPlacement> &items,
+    const WorkbenchCommandBridge &bridge,
+    QHash<QString, bool> &consumed) {
+  QHash<QString, QAction *> byId;
+  for (const auto &cp : items) {
+    static const QSet<QString> kStageIds = {
+        QStringLiteral("data.graph.open"), QStringLiteral("view.open.data"),
+        QStringLiteral("view.open.wellPrediction"), QStringLiteral("view.open.singleFactor"),
+        QStringLiteral("singlefactor.acquire"), QStringLiteral("singlefactor.oneclick"),
+        QStringLiteral("constraint.idw"), QStringLiteral("singlefactor.contours"),
+        QStringLiteral("view.seismic3d"), QStringLiteral("view.seismic2d"),
+        QStringLiteral("view.seismicSectionObjects"), QStringLiteral("view.open.seismicFacies"),
+        QStringLiteral("compose.newMap"), QStringLiteral("compose.editPaleomap"),
+        QStringLiteral("compose.thicknessChain"), QStringLiteral("compose.fuse"),
+        QStringLiteral("compose.polygonize"), QStringLiteral("compose.editBasis"),
+        QStringLiteral("compose.overlayLayer"), QStringLiteral("compose.references"),
+        QStringLiteral("compose.splitMap2D"), QStringLiteral("compose.splitReferenceView")};
+    if (kStageIds.contains(cp.commandId)) {
+      QAction *a = makeCommandAction(cp, bridge, m_mapToolsHost);
+      byId.insert(cp.commandId, a); m_actions.append(a); consumed.insert(cp.commandId, true);
+    }
+  }
+  auto addTxt = [&](QWidget *host, const char *id) {
+    if (QAction *a = byId.take(QLatin1String(id))) {
+      auto *b = makeToolBtn(a, host, true);
+      b->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
+      qobject_cast<QHBoxLayout *>(host->layout())->addWidget(b);
+    }
+  };
+  auto takeList = [&](std::initializer_list<const char *> ids) {
+    QList<QAction *> out;
+    for (const char *id : ids) if (QAction *a = byId.take(QLatin1String(id))) out.append(a);
+    return out;
+  };
+  m_dataStageHost = makeStageHost(QStringLiteral("workbenchDataStageTools"), m_mapToolsHost);
+  addTxt(m_dataStageHost, "data.graph.open");
+  addTxt(m_dataStageHost, "view.open.data");
+
+  m_predictStageHost = makeStageHost(QStringLiteral("workbenchPredictStageTools"), m_mapToolsHost);
+  addTxt(m_predictStageHost, "view.open.wellPrediction");
+  addCompactMenuButton(tr("单因素"), QStringLiteral("workbenchSingleFactorMenuBtn"),
+                       takeList({"singlefactor.acquire", "singlefactor.oneclick", "constraint.idw",
+                                 "singlefactor.contours", "view.open.singleFactor"}),
+                       qobject_cast<QHBoxLayout *>(m_predictStageHost->layout()), m_predictStageHost);
+
+  m_seismicStageHost = makeStageHost(QStringLiteral("workbenchSeismicStageTools"), m_mapToolsHost);
+  for (const char *id : {"view.seismic3d", "view.seismic2d", "view.seismicSectionObjects", "view.open.seismicFacies"})
+    addTxt(m_seismicStageHost, id);
+
+  m_composeChainMenuBtn = addCompactMenuButton(
+      tr("编图链"), QStringLiteral("workbenchComposeChainMenuBtn"),
+      takeList({"compose.newMap", "compose.editPaleomap", "compose.thicknessChain",
+                "compose.fuse", "compose.polygonize", "compose.editBasis"}),
+      m_mapToolsLay, m_mapToolsHost);
+  if (m_composeChainMenuBtn) m_mapToolsLay->removeWidget(m_composeChainMenuBtn);
+
+  QList<QAction *> refOverlay = takeList({"compose.overlayLayer"});
+  QList<QAction *> refViews = takeList({"compose.references", "compose.splitMap2D",
+                                        "compose.splitReferenceView"});
+  if (!refOverlay.isEmpty() || !refViews.isEmpty()) {
+    auto *btn = addCompactMenuButton(tr("参考 / 同屏"), QStringLiteral("workbenchReferenceMenuBtn"),
+                                     refOverlay, m_mapToolsLay, m_mapToolsHost);
+    if (btn && btn->menu()) {
+      btn->menu()->setObjectName(QStringLiteral("workbenchReferenceMenu"));
+      btn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionShowAllLayers.svg")));
+      btn->setIconSize(QSize(kIconPx, kIconPx));
+      btn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+      btn->setToolTip(tr("叠加平面参考图层、打开参考证据或同屏分屏对照其他视图"));
+      if (!refOverlay.isEmpty() && !refViews.isEmpty()) btn->menu()->addSeparator();
+      for (QAction *a : refViews) btn->menu()->addAction(a);
+    }
+    m_referenceMenuBtn = btn;
+    if (m_referenceMenuBtn) m_mapToolsLay->removeWidget(m_referenceMenuBtn);
+  }
 }
 
 void WorkbenchContextToolbar::buildStratigraphyToolGroup(
@@ -473,7 +617,8 @@ void WorkbenchContextToolbar::buildStratigraphyToolGroup(
   QList<QAction *> editActs;
   QList<QAction *> viewActs;
   for (const auto &cp : items) {
-    if (cp.shellGroup == QLatin1String("strat.flow")) {
+    if (cp.shellGroup == QLatin1String("strat.flow") ||
+        cp.commandId == QLatin1String("view.wellSection")) {
       QAction *act = makeCommandAction(cp, bridge, m_stratToolsHost);
       flowActs.append(act);
       m_actions.append(act);
@@ -671,28 +816,43 @@ void WorkbenchContextToolbar::syncLeftHostSize() {
 }
 
 void WorkbenchContextToolbar::syncMapAuxButtonsVisibility() {
-  const bool showEdit = !m_readOnly && m_editing && m_moduleId != QLatin1String("correlation");
-  if (m_dataMaximizeBtn)
-    m_dataMaximizeBtn->setVisible(m_moduleId == QLatin1String("data"));
-  if (m_seismicSectionBtn)
-    m_seismicSectionBtn->setVisible(!showEdit);
-  if (m_attrTableBtn)
-    m_attrTableBtn->setVisible(!showEdit);
-  if (m_editModeBtn && !m_editModeBtn->icon().isNull()) {
-    if (showEdit) {
-      m_editModeBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
-      m_editModeBtn->setFixedSize(kToolBtnSize, kToolBtnSize);
-    } else {
-      m_editModeBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-      m_editModeBtn->setMinimumWidth(0);
-      m_editModeBtn->setMaximumWidth(QWIDGETSIZE_MAX);
-      m_editModeBtn->setFixedHeight(kToolBtnSize);
+  const QString mod = (m_moduleId == QLatin1String("constraint")) ? QStringLiteral("predict")
+                      : (m_moduleId == QLatin1String("validate")) ? QStringLiteral("compose")
+                      : m_moduleId.isEmpty()                      ? QStringLiteral("data")
+                                                                  : m_moduleId;
+  const bool isData = mod == QLatin1String("data");
+  const bool isPredict = mod == QLatin1String("predict");
+  const bool isSeismic = mod == QLatin1String("seismic");
+  const bool isCompose = mod == QLatin1String("compose");
+  const bool showEdit = !m_readOnly && m_editing && mod != QLatin1String("correlation");
+  if (m_dataStageHost) m_dataStageHost->setVisible(!showEdit && isData);
+  if (m_dataMaximizeBtn) m_dataMaximizeBtn->setVisible(!showEdit && isData);
+  if (m_predictStageHost) m_predictStageHost->setVisible(!showEdit && isPredict);
+  if (m_constraintMenuBtn) m_constraintMenuBtn->setVisible(!showEdit && isPredict);
+  if (m_seismicStageHost) m_seismicStageHost->setVisible(!showEdit && isSeismic);
+  if (m_seismicSectionBtn) m_seismicSectionBtn->setVisible(!showEdit && (isSeismic || isCompose));
+  if (m_sourceSinkMenuBtn) m_sourceSinkMenuBtn->setVisible(isCompose);
+  if (m_composeChainMenuBtn) m_composeChainMenuBtn->setVisible(!showEdit && isCompose);
+  if (m_referenceMenuBtn) m_referenceMenuBtn->setVisible(isCompose);
+  if (m_historyMenuBtn) m_historyMenuBtn->setVisible(!showEdit && isCompose);
+  if (m_mapActionDivider) m_mapActionDivider->setVisible(true);
+  if (m_mapMenuDivider)
+    m_mapMenuDivider->setVisible(!showEdit && ((isCompose && (m_composeChainMenuBtn || m_historyMenuBtn)) ||
+                                               (isPredict && m_constraintMenuBtn)));
+  if (m_attrTableBtn) m_attrTableBtn->setVisible(!showEdit);
+  if (m_editModeBtn) {
+    m_editModeBtn->setVisible(isCompose || showEdit);
+    if (!m_editModeBtn->icon().isNull()) {
+      if (showEdit) {
+        m_editModeBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        m_editModeBtn->setFixedSize(kToolBtnSize, kToolBtnSize);
+      } else {
+        m_editModeBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        m_editModeBtn->setMinimumWidth(0); m_editModeBtn->setMaximumWidth(QWIDGETSIZE_MAX);
+        m_editModeBtn->setFixedHeight(kToolBtnSize);
+      }
     }
   }
-  if (m_constraintMenuBtn)
-    m_constraintMenuBtn->setVisible(!showEdit);
-  if (m_historyMenuBtn)
-    m_historyMenuBtn->setVisible(!showEdit);
 }
 
 void WorkbenchContextToolbar::setEditState(bool editing, bool readOnly) {
@@ -766,6 +926,55 @@ void WorkbenchContextToolbar::syncEditCapsule() {
     m_editCapsule->setInteractive(true);
     m_editCapsule->setToolTip(tr("点击切换编辑状态"));
   }
+}
+
+QToolButton *addSourceSinkMenuButton(QHash<QString, QAction *> &ssById,
+                                      QHBoxLayout *lay,
+                                      QWidget *parent) {
+  auto addGroup = [&](QMenu *menu, std::initializer_list<const char *> ids) {
+    bool added = false;
+    for (const char *id : ids)
+      if (QAction *a = ssById.take(QLatin1String(id))) { menu->addAction(a); added = true; }
+    return added;
+  };
+  if (ssById.isEmpty())
+    return nullptr;
+  auto *btn = new QToolButton(parent);
+  btn->setObjectName(QStringLiteral("workbenchSourceSinkMenuBtn"));
+  btn->setAutoRaise(true);
+  btn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionCapturePoint.svg")));
+  btn->setIconSize(QSize(kIconPx, kIconPx));
+  btn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  btn->setText(QCoreApplication::translate("WorkbenchContextToolbar", "源汇"));
+  btn->setToolTip(QCoreApplication::translate("WorkbenchContextToolbar", "绘制源/汇、引入地震源点与管理当前层段源汇系统"));
+  btn->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
+  btn->setFixedHeight(kToolBtnSize);
+  btn->setPopupMode(QToolButton::InstantPopup);
+  auto *menu = new QMenu(btn);
+  menu->setObjectName(QStringLiteral("workbenchSourceSinkMenu"));
+  menu->setToolTipsVisible(true);
+  const bool g1 = addGroup(menu, {"compose.sourcesink.drawSource", "compose.sourcesink.drawSink",
+                                  "compose.sourcesink.editAzimuth"});
+  if (g1) menu->addSeparator();
+  const bool g2 = addGroup(menu, {"compose.sourcesink.importFromSeismic",
+                                  "compose.sourcesink.importSinkFromFacies"});
+  if (g2) menu->addSeparator();
+  addGroup(menu, {"compose.sourcesink.new", "compose.sourcesink.open"});
+  for (auto it = ssById.cbegin(); it != ssById.cend(); ++it)
+    menu->addAction(it.value());
+  ssById.clear();
+  btn->setMenu(menu);
+  lay->addWidget(btn);
+  return btn;
+}
+
+QWidget *makeStageHost(const QString &objName, QWidget *parent) {
+  auto *w = new QWidget(parent);
+  w->setObjectName(objName);
+  auto *l = new QHBoxLayout(w);
+  l->setContentsMargins(0, 0, 0, 0);
+  l->setSpacing(PaleoTheme::tokens().spacingXs);
+  return w;
 }
 
 } // namespace paleo::chrome

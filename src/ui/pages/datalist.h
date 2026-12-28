@@ -250,6 +250,8 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     // 由所有者自身 emit，外部不直接 emit panel-> 信号。
     void notifyOpenAssetWithViewRequested(const QString &assetId, const QString &viewTypeId);
     void notifyOverlayAssetOnMapRequested(const QString &assetId);
+    void notifyEditPaleomapOnMapRequested(const QString &assetId);
+    void notifyOpenAssetSplitRightRequested(const QString &assetId);
 
   signals:
     void assetAssociationChanged(const QString &assetId);
@@ -260,6 +262,8 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void versionActivated(const QString &versionId); // 体检 stale 版本定位
     void assetActivated(const QString &assetId); // 列表选中 → 预览标签打开
     void sourceSinkActivated(const QString &assetId); // 双击源汇系统 → 打开平面矢量编辑
+    void editPaleomapOnMapRequested(const QString &assetId);
+    void openAssetSplitRightRequested(const QString &assetId);
     void overlayAssetOnMapRequested(const QString &assetId);
     void openAssetWithViewRequested(const QString &assetId, const QString &viewTypeId);
     // goal/gridding-surface-ops：层位散点 → 网格化参数表（壳接线异步任务）。
@@ -396,10 +400,17 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void refreshHealthReportInDialog();
   public:
     void applyEntityDrop(const QStringList &assetIds, const QString &entityId); // D3.1/D3.4（拖放核心，批量挂接共用）
+    void setupDataTreeLayoutControls(QWidget *advancedPanel);
+    void organizeAdvancedOptionsDrawer(QWidget *advanced);
+    void focusModuleCategory(const QString &moduleId);
   private:
     void appendSeismicSectionsNavBranch(NavNodeSpec &seismicRoot) const;
     void appendWellSectionsNavBranch(NavNodeSpec &wellRoot) const;
     void wireSeismicSectionTree();
+    void updateDataTreeColumns(int viewportWidth);
+    void applyDataTreeIndentation(int px, bool persist = true);
+    void applyDataTreeDetailMode(int mode, bool persist = true);
+    void resetDataTreeColumns();
     bool tryShowSeismicSectionContextMenu(const QPoint &pos);
     void showAssetContextMenu(QObject *source, const QPoint &pos);              // D1.3
     void loadStoresForCatalog();   // catalog 会话变化 → stores 重载 + 栈清空
@@ -413,6 +424,11 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     QVector<paleo::seismicobj::SeismicSectionObject> m_seismicSections;
     QVector<WellSectionNavEntry> m_wellSections;
     bool m_seismicTreeWired = false;
+    int m_treeIndentPx = 10;
+    int m_treeDetailMode = 0; // 0=双列, 1=仅勾选, 2=仅名称单列
+    double m_treeCol0Ratio = 0.68;
+    bool m_treeUserResized = false;
+    bool m_treeSizingGuard = false;
     paleo::dataops::DataNavTree *m_tree = nullptr;
     QStackedWidget *m_viewStack = nullptr;
     // 树视图不可见期间挂脏的树重建标记（见 refreshAssetTree：非树视图下的

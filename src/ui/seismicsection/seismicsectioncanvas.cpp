@@ -6,10 +6,15 @@
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "domain/seismic/sectionaxis.h"
 #include "ui/seismicsection/seismicsectioncanvas_internal.h"
+#include "ui/paleoicons.h"
+#include "ui/paleotheme.h"
 
+#include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QPaintEvent>
 #include <QHelpEvent>
+#include <QSignalBlocker>
+#include <QToolButton>
 #include <QToolTip>
 
 #include <algorithm>
@@ -27,6 +32,86 @@ SeismicSectionCanvas::SeismicSectionCanvas(QWidget *parent)
     setMinimumSize(200, 150);  // #846：原 400x300 直接成为 dock 硬下限
     setToolTip(tr("左键拖拽平移；滚轮平移（Shift+滚轮横向）；Ctrl+滚轮缩放；双击适应窗口\n"
                   "方向键平移；+/- 缩放；PgUp/PgDn 步进切片"));
+    initCornerAnnotationBar();
+}
+
+void SeismicSectionCanvas::initCornerAnnotationBar() {
+    const auto &t = PaleoTheme::tokens();
+    m_cornerBar = new QWidget(this);
+    m_cornerBar->setObjectName(QStringLiteral("seismicSectionCornerActions"));
+    m_cornerBar->setAttribute(Qt::WA_TranslucentBackground);
+    auto *lay = new QHBoxLayout(m_cornerBar);
+    lay->setContentsMargins(0, 0, 0, 0);
+    lay->setSpacing(t.spacingXs);
+
+    auto makePill = [&](const QString &name, const QString &iconSvg,
+                        const QString &text, const QString &tip) {
+        auto *btn = new QToolButton(m_cornerBar);
+        btn->setObjectName(name);
+        btn->setIcon(PaleoIcons::qgisTheme(iconSvg));
+        btn->setIconSize(QSize(14, 14));
+        btn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        btn->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
+        btn->setText(text);
+        btn->setToolTip(tip);
+        btn->setCheckable(true);
+        btn->setAutoRaise(false);
+        PaleoTheme::applyThemedStyleSheet(btn, [] {
+            const auto &tk = PaleoTheme::tokens();
+            return PaleoTheme::metricStyleSheet(QStringLiteral(
+                       "QToolButton { background: %1; color: %2; border: 1px solid %3;"
+                       " border-radius: {rounded.sm}px; font-size: {typography.label}pt;"
+                       " padding: {spacing.xs}px {spacing.sm}px; min-height: 0; }"
+                       "QToolButton:hover { background: %4; }"
+                       "QToolButton:checked { background: %5; color: %6; border-color: %5; }"
+                       "QToolButton:disabled { color: %7; background: %8; }"))
+                .arg(tk.surface.name().toUpper(), tk.text.name().toUpper(), tk.border.name().toUpper(),
+                     tk.surfaceAltRaised.name().toUpper(), tk.primary.name().toUpper(),
+                     tk.onPrimary.name().toUpper(), tk.textMuted.name().toUpper(),
+                     tk.surfaceAlt.name().toUpper());
+        });
+        lay->addWidget(btn);
+        return btn;
+    };
+
+    m_cornerPointBtn = makePill(QStringLiteral("ssvCornerPointMode"),
+                                QStringLiteral("mActionCapturePoint.svg"),
+                                tr("标点"), tr("点位标注（单击剖面落点，自动投影到平面图）"));
+    m_cornerZoneBtn = makePill(QStringLiteral("ssvCornerZoneMode"),
+                               QStringLiteral("mActionCapturePolygon.svg"),
+                               tr("标区"), tr("区间标注（拖曳框选剖面区间）"));
+    connect(m_cornerPointBtn, &QToolButton::toggled, this, &SeismicSectionCanvas::cornerPointModeToggled);
+    connect(m_cornerZoneBtn, &QToolButton::toggled, this, &SeismicSectionCanvas::cornerZoneModeToggled);
+    m_cornerBar->hide();
+}
+
+void SeismicSectionCanvas::repositionCornerAnnotationBar() {
+    if (!m_cornerBar) return;
+    m_cornerBar->adjustSize();
+    const QRect vp = viewportRect();
+    const int margin = PaleoTheme::tokens().spacingSm;
+    const int x = qMax(vp.left() + margin, vp.right() - m_cornerBar->width() - margin);
+    const int y = vp.top() + margin;
+    m_cornerBar->move(x, y);
+    m_cornerBar->raise();
+}
+
+void SeismicSectionCanvas::syncCornerAnnotationState(bool visible, bool readOnly,
+                                                     bool pointActive, bool zoneActive) {
+    if (!m_cornerBar || !m_cornerPointBtn || !m_cornerZoneBtn) return;
+    {
+        const QSignalBlocker b1(m_cornerPointBtn);
+        const QSignalBlocker b2(m_cornerZoneBtn);
+        m_cornerPointBtn->setEnabled(!readOnly);
+        m_cornerZoneBtn->setEnabled(!readOnly);
+        m_cornerPointBtn->setChecked(!readOnly && pointActive);
+        m_cornerZoneBtn->setChecked(!readOnly && zoneActive);
+        const QString roTip = tr("只读工程不允许编辑剖面标注");
+        m_cornerPointBtn->setToolTip(readOnly ? roTip : tr("点位标注（单击剖面落点，自动投影到平面图）"));
+        m_cornerZoneBtn->setToolTip(readOnly ? roTip : tr("区间标注（拖曳框选剖面区间）"));
+    }
+    m_cornerBar->setVisible(visible);
+    if (visible) repositionCornerAnnotationBar();
 }
 
 bool SeismicSectionCanvas::event(QEvent *event) {

@@ -65547,6 +65547,38 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>打开编图参考资料面板</translation>
     </message>
     <message>
+        <source>编辑古地理图</source>
+        <translation>编辑古地理图</translation>
+    </message>
+    <message>
+        <source>加载或定位古地理图矢量层并进入面要素编辑模式</source>
+        <translation>加载或定位古地理图矢量层并进入面要素编辑模式</translation>
+    </message>
+    <message>
+        <source>叠加参考图层…</source>
+        <translation>叠加参考图层…</translation>
+    </message>
+    <message>
+        <source>将平面图、单因素图、已有古地理图或外部文件作为参考图层叠加到当前地图</source>
+        <translation>将平面图、单因素图、已有古地理图或外部文件作为参考图层叠加到当前地图</translation>
+    </message>
+    <message>
+        <source>新建同屏 2D 对比图</source>
+        <translation>新建同屏 2D 对比图</translation>
+    </message>
+    <message>
+        <source>在右侧分屏新建联动视口的独立 2D 地图，可切换独立图层组合对照编辑</source>
+        <translation>在右侧分屏新建联动视口的独立 2D 地图，可切换独立图层组合对照编辑</translation>
+    </message>
+    <message>
+        <source>同屏打开其他视图…</source>
+        <translation>同屏打开其他视图…</translation>
+    </message>
+    <message>
+        <source>选择井道图、地震剖面、单因素图或参考图片在右侧同屏对照显示</source>
+        <translation>选择井道图、地震剖面、单因素图或参考图片在右侧同屏对照显示</translation>
+    </message>
+    <message>
         <source>运行验证</source>
         <translation>运行验证</translation>
     </message>
@@ -75158,6 +75190,118 @@ net_gross=0.62</translation>
 </context>
 <context>
     <name>PaleoCommands</name>
+    <message>
+        <source>打开地震剖面页签</source>
+        <translation>打开地震剖面页签</translation>
+    </message>
+    <message>
+        <source>在独立页签中打开指定地震剖面对象视图</source>
+        <translation>在独立页签中打开指定地震剖面对象视图</translation>
+    </message>
+    <message>
+        <source>分屏打开地震剖面</source>
+        <translation>分屏打开地震剖面</translation>
+    </message>
+    <message>
+        <source>在平面与剖面分屏视图中打开指定地震剖面对象</source>
+        <translation>在平面与剖面分屏视图中打开指定地震剖面对象</translation>
+    </message>
+    <message>
+        <source>定位已打开地震剖面</source>
+        <translation>定位已打开地震剖面</translation>
+    </message>
+    <message>
+        <source>切换到已打开的地震剖面页签</source>
+        <translation>切换到已打开的地震剖面页签</translation>
+    </message>
+    <message>
+        <source>打开连井剖面页签</source>
+        <translation>打开连井剖面页签</translation>
+    </message>
+    <message>
+        <source>在独立页签中打开指定连井剖面视图</source>
+        <translation>在独立页签中打开指定连井剖面视图</translation>
+    </message>
+    <message>
+        <source>定位已打开连井剖面</source>
+        <translation>定位已打开连井剖面</translation>
+    </message>
+    <message>
+        <source>切换到已打开的连井剖面页签</source>
+        <translation>切换到已打开的连井剖面页签</translation>
+    </message>
+    <message>
+        <source>投影剖面到三维</source>
+        <translation>投影剖面到三维</translation>
+    </message>
+    <message>
+        <source>将指定地震剖面对象投影到三维地震视口</source>
+        <translation>将指定地震剖面对象投影到三维地震视口</translation>
+    </message>
+    <message>
+        <source>设为当前剖面</source>
+        <translation>设为当前剖面</translation>
+    </message>
+    <message>
+        <source>切换当前激活的地震剖面对象</source>
+        <translation>切换当前激活的地震剖面对象</translation>
+    </message>
+    <message>
+        <source>导出剖面 GeoJSON/CSV</source>
+        <translation>导出剖面 GeoJSON/CSV</translation>
+    </message>
+    <message>
+        <source>导出地震剖面测线与标注点为 GeoJSON 或 CSV</source>
+        <translation>导出地震剖面测线与标注点为 GeoJSON 或 CSV</translation>
+    </message>
+    <message>
+        <source>导出剖面展示图</source>
+        <translation>导出剖面展示图</translation>
+    </message>
+    <message>
+        <source>导出带标注的地震剖面展示图</source>
+        <translation>导出带标注的地震剖面展示图</translation>
+    </message>
+    <message>
+        <source>标注点关联为证据</source>
+        <translation>标注点关联为证据</translation>
+    </message>
+    <message>
+        <source>将剖面标注点登记为地质解释证据</source>
+        <translation>将剖面标注点登记为地质解释证据</translation>
+    </message>
+    <message>
+        <source>发布剖面 GIS 图层</source>
+        <translation>发布剖面 GIS 图层</translation>
+    </message>
+    <message>
+        <source>将地震剖面对象及标注发布为 GIS 图层</source>
+        <translation>将地震剖面对象及标注发布为 GIS 图层</translation>
+    </message>
+    <message>
+        <source>从剖面标注添加源汇</source>
+        <translation>从剖面标注添加源汇</translation>
+    </message>
+    <message>
+        <source>以剖面标注点创建或关联源汇要素</source>
+        <translation>以剖面标注点创建或关联源汇要素</translation>
+    </message>
+    <message>
+        <source>跳转到源汇来源</source>
+        <translation>跳转到源汇来源</translation>
+    </message>
+    <message>
+        <source>从源汇要素跳回其来源剖面与标注位置</source>
+        <translation>从源汇要素跳回其来源剖面与标注位置</translation>
+    </message>
+    <message>
+        <source>对齐源汇来源位置</source>
+        <translation>对齐源汇来源位置</translation>
+    </message>
+    <message>
+        <source>按来源剖面标注点重新对齐源汇位置</source>
+        <translation>按来源剖面标注点重新对齐源汇位置</translation>
+    </message>
     <message>
         <source>分割要素</source>
         <translation>分割要素</translation>

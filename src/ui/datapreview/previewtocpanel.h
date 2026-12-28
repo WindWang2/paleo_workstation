@@ -42,6 +42,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewTocPanel : public QWidget
     void setTaskService(PaleoTaskService *tasks) { m_tasks = tasks; }
     void setCanvas( QgsMapCanvas *canvas );
     QgsLayerTreeView *treeView() const { return m_treeView; }
+    QWidget *treeViewWidget() const;
     QgsLayerTree *layerTreeRoot() const { return m_root.get(); }
 
     // assetKey 非空时启用状态记忆（层名键）。
@@ -88,6 +89,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewTocPanel : public QWidget
     void layerOpacityChanged( QgsMapLayer *layer, double opacity );
     void layerBlendChanged( QgsMapLayer *layer, int blendMode );
     void attributeTableRequested( QgsVectorLayer *layer ); // D7.3 全表入口
+    void liveStylingRequested();
 
   private:
     PaleoTaskService *m_tasks = nullptr;
@@ -104,6 +106,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewTocPanel : public QWidget
     void setupLayerTree( QWidget *parent, class QVBoxLayout *lay );
     QWidget *buildTreeToolbar();
     void showContextMenu( const QPoint &pos );
+    void openLayerProperties( QgsMapLayer *layer );
     void queueOrderSync();
     void syncOrderFromTree();
     void applyFilter();

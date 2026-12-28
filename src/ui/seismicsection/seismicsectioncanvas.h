@@ -15,6 +15,8 @@
 #include "services/seismictaskservice.h"
 #include "seismiccolormap.h"
 
+class QToolButton;
+
 namespace seismic {
 
 // SectionColorMapType 8 档预设 + SampleColorMap 移到 seismiccolormap.h——
@@ -163,6 +165,7 @@ public:
     // ---- D4 解释 ----
     void setPickMode(SectionPickMode mode);
     SectionPickMode pickMode() const { return m_pickMode; }
+    void syncCornerAnnotationState(bool visible, bool readOnly, bool pointActive, bool zoneActive);
     // 测试断言面：断层折线草稿点数（0 = 无草稿）——释放键收笔/清理契约
     // 用（L3.12：任意释放键都不留草稿）。
     int faultDraftPointCount() const
@@ -422,6 +425,10 @@ signals:
     void pointMarkerMoved(const QString &markerId, double traceFrac, double twtMs,
                           double depthM, double mapX, double mapY);
     void pointMarkerContextRequested(const QString &markerId, const QPoint &globalPos);
+    void blankContextRequested(double traceFrac, double twtMs, double depthM,
+                               double mapX, double mapY, const QPoint &globalPos);
+    void cornerPointModeToggled(bool active);
+    void cornerZoneModeToggled(bool active);
     void zoneAnnotationPlaced(double startFrac, double endFrac,
                               double topTwtMs, double bottomTwtMs);
     void zoneAnnotationClicked(const QString &zoneId);
@@ -458,6 +465,11 @@ private:
     void paintIntersectionOverlays(QPainter &p, const QRect &vp) const;
     void paintZoneDraft(QPainter &p, const QRect &vp) const;
     void paintPointMarkers(QPainter &p, const QRect &vp) const;
+    void initCornerAnnotationBar();
+    void repositionCornerAnnotationBar();
+    QWidget *m_cornerBar = nullptr;
+    QToolButton *m_cornerPointBtn = nullptr;
+    QToolButton *m_cornerZoneBtn = nullptr;
     quint64 m_displayRevision = 0;
     quint64 m_paintRevision = 0;
     QVector<WellPinLabel> wellPinLabels() const;

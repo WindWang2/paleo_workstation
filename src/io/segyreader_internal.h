@@ -2,6 +2,7 @@
 // io 角色：解析
 #pragma once
 #include <QFile>
+#include <QRegularExpression>
 #include <QtEndian>
 #include "segyreader.h"
 #include "segydecode.h"
@@ -112,5 +113,42 @@ inline bool probePairHasNonZero(QFile &file, bool le, int sampleBytes, qint64 fi
     probeOffset += 240 + static_cast<qint64>(info.ns) * sampleBytes;
   }
   return false;
+}
+
+// 文本头显式声明字节位（如 ELIIS/PaleoScan："INLINE: 21 X-LINE: 25"）：
+// 仅在默认偏移（188/192）且两字前段全 0 时启用，不覆盖 project_area.json 显式配置。
+inline bool resolveTextHeaderLineOffsets(QFile &file, bool le, int sampleBytes,
+                                         qint64 firstTraceOffset, qint64 fileSize,
+                                         int binNs, AreaRules::SegyIndexing *rules)
+{
+  if (!rules || rules->inlineWordOffset != 188 || rules->crosslineWordOffset != 192)
+    return false;
+  if (!probeFieldAllZero(file, le, sampleBytes, firstTraceOffset, fileSize, binNs, 188) ||
+      !probeFieldAllZero(file, le, sampleBytes, firstTraceOffset, fileSize, binNs, 192))
+    return false;
+  const qint64 savedPos = file.pos();
+  if (!file.seek(0))
+    return false;
+  const QByteArray rawText = file.read(3200);
+  file.seek(savedPos);
+  if (rawText.size() != 3200)
+    return false;
+  const QString text = QString::fromLatin1(paleo::segycodec::decodeTextHeaderToAscii(rawText));
+  static const QRegularExpression re(
+      QStringLiteral("INLINE\\s*[:=]\\s*(\\d+)\\s+X-?LINE\\s*[:=]\\s*(\\d+)"),
+      QRegularExpression::CaseInsensitiveOption);
+  const QRegularExpressionMatch m = re.match(text);
+  if (!m.hasMatch())
+    return false;
+  const int ilByte = m.captured(1).toInt();
+  const int xlByte = m.captured(2).toInt();
+  if (ilByte < 1 || ilByte > 237 || xlByte < 1 || xlByte > 237 || ilByte == xlByte)
+    return false;
+  if (probeFieldAllZero(file, le, sampleBytes, firstTraceOffset, fileSize, binNs, ilByte - 1) ||
+      probeFieldAllZero(file, le, sampleBytes, firstTraceOffset, fileSize, binNs, xlByte - 1))
+    return false;
+  rules->inlineWordOffset = ilByte - 1;
+  rules->crosslineWordOffset = xlByte - 1;
+  return true;
 }
 } // namespace segydetail

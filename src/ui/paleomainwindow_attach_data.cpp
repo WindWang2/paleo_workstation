@@ -30,6 +30,8 @@
 #include "pages/pagepanels.h"
 #include "pages/dataops/dataopsimportqueue.h"
 #include "pages/datalist.h"
+#include "ui/host/viewregistry.h"
+#include "../workflow/commanddispatcher.h"
 #include "../workflow/folderimport.h"
 
 #include <qgsmapcanvas.h>
@@ -42,7 +44,13 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFileDialog>
+#include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QTreeWidget>
+#include <QVBoxLayout>
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QSignalBlocker>
@@ -169,21 +177,18 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
         else if (statusBar())
           statusBar()->showMessage(tr("已将资产叠加到当前地图（只读辅助参考）"), 5000);
       });
+      connect(dataPage->listPanel(), &DataListPanel::editPaleomapOnMapRequested,
+              this, [this](const QString &assetId) {
+                (void)openPaleogeographicMapForEditing(assetId);
+              });
+      connect(dataPage->listPanel(), &DataListPanel::openAssetSplitRightRequested,
+              this, &PaleoMainWindow::openAssetSplitRight);
     }
   }
   if (m_layerPanel && !m_layerPanel->property("paleo.auxLayerPanelWired").toBool()) {
     m_layerPanel->setProperty("paleo.auxLayerPanelWired", true);
-    connect(m_layerPanel, &LayerTreePanel::addLayerRequested, this, [this] {
-      DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
-      const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
-      const QString activeH = m_selection ? m_selection->activeHorizon() : QString();
-      const QString activeU = m_selection ? m_selection->activeUnit().intervalId : QString();
-      QString status;
-      const int n = LayerTreeAddDialog::promptAndAddLayers(
-          this, m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, activeH, activeU, &status);
-      if (n > 0 && statusBar() && !status.isEmpty())
-        statusBar()->showMessage(status, 5000);
-    });
+    connect(m_layerPanel, &LayerTreePanel::addLayerRequested,
+            this, &PaleoMainWindow::openReferenceOverlayDialog);
     connect(m_layerPanel, &LayerTreePanel::layerActionFeedback, this, [this](const QString &msg) {
       if (statusBar())
         statusBar()->showMessage(msg, 6000);
@@ -504,6 +509,224 @@ void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &v
   showPage(QStringLiteral("data"));
   if (m_previewTabs)
     m_previewTabs->openAsset(assetId);
+}
+
+void PaleoMainWindow::openReferenceOverlayDialog()
+{
+  DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+  const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+  const QString activeH = m_selection ? m_selection->activeHorizon() : QString();
+  const QString activeU = m_selection ? m_selection->activeUnit().intervalId : QString();
+  QString status;
+  const int n = LayerTreeAddDialog::promptAndAddLayers(
+      this, m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, activeH, activeU, &status);
+  if (n > 0 && statusBar() && !status.isEmpty())
+    statusBar()->showMessage(status, 5000);
+}
+
+bool PaleoMainWindow::openPaleogeographicMapForEditing(const QString &assetId)
+{
+  if (!m_projectSvc || m_projectSvc->projectPath().isEmpty() || m_projectSvc->isOpening()) {
+    PaleoNotify::warning(this, tr("编辑古地理图"), tr("请先打开工程。"));
+    return false;
+  }
+  if (isProjectReadOnly()) {
+    PaleoNotify::warning(this, tr("编辑古地理图"), tr("当前工程为只读模式，不能编辑古地理图。"));
+    return false;
+  }
+  showPage(QStringLiteral("compose"));
+  DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+  const QString projDir = QFileInfo(m_projectSvc->projectPath()).absolutePath();
+  const QString activeH = m_selection ? m_selection->activeHorizon() : QString();
+  const QString activeU = m_selection ? m_selection->activeUnit().intervalId : QString();
+  const auto resolved = assetId.trimmed().isEmpty()
+      ? QgisAuxiliaryLayerHelper::resolveEditablePaleomapLayer(
+            m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, activeH, activeU)
+      : QgisAuxiliaryLayerHelper::ensureCatalogAssetEditableOnMap(
+            m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir, assetId.trimmed());
+  if (!resolved) {
+    PaleoNotify::warning(this, tr("编辑古地理图"), resolved.message());
+    return false;
+  }
+  if (resolved.value().isEmpty()) {
+    if (auto *d = commandDispatcher())
+      (void)d->trigger(QStringLiteral("compose.newMap"), d->currentContext());
+    if (statusBar())
+      statusBar()->showMessage(tr("当前层位尚无古地理图矢量层，已引导新建相图"), 6000);
+    return true;
+  }
+  if (auto *d = commandDispatcher())
+    (void)d->trigger(QStringLiteral("edit.mode"), d->currentContext(),
+                     {{QStringLiteral("checked"), true}});
+  if (statusBar())
+    statusBar()->showMessage(tr("已进入古地理图编辑模式"), 5000);
+  return true;
+}
+
+void PaleoMainWindow::openSplitMap2DView(const QString &title)
+{
+  using namespace paleo::workspace;
+  if (!m_workspaceDocuments || !viewRegistry())
+    return;
+  static int s_seq = 0;
+  const QString docId = QStringLiteral("map2d:compare:%1").arg(++s_seq);
+  ViewOpenRequest req;
+  req.preferredViewTypeId = QString::fromLatin1(ViewTypeIds::kMap2D);
+  req.linkageChannel = LinkageChannel::A;
+  const auto created = viewRegistry()->createView(req, this);
+  if (!created || !created.value() || !created.value()->widget())
+    return;
+  IPaleoView *view = created.value();
+  QWidget *vw = view->widget();
+  const QString tabTitle = title.trimmed().isEmpty()
+      ? tr("2D 对比图 %1").arg(s_seq)
+      : title.trimmed();
+  vw->setProperty("paleo.viewInstanceId", view->viewInstanceId());
+  const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
+  QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf] {
+    if (!ownsSelf) delete view;
+  });
+  m_workspaceDocuments->adoptDocument(docId, vw, tabTitle, true);
+  m_workspaceDocuments->setDocumentViewType(docId, QString::fromLatin1(ViewTypeIds::kMap2D));
+  m_workspaceDocuments->openDocument(docId);
+  (void)m_workspaceDocuments->splitDocument(docId, paleo::docking::DockSide::Right);
+}
+
+void PaleoMainWindow::openAssetSplitRight(const QString &assetId)
+{
+  if (assetId.isEmpty() || !m_previewTabs || !m_workspaceDocuments)
+    return;
+  m_previewTabs->openAsset(assetId);
+  const QString docId = m_workspaceDocuments->currentDocumentId();
+  if (!docId.isEmpty())
+    (void)m_workspaceDocuments->splitDocument(docId, paleo::docking::DockSide::Right);
+}
+
+void PaleoMainWindow::openReferenceSplitPicker()
+{
+  if (QGuiApplication::platformName() == QLatin1String("offscreen"))
+    return;
+  static const QSet<QString> kSpatialTypes{
+      QStringLiteral("paleogeographic_map"), QStringLiteral("existing_paleomap"),
+      QStringLiteral("facies_polygons"),     QStringLiteral("edited_facies"),
+      QStringLiteral("composed_facies"),     QStringLiteral("single_factor_raster"),
+      QStringLiteral("contour_lines"),       QStringLiteral("seismic_prediction"),
+      QStringLiteral("facies_fusion_raster"),QStringLiteral("horizon"),
+      QStringLiteral("source_sink_system"),  QStringLiteral("boundary"),
+      QStringLiteral("fault_set"),           QStringLiteral("well_head"),
+      QStringLiteral("geojson"),             QStringLiteral("vector"),
+      QStringLiteral("raster"),              QStringLiteral("shapefile")};
+
+  QDialog dlg(this);
+  dlg.setObjectName(QStringLiteral("referenceSplitPickerDialog"));
+  dlg.setWindowTitle(tr("同屏对比与参考图层"));
+  dlg.resize(520, 480);
+  auto *lay = new QVBoxLayout(&dlg);
+  auto *filter = new QLineEdit(&dlg);
+  filter->setObjectName(QStringLiteral("refPickerFilterEdit"));
+  filter->setPlaceholderText(tr("筛选视图、平面图或参考资料…"));
+  filter->setClearButtonEnabled(true);
+  lay->addWidget(filter);
+
+  auto *tree = new QTreeWidget(&dlg);
+  tree->setObjectName(QStringLiteral("refPickerTree"));
+  tree->setHeaderLabels({tr("名称"), tr("类型 / 说明")});
+  lay->addWidget(tree, 1);
+
+  auto *grpOpen = new QTreeWidgetItem(tree, {tr("已打开视图"), QString()});
+  if (m_workspaceDocuments) {
+    for (const auto &v : m_workspaceDocuments->openViews()) {
+      if (v.id.isEmpty()) continue;
+      auto *item = new QTreeWidgetItem(grpOpen, {v.title, v.viewTypeId});
+      item->setData(0, Qt::UserRole, QStringLiteral("openView"));
+      item->setData(0, Qt::UserRole + 1, v.id);
+    }
+  }
+  auto *grpPlan = new QTreeWidgetItem(tree, {tr("平面图 / 成果图件"), QString()});
+  auto *grpOther = new QTreeWidgetItem(tree, {tr("其他参考资料"), QString()});
+  if (DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr) {
+    for (const CatalogAsset &a : cat->assets()) {
+      const bool spatial = kSpatialTypes.contains(a.type);
+      auto *parent = spatial ? grpPlan : grpOther;
+      auto *item = new QTreeWidgetItem(parent, {a.displayName, a.type});
+      item->setData(0, Qt::UserRole, QStringLiteral("asset"));
+      item->setData(0, Qt::UserRole + 1, a.id);
+      item->setData(0, Qt::UserRole + 2, spatial);
+    }
+  }
+  tree->expandAll();
+
+  connect(filter, &QLineEdit::textChanged, &dlg, [tree](const QString &q) {
+    const QString needle = q.trimmed();
+    for (int i = 0; i < tree->topLevelItemCount(); ++i) {
+      auto *top = tree->topLevelItem(i);
+      bool any = false;
+      for (int j = 0; j < top->childCount(); ++j) {
+        auto *ch = top->child(j);
+        const bool show = needle.isEmpty() ||
+            ch->text(0).contains(needle, Qt::CaseInsensitive) ||
+            ch->text(1).contains(needle, Qt::CaseInsensitive);
+        ch->setHidden(!show);
+        any |= show;
+      }
+      top->setHidden(!any && !needle.isEmpty());
+    }
+  });
+
+  auto *btnRow = new QHBoxLayout;
+  auto *newMapBtn = new QPushButton(tr("新建联动 2D 对比图"), &dlg);
+  newMapBtn->setObjectName(QStringLiteral("refPickerNewMap2DBtn"));
+  auto *overlayBtn = new QPushButton(tr("叠加为平面图层"), &dlg);
+  overlayBtn->setObjectName(QStringLiteral("refPickerOverlayBtn"));
+  overlayBtn->setEnabled(false);
+  auto *splitBtn = new QPushButton(tr("右侧同屏打开"), &dlg);
+  splitBtn->setObjectName(QStringLiteral("refPickerSplitRightBtn"));
+  splitBtn->setEnabled(false);
+  auto *closeBtn = new QPushButton(tr("关闭"), &dlg);
+  btnRow->addWidget(newMapBtn);
+  btnRow->addStretch(1);
+  btnRow->addWidget(overlayBtn);
+  btnRow->addWidget(splitBtn);
+  btnRow->addWidget(closeBtn);
+  lay->addLayout(btnRow);
+
+  const auto syncButtons = [tree, overlayBtn, splitBtn] {
+    QTreeWidgetItem *cur = tree->currentItem();
+    const QString kind = cur ? cur->data(0, Qt::UserRole).toString() : QString();
+    const bool hasItem = !kind.isEmpty();
+    const bool isSpatial = cur && kind == QLatin1String("asset") && cur->data(0, Qt::UserRole + 2).toBool();
+    splitBtn->setEnabled(hasItem);
+    overlayBtn->setEnabled(isSpatial);
+  };
+  connect(tree, &QTreeWidget::currentItemChanged, &dlg, syncButtons);
+  connect(newMapBtn, &QPushButton::clicked, &dlg, [this, &dlg] {
+    openSplitMap2DView();
+    dlg.accept();
+  });
+  connect(overlayBtn, &QPushButton::clicked, &dlg, [this, tree, &dlg] {
+    QTreeWidgetItem *cur = tree->currentItem();
+    if (!cur || cur->data(0, Qt::UserRole).toString() != QLatin1String("asset")) return;
+    DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+    const QString projDir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+    const auto r = QgisAuxiliaryLayerHelper::addCatalogAssetAsOverlay(
+        m_projectSvc, m_canvasCtl, m_layerSvc, cat, projDir,
+        cur->data(0, Qt::UserRole + 1).toString(), true);
+    if (!r) PaleoNotify::warning(&dlg, tr("叠加参考图层"), r.message());
+    else dlg.accept();
+  });
+  connect(splitBtn, &QPushButton::clicked, &dlg, [this, tree, &dlg] {
+    QTreeWidgetItem *cur = tree->currentItem();
+    if (!cur) return;
+    const QString kind = cur->data(0, Qt::UserRole).toString();
+    const QString id = cur->data(0, Qt::UserRole + 1).toString();
+    if (kind == QLatin1String("openView") && m_workspaceDocuments)
+      (void)m_workspaceDocuments->splitDocument(id, paleo::docking::DockSide::Right);
+    else if (kind == QLatin1String("asset"))
+      openAssetSplitRight(id);
+    dlg.accept();
+  });
+  connect(closeBtn, &QPushButton::clicked, &dlg, &QDialog::reject);
+  dlg.exec();
 }
 
 void PaleoMainWindow::openTaskCenter() {

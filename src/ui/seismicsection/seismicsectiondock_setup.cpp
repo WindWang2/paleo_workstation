@@ -19,10 +19,11 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDialog>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLabel>
 #include <QLineEdit>
 #include <QProgressBar>
@@ -739,12 +740,12 @@ void SeismicSectionDockWidget::setupDisplayBar(QWidget *parent) {
 
     // D2.12 书签
     connect(m_btnBookmarkAdd, &QToolButton::clicked, this, [this]() {
-        bool ok = false;
-        const QString name = QInputDialog::getText(this, tr("保存剖面书签"),
-                                                   tr("书签名："), QLineEdit::Normal,
-                                                   tr("线 %1").arg(m_spinSlice->value()), &ok);
-        if (!ok || name.trimmed().isEmpty())
+        PaleoPrompt::TextOptions opt;
+        opt.text = tr("线 %1").arg(m_spinSlice->value());
+        const auto entered = PaleoPrompt::getText(this, tr("保存剖面书签"), tr("书签名："), opt);
+        if (!entered || entered->trimmed().isEmpty())
             return;
+        const QString name = *entered;
         addBookmark(name.trimmed());
     });
     connect(m_btnBookmarkDel, &QToolButton::clicked, this, [this]() {

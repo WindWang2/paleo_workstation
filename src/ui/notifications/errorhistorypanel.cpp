@@ -2,7 +2,7 @@
 #include "errorhistorypanel.h"
 #include "paleonotify.h"
 
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 #include <QApplication>
 #include <QClipboard>

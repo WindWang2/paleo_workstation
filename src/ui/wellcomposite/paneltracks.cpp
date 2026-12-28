@@ -10,7 +10,7 @@
 #include "trackops.h"
 #include "trackregistry.h"
 #include <QDialog>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QSaveFile>
 #include <QSet>
 #include <algorithm>
@@ -310,7 +310,7 @@ void WellCompositePanel::onTrackCsvRequested(int trackIndex)
 
   const QString suggested = QStringLiteral("%1_%2.csv").arg(m_wellName.isEmpty() ? QStringLiteral("well") : m_wellName,
                                                             m_canvas->tracks().at(trackIndex)->title());
-  QString path = QFileDialog::getSaveFileName(this, tr("导出该道 CSV"), suggested,
+  QString path = PaleoFileDialog::getSaveFileName(this, tr("导出该道 CSV"), suggested,
                                               QStringLiteral("CSV (*.csv)"));
   if (path.isEmpty())
     return;

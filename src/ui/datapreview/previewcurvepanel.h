@@ -32,7 +32,7 @@
 #include <functional>
 #include <limits>
 
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 namespace paleo::datapreview_detail {
 

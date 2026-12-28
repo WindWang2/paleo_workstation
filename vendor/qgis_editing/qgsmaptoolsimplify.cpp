@@ -335,6 +335,11 @@ void QgsMapToolSimplify::setMethod( QgsMapToolSimplify::Method method )
 void QgsMapToolSimplify::storeSimplified()
 {
   QgsVectorLayer *vlayer = currentVectorLayer();
+  if ( !vlayer || mSelectedFeatures.isEmpty() )
+    return; // paleo patch: idempotence — see clearSelection() note; the key release
+            // following the Enter key press re-emits accepted() through the still
+            // alive (deferred-delete) widget and must not push a second edit command.
+
   const double layerTolerance = QgsTolerance::toleranceInMapUnits( mTolerance, vlayer, mCanvas->mapSettings(), mToleranceUnits );
 
   vlayer->beginEditCommand( tr( "Geometry simplified" ) );
@@ -510,8 +515,17 @@ void QgsMapToolSimplify::selectFeaturesInRect()
 void QgsMapToolSimplify::clearSelection()
 {
   mSelectedFeatures.clear();
-  delete mSimplifyUserWidget;
-  mSimplifyUserWidget = nullptr;
+  // paleo patch: defer destruction — storeSimplified() reaches here while the
+  // widget is still inside key-event delivery (accepted() emitted from its own
+  // event filter), so a synchronous delete makes Qt unwind through a destroyed
+  // receiver (SIGSEGV in QMetaObject::cast) and any later key release targeting
+  // the widget dereferences dangling memory.
+  if ( mSimplifyUserWidget )
+  {
+    mSimplifyUserWidget->hide();
+    mSimplifyUserWidget->deleteLater();
+    mSimplifyUserWidget = nullptr;
+  }
   qDeleteAll( mRubberBands );
   mRubberBands.clear();
 }

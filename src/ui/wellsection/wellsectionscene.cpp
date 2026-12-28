@@ -9,7 +9,7 @@
 #include "domain/faciesclassification.h"
 #include "domain/seismic/nicestep.h"
 #include "services/imagelod.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "ui/wellcomposite/patterncatalog.h"
 
 #include <QApplication>

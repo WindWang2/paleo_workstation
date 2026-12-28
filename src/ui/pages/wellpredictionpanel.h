@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
-#include "../../io/lasdoc.h"
+#include "../../services/lasdoctypes.h"
 #include <QVariantList>
 #include <QWidget>
 class QComboBox;

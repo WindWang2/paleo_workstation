@@ -12,7 +12,7 @@
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLabel>
 #include <QLineEdit>
 #include <QToolButton>
@@ -225,13 +225,12 @@ void FaultManagerPanel::onAddFault()
 {
     if (!m_controller)
         return;
-    bool ok = false;
-    const QString name =
-        QInputDialog::getText(this, tr("新建断层"), tr("断层名："), QLineEdit::Normal,
-                              QStringLiteral("F%1").arg(m_controller->faultSet().faultCount() + 1),
-                              &ok);
-    if (!ok || name.trimmed().isEmpty())
+    PaleoPrompt::TextOptions opt;
+    opt.text = QStringLiteral("F%1").arg(m_controller->faultSet().faultCount() + 1);
+    const auto entered = PaleoPrompt::getText(this, tr("新建断层"), tr("断层名："), opt);
+    if (!entered || entered->trimmed().isEmpty())
         return;
+    const QString name = *entered;
     m_controller->addFault(name.trimmed());
 }
 
@@ -243,11 +242,13 @@ void FaultManagerPanel::onRenameFault()
     const Fault *f = faultId.isEmpty() ? nullptr : m_controller->faultSet().faultById(faultId);
     if (!f)
         return;
-    bool ok = false;
-    const QString name = QInputDialog::getText(this, tr("重命名断层"),
-                                               tr("新名称："), QLineEdit::Normal, f->name, &ok);
-    if (!ok || name.trimmed().isEmpty() || name.trimmed() == f->name)
+    PaleoPrompt::TextOptions opt;
+    opt.text = f->name;
+    opt.acceptText = tr("重命名");
+    const auto entered = PaleoPrompt::getText(this, tr("重命名断层"), tr("新名称："), opt);
+    if (!entered || entered->trimmed().isEmpty() || entered->trimmed() == f->name)
         return;
+    const QString name = *entered;
     const QString newName = name.trimmed();
     if (!m_controller->renameFault(faultId, newName)) {
         // 失败原因必须分流：撞名（controller 入栈前预检，模型不变、不落盘）与

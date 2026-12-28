@@ -23,6 +23,7 @@
 // 直接 C2139——方向 59 实测）。SectionDoc 值形态需要 domain/sectiontrace.h，
 // 拆细头 sectiondoc.h；其余契约类型只留前向声明（出参全是指针/引用）。
 #include "../catalog/catalogquery.h" // #977：只读边界能力句柄（轻量前向包装）
+#include "../domain/result.h" // paleo::Result（deviationAt 返回值；零解析入口）
 #include "../io/lasdoc.h" // LasCurve/LasDoc/LasHeaderInfo（白名单纯类型门面）
 
 class DataCatalog;
@@ -34,6 +35,7 @@ struct AreaWellChartQuery;
 struct CatalogEntity;
 struct CatalogVersion;
 struct TimeDepthTable;    // domain/wellrecords.h（timeDepthAt 出参）
+struct DeviationTable;    // domain/wellrecords.h（deviationAt 返回值）
 struct WellHeadRecord;    // domain/wellrecords.h（wellHeadsAt 出参）
 struct WellTopRecord;     // domain/wellrecords.h（wellTopsAt 出参）
 
@@ -165,6 +167,14 @@ class PALEO_DOMAIN_SERVICES_EXPORT PreviewDocService : public QObject
                         QStringList *warnings = nullptr, QHash<QString, double> *bases = nullptr) const;
     static bool timeDepthAt(const QString &absPath, TimeDepthTable *out,
                             QString *error = nullptr);
+    // 井斜表只读读取：无值 = 读取失败（message 承载原因）；解析完成但零可用行
+    // 是有值的空表。
+    static paleo::Result<DeviationTable> deviationAt(const QString &absPath);
+    static VdbPropertyTablePreview vdbPropertyTableAt(const QString &absPath,
+                                                      const QString &typeCode = {});
+    static WaveletPreview waveletPreviewAt(const QString &absPath);
+    static FaultSummaryPreview faultSummaryAt(const QString &absPath,
+                                              const QString &typeCode = {});
 
     // ---- GeoJSON 门面（io/geojsonaffine 的视图侧出口）----
     static bool geoJsonBounds(const QString &absPath, double bounds[4],

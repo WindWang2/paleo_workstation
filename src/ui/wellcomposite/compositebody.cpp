@@ -3,7 +3,7 @@
 #include "wellcompositecanvas.h"
 #include "ui/common/wheelzoom.h"
 #include "../notifications/paleonotify.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QApplication>
 #include <QContextMenuEvent>
 #include <QFontMetrics>

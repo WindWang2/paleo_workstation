@@ -10,9 +10,9 @@
 #include "datalistops.h"
 #include "derivationgraph.h"
 #include "pageshared.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../../services/previewdoc_api.h"
-#include "../../services/paleotaskservice.h" // F3：GeoJSON 统计任务池路径
+#include "../../services/paleotask.h" // F3：GeoJSON 统计任务池路径
 #include "../../catalog/datacatalog.h"
 #include "../../catalog/entityview.h"
 #include "dataopspanelextra.h"
@@ -24,7 +24,6 @@
 #include <QGraphicsView>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QInputDialog>
 #include "../notifications/paleonotify.h"
 #include <QDialog>  // 原经 <QMessageBox> 传递引入
 #include <QPointer>

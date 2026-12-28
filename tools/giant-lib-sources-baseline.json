@@ -4,6 +4,7 @@
   "note": "巨库源初冻基线（paleo_ui_shell / paleo_workflow_session / paleo_services_core）。只缩不涨；刷新：python tools/check_giant_lib_sources.py --write-baseline。规则见 docs/build-gate.md。",
   "targets": {
     "paleo_ui_shell": [
+      "src/ui/chrome/contexttoolbaractions.cpp",
       "src/ui/commandactionbinder.cpp",
       "src/ui/dialogs/griddingdialog.cpp",
       "src/ui/paleomainwindow.cpp",
@@ -14,13 +15,13 @@
       "src/ui/paleomainwindow_pages.cpp",
       "src/ui/paleomainwindow_project.cpp",
       "src/ui/paleomainwindow_projectsetup.cpp",
-      "src/ui/paleomainwindow_ribbon.cpp",
+      "src/ui/paleomainwindow_menus.cpp",
       "src/ui/paleomainwindow_shortcuts.cpp",
       "src/ui/paleomainwindow_status.cpp",
       "src/ui/paleomainwindow_undogroup.cpp",
       "src/ui/paleomainwindow_unsaved.cpp",
       "src/ui/paleostartupscreen.cpp",
-      "src/ui/ribbonpanels.cpp",
+      "src/ui/chrome/contexttoolbaractions.cpp",
       "src/ui/workspacefocus.cpp"
     ],
     "paleo_workflow_session": [

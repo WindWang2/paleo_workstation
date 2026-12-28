@@ -3,7 +3,7 @@
 
 #include "linkage/selectioncontext.h"
 #include "metadata/wellsectionstore.h"
-#include "services/paleotaskservice.h"
+#include "services/paleotask.h"
 #include "ui/paleoicons.h"
 #include "ui/paleotheme.h"
 #include "wellsectiondialogs.h"

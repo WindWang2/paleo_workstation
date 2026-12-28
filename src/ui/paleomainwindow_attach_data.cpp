@@ -57,6 +57,7 @@
 #include <QLineEdit>
 #include <functional>
 #include <memory>
+#include "paleonotify.h"
 
 namespace
 {
@@ -129,7 +130,7 @@ void connectGraphManagement(PaleoMainWindow *win, DataPage *dataPage, PreviewDoc
       dataPage->selectAsset(asset);
       if (!version.isEmpty()) dataPage->focusVersion(asset, version);
       if (list->currentAssetSelection() != QSet<QString>{asset}) {
-        win->statusBar()->showMessage(PaleoMainWindow::tr("所选资料已移入回收清单，无法执行文件操作"), 8000);
+        paleo::ui::PaleoNotify::statusHint(win, PaleoMainWindow::tr("所选资料已移入回收清单，无法执行文件操作"), 8000);
         return;
       }
     }
@@ -168,7 +169,7 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
             PaleoNotify::warning(this, tr("叠加辅助图层"), r.message());
         }
         else if (statusBar())
-          statusBar()->showMessage(tr("已将资产叠加到当前地图（只读辅助参考）"), 5000);
+          paleo::ui::PaleoNotify::statusHint(this, tr("已将资产叠加到当前地图（只读辅助参考）"), 5000);
       });
     }
   }
@@ -183,11 +184,11 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
       const int n = LayerTreeAddDialog::promptAndAddLayers(
           this, m_impl->m_projectSvc, m_impl->m_canvasCtl, m_impl->m_layerSvc, cat, projDir, activeH, activeU, &status);
       if (n > 0 && statusBar() && !status.isEmpty())
-        statusBar()->showMessage(status, 5000);
+        paleo::ui::PaleoNotify::statusHint(this, status, 5000);
     });
     connect(m_impl->m_layerPanel, &LayerTreePanel::layerActionFeedback, this, [this](const QString &msg) {
       if (statusBar())
-        statusBar()->showMessage(msg, 6000);
+        paleo::ui::PaleoNotify::statusHint(this, msg, 6000);
     });
     connect(m_impl->m_layerPanel, &LayerTreePanel::pinCompanionLayerRequested, this,
             [this](const QString &layerId) {
@@ -200,7 +201,7 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
           PaleoNotify::warning(this, tr("固定伴生参考层"), pinned.message());
       }
       else if (statusBar())
-        statusBar()->showMessage(tr("已将伴生图层固定为常驻参考图层"), 5000);
+        paleo::ui::PaleoNotify::statusHint(this, tr("已将伴生图层固定为常驻参考图层"), 5000);
     });
   }
   if (m_impl->m_canvasCtl && !m_impl->m_canvasCtl->property("paleo.overlayDropWired").toBool()) {
@@ -215,7 +216,7 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
       if (!errs.isEmpty())
         PaleoNotify::warning(this, tr("拖放叠加辅助图层"), errs.join(QLatin1Char('\n')));
       if (added > 0 && statusBar())
-        statusBar()->showMessage(tr("已拖入并叠加 %1 个辅助参考图层").arg(added), 5000);
+        paleo::ui::PaleoNotify::statusHint(this, tr("已拖入并叠加 %1 个辅助参考图层").arg(added), 5000);
     });
   }
   if (!m_impl->m_projectSvc) return;
@@ -256,7 +257,7 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
   attachDataProjectOpen(dataPage);
   // Panel intents → workflows / selection. Params stay minimal for the shell
   // milestone — full parameter dialogs are per-panel follow-up work.
-  if (importSvc && dataPage && !m_impl->m_previewDoc && statusBar()) statusBar()->showMessage(tr("数据预览服务未注入，数据页导入与预览不可用"), 8000);
+  if (importSvc && dataPage && !m_impl->m_previewDoc && statusBar()) paleo::ui::PaleoNotify::statusHint(this, tr("数据预览服务未注入，数据页导入与预览不可用"), 8000);
   if (importSvc && dataPage && m_impl->m_previewDoc)
   {
     // §3/§4 数据契约接线：数据页绑定导入服务，资产表跟 catalog 走，
@@ -450,7 +451,7 @@ void PaleoMainWindow::openDataGraph(const QString &asset, const QString &version
   if ((!version.isEmpty() && catalog->versionById(version).id.isEmpty()) ||
       (!asset.isEmpty() && catalog->assetById(asset).id.isEmpty()) ||
       (!entity.isEmpty() && catalog->entityById(entity).id.isEmpty())) {
-    statusBar()->showMessage(tr("关联资料已移除或不属于当前工区"), 8000); return;
+    paleo::ui::PaleoNotify::statusHint(this, tr("关联资料已移除或不属于当前工区"), 8000); return;
   }
   showPage(QStringLiteral("data"));
   if (!version.isEmpty()) dataPage->focusVersion(catalog->versionById(version).assetId, version);
@@ -532,7 +533,7 @@ void PaleoMainWindow::wireDataImportRequests(DataPage *dataPage, DataImportServi
                                     : m_impl->m_projectSvc->isOpening() ? tr("工程正在打开，请稍后再导入")
                                                                 : tr("工程以只读模式运行（写操作已禁用）");
                 if (statusBar())
-                  statusBar()->showMessage(msg, 12000);
+                  paleo::ui::PaleoNotify::statusHint(this, msg, 12000);
                 PaleoNotify::warning(this, tr("导入资料"), msg);
                 return;
               }

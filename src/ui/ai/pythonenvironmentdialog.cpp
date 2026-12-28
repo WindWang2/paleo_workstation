@@ -1,11 +1,11 @@
 // 层：视图
 #include "pythonenvironmentdialog.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QDialogButtonBox>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -112,7 +112,7 @@ void PythonEnvironmentDialog::buildInstall(QVBoxLayout *root) {
   pickPackage->setDefault(false);
   auto *packageRow = new QHBoxLayout; packageRow->addWidget(m_package, 1); packageRow->addWidget(pickPackage);
   connect(pickPackage, &QPushButton::clicked, this, [this] {
-    const auto path = QFileDialog::getOpenFileName(this, tr("选择离线环境包"));
+    const auto path = PaleoFileDialog::getOpenFileName(this, tr("选择离线环境包"));
     if (!path.isEmpty()) m_package->setText(path);
   });
   m_packageAnchor = field(m_installForm, "pythonDeliveryAnchor");
@@ -124,7 +124,7 @@ void PythonEnvironmentDialog::buildInstall(QVBoxLayout *root) {
   pickStore->setDefault(false);
   auto *storeRow = new QHBoxLayout; storeRow->addWidget(m_store, 1); storeRow->addWidget(pickStore);
   connect(pickStore, &QPushButton::clicked, this, [this] {
-    const auto path = QFileDialog::getExistingDirectory(this, tr("选择专用安装目录"));
+    const auto path = PaleoFileDialog::getExistingDirectory(this, tr("选择专用安装目录"));
     if (!path.isEmpty()) m_store->setText(path);
   });
   m_install = new QPushButton(tr("安装"), m_installForm); m_install->setObjectName(QStringLiteral("pythonDeliveryInstall"));
@@ -171,7 +171,7 @@ void PythonEnvironmentDialog::buildActions(QVBoxLayout *root) {
   connect(m_probe, &QPushButton::clicked, this, &PythonEnvironmentDialog::probeRequested);
   connect(m_disable, &QPushButton::clicked, this, &PythonEnvironmentDialog::disableRequested);
   connect(m_export, &QPushButton::clicked, this, [this] {
-    const auto path = QFileDialog::getSaveFileName(this, tr("导出环境诊断"), QString(), tr("JSON 文件 (*.json)"));
+    const auto path = PaleoFileDialog::getSaveFileName(this, tr("导出环境诊断"), QString(), tr("JSON 文件 (*.json)"));
     if (!path.isEmpty()) emit exportRequested(path);
   });
   actions->addWidget(m_reload); actions->addWidget(m_probe); actions->addWidget(m_disable); actions->addWidget(m_export); root->addLayout(actions);

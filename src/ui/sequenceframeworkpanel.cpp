@@ -1,7 +1,7 @@
 // 层：视图
 #include "sequenceframeworkpanel.h"
 #include "notifications/paleonotify.h"
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 #include "paleoprompt.h"
 
 #include <QDir>

@@ -33,7 +33,7 @@
 #include <QVariantMap>
 #include <QVector>
 
-#include "../../../catalog/datacatalog.h"
+#include "../../../catalog/catalogquery.h"
 #include "../../../services/dataopsstores.h"
 #include "../../../services/jsonsidecar.h"
 #include "vdbprovenance.h"
@@ -71,7 +71,7 @@ struct AssetRowInfo
 // ---- 行快照装配 ------------------------------------------------------------
 // size/mtime 走 QFileInfo::stat——10k 资产 stat 是一次冷开销；调用方在刷新
 // 管线里装配一次，过滤循环不再碰盘（D2.8 性能口径）。
-inline AssetRowInfo buildAssetRow(DataCatalog *cat, const CatalogAsset &a,
+inline AssetRowInfo buildAssetRow(CatalogQuery cat, const CatalogAsset &a,
                                   const TagStore &tags,
                                   const AssetOverrideStore &overrides,
                                   const RecycleBin &bin,
@@ -108,7 +108,7 @@ inline AssetRowInfo buildAssetRow(DataCatalog *cat, const CatalogAsset &a,
     {
       const QString pd = paleo::projectDirForCatalog(cat);
       if (!pd.isEmpty())
-        abs = DataCatalog::resolvedVersionPath(pd, v);
+        abs = DataCatalogRead::resolvedVersionPath(pd, v);
     }
     else
       abs = v.path;

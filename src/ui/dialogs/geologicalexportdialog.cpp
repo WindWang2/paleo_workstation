@@ -1,13 +1,13 @@
 // 层：视图
 #include "geologicalexportdialog.h"
 #include "../windowsizing_internal.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
 #include <QDialogButtonBox>
 #include <QDir>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -104,7 +104,7 @@ GeologicalExportDialog::GeologicalExportDialog(const PaleoGeologicalMapLayout::S
   dirRow->addWidget(choose);
   form->addRow(tr("保存到"), dirRow);
   connect(choose, &QPushButton::clicked, this, [this] {
-    const auto path = QFileDialog::getExistingDirectory(this, tr("选择图件导出父目录"), m_directory->text());
+    const auto path = PaleoFileDialog::getExistingDirectory(this, tr("选择图件导出父目录"), m_directory->text());
     if (!path.isEmpty()) m_directory->setText(path);
     scheduleRebuild();
   });

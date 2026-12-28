@@ -43,6 +43,11 @@ paleo_add_core_shared(paleo_core_sdk
   OBJECT_LIBS
     paleo_domain_obj
     paleo_algorithms_obj
+    paleo_algo_singlefactor_obj
+    paleo_algo_geostat_obj
+    paleo_algo_facies_obj
+    paleo_algo_seismic_obj
+    paleo_algo_well_obj
     paleo_io_parse_obj
   SOURCES
     resources/geology.qrc
@@ -55,7 +60,7 @@ paleo_add_core_shared(paleo_core_sdk
     ZLIB::ZLIB
 )
 _paleo_export_with_whole_archive(paleo_core_sdk
-  OBJECT_LIBS paleo_domain_obj paleo_algorithms_obj paleo_io_parse_obj
+  OBJECT_LIBS paleo_domain_obj paleo_algorithms_obj paleo_algo_singlefactor_obj paleo_algo_geostat_obj paleo_algo_facies_obj paleo_algo_seismic_obj paleo_algo_well_obj paleo_io_parse_obj
   STATIC_LIBS paleo_stratigraphy_core)
 target_include_directories(paleo_core_sdk PUBLIC "${CMAKE_SOURCE_DIR}/vendor/Data_service/include")
 target_link_libraries(paleo_domain INTERFACE paleo_core_sdk)

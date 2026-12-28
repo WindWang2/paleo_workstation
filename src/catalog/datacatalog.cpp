@@ -1,5 +1,6 @@
 // 层：数据
 #include "datacatalog.h"
+#include "catalogindex.h"
 #include "../metadata/storeerrors_internal.h"
 #include "catalogresult_internal.h"
 #include "purgelease.h"
@@ -72,8 +73,32 @@ void scanManagedSeqFloor(const QString &projectDir, int *maxAsset, int *maxVersi
 
 } // namespace
 
+namespace paleo::catalog
+{
+ICatalogReader::~ICatalogReader() = default;
+ICatalogWriter::~ICatalogWriter() = default;
+} // namespace paleo::catalog
+
+struct DataCatalog::BatchSnapshot
+{
+  QVector<CatalogEntity> entities;
+  QVector<CatalogAsset> assets;
+  QVector<CatalogVersion> versions;
+  QVector<EntityAssetLink> links;
+  QJsonObject projectionCheckpoints;
+  int assetSeq = 0, versionSeq = 0;
+  CatalogIndex idx;
+  QSet<QString> dirtyEntities, dirtyAssets, dirtyVersions;
+  QSet<int> dirtyLinkOrds;
+  QSet<QString> removedAssets, removedVersions;
+  bool linksFullRewrite = false;
+  QHash<QString, PublicationReceipt> publications;
+  QSet<QString> dirtyPublications;
+};
+
 DataCatalog::DataCatalog(QObject *parent)
   : QObject(parent)
+  , m_idx(std::make_unique<CatalogIndex>())
 {
 }
 
@@ -208,7 +233,7 @@ std::unique_ptr<DataCatalog> DataCatalog::createStagingCopy(const QString &overl
   copy->m_assetSeq = m_assetSeq;
   copy->m_versionSeq = m_versionSeq;
   copy->m_roles = m_roles;
-  copy->m_idx = m_idx;
+  *copy->m_idx = *m_idx;
   copy->m_backupKeep = m_backupKeep;
   copy->m_staging = true;
   copy->m_overlayDir = overlayDir;
@@ -260,7 +285,7 @@ DataCatalog::StagingCheckpoint DataCatalog::checkpointStaging() const
   st->assetSeq = m_assetSeq;
   st->versionSeq = m_versionSeq;
   st->mutationSeq = m_mutationSeq;
-  st->idx = m_idx;
+  st->idx = *m_idx;
   st->overlayVersionIds = m_overlayVersionIds;
   st->journal = m_journal;
   st->dirtyEntities = m_dirtyEntities;
@@ -289,7 +314,7 @@ void DataCatalog::rollbackStaging(const StagingCheckpoint &cp)
   m_assetSeq = st.assetSeq;
   m_versionSeq = st.versionSeq;
   m_mutationSeq = st.mutationSeq;
-  m_idx = st.idx;
+  *m_idx = st.idx;
   m_overlayVersionIds = st.overlayVersionIds;
   m_journal = st.journal;
   m_dirtyEntities = st.dirtyEntities;
@@ -326,7 +351,7 @@ bool DataCatalog::applyJournal(const QVector<CatalogOp> &ops, QString *error)
   const QVector<EntityAssetLink> links0 = m_links;
   const auto projectionCheckpoints0=m_projectionCheckpoints;
   const int assetSeq0 = m_assetSeq, versionSeq0 = m_versionSeq;
-  const CatalogIndex idx0 = m_idx;
+  const CatalogIndex idx0 = *m_idx;
   const int depth0 = m_batchDepth;
   const bool dirty0 = m_batchDirty;
   const QSet<QString> dirtyEntities0 = m_dirtyEntities;
@@ -341,7 +366,7 @@ bool DataCatalog::applyJournal(const QVector<CatalogOp> &ops, QString *error)
     m_projectionCheckpoints=projectionCheckpoints0;
     m_assetSeq = assetSeq0;
     m_versionSeq = versionSeq0;
-    m_idx = idx0;
+    *m_idx = idx0;
     m_batchDepth = depth0;
     m_batchDirty = dirty0;
     m_dirtyEntities = dirtyEntities0;
@@ -458,7 +483,7 @@ bool DataCatalog::adoptPrepared(const std::shared_ptr<DataCatalog> &prepared, QS
   m_links = std::move(prepared->m_links);
   m_assetSeq = prepared->m_assetSeq; m_versionSeq = prepared->m_versionSeq;
   m_roles = std::move(prepared->m_roles);
-  m_idx = std::move(prepared->m_idx);
+  *m_idx = std::move(*prepared->m_idx);
   m_backupKeep = prepared->m_backupKeep;
   m_batchDepth = 0; m_batchDirty = false; m_batchAborted = false; m_batchSnapshot.reset();
   m_dirtyEntities.clear(); m_dirtyAssets.clear(); m_dirtyVersions.clear(); m_dirtyLinkOrds.clear();
@@ -466,7 +491,7 @@ bool DataCatalog::adoptPrepared(const std::shared_ptr<DataCatalog> &prepared, QS
   if (m_isOpen && !m_primaryCorruptOnDisk && m_store && !m_store->resumeConnection(m_lockedReadOnly, m_revision, error)) {
     m_isOpen = false;
     m_openError = error ? *error : QStringLiteral("catalog connection could not be resumed");
-    m_entities.clear(); m_assets.clear(); m_versions.clear(); m_links.clear(); m_idx.clear();
+    m_entities.clear(); m_assets.clear(); m_versions.clear(); m_links.clear(); m_idx->clear();
     m_store->close();
   }
   if (!m_isOpen) { setError(error, m_openError); return false; }
@@ -502,7 +527,7 @@ bool DataCatalog::open(const QString &projectDir, QString *error)
   m_links.clear();
   m_assetSeq = m_versionSeq = 0;
   m_roles = RoleRegistry::defaults();
-  m_idx.clear();
+  m_idx->clear();
   m_dirtyEntities.clear();
   m_dirtyAssets.clear();
   m_dirtyVersions.clear();
@@ -595,7 +620,7 @@ bool DataCatalog::open(const QString &projectDir, QString *error)
     m_mutationSeq = qMax(m_mutationSeq, tables.meta.mutationSeq + 1);
   if (tables.meta.hasBackupKeep)
     m_backupKeep = qBound(1, tables.meta.backupKeep, 9);
-  m_idx.rebuild(m_entities, m_assets, m_versions, m_links);
+  m_idx->rebuild(m_entities, m_assets, m_versions, m_links);
 
   if (m_store->recovered())
   {
@@ -714,7 +739,7 @@ bool DataCatalog::commitStore(QString *error)
       rows.reserve(ids.size());
       for (const QString &id : ids)
       {
-        const int row = (m_idx.*rowOf)(id);
+        const int row = (m_idx.get()->*rowOf)(id);
         if (row >= 0)
           rows.append(row);
       }
@@ -778,7 +803,7 @@ void DataCatalog::beginBatch()
     snap->dirtyPublications = m_dirtyPublications;
     snap->assetSeq = m_assetSeq;
     snap->versionSeq = m_versionSeq;
-    snap->idx = m_idx;
+    snap->idx = *m_idx;
     snap->dirtyEntities = m_dirtyEntities;
     snap->dirtyAssets = m_dirtyAssets;
     snap->dirtyVersions = m_dirtyVersions;
@@ -818,7 +843,7 @@ bool DataCatalog::endBatch(QString *error)
     m_dirtyPublications = std::move(snap->dirtyPublications);
     m_assetSeq = snap->assetSeq;
     m_versionSeq = snap->versionSeq;
-    m_idx = std::move(snap->idx);
+    *m_idx = std::move(snap->idx);
     m_dirtyEntities = std::move(snap->dirtyEntities);
     m_dirtyAssets = std::move(snap->dirtyAssets);
     m_dirtyVersions = std::move(snap->dirtyVersions);
@@ -865,12 +890,12 @@ QHash<QString, int> DataCatalog::entityCountsByType() const
 {
   if (!noteRead("entityCountsByType"))
     return {};
-  return m_idx.entityCountsByType();
+  return m_idx->entityCountsByType();
 }
 
 bool DataCatalog::indexHealthy(QString *mismatch) const
 {
   if (!noteRead("indexHealthy"))
     return false;
-  return m_idx.verifyAgainst(m_entities, m_assets, m_versions, m_links, mismatch);
+  return m_idx->verifyAgainst(m_entities, m_assets, m_versions, m_links, mismatch);
 }

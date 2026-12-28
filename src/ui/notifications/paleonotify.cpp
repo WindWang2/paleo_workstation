@@ -4,6 +4,7 @@
 #include "../../services/errorhub.h"
 #include "../uienv_internal.h"
 #include "notificationcenter.h"
+#include "../paleodialog.h"
 
 #include <QCoreApplication>
 #include <QCursor>
@@ -56,6 +57,7 @@ void execPlainBox(QWidget *parent, QMessageBox::Icon icon, const QString &title,
 {
     QMessageBox box(icon, title, text, QMessageBox::Ok, parent);
     box.setTextFormat(Qt::PlainText);
+    PaleoDialog::alignMessageBox(&box);
     box.exec();
 }
 }
@@ -173,6 +175,7 @@ bool ask(QWidget *parent, const QString &title, const QString &text,
                     title, text, accept | reject, parent);
     box.setTextFormat(Qt::PlainText);
     box.setDefaultButton(dflt);
+    PaleoDialog::alignMessageBox(&box);
 
     if (isOffscreen())
     {
@@ -206,6 +209,7 @@ SaveChoice askSaveDiscard(QWidget *parent, AskIcon icon, const QString &title,
     QPushButton *discard = box.addButton(discardText, QMessageBox::DestructiveRole);
     QPushButton *cancel = box.addButton(cancelText, QMessageBox::RejectRole);
     box.setDefaultButton(save ? save : cancel);  // 两处原调用均以「保存」为默认键
+    PaleoDialog::alignMessageBox(&box);
 
     if (isOffscreen())
     {

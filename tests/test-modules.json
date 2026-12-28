@@ -625,6 +625,7 @@
   ],
   "ui_common": [
     "tst_curvescale",
+    "tst_paleo_dialog",
     "tst_r6_uiviews",
     "tst_shortcuthelp",
     "tst_uxtheme",

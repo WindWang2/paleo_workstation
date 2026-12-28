@@ -517,6 +517,7 @@ void WorkbenchContextToolbar::syncCommandStates(const WorkbenchCommandBridge &br
   m_bridge = bridge;
   for (QAction *act : m_actions)
     syncCommandActionState(act, bridge);
+  syncEditCapsule();
 }
 
 void WorkbenchContextToolbar::setStratigraphicWidget(QWidget *widget) {
@@ -755,16 +756,25 @@ void WorkbenchContextToolbar::syncEditCapsule() {
     m_editCapsule->setKind(ChromeCapsule::Kind::Neutral);
     m_editCapsule->setInteractive(false);
     m_editCapsule->setToolTip(tr("工程只读，不能切换编辑状态"));
-  } else if (m_editing) {
-    m_editCapsule->setText(tr("编辑中"));
-    m_editCapsule->setKind(ChromeCapsule::Kind::Warning);
-    m_editCapsule->setInteractive(true);
-    m_editCapsule->setToolTip(tr("点击切换编辑状态"));
   } else {
-    m_editCapsule->setText(tr("浏览"));
-    m_editCapsule->setKind(ChromeCapsule::Kind::Neutral);
-    m_editCapsule->setInteractive(true);
-    m_editCapsule->setToolTip(tr("点击切换编辑状态"));
+    // 胶囊点击转发 edit.mode；edit.mode 不可用（未选可编辑图层等）且当前未在编辑时，
+    // 胶囊退化为状态指示：不可点击，提示原因，避免「点了没反应」或显示与实际不符。
+    const QAction *mode = m_editModeBtn ? m_editModeBtn->defaultAction() : nullptr;
+    const bool canToggle = m_editing || (mode && mode->isEnabled());
+    if (m_editing) {
+      m_editCapsule->setText(tr("编辑中"));
+      m_editCapsule->setKind(ChromeCapsule::Kind::Warning);
+    } else {
+      m_editCapsule->setText(tr("浏览"));
+      m_editCapsule->setKind(ChromeCapsule::Kind::Neutral);
+    }
+    m_editCapsule->setInteractive(canToggle);
+    if (canToggle)
+      m_editCapsule->setToolTip(m_editing ? tr("点击退出编辑模式") : tr("点击进入编辑模式"));
+    else if (mode && !mode->toolTip().isEmpty())
+      m_editCapsule->setToolTip(mode->toolTip());
+    else
+      m_editCapsule->setToolTip(tr("当前没有可编辑的图层"));
   }
 }
 

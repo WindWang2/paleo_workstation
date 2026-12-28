@@ -3,6 +3,7 @@
 // 页面板按钮仍是命令状态源：动作经 PaleoActionMirror::mirror 镜像并统一走 CommandDispatcher。
 #include "paleomainwindow.h"
 #include "workspacedockdocuments.h"
+#include "chrome/workbenchshell.h"
 #include "actionmirror.h"
 #include "commandplacementui.h"
 #include "commandactionbinder.h"
@@ -112,11 +113,14 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
     if (!tab || !bottomTabs) return nullptr;
     return commandAction(placed(commandId), commandId,
                          [this, bottomTabs, tab, after](const QVariantMap &) {
-      if (m_bottomDock) {
+      bottomTabs->setCurrentWidget(tab);
+      // bottomTabs 已搬进外壳底栏；旧 m_bottomDock 已被搬空，显示它只会弹出空壳。
+      if (m_workbenchShell) {
+        m_workbenchShell->setBottomVisible(true);
+      } else if (m_bottomDock) {
         m_bottomDock->show();
         m_bottomDock->raise();
       }
-      bottomTabs->setCurrentWidget(tab);
       if (after) after();
     });
   };

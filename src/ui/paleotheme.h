@@ -13,6 +13,7 @@ class QTableWidgetItem;
 class QListWidgetItem;
 class QLabel;
 class QPalette;
+class QPushButton;
 class QToolButton;
 class QWidget;
 
@@ -215,4 +216,7 @@ namespace PaleoTheme
   PALEO_UI_KIT_EXPORT QString dockingStyleSheet(Theme theme = currentTheme());
   PALEO_UI_KIT_EXPORT void applyDockingStyleSheet(QWidget *dockManager,
                                                   Theme theme = currentTheme());
+  // 统一主按钮入口（UI 优化 P0）：设为默认键，由 SafeQlementineStyle 画成 primary 底。
+  // pagesinternal::markPrimaryButton 与 paleo::vdb::vdbMarkPrimaryButton 都转发到这里。
+  PALEO_UI_KIT_EXPORT void markPrimaryButton(QPushButton *button);
 } // namespace PaleoTheme

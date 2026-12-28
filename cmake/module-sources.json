@@ -2351,7 +2351,11 @@
         "src/ui/notifications/paleonotify.cpp",
         "src/ui/notifications/paleonotify.h",
         "src/ui/notifications/toastcard.cpp",
-        "src/ui/notifications/toastcard.h"
+        "src/ui/notifications/toastcard.h",
+        "src/ui/paleodialog.cpp",
+        "src/ui/paleodialog.h",
+        "src/ui/paleoprompt.cpp",
+        "src/ui/paleoprompt.h"
       ],
       "links": [
         "Qt6::Widgets",

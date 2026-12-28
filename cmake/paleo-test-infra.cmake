@@ -374,6 +374,13 @@ if(PALEO_PYTHON3)
            ${CMAKE_SOURCE_DIR}/tools/check_qss_budget.py --strict)
   add_test(NAME qss_budget_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_qss_budget.py --selftest)
+  # UI 优化 P0：原生 QInputDialog 调用点预算（基线 45，只减不增）；新弹窗用 PaleoPrompt。
+  add_test(NAME ui_dialogs COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_ui_dialogs.py)
+  add_test(NAME ui_dialogs_strict COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_ui_dialogs.py --strict)
+  add_test(NAME ui_dialogs_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_ui_dialogs.py --selftest)
   # P3 停靠：ADS 封装在 src/ui/docking/*.cpp，QWindowKit 封装在 src/ui/chrome/。
   add_test(NAME docking_boundary COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_docking_boundary.py)

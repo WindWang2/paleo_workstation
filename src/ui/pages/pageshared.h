@@ -135,13 +135,10 @@ inline void shrinkComboBoxesToDock(QWidget *root)
 
 // 主操作按钮（DESIGN.md：primary #1B73D0 三用途之一 = 主按钮）——primary
 // 底 + onPrimary 字 + primaryHover hover，活体注册随主题。每页至多一颗。
+// 转发到 paleo_ui_kit 的统一入口 PaleoTheme::markPrimaryButton。
 inline void markPrimaryButton(QPushButton *btn)
 {
-  if (!btn)
-    return;
-  btn->setDefault(true);
-  btn->setAutoDefault(true);
-  btn->setStyleSheet(QString());
+  PaleoTheme::markPrimaryButton(btn);
 }
 
 inline QVBoxLayout *panelLayout(QWidget *page)

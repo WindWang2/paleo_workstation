@@ -33,8 +33,14 @@
 #include "../src/app/appcontext.h"
 #include "../src/app/appcontexthostadapter.h"
 #include "../src/app/plugins/vdbhostwiring.h"
+#include "../src/catalog/areasourceprojection.h"
+#include "../src/catalog/areawellprojection.h"
+#include "../src/io/areamodel.h"
 #include "../src/io/dataimportservice.h"
+#include "../src/io/vdbwellrecords.h"
+#include "../src/io/welltable.h"
 #include "../src/qgis/qgisprojectservice.h"
+#include <paleo_data/service.h>
 #include "../src/qgis/qgisruntime.h"
 #include "../src/services/jsonsidecar.h"
 #include "../src/services/paleotaskservice.h"
@@ -1439,6 +1445,166 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(added.first()->state(), PaleoTask::State::Succeeded, 10000);
     for (const auto &record : records)
       QTRY_COMPARE_WITH_TIMEOUT(simulatorCount(simulator, kUploadLogs, record.resourceId), 1, 10000);
+    forgetSimulator();
+  }
+
+  // 真实 D:\HY测试数据 + Data_service 解析入库 + PaleoLithofacies/1.0.0 并发上传至模拟器 +
+  // WKT1 CRS 校验 + 新建 EPSG:4326 工程验证自动坐标转换（设 PALEO_HY_SOURCE_ROOT 启用）。
+  void realHyDataRoundTripsViaDataServiceAndSimulator() {
+    const QString hyRoot = qEnvironmentVariable("PALEO_HY_SOURCE_ROOT");
+    if (hyRoot.isEmpty())
+      QSKIP("Set PALEO_HY_SOURCE_ROOT for real D: drive Data_service + VDB round-trip validation.");
+    paleo::vdb::test::Simulator::requireAvailable();
+    if (QTest::currentTestFailed()) return;
+
+    const QString headPath = QDir(hyRoot).filePath(QStringLiteral("单井-井坐标/井坐标"));
+    const QString tdPath = QDir(hyRoot).filePath(QStringLiteral("时深转换/03_整理/HZ19-6_(XJ30_2nd_PSDM-t)_DT_ALL"));
+    const QString xmlPath = QDir(hyRoot).filePath(QStringLiteral("单井数据/HZ20-4-1D.xml"));
+    QVERIFY2(QFileInfo::exists(headPath), qPrintable(headPath));
+    QVERIFY2(QFileInfo::exists(tdPath), qPrintable(tdPath));
+
+    paleo::vdb::test::Simulator simulator;
+    QVERIFY2(simulator.start({QStringLiteral("--software"), QString::fromLatin1(kDefaultSoftware),
+                              QStringLiteral("--software-version"), QString::fromLatin1(kDefaultSoftwareVersion),
+                              QStringLiteral("--crs-parameters"), QStringLiteral("body")}),
+             qPrintable(simulator.failure()));
+    VdbConnectionSettings cfg = simulator.settings();
+    cfg.software = QString::fromLatin1(kDefaultSoftware);
+    cfg.softwareVersion = QString::fromLatin1(kDefaultSoftwareVersion);
+    auto *wf = workflow();
+    QVERIFY(wf);
+    auto authed = std::make_shared<int>(0);
+    auto authErr = std::make_shared<VdbError>();
+    wf->applySettings(cfg, true, [authed, authErr](const VdbError &e, const VdbCatalogSnapshot &) {
+      *authErr = e; *authed = e.has() ? 2 : 1;
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(*authed != 0, 60000);
+    QVERIFY2(*authed == 1, qPrintable(authErr->message));
+
+    QDir dir(m_dir.filePath(QStringLiteral("hy-real")));
+    QVERIFY(dir.mkpath("."));
+    const QString upProj = dir.filePath(QStringLiteral("hy-upload.qgz"));
+    QVERIFY2(createProjectAt(upProj), qPrintable(m_ctx->projectSvc()->lastErrors().join('\n')));
+    PaleoGeoreference geo32650;
+    geo32650.kind = QStringLiteral("crs");
+    geo32650.sourceCrs = QStringLiteral("EPSG:32650");
+    geo32650.targetCrs = QStringLiteral("EPSG:4326");
+    m_ctx->projectSvc()->setGeoreference(geo32650);
+    m_ctx->importSvc()->setGeoreference(geo32650);
+    QVERIFY(m_ctx->projectSvc()->writeProject());
+
+    // 通过产品真实 Data_service 工区导入链解析 D:\HY测试数据（只读，copySources=false）
+    for (const QString &srcPath : {headPath, tdPath, xmlPath}) {
+      if (!QFileInfo::exists(srcPath)) continue;
+      paleo::data::ImportReport report;
+      QString impErr;
+      const bool ok = paleo::area_model::importFileWithCrs(
+          m_ctx->importSvc()->catalog()->projectDir(), srcPath, report, &impErr, {}, {},
+          QStringLiteral("EPSG:32650"), QStringLiteral("m"));
+      qInfo() << "HY Data_service import:" << srcPath << "ok=" << ok << "seen=" << report.seen
+              << "imported=" << report.imported << "cached=" << report.cached
+              << "failed=" << report.failed << "ms=" << report.elapsedMs << "err=" << impErr;
+    }
+    QString regErr;
+    QVERIFY2(registerAreaWells(*m_ctx->importSvc()->catalog(), &regErr), qPrintable(regErr));
+    QVERIFY2(registerAreaSources(*m_ctx->importSvc()->catalog(), &regErr), qPrintable(regErr));
+
+    // 重新绑定 workflow 到带 EPSG:32650 大地参考的工程
+    wf->setProject(m_ctx->projectData(), m_ctx->importSvc()->catalog(), true, QStringLiteral("EPSG:32650"),
+                   0, &geo32650);
+    const auto uploadableRes = wf->listUploadable();
+    QVERIFY2(uploadableRes.hasValue(), qPrintable(uploadableRes.message()));
+    const auto uploadable = uploadableRes.value();
+    QVector<VdbExchangeWorkflow::Uploadable> chosen;
+    int headCount = 0, tdCount = 0;
+    for (const auto &u : uploadable) {
+      if (!u.available) continue;
+      if (u.dataset == QLatin1String("VDB_1") && headCount < 6) { chosen.append(u); ++headCount; }
+      else if (u.dataset == QLatin1String("VDB_16") && tdCount < 2) { chosen.append(u); ++tdCount; }
+    }
+    qInfo() << "HY uploadable total:" << uploadable.size() << "chosen heads:" << headCount << "td:" << tdCount;
+    QVERIFY2(headCount >= 4, "Expected >= 4 real HZ well heads from D:\\HY测试数据");
+
+    const auto prep = wf->prepareUpload(chosen);
+    QVERIFY2(prep.items.size() == chosen.size(), qPrintable(prep.refused.join(QStringLiteral("; "))));
+    auto uploadItems = prep.items;
+    for (auto &it : uploadItems) it.crs.clear(); // 强制走自动工程 CRS → §4.19 WKT1
+
+    // 校验多文件预览
+    const auto upPreviews = wf->previewUploads({uploadItems.first()});
+    QVERIFY(upPreviews.size() == 1 && upPreviews.first().ok);
+
+    // 4 并发上传到 vdb-simulator（PaleoLithofacies/1.0.0）
+    QVector<VdbBatchProgressSnapshot> ulSnaps;
+    const auto ulConn = connect(wf, &VdbExchangeWorkflow::uploadBatchProgress, this,
+                                [&ulSnaps](const VdbBatchProgressSnapshot &s) { ulSnaps.append(s); });
+    QVector<VdbUploadResult> ulResults;
+    int ulDone = 0;
+    const auto ulFin = connect(wf, &VdbExchangeWorkflow::uploadFinished, this,
+                               [&](qint64, const QVector<VdbUploadResult> &r) { ulResults = r; ++ulDone; });
+    const auto ulGuard = qScopeGuard([&] { QObject::disconnect(ulConn); QObject::disconnect(ulFin); });
+    QVERIFY(wf->upload(uploadItems, {}, {}, true) > 0);
+    QTRY_COMPARE_WITH_TIMEOUT(ulDone, 1, 120000);
+    QCOMPARE(ulResults.size(), uploadItems.size());
+    for (const auto &r : ulResults)
+      QVERIFY2(r.outcome == VdbUploadOutcome::Succeeded, qPrintable(r.wellName + ": " + r.message));
+    QVERIFY(!ulSnaps.isEmpty());
+    QVERIFY(ulSnaps.last().finished && ulSnaps.last().succeeded == uploadItems.size());
+    QCOMPARE(ulSnaps.last().concurrency, kDefaultTransferConcurrency);
+
+    // 核对模拟器 SQLite：方向=up、conversion_results=SUCCESS、VDB_1 body 含 WKT1
+    int sqlSuccess = 0, sqlWkt = 0;
+    {
+      const QString connName = QStringLiteral("hy-sim-audit");
+      {
+        auto db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
+        db.setDatabaseName(simulator.stateDatabase());
+        QVERIFY(db.open());
+        QSqlQuery q(db);
+        QVERIFY(q.exec(QStringLiteral(
+            "SELECT l.type, l.body, c.state FROM logs l JOIN conversion_results c ON c.log_id=l.id "
+            "WHERE l.direction='up'")));
+        while (q.next()) {
+          if (q.value(2).toString() == QLatin1String("SUCCESS")) ++sqlSuccess;
+          const QString body = q.value(1).toString();
+          if (body.contains(QStringLiteral("PROJCS[")) || body.contains(QStringLiteral("UTM zone 50N"))) ++sqlWkt;
+        }
+        db.close();
+      }
+      QSqlDatabase::removeDatabase(connName);
+    }
+    qInfo() << "HY simulator upload audit: success=" << sqlSuccess << "wkt1=" << sqlWkt;
+    QCOMPARE(sqlSuccess, prep.items.size());
+    QVERIFY2(sqlWkt >= headCount, qPrintable(QStringLiteral("expected >=%1 WKT1 uploads, got %2").arg(headCount).arg(sqlWkt)));
+
+    // 核对真实导出的井头记录从 EPSG:32650 自动重投影到 EPSG:4326 的精度（对标 Petrel 头文件）
+    const auto headItem = prep.items.first();
+    const auto src = wf->previewUpload(headItem);
+    QVERIFY2(src.hasValue(), qPrintable(src.message()));
+    const QJsonArray arr = QJsonDocument::fromJson(src.value().toUtf8()).array();
+    QVERIFY(!arr.isEmpty());
+    const QJsonObject firstObj = arr.first().toObject();
+    paleo::io::vdbrecords::WellHeadRow hr;
+    hr.name = firstObj.value(QStringLiteral("Well_Name")).toString();
+    hr.x = firstObj.value(QStringLiteral("X")).toDouble();
+    hr.y = firstObj.value(QStringLiteral("Y")).toDouble();
+    hr.coordinateSystem = firstObj.value(QStringLiteral("Horizontal_coordinate_system")).toString();
+    QByteArray tableBytes;
+    const auto tableRes = paleo::io::vdbrecords::wellHeadTable({hr}, QStringLiteral("32650"),
+                                                               QStringLiteral("4326"), &tableBytes);
+    QVERIFY2(tableRes.hasValue(), qPrintable(tableRes.message()));
+    const QStringList cells =
+        QString::fromUtf8(tableBytes).split(QLatin1Char('\n')).first().split(QLatin1Char('\t'));
+    QVERIFY(cells.size() >= 3);
+    const double lon = cells[1].toDouble();
+    const double lat = cells[2].toDouble();
+    qInfo() << "HY reproject check:" << hr.name << "UTM=(" << hr.x << "," << hr.y
+            << ") -> WGS84=(" << lon << "," << lat << ")";
+    QVERIFY(lon > 110.0 && lon < 120.0 && lat > 18.0 && lat < 25.0);
+    if (hr.name == QLatin1String("HZ19-1-1A")) {
+      QVERIFY2(std::abs(lon - 115.10529) < 0.002, qPrintable(QString::number(lon)));
+      QVERIFY2(std::abs(lat - 21.34330) < 0.002, qPrintable(QString::number(lat)));
+    }
     forgetSimulator();
   }
 };

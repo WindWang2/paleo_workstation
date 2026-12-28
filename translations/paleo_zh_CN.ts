@@ -79377,6 +79377,62 @@ TWT: %3 ms%4</translation>
         <source>已取消 %1</source>
         <translation>已取消 %1</translation>
     </message>
+    <message>
+        <source>总下载数：%1 条</source>
+        <translation>总下载数：%1 条</translation>
+    </message>
+    <message>
+        <source>总上传数：%1 条</source>
+        <translation>总上传数：%1 条</translation>
+    </message>
+    <message>
+        <source>成功：%1 条</source>
+        <translation>成功：%1 条</translation>
+    </message>
+    <message>
+        <source>失败：%1 条</source>
+        <translation>失败：%1 条</translation>
+    </message>
+    <message>
+        <source>等待中：%1 条</source>
+        <translation>等待中：%1 条</translation>
+    </message>
+    <message>
+        <source>提交中：%1 条</source>
+        <translation>提交中：%1 条</translation>
+    </message>
+    <message>
+        <source>转换中：%1 条</source>
+        <translation>转换中：%1 条</translation>
+    </message>
+    <message>
+        <source>下载中：%1 条</source>
+        <translation>下载中：%1 条</translation>
+    </message>
+    <message>
+        <source>导入中：%1 条</source>
+        <translation>导入中：%1 条</translation>
+    </message>
+    <message>
+        <source>上传中：%1 条</source>
+        <translation>上传中：%1 条</translation>
+    </message>
+    <message>
+        <source>入库中：%1 条</source>
+        <translation>入库中：%1 条</translation>
+    </message>
+    <message>
+        <source>待复核：%1 条</source>
+        <translation>待复核：%1 条</translation>
+    </message>
+    <message>
+        <source>已取消：%1 条</source>
+        <translation>已取消：%1 条</translation>
+    </message>
+    <message>
+        <source>并发线程：%1</source>
+        <translation>并发线程：%1</translation>
+    </message>
 </context>
 <context>
     <name>VdbConnectionDialog</name>

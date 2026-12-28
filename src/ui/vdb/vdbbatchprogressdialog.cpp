@@ -13,6 +13,7 @@
 #include <QSignalBlocker>
 #include <QStyle>
 #include <QTableWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 namespace paleo::vdb {
@@ -36,17 +37,34 @@ PaleoTheme::ItemTextColor phaseColor(VdbBatchPhase phase) {
   switch (phase) {
   case VdbBatchPhase::Succeeded: return PaleoTheme::ItemTextColor::Success;
   case VdbBatchPhase::Failed: return PaleoTheme::ItemTextColor::Error;
-  case VdbBatchPhase::NeedsReview:
+  case VdbBatchPhase::NeedsReview: return PaleoTheme::ItemTextColor::Warning;
   case VdbBatchPhase::Submitting:
   case VdbBatchPhase::Converting:
   case VdbBatchPhase::Transferring:
   case VdbBatchPhase::Importing:
-    return PaleoTheme::ItemTextColor::Warning;
+    return PaleoTheme::ItemTextColor::Primary;
   case VdbBatchPhase::Waiting:
   case VdbBatchPhase::Cancelled:
     return PaleoTheme::ItemTextColor::Muted;
   }
   return PaleoTheme::ItemTextColor::Muted;
+}
+
+bool isActivePhase(VdbBatchPhase phase) {
+  return phase == VdbBatchPhase::Submitting ||
+         phase == VdbBatchPhase::Converting ||
+         phase == VdbBatchPhase::Transferring ||
+         phase == VdbBatchPhase::Importing;
+}
+
+qint64 activePhaseDurationMs(const VdbBatchItemProgress &item) {
+  switch (item.phase) {
+  case VdbBatchPhase::Submitting: return item.submitMs;
+  case VdbBatchPhase::Converting: return item.convertMs;
+  case VdbBatchPhase::Transferring: return item.transferMs;
+  case VdbBatchPhase::Importing: return item.importMs;
+  default: return -1;
+  }
 }
 
 void setMonoCell(QTableWidgetItem *item, const QString &text) {
@@ -155,6 +173,40 @@ VdbBatchProgressDialog::VdbBatchProgressDialog(VdbDirection direction, QWidget *
     m_actionButton->setText(tr("取消中…"));
     emit cancelRequested(m_jobId);
   });
+
+  m_tickTimer = new QTimer(this);
+  m_tickTimer->setInterval(200);
+  connect(m_tickTimer, &QTimer::timeout, this, [this] {
+    if (!m_hasSnapshot || m_finished || !isVisible()) {
+      m_tickTimer->stop();
+      return;
+    }
+    const qint64 deltaMs = qMax<qint64>(0, m_snapshotClock.elapsed());
+    VdbBatchProgressSnapshot live = m_lastSnapshot;
+    live.elapsedMs += deltaMs;
+    for (auto &item : live.items) {
+      if (!isActivePhase(item.phase)) continue;
+      switch (item.phase) {
+      case VdbBatchPhase::Submitting: item.submitMs = qMax<qint64>(0, item.submitMs) + deltaMs; break;
+      case VdbBatchPhase::Converting: item.convertMs = qMax<qint64>(0, item.convertMs) + deltaMs; break;
+      case VdbBatchPhase::Transferring: item.transferMs = qMax<qint64>(0, item.transferMs) + deltaMs; break;
+      case VdbBatchPhase::Importing: item.importMs = qMax<qint64>(0, item.importMs) + deltaMs; break;
+      default: break;
+      }
+      item.totalMs = qMax<qint64>(0, item.totalMs) + deltaMs;
+    }
+    renderSnapshot(live);
+  });
+}
+
+void VdbBatchProgressDialog::showEvent(QShowEvent *event) {
+  QDialog::showEvent(event);
+  if (m_hasSnapshot && !m_finished && m_tickTimer && !m_tickTimer->isActive()) m_tickTimer->start();
+}
+
+void VdbBatchProgressDialog::hideEvent(QHideEvent *event) {
+  if (m_tickTimer) m_tickTimer->stop();
+  QDialog::hideEvent(event);
 }
 
 void VdbBatchProgressDialog::setupTableHeaders() {
@@ -186,21 +238,29 @@ QString VdbBatchProgressDialog::formatDurationMs(qint64 ms) {
 }
 
 QString VdbBatchProgressDialog::phaseLabel(const VdbBatchItemProgress &item, VdbDirection direction) {
+  const auto withElapsed = [](const QString &base, qint64 ms) {
+    return ms >= 0 ? QStringLiteral("%1 (%2)").arg(base, formatDurationMs(ms)) : base;
+  };
   switch (item.phase) {
   case VdbBatchPhase::Waiting: return tr("排队中");
-  case VdbBatchPhase::Submitting: return tr("提交中");
+  case VdbBatchPhase::Submitting: return withElapsed(tr("提交中"), activePhaseDurationMs(item));
   case VdbBatchPhase::Converting:
-    return direction == VdbDirection::Download ? tr("服务端转换中") : tr("服务端入库中");
+    return withElapsed(direction == VdbDirection::Download ? tr("服务端转换中") : tr("服务端入库中"),
+                       activePhaseDurationMs(item));
   case VdbBatchPhase::Transferring: {
-    QString base = direction == VdbDirection::Download ? tr("下载文件中") : tr("上传文件中");
-    if (item.bytesTotal > 0) {
+    const QString base = direction == VdbDirection::Download ? tr("下载文件中") : tr("上传文件中");
+    const qint64 elapsed = activePhaseDurationMs(item);
+    if (item.bytesTotal > 0 && item.bytesDone > 0 && item.bytesDone < item.bytesTotal) {
       const double pct = qBound(0.0, 100.0 * double(item.bytesDone) / double(item.bytesTotal), 100.0);
-      base += QStringLiteral(" (%1%)").arg(QString::number(pct, 'f', 1));
+      return elapsed >= 0
+                 ? QStringLiteral("%1 (%2%, %3)").arg(base, QString::number(pct, 'f', 1), formatDurationMs(elapsed))
+                 : QStringLiteral("%1 (%2%)").arg(base, QString::number(pct, 'f', 1));
     }
-    return base;
+    return withElapsed(base, elapsed);
   }
   case VdbBatchPhase::Importing:
-    return direction == VdbDirection::Download ? tr("导入中") : tr("提交中");
+    return withElapsed(direction == VdbDirection::Download ? tr("导入中") : tr("提交中"),
+                       activePhaseDurationMs(item));
   case VdbBatchPhase::Succeeded:
     return item.detail.isEmpty() ? tr("成功") : tr("成功（%1）").arg(item.detail);
   case VdbBatchPhase::Failed: return tr("失败");
@@ -213,6 +273,20 @@ QString VdbBatchProgressDialog::phaseLabel(const VdbBatchItemProgress &item, Vdb
 void VdbBatchProgressDialog::applySnapshot(const VdbBatchProgressSnapshot &snapshot) {
   m_jobId = snapshot.jobId;
   m_finished = snapshot.finished;
+  m_lastSnapshot = snapshot;
+  m_hasSnapshot = true;
+  m_snapshotClock.restart();
+  renderSnapshot(snapshot);
+  if (m_tickTimer) {
+    if (!m_finished && isVisible()) {
+      if (!m_tickTimer->isActive()) m_tickTimer->start();
+    } else {
+      m_tickTimer->stop();
+    }
+  }
+}
+
+void VdbBatchProgressDialog::renderSnapshot(const VdbBatchProgressSnapshot &snapshot) {
   updateSummary(snapshot);
   updatePhaseStrip(snapshot);
   updateTable(snapshot);
@@ -274,23 +348,26 @@ void VdbBatchProgressDialog::updatePhaseStrip(const VdbBatchProgressSnapshot &sn
   }
   QStringList parts;
   if (m_direction == VdbDirection::Download) {
-    parts = {tr("等待 %1").arg(waiting),
-             tr("提交请求 %1").arg(submitting),
-             tr("服务端转换 %1").arg(converting),
-             tr("下载文件 %1").arg(transferring),
-             tr("导入 %1").arg(importing),
-             tr("成功 %1").arg(succeeded),
-             tr("失败 %1").arg(failed)};
+    parts = {tr("总下载数：%1 条").arg(snapshot.total),
+             tr("成功：%1 条").arg(succeeded),
+             tr("失败：%1 条").arg(failed),
+             tr("等待中：%1 条").arg(waiting)};
+    if (submitting > 0) parts.append(tr("提交中：%1 条").arg(submitting));
+    if (converting > 0) parts.append(tr("转换中：%1 条").arg(converting));
+    parts.append(tr("下载中：%1 条").arg(transferring));
+    parts.append(tr("导入中：%1 条").arg(importing));
   } else {
-    parts = {tr("等待 %1").arg(waiting),
-             tr("上传文件 %1").arg(transferring),
-             tr("提交请求 %1").arg(submitting),
-             tr("服务端入库 %1").arg(converting),
-             tr("成功 %1").arg(succeeded),
-             tr("失败 %1").arg(failed)};
-    if (review > 0) parts.append(tr("待复核 %1").arg(review));
+    parts = {tr("总上传数：%1 条").arg(snapshot.total),
+             tr("成功：%1 条").arg(succeeded),
+             tr("失败：%1 条").arg(failed),
+             tr("等待中：%1 条").arg(waiting),
+             tr("上传中：%1 条").arg(transferring),
+             tr("提交中：%1 条").arg(submitting),
+             tr("入库中：%1 条").arg(converting)};
+    if (review > 0) parts.append(tr("待复核：%1 条").arg(review));
   }
-  if (cancelled > 0) parts.append(tr("已取消 %1").arg(cancelled));
+  if (cancelled > 0) parts.append(tr("已取消：%1 条").arg(cancelled));
+  if (snapshot.concurrency > 1) parts.append(tr("并发线程：%1").arg(snapshot.concurrency));
   m_phaseStrip->setText(parts.join(QStringLiteral("  ·  ")));
 }
 

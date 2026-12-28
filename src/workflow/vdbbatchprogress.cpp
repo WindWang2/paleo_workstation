@@ -4,8 +4,52 @@
 #include "../services/vdbgateway.h"
 
 #include <QRegularExpression>
+#include <QThread>
+
+#include <atomic>
+#include <memory>
+#include <vector>
 
 namespace paleo::vdb {
+
+void runVdbParallelWorkers(int itemCount, int maxWorkers, const VdbConnectionSettings &settings,
+                           const std::function<bool()> &cancelled,
+                           const std::function<void(int index, VdbGateway &gateway)> &work) {
+  if (itemCount <= 0 || !work) return;
+  const int workerCount = qBound(1, maxWorkers, itemCount);
+  if (workerCount == 1) {
+    VdbGateway gateway;
+    gateway.applySettings(settings);
+    gateway.setCancelCheck(cancelled);
+    for (int i = 0; i < itemCount; ++i) {
+      if (cancelled && cancelled()) break;
+      work(i, gateway);
+    }
+    gateway.setCancelCheck({});
+    return;
+  }
+  std::atomic<int> cursor{0};
+  std::vector<std::unique_ptr<QThread>> threads;
+  threads.reserve(size_t(workerCount));
+  for (int w = 0; w < workerCount; ++w) {
+    std::unique_ptr<QThread> thread(QThread::create([&cursor, itemCount, settings, cancelled, &work] {
+      VdbGateway gateway;
+      gateway.applySettings(settings);
+      gateway.setCancelCheck(cancelled);
+      while (true) {
+        if (cancelled && cancelled()) break;
+        const int idx = cursor.fetch_add(1);
+        if (idx >= itemCount) break;
+        work(idx, gateway);
+      }
+      gateway.setCancelCheck({});
+    }));
+    thread->setObjectName(QStringLiteral("vdb-xfer-%1").arg(w + 1));
+    thread->start(QThread::LowPriority);
+    threads.push_back(std::move(thread));
+  }
+  for (const auto &thread : threads) thread->wait();
+}
 
 QString normalizeVdbCrs(const QString &crs) {
   const QString trimmed = crs.trimmed();
@@ -85,6 +129,11 @@ void VdbBatchProgressTracker::setJobId(qint64 jobId) {
   m_jobId = jobId;
 }
 
+void VdbBatchProgressTracker::setConcurrency(int concurrency) {
+  const QMutexLocker lock(&m_mutex);
+  m_concurrency = qMax(1, concurrency);
+}
+
 void VdbBatchProgressTracker::closePhaseTimer(int index, qint64 nowMs) {
   const qint64 startMs = m_phaseStartMs.at(index);
   if (startMs < 0) return;
@@ -161,6 +210,7 @@ VdbBatchProgressSnapshot VdbBatchProgressTracker::snapshot(bool finished, bool c
   snap.finished = finished;
   snap.cancelled = cancelled;
   snap.total = m_items.size();
+  snap.concurrency = m_concurrency;
   snap.elapsedMs = m_started ? m_clock.elapsed() : 0;
   snap.items = m_items;
   for (int i = 0; i < snap.items.size(); ++i) {

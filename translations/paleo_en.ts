@@ -80056,6 +80056,62 @@ TWT: %3 ms%4</source>
         <source>已取消 %1</source>
         <translation>Cancelled %1</translation>
     </message>
+    <message>
+        <source>总下载数：%1 条</source>
+        <translation>Total downloads: %1</translation>
+    </message>
+    <message>
+        <source>总上传数：%1 条</source>
+        <translation>Total uploads: %1</translation>
+    </message>
+    <message>
+        <source>成功：%1 条</source>
+        <translation>Succeeded: %1</translation>
+    </message>
+    <message>
+        <source>失败：%1 条</source>
+        <translation>Failed: %1</translation>
+    </message>
+    <message>
+        <source>等待中：%1 条</source>
+        <translation>Waiting: %1</translation>
+    </message>
+    <message>
+        <source>提交中：%1 条</source>
+        <translation>Submitting: %1</translation>
+    </message>
+    <message>
+        <source>转换中：%1 条</source>
+        <translation>Converting: %1</translation>
+    </message>
+    <message>
+        <source>下载中：%1 条</source>
+        <translation>Downloading: %1</translation>
+    </message>
+    <message>
+        <source>导入中：%1 条</source>
+        <translation>Importing: %1</translation>
+    </message>
+    <message>
+        <source>上传中：%1 条</source>
+        <translation>Uploading: %1</translation>
+    </message>
+    <message>
+        <source>入库中：%1 条</source>
+        <translation>Ingesting: %1</translation>
+    </message>
+    <message>
+        <source>待复核：%1 条</source>
+        <translation>Pending review: %1</translation>
+    </message>
+    <message>
+        <source>已取消：%1 条</source>
+        <translation>Cancelled: %1</translation>
+    </message>
+    <message>
+        <source>并发线程：%1</source>
+        <translation>Workers: %1</translation>
+    </message>
 </context>
 <context>
     <name>VdbConnectionDialog</name>

@@ -8,11 +8,22 @@
 #include <QString>
 #include <QVector>
 
+#include <functional>
+
 #include "../domain/vdbtypes.h"
 
 namespace paleo::vdb {
 
 class VdbGateway;
+
+// 批量上传/下载默认并发线程数（对齐 GeoScope 5.1.0 的 4 路并发传输模型）。
+inline constexpr int kDefaultTransferConcurrency = 4;
+
+// 在有界工作线程池中并行执行 itemCount 个传输项；每个工作线程独占一个 VdbGateway
+// （满足 QNetworkAccessManager 线程亲和性）。调用返回前等待所有线程结束。
+void runVdbParallelWorkers(int itemCount, int maxWorkers, const VdbConnectionSettings &settings,
+                           const std::function<bool()> &cancelled,
+                           const std::function<void(int index, VdbGateway &gateway)> &work);
 
 // 归一化 CRS 文本：纯数字（如 "4326" / "32650"）补 "EPSG:" 前缀；WKT 或其他写法保持 trim 后原样。
 QString normalizeVdbCrs(const QString &crs);
@@ -62,6 +73,7 @@ struct VdbBatchProgressSnapshot {
   int succeeded = 0;
   int failed = 0;
   int pendingReview = 0;
+  int concurrency = 1;
   qint64 elapsedMs = 0;
   QVector<VdbBatchItemProgress> items;
 };
@@ -73,6 +85,7 @@ public:
 
   void init(VdbDirection direction, const QVector<VdbBatchItemProgress> &items);
   void setJobId(qint64 jobId);
+  void setConcurrency(int concurrency);
   void setPhase(const QString &key, VdbBatchPhase phase, const QString &detail = {});
   void setTransferBytes(const QString &key, qint64 done, qint64 total);
   void finishRemaining(VdbBatchPhase fallbackPhase, const QString &detail = {});
@@ -87,6 +100,7 @@ private:
   bool m_started = false;
   VdbDirection m_direction = VdbDirection::Download;
   qint64 m_jobId = 0;
+  int m_concurrency = 1;
   QVector<VdbBatchItemProgress> m_items;
   QVector<qint64> m_phaseStartMs;
   QHash<QString, int> m_indexByKey;

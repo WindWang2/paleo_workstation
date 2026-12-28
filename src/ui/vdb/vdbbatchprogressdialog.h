@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QDialog>
+#include <QElapsedTimer>
 
 #include "../../workflow/vdbbatchprogress.h"
 
@@ -9,6 +10,7 @@ class QLabel;
 class QProgressBar;
 class QPushButton;
 class QTableWidget;
+class QTimer;
 
 namespace paleo::vdb {
 
@@ -31,7 +33,12 @@ public:
 signals:
   void cancelRequested(qint64 jobId);
 
+protected:
+  void showEvent(QShowEvent *event) override;
+  void hideEvent(QHideEvent *event) override;
+
 private:
+  void renderSnapshot(const VdbBatchProgressSnapshot &snapshot);
   void setupTableHeaders();
   void updateSummary(const VdbBatchProgressSnapshot &snapshot);
   void updatePhaseStrip(const VdbBatchProgressSnapshot &snapshot);
@@ -41,6 +48,10 @@ private:
   VdbDirection m_direction = VdbDirection::Download;
   qint64 m_jobId = 0;
   bool m_finished = false;
+  bool m_hasSnapshot = false;
+  VdbBatchProgressSnapshot m_lastSnapshot;
+  QElapsedTimer m_snapshotClock;
+  QTimer *m_tickTimer = nullptr;
 
   QLabel *m_summaryLabel = nullptr;
   QLabel *m_percentLabel = nullptr;

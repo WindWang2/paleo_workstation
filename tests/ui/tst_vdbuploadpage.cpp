@@ -945,18 +945,21 @@ void TestVdbUploadPage::batchProgressDialogTracksUploadAndDownload() {
   VdbBatchProgressSnapshot snap;
   snap.direction = VdbDirection::Download;
   snap.jobId = 42;
+  snap.concurrency = 4;
   snap.total = 2; snap.completed = 1; snap.succeeded = 1; snap.elapsedMs = 1500;
   snap.items = {
       {"r1", "井头 A1", "VDB_1", VdbBatchPhase::Succeeded, 100, 100, 50, 800, 200, 120, 1170, {}},
-      {"r2", "测井 B2", "VDB_5", VdbBatchPhase::Transferring, 50, 100, 40, 600, -1, -1, 1500, {}},
+      {"r2", "测井 B2", "VDB_5", VdbBatchPhase::Transferring, 50, 100, 40, 600, 1200, -1, 1500, {}},
   };
   dl.applySnapshot(snap);
   auto *table = dl.findChild<QTableWidget *>("vdbBatchTable");
   QVERIFY(table && table->columnCount() == 7 && table->rowCount() == 2);
   QCOMPARE(table->item(0, 2)->text(), QStringLiteral("50 ms"));
   QCOMPARE(table->item(0, 3)->text(), QStringLiteral("800 ms"));
-  QCOMPARE(table->item(1, 1)->text(), QStringLiteral("下载文件中 (50.0%)"));
-  QCOMPARE(table->item(1, 4)->text(), QStringLiteral("—"));
+  QCOMPARE(table->item(1, 1)->text(), QStringLiteral("下载文件中 (50.0%, 1.2 s)"));
+  QCOMPARE(table->item(1, 5)->text(), QStringLiteral("—"));
+  QVERIFY(dl.findChild<QLabel *>("vdbBatchPhaseStrip")->text().contains(QStringLiteral("并发线程：4")));
+  QVERIFY(dl.findChild<QLabel *>("vdbBatchPhaseStrip")->text().contains(QStringLiteral("总下载数：2 条")));
   QVERIFY(dl.findChild<QLabel *>("vdbBatchSummary")->text().contains(QStringLiteral("1/2")));
   auto *btn = dl.findChild<QPushButton *>("vdbBatchActionButton");
   QVERIFY(btn && btn->text() == QStringLiteral("取消"));
@@ -975,8 +978,9 @@ void TestVdbUploadPage::batchProgressDialogTracksUploadAndDownload() {
                 {"t2", "A1 VDB_3", "VDB_3", VdbBatchPhase::Converting, 0, 0, 30, 500, 90, -1, 620, {}}};
   ul.applySnapshot(snap);
   QCOMPARE(ul.findChild<QTableWidget *>("vdbBatchTable")->columnCount(), 6);
+  QVERIFY(ul.findChild<QLabel *>("vdbBatchPhaseStrip")->text().contains(QStringLiteral("总上传数：2 条")));
   QVERIFY(ul.findChild<QLabel *>("vdbBatchSummary")->text().contains(QStringLiteral("待复核 1")));
-  QCOMPARE(ul.findChild<QTableWidget *>("vdbBatchTable")->item(1, 1)->text(), QStringLiteral("服务端入库中"));
+  QCOMPARE(ul.findChild<QTableWidget *>("vdbBatchTable")->item(1, 1)->text(), QStringLiteral("服务端入库中 (500 ms)"));
   // 结束后再复用为新作业：按钮复位为「取消」
   snap.finished = true; ul.applySnapshot(snap);
   QCOMPARE(ul.findChild<QPushButton *>("vdbBatchActionButton")->text(), QStringLiteral("确定"));

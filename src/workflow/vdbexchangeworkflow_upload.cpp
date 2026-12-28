@@ -19,11 +19,14 @@
 #include <QJsonDocument>
 #include <QJsonParseError>
 #include <QMetaObject>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QSet>
 #include <QTemporaryDir>
 #include <QUuid>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <limits>
 
@@ -138,12 +141,14 @@ struct VdbExchangeWorkflow::UploadItem {
 
 struct VdbExchangeWorkflow::UploadJob {
   quint64 generation = 0;
+  VdbConnectionSettings settings;
+  int concurrency = kDefaultTransferConcurrency;
   QPointer<PaleoTask> task;
   QString receiverSoftware; // 直发目标软件的编号；空 = 常规回传
   QStringList receivers;
   QVector<UploadItem> items;
-  // 发出后不再修改的两份清单（供工程线程只读查询）。
   QStringList transferIds, dedupeKeys;
+  QMutex outcomeMutex; // 并发上传线程保护 outcomes 读写
   QHash<QString, UploadOutcome> outcomes; // transferId → 传输线程进展与结局
   qint64 key = kUnfiled, engineJob = 0;
   bool polling = false;
@@ -533,6 +538,9 @@ qint64 VdbExchangeWorkflow::startUpload(const std::shared_ptr<UploadJob> &job) {
 qint64 VdbExchangeWorkflow::postUploadPhase(const std::shared_ptr<UploadJob> &job, bool poll,
                                             const std::shared_ptr<qint64> &key) {
   job->polling = poll;
+  job->settings = m_settings;
+  job->concurrency = qMax(1, transferConcurrency());
+  job->batch.setConcurrency(job->concurrency);
   const auto alive = QPointer<VdbExchangeWorkflow>(this);
   const auto settings = m_settings;
   const qint64 id = postTrackedJob(VdbLane::Transfer,
@@ -621,10 +629,9 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
                                         const VdbJobContext &context) {
   const auto fail = [this, job](const QString &transferId, const QString &type, const QString &message,
                                 VdbTransferStage stage = VdbTransferStage::Failed) {
-    UploadOutcome &outcome = job->outcomes[transferId];
-    outcome.stage = stage; outcome.errorType = type; outcome.errorText = message;
-    job->batch.setPhase(transferId, stage == VdbTransferStage::NeedsReview ? VdbBatchPhase::NeedsReview
-                                                                           : VdbBatchPhase::Failed, message);
+    { QMutexLocker lock(&job->outcomeMutex); UploadOutcome &o = job->outcomes[transferId];
+      o.stage = stage; o.errorType = type; o.errorText = message; }
+    job->batch.setPhase(transferId, stage == VdbTransferStage::NeedsReview ? VdbBatchPhase::NeedsReview : VdbBatchPhase::Failed, message);
     publishOutcome(job, transferId);
   };
   const auto interrupted = [&context] { return context.cancelled && context.cancelled(); };
@@ -646,49 +653,70 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
   }
   QHash<QString, int> positions;
   QHash<QString, QString> crsCache;
-  for (int index = 0; index < job->items.size(); ++index) positions.insert(job->items.at(index).transferId, index);
-  QStringList ready;
+  QVector<int> uploadQueue;
+  QVector<bool> uploaded(job->items.size(), false);
   for (int index = 0; index < job->items.size(); ++index) {
     UploadItem &item = job->items[index];
+    positions.insert(item.transferId, index);
     if (!item.setupError.isEmpty() || !item.logIds.isEmpty()) continue;
-    if (interrupted()) return cancelled;
-    if (!item.fileId.isEmpty()) { ready.append(item.transferId); continue; }
+    if (!item.fileId.isEmpty()) { uploaded[index] = true; continue; }
     if (!item.source && !QFileInfo::exists(item.stagingPath)) {
       fail(item.transferId, QStringLiteral("Conversion"), text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "出站文件已不在，请从上传页重新添加")));
       continue;
     }
-    const QString fileName = QFileInfo(item.stagingPath).fileName();
-    context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "上传 %1")).arg(fileName), index + 1, job->items.size());
-    if (!QFileInfo::exists(item.stagingPath)) {
-      if (!item.source) {
-        fail(item.transferId, QStringLiteral("Conversion"), text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "出站文件已不在，请从上传页重新添加")));
-        continue;
-      }
-      const paleo::VoidResult written = writeOutbound(*item.source, item.stagingPath);
-      if (!written) { fail(item.transferId, QStringLiteral("Conversion"), written.message()); continue; }
-    }
-    const qint64 bytes = QFileInfo(item.stagingPath).size();
-    if (bytes >= kOrdinaryUploadLimit) {
-      fail(item.transferId, QStringLiteral("Limit"), text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "一期不支持超过 4 GB 的文件：%1")).arg(fileName));
-      continue;
-    }
-    UploadOutcome &progress = job->outcomes[item.transferId];
-    progress.bytes = bytes;
-    progress.sha256 = paleo::managedpath::sha256FileHex(item.stagingPath);
-    progress.stage = VdbTransferStage::Uploading;
-    job->batch.setTransferBytes(item.transferId, 0, bytes);
-    job->batch.setPhase(item.transferId, VdbBatchPhase::Transferring, {});
-    publishOutcome(job, item.transferId);
-    error = uploadFile(gateway, item.stagingPath, fileName, &item.fileId);
-    if (error.kind == VdbErrorKind::Cancelled) return cancelled;
-    if (error.has()) { fail(item.transferId, vdbErrorTypeName(error.kind), error.message); continue; }
-    progress.fileId = item.fileId;
-    progress.stage = VdbTransferStage::UploadedAwaitingSubmit;
-    job->batch.setTransferBytes(item.transferId, bytes, bytes);
-    job->batch.setPhase(item.transferId, VdbBatchPhase::Submitting, {});
-    publishOutcome(job, item.transferId);
-    ready.append(item.transferId);
+    uploadQueue.append(index);
   }
+  if (!uploadQueue.isEmpty()) {
+    std::atomic_bool wasCancelled{false};
+    const auto uploadOne = [&](int index, VdbGateway &workerGateway) {
+      if (interrupted()) { wasCancelled.store(true); return; }
+      UploadItem &item = job->items[index];
+      const QString fileName = QFileInfo(item.stagingPath).fileName();
+      context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "上传 %1")).arg(fileName), index + 1, job->items.size());
+      if (!QFileInfo::exists(item.stagingPath)) {
+        if (!item.source) {
+          fail(item.transferId, QStringLiteral("Conversion"), text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "出站文件已不在，请从上传页重新添加")));
+          return;
+        }
+        const paleo::VoidResult written = writeOutbound(*item.source, item.stagingPath);
+        if (!written) { fail(item.transferId, QStringLiteral("Conversion"), written.message()); return; }
+      }
+      const qint64 bytes = QFileInfo(item.stagingPath).size();
+      if (bytes >= kOrdinaryUploadLimit) {
+        fail(item.transferId, QStringLiteral("Limit"), text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "一期不支持超过 4 GB 的文件：%1")).arg(fileName));
+        return;
+      }
+      const QString sha = paleo::managedpath::sha256FileHex(item.stagingPath);
+      { QMutexLocker lock(&job->outcomeMutex); UploadOutcome &p = job->outcomes[item.transferId];
+        p.bytes = bytes; p.sha256 = sha; p.stage = VdbTransferStage::Uploading; }
+      job->batch.setTransferBytes(item.transferId, 0, bytes);
+      job->batch.setPhase(item.transferId, VdbBatchPhase::Transferring, {});
+      publishOutcome(job, item.transferId);
+      const VdbError upErr = uploadFile(workerGateway, item.stagingPath, fileName, &item.fileId);
+      if (upErr.kind == VdbErrorKind::Cancelled) { wasCancelled.store(true); return; }
+      if (upErr.has()) { fail(item.transferId, vdbErrorTypeName(upErr.kind), upErr.message); return; }
+      { QMutexLocker lock(&job->outcomeMutex); UploadOutcome &p = job->outcomes[item.transferId];
+        p.fileId = item.fileId; p.stage = VdbTransferStage::UploadedAwaitingSubmit; }
+      job->batch.setTransferBytes(item.transferId, bytes, bytes);
+      job->batch.setPhase(item.transferId, VdbBatchPhase::Submitting, {});
+      publishOutcome(job, item.transferId);
+      uploaded[index] = true;
+    };
+    const int workers = qMax(1, job->concurrency);
+    if (uploadQueue.size() > 1 && workers > 1) {
+      runVdbParallelWorkers(uploadQueue.size(), workers, job->settings, context.cancelled,
+                            [&](int qIdx, VdbGateway &wg) { uploadOne(uploadQueue.at(qIdx), wg); });
+    } else {
+      for (const int idx : uploadQueue) {
+        uploadOne(idx, gateway);
+        if (wasCancelled.load()) break;
+      }
+    }
+    if (wasCancelled.load()) return cancelled;
+  }
+  QStringList ready;
+  for (int index = 0; index < job->items.size(); ++index)
+    if (uploaded.at(index)) ready.append(job->items.at(index).transferId);
   for (int start = 0; start < ready.size(); start += kSubmitBatch) {
     if (interrupted()) return cancelled;
     const int end = qMin(start + kSubmitBatch, ready.size());
@@ -828,7 +856,8 @@ VdbError VdbExchangeWorkflow::pollUpload(const std::shared_ptr<UploadJob> &job, 
 
 void VdbExchangeWorkflow::publishOutcome(const std::shared_ptr<UploadJob> &job, const QString &transferId) {
   const auto alive = QPointer<VdbExchangeWorkflow>(this);
-  const UploadOutcome outcome = job->outcomes.value(transferId);
+  UploadOutcome outcome;
+  { QMutexLocker lock(&job->outcomeMutex); outcome = job->outcomes.value(transferId); }
   const VdbBatchProgressSnapshot snap = job->batch.snapshot();
   QMetaObject::invokeMethod(this, [self = alive, job, transferId, outcome, snap] {
     if (self && self->m_projectGeneration == job->generation && self->m_store && self->m_store->isOpen() &&
@@ -886,37 +915,27 @@ VdbExchangeWorkflow::uploadItemsFromRecords(const QStringList &transferIds) cons
       if (job->transferIds.contains(id)) inFlight = true;
     if (inFlight) continue;
     UploadItem item;
-    item.transferId = id;
-    item.stage = record->stage;
-    item.wellId = record->wellId;
-    item.wellName = record->objectName;
-    item.resourceId = record->resourceId;
-    item.resourceName = record->resourceName;
-    item.typeCode = record->typeCode;
-    item.typeId = record->typeId;
-    item.objectName = record->objectName;
-    item.wellbore = record->wellbore;
-    item.workArea = record->workArea;
-    item.crs = record->crs;
-    item.versionId = record->versionId;
+    item.transferId = id; item.stage = record->stage; item.wellId = record->wellId;
+    item.wellName = record->objectName; item.resourceId = record->resourceId;
+    item.resourceName = record->resourceName; item.typeCode = record->typeCode;
+    item.typeId = record->typeId; item.objectName = record->objectName;
+    item.wellbore = record->wellbore; item.workArea = record->workArea;
+    item.crs = record->crs; item.versionId = record->versionId;
     item.stagingPath = absoluteStaging(record->stagingPath, m_catalog->projectDir());
     item.fileId = record->fileId;
     item.logIds = record->conversionLogId.isEmpty() ? record->submitLogIds : QStringList{record->conversionLogId};
     if (item.resourceId.isEmpty()) item.resourceId = QStringLiteral("paleo-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
     if (item.fileId.isEmpty() && !QFileInfo::exists(item.stagingPath)) {
       UploadItemInput input;
-      input.wellId = record->wellId;
-      input.wellName = record->objectName;
+      input.wellId = record->wellId; input.wellName = record->objectName;
       for (const ProjectWell &well : m_project->wells())
         if (well.id == record->wellId) { input.wellName = well.name; break; }
-      input.wellboreName = record->wellbore;
-      input.dataset = record->typeCode;
-      input.objectName = record->objectName;
-      input.workArea = record->workArea;
+      input.wellboreName = record->wellbore; input.dataset = record->typeCode;
+      input.objectName = record->objectName; input.workArea = record->workArea;
       input.versionId = record->versionId;
       QString reason;
       item.source = outboundSource(input, &reason);
-      if (!item.source) item.setupError = reason; // 暂存文件不在、内容也读不出来：要回上传页重新添加
+      if (!item.source) item.setupError = reason;
     }
     out.append(item);
   }
@@ -946,16 +965,11 @@ qint64 VdbExchangeWorkflow::retryUpload(const QStringList &transferIds) {
   for (const UploadItem &item : items) {
     if (!item.setupError.isEmpty()) {
       UploadOutcome outcome;
-      outcome.stage = VdbTransferStage::Failed;
-      outcome.errorType = QStringLiteral("Conversion");
-      outcome.errorText = item.setupError;
+      outcome.stage = VdbTransferStage::Failed; outcome.errorType = QStringLiteral("Conversion"); outcome.errorText = item.setupError;
       job->outcomes.insert(item.transferId, outcome);
     } else if (item.logIds.isEmpty()) {
-      // 这一趟要重新提交：记录先回到进行中。只重新轮询的条目保持在提交中/转换中不动。
-      m_store->update(item.transferId, [](VdbTransferRecord &record) {
-        record.stage = VdbTransferStage::PendingUpload;
-        record.errorType.clear();
-        record.errorText.clear();
+      m_store->update(item.transferId, [](VdbTransferRecord &r) {
+        r.stage = VdbTransferStage::PendingUpload; r.errorType.clear(); r.errorText.clear();
       });
     }
   }

@@ -1,8 +1,12 @@
 // 层：测试壳
 #include "../vdbexchangeworkflow_testfixture.h"
 #include "../support/paleo_qtest_batch.h"
+#include <QMutex>
+#include <QMutexLocker>
 #include <QSemaphore>
+#include <QThread>
 
+#include <atomic>
 #include <cmath>
 #include <QTimer>
 
@@ -32,6 +36,7 @@ private slots:
   void targetCrsConvertsARowThatDeclaresItsOwnCoordinateSystem();
   void targetCrsWithoutAnySourceCrsFailsInsteadOfPassingThrough();
   void autoProjectCrsTransformsDownloadAndResolvesWireWkt();
+  void concurrentDownloadRunsWorkersInParallel();
   void downloadProgressAndPreviewDownloads();
 };
 void TestVdbExchangeWorkflow::downloadImportsFiveDatasets() {
@@ -609,6 +614,57 @@ void TestVdbExchangeWorkflow::autoProjectCrsTransformsDownloadAndResolvesWireWkt
   QCOMPARE(failed.size(), 1);
   QCOMPARE(failed.first().outcome, VdbDownloadOutcome::Failed);
   QCOMPARE(failed.first().errorType, QStringLiteral("Conversion"));
+}
+
+void TestVdbExchangeWorkflow::concurrentDownloadRunsWorkersInParallel() {
+  struct ParallelDownloadFake : public FakeWorkflow {
+    using FakeWorkflow::FakeWorkflow;
+    std::atomic<int> inFlight{0}, peak{0};
+    QMutex mutex;
+    int transferConcurrency() const override { return 4; }
+    VdbError download(VdbGateway &, const QString &fileId, const QString &destination,
+                      VdbDownloadReceipt *receipt) override {
+      const int cur = ++inFlight;
+      int prev = peak.load();
+      while (cur > prev && !peak.compare_exchange_weak(prev, cur)) {}
+      QThread::msleep(120);
+      const QString id = fileId.mid(5);
+      QFile file(destination);
+      if (!file.open(QIODevice::WriteOnly)) { --inFlight; return {VdbErrorKind::LocalFile, file.errorString()}; }
+      file.write("payload");
+      receipt->bytes = 7; receipt->sha256 = "sha-" + id;
+      { QMutexLocker lock(&mutex); pathResource.insert(destination, id); }
+      --inFlight;
+      return {};
+    }
+    paleo::VoidResult decodeRecords(const QString &, const QString &path, QVector<VdbWireRecord> *out) override {
+      QString id;
+      { QMutexLocker lock(&mutex); id = pathResource.value(path); }
+      *out = records.value(id);
+      return out->isEmpty() ? paleo::VoidResult::error(QStringLiteral("vdb_unavailable"), QStringLiteral("empty"))
+                            : paleo::VoidResult::ok(paleo::Unit{});
+    }
+  };
+  BasicHarness<ParallelDownloadFake> h;
+  VdbDownloadRequest req;
+  for (int i = 1; i <= 4; ++i) {
+    const QString id = QStringLiteral("p%1").arg(i);
+    auto r = resource(id, "VDB_1");
+    r.resourceName = QStringLiteral("Well-%1").arg(i);
+    req.resources.append(r);
+    h.workflow.records.insert(id, wire("VDB_1", QStringLiteral("P%1").arg(i)));
+  }
+  QSignalSpy batchSpy(&h.workflow, &VdbExchangeWorkflow::downloadBatchProgress);
+  const auto results = run(h.workflow, req);
+  QCOMPARE(results.size(), 4);
+  for (const auto &res : results) QCOMPARE(res.outcome, VdbDownloadOutcome::Imported);
+  QVERIFY2(h.workflow.peak.load() >= 2, qPrintable(QStringLiteral("expected parallel downloads, peak=%1").arg(h.workflow.peak.load())));
+  bool sawConcurrency4 = false;
+  for (const auto &args : batchSpy) {
+    const auto snap = args.first().value<VdbBatchProgressSnapshot>();
+    if (snap.concurrency == 4) sawConcurrency4 = true;
+  }
+  QVERIFY(sawConcurrency4);
 }
 
 void TestVdbExchangeWorkflow::downloadProgressAndPreviewDownloads() {

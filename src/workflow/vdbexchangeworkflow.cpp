@@ -239,7 +239,10 @@ qint64 VdbExchangeWorkflow::downloadAndImport(const VdbDownloadRequest &request)
     item.dataset = resource.typeCode;
     batchItems.append(item);
   }
+  job->settings = m_settings;
+  job->concurrency = qMax(1, transferConcurrency());
   job->batch.init(VdbDirection::Download, batchItems);
+  job->batch.setConcurrency(job->concurrency);
   const auto alive = QPointer<VdbExchangeWorkflow>(this);
   const auto jobId = std::make_shared<qint64>(0);
   connect(job->task, &PaleoTask::cancelAsked, this, [this, alive, jobId] {

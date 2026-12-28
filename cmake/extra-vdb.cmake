@@ -270,3 +270,5 @@ add_paleo_test(tst_vdbshellwiring LIBS paleo_app paleo_vdb_wiring paleo_ui_vdb p
 # 最后两个用例对着仓库钉住的模拟器下载（Plan C Task 7 行为验收的无头版）；缺模拟器明确失败（设计 §9）。
 target_compile_definitions(tst_vdbshellwiring PRIVATE
   PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")
+target_include_directories(tst_vdbshellwiring PRIVATE
+  "${CMAKE_SOURCE_DIR}/vendor/Data_service/include")

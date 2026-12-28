@@ -275,6 +275,8 @@ protected:
   // 可替换落点：postJob 默认转调 engine->post；三个网关包装默认转调真实 VdbGateway。
   // 测试子类覆写网关包装即可放假平台，再覆写 postJob 在调用线程同步跑作业，不连模拟器。
   virtual qint64 postJob(VdbLane lane, const VdbEngine::Job &job, const VdbEngine::Done &done);
+  // 批量传输（下载取文件与上传传文件）最大并发线程数；测试夹具可覆写为 1 以兼容单线程假平台。
+  virtual int transferConcurrency() const { return kDefaultTransferConcurrency; }
   virtual VdbError requestDownload(VdbGateway &gateway, const QString &bot, const QString &typeId,
                                    const QStringList &resourceIds, QVector<VdbDownloadLog> *out);
   virtual VdbError requestDownloadWithCrs(VdbGateway &gateway, const QString &bot, const QString &typeId,
@@ -332,6 +334,8 @@ private:
     DownloadJob();
     ~DownloadJob();
     VdbDownloadRequest request;
+    VdbConnectionSettings settings;
+    int concurrency = kDefaultTransferConcurrency;
     quint64 generation = 0;
     QPointer<PaleoTask> task;
     std::unique_ptr<QTemporaryDir> staging; // 工程卷上的暂存目录

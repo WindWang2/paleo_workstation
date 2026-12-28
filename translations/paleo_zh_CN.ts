@@ -79185,4 +79185,285 @@ TWT: %3 ms%4</translation>
             <translation>正在接管图层与恢复视图，此阶段不能再取消</translation>
         </message>
     </context>
+<context>
+    <name>paleo::vdb::VdbBatchProgressDialog</name>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>批量下载进度</source>
+        <translation>批量下载进度</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>批量上传进度</source>
+        <translation>批量上传进度</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>批量下载</source>
+        <translation>批量下载</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>批量上传</source>
+        <translation>批量上传</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>关闭窗口不会中断后台传输</source>
+        <translation>关闭窗口不会中断后台传输</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>全部条目已结束</source>
+        <translation>全部条目已结束</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>取消中…</source>
+        <translation>取消中…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>名称</source>
+        <translation>名称</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>当前状态</source>
+        <translation>当前状态</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>提交请求耗时</source>
+        <translation>提交请求耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>服务端转换耗时</source>
+        <translation>服务端转换耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>下载文件耗时</source>
+        <translation>下载文件耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>上传文件耗时</source>
+        <translation>上传文件耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>服务端入库耗时</source>
+        <translation>服务端入库耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>导入耗时</source>
+        <translation>导入耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>总耗时</source>
+        <translation>总耗时</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>总耗时 %1</source>
+        <translation>总耗时 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>%1m %2s</source>
+        <translation>%1m %2s</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>服务端转换中</source>
+        <translation>服务端转换中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>服务端入库中</source>
+        <translation>服务端入库中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>下载文件中</source>
+        <translation>下载文件中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>上传文件中</source>
+        <translation>上传文件中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>成功（%1）</source>
+        <translation>成功（%1）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>%1已取消：成功 %2，失败 %3</source>
+        <translation>%1已取消：成功 %2，失败 %3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>%1完成：成功 %2，失败 %3</source>
+        <translation>%1完成：成功 %2，失败 %3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>已完成 %1/%2，成功 %3，失败 %4</source>
+        <translation>已完成 %1/%2，成功 %3，失败 %4</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>，待复核 %1</source>
+        <translation>，待复核 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>等待 %1</source>
+        <translation>等待 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>提交请求 %1</source>
+        <translation>提交请求 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>服务端转换 %1</source>
+        <translation>服务端转换 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>下载文件 %1</source>
+        <translation>下载文件 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>导入 %1</source>
+        <translation>导入 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>上传文件 %1</source>
+        <translation>上传文件 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>服务端入库 %1</source>
+        <translation>服务端入库 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>成功 %1</source>
+        <translation>成功 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>失败 %1</source>
+        <translation>失败 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>待复核 %1</source>
+        <translation>待复核 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="1"/>
+        <source>已取消 %1</source>
+        <translation>已取消 %1</translation>
+    </message>
+    <message>
+        <source>总下载数：%1 条</source>
+        <translation>总下载数：%1 条</translation>
+    </message>
+    <message>
+        <source>总上传数：%1 条</source>
+        <translation>总上传数：%1 条</translation>
+    </message>
+    <message>
+        <source>成功：%1 条</source>
+        <translation>成功：%1 条</translation>
+    </message>
+    <message>
+        <source>失败：%1 条</source>
+        <translation>失败：%1 条</translation>
+    </message>
+    <message>
+        <source>等待中：%1 条</source>
+        <translation>等待中：%1 条</translation>
+    </message>
+    <message>
+        <source>提交中：%1 条</source>
+        <translation>提交中：%1 条</translation>
+    </message>
+    <message>
+        <source>转换中：%1 条</source>
+        <translation>转换中：%1 条</translation>
+    </message>
+    <message>
+        <source>下载中：%1 条</source>
+        <translation>下载中：%1 条</translation>
+    </message>
+    <message>
+        <source>导入中：%1 条</source>
+        <translation>导入中：%1 条</translation>
+    </message>
+    <message>
+        <source>上传中：%1 条</source>
+        <translation>上传中：%1 条</translation>
+    </message>
+    <message>
+        <source>入库中：%1 条</source>
+        <translation>入库中：%1 条</translation>
+    </message>
+    <message>
+        <source>待复核：%1 条</source>
+        <translation>待复核：%1 条</translation>
+    </message>
+    <message>
+        <source>已取消：%1 条</source>
+        <translation>已取消：%1 条</translation>
+    </message>
+    <message>
+        <source>并发线程：%1</source>
+        <translation>并发线程：%1</translation>
+    </message>
+</context>
+<context>
+    <name>VdbConnectionDialog</name>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="1"/>
+        <source>平台地址和本机代理只用于当前工作站；凭据由数智 CEC 管理，不保存在这里。默认软件标识：%1（%2 %3）。</source>
+        <translation>平台地址和本机代理只用于当前工作站；凭据由数智 CEC 管理，不保存在这里。默认软件标识：%1（%2 %3）。</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::vdb::VdbDownloadPage</name>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="1"/>
+        <source>筛选条件</source>
+        <translation>筛选条件</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::vdb::VdbExchangeWorkflow</name>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_download.cpp" line="1"/>
+        <source>等待导入</source>
+        <translation>等待导入</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::vdb::VdbExchangeWorkflow</name>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_upload.cpp" line="1"/>
+        <source>已受理，待查询</source>
+        <translation>已受理，待查询</translation>
+    </message>
+</context>
 </TS>

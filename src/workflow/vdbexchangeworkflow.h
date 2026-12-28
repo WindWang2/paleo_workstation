@@ -18,6 +18,7 @@
 #include "../domain/vdbtypes.h"
 #include "../services/vdbengine.h"
 #include "../services/vdbsettings.h"
+#include "vdbbatchprogress.h"
 
 class DataCatalog;
 class FolderImportWorkflow;
@@ -264,7 +265,9 @@ signals:
   void settingsChanged();
   void transfersChanged();
   void downloadProgress(qint64 jobId, int completed, int total, int succeeded, int failed, const QString &detail);
+  void downloadBatchProgress(const VdbBatchProgressSnapshot &snapshot);
   void downloadFinished(qint64 jobId, const QVector<VdbDownloadResult> &results);
+  void uploadBatchProgress(const VdbBatchProgressSnapshot &snapshot);
   void uploadFinished(qint64 jobId, const QVector<VdbUploadResult> &results);
   void projectChanged();
 
@@ -272,11 +275,14 @@ protected:
   // 可替换落点：postJob 默认转调 engine->post；三个网关包装默认转调真实 VdbGateway。
   // 测试子类覆写网关包装即可放假平台，再覆写 postJob 在调用线程同步跑作业，不连模拟器。
   virtual qint64 postJob(VdbLane lane, const VdbEngine::Job &job, const VdbEngine::Done &done);
+  // 批量传输（下载取文件与上传传文件）最大并发线程数；测试夹具可覆写为 1 以兼容单线程假平台。
+  virtual int transferConcurrency() const { return kDefaultTransferConcurrency; }
   virtual VdbError requestDownload(VdbGateway &gateway, const QString &bot, const QString &typeId,
                                    const QStringList &resourceIds, QVector<VdbDownloadLog> *out);
   virtual VdbError requestDownloadWithCrs(VdbGateway &gateway, const QString &bot, const QString &typeId,
                                           const QVector<VdbResource> &resources, const QString &crs,
                                           QVector<VdbDownloadLog> *out);
+  virtual QString resolveWireCrs(VdbGateway &gateway, const QString &crs, QHash<QString, QString> *cache);
   virtual VdbError statuses(VdbGateway &gateway, const QStringList &logIds,
                             QVector<VdbExchangeStatus> *out);
   virtual VdbError download(VdbGateway &gateway, const QString &fileId, const QString &destination,
@@ -328,6 +334,8 @@ private:
     DownloadJob();
     ~DownloadJob();
     VdbDownloadRequest request;
+    VdbConnectionSettings settings;
+    int concurrency = kDefaultTransferConcurrency;
     quint64 generation = 0;
     QPointer<PaleoTask> task;
     std::unique_ptr<QTemporaryDir> staging; // 工程卷上的暂存目录
@@ -335,6 +343,7 @@ private:
     QHash<QString, QString> transferIds; // resourceId → 传输记录 id
     QVector<VdbDownloadResult> results;
     VdbError completionError;
+    VdbBatchProgressTracker batch;
   };
 
   VdbError runDownload(const std::shared_ptr<DownloadJob> &job, VdbGateway &gateway,

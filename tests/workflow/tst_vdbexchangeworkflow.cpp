@@ -1,8 +1,12 @@
 // 层：测试壳
 #include "../vdbexchangeworkflow_testfixture.h"
 #include "../support/paleo_qtest_batch.h"
+#include <QMutex>
+#include <QMutexLocker>
 #include <QSemaphore>
+#include <QThread>
 
+#include <atomic>
 #include <cmath>
 #include <QTimer>
 
@@ -31,6 +35,8 @@ private slots:
   void importGuardPreventsCrossProjectCommit();
   void targetCrsConvertsARowThatDeclaresItsOwnCoordinateSystem();
   void targetCrsWithoutAnySourceCrsFailsInsteadOfPassingThrough();
+  void autoProjectCrsTransformsDownloadAndResolvesWireWkt();
+  void concurrentDownloadRunsWorkersInParallel();
   void downloadProgressAndPreviewDownloads();
 };
 void TestVdbExchangeWorkflow::downloadImportsFiveDatasets() {
@@ -557,6 +563,108 @@ void TestVdbExchangeWorkflow::targetCrsWithoutAnySourceCrsFailsInsteadOfPassingT
   QCOMPARE(transfer->errorType, QString("Conversion"));
   QVERIFY(results.front().message.contains(QStringLiteral("坐标系")));
   QVERIFY(h.facade.wells().isEmpty());
+}
+
+void TestVdbExchangeWorkflow::autoProjectCrsTransformsDownloadAndResolvesWireWkt() {
+  struct AutoCrsFake : public FakeWorkflow {
+    using FakeWorkflow::FakeWorkflow;
+    QString resolvedWkt;
+    QString resolveWireCrs(VdbGateway &, const QString &crs, QHash<QString, QString> *) override {
+      if (crs == QLatin1String("EPSG:4326")) {
+        resolvedWkt = QStringLiteral("GEOGCS[\"WGS 84\",AUTHORITY[\"EPSG\",\"4326\"]]");
+        return resolvedWkt;
+      }
+      return crs;
+    }
+  };
+  BasicHarness<AutoCrsFake> h;
+  h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:4326"));
+  h.workflow.captureImport = true;
+  auto head = wire("VDB_1", "A1").first();
+  head.set("Horizontal_coordinate_system", VdbWireValue::fromString("32650"));
+  h.workflow.records.insert("r1", {head});
+  QSignalSpy batchSpy(&h.workflow, &VdbExchangeWorkflow::downloadBatchProgress);
+  VdbDownloadRequest req; // 故意留空 req.crs：由工程 CRS 自动驱动
+  req.resources = {resource("r1", "VDB_1")};
+  QSignalSpy finished(&h.workflow, &VdbExchangeWorkflow::downloadFinished);
+  QVERIFY(h.workflow.downloadAndImport(req) > 0);
+  QTRY_VERIFY(h.workflow.capturedImportDone);
+  QCOMPARE(h.workflow.lastRequestedCrs, h.workflow.resolvedWkt);
+  QVERIFY(!batchSpy.isEmpty());
+  QString table;
+  for (const QString &path : h.workflow.capturedPaths)
+    if (path.endsWith(QStringLiteral(".dat"))) table = path;
+  QVERIFY(!table.isEmpty());
+  QFile file(table);
+  QVERIFY(file.open(QIODevice::ReadOnly));
+  const QStringList cells =
+      QString::fromUtf8(file.readAll()).split(QLatin1Char('\n')).first().split(QLatin1Char('\t'));
+  QVERIFY(cells.size() >= 3);
+  QVERIFY2(std::abs(cells[1].toDouble() - 117.0) < 0.0001, qPrintable(cells.join(QLatin1Char('|'))));
+  QVERIFY(cells[2].toDouble() > 36.5 && cells[2].toDouble() < 37.5);
+  h.workflow.capturedImportDone({}, QString(), false);
+  QTRY_COMPARE(finished.size(), 1);
+  // 工程有 CRS，但返回数据没有任何来源 CRS → fail-closed 拒收
+  h.workflow.captureImport = false;
+  auto noCrsHead = wire("VDB_1", "B2").first();
+  h.workflow.records.insert("r2", {noCrsHead});
+  VdbDownloadRequest missingSrc;
+  missingSrc.resources = {resource("r2", "VDB_1")};
+  const auto failed = run(h.workflow, missingSrc);
+  QCOMPARE(failed.size(), 1);
+  QCOMPARE(failed.first().outcome, VdbDownloadOutcome::Failed);
+  QCOMPARE(failed.first().errorType, QStringLiteral("Conversion"));
+}
+
+void TestVdbExchangeWorkflow::concurrentDownloadRunsWorkersInParallel() {
+  struct ParallelDownloadFake : public FakeWorkflow {
+    using FakeWorkflow::FakeWorkflow;
+    std::atomic<int> inFlight{0}, peak{0};
+    QMutex mutex;
+    int transferConcurrency() const override { return 4; }
+    VdbError download(VdbGateway &, const QString &fileId, const QString &destination,
+                      VdbDownloadReceipt *receipt) override {
+      const int cur = ++inFlight;
+      int prev = peak.load();
+      while (cur > prev && !peak.compare_exchange_weak(prev, cur)) {}
+      QThread::msleep(120);
+      const QString id = fileId.mid(5);
+      QFile file(destination);
+      if (!file.open(QIODevice::WriteOnly)) { --inFlight; return {VdbErrorKind::LocalFile, file.errorString()}; }
+      file.write("payload");
+      receipt->bytes = 7; receipt->sha256 = "sha-" + id;
+      { QMutexLocker lock(&mutex); pathResource.insert(destination, id); }
+      --inFlight;
+      return {};
+    }
+    paleo::VoidResult decodeRecords(const QString &, const QString &path, QVector<VdbWireRecord> *out) override {
+      QString id;
+      { QMutexLocker lock(&mutex); id = pathResource.value(path); }
+      *out = records.value(id);
+      return out->isEmpty() ? paleo::VoidResult::error(QStringLiteral("vdb_unavailable"), QStringLiteral("empty"))
+                            : paleo::VoidResult::ok(paleo::Unit{});
+    }
+  };
+  BasicHarness<ParallelDownloadFake> h;
+  VdbDownloadRequest req;
+  for (int i = 1; i <= 4; ++i) {
+    const QString id = QStringLiteral("p%1").arg(i);
+    auto r = resource(id, "VDB_1");
+    r.resourceName = QStringLiteral("Well-%1").arg(i);
+    req.resources.append(r);
+    h.workflow.records.insert(id, wire("VDB_1", QStringLiteral("P%1").arg(i)));
+  }
+  QSignalSpy batchSpy(&h.workflow, &VdbExchangeWorkflow::downloadBatchProgress);
+  const auto results = run(h.workflow, req);
+  QCOMPARE(results.size(), 4);
+  for (const auto &res : results) QCOMPARE(res.outcome, VdbDownloadOutcome::Imported);
+  QVERIFY2(h.workflow.peak.load() >= 2, qPrintable(QStringLiteral("expected parallel downloads, peak=%1").arg(h.workflow.peak.load())));
+  bool sawConcurrency4 = false;
+  for (const auto &args : batchSpy) {
+    const auto snap = args.first().value<VdbBatchProgressSnapshot>();
+    if (snap.concurrency == 4) sawConcurrency4 = true;
+  }
+  QVERIFY(sawConcurrency4);
 }
 
 void TestVdbExchangeWorkflow::downloadProgressAndPreviewDownloads() {

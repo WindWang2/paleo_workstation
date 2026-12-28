@@ -30,8 +30,8 @@ using VdbUploadEntry = VdbExchangeWorkflow::UploadItemInput;
 using VdbUploadable = VdbExchangeWorkflow::Uploadable;
 
 // 上传页（设计 §5.4 + 视频 3 对齐）：
-// 页头（接收软件、接收用户选择器、坐标系、批量编辑）+ 左栏「数据集」勾选树 + 右栏 12 列「数据列表」
-// + 全选/取消全选/移除上传成功数据/取消/预览/提交。
+// 页头（接收软件、接收用户选择器、批量编辑）+ 左栏「数据集」勾选树 + 右栏 12 列「数据列表」
+// + 全选/取消全选/移除上传成功数据/取消/预览/提交；上传 CRS 自动取数据/工程坐标系，不设手动选择 UI。
 class VdbUploadPage : public QWidget {
   Q_OBJECT
 public:
@@ -46,7 +46,6 @@ public:
   void setTransfers(const QVector<VdbTransferRecord> &records);
   void setReceivers(const QStringList &userNames);
   void setReceivers(const QStringList &userNames, const QStringList &displayNames);
-  void setCoordinateSystems(const QVector<VdbCrs> &systems);
   void setConnected(bool connected);
   void setProjectOpen(bool open, bool hasGeoreference = false, const QString &projectCrs = {});
   void setBusy(bool busy);
@@ -62,13 +61,11 @@ public:
   QVector<VdbUploadEntry> checkedItems() const;
   QString receiverSoftware() const;
   QStringList receivers() const;
-  QString selectedCrs() const;
 
 signals:
   void pickRequested();
   void receiverSoftwareChanged(const QString &softwareId);
   void receiversRequested(const QStringList &current);
-  void crsSearchRequested(bool byCode, const QString &keyword);
   void editItemRequested(int row);
   void batchEditRequested(const QVector<int> &rows);
   void itemsChanged(const QVector<VdbUploadEntry> &items);
@@ -97,7 +94,6 @@ private:
   void onDatasetTreeItemChanged(QTreeWidgetItem *item, int column);
   void syncDatasetRows(const QString &typeCode, bool checked);
   void updateReceivers();
-  void populateCrsCombo(const QVector<VdbCrs> &systems);
   void updateActions();
   void recolorRequiredHeaders();
   void confirmAndSubmit();
@@ -129,9 +125,6 @@ private:
   QVector<int> m_runOutcomes; // -1 = 未运行, 0 = 成功, 1 = 失败, 2 = 待核对, 3 = 取消
   QStringList m_notes;
   QHash<QString, VdbTransferRecord> m_records;
-  QVector<VdbCrs> m_crsSystems;
-  bool m_hasGeoreference = false;
-  QString m_projectCrs;
   bool m_connected = false;
   bool m_projectOpen = false;
   bool m_busy = false;
@@ -146,16 +139,12 @@ private:
   QGridLayout *m_actionGrid = nullptr;
   QWidget *m_headerSoftwareLbl = nullptr;
   QWidget *m_headerReceiverLbl = nullptr;
-  QWidget *m_headerCrsLbl = nullptr;
   QSplitter *m_splitter = nullptr;
   QWidget *m_datasetColumn = nullptr;
   QWidget *m_list = nullptr;
 
   QComboBox *m_receiverSoftware = nullptr;
   QPushButton *m_receiversButton = nullptr;
-  QCheckBox *m_crsByCode = nullptr;
-  QLineEdit *m_crsKeyword = nullptr;
-  QComboBox *m_crsCombo = nullptr;
   QPushButton *m_batchEdit = nullptr;
   QPushButton *m_add = nullptr;
 

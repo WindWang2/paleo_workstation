@@ -2724,6 +2724,8 @@
     "paleo_ui_vdb_obj": {
       "kind": "object",
       "sources": [
+        "src/ui/vdb/vdbbatchprogressdialog.cpp",
+        "src/ui/vdb/vdbbatchprogressdialog.h",
         "src/ui/vdb/vdbconfirm.cpp",
         "src/ui/vdb/vdbconfirm.h",
         "src/ui/vdb/vdbconnectiondialog.cpp",
@@ -3605,6 +3607,8 @@
     "paleo_workflow_vdb_obj": {
       "kind": "object",
       "sources": [
+        "src/workflow/vdbbatchprogress.cpp",
+        "src/workflow/vdbbatchprogress.h",
         "src/workflow/vdbexchangeworkflow.cpp",
         "src/workflow/vdbexchangeworkflow.h",
         "src/workflow/vdbexchangeworkflow_catalog.cpp",

@@ -11,8 +11,10 @@
 #include <QFileInfo>
 #include <QSet>
 #include <QTemporaryDir>
+#include <QThread>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 
 namespace {
@@ -36,7 +38,12 @@ public:
   std::function<VdbError(int n)> onStatus;
   QSet<QString> oversizedWells;                // 这些井的出站文件写成 4,000,000,000 字节
   std::optional<VdbExchangeWorkflow::OutboundSource> anySource; // 非空：出站内容一律用它
+  QString fakeWireWkt;                         // 非空：resolveWireCrs 对 EPSG:32650 返回该 WKT1
 protected:
+  QString resolveWireCrs(VdbGateway &gw, const QString &crs, QHash<QString, QString> *cache) override {
+    if (!fakeWireWkt.isEmpty() && crs == QLatin1String("EPSG:32650")) return fakeWireWkt;
+    return FakeWorkflow::resolveWireCrs(gw, crs, cache);
+  }
   VdbError uploadFile(VdbGateway &, const QString &path, const QString &, QString *fileId) override {
     ++uploadCalls;
     const VdbError error = onUpload ? onUpload(uploadCalls, path) : VdbError{};
@@ -313,6 +320,7 @@ private slots:
   void previewShowsTheFileThatWouldBeUploaded();
   void aWellThatNeverDeclaredACrsUploadsInTheProjectCrs();
   void videoParityPrepareAllPreviewUploadsAndMetadata();
+  void concurrentUploadRunsWorkersInParallel();
 };
 // 清单：一口井五类数据各一行；能传的没有原因，不能传的写明缺什么。B2 没有经纬度，井头、分层传不了；
 // 井斜、时深、测井不要经纬度。
@@ -1084,9 +1092,12 @@ void TestVdbExchangeWorkflowUpload::videoParityPrepareAllPreviewUploadsAndMetada
   QVERIFY(previews.at(2).ok);
 
   // Submitting with receiverSoftware non-empty but empty receivers MUST clear relatedSoftwareId
+  h.workflow.fakeWireWkt = QStringLiteral("PROJCS[\"WGS 84 / UTM zone 50N\",AUTHORITY[\"EPSG\",\"32650\"]]");
+  QSignalSpy batchSpy(&h.workflow, &VdbExchangeWorkflow::uploadBatchProgress);
   QSignalSpy finished(&h.workflow, &VdbExchangeWorkflow::uploadFinished);
   QVERIFY(h.workflow.upload({edited.at(0), edited.at(1)}, QStringLiteral("sim-receiver"), {}, true) > 0);
   QTRY_COMPARE(finished.size(), 1);
+  QVERIFY(!batchSpy.isEmpty());
   QCOMPARE(h.workflow.lastSubmittedSoftware, QString());
   QCOMPARE(h.workflow.submitted.size(), 2);
   QCOMPARE(h.workflow.submitted.at(0).resourceName, QStringLiteral("Custom Head"));
@@ -1095,6 +1106,51 @@ void TestVdbExchangeWorkflowUpload::videoParityPrepareAllPreviewUploadsAndMetada
   QCOMPARE(h.workflow.submitted.at(1).epObjectType, QStringLiteral("wellbore"));
   QCOMPARE(h.workflow.submitted.at(1).bot, QStringLiteral("wellbore"));
   QCOMPARE(h.workflow.submitted.at(1).crs, QString());
+
+  // input.crs 留空：自动上传工程 CRS，并经 resolveWireCrs 转为 WKT1；批量进度快照标记 finished
+  auto autoItem = prepAll.items.at(0);
+  autoItem.crs.clear();
+  batchSpy.clear();
+  const auto autoRes = runUpload(h.workflow, {autoItem});
+  QCOMPARE(autoRes.size(), 1);
+  QCOMPARE(autoRes.first().outcome, VdbUploadOutcome::Succeeded);
+  QCOMPARE(h.workflow.submitted.last().crs, h.workflow.fakeWireWkt);
+  QVERIFY(!batchSpy.isEmpty());
+}
+
+void TestVdbExchangeWorkflowUpload::concurrentUploadRunsWorkersInParallel() {
+  struct ParallelUploadFake : public UploadFake {
+    using UploadFake::UploadFake;
+    std::atomic<int> inFlight{0}, peak{0}, seq{0};
+    int transferConcurrency() const override { return 4; }
+    VdbError uploadFile(VdbGateway &, const QString &path, const QString &, QString *fileId) override {
+      const int cur = ++inFlight;
+      int prev = peak.load();
+      while (cur > prev && !peak.compare_exchange_weak(prev, cur)) {}
+      QThread::msleep(120);
+      QFile file(path);
+      if (!file.open(QIODevice::ReadOnly)) { --inFlight; return {VdbErrorKind::LocalFile, file.errorString()}; }
+      *fileId = QStringLiteral("pfile:%1").arg(++seq);
+      --inFlight;
+      return {};
+    }
+  };
+  BasicHarness<ParallelUploadFake> h;
+  UploadHarness &uh = reinterpret_cast<UploadHarness &>(h);
+  importA1(uh);
+  positionWell(uh, QStringLiteral("A1"), 120.5, 30.25);
+  h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:32650"));
+  auto items = fiveItems(uh);
+  items.removeAt(4); // 4 concurrent JSON items (head, strata, deviation, TD)
+  QSignalSpy batchSpy(&h.workflow, &VdbExchangeWorkflow::uploadBatchProgress);
+  const auto res = runUpload(h.workflow, items);
+  QCOMPARE(res.size(), 4);
+  for (const auto &r : res) QCOMPARE(r.outcome, VdbUploadOutcome::Succeeded);
+  QVERIFY2(h.workflow.peak.load() >= 2, qPrintable(QStringLiteral("expected parallel uploads, peak=%1").arg(h.workflow.peak.load())));
+  bool sawConcurrency4 = false;
+  for (const auto &args : batchSpy)
+    if (args.first().value<VdbBatchProgressSnapshot>().concurrency == 4) sawConcurrency4 = true;
+  QVERIFY(sawConcurrency4);
 }
 
 PALEO_QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowUpload)

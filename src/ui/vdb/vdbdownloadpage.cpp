@@ -436,8 +436,6 @@ void VdbDownloadPage::setProjectOpen(bool open, bool hasGeoreference, const QStr
   m_projectOpen = open;
   m_hasGeoreference = hasGeoreference;
   m_projectCrs = projectCrs;
-  if (!open) m_targetCrsChosen = false;
-  populateCrsCombo(m_crsSystems);
   updateBadge();
 }
 
@@ -559,7 +557,9 @@ QVector<VdbResource> VdbDownloadPage::selectedResources() const {
 }
 
 QString VdbDownloadPage::targetCrs() const {
-  return m_targetCrs ? m_targetCrs->currentData().toString() : QString();
+  return m_projectOpen && m_hasGeoreference && !m_projectCrs.trimmed().isEmpty()
+             ? vdbNormalizeCrsCode(m_projectCrs)
+             : QString();
 }
 
 int VdbDownloadPage::page() const { return m_page; }
@@ -624,7 +624,7 @@ void VdbDownloadPage::relayout(bool stacked) {
   reflowActionGrid(stacked);
   if (m_actionGrid) { m_actionGrid->invalidate(); m_actionGrid->activate(); }
   for (QWidget *w : {m_packagesPane, m_datasetsPane, m_rightPane,
-                      m_crsTitle ? m_crsTitle->parentWidget() : static_cast<QWidget *>(nullptr),
+                      m_filtersTitle ? m_filtersTitle->parentWidget() : static_cast<QWidget *>(nullptr),
                       m_resTotalLabel ? m_resTotalLabel->parentWidget() : static_cast<QWidget *>(nullptr)}) {
     if (w && w->layout()) { w->layout()->invalidate(); w->layout()->activate(); }
     if (w) w->updateGeometry();

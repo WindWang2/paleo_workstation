@@ -42,6 +42,7 @@
 #include <qgsmaptoolidentify.h>
 #include <qgsproject.h>
 #include <qgsvectorlayer.h>
+#include "paleonotify.h"
 
 namespace {
 
@@ -68,7 +69,7 @@ void attachWellPanelActions(PaleoMainWindow *self, MappingWorkbench *workbench,
           [self, workbench, wellPanel, beginEdit, openWells](
               const QString &well, int interval, int code) {
             if (self->isProjectReadOnly()) {
-              self->statusBar()->showMessage(
+              paleo::ui::PaleoNotify::statusHint(self,
                   PaleoMainWindow::tr(
                       "工程处于只读模式，写操作已禁用；可继续浏览、查询和请求取消"),
                   10000);
@@ -81,24 +82,24 @@ void attachWellPanelActions(PaleoMainWindow *self, MappingWorkbench *workbench,
               // 并切换到副本（与画布右键改相同一条路径）。
               id = workbench->copyForEditing(id, {}, &error);
               if (id.isEmpty()) {
-                self->statusBar()->showMessage(error, 10000);
+                paleo::ui::PaleoNotify::statusHint(self, error, 10000);
                 return;
               }
               openWells(id);
             }
             if (beginEdit(id) &&
                 workbench->reviseWellInterval(id, well, interval, code, &error))
-              self->statusBar()->showMessage(
+              paleo::ui::PaleoNotify::statusHint(self,
                   PaleoMainWindow::tr("当前地层的预测相已更新并自动保存到修订副本；可撤销，保存修订版本后登记新版本。"), 10000);
             else
-              self->statusBar()->showMessage(
+              paleo::ui::PaleoNotify::statusHint(self,
                   error.isEmpty() ? PaleoMainWindow::tr("请先结束其他图层的编辑") : error,
                   10000);
           });
   QObject::connect(wellPanel, &WellPredictionPanel::saveRequested, self,
           [self, workbench, wellPanel, edit, layerSvc] {
             if (self->isProjectReadOnly()) {
-              self->statusBar()->showMessage(
+              paleo::ui::PaleoNotify::statusHint(self,
                   PaleoMainWindow::tr(
                       "工程处于只读模式，写操作已禁用；可继续浏览、查询和请求取消"),
                   10000);
@@ -111,14 +112,14 @@ void attachWellPanelActions(PaleoMainWindow *self, MappingWorkbench *workbench,
               if (edit && edit->currentLayer() == v)
                 edit->saveEditing();
               else
-                self->statusBar()->showMessage(PaleoMainWindow::tr("请先结束其他图层的编辑"), 10000);
+                paleo::ui::PaleoNotify::statusHint(self, PaleoMainWindow::tr("请先结束其他图层的编辑"), 10000);
             } else if (!workbench->saveEditingVersion(id, &error))
-              self->statusBar()->showMessage(error, 10000);
+              paleo::ui::PaleoNotify::statusHint(self, error, 10000);
           });
   QObject::connect(wellPanel, &WellPredictionPanel::undoRequested, self,
           [self, workbench, wellPanel, layerSvc] {
             if (self->isProjectReadOnly()) {
-              self->statusBar()->showMessage(
+              paleo::ui::PaleoNotify::statusHint(self,
                   PaleoMainWindow::tr(
                       "工程处于只读模式，写操作已禁用；可继续浏览、查询和请求取消"),
                   10000);
@@ -137,7 +138,7 @@ void attachWellPanelActions(PaleoMainWindow *self, MappingWorkbench *workbench,
               if (autosave->undo(&error))
                 workbench->notifyFaciesEdited(id);
               else
-                self->statusBar()->showMessage(error, 10000);
+                paleo::ui::PaleoNotify::statusHint(self, error, 10000);
             }
           });
 }
@@ -186,7 +187,7 @@ void attachCanvasFaciesMenu(PaleoMainWindow *self, MappingWorkbench *workbench,
                              // 无工作台页（测试壳）：后端直调兜底走同一准入口径
                              //（C-W2）——只读工程先拒绝，不留绕过 gate 的捷径。
                              if (self->isProjectReadOnly()) {
-                               self->statusBar()->showMessage(
+                               paleo::ui::PaleoNotify::statusHint(self,
                                    PaleoMainWindow::tr(
                                        "工程处于只读模式，写操作已禁用；可继续浏览、查询和请求取消"),
                                    10000);
@@ -194,7 +195,7 @@ void attachCanvasFaciesMenu(PaleoMainWindow *self, MappingWorkbench *workbench,
                              }
                              QString error;
                              const bool ok = workbench->setPinnedLevel(id, key, mode, &error);
-                             self->statusBar()->showMessage(
+                             paleo::ui::PaleoNotify::statusHint(self,
                                  ok ? PaleoMainWindow::tr("相图显示层级、标注与图例已更新。") : error, 10000);
                            });
         auto *changes = menu->addMenu(PaleoMainWindow::tr("更改此要素的相"));
@@ -211,7 +212,7 @@ void attachCanvasFaciesMenu(PaleoMainWindow *self, MappingWorkbench *workbench,
                 // C-W2：画布右键改相是写入意图——与统一准入同口径，只读工程
                 // 拒绝并给原因（复制工作副本/改相都会写工程）。
                 if (self->isProjectReadOnly()) {
-                  self->statusBar()->showMessage(
+                  paleo::ui::PaleoNotify::statusHint(self,
                       PaleoMainWindow::tr(
                           "工程处于只读模式，写操作已禁用；可继续浏览、查询和请求取消"),
                       10000);
@@ -250,13 +251,13 @@ void attachCanvasFaciesMenu(PaleoMainWindow *self, MappingWorkbench *workbench,
                 }
                 if (target.isEmpty() || fid == FID_NULL || !beginEdit(target) ||
                     !workbench->assignFacies(target, {fid}, code, &error))
-                  self->statusBar()->showMessage(
+                  paleo::ui::PaleoNotify::statusHint(self,
                       error.isEmpty() ? PaleoMainWindow::tr("无法修改；请先结束其他图层的编辑")
                                       : error,
                       10000);
                 else {
                   // assignFacies 已经发 faciesEdited 刷新样式，不重新定位画布。
-                  self->statusBar()->showMessage(
+                  paleo::ui::PaleoNotify::statusHint(self,
                       PaleoMainWindow::tr("相类别已更新并自动保存到工作副本，可撤销；保存编辑后登记新版本。"),
                       10000);
                 }
@@ -285,7 +286,7 @@ PaleoMainWindow::WorkbenchWells PaleoMainWindow::attachWorkbenchWells(
               QString error;
               const auto id = workbench->layerForVersion(version, &error);
               if (id.isEmpty() || !compare(id, &error)) {
-                statusBar()->showMessage(error, 15000);
+                paleo::ui::PaleoNotify::statusHint(this, error, 15000);
                 return;
               }
               showPage("compose");
@@ -302,7 +303,7 @@ PaleoMainWindow::WorkbenchWells PaleoMainWindow::attachWorkbenchWells(
                   m_profileSvc->captureCurrentAsTheme(
                       QgisLayerProfileService::pageThemeName(currentPage()));
               }
-              statusBar()->showMessage(tr("已打开所选保存版本的联动参考图。"),
+              paleo::ui::PaleoNotify::statusHint(this, tr("已打开所选保存版本的联动参考图。"),
                                        8000);
             });
   auto openWells = [this, workbench, wellPanel, wellDock](const QString &id) {
@@ -330,7 +331,7 @@ PaleoMainWindow::WorkbenchWells PaleoMainWindow::attachWorkbenchWells(
     const QPointer<QgsVectorLayer> guard(vector);
     connect(autosave, &DraftAutosave::failed, this, [this](const QString &error) {
       const auto text = tr("自动保存失败，修改仍保留在编辑缓冲中：%1").arg(error);
-      statusBar()->showMessage(text, 15000);
+      paleo::ui::PaleoNotify::statusHint(this, text, 15000);
       PaleoNotify::warning(this, tr("自动保存失败"), text);
     });
     connect(autosave, &DraftAutosave::historyChanged, this, [wellPanel, guard] {
@@ -354,14 +355,14 @@ PaleoMainWindow::WorkbenchWells PaleoMainWindow::attachWorkbenchWells(
           [this, workbench](const QString &layer) {
             const auto v = workbench->versionForLayer(layer);
             if (!v.id.isEmpty()) openDataGraph(v.assetId, v.id);
-            else statusBar()->showMessage(tr("请先保存修订版本，再追溯其来源"), 8000);
+            else paleo::ui::PaleoNotify::statusHint(this, tr("请先保存修订版本，再追溯其来源"), 8000);
           });
   if (auto *dataPage = findChild<DataPage *>())
     connect(dataPage->graphPage(), &DataGraphPage::workspaceRequested, this,
               [this, workbench, pages, show, compare, openWells](const QString &version, const QString &action) {
               QString error;
               const auto id = workbench->layerForVersion(version, &error);
-              if (id.isEmpty()) { statusBar()->showMessage(error, 15000); return; }
+              if (id.isEmpty()) { paleo::ui::PaleoNotify::statusHint(this, error, 15000); return; }
               const auto declaration = workbench->declaration(id);
               const auto metadata = workbench->versionForLayer(id).extra;
               const auto kind = metadata.value("kind").toString();
@@ -383,7 +384,7 @@ PaleoMainWindow::WorkbenchWells PaleoMainWindow::attachWorkbenchWells(
                 if (workbench->wellPredictions(id).isEmpty()) { ok = false; error = tr("所选版本没有可修订的测井预测结果"); }
                 else openWells(id);
               }
-              statusBar()->showMessage(ok ? tr("已打开图谱中选择的保存版本") : error, ok ? 8000 : 15000);
+              paleo::ui::PaleoNotify::statusHint(this, ok ? tr("已打开图谱中选择的保存版本") : error, ok ? 8000 : 15000);
             });
   auto beginEdit = [this, edit, attachAutosave](const QString &id) {
     auto *vector = qobject_cast<QgsVectorLayer *>(m_layerSvc->instantiate(id));

@@ -23,6 +23,7 @@
 #include <QPushButton>
 #include <QStatusBar>
 #include <QToolButton>
+#include "paleonotify.h"
 
 namespace {
 // 保存确认后直到工程接管结束，阻止旧工程收到新的编辑输入。
@@ -232,7 +233,7 @@ void PaleoMainWindow::buildStatusBar()
       cancelOpen->setToolTip(canCancel ? cancelTip : cancelLateTip);
     });
     connect(m_projectSvc, &QgisProjectService::openFinished, this, [this](bool success) {
-      statusBar()->showMessage(success ? tr("工程打开完成") : m_projectSvc->lastOpenCancelled()
+      paleo::ui::PaleoNotify::statusHint(this, success ? tr("工程打开完成") : m_projectSvc->lastOpenCancelled()
           ? tr("已取消打开工程") : tr("工程打开失败"), 5000);
     });
   }

@@ -284,6 +284,10 @@ add_library(paleo_ui_notify_obj OBJECT)
 target_sources(paleo_ui_notify_obj PRIVATE
   src/ui/notifications/paleonotify.cpp
   src/ui/notifications/paleonotify.h
+  src/ui/actionguard.cpp
+  src/ui/actionguard.h
+  src/ui/paleonotify.cpp
+  src/ui/paleonotify.h
   src/ui/paleodialog.cpp
   src/ui/paleodialog.h
   src/ui/paleoprompt.cpp

@@ -54,6 +54,7 @@
 #include <QStatusBar>
 #include <QTabWidget>
 #include <QToolButton>
+#include "paleonotify.h"
 
 using paleo::command::CommandContext;
 using paleo::command::CommandDispatcher;
@@ -166,13 +167,13 @@ void PaleoMainWindow::applyOnlineBasemapPreset(const QString &presetId)
     PaleoNotify::warning(this, tr("在线底图未加载"), error);
     return;
   }
-  statusBar()->showMessage(tr("在线底图已加入图层树，正在按当前视图范围加载"), 5000);
+  paleo::ui::PaleoNotify::statusHint(this, tr("在线底图已加入图层树，正在按当前视图范围加载"), 5000);
   if (m_canvasCtl)
   {
     QPointer<PaleoMainWindow> guard(this);
     paleo::onlinebasemap::watchFailures(m_canvasCtl->canvas(), layer, 15000, [guard](const QString &message) {
       if (guard)
-        guard->statusBar()->showMessage(message, 10000);
+        paleo::ui::PaleoNotify::statusHint(guard, message, 10000);
     });
   }
 }
@@ -213,7 +214,7 @@ void PaleoMainWindow::bindProjectCommands()
       else if (m_projectSvc->updateMapConfiguration(dialog->configuration(), &error))
       {
         dialog->accept();
-        statusBar()->showMessage(tr("工程坐标与底图设置已保存"), 5000);
+        paleo::ui::PaleoNotify::statusHint(this, tr("工程坐标与底图设置已保存"), 5000);
         return;
       }
       dialog->showError(error);
@@ -281,7 +282,7 @@ void PaleoMainWindow::triggerCommandFromLocator(const QString &commandId)
   CommandDispatcher *d = commandDispatcher();
   QString reason;
   if (!d->trigger(commandId, d->currentContext(), {}, &reason))
-    statusBar()->showMessage(tr("命令不可用：%1").arg(reason), 6000);
+    paleo::ui::PaleoNotify::statusHint(this, tr("命令不可用：%1").arg(reason), 6000);
 }
 
 namespace {
@@ -294,7 +295,7 @@ paleo::chrome::WorkbenchCommandBridge makeWorkbenchBridge(PaleoMainWindow *win)
     CommandDispatcher *d = win->commandDispatcher();
     const bool ok = d->trigger(id, d->currentContext(), params, &reason);
     if (!ok && !reason.isEmpty() && win->statusBar())
-      win->statusBar()->showMessage(reason, 4000);
+      paleo::ui::PaleoNotify::statusHint(win, reason, 4000);
     return ok;
   };
   bridge.queryState = [win](const QString &id) {
@@ -612,7 +613,7 @@ void PaleoMainWindow::installWorkbenchShellChrome()
             CommandDispatcher *d = commandDispatcher();
             const bool ok = d && d->trigger(QStringLiteral("edit.mode"), d->currentContext(), {}, &reason);
             if (!ok && !reason.isEmpty() && statusBar())
-              statusBar()->showMessage(reason, 4000);
+              paleo::ui::PaleoNotify::statusHint(this, reason, 4000);
             // 以真实编辑会话回写胶囊（命令被拒或用户在退出询问里选取消时，状态不变）。
             if (auto *editTb = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar")))
               m_workbenchShell->contextToolbar()->setEditState(editTb->isEditing(), m_isProjectReadOnly);

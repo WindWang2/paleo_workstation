@@ -4,7 +4,7 @@
 #include "datalist.h"
 #include "datalist_navspec_internal.h"
 
-#include "../../catalog/datacatalog.h"
+#include "../../catalog/datacatalog_api.h"
 #include "../../services/previewdoc.h"
 #include "dataops/vdbprovenance.h"
 
@@ -20,7 +20,7 @@ using paleo::dataops::withVdbBadge;
 QVector<DataListPanel::NavNodeSpec> DataListPanel::navTreeSpecsWithVdb() const
 {
   QVector<NavNodeSpec> specs = buildNavTreeSpec();
-  DataCatalog *cat = m_doc ? m_doc->catalog() : nullptr;
+  const CatalogQuery cat = m_doc ? m_doc->catalogQuery() : CatalogQuery();
   const std::function<void(NavNodeSpec &)> annotate = [&](NavNodeSpec &node) {
     if (cat && !node.id.isEmpty())
     {
@@ -58,9 +58,9 @@ QStringList DataListPanel::wellIdsForVdbUploadIntent() const
     if (!eid.isEmpty())
       wells.insert(eid);
   }
-  if (!m_doc || !m_doc->catalog())
+  if (!m_doc || !m_doc->catalogQuery())
     return QStringList(wells.begin(), wells.end());
-  DataCatalog *cat = m_doc->catalog();
+  const CatalogQuery cat = m_doc->catalogQuery();
   for (const QString &assetId : currentAssetSelection())
   {
     for (const EntityAssetLink &link : cat->linksForAsset(assetId))

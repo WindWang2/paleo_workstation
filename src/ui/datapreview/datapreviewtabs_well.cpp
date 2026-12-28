@@ -402,10 +402,10 @@ QWidget *DataPreviewTabs::buildWellBody(const CatalogAsset &asset, const QString
                                         const QString &wellEntityId,
                                         const QString &wellName, QWidget *parent)
 {
-  const QString normWell = DataCatalog::normalizeWellName(wellName);
+  const QString normWell = DataCatalogRead::normalizeWellName(wellName);
   const auto matchWell = [&normWell](const QString &rowName) {
     return normWell.isEmpty() ||
-           DataCatalog::normalizeWellName(rowName) == normWell;
+           DataCatalogRead::normalizeWellName(rowName) == normWell;
   };
 
   if (asset.type == QLatin1String("well_stratification"))

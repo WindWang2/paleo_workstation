@@ -1,5 +1,6 @@
 // 层：数据
 #include "datacatalog.h"
+#include "catalogindex.h"
 #include "areawellprojection.h"
 #include "catalogresult_internal.h"
 
@@ -26,8 +27,8 @@ paleo::VoidResult DataCatalog::addEntityResult(const CatalogEntity &e)
         QStringLiteral("entity id empty or duplicate: %1").arg(e.id), context);
   }
   m_entities.append(e);
-  m_idx.entityAdded(m_entities.size() - 1, e.id, e.entityType); // D5.2 增量
-  m_idx.entityMetadataChanged(m_entities.size() - 1, e);
+  m_idx->entityAdded(m_entities.size() - 1, e.id, e.entityType); // D5.2 增量
+  m_idx->entityMetadataChanged(m_entities.size() - 1, e);
   m_dirtyEntities.insert(e.id);
   QString saveError;
   if (save(&saveError))
@@ -39,7 +40,7 @@ paleo::VoidResult DataCatalog::addEntityResult(const CatalogEntity &e)
     return paleo::catalog_detail::catalogOk();
   }
   m_entities.removeLast();
-  m_idx.rebuild(m_entities, m_assets, m_versions, m_links); // 回滚——罕见路径全量换正确性
+  m_idx->rebuild(m_entities, m_assets, m_versions, m_links); // 回滚——罕见路径全量换正确性
   return saveWriteFailure(saveError, context);
 }
 
@@ -55,7 +56,7 @@ paleo::VoidResult DataCatalog::updateEntityResult(const CatalogEntity &e)
   context.insert(QStringLiteral("entityType"), e.entityType);
   if (const auto failure = writePrecheckFailure("updateEntity", context))
     return *failure;
-  const int row = m_idx.entityRow(e.id);
+  const int row = m_idx->entityRow(e.id);
   if (e.id.isEmpty() || row < 0)
   {
     return paleo::catalog_detail::catalogError(
@@ -72,7 +73,7 @@ paleo::VoidResult DataCatalog::updateEntityResult(const CatalogEntity &e)
   }
   const CatalogEntity old = m_entities.at(row);
   m_entities[row] = e; // 行位不动：m_entityRow/m_entitiesByType 索引无需维护
-  m_idx.entityMetadataChanged(row, e);
+  m_idx->entityMetadataChanged(row, e);
   m_dirtyEntities.insert(e.id);
   QString saveError;
   if (save(&saveError))
@@ -84,7 +85,7 @@ paleo::VoidResult DataCatalog::updateEntityResult(const CatalogEntity &e)
     return paleo::catalog_detail::catalogOk();
   }
   m_entities[row] = old; // 回滚
-  m_idx.entityMetadataChanged(row, old);
+  m_idx->entityMetadataChanged(row, old);
   return saveWriteFailure(saveError, context);
 }
 
@@ -92,7 +93,7 @@ bool DataCatalog::hasEntity(const QString &id) const
 {
   if (!noteRead("hasEntity"))
     return false;
-  return m_idx.entityRow(id) >= 0; // D5.1 O(1)
+  return m_idx->entityRow(id) >= 0; // D5.1 O(1)
 }
 
 QVector<CatalogEntity> DataCatalog::entities(const QString &entityType) const
@@ -103,7 +104,7 @@ QVector<CatalogEntity> DataCatalog::entities(const QString &entityType) const
   if (entityType.isEmpty()) {
     out = m_entities; projectAreaWells(projectDir(), out); return out;
   }
-  const QVector<int> rows = m_idx.entityRowsByType(entityType); // D5.1
+  const QVector<int> rows = m_idx->entityRowsByType(entityType); // D5.1
   out.reserve(rows.size());
   for (int r : rows)
     out.append(m_entities.at(r));
@@ -115,7 +116,7 @@ CatalogEntity DataCatalog::entityById(const QString &id) const
 {
   if (!noteRead("entityById"))
     return {};
-  const int row = m_idx.entityRow(id); // D5.1 O(1)
+  const int row = m_idx->entityRow(id); // D5.1 O(1)
   return row >= 0 ? projectAreaWell(projectDir(), m_entities.at(row)) : CatalogEntity();
 }
 
@@ -123,7 +124,7 @@ CatalogEntity DataCatalog::storedEntityById(const QString &id) const
 {
   if (!noteRead("storedEntityById"))
     return {};
-  const int row = m_idx.entityRow(id);
+  const int row = m_idx->entityRow(id);
   return row >= 0 ? m_entities.at(row) : CatalogEntity();
 }
 
@@ -147,7 +148,7 @@ QStringList DataCatalog::wellsMatchingName(const QString &name) const
   const QString needle = normalizeWellName(name);
   if (needle.isEmpty())
     return {};
-  return matchingAreaWellIds(projectDir(), needle, m_idx, m_entities);
+  return matchingAreaWellIds(projectDir(), needle, *m_idx, m_entities);
 }
 
 QString DataCatalog::nextEntityId(const QString &prefix)
@@ -157,6 +158,6 @@ QString DataCatalog::nextEntityId(const QString &prefix)
   ++m_mutationSeq; // 分配 id 也是 owner 侧状态变化（提交基线要看见）
   // WP2：前缀最大序号走索引（旧实现线性扫全实体表——导入井/辅助实体逐个
   // 调用即 O(N²)）。语义等价：只认「prefix 后跟 '-' 且余段纯数字」的既有 id。
-  const int max = m_idx.maxEntitySeqForPrefix(prefix);
+  const int max = m_idx->maxEntitySeqForPrefix(prefix);
   return QStringLiteral("%1-%2").arg(prefix).arg(max + 1);
 }

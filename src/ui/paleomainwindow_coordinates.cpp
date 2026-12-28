@@ -22,6 +22,8 @@
 #include <QPointF>
 #include <QStatusBar>
 #include <QToolButton>
+#include "actionguard.h"
+#include "paleonotify.h"
 
 void PaleoMainWindow::buildCoordinateTools(QLabel *coordLabel)
 {
@@ -50,9 +52,11 @@ void PaleoMainWindow::buildCoordinateTools(QLabel *coordLabel)
   coordLabel->setToolTip(tr("地图坐标由 QGIS 格式化；使用右侧“坐标”菜单定位、转换或复制。"));
 
   const auto copy = [this, coordLabel](bool geographic) {
-    if (!coordLabel->property("mapX").isValid() || !m_canvasCtl)
+    if (!paleo::ui::ActionGuard::requireAll(
+            this, {{[coordLabel, this] { return coordLabel->property("mapX").isValid() && m_canvasCtl; },
+                    tr("请先把鼠标移入地图，再复制坐标。")}}))
     {
-      statusBar()->showMessage(tr("请先把鼠标移入地图，再复制坐标。"), 5000);
+      paleo::ui::PaleoNotify::statusHint(this, tr("请先把鼠标移入地图，再复制坐标。"), 5000);
       return;
     }
     QString error;
@@ -61,11 +65,11 @@ void PaleoMainWindow::buildCoordinateTools(QLabel *coordLabel)
         geographic, &error);
     if (!error.isEmpty())
     {
-      statusBar()->showMessage(error, 8000);
+      paleo::ui::PaleoNotify::statusHint(this, error, 8000);
       return;
     }
     QApplication::clipboard()->setText(text);
-    statusBar()->showMessage(geographic ? tr("已复制 WGS84 经纬度。")
+    paleo::ui::PaleoNotify::statusHint(this, geographic ? tr("已复制 WGS84 经纬度。")
                                        : tr("已复制当前地图坐标系坐标。"), 5000);
   };
   connect(copyMapAction, &QAction::triggered, this, [copy] { copy(false); });
@@ -87,7 +91,7 @@ void PaleoMainWindow::buildCoordinateTools(QLabel *coordLabel)
       dialog->setSourcePoint(paleo::coordinates::point(coordLabel->property("mapX").toDouble(),
                                                         coordLabel->property("mapY").toDouble()));
     connect(dialog, &PaleoCoordinateToolsDialog::mapCenterChanged, this, [this] {
-      statusBar()->showMessage(tr("已按工程转换上下文定位到结果点。"), 5000);
+      paleo::ui::PaleoNotify::statusHint(this, tr("已按工程转换上下文定位到结果点。"), 5000);
     });
     connect(dialog->editor(), &PaleoCoordinateEditor::mapPickRequested, this,
             [this, canvas, dialog](PaleoCoordinateEditor *editor) {
@@ -117,7 +121,7 @@ void PaleoMainWindow::buildCoordinateTools(QLabel *coordLabel)
               connect(tool, &PaleoCoordinateMapTool::cancelled, dialog, [restore] { restore(); });
               m_canvasCtl->setMapTool(tool->nativeTool());
               dialog->dialog()->hide();
-              statusBar()->showMessage(tr("在地图上单击回填坐标；Esc 或右键取消。"), 8000);
+              paleo::ui::PaleoNotify::statusHint(this, tr("在地图上单击回填坐标；Esc 或右键取消。"), 8000);
             });
     dialog->dialog()->open();
   });

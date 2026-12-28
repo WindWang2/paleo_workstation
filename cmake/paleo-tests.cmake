@@ -655,6 +655,7 @@ add_paleo_test(tst_webviewpanel LIBS paleo_ui_common paleo_ui_shell paleo_ui_the
 # (fonts qrc + theme singleton live in paleo_core below; UI-domain tests here)
 add_paleo_test(tst_uxtheme LIBS paleo_ui_common paleo_ui_data paleo_ui_icons paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_ui_theme paleo_ui_wellcomposite MODULE ui_common)
 add_paleo_test(tst_paleo_dialog LIBS paleo_ui_kit paleo_ui_theme MODULE ui_common SOURCES tests/ui/tst_paleo_dialog.cpp)   # UI 优化 P0：PaleoDialog / PaleoPrompt 底座
+add_paleo_test(tst_actionguard LIBS paleo_ui_kit MODULE ui_common)   # PR-2.3：ActionGuard / paleo::ui::PaleoNotify
 if(PALEO_HAVE_ORT)
   add_paleo_test(tst_onnx LIBS paleo_ai MODULE ai)
   add_paleo_test(tst_onnxsessions LIBS paleo_ai paleo_onnx_fixture MODULE ai)

@@ -61,6 +61,7 @@
 #include <QPushButton>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
+#include "paleonotify.h"
 
 namespace paleo::workspace_shell {
 BuiltinViewCallbacks makeBuiltinViewCallbacks(
@@ -611,7 +612,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
       if (!errs.isEmpty())
         PaleoNotify::warning(this, tr("拖放叠加辅助图层"), errs.join(QLatin1Char('\n')));
       if (added > 0 && statusBar())
-        statusBar()->showMessage(tr("已拖入并叠加 %1 个辅助参考图层").arg(added), 5000);
+        paleo::ui::PaleoNotify::statusHint(this, tr("已拖入并叠加 %1 个辅助参考图层").arg(added), 5000);
     };
     refs.dataGraphWf = m_dataGraphWf;
     refs.previewDoc = m_previewDoc;
@@ -875,10 +876,10 @@ void PaleoMainWindow::tearOffCurrentTab()
   const QString docId = m_workspaceDocuments->currentDocumentId();
   if (docId.isEmpty()) {
     if (statusBar())
-      statusBar()->showMessage(tr("当前固定视图不支持移至独立窗口"), 4000); return; }
+      paleo::ui::PaleoNotify::statusHint(this, tr("当前固定视图不支持移至独立窗口"), 4000); return; }
   if (!m_workspaceDocuments->floatDocument(docId)) {
     if (statusBar())
-      statusBar()->showMessage(tr("当前标签页不支持移至独立窗口"), 4000);
+      paleo::ui::PaleoNotify::statusHint(this, tr("当前标签页不支持移至独立窗口"), 4000);
   }
 }
 

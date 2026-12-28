@@ -624,6 +624,7 @@
     "tst_workspacedocuments"
   ],
   "ui_common": [
+    "tst_actionguard",
     "tst_curvescale",
     "tst_paleo_dialog",
     "tst_r6_uiviews",

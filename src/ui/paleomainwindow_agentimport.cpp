@@ -10,6 +10,7 @@
 #include <QInputDialog>
 #include <QFileInfo>
 #include <QStatusBar>
+#include "paleonotify.h"
 
 namespace {
 QString outcomeText(const FolderRowResult &row) {
@@ -57,7 +58,7 @@ QString receiptSummary(qsizetype count, qsizetype reused, const QString &error, 
 
 void PaleoMainWindow::pickOriginalPackage(quint64 session) {
   if (!folderImportWorkflow()) {
-    statusBar()->showMessage(tr("文件导入编排未注入，无法接收原件包"), 8000);
+    paleo::ui::PaleoNotify::statusHint(this, tr("文件导入编排未注入，无法接收原件包"), 8000);
     return;
   }
   const QString directory = QFileDialog::getExistingDirectory(this, tr("选择 LAS 或 SEG-Y 原件包目录"));
@@ -70,7 +71,7 @@ void PaleoMainWindow::pickOriginalPackage(quint64 session) {
   folderImportWorkflow()->receiveOriginalPackage(directory, current,
     [window, current](const QStringList &files, qsizetype reused, const QString &error, bool cancelled) {
       if (!window || !current()) return;
-      window->statusBar()->showMessage(receiptSummary(files.size(), reused, error, cancelled), 15000);
+      paleo::ui::PaleoNotify::statusHint(window, receiptSummary(files.size(), reused, error, cancelled), 15000);
       if (!files.isEmpty() && !cancelled)
         window->runFilesImportAt(window->m_importSvc, files, QStringLiteral("files"));
     }, [window] { return legacySender(window); });
@@ -119,7 +120,7 @@ void PaleoMainWindow::wireAgentFileImport(AiAssistDock *dock) {
         if (!chat) return;
         QString error;
         if (!chat->recordImportReceipt(session, text, &error) && window)
-          window->statusBar()->showMessage(tr("文件导入记录未能保存：%1").arg(error), 10000);
+          paleo::ui::PaleoNotify::statusHint(window, tr("文件导入记录未能保存：%1").arg(error), 10000);
       };
       record(tr("已选择 %1 个文件导入工程「%2」。").arg(paths.size()).arg(project));
       if (!current() || !panel) {

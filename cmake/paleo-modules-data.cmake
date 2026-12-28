@@ -62,7 +62,6 @@ target_sources(paleo_seismic_sbm_facade INTERFACE
   src/domain/seismic/sgysectionbuilder.h
   src/domain/seismic/sgyvolume.h
   src/domain/seismic/welltracelocate.h
-  src/domain/seismic/seismiccolormap.h
 )
 target_link_libraries(paleo_seismic_sbm_facade INTERFACE paleo_domain paleo_sbm paleo_segyio)
 

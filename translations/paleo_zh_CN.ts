@@ -1587,46 +1587,6 @@
     </message>
 </context>
 <context>
-    <name>BatchJobPanel</name>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="94"/>
-        <source>层位</source>
-        <translation>层位</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="94"/>
-        <source>方法</source>
-        <translation>方法</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="94"/>
-        <source>状态</source>
-        <translation>状态</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="94"/>
-        <source>进度</source>
-        <translation>进度</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="95"/>
-        <source>耗时 / 原因</source>
-        <translation>耗时 / 原因</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="166"/>
-        <location filename="../src/ui/batchjobpanel.cpp" line="201"/>
-        <source>批次队列未就绪</source>
-        <translation>批次队列未就绪</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="172"/>
-        <location filename="../src/ui/batchjobpanel.cpp" line="207"/>
-        <source>当前无批次</source>
-        <translation>当前无批次</translation>
-    </message>
-</context>
-<context>
     <name>CatalogHealthDialog</name>
     <message>
         <location filename="../src/ui/dialogs/cataloghealthdialog.cpp" line="28"/>
@@ -34177,51 +34137,26 @@ PDF：%3
         <translation>默认只建立索引引用原文件，不复制；勾选后复制进工程 artifacts/raw</translation>
     </message>
     <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="49"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="48"/>
-        <source>待跑</source>
-        <translation>待跑</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="51"/>
         <location filename="../src/ui/pages/dataops/dataopsimportlogic.h" line="269"/>
         <source>排队</source>
         <translation>排队</translation>
     </message>
     <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="53"/>
-        <source>计算</source>
-        <translation>计算</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="55"/>
         <location filename="../src/ui/pages/dataops/dataopsimportlogic.h" line="271"/>
         <source>完成</source>
         <translation>完成</translation>
     </message>
     <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="63"/>
-        <location filename="../src/ui/dialogs/folderconfirm.cpp" line="56"/>
-        <location filename="../src/ui/pages/versiondialog.h" line="47"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="62"/>
-        <location filename="../src/workflow/boundaryeditrules.cpp" line="18"/>
-        <source>未知</source>
-        <translation>未知</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="72"/>
-        <source>%1 ms</source>
-        <translation>%1 ms</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="74"/>
+        <location filename="../src/ui/vdb/vdbbatchprogressdialog.cpp" line="219"/>
         <source>%1 s</source>
         <translation>%1 s</translation>
     </message>
     <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="77"/>
-        <source>%1 分 %2 秒</source>
-        <translation>%1 分 %2 秒</translation>
+        <location filename="../src/ui/dialogs/folderconfirm.cpp" line="56"/>
+        <location filename="../src/ui/pages/versiondialog.h" line="47"/>
+        <location filename="../src/workflow/boundaryeditrules.cpp" line="18"/>
+        <source>未知</source>
+        <translation>未知</translation>
     </message>
     <message>
         <location filename="../src/ui/dialogs/folderconfirm.cpp" line="69"/>
@@ -34273,16 +34208,13 @@ PDF：%3
     </message>
     <message>
         <location filename="../src/services/seismictaskservice_transcode.cpp" line="793"/>
-        <location filename="../src/ui/batchjobpanel.cpp" line="57"/>
         <location filename="../src/ui/dialogs/folderconfirm.cpp" line="202"/>
         <location filename="../src/ui/pages/dataops/dataopsimportlogic.h" line="272"/>
         <location filename="../src/ui/pages/importledgerdialog.h" line="129"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="56"/>
         <source>失败</source>
         <translation>失败</translation>
     </message>
     <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="59"/>
         <location filename="../src/ui/dialogs/folderconfirm.cpp" line="205"/>
         <location filename="../src/ui/pages/dataops/dataopsimportlogic.h" line="273"/>
         <location filename="../src/ui/pages/importledgerdialog.h" line="131"/>
@@ -34864,7 +34796,6 @@ PDF：%3
         <translation>确认导入</translation>
     </message>
     <message>
-        <location filename="../src/ui/batchjobpanel.cpp" line="61"/>
         <location filename="../src/ui/dialogs/folderconfirm.cpp" line="447"/>
         <source>取消</source>
         <translation>取消</translation>
@@ -35748,7 +35679,6 @@ PDF：%3
     </message>
     <message>
         <location filename="../src/services/seismictaskservice_transcode.cpp" line="785"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="54"/>
         <source>已完成</source>
         <translation>已完成</translation>
     </message>
@@ -37649,8 +37579,6 @@ PDF：%3
         <location filename="../src/services/seismictaskservice_interp.cpp" line="105"/>
         <location filename="../src/services/seismictaskservice_interp.cpp" line="213"/>
         <location filename="../src/ui/pages/dataops/dataopsimportlogic.h" line="274"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="60"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="1052"/>
         <location filename="../src/workflow/horizonbatchexport.cpp" line="465"/>
         <location filename="../src/workflow/mappingworkbench_consistency.cpp" line="163"/>
         <source>已取消</source>
@@ -38792,162 +38720,6 @@ PDF：%3
         <location filename="../src/ui/wellsection/fencewidget.cpp" line="109"/>
         <source>井位坐标缺失</source>
         <translation>井位坐标缺失</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="50"/>
-        <source>排队中</source>
-        <translation>排队中</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="52"/>
-        <source>计算中</source>
-        <translation>计算中</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="58"/>
-        <source>已跳过</source>
-        <translation>已跳过</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="136"/>
-        <source>批次标识为空</source>
-        <translation>批次标识为空</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="142"/>
-        <source>层位集合为空——无可运行作业</source>
-        <translation>层位集合为空——无可运行作业</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="148"/>
-        <source>方法集合为空——无可运行作业</source>
-        <translation>方法集合为空——无可运行作业</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="245"/>
-        <source>未注明原因</source>
-        <translation>未注明原因</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="265"/>
-        <source>批次 %1 熔断：%2（成功 %3 / 失败 %4 / 跳过 %5 / 取消 %6）</source>
-        <translation>批次 %1 熔断：%2（成功 %3 / 失败 %4 / 跳过 %5 / 取消 %6）</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="271"/>
-        <source>批次 %1：成功 %2 / 失败 %3 / 跳过 %4 / 取消 %5（共 %6）</source>
-        <translation>批次 %1：成功 %2 / 失败 %3 / 跳过 %4 / 取消 %5（共 %6）</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="317"/>
-        <source>报告导出路径为空</source>
-        <translation>报告导出路径为空</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="324"/>
-        <source>无法创建报告目录 %1</source>
-        <translation>无法创建报告目录 %1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="332"/>
-        <source>无法写入 %1：%2</source>
-        <translation>无法写入 %1：%2</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="340"/>
-        <source>报告写入不完整：%1</source>
-        <translation>报告写入不完整：%1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="346"/>
-        <source>无法提交报告 %1：%2</source>
-        <translation>无法提交报告 %1：%2</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="487"/>
-        <source>批次已取消</source>
-        <translation>批次已取消</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="536"/>
-        <source>无法创建批次状态目录</source>
-        <translation>无法创建批次状态目录</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="585"/>
-        <source>无工程目录，无法读取批次状态</source>
-        <translation>无工程目录，无法读取批次状态</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="592"/>
-        <source>无既有批次状态（首跑）</source>
-        <translation>无既有批次状态（首跑）</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="600"/>
-        <source>批次状态文件损坏：%1</source>
-        <translation>批次状态文件损坏：%1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="607"/>
-        <source>批次状态版本不兼容</source>
-        <translation>批次状态版本不兼容</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="649"/>
-        <source>该参数指纹此前已完成，本批未重复执行</source>
-        <translation>该参数指纹此前已完成，本批未重复执行</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="669"/>
-        <source>批次编排未绑定任务服务</source>
-        <translation>批次编排未绑定任务服务</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="675"/>
-        <source>批次编排未设置作业执行体</source>
-        <translation>批次编排未设置作业执行体</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="681"/>
-        <source>上一批次尚未结束</source>
-        <translation>上一批次尚未结束</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="693"/>
-        <source>批次定义为空</source>
-        <translation>批次定义为空</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="736"/>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="1153"/>
-        <source>参数指纹与批内已完成项相同</source>
-        <translation>参数指纹与批内已完成项相同</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="800"/>
-        <source>工程已切换或关闭</source>
-        <translation>工程已切换或关闭</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="965"/>
-        <source>批次作业 %1 · %2</source>
-        <translation>批次作业 %1 · %2</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="1013"/>
-        <source>作业未收尾</source>
-        <translation>作业未收尾</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="1158"/>
-        <source>同指纹孪生项失败：%1</source>
-        <translation>同指纹孪生项失败：%1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/batchjobqueue.cpp" line="1162"/>
-        <source>同指纹孪生项已取消</source>
-        <translation>同指纹孪生项已取消</translation>
     </message>
     <message>
         <location filename="../src/workflow/boundaryeditrules.cpp" line="32"/>

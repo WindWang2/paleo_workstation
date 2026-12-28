@@ -7,7 +7,7 @@
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "domain/seismic/sectionaxis.h"
 
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 
 #include <QFontMetrics>
 #include <QPaintEvent>

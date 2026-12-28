@@ -275,7 +275,8 @@ bool isOverlayableAssetType(const QString &type)
       QStringLiteral("single_factor_raster"), QStringLiteral("contour_lines"),
       QStringLiteral("seismic_prediction"),   QStringLiteral("facies_fusion_raster"),
       QStringLiteral("horizon"),              QStringLiteral("boundary"),
-      QStringLiteral("fault_set"),            QStringLiteral("well_head"),
+      QStringLiteral("fault"),                QStringLiteral("fault_set"),
+      QStringLiteral("fault_surface"),        QStringLiteral("well_head"),
       QStringLiteral("geojson"),              QStringLiteral("vector"),
       QStringLiteral("raster"),               QStringLiteral("shapefile")};
   return kTypes.contains(type);

@@ -17,12 +17,19 @@
 #include <QSpinBox>
 #include <QTimer>
 #include <QPainter>
+#include <QPoint>
+#include <QDir>
+#include <QFileInfo>
+#include <QSettings>
+#include <QTemporaryDir>
 
 #include <functional>
 
 #include "../../src/ui/pages/pageshared.h"
 
+#include "../../src/ui/paleoconfirm.h"
 #include "../../src/ui/paleodialog.h"
+#include "../../src/ui/paleofiledialog.h"
 #include "../../src/ui/paleoprompt.h"
 #include "../../src/ui/paleotheme.h"
 
@@ -370,7 +377,7 @@ private slots:
     {
         const QString out = qEnvironmentVariable("PALEO_DIALOG_PREVIEW");
         if (out.isEmpty())
-            QSKIP("PALEO_DIALOG_PREVIEW not set");
+            QSKIP("[optional] PALEO_DIALOG_PREVIEW not set");
         QList<QImage> shots;
         for (auto theme : {PaleoTheme::Theme::Light, PaleoTheme::Theme::Dark})
         {
@@ -414,6 +421,154 @@ private slots:
         for (const auto &im : shots) { pt.drawImage(x, 24, im); x += im.width() + 24; }
         pt.end();
         QVERIFY(canvas.save(out));
+    }
+
+    void confirmReturnsAcceptAndCancel()
+    {
+        driveModal([](QDialog *d) {
+            QCOMPARE(d->objectName(), QStringLiteral("paleoConfirm"));
+            auto *accept = button(d, "paleoDialogAccept");
+            auto *reject = button(d, "paleoDialogReject");
+            QVERIFY(accept && reject);
+            QCOMPARE(accept->property("paleoButtonRole").toString(), QStringLiteral("accept"));
+            QCOMPARE(reject->property("paleoButtonRole").toString(), QStringLiteral("reject"));
+            QVERIFY(accept->isDefault());
+            accept->click();
+        });
+        QVERIFY(PaleoConfirm::confirm(nullptr, QStringLiteral("覆盖"), QStringLiteral("继续？")));
+
+        driveModal([](QDialog *d) { button(d, "paleoDialogReject")->click(); });
+        QVERIFY(!PaleoConfirm::confirm(nullptr, QStringLiteral("覆盖"), QStringLiteral("继续？")));
+
+        driveModal([](QDialog *d) { d->reject(); }); // Esc / 关窗
+        QVERIFY(!PaleoConfirm::confirm(nullptr, QStringLiteral("覆盖"), QStringLiteral("继续？")));
+    }
+
+    void confirmDestructiveStylesActionAndDefaultsToCancel()
+    {
+        bool styled = false;
+        bool cancelDefault = false;
+        QString role;
+        driveModal([&](QDialog *d) {
+            QCOMPARE(d->objectName(), QStringLiteral("paleoConfirmDestructive"));
+            auto *accept = button(d, "paleoDialogAccept");
+            auto *reject = button(d, "paleoDialogReject");
+            QVERIFY(accept && reject);
+            styled = accept->property("paleoDestructive").toBool();
+            role = accept->property("paleoButtonRole").toString();
+            cancelDefault = reject->isDefault() && !accept->isDefault();
+            QCOMPARE(accept->text(), QStringLiteral("清空"));
+            accept->click();
+        });
+        QVERIFY(PaleoConfirm::confirmDestructive(nullptr, QStringLiteral("清空回收站"),
+                                                 QStringLiteral("不可恢复"), QStringLiteral("清空")));
+        QVERIFY(styled);
+        QCOMPARE(role, QStringLiteral("destructive"));
+        QVERIFY(cancelDefault);
+
+        driveModal([](QDialog *d) { button(d, "paleoDialogReject")->click(); });
+        QVERIFY(!PaleoConfirm::confirmDestructive(nullptr, QStringLiteral("清空回收站"), QStringLiteral("不可恢复")));
+    }
+
+    void saveDiscardCancelReturnsEachChoice()
+    {
+        QString discardRole;
+        driveModal([](QDialog *d) {
+            QCOMPARE(d->objectName(), QStringLiteral("paleoConfirmSaveDiscard"));
+            QVERIFY(button(d, "paleoConfirmDiscard"));
+            button(d, "paleoDialogAccept")->click();
+        });
+        QCOMPARE(PaleoConfirm::confirmSaveDiscardCancel(nullptr, QStringLiteral("未保存"), QStringLiteral("保存更改？")),
+                 PaleoConfirm::SaveChoice::Save);
+
+        driveModal([&](QDialog *d) {
+            auto *discard = button(d, "paleoConfirmDiscard");
+            QVERIFY(discard);
+            discardRole = discard->property("paleoButtonRole").toString();
+            QVERIFY(discard->property("paleoDestructive").toBool());
+            // 放弃在取消左侧、取消在保存左侧。
+            auto *cancel = button(d, "paleoDialogReject");
+            auto *save = button(d, "paleoDialogAccept");
+            QVERIFY(discard->parentWidget() == cancel->parentWidget());
+            QVERIFY(cancel && save);
+            // 视觉顺序：放弃 → 取消 → 保存（按全局 x 坐标比较）。
+            QVERIFY(discard->mapToGlobal(QPoint()).x() < cancel->mapToGlobal(QPoint()).x());
+            QVERIFY(cancel->mapToGlobal(QPoint()).x() < save->mapToGlobal(QPoint()).x());
+            discard->click();
+        });
+        QCOMPARE(PaleoConfirm::confirmSaveDiscardCancel(nullptr, QStringLiteral("未保存"), QStringLiteral("保存更改？")),
+                 PaleoConfirm::SaveChoice::Discard);
+        QCOMPARE(discardRole, QStringLiteral("destructive"));
+
+        driveModal([](QDialog *d) { button(d, "paleoDialogReject")->click(); });
+        QCOMPARE(PaleoConfirm::confirmSaveDiscardCancel(nullptr, QStringLiteral("未保存"), QStringLiteral("保存更改？")),
+                 PaleoConfirm::SaveChoice::Cancel);
+
+        driveModal([](QDialog *d) { d->reject(); });
+        QCOMPARE(PaleoConfirm::confirmSaveDiscardCancel(nullptr, QStringLiteral("未保存"), QStringLiteral("保存更改？")),
+                 PaleoConfirm::SaveChoice::Cancel);
+    }
+
+    void noticesShowSingleAcceptButton()
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            bool single = false;
+            driveModal([&](QDialog *d) {
+                auto *accept = button(d, "paleoDialogAccept");
+                auto *reject = button(d, "paleoDialogReject");
+                single = accept && accept->isVisible() && (!reject || !reject->isVisible());
+                if (accept)
+                    accept->click();
+            });
+            if (i == 0)
+                PaleoConfirm::info(nullptr, QStringLiteral("提示"), QStringLiteral("完成"));
+            else if (i == 1)
+                PaleoConfirm::warning(nullptr, QStringLiteral("警告"), QStringLiteral("注意"));
+            else
+                PaleoConfirm::error(nullptr, QStringLiteral("错误"), QStringLiteral("失败"));
+            QVERIFY(single);
+        }
+    }
+
+    void fileDialogRemembersDirectoryPerScope()
+    {
+        QTemporaryDir settingsDir;
+        QVERIFY(settingsDir.isValid());
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
+        QCoreApplication::setOrganizationName(QStringLiteral("paleo-test"));
+        QCoreApplication::setApplicationName(QStringLiteral("tst_paleo_dialog"));
+
+        QTemporaryDir a;
+        QTemporaryDir b;
+        QVERIFY(a.isValid() && b.isValid());
+        QVERIFY(PaleoFileDialog::lastDirectory(QStringLiteral("scope/a")).isEmpty());
+        // 无记录：回落用户主目录。
+        QCOMPARE(PaleoFileDialog::initialPath(QString(), QStringLiteral("scope/a"), QString()), QDir::homePath());
+
+        PaleoFileDialog::rememberDirectory(QStringLiteral("scope/a"), a.path());
+        PaleoFileDialog::rememberDirectory(QStringLiteral("scope/b"), b.path());
+        QCOMPARE(QDir(PaleoFileDialog::lastDirectory(QStringLiteral("scope/a"))), QDir(a.path()));
+        QCOMPARE(QDir(PaleoFileDialog::lastDirectory(QStringLiteral("scope/b"))), QDir(b.path()));
+        QCOMPARE(PaleoFileDialog::initialPath(QString(), QStringLiteral("scope/a"), QString()),
+                 QDir::cleanPath(a.path()));
+        // 相对建议文件名落在记忆目录下。
+        QCOMPARE(PaleoFileDialog::initialPath(QStringLiteral("out.csv"), QStringLiteral("scope/b"), QString()),
+                 QDir(b.path()).filePath(QStringLiteral("out.csv")));
+        // 显式绝对路径优先。
+        QCOMPARE(PaleoFileDialog::initialPath(a.path(), QStringLiteral("scope/b"), QString()), a.path());
+        // scopeKey 为空时按 caption 分组。
+        PaleoFileDialog::rememberDirectory(QStringLiteral("导出剖面"), a.path());
+        QCOMPARE(PaleoFileDialog::initialPath(QString(), QString(), QStringLiteral("导出剖面")),
+                 QDir::cleanPath(a.path()));
+        // 记忆目录已被删除时回落主目录。
+        const QString gone = QDir(b.path()).filePath(QStringLiteral("missing"));
+        PaleoFileDialog::rememberDirectory(QStringLiteral("scope/c"), gone);
+        QCOMPARE(PaleoFileDialog::initialPath(QString(), QStringLiteral("scope/c"), QString()), QDir::homePath());
+        // 持久化到 QSettings。
+        QSettings settings;
+        QVERIFY(!settings.allKeys().filter(QStringLiteral("PaleoFileDialog/lastDirectory/")).isEmpty());
     }
 
     void primaryButtonHelperMarksDefault()

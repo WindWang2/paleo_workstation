@@ -3,7 +3,7 @@
 #include "predictpage.h"
 #include "../windowsizing_internal.h"
 #include "pageshared.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../paleoicons.h"
 
 #include <QCheckBox>

@@ -27,7 +27,7 @@
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/wellattributestore.h"
 #include "../services/futuretask.h"
-#include "../services/paleotaskservice.h"
+#include "../services/paleotask.h"
 #include "derivedassets.h"
 #include "algorithmpublish.h"
 #include "evidencerecord.h"

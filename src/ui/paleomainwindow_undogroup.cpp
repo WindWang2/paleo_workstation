@@ -31,7 +31,6 @@
 #include "wellsection/fencewidget.h"
 #include "wellsection/fenceview.h"
 #include "crossplot/crossplotview.h"
-#include "datapreview/dashboardview.h"
 #include "pages/datagraphview.h"
 #include "seismic3d/seismic3dview.h"
 #include "seismic3d/seismic3dviewpanel.h"
@@ -55,10 +54,12 @@
 #include "services/previewdoc.h"
 #include "services/workspace/viewdescriptor.h"
 #include "ui/paleotheme.h"
+#include "services/paleotaskservice.h" // officeHooks.taskService（QPointer<PaleoTaskService>）赋值需要完整类型
 #include <QLabel>
 #include <QPushButton>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
+#include "paleonotify.h"
 
 namespace paleo::workspace_shell {
 BuiltinViewCallbacks makeBuiltinViewCallbacks(
@@ -143,7 +144,6 @@ struct WorkspaceFactoryRefs {
   std::function<WellSectionFenceWidget *(QWidget *)> createFence;
   QPointer<DataGraphWorkflow> dataGraphWf;
   QPointer<PreviewDocService> previewDoc;
-  std::function<void()> openSurveyMap;
 };
 
 void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
@@ -252,14 +252,7 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   graphHooks.docService = refs.previewDoc;
   (void)registry->registerFactory(createDataGraphViewFactory(std::move(graphHooks)));
 
-  registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kDashboard));
-  DashboardViewHooks dashHooks;
-  QPointer<PreviewDocService> docForDash(refs.previewDoc);
-  dashHooks.catalogProvider = [docForDash] { return docForDash ? docForDash->catalogQuery() : CatalogQuery(); };
-  dashHooks.docService = refs.previewDoc;
-  dashHooks.linkageHub = refs.hub;
-  dashHooks.onSurveyMapRequested = std::move(refs.openSurveyMap);
-  (void)registry->registerFactory(createDashboardViewFactory(std::move(dashHooks)));
+  // Dashboard view factory is registered by paleo_plugin_data_preview.
 }
 
 void hideEmbeddedViewChrome(QWidget *vw)
@@ -601,13 +594,11 @@ void PaleoMainWindow::syncWorkspaceContextBar()
       if (!errs.isEmpty())
         PaleoNotify::warning(this, tr("拖放叠加辅助图层"), errs.join(QLatin1Char('\n')));
       if (added > 0 && statusBar())
-        statusBar()->showMessage(tr("已拖入并叠加 %1 个辅助参考图层").arg(added), 5000);
+        paleo::ui::PaleoNotify::statusHint(this, tr("已拖入并叠加 %1 个辅助参考图层").arg(added), 5000);
     };
     refs.dataGraphWf = m_impl->m_dataGraphWf;
     refs.previewDoc = m_impl->m_previewDoc;
-    refs.openSurveyMap = [this] {
-      if (m_impl->m_previewTabs) (void)m_impl->m_previewTabs->openDocumentById(QStringLiteral("survey_area"));
-    };
+
     refs.createFence = [this](QWidget *parent) -> WellSectionFenceWidget * {
       if (!m_impl->m_wellSectionWorkflowFactory) return nullptr;
       WellSectionFenceWidget::Params params;
@@ -865,10 +856,10 @@ void PaleoMainWindow::tearOffCurrentTab()
   const QString docId = m_impl->m_workspaceDocuments->currentDocumentId();
   if (docId.isEmpty()) {
     if (statusBar())
-      statusBar()->showMessage(tr("当前固定视图不支持移至独立窗口"), 4000); return; }
+      paleo::ui::PaleoNotify::statusHint(this, tr("当前固定视图不支持移至独立窗口"), 4000); return; }
   if (!m_impl->m_workspaceDocuments->floatDocument(docId)) {
     if (statusBar())
-      statusBar()->showMessage(tr("当前标签页不支持移至独立窗口"), 4000);
+      paleo::ui::PaleoNotify::statusHint(this, tr("当前标签页不支持移至独立窗口"), 4000);
   }
 }
 

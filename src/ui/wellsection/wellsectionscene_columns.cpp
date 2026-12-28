@@ -7,7 +7,7 @@
 
 #include "domain/faciesclassification.h"
 #include "domain/seismic/nicestep.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "ui/wellcomposite/patterncatalog.h"
 
 #include <QPainter>

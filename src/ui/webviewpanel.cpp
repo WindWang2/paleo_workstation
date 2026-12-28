@@ -7,7 +7,7 @@
 #include <QDesktopServices>
 #include <QGuiApplication>
 #include <QDir>
-#include <QFileDialog>
+#include "paleofiledialog.h"
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -59,7 +59,7 @@ void handleDownloadRequest(QWebEngineDownloadRequest *download)
   QWidget *host = nullptr;
   if (download->page())
     host = qobject_cast<QWidget *>(download->page()->parent());
-  const QString path = QFileDialog::getSaveFileName(host,
+  const QString path = PaleoFileDialog::getSaveFileName(host,
       WebViewPanel::tr("保存 Web 工作台成果"),
       QDir(download->downloadDirectory()).filePath(download->downloadFileName()));
   if (path.isEmpty())

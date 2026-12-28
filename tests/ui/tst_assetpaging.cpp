@@ -11,7 +11,8 @@
 #include <QTimer>
 #include <QComboBox>
 #include <QDialogButtonBox>
-#include <QInputDialog>
+#include <QDialog>
+#include <QLineEdit>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTabWidget>
@@ -819,10 +820,11 @@ private slots:
 
     QSignalSpy refreshSpy(&panel, &DataListPanel::entityRefreshRequested);
     static const auto driveTagInput = [] {
-      auto *dlg = qobject_cast<QInputDialog *>(QApplication::activeModalWidget());
-      if (!dlg)
+      auto *dlg = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+      auto *edit = dlg ? dlg->findChild<QLineEdit *>(QStringLiteral("paleoPromptTextEdit")) : nullptr;
+      if (!dlg || !edit || dlg->objectName() != QLatin1String("paleoPromptText"))
         return false;
-      dlg->setTextValue(QStringLiteral("batch-tag"));
+      edit->setText(QStringLiteral("batch-tag"));
       dlg->accept();
       return true;
     };

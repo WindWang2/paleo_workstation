@@ -31,6 +31,11 @@ inline constexpr const char *kVdbExchangeWorkflow = "paleo.vdb.exchangeWorkflow"
 inline constexpr const char *kAiChatController = "paleo.workflow.aiChat";
 inline constexpr const char *kStratigraphyWorkflow = "paleo.workflow.stratigraphy";
 inline constexpr const char *kMappingWorkbench = "paleo.workflow.mappingWorkbench";
+inline constexpr const char *kPreviewDocService = "paleo.services.previewDoc";
+inline constexpr const char *kDataImportService = "paleo.io.dataImport";
+inline constexpr const char *kScriptRunnerService = "paleo.services.scriptRunner";
+inline constexpr const char *kPythonReplSession = "paleo.services.pythonRepl";
+inline constexpr const char *kPythonConsoleController = "paleo.workflow.pythonConsole";
 } // namespace ServiceIds
 
 // Stable host-application seam exposed by the composition root (AppContext)

@@ -35,7 +35,7 @@
 #include <QVector>
 #include <tuple>
 
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "dataops/dataopsfilter.h"
 #include "dataops/dataopsmodel.h"
 

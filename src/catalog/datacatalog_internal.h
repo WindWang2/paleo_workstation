@@ -2,6 +2,7 @@
 #pragma once
 
 #include "datacatalog.h"
+#include "catalogindex.h"
 
 #include <QMetaType>
 #include <QStringList>

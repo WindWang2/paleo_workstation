@@ -1,7 +1,7 @@
 // 层：视图
 #include "ui/workspace/dragsplitoverlay.h"
 
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 
 #include <QPainter>
 #include <QPaintEvent>

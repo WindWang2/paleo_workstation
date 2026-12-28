@@ -9,6 +9,7 @@
 #include "io/projectwelllogread.h"
 #include "services/previewdoc.h"
 #include "domain/wellcompositemodel.h"
+#include "catalog/datacatalog.h"
 #include "catalog/areawellprojection.h"
 #include "catalog/areasourceprojection.h"
 #include "catalog/documentsourceprojection.h"

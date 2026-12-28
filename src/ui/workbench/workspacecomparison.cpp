@@ -1,6 +1,6 @@
 // 层：视图
 #include "workspacecomparison.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "../decorations/paleodecorations.h"
 #include "../pages/mappingreferencepanel.h"
 

@@ -655,6 +655,7 @@ add_paleo_test(tst_webviewpanel LIBS paleo_ui_common paleo_ui_shell paleo_ui_the
 # (fonts qrc + theme singleton live in paleo_core below; UI-domain tests here)
 add_paleo_test(tst_uxtheme LIBS paleo_ui_common paleo_ui_data paleo_ui_icons paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_ui_theme paleo_ui_wellcomposite MODULE ui_common)
 add_paleo_test(tst_paleo_dialog LIBS paleo_ui_kit paleo_ui_theme MODULE ui_common SOURCES tests/ui/tst_paleo_dialog.cpp)   # UI 优化 P0：PaleoDialog / PaleoPrompt 底座
+add_paleo_test(tst_actionguard LIBS paleo_ui_kit MODULE ui_common)   # PR-2.3：ActionGuard / paleo::ui::PaleoNotify
 if(PALEO_HAVE_ORT)
   add_paleo_test(tst_onnx LIBS paleo_ai MODULE ai)
   add_paleo_test(tst_onnxsessions LIBS paleo_ai paleo_onnx_fixture MODULE ai)
@@ -1626,7 +1627,7 @@ add_paleo_test(tst_vdbtransferstore LIBS paleo_services_vdb paleo_store MODULE s
 # #980 收口 S2：按被测模块合并同质独立 runner（共享链接闭包；逐项逻辑名独立进程运行）。
 add_paleo_test_batch(tst_s980_mui_g1_batch
   MODULE ui
-  LIBS Qt6::Widgets paleo_domain paleo_linkage paleo_services_host paleo_ui_ai paleo_ui_common paleo_ui_data paleo_ui_host paleo_ui_mapping paleo_ui_seismic paleo_ui_stratigraphy paleo_ui_wellsection
+  LIBS Qt6::Widgets paleo_domain paleo_linkage paleo_services_host paleo_ui_ai paleo_ui_aiconfig paleo_ui_common paleo_ui_data paleo_ui_host paleo_ui_mapping paleo_ui_seismic paleo_ui_stratigraphy paleo_ui_wellsection
   TESTS
     tst_pythonenvironmentdialog
     tst_workspacecontextbar
@@ -1746,7 +1747,7 @@ add_paleo_test_batch(tst_s980_mapp_g6_batch
 
 add_paleo_test_batch(tst_s980_mai_g7_batch
   MODULE ai
-  LIBS Qt6::Network Qt6::Widgets paleo_ai paleo_services paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_theme paleo_workflow paleo_workflow_aichat paleo_workflow_capability paleo_workflow_llmdiagnostics paleo_workflow_results
+  LIBS Qt6::Network Qt6::Widgets paleo_ai paleo_services paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_aiconfig paleo_ui_theme paleo_workflow paleo_workflow_aichat paleo_workflow_capability paleo_workflow_llmdiagnostics paleo_workflow_results
   TESTS
     tst_h6_llmconfiguration
     tst_m3_tool_selection_controller
@@ -1825,3 +1826,6 @@ set_tests_properties(tst_wellbore_curve_window PROPERTIES LABELS "workflow" TIME
 set_tests_properties(tst_wellsection_imagetrack PROPERTIES LABELS "ui_wellsection" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_workspacecontextbar PROPERTIES LABELS "ui" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_workspacesession PROPERTIES LABELS "workflow" TIMEOUT 300 RUN_SERIAL FALSE)
+
+# PR-2.4：ExportJobPipeline 单元测试
+add_paleo_test(tst_exportjobpipeline LIBS paleo_services_core MODULE services)

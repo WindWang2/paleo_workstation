@@ -37,10 +37,11 @@
 #include "workflow/wellsectionworkflow.h"
 #include "../workflow/mappingworkbench.h" // #213：推岩性选择表给测井预测服务
 
-#include <QInputDialog>
+#include "paleoprompt.h"
 #include <QStatusBar>
 #include <QTimer>
 #include "../qgis/qgisuiutils.h"
+#include "paleonotify.h"
 
 namespace {
 void reportWellSection(PaleoMainWindow *window, const QString &title,
@@ -50,7 +51,7 @@ void reportWellSection(PaleoMainWindow *window, const QString &title,
   if (!window)
     return;
   if (window->statusBar())
-    window->statusBar()->showMessage(text, 15000);
+    paleo::ui::PaleoNotify::statusHint(window, text, 15000);
   if (!window->isVisible())
     return;
   if (info)
@@ -600,13 +601,12 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
               if (choices.at(i).assetId == current)
                 selected = i + 1;
             }
-            bool ok = false;
-            const QString picked = QInputDialog::getItem(
-                panel, tr("解释岩性来源"), tr("消费的解释资产："), items,
-                selected, /*editable=*/false, &ok);
-            if (!ok)
+            PaleoPrompt::ItemOptions opt;
+            opt.current = selected;
+            const auto choice = PaleoPrompt::getItem(panel, tr("解释岩性来源"), tr("消费的解释资产："), items, opt);
+            if (!choice)
               return;
-            const int idx = items.indexOf(picked);
+            const int idx = items.indexOf(*choice);
             const QString assetId =
                 idx <= 0 ? QString() : choices.at(idx - 1).assetId;
             if (m_impl->m_wellSectionStore) {

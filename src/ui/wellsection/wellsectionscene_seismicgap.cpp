@@ -6,7 +6,7 @@
 #include "wellsectionscene_internal.h"
 
 #include "../seismicsection/seismiccolormap.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 
 #include <QLineF>
 #include <QPainter>

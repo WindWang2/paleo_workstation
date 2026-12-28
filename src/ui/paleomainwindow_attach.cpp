@@ -5,7 +5,7 @@
 #include "paleomainwindow_impl.h"
 #include "../domain/stratigraphicunit.h"
 
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 #include "paleoicons.h"
 #include "actionmirror.h"
 
@@ -16,7 +16,6 @@
 #include "../linkage/selectioncontext.h"
 #include "../linkage/seismicmaplink.h"
 #include "layers/layertreepanel.h"
-#include "welltops/welltopseditordialog.h"
 #include "../workflow/workflows_api.h"
 #include "../workflow/surfacegridding.h"
 #include "../metadata/paleoprojectstore.h"
@@ -29,7 +28,6 @@
 #include "pages/datalist.h"
 #include "dialogs/griddingdialog.h"
 #include "correlation/petrophyspanel.h"
-#include "io/lasdoc.h"
 #include "datapreview/datapreviewtabs.h"
 #include "wellcomposite/derivedsink.h"
 #include "../catalog/datacatalog_api.h"
@@ -65,6 +63,7 @@
 #include <QVBoxLayout>
 
 #include <memory>
+#include "paleonotify.h"
 
 namespace
 {
@@ -274,7 +273,7 @@ void runHorizonGridding(PaleoMainWindow *win, SurfaceGriddingWorkflow *wf, DataC
 {
   if (!wf) // #973 批2：未注入明确失败（组装根装配缺口），不再隐式自建
   {
-    win->statusBar()->showMessage(QObject::tr("网格化服务未注入，无法启动网格化"), 8000);
+    paleo::ui::PaleoNotify::statusHint(win, QObject::tr("网格化服务未注入，无法启动网格化"), 8000);
     return;
   }
   QString displayName;
@@ -361,7 +360,7 @@ void runSurfaceOps(PaleoMainWindow *win, SurfaceGriddingWorkflow *wf, QgisLayerS
 {
   if (!wf) // #973 批2：未注入明确失败（组装根装配缺口），不再隐式自建
   {
-    win->statusBar()->showMessage(QObject::tr("网格化服务未注入，无法运行面运算"), 8000);
+    paleo::ui::PaleoNotify::statusHint(win, QObject::tr("网格化服务未注入，无法运行面运算"), 8000);
     return;
   }
   QVector<LayerDeclaration> decls;
@@ -433,7 +432,7 @@ WellComposite::WellCompositeDerivedSink *attachWellCompositeDerived(PaleoMainWin
   sink->bind(catalog, QString()); // 工程目录按 catalog 当前打开的工程解析（换工程自适应）
   QObject::connect(sink, &WellComposite::WellCompositeDerivedSink::derivedRegistered, win,
                    [win](const QString &path, const QString &versionId) {
-                     win->statusBar()->showMessage(
+                     paleo::ui::PaleoNotify::statusHint(win,
                          QObject::tr("派生版本已登记 catalog：%1（%2）").arg(path, versionId),
                          10000);
                    });
@@ -441,7 +440,7 @@ WellComposite::WellCompositeDerivedSink *attachWellCompositeDerived(PaleoMainWin
                    [win](const QString &reason) {
                      QgsMessageLog::logMessage(reason, QStringLiteral("Paleo"),
                                                Qgis::MessageLevel::Warning);
-                     win->statusBar()->showMessage(
+                     paleo::ui::PaleoNotify::statusHint(win,
                          QObject::tr("派生版本登记失败：%1").arg(reason), 10000);
                    });
   return sink;
@@ -489,7 +488,7 @@ void PaleoMainWindow::setGriddingWorkflow(SurfaceGriddingWorkflow *workflow)
           {
             QgsMessageLog::logMessage(error, QStringLiteral("Paleo"),
                                       Qgis::MessageLevel::Warning);
-            statusBar()->showMessage(error, 10000);
+            paleo::ui::PaleoNotify::statusHint(this, error, 10000);
           });
 }
 
@@ -729,7 +728,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                   m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
               if (projectDir.isEmpty())
               {
-                statusBar()->showMessage(tr("先打开工程再网格化（派生产物需要受管目录）"));
+                paleo::ui::PaleoNotify::statusHint(this, tr("先打开工程再网格化（派生产物需要受管目录）"));
                 return;
               }
               const QString gpkg = m_impl->m_projectStore ? m_impl->m_projectStore->gpkgPath() : QString();
@@ -745,20 +744,15 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
             [this](const QString &setId, const QString &token) {
               showRealizationStat(setId, token);
             });
-    // 方向 32：井分层右键「编辑分层…」→ 版本化编辑对话框（GUI 线程单事务）。
+    // 方向 32：井分层右键「编辑分层…」→ 经 wells 插件命令通道打开版本化编辑对话框。
     connect(dataPage->listPanel(), &DataListPanel::topsEditRequested, this,
-            [this, catalog](const QString &assetId)
+            [this](const QString &assetId)
             {
-              const QString projectDir =
-                  m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
-              if (projectDir.isEmpty())
+              if (!triggerCommand(QStringLiteral("wells.editTops"),
+                                  {{QStringLiteral("assetId"), assetId}}))
               {
-                statusBar()->showMessage(tr("先打开工程再编辑分层（新版本需要受管目录）"));
-                return;
+                paleo::ui::PaleoNotify::statusHint(this, tr("井分层编辑插件未加载"));
               }
-              WellTopsEditorDialog dlg(catalog, projectDir,
-                                       assetId, this);
-              dlg.exec();
             });
     // 图层树栅格「面运算（等厚/体积）…」。
     if (m_impl->m_layerPanel)
@@ -769,7 +763,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                     m_impl->m_projectSvc ? QFileInfo(m_impl->m_projectSvc->projectPath()).absolutePath() : QString();
                 if (projectDir.isEmpty() || !m_impl->m_layerSvc)
                 {
-                  statusBar()->showMessage(tr("面运算需要已打开的工程与图层声明"));
+                  paleo::ui::PaleoNotify::statusHint(this, tr("面运算需要已打开的工程与图层声明"));
                   return;
                 }
                 runSurfaceOps(this, m_impl->m_griddingWf, m_impl->m_layerSvc, catalog, m_impl->m_selection,
@@ -793,7 +787,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
               showDrawnConstraintLines(id.mid(prefix.size()));
             });
 
-  buildRibbonPanels(dataPage, predictPage, constraintPage, composePage, validatePage, editTb);
+  setupContextToolbar(dataPage, predictPage, constraintPage, composePage, validatePage, editTb);
 
   // Re-sync visible page index with current tab.
   const int idx = paleo::pagesinternal::kPageIds.indexOf(m_impl->m_currentPage);
@@ -896,7 +890,7 @@ void PaleoMainWindow::showRealizationLayer(const QString &layerId,
 {
   if (!revealDeclaredLayer(layerId, false))
   {
-    statusBar()->showMessage(tr("集合图层上图失败：%1").arg(layerId), 8000);
+    paleo::ui::PaleoNotify::statusHint(this, tr("集合图层上图失败：%1").arg(layerId), 8000);
     return;
   }
   // 同集合互斥：成员面 realset.<id>.m* 与统计面 realset.<id>.stat.* 各按

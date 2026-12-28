@@ -411,12 +411,15 @@ void TestVdbPanelWiring::downloadRunsOneJobAndSettlesBusy() {
   QVERIFY(download->isEnabled());
   download->click(); // 申请转换就失败：这一单随即结束
   QCOMPARE(h.workflow.downloadCalls, 1); // 同一数据集的两条资源并成一次申请
+  auto *batchDlg = panel.findChild<QDialog *>(QStringLiteral("vdbBatchDownloadDialog"));
+  QVERIFY2(batchDlg, "批量下载 (>=2 条) 应创建批量进度对话框");
   QTRY_COMPARE(host.finished.size(), 1);
   QCOMPARE(host.finished.first().size(), 2);
   for (const auto &result : host.finished.first()) QVERIFY(result.outcome == VdbDownloadOutcome::Failed);
   QVERIFY(!page->property("vdbBusy").toBool()); // 结束后不留忙碌
   QVERIFY(download->isEnabled());
   QCOMPARE(table->item(0, 7)->text(), QStringLiteral("失败"));
+  QCOMPARE(batchDlg->findChild<QPushButton *>("vdbBatchActionButton")->text(), QStringLiteral("确定"));
 }
 
 void TestVdbPanelWiring::downloadStaysBusyUntilTheJobSettles() {
@@ -434,6 +437,7 @@ void TestVdbPanelWiring::downloadStaysBusyUntilTheJobSettles() {
   auto *download = page->findChild<QPushButton *>("vdbDownloadButton");
   download->click();
   QCOMPARE(h.workflow.downloadCalls, 1);
+  QVERIFY(!panel.findChild<QDialog *>(QStringLiteral("vdbBatchDownloadDialog"))); // 单条不弹批量框
   QTRY_VERIFY(h.workflow.capturedImportDone);
   QVERIFY(page->property("vdbBusy").toBool()); // 导入没回：仍在途
   QVERIFY(!download->isEnabled());
@@ -673,7 +677,7 @@ void TestVdbPanelWiring::pageCountIsTheWidestQuery() {
   QVERIFY(state.hasNext);
 }
 
-// “记住筛选”经编排落盘（视图层不碰 QSettings）；同一组筛选只写一次——翻页、改勾数据集不算改筛选。
+// “记住筛选”经编排落盘（视图层不碰 QSettings）；翻页不算改筛选，改勾数据集和切换工区都会记住（对齐 50de02e4）。
 void TestVdbPanelWiring::selectionIsRememberedOncePerChange() {
   HeldHarness h;
   h.workflow.rows.insert(QStringLiteral("/well"), rows(15, QStringLiteral("井头")));
@@ -693,16 +697,17 @@ void TestVdbPanelWiring::selectionIsRememberedOncePerChange() {
   QCOMPARE(h.workflow.remembered.size(), 1);
   auto *tree = panel.findChild<QTreeWidget *>("vdbDatasetTree");
   QVERIFY(tree);
-  tree->topLevelItem(0)->child(1)->setCheckState(0, Qt::Unchecked); // 只少勾一个数据集：筛选没变
+  tree->topLevelItem(0)->child(1)->setCheckState(0, Qt::Unchecked); // 少勾一个数据集：datasetIds 变化应记住
   QTRY_COMPARE(h.workflow.heldCount(), 1);
   h.workflow.answerFront();
-  QCOMPARE(h.workflow.remembered.size(), 1);
+  QCOMPARE(h.workflow.remembered.size(), 2);
+  QCOMPARE(h.workflow.remembered.last().datasetIds, QStringList{QStringLiteral("T1")});
   auto *proj = panel.findChild<QComboBox *>("vdbProjectFilter");
   QVERIFY(proj);
   const int index = proj->findData("AREA-1");
   QVERIFY(index >= 0);
   proj->setCurrentIndex(index);
-  QTRY_COMPARE(h.workflow.remembered.size(), 2);
+  QTRY_COMPARE(h.workflow.remembered.size(), 3);
   QCOMPARE(h.workflow.remembered.last().workArea, QStringLiteral("AREA-1"));
   QTRY_VERIFY(h.workflow.heldCount() >= 1);
   while (h.workflow.heldCount() > 0) h.workflow.answerFront();

@@ -1,6 +1,6 @@
 // 层：视图
 #include "timedepthalignmentdialog.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "ui/common/screenfit.h"
 #include <QComboBox>
 #include <QDialogButtonBox>

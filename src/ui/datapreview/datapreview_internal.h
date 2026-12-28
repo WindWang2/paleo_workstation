@@ -6,7 +6,7 @@
 // 重定义。收拢单一定义；调用点经 `using paleo::ui_detail::mono8;` 零改动。
 //（datapreviewtabseismic 的同名 mono8 是函数内局部变量，不受影响。）
 
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 
 #include <QFont>
 

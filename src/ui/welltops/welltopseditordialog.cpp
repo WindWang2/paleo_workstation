@@ -13,11 +13,11 @@
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QDoubleValidator>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QInputDialog>
+#include "../paleoprompt.h"
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -493,12 +493,9 @@ void WellTopsEditorDialog::onInsertRow()
     // 井名含空白 = 写盘即损坏（DC.dat 按空白分列）——循环拦到合法名为止。
     while (true)
     {
-      bool ok = false;
-      const QString name = QInputDialog::getText(this, tr("新井名"),
-                                                 tr("为首个分层行输入井名："),
-                                                 QLineEdit::Normal, QString(), &ok)
-                              .trimmed();
-      if (!ok)
+      const auto entered = PaleoPrompt::getText(this, tr("新井名"), tr("为首个分层行输入井名："));
+      const QString name = entered ? entered->trimmed() : QString();
+      if (!entered)
         return;
       if (name.isEmpty() || name.startsWith(QLatin1Char('#')) ||
           std::any_of(name.cbegin(), name.cend(), [](QChar c) { return c.isSpace(); }))
@@ -741,7 +738,7 @@ void WellTopsEditorDialog::onMergeFromFile()
 {
   if (!requireCleanTable(tr("合并")))
     return;
-  const QString path = QFileDialog::getOpenFileName(
+  const QString path = PaleoFileDialog::getOpenFileName(
       this, tr("选择要合并的分层文件"), QString(), tr("分层文件 (*.dat);;所有文件 (*)"));
   if (path.isEmpty())
     return;

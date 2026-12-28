@@ -1,5 +1,6 @@
 // 层：数据
 #include "datacatalog.h"
+#include "catalogindex.h"
 #include "catalogresult_internal.h"
 
 namespace {
@@ -72,14 +73,14 @@ QVector<CatalogEntity> DataCatalog::storedEntities(const QString &entityType) co
   if(!noteRead("storedEntities"))return {};
   if(entityType.isEmpty())return m_entities;
   QVector<CatalogEntity> result;
-  for(int row:m_idx.entityRowsByType(entityType))result.append(m_entities.at(row));
+  for(int row:m_idx->entityRowsByType(entityType))result.append(m_entities.at(row));
   return result;
 }
 paleo::VoidResult DataCatalog::reviewAssetLinks(const QString &assetId) {
   auto context=paleo::catalog_detail::catalogContext("reviewAssetLinks");
   context.insert(QStringLiteral("assetId"),assetId);
   if(const auto failure=writePrecheckFailure("reviewAssetLinks",context))return *failure;
-  for(int row:m_idx.linkRowsForAsset(assetId)) {
+  for(int row:m_idx->linkRowsForAsset(assetId)) {
     auto link=m_links.at(row);
     if(link.unresolved)continue;
     link.note=QStringLiteral("模型来源已停用或删除，原关联需复核（%1）").arg(link.entityId);
@@ -94,7 +95,7 @@ paleo::VoidResult DataCatalog::reviewMissingModelLinks(const QString &assetId,co
   context.insert(QStringLiteral("assetId"),assetId);
   if(const auto failure=writePrecheckFailure("reviewMissingModelLinks",context))return *failure;
   static const QSet<QString> roles{"well_log","tops","time_depth","trajectory","core","lab_analysis","reference","interpretation","seismic_volume","horizon"};
-  for(int row:m_idx.linkRowsForAsset(assetId)) {
+  for(int row:m_idx->linkRowsForAsset(assetId)) {
     auto link=m_links.at(row);
     if(link.unresolved || !roles.contains(link.role) || available.contains(link.role+QLatin1Char('\x1f')+link.entityId))continue;
     link.note+=QStringLiteral("\n模型资料角色已移除，原关联需复核（%1）").arg(link.entityId);

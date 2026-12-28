@@ -8,7 +8,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFormLayout>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -298,7 +298,7 @@ void LayerTreeAddDialog::browseExternalFiles()
 {
   if (skipModalFileDialog())
     return;
-  const QStringList files = QFileDialog::getOpenFileNames(
+  const QStringList files = PaleoFileDialog::getOpenFileNames(
       this, tr("选择要叠加的矢量或栅格文件"), QString(),
       tr("空间数据 (*.gpkg *.shp *.geojson *.json *.tif *.tiff *.img *.asc *.vrt *.png *.jpg);;"
          "所有文件 (*.*)"));

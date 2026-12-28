@@ -174,22 +174,58 @@ VdbError VdbWireQuery::multipartState(const QString &fileName, qint64 totalBytes
   });
 }
 
+namespace {
+// 流式分片读取设备：避免将 20–200 MiB 大分片整块读入内存（支持 >4 GB 地震体低内存分片上传）。
+class FileSliceDevice final : public QIODevice {
+public:
+  FileSliceDevice(const QString &path, qint64 offset, qint64 length, QObject *parent = nullptr)
+      : QIODevice(parent), m_file(path), m_offset(offset), m_length(length) {}
+  bool openSlice() {
+    if (!m_file.open(QIODevice::ReadOnly)) return false;
+    if (m_offset < 0 || m_length < 0 || m_offset > m_file.size() || m_length > m_file.size() - m_offset)
+      return false;
+    if (!m_file.seek(m_offset)) return false;
+    m_pos = 0;
+    return QIODevice::open(QIODevice::ReadOnly);
+  }
+  bool isSequential() const override { return false; }
+  qint64 size() const override { return m_length; }
+  qint64 pos() const override { return m_pos; }
+  bool seek(qint64 pos) override {
+    if (pos < 0 || pos > m_length) return false;
+    if (!m_file.seek(m_offset + pos)) return false;
+    m_pos = pos;
+    return QIODevice::seek(pos);
+  }
+protected:
+  qint64 readData(char *data, qint64 maxlen) override {
+    const qint64 remaining = m_length - m_pos;
+    if (remaining <= 0) return 0;
+    const qint64 got = m_file.read(data, qMin(maxlen, remaining));
+    if (got > 0) m_pos += got;
+    return got;
+  }
+  qint64 writeData(const char *, qint64) override { return -1; }
+private:
+  QFile m_file;
+  qint64 m_offset = 0;
+  qint64 m_length = 0;
+  qint64 m_pos = 0;
+};
+} // namespace
+
 // V2.8 §4.14.2 POST /exchange/multipartUploadlargefile
 VdbError VdbWireQuery::uploadPart(const QString &fileId, int partNumber, const QString &localPath,
                                   qint64 offset, qint64 length) {
   if (fileId.trimmed().isEmpty() || partNumber <= 0 || localPath.isEmpty() || offset < 0 || length <= 0)
     return makeV28Error(VdbErrorKind::InvalidInput, QStringLiteral("Invalid multipart chunk parameters"));
   return guarded([&] {
-    QFile file(localPath);
-    if (!file.open(QIODevice::ReadOnly))
-      return makeV28Error(VdbErrorKind::LocalFile, QStringLiteral("Unable to open local file for chunk upload"));
-    if (offset > file.size() || length > file.size() - offset || !file.seek(offset))
-      return makeV28Error(VdbErrorKind::LocalFile, QStringLiteral("Invalid chunk byte range"));
-    const QByteArray chunk = file.read(length);
-    if (chunk.size() != length)
-      return makeV28Error(VdbErrorKind::LocalFile, QStringLiteral("Short read while reading upload chunk"));
-
     auto *multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);
+    auto *slice = new FileSliceDevice(localPath, offset, length, multi);
+    if (!slice->openSlice()) {
+      delete multi;
+      return makeV28Error(VdbErrorKind::LocalFile, QStringLiteral("Unable to open local file slice for chunk upload"));
+    }
     QHttpPart fileIdPart;
     fileIdPart.setHeader(QNetworkRequest::ContentDispositionHeader,
                          QStringLiteral("form-data; name=\"fileId\""));
@@ -202,9 +238,6 @@ VdbError VdbWireQuery::uploadPart(const QString &fileId, int partNumber, const Q
     partNoPart.setBody(QByteArray::number(partNumber));
     multi->append(partNoPart);
 
-    auto *buf = new QBuffer(multi);
-    buf->setData(chunk);
-    buf->open(QIODevice::ReadOnly);
     QHttpPart dataPart;
     dataPart.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/octet-stream"));
     const QString safeName = sanitizeMultipartFilename(QFileInfo(localPath).fileName());
@@ -212,7 +245,7 @@ VdbError VdbWireQuery::uploadPart(const QString &fileId, int partNumber, const Q
                        QStringLiteral("form-data; name=\"partData\"; filename=\"%1.part%2\"")
                            .arg(safeName)
                            .arg(partNumber));
-    dataPart.setBodyDevice(buf);
+    dataPart.setBodyDevice(slice);
     multi->append(dataPart);
 
     QJsonValue data;

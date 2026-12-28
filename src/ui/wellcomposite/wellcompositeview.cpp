@@ -3,7 +3,7 @@
 
 #include "linkage/selectioncontext.h"
 #include "linkage/viewlinkagehub.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "ui/wellcomposite/editsession.h"
 #include "ui/wellcomposite/wellcompositecanvas.h"
 #include "ui/wellcomposite/wellcompositepanel.h"

@@ -8,6 +8,7 @@
 // 接线，调用点零改动（先例 workflowerrors_internal.h）。
 
 #include "types.h"
+#include "singlefactor_cancel.h" // cancelled（PR-1.4 析出，纯核共用）
 
 #include <QFile>
 #include <QSaveFile>
@@ -25,11 +26,6 @@
 namespace paleo::singlefactor
 {
 
-/// 取消轮询：Control 带回调才视为取消。
-inline bool cancelled( const Control *control )
-{
-  return control && control->cancelled && control->cancelled();
-}
 
 /// std::string → QString（UTF-8，显式长度防内嵌 NUL 截断）。
 inline QString utf8( const std::string &text )

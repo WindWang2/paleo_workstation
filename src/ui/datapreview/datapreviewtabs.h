@@ -312,6 +312,12 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataPreviewTabs : public QWidget
     QWidget *buildWellBody(const CatalogAsset &asset, const QString &absPath,
                            const QString &wellEntityId, const QString &wellName,
                            QWidget *parent);
+    QWidget *buildVdbTableContent(const CatalogAsset &asset, const CatalogVersion &v,
+                                  const QString &abs, QWidget *host, QVBoxLayout *lay);
+    QWidget *buildWaveletContent(const CatalogAsset &asset, const QString &abs,
+                                 QWidget *host, QVBoxLayout *lay);
+    QWidget *buildFaultSummaryContent(const CatalogAsset &asset, const CatalogVersion &v,
+                                      const QString &abs, QWidget *host, QVBoxLayout *lay);
     // 「读取失败」+原因+文件名+「重试」（重试=重建该标签）。
     QWidget *failureState(const QString &assetId, const QString &reason, QWidget *parent);
     // 「正在读取」+文件名 标签（同步读取前置；buildContent 完成后隐藏）。

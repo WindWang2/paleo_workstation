@@ -2,7 +2,6 @@
 #pragma once
 
 #include "catalog/catalogquery.h"
-#include "domain/paleoexport.h"
 #include "ui/host/ipaleoview.h"
 
 #include <QPointer>
@@ -27,7 +26,7 @@ struct DashboardViewHooks {
 };
 
 // 工区看板视图（实现 IPaleoView，复用既有 ProjectStatisticsPage）。
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DashboardView final
+class DashboardView final
     : public QWidget,
       public paleo::workspace::IPaleoView {
   Q_OBJECT
@@ -67,5 +66,5 @@ private:
   paleo::workspace::ViewStatusReadout m_statusReadout;
 };
 
-PALEO_DOMAIN_UI_WORKSPACE_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>
+std::shared_ptr<paleo::workspace::IPaleoViewFactory>
 createDashboardViewFactory(DashboardViewHooks hooks = {});

@@ -9,7 +9,7 @@
 #include "notifications/paleonotify.h"
 #include "../qgis/qgisprojectservice.h"
 #include <QMenu>
-#include <QFileDialog>
+#include "paleofiledialog.h"
 #include <QFileInfo>
 
 void PaleoMainWindow::runNewProject(const QString &sourceRoot, bool supplement)
@@ -73,7 +73,7 @@ void PaleoMainWindow::attachProjectSetupAction(QMenu *menu)
     if (!workflow) return;
     const auto session = m_impl->m_projectSvc->sessionId();
     const QString base = ProjectSetupWorkflow::defaultProjectDirectory();
-    const QString selected = QFileDialog::getExistingDirectory(this, tr("选择数据盘上的目标父目录（将复制清单成员和受管资料）"),
+    const QString selected = PaleoFileDialog::getExistingDirectory(this, tr("选择数据盘上的目标父目录（将复制清单成员和受管资料）"),
         QFileInfo(base).isDir() ? base : m_impl->m_projectSvc->writableProjectRoot());
     if (!selected.isEmpty() && session == m_impl->m_projectSvc->sessionId()) workflow->copyCurrentTo(selected, m_impl->m_taskSvc);
   }, copyUnavailable);

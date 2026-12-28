@@ -1,7 +1,7 @@
 // 层：视图
 #include "seismicsectioncanvas.h"
 #include "domain/wellnumeric.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include <QPainter>
 #include <QPolygonF>
 #include <algorithm>

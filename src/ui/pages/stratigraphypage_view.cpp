@@ -6,7 +6,7 @@
 #include <QDoubleSpinBox>
 #include <QPushButton>
 #include <QLabel>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QSignalBlocker>
 #include <algorithm>
 #include <cmath>
@@ -21,7 +21,7 @@ void StratigraphyPage::buildRangeControls(QBoxLayout* layout) {
   m_section->setDisplayDepthRange(top,bottom);m_workflow->setViewOptions({{"top",top},{"bottom",bottom}});
  });
  auto* image=new QPushButton(tr("导出连井图…"),this);image->setObjectName(QStringLiteral("exportCorrelation"));row->addWidget(image);connect(image,&QPushButton::clicked,this,[this]{
-  const auto path=QFileDialog::getSaveFileName(this,tr("导出当前连井图"),{},tr("PNG 图像 (*.png);;PDF 文档 (*.pdf);;SVG 矢量图 (*.svg);;层位井深表 CSV (*.csv)"));if(path.isEmpty())return;
+  const auto path=PaleoFileDialog::getSaveFileName(this,tr("导出当前连井图"),{},tr("PNG 图像 (*.png);;PDF 文档 (*.pdf);;SVG 矢量图 (*.svg);;层位井深表 CSV (*.csv)"));if(path.isEmpty())return;
   setStatus(m_section->exportTo(path)?tr("连井图已导出（包含井组及深度尺）。"):tr("图像导出失败，请检查路径、可写性或缩小井组。"));
  });row->addStretch();
 }

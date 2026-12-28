@@ -64,7 +64,7 @@
 #include "../qgis/qgislayerprofile.h"
 #include "../qgis/qgiseditingservice.h" // resolveDirtyLayerEdits 走编辑服务提交/回滚
 
-#include "../services/paleotaskservice.h"
+#include "../services/paleotask.h"
 #include "../services/toolavailability.h" // 全局门控（无工程置灰导入命令）
 #include "../domain/fspathutils.h" // #291 QString↔filesystem::path 走 UTF-16（MSVC 窄构造按 ANSI 解码）
 #include "../workflow/registration.h"
@@ -80,6 +80,8 @@
 #include <qgsrectangle.h>
 #include <qgssnappingutils.h>
 #include <qgsproject.h>
+#include "actionguard.h"
+#include "paleonotify.h"
 #include <qgsmessagelog.h>
 #include <qgsrubberband.h>
 #include <qgsgeometry.h>
@@ -276,7 +278,7 @@ void PaleoMainWindow::applyCurrentPageProfile()
   if (!m_impl->m_profileSvc) {
     if (paleo::pagesinternal::kPageIds.contains(m_impl->m_currentPage) && !m_impl->m_profileMissingWarned) {
       m_impl->m_profileMissingWarned = true;
-      if (statusBar()) statusBar()->showMessage(tr("图层档案服务未注入，页面图层档案不可用"), 8000);
+      if (statusBar()) paleo::ui::PaleoNotify::statusHint(this, tr("图层档案服务未注入，页面图层档案不可用"), 8000);
     }
     return;
   }
@@ -355,7 +357,7 @@ void PaleoMainWindow::buildShell()
 
   // ---- ribbon 骨架（页签 / 文件菜单 / 右侧按钮组；右侧组要挂 Web dock
   //      的 toggleViewAction，所以放在 dock 建好之后）----
-  buildRibbon();
+  setupWorkbenchMenus();
 
   // ---- status bar 族（层位/坐标/比例尺/CRS/来源 + 错误胶囊 + 打开进度）----
   buildStatusBar();
@@ -386,7 +388,7 @@ void PaleoMainWindow::setCompactDensityEnabled(bool compact)
       compact ? PaleoTheme::Density::Compact : PaleoTheme::Density::Comfort);
   reapplyThemeChrome();
   if (statusBar())
-    statusBar()->showMessage(compact ? tr("已切换到紧凑密度") : tr("已切换到宽松密度"),
+    paleo::ui::PaleoNotify::statusHint(this, compact ? tr("已切换到紧凑密度") : tr("已切换到宽松密度"),
                              4000);
 }
 
@@ -399,7 +401,7 @@ void PaleoMainWindow::setDarkThemeEnabled(bool dark)
       dark ? PaleoTheme::Theme::Dark : PaleoTheme::Theme::Light);
   reapplyThemeChrome(); // 显式重套 WorkbenchShell / DockHost 主题
   if (statusBar())
-    statusBar()->showMessage(dark ? tr("已切换到深色模式") : tr("已切换到浅色模式"),
+    paleo::ui::PaleoNotify::statusHint(this, dark ? tr("已切换到深色模式") : tr("已切换到浅色模式"),
                              4000);
 }
 
@@ -637,7 +639,9 @@ void PaleoMainWindow::setProjectReadOnly(bool readOnly)
 
   if (auto *editTb = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar")))
   {
-    editTb->setEnabled(!readOnly);
+    // PR-2.3：只读锁存——只读时禁用并记住先前启用态，解除只读时恢复。
+    paleo::ui::ActionGuard::bindReadOnlyLatch(static_cast<QWidget *>(editTb),
+                                             [readOnly] { return readOnly; });
   }
   if (auto *wellPanel = findChild<WellPredictionPanel *>())
     wellPanel->setProjectReadOnly(readOnly);
@@ -648,7 +652,7 @@ void PaleoMainWindow::setProjectReadOnly(bool readOnly)
     const QString message = external ? tr("工程位于数据盘以外，以只读模式打开。要继续编辑，请在工程菜单中选择“复制工程到数据盘并打开”。")
                                      : tr("工程以只读模式运行（写操作已禁用）");
     statusBar()->setProperty("projectReadOnlyNotice", message);
-    statusBar()->showMessage(message, 10000);
+    paleo::ui::PaleoNotify::statusHint(this, message, 10000);
   } else if (statusBar() && statusBar()->currentMessage() == statusBar()->property("projectReadOnlyNotice").toString()) {
     statusBar()->clearMessage();
   }
@@ -688,7 +692,7 @@ void PaleoMainWindow::restoreCanvasExtent()
         tr("工程 canvasExtent 值损坏（%1），已回退到全幅范围").arg(reason);
     QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
     if (statusBar())
-      statusBar()->showMessage(msg, 12000);
+      paleo::ui::PaleoNotify::statusHint(this, msg, 12000);
     QTimer::singleShot(0, this, [this] { m_impl->m_canvasCtl->zoomToFullExtent(); });
   };
   const QStringList parts = raw.split(QLatin1Char(','));

@@ -6,7 +6,7 @@
 #include <QDialog>
 #include <QDir>
 #include <QFile>
-#include <QFileDialog>
+#include "../paleofiledialog.h"
 #include <QFileInfo>
 #include "../notifications/paleonotify.h"
 #include <QPrintDialog>
@@ -244,7 +244,7 @@ void WellCompositePanel::exportCurrent(ExportEngine::Format format)
   }
 
   const QString suggested = QStringLiteral("%1_综合柱状图.%2").arg(m_wellName.isEmpty() ? QStringLiteral("well") : m_wellName, ext);
-  QString path = QFileDialog::getSaveFileName(this, tr("导出综合柱状图"), suggested, filter);
+  QString path = PaleoFileDialog::getSaveFileName(this, tr("导出综合柱状图"), suggested, filter);
   if (path.isEmpty())
     return;
 

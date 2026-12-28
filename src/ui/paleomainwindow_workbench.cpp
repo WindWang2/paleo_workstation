@@ -50,7 +50,7 @@
 #include "pages/predictpage.h"
 #include "pages/wellpredictionpanel.h"
 #include "paleoicons.h"
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 #include "paleomainwindow.h"
 #include "paleomainwindow_impl.h"
 #include "ui/chrome/workbenchinspector.h"
@@ -64,8 +64,7 @@
 #include "actionmirror.h"
 #include <QAction>
 #include <QDockWidget>
-#include <QFileDialog>
-#include <QInputDialog>
+#include "paleofiledialog.h"
 #include <QLabel>
 #include <QMenu>
 #include <QPointer>
@@ -79,6 +78,7 @@
 #include <QUndoStack>
 #include <QVBoxLayout>
 #include <algorithm>
+#include "paleonotify.h"
 #include <memory>
 #include <qgslayertree.h>
 #include <qgslayertreeview.h>
@@ -128,7 +128,7 @@ void showConsistencyReport(
               // 不变并如实报错。此前 CRS 转换抛异常（或井图层未实例化）后仍用
               // 未转换坐标 setCenter，地图会静默落到错误位置。
               const auto fail = [window](const QString &text) {
-                window->statusBar()->showMessage(text, 15000);
+                paleo::ui::PaleoNotify::statusHint(window, text, 15000);
                 PaleoNotify::warning(window, PaleoMainWindow::tr("井位定位失败"),
                                      text);
               };
@@ -197,7 +197,7 @@ void routeCanvasUndo(PaleoMainWindow *self, PaleoEditingToolbar *edit, MappingWo
     const QString text = undo ? stack->undoText() : stack->redoText();
     const bool ok = undo ? stack->undo() : stack->redo();
     if (window)
-      window->statusBar()->showMessage(
+      paleo::ui::PaleoNotify::statusHint(window,
           (ok ? (undo ? PaleoMainWindow::tr("已撤销：%1") : PaleoMainWindow::tr("已重做：%1"))
               : (undo ? PaleoMainWindow::tr("撤销失败：%1") : PaleoMainWindow::tr("重做失败：%1")))
               .arg(text), 10000);
@@ -340,16 +340,16 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
   if (constraint)
     connect(constraint, &ConstraintPage::boundaryImportRequested, this,
             [this, workbench]() {
-              const auto path = QFileDialog::getOpenFileName(
+              const auto path = PaleoFileDialog::getOpenFileName(
                   this, tr("导入测区边界面图层"), QString(),
                   tr("矢量文件 (*.gpkg *.geojson *.json *.shp)"));
               if (path.isEmpty())
                 return;
               QString error;
               if (workbench->importBoundaryLayer(path, &error))
-                statusBar()->showMessage(tr("测区边界已导入"), 8000);
+                paleo::ui::PaleoNotify::statusHint(this, tr("测区边界已导入"), 8000);
               else
-                statusBar()->showMessage(
+                paleo::ui::PaleoNotify::statusHint(this,
                     error.isEmpty() ? tr("测区边界导入失败") : error, 15000);
             });
   // #473：图例/上图/参考窗三个编排体拆至下方工厂（本 TU）。legend 薄转发
@@ -432,7 +432,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
                           : tr("相栅格转相面失败：%1").arg(error);
             for (auto *page : pages)
               page->showMessage(message);
-            statusBar()->showMessage(message, 10000);
+            paleo::ui::PaleoNotify::statusHint(this, message, 10000);
           });
   connect(workbench, &MappingWorkbench::productReady, this,
           [this, show, pages, workbench, openWells,
@@ -445,7 +445,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
             if (!keepEditing && matchesWorkbenchHorizon(m_impl->m_selection, h)) {
               QString error;
               if (!show(id, &error))
-                statusBar()->showMessage(error, 10000);
+                paleo::ui::PaleoNotify::statusHint(this, error, 10000);
               if (workbench->versionForLayer(id).extra.value("result_scope").toString() == "current_formation")
                 wellDock->hide();
               else if (!workbench->wellPredictions(id).isEmpty())
@@ -464,7 +464,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
   connect(workbench, &MappingWorkbench::errorOccurred, this,
           [this, pages](const QString &error) {
             const QString shown = rewriteWorkbenchError(m_impl->m_projectSvc, error);
-            statusBar()->showMessage(shown, 15000);
+            paleo::ui::PaleoNotify::statusHint(this, shown, 15000);
             for (auto *page : pages) page->showMessage(shown);
             PaleoNotify::warning(this, tr("编图操作未完成"), shown);
           });
@@ -508,7 +508,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
               QString error;
               const bool ok = workbench->saveEditingVersion(id, &error);
               const auto message = ok ? tr("画布编辑已保存，当前成果版本为 v%1。").arg(workbench->versionForLayer(id).versionNumber) : error;
-              statusBar()->showMessage(message, 15000);
+              paleo::ui::PaleoNotify::statusHint(this, message, 15000);
               for (auto *page : pages) {
                 if (!ok && page->horizon() == workbench->declaration(id).horizon) page->selectLayer(id);
                 page->showMessage(message);
@@ -588,7 +588,7 @@ void PaleoMainWindow::attachMappingEntries(MappingWorkbench *workbench, MappingW
       openBasis();
       const auto message = tr("请填写右侧的解释说明，点击“启用手动解释依据”后再选择相面编辑工具。");
       page->showMessage(message);
-      statusBar()->showMessage(message, 15000);
+      paleo::ui::PaleoNotify::statusHint(this, message, 15000);
       return false;
     });
     // A tool already armed before a unit/context change still has the workflow
@@ -901,13 +901,13 @@ void PaleoMainWindow::attachFaciesDisplayControls(MappingWorkbench *workbench) {
     connect(control, &FaciesDisplayControl::displayModeRequested, this,
         [this, workbench, refresh](const QString &id, const QString &mode) {
           QString error;
-          if (!workbench->setDisplayMode(id, mode, &error)) statusBar()->showMessage(error, 15000);
+          if (!workbench->setDisplayMode(id, mode, &error)) paleo::ui::PaleoNotify::statusHint(this, error, 15000);
           refresh();
         });
     connect(control, &FaciesDisplayControl::thresholdsRequested, this,
         [this, workbench, refresh](double facies, double micro) {
           QString error;
-          if (!workbench->setDisplayThresholds(facies, micro, &error)) statusBar()->showMessage(error, 15000);
+          if (!workbench->setDisplayThresholds(facies, micro, &error)) paleo::ui::PaleoNotify::statusHint(this, error, 15000);
           refresh();
         });
   }
@@ -983,7 +983,7 @@ void PaleoMainWindow::attachClusterInspector(MappingWorkbench *workbench, const 
       workbench->suppressNextProductZoom();
       if (!show(id, &error)) {
         workbench->clearSuppressedProductZoom();
-        statusBar()->showMessage(error, 10000);
+        paleo::ui::PaleoNotify::statusHint(this, error, 10000);
         return;
       }
     }

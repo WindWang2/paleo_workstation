@@ -1,6 +1,5 @@
 // 层：视图
 #pragma once
-#include "domain/paleoexport.h"
 #include <QDialog>
 #include <QString>
 #include <QVector>
@@ -24,7 +23,7 @@ class WellTopsEditorWorkflow;
 // WellTopsEditorWorkflow（GUI 线程单事务）；本类不直接写 catalog。
 // 编辑保存 = 同资产新 DERIVED 版本；行级 CRUD、脏行标记、校验错误阻断
 // 保存（警告放行）；批量/回滚立即单事务提交后整表重载。
-class PALEO_DOMAIN_UI_WELLS_EXPORT WellTopsEditorDialog : public QDialog
+class WellTopsEditorDialog : public QDialog
 {
   Q_OBJECT
 public:

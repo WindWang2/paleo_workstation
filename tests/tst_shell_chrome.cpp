@@ -765,7 +765,7 @@ private slots:
     editing->setCurrentLayer(&target);
     QCoreApplication::processEvents();
     if (!editing->actionEditMode()->isEnabled())
-      QSKIP(qPrintable(QStringLiteral("edit.mode 不可用：") + editing->actionEditMode()->toolTip()));
+      QSKIP(qPrintable(QStringLiteral("[env] edit.mode 不可用：") + editing->actionEditMode()->toolTip()));
     win.refreshWorkbenchShellCommands();
     QCOMPARE(capsule->cursor().shape(), Qt::PointingHandCursor);
 

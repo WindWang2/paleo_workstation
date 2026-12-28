@@ -6,6 +6,7 @@
 #include <QHash>
 #include <QList>
 #include <QPointer>
+#include <QStringList>
 #include <QString>
 
 class QAction;
@@ -46,6 +47,17 @@ public:
   void setPropertiesWidget(QWidget *widget);
   void setInspectorProvider(IInspectorProvider *provider);
   IInspectorProvider *inspectorProvider() const { return m_inspectorProvider; }
+
+  // ABI v3 插件扩展点：按稳定 providerId 注册 / 注销插件检查器提供者。
+  // 最后注册者成为当前提供者；注销当前提供者后回退到上一个插件提供者，
+  // 没有插件提供者时恢复 setInspectorProvider 设置的默认提供者。
+  // 提供者本身不归检查器所有；其控件被销毁时自动注销，避免悬空指针。
+  bool registerInspectorProvider(const QString &providerId, IInspectorProvider *provider);
+  bool unregisterInspectorProvider(const QString &providerId);
+  bool unregisterInspectorProvider(IInspectorProvider *provider, bool widgetAlive = true);
+  bool hasInspectorProvider(const QString &providerId) const;
+  QStringList registeredInspectorProviderIds() const;
+  IInspectorProvider *defaultInspectorProvider() const { return m_defaultInspectorProvider; }
   void setTaskParamsWidget(QWidget *widget);
   void setEvidenceWidget(QWidget *widget);
   void setOutlineWidget(QWidget *widget);
@@ -74,6 +86,9 @@ private:
   void rebuildTaskLists(const WorkbenchCommandBridge &bridge);
   void applyTaskItemState(QListWidgetItem *item);
   void syncTaskParamsGeometry();
+  void applyActiveInspectorProvider();
+  int pluginInspectorIndex(const QString &providerId) const;
+  bool unregisterInspectorProviderByIndex(int idx, bool widgetAlive);
   QLabel *m_titleLabel = nullptr;
   QTabWidget *m_tabs = nullptr;
   QVBoxLayout *m_viewsLay = nullptr;
@@ -95,6 +110,13 @@ private:
   QPointer<QWidget> m_viewsWidget;
   QPointer<QWidget> m_propsWidget;
   IInspectorProvider *m_inspectorProvider = nullptr;
+  IInspectorProvider *m_defaultInspectorProvider = nullptr;
+  struct PluginInspectorEntry {
+    QString providerId;
+    IInspectorProvider *provider = nullptr;
+    QPointer<QWidget> widget;
+  };
+  QList<PluginInspectorEntry> m_pluginInspectors;
   QPointer<QWidget> m_taskParamsWidget;
   QPointer<QWidget> m_evidenceWidget;
   QPointer<QWidget> m_outlineWidget;

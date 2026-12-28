@@ -10,6 +10,9 @@
 #include "../../services/commandplacement.h"
 #include "../../workflow/commanddispatcher.h"
 #include "shellhookregistry.h"
+#include "../chrome/workbenchcontexttoolbar.h"
+#include "../chrome/workbenchinspector.h"
+#include "../chrome/workbenchshell.h"
 
 #include <QAction>
 #include <QCoreApplication>
@@ -99,6 +102,8 @@ paleo::VoidResult PaleoShellHostAdapter::applyPluginDeclaration(const QString &p
   applied.modules = decl.modules;
   applied.panels = decl.panels;
   applied.viewTypes = decl.viewTypes;
+  applied.inspectors = decl.inspectors;
+  applied.contextToolbars = decl.contextToolbars;
 
   // 1. Register declarative command placements before materializing UI actions.
   for (const auto &cp : decl.commandPlacements) {
@@ -173,6 +178,15 @@ void PaleoShellHostAdapter::removePluginDeclaration(const QString &pluginId) {
   AppliedPluginShell applied = std::move(it.value());
   m_appliedPlugins.erase(it);
   m_appliedOrder.removeAll(pluginId);
+
+  // ABI v3：兜底回收插件声明的检查器 / 上下文工具栏提供者，防止 detachWindow
+  // 遗漏注销后留下悬空指针。
+  for (const auto &insp : std::as_const(applied.inspectors)) {
+    if (!insp.providerId.isEmpty()) unregisterInspectorProvider(insp.providerId);
+  }
+  for (const auto &tb : std::as_const(applied.contextToolbars)) {
+    if (!tb.providerId.isEmpty()) unregisterContextToolbarProvider(tb.providerId);
+  }
 
   for (const QPointer<QAction> &actPtr : std::as_const(applied.ownedCommandActions)) {
     if (QAction *act = actPtr.data()) {
@@ -305,6 +319,34 @@ QVector<PluginPanelDeclaration> PaleoShellHostAdapter::declaredPanels() const {
   return out;
 }
 
+QVector<PluginInspectorDeclaration> PaleoShellHostAdapter::declaredInspectors() const {
+  QVector<PluginInspectorDeclaration> out;
+  for (const QString &id : m_appliedOrder) {
+    if (const auto it = m_appliedPlugins.constFind(id); it != m_appliedPlugins.constEnd()) {
+      out.append(it.value().inspectors);
+    }
+  }
+  std::stable_sort(out.begin(), out.end(),
+                   [](const PluginInspectorDeclaration &a, const PluginInspectorDeclaration &b) {
+                     return a.order < b.order;
+                   });
+  return out;
+}
+
+QVector<PluginContextToolbarDeclaration> PaleoShellHostAdapter::declaredContextToolbars() const {
+  QVector<PluginContextToolbarDeclaration> out;
+  for (const QString &id : m_appliedOrder) {
+    if (const auto it = m_appliedPlugins.constFind(id); it != m_appliedPlugins.constEnd()) {
+      out.append(it.value().contextToolbars);
+    }
+  }
+  std::stable_sort(out.begin(), out.end(),
+                   [](const PluginContextToolbarDeclaration &a, const PluginContextToolbarDeclaration &b) {
+                     return a.order < b.order;
+                   });
+  return out;
+}
+
 QVector<paleo::workspace::ViewTypeDescriptor> PaleoShellHostAdapter::declaredViewTypes() const {
   QVector<paleo::workspace::ViewTypeDescriptor> out;
   for (const QString &id : m_appliedOrder) {
@@ -400,6 +442,109 @@ paleo::workspace::ViewRegistry *PaleoShellHostAdapter::viewRegistry() const {
 
 paleo::workspace::ViewLinkageHub *PaleoShellHostAdapter::linkageHub() const {
   return m_window ? m_window->linkageHub() : nullptr;
+}
+
+paleo::chrome::WorkbenchInspector *PaleoShellHostAdapter::workbenchInspector() const {
+  if (!m_window) return nullptr;
+  auto *shell = m_window->workbenchShell();
+  return shell ? shell->inspector() : nullptr;
+}
+
+paleo::chrome::WorkbenchContextToolbar *PaleoShellHostAdapter::workbenchContextToolbar() const {
+  if (!m_window) return nullptr;
+  auto *shell = m_window->workbenchShell();
+  return shell ? shell->contextToolbar() : nullptr;
+}
+
+bool PaleoShellHostAdapter::registerInspectorProvider(const QString &providerId,
+                                                     paleo::chrome::IInspectorProvider *provider) {
+  if (!m_window || !provider) return false;
+  auto *hooks = const_cast<PaleoMainWindow *>(m_window.data())->shellHooks();
+  if (!hooks || !hooks->registerInspectorProvider(providerId, provider)) return false;
+  if (auto *inspector = workbenchInspector()) {
+    if (!inspector->registerInspectorProvider(providerId, provider)) {
+      hooks->unregisterInspectorProvider(providerId);
+      return false;
+    }
+    // 提供者控件先于插件注销被销毁时，检查器会自行摘除；同步清理登记表。
+    if (QWidget *w = provider->inspectorWidget()) {
+      connect(w, &QObject::destroyed, this, [this, providerId, provider] {
+        // 仅当登记的仍是同一个提供者时才清理，避免 ID 被重新注册后误删新实例。
+        if (m_window && const_cast<PaleoMainWindow *>(m_window.data())->shellHooks() &&
+            const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()->inspectorProviderRaw(providerId) == provider)
+          const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()->unregisterInspectorProvider(providerId);
+      });
+    }
+  }
+  return true;
+}
+
+void PaleoShellHostAdapter::detachInspectorProviderFromShell(const QString &providerId) {
+  if (auto *inspector = workbenchInspector()) inspector->unregisterInspectorProvider(providerId);
+}
+
+bool PaleoShellHostAdapter::unregisterInspectorProvider(const QString &providerId) {
+  if (!m_window || !const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()) return false;
+  auto *hooks = const_cast<PaleoMainWindow *>(m_window.data())->shellHooks();
+  if (!hooks->inspectorProviderRaw(providerId)) return false;
+  detachInspectorProviderFromShell(providerId);
+  return hooks->unregisterInspectorProvider(providerId);
+}
+
+paleo::chrome::IInspectorProvider *PaleoShellHostAdapter::inspectorProvider(const QString &providerId) const {
+  if (!m_window || !const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()) return nullptr;
+  return static_cast<paleo::chrome::IInspectorProvider *>(
+      const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()->inspectorProviderRaw(providerId));
+}
+
+QStringList PaleoShellHostAdapter::registeredInspectorProviderIds() const {
+  if (!m_window || !const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()) return {};
+  return const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()->inspectorProviderIds();
+}
+
+bool PaleoShellHostAdapter::registerContextToolbarProvider(
+    const QString &providerId, paleo::chrome::IContextToolbarProvider *provider) {
+  if (!m_window || !provider) return false;
+  auto *hooks = const_cast<PaleoMainWindow *>(m_window.data())->shellHooks();
+  if (!hooks || !hooks->registerContextToolbarProvider(providerId, provider)) return false;
+  if (auto *toolbar = workbenchContextToolbar()) {
+    if (!toolbar->registerContextToolbarProvider(providerId, provider)) {
+      hooks->unregisterContextToolbarProvider(providerId);
+      return false;
+    }
+    if (QWidget *w = provider->contextToolbarWidget()) {
+      connect(w, &QObject::destroyed, this, [this, providerId, provider] {
+        if (m_window && const_cast<PaleoMainWindow *>(m_window.data())->shellHooks() &&
+            const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()->contextToolbarProviderRaw(providerId) == provider)
+          const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()->unregisterContextToolbarProvider(providerId);
+      });
+    }
+  }
+  return true;
+}
+
+void PaleoShellHostAdapter::detachContextToolbarProviderFromShell(const QString &providerId) {
+  if (auto *toolbar = workbenchContextToolbar()) toolbar->unregisterContextToolbarProvider(providerId);
+}
+
+bool PaleoShellHostAdapter::unregisterContextToolbarProvider(const QString &providerId) {
+  if (!m_window || !const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()) return false;
+  auto *hooks = const_cast<PaleoMainWindow *>(m_window.data())->shellHooks();
+  if (!hooks->contextToolbarProviderRaw(providerId)) return false;
+  detachContextToolbarProviderFromShell(providerId);
+  return hooks->unregisterContextToolbarProvider(providerId);
+}
+
+paleo::chrome::IContextToolbarProvider *PaleoShellHostAdapter::contextToolbarProvider(
+    const QString &providerId) const {
+  if (!m_window || !const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()) return nullptr;
+  return static_cast<paleo::chrome::IContextToolbarProvider *>(
+      const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()->contextToolbarProviderRaw(providerId));
+}
+
+QStringList PaleoShellHostAdapter::registeredContextToolbarProviderIds() const {
+  if (!m_window || !const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()) return {};
+  return const_cast<PaleoMainWindow *>(m_window.data())->shellHooks()->contextToolbarProviderIds();
 }
 
 } // namespace paleo::host

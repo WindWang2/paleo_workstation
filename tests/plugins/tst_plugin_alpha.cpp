@@ -10,6 +10,7 @@ class TstPluginAlpha final : public QObject, public paleo::host::IPaleoFeaturePl
   Q_PLUGIN_METADATA(IID PALEO_FEATURE_PLUGIN_IID)
   Q_INTERFACES(paleo::host::IPaleoFeaturePlugin)
 public:
+  int abiVersion() const override { return paleo::host::kPaleoPluginAbiVersion; }
   QString pluginId() const override { return QStringLiteral("test.alpha"); }
   QString displayName() const override { return QStringLiteral("Test Alpha"); }
 

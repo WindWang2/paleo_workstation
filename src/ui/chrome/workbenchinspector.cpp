@@ -214,10 +214,85 @@ void WorkbenchInspector::setPropertiesWidget(QWidget *widget) {
 }
 
 void WorkbenchInspector::setInspectorProvider(IInspectorProvider *provider) {
+  m_defaultInspectorProvider = provider;
+  // 插件提供者处于激活状态时只记录默认提供者，待其全部注销后再恢复。
+  if (!m_pluginInspectors.isEmpty()) return;
   m_inspectorProvider = provider;
   setPropertiesWidget(provider ? provider->inspectorWidget() : nullptr);
   if (provider && !provider->title().isEmpty())
     setTitleText(provider->title());
+}
+
+int WorkbenchInspector::pluginInspectorIndex(const QString &providerId) const {
+  for (int i = 0; i < m_pluginInspectors.size(); ++i) {
+    if (m_pluginInspectors[i].providerId == providerId) return i;
+  }
+  return -1;
+}
+
+void WorkbenchInspector::applyActiveInspectorProvider() {
+  IInspectorProvider *active = m_pluginInspectors.isEmpty()
+                                  ? m_defaultInspectorProvider
+                                  : m_pluginInspectors.last().provider;
+  m_inspectorProvider = active;
+  setPropertiesWidget(active ? active->inspectorWidget() : nullptr);
+  if (active && !active->title().isEmpty())
+    setTitleText(active->title());
+}
+
+bool WorkbenchInspector::registerInspectorProvider(const QString &providerId,
+                                                  IInspectorProvider *provider) {
+  if (providerId.isEmpty() || !provider || pluginInspectorIndex(providerId) >= 0)
+    return false;
+  QWidget *widget = provider->inspectorWidget();
+  if (!widget) return false;
+  for (const auto &entry : std::as_const(m_pluginInspectors)) {
+    if (entry.provider == provider) return false;
+  }
+  m_pluginInspectors.append({providerId, provider, widget});
+  connect(widget, &QObject::destroyed, this, [this, provider] {
+    unregisterInspectorProvider(provider, false);
+  });
+  applyActiveInspectorProvider();
+  return true;
+}
+
+bool WorkbenchInspector::unregisterInspectorProvider(const QString &providerId) {
+  return unregisterInspectorProviderByIndex(pluginInspectorIndex(providerId), true);
+}
+
+bool WorkbenchInspector::unregisterInspectorProviderByIndex(int idx, bool widgetAlive) {
+  if (idx < 0 || idx >= m_pluginInspectors.size()) return false;
+  const PluginInspectorEntry entry = m_pluginInspectors.takeAt(idx);
+  if (widgetAlive && entry.widget) {
+    disconnect(entry.widget.data(), &QObject::destroyed, this, nullptr);
+    // 控件仍由提供者持有：从属性页摘下并交还，避免随检查器一起析构。
+    if (m_propsLay) m_propsLay->removeWidget(entry.widget.data());
+    if (m_propsWidget == entry.widget) m_propsWidget = nullptr;
+    entry.widget->hide();
+    entry.widget->setParent(nullptr);
+  }
+  applyActiveInspectorProvider();
+  return true;
+}
+
+bool WorkbenchInspector::unregisterInspectorProvider(IInspectorProvider *provider, bool widgetAlive) {
+  if (!provider) return false;
+  for (int i = 0; i < m_pluginInspectors.size(); ++i) {
+    if (m_pluginInspectors[i].provider == provider)
+      return unregisterInspectorProviderByIndex(i, widgetAlive);
+  }
+  return false;
+}
+
+bool WorkbenchInspector::hasInspectorProvider(const QString &providerId) const {
+  return pluginInspectorIndex(providerId) >= 0;
+}
+
+QStringList WorkbenchInspector::registeredInspectorProviderIds() const {
+  QStringList ids;
+  for (const auto &entry : m_pluginInspectors) ids.append(entry.providerId);
+  return ids;
 }
 
 void WorkbenchInspector::setTaskParamsWidget(QWidget *widget) {

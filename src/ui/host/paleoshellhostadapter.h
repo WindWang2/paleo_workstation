@@ -15,6 +15,11 @@ class PaleoMainWindow;
 class QAction;
 class QDockWidget;
 
+namespace paleo::chrome {
+class WorkbenchInspector;
+class WorkbenchContextToolbar;
+} // namespace paleo::chrome
+
 namespace paleo::host {
 
 // View-layer IPaleoShellHost implementation delegating dock, ribbon, command,
@@ -48,6 +53,8 @@ public:
   QVector<PluginModuleDeclaration> declaredModules() const;
   QVector<PluginPanelDeclaration> declaredPanels() const;
   QVector<paleo::workspace::ViewTypeDescriptor> declaredViewTypes() const;
+  QVector<PluginInspectorDeclaration> declaredInspectors() const;
+  QVector<PluginContextToolbarDeclaration> declaredContextToolbars() const;
 
   void bindCommand(
       const QString &commandId,
@@ -71,11 +78,25 @@ public:
   paleo::workspace::ViewRegistry *viewRegistry() const override;
   paleo::workspace::ViewLinkageHub *linkageHub() const override;
 
+  bool registerInspectorProvider(const QString &providerId,
+                                 paleo::chrome::IInspectorProvider *provider) override;
+  bool unregisterInspectorProvider(const QString &providerId) override;
+  paleo::chrome::IInspectorProvider *inspectorProvider(const QString &providerId) const override;
+  QStringList registeredInspectorProviderIds() const override;
+
+  bool registerContextToolbarProvider(const QString &providerId,
+                                      paleo::chrome::IContextToolbarProvider *provider) override;
+  bool unregisterContextToolbarProvider(const QString &providerId) override;
+  paleo::chrome::IContextToolbarProvider *contextToolbarProvider(const QString &providerId) const override;
+  QStringList registeredContextToolbarProviderIds() const override;
+
 private:
   struct AppliedPluginShell {
     QVector<PluginModuleDeclaration> modules;
     QVector<PluginPanelDeclaration> panels;
     QVector<paleo::workspace::ViewTypeDescriptor> viewTypes;
+    QVector<PluginInspectorDeclaration> inspectors;
+    QVector<PluginContextToolbarDeclaration> contextToolbars;
     QStringList createdPanelIds;
     QStringList registeredPlacementIds;
     QHash<QString, QPointer<QAction>> commandActions;
@@ -84,6 +105,10 @@ private:
 
   QDockWidget *resolvePanel(const QString &panelId) const;
   QList<QAction *> actionsForCommand(const QString &commandId) const;
+  paleo::chrome::WorkbenchInspector *workbenchInspector() const;
+  paleo::chrome::WorkbenchContextToolbar *workbenchContextToolbar() const;
+  void detachInspectorProviderFromShell(const QString &providerId);
+  void detachContextToolbarProviderFromShell(const QString &providerId);
 
   QPointer<PaleoMainWindow> m_window;
   QHash<QString, QPointer<QDockWidget>> m_panels;

@@ -28,8 +28,8 @@ concept HasLegacyFindDockWidget = requires(T &h) {
   h.findDockWidget(QString());
 };
 
-static_assert(paleo::host::kPaleoPluginAbiVersion == 2,
-              "Plugin contract v2 requires kPaleoPluginAbiVersion == 2");
+static_assert(paleo::host::kPaleoPluginAbiVersion == 3,
+              "Plugin contract v3 requires kPaleoPluginAbiVersion == 3");
 static_assert(std::is_base_of_v<paleo::host::IPaleoShellDeclarationHost, paleo::host::IPaleoShellHost>,
               "IPaleoShellHost must derive from IPaleoShellDeclarationHost");
 static_assert(!HasLegacyAddRibbonLargeAction<paleo::host::IPaleoShellHost>,
@@ -181,7 +181,7 @@ private slots:
   }
 
   void testPluginContractV2AndPlacementLifecycle() {
-    QCOMPARE(paleo::host::kPaleoPluginAbiVersion, 2);
+    QCOMPARE(paleo::host::kPaleoPluginAbiVersion, 3);
     QCOMPARE(QLatin1String(PALEO_FEATURE_PLUGIN_IID),
              QLatin1String("com.paleo.IPaleoFeaturePlugin/2.0"));
 

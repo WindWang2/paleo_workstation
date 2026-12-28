@@ -13,7 +13,10 @@ namespace paleo::host {
 class IPaleoAppContext;
 class IPaleoShellHost;
 
-inline constexpr int kPaleoPluginAbiVersion = 2;
+// ABI v3（PR-3.1）：PluginShellDeclaration 新增检查器 / 上下文工具栏提供者声明，
+// IPaleoShellHost 新增对应的注册 / 注销扩展点。Qt 接口 IID 保持不变，旧版本插件
+// 仍可被 qobject_cast 识别，并由 PaleoPluginHost 以 plugin.abi_mismatch 拒绝。
+inline constexpr int kPaleoPluginAbiVersion = 3;
 
 // Qt QPluginLoader / Q_PLUGIN_METADATA entrypoint implemented by every runtime domain plugin.
 class IPaleoFeaturePlugin {

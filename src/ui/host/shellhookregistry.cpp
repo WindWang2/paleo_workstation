@@ -85,4 +85,70 @@ void *ShellHookRegistry::findUiBridgeRaw(const QString &bridgeId) const {
   return m_uiBridges.value(bridgeId, nullptr);
 }
 
+namespace {
+using ProviderList = QList<QPair<QString, void *>>;
+
+int providerIndex(const ProviderList &list, const QString &id) {
+  for (int i = 0; i < list.size(); ++i) {
+    if (list[i].first == id) return i;
+  }
+  return -1;
+}
+
+bool addProvider(ProviderList &list, const QString &id, void *provider) {
+  if (id.isEmpty() || !provider || providerIndex(list, id) >= 0) return false;
+  for (const auto &entry : list) {
+    if (entry.second == provider) return false;
+  }
+  list.append(qMakePair(id, provider));
+  return true;
+}
+
+QStringList providerIds(const ProviderList &list) {
+  QStringList ids;
+  for (const auto &entry : list) ids.append(entry.first);
+  return ids;
+}
+} // namespace
+
+bool ShellHookRegistry::registerInspectorProvider(const QString &providerId, void *provider) {
+  return addProvider(m_inspectorProviders, providerId, provider);
+}
+
+bool ShellHookRegistry::unregisterInspectorProvider(const QString &providerId) {
+  const int idx = providerIndex(m_inspectorProviders, providerId);
+  if (idx < 0) return false;
+  m_inspectorProviders.removeAt(idx);
+  return true;
+}
+
+void *ShellHookRegistry::inspectorProviderRaw(const QString &providerId) const {
+  const int idx = providerIndex(m_inspectorProviders, providerId);
+  return idx < 0 ? nullptr : m_inspectorProviders[idx].second;
+}
+
+QStringList ShellHookRegistry::inspectorProviderIds() const {
+  return providerIds(m_inspectorProviders);
+}
+
+bool ShellHookRegistry::registerContextToolbarProvider(const QString &providerId, void *provider) {
+  return addProvider(m_contextToolbarProviders, providerId, provider);
+}
+
+bool ShellHookRegistry::unregisterContextToolbarProvider(const QString &providerId) {
+  const int idx = providerIndex(m_contextToolbarProviders, providerId);
+  if (idx < 0) return false;
+  m_contextToolbarProviders.removeAt(idx);
+  return true;
+}
+
+void *ShellHookRegistry::contextToolbarProviderRaw(const QString &providerId) const {
+  const int idx = providerIndex(m_contextToolbarProviders, providerId);
+  return idx < 0 ? nullptr : m_contextToolbarProviders[idx].second;
+}
+
+QStringList ShellHookRegistry::contextToolbarProviderIds() const {
+  return providerIds(m_contextToolbarProviders);
+}
+
 } // namespace paleo::host

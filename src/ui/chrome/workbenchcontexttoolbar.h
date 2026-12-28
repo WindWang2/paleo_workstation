@@ -7,6 +7,7 @@
 #include <QHash>
 #include <QList>
 #include <QPointer>
+#include <QStringList>
 #include <QString>
 
 class QAction;
@@ -21,6 +22,15 @@ class IPaleoView;
 } // namespace paleo::workspace
 
 namespace paleo::chrome {
+
+// ABI v3 插件扩展点：功能插件实现该接口，把自身的上下文工具控件挂入
+// WorkbenchContextToolbar，而无需修改 PaleoMainWindow。
+class PALEO_UI_KIT_EXPORT IContextToolbarProvider {
+public:
+  virtual ~IContextToolbarProvider();
+  virtual QWidget *contextToolbarWidget() = 0;
+  virtual QString title() const = 0;
+};
 
 class PALEO_UI_KIT_EXPORT WorkbenchContextToolbar final : public ChromePanel {
   Q_OBJECT
@@ -45,6 +55,15 @@ public:
   paleo::workspace::LinkageChannel linkageChannel() const { return m_channel; }
   QList<QAction *> surfaceActions() const { return m_actions; }
   QList<QAction *> editModeOnlyActions() const { return m_editOnlyActions; }
+
+  // ABI v3：按稳定 providerId 注册 / 注销插件上下文工具栏提供者。提供者控件按注册
+  // 顺序追加到工具栏左侧区域；提供者本身不归工具栏所有，其控件销毁时自动注销。
+  bool registerContextToolbarProvider(const QString &providerId, IContextToolbarProvider *provider);
+  bool unregisterContextToolbarProvider(const QString &providerId);
+  bool unregisterContextToolbarProvider(IContextToolbarProvider *provider, bool widgetAlive = true);
+  bool hasContextToolbarProvider(const QString &providerId) const;
+  QStringList registeredContextToolbarProviderIds() const;
+  QWidget *pluginToolsHost() const { return m_pluginToolsHost; }
 
 signals:
   void linkageChannelSelected(paleo::workspace::LinkageChannel channel);
@@ -71,6 +90,8 @@ private:
                                     QWidget *parent);
   void syncEditCapsule();
   void syncChannelChrome();
+  int pluginToolbarIndex(const QString &providerId) const;
+  bool unregisterContextToolbarProviderByIndex(int idx, bool widgetAlive);
 
   QScrollArea *m_leftScroll = nullptr;
   QWidget *m_leftHost = nullptr;
@@ -93,6 +114,15 @@ private:
   QHBoxLayout *m_stratToolsLay = nullptr;
   QStackedWidget *m_viewToolsStack = nullptr;
   QHash<QString, QPointer<QWidget>> m_cachedViewTools;
+  QWidget *m_pluginToolsHost = nullptr;
+  QHBoxLayout *m_pluginToolsLay = nullptr;
+  struct PluginToolbarEntry {
+    QString providerId;
+    IContextToolbarProvider *provider = nullptr;
+    QPointer<QWidget> widget;
+  };
+  QList<PluginToolbarEntry> m_pluginToolbars;
+
   QToolButton *m_moreBtn = nullptr;
   QMenu *m_moreMenu = nullptr;
 

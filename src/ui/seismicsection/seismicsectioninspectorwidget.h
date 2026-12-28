@@ -24,7 +24,7 @@ namespace seismic {
 // 1. 剖面元信息（编号/名称/端标/平面显隐 + 定位/投影 3D/从层位刷新）
 // 2. 地层属性表（新增/删除）
 // 3. 当前选中的点位标注或区间标注就地编辑
-class PALEO_DOMAIN_UI_SEISMIC_EXPORT SeismicSectionInspectorWidget final : public QWidget {
+class SeismicSectionInspectorWidget final : public QWidget {
   Q_OBJECT
 public:
   explicit SeismicSectionInspectorWidget(

@@ -28,7 +28,7 @@ struct StratigraphyCorrViewHooks {
 
 // 地层对比视图（实现 IPaleoView，替代 kStratigraphyCorr 占位视图）。
 // 复用既有 StratigraphyPage；无 workflow 时展示诚实空态，避免空指针访问。
-class PALEO_DOMAIN_UI_WELLS_EXPORT StratigraphyCorrView final
+class StratigraphyCorrView final
     : public QWidget,
       public paleo::workspace::IPaleoView {
   Q_OBJECT
@@ -71,5 +71,5 @@ private:
   paleo::workspace::ViewStatusReadout m_statusReadout;
 };
 
-PALEO_DOMAIN_UI_WELLS_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>
+std::shared_ptr<paleo::workspace::IPaleoViewFactory>
 createStratigraphyCorrViewFactory(StratigraphyCorrViewHooks hooks = {});

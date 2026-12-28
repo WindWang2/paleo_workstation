@@ -501,7 +501,7 @@
         "paleo_ui_deps",
         "paleo_ui_edittools_obj",
         "paleo_ui_kit",
-        "paleo_ui_stratigraphy_obj",
+        "paleo_ui_stratigraphy_shared_obj",
         "paleo_ui_wellcomposite_obj",
         "paleo_ui_wellsection_obj"
       ]
@@ -542,7 +542,6 @@
         "paleo_workflow_results_obj",
         "paleo_workflow_seismic_obj",
         "paleo_workflow_session_obj",
-        "paleo_workflow_stratigraphy_obj",
         "paleo_workflow_tile_obj",
         "paleo_workflow_unitonnx_obj"
       ]
@@ -737,6 +736,26 @@
         "paleo_services_seismic_obj"
       ]
     },
+    "paleo_mapping_wiring_obj": {
+      "kind": "object",
+      "sources": [
+        "src/app/plugins/mappingfeatureplugin.cpp",
+        "src/app/plugins/mappingfeatureplugin.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_core_sdk",
+        "paleo_qgis_map",
+        "paleo_runtime",
+        "paleo_services_host",
+        "paleo_ui_data",
+        "paleo_ui_docking",
+        "paleo_ui_host",
+        "paleo_ui_kit",
+        "paleo_ui_mapping",
+        "paleo_workflow_mapping"
+      ]
+    },
     "paleo_plugin_ai_agent": {
       "kind": "plugin",
       "sources": [
@@ -768,26 +787,6 @@
         "paleo_ui_host",
         "paleo_ui_kit",
         "paleo_ui_preview"
-      ]
-    },
-    "paleo_plugin_mapping": {
-      "kind": "plugin",
-      "sources": [
-        "src/app/plugins/mappingfeatureplugin.cpp",
-        "src/app/plugins/mappingfeatureplugin.h"
-      ],
-      "links": [
-        "Qt6::Widgets",
-        "paleo_core_sdk",
-        "paleo_qgis_map",
-        "paleo_runtime",
-        "paleo_services_host",
-        "paleo_ui_data",
-        "paleo_ui_docking",
-        "paleo_ui_host",
-        "paleo_ui_kit",
-        "paleo_ui_mapping",
-        "paleo_workflow_mapping"
       ]
     },
     "paleo_plugin_onnx": {
@@ -825,6 +824,7 @@
         "paleo_ui_icons",
         "paleo_ui_kit",
         "paleo_ui_seismic",
+        "paleo_ui_seismic_sectionobj_obj",
         "paleo_workflow_seismic"
       ]
     },
@@ -835,13 +835,21 @@
         "src/app/plugins/stratigraphyfeatureplugin.h"
       ],
       "links": [
+        "Paleo::paleo_data_service",
+        "Paleo::paleo_stratigraphy_service",
+        "Qt6::Core",
         "Qt6::Widgets",
         "paleo_core_sdk",
+        "paleo_domain_services",
+        "paleo_domain_ui_wells",
+        "paleo_domain_workflow",
         "paleo_runtime",
         "paleo_services_host",
+        "paleo_services_stratigraphy_edit_obj",
         "paleo_ui_host",
         "paleo_ui_kit",
-        "paleo_workflow_stratigraphy"
+        "paleo_ui_stratigraphy_obj",
+        "paleo_workflow_stratigraphy_obj"
       ]
     },
     "paleo_plugin_vdb": {
@@ -1578,6 +1586,22 @@
         "paleo_store"
       ]
     },
+    "paleo_services_stratigraphy_edit_obj": {
+      "kind": "object",
+      "sources": [
+        "src/services/stratigraphyediting.cpp",
+        "src/services/stratigraphyediting.h",
+        "src/services/stratigraphyexport.cpp",
+        "src/services/stratigraphyexport.h"
+      ],
+      "links": [
+        "Qt6::Core",
+        "paleo_algorithms",
+        "paleo_domain",
+        "paleo_io",
+        "paleo_store"
+      ]
+    },
     "paleo_services_stratigraphy_obj": {
       "kind": "object",
       "sources": [
@@ -1585,10 +1609,6 @@
         "src/services/analysisunitcontext.h",
         "src/services/stratigraphicsubintervals.cpp",
         "src/services/stratigraphicsubintervals.h",
-        "src/services/stratigraphyediting.cpp",
-        "src/services/stratigraphyediting.h",
-        "src/services/stratigraphyexport.cpp",
-        "src/services/stratigraphyexport.h",
         "src/services/stratigraphymodel.cpp",
         "src/services/stratigraphymodel.h",
         "src/services/subintervalfactors.cpp",
@@ -2114,6 +2134,7 @@
         "src/ui/host/idatapagehost.h",
         "src/ui/host/ipaleoshellhost.h",
         "src/ui/host/ipaleoview.h",
+        "src/ui/host/iprojectsaveparticipant.h",
         "src/ui/host/shellhookregistry.cpp",
         "src/ui/host/shellhookregistry.h",
         "src/ui/host/viewregistry.cpp",
@@ -2484,18 +2505,10 @@
         "src/ui/seismicsection/seismicsectiondock_wells.cpp",
         "src/ui/seismicsection/seismicsectiondockwidget.cpp",
         "src/ui/seismicsection/seismicsectiondockwidget.h",
-        "src/ui/seismicsection/seismicsectioninspectorwidget.cpp",
-        "src/ui/seismicsection/seismicsectioninspectorwidget.h",
         "src/ui/seismicsection/seismicsectionobjectdialogs.cpp",
         "src/ui/seismicsection/seismicsectionobjectdialogs.h",
-        "src/ui/seismicsection/seismicsectionobjectdockwiring.cpp",
-        "src/ui/seismicsection/seismicsectionobjectdockwiring.h",
-        "src/ui/seismicsection/seismicsectionobjectpanel.cpp",
-        "src/ui/seismicsection/seismicsectionobjectpanel.h",
         "src/ui/seismicsection/seismicsectionoutlinecontroller.cpp",
         "src/ui/seismicsection/seismicsectionoutlinecontroller.h",
-        "src/ui/seismicsection/seismicsectionpresentationexport.cpp",
-        "src/ui/seismicsection/seismicsectionpresentationexport.h",
         "src/ui/seismicsection/seismicsectionview.cpp",
         "src/ui/seismicsection/seismicsectionview.h",
         "src/ui/seismicsection/timedepthalignmentdialog.cpp",
@@ -2516,6 +2529,31 @@
         "paleo_ui_shortcuts",
         "paleo_ui_theme",
         "paleo_workflow_mapping",
+        "paleo_workflow_seismic"
+      ]
+    },
+    "paleo_ui_seismic_sectionobj_obj": {
+      "kind": "object",
+      "sources": [
+        "src/ui/seismicsection/seismicsectioninspectorwidget.cpp",
+        "src/ui/seismicsection/seismicsectioninspectorwidget.h",
+        "src/ui/seismicsection/seismicsectionobjectdockwiring.cpp",
+        "src/ui/seismicsection/seismicsectionobjectdockwiring.h",
+        "src/ui/seismicsection/seismicsectionobjectpanel.cpp",
+        "src/ui/seismicsection/seismicsectionobjectpanel.h",
+        "src/ui/seismicsection/seismicsectionpresentationexport.cpp",
+        "src/ui/seismicsection/seismicsectionpresentationexport.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_domain",
+        "paleo_qgis_map",
+        "paleo_store",
+        "paleo_ui_data",
+        "paleo_ui_icons",
+        "paleo_ui_notify",
+        "paleo_ui_seismic",
+        "paleo_ui_theme",
         "paleo_workflow_seismic"
       ]
     },
@@ -2784,8 +2822,6 @@
     "paleo_ui_stratigraphy_obj": {
       "kind": "object",
       "sources": [
-        "src/ui/correlation/petrophyspanel.cpp",
-        "src/ui/correlation/petrophyspanel.h",
         "src/ui/pages/stratigraphypage.cpp",
         "src/ui/pages/stratigraphypage.h",
         "src/ui/pages/stratigraphypage_controls.cpp",
@@ -2803,9 +2839,6 @@
         "src/ui/sequenceframeworkcolumn.h",
         "src/ui/sequenceframeworkpanel.cpp",
         "src/ui/sequenceframeworkpanel.h",
-        "src/ui/subintervalselectorbar.cpp",
-        "src/ui/subintervalselectorbar.h",
-        "src/ui/subintervalselectorbar_wrap.cpp",
         "src/ui/workspace/stratigraphycorrview.cpp",
         "src/ui/workspace/stratigraphycorrview.h"
       ],
@@ -2820,7 +2853,28 @@
         "paleo_ui_notify",
         "paleo_ui_theme",
         "paleo_ui_wellsection_obj",
-        "paleo_workflow_stratigraphy"
+        "paleo_workflow_stratigraphy_obj"
+      ]
+    },
+    "paleo_ui_stratigraphy_shared_obj": {
+      "kind": "object",
+      "sources": [
+        "src/ui/correlation/petrophyspanel.cpp",
+        "src/ui/correlation/petrophyspanel.h",
+        "src/ui/subintervalselectorbar.cpp",
+        "src/ui/subintervalselectorbar.h",
+        "src/ui/subintervalselectorbar_wrap.cpp"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_domain",
+        "paleo_linkage",
+        "paleo_services_stratigraphy",
+        "paleo_store",
+        "paleo_ui_deps",
+        "paleo_ui_icons",
+        "paleo_ui_notify",
+        "paleo_ui_theme"
       ]
     },
     "paleo_ui_theme_obj": {
@@ -3686,6 +3740,7 @@
         "paleo_io",
         "paleo_services_preview",
         "paleo_services_stratigraphy",
+        "paleo_services_stratigraphy_edit_obj",
         "paleo_services_well",
         "paleo_store"
       ]

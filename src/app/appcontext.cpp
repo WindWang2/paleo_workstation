@@ -64,7 +64,6 @@
 #include "../workflow/surfacegridding.h" // #973 批2：网格化/面运算共享编排
 #include "../workflow/registration.h" // #973 批3：临时配准编排（组装根持有）
 #include "../workflow/realizationworkflow.h" // #973 批4：realization 集合编排（组装根持有）
-#include "../workflow/stratigraphyworkflow.h" // #973 stratigraphy 批：地层对比编排（组装根持有）
 #include "../workflow/folderimport.h" // #973 project-open 批：文件夹导入编排（组装根持有）
 #include "../workflow/projectopen.h" // #973 project-open 批：工程打开编排（组装根持有）
 #include "../workflow/datagraphworkflow.h" // #973 datagraph 批：资料图谱编排（组装根持有）
@@ -371,7 +370,6 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   m_validationWf->setTaskService(m_taskSvc); m_griddingWf = new SurfaceGriddingWorkflow(m_layerSvc, this); // #973 批2 共享编排
   m_registrationWf = new RegistrationWorkflow(m_import, m_layerSvc, this); // #973 批3：临时配准编排归组装根
   m_realizationWf = new RealizationWorkflow(this); m_realizationWf->setTaskService(m_taskSvc); // #973 批4：集合编排归组装根
-  m_stratigraphyWf = new StratigraphyWorkflow(m_taskSvc, this); // #973 stratigraphy 批：地层对比编排归组装根
   m_wellsitingWf = new WellSitingWorkflow(m_layerSvc, m_store, this); m_wellsitingWf->setTaskService(m_taskSvc); // PW-034
   m_wellsitingWf->setConstraintProvider([this]() -> QList<SitingConstraintGeometry> {
     QList<SitingConstraintGeometry> out;

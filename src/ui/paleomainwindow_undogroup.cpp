@@ -23,7 +23,6 @@
 #include "workspace/imagerefview.h"
 #include "workspace/map2dview.h"
 #include "workspace/officedocumentview.h"
-#include "workspace/stratigraphycorrview.h"
 #include "workspace/workspaceviewloaders.h"
 #include "wellcomposite/wellcompositeview.h"
 #include "wellcomposite/derivedsink.h"
@@ -49,7 +48,6 @@
 #include "ui/docking/dockhost.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "workflow/documentsession.h"
-#include "workflow/stratigraphyworkflow.h"
 #include "workflow/workspace/workspacesessionservice.h"
 #include "workspacedockdocuments.h"
 #include "workspacefocus.h"
@@ -131,7 +129,6 @@ struct WorkspaceFactoryRefs {
   seismic::SeismicTaskService *seismicTaskSvc = nullptr;
   seismic::Seismic3DViewPanel *seismic3dPanel = nullptr;
   PaleoTaskService *taskSvc = nullptr;
-  StratigraphyWorkflow *stratigraphy = nullptr;
   std::function<bool()> isReadOnly;
   std::function<void(WellComposite::WellCompositeView *)> onWellViewCreated;
   std::function<void(WellComposite::WellCompositePanel *, const paleo::workspace::DataItemRef &)> loadWellData;
@@ -237,12 +234,6 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   officeHooks.linkageHub = refs.hub;
   officeHooks.resolveDocument = std::move(refs.resolveDocument);
   (void)registry->registerFactory(createOfficeDocumentViewFactory(std::move(officeHooks)));
-
-  registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kStratigraphyCorr));
-  StratigraphyCorrViewHooks stratHooks;
-  stratHooks.workflow = refs.stratigraphy;
-  stratHooks.linkageHub = refs.hub;
-  (void)registry->registerFactory(createStratigraphyCorrViewFactory(std::move(stratHooks)));
 
   registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kFence));
   FenceViewHooks fenceHooks;
@@ -567,8 +558,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     refs.seismicTaskSvc = m_impl->m_seismicTaskSvc;
     refs.seismic3dPanel = m_impl->m_seismic3dPanel;
     refs.taskSvc = m_impl->m_taskSvc;
-    refs.stratigraphy = m_impl->m_stratigraphy;
-    refs.isReadOnly = [this] { return m_impl->m_isProjectReadOnly; };
+      refs.isReadOnly = [this] { return m_impl->m_isProjectReadOnly; };
     refs.onWellViewCreated = [this](WellComposite::WellCompositeView *view) {
       const QPointer<WellComposite::WellCompositeView> safeView(view);
       if (auto *hooks = shellHooks()) {

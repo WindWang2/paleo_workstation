@@ -8,7 +8,8 @@
 #include "paleomainwindow.h"
 #include "paleomainwindow_impl.h"
 #include "workspacefocus.h"
-#include "../workflow/stratigraphyworkflow.h"
+#include "host/ipaleoshellhost.h"
+#include "host/iprojectsaveparticipant.h"
 #include "paleomainwindow_internal.h"
 #include <cmath>
 #include "uienv_internal.h"
@@ -132,7 +133,7 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
   m_impl->m_layerSvc = layerSvc;
   m_impl->m_tools = tools;
   m_impl->m_selection = selection;
-  m_impl->m_stratigraphy = stratigraphy;
+  Q_UNUSED(stratigraphy);
   m_impl->m_referencePanelRegistry = new paleo::workbench::MappingReferencePanelRegistry(this);
   // 暗色翻案（DESIGN.md 决策日志 2026-09-28）：main() 落的浅色只是无用户
   // 设置时的缺省；窗口构造按 QSettings 显式钉一次（读取无副作用——写只
@@ -865,8 +866,14 @@ bool PaleoMainWindow::maybeSaveProjectChain(bool *wellSectionDiscard, QStringLis
   if (!resolveInterpretationEdits()) return false;
   if (!resolveWellSectionEdits(wellSectionDiscard)) return false;
   if (m_impl->m_shellHooks && !m_impl->m_shellHooks->runUnsavedGuards()) return false;
-  if(m_impl->m_stratigraphy&&m_impl->m_stratigraphy->isRunning()) {
-    PaleoNotify::warning(this,tr("地层对比仍在计算"),tr("请等待计算完成或取消计算后再关闭或切换工程。"));return false;
+  auto *stratSave = m_impl->m_shellHooks
+      ? static_cast<paleo::host::IProjectSaveParticipant *>(
+            m_impl->m_shellHooks->findUiBridgeRaw(
+                QString::fromLatin1(paleo::host::UiBridgeIds::kStratigraphySaveParticipant)))
+      : nullptr;
+  if (stratSave && stratSave->isBusy()) {
+    PaleoNotify::warning(this, stratSave->busyWarningTitle(), stratSave->busyWarningText());
+    return false;
   }
   // 没有打开工程文件时，QgsProject 仍可能被标脏（空工程、标题 [*]）。
   // 关窗和换工程直接放行，不弹保存/放弃。
@@ -875,7 +882,7 @@ bool PaleoMainWindow::maybeSaveProjectChain(bool *wellSectionDiscard, QStringLis
   if (!resolveDirtyLayerEdits(layerDiscard))
     return false;
   QgsProject *proj = m_impl->m_projectSvc->project();
-  if ((!proj || !proj->isDirty())&&(!m_impl->m_stratigraphy||!m_impl->m_stratigraphy->hasUnsavedChanges()))
+  if ((!proj || !proj->isDirty()) && (!stratSave || !stratSave->hasUnsavedChanges()))
     return true; // 不脏：直接放行
   if (isOffscreen() && !m_impl->m_projectSaveAsk)
     return true;
@@ -929,10 +936,17 @@ bool PaleoMainWindow::saveProjectThroughStore(PaleoProjectStore *store, QString 
     store = m_impl->m_projectStore;
   if (m_impl->m_isProjectReadOnly || m_impl->m_projectSvc->isReadOnly() || (store && store->isReadOnly()))
     return fail(tr("工程目录被另一个实例锁定——本实例只读，工程保存被拒绝"));
-  if(m_impl->m_stratigraphy&&m_impl->m_stratigraphy->isRunning())return fail(tr("地层对比仍在计算，请等待完成或取消计算"));
-  if(m_impl->m_stratigraphy&&m_impl->m_stratigraphy->hasUnsavedChanges()) {
-    m_impl->m_stratigraphy->save();
-    if(m_impl->m_stratigraphy->hasUnsavedChanges())return fail(tr("地层解释修订未能保存，工程保持打开；请查看地层对比中的错误提示。"));
+  auto *stratSave = m_impl->m_shellHooks
+      ? static_cast<paleo::host::IProjectSaveParticipant *>(
+            m_impl->m_shellHooks->findUiBridgeRaw(
+                QString::fromLatin1(paleo::host::UiBridgeIds::kStratigraphySaveParticipant)))
+      : nullptr;
+  if (stratSave && stratSave->isBusy())
+    return fail(tr("地层对比仍在计算，请等待完成或取消计算"));
+  if (stratSave && stratSave->hasUnsavedChanges()) {
+    QString saveErr;
+    if (!stratSave->savePendingChanges(&saveErr))
+      return fail(saveErr.isEmpty() ? tr("地层解释修订未能保存，工程保持打开；请查看地层对比中的错误提示。") : saveErr);
   }
   auto writeQgz = [this] {
     saveCanvasExtent(); // display state travels inside the .qgz

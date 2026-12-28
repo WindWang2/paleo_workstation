@@ -429,9 +429,6 @@ int main(int argc, char *argv[])
                    &window, &PaleoMainWindow::setProjectReadOnly);
   QObject::connect(&ctx, &AppContext::analysisResultsReady,
                    &window, &PaleoMainWindow::refreshSubIntervalProjectResults);
-  if (auto *stratigraphy = ctx.stratigraphyWf())
-    QObject::connect(stratigraphy, &StratigraphyWorkflow::classificationChanged,
-                     &ctx, &AppContext::refreshAnalysisResults);
   // A-W1（#974）/ #973：注入组装根共享的预览门面与任务服务——主窗、数据预览、剖面
   // dock、3D 浏览共用同一任务面与缓存，不再自建重复缓存与剖面两库（第二批）。
   window.setSharedServices(ctx.previewDoc(), ctx.seismicTaskSvc(), ctx.petroPhysSvc(),

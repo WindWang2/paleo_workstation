@@ -145,7 +145,7 @@ class PALEO_SHELL_EXPORT AppContext : public QObject
     RealizationWorkflow *realizationWf() const { return m_realizationWf; }
     // #973 stratigraphy 批：地层对比编排归组装根——主窗构造时显式注入，
     // 不再在视图 dock 组装段自建。旧路径同样是窗口期单例，提前持有行为守恒。
-    StratigraphyWorkflow *stratigraphyWf() const { return m_stratigraphyWf; }
+    StratigraphyWorkflow *stratigraphyWf() const { return nullptr; } // owned by paleo_plugin_stratigraphy
     // #973 project-open 批：工程打开/文件夹导入编排归组装根——主窗经注入取用，
     // 不再在首次使用点隐式自建。两对象构造均不读盘，工程上下文仍随信号重绑。
     FolderImportWorkflow *folderImportWf() const { return m_folderImportWf; }
@@ -212,7 +212,7 @@ class PALEO_SHELL_EXPORT AppContext : public QObject
     // 关闭当前工程（经 QgisProjectService::closeProject：aboutToClose → 清
     // 工程 → projectClosed → 释放锁/句柄）。
     void closeProject();
-    void refreshAnalysisResults();
+    Q_INVOKABLE void refreshAnalysisResults();
 
     // #152 锁冲突决策钩子（测试/嵌入方用）：返回 true = 只读打开，false =
     // 取消打开（当前工程保持不变）。未设置时 GUI 弹框询问、无头自动只读。
@@ -304,7 +304,6 @@ class PALEO_SHELL_EXPORT AppContext : public QObject
     class SurfaceGriddingWorkflow *m_griddingWf = nullptr; // #973 批2：网格化/面运算共享编排
     class RegistrationWorkflow *m_registrationWf = nullptr; // #973 批3：临时配准编排
     RealizationWorkflow *m_realizationWf = nullptr; // #973 批4：realization 集合编排
-    StratigraphyWorkflow *m_stratigraphyWf = nullptr; // #973 stratigraphy 批：地层对比编排
     FolderImportWorkflow *m_folderImportWf = nullptr; // #973 project-open 批：文件夹导入编排
     ProjectOpenWorkflow *m_projectOpenWf = nullptr; // #973 project-open 批：工程打开编排
     DataGraphWorkflow *m_dataGraphWf = nullptr; // #973 datagraph 批：资料图谱编排

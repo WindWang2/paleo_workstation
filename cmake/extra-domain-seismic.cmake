@@ -653,18 +653,52 @@ target_sources(paleo_qgis_map_obj PRIVATE
 target_sources(paleo_ui_seismic_obj PRIVATE
   src/ui/seismicsection/seismicsectionobjectdialogs.h
   src/ui/seismicsection/seismicsectionobjectdialogs.cpp
+  src/ui/seismicsection/seismicsectionoutlinecontroller.h
+  src/ui/seismicsection/seismicsectionoutlinecontroller.cpp
+  src/ui/seismicsection/seismicsectionview.h
+  src/ui/seismicsection/seismicsectionview.cpp
+)
+
+# PR-4.1: Plugin-internal seismic section-object dock/inspector/export UI owned by
+# paleo_plugin_seismic; tests link paleo_ui_seismic_sectionobj INTERFACE ($<TARGET_OBJECTS:...>).
+add_library(paleo_ui_seismic_sectionobj INTERFACE)
+add_library(paleo_ui_seismic_sectionobj_obj OBJECT
   src/ui/seismicsection/seismicsectionobjectdockwiring.h
   src/ui/seismicsection/seismicsectionobjectdockwiring.cpp
   src/ui/seismicsection/seismicsectioninspectorwidget.h
   src/ui/seismicsection/seismicsectioninspectorwidget.cpp
   src/ui/seismicsection/seismicsectionobjectpanel.h
   src/ui/seismicsection/seismicsectionobjectpanel.cpp
-  src/ui/seismicsection/seismicsectionoutlinecontroller.h
-  src/ui/seismicsection/seismicsectionoutlinecontroller.cpp
   src/ui/seismicsection/seismicsectionpresentationexport.h
   src/ui/seismicsection/seismicsectionpresentationexport.cpp
-  src/ui/seismicsection/seismicsectionview.h
-  src/ui/seismicsection/seismicsectionview.cpp
+)
+set_target_properties(paleo_ui_seismic_sectionobj_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_ui_seismic_sectionobj_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
+target_include_directories(paleo_ui_seismic_sectionobj_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_seismic_sectionobj_obj PUBLIC
+  paleo_ui_seismic
+  paleo_ui_data
+  paleo_qgis_map
+  paleo_workflow_seismic
+  paleo_ui_theme
+  paleo_ui_icons
+  paleo_ui_notify
+  paleo_store
+  paleo_domain
+  Qt6::Widgets
+)
+target_sources(paleo_ui_seismic_sectionobj INTERFACE $<TARGET_OBJECTS:paleo_ui_seismic_sectionobj_obj>)
+target_link_libraries(paleo_ui_seismic_sectionobj INTERFACE
+  paleo_ui_seismic
+  paleo_ui_data
+  paleo_qgis_map
+  paleo_workflow_seismic
+  paleo_ui_theme
+  paleo_ui_icons
+  paleo_ui_notify
+  paleo_store
+  paleo_domain
+  Qt6::Widgets
 )
 
 add_paleo_test(tst_seismicsectionobjectstore
@@ -674,7 +708,7 @@ add_paleo_test(tst_seismicsectionobjectstore
 
 
 add_paleo_test(tst_seismicsectionobjectui
-  LIBS paleo_ui_seismic paleo_ui_data paleo_qgis_map paleo_workflow_seismic paleo_store paleo_domain
+  LIBS paleo_ui_seismic_sectionobj paleo_ui_seismic paleo_ui_data paleo_qgis_map paleo_workflow_seismic paleo_store paleo_domain
   MODULE ui_seismic
 )
 

@@ -142,14 +142,12 @@ struct VdbExchangeWorkflow::UploadJob {
   QString receiverSoftware; // 直发目标软件的编号；空 = 常规回传
   QStringList receivers;
   QVector<UploadItem> items;
-  // 发出去之后不再改的两份清单：工程线程查“这一条是不是在途”“同一批是不是还在传”只读它们，
-  // 不碰传输线程正在改的 items。
-  QStringList transferIds;
-  QStringList dedupeKeys; // 排好序的“井|数据集|测井文件”
-  QHash<QString, UploadOutcome> outcomes; // transferId → 传输线程算出的进展与结局
-  qint64 key = kUnfiled;                  // 在 m_uploadJobs 里的键；对外就是作业号
-  qint64 engineJob = 0;                   // 当前引擎作业的号：提交阶段、轮询阶段各一个
-  bool polling = false;                   // 发出去的是轮询阶段
+  // 发出后不再修改的两份清单（供工程线程只读查询）。
+  QStringList transferIds, dedupeKeys;
+  QHash<QString, UploadOutcome> outcomes; // transferId → 传输线程进展与结局
+  qint64 key = kUnfiled, engineJob = 0;
+  bool polling = false;
+  VdbBatchProgressTracker batch;
 };
 
 // 把一条的进展或结局写进记录（工程线程）。文件号、字节数、摘要只在上传成功之后才有，所以非空才写；
@@ -448,12 +446,8 @@ qint64 VdbExchangeWorkflow::upload(const QVector<UploadItemInput> &items, const 
     record.wellbore = item.wellbore;
     record.workArea = item.workArea;
     if (item.typeCode == QLatin1String("VDB_1")) {
-      QString crs = input.crs.trimmed();
-      bool allDigits = !crs.isEmpty();
-      for (const QChar ch : crs)
-        if (!ch.isDigit()) { allDigits = false; break; }
-      if (allDigits) crs = QStringLiteral("EPSG:") + crs;
-      record.crs = !crs.isEmpty() ? crs : (item.source ? item.source->crs : QString());
+      const QString crs = normalizeVdbCrs(input.crs);
+      record.crs = !crs.isEmpty() ? crs : (item.source ? normalizeVdbCrs(item.source->crs) : QString());
     }
     item.crs = record.crs;
     record.resourceId = item.resourceId;
@@ -498,32 +492,33 @@ void VdbExchangeWorkflow::failUploadSetup(const std::shared_ptr<UploadJob> &job,
   if (!m_destroying) emit uploadFinished(0, results);
 }
 
-// 发一个上传作业，返回作业号。全部条目在发起时就失败了的话不开传输，直接收尾。
 qint64 VdbExchangeWorkflow::startUpload(const std::shared_ptr<UploadJob> &job) {
-  bool live = false, submit = false; // live=有可执行项；submit=有要上传或提交的条目
+  QVector<VdbBatchItemProgress> batchItems;
+  batchItems.reserve(job->items.size());
+  bool live = false, submit = false;
   for (const UploadItem &item : job->items) {
+    VdbBatchItemProgress row{item.transferId, item.resourceName.isEmpty() ? item.wellName : item.resourceName, item.typeCode};
+    if (!item.setupError.isEmpty()) { row.phase = VdbBatchPhase::Failed; row.detail = item.setupError; }
+    batchItems.append(row);
     if (!item.setupError.isEmpty()) continue;
-    // 已上传文件号/已受理日志号/暂存文件仍在的重试项无需重新生成出站文件（source 可空）。
     if (!item.source && item.fileId.isEmpty() && item.logIds.isEmpty() && !QFileInfo::exists(item.stagingPath)) continue;
     live = true;
     if (item.logIds.isEmpty()) submit = true;
   }
+  job->batch.init(VdbDirection::Upload, batchItems);
   const auto key = std::make_shared<qint64>(kUnfiled);
   const auto alive = QPointer<VdbExchangeWorkflow>(this);
-  if (job->task)
-    connect(job->task, &PaleoTask::cancelAsked, this, [this, alive, key] {
-      if (alive) cancel(*key);
-    });
+  if (job->task) connect(job->task, &PaleoTask::cancelAsked, this, [this, alive, key] { if (alive) cancel(*key); });
   qint64 id = 0;
   if (live) {
     m_uploadJobs.insert(kUnfiled, job);
     id = postUploadPhase(job, !submit, key);
     m_uploadJobs.remove(kUnfiled);
     if (id > 0) {
-      job->key = id;
-      *key = id;
+      job->key = id; *key = id;
+      job->batch.setJobId(id);
       m_uploadJobs.insert(id, job);
-      // 发出去的这一路上工程在关闭、或者任务已经被要求取消：补一次取消，别让传输跑完。
+      if (!m_destroying) emit uploadBatchProgress(job->batch.snapshot());
       if (m_closing || (job->task && job->task->cancelRequested())) cancel(id);
       return id;
     }
@@ -605,25 +600,35 @@ void VdbExchangeWorkflow::finishUploadJob(qint64 key, const QString &taskError) 
   const auto job = found.value();
   const auto results = uploadResults(job, QString());
   m_uploadJobs.erase(found);
+  const bool anyCancelled = std::any_of(results.cbegin(), results.cend(), [](const VdbUploadResult &r) {
+    return r.outcome == VdbUploadOutcome::Cancelled;
+  });
+  for (const auto &r : results) {
+    if (r.outcome == VdbUploadOutcome::Succeeded) job->batch.setPhase(r.transferId, VdbBatchPhase::Succeeded, {});
+    else if (r.outcome == VdbUploadOutcome::Failed) job->batch.setPhase(r.transferId, VdbBatchPhase::Failed, r.message);
+    else if (r.outcome == VdbUploadOutcome::NeedsReview) job->batch.setPhase(r.transferId, VdbBatchPhase::NeedsReview, r.message);
+    else if (r.outcome == VdbUploadOutcome::AwaitingResult) job->batch.setPhase(r.transferId, VdbBatchPhase::Converting, tr("已受理，待查询"));
+    else job->batch.setPhase(r.transferId, VdbBatchPhase::Cancelled, {});
+  }
   if (job->task && job->task->running()) job->task->finishExternal(taskError);
-  if (!m_destroying) emit uploadFinished(key, results);
+  if (!m_destroying) {
+    emit uploadBatchProgress(job->batch.snapshot(true, anyCancelled));
+    emit uploadFinished(key, results);
+  }
 }
 
-// 传输通道线程：查上传目录、生成暂存文件、查大小、逐条上传、校验、128 条一批提交。只碰 job 与
-// gateway；记录的改动经 outcomes 带回工程线程（continueUpload）统一落笔，途中只流式送回阶段进展。
 VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, VdbGateway &gateway,
                                         const VdbJobContext &context) {
-  const auto fail = [job](const QString &transferId, const QString &type, const QString &message,
-                          VdbTransferStage stage = VdbTransferStage::Failed) {
+  const auto fail = [this, job](const QString &transferId, const QString &type, const QString &message,
+                                VdbTransferStage stage = VdbTransferStage::Failed) {
     UploadOutcome &outcome = job->outcomes[transferId];
-    outcome.stage = stage;
-    outcome.errorType = type;
-    outcome.errorText = message;
+    outcome.stage = stage; outcome.errorType = type; outcome.errorText = message;
+    job->batch.setPhase(transferId, stage == VdbTransferStage::NeedsReview ? VdbBatchPhase::NeedsReview
+                                                                           : VdbBatchPhase::Failed, message);
+    publishOutcome(job, transferId);
   };
   const auto interrupted = [&context] { return context.cancelled && context.cancelled(); };
   const VdbError cancelled{VdbErrorKind::Cancelled, cancelledText()};
-  // 提交项的数据集编号与对象类型只认上传方向的目录：下载目录里的编号在提交接口上不算授权。有要上传
-  // 或要提交的条目才查；平台没授权就在这里停下，文件都不传。
   QVector<VdbDataset> datasets;
   bool submitting = false;
   const auto canProceed = [](const UploadItem &item) { return item.source || !item.fileId.isEmpty() || QFileInfo::exists(item.stagingPath); };
@@ -640,102 +645,78 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
     }
   }
   QHash<QString, int> positions;
+  QHash<QString, QString> crsCache;
   for (int index = 0; index < job->items.size(); ++index) positions.insert(job->items.at(index).transferId, index);
-  QStringList ready; // 有文件号、这一趟要提交的
+  QStringList ready;
   for (int index = 0; index < job->items.size(); ++index) {
     UploadItem &item = job->items[index];
-    if (!item.setupError.isEmpty() || !item.logIds.isEmpty()) continue; // 发起就失败的、平台已受理的（轮询阶段管）
+    if (!item.setupError.isEmpty() || !item.logIds.isEmpty()) continue;
     if (interrupted()) return cancelled;
-    if (!item.fileId.isEmpty()) { // 重试：文件已经在平台上，不重传（无需 source）
-      ready.append(item.transferId);
-      continue;
-    }
+    if (!item.fileId.isEmpty()) { ready.append(item.transferId); continue; }
     if (!item.source && !QFileInfo::exists(item.stagingPath)) {
       fail(item.transferId, QStringLiteral("Conversion"), text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "出站文件已不在，请从上传页重新添加")));
       continue;
     }
     const QString fileName = QFileInfo(item.stagingPath).fileName();
-    context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "上传 %1")).arg(fileName), index + 1,
-                     job->items.size());
+    context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "上传 %1")).arg(fileName), index + 1, job->items.size());
     if (!QFileInfo::exists(item.stagingPath)) {
       if (!item.source) {
-        fail(item.transferId, QStringLiteral("Conversion"),
-             text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "出站文件已不在，请从上传页重新添加")));
+        fail(item.transferId, QStringLiteral("Conversion"), text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "出站文件已不在，请从上传页重新添加")));
         continue;
       }
       const paleo::VoidResult written = writeOutbound(*item.source, item.stagingPath);
-      if (!written) {
-        fail(item.transferId, QStringLiteral("Conversion"), written.message());
-        continue;
-      }
+      if (!written) { fail(item.transferId, QStringLiteral("Conversion"), written.message()); continue; }
     }
     const qint64 bytes = QFileInfo(item.stagingPath).size();
     if (bytes >= kOrdinaryUploadLimit) {
-      fail(item.transferId, QStringLiteral("Limit"),
-           text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "一期不支持超过 4 GB 的文件：%1")).arg(fileName));
+      fail(item.transferId, QStringLiteral("Limit"), text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "一期不支持超过 4 GB 的文件：%1")).arg(fileName));
       continue;
     }
     UploadOutcome &progress = job->outcomes[item.transferId];
     progress.bytes = bytes;
     progress.sha256 = paleo::managedpath::sha256FileHex(item.stagingPath);
     progress.stage = VdbTransferStage::Uploading;
-    publishOutcome(job, item.transferId); // 记录页在上传途中就看到“上传中”和文件大小
+    job->batch.setTransferBytes(item.transferId, 0, bytes);
+    job->batch.setPhase(item.transferId, VdbBatchPhase::Transferring, {});
+    publishOutcome(job, item.transferId);
     error = uploadFile(gateway, item.stagingPath, fileName, &item.fileId);
-    // 上传在途被打断：这一条没传上去。引擎把“请求已发出后取消”也报成已取消——上传可以重做，没有副作用。
     if (error.kind == VdbErrorKind::Cancelled) return cancelled;
-    if (error.has()) {
-      fail(item.transferId, vdbErrorTypeName(error.kind), error.message);
-      continue;
-    }
+    if (error.has()) { fail(item.transferId, vdbErrorTypeName(error.kind), error.message); continue; }
     progress.fileId = item.fileId;
     progress.stage = VdbTransferStage::UploadedAwaitingSubmit;
-    publishOutcome(job, item.transferId); // 文件号先落记录，再做提交：重试时据此不重传
+    job->batch.setTransferBytes(item.transferId, bytes, bytes);
+    job->batch.setPhase(item.transferId, VdbBatchPhase::Submitting, {});
+    publishOutcome(job, item.transferId);
     ready.append(item.transferId);
   }
   for (int start = 0; start < ready.size(); start += kSubmitBatch) {
     if (interrupted()) return cancelled;
     const int end = qMin(start + kSubmitBatch, ready.size());
-    QVector<VdbUploadItem> wire;
-    QVector<int> batch;
+    QVector<VdbUploadItem> wire; QVector<int> batch;
     for (int n = start; n < end; ++n) {
       const int index = positions.value(ready.at(n));
       UploadItem &item = job->items[index];
-      QString bot;
-      QString typeId = item.typeId;
+      QString bot, typeId = item.typeId;
       for (const VdbDataset &dataset : datasets) {
         if (dataset.typeCode != item.typeCode) continue;
-        if (!item.objectType.isEmpty() &&
-            (dataset.bot == item.objectType || dataset.bots.contains(item.objectType))) {
-          bot = item.objectType;
-          typeId = dataset.typeId;
-          break;
+        if (!item.objectType.isEmpty() && (dataset.bot == item.objectType || dataset.bots.contains(item.objectType))) {
+          bot = item.objectType; typeId = dataset.typeId; break;
         }
-        // 对象类型取这个数据集授权的：井优先，只授权了井筒才用井筒。编号跟着选中的那一行。
-        if (bot.isEmpty() || (isWellbore(bot) && !isWellbore(dataset.bot))) {
-          bot = dataset.bot;
-          typeId = dataset.typeId;
-        }
+        if (bot.isEmpty() || (isWellbore(bot) && !isWellbore(dataset.bot))) { bot = dataset.bot; typeId = dataset.typeId; }
       }
       if (typeId.isEmpty() || bot.isEmpty()) {
-        fail(item.transferId, QStringLiteral("Permission"),
-             text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "平台没有授权上传 %1")).arg(item.typeCode));
+        fail(item.transferId, QStringLiteral("Permission"), text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "平台没有授权上传 %1")).arg(item.typeCode));
         continue;
       }
       item.typeId = typeId;
       VdbUploadItem resource;
-      resource.bo = item.objectName;
-      resource.bot = bot;
-      resource.resourceId = item.resourceId;
-      resource.resourceName = item.resourceName;
-      resource.typeId = typeId;
-      resource.fileIds = {item.fileId};
-      resource.workArea = item.workArea;
-      resource.epObject = item.objectName;
-      resource.epObjectType = bot;
+      resource.bo = item.objectName; resource.bot = bot; resource.resourceId = item.resourceId;
+      resource.resourceName = item.resourceName; resource.typeId = typeId; resource.fileIds = {item.fileId};
+      resource.workArea = item.workArea; resource.epObject = item.objectName; resource.epObjectType = bot;
       resource.description = item.description;
-      resource.crs = item.crs;
-      wire.append(resource);
-      batch.append(index);
+      if (item.typeCode == QLatin1String("VDB_1") && !item.crs.isEmpty())
+        resource.crs = resolveWireCrs(gateway, item.crs, &crsCache);
+      wire.append(resource); batch.append(index);
     }
     if (wire.isEmpty()) continue;
     const auto failBatch = [&](const VdbError &failure, VdbTransferStage stage) {
@@ -744,37 +725,21 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
     const QString effectiveSoftware = job->receivers.isEmpty() ? QString() : job->receiverSoftware;
     error = validateSubmission(gateway, wire, job->receivers, effectiveSoftware);
     if (error.kind == VdbErrorKind::Cancelled) return cancelled;
-    if (error.has()) {
-      failBatch(error, VdbTransferStage::Failed); // 平台没受理：改了再提交，文件不用重传
-      continue;
-    }
+    if (error.has()) { failBatch(error, VdbTransferStage::Failed); continue; }
     QStringList logs;
     error = submitUpload(gateway, wire, job->receivers, effectiveSoftware, &logs);
-    // 平台可能已经收到——应答丢了，或提交在途时被取消（引擎在这种情况下报的也是“结果未知”）：不重发，
-    // 交给用户在平台侧核对（设计 §7）。
-    if (error.kind == VdbErrorKind::SubmissionUnknown) {
-      failBatch(error, VdbTransferStage::NeedsReview);
-      continue;
-    }
+    if (error.kind == VdbErrorKind::SubmissionUnknown) { failBatch(error, VdbTransferStage::NeedsReview); continue; }
     if (error.kind == VdbErrorKind::Cancelled) return cancelled;
-    if (error.has()) {
-      failBatch(error, VdbTransferStage::Failed);
-      continue;
-    }
+    if (error.has()) { failBatch(error, VdbTransferStage::Failed); continue; }
     for (const int index : batch) {
       UploadItem &item = job->items[index];
       UploadOutcome &outcome = job->outcomes[item.transferId];
-      outcome.stage = VdbTransferStage::Submitting;
-      outcome.typeId = item.typeId;
-      // 平台不按条目顺序返回日志号：一批有多条就对不上号，先整批记着，轮询带回资源号再各归各。
-      item.logIds = logs;
-      outcome.logIds = logs;
-      if (logs.size() == 1) {
-        item.logIds = {logs.first()};
-        outcome.logIds.clear();
-        outcome.conversionLogId = logs.first();
-      }
+      outcome.stage = VdbTransferStage::Submitting; outcome.typeId = item.typeId;
+      item.logIds = logs; outcome.logIds = logs;
+      if (logs.size() == 1) { item.logIds = {logs.first()}; outcome.logIds.clear(); outcome.conversionLogId = logs.first(); }
+      job->batch.setPhase(item.transferId, VdbBatchPhase::Converting, {});
     }
+    publishOutcome(job, job->items.at(batch.last()).transferId);
   }
   return {};
 }
@@ -839,28 +804,38 @@ VdbError VdbExchangeWorkflow::pollUpload(const std::shared_ptr<UploadJob> &job, 
           outcome.errorText = status.errorMessage.isEmpty()
                                   ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "平台转换失败"))
                                   : status.errorMessage;
+          job->batch.setPhase(item.transferId, VdbBatchPhase::Failed, outcome.errorText);
         } else if (status.state == VdbExchangeState::Success) {
           outcome.stage = VdbTransferStage::UploadSucceeded;
-          outcome.clearStaging = true; // 成功后出站暂存文件清除（设计 §5.4-11）
+          outcome.clearStaging = true;
+          job->batch.setPhase(item.transferId, VdbBatchPhase::Succeeded, {});
         } else {
           outcome.stage = VdbTransferStage::ConvertingUpload;
+          job->batch.setPhase(item.transferId, VdbBatchPhase::Converting, {});
           publishOutcome(job, item.transferId);
         }
       }
     }
+    const auto alive = QPointer<VdbExchangeWorkflow>(this);
+    const VdbBatchProgressSnapshot snap = job->batch.snapshot();
+    QMetaObject::invokeMethod(this, [self = alive, job, snap] {
+      if (self && self->m_projectGeneration == job->generation && !self->m_destroying)
+        emit self->uploadBatchProgress(snap);
+    }, Qt::QueuedConnection);
     delayMs = delayMs == 0 ? 1000 : qMin(delayMs * 2, 30000);
   }
 }
 
-// 把一条的进展从传输线程排到工程线程落笔：进展在调用线程上先拷下来，工程线程执行时不再碰 job。
 void VdbExchangeWorkflow::publishOutcome(const std::shared_ptr<UploadJob> &job, const QString &transferId) {
   const auto alive = QPointer<VdbExchangeWorkflow>(this);
   const UploadOutcome outcome = job->outcomes.value(transferId);
-  QMetaObject::invokeMethod(this, [self = alive, job, transferId, outcome] {
-    // 换了工程、存储关了、作业已经收尾：这条进展没有可落的记录。
+  const VdbBatchProgressSnapshot snap = job->batch.snapshot();
+  QMetaObject::invokeMethod(this, [self = alive, job, transferId, outcome, snap] {
     if (self && self->m_projectGeneration == job->generation && self->m_store && self->m_store->isOpen() &&
-        self->m_uploadJobs.contains(job->key))
+        self->m_uploadJobs.contains(job->key)) {
       self->applyOutcome(transferId, outcome);
+      if (!self->m_destroying) emit self->uploadBatchProgress(snap);
+    }
   }, Qt::QueuedConnection);
 }
 

@@ -36,7 +36,12 @@ public:
   std::function<VdbError(int n)> onStatus;
   QSet<QString> oversizedWells;                // 这些井的出站文件写成 4,000,000,000 字节
   std::optional<VdbExchangeWorkflow::OutboundSource> anySource; // 非空：出站内容一律用它
+  QString fakeWireWkt;                         // 非空：resolveWireCrs 对 EPSG:32650 返回该 WKT1
 protected:
+  QString resolveWireCrs(VdbGateway &gw, const QString &crs, QHash<QString, QString> *cache) override {
+    if (!fakeWireWkt.isEmpty() && crs == QLatin1String("EPSG:32650")) return fakeWireWkt;
+    return FakeWorkflow::resolveWireCrs(gw, crs, cache);
+  }
   VdbError uploadFile(VdbGateway &, const QString &path, const QString &, QString *fileId) override {
     ++uploadCalls;
     const VdbError error = onUpload ? onUpload(uploadCalls, path) : VdbError{};
@@ -1084,9 +1089,12 @@ void TestVdbExchangeWorkflowUpload::videoParityPrepareAllPreviewUploadsAndMetada
   QVERIFY(previews.at(2).ok);
 
   // Submitting with receiverSoftware non-empty but empty receivers MUST clear relatedSoftwareId
+  h.workflow.fakeWireWkt = QStringLiteral("PROJCS[\"WGS 84 / UTM zone 50N\",AUTHORITY[\"EPSG\",\"32650\"]]");
+  QSignalSpy batchSpy(&h.workflow, &VdbExchangeWorkflow::uploadBatchProgress);
   QSignalSpy finished(&h.workflow, &VdbExchangeWorkflow::uploadFinished);
   QVERIFY(h.workflow.upload({edited.at(0), edited.at(1)}, QStringLiteral("sim-receiver"), {}, true) > 0);
   QTRY_COMPARE(finished.size(), 1);
+  QVERIFY(!batchSpy.isEmpty());
   QCOMPARE(h.workflow.lastSubmittedSoftware, QString());
   QCOMPARE(h.workflow.submitted.size(), 2);
   QCOMPARE(h.workflow.submitted.at(0).resourceName, QStringLiteral("Custom Head"));
@@ -1095,6 +1103,16 @@ void TestVdbExchangeWorkflowUpload::videoParityPrepareAllPreviewUploadsAndMetada
   QCOMPARE(h.workflow.submitted.at(1).epObjectType, QStringLiteral("wellbore"));
   QCOMPARE(h.workflow.submitted.at(1).bot, QStringLiteral("wellbore"));
   QCOMPARE(h.workflow.submitted.at(1).crs, QString());
+
+  // input.crs 留空：自动上传工程 CRS，并经 resolveWireCrs 转为 WKT1；批量进度快照标记 finished
+  auto autoItem = prepAll.items.at(0);
+  autoItem.crs.clear();
+  batchSpy.clear();
+  const auto autoRes = runUpload(h.workflow, {autoItem});
+  QCOMPARE(autoRes.size(), 1);
+  QCOMPARE(autoRes.first().outcome, VdbUploadOutcome::Succeeded);
+  QCOMPARE(h.workflow.submitted.last().crs, h.workflow.fakeWireWkt);
+  QVERIFY(!batchSpy.isEmpty());
 }
 
 PALEO_QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowUpload)

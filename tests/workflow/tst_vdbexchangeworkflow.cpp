@@ -31,6 +31,7 @@ private slots:
   void importGuardPreventsCrossProjectCommit();
   void targetCrsConvertsARowThatDeclaresItsOwnCoordinateSystem();
   void targetCrsWithoutAnySourceCrsFailsInsteadOfPassingThrough();
+  void autoProjectCrsTransformsDownloadAndResolvesWireWkt();
   void downloadProgressAndPreviewDownloads();
 };
 void TestVdbExchangeWorkflow::downloadImportsFiveDatasets() {
@@ -557,6 +558,57 @@ void TestVdbExchangeWorkflow::targetCrsWithoutAnySourceCrsFailsInsteadOfPassingT
   QCOMPARE(transfer->errorType, QString("Conversion"));
   QVERIFY(results.front().message.contains(QStringLiteral("坐标系")));
   QVERIFY(h.facade.wells().isEmpty());
+}
+
+void TestVdbExchangeWorkflow::autoProjectCrsTransformsDownloadAndResolvesWireWkt() {
+  struct AutoCrsFake : public FakeWorkflow {
+    using FakeWorkflow::FakeWorkflow;
+    QString resolvedWkt;
+    QString resolveWireCrs(VdbGateway &, const QString &crs, QHash<QString, QString> *) override {
+      if (crs == QLatin1String("EPSG:4326")) {
+        resolvedWkt = QStringLiteral("GEOGCS[\"WGS 84\",AUTHORITY[\"EPSG\",\"4326\"]]");
+        return resolvedWkt;
+      }
+      return crs;
+    }
+  };
+  BasicHarness<AutoCrsFake> h;
+  h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:4326"));
+  h.workflow.captureImport = true;
+  auto head = wire("VDB_1", "A1").first();
+  head.set("Horizontal_coordinate_system", VdbWireValue::fromString("32650"));
+  h.workflow.records.insert("r1", {head});
+  QSignalSpy batchSpy(&h.workflow, &VdbExchangeWorkflow::downloadBatchProgress);
+  VdbDownloadRequest req; // 故意留空 req.crs：由工程 CRS 自动驱动
+  req.resources = {resource("r1", "VDB_1")};
+  QSignalSpy finished(&h.workflow, &VdbExchangeWorkflow::downloadFinished);
+  QVERIFY(h.workflow.downloadAndImport(req) > 0);
+  QTRY_VERIFY(h.workflow.capturedImportDone);
+  QCOMPARE(h.workflow.lastRequestedCrs, h.workflow.resolvedWkt);
+  QVERIFY(!batchSpy.isEmpty());
+  QString table;
+  for (const QString &path : h.workflow.capturedPaths)
+    if (path.endsWith(QStringLiteral(".dat"))) table = path;
+  QVERIFY(!table.isEmpty());
+  QFile file(table);
+  QVERIFY(file.open(QIODevice::ReadOnly));
+  const QStringList cells =
+      QString::fromUtf8(file.readAll()).split(QLatin1Char('\n')).first().split(QLatin1Char('\t'));
+  QVERIFY(cells.size() >= 3);
+  QVERIFY2(std::abs(cells[1].toDouble() - 117.0) < 0.0001, qPrintable(cells.join(QLatin1Char('|'))));
+  QVERIFY(cells[2].toDouble() > 36.5 && cells[2].toDouble() < 37.5);
+  h.workflow.capturedImportDone({}, QString(), false);
+  QTRY_COMPARE(finished.size(), 1);
+  // 工程有 CRS，但返回数据没有任何来源 CRS → fail-closed 拒收
+  h.workflow.captureImport = false;
+  auto noCrsHead = wire("VDB_1", "B2").first();
+  h.workflow.records.insert("r2", {noCrsHead});
+  VdbDownloadRequest missingSrc;
+  missingSrc.resources = {resource("r2", "VDB_1")};
+  const auto failed = run(h.workflow, missingSrc);
+  QCOMPARE(failed.size(), 1);
+  QCOMPARE(failed.first().outcome, VdbDownloadOutcome::Failed);
+  QCOMPARE(failed.first().errorType, QStringLiteral("Conversion"));
 }
 
 void TestVdbExchangeWorkflow::downloadProgressAndPreviewDownloads() {

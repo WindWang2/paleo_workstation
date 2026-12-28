@@ -1002,7 +1002,8 @@ private slots:
     paleo::vdb::test::Simulator::requireAvailable();
     if (QTest::currentTestFailed()) return; // 模拟器缺失：QFAIL 只从那个静态函数返回
     paleo::vdb::test::Simulator simulator;
-    QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
+    QVERIFY2(simulator.start({QStringLiteral("--crs-parameters"), QStringLiteral("body")}),
+             qPrintable(simulator.failure()));
     // 自己的工程目录：传输记录存在工程里，而前面的用例已经往它们的工程里写过记录。
     QDir dir(m_dir.filePath(QStringLiteral("simulator")));
     QVERIFY(dir.mkpath("."));
@@ -1101,7 +1102,8 @@ private slots:
     paleo::vdb::test::Simulator::requireAvailable();
     if (QTest::currentTestFailed()) return;
     paleo::vdb::test::Simulator simulator;
-    QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
+    QVERIFY2(simulator.start({QStringLiteral("--crs-parameters"), QStringLiteral("body")}),
+             qPrintable(simulator.failure()));
     forgetSimulator(); // 上一个用例记下的筛选不带到这一个来
     QDir dir(m_dir.filePath(QStringLiteral("inflight")));
     QVERIFY(dir.mkpath("."));
@@ -1145,7 +1147,8 @@ private slots:
     paleo::vdb::test::Simulator::requireAvailable();
     if (QTest::currentTestFailed()) return;
     paleo::vdb::test::Simulator simulator;
-    QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
+    QVERIFY2(simulator.start({QStringLiteral("--crs-parameters"), QStringLiteral("body")}),
+             qPrintable(simulator.failure()));
     forgetSimulator(); // 上一个用例记下的筛选不带到这一个来
     auto *wf = workflow();
     auto *page = uploadPage();
@@ -1303,7 +1306,9 @@ private slots:
     paleo::vdb::test::Simulator::requireAvailable();
     if (QTest::currentTestFailed()) return;
     paleo::vdb::test::Simulator simulator;
-    QVERIFY2(simulator.start({"--lose-first-submit-reply"}), qPrintable(simulator.failure()));
+    QVERIFY2(simulator.start({QStringLiteral("--lose-first-submit-reply"),
+                              QStringLiteral("--crs-parameters"), QStringLiteral("body")}),
+             qPrintable(simulator.failure()));
     forgetSimulator();
     auto *wf = workflow();
     auto *page = uploadPage();
@@ -1384,7 +1389,8 @@ private slots:
     paleo::vdb::test::Simulator::requireAvailable();
     if (QTest::currentTestFailed()) return;
     paleo::vdb::test::Simulator simulator;
-    QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
+    QVERIFY2(simulator.start({QStringLiteral("--crs-parameters"), QStringLiteral("body")}),
+             qPrintable(simulator.failure()));
     forgetSimulator();
     auto *page = uploadPage();
     auto *tasks = m_ctx->taskSvc();

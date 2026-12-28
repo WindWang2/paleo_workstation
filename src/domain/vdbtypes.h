@@ -11,10 +11,15 @@
 // 引擎自己的结构（paleo_data/*）只在 services/vdbgateway.cpp 里出现一次，出来就是这里的样子。
 namespace paleo::vdb {
 
+// 平台默认软件标识（VDB V2.8 §4.1 getTicket）：岩相古地理 PaleoLithofacies 1.0.0。
+inline constexpr const char *kDefaultSoftware = "PaleoLithofacies";
+inline constexpr const char *kDefaultSoftwareVersion = "1.0.0";
+inline constexpr const char *kDefaultSoftwareDisplayName = "岩相古地理";
+
 // 连接设置。不含任何凭据：取票由本机代理完成，证书只记路径。
 struct VdbConnectionSettings {
-  QString software;            // 平台登记的软件代码
-  QString softwareVersion;     // 平台登记的软件版本
+  QString software = QString::fromLatin1(kDefaultSoftware);               // 平台登记的软件代码
+  QString softwareVersion = QString::fromLatin1(kDefaultSoftwareVersion); // 平台登记的软件版本
   QString baseUrl;             // 平台入口，例如 http://127.0.0.1:19877/vdb
   QString trustAnchorFile;     // HTTPS 根证书（自签名）PEM
   QString intermediateCaFile;  // 现场下级 CA 的 PEM；为空表示只认根证书

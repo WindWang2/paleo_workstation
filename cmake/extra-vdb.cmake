@@ -71,6 +71,8 @@ add_paleo_test(tst_vdbwellrecords LIBS paleo_io paleo_services_vdb MODULE io)
 # PR-D Task 2：上传编排在同库的两个文件里（_prefill 读工程、_upload 作业引擎），编排类不拆。
 add_library(paleo_workflow_vdb INTERFACE)
 add_library(paleo_workflow_vdb_obj OBJECT
+  src/workflow/vdbbatchprogress.h
+  src/workflow/vdbbatchprogress.cpp
   src/workflow/vdbexchangeworkflow.h
   src/workflow/vdbexchangeworkflow.cpp
   src/workflow/vdbexchangeworkflow_catalog.cpp
@@ -130,6 +132,8 @@ add_paleo_test_batch(tst_vdbexchangeworkflow_batch
 # PR-C Task 5：VDB 视图独立子库；测试只链它，不把主窗 paleo_ui 拉进链接闭包。
 add_library(paleo_ui_vdb INTERFACE)
 add_library(paleo_ui_vdb_obj OBJECT
+  src/ui/vdb/vdbbatchprogressdialog.h
+  src/ui/vdb/vdbbatchprogressdialog.cpp
   src/ui/vdb/vdbdatasettree.h
   src/ui/vdb/vdbdatasettree.cpp
   src/ui/vdb/vdberrortext.h

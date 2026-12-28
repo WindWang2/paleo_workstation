@@ -513,11 +513,21 @@ paleo::VoidResult wellHeadTable(const QVector<WellHeadRow> &rows, const QString 
     return paleo::VoidResult::ok(paleo::Unit{});
   }
   QVector<WellHeadRow> converted = rows;
+  const auto normalizeCrs = [](const QString &raw) {
+    const QString trimmed = raw.trimmed();
+    if (trimmed.isEmpty()) return QString();
+    bool digits = true;
+    for (const QChar c : trimmed)
+      if (!c.isDigit()) { digits = false; break; }
+    return digits ? QStringLiteral("EPSG:") + trimmed : trimmed;
+  };
+  const QString normSource = normalizeCrs(source);
+  const QString normDest = normalizeCrs(destination);
   for (int i = 0; i < converted.size(); ++i) {
     WellHeadRow &row = converted[i];
-    QString rowSource = row.coordinateSystem;
+    QString rowSource = normalizeCrs(row.coordinateSystem);
     if (rowSource.isEmpty() && row.geographic) rowSource = QStringLiteral("EPSG:4326");
-    if (rowSource.isEmpty()) rowSource = source;
+    if (rowSource.isEmpty()) rowSource = normSource;
     if (rowSource.isEmpty())
       return tableError(QStringLiteral("vdb_transform_failed"),
                         QStringLiteral("井 %1 没有声明坐标系，无法换算到工程坐标系；可以改选“沿用来源”")
@@ -529,7 +539,7 @@ paleo::VoidResult wellHeadTable(const QVector<WellHeadRow> &rows, const QString 
     head.y = row.y;
     QString projectionError;
     QVector<WellHeadRecord> heads{head};
-    if (!projectWellCoordinates(&heads, rowSource, destination, &projectionError))
+    if (!projectWellCoordinates(&heads, rowSource, normDest, &projectionError))
       return tableError(QStringLiteral("vdb_transform_failed"), projectionError, row.name);
     row.x = heads.front().x;
     row.y = heads.front().y;
@@ -540,7 +550,7 @@ paleo::VoidResult wellHeadTable(const QVector<WellHeadRow> &rows, const QString 
       bottom.x = row.bottomX;
       bottom.y = row.bottomY;
       QVector<WellHeadRecord> bottoms{bottom};
-      if (!projectWellCoordinates(&bottoms, rowSource, destination, &projectionError))
+      if (!projectWellCoordinates(&bottoms, rowSource, normDest, &projectionError))
         return tableError(QStringLiteral("vdb_transform_failed"), projectionError, row.name);
       row.bottomX = bottoms.front().x;
       row.bottomY = bottoms.front().y;

@@ -25,7 +25,8 @@ QString vdbFormatCrsChoice(const VdbCrs &crs);
 QString vdbNormalizeCrsCode(const QString &raw);
 
 void populateVdbDatasetTree(QTreeWidget *tree, const QVector<VdbDataset> &datasets, bool defaultChecked,
-                            const QSet<QString> &supportedCodes = {});
+                            const QSet<QString> &supportedCodes = {},
+                            const QSet<QString> &defaultCheckedCodes = {});
 QStringList checkedVdbDatasetIds(const QTreeWidget *tree);
 QStringList checkedVdbDatasetCodes(const QTreeWidget *tree);
 QVector<VdbDataset> checkedVdbDatasets(const QTreeWidget *tree, const QVector<VdbDataset> &allDatasets);

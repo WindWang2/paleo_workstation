@@ -1,7 +1,7 @@
 // 层：视图
 #include "faultsurfacerenderer.h"
 
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "seismic3dcolormap.h"
 
 #include <QFont>

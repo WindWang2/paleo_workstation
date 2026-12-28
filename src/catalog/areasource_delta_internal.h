@@ -1,6 +1,7 @@
 // 层：数据
 #pragma once
 #include "areasourceprojection.h"
+#include "datacatalog.h"
 #include <QHash>
 #include <QPointer>
 #include <paleo_data/model_changes.h>

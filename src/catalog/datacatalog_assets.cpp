@@ -36,8 +36,8 @@ paleo::VoidResult DataCatalog::addAssetResult(const CatalogAsset &a)
       m_assetSeq = qMax(m_assetSeq, n);
   }
   m_assets.append(a);
-  m_idx.assetAdded(m_assets.size() - 1, a.id, a.type); // D5.2
-  m_idx.assetMetadataChanged(m_assets.size() - 1, a);
+  m_idx->assetAdded(m_assets.size() - 1, a.id, a.type); // D5.2
+  m_idx->assetMetadataChanged(m_assets.size() - 1, a);
   m_dirtyAssets.insert(a.id);
   QString saveError;
   if (save(&saveError))
@@ -49,7 +49,7 @@ paleo::VoidResult DataCatalog::addAssetResult(const CatalogAsset &a)
     return paleo::catalog_detail::catalogOk();
   }
   m_assets.removeLast();
-  m_idx.rebuild(m_entities, m_assets, m_versions, m_links);
+  m_idx->rebuild(m_entities, m_assets, m_versions, m_links);
   return saveWriteFailure(saveError, context);
 }
 
@@ -64,7 +64,7 @@ CatalogAsset DataCatalog::assetById(const QString &id) const
 {
   if (!noteRead("assetById"))
     return {};
-  const int row = m_idx.assetRow(id); // D5.1 O(1)
+  const int row = m_idx->assetRow(id); // D5.1 O(1)
   return row >= 0 ? m_assets.at(row) : CatalogAsset();
 }
 
@@ -135,9 +135,9 @@ paleo::VoidResult DataCatalog::removeAssetsResult(const QStringList &assetIds)
               .arg(v.id, retained.first()),
           failureContext);
     }
-    for (const QString &cid : m_idx.childVersionIds(v.id))
+    for (const QString &cid : m_idx->childVersionIds(v.id))
     {
-      const int row = m_idx.versionRow(cid);
+      const int row = m_idx->versionRow(cid);
       if (row < 0 || selected.contains(m_versions.at(row).assetId))
         continue;
       failureContext.insert(QStringLiteral("childVersionId"), cid);
@@ -156,7 +156,7 @@ paleo::VoidResult DataCatalog::removeAssetsResult(const QStringList &assetIds)
   const QVector<CatalogAsset> prevAssets = m_assets;
   const QVector<CatalogVersion> prevVersions = m_versions;
   const QVector<EntityAssetLink> prevLinks = m_links;
-  const CatalogIndex prevIdx = m_idx;
+  const CatalogIndex prevIdx = *m_idx;
   const bool prevLinksFullRewrite = m_linksFullRewrite;
   // Compact once: interleaved bulk removals must not repeatedly shift tails.
   m_links.erase(std::remove_if(m_links.begin(), m_links.end(),
@@ -165,7 +165,7 @@ paleo::VoidResult DataCatalog::removeAssetsResult(const QStringList &assetIds)
     [&](const auto &v) { return selected.contains(v.assetId); }), m_versions.end());
   m_assets.erase(std::remove_if(m_assets.begin(), m_assets.end(),
     [&](const auto &a) { return selected.contains(a.id); }), m_assets.end());
-  m_idx.rebuild(m_entities, m_assets, m_versions, m_links);
+  m_idx->rebuild(m_entities, m_assets, m_versions, m_links);
   const auto previousRemovedAssets = m_removedAssets;
   const auto previousRemovedVersions = m_removedVersions;
   m_removedAssets.unite(selected);
@@ -181,7 +181,7 @@ paleo::VoidResult DataCatalog::removeAssetsResult(const QStringList &assetIds)
   m_assets = prevAssets;
   m_versions = prevVersions;
   m_links = prevLinks;
-  m_idx = prevIdx;
+  *m_idx = prevIdx;
   m_removedAssets = previousRemovedAssets;
   m_removedVersions = previousRemovedVersions;
   m_linksFullRewrite = prevLinksFullRewrite;
@@ -216,7 +216,7 @@ paleo::VoidResult DataCatalog::renameAssetResult(const QString &assetId, const Q
         QStringLiteral("catalog_invalid_argument"),
         QStringLiteral("asset display name must not be empty"), context);
   }
-  const int row = m_idx.assetRow(assetId);
+  const int row = m_idx->assetRow(assetId);
   if (row < 0)
   {
     return paleo::catalog_detail::catalogError(
@@ -228,7 +228,7 @@ paleo::VoidResult DataCatalog::renameAssetResult(const QString &assetId, const Q
     return paleo::catalog_detail::catalogOk(); // 无操作成功：不落盘不涨 revision
   const QString prev = m_assets.at(row).displayName;
   m_assets[row].displayName = trimmed;
-  m_idx.assetMetadataChanged(row, m_assets.at(row));
+  m_idx->assetMetadataChanged(row, m_assets.at(row));
   m_dirtyAssets.insert(assetId);
   QString saveError;
   if (save(&saveError))
@@ -237,7 +237,7 @@ paleo::VoidResult DataCatalog::renameAssetResult(const QString &assetId, const Q
     return paleo::catalog_detail::catalogOk();
   }
   m_assets[row].displayName = prev;
-  m_idx.assetMetadataChanged(row, m_assets.at(row));
+  m_idx->assetMetadataChanged(row, m_assets.at(row));
   return saveWriteFailure(saveError, context);
 }
 

@@ -150,7 +150,7 @@ bool settleActiveViewOnProjectSave(WorkspaceDockDocuments *docs, QStatusBar *bar
 
 // ---------------------------------------------------------------------------
 // 壳面接线：locator / 保存 / 底栏面板 / 处理算法 / 编辑工具 / 图件设计
-// （W4 拆分段）——返回逻辑宿主编辑条供 buildRibbonPanels 镜像进 ribbon。
+// （W4 拆分段）——返回逻辑宿主编辑条供 setupContextToolbar 镜像进 ribbon。
 // ---------------------------------------------------------------------------
 PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
     PaleoProjectStore *store, QgisProcessingService *procSvc,
@@ -434,7 +434,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
   // vertex editing routed through the editing service; undo/redo follows the
   // selected layer. Ribbon 形态：PaleoEditingToolbar 只当逻辑宿主（工具
   // 生命周期、图层下拉、门控/原因），本体不上屏；它的 QAction 进三个编图页
-  // 的「要素编辑」组（buildRibbonPanels），撤销/重做进快速访问栏。页作用域
+  // 的「要素编辑」组（setupContextToolbar），撤销/重做进快速访问栏。页作用域
   // = 只有编图链三页的页签里有这组命令。
   PaleoEditingToolbar *editTb = nullptr;
   if (m_canvasCtl)
@@ -532,7 +532,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
   }
   attachMapBookSurface();
 
-  // 图件设计入口：经 layout service 非模态打开设计器；buildRibbonPanels 复用本处登记的句柄。
+  // 图件设计入口：经 layout service 非模态打开设计器；setupContextToolbar 复用本处登记的句柄。
   if (layoutSvc)
   {
     auto *designerAct = new QAction(

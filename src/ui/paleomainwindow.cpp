@@ -62,7 +62,7 @@
 #include "../qgis/qgislayerprofile.h"
 #include "../qgis/qgiseditingservice.h" // resolveDirtyLayerEdits 走编辑服务提交/回滚
 
-#include "../services/paleotaskservice.h"
+#include "../services/paleotask.h"
 #include "../services/toolavailability.h" // 全局门控（无工程置灰导入命令）
 #include "../domain/fspathutils.h" // #291 QString↔filesystem::path 走 UTF-16（MSVC 窄构造按 ANSI 解码）
 #include "../workflow/registration.h"
@@ -333,7 +333,7 @@ void PaleoMainWindow::buildShell()
 
   // ---- ribbon 骨架（页签 / 文件菜单 / 右侧按钮组；右侧组要挂 Web dock
   //      的 toggleViewAction，所以放在 dock 建好之后）----
-  buildRibbon();
+  setupWorkbenchMenus();
 
   // ---- status bar 族（层位/坐标/比例尺/CRS/来源 + 错误胶囊 + 打开进度）----
   buildStatusBar();

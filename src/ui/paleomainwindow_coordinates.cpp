@@ -3,7 +3,7 @@
 #include "commandactionbinder.h"
 
 #include "paleoicons.h"
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 #include "pages/pageshared.h"
 #include "qgis/coordinateeditor.h"
 #include "qgis/coordinateformat.h"

@@ -1,10 +1,12 @@
 // 层：数据
 // io 角色：持久化
 #include "wellfileread.h"
+#include "wellcompositexml.h"
 #include "wellfileparsers.h"
 #include "nativemodel.h"
 #include "lasparser.h"
 #include <QFile>
+#include <QFileInfo>
 namespace {
 bool bytes(const QString &path,QByteArray &out,QString *error) {
   QFile file(path);
@@ -54,4 +56,39 @@ bool readTimeDepth(const QString &path,TimeDepthTable &table,QString *error,QStr
         :report.issues.constFirst();
   }
   return true;
+}
+paleo::Result<DeviationTable> readDeviation(const QString &path,QString *parseNote) {
+  DeviationTable table;
+  if(parseNote)parseNote->clear();
+  if(path.endsWith(QLatin1String(".xml"),Qt::CaseInsensitive)) {
+    QVector<WellComposite::XmlDeviationStation> xmlRows;
+    QString xerr;
+    if(!WellComposite::parseDeviationSurvey(path,xmlRows,&xerr))
+      return paleo::Result<DeviationTable>::error(QStringLiteral("deviation.parse_failed"),xerr);
+    table.wellName=QFileInfo(path).completeBaseName();
+    table.stations.reserve(xmlRows.size());
+    for(const auto &r:xmlRows) table.stations.append({r.md,r.inclinationDeg,r.azimuthDeg});
+    if(table.stations.isEmpty()&&parseNote) *parseNote=QStringLiteral("井斜表没有可用数据行");
+    return paleo::Result<DeviationTable>::ok(std::move(table));
+  }
+  QFile file(path);
+  if(!file.open(QIODevice::ReadOnly))
+    return paleo::Result<DeviationTable>::error(QStringLiteral("deviation.read_failed"),file.errorString());
+  if(file.size()>LasParser::fileSizeLimit()) {
+    return paleo::Result<DeviationTable>::error(QStringLiteral("deviation.read_failed"),
+        QStringLiteral("file too large (%1 MB limit): %2")
+        .arg(LasParser::fileSizeLimit()/(1024*1024)).arg(path));
+  }
+  WellParseReport report;
+  QString error;
+  const auto parsed=parseDeviationDevice(&file,nullptr,&report,&error);
+  if(!parsed.has_value())
+    return paleo::Result<DeviationTable>::error(QStringLiteral("deviation.parse_failed"),error);
+  table=*parsed;
+  if(table.stations.isEmpty()&&parseNote) {
+    *parseNote=report.issues.isEmpty()
+        ?QStringLiteral("井斜表没有可用数据行")
+        :report.issues.constFirst();
+  }
+  return paleo::Result<DeviationTable>::ok(std::move(table));
 }

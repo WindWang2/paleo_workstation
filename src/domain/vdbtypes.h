@@ -11,10 +11,15 @@
 // 引擎自己的结构（paleo_data/*）只在 services/vdbgateway.cpp 里出现一次，出来就是这里的样子。
 namespace paleo::vdb {
 
+// 平台默认软件标识（VDB V2.8 §4.1 getTicket）：岩相古地理 PaleoLithofacies 1.0.0。
+inline constexpr const char *kDefaultSoftware = "PaleoLithofacies";
+inline constexpr const char *kDefaultSoftwareVersion = "1.0.0";
+inline constexpr const char *kDefaultSoftwareDisplayName = "岩相古地理";
+
 // 连接设置。不含任何凭据：取票由本机代理完成，证书只记路径。
 struct VdbConnectionSettings {
-  QString software;            // 平台登记的软件代码
-  QString softwareVersion;     // 平台登记的软件版本
+  QString software = QString::fromLatin1(kDefaultSoftware);               // 平台登记的软件代码
+  QString softwareVersion = QString::fromLatin1(kDefaultSoftwareVersion); // 平台登记的软件版本
   QString baseUrl;             // 平台入口，例如 http://127.0.0.1:19877/vdb
   QString trustAnchorFile;     // HTTPS 根证书（自签名）PEM
   QString intermediateCaFile;  // 现场下级 CA 的 PEM；为空表示只认根证书
@@ -22,7 +27,7 @@ struct VdbConnectionSettings {
   bool developmentHttp = false;   // 明文 HTTP；默认仅允许回环，内网测试地址需同时启用 allowTestHttp
   bool allowTestHttp = false;     // 允许 RFC1918 内网测试 HTTP（如 V2.8 测试环境 10.39.255.82:9065）
   int inactivityTimeoutMs = 30000;
-  qint64 maxDownloadBytes = 4LL * 1024 * 1024 * 1024; // 一期单个文件上限 4 GB
+  qint64 maxDownloadBytes = 64LL * 1024 * 1024 * 1024; // 对齐 Data_service 64 GiB 流式下载上限
   bool entryEnabled = false;      // 是否显示面板入口；默认不显示（设计 §14 U7）
 };
 

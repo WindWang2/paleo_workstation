@@ -22,6 +22,7 @@
 #include <QTreeWidget>
 
 #include "../src/ui/paleotheme.h"
+#include "../src/ui/vdb/vdbbatchprogressdialog.h"
 #include "../src/ui/vdb/vdbexchangedialog.h"
 #include "../src/ui/vdb/vdberrortext.h"
 #include "../src/ui/vdb/vdbpreviewdialog.h"
@@ -172,6 +173,7 @@ private slots:
   void previewAsksForExactlyOneRow();
   void batchEditDialogUpdatesMultipleRows();
   void uploadNoticeSummarisesTheRun();
+  void batchProgressDialogTracksUploadAndDownload();
 };
 
 void TestVdbUploadPage::initTestCase() {
@@ -929,6 +931,61 @@ void TestVdbUploadPage::recordsEmptyStateIsNotClippedWhenNarrow() {
   auto *empty = page.findChild<QLabel *>("vdbRecordsEmptyState");
   QVERIFY(empty && !empty->text().isEmpty());
   QVERIFY2(empty->height() >= empty->heightForWidth(empty->width()), "空态说明被裁");
+}
+
+void TestVdbUploadPage::batchProgressDialogTracksUploadAndDownload() {
+  // 上传页确认无手动 CRS UI
+  VdbUploadPage uploadPage;
+  QVERIFY(!uploadPage.findChild<QComboBox *>("vdbUploadCrs"));
+  QVERIFY(!uploadPage.findChild<QLineEdit *>("vdbUploadCrsSearch"));
+  QVERIFY(!uploadPage.findChild<QWidget *>("vdbUploadCrsByCode"));
+
+  VdbBatchProgressDialog dl(VdbDirection::Download);
+  QSignalSpy dlCancel(&dl, &VdbBatchProgressDialog::cancelRequested);
+  VdbBatchProgressSnapshot snap;
+  snap.direction = VdbDirection::Download;
+  snap.jobId = 42;
+  snap.concurrency = 4;
+  snap.total = 2; snap.completed = 1; snap.succeeded = 1; snap.elapsedMs = 1500;
+  snap.items = {
+      {"r1", "井头 A1", "VDB_1", VdbBatchPhase::Succeeded, 100, 100, 50, 800, 200, 120, 1170, {}},
+      {"r2", "测井 B2", "VDB_5", VdbBatchPhase::Transferring, 50, 100, 40, 600, 1200, -1, 1500, {}},
+  };
+  dl.applySnapshot(snap);
+  auto *table = dl.findChild<QTableWidget *>("vdbBatchTable");
+  QVERIFY(table && table->columnCount() == 7 && table->rowCount() == 2);
+  QCOMPARE(table->item(0, 2)->text(), QStringLiteral("50 ms"));
+  QCOMPARE(table->item(0, 3)->text(), QStringLiteral("800 ms"));
+  QCOMPARE(table->item(1, 1)->text(), QStringLiteral("下载文件中 (50.0%, 1.2 s)"));
+  QCOMPARE(table->item(1, 5)->text(), QStringLiteral("—"));
+  QVERIFY(dl.findChild<QLabel *>("vdbBatchPhaseStrip")->text().contains(QStringLiteral("并发线程：4")));
+  QVERIFY(dl.findChild<QLabel *>("vdbBatchPhaseStrip")->text().contains(QStringLiteral("总下载数：2 条")));
+  QVERIFY(dl.findChild<QLabel *>("vdbBatchSummary")->text().contains(QStringLiteral("1/2")));
+  auto *btn = dl.findChild<QPushButton *>("vdbBatchActionButton");
+  QVERIFY(btn && btn->text() == QStringLiteral("取消"));
+  btn->click();
+  QCOMPARE(dlCancel.size(), 1);
+  QCOMPARE(dlCancel.first().at(0).toLongLong(), qint64(42));
+  snap.finished = true; snap.completed = 2; snap.failed = 1; snap.items[1].phase = VdbBatchPhase::Failed;
+  dl.applySnapshot(snap);
+  QCOMPARE(btn->text(), QStringLiteral("确定"));
+  QVERIFY(dl.findChild<QLabel *>("vdbBatchSummary")->text().contains(QStringLiteral("失败 1")));
+
+  VdbBatchProgressDialog ul(VdbDirection::Upload);
+  snap.direction = VdbDirection::Upload;
+  snap.finished = false; snap.completed = 0; snap.succeeded = 0; snap.failed = 0; snap.pendingReview = 1;
+  snap.items = {{"t1", "A1 VDB_1", "VDB_1", VdbBatchPhase::NeedsReview, 0, 0, 30, -1, 120, -1, 150, "lost"},
+                {"t2", "A1 VDB_3", "VDB_3", VdbBatchPhase::Converting, 0, 0, 30, 500, 90, -1, 620, {}}};
+  ul.applySnapshot(snap);
+  QCOMPARE(ul.findChild<QTableWidget *>("vdbBatchTable")->columnCount(), 6);
+  QVERIFY(ul.findChild<QLabel *>("vdbBatchPhaseStrip")->text().contains(QStringLiteral("总上传数：2 条")));
+  QVERIFY(ul.findChild<QLabel *>("vdbBatchSummary")->text().contains(QStringLiteral("待复核 1")));
+  QCOMPARE(ul.findChild<QTableWidget *>("vdbBatchTable")->item(1, 1)->text(), QStringLiteral("服务端入库中 (500 ms)"));
+  // 结束后再复用为新作业：按钮复位为「取消」
+  snap.finished = true; ul.applySnapshot(snap);
+  QCOMPARE(ul.findChild<QPushButton *>("vdbBatchActionButton")->text(), QStringLiteral("确定"));
+  snap.finished = false; ul.applySnapshot(snap);
+  QCOMPARE(ul.findChild<QPushButton *>("vdbBatchActionButton")->text(), QStringLiteral("取消"));
 }
 
 PALEO_QTEST_MAIN( TestVdbUploadPage )

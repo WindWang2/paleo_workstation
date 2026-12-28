@@ -33,7 +33,7 @@ NON_EMPTY_QAPP_QSS_RE = re.compile(
 )
 QLEMENTINE_INC_RE = re.compile(r'^\s*#\s*include\s*[<"]oclero/qlementine/', re.M)
 
-EXEMPT_BUDGET_FILES = {"src/ui/paleotheme.h", "src/ui/paleotheme.cpp"}
+EXEMPT_BUDGET_FILES = {"src/ui/paleotheme.h", "src/ui/paleotheme_tokens.h", "src/ui/paleotheme.cpp"}
 GLOBAL_QSS_CHECK_FILES = ("src/ui/paleotheme.cpp", "src/ui/paleoqlementine.cpp")
 QLEMENTINE_ALLOWED_FILES = {"src/ui/paleoqlementine.cpp", "src/ui/paleoicons.cpp"}
 

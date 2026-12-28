@@ -552,18 +552,14 @@ static bool parseComprehensiveWellDevice(QIODevice *device, const QString &path,
         si.bottomDepth = row.at(6).trimmed().toFloat();
         si.label = row.at(9).trimmed();
 
-        if (si.label.contains(QStringLiteral("正旋回")))
-          si.kind = SymbolKind::PositiveCycle;
-        else if (si.label.contains(QStringLiteral("反旋回")))
-          si.kind = SymbolKind::NegativeCycle;
-        else if (si.label.contains(QStringLiteral("射孔")))
-          si.kind = SymbolKind::Perforation;
-        else if (si.label.contains(QStringLiteral("油")))
-          si.kind = SymbolKind::OilShow;
-        else if (si.label.contains(QStringLiteral("气")))
-          si.kind = SymbolKind::GasShow;
-        else if (si.label.contains(QStringLiteral("水")))
-          si.kind = SymbolKind::WaterShow;
+        if (si.label.contains(QStringLiteral("正旋回"))) si.kind = SymbolKind::PositiveCycle;
+        else if (si.label.contains(QStringLiteral("反旋回"))) si.kind = SymbolKind::NegativeCycle;
+        else if (si.label.contains(QStringLiteral("射孔"))) si.kind = SymbolKind::Perforation;
+        else if (si.label.contains(QStringLiteral("油水"))) si.kind = SymbolKind::OilWater;
+        else if (si.label.contains(QStringLiteral("干层")) || si.label == QStringLiteral("干")) si.kind = SymbolKind::Dry;
+        else if (si.label.contains(QStringLiteral("油"))) si.kind = SymbolKind::OilShow;
+        else if (si.label.contains(QStringLiteral("气"))) si.kind = SymbolKind::GasShow;
+        else if (si.label.contains(QStringLiteral("水"))) si.kind = SymbolKind::WaterShow;
 
         if (si.bottomDepth >= si.topDepth && !si.label.isEmpty())
           outData.symbolItems.append(si);

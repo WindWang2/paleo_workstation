@@ -22,7 +22,7 @@
 #include "../qgis/qgisprocessingservice.h"
 #include "../qgis/qgisstyleservice.h" // applyFaciesBoundaryStyle
 #include "../services/jobrunner_types.h"
-#include "../services/paleotaskservice.h"
+#include "../services/paleotask.h"
 #include "../domain/singlefactordef.h"
 #include "boundarysemantics.h" // 相界地质语义类型词表
 #include "constraintfactorjobs_internal.h"

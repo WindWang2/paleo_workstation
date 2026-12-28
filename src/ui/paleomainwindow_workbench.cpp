@@ -50,7 +50,7 @@
 #include "pages/predictpage.h"
 #include "pages/wellpredictionpanel.h"
 #include "paleoicons.h"
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 #include "paleomainwindow.h"
 #include "ui/chrome/workbenchinspector.h"
 #include "ui/chrome/workbenchshell.h"

@@ -1,6 +1,6 @@
 // 层：视图
 #include "faciesdisplaycontrol.h"
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>

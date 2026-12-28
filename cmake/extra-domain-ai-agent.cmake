@@ -647,7 +647,7 @@ add_paleo_test(tst_g1_credentialboundary LIBS paleo_app MODULE app)
 # 方向46 交会有监督分类：监督分类核（LDA/QDA/kNN + 交叉验证）。
 # 归口 agent-A；并行方向惯例——只在本文件追加 target_sources/add_paleo_test。
 # tst_supervised 已并入 #980 第十八批 tst_cluster_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms_obj PRIVATE src/algorithms/cluster/supervised.cpp)
+target_sources(paleo_algo_well_obj PRIVATE src/algorithms/cluster/supervised.cpp)
 
 # ==== merged from cmake/extra-xplot-sup-em.cmake ====
 # 方向46 交会有监督分类：GMM 分块 EM（超内存预算自动分块）。
@@ -659,7 +659,7 @@ set_tests_properties(tst_gmm_chunked PROPERTIES RUN_SERIAL TRUE)
 # 方向46 交会有监督分类：SOM 自组织图（第二无监督族）。
 # 归口 agent-C；并行方向惯例——只在本文件追加 target_sources/add_paleo_test。
 # tst_som 已并入 #980 第十八批 tst_cluster_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms_obj PRIVATE src/algorithms/cluster/som.cpp)
+target_sources(paleo_algo_well_obj PRIVATE src/algorithms/cluster/som.cpp)
 
 # ==== merged from cmake/extra-xplot-sup-service.cmake ====
 # 方向46 交会有监督分类：domain/services/workflow 集成（训练集/监督分支/置信度伴生栅格）。
@@ -930,8 +930,9 @@ endif()
 # 并行方向挂点：codex/paleo-l1-agent-synthetic-trace-atoms-20261130（L1 受管井曲线合成地震记录原子）
 # well.synthetic_trace @ 1（工具 paleo.synthetic_trace）与只读工具
 # paleo.synthetic_inputs / paleo.synthetic_trace_read。专属实现与测试在此登记。
-target_sources(paleo_algorithms_obj PRIVATE
-  src/algorithms/synthetictrace.cpp)
+target_sources(paleo_algo_seismic_obj PRIVATE
+  src/algorithms/synthetictrace.cpp
+)
 # P4c：源已迁出 paleo_services
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ai_obj PRIVATE src/ai/chat/synthetictools.cpp)
@@ -1057,3 +1058,10 @@ if(NOT PALEO_HAVE_ORT)
   add_paleo_test(tst_agent_noort LIBS paleo_workflow MODULE workflow)
   add_paleo_test(tst_unit_onnx_noort LIBS paleo_workflow MODULE workflow)
 endif()
+
+# PR-2.4：超大文件拆出的兄弟 TU（原文件登记在 #1695 热区 cmake/extra-domain-mapping.cmake，故在此追加到同一 owner）。
+target_sources(paleo_wf_constraint_obj PRIVATE
+  src/workflow/constraintfactorjobs_geostat_stages.cpp
+  src/workflow/constraintfactorjobs_geostat_methods.cpp
+  src/workflow/constraintfactorjobs_geostat_internal.h)
+target_sources(paleo_algorithms_qgs_obj PRIVATE src/algorithms/faciespolygonize_graph.cpp src/algorithms/faciespolygonize_internal.h)

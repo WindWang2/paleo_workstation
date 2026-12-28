@@ -4,7 +4,7 @@
 // 零改动拆分（方向 98）。
 #include "wellsectionscene.h"
 
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 
 #include <QPainter>
 #include <QPainterPath>

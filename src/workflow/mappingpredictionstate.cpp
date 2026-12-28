@@ -1,6 +1,6 @@
 // 层：功能
 #include "mappingpredictionstate.h"
-#include "../services/paleotaskservice.h" // PaleoTask 完整定义：QPointer::operator= 需要 QObject* 转换
+#include "../services/paleotask.h" // PaleoTask 完整定义：QPointer::operator= 需要 QObject* 转换
 
 void MappingPredictionState::beginSessionEpoch()
 {

@@ -14,7 +14,7 @@
 #include "seismicsection/seismicsectiondockwidget.h"
 #include "domain/fspathutils.h" // #291 QString↔filesystem::path 走 UTF-16（MSVC 窄构造按 ANSI 解码）
 
-#include "services/paleotaskservice.h"
+#include "services/paleotask.h"
 #include "workflow/sectionworkbench.h"
 #include "wellcomposite/derivedsink.h"
 #include "wellcomposite/wellcompositepanel.h"

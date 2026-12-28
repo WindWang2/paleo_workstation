@@ -1,6 +1,6 @@
 // 层：视图
 #include "paleoicons.h"
-#include "paleotheme.h"
+#include "paleotheme_tokens.h"
 
 #include <QAbstractButton>
 #include <QFile>

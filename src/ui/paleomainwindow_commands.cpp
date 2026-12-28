@@ -1,7 +1,7 @@
 // 层：视图
 // paleomainwindow_commands — UI 重设计 U1 的命令宿主域：统一 CommandDispatcher 的
 // 创建与宿主上下文，以及工程级命令（文件菜单 / 快速访问 / 起始页 / 布局右键菜单 /
-// Ctrl+1..N）的处理器。Ribbon 面板命令在 ribbonpanels.cpp 建动作的同一处绑定。
+// Ctrl+1..N）的处理器。上下文工具条命令在 chrome/contexttoolbaractions.cpp 建动作的同一处绑定。
 // 原先文件菜单经 findChild<QPushButton>()->click() 转调起始页/数据页按钮，现在
 // 两个入口调同一条命令（处理器即原按钮的实现）。
 #include "paleomainwindow.h"

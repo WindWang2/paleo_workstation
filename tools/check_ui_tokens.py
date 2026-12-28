@@ -34,7 +34,7 @@ PATTERNS = {
     "qss": re.compile(r"(?:padding(?:-[a-z]+)?|margin(?:-[a-z]+)?|border(?:-[a-z-]+)?-radius|font-size):[^;\"\n]*\d+(?:px|pt)"),
     "layout": re.compile(r"(?:setContentsMargins\(\s*\d+(?:\s*,\s*\d+){3}\s*\)|(?:set(?:Horizontal|Vertical)?Spacing|addSpacing)\(\s*[1-9]\d*\s*\)|FlowLayout\([^\n]*?\b(?:spacing\s*=\s*[1-9]\d*|,\s*[1-9]\d*\s*\)))"),
 }
-TOKEN_SOURCES = {"src/ui/paleotheme.h", "src/ui/paleotheme.cpp"}
+TOKEN_SOURCES = {"src/ui/paleotheme.h", "src/ui/paleotheme_tokens.h", "src/ui/paleotheme.cpp"}
 
 
 def without_comments(text):

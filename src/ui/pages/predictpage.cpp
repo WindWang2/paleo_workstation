@@ -1,6 +1,6 @@
 // 层：视图
 #include "ui/paleoicons.h"
-#include "ui/paleotheme.h"
+#include "ui/paleotheme_tokens.h"
 #include "predictpage.h"
 
 #if PALEO_HAVE_ORT

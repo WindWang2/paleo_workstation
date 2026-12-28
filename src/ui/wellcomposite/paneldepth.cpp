@@ -2,7 +2,7 @@
 // 综合图面板·深度交互（区间统计/标注钉/跳转/书签/单位/gap/井斜时深表/TWT 读数）——自 wellcompositepanel.cpp 拆出（方向 66，行为零变更）
 #include "wellcompositepanel.h"
 #include "../notifications/paleonotify.h"
-#include "../paleotheme.h"
+#include "../paleotheme_tokens.h"
 #include "intervalstatistics.h"
 #include <QApplication>
 #include <QClipboard>

@@ -144,10 +144,30 @@ paleo::Result<QVector<Vdb3DFaultData>> parseVdb3DFaultJsonMulti(const QByteArray
       it->data.surveyName = surveyName;
     }
 
+    Vdb3DFaultPoint pt;
+    pt.x = x;
+    pt.y = y;
+    pt.z = z;
+    double lon = 0.0, lat = 0.0;
+    if (readNumber(obj.value(QLatin1String("Longitude")), &lon, nullptr) &&
+        readNumber(obj.value(QLatin1String("Latitude")), &lat, nullptr)) {
+      pt.lon = lon;
+      pt.lat = lat;
+      pt.hasLonLat = true;
+    }
+    const auto readTextId = [](const QJsonValue &v) -> QString {
+      if (v.isString()) return v.toString().trimmed();
+      if (v.isDouble() && std::isfinite(v.toDouble()))
+        return QString::number(static_cast<qint64>(std::llround(v.toDouble())));
+      return {};
+    };
+    pt.inlineId = readTextId(obj.value(QLatin1String("Inline")));
+    pt.crosslineId = readTextId(obj.value(QLatin1String("Crossline")));
+
     Vdb3DFaultStick &stick = it->grouped[sid];
     if (stick.stickId.isEmpty())
       stick.stickId = sid;
-    stick.points.append({x, y, z});
+    stick.points.append(std::move(pt));
 
     it->data.xMin = std::min(it->data.xMin, x);
     it->data.xMax = std::max(it->data.xMax, x);

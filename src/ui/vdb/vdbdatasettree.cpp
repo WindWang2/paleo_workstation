@@ -41,13 +41,14 @@ QString canonicalDatasetName(const QString &code) {
   if (code == QLatin1String("VDB_314")) return uiText("解释层位_深度域_3D");
   if (code == QLatin1String("VDB_315")) return uiText("解释层位_时间域_2D");
   if (code == QLatin1String("VDB_316")) return uiText("解释层位_深度域_2D");
+  if (code == QLatin1String("VDB_504")) return uiText("沉积相");
   if (code == QLatin1String("VDB_2201")) return uiText("地震数据");
   if (code == QLatin1String("VDB_2205")) return uiText("岩性");
   if (code == QLatin1String("VDB_2206")) return uiText("油水解释");
   if (code == QLatin1String("VDB_2208")) return uiText("断层多边形-地震解释体");
   if (code == QLatin1String("VDB_2216")) return uiText("原油性质");
-  if (code == QLatin1String("VDB_2217")) return uiText("地震子波");
-  if (code == QLatin1String("VDB_2268")) return uiText("地震子波1026");
+  if (code == QLatin1String("VDB_2217")) return uiText("地震子波（历史兼容）");
+  if (code == QLatin1String("VDB_2268")) return uiText("地震子波");
   return {};
 }
 
@@ -64,12 +65,14 @@ QString vdbDatasetDisplayName(const VdbDataset &dataset) {
 QString vdbDatasetCategoryName(const QString &typeCode) {
   if (typeCode == QLatin1String("VDB_5")) return uiText("测井数据");
   if (typeCode == QLatin1String("VDB_305") || typeCode == QLatin1String("VDB_306")) return uiText("网格文件");
+  if (typeCode == QLatin1String("VDB_2034")) return uiText("实验分析");
+  if (typeCode == QLatin1String("VDB_2067") || typeCode == QLatin1String("VDB_2201")) return uiText("地震数据");
+  if (typeCode == QLatin1String("VDB_504")) return uiText("区域地质");
   if (typeCode == QLatin1String("VDB_301") || typeCode == QLatin1String("VDB_302") ||
       typeCode == QLatin1String("VDB_303") || typeCode == QLatin1String("VDB_304") ||
       typeCode == QLatin1String("VDB_308") || typeCode == QLatin1String("VDB_313") ||
       typeCode == QLatin1String("VDB_314") || typeCode == QLatin1String("VDB_315") ||
-      typeCode == QLatin1String("VDB_316") || typeCode == QLatin1String("VDB_2067") ||
-      typeCode == QLatin1String("VDB_2201") || typeCode == QLatin1String("VDB_2208") ||
+      typeCode == QLatin1String("VDB_316") || typeCode == QLatin1String("VDB_2208") ||
       typeCode == QLatin1String("VDB_2217") || typeCode == QLatin1String("VDB_2268"))
     return uiText("地震解释");
   if (typeCode == QLatin1String("VDB_1") || typeCode == QLatin1String("VDB_3") ||
@@ -78,8 +81,8 @@ QString vdbDatasetCategoryName(const QString &typeCode) {
       typeCode == QLatin1String("VDB_10") || typeCode == QLatin1String("VDB_11") ||
       typeCode == QLatin1String("VDB_15") || typeCode == QLatin1String("VDB_16") ||
       typeCode == QLatin1String("VDB_17") || typeCode == QLatin1String("VDB_18") ||
-      typeCode == QLatin1String("VDB_2034") || typeCode == QLatin1String("VDB_2205") ||
-      typeCode == QLatin1String("VDB_2206") || typeCode == QLatin1String("VDB_2216"))
+      typeCode == QLatin1String("VDB_2205") || typeCode == QLatin1String("VDB_2206") ||
+      typeCode == QLatin1String("VDB_2216"))
     return uiText("井筒信息");
   return uiText("其他数据");
 }
@@ -148,7 +151,8 @@ void populateVdbDatasetTree(QTreeWidget *tree, const QVector<VdbDataset> &datase
 
   QHash<QString, QTreeWidgetItem *> categories;
   const QStringList preferredOrder{uiText("井筒信息"), uiText("测井数据"), uiText("地震解释"),
-                                   uiText("网格文件"), uiText("其他数据")};
+                                   uiText("地震数据"), uiText("网格文件"), uiText("实验分析"),
+                                   uiText("区域地质"), uiText("其他数据")};
   auto ensureCategory = [&](const QString &catName) -> QTreeWidgetItem * {
     auto existing = categories.value(catName, nullptr);
     if (existing) return existing;

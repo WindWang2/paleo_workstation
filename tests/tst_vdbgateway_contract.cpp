@@ -26,6 +26,7 @@
 #include <QUrlQuery>
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <limits>
 #include <utility>
@@ -379,6 +380,7 @@ private slots:
   void fieldRulesComeFromTheCatalogue();
   void wireValueJsonRoundTrips();
   void standardJsonRoundTrip();
+  void v2CatalogAndZmapGridRoundTrip();
   void settingsChangedDuringACallApplyAtTheNextCall(); // 放最后：修复前这一条是 use-after-free
 };
 
@@ -1142,6 +1144,40 @@ void TestVdbGatewayContract::simulatorVideoParityEndpoints() {
   QVector<VdbDataset> geoDatasets;
   QVERIFY2(!geoGw.datasets(false, QString(), QString(), &geoDatasets).has(), "geoscope datasets failed");
   QCOMPARE(geoDatasets.size(), 23);
+}
+
+void TestVdbGatewayContract::v2CatalogAndZmapGridRoundTrip() {
+  for (const char *code : {"VDB_316", "VDB_302", "VDB_304", "VDB_2268"})
+    QVERIFY2(VdbGateway::supportsJson(QString::fromLatin1(code)), code);
+  QVERIFY(VdbGateway::supportsZmapGrid(QStringLiteral("VDB_305")));
+  QVERIFY(VdbGateway::supportsZmapGrid(QStringLiteral("VDB_306")));
+  QVERIFY(!VdbGateway::supportsJson(QStringLiteral("VDB_305")));
+
+  const auto wFields = VdbGateway::fields(QStringLiteral("VDB_2268"));
+  bool hasWelborel = false;
+  for (const auto &f : wFields)
+    if (f.wireCode == QLatin1String("Welborel_No")) hasWelborel = true;
+  QVERIFY(hasWelborel);
+
+  VdbZmapGrid grid;
+  grid.typeCode = QStringLiteral("VDB_306");
+  grid.comments = {QStringLiteral("Depth grid test")};
+  grid.rowCount = 2;
+  grid.colCount = 3;
+  grid.xMin = 100.0; grid.xMax = 300.0;
+  grid.yMin = 200.0; grid.yMax = 300.0;
+  grid.values = {1500.25, std::numeric_limits<double>::quiet_NaN(), 1502.75, 1504.0, 1505.5, 1506.0};
+  QTemporaryDir tmp;
+  QVERIFY(tmp.isValid());
+  const QString gridPath = tmp.filePath(QStringLiteral("depth.grid"));
+  const auto enc = VdbGateway::encodeZmapGrid(QStringLiteral("VDB_306"), grid, gridPath);
+  QVERIFY2(enc.hasValue(), qPrintable(enc.message()));
+  const auto dec = VdbGateway::decodeZmapGrid(QStringLiteral("VDB_306"), gridPath);
+  QVERIFY2(dec.hasValue(), qPrintable(dec.message()));
+  QCOMPARE(dec.value().rowCount, 2);
+  QCOMPARE(dec.value().colCount, 3);
+  QVERIFY(std::isnan(dec.value().values.at(1)));
+  QCOMPARE(dec.value().values.at(0), 1500.25);
 }
 
 // 调用进行中改设置：进行中的调用不受影响，新设置从下一次调用开始生效。

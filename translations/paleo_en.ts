@@ -70582,9 +70582,14 @@ Well-based suggestion: %1</translation>
         <translation>Core information</translation>
     </message>
     <message>
-        <location filename="../src/ui/vdb/vdberrortext.cpp" line="99"/>
-        <source>地震子波1026</source>
-        <translation>Seismic wavelet 1026</translation>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="100"/>
+        <source>地震子波（历史兼容）</source>
+        <translation>Seismic wavelet (legacy compatibility)</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="93"/>
+        <source>沉积相</source>
+        <translation>Sedimentary facies</translation>
     </message>
     <message>
         <location filename="../src/ui/vdb/vdberrortext.cpp" line="93"/>
@@ -71531,6 +71536,16 @@ Well-based suggestion: %1</translation>
         <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="371"/>
         <source>A01/A02 规范中该数据集上传方向待平台确认</source>
         <translation>Upload direction for this dataset is pending platform confirmation in the A01/A02 specification</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="241"/>
+        <source>沉积相(VDB_504)格式待平台确认，暂不支持上传</source>
+        <translation>Sedimentary facies (VDB_504) format is pending platform confirmation; upload is not yet supported</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_download.cpp" line="389"/>
+        <source>层位网格不含有效节点</source>
+        <translation>Horizon grid contains no valid nodes</translation>
     </message>
     <message>
         <location filename="../src/workflow/vdbexchangeworkflow_v28.cpp" line="235"/>

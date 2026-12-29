@@ -52,6 +52,59 @@ bool sameCoord(const VdbPolygonVertex &a, const VdbPolygonVertex &b) {
   return false;
 }
 
+double roundDecimals(double value, int decimals) {
+  const double scale = std::pow(10.0, decimals);
+  const double r = std::round(value * scale) / scale;
+  return r == 0.0 ? 0.0 : r;
+}
+
+bool readStrictInt(const QJsonValue &v, int *out) {
+  if (v.isDouble()) {
+    const double d = v.toDouble();
+    if (!std::isfinite(d) || std::floor(d) != d) return false;
+    if (d < std::numeric_limits<int>::min() || d > std::numeric_limits<int>::max()) return false;
+    if (out) *out = int(d);
+    return true;
+  }
+  if (v.isString()) {
+    bool ok = false;
+    const int i = v.toString().trimmed().toInt(&ok);
+    if (!ok) return false;
+    if (out) *out = i;
+    return true;
+  }
+  return false;
+}
+
+bool parseVecValueArray(const QString &vecJson, QVector<double> *out, QString *error) {
+  if (vecJson.size() > kVdbWaveletVecValueMaxChars) {
+    if (error)
+      *error = QStringLiteral("VDB_2268 Vec_Value 字符数 %1 超过上限 %2")
+                   .arg(vecJson.size())
+                   .arg(kVdbWaveletVecValueMaxChars);
+    return false;
+  }
+  QJsonParseError pe;
+  const QJsonDocument doc = QJsonDocument::fromJson(vecJson.toUtf8(), &pe);
+  if (pe.error != QJsonParseError::NoError || !doc.isArray() || doc.array().isEmpty()) {
+    if (error) *error = QStringLiteral("VDB_2268 Vec_Value 必须为非空 JSON 浮点数组字符串");
+    return false;
+  }
+  QVector<double> values;
+  const QJsonArray arr = doc.array();
+  values.reserve(arr.size());
+  for (int i = 0; i < arr.size(); ++i) {
+    double v = 0.0;
+    if (!readNum(arr[i], &v)) {
+      if (error) *error = QStringLiteral("VDB_2268 Vec_Value 第 %1 项不是合法浮点数").arg(i + 1);
+      return false;
+    }
+    values.append(v);
+  }
+  if (out) *out = std::move(values);
+  return true;
+}
+
 } // namespace
 
 bool isVdbHorizonCode(const QString &c) {
@@ -151,13 +204,27 @@ paleo::Result<QByteArray> encodeVdbHorizonJson(const VdbHorizonData &data) {
     QJsonObject o;
     if (!data.strataName.isEmpty()) o.insert(QStringLiteral("Strata_Name"), data.strataName);
     if (pt.hasXY) { o.insert(QStringLiteral("X"), pt.x); o.insert(QStringLiteral("Y"), pt.y); }
-    if (pt.hasLonLat) { o.insert(QStringLiteral("Longitude"), pt.lon); o.insert(QStringLiteral("Latitude"), pt.lat); }
-    o.insert(QStringLiteral("Z"), pt.z);
+    if (pt.hasLonLat) {
+      o.insert(QStringLiteral("Longitude"), roundDecimals(pt.lon, 6));
+      o.insert(QStringLiteral("Latitude"), roundDecimals(pt.lat, 6));
+    }
+    o.insert(QStringLiteral("Z"), roundDecimals(pt.z, 2));
     if (data.dimension == 2) {
       if (!pt.surveyOrLine.isEmpty()) o.insert(QStringLiteral("Line_Name"), pt.surveyOrLine);
       if (!pt.xlineOrTrace.isEmpty()) o.insert(QStringLiteral("Trace"), pt.xlineOrTrace);
-      if (!pt.inlineId.isEmpty()) o.insert(QStringLiteral("Line"), pt.inlineId);
-    } else if (data.typeCode != QLatin1String("VDB_314")) {
+      if (!pt.inlineId.isEmpty()) {
+        o.insert(QStringLiteral("Line"), pt.inlineId);
+        // VDB_316 / VDB_315 标准表使用 Xline（非 Crossline）与 Inline。
+        bool okIl = false;
+        const double ilVal = pt.inlineId.toDouble(&okIl);
+        if (okIl && std::isfinite(ilVal)) o.insert(QStringLiteral("Inline"), ilVal);
+      }
+      if (!pt.xlineOrTrace.isEmpty()) {
+        bool okXl = false;
+        const double xlVal = pt.xlineOrTrace.toDouble(&okXl);
+        if (okXl && std::isfinite(xlVal)) o.insert(QStringLiteral("Xline"), xlVal);
+      }
+    } else {
       if (!pt.surveyOrLine.isEmpty()) o.insert(QStringLiteral("Survey_Name"), pt.surveyOrLine);
       if (!pt.inlineId.isEmpty()) o.insert(QStringLiteral("Inline"), pt.inlineId);
       if (!pt.xlineOrTrace.isEmpty()) o.insert(QStringLiteral("Crossline"), pt.xlineOrTrace);
@@ -301,17 +368,26 @@ paleo::Result<QByteArray> encodeVdbFaultJson(const QVector<VdbFaultData> &faults
     return paleo::Result<QByteArray>::error(QStringLiteral("vdbgeo.fault_empty"), QStringLiteral("无可导出的断层记录"));
   QJsonArray arr;
   for (const auto &f : faults) {
+    const bool integerIndex = f.typeCode == QLatin1String("VDB_302") ||
+                              f.typeCode == QLatin1String("VDB_303") ||
+                              f.typeCode == QLatin1String("VDB_304");
     for (const auto &st : f.sticks) {
+      bool okInt = false;
+      const qint64 idxInt = st.stickId.toLongLong(&okInt);
       bool okIdx = false;
       const double idxNum = st.stickId.toDouble(&okIdx);
       for (const auto &pt : st.points) {
         QJsonObject o;
         if (!f.faultName.isEmpty()) o.insert(QStringLiteral("Fault_Name"), f.faultName);
-        if (okIdx) o.insert(QStringLiteral("Index"), idxNum);
+        if (okInt && idxInt > 0) o.insert(QStringLiteral("Index"), idxInt);
+        else if (!integerIndex && okIdx) o.insert(QStringLiteral("Index"), idxNum);
         else o.insert(QStringLiteral("Index"), st.stickId);
         if (pt.hasXY) { o.insert(QStringLiteral("X"), pt.x); o.insert(QStringLiteral("Y"), pt.y); }
-        if (pt.hasLonLat) { o.insert(QStringLiteral("Longitude"), pt.lon); o.insert(QStringLiteral("Latitude"), pt.lat); }
-        o.insert(QStringLiteral("Z"), pt.z);
+        if (pt.hasLonLat) {
+          o.insert(QStringLiteral("Longitude"), roundDecimals(pt.lon, 6));
+          o.insert(QStringLiteral("Latitude"), roundDecimals(pt.lat, 6));
+        }
+        o.insert(QStringLiteral("Z"), roundDecimals(pt.z, 2));
         const QString sname = st.surveyOrLine.isEmpty() ? f.surveyOrLine : st.surveyOrLine;
         if (f.dimension == 2) {
           if (!sname.isEmpty()) o.insert(QStringLiteral("Line_Name"), sname);
@@ -573,6 +649,222 @@ QByteArray horizonGridToCsv(const VdbHorizonGrid &grid) {
                .arg(QString::number(c.value, 'f', 3), QString::number(c.confidence, 'f', 3));
   }
   return out.toUtf8();
+}
+
+bool looksLikeZmapGrid(const QByteArray &bytes, const QString &fileName) {
+  const QString lower = fileName.toLower();
+  if (lower.endsWith(QLatin1String(".grid")) || lower.endsWith(QLatin1String(".zmap")) ||
+      lower.endsWith(QLatin1String(".zmap+grid")))
+    return true;
+  const QByteArray trimmed = bytes.trimmed();
+  if (trimmed.isEmpty()) return false;
+  return trimmed.startsWith('!') || trimmed.startsWith('@');
+}
+
+paleo::Result<VdbHorizonGrid> zmapGridToHorizonGrid(const paleo::vdb::VdbZmapGrid &zmap) {
+  if (!isVdbHorizonGridCode(zmap.typeCode) || zmap.rowCount <= 0 || zmap.colCount <= 0 ||
+      zmap.values.size() != zmap.rowCount * zmap.colCount) {
+    return paleo::Result<VdbHorizonGrid>::error(QStringLiteral("vdbgeo.zmap_invalid"),
+                                                QStringLiteral("ZMAP+ 网格元数据或像元数组尺寸无效"));
+  }
+  VdbHorizonGrid g;
+  g.typeCode = zmap.typeCode;
+  const bool isDepth = zmap.typeCode == QLatin1String("VDB_306");
+  g.verticalDomain = isDepth ? paleo::fault::VerticalDomain::Depth : paleo::fault::VerticalDomain::TwtMs;
+  g.zUnit = isDepth ? QStringLiteral("m") : QStringLiteral("ms");
+  g.horizonName = zmap.comments.isEmpty() ? zmap.typeCode : zmap.comments.first().trimmed();
+  g.zMin = std::numeric_limits<double>::max();
+  g.zMax = std::numeric_limits<double>::lowest();
+  for (int r = 0; r < zmap.rowCount; ++r) {
+    for (int c = 0; c < zmap.colCount; ++c) {
+      const double v = zmap.values.at(r * zmap.colCount + c);
+      if (!std::isfinite(v)) continue;
+      g.cells.append({r + 1, c + 1, v, 1.0});
+      g.zMin = std::min(g.zMin, v);
+      g.zMax = std::max(g.zMax, v);
+    }
+  }
+  if (g.cells.isEmpty()) { g.zMin = 0.0; g.zMax = 0.0; }
+  return paleo::Result<VdbHorizonGrid>::ok(std::move(g));
+}
+
+paleo::Result<paleo::vdb::VdbZmapGrid> horizonGridToZmapGrid(const VdbHorizonGrid &grid) {
+  if (!isVdbHorizonGridCode(grid.typeCode) || grid.cells.isEmpty())
+    return paleo::Result<paleo::vdb::VdbZmapGrid>::error(QStringLiteral("vdbgeo.grid_empty"),
+                                                         QStringLiteral("无可转换的层位网格"));
+  int ilMin = std::numeric_limits<int>::max(), ilMax = std::numeric_limits<int>::lowest();
+  int xlMin = std::numeric_limits<int>::max(), xlMax = std::numeric_limits<int>::lowest();
+  for (const auto &c : grid.cells) {
+    ilMin = std::min(ilMin, c.inlineNumber); ilMax = std::max(ilMax, c.inlineNumber);
+    xlMin = std::min(xlMin, c.crosslineNumber); xlMax = std::max(xlMax, c.crosslineNumber);
+  }
+  const int rows = ilMax - ilMin + 1;
+  const int cols = xlMax - xlMin + 1;
+  if (rows <= 0 || cols <= 0 || qint64(rows) * qint64(cols) > 16000000LL)
+    return paleo::Result<paleo::vdb::VdbZmapGrid>::error(QStringLiteral("vdbgeo.zmap_extent"),
+                                                         QStringLiteral("层位网格行列数超出 ZMAP+ 上限"));
+  paleo::vdb::VdbZmapGrid z;
+  z.typeCode = grid.typeCode;
+  if (!grid.horizonName.isEmpty()) z.comments.append(grid.horizonName);
+  z.rowCount = rows;
+  z.colCount = cols;
+  z.xMin = double(xlMin); z.xMax = double(xlMax);
+  z.yMin = double(ilMin); z.yMax = double(ilMax);
+  z.values.fill(std::numeric_limits<double>::quiet_NaN(), rows * cols);
+  for (const auto &c : grid.cells) {
+    const int idx = (c.inlineNumber - ilMin) * cols + (c.crosslineNumber - xlMin);
+    z.values[idx] = c.value;
+  }
+  return paleo::Result<paleo::vdb::VdbZmapGrid>::ok(std::move(z));
+}
+
+QByteArray zmapGridToCsv(const paleo::vdb::VdbZmapGrid &zmap) {
+  const auto grid = zmapGridToHorizonGrid(zmap);
+  if (!grid) return {};
+  return horizonGridToCsv(grid.value());
+}
+
+paleo::Result<VdbWaveletData> parseVdbWaveletJson(const QString &typeCode, const QByteArray &jsonBytes) {
+  if (!isVdbWaveletCode(typeCode))
+    return paleo::Result<VdbWaveletData>::error(QStringLiteral("vdbgeo.bad_code"),
+                                                QStringLiteral("不支持的子波数据集编码：%1").arg(typeCode));
+  QJsonParseError pe;
+  const QJsonDocument doc = QJsonDocument::fromJson(jsonBytes, &pe);
+  if (pe.error != QJsonParseError::NoError || doc.isNull())
+    return paleo::Result<VdbWaveletData>::error(QStringLiteral("vdbgeo.wavelet_parse"),
+                                                QStringLiteral("地震子波 JSON 解析失败：%1").arg(pe.errorString()));
+  QJsonObject o;
+  if (doc.isObject()) {
+    o = doc.object();
+  } else if (doc.isArray() && !doc.array().isEmpty() && doc.array().first().isObject()) {
+    o = doc.array().first().toObject();
+  } else {
+    return paleo::Result<VdbWaveletData>::error(QStringLiteral("vdbgeo.wavelet_parse"),
+                                                QStringLiteral("地震子波 JSON 必须为对象或非空对象数组"));
+  }
+
+  VdbWaveletData w;
+  w.typeCode = typeCode;
+  const bool isV2Standard = o.contains(QLatin1String("Wavelet_Name")) ||
+                            o.contains(QLatin1String("Vec_Value")) ||
+                            o.contains(QLatin1String("Sample_Rate"));
+  if (!isV2Standard) {
+    // 兼容历史本地测试子波 JSON：{name, sampleIntervalMs, t0Ms, amplitudeScale, samples}
+    w.isLegacyFormat = true;
+    w.waveletName = o.value(QLatin1String("name")).toString();
+    const double dt = o.value(QLatin1String("sampleIntervalMs")).toDouble(0.0);
+    w.sampleRateMs = int(std::llround(dt));
+    w.t0Ms = o.value(QLatin1String("t0Ms")).toDouble(0.0);
+    w.amplitudeScale = o.value(QLatin1String("amplitudeScale")).toDouble(0.0);
+    const QJsonArray arr = o.value(QLatin1String("samples")).toArray();
+    if (dt <= 0.0 || arr.isEmpty())
+      return paleo::Result<VdbWaveletData>::error(QStringLiteral("vdbgeo.wavelet_legacy"),
+                                                  QStringLiteral("子波缺少合法的 sampleIntervalMs 或 samples"));
+    w.samples.reserve(arr.size());
+    for (const auto &v : arr) {
+      double s = 0.0;
+      if (!readNum(v, &s))
+        return paleo::Result<VdbWaveletData>::error(QStringLiteral("vdbgeo.wavelet_sample"),
+                                                    QStringLiteral("子波 samples 含非法数值"));
+      w.samples.append(s);
+    }
+    w.waveletLength = w.samples.size();
+    return paleo::Result<VdbWaveletData>::ok(std::move(w));
+  }
+
+  w.waveletName = o.value(QLatin1String("Wavelet_Name")).toString().trimmed();
+  if (w.waveletName.isEmpty())
+    return paleo::Result<VdbWaveletData>::error(QStringLiteral("vdbgeo.wavelet_name"),
+                                                QStringLiteral("VDB_2268 缺少必填字段 Wavelet_Name"));
+  if (!readStrictInt(o.value(QLatin1String("Sample_Rate")), &w.sampleRateMs) ||
+      (w.sampleRateMs != 1 && w.sampleRateMs != 2 && w.sampleRateMs != 4)) {
+    return paleo::Result<VdbWaveletData>::error(QStringLiteral("vdbgeo.wavelet_sample_rate"),
+                                                QStringLiteral("VDB_2268 Sample_Rate 必须为 1、2 或 4 (ms)"));
+  }
+  if (!readStrictInt(o.value(QLatin1String("Wavelet_Length")), &w.waveletLength) || w.waveletLength <= 0) {
+    return paleo::Result<VdbWaveletData>::error(QStringLiteral("vdbgeo.wavelet_length"),
+                                                QStringLiteral("VDB_2268 Wavelet_Length 必须为正整数"));
+  }
+  const QJsonValue vecVal = o.value(QLatin1String("Vec_Value"));
+  if (!vecVal.isString()) {
+    return paleo::Result<VdbWaveletData>::error(QStringLiteral("vdbgeo.wavelet_vec_type"),
+                                                QStringLiteral("VDB_2268 Vec_Value 必须为 JSON 浮点数组字符串"));
+  }
+  QString vecErr;
+  if (!parseVecValueArray(vecVal.toString(), &w.samples, &vecErr)) {
+    return paleo::Result<VdbWaveletData>::error(QStringLiteral("vdbgeo.wavelet_vec"), vecErr);
+  }
+  if (w.samples.size() != w.waveletLength) {
+    return paleo::Result<VdbWaveletData>::error(
+        QStringLiteral("vdbgeo.wavelet_length_mismatch"),
+        QStringLiteral("VDB_2268 Wavelet_Length (%1) 与 Vec_Value 样点数 (%2) 不一致")
+            .arg(w.waveletLength)
+            .arg(w.samples.size()));
+  }
+  w.waveletType = o.value(QLatin1String("Wavelet_Type")).toString();
+  w.phaseType = o.value(QLatin1String("Phase_Type")).toString();
+  w.polarity = o.value(QLatin1String("Polarity")).toString();
+  w.desc = o.value(QLatin1String("Desc")).toString();
+  w.dataSource = o.value(QLatin1String("Data_Source")).toString();
+  w.hasMainFrequency = readNum(o.value(QLatin1String("Main_Frequency")), &w.mainFrequency);
+  w.hasBandwidthLow = readNum(o.value(QLatin1String("Bandwidth_Low")), &w.bandwidthLow);
+  w.hasBandwidthHigh = readNum(o.value(QLatin1String("Bandwidth_High")), &w.bandwidthHigh);
+  w.hasPhaseAngle = readNum(o.value(QLatin1String("Phase_Angle")), &w.phaseAngle);
+  w.surveyName = o.value(QLatin1String("Survey_Name")).toString();
+  w.hasInlineNo = readStrictInt(o.value(QLatin1String("InLine_no")), &w.inlineNo);
+  w.hasCrosslineNo = readStrictInt(o.value(QLatin1String("CrossLine_No")), &w.crosslineNo);
+  w.hasCdpNo = readStrictInt(o.value(QLatin1String("CDP_No")), &w.cdpNo);
+  // 严格保留 VDB 标准表原文拼写 Welborel_No。
+  w.welborelNo = o.value(QLatin1String("Welborel_No")).toString();
+  return paleo::Result<VdbWaveletData>::ok(std::move(w));
+}
+
+paleo::Result<QByteArray> encodeVdbWaveletJson(const VdbWaveletData &w) {
+  if (w.waveletName.trimmed().isEmpty())
+    return paleo::Result<QByteArray>::error(QStringLiteral("vdbgeo.wavelet_name"),
+                                            QStringLiteral("VDB_2268 缺少必填字段 Wavelet_Name"));
+  if (w.sampleRateMs != 1 && w.sampleRateMs != 2 && w.sampleRateMs != 4)
+    return paleo::Result<QByteArray>::error(QStringLiteral("vdbgeo.wavelet_sample_rate"),
+                                            QStringLiteral("VDB_2268 Sample_Rate 必须为 1、2 或 4 (ms)"));
+  if (w.samples.isEmpty())
+    return paleo::Result<QByteArray>::error(QStringLiteral("vdbgeo.wavelet_empty"),
+                                            QStringLiteral("VDB_2268 Vec_Value 样点不能为空"));
+  QJsonArray vecArr;
+  for (double s : w.samples) {
+    if (!std::isfinite(s))
+      return paleo::Result<QByteArray>::error(QStringLiteral("vdbgeo.wavelet_sample"),
+                                              QStringLiteral("VDB_2268 Vec_Value 含非有限数值"));
+    vecArr.append(s);
+  }
+  const QString vecStr = QString::fromUtf8(QJsonDocument(vecArr).toJson(QJsonDocument::Compact));
+  if (vecStr.size() > kVdbWaveletVecValueMaxChars) {
+    return paleo::Result<QByteArray>::error(
+        QStringLiteral("vdbgeo.wavelet_vec_too_long"),
+        QStringLiteral("VDB_2268 Vec_Value 字符数 %1 超过平台上限 %2，已拒绝截断")
+            .arg(vecStr.size())
+            .arg(kVdbWaveletVecValueMaxChars));
+  }
+  QJsonObject o{
+      {QStringLiteral("Wavelet_Name"), w.waveletName.trimmed()},
+      {QStringLiteral("Sample_Rate"), w.sampleRateMs},
+      {QStringLiteral("Wavelet_Length"), w.samples.size()},
+      {QStringLiteral("Vec_Value"), vecStr},
+  };
+  if (!w.waveletType.isEmpty()) o.insert(QStringLiteral("Wavelet_Type"), w.waveletType);
+  if (!w.phaseType.isEmpty()) o.insert(QStringLiteral("Phase_Type"), w.phaseType);
+  if (!w.polarity.isEmpty()) o.insert(QStringLiteral("Polarity"), w.polarity);
+  if (!w.desc.isEmpty()) o.insert(QStringLiteral("Desc"), w.desc);
+  if (!w.dataSource.isEmpty()) o.insert(QStringLiteral("Data_Source"), w.dataSource);
+  if (w.hasMainFrequency) o.insert(QStringLiteral("Main_Frequency"), roundDecimals(w.mainFrequency, 2));
+  if (w.hasBandwidthLow) o.insert(QStringLiteral("Bandwidth_Low"), roundDecimals(w.bandwidthLow, 2));
+  if (w.hasBandwidthHigh) o.insert(QStringLiteral("Bandwidth_High"), roundDecimals(w.bandwidthHigh, 2));
+  if (w.hasPhaseAngle) o.insert(QStringLiteral("Phase_Angle"), roundDecimals(w.phaseAngle, 2));
+  if (!w.surveyName.isEmpty()) o.insert(QStringLiteral("Survey_Name"), w.surveyName);
+  if (w.hasInlineNo) o.insert(QStringLiteral("InLine_no"), w.inlineNo);
+  if (w.hasCrosslineNo) o.insert(QStringLiteral("CrossLine_No"), w.crosslineNo);
+  if (w.hasCdpNo) o.insert(QStringLiteral("CDP_No"), w.cdpNo);
+  if (!w.welborelNo.isEmpty()) o.insert(QStringLiteral("Welborel_No"), w.welborelNo);
+  return paleo::Result<QByteArray>::ok(QJsonDocument(QJsonArray{o}).toJson(QJsonDocument::Compact) + '\n');
 }
 
 } // namespace paleo::io::vdbgeo

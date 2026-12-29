@@ -235,32 +235,56 @@ WaveletPreview PreviewDocService::waveletPreviewAt(const QString &absPath) {
   WaveletPreview out;
   QFile f(absPath);
   if (!f.open(QIODevice::ReadOnly)) { out.error = f.errorString(); return out; }
+  const QByteArray raw = f.readAll();
   QJsonParseError pe;
-  const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &pe);
-  if (pe.error != QJsonParseError::NoError || !doc.isObject()) {
+  const QJsonDocument doc = QJsonDocument::fromJson(raw, &pe);
+  if (pe.error != QJsonParseError::NoError || (!doc.isObject() && !doc.isArray())) {
     out.error = QStringLiteral("子波 JSON 格式无效：%1").arg(pe.errorString());
     return out;
   }
-  const QJsonObject o = doc.object();
-  out.name = o.value(QLatin1String("name")).toString(QFileInfo(absPath).completeBaseName());
-  out.sampleIntervalMs = o.value(QLatin1String("sampleIntervalMs")).toDouble(0.0);
-  out.t0Ms = o.value(QLatin1String("t0Ms")).toDouble(0.0);
-  out.amplitudeScale = o.value(QLatin1String("amplitudeScale")).toDouble(0.0);
-  const QJsonArray arr = o.value(QLatin1String("samples")).toArray();
-  if (out.sampleIntervalMs <= 0.0 || arr.isEmpty()) {
-    out.error = QStringLiteral("子波缺少合法的 sampleIntervalMs 或 samples");
-    return out;
+  const QJsonObject o = doc.isObject()
+                            ? doc.object()
+                            : (!doc.array().isEmpty() ? doc.array().first().toObject() : QJsonObject{});
+  const bool isV2Standard = o.contains(QLatin1String("Wavelet_Name")) ||
+                            o.contains(QLatin1String("Vec_Value")) ||
+                            o.contains(QLatin1String("Sample_Rate"));
+  if (isV2Standard) {
+    const auto parsed = paleo::io::vdbgeo::parseVdbWaveletJson(QStringLiteral("VDB_2268"), raw);
+    if (!parsed) { out.error = parsed.message(); return out; }
+    const auto &w = parsed.value();
+    out.name = w.waveletName.isEmpty() ? QFileInfo(absPath).completeBaseName() : w.waveletName;
+    out.sampleIntervalMs = double(w.sampleRateMs);
+    out.t0Ms = 0.0;
+    out.amplitudeScale = 1.0;
+    out.samples = w.samples;
+    out.timesMs.reserve(w.samples.size());
+    double peak = 0.0;
+    for (int i = 0; i < w.samples.size(); ++i) {
+      out.timesMs.append(out.t0Ms + i * out.sampleIntervalMs);
+      peak = qMax(peak, std::abs(w.samples[i]));
+    }
+    out.peakAmplitude = peak;
+  } else {
+    out.name = o.value(QLatin1String("name")).toString(QFileInfo(absPath).completeBaseName());
+    out.sampleIntervalMs = o.value(QLatin1String("sampleIntervalMs")).toDouble(0.0);
+    out.t0Ms = o.value(QLatin1String("t0Ms")).toDouble(0.0);
+    out.amplitudeScale = o.value(QLatin1String("amplitudeScale")).toDouble(0.0);
+    const QJsonArray arr = o.value(QLatin1String("samples")).toArray();
+    if (out.sampleIntervalMs <= 0.0 || arr.isEmpty()) {
+      out.error = QStringLiteral("子波缺少合法的 sampleIntervalMs 或 samples");
+      return out;
+    }
+    out.samples.reserve(arr.size());
+    out.timesMs.reserve(arr.size());
+    double peak = 0.0;
+    for (int i = 0; i < arr.size(); ++i) {
+      const double s = arr[i].toDouble(0.0);
+      out.samples.append(s);
+      out.timesMs.append(out.t0Ms + i * out.sampleIntervalMs);
+      peak = qMax(peak, std::abs(s));
+    }
+    out.peakAmplitude = peak;
   }
-  out.samples.reserve(arr.size());
-  out.timesMs.reserve(arr.size());
-  double peak = 0.0;
-  for (int i = 0; i < arr.size(); ++i) {
-    const double s = arr[i].toDouble(0.0);
-    out.samples.append(s);
-    out.timesMs.append(out.t0Ms + i * out.sampleIntervalMs);
-    peak = qMax(peak, std::abs(s));
-  }
-  out.peakAmplitude = peak;
   // 计算幅度谱（零填充 DFT，子波长度通常 21..512，毫秒级返回）
   int nFft = 256;
   while (nFft < out.samples.size() && nFft < 2048) nFft *= 2;
@@ -290,7 +314,7 @@ WaveletPreview PreviewDocService::waveletPreviewAt(const QString &absPath) {
     for (double &a : out.amplitudes) a /= maxAmp;
   }
   for (auto it = o.begin(); it != o.end(); ++it) {
-    if (it.key() == QLatin1String("samples")) continue;
+    if (it.key() == QLatin1String("samples") || it.key() == QLatin1String("Vec_Value")) continue;
     out.metaLines.append(QStringLiteral("%1: %2").arg(it.key(), it.value().toVariant().toString()));
   }
   out.ok = true;

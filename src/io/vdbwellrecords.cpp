@@ -164,6 +164,7 @@ bool wellHeadRows(const QVector<VdbWireRecord> &records, QVector<WellHeadRow> *r
     row.geographic = !projected;
     row.coordinateSystem = recordText(record, QLatin1String("Horizontal_coordinate_system"));
     row.hasKb = optionalNumber(record, "KB", &row.kb, kDepthDecimals);
+    row.hasSurfaceElevation = optionalNumber(record, "Surface_Elevation", &row.surfaceElevation, kDepthDecimals);
     row.hasTd = optionalNumber(record, "Drilled_MD", &row.td, kDepthDecimals);
     // Bottom_X/Y 的哨兵判定精度必须与写出精度一致（kDepthDecimals=2，见 wellHeadTable /
     // 上传线）：按坐标精度（6 位）判定会把 -999.004 这样的值放行，写出时按 2 位截成
@@ -344,6 +345,8 @@ QVector<VdbWireRecord> wellHeadRecords(const QVector<WellHeadRow> &rows, const Q
       }
     }
     if (row.hasKb && has(row.kb)) record.set(QStringLiteral("KB"), wireNumber(row.kb, kDepthDecimals));
+    if (row.hasSurfaceElevation && has(row.surfaceElevation))
+      record.set(QStringLiteral("Surface_Elevation"), wireNumber(row.surfaceElevation, kDepthDecimals));
     if (row.hasTd && has(row.td)) record.set(QStringLiteral("Drilled_MD"), wireNumber(row.td, kDepthDecimals));
     const QString wellType = row.wellType.trimmed();
     if (row.hasWellType && !wellType.isEmpty())
@@ -547,13 +550,20 @@ paleo::VoidResult wellHeadTable(const QVector<WellHeadRow> &rows, const QString 
     row.x = heads.front().x;
     row.y = heads.front().y;
     if (row.hasBottom) {
-      // 井底坐标与井口必须一起进入工程网格；helper 只处理 x/y，因此单独变换这一对。
+      // 井底坐标与井口必须一起进入工程网格；若平台重投影仅更新 X/Y 而把 Bottom_X/Y 留在来源投影系
+      // （rowSource 为经纬度但井底超出 ±180/±90），回退按资源声明的来源 CRS 变换。
+      QString bottomSource = rowSource;
+      if ((rowSource.compare(QLatin1String("EPSG:4326"), Qt::CaseInsensitive) == 0 || row.geographic) &&
+          (std::abs(row.bottomX) > 180.0 || std::abs(row.bottomY) > 90.0) &&
+          !normSource.isEmpty() && normSource.compare(rowSource, Qt::CaseInsensitive) != 0) {
+        bottomSource = normSource;
+      }
       WellHeadRecord bottom;
       bottom.name = row.name;
       bottom.x = row.bottomX;
       bottom.y = row.bottomY;
       QVector<WellHeadRecord> bottoms{bottom};
-      if (!projectWellCoordinates(&bottoms, rowSource, normDest, &projectionError))
+      if (!projectWellCoordinates(&bottoms, bottomSource, normDest, &projectionError))
         return tableError(QStringLiteral("vdb_transform_failed"), projectionError, row.name);
       row.bottomX = bottoms.front().x;
       row.bottomY = bottoms.front().y;

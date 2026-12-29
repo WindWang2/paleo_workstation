@@ -4,6 +4,7 @@
 
 #include "../domain/faultset.h"
 #include "../domain/result.h"
+#include "../domain/vdbtypes.h"
 
 #include <QByteArray>
 #include <QString>
@@ -126,5 +127,48 @@ struct VdbHorizonGrid {
 paleo::Result<VdbHorizonGrid> parseVdbHorizonGridJson(const QString &typeCode, const QByteArray &jsonBytes);
 paleo::Result<QByteArray> encodeVdbHorizonGridJson(const VdbHorizonGrid &grid);
 QByteArray horizonGridToCsv(const VdbHorizonGrid &grid);
+bool looksLikeZmapGrid(const QByteArray &bytes, const QString &fileName = {});
+paleo::Result<VdbHorizonGrid> zmapGridToHorizonGrid(const paleo::vdb::VdbZmapGrid &zmap);
+paleo::Result<paleo::vdb::VdbZmapGrid> horizonGridToZmapGrid(const VdbHorizonGrid &grid);
+QByteArray zmapGridToCsv(const paleo::vdb::VdbZmapGrid &zmap);
+
+// ---- 地震子波（VDB_2268 主编目；VDB_2217 只读历史兼容）----
+// 严格保留 VDB V2.0 标准表原文拼写 Welborel_No；Vec_Value 长度上限 2000 字符（超限显式报错）。
+struct VdbWaveletData {
+  QString typeCode = QStringLiteral("VDB_2268");
+  QString waveletName;
+  QString waveletType;
+  QString phaseType;
+  QString polarity;
+  QString desc;
+  QString dataSource;
+  double mainFrequency = 0.0;
+  bool hasMainFrequency = false;
+  double bandwidthLow = 0.0;
+  bool hasBandwidthLow = false;
+  double bandwidthHigh = 0.0;
+  bool hasBandwidthHigh = false;
+  double phaseAngle = 0.0;
+  bool hasPhaseAngle = false;
+  int sampleRateMs = 0; // VDB_2268 仅允许 1 / 2 / 4 ms
+  int waveletLength = 0;
+  QVector<double> samples;
+  double t0Ms = 0.0;
+  double amplitudeScale = 0.0;
+  QString surveyName;
+  int inlineNo = 0;
+  bool hasInlineNo = false;
+  int crosslineNo = 0;
+  bool hasCrosslineNo = false;
+  int cdpNo = 0;
+  bool hasCdpNo = false;
+  QString welborelNo; // 严格保留 VDB 标准字段原文拼写 Welborel_No
+  bool isLegacyFormat = false;
+};
+
+inline constexpr int kVdbWaveletVecValueMaxChars = 2000;
+
+paleo::Result<VdbWaveletData> parseVdbWaveletJson(const QString &typeCode, const QByteArray &jsonBytes);
+paleo::Result<QByteArray> encodeVdbWaveletJson(const VdbWaveletData &wavelet);
 
 } // namespace paleo::io::vdbgeo

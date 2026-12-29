@@ -96,8 +96,10 @@ public:
   // ---- 离线能力：静态函数，不连网络、不碰连接，任何线程都能调 ----
   // 字段规则来自 Data_service 的字段目录（类型、精度、必填都取合并后的规则）；不认识的数据集返回空表。
   static QVector<VdbFieldRule> fields(const QString &typeCode);
-  // 该数据集有没有标准 JSON 档案（下载侧是模型定义的 JSON）。原始 LAS 数据集没有。
+  // 该数据集有没有标准 JSON 档案（下载侧是模型定义的 JSON）。原始 LAS / zmap+grid 数据集没有。
   static bool supportsJson(const QString &typeCode);
+  // 该数据集是不是 zmap+grid 网格档案（VDB_305 时间域 / VDB_306 深度域）。
+  static bool supportsZmapGrid(const QString &typeCode);
   // 按标准档案解码 / 编码，统一返回 `paleo::VoidResult`（`vdb_codec_failed`）。底层规则代号在
   // context 的 `rule`：网关自己给的 `VdbNoStandardProfile`、`VdbUnknownField`，其余来自编解码器，
   // 例如 `VdbFieldEnum`、`VdbMissingField`；规则参数留在 message，不进结构化 context。
@@ -106,6 +108,9 @@ public:
                                   QVector<VdbWireRecord> *records);
   static paleo::VoidResult encode(const QString &typeCode, const QVector<VdbWireRecord> &records,
                                   const QString &path);
+  static paleo::Result<VdbZmapGrid> decodeZmapGrid(const QString &typeCode, const QString &path);
+  static paleo::VoidResult encodeZmapGrid(const QString &typeCode, const VdbZmapGrid &grid,
+                                          const QString &path);
 
 private:
   struct Impl;

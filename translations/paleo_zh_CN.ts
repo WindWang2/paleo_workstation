@@ -70722,9 +70722,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>取心信息</translation>
     </message>
     <message>
-        <location filename="../src/ui/vdb/vdberrortext.cpp" line="99"/>
-        <source>地震子波1026</source>
-        <translation>地震子波1026</translation>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="100"/>
+        <source>地震子波（历史兼容）</source>
+        <translation>地震子波（历史兼容）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="93"/>
+        <source>沉积相</source>
+        <translation>沉积相</translation>
     </message>
     <message>
         <location filename="../src/ui/vdb/vdberrortext.cpp" line="93"/>
@@ -71671,6 +71676,16 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="371"/>
         <source>A01/A02 规范中该数据集上传方向待平台确认</source>
         <translation>A01/A02 规范中该数据集上传方向待平台确认</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_prefill.cpp" line="241"/>
+        <source>沉积相(VDB_504)格式待平台确认，暂不支持上传</source>
+        <translation>沉积相(VDB_504)格式待平台确认，暂不支持上传</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/vdbexchangeworkflow_download.cpp" line="389"/>
+        <source>层位网格不含有效节点</source>
+        <translation>层位网格不含有效节点</translation>
     </message>
     <message>
         <location filename="../src/workflow/vdbexchangeworkflow_v28.cpp" line="235"/>

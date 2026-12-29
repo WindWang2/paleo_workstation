@@ -90,13 +90,14 @@ QString vdbUploadDatasetName(const QString &typeCode) {
   else if (typeCode == QLatin1String("VDB_316")) text = QT_TRANSLATE_NOOP("VdbErrorText", "解释层位(深度2D)");
   else if (typeCode == QLatin1String("VDB_2034")) text = QT_TRANSLATE_NOOP("VdbErrorText", "压汞毛管压力");
   else if (typeCode == QLatin1String("VDB_2067")) text = QT_TRANSLATE_NOOP("VdbErrorText", "地震数据体3D");
+  else if (typeCode == QLatin1String("VDB_504")) text = QT_TRANSLATE_NOOP("VdbErrorText", "沉积相");
   else if (typeCode == QLatin1String("VDB_2201")) text = QT_TRANSLATE_NOOP("VdbErrorText", "地震数据");
   else if (typeCode == QLatin1String("VDB_2205")) text = QT_TRANSLATE_NOOP("VdbErrorText", "岩性");
   else if (typeCode == QLatin1String("VDB_2206")) text = QT_TRANSLATE_NOOP("VdbErrorText", "油水解释");
   else if (typeCode == QLatin1String("VDB_2208")) text = QT_TRANSLATE_NOOP("VdbErrorText", "断层多边形-解释体");
   else if (typeCode == QLatin1String("VDB_2216")) text = QT_TRANSLATE_NOOP("VdbErrorText", "原油性质");
-  else if (typeCode == QLatin1String("VDB_2217")) text = QT_TRANSLATE_NOOP("VdbErrorText", "地震子波");
-  else if (typeCode == QLatin1String("VDB_2268")) text = QT_TRANSLATE_NOOP("VdbErrorText", "地震子波1026");
+  else if (typeCode == QLatin1String("VDB_2217")) text = QT_TRANSLATE_NOOP("VdbErrorText", "地震子波（历史兼容）");
+  else if (typeCode == QLatin1String("VDB_2268")) text = QT_TRANSLATE_NOOP("VdbErrorText", "地震子波");
   return text ? QCoreApplication::translate("VdbErrorText", text) : typeCode;
 }
 }

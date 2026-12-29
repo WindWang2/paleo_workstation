@@ -245,7 +245,7 @@ QString formatPreviewPayload(const QString &typeCode, const QString &path, QStri
   }
   const QByteArray raw = file.read(256 * 1024);
   const bool truncated = !file.atEnd();
-  if (typeCode != QLatin1String("VDB_5") && !truncated) {
+  if (typeCode != QLatin1String("VDB_5") && !paleo::io::vdbgeo::isVdbHorizonGridCode(typeCode) && !truncated) {
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(raw, &parseError);
     if (parseError.error == QJsonParseError::NoError && !doc.isNull())
@@ -315,6 +315,13 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
     return true;
   }
   if (paleo::io::vdbgeo::isVdbFaultCode(resource.typeCode)) {
+    if (resource.typeCode == QLatin1String("VDB_302") || resource.typeCode == QLatin1String("VDB_304")) {
+      QVector<VdbWireRecord> wireRecords;
+      QString decodeError;
+      if (!ops.decode(resource.typeCode, rawPath, &wireRecords, &decodeError)) {
+        *errorType = "Conversion"; *errorText = decodeError; return false;
+      }
+    }
     QFile rf(rawPath);
     if (!rf.open(QIODevice::ReadOnly)) { *errorType = "LocalFile"; *errorText = rf.errorString(); return false; }
     const auto parsed = paleo::io::vdbgeo::parseVdbFaultJson(resource.typeCode, rf.readAll());
@@ -336,6 +343,13 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
     return true;
   }
   if (paleo::io::vdbgeo::isVdbHorizonCode(resource.typeCode)) {
+    if (resource.typeCode == QLatin1String("VDB_316")) {
+      QVector<VdbWireRecord> wireRecords;
+      QString decodeError;
+      if (!ops.decode(resource.typeCode, rawPath, &wireRecords, &decodeError)) {
+        *errorType = "Conversion"; *errorText = decodeError; return false;
+      }
+    }
     QFile rf(rawPath);
     if (!rf.open(QIODevice::ReadOnly)) { *errorType = "LocalFile"; *errorText = rf.errorString(); return false; }
     const auto parsed = paleo::io::vdbgeo::parseVdbHorizonJson(resource.typeCode, rf.readAll());
@@ -350,17 +364,42 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
   if (paleo::io::vdbgeo::isVdbHorizonGridCode(resource.typeCode)) {
     QFile rf(rawPath);
     if (!rf.open(QIODevice::ReadOnly)) { *errorType = "LocalFile"; *errorText = rf.errorString(); return false; }
-    const auto parsed = paleo::io::vdbgeo::parseVdbHorizonGridJson(resource.typeCode, rf.readAll());
-    if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }
+    const QByteArray raw = rf.readAll();
+    rf.close();
+    QByteArray csvBytes;
+    if (paleo::io::vdbgeo::looksLikeZmapGrid(raw, rawPath)) {
+      const auto zmap = VdbGateway::decodeZmapGrid(resource.typeCode, rawPath);
+      if (!zmap) { *errorType = "Conversion"; *errorText = zmap.message(); return false; }
+      csvBytes = paleo::io::vdbgeo::zmapGridToCsv(zmap.value());
+    } else {
+      // 仅兼容旧版 JSON 测试夹具；V2 标准交付格式为 zmap+grid。
+      const auto parsed = paleo::io::vdbgeo::parseVdbHorizonGridJson(resource.typeCode, raw);
+      if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }
+      csvBytes = paleo::io::vdbgeo::horizonGridToCsv(parsed.value());
+    }
+    if (csvBytes.isEmpty()) {
+      *errorType = "Conversion";
+      *errorText = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "层位网格不含有效节点"));
+      return false;
+    }
     const QString csvPath = tablePath + QStringLiteral(".csv");
     QString werr;
-    if (!writeFile(csvPath, paleo::io::vdbgeo::horizonGridToCsv(parsed.value()), &werr)) {
-      *errorType = "LocalFile"; *errorText = werr; return false;
-    }
+    if (!writeFile(csvPath, csvBytes, &werr)) { *errorType = "LocalFile"; *errorText = werr; return false; }
     staged->path = csvPath; staged->importType = "horizon";
     return true;
   }
   if (paleo::io::vdbgeo::isVdbWaveletCode(resource.typeCode)) {
+    if (resource.typeCode == QLatin1String("VDB_2268")) {
+      QVector<VdbWireRecord> wireRecords;
+      QString decodeError;
+      if (!ops.decode(resource.typeCode, rawPath, &wireRecords, &decodeError)) {
+        *errorType = "Conversion"; *errorText = decodeError; return false;
+      }
+      QFile rf(rawPath);
+      if (!rf.open(QIODevice::ReadOnly)) { *errorType = "LocalFile"; *errorText = rf.errorString(); return false; }
+      const auto parsed = paleo::io::vdbgeo::parseVdbWaveletJson(resource.typeCode, rf.readAll());
+      if (!parsed) { *errorType = "Conversion"; *errorText = parsed.message(); return false; }
+    }
     staged->path = rawPath; staged->importType = "wavelet";
     return true;
   }
@@ -510,7 +549,8 @@ template <class Job> void pollConversions(DownloadState<Job> &state,
         const auto resource = state.resources.value(status.resourceId);
         const QString stem = QString::number(state.positions.value(resource.resourceId)) + "-" + safeStem(resource.resourceName);
         const QString suffix = resource.typeCode == "VDB_5"
-            ? (QFileInfo(resource.resourceName).suffix().isEmpty() ? "las" : QFileInfo(resource.resourceName).suffix()) : "json";
+            ? (QFileInfo(resource.resourceName).suffix().isEmpty() ? "las" : QFileInfo(resource.resourceName).suffix())
+            : (paleo::io::vdbgeo::isVdbHorizonGridCode(resource.typeCode) ? "grid" : "json");
         const QString rawPath = state.job->staging->filePath(stem + "." + suffix);
         const QString tablePath = state.job->staging->filePath(stem + ".dat");
         VdbStagedFile staged; QString errorType, errorText;
@@ -622,10 +662,22 @@ VdbError VdbExchangeWorkflow::runDownload(const std::shared_ptr<DownloadJob> &jo
                                                            QVector<VdbDownloadLog> *out) {
     if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
     QString effectiveCrs;
-    if (!groupResources.isEmpty() && groupResources.first().typeCode == QLatin1String("VDB_1") &&
-        !requestedCrs.isEmpty())
-      // VDB 平台按目标投影 CRS 转换 VDB_1 时会把米值写进 Latitude/Longitude：
-      // 向平台统一请求 WGS84 经纬度，再由本地 PROJ/GDAL 转换到工程坐标系。
+    const QString firstCode = groupResources.isEmpty() ? QString() : groupResources.first().typeCode;
+    const QString reqEpsg = extractVdbEpsgCode(requestedCrs);
+    bool allMatchRequested = !requestedCrs.isEmpty() && !groupResources.isEmpty();
+    for (const auto &res : groupResources) {
+      const QString resCrs = normalizeVdbCrs(res.crs);
+      const QString resEpsg = extractVdbEpsgCode(resCrs);
+      const bool same = (!reqEpsg.isEmpty() && !resEpsg.isEmpty())
+                            ? (reqEpsg == resEpsg)
+                            : (!resCrs.isEmpty() && resCrs == requestedCrs);
+      if (!same) { allMatchRequested = false; break; }
+    }
+    if (!requestedCrs.isEmpty() && !allMatchRequested &&
+        (firstCode == QLatin1String("VDB_1") || firstCode == QLatin1String("VDB_302") ||
+         firstCode == QLatin1String("VDB_304") || firstCode == QLatin1String("VDB_316")))
+      // 目标 CRS 与来源一致时不要求平台重投影，避免精度损毁或 Bottom_X/Y 未同步投影；
+      // 跨 CRS 转换时对 VDB_1/302/304/316 统一请求 WGS84 经纬度，再由本地 PROJ/GDAL 转换到工程坐标系。
       effectiveCrs = alive->resolveWireCrs(gateway, QStringLiteral("EPSG:4326"), &crsCache);
     return alive->requestDownloadWithCrs(gateway, bot, type, groupResources, effectiveCrs, out);
   };

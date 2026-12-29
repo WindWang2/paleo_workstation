@@ -254,6 +254,24 @@ struct VdbFieldRule {
   bool required = false;
 };
 
+// ZMAP+ 网格交换数据（VDB_305 时间域 ms / VDB_306 深度域 m）；与 Data_service VdbZmapGrid 对齐。
+struct VdbZmapGrid {
+  QString typeCode;
+  QStringList comments;
+  QString fileType = QStringLiteral("GRID");
+  int nodesPerLine = 5;
+  int fieldWidth = 15;
+  double nullValue = -99999.0;
+  QString nullText;
+  int decimalPlaces = 7;
+  int startColumn = 1;
+  int rowCount = 0;
+  int colCount = 0;
+  double xMin = 0.0, xMax = 0.0, yMin = 0.0, yMax = 0.0;
+  double rotationAngle = 0.0, dx = 0.0, dy = 0.0;
+  QVector<double> values; // rowCount * colCount；NaN 表示空值
+};
+
 // ---- 传输记录（设计 §4.6、§7）----
 
 enum class VdbTransferStage {

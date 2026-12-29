@@ -24,9 +24,10 @@ using paleo::vdb::VdbWireRecord;
 struct WellHeadRow {
   QString name;
   double x = 0, y = 0, kb = 0, td = 0;
+  double surfaceElevation = 0;
   double bottomX = 0, bottomY = 0;
   QString wellType;
-  bool hasKb = false, hasTd = false, hasBottom = false, hasWellType = false;
+  bool hasKb = false, hasTd = false, hasSurfaceElevation = false, hasBottom = false, hasWellType = false;
   // X/Y 取自 Longitude/Latitude（记录没给投影坐标）：数值是度，不是工程网格坐标。换算到工程网格
   // （设计 §6.4）要靠这两项。
   bool geographic = false;

@@ -275,15 +275,40 @@ void WellSectionView::setLinkageChannel(LinkageChannel channel) {
 }
 
 void WellSectionView::onLinkageEvent(const ViewLinkageEvent &event) {
-  if (!m_panel || event.originViewId == m_instanceId || m_channel == LinkageChannel::None) {
+  if (!m_panel || event.originViewId == m_instanceId) {
+    return;
+  }
+  if (event.kind == LinkageEventKind::StratigraphicContext) {
+    if (!event.activeHorizon.trimmed().isEmpty()) {
+      m_statusReadout.modeBadge = event.activeHorizon.trimmed();
+      emit statusReadoutChanged(m_statusReadout);
+    }
+    return;
+  }
+  if (m_channel == LinkageChannel::None || event.channel != m_channel) {
     return;
   }
   if (event.kind == LinkageEventKind::SelectionSync &&
       ViewLinkageHub::isWellSelectionDomain(event.selectionDomain) &&
       !event.selectedIds.isEmpty()) {
     m_panel->selectWell(event.selectedIds.first());
-  } else if (event.kind == LinkageEventKind::LocationFocus && !event.wellId.isEmpty()) {
-    m_panel->selectWell(event.wellId);
+  } else if (event.kind == LinkageEventKind::LocationFocus) {
+    if (!event.wellId.isEmpty()) m_panel->selectWell(event.wellId);
+    if (event.hasMdMeters && std::isfinite(event.mdMeters)) {
+      m_statusReadout.cursorText = tr("MD %1 m").arg(QString::number(event.mdMeters, 'f', 1));
+      emit statusReadoutChanged(m_statusReadout);
+    } else if (event.hasTwtMs && std::isfinite(event.twtMs)) {
+      m_statusReadout.cursorText = tr("TWT %1 ms").arg(QString::number(event.twtMs, 'f', 1));
+      emit statusReadoutChanged(m_statusReadout);
+    }
+  } else if (event.kind == LinkageEventKind::SpatialCursor && event.cursorVisible) {
+    if (event.hasMdMeters && std::isfinite(event.mdMeters)) {
+      m_statusReadout.cursorText = tr("MD %1 m").arg(QString::number(event.mdMeters, 'f', 1));
+      emit statusReadoutChanged(m_statusReadout);
+    } else if (event.hasTwtMs && std::isfinite(event.twtMs)) {
+      m_statusReadout.cursorText = tr("TWT %1 ms").arg(QString::number(event.twtMs, 'f', 1));
+      emit statusReadoutChanged(m_statusReadout);
+    }
   }
 }
 

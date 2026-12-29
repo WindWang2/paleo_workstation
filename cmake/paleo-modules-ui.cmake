@@ -11,6 +11,8 @@ add_library(paleo_linkage_obj OBJECT
   src/linkage/wellmaplink.cpp
   src/linkage/seismicmaplink.cpp
   src/linkage/threewaylocator.cpp                  # 问题→三视图联动
+  src/linkage/timedepthbridge.h
+  src/linkage/timedepthbridge.cpp
   src/linkage/viewlinkagehub.h
   src/linkage/viewlinkagehub.cpp
 )

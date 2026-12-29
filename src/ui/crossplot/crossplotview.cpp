@@ -68,7 +68,9 @@ CrossplotView::CrossplotView(const QString &instanceId,
 
   if (m_hooks.linkageHub) {
     m_hooks.linkageHub->registerView(
-        m_instanceId, m_channel, ViewCapability::SupportsSelectionSync, {});
+        m_instanceId, m_channel,
+        ViewCapability::SupportsSelectionSync | ViewCapability::SupportsStratigraphicContext,
+        [this](const ViewLinkageEvent &ev) { onLinkageEvent(ev); });
   }
   m_statusReadout.primaryMetrics = tr("交会图与分类");
 }
@@ -100,6 +102,24 @@ void CrossplotView::setLinkageChannel(LinkageChannel channel) {
   m_channel = channel;
   if (m_hooks.linkageHub)
     m_hooks.linkageHub->setViewChannel(m_instanceId, channel);
+}
+
+void CrossplotView::onLinkageEvent(const ViewLinkageEvent &event) {
+  if (event.originViewId == m_instanceId) return;
+  if (event.kind == LinkageEventKind::StratigraphicContext) {
+    if (!event.activeHorizon.trimmed().isEmpty()) {
+      m_statusReadout.modeBadge = event.activeHorizon.trimmed();
+      emit statusReadoutChanged(m_statusReadout);
+    }
+    return;
+  }
+  if (m_channel == LinkageChannel::None || event.channel != m_channel) return;
+  if (event.kind == LinkageEventKind::SelectionSync &&
+      ViewLinkageHub::isWellSelectionDomain(event.selectionDomain) &&
+      !event.selectedIds.isEmpty()) {
+    m_statusReadout.primaryMetrics = tr("联动井：%1").arg(event.selectedIds.join(QStringLiteral(", ")));
+    emit statusReadoutChanged(m_statusReadout);
+  }
 }
 
 QVariantMap CrossplotView::saveViewState() const {

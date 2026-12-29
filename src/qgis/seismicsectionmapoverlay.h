@@ -49,6 +49,7 @@ public:
   void startSectionLineDraw(const QVector<wellsection::Well> &snapWells,
                             const QString &targetCrs = QString());
   void cancelSectionLineDraw();
+  bool isDrawingSection() const;
 
   int sectionBandCount() const { return m_sectionBands.size(); }
   int zoneBandCount() const { return m_zoneBands.size(); }
@@ -66,6 +67,7 @@ signals:
   void sectionLineDrawn(const paleo::seismicobj::SectionPlanarGeometry &planar,
                         const QStringList &wellIds);
   void sectionDrawCancelled();
+  void sectionDrawActiveChanged(bool active);
   void sectionDrawMetricsChanged(int vertexCount, double totalLengthM, double azimuthDeg);
 
 protected:

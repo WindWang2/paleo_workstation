@@ -114,7 +114,9 @@ WorkspaceDockDocuments::WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *st
   connect(m_tabs, &QWidget::customContextMenuRequested, this, [this](const QPoint &point) {
     const int index = m_tabs->tabAt(point);
     const QString id = key(index);
-    if (!id.isEmpty()) emit documentContextMenuRequested(id, m_tabs->mapToGlobal(point));
+    const QPoint globalPos = m_tabs->mapToGlobal(point);
+    if (!id.isEmpty()) emit documentContextMenuRequested(id, globalPos);
+    if (m_dockHost && index >= 0) showTabContextMenu(id, globalPos);
   });
   // 重点击当前标签不触发 currentChanged：画面被别处拨走（如 requestShowOnMainCanvas）时跟回标签。
   connect(m_tabs, &QTabBar::tabBarClicked, this, [this](int index) {

@@ -551,52 +551,32 @@ bool SegyReader::openCached(const QString &path, const QString &indexCacheDir,
       const qint64 traceSize = 240 + static_cast<qint64>(binNs) * qMax(sampleBytes, 1);
       const qint64 tail = fi.size() - firstTraceOffset;
       bool eligible = extHeaders >= 0 && binNs > 0 && sampleBytes > 0 &&
-                      tail > 0 && tail % traceSize == 0 && fi.size() > 1024 * 1024; // 1MB 以上才值得并行（分片开销换 IO 重叠）
+                      tail > 0 && tail % traceSize == 0 && fi.size() > 1024 * 1024;
+      if (eligible)
+        resolveTextHeaderLineOffsets(file, le, sampleBytes, firstTraceOffset, fi.size(), binNs, &m_indexingRules);
       const AreaRules::SegyIndexing sidx = m_indexingRules;
-      // inline 字必须在全文件范围内变化（ordinal 方言——偏移 188 恒定——其
-      // 道号索引依赖全序上下文，走顺序路径）。抽查首/中/尾 + 前缀 8 道的 ns
-      //（变道长判据；负 ns = 损坏道，不否定固定道长）。
+      // inline 字须全文件变化（ordinal 方言走顺序路径）；抽查首/中/尾 + 前缀 8 道 ns。
       if (eligible)
       {
         const qint64 traceCountTotal = tail / traceSize;
-        const qint64 probes[] = {0, traceCountTotal / 3, traceCountTotal * 2 / 3,
-                                 traceCountTotal - 1};
-        qint32 firstInline = 0;
-        bool haveFirst = false;
-        bool anyDifferent = false;
+        const qint64 probes[] = {0, traceCountTotal / 3, traceCountTotal * 2 / 3, traceCountTotal - 1};
+        qint32 firstInline = 0; bool haveFirst = false, anyDifferent = false;
         for (qint64 t : probes)
         {
           uchar h[240];
-          const qint64 off = firstTraceOffset + t * traceSize;
-          if (!file.seek(off) || file.read(reinterpret_cast<char *>(h), 240) != 240)
-          {
-            eligible = false;
-            break;
-          }
+          if (!file.seek(firstTraceOffset + t * traceSize) || file.read(reinterpret_cast<char *>(h), 240) != 240)
+          { eligible = false; break; }
           const qint32 v = rdI32(h + sidx.inlineWordOffset, le);
-          if (!haveFirst)
-          {
-            firstInline = v;
-            haveFirst = true;
-          }
-          else if (v != firstInline)
-          {
-            anyDifferent = true;
-          }
+          if (!haveFirst) { firstInline = v; haveFirst = true; }
+          else if (v != firstInline) anyDifferent = true;
         }
-        if (eligible && haveFirst && !anyDifferent)
-          eligible = false; // 全程不变——ordinal 方言
+        if (eligible && haveFirst && !anyDifferent) eligible = false;
         for (qint64 t = 0; eligible && t < 8 && t < traceCountTotal; ++t)
         {
           uchar h[240];
-          const qint64 off = firstTraceOffset + t * traceSize;
-          if (!file.seek(off) || file.read(reinterpret_cast<char *>(h), 240) != 240)
-          {
-            eligible = false;
-            break;
-          }
-          if (traceNsOf(h, le, binNs).cls == TraceNsClass::Variable)
-            eligible = false; // 变道长布局——顺序路径（PW-071 共用判据）
+          if (!file.seek(firstTraceOffset + t * traceSize) || file.read(reinterpret_cast<char *>(h), 240) != 240)
+          { eligible = false; break; }
+          if (traceNsOf(h, le, binNs).cls == TraceNsClass::Variable) eligible = false;
         }
       }
       if (eligible)

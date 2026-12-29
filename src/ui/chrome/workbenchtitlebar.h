@@ -26,6 +26,7 @@ public:
   void syncCommandStates(const WorkbenchCommandBridge &bridge);
 
   void setProjectTitle(const QString &projectName, bool modified, bool readOnly);
+  void setActiveModule(const QString &moduleId);
   void setLayoutPresets(const QList<QPair<QString, QString>> &presets);
   void embedLocatorWidget(QWidget *locator);
   void setOnlineBasemapMenu(QMenu *menu);
@@ -69,6 +70,7 @@ private:
   QPointer<QWidget> m_embeddedLocator;
   QHBoxLayout *m_quickLay = nullptr;
   QToolButton *m_layoutBtn = nullptr;
+  QToolButton *m_inspectorBtn = nullptr;
   QMenu *m_layoutMenu = nullptr;
   QToolButton *m_themeBtn = nullptr;
   ChromeSysButton *m_minBtn = nullptr;

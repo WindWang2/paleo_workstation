@@ -497,6 +497,27 @@ void wireOneStepSectionDraw(
   auto *mainWin = qobject_cast<QMainWindow *>(mw);
   const QPointer<QMainWindow> safeMainWin(mainWin);
 
+  QObject::connect(overlay, &SeismicSectionMapOverlay::sectionDrawActiveChanged, mw,
+                   [safeMainWin](bool active) {
+                     if (!safeMainWin) return;
+                     if (auto *cornerBtn = safeMainWin->findChild<QToolButton *>(QStringLiteral("mainMapDrawSectionBtn"))) {
+                       const QSignalBlocker block(cornerBtn);
+                       cornerBtn->setChecked(active);
+                       cornerBtn->setText(active
+                                              ? QCoreApplication::translate("PaleoMainWindow", "结束绘制")
+                                              : QCoreApplication::translate("PaleoMainWindow", "绘制剖面"));
+                       if (auto *corner = safeMainWin->findChild<QWidget *>(QStringLiteral("mainMapCornerActions"))) {
+                         corner->adjustSize();
+                         if (QWidget *host = corner->parentWidget())
+                           corner->move(qMax(8, host->width() - corner->width() - 8), 8);
+                       }
+                     }
+                     if (auto *tbBtn = safeMainWin->findChild<QToolButton *>(QStringLiteral("workbenchDrawSectionBtn"))) {
+                       const QSignalBlocker block(tbBtn);
+                       tbBtn->setChecked(active);
+                     }
+                   });
+
   QObject::connect(overlay, &SeismicSectionMapOverlay::sectionDrawMetricsChanged, mw,
                    [safeMainWin](int vertexCount, double totalLengthM, double azimuthDeg) {
                      if (!safeMainWin || !safeMainWin->statusBar()) return;
@@ -565,6 +586,10 @@ void wireOneStepSectionDraw(
       QStringLiteral("map.drawSeismicSection"),
       [mw, &app, &shell, safeOverlay](const paleo::command::CommandContext &, const QVariantMap &) {
         if (!safeOverlay) return;
+        if (safeOverlay->isDrawingSection()) {
+          safeOverlay->cancelSectionLineDraw();
+          return;
+        }
         shell.showPage(QStringLiteral("constraint"));
         QVector<wellsection::Well> snapWells;
         QString srcCrs;

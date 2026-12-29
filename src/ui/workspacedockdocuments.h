@@ -15,6 +15,7 @@
 #include <functional>
 
 class QDockWidget;
+class QMenu;
 class QStackedWidget;
 class QTabBar;
 class QWidget;
@@ -40,8 +41,13 @@ public:
   bool floatDocument(const QString &name, const QRect &globalGeometry = {});
   bool splitDocument(const QString &name, paleo::docking::DockSide side);
   bool redockDocument(const QString &name);
+  void redockAllDocuments();
+  bool hasAnyDockedDocuments() const;
   bool isDocumentFloating(const QString &name) const;
   bool isDocumentInDockHost(const QString &name) const;
+  void setTabContextMenuExtender(std::function<void(const QString &id, QMenu *menu)> extender);
+  QMenu *buildTabContextMenu(const QString &id, QWidget *parent = nullptr);
+  bool handleTabDropAtGlobalPos(const QString &name, const QPoint &globalPos);
   QByteArray saveDockLayout() const;
   bool restoreDockLayout(const QByteArray &state);
   static void open(QWidget *window, QDockWidget *dock);
@@ -121,6 +127,9 @@ private:
   void pruneGenerations();
   void refreshTabDecoration(int index);
   void redockAllFromHost();
+  void ensureWorkspaceBaseVisible(const QString &movedId);
+  void showTabContextMenu(const QString &id, const QPoint &globalPos);
+  void installTabDragHandler();
   quint64 nextGeneration(QWidget *content);
   void clear();
   QString key(int index) const;
@@ -145,6 +154,8 @@ private:
   Host m_host;
   QHash<QString, Document> m_documents;
   QHash<QString, std::function<QWidget *()>> m_factories;
+  std::function<void(const QString &, QMenu *)> m_tabMenuExtender;
+  QPointer<QObject> m_tabDragFilter;
   QVector<QPair<QPointer<QWidget>, quint64>> m_generations;
   quint64 m_nextDocumentGeneration = 1;
   quint64 m_routeSerial = 0;

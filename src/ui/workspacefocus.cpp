@@ -3,6 +3,7 @@
 #include "workspacefocus.h"
 #include <QDockWidget>
 #include "paleodockwidget.h"
+#include "workspacedockdocuments.h"
 #include "workspacelayoutscope.h"
 
 #include "paleomainwindow.h"
@@ -77,9 +78,36 @@ public:
       });
     }
     compMenu->addSeparator();
+    QAction *splitRight = compMenu->addAction(tr("当前视图向右分屏"));
+    splitRight->setObjectName(QStringLiteral("splitCurrentTabRightAction"));
+    connect(splitRight, &QAction::triggered, this, [this] {
+      if (auto *docs = m_window->workspaceDocuments(); docs && !docs->currentDocumentId().isEmpty())
+        (void)docs->splitDocument(docs->currentDocumentId(), paleo::docking::DockSide::Right);
+    });
+    QAction *splitDown = compMenu->addAction(tr("当前视图向下分屏"));
+    splitDown->setObjectName(QStringLiteral("splitCurrentTabBottomAction"));
+    connect(splitDown, &QAction::triggered, this, [this] {
+      if (auto *docs = m_window->workspaceDocuments(); docs && !docs->currentDocumentId().isEmpty())
+        (void)docs->splitDocument(docs->currentDocumentId(), paleo::docking::DockSide::Bottom);
+    });
     QAction *tearOff = compMenu->addAction(tr("移至独立窗口"));
     tearOff->setObjectName(QStringLiteral("tearOffCurrentTabAction"));
     connect(tearOff, &QAction::triggered, this, [this] { m_window->tearOffCurrentTab(); });
+    QAction *redockAll = compMenu->addAction(tr("全部合并为标签"));
+    redockAll->setObjectName(QStringLiteral("redockAllTabsAction"));
+    connect(redockAll, &QAction::triggered, this, [this] {
+      if (auto *docs = m_window->workspaceDocuments())
+        docs->redockAllDocuments();
+    });
+    connect(compMenu, &QMenu::aboutToShow, this, [this, splitRight, splitDown, tearOff, redockAll] {
+      auto *docs = m_window->workspaceDocuments();
+      const bool hasDoc = docs && !docs->currentDocumentId().isEmpty();
+      const bool anyDocked = docs && docs->hasAnyDockedDocuments();
+      splitRight->setEnabled(hasDoc);
+      splitDown->setEnabled(hasDoc);
+      tearOff->setEnabled(hasDoc);
+      redockAll->setEnabled(anyDocked);
+    });
     composite->setMenu(compMenu);
     auto *navigation = button(strip, "workspaceNavigationButton", tr("导航"));
     auto *inspector = button(strip, "workspaceInspectorButton", tr("选中"));

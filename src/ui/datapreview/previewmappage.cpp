@@ -8,6 +8,7 @@
 #include <QDockWidget>
 
 #include "../../qgis/previewrendercache.h"
+#include "../../qgis/qgisnativelayerops.h"
 #include "qgis/coordinateformat.h"
 #include "qgis/coordinatetoolsdialog.h"
 
@@ -295,7 +296,7 @@ PreviewMapPage::PreviewMapPage( QWidget *parent )
   m_sideDock->setObjectName(QStringLiteral("previewSideDock"));
   m_sideDock->setWidget(m_sideTabs);
   m_dockManager->addDock(Qt::RightDockWidgetArea, m_sideDock);
-  bindSideDockToggle();
+  bindSideDockToggle(); setupLiveStylingTab();
   m_analysisTabs = new QTabWidget(this);
   m_analysisTabs->setObjectName(QStringLiteral("previewAnalysisTabs"));
   m_analysisDock = new QDockWidget(tr("统计与分析"), m_dockWorkspace);
@@ -981,4 +982,16 @@ void PreviewMapPage::copyScreenshot()
 
 void PreviewMapPage::setTaskService(PaleoTaskService *tasks) {
   m_toc->setTaskService(tasks);
+}
+
+void PreviewMapPage::setupLiveStylingTab() {
+  if (!m_sideTabs || !m_toc || m_liveStyling) return;
+  m_liveStyling = QgisNativeLayerOps::createLiveLayerStylingWidget(
+      m_sideTabs, m_canvas->canvas(), m_toc->treeViewWidget(), nullptr,
+      QStringLiteral("previewLiveStylingWidget"), false);
+  m_sideTabs->addTab(m_liveStyling, QObject::tr("样式"));
+  connect(m_toc, &PreviewTocPanel::liveStylingRequested, this, [this] {
+    if (m_sideDock) m_sideDock->show();
+    if (m_sideTabs && m_liveStyling) m_sideTabs->setCurrentWidget(m_liveStyling);
+  });
 }

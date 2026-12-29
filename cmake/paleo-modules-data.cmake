@@ -217,12 +217,18 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/qgislabelzorder.cpp                      # 标注随图层 z 序：给每层钉 rendering/labelsWithLayer（vendored QGIS 补丁）
   src/qgis/qgislayerorganizer.cpp                   # 图层树布局器：00_Data 置顶共享 + 层位组 + 组秩归位
   src/qgis/qgisauxiliarylayerhelper.cpp             # 图层控制栏与统一辅助/参考图层引入封装
+  src/qgis/qgisauxiliarylayerhelper_paleomap.cpp    # 古地理图可编辑矢量层定位/解锁封装
   src/qgis/qgisauxiliarylayerhelper.h
+  src/qgis/qgisnativelayerops.cpp                   # 原生图层属性对话框、样式剪贴板、过滤、CRS、编辑与右键菜单封装
+  src/qgis/qgisnativelayerops.h
+  src/qgis/qgislivelayerstylingwidget.cpp           # 非模态实时图层样式面板（符号化/标注/样式管理）
+  src/qgis/qgislivelayerstylingwidget.h
   src/qgis/spatialcompanionlayerregistry.cpp        # 伴生空间足迹→真实矢量参考层注册表
   src/qgis/spatialcompanionlayerregistry.h
   src/qgis/previewmapcanvas.cpp                     # P2 D1.1 预览画布封装（私有层容器+CRS+历史栈+渐进渲染）
   src/qgis/map2dviewhost.cpp
   src/qgis/map2dviewhost_layertree.cpp
+  src/qgis/map2dviewhost_tools.cpp
   src/qgis/map2dviewhost.h
   src/qgis/wktlineparts.cpp
   src/qgis/wktlineparts.h

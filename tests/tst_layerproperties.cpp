@@ -18,6 +18,7 @@
 #include <qgsmapcanvas.h>
 #include <qgsmaplayer.h>
 #include <qgsmaplayerstylemanager.h>
+#include <qgsmessagebar.h>
 #include <qgsmeshlayer.h>
 #include <qgsnullsymbolrenderer.h>
 #include <qgsproject.h>
@@ -37,6 +38,8 @@
 
 #include "../src/metadata/layermanifest.h"
 #include "../src/qgis/qgislayerservice.h"
+#include "../src/qgis/qgislivelayerstylingwidget.h"
+#include "../src/qgis/qgisnativelayerops.h"
 #include "../src/ui/layers/layerpropertiesdialog.h"
 
 // Fixture path: prefer the build-provided define, else derive from this file's
@@ -593,6 +596,68 @@ class TestLayerProperties : public QObject
       // 不存在的原生 id 仍是无操作（兜底不误命中）。
       dlg.openLayerProperties(QStringLiteral("{00000000-0000-0000-0000-000000000000}"));
       QVERIFY(findNativeDialog() == nullptr);
+    }
+
+    void standaloneNativePropertiesDialogConstructsAndReapsOffscreen()
+    {
+      auto *vl = new QgsVectorLayer(QStringLiteral("Point?field=id:integer"),
+                                    QStringLiteral("standalone_pts"), QStringLiteral("memory"));
+      QVERIFY(vl->isValid());
+      QgsProject::instance()->addMapLayer(vl);
+      QgsMapCanvas canvas;
+      QCOMPARE(QgisNativeLayerOps::openNativePropertiesDialog(vl, &canvas), false);
+      QDialog *native = findNativeDialog();
+      QVERIFY2(native != nullptr, "standalone helper must construct native dialog");
+      QPointer<QObject> guard(native);
+      qApp->processEvents();
+      QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+      QVERIFY2(guard.isNull(), "offscreen dialog must be deleted cleanly");
+    }
+
+    void liveLayerStylingAndMessageBarLifecycle()
+    {
+      auto *vl = new QgsVectorLayer(QStringLiteral("Point?field=id:integer"),
+                                    QStringLiteral("live_pts"), QStringLiteral("memory"));
+      QVERIFY(vl->isValid());
+      QgsProject::instance()->addMapLayer(vl);
+      QgsMapCanvas canvas;
+      QWidget *bar = QgisNativeLayerOps::attachCanvasMessageBar(&canvas, QStringLiteral("testMapMsgBar"));
+      QVERIFY(bar != nullptr);
+
+      QgisLiveLayerStylingWidget panel;
+      panel.setCanvasWidget(&canvas);
+      panel.setMessageBar(bar);
+      QVERIFY(panel.isLiveUpdate());
+      panel.setLiveUpdate(false);
+      QVERIFY(!panel.isLiveUpdate());
+
+      panel.setLayer(vl);
+      QCOMPARE(panel.currentLayer(), vl);
+      QSignalSpy applySpy(&panel, &QgisLiveLayerStylingWidget::styleApplied);
+      panel.apply();
+      QCOMPARE(applySpy.count(), 1);
+
+      QSignalSpy propsSpy(&panel, &QgisLiveLayerStylingWidget::fullPropertiesRequested);
+      auto *propsBtn = panel.findChild<QPushButton *>(QStringLiteral("liveStylingFullPropsBtn"));
+      QVERIFY(propsBtn && propsBtn->isEnabled());
+      propsBtn->click();
+      QCOMPARE(propsSpy.count(), 1);
+      QCOMPARE(propsSpy.first().first().toString(), vl->id());
+
+      QTemporaryDir tmp;
+      LayerManifest manifest(tmp.filePath(QStringLiteral("project.sqlite")));
+      QVERIFY(manifest.open());
+      QgisLayerService svc(nullptr, &manifest);
+      LayerPropertiesDialog dlg(&svc, {&canvas, nullptr});
+      dlg.setMessageBar(bar);
+      dlg.openLayerProperties(vl->id());
+      QVERIFY(findNativeDialog() != nullptr);
+      QCoreApplication::processEvents();
+      QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+
+      QgsProject::instance()->removeMapLayer(vl->id());
+      QCoreApplication::processEvents();
+      QVERIFY(panel.currentLayer() == nullptr);
     }
 
   private:

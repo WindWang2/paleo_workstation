@@ -143,6 +143,9 @@ SeismicSectionMapOverlay::SeismicSectionMapOverlay(QgsMapCanvas *canvas, QObject
     : QObject(parent), m_canvas(canvas) {
   if (m_canvas) {
     if (QWidget *vp = m_canvas->viewport()) vp->installEventFilter(this);
+    connect(m_canvas.data(), &QgsMapCanvas::mapToolSet, this, [this](QgsMapTool *newTool, QgsMapTool *) {
+      emit sectionDrawActiveChanged(m_drawTool != nullptr && newTool == m_drawTool);
+    });
     connect(m_canvas.data(), &QObject::destroyed, this, [this] {
       m_sectionBands.clear();
       m_zoneBands.clear();
@@ -322,13 +325,18 @@ void SeismicSectionMapOverlay::setSections(const paleo::seismicobj::SeismicSecti
   }
 
   for (const auto &sec : collection.sections) {
-    if (!sec.planar.visibleOnMap) continue;
     const bool fromActive = (sec.id == activeSectionId);
     for (const auto &m : sec.markers) {
-      if (!m.visible || !std::isfinite(m.mapX) || !std::isfinite(m.mapY)) continue;
-      double cx = m.mapX;
-      double cy = m.mapY;
-      if (!sectionPointToCanvas(m.mapX, m.mapY, sec.planar.crs, &cx, &cy)) continue;
+      if (!m.visible) continue;
+      double mx = m.mapX;
+      double my = m.mapY;
+      if ((!std::isfinite(mx) || !std::isfinite(my)) && sec.planar.isValid()) {
+        sec.planar.pointAtFraction(m.traceFrac, &mx, &my);
+      }
+      if (!std::isfinite(mx) || !std::isfinite(my)) continue;
+      double cx = mx;
+      double cy = my;
+      if (!sectionPointToCanvas(mx, my, sec.planar.crs, &cx, &cy)) continue;
 
       auto *vm = new QgsVertexMarker(m_canvas);
       const bool selected = (fromActive && m.id == activeMarkerId);
@@ -359,7 +367,7 @@ void SeismicSectionMapOverlay::setSections(const paleo::seismicobj::SeismicSecti
       }
       m_markerItems.append(vm);
 
-      if (!m.name.isEmpty() && (fromActive || selected)) {
+      if (!m.name.isEmpty() && (fromActive || selected || !sec.planar.visibleOnMap)) {
         auto *ml = new SectionMapBadgeItem(
             m_canvas, QgsPointXY(cx, cy), m.name.left(16),
             selected ? QColor(QStringLiteral("#E53935")) : QColor(255, 255, 255, 235),
@@ -523,6 +531,10 @@ void SeismicSectionMapOverlay::cancelSectionLineDraw() {
   if (m_canvas && m_drawTool && m_canvas->mapTool() == m_drawTool) {
     m_canvas->unsetMapTool(m_drawTool);
   }
+}
+
+bool SeismicSectionMapOverlay::isDrawingSection() const {
+  return m_canvas && m_drawTool && m_canvas->mapTool() == m_drawTool;
 }
 
 bool SeismicSectionMapOverlay::eventFilter(QObject *watched, QEvent *event) {

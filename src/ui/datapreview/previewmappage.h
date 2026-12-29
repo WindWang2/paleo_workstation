@@ -129,6 +129,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewMapPage : public QWidget
     void onRenderStarted();
     void buildToolBar();
     void bindSideDockToggle();
+    void setupLiveStylingTab();
     void buildStatusBar();
     void rebuildBookmarkMenu();
     void updateNavActions();
@@ -148,6 +149,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewMapPage : public QWidget
     PreviewMapToolManager *m_tools = nullptr;
     PaleoDecorationManager *m_decor = nullptr;
     PreviewTocPanel *m_toc = nullptr;
+    QWidget *m_liveStyling = nullptr;
     PreviewIdentifyPanel *m_identify = nullptr;
     PreviewProfilePanel *m_profile = nullptr;
     PreviewIdentifyCore *m_identifyCore = nullptr;

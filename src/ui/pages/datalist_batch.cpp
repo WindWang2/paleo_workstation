@@ -4,6 +4,7 @@
 #include "domain/workspace/dataitemref.h"
 #include "services/workspace/viewdescriptor.h"
 #include "ui/host/viewregistry.h"
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include "../paleotheme.h"
@@ -29,6 +30,8 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QTableWidget>
+#include <QTreeWidget>
+#include <QTreeWidgetItem>
 #include "../dialogs/depthanchordialog.h"
 #include "../notifications/paleonotify.h"
 #include <QUrl>
@@ -95,11 +98,47 @@ void addOverlayOnMapAction(QMenu *menu,
     panel->notifyOverlayAssetOnMapRequested(assetId);
   });
 }
+
+void addPaleomapEditAndSplitActions(QMenu *menu,
+                                    DataListPanel *panel,
+                                    const QString &assetId,
+                                    const QString &effectiveType,
+                                    bool writable)
+{
+  static const QSet<QString> kEditableTypes{
+      QStringLiteral("paleogeographic_map"), QStringLiteral("existing_paleomap"),
+      QStringLiteral("facies_polygons"),     QStringLiteral("edited_facies"),
+      QStringLiteral("composed_facies")};
+  if (kEditableTypes.contains(effectiveType)) {
+    auto *editMapAct = menu->addAction(DataListPanel::tr("在地图上编辑此古地理图"));
+    editMapAct->setObjectName(QStringLiteral("editPaleomapOnMapAction"));
+    editMapAct->setEnabled(writable);
+    if (!writable) editMapAct->setToolTip(DataListPanel::tr("工程处于只读模式"));
+    QObject::connect(editMapAct, &QAction::triggered, panel, [panel, assetId] {
+      panel->notifyEditPaleomapOnMapRequested(assetId);
+    });
+  }
+  auto *splitRightAct = menu->addAction(DataListPanel::tr("右侧同屏打开"));
+  splitRightAct->setObjectName(QStringLiteral("openAssetSplitRightAction"));
+  QObject::connect(splitRightAct, &QAction::triggered, panel, [panel, assetId] {
+    panel->notifyOpenAssetSplitRightRequested(assetId);
+  });
+}
 } // namespace
 
 void DataListPanel::notifyOverlayAssetOnMapRequested(const QString &assetId)
 {
   emit overlayAssetOnMapRequested(assetId);
+}
+
+void DataListPanel::notifyEditPaleomapOnMapRequested(const QString &assetId)
+{
+  emit editPaleomapOnMapRequested(assetId);
+}
+
+void DataListPanel::notifyOpenAssetSplitRightRequested(const QString &assetId)
+{
+  emit openAssetSplitRightRequested(assetId);
 }
 
 void DataListPanel::notifyOpenAssetWithViewRequested(const QString &assetId, const QString &viewTypeId)
@@ -285,17 +324,21 @@ void DataListPanel::showWellAttachments(const QString &wellId)
 void DataListPanel::buildSearchActions(QWidget *searchRow, QHBoxLayout *layout, QWidget *advanced)
 {
   auto *row = new QWidget(advanced); row->setObjectName("dataAssetActions");
-  auto *actions = new QHBoxLayout(row); actions->setContentsMargins(0, 0, 0, 0);
+  auto *actions = new QGridLayout(row); actions->setContentsMargins(0, 0, 0, 0);
   actions->setSpacing(PaleoTheme::tokens().spacingXs);
+  actions->setColumnStretch(0, 1);
+  actions->setColumnStretch(1, 1);
   qobject_cast<QVBoxLayout *>(advanced->layout())->insertWidget(0, row);
   auto *exportData = new QToolButton(row);
   exportData->setObjectName("dataExportButton");
   exportData->setText(tr("导出数据…"));
+  exportData->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
   exportData->setToolTip(tr("导出所选数据；未选择时导出筛选后的可见数据"));
   connect(exportData, &QToolButton::clicked, this, &DataListPanel::batchExportData);
-  actions->addWidget(exportData);
+  actions->addWidget(exportData, 0, 0);
   auto *remove = new QToolButton(row);
   remove->setObjectName("dataDeleteButton"); remove->setText(tr("删除…"));
+  remove->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
   const QString removeActionTip = tr("删除选中数据到可回收清单，可撤销或恢复；永久清理在可回收清单中操作");
   remove->setToolTip(removeActionTip);
   remove->setEnabled(false);
@@ -308,9 +351,10 @@ void DataListPanel::buildSearchActions(QWidget *searchRow, QHBoxLayout *layout, 
                                      : removeActionTip);
   });
   connect(remove, &QToolButton::clicked, this, &DataListPanel::batchRemoveSoft);
-  actions->addWidget(remove);
+  actions->addWidget(remove, 0, 1);
   auto *normalize = new QToolButton(row);
   normalize->setObjectName("dataNormalizePaleomapButton"); normalize->setText(tr("三级相…"));
+  normalize->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
   const QString normalizeActionTip = tr("将选中现有古地理图整理为相／亚相／微相，使用系统纹理");
   normalize->setToolTip(normalizeActionTip);
   normalize->setEnabled(false);
@@ -328,11 +372,12 @@ void DataListPanel::buildSearchActions(QWidget *searchRow, QHBoxLayout *layout, 
                                                     : tr("选中现有古地理图后可用"));
   });
   connect(normalize, &QToolButton::clicked, this, &DataListPanel::normalizeSelectedPaleomaps);
-  actions->addWidget(normalize);
+  actions->addWidget(normalize, 1, 0);
   auto *recycle = new QToolButton(row); recycle->setObjectName("dataRecycleButton");
   recycle->setText(tr("可回收清单…")); recycle->setToolTip(tr("恢复已删除数据，或永久删除选中数据及其受管配套文件"));
+  recycle->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
   connect(recycle, &QToolButton::clicked, this, &DataListPanel::showRecycleBin);
-  actions->addWidget(recycle); actions->addStretch();
+  actions->addWidget(recycle, 1, 1);
   auto *options = new QToolButton(searchRow);
   options->setObjectName(QStringLiteral("dataListOptionsButton"));
   options->setIcon(PaleoIcons::shellIcon(QStringLiteral("navigation/sliders-horizontal"), 16));
@@ -344,6 +389,7 @@ void DataListPanel::buildSearchActions(QWidget *searchRow, QHBoxLayout *layout, 
   options->setCheckable(true);
   layout->addWidget(options);
   connect(options, &QToolButton::toggled, advanced, &QWidget::setVisible);
+  organizeAdvancedOptionsDrawer(advanced);
 }
 
 void DataListPanel::batchExportData()
@@ -630,6 +676,8 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
     for (const AssetRowInfo &r : m_rows)
       if (r.assetId == singleId) { effType = r.effectiveType; break; }
     addOpenWithViewSubmenu(&menu, this, m_viewRegistry.data(), singleId, effType);
+    const bool writable = m_doc && m_doc->catalog() && !m_doc->catalog()->refusesWrites();
+    addPaleomapEditAndSplitActions(&menu, this, singleId, effType, writable);
     addOverlayOnMapAction(&menu, this, singleId, effType);
     auto *graph = menu.addAction(tr("查看资料关联图谱"));
     connect(graph, &QAction::triggered, this, [this, id = *mix.assetIds.constBegin()] { emit graphRequested(id); });
@@ -769,4 +817,45 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
     invertAssetSelection();
   else if (key == QLatin1String("showRecycleBin"))
     showRecycleBin();
+}
+
+void DataListPanel::focusModuleCategory(const QString &moduleId) {
+  if (!m_tree)
+    return;
+  QStringList roots, childHints;
+  if (moduleId == QLatin1String("correlation")) {
+    roots << tr("测井") << tr("地震");
+    childHints << tr("层位");
+  } else if (moduleId == QLatin1String("predict") || moduleId == QLatin1String("constraint")) {
+    roots << tr("测井");
+  } else if (moduleId == QLatin1String("seismic")) {
+    roots << tr("地震");
+    childHints << tr("地震剖面");
+  } else if (moduleId == QLatin1String("compose") || moduleId == QLatin1String("validate")) {
+    roots << tr("成果图件") << tr("源汇系统");
+  } else {
+    roots << tr("工区概况");
+  }
+  QTreeWidgetItem *firstMatch = nullptr;
+  for (int i = 0; i < m_tree->topLevelItemCount(); ++i) {
+    QTreeWidgetItem *item = m_tree->topLevelItem(i);
+    if (!item) continue;
+    const QString txt = item->text(0);
+    for (const QString &prefix : roots) {
+      if (txt.startsWith(prefix)) {
+        item->setExpanded(true);
+        if (!firstMatch) firstMatch = item;
+        for (int c = 0; c < item->childCount(); ++c) {
+          QTreeWidgetItem *ch = item->child(c);
+          if (!ch) continue;
+          for (const QString &hint : childHints)
+            if (ch->text(0).startsWith(hint))
+              ch->setExpanded(true);
+        }
+        break;
+      }
+    }
+  }
+  if (firstMatch)
+    m_tree->scrollToItem(firstMatch, QAbstractItemView::PositionAtTop);
 }

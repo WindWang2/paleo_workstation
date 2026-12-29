@@ -45,9 +45,24 @@ void DataPreviewTabs::setWorkspaceDocuments(WorkspaceDockDocuments *documents)
   connect(documents, &WorkspaceDockDocuments::currentChanged, this,
           &DataPreviewTabs::onDocumentCurrentChanged);
   connect(documents, &WorkspaceDockDocuments::documentContextMenuRequested, this,
-          [this](const QString &id, const QPoint &globalPos) {
-            showGraphContextMenu(assetKeyForDocument(id), globalPos);
+          [this, documents](const QString &id, const QPoint &globalPos) {
+            if (!documents->dockHost())
+              showGraphContextMenu(assetKeyForDocument(id), globalPos);
           });
+  documents->setTabContextMenuExtender([this](const QString &id, QMenu *menu) {
+    const QString key = assetKeyForDocument(id);
+    if (key.isEmpty() || key == QLatin1String("project_dashboard") ||
+        key == QLatin1String("survey_area") || key == QLatin1String("graph") ||
+        key.startsWith(QLatin1String("model-well:"))) {
+      return;
+    }
+    QWidget *page = m_pageOfAsset.value(key);
+    const QString version = page ? page->property("previewVersionId").toString() : QString();
+    QAction *graph = menu->addAction(tr("查看资料关联图谱"));
+    connect(graph, &QAction::triggered, this, [this, key, version] {
+      emit graphRequested(key, version);
+    });
+  });
   connect(documents, &WorkspaceDockDocuments::documentClosed, this, [this](const QString &id) {
     const QString key = assetKeyForDocument(id);
     if (key.isEmpty())

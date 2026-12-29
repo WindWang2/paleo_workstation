@@ -2,6 +2,7 @@
 #include "layertreepanel.h"
 #include "layertreeitembar.h"
 #include "../../qgis/qgisauxiliarylayerhelper.h"
+#include "../../qgis/qgisnativelayerops.h"
 
 #include "../paleoemptystate.h"
 #include "../paleoicons.h"
@@ -65,9 +66,8 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
   // DESIGN.md：面板 surface 底（palette 活体注册，随主题重算）；正文 9pt
   //（pointSize 跟随系统缩放）。
   PaleoTheme::styleSurfaceContainer(this, PaleoTheme::SurfaceRole::Surface);
-  QFont base = font();
-  base.setPointSizeF(PaleoTheme::tokens().bodyPt);
-  setFont(base);
+  QFont base = font(); base.setPointSizeF(PaleoTheme::tokens().bodyPt); setFont(base);
+  if (m_canvas) connect(m_canvas, &QObject::destroyed, this, [this] { m_canvas = nullptr; });
 
   connect(qGuiApp, &QGuiApplication::paletteChanged, this, [this] {
     if (m_view) QgisLayerOrganizer::syncColorRampLegendTextColor(m_view->layerTreeModel(), PaleoTheme::tokens().text);
@@ -80,8 +80,7 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
     model->setFlag(QgsLayerTreeModel::AllowNodeReorder);
     model->setFlag(QgsLayerTreeModel::AllowNodeRename);
     model->setFlag(QgsLayerTreeModel::AllowNodeChangeVisibility);
-    // 模型默认行为即显示图例（ShowLegend 默认开，ShowLegendAsTree 相关默认
-    // 不动）；新增图层的 legend 展开由 expandNewLayerNodes 兜底。
+    model->setFlag(QgsLayerTreeModel::AllowLegendChangeState);
     m_view->setModel(model);
     // #1688：模型寿命不得超过树根寿命——根一死立即摘绑（vendored
     // QgsLayerTreeView::setModel(nullptr) 是空操作，须用基类限定调用）。
@@ -97,8 +96,6 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
             [this](const QModelIndex &parent, int first, int last) {
               queueCustomOrderSync(parent, first, last);
             });
-    // 勾选已有节点不触发 rowsInserted。旧工程或其它操作保留的自定义
-    // 绘制序仍可能把图件压到不透明栅格之下；用户再次勾选时按树位补齐。
     connect(m_project->layerTreeRoot(), &QgsLayerTreeNode::visibilityChanged, this,
             [this](QgsLayerTreeNode *node) {
       if (!node || !node->isVisible() || !m_project) return;
@@ -143,9 +140,20 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
   connect(m_itemBar, &LayerTreeItemBar::pinCompanionRequested, this, &LayerTreePanel::pinCompanionLayerRequested);
 
   buildContextMenu();
+  connect(m_view, &QAbstractItemView::doubleClicked, this, [this](const QModelIndex &idx) {
+    if (QgsMapLayer *layer = QgisNativeLayerOps::layerForTreeIndex(m_view, idx)) {
+      const QString paleoId = layer->customProperty(QStringLiteral("paleoLayerId")).toString();
+      emit propertiesRequested(paleoId.isEmpty() ? layer->id() : paleoId);
+    }
+  });
   connect(m_view, &QWidget::customContextMenuRequested, this, [this](const QPoint &p) {
-    updatePaleoActionStates(); // 弹出前按当前选中刷新 Paleo 项可用态
+    updatePaleoActionStates();
+    refreshNativeMenuActions();
     m_menu->popup(m_view->viewport()->mapToGlobal(p));
+  });
+  connect(m_menu, &QMenu::aboutToShow, this, [this] {
+    updatePaleoActionStates();
+    refreshNativeMenuActions();
   });
   m_view->setContextMenuPolicy(Qt::CustomContextMenu);
   if (m_view->selectionModel())
@@ -209,6 +217,7 @@ LayerTreePanel::LayerTreePanel(QgsProject *project, QgsMapCanvas *canvas,
 }
 
 QgsLayerTreeView *LayerTreePanel::treeView() const { return m_view; }
+QWidget *LayerTreePanel::treeViewWidget() const { return m_view; }
 
 QgsLayerTreeModel *LayerTreePanel::layerTreeModel() const { return m_view->layerTreeModel(); }
 
@@ -466,7 +475,6 @@ void LayerTreePanel::buildContextMenu()
   });
   m_menu->addAction(m_openPageAction);
 
-  // goal/time-depth-velocity：时间域层位 → 深度域（意图信号，编排在壳外）。
   m_depthConvertAction = new QAction(tr("转换为深度域…"), m_menu);
   m_depthConvertAction->setObjectName(QStringLiteral("layerTreeDepthConvertAction"));
   connect(m_depthConvertAction, &QAction::triggered, this, [this]() {
@@ -476,10 +484,28 @@ void LayerTreePanel::buildContextMenu()
     const QString paleoId =
         layer->customProperty(QStringLiteral("paleoLayerId")).toString();
     if (!paleoId.startsWith(QStringLiteral("horizon.")))
-      return; // 仅时间域层位（守卫与可用态同口径）
+      return;
     emit depthConversionRequested(paleoId);
   });
   m_menu->addAction(m_depthConvertAction);
+}
+
+void LayerTreePanel::refreshNativeMenuActions()
+{
+  if (!m_menu)
+    return;
+  for (QAction *a : std::as_const(m_nativeMenuActions))
+  {
+    m_menu->removeAction(a);
+    if (QMenu *sub = a->menu())
+      sub->deleteLater();
+    a->deleteLater();
+  }
+  m_nativeMenuActions.clear();
+  m_nativeMenuActions = QgisNativeLayerOps::populateNativeLayerActions(
+      m_menu, m_view, m_canvas, m_project, this, true, false,
+      [this](const QString &msg) { emit layerActionFeedback(msg); },
+      [this] { emit liveStylingRequested(); });
 }
 
 int LayerTreePanel::currentNodeIndex(int *siblingCount) const
@@ -696,25 +722,9 @@ void LayerTreePanel::duplicateCurrentLayer()
   QgsMapLayer *layer = model ? m_view->currentLayer() : nullptr;
   if (!layer || !m_project)
     return;
-
-  QgsMapLayer *dup = layer->clone();
-  if (!dup) return;
-  dup->setName(layer->name() + tr(" 副本"));
-  // 副本不再是 manifest 管辖层：清空 paleoLayerId 自定义属性，
-  // 防 decl 回查（属性/indicator/组映射）把副本当原层双匹配。
-  dup->removeCustomProperty(QStringLiteral("paleoLayerId"));
-
-  // 不进 legend（addToLegend=false）：手动建节点插回原层同一父组（树根则根）。
-  m_project->addMapLayer(dup, false);
-  QgsLayerTree *root = model->rootGroup();
-  QgsLayerTreeGroup *parent = root;
-  if (QgsLayerTreeLayer *origNode = root->findLayer(layer->id()))
-    if (QgsLayerTreeNode *p = origNode->parent())
-      if (QgsLayerTree::isGroup(p))
-        parent = QgsLayerTree::toGroup(p);
-  parent->insertChildNode(-1, new QgsLayerTreeLayer(dup));
-  m_view->setCurrentLayer(dup);
-  // addToLegend=false 直加不触发 legendLayersAdded——手动补一次空态/indicator。
+  QgsMapLayer *dup = QgisNativeLayerOps::duplicateLayer(m_project, m_view, layer);
+  if (!dup)
+    return;
   updateEmptyState();
   refreshIndicators();
 }
@@ -723,65 +733,16 @@ void LayerTreePanel::duplicateCurrentLayer()
 
 bool LayerTreePanel::exportStyleTo(QgsMapLayer *layer, const QString &path, QString *error)
 {
-  if (!layer || path.isEmpty())
-  {
-    if (error)
-      *error = tr("没有可导出的图层。");
-    return false;
-  }
-  QDomDocument doc;
-  QString styleErr;
-  layer->exportNamedStyle(doc, styleErr);
-  if (!styleErr.isEmpty())
-  {
-    if (error)
-      *error = styleErr;
-    return false;
-  }
-  // 原子写：临时文件落盘后 commit 才替换目标——导出失败（含写入失败）
-  // 不会把空/半成品文档烙进用户选定文件（B.17：旧代码 QFile Truncate
-  // 直写，err 与 write() 返回值全部丢弃）。
-  QSaveFile f(path);
-  const QByteArray bytes = doc.toByteArray(2);
-  if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit())
-  {
-    if (error)
-      *error = f.errorString();
-    return false;
-  }
-  return true;
+  const auto res = QgisNativeLayerOps::exportLayerStyleToPath(layer, path);
+  if (!res && error) *error = res.message();
+  return bool(res);
 }
 
 bool LayerTreePanel::importStyleFrom(QgsMapLayer *layer, const QString &path, QString *error)
 {
-  if (!layer || path.isEmpty())
-  {
-    if (error)
-      *error = tr("没有可导入样式的图层。");
-    return false;
-  }
-  QFile f(path);
-  if (!f.open(QIODevice::ReadOnly))
-  {
-    if (error)
-      *error = tr("无法读取文件：%1").arg(path);
-    return false;
-  }
-  QDomDocument doc;
-  if (!doc.setContent(&f))
-  {
-    if (error)
-      *error = tr("不是有效的样式文件。");
-    return false;
-  }
-  QString styleErr;
-  if (!layer->importNamedStyle(doc, styleErr) || !styleErr.isEmpty())
-  {
-    if (error)
-      *error = styleErr.isEmpty() ? tr("样式导入失败。") : styleErr;
-    return false;
-  }
-  return true;
+  const auto res = QgisNativeLayerOps::importLayerStyleFromPath(layer, path);
+  if (!res && error) *error = res.message();
+  return bool(res);
 }
 
 void LayerTreePanel::exportCurrentStyle()

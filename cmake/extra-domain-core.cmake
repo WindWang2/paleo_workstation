@@ -80,6 +80,7 @@ target_sources(paleo_ui_chrome_obj PRIVATE
   src/ui/chrome/workbenchactivitybar.cpp
   src/ui/chrome/workbenchcontexttoolbar.h
   src/ui/chrome/workbenchcontexttoolbar.cpp
+  src/ui/chrome/workbenchcontexttoolbar_plugins.cpp
   src/ui/chrome/workbenchsidebar.h
   src/ui/chrome/workbenchsidebar.cpp
   src/ui/chrome/workbenchinspector.h

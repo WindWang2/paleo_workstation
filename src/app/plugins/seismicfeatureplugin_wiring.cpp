@@ -313,52 +313,53 @@ void publishSeismicSectionObjectFootprints(
   QSet<QString> nextIds;
   for (const auto &sec : ctl->collection().sections) {
     const QString objViewId = QStringLiteral("object.seismic_section:") + sec.id;
-    if (!sec.planar.isValid() || !sec.planar.visibleOnMap) {
-      hub->clearViewFootprints(objViewId);
-      continue;
-    }
-    QVector<QPointF> lineVerts;
-    lineVerts.reserve(sec.planar.polyline.size());
-    for (const auto &pt : sec.planar.polyline) {
-      if (std::isfinite(pt.first) && std::isfinite(pt.second)) lineVerts.append(QPointF(pt.first, pt.second));
-    }
-    if (lineVerts.size() < 2) {
-      hub->clearViewFootprints(objViewId);
-      continue;
-    }
-    nextIds.insert(sec.id);
     const CompanionVisualState vState =
         (sec.id == activeId)
             ? CompanionVisualState::Active
             : (openSectionIds.contains(sec.id) ? CompanionVisualState::OpenInactive
                                                : CompanionVisualState::ReferenceVisible);
     const DataItemRef objRef{QString::fromLatin1(DataItemKinds::kSeismicSectionObject), sec.id, {}, {}};
-    SpatialCompanionFootprint lineFp;
-    lineFp.viewInstanceId = objViewId;
-    lineFp.footprintId = QStringLiteral("section_line");
-    lineFp.objectRef = objRef;
-    lineFp.visualState = vState;
-    lineFp.title = QCoreApplication::translate("SeismicSectionView", "地震剖面 · %1").arg(sec.name);
-    lineFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismicSection);
-    lineFp.channel = targetCh;
-    lineFp.geometryKind = CompanionGeometryKind::Polyline;
-    lineFp.crsWktOrAuthId = sec.planar.crs;
-    lineFp.strokeWidthMm = (vState == CompanionVisualState::Active) ? 1.1 : 0.65;
-    lineFp.dashed = (vState == CompanionVisualState::ReferenceVisible);
-    lineFp.snappable = true;
-    CompanionFeature feat;
-    feat.featureKey = sec.id;
-    const QString baseLbl = sec.lineCode.isEmpty() ? sec.name : sec.lineCode;
-    feat.label = (!sec.planar.startLabel.isEmpty() && !sec.planar.endLabel.isEmpty())
-                     ? QStringLiteral("%1 (%2-%3)").arg(baseLbl, sec.planar.startLabel, sec.planar.endLabel)
-                     : baseLbl;
-    feat.vertices = std::move(lineVerts);
-    feat.role = QStringLiteral("seismic_section_line");
-    feat.attributes.insert(QStringLiteral("sectionId"), sec.id);
-    feat.attributes.insert(QStringLiteral("sectionName"), sec.name);
-    feat.attributes.insert(QStringLiteral("lineCode"), sec.lineCode);
-    lineFp.features.append(std::move(feat));
-    hub->publishFootprint(lineFp);
+
+    bool publishedLine = false;
+    if (sec.planar.isValid() && sec.planar.visibleOnMap) {
+      QVector<QPointF> lineVerts;
+      lineVerts.reserve(sec.planar.polyline.size());
+      for (const auto &pt : sec.planar.polyline) {
+        if (std::isfinite(pt.first) && std::isfinite(pt.second)) lineVerts.append(QPointF(pt.first, pt.second));
+      }
+      if (lineVerts.size() >= 2) {
+        SpatialCompanionFootprint lineFp;
+        lineFp.viewInstanceId = objViewId;
+        lineFp.footprintId = QStringLiteral("section_line");
+        lineFp.objectRef = objRef;
+        lineFp.visualState = vState;
+        lineFp.title = QCoreApplication::translate("SeismicSectionView", "地震剖面 · %1").arg(sec.name);
+        lineFp.sourceViewType = QString::fromLatin1(ViewTypeIds::kSeismicSection);
+        lineFp.channel = targetCh;
+        lineFp.geometryKind = CompanionGeometryKind::Polyline;
+        lineFp.crsWktOrAuthId = sec.planar.crs;
+        lineFp.strokeWidthMm = (vState == CompanionVisualState::Active) ? 1.1 : 0.65;
+        lineFp.dashed = (vState == CompanionVisualState::ReferenceVisible);
+        lineFp.snappable = true;
+        CompanionFeature feat;
+        feat.featureKey = sec.id;
+        const QString baseLbl = sec.lineCode.isEmpty() ? sec.name : sec.lineCode;
+        feat.label = (!sec.planar.startLabel.isEmpty() && !sec.planar.endLabel.isEmpty())
+                         ? QStringLiteral("%1 (%2-%3)").arg(baseLbl, sec.planar.startLabel, sec.planar.endLabel)
+                         : baseLbl;
+        feat.vertices = std::move(lineVerts);
+        feat.role = QStringLiteral("seismic_section_line");
+        feat.attributes.insert(QStringLiteral("sectionId"), sec.id);
+        feat.attributes.insert(QStringLiteral("sectionName"), sec.name);
+        feat.attributes.insert(QStringLiteral("lineCode"), sec.lineCode);
+        lineFp.features.append(std::move(feat));
+        hub->publishFootprint(lineFp);
+        publishedLine = true;
+      }
+    }
+    if (!publishedLine) {
+      hub->removeFootprint(objViewId, QStringLiteral("section_line"));
+    }
 
     QVector<CompanionFeature> mkFeats;
     for (const auto &mk : sec.markers) {
@@ -378,7 +379,8 @@ void publishSeismicSectionObjectFootprints(
       mf.attributes.insert(QStringLiteral("twtMs"), mk.twtMs);
       mkFeats.append(std::move(mf));
     }
-    if (!mkFeats.isEmpty()) {
+    const bool publishedMarkers = !mkFeats.isEmpty();
+    if (publishedMarkers) {
       SpatialCompanionFootprint mkFp;
       mkFp.viewInstanceId = objViewId;
       mkFp.footprintId = QStringLiteral("section_markers");
@@ -394,6 +396,12 @@ void publishSeismicSectionObjectFootprints(
       hub->publishFootprint(mkFp);
     } else {
       hub->removeFootprint(objViewId, QStringLiteral("section_markers"));
+    }
+
+    if (publishedLine || publishedMarkers) {
+      nextIds.insert(sec.id);
+    } else {
+      hub->clearViewFootprints(objViewId);
     }
   }
   for (const QString &oldId : publishedObjIds) {

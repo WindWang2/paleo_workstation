@@ -11,6 +11,7 @@
 #include <QGuiApplication>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QToolButton>
@@ -29,6 +30,7 @@
 
 #include "../src/metadata/layermanifest.h"
 #include "../src/qgis/qgislayerservice.h"
+#include "../src/qgis/qgisnativelayerops.h"
 #include "../src/services/errorhub.h"
 #include "../src/ui/layers/layertreepanel.h"
 #include "uipolish_capture.h"
@@ -1247,6 +1249,53 @@ class TestLayerTreePanel : public QObject
       QVERIFY(nodeT1 && nodeT2);
       QCOMPARE(panel.treeView()->indicators(nodeT1).size(), 0);
       QCOMPARE(panel.treeView()->indicators(nodeT2).size(), 1);
+    }
+
+    void nativeParityLegendDoubleClickMenuAndStyleClipboard()
+    {
+      auto *vl = new QgsVectorLayer(QStringLiteral("Point?field=id:integer"),
+                                    QStringLiteral("parity_pts"), QStringLiteral("memory"));
+      QVERIFY(vl->isValid());
+      auto *vl2 = new QgsVectorLayer(QStringLiteral("Point?field=id:integer"),
+                                     QStringLiteral("parity_pts_2"), QStringLiteral("memory"));
+      QVERIFY(vl2->isValid());
+      QgsProject::instance()->addMapLayer(vl);
+      QgsProject::instance()->addMapLayer(vl2);
+      auto *root = QgsProject::instance()->layerTreeRoot();
+      auto *grp = root->addGroup(QStringLiteral("parity_group"));
+      LayerTreePanel panel(QgsProject::instance(), nullptr, nullptr);
+      QgsLayerTreeModel *model = panel.layerTreeModel();
+      QVERIFY(model != nullptr);
+      QVERIFY(model->testFlag(QgsLayerTreeModel::AllowLegendChangeState));
+
+      panel.treeView()->setCurrentLayer(vl);
+      QSignalSpy propSpy(&panel, &LayerTreePanel::propertiesRequested);
+      const QModelIndex layerIdx = panel.treeView()->node2index(root->findLayer(vl->id()));
+      QVERIFY(layerIdx.isValid());
+      emit panel.treeView()->doubleClicked(layerIdx);
+      QCOMPARE(propSpy.count(), 1);
+      QCOMPARE(propSpy.first().first().toString(), vl->id());
+
+      const QModelIndex grpIdx = panel.treeView()->node2index(grp);
+      QVERIFY(grpIdx.isValid());
+      emit panel.treeView()->doubleClicked(grpIdx);
+      QCOMPARE(propSpy.count(), 1); // group double-click must not emit
+
+      const auto copyRes = QgisNativeLayerOps::copyLayerStyle(vl);
+      QVERIFY2(copyRes, qPrintable(copyRes.message()));
+      QVERIFY(QgisNativeLayerOps::hasCopiedLayerStyle());
+      const auto pasteRes = QgisNativeLayerOps::pasteLayerStyle(vl2, nullptr);
+      QVERIFY2(pasteRes, qPrintable(pasteRes.message()));
+
+      QMenu *menu = panel.findChild<QMenu *>();
+      QVERIFY(menu != nullptr);
+      emit menu->aboutToShow();
+      QVERIFY(menu->findChild<QAction *>(QStringLiteral("qgisNativeToggleEditingAction")) != nullptr);
+      QVERIFY(menu->findChild<QAction *>(QStringLiteral("qgisNativeFilterAction")) != nullptr);
+      QVERIFY(menu->findChild<QAction *>(QStringLiteral("qgisNativeExportLayerAction")) != nullptr);
+      QVERIFY(menu->findChild<QAction *>(QStringLiteral("qgisNativeSetCrsAction")) != nullptr);
+      QVERIFY(menu->findChild<QAction *>(QStringLiteral("qgisNativeCopyStyleAction")) != nullptr);
+      QVERIFY(menu->findChild<QAction *>(QStringLiteral("qgisNativePasteStyleAction")) != nullptr);
     }
 
   private:

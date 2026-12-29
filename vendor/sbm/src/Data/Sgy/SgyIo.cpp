@@ -66,6 +66,15 @@ SgyTraceKeyWords ReadTraceKeyWords(const char* traceHeader) {
         // ensemble @20 (xline). Only reached when both standard words are zero.
         segy_get_tracefield_int(traceHeader, SEGY_TR_FIELD_RECORD, &key.inlineNo);
         segy_get_tracefield_int(traceHeader, SEGY_TR_ENSEMBLE, &key.xlineNo);
+        if(key.inlineNo == 0 && key.xlineNo != 0) {
+            // ELIIS / PaleoScan dialect: INLINE @21 (ensemble) + X-LINE @25 (trace-in-ensemble).
+            int ensTrace = 0;
+            segy_get_tracefield_int(traceHeader, SEGY_TR_NUM_IN_ENSEMBLE, &ensTrace);
+            if(ensTrace != 0) {
+                key.inlineNo = key.xlineNo;
+                key.xlineNo = ensTrace;
+            }
+        }
     } else if(key.xlineNo == 0) {
         // Paleo dialect: standard inline word is live but the crossline word
         // stays zero — xline rides the CDP ensemble field (@20). Same layout

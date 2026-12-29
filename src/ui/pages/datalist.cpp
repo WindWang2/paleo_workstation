@@ -96,8 +96,9 @@ void styleModernDataListChrome(QWidget *owner, QLineEdit *search, QTreeWidget *t
   if (search)
     search->addAction(PaleoIcons::shellIcon(QStringLiteral("navigation/search"), 14), QLineEdit::LeadingPosition);
   if (tree) {
-    tree->setHeaderHidden(true); tree->setFrameShape(QFrame::NoFrame); tree->setIndentation(14);
+    tree->setHeaderHidden(false); tree->setFrameShape(QFrame::NoFrame); tree->setIndentation(10);
     tree->setUniformRowHeights(true); tree->setIconSize(QSize(16, 16));
+    tree->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     tree->setAnimated(false); tree->setAlternatingRowColors(false); tree->setExpandsOnDoubleClick(false);
   }
   if (table) {
@@ -112,7 +113,9 @@ void styleModernDataListChrome(QWidget *owner, QLineEdit *search, QTreeWidget *t
                  "QLineEdit#assetSearchEdit { background: %1; border: 1px solid transparent; border-radius: {rounded.sm}px; padding: {spacing.xs}px {spacing.sm}px; }"
                  "QLineEdit#assetSearchEdit:hover { border-color: %2; } QLineEdit#assetSearchEdit:focus { background: %3; border-color: %4; }"
                  "QTreeWidget#dataTree { border: none; background: %3; outline: 0; }"
-                 "QTreeWidget#dataTree::item { padding: {spacing.xs}px {spacing.sm}px; border-radius: {rounded.sm}px; margin: 0 {spacing.xs}px; }"
+                 "QTreeWidget#dataTree QHeaderView::section { background: %3; color: %7; border: none; border-bottom: 1px solid %2;"
+                 " border-right: 1px solid %2; padding: {spacing.xs}px {spacing.xs}px; font-size: {typography.label}pt; }"
+                 "QTreeWidget#dataTree::item { padding: {spacing.xs}px {spacing.xs}px; border-radius: {rounded.sm}px; margin: 0 0; }"
                  "QTreeWidget#dataTree::item:hover { background: %1; } QTreeWidget#dataTree::item:selected { background: %5; color: %6; }"
                  "QTableWidget#assetTable { border: none; background: %3; outline: 0; }"
                  "QTableWidget#assetTable QHeaderView::section { background: %3; color: %7; border: none; border-bottom: 1px solid %2; padding: {spacing.xs}px {spacing.sm}px; }"
@@ -120,6 +123,8 @@ void styleModernDataListChrome(QWidget *owner, QLineEdit *search, QTreeWidget *t
                  "QWidget#dataListAdvancedOptions { background: %3; border-bottom: 1px solid %2; }"))
           .arg(t.surfaceAlt.name(), t.border.name(), t.surface.name(), t.focusRing.name(), t.primary.name(), t.onPrimary.name(), t.textMuted.name());
     });
+    if (auto *panel = qobject_cast<DataListPanel *>(owner))
+      panel->setupDataTreeLayoutControls(advanced);
   }
 }
 } // namespace
@@ -287,12 +292,12 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   m_tree->setObjectName(QStringLiteral("dataTree"));
   m_tree->setAccessibleName(tr("数据列表树"));
   m_tree->setMinimumWidth(0);
-  m_tree->header()->setMinimumSectionSize(30);
-  m_tree->setHeaderLabels({tr("数据导航"), tr("类型 / 描述")});
-  m_tree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+  m_tree->header()->setMinimumSectionSize(24);
+  m_tree->setHeaderLabels({tr("名称"), tr("状态 / 摘要")});
+  m_tree->header()->setSectionResizeMode(0, QHeaderView::Interactive);
   m_tree->header()->setSectionResizeMode(1, QHeaderView::Interactive);
   m_tree->setColumnHidden(1, false);
-  m_tree->header()->setStretchLastSection(false);
+  m_tree->header()->setStretchLastSection(true);
   m_tree->setTextElideMode(Qt::ElideRight);
   auto *treeEmpty = new PaleoEmptyStateLabel(tr("暂无工区数据\n点击「导入」或拖入文件"), m_tree);
   treeEmpty->setObjectName(QStringLiteral("dataTreeEmptyLabel"));
@@ -518,10 +523,10 @@ DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *stora
   // remain available behind an explicit disclosure instead of seven tool rows.
   auto *advanced = new QWidget(listSection);
   advanced->setObjectName(QStringLiteral("dataListAdvancedOptions"));
-  styleModernDataListChrome(this, search, m_tree, table, advanced);
   auto *advancedLayout = new QVBoxLayout(advanced);
   advancedLayout->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
   advancedLayout->setSpacing(PaleoTheme::tokens().spacingXs);
+  styleModernDataListChrome(this, search, m_tree, table, advanced);
   for (const char *name : {"dataListHeader", "dataOpsToolbar", "dataViewModeRow"})
     if (auto *row = findChild<QWidget *>(QLatin1String(name))) {
       listLay->removeWidget(row);
@@ -603,15 +608,7 @@ bool DataListPanel::eventFilter(QObject *watched, QEvent *event)
                         ? static_cast<QResizeEvent *>(event)->size().width()
                         : (m_tree ? m_tree->viewport()->width() : 0);
       if (w > 40)
-      {
-        if (m_tree->isColumnHidden(1))
-          m_tree->setColumnHidden(1, false);
-        const int statusW = QFontMetrics(m_tree->font()).horizontalAdvance(
-                                tr("缺曲线 · 缺时深")) + PaleoTheme::tokens().spacingMd;
-        const int col1W = qMin(statusW, qMax(72, w - 88));
-        if (m_tree->columnWidth(1) != col1W)
-          m_tree->setColumnWidth(1, col1W);
-      }
+        updateDataTreeColumns(w);
     }
     else if (m_assetTable && (watched == m_assetTable.data() ||
                               watched == m_assetTable->viewport()))

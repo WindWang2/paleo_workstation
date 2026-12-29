@@ -92,6 +92,13 @@ private slots:
       mapCoords[i] = {500.0 + f * 1000.0, 1000.0};
     }
     secCanvas.setSectionData(img, 2.0f, 0.0, dists, mapCoords);
+    auto *cornerPt = secCanvas.findChild<QToolButton *>(QStringLiteral("ssvCornerPointMode"));
+    auto *cornerZn = secCanvas.findChild<QToolButton *>(QStringLiteral("ssvCornerZoneMode"));
+    QVERIFY(cornerPt && cornerZn);
+    secCanvas.syncCornerAnnotationState(true, false, true, false);
+    QVERIFY(cornerPt->isChecked() && !cornerZn->isChecked());
+    secCanvas.syncCornerAnnotationState(true, true, false, false);
+    QVERIFY(!cornerPt->isEnabled() && !cornerZn->isEnabled());
 
     SeismicSectionObjectPanel panel(&ctl);
     QObject::connect(&panel, &SeismicSectionObjectPanel::mapOverlayVisibleToggled, &overlay,
@@ -221,12 +228,19 @@ private slots:
     QCOMPARE(overlay.markerItemCount(), 1);
     QVERIFY(overlay.labelItemCount() >= 4); // A, A', mid caption, marker label
 
-    // visibleOnMap = false suppresses all overlay items for that section.
+    // visibleOnMap = false suppresses section line & zone bands while keeping visible markers on the plan map.
     sec.planar.visibleOnMap = false;
     col.upsert(sec);
     overlay.setSections(col, sec.id);
     QCOMPARE(overlay.sectionBandCount(), 0);
     QCOMPARE(overlay.zoneBandCount(), 0);
+    QCOMPARE(overlay.markerItemCount(), 1);
+    QVERIFY(overlay.labelItemCount() >= 1);
+
+    // Hiding the marker itself suppresses it on the plan map.
+    sec.markers[0].visible = false;
+    col.upsert(sec);
+    overlay.setSections(col, sec.id);
     QCOMPARE(overlay.markerItemCount(), 0);
     QCOMPARE(overlay.labelItemCount(), 0);
 
@@ -666,16 +680,50 @@ private slots:
     }
     QVERIFY2(found, "marker leaf missing from data list tree");
     QTreeWidgetItem *leaf = nullptr;
+    QTreeWidgetItem *mkRoot = nullptr;
     for (auto *item : items) {
+      if (item->data(0, Qt::UserRole + 2).toString() == QLatin1String("category") &&
+          item->data(0, Qt::UserRole + 3).toString() == QLatin1String("seismic_section_markers_root")) {
+        mkRoot = item;
+      }
       if (item->data(0, Qt::UserRole + 2).toString() == QLatin1String("seismic_section_marker"))
         leaf = item;
     }
+    QVERIFY2(mkRoot != nullptr, "peer group 剖面标注点 missing from data list tree");
+    QCOMPARE(mkRoot->text(0), QStringLiteral("剖面标注点 (1)"));
+    QCOMPARE(mkRoot->childCount(), 1);
     QVERIFY(leaf != nullptr);
+    QVERIFY(leaf->flags().testFlag(Qt::ItemIsUserCheckable));
+    QCOMPARE(leaf->checkState(1), Qt::Checked);
+
     QSignalSpy spy(&panel, &DataListPanel::seismicSectionMarkerSelected);
     tree->setCurrentItem(leaf);
     QCOMPARE(spy.count(), 1);
     QCOMPARE(spy.at(0).at(0).toString(), sec.id);
     QCOMPARE(spy.at(0).at(1).toString(), mk.id);
+
+    QSignalSpy visSpy(&panel, &DataListPanel::seismicSectionMarkerToggleVisibleRequested);
+    QSignalSpy actSpy(&panel, &DataListPanel::seismicSectionMarkerActivated);
+    leaf->setCheckState(1, Qt::Unchecked);
+    QCOMPARE(visSpy.count(), 1);
+    QCOMPARE(visSpy.at(0).at(0).toString(), sec.id);
+    QCOMPARE(visSpy.at(0).at(1).toString(), mk.id);
+    QCOMPARE(visSpy.at(0).at(2).toBool(), false);
+    QCOMPARE(actSpy.count(), 0);
+
+    // Programmatic refresh with mk.visible = false must sync checkbox with zero reverse-write.
+    visSpy.clear();
+    sec.markers[0].visible = false;
+    panel.setSeismicSections({sec});
+    QCoreApplication::processEvents();
+    QCOMPARE(visSpy.count(), 0);
+    for (auto *item : tree->findItems(QStringLiteral("*"), Qt::MatchWildcard | Qt::MatchRecursive)) {
+      if (item->data(0, Qt::UserRole + 2).toString() == QLatin1String("seismic_section_marker") &&
+          item->data(0, Qt::UserRole + 4).toString() == mk.id) {
+        QCOMPARE(item->checkState(1), Qt::Unchecked);
+      }
+    }
+
     bool zoneLeaf = false;
     for (auto *item : items) {
       const QString kind = item->data(0, Qt::UserRole + 2).toString();
@@ -806,6 +854,29 @@ private slots:
                mkLayerId);
       QVERIFY(mkVl->getFeatures().nextFeature(f));
       QCOMPARE(f.attribute(QStringLiteral("twtMs")).toDouble(), 1525.0);
+
+      // Hiding the section line removes section_line companion layer while keeping visible markers.
+      sec1.planar.visibleOnMap = false;
+      QVERIFY2(ctl.updateSection(sec1).hasValue(), "hide section line");
+      QVERIFY(reg.companionLayerId(QStringLiteral("ssv-test-1"),
+                                   QStringLiteral("section_line")).isEmpty());
+      QCOMPARE(reg.companionLayerId(QStringLiteral("ssv-test-1"),
+                                    QStringLiteral("section_markers")),
+               mkLayerId);
+      QCOMPARE(mkVl->featureCount(), 1);
+
+      // Hiding the marker itself removes section_markers companion layer.
+      sec1.markers[0].visible = false;
+      QVERIFY2(ctl.updateSection(sec1).hasValue(), "hide marker");
+      QVERIFY(reg.companionLayerId(QStringLiteral("ssv-test-1"),
+                                   QStringLiteral("section_markers")).isEmpty());
+
+      // Restore visibility for subsequent overlay assertions.
+      sec1.planar.visibleOnMap = true;
+      sec1.markers[0].visible = true;
+      QVERIFY2(ctl.updateSection(sec1).hasValue(), "restore sec1 visibility");
+      lineLayerId = reg.companionLayerId(QStringLiteral("ssv-test-1"),
+                                         QStringLiteral("section_line"));
     }
     // View destruction clears live companion layers.
     QVERIFY(projectSvc.project()->mapLayer(lineLayerId) == nullptr);
@@ -891,6 +962,7 @@ private slots:
     QCOMPARE(visSpy.first().at(0).toString(), QStringLiteral("sec-well-1"));
     QCOMPARE(visSpy.first().at(1).toBool(), false);
   }
+
 };
 
 int main(int argc, char *argv[]) {

@@ -727,4 +727,98 @@ QString graphSurfaceStyleSheet() {
       "#dataGraphRelationsPanel QScrollBar::add-page:vertical, #dataGraphRelationsPanel QScrollBar::sub-page:vertical, #dataGraphDetailsPanel QScrollBar::add-page:vertical, #dataGraphDetailsPanel QScrollBar::sub-page:vertical { background: transparent; }")
       .arg(t.surface.name(), t.border.name(), t.surfaceAlt.name(), t.textMuted.name());
 }
+
+void styleCompactBorderedButton(QWidget *button, bool pill, bool tightPadding) {
+  if (!button) return;
+  applyThemedStyleSheet(button, [pill, tightPadding] {
+    const auto &t = tokens();
+    const QString radius = pill ? QString::number(chipRadius(bodyFont(t.labelPt)))
+                                : QStringLiteral("{rounded.sm}");
+    const QString pad = tightPadding ? QStringLiteral("{spacing.xs}px {spacing.xs}px")
+                                     : QStringLiteral("{spacing.xs}px {spacing.sm}px");
+    const QString bg = (pill ? t.surfaceAlt : t.surface).name().toUpper();
+    return metricStyleSheet(
+        QStringLiteral(
+            "QAbstractButton { background: %1; color: %2; border: 1px solid %3;"
+            " border-radius: %4px; font-size: {typography.label}pt;"
+            " padding: %5; min-height: 0; }"
+            "QAbstractButton:hover { background: %6; border-color: %3; }"
+            "QAbstractButton:checked { background: %7; color: %8;"
+            " border-color: %7; font-weight: 600; }"
+            "QAbstractButton:disabled { color: %9; background: %10; }")
+            .arg(bg, t.text.name().toUpper(), t.border.name().toUpper(), radius, pad,
+                 t.surfaceAltRaised.name().toUpper(), t.primary.name().toUpper(),
+                 t.onPrimary.name().toUpper(), t.textMuted.name().toUpper(),
+                 t.surfaceAlt.name().toUpper()));
+  });
+}
+
+void styleCardFrame(QWidget *card, const QString &objectName) {
+  if (!card) return;
+  applyThemedStyleSheet(card, [objectName] {
+    const auto &t = tokens();
+    return metricStyleSheet(QStringLiteral(
+        "QFrame#%1 { background: %2; border: 1px solid %3; border-radius: {rounded.md}px; }"))
+        .arg(objectName, t.surface.name().toUpper(), t.border.name().toUpper());
+  });
+}
+
+void styleSegmentedTabBar(QWidget *bar, const QString &objectName) {
+  if (!bar) return;
+  applyThemedStyleSheet(bar, [objectName] {
+    const auto &t = tokens();
+    return metricStyleSheet(QStringLiteral(
+        "QWidget#%1 { background: %2; border-radius: {rounded.sm}px; }"
+        "QWidget#%1 QPushButton { background: transparent; color: %3;"
+        " border: 1px solid transparent; border-radius: {rounded.sm}px;"
+        " font-size: {typography.label}pt; padding: {spacing.xs}px 0; min-height: 0; }"
+        "QWidget#%1 QPushButton:hover { background: %4; color: %5; }"
+        "QWidget#%1 QPushButton:checked { background: %6; color: %5;"
+        " border: 1px solid %7; font-weight: 600; }"))
+        .arg(objectName, t.surfaceAlt.name().toUpper(), t.textMuted.name().toUpper(),
+             t.surfaceAltRaised.name().toUpper(), t.text.name().toUpper(),
+             t.surface.name().toUpper(), t.border.name().toUpper());
+  });
+}
+
+void styleSubtleHoverSplitter(QWidget *splitter, const QString &objectName) {
+  if (!splitter) return;
+  applyThemedStyleSheet(splitter, [objectName] {
+    const auto &tk = tokens();
+    return QStringLiteral(
+               "QSplitter#%1::handle { background: transparent; }"
+               "QSplitter#%1::handle:hover { background: %2; }")
+        .arg(objectName, tk.primary.name());
+  });
+}
+
+void styleInteractionBanner(QWidget *banner,
+                            const QString &bannerObjectName,
+                            const QString &stopObjectName) {
+  if (!banner) return;
+  applyThemedStyleSheet(banner, [bannerObjectName, stopObjectName] {
+    const auto &t = tokens();
+    return metricStyleSheet(QStringLiteral(
+        "QWidget#%1 { background: %2; border: 1px solid %3; border-radius: {rounded.sm}px; }"
+        "QToolButton#%4 { background: %2; color: %5; border: 1px solid %3;"
+        " border-radius: {rounded.sm}px; padding: {spacing.xs}px {spacing.sm}px; min-height: 0; }"
+        "QToolButton#%4:hover { background: %6; }"))
+        .arg(bannerObjectName, t.surface.name().toUpper(), t.border.name().toUpper(),
+             stopObjectName, t.text.name().toUpper(), t.surfaceAltRaised.name().toUpper());
+  });
+}
+
+void styleDropZoneOverlay(QWidget *overlay) {
+  if (!overlay) return;
+  applyThemedStyleSheet(overlay, [] {
+    const auto &t = tokens();
+    QColor fill = t.primary;
+    fill.setAlpha(58);
+    return metricStyleSheet(QStringLiteral(
+        "QLabel { background: %1; border: 2px solid %2;"
+        " border-radius: {rounded.sm}px; color: %3;"
+        " font-weight: 600; font-size: {typography.body}pt; }"))
+        .arg(fill.name(QColor::HexArgb), t.primary.name(), t.text.name());
+  });
+}
 }

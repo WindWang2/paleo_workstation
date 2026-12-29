@@ -221,7 +221,6 @@ std::unique_ptr<QgsVectorLayer> buildMarkersLayer(const SeismicSectionCollection
 
   int count = 0;
   for (const auto &sec : col.sections) {
-    if (!sec.planar.visibleOnMap) continue;
     const auto sourceCrs = resolveSectionCrs(sec.planar.crs);
     for (const auto &mk : sec.markers) {
       if (!mk.visible) continue;

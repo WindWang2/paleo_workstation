@@ -128,8 +128,8 @@ add_library(paleo_ui_shell_wells_obj OBJECT
 target_include_directories(paleo_ui_shell_wells_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_shell_wells_obj PUBLIC
   paleo_deps paleo_ui_deps paleo_ui_kit paleo_ui_wellsection paleo_ui_wellcomposite
-  paleo_ui_stratigraphy paleo_ui_preview paleo_ui_mapping
-  paleo_qgis_map paleo_workflow_seismic paleo_workflow_stratigraphy paleo_workflow_mapping
+  paleo_ui_preview paleo_ui_mapping
+  paleo_qgis_map paleo_workflow_seismic paleo_workflow_mapping
   paleo_services_preview paleo_services_well paleo_store paleo_domain paleo_seismic_sbm_facade)
 
 add_library(paleo_ui_shell_mapping_obj OBJECT
@@ -161,10 +161,10 @@ add_library(paleo_ui_shell_workflow_obj OBJECT
 target_include_directories(paleo_ui_shell_workflow_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_shell_workflow_obj PUBLIC
   paleo_deps paleo_ui_deps paleo_ui_kit paleo_ui_data paleo_ui_mapping paleo_ui_preview
-  paleo_ui_ai paleo_ui_layout paleo_ui_edittools paleo_ui_seismic paleo_ui_stratigraphy
+  paleo_ui_ai paleo_ui_layout paleo_ui_edittools paleo_ui_seismic
   paleo_ui_wellcomposite paleo_ui_wellsection paleo_ui_common paleo_ui_patterns
   paleo_qgis_map paleo_qgis_edit paleo_qgis_layout
-  paleo_workflow_mapping paleo_workflow_project paleo_workflow_seismic paleo_workflow_stratigraphy
+  paleo_workflow_mapping paleo_workflow_project paleo_workflow_seismic
   paleo_workflow_ops paleo_workflow_aichat paleo_workflow_session
   paleo_services_core paleo_services_runtime paleo_services_preview paleo_services_seismic
   paleo_services_well paleo_services_projectdata

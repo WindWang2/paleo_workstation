@@ -6,10 +6,9 @@
      内部 *_obj（含把该 *_obj 以 $<TARGET_OBJECTS:> 暴露出来的 INTERFACE 包装，如
      paleo_ui_vdb、paleo_ui_seismic_sectionobj）。
   R2 paleo_shell（含其 OBJECT_LIBS 内的 *_obj）不得链接任何 paleo_plugin_* 或
-     插件内部 *_obj / 其 INTERFACE 包装。#1713 上的存量耦合（PR-4.1 把 stratigraphy
-     UI/workflow 迁入插件后，paleo_ui_shell_wells_obj / paleo_ui_shell_workflow_obj 仍链接
-     paleo_ui_stratigraphy / paleo_workflow_stratigraphy INTERFACE 包装）冻结在基线
-     shell_allowed_plugin_internal，只缩不涨；新增即红。
+     插件内部 *_obj / 其 INTERFACE 包装。存量冻结基线 shell_allowed_plugin_internal
+     按精确边 "来源->目标" 记录（如 "paleo_ui_shell_wells_obj->paleo_ui_stratigraphy"），
+     只缩不涨；同目标被壳层其他对象新增链接即红。
   R3 paleo_shell 的直接 Paleo SHARED 库链接按基线棘轮：只允许
      tools/plugin-self-containment-baseline.json 中 shell_shared_links 列出的库；
      新增域/运行时共享库直链即红。基线中已不再直链的条目 --strict 下要求收缩。
@@ -212,11 +211,26 @@ def analyze(targets, baseline):
                 msg = f"{who} 链接了插件 {', '.join(sorted(foreign))} 的内部 target {l}"
             else:
                 continue
-            if who == "paleo_shell" and l in allowed_shell:
-                seen_shell_allowed.add(l)
-                notes.append(f"存量冻结（shell_allowed_plugin_internal，只缩不涨）：{msg}")
-                continue
             findings.append(msg)
+
+    def check_shell_edges():
+        nodes = ["paleo_shell"] + sorted(
+            object_closure(targets, [l for l in targets["paleo_shell"]["links"] if l.endswith("_obj")]))
+        for src in nodes:
+            for l in sorted(targets[src]["links"]):
+                if is_plugin(l) and l in targets and targets[l]["kind"] == "plugin":
+                    msg = f"paleo_shell 链接了插件 {l}"
+                elif l in internal:
+                    foreign = internal[l]
+                    msg = f"paleo_shell 链接了插件 {', '.join(sorted(foreign))} 的内部 target {l}"
+                else:
+                    continue
+                edge = f"{src}->{l}"
+                if edge in allowed_shell:
+                    seen_shell_allowed.add(edge)
+                    notes.append(f"存量冻结（shell_allowed_plugin_internal，只缩不涨）：{edge}（{msg}）")
+                else:
+                    findings.append(f"{msg}（边 {edge}）")
 
     for p in plugins:
         links = set(targets[p]["links"])
@@ -227,10 +241,7 @@ def analyze(targets, baseline):
 
     if "paleo_shell" not in targets:
         raise InputError("未找到 paleo_shell target")
-    shell_links = set(targets["paleo_shell"]["links"])
-    for o in object_closure(targets, [l for l in shell_links if l.endswith("_obj")]):
-        shell_links |= targets[o]["links"]
-    check_links("paleo_shell", shell_links, set())
+    check_shell_edges()
 
     cur_shared = shell_shared_links(targets)
     allowed = set(baseline.get("shell_shared_links", []))
@@ -320,11 +331,14 @@ def write_baseline(root=ROOT, baseline_path=None):
         return 2
     cur_shared = shell_shared_links(targets)
     _, internal = plugin_internal(targets)
-    shell_links = set(targets["paleo_shell"]["links"])
-    for o in object_closure(targets, [l for l in shell_links if l.endswith("_obj")]):
-        shell_links |= targets[o]["links"]
-    cur_allowed = sorted(l for l in shell_links
-                         if (l in internal) or (is_plugin(l) and l in targets and targets[l]["kind"] == "plugin"))
+    shell_nodes = ["paleo_shell"] + sorted(
+        object_closure(targets, [l for l in targets["paleo_shell"]["links"] if l.endswith("_obj")]))
+    cur_allowed = sorted({
+        f"{src}->{l}"
+        for src in shell_nodes
+        for l in targets[src]["links"]
+        if (l in internal) or (is_plugin(l) and l in targets and targets[l]["kind"] == "plugin")
+    })
     tu = {lib: tu_count(targets, lib) for lib in RUNTIME_SUBLIBS if lib in targets}
     if old:
         grown = sorted(set(cur_shared) - set(old.get("shell_shared_links", [])))
@@ -433,6 +447,22 @@ def selftest():
     case("壳经变量列表链接插件内部包装",
          "set(_sneaky paleo_ui_alpha)\ntarget_link_libraries(paleo_shell PRIVATE ${_sneaky})\n",
          needle="内部 target paleo_ui_alpha")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = _make_fixture(
+            tmp,
+            "add_library(paleo_shell_extra_obj OBJECT src/extra.cpp)\n"
+            "target_link_libraries(paleo_shell PRIVATE paleo_shell_extra_obj)\n"
+            "target_link_libraries(paleo_shell_obj PRIVATE paleo_ui_alpha)\n"
+            "target_link_libraries(paleo_shell_extra_obj PRIVATE paleo_ui_alpha)\n")
+        b = dict(FIXTURE_BASELINE, shell_allowed_plugin_internal=["paleo_shell_obj->paleo_ui_alpha"])
+        (root / BASELINE_REL).write_text(json.dumps(b), encoding="utf-8")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = run(root)
+        out = buf.getvalue()
+        cases.append(("精确边豁免不放行壳层其他对象到同一目标的新增链接",
+                      rc == 1 and "paleo_shell_extra_obj->paleo_ui_alpha" in out
+                      and "paleo_shell_obj->paleo_ui_alpha" in out and "存量冻结" in out, out))
     case("壳新增域共享库直链", "target_link_libraries(paleo_shell PRIVATE paleo_domain_ui_workspace)\n",
          needle="新增直接 Paleo 共享库链接 paleo_domain_ui_workspace")
     case("清单 links 中的回流也被抓",

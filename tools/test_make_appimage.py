@@ -46,8 +46,7 @@ def build_minimal_elf(cc: str, scratch: Path, name: str, shared: bool = False, e
 
 def populate_license_payload(appdir: Path):
     """Populate the nonempty license files required by the release gate."""
-    required = (license_gate.PROJECT_REQUIRED + license_gate.VENDORED_REQUIRED
-                + license_gate.OFFICE_REQUIRED)
+    required = license_gate.PROJECT_REQUIRED + license_gate.VENDORED_REQUIRED
     for relative in required:
         target = appdir / "usr" / relative
         target.parent.mkdir(parents=True, exist_ok=True)

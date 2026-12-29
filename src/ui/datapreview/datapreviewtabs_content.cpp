@@ -28,6 +28,27 @@ bool hasPreviewType(const QString &type)
       QStringLiteral("facies_fusion_raster")};
   return types.contains(type);
 }
+
+bool usesOfficePreview(const CatalogAsset &asset, const QVariantMap &versionExtra,
+                       bool auxOnly, const QString &abs)
+{
+  if (!paleo::workspace::documentPreviewSupportsOffice(abs))
+    return false;
+  if (auxOnly)
+    return true;
+  if (asset.type == QLatin1String("paleogeographic_map"))
+    return versionExtra.value(QStringLiteral("source_type")).toString() == QLatin1String("document");
+  // Geological assets (e.g. CSV well logs/heads/tops/horizons) must route to their
+  // domain previewers rather than being hijacked by generic CSV/Office preview.
+  static const QStringList kDomainTypes = {
+      QStringLiteral("well_log"), QStringLiteral("well_head"),
+      QStringLiteral("well_stratification"), QStringLiteral("well_deviation"),
+      QStringLiteral("time_depth"), QStringLiteral("horizon"),
+      QStringLiteral("seismic"), QStringLiteral("vdb_table"),
+      QStringLiteral("wavelet"), QStringLiteral("fault"),
+      QStringLiteral("fault_set"), QStringLiteral("fault_surface")};
+  return !kDomainTypes.contains(asset.type);
+}
 }
 
 QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
@@ -132,8 +153,9 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
     return host;
   }
 
-  // Office / PDF 原件走轻量原生 C++/Qt 预览（无 WebEngine、无外部编辑器）。
-  if (paleo::workspace::documentPreviewSupportsOffice(abs)) {
+  // Office / PDF 原件走轻量原生 C++/Qt 预览（无 WebEngine、无外部编辑器）；
+  // 地质专有类型（如 CSV 测井/井头/分层/层位）保留给对应领域预览器。
+  if (usesOfficePreview(asset, v.extra, auxOnly, abs)) {
     // PR-3.3：Office/PDF 渲染器统一经文档预览工厂创建，不再在页签里直接 new。
     paleo::workspace::OfficePreviewRendererRequest req{
         abs, sourceVersion.managed ? QString() : sourceVersion.sha256,
@@ -255,7 +277,7 @@ QString DataPreviewTabs::externalShaGateError(const QString &assetId,
     return QString();
   const CatalogAsset asset = cat->assetById(assetId);
   const bool shaCheckedElsewhere =
-      paleo::workspace::documentPreviewSupportsOffice(abs) ||
+      usesOfficePreview(asset, versionExtra, auxOnly, abs) ||
       versionExtra.value(QStringLiteral("logCompositeTemplate")).toBool() ||
       (abs.endsWith(QLatin1String(".xml"), Qt::CaseInsensitive) &&
        (auxOnly || asset.type == QLatin1String("unknown") ||

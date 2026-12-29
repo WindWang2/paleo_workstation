@@ -1029,13 +1029,9 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
       abandonPartial(); // 失败只删 .partial
       return err;
     }
-    const paleo::VoidResult pub = publishStagedAttrFile(writePath, finalPath, task, *superseded);
-    if (!pub)
-    {
-      if (pub.code() == QLatin1String("cancelled"))
-        return QString();
-      result->error = pub.message();
-      return result->error;
+    if (const auto pub = publishStagedAttrFile(writePath, finalPath, task, *superseded); !pub) {
+      if (pub.code() == QLatin1String("cancelled")) return QString();
+      return result->error = pub.message();
     }
 
     result->ok = true;

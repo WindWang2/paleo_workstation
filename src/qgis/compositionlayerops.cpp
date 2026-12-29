@@ -309,13 +309,28 @@ paleo::VoidResult saveFaciesAttributesOnLayer(
         return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
       }
     }
+    if (vl->fields().fieldOrigin(idx) == Qgis::FieldOrigin::Expression ||
+        vl->fields().fieldOrigin(idx) == Qgis::FieldOrigin::Join) {
+      setErr(error, QObject::tr("字段「%1」为表达式或连接字段，不可写入").arg(QLatin1String(f.name)));
+      return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
+    }
     writes.append(qMakePair(idx, value));
+  }
+
+  if (!writes.isEmpty() && vl->dataProvider() &&
+      !(vl->dataProvider()->capabilities() & Qgis::VectorProviderCapability::ChangeAttributeValues)) {
+    setErr(error, QObject::tr("图层数据源不支持修改属性：%1").arg(layerId));
+    return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
   }
 
   vl->beginEditCommand(QObject::tr("编辑相属性"));
   for (const auto &w : writes) {
     for (const QgsFeatureId fid : selected) {
-      vl->changeAttributeValue(fid, w.first, w.second);
+      if (!vl->changeAttributeValue(fid, w.first, w.second)) {
+        vl->destroyEditCommand();
+        setErr(error, QObject::tr("要素 %1 字段「%2」写入失败").arg(fid).arg(vl->fields().at(w.first).name()));
+        return paleo::VoidResult::error(QStringLiteral("mapping_edit_failed"), errorText, ctx);
+      }
     }
   }
   vl->endEditCommand();

@@ -206,6 +206,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
     void tearOffCurrentTab();
     void openWorkspaceInspector();
     PaleoUndoGroupRouter *undoRouter();
+    void setBeforeDestroyCallback(std::function<void()> cb);
     void saveWindowState();
     void restoreWindowState();
     void saveCanvasExtent();

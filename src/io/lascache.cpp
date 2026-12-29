@@ -190,6 +190,7 @@ struct LasCache::Impl
   {
     std::shared_ptr<LasDoc> doc;
     std::shared_ptr<const QList<LasIssue>> issues; // 走解析时非空指针
+    QString error;
   };
 
   Impl()
@@ -345,7 +346,7 @@ LasDoc LasCache::load(const QString &path, QList<LasIssue> *issues)
             m_timings.diskLoadNs = diskTimer.nsecsElapsed();
           }
           bumpExtra(&CacheStats::diskHits);
-          return Impl::LoadOutcome{std::move(fromDisk), nullptr};
+          return Impl::LoadOutcome{std::move(fromDisk), nullptr, {}};
         }
         std::function<void()> hook;
         {
@@ -363,11 +364,11 @@ LasDoc LasCache::load(const QString &path, QList<LasIssue> *issues)
           m_timings.coldParseNs = parseTimer.nsecsElapsed();
         }
         if (!doc.ok)
-          return Impl::LoadOutcome{nullptr, std::move(diag)};
+          return Impl::LoadOutcome{nullptr, std::move(diag), doc.error};
         auto shared = std::make_shared<LasDoc>(std::move(doc));
         if (writeDisk(fp, *shared))
           bumpExtra(&CacheStats::diskWrites);
-        return Impl::LoadOutcome{std::move(shared), std::move(diag)};
+        return Impl::LoadOutcome{std::move(shared), std::move(diag), {}};
       });
 
   const Impl::LoadOutcome outcome = ticket.future.get();
@@ -377,8 +378,10 @@ LasDoc LasCache::load(const QString &path, QList<LasIssue> *issues)
   if (!doc)
   {
     LasDoc failed;
-    failed.error = QStringLiteral("parse failed: %1").arg(path);
-    if (outcome.issues)
+    failed.error = outcome.error.trimmed().isEmpty()
+                       ? QStringLiteral("parse failed: %1").arg(path)
+                       : outcome.error;
+    if (outcome.error.trimmed().isEmpty() && outcome.issues)
       for (const LasIssue &i : *outcome.issues)
         if (i.severity == LasIssue::Severity::Error)
           failed.error = i.message;

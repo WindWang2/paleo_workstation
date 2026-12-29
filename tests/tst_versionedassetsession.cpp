@@ -62,6 +62,8 @@ private slots:
   void publishArtifactIssuesValidReceipt();
   void discardRemovesOnlyWorkingCopy();
   void rollbackRestoresBaselineVersion();
+  void rollbackMissingBaselinePreservesCommittedWorkingCopy();
+  void commitRejectsStaleBaseVersionAcrossReopen();
   void legacyProjectReopensCommittedVersion();
   void sessionLifecycleOpenEditCommitPublishRollbackDiscard();
   void discardDerivedStagingMatchesWf13Cleanup();
@@ -270,6 +272,76 @@ void TestVersionedAssetSession::rollbackRestoresBaselineVersion()
   QVERIFY(writeBytes(fresh.value().workingPath, "scratch"));
   QVERIFY(GpkgWorkingCopyStore::rollback(fresh.value()));
   QVERIFY(!QFileInfo::exists(fresh.value().workingPath));
+}
+
+void TestVersionedAssetSession::rollbackMissingBaselinePreservesCommittedWorkingCopy()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  DataCatalog cat;
+  QVERIFY(cat.open(dir.path()));
+  auto opened = GpkgWorkingCopyStore::openOrCreate(&cat, dir.path(), QStringLiteral("source_sink"), QStringLiteral("rb-miss"));
+  QVERIFY(opened);
+  WorkingCopyDescriptor wc = opened.value();
+  QVERIFY(writeBytes(wc.workingPath, "v1-data"));
+  const auto c1 = GpkgWorkingCopyStore::commitVersion(wc, QStringLiteral("v1"));
+  QVERIFY2(c1, qPrintable(c1 ? QString() : c1.message()));
+  auto refreshed = GpkgWorkingCopyStore::openOrCreate(&cat, dir.path(), QStringLiteral("source_sink"), QStringLiteral("rb-miss"));
+  QVERIFY(refreshed);
+  wc = refreshed.value();
+
+  // 删除已提交基线文件模拟存储丢失，再修改工作副本；回滚须报错并保留工作副本。
+  const CatalogVersion cur = cat.currentVersion(wc.catalogAssetId);
+  QVERIFY(!cur.id.isEmpty());
+  QVERIFY(QFile::remove(QDir(dir.path()).filePath(cur.path)));
+  QVERIFY(writeBytes(wc.workingPath, "unsaved-edit"));
+  const auto rb = GpkgWorkingCopyStore::rollback(wc);
+  QVERIFY(!rb);
+  QCOMPARE(rb.code(), QStringLiteral("working_copy.baseline_unavailable"));
+  QVERIFY(QFileInfo::exists(wc.workingPath));
+  QCOMPARE(readBytes(wc.workingPath), QByteArray("unsaved-edit"));
+}
+
+void TestVersionedAssetSession::commitRejectsStaleBaseVersionAcrossReopen()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  DataCatalog cat;
+  QVERIFY(cat.open(dir.path()));
+  auto openedA = GpkgWorkingCopyStore::openOrCreate(&cat, dir.path(), QStringLiteral("source_sink"), QStringLiteral("conflict-a"));
+  QVERIFY(openedA);
+  WorkingCopyDescriptor wcA = openedA.value();
+  QVERIFY(writeBytes(wcA.workingPath, "v1"));
+  const auto c1 = GpkgWorkingCopyStore::commitVersion(wcA, QStringLiteral("v1"));
+  QVERIFY2(c1, qPrintable(c1 ? QString() : c1.message()));
+  QCOMPARE(c1.value(), 1);
+  auto refreshedA = GpkgWorkingCopyStore::openOrCreate(&cat, dir.path(), QStringLiteral("source_sink"), QStringLiteral("conflict-a"));
+  QVERIFY(refreshedA);
+  const QString sharedAssetId = refreshedA.value().catalogAssetId;
+  QVERIFY(!sharedAssetId.isEmpty());
+  QCOMPARE(refreshedA.value().baseVersion, 1);
+
+  // 另一个工作副本指向同一 catalog 资产，基于 v1 编辑并率先提交为 v2。
+  WorkingCopyDescriptor wcB = refreshedA.value();
+  wcB.assetId = QStringLiteral("conflict-b");
+  wcB.workingPath = QDir(dir.path()).absoluteFilePath(
+      GpkgWorkingCopyStore::workingCopyRelativePath(QStringLiteral("source_sink"), wcB.assetId));
+  QVERIFY(QDir().mkpath(QFileInfo(wcB.workingPath).absolutePath()));
+  QCOMPARE(wcB.baseVersion, 1);
+  QVERIFY(writeBytes(wcB.workingPath, "v2-from-b"));
+  const auto c2 = GpkgWorkingCopyStore::commitVersion(wcB, QStringLiteral("v2"));
+  QVERIFY2(c2, qPrintable(c2 ? QString() : c2.message()));
+  QCOMPARE(c2.value(), 2);
+
+  // 重开旧工作副本 A：sidecar 应保留 baseVersion=1，且提交须因版本冲突失败。
+  auto reopenedA = GpkgWorkingCopyStore::openOrCreate(&cat, dir.path(), QStringLiteral("source_sink"), QStringLiteral("conflict-a"));
+  QVERIFY(reopenedA);
+  WorkingCopyDescriptor wcA2 = reopenedA.value();
+  QCOMPARE(wcA2.baseVersion, 1);
+  QVERIFY(writeBytes(wcA2.workingPath, "stale-edit-from-a"));
+  const auto bad = GpkgWorkingCopyStore::commitVersion(wcA2, QStringLiteral("stale"));
+  QVERIFY(!bad);
+  QCOMPARE(bad.code(), QStringLiteral("working_copy.version_conflict"));
 }
 
 void TestVersionedAssetSession::legacyProjectReopensCommittedVersion()

@@ -304,4 +304,5 @@ struct PaleoMainWindow::Impl {
   QPointer<QgisTopologyGuard> m_topologyGuard;
   QPointer<EditingSnappingStrip> m_snappingStrip;
   QPointer<WorkspaceStatusBarController> m_statusController;
+  std::function<void()> m_beforeDestroy;
 };

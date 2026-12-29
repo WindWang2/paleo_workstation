@@ -85,10 +85,11 @@ bool DataCatalog::writeSurveyGeoJson(const QString &path, QString *error) const
     QJsonObject boundaryGeometry;
     if (boundary.typeId() == QMetaType::QVariantMap) {
       const auto candidate = QJsonObject::fromVariantMap(boundary.toMap());
-      // OGR 只认 Polygon：非面/非对象/coordinates 不是环数组的坏值不能冒充
-      // 几何——静默写进去会让图层读到空几何或解析失败。回落角点环。
-      if (candidate.value(QStringLiteral("type")).toString() == QLatin1String("Polygon") &&
-          candidate.value(QStringLiteral("coordinates")).isArray())
+      const QString geomType = candidate.value(QStringLiteral("type")).toString();
+      const QJsonArray coords = candidate.value(QStringLiteral("coordinates")).toArray();
+      const bool validPoly = geomType == QLatin1String("Polygon") && !coords.isEmpty();
+      const bool validMulti = geomType == QLatin1String("MultiPolygon") && !coords.isEmpty();
+      if (validPoly || validMulti)
         boundaryGeometry = candidate;
     }
     if (boundaryGeometry.isEmpty() && survey.corners.size() < 3) continue;

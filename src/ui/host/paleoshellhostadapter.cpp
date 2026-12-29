@@ -167,6 +167,7 @@ paleo::VoidResult PaleoShellHostAdapter::applyPluginDeclaration(const QString &p
 
   m_appliedPlugins.insert(pluginId, std::move(applied));
   m_appliedOrder.append(pluginId);
+  m_activePluginId = pluginId;
   if (m_window)
     m_window->refreshWorkbenchShellCommands();
   return paleo::VoidResult::ok({});
@@ -199,6 +200,14 @@ void PaleoShellHostAdapter::removePluginDeclaration(const QString &pluginId) {
         m_window->widgetRegistry()->unregisterWidget(panelId);
       dock->close();
       dock->deleteLater();
+    }
+  }
+  if (m_activePluginId == pluginId)
+    m_activePluginId.clear();
+  if (m_window) {
+    if (auto *dispatcher = m_window->commandDispatcher()) {
+      for (const QString &cmdId : std::as_const(applied.boundCommandIds))
+        dispatcher->unbind(cmdId);
     }
   }
   paleo::command::CommandPlacementRegistry::unregisterPluginPlacements(pluginId);
@@ -363,7 +372,12 @@ void PaleoShellHostAdapter::bindCommand(
     std::function<paleo::command::CommandState(const paleo::command::CommandContext &)> queryState) {
   if (!m_window || commandId.isEmpty()) return;
   if (auto *dispatcher = m_window->commandDispatcher()) {
-    dispatcher->bind(commandId, std::move(execute), std::move(queryState));
+    if (dispatcher->bind(commandId, std::move(execute), std::move(queryState)) &&
+        !m_activePluginId.isEmpty()) {
+      auto it = m_appliedPlugins.find(m_activePluginId);
+      if (it != m_appliedPlugins.end() && !it.value().boundCommandIds.contains(commandId))
+        it.value().boundCommandIds.append(commandId);
+    }
   }
 }
 

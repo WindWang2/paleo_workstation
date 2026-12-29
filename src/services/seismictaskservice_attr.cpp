@@ -90,55 +90,6 @@ QString attrCacheFilePath(const QString &outputDir, const QString &attrId,
 namespace
 {
 
-// GeoTIFF 缓存的身份 sidecar：<file>.prov.json——参数包摘要（栅格元数据
-// PALEO_PARAM_HASH 双保险）。
-// P2/W6：暂存名带 pid+随机数（本次发布尝试独占）——固定 .partial 名在
-// 同 key 并发请求下互相覆盖对方的半成品；失败只清自己那份。后缀沿用
-// metadata/atomicfile.h recover() 的 `.{name}.tmp.*` 孤儿 glob，硬崩溃
-// 残留可被既有恢复机制清扫。
-bool writeProvSidecar(const QString &provPath, const QString &paramHash,
-                      const QString &attrId, const QString &scope)
-{
-  QJsonObject o;
-  o.insert(QStringLiteral("paramHash"), paramHash);
-  o.insert(QStringLiteral("attrId"), attrId);
-  o.insert(QStringLiteral("scope"), scope);
-  const QString partial =
-      QStringLiteral("%1/.%2.tmp.%3-%4")
-          .arg(QFileInfo(provPath).absolutePath(), QFileInfo(provPath).fileName())
-          .arg(QCoreApplication::applicationPid())
-          .arg(QRandomGenerator::global()->generate64(), 16, 16, QChar('0'));
-  QFile f(partial);
-  if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
-    return false;
-  // #322：短写必须拦。磁盘满时旧的 remove+rename 会删掉好 sidecar，再把半份
-  // 文件改上去。改用 paleoReplaceFile——它直接用替换语义，不预删目标。
-  // review-fix-dataio：短写（0 < n < size）同样是失败——只查 <0 会放行半截 sidecar。
-  const QByteArray provBytes = QJsonDocument(o).toJson(QJsonDocument::Compact);
-  if (f.write(provBytes) != provBytes.size() || !f.flush())
-  {
-    f.close();
-    f.remove();
-    return false;
-  }
-  f.close();
-  if (!paleoReplaceFile(partial, provPath))
-  {
-    f.remove();
-    return false;
-  }
-  return true;
-}
-
-QString readProvSidecarHash(const QString &provPath)
-{
-  QFile f(provPath);
-  if (!f.open(QIODevice::ReadOnly) || f.size() > 16LL * 1024 * 1024)
-    return QString();
-  const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
-  return o.value(QStringLiteral("paramHash")).toString();
-}
-
 // 时间切片逐道属性计算（瞬时族整道谱 / 时窗族垂向窗）——与剖面路径同一
 // 核心序列（列 → 时间序 → 核 → 取样位），仅输出采样位而非整列。
 paleo::seisattr::TraceAttribute traceAttributeKind(seismic::SeismicTaskService::SeismicAttrKind kind)
@@ -307,6 +258,7 @@ PaleoTask *SeismicTaskService::startTimeSliceAttribute(
   const double dtMs = double(volume->SampleIntervalUs()) / 1000.0;
   const double t0Ms = readSgyStartTimeMs(volumePath);
   QThreadPool *workerPool = taskService_->workerPool();
+  const auto superseded = std::make_shared<std::atomic_bool>(false);
 
   auto work = [volume, kind, params, sampleIndex, outputDir, result, volumePath,
                dtMs, t0Ms, workerPool](PaleoTask *task) -> QString {
@@ -628,7 +580,6 @@ PaleoTask *SeismicTaskService::startTimeSliceAttribute(
         attrScanSuperseded_[volumePath]->store(true);
     }
   }
-  const auto superseded = std::make_shared<std::atomic_bool>(false);
   if (!volumePath.isEmpty())
   {
     attrScanSuperseded_[volumePath] = superseded;
@@ -769,8 +720,9 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
   const double t0Ms = readSgyStartTimeMs(volumePath);
   QThreadPool *workerPool = taskService_->workerPool();
 
+  const auto superseded = std::make_shared<std::atomic_bool>(false);
   auto work = [volume, kind, params, outputDir, result, volumePath, dtMs,
-               t0Ms, workerPool](PaleoTask *task) -> QString {
+               t0Ms, workerPool, superseded](PaleoTask *task) -> QString {
     if (task->cancelRequested())
       return QString();
     // D-04：读不到延迟就失败，禁止把 NaN 当成 0 ms 写进 SATV 头。
@@ -873,9 +825,8 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
         useCache ? cachePath
                  : outputDir + QLatin1Char('/') + result->attrId +
                        QStringLiteral("_vol.sattr");
-    // begin 以 Truncate 打开。两条路径都写 finalPath+".partial"，成功后再
-    // 替换；失败/取消只删 partial，不删已有最终文件。
-    const QString writePath = finalPath + QStringLiteral(".partial");
+    // 独占暂存路径（pid + 随机数），避免同参数并发重发互相截断或误删对方半成品。
+    const QString writePath = makeUniqueTempPath(finalPath);
     paleo::sattr::SattrVolumeWriter writer;
     QString err;
     if (!writer.begin(writePath, info, &err))
@@ -1078,12 +1029,12 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
       abandonPartial(); // 失败只删 .partial
       return err;
     }
-    // 落名走替换语义（#322/atomicfile 口径，同时间切片路径）：
-    // QFile::rename 在目标已存在时直接失败。失败只删 .partial，不删已有最终文件。
-    if (!paleoReplaceFile(writePath, finalPath))
+    const paleo::VoidResult pub = publishStagedAttrFile(writePath, finalPath, task, *superseded);
+    if (!pub)
     {
-      result->error = QStringLiteral("缓存产物落名失败：%1").arg(finalPath);
-      QFile::remove(writePath);
+      if (pub.code() == QLatin1String("cancelled"))
+        return QString();
+      result->error = pub.message();
       return result->error;
     }
 
@@ -1116,17 +1067,11 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
       if (attrScanSuperseded_.contains(volumePath))
         attrScanSuperseded_[volumePath]->store(true);
     }
-  }
-  const auto superseded = std::make_shared<std::atomic_bool>(false);
-  if (!volumePath.isEmpty())
-  {
     attrScanSuperseded_[volumePath] = superseded;
   }
   PaleoTask *task = startBounded(title, work, QString(), /*quiet=*/false);
   if (!volumePath.isEmpty())
-  {
     inFlightAttrScans_[volumePath] = task;
-  }
   connect(task, &PaleoTask::finished, this,
           [this, task, volumePath, superseded, result, onFinished]() {
             if (inFlightAttrScans_.value(volumePath) == task)

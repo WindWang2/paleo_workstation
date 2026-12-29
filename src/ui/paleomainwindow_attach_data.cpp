@@ -515,6 +515,7 @@ void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &v
 
 LayerPropertiesDialog *PaleoMainWindow::layerPropertiesDialog() const { return m_impl ? m_impl->m_layerProps : nullptr; }
 WorkspaceDockDocuments *PaleoMainWindow::workspaceDocuments() const { return m_impl ? m_impl->m_workspaceDocuments : nullptr; }
+void PaleoMainWindow::setBeforeDestroyCallback(std::function<void()> cb) { if (m_impl) m_impl->m_beforeDestroy = std::move(cb); }
 
 void PaleoMainWindow::openReferenceOverlayDialog()
 {

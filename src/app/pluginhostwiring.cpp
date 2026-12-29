@@ -82,11 +82,15 @@ void installRuntimePlugins(AppContext *ctx, PaleoMainWindow *window) {
 
   QPointer<RuntimePluginHostHolder> safeHolder(holder);
   QPointer<paleo::host::PaleoShellHostAdapter> safeShell(shellHost);
-  QObject::connect(window, &QObject::destroyed, holder, [safeHolder, safeShell, window] {
+  // M1（#1717）：在 ~PaleoMainWindow 开头、m_impl 仍有效时分离插件，避免等到 ~QObject::destroyed。
+  window->setBeforeDestroyCallback([safeHolder, safeShell, window] {
     if (!safeHolder) return;
     if (safeHolder->attachedWindows.remove(window) && safeShell) {
       safeHolder->host.detachWindowAll(*safeShell);
     }
+  });
+  QObject::connect(window, &QObject::destroyed, holder, [safeHolder, window] {
+    if (safeHolder) safeHolder->attachedWindows.remove(window);
   });
 }
 

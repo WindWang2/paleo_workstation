@@ -184,7 +184,7 @@ src/algorithms/distancetransform.cpp:fn:processAlgorithm:264
 src/algorithms/distancetransform.cpp:long:1
 src/algorithms/evolution/compare.cpp:fn:compareFacies:298
 src/algorithms/faciesmapping/faciesqa.cpp:fn:runFaciesQa:434
-src/algorithms/faciespolygonize.cpp:fn:processAlgorithm:309
+src/algorithms/faciespolygonize.cpp:fn:processAlgorithm:298
 src/algorithms/faciespolygonize.cpp:long:1
 src/algorithms/faultsurface/faultsurface.cpp:file:1231
 src/algorithms/faultsurface/faultsurface.cpp:fn:buildFaultSurface:243
@@ -285,8 +285,8 @@ src/services/pythonseismictrace_selection.cpp:long:5
 src/services/seismicdataaccess.cpp:long:6
 src/services/seismicdataaccess.h:long:3
 src/services/seismicsectionhorizons.cpp:long:1
-src/services/seismictaskservice_attr.cpp:file:1165
-src/services/seismictaskservice_attr.cpp:fn:startAttributeVolume:474
+src/services/seismictaskservice_attr.cpp:file:1106
+src/services/seismictaskservice_attr.cpp:fn:startAttributeVolume:464
 src/services/seismictaskservice_attr.cpp:fn:startTimeSliceAttribute:438
 src/services/seismictaskservice_data.cpp:long:2
 src/services/seismictaskservice_interp.cpp:file:1323

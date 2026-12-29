@@ -228,7 +228,31 @@ bool WellTopsEditorWorkflow::loadMergeRows(const QString &assetId, const QString
     setError(error, QCoreApplication::translate("WellTopsEditorWorkflow", "文件中没有井「%1」的分层行").arg(wellName));
     return false;
   }
-  *rows = WellTopsEdit::mergeDiff(rowsForWell(all, wellName), incoming);
+  const QVector<WellTopRecord> oldWellRows = rowsForWell(all, wellName);
+  const auto findDup = [](const QVector<WellTopRecord> &list) -> QString {
+    QHash<QString, double> seen;
+    for (const WellTopRecord &r : list)
+    {
+      const QString key = r.topName.trimmed().toUpper();
+      if (key.isEmpty()) continue;
+      if (seen.contains(key))
+        return QCoreApplication::translate("WellTopsEditorWorkflow", "「%1」（%2 / %3）")
+            .arg(r.topName).arg(seen.value(key)).arg(r.md);
+      seen.insert(key, r.md);
+    }
+    return {};
+  };
+  if (const QString dupOld = findDup(oldWellRows); !dupOld.isEmpty())
+  {
+    setError(error, QCoreApplication::translate("WellTopsEditorWorkflow", "当前井分层含重复层名 %1，请先去重后再合并").arg(dupOld));
+    return false;
+  }
+  if (const QString dupNew = findDup(incoming); !dupNew.isEmpty())
+  {
+    setError(error, QCoreApplication::translate("WellTopsEditorWorkflow", "待合并文件含重复层名 %1，已拒绝合并以避免丢失记录").arg(dupNew));
+    return false;
+  }
+  *rows = WellTopsEdit::mergeDiff(oldWellRows, incoming);
   return true;
 }
 

@@ -15593,6 +15593,22 @@ Crossline: %3 ~ %4</source>
     <context>
         <name>MamclTool</name>
         <message>
+            <source>无法写入解包旗标：%1（%2，已恢复旧安装）</source>
+            <translation>Failed to write extract marker: %1 (%2; previous installation restored)</translation>
+        </message>
+        <message>
+            <source>无法备份旧版程序目录 %1（已中止更新）</source>
+            <translation>Failed to back up previous package directory %1 (update aborted)</translation>
+        </message>
+        <message>
+            <source>无法落位解包结果到 %1（已恢复旧安装）</source>
+            <translation>Failed to move extracted package into %1 (previous installation restored)</translation>
+        </message>
+        <message>
+            <source>程序包布局不符，未找到 app.py（已保留原安装）</source>
+            <translation>Invalid package layout: app.py not found (previous installation preserved)</translation>
+        </message>
+        <message>
             <location filename="../src/workflow/mamcltool.cpp" line="212" />
             <source>无法创建目录 %1</source>
             <translation type="unfinished" />
@@ -33722,6 +33738,18 @@ PDF：%3
     </context>
     <context>
         <name>QObject</name>
+        <message>
+            <source>图层数据源不支持修改属性：%1</source>
+            <translation>Layer data source does not support attribute editing: %1</translation>
+        </message>
+        <message>
+            <source>字段「%1」为表达式或连接字段，不可写入</source>
+            <translation>Field "%1" is an expression or join field and is read-only</translation>
+        </message>
+        <message>
+            <source>要素 %1 字段「%2」写入失败</source>
+            <translation>Failed to write field "%2" on feature %1</translation>
+        </message>
         <message>
             <source>Catalog 来源版本 ID</source>
             <translation>Catalog source version ID</translation>
@@ -59841,6 +59869,18 @@ drag an existing tie laterally to bend it; right-click a tie to delete or reset 
     </context>
     <context>
         <name>WellTopsEditorWorkflow</name>
+        <message>
+            <source>「%1」（%2 / %3）</source>
+            <translation>"%1" (%2 / %3)</translation>
+        </message>
+        <message>
+            <source>当前井分层含重复层名 %1，请先去重后再合并</source>
+            <translation>Existing well tops contain duplicate horizon name %1; deduplicate before merging</translation>
+        </message>
+        <message>
+            <source>待合并文件含重复层名 %1，已拒绝合并以避免丢失记录</source>
+            <translation>Merge file contains duplicate horizon name %1; merge rejected to avoid dropping records</translation>
+        </message>
         <message>
             <location filename="../src/workflow/welltopseditorworkflow.cpp" line="28" />
             <source>无法读取版本文件：%1（%2）</source>

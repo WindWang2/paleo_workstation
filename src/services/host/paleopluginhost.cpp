@@ -252,11 +252,33 @@ paleo::VoidResult PaleoPluginHost::loadFromDirectories(const QStringList &dirs, 
 
 paleo::VoidResult PaleoPluginHost::initializeAll(IPaleoAppContext &app) {
   QStringList errors;
+  QSet<QString> initializedIds;
   for (const auto &lp : m_orderedPlugins) {
-    if (!lp || !lp->instance || lp->initialized) continue;
-    const auto res = lp->instance->initialize(app);
+    if (!lp || !lp->instance) continue;
     auto &rec = m_records[lp->recordIndex];
+    if (lp->initialized) {
+      initializedIds.insert(rec.pluginId);
+      continue;
+    }
+    QString failedDep;
+    for (const QString &dep : std::as_const(rec.dependsOn)) {
+      if (!initializedIds.contains(dep)) {
+        failedDep = dep;
+        break;
+      }
+    }
+    if (!failedDep.isEmpty()) {
+      rec.status = QStringLiteral("failed_dependency");
+      rec.errorCode = QStringLiteral("plugin.dependency_failed");
+      rec.errorMessage = QStringLiteral("依赖插件未成功初始化：%1").arg(failedDep);
+      errors << QStringLiteral("%1: %2").arg(rec.pluginId, rec.errorMessage);
+      reportHostIssue(app.errorHub(), ErrorHub::Level::Error, QStringLiteral("插件依赖初始化失败"), errors.last());
+      continue;
+    }
+    const auto res = lp->instance->initialize(app);
     if (!res) {
+      // M3（#1717）：清理初始化失败前可能已完成的部分注册。
+      lp->instance->shutdown();
       rec.status = QStringLiteral("failed_init");
       rec.errorCode = res.code().isEmpty() ? QStringLiteral("plugin.init_failed") : res.code();
       rec.errorMessage = res.message();
@@ -266,6 +288,7 @@ paleo::VoidResult PaleoPluginHost::initializeAll(IPaleoAppContext &app) {
     }
     lp->initialized = true;
     rec.status = QStringLiteral("initialized");
+    initializedIds.insert(rec.pluginId);
   }
   if (!errors.isEmpty()) {
     return paleo::VoidResult::error(QStringLiteral("plugin.init_failed"), errors.join(QStringLiteral("; ")));
@@ -276,9 +299,28 @@ paleo::VoidResult PaleoPluginHost::initializeAll(IPaleoAppContext &app) {
 paleo::VoidResult PaleoPluginHost::attachWindowAll(IPaleoShellHost &shell,
                                                     IPaleoShellDeclarationHost &declHost) {
   QStringList errors;
+  QSet<QString> attachedIds;
   for (const auto &lp : m_orderedPlugins) {
-    if (!lp || !lp->instance || !lp->initialized || lp->attached) continue;
+    if (!lp || !lp->instance || !lp->initialized) continue;
     auto &rec = m_records[lp->recordIndex];
+    if (lp->attached) {
+      attachedIds.insert(rec.pluginId);
+      continue;
+    }
+    QString failedDep;
+    for (const QString &dep : std::as_const(rec.dependsOn)) {
+      if (!attachedIds.contains(dep)) {
+        failedDep = dep;
+        break;
+      }
+    }
+    if (!failedDep.isEmpty()) {
+      rec.status = QStringLiteral("failed_dependency");
+      rec.errorCode = QStringLiteral("plugin.dependency_failed");
+      rec.errorMessage = QStringLiteral("依赖插件未成功挂载：%1").arg(failedDep);
+      errors << QStringLiteral("%1: %2").arg(rec.pluginId, rec.errorMessage);
+      continue;
+    }
     const auto declRes = declHost.applyPluginDeclaration(rec.pluginId, lp->instance->shellDeclaration());
     if (!declRes) {
       rec.status = QStringLiteral("failed_attach");
@@ -298,6 +340,7 @@ paleo::VoidResult PaleoPluginHost::attachWindowAll(IPaleoShellHost &shell,
     }
     lp->attached = true;
     rec.status = QStringLiteral("attached");
+    attachedIds.insert(rec.pluginId);
   }
   if (!errors.isEmpty()) {
     return paleo::VoidResult::error(QStringLiteral("plugin.attach_failed"), errors.join(QStringLiteral("; ")));

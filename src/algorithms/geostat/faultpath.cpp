@@ -48,26 +48,69 @@ bool markCell( std::vector<std::uint8_t> &barrier, const GridSpec &grid, double 
   return true;
 }
 
-// 边界栅格化：半像元步长采样（support.cpp 的 labelHardBarriers 同口径，
-// 细墙不丢）。
-void rasterizeRingBoundary( std::vector<std::uint8_t> &barrier, const GridSpec &grid,
-                            const std::vector<Point2> &points )
+bool clipSegmentToGrid( const GridSpec &grid, double &x0, double &y0, double &x1, double &y1 )
+{
+  if ( !std::isfinite( x0 ) || !std::isfinite( y0 ) || !std::isfinite( x1 ) || !std::isfinite( y1 ) )
+    return false;
+  const double minX = grid.originX;
+  const double maxX = grid.originX + grid.cols * grid.pixelWidth;
+  const double maxY = grid.originY;
+  const double minY = grid.originY + grid.rows * grid.pixelHeight;
+  const double dx = x1 - x0;
+  const double dy = y1 - y0;
+  double t0 = 0.0, t1 = 1.0;
+  const auto clip = [&]( double p, double q ) {
+    if ( p == 0.0 )
+      return q >= 0.0;
+    const double r = q / p;
+    if ( p < 0.0 )
+    {
+      if ( r > t1 ) return false;
+      if ( r > t0 ) t0 = r;
+    }
+    else
+    {
+      if ( r < t0 ) return false;
+      if ( r < t1 ) t1 = r;
+    }
+    return true;
+  };
+  if ( !clip( -dx, x0 - minX ) || !clip( dx, maxX - x0 ) ||
+       !clip( -dy, y0 - minY ) || !clip( dy, maxY - y0 ) )
+    return false;
+  const double cx0 = x0 + t0 * dx, cy0 = y0 + t0 * dy;
+  const double cx1 = x0 + t1 * dx, cy1 = y0 + t1 * dy;
+  x0 = cx0; y0 = cy0; x1 = cx1; y1 = cy1;
+  return true;
+}
+
+// 边界栅格化：先裁剪到网格范围再以半像元步长采样，避免域外远端断层触发海量迭代。
+bool rasterizeRingBoundary( std::vector<std::uint8_t> &barrier, const GridSpec &grid,
+                            const std::vector<Point2> &points, const Control &control )
 {
   if ( points.size() < 2 )
-    return;
+    return true;
   const double minCell = std::min( grid.pixelWidth, -grid.pixelHeight );
   for ( std::size_t i = 0; i < points.size(); ++i )
   {
-    const Point2 &a = points[i];
-    const Point2 &b = points[( i + 1 ) % points.size()];
-    const double length = std::hypot( b.x - a.x, b.y - a.y );
-    const int steps = std::max<int>( 1, static_cast<int>( std::ceil( length / ( 0.5 * minCell ) ) ) );
+    if ( control.cancelled && control.cancelled() )
+      return false;
+    double x0 = points[i].x, y0 = points[i].y;
+    double x1 = points[( i + 1 ) % points.size()].x, y1 = points[( i + 1 ) % points.size()].y;
+    if ( !clipSegmentToGrid( grid, x0, y0, x1, y1 ) )
+      continue;
+    const double length = std::hypot( x1 - x0, y1 - y0 );
+    const double rawSteps = std::ceil( length / ( 0.5 * minCell ) );
+    const int steps = std::max<int>( 1, static_cast<int>( std::min( rawSteps, 1'000'000.0 ) ) );
     for ( int step = 0; step <= steps; ++step )
     {
+      if ( ( step & 4095 ) == 0 && control.cancelled && control.cancelled() )
+        return false;
       const double t = static_cast<double>( step ) / steps;
-      markCell( barrier, grid, a.x + t * ( b.x - a.x ), a.y + t * ( b.y - a.y ) );
+      markCell( barrier, grid, x0 + t * ( x1 - x0 ), y0 + t * ( y1 - y0 ) );
     }
   }
+  return true;
 }
 
 bool pointInRing( double x, double y, const std::vector<Point2> &ring )
@@ -161,9 +204,21 @@ FaultPathResult faultPathMetric( const GridSpec &grid,
   std::vector<std::uint8_t> barrier( cells, 0 );
   for ( const BarrierPolygon &polygon : faultPolygons )
   {
-    rasterizeRingBoundary( barrier, grid, polygon.exterior.points );
+    if ( !rasterizeRingBoundary( barrier, grid, polygon.exterior.points, control ) )
+    {
+      result.status = Status::Cancelled;
+      result.message = "cancelled";
+      return result;
+    }
     for ( const BarrierRing &hole : polygon.holes )
-      rasterizeRingBoundary( barrier, grid, hole.points );
+    {
+      if ( !rasterizeRingBoundary( barrier, grid, hole.points, control ) )
+      {
+        result.status = Status::Cancelled;
+        result.message = "cancelled";
+        return result;
+      }
+    }
     fillPolygonInterior( barrier, grid, polygon );
   }
 

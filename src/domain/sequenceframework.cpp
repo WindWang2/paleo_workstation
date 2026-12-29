@@ -256,22 +256,58 @@ Framework fromJson( const QJsonObject &obj, QString *error )
     if ( !v.isObject() )
       return fail( tr( "格架 units 含非对象成员" ) );
     const QJsonObject o = v.toObject();
+    const auto reqStr = [&]( const QString &key, const QString &ctxLabel, QString *out, bool allowEmpty = true ) -> bool {
+      if ( !o.contains( key ) )
+        return true;
+      const QJsonValue jv = o.value( key );
+      if ( !jv.isString() )
+      {
+        fail( tr( "%1 字段 %2 须为字符串" ).arg( ctxLabel, key ) );
+        return false;
+      }
+      const QString s = jv.toString();
+      if ( !allowEmpty && s.isEmpty() )
+      {
+        fail( tr( "%1 字段 %2 不能为空" ).arg( ctxLabel, key ) );
+        return false;
+      }
+      *out = s;
+      return true;
+    };
     FrameworkUnit u;
-    u.id = o.value( QStringLiteral( "id" ) ).toString();
-    if ( u.id.isEmpty() )
-      return fail( tr( "格架单元 id 为空" ) );
-    u.parentId = o.value( QStringLiteral( "parent_id" ) ).toString();
-    u.name = o.value( QStringLiteral( "name" ) ).toString();
+    if ( !reqStr( QStringLiteral( "id" ), tr( "格架单元" ), &u.id, false ) || u.id.isEmpty() )
+      return fail( error && !error->isEmpty() ? *error : tr( "格架单元 id 为空" ) );
+    const QString unitLabel = tr( "格架单元 %1" ).arg( u.id );
+    if ( !reqStr( QStringLiteral( "parent_id" ), unitLabel, &u.parentId ) ||
+         !reqStr( QStringLiteral( "name" ), unitLabel, &u.name ) ||
+         !reqStr( QStringLiteral( "top_boundary" ), unitLabel, &u.topBoundary ) ||
+         !reqStr( QStringLiteral( "base_boundary" ), unitLabel, &u.baseBoundary ) ||
+         !reqStr( QStringLiteral( "color_key" ), unitLabel, &u.colorKey ) ||
+         !reqStr( QStringLiteral( "note" ), unitLabel, &u.note ) )
+      return Framework{};
+    QString levelStr;
+    if ( !reqStr( QStringLiteral( "level" ), unitLabel, &levelStr, false ) )
+      return Framework{};
     bool levelOk = false;
-    u.level = levelFromToken( o.value( QStringLiteral( "level" ) ).toString(), &levelOk );
+    u.level = levelFromToken( levelStr, &levelOk );
     if ( !levelOk )
       return fail( tr( "格架单元 %1 的 level 非法" ).arg( u.id ) );
-    u.ordinal = o.value( QStringLiteral( "ordinal" ) ).toInt();
-    u.topBoundary = o.value( QStringLiteral( "top_boundary" ) ).toString();
-    u.baseBoundary = o.value( QStringLiteral( "base_boundary" ) ).toString();
-    u.thickness = o.value( QStringLiteral( "thickness" ) ).toDouble();
-    u.colorKey = o.value( QStringLiteral( "color_key" ) ).toString();
-    u.note = o.value( QStringLiteral( "note" ) ).toString();
+    if ( o.contains( QStringLiteral( "ordinal" ) ) )
+    {
+      const QJsonValue ov = o.value( QStringLiteral( "ordinal" ) );
+      const double od = ov.toDouble();
+      if ( !ov.isDouble() || !std::isfinite( od ) || std::floor( od ) != od ||
+           od < std::numeric_limits<int>::min() || od > std::numeric_limits<int>::max() )
+        return fail( tr( "%1 字段 ordinal 须为整数" ).arg( unitLabel ) );
+      u.ordinal = static_cast<int>( od );
+    }
+    if ( o.contains( QStringLiteral( "thickness" ) ) )
+    {
+      const QJsonValue tv = o.value( QStringLiteral( "thickness" ) );
+      if ( !tv.isDouble() || !std::isfinite( tv.toDouble() ) )
+        return fail( tr( "%1 字段 thickness 须为有限数值" ).arg( unitLabel ) );
+      u.thickness = tv.toDouble();
+    }
     fw.units.append( u );
   }
 
@@ -283,15 +319,44 @@ Framework fromJson( const QJsonObject &obj, QString *error )
     if ( !v.isObject() )
       return fail( tr( "格架 markers 含非对象成员" ) );
     const QJsonObject o = v.toObject();
+    const auto reqStr = [&]( const QString &key, const QString &ctxLabel, QString *out, bool allowEmpty = true ) -> bool {
+      if ( !o.contains( key ) )
+        return true;
+      const QJsonValue jv = o.value( key );
+      if ( !jv.isString() )
+      {
+        fail( tr( "%1 字段 %2 须为字符串" ).arg( ctxLabel, key ) );
+        return false;
+      }
+      const QString s = jv.toString();
+      if ( !allowEmpty && s.isEmpty() )
+      {
+        fail( tr( "%1 字段 %2 不能为空" ).arg( ctxLabel, key ) );
+        return false;
+      }
+      *out = s;
+      return true;
+    };
     MarkerBed m;
-    m.id = o.value( QStringLiteral( "id" ) ).toString();
-    if ( m.id.isEmpty() )
-      return fail( tr( "标志层 id 为空" ) );
-    m.name = o.value( QStringLiteral( "name" ) ).toString();
-    m.unitId = o.value( QStringLiteral( "unit_id" ) ).toString();
-    for ( const QJsonValue &nv : o.value( QStringLiteral( "layer_names" ) ).toArray() )
-      m.layerNames.append( nv.toString() );
-    m.note = o.value( QStringLiteral( "note" ) ).toString();
+    if ( !reqStr( QStringLiteral( "id" ), tr( "标志层" ), &m.id, false ) || m.id.isEmpty() )
+      return fail( error && !error->isEmpty() ? *error : tr( "标志层 id 为空" ) );
+    const QString markerLabel = tr( "标志层 %1" ).arg( m.id );
+    if ( !reqStr( QStringLiteral( "name" ), markerLabel, &m.name ) ||
+         !reqStr( QStringLiteral( "unit_id" ), markerLabel, &m.unitId ) ||
+         !reqStr( QStringLiteral( "note" ), markerLabel, &m.note ) )
+      return Framework{};
+    if ( o.contains( QStringLiteral( "layer_names" ) ) )
+    {
+      const QJsonValue lnv = o.value( QStringLiteral( "layer_names" ) );
+      if ( !lnv.isArray() )
+        return fail( tr( "%1 字段 layer_names 须为字符串数组" ).arg( markerLabel ) );
+      for ( const QJsonValue &nv : lnv.toArray() )
+      {
+        if ( !nv.isString() )
+          return fail( tr( "%1 字段 layer_names 含非字符串元素" ).arg( markerLabel ) );
+        m.layerNames.append( nv.toString() );
+      }
+    }
     fw.markers.append( m );
   }
   if ( error )

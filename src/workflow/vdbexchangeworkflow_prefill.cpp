@@ -120,10 +120,14 @@ QString timeDepthProblem(const WellFacts &facts) {
   const bool kbKnown = facts.entity.kbValue().has_value();
   bool anyTime = false, anyMd = false, anyTvd = false;
   int complete = 0;
+  const bool hasSurvey = facts.survey && !facts.survey->isEmpty();
   for (const TdSample &sample : facts.td) {
     const bool hasTime = has(sample.timeMs);
     const bool hasMd = has(sample.md);
-    const bool hasTvd = has(sample.tvd);
+    const double tvd = (!has(sample.tvd) && hasMd && hasSurvey)
+                           ? facts.survey->tvdAt(sample.md)
+                           : sample.tvd;
+    const bool hasTvd = has(tvd);
     anyTime = anyTime || hasTime;
     anyMd = anyMd || hasMd;
     anyTvd = anyTvd || hasTvd;
@@ -141,13 +145,18 @@ QVector<VdbExchangeWorkflow::OutboundSample> samplesOf(const WellFacts &facts) {
   QVector<VdbExchangeWorkflow::OutboundSample> out;
   const auto kb = facts.entity.kbValue();
   if (!kb) return out;
+  const bool hasSurvey = facts.survey && !facts.survey->isEmpty();
   for (const TdSample &sample : facts.td) {
-    if (!has(sample.timeMs) || !has(sample.md) || !has(sample.tvd)) continue;
+    if (!has(sample.timeMs) || !has(sample.md)) continue;
+    const double tvd = (!has(sample.tvd) && hasSurvey)
+                           ? facts.survey->tvdAt(sample.md)
+                           : sample.tvd;
+    if (!has(tvd)) continue;
     VdbExchangeWorkflow::OutboundSample row;
     row.twtMs = sample.timeMs;
-    row.tvdss = *kb - sample.tvd;
+    row.tvdss = *kb - tvd;
     row.hasTvd = true;
-    row.tvd = sample.tvd;
+    row.tvd = tvd;
     row.hasMd = true;
     row.md = sample.md;
     out.append(row);
@@ -403,6 +412,7 @@ VdbExchangeWorkflow::outboundSource(const UploadItemInput &item, QString *reason
     src.well = item.wellName;
     src.wellbore = item.wellboreName;
     src.assetPath = abs;
+    src.georef = m_georeference;
     return src;
   }
   WellFacts facts;
@@ -426,6 +436,7 @@ VdbExchangeWorkflow::outboundSource(const UploadItemInput &item, QString *reason
   source.wellbore = item.wellboreName.trimmed().isEmpty() ? name : item.wellboreName.trimmed();
   source.longitude = facts.position.first;
   source.latitude = facts.position.second;
+  source.georef = m_georeference;
   if (dataset == QLatin1String("VDB_5")) {
     // 要哪一个文件：指定了版本号就是它；没指定就是主文件，没有主文件时取第一个。
     const WellLogFile *log = nullptr;

@@ -9,6 +9,9 @@
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSet>
 #include <QTemporaryDir>
 #include <QThread>
@@ -16,6 +19,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstring>
 
 namespace {
 constexpr qint64 kOrdinaryLimit = 4'000'000'000LL;
@@ -323,6 +327,7 @@ private slots:
   void concurrentUploadRunsWorkersInParallel();
   void oversizedFileUsesChunkedMultipartUploadAndResumes();
   void extendedCatalogAssetsListPrepareAndBlockNoUpload();
+  void outboundAssetConversionsAndSuffixes();
 };
 // 清单：一口井五类数据各一行；能传的没有原因，不能传的写明缺什么。B2 没有经纬度，井头、分层传不了；
 // 井斜、时深、测井不要经纬度。
@@ -1227,6 +1232,85 @@ void TestVdbExchangeWorkflowUpload::extendedCatalogAssetsListPrepareAndBlockNoUp
   const auto preview = h.workflow.previewUpload(prep.items.first());
   QVERIFY2(preview.hasValue(), qPrintable(preview.message()));
   QVERIFY(preview.value().contains(QStringLiteral("油水同层")));
+}
+
+void TestVdbExchangeWorkflowUpload::outboundAssetConversionsAndSuffixes() {
+  struct SuffixProbe : public UploadFake {
+    using UploadFake::UploadFake;
+    static QString suffixOf(const OutboundSource &s) { return outboundFileSuffix(s); }
+    static paleo::Result<QString> sgyPreview(const QString &p) { return previewSeismicAsset(p); }
+    static paleo::VoidResult assetOut(const OutboundSource &s, const QString &p) { return writeOutboundAsset(s, p); }
+  };
+  QTemporaryDir tmp;
+  QVERIFY(tmp.isValid());
+
+  // 1. Outbound suffixes: XML log -> .las, seismic -> .sgy, grid -> .grid, JSON -> .json.
+  VdbExchangeWorkflow::OutboundSource xmlLog;
+  xmlLog.typeCode = QStringLiteral("VDB_5");
+  xmlLog.logPath = tmp.filePath(QStringLiteral("well.xml"));
+  xmlLog.logName = QStringLiteral("well.xml");
+  xmlLog.logIsLas = false;
+  QCOMPARE(SuffixProbe::suffixOf(xmlLog), QStringLiteral(".las"));
+
+  VdbExchangeWorkflow::OutboundSource sgySrc;
+  sgySrc.typeCode = QStringLiteral("VDB_2067");
+  sgySrc.assetPath = tmp.filePath(QStringLiteral("vol.sgy"));
+  QCOMPARE(SuffixProbe::suffixOf(sgySrc), QStringLiteral(".sgy"));
+
+  VdbExchangeWorkflow::OutboundSource gridSrc;
+  gridSrc.typeCode = QStringLiteral("VDB_305");
+  gridSrc.assetPath = tmp.filePath(QStringLiteral("h.grid"));
+  QCOMPARE(SuffixProbe::suffixOf(gridSrc), QStringLiteral(".grid"));
+
+  // 2. SEG-Y header preview works without copying the volume.
+  QByteArray sgyBytes(3600, '\0');
+  const QByteArray c01 = "C01 SYNTHETIC SURVEY TEST";
+  std::memcpy(sgyBytes.data(), c01.constData(), size_t(c01.size()));
+  sgyBytes[3216] = 0x0F; sgyBytes[3217] = 0xA0; // 4000 us
+  sgyBytes[3220] = 0x02; sgyBytes[3221] = 0x72; // 626 samples
+  sgyBytes[3224] = 0x00; sgyBytes[3225] = 0x05; // IEEE float32
+  QFile sf(sgySrc.assetPath);
+  QVERIFY(sf.open(QIODevice::WriteOnly) && sf.write(sgyBytes) == sgyBytes.size());
+  sf.close();
+  const auto sp = SuffixProbe::sgyPreview(sgySrc.assetPath);
+  QVERIFY2(sp.hasValue(), qPrintable(sp.message()));
+  QVERIFY(sp.value().contains(QStringLiteral("dt: 4000 us")));
+  QVERIFY(sp.value().contains(QStringLiteral("samples/trace: 626")));
+  QVERIFY(sp.value().contains(QStringLiteral("format: 5")));
+  QVERIFY(sp.value().contains(QStringLiteral("SYNTHETIC SURVEY TEST")));
+
+  // 3. Charisma ASCII horizon -> VDB_313 JSON with georeferenced lon/lat and 2-dec Z.
+  const QString hzPath = tmp.filePath(QStringLiteral("T72_charisma"));
+  QFile hf(hzPath);
+  QVERIFY(hf.open(QIODevice::WriteOnly));
+  hf.write("INLINE : 1260 XLINE : 3588 354601.74687 2363381.81799 2788.42725\n"
+           "INLINE : 1260 XLINE : 3592 354617.19769 2363429.37070 -9999.00000\n");
+  hf.close();
+  auto geo = std::make_shared<PaleoGeoreference>();
+  geo->kind = QStringLiteral("crs");
+  geo->sourceCrs = QStringLiteral("EPSG:32650");
+  geo->targetCrs = QStringLiteral("EPSG:4326");
+  VdbExchangeWorkflow::OutboundSource hzSrc;
+  hzSrc.typeCode = QStringLiteral("VDB_313");
+  hzSrc.well = QStringLiteral("T72");
+  hzSrc.assetPath = hzPath;
+  hzSrc.georef = geo;
+  const QString hzOut = tmp.filePath(QStringLiteral("out_313.json"));
+  const auto hzRes = SuffixProbe::assetOut(hzSrc, hzOut);
+  QVERIFY2(hzRes.hasValue(), qPrintable(hzRes.message()));
+  QFile ho(hzOut);
+  QVERIFY(ho.open(QIODevice::ReadOnly));
+  const QJsonArray hzArr = QJsonDocument::fromJson(ho.readAll()).array();
+  QCOMPARE(hzArr.size(), 1); // sentinel -9999 skipped
+  const QJsonObject pt = hzArr.first().toObject();
+  QCOMPARE(pt.value(QStringLiteral("Strata_Name")).toString(), QStringLiteral("T72"));
+  QCOMPARE(pt.value(QStringLiteral("Inline")).toString(), QStringLiteral("1260"));
+  QCOMPARE(pt.value(QStringLiteral("Crossline")).toString(), QStringLiteral("3588"));
+  QCOMPARE(pt.value(QStringLiteral("Z")).toDouble(), 2788.43);
+  QVERIFY(pt.value(QStringLiteral("Longitude")).toDouble() > 114.0 &&
+          pt.value(QStringLiteral("Longitude")).toDouble() < 117.0);
+  QVERIFY(pt.value(QStringLiteral("Latitude")).toDouble() > 20.0 &&
+          pt.value(QStringLiteral("Latitude")).toDouble() < 23.0);
 }
 
 PALEO_QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowUpload)

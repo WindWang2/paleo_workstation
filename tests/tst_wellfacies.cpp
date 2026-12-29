@@ -1649,6 +1649,63 @@ private slots:
     QVERIFY2(!parseComprehensiveWellXml(huge, hugeData, &hugeError), "超限文件必须被拒收");
     QVERIFY2(hugeError.contains(QStringLiteral("1 GiB")), qPrintable(hugeError));
   }
+  void curveUnitConversionAndExactMatchPrecedence() {
+    ComprehensiveWellData d = well();
+    CurveData exact;
+    exact.name = QStringLiteral("DT");
+    exact.unit = QStringLiteral("US/FT");
+    exact.depths = d.continuousCurves.first().depths;
+    exact.values.fill(100.0f, exact.depths.size());
+    CurveData pref = exact;
+    pref.name = QStringLiteral("DT_RES");
+    pref.unit = QStringLiteral("US/M");
+    pref.values.fill(999.0f, pref.depths.size());
+    d.continuousCurves = {pref, exact};
+
+    WellFaciesModel m = model();
+    m.curves = {QStringLiteral("DT")};
+    m.curveUnits.insert(QStringLiteral("DT"), QStringLiteral("US/M"));
+    const WellFaciesInput ok = prepareWellFaciesInput(d, m);
+    QVERIFY2(ok.ready(), qPrintable(ok.reason));
+    const double converted = ok.rows.first().toObject().value(QStringLiteral("DT")).toDouble();
+    QVERIFY2(std::abs(converted - (100.0 / 0.3048)) < 1e-2, qPrintable(QString::number(converted)));
+
+    m.curveUnits.insert(QStringLiteral("DT"), QStringLiteral("API"));
+    const WellFaciesInput bad = prepareWellFaciesInput(d, m);
+    QVERIFY(!bad.ready());
+    QVERIFY2(bad.reason.contains(QStringLiteral("单位不兼容")), qPrintable(bad.reason));
+  }
+  void planTrimsOnlyOverlappingSamples() {
+    ComprehensiveWellData d = twoGroupWell();
+    // 使恩平组与珠海组在 1015.0–1016.0 重叠，恩平组总范围仍留出 >=128 个非重叠点。
+    CurveData c;
+    c.name = QStringLiteral("GR");
+    c.unit = QStringLiteral("API");
+    for (int i = 0; i < 300; ++i) {
+      c.depths.append(1000.0f + i * 0.125f);
+      c.values.append(80.0f + i * 0.1f);
+    }
+    d.continuousCurves = {c};
+    const auto interval = [](const QString &name, const QString &type, float top, float bottom) {
+      FormationInterval f;
+      f.name = name;
+      f.unitType = type;
+      f.topDepth = top;
+      f.bottomDepth = bottom;
+      return f;
+    };
+    d.formationIntervals = {
+        interval(QStringLiteral("珠海组"), QStringLiteral("组"), 1000.0f, 1016.0f),
+        interval(QStringLiteral("珠海一段"), QStringLiteral("段"), 1000.0f, 1016.0f),
+        interval(QStringLiteral("恩平组"), QStringLiteral("组"), 1015.0f, 1033.0f),
+        interval(QStringLiteral("恩平一段"), QStringLiteral("段"), 1015.0f, 1033.0f),
+    };
+    const WellFaciesPlan plan = planWellFaciesRuns(d, {zhuhaiModel(), model()}, QString());
+    QCOMPARE(plan.runs.size(), 2);
+    QVERIFY2(!plan.skipped.isEmpty(), "overlap drop must be reported");
+    QVERIFY2(plan.skipped.join(QLatin1Char(' ')).contains(QStringLiteral("已剔除重叠样点")),
+             qPrintable(plan.skipped.join(QLatin1Char(' '))));
+  }
 };
 QTEST_MAIN(TestWellFacies)
 #include "tst_wellfacies.moc"

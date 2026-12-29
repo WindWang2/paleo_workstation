@@ -101,6 +101,7 @@ private:
     QStringList registeredPlacementIds;
     QHash<QString, QPointer<QAction>> commandActions;
     QVector<QPointer<QAction>> ownedCommandActions;
+    QStringList boundCommandIds;
   };
 
   QDockWidget *resolvePanel(const QString &panelId) const;
@@ -115,6 +116,7 @@ private:
   QHash<QString, AppliedPluginShell> m_appliedPlugins;
   QHash<QString, bool> m_commandVisibilityOverrides;
   QStringList m_appliedOrder;
+  QString m_activePluginId;
 };
 
 } // namespace paleo::host

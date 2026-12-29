@@ -205,6 +205,7 @@ private slots:
   void resultDeleteChainSuccessPath();
   void resultDeleteChainFailureCodesAndContext();
   void resultDeleteChainSaveFailureRollsBack();
+  void writeSurveyGeoJsonPreservesMultiPolygon();
 };
 
 void TestCatalog::roundTripsThroughJson()
@@ -3673,6 +3674,36 @@ void TestCatalog::resultDeleteChainSaveFailureRollsBack()
   QVERIFY(cat.assetById(asset.id).id.isEmpty());
   QVERIFY(cat.versionById(version.id).id.isEmpty());
   QVERIFY(cat.versionById(stale.id).id.isEmpty());
+}
+
+void TestCatalog::writeSurveyGeoJsonPreservesMultiPolygon()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  DataCatalog cat;
+  QString error;
+  QVERIFY2(cat.open(dir.path(), &error), qPrintable(error));
+
+  CatalogEntity survey;
+  survey.id = QStringLiteral("survey-multi");
+  survey.entityType = QStringLiteral("seismic_survey");
+  survey.name = QStringLiteral("multi-survey");
+  const QVariantList ring1{QVariantList{0, 0}, QVariantList{10, 0}, QVariantList{10, 10}, QVariantList{0, 10}, QVariantList{0, 0}};
+  const QVariantList ring2{QVariantList{20, 20}, QVariantList{30, 20}, QVariantList{30, 30}, QVariantList{20, 30}, QVariantList{20, 20}};
+  survey.extra.insert(QStringLiteral("boundaryGeometry"), QVariantMap{
+      {QStringLiteral("type"), QStringLiteral("MultiPolygon")},
+      {QStringLiteral("coordinates"), QVariantList{QVariantList{ring1}, QVariantList{ring2}}}});
+  QVERIFY2(cat.addEntity(survey, &error), qPrintable(error));
+
+  const QString path = dir.filePath(QStringLiteral("layers/survey_multi.geojson"));
+  QVERIFY2(cat.writeSurveyGeoJson(path, &error), qPrintable(error));
+  QFile f(path);
+  QVERIFY(f.open(QIODevice::ReadOnly));
+  const auto features = QJsonDocument::fromJson(f.readAll()).object().value(QStringLiteral("features")).toArray();
+  QCOMPARE(features.size(), 1);
+  const auto geom = features.first().toObject().value(QStringLiteral("geometry")).toObject();
+  QCOMPARE(geom.value(QStringLiteral("type")).toString(), QStringLiteral("MultiPolygon"));
+  QCOMPARE(geom.value(QStringLiteral("coordinates")).toArray().size(), 2);
 }
 
 PALEO_QTEST_MAIN(TestCatalog)

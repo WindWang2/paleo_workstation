@@ -115,6 +115,65 @@ void appendUnique(QStringList &list, const QString &value) {
   if (!value.isEmpty() && !list.contains(value))
     list.append(value);
 }
+
+double resolveCurveUnitScale(const QString &srcRaw, const QString &dstRaw, bool *okOut) {
+  *okOut = true;
+  const QString s = srcRaw.trimmed().toUpper();
+  const QString d = dstRaw.trimmed().toUpper();
+  if (d.isEmpty() || s == d) return 1.0;
+  if (s == QLatin1String("US/FT") && d == QLatin1String("US/M")) return 1.0 / 0.3048;
+  if (s == QLatin1String("US/M") && d == QLatin1String("US/FT")) return 0.3048;
+  if (s == QLatin1String("KG/M3") && d == QLatin1String("G/CC")) return 0.001;
+  if (s == QLatin1String("G/CC") && d == QLatin1String("KG/M3")) return 1000.0;
+  if (s == QLatin1String("G/CM3") && d == QLatin1String("G/CC")) return 1.0;
+  if (s == QLatin1String("G/CC") && d == QLatin1String("G/CM3")) return 1.0;
+  if (s == QLatin1String("FT") && d == QLatin1String("M")) return 0.3048;
+  if (s == QLatin1String("M") && d == QLatin1String("FT")) return 1.0 / 0.3048;
+  if (s == QLatin1String("V/V") && d == QLatin1String("%")) return 100.0;
+  if (s == QLatin1String("%") && d == QLatin1String("V/V")) return 0.01;
+  *okOut = false;
+  return 1.0;
+}
+
+const CurveData *matchModelCurve(const ComprehensiveWellData &data, const QString &name,
+                                 const QString &declared, double *unitScaleOut, QString *errorOut) {
+  QVector<const CurveData *> exactHits;
+  QVector<const CurveData *> prefixHits;
+  for (const auto &c : data.continuousCurves) {
+    const QString curve = c.name.trimmed();
+    const bool exact = curve.compare(name, Qt::CaseInsensitive) == 0;
+    const bool withUnit = curve.startsWith(name, Qt::CaseInsensitive) && curve.size() > name.size() &&
+                          !curve.at(name.size()).isLetterOrNumber();
+    if (!exact && !withUnit) continue;
+    const QString u = c.unit.trimmed().toUpper();
+    const bool explicitUnit = !declared.isEmpty() && declared.compare(c.unit.trimmed(), Qt::CaseInsensitive) == 0;
+    if (!explicitUnit && (curve.endsWith(QStringLiteral("_CPS"), Qt::CaseInsensitive) ||
+        curve.endsWith(QStringLiteral("_NORM"), Qt::CaseInsensitive) ||
+        u == QLatin1String("CPS") || u == QLatin1String("COUNTS/S") ||
+        u == QLatin1String("NORM") || u == QLatin1String("0-1")))
+      continue;
+    if (exact) exactHits.append(&c);
+    else prefixHits.append(&c);
+  }
+  const auto &pool = !exactHits.isEmpty() ? exactHits : prefixHits;
+  if (pool.isEmpty()) {
+    *errorOut = tr("缺少模型所需曲线：%1").arg(name);
+    return nullptr;
+  }
+  if (pool.size() > 1) {
+    *errorOut = tr("模型所需曲线 %1 存在多个候选，无法唯一匹配").arg(name);
+    return nullptr;
+  }
+  const CurveData *found = pool.first();
+  bool unitOk = true;
+  *unitScaleOut = resolveCurveUnitScale(found->unit, declared, &unitOk);
+  if (!unitOk) {
+    *errorOut = tr("曲线 %1 单位不兼容：期望 %2，实际 %3")
+                    .arg(found->name, declared, found->unit.trimmed().isEmpty() ? tr("未知") : found->unit.trimmed());
+    return nullptr;
+  }
+  return found;
+}
 } // namespace
 static WellFaciesInput prepareGroupInput(const ComprehensiveWellData &data,
     const WellFaciesModel &model,const QString &groupName,QVector<WellFaciesInput> *validSegments,QStringList *skipped,
@@ -131,30 +190,13 @@ static WellFaciesInput prepareGroupInput(const ComprehensiveWellData &data,
   if (model.id.isEmpty() || model.curves.isEmpty() || model.window < 1)
     return fail(tr("模型输入要求无效"));
   QVector<const CurveData *> curves;
+  QVector<double> curveUnitScales;
   for (const auto &name : model.curves) {
-    const CurveData *found = nullptr;
-    for (const auto &c : data.continuousCurves) {
-      const QString curve = c.name.trimmed();
-      const bool exact = curve.compare(name, Qt::CaseInsensitive) == 0;
-      const bool withUnit =
-          curve.startsWith(name, Qt::CaseInsensitive) && curve.size() > name.size()
-          && !curve.at(name.size()).isLetterOrNumber();
-      if (!exact && !withUnit)
-        continue;
-      const QString u = c.unit.trimmed().toUpper();
-      const auto declared = model.curveUnits.value(name).trimmed();
-      const bool explicitUnit = !declared.isEmpty() && declared==c.unit.trimmed();
-      if (!explicitUnit && (curve.endsWith(QStringLiteral("_CPS"), Qt::CaseInsensitive) ||
-          curve.endsWith(QStringLiteral("_NORM"), Qt::CaseInsensitive) ||
-          u == QLatin1String("CPS") || u == QLatin1String("COUNTS/S") ||
-          u == QLatin1String("NORM") || u == QLatin1String("0-1"))) {
-        continue;
-      }
-      found = &c;
-      break;
-    }
-    if (!found)
-      return fail(tr("缺少模型所需曲线：%1").arg(name));
+    double unitScale = 1.0;
+    QString matchErr;
+    const CurveData *found = matchModelCurve(data, name, model.curveUnits.value(name).trimmed(),
+                                             &unitScale, &matchErr);
+    if (!found) return fail(matchErr);
     if (found->depths.isEmpty() || found->depths.size() != found->values.size())
       return fail(tr("曲线 %1 的深度与数值不完整").arg(name));
     double prev = -std::numeric_limits<double>::infinity();
@@ -164,6 +206,7 @@ static WellFaciesInput prepareGroupInput(const ComprehensiveWellData &data,
       prev = d;
     }
     curves.append(found);
+    curveUnitScales.append(unitScale);
   }
   if (data.formationIntervals.isEmpty() && data.seismicSubIntervals.isEmpty() && data.seismicIntervals.isEmpty())
     return fail(tr("缺少段井道（地层单位）"));
@@ -284,7 +327,7 @@ static WellFaciesInput prepareGroupInput(const ComprehensiveWellData &data,
       if (!curveValue(*curves[n], depth, &value, useEachCurveGap?curveGap:qMax(maxGap, curveGap),useEachCurveGap)) {
         rowError=tr("深度 %1 m 的 %2 缺少有效数值").arg(depth).arg(model.curves[n]);break;
       }
-      row.insert(model.curves[n], value);
+      row.insert(model.curves[n], value * curveUnitScales[n]);
     }
     if(!rowError.isEmpty()){
       if(!validSegments)return fail(rowError);
@@ -429,12 +472,45 @@ WellFaciesPlan planWellFaciesRuns(const ComprehensiveWellData &data,
       if(plan.reason.isEmpty())plan.reason=prepared.reason;
       continue;
     }
-    for(const auto &input:inputs){
-      if(std::any_of(input.rows.cbegin(),input.rows.cend(),[&](const auto &row){return used.contains(depthKey(row));})){
-        plan.skipped<<tr("%1（井段与其他地层组重叠）").arg(label);continue;
+    for (const auto &input : inputs) {
+      QJsonArray kept;
+      int droppedCount = 0;
+      double dropMin = std::numeric_limits<double>::infinity();
+      double dropMax = -std::numeric_limits<double>::infinity();
+      const auto flushKept = [&] {
+        if (kept.size() >= model->window) {
+          WellFaciesInput seg = input;
+          seg.rows = kept;
+          for (const auto &r : kept) used.insert(depthKey(r));
+          plan.runs.append({group, *model, seg});
+        } else if (!kept.isEmpty()) {
+          droppedCount += kept.size();
+          for (const auto &r : kept) {
+            const double d = r.toObject().value(QStringLiteral("深度")).toDouble();
+            dropMin = std::min(dropMin, d);
+            dropMax = std::max(dropMax, d);
+          }
+        }
+        kept = {};
+      };
+      for (const auto &row : input.rows) {
+        if (used.contains(depthKey(row))) {
+          flushKept();
+          ++droppedCount;
+          const double d = row.toObject().value(QStringLiteral("深度")).toDouble();
+          dropMin = std::min(dropMin, d);
+          dropMax = std::max(dropMax, d);
+          continue;
+        }
+        kept.append(row);
       }
-      for(const auto &row:input.rows)used.insert(depthKey(row));
-      plan.runs.append({group,*model,input});
+      flushKept();
+      if (droppedCount > 0)
+        plan.skipped << tr("%1（已剔除重叠样点 %2 个，%3–%4 m）")
+                            .arg(label)
+                            .arg(droppedCount)
+                            .arg(dropMin, 0, 'f', 2)
+                            .arg(dropMax, 0, 'f', 2);
     }
   }
   if(plan.ready())plan.reason.clear();

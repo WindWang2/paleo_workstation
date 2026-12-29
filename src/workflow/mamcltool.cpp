@@ -6,6 +6,8 @@
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDateTime>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -542,42 +544,70 @@ void MamclTool::onStepFinished( const QString &step, bool ok, const QString &mes
           contentRoot = QDir( m_extractTmpDir ).filePath( entries.first() );
       }
     }
+    const auto cleanupTmp = [this] {
+      if ( !m_extractTmpDir.isEmpty() )
+      {
+        QDir( m_extractTmpDir ).removeRecursively();
+        m_extractTmpDir.clear();
+      }
+    };
     if ( contentRoot.isEmpty() )
     {
+      cleanupTmp();
       finish( false, tr( "MAMCL 程序包解包结果为空" ) );
       return;
     }
-    // 整棵 rename 到位后才写旗标（半解压树不落最终位置）。
-    if ( QFileInfo::exists( packageDir() ) )
-      QDir( packageDir() ).removeRecursively();
-    if ( !QDir().rename( contentRoot, packageDir() ) )
+    // 在替换旧安装前先于临时目录校验新包布局：缺 app.py 直接放弃并保留旧安装。
+    const QString stagedApp = QDir( contentRoot ).filePath( QStringLiteral( "app.py" ) );
+    if ( !QFileInfo( stagedApp ).isFile() )
     {
-      if ( !m_extractTmpDir.isEmpty() )
-        QDir( m_extractTmpDir ).removeRecursively();
-      m_extractTmpDir.clear();
-      finish( false, tr( "无法落位解包结果到 %1" ).arg( packageDir() ) );
-      return;
-    }
-    if ( !m_extractTmpDir.isEmpty() )
-      QDir( m_extractTmpDir ).removeRecursively();
-    m_extractTmpDir.clear();
-    // 落位后、写旗标前强制校验布局：缺 app.py 视为布局不符，不写旗标
-    // （否则 extractMarkerValid 永远失效、下次又重解包陷入死循环）。
-    if ( !QFileInfo( appScript() ).isFile() )
-    {
-      QDir( packageDir() ).removeRecursively();
+      cleanupTmp();
       discardVerifiedZipCopy();
-      finish( false, tr( "程序包布局不符，未找到 %1" ).arg( appScript() ) );
+      finish( false, tr( "程序包布局不符，未找到 app.py（已保留原安装）" ) );
       return;
     }
+    // 原子替换：先把旧目录移到同级备份，移入新目录或写旗标失败时回滚恢复旧安装。
+    const QString targetDir = packageDir();
+    QString backupDir;
+    if ( QFileInfo::exists( targetDir ) )
+    {
+      backupDir = QStringLiteral( "%1.bak-%2-%3" )
+                      .arg( targetDir )
+                      .arg( QCoreApplication::applicationPid() )
+                      .arg( QDateTime::currentMSecsSinceEpoch() );
+      if ( !QDir().rename( targetDir, backupDir ) )
+      {
+        cleanupTmp();
+        finish( false, tr( "无法备份旧版程序目录 %1（已中止更新）" ).arg( targetDir ) );
+        return;
+      }
+    }
+    const auto rollbackBackup = [&targetDir, &backupDir] {
+      if ( backupDir.isEmpty() )
+        return;
+      if ( QFileInfo::exists( targetDir ) )
+        QDir( targetDir ).removeRecursively();
+      QDir().rename( backupDir, targetDir );
+    };
+    if ( !QDir().rename( contentRoot, targetDir ) )
+    {
+      rollbackBackup();
+      cleanupTmp();
+      finish( false, tr( "无法落位解包结果到 %1（已恢复旧安装）" ).arg( targetDir ) );
+      return;
+    }
+    cleanupTmp();
     discardVerifiedZipCopy();
     QString markerErr;
     if ( !writeExtractMarker( &markerErr ) )
     {
-      finish( false, tr( "无法写入解包旗标：%1（%2）" )
-                         .arg( extractMarkerPath( packageDir() ), markerErr ) );
+      rollbackBackup();
+      finish( false, tr( "无法写入解包旗标：%1（%2，已恢复旧安装）" )
+                         .arg( extractMarkerPath( targetDir ), markerErr ) );
       return;
     }
+    if ( !backupDir.isEmpty() && !QDir( backupDir ).removeRecursively() )
+      qWarning() << "MamclTool: failed to remove backup directory" << backupDir;
     m_stage = CreateVenv;
     advance();
   }

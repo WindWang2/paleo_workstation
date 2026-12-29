@@ -1,6 +1,7 @@
 // 层：数据
 #pragma once
 
+#include "domain/result.h"
 #include "services/seismictaskservice.h"
 #include "Engine/Sdk.h"
 #include "Engine/Types.h"
@@ -8,6 +9,7 @@
 #include <QHash>
 #include <QMutex>
 #include <QString>
+#include <atomic>
 #include <memory>
 
 namespace seismic {
@@ -50,5 +52,13 @@ QString sha256OfFile(const QString &path);
 QString attrCacheFilePath(const QString &outputDir, const QString &attrId,
                           const QString &scope, const QString &paramHash,
                           const QString &ext);
+
+// 独占暂存路径与原子发布/sidecar 读写（同参数并发重发互不覆盖半成品）。
+QString makeUniqueTempPath(const QString &finalPath);
+paleo::VoidResult publishStagedAttrFile(const QString &writePath, const QString &finalPath,
+                                        PaleoTask *task, const std::atomic_bool &superseded);
+bool writeProvSidecar(const QString &provPath, const QString &paramHash,
+                      const QString &attrId, const QString &scope);
+QString readProvSidecarHash(const QString &provPath);
 
 } // namespace seismic

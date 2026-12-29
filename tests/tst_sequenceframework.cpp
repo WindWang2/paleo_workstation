@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
+#include <functional>
 
 #include "../src/algorithms/frameworksuggester.h"
 #include "../src/catalog/datacatalog.h"
@@ -548,6 +549,47 @@ private slots:
     const Framework bad = fromJson( future, &err );
     QVERIFY( !err.isEmpty() );
     QVERIFY( bad.units.isEmpty() );
+
+    // 字段类型错误须显式拒收，不得静默强转为 0 / 空串。
+    const QJsonObject base = QJsonDocument::fromJson( bytes ).object();
+    const auto expectBad = [&]( const std::function<void( QJsonObject & )> &mutate, const char *label ) {
+      QJsonObject o = base;
+      mutate( o );
+      QString e;
+      const Framework r = fromJson( o, &e );
+      QVERIFY2( !e.isEmpty(), label );
+      QVERIFY2( r.units.isEmpty(), label );
+    };
+    expectBad( []( QJsonObject &o ) {
+      QJsonArray units = o.value( QStringLiteral( "units" ) ).toArray();
+      QJsonObject u = units.first().toObject();
+      u.insert( QStringLiteral( "name" ), 123 );
+      units[0] = u;
+      o.insert( QStringLiteral( "units" ), units );
+    }, "unit name must be string" );
+    expectBad( []( QJsonObject &o ) {
+      QJsonArray units = o.value( QStringLiteral( "units" ) ).toArray();
+      QJsonObject u = units.first().toObject();
+      u.insert( QStringLiteral( "ordinal" ), 1.5 );
+      units[0] = u;
+      o.insert( QStringLiteral( "units" ), units );
+    }, "unit ordinal must be integer" );
+    expectBad( []( QJsonObject &o ) {
+      QJsonArray units = o.value( QStringLiteral( "units" ) ).toArray();
+      QJsonObject u = units.first().toObject();
+      u.insert( QStringLiteral( "thickness" ), QStringLiteral( "10" ) );
+      units[0] = u;
+      o.insert( QStringLiteral( "units" ), units );
+    }, "unit thickness must be finite number" );
+    expectBad( []( QJsonObject &o ) {
+      QJsonArray markers = o.value( QStringLiteral( "markers" ) ).toArray();
+      if ( markers.isEmpty() )
+        markers.append( QJsonObject{ { QStringLiteral( "id" ), QStringLiteral( "m1" ) } } );
+      QJsonObject m = markers.first().toObject();
+      m.insert( QStringLiteral( "layer_names" ), QJsonArray{ 42 } );
+      markers[0] = m;
+      o.insert( QStringLiteral( "markers" ), markers );
+    }, "marker layer_names must contain strings" );
   }
 };
 

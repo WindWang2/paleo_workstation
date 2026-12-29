@@ -400,6 +400,29 @@ void commitStagingGpkg( const QString &staging, const QString &path )
   removeGpkgStaging( backup );
 }
 
+QVector<int> decodeFaciesGrid( const QVector<float> &raw, bool hasNd, double nd )
+{
+  QVector<int> grid( raw.size() );
+  for ( int i = 0; i < raw.size(); ++i )
+  {
+    const float v = raw.at( i );
+    if ( std::isnan( v ) || ( hasNd && v == static_cast<float>( nd ) ) ) // #165：float 口径
+      grid[i] = kNodata;
+    else if ( !std::isfinite( v ) )
+      throw QgsProcessingException( QStringLiteral( "input raster contains non-finite value at cell %1" ).arg( i ) );
+    else
+    {
+      const double rounded = std::lround( static_cast<double>( v ) );
+      if ( rounded < static_cast<double>( std::numeric_limits<int>::min() ) ||
+           rounded > static_cast<double>( std::numeric_limits<int>::max() ) )
+        throw QgsProcessingException( QStringLiteral( "input raster value out of int32 range at cell %1: %2" ).arg( i ).arg( rounded ) );
+      const int code = static_cast<int>( rounded );
+      grid[i] = code == kNodata ? kNodata : code;
+    }
+  }
+  return grid;
+}
+
 void writeGpkg( const QString &path, const QVector<CodedPoly> &polys, const QString &wkt,
                 const QString &provenance, const QHash<int, std::pair<double, bool>> valueBounds[2] = nullptr )
 {
@@ -631,18 +654,7 @@ QVariantMap FaciesPolygonizeAlgorithm::processAlgorithm( const QVariantMap &para
   }
   GDALClose( inDs );
 
-  QVector<int> grid( raw.size() );
-  for ( int i = 0; i < raw.size(); ++i )
-  {
-    const float v = raw.at( i );
-    if ( std::isnan( v ) || ( hasNd && v == static_cast<float>( nd ) ) ) // #165：float 口径
-      grid[i] = kNodata;
-    else
-    {
-      const int code = static_cast<int>( std::lround( static_cast<double>( v ) ) );
-      grid[i] = code == kNodata ? kNodata : code;
-    }
-  }
+  QVector<int> grid = decodeFaciesGrid( raw, hasNd, nd );
   if ( feedback )
     feedback->setProgress( 15 );
 

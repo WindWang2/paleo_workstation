@@ -3,6 +3,7 @@
 
 #include "../catalog/datacatalog.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -10,6 +11,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QSaveFile>
 #include <QUuid>
 
 namespace paleo::workflow
@@ -57,6 +59,34 @@ QString assetTypeForRole(const QString &role)
   if (role == QLatin1String("source_sink"))
     return QStringLiteral("source_sink_system");
   return role;
+}
+
+QString baseVersionSidecarPath(const QString &workingPath)
+{
+  return workingPath.isEmpty() ? QString() : (workingPath + QStringLiteral(".basever"));
+}
+
+void writeBaseVersionSidecar(const QString &workingPath, int versionNumber)
+{
+  const QString sp = baseVersionSidecarPath(workingPath);
+  if (sp.isEmpty() || versionNumber <= 0) return;
+  QSaveFile f(sp);
+  if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+  {
+    f.write(QByteArray::number(versionNumber));
+    f.commit();
+  }
+}
+
+int readBaseVersionSidecar(const QString &workingPath)
+{
+  const QString sp = baseVersionSidecarPath(workingPath);
+  if (sp.isEmpty() || !QFileInfo::exists(sp)) return 0;
+  QFile f(sp);
+  if (!f.open(QIODevice::ReadOnly)) return 0;
+  bool ok = false;
+  const int v = f.readAll().trimmed().toInt(&ok);
+  return (ok && v > 0) ? v : 0;
 }
 
 QString resolveCatalogAsset(const WorkingCopyDescriptor &wc)
@@ -134,6 +164,17 @@ paleo::Result<CommittedVersion> commitWorkingCopy(WorkingCopyDescriptor &wc, con
   }
 
   const CatalogVersion prev = catalog->currentVersion(assetId);
+  if (!prev.id.isEmpty() && wc.baseVersion > 0 && wc.baseVersion != prev.versionNumber)
+  {
+    batch.abort();
+    return R::error(
+        QStringLiteral("working_copy.version_conflict"),
+        QStringLiteral("版本冲突：工作副本基线为 v%1，但 catalog 当前已更新至 v%2")
+            .arg(wc.baseVersion)
+            .arg(prev.versionNumber),
+        {{QStringLiteral("baseVersion"), wc.baseVersion},
+         {QStringLiteral("currentVersion"), prev.versionNumber}});
+  }
   const QString versionId = catalog->nextVersionId();
   const QString fileName = QFileInfo(wc.workingPath).fileName();
   const QString rel = DataCatalog::managedPath(stage, assetId, versionId, fileName);
@@ -239,6 +280,7 @@ paleo::Result<CommittedVersion> commitWorkingCopy(WorkingCopyDescriptor &wc, con
 
   wc.catalogAssetId = assetId;
   wc.baseVersion = ver.versionNumber;
+  writeBaseVersionSidecar(wc.workingPath, wc.baseVersion);
   wc.dirty = false;
   if (receiptOut != nullptr)
     *receiptOut = receipt;
@@ -333,7 +375,14 @@ paleo::Result<WorkingCopyDescriptor> GpkgWorkingCopyStore::openOrCreate(
   {
     wc.catalogAssetId = asset;
     const CatalogVersion cur = catalog->currentVersion(asset);
-    wc.baseVersion = cur.id.isEmpty() ? 0 : cur.versionNumber;
+    const int savedBase = existed ? readBaseVersionSidecar(wc.workingPath) : 0;
+    wc.baseVersion = savedBase > 0 ? savedBase : (cur.id.isEmpty() ? 0 : cur.versionNumber);
+    if (!existed && wc.baseVersion > 0)
+      writeBaseVersionSidecar(wc.workingPath, wc.baseVersion);
+  }
+  else if (existed)
+  {
+    wc.baseVersion = readBaseVersionSidecar(wc.workingPath);
   }
   wc.dirty = isDirty(wc);
   return R::ok(wc);
@@ -372,6 +421,7 @@ void GpkgWorkingCopyStore::discard(const WorkingCopyDescriptor &wc)
     QFile::setPermissions(wc.workingPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     QFile::remove(wc.workingPath);
   }
+  QFile::remove(baseVersionSidecarPath(wc.workingPath));
   const QDir parent = QFileInfo(wc.workingPath).dir();
   const QString workingRoot = QDir::cleanPath(QDir(wc.projectRoot).absoluteFilePath(QStringLiteral("artifacts/working")));
   const QString parentPath = QDir::cleanPath(parent.absolutePath());
@@ -382,24 +432,59 @@ void GpkgWorkingCopyStore::discard(const WorkingCopyDescriptor &wc)
 
 paleo::VoidResult GpkgWorkingCopyStore::rollback(const WorkingCopyDescriptor &wc)
 {
+  const QString assetId = resolveCatalogAsset(wc);
   const QString base = baselinePath(wc);
   if (base.isEmpty() || !QFileInfo::exists(base))
   {
-    discard(wc);
+    // 只有从未提交的新草稿才允许通过丢弃文件完成回滚；已有版本或基线丢失时保留工作副本并报错。
+    if (!assetId.isEmpty() || wc.baseVersion > 0 || !wc.catalogAssetId.isEmpty())
+      return failVoid(QStringLiteral("working_copy.baseline_unavailable"),
+                      QStringLiteral("基线版本不可用，已保留工作副本：%1").arg(wc.workingPath));
+    if (!wc.workingPath.isEmpty() && QFileInfo::exists(wc.workingPath))
+    {
+      QFile::setPermissions(wc.workingPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+      if (!QFile::remove(wc.workingPath))
+        return failVoid(QStringLiteral("working_copy.discard_failed"),
+                        QStringLiteral("无法删除草稿工作副本：%1").arg(wc.workingPath));
+    }
+    QFile::remove(baseVersionSidecarPath(wc.workingPath));
     return paleo::VoidResult::ok({});
   }
   if (QDir::cleanPath(base) == QDir::cleanPath(wc.workingPath))
     return paleo::VoidResult::ok({});
-  if (QFileInfo::exists(wc.workingPath))
-  {
-    QFile::setPermissions(wc.workingPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    QFile::remove(wc.workingPath);
-  }
-  if (!QDir().mkpath(QFileInfo(wc.workingPath).absolutePath()) || !QFile::copy(base, wc.workingPath))
+  if (!QDir().mkpath(QFileInfo(wc.workingPath).absolutePath()))
+    return failVoid(QStringLiteral("working_copy.rollback_failed"),
+                    QStringLiteral("无法创建工作副本目录：%1").arg(QFileInfo(wc.workingPath).absolutePath()));
+  const QString tmp = wc.workingPath + QStringLiteral(".rollback-tmp-%1").arg(QCoreApplication::applicationPid());
+  QFile::remove(tmp);
+  if (!QFile::copy(base, tmp))
     return failVoid(QStringLiteral("working_copy.rollback_failed"),
                     QStringLiteral("无法用基线版本恢复工作副本：%1").arg(base));
-  QFile::setPermissions(wc.workingPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner |
-                                            QFileDevice::ReadUser | QFileDevice::WriteUser);
+  QFile::setPermissions(tmp, QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+                                 QFileDevice::ReadUser | QFileDevice::WriteUser);
+  QString bak;
+  if (QFileInfo::exists(wc.workingPath))
+  {
+    bak = wc.workingPath + QStringLiteral(".rollback-bak-%1").arg(QCoreApplication::applicationPid());
+    QFile::remove(bak);
+    if (!QFile::rename(wc.workingPath, bak))
+    {
+      QFile::remove(tmp);
+      return failVoid(QStringLiteral("working_copy.rollback_failed"),
+                      QStringLiteral("无法替换当前工作副本：%1").arg(wc.workingPath));
+    }
+  }
+  if (!QFile::rename(tmp, wc.workingPath))
+  {
+    if (!bak.isEmpty()) QFile::rename(bak, wc.workingPath);
+    QFile::remove(tmp);
+    return failVoid(QStringLiteral("working_copy.rollback_failed"),
+                    QStringLiteral("无法提交回滚后的工作副本：%1").arg(wc.workingPath));
+  }
+  if (!bak.isEmpty()) QFile::remove(bak);
+  const CatalogVersion cur = wc.catalog && !assetId.isEmpty() ? wc.catalog->currentVersion(assetId) : CatalogVersion{};
+  if (!cur.id.isEmpty())
+    writeBaseVersionSidecar(wc.workingPath, cur.versionNumber);
   return paleo::VoidResult::ok({});
 }
 

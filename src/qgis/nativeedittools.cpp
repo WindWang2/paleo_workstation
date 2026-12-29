@@ -375,39 +375,45 @@ bool runMergeAttributes(QgsVectorLayer *vl, QWidget *dialogParent, QString *erro
     toSkip = dialog.skippedAttributeIndexes();
   }
 
-  vl->beginEditCommand(tr("合并要素属性"));
-  bool firstFeature = true;
-  bool conversionFailed = false;
+  // 先完成全部字段转换校验，再开启编辑命令——避免单字段失败后其他字段残留。
+  QVector<QPair<int, QVariant>> converted;
+  converted.reserve(merged.count());
+  for (int i = 0; i < merged.count(); ++i)
+  {
+    if (toSkip.contains(i))
+      continue;
+    QVariant val = merged.at(i);
+    QgsField fld(vl->fields().at(i));
+    const bool isDefaultValue = vl->fields().fieldOrigin(i) == Qgis::FieldOrigin::Provider && vl->dataProvider()
+      && vl->dataProvider()->defaultValueClause(vl->fields().fieldOriginIndex(i)) == val;
+    QString errorMessage;
+    if (!isDefaultValue && !fld.convertCompatible(val, &errorMessage))
+    {
+      if (error)
+        *error = tr("无法把值「%1」写入 %2 类型字段：%3").arg(merged.at(i).toString(), fld.typeName(), errorMessage);
+      return false;
+    }
+    converted.append(qMakePair(i, val));
+  }
+
   const QgsFeatureIds constSelectedFeatureIds = vl->selectedFeatureIds();
+  vl->beginEditCommand(tr("合并要素属性"));
   for (const QgsFeatureId fid : constSelectedFeatureIds)
   {
-    for (int i = 0; i < merged.count(); ++i)
+    for (const auto &kv : converted)
     {
-      if (toSkip.contains(i))
-        continue;
-      QVariant val = merged.at(i);
-      QgsField fld(vl->fields().at(i));
-      const bool isDefaultValue = vl->fields().fieldOrigin(i) == Qgis::FieldOrigin::Provider && vl->dataProvider()
-        && vl->dataProvider()->defaultValueClause(vl->fields().fieldOriginIndex(i)) == val;
-      QString errorMessage;
-      if (!isDefaultValue && !fld.convertCompatible(val, &errorMessage))
+      if (!vl->changeAttributeValue(fid, kv.first, kv.second))
       {
-        if (firstFeature)
-        {
-          conversionFailed = true;
-          *error = tr("无法把值「%1」写入 %2 类型字段：%3").arg(merged.at(i).toString(), fld.typeName(), errorMessage);
-        }
-      }
-      else
-      {
-        vl->changeAttributeValue(fid, i, val);
+        vl->destroyEditCommand();
+        if (error)
+          *error = tr("要素 %1 的字段「%2」属性写入失败").arg(fid).arg(vl->fields().at(kv.first).name());
+        return false;
       }
     }
-    firstFeature = false;
   }
   vl->endEditCommand();
   vl->triggerRepaint();
-  return !conversionFailed;
+  return true;
 }
 
 } // namespace

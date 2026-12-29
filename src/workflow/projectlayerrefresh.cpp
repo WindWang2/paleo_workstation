@@ -35,6 +35,12 @@ ProjectLayerData ProjectLayerRefreshWorkflow::prepare(DataCatalog &snapshot, con
   if (data.wellsPrepared && QFile::exists(path)) {
     data.wellsPrepared = file.open(QIODevice::ReadOnly);
     if (data.wellsPrepared) data.wellsBytes = file.readAll();
+  } else if (data.wellsPrepared && error.isEmpty() &&
+             QFile::exists(directory + QStringLiteral("/artifacts/layers/wells.geojson"))) {
+    // 确认已无可定位井且旧图层文件存在时，原子写空 FeatureCollection 覆盖旧井位。
+    QJsonObject root{{"type", "FeatureCollection"}, {"features", QJsonArray()},
+      {"crs", QJsonObject{{"type", "name"}, {"properties", QJsonObject{{"name", DataCatalog::localGridCrsWkt()}}}}}};
+    data.wellsBytes = QJsonDocument(root).toJson();
   }
   if (!error.isEmpty()) data.warnings << error;
   if (stop && stop->load()) return data;

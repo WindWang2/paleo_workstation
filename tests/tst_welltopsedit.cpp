@@ -48,6 +48,7 @@ private slots:
   void mergeCommitCarriesProvenance();
   void sameDepthChainWithinTolerance();
   void halfCoordinateGroupPreservesZ();
+  void mergeRejectsDuplicateTopNames();
 
 private:
   struct Fixture
@@ -831,6 +832,26 @@ void TestWellTopsEdit::contextForUsesWellTd()
   QVERIFY(ctx.hasTd);
   QCOMPARE(ctx.td, 2500.0);
   QVERIFY(!ctx.framework.isEmpty()); // AreaRules 默认词表（浅→深）
+}
+
+void TestWellTopsEdit::mergeRejectsDuplicateTopNames()
+{
+  Fixture fx;
+  QVERIFY(fx.build());
+  WellTopsEditorWorkflow wf(&fx.cat, fx.dir.path());
+  const QString dupFile = fx.dir.filePath(QStringLiteral("dup_merge.dat"));
+  QVector<WellTopRecord> incoming;
+  incoming << Fixture::rec(QStringLiteral("A1"), QStringLiteral("X"), 860.0, 860.0)
+           << Fixture::rec(QStringLiteral("A1"), QStringLiteral("x"), 870.0, 870.0);
+  QFile f(dupFile);
+  QVERIFY(f.open(QIODevice::WriteOnly));
+  f.write(writeWellTopsText(incoming));
+  f.close();
+
+  QVector<WellTopsEdit::MergeRow> rows;
+  QString err;
+  QVERIFY(!wf.loadMergeRows(fx.assetId, QStringLiteral("A1"), dupFile, &rows, &err));
+  QVERIFY2(err.contains(QStringLiteral("860")) && err.contains(QStringLiteral("870")), qPrintable(err));
 }
 
 int main(int argc, char *argv[])

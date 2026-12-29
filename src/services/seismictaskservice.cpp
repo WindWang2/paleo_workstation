@@ -4,14 +4,20 @@
 #include "io/cachecore.h"     // A-W5：CacheStats（同上）
 #include "services/seismictaskservice_internal.h"
 #include "domain/fspathutils.h"
+#include "metadata/atomicfile.h"
 #include "services/paleotaskservice.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
 #include <QDateTime>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMutexLocker>
+#include <QRandomGenerator>
 #include <QStringList>
+#include <mutex>
 
 #if defined(Q_OS_UNIX)
 #include <unistd.h>
@@ -381,6 +387,69 @@ PaleoTask *SeismicTaskService::startBounded(const QString &title,
     gate->active.fetch_sub(1);
   });
   return task;
+}
+
+QString makeUniqueTempPath(const QString &finalPath)
+{
+  const QFileInfo fi(finalPath);
+  return QStringLiteral("%1/.%2.tmp.%3-%4")
+      .arg(fi.absolutePath(), fi.fileName())
+      .arg(QCoreApplication::applicationPid())
+      .arg(QRandomGenerator::global()->generate64(), 16, 16, QChar('0'));
+}
+
+paleo::VoidResult publishStagedAttrFile(const QString &writePath, const QString &finalPath,
+                                        PaleoTask *task, const std::atomic_bool &superseded)
+{
+  static std::mutex s_publishMutex;
+  std::lock_guard<std::mutex> publishLock(s_publishMutex);
+  if (task->cancelRequested() || superseded.load())
+  {
+    QFile::remove(writePath);
+    return paleo::VoidResult::error(QStringLiteral("cancelled"), QString());
+  }
+  if (!paleoReplaceFile(writePath, finalPath))
+  {
+    QFile::remove(writePath);
+    return paleo::VoidResult::error(QStringLiteral("publish_failed"),
+                                    QStringLiteral("缓存产物落名失败：%1").arg(finalPath));
+  }
+  return paleo::VoidResult::ok({});
+}
+
+bool writeProvSidecar(const QString &provPath, const QString &paramHash,
+                      const QString &attrId, const QString &scope)
+{
+  QJsonObject o{{QStringLiteral("paramHash"), paramHash},
+                {QStringLiteral("attrId"), attrId},
+                {QStringLiteral("scope"), scope}};
+  const QString partial = makeUniqueTempPath(provPath);
+  QFile f(partial);
+  if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    return false;
+  const QByteArray provBytes = QJsonDocument(o).toJson(QJsonDocument::Compact);
+  if (f.write(provBytes) != provBytes.size() || !f.flush())
+  {
+    f.close();
+    f.remove();
+    return false;
+  }
+  f.close();
+  if (!paleoReplaceFile(partial, provPath))
+  {
+    f.remove();
+    return false;
+  }
+  return true;
+}
+
+QString readProvSidecarHash(const QString &provPath)
+{
+  QFile f(provPath);
+  if (!f.open(QIODevice::ReadOnly) || f.size() > 16LL * 1024 * 1024)
+    return QString();
+  const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+  return o.value(QStringLiteral("paramHash")).toString();
 }
 
 } // namespace seismic

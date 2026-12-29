@@ -331,6 +331,8 @@ private slots:
     QVERIFY(!shellHost->hasPanel(QStringLiteral("seismicSectionObjectsDock")));
     QVERIFY(shellHost->declaredModules().isEmpty());
     QVERIFY(win->findChild<QAction *>(QStringLiteral("ribbonPredictSeismicSectionObjects")) == nullptr);
+    QVERIFY(!dispatcher->isBound(QStringLiteral("view.seismicSectionObjects")));
+    QVERIFY(!dispatcher->isBound(QStringLiteral("view.open.vdbDownload")));
     host.shutdownAll();
 
     QVERIFY(host.loadedPluginIds().isEmpty());
@@ -475,6 +477,21 @@ private slots:
     host.shutdownAll();
     delete win;
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+  }
+
+  void beforeDestroyCallbackRunsWhileWindowAlive() {
+    QVERIFY2(m_ctx && m_ctx->ready(), "AppContext failed to initialize QGIS runtime");
+    auto *win = new PaleoMainWindow(m_ctx->canvasCtl(), m_ctx->projectSvc(), m_ctx->layerSvc(),
+                                    m_ctx->toolSvc(), m_ctx->selection(), m_ctx->stratigraphyWf());
+    bool invoked = false;
+    bool dispatcherAlive = false;
+    win->setBeforeDestroyCallback([&] {
+      invoked = true;
+      dispatcherAlive = (win->commandDispatcher() != nullptr);
+    });
+    delete win;
+    QVERIFY(invoked);
+    QVERIFY(dispatcherAlive);
   }
 };
 

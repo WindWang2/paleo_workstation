@@ -15642,6 +15642,22 @@ Crossline: %3 ~ %4</source>
 <context>
     <name>MamclTool</name>
     <message>
+        <source>无法写入解包旗标：%1（%2，已恢复旧安装）</source>
+        <translation>无法写入解包旗标：%1（%2，已恢复旧安装）</translation>
+    </message>
+    <message>
+        <source>无法备份旧版程序目录 %1（已中止更新）</source>
+        <translation>无法备份旧版程序目录 %1（已中止更新）</translation>
+    </message>
+    <message>
+        <source>无法落位解包结果到 %1（已恢复旧安装）</source>
+        <translation>无法落位解包结果到 %1（已恢复旧安装）</translation>
+    </message>
+    <message>
+        <source>程序包布局不符，未找到 app.py（已保留原安装）</source>
+        <translation>程序包布局不符，未找到 app.py（已保留原安装）</translation>
+    </message>
+    <message>
         <location filename="../src/workflow/mamcltool.cpp" line="212"/>
         <source>无法创建目录 %1</source>
         <translation>无法创建目录 %1</translation>
@@ -33763,6 +33779,18 @@ PDF：%3
 </context>
 <context>
     <name>QObject</name>
+    <message>
+        <source>图层数据源不支持修改属性：%1</source>
+        <translation>图层数据源不支持修改属性：%1</translation>
+    </message>
+    <message>
+        <source>字段「%1」为表达式或连接字段，不可写入</source>
+        <translation>字段「%1」为表达式或连接字段，不可写入</translation>
+    </message>
+    <message>
+        <source>要素 %1 字段「%2」写入失败</source>
+        <translation>要素 %1 字段「%2」写入失败</translation>
+    </message>
     <message>
         <source>Catalog 来源版本 ID</source>
         <translation>Catalog 来源版本 ID</translation>
@@ -59818,6 +59846,18 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
 </context>
 <context>
     <name>WellTopsEditorWorkflow</name>
+    <message>
+        <source>「%1」（%2 / %3）</source>
+        <translation>「%1」（%2 / %3）</translation>
+    </message>
+    <message>
+        <source>当前井分层含重复层名 %1，请先去重后再合并</source>
+        <translation>当前井分层含重复层名 %1，请先去重后再合并</translation>
+    </message>
+    <message>
+        <source>待合并文件含重复层名 %1，已拒绝合并以避免丢失记录</source>
+        <translation>待合并文件含重复层名 %1，已拒绝合并以避免丢失记录</translation>
+    </message>
     <message>
         <location filename="../src/workflow/welltopseditorworkflow.cpp" line="28"/>
         <source>无法读取版本文件：%1（%2）</source>

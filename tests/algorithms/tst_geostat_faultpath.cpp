@@ -59,6 +59,7 @@ private slots:
   void subCellThinBandSealsCornerGaps();
   void cancelledAndInvalid();
   void sourceOutsideGridIsRejected();
+  void farOutsideBarrierClipsAndCancels();
 };
 
 void GeostatFaultPathTests::noBarrierMatchesEuclidean()
@@ -237,6 +238,23 @@ void GeostatFaultPathTests::sourceOutsideGridIsRejected()
   QCOMPARE( south.status, Status::InvalidInput );
   const FaultPathResult inside = faultPathMetric( grid, {}, 5, 5 );
   QCOMPARE( inside.status, Status::Ok );
+}
+
+void GeostatFaultPathTests::farOutsideBarrierClipsAndCancels()
+{
+  const GridSpec grid = makeGrid( 20, 20, 0, 20, 1 );
+  const BarrierPolygon far = rectangle( 1e9, 1e9, 1e9 + 5e8, 1e9 + 5e8 );
+  QElapsedTimer timer;
+  timer.start();
+  const FaultPathResult r = faultPathMetric( grid, { far }, 10.5, 10.5 );
+  QCOMPARE( r.status, Status::Ok );
+  QCOMPARE( r.barrierCells, 0 );
+  QVERIFY2( timer.elapsed() < 2000, "far out-of-grid barrier must be clipped before sampling" );
+
+  Control cancelled;
+  cancelled.cancelled = [] { return true; };
+  const FaultPathResult c = faultPathMetric( grid, { rectangle( 2, 2, 18, 18 ) }, 10.5, 10.5, cancelled );
+  QCOMPARE( c.status, Status::Cancelled );
 }
 
 PALEO_QTEST_MAIN( GeostatFaultPathTests )

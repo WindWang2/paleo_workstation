@@ -761,7 +761,7 @@ private slots:
       auto *box = dlg->findChild<QDialogButtonBox *>();
       if (!combo || !box)
         return false;
-      const int tops = combo->findData(QStringLiteral("tops"));
+      const int tops = combo->findData(QStringLiteral("well_stratification"));
       if (tops < 0) return false;
       combo->setCurrentIndex(tops);
       box->button(QDialogButtonBox::Ok)->click();
@@ -780,7 +780,7 @@ private slots:
       if (table->item(r, 0)->data(Qt::UserRole).toString() == target)
         targetRow = r;
     QVERIFY(targetRow >= 0);
-    QCOMPARE(table->item(targetRow, 1)->text(), QStringLiteral("井分层 (tops)"));
+    QCOMPARE(table->item(targetRow, 1)->text(), QStringLiteral("井分层 (well_stratification)"));
     // 选区保持：增量分支快照 m_pageSelection → applyListFilter 重灌表体后
     // 由 m_selKeep 还原表选中（sameRowsAs 只在数据零变化时跳过 setRows，
     // 改型路径 effectiveType 已变、重建是预期行为）。

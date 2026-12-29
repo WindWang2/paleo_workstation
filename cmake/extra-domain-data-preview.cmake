@@ -146,6 +146,7 @@ target_sources(paleo_ui_data_obj PRIVATE
   src/ui/pages/datalist_indexops.cpp
   src/ui/pages/datalist_logsummary.cpp
   src/ui/pages/datalist_modelnav.cpp
+  src/ui/pages/datalist_navorg.cpp
   src/ui/pages/datalist_paleomaps.cpp
   src/ui/pages/datalist_select.cpp
   src/ui/pages/datalist_table.cpp

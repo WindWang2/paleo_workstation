@@ -33,6 +33,7 @@ enum class FilterDim
   Unlinked,  // 未挂接（无已决实体链接）
   UnknownType, // 类型 unknown/空
   Warned,    // 警告状态（未决链接存在）
+  Source,    // 数据来源（vdb / local / derived）
 };
 
 inline QString filterDimKey(FilterDim d)
@@ -49,6 +50,7 @@ inline QString filterDimKey(FilterDim d)
     case FilterDim::Unlinked: return QStringLiteral("unlinked");
     case FilterDim::UnknownType: return QStringLiteral("unknownType");
     case FilterDim::Warned: return QStringLiteral("warned");
+    case FilterDim::Source: return QStringLiteral("source");
   }
   return QString();
 }
@@ -69,6 +71,7 @@ inline QString filterDimLabel(FilterDim d)
     case FilterDim::Unlinked: return QObject::tr("未挂接");
     case FilterDim::UnknownType: return QObject::tr("类型未知");
     case FilterDim::Warned: return QObject::tr("有警告");
+    case FilterDim::Source: return QObject::tr("来源");
   }
   return QString();
 }
@@ -94,6 +97,43 @@ inline QString filterStatusLabel(const QString &value)
   return value;
 }
 
+// 数据来源过滤规范化：vdb（VDB 平台）/ derived（派生图件）/ local（本地导入）。
+inline QString canonicalFilterSource(const QString &value)
+{
+  const QString v = value.trimmed();
+  if (v.compare(QLatin1String("vdb"), Qt::CaseInsensitive) == 0 ||
+      v == QObject::tr("VDB 平台") || v == QObject::tr("VDB"))
+    return QStringLiteral("vdb");
+  if (v.compare(QLatin1String("derived"), Qt::CaseInsensitive) == 0 ||
+      v == QObject::tr("派生图件") || v == QObject::tr("派生"))
+    return QStringLiteral("derived");
+  if (v.compare(QLatin1String("local"), Qt::CaseInsensitive) == 0 ||
+      v == QObject::tr("本地导入") || v == QObject::tr("本地"))
+    return QStringLiteral("local");
+  return v.toLower();
+}
+
+inline QString filterSourceLabel(const QString &value)
+{
+  const QString code = canonicalFilterSource(value);
+  if (code == QLatin1String("vdb"))
+    return QObject::tr("VDB 平台");
+  if (code == QLatin1String("derived"))
+    return QObject::tr("派生图件");
+  if (code == QLatin1String("local"))
+    return QObject::tr("本地导入");
+  return value;
+}
+
+inline QString assetRowSourceCode(const AssetRowInfo &row)
+{
+  if (row.fromVdb)
+    return QStringLiteral("vdb");
+  if (canonicalFilterStatus(row.status) == QLatin1String("DERIVED"))
+    return QStringLiteral("derived");
+  return QStringLiteral("local");
+}
+
 // ---- 单条件 ----------------------------------------------------------------
 struct FilterCondition
 {
@@ -106,10 +146,12 @@ struct FilterCondition
     return dim == o.dim && value == o.value && negate == o.negate;
   }
 
-  // chip 文案：「类型: well_log」「非 状态: 原始」。状态码显示成阶段名。
+  // chip 文案：「类型: well_log」「非 状态: 原始」「来源: VDB 平台」。
   QString display() const
   {
-    const QString shown = dim == FilterDim::Status ? filterStatusLabel(value) : value;
+    const QString shown = dim == FilterDim::Status   ? filterStatusLabel(value)
+                        : dim == FilterDim::Source   ? filterSourceLabel(value)
+                                                     : value;
     const QString base = filterDimLabel(dim) + QStringLiteral(": ") + shown;
     return negate ? QObject::tr("非 ") + base : base;
   }
@@ -168,6 +210,9 @@ struct FilterCondition
         break;
       case FilterDim::Warned:
         hit = row.unresolved;
+        break;
+      case FilterDim::Source:
+        hit = assetRowSourceCode(row) == canonicalFilterSource(value);
         break;
     }
     return negate ? !hit : hit;
@@ -277,6 +322,7 @@ struct FilterGroup
       else if (kv.first == QLatin1String("unlinked")) c.dim = FilterDim::Unlinked;
       else if (kv.first == QLatin1String("unknownType")) c.dim = FilterDim::UnknownType;
       else if (kv.first == QLatin1String("warned")) c.dim = FilterDim::Warned;
+      else if (kv.first == QLatin1String("source")) c.dim = FilterDim::Source;
       else known = false;
       if (!known)
         continue;

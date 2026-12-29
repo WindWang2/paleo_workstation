@@ -406,6 +406,12 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
   private:
     void appendSeismicSectionsNavBranch(NavNodeSpec &seismicRoot) const;
     void appendWellSectionsNavBranch(NavNodeSpec &wellRoot) const;
+    QString effectiveAssetType(const CatalogAsset &asset) const;
+    void appendWellLinkedAssetsNav(NavNodeSpec &wellItem, DataCatalog *cat,
+                                   const QString &wellEntityId) const;
+    void appendWellUnlinkedCatalogBranches(NavNodeSpec &wellRoot, DataCatalog *cat) const;
+    int appendSeismicSupplementBranches(NavNodeSpec &seismicRoot, DataCatalog *cat) const;
+    void appendUncategorizedNavBranch(QVector<NavNodeSpec> &tops, DataCatalog *cat) const;
     void wireSeismicSectionTree();
     void updateDataTreeColumns(int viewportWidth);
     void applyDataTreeIndentation(int px, bool persist = true);

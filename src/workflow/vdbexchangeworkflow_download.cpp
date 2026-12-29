@@ -15,7 +15,9 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QJsonParseError>
 #include <QMetaObject>
 #include <QMutex>
@@ -26,6 +28,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 
 namespace paleo::vdb {
 namespace {
@@ -113,6 +116,116 @@ bool writeFile(const QString &path, const QByteArray &bytes, QString *error) {
     return false;
   }
   return true;
+}
+
+// 兼容平台重投影后的 VDB_1 JSON：
+// 1) 将超出 6 位小数的坐标字段按 6 位归整，避免触发编解码器 VdbFieldPrecision 误拒；
+// 2) 当平台把投影米值写进 Latitude/Longitude（|Lat|>90 或 |Lon|>180）且 X/Y 有效时置空经纬度，
+//    让后续解析稳妥走 X/Y + Horizontal_coordinate_system（X/Y 缺失则保留并由范围校验报错）。
+QString sanitizeInboundWellHeadJson(const QString &rawPath, const QString &fallbackSourceCrs) {
+  QFile in(rawPath);
+  if (!in.open(QIODevice::ReadOnly)) return rawPath;
+  QJsonParseError parseError;
+  QJsonDocument doc = QJsonDocument::fromJson(in.readAll(), &parseError);
+  if (parseError.error != QJsonParseError::NoError || !doc.isArray()) return rawPath;
+
+  const auto readNum = [](const QJsonValue &val, double *out) {
+    if (val.isDouble()) { *out = val.toDouble(); return std::isfinite(*out); }
+    if (val.isString()) {
+      bool ok = false;
+      const double v = val.toString().trimmed().toDouble(&ok);
+      if (ok && std::isfinite(v)) { *out = v; return true; }
+    }
+    return false;
+  };
+  const auto hasMoreThanSixDecimals = [](const QJsonValue &val) {
+    QString text;
+    if (val.isDouble()) text = QString::number(val.toDouble(), 'g', 17);
+    else if (val.isString()) text = val.toString().trimmed();
+    else return false;
+    if (text.contains(QLatin1Char('e'), Qt::CaseInsensitive)) return false;
+    const int dot = text.indexOf(QLatin1Char('.'));
+    return dot >= 0 && (text.size() - dot - 1) > 6;
+  };
+  const auto round6 = [](double v) {
+    if (std::abs(v) <= 9.0e9) return double(qRound64(v * 1.0e6)) / 1.0e6;
+    return std::round(v);
+  };
+
+  QJsonArray records = doc.array();
+  bool changed = false;
+  for (int i = 0; i < records.size(); ++i) {
+    if (!records.at(i).isObject()) continue;
+    QJsonObject obj = records.at(i).toObject();
+    double x = 0, y = 0, lon = 0, lat = 0;
+    const bool hasX = obj.contains(QLatin1String("X")) && readNum(obj.value(QLatin1String("X")), &x);
+    const bool hasY = obj.contains(QLatin1String("Y")) && readNum(obj.value(QLatin1String("Y")), &y);
+    const bool hasLon = obj.contains(QLatin1String("Longitude")) && readNum(obj.value(QLatin1String("Longitude")), &lon);
+    const bool hasLat = obj.contains(QLatin1String("Latitude")) && readNum(obj.value(QLatin1String("Latitude")), &lat);
+    bool rowChanged = false;
+    if (hasLon && hasLat && (std::abs(lat) > 90.0 || std::abs(lon) > 180.0)) {
+      bool repairedGeo = false;
+      if (hasX && hasY) {
+        const QString rowCrs = normalizeVdbCrs(
+            obj.value(QLatin1String("Horizontal_coordinate_system")).toString().trimmed().isEmpty()
+                ? fallbackSourceCrs
+                : obj.value(QLatin1String("Horizontal_coordinate_system")).toString());
+        if (!rowCrs.isEmpty()) {
+          WellHeadRow projRow;
+          projRow.name = obj.value(QLatin1String("Well_Name")).toString(QStringLiteral("W"));
+          projRow.x = x;
+          projRow.y = y;
+          projRow.geographic = false;
+          QByteArray geoTable;
+          if (wellHeadTable({projRow}, rowCrs, QStringLiteral("EPSG:4326"), &geoTable)) {
+            const QStringList cols = QString::fromUtf8(geoTable.split('\n').first()).split(QLatin1Char('\t'));
+            bool okLon = false, okLat = false;
+            const double glon = cols.value(1).toDouble(&okLon);
+            const double glat = cols.value(2).toDouble(&okLat);
+            if (okLon && okLat && std::abs(glon) <= 180.0 && std::abs(glat) <= 90.0) {
+              obj.insert(QStringLiteral("Longitude"), QJsonValue(round6(glon)));
+              obj.insert(QStringLiteral("Latitude"), QJsonValue(round6(glat)));
+              repairedGeo = true;
+              rowChanged = true;
+            }
+          }
+        }
+      }
+      if (!repairedGeo) {
+        for (const QLatin1String key : {QLatin1String("Longitude"), QLatin1String("Latitude")}) {
+          double v = 0;
+          if (obj.contains(key) && readNum(obj.value(key), &v) && hasMoreThanSixDecimals(obj.value(key))) {
+            obj.insert(key, QJsonValue(round6(v)));
+            rowChanged = true;
+          }
+        }
+      }
+    } else {
+      for (const QLatin1String key : {QLatin1String("Longitude"), QLatin1String("Latitude")}) {
+        double v = 0;
+        if (obj.contains(key) && readNum(obj.value(key), &v) && hasMoreThanSixDecimals(obj.value(key))) {
+          obj.insert(key, QJsonValue(round6(v)));
+          rowChanged = true;
+        }
+      }
+    }
+    for (const QLatin1String key : {QLatin1String("X"), QLatin1String("Y")}) {
+      double v = 0;
+      if (obj.contains(key) && readNum(obj.value(key), &v) && hasMoreThanSixDecimals(obj.value(key))) {
+        obj.insert(key, QJsonValue(round6(v)));
+        rowChanged = true;
+      }
+    }
+    if (rowChanged) {
+      records[i] = obj;
+      changed = true;
+    }
+  }
+  if (!changed) return rawPath;
+  const QString sanitizedPath = rawPath + QStringLiteral(".sanitized.json");
+  if (!writeFile(sanitizedPath, QJsonDocument(records).toJson(QJsonDocument::Compact), nullptr))
+    return rawPath;
+  return sanitizedPath;
 }
 
 QString formatPreviewPayload(const QString &typeCode, const QString &path, QString *error) {
@@ -252,7 +365,11 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
     return true;
   }
   QVector<VdbWireRecord> records; QString decodeError;
-  if (!ops.decode(resource.typeCode, rawPath, &records, &decodeError) || records.isEmpty()) {
+  const QString decodePath = resource.typeCode == QLatin1String("VDB_1")
+      ? sanitizeInboundWellHeadJson(rawPath, sourceCrs) : rawPath;
+  const bool decoded = ops.decode(resource.typeCode, decodePath, &records, &decodeError);
+  if (decodePath != rawPath) QFile::remove(decodePath);
+  if (!decoded || records.isEmpty()) {
     *errorType = "Conversion";
     *errorText = decodeError.isEmpty() ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有可转换的记录")) : decodeError;
     return false;
@@ -507,7 +624,9 @@ VdbError VdbExchangeWorkflow::runDownload(const std::shared_ptr<DownloadJob> &jo
     QString effectiveCrs;
     if (!groupResources.isEmpty() && groupResources.first().typeCode == QLatin1String("VDB_1") &&
         !requestedCrs.isEmpty())
-      effectiveCrs = alive->resolveWireCrs(gateway, requestedCrs, &crsCache);
+      // VDB 平台按目标投影 CRS 转换 VDB_1 时会把米值写进 Latitude/Longitude：
+      // 向平台统一请求 WGS84 经纬度，再由本地 PROJ/GDAL 转换到工程坐标系。
+      effectiveCrs = alive->resolveWireCrs(gateway, QStringLiteral("EPSG:4326"), &crsCache);
     return alive->requestDownloadWithCrs(gateway, bot, type, groupResources, effectiveCrs, out);
   };
   FetchOps ops{[alive, &gateway](const QString &file, const QString &path, VdbDownloadReceipt *receipt) {
@@ -584,7 +703,7 @@ qint64 VdbExchangeWorkflow::previewDownloads(
           QVector<VdbDownloadLog> logs;
           const QString groupCrs = (!it.value().isEmpty() && it.value().first().typeCode == QLatin1String("VDB_1") &&
                                     !reqCrs.isEmpty())
-                                       ? alive->resolveWireCrs(gateway, reqCrs, &crsCache) : QString();
+                                       ? alive->resolveWireCrs(gateway, QStringLiteral("EPSG:4326"), &crsCache) : QString();
           const VdbError err = alive->requestDownloadWithCrs(
               gateway, it.key().second, it.key().first, it.value(), groupCrs, &logs);
           if (err.has()) {

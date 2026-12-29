@@ -2,6 +2,7 @@
 #include "basemaplayer.h"
 
 #include "onlinebasemap.h"
+#include "onlinebasemap_canvas.h"
 #include "projectmapreference.h"
 
 #include <qgscoordinatereferencesystem.h>

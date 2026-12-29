@@ -21,7 +21,7 @@ class QgisEditingService;
 
 // The original QGIS attribute dialog's application entry points, supplied by
 // the embedded canvas and the project's edit service instead of QgisApp.
-class PALEO_DATA_GIS_EXPORT PaleoAttributeTableHost : public QObject
+class PALEO_DATA_GIS_GUI_EXPORT PaleoAttributeTableHost : public QObject
 {
   Q_OBJECT
 public:

@@ -8,7 +8,7 @@ class QgsMapCanvas;
 class QgsRubberBand;
 class QgsPointXY;
 // GUI-thread canvas coordination: extent/CRS and cursor, with reentry guards.
-class PALEO_DATA_GIS_EXPORT MapCanvasLink : public QObject {
+class PALEO_DATA_GIS_GUI_EXPORT MapCanvasLink : public QObject {
   Q_OBJECT
 public:
   MapCanvasLink(QgsMapCanvas *main, QgsMapCanvas *reference,

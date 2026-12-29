@@ -65,7 +65,7 @@ struct SnappingState
 
 // 磁吸捕捉与边缘追踪的统一封装服务（头文件不暴露任何底层地图引擎类型）。
 // 双向同步工程捕捉配置、画布捕捉工具、画布追踪器以及 QSettings 偏好。
-class PALEO_DATA_GIS_EXPORT QgisSnappingService : public QObject
+class PALEO_DATA_GIS_GUI_EXPORT QgisSnappingService : public QObject
 {
   Q_OBJECT
 public:

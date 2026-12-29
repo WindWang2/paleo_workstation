@@ -14,7 +14,6 @@
 #include <qgscoordinatetransform.h>
 #include <qgsdatumtransform.h>
 #include <qgsexception.h>
-#include <qgsmapcanvas.h>
 #include <qgsproject.h>
 #include <qgsproviderregistry.h>
 #include <qgsrasterlayer.h>
@@ -176,31 +175,6 @@ bool configure(QgsProject *project, const std::optional<PaleoGeoreference> &refe
   return true;
 }
 
-bool transformPoint(QgsMapCanvas *canvas, const QgsPointXY &point,
-                    const QgsCoordinateReferenceSystem &source,
-                    const QgsCoordinateReferenceSystem &destination, QgsPointXY *result)
-{
-  if (!canvas || !source.isValid() || !destination.isValid() || !result) return false;
-  try {
-    QgsCoordinateTransform transform(source, destination, canvas->mapSettings().transformContext());
-    if (!transform.isValid()) return false;
-    *result = transform.transform(point);
-    return std::isfinite(result->x()) && std::isfinite(result->y());
-  } catch (const QgsCsException &) { return false; }
-}
-
-QgsRectangle mapExtent(QgsMapCanvas *canvas, const QgsRectangle &extent,
-                       const QgsCoordinateReferenceSystem &source)
-{
-  if (!canvas || !source.isValid() || extent.isNull()) return {};
-  try {
-    QgsCoordinateTransform transform(source, canvas->mapSettings().destinationCrs(),
-                                     canvas->mapSettings().transformContext());
-    if (!transform.isValid()) return {};
-    return transform.transformBoundingBox(extent);
-  } catch (const QgsCsException &) { return {}; }
-}
-
 QString mbtilesUri(const QString &path)
 {
   // crs/format 参数与工程文件里 QGIS 自存的 mbtiles 数据源同构——4.2.0 的
@@ -229,16 +203,6 @@ QgsRasterLayer *offlineBasemap(const QString &path, const QString &title, QObjec
   layer->setCustomProperty("paleoBasemapPath", QFileInfo(path).absoluteFilePath());
   layer->setCustomProperty("paleoBasemapAttribution", tiles ? tileAttribution(path) : QObject::tr("本地离线底图：%1").arg(QFileInfo(path).fileName()));
   return layer;
-}
-
-QString attribution(QgsMapCanvas *canvas)
-{
-  QStringList sources;
-  if (canvas) for (auto *layer : canvas->layers()) {
-    const auto source = layer->customProperty("paleoBasemapAttribution").toString();
-    if (!source.isEmpty() && !sources.contains(source)) sources << source;
-  }
-  return sources.join(QStringLiteral(" · "));
 }
 
 QgsCoordinateReferenceSystem confirmedSurveyCrs(QgsProject *project)

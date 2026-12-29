@@ -2,7 +2,9 @@
 #include "map2dviewhost.h"
 
 #include "onlinebasemap.h"
+#include "onlinebasemap_canvas.h"
 #include "projectmapreference.h"
+#include "projectmapreference_canvas.h"
 #include "qgiscanvascontroller.h"
 #include "qgisauxiliarylayerhelper.h"
 #include "qgisprojectservice.h"

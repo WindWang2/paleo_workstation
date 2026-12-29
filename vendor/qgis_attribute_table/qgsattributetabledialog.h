@@ -40,7 +40,7 @@ struct QgsStoredExpression;
 class PaleoAttributeTableHost;
 template<class T> class QgsSettingsEntryEnumFlag;
 
-class PALEO_DATA_GIS_EXPORT QgsAttributeTableDialog : public QDialog, private Ui::QgsAttributeTableDialog, private QgsExpressionContextGenerator
+class PALEO_DATA_GIS_GUI_EXPORT QgsAttributeTableDialog : public QDialog, private Ui::QgsAttributeTableDialog, private QgsExpressionContextGenerator
 {
     Q_OBJECT
 

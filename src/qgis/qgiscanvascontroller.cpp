@@ -6,7 +6,10 @@
 #include "coordinateformat.h"
 #include "crsselector.h"
 #include "projectmapreference.h"
+#include "projectmapreference_canvas.h"
 #include "onlinebasemap.h"
+#include "onlinebasemap_canvas.h"
+#include "qgisruntime_gui.h"
 #include "../catalog/datacatalog.h"
 
 #include <qgsmapcanvas.h>
@@ -45,6 +48,7 @@ QgsRectangle initialGridExtent(QgsMapCanvas *canvas) {
 QgisCanvasController::QgisCanvasController( QObject *parent )
   : QObject( parent )
 {
+  QgisGuiRuntime::initEditors();
 }
 
 QgisCanvasController::~QgisCanvasController()
@@ -83,6 +87,7 @@ QgsMapCanvas *QgisCanvasController::canvas()
 {
   if ( !m_canvas )
   {
+    QgisGuiRuntime::initEditors();
     m_canvas = new QgsMapCanvas( nullptr ); // parentless; embedder may reparent
     paleo::onlinebasemap::enableResponsiveForeground(m_canvas);
     m_canvas->enableAntiAliasing( true );

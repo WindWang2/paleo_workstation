@@ -23,7 +23,7 @@ class SeismicSectionTool;
 
 // qgis/seismicsectionmapoverlay — 地震剖面平面测线与特殊点位/区间标注在主地图画布的叠加渲染、画线捕获器。
 // 职责边界：仅负责 QgsRubberBand / QgsVertexMarker / 端标注记绘制与画布交互工具；不持有业务模型或存储。
-class PALEO_DATA_GIS_EXPORT SeismicSectionMapOverlay : public QObject {
+class PALEO_DATA_GIS_GUI_EXPORT SeismicSectionMapOverlay : public QObject {
   Q_OBJECT
 public:
   explicit SeismicSectionMapOverlay(QgsMapCanvas *canvas, QObject *parent = nullptr);

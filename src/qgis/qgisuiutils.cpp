@@ -3,6 +3,7 @@
 
 #include "coordinateformat.h"
 #include "projectmapreference.h"
+#include "projectmapreference_canvas.h"
 #include "qgiscanvascontroller.h"
 #include "qgislayerservice.h"
 #include "qgisprojectservice.h"

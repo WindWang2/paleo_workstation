@@ -1,9 +1,11 @@
 // 层：视图
 #include "previewbasemapcontrol.h"
+#include "qgis/projectmapreference_canvas.h"
 
 #include "previewmappage.h"
 #include "../../qgis/basemaplayer.h"
 #include "../../qgis/onlinebasemap.h"
+#include "../../qgis/onlinebasemap_canvas.h"
 #include "../../qgis/projectmapreference.h"
 #include "../paleotheme.h"
 

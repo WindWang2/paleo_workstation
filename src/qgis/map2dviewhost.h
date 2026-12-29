@@ -23,7 +23,7 @@ class QgsRubberBand;
 
 // 独立只读/可导航的 2D 地图画布宿主，供多实例 Map2DView（分屏 / 独立标签页）复用。
 // 头文件不暴露任何 QGIS 类型，避免视图层引入 qgs*.h（保持 qgs-audit / qgis-spread 基线不涨）。
-class PALEO_DATA_GIS_EXPORT Map2DViewHost final : public QWidget {
+class PALEO_DATA_GIS_GUI_EXPORT Map2DViewHost final : public QWidget {
   Q_OBJECT
 public:
   explicit Map2DViewHost(QgisProjectService *projectSvc,

@@ -10,7 +10,7 @@ class QgsMapCanvas;
 class QgsMapTool;
 class PaleoNativeCoordinateMapTool;
 
-class PALEO_DATA_GIS_EXPORT PaleoCoordinateMapTool : public QObject
+class PALEO_DATA_GIS_GUI_EXPORT PaleoCoordinateMapTool : public QObject
 {
   Q_OBJECT
 public:

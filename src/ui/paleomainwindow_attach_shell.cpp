@@ -24,6 +24,7 @@
 #include "../qgis/qgislayerservice.h"
 #include "../linkage/selectioncontext.h"
 #include "../qgis/qgisprocessingservice.h"
+#include "../qgis/qgisprocessingdialog.h"
 #include "../qgis/qgiseditingservice.h"
 #include "../qgis/qgislayoutservice.h"
 #include "../services/paleotaskservice.h"
@@ -409,9 +410,9 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
                                                                      const QString &id) {
       QAction *a = m->addAction(displayNameFor(id), this,
                                 [this, procSvc, id]() {
-                                  QString err;
-                                  if (!procSvc->showAlgorithmDialog(id, QVariantMap(), this, &err))
-                                    QgsMessageLog::logMessage(err, QStringLiteral("Paleo"),
+                                  const auto res = paleo::processing_gui::showAlgorithmDialog(procSvc, id, QVariantMap(), this);
+                                  if (!res)
+                                    QgsMessageLog::logMessage(res.message(), QStringLiteral("Paleo"),
                                                               Qgis::MessageLevel::Warning);
                                 });
       a->setToolTip(id);

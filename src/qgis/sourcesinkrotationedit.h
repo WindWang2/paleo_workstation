@@ -20,7 +20,7 @@ class QgsVectorLayer;
 namespace SourceSink
 {
 
-struct PALEO_DATA_GIS_EXPORT RotationEditSource
+struct PALEO_DATA_GIS_GUI_EXPORT RotationEditSource
 {
   QString id;
   QString name;
@@ -29,20 +29,20 @@ struct PALEO_DATA_GIS_EXPORT RotationEditSource
 };
 
 // 纯函数：手柄相对源点的屏幕像素偏移（屏幕 y 向下；0° 向上，90° 向右）。
-PALEO_DATA_GIS_EXPORT QPointF rotationHandlePixelOffset( double azimuthDeg, double radiusPx );
+PALEO_DATA_GIS_GUI_EXPORT QPointF rotationHandlePixelOffset( double azimuthDeg, double radiusPx );
 
 // 纯函数：由源点与指针的屏幕像素位置求方位角 [0, 360)，正北 0° 顺时针。
 // 指针与源点几乎重合（< 1 px）时返回 fallbackDeg 的归一化值。
-PALEO_DATA_GIS_EXPORT double azimuthFromScreenDrag( const QPointF &sourcePx, const QPointF &pointerPx,
+PALEO_DATA_GIS_GUI_EXPORT double azimuthFromScreenDrag( const QPointF &sourcePx, const QPointF &pointerPx,
                                                     double fallbackDeg );
 
 // 纯函数：Shift 吸附到 stepDeg 的整数倍（结果仍在 [0, 360)）。
-PALEO_DATA_GIS_EXPORT double snapAzimuthDeg( double azimuthDeg, double stepDeg = 15.0 );
+PALEO_DATA_GIS_GUI_EXPORT double snapAzimuthDeg( double azimuthDeg, double stepDeg = 15.0 );
 
 class SourceSinkRotationEditTool;
 
 // 编辑会话：持有编辑工具并把它装到画布上；工具被其它工具替换或移除时自动结束会话。
-class PALEO_DATA_GIS_EXPORT SourceSinkRotationEditSession : public QObject
+class PALEO_DATA_GIS_GUI_EXPORT SourceSinkRotationEditSession : public QObject
 {
     Q_OBJECT
   public:

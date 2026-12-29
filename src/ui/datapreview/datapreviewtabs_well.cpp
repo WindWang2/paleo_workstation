@@ -1,5 +1,6 @@
 // 层：视图
 #include "datapreviewtabs.h"
+#include "qgis/projectmapreference_canvas.h"
 #include "datapreviewtabs_internal.h"
 
 #include "../../domain/deviationsurvey.h" // WellDeviationSurvey（井斜轨迹最小曲率计算）

@@ -193,7 +193,7 @@ src/qgis/qgiseditingservice.h:2
 src/qgis/qgiserrors_internal.h:1
 src/qgis/qgislayerservice.h:7
 src/qgis/qgislayoutservice.h:2
-src/qgis/qgisprocessingservice.h:6
+src/qgis/qgisprocessingservice.h:4
 src/qgis/qgisprojectservice.h:4
 src/qgis/qgisruntime.h:1
 src/qgis/qgisstyleservice.h:1

@@ -47,7 +47,7 @@ class QgsMessageBar;
  * As this class matures it should also be able to accept CSV representations
  * of features in and out of the system clipboard (QClipboard).
 */
-class PALEO_DATA_GIS_EXPORT QgsClipboard : public QObject
+class PALEO_DATA_GIS_GUI_EXPORT QgsClipboard : public QObject
 {
     Q_OBJECT
   public:

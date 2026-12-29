@@ -904,7 +904,7 @@ add_paleo_test_batch(tst_operation_workflow_batch
 target_sources(paleo_ai_obj PRIVATE
   src/ai/chat/mapdisplaytools.cpp)
 # P3e：capability 源已迁 paleo_workflow_capability
-target_sources(paleo_qgis_map_obj PRIVATE
+target_sources(paleo_qgis_gui_obj PRIVATE
   src/qgis/agentmapdisplayadapter.cpp)
 target_sources(paleo_app_obj PRIVATE
   src/app/agentmapdisplaywiring.cpp)
@@ -918,10 +918,11 @@ add_paleo_test(tst_i3_map_display_atoms LIBS paleo_workflow paleo_qgis paleo_ai 
 target_sources(paleo_ai_obj PRIVATE
   src/ai/chat/mapobservationtools.cpp)
 # P3e：capability 源已迁 paleo_workflow_capability
-target_sources(paleo_qgis_map_obj PRIVATE
-  src/qgis/agentmapobservationadapter.cpp
+target_sources(paleo_qgis_gui_obj PRIVATE
   src/qgis/agentmapobservation_vector.cpp
-  src/qgis/agentmapobservation_raster.cpp)
+  src/qgis/agentmapobservation_raster.cpp
+  src/qgis/agentmapobservationadapter.cpp
+)
 target_sources(paleo_app_obj PRIVATE
   src/app/agentmapobservationwiring.cpp)
 
@@ -961,7 +962,7 @@ add_paleo_test(tst_i5_capabilityinspection_wire LIBS paleo_workflow paleo_ai pal
 target_sources(paleo_ai_obj PRIVATE
   src/ai/chat/navigationtools.cpp)
 # P3e：capability 源已迁 paleo_workflow_capability
-target_sources(paleo_qgis_map_obj PRIVATE
+target_sources(paleo_qgis_gui_obj PRIVATE
   src/qgis/agentmapnavigation.cpp)
 # PR-3.2: paleomainwindow_agent_navigation.cpp -> paleo_ui_shell_agent_obj
 target_sources(paleo_app_obj PRIVATE

@@ -19,7 +19,7 @@ class QWidget;
 
 // P0 spine service — owns the QgsMapCanvas and map-tool lifecycle.
 // Esc deactivates current tool (§42.15); re-entrancy guard on selection broadcasts (§41.3).
-class PALEO_DATA_GIS_EXPORT QgisCanvasController : public QObject
+class PALEO_DATA_GIS_GUI_EXPORT QgisCanvasController : public QObject
 {
   Q_OBJECT
   public:

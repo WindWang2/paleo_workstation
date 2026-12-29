@@ -29,7 +29,7 @@
 
 class QgsVectorLayer;
 
-class PALEO_DATA_GIS_EXPORT QgsDelAttrDialog : public QDialog, private Ui::QgsDelAttrDialogBase
+class PALEO_DATA_GIS_GUI_EXPORT QgsDelAttrDialog : public QDialog, private Ui::QgsDelAttrDialogBase
 {
     Q_OBJECT
   public:

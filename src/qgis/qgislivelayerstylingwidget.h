@@ -30,7 +30,7 @@ class QgsRendererRasterPropertiesWidget;
 // 基于 QGIS 原生 QgsPanelWidgetStack + 渲染器控件 + QgsLabelingWidget +
 // QgsMapLayerStyleManagerWidget 构建。头文件不引入任何 qgs*.h，
 // 避免视图层新增 qgis-spread 依赖。
-class PALEO_DATA_GIS_EXPORT QgisLiveLayerStylingWidget : public QWidget
+class PALEO_DATA_GIS_GUI_EXPORT QgisLiveLayerStylingWidget : public QWidget
 {
     Q_OBJECT
 

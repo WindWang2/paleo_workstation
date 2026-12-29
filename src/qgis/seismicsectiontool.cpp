@@ -20,6 +20,7 @@
 
 #include "catalog/datacatalog.h"
 #include "projectmapreference.h"
+#include "projectmapreference_canvas.h"
 
 SeismicSectionTool::SeismicSectionTool(QgsMapCanvas *canvas)
   : QgsMapTool(canvas)

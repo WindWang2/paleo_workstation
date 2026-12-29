@@ -68,7 +68,7 @@ struct ReplayInputSpec {
   QString missingReason;
 };
 
-PALEO_DATA_GIS_EXPORT QVariantList collectEvidenceList(
+PALEO_DATA_GIS_GUI_EXPORT QVariantList collectEvidenceList(
     QgisLayerService *layers,
     const QString &layerId,
     const QList<qint64> &ids,
@@ -78,7 +78,7 @@ PALEO_DATA_GIS_EXPORT QVariantList collectEvidenceList(
     const QVariantList &schema,
     const QVariant &faciesRaw);
 
-PALEO_DATA_GIS_EXPORT EvidenceFeatureSnapshot readEvidenceFeatureSnapshot(
+PALEO_DATA_GIS_GUI_EXPORT EvidenceFeatureSnapshot readEvidenceFeatureSnapshot(
     QgisLayerService *layers,
     const QString &layerId,
     qint64 fid,
@@ -88,28 +88,28 @@ PALEO_DATA_GIS_EXPORT EvidenceFeatureSnapshot readEvidenceFeatureSnapshot(
     const QVariant &faciesRaw,
     bool instantiateIfNeeded);
 
-PALEO_DATA_GIS_EXPORT QVariantList filterWellsInsidePolygonWkb(
+PALEO_DATA_GIS_GUI_EXPORT QVariantList filterWellsInsidePolygonWkb(
     const QByteArray &polygonWkb,
     const QList<WellSurfacePoint> &wells,
     int limit,
     bool *truncatedOut);
 
-PALEO_DATA_GIS_EXPORT paleo::Result<QVariantMap> replayFrozenComposePolygon(
+PALEO_DATA_GIS_GUI_EXPORT paleo::Result<QVariantMap> replayFrozenComposePolygon(
     const QByteArray &polygonWkb,
     int faciesCode,
     const QList<ReplayInputSpec> &inputs,
     const QVariantMap &composedExtra);
 
-PALEO_DATA_GIS_EXPORT paleo::Result<QVariantMap> replayFrozenComposePoint(
+PALEO_DATA_GIS_GUI_EXPORT paleo::Result<QVariantMap> replayFrozenComposePoint(
     const QPointF &point,
     int faciesCode,
     const QList<ReplayInputSpec> &inputs,
     const QVariantMap &composedExtra);
 
-PALEO_DATA_GIS_EXPORT bool isLayerReadOnlyAlias(QgisLayerService *layers,
+PALEO_DATA_GIS_GUI_EXPORT bool isLayerReadOnlyAlias(QgisLayerService *layers,
                                                 const QString &layerId);
 
-PALEO_DATA_GIS_EXPORT QVariantMap queryEvidenceSpatialCandidates(
+PALEO_DATA_GIS_GUI_EXPORT QVariantMap queryEvidenceSpatialCandidates(
     QgisLayerService *layers,
     const QString &sourceLayer,
     bool exactMode,
@@ -120,31 +120,31 @@ PALEO_DATA_GIS_EXPORT QVariantMap queryEvidenceSpatialCandidates(
     QObject **createdAdapterOut,
     QObject *adapterOwner);
 
-PALEO_DATA_GIS_EXPORT paleo::Result<QVariantMap> queryUnsavedEvidenceSpatialCandidates(
+PALEO_DATA_GIS_GUI_EXPORT paleo::Result<QVariantMap> queryUnsavedEvidenceSpatialCandidates(
     QgisLayerService *layers,
     const QString &sourceLayer,
     const QVariantMap &spatialTarget,
     const QString &pinnedUid);
 
-PALEO_DATA_GIS_EXPORT paleo::VoidResult inspectEditableEvidenceLayer(
+PALEO_DATA_GIS_GUI_EXPORT paleo::VoidResult inspectEditableEvidenceLayer(
     QgisLayerService *layers,
     const QString &layerId,
     bool *readOnlyOut);
 
-PALEO_DATA_GIS_EXPORT paleo::VoidResult applyEvidenceRevisions(
+PALEO_DATA_GIS_GUI_EXPORT paleo::VoidResult applyEvidenceRevisions(
     QgisLayerService *layers,
     const QString &layerId,
     const QVector<QPair<qint64, QPair<QVariantList, QVariantMap>>> &revisions,
     const QString &commandLabel);
 
-PALEO_DATA_GIS_EXPORT bool writeSingleEvidenceRevision(
+PALEO_DATA_GIS_GUI_EXPORT bool writeSingleEvidenceRevision(
     QgisLayerService *layers,
     const QString &layerId,
     qint64 fid,
     const QVariantList &records,
     const QVariantMap &interpretation);
 
-PALEO_DATA_GIS_EXPORT paleo::VoidResult syncSpatialInterpretationFeature(
+PALEO_DATA_GIS_GUI_EXPORT paleo::VoidResult syncSpatialInterpretationFeature(
     QgisLayerService *layers,
     const QString &layerId,
     qint64 fid,
@@ -156,14 +156,14 @@ PALEO_DATA_GIS_EXPORT paleo::VoidResult syncSpatialInterpretationFeature(
     QVariantList *observerChangesOut,
     bool *hasObserverOut);
 
-PALEO_DATA_GIS_EXPORT void readEditingVersionLayerState(
+PALEO_DATA_GIS_GUI_EXPORT void readEditingVersionLayerState(
     QgisLayerService *layers,
     const QString &layerId,
     bool *editableOut,
     bool *modifiedOut,
     bool *observerUnpublishedOut);
 
-PALEO_DATA_GIS_EXPORT bool captureExplanationFeatureSnapshot(
+PALEO_DATA_GIS_GUI_EXPORT bool captureExplanationFeatureSnapshot(
     QgisLayerService *layers,
     const QString &layerId,
     const QString &featureUid,
@@ -171,14 +171,14 @@ PALEO_DATA_GIS_EXPORT bool captureExplanationFeatureSnapshot(
     bool *featureFoundOut,
     EvidenceFeatureSnapshot *snapOut);
 
-PALEO_DATA_GIS_EXPORT bool explanationFeatureMatches(
+PALEO_DATA_GIS_GUI_EXPORT bool explanationFeatureMatches(
     QgisLayerService *layers,
     const QString &layerId,
     const QString &featureUid,
     const QString &expectedHash,
     int expectedCode);
 
-PALEO_DATA_GIS_EXPORT QStringList materializePendingExplanationsOnLayer(
+PALEO_DATA_GIS_GUI_EXPORT QStringList materializePendingExplanationsOnLayer(
     QObject *layerObj,
     const QHash<QString, QVariantMap> &entries,
     const QString &horizon,

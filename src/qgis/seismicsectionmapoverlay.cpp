@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #include "qgis/seismicsectionmapoverlay.h"
+#include "projectmapreference_canvas.h"
 
 #include "catalog/datacatalog.h"
 #include "qgis/projectmapreference.h"

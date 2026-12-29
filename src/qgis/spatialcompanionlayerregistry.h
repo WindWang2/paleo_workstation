@@ -20,7 +20,7 @@ class QgisProjectService;
 // Maintains live, manageable, snappable vector companion layers inside the
 // "联动参考" layer-tree group from published SpatialCompanionFootprints.
 // Header exposes zero QGIS types so views/shell stay clean of qgis-spread.
-class PALEO_DATA_GIS_EXPORT SpatialCompanionLayerRegistry final : public QObject {
+class PALEO_DATA_GIS_GUI_EXPORT SpatialCompanionLayerRegistry final : public QObject {
   Q_OBJECT
 
 public:

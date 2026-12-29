@@ -21,7 +21,7 @@ class QgsClipboard;
 // Host for the vendored original QGIS editing tools (vendor/qgis_editing).
 // Owns the QgisApp shim instance the tools bind to, the user-input bar and the
 // vertex editor dock. Edits started by tools go through QgisEditingService.
-class PALEO_DATA_GIS_EXPORT QgisNativeEditingHost : public QObject
+class PALEO_DATA_GIS_GUI_EXPORT QgisNativeEditingHost : public QObject
 {
   Q_OBJECT
 public:

@@ -2,6 +2,7 @@
 // paleomainwindow_menus — 主窗口命令与全局菜单装配（原 paleomainwindow_ribbon.cpp，P6 迁离 SARibbon）：
 // 绑定五流程导航、地层对比命令、「文件」/「在线底图」/「帮助」菜单与布局面板菜单。
 #include "paleomainwindow.h"
+#include "qgis/onlinebasemap_canvas.h"
 #include "paleomainwindow_impl.h"
 #include "ui/docking/shellwidgetregistry.h"
 #include "workspacefocus.h"

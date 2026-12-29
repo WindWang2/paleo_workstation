@@ -52,7 +52,7 @@ struct TopologyIssue
 
 // 拓扑约束与几何质检封装服务（头文件不暴露任何底层地图引擎类型）。
 // 管理工程级避让重叠策略、拓扑编辑开关及单层拓扑问题扫描。
-class PALEO_DATA_GIS_EXPORT QgisTopologyGuard : public QObject
+class PALEO_DATA_GIS_GUI_EXPORT QgisTopologyGuard : public QObject
 {
   Q_OBJECT
 public:

@@ -26,7 +26,7 @@ class QgsVectorLayer;
 // 切换编辑、另存矢量、复制图层及统一右键动作注入）。
 // 供主图 LayerTreePanel、多实例 Map2DViewHost、资料预览 PreviewTocPanel 复用，
 // 确保所有平面图与图层列表与桌面 QGIS 保持一致。
-class PALEO_DATA_GIS_EXPORT QgisNativeLayerOps
+class PALEO_DATA_GIS_GUI_EXPORT QgisNativeLayerOps
 {
   public:
     // 打开原生图层属性对话框（矢量/栅格/有效 Mesh/点云/矢量瓦片/倾斜摄影）。

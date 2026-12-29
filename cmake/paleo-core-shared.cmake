@@ -197,40 +197,57 @@ target_link_libraries(paleo_runtime INTERFACE
   paleo_runtime_host
 )
 
-set(_paleo_data_gis_private_libs "")
+set(_paleo_data_gis_private_libs Qt6::Widgets)
 if(WIN32)
   list(APPEND _paleo_data_gis_private_libs psapi)
 endif()
 
+# PR-1.3: paleo_data_gis is headless GIS core (no paleo_ui_deps / qgis_gui / Qt6::Core5Compat).
+# Qt6::Widgets stays LINK_PRIVATE because upstream qgis_core itself derives QgsApplication
+# from QApplication and QgsLayout from QGraphicsScene (qgis_core.dll imports Qt6Widgets.dll).
+# Canvas, map tools, processing dialogs, live styling, edit, layout, attribute table live in paleo_data_gis_gui.
 paleo_add_core_shared(paleo_data_gis
   EXPORT_DEFINE PALEO_DATA_GIS_EXPORTS
   OBJECT_LIBS
     paleo_qgis_map_obj
-    paleo_qgis_edit_obj
-    paleo_qgis_layout_obj
-    paleo_qgis_attribute_table_obj
-    paleo_qgis_editing_obj
   LINK_PUBLIC
     paleo_core_sdk
     paleo_store
     paleo_io
     paleo_runtime_host
     paleo_deps
-    paleo_ui_deps
     Qt6::Core
-    Qt6::Core5Compat
   LINK_PRIVATE
     ${_paleo_data_gis_private_libs}
 )
 target_include_directories(paleo_data_gis PUBLIC
+  ${CMAKE_SOURCE_DIR}/src/qgis)
+
+paleo_add_core_shared(paleo_data_gis_gui
+  EXPORT_DEFINE PALEO_DATA_GIS_GUI_EXPORTS
+  OBJECT_LIBS
+    paleo_qgis_gui_obj
+    paleo_qgis_edit_obj
+    paleo_qgis_layout_obj
+    paleo_qgis_attribute_table_obj
+    paleo_qgis_editing_obj
+  LINK_PUBLIC
+    paleo_data_gis
+    paleo_ui_deps
+    Qt6::Core
+    Qt6::Core5Compat
+)
+target_include_directories(paleo_data_gis_gui PUBLIC
   ${CMAKE_SOURCE_DIR}/vendor/qgis_attribute_table
   ${CMAKE_SOURCE_DIR}/vendor/qgis_editing
   ${CMAKE_SOURCE_DIR}/src/qgis)
+
 target_link_libraries(paleo_qgis_map INTERFACE paleo_data_gis)
-target_link_libraries(paleo_qgis_edit INTERFACE paleo_data_gis)
-target_link_libraries(paleo_qgis_layout INTERFACE paleo_data_gis)
-target_link_libraries(paleo_qgis_attribute_table INTERFACE paleo_data_gis)
-target_link_libraries(paleo_qgis_editing INTERFACE paleo_data_gis)
+target_link_libraries(paleo_qgis_gui INTERFACE paleo_data_gis_gui)
+target_link_libraries(paleo_qgis_edit INTERFACE paleo_data_gis_gui)
+target_link_libraries(paleo_qgis_layout INTERFACE paleo_data_gis_gui)
+target_link_libraries(paleo_qgis_attribute_table INTERFACE paleo_data_gis_gui)
+target_link_libraries(paleo_qgis_editing INTERFACE paleo_data_gis_gui)
 
 paleo_add_core_shared(paleo_ui_kit
   EXPORT_DEFINE PALEO_UI_KIT_EXPORTS
@@ -274,6 +291,7 @@ set(_paleo_core_shared_targets
   paleo_python_runtime
   paleo_runtime_host
   paleo_data_gis
+  paleo_data_gis_gui
   paleo_ui_kit
 )
 if(NOT WIN32)

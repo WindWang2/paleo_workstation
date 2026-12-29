@@ -22,8 +22,6 @@
 #include <qgscoordinatetransform.h>
 #include <qgsexception.h>
 #include <qgsproviderregistry.h>
-#include <qgsgui.h>
-#include <qgseditorwidgetregistry.h>
 #include <qgsstyle.h>
 #include <qgscolorramp.h>
 
@@ -163,9 +161,6 @@ bool QgisRuntime::initialize( const QString &prefixPath,
   // CRS instances independent across workers until that upstream lifetime
   // defect is fixed. Coordinate-transform caching remains enabled.
   QgsCoordinateReferenceSystem::invalidateCache(/*disableCache=*/true);
-  // Embedding applications must register QGIS's native attribute editors;
-  // initQgis() initializes providers, while QgisApp normally does this step.
-  QgsGui::editorWidgetRegistry()->initEditors();
   QString styleError;
   if (!ensureDefaultColorRamps(&styleError))
     qWarning().noquote() << "QGIS default color ramp initialization failed:" << styleError;

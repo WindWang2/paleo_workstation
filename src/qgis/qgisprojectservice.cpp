@@ -1,7 +1,6 @@
 // 层：QGIS 封装
 #include "metadata/managedpath.h"
 #include "qgisprojectservice.h"
-#include "qgiscanvascontroller.h"
 #include "../io/areamodel.h"
 
 #include "manifestprojection.h"
@@ -18,13 +17,16 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QScopeGuard>
+#include <QSettings>
 #include <QThread>
 
 #include <qgsmaplayer.h>
 #include <qgspathresolver.h>
 #include <qgsproject.h>
+#include <qgssnappingconfig.h>
 #include <qgsvectorlayer.h>
 
+#include <algorithm>
 #include <cstdio>
 
 namespace
@@ -36,7 +38,13 @@ namespace
 
   void setDefaultSnapping(QgsProject *project)
   {
-    project->setSnappingConfig(QgisCanvasController::nativeSnappingConfig(project));
+    QgsSnappingConfig cfg(project);
+    cfg.setEnabled(true);
+    cfg.setMode(Qgis::SnappingMode::AllLayers);
+    cfg.setTypeFlag(Qgis::SnappingType::Vertex | Qgis::SnappingType::Segment);
+    cfg.setTolerance(std::clamp(QSettings().value(QStringLiteral("editing/snapTolerancePx"), 10).toInt(), 1, 100));
+    cfg.setUnits(Qgis::MapToolUnit::Pixels);
+    project->setSnappingConfig(cfg);
   }
 
   bool hasSavedSnapping(const QDomDocument &doc)

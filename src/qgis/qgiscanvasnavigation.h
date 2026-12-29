@@ -26,14 +26,14 @@ enum class Tool
 // 在 controller 的画布上创建导航工具（随画布存活），并 tool->setAction(action)
 // 让工具与动作的勾选态互相同步；工具指针以 QObject 属性挂在 action 上，
 // 供 activateAttachedTool 取回。Identify 需要 presenter，其余忽略该参数。
-PALEO_DATA_GIS_EXPORT void attachTool(QgisCanvasController *controller, QAction *action, Tool tool,
+PALEO_DATA_GIS_GUI_EXPORT void attachTool(QgisCanvasController *controller, QAction *action, Tool tool,
                                       IdentifyPresenter *presenter = nullptr);
 
 // 激活先前 attachTool 挂到 action 上的工具，并把焦点交给画布（与原 UI 行为一致）。
-PALEO_DATA_GIS_EXPORT void activateAttachedTool(QgisCanvasController *controller, QAction *action);
+PALEO_DATA_GIS_GUI_EXPORT void activateAttachedTool(QgisCanvasController *controller, QAction *action);
 
 // 画布当前图层是矢量图层时，写出其 paleoLayerId 自定义属性（为空则取图层 id）并返回 true；
 // 否则返回 false 且不改 *layerId。会触发画布惰性创建，与原 UI 直连行为一致。
-PALEO_DATA_GIS_EXPORT bool currentVectorLayerId(QgisCanvasController *controller, QString *layerId);
+PALEO_DATA_GIS_GUI_EXPORT bool currentVectorLayerId(QgisCanvasController *controller, QString *layerId);
 
 } // namespace paleo::qgis::canvasnav

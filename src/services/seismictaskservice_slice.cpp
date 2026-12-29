@@ -802,13 +802,32 @@ QString SeismicTaskService::registerAttributeSliceAsset(
     return QString();
   }
   QDir().mkpath(outputDir);
-  const QString sectionKey =
-      result.sectionType == SgySliceType::Inline
-          ? QStringLiteral("il")
-          : QStringLiteral("xl");
-  const QString fileName = QStringLiteral("%1_%2_%3.sattr")
-                               .arg(result.attrId, sectionKey)
-                               .arg(result.sectionIndex);
+  const QString sectionKey = result.sectionType == SgySliceType::Inline ? QStringLiteral("il") : QStringLiteral("xl");
+  CatalogAsset asset;
+  asset.id = QStringLiteral("seis_attr_%1_%2_%3_%4").arg(seismicAssetId, result.attrId, sectionKey).arg(result.sectionIndex);
+  asset.type = QStringLiteral("seismic_attribute");
+  asset.format = QStringLiteral("sattr");
+  asset.displayName = QStringLiteral("%1 %2 %3（地震属性）").arg(result.attrId, sectionKey).arg(result.sectionIndex);
+
+  // finding-95：剖面属性登记幂等——先按参数指纹查找已登记且产物在盘的版本，命中即
+  // 复用（不重写文件、不重复建版本行）；未命中且默认同名文件已被占用时改写带短
+  // paramHash 的新文件名，保证所有历史版本 path 的字节与 sha256 均不被覆盖。
+  QCryptographicHash ph(QCryptographicHash::Sha256);
+  ph.addData("paleo-attr-section-v1\n");
+  ph.addData(result.attrId.toUtf8() + "\n" + sectionKey.toUtf8() + "\n" + QByteArray::number(result.sectionIndex) + "\n");
+  ph.addData(QByteArray::number(params.windowHalfSamples) + "," + QByteArray::number(params.coherenceIlHalf) + "," +
+             QByteArray::number(params.coherenceXlHalf) + "," + QByteArray::number(params.coherenceTimeHalf) + "," +
+             QByteArray::number(params.coherenceWeighting) + "\n");
+  const QString paramHash = QString::fromLatin1(ph.result().toHex());
+  for (const CatalogVersion &cand : catalog->versionsForAsset(asset.id))
+  {
+    if (cand.extra.value(QStringLiteral("param_hash")).toString() == paramHash && QFileInfo::exists(cand.path))
+      return cand.path;
+  }
+
+  QString fileName = QStringLiteral("%1_%2_%3.sattr").arg(result.attrId, sectionKey).arg(result.sectionIndex);
+  if (QFileInfo::exists(outputDir + QLatin1Char('/') + fileName))
+    fileName = QStringLiteral("%1_%2_%3_%4.sattr").arg(result.attrId, sectionKey).arg(result.sectionIndex).arg(paramHash.left(12));
   const QString filePath = outputDir + QLatin1Char('/') + fileName;
 
   // SATR 容器（读写收敛在 io/sattrio——crossplot 读端共用同一格式定义）。
@@ -832,46 +851,12 @@ QString SeismicTaskService::registerAttributeSliceAsset(
   header.coherenceTimeHalf = params.coherenceTimeHalf;
   header.coherenceWeighting = params.coherenceWeighting;
   QString writeErr;
-  if (!paleo::sattr::writeSattrSection(filePath, header,
-                                       QVector<float>(
-                                           result.image->values.begin(),
-                                           result.image->values.end()),
-                                       &writeErr))
+  if (!paleo::sattr::writeSattrSection(filePath, header, QVector<float>(result.image->values.begin(), result.image->values.end()), &writeErr))
   {
-    if (error)
-      *error = writeErr;
+    if (error) *error = writeErr;
     return QString();
   }
-
-  CatalogAsset asset;
-  asset.id = QStringLiteral("seis_attr_%1_%2_%3_%4")
-                 .arg(seismicAssetId, result.attrId, sectionKey)
-                 .arg(result.sectionIndex);
-  asset.type = QStringLiteral("seismic_attribute");
-  asset.format = QStringLiteral("sattr");
-  asset.displayName = QStringLiteral("%1 %2 %3（地震属性）")
-                          .arg(result.attrId, sectionKey)
-                          .arg(result.sectionIndex);
   catalog->addAsset(asset);
-
-  // finding-95：剖面属性登记幂等——SATR 容器内嵌 createdAt/readMs/computeMs，
-  // 同名重写的字节必然不同（sha 口径在此失效），按参数指纹 + 产物在盘比对
-  // 当前版本：命中即复用，不重复建版本行（对齐 viz.ts/vol 的 param_hash
-  // 口径；参数变了才建新版本——旧版本行不再被同名覆盖搅得 sha256 失真、
-  // 版本表不再随重复登记无限膨胀）。
-  QCryptographicHash ph(QCryptographicHash::Sha256);
-  ph.addData("paleo-attr-section-v1\n");
-  ph.addData(result.attrId.toUtf8());
-  ph.addData("\n");
-  ph.addData(sectionKey.toUtf8());
-  ph.addData(QByteArray::number(result.sectionIndex));
-  ph.addData("\n");
-  ph.addData(QByteArray::number(params.windowHalfSamples) + "," +
-             QByteArray::number(params.coherenceIlHalf) + "," +
-             QByteArray::number(params.coherenceXlHalf) + "," +
-             QByteArray::number(params.coherenceTimeHalf) + "," +
-             QByteArray::number(params.coherenceWeighting) + "\n");
-  const QString paramHash = QString::fromLatin1(ph.result().toHex());
 
   CatalogVersion v;
   v.id = QStringLiteral("ver_%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
@@ -889,12 +874,6 @@ QString SeismicTaskService::registerAttributeSliceAsset(
   v.extra.insert(QStringLiteral("section"), sectionKey);
   v.extra.insert(QStringLiteral("sectionIndex"), result.sectionIndex);
   v.extra.insert(QStringLiteral("param_hash"), paramHash);
-  const CatalogVersion existing = catalog->currentVersion(asset.id);
-  if (!existing.id.isEmpty() &&
-      existing.extra.value(QStringLiteral("param_hash")).toString() ==
-          paramHash &&
-      QFileInfo::exists(existing.path))
-    return existing.path; // 同参数版本已登记且产物在盘 → 复用
   if (!catalog->addVersion(v))
   {
     if (error)

@@ -27,7 +27,20 @@ private slots:
   void nonCancellableTrackSurvivesWatcherDeath();
   void poolSelectsServicePool();
   void stageTextChangesWhileValueStaysZero();
+  void trackNullExternalTaskReturnsNull();
 };
+
+void TestFutureTask::trackNullExternalTaskReturnsNull()
+{
+  PaleoTaskService svc;
+  connect(&svc, &PaleoTaskService::taskAdded, &svc, [](PaleoTask *task) { delete task; });
+  QPromise<int> promise;
+  promise.start();
+  promise.finish();
+  QFutureWatcher<int> watcher;
+  PaleoTask *task = paleo::tasks::track(&svc, &watcher, promise.future(), QStringLiteral("gone"));
+  QVERIFY2(!task, "track must return nullptr when taskAdded observer destroys the task");
+}
 
 void TestFutureTask::stageTextChangesWhileValueStaysZero()
 {

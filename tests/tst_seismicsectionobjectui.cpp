@@ -557,6 +557,17 @@ private slots:
     QCOMPARE(pub.value().lineFeatureCount, 1);
     QCOMPARE(pub.value().markerFeatureCount, 1);
     QVERIFY(QFile::exists(gpkgPath + QStringLiteral(".qml")));
+
+    // 0 marker 重发同一 GPKG 时 markers 表不消失（#1743），旧标记被清空为空表而非数据源失效。
+    // 注意：必须在未持有任何打开的 QgsVectorLayer 句柄时重发（CreateOrOverwriteFile 要求独占文件）。
+    {
+      auto noMarkers = ctl.collection();
+      for (auto &s : noMarkers.sections)
+        s.markers.clear();
+      const auto pub2 = publishSectionsToGeoPackage(noMarkers, gpkgPath, QStringLiteral("EPSG:32650"));
+      QVERIFY2(pub2.hasValue(), qPrintable(pub2.message()));
+      QCOMPARE(pub2.value().markerFeatureCount, 0);
+    }
     QgsVectorLayer linesLayer(gpkgPath + QStringLiteral("|layername=seismic_section_lines"),
                               QStringLiteral("lines"), QStringLiteral("ogr"));
     QVERIFY(linesLayer.isValid());
@@ -564,7 +575,7 @@ private slots:
     QgsVectorLayer markersLayer(gpkgPath + QStringLiteral("|layername=seismic_section_markers"),
                                 QStringLiteral("markers"), QStringLiteral("ogr"));
     QVERIFY(markersLayer.isValid());
-    QCOMPARE(markersLayer.featureCount(), 1LL);
+    QCOMPARE(markersLayer.featureCount(), 0LL);
 
     // 2. Presentation export: PNG, SVG, PDF
     QImage fakeSection(400, 200, QImage::Format_ARGB32_Premultiplied);

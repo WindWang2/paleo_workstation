@@ -671,24 +671,23 @@ paleo::VoidResult SourceSinkNativeSession::updateSourceProvenance(const QString 
   if (!fidOpt)
     return paleo::VoidResult::error(QStringLiteral("sourcesink.feature_not_found"),
                                     QStringLiteral("未找到源点：%1").arg(sourceId));
-  // 后台溯源状态刷新直接写 provider，不主动开启编辑会话也不污染撤销栈。
+  // 非编辑态后台溯源刷新直接写 provider，不主动开启编辑会话也不污染撤销栈；
+  // 图层已处于编辑态时必须走编辑缓冲，保证撤销/回滚与脏标记一致。
   const QgsAttributeMap patch = sourceOriginAttrMap(vl->fields(), origin);
   if (patch.isEmpty())
     return paleo::VoidResult::ok({});
   QScopedValueRollback<bool> guard(m_impl->internalWrite, true);
-  if (!vl->isEditable() && !vl->readOnly() && vl->dataProvider())
+  if (vl->isEditable())
   {
-    vl->dataProvider()->changeAttributeValues({{*fidOpt, patch}});
+    applyOriginChanges(vl, *fidOpt, origin);
     vl->triggerRepaint();
     return paleo::VoidResult::ok({});
   }
-  if (!vl->isEditable())
-    return paleo::VoidResult::ok({});
-  if (vl->dataProvider() && *fidOpt >= 0)
+  if (!vl->readOnly() && vl->dataProvider())
+  {
     vl->dataProvider()->changeAttributeValues({{*fidOpt, patch}});
-  else
-    applyOriginChanges(vl, *fidOpt, origin);
-  vl->triggerRepaint();
+    vl->triggerRepaint();
+  }
   return paleo::VoidResult::ok({});
 }
 

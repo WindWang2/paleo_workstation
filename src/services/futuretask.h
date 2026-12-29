@@ -26,6 +26,8 @@ PaleoTask *track(PaleoTaskService *service, QFutureWatcher<T> *watcher,
   if (!service)
     return nullptr;
   QPointer<PaleoTask> task = existingTask ? existingTask : service->beginExternal(title, {}, quiet);
+  if (!task)
+    return nullptr;
   task->setCancellable(cancellable);
   QFuture<T> work = future;
   auto completed = std::make_shared<bool>(false);

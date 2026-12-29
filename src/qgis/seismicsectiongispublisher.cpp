@@ -310,21 +310,21 @@ paleo::Result<SeismicGisPublishResult> publishSectionsToGeoPackage(
     return paleo::Result<SeismicGisPublishResult>::error(
         QStringLiteral("gis.crs_transform_failed"), transformError);
   }
-  if (res.markerFeatureCount > 0) {
-    QgsVectorFileWriter::SaveVectorOptions mOpts;
-    mOpts.driverName = QStringLiteral("GPKG");
-    mOpts.layerName = QStringLiteral("seismic_section_markers");
-    mOpts.actionOnExistingFile = QgsVectorFileWriter::CreateOrOverwriteLayer;
-    QString mErr;
-    if (QgsVectorFileWriter::writeAsVectorFormatV3(
-            markers.get(), gpkgPath, QgsCoordinateTransformContext(), mOpts, &mErr) !=
-        QgsVectorFileWriter::NoError) {
-      return paleo::Result<SeismicGisPublishResult>::error(
-          QStringLiteral("gis.write_markers_failed"), mErr);
-    }
-    bool mStyleSaved = false;
-    markers->saveNamedStyle(gpkgPath + QStringLiteral(".markers.qml"), mStyleSaved);
+  // 0 个标记点时也必须以空要素覆盖 markers 表（CreateOrOverwriteLayer），
+  // 否则前面 CreateOrOverwriteFile 重建 lines 会让既有 markers 表消失。
+  QgsVectorFileWriter::SaveVectorOptions mOpts;
+  mOpts.driverName = QStringLiteral("GPKG");
+  mOpts.layerName = QStringLiteral("seismic_section_markers");
+  mOpts.actionOnExistingFile = QgsVectorFileWriter::CreateOrOverwriteLayer;
+  QString mErr;
+  if (QgsVectorFileWriter::writeAsVectorFormatV3(
+          markers.get(), gpkgPath, QgsCoordinateTransformContext(), mOpts, &mErr) !=
+      QgsVectorFileWriter::NoError) {
+    return paleo::Result<SeismicGisPublishResult>::error(
+        QStringLiteral("gis.write_markers_failed"), mErr);
   }
+  bool mStyleSaved = false;
+  markers->saveNamedStyle(gpkgPath + QStringLiteral(".markers.qml"), mStyleSaved);
   return paleo::Result<SeismicGisPublishResult>::ok(res);
 }
 

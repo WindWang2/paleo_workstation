@@ -213,7 +213,7 @@ PaleoTask *CapabilityRecovery::start(const QString &scope,const QString &id,QObj
     if(code!=QLatin1String("ok")){recovery_detail::release(h.projectDir,id);return reject(code);}
   }
   if(m_checkpoint)m_checkpoint("running");
-  if(!guard)return reject("document_unavailable");
+  if(!guard){recovery_detail::release(h.projectDir,id);return reject("document_unavailable");}
   auto output=std::make_shared<OperationWorkResult>();
   auto *created=tasks->start(title,[h,r,worker,validator,attempt,output,checkpoint=m_checkpoint](PaleoTask *task) {
     const auto cancel=[attempt,task] {

@@ -35,7 +35,8 @@ src/ui/pages/dataopspalette.h 1
 src/ui/pages/dataopspanelextra.h 5
 src/ui/pages/dataopspanelops.h 1
 src/ui/pages/dataopswidgets.h 6
-src/ui/pages/entitypanel.cpp 8
+src/ui/pages/entitypanel.cpp 7
+src/ui/pages/entitypanel_refresh.cpp 1
 src/ui/pages/mappingtaskguide.cpp 4
 src/ui/pages/mappingworkbenchpage_references.cpp 1
 src/ui/pages/pageshared.h 1
@@ -70,7 +71,7 @@ src/ui/wellcomposite/wellcompositepanel.cpp 3
 src/ui/wellcomposite/wellpositionlegendwidget.cpp 5
 src/ui/wellsection/fencewidget.cpp 2
 src/ui/wellsection/wellsectiondialogs.cpp 1
-src/ui/wellsection/wellsectionpanel.cpp 2
+src/ui/wellsection/wellsectionpanel_build.cpp 2
 src/ui/workspace/viewoutlinehost.cpp 1
 src/ui/workspace/workspaceinspectorpanel.cpp 1
 src/ui/workspace/workspacestatusbar.cpp 2

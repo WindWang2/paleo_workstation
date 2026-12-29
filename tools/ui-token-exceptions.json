@@ -588,7 +588,7 @@
     "reason": "DESIGN 数据符号例外：透明度色带使用固定灰白棋盘作合成参照，灰色为无停靠点的插值值。"
   },
   {
-    "file": "src/ui/seismic3d/seismic3dviewpanel.cpp",
+    "file": "src/ui/seismic3d/seismic3dviewpanel_controls.cpp",
     "rule": "hex",
     "source": "lines << QStringLiteral(\"0.00 #1976d2\\n0.50 #ffffff\\n1.00 #dc2626\");",
     "count": 3,

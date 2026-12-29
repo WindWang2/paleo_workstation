@@ -72,6 +72,8 @@
     "src/algorithms/constraintbarriers.h",
     "src/algorithms/distancetransform.cpp",
     "src/algorithms/faciespolygonize.cpp",
+    "src/algorithms/faciespolygonize_graph.cpp",
+    "src/algorithms/faciespolygonize_internal.h",
     "src/algorithms/mincurvature.cpp",
     "src/algorithms/paleoalgorithms.cpp",
     "src/algorithms/paleoalgorithms.h",

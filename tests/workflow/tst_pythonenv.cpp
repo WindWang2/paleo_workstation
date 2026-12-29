@@ -43,7 +43,7 @@ class TestPythonEnv : public QObject
     void createVenvAndInstall()
     {
       if (PythonEnvService::findBasePython().isEmpty())
-        QSKIP("no base python on PATH");
+        QSKIP("[env] no base python on PATH");
       QTemporaryDir tmp;
       PythonEnvService env(tmp.path());
       QSignalSpy spy(&env, &PythonEnvService::stepFinished);

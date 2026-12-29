@@ -5,6 +5,7 @@
 #include "catalog/datacatalog.h"
 #include "io/benchreport.h"
 #include "io/lascache.h"
+#include "io/cachecore.h"
 #include "io/perffixtures.h"
 #include "segydiskcachebudget.h"
 #include "io/shacache.h"

@@ -47,15 +47,10 @@ class NotificationCenter;
 class ErrorHistoryPanel;
 class SelectionContext;
 class SubIntervalSelectorBar;
-class QgsMapLayer;
-class QgsVectorLayer;
 class LayerTreePanel;
 class LayerPropertiesDialog;
-class QgsLayoutItemMap;
-class QgsLayout;
 class PaleoLayoutDesignerShell;
 class PaleoUndoGroupRouter; // #748
-class QgsRubberBand;
 namespace seismic {
 class SeismicSectionDockWidget;
 class Seismic3DViewPanel;
@@ -295,7 +290,7 @@ struct PaleoMainWindow::Impl {
   QPointer<QAction> m_designerAction;
   SubIntervalSelectorBar *m_subIntervalSelectorBar = nullptr;
   WellComposite::WellCompositeDerivedSink *m_wellCompositeDerivedSink = nullptr;
-  QPointer<QgsRubberBand> m_horizonFlashBand;
+  QPointer<QObject> m_horizonFlashBand;
   QPointer<QTimer> m_horizonFlashTimer;
   int m_faciesMappingGeneration = 0;
   int m_petroPhysGeneration = 0;

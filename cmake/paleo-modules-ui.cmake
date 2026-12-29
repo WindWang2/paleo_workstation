@@ -88,7 +88,9 @@ add_library(paleo_ui_shell_obj OBJECT
 target_include_directories(paleo_ui_shell_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_shell_obj PUBLIC
   paleo_deps paleo_ui_deps paleo_ui_kit paleo_ui_host
-  paleo_qgis_map paleo_qgis_edit paleo_domain paleo_seismic_sbm_facade paleo_qgis_attribute_table)
+  paleo_qgis_map paleo_qgis_edit paleo_domain paleo_seismic_sbm_facade paleo_qgis_attribute_table
+  paleo_linkage paleo_services_seismic paleo_services_preview
+  paleo_workflow_capability paleo_workflow_seismic paleo_workflow_project paleo_workflow_mapping paleo_workflow_ops)
 
 # PR-3.2：按功能域拆出的主窗适配器与独立面板子模块（由 paleo_shell 聚合，解耦核心壳依赖）
 add_library(paleo_ui_shell_agent_obj OBJECT
@@ -198,7 +200,7 @@ add_library(paleo_app_obj OBJECT src/app/appcontext.cpp src/app/appcontext_facto
 # appcontext_layers：图层刷新簇析出（core-deepening A-R2）；onnxwiring：模型注册表装配（方向83 装配根瘦身）
 target_sources(paleo_app_obj PRIVATE src/app/appcontext_layers.cpp src/app/onnxwiring.cpp src/app/portableenvironment.cpp src/app/pluginhostwiring.h src/app/pluginhostwiring.cpp)
 target_include_directories(paleo_app_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_app_obj PUBLIC paleo_ui_shell_obj paleo_ui_docking paleo_workflow_capability paleo_workflow_python paleo_workflow_tile paleo_workflow_unitonnx paleo_workflow_results paleo_services_query paleo_services_fusion paleo_services_pythonanalysis paleo_services_pythonruntime paleo_services_capability paleo_services_toolresults paleo_qgis_map paleo_linkage
+target_link_libraries(paleo_app_obj PUBLIC paleo_ui_shell_obj paleo_ui_docking paleo_ui_ai paleo_ui_wellcomposite paleo_workflow_capability paleo_workflow_python paleo_workflow_tile paleo_workflow_unitonnx paleo_workflow_results paleo_services_query paleo_services_fusion paleo_services_pythonanalysis paleo_services_pythonruntime paleo_services_capability paleo_services_toolresults paleo_qgis_map paleo_linkage
   paleo_io paleo_store paleo_domain paleo_ai)
 
 # ---- 兼容伞：旧链接方零改动，实际分派各模块 ----

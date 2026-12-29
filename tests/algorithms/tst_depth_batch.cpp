@@ -3,6 +3,7 @@
 #include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/depthbatch.h"
+#include "algorithms/velocitymodel.h"
 
 #include <cmath>
 #include <limits>

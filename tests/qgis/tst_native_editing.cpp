@@ -434,7 +434,7 @@ private slots:
 
   void trimExtendLine()
   {
-    QSKIP("trim/extend cannot be driven by synthetic events: QgsMapToolTrimExtendFeature hard-codes snapToMap(..., relaxed=true), and relaxed snapping never matches in this harness (async QgsPointLocatorInitTask completion never reaches the locator even after seconds of event pumping; non-relaxed snapping on the same coordinates matches fine). Upstream limitation, not a shim defect.");
+    QSKIP("[known] trim/extend cannot be driven by synthetic events: QgsMapToolTrimExtendFeature hard-codes snapToMap(..., relaxed=true), and relaxed snapping never matches in this harness (async QgsPointLocatorInitTask completion never reaches the locator even after seconds of event pumping; non-relaxed snapping on the same coordinates matches fine). Upstream limitation, not a shim defect.");
     Fixture fx;
     auto *line = memLayer(QStringLiteral("LineString"), QStringLiteral("line"));
     seedFeature(line, QStringLiteral("LineString(20 30, 20 70)"));

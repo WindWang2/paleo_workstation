@@ -51,7 +51,7 @@ tests/ui/tst_propmodelpanel.cpp:3444b49dbc5439e4:4
 tests/tst_propmodelperf.cpp:acc43d561c0a6b0b:2
 tests/tst_pythonconsole.cpp:8b402283ea6225cb:1
 tests/services/tst_pythondelivery.cpp:190006bab4fbac08:1
-tests/workflow/tst_pythonenv.cpp:d435e63ea3d93cd4:3
+tests/workflow/tst_pythonenv.cpp:ad41b22074c8a185:3
 tests/services/tst_pythonrepl.cpp:670067172daddd45:4
 tests/tst_scriptrunner.cpp:df37c2b3c463d776:4
 tests/domain/tst_sectionhorizons.cpp:b4ba75f7ba59d464:1

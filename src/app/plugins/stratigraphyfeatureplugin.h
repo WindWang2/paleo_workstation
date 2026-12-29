@@ -47,7 +47,7 @@ private:
     QString busyWarningTitle() const override;
     QString busyWarningText() const override;
     bool hasUnsavedChanges() const override;
-    bool savePendingChanges(QString *error) override;
+    paleo::VoidResult savePendingChanges() override;
 
   private:
     QPointer<StratigraphyWorkflow> m_workflow;

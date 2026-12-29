@@ -40,7 +40,7 @@ add_library(paleo_ui_shell_host_obj OBJECT
   src/ui/host/paleoshellhostadapter.cpp
 )
 target_include_directories(paleo_ui_shell_host_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_ui_shell_host_obj PUBLIC paleo_ui_shell_obj paleo_ui_docking paleo_ui_host paleo_workflow_ops)
+target_link_libraries(paleo_ui_shell_host_obj PUBLIC paleo_ui_shell_obj paleo_ui_docking paleo_ui_host paleo_workflow_ops paleo_workflow_capability)
 target_link_libraries(paleo_ui INTERFACE paleo_ui_shell_host)
 
 target_sources(paleo_app_obj PRIVATE

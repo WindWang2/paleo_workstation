@@ -15,6 +15,7 @@
 //   5. 结果报告：ExportJobResult 带稳定错误码、可读说明与写入字节数。
 
 #include "../domain/paleoexport.h"
+#include "../domain/result.h"
 
 #include <QByteArray>
 #include <QString>
@@ -65,7 +66,7 @@ class PALEO_RUNTIME_HOST_EXPORT ExportJobPipeline
     /// 由调用方把成果写到管线给出的同目录临时路径（图片 / PDF / SVG 等
     /// 自带写文件 API 的场景），成功后由管线原子替换到目标路径。
     /// writer 返回 false 或抛错语义之外的失败时，目标保持原样。
-    using StagedWriter = std::function<bool( const QString &stagingPath, QString *error )>;
+    using StagedWriter = std::function<paleo::VoidResult( const QString &stagingPath )>;
     static ExportJobResult writeStaged( const QString &path, const StagedWriter &writer,
                                         const ExportJobOptions &options = {} );
 };

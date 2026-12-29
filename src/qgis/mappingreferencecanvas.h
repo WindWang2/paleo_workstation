@@ -11,7 +11,7 @@ class MapCanvasLink;
 // 编图参考图只使用独立图层；范围/光标连接不会接管主图的编辑工具。
 // 同时实现 qgis/referenceview.h 的视图侧接口：面板只依赖该接口，避免
 // 视图层为构造控件直接 include 本头（传递引入 QtWidgets 的可见债）。
-class PALEO_DATA_GIS_EXPORT MappingReferenceCanvas : public PreviewMapCanvas, public ReferenceView
+class PALEO_DATA_GIS_GUI_EXPORT MappingReferenceCanvas : public PreviewMapCanvas, public ReferenceView
 {
   Q_OBJECT
 public:

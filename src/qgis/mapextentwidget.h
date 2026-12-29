@@ -25,7 +25,7 @@ struct PaleoMapExtent
 
 class QWidget;
 
-class PALEO_DATA_GIS_EXPORT PaleoMapExtentWidget : public QObject
+class PALEO_DATA_GIS_GUI_EXPORT PaleoMapExtentWidget : public QObject
 {
   Q_OBJECT
 public:

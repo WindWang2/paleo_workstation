@@ -5,6 +5,7 @@
 // 原先文件菜单经 findChild<QPushButton>()->click() 转调起始页/数据页按钮，现在
 // 两个入口调同一条命令（处理器即原按钮的实现）。
 #include "paleomainwindow.h"
+#include "qgis/onlinebasemap_canvas.h"
 #include "paleomainwindow_impl.h"
 
 #include "commandactionbinder.h"

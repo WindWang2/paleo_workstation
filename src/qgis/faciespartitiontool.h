@@ -9,7 +9,7 @@ class QgsRubberBand;
 class QgsVectorLayer;
 class QgsAdvancedDigitizingDockWidget;
 // Native capture supplies snapping, CAD and layer-CRS geometry. No raster math.
-class PALEO_DATA_GIS_EXPORT FaciesPartitionTool final : public QgsMapToolCapture {
+class PALEO_DATA_GIS_GUI_EXPORT FaciesPartitionTool final : public QgsMapToolCapture {
   Q_OBJECT
 public:
   enum Operation { Split, Paint };

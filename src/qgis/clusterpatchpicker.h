@@ -12,7 +12,7 @@ class QgsRubberBand;
 class QgsVectorLayer;
 
 // Inspect only native pan-tool clicks; editing, wheel zoom and dragging retain their normal routing.
-class PALEO_DATA_GIS_EXPORT ClusterPatchPicker : public QObject {
+class PALEO_DATA_GIS_GUI_EXPORT ClusterPatchPicker : public QObject {
   Q_OBJECT
 public:
   explicit ClusterPatchPicker(QgsMapCanvas *canvas);

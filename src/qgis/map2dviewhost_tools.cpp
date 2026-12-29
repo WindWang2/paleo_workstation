@@ -5,6 +5,7 @@
 #include "previewidentify.h"
 #include "previewmaptools.h"
 #include "projectmapreference.h"
+#include "projectmapreference_canvas.h"
 #include "qgisnativelayerops.h"
 #include "qgisprojectservice.h"
 

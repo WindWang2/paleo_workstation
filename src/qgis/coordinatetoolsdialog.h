@@ -17,7 +17,7 @@ class QgsMapCanvas;
 
 class QDialog;
 
-class PALEO_DATA_GIS_EXPORT PaleoCoordinateToolsDialog : public QObject
+class PALEO_DATA_GIS_GUI_EXPORT PaleoCoordinateToolsDialog : public QObject
 {
   Q_OBJECT
 public:

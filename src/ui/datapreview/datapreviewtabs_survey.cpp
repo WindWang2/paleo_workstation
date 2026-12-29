@@ -1,6 +1,7 @@
 // 层：视图
 // token 例外：DESIGN 数据符号例外：QGIS 测区轮廓与透明填充，不改变地图符号色。（tools/ui-token-exceptions.json 精确计数）。
 #include "datapreviewtabs.h"
+#include "qgis/projectmapreference_canvas.h"
 #include "projectstatisticspage.h"
 
 #include <QTabWidget>

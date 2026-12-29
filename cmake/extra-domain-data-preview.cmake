@@ -390,6 +390,8 @@ add_paleo_test_batch(tst_catalog_store_batch
 # QGIS 坐标输入、格式、转换与原生范围控件。
 target_sources(paleo_qgis_map_obj PRIVATE
   src/qgis/coordinateformat.cpp
+)
+target_sources(paleo_qgis_gui_obj PRIVATE
   src/qgis/crsselector.cpp
   src/qgis/coordinateeditor.cpp
   src/qgis/coordinatetoolsdialog.cpp

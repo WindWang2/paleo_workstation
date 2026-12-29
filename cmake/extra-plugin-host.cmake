@@ -150,6 +150,7 @@ paleo_add_feature_plugin(paleo_plugin_seismic
     paleo_ui_host
     paleo_services_host
     paleo_data_gis
+    paleo_data_gis_gui
     paleo_ui_kit
     paleo_store
     paleo_runtime_host

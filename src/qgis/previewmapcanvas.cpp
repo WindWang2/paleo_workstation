@@ -5,8 +5,10 @@
 #include "coordinatemaptool.h"
 #include "crsselector.h"
 #include "projectmapreference.h"
+#include "projectmapreference_canvas.h"
 #include "mappingartifactwriter.h"
 #include "onlinebasemap.h"
+#include "onlinebasemap_canvas.h"
 
 #include "../catalog/datacatalog.h" // localGridCrsWkt（datum-free 工程网格）
 

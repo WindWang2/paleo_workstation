@@ -171,7 +171,6 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/paleomapfacies.cpp
   src/qgis/provisionalvector.cpp
   src/qgis/paleomapsource.cpp
-  src/qgis/wellpointnavigation.cpp
   src/qgis/mappingartifactwriter.cpp
   src/qgis/seismicwellcalibration.cpp
   src/qgis/factorwellcoordinates.cpp
@@ -182,7 +181,6 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/qgisprojectservice_map.cpp
   src/qgis/projectmapreference.cpp
   src/qgis/onlinebasemap.cpp
-  src/qgis/basemaplayer.cpp
   src/qgis/qgislayerservice.cpp
   src/qgis/layerassetlink.cpp
   src/qgis/layerassetlink.h
@@ -198,14 +196,10 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/faciespartitionvalidation.h
   src/qgis/mappingfeatureidentity.h
   src/qgis/qgislayerservice_presentation.cpp
-  src/qgis/qgiscanvascontroller.cpp
-  src/qgis/qgiscanvasnavigation.cpp
-  src/qgis/qgiscanvasnavigation.h
   src/qgis/qgisprocessingservice.cpp
   src/qgis/qgisstyleservice.cpp
   src/qgis/seismicclusterstyle.cpp
   src/qgis/seismicclusterpatches.cpp
-  src/qgis/clusterpatchpicker.cpp
   src/qgis/seismicpatchassignment.cpp
   src/qgis/geopatterns.cpp                           # 方向31：地质符号语义注册表（花纹/线型词表 + 符号构造）
   src/qgis/semanticlegend.cpp                        # 方向31：语义图例自动生成（渲染器类目→swatch+词面，增删/renderer 联动）
@@ -216,6 +210,52 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/qgislayerprofile.cpp                     # 页面档案：QgsMapThemeCollection 封装 + 组档案表
   src/qgis/qgislabelzorder.cpp                      # 标注随图层 z 序：给每层钉 rendering/labelsWithLayer（vendored QGIS 补丁）
   src/qgis/qgislayerorganizer.cpp                   # 图层树布局器：00_Data 置顶共享 + 层位组 + 组秩归位
+  src/qgis/wktlineparts.cpp
+  src/qgis/wktlineparts.h
+  src/qgis/facieslayerops.cpp
+  src/qgis/facieslayerops.h
+  src/qgis/workflowlayerops.cpp
+  src/qgis/workflowlayerops.h
+  src/qgis/mappingjobops.cpp
+  src/qgis/mappingjobops.h
+  src/qgis/constraintdataops.cpp
+  src/qgis/constraintdataops.h
+  src/qgis/mappingimpactops.cpp
+  src/qgis/mappingimpactops.h
+  src/qgis/compositionlayerops.cpp
+  src/qgis/compositionlayerops.h
+  src/qgis/factorjobops.cpp
+  src/qgis/factorjobops.h
+  src/qgis/geostatjobops.cpp
+  src/qgis/geostatjobops.h
+  src/qgis/mappinglocalgrid.cpp
+  src/qgis/mappinglocalgrid.h
+  src/qgis/projectscope.cpp                        # 工程级 UI 状态作用域键（视图层不直连 qgsproject.h）
+  src/qgis/previewrasteranalysis.cpp                # P2 D2.2/D5.x 预览栅格分析（统计/拉伸/直方图/剖面/极值）
+  src/qgis/previewidentify.cpp                      # P2 D7 identify 查询核心（空间索引缓存+栅格插值）
+  src/qgis/previewrendercache.cpp                   # P2 D6.2/D6.6 渲染结果缓存（内存 LRU + QTemporaryDir PNG）
+  src/qgis/wellattributestore.cpp
+  src/qgis/geostatrasterio.cpp                      # algo-atom P2：geostat 适配器 CRS 句柄 + Float32 写口
+  src/qgis/commandlocatorentry.h
+  src/qgis/layervocabulary.h
+  src/qgis/mappingreferenceloader.h
+  src/qgis/qgisdeferreddelete.h
+  src/qgis/referenceview.h
+)
+target_link_libraries(paleo_qgis_map_obj PUBLIC paleo_deps paleo_store paleo_algorithms paleo_algorithms_qgs paleo_io paleo_services_runtime)
+# qgis_core 的 qgsapplication.h 继承 QApplication（Qt6::Widgets），但无 qgis_gui；
+# 仅 qgisruntime/qgisprocessingservice/frozenconstraintidw 三个 .cpp 需该头文件，保持 PRIVATE 不外泄。
+target_link_libraries(paleo_qgis_map_obj PRIVATE Qt6::Widgets)
+
+# PR-1.3：GUI-dependent QGIS wrappers (canvas, map tools, dialogs, live styling).
+add_library(paleo_qgis_gui INTERFACE)
+add_library(paleo_qgis_gui_obj OBJECT
+  src/qgis/wellpointnavigation.cpp
+  src/qgis/basemaplayer.cpp
+  src/qgis/qgiscanvascontroller.cpp
+  src/qgis/qgiscanvasnavigation.cpp
+  src/qgis/qgiscanvasnavigation.h
+  src/qgis/clusterpatchpicker.cpp
   src/qgis/qgisauxiliarylayerhelper.cpp             # 图层控制栏与统一辅助/参考图层引入封装
   src/qgis/qgisauxiliarylayerhelper_paleomap.cpp    # 古地理图可编辑矢量层定位/解锁封装
   src/qgis/qgisauxiliarylayerhelper.h
@@ -230,34 +270,8 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/map2dviewhost_layertree.cpp
   src/qgis/map2dviewhost_tools.cpp
   src/qgis/map2dviewhost.h
-  src/qgis/wktlineparts.cpp
-  src/qgis/wktlineparts.h
-  src/qgis/facieslayerops.cpp
-  src/qgis/facieslayerops.h
-  src/qgis/workflowlayerops.cpp
-  src/qgis/workflowlayerops.h
-  src/qgis/mappingjobops.cpp
-  src/qgis/mappingjobops.h
   src/qgis/faciesanalysisops.cpp
   src/qgis/faciesanalysisops.h
-  src/qgis/constraintdataops.cpp
-  src/qgis/constraintdataops.h
-  src/qgis/mapversionlayerops.cpp
-  src/qgis/mapversionlayerops.h
-  src/qgis/mappingimpactops.cpp
-  src/qgis/mappingimpactops.h
-  src/qgis/mappingeditops.cpp
-  src/qgis/mappingeditops.h
-  src/qgis/compositionlayerops.cpp
-  src/qgis/compositionlayerops.h
-  src/qgis/factorjobops.cpp
-  src/qgis/factorjobops.h
-  src/qgis/geostatjobops.cpp
-  src/qgis/geostatjobops.h
-  src/qgis/constraintlayerops.cpp
-  src/qgis/constraintlayerops.h
-  src/qgis/sourcesinkfeatureeditutils.cpp
-  src/qgis/sourcesinkfeatureeditutils.h
   src/qgis/sourcesinklayerops.cpp
   src/qgis/sourcesinklayerops.h
   src/qgis/sourcesinkrotationedit.cpp
@@ -266,10 +280,6 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/sourcesinknativesession.h
   src/qgis/sourcesinkfaciesimport.cpp
   src/qgis/sourcesinkfaciesimport.h
-  src/qgis/mappinglocalgrid.cpp
-  src/qgis/mappinglocalgrid.h
-  src/qgis/mappingstyleops.cpp
-  src/qgis/mappingstyleops.h
   src/qgis/mappingevidenceops.cpp
   src/qgis/mappingevidenceops.h
   src/qgis/maplinkops.cpp
@@ -278,27 +288,35 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/qgisuiutils.h
   src/qgis/dashboardsurveymap.cpp                   # PW-004 看板工区地图 QGIS 面（自 ui 收口）
   src/qgis/mappingreferencecanvas.cpp
-  src/qgis/projectscope.cpp                        # 工程级 UI 状态作用域键（视图层不直连 qgsproject.h）
   src/qgis/previewmaptools.cpp                      # P2 D1.2 预览工具注册表（量测/identify/剖面线）
-  src/qgis/previewrasteranalysis.cpp                # P2 D2.2/D5.x 预览栅格分析（统计/拉伸/直方图/剖面/极值）
   src/qgis/identifytool.cpp                         # 主画布识别浏览（经 IdentifyPresenter 驱动视图弹层）
-  src/qgis/previewidentify.cpp                      # P2 D7 identify 查询核心（空间索引缓存+栅格插值）
-  src/qgis/previewrendercache.cpp                   # P2 D6.2/D6.6 渲染结果缓存（内存 LRU + QTemporaryDir PNG）
   src/qgis/seismicsectiontool.cpp
-  src/qgis/wellattributestore.cpp
   src/qgis/collapsiblegroup.cpp                     # 可折叠分组封装（ui 不直连 QgsCollapsibleGroupBox）
-  src/qgis/geostatrasterio.cpp                      # algo-atom P2：geostat 适配器 CRS 句柄 + Float32 写口
-  src/qgis/commandlocatorentry.h
-  src/qgis/layervocabulary.h
-  src/qgis/mappingreferenceloader.h
-  src/qgis/qgisdeferreddelete.h
-  src/qgis/referenceview.h
+  src/qgis/qgisruntime_gui.cpp
+  src/qgis/qgisruntime_gui.h
+  src/qgis/qgisprocessingdialog.cpp
+  src/qgis/qgisprocessingdialog.h
+  src/qgis/projectmapreference_canvas.cpp
+  src/qgis/projectmapreference_canvas.h
+  src/qgis/onlinebasemap_canvas.cpp
+  src/qgis/onlinebasemap_canvas.h
+  src/qgis/mapversionlayerops.cpp
+  src/qgis/mapversionlayerops.h
+  src/qgis/mappingeditops.cpp
+  src/qgis/mappingeditops.h
+  src/qgis/constraintlayerops.cpp
+  src/qgis/constraintlayerops.h
+  src/qgis/mappingstyleops.cpp
+  src/qgis/mappingstyleops.h
+  src/qgis/sourcesinkfeatureeditutils.cpp
+  src/qgis/sourcesinkfeatureeditutils.h
 )
-target_link_libraries(paleo_qgis_map_obj PUBLIC paleo_deps paleo_ui_deps paleo_store paleo_algorithms paleo_algorithms_qgs paleo_io paleo_services_runtime)
+target_include_directories(paleo_qgis_gui_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_qgis_gui_obj PUBLIC paleo_qgis_map_obj paleo_ui_deps)
 
 # P7：兼容旧链接名的 INTERFACE 伞
 add_library(paleo_qgis INTERFACE)
-target_link_libraries(paleo_qgis INTERFACE paleo_qgis_map) # #483 qgislayerservice→ErrorHub
+target_link_libraries(paleo_qgis INTERFACE paleo_qgis_map paleo_qgis_gui) # #483 qgislayerservice→ErrorHub
 if(WIN32)
   # #872 看门狗：EnumProcessModules/GetModuleInformation（PSAPI_VERSION=1 时不在 kernel32）。
   target_link_libraries(paleo_qgis_map_obj PRIVATE psapi)
@@ -321,7 +339,7 @@ target_include_directories(paleo_qgis_attribute_table_obj PUBLIC
   ${CMAKE_SOURCE_DIR}/vendor/qgis_attribute_table
   ${CMAKE_SOURCE_DIR}/src/qgis
   ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_qgis_attribute_table_obj PUBLIC paleo_qgis_map_obj paleo_qgis_edit_obj Qt6::Core5Compat)
+target_link_libraries(paleo_qgis_attribute_table_obj PUBLIC paleo_qgis_gui_obj paleo_qgis_edit_obj Qt6::Core5Compat)
 
 # QGIS 4.2.3 original vector editing tools (GPL-2.0-or-later), embedded through
 # the QgisApp shim in src/qgis/nativeeditinghost.cpp. App-only sources are
@@ -387,7 +405,7 @@ target_include_directories(paleo_qgis_editing_obj PUBLIC
   ${CMAKE_SOURCE_DIR}/vendor/qgis_editing/vertextool
   ${CMAKE_SOURCE_DIR}/src/qgis
   ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_qgis_editing_obj PUBLIC paleo_qgis_map_obj paleo_qgis_edit_obj paleo_qgis_attribute_table_obj Qt6::Core5Compat)
+target_link_libraries(paleo_qgis_editing_obj PUBLIC paleo_qgis_gui_obj paleo_qgis_edit_obj paleo_qgis_attribute_table_obj Qt6::Core5Compat)
 
 
 # #1027：纯格式解析/字节读写子库。这里不放 catalog/metadata 持久化、

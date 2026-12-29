@@ -820,7 +820,7 @@ target_sources(paleo_domain_obj PRIVATE src/domain/wellsection.cpp)
 # #1027：纯表格式解析，编入可独立链接的 paleo_io_parse。
 target_sources(paleo_io_parse_obj PRIVATE src/io/cuttingsdoc.h src/io/cuttingsdoc.cpp)
 target_sources(paleo_store_obj PRIVATE src/metadata/wellsectionstore.cpp)
-target_sources(paleo_qgis_map_obj PRIVATE src/qgis/wellsectionmapband.cpp)
+target_sources(paleo_qgis_gui_obj PRIVATE src/qgis/wellsectionmapband.cpp)
 target_link_libraries(paleo_store_obj PUBLIC paleo_domain)
 # 方向 98 ⑤：wellsectionscene 按域分 TU（columns/images/seismicgap/faults，
 # 共享 internal.h——零改动拆分）。

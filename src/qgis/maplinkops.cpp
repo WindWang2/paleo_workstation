@@ -3,6 +3,7 @@
 
 #include "catalog/datacatalog.h"
 #include "projectmapreference.h"
+#include "projectmapreference_canvas.h"
 
 #include <QColor>
 #include <QHash>

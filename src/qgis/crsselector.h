@@ -16,7 +16,7 @@ QString crsDefinition(const QgsCoordinateReferenceSystem &crs);
 
 class QWidget;
 
-class PALEO_DATA_GIS_EXPORT PaleoCrsSelector : public QObject
+class PALEO_DATA_GIS_GUI_EXPORT PaleoCrsSelector : public QObject
 {
   Q_OBJECT
 public:

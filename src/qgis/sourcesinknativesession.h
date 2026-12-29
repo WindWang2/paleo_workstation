@@ -19,7 +19,7 @@ namespace SourceSink
 // 所有增删改与方位旋转均写入原生编辑缓冲（1 操作 = 1 原生撤销步），零图层销毁重载。
 // 源汇图层改为首次写入时才进入编辑（经 QgisEditingService 登记，工具条可无缝接管）。
 // 对外头文件不暴露任何 Qgs* / Qgis:: / QtWidgets 符号。
-class PALEO_DATA_GIS_EXPORT SourceSinkNativeSession : public QObject
+class PALEO_DATA_GIS_GUI_EXPORT SourceSinkNativeSession : public QObject
 {
   Q_OBJECT
 public:

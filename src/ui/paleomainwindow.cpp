@@ -71,7 +71,7 @@
 #include "host/shellhookregistry.h"
 #include "domain/seismic/sgyvolume.h"
 #include "metadata/paleoprojectstore.h"
-#include "qgis/projectmapreference.h" // restoreCanvasExtent 的跨 CRS 范围换算
+#include "qgis/projectmapreference_canvas.h" // restoreCanvasExtent 的跨 CRS 范围换算
 
 #include <qgis.h> // Qgis::MapToolUnit / MessageLevel
 #include <qgscoordinatereferencesystem.h>

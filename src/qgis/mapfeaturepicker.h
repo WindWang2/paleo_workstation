@@ -15,7 +15,7 @@ class QgsVectorLayer;
 class QMenu;
 
 // Point picking and delete share the same map-space search and preview.
-class PALEO_DATA_GIS_EXPORT MapFeaturePicker : public QObject {
+class PALEO_DATA_GIS_GUI_EXPORT MapFeaturePicker : public QObject {
   Q_OBJECT
 public:
   static QgsMapTool *createSelectionTool(QgsMapCanvas *canvas);

@@ -469,7 +469,7 @@ target_include_directories(paleo_qgis_edit_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_qgis_edit_obj
   PUBLIC
-    paleo_qgis_map_obj
+    paleo_qgis_gui_obj
     paleo_store
     paleo_domain
     Qt6::Core
@@ -508,7 +508,7 @@ target_include_directories(paleo_qgis_layout_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_qgis_layout_obj
   PUBLIC
-    paleo_qgis_map_obj
+    paleo_qgis_gui_obj
     paleo_store
     paleo_io
     Qt6::Core
@@ -674,7 +674,7 @@ endforeach()
 target_sources(paleo_algo_well_obj PRIVATE src/algorithms/cluster/cluster.cpp)
 target_sources(paleo_services_core_obj PRIVATE src/services/crossplotsamples.cpp)
 # tst_crossplot_samples 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
-target_sources(paleo_qgis_map_obj PRIVATE src/qgis/crossplotmaplink.cpp)
+target_sources(paleo_qgis_gui_obj PRIVATE src/qgis/crossplotmaplink.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/crossplotcontroller.cpp)
 set_tests_properties(tst_crossplot_perf PROPERTIES RUN_SERIAL TRUE)
 add_paleo_test(tst_crossplot_controller LIBS paleo_app MODULE app)
@@ -805,7 +805,13 @@ add_paleo_test(tst_idw_hullclip_perf LIBS paleo_algorithms paleo_algorithms_qgs 
 # cmake/extra-mapping.cmake — wave/mapping-editing 新增源文件/测试挂载点
 #（CMakeLists.txt 模块表禁改，见 cmake/README.md）。
 
-target_sources(paleo_qgis_map_obj PRIVATE src/qgis/topologicalindex.cpp src/qgis/mapfeaturepicker.cpp src/qgis/mapfeatureselection.cpp)
+target_sources(paleo_qgis_map_obj PRIVATE
+  src/qgis/topologicalindex.cpp
+)
+target_sources(paleo_qgis_gui_obj PRIVATE
+  src/qgis/mapfeaturepicker.cpp
+  src/qgis/mapfeatureselection.cpp
+)
 
 add_paleo_test(tst_mapping_async_explanation LIBS paleo_ai paleo_domain paleo_qgis_edit paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_mapping paleo_workflow_aichat paleo_workflow_mapping paleo_workflow Qt6::Network MODULE ai)
 
@@ -825,7 +831,17 @@ target_sources(paleo_qgis_layout_obj PRIVATE
 # ==== merged from cmake/extra-prediction-facies.cmake ====
 # Prediction facies domain, bundled geological library and review panel.
 target_sources(paleo_domain_obj PRIVATE src/domain/faciestaxonomy.cpp src/domain/faciescatalog.cpp src/domain/facieshierarchy.cpp src/domain/paleomapfacies.cpp src/domain/faciesconsistency.cpp src/domain/predictionevidence.cpp src/domain/interpretationevidence.cpp src/domain/receiptsemantics.cpp src/domain/evidenceconflict.cpp)  # paleomapfacies：现有古地理图微相补齐三级归属；faciesconsistency：facies-ux 4；receiptsemantics：G10b 跨算法统一回执；evidenceconflict：G06 多源冲突聚合
-target_sources(paleo_qgis_map_obj PRIVATE src/qgis/faciesmaplegend.cpp src/qgis/facieshierarchyrenderer.cpp src/qgis/mapcanvaslink.cpp src/qgis/draftautosave.cpp src/qgis/mappingfeatureidentity.cpp src/qgis/evidencemapadapter.cpp src/qgis/composeattribution.cpp)  # draftautosave：facies-ux 4；composeattribution：图斑级编图归因重放
+target_sources(paleo_qgis_map_obj PRIVATE
+  src/qgis/faciesmaplegend.cpp
+  src/qgis/facieshierarchyrenderer.cpp
+  src/qgis/draftautosave.cpp
+  src/qgis/mappingfeatureidentity.cpp
+  src/qgis/composeattribution.cpp
+)
+target_sources(paleo_qgis_gui_obj PRIVATE
+  src/qgis/mapcanvaslink.cpp
+  src/qgis/evidencemapadapter.cpp
+)
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_store_obj PRIVATE src/metadata/mapsnapshot.cpp src/metadata/mapsnapshot.h)
 target_sources(paleo_store_obj PRIVATE src/metadata/editsavejournal.cpp)

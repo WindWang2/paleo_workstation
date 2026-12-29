@@ -17,6 +17,7 @@
 #include <qgsprocessingprovider.h>
 #include <qgsprocessingregistry.h>
 
+#include "../src/qgis/qgisprocessingdialog.h"
 #include "../src/qgis/qgisprocessingservice.h"
 
 class StoppableTestAlgorithm : public QgsProcessingAlgorithm
@@ -150,14 +151,13 @@ private slots:
   {
     QgisProcessingService svc(nullptr); // ctor registers PaleoProvider
 
-    QString error;
-    QVERIFY2(svc.showAlgorithmDialog(
+    const auto res = paleo::processing_gui::showAlgorithmDialog(&svc,
                  QStringLiteral("paleo:paleo_constraint_idw"),
                  QVariantMap{{QStringLiteral("CELL_SIZE"), 2.5}},
-                 nullptr, &error),
-             qPrintable(error));
+                 nullptr);
+    QVERIFY2(res, qPrintable(res.message()));
 
-    QWidget *w = svc.lastAlgorithmDialog();
+    QWidget *w = paleo::processing_gui::lastAlgorithmDialog(&svc);
     QVERIFY(w);
     auto *algWidget = qobject_cast<QgsProcessingAlgorithmWidgetBase *>(w);
     QVERIFY(algWidget);
@@ -196,12 +196,11 @@ private slots:
   {
     QgisProcessingService svc(nullptr);
 
-    QString error;
-    QVERIFY2(svc.showAlgorithmDialog(
+    const auto res = paleo::processing_gui::showAlgorithmDialog(&svc,
                  QStringLiteral("paleo:paleo_geological_smoothing"),
-                 QVariantMap{{QStringLiteral("PASSES"), 2}}, nullptr, &error),
-             qPrintable(error));
-    auto *w = svc.lastAlgorithmDialog();
+                 QVariantMap{{QStringLiteral("PASSES"), 2}}, nullptr);
+    QVERIFY2(res, qPrintable(res.message()));
+    auto *w = paleo::processing_gui::lastAlgorithmDialog(&svc);
     QVERIFY(w);
     auto *algWidget = qobject_cast<QgsProcessingAlgorithmWidgetBase *>(w);
     QVERIFY(algWidget->algorithm());
@@ -222,33 +221,32 @@ private slots:
   {
     QgisProcessingService svc(nullptr);
 
-    QString error;
-    QVERIFY(!svc.showAlgorithmDialog(QStringLiteral("paleo:does_not_exist"),
-                                     QVariantMap(), nullptr, &error));
-    QVERIFY(!error.isEmpty());
-    QVERIFY(error.contains(QStringLiteral("paleo:does_not_exist")));
-    QVERIFY(svc.lastAlgorithmDialog() == nullptr);
+    const auto res = paleo::processing_gui::showAlgorithmDialog(&svc, QStringLiteral("paleo:does_not_exist"),
+                                     QVariantMap(), nullptr);
+    QVERIFY(!res);
+    QVERIFY(!res.message().isEmpty());
+    QVERIFY(res.message().contains(QStringLiteral("paleo:does_not_exist")));
+    QVERIFY(paleo::processing_gui::lastAlgorithmDialog(&svc) == nullptr);
   }
 
   void nonPaleoAlgorithmFails()
   {
     QgisProcessingService svc(nullptr);
-    QString error;
-    QVERIFY(!svc.showAlgorithmDialog(QStringLiteral("qgis:buffer"), QVariantMap(),
-                                     nullptr, &error));
-    QVERIFY(!error.isEmpty());
+    const auto res = paleo::processing_gui::showAlgorithmDialog(&svc, QStringLiteral("qgis:buffer"), QVariantMap(),
+                                     nullptr);
+    QVERIFY(!res);
+    QVERIFY(!res.message().isEmpty());
   }
 
   void closeEventCancelsRunningAlgorithmGracefully()
   {
     QgisProcessingService svc(nullptr);
-    QString error;
-    QVERIFY2(svc.showAlgorithmDialog(
+    const auto res = paleo::processing_gui::showAlgorithmDialog(&svc,
                  QStringLiteral("paleotest:stoppable_test"),
-                 QVariantMap(), nullptr, &error),
-             qPrintable(error));
+                 QVariantMap(), nullptr);
+    QVERIFY2(res, qPrintable(res.message()));
 
-    QWidget *w = svc.lastAlgorithmDialog();
+    QWidget *w = paleo::processing_gui::lastAlgorithmDialog(&svc);
     QVERIFY(w);
     auto *algWidget = qobject_cast<QgsProcessingAlgorithmWidgetBase *>(w);
     QVERIFY(algWidget);
@@ -281,11 +279,11 @@ private slots:
   void widgetDestructionDuringActiveExecutionDoesNotCrashOrUaf()
   {
     QgisProcessingService svc(nullptr);
-    QString error;
-    QWidget *w = svc.createAlgorithmDialog(
+    const auto res = paleo::processing_gui::createAlgorithmDialog(&svc,
         QStringLiteral("paleotest:stoppable_test"),
-        QVariantMap(), nullptr, &error);
-    QVERIFY2(w, qPrintable(error));
+        QVariantMap(), nullptr);
+    QVERIFY2(res, qPrintable(res.message()));
+    QWidget *w = res.value();
 
     auto *algWidget = qobject_cast<QgsProcessingAlgorithmWidgetBase *>(w);
     QVERIFY(algWidget);
@@ -319,11 +317,11 @@ private slots:
   void adversarialPersistentWorkerDestructionSafety()
   {
     QgisProcessingService svc(nullptr);
-    QString error;
-    QWidget *w = svc.createAlgorithmDialog(
+    const auto res = paleo::processing_gui::createAlgorithmDialog(&svc,
         QStringLiteral("paleotest:persistent_worker"),
-        QVariantMap(), nullptr, &error);
-    QVERIFY2(w, qPrintable(error));
+        QVariantMap(), nullptr);
+    QVERIFY2(res, qPrintable(res.message()));
+    QWidget *w = res.value();
 
     auto *algWidget = qobject_cast<QgsProcessingAlgorithmWidgetBase *>(w);
     QVERIFY(algWidget);
@@ -364,10 +362,11 @@ private slots:
 
     for (int iter = 0; iter < 5; ++iter)
     {
-      QWidget *w = svc.createAlgorithmDialog(
+      const auto res = paleo::processing_gui::createAlgorithmDialog(&svc,
           QStringLiteral("paleotest:stoppable_test"),
-          QVariantMap(), nullptr, &error);
-      QVERIFY2(w, qPrintable(error));
+          QVariantMap(), nullptr);
+      QVERIFY2(res, qPrintable(res.message()));
+      QWidget *w = res.value();
 
       auto *algWidget = qobject_cast<QgsProcessingAlgorithmWidgetBase *>(w);
       QVERIFY(algWidget);
@@ -395,11 +394,11 @@ private slots:
   void widgetDestructionDisconnectsTaskSignalsCleanly()
   {
     QgisProcessingService svc(nullptr);
-    QString error;
-    QWidget *w = svc.createAlgorithmDialog(
+    const auto res = paleo::processing_gui::createAlgorithmDialog(&svc,
         QStringLiteral("paleotest:persistent_worker"),
-        QVariantMap(), nullptr, &error);
-    QVERIFY2(w, qPrintable(error));
+        QVariantMap(), nullptr);
+    QVERIFY2(res, qPrintable(res.message()));
+    QWidget *w = res.value();
 
     auto *algWidget = qobject_cast<QgsProcessingAlgorithmWidgetBase *>(w);
     QVERIFY(algWidget);

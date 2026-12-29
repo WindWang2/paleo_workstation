@@ -648,6 +648,8 @@ target_sources(paleo_workflow_seismic_obj PRIVATE
 target_sources(paleo_qgis_map_obj PRIVATE
   src/qgis/seismicsectiongispublisher.h
   src/qgis/seismicsectiongispublisher.cpp
+)
+target_sources(paleo_qgis_gui_obj PRIVATE
   src/qgis/seismicsectionmapoverlay.h
   src/qgis/seismicsectionmapoverlay.cpp
 )

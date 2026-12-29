@@ -18,7 +18,7 @@ class QgsVectorLayer;
 // so grouping is observed on the undo stack instead of wrapping writes:
 // commands ending inside the same event-loop turn form one gesture.
 // Replaces topologygesture (which stays untouched until callers migrate).
-class PALEO_DATA_GIS_EXPORT QgisEditGestureJournal : public QObject
+class PALEO_DATA_GIS_GUI_EXPORT QgisEditGestureJournal : public QObject
 {
   Q_OBJECT
 public:

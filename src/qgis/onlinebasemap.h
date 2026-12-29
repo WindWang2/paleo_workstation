@@ -7,7 +7,6 @@
 #include <functional>
 
 class QgsCoordinateReferenceSystem;
-class QgsMapCanvas;
 class QgsProject;
 class QgsMapLayer;
 class QObject;
@@ -18,8 +17,6 @@ class QObject;
 // 墨卡托出图，只在工程有真实地理/投影坐标系时可叠加；工程坐标系（ENGCRS
 // 本地网格）上拒绝叠加，避免错位。
 namespace paleo::onlinebasemap {
-// 联网背景未完成时，QGIS 单独绘制可见矢量与原生标注，避免井点等待瓦片。
-void enableResponsiveForeground(QgsMapCanvas *canvas);
 struct Source {
   QString id;          // 稳定键（none/osm/esri_imagery/opentopomap/自定义）
   QString title;       // 显示名
@@ -36,11 +33,6 @@ QVector<Source> sources();
 Source sourceById(const QString &id);
 // 能否叠加在线底图；否时 reason 写明用户可读原因。
 bool canOverlay(const QgsCoordinateReferenceSystem &crs, QString *reason = nullptr);
-bool canOverlay(const QgsMapCanvas *canvas, QString *reason = nullptr);
-// 在线底图渲染失败（离线/被墙/超时）回调；timeoutMs 内画布仍未出完图也报超时。
-// 渲染在 QGIS 后台线程，界面不阻塞；回调只给用户可读提示；连接随 layer 销毁断开。
-void watchFailures(QgsMapCanvas *canvas, QgsMapLayer *layer, int timeoutMs,
-                   const std::function<void(const QString &)> &onFailure);
 QString xyzUri(const Source &source);
 // 建 XYZ 栅格层（customProperty paleoOnlineBasemap/paleoBasemapAttribution 已设）。
 QgsMapLayer *createLayer(const Source &source, QObject *parent = nullptr, QString *error = nullptr);

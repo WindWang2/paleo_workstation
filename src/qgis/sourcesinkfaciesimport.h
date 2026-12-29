@@ -14,7 +14,7 @@ class QgisCanvasController;
 namespace SourceSink
 {
 
-struct PALEO_DATA_GIS_EXPORT SelectedFaciesSinkSeed
+struct PALEO_DATA_GIS_GUI_EXPORT SelectedFaciesSinkSeed
 {
   QVector<SinkPolygonPart> parts;
   QString name;
@@ -25,7 +25,7 @@ struct PALEO_DATA_GIS_EXPORT SelectedFaciesSinkSeed
 
 // 从当前相面图层的选中要素提取汇，保留多部件与内环，坐标转到工程局部网格，
 // 名称取相名，并记录来源图件、版本、要素标识与相码。
-PALEO_DATA_GIS_EXPORT paleo::Result<QVector<SelectedFaciesSinkSeed>>
+PALEO_DATA_GIS_GUI_EXPORT paleo::Result<QVector<SelectedFaciesSinkSeed>>
 extractSinksFromSelectedFacies( QgisCanvasController *canvasCtl,
                                 const DataCatalog *catalog,
                                 const QString &projectDir,

@@ -19,7 +19,7 @@ class QgsProject;
 // 图层树控制栏与统一辅助/参考图层引入封装（无 qgs*.h 头文件泄露）。
 // 视图层可同时通过 QgsProject*/QgsMapCanvas*（LayerTreePanel / 单测）或
 // QgisProjectService*/QgisCanvasController*（对话框 / 主窗，保持零 Qgs* 符号）调用。
-class PALEO_DATA_GIS_EXPORT QgisAuxiliaryLayerHelper
+class PALEO_DATA_GIS_GUI_EXPORT QgisAuxiliaryLayerHelper
 {
   public:
     struct LayerControlState

@@ -16,12 +16,9 @@ class QgsProcessingContext;
 class QgsProcessingFeedback;
 class QgsProcessingAlgorithm;
 class PaleoProjectStore;
-// 方向 59：QWidget 只以指针/返回值出现——前向声明即可，include <QWidget>
-// 会把 QtWidgets 传递灌进 11 个直接消费本头的 workflow TU（--transitive
-// 黄牌实测）。成员 QPointer<QWidget> 与出参定义都在 .cpp 侧补全。
-class QWidget;
 
-// qgis/ — QgisProcessingService runs QgsProcessingAlgorithms.
+// qgis/ — QgisProcessingService runs QgsProcessingAlgorithms (headless core).
+// Interactive QGIS 4.2 algorithm dialogs live in qgisprocessingdialog.h.
 // §41.2 contract: algorithm outputs go to a TEMP destination; on success the
 // result is merged/committed through PaleoProjectStore (temp-then-merge,
 // never direct-to-gpkg inside task code).
@@ -34,6 +31,8 @@ class PALEO_DATA_GIS_EXPORT QgisProcessingService : public QObject
     // Algorithm dialogs and output layers enumerate this project. Null falls
     // back to QgsProject::instance() for tests that use the singleton.
     void setProject(QgsProject *project);
+    QgsProject *project() const;
+    const QgsProcessingAlgorithm *findAlgorithm(const QString &algorithmId) const;
 
     // 任务线程可在计算过程中请求取消，并把 0–100 的进度送回界面。
     struct ProcessingHooks
@@ -59,37 +58,6 @@ class PALEO_DATA_GIS_EXPORT QgisProcessingService : public QObject
     QStringList algorithmIds() const;
     bool algorithmRequiresParameter(const QString &algorithmId, const QString &name) const;
 
-    // ---- Native Processing algorithm dialog (QGIS 4.2 widget-based API) ----
-    //
-    // QGIS 4.2 replaced the old QgsProcessingAlgorithmDialogBase with
-    // QgsProcessingAlgorithmWidgetBase — a widget hosted in a top-level dialog
-    // (or dock) by QgsDockableWidgetHelper. We create it with
-    // WidgetFlag::NoDocking so it always opens as a standalone dialog, which is
-    // also what makes it usable in offscreen tests.
-    //
-    // Creates the native algorithm-configuration widget for a registered
-    // algorithm id (e.g. "paleo:paleo_constraint_idw"), populating the
-    // parameter panel built from QgsGui::processingGuiRegistry() wrappers and
-    // applying presetParams. \a parent is used to locate a host QMainWindow
-    // (may be nullptr — the dialog is then a free top-level window).
-    // Returns nullptr and fills \a error when the algorithm id is unknown.
-    // The caller owns the returned widget (it is also reachable via
-    // lastAlgorithmDialog() until destroyed).
-    QWidget *createAlgorithmDialog(const QString &algId, const QVariantMap &presetParams,
-                                   QWidget *parent, QString *error = nullptr);
-
-    // Creates the algorithm widget and shows it as a non-blocking top-level
-    // dialog (QgsProcessingAlgorithmWidgetBase::showWidget(); no exec() loop,
-    // so this is safe to call under QT_QPA_PLATFORM=offscreen).
-    bool showAlgorithmDialog(const QString &algId, const QVariantMap &presetParams,
-                             QWidget *parent, QString *error = nullptr);
-
-    // Last widget created by createAlgorithmDialog()/showAlgorithmDialog()
-    // (test hook; auto-nulls when the widget is destroyed).
-    // 定义在 .cpp（返回值经 QPointer 转换需 QWidget 完整类型——头文件只留
-    // 前向声明，消费 TU 不再被迫吃 QtWidgets）。
-    QWidget *lastAlgorithmDialog() const;
-
   private:
     // #779：processing registry 的读（algorithmById / algorithms）与写
     // （addProvider / addAlgorithm）没有内部锁，而 run() 会被 worker 线程调用
@@ -109,5 +77,4 @@ class PALEO_DATA_GIS_EXPORT QgisProcessingService : public QObject
     QMetaObject::Connection m_contextConnection;
     PaleoProjectStore *m_store;
     QPointer<QgsProject> m_project;
-    QPointer<QWidget> m_lastDialog;
 };

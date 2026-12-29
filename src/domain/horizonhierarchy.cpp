@@ -172,7 +172,7 @@ ParsedSecondaryName parseSecondaryHorizonName(const QString &name,
   if (out.rawName.isEmpty())
     return out;
   static const QRegularExpression re(
-      QStringLiteral(R"(^\(([^()\s-]+)-([^()\s-]+)\)(\d+)_charisma$)"),
+      QStringLiteral(R"(^\(([^()\s-]+)-([^()\s-]+)\)(\d+)(?:_charisma)?$)"),
       QRegularExpression::CaseInsensitiveOption);
   const auto m = re.match(out.rawName);
   if (!m.hasMatch())
@@ -199,6 +199,7 @@ HorizonLevel classifyHorizonLevel(const QString &name, const QString &sourcePath
     return HorizonLevel::Secondary;
   const QString normPath = sourcePathHint.toLower();
   if (normPath.contains(QStringLiteral("horizon_charisma")) ||
+      normPath.contains(QStringLiteral("horizon_custom")) ||
       name.trimmed().endsWith(QStringLiteral("_charisma"), Qt::CaseInsensitive))
     return HorizonLevel::Secondary;
   return HorizonLevel::Primary;

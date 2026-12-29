@@ -4,6 +4,27 @@
 #include "../../services/previewdoc.h"
 #include "../../catalog/datacatalog.h"
 #include "../../domain/mappinghorizons.h"
+#include "../../domain/stratigraphicunit.h"
+
+namespace {
+QString paleomapGroupLabel(const QVariantMap &extra) {
+  const QString explicitLabel = extra.value(QStringLiteral("unit_display_name")).toString().trimmed();
+  if (!explicitLabel.isEmpty())
+    return explicitLabel;
+  const auto unit = paleo::strat::fromMap(extra.value(QStringLiteral("unitSelection")).toMap());
+  if (unit.isValid())
+    return paleo::strat::unitDisplayPath(unit);
+  return extra.value(QStringLiteral("horizon")).toString();
+}
+QString paleomapLevelBadge(const QVariantMap &extra) {
+  const int lv = extra.value(QStringLiteral("strat_level")).toInt(0);
+  if (lv == 2) return DataListPanel::tr("[二级] ");
+  if (lv == 1) return DataListPanel::tr("[一级] ");
+  const auto unit = paleo::strat::fromMap(extra.value(QStringLiteral("unitSelection")).toMap());
+  if (unit.isValid()) return unit.isSecondaryInterval() ? DataListPanel::tr("[二级] ") : DataListPanel::tr("[一级] ");
+  return {};
+}
+} // namespace
 QVector<DataListPanel::NavNodeSpec> DataListPanel::buildPaleomapNavSpec() const {
   if (!m_doc || !m_doc->catalog()) return {};
   auto *cat = m_doc->catalog(); NavNodeSpec root;
@@ -11,12 +32,14 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildPaleomapNavSpec() const 
   QMap<QString, QVector<NavNodeSpec>> byHorizon; int count = 0;
   for (const auto &asset : cat->assets()) {
     if (asset.type != "paleogeographic_map" || m_recycle.isRemoved(asset.id)) continue;
-    const auto v = cat->currentVersion(asset.id); const auto h = v.extra.value("horizon").toString();
+    const auto v = cat->currentVersion(asset.id);
+    const auto h = paleomapGroupLabel(v.extra);
+    const QString badge = paleomapLevelBadge(v.extra);
     NavNodeSpec leaf; leaf.id = asset.id; leaf.type = "paleomap"; leaf.text0 = asset.displayName;
     leaf.text1 = v.extra.value("mapping_product").toBool()
-        ? tr("v%1 · 三级相／系统纹理").arg(v.versionNumber)
-        : tr("v%1 · 原图参考").arg(v.versionNumber);
-    leaf.tooltip0 = tr("层位：%1\n%2").arg(h, v.path); leaf.icon = "mIconPolygonLayer.svg";
+        ? tr("%1v%2 · 三级相／系统纹理").arg(badge).arg(v.versionNumber)
+        : tr("%1v%2 · 原图参考").arg(badge).arg(v.versionNumber);
+    leaf.tooltip0 = tr("地层：%1%2\n%3").arg(badge, h.isEmpty() ? tr("未指定层位") : h, v.path); leaf.icon = "mIconPolygonLayer.svg";
     byHorizon[h].append(leaf); ++count;
   }
   auto horizons = mappingHorizons(); for (auto it = byHorizon.begin(); it != byHorizon.end(); ++it) if (!horizons.contains(it.key())) horizons << it.key();
@@ -33,7 +56,7 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildPaleomapNavSpec() const 
     if (m_recycle.isRemoved(asset.id)) continue;
     const auto version = cat->currentVersion(asset.id);
     if (version.stage != "OUTPUT" || version.extra.value("map_exports").toList().isEmpty()) continue;
-    QString h = version.extra.value("horizon").toString();
+    QString h = paleomapGroupLabel(version.extra);
     if (h.isEmpty()) h = version.extra.value("unitPath").toString();
     NavNodeSpec leaf;
     const QString title = paleo::ui_detail::mapOutputTitle(version);
@@ -107,19 +130,25 @@ DataListPanel::NavNodeSpec DataListPanel::buildSourceSinkNavSpec() const
     const bool stale = v.extra.value(QStringLiteral("stale")).toBool();
     const QString topH = v.extra.value(QStringLiteral("topHorizon")).toString();
     const QString baseH = v.extra.value(QStringLiteral("baseHorizon")).toString();
+    const int stratLevel = v.extra.value(QStringLiteral("stratLevel")).toInt(0);
+    const QString levelTag = stratLevel == 2 ? tr("[二级] ")
+                           : stratLevel == 1 ? tr("[一级] ")
+                                             : tr("[格架] ");
 
     NavNodeSpec leaf;
     leaf.id = asset.id;
     leaf.type = QStringLiteral("source_sink");
     leaf.text0 = asset.displayName;
-    leaf.text1 = tr("v%1 · 源 %2 / 汇 %3%4")
+    leaf.text1 = tr("%1v%2 · 源 %3 / 汇 %4%5")
+                     .arg(levelTag)
                      .arg(v.versionNumber)
                      .arg(srcCount)
                      .arg(snkCount)
                      .arg(stale ? tr(" · 格架已变更") : QString());
     leaf.icon = QStringLiteral("mIconPointLayer.svg");
-    leaf.tooltip0 = tr("格架单元：%1\n层位范围：%2 ~ %3\n源：%4 · 汇：%5\n%6")
-                        .arg(unitPath.isEmpty() ? tr("未指定格架单元") : unitPath,
+    leaf.tooltip0 = tr("地层：%1%2\n层位范围：%3 ~ %4\n源：%5 · 汇：%6\n%7")
+                        .arg(levelTag,
+                             unitPath.isEmpty() ? tr("未指定格架单元") : unitPath,
                              topH.isEmpty() ? QStringLiteral("-") : topH,
                              baseH.isEmpty() ? QStringLiteral("-") : baseH)
                         .arg(srcCount)

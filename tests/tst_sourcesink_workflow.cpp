@@ -4,6 +4,7 @@
 #include "catalog/frameworkstore.h"
 #include "domain/sequenceframework.h"
 #include "catalog/sourcesinkstore.h"
+#include "qgis/sourcesinkfaciesimport.h"
 #include "workflow/sourcesinkworkflow.h"
 
 #include <gdal.h>
@@ -424,6 +425,74 @@ class TstSourceSinkWorkflow : public QObject
       QCOMPARE( wf.document().sinks[0].parts.size(), 1 );
       QCOMPARE( wf.document().sinks[0].parts[0].holes.size(), 1 );
       QCOMPARE( wf.document().sinks[0].parts[0].exterior.first(), QPointF( 0, 0 ) );
+    }
+
+    void stratigraphicUnitLifecycleAndCrossStratumSinkGuard()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString projDir = tmp.path();
+      DataCatalog cat;
+      QVERIFY( cat.open( projDir ) );
+
+      // 无 SequenceFramework，直接按一级 / 二级地震层段创建源汇系统。
+      paleo::strat::UnitSelection l1;
+      l1.schemeId = QStringLiteral( "sch-hy" );
+      l1.revision = QStringLiteral( "rev-1" );
+      l1.intervalId = QStringLiteral( "int-70-72" );
+      l1.topBoundary = QStringLiteral( "T70" );
+      l1.bottomBoundary = QStringLiteral( "T72" );
+      l1.displayName = QStringLiteral( "T70–T72" );
+
+      paleo::strat::UnitSelection l2a = l1;
+      l2a.secondaryTop = QStringLiteral( "(70-72)1_charisma" );
+      l2a.secondaryBottom = QStringLiteral( "(70-72)7_charisma" );
+      l2a.displayName = QStringLiteral( "(70-72)1–(70-72)7" );
+
+      paleo::strat::UnitSelection l2b = l1;
+      l2b.secondaryTop = QStringLiteral( "(70-72)7_charisma" );
+      l2b.secondaryBottom = QStringLiteral( "(70-72)4_charisma" );
+      l2b.displayName = QStringLiteral( "(70-72)7–(70-72)4" );
+
+      SourceSink::SourceSinkWorkflow wf;
+      wf.setAutoSyncLayers( false );
+      wf.bindProject( &cat, projDir );
+      QVERIFY2( wf.createOrOpenForStratigraphicUnit( l1 ).hasValue(), "create L1" );
+      const QString l1Asset = wf.activeAssetId();
+      QCOMPARE( wf.document().binding.stratLevel, 1 );
+      QVERIFY( !wf.document().binding.stale );
+
+      QVERIFY2( wf.createOrOpenForStratigraphicUnit( l2a ).hasValue(), "create L2a" );
+      const QString l2aAsset = wf.activeAssetId();
+      QVERIFY( l2aAsset != l1Asset );
+      QCOMPARE( wf.document().binding.stratLevel, 2 );
+      QCOMPARE( wf.document().binding.unitPath, QStringLiteral( "T70–T72 / (70-72)1–(70-72)7" ) );
+
+      // 重新打开后不因缺少 SequenceFramework 误标 stale。
+      SourceSink::SourceSinkStore store( &cat, projDir );
+      const auto loaded = store.load( l2aAsset );
+      QVERIFY2( loaded.hasValue(), qPrintable( loaded.message() ) );
+      QVERIFY( !loaded.value().binding.stale );
+      QVERIFY( loaded.value().binding.isSecondaryStratUnit() );
+
+      // 取汇兼容性：同层段放行，一级/兄弟二级跨层段拒绝。
+      SourceSink::SelectedFaciesSinkSeed sameSeed;
+      sameSeed.sourceUnit = l2a;
+      sameSeed.sourceHorizon = paleo::strat::analysisLayerKey( l2a );
+      QVERIFY( SourceSink::SourceSinkWorkflow::checkFaciesSinkUnitCompatibility(
+                   wf.document(), sameSeed ).hasValue() );
+
+      SourceSink::SelectedFaciesSinkSeed l1Seed;
+      l1Seed.sourceUnit = l1;
+      l1Seed.sourceHorizon = paleo::strat::analysisLayerKey( l1 );
+      QVERIFY( !SourceSink::SourceSinkWorkflow::checkFaciesSinkUnitCompatibility(
+                    wf.document(), l1Seed ).hasValue() );
+
+      SourceSink::SelectedFaciesSinkSeed siblingSeed;
+      siblingSeed.sourceUnit = l2b;
+      siblingSeed.sourceHorizon = paleo::strat::analysisLayerKey( l2b );
+      QVERIFY( !SourceSink::SourceSinkWorkflow::checkFaciesSinkUnitCompatibility(
+                    wf.document(), siblingSeed ).hasValue() );
     }
 };
 

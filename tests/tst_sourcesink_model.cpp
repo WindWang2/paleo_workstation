@@ -310,6 +310,68 @@ class TstSourceSinkModel : public QObject
       QVERIFY( SourceSink::refreshSinkOrigin( &tracked, QString(), QString(), false ) );
       QCOMPARE( tracked.origin.staleReason, QStringLiteral( "asset_missing" ) );
     }
+
+    void twoLevelStratigraphicUnitBindingRoundTrip()
+    {
+      paleo::strat::UnitSelection l1;
+      l1.schemeId = QStringLiteral( "sch-1" );
+      l1.revision = QStringLiteral( "rev-1" );
+      l1.intervalId = QStringLiteral( "int-70-72" );
+      l1.topBoundary = QStringLiteral( "T70" );
+      l1.bottomBoundary = QStringLiteral( "T72" );
+      l1.displayName = QStringLiteral( "T70–T72" );
+      QVERIFY( l1.isValid() );
+
+      paleo::strat::UnitSelection l2a = l1;
+      l2a.secondaryTop = QStringLiteral( "(70-72)1_charisma" );
+      l2a.secondaryBottom = QStringLiteral( "(70-72)7_charisma" );
+      l2a.displayName = QStringLiteral( "(70-72)1–(70-72)7" );
+      QVERIFY( l2a.isValid() );
+
+      paleo::strat::UnitSelection l2b = l1;
+      l2b.secondaryTop = QStringLiteral( "(70-72)7_charisma" );
+      l2b.secondaryBottom = QStringLiteral( "(70-72)4_charisma" );
+      QVERIFY( l2b.isValid() );
+
+      const auto b1 = SourceSink::bindToStratigraphicUnit( l1 );
+      const auto b2a = SourceSink::bindToStratigraphicUnit( l2a );
+      const auto b2b = SourceSink::bindToStratigraphicUnit( l2b );
+      QVERIFY2( b1.hasValue(), qPrintable( b1.message() ) );
+      QVERIFY2( b2a.hasValue(), qPrintable( b2a.message() ) );
+      QVERIFY2( b2b.hasValue(), qPrintable( b2b.message() ) );
+
+      QCOMPARE( b1.value().stratLevel, 1 );
+      QCOMPARE( b2a.value().stratLevel, 2 );
+      QCOMPARE( b1.value().unitPath, QStringLiteral( "T70–T72" ) );
+      QCOMPARE( b2a.value().unitPath, QStringLiteral( "T70–T72 / (70-72)1–(70-72)7" ) );
+      QVERIFY( b1.value().unitId != b2a.value().unitId );
+      QVERIFY( b2a.value().unitId != b2b.value().unitId );
+
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "L2 源汇" );
+      doc.crsWkt = QStringLiteral( "LOCAL_CS[\"test\"]" );
+      doc.binding = b2a.value();
+
+      const auto rt = SourceSink::fromJson( SourceSink::toJson( doc ) );
+      QVERIFY2( rt.hasValue(), qPrintable( rt.message() ) );
+      QVERIFY( rt.value().binding.isStratigraphicUnit() );
+      QVERIFY( rt.value().binding.isSecondaryStratUnit() );
+      QCOMPARE( rt.value().binding.stratLevel, 2 );
+      QCOMPARE( rt.value().binding.schemeId, l2a.schemeId );
+      QCOMPARE( rt.value().binding.intervalId, l2a.intervalId );
+      QCOMPARE( rt.value().binding.secondaryTop, l2a.secondaryTop );
+      QCOMPARE( rt.value().binding.secondaryBottom, l2a.secondaryBottom );
+      QCOMPARE( rt.value().binding.unitId, b2a.value().unitId );
+
+      const QVariantMap extra = SourceSink::bindingToCatalogExtra( doc );
+      QCOMPARE( extra.value( QStringLiteral( "horizon" ) ).toString(), b2a.value().analysisKey() );
+      QCOMPARE( extra.value( QStringLiteral( "stratLevel" ) ).toInt(), 2 );
+      const auto extraBack = SourceSink::bindingFromCatalogExtra( extra );
+      QVERIFY( extraBack.isSecondaryStratUnit() );
+      QCOMPARE( extraBack.secondaryTop, l2a.secondaryTop );
+      QCOMPARE( extraBack.secondaryBottom, l2a.secondaryBottom );
+      QCOMPARE( extraBack.toUnitSelection().intervalId, l2a.intervalId );
+    }
 };
 
 QTEST_MAIN( TstSourceSinkModel )

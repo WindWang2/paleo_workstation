@@ -1279,6 +1279,62 @@ private slots:
     QVERIFY2(areaResult, qPrintable(areaResult.message()));
     QCOMPARE(external.size(), 0);
   }
+
+  void importsAndStoresSecondaryStratigraphicPaleomap() {
+    Fixture f;
+    QString error;
+    QVERIFY2(f.init(), "fixture init failed");
+    const auto mapPath = f.dir.filePath(QStringLiteral("l2_source.geojson"));
+    QFile file(mapPath);
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(R"({"type":"FeatureCollection","crs":{"type":"name","properties":{"name":"EPSG:32650"}},)"
+               R"("features":[{"type":"Feature","properties":{"microfacies":"水下分流河道"},)"
+               R"("geometry":{"type":"Polygon","coordinates":[[[100,100],[200,100],[200,200],[100,200],[100,100]]]}}]})");
+    file.close();
+
+    paleo::strat::UnitSelection l2;
+    l2.schemeId = QStringLiteral("sch-hy");
+    l2.revision = QStringLiteral("rev-1");
+    l2.intervalId = QStringLiteral("int-70-72");
+    l2.topBoundary = QStringLiteral("T70");
+    l2.bottomBoundary = QStringLiteral("T72");
+    l2.secondaryTop = QStringLiteral("(70-72)1_charisma");
+    l2.secondaryBottom = QStringLiteral("(70-72)7_charisma");
+    l2.displayName = QStringLiteral("(70-72)1–(70-72)7");
+    QVERIFY(l2.isValid());
+    const QString l2Key = paleo::strat::analysisLayerKey(l2);
+    const QString l2Display = paleo::strat::unitDisplayPath(l2);
+
+    PaleoMapLibrary::Request req;
+    req.files = {mapPath};
+    req.unitSelection = l2;
+    req.horizon = l2Key;
+    req.inferHorizons = false;
+    req.normalizeFacies = false;
+    const auto res = f.run(req);
+    QVERIFY2(res.errors.isEmpty(), qPrintable(res.errors.join('\n')));
+    QCOMPARE(res.assets.size(), 1);
+
+    auto *cat = f.importer.catalog();
+    const auto ver = cat->currentVersion(res.assets.first());
+    QCOMPARE(ver.extra.value(QStringLiteral("horizon")).toString(), l2Key);
+    QCOMPARE(ver.extra.value(QStringLiteral("strat_level")).toInt(), 2);
+    QCOMPARE(ver.extra.value(QStringLiteral("unit_display_name")).toString(), l2Display);
+    const auto storedUnit = paleo::strat::fromMap(ver.extra.value(QStringLiteral("unitSelection")).toMap());
+    QVERIFY(storedUnit.isValid());
+    QCOMPARE(storedUnit.secondaryTop, l2.secondaryTop);
+    QCOMPARE(storedUnit.secondaryBottom, l2.secondaryBottom);
+
+    PaleoMapLibrary::StoreEditedRequest storeReq;
+    storeReq.versionId = ver.id;
+    storeReq.saveAsNew = true;
+    const auto saved = PaleoMapLibrary::storeEdited(cat, &f.layers, storeReq);
+    QVERIFY2(saved.ok, qPrintable(saved.error));
+    const auto savedVer = cat->versionById(saved.versionId);
+    QCOMPARE(savedVer.extra.value(QStringLiteral("horizon")).toString(), l2Key);
+    QCOMPARE(savedVer.extra.value(QStringLiteral("strat_level")).toInt(), 2);
+    QCOMPARE(savedVer.extra.value(QStringLiteral("unit_display_name")).toString(), l2Display);
+  }
 };
 PALEO_QTEST_QGIS_MAIN( TestPaleomapLibrary )
 

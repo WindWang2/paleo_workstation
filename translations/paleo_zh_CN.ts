@@ -9550,6 +9550,54 @@ TWT：%4 ms
         <translation>暂无工区数据
 点击「导入」或拖入文件</translation>
     </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="21"/>
+        <source>[二级] </source>
+        <translation>[二级] </translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="22"/>
+        <source>[一级] </source>
+        <translation>[一级] </translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="40"/>
+        <source>%1v%2 · 三级相／系统纹理</source>
+        <translation>%1v%2 · 三级相／系统纹理</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="41"/>
+        <source>%1v%2 · 原图参考</source>
+        <translation>%1v%2 · 原图参考</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="42"/>
+        <source>地层：%1%2
+%3</source>
+        <translation>地层：%1%2
+%3</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="136"/>
+        <source>[格架] </source>
+        <translation>[格架] </translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="142"/>
+        <source>%1v%2 · 源 %3 / 汇 %4%5</source>
+        <translation>%1v%2 · 源 %3 / 汇 %4%5</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="149"/>
+        <source>地层：%1%2
+层位范围：%3 ~ %4
+源：%5 · 汇：%6
+%7</source>
+        <translation>地层：%1%2
+层位范围：%3 ~ %4
+源：%5 · 汇：%6
+%7</translation>
+    </message>
 </context>
 <context>
     <name>DataPage</name>
@@ -46795,6 +46843,36 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>选取</source>
         <translation>选取</translation>
     </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="183"/>
+        <source>古地理图层位／层段归属</source>
+        <translation>古地理图层位／层段归属</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="202"/>
+        <source>[一级] %1</source>
+        <translation>[一级] %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="219"/>
+        <source>[二级] %1</source>
+        <translation>[二级] %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="242"/>
+        <source>所属地层（一级／二级）</source>
+        <translation>所属地层（一级／二级）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="254"/>
+        <source>Shapefile 按一套图件管理，须保留同名 SHP、SHX、DBF；配套坐标和样式文件会一并保存。选定一级/二级层段后，图件将严格挂钩该层段（与源汇系统取汇一致）。微相优先匹配工程分类，再匹配内置模板；不能确定归属时保留原图并提示。三级相副本另存为 GeoPackage，原始数据不改。未配准图片和 PDF 作为参考图管理。</source>
+        <translation>Shapefile 按一套图件管理，须保留同名 SHP、SHX、DBF；配套坐标和样式文件会一并保存。选定一级/二级层段后，图件将严格挂钩该层段（与源汇系统取汇一致）。微相优先匹配工程分类，再匹配内置模板；不能确定归属时保留原图并提示。三级相副本另存为 GeoPackage，原始数据不改。未配准图片和 PDF 作为参考图管理。</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/paleomaplibrary.cpp" line="75"/>
+        <source>请先打开可写工程并选择图件所属层位或层段</source>
+        <translation>请先打开可写工程并选择图件所属层位或层段</translation>
+    </message>
 </context>
 <context>
     <name>QgisCanvasController</name>
@@ -75436,6 +75514,11 @@ net_gross=0.62</translation>
         <source>从古地理图取汇</source>
         <translation>从古地理图取汇</translation>
     </message>
+    <message>
+        <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="715"/>
+        <source>请先在顶部选择地震层段（一级/二级），或在「地层对比 / 地层格架」中创建地层格架并划分单元。</source>
+        <translation>请先在顶部选择地震层段（一级/二级），或在「地层对比 / 地层格架」中创建地层格架并划分单元。</translation>
+    </message>
 </context>
 <context>
     <name>LayerTreeAuxiliary</name>
@@ -76834,6 +76917,56 @@ net_gross=0.62</translation>
         <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="510"/>
         <source>相码 %1</source>
         <translation>相码 %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="97"/>
+        <source>新建/切换到当前地层源汇</source>
+        <translation>新建/切换到当前地层源汇</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="327"/>
+        <source>[一级]</source>
+        <translation>[一级]</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="327"/>
+        <source>[二级]</source>
+        <translation>[二级]</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="334"/>
+        <source>当前选定地层：%1 %2（点击绘制或新建将绑定到此地层）</source>
+        <translation>当前选定地层：%1 %2（点击绘制或新建将绑定到此地层）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="336"/>
+        <source>新建/打开 %1 源汇</source>
+        <translation>新建/打开 %1 源汇</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="342"/>
+        <source>可在顶部选择地层或在功能区/工区数据中新建或打开源汇系统</source>
+        <translation>可在顶部选择地层或在功能区/工区数据中新建或打开源汇系统</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="357"/>
+        <source>[格架]</source>
+        <translation>[格架]</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="361"/>
+        <source>⚠ %1 %2 · 源 %3 / 汇 %4（与当前选定地层 %5 %6 不一致）</source>
+        <translation>⚠ %1 %2 · 源 %3 / 汇 %4（与当前选定地层 %5 %6 不一致）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="366"/>
+        <source>切换到当前地层：%1</source>
+        <translation>切换到当前地层：%1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="372"/>
+        <source>%1 %2 · 源 %3 / 汇 %4</source>
+        <translation>%1 %2 · 源 %3 / 汇 %4</translation>
     </message>
 </context>
 <context>

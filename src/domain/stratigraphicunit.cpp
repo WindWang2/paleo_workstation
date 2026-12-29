@@ -1,5 +1,6 @@
 // 层：数据
 #include "stratigraphicunit.h"
+#include "horizonhierarchy.h"
 
 #include <QCryptographicHash>
 #include <QJsonValue>
@@ -166,6 +167,22 @@ QString analysisLayerKey( const UnitSelection &selection, const QString &legacyH
       return tok;
   }
   return legacyHorizon.trimmed();
+}
+
+QString unitDisplayPath( const UnitSelection &selection )
+{
+  if ( !selection.isValid() )
+    return {};
+  const QString parentLabel = ( !selection.topBoundary.isEmpty() && !selection.bottomBoundary.isEmpty() )
+                                  ? ( selection.topBoundary + QStringLiteral( "–" ) + selection.bottomBoundary )
+                                  : selection.intervalId;
+  if ( !selection.isSecondaryInterval() )
+    return !selection.displayName.trimmed().isEmpty() ? selection.displayName.trimmed() : parentLabel;
+  if ( selection.displayName.contains( QStringLiteral( " / " ) ) )
+    return selection.displayName.trimmed();
+  const QString secTop = paleo::horizon::shortHorizonDisplayName( selection.secondaryTop );
+  const QString secBot = paleo::horizon::shortHorizonDisplayName( selection.secondaryBottom );
+  return parentLabel + QStringLiteral( " / " ) + secTop + QStringLiteral( "–" ) + secBot;
 }
 
 } // namespace paleo::strat

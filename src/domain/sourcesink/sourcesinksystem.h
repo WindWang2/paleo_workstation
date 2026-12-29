@@ -4,6 +4,7 @@
 #include "../paleoexport.h"
 #include "../result.h"
 #include "../sequenceframework.h"
+#include "../stratigraphicunit.h"
 
 #include <QJsonObject>
 #include <QPointF>
@@ -70,7 +71,23 @@ struct PALEO_CORE_SDK_EXPORT FrameworkBinding
   bool stale = false;
   QString staleReason;
 
+  // 两级地震层段直接绑定（schemeId/intervalId + 可选 secondaryTop/secondaryBottom）。
+  // stratLevel: 0 = SequenceFramework/旧格架绑定，1 = 一级地震层段，2 = 二级地震层段。
+  QString schemeId;
+  QString schemeRevision;
+  QString intervalId;
+  QString secondaryTop;
+  QString secondaryBottom;
+  int stratLevel = 0;
+
   bool isBound() const { return !unitId.isEmpty(); }
+  bool isStratigraphicUnit() const { return !schemeId.isEmpty() && !intervalId.isEmpty(); }
+  bool isSecondaryStratUnit() const
+  {
+    return isStratigraphicUnit() && !secondaryTop.isEmpty() && !secondaryBottom.isEmpty();
+  }
+  paleo::strat::UnitSelection toUnitSelection() const;
+  QString analysisKey() const;
 };
 
 struct PALEO_CORE_SDK_EXPORT SourceFeature
@@ -162,6 +179,15 @@ PALEO_CORE_SDK_EXPORT paleo::Result<FrameworkBinding> bindToFrameworkUnit(
     const QString &frameworkAssetId,
     const QString &frameworkVersionId,
     const QString &unitId );
+
+PALEO_CORE_SDK_EXPORT paleo::Result<FrameworkBinding> bindToStratigraphicUnit(
+    const paleo::strat::UnitSelection &unit );
+
+PALEO_CORE_SDK_EXPORT QString stratigraphicDisplayPath(
+    const paleo::strat::UnitSelection &unit );
+
+PALEO_CORE_SDK_EXPORT QJsonObject encodeBindingJson( const FrameworkBinding &binding );
+PALEO_CORE_SDK_EXPORT FrameworkBinding decodeBindingJson( const QJsonObject &obj );
 
 PALEO_CORE_SDK_EXPORT void refreshFrameworkBinding(
     FrameworkBinding *binding,

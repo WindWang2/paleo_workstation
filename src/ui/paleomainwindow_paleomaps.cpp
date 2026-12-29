@@ -8,11 +8,15 @@
 #include "notifications/paleonotify.h"
 #include "dialogs/importsourcedialog.h"
 #include "../catalog/datacatalog.h"
+#include "../domain/horizonhierarchy.h"
 #include "../domain/mappinghorizons.h"
 #include "../linkage/selectioncontext.h"
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/qgisuiutils.h"
+#include "../services/areainventory.h"
+#include "../services/stratigraphicsubintervals.h"
+#include "../services/subintervalfactors.h"
 #include "../workflow/mappingworkbench.h"
 #include "../workflow/paleomaplibrary.h"
 
@@ -169,22 +173,75 @@ bool showNormalizeDialog(QWidget *parent, int count, QString *microFieldOut) {
 }
 
 bool showPaleomapImportSettingsDialog(QWidget *parent, const QString &preferredHorizon,
-                                      const QString &activeHorizon, bool pickedFromAreaModel,
+                                      const QString &activeHorizon,
+                                      const paleo::strat::UnitSelection &activeUnit,
+                                      const QString &projectDir,
+                                      bool pickedFromAreaModel,
                                       PaleoMapLibrary::Request *request) {
   QDialog dialog(parent);
   dialog.setObjectName(QStringLiteral("paleomapImportDialog"));
-  dialog.setWindowTitle(QObject::tr("古地理图层位归属"));
+  dialog.setWindowTitle(QObject::tr("古地理图层位／层段归属"));
   auto *layout = new QVBoxLayout(&dialog); auto *form = new QFormLayout;
   auto *horizon = new QComboBox(&dialog);
   horizon->setObjectName(QStringLiteral("paleomapImportHorizon"));
-  horizon->addItems(mappingHorizons());
-  if (!preferredHorizon.isEmpty() && horizon->findText(preferredHorizon) >= 0)
-    horizon->setCurrentText(preferredHorizon);
-  else if (!activeHorizon.isEmpty())
-    horizon->setCurrentText(activeHorizon);
-  form->addRow(QObject::tr("所属层位／未识别时使用"), horizon); layout->addLayout(form);
+  QVector<paleo::strat::UnitSelection> unitItems;
+  int selectedIdx = -1;
+  const QString activeUnitKey = activeUnit.isValid() ? paleo::strat::layerToken(activeUnit) : QString();
+  if (!projectDir.isEmpty()) {
+    paleo::data::StratigraphicScheme scheme;
+    if (paleo::strat::loadProjectSchemeFromDir(projectDir, activeUnit.schemeId, activeUnit.revision, scheme)) {
+      QStringList primaryNames;
+      for (const auto &b : scheme.boundaries)
+        primaryNames.append(QString::fromStdString(b.name));
+      const auto secondaryByParent = paleo::inventory::secondaryHorizonsByParent(projectDir, primaryNames);
+      for (const auto &opt : paleo::strat::selectorOptions(scheme)) {
+        const auto l1 = paleo::strat::makeSelection(scheme, opt.intervalId);
+        if (!l1.isValid()) continue;
+        const QString l1Label = paleo::strat::unitDisplayPath(l1);
+        const int rowIdx = unitItems.size();
+        horizon->addItem(QObject::tr("[一级] %1").arg(l1Label), paleo::strat::analysisLayerKey(l1));
+        unitItems.append(l1);
+        if (!activeUnitKey.isEmpty() && paleo::strat::layerToken(l1) == activeUnitKey)
+          selectedIdx = rowIdx;
+        const QString parentKey = (!l1.topBoundary.isEmpty() && !l1.bottomBoundary.isEmpty())
+                                      ? (l1.topBoundary + QStringLiteral("–") + l1.bottomBoundary)
+                                      : QString();
+        const auto secs = parentKey.isEmpty() ? QStringList{} : secondaryByParent.value(parentKey);
+        const auto pairs = parentKey.isEmpty()
+                               ? QVector<paleo::horizon::HorizonBoundaryPair>{}
+                               : paleo::horizon::deriveSecondaryIntervals(l1.topBoundary, l1.bottomBoundary, secs);
+        for (const auto &pair : pairs) {
+          auto l2 = l1;
+          l2.secondaryTop = pair.top;
+          l2.secondaryBottom = pair.bottom;
+          l2.displayName = paleo::strat::unitDisplayPath(l2);
+          const int l2Idx = unitItems.size();
+          horizon->addItem(QObject::tr("[二级] %1").arg(l2.displayName), paleo::strat::analysisLayerKey(l2));
+          unitItems.append(l2);
+          if (!activeUnitKey.isEmpty() && paleo::strat::layerToken(l2) == activeUnitKey)
+            selectedIdx = l2Idx;
+        }
+      }
+    }
+  }
+  if (unitItems.isEmpty()) {
+    for (const QString &h : mappingHorizons()) {
+      horizon->addItem(h, h);
+      unitItems.append(paleo::strat::UnitSelection{});
+    }
+  }
+  if (selectedIdx >= 0) {
+    horizon->setCurrentIndex(selectedIdx);
+  } else if (!preferredHorizon.isEmpty()) {
+    const int hit = horizon->findData(preferredHorizon);
+    horizon->setCurrentIndex(hit >= 0 ? hit : qMax(0, horizon->findText(preferredHorizon)));
+  } else if (!activeHorizon.isEmpty()) {
+    const int hit = horizon->findData(activeHorizon);
+    horizon->setCurrentIndex(hit >= 0 ? hit : qMax(0, horizon->findText(activeHorizon)));
+  }
+  form->addRow(QObject::tr("所属地层（一级／二级）"), horizon); layout->addLayout(form);
   auto *infer = new QCheckBox(QObject::tr("优先按目录或文件名识别层位"), &dialog);
-  infer->setChecked(!pickedFromAreaModel); layout->addWidget(infer);
+  infer->setChecked(!pickedFromAreaModel && !activeUnit.isValid()); layout->addWidget(infer);
   auto *normalize = new QCheckBox(QObject::tr("识别微相，补齐相／亚相并使用系统纹理"), &dialog);
   normalize->setObjectName(QStringLiteral("paleomapNormalizeFacies"));
   normalize->setChecked(true); layout->addWidget(normalize);
@@ -195,9 +252,9 @@ bool showPaleomapImportSettingsDialog(QWidget *parent, const QString &preferredH
   QObject::connect(normalize, &QCheckBox::toggled, microField, &QWidget::setEnabled);
   auto *hint = new QLabel(
       QObject::tr("Shapefile 按一套图件管理，须保留同名 SHP、SHX、DBF；配套坐标和样式文件会一并保存。"
-                  "无法识别或名称含多个层位时使用上方层位。微相优先匹配工程分类，再匹配内置模板；"
-                  "不能确定归属时保留原图并提示。三级相副本另存为 GeoPackage，原始数据不改。"
-                  "未配准图片和 PDF 作为参考图管理。"), &dialog);
+                  "选定一级/二级层段后，图件将严格挂钩该层段（与源汇系统取汇一致）。"
+                  "微相优先匹配工程分类，再匹配内置模板；不能确定归属时保留原图并提示。"
+                  "三级相副本另存为 GeoPackage，原始数据不改。未配准图片和 PDF 作为参考图管理。"), &dialog);
   hint->setWordWrap(true); hint->setTextFormat(Qt::PlainText); layout->addWidget(hint);
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
   layout->addWidget(buttons);
@@ -208,8 +265,18 @@ bool showPaleomapImportSettingsDialog(QWidget *parent, const QString &preferredH
   if (dialog.exec() != QDialog::Accepted) return false;
   request->normalizeFacies = normalize->isChecked();
   request->microfaciesField = microField->text().trimmed();
-  request->horizon = horizon->currentText();
-  request->inferHorizons = infer->isChecked();
+  const int chosen = horizon->currentIndex();
+  if (chosen >= 0 && chosen < unitItems.size() && unitItems[chosen].isValid()) {
+    request->unitSelection = unitItems[chosen];
+    request->horizon = paleo::strat::analysisLayerKey(unitItems[chosen]);
+    request->inferHorizons = false;
+  } else {
+    request->unitSelection = {};
+    request->horizon = horizon->currentData().toString().isEmpty()
+                           ? horizon->currentText()
+                           : horizon->currentData().toString();
+    request->inferHorizons = infer->isChecked();
+  }
   return true;
 }
 
@@ -371,7 +438,9 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
     }
     if (request.folder.isEmpty() && request.files.isEmpty()) return;
     const QString activeHorizon = m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
-    if (!showPaleomapImportSettingsDialog(this, preferredHorizon, activeHorizon, pickedFromAreaModel, &request))
+    const paleo::strat::UnitSelection activeUnit = m_impl->m_selection ? m_impl->m_selection->activeUnit() : paleo::strat::UnitSelection{};
+    const QString projectDir = catalog ? catalog->projectDir() : QString();
+    if (!showPaleomapImportSettingsDialog(this, preferredHorizon, activeHorizon, activeUnit, projectDir, pickedFromAreaModel, &request))
       return;
     if (m_impl->m_projectSvc->sessionId() != session || isProjectReadOnly()) {
       PaleoNotify::warning(this, tr("导入古地理图"), tr("工程已变化，请重新选择资料。")); return;

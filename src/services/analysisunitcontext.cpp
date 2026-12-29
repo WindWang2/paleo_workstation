@@ -43,6 +43,45 @@ bool freezeAnalysisUnit(const QString &project,const UnitSelection &requested,Un
   }
   return true;
 }
+paleo::Result<QPair<qlonglong, qlonglong>> resolveSecondaryHorizonIds(
+    paleo::data::DataService &ds, const UnitSelection &unit) {
+  if (!unit.isSecondaryInterval())
+    return paleo::Result<QPair<qlonglong, qlonglong>>::error(
+        QStringLiteral("strat.not_secondary"), QStringLiteral("当前层段不是二级地震层段"));
+  if (unit.secondaryTop.compare(unit.secondaryBottom, Qt::CaseInsensitive) == 0)
+    return paleo::Result<QPair<qlonglong, qlonglong>>::error(
+        QStringLiteral("strat.secondary_same_boundary"), QStringLiteral("二级层段的顶底界面不能相同"));
+  std::vector<paleo::data::DataEntry> entries;
+  std::string detail;
+  if (!ds.listData("horizons", 0, entries, detail))
+    return paleo::Result<QPair<qlonglong, qlonglong>>::error(
+        QStringLiteral("strat.horizons_list_failed"),
+        QString::fromStdString(detail.empty() ? "无法读取工区地震层位清单" : detail));
+  auto findOne = [&](const QString &target, const char *label) -> paleo::Result<qlonglong> {
+    const QString trimmed = target.trimmed();
+    QVector<qlonglong> hits;
+    for (const auto &entry : entries) {
+      if (QString::fromUtf8(entry.name.c_str()).trimmed().compare(trimmed, Qt::CaseInsensitive) == 0)
+        hits.append(entry.id);
+    }
+    if (hits.isEmpty())
+      return paleo::Result<qlonglong>::error(
+          QStringLiteral("strat.secondary_horizon_missing"),
+          QStringLiteral("未在工区中找到二级%1界层位：%2").arg(QString::fromUtf8(label), trimmed));
+    if (hits.size() > 1)
+      return paleo::Result<qlonglong>::error(
+          QStringLiteral("strat.secondary_horizon_ambiguous"),
+          QStringLiteral("工区中存在多个同名二级%1界层位：%2").arg(QString::fromUtf8(label), trimmed));
+    return paleo::Result<qlonglong>::ok(hits.front());
+  };
+  const auto topRes = findOne(unit.secondaryTop, "顶");
+  if (!topRes)
+    return paleo::Result<QPair<qlonglong, qlonglong>>::error(topRes.code(), topRes.message());
+  const auto botRes = findOne(unit.secondaryBottom, "底");
+  if (!botRes)
+    return paleo::Result<QPair<qlonglong, qlonglong>>::error(botRes.code(), botRes.message());
+  return paleo::Result<QPair<qlonglong, qlonglong>>::ok({topRes.value(), botRes.value()});
+}
 bool analysisUnitGeometryCurrent(const QString &project,const UnitSelection &unit,QString *error){
   return analysisUnitGeometryCurrentFor(project,unit,AnalysisGeometryDependency::LegacyGlobal,0,error);
 }
@@ -56,8 +95,15 @@ bool analysisUnitGeometryCurrentFor(const QString &project,const UnitSelection &
     if(error)*error=QString::fromStdString(detail.empty()?"分析层段身份不完整":detail);return false;
   }
   if(unit.isSecondaryInterval()){
-    if(error)*error=QStringLiteral("二级地震层段暂不支持几何一致性校验，请改用一级整段或地震域分析");
-    return false;
+    if(dependency==AnalysisGeometryDependency::WellRange){
+      if(error)*error=QStringLiteral("二级地震层段无法换算为 MD 井深度窗，请改用一级整段或地震域分析");
+      return false;
+    }
+    const auto resolved=resolveSecondaryHorizonIds(ds,unit);
+    if(!resolved){
+      if(error)*error=resolved.message();
+      return false;
+    }
   }
   const auto *interval=fw::findInterval(old,{unit.intervalId.toStdString()});
   if(!interval ||

@@ -154,6 +154,33 @@ private slots:
     QVERIFY(res.usedFallbackOrder);
     QCOMPARE(res.orderedNames, (QStringList{QStringLiteral("B"), QStringLiteral("A")}));
   }
+
+  void classifiesAndParsesCustomSecondaryNamesWithoutCharismaSuffix()
+  {
+    const QStringList primary{QStringLiteral("T70"), QStringLiteral("T72"),
+                              QStringLiteral("T85"), QStringLiteral("Tg")};
+    const auto p1 = parseSecondaryHorizonName(QStringLiteral("(70-72)1"), primary);
+    QVERIFY(p1.matched);
+    QVERIFY(p1.resolvedParents());
+    QCOMPARE(p1.canonicalTop, QStringLiteral("T70"));
+    QCOMPARE(p1.canonicalBottom, QStringLiteral("T72"));
+    QCOMPARE(p1.sourceIndex, 1);
+    QCOMPARE(p1.parentIntervalKey(), QStringLiteral("T70–T72"));
+
+    const auto p2 = parseSecondaryHorizonName(QStringLiteral("(85-tg)2"), primary);
+    QVERIFY(p2.matched);
+    QVERIFY(p2.resolvedParents());
+    QCOMPARE(p2.canonicalTop, QStringLiteral("T85"));
+    QCOMPARE(p2.canonicalBottom, QStringLiteral("Tg"));
+
+    QCOMPARE(classifyHorizonLevel(QStringLiteral("(70-72)1"),
+                                  QStringLiteral("D:/HY测试数据/bj_hxn/horizon_custom/(70-72)1")),
+             HorizonLevel::Secondary);
+    QCOMPARE(classifyHorizonLevel(QStringLiteral("T70"),
+                                  QStringLiteral("D:/HY测试数据/地震层位数据/New_horizom/T70")),
+             HorizonLevel::Primary);
+    QCOMPARE(classifyHorizonLevel(QStringLiteral("Tg"), {}), HorizonLevel::Primary);
+  }
 };
 
 #include "../support/paleo_qtest_batch.h"

@@ -928,6 +928,86 @@ class TstSourceSinkUi : public QObject
           QCOMPARE( s.azimuthDeg, 75.0 );
     }
 
+    void controllerAndInspectorFollowTwoLevelStratigraphicUnit()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      const QString projDir = tmp.path();
+      DataImportService importSvc;
+      importSvc.setProjectDir( projDir );
+      DataCatalog *cat = importSvc.catalog();
+      QVERIFY( cat != nullptr );
+
+      paleo::strat::UnitSelection l1;
+      l1.schemeId = QStringLiteral( "sch-ui" );
+      l1.revision = QStringLiteral( "rev-1" );
+      l1.intervalId = QStringLiteral( "int-70-72" );
+      l1.topBoundary = QStringLiteral( "T70" );
+      l1.bottomBoundary = QStringLiteral( "T72" );
+      l1.displayName = QStringLiteral( "T70–T72" );
+
+      paleo::strat::UnitSelection l2 = l1;
+      l2.secondaryTop = QStringLiteral( "(70-72)1_charisma" );
+      l2.secondaryBottom = QStringLiteral( "(70-72)7_charisma" );
+      l2.displayName = QStringLiteral( "(70-72)1–(70-72)7" );
+
+      paleo::strat::UnitSelection activeUnit = l1;
+      QgisCanvasController canvasCtl;
+      SourceSink::SourceSinkWorkflow wf;
+      wf.setAutoSyncLayers( false );
+      SourceSink::SourceSinkDrawController ctl( &wf );
+      ctl.bindProject( cat, projDir, &canvasCtl );
+      ctl.setStratigraphicUnitProvider( [&activeUnit]() { return activeUnit; } );
+
+      SourceSink::SourceSinkInspectorWidget insp( &ctl );
+      auto *unitLabel = insp.findChild<QLabel *>( QStringLiteral( "ssInspectorUnitLabel" ) );
+      auto *bindBtn = insp.findChild<QPushButton *>( QStringLiteral( "ssInspectorBindCurrentUnitBtn" ) );
+      QVERIFY( unitLabel != nullptr );
+      QVERIFY( bindBtn != nullptr );
+
+      // Initially no doc open, prompt shows selected L1 unit + bind button
+      insp.refresh();
+      QVERIFY( unitLabel->text().contains( QStringLiteral( "[一级]" ) ) );
+      QVERIFY( unitLabel->text().contains( QStringLiteral( "T70–T72" ) ) );
+      QVERIFY( !bindBtn->isHidden() );
+
+      // Clicking bind button creates L1 source-sink bound to L1
+      bindBtn->click();
+      QVERIFY( wf.hasActiveDocument() );
+      QCOMPARE( wf.document().binding.stratLevel, 1 );
+      const QString l1AssetId = wf.activeAssetId();
+      QVERIFY( bindBtn->isHidden() );
+
+      // Switching activeUnit to L2 closes clean L1 doc automatically
+      activeUnit = l2;
+      ctl.onActiveStratigraphicUnitChanged( l2 );
+      QVERIFY( !wf.hasActiveDocument() );
+      QVERIFY( unitLabel->text().contains( QStringLiteral( "[二级]" ) ) );
+      QVERIFY( unitLabel->text().contains( QStringLiteral( "(70-72)1–(70-72)7" ) ) );
+      QVERIFY( !bindBtn->isHidden() );
+
+      // Creating L2 source-sink binds to L2; switching back to L1 reopens existing L1 doc
+      QVERIFY2( ctl.createOrOpenForStratigraphicUnit( l2 ).hasValue(), "create L2" );
+      QCOMPARE( wf.document().binding.stratLevel, 2 );
+      const QString l2AssetId = wf.activeAssetId();
+      QVERIFY( l2AssetId != l1AssetId );
+
+      activeUnit = l1;
+      ctl.onActiveStratigraphicUnitChanged( l1 );
+      QVERIFY( wf.hasActiveDocument() );
+      QCOMPARE( wf.activeAssetId(), l1AssetId );
+      QVERIFY( bindBtn->isHidden() );
+
+      // Dirty L1 doc must NOT be silently closed when switching to L2; inspector warns instead
+      QVERIFY( wf.addSource( QPointF( 10, 20 ), 45.0, QStringLiteral( "脏源" ) ).hasValue() );
+      QVERIFY( wf.isDirty() );
+      activeUnit = l2;
+      ctl.onActiveStratigraphicUnitChanged( l2 );
+      QVERIFY( wf.hasActiveDocument() );
+      QCOMPARE( wf.activeAssetId(), l1AssetId );
+      QVERIFY( unitLabel->text().contains( QStringLiteral( "不一致" ) ) );
+      QVERIFY( !bindBtn->isHidden() );
+    }
 };
 
 QTEST_MAIN( TstSourceSinkUi )

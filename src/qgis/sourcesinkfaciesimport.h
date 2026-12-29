@@ -19,6 +19,8 @@ struct PALEO_DATA_GIS_EXPORT SelectedFaciesSinkSeed
   QVector<SinkPolygonPart> parts;
   QString name;
   SinkOriginProvenance origin;
+  QString sourceHorizon;
+  paleo::strat::UnitSelection sourceUnit;
 };
 
 // 从当前相面图层的选中要素提取汇，保留多部件与内环，坐标转到工程局部网格，

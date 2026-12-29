@@ -140,7 +140,10 @@ QString WellSectionView::viewTypeId() const {
 }
 
 QList<DataItemRef> WellSectionView::boundItems() const {
-  return m_primaryItem.isValid() ? QList<DataItemRef>{m_primaryItem} : QList<DataItemRef>{};
+  QList<DataItemRef> items;
+  if (m_primaryItem.isValid()) items.append(m_primaryItem);
+  for (const DataItemRef &ov : m_overlayItems) items.append(ov);
+  return items;
 }
 
 paleo::VoidResult WellSectionView::bindPrimary(const DataItemRef &item) {
@@ -155,6 +158,34 @@ paleo::VoidResult WellSectionView::bindPrimary(const DataItemRef &item) {
   publishCompanionFootprint();
   emit titleChanged(title());
   return paleo::VoidResult::ok({});
+}
+
+paleo::VoidResult WellSectionView::addOverlayItem(const DataItemRef &item) {
+  if (!item.isValid()) {
+    return paleo::VoidResult::error(QStringLiteral("view.invalid_overlay"), tr("无效的叠加对象"));
+  }
+  if (!m_overlayItems.contains(item)) {
+    m_overlayItems.append(item);
+  }
+  if (m_panel) {
+    if (item.kind == QLatin1String(DataItemKinds::kModelWell) && !item.id.trimmed().isEmpty()) {
+      QStringList ids = m_panel->wellIds();
+      if (!ids.contains(item.id.trimmed())) {
+        ids.append(item.id.trimmed());
+        m_panel->setWellIds(ids);
+      }
+      refreshMetricsReadout();
+      publishCompanionFootprint();
+      emit titleChanged(title());
+    } else if (item.kind == QLatin1String(DataItemKinds::kCatalogAsset)) {
+      m_panel->setSeismicEnabled(true);
+    }
+  }
+  return paleo::VoidResult::ok({});
+}
+
+bool WellSectionView::removeOverlayItem(const DataItemRef &item) {
+  return m_overlayItems.removeAll(item) > 0;
 }
 
 QString WellSectionView::title() const {

@@ -661,6 +661,7 @@ target_sources(paleo_ui_seismic_obj PRIVATE
   src/ui/seismicsection/seismicsectionoutlinecontroller.cpp
   src/ui/seismicsection/seismicsectionview.h
   src/ui/seismicsection/seismicsectionview.cpp
+  src/ui/seismicsection/seismicsectionview_overlay.cpp
 )
 
 # PR-4.1: Plugin-internal seismic section-object dock/inspector/export UI owned by

@@ -408,12 +408,26 @@ void wireDataListSeismicSections(
                      }
                    });
   QObject::connect(dataList, &DataListPanel::seismicSectionOpenModeRequested, mw,
-                   [&shell, safeCtl](const QString &sectionId, const QString &mode) {
+                   [&shell, mw, safeCtl](const QString &sectionId, const QString &mode) {
                      if (!safeCtl) return;
                      safeCtl->setActiveSection(sectionId);
                      if (mode == QLatin1String("3d")) {
                        shell.triggerCommand(QStringLiteral("view.projectSectionTo3D"),
                                             QVariantMap{{QStringLiteral("sectionId"), sectionId}});
+                       return;
+                     }
+                     if (mode == QLatin1String("tab_strata")) {
+                       shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
+                                            QVariantMap{{QStringLiteral("sectionId"), sectionId}});
+                       if (mw) {
+                         for (auto *sv : mw->findChildren<seismic::SeismicSectionView *>()) {
+                           if (sv && sv->sectionId() == sectionId && sv->canvas()) {
+                             sv->canvas()->setHorizonOverlaysVisible(true);
+                             sv->canvas()->setShowFormationTops(true);
+                             sv->canvas()->update();
+                           }
+                         }
+                       }
                        return;
                      }
                      if (mode == QLatin1String("tab")) {

@@ -91,6 +91,25 @@ void addIfMissing(ViewRegistry *registry, ViewTypeDescriptor desc, const Builtin
   (void)registry->registerFactory(std::make_shared<BuiltinViewFactory>(std::move(desc), cb));
 }
 
+void appendMap2DOverlayBindings(ViewTypeDescriptor &d, const QString &kAsset) {
+  static const QStringList kOverlayAssetTypes = {
+      QStringLiteral("source_sink_system"),   QStringLiteral("paleogeographic_map"),
+      QStringLiteral("existing_paleomap"),    QStringLiteral("facies_polygons"),
+      QStringLiteral("edited_facies"),        QStringLiteral("composed_facies"),
+      QStringLiteral("single_factor_raster"), QStringLiteral("contour_lines"),
+      QStringLiteral("seismic_prediction"),   QStringLiteral("facies_fusion_raster"),
+      QStringLiteral("horizon"),              QStringLiteral("horizon_grid"),
+      QStringLiteral("boundary"),             QStringLiteral("fault_set"),
+      QStringLiteral("fault"),                QStringLiteral("fault_polygons"),
+      QStringLiteral("well_head"),            QStringLiteral("geojson"),
+      QStringLiteral("vector"),               QStringLiteral("raster"),
+      QStringLiteral("shapefile")};
+  for (const QString &t : kOverlayAssetTypes) {
+    d.bindings.append(
+        {kAsset, t, ViewBindingRole::Overlay, t == QLatin1String("source_sink_system") ? 15 : 10});
+  }
+}
+
 QList<ViewTypeDescriptor> buildBuiltinDescriptors() {
   const QString kAsset = QString::fromLatin1(DataItemKinds::kCatalogAsset);
   const QString kModelWell = QString::fromLatin1(DataItemKinds::kModelWell);
@@ -132,10 +151,11 @@ QList<ViewTypeDescriptor> buildBuiltinDescriptors() {
     }
     d.bindings.append({kQgisLayer, {}, ViewBindingRole::Primary, 10});
     d.bindings.append({kMapVersion, {}, ViewBindingRole::Primary, 10});
+    appendMap2DOverlayBindings(d, kAsset);
     d.bindings.append({kAsset, QStringLiteral("well_head"), ViewBindingRole::Secondary, 5});
-    d.bindings.append({kAsset, QStringLiteral("well_head"), ViewBindingRole::Overlay, 10});
     d.bindings.append({kSectionObj, {}, ViewBindingRole::Overlay, 10});
     d.bindings.append({kSectionObj, {}, ViewBindingRole::Secondary, 5});
+    d.bindings.append({kModelWell, {}, ViewBindingRole::Overlay, 10});
     list.append(std::move(d));
   }
 
@@ -153,7 +173,10 @@ QList<ViewTypeDescriptor> buildBuiltinDescriptors() {
         {kSeismicVol, {}, ViewBindingRole::Primary, 20},
         {kAsset, QStringLiteral("seismic"), ViewBindingRole::Primary, 20},
         {kAsset, QStringLiteral("horizon"), ViewBindingRole::Overlay, 10},
+        {kAsset, QStringLiteral("fault_set"), ViewBindingRole::Overlay, 10},
+        {kAsset, QStringLiteral("fault"), ViewBindingRole::Overlay, 10},
         {kModelWell, {}, ViewBindingRole::Overlay, 10},
+        {kSectionObj, {}, ViewBindingRole::Overlay, 10},
     };
     list.append(std::move(d));
   }
@@ -172,6 +195,9 @@ QList<ViewTypeDescriptor> buildBuiltinDescriptors() {
         {kSectionObj, {}, ViewBindingRole::Primary, 20},
         {kAsset, QStringLiteral("seismic"), ViewBindingRole::Secondary, 10},
         {kAsset, QStringLiteral("horizon"), ViewBindingRole::Overlay, 10},
+        {kAsset, QStringLiteral("fault_set"), ViewBindingRole::Overlay, 10},
+        {kAsset, QStringLiteral("fault"), ViewBindingRole::Overlay, 10},
+        {kAsset, QStringLiteral("well_stratification"), ViewBindingRole::Overlay, 10},
         {kModelWell, {}, ViewBindingRole::Overlay, 10},
     };
     list.append(std::move(d));
@@ -202,10 +228,14 @@ QList<ViewTypeDescriptor> buildBuiltinDescriptors() {
     d.viewTypeId = QString::fromLatin1(ViewTypeIds::kWellSection);
     d.displayName = trName("连井剖面");
     d.iconName = QStringLiteral("mActionJoinLines.svg");
-    d.capabilities = ViewCapability::Editable | ViewCapability::SupportsCursorSync |
-                     ViewCapability::SupportsDepthTimeSync | ViewCapability::SupportsUndoRedo |
-                     ViewCapability::SupportsStratigraphicContext;
-    d.bindings = {{kWellSection, {}, ViewBindingRole::Primary, 20}};
+    d.capabilities = ViewCapability::Editable | ViewCapability::SupportsOverlayDrop |
+                     ViewCapability::SupportsCursorSync | ViewCapability::SupportsDepthTimeSync |
+                     ViewCapability::SupportsUndoRedo | ViewCapability::SupportsStratigraphicContext;
+    d.bindings = {
+        {kWellSection, {}, ViewBindingRole::Primary, 20},
+        {kModelWell, {}, ViewBindingRole::Overlay, 10},
+        {kAsset, QStringLiteral("seismic"), ViewBindingRole::Overlay, 10},
+    };
     list.append(std::move(d));
   }
 

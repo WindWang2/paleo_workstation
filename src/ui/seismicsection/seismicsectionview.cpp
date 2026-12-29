@@ -176,6 +176,9 @@ public:
         {QString::fromLatin1(DataItemKinds::kSeismicSectionObject), {}, ViewBindingRole::Primary, 20},
         {QString::fromLatin1(DataItemKinds::kCatalogAsset), QStringLiteral("seismic"), ViewBindingRole::Secondary, 10},
         {QString::fromLatin1(DataItemKinds::kCatalogAsset), QStringLiteral("horizon"), ViewBindingRole::Overlay, 10},
+        {QString::fromLatin1(DataItemKinds::kCatalogAsset), QStringLiteral("fault_set"), ViewBindingRole::Overlay, 10},
+        {QString::fromLatin1(DataItemKinds::kCatalogAsset), QStringLiteral("fault"), ViewBindingRole::Overlay, 10},
+        {QString::fromLatin1(DataItemKinds::kCatalogAsset), QStringLiteral("well_stratification"), ViewBindingRole::Overlay, 10},
         {QString::fromLatin1(DataItemKinds::kModelWell), {}, ViewBindingRole::Overlay, 10},
     };
   }
@@ -827,11 +830,6 @@ QString SeismicSectionView::viewTypeId() const {
 DataItemRef SeismicSectionView::primaryItem() const {
   if (m_sectionId.isEmpty()) return {};
   return {QString::fromLatin1(DataItemKinds::kSeismicSectionObject), m_sectionId, {}, {}};
-}
-
-QList<DataItemRef> SeismicSectionView::boundItems() const {
-  const auto p = primaryItem();
-  return p.isValid() ? QList<DataItemRef>{p} : QList<DataItemRef>{};
 }
 
 paleo::VoidResult SeismicSectionView::bindPrimary(const DataItemRef &item) {

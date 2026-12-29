@@ -140,6 +140,7 @@ target_sources(paleo_ui_data_obj PRIVATE
   src/ui/pages/datalist_association.cpp
   src/ui/pages/datalist_auxnav.cpp
   src/ui/pages/datalist_batch.cpp
+  src/ui/pages/datalist_contextmenu.cpp
   src/ui/pages/datalist_dnd.cpp
   src/ui/pages/datalist_filter.cpp
   src/ui/pages/datalist_importbuttons.cpp

@@ -35,7 +35,10 @@ public:
         {QString::fromLatin1(DataItemKinds::kSeismicVolume), {}, ViewBindingRole::Primary, 20},
         {QString::fromLatin1(DataItemKinds::kCatalogAsset), QStringLiteral("seismic"), ViewBindingRole::Primary, 20},
         {QString::fromLatin1(DataItemKinds::kCatalogAsset), QStringLiteral("horizon"), ViewBindingRole::Overlay, 10},
+        {QString::fromLatin1(DataItemKinds::kCatalogAsset), QStringLiteral("fault_set"), ViewBindingRole::Overlay, 10},
+        {QString::fromLatin1(DataItemKinds::kCatalogAsset), QStringLiteral("fault"), ViewBindingRole::Overlay, 10},
         {QString::fromLatin1(DataItemKinds::kModelWell), {}, ViewBindingRole::Overlay, 10},
+        {QString::fromLatin1(DataItemKinds::kSeismicSectionObject), {}, ViewBindingRole::Overlay, 10},
     };
   }
 
@@ -107,7 +110,10 @@ QString Seismic3DView::viewTypeId() const {
 }
 
 QList<DataItemRef> Seismic3DView::boundItems() const {
-  return m_primaryItem.isValid() ? QList<DataItemRef>{m_primaryItem} : QList<DataItemRef>{};
+  QList<DataItemRef> items;
+  if (m_primaryItem.isValid()) items.append(m_primaryItem);
+  for (const DataItemRef &ov : m_overlayItems) items.append(ov);
+  return items;
 }
 
 paleo::VoidResult Seismic3DView::bindPrimary(const DataItemRef &item) {
@@ -115,6 +121,23 @@ paleo::VoidResult Seismic3DView::bindPrimary(const DataItemRef &item) {
   publishCompanionFootprints();
   emit titleChanged(title());
   return paleo::VoidResult::ok({});
+}
+
+paleo::VoidResult Seismic3DView::addOverlayItem(const DataItemRef &item) {
+  if (!item.isValid()) {
+    return paleo::VoidResult::error(QStringLiteral("view.invalid_overlay"), tr("无效的叠加对象"));
+  }
+  if (!m_overlayItems.contains(item)) {
+    m_overlayItems.append(item);
+  }
+  publishCompanionFootprints();
+  return paleo::VoidResult::ok({});
+}
+
+bool Seismic3DView::removeOverlayItem(const DataItemRef &item) {
+  const bool removed = m_overlayItems.removeAll(item) > 0;
+  if (removed) publishCompanionFootprints();
+  return removed;
 }
 
 QString Seismic3DView::title() const {

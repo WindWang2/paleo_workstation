@@ -2235,6 +2235,7 @@
         "src/ui/pages/datalist_association.cpp",
         "src/ui/pages/datalist_auxnav.cpp",
         "src/ui/pages/datalist_batch.cpp",
+        "src/ui/pages/datalist_contextmenu.cpp",
         "src/ui/pages/datalist_dnd.cpp",
         "src/ui/pages/datalist_filter.cpp",
         "src/ui/pages/datalist_importbuttons.cpp",
@@ -2740,6 +2741,7 @@
         "src/ui/seismicsection/seismicsectionoutlinecontroller.h",
         "src/ui/seismicsection/seismicsectionview.cpp",
         "src/ui/seismicsection/seismicsectionview.h",
+        "src/ui/seismicsection/seismicsectionview_overlay.cpp",
         "src/ui/seismicsection/timedepthalignmentdialog.cpp",
         "src/ui/seismicsection/timedepthalignmentdialog.h"
       ],

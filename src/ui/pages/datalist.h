@@ -23,6 +23,7 @@
 #include "../../services/cataloghealth.h"
 #include "../../services/datagraph.h"
 #include "domain/seismic/seismicsectionobject.h"
+#include "domain/workspace/dataitemref.h"
 
 class PreviewDocService;
 struct CatalogAsset;
@@ -33,6 +34,8 @@ class QVBoxLayout;
 class QStackedWidget;
 class QTableWidget;
 class QTableWidgetItem;
+class QMenu;
+class QTreeWidgetItem;
 class CatalogHealthDialog;
 class StorageGovernanceController;
 class StorageGovernanceDialog;
@@ -90,6 +93,17 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     // 门面下发（DataPage 的 "paleo.page.importsvc" 动态属性 → 本面板）。
     void setDocService(PreviewDocService *doc);
     void setViewRegistry(paleo::workspace::ViewRegistry *registry);
+    struct OpenViewTarget
+    {
+      QString docId;
+      QString viewInstanceId;
+      QString viewTypeId;
+      QString title;
+      QString channelLabel;
+      bool active = false;
+    };
+    void setOpenViewsProvider(std::function<QVector<OpenViewTarget>()> provider);
+    QMenu *buildContextMenuForTreeItem(QTreeWidgetItem *item, QWidget *parent = nullptr);
     struct WellSectionNavEntry
     {
       QString sectionId;
@@ -250,6 +264,10 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     // 由所有者自身 emit，外部不直接 emit panel-> 信号。
     void notifyOpenAssetWithViewRequested(const QString &assetId, const QString &viewTypeId);
     void notifyOverlayAssetOnMapRequested(const QString &assetId);
+    void notifyOverlayItemOnViewRequested(const paleo::workspace::DataItemRef &item,
+                                          const QString &assetType,
+                                          const QString &targetDocId,
+                                          const QString &targetViewTypeId);
     void notifyEditPaleomapOnMapRequested(const QString &assetId);
     void notifyOpenAssetSplitRightRequested(const QString &assetId);
 
@@ -265,6 +283,10 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void editPaleomapOnMapRequested(const QString &assetId);
     void openAssetSplitRightRequested(const QString &assetId);
     void overlayAssetOnMapRequested(const QString &assetId);
+    void overlayItemOnViewRequested(const paleo::workspace::DataItemRef &item,
+                                    const QString &assetType,
+                                    const QString &targetDocId,
+                                    const QString &targetViewTypeId);
     void openAssetWithViewRequested(const QString &assetId, const QString &viewTypeId);
     // goal/gridding-surface-ops：层位散点 → 网格化参数表（壳接线异步任务）。
     void gridHorizonRequested(const QString &assetId);
@@ -274,7 +296,11 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void assetWellActivated(const QString &assetId, const QString &wellId);
     // 数据基座中的井：双击直接打开该井的井道图，不打开源文件。
     void modelWellChartRequested(qlonglong modelWellId, const QString &wellName);
+    void modelWellOpenModeRequested(qlonglong modelWellId, const QString &wellName,
+                                    const QString &entityId, const QString &mode);
     void seismicLineActivated(const QString &assetId, const QString &mode);
+    void seismicLineOpenModeRequested(const QString &assetId, const QString &sliceAxis,
+                                      const QString &mode);
     void seismicSectionSelected(const QString &sectionId);
     void seismicSectionActivated(const QString &sectionId);
     void seismicSectionOpenModeRequested(const QString &sectionId, const QString &mode);
@@ -286,6 +312,8 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void seismicSectionDrawNewRequested();
     void wellSectionSelected(const QString &sectionId);
     void wellSectionActivated(const QString &sectionId);
+    void wellSectionOpenModeRequested(const QString &sectionId, const QString &mode);
+    void wellSectionLocateRequested(const QString &sectionId);
     void wellSectionToggleMapVisibleRequested(const QString &sectionId, bool visible);
     void seismicSectionMarkerSelected(const QString &sectionId, const QString &markerId);
     void seismicSectionMarkerActivated(const QString &sectionId, const QString &markerId);
@@ -412,6 +440,15 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void applyDataTreeDetailMode(int mode, bool persist = true);
     void resetDataTreeColumns();
     bool tryShowSeismicSectionContextMenu(const QPoint &pos);
+    void appendOverlayToOpenViewsSubmenu(QMenu *menu,
+                                         const paleo::workspace::DataItemRef &item,
+                                         const QString &effectiveType);
+    void appendSingleWellEntityContextActions(QMenu *menu, const QString &entityId);
+    QMenu *buildSeismicMarkerMenu(const QString &sectionId, const QString &markerId, QWidget *parent);
+    QMenu *buildSeismicSectionMenu(const QString &sectionId, QWidget *parent);
+    QMenu *buildWellSectionMenu(const QString &sectionId, QWidget *parent);
+    QMenu *buildSeismicLineMenu(const QString &assetId, const QString &sliceAxis, QWidget *parent);
+    QMenu *buildModelWellMenu(QTreeWidgetItem *item, QWidget *parent);
     void showAssetContextMenu(QObject *source, const QPoint &pos);              // D1.3
     void loadStoresForCatalog();   // catalog 会话变化 → stores 重载 + 栈清空
     // 旧搜索/类型控件 ↔ 查询状态镜像（P2：控件只是编辑器/镜像——用户编辑
@@ -421,6 +458,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
 
     PreviewDocService *m_doc = nullptr;
     QPointer<paleo::workspace::ViewRegistry> m_viewRegistry;
+    std::function<QVector<OpenViewTarget>()> m_openViewsProvider;
     QVector<paleo::seismicobj::SeismicSectionObject> m_seismicSections;
     QVector<WellSectionNavEntry> m_wellSections;
     bool m_seismicTreeWired = false;

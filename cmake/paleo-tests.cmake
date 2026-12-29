@@ -1829,3 +1829,6 @@ set_tests_properties(tst_workspacesession PROPERTIES LABELS "workflow" TIMEOUT 3
 
 # PR-2.4：ExportJobPipeline 单元测试
 add_paleo_test(tst_exportjobpipeline LIBS paleo_services_core MODULE services)
+
+# PR-1：项目数据列表统一右键菜单与叠加到已打开视图
+add_paleo_test(tst_datalist_contextmenu LIBS paleo_ui_data paleo_ui_common paleo_ui_host paleo_ui_preview paleo_ui_theme paleo_services_core paleo_services_preview paleo_workflow_ops paleo_io paleo_store paleo_domain Qt6::Widgets MODULE ui SOURCES tests/ui/tst_datalist_contextmenu.cpp)

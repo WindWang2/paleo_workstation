@@ -59,6 +59,8 @@ public:
   paleo::workspace::DataItemRef primaryItem() const override;
   QList<paleo::workspace::DataItemRef> boundItems() const override;
   paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &item) override;
+  paleo::VoidResult addOverlayItem(const paleo::workspace::DataItemRef &item) override;
+  bool removeOverlayItem(const paleo::workspace::DataItemRef &item) override;
   QString title() const override;
   bool isDirty() const override;
   bool isReadOnly() const { return m_readOnly; }
@@ -98,6 +100,7 @@ private:
 
   QString m_instanceId;
   QString m_sectionId;
+  QList<paleo::workspace::DataItemRef> m_overlayItems;
   std::function<void(SeismicSectionView *, const paleo::seismicobj::SeismicSectionObject &)> m_sectionLoader;
   QPointer<paleo::seismicobj::SeismicSectionObjectController> m_controller;
   QPointer<paleo::workspace::ViewLinkageHub> m_linkageHub;

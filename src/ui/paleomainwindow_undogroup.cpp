@@ -664,6 +664,8 @@ void PaleoMainWindow::syncWorkspaceContextBar()
   }
   if (m_impl->m_workbenchShell) {
     m_impl->m_workbenchShell->contextToolbar()->setLinkageChannel(activeChannel);
+    m_impl->m_workbenchShell->contextToolbar()->setLinkagePeerLabels(
+        hub ? hub->peerViewsInChannel(activeInstanceId) : QStringList{});
     m_impl->m_workbenchShell->contextToolbar()->setViewContext(m_impl->m_currentPage, viewTypeId, showStrat);
     m_impl->m_workbenchShell->contextToolbar()->setActiveViewTools(viewTypeId, activeView);
     m_impl->m_workbenchShell->inspector()->setTitleText(effectiveLabel);

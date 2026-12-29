@@ -1837,4 +1837,7 @@ add_paleo_test(tst_datalist_contextmenu LIBS paleo_ui_data paleo_ui_common paleo
 add_paleo_test(tst_seismicsection_overlays LIBS paleo_ui_seismic paleo_workflow_seismic paleo_ui_theme paleo_linkage paleo_domain Qt6::Widgets MODULE ui SOURCES tests/ui/tst_seismicsection_overlays.cpp)
 
 # PR-3：全视图双向联动节流、主平面图适配器与剖面双向事件
-add_paleo_test(tst_viewlinkage_bidirectional LIBS paleo_ui_seismic paleo_ui_common paleo_workflow_seismic paleo_ui_theme paleo_linkage paleo_domain Qt6::Widgets MODULE linkage SOURCES tests/linkage/tst_viewlinkage_bidirectional.cpp)
+add_paleo_test(tst_viewlinkage_bidirectional LIBS paleo_ui_seismic paleo_ui_common paleo_ui_stratigraphy paleo_ui_wellcomposite paleo_ui_wellsection paleo_ui_data paleo_ui_chrome paleo_workflow_seismic paleo_ui_theme paleo_linkage paleo_domain Qt6::Widgets MODULE linkage SOURCES tests/linkage/tst_viewlinkage_bidirectional.cpp)
+
+# PR-4：时深桥接器单元测试
+add_paleo_test(tst_timedepthbridge LIBS paleo_linkage paleo_domain Qt6::Core MODULE linkage SOURCES tests/linkage/tst_timedepthbridge.cpp)

@@ -3,11 +3,17 @@
 
 #include "domain/seismic/seismicsectionobject.h"
 #include "linkage/viewlinkagehub.h"
+#include "ui/chrome/workbenchcontexttoolbar.h"
+#include "ui/crossplot/crossplotview.h"
+#include "ui/pages/datanavtree.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "ui/seismicsection/seismicsectionview.h"
 #include "ui/workspace/mapcanvaslinkageadapter.h"
+#include "ui/workspace/stratigraphycorrview.h"
 
+#include <QMenu>
 #include <QSignalSpy>
+#include <QToolButton>
 
 using namespace paleo::workspace;
 
@@ -137,6 +143,76 @@ private slots:
     strat.activeHorizon = QStringLiteral("T1");
     hub.publish(strat);
     QCOMPARE(horizon, QStringLiteral("T1"));
+  }
+
+  void testStratigraphyAndCrossplotLinkageEvents() {
+    ViewLinkageHub hub;
+    StratigraphyCorrViewHooks stratHooks;
+    stratHooks.linkageHub = &hub;
+    StratigraphyCorrView stratView(QStringLiteral("strat:1"), stratHooks);
+
+    paleo::crossplot::CrossplotViewHooks cpHooks;
+    cpHooks.linkageHub = &hub;
+    paleo::crossplot::CrossplotView cpView(QStringLiteral("cp:1"), cpHooks);
+    QCOMPARE(cpView.linkageChannel(), LinkageChannel::A);
+
+    ViewLinkageEvent strat;
+    strat.kind = LinkageEventKind::StratigraphicContext;
+    strat.channel = LinkageChannel::A;
+    strat.originViewId = QStringLiteral("sender");
+    strat.activeHorizon = QStringLiteral("T3");
+    hub.publish(strat);
+    QCOMPARE(stratView.statusReadout().modeBadge, QStringLiteral("T3"));
+    QCOMPARE(cpView.statusReadout().modeBadge, QStringLiteral("T3"));
+
+    ViewLinkageEvent sel;
+    sel.kind = LinkageEventKind::SelectionSync;
+    sel.channel = LinkageChannel::A;
+    sel.originViewId = QStringLiteral("sender");
+    sel.selectionDomain = QStringLiteral("well");
+    sel.selectedIds = {QStringLiteral("W11")};
+    hub.publish(sel);
+    QVERIFY(stratView.statusReadout().primaryMetrics.contains(QStringLiteral("W11")));
+    QVERIFY(cpView.statusReadout().primaryMetrics.contains(QStringLiteral("W11")));
+  }
+
+  void testDataNavTreeMimeMatchesCompositePayload() {
+    const QByteArray payload = paleo::dataops::DataNavTree::encodeDataItemPayload(
+        QString::fromLatin1(DataItemKinds::kCatalogAsset),
+        QStringLiteral("asset-99"), QStringLiteral("horizon"));
+    const QStringList lines = QString::fromUtf8(payload).split(QLatin1Char('\n'));
+    QCOMPARE(lines.size(), 2);
+    const auto decoded = DataItemRef::fromCanonicalKey(lines.at(0));
+    QVERIFY(decoded.hasValue());
+    QCOMPARE(decoded.value().kind, QString::fromLatin1(DataItemKinds::kCatalogAsset));
+    QCOMPARE(decoded.value().id, QStringLiteral("asset-99"));
+    QCOMPARE(lines.at(1), QStringLiteral("horizon"));
+
+    std::unique_ptr<QMimeData> wellMime(
+        paleo::dataops::DataNavTree::mimeForModelWellId(QStringLiteral("42")));
+    QVERIFY(wellMime->hasFormat(QString::fromLatin1(paleo::dataops::kMimeDataItem)));
+  }
+
+  void testContextToolbarPeerLabels() {
+    paleo::chrome::WorkbenchContextToolbar bar;
+    bar.setLinkageChannel(LinkageChannel::A);
+    bar.setLinkagePeerLabels({QStringLiteral("主平面图"), QStringLiteral("测线 1")});
+    auto *btn = bar.findChild<QToolButton *>(QStringLiteral("workbenchChannelButton"));
+    QVERIFY(btn != nullptr);
+    QVERIFY(btn->toolTip().contains(QStringLiteral("主平面图")));
+    QVERIFY(btn->toolTip().contains(QStringLiteral("测线 1")));
+    QVERIFY(btn->menu() != nullptr);
+    auto *hdr = btn->menu()->findChild<QAction *>(QStringLiteral("linkagePeerHeader"));
+    if (!hdr) {
+      for (QAction *a : btn->menu()->actions()) {
+        if (a->objectName() == QLatin1String("linkagePeerHeader")) {
+          hdr = a;
+          break;
+        }
+      }
+    }
+    QVERIFY(hdr != nullptr);
+    QVERIFY(hdr->text().contains(QStringLiteral("(2)")));
   }
 };
 

@@ -14,6 +14,7 @@
 //     FolderImport 确认表由壳执行；本树只做 URL 解包 + 预估提示）。
 #pragma once
 #include "domain/paleoexport.h"
+#include "domain/workspace/dataitemref.h"
 
 #include <QDrag>
 #include <QDragEnterEvent>
@@ -36,6 +37,7 @@ namespace paleo::dataops
 // 树节点类型标记（UserRole+2 既有词表扩展 dataops 节点）。
 inline constexpr const char *kMimeAssetIds = "application/x-paleo-asset-ids";
 inline constexpr const char *kMimeSeismicSectionId = "application/x-paleo-seismic-section-id";
+inline constexpr const char *kMimeDataItem = "application/x-paleo-dataitem";
 
 class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataNavTree : public QTreeWidget
 {
@@ -85,11 +87,31 @@ public:
                ? QString::fromUtf8(mime->data(QLatin1String(kMimeSeismicSectionId))).trimmed()
                : QString();
   }
+  static QByteArray encodeDataItemPayload(const QString &kind, const QString &id,
+                                            const QString &assetType = {})
+  {
+    const paleo::workspace::DataItemRef ref{kind, id, {}, {}};
+    if (!ref.isValid()) return {};
+    const QString key = ref.toCanonicalKey();
+    return (assetType.isEmpty() ? key : (key + QLatin1Char('\n') + assetType)).toUtf8();
+  }
   static QMimeData *mimeForSeismicSectionId(const QString &sectionId)
   {
     auto *mime = new QMimeData;
     mime->setData(QLatin1String(kMimeSeismicSectionId), sectionId.toUtf8());
+    const QByteArray payload = encodeDataItemPayload(
+        QString::fromLatin1(paleo::workspace::DataItemKinds::kSeismicSectionObject), sectionId);
+    if (!payload.isEmpty()) mime->setData(QLatin1String(kMimeDataItem), payload);
     mime->setText(sectionId);
+    return mime;
+  }
+  static QMimeData *mimeForModelWellId(const QString &wellId)
+  {
+    auto *mime = new QMimeData;
+    const QByteArray payload = encodeDataItemPayload(
+        QString::fromLatin1(paleo::workspace::DataItemKinds::kModelWell), wellId);
+    if (!payload.isEmpty()) mime->setData(QLatin1String(kMimeDataItem), payload);
+    mime->setText(wellId);
     return mime;
   }
 
@@ -144,6 +166,16 @@ protected:
         return;
       }
     }
+    if (sel.size() == 1 &&
+        sel.front()->data(0, Qt::UserRole + 2).toString() == QLatin1String("well") &&
+        sel.front()->data(0, Qt::UserRole + 4).toLongLong() > 0)
+    {
+      const QString wellId = QString::number(sel.front()->data(0, Qt::UserRole + 4).toLongLong());
+      auto *drag = new QDrag(this);
+      drag->setMimeData(mimeForModelWellId(wellId));
+      drag->exec(supportedActions, Qt::CopyAction);
+      return;
+    }
     // D3.7：拖任一选中项带全部选中（选中集非空优先于单节点）。
     QStringList ids;
     for (QTreeWidgetItem *it : sel)
@@ -156,12 +188,17 @@ protected:
     }
     if (ids.isEmpty())
       return; // 分类/测区节点不可拖
-    if (sel.size() == 1)
-      emit assetDragStarted(ids);
-    else
-      emit assetDragStarted(ids);
+    emit assetDragStarted(ids);
     auto *drag = new QDrag(this);
-    drag->setMimeData(mimeForAssetIds(ids));
+    QMimeData *mime = mimeForAssetIds(ids);
+    if (sel.size() == 1 && ids.size() == 1)
+    {
+      const QByteArray payload = encodeDataItemPayload(
+          QString::fromLatin1(paleo::workspace::DataItemKinds::kCatalogAsset),
+          ids.first(), sel.front()->data(0, Qt::UserRole + 2).toString());
+      if (!payload.isEmpty()) mime->setData(QLatin1String(kMimeDataItem), payload);
+    }
+    drag->setMimeData(mime);
     drag->exec(supportedActions, Qt::MoveAction);
   }
 

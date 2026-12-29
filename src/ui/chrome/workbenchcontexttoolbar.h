@@ -46,6 +46,8 @@ public:
   void clearCachedViewTools(const QString &viewInstanceId);
   void setEditState(bool editing, bool readOnly);
   void setLinkageChannel(paleo::workspace::LinkageChannel channel);
+  void setLinkagePeerLabels(const QStringList &peerLabels);
+  QStringList linkagePeerLabels() const { return m_linkagePeerLabels; }
 
   bool isSpatialSlotVisible() const;
   bool isEditToolsVisible() const;
@@ -152,6 +154,7 @@ private:
   bool m_editing = false;
   bool m_readOnly = false;
   paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
+  QStringList m_linkagePeerLabels;
 };
 
 } // namespace paleo::chrome

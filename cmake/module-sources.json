@@ -787,6 +787,8 @@
         "src/linkage/seismicmaplink.cpp",
         "src/linkage/selectioncontext.cpp",
         "src/linkage/threewaylocator.cpp",
+        "src/linkage/timedepthbridge.cpp",
+        "src/linkage/timedepthbridge.h",
         "src/linkage/unitselectionbridge.cpp",
         "src/linkage/viewlinkagehub.cpp",
         "src/linkage/viewlinkagehub.h",

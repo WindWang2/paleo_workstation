@@ -260,8 +260,9 @@ SeismicSectionView::SeismicSectionView(const QString &instanceId,
           [this](bool can) { m_btnRedo->setEnabled(!m_readOnly && can); m_btnRedo->setToolTip(sectionHistoryTip(m_readOnly, can, false)); });
   m_btnUndo->setEnabled(false);
   m_btnRedo->setEnabled(false);
-
+  applyOverlayPreferences();
   wireCanvasAndController();
+  wireExtendedLinkage();
 }
 
 SeismicSectionView::~SeismicSectionView() {
@@ -280,7 +281,7 @@ void SeismicSectionView::setLinkageHub(ViewLinkageHub *hub) {
     m_linkageHub->registerView(
         m_instanceId, m_channel,
         ViewCapability::SupportsCursorSync | ViewCapability::SupportsDepthTimeSync |
-            ViewCapability::SupportsStratigraphicContext,
+            ViewCapability::SupportsSelectionSync | ViewCapability::SupportsStratigraphicContext,
         [this](const ViewLinkageEvent &ev) { onLinkageEvent(ev); });
     publishCompanionFootprints();
   }
@@ -369,7 +370,7 @@ void SeismicSectionView::buildToolbar() {
   actTops->setChecked(true);
   auto *actHorizons = moreMenu->addAction(tr("显示地震层位"));
   actHorizons->setCheckable(true);
-  actHorizons->setChecked(false);
+  actHorizons->setChecked(m_ovHorizons);
   moreMenu->addSeparator();
   auto *actProject3D = moreMenu->addAction(tr("投影到 3D 幕帘"));
   auto *actExportPres = moreMenu->addAction(tr("汇报导出 (PNG/SVG/PDF)…"));
@@ -490,7 +491,7 @@ void SeismicSectionView::wireCanvasAndController() {
                 ev.traceFraction = frac;
                 ev.twtMs = twtMs;
                 ev.hasTwtMs = true;
-                m_linkageHub->publish(ev);
+                m_linkageHub->publishThrottled(ev, 16);
               } else if (m_controller) {
                 m_controller->onSectionCursorMoved(frac, twtMs, mapX, mapY);
               }
@@ -898,6 +899,7 @@ QWidget *SeismicSectionView::createContextToolWidget(QWidget *parent) {
   connect(addBtn(QStringLiteral("ssvCtxFit"), tr("适应"), tr("适应窗口")), &QToolButton::clicked, host, [self] { if (self && self->m_canvas) self->m_canvas->fitToWindow(); });
   mirrorCombo(QStringLiteral("ssvCtxColorMap"), 3, m_cboColorMap);
   mirrorCombo(QStringLiteral("ssvCtxDisplayMode"), 2, m_cboDisplayMode);
+  lay->addWidget(buildOverlayContextButton(host));
   auto *sep = new QFrame(host); sep->setFrameShape(QFrame::VLine); sep->setFixedHeight(16); lay->addWidget(sep);
   auto *ptBtn = addBtn(QStringLiteral("ssvCtxPointMode"), tr("标点"), tr("点位标注（单击剖面落点，自动投影到平面图）"), true);
   ptBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionCapturePoint.svg"))); ptBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
@@ -960,20 +962,6 @@ void SeismicSectionView::setReadOnly(bool readOnly) {
 void SeismicSectionView::setLinkageChannel(LinkageChannel channel) {
   m_channel = channel;
   if (m_linkageHub) m_linkageHub->setViewChannel(m_instanceId, channel);
-}
-void SeismicSectionView::onLinkageEvent(const ViewLinkageEvent &event) {
-  if (!m_canvas || m_channel == LinkageChannel::None || event.channel != m_channel || event.originViewId == m_instanceId) return;
-  if (event.kind == LinkageEventKind::SpatialCursor) {
-    if (!event.cursorVisible) { m_canvas->setMapSyncCursor(false, 0.0); return; }
-    if (m_controller && std::isfinite(event.worldX) && std::isfinite(event.worldY)) {
-      if (const auto *sec = m_controller->sectionById(m_sectionId); sec && sec->planar.isValid()) {
-        double frac = 0.0, dist = 0.0, perp = 0.0;
-        if (sec->planar.projectMapPoint(event.worldX, event.worldY, &frac, &dist, &perp)) m_canvas->setMapSyncCursor(true, frac);
-      }
-    }
-  } else if (event.kind == LinkageEventKind::LocationFocus && event.sectionId == m_sectionId && event.traceFraction >= 0.0) {
-    m_canvas->centerOnTraceFrac(event.traceFraction, event.hasTwtMs ? event.twtMs : qQNaN());
-  }
 }
 QVariantMap SeismicSectionView::saveViewState() const {
   QVariantMap state{{QStringLiteral("sectionId"), m_sectionId}};

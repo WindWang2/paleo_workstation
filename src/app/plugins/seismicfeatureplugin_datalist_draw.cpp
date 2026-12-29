@@ -421,10 +421,8 @@ void wireDataListSeismicSections(
                                             QVariantMap{{QStringLiteral("sectionId"), sectionId}});
                        if (mw) {
                          for (auto *sv : mw->findChildren<seismic::SeismicSectionView *>()) {
-                           if (sv && sv->sectionId() == sectionId && sv->canvas()) {
-                             sv->canvas()->setHorizonOverlaysVisible(true);
-                             sv->canvas()->setShowFormationTops(true);
-                             sv->canvas()->update();
+                           if (sv && sv->sectionId() == sectionId) {
+                             sv->enableStrataPresentation();
                            }
                          }
                        }

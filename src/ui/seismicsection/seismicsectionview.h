@@ -50,6 +50,8 @@ public:
   void publishCompanionFootprints();
   void setEmbeddedToolbarVisible(bool visible);
   bool isEmbeddedToolbarVisible() const;
+  void applyOverlayPreferences();
+  void enableStrataPresentation();
 
   // IPaleoView contract
   QString viewInstanceId() const override { return m_instanceId; }
@@ -88,6 +90,10 @@ signals:
 private:
   void buildToolbar();
   void wireCanvasAndController();
+  void wireExtendedLinkage();
+  QWidget *buildOverlayContextButton(QWidget *parent);
+  void syncOverlayStateToCanvas();
+  void saveOverlayPreferences() const;
   bool applySectionSnapshotEdit(const QString &label,
                                 const paleo::seismicobj::SeismicSectionObject &before,
                                 const paleo::seismicobj::SeismicSectionObject &after);
@@ -123,6 +129,17 @@ private:
   QToolButton *m_btnRedo = nullptr;
   QToolButton *m_btnMore = nullptr;
   QDoubleSpinBox *m_spinGain = nullptr;
+  bool m_ovHorizons = true;
+  bool m_ovSecondary = false;
+  bool m_ovStrataBands = false;
+  double m_ovStrataAlpha = 0.22;
+  bool m_ovWells = true;
+  bool m_ovTops = true;
+  bool m_ovFaults = true;
+  bool m_ovMarkers = true;
+  bool m_ovZones = true;
+  bool m_ovIntersections = true;
+  double m_ovWellBufferM = 500.0;
 };
 
 struct SeismicSectionViewFactoryHooks {

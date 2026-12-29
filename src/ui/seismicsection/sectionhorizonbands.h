@@ -16,16 +16,18 @@ struct HorizonBandLabel {QRectF rect;QString text;QColor color;};
 inline bool horizonPointIsFinite(const QPointF& point){return std::isfinite(point.x())&&std::isfinite(point.y());}
 // Explicit scheme relationships only. Missing or inverted pairs break the fill.
 inline void paintSectionHorizonBands(QPainter& painter,const QRectF& clip,const SectionHorizons& overlay,
-                                     const HorizonPixelAt& pixelAt,QVector<HorizonBandLabel>& labels){
+                                     const HorizonPixelAt& pixelAt,QVector<HorizonBandLabel>& labels,
+                                     double bandAlpha=0.22){
   QHash<QString,const SectionHorizonCurve *> curves;
   for(const auto& curve:overlay.curves)curves.insert(curve.id,&curve);
+  const float alpha=float(std::clamp(bandAlpha,0.05,0.55));
   for(const auto& band:overlay.bands){
     const auto *top=curves.value(band.topCurveId),*base=curves.value(band.bottomCurveId);
     if(!top||!base)continue;
     const auto color=PaleoTheme::sectionHorizonColor(band.name);
-    auto fill=color;fill.setAlphaF(.20f);
+    auto fill=color;fill.setAlphaF(alpha);
     QVector<QPointF> upper,lower;QRectF bestLabel;
-    const double w=painter.fontMetrics().horizontalAdvance(band.name)+8,h=painter.fontMetrics().height()+4;
+    const double w=painter.fontMetrics().horizontalAdvance(band.name)+10,h=painter.fontMetrics().height()+4;
     const auto flush=[&]{
       if(upper.size()>1){
         QPainterPath path;path.moveTo(upper.front());
@@ -50,10 +52,15 @@ inline void paintSectionHorizonBands(QPainter& painter,const QRectF& clip,const 
   }
 }
 inline void paintSectionHorizonBandLabels(QPainter& painter,const QVector<HorizonBandLabel>& candidates,QVector<QRectF>& occupied){
-  auto paper=PaleoTheme::tokens(PaleoTheme::Theme::Light).surface;paper.setAlphaF(.85f);
+  const auto& tok=PaleoTheme::tokens();
+  auto paper=tok.surface;paper.setAlphaF(.88f);
   for(const auto& label:candidates){
     if(std::any_of(occupied.begin(),occupied.end(),[&](const auto& r){return r.intersects(label.rect);}))continue;
-    occupied.append(label.rect);painter.fillRect(label.rect,paper);painter.setPen(label.color);
+    occupied.append(label.rect);
+    painter.setPen(QPen(label.color,1.0));
+    painter.setBrush(paper);
+    painter.drawRoundedRect(label.rect,tok.radiusSm,tok.radiusSm);
+    painter.setPen(tok.text);
     painter.drawText(label.rect,Qt::AlignCenter,label.text);
   }
 }

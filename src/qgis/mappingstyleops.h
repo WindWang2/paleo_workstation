@@ -17,24 +17,24 @@ class QgisProjectService;
 
 namespace paleo::qgis {
 
-PALEO_DATA_GIS_GUI_EXPORT void renameLayerIfMatching(QgisLayerService *layers,
+PALEO_DATA_GIS_EXPORT void renameLayerIfMatching(QgisLayerService *layers,
                                                  const QString &layerId,
                                                  const QString &legacyTitle,
                                                  const QString &newTitle);
 
-PALEO_DATA_GIS_GUI_EXPORT paleo::VoidResult checkLayerExtentCellBudget(QgisLayerService *layers,
+PALEO_DATA_GIS_EXPORT paleo::VoidResult checkLayerExtentCellBudget(QgisLayerService *layers,
                                                                    const QString &layerId,
                                                                    double cellSize,
                                                                    bool *overBudgetOut);
 
-PALEO_DATA_GIS_GUI_EXPORT void applyWellFaciesStyles(QgisLayerService *layers,
+PALEO_DATA_GIS_EXPORT void applyWellFaciesStyles(QgisLayerService *layers,
                                                  DataCatalog *catalog);
 
-PALEO_DATA_GIS_GUI_EXPORT int mappingLayerLabelMode(QgisLayerService *layers,
+PALEO_DATA_GIS_EXPORT int mappingLayerLabelMode(QgisLayerService *layers,
                                                 QgisProjectService *project,
                                                 const QString &layerId);
 
-PALEO_DATA_GIS_GUI_EXPORT bool setMappingLayerLabelMode(QgisLayerService *layers,
+PALEO_DATA_GIS_EXPORT bool setMappingLayerLabelMode(QgisLayerService *layers,
                                                     QgisProjectService *project,
                                                     const QString &layerId,
                                                     int mode);
@@ -53,7 +53,7 @@ struct MappingLayerStyleHooks {
   std::function<void()> restyle;
 };
 
-PALEO_DATA_GIS_GUI_EXPORT void styleMappingLayer(
+PALEO_DATA_GIS_EXPORT void styleMappingLayer(
     QgisLayerService *layers,
     const QString &layerId,
     const QString &projectDir,

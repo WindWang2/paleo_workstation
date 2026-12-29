@@ -12,7 +12,7 @@ class QgsLayout;
 // Per ET9 audit + D12: the full designer dialog is src/app-only; we implement
 // QgsLayoutDesignerInterface shell later (P1 UI). Service here = layout CRUD,
 // export, and designer-launch hook (signal, shell attaches when built).
-class PALEO_DATA_GIS_GUI_EXPORT QgisLayoutService : public QObject
+class PALEO_DATA_GIS_EXPORT QgisLayoutService : public QObject
 {
   Q_OBJECT
   public:

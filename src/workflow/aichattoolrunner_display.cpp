@@ -8,7 +8,6 @@
 #include "agentmapdisplay.h"
 #include "ai/chat/mapdisplaytools.h"
 #include "capabilityhost.h"
-#include "qgis/agentmapdisplayadapter.h"
 #include "services/hostcallcontext.h"
 
 void AiChatToolRunner::setMapDisplay(paleo::agent::mapdisplay::Access *access, QObject *owner) {

@@ -5,7 +5,8 @@
 #include "domain/seismic/sectionwellprojector.h"
 #include "domain/seismic/sgycoordinatemapper.h"
 #include "domain/seismic/sgyvolume.h"
-#include "qgis/maplinkops.h"
+#include "qgis/maplinkiface.h"
+#include "qgis/mapselectionlink.h"
 #include "selectioncontext.h"
 #include "services/seismicsource.h"
 
@@ -26,7 +27,7 @@ SeismicMapLink::SeismicMapLink(QObject *canvas, SelectionContext *ctx, QObject *
       m_ctx->setSelection(ids, QStringLiteral("seismic_map"));
   };
   m_layerLink = std::make_unique<paleo::maplink::LayerSelectionLink>(this, std::move(cb));
-  m_cursorLink = std::make_unique<paleo::maplink::CanvasCursorLink>(canvas);
+  m_cursorLink = paleo::maplink::createCanvasCursorBackend(canvas);
   if (m_ctx)
     connect(m_ctx, &SelectionContext::selectionChanged,
             this, &SeismicMapLink::onContextSelection);

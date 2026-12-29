@@ -439,7 +439,7 @@ QgisEditingService *SourceSinkNativeSession::editingService() const
 }
 
 SourceSinkNativeSession::SourceSinkNativeSession(QObject *parent)
-  : QObject(parent)
+  : SourceSinkSessionBridge(parent)
   , m_impl(new Impl())
 {
 }

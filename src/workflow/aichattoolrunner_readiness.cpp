@@ -19,7 +19,7 @@
 #include "agentseismic3ddisplay.h" // M5
 #include "ai/chat/wellsectiondisplaytools.h" // M2
 #include "agentwellsectiondisplay.h" // M2
-#include "qgis/agentmapdisplayadapter.h"
+#include "agentmapdisplay.h"
 #include "ai/onnxpredictionservice.h"
 #include "../catalog/datacatalog_api.h"
 #include "tileoperationservice.h"

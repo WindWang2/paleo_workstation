@@ -3,9 +3,7 @@
 
 #include "../catalog/datacatalog.h"
 #include "../catalog/sourcesinkstore.h"
-#include "../qgis/sourcesinkfaciesimport.h"
-#include "../qgis/sourcesinklayerops.h"
-#include "../qgis/sourcesinknativesession.h"
+#include "../qgis/sourcesinkbridge.h"
 
 #include <QFileInfo>
 
@@ -178,7 +176,7 @@ paleo::Result<QStringList> SourceSinkWorkflow::importSinksFromSelectedFacies()
   const QString dstCrs = m_doc.crsWkt.trimmed().isEmpty()
                              ? DataCatalog::localGridCrsWkt()
                              : m_doc.crsWkt;
-  const auto seedsRes = extractSinksFromSelectedFacies( m_canvasCtl, m_catalog, m_projectDir, dstCrs );
+  const auto seedsRes = extractSinksFromSelectedFaciesHeadless( m_canvasCtl, m_catalog, m_projectDir, dstCrs );
   if ( !seedsRes )
     return paleo::Result<QStringList>::error( seedsRes.code(), seedsRes.message() );
   for ( const SelectedFaciesSinkSeed &seed : seedsRes.value() )

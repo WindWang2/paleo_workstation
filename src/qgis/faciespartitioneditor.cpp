@@ -2,7 +2,6 @@
 #include "faciespartitioneditor.h"
 #include "faciespartitionstate.h"
 #include "faciespartitionvalidation.h"
-#include "faciespartitiontool.h"
 #include "mappingfeatureidentity.h"
 #include "../domain/faciescatalog.h"
 #include "../domain/faciestaxonomy.h"
@@ -22,7 +21,6 @@
 #include <qgsgeometrycollection.h>
 #include <qgsexception.h>
 #include <qgslinestring.h>
-#include <qgsmaptool.h>
 #include <qgsvectorlayer.h>
 
 namespace {
@@ -333,24 +331,5 @@ bool merge(QgsVectorLayer *v, int code, QString *error) {
     if (f.fields().indexOf(field) >= 0 && f.attribute(field) != selected.first().attribute(field)) keepRange = false;
   plan.added << child(v, selected, geometry, code, keepRange);
   return apply(v, plan, "merge", QObject::tr("合并相面并记录全部来源"), error);
-}
-// #533：捕获工具的创建点。工具栏只经本门面拿 QgsMapTool*——faciespartitiontool.h
-// 经 QgsMapToolCapture 传递引入的 QtWidgets 边留在本层。
-QgsMapTool *createCaptureTool(QgsMapCanvas *canvas, QgsAdvancedDigitizingDockWidget *cad,
-                              QgsVectorLayer *layer, PartitionOperation operation,
-                              const std::function<int()> &targetCode,
-                              const std::function<void()> &aborted,
-                              QObject *context) {
-  auto *tool = new FaciesPartitionTool(canvas, cad, layer,
-      operation == PartitionOperation::Split ? FaciesPartitionTool::Split
-                                             : FaciesPartitionTool::Paint,
-      targetCode);
-  // Qt6 没有「字符串式信号 + lambda」的 connect 重载，而视图层看不见工具的具体
-  // 类型——取消回调在此接线。
-  // review memory#2：带上下文的 4 参 connect——回调捕获调用方 this，调用方先亡
-  // 时随上下文断开，不再对已析构工具栏回调。
-  QObject::connect(tool, &FaciesPartitionTool::editAborted, context ? context : tool,
-                   [aborted] { if (aborted) aborted(); });
-  return tool;
 }
 }

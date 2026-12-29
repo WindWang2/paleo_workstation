@@ -1,6 +1,9 @@
 // 层：QGIS 封装
 #include "qgisruntime_gui.h"
+#include "evidencemapadapter.h"
+#include "maplinkops.h"
 #include "qgisruntime.h"
+#include "sourcesinklayerops.h"
 
 #include <qgseditorwidgetregistry.h>
 #include <qgsgui.h>
@@ -11,6 +14,9 @@ namespace QgisGuiRuntime
 {
 void initEditors()
 {
+  paleo::maplink::registerMapLinkGuiBackend();
+  registerEvidenceMapGuiBackend();
+  SourceSink::registerSourceSinkGuiHooks();
   if (!QgisRuntime::isInitialized())
     return;
   static std::once_flag s_once;

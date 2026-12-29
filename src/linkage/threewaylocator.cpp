@@ -1,13 +1,13 @@
 // 层：功能
 #include "threewaylocator.h"
 
-#include "../qgis/qgiscanvascontroller.h"
+#include "../qgis/maplinkiface.h"
 
 #include <QRegularExpression>
 
 #include <cmath>
 
-ThreeWayLocator::ThreeWayLocator( QgisCanvasController *canvas, QObject *parent )
+ThreeWayLocator::ThreeWayLocator( paleo::maplink::MapNavigator *canvas, QObject *parent )
   : QObject( parent )
   , m_canvas( canvas )
 {

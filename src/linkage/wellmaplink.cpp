@@ -1,7 +1,7 @@
 // 层：功能
 #include "wellmaplink.h"
 
-#include "qgis/maplinkops.h"
+#include "qgis/mapselectionlink.h"
 #include "selectioncontext.h"
 
 // §31 well–map linkage.

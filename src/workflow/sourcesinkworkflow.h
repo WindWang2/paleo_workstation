@@ -18,7 +18,6 @@
 #include <optional>
 
 class DataCatalog;
-class QgisCanvasController;
 class QgisEditingService;
 class QgisLayerService;
 
@@ -32,7 +31,7 @@ class QgisLayerService;
 namespace SourceSink
 {
 
-class SourceSinkNativeSession;
+class SourceSinkSessionBridge;
 struct SelectedFaciesSinkSeed;
 
 struct PALEO_DOMAIN_MAPPING_WF_EXPORT CommitResult
@@ -67,7 +66,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
     explicit SourceSinkWorkflow( QObject *parent = nullptr );
 
     void bindProject( DataCatalog *catalog, const QString &projectDir );
-    void setCanvasController( QgisCanvasController *canvasCtl ) { m_canvasCtl = canvasCtl; }
+    void setCanvasController( QObject *canvasCtl ) { m_canvasCtl = canvasCtl; }
     void setLayerService( QgisLayerService *layerSvc ) { m_layerSvc = layerSvc; }
     void setEditingService( QgisEditingService *editingSvc );
     DataCatalog *catalog() const { return m_catalog; }
@@ -141,7 +140,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
     void setAutoSyncLayers( bool enabled ) { m_autoSyncLayers = enabled; }
     paleo::VoidResult syncWorkingCopyToLayers();
     paleo::VoidResult flushWorkingCopy();
-    SourceSinkNativeSession *nativeSession() const { return m_nativeSession; }
+    SourceSinkSessionBridge *nativeSession() const { return m_nativeSession; }
 
   signals:
     void documentChanged();
@@ -160,10 +159,10 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
 
     DataCatalog *m_catalog = nullptr;
     QMetaObject::Connection m_catalogConn;
-    QgisCanvasController *m_canvasCtl = nullptr;
+    QObject *m_canvasCtl = nullptr;
     QgisLayerService *m_layerSvc = nullptr;
     QgisEditingService *m_editingSvc = nullptr;
-    SourceSinkNativeSession *m_nativeSession = nullptr;
+    SourceSinkSessionBridge *m_nativeSession = nullptr;
     QString m_projectDir;
     bool m_readOnly = false;
     bool m_hasDocument = false;

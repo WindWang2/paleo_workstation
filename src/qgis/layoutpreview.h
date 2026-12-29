@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QWidget>
 
 class QgsPrintLayout;
@@ -10,8 +11,8 @@ class QgsLayoutView;
 // 地质图导出对话框的预览区只需要「显示某个版面 + 缩到全页」两个动作；直接
 // new QgsLayoutView 会把外部 qgslayoutview.h（及其 QtWidgets 闭包）扩散进
 // 视图层，违反 docs/PALEO_QGIS_PLAN.md §2「QGIS 迁移成本只许落在 src/qgis」。
-// 实现放在 layoutexport.cpp（本批不新增 .cpp）。
-class PaleoLayoutPreview : public QWidget {
+// 实现在 layoutpreview.cpp（PR-1.3b 自 layoutexport.cpp 拆入 paleo_data_gis_gui）。
+class PALEO_DATA_GIS_GUI_EXPORT PaleoLayoutPreview : public QWidget {
 public:
   explicit PaleoLayoutPreview(QWidget *parent = nullptr);
   ~PaleoLayoutPreview() override;
@@ -22,3 +23,9 @@ public:
 private:
   QgsLayoutView *m_view = nullptr;
 };
+
+namespace PaleoLayoutExport {
+PALEO_DATA_GIS_GUI_EXPORT QWidget *createLayoutPreview(QWidget *parent = nullptr);
+PALEO_DATA_GIS_GUI_EXPORT void setLayoutPreviewLayout(QWidget *preview, QgsPrintLayout *layout);
+PALEO_DATA_GIS_GUI_EXPORT void zoomLayoutPreviewFull(QWidget *preview);
+} // namespace PaleoLayoutExport

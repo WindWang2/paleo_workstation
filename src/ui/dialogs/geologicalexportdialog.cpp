@@ -1,5 +1,6 @@
 // 层：视图
 #include "geologicalexportdialog.h"
+#include "../../qgis/layoutpreview.h"
 #include "../windowsizing_internal.h"
 #include "../paleotheme_tokens.h"
 #include <QCheckBox>

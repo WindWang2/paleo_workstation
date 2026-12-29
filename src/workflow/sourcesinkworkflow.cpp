@@ -4,9 +4,7 @@
 #include "../catalog/datacatalog.h"
 #include "../catalog/frameworkstore.h"
 #include "../catalog/sourcesinkstore.h"
-#include "../qgis/sourcesinkfaciesimport.h"
-#include "../qgis/sourcesinklayerops.h"
-#include "../qgis/sourcesinknativesession.h"
+#include "../qgis/sourcesinkbridge.h"
 #include "../services/jsonsidecar.h"
 
 #include <QDir>
@@ -22,9 +20,9 @@ namespace SourceSink
 
 SourceSinkWorkflow::SourceSinkWorkflow( QObject *parent )
   : QObject( parent )
-  , m_nativeSession( new SourceSinkNativeSession( this ) )
+  , m_nativeSession( createSourceSinkSession( this ) )
 {
-  connect( m_nativeSession, &SourceSinkNativeSession::liveFeaturesChanged,
+  connect( m_nativeSession, &SourceSinkSessionBridge::liveFeaturesChanged,
            this, &SourceSinkWorkflow::syncDocumentFromLiveSession );
 }
 
@@ -139,7 +137,7 @@ paleo::VoidResult SourceSinkWorkflow::persistWorkingCopy()
                                      QStringLiteral( "没有已打开的源汇系统工作副本" ) );
   // Windows 下 writeGpkg 原子替换目标文件前必须先卸下占用该 GPKG 的已同步图层，否则文件句柄未释放导致删除/改名失败。
   if ( m_autoSyncLayers )
-    (void)removeFromProject( m_doc.binding.unitId, m_canvasCtl );
+    (void)removeFromProjectHeadless( m_doc.binding.unitId, m_canvasCtl );
   const paleo::VoidResult w = SourceSinkStore::writeGpkg( m_workingCopyPath, m_doc );
   // 写后按既有 autoSyncLayers 语义重载图层（写失败则把磁盘原工作副本挂回，避免画布残留空窗）。
   if ( m_autoSyncLayers && ( w || QFileInfo::exists( m_workingCopyPath ) ) )
@@ -215,7 +213,7 @@ paleo::VoidResult SourceSinkWorkflow::upgradeWorkingCopyIfNeeded()
     return paleo::VoidResult::ok( {} );
   m_doc.schemaVersion = kSchemaVersion;
   if ( m_autoSyncLayers )
-    (void)removeFromProject( m_doc.binding.unitId, m_canvasCtl );
+    (void)removeFromProjectHeadless( m_doc.binding.unitId, m_canvasCtl );
   return SourceSinkStore::writeGpkg( m_workingCopyPath, m_doc );
 }
 
@@ -257,13 +255,13 @@ paleo::VoidResult SourceSinkWorkflow::syncWorkingCopyToLayers()
   {
     return m_nativeSession->setReadOnly( isReadOnly() );
   }
-  const auto r = loadIntoProject( m_workingCopyPath, m_doc.title, m_doc.binding.unitId,
-                                  m_canvasCtl, m_layerSvc, false );
+  const auto r = loadIntoProjectHeadless( m_workingCopyPath, m_doc.title, m_doc.binding.unitId,
+                                          m_canvasCtl, m_layerSvc, false );
   if ( !r )
     return paleo::VoidResult::error( r.code(), r.message() );
   if ( m_nativeSession )
-    m_nativeSession->attach( m_doc.binding.unitId, r.value().sourcesLayerId,
-                             r.value().sinksLayerId, m_canvasCtl, isReadOnly() );
+    m_nativeSession->attachObject( m_doc.binding.unitId, r.value().sourcesLayerId,
+                                   r.value().sinksLayerId, m_canvasCtl, isReadOnly() );
   return paleo::VoidResult::ok( {} );
 }
 
@@ -500,7 +498,7 @@ paleo::Result<QPointF> markerSeedToLocalPoint( const SeismicMarkerSeed &seed )
   const QString localCrs = DataCatalog::localGridCrsWkt().trimmed();
   if ( crs.isEmpty() || crs == localCrs )
     return paleo::Result<QPointF>::ok( seed.mapPoint );
-  return transformPointToLocalGrid( seed.mapPoint, crs );
+  return transformPointToLocalGridHeadless( seed.mapPoint, crs );
 }
 } // namespace
 

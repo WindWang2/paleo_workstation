@@ -197,7 +197,7 @@ target_link_libraries(paleo_runtime INTERFACE
   paleo_runtime_host
 )
 
-set(_paleo_data_gis_private_libs Qt6::Widgets)
+set(_paleo_data_gis_private_libs Qt6::Widgets Qt6::PrintSupport Qt6::Svg)
 if(WIN32)
   list(APPEND _paleo_data_gis_private_libs psapi)
 endif()
@@ -210,6 +210,8 @@ paleo_add_core_shared(paleo_data_gis
   EXPORT_DEFINE PALEO_DATA_GIS_EXPORTS
   OBJECT_LIBS
     paleo_qgis_map_obj
+    paleo_qgis_edit_obj
+    paleo_qgis_layout_obj
   LINK_PUBLIC
     paleo_core_sdk
     paleo_store
@@ -227,8 +229,6 @@ paleo_add_core_shared(paleo_data_gis_gui
   EXPORT_DEFINE PALEO_DATA_GIS_GUI_EXPORTS
   OBJECT_LIBS
     paleo_qgis_gui_obj
-    paleo_qgis_edit_obj
-    paleo_qgis_layout_obj
     paleo_qgis_attribute_table_obj
     paleo_qgis_editing_obj
   LINK_PUBLIC
@@ -244,8 +244,8 @@ target_include_directories(paleo_data_gis_gui PUBLIC
 
 target_link_libraries(paleo_qgis_map INTERFACE paleo_data_gis)
 target_link_libraries(paleo_qgis_gui INTERFACE paleo_data_gis_gui)
-target_link_libraries(paleo_qgis_edit INTERFACE paleo_data_gis_gui)
-target_link_libraries(paleo_qgis_layout INTERFACE paleo_data_gis_gui)
+target_link_libraries(paleo_qgis_edit INTERFACE paleo_data_gis)
+target_link_libraries(paleo_qgis_layout INTERFACE paleo_data_gis)
 target_link_libraries(paleo_qgis_attribute_table INTERFACE paleo_data_gis_gui)
 target_link_libraries(paleo_qgis_editing INTERFACE paleo_data_gis_gui)
 

@@ -6,7 +6,7 @@
 #include "domain/facieshierarchy.h"
 #include "domain/interpretationevidence.h"
 #include "domain/predictionevidence.h"
-#include "evidencemapadapter.h"
+#include "evidencemapiface.h"
 #include "mappingfeatureidentity.h"
 #include "mappinglocalgrid.h"
 #include "qgislayerservice.h"
@@ -304,16 +304,16 @@ QVariantMap queryEvidenceSpatialCandidates(QgisLayerService *layers,
   auto *loaded = layers ? layers->layer(sourceLayer) : nullptr;
   if (!loaded) return {};
   if (exactMode) {
-    EvidenceMapAdapter exact(nullptr);
-    return exact.spatialCandidates(loaded, spatialTarget, pinnedUid, limit);
+    std::unique_ptr<EvidenceMapPresenter> exact(createEvidenceMapPresenter(nullptr));
+    return exact->spatialCandidatesForLayer(loaded, spatialTarget, pinnedUid, limit);
   }
-  auto *adapter = qobject_cast<EvidenceMapAdapter *>(cachedAdapter);
+  auto *adapter = qobject_cast<EvidenceMapPresenter *>(cachedAdapter);
   if (!adapter) {
-    adapter = new EvidenceMapAdapter(nullptr, adapterOwner);
+    adapter = createEvidenceMapPresenter(nullptr, adapterOwner);
     if (createdAdapterOut) *createdAdapterOut = adapter;
   }
-  adapter->bindLayer(qobject_cast<QgsVectorLayer *>(loaded));
-  return adapter->spatialCandidates(loaded, spatialTarget, pinnedUid, limit);
+  adapter->bindLayerObject(qobject_cast<QgsVectorLayer *>(loaded));
+  return adapter->spatialCandidatesForLayer(loaded, spatialTarget, pinnedUid, limit);
 }
 
 paleo::Result<QVariantMap> queryUnsavedEvidenceSpatialCandidates(QgisLayerService *layers,
@@ -327,8 +327,8 @@ paleo::Result<QVariantMap> queryUnsavedEvidenceSpatialCandidates(QgisLayerServic
         QStringLiteral("mapping_layer_unavailable"), errorText,
         QVariantMap{{QStringLiteral("operation"), QStringLiteral("queryUnsavedEvidenceSpatialCandidates")}});
   }
-  EvidenceMapAdapter locator(nullptr);
-  return paleo::Result<QVariantMap>::ok(locator.spatialCandidates(source, spatialTarget, pinnedUid, 1));
+  std::unique_ptr<EvidenceMapPresenter> locator(createEvidenceMapPresenter(nullptr));
+  return paleo::Result<QVariantMap>::ok(locator->spatialCandidatesForLayer(source, spatialTarget, pinnedUid, 1));
 }
 paleo::VoidResult inspectEditableEvidenceLayer(QgisLayerService *layers,
                                                const QString &layerId,

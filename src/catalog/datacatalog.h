@@ -150,15 +150,15 @@ class PALEO_STORE_EXPORT DataCatalog : public QObject,
     };
 
     // 变更：每次落盘（原子写：temp + rename），revision 单调递增。
-    bool addEntity(const CatalogEntity &e, QString *error = nullptr) override;
+    bool addEntity(const CatalogEntity &e, QString *error = nullptr);
     // 就地更新既有实体（按 id；entityType 不许改换）。走 journal——
     // staging 副本上记录，applyJournal 重放（F5：井位表回填测井建井的坐标）。
-    bool updateEntity(const CatalogEntity &e, QString *error = nullptr) override;
-    bool addAsset(const CatalogAsset &a, QString *error = nullptr) override;
-    bool addVersion(const CatalogVersion &v, QString *error = nullptr) override;
-    bool addLink(const EntityAssetLink &l, QString *error = nullptr) override;
+    bool updateEntity(const CatalogEntity &e, QString *error = nullptr);
+    bool addAsset(const CatalogAsset &a, QString *error = nullptr);
+    bool addVersion(const CatalogVersion &v, QString *error = nullptr);
+    bool addLink(const EntityAssetLink &l, QString *error = nullptr);
     // 更改单条关联；资产身份不变，同角色主关联冲突原子降级。
-    bool updateLink(int index, const EntityAssetLink &link, QString *error = nullptr) override;
+    bool updateLink(int index, const EntityAssetLink &link, QString *error = nullptr);
 
     // #982 批2：注册/就地更新主写链的结构化边界。旧 bool+QString* API
     // 全部保留为薄 shim（message 翻译），行为不变；新调用方消费稳定 code
@@ -174,7 +174,7 @@ class PALEO_STORE_EXPORT DataCatalog : public QObject,
     // 物理文件名（CatalogVersion::fileName）不动。trim 后为空 → false+error；
     // 同名 → true 无落盘（不空涨 revision，removeStaleVersions 同口径）。
     // staging 副本拒绝（journal 无此 op——removeAsset 同一先例）。
-    bool renameAsset(const QString &assetId, const QString &newName, QString *error = nullptr) override;
+    bool renameAsset(const QString &assetId, const QString &newName, QString *error = nullptr);
     paleo::VoidResult renameAssetResult(const QString &assetId, const QString &newName) override;
 
     // 版本 extra 就地更新（方向 79 锚深后补编辑通道）。契约（定案判据
@@ -190,7 +190,7 @@ class PALEO_STORE_EXPORT DataCatalog : public QObject,
     // 不开放为用户键）。staging 副本上正常可用（journal 记 op；重放重算
     // history——值序确定，时间戳取重放时刻，审计语义不变）。
     bool updateVersionExtra(const QString &versionId, const QString &key,
-                            const QVariant &value, QString *error = nullptr) override;
+                            const QVariant &value, QString *error = nullptr);
     paleo::VoidResult updateVersionExtraResult(const QString &versionId, const QString &key,
                                                const QVariant &value) override;
 
@@ -200,22 +200,22 @@ class PALEO_STORE_EXPORT DataCatalog : public QObject,
     // （isPrimary=false，现任主不动）；无主 → 补主（首份语义）。显式夺主
     // 唯一入口是 setLinkPrimary（「设为主文件」）。§3 不变量不变：同角色
     // 至多一条主关联。index 越界 / 链接已决 / entityId 为空 → false。
-    bool attachLink(int index, const QString &entityId, QString *error = nullptr) override;
+    bool attachLink(int index, const QString &entityId, QString *error = nullptr);
 
     // attachLink 的撤销面（资产表「未决」行的会话内回退，§4）：links() 序第
     // index 条已决链接改回未决——entityId 清空、unresolved=true、isPrimary 降级、
     // 备注清空。资产与被共享的井实体都保留（未决不是删除）。index 越界或链接
     // 本来就是未决 → false。
-    bool setLinkUnresolved(int index, QString *error = nullptr) override;
+    bool setLinkUnresolved(int index, QString *error = nullptr);
 
     // 「将此版本设为主版本」（§4）：links() 序第 index 条已决链接提升为同角色
     // 主关联——本链接 isPrimary=true，同一 (entityType, entityId, role) 下的
     // 其他主关联降级（§3 不变量）。这是变更主文件的唯一显式入口（方向 44
     // 挂接契约的另一半）。只动链接标志，不复制版本字节。index 越界 /
     // 链接未决或实体 id 为空 → false。
-    bool setLinkPrimary(int index, QString *error = nullptr) override;
+    bool setLinkPrimary(int index, QString *error = nullptr);
     // 撤销「第一次设主」：该角色原先没有主文件时，把这一条的主标记清掉。
-    bool clearLinkPrimary(int index, QString *error = nullptr) override;
+    bool clearLinkPrimary(int index, QString *error = nullptr);
 
     // 物理删除资产（方向 30 回收站「物理删除」的 catalog 面）：一次事务删除
     // 资产行 + 其全部版本行 + 其全部链接行。血缘保护——待删版本被其他资产的
@@ -223,8 +223,8 @@ class PALEO_STORE_EXPORT DataCatalog : public QObject,
     // 实体行保留（实体可能仍挂别的资产；孤儿实体的发现归体检面）。磁盘上的
     // 受管字节不在此职责内——调用方（workflow/assetops purgeAssets）在提交
     // 成功后清理。staging 副本拒绝（journal 无删除 op，重放不了）。
-    bool removeAsset(const QString &assetId, QString *error = nullptr) override;
-    bool removeAssets(const QStringList &assetIds, QString *error = nullptr) override;
+    bool removeAsset(const QString &assetId, QString *error = nullptr);
+    bool removeAssets(const QStringList &assetIds, QString *error = nullptr);
     // #982 批4：删除族结构化边界。旧 API 是 message 薄 shim；删除仍不走
     // journal（staging 副本拒绝），失败分类与 context 键见 docs/ERROR_CODES.md。
     paleo::VoidResult removeAssetResult(const QString &assetId) override;
@@ -233,12 +233,12 @@ class PALEO_STORE_EXPORT DataCatalog : public QObject,
     // Retained descendants block removal; asset/link identities remain intact.
     // Versions cited by a saved map result (extra retained_by_map_results) are
     // refused too — the saved evidence row still points at them.
-    bool removeStaleVersions(const QStringList &versionIds, QString *error = nullptr) override;
+    bool removeStaleVersions(const QStringList &versionIds, QString *error = nullptr);
     paleo::VoidResult removeStaleVersionsResult(const QStringList &versionIds) override;
 
     // 更新版本 / 资产当前版本 extra 字典（合并键值，落盘原子写）
-    bool updateVersionExtra(const QString &versionId, const QVariantMap &extra, QString *error = nullptr) override;
-    bool updateAssetExtra(const QString &assetId, const QVariantMap &extra, QString *error = nullptr) override;
+    bool updateVersionExtra(const QString &versionId, const QVariantMap &extra, QString *error = nullptr);
+    bool updateAssetExtra(const QString &assetId, const QVariantMap &extra, QString *error = nullptr);
     paleo::VoidResult updateVersionExtraResult(const QString &versionId, const QVariantMap &extra) override;
     paleo::VoidResult updateAssetExtraResult(const QString &assetId, const QVariantMap &extra) override;
 
@@ -295,7 +295,7 @@ class PALEO_STORE_EXPORT DataCatalog : public QObject,
     PublicationLookup publication(const QString &documentId, const QString &operationId,
                                   const QString &requestHash) const;
     // Only inside the output-set batch after its exact member versions exist.
-    bool stagePublication(const PublicationReceipt &receipt, QString *error = nullptr) override;
+    bool stagePublication(const PublicationReceipt &receipt, QString *error = nullptr);
     CatalogVersion currentVersion(const QString &assetId) const override; // 最高 versionNumber
     // 空 entityId 是调用方 bug（audit row 35）：如实返回空集，不再静默命中
     // 全部未决链接。要未决集合请用 unresolvedLinks()。
@@ -323,7 +323,7 @@ class PALEO_STORE_EXPORT DataCatalog : public QObject,
     // 「父版本源字节变了 ⇒ 下游产物过期」。空/未知 versionId → false+error；
     // 无下游或标记未变 → true 不落盘（不空涨 revision）。
     bool markDownstreamStale(const QString &versionId, const QString &reason,
-                             QString *error = nullptr) override;
+                             QString *error = nullptr);
 
     // 身份解析 §3：井名比较前去首尾空白、连字符、空格，忽略大小写。
     // 返回按此规范化后命中的全部井 id——0/1/2+ 个候选由调用方分别处置

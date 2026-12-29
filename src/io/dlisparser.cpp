@@ -97,9 +97,14 @@ bool DlisParser::parse(const QString &path, LasHeaderInfo &header,
   }
 
   Walker w;
-  const DlisWalkResult r = walk(f, w, /*stopAtFirstFdata=*/false, issues, error);
-  if (r == DlisWalkResult::Error)
+  const auto wr = walk(f, w, /*stopAtFirstFdata=*/false, issues);
+  if (!wr)
+  {
+    if (error)
+      *error = wr.message();
     return false;
+  }
+  const DlisWalkResult r = wr.value();
   if (r == DlisWalkResult::StoppedAtNextFile)
   {
     // 多逻辑文件：已解部分保留（诚实面），调用方按 issues 知晓边界
@@ -178,9 +183,13 @@ bool DlisParser::parseHeader(QIODevice &f, LasHeaderInfo &out,
 {
   out = {}; if (error) error->clear();
   Walker w;
-  const DlisWalkResult r = walk(f, w, /*stopAtFirstFdata=*/true, issues, error);
-  if (r == DlisWalkResult::Error)
+  const auto wr = walk(f, w, /*stopAtFirstFdata=*/true, issues);
+  if (!wr)
+  {
+    if (error)
+      *error = wr.message();
     return false;
+  }
 
   out.wellName = w.wellName;
   out.sawAscii = w.sawAnyFdata;

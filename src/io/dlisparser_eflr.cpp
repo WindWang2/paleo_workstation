@@ -7,23 +7,19 @@ namespace paleo::dlis_detail
 {
 
   // EFLR 通用机器：Set → 模板 → 对象。结构解析不了 → false（error 给因）。
-  bool parseEflr(const uchar *data, int size, ElSet &out, QString *error)
+  paleo::VoidResult parseEflr(const uchar *data, int size, ElSet &out)
   {
     DlisCur c{ data, data + size, false };
     const uchar desc = c.u8();
     if (c.bad)
     {
-      if (error)
-        *error = QCoreApplication::translate("DlisParser", "EFLR 空 body");
-      return false;
+      return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), QCoreApplication::translate("DlisParser", "EFLR 空 body"));
     }
     const int role = desc & 0xE0;
     if (role != 0xE0 && role != 0xC0 && role != 0xA0)
     {
-      if (error)
-        *error = QCoreApplication::translate("DlisParser", "EFLR 首组件不是 Set（descriptor 0x%1）")
-                     .arg(desc, 2, 16, QLatin1Char('0'));
-      return false;
+      return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), QCoreApplication::translate("DlisParser", "EFLR 首组件不是 Set（descriptor 0x%1）")
+                     .arg(desc, 2, 16, QLatin1Char('0')));
     }
     out.redundant = (role == 0xA0);
     if (desc & 0x10)
@@ -32,16 +28,12 @@ namespace paleo::dlis_detail
       out.name = c.obname();
     if (c.bad)
     {
-      if (error)
-        *error = QCoreApplication::translate("DlisParser", "EFLR Set 头截断/非法");
-      return false;
+      return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), QCoreApplication::translate("DlisParser", "EFLR Set 头截断/非法"));
     }
     if (out.type.isEmpty() && !(role == 0xA0))
     {
       // RP66：Set Type 必须显式非空（冗余集可空并按唯一同型回指）
-      if (error)
-        *error = QCoreApplication::translate("DlisParser", "EFLR Set Type 缺失");
-      return false;
+      return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), QCoreApplication::translate("DlisParser", "EFLR Set Type 缺失"));
     }
 
     // 读一个属性组件（模板态或对象态）。absent=true 表示 ABSATR。
@@ -178,9 +170,7 @@ namespace paleo::dlis_detail
             current.name = c.obname();
           if (c.bad)
           {
-            if (error)
-              *error = QCoreApplication::translate("DlisParser", "对象名截断");
-            return false;
+            return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), QCoreApplication::translate("DlisParser", "对象名截断"));
           }
           inTemplate = false;
           continue;
@@ -190,15 +180,11 @@ namespace paleo::dlis_detail
         QString err;
         if (!readAttr(attr, &absent, &err))
         {
-          if (error)
-            *error = err;
-          return false;
+          return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), err);
         }
         if (absent)
         {
-          if (error)
-            *error = QCoreApplication::translate("DlisParser", "模板中出现 ABSATR（非法）");
-          return false;
+          return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), QCoreApplication::translate("DlisParser", "模板中出现 ABSATR（非法）"));
         }
         out.tmpl.append(attr);
       }
@@ -211,9 +197,7 @@ namespace paleo::dlis_detail
           //（损坏文件一位翻转即可造出）。内层 break 不消费该字节，若不就地
           // 拒绝，外层 while 会对同一字节无限空转（原「第二 Set」守卫在循环
           // 外不可达）。畸形输入如实报错，不挂起。
-          if (error)
-            *error = QCoreApplication::translate("DlisParser", "EFLR 中途出现第二个 Set 组件");
-          return false;
+          return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), QCoreApplication::translate("DlisParser", "EFLR 中途出现第二个 Set 组件"));
         }
         if ((d & 0xE0) == 0x60)
         {
@@ -224,9 +208,7 @@ namespace paleo::dlis_detail
             current.name = c.obname();
           if (c.bad)
           {
-            if (error)
-              *error = QCoreApplication::translate("DlisParser", "对象名截断");
-            return false;
+            return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), QCoreApplication::translate("DlisParser", "对象名截断"));
           }
           continue;
         }
@@ -249,10 +231,8 @@ namespace paleo::dlis_detail
           }
           if (col >= out.tmpl.size())
           {
-            if (error)
-              *error = QCoreApplication::translate("DlisParser", "对象 %1 属性数超出模板列数")
-                           .arg(current.name.id);
-            return false;
+            return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), QCoreApplication::translate("DlisParser", "对象 %1 属性数超出模板列数")
+                           .arg(current.name.id));
           }
           ElAttr attr = out.tmpl.at(col); // 继承模板默认
           attr.invariant = false;
@@ -260,27 +240,21 @@ namespace paleo::dlis_detail
           QString err;
           if (!readAttr(attr, &absent, &err))
           {
-            if (error)
-              *error = err;
-            return false;
+            return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), err);
           }
           if (absent)
             attr.absent = true;
           if (attr.invariant)
           {
-            if (error)
-              *error = QCoreApplication::translate("DlisParser", "对象行出现 INVATR（非法）");
-            return false;
+            return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), QCoreApplication::translate("DlisParser", "对象行出现 INVATR（非法）"));
           }
           current.attrs.append(attr);
           ++col;
         }
         if (c.bad)
         {
-          if (error)
-            *error = QCoreApplication::translate("DlisParser", "对象 %1 属性序列截断")
-                         .arg(current.name.id);
-          return false;
+          return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), QCoreApplication::translate("DlisParser", "对象 %1 属性序列截断")
+                         .arg(current.name.id));
         }
         // 模板不变列 + 缺尾列补默认（不变列在模板里已有值，逐列对齐）
         for (int rest = current.attrs.size(); rest < out.tmpl.size(); ++rest)
@@ -290,9 +264,7 @@ namespace paleo::dlis_detail
     }
     if (c.bad)
     {
-      if (error)
-        *error = QCoreApplication::translate("DlisParser", "EFLR 组件流截断");
-      return false;
+      return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), QCoreApplication::translate("DlisParser", "EFLR 组件流截断"));
     }
     if (c.left() > 0 && !inTemplate)
     {
@@ -300,14 +272,12 @@ namespace paleo::dlis_detail
       const uchar d = *c.p;
       if ((d & 0xE0) == 0xE0 || (d & 0xE0) == 0xC0 || (d & 0xE0) == 0xA0)
       {
-        if (error)
-          *error = QCoreApplication::translate("DlisParser", "EFLR 内出现第二个 Set 组件");
-        return false;
+        return paleo::VoidResult::error(QStringLiteral("dlis.eflr_error"), QCoreApplication::translate("DlisParser", "EFLR 内出现第二个 Set 组件"));
       }
     }
     if (!inTemplate)
       out.objects.append(current); // 最后一个对象（行尾缺列已补模板默认）
-    return true;
+    return paleo::VoidResult::ok({});
   }
 
 } // namespace paleo::dlis_detail

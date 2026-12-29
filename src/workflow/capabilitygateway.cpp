@@ -2,8 +2,8 @@
 // workflow/capabilitygateway.cpp — 试点能力的准备与执行。发布复用 commitSet。
 #include "capabilitygateway.h"
 #include "capabilityseismicjob.h"
-
 #include "../algorithms/depthbatch.h"
+#include "../algorithms/velocitymodel.h"
 #include "../algorithms/seisattrgroup.h"
 #include "../catalog/datacatalog.h"
 #include "../qgis/factorcontour.h"

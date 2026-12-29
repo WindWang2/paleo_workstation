@@ -23,7 +23,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 TR_RE = re.compile(
-    r'\b(?:tr|QT_TR_NOOP|QT_TRANSLATE_NOOP\s*\(\s*"[^"]*"\s*,|translate\s*\(\s*"[^"]*"\s*,)\s*\(?\s*'
+    r'\b(?:(?:tr|QT_TR_NOOP)\s*\(|QT_TRANSLATE_NOOP\s*\(\s*"[^"]*"\s*,|translate\s*\(\s*"[^"]*"\s*,)\s*'
     r'((?:"(?:[^"\\]|\\.)*"\s*)+)')
 LIT_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 ESC = {'n': '\n', 't': '\t', '"': '"', '\\': '\\', "'": "'"}
@@ -138,6 +138,16 @@ def selftest():
             'QString tr(const char *s) { return QString::fromUtf8(s); }\n'
             'z = QObject::tr("Qualified"); w = QCoreApplication::translate("Ctx", "Qualified2");\n')
         assert missing_count(t) == 4, missing_count(t)
+        # A string literal containing "tr" is not a translation call.
+        with open(os.path.join(t, 'src', 'e.cpp'), 'w', encoding='utf-8') as fh:
+            fh.write('if (local == u"tr" && inTable) {\n'
+                     '  html.append(QStringLiteral("<tr>"));\n'
+                     '}\n'
+                     'tr ("Another missing translation");\n')
+        literals = src_literals(t)
+        assert not any("inTable" in literal for literal in literals), literals
+        assert "Another missing translation" in literals, literals
+        assert missing_count(t) == 5, missing_count(t)
     print('check_ts_stale selftest OK')
     return 0
 

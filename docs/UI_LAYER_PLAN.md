@@ -285,7 +285,10 @@ Phase 4 Pilot #2：将 `paleomainwindow_vdb.cpp` 与 `app/vdbwiring.cpp` 整体�
 层位和成果版本决定重算是否可用。参考窗口的证据加载由
 `MappingReferenceController` 维护，主窗口装配停靠面和导航入口（#749）。
 
-家族全表（`src/ui/paleomainwindow_*.cpp` 42 TU + 本体 1 行 = 表 43 行，平铺不
+**实测（2026-12-29）：paleomainwindow.cpp 999 行（家族 41 TU）**
+本次重构移除了 `paleomainwindow_ribbon.cpp`，当前菜单相关文件为 `paleomainwindow_menus.cpp`。
+
+家族全表（`src/ui/paleomainwindow_*.cpp` 41 TU + 本体 1 行 = 表 42 行，平铺不
 建子目录；行数为 2026-10-20 实测，#312 落点至今随各批次增长——漂移护栏按
 ±20% 容差盯本行；`_vdb.cpp` 已于 2026-12-19 Phase 4 迁入独立插件，不在此表）：
 
@@ -314,7 +317,7 @@ Phase 4 Pilot #2：将 `paleomainwindow_vdb.cpp` 与 `app/vdbwiring.cpp` 整体�
 | `_workbench_wells.cpp` | 360 | 井预测面板 dock/自动保存/修订链（#473 拆分承载） |
 | `_sections.cpp` | 319 | 地震剖面窗壳接线（sectionsetup/剖面路径橡皮筋） |
 | `_timedepth.cpp` | 20 | 共用时深来源与地震时间零点设置接线（2026-11-03） |
-| `_ribbon.cpp` | 258 | ribbon 骨架域（#312）：buildRibbon 页签/文件菜单/全局按钮组 |
+| `_menus.cpp` | 257 | 菜单域：文件菜单与全局按钮组 |
 | `_pages.cpp` | 239 | 页切换域（#312）：showPage 编排/dock 保存恢复/底栏自动露出 |
 | `_project.cpp` | 210 | 工程打开/导入编排入口域（#312）：openPath/确认表/懒建编排器 |
 | `_attach_predict.cpp` | 193 | 智能预测页接线（W4 段；运行/取消/显示结果） |

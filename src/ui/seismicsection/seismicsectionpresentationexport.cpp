@@ -299,12 +299,14 @@ paleo::VoidResult exportSectionPresentation(const SeismicSectionObject &section,
   // 改名失败时旧汇报图已被删掉；现在任一步失败目标保持原样。
   const auto commitFile = [&](const QString &tmpPath, const QString &code) -> paleo::VoidResult {
     const auto committed = paleo::exporting::ExportJobPipeline::writeStaged(
-        outputPath, [&](const QString &stagingPath, QString *) {
+        outputPath, [&](const QString &stagingPath) -> paleo::VoidResult {
           const QFileInfo ti(tmpPath);
           if (!ti.exists() || ti.size() <= 0)
-            return false;
+            return paleo::VoidResult::error(QStringLiteral("export.write_failed"), QString());
           QFile::remove(stagingPath);
-          return QFile::rename(tmpPath, stagingPath);
+          if (!QFile::rename(tmpPath, stagingPath))
+            return paleo::VoidResult::error(QStringLiteral("export.write_failed"), QString());
+          return paleo::VoidResult::ok({});
         });
     QFile::remove(tmpPath);
     if (!committed.ok) {
@@ -355,7 +357,11 @@ paleo::VoidResult exportSectionPresentation(const SeismicSectionObject &section,
   renderPresentationPage(painter, page, section, allSections, sectionImage, options);
   painter.end();
   const auto png = paleo::exporting::ExportJobPipeline::writeStaged(
-      outputPath, [&](const QString &stagingPath, QString *) { return img.save(stagingPath, "PNG"); });
+      outputPath, [&](const QString &stagingPath) -> paleo::VoidResult {
+        if (!img.save(stagingPath, "PNG"))
+          return paleo::VoidResult::error(QStringLiteral("export.write_failed"), QString());
+        return paleo::VoidResult::ok({});
+      });
   if (!png.ok) {
     return paleo::VoidResult::error(
         QStringLiteral("presentation.png_failed"),

@@ -7,16 +7,14 @@ namespace paleo::dlis_detail
 {
 
   // 走查主循环。stopAtFirstFdata = parseHeader 模式。
-  DlisWalkResult walk(QIODevice &f, Walker &w, bool stopAtFirstFdata,
-                  QList<LasIssue> *issues, QString *error)
+  paleo::Result<DlisWalkResult> walk(QIODevice &f, Walker &w, bool stopAtFirstFdata,
+                                     QList<LasIssue> *issues)
   {
     ByteSource src(f);
     // ---- SUL：前 200 字节内找 80 字节 RECORD 标签 ----
     if (!src.ensure(80))
     {
-      if (error)
-        *error = QCoreApplication::translate("DlisParser", "文件不足 80 字节，无 DLIS 存储标签");
-      return DlisWalkResult::Error;
+      return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "文件不足 80 字节，无 DLIS 存储标签"));
     }
     int sulOff = -1;
     const int scanMax = qMin(src.buffered(), 200);
@@ -36,10 +34,8 @@ namespace paleo::dlis_detail
     }
     if (sulOff < 0)
     {
-      if (error)
-        *error = QCoreApplication::translate("DlisParser", "前 %1 字节未找到 DLIS 存储标签（SUL）")
-                         .arg(scanMax);
-      return DlisWalkResult::Error;
+      return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "前 %1 字节未找到 DLIS 存储标签（SUL）")
+                         .arg(scanMax));
     }
     if (sulOff > 0)
       addIssue(issues, LasIssue::Severity::Info, LasIssue::Category::Format,
@@ -63,11 +59,9 @@ namespace paleo::dlis_detail
         break;
       if (!src.ensure(4))
       {
-        if (error)
-          *error = QCoreApplication::translate("DlisParser", "文件在可见记录头处截断");
         if (issues)
           issues->append(truncatedIssue(QCoreApplication::translate("DlisParser", "可见记录头截断")));
-        return DlisWalkResult::Error;
+        return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "文件在可见记录头处截断"));
       }
       const uchar *vh = src.ptr();
       const quint16 vrLen = quint16(vh[0]) << 8 | quint16(vh[1]);
@@ -76,17 +70,13 @@ namespace paleo::dlis_detail
       src.advance(4);
       if (mark != 0xFF || ver != 0x01)
       {
-        if (error)
-          *error = QCoreApplication::translate("DlisParser", "可见记录头非法（0x%1 0x%2，期待 0xFF 0x01）")
+        return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "可见记录头非法（0x%1 0x%2，期待 0xFF 0x01）")
                        .arg(mark, 2, 16, QLatin1Char('0'))
-                       .arg(ver, 2, 16, QLatin1Char('0'));
-        return DlisWalkResult::Error;
+                       .arg(ver, 2, 16, QLatin1Char('0')));
       }
       if (vrLen < 4)
       {
-        if (error)
-          *error = QCoreApplication::translate("DlisParser", "可见记录长度 %1 非法").arg(vrLen);
-        return DlisWalkResult::Error;
+        return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "可见记录长度 %1 非法").arg(vrLen));
       }
       const qint64 vrEnd = src.offset() + vrLen - 4;
 
@@ -95,11 +85,9 @@ namespace paleo::dlis_detail
       {
         if (!src.ensure(4))
         {
-          if (error)
-            *error = QCoreApplication::translate("DlisParser", "文件在逻辑记录段头处截断");
           if (issues)
             issues->append(truncatedIssue(QCoreApplication::translate("DlisParser", "逻辑记录段头截断")));
-          return DlisWalkResult::Error;
+          return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "文件在逻辑记录段头处截断"));
         }
         const uchar *lh = src.ptr();
         const quint16 segLen = quint16(lh[0]) << 8 | quint16(lh[1]);
@@ -108,40 +96,30 @@ namespace paleo::dlis_detail
         src.advance(4);
         if (segLen < 4)
         {
-          if (error)
-            *error = QCoreApplication::translate("DlisParser", "逻辑记录段长 %1 非法").arg(segLen);
-          return DlisWalkResult::Error;
+          return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "逻辑记录段长 %1 非法").arg(segLen));
         }
         if ((attrs & 0x40) && !continuation)
         {
           // 段声明前驱却无待续 LR——分段状态与字节流不一致（结构损坏）
-          if (error)
-            *error = QCoreApplication::translate("DlisParser", "逻辑记录段带前驱位但无待续逻辑记录");
-          return DlisWalkResult::Error;
+          return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "逻辑记录段带前驱位但无待续逻辑记录"));
         }
         if (continuation && !(attrs & 0x40))
         {
           // 上一段已声明后继，本段却不是前驱——不得把新 LR 静默拼进 lrBuf
-          if (error)
-            *error = QCoreApplication::translate("DlisParser", "逻辑记录段有后继但下一段无前驱位");
-          return DlisWalkResult::Error;
+          return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "逻辑记录段有后继但下一段无前驱位"));
         }
         qint64 bodyLen = segLen - 4;
         qint64 roomInVr = vrEnd - src.offset();
         if (bodyLen > roomInVr)
         {
-          if (error)
-            *error = QCoreApplication::translate("DlisParser", "逻辑记录段（%1 字节）越过可见记录边界")
-                         .arg(segLen);
-          return DlisWalkResult::Error;
+          return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "逻辑记录段（%1 字节）越过可见记录边界")
+                         .arg(segLen));
         }
         if (!src.ensure(int(bodyLen)))
         {
-          if (error)
-            *error = QCoreApplication::translate("DlisParser", "文件在逻辑记录段体处截断（%1 字节）").arg(bodyLen);
           if (issues)
             issues->append(truncatedIssue(QCoreApplication::translate("DlisParser", "逻辑记录段体截断")));
-          return DlisWalkResult::Error;
+          return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "文件在逻辑记录段体处截断（%1 字节）").arg(bodyLen));
         }
         if (firstSeg)
         {
@@ -174,9 +152,7 @@ namespace paleo::dlis_detail
                                    .arg(LasParser::fileSizeLimit());
               issues->append(issue);
             }
-            if (error)
-              *error = QCoreApplication::translate("DlisParser", "逻辑记录累积超过整读上限（Oversize）");
-            return DlisWalkResult::Error;
+            return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "逻辑记录累积超过整读上限（Oversize）"));
           }
           // 段体（尾随 trailer 剥离前）读入 lrBuf
           lrBuf.append(reinterpret_cast<const char *>(src.ptr()), int(bodyLen));
@@ -195,9 +171,7 @@ namespace paleo::dlis_detail
             const int padPos = lrBuf.size() - trim - 1;
             if (padPos < 0)
             {
-              if (error)
-                *error = QCoreApplication::translate("DlisParser", "填充字节计数越界（段长 %1）").arg(segLen);
-              return DlisWalkResult::Error;
+              return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "填充字节计数越界（段长 %1）").arg(segLen));
             }
             const uchar padCount = uchar(lrBuf.at(padPos));
             trim += int(padCount);
@@ -207,10 +181,8 @@ namespace paleo::dlis_detail
           // 字节一并切掉（姊妹实现 lisparser.cpp 的 PR 段是段内扣除口径）。
           if (trim > lrBuf.size() || trim > int(bodyLen))
           {
-            if (error)
-              *error = QCoreApplication::translate("DlisParser", "段尾（校验/尾长/填充）越界（段长 %1）")
-                         .arg(segLen);
-            return DlisWalkResult::Error;
+            return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "段尾（校验/尾长/填充）越界（段长 %1）")
+                         .arg(segLen));
           }
           if (attrs & 0x04)
           {
@@ -219,10 +191,8 @@ namespace paleo::dlis_detail
             const int csumAt = lrBuf.size() - trailLenBytes - 2;
             if (csumAt < lrBuf.size() - int(bodyLen))
             {
-              if (error)
-                *error = QCoreApplication::translate("DlisParser", "逻辑记录段校验和位置越界（段长 %1）")
-                             .arg(segLen);
-              return DlisWalkResult::Error;
+              return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "逻辑记录段校验和位置越界（段长 %1）")
+                             .arg(segLen));
             }
             const uchar *stored = reinterpret_cast<const uchar *>(lrBuf.constData()) + csumAt;
             const quint16 declared = (quint16(stored[0]) << 8) | quint16(stored[1]);
@@ -241,12 +211,10 @@ namespace paleo::dlis_detail
                 reinterpret_cast<const uchar *>(covered.constData()), covered.size());
             if (actual != declared)
             {
-              if (error)
-                *error = QCoreApplication::translate(
+              return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate(
                              "DlisParser", "逻辑记录段校验和不匹配（声明 0x%1，计算 0x%2）")
                              .arg(declared, 4, 16, QLatin1Char('0'))
-                             .arg(actual, 4, 16, QLatin1Char('0'));
-              return DlisWalkResult::Error;
+                             .arg(actual, 4, 16, QLatin1Char('0')));
             }
           }
           lrBuf.chop(trim);
@@ -273,20 +241,20 @@ namespace paleo::dlis_detail
                        QCoreApplication::translate("DlisParser", "遇第二个文件头（多逻辑文件）——只读第一个逻辑文件"
                                       "（白名单：多逻辑文件）"));
             }
-            return DlisWalkResult::StoppedAtNextFile;
+            return paleo::Result<DlisWalkResult>::ok(DlisWalkResult::StoppedAtNextFile);
           }
           if (lrType == 0)
             w.sawFirstFhlr = true;
           ElSet set;
-          QString eflrErr;
-          if (!parseEflr(reinterpret_cast<const uchar *>(lrBuf.constData()),
-                         lrBuf.size(), set, &eflrErr))
+          const paleo::VoidResult eflrRes = parseEflr(
+              reinterpret_cast<const uchar *>(lrBuf.constData()), lrBuf.size(), set);
+          if (!eflrRes)
           {
-            if (error)
-              *error = QCoreApplication::translate("DlisParser", "EFLR（类型 %1）解析失败：%2")
-                           .arg(lrType)
-                           .arg(eflrErr);
-            return DlisWalkResult::Error;
+            return paleo::Result<DlisWalkResult>::error(
+                QStringLiteral("dlis.eflr_error"),
+                QCoreApplication::translate("DlisParser", "EFLR（类型 %1）解析失败：%2")
+                    .arg(lrType)
+                    .arg(eflrRes.message()));
           }
           w.consumeEflr(lrType, set, issues);
         }
@@ -295,11 +263,10 @@ namespace paleo::dlis_detail
           if (lrType == 0)
           {
             w.sawAnyFdata = true;
-            const bool ok = w.consumeFdata(
-                reinterpret_cast<const uchar *>(lrBuf.constData()), lrBuf.size(),
-                issues, error);
-            if (!ok)
-              return DlisWalkResult::Error;
+            const paleo::VoidResult fdataRes = w.consumeFdata(
+                reinterpret_cast<const uchar *>(lrBuf.constData()), lrBuf.size(), issues);
+            if (!fdataRes)
+              return paleo::Result<DlisWalkResult>::error(fdataRes.code(), fdataRes.message());
             if (stopAtFirstFdata && !w.firstDataFrameKey.isEmpty())
             {
               // 头部模式：主帧确定即停（目录冻结点已达成）
@@ -318,12 +285,10 @@ namespace paleo::dlis_detail
           }
           else
           {
-            if (error)
-              *error = QCoreApplication::translate(
+            return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate(
                            "DlisParser", "隐式记录类型 %1 不在 RP66 v1 定义内（0=FDATA，"
                                       "1=NO-FORMAT）")
-                           .arg(lrType);
-            return DlisWalkResult::Error;
+                           .arg(lrType));
           }
         }
         lrBuf.clear();
@@ -339,13 +304,11 @@ namespace paleo::dlis_detail
     if (continuation)
     {
       // 文件结束但 LR 未闭合（末段后继位悬置）——半截 LR 不得当完整数据交出
-      if (error)
-        *error = QCoreApplication::translate("DlisParser", "文件结束时逻辑记录后继位悬置（跨可见记录未闭合）");
       if (issues)
         issues->append(truncatedIssue(QCoreApplication::translate("DlisParser", "逻辑记录跨可见记录未闭合")));
-      return DlisWalkResult::Error;
+      return paleo::Result<DlisWalkResult>::error(QStringLiteral("dlis.walk_error"), QCoreApplication::translate("DlisParser", "文件结束时逻辑记录后继位悬置（跨可见记录未闭合）"));
     }
-    return DlisWalkResult::Ok;
+    return paleo::Result<DlisWalkResult>::ok(DlisWalkResult::Ok);
   }
 
 } // namespace paleo::dlis_detail

@@ -1,6 +1,9 @@
 // 层：数据
 #include "nativemodel.h"
 #include "lascache.h"
+#include "cachecore.h"
+#include "inflight.h"
+#include "lrucache.h"
 #include "lascachecodec_p.h"
 
 #include "../domain/wellnumeric.h"
@@ -176,10 +179,40 @@ LasCache &LasCache::shared()
   return inst;
 }
 
-LasCache::LasCache()
-    : m_mem(QStringLiteral("las-docs"), kDefaultMemBudget,
-            [](const Entry &e) { return e.doc ? docBytes(*e.doc) : 0; })
+struct LasCache::Impl
 {
+  struct Entry
+  {
+    QString fingerprint; // "canon|mtime|size"
+    std::shared_ptr<LasDoc> doc;
+  };
+  struct LoadOutcome
+  {
+    std::shared_ptr<LasDoc> doc;
+    std::shared_ptr<const QList<LasIssue>> issues; // 走解析时非空指针
+  };
+
+  Impl()
+      : mem(QStringLiteral("las-docs"), kDefaultMemBudget,
+            [](const Entry &e) { return e.doc ? LasCache::docBytes(*e.doc) : 0; })
+  {
+  }
+
+  LruCache<QString, Entry> mem; // key = canonical path
+  CacheStats extra;             // disk 层计数（与 mem.stats() 合并上报）
+  InflightCoalescer<QString, LoadOutcome> inflight;
+};
+
+LasCache::LasCache()
+    : m_impl(std::make_unique<Impl>())
+{
+}
+
+LasCache::~LasCache() = default;
+
+int LasCache::ridersJoinedForTest() const
+{
+  return m_impl->inflight.ridersJoined();
 }
 
 qint64 LasCache::docBytes(const LasDoc &doc)
@@ -205,13 +238,13 @@ QString LasCache::diskRoot() const
 
 void LasCache::setMemoryBudget(qint64 bytes)
 {
-  m_mem.setCapacity(bytes);
+  m_impl->mem.setCapacity(bytes);
 }
 
 void LasCache::bumpExtra(qint64 CacheStats::*field)
 {
   QMutexLocker lock(&m_cfgMutex);
-  ++(m_extra.*field);
+  ++(m_impl->extra.*field);
 }
 
 QString LasCache::diskPathFor(const QString &fingerprint) const
@@ -284,7 +317,7 @@ LasDoc LasCache::load(const QString &path, QList<LasIssue> *issues)
       canon, info.lastModified().toMSecsSinceEpoch(), info.size()) + paleo::native_model::cacheToken(path);
 
   // 1) 内存命中（指纹匹配才算）。
-  if (const auto hit = m_mem.get(canon))
+  if (const auto hit = m_impl->mem.get(canon))
   {
     if (hit->fingerprint == fp)
     {
@@ -296,13 +329,13 @@ LasDoc LasCache::load(const QString &path, QList<LasIssue> *issues)
       }
       return *hit->doc;
     }
-    m_mem.erase(canon); // 指纹失配：文件变了（D1.2/D1.10 兜底）
+    m_impl->mem.erase(canon); // 指纹失配：文件变了（D1.2/D1.10 兜底）
   }
 
   // 2) 磁盘命中 / 3) 冷解析。同指纹并发只跑一份（D4.7）。
   // RUNTIME-03：job 只按值/本地收集诊断，不捕获调用方 issues 指针。
-  const auto ticket = m_inflight.submit(
-      fp, [this, &path, &fp]() -> LoadOutcome {
+  const auto ticket = m_impl->inflight.submit(
+      fp, [this, &path, &fp]() -> Impl::LoadOutcome {
         QElapsedTimer diskTimer;
         diskTimer.start();
         if (auto fromDisk = readDisk(fp))
@@ -312,7 +345,7 @@ LasDoc LasCache::load(const QString &path, QList<LasIssue> *issues)
             m_timings.diskLoadNs = diskTimer.nsecsElapsed();
           }
           bumpExtra(&CacheStats::diskHits);
-          return LoadOutcome{std::move(fromDisk), nullptr};
+          return Impl::LoadOutcome{std::move(fromDisk), nullptr};
         }
         std::function<void()> hook;
         {
@@ -330,14 +363,14 @@ LasDoc LasCache::load(const QString &path, QList<LasIssue> *issues)
           m_timings.coldParseNs = parseTimer.nsecsElapsed();
         }
         if (!doc.ok)
-          return LoadOutcome{nullptr, std::move(diag)};
+          return Impl::LoadOutcome{nullptr, std::move(diag)};
         auto shared = std::make_shared<LasDoc>(std::move(doc));
         if (writeDisk(fp, *shared))
           bumpExtra(&CacheStats::diskWrites);
-        return LoadOutcome{std::move(shared), std::move(diag)};
+        return Impl::LoadOutcome{std::move(shared), std::move(diag)};
       });
 
-  const LoadOutcome outcome = ticket.future.get();
+  const Impl::LoadOutcome outcome = ticket.future.get();
   if (issues && outcome.issues)
     issues->append(*outcome.issues); // 执行者与搭车者各自回填
   const std::shared_ptr<LasDoc> doc = outcome.doc;
@@ -351,10 +384,10 @@ LasDoc LasCache::load(const QString &path, QList<LasIssue> *issues)
           failed.error = i.message;
     return failed;
   }
-  Entry e;
+  Impl::Entry e;
   e.fingerprint = fp;
   e.doc = doc;
-  m_mem.insert(canon, e);
+  m_impl->mem.insert(canon, e);
   return *doc;
 }
 
@@ -383,7 +416,7 @@ void LasCache::invalidate(const QString &path)
     clearMemory();
     return;
   }
-  m_mem.erase(PathCanon::canonicalize(path));
+  m_impl->mem.erase(PathCanon::canonicalize(path));
 }
 
 bool LasCache::isCached(const QString &path) const
@@ -392,7 +425,7 @@ bool LasCache::isCached(const QString &path) const
   if (!info.exists())
     return false;
   const QString canon = PathCanon::canonicalize(path);
-  const auto hit = m_mem.peek(canon);
+  const auto hit = m_impl->mem.peek(canon);
   if (!hit)
     return false;
   return hit->fingerprint ==
@@ -401,15 +434,15 @@ bool LasCache::isCached(const QString &path) const
 
 CacheStats LasCache::stats() const
 {
-  CacheStats s = m_mem.stats();
+  CacheStats s = m_impl->mem.stats();
   QMutexLocker lock(&m_cfgMutex);
-  s.diskHits += m_extra.diskHits;
-  s.diskWrites += m_extra.diskWrites;
-  s.selfHeals += m_extra.selfHeals;
+  s.diskHits += m_impl->extra.diskHits;
+  s.diskWrites += m_impl->extra.diskWrites;
+  s.selfHeals += m_impl->extra.selfHeals;
   return s;
 }
 
 void LasCache::clearMemory()
 {
-  m_mem.clear();
+  m_impl->mem.clear();
 }

@@ -284,6 +284,7 @@ target_sources(paleo_services_preview_obj PRIVATE
 target_sources(paleo_services_preview_obj PRIVATE
   src/services/previewdoc.h
   src/services/previewdoc_api.h
+  src/services/lasdoctypes.h
   src/services/previewdoc_types.h
 )
 

@@ -405,8 +405,8 @@ src/workflow/wellsectionworkflow.cpp:file:1291
 # fn/long 超标改挂到新兄弟 TU（数值不变，只换路径）。readSpreadsheetMl /
 # readXlsx 原在匿名 namespace 内未被函数启发式识别，移入具名 namespace 后
 # 被识别为超标，按实测冻结（函数体未改动）。
-src/io/dlisparser_eflr.cpp:fn:parseEflr:301
-src/io/dlisparser_walk.cpp:fn:walk:338
+src/io/dlisparser_eflr.cpp:fn:parseEflr:271
+src/io/dlisparser_walk.cpp:fn:walk:301
 src/io/outsourceworkbook_read.cpp:fn:readSpreadsheetMl:252
 src/io/outsourceworkbook_read.cpp:fn:readXlsx:362
 src/ui/pages/entitypanel_refresh.cpp:fn:refresh:778

@@ -39,20 +39,19 @@ bool StratigraphyFeaturePlugin::SaveParticipant::hasUnsavedChanges() const {
   return m_workflow && m_workflow->hasUnsavedChanges();
 }
 
-bool StratigraphyFeaturePlugin::SaveParticipant::savePendingChanges(QString *error) {
+paleo::VoidResult StratigraphyFeaturePlugin::SaveParticipant::savePendingChanges() {
   if (!m_workflow || !m_workflow->hasUnsavedChanges()) {
-    return true;
+    return paleo::VoidResult::ok({});
   }
   m_workflow->save();
   if (m_workflow->hasUnsavedChanges()) {
-    if (error) {
-      *error = QCoreApplication::translate(
-          "PaleoMainWindow",
-          "地层解释修订未能保存，工程保持打开；请查看地层对比中的错误提示。");
-    }
-    return false;
+    return paleo::VoidResult::error(
+        QStringLiteral("stratigraphy.save_failed"),
+        QCoreApplication::translate(
+            "PaleoMainWindow",
+            "地层解释修订未能保存，工程保持打开；请查看地层对比中的错误提示。"));
   }
-  return true;
+  return paleo::VoidResult::ok({});
 }
 
 StratigraphyFeaturePlugin::StratigraphyFeaturePlugin(QObject *parent) : QObject(parent) {}

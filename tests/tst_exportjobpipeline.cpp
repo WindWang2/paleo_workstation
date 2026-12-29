@@ -147,15 +147,18 @@ class TstExportJobPipeline : public QObject
       const QString target = dir.filePath( QStringLiteral( "img.png" ) );
       QVERIFY( writeAll( target, "old" ) );
       ExportJobResult r = ExportJobPipeline::writeStaged(
-          target, []( const QString &staging, QString * ) { return writeAll( staging, "png-bytes" ); } );
+          target, []( const QString &staging ) -> paleo::VoidResult {
+            if ( !writeAll( staging, "png-bytes" ) )
+              return paleo::VoidResult::error( QStringLiteral( "export.write_failed" ), QString() );
+            return paleo::VoidResult::ok( {} );
+          } );
       QVERIFY2( r.ok, qPrintable( r.message ) );
       QCOMPARE( readAll( target ), QByteArray( "png-bytes" ) );
 
-      r = ExportJobPipeline::writeStaged( target, []( const QString &staging, QString *error ) {
+      r = ExportJobPipeline::writeStaged( target, []( const QString &staging ) -> paleo::VoidResult {
         writeAll( staging, "partial" );
-        if ( error )
-          *error = QStringLiteral( "模拟写入失败" );
-        return false;
+        return paleo::VoidResult::error( QStringLiteral( "export.write_failed" ),
+                                         QStringLiteral( "模拟写入失败" ) );
       } );
       QVERIFY( !r.ok );
       QCOMPARE( r.errorCode, QStringLiteral( "export.write_failed" ) );

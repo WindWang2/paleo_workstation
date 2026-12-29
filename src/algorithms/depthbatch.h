@@ -2,7 +2,7 @@
 // algorithms/depthbatch.h — 时深批转换门面。公式只调用 paleo::velmodel，不另写一套。
 #pragma once
 
-#include "velocitymodel.h"
+namespace paleo::velmodel { class VelocityModel; }
 
 #include <functional>
 #include <string>

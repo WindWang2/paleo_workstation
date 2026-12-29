@@ -164,15 +164,17 @@ ExportJobResult ExportJobPipeline::writeStaged( const QString &path, const Stage
     return fail( path, QStringLiteral( "export.no_writer" ),
                  QStringLiteral( "导出缺少写入实现：%1" ).arg( path ) );
   const QString staging = stagingPathFor( path );
-  QString error;
-  const bool wrote = writer( staging, &error );
+  const paleo::VoidResult wrote = writer( staging );
   if ( !wrote )
   {
     QFile::remove( staging );
     if ( isCancelled( options ) )
       return cancelledResult( path );
-    return fail( path, QStringLiteral( "export.write_failed" ),
-                 error.isEmpty() ? QStringLiteral( "导出写入失败：%1" ).arg( path ) : error );
+    const QString code = wrote.code().isEmpty() ? QStringLiteral( "export.write_failed" ) : wrote.code();
+    const QString msg = wrote.message().isEmpty()
+                            ? QStringLiteral( "导出写入失败：%1" ).arg( path )
+                            : wrote.message();
+    return fail( path, code, msg );
   }
   return commitStaging( staging, path, options );
 }

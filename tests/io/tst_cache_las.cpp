@@ -4,6 +4,7 @@
 #include "../support/paleo_qtest_batch.h"
 
 #include "io/lascache.h"
+#include "io/cachecore.h"
 #include "io/lascachecodec_p.h"
 #include "io/lasdoc.h" // LasDoc（缓存载荷契约）
 #include "io/laswriter.h"

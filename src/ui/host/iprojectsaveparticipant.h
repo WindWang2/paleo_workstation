@@ -1,6 +1,8 @@
 // 层：视图
 #pragma once
 
+#include "../../domain/result.h"
+
 #include <QString>
 
 namespace paleo::host {
@@ -15,7 +17,7 @@ public:
   virtual QString busyWarningTitle() const = 0;
   virtual QString busyWarningText() const = 0;
   virtual bool hasUnsavedChanges() const = 0;
-  virtual bool savePendingChanges(QString *error) = 0;
+  virtual paleo::VoidResult savePendingChanges() = 0;
 };
 
 } // namespace paleo::host

@@ -948,9 +948,9 @@ bool PaleoMainWindow::saveProjectThroughStore(PaleoProjectStore *store, QString 
   if (stratSave && stratSave->isBusy())
     return fail(tr("地层对比仍在计算，请等待完成或取消计算"));
   if (stratSave && stratSave->hasUnsavedChanges()) {
-    QString saveErr;
-    if (!stratSave->savePendingChanges(&saveErr))
-      return fail(saveErr.isEmpty() ? tr("地层解释修订未能保存，工程保持打开；请查看地层对比中的错误提示。") : saveErr);
+    const paleo::VoidResult saveRes = stratSave->savePendingChanges();
+    if (!saveRes)
+      return fail(saveRes.message().isEmpty() ? tr("地层解释修订未能保存，工程保持打开；请查看地层对比中的错误提示。") : saveRes.message());
   }
   auto writeQgz = [this] {
     saveCanvasExtent(); // display state travels inside the .qgz

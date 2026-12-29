@@ -11,7 +11,7 @@
 #include <QPointer>
 #include <functional>
 
-#include "../algorithms/gridsolver.h"
+namespace paleo::gridsolver { struct GridGeometry; }
 
 struct BinnedHorizon;
 class ConstraintStore;

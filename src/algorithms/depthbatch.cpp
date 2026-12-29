@@ -1,6 +1,7 @@
 // 层：数据
 // algorithms/depthbatch.cpp — 见 depthbatch.h。数值只委托 VelocityModel。
 #include "depthbatch.h"
+#include "velocitymodel.h"
 
 #include <cmath>
 #include <limits>

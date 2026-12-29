@@ -9512,6 +9512,17 @@ Sources: %4 · Sinks: %5
 Section ID: %2
 Wells: %3</translation>
     </message>
+        <message>
+            <location filename="../src/ui/pages/datalist.cpp" line="230" />
+            <source>搜索数据…</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/pages/datalist.cpp" line="297" />
+            <source>暂无工区数据
+点击「导入」或拖入文件</source>
+            <translation type="unfinished" />
+        </message>
 </context>
     <context>
         <name>DataPage</name>
@@ -10900,6 +10911,11 @@ Wells: %3</translation>
         <translation>Sample interval</translation>
     </message>
 
+        <message>
+            <location filename="../src/ui/datapreview/datapreviewtabs_vdb.cpp" line="129" />
+            <source>筛选</source>
+            <translation type="unfinished" />
+        </message>
 </context>
     <context>
         <name>DataServiceImportWizard</name>
@@ -21192,6 +21208,115 @@ Feature %4 · version %5</translation>
             <source>正在准备文档…</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="309" />
+            <source>%1 · %2 · %3 段 · %4 字</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="303" />
+            <source>%1 · %2 · %3 表 · %4 行</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="297" />
+            <source>%1 · %2 · %3 页</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="314" />
+            <source>%1 · %2 · %3 页幻灯片</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="423" />
+            <source>%1（%2 · 更新于 %3）
+旧版二进制 Office 格式（.%4）不支持内嵌解析，
+请点击下方按钮使用系统办公软件查看或编辑。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="410" />
+            <source>PDF 原件无法加载：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="171" />
+            <source>使用本地默认办公软件打开并编辑原件</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="460" />
+            <source>导出当前工作表为 CSV</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="160" />
+            <source>将当前工作表导出为 CSV 文件</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="481" />
+            <source>已导出 CSV：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="394" />
+            <source>幻灯片 %1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="395" />
+            <source>幻灯片 %1 · %2</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="84" />
+            <source>文档原生预览</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="420" />
+            <source>无法内嵌预览：%1
+%2</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="402" />
+            <source>未检测到可显示的幻灯片文本</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="125" />
+            <source>查找…</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="192" />
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="257" />
+            <source>正在读取文档…</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="198" />
+            <source>用系统办公软件打开</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="171" />
+            <source>系统打开</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="138" />
+            <source>适合宽度</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/officepreviewwidget.cpp" line="166" />
+            <source>重新加载</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>OfflineBasemapDialog</name>
@@ -21330,6 +21455,11 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtools.cpp" line="195" />
             <source>无法添加要素：画布当前图层已切换</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtools.cpp" line="205" />
+            <source>绘制的要素几何为空，未添加要素</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -22431,6 +22561,316 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="74" />
             <source>请先选择目标微相</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar.cpp" line="681" />
+            <source> · 另有 %1 个图层未保存</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="330" />
+            <source>CAD</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="190" />
+            <source>NURBS</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="320" />
+            <source>为当前选中的多部件要素追加新部件</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="197" />
+            <source>使用圆、椭圆、矩形或正多边形等参数化形状绘制</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="182" />
+            <source>使用圆弧弦段绘制曲线</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="191" />
+            <source>使用控制点绘制 NURBS 曲线</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="178" />
+            <source>使用直线段逐点绘制</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="188" />
+            <source>使用锚点与切线手柄绘制贝塞尔曲线</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="313" />
+            <source>修剪/延伸要素</source>
+            <translation>Trim/Extend Feature</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="309" />
+            <source>偏移曲线</source>
+            <translation>Offset Curve</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="296" />
+            <source>分割部件</source>
+            <translation>Split Parts</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="317" />
+            <source>删除环</source>
+            <translation>Delete Ring</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="321" />
+            <source>删除部件</source>
+            <translation>Delete Part</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="325" />
+            <source>剪切所选要素到剪贴板</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="324" />
+            <source>剪切要素</source>
+            <translation>Cut Features</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="582" />
+            <source>剪贴板为空，请先复制或剪切要素</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="311" />
+            <source>反转线方向</source>
+            <translation>Reverse Line</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="298" />
+            <source>合并所选要素</source>
+            <translation>Merge Selected Features</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="300" />
+            <source>合并所选要素属性</source>
+            <translation>Merge Attributes of Selected Features</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="291" />
+            <source>同时编辑所有可编辑图层的节点</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="181" />
+            <source>圆弧</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="316" />
+            <source>在面要素内绘制新环并自动填充为新面</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="315" />
+            <source>填充环</source>
+            <translation>Fill Ring</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="294" />
+            <source>复制并移动要素</source>
+            <translation>Copy and Move Features</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="327" />
+            <source>复制所选要素到剪贴板</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="326" />
+            <source>复制要素</source>
+            <translation>Copy Features</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="215" />
+            <source>完成几何绘制后弹出属性表单填写属性</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="329" />
+            <source>将剪贴板中的要素粘贴到当前图层</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="299" />
+            <source>将所选要素的几何合并为一个要素</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="314" />
+            <source>将线或面边界修剪/延伸到目标线段</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="310" />
+            <source>将线要素或面边界按偏移量平移</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="195" />
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="199" />
+            <source>形状</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="331" />
+            <source>打开/关闭高级数字化 (CAD) 面板 (F4)</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="308" />
+            <source>拖动或框选简化要素几何</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="295" />
+            <source>拖动生成副本并移动到目标位置</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="303" />
+            <source>旋转要素</source>
+            <translation>Rotate Features</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="293" />
+            <source>显示或隐藏右侧节点坐标表</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="184" />
+            <source>流式</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="319" />
+            <source>添加部件</source>
+            <translation>Add Part</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="322" />
+            <source>点击多部件要素的某个部件将其删除</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="312" />
+            <source>点击线要素反转其节点顺序</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="318" />
+            <source>点击面要素内环将其删除</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="508" />
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="512" />
+            <source>点图层仅支持点拾取</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="297" />
+            <source>画线将多部件要素切分为多个部件</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="177" />
+            <source>直线</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="506" />
+            <source>相面分区仅支持直线与流式绘制</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="185" />
+            <source>移动鼠标连续采样节点</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="307" />
+            <source>简化要素</source>
+            <translation>Simplify Features</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="504" />
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="511" />
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="517" />
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="525" />
+            <source>约束图层请使用约束页入口</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="304" />
+            <source>绕基准点旋转所选要素</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="306" />
+            <source>绕基准点缩放所选要素</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="211" />
+            <source>绘制后填写属性</source>
+            <translation>Open Attribute Form After Digitizing</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="148" />
+            <source>绘制方式</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="301" />
+            <source>统一所选要素的属性值（保留各自几何）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar.cpp" line="413" />
+            <source>编辑当前图层的节点</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="305" />
+            <source>缩放要素</source>
+            <translation>Scale Features</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="292" />
+            <source>节点表</source>
+            <translation>Vertex Editor Table</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="290" />
+            <source>节点（所有图层）</source>
+            <translation>Vertex Tool (All Layers)</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="187" />
+            <source>贝塞尔</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar.cpp" line="832" />
+            <source>进入「%1」独占编辑前，请先保存或放弃其他未保存图层</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -27934,6 +28374,81 @@ PDF：%3
         <translation>The fault file is empty</translation>
     </message>
 
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach.cpp" line="754" />
+            <source>井分层编辑插件未加载</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="352" />
+            <source>从数据底座选取…</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="305" />
+            <source>图件「%1」当前版本含人工编辑成果，已拒绝重新整理三级相以免覆盖人工成果</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_docks.cpp" line="561" />
+            <source>图层 (%1)</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="288" />
+            <source>存入图库</source>
+            <translation>Store in Map Library</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_commands.cpp" line="427" />
+            <source>展开主地图的图层列表</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="293" />
+            <source>已另存为古地理图库新图件（%1）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="229" />
+            <source>已同步 %1 幅古地理图到数据底座</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="294" />
+            <source>已存为来源图件新版本（%1）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_commands.cpp" line="403" />
+            <source>折叠主地图的图层列表</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_commands.cpp" line="402" />
+            <source>收起</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="227" />
+            <source>数据底座图件同步有警告：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="245" />
+            <source>编图工作台未就绪</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="244" />
+            <source>请先打开可写工程再存入图库</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="265" />
+            <source>请先选择已登记版本的编图图层或工作副本</source>
+            <translation type="unfinished" />
+        </message>
 </context>
     <context>
         <name>PaleoMapBookController</name>
@@ -29203,6 +29718,11 @@ PDF：%3
         <source>关闭当前可关闭的视图页签</source>
         <translation>Close the current closable view tab</translation>
     </message>
+        <message>
+            <location filename="../src/ui/shortcuts/shortcutcatalog.cpp" line="99" />
+            <source>打开/关闭高级数字化 (CAD) 面板</source>
+            <translation type="unfinished" />
+        </message>
 </context>
     <context>
         <name>PaleoStartupScreen</name>
@@ -32738,6 +33258,11 @@ PDF：%3
         <message>
             <location filename="../src/services/pythonenv.cpp" line="258" />
             <source>venv 尚未创建：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/services/pythonenv.cpp" line="268" />
+            <source>无法确认 Python 进程树已完成清理：%1</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -46109,6 +46634,195 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>Frequency (Hz)</translation>
     </message>
 
+        <message>
+            <location filename="../src/workflow/paleomaplibrary.cpp" line="276" />
+            <source>%1 · 修订古地理图</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/edittools/editingtoolbar_native.cpp" line="44" />
+            <source>%1（不可用：%2）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="43" />
+            <source>从数据底座选取古地理图</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/paleomapsource.cpp" line="120" />
+            <source>保存图件预览 PNG 失败：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/paleomapsource.cpp" line="68" />
+            <source>参考文档暂不支持矢量渲染预览：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="129" />
+            <source>另存为新图件</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/paleomaplibrary.cpp" line="406" />
+            <source>同步古地理图到数据底座</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/sourcesinkfaciesimport.cpp" line="385" />
+            <source>地图画布未就绪</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/sourcesinkfaciesimport.cpp" line="411" />
+            <source>多个相面图层存在选中要素，请先在图层树激活目标相面图层</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="121" />
+            <source>存入古地理图库</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewmappage_cache.cpp" line="26" />
+            <source>展开或折叠当前预览地图的图层列表面板</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="355" />
+            <source>展开或收起 QGIS 图层管理工具栏</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/paleomaplibrary.cpp" line="219" />
+            <source>已登记编图版本的数据文件缺失：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/io/areamodelmaps.cpp" line="127" />
+            <location filename="../src/io/areamodelmaps.cpp" line="137" />
+            <location filename="../src/io/areamodelmaps.cpp" line="147" />
+            <source>当前工程尚未建立数据底座</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/paleomapimport.cpp" line="52" />
+            <location filename="../src/workflow/paleomapimport.cpp" line="275" />
+            <source>当前版本含人工编辑成果，拒绝重新整理三级相以免覆盖人工成果</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="489" />
+            <source>打开属性表</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="96" />
+            <source>找到 %1 幅未入库图件</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="52" />
+            <source>按层位筛选（留空全部）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="49" />
+            <source>按类型筛选（留空全部）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/paleomapsource.cpp" line="91" />
+            <source>无法加载图件以生成预览：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/paleomaplibrary.cpp" line="265" />
+            <source>无法复制编图成果到古地理图库：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/sourcesinkfaciesimport.cpp" line="576" />
+            <source>无法将相面图层坐标转换到工程网格</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="127" />
+            <source>更新来源图件</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/paleomaplibrary.cpp" line="213" />
+            <source>未找到已登记的编图版本：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/paleomaplibrary.cpp" line="240" />
+            <source>来源图件已在可回收清单中，请先恢复或选择另存为新图件</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="122" />
+            <source>检测到来源图件「%1」。
+选择更新来源图件为新版本，或另存为新图件。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="95" />
+            <source>没有可从数据底座导入的新图件</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/paleomaplibrary.cpp" line="245" />
+            <source>目标不是有效的古地理图图件：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/sourcesinkfaciesimport.cpp" line="662" />
+            <source>相面汇 %1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/sourcesinkfaciesimport.cpp" line="630" />
+            <source>相面要素坐标转换失败</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="429" />
+            <source>移除</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="53" />
+            <source>筛选</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/paleomaplibrary.cpp" line="204" />
+            <source>编辑副本仍在编辑中，请先点击“保存编辑”提交当前画布编辑</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/paleomaplibrary.cpp" line="208" />
+            <source>编辑副本有未完成的保存或版本登记，请先完成保存版本</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/sourcesinkfaciesimport.cpp" line="415" />
+            <source>请先在当前相面图层上选中至少一个相面要素</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/sourcesinkfaciesimport.cpp" line="684" />
+            <source>选中的相面要素不包含有效多边形几何</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="70" />
+            <source>选取</source>
+            <translation type="unfinished" />
+        </message>
 </context>
     <context>
         <name>QgisCanvasController</name>
@@ -46325,6 +47039,26 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <location filename="../src/qgis/qgiseditingservice.cpp" line="98" />
             <source>，</source>
             <translation>, </translation>
+        </message>
+        <message>
+            <location filename="../src/qgis/qgiseditingservice.cpp" line="185" />
+            <source>已有相面分区图层处于编辑会话中，请先保存或放弃当前相面编辑</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/qgiseditingservice.cpp" line="180" />
+            <source>已有约束图层处于编辑会话中，请先保存或放弃当前约束编辑</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/qgiseditingservice.cpp" line="191" />
+            <source>当前已有其他图层处于编辑中，请先保存或放弃后再进入独占编辑</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/qgiseditingservice.cpp" line="170" />
+            <source>约束图层正由其他会话编辑</source>
+            <translation type="unfinished" />
         </message>
     </context>
     <context>
@@ -68128,6 +68862,11 @@ Well-based suggestion: %1</translation>
         <source>打开预设组合分屏视图或将当前标签移至独立窗口</source>
         <translation type="unfinished"></translation>
     </message>
+        <message>
+            <location filename="../src/ui/workspacefocus.cpp" line="197" />
+            <source>显示或收起左侧『工区数据』</source>
+            <translation type="unfinished" />
+        </message>
 </context>
     <context>
         <name>AgentMapObservationAdapter</name>
@@ -71634,6 +72373,47 @@ net_gross=0.62</translation></message>
         <source>同步视野</source>
         <translation>Sync extent</translation>
     </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="332" />
+        <source>主树</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="297" />
+        <source>将当前可见图层锁定为独立主题，单独开关不影响主图</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="190" />
+        <location filename="../src/ui/workspace/map2dview.cpp" line="374" />
+        <source>展开或折叠当前二维地图的图层列表</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="292" />
+        <source>恢复跟随主图层树可见性</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="279" />
+        <source>折叠当前地图的图层列表</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="278" />
+        <source>收起</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="296" />
+        <source>独立组合</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/map2dview.cpp" line="291" />
+        <source>跟随主树</source>
+        <translation type="unfinished" />
+    </message>
 </context>
 <context>
     <name>OfficeDocumentView</name>
@@ -71671,6 +72451,11 @@ net_gross=0.62</translation></message>
         <location filename="../src/ui/workspace/workspaceviewloaders.cpp" line="358"/>
         <source>未找到文档文件</source>
         <translation>Document file not found</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspace/officedocumentview.cpp" line="72" />
+        <source>请从资料树选择文档以预览</source>
+        <translation type="unfinished" />
     </message>
 </context>
 <context>
@@ -73342,6 +74127,11 @@ net_gross=0.62</translation>
             <source>写入解释证据关联失败</source>
             <translation type="unfinished" />
         </message>
+    <message>
+        <location filename="../src/ui/seismicsection/seismicsectionpresentationexport.cpp" line="314" />
+        <source>无法完成汇报图保存：%1（%2）</source>
+        <translation type="unfinished" />
+    </message>
 </context>
 <context>
     <name>SeismicSectionTool</name>
@@ -75073,6 +75863,11 @@ net_gross=0.62</translation>
         <source>源点</source>
         <translation>Source point</translation>
     </message>
+        <message>
+            <location filename="../src/ui/sourcesinkdrawcontroller.cpp" line="144" />
+            <source>从古地理图取汇</source>
+            <translation>Extract Sink from Paleogeographic Map</translation>
+        </message>
 </context>
 <context>
     <name>LayerTreeAuxiliary</name>
@@ -76549,6 +77344,53 @@ net_gross=0.62</translation>
         <source>从地震剖面标注点批量引入源点</source>
         <translation>Batch import source points from seismic section markers</translation>
     </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="400" />
+        <source>%1部/%2孔</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="105" />
+        <source>从古地理图取汇</source>
+        <translation>Extract Sink from Paleogeographic Map</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="553" />
+        <source>从当前相面图层的选中要素生成汇，保留内环与多部件</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="512" />
+        <source>已同步</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="413" />
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="514" />
+        <source>来源已更新</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="408" />
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="514" />
+        <source>来源已缺失</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="515" />
+        <source>来源：%1 · %2</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="418" />
+        <source>相图</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/sourcesinkinspectorwidget.cpp" line="510" />
+        <source>相码 %1</source>
+        <translation type="unfinished" />
+    </message>
 </context>
     <context>
         <name>PaleoTaskService</name>
@@ -76612,6 +77454,16 @@ net_gross=0.62</translation>
         <source>还原上次布局</source>
         <translation>Restore last layout</translation>
     </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchtitlebar.cpp" line="140" />
+        <source>任务 / 属性 / 证据面板</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchtitlebar.cpp" line="135" />
+        <source>已打开视图</source>
+        <translation type="unfinished" />
+    </message>
 </context>
 <context>
     <name>WorkbenchTitleBar</name>
@@ -76644,6 +77496,22 @@ net_gross=0.62</translation>
     <message>
         <source>设置</source>
         <translation>Settings</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchactivitybar.cpp" line="113" />
+        <source>侧栏</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchactivitybar.cpp" line="184" />
+        <source>展开左侧工区数据栏</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchactivitybar.cpp" line="115" />
+        <location filename="../src/ui/chrome/workbenchactivitybar.cpp" line="184" />
+        <source>收起左侧工区数据栏</source>
+        <translation type="unfinished" />
     </message>
 </context>
 <context>
@@ -76684,6 +77552,26 @@ net_gross=0.62</translation>
         <source>输出与验证菜单</source>
         <translation>Output and validation menu</translation>
     </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchcontexttoolbar.cpp" line="452" />
+        <source>几何</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchcontexttoolbar.cpp" line="457" />
+        <source>剪贴板</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchcontexttoolbar.cpp" line="411" />
+        <source>形状</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchcontexttoolbar.cpp" line="405" />
+        <source>绘制方式</source>
+        <translation type="unfinished" />
+    </message>
 </context>
 <context>
     <name>paleo::chrome::WorkbenchSidebar</name>
@@ -76694,6 +77582,12 @@ net_gross=0.62</translation>
     <message>
         <source>导入数据菜单</source>
         <translation>Import data menu</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchsidebar.cpp" line="85" />
+        <location filename="../src/ui/chrome/workbenchsidebar.cpp" line="86" />
+        <source>收起工区数据栏</source>
+        <translation type="unfinished" />
     </message>
 </context>
 <context>
@@ -76717,6 +77611,27 @@ net_gross=0.62</translation>
     <message>
         <source>选择左侧任务以配置参数</source>
         <translation>Select a task on the left to configure parameters</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchinspector.cpp" line="150" />
+        <location filename="../src/ui/chrome/workbenchinspector.cpp" line="480" />
+        <source>先在上方选择可执行任务</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchinspector.cpp" line="182" />
+        <source>大纲</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchinspector.cpp" line="462" />
+        <source>选择上方任务以配置参数</source>
+        <translation type="unfinished" />
+    </message>
+    <message>
+        <location filename="../src/ui/chrome/workbenchinspector.cpp" line="131" />
+        <source>选择任务以配置参数</source>
+        <translation type="unfinished" />
     </message>
 </context>
     <context>
@@ -80416,4 +81331,195 @@ TWT: %3 ms%4</source>
         <translation>Accepted, pending status</translation>
     </message>
 </context>
+    <context>
+        <name>Map2DQgisLayerTreeWidget</name>
+        <message>
+            <location filename="../src/qgis/map2dviewhost_layertree.cpp" line="152" />
+            <source>展开或收起 QGIS 图层管理工具栏</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/map2dviewhost_layertree.cpp" line="374" />
+            <source>独立组合模式下仅调整图层显隐；切回「跟随主树」可管理组与顺序</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/map2dviewhost_layertree.cpp" line="228" />
+            <source>移除</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
+    <context>
+        <name>OpenViewsPanel</name>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="260" />
+            <source>%1  [%2]</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="329" />
+            <source>主地图视图不可关闭</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="298" />
+            <source>停回主窗口</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="304" />
+            <source>停靠宿主未就绪</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="93" />
+            <source>关其他</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="326" />
+            <source>关闭视图</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="213" />
+            <source>关闭除当前视图外的 %1 个可关闭视图</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="289" />
+            <source>切换到此视图</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="297" />
+            <source>向下分屏</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="296" />
+            <source>向右分屏</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="304" />
+            <source>固定主视图不支持分屏或浮窗操作</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="230" />
+            <source>尚未打开视图</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="203" />
+            <source>已打开 %1 个</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="113" />
+            <source>已打开视图列表</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="78" />
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="208" />
+            <source>当前没有浮窗视图可收回</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="207" />
+            <source>把 %1 个浮窗视图收回主窗口</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="75" />
+            <source>收回</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="66" />
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="203" />
+            <source>无已打开视图</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="96" />
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="214" />
+            <source>没有其他可关闭的视图</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="254" />
+            <source>浮窗</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/workspace/openviewspanel.cpp" line="298" />
+            <source>浮窗显示</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
+    <context>
+        <name>QgisApp</name>
+        <message numerus="yes">
+            <location filename="../src/qgis/nativeeditinghost.cpp" line="85" />
+            <source>
+%n children on layer %1 duplicated</source>
+            <translation type="unfinished">
+                <numerusform />
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/qgis/nativeeditinghost.cpp" line="113" />
+            <source> Geometry collapsed due to intersection avoidance.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/nativeeditinghost.cpp" line="110" />
+            <source>%1 of %2 features could be pasted.</source>
+            <translation type="unfinished" />
+        </message>
+        <message numerus="yes">
+            <location filename="../src/qgis/nativeeditinghost.cpp" line="108" />
+            <source>%n feature(s) were pasted.%1</source>
+            <translation type="unfinished">
+                <numerusform />
+            </translation>
+        </message>
+        <message numerus="yes">
+            <location filename="../src/qgis/nativeeditinghost.cpp" line="114" />
+            <source>%n geometries collapsed due to intersection avoidance.</source>
+            <translation type="unfinished">
+                <numerusform />
+            </translation>
+        </message>
+        <message>
+            <location filename="../src/qgis/nativeeditinghost.cpp" line="106" />
+            <source>No features pasted.</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/nativeeditinghost.cpp" line="117" />
+            <source>Paste features</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
+    <context>
+        <name>QgisEditGestureJournal</name>
+        <message>
+            <location filename="../src/qgis/editgesturejournal.cpp" line="129" />
+            <source>图层「%1」的编辑状态已改变，无法整组撤销或重做</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
+    <context>
+        <name>paleo::nativeedit</name>
+        <message>
+            <location filename="../src/qgis/nativeedittools.cpp" line="507" />
+            <location filename="../src/qgis/nativeedittools.cpp" line="586" />
+            <source>剪贴板为空，请先复制或剪切要素</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
 </TS>

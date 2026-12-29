@@ -8,6 +8,7 @@
 // walk 的定义移到 dlisparser_eflr.cpp / dlisparser_walk.cpp。函数体逐字搬迁。
 
 #include "dlisparser.h"
+#include "../domain/result.h"
 #include "parserissues_internal.h"
 
 #include "../domain/wellnumeric.h"
@@ -572,31 +573,24 @@ using paleo::io_detail::addIssue;
     }
 
     // FDATA 体解码。返回 false = 结构坏（截断/布局不合法）。
-    bool consumeFdata(const uchar *data, int size, QList<LasIssue> *issues,
-                      QString *error)
+    paleo::VoidResult consumeFdata(const uchar *data, int size, QList<LasIssue> *issues)
     {
       DlisCur c{ data, data + size, false };
       const DlisParser::Obname ref = c.obname();
       if (c.bad)
       {
-        if (error)
-          *error = QCoreApplication::translate("DlisParser", "FDATA 帧引用截断");
-        return false;
+        return paleo::VoidResult::error(QStringLiteral("dlis.fdata_error"), QCoreApplication::translate("DlisParser", "FDATA 帧引用截断"));
       }
       const qint64 frameNo = c.uvari();
       if (c.bad)
       {
-        if (error)
-          *error = QCoreApplication::translate("DlisParser", "FDATA 帧号截断");
-        return false;
+        return paleo::VoidResult::error(QStringLiteral("dlis.fdata_error"), QCoreApplication::translate("DlisParser", "FDATA 帧号截断"));
       }
       const QString key = obnameKey(ref);
       if (!frames.contains(key))
       {
         // 帧未定义（RP66 要求引用对象先于 IFLR）——如实报错，不猜
-        if (error)
-          *error = QCoreApplication::translate("DlisParser", "FDATA 引用未定义帧 %1").arg(ref.id);
-        return false;
+        return paleo::VoidResult::error(QStringLiteral("dlis.fdata_error"), QCoreApplication::translate("DlisParser", "FDATA 引用未定义帧 %1").arg(ref.id));
       }
       const FrameState fr = frames.value(key);
       if (fr.encrypted)
@@ -604,7 +598,7 @@ using paleo::io_detail::addIssue;
         addIssue(issues, LasIssue::Severity::Warning, LasIssue::Category::Format,
                  QCoreApplication::translate("DlisParser", "帧类型 %1 已加密——跳过（白名单：加密记录）")
                      .arg(ref.id));
-        return true;
+        return paleo::VoidResult::ok({});
       }
       if (firstDataFrameKey.isEmpty())
       {
@@ -619,7 +613,7 @@ using paleo::io_detail::addIssue;
       if (key != firstDataFrameKey)
       {
         // 白名单：非主帧类型的帧数据不解码（单深度轴表格口径）
-        return true;
+        return paleo::VoidResult::ok({});
       }
       for (const DlisParser::Obname &chRef : fr.channels)
       {
@@ -627,20 +621,16 @@ using paleo::io_detail::addIssue;
         const ChannelState ch = channels.value(ck);
         if (!channels.contains(ck))
         {
-          if (error)
-            *error = QCoreApplication::translate("DlisParser", "帧 %1 引用未定义通道 %2")
-                         .arg(ref.id, chRef.id);
-          return false;
+          return paleo::VoidResult::error(QStringLiteral("dlis.fdata_error"), QCoreApplication::translate("DlisParser", "帧 %1 引用未定义通道 %2")
+                         .arg(ref.id, chRef.id));
         }
         qint64 elems = 1;
         // #384：哨兵/溢出都拒绝本帧——否则槽位宽按回绕值或 0 推进，后续
         // 通道全部从错误偏移读数（静默错值）。
         if (!dimProduct(ch.dimension, &elems))
         {
-          if (error)
-            *error = QCoreApplication::translate("DlisParser", "通道 %1 DIMENSION 非法或元素积溢出")
-                         .arg(chRef.id);
-          return false;
+          return paleo::VoidResult::error(QStringLiteral("dlis.fdata_error"), QCoreApplication::translate("DlisParser", "通道 %1 DIMENSION 非法或元素积溢出")
+                         .arg(chRef.id));
         }
         const int fixed = fixedRepSize(ch.repc);
         // L-23：UVARI/ORIGIN 是可变宽数值表示码（readNumeric 本可解码）——
@@ -671,22 +661,18 @@ using paleo::io_detail::addIssue;
               c.uvari();
               if (c.bad)
               {
-                if (error)
-                  *error = QCoreApplication::translate("DlisParser", "帧 %1 于通道 %2 处截断")
-                               .arg(ref.id, chRef.id);
-                return false;
+                return paleo::VoidResult::error(QStringLiteral("dlis.fdata_error"), QCoreApplication::translate("DlisParser", "帧 %1 于通道 %2 处截断")
+                               .arg(ref.id, chRef.id));
               }
             }
             continue;
           }
           if (fixed <= 0)
           {
-            if (error)
-              *error = QCoreApplication::translate(
+            return paleo::VoidResult::error(QStringLiteral("dlis.fdata_error"), QCoreApplication::translate(
                              "DlisParser", "通道 %1 表示码 %2 无固定宽度，无法跳过槽位")
                            .arg(chRef.id)
-                           .arg(ch.repc);
-            return false;
+                           .arg(ch.repc));
           }
           // 宽度用 64 位计算并先验余量：int 乘法可回绕成负值，而
           // skip(负数) 的 need() 恒真会让游标回退到缓冲区之前（越界读）。
@@ -694,36 +680,28 @@ using paleo::io_detail::addIssue;
               elems > (std::numeric_limits<qint64>::max() / qint64(fixed)) ||
               elems > (qint64(c.left()) / qint64(fixed)))
           {
-            if (error)
-              *error = QCoreApplication::translate("DlisParser", "帧 %1 于通道 %2 处截断")
-                         .arg(ref.id, chRef.id);
-            return false;
+            return paleo::VoidResult::error(QStringLiteral("dlis.fdata_error"), QCoreApplication::translate("DlisParser", "帧 %1 于通道 %2 处截断")
+                         .arg(ref.id, chRef.id));
           }
           const qint64 slotBytes = elems * qint64(fixed);
           if (slotBytes > std::numeric_limits<int>::max())
           {
-            if (error)
-              *error = QCoreApplication::translate("DlisParser", "帧 %1 于通道 %2 处截断")
-                         .arg(ref.id, chRef.id);
-            return false;
+            return paleo::VoidResult::error(QStringLiteral("dlis.fdata_error"), QCoreApplication::translate("DlisParser", "帧 %1 于通道 %2 处截断")
+                         .arg(ref.id, chRef.id));
           }
           c.skip(int(slotBytes));
           if (c.bad)
           {
-            if (error)
-              *error = QCoreApplication::translate("DlisParser", "帧 %1 于通道 %2 处截断")
-                         .arg(ref.id, chRef.id);
-            return false;
+            return paleo::VoidResult::error(QStringLiteral("dlis.fdata_error"), QCoreApplication::translate("DlisParser", "帧 %1 于通道 %2 处截断")
+                         .arg(ref.id, chRef.id));
           }
           continue;
         }
         const double v = readNumeric(c, ch.repc);
         if (c.bad)
         {
-          if (error)
-            *error = QCoreApplication::translate("DlisParser", "帧 %1 于通道 %2 处截断")
-                         .arg(ref.id, chRef.id);
-          return false;
+          return paleo::VoidResult::error(QStringLiteral("dlis.fdata_error"), QCoreApplication::translate("DlisParser", "帧 %1 于通道 %2 处截断")
+                         .arg(ref.id, chRef.id));
         }
         values[ck].append(v);
       }
@@ -734,7 +712,7 @@ using paleo::io_detail::addIssue;
                      .arg(ref.id)
                      .arg(frameNo)
                      .arg(c.left()));
-      return true;
+      return paleo::VoidResult::ok({});
     }
   };
 
@@ -793,8 +771,8 @@ using paleo::io_detail::addIssue;
   }
 
 
-  bool parseEflr(const uchar *data, int size, ElSet &out, QString *error);
-  DlisWalkResult walk(QIODevice &f, Walker &w, bool stopAtFirstFdata,
-                      QList<LasIssue> *issues, QString *error);
+  paleo::VoidResult parseEflr(const uchar *data, int size, ElSet &out);
+  paleo::Result<DlisWalkResult> walk(QIODevice &f, Walker &w, bool stopAtFirstFdata,
+                                     QList<LasIssue> *issues);
 
 } // namespace paleo::dlis_detail

@@ -140,10 +140,13 @@ bool wellHeadRows(const QVector<VdbWireRecord> &records, QVector<WellHeadRow> *r
     // 坐标成对取：X/Y 是项目坐标，Longitude/Latitude 是经纬度，不能各取一半凑成一个点。
     const bool projected = coordinate(record, "X", &row.x) && coordinate(record, "Y", &row.y);
     double longitude = 0, latitude = 0;
-    const bool geographic = coordinate(record, "Longitude", &longitude) &&
-                            coordinate(record, "Latitude", &latitude);
+    const bool geographicRaw = coordinate(record, "Longitude", &longitude) &&
+                               coordinate(record, "Latitude", &latitude);
+    const bool geographic = geographicRaw && std::abs(longitude) <= 180.0 && std::abs(latitude) <= 90.0;
     QString reason;
     if (row.name.isEmpty()) reason = QStringLiteral("缺 Well_Name");
+    else if (!projected && geographicRaw && !geographic)
+      reason = QStringLiteral("Longitude/Latitude 超出经纬度范围（疑似投影米值）");
     else if (!projected && !geographic) reason = QStringLiteral("缺可用的 X/Y 或 Longitude/Latitude");
     else reason = wellNameProblem(row.name, false, true);
     if (!reason.isEmpty()) {

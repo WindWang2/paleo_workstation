@@ -187,6 +187,7 @@ private slots:
   void faultsRoundTrip2D3DAndTimeDepth();
   void faultPolygonsCloseAndRoundTripGeoJson();
   void horizonGridsSupportTimeAndDepthDomains();
+  void wellHeadRowsRejectOutOfRangeLatLonAndPreferProjectedXY();
 };
 
 void TestVdbWellRecords::wellHeadTableParsesBack() {
@@ -1505,6 +1506,38 @@ void TestVdbWellRecords::horizonGridsSupportTimeAndDepthDomains() {
            qPrintable(err));
   QCOMPARE(count, 2);
   QCOMPARE(readMeta.value(QStringLiteral("vertical_domain")).toString(), QStringLiteral("depth"));
+}
+
+void TestVdbWellRecords::wellHeadRowsRejectOutOfRangeLatLonAndPreferProjectedXY() {
+  // 平台把投影米值写进 Latitude/Longitude 但同时提供有效 X/Y 时：优先走 X/Y。
+  const VdbWireRecord both = record({
+      txt("Well_Name", "HZ19-1-1A"),
+      txt("Horizontal_coordinate_system", "EPSG:32650"),
+      num("X", 303512.5),
+      num("Y", 2361325.3),
+      num("Longitude", 303512.524029),
+      num("Latitude", 2361325.301177),
+  });
+  QVector<WellHeadRow> rows;
+  QStringList rejected;
+  QVERIFY(wellHeadRows({both}, &rows, &rejected));
+  QCOMPARE(rows.size(), 1);
+  QVERIFY(!rows.first().geographic);
+  QCOMPARE(rows.first().x, 303512.5);
+  QCOMPARE(rows.first().y, 2361325.3);
+
+  // 缺 X/Y 且 Latitude/Longitude 疑似投影米值（越界）时：明确拒收并说明原因。
+  const VdbWireRecord onlyBadGeo = record({
+      txt("Well_Name", "HZ19-BAD"),
+      num("Longitude", 303512.524029),
+      num("Latitude", 2361325.301177),
+  });
+  rows.clear();
+  rejected.clear();
+  QVERIFY(!wellHeadRows({onlyBadGeo}, &rows, &rejected));
+  QCOMPARE(rows.size(), 0);
+  QCOMPARE(rejected.size(), 1);
+  QVERIFY2(rejected.first().contains(QStringLiteral("超出经纬度范围")), qPrintable(rejected.first()));
 }
 
 QTEST_GUILESS_MAIN(TestVdbWellRecords)

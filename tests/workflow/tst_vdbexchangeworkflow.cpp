@@ -38,6 +38,7 @@ private slots:
   void autoProjectCrsTransformsDownloadAndResolvesWireWkt();
   void concurrentDownloadRunsWorkersInParallel();
   void downloadProgressAndPreviewDownloads();
+  void vdb1RequestsWgs84AndSanitizesOverPrecisionOrMeterLatLon();
 };
 void TestVdbExchangeWorkflow::downloadImportsFiveDatasets() {
   Harness h;
@@ -701,6 +702,91 @@ void TestVdbExchangeWorkflow::downloadProgressAndPreviewDownloads() {
   QCOMPARE(files.at(0).id, QStringLiteral("r1"));
   QVERIFY(files.at(1).ok);
   QVERIFY(files.at(1).content.contains(QStringLiteral("~Version")));
+}
+
+void TestVdbExchangeWorkflow::vdb1RequestsWgs84AndSanitizesOverPrecisionOrMeterLatLon() {
+  struct RealCodecFake : public FakeWorkflow {
+    using FakeWorkflow::FakeWorkflow;
+    QByteArray payload;
+    QString lastResolvedInput;
+    QString resolveWireCrs(VdbGateway &, const QString &crs, QHash<QString, QString> *) override {
+      lastResolvedInput = crs;
+      return crs == QLatin1String("EPSG:4326")
+          ? QStringLiteral("GEOGCS[\"WGS 84\",AUTHORITY[\"EPSG\",\"4326\"]]")
+          : crs;
+    }
+    VdbError download(VdbGateway &, const QString &fileId, const QString &destination,
+                      VdbDownloadReceipt *receipt) override {
+      QFile file(destination);
+      if (!file.open(QIODevice::WriteOnly)) return {VdbErrorKind::LocalFile, file.errorString()};
+      file.write(payload);
+      receipt->bytes = payload.size();
+      receipt->sha256 = QStringLiteral("sha-") + fileId;
+      return {};
+    }
+    paleo::VoidResult decodeRecords(const QString &typeCode, const QString &path,
+                                    QVector<VdbWireRecord> *out) override {
+      return VdbGateway::decode(typeCode, path, out);
+    }
+  };
+
+  // 1) 工程坐标系为 EPSG:32650：向平台统一请求 EPSG:4326；
+  //    服务端返回 9 位小数 UTM 米值在 Lat/Lon 且带合法 X/Y → 清洗后按 X/Y 顺利入库。
+  {
+    BasicHarness<RealCodecFake> h;
+    h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:32650"));
+    h.workflow.payload = QByteArray(
+        R"([{"Well_Name":"HZ19-1-1A","Horizontal_coordinate_system":"EPSG:32650","X":303512.5,"Y":2361325.3,"Longitude":303512.524029214,"Latitude":2361325.301177317,"KB":0}])");
+    VdbDownloadRequest req;
+    req.resources = {resource("r1", "VDB_1")};
+    const auto results = run(h.workflow, req);
+    QCOMPARE(results.size(), 1);
+    QVERIFY2(results.first().outcome == VdbDownloadOutcome::Imported, qPrintable(results.first().message));
+    QCOMPARE(h.workflow.lastResolvedInput, QStringLiteral("EPSG:4326"));
+    QCOMPARE(h.workflow.lastRequestedCrs, QStringLiteral("GEOGCS[\"WGS 84\",AUTHORITY[\"EPSG\",\"4326\"]]"));
+    QCOMPARE(h.facade.wells().size(), 1);
+    QCOMPARE(h.facade.wells().first().name, QStringLiteral("HZ19-1-1A"));
+  }
+
+  // 2) 服务端返回 9 位小数合法 WGS84 经纬度 → 归整到 6 位小数通过解码并本地转换到 EPSG:32650。
+  {
+    BasicHarness<RealCodecFake> h;
+    h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:32650"));
+    h.workflow.captureImport = true;
+    h.workflow.payload = QByteArray(
+        R"([{"Well_Name":"HZ19-GEO","Horizontal_coordinate_system":"EPSG:4326","Longitude":115.105292483,"Latitude":21.343302179,"KB":0}])");
+    VdbDownloadRequest req;
+    req.resources = {resource("r2", "VDB_1")};
+    QSignalSpy finished(&h.workflow, &VdbExchangeWorkflow::downloadFinished);
+    QVERIFY(h.workflow.downloadAndImport(req) > 0);
+    QTRY_VERIFY(h.workflow.capturedImportDone);
+    QString table;
+    for (const QString &p : h.workflow.capturedPaths)
+      if (p.endsWith(QStringLiteral(".dat"))) table = p;
+    QVERIFY(!table.isEmpty());
+    QFile f(table);
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    const QStringList cells = QString::fromUtf8(f.readAll()).split('\n').first().split('\t');
+    QVERIFY(cells.size() >= 3);
+    QVERIFY2(std::abs(cells[1].toDouble() - 303512.5) < 2.0, qPrintable(cells.join('|')));
+    QVERIFY2(std::abs(cells[2].toDouble() - 2361325.3) < 2.0, qPrintable(cells.join('|')));
+    h.workflow.capturedImportDone({}, QString(), false);
+    QTRY_COMPARE(finished.size(), 1);
+  }
+
+  // 3) 服务端返回越界经纬度且缺 X/Y → 报清晰的范围错误而非 VdbFieldPrecision。
+  {
+    BasicHarness<RealCodecFake> h;
+    h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:32650"));
+    h.workflow.payload = QByteArray(
+        R"([{"Well_Name":"HZ19-BAD","Horizontal_coordinate_system":"EPSG:4326","Longitude":303512.524029214,"Latitude":2361325.301177317}])");
+    VdbDownloadRequest req;
+    req.resources = {resource("r3", "VDB_1")};
+    const auto results = run(h.workflow, req);
+    QCOMPARE(results.size(), 1);
+    QCOMPARE(results.first().outcome, VdbDownloadOutcome::Failed);
+    QVERIFY2(results.first().message.contains(QStringLiteral("超出经纬度范围")), qPrintable(results.first().message));
+  }
 }
 
 PALEO_QTEST_GUILESS_MAIN(TestVdbExchangeWorkflow)

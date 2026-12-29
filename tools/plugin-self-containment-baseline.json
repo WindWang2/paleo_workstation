@@ -7,10 +7,7 @@
     "paleo_runtime_host",
     "paleo_ui_kit"
   ],
-  "shell_allowed_plugin_internal": [
-    "paleo_ui_stratigraphy",
-    "paleo_workflow_stratigraphy"
-  ],
+  "shell_allowed_plugin_internal": [],
   "runtime_sublib_max_tu": {
     "paleo_store": 58,
     "paleo_io": 63,

@@ -18,6 +18,7 @@
 #include "../src/qgis/mapbooklayout.h"
 #include "../src/qgis/standardelements.h"
 #include "../src/qgis/layoutexport.h"
+#include "../src/qgis/layoutpreview.h"
 #include "../src/qgis/horizonlayoutbatch.h"
 
 #include <qgslayout.h>

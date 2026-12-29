@@ -6,7 +6,7 @@
 #include <QString>
 #include <QVariantMap>
 
-class QgisCanvasController;
+namespace paleo::maplink { class MapNavigator; }
 
 // linkage/threewaylocator — 问题 → 地图/连井联动（wave/mapping-pipeline
 // 阶段C，PROJECT_AREA_PLAN §5C「问题 → 三视图」；预览壳重排后地震不再进
@@ -26,7 +26,7 @@ class PALEO_DOMAIN_SERVICES_EXPORT ThreeWayLocator : public QObject
 {
   Q_OBJECT
   public:
-    explicit ThreeWayLocator(QgisCanvasController *canvas, QObject *parent = nullptr);
+    explicit ThreeWayLocator(paleo::maplink::MapNavigator *canvas, QObject *parent = nullptr);
 
     // 定位入口——壳把 ValidatePage::locateRequested 连到本槽（或直接调）。
     void locate(const QString &layerId, const QString &wktLocation, const QVariantMap &payload);
@@ -43,7 +43,7 @@ class PALEO_DOMAIN_SERVICES_EXPORT ThreeWayLocator : public QObject
     void correlationFocusRequested(const QString &wellId, const QString &horizon);
 
   private:
-    QgisCanvasController *m_canvas = nullptr;
+    paleo::maplink::MapNavigator *m_canvas = nullptr;
     bool m_hasMapPoint = false;
     QPointF m_lastMapPoint;
 };

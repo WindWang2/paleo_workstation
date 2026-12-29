@@ -222,6 +222,26 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/constraintdataops.h
   src/qgis/mappingimpactops.cpp
   src/qgis/mappingimpactops.h
+  src/qgis/mapversionlayerops.cpp
+  src/qgis/mapversionlayerops.h
+  src/qgis/mappingeditops.cpp
+  src/qgis/mappingeditops.h
+  src/qgis/constraintlayerops.cpp
+  src/qgis/constraintlayerops.h
+  src/qgis/mappingstyleops.cpp
+  src/qgis/mappingstyleops.h
+  src/qgis/faciesanalysisops.cpp
+  src/qgis/faciesanalysisops.h
+  src/qgis/mappingevidenceops.cpp
+  src/qgis/mappingevidenceops.h
+  src/qgis/maplinkiface.h
+  src/qgis/mapselectionlink.cpp
+  src/qgis/mapselectionlink.h
+  src/qgis/evidencemapiface.cpp
+  src/qgis/evidencemapiface.h
+  src/qgis/sourcesinkbridge.cpp
+  src/qgis/sourcesinkbridge.h
+  src/qgis/agentmapdisplayiface.h
   src/qgis/compositionlayerops.cpp
   src/qgis/compositionlayerops.h
   src/qgis/factorjobops.cpp
@@ -270,18 +290,15 @@ add_library(paleo_qgis_gui_obj OBJECT
   src/qgis/map2dviewhost_layertree.cpp
   src/qgis/map2dviewhost_tools.cpp
   src/qgis/map2dviewhost.h
-  src/qgis/faciesanalysisops.cpp
-  src/qgis/faciesanalysisops.h
   src/qgis/sourcesinklayerops.cpp
   src/qgis/sourcesinklayerops.h
+  src/qgis/sourcesinkguihooks.cpp
   src/qgis/sourcesinkrotationedit.cpp
   src/qgis/sourcesinkrotationedit.h
   src/qgis/sourcesinknativesession.cpp
   src/qgis/sourcesinknativesession.h
   src/qgis/sourcesinkfaciesimport.cpp
   src/qgis/sourcesinkfaciesimport.h
-  src/qgis/mappingevidenceops.cpp
-  src/qgis/mappingevidenceops.h
   src/qgis/maplinkops.cpp
   src/qgis/maplinkops.h
   src/qgis/qgisuiutils.cpp
@@ -300,14 +317,8 @@ add_library(paleo_qgis_gui_obj OBJECT
   src/qgis/projectmapreference_canvas.h
   src/qgis/onlinebasemap_canvas.cpp
   src/qgis/onlinebasemap_canvas.h
-  src/qgis/mapversionlayerops.cpp
-  src/qgis/mapversionlayerops.h
-  src/qgis/mappingeditops.cpp
-  src/qgis/mappingeditops.h
-  src/qgis/constraintlayerops.cpp
-  src/qgis/constraintlayerops.h
-  src/qgis/mappingstyleops.cpp
-  src/qgis/mappingstyleops.h
+  src/qgis/layoutpreview.cpp
+  src/qgis/layoutpreview.h
   src/qgis/sourcesinkfeatureeditutils.cpp
   src/qgis/sourcesinkfeatureeditutils.h
 )

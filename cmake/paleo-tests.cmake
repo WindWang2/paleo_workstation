@@ -461,7 +461,7 @@ add_paleo_test(tst_singlefactor_parity_completion LIBS paleo_algorithms MODULE a
 
 add_paleo_test(tst_sourcesink_model LIBS paleo_domain MODULE domain)
 add_paleo_test(tst_sourcesink_store LIBS paleo_store paleo_domain MODULE store)
-add_paleo_test(tst_sourcesink_qgis LIBS paleo_qgis_map paleo_store paleo_domain MODULE qgis)
+add_paleo_test(tst_sourcesink_qgis LIBS paleo_qgis_map paleo_qgis_gui paleo_store paleo_domain MODULE qgis)
 add_paleo_test(tst_spatialcompanionregistry LIBS paleo_linkage paleo_qgis_map paleo_store paleo_domain MODULE qgis)
 add_paleo_test(tst_snapping_topology_tools LIBS paleo_ui_edittools paleo_qgis_edit paleo_qgis_editing paleo_qgis_map paleo_ui_common paleo_ui_theme paleo_store paleo_domain MODULE ui)
 add_paleo_test(tst_sourcesink_workflow LIBS paleo_workflow_mapping paleo_qgis_map paleo_store paleo_domain MODULE workflow)
@@ -594,7 +594,7 @@ add_paleo_test(tst_edit_gesture_journal LIBS paleo_qgis paleo_qgis_editing paleo
   MODULE qgis
 ) # §2.2 gesture journal + cross-layer participation policy # FD-004/R2-SF-04：ask seam 契约（独立文件避开 PR #521 冲突面）
 add_paleo_test(tst_faciespartition LIBS paleo_qgis MODULE qgis)
-add_paleo_test(tst_layoutexport LIBS paleo_qgis_layout paleo_qgis_map paleo_services_runtime paleo_ui_layout paleo_ui_theme MODULE qgis_layout)
+add_paleo_test(tst_layoutexport LIBS paleo_qgis_layout paleo_qgis_map paleo_qgis_gui paleo_services_runtime paleo_ui_layout paleo_ui_theme MODULE qgis_layout)
 add_paleo_test(tst_layoutdesigner_full LIBS paleo_qgis_map paleo_ui_layout MODULE qgis_map)
 # ---- wave/data-foundation ----
 # tst_catalog / tst_catalogroles 已并入 #980 第二批 tst_catalog_store_batch

@@ -6,7 +6,7 @@
 #include "../qgis/faciesmapboundary.h"
 #include "../qgis/layervocabulary.h"
 #include "../qgis/qgislayerservice.h"
-#include "../qgis/sourcesinklayerops.h"
+#include "../qgis/sourcesinkbridge.h"
 #include <QFileInfo>
 
 namespace {
@@ -179,7 +179,7 @@ paleo::VoidResult MappingWorkbench::overlaySourceSinkReference(const QString &as
   if (m_layers->declaration(srcKey).group == PaleoLayerVocabulary::kSourceSinkGroup)
     loadUnitId = baseUnitId + QStringLiteral(".ref");
   const QString title = ver.extra.value(QStringLiteral("title"), asset.displayName).toString();
-  const auto loaded = SourceSink::loadIntoProject(gpkgAbs, title, loadUnitId, nullptr, m_layers, true);
+  const auto loaded = SourceSink::loadIntoProjectHeadless(gpkgAbs, title, loadUnitId, nullptr, m_layers, true);
   if (!loaded)
     return paleo::VoidResult::error(loaded.code(), loaded.message(), loaded.context());
   emit changed();

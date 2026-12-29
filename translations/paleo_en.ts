@@ -77342,6 +77342,26 @@ net_gross=0.62</translation>
             <source>；并已登记 %1 条切片绑定</source>
             <translation type="unfinished" />
         </message>
+    <message>
+        <location filename="../src/qgis/evidencemapiface.cpp" line="20"/>
+        <source>地图适配器不可用</source>
+        <translation type="unfinished">Map adapter unavailable</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/sourcesinkbridge.cpp" line="32"/>
+        <source>源汇画布会话不可用</source>
+        <translation type="unfinished">Source-sink canvas session unavailable</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/sourcesinkbridge.cpp" line="90"/>
+        <source>源汇图层加载器不可用（paleo_data_gis_gui 未加载）</source>
+        <translation type="unfinished">Source-sink layer loader unavailable (paleo_data_gis_gui not loaded)</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/sourcesinkbridge.cpp" line="109"/>
+        <source>相面提取汇适配器不可用（paleo_data_gis_gui 未加载）</source>
+        <translation type="unfinished">Facies-to-sink extractor adapter unavailable (paleo_data_gis_gui not loaded)</translation>
+    </message>
 </context>
 <context>
     <name>SourceSink::SourceSinkNativeSession</name>

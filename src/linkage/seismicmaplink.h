@@ -18,7 +18,7 @@ class SelectionContext;
 
 namespace paleo::maplink
 {
-class CanvasCursorLink;
+class CanvasCursorBackend;
 class LayerSelectionLink;
 } // namespace paleo::maplink
 
@@ -96,7 +96,7 @@ class PALEO_DOMAIN_SERVICES_EXPORT SeismicMapLink : public QObject
                             const std::vector<seismic::SectionWellInfo> &sectionWells);
     SelectionContext *m_ctx = nullptr;
     std::unique_ptr<paleo::maplink::LayerSelectionLink> m_layerLink;
-    std::unique_ptr<paleo::maplink::CanvasCursorLink> m_cursorLink;
+    std::unique_ptr<paleo::maplink::CanvasCursorBackend> m_cursorLink;
     SurveyGridGeometry m_gridGeom;
     QString m_sourceCrs;
     std::shared_ptr<const seismic::SgyVolume> m_volume;

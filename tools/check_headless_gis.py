@@ -2,12 +2,13 @@
 """PR-1.3：无头 GIS 边界门禁（阻断档）。
 
 规则：
-  H1 无头 GIS 目标（paleo_qgis_map_obj / paleo_data_gis）不得直接或经 OBJECT_LIBS
-     依赖任何 GUI/UI 工具包目标（paleo_ui_deps / paleo_data_gis_gui / paleo_qgis_gui* /
-     paleo_qgis_edit* / paleo_qgis_layout* / paleo_qgis_attribute_table* / QGIS_GUI_LIB /
-     Qt6::Core5Compat / Qt6::OpenGLWidgets / Qt6::PrintSupport / Qt6::UiTools /
-     Qt6::Pdf* / Qt6::WebEngineWidgets），不得 PUBLIC 链接 Qt6::Widgets（仅因上游
-     qgis_core 的 QgsApplication/QgsLayout 基类允许 PRIVATE Qt6::Widgets），
+  H1 无头 GIS 目标（paleo_qgis_map_obj / paleo_qgis_edit_obj / paleo_qgis_layout_obj /
+     paleo_data_gis）不得直接或经 OBJECT_LIBS 依赖任何 GUI/UI 工具包目标
+     （paleo_ui_deps / paleo_data_gis_gui / paleo_qgis_gui* / paleo_qgis_editing* /
+     paleo_qgis_attribute_table* / QGIS_GUI_LIB / Qt6::Core5Compat / Qt6::OpenGLWidgets /
+     Qt6::UiTools / Qt6::Pdf* / Qt6::WebEngineWidgets），不得 PUBLIC 链接
+     Qt6::Widgets / Qt6::PrintSupport / Qt6::Svg（仅因上游 qgis_core 的 QgsApplication /
+     QgsLayout / QgsLayoutExporter / QgsLayoutItemPicture 基类允许 PRIVATE），
      且其源文件中不得直接 #include QtWidgets 或 QGIS GUI 头文件。
   H2 功能层共享库（paleo_domain_services / paleo_domain_workflow / paleo_domain_mapping_wf）
      不得 PUBLIC 链接 GUI GIS 目标（paleo_data_gis_gui / paleo_ui_deps / Qt6::Widgets）；
@@ -28,7 +29,12 @@ ROOT = Path(__file__).resolve().parents[1]
 BASELINE_REL = "tools/headless-gis-baseline.json"
 MANIFEST_REL = "cmake/module-sources.json"
 
-HEADLESS_TARGETS = ("paleo_qgis_map_obj", "paleo_data_gis")
+HEADLESS_TARGETS = (
+    "paleo_qgis_map_obj",
+    "paleo_qgis_edit_obj",
+    "paleo_qgis_layout_obj",
+    "paleo_data_gis",
+)
 FUNCTIONAL_SHARED_TARGETS = (
     "paleo_domain_services",
     "paleo_domain_workflow",
@@ -39,17 +45,12 @@ FORBIDDEN_GUI_LINKS = {
     "paleo_data_gis_gui",
     "paleo_qgis_gui",
     "paleo_qgis_gui_obj",
-    "paleo_qgis_edit",
-    "paleo_qgis_edit_obj",
     "paleo_qgis_editing",
     "paleo_qgis_editing_obj",
-    "paleo_qgis_layout",
-    "paleo_qgis_layout_obj",
     "paleo_qgis_attribute_table",
     "paleo_qgis_attribute_table_obj",
     "Qt6::Core5Compat",
     "Qt6::OpenGLWidgets",
-    "Qt6::PrintSupport",
     "Qt6::UiTools",
     "Qt6::Pdf",
     "Qt6::PdfWidgets",
@@ -57,7 +58,7 @@ FORBIDDEN_GUI_LINKS = {
     "${QGIS_GUI_LIB}",
     "QGIS_GUI_LIB",
 }
-HEADLESS_PRIVATE_ALLOWED = {"Qt6::Widgets"}
+HEADLESS_PRIVATE_ALLOWED = {"Qt6::Widgets", "Qt6::PrintSupport", "Qt6::Svg"}
 CORE_DATA_GIS_PRIV_VAR_RE = re.compile(
     r'set\(\s*_paleo_data_gis_private_libs\s+([^)]*)\)', re.S
 )
@@ -65,7 +66,7 @@ HEADLESS_SHARED_RE = re.compile(
     r'paleo_add_core_shared\(\s*(paleo_data_gis)\b(.*?)\n\)', re.S
 )
 HEADLESS_TLL_RE = re.compile(
-    r'target_link_libraries\(\s*(paleo_qgis_map_obj)\b(.*?)\)', re.S
+    r'target_link_libraries\(\s*(paleo_qgis_(?:map|edit|layout)_obj)\b(.*?)\)', re.S
 )
 GUI_INC_RE = re.compile(
     r'^\s*#\s*include\s*[<"](?:'
@@ -238,6 +239,8 @@ def selftest() -> int:
         (r / "cmake/module-sources.json").write_text(json.dumps({
             "modules": {
                 "paleo_qgis_map_obj": {"sources": ["src/qgis/core.cpp"], "links": ["paleo_deps"]},
+                "paleo_qgis_edit_obj": {"sources": [], "links": ["paleo_qgis_map_obj"]},
+                "paleo_qgis_layout_obj": {"sources": [], "links": ["paleo_qgis_map_obj"]},
                 "paleo_data_gis": {"sources": [], "links": ["paleo_deps", "paleo_qgis_map_obj"]},
             }
         }), encoding="utf-8")
@@ -261,6 +264,8 @@ def selftest() -> int:
         (r / "cmake/module-sources.json").write_text(json.dumps({
             "modules": {
                 "paleo_qgis_map_obj": {"sources": ["src/qgis/core.cpp"], "links": ["paleo_deps", "paleo_ui_deps"]},
+                "paleo_qgis_edit_obj": {"sources": [], "links": ["paleo_qgis_map_obj"]},
+                "paleo_qgis_layout_obj": {"sources": [], "links": ["paleo_qgis_map_obj"]},
                 "paleo_data_gis": {"sources": [], "links": ["paleo_deps", "paleo_qgis_map_obj"]},
             }
         }), encoding="utf-8")
@@ -268,6 +273,8 @@ def selftest() -> int:
         (r / "cmake/module-sources.json").write_text(json.dumps({
             "modules": {
                 "paleo_qgis_map_obj": {"sources": ["src/qgis/core.cpp"], "links": ["paleo_deps"]},
+                "paleo_qgis_edit_obj": {"sources": [], "links": ["paleo_qgis_map_obj"]},
+                "paleo_qgis_layout_obj": {"sources": [], "links": ["paleo_qgis_map_obj"]},
                 "paleo_data_gis": {"sources": [], "links": ["paleo_deps", "paleo_qgis_map_obj"]},
             }
         }), encoding="utf-8")

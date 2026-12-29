@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #include "evidencemapadapter.h"
 #include "mappingfeatureidentity.h"
+#include "qgiscanvascontroller.h"
 #include "../metadata/localgridcrs.h"
 #include <QThread>
 #include <QTimer>
@@ -46,7 +47,7 @@ QVariantMap spatialFeature(const QgsFeature &feature, const QgsVectorLayer *laye
 }
 
 EvidenceMapAdapter::EvidenceMapAdapter(QgsMapCanvas *canvas, QObject *parent)
-    : QObject(parent), m_canvas(canvas) {
+    : paleo::qgis::EvidenceMapPresenter(parent), m_canvas(canvas) {
   if (canvas) {
     connect(canvas, &QObject::destroyed, this, [this] { clearBand(); ++m_generation; });
     connect(canvas, &QgsMapCanvas::destinationCrsChanged, this, &EvidenceMapAdapter::queueRestore);
@@ -337,6 +338,59 @@ QVariantMap EvidenceMapAdapter::featureSnapshot(const QString &featureUid, QStri
 QVariantMap EvidenceMapAdapter::spatialCandidates(const QVariantMap &target, const QString &pinnedUid,
                                                   int limit, QString *error) {
   return spatialCandidates(m_layer.data(), target, pinnedUid, limit, error);
+}
+void EvidenceMapAdapter::bindLayerObject(QObject *layer) {
+  bindLayer(qobject_cast<QgsVectorLayer *>(layer));
+}
+paleo::Result<qint64> EvidenceMapAdapter::findFeatureId(const QString &featureUid) {
+  QString err;
+  const QgsFeatureId fid = featureId(featureUid, &err);
+  if (FID_IS_NULL(fid))
+    return paleo::Result<qint64>::error(QStringLiteral("evidence.feature_not_found"), err);
+  return paleo::Result<qint64>::ok(static_cast<qint64>(fid));
+}
+paleo::VoidResult EvidenceMapAdapter::presentFeature(const QString &featureUid, bool locate) {
+  QString err;
+  if (!showFeature(featureUid, locate, &err))
+    return paleo::VoidResult::error(QStringLiteral("evidence.show_feature_failed"), err);
+  return paleo::VoidResult::ok({});
+}
+paleo::VoidResult EvidenceMapAdapter::presentLayerObject(QObject *layer, bool locate) {
+  QString err;
+  if (!showLayer(qobject_cast<QgsMapLayer *>(layer), locate, &err))
+    return paleo::VoidResult::error(QStringLiteral("evidence.show_layer_failed"), err);
+  return paleo::VoidResult::ok({});
+}
+paleo::VoidResult EvidenceMapAdapter::presentPoint(double x, double y,
+                                                   const QString &sourceCrsWkt, bool locate) {
+  QString err;
+  if (!showPoint(x, y, sourceCrsWkt, locate, &err))
+    return paleo::VoidResult::error(QStringLiteral("evidence.show_point_failed"), err);
+  return paleo::VoidResult::ok({});
+}
+QVariantMap EvidenceMapAdapter::spatialCandidatesForLayer(QObject *sourceLayer,
+                                                          const QVariantMap &target,
+                                                          const QString &pinnedUid,
+                                                          int limit) {
+  return spatialCandidates(qobject_cast<QgsMapLayer *>(sourceLayer), target, pinnedUid, limit);
+}
+namespace {
+paleo::qgis::EvidenceMapPresenter *createGuiEvidencePresenter(QObject *canvasOwner,
+                                                              QObject *parent) {
+  QgsMapCanvas *canvas = nullptr;
+  if (auto *ctl = qobject_cast<QgisCanvasController *>(canvasOwner))
+    canvas = ctl->canvas();
+  else
+    canvas = qobject_cast<QgsMapCanvas *>(canvasOwner);
+  return new EvidenceMapAdapter(canvas, parent);
+}
+struct EvidenceMapGuiAutoRegister {
+  EvidenceMapGuiAutoRegister() { registerEvidenceMapGuiBackend(); }
+};
+const EvidenceMapGuiAutoRegister s_evidenceMapGuiAutoRegister{};
+} // namespace
+void registerEvidenceMapGuiBackend() {
+  paleo::qgis::installEvidenceMapFactory(&createGuiEvidencePresenter);
 }
 QVariantMap EvidenceMapAdapter::spatialCandidates(QgsMapLayer *source, const QVariantMap &target,
                                                   const QString &pinnedUid, int limit, QString *error) {

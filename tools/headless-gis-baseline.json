@@ -1,9 +1,5 @@
 {
   "version": 1,
-  "note": "PR-1.3a 无头 GIS 边界基线（#1719 M7）：paleo_data_gis 已剥离 paleo_ui_deps / qgis_gui / Qt6::Core5Compat（仅因上游 qgis_core 的 QgsApplication/QgsLayout 基类保留 PRIVATE Qt6::Widgets，不对外传播）；以下 3 条功能层共享库仅剩 PRIVATE 边（linkage/workflow 中的画布与布局适配器），待 PR-1.3b 抽象为无头接口后逐条清空。",
-  "functional_private_gui_edges": [
-    "paleo_domain_mapping_wf->paleo_data_gis_gui",
-    "paleo_domain_services->paleo_data_gis_gui",
-    "paleo_domain_workflow->paleo_data_gis_gui"
-  ]
+  "note": "PR-1.3b 无头 GIS 边界基线（#1719 M7 收口）：paleo_domain_{services,workflow,mapping_wf} 已全部移除对 paleo_data_gis_gui 的依赖，基线归零。",
+  "functional_private_gui_edges": []
 }

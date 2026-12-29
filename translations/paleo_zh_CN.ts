@@ -47224,6 +47224,26 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>结束绘制</source>
         <translation>结束绘制</translation>
     </message>
+    <message>
+        <location filename="../src/qgis/evidencemapiface.cpp" line="20"/>
+        <source>地图适配器不可用</source>
+        <translation>地图适配器不可用</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/sourcesinkbridge.cpp" line="32"/>
+        <source>源汇画布会话不可用</source>
+        <translation>源汇画布会话不可用</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/sourcesinkbridge.cpp" line="90"/>
+        <source>源汇图层加载器不可用（paleo_data_gis_gui 未加载）</source>
+        <translation>源汇图层加载器不可用（paleo_data_gis_gui 未加载）</translation>
+    </message>
+    <message>
+        <location filename="../src/qgis/sourcesinkbridge.cpp" line="109"/>
+        <source>相面提取汇适配器不可用（paleo_data_gis_gui 未加载）</source>
+        <translation>相面提取汇适配器不可用（paleo_data_gis_gui 未加载）</translation>
+    </message>
 </context>
 <context>
     <name>QgisCanvasController</name>

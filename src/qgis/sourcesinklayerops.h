@@ -4,6 +4,7 @@
 #include "../domain/paleoexport.h"
 #include "../domain/result.h"
 #include "../domain/sourcesink/sourcesinksystem.h"
+#include "sourcesinkbridge.h"
 
 #include <QObject>
 #include <QPointF>
@@ -21,14 +22,6 @@ class QgisLayerService;
 // 对外头文件不暴露任何 Qgs* 类型，保持 workflow/ui 层零 Qgs 散布。
 namespace SourceSink
 {
-
-struct PALEO_DATA_GIS_GUI_EXPORT LoadedLayerIds
-{
-  QString sourcesLayerId;
-  QString sinksLayerId;
-  QString sourcesLayerName;
-  QString sinksLayerName;
-};
 
 // 显式 CRS 变换到工程本地网格 DataCatalog::localGridCrsWkt()（复用 constraintcrs 策略）。
 // 来源 CRS 无效或跨系无转换路径时拒绝写入并返回错误，不按「同为米」静默等价。
@@ -110,5 +103,7 @@ class PALEO_DATA_GIS_GUI_EXPORT SourceSinkCanvasToolHost : public QObject
     struct Impl;
     Impl *m_impl = nullptr;
 };
+
+PALEO_DATA_GIS_GUI_EXPORT void registerSourceSinkGuiHooks();
 
 } // namespace SourceSink

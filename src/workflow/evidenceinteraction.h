@@ -8,8 +8,7 @@
 class MappingWorkbench;
 class QgisLayerService;
 class QgisProjectService;
-class QgisCanvasController;
-class EvidenceMapAdapter;
+namespace paleo::qgis { class EvidenceMapPresenter; }
 
 // Orchestrates existing selection, mapping queries and QGIS highlighting.
 // The SelectionContext owns the primary research target; a source highlight
@@ -18,7 +17,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT EvidenceInteraction : public QObject {
   Q_OBJECT
 public:
   EvidenceInteraction(MappingWorkbench *, SelectionContext *, QgisLayerService *,
-                      QgisProjectService *, QgisCanvasController *, QObject *parent = nullptr);
+                      QgisProjectService *, QObject *canvas, QObject *parent = nullptr);
   void setLayer(const QString &layerId);
   void navigate(const QVariantMap &evidence, bool locate = true);
   // 反查命中行：定位的是「命中图斑」本身（可能属于旧版本），不是证据来源。
@@ -45,8 +44,8 @@ private:
   QPointer<SelectionContext> m_selection;
   QPointer<QgisLayerService> m_layers;
   QPointer<QgisProjectService> m_project;
-  QPointer<QgisCanvasController> m_canvas;
-  EvidenceMapAdapter *m_primary, *m_source;
+  QPointer<QObject> m_canvas;
+  paleo::qgis::EvidenceMapPresenter *m_primary, *m_source;
   QVariantMap m_snapshot;
   QVector<SelectionTarget> m_back;
   SelectionTarget m_lastPrimary;

@@ -170,3 +170,19 @@ void FaciesPartitionTool::finish(const QgsGeometry &geometry) {
     updateHint(tr("%1。Shift + 左键移动末点，退格撤回一点，或继续加点后右键重试。").arg(error), Qgis::MessageLevel::Warning);
   }
 }
+
+namespace FaciesPartitionEditor {
+QgsMapTool *createCaptureTool(QgsMapCanvas *canvas, QgsAdvancedDigitizingDockWidget *cad,
+                              QgsVectorLayer *layer, PartitionOperation operation,
+                              const std::function<int()> &targetCode,
+                              const std::function<void()> &aborted,
+                              QObject *context) {
+  auto *tool = new FaciesPartitionTool(canvas, cad, layer,
+      operation == PartitionOperation::Split ? FaciesPartitionTool::Split
+                                             : FaciesPartitionTool::Paint,
+      targetCode);
+  QObject::connect(tool, &FaciesPartitionTool::editAborted, context ? context : tool,
+                   [aborted] { if (aborted) aborted(); });
+  return tool;
+}
+} // namespace FaciesPartitionEditor

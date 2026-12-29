@@ -2,7 +2,7 @@
 #include "faciesanalysisops.h"
 
 #include "../domain/faciesconsistency.h"
-#include "evidencemapadapter.h"
+#include "evidencemapiface.h"
 #include "qgislayerservice.h"
 #include "qgisprojectservice.h"
 
@@ -361,16 +361,16 @@ void observeFaciesLayerSelection(QgisLayerService *layers,
   }
 }
 
-void bindEvidenceLayer(EvidenceMapAdapter *adapter,
+void bindEvidenceLayer(EvidenceMapPresenter *adapter,
                        QgisLayerService *layers,
                        const QString &layerId) {
   if (!adapter) {
     return;
   }
-  adapter->bindLayer(layers ? qobject_cast<QgsVectorLayer *>(layers->layer(layerId)) : nullptr);
+  adapter->bindLayerObject(layers ? qobject_cast<QgsVectorLayer *>(layers->layer(layerId)) : nullptr);
 }
 
-paleo::VoidResult resolveAndShowEvidenceTarget(EvidenceMapAdapter *primary,
+paleo::VoidResult resolveAndShowEvidenceTarget(EvidenceMapPresenter *primary,
                                                QgisLayerService *layers,
                                                const QString &layerId,
                                                const QString &featureUid,
@@ -394,23 +394,24 @@ paleo::VoidResult resolveAndShowEvidenceTarget(EvidenceMapAdapter *primary,
   if (!primary) {
     return paleo::VoidResult::ok(paleo::Unit{});
   }
-  primary->bindLayer(layer);
-  const QgsFeatureId fid = primary->featureId(featureUid, error);
-  if (fid == FID_NULL) {
+  primary->bindLayerObject(layer);
+  const auto fidRes = primary->findFeatureId(featureUid);
+  if (!fidRes) {
     primary->clear();
     if (missingFeatureOut) *missingFeatureOut = true;
-    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), errorText, ctx);
+    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), fidRes.message(), ctx);
   }
-  if (featureIdOut) *featureIdOut = fid;
-  if (showOnMap && !primary->showFeature(featureUid, false, error)) {
-    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), errorText, ctx);
+  if (featureIdOut) *featureIdOut = fidRes.value();
+  if (showOnMap) {
+    if (const auto r = primary->presentFeature(featureUid, false); !r)
+      return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), r.message(), ctx);
   }
   return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 paleo::VoidResult revealAndShowEvidenceSource(QgisProjectService *project,
                                               QgisLayerService *layers,
-                                              EvidenceMapAdapter *source,
+                                              EvidenceMapPresenter *source,
                                               const QString &layerId,
                                               const QString &featureUid,
                                               bool locate) {
@@ -427,20 +428,20 @@ paleo::VoidResult revealAndShowEvidenceSource(QgisProjectService *project,
   }
   if (!featureUid.isEmpty()) {
     if (auto *vector = qobject_cast<QgsVectorLayer *>(layer)) {
-      source->bindLayer(vector);
-      if (!source->showFeature(featureUid, locate, error))
-        return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), errorText, ctx);
+      source->bindLayerObject(vector);
+      if (const auto r = source->presentFeature(featureUid, locate); !r)
+        return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), r.message(), ctx);
       return paleo::VoidResult::ok(paleo::Unit{});
     }
   }
-  if (!source->showLayer(layer, locate, error))
-    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), errorText, ctx);
+  if (const auto r = source->presentLayerObject(layer, locate); !r)
+    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), r.message(), ctx);
   return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 paleo::VoidResult revealAndShowEvidenceTarget(QgisProjectService *project,
                                               QgisLayerService *layers,
-                                              EvidenceMapAdapter *primary,
+                                              EvidenceMapPresenter *primary,
                                               const QString &layerId,
                                               const QString &featureUid,
                                               bool locate) {
@@ -455,14 +456,14 @@ paleo::VoidResult revealAndShowEvidenceTarget(QgisProjectService *project,
   if (!primary) {
     return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), QString(), ctx);
   }
-  primary->bindLayer(layer);
-  if (!primary->showFeature(featureUid, locate, error))
-    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), errorText, ctx);
+  primary->bindLayerObject(layer);
+  if (const auto r = primary->presentFeature(featureUid, locate); !r)
+    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), r.message(), ctx);
   return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 paleo::VoidResult showGraphVectorFeature(QgisLayerService *layers,
-                                         EvidenceMapAdapter *primary,
+                                         EvidenceMapPresenter *primary,
                                          const QString &layerId,
                                          const QString &featureUid,
                                          bool locate,
@@ -483,9 +484,9 @@ paleo::VoidResult showGraphVectorFeature(QgisLayerService *layers,
   if (!primary) {
     return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), QString(), ctx);
   }
-  primary->bindLayer(vector);
-  if (!primary->showFeature(featureUid, locate, error))
-    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), errorText, ctx);
+  primary->bindLayerObject(vector);
+  if (const auto r = primary->presentFeature(featureUid, locate); !r)
+    return paleo::VoidResult::error(QStringLiteral("mapping_operation_failed"), r.message(), ctx);
   return paleo::VoidResult::ok(paleo::Unit{});
 }
 

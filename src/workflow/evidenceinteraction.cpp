@@ -3,21 +3,20 @@
 #include "../catalog/datacatalog.h"
 #include "linkage/unitselectionbridge.h"
 #include "mappingworkbench.h"
-#include "../qgis/evidencemapadapter.h"
+#include "../qgis/evidencemapiface.h"
 #include "../qgis/faciesanalysisops.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgisprojectservice.h"
-#include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/mappingfeatureidentity.h"
 #include <QScopedValueRollback>
 #include <QTimer>
 #include <QJsonDocument>
 
 EvidenceInteraction::EvidenceInteraction(MappingWorkbench *workbench, SelectionContext *selection,
-    QgisLayerService *layers, QgisProjectService *project, QgisCanvasController *canvas, QObject *parent)
+    QgisLayerService *layers, QgisProjectService *project, QObject *canvas, QObject *parent)
     : QObject(parent), m_workbench(workbench), m_selection(selection), m_layers(layers), m_project(project), m_canvas(canvas),
-      m_primary(new EvidenceMapAdapter(canvas ? canvas->canvas() : nullptr, this)),
-      m_source(new EvidenceMapAdapter(canvas ? canvas->canvas() : nullptr, this)) {
+      m_primary(paleo::qgis::createEvidenceMapPresenter(canvas, this)),
+      m_source(paleo::qgis::createEvidenceMapPresenter(canvas, this)) {
   if (selection) {
     connect(selection, &SelectionContext::targetChanged, this, &EvidenceInteraction::receive);
     connect(selection, &SelectionContext::activeHorizonChanged, this, [this] {
@@ -215,8 +214,7 @@ void EvidenceInteraction::navigate(const QVariantMap &evidence, bool locate) {
   if (!h.isEmpty() && !paleo::strat::matchesActiveAnalysis(m_selection, h)) { emit navigationFailed(tr("来源属于其他层位，请先切换层位")); return; }
   const auto entity = evidence.value("entity_id").toString();
   if (!entity.isEmpty() && evidence.value("has_coordinates").toBool()) {
-    QString error;
-    if (!m_source->showPoint(evidence.value("x").toDouble(), evidence.value("y").toDouble(), DataCatalog::localGridCrsWkt(), locate, &error)) { emit navigationFailed(error); return; }
+    if (const auto r = m_source->presentPoint(evidence.value("x").toDouble(), evidence.value("y").toDouble(), DataCatalog::localGridCrsWkt(), locate); !r) { emit navigationFailed(r.message()); return; }
     m_selection->setSelection({entity}, "evidence_well");
     auto selected = m_selection->target(); selected.evidenceId = evidence.value("evidence_id", evidence.value("id")).toString();
     m_selection->setTarget(selected, "evidence"); return;

@@ -21,7 +21,7 @@ if(PALEO_HAVE_ORT)
   list(APPEND _paleo_domain_services_public paleo_ai_onnx)
 endif()
 
-set(_paleo_domain_services_private paleo_data_gis_gui)
+set(_paleo_domain_services_private "")
 if(TARGET Qt6Keychain::Qt6Keychain)
   list(APPEND _paleo_domain_services_private Qt6Keychain::Qt6Keychain)
 endif()
@@ -83,7 +83,6 @@ paleo_add_core_shared(paleo_domain_workflow
     paleo_workflow_unitonnx_obj
     paleo_workflow_seismic_obj
   LINK_PUBLIC ${_paleo_domain_workflow_public}
-  LINK_PRIVATE paleo_data_gis_gui
 )
 target_link_libraries(paleo_workflow_ops INTERFACE paleo_domain_workflow)
 target_link_libraries(paleo_workflow_project INTERFACE paleo_domain_workflow)
@@ -117,8 +116,6 @@ paleo_add_core_shared(paleo_domain_mapping_wf
     paleo_domain_workflow
     paleo_deps
     Qt6::Core
-  LINK_PRIVATE
-    paleo_data_gis_gui
 )
 target_link_libraries(paleo_workflow_mapping INTERFACE paleo_domain_mapping_wf)
 target_link_libraries(paleo_workflow_capability INTERFACE paleo_domain_mapping_wf)

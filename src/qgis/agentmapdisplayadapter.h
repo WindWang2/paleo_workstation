@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #pragma once
 #include "domain/paleoexport.h"
+#include "agentmapdisplayiface.h"
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -20,37 +21,7 @@ class QgsMapLayer;
 // QgsProject 实例、产出只读显示快照、执行可见性/透明度/受限样式修改并
 // 回读原生状态。所有 QGIS 调用都发生在所属线程；对象指针经 QPointer
 // 在每次调用时复核（工程 clear/重读、层删除、画布销毁不悬垂）。
-namespace paleo::agent::mapdisplay {
-
-// 结果契约版本（回执的 contract 字段；语义变更时新增版本）。单一权威在
-// 本头：功能层与 ai/chat 工具表引用此常量，不复制第二份字面值。
-inline constexpr auto kContract = "paleo.map-display.v1";
-
-class Access {
-public:
-  virtual ~Access() = default;
-  // provider/工程可用性：空串=可用；非空=机器可读原因。readiness 广播
-  // 与直接调用共用同一来源（同一原因，不双标）。
-  virtual QString unavailabilityReason() const = 0;
-  // 只读目录：request = {horizon?, type?, page_size, cursor?}（已过严格
-  // 校验）。查询不实例化、不切层位、不新建画布。
-  virtual QJsonObject list(const QJsonObject &request) = 0;
-  // 单层显示状态与适用选项；未实例化层如实标记 materialized=false。
-  virtual QJsonObject get(const QString &layerId) = 0;
-  // 三个显示修改：state_token 与当前实际状态不符时零副作用拒绝。
-  // applyStyle 的 namedPreset 与 semanticFamily/semanticId 恰好一方非空
-  //（上层校验后传入；adapter 对空串侧自证互斥）。
-  virtual QJsonObject setVisibility(const QString &layerId, bool visible,
-                                    const QString &stateToken) = 0;
-  virtual QJsonObject setOpacity(const QString &layerId, double opacity,
-                                 const QString &stateToken) = 0;
-  virtual QJsonObject applyStyle(const QString &layerId, const QString &namedPreset,
-                                 const QString &semanticFamily, const QString &semanticId,
-                                 const QString &stateToken) = 0;
-};
-
-} // namespace paleo::agent::mapdisplay
-
+// Access 与 kContract 已定义于 workflow/agentmapdisplay.h（PR-1.3b 解耦功能层对 GUI 库的反向依赖）。
 class PALEO_DATA_GIS_GUI_EXPORT AgentMapDisplayAdapter : public QObject, public paleo::agent::mapdisplay::Access {
   Q_OBJECT
 public:

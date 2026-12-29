@@ -354,9 +354,14 @@ paleo::Result<QString> VdbExchangeWorkflow::previewUpload(const UploadItemInput 
     return vdbError<QString>(QStringLiteral("vdb_io_failed"),
                              text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "无法创建临时目录")),
                              QStringLiteral("previewUpload"));
-  // 测井不论原件是不是 LAS，上传的都是 LAS（不是的原件转成 LAS 2.0）。
-  const QString path = directory.filePath(source->logPath.isEmpty() ? QStringLiteral("preview.json")
-                                                                    : QStringLiteral("preview.las"));
+  // 测井不论原件是不是 LAS，上传的都是 LAS（不是的原件转成 LAS 2.0）；zmap+grid 用 .grid 预览。
+  const bool isZmap = source->logPath.isEmpty() && !source->assetPath.isEmpty() &&
+                      (source->typeCode == QLatin1String("VDB_305") || source->typeCode == QLatin1String("VDB_306")) &&
+                      (source->assetPath.endsWith(QLatin1String(".grid"), Qt::CaseInsensitive) ||
+                       source->assetPath.endsWith(QLatin1String(".zmap"), Qt::CaseInsensitive));
+  const QString path = directory.filePath(!source->logPath.isEmpty() ? QStringLiteral("preview.las")
+                                          : (isZmap ? QStringLiteral("preview.grid")
+                                                    : QStringLiteral("preview.json")));
   const paleo::VoidResult written = writeOutbound(*source, path);
   if (!written || !QFileInfo::exists(path)) {
     if (!written)
@@ -375,7 +380,7 @@ paleo::Result<QString> VdbExchangeWorkflow::previewUpload(const UploadItemInput 
     bytes.truncate(cut > 0 ? cut : int(kPreviewBytes));
     return paleo::Result<QString>::ok(QString::fromUtf8(bytes));
   }
-  if (source->logPath.isEmpty()) {
+  if (source->logPath.isEmpty() && !isZmap) {
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(bytes, &parseError);
     if (parseError.error == QJsonParseError::NoError && !doc.isNull())

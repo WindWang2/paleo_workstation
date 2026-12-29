@@ -13,6 +13,11 @@ struct Vdb3DFaultPoint {
   double x = 0.0;
   double y = 0.0;
   double z = 0.0;
+  double lon = 0.0;
+  double lat = 0.0;
+  bool hasLonLat = false;
+  QString inlineId;
+  QString crosslineId;
 };
 
 struct Vdb3DFaultStick {

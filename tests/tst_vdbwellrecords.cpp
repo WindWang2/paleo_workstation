@@ -188,6 +188,7 @@ private slots:
   void faultPolygonsCloseAndRoundTripGeoJson();
   void horizonGridsSupportTimeAndDepthDomains();
   void wellHeadRowsRejectOutOfRangeLatLonAndPreferProjectedXY();
+  void v2CompletedContractsAndWavelet();
 };
 
 void TestVdbWellRecords::wellHeadTableParsesBack() {
@@ -1538,6 +1539,86 @@ void TestVdbWellRecords::wellHeadRowsRejectOutOfRangeLatLonAndPreferProjectedXY(
   QCOMPARE(rows.size(), 0);
   QCOMPARE(rejected.size(), 1);
   QVERIFY2(rejected.first().contains(QStringLiteral("超出经纬度范围")), qPrintable(rejected.first()));
+}
+
+void TestVdbWellRecords::v2CompletedContractsAndWavelet() {
+  using namespace paleo::io::vdbgeo;
+  // 1) VDB_316 深度域 2D 层位输出 Xline（非 Crossline）、6 位经纬度、2 位 Z
+  const QByteArray h316 = R"([{"Strata_Name":"T1","Line_Name":"L1","Line":"10","Trace":"25","Inline":10,"Xline":25,"Longitude":117.1234567,"Latitude":30.9876543,"Z":1234.567}])";
+  const auto p316 = parseVdbHorizonJson(QStringLiteral("VDB_316"), h316);
+  QVERIFY2(p316.hasValue(), qPrintable(p316.message()));
+  const auto e316 = encodeVdbHorizonJson(p316.value());
+  QVERIFY2(e316.hasValue(), qPrintable(e316.message()));
+  const QJsonObject o316 = QJsonDocument::fromJson(e316.value()).array().first().toObject();
+  QVERIFY(o316.contains(QStringLiteral("Xline")));
+  QVERIFY(!o316.contains(QStringLiteral("Crossline")));
+  QCOMPARE(o316.value(QStringLiteral("Longitude")).toDouble(), 117.123457);
+  QCOMPARE(o316.value(QStringLiteral("Latitude")).toDouble(), 30.987654);
+  QCOMPARE(o316.value(QStringLiteral("Z")).toDouble(), 1234.57);
+
+  // 2) VDB_302 / VDB_304 Index 写出为正整数
+  const QByteArray f302 = R"([{"Fault_Name":"FD","Survey_Name":"S1","Index":3,"X":500100,"Y":3320100,"Z":1500.25,"Inline":"10","Crossline":"20"}])";
+  const auto pf302 = parseVdbFaultJson(QStringLiteral("VDB_302"), f302);
+  QVERIFY2(pf302.hasValue(), qPrintable(pf302.message()));
+  const auto ef302 = encodeVdbFaultJson(pf302.value());
+  QVERIFY2(ef302.hasValue(), qPrintable(ef302.message()));
+  QVERIFY(ef302.value().contains("\"Index\":3,") || ef302.value().contains("\"Index\":3}"));
+  QVERIFY(!ef302.value().contains("\"Index\":3."));
+
+  // 3) VDB_2268 地震子波往返（保留 Welborel_No、拒绝非法采样率/长度不符/超 2000 字符）
+  VdbWaveletData w;
+  w.waveletName = QStringLiteral("Ricker30");
+  w.sampleRateMs = 2;
+  w.samples = {0.0, -0.25, 1.0, -0.25, 0.0};
+  w.waveletLength = w.samples.size();
+  w.mainFrequency = 30.0;
+  w.hasMainFrequency = true;
+  w.welborelNo = QStringLiteral("WB-01");
+  const auto ew = encodeVdbWaveletJson(w);
+  QVERIFY2(ew.hasValue(), qPrintable(ew.message()));
+  QVERIFY(ew.value().contains("\"Welborel_No\":\"WB-01\""));
+  const auto pw = parseVdbWaveletJson(QStringLiteral("VDB_2268"), ew.value());
+  QVERIFY2(pw.hasValue(), qPrintable(pw.message()));
+  QCOMPARE(pw.value().welborelNo, QStringLiteral("WB-01"));
+  QCOMPARE(pw.value().samples.size(), 5);
+
+  VdbWaveletData badRate = w;
+  badRate.sampleRateMs = 3;
+  QVERIFY(!encodeVdbWaveletJson(badRate).hasValue());
+
+  const QByteArray mismatch = R"([{"Wavelet_Name":"Bad","Sample_Rate":2,"Wavelet_Length":4,"Vec_Value":"[0.1,0.2]"}])";
+  QVERIFY(!parseVdbWaveletJson(QStringLiteral("VDB_2268"), mismatch).hasValue());
+
+  VdbWaveletData tooLong = w;
+  tooLong.samples.fill(0.1234567, 400);
+  tooLong.waveletLength = tooLong.samples.size();
+  QVERIFY(!encodeVdbWaveletJson(tooLong).hasValue());
+
+  // 4) VDB_1 Surface_Elevation 透传
+  const VdbWireRecord wh = record({
+      txt("Well_Name", "SE-01"),
+      num("Longitude", 117.01),
+      num("Latitude", 30.01),
+      num("Surface_Elevation", 42.35),
+  });
+  QVector<WellHeadRow> whRows;
+  QStringList whRej;
+  QVERIFY(wellHeadRows({wh}, &whRows, &whRej));
+  QVERIFY(whRows.first().hasSurfaceElevation);
+  QCOMPARE(whRows.first().surfaceElevation, 42.35);
+
+  // 5) ZMAP+ 识别与网格模型互转
+  QVERIFY(looksLikeZmapGrid("! comment\n@Grid HEADER, GRID, 5\n", QStringLiteral("a.dat")));
+  QVERIFY(!looksLikeZmapGrid("[{\"Inline\":1}]", QStringLiteral("a.json")));
+  VdbHorizonGrid g;
+  g.typeCode = QStringLiteral("VDB_305");
+  g.horizonName = QStringLiteral("T1");
+  g.cells = {{1, 1, 100.0, 1.0}, {1, 2, 102.5, 1.0}, {2, 2, 105.0, 1.0}};
+  const auto zm = horizonGridToZmapGrid(g);
+  QVERIFY2(zm.hasValue(), qPrintable(zm.message()));
+  const auto back = zmapGridToHorizonGrid(zm.value());
+  QVERIFY2(back.hasValue(), qPrintable(back.message()));
+  QCOMPARE(back.value().cells.size(), 3);
 }
 
 QTEST_GUILESS_MAIN(TestVdbWellRecords)

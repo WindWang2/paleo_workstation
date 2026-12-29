@@ -613,6 +613,80 @@ QVector<VdbFieldRule> VdbGateway::fields(const QString &typeCode) {
 
 bool VdbGateway::supportsJson(const QString &typeCode) { return hasStandardProfile(typeCode); }
 
+bool VdbGateway::supportsZmapGrid(const QString &typeCode) {
+  const auto *group = catalogue::vdbDatasetByCode(toWire(typeCode));
+  return group && group->formats[0] == catalogue::VdbFileFormat::ZmapGrid;
+}
+
+paleo::Result<VdbZmapGrid> VdbGateway::decodeZmapGrid(const QString &typeCode, const QString &path) {
+  if (!supportsZmapGrid(typeCode)) {
+    const auto err = codecError(QStringLiteral("decodeZmapGrid"), typeCode, path,
+                                QStringLiteral("VdbNoZmapGridProfile: ") + typeCode);
+    return paleo::Result<VdbZmapGrid>::error(err.code(), err.message(), err.context());
+  }
+  catalogue::VdbZmapGrid wire;
+  std::string failure;
+  if (!catalogue::parseVdbZmapGridFile(toWire(typeCode), toWire(path), wire, failure)) {
+    const auto err = codecError(QStringLiteral("decodeZmapGrid"), typeCode, path, fromWire(failure));
+    return paleo::Result<VdbZmapGrid>::error(err.code(), err.message(), err.context());
+  }
+  VdbZmapGrid out;
+  out.typeCode = fromWire(wire.typeCode);
+  out.comments.reserve(int(wire.comments.size()));
+  for (const auto &c : wire.comments) out.comments.append(fromWire(c));
+  out.fileType = fromWire(wire.fileType);
+  out.nodesPerLine = wire.nodesPerLine;
+  out.fieldWidth = wire.fieldWidth;
+  out.nullValue = wire.nullValue;
+  out.nullText = fromWire(wire.nullText);
+  out.decimalPlaces = wire.decimalPlaces;
+  out.startColumn = wire.startColumn;
+  out.rowCount = wire.rowCount;
+  out.colCount = wire.colCount;
+  out.xMin = wire.xMin;
+  out.xMax = wire.xMax;
+  out.yMin = wire.yMin;
+  out.yMax = wire.yMax;
+  out.rotationAngle = wire.rotationAngle;
+  out.dx = wire.dx;
+  out.dy = wire.dy;
+  out.values.reserve(int(wire.values.size()));
+  for (double v : wire.values) out.values.append(v);
+  return paleo::Result<VdbZmapGrid>::ok(std::move(out));
+}
+
+paleo::VoidResult VdbGateway::encodeZmapGrid(const QString &typeCode, const VdbZmapGrid &grid,
+                                             const QString &path) {
+  if (!supportsZmapGrid(typeCode))
+    return codecError(QStringLiteral("encodeZmapGrid"), typeCode, path,
+                      QStringLiteral("VdbNoZmapGridProfile: ") + typeCode);
+  catalogue::VdbZmapGrid wire;
+  wire.typeCode = toWire(typeCode);
+  for (const auto &c : grid.comments) wire.comments.push_back(toWire(c));
+  wire.fileType = toWire(grid.fileType);
+  wire.nodesPerLine = grid.nodesPerLine;
+  wire.fieldWidth = grid.fieldWidth;
+  wire.nullValue = grid.nullValue;
+  wire.nullText = toWire(grid.nullText);
+  wire.decimalPlaces = grid.decimalPlaces;
+  wire.startColumn = grid.startColumn;
+  wire.rowCount = grid.rowCount;
+  wire.colCount = grid.colCount;
+  wire.xMin = grid.xMin;
+  wire.xMax = grid.xMax;
+  wire.yMin = grid.yMin;
+  wire.yMax = grid.yMax;
+  wire.rotationAngle = grid.rotationAngle;
+  wire.dx = grid.dx;
+  wire.dy = grid.dy;
+  wire.values.reserve(size_t(grid.values.size()));
+  for (double v : grid.values) wire.values.push_back(v);
+  std::string failure;
+  if (!catalogue::writeVdbZmapGridFile(wire, toWire(path), failure))
+    return codecError(QStringLiteral("encodeZmapGrid"), typeCode, path, fromWire(failure));
+  return paleo::VoidResult::ok(paleo::Unit{});
+}
+
 paleo::VoidResult VdbGateway::decode(const QString &typeCode, const QString &path,
                                      QVector<VdbWireRecord> *records) {
   if (!hasStandardProfile(typeCode))

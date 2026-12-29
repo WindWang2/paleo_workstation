@@ -7,8 +7,10 @@
 #include "../io/vdbwellrecords.h"
 #include "../metadata/paleoprojectfile.h"
 #include "../services/projectdata.h"
+#include "../services/vdbgateway.h"
 #include "../services/welllogset.h"
 
+#include <QFile>
 #include <QFileInfo>
 #include <QHash>
 
@@ -204,20 +206,28 @@ paleo::Result<QVector<VdbExchangeWorkflow::Uploadable>> VdbExchangeWorkflow::lis
         facts.logs.isEmpty() ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有测井")) : QString());
   }
   // 扩展工区资产（井属性表、断层、断层多边形、层位/网格、地震体、子波）
-  const auto defaultCodeForType = [](const QString &type) -> QString {
+  const auto defaultCodeForType = [](const QString &type, const QString &path) -> QString {
     if (type == QLatin1String("seismic")) return QStringLiteral("VDB_2067");
-    if (type == QLatin1String("wavelet")) return QStringLiteral("VDB_2217");
+    if (type == QLatin1String("wavelet")) return QStringLiteral("VDB_2268");
     if (type == QLatin1String("fault") || type == QLatin1String("fault_set") || type == QLatin1String("fault_surface"))
       return QStringLiteral("VDB_302");
-    if (type == QLatin1String("horizon")) return QStringLiteral("VDB_313");
+    if (type == QLatin1String("horizon")) {
+      const QString lower = path.toLower();
+      if (lower.endsWith(QLatin1String(".grid")) || lower.endsWith(QLatin1String(".zmap")) ||
+          lower.endsWith(QLatin1String(".zmap+grid"))) {
+        return lower.contains(QStringLiteral("depth")) ? QStringLiteral("VDB_306") : QStringLiteral("VDB_305");
+      }
+      return QStringLiteral("VDB_313");
+    }
     if (type == QLatin1String("geojson")) return QStringLiteral("VDB_2208");
     return {};
   };
   for (const CatalogAsset &asset : m_catalog->assets()) {
     const CatalogVersion ver = m_catalog->currentVersion(asset.id);
     if (ver.id.isEmpty()) continue;
+    const QString abs = DataCatalog::resolvedVersionPath(m_catalog->projectDir(), ver);
     QString code = ver.extra.value(QStringLiteral("vdb")).toMap().value(QStringLiteral("typeCode")).toString();
-    if (code.isEmpty()) code = defaultCodeForType(asset.type);
+    if (code.isEmpty()) code = defaultCodeForType(asset.type, abs);
     const bool isExtended = asset.type == QLatin1String("vdb_table") || asset.type == QLatin1String("wavelet") ||
                             asset.type == QLatin1String("seismic") || asset.type == QLatin1String("horizon") ||
                             asset.type == QLatin1String("fault") || asset.type == QLatin1String("fault_set") ||
@@ -230,12 +240,14 @@ paleo::Result<QVector<VdbExchangeWorkflow::Uploadable>> VdbExchangeWorkflow::lis
     row.wellName = asset.displayName.isEmpty() ? asset.id : asset.displayName;
     row.dataset = code;
     row.displayName = QStringLiteral("%1 (%2)").arg(row.wellName, code);
-    if (code == QLatin1String("VDB_308") || code == QLatin1String("VDB_314")) {
+    if (code == QLatin1String("VDB_308") || code == QLatin1String("VDB_314") || code == QLatin1String("VDB_504")) {
       row.available = false;
-      row.reason = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow",
-                                          "A01/A02 规范中该数据集上传方向待平台确认"));
+      row.reason = code == QLatin1String("VDB_504")
+                       ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow",
+                                                "沉积相(VDB_504)格式待平台确认，暂不支持上传"))
+                       : text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow",
+                                                "A01/A02 规范中该数据集上传方向待平台确认"));
     } else {
-      const QString abs = DataCatalog::resolvedVersionPath(m_catalog->projectDir(), ver);
       row.available = QFileInfo::exists(abs);
       if (!row.available)
         row.reason = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "源文件不存在"));
@@ -280,7 +292,8 @@ VdbExchangeWorkflow::prepareUpload(const QVector<Uploadable> &chosen) const {
         out.refused << text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "资产 %1：源文件不存在")).arg(entry.wellName);
         continue;
       }
-      if (entry.dataset == QLatin1String("VDB_308") || entry.dataset == QLatin1String("VDB_314")) {
+      if (entry.dataset == QLatin1String("VDB_308") || entry.dataset == QLatin1String("VDB_314") ||
+          entry.dataset == QLatin1String("VDB_504")) {
         out.refused << text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "资产 %1：上传方向待平台确认")).arg(entry.wellName);
         continue;
       }
@@ -367,8 +380,24 @@ VdbExchangeWorkflow::outboundSource(const UploadItemInput &item, QString *reason
     const QString abs = ver.id.isEmpty() ? QString() : DataCatalog::resolvedVersionPath(m_catalog->projectDir(), ver);
     if (ver.id.isEmpty() || !QFileInfo::exists(abs))
       return refuse(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "资产源文件不存在")));
-    if (item.dataset == QLatin1String("VDB_308") || item.dataset == QLatin1String("VDB_314"))
+    if (item.dataset == QLatin1String("VDB_308") || item.dataset == QLatin1String("VDB_314") ||
+        item.dataset == QLatin1String("VDB_504"))
       return refuse(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "A01/A02 规范中该数据集上传方向待平台确认")));
+    if (item.dataset == QLatin1String("VDB_2268")) {
+      QFile wf(abs);
+      if (!wf.open(QIODevice::ReadOnly)) return refuse(wf.errorString());
+      const auto parsed = paleo::io::vdbgeo::parseVdbWaveletJson(item.dataset, wf.readAll());
+      if (!parsed) return refuse(parsed.message());
+    } else if (paleo::io::vdbgeo::isVdbHorizonGridCode(item.dataset)) {
+      QFile gf(abs);
+      if (!gf.open(QIODevice::ReadOnly)) return refuse(gf.errorString());
+      const QByteArray head = gf.peek(256);
+      gf.close();
+      if (paleo::io::vdbgeo::looksLikeZmapGrid(head, abs)) {
+        const auto zmap = VdbGateway::decodeZmapGrid(item.dataset, abs);
+        if (!zmap) return refuse(zmap.message());
+      }
+    }
     OutboundSource src;
     src.typeCode = item.dataset;
     src.well = item.wellName;

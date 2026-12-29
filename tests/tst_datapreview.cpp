@@ -1919,4 +1919,23 @@ void TestDataPreview::vdbExtendedPreviewsOpenAndCapture()
   QCOMPARE(wTabs->count(), 2);
   wTabs->setCurrentIndex(0); grab("ext_06_wavelet_plot.png");
   wTabs->setCurrentIndex(1); grab("ext_07_wavelet_table.png");
+
+  // 4b) VDB_2268 标准 JSON 地震子波（含数组根与 Welborel_No 原文拼写）
+  const QString w2Path = dir.filePath(QStringLiteral("vdb2268_wavelet.json"));
+  {
+    QJsonObject o{{QStringLiteral("Wavelet_Name"), QStringLiteral("VDB2268-Ricker")},
+                  {QStringLiteral("Sample_Rate"), 2},
+                  {QStringLiteral("Wavelet_Length"), 5},
+                  {QStringLiteral("Vec_Value"), QStringLiteral("[0.0,-0.25,1.0,-0.25,0.0]")},
+                  {QStringLiteral("Main_Frequency"), 30.0},
+                  {QStringLiteral("Welborel_No"), QStringLiteral("WB-01")}};
+    QFile f(w2Path);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(QJsonDocument(QJsonArray{o}).toJson(QJsonDocument::Compact));
+  }
+  const WaveletPreview wp = PreviewDocService::waveletPreviewAt(w2Path);
+  QVERIFY2(wp.ok, qPrintable(wp.error));
+  QCOMPARE(wp.name, QStringLiteral("VDB2268-Ricker"));
+  QCOMPARE(wp.samples.size(), 5);
+  QVERIFY(wp.metaLines.contains(QStringLiteral("Welborel_No: WB-01")));
 }

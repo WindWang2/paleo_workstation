@@ -3,6 +3,7 @@
 
 #include "linkage/selectioncontext.h"
 
+#include <QDateTime>
 #include <QScopedValueRollback>
 #include <QScopeGuard>
 
@@ -91,6 +92,32 @@ QStringList ViewLinkageHub::viewsInChannel(LinkageChannel channel) const {
   }
   std::sort(ids.begin(), ids.end());
   return ids;
+}
+
+QStringList ViewLinkageHub::peerViewsInChannel(const QString &viewInstanceId) const {
+  const auto it = m_endpoints.constFind(viewInstanceId);
+  if (it == m_endpoints.cend() || it.value().channel == LinkageChannel::None) {
+    return {};
+  }
+  QStringList peers = viewsInChannel(it.value().channel);
+  peers.removeAll(viewInstanceId);
+  return peers;
+}
+
+int ViewLinkageHub::publishThrottled(ViewLinkageEvent event, int minIntervalMs) {
+  const bool throttleEligible =
+      (event.kind == LinkageEventKind::SpatialCursor && event.cursorVisible) ||
+      event.kind == LinkageEventKind::ViewportSync;
+  const QString key = QStringLiteral("%1|%2").arg(event.originViewId).arg(int(event.kind));
+  const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+  if (throttleEligible && minIntervalMs > 0) {
+    const auto prev = m_lastThrottleMs.constFind(key);
+    if (prev != m_lastThrottleMs.cend() && (nowMs - prev.value()) < minIntervalMs) {
+      return 0;
+    }
+  }
+  m_lastThrottleMs.insert(key, nowMs);
+  return publish(std::move(event));
 }
 
 int ViewLinkageHub::registeredCount() const {

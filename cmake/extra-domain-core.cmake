@@ -144,6 +144,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/datatableview.cpp
   src/ui/workspace/imagerefview.cpp
   src/ui/workspace/map2dview.cpp
+  src/ui/workspace/mapcanvaslinkageadapter.cpp
 )
 
 target_sources(paleo_ui_common_obj PRIVATE
@@ -177,6 +178,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/datatableview.h
   src/ui/workspace/imagerefview.h
   src/ui/workspace/map2dview.h
+  src/ui/workspace/mapcanvaslinkageadapter.h
 )
 
 target_include_directories(paleo_ui_common_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)

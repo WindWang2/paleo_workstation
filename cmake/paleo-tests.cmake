@@ -1832,3 +1832,9 @@ add_paleo_test(tst_exportjobpipeline LIBS paleo_services_core MODULE services)
 
 # PR-1：项目数据列表统一右键菜单与叠加到已打开视图
 add_paleo_test(tst_datalist_contextmenu LIBS paleo_ui_data paleo_ui_common paleo_ui_host paleo_ui_preview paleo_ui_theme paleo_services_core paleo_services_preview paleo_workflow_ops paleo_io paleo_store paleo_domain Qt6::Widgets MODULE ui SOURCES tests/ui/tst_datalist_contextmenu.cpp)
+
+# PR-2：地震剖面叠加层面板、地层色带与默认偏好记忆
+add_paleo_test(tst_seismicsection_overlays LIBS paleo_ui_seismic paleo_workflow_seismic paleo_ui_theme paleo_linkage paleo_domain Qt6::Widgets MODULE ui SOURCES tests/ui/tst_seismicsection_overlays.cpp)
+
+# PR-3：全视图双向联动节流、主平面图适配器与剖面双向事件
+add_paleo_test(tst_viewlinkage_bidirectional LIBS paleo_ui_seismic paleo_ui_common paleo_workflow_seismic paleo_ui_theme paleo_linkage paleo_domain Qt6::Widgets MODULE linkage SOURCES tests/linkage/tst_viewlinkage_bidirectional.cpp)

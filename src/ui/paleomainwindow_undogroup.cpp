@@ -22,6 +22,7 @@
 #include "workspace/datatableview.h"
 #include "workspace/imagerefview.h"
 #include "workspace/map2dview.h"
+#include "workspace/mapcanvaslinkageadapter.h"
 #include "layers/layerpropertiesdialog.h"
 #include "workspace/officedocumentview.h"
 #include "workspace/workspaceviewloaders.h"
@@ -628,7 +629,25 @@ void PaleoMainWindow::syncWorkspaceContextBar()
       !hub->viewsInChannel(LinkageChannel::B).contains(activeInstanceId) &&
       !hub->viewsInChannel(LinkageChannel::C).contains(activeInstanceId) &&
       !hub->viewsInChannel(LinkageChannel::None).contains(activeInstanceId)) {
-    hub->registerView(activeInstanceId, defaultChannel, ViewCapability::SupportsStratigraphicContext, {});
+    if (activeInstanceId == QLatin1String("surface.compose")) {
+      MapCanvasLinkageAdapter::Hooks mapHooks;
+      mapHooks.onSelectWells = [this](const QStringList &wellIds) {
+        if (m_impl && m_impl->m_selection && !wellIds.isEmpty())
+          m_impl->m_selection->setSelection(wellIds, QStringLiteral("linkage"));
+      };
+      mapHooks.onActiveHorizonChanged = [this](const QString &horizon) {
+        if (m_impl && m_impl->m_selection && !horizon.isEmpty())
+          m_impl->m_selection->setActiveHorizon(horizon);
+      };
+      mapHooks.onHighlightPoint = [this](double x, double y, const QString &crs, bool) {
+        for (Map2DView *mv : findChildren<Map2DView *>()) {
+          if (mv && mv->isVisible()) (void)mv->ensureExtentVisible(x - 100.0, y - 100.0, x + 100.0, y + 100.0, crs);
+        }
+      };
+      new MapCanvasLinkageAdapter(hub, activeInstanceId, defaultChannel, std::move(mapHooks), this);
+    } else {
+      hub->registerView(activeInstanceId, defaultChannel, ViewCapability::SupportsStratigraphicContext, {});
+    }
   }
   const LinkageChannel activeChannel = hub ? hub->viewChannel(activeInstanceId) : defaultChannel;
   const int peerCount = (hub && activeChannel != LinkageChannel::None)

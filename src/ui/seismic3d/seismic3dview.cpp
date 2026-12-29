@@ -9,6 +9,7 @@
 
 #include <QCoreApplication>
 #include <QHBoxLayout>
+#include <QScopedValueRollback>
 #include <QToolButton>
 #include <QUuid>
 #include <QVBoxLayout>
@@ -229,13 +230,44 @@ void Seismic3DView::setLinkageChannel(LinkageChannel channel) {
 }
 
 void Seismic3DView::onLinkageEvent(const ViewLinkageEvent &event) {
-  if (!m_panel || event.originViewId == m_instanceId || m_channel == LinkageChannel::None) {
+  if (!m_panel || event.originViewId == m_instanceId) {
     return;
   }
-  if (event.kind == LinkageEventKind::LocationFocus && event.hasTwtMs &&
-      std::isfinite(event.twtMs)) {
-    m_statusReadout.cursorText = tr("TWT %1 ms").arg(QString::number(event.twtMs, 'f', 1));
-    emit statusReadoutChanged(m_statusReadout);
+  QScopedValueRollback<bool> guard(m_applyingRemoteLinkage, true);
+  if (event.kind == LinkageEventKind::StratigraphicContext) {
+    if (!event.activeHorizon.trimmed().isEmpty() &&
+        m_panel->horizonNames().contains(event.activeHorizon.trimmed())) {
+      m_panel->setHorizonVisible(event.activeHorizon.trimmed(), true);
+    }
+    return;
+  }
+  if (m_channel == LinkageChannel::None || event.channel != m_channel) {
+    return;
+  }
+  if (event.kind == LinkageEventKind::LocationFocus) {
+    auto vol = m_panel->volume();
+    if (vol && vol->Index()) {
+      const auto *idx = vol->Index().get();
+      if (std::isfinite(event.worldX) && std::isfinite(event.worldY)) {
+        const auto mapper = SgyCoordinateMapper::Fit(*idx);
+        double il = 0.0, xl = 0.0;
+        if (mapper.valid() && mapper.MapXY(event.worldX, event.worldY, il, xl) &&
+            mapper.InCoverage(event.worldX, event.worldY, 1.0)) {
+          m_panel->setInline(qRound(il));
+          m_panel->setCrossline(qRound(xl));
+        }
+      }
+      if (event.hasTwtMs && std::isfinite(event.twtMs) && idx->sampleIntervalUs > 0) {
+        const double dtMs = double(idx->sampleIntervalUs) / 1000.0;
+        const int sample = std::clamp(qRound(event.twtMs / dtMs), 0, std::max(0, idx->sampleCount - 1));
+        m_panel->setTimeSample(sample);
+      }
+    }
+    if (event.hasTwtMs && std::isfinite(event.twtMs)) {
+      m_statusReadout.cursorText = tr("TWT %1 ms").arg(QString::number(event.twtMs, 'f', 1));
+      emit statusReadoutChanged(m_statusReadout);
+    }
+    publishCompanionFootprints();
   }
 }
 
@@ -382,16 +414,52 @@ void Seismic3DView::wirePanelSignals() {
   connect(m_panel, &Seismic3DViewPanel::inlineChanged, this, [this](int) {
     publishSliceReadout();
     publishCompanionFootprints();
+    publishSliceFocus();
   });
   connect(m_panel, &Seismic3DViewPanel::crosslineChanged, this, [this](int) {
     publishSliceReadout();
     publishCompanionFootprints();
+    publishSliceFocus();
   });
-  connect(m_panel, &Seismic3DViewPanel::timeChanged, this, [this](int) { publishSliceReadout(); });
+  connect(m_panel, &Seismic3DViewPanel::timeChanged, this, [this](int) {
+    publishSliceReadout();
+    publishSliceFocus();
+  });
   connect(m_panel, &Seismic3DViewPanel::lodChanged, this, [this](const QString &quality) {
     m_statusReadout.primaryMetrics = quality;
     emit statusReadoutChanged(m_statusReadout);
   });
+}
+
+void Seismic3DView::publishSliceFocus() {
+  if (m_applyingRemoteLinkage || !m_panel || !m_hooks.linkageHub ||
+      m_channel == LinkageChannel::None) {
+    return;
+  }
+  auto vol = m_panel->volume();
+  if (!vol || !vol->Index()) {
+    return;
+  }
+  const auto *idx = vol->Index().get();
+  ViewLinkageEvent ev;
+  ev.kind = LinkageEventKind::LocationFocus;
+  ev.channel = m_channel;
+  ev.originViewId = m_instanceId;
+  ev.cursorVisible = true;
+  const auto mapper = SgyCoordinateMapper::Fit(*idx);
+  if (mapper.valid()) {
+    double wx = 0.0, wy = 0.0;
+    if (mapper.MapInlineXline(m_panel->currentInline(), m_panel->currentCrossline(), wx, wy) &&
+        std::isfinite(wx) && std::isfinite(wy)) {
+      ev.worldX = wx;
+      ev.worldY = wy;
+    }
+  }
+  if (idx->sampleIntervalUs > 0) {
+    ev.twtMs = double(m_panel->currentTimeSample()) * (double(idx->sampleIntervalUs) / 1000.0);
+    ev.hasTwtMs = true;
+  }
+  m_hooks.linkageHub->publishThrottled(ev, 16);
 }
 
 void Seismic3DView::publishSliceReadout() {

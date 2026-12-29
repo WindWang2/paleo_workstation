@@ -40,9 +40,11 @@ public:
 
   LinkageChannel viewChannel(const QString &viewInstanceId) const;
   QStringList viewsInChannel(LinkageChannel channel) const;
+  QStringList peerViewsInChannel(const QString &viewInstanceId) const;
   int registeredCount() const;
 
   int publish(ViewLinkageEvent event);
+  int publishThrottled(ViewLinkageEvent event, int minIntervalMs = 16);
 
   bool publishFootprint(const SpatialCompanionFootprint &footprint);
   bool removeFootprint(const QString &viewInstanceId, const QString &footprintId);
@@ -73,6 +75,7 @@ private:
 
   QHash<QString, Endpoint> m_endpoints;
   QHash<QString, QVector<SpatialCompanionFootprint>> m_footprints;
+  QHash<QString, qint64> m_lastThrottleMs;
   QSet<QString> m_activeOrigins;
   QPointer<SelectionContext> m_selection;
   LinkageChannel m_bridgeChannel = LinkageChannel::A;

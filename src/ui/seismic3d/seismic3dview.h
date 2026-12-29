@@ -71,6 +71,7 @@ signals:
 private:
   void wirePanelSignals();
   void publishSliceReadout();
+  void publishSliceFocus();
 
   QString m_instanceId;
   Seismic3DViewHooks m_hooks;
@@ -81,6 +82,7 @@ private:
   paleo::workspace::ViewStatusReadout m_statusReadout;
   QVector<QPointF> m_customCorners;
   QString m_customSurveyLabel;
+  bool m_applyingRemoteLinkage = false;
 };
 
 PALEO_DOMAIN_UI_SEISMIC_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>

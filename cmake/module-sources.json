@@ -2141,6 +2141,8 @@
         "src/ui/workspace/imagerefview.h",
         "src/ui/workspace/map2dview.cpp",
         "src/ui/workspace/map2dview.h",
+        "src/ui/workspace/mapcanvaslinkageadapter.cpp",
+        "src/ui/workspace/mapcanvaslinkageadapter.h",
         "src/ui/workspace/openviewspanel.cpp",
         "src/ui/workspace/viewinstancebudget.cpp",
         "src/ui/workspace/viewinstancebudget.h",

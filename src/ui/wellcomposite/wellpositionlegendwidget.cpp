@@ -13,6 +13,7 @@
 #include <QHeaderView>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QTableWidget>
 #include <QTreeWidget>

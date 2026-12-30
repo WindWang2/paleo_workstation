@@ -7,6 +7,7 @@
 #include <QCompleter>
 #include "../common/layouthelpers.h"
 #include "../paleodialog.h"
+#include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -67,9 +68,16 @@ void DataListPanel::editAssociationForSelection() {
   layout->addWidget(hint);
   auto *error = new QLabel(dialog); error->setObjectName("associationError"); error->setWordWrap(true);
   layout->addWidget(error);
-  auto *saveBtn = dialog->setAcceptButton(tr("保存关联"));
-  saveBtn->disconnect(dialog);
-  dialog->setRejectButton(tr("取消"));
+  // 既有测试经 findChild<QDialogButtonBox *>() 取「保存关联」，保留按钮盒并托管到底座页脚。
+  dialog->setAcceptButton(QString());
+  dialog->setRejectButton(QString());
+  // 隐藏的底座按钮不得再充当默认按钮，避免回车绕过按钮盒上的校验槽。
+  if (auto *hiddenAccept = dialog->acceptButton()) { hiddenAccept->setDefault(false); hiddenAccept->setAutoDefault(false); }
+  if (auto *hiddenReject = dialog->rejectButton()) { hiddenReject->setDefault(false); hiddenReject->setAutoDefault(false); }
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, dialog);
+  buttons->button(QDialogButtonBox::Save)->setText(tr("保存关联"));
+  buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
+  dialog->addFooterWidget(buttons);
   const auto updateRoles = [cat, target, role, source, links] {
     if (!cat) return;
     const auto previous = role->currentData().toString();
@@ -81,7 +89,7 @@ void DataListPanel::editAssociationForSelection() {
     if (preferred.isEmpty() && row >= 0 && row < links.size()) preferred = links[row].role;
     role->setCurrentIndex(qMax(0, role->findData(preferred)));
   };
-  const auto update = [cat, target, role, operation, source, primary, hint, saveBtn] {
+  const auto update = [cat, target, role, operation, source, primary, hint, buttons] {
     const bool changeExisting = operation->currentIndex() == 2;
     source->setEnabled(changeExisting);
     source->setToolTip(changeExisting ? tr("选择要更改的那一条已有关联")
@@ -96,7 +104,7 @@ void DataListPanel::editAssociationForSelection() {
       : operation->currentIndex() == 1
         ? tr("此文件成为所选用途的主文件，原主文件保留为补充资料。原始文件和历史版本均保留。")
         : tr("只更改上方选中的一条关联，其他井、测区及用途的关联保持不变。"));
-    auto *save = saveBtn;
+    auto *save = buttons->button(QDialogButtonBox::Save);
     QString why;
     if (!cat)
       why = tr("工程目录不可用");
@@ -119,7 +127,8 @@ void DataListPanel::editAssociationForSelection() {
     target->setCurrentIndex(qMax(0, target->findData(links[row].entityId)));
     primary->setChecked(links[row].isPrimary); updateRoles(); update();
   });
-  connect(saveBtn, &QPushButton::clicked, dialog,
+  connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+  connect(buttons, &QDialogButtonBox::accepted, dialog,
       [this, cat, sequence, project, assetId, operation, source, target, role, primary, error, dialog] {
     if (!cat || cat != m_ctx.cat || cat->catalogPath() != project) { error->setText(tr("工程已切换，请关闭此编辑器后重试")); return; }
     paleo::assetassociation::Change change{assetId, target->currentData().toString(), role->currentData().toString(),

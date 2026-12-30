@@ -487,7 +487,7 @@ void ValidatePage::fillResidualTable(QTableWidget *resTable, const QVariantList 
       auto *num = new QLabel(tr("%1 ms").arg(residualMs, 0, 'f', 1), cell);
       num->setFont(PaleoTheme::monoFont());
       num->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-      PaleoTheme::styleTextRole(num, PaleoTheme::TextRole::Primary);
+      PaleoTheme::styleTextRole(num, PaleoTheme::TextRole::Normal);
       hl->addWidget(num);
     }
     else if (!m.value(QStringLiteral("reason")).toString().isEmpty())

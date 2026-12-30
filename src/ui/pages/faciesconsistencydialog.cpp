@@ -3,6 +3,7 @@
 #include "../paleotheme.h"
 #include <QHeaderView>
 #include <QLabel>
+#include <QPushButton>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QVBoxLayout>
@@ -43,7 +44,10 @@ FaciesConsistencyDialog::FaciesConsistencyDialog(QWidget *parent) : PaleoDialog(
   PaleoTheme::styleMutedCaption(m_path);
   layout->addWidget(m_path);
   setAcceptButton(QString());
-  setRejectButton(tr("关闭"));
+  auto *closeBtn = setRejectButton(tr("关闭"));
+  // 保留原「关闭」语义：close() 配合 WA_DeleteOnClose 销毁实例，而非仅 reject 隐藏。
+  closeBtn->disconnect(this);
+  connect(closeBtn, &QPushButton::clicked, this, &QWidget::close);
   connect(m_wells, &QTableWidget::cellDoubleClicked, this, [this](int row) {
     const auto rows = m_report.value("rows").toList();
     if (row < 0 || row >= rows.size())

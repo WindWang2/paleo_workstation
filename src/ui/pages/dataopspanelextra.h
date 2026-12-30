@@ -14,6 +14,7 @@
 #include <QDateTime>
 #include "../common/layouthelpers.h"
 #include "../paleodialog.h"
+#include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QHash>
@@ -585,10 +586,15 @@ public:
     m_note->setObjectName(QStringLiteral("entityCreateNote"));
     PaleoTheme::styleMutedCaption(m_note);
     lay->addWidget(m_note);
-    auto *okBtn = setAcceptButton(tr("创建"));
-    okBtn->disconnect(this);
-    setRejectButton(tr("取消"));
-    connect(okBtn, &QPushButton::clicked, this, [this] {
+    // 既有测试经 findChild<QDialogButtonBox *>() 点击 Ok，保留按钮盒并托管到底座页脚。
+    setAcceptButton(QString());
+    setRejectButton(QString());
+    // 隐藏的底座按钮不得再充当默认按钮，避免回车绕过按钮盒上的校验槽。
+    if (auto *hiddenAccept = acceptButton()) { hiddenAccept->setDefault(false); hiddenAccept->setAutoDefault(false); }
+    if (auto *hiddenReject = rejectButton()) { hiddenReject->setDefault(false); hiddenReject->setAutoDefault(false); }
+    auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    addFooterWidget(box);
+    connect(box, &QDialogButtonBox::accepted, this, [this] {
       QPointF point;
       QString error;
       if (!m_coordinates->targetPoint(&point, &error))
@@ -598,6 +604,7 @@ public:
       }
       accept();
     });
+    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(m_type, &QComboBox::currentIndexChanged, this, [this] {
       // 井与计划井都有井口坐标；计划井是虚拟部署实体，
       // 绝不进入单因素/编图/剖面计算输入（方向 34 隔离红线）。
@@ -705,10 +712,15 @@ public:
     m_err->hide();
     PaleoTheme::styleTextRole(m_err, PaleoTheme::TextRole::Error);
     lay->addWidget(m_err);
-    auto *okBtn = setAcceptButton(tr("保存"));
-    okBtn->disconnect(this);
-    setRejectButton(tr("取消"));
-    connect(okBtn, &QPushButton::clicked, this, [this] {
+    // 既有测试经 findChild<QDialogButtonBox *>() 点击 Ok，保留按钮盒并托管到底座页脚。
+    setAcceptButton(QString());
+    setRejectButton(QString());
+    // 隐藏的底座按钮不得再充当默认按钮，避免回车绕过按钮盒上的校验槽。
+    if (auto *hiddenAccept = acceptButton()) { hiddenAccept->setDefault(false); hiddenAccept->setAutoDefault(false); }
+    if (auto *hiddenReject = rejectButton()) { hiddenReject->setDefault(false); hiddenReject->setAutoDefault(false); }
+    auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    addFooterWidget(box);
+    connect(box, &QDialogButtonBox::accepted, this, [this] {
       // D4.1 校验：非空 + 非法字符（路径段规则同 catalog isSafePathSegment 语义）。
       const QString n = m_name->text().trimmed();
       if (n.isEmpty())
@@ -733,6 +745,7 @@ public:
       }
       accept();
     });
+    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
   }
   void setStorageContext(QgisProjectService *project = nullptr)
   {

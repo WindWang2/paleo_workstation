@@ -220,7 +220,7 @@ void DataListPanel::renderAssetPage()
     if (!resolved.isEmpty())
     {
       auto *names = new QLabel(resolved.join(QStringLiteral("、")), browse);
-      PaleoTheme::styleTextRole(names, PaleoTheme::TextRole::Primary);
+      PaleoTheme::styleTextRole(names, PaleoTheme::TextRole::Normal);
       bl->addWidget(names);
     }
 

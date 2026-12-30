@@ -139,8 +139,10 @@ EntityPanel::EntityPanel(QWidget *parent)
     PaleoTheme::styleMutedCaption(lbl);
     auto *val = new QLabel(QStringLiteral("—"), sec->container());
     val->setObjectName(QLatin1String(valName));
-    val->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-    PaleoTheme::styleTextRole(val, PaleoTheme::TextRole::Primary);
+    QFont valFont = PaleoTheme::bodyFont(PaleoTheme::kLabelPt);
+    valFont.setWeight(QFont::Medium); // 原样式 font-weight: 500
+    val->setFont(valFont);
+    PaleoTheme::styleTextRole(val, PaleoTheme::TextRole::Normal);
     val->setTextInteractionFlags(Qt::TextSelectableByMouse);
     // 内容永不下推面板宽度：值标签可压到 0（Ignored），长文本在面板现有
     // 宽度内换行/裁切，而不是把「数据属性」dock 撑宽。
@@ -209,7 +211,7 @@ EntityPanel::EntityPanel(QWidget *parent)
   detailsText->setObjectName(QStringLiteral("propDetailsText"));
   detailsText->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
   detailsText->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  PaleoTheme::styleTextRole(detailsText, PaleoTheme::TextRole::Primary);
+  PaleoTheme::styleTextRole(detailsText, PaleoTheme::TextRole::Normal);
   detailsText->setWordWrap(true);
   dl->addWidget(detailsText);
   sl->addWidget(secDetails);
@@ -411,7 +413,7 @@ void EntityPanel::buildD4Ui()
       statsLabel->setObjectName(QStringLiteral("propStatsText"));
       statsLabel->setWordWrap(true);
       statsLabel->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-      PaleoTheme::styleTextRole(statsLabel, PaleoTheme::TextRole::Primary);
+      PaleoTheme::styleTextRole(statsLabel, PaleoTheme::TextRole::Normal);
       secStats->containerLayout()->addWidget(statsLabel);
       sl->addWidget(secStats);
     }

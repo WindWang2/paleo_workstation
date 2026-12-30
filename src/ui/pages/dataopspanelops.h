@@ -16,6 +16,7 @@
 #include <QHeaderView>
 #include <QComboBox>
 #include "../paleodialog.h"
+#include <QDialogButtonBox>
 #include "../paleofiledialog.h"
 #include <QFormLayout>
 #include <QGuiApplication>
@@ -197,8 +198,16 @@ public:
     m_note->setWordWrap(true);
     PaleoTheme::styleMutedCaption(m_note);
     lay->addWidget(m_note);
-    setAcceptButton(tr("应用"));
-    setRejectButton(tr("取消"));
+    // 既有测试经 findChild<QDialogButtonBox *>() 确认批量改类型，保留按钮盒并托管到底座页脚。
+    setAcceptButton(QString());
+    setRejectButton(QString());
+    // 隐藏的底座按钮不得再充当默认按钮，避免回车绕过按钮盒上的校验槽。
+    if (auto *hiddenAccept = acceptButton()) { hiddenAccept->setDefault(false); hiddenAccept->setAutoDefault(false); }
+    if (auto *hiddenReject = rejectButton()) { hiddenReject->setDefault(false); hiddenReject->setAutoDefault(false); }
+    auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    addFooterWidget(box);
+    connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
   }
   void setNote(const QString &n) { m_note->setText(n); }
   QString chosenType() const { return m_combo->currentData().toString(); }

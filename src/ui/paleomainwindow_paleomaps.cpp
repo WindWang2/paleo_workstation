@@ -23,7 +23,6 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include "common/layouthelpers.h"
-#include "paleodialog.h"
 #include <QDialogButtonBox>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -249,8 +248,18 @@ bool showPaleomapImportSettingsDialog(QWidget *parent, const QString &preferredH
                   "微相优先匹配工程分类，再匹配内置模板；不能确定归属时保留原图并提示。"
                   "三级相副本另存为 GeoPackage，原始数据不改。未配准图片和 PDF 作为参考图管理。"), &dialog);
   hint->setWordWrap(true); hint->setTextFormat(Qt::PlainText); layout->addWidget(hint);
-  dialog.setAcceptButton(QObject::tr("开始导入"));
-  dialog.setRejectButton(QObject::tr("取消"));
+  // 既有测试经 findChild<QDialogButtonBox *>() 点击 Ok，保留按钮盒并托管到底座页脚。
+  dialog.setAcceptButton(QString());
+  dialog.setRejectButton(QString());
+  // 隐藏的底座按钮不得再充当默认按钮，避免回车绕过按钮盒。
+  if (auto *hiddenAccept = dialog.acceptButton()) { hiddenAccept->setDefault(false); hiddenAccept->setAutoDefault(false); }
+  if (auto *hiddenReject = dialog.rejectButton()) { hiddenReject->setDefault(false); hiddenReject->setAutoDefault(false); }
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+  buttons->button(QDialogButtonBox::Ok)->setText(QObject::tr("开始导入"));
+  buttons->button(QDialogButtonBox::Cancel)->setText(QObject::tr("取消"));
+  dialog.addFooterWidget(buttons);
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   if (dialog.exec() != QDialog::Accepted) return false;
   request->normalizeFacies = normalize->isChecked();
   request->microfaciesField = microField->text().trimmed();

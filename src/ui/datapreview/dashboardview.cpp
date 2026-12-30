@@ -104,6 +104,7 @@ QWidget *DashboardView::createContextToolWidget(QWidget *parent) {
     if (self && self->m_hooks.onSurveyMapRequested)
       self->m_hooks.onSurveyMapRequested();
   });
+  paleo::ui::compactButton(btn);
   lay->addWidget(btn);
   return host;
 }

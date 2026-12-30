@@ -9,6 +9,7 @@
 #include "../notifications/paleonotify.h"
 #include "../paleoemptystate.h"
 #include "../paleoicons.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 
 #include <QAction>
@@ -202,33 +203,23 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
   }
 
   // ---- 底部动作行 ----
-  {
-    auto *row = new QWidget( this );
-    auto *rowLay = new QHBoxLayout( row );
-    rowLay->setContentsMargins( 0, 0, 0, 0 );
-    rowLay->setSpacing(PaleoTheme::tokens().spacingSm);
-
-    m_attrTableBtn = new QPushButton( QObject::tr( "属性表" ), row );
-    m_attrTableBtn->setObjectName( QStringLiteral( "tocAttrTableBtn" ) );
-    m_attrTableBtn->setEnabled( false );
-    m_attrTableBtn->setToolTip( QObject::tr( "未选中矢量图层，不能打开属性表" ) );
-    connect( m_attrTableBtn, &QPushButton::clicked, this, [this] {
-      if ( auto *vl = qobject_cast<QgsVectorLayer *>( currentLayer() ) )
-        emit attributeTableRequested( vl ); // D7.3
-    } );
-    rowLay->addWidget( m_attrTableBtn );
-
-    m_removeBtn = new QPushButton( QObject::tr( "移除图层" ), row );
-    m_removeBtn->setObjectName( QStringLiteral( "tocRemoveBtn" ) );
-    m_removeBtn->setEnabled( false );
-    m_removeBtn->setToolTip( QObject::tr( "仅从预览移除，不动数据目录" ) );
-    connect( m_removeBtn, &QPushButton::clicked, this, [this] {
-      if ( QgsMapLayer *l = currentLayer() )
-        emit layerRemoveRequested( l ); // D4.6
-    } );
-    rowLay->addWidget( m_removeBtn );
-    lay->addWidget( row );
-  }
+  m_attrTableBtn = new QPushButton( QObject::tr( "属性表" ), this );
+  m_attrTableBtn->setObjectName( QStringLiteral( "tocAttrTableBtn" ) );
+  m_attrTableBtn->setEnabled( false );
+  m_attrTableBtn->setToolTip( QObject::tr( "未选中矢量图层，不能打开属性表" ) );
+  connect( m_attrTableBtn, &QPushButton::clicked, this, [this] {
+    if ( auto *vl = qobject_cast<QgsVectorLayer *>( currentLayer() ) )
+      emit attributeTableRequested( vl ); // D7.3
+  } );
+  m_removeBtn = new QPushButton( QObject::tr( "移除图层" ), this );
+  m_removeBtn->setObjectName( QStringLiteral( "tocRemoveBtn" ) );
+  m_removeBtn->setEnabled( false );
+  m_removeBtn->setToolTip( QObject::tr( "仅从预览移除，不动数据目录" ) );
+  connect( m_removeBtn, &QPushButton::clicked, this, [this] {
+    if ( QgsMapLayer *l = currentLayer() )
+      emit layerRemoveRequested( l ); // D4.6
+  } );
+  lay->addLayout( paleo::ui::makeCompactActionRow( { m_attrTableBtn, m_removeBtn }, Qt::AlignLeft, false ) );
 
   // ---- 图例（D2.4）----
   m_legendBox = new QWidget( this );

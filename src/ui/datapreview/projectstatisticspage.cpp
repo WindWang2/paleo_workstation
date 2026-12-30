@@ -161,12 +161,7 @@ ProjectStatisticsPage::ProjectStatisticsPage(CatalogQuery catalog, PreviewDocSer
   outer->addWidget(m_scroll);
   auto *body = new QWidget(m_scroll);
   body->setObjectName("dashboardBody");
-  PaleoTheme::applyThemedStyleSheet(body,
-                                    []
-                                    {
-                                      return QStringLiteral("QWidget#dashboardBody { background: %1; }")
-                                          .arg(PaleoTheme::tokens().surfaceAlt.name());
-                                    });
+  PaleoTheme::styleSurfaceContainer(body, PaleoTheme::SurfaceRole::SurfaceAlt);
   m_content = new QVBoxLayout(body);
   m_content->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingMd);
   m_content->setSpacing(t.spacingMd);

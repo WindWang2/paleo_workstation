@@ -75,20 +75,20 @@ void setMonoCell(QTableWidgetItem *item, const QString &text) {
 } // namespace
 
 VdbBatchProgressDialog::VdbBatchProgressDialog(VdbDirection direction, QWidget *parent)
-    : QDialog(parent, Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
-                          Qt::WindowMinMaxButtonsHint | Qt::WindowCloseButtonHint),
+    : PaleoDialog(parent),
       m_direction(direction) {
+  setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
+                 Qt::WindowMinMaxButtonsHint | Qt::WindowCloseButtonHint);
   setObjectName(direction == VdbDirection::Download ? QStringLiteral("vdbBatchDownloadDialog")
                                                     : QStringLiteral("vdbBatchUploadDialog"));
-  setWindowTitle(direction == VdbDirection::Download ? tr("批量下载进度") : tr("批量上传进度"));
+  setHeaderTitle(direction == VdbDirection::Download ? tr("批量下载进度") : tr("批量上传进度"));
+  setModeBadge(tr("进行中"), NoticeKind::Info);
   setModal(false);
   setSizeGripEnabled(true);
-  paleo::ui::resizeWithinScreen(this, 960, 540);
+  setPreferredSize(960, 540);
 
   const auto &tokens = PaleoTheme::tokens();
-  auto *root = new QVBoxLayout(this);
-  root->setContentsMargins(tokens.spacingMd, tokens.spacingMd, tokens.spacingMd, tokens.spacingMd);
-  root->setSpacing(tokens.spacingSm);
+  auto *root = contentLayout();
 
   auto *header = new QHBoxLayout;
   header->setSpacing(tokens.spacingSm);
@@ -136,18 +136,14 @@ VdbBatchProgressDialog::VdbBatchProgressDialog(VdbDirection direction, QWidget *
   setupTableHeaders();
   root->addWidget(m_table, 1);
 
-  auto *footer = new QHBoxLayout;
-  footer->setSpacing(tokens.spacingSm);
   m_hintLabel = new QLabel(tr("关闭窗口不会中断后台传输"), this);
   m_hintLabel->setObjectName(QStringLiteral("vdbBatchHint"));
   PaleoTheme::styleMutedCaption(m_hintLabel);
-  m_actionButton = new QPushButton(tr("取消"), this);
+  addFooterLeadingWidget(m_hintLabel);
+  setAcceptButton(QString());
+  m_actionButton = setRejectButton(tr("取消"));
   m_actionButton->setObjectName(QStringLiteral("vdbBatchActionButton"));
-  m_actionButton->setAutoDefault(false);
-  m_actionButton->setDefault(false);
-  footer->addWidget(m_hintLabel, 1);
-  footer->addWidget(m_actionButton);
-  root->addLayout(footer);
+  disconnect(m_actionButton, &QPushButton::clicked, this, &QDialog::reject);
 
   connect(m_actionButton, &QPushButton::clicked, this, [this] {
     if (m_finished) {
@@ -396,6 +392,8 @@ void VdbBatchProgressDialog::updateTable(const VdbBatchProgressSnapshot &snapsho
 
 void VdbBatchProgressDialog::updateFooter(const VdbBatchProgressSnapshot &snapshot) {
   if (snapshot.finished) {
+    setModeBadge(snapshot.cancelled ? tr("已取消") : tr("已完成"),
+                 snapshot.cancelled ? NoticeKind::Warning : NoticeKind::Success);
     m_hintLabel->setText(tr("全部条目已结束"));
     m_actionButton->setEnabled(true);
     m_actionButton->setText(tr("确定"));

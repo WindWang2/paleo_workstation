@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 
-#include <QDialog>
+#include "../paleodialog.h"
 #include <QStringList>
 #include <QVector>
 
@@ -17,7 +17,7 @@ namespace paleo::vdb {
 
 // 工程选择对话框（设计 §5.4-3）：按井分组列出当前工程可上传的数据。缺必填来源的条目置灰，原因写在
 // “说明”列里；整口井全选时跳过置灰的条目。纯视图：名单由接线层从编排取来推进来，勾上的读出去。
-class VdbProjectPicker : public QDialog {
+class VdbProjectPicker : public PaleoDialog {
   Q_OBJECT
 public:
   explicit VdbProjectPicker(QWidget *parent = nullptr);

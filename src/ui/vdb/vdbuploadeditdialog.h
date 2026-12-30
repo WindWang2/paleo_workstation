@@ -3,7 +3,7 @@
 
 #include "../../workflow/vdbexchangeworkflow.h"
 
-#include <QDialog>
+#include "../paleodialog.h"
 #include <QStringList>
 #include <QVector>
 
@@ -17,7 +17,7 @@ namespace paleo::vdb {
 
 // 上传清单行编辑 / 批量编辑对话框（视频 3 对齐）：
 // 单条模式支持数据名称、对象类型、对象、工区、资源描述及 VDB_3 井筒/层底/级别；批量模式省略数据名称，只应用改动项。
-class VdbUploadEditDialog : public QDialog {
+class VdbUploadEditDialog : public PaleoDialog {
   Q_OBJECT
 public:
   explicit VdbUploadEditDialog(QWidget *parent = nullptr);

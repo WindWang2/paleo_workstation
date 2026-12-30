@@ -1,5 +1,6 @@
 // 层：视图
 #include "vdbexchangedialog.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 
 #include <QEvent>
@@ -17,22 +18,25 @@ namespace paleo::vdb {
 
 VdbExchangeDialog::VdbExchangeDialog(QWidget *page, const QString &title, bool showRecordsButton,
                                      QWidget *parent)
-    : QDialog(parent, Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
-                          Qt::WindowMinMaxButtonsHint | Qt::WindowCloseButtonHint),
+    : PaleoDialog(parent),
       m_page(page) {
-  setWindowTitle(title);
+  setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
+                 Qt::WindowMinMaxButtonsHint | Qt::WindowCloseButtonHint);
+  setHeaderTitle(title);
   setModal(false);
   setSizeGripEnabled(true);
+  setAcceptButton(QString());
+  setRejectButton(tr("关闭"));
 
   const auto &tokens = PaleoTheme::tokens();
-  auto *outer = new QVBoxLayout(this);
+  auto *outer = contentLayout();
   outer->setContentsMargins(0, 0, 0, 0);
   outer->setSpacing(0);
 
   auto *bar = new QWidget(this);
   bar->setObjectName(QStringLiteral("vdbConnectionBar"));
   auto *barLayout = new QHBoxLayout(bar);
-  barLayout->setContentsMargins(tokens.spacingMd, tokens.spacingMd, tokens.spacingMd, tokens.spacingSm);
+  barLayout->setContentsMargins(tokens.spacingMd, tokens.spacingSm, tokens.spacingMd, tokens.spacingSm);
   barLayout->setSpacing(tokens.spacingSm);
 
   m_connection = new QLabel(bar);
@@ -61,10 +65,7 @@ VdbExchangeDialog::VdbExchangeDialog(QWidget *page, const QString &title, bool s
 
   outer->addWidget(bar);
 
-  auto *divider = new QFrame(this);
-  divider->setFrameShape(QFrame::HLine);
-  divider->setFrameShadow(QFrame::Plain);
-  outer->addWidget(divider);
+  outer->addWidget(paleo::ui::createDivider(this));
 
   m_scroll = new QScrollArea(this);
   m_scroll->setWidgetResizable(true);

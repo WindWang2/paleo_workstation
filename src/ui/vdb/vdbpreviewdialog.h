@@ -3,7 +3,7 @@
 
 #include "../../domain/vdbtypes.h"
 
-#include <QDialog>
+#include "../paleodialog.h"
 #include <QString>
 #include <QVector>
 
@@ -14,7 +14,7 @@ class QPlainTextEdit;
 namespace paleo::vdb {
 
 // 本地文件预览对话框（视频 3 对齐）：支持单条及多条预览，顶部失败提示条 + 左侧文件列表 + 右侧等宽内容。
-class VdbPreviewDialog : public QDialog {
+class VdbPreviewDialog : public PaleoDialog {
   Q_OBJECT
 public:
   explicit VdbPreviewDialog(QWidget *parent = nullptr);

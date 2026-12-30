@@ -22,22 +22,17 @@ bool selectable(const QTreeWidgetItem *item) { return item->flags() & Qt::ItemIs
 
 } // namespace
 
-VdbProjectPicker::VdbProjectPicker(QWidget *parent) : QDialog(parent) {
+VdbProjectPicker::VdbProjectPicker(QWidget *parent) : PaleoDialog(parent) {
   setObjectName(QStringLiteral("vdbProjectPicker"));
-  setWindowTitle(tr("从项目添加"));
-  const auto &tokens = PaleoTheme::tokens();
-  auto *layout = new QVBoxLayout(this);
-  layout->setContentsMargins(tokens.spacingMd, tokens.spacingMd, tokens.spacingMd, tokens.spacingMd);
-  layout->setSpacing(tokens.spacingSm);
+  setHeaderTitle(tr("从项目添加"));
+  setPreferredSize(620, 480);
+  auto *layout = contentLayout();
 
   m_note = new QLabel(this);
   m_note->setObjectName(QStringLiteral("vdbPickerNote"));
   m_note->setWordWrap(true);
   m_note->hide();
-  PaleoTheme::applyThemedStyleSheet(m_note, [] {
-    return PaleoTheme::metricStyleSheet(QStringLiteral("QLabel { color: %1; }"))
-        .arg(PaleoTheme::tokens().errorText.name().toUpper());
-  });
+  PaleoTheme::styleTextRole(m_note, PaleoTheme::TextRole::Error);
   layout->addWidget(m_note);
 
   m_search = new QLineEdit(this);
@@ -55,27 +50,17 @@ VdbProjectPicker::VdbProjectPicker(QWidget *parent) : QDialog(parent) {
   m_tree->setColumnWidth(1, 320);
   layout->addWidget(m_tree, 1);
 
-  auto *buttons = new QHBoxLayout;
-  buttons->setSpacing(tokens.spacingSm);
-  buttons->addStretch(1);
-  auto *cancel = new QPushButton(tr("取消"), this);
-  cancel->setAutoDefault(false);
-  cancel->setDefault(false);
-  m_accept = new QPushButton(tr("添加"), this);
+  setRejectButton(tr("取消"));
+  m_accept = setAcceptButton(tr("添加"));
   m_accept->setObjectName(QStringLiteral("vdbPickerAccept"));
-  vdbMarkPrimaryButton(m_accept);
-  buttons->addWidget(cancel);
-  buttons->addWidget(m_accept);
-  layout->addLayout(buttons);
+  disconnect(m_accept, &QPushButton::clicked, this, &QDialog::accept);
 
   connect(m_tree, &QTreeWidget::itemChanged, this, &VdbProjectPicker::syncChecks);
   connect(m_search, &QLineEdit::textChanged, this, &VdbProjectPicker::filter);
-  connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
   connect(m_accept, &QPushButton::clicked, this, [this] {
     emit picked(chosen());
     accept();
   });
-  resize(620, 480);
 }
 
 void VdbProjectPicker::setUploadable(const QVector<VdbExchangeWorkflow::Uploadable> &uploadable,

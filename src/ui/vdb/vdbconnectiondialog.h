@@ -1,6 +1,6 @@
 // 层：视图
 #pragma once
-#include <QDialog>
+#include "../paleodialog.h"
 #include "../../domain/vdbtypes.h"
 namespace paleo::vdb { class VdbExchangeWorkflow; }
 class QCheckBox;
@@ -10,7 +10,7 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 class QSpinBox;
-class VdbConnectionDialog : public QDialog {
+class VdbConnectionDialog : public PaleoDialog {
   Q_OBJECT
 public:
   VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings &settings, QWidget *parent = nullptr);

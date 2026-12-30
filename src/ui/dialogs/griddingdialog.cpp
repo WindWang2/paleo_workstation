@@ -4,8 +4,8 @@
 
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDialog>
-#include <QDialogButtonBox>
+#include "../common/layouthelpers.h"
+#include "../paleodialog.h"
 #include <QDoubleSpinBox>
 #include <QFile>
 #include <QSaveFile>
@@ -65,10 +65,10 @@ namespace PaleoGriddingDialog
 
 bool prompt(QWidget *parent, const RequestContext &ctx, Request *out)
 {
-  QDialog dlg(parent);
+  PaleoDialog dlg(parent);
   dlg.setObjectName(QStringLiteral("griddingDialog"));
-  dlg.setWindowTitle(QObject::tr("网格化 %1（最小曲率）").arg(ctx.horizonName));
-  dlg.setModal(true);
+  dlg.setHeaderTitle(QObject::tr("网格化 %1（最小曲率）").arg(ctx.horizonName));
+  dlg.setModeBadge(QObject::tr("参数"), PaleoDialog::NoticeKind::Info);
 
   auto *cellSpin = new QDoubleSpinBox(&dlg);
   cellSpin->setObjectName(QStringLiteral("griddingCellSizeSpin"));
@@ -150,16 +150,10 @@ bool prompt(QWidget *parent, const RequestContext &ctx, Request *out)
   form->addRow(QObject::tr("CV 折数"), cvPointsSpin);
   form->addRow(QObject::tr("输出规模"), dimsLabel);
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
-                                       Qt::Horizontal, &dlg);
-  buttons->button(QDialogButtonBox::Ok)->setObjectName(QStringLiteral("griddingOkButton"));
-  QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-  QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-
-  auto *lay = new QVBoxLayout(&dlg);
-  lay->addLayout(form);
-  lay->addWidget(buttons);
-  dlg.setLayout(lay);
+  paleo::ui::configureFormLayout(form);
+  dlg.contentLayout()->addLayout(form);
+  dlg.setAcceptButton(QObject::tr("确定"))->setObjectName(QStringLiteral("griddingOkButton"));
+  dlg.setRejectButton(QObject::tr("取消"));
   updateDims();
 
   if (dlg.exec() != QDialog::Accepted)
@@ -200,10 +194,10 @@ bool promptIsopach(QWidget *parent, const QVector<QPair<QString, QString>> &cand
                              QObject::tr("需要至少两个已声明的栅格图层（顶/底结构面）。"));
     return false;
   }
-  QDialog dlg(parent);
+  PaleoDialog dlg(parent);
   dlg.setObjectName(QStringLiteral("isopachDialog"));
-  dlg.setWindowTitle(QObject::tr("等厚 / 体积（面运算）"));
-  dlg.setModal(true);
+  dlg.setHeaderTitle(QObject::tr("等厚 / 体积（面运算）"));
+  dlg.setModeBadge(QObject::tr("参数"), PaleoDialog::NoticeKind::Info);
 
   auto *topCombo = new QComboBox(&dlg);
   topCombo->setObjectName(QStringLiteral("isopachTopCombo"));
@@ -235,14 +229,10 @@ bool promptIsopach(QWidget *parent, const QVector<QPair<QString, QString>> &cand
   form->addRow(QObject::tr("z 方向约定"), zConvCombo);
   form->addRow(QString(), writeCheck);
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
-                                       Qt::Horizontal, &dlg);
-  QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-  QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-  auto *lay = new QVBoxLayout(&dlg);
-  lay->addLayout(form);
-  lay->addWidget(buttons);
-  dlg.setLayout(lay);
+  paleo::ui::configureFormLayout(form);
+  dlg.contentLayout()->addLayout(form);
+  dlg.setAcceptButton(QObject::tr("确定"));
+  dlg.setRejectButton(QObject::tr("取消"));
 
   if (dlg.exec() != QDialog::Accepted)
     return false;
@@ -264,11 +254,10 @@ bool promptIsopach(QWidget *parent, const QVector<QPair<QString, QString>> &cand
 QString showVolumeReport(QWidget *parent, const QString &title,
                          const QVector<QPair<QString, QString>> &metrics, const QString &csv)
 {
-  QDialog dlg(parent);
+  PaleoDialog dlg(parent);
   dlg.setObjectName(QStringLiteral("volumeReportDialog"));
-  dlg.setWindowTitle(title);
-  dlg.setModal(true);
-  paleo::ui::resizeWithinScreen(&dlg, 420, 360);
+  dlg.setHeaderTitle(title);
+  dlg.setModeBadge(QObject::tr("只读"), PaleoDialog::NoticeKind::Neutral);
 
   auto *text = new QPlainTextEdit(&dlg);
   text->setObjectName(QStringLiteral("volumeReportText"));
@@ -278,11 +267,14 @@ QString showVolumeReport(QWidget *parent, const QString &title,
     body += QStringLiteral("%1：%2\n").arg(m.first, m.second);
   text->setPlainText(body);
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, Qt::Horizontal, &dlg);
-  auto *exportBtn = buttons->addButton(QObject::tr("导出 CSV…"), QDialogButtonBox::ActionRole);
+  auto *exportBtn = new QPushButton(QObject::tr("导出 CSV…"), &dlg);
   exportBtn->setObjectName(QStringLiteral("volumeReportExportButton"));
+  paleo::ui::compactButton(exportBtn);
+  dlg.addFooterLeadingWidget(exportBtn);
+  dlg.setAcceptButton(QString());
+  dlg.setRejectButton(QObject::tr("关闭"));
+  dlg.setPreferredSize(460, 380);
   QString exported;
-  QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::close);
   QObject::connect(exportBtn, &QPushButton::clicked, &dlg, [&]()
   {
     const QString path = PaleoFileDialog::getSaveFileName(
@@ -302,10 +294,7 @@ QString showVolumeReport(QWidget *parent, const QString &title,
     exported = path;
   });
 
-  auto *lay = new QVBoxLayout(&dlg);
-  lay->addWidget(text);
-  lay->addWidget(buttons);
-  dlg.setLayout(lay);
+  dlg.contentLayout()->addWidget(text, 1);
   dlg.exec();
   return exported;
 }

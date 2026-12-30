@@ -1,11 +1,11 @@
 // 层：视图
 #include "provisionalregistrationdialog.h"
 
+#include "../common/layouthelpers.h"
+#include "../paleodialog.h"
 #include "../paleotheme.h"
 #include "services/previewdoc.h"
 
-#include <QDialog>
-#include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QLabel>
@@ -23,10 +23,13 @@ bool PaleoProvisionalRegistration::prompt(QWidget *parent, PreviewDocService *do
     if (error) *error = QObject::tr("读不出坐标范围：%1").arg(boundsError);
     return false;
   }
-  QDialog dialog(parent);
+  PaleoDialog dialog(parent);
   dialog.setObjectName(QStringLiteral("provisionalRegistrationDialog"));
-  dialog.setWindowTitle(QObject::tr("临时配准（手工仿射）"));
-  auto *form = new QFormLayout(&dialog);
+  dialog.setHeaderTitle(QObject::tr("临时配准（手工仿射）"));
+  dialog.setModeBadge(QObject::tr("参数"), PaleoDialog::NoticeKind::Info);
+  auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
+  dialog.contentLayout()->addLayout(form);
   auto *source = new QLabel(
       QObject::tr("源坐标范围：X %1–%2 · Y %3–%4")
           .arg(QString::number(sourceBounds[0], 'f', 2), QString::number(sourceBounds[2], 'f', 2),
@@ -95,11 +98,8 @@ bool PaleoProvisionalRegistration::prompt(QWidget *parent, PreviewDocService *do
   for (auto *spin : {tx, ty, sx, sy, rotation})
     QObject::connect(spin, qOverload<double>(&QDoubleSpinBox::valueChanged), destination, refresh);
   refresh();
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-  buttons->button(QDialogButtonBox::Ok)->setText(QObject::tr("登记为临时配准"));
-  form->addRow(buttons);
-  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  dialog.setAcceptButton(QObject::tr("登记为临时配准"));
+  dialog.setRejectButton(QObject::tr("取消"));
   if (dialog.exec() != QDialog::Accepted) return false;
   if (parameters)
     *parameters = {{QStringLiteral("tx"), tx->value()}, {QStringLiteral("ty"), ty->value()},

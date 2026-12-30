@@ -664,7 +664,7 @@ target_sources(paleo_algo_facies_obj PRIVATE
 # P2j：mapping UI 源已迁 paleo_ui_mapping
 
 # tst_faciesmapping_algorithms 已并入 paleo-tests.cmake 的 #980 第四十六批 runner。
-add_paleo_test(tst_faciesmapping_workflow LIBS paleo_workflow MODULE workflow)  # 真实栈（tst_factorworkflow 模式）：草稿相图 catalog 版本/SHA/organizer
+add_paleo_test(tst_faciesmapping_workflow LIBS paleo_workflow Qt6::Widgets MODULE workflow)  # 真实栈（tst_factorworkflow 模式）：草稿相图 catalog 版本/SHA/organizer
 add_paleo_test(tst_faciesmapping_attach LIBS paleo_app paleo_io paleo_linkage paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_mapping paleo_ui_shell paleo_workflow_mapping MODULE app)  # 伞式（app 面全栈）：#1084 井相柱装配 + #1085 同步/startJob/jobCompleted
 
 # ==== merged from cmake/extra-petrophys.cmake ====

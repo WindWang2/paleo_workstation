@@ -704,7 +704,7 @@ target_sources(paleo_io_obj PRIVATE
 # P4c：源已迁出 paleo_ui
 # extra-evolution.cmake 的 include 点在 add_paleo_test 定义之后（根
 # CMakeLists 模块表区），测试可直接注册。
-add_paleo_test(tst_evolution_workflow LIBS paleo_workflow paleo_io MODULE workflow)
+add_paleo_test(tst_evolution_workflow LIBS paleo_workflow paleo_io Qt6::Widgets MODULE workflow)
 add_paleo_test(tst_evolutionplayer LIBS paleo_domain paleo_linkage paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme MODULE domain)
 
 # ==== merged from cmake/extra-faultinterp.cmake ====
@@ -858,12 +858,12 @@ target_link_libraries(paleo_qgis_map_obj PRIVATE paleo_domain)
 # 六个 facies/evidence 纯 domain 测试已并入 #980 第十批 tst_domain_batch，保留 ctest 逻辑名不变。
 
 
-add_paleo_test(tst_composeattribution LIBS paleo_workflow MODULE workflow)  # G03/G10a：图斑级冻结输入归因重放 + 融合/转面回执
-add_paleo_test(tst_impactrecompute LIBS paleo_workflow MODULE workflow)  # G05/G09：空间影响分析 + 受控重算闭环
+add_paleo_test(tst_composeattribution LIBS paleo_workflow Qt6::Widgets MODULE workflow)  # G03/G10a：图斑级冻结输入归因重放 + 融合/转面回执
+add_paleo_test(tst_impactrecompute LIBS paleo_workflow Qt6::Widgets MODULE workflow)  # G05/G09：空间影响分析 + 受控重算闭环
 add_paleo_test(tst_workbench_impactoutcome LIBS paleo_ui_mapping MODULE ui_mapping)  # #740：后台影响/对比终态文案
 set_tests_properties(tst_workbench_impactoutcome PROPERTIES TIMEOUT 30)
 # tst_evidenceindex（G08/G12 证据反向索引）已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
-add_paleo_test(tst_mappingconstraintimportjob LIBS paleo_workflow MODULE workflow)  # #978 批 2：约束导入作业组件窄依赖契约
+add_paleo_test(tst_mappingconstraintimportjob LIBS paleo_workflow Qt6::Widgets MODULE workflow)  # #978 批 2：约束导入作业组件窄依赖契约
 # #980 第二十六批：5 个 MappingWorkbench 已抽离组件契约 QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 5 份
 # paleo_workflow 静态闭包。合并资格已审计：测试类名唯一；helper 均在
@@ -913,13 +913,13 @@ add_paleo_test_batch(tst_mapping_components_batch
     tests/workflow/tst_mappingpredictionstate.cpp)
 target_compile_definitions(tst_mapping_components_batch PRIVATE
   PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-add_paleo_test(tst_evidencee2e LIBS paleo_workflow MODULE workflow)  # G14/G11：端到端场景 + 点击路径有界性与 BASELINE
+add_paleo_test(tst_evidencee2e LIBS paleo_workflow Qt6::Widgets MODULE workflow)  # G14/G11：端到端场景 + 点击路径有界性与 BASELINE
 
 add_paleo_test(tst_evidenceselection LIBS paleo_linkage paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme paleo_workflow_mapping
   SOURCES tests/linkage/tst_evidenceselection.cpp
   MODULE linkage
 )
-add_paleo_test(tst_evidencesourcevalidation LIBS paleo_workflow
+add_paleo_test(tst_evidencesourcevalidation LIBS paleo_workflow Qt6::Widgets
   SOURCES tests/workflow/tst_evidencesourcevalidation.cpp
   MODULE workflow
 )
@@ -1038,7 +1038,7 @@ target_sources(paleo_ui_shell_obj PRIVATE
 # 编辑器一次绑定（#1015）、失败分支一致性（#1017）、复制身份映射（#990）。
 # 真实 GPKG + 生产 session starter + ClosureEditStack + 计数 oracle。
 #（Paleo::paleo_data_service 同 tst_workflows：workflow 头面所需的链接集。）
-add_paleo_test(tst_p5_edit_lifecycle LIBS paleo_workflow MODULE workflow)
+add_paleo_test(tst_p5_edit_lifecycle LIBS paleo_workflow Qt6::Widgets MODULE workflow)
 set_tests_properties(tst_p5_edit_lifecycle PROPERTIES TIMEOUT 600)
 
 # ==== merged from cmake/extra-ui-cmdregistry.cmake ====

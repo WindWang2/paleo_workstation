@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <memory>
 #include "../src/qgis/onlinebasemap.h"
+#include "../src/qgis/onlinebasemap_canvas.h"
 #include <qgsapplication.h>
 #include <qgscoordinatereferencesystem.h>
 #include <qgsdatasourceuri.h>

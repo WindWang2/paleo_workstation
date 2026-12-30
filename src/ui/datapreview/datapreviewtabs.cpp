@@ -598,6 +598,7 @@ QWidget *DataPreviewTabs::failureState(const QString &assetId, const QString &re
   btn->setObjectName(QStringLiteral("retryBtn"));
   connect(btn, &QPushButton::clicked, box,
           [this, assetId] { rebuildAssetTab(assetId); });
+  paleo::ui::compactButton(btn);
   l->addWidget(btn, 0, Qt::AlignHCenter);
   l->addStretch(1);
   return box;

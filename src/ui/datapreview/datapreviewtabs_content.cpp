@@ -137,6 +137,7 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
         if (!picked.isEmpty())
           relocateMissingSourceWith(assetId, versionId, picked);
       });
+      paleo::ui::compactButton(btn);
       lay->addWidget(btn, 0, Qt::AlignHCenter);
     }
     return host;

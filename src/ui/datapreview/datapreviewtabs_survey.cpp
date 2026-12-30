@@ -103,10 +103,12 @@ QWidget *DataPreviewTabs::buildSurveyAreaContent(QWidget *page)
   stylePreviewToolBar(topBar);
 
   auto *lblTitle = new QLabel(tr("测区全景地图 (QGIS 画布)"), topBar);
-  PaleoTheme::applyThemedStyleSheet(lblTitle, [] {
-    return PaleoTheme::metricStyleSheet(QStringLiteral("font-weight: 600; color: %1; font-size: {typography.body}pt;"))
-        .arg(qssHex(PaleoTheme::tokens().text));
-  });
+  {
+    QFont tf = PaleoTheme::bodyFont(PaleoTheme::tokens().bodyPt);
+    tf.setWeight(QFont::DemiBold);
+    lblTitle->setFont(tf);
+  }
+  PaleoTheme::styleTextRole(lblTitle, PaleoTheme::TextRole::Default);
   tbLay->addWidget(lblTitle);
 
   tbLay->addSpacing(PaleoTheme::tokens().spacingSm);

@@ -161,9 +161,7 @@ QWidget *DataPreviewTabs::buildHorizonContent(
   }
   detailLayout->addWidget(caption8(tr("层位 %1").arg(sb.name.isEmpty() ? asset.displayName : sb.name), details));
   auto *grid = new QLabel(gridTxt, details);
-  PaleoTheme::applyThemedStyleSheet(grid, [] {
-    return QStringLiteral("color: %1;").arg(qssHex(PaleoTheme::tokens().text));
-  });
+  PaleoTheme::styleTextRole(grid, PaleoTheme::TextRole::Default);
   grid->setWordWrap(true);
   detailLayout->addWidget(grid);
   if (!pendingNote.isEmpty())
@@ -190,6 +188,7 @@ QWidget *DataPreviewTabs::buildHorizonContent(
       emit showHorizonOnMapRequested(layerId);
     });
   }
+  paleo::ui::compactButton(btn);
   detailLayout->addWidget(btn, 0, Qt::AlignLeft);
 
   // ---- D2.9 版本切换：≥2 个版本才给下拉；选 RAW → 散点信息卡。

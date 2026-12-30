@@ -6,7 +6,6 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
-#include <QDialogButtonBox>
 #include <QDir>
 #include "../paleofiledialog.h"
 #include <QFormLayout>
@@ -19,14 +18,16 @@
 #include <QUuid>
 #include <QVBoxLayout>
 #include <QTimer>
-#include "ui/common/screenfit.h" // R7 #887：默认尺寸按所在屏收紧
+#include "ui/common/layouthelpers.h"
 
 DataExportDialog::DataExportDialog(CatalogQuery catalog, const QStringList &assetIds, PaleoTaskService *tasks, QWidget *parent, const QStringList &selectedVersions)
-    : QDialog(parent), m_catalog(catalog), m_tasks(tasks), m_assetIds(assetIds), m_selectedVersions(selectedVersions) {
-  setObjectName("dataExportDialog"); setWindowTitle(tr("导出数据"));
-  auto *root = new QVBoxLayout(this);
-  root->setSpacing(PaleoTheme::tokens().spacingSm);
+    : PaleoDialog(parent), m_catalog(catalog), m_tasks(tasks), m_assetIds(assetIds), m_selectedVersions(selectedVersions) {
+  setObjectName("dataExportDialog");
+  setHeaderTitle(tr("导出数据"));
+  setModeBadge(tr("导出"), NoticeKind::Info);
+  auto *root = contentLayout();
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
   m_scope = new QComboBox(this); m_scope->setObjectName("dataExportScope");
   m_scope->addItems({tr("当前成果／所选版本"), tr("原始文件（RAW）"), tr("成果及其制作源数据")});
   m_format = new QComboBox(this); m_format->setObjectName("dataExportFormat");
@@ -35,8 +36,7 @@ DataExportDialog::DataExportDialog(CatalogQuery catalog, const QStringList &asse
   form->addRow(tr("导出内容"), m_scope); form->addRow(tr("数据格式"), m_format);
   m_directory = new QLineEdit(this); m_directory->setObjectName("dataExportDirectory"); m_directory->setReadOnly(true);
   auto *choose = new QPushButton(tr("选择目录…"), this);
-  auto *directoryRow = new QHBoxLayout; directoryRow->addWidget(m_directory, 1); directoryRow->addWidget(choose);
-  form->addRow(tr("保存到"), directoryRow); root->addLayout(form);
+  form->addRow(tr("保存到"), paleo::ui::makeInlineFieldRow(m_directory, choose)); root->addLayout(form);
   connect(choose, &QPushButton::clicked, this, [this] {
     const auto path = PaleoFileDialog::getExistingDirectory(this, tr("选择导出父目录"), m_directory->text());
     if (!path.isEmpty()) m_directory->setText(path);
@@ -53,8 +53,8 @@ DataExportDialog::DataExportDialog(CatalogQuery catalog, const QStringList &asse
       "GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。"), this);
   note->setWordWrap(true); root->addWidget(note);
   m_summary = new QLabel(this); m_summary->setObjectName("dataExportSummary"); m_summary->setWordWrap(true); root->addWidget(m_summary);
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
-  m_save = buttons->button(QDialogButtonBox::Save); m_save->setText(tr("开始导出"));
+  m_save = setAcceptButton(tr("开始导出"));
+  setRejectButton(tr("取消"));
   m_previewTimer = new QTimer(this); m_previewTimer->setSingleShot(true); m_previewTimer->setInterval(200);
   connect(m_previewTimer, &QTimer::timeout, this, [this] {
     auto preview = request(); preview.previewOnly = true;
@@ -75,9 +75,7 @@ DataExportDialog::DataExportDialog(CatalogQuery catalog, const QStringList &asse
   connect(m_scope, &QComboBox::currentIndexChanged, this, [this] { refreshVersions(); schedulePreview(); });
   connect(m_format, &QComboBox::currentIndexChanged, this, &DataExportDialog::schedulePreview);
   connect(m_references, &QCheckBox::toggled, this, &DataExportDialog::schedulePreview);
-  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  root->addWidget(buttons); refreshVersions(); schedulePreview(); paleo::ui::resizeWithinScreen(this, 680, 460);
+  refreshVersions(); schedulePreview(); setPreferredSize(680, 500);
 }
 DataExportDialog::~DataExportDialog() { if (m_previewTask && m_previewTask->running()) m_previewTask->requestCancel(); }
 void DataExportDialog::schedulePreview() {

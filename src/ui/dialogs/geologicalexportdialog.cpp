@@ -1,7 +1,7 @@
 // 层：视图
 #include "geologicalexportdialog.h"
 #include "../../qgis/layoutpreview.h"
-#include "../windowsizing_internal.h"
+#include "ui/common/layouthelpers.h"
 #include "../paleotheme_tokens.h"
 #include <QCheckBox>
 #include <QComboBox>
@@ -24,11 +24,12 @@
 
 GeologicalExportDialog::GeologicalExportDialog(const PaleoGeologicalMapLayout::Settings &settings,
     Builder builder, bool hasInputs, QWidget *parent, const QStringList &unboundLayers, const QString &projectDirectory)
-    : QDialog(parent), m_builder(std::move(builder)), m_settings(settings), m_projectDirectory(projectDirectory) {
-  setObjectName("geologicalExportDialog"); setWindowTitle(tr("导出地质图"));
-  auto *root = new QVBoxLayout(this); root->setSpacing(PaleoTheme::tokens().spacingSm);
+    : PaleoDialog(parent), m_builder(std::move(builder)), m_settings(settings), m_projectDirectory(projectDirectory) {
+  setObjectName("geologicalExportDialog");
+  setHeaderTitle(tr("导出地质图"));
+  auto *root = contentLayout();
   auto *splitter = new QSplitter(this); root->addWidget(splitter, 1);
-  auto *scroll = new QScrollArea(splitter); scroll->setWidgetResizable(true); scroll->setMinimumWidth(360);
+  auto *scroll = new QScrollArea(splitter); scroll->setWidgetResizable(true); scroll->setFrameShape(QFrame::NoFrame); scroll->setMinimumWidth(360);
   auto *controls = new QWidget(scroll); scroll->setWidget(controls); auto *form = new QFormLayout(controls);
   m_title = new QLineEdit(settings.title, controls); m_title->setObjectName("mapExportTitle");
   m_subtitle = new QLineEdit(settings.subtitle, controls);
@@ -98,12 +99,7 @@ GeologicalExportDialog::GeologicalExportDialog(const PaleoGeologicalMapLayout::S
   auto *choose = new QPushButton(tr("选择目录…"), controls);
   choose->setAutoDefault(false);
   choose->setDefault(false);
-  auto *dirRow = new QHBoxLayout;
-  dirRow->setContentsMargins(0, 0, 0, 0);
-  dirRow->setSpacing(PaleoTheme::tokens().spacingXs);
-  dirRow->addWidget(m_directory, 1);
-  dirRow->addWidget(choose);
-  form->addRow(tr("保存到"), dirRow);
+  form->addRow(tr("保存到"), paleo::ui::makeInlineFieldRow(m_directory, choose));
   connect(choose, &QPushButton::clicked, this, [this] {
     const auto path = PaleoFileDialog::getExistingDirectory(this, tr("选择图件导出父目录"), m_directory->text());
     if (!path.isEmpty()) m_directory->setText(path);
@@ -111,6 +107,7 @@ GeologicalExportDialog::GeologicalExportDialog(const PaleoGeologicalMapLayout::S
   });
   const auto destinationChanged = [this, choose] {
     const bool managed = m_destinationMode->currentData().toBool();
+    setModeBadge(managed ? tr("当前工程") : tr("导出"), NoticeKind::Info);
     m_directory->setText(managed && !m_projectDirectory.isEmpty() ? QDir(m_projectDirectory).filePath("exports/maps") : QString());
     choose->setEnabled(!managed); choose->setToolTip(managed ? tr("工区图件保存在工程 exports/maps 下，并登记到当前层位") : tr("选择外部输出目录"));
     rebuild();
@@ -118,10 +115,12 @@ GeologicalExportDialog::GeologicalExportDialog(const PaleoGeologicalMapLayout::S
   m_status = new QLabel(controls); m_status->setWordWrap(true); form->addRow(m_status);
   m_preview = PaleoLayoutExport::createLayoutPreview(splitter); m_preview->setObjectName("mapExportPreview");
   splitter->addWidget(scroll); splitter->addWidget(m_preview); splitter->setStretchFactor(1, 1);
+  setAcceptButton(QString());
+  setRejectButton(QString());
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
   buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
   m_save = buttons->button(QDialogButtonBox::Save); m_save->setText(tr("开始导出"));
-  root->addWidget(buttons);
+  addFooterWidget(buttons);
   connect(buttons, &QDialogButtonBox::accepted, this, &GeologicalExportDialog::accept);
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
   // 预览重建防抖（#540a）：13 条输入连接全部经 200ms 单发定时器合流——逐键
@@ -135,7 +134,7 @@ GeologicalExportDialog::GeologicalExportDialog(const PaleoGeologicalMapLayout::S
   connect(m_dpi, &QSpinBox::valueChanged, this, [this] { scheduleRebuild(); });
   connect(m_scale, &QDoubleSpinBox::valueChanged, this, [this] { scheduleRebuild(); });
   connect(m_destinationMode, &QComboBox::currentIndexChanged, this, destinationChanged);
-  paleo::ui_detail::resizeWithinScreen(this, QSize(1100, 720)); destinationChanged(); // R6 #844
+  setPreferredSize(1100, 720); destinationChanged(); // R6 #844
 }
 GeologicalExportDialog::~GeologicalExportDialog() { delete m_preview; }
 void GeologicalExportDialog::accept() {

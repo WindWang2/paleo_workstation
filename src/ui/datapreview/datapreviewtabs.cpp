@@ -1,5 +1,6 @@
 // 层：视图
 #include "datapreviewtabs.h"
+#include "../common/layouthelpers.h"
 #include "../mapoutputtitle_internal.h"
 #include "domain/mapproductcaption.h"
 

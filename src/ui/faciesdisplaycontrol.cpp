@@ -4,6 +4,7 @@
 #include "paleodialog.h"
 #include "paleotheme_tokens.h"
 #include <QComboBox>
+#include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -74,8 +75,9 @@ void FaciesDisplayControl::editThresholds() {
   paleo::ui::configureFormLayout(form);
   const auto spin = [&dialog](const char *name, double value) {
     auto *box = new QSpinBox(&dialog); box->setObjectName(QLatin1String(name));
-    box->setRange(1000, 10000000); box->setSingleStep(10000); box->setPrefix(QStringLiteral("1:"));
-    box->setValue(int(value)); return box;
+    box->setRange(1, 1000000000); box->setPrefix(QStringLiteral("1:"));
+    box->setGroupSeparatorShown(true); box->setSingleStep(1000); box->setValue(int(qBound(1., value, 1000000000.)));
+    return box;
   };
   auto *facies = spin("faciesScaleThreshold", m_thresholds.faciesToSubfacies);
   auto *micro = spin("microfaciesScaleThreshold", m_thresholds.subfaciesToMicrofacies);
@@ -84,13 +86,23 @@ void FaciesDisplayControl::editThresholds() {
   form->addRow(tr("相／亚相界限"), facies);
   form->addRow(tr("亚相／微相界限"), micro);
   dialog.contentLayout()->addLayout(form);
-  dialog.setAcceptButton(tr("保存"));
-  dialog.setRejectButton(tr("取消"));
-  auto *restoreBtn = new QPushButton(tr("恢复默认"), &dialog);
-  dialog.addFooterLeadingWidget(restoreBtn);
-  const auto validate = [&dialog, facies, micro] {
+  // 保留 QDialogButtonBox：tst_mappingworkbench 通过 findChild<QDialogButtonBox *>()
+  // 操作 Ok / RestoreDefaults。底座自带的确定/取消隐藏，避免出现两套按钮。
+  dialog.setAcceptButton(QString());
+  dialog.setRejectButton(QString());
+  if (auto *hiddenAccept = dialog.acceptButton()) {
+    hiddenAccept->setDefault(false);
+    hiddenAccept->setAutoDefault(false);
+  }
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel |
+      QDialogButtonBox::RestoreDefaults, &dialog);
+  buttons->button(QDialogButtonBox::Ok)->setText(tr("保存"));
+  buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
+  buttons->button(QDialogButtonBox::RestoreDefaults)->setText(tr("恢复默认"));
+  dialog.addFooterWidget(buttons);
+  const auto validate = [&dialog, buttons, facies, micro] {
     const bool valid = facies->value() > micro->value();
-    dialog.setPrimaryEnabled(valid);
+    buttons->button(QDialogButtonBox::Ok)->setEnabled(valid);
     if (valid) {
       dialog.setValidationMessage(QString());
       dialog.setNoticeBanner(
@@ -104,10 +116,12 @@ void FaciesDisplayControl::editThresholds() {
   };
   connect(facies, &QSpinBox::valueChanged, &dialog, validate);
   connect(micro, &QSpinBox::valueChanged, &dialog, validate);
-  connect(restoreBtn, &QPushButton::clicked, &dialog, [facies, micro] {
+  connect(buttons->button(QDialogButtonBox::RestoreDefaults), &QPushButton::clicked, &dialog, [facies, micro] {
     const FaciesHierarchy::ScaleThresholds defaults;
     facies->setValue(int(defaults.faciesToSubfacies)); micro->setValue(int(defaults.subfaciesToMicrofacies));
   });
+  connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   validate();
   if (dialog.exec() == QDialog::Accepted) emit thresholdsRequested(facies->value(), micro->value());
 }

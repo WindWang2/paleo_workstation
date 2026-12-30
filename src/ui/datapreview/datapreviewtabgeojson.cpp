@@ -288,7 +288,7 @@ QWidget *DataPreviewTabs::buildGeoJsonContent(
   // 经纬度与工程测网不同空间：阻断级提示用 error token（原 #D32F2F + 11px）。
   auto *warnLbl = new QLabel(tr("经纬度，与本测网不是同一空间"), host);
   warnLbl->setWordWrap(true);
-  warnLbl->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
+  QFont warnFont = PaleoTheme::bodyFont(PaleoTheme::kLabelPt); warnFont.setWeight(QFont::Medium); warnLbl->setFont(warnFont);
   PaleoTheme::styleTextRole(warnLbl, PaleoTheme::TextRole::Error);
   topLay->addWidget(warnLbl);
   lay->addWidget(new PaleoToolRow(topBar, host));

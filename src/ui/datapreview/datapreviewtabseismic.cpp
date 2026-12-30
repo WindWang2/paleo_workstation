@@ -398,7 +398,7 @@ QWidget *DataPreviewTabs::buildSeismicContent(
   auto *lblTimeMs = new QLabel(QStringLiteral("0.0 ms"), timeBar);
   lblTimeMs->setObjectName(QStringLiteral("timeSliceMsLabel"));
   lblTimeMs->setFont(mono8);
-  PaleoTheme::styleTextRole(lblTimeMs, PaleoTheme::TextRole::Default);
+  PaleoTheme::styleTextRole(lblTimeMs, PaleoTheme::TextRole::Normal);
   lblTimeMs->setFixedWidth(lblTimeMs->fontMetrics().horizontalAdvance(QStringLiteral("99999.9 ms")) + lblTimeMs->fontMetrics().averageCharWidth()); // #881
   timeBarLay->addWidget(lblTimeMs);
   const auto timeControls=paleo::ui::makeTimeSliceReadControls(timeBar,timeBarLay);

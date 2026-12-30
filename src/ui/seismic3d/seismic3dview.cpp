@@ -4,6 +4,7 @@
 #include "domain/seismic/sgycoordinatemapper.h"
 #include "linkage/viewlinkagehub.h"
 #include "services/seismictaskservice.h"
+#include "ui/common/layouthelpers.h"
 #include "ui/paleotheme_tokens.h"
 #include "ui/seismic3d/seismic3dviewpanel.h"
 

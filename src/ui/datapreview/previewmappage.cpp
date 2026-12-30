@@ -635,7 +635,7 @@ void PreviewMapPage::buildStatusBar()
   m_measureLabel = new QLabel( m_statusBar );
   m_measureLabel->setObjectName( QStringLiteral( "previewMeasureLabel" ) );
   m_measureLabel->setFont( PaleoTheme::bodyFont( PaleoTheme::kLabelPt ) );
-  PaleoTheme::styleTextRole( m_measureLabel, PaleoTheme::TextRole::Default );
+  PaleoTheme::styleTextRole( m_measureLabel, PaleoTheme::TextRole::Normal );
   lay->addWidget( m_measureLabel );
 
   lay->addStretch( 1 );
@@ -643,13 +643,13 @@ void PreviewMapPage::buildStatusBar()
   m_scaleLabel = new QLabel( m_statusBar );
   m_scaleLabel->setObjectName( QStringLiteral( "previewScaleLabel" ) );
   m_scaleLabel->setFont( PaleoTheme::monoFont() );
-  PaleoTheme::styleTextRole( m_scaleLabel, PaleoTheme::TextRole::Default );
+  PaleoTheme::styleTextRole( m_scaleLabel, PaleoTheme::TextRole::Normal );
   lay->addWidget( m_scaleLabel );
 
   m_coordLabel = new QLabel( m_statusBar );
   m_coordLabel->setObjectName( QStringLiteral( "previewCoordLabel" ) );
   m_coordLabel->setFont( PaleoTheme::monoFont() );
-  PaleoTheme::styleTextRole( m_coordLabel, PaleoTheme::TextRole::Default );
+  PaleoTheme::styleTextRole( m_coordLabel, PaleoTheme::TextRole::Normal );
   m_coordLabel->setMinimumWidth( 180 );
   lay->addWidget( m_coordLabel );
 }

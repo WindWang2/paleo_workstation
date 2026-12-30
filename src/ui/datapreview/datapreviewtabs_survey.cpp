@@ -108,7 +108,7 @@ QWidget *DataPreviewTabs::buildSurveyAreaContent(QWidget *page)
     tf.setWeight(QFont::DemiBold);
     lblTitle->setFont(tf);
   }
-  PaleoTheme::styleTextRole(lblTitle, PaleoTheme::TextRole::Default);
+  PaleoTheme::styleTextRole(lblTitle, PaleoTheme::TextRole::Normal);
   tbLay->addWidget(lblTitle);
 
   tbLay->addSpacing(PaleoTheme::tokens().spacingSm);

@@ -3,6 +3,7 @@
 
 #include "domain/seismic/seismicsectionobject.h"
 #include "ui/notifications/paleonotify.h"
+#include "ui/common/layouthelpers.h"
 #include "ui/paleotheme.h"
 #include "ui/seismicsection/seismicsectionobjectdialogs.h"
 #include "workflow/seismicsectionobjectcontroller.h"

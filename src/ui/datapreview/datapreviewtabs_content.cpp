@@ -1,6 +1,7 @@
 // 层：视图
 #include "datapreviewtabs.h"
 #include "datapreviewtabs_internal.h"
+#include "../common/layouthelpers.h"
 
 #include "officepreviewwidget.h"
 #include "ui/workspace/documentpreviewfactory.h"

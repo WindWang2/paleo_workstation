@@ -1,5 +1,6 @@
 // 层：视图
 #include "ui/datapreview/dashboardview.h"
+#include "ui/common/layouthelpers.h"
 #include "ui/paleotheme_tokens.h"
 
 #include "linkage/viewlinkagehub.h"

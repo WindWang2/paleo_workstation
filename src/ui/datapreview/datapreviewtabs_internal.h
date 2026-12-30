@@ -302,7 +302,10 @@ inline QLabel *stateLabel(const QString &text, QWidget *parent, bool error = fal
     l->setObjectName(objectName); // I4：typed 导航正文状态回读标记
   l->setAlignment(Qt::AlignCenter);
   l->setWordWrap(true);
-  PaleoTheme::styleTextRole(l, error ? PaleoTheme::TextRole::Error : PaleoTheme::TextRole::Muted);
+  if (error)
+    PaleoTheme::styleTextRole(l, PaleoTheme::TextRole::Error);
+  else
+    PaleoTheme::styleMutedCaption(l);
   l->setObjectName(objectName.isEmpty() ? QStringLiteral("stateText") : objectName);
   return l;
 }
@@ -349,7 +352,7 @@ inline QFont monoFont()
 inline QLabel *valueLabel(const QString &text, QWidget *parent, bool mono = false)
 {
   auto *v = new QLabel(text, parent);
-  PaleoTheme::styleTextRole(v, PaleoTheme::TextRole::Default);
+  PaleoTheme::styleTextRole(v, PaleoTheme::TextRole::Normal);
   if (mono)
   {
     v->setFont(monoFont());

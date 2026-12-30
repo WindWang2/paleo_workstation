@@ -1,7 +1,7 @@
 // 层：视图
-#include "ui/paleotheme_tokens.h"
-#include "ui/common/screenfit.h"
 #include "sectionsetupdialog.h"
+#include "ui/common/layouthelpers.h"
+#include "ui/paleotheme_tokens.h"
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -18,33 +18,27 @@
 #include <QVBoxLayout>
 #include <cmath>
 
-SectionSetupDialog::SectionSetupDialog(QWidget *parent) : QDialog(parent) {
+SectionSetupDialog::SectionSetupDialog(QWidget *parent) : PaleoDialog(parent) {
   setAttribute(Qt::WA_AlwaysShowToolTips);
   setObjectName("sectionSetupDialog");
-  setWindowTitle(tr("连井剖面与时深对齐"));
-  paleo::ui::resizeWithinScreen(this, 760, 600);  // #854
-  auto *layout = new QVBoxLayout(this);
-  layout->setSpacing(PaleoTheme::tokens().spacingSm);
-  auto *hint = new QLabel(tr("井口、地震道头与地图须使用同一米制坐标。勾选井并"
-                             "拖动排序，或直接在地图绘制折线。"),
-                          this);
-  hint->setWordWrap(true);
-  layout->addWidget(hint);
+  setHeaderTitle(tr("连井剖面与时深对齐"));
+  setSubtitle(tr("井口、地震道头与地图须使用同一米制坐标。勾选井并"
+                 "拖动排序，或直接在地图绘制折线。"));
+  setModeBadge(tr("连井剖面"), NoticeKind::Info);
+  setPreferredSize(760, 600);  // #854
+  setAcceptButton(QString());
+  setRejectButton(tr("关闭"));
+  auto *layout = contentLayout();
   auto *columns = new QHBoxLayout;
+  columns->setSpacing(PaleoTheme::tokens().spacingMd);
   layout->addLayout(columns, 1);
   auto *left = new QVBoxLayout;
+  left->setSpacing(PaleoTheme::tokens().spacingSm);
   columns->addLayout(left, 1);
-  left->addWidget(new QLabel(tr("连井顺序（拖动调整）"), this));
-  m_wells = new QListWidget(this);
-  m_wells->setObjectName("sectionWells");
-  m_wells->setDragDropMode(QAbstractItemView::InternalMove);
-  left->addWidget(m_wells, 1);
-  auto *order = new QHBoxLayout;
-  left->addLayout(order);
-  for (bool up : {true, false}) {
-    auto *button = new QPushButton(up ? tr("上移") : tr("下移"), this);
-    order->addWidget(button);
-    connect(button, &QPushButton::clicked, this, [this, up] {
+  auto *btnUp = new QPushButton(tr("上移"), this);
+  auto *btnDown = new QPushButton(tr("下移"), this);
+  auto wireOrder = [this](QPushButton *btn, bool up) {
+    connect(btn, &QPushButton::clicked, this, [this, up] {
       int i = m_wells->currentRow(), j = i + (up ? -1 : 1);
       if (i < 0 || j < 0 || j >= m_wells->count())
         return;
@@ -52,19 +46,24 @@ SectionSetupDialog::SectionSetupDialog(QWidget *parent) : QDialog(parent) {
       m_wells->insertItem(j, item);
       m_wells->setCurrentItem(item);
     });
-  }
+  };
+  wireOrder(btnUp, true);
+  wireOrder(btnDown, false);
+  left->addLayout(paleo::ui::makeSplitActionRow(
+      new QLabel(tr("连井顺序（拖动调整）"), this), {btnUp, btnDown}));
+  m_wells = new QListWidget(this);
+  m_wells->setObjectName("sectionWells");
+  m_wells->setDragDropMode(QAbstractItemView::InternalMove);
+  left->addWidget(m_wells, 1);
   auto *build = new QPushButton(tr("按顺序生成连井剖面"), this);
   build->setObjectName("buildWellSection");
   build->setAttribute(Qt::WA_AlwaysShowToolTips);
-  left->addWidget(build);
   auto *draw = new QPushButton(tr("地图绘制任意折线"), this);
   draw->setObjectName("drawArbitrarySection");
   draw->setAttribute(Qt::WA_AlwaysShowToolTips);
-  left->addWidget(draw);
   auto *clear = new QPushButton(tr("清除剖面连线"), this);
   clear->setObjectName("clearSectionRoute");
   clear->setToolTip(tr("移除地图上的剖面路线；剖面视图保留至下一次提取"));
-  left->addWidget(clear);
   auto *reorder = new QPushButton(tr("按空间关系重排"), this);
   reorder->setObjectName("spatialReorderBtn");
   reorder->setAttribute(Qt::WA_AlwaysShowToolTips);
@@ -75,15 +74,17 @@ SectionSetupDialog::SectionSetupDialog(QWidget *parent) : QDialog(parent) {
   auto *pcaAct = reorderMenu->addAction(tr("沿主轴投影排序"));
   pcaAct->setObjectName("spatialReorderPca");
   reorder->setMenu(reorderMenu);
-  left->addWidget(reorder);
+  left->addLayout(paleo::ui::makeCompactActionRow({build, draw}, Qt::AlignLeft));
+  left->addLayout(paleo::ui::makeCompactActionRow({reorder, clear}, Qt::AlignLeft));
   auto *right = new QGroupBox(tr("选中井 · 时深对齐"), this);
   columns->addWidget(right, 2);
   auto *form = new QFormLayout(right);
+  paleo::ui::configureFormLayout(form, true);
   m_status = new QLabel(right);
   m_status->setWordWrap(true);
-  form->addRow(m_status);
-  auto *semantics=new QPushButton(tr("时深来源与地震时间基准…"),right);
-  semantics->setObjectName("editTimeDepthSemantics");form->addRow(semantics);
+  auto *semantics = new QPushButton(tr("时深来源与地震时间基准…"), right);
+  semantics->setObjectName("editTimeDepthSemantics");
+  form->addRow(paleo::ui::makeSplitActionRow(m_status, {semantics}));
   connect(semantics,&QPushButton::clicked,this,[this]{
     if(auto *item=m_wells->currentItem())emit timeDepthSettingsRequested({item->data(Qt::UserRole).toMap().value("id").toString()});
   });
@@ -106,7 +107,7 @@ SectionSetupDialog::SectionSetupDialog(QWidget *parent) : QDialog(parent) {
   auto *apply = new QPushButton(tr("应用到当前剖面"), right);
   apply->setObjectName("applyAlignment");
   apply->setAttribute(Qt::WA_AlwaysShowToolTips);
-  form->addRow(apply);
+  form->addRow(QString(), paleo::ui::makeCompactActionRow({apply}, Qt::AlignLeft));
   auto *note = new QLabel(tr("正值向下平移。分层优先 TVD，测井按 "
                              "MD。井道叠加需要有效时深及一致的地震时间基准。"
                              "常速近似仅在明确选择后使用，不补齐缺失基准。"
@@ -121,28 +122,25 @@ SectionSetupDialog::SectionSetupDialog(QWidget *parent) : QDialog(parent) {
   m_samples->setEditTriggers(QAbstractItemView::NoEditTriggers);
   m_samples->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
   form->addRow(m_samples);
-  auto *saveRow = new QHBoxLayout;
-  layout->addLayout(saveRow);
+  auto *sessionRow = new QHBoxLayout;
+  sessionRow->setSpacing(PaleoTheme::tokens().spacingSm);
   m_name = new QLineEdit(this);
   m_name->setPlaceholderText(tr("剖面名称"));
   m_name->setObjectName("sectionName");
-  saveRow->addWidget(m_name);
   auto *save = new QPushButton(tr("保存路线与对齐新版本"), this);
   save->setObjectName("saveSectionSession");
-  saveRow->addWidget(save);
-  auto *loadRow = new QHBoxLayout;
-  layout->addLayout(loadRow);
+  sessionRow->addLayout(paleo::ui::makeInlineFieldRow(m_name, save), 1);
   m_saved = new QComboBox(this);
   m_saved->setObjectName("savedSections");
-  loadRow->addWidget(m_saved, 1);
   auto *load = new QPushButton(tr("恢复剖面版本"), this);
   load->setObjectName("restoreSectionSession");
   load->setAttribute(Qt::WA_AlwaysShowToolTips);
-  loadRow->addWidget(load);
+  sessionRow->addLayout(paleo::ui::makeInlineFieldRow(m_saved, load), 1);
+  layout->addLayout(sessionRow);
   m_message = new QLabel(this);
   m_message->setObjectName("sectionSetupMessage");
   m_message->setWordWrap(true);
-  layout->addWidget(m_message);
+  addFooterLeadingWidget(m_message);
   connect(m_wells, &QListWidget::itemChanged, this, &SectionSetupDialog::updateActions);
   updateActions();
   connect(m_wells, &QListWidget::currentRowChanged, this,
@@ -237,7 +235,10 @@ void SectionSetupDialog::setSavedSections(const QVariantList &sections) {
   updateActions();
 }
 void SectionSetupDialog::setSeismicState(bool ready,const QString &message){
-  m_seismicReady=ready;setMessage(message);updateActions();
+  m_seismicReady=ready;
+  setNoticeBanner(message, ready ? NoticeKind::Info : NoticeKind::Warning);
+  setMessage(message);
+  updateActions();
 }
 void SectionSetupDialog::updateActions(){
   const int selected=checkedWellIds().size();

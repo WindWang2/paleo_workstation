@@ -1,6 +1,7 @@
 // 层：视图
 #include "llmdiagnosticspanel.h"
 
+#include "../common/layouthelpers.h"
 #include "../paleotheme_tokens.h"
 
 #include <QSaveFile>
@@ -81,6 +82,7 @@ LlmDiagnosticsPanel::LlmDiagnosticsPanel(QWidget *parent) : QWidget(parent) {
   m_useModelButton->setEnabled(false); // 有候选才可用（setModelCandidates 开关）
   m_useModelButton->setToolTip(
     tr("把所选模型 ID 填入上方模型字段（只改草稿；应用仍走原「确定」流程）"));
+  paleo::ui::compactButton(m_useModelButton);
   listActions->addWidget(m_useModelButton);
   listActions->addStretch(1);
   listRow->addLayout(listActions);
@@ -101,14 +103,11 @@ LlmDiagnosticsPanel::LlmDiagnosticsPanel(QWidget *parent) : QWidget(parent) {
   m_report->setMaximumHeight(200);
   root->addWidget(m_report);
 
-  auto *footerRow = new QHBoxLayout;
   m_exportButton = new QPushButton(tr("导出报告摘要…"), this);
   m_exportButton->setObjectName(QStringLiteral("llmDiagExport"));
   m_exportButton->setToolTip(tr("把当前摘要保存为文本文件（不含密钥与原始"
                                 "请求/应答）"));
-  footerRow->addWidget(m_exportButton);
-  footerRow->addStretch(1);
-  root->addLayout(footerRow);
+  root->addLayout(paleo::ui::makeCompactActionRow({m_exportButton}, Qt::AlignLeft));
 
   connect(m_catalogButton, &QPushButton::clicked, this, [this] {
     emit actionRequested(static_cast<int>(Action::Catalog));

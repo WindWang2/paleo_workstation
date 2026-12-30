@@ -1,6 +1,7 @@
 // 层：视图
 #include "sequenceframeworkpanel.h"
 #include "notifications/paleonotify.h"
+#include "common/layouthelpers.h"
 #include "paleotheme_tokens.h"
 #include "paleoprompt.h"
 
@@ -87,28 +88,18 @@ SequenceFrameworkPanel::SequenceFrameworkPanel( QWidget *parent )
   m_tree->header()->setSectionResizeMode( 0, QHeaderView::Stretch );
   leftLayout->addWidget( m_tree, 1 );
 
-  auto *buttonRow = new QHBoxLayout();
   auto *addSeqButton = new QPushButton( tr( "新增层序" ), leftWidget );
   auto *addTractButton = new QPushButton( tr( "新增体系域" ), leftWidget );
   auto *renameButton = new QPushButton( tr( "重命名" ), leftWidget );
   auto *removeButton = new QPushButton( tr( "删除" ), leftWidget );
-  buttonRow->addWidget( addSeqButton );
-  buttonRow->addWidget( addTractButton );
-  buttonRow->addWidget( renameButton );
-  buttonRow->addWidget( removeButton );
-  leftLayout->addLayout( buttonRow );
+  leftLayout->addLayout( paleo::ui::makeCompactActionRow( { addSeqButton, addTractButton, renameButton, removeButton } ) );
 
-  auto *orderRow = new QHBoxLayout();
   auto *upButton = new QPushButton( tr( "上移" ), leftWidget );
   auto *downButton = new QPushButton( tr( "下移" ), leftWidget );
   m_saveButton = new QPushButton( tr( "保存格架" ), leftWidget );
   m_saveButton->setEnabled( false ); // 无改动不落盘——避免空涨 catalog revision
   auto *reloadButton = new QPushButton( tr( "重新载入" ), leftWidget );
-  orderRow->addWidget( upButton );
-  orderRow->addWidget( downButton );
-  orderRow->addWidget( m_saveButton );
-  orderRow->addWidget( reloadButton );
-  leftLayout->addLayout( orderRow );
+  leftLayout->addLayout( paleo::ui::makeCompactActionRow( { upButton, downButton, m_saveButton, reloadButton } ) );
 
   connect( addSeqButton, &QPushButton::clicked, this, &SequenceFrameworkPanel::onAddSequence );
   connect( addTractButton, &QPushButton::clicked, this, &SequenceFrameworkPanel::onAddTract );
@@ -153,13 +144,9 @@ SequenceFrameworkPanel::SequenceFrameworkPanel( QWidget *parent )
   auto *suggestLayout = new QVBoxLayout( suggestWidget );
   suggestLayout->setContentsMargins( 0, 0, 0, 0 );
   suggestLayout->addWidget( m_suggestionTable, 1 );
-  auto *suggestButtonRow = new QHBoxLayout();
   auto *refreshSuggestButton = new QPushButton( tr( "生成建议" ), suggestWidget );
   auto *applyButton = new QPushButton( tr( "应用已确认" ), suggestWidget );
-  suggestButtonRow->addWidget( refreshSuggestButton );
-  suggestButtonRow->addWidget( applyButton );
-  suggestButtonRow->addStretch( 1 );
-  suggestLayout->addLayout( suggestButtonRow );
+  suggestLayout->addLayout( paleo::ui::makeCompactActionRow( { refreshSuggestButton, applyButton } ) );
   connect( refreshSuggestButton, &QPushButton::clicked, this,
            &SequenceFrameworkPanel::onRefreshSuggestions );
   connect( applyButton, &QPushButton::clicked, this,
@@ -175,13 +162,9 @@ SequenceFrameworkPanel::SequenceFrameworkPanel( QWidget *parent )
   auto *diagLayout = new QVBoxLayout( diagWidget );
   diagLayout->setContentsMargins( 0, 0, 0, 0 );
   diagLayout->addWidget( m_diagTree, 1 );
-  auto *diagButtonRow = new QHBoxLayout();
   auto *refreshDiagButton = new QPushButton( tr( "重新诊断" ), diagWidget );
   auto *exportButton = new QPushButton( tr( "导出报告" ), diagWidget );
-  diagButtonRow->addWidget( refreshDiagButton );
-  diagButtonRow->addWidget( exportButton );
-  diagButtonRow->addStretch( 1 );
-  diagLayout->addLayout( diagButtonRow );
+  diagLayout->addLayout( paleo::ui::makeCompactActionRow( { refreshDiagButton, exportButton } ) );
   connect( refreshDiagButton, &QPushButton::clicked, this,
            &SequenceFrameworkPanel::onRefreshDiagnostics );
   connect( exportButton, &QPushButton::clicked, this, [this]() {

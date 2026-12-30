@@ -1,5 +1,6 @@
 // 层：视图
 #include "webviewpanel.h"
+#include "common/layouthelpers.h"
 #include "paleotheme.h"
 
 #include <QCoreApplication>
@@ -78,9 +79,9 @@ void handleDownloadRequest(QWebEngineDownloadRequest *download)
 // DESIGN.md tokens: status/fallback text uses text-muted #5D6E80.
 // 状态文字次级色（DESIGN.md text-muted）——从 PaleoTheme 现取（随主题翻转），
 // 活体注册：切主题自动重算。
-static void applyMutedStyle(QWidget *w)
+static void applyMutedStyle(QLabel *w)
 {
-  PaleoTheme::applyThemedStyleSheet(w, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(w);
 }
 
 WebViewPanel::WebViewPanel(QWidget *parent)
@@ -119,7 +120,6 @@ WebViewPanel::WebViewPanel(QWidget *parent)
   m_recoveryButton = new QPushButton(statusPage);
   m_recoveryButton->setObjectName(QStringLiteral("webRecoveryButton"));
   m_recoveryButton->hide();
-  lay->addWidget(m_recoveryButton, 0, Qt::AlignHCenter);
   m_externalButton = new QPushButton(tr("用系统浏览器打开"), statusPage);
   m_externalButton->setObjectName(QStringLiteral("webExternalButton"));
   m_externalButton->setVisible(false);
@@ -127,7 +127,7 @@ WebViewPanel::WebViewPanel(QWidget *parent)
     if (isAllowedUrl(m_url)) // 外部打开前用同一份白名单再校验一次（#82）
       QDesktopServices::openUrl(m_url);
   });
-  lay->addWidget(m_externalButton, 0, Qt::AlignHCenter);
+  lay->addLayout(paleo::ui::makeCompactActionRow({m_recoveryButton, m_externalButton}, Qt::AlignHCenter));
   lay->addStretch(1);
   m_stack->addWidget(statusPage);
 }

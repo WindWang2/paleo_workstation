@@ -10,9 +10,13 @@
 #include "../qgis/qgisprojectservice.h"
 #include "../services/futuretask.h"
 #include <paleo_data/service.h>
+#include <QCoreApplication>
 #include <QDir>
+#include <QDirIterator>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QFutureWatcher>
+#include <QLockFile>
 #include <QTemporaryDir>
 #include <QUuid>
 #include <QPromise>
@@ -25,20 +29,45 @@ bool insideImportRoot(const QString &root, const QString &path) {
   return relative != QStringLiteral("..") && !relative.startsWith(QStringLiteral("../")) &&
          !QDir::isAbsolutePath(relative);
 }
+struct AreaInput { QString path; bool directory; };
+int countAreaInputFiles(const QVector<AreaInput> &inputs, const std::function<bool()> &cancelled) {
+  int total = 0;
+  for (const auto &input : inputs) {
+    if (!input.directory) { ++total; continue; }
+    if (!QFileInfo(input.path).isDir()) continue;
+    QStringList pendingDirs{input.path};
+    while (!pendingDirs.isEmpty() && !(cancelled && cancelled())) {
+      const QString folder = pendingDirs.takeLast();
+      QDirIterator it(folder, QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
+      while (it.hasNext()) {
+        it.next();
+        const auto info = it.fileInfo();
+        if (info.isDir()) { if (!info.isSymLink()) pendingDirs << info.filePath(); }
+        else if (info.isFile()) ++total;
+      }
+    }
+  }
+  return total;
+}
+std::shared_ptr<QLockFile> lockStagingDirectory(const QString &stagingPath) {
+  auto lock = std::make_shared<QLockFile>(QDir(stagingPath).filePath(QStringLiteral(".paleo-area-active.lock")));
+  lock->setStaleLockTime(0);
+  lock->tryLock(0);
+  return lock;
+}
 }
 
 void ProjectSetupWorkflow::importAreaSources(const ProjectSetupSources &sources,
     const ProjectSetupPreview &preview, quint64 session)
 {
-  struct Input { QString path; bool directory; };
-  QVector<Input> inputs;
+  QVector<AreaInput> inputs;
   const auto addInput = [&](const QString &path, bool directory) {
-    if (std::any_of(inputs.cbegin(), inputs.cend(), [&](const Input &input) {
+    if (std::any_of(inputs.cbegin(), inputs.cend(), [&](const AreaInput &input) {
           return input.directory ? insideImportRoot(input.path, path) : input.path == path;
         }))
       return;
     if (directory)
-      inputs.erase(std::remove_if(inputs.begin(), inputs.end(), [&](const Input &input) {
+      inputs.erase(std::remove_if(inputs.begin(), inputs.end(), [&](const AreaInput &input) {
         return insideImportRoot(path, input.path);
       }), inputs.end());
     inputs.append({path, directory});
@@ -69,6 +98,7 @@ void ProjectSetupWorkflow::importAreaSources(const ProjectSetupSources &sources,
   const auto staging = std::make_shared<QTemporaryDir>(
       QDir(QFileInfo(project).absolutePath()).filePath(".paleo-area-XXXXXX"));
   if (!staging->isValid()) { emit finished(QStringLiteral("无法创建工区模型暂存目录"), false); return; }
+  const auto stagingLock = lockStagingDirectory(staging->path());
   const auto modelProblems = std::make_shared<QMap<QString, QString>>();
   const auto modelSummary = std::make_shared<QString>();
   const auto coordinates = std::make_shared<paleo::data::ProjectCrsInfo>();
@@ -79,16 +109,23 @@ void ProjectSetupWorkflow::importAreaSources(const ProjectSetupSources &sources,
     paleo::tasks::reportProgress(modelTask, done, total, text);
   };
   reportStage(0, 0, QStringLiteral("准备工区数据模型"));
-  connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, sources, preview, session, stop, project, staging, generation, modelSummary, modelProblems, coordinates, expected] {
+  connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, sources, preview, session, stop, project, staging, stagingLock, generation, modelSummary, modelProblems, coordinates, expected] {
     const QString error = watcher->future().isCanceled() ? QStringLiteral("工区模型导入已取消") : watcher->result();
     watcher->deleteLater();
     if (generation != m_areaGeneration || !m_project || m_project->sessionId() != session || !m_imports) return;
     if (stop->load() || !error.isEmpty()) { emit finished(error, false); return; }
     staging->setAutoRemove(false);
+    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     QString publicationError;
     if (!paleo::area_model::publishPreparedModel(project, staging->path(), *expected, &publicationError)) {
-      if (!paleo::area_model::hasPendingModelPublication(project)) staging->setAutoRemove(true);
-      emit finished(publicationError, false); return;
+      if (!paleo::area_model::hasPendingModelPublication(project)) {
+        staging->setAutoRemove(true);
+        emit finished(publicationError, false);
+      } else {
+        emit finished(QStringLiteral("导入已落盘，但活动工区目录暂时被占用未能切换；请关闭占用进程后重试恢复，或重启软件自动完成提交。")
+                          + QStringLiteral("\n") + publicationError, false);
+      }
+      return;
     }
     paleo::area_model::registerProject(project, m_imports->importService());
     AreaRules::setProjectDir(project, paleo::area_model::mappingBoundaries(project));
@@ -113,13 +150,13 @@ void ProjectSetupWorkflow::importAreaSources(const ProjectSetupSources &sources,
   });
   const auto crs = preview.projectCrs;
   const auto crsUnit = preview.pointMapping.value("unit").toString();
-  const auto future = QtConcurrent::run(paleo::tasks::pool(m_mapTasks.data()), [inputs, project, stop, staging, modelSummary, modelProblems, coordinates, reportStage, crs, crsUnit, expected](QPromise<QString> &promise) {
+  const auto future = QtConcurrent::run(paleo::tasks::pool(m_mapTasks.data()), [inputs, project, stop, staging, stagingLock, modelSummary, modelProblems, coordinates, reportStage, crs, crsUnit, expected](QPromise<QString> &promise) {
+    Q_UNUSED(stagingLock);
     promise.setProgressRange(0, 0);
     promise.setProgressValueAndText(0, QStringLiteral("准备工区数据模型"));
     const QString active = paleo::area_model::directory(project);
     const QString prepared = paleo::area_model::directory(staging->path());
     {
-      promise.setProgressValueAndText(0, QStringLiteral("准备现有工区模型的一致性快照"));
       reportStage(0, 0, QStringLiteral("准备现有工区模型的一致性快照"));
       paleo::data::DataService current;
       std::string detail;
@@ -132,10 +169,28 @@ void ProjectSetupWorkflow::importAreaSources(const ProjectSetupSources &sources,
         { promise.addResult(QString::fromUtf8(detail)); return; }
     }
     const auto cancelled = [stop] { return stop->load(); };
-    const auto progress = [&promise, reportStage](int done, int total, const QString &text) {
-      reportStage(done, total, text);
-      promise.setProgressRange(0, total);
-      promise.setProgressValueAndText(done, text);
+    int completedOffset = 0;
+    const int estimatedTotal = countAreaInputFiles(inputs, cancelled);
+    int lastAggDone = 0;
+    int lastReportedDone = -1;
+    QString lastReportedText;
+    QElapsedTimer throttle;
+    throttle.start();
+    const auto progress = [reportStage, &completedOffset, estimatedTotal, &lastAggDone, &lastReportedDone, &lastReportedText, &throttle](int done, int total, const QString &text) {
+      int aggTotal = std::max(estimatedTotal, 1);
+      int aggDone = lastAggDone;
+      if (total > 0) {
+        aggTotal = std::max(estimatedTotal, completedOffset + total);
+        aggDone = std::max(lastAggDone, std::min(aggTotal, completedOffset + done));
+        lastAggDone = aggDone;
+      } else if (lastAggDone >= estimatedTotal && estimatedTotal > 0) {
+        aggDone = std::max(0, estimatedTotal - 1);
+      }
+      if (aggDone == lastReportedDone && text == lastReportedText && throttle.elapsed() < 250) return;
+      lastReportedDone = aggDone;
+      lastReportedText = text;
+      throttle.restart();
+      reportStage(aggDone, aggTotal, text);
     };
     bool finalizationNeeded = false;
     for (const auto &input : inputs) {
@@ -155,6 +210,7 @@ void ProjectSetupWorkflow::importAreaSources(const ProjectSetupSources &sources,
                 cancelled, progress, crs, crsUnit, paleo::area_model::ImportFinalization::Deferred);
       if (!imported)
         { promise.addResult(error.isEmpty() ? QStringLiteral("工区模型导入失败") : error); return; }
+      completedOffset += report.seen;
       finalizationNeeded |= report.failed == 0 || report.imported > 0 || report.registered > 0 || report.cached > 0;
       if (report.failed > 0) modelProblems->insert(input.path, error);
       *modelSummary += ProjectSetupWorkflow::tr("工区模型：扫描 %1，导入 %2，登记 %3，待核对 %4，跳过 %5，失败 %6。")
@@ -183,7 +239,7 @@ void ProjectSetupWorkflow::importAreaSources(const ProjectSetupSources &sources,
       *modelSummary += ProjectSetupWorkflow::tr("来源坐标系不是 EPSG 代码，工程基准已默认采用 EPSG:32650。已写明且不能对应到 EPSG 的坐标系保持原样。") + '\n';
     else if (coordinates->coordinateSystem.empty() && !coordinates->hasConflict)
       *modelSummary += ProjectSetupWorkflow::tr("资料未提供可唯一确定的 EPSG，工程基准已默认采用 EPSG:32650。") + '\n';
-    reportStage(0, 0, QStringLiteral("工区数据模型已准备完成，正在更新资料索引"));
+    reportStage(std::max(1, estimatedTotal), std::max(1, estimatedTotal), QStringLiteral("工区数据模型已准备完成，正在更新资料索引"));
     promise.addResult(QString());
   });
   auto *task = paleo::tasks::track(m_mapTasks, watcher, future, QStringLiteral("导入工区数据模型"), false,

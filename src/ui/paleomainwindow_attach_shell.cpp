@@ -392,7 +392,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
         if (m_impl->m_projectSvc)
           connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, this,
                   [refreshIds](const QString &) { refreshIds(); });
-        bottomTabs->addTab(attrPanel, tr("属性表"));
+        bottomTabs->setTabVisible(bottomTabs->addTab(attrPanel, tr("属性表")), false);
       }
     }
 
@@ -787,6 +787,7 @@ void PaleoMainWindow::showAttributeTable(const QString &layerId) {
       this, QStringLiteral("bottomTabs"));
   if (!panel || !tabs) return;
   panel->showLayer(layerId);
+  if (const int idx = tabs->indexOf(panel); idx >= 0) tabs->setTabVisible(idx, true);
   tabs->setCurrentWidget(panel);
   if (m_impl->m_workbenchShell)
     m_impl->m_workbenchShell->setBottomVisible(true);
@@ -829,7 +830,8 @@ void PaleoMainWindow::attachReleasePanel(PaleoProjectStore *store)
     // 锁状态变化（持锁/放锁）即时反映到创建入口，不等到下一次开工程。
     connect(store, &PaleoProjectStore::readOnlyChanged, releasePanel,
             &ReleasePanel::refresh);
-    bottomTabs->addTab(releasePanel, tr("发布"));
+    const int relIdx = bottomTabs->addTab(releasePanel, tr("发布"));
+    bottomTabs->setTabVisible(relIdx, false);
   }
 }
 

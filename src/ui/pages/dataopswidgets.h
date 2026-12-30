@@ -323,6 +323,7 @@ public:
       {FilterDim::Unlinked, QT_TR_NOOP("未挂接")},
       {FilterDim::UnknownType, QT_TR_NOOP("类型未知")},
       {FilterDim::Warned, QT_TR_NOOP("有警告")},
+      {FilterDim::Source, QT_TR_NOOP("来源")},
     };
     for (const auto &k : kDims)
       m_dim->addItem(tr(k.label), int(k.d));

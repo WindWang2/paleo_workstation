@@ -11,6 +11,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTabWidget>
@@ -112,6 +113,7 @@ WorkbenchInspector::WorkbenchInspector(QWidget *parent) : ChromePanel(Surface::S
 
   m_taskStack = new QStackedWidget(taskSplit);
   m_taskStack->setObjectName(QStringLiteral("workbenchInspectorTaskStack"));
+  m_taskStack->setMinimumHeight(0);
   for (const char *rawMod : kTaskModules) {
     const QString mod = QString::fromLatin1(rawMod);
     auto *mp = new QWidget(m_taskStack);
@@ -125,6 +127,7 @@ WorkbenchInspector::WorkbenchInspector(QWidget *parent) : ChromePanel(Surface::S
   taskSplit->addWidget(m_taskStack);
 
   auto *taskParamBox = new QWidget(taskSplit);
+  taskParamBox->setMinimumHeight(0);
   auto *taskLay = new QVBoxLayout(taskParamBox);
   taskLay->setContentsMargins(t.spacingSm, t.spacingSm, t.spacingSm, t.spacingSm);
   taskLay->setSpacing(t.spacingSm);
@@ -134,14 +137,26 @@ WorkbenchInspector::WorkbenchInspector(QWidget *parent) : ChromePanel(Surface::S
   PaleoTheme::styleSectionTitle(m_taskTitleLabel);
   taskLay->addWidget(m_taskTitleLabel);
 
-  m_taskHost = new QWidget(taskParamBox);
+  struct BoundedScrollArea final : QScrollArea {
+    using QScrollArea::QScrollArea;
+    QSize minimumSizeHint() const override { return QSize(120, 80); }
+    bool hasHeightForWidth() const override { return false; }
+  };
+  auto *taskScroll = new BoundedScrollArea(taskParamBox);
+  taskScroll->setWidgetResizable(true);
+  taskScroll->setFrameShape(QFrame::NoFrame);
+  taskScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  taskScroll->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+
+  m_taskHost = new QWidget(taskScroll);
   m_taskHost->setObjectName(QStringLiteral("workbenchInspectorTaskHost"));
   m_taskHost->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
   m_taskHost->installEventFilter(this);
   m_taskLay = new QVBoxLayout(m_taskHost);
   m_taskLay->setContentsMargins(0, 0, 0, 0);
   m_taskLay->setSpacing(0);
-  taskLay->addWidget(m_taskHost, 1);
+  taskScroll->setWidget(m_taskHost);
+  taskLay->addWidget(taskScroll, 1);
 
   m_runBtn = new QPushButton(tr("运行任务"), taskParamBox);
   m_runBtn->setObjectName(QStringLiteral("workbenchInspectorRunButton"));

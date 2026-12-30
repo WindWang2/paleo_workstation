@@ -50,8 +50,8 @@ QWidget *DataGraphPage::createGraphPanels() {
   auto *relations = new QFrame(surface); m_relationsPanel = relations;
   relations->setObjectName(QStringLiteral("dataGraphRelationsPanel"));
   auto *rl = new QVBoxLayout(relations);
-  rl->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingMd);
-  rl->setSpacing(t.spacingSm);
+  rl->setContentsMargins(t.spacingSm, t.spacingSm, t.spacingSm, t.spacingSm);
+  rl->setSpacing(t.spacingXs);
   auto *dl = new QVBoxLayout(details);
   dl->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingMd);
   dl->setSpacing(t.spacingSm);
@@ -59,12 +59,16 @@ QWidget *DataGraphPage::createGraphPanels() {
     auto *row = new QHBoxLayout; auto *label = new QLabel(text, panel);
     auto font = label->font(); font.setBold(true); font.setPointSize(t.bodyPt + 2); label->setFont(font);
     row->addWidget(label, 1);
-    if (close) { auto *button = new QToolButton(panel); button->setText(QString::fromUtf8("×")); button->setToolTip(tr("收起节点详情"));
-      connect(button, &QToolButton::clicked, surface, [surface] { surface->detailsWanted = false; surface->arrange(); }); row->addWidget(button); }
+    if (close) { auto *button = new QToolButton(panel); button->setText(QString::fromUtf8("×")); button->setToolTip(tr("收起面板"));
+      connect(button, &QToolButton::clicked, surface, [surface, panel] {
+        if (panel == surface->details) surface->detailsWanted = false;
+        else panel->hide();
+        surface->arrange();
+      }); row->addWidget(button); }
     layout->addLayout(row); return label;
   };
   heading(dl, details, tr("节点详情"), true);
-  m_relationHeading = heading(rl, relations, tr("图谱概览"), false);
+  m_relationHeading = heading(rl, relations, tr("图谱概览"), true);
   m_graphLegend = new QLabel(relations); m_graphLegend->setWordWrap(true); m_graphLegend->setTextFormat(Qt::RichText);
   rl->addWidget(m_graphLegend);
   m_relations = new QTreeWidget(relations);

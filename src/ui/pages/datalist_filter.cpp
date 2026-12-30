@@ -233,6 +233,10 @@ void DataListPanel::refreshChipBar()
     m_filterBar->setValueVocabulary(paleo::dataops::FilterDim::Status,
                                     {paleo::dataops::filterStatusLabel(QStringLiteral("RAW")),
                                      paleo::dataops::filterStatusLabel(QStringLiteral("DERIVED"))});
+    m_filterBar->setValueVocabulary(paleo::dataops::FilterDim::Source,
+                                    {paleo::dataops::filterSourceLabel(QStringLiteral("vdb")),
+                                     paleo::dataops::filterSourceLabel(QStringLiteral("local")),
+                                     paleo::dataops::filterSourceLabel(QStringLiteral("derived"))});
     m_filterBar->setValueVocabulary(paleo::dataops::FilterDim::Role, sorted(roles));
     m_filterBar->setValueVocabulary(paleo::dataops::FilterDim::Entity, sorted(entities));
     m_filterBar->setValueVocabulary(paleo::dataops::FilterDim::Tag, sorted(tags));

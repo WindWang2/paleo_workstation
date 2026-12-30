@@ -38,6 +38,7 @@
 #include "../paleotheme_tokens.h"
 #include "dataops/dataopsfilter.h"
 #include "dataops/dataopsmodel.h"
+#include "dataops/dataopstypes.h"
 
 namespace paleo::dataops
 {
@@ -139,7 +140,7 @@ public:
       switch (idx.column())
       {
         case ColName: return r.displayName;
-        case ColType: return r.effectiveType;
+        case ColType: return assetTypeShortLabel(r.effectiveType);
         case ColEntities: return r.entityNames.join(QStringLiteral("、"));
         case ColTags: return r.tags.join(QStringLiteral("、"));
         case ColSize: return r.sizeBytes > 0 ? QString::number(r.sizeBytes) : QString();
@@ -154,8 +155,9 @@ public:
     }
     else if (role == Qt::ToolTipRole)
     {
+      const QString typeText = assetTypeDisplayLabel(r.effectiveType);
       return tr("%1\n类型 %2 · 版本 v%3 · 标签 %4")
-          .arg(r.displayName, r.effectiveType)
+          .arg(r.displayName, typeText.isEmpty() ? r.effectiveType : typeText)
           .arg(r.currentVersionNo)
           .arg(r.tags.isEmpty() ? tr("无") : r.tags.join(QStringLiteral("、")));
     }
@@ -401,7 +403,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT AssetGroupTree : public QTreeWidget
 {
   Q_OBJECT
 public:
-  enum class GroupBy { Type, Entity, Tag, Version };
+  enum class GroupBy { Type, Entity, Tag, Version, Source, OrganizeState };
   explicit AssetGroupTree(QWidget *parent = nullptr)
     : QTreeWidget(parent)
   {
@@ -441,7 +443,7 @@ public:
         leaf->setText(0, r.displayName);
         leaf->setData(0, Qt::UserRole, r.assetId);
         leaf->setData(0, Qt::UserRole + 2, QStringLiteral("asset"));
-        leaf->setText(1, r.effectiveType);
+        leaf->setText(1, assetTypeShortLabel(r.effectiveType));
       }
     }
     for (auto it = groups.constBegin(); it != groups.constEnd(); ++it)
@@ -455,13 +457,28 @@ private:
     switch (m_group)
     {
       case GroupBy::Type:
-        return {r.effectiveType.isEmpty() ? tr("未知类型") : r.effectiveType};
+        return {assetTypeShortLabel(r.effectiveType)};
       case GroupBy::Entity:
         return r.entityNames.isEmpty() ? QStringList{} : r.entityNames;
       case GroupBy::Tag:
         return r.tags;
       case GroupBy::Version:
         return {QStringLiteral("v%1").arg(r.currentVersionNo)};
+      case GroupBy::Source:
+        if (r.fromVdb)
+          return {tr("VDB 平台")};
+        if (r.status == QLatin1String("DERIVED"))
+          return {tr("派生图件")};
+        return {tr("本地导入")};
+      case GroupBy::OrganizeState:
+        if (r.unresolved)
+          return {tr("有未决冲突")};
+        if (r.effectiveType.isEmpty() ||
+            r.effectiveType.compare(QLatin1String("unknown"), Qt::CaseInsensitive) == 0)
+          return {tr("类型未知")};
+        if (r.entityNames.isEmpty())
+          return {tr("待挂接实体")};
+        return {tr("已归属就绪")};
     }
     return {};
   }

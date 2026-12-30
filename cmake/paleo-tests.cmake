@@ -486,6 +486,7 @@ set_tests_properties(tst_panels PROPERTIES RUN_SERIAL TRUE)
 # tests/helpers/dataopsfixture.h）。RUN_SERIAL 同 tst_panels（d2 计时断言）。
 add_paleo_test(tst_panels_dataops LIBS paleo_domain paleo_io paleo_qgis_map paleo_services_preview paleo_store paleo_ui_data paleo_ui_shell paleo_ui_theme paleo_workflow_mapping paleo_workflow_ops paleo_workflow_project MODULE domain)                     # 伞式（dataops 族，逐字搬运）
 set_tests_properties(tst_panels_dataops PROPERTIES RUN_SERIAL TRUE)
+add_paleo_test(tst_data_organization LIBS paleo_domain paleo_io paleo_qgis_map paleo_services_preview paleo_store paleo_ui_data paleo_ui_shell paleo_ui_theme paleo_workflow_ops paleo_workflow_project Paleo::paleo_data_service MODULE ui)
 # tst_mappingpages 无条件引用 PaleoOnnxService（源含 onnxpredictionservice.h），
 # 仅在 PALEO_HAVE_ORT 时注册——无 ORT 构建 paleo_ai_onnx 目标不存在。
 if(PALEO_HAVE_ORT)

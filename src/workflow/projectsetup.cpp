@@ -325,6 +325,25 @@ bool ProjectSetupWorkflow::applySources(const ProjectSetupSources &sources, cons
   });
   return true;
 }
+bool ProjectSetupWorkflow::hasPendingModelPublication() const
+{
+  if (!m_project || m_project->projectPath().isEmpty()) return false;
+  return paleo::area_model::hasPendingModelPublication(QFileInfo(m_project->projectPath()).absolutePath());
+}
+bool ProjectSetupWorkflow::retryPendingModelPublication(QString *error)
+{
+  if (!m_imports || !m_imports->importService() || !m_imports->importService()->catalog()) {
+    if (error) *error = tr("目录服务尚未就绪，无法重试模型发布");
+    return false;
+  }
+  auto *catalog = m_imports->importService()->catalog();
+  if (!paleo::area_model::recoverModelPublication(*catalog, error)) return false;
+  const QString project = QFileInfo(m_project->projectPath()).absolutePath();
+  paleo::area_model::registerProject(project, m_imports->importService());
+  AreaRules::setProjectDir(project, paleo::area_model::mappingBoundaries(project));
+  emit projectHorizonsChanged();
+  return true;
+}
 void ProjectSetupWorkflow::importCatalogSources(const ProjectSetupSources &sources,
     const ProjectSetupPreview &preview, quint64 session)
 {

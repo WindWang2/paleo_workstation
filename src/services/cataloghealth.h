@@ -36,7 +36,8 @@ enum class IssueKind
   OrphanEntity,
   NoVersionAsset,
   InvalidRoleLink,
-  StaleVersion // 方向 36：与血缘图共享 extra[stale]/staleReason，不再另算状态。
+  StaleVersion, // 方向 36：与血缘图共享 extra[stale]/staleReason，不再另算状态。
+  OrphanStaging // 父目录遗留的 .paleo-area-* 暂存目录（未锁且无发布凭据引用）。
 };
 
 struct HealthIssue

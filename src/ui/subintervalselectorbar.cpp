@@ -425,15 +425,14 @@ void SubIntervalSelectorBar::rebuildRevisionCombo( const paleo::strat::SchemeSel
     QString err;
     if ( choices ) revs = choices->revisions;
     else paleo::strat::listProjectSchemeRevisionsFromDir( m_projectDir, schemeId, revs, &err );
-    for ( const auto &r : revs )
+    for ( int i = 0; i < revs.size(); ++i )
     {
+      const auto &r = revs[i];
       SubIntervalLabeledChoice row;
       row.id = r.revision;
-      row.label = shortRevision( r.revision );
-      if ( !r.note.isEmpty() )
-        row.label += QStringLiteral( " · " ) + r.note;
-      else if ( !r.created.isEmpty() )
-        row.label += QStringLiteral( " · " ) + r.created;
+      row.label = !r.note.isEmpty() ? r.note : tr( "方案 #%1" ).arg( i + 1 );
+      if ( !r.created.isEmpty() )
+        row.label += QStringLiteral( " · " ) + r.created.left( 10 );
       m_revisionChoices.push_back( row );
     }
   }
@@ -441,7 +440,7 @@ void SubIntervalSelectorBar::rebuildRevisionCombo( const paleo::strat::SchemeSel
   {
     SubIntervalLabeledChoice row;
     row.id = QString::fromStdString( m_scheme.revision.value );
-    row.label = row.id.isEmpty() ? tr( "（草稿）" ) : shortRevision( row.id );
+    row.label = row.id.isEmpty() ? tr( "（草稿）" ) : tr( "当前方案" );
     m_revisionChoices.push_back( row );
   }
   refillRevisionComboPage( true );

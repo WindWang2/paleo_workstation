@@ -230,7 +230,7 @@ QWidget *DataPreviewTabs::buildSurveyAreaContent(QWidget *page)
   // 坐标系标签；完整工区范围由数据服务异步恢复，状态写入工具提示。
   const QString crsText = canvas->mapSettings().destinationCrs().type() == Qgis::CrsType::Engineering
                               ? tr("局部工程坐标 (米)")
-                              : canvas->mapSettings().destinationCrs().userFriendlyIdentifier();
+                              : tr("工程基准: %1").arg(canvas->mapSettings().destinationCrs().userFriendlyIdentifier());
   auto *crsLabel = new QLabel(crsText, topBar);
   crsLabel->setObjectName(QStringLiteral("surveyAreaExtentLabel"));
   QFont crsFont = PaleoTheme::monoFont();

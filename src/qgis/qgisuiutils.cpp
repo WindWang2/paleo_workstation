@@ -159,11 +159,19 @@ void connectCanvasStatus(QgisCanvasController *canvasCtl, QgisProjectService *pr
   }
   if (handlers.crs)
   {
-    const auto updateCrs = [cv, engineeringCrsText, cb = std::move(handlers.crs)] {
+    const auto updateCrs = [cv, projectSvc, engineeringCrsText, cb = std::move(handlers.crs)] {
       const auto crs = cv->mapSettings().destinationCrs();
-      const QString text = crs.type() == Qgis::CrsType::Engineering
-                               ? engineeringCrsText
-                               : (crs.authid().isEmpty() ? crs.description() : crs.authid());
+      const QString canvasAuth = crs.authid().isEmpty() ? crs.description() : crs.authid();
+      QString text = crs.type() == Qgis::CrsType::Engineering
+                         ? engineeringCrsText
+                         : QObject::tr("工程基准: %1").arg(canvasAuth);
+      if (projectSvc && projectSvc->project() && crs.authid() == QLatin1String("EPSG:3857")) {
+        const auto surveyCrs = paleo::mapreference::confirmedSurveyCrs(projectSvc->project());
+        if (surveyCrs.isValid() && !surveyCrs.authid().isEmpty() &&
+            surveyCrs.authid() != QLatin1String("EPSG:3857")) {
+          text = QObject::tr("工程基准: %1 · 显示投影: %2").arg(surveyCrs.authid(), canvasAuth);
+        }
+      }
       cb(text, crs.description());
     };
     updateCrs();

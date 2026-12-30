@@ -10,12 +10,16 @@
 #include <QHash>
 #include <QLabel>
 #include <QMap>
+#include <QPushButton>
 #include <QSet>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <algorithm>
+#include <functional>
 
-inline void syncDataTreeEmptyState(QTreeWidget *tree)
+inline void syncDataTreeEmptyState(QTreeWidget *tree, bool filtering = false,
+                                   const QString &needle = {},
+                                   const std::function<void()> &onClear = {})
 {
   if (!tree) return;
   auto *empty = tree->findChild<QLabel *>(QStringLiteral("dataTreeEmptyLabel"));
@@ -23,7 +27,29 @@ inline void syncDataTreeEmptyState(QTreeWidget *tree)
   bool anyVisible = false;
   for (int i = 0; i < tree->topLevelItemCount() && !anyVisible; ++i)
     if (const QTreeWidgetItem *it = tree->topLevelItem(i); it && !it->isHidden()) anyVisible = true;
-  empty->setVisible(!anyVisible);
+  auto *clearBtn = tree->findChild<QPushButton *>(QStringLiteral("dataTreeClearFilterBtn"));
+  if (!clearBtn && onClear) {
+    clearBtn = new QPushButton(QObject::tr("清除筛选"), tree);
+    clearBtn->setObjectName(QStringLiteral("dataTreeClearFilterBtn"));
+    clearBtn->adjustSize();
+    QObject::connect(clearBtn, &QPushButton::clicked, tree, [onClear] { onClear(); });
+  }
+  if (!anyVisible && filtering) {
+    empty->setText(needle.isEmpty()
+                       ? QObject::tr("当前筛选条件下无匹配数据")
+                       : QObject::tr("未找到匹配「%1」的数据").arg(needle));
+    empty->setVisible(true);
+    if (clearBtn) {
+      clearBtn->move(qMax(8, (tree->width() - clearBtn->width()) / 2),
+                     qMax(8, tree->height() / 2 + 24));
+      clearBtn->raise();
+      clearBtn->setVisible(true);
+    }
+  } else {
+    empty->setText(QObject::tr("暂无工区数据\n点击「导入」或拖入文件"));
+    empty->setVisible(!anyVisible);
+    if (clearBtn) clearBtn->setVisible(false);
+  }
 }
 
 inline int countItemNodes(const QTreeWidgetItem *item)

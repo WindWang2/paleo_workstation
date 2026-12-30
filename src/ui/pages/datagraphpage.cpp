@@ -14,6 +14,7 @@
 #include <QDir>
 #include "../paleofiledialog.h"
 #include <QFileInfo>
+#include <QSettings>
 #include <QGraphicsObject>
 #include <QGraphicsScene>
 #include <QGraphicsSceneMouseEvent>
@@ -72,6 +73,10 @@ void syncDataGraphExport(QToolButton *button, bool busy, bool hasNodes)
   button->setEnabled(on);
   button->setToolTip(tip);
   button->setAccessibleName(tip);
+}
+void rememberDataGraphMode(QComboBox *combo) {
+  QSettings s;
+  s.setValue(QStringLiteral("datagraph/lastMode"), combo->currentData().toInt());
 }
 } // namespace
 
@@ -224,8 +229,7 @@ DataGraphPage::DataGraphPage(QWidget *parent)
   if (!m_workflow)
     m_status->setText(tr("资料图谱编排未注入"));
   for (auto *combo : {m_mode, m_category, m_stage})
-    connect(combo, &QComboBox::currentIndexChanged, this,
-            [this] { request(); });
+    connect(combo, &QComboBox::currentIndexChanged, this, [this, combo] { if (combo == m_mode) rememberDataGraphMode(m_mode); request(); });
   connect(m_search, &QLineEdit::textChanged, this, [this] { request(); });
   connect(m_depth, &QSpinBox::valueChanged, this, [this] { request(); });
   connect(m_history, &QToolButton::toggled, this, [this] { request(); });
@@ -392,16 +396,27 @@ void DataGraphPage::openRelations(const QString &asset, const QString &version,
 void DataGraphPage::openFocused(const QString &asset, const QString &version,
                                 const QString &entity, Mode mode) {
   m_selected = {};
+  const bool bareReopen = asset.isEmpty() && version.isEmpty() && entity.isEmpty();
   m_focus = !version.isEmpty()  ? versionKey(version)
             : !asset.isEmpty()  ? assetKey(asset)
             : !entity.isEmpty() ? entityKey(entity)
                                 : m_focus;
+  Mode effectiveMode = mode;
+  if (bareReopen) {
+    QSettings s;
+    const int saved = s.value(QStringLiteral("datagraph/lastMode"), int(Mode::Knowledge)).toInt();
+    effectiveMode = (saved >= int(Mode::Knowledge) && saved <= int(Mode::Impact))
+                        ? Mode(saved)
+                        : Mode::Knowledge;
+    if (m_focus.isEmpty() && (effectiveMode == Mode::Relations || effectiveMode == Mode::Lineage || effectiveMode == Mode::Impact))
+      effectiveMode = Mode::Knowledge;
+  }
   QSignalBlocker a(m_category), b(m_stage), c(m_search), d(m_mode);
   m_category->setCurrentIndex(0);
   m_stage->setCurrentIndex(0);
   m_search->clear();
-  m_mode->setCurrentIndex(
-      m_focus.isEmpty() ? 0 : qMax(0, m_mode->findData(int(mode))));
+  const int targetIdx = m_mode->findData(int(effectiveMode));
+  m_mode->setCurrentIndex(targetIdx >= 0 ? targetIdx : 0);
   // 一次入口只发一次查询：返回栈只记录用户真正到过的图谱状态。
   request();
 }

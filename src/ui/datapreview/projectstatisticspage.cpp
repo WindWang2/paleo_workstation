@@ -106,7 +106,13 @@ QWidget *horizonCard(const QVariantMap &row, QWidget *parent)
   frame->setProperty("dashboardHorizon", row.value("horizon"));
   auto *layout = cardLayout(frame);
   auto *header = new QHBoxLayout;
-  auto *name = textLabel(row.value("horizon").toString(), frame);
+  QString displayName = row.value("label").toString();
+  if (displayName.isEmpty()) {
+    displayName = row.value("horizon").toString();
+    if (displayName.startsWith(QLatin1String("agg-")))
+      displayName = displayName.mid(4).replace(QLatin1Char('-'), QChar(0x2013));
+  }
+  auto *name = textLabel(displayName, frame);
   name->setFont(PaleoTheme::monoFont(PaleoTheme::tokens().titlePt));
   header->addWidget(name);
   header->addStretch();

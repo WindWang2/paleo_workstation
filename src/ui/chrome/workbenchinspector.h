@@ -72,6 +72,8 @@ public:
 
   QPushButton *runButton() const { return m_runBtn; }
   QList<QAction *> surfaceActions() const { return m_actions; }
+  QSize minimumSizeHint() const override { return QSize(220, 180); }
+  bool hasHeightForWidth() const override { return false; }
 
 protected:
   bool eventFilter(QObject *watched, QEvent *event) override;

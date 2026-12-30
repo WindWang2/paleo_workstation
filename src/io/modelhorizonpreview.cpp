@@ -35,10 +35,11 @@ paleo::area_model::Read readModelHorizonPreview(const QString &source, BinnedHor
         grid.coordinateSystem=QString::fromUtf8(coordinates.coordinateSystem);
       }
       if(grid.coordinateSystem.isEmpty())return fail(QStringLiteral("层位缺少平面坐标系"));
-      if((horizon.timeUnit!="ms"&&horizon.timeUnit!="s")||
-         (horizon.timeType!="TWT"&&horizon.timeType!="OWT"))
+      const std::string timeUnit=horizon.timeUnit.empty()?std::string("ms"):horizon.timeUnit;
+      const std::string timeType=horizon.timeType.empty()?std::string("TWT"):horizon.timeType;
+      if((timeUnit!="ms"&&timeUnit!="s")||(timeType!="TWT"&&timeType!="OWT"))
         return fail(QStringLiteral("层位时间单位或单/双程类型不受支持"));
-      timeScale=(horizon.timeUnit=="s"?1000.:1.)*(horizon.timeType=="OWT"?2.:1.);
+      timeScale=(timeUnit=="s"?1000.:1.)*(timeType=="OWT"?2.:1.);
     }
     points.insert(points.end(),horizon.points.begin(),horizon.points.end());
   }

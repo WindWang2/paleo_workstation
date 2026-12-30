@@ -843,10 +843,15 @@ void PreviewTocPanel::rebuildQuickPanel()
   {
     typeText = QObject::tr( "矢量（%1 要素）" ).arg( vl->featureCount() );
   }
+  const QString sourceText =
+      (l->providerType() == QLatin1String("memory") &&
+       (l->source().contains(QLatin1String("crs=WKT:")) || l->source().contains(QLatin1String("ENGCRS["))))
+          ? QObject::tr("内存图层（%1）").arg(l->crs().userFriendlyIdentifier())
+          : l->source();
   m_propsLabel->setText( QStringLiteral( "<b>%1</b><br>%2: %3<br>%4: %5<br>%6: %7" )
                              .arg( l->name().toHtmlEscaped(), QObject::tr( "类型" ), typeText,
                                    QObject::tr( "范围" ), formatExtent( l->extent() ),
-                                   QObject::tr( "源" ), l->source().toHtmlEscaped() ) +
+                                   QObject::tr( "源" ), sourceText.toHtmlEscaped() ) +
                              ( extraText.isEmpty() ? QString() : QStringLiteral( "<br>%1" ).arg( extraText ) ) );
   m_propsLabel->setVisible( true );
   m_suppressSignals = false;

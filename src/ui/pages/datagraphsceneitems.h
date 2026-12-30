@@ -19,7 +19,6 @@ public:
   explicit DataGraphNodeItem(const Node &n, bool network = false) : node(n), compact(network) {
     setFlags(ItemIsSelectable | ItemIsFocusable);
     setAcceptHoverEvents(true);
-    setFlag(ItemIgnoresTransformations, compact);
     setCursor(Qt::PointingHandCursor);
     setZValue(1);
     updateNode(n);
@@ -30,7 +29,7 @@ public:
   }
   void setCompact(bool value) {
     if (compact == value) return;
-    prepareGeometryChange(); compact = value; setFlag(ItemIgnoresTransformations, compact); update();
+    prepareGeometryChange(); compact = value; update();
   }
   void updateNode(const Node &n) {
     node = n;

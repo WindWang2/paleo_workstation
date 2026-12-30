@@ -146,12 +146,13 @@ static bool importWithCrs(const QString &project, const QString &source, bool si
   }
   paleo::data::ImportOptions options;
   options.copySources = false;
+  options.bulkStagingMode = (finalization == ImportFinalization::Deferred);
   bool threadsConfigured = false;
   const int threads = qEnvironmentVariableIntValue("PALEO_IMPORT_PARSER_THREADS", &threadsConfigured);
   options.parserThreads = std::clamp(threadsConfigured ? threads : 4, 1, 4);
   bool pendingConfigured = false;
   const int pendingMb = qEnvironmentVariableIntValue("PALEO_IMPORT_PENDING_MB", &pendingConfigured);
-  options.maxPendingBytes = qint64(std::clamp(pendingConfigured ? pendingMb : 256, 8, 1024)) * 1024 * 1024;
+  options.maxPendingBytes = qint64(std::clamp(pendingConfigured ? pendingMb : 512, 8, 1024)) * 1024 * 1024;
   options.parsing.comprehensiveWellMetreDepth = true;
   // A computation target is not a declaration of every input's source CRS.
   // Data_service collects explicit source declarations during parsing.
@@ -167,7 +168,10 @@ static bool importWithCrs(const QString &project, const QString &source, bool si
     if (progress && !report.cancelled) progress(1, 1, source);
   } else {
     ok = service.importDirectory(source.toUtf8().toStdString(), options, report, detail, [&progress](const paleo::data::ImportProgress &p) {
-      if (progress) progress(p.completed, p.total, QString::fromUtf8(p.status) + ": " + QString::fromUtf8(p.file));
+      if (!progress) return;
+      const QString st = QString::fromUtf8(p.status);
+      const QString file = p.file.empty() ? QString() : QFileInfo(QString::fromUtf8(p.file)).fileName();
+      progress(p.completed, p.total, file.isEmpty() ? st : (st + QStringLiteral(": ") + file));
     }, cancelled);
   }
   if (finalization == ImportFinalization::Immediate && !report.cancelled &&

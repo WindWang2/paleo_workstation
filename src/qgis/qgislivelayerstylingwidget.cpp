@@ -107,7 +107,7 @@ QgisLiveLayerStylingWidget::QgisLiveLayerStylingWidget(QWidget *parent)
   auto *header = new QFrame(this);
   header->setObjectName(QStringLiteral("liveStylingHeader"));
   auto *hl = new QHBoxLayout(header);
-  hl->setContentsMargins(8, 6, 6, 6);
+  hl->setContentsMargins(8, 4, 8, 4);
   hl->setSpacing(4);
   m_layerLabel = new QLabel(header);
   m_layerLabel->setObjectName(QStringLiteral("liveStylingLayerLabel"));
@@ -119,6 +119,7 @@ QgisLiveLayerStylingWidget::QgisLiveLayerStylingWidget(QWidget *parent)
 
   m_fullPropsBtn = new QPushButton(tr("属性…"), header);
   m_fullPropsBtn->setObjectName(QStringLiteral("liveStylingFullPropsBtn"));
+  m_fullPropsBtn->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
   m_fullPropsBtn->setToolTip(tr("打开完整的 QGIS 原生图层属性对话框"));
   connect(m_fullPropsBtn, &QPushButton::clicked, this,
           &QgisLiveLayerStylingWidget::openFullProperties);
@@ -126,6 +127,7 @@ QgisLiveLayerStylingWidget::QgisLiveLayerStylingWidget(QWidget *parent)
 
   m_closeBtn = new QPushButton(tr("收起"), header);
   m_closeBtn->setObjectName(QStringLiteral("liveStylingCloseBtn"));
+  m_closeBtn->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
   m_closeBtn->setToolTip(tr("折叠实时图层样式面板 (F7)"));
   connect(m_closeBtn, &QPushButton::clicked, this,
           &QgisLiveLayerStylingWidget::closeRequested);
@@ -165,8 +167,8 @@ QgisLiveLayerStylingWidget::QgisLiveLayerStylingWidget(QWidget *parent)
   auto *footer = new QFrame(this);
   footer->setObjectName(QStringLiteral("liveStylingFooter"));
   auto *fl = new QHBoxLayout(footer);
-  fl->setContentsMargins(8, 6, 8, 6);
-  fl->setSpacing(6);
+  fl->setContentsMargins(8, 4, 8, 4);
+  fl->setSpacing(8);
   m_liveCheck = new QCheckBox(tr("实时更新"), footer);
   m_liveCheck->setObjectName(QStringLiteral("liveStylingLiveCheck"));
   m_liveCheck->setChecked(true);
@@ -176,6 +178,7 @@ QgisLiveLayerStylingWidget::QgisLiveLayerStylingWidget(QWidget *parent)
 
   m_applyBtn = new QPushButton(tr("应用"), footer);
   m_applyBtn->setObjectName(QStringLiteral("liveStylingApplyBtn"));
+  m_applyBtn->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
   m_applyBtn->setToolTip(tr("立即将当前样式修改应用到图层并刷新画布"));
   connect(m_applyBtn, &QPushButton::clicked, this, &QgisLiveLayerStylingWidget::apply);
   fl->addWidget(m_applyBtn);

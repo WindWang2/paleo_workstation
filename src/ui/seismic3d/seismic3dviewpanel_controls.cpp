@@ -14,9 +14,8 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QCoreApplication>
-#include <QDialog>
+#include "../paleodialog.h"
 #include <QMenu>
-#include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLineEdit>
 #include <QRegularExpression>
@@ -363,9 +362,8 @@ void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
     });
     connect(btnCmapEdit_, &QToolButton::clicked, this, [this]() {
         // 控制点编辑：每行 "位置 颜色(#RRGGBB)"，0=负峰 1=正峰
-        QDialog dlg(this);
-        dlg.setWindowTitle(tr("自定义 colormap 控制点（位置 0..1，颜色 #RRGGBB）"));
-        auto *form = new QFormLayout(&dlg);
+        PaleoDialog dlg(this);
+        dlg.setHeaderTitle(tr("自定义 colormap 控制点（位置 0..1，颜色 #RRGGBB）"));
         auto *edit = new QTextEdit(&dlg);
         edit->setFont(PaleoTheme::monoFont(PaleoTheme::tokens().bodyPt));
         QStringList lines;
@@ -375,11 +373,7 @@ void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
         if (lines.isEmpty())
             lines << QStringLiteral("0.00 #1976d2\n0.50 #ffffff\n1.00 #dc2626");
         edit->setPlainText(lines.join(QLatin1Char('\n')));
-        form->addRow(edit);
-        auto *btnBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
-        connect(btnBox, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-        connect(btnBox, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-        form->addRow(btnBox);
+        dlg.contentLayout()->addWidget(edit, 1);
         if (dlg.exec() != QDialog::Accepted)
             return;
         QVector<Seismic3DColorStop> stops;
@@ -490,27 +484,28 @@ void Seismic3DViewPanel::buildRenderControls(QHBoxLayout *lay, QWidget *bar) {
         // 编辑器对话框：预设 + 曲线（变更实时生效——每拖一下只重传 256B LUT）
         if (!tf_.isValid())
             tf_ = Seismic3DTransferFunction::preset(QStringLiteral("均匀半透明"));
-        QDialog dlg(this);
-        dlg.setWindowTitle(tr("体渲染传递函数（0=负峰 1=正峰）"));
+        PaleoDialog dlg(this);
+        dlg.setHeaderTitle(tr("体渲染传递函数（0=负峰 1=正峰）"));
         dlg.setModal(false);
-        auto *lay = new QVBoxLayout(&dlg);
+        dlg.setAcceptButton(QString());
+        dlg.setRejectButton(tr("关闭"));
         auto *presetRow = new QWidget(&dlg);
         auto *presetLay = new QHBoxLayout(presetRow);
         presetLay->setContentsMargins(0, 0, 0, 0);
+        presetLay->setSpacing(PaleoTheme::tokens().spacingXs);
         presetLay->addWidget(new QLabel(tr("预设:"), presetRow));
         auto *cboPreset = new QComboBox(presetRow);
         cboPreset->addItem(QString());
         cboPreset->addItems(Seismic3DTransferFunction::presetNames());
         presetLay->addWidget(cboPreset);
-        presetLay->addStretch(1);
-        lay->addWidget(presetRow);
+        dlg.addHeaderWidget(presetRow);
         auto *editor = new Seismic3DTfEditorWidget(&dlg);
         editor->setTransferFunction(tf_);
-        lay->addWidget(editor, 1);
+        dlg.contentLayout()->addWidget(editor, 1);
         auto *hint = new QLabel(
             tr("拖圆点调位置/不透明度；双击插入停靠点；右键删除。"), &dlg);
         PaleoTheme::styleMutedCaption(hint);
-        lay->addWidget(hint);
+        dlg.contentLayout()->addWidget(hint);
         connect(cboPreset, &QComboBox::activated, this, [this, editor](int idx) {
             if (idx <= 0)
                 return;

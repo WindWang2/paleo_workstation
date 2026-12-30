@@ -1,9 +1,9 @@
 // 层：视图
 #include "faciesdisplaycontrol.h"
+#include "common/layouthelpers.h"
+#include "paleodialog.h"
 #include "paleotheme_tokens.h"
 #include <QComboBox>
-#include <QDialog>
-#include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -28,7 +28,6 @@ FaciesDisplayControl::FaciesDisplayControl(QWidget *parent) : QWidget(parent) {
   m_state = new QLabel(tr("请显示相图件"), this);
   m_state->setObjectName("ribbonFaciesDisplayState");
   m_state->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  layout->addWidget(m_state);
   auto *settings = new QToolButton(this);
   settings->setObjectName("ribbonFaciesScaleSettings");
   settings->setText(tr("自动切换设置…"));
@@ -36,7 +35,7 @@ FaciesDisplayControl::FaciesDisplayControl(QWidget *parent) : QWidget(parent) {
   settings->setWhatsThis(settings->toolTip());
   settings->setAccessibleName(settings->text());
   settings->setFocusPolicy(Qt::StrongFocus);
-  layout->addWidget(settings);
+  layout->addLayout(paleo::ui::makeSplitActionRow(m_state, {settings}));
   connect(settings, &QToolButton::clicked, this, &FaciesDisplayControl::editThresholds);
   connect(m_mode, &QComboBox::activated, this, [this] {
     if (!m_layerId.isEmpty()) emit displayModeRequested(m_layerId, m_mode->currentData().toString());
@@ -68,16 +67,15 @@ QString FaciesDisplayControl::scaleHint(const QString &level, const FaciesHierar
       .arg(thresholds.subfaciesToMicrofacies, 0, 'f', 0);
 }
 void FaciesDisplayControl::editThresholds() {
-  QDialog dialog(this);
+  PaleoDialog dialog(this);
   dialog.setObjectName("faciesScaleSettingsDialog");
-  dialog.setWindowTitle(tr("自动切换比例尺设置"));
-  auto *layout = new QVBoxLayout(&dialog);
+  dialog.setHeaderTitle(tr("自动切换比例尺设置"));
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
   const auto spin = [&dialog](const char *name, double value) {
     auto *box = new QSpinBox(&dialog); box->setObjectName(QLatin1String(name));
-    box->setRange(1, 1000000000); box->setPrefix(QStringLiteral("1:"));
-    box->setGroupSeparatorShown(true); box->setSingleStep(1000); box->setValue(int(qBound(1., value, 1000000000.)));
-    return box;
+    box->setRange(1000, 10000000); box->setSingleStep(10000); box->setPrefix(QStringLiteral("1:"));
+    box->setValue(int(value)); return box;
   };
   auto *facies = spin("faciesScaleThreshold", m_thresholds.faciesToSubfacies);
   auto *micro = spin("microfaciesScaleThreshold", m_thresholds.subfaciesToMicrofacies);
@@ -85,28 +83,31 @@ void FaciesDisplayControl::editThresholds() {
   micro->setAccessibleName(tr("亚相与微相的切换比例尺"));
   form->addRow(tr("相／亚相界限"), facies);
   form->addRow(tr("亚相／微相界限"), micro);
-  layout->addLayout(form);
-  auto *hint = new QLabel(&dialog); hint->setWordWrap(true); layout->addWidget(hint);
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel |
-      QDialogButtonBox::RestoreDefaults, &dialog);
-  buttons->button(QDialogButtonBox::Ok)->setText(tr("保存"));
-  buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
-  buttons->button(QDialogButtonBox::RestoreDefaults)->setText(tr("恢复默认"));
-  layout->addWidget(buttons);
-  const auto validate = [=] {
+  dialog.contentLayout()->addLayout(form);
+  dialog.setAcceptButton(tr("保存"));
+  dialog.setRejectButton(tr("取消"));
+  auto *restoreBtn = new QPushButton(tr("恢复默认"), &dialog);
+  dialog.addFooterLeadingWidget(restoreBtn);
+  const auto validate = [&dialog, facies, micro] {
     const bool valid = facies->value() > micro->value();
-    buttons->button(QDialogButtonBox::Ok)->setEnabled(valid);
-    hint->setText(valid ? tr("缩小到超过 %1 显示相；大于 %2 且不超过 %1 显示亚相；放大到 %2 及以内显示微相。固定显示不受影响。")
-        .arg(facies->text(), micro->text()) : tr("相／亚相界限的分母必须大于亚相／微相界限"));
+    dialog.setPrimaryEnabled(valid);
+    if (valid) {
+      dialog.setValidationMessage(QString());
+      dialog.setNoticeBanner(
+          tr("缩小到超过 %1 显示相；大于 %2 且不超过 %1 显示亚相；放大到 %2 及以内显示微相。固定显示不受影响。")
+              .arg(facies->text(), micro->text()),
+          PaleoDialog::NoticeKind::Neutral);
+    } else {
+      dialog.setNoticeBanner(QString());
+      dialog.setValidationMessage(tr("相／亚相界限的分母必须大于亚相／微相界限"));
+    }
   };
   connect(facies, &QSpinBox::valueChanged, &dialog, validate);
   connect(micro, &QSpinBox::valueChanged, &dialog, validate);
-  connect(buttons->button(QDialogButtonBox::RestoreDefaults), &QPushButton::clicked, &dialog, [=] {
+  connect(restoreBtn, &QPushButton::clicked, &dialog, [facies, micro] {
     const FaciesHierarchy::ScaleThresholds defaults;
     facies->setValue(int(defaults.faciesToSubfacies)); micro->setValue(int(defaults.subfaciesToMicrofacies));
   });
-  connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   validate();
   if (dialog.exec() == QDialog::Accepted) emit thresholdsRequested(facies->value(), micro->value());
 }

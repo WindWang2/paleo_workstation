@@ -2,7 +2,6 @@
 #include "storagegovernancedialog.h"
 #include "../paleotheme.h"
 #include <QAbstractTableModel>
-#include <QDialogButtonBox>
 #include <QHeaderView>
 #include <QLabel>
 #include <QProgressBar>
@@ -10,7 +9,7 @@
 #include <QTabWidget>
 #include <QTableView>
 #include <QVBoxLayout>
-#include "ui/common/screenfit.h" // R7 #887：默认尺寸按所在屏收紧
+#include "ui/common/layouthelpers.h"
 
 namespace {
 // Value-backed table: Qt paints only visible rows, no per-record widgets/items.
@@ -62,14 +61,12 @@ QStringList selected(QTableView *view) {
   return ids;
 }
 }
-StorageGovernanceDialog::StorageGovernanceDialog(QWidget *parent) : QDialog(parent) {
+StorageGovernanceDialog::StorageGovernanceDialog(QWidget *parent) : PaleoDialog(parent) {
   setObjectName(QStringLiteral("storageGovernanceDialog"));
-  setWindowTitle(tr("存储治理台")); setAccessibleName(windowTitle());
-  setWindowModality(Qt::WindowModal); paleo::ui::resizeWithinScreen(this, 900, 560);
-  auto *layout = new QVBoxLayout(this);
-  layout->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd,
-                            PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd);
-  layout->setSpacing(PaleoTheme::tokens().spacingSm);
+  setHeaderTitle(tr("存储治理台")); setAccessibleName(windowTitle());
+  setModeBadge(tr("设置"), NoticeKind::Info);
+  setWindowModality(Qt::WindowModal);
+  auto *layout = contentLayout();
   m_summary = new QLabel(tr("尚未扫描；受管目录覆盖与 SHA 复验分别报告。"), this);
   m_summary->setObjectName(QStringLiteral("storageSummary")); m_summary->setAccessibleName(tr("存储汇总"));
   m_summary->setWordWrap(true); layout->addWidget(m_summary);
@@ -88,19 +85,20 @@ StorageGovernanceDialog::StorageGovernanceDialog(QWidget *parent) : QDialog(pare
   layout->addWidget(m_status);
   m_progress = new QProgressBar(this); m_progress->setObjectName(QStringLiteral("storageProgress"));
   m_progress->setAccessibleName(tr("存储治理进度")); m_progress->hide(); layout->addWidget(m_progress);
-  auto *row = new QHBoxLayout; row->setSpacing(PaleoTheme::tokens().spacingSm);
-  const auto button = [this, row](const QString &text, const char *name) {
+  const auto button = [this](const QString &text, const char *name) {
     auto *b = new QPushButton(text, this); b->setObjectName(QLatin1String(name)); b->setAccessibleName(text);
-    row->addWidget(b); return b;
+    paleo::ui::compactButton(b); addFooterLeadingWidget(b); return b;
   };
   m_scan = button(tr("扫描存储"), "storageScanButton");
   m_preview = button(tr("预览选中项回收…"), "storagePreviewButton"); m_preview->setEnabled(false);
   m_preview->setToolTip(tr("扫描完整后，选中未引用文件或过时版本，再查看数量、体积与影响版本。"));
   m_sha = button(tr("复验外链 SHA"), "storageShaButton");
   m_cancel = button(tr("取消"), "storageCancelButton"); m_cancel->setEnabled(false);
-  row->addStretch(1);
-  auto *close = button(tr("关闭"), "storageCloseButton"); layout->addLayout(row);
-  connect(close, &QPushButton::clicked, this, &QDialog::reject);
+  setAcceptButton(QString());
+  auto *close = setRejectButton(tr("关闭"));
+  close->setObjectName(QStringLiteral("storageCloseButton"));
+  close->setAccessibleName(tr("关闭"));
+  setPreferredSize(900, 580);
   connect(m_scan, &QPushButton::clicked, this, &StorageGovernanceDialog::scanRequested);
   connect(m_cancel, &QPushButton::clicked, this, &StorageGovernanceDialog::cancelRequested);
   connect(m_sha, &QPushButton::clicked, this, &StorageGovernanceDialog::verifyShaRequested);
@@ -133,14 +131,12 @@ void StorageGovernanceDialog::setReport(const paleo::storage::Report &r) {
   m_preview->setProperty("paleo.complete", r.complete); m_preview->setEnabled(r.complete);
 }
 void StorageGovernanceDialog::setPreview(const paleo::storage::Preview &p) {
-  auto *dialog = new QDialog(this); dialog->setAttribute(Qt::WA_DeleteOnClose);
+  auto *dialog = new PaleoDialog(this); dialog->setAttribute(Qt::WA_DeleteOnClose);
   dialog->setObjectName(QStringLiteral("storageCleanupPreview"));
-  dialog->setWindowTitle(tr("确认回收预览")); dialog->setAccessibleName(dialog->windowTitle());
-  dialog->setWindowModality(Qt::WindowModal); paleo::ui::resizeWithinScreen(dialog, 780, 440);
-  auto *layout = new QVBoxLayout(dialog);
-  layout->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd,
-                            PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd);
-  layout->setSpacing(PaleoTheme::tokens().spacingSm);
+  dialog->setHeaderTitle(tr("确认回收预览")); dialog->setAccessibleName(dialog->windowTitle());
+  dialog->setModeBadge(tr("预览"), NoticeKind::Warning);
+  dialog->setWindowModality(Qt::WindowModal);
+  auto *layout = dialog->contentLayout();
   auto *summary = new QLabel(tr("未引用文件 %1 个；过时版本 %2 个；影响版本 %3 个；拟释放 %4。\n"
                                 "外链源与保留版本共享的文件不会回收。确认后删除不可撤销。")
     .arg(p.orphanFiles.size()).arg(p.versionIds.size()).arg(p.affectedVersions).arg(bytes(p.bytes)), dialog);
@@ -154,20 +150,17 @@ void StorageGovernanceDialog::setPreview(const paleo::storage::Preview &p) {
   auto *blocked = new QLabel(p.blocked.join(QStringLiteral("\n")), dialog);
   blocked->setObjectName(QStringLiteral("storagePreviewBlocked")); blocked->setAccessibleName(tr("回收阻断原因"));
   blocked->setWordWrap(true); layout->addWidget(blocked);
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dialog);
-  buttons->button(QDialogButtonBox::Ok)->setText(tr("确认回收"));
-  buttons->button(QDialogButtonBox::Ok)->setObjectName(QStringLiteral("storageConfirmButton"));
-  buttons->button(QDialogButtonBox::Ok)->setAccessibleName(tr("确认回收"));
-  buttons->button(QDialogButtonBox::Ok)->setEnabled(p.valid);
-  buttons->button(QDialogButtonBox::Ok)->setToolTip(p.valid ? tr("按预览执行回收") : tr("预览为空、未完成或有引用阻断，不能回收"));
-  buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
-  buttons->button(QDialogButtonBox::Cancel)->setObjectName(QStringLiteral("storagePreviewCancelButton"));
-  buttons->button(QDialogButtonBox::Cancel)->setAccessibleName(tr("取消回收"));
-  buttons->setObjectName(QStringLiteral("storagePreviewButtons"));
-  buttons->setAccessibleName(tr("回收确认操作"));
-  layout->addWidget(buttons);
-  connect(buttons, &QDialogButtonBox::accepted, this, [this, dialog] { dialog->accept(); emit confirmRequested(); });
-  connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+  auto *confirmBtn = dialog->setAcceptButton(tr("确认回收"));
+  confirmBtn->setObjectName(QStringLiteral("storageConfirmButton"));
+  confirmBtn->setAccessibleName(tr("确认回收"));
+  dialog->setPrimaryEnabled(p.valid);
+  confirmBtn->setToolTip(p.valid ? tr("按预览执行回收") : tr("预览为空、未完成或有引用阻断，不能回收"));
+  confirmBtn->disconnect(dialog);
+  connect(confirmBtn, &QPushButton::clicked, this, [this, dialog] { dialog->accept(); emit confirmRequested(); });
+  auto *cancelBtn = dialog->setRejectButton(tr("取消"));
+  cancelBtn->setObjectName(QStringLiteral("storagePreviewCancelButton"));
+  cancelBtn->setAccessibleName(tr("取消回收"));
+  dialog->setPreferredSize(780, 480);
   connect(dialog, &QDialog::rejected, this, &StorageGovernanceDialog::cancelRequested);
   dialog->open();
 }

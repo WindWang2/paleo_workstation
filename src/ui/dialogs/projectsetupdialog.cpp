@@ -23,15 +23,15 @@
 #include <QTabBar>
 #include <QTableWidget>
 #include <QVBoxLayout>
-#include "ui/common/screenfit.h" // R7 #887：默认尺寸按所在屏收紧
+#include "ui/common/layouthelpers.h"
 
 ProjectSetupDialog::ProjectSetupDialog(ProjectSetupWorkflow *workflow, QWidget *parent)
-  : QDialog(parent), m_workflow(workflow)
+  : PaleoDialog(parent), m_workflow(workflow)
 {
-  setObjectName(QStringLiteral("projectSetupDialog")); setWindowTitle(tr("新建工程")); paleo::ui::resizeWithinScreen(this, 840, 650);
-  auto *layout = new QVBoxLayout(this);
-  const auto &tokens = PaleoTheme::tokens();
-  layout->setContentsMargins(tokens.spacingMd, tokens.spacingMd, tokens.spacingMd, tokens.spacingMd); layout->setSpacing(tokens.spacingSm);
+  setObjectName(QStringLiteral("projectSetupDialog"));
+  setHeaderTitle(tr("新建工程"));
+  setModeBadge(tr("新建"), NoticeKind::Info);
+  auto *layout = contentLayout();
   m_steps = new QTabBar(this);
   for (const auto &title : {tr("1 工程与来源"), tr("2 井点"), tr("3 其他资料"), tr("4 确认创建")}) m_steps->addTab(title);
   m_steps->setExpanding(true); layout->addWidget(m_steps);
@@ -39,21 +39,24 @@ ProjectSetupDialog::ProjectSetupDialog(ProjectSetupWorkflow *workflow, QWidget *
   m_pages->addWidget(projectPage()); m_pages->addWidget(pointPage());
   m_pages->addWidget(sourcesPage()); m_pages->addWidget(reviewPage()); layout->addWidget(m_pages, 1);
   m_status = new QLabel(this); m_status->setWordWrap(true); m_status->setObjectName(QStringLiteral("projectSetupStatus")); layout->addWidget(m_status);
-  auto *buttons = new QHBoxLayout;
-  auto *empty = new QPushButton(tr("创建空白工程"), this); empty->setObjectName(QStringLiteral("createEmptyProjectButton")); buttons->addWidget(empty);
+  auto *empty = new QPushButton(tr("创建空白工程"), this);
+  empty->setObjectName(QStringLiteral("createEmptyProjectButton"));
+  paleo::ui::compactButton(empty);
+  addFooterLeadingWidget(empty);
   auto *directoryImport = new QPushButton(tr("创建并导入目录"), this);
-  directoryImport->setObjectName(QStringLiteral("createFromDirectoryButton")); buttons->addWidget(directoryImport);
+  directoryImport->setObjectName(QStringLiteral("createFromDirectoryButton")); paleo::ui::compactButton(directoryImport); addFooterLeadingWidget(directoryImport);
   connect(directoryImport, &QPushButton::clicked, this, [this] {
     if (!QFileInfo(m_root->text().trimmed()).isDir()) { m_status->setText(tr("请选择有效的资料目录。")); return; }
     m_directoryImport = true; finish();
     if (result() != QDialog::Accepted) m_directoryImport = false;
   });
-  auto *review = new QPushButton(tr("高级资料配置"), this); buttons->addWidget(review); buttons->addStretch();
-  auto *cancel = new QPushButton(tr("取消"), this); buttons->addWidget(cancel);
-  m_previous = new QPushButton(tr("上一步"), this); buttons->addWidget(m_previous);
-  m_next = new QPushButton(tr("下一步"), this); m_next->setObjectName(QStringLiteral("projectSetupNextButton")); m_next->setDefault(true); buttons->addWidget(m_next);
-  layout->addLayout(buttons);
-  connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
+  auto *review = new QPushButton(tr("高级资料配置"), this); paleo::ui::compactButton(review); addFooterLeadingWidget(review);
+  setRejectButton(tr("取消"));
+  m_previous = new QPushButton(tr("上一步"), this); paleo::ui::compactButton(m_previous); addFooterWidget(m_previous);
+  m_next = setAcceptButton(tr("下一步"));
+  m_next->setObjectName(QStringLiteral("projectSetupNextButton"));
+  m_next->disconnect(this);
+  setPreferredSize(840, 660);
   connect(m_steps, &QTabBar::currentChanged, this, &ProjectSetupDialog::showStep);
   connect(m_previous, &QPushButton::clicked, this, [this] { m_steps->setCurrentIndex(m_steps->currentIndex() - 1); });
   connect(review, &QPushButton::clicked, this, [this] { m_directoryImport = false; discover(); m_steps->setCurrentIndex(1); });
@@ -73,8 +76,9 @@ ProjectSetupDialog::ProjectSetupDialog(ProjectSetupWorkflow *workflow, QWidget *
 }
 QWidget *ProjectSetupDialog::pathRow(QLineEdit *edit, bool directory, const QString &filter)
 {
-  auto *row = new QWidget(this); auto *layout = new QHBoxLayout(row); layout->setContentsMargins(0, 0, 0, 0); layout->setSpacing(PaleoTheme::tokens().spacingSm); layout->addWidget(edit);
+  auto *row = new QWidget(this); auto *layout = new QHBoxLayout(row); layout->setContentsMargins(0, 0, 0, 0); layout->setSpacing(PaleoTheme::tokens().spacingXs); layout->addWidget(edit, 1);
   auto *button = new QPushButton(tr("浏览…"), row);
+  paleo::ui::compactButton(button);
   if (edit == m_output) button->setObjectName(QStringLiteral("projectDirectoryBrowse"));
   layout->addWidget(button);
   connect(button, &QPushButton::clicked, this, [this, edit, directory, filter] {
@@ -99,6 +103,7 @@ QWidget *ProjectSetupDialog::projectPage()
   auto *page = new QWidget(this); auto *layout = new QVBoxLayout(page);
   auto *text = new QLabel(tr("选择资料目录后，系统会递归导入支持的文件，建立工区数据模型。数据列表和地层图读取该模型；井点坐标和图层配置可稍后补充。"), page); text->setWordWrap(true); layout->addWidget(text);
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
   m_name = new QLineEdit(tr("未命名工程"), page); m_name->setObjectName(QStringLiteral("projectNameEdit"));
   m_output = new QLineEdit(ProjectSetupWorkflow::defaultProjectDirectory(), page); m_output->setObjectName(QStringLiteral("projectDirectoryEdit"));
   m_root = new QLineEdit(page); m_root->setObjectName(QStringLiteral("projectSourceRootEdit")); m_root->setPlaceholderText(tr("选择需要导入的资料目录，无需预先整理为固定文件夹结构"));
@@ -119,6 +124,7 @@ QWidget *ProjectSetupDialog::projectPage()
 QWidget *ProjectSetupDialog::pointPage()
 {
   auto *page = new QWidget(this); auto *layout = new QVBoxLayout(page); auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form, /*compact=*/true);
   m_points = new QLineEdit(page); m_points->setObjectName(QStringLiteral("projectPointsEdit")); m_points->setPlaceholderText(tr("可选：井位表或点矢量；井名和位置自动识别"));
   connect(m_points, &QLineEdit::editingFinished, this, [this] {
     if (m_lastPointFile == m_points->text().trimmed()) return;
@@ -135,13 +141,17 @@ QWidget *ProjectSetupDialog::pointPage()
   m_crs->setObjectName(QStringLiteral("pointSourceCrsEdit"));
   m_crs->widget()->setToolTip(tr("选择井点资料的真实来源 CRS。自动识别只读取资料声明，不按坐标数值猜带号；未知来源必须明确选择后再转换。"));
   form->addRow(tr("资料坐标系"), m_crs->widget()); layout->addLayout(form);
-  auto *scanButton = new QPushButton(tr("识别与预览"), page); scanButton->setObjectName(QStringLiteral("projectSetupScanButton")); connect(scanButton, &QPushButton::clicked, this, &ProjectSetupDialog::scan); layout->addWidget(scanButton);
+  auto *scanButton = new QPushButton(tr("识别与预览"), page);
+  scanButton->setObjectName(QStringLiteral("projectSetupScanButton"));
+  connect(scanButton, &QPushButton::clicked, this, &ProjectSetupDialog::scan);
+  layout->addLayout(paleo::ui::makeCompactActionRow({scanButton}, Qt::AlignLeft));
   m_pointPreview = new QTableWidget(0, 3, page); m_pointPreview->setObjectName(QStringLiteral("projectPointPreview")); m_pointPreview->setHorizontalHeaderLabels({tr("井名"), tr("横坐标／经度"), tr("纵坐标／纬度")}); m_pointPreview->setEditTriggers(QAbstractItemView::NoEditTriggers); m_pointPreview->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch); layout->addWidget(m_pointPreview, 1);
   return page;
 }
 QWidget *ProjectSetupDialog::sourcesPage()
 {
   auto *page = new QWidget(this); auto *layout = new QVBoxLayout(page); auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form, /*compact=*/true);
   m_wells = new QLineEdit(page); m_seismic = new QLineEdit(page); m_horizons = new QLineEdit(page); m_references = new QLineEdit(page); m_boundary = new QLineEdit(page);
   m_wells->setObjectName(QStringLiteral("projectWellsEdit")); m_references->setObjectName(QStringLiteral("projectReferencesEdit"));
   const QList<QPair<QString, QLineEdit *>> rows{{tr("井数据文件夹"), m_wells}, {tr("地震文件夹"), m_seismic}, {tr("层位文件夹"), m_horizons}, {tr("参考资料文件夹"), m_references}};
@@ -213,7 +223,7 @@ void ProjectSetupDialog::setSourceRoot(const QString &root) { m_root->setText(ro
 void ProjectSetupDialog::setExistingProject(const QString &path, const ProjectSetupSources &s)
 {
   findChild<QPushButton *>(QStringLiteral("createFromDirectoryButton"))->setText(tr("导入资料目录"));
-  m_existingPath = path; setWindowTitle(tr("工程资料设置"));
+  m_existingPath = path; setHeaderTitle(tr("工程资料设置")); setModeBadge(tr("编辑模式"), NoticeKind::Info);
   m_name->setText(QFileInfo(path).completeBaseName()); m_name->setEnabled(false);
   m_name->setToolTip(tr("已有工程的名称由工程文件决定，不能在此更改。"));
   m_output->setText(QFileInfo(path).absolutePath()); m_output->setEnabled(false);

@@ -7,7 +7,6 @@
 #include "../../services/paleotaskservice.h"
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDialogButtonBox>
 #include "../paleofiledialog.h"
 #include <QFileInfo>
 #include <QFormLayout>
@@ -18,27 +17,32 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QVBoxLayout>
-#include "ui/common/screenfit.h" // R7 #887：默认尺寸按所在屏收紧
-OfflineBasemapDialog::OfflineBasemapDialog(bool registered, QWidget *parent) : QDialog(parent) {
-  setObjectName("offlineBasemapImportDialog"); setWindowTitle(tr("导入工程离线底图")); paleo::ui::resizeWithinScreen(this, 620, 300);
-  auto *layout = new QVBoxLayout(this); const auto &tokens = PaleoTheme::tokens();
-  layout->setContentsMargins(tokens.spacingMd, tokens.spacingMd, tokens.spacingMd, tokens.spacingMd); layout->setSpacing(tokens.spacingSm);
-  auto *hint = new QLabel(tr("导入已下载的 MBTiles、GeoTIFF、IMG、栅格 GeoPackage 或已配准图片。底图及定位／样式文件会复制进工程，移动整个工程后仍可离线使用。"), this);
-  hint->setWordWrap(true); layout->addWidget(hint);
-  auto *form = new QFormLayout; auto *row = new QHBoxLayout;
-  m_path = new QLineEdit(this); m_path->setObjectName("offlineBasemapPath"); m_path->setPlaceholderText(tr("选择底图文件或粘贴完整路径")); row->addWidget(m_path, 1);
-  auto *browse = new QPushButton(tr("选择文件…"), this); browse->setObjectName("offlineBasemapBrowse"); row->addWidget(browse); form->addRow(tr("底图文件"), row);
+#include "ui/common/layouthelpers.h"
+OfflineBasemapDialog::OfflineBasemapDialog(bool registered, QWidget *parent) : PaleoDialog(parent) {
+  setObjectName("offlineBasemapImportDialog");
+  setHeaderTitle(tr("导入工程离线底图"));
+  setSubtitle(tr("导入已下载的 MBTiles、GeoTIFF、IMG、栅格 GeoPackage 或已配准图片。底图及定位／样式文件会复制进工程，移动整个工程后仍可离线使用。"));
+  setModeBadge(registered ? tr("导入") : tr("警告"), registered ? NoticeKind::Info : NoticeKind::Warning);
+  if (!registered)
+    setNoticeBanner(tr("工程尚未配准：可以先导入保存，完成“文件 → 工程坐标与底图”设置后再显示。"), NoticeKind::Warning);
+  auto *layout = contentLayout();
+  auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
+  m_path = new QLineEdit(this); m_path->setObjectName("offlineBasemapPath"); m_path->setPlaceholderText(tr("选择底图文件或粘贴完整路径"));
+  auto *browse = new QPushButton(tr("选择文件…"), this); browse->setObjectName("offlineBasemapBrowse");
+  form->addRow(tr("底图文件"), paleo::ui::makeInlineFieldRow(m_path, browse));
   m_role = new QComboBox(this); m_role->setObjectName("offlineBasemapRole"); m_role->addItems({tr("地形／影像底图"), tr("地形阴影")}); form->addRow(tr("用作"), m_role); layout->addLayout(form);
   m_display = new QCheckBox(tr("导入后显示工程离线底图"), this); m_display->setObjectName("offlineBasemapDisplay"); m_display->setChecked(registered); layout->addWidget(m_display);
-  if (!registered) { auto *note = new QLabel(tr("工程尚未配准：可以先导入保存，完成“文件 → 工程坐标与底图”设置后再显示。"), this); note->setWordWrap(true); layout->addWidget(note); }
   auto *note = new QLabel(tr("同一用途的新底图替换当前选择，已有文件保留。普通 PNG／JPG 需带定位文件和坐标系；VRT 请先导出为 GeoTIFF。"), this); note->setWordWrap(true); layout->addWidget(note);
   m_error = new QLabel(this); m_error->setObjectName("offlineBasemapError"); m_error->setTextFormat(Qt::PlainText); m_error->setWordWrap(true); layout->addWidget(m_error);
   m_progress = new QProgressBar(this); m_progress->setRange(0, 0); m_progress->hide(); layout->addWidget(m_progress);
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  m_import = buttons->button(QDialogButtonBox::Ok); m_import->setText(tr("导入并保存")); m_import->setObjectName("offlineBasemapConfirm"); m_import->setEnabled(false);
-  buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消")); layout->addWidget(buttons);
-  connect(buttons, &QDialogButtonBox::accepted, this, &OfflineBasemapDialog::importRequested);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+  m_import = setAcceptButton(tr("导入并保存"));
+  m_import->setObjectName("offlineBasemapConfirm");
+  m_import->disconnect(this);
+  connect(m_import, &QPushButton::clicked, this, &OfflineBasemapDialog::importRequested);
+  setPrimaryEnabled(false);
+  setRejectButton(tr("取消"));
+  setPreferredSize(620, 360);
   connect(m_path, &QLineEdit::textChanged, this, [this] { m_import->setEnabled(!path().isEmpty()); m_error->clear(); });
   connect(browse, &QPushButton::clicked, this, [this] {
     const auto selected = PaleoFileDialog::getOpenFileName(this, tr("选择离线底图"), m_path->text(),
@@ -54,7 +58,7 @@ void OfflineBasemapDialog::setBusy(bool busy) {
   findChild<QPushButton *>("offlineBasemapBrowse")->setEnabled(!busy);
   m_import->setEnabled(!busy && !path().isEmpty()); m_progress->setVisible(busy);
 }
-void OfflineBasemapDialog::showError(const QString &error) { m_error->setText(error); }
+void OfflineBasemapDialog::showError(const QString &error) { m_error->setText(error); setValidationMessage(error); }
 void openOfflineBasemapImport(QgisProjectService *project, QgisLayerService *layers, PaleoTaskService *tasks, QWidget *parent) {
   QString blocked;
   if (!project || (!project->isOpening() && project->projectPath().isEmpty()))

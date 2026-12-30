@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
-#include <QDialog>
+#include "../paleodialog.h"
 class QLineEdit;
 class QComboBox;
 class QCheckBox;
@@ -11,7 +11,7 @@ class QProgressBar;
 class QgisProjectService;
 class QgisLayerService;
 class PaleoTaskService;
-class PALEO_SHELL_EXPORT OfflineBasemapDialog : public QDialog {
+class PALEO_SHELL_EXPORT OfflineBasemapDialog : public PaleoDialog {
   Q_OBJECT
 public:
   explicit OfflineBasemapDialog(bool registered, QWidget *parent = nullptr);

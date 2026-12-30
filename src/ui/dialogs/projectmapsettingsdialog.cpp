@@ -16,7 +16,7 @@
 #include <QScrollArea>
 #include <QToolButton>
 #include <QVBoxLayout>
-#include "ui/common/screenfit.h" // R7 #887：默认尺寸按所在屏收紧
+#include "ui/common/layouthelpers.h"
 
 namespace
 {
@@ -30,30 +30,28 @@ constexpr double kMinMetersPerDegree = 1.0e3;
 } // namespace
 
 ProjectMapSettingsDialog::ProjectMapSettingsDialog(const PaleoProjectFile &configuration, QWidget *parent)
-  : QDialog(parent), m_original(configuration)
+  : PaleoDialog(parent), m_original(configuration)
 {
-  setWindowTitle(tr("工程坐标与底图"));
+  setHeaderTitle(tr("工程坐标与底图"));
+  setSubtitle(tr("参数保存在 project.paleo。原始地质数据使用局部米制网格；地图按配准参数显示真实位置。"));
   setObjectName(QStringLiteral("projectMapSettingsDialog"));
-  paleo::ui::resizeWithinScreen(this, 620, 700);
-  auto *layout = new QVBoxLayout(this);
-  layout->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd,
-                             PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd);
-  layout->setSpacing(PaleoTheme::tokens().spacingSm);
+  auto *layout = contentLayout();
   auto *scroll = new QScrollArea(this);
   scroll->setWidgetResizable(true);
+  scroll->setFrameShape(QFrame::NoFrame);
   auto *content = new QWidget(scroll);
   auto *form = new QVBoxLayout(content);
+  form->setContentsMargins(0, 0, 0, 0);
   form->setSpacing(PaleoTheme::tokens().spacingMd);
-  auto *description = new QLabel(tr("参数保存在 project.paleo。原始地质数据使用局部米制网格；地图按配准参数显示真实位置。"), content);
-  description->setWordWrap(true);
-  form->addWidget(description);
   auto *reference = new QGroupBox(tr("局部网格 → WGS84 经纬度"), content);
   auto *fields = new QFormLayout(reference);
+  paleo::ui::configureFormLayout(fields);
   m_registered = new QCheckBox(tr("启用工程坐标配准"), reference);
   m_registered->setChecked(configuration.georeference.has_value());
   fields->addRow(m_registered);
   PaleoGeoreference g = configuration.georeference.value_or(PaleoGeoreference{});
   const bool native = g.kind == QLatin1String("crs");
+  setModeBadge(native ? tr("只读") : tr("设置"), native ? NoticeKind::Neutral : NoticeKind::Info);
   m_registered->setEnabled(!native);
   m_registered->setToolTip(native ? tr("原生投影 CRS 是现有工程的计算基准，不能在此清除；如需更换，请新建工程并重新导入。")
                                   : tr("启用后，以明确参数将局部米制网格配准到 WGS84。"));
@@ -118,6 +116,7 @@ ProjectMapSettingsDialog::ProjectMapSettingsDialog(const PaleoProjectFile &confi
   form->addWidget(reference);
   auto *map = new QGroupBox(tr("地图显示与离线底图"), content);
   auto *mapForm = new QFormLayout(map);
+  paleo::ui::configureFormLayout(mapForm);
   m_crs = new PaleoCrsSelector(true, map);
   m_crs->setObjectName(QStringLiteral("projectMapCrsSelector"));
   m_crs->setNotSetText(tr("局部工程网格（米，未投影）"));
@@ -127,17 +126,13 @@ ProjectMapSettingsDialog::ProjectMapSettingsDialog(const PaleoProjectFile &confi
   m_basemapEnabled->setChecked(configuration.basemapEnabled);
   mapForm->addRow(m_basemapEnabled);
   const auto fileField = [this, map, mapForm](const QString &caption, const QString &path) {
-    auto *row = new QWidget(map);
-    auto *line = new QHBoxLayout(row);
-    line->setContentsMargins(0, 0, 0, 0);
-    auto *edit = new QLineEdit(path, row);
-    auto *browse = new QPushButton(tr("选择…"), row);
-    line->addWidget(edit, 1); line->addWidget(browse);
+    auto *edit = new QLineEdit(path, map);
+    auto *browse = new QPushButton(tr("选择…"), map);
     connect(browse, &QPushButton::clicked, this, [this, edit] {
       const auto selected = PaleoFileDialog::getOpenFileName(this, tr("选择已下载的离线底图"), edit->text(), tr("离线栅格底图 (*.mbtiles *.tif *.tiff *.img *.gpkg *.png *.jpg *.jpeg)"));
       if (!selected.isEmpty()) edit->setText(selected);
     });
-    mapForm->addRow(caption, row);
+    mapForm->addRow(caption, paleo::ui::makeInlineFieldRow(edit, browse));
     return edit;
   };
   m_topo = fileField(tr("地形底图"), configuration.basemapTopo);
@@ -147,6 +142,8 @@ ProjectMapSettingsDialog::ProjectMapSettingsDialog(const PaleoProjectFile &confi
   scroll->setWidget(content); layout->addWidget(scroll, 1);
   m_error = new QLabel(this); m_error->setWordWrap(true); m_error->hide();
   layout->addWidget(m_error);
+  setAcceptButton(QString());
+  setRejectButton(QString());
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
   connect(buttons, &QDialogButtonBox::accepted, this,
           [this, captions] {
@@ -181,7 +178,8 @@ ProjectMapSettingsDialog::ProjectMapSettingsDialog(const PaleoProjectFile &confi
     emit saveRequested();
   });
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  layout->addWidget(buttons);
+  addFooterWidget(buttons);
+  setPreferredSize(640, 700);
 }
 
 PaleoProjectFile ProjectMapSettingsDialog::configuration() const
@@ -210,6 +208,8 @@ PaleoProjectFile ProjectMapSettingsDialog::configuration() const
 
 void ProjectMapSettingsDialog::showError(const QString &error)
 {
-  m_error->setText(tr("保存失败：%1").arg(error));
+  const QString msg = tr("保存失败：%1").arg(error);
+  m_error->setText(msg);
   m_error->show();
+  setValidationMessage(msg);
 }

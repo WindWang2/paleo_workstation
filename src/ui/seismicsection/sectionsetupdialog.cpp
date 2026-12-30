@@ -236,7 +236,6 @@ void SectionSetupDialog::setSavedSections(const QVariantList &sections) {
 }
 void SectionSetupDialog::setSeismicState(bool ready,const QString &message){
   m_seismicReady=ready;
-  setNoticeBanner(message, ready ? NoticeKind::Info : NoticeKind::Warning);
   setMessage(message);
   updateActions();
 }

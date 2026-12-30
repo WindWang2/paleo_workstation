@@ -40,6 +40,8 @@
 #include "../src/ui/faciespinnedlevellist.h"
 #include <QMenu>
 #include <qgscollapsiblegroupbox.h>
+#include <QDockWidget>
+#include "../src/ui/paleodockwidget.h"
 #include <QGroupBox>
 #include <QAbstractScrollArea>
 #include <QScrollBar>

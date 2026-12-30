@@ -1,7 +1,7 @@
 // 层：视图
 #include "shortcutsheetdialog.h"
 #include "../notifications/paleonotify.h"
-#include "ui/common/screenfit.h"
+#include "ui/common/layouthelpers.h"
 
 #include "../paleotheme.h"
 #include "shortcutcatalog.h"
@@ -9,7 +9,6 @@
 #include <QAction>
 #include <QCheckBox>
 #include <QClipboard>
-#include <QDialogButtonBox>
 #include <QFont>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -34,17 +33,15 @@ constexpr int kSearchRole = Qt::UserRole + 2;  // 条目行：检索文本（小
 } // namespace
 
 ShortcutSheetDialog::ShortcutSheetDialog(const ShortcutRegistry &registry, QWidget *parent)
-  : QDialog(parent), m_registry(registry)
+  : PaleoDialog(parent), m_registry(registry)
 {
   setObjectName(QStringLiteral("shortcutSheetDialog"));
-  setWindowTitle(tr("快捷键总表"));
+  setHeaderTitle(tr("快捷键总表"));
+  setModeBadge(tr("只读"), NoticeKind::Neutral);
   setModal(false);
-  paleo::ui::resizeWithinScreen(this, 680, 540);  // #854
 
   const auto &tk = PaleoTheme::tokens();
-  auto *lay = new QVBoxLayout(this);
-  lay->setContentsMargins(tk.spacingMd, tk.spacingMd, tk.spacingMd, tk.spacingMd);
-  lay->setSpacing(tk.spacingSm);
+  auto *lay = contentLayout();
 
   m_search = new QLineEdit(this);
   m_search->setObjectName(QStringLiteral("shortcutSearchEdit"));
@@ -74,19 +71,6 @@ ShortcutSheetDialog::ShortcutSheetDialog(const ShortcutRegistry &registry, QWidg
   m_tree->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
   lay->addWidget(m_tree, 1);
 
-  auto *footer = new QHBoxLayout;
-  footer->setSpacing(tk.spacingSm);
-  m_count = new QLabel(this);
-  m_count->setObjectName(QStringLiteral("shortcutCountLabel"));
-  PaleoTheme::styleMutedCaption(m_count);
-  footer->addWidget(m_count, 1);
-  m_copy = new QPushButton(tr("复制所选"), this);
-  m_copy->setObjectName(QStringLiteral("shortcutCopyButton"));
-  m_copy->setEnabled(false);
-  m_copy->setToolTip(tr("先选中一条快捷键"));
-  footer->addWidget(m_copy);
-  lay->addLayout(footer);
-
   m_hint = new QLabel(this);
   m_hint->setObjectName(QStringLiteral("shortcutWhatsThisHint"));
   m_hint->setWordWrap(true);
@@ -99,9 +83,21 @@ ShortcutSheetDialog::ShortcutSheetDialog(const ShortcutRegistry &registry, QWidg
                         .arg(displayKey(whatsThisKey)));
   lay->addWidget(m_hint);
 
-  auto *box = new QDialogButtonBox(QDialogButtonBox::Close, this);
-  connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  lay->addWidget(box);
+  m_count = new QLabel(this);
+  m_count->setObjectName(QStringLiteral("shortcutCountLabel"));
+  PaleoTheme::styleMutedCaption(m_count);
+  addFooterLeadingWidget(m_count);
+
+  m_copy = new QPushButton(tr("复制所选"), this);
+  m_copy->setObjectName(QStringLiteral("shortcutCopyButton"));
+  m_copy->setEnabled(false);
+  m_copy->setToolTip(tr("先选中一条快捷键"));
+  paleo::ui::compactButton(m_copy);
+  addFooterWidget(m_copy);
+
+  setAcceptButton(QString());
+  setRejectButton(tr("关闭"));
+  setPreferredSize(680, 560);
 
   connect(m_search, &QLineEdit::textChanged, this, [this] { applyFilter(); });
   connect(m_contextOnly, &QCheckBox::toggled, this, [this] { applyFilter(); });

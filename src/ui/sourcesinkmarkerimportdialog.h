@@ -4,14 +4,13 @@
 #include "../domain/paleoexport.h"
 #include "../workflow/sourcesinkworkflow.h"
 
-#include <QDialog>
+#include "paleodialog.h"
 #include <QSet>
 #include <QString>
 #include <QVector>
 
 class QCheckBox;
 class QComboBox;
-class QDialogButtonBox;
 class QDoubleSpinBox;
 class QLineEdit;
 class QPushButton;
@@ -21,7 +20,7 @@ namespace SourceSink
 {
 
 // 批量从工程地震剖面标注点引入源点的选择对话框（纯视图，无 Qgs* 依赖）。
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkMarkerImportDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkMarkerImportDialog : public PaleoDialog
 {
   Q_OBJECT
   public:
@@ -54,7 +53,6 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SourceSinkMarkerImportDialog : public QDi
     QDoubleSpinBox *m_azimuthSpin = nullptr;
     QPushButton *m_selectAllBtn = nullptr;
     QPushButton *m_clearAllBtn = nullptr;
-    QDialogButtonBox *m_buttons = nullptr;
 };
 
 } // namespace SourceSink

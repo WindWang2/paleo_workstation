@@ -288,11 +288,7 @@ void SeismicSectionView::buildToolbar() {
   auto *bar = new QWidget(this);
   m_toolbar = bar;
   bar->setObjectName(QStringLiteral("seismicSectionViewToolbar"));
-  PaleoTheme::applyThemedStyleSheet(bar, [] {
-    const auto &t = PaleoTheme::tokens();
-    return QStringLiteral("QWidget { background: %1; border-bottom: 1px solid %2; }")
-        .arg(t.surface.name(), t.border.name());
-  });
+  PaleoTheme::styleSurfaceContainer(bar, PaleoTheme::SurfaceRole::Surface);
   auto *lay = new QHBoxLayout(bar);
   lay->setContentsMargins(tok.spacingXs, tok.spacingXs, tok.spacingXs, tok.spacingXs);
   lay->setSpacing(std::max(2, tok.spacingXs / 2));

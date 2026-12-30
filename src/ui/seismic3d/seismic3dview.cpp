@@ -150,6 +150,7 @@ QWidget *Seismic3DView::createContextToolWidget(QWidget *parent) {
     b->setChecked(checked);
     b->setFixedHeight(24);
     b->setFocusPolicy(Qt::TabFocus);
+    paleo::ui::compactButton(b);
     lay->addWidget(b);
     return b;
   };

@@ -1,6 +1,7 @@
 // 层：视图
 #include "../windowsizing_internal.h"
 #include "mappingworkbenchpage.h"
+#include "../common/layouthelpers.h"
 #include "../../domain/faciescatalog.h"
 #include "../../domain/faciestaxonomy.h"
 #include <QComboBox>
@@ -54,10 +55,9 @@ void MappingWorkbenchPage::buildFaciesSchema(QWidget *schemaBody) {
         QIcon(FaciesCatalog::resourcePath(f.value("icon", f.value("texture")).toString())),
         QStringList{f.value("facies").toString(), f.value("subfacies").toString(), f.value("microfacies").toString()}.join(" / "), f);
   }
-  editLayout->addWidget(library);
   auto *useTexture = new QPushButton(tr("应用所选微相及父级归属"), schemaBody);
   useTexture->setObjectName("applyFaciesTemplate");
-  editLayout->addWidget(useTexture);
+  editLayout->addLayout(paleo::ui::makeInlineFieldRow(library, useTexture));
   connect(useTexture, &QPushButton::clicked, this, [this, library] {
     int row = m_facies->currentRow();
     if (row < 0)

@@ -1,5 +1,6 @@
 // 层：视图
 #include "mappingworkbenchpage.h"
+#include "../common/layouthelpers.h"
 #include "../windowsizing_internal.h"
 #include "../../workflow/mappingworkbench.h"
 #include <QHBoxLayout>
@@ -36,10 +37,7 @@ void MappingWorkbenchPage::buildSpatialEditHistory(QWidget *page, QVBoxLayout *l
     m_spatialCursor = m_spatialCursorStack.takeLast();
     renderSpatialEditHistory();
   });
-  auto *navigation = new QHBoxLayout;
-  navigation->addWidget(older);
-  navigation->addWidget(newer);
-  layout->addLayout(navigation);
+  layout->addLayout(paleo::ui::makeCompactActionRow({older, newer}));
 }
 
 void MappingWorkbenchPage::renderSpatialEditHistory() {

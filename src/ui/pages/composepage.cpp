@@ -2,6 +2,7 @@
 #include "composepage.h"
 
 #include "pageshared.h"
+#include "../common/layouthelpers.h"
 
 #include "../paleotheme.h" // DESIGN.md token 出口：胶囊样式
 
@@ -215,28 +216,19 @@ ComposePage::ComposePage(CompositionWorkflow *wf, QgisLayerService *layers, QWid
   publish->setToolTip(tr("导出 PDF 后再保存")); // 门控原因（阶段E：PDF 先行）
   connect(publish, &QPushButton::clicked, this, [this] { emit publishRequested(); });
 
-  auto *toolRow1 = new QHBoxLayout();
-  toolRow1->setSpacing(PaleoTheme::tokens().spacingXs); // xs
-  toolRow1->addWidget(exportPdf, 1);
-  toolRow1->addWidget(openDesigner, 1);
-  lay->addLayout(toolRow1);
-  auto *toolRow2 = new QHBoxLayout();
-  toolRow2->setSpacing(PaleoTheme::tokens().spacingXs);
-  toolRow2->addWidget(saveVersion, 1);
-  toolRow2->addWidget(publish, 1);
-  lay->addLayout(toolRow2);
+  lay->addLayout(paleo::ui::makeCompactActionRow({exportPdf, openDesigner}));
+  lay->addLayout(paleo::ui::makeCompactActionRow({saveVersion, publish}));
   auto *cancelSnapshot = new QPushButton(tr("取消快照任务"), this);
   cancelSnapshot->setObjectName("cancelSnapshotButton"); cancelSnapshot->setEnabled(false);
   cancelSnapshot->setToolTip(tr("当前没有保存或发布任务"));
   connect(cancelSnapshot, &QPushButton::clicked, this, &ComposePage::cancelSnapshotRequested);
-  lay->addWidget(cancelSnapshot);
 
   // 版本状态标注（已发布 / 编辑中 / 无版本），跟着 shell 的发布门刷新走。
   auto *publishState = new QLabel(this);
   publishState->setObjectName(QStringLiteral("publishStateLabel"));
   publishState->setAccessibleName(tr("版本发布状态"));
   publishState->setWordWrap(true);
-  lay->addWidget(publishState);
+  lay->addLayout(paleo::ui::makeSplitActionRow(publishState, {cancelSnapshot}));
   lay->addSpacing(PaleoTheme::tokens().spacingMd); // spacing.md between groups
 
   // ---- 方向 25 M6：版面库（工程内的版面名单，设计器非孤岛入口）----------
@@ -268,23 +260,14 @@ ComposePage::ComposePage(CompositionWorkflow *wf, QgisLayerService *layers, QWid
   connect(batchExport, &QPushButton::clicked, this,
           [this] { emit batchFigureExportRequested(); });
 
-  auto *layoutRow = new QHBoxLayout();
-  layoutRow->setSpacing(PaleoTheme::tokens().spacingXs); // xs
-  layoutRow->addWidget(openLayout, 1);
-  layoutRow->addWidget(deleteLayout, 1);
-  lay->addLayout(layoutRow);
-  lay->addWidget(batchExport);
+  lay->addLayout(paleo::ui::makeCompactActionRow({openLayout, deleteLayout}));
+  lay->addLayout(paleo::ui::makeCompactActionRow({batchExport}));
   lay->addSpacing(PaleoTheme::tokens().spacingMd);
 
-  lay->addWidget(caption(tr("单因素图层"), this));
   auto *list = new QListWidget(this);
   list->setObjectName(QStringLiteral("factorList"));
   list->setAccessibleName(tr("单因素图层列表"));
-  lay->addWidget(list, 1);
-
-  // m2(C)：全选/清空小工具行（融合清单勾选收集的批量入口）。
   {
-    auto *row = new QHBoxLayout();
     auto *selectAll = new QPushButton(tr("全选"), this);
     selectAll->setObjectName(QStringLiteral("factorSelectAllButton"));
     selectAll->setAccessibleName(tr("全选因素"));
@@ -299,15 +282,13 @@ ComposePage::ComposePage(CompositionWorkflow *wf, QgisLayerService *layers, QWid
       for (int i = 0; i < list->count(); ++i)
         list->item(i)->setCheckState(Qt::Unchecked);
     });
-    row->addWidget(selectAll);
-    row->addWidget(clearAll);
-    row->addStretch(1);
-    lay->addLayout(row);
+    lay->addLayout(paleo::ui::makeSplitActionRow(caption(tr("单因素图层"), this), {selectAll, clearAll}));
   }
+  lay->addWidget(list, 1);
 
   auto *fuse = new QPushButton(tr("合成编图"), this);
   fuse->setObjectName(QStringLiteral("fuseButton"));
-  lay->addWidget(fuse);
+  lay->addLayout(paleo::ui::makeCompactActionRow({fuse}));
   bindFuseGate(list, fuse);
   connect(fuse, &QPushButton::clicked, this, [this, list] {
     QStringList ids;

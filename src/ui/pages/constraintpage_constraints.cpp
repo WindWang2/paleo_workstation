@@ -8,6 +8,7 @@
 #include "constraintpage_internal.h"
 
 #include "pageshared.h"
+#include "../common/layouthelpers.h"
 
 #include "../../workflow/workflows.h"
 #include "../../workflow/constraintuseplan.h"
@@ -255,12 +256,9 @@ void ConstraintPage::buildConstraintArea( QWidget *content, QVBoxLayout *lay, QC
   drawHint->setObjectName(QStringLiteral("constraintDrawHint"));
   lay->addWidget(drawHint);
   // ---- 方向23：已绘约束线编辑面（顶点编辑 / 删除；语义切换走列表右键）------
-  auto *editRow = new QHBoxLayout();
-  editRow->setSpacing(PaleoTheme::tokens().spacingXs); // xs
   auto *vertexEdit = new QPushButton( tr( "编辑约束线" ), content );
   vertexEdit->setObjectName( QStringLiteral( "constraintVertexEditButton" ) );
   vertexEdit->setAccessibleName( tr( "编辑约束线" ) );
-  editRow->addWidget( vertexEdit );
   connect( vertexEdit, &QPushButton::clicked, this, [this, horizons] {
     emit editConstraintVerticesRequested( horizons->currentText() );
   } );
@@ -268,7 +266,7 @@ void ConstraintPage::buildConstraintArea( QWidget *content, QVBoxLayout *lay, QC
   removeButton->setObjectName( QStringLiteral( "constraintDeleteButton" ) );
   removeButton->setAccessibleName( tr( "删除选中约束" ) );
   removeButton->setEnabled( false ); removeButton->setToolTip( tr( "请先选择一条约束" ) );
-  editRow->addWidget( removeButton );
+  auto *editRow = paleo::ui::makeCompactActionRow({vertexEdit, removeButton});
   const auto selectedConstraintId = [this]() -> QString {
     auto *list = findChild<QListWidget *>( QStringLiteral( "constraintList" ) );
     if ( !list )
@@ -345,10 +343,7 @@ void ConstraintPage::buildConstraintArea( QWidget *content, QVBoxLayout *lay, QC
     auto *drawButton = entry.second == QLatin1String("barrier") ? breakLine : direction;
     entry.first->removeWidget(drawButton);
     entry.first->removeWidget(import);
-    auto *actions = new QHBoxLayout;
-    actions->setSpacing(PaleoTheme::tokens().spacingXs);
-    actions->addWidget(drawButton);
-    actions->addWidget(import);
+    auto *actions = paleo::ui::makeCompactActionRow({drawButton, import});
     entry.first->insertLayout(entry.first->indexOf(entry.second == QLatin1String("barrier")
                                                       ? breakType : directionType) + 1, actions);
     connect(import, &QPushButton::clicked, this, [this, horizons, role = entry.second] {

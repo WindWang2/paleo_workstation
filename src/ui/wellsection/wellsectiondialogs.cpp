@@ -43,6 +43,7 @@ void setSwatch(QToolButton *btn, const QColor &c)
   QPainter p(&pm);
   p.setPen(PaleoTheme::tokens().border);
   p.drawRect(0, 0, pm.width() - 1, pm.height() - 1);
+  p.end();
   btn->setIcon(QIcon(pm));
   btn->setIconSize(pm.size());
 }

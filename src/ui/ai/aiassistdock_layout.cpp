@@ -8,6 +8,7 @@
 #include <QAction>
 #include <QComboBox>
 #include <QFrame>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
@@ -83,22 +84,27 @@ void AiAssistDock::buildConversationArea(QVBoxLayout *layout) {
   PaleoTheme::styleMutedCaption(m_emptyState);
   welcome->addWidget(m_emptyState);
   welcome->addSpacing(t.spacingXs);
-  auto starter = [&](const QString &name, const QString &label, const QString &command) {
+  auto *starterGrid = new QGridLayout;
+  starterGrid->setContentsMargins(0, 0, 0, 0);
+  starterGrid->setHorizontalSpacing(t.spacingSm);
+  starterGrid->setVerticalSpacing(t.spacingSm);
+  auto starter = [&](int row, int col, const QString &name, const QString &label, const QString &command) {
     auto *button = new QPushButton(PaleoIcons::commandIcon(command), label, body);
     button->setObjectName(name);
     button->setProperty("starter", true);
     button->setIconSize(PaleoIcons::toolbarSize());
-    welcome->addWidget(button);
+    starterGrid->addWidget(button, row, col);
     return button;
   };
-  m_projectPrompt = starter(QStringLiteral("aiAssistantProjectPrompt"), tr("梳理工程资料"),
+  m_projectPrompt = starter(0, 0, QStringLiteral("aiAssistantProjectPrompt"), tr("梳理工程资料"),
                             QStringLiteral("treeViewButton"));
-  m_toolsPrompt = starter(QStringLiteral("aiAssistantToolsPrompt"), tr("查找可用工具"),
+  m_toolsPrompt = starter(0, 1, QStringLiteral("aiAssistantToolsPrompt"), tr("查找可用工具"),
                           QStringLiteral("mamclButton"));
-  m_welcomeImport = starter(QStringLiteral("aiAssistantWelcomeImport"), tr("选择工区文件…"),
+  m_welcomeImport = starter(1, 0, QStringLiteral("aiAssistantWelcomeImport"), tr("选择工区文件…"),
                             QStringLiteral("importFiles"));
-  m_welcomeConfigure = starter(QStringLiteral("aiAssistantWelcomeConfigure"), tr("配置对话模型…"),
+  m_welcomeConfigure = starter(1, 1, QStringLiteral("aiAssistantWelcomeConfigure"), tr("配置对话模型…"),
                                QStringLiteral("storageGovernanceButton"));
+  welcome->addLayout(starterGrid);
   const auto preparePrompt = [this](QPushButton *button, const QString &prompt) {
     button->setToolTip(prompt);
     connect(button, &QPushButton::clicked, this, [this, prompt] {

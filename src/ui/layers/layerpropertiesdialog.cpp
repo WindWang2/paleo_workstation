@@ -34,6 +34,7 @@
 #include <qgsvectorlayer.h>
 #include <qgsvectorlayerproperties.h>
 
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 #include "metadata/layermanifest.h"
 #include "qgis/qgislayerservice.h"
@@ -169,7 +170,7 @@ class PaleoLayerConfigPage : public QgsMapLayerConfigWidget
             m_inspectAssetButton->setToolTip(
                 tr("该图层未关联数据资产（图层清单暂无关联登记）"));
         }
-        root->addWidget(m_inspectAssetButton, 0, Qt::AlignLeft);
+        root->addLayout(paleo::ui::makeCompactActionRow({m_inspectAssetButton}, Qt::AlignLeft));
 
         // —— 样式管理（QgsMapLayerStyleManager；预设与 .qml 全落图层对象）——
         buildStyleGroup(root);

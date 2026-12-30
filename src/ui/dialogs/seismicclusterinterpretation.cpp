@@ -3,8 +3,9 @@
 #include "../../workflow/mappingworkbench.h"
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDialog>
 #include <QDialogButtonBox>
+#include "../common/layouthelpers.h"
+#include "../paleodialog.h"
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -28,6 +29,8 @@ public:
     m_back = new QPushButton(QObject::tr("上一页"), this);
     m_forward = new QPushButton(QObject::tr("下一页"), this);
     layout->addWidget(patch, 1);
+    paleo::ui::compactButton(m_back);
+    paleo::ui::compactButton(m_forward);
     layout->addWidget(m_back);
     layout->addWidget(m_forward);
     connect(m_back, &QPushButton::clicked, this, [this] {
@@ -149,9 +152,12 @@ QVariantMap SeismicClusterInterpretation::chooseManual(MappingWorkbench *workben
       : workbench->facies(version.extra.value("horizon").toString());
   if (schema.isEmpty()) { *error = tr("请先为该层位保存微相分类"); return {}; }
 
-  QDialog dialog(parent);
-  dialog.setWindowTitle(tr("人工调整微相"));
-  auto *form = new QFormLayout(&dialog);
+  PaleoDialog dialog(parent);
+  dialog.setHeaderTitle(tr("人工调整微相"));
+  dialog.setModeBadge(tr("编辑模式"), PaleoDialog::NoticeKind::Info);
+  auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
+  dialog.contentLayout()->addLayout(form);
   auto *pager = new PatchPager(workbench, id, &dialog);
   auto *patch = pager->patch;
   auto *whole = new QCheckBox(tr("应用到同簇的所有图斑"), &dialog);
@@ -170,6 +176,8 @@ QVariantMap SeismicClusterInterpretation::chooseManual(MappingWorkbench *workben
     const auto row = value.toMap();
     target->addItem(faciesPath(row), row.value("code"));
   }
+  dialog.setAcceptButton(QString());
+  dialog.setRejectButton(QString());
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
   target->setPlaceholderText(tr("选择微相"));
   target->setCurrentIndex(-1);
@@ -215,11 +223,12 @@ QVariantMap SeismicClusterInterpretation::chooseManual(MappingWorkbench *workben
   form->addRow(whole);
   form->addRow(tr("目标微相"), target);
   form->addRow(details);
-  form->addRow(buttons);
-  QObject::connect(patch, &QComboBox::currentIndexChanged, &dialog, refresh);
-  QObject::connect(whole, &QCheckBox::toggled, &dialog, refresh);
+  dialog.addFooterWidget(buttons);
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  QObject::connect(patch, &QComboBox::currentIndexChanged, &dialog, refresh);
+  QObject::connect(whole, &QCheckBox::toggled, &dialog, refresh);
+
   QObject::connect(workbench, &MappingWorkbench::catalogBound, &dialog, &QDialog::reject);
   pager->pageChanged = refresh;
   refresh();
@@ -242,9 +251,10 @@ bool SeismicClusterInterpretation::previewWells(MappingWorkbench *workbench, con
     if (error->isEmpty()) *error = tr("当前层段尚无可用的井预测，可先人工指定微相");
     return false;
   }
-  QDialog dialog(parent);
-  dialog.setWindowTitle(tr("用井预测赋相"));
-  auto *layout = new QVBoxLayout(&dialog);
+  PaleoDialog dialog(parent);
+  dialog.setHeaderTitle(tr("用井预测赋相"));
+  dialog.setModeBadge(tr("预览"), PaleoDialog::NoticeKind::Info);
+  auto *layout = dialog.contentLayout();
   layout->addWidget(new QLabel(tr("参与赋值的井预测版本"), &dialog));
   auto *versions = new QListWidget(&dialog);
   for (const auto &value : sources) {
@@ -256,7 +266,7 @@ bool SeismicClusterInterpretation::previewWells(MappingWorkbench *workbench, con
   }
   layout->addWidget(versions);
   auto *preview = new QPushButton(tr("预览井票"), &dialog);
-  layout->addWidget(preview);
+  layout->addLayout(paleo::ui::makeCompactActionRow({preview}, Qt::AlignLeft));
   auto *tree = new QTreeWidget(&dialog);
   tree->setHeaderLabels({tr("簇 / 井"), tr("建议微相"), tr("井票 / 图斑")});
   tree->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
@@ -264,10 +274,9 @@ bool SeismicClusterInterpretation::previewWells(MappingWorkbench *workbench, con
   auto *status = new QLabel(&dialog);
   status->setWordWrap(true);
   layout->addWidget(status);
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
-  auto *save = buttons->button(QDialogButtonBox::Save);
+  auto *save = dialog.setAcceptButton(tr("保存"));
+  dialog.setRejectButton(tr("取消"));
   save->setEnabled(false);
-  layout->addWidget(buttons);
   auto submit = [&] {
     QStringList ids;
     for (int i = 0; i < versions->count(); ++i)
@@ -298,8 +307,6 @@ bool SeismicClusterInterpretation::previewWells(MappingWorkbench *workbench, con
   QObject::connect(workbench, &MappingWorkbench::errorOccurred, &dialog, [&](const QString &failure) {
     status->setText(failure); preview->setEnabled(true); versions->setEnabled(true); save->setEnabled(false);
   });
-  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   QObject::connect(workbench, &MappingWorkbench::catalogBound, &dialog, &QDialog::reject);
   QPointer<MappingWorkbench> guard(workbench);
   submit();

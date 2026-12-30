@@ -4,6 +4,7 @@
 #include "../../catalog/datacatalog.h"
 #include "../../catalog/realizationset.h"
 #include "../pages/pageshared.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme_tokens.h"
 
 #include <QComboBox>
@@ -94,6 +95,7 @@ RealizationPanel::RealizationPanel( QWidget *parent )
   m_playButton->setAccessibleName( tr( "按成员序播放集合动画" ) );
   m_frameLabel = new QLabel( this );
   m_frameLabel->setObjectName( QStringLiteral( "realizationFrameLabel" ) );
+  paleo::ui::compactButton( m_playButton );
   playRow->addWidget( m_playButton );
   playRow->addWidget( m_frameLabel, 1 );
   lay->addLayout( playRow );
@@ -107,7 +109,7 @@ RealizationPanel::RealizationPanel( QWidget *parent )
   lay->addWidget( m_statList );
   m_deriveButton = new QPushButton( tr( "派生统计面（均值/标准差/P10/P90）" ), this );
   m_deriveButton->setObjectName( QStringLiteral( "realizationDeriveButton" ) );
-  lay->addWidget( m_deriveButton );
+  lay->addLayout( paleo::ui::makeCompactActionRow( { m_deriveButton } ) );
 
   // ---- 集合对比（两集合均值差）----
   lay->addWidget( caption( tr( "集合对比" ), this ) );
@@ -123,7 +125,7 @@ RealizationPanel::RealizationPanel( QWidget *parent )
   lay->addLayout( diffRow );
   m_diffButton = new QPushButton( tr( "对比两集合均值" ), this );
   m_diffButton->setObjectName( QStringLiteral( "realizationDiffButton" ) );
-  lay->addWidget( m_diffButton );
+  lay->addLayout( paleo::ui::makeCompactActionRow( { m_diffButton } ) );
 
   m_timer = new QTimer( this );
   m_timer->setInterval( 600 );

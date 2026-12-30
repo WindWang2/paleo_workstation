@@ -3,7 +3,7 @@
 
 #include "../../domain/vdbtypes.h"
 
-#include <QDialog>
+#include "../paleodialog.h"
 #include <QHash>
 #include <QStringList>
 #include <QVector>
@@ -20,7 +20,7 @@ namespace paleo::vdb {
 
 // 接收人组织架构选择对话框（视频 2 对齐）：
 // 左侧支持「按人员 / 按部门」切换 + 搜索 + 组织架构树勾选；右侧展示「已选人员 (N)」+「清空全部」+ 单人移除。
-class VdbReceiverDialog : public QDialog {
+class VdbReceiverDialog : public PaleoDialog {
   Q_OBJECT
 public:
   explicit VdbReceiverDialog(QWidget *parent = nullptr);

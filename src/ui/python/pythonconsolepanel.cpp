@@ -2,6 +2,7 @@
 #include "pythonconsolepanel.h"
 
 #include "../../domain/projectclassifier.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 
 #include "../paleofiledialog.h"
@@ -15,17 +16,6 @@
 #include <QSplitter>
 #include <QTextBrowser>
 #include <QVBoxLayout>
-
-namespace {
-// 解释器行活体样式：缺失 = warningText（文本位，非语义原色）；在位 = muted。
-// interpreterMissing 由 updateInterpreterRow 维护，换主题时随 relay 重算。
-QString interpreterRowStyleSheet(bool missing)
-{
-  return missing ? QStringLiteral("color: %1;")
-                       .arg(PaleoTheme::tokens().warningText.name())
-                 : PaleoTheme::mutedCaptionStyleSheet();
-}
-} // namespace
 
 PythonConsolePanel::PythonConsolePanel(PythonConsoleController *controller,
                                        QWidget *parent)
@@ -48,23 +38,18 @@ PythonConsolePanel::PythonConsolePanel(PythonConsoleController *controller,
   security->setWordWrap(true);
   layout->addWidget(security);
 
-  auto *interpreterRow = new QHBoxLayout;
-  interpreterRow->setSpacing(tokens.spacingXs);
   m_interpreterLabel = new QLabel(this);
   m_interpreterLabel->setObjectName(QStringLiteral("pythonInterpreterLabel"));
   m_interpreterLabel->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  m_interpreterLabel->setProperty("interpreterMissing",
-                                  m_controller->interpreter().isEmpty());
-  PaleoTheme::applyThemedStyleSheet(m_interpreterLabel, [this] {
-    return interpreterRowStyleSheet(
-        m_interpreterLabel->property("interpreterMissing").toBool());
-  });
-  interpreterRow->addWidget(m_interpreterLabel, 1);
+  const bool initMissing = m_controller->interpreter().isEmpty();
+  m_interpreterLabel->setProperty("interpreterMissing", initMissing);
+  PaleoTheme::styleTextRole(m_interpreterLabel,
+                            initMissing ? PaleoTheme::TextRole::Warning
+                                        : PaleoTheme::TextRole::Muted);
   m_recheckButton = new QPushButton(tr("重新检测"), this);
   m_recheckButton->setObjectName(QStringLiteral("pythonRecheck"));
   m_recheckButton->setToolTip(tr("重新按 PALEO_PYTHON → PATH 的顺序探测解释器"));
-  interpreterRow->addWidget(m_recheckButton);
-  layout->addLayout(interpreterRow);
+  layout->addLayout(paleo::ui::makeSplitActionRow(m_interpreterLabel, {m_recheckButton}));
 
   auto *scriptRow = new QHBoxLayout;
   scriptRow->setSpacing(tokens.spacingXs);
@@ -124,14 +109,13 @@ PythonConsolePanel::PythonConsolePanel(PythonConsoleController *controller,
   resultsLayout->setSpacing(tokens.spacingXs);
   auto *resultsTitle = new QLabel(tr("脚本产出"), resultsBox);
   PaleoTheme::styleMutedCaption(resultsTitle);
-  resultsLayout->addWidget(resultsTitle);
-  m_resultsList = new QListWidget(resultsBox);
-  m_resultsList->setObjectName(QStringLiteral("pythonResultsList"));
-  resultsLayout->addWidget(m_resultsList, 1);
   m_importButton = new QPushButton(tr("导入所选结果"), resultsBox);
   m_importButton->setObjectName(QStringLiteral("pythonImportResult"));
   m_importButton->setEnabled(false);
-  resultsLayout->addWidget(m_importButton);
+  resultsLayout->addLayout(paleo::ui::makeSplitActionRow(resultsTitle, {m_importButton}));
+  m_resultsList = new QListWidget(resultsBox);
+  m_resultsList->setObjectName(QStringLiteral("pythonResultsList"));
+  resultsLayout->addWidget(m_resultsList, 1);
   bottomSplit->addWidget(resultsBox);
 
   auto *historyBox = new QWidget(bottomSplit);
@@ -225,8 +209,9 @@ void PythonConsolePanel::updateInterpreterRow()
     m_interpreterLabel->setText(tr("解释器：%1").arg(interpreter));
   }
   m_interpreterLabel->setProperty("interpreterMissing", missing);
-  // 活体样式已在构造注册（读 interpreterMissing 属性）——这里即时重算一次。
-  m_interpreterLabel->setStyleSheet(interpreterRowStyleSheet(missing));
+  PaleoTheme::styleTextRole(m_interpreterLabel,
+                            missing ? PaleoTheme::TextRole::Warning
+                                    : PaleoTheme::TextRole::Muted);
 }
 
 void PythonConsolePanel::appendOutput(const QString &text, int channel)

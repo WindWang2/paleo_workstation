@@ -27,6 +27,8 @@ PaleoCoordinateToolsDialog::PaleoCoordinateToolsDialog(QgsMapCanvas *canvas, QWi
   m_dialog->setWindowTitle(tr("QGIS 坐标工具"));
   m_dialog->resize(640, 560);
   auto *root = new QVBoxLayout(m_dialog);
+  root->setContentsMargins(16, 16, 16, 16);
+  root->setSpacing(8);
   auto *description = new QLabel(tr("转换当前输入点，支持经纬度格式、地图拾取和基准操作；不会修改原始资料或工程基准。"), m_dialog);
   description->setWordWrap(true);
   root->addWidget(description);
@@ -34,6 +36,11 @@ PaleoCoordinateToolsDialog::PaleoCoordinateToolsDialog(QgsMapCanvas *canvas, QWi
   root->addWidget(m_editor->widget());
   m_editor->setMapCanvas(m_canvas);
   auto *form = new QFormLayout;
+  form->setContentsMargins(0, 0, 0, 0);
+  form->setHorizontalSpacing(16);
+  form->setVerticalSpacing(8);
+  form->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);
+  form->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
   m_target = new PaleoCrsSelector(false, m_dialog);
   m_target->setObjectName(QStringLiteral("coordinateTargetCrs"));
   form->addRow(tr("目标坐标系"), m_target->widget());
@@ -48,6 +55,7 @@ PaleoCoordinateToolsDialog::PaleoCoordinateToolsDialog(QgsMapCanvas *canvas, QWi
   m_operationToggle->setText(tr("基准转换操作（可选）"));
   m_operationToggle->setCheckable(true);
   m_operationToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  m_operationToggle->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
   m_operationToggle->setArrowType(Qt::RightArrow);
   root->addWidget(m_operationToggle);
   m_operation = new QgsCoordinateOperationWidget(m_dialog);
@@ -63,10 +71,14 @@ PaleoCoordinateToolsDialog::PaleoCoordinateToolsDialog(QgsMapCanvas *canvas, QWi
     m_operationToggle->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
   });
   auto *actions = new QHBoxLayout;
+  actions->setContentsMargins(0, 0, 0, 0);
+  actions->setSpacing(4);
   m_convert = new QPushButton(tr("转换坐标"), m_dialog);
   m_convert->setObjectName(QStringLiteral("coordinateConvertButton"));
+  m_convert->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
   m_swap = new QPushButton(tr("交换来源与目标"), m_dialog);
   m_swap->setObjectName(QStringLiteral("coordinateSwapButton"));
+  m_swap->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
   actions->addWidget(m_convert);
   actions->addWidget(m_swap);
   actions->addStretch(1);

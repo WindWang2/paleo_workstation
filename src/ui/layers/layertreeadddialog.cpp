@@ -3,11 +3,11 @@
 
 #include "../notifications/paleonotify.h"
 #include "../paleoicons.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDialogButtonBox>
 #include "../paleofiledialog.h"
 #include <QFormLayout>
 #include <QGuiApplication>
@@ -58,16 +58,13 @@ void fillListItem(QListWidget *list, const QgisAuxiliaryLayerHelper::AuxiliaryCa
 LayerTreeAddDialog::LayerTreeAddDialog(
     const QVector<QgisAuxiliaryLayerHelper::AuxiliaryCandidate> &candidates,
     QWidget *parent)
-    : QDialog(parent), m_candidates(candidates)
+    : PaleoDialog(parent), m_candidates(candidates)
 {
   setObjectName(QStringLiteral("layerTreeAddDialog"));
-  setWindowTitle(tr("引入辅助 / 参考图层"));
-  resize(620, 440);
+  setHeaderTitle(tr("引入辅助 / 参考图层"));
+  setModeBadge(tr("批量"), NoticeKind::Info);
 
-  const auto &t = PaleoTheme::tokens();
-  auto *root = new QVBoxLayout(this);
-  root->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingMd);
-  root->setSpacing(t.spacingSm);
+  auto *root = contentLayout();
 
   m_tabs = new QTabWidget(this);
   m_tabs->setObjectName(QStringLiteral("layerTreeAddTabs"));
@@ -77,20 +74,14 @@ LayerTreeAddDialog::LayerTreeAddDialog(
   buildXyzTab(m_tabs);
   root->addWidget(m_tabs, 1);
 
-  auto *footer = new QHBoxLayout();
   m_lockCheck = new QCheckBox(tr("以只读参考方式引入（防误编辑）"), this);
   m_lockCheck->setObjectName(QStringLiteral("addAsLockedCheck"));
   m_lockCheck->setChecked(true);
-  footer->addWidget(m_lockCheck);
-  footer->addStretch(1);
+  addFooterLeadingWidget(m_lockCheck);
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  buttons->button(QDialogButtonBox::Ok)->setText(tr("引入"));
-  buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
-  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  footer->addWidget(buttons);
-  root->addLayout(footer);
+  setAcceptButton(tr("引入"));
+  setRejectButton(tr("取消"));
+  setPreferredSize(640, 480);
 
   if (m_recommendedList->count() == 0)
     m_tabs->setCurrentIndex(1);
@@ -175,25 +166,18 @@ void LayerTreeAddDialog::buildExternalTab(QTabWidget *tabs)
 {
   auto *page = new QWidget(tabs);
   auto *form = new QFormLayout(page);
-  form->setSpacing(PaleoTheme::tokens().spacingSm);
+  paleo::ui::configureFormLayout(form);
 
-  auto *pathRow = new QWidget(page);
-  auto *pathLay = new QHBoxLayout(pathRow);
-  pathLay->setContentsMargins(0, 0, 0, 0);
-  pathLay->setSpacing(PaleoTheme::tokens().spacingXs);
-
-  m_externalPathsEdit = new QLineEdit(pathRow);
+  m_externalPathsEdit = new QLineEdit(page);
   m_externalPathsEdit->setObjectName(QStringLiteral("externalFilePathsEdit"));
   m_externalPathsEdit->setAccessibleName(tr("外部图层文件路径"));
   m_externalPathsEdit->setPlaceholderText(tr("多个文件用分号 ; 分隔"));
-  pathLay->addWidget(m_externalPathsEdit, 1);
 
   auto *browseBtn = new QPushButton(
-      PaleoIcons::qgisTheme(QStringLiteral("mIconFolderOpen.svg")), tr("浏览…"), pathRow);
+      PaleoIcons::qgisTheme(QStringLiteral("mIconFolderOpen.svg")), tr("浏览…"), page);
   browseBtn->setObjectName(QStringLiteral("browseExternalFileButton"));
   connect(browseBtn, &QPushButton::clicked, this, &LayerTreeAddDialog::browseExternalFiles);
-  pathLay->addWidget(browseBtn);
-  form->addRow(tr("文件路径"), pathRow);
+  form->addRow(tr("文件路径"), paleo::ui::makeInlineFieldRow(m_externalPathsEdit, browseBtn));
 
   m_externalTitleEdit = new QLineEdit(page);
   m_externalTitleEdit->setObjectName(QStringLiteral("externalTitleEdit"));
@@ -216,7 +200,7 @@ void LayerTreeAddDialog::buildXyzTab(QTabWidget *tabs)
 {
   auto *page = new QWidget(tabs);
   auto *form = new QFormLayout(page);
-  form->setSpacing(PaleoTheme::tokens().spacingSm);
+  paleo::ui::configureFormLayout(form);
 
   m_xyzPresetCombo = new QComboBox(page);
   m_xyzPresetCombo->setObjectName(QStringLiteral("xyzPresetCombo"));

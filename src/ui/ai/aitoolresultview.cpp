@@ -3,6 +3,7 @@
 #include "../notifications/paleonotify.h"
 #include "../windowsizing_internal.h"
 
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 #include "../pages/derivationgraph.h"
 #include "../../services/derivationgraph.h"
@@ -680,7 +681,7 @@ void AiToolResultView::buildDegraded(const paleo::chat::ToolResultFacts &facts) 
     toggle->setCheckable(true);
     toggle->setToolButtonStyle(Qt::ToolButtonTextOnly);
     toggle->setArrowType(Qt::RightArrow);
-    layout->addWidget(toggle);
+    layout->addLayout(paleo::ui::makeCompactActionRow({toggle}, Qt::AlignLeft));
     auto *body = new QTextBrowser(this);
     body->setObjectName(QStringLiteral("aiResultEvidenceBody"));
     body->setFont(PaleoTheme::monoFont());
@@ -754,7 +755,7 @@ void AiToolResultView::buildFallback(const QJsonObject &payload) {
   toggle->setCheckable(true);
   toggle->setToolButtonStyle(Qt::ToolButtonTextOnly);
   toggle->setArrowType(Qt::RightArrow);
-  layout->addWidget(toggle);
+  layout->addLayout(paleo::ui::makeCompactActionRow({toggle}, Qt::AlignLeft));
 
   auto *json = new QTextBrowser(this);
   json->setObjectName(QStringLiteral("aiResultJsonBody"));

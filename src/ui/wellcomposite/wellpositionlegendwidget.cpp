@@ -6,7 +6,6 @@
 #include "../../domain/faciestaxonomy.h"
 
 #include <QApplication>
-#include <QDialogButtonBox>
 #include <QFrame>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -14,6 +13,7 @@
 #include <QHeaderView>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QTableWidget>
 #include <QTreeWidget>
@@ -282,23 +282,15 @@ void WellOverviewMiniBar::changeEvent(QEvent *event)
 // WellLegendDialog: 地质与道图例弹窗
 // ----------------------------------------------------------------------------
 WellLegendDialog::WellLegendDialog(const ComprehensiveWellData &wellData, QWidget *parent)
-  : QDialog(parent)
+  : PaleoDialog(parent)
 {
-  setWindowTitle(tr("综合柱状图 — 地质与道图例"));
-  resize(620, 480);
-  // chrome 跟随主题；普通页签选中态用深字+bold，不占用 primary 交互蓝
-  PaleoTheme::applyThemedStyleSheet(this, [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QDialog { background: %1; }"
-               "QTabWidget::pane { border: 1px solid %2; background: %1; border-radius: {rounded.sm}px; }"
-               "QTabBar::tab { background: %3; color: %4; padding: {spacing.sm}px {spacing.md}px; margin-right: {spacing.xs}px; border-top-left-radius: {rounded.sm}px; border-top-right-radius: {rounded.sm}px; font-size: {typography.body}pt; }"
-               "QTabBar::tab:selected { background: %1; color: %5; font-weight: bold; border: 1px solid %2; border-bottom: none; }"
-               "QTableWidget { border: none; background: %1; gridline-color: %3; }"
-               "QHeaderView::section { background: %3; color: %5; font-weight: 500; border: none; padding: {spacing.xs}px; }"))
-        .arg(t.surface.name(), t.border.name(), t.surfaceAlt.name(),
-             t.textMuted.name(), t.text.name());
-  });
+  setHeaderTitle(tr("综合柱状图 — 地质与道图例"));
+  setModeBadge(tr("只读参考"), NoticeKind::Neutral);
+  setPreferredSize(620, 480);
+  setAcceptButton(QString());
+  auto *closeBtn = setRejectButton(tr("关闭"));
+  disconnect(closeBtn, &QPushButton::clicked, this, &QDialog::reject);
+  connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
   setupUi(wellData);
 }
 
@@ -322,7 +314,7 @@ void fillLegendRowsOrNote(QTableWidget *table, int dataRows, const QString &empt
 
 void WellLegendDialog::setupUi(const ComprehensiveWellData &data)
 {
-  auto *rootLay = new QVBoxLayout(this);
+  auto *rootLay = contentLayout();
   rootLay->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd);
   rootLay->setSpacing(PaleoTheme::tokens().spacingSm);
 
@@ -578,10 +570,7 @@ void WellLegendDialog::setupUi(const ComprehensiveWellData &data)
 
   rootLay->addWidget(tabWidget);
 
-  // 底部关闭按钮
-  auto *btnBox = new QDialogButtonBox(QDialogButtonBox::Close, this);
-  connect(btnBox, &QDialogButtonBox::rejected, this, &QDialog::accept);
-  rootLay->addWidget(btnBox);
+
 }
 
 // ----------------------------------------------------------------------------
@@ -625,10 +614,7 @@ WellPositionLegendWidget::WellPositionLegendWidget(QWidget *parent)
   // 分隔线
   auto *sep1 = new QFrame(this);
   sep1->setFrameShape(QFrame::VLine);
-  sep1->setFrameShadow(QFrame::Sunken);
-  PaleoTheme::applyThemedStyleSheet(sep1, [] {
-    return QStringLiteral("color: %1;").arg(PaleoTheme::tokens().border.name());
-  });
+  sep1->setFrameShadow(QFrame::Plain);
   mainLay->addWidget(sep1);
 
   // 3. 当前显示区域与视口范围标注
@@ -648,9 +634,7 @@ WellPositionLegendWidget::WellPositionLegendWidget(QWidget *parent)
 
   // 5. 全井位置微缩示意图例 / 导航条
   auto *lblNavTitle = new QLabel(tr("全井导航:"), this);
-  PaleoTheme::applyThemedStyleSheet(lblNavTitle, [] {
-    return PaleoTheme::mutedCaptionStyleSheet() + PaleoTheme::metricStyleSheet(QStringLiteral(" font-size: {typography.label}pt;"));
-  });
+  PaleoTheme::styleMutedCaption(lblNavTitle);
   mainLay->addWidget(lblNavTitle);
 
   m_miniBar = new WellOverviewMiniBar(this);
@@ -669,10 +653,7 @@ WellPositionLegendWidget::WellPositionLegendWidget(QWidget *parent)
   // 分隔线
   auto *sep2 = new QFrame(this);
   sep2->setFrameShape(QFrame::VLine);
-  sep2->setFrameShadow(QFrame::Sunken);
-  PaleoTheme::applyThemedStyleSheet(sep2, [] {
-    return QStringLiteral("color: %1;").arg(PaleoTheme::tokens().border.name());
-  });
+  sep2->setFrameShadow(QFrame::Plain);
   mainLay->addWidget(sep2);
 
   // 7. 地质与道图例弹窗按钮

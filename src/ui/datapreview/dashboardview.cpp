@@ -1,5 +1,6 @@
 // 层：视图
 #include "ui/datapreview/dashboardview.h"
+#include "ui/common/layouthelpers.h"
 #include "ui/paleotheme_tokens.h"
 
 #include "linkage/viewlinkagehub.h"
@@ -104,6 +105,7 @@ QWidget *DashboardView::createContextToolWidget(QWidget *parent) {
     if (self && self->m_hooks.onSurveyMapRequested)
       self->m_hooks.onSurveyMapRequested();
   });
+  paleo::ui::compactButton(btn);
   lay->addWidget(btn);
   return host;
 }

@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
-#include <QDialog>
+#include "../paleodialog.h"
 #include <QPointer>
 #include "../../domain/exportrequest.h"
 #include "../../catalog/catalogquery.h" // #977：导出选择只读目录能力
@@ -14,7 +14,7 @@ class QPushButton;
 class QTimer;
 class PaleoTask;
 class PaleoTaskService;
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataExportDialog : public QDialog {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataExportDialog : public PaleoDialog {
   Q_OBJECT
 public:
   DataExportDialog(CatalogQuery catalog, const QStringList &assetIds, PaleoTaskService *tasks, QWidget *parent = nullptr, const QStringList &selectedVersions = {});

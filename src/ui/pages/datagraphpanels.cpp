@@ -21,6 +21,7 @@
 #include <QFrame>
 #include <QToolButton>
 #include <QGraphicsDropShadowEffect>
+#include "../common/layouthelpers.h"
 #include <QHBoxLayout>
 #include <QTimer>
 #include <QWidgetAction>
@@ -136,14 +137,17 @@ QWidget *DataGraphPage::createGraphPanels() {
   m_manage->setMenu(manageMenu);
   auto *actionGrid = new QGridLayout;
   int row = 0;
-  for (auto *button : {m_open, m_locate, m_folder}) { dl->addWidget(button); button->setEnabled(false); }
+  for (auto *button : {m_open, m_locate, m_folder}) button->setEnabled(false);
+  dl->addLayout(paleo::ui::makeCompactActionRow({m_open, m_locate, m_folder}));
   for (auto *button : {m_related, m_trace, m_impact, m_map,
                        m_reference, m_wells, m_manage}) {
-    actionGrid->addWidget(button, row, 0);
+    paleo::ui::compactButton(button);
+    actionGrid->addWidget(button, row / 2, row % 2);
     button->setEnabled(false);
     ++row;
   }
-  actionGrid->addWidget(tasks, row, 0);
+  paleo::ui::compactButton(tasks);
+  actionGrid->addWidget(tasks, row / 2, row % 2);
   rl->addLayout(actionGrid);
   connect(tasks, &QPushButton::clicked, this,
           &DataGraphPage::taskCenterRequested);

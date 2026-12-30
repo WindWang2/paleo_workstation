@@ -139,7 +139,7 @@ public:
     // 筛选行（对齐 LayerTreePanel / QGIS 图层树工具行）
     auto *filterBar = new QWidget(this);
     auto *fl = new QHBoxLayout(filterBar);
-    fl->setContentsMargins(6, 4, 6, 4);
+    fl->setContentsMargins(8, 4, 8, 4);
     fl->setSpacing(4);
     m_filterEdit = new QLineEdit(filterBar);
     m_filterEdit->setObjectName(QStringLiteral("map2dLayerFilterEdit"));
@@ -217,8 +217,8 @@ private:
   QWidget *buildToolbar(QWidget *parent) {
     auto *bar = new QWidget(parent);
     auto *hl = new QHBoxLayout(bar);
-    hl->setContentsMargins(6, 2, 6, 4);
-    hl->setSpacing(2);
+    hl->setContentsMargins(8, 4, 8, 4);
+    hl->setSpacing(4);
     auto *acts = m_view->defaultActions();
 
     auto mkBtn = [bar](const QString &obj, QAction *act) {
@@ -276,7 +276,7 @@ private:
   QWidget *buildOpacityBar(QWidget *parent) {
     auto *bar = new QWidget(parent);
     auto *vl = new QHBoxLayout(bar);
-    vl->setContentsMargins(6, 4, 6, 4);
+    vl->setContentsMargins(8, 4, 8, 4);
     vl->setSpacing(4);
     auto *lbl = new QLabel(tr("不透明"), bar);
     vl->addWidget(lbl);

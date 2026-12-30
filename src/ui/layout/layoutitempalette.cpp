@@ -1,6 +1,7 @@
 // 层：视图
 #include "ui/paleoicons.h"
 #include "layoutitempalette.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 
 #include <QCoreApplication>
@@ -142,10 +143,7 @@ PaleoLayoutItemPalette::PaleoLayoutItemPalette( QWidget *parent )
   connect( pageButton, &QToolButton::clicked, this, &PaleoLayoutItemPalette::pagePropertiesRequested );
   vbox->addWidget( pageButton );
 
-  auto *separator = new QFrame( this );
-  separator->setFrameShape( QFrame::HLine );
-  separator->setFrameShadow( QFrame::Plain );
-  vbox->addWidget( separator );
+  vbox->addWidget( paleo::ui::createDivider( this ) );
 
   // --- element groups -------------------------------------------------------
   const QList<ButtonSpec> mainSpecs = {

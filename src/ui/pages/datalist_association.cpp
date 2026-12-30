@@ -5,7 +5,8 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCompleter>
-#include <QDialog>
+#include "../common/layouthelpers.h"
+#include "../paleodialog.h"
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLabel>
@@ -20,17 +21,15 @@ void DataListPanel::editAssociationForSelection() {
   const QPointer<DataCatalog> cat = m_ctx.cat;
   const auto sequence = cat->mutationSeq();
   const auto project = cat->catalogPath();
-  auto *dialog = new QDialog(this);
+  auto *dialog = new PaleoDialog(this);
   dialog->setObjectName("assetAssociationEditor");
-  dialog->setWindowTitle(tr("调整资料归属"));
+  dialog->setHeaderTitle(tr("调整资料归属"));
   dialog->setAttribute(Qt::WA_DeleteOnClose);
-  auto *layout = new QVBoxLayout(dialog);
-  layout->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd,
-                            PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd);
-  layout->setSpacing(PaleoTheme::tokens().spacingSm);
+  auto *layout = dialog->contentLayout();
   auto *file = new QLabel(tr("文件：%1").arg(cat->assetById(assetId).displayName), dialog);
   file->setWordWrap(true); layout->addWidget(file);
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
   auto *operation = new QComboBox(dialog); operation->setObjectName("associationOperation");
   operation->addItems({tr("添加补充资料"), tr("替换此用途的主文件"), tr("更改已有归属或用途")});
   form->addRow(tr("操作"), operation);
@@ -69,9 +68,16 @@ void DataListPanel::editAssociationForSelection() {
   layout->addWidget(hint);
   auto *error = new QLabel(dialog); error->setObjectName("associationError"); error->setWordWrap(true);
   layout->addWidget(error);
+  // 既有测试经 findChild<QDialogButtonBox *>() 取「保存关联」，保留按钮盒并托管到底座页脚。
+  dialog->setAcceptButton(QString());
+  dialog->setRejectButton(QString());
+  // 隐藏的底座按钮不得再充当默认按钮，避免回车绕过按钮盒上的校验槽。
+  if (auto *hiddenAccept = dialog->acceptButton()) { hiddenAccept->setDefault(false); hiddenAccept->setAutoDefault(false); }
+  if (auto *hiddenReject = dialog->rejectButton()) { hiddenReject->setDefault(false); hiddenReject->setAutoDefault(false); }
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, dialog);
   buttons->button(QDialogButtonBox::Save)->setText(tr("保存关联"));
-  buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消")); layout->addWidget(buttons);
+  buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
+  dialog->addFooterWidget(buttons);
   const auto updateRoles = [cat, target, role, source, links] {
     if (!cat) return;
     const auto previous = role->currentData().toString();
@@ -144,5 +150,5 @@ void DataListPanel::editAssociationForSelection() {
     target->setCurrentIndex(qMax(0, target->findData(link.entityId)));
     primary->setChecked(link.isPrimary);
   }
-  updateRoles(); update(); paleo::ui::resizeWithinScreen(dialog, 560, 400); dialog->show();
+  updateRoles(); update(); dialog->setPreferredSize(560, 400); dialog->show();
 }

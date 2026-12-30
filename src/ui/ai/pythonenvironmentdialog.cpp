@@ -1,5 +1,6 @@
 // 层：视图
 #include "pythonenvironmentdialog.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme_tokens.h"
 #include <QCheckBox>
 #include <QCloseEvent>
@@ -49,14 +50,13 @@ void addDetails(QTreeWidgetItem *parent, const QJsonObject &object) {
 }
 }
 
-PythonEnvironmentDialog::PythonEnvironmentDialog(QWidget *parent) : QDialog(parent) {
+PythonEnvironmentDialog::PythonEnvironmentDialog(QWidget *parent) : PaleoDialog(parent) {
   setObjectName(QStringLiteral("pythonEnvironmentDialog"));
-  setWindowTitle(tr("Python 计算环境"));
+  setHeaderTitle(tr("Python 计算环境"));
+  setModeBadge(tr("未配置"), NoticeKind::Neutral);
   setFont(PaleoTheme::bodyFont());
   const auto &tokens = PaleoTheme::tokens();
-  auto *root = new QVBoxLayout(this);
-  root->setContentsMargins(tokens.spacingMd, tokens.spacingMd, tokens.spacingMd, tokens.spacingMd);
-  root->setSpacing(tokens.spacingSm);
+  auto *root = contentLayout();
   auto *scroll = new QScrollArea(this); scroll->setWidgetResizable(true);
   scroll->setFrameShape(QFrame::NoFrame);
   auto *contents = new QWidget(scroll); auto *body = new QVBoxLayout(contents);
@@ -75,6 +75,8 @@ PythonEnvironmentDialog::PythonEnvironmentDialog(QWidget *parent) : QDialog(pare
   m_message->setWordWrap(true); root->addWidget(m_message);
   m_progress = new QProgressBar(this); m_progress->setRange(0, 0); m_progress->setVisible(false);
   root->addWidget(m_progress);
+  setAcceptButton(QString());
+  setRejectButton(QString());
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
   if (auto *closeBtn = buttons->button(QDialogButtonBox::Close)) {
     closeBtn->setText(tr("关闭"));
@@ -82,15 +84,12 @@ PythonEnvironmentDialog::PythonEnvironmentDialog(QWidget *parent) : QDialog(pare
     closeBtn->setDefault(false);
   }
   connect(buttons, &QDialogButtonBox::rejected, this, &PythonEnvironmentDialog::reject);
-  root->addWidget(buttons);
-  if (const auto *screen = QGuiApplication::primaryScreen()) {
-    const auto available = screen->availableGeometry().size() * 0.85;
-    resize(sizeHint().boundedTo(available));
-  }
+  addFooterWidget(buttons);
+  setPreferredSize(760, 680);
 }
 void PythonEnvironmentDialog::buildStatus(QVBoxLayout *root) {
   auto *status = new QFormLayout;
-  status->setSpacing(PaleoTheme::tokens().spacingSm);
+  paleo::ui::configureFormLayout(status, /*compact=*/true);
   m_installed = new QLabel(tr("尚未检查"), this); m_installed->setObjectName(QStringLiteral("pythonInstalledStatus"));
   m_integrity = new QLabel(tr("尚未检查"), this); m_integrity->setObjectName(QStringLiteral("pythonIntegrityStatus"));
   m_templatesIntegrity = new QLabel(tr("尚未检查"), this);
@@ -105,12 +104,12 @@ void PythonEnvironmentDialog::buildStatus(QVBoxLayout *root) {
 }
 void PythonEnvironmentDialog::buildInstall(QVBoxLayout *root) {
   m_installForm = new QGroupBox(tr("安装离线环境"), this);
-  auto *layout = new QFormLayout(m_installForm); layout->setSpacing(PaleoTheme::tokens().spacingSm);
+  auto *layout = new QFormLayout(m_installForm); paleo::ui::configureFormLayout(layout, /*compact=*/true);
   m_package = field(m_installForm, "pythonDeliveryPackage");
   auto *pickPackage = new QPushButton(tr("选择包…"), m_installForm);
   pickPackage->setAutoDefault(false);
   pickPackage->setDefault(false);
-  auto *packageRow = new QHBoxLayout; packageRow->addWidget(m_package, 1); packageRow->addWidget(pickPackage);
+  auto *packageRow = paleo::ui::makeInlineFieldRow(m_package, pickPackage);
   connect(pickPackage, &QPushButton::clicked, this, [this] {
     const auto path = PaleoFileDialog::getOpenFileName(this, tr("选择离线环境包"));
     if (!path.isEmpty()) m_package->setText(path);
@@ -122,7 +121,7 @@ void PythonEnvironmentDialog::buildInstall(QVBoxLayout *root) {
   auto *pickStore = new QPushButton(tr("选择目录…"), m_installForm);
   pickStore->setAutoDefault(false);
   pickStore->setDefault(false);
-  auto *storeRow = new QHBoxLayout; storeRow->addWidget(m_store, 1); storeRow->addWidget(pickStore);
+  auto *storeRow = paleo::ui::makeInlineFieldRow(m_store, pickStore);
   connect(pickStore, &QPushButton::clicked, this, [this] {
     const auto path = PaleoFileDialog::getExistingDirectory(this, tr("选择专用安装目录"));
     if (!path.isEmpty()) m_store->setText(path);
@@ -133,13 +132,13 @@ void PythonEnvironmentDialog::buildInstall(QVBoxLayout *root) {
     if (!m_busy) emit installRequested(m_package->text(), m_packageAnchor->text(), m_store->text());
   });
   layout->addRow(tr("离线包"), packageRow); layout->addRow(tr("交付校验码"), m_packageAnchor);
-  layout->addRow(tr("专用安装目录"), storeRow); layout->addRow(QString(), m_install);
+  layout->addRow(tr("专用安装目录"), storeRow); layout->addRow(QString(), paleo::ui::makeCompactActionRow({m_install}, Qt::AlignLeft));
   auto *note = new QLabel(tr("安装不会启用计算。请选择受信任的运行时包；可信分析还需模板包。"), m_installForm);
   note->setWordWrap(true); layout->addRow(note); root->addWidget(m_installForm);
 }
 void PythonEnvironmentDialog::buildConfiguration(QVBoxLayout *root) {
   m_configurationForm = new QGroupBox(tr("启用计算"), this);
-  auto *layout = new QFormLayout(m_configurationForm); layout->setSpacing(PaleoTheme::tokens().spacingSm);
+  auto *layout = new QFormLayout(m_configurationForm); paleo::ui::configureFormLayout(layout, /*compact=*/true);
   m_runtimeRoot = field(m_configurationForm, "pythonRuntimeRoot");
   m_runtimeAnchor = field(m_configurationForm, "pythonRuntimeManifestAnchor");
   m_scriptsRoot = field(m_configurationForm, "pythonScriptsRoot");
@@ -154,11 +153,10 @@ void PythonEnvironmentDialog::buildConfiguration(QVBoxLayout *root) {
   m_activate = new QPushButton(tr("验证并应用"), m_configurationForm);
   m_activate->setObjectName(QStringLiteral("pythonEnvironmentActivate"));
   connect(m_activate, &QPushButton::clicked, this, [this] { if (!m_busy) emit activationRequested(form()); });
-  layout->addRow(QString(), m_activate);
+  layout->addRow(QString(), paleo::ui::makeCompactActionRow({m_activate}, Qt::AlignLeft));
   root->addWidget(m_configurationForm);
 }
 void PythonEnvironmentDialog::buildActions(QVBoxLayout *root) {
-  auto *actions = new QHBoxLayout;
   m_reload = new QPushButton(tr("重新载入配置"), this);
   m_reload->setObjectName(QStringLiteral("pythonEnvironmentReload"));
   m_reload->setToolTip(tr("丢弃表单草稿并载入最新配置；其他窗口修改配置后请先重新载入。"));
@@ -174,8 +172,7 @@ void PythonEnvironmentDialog::buildActions(QVBoxLayout *root) {
     const auto path = PaleoFileDialog::getSaveFileName(this, tr("导出环境诊断"), QString(), tr("JSON 文件 (*.json)"));
     if (!path.isEmpty()) emit exportRequested(path);
   });
-  actions->addWidget(m_reload); actions->addWidget(m_probe); actions->addWidget(m_disable); actions->addWidget(m_export); root->addLayout(actions);
-  auto *history = new QHBoxLayout;
+  root->addLayout(paleo::ui::makeCompactActionRow({m_reload, m_probe, m_disable, m_export}, Qt::AlignLeft));
   m_history = new QComboBox(this); m_history->setObjectName(QStringLiteral("pythonEnvironmentHistory"));
   m_rollback = new QPushButton(tr("回退到已核验版本"), this);
   m_revoke = new QPushButton(tr("撤销所选版本"), this);
@@ -186,7 +183,7 @@ void PythonEnvironmentDialog::buildActions(QVBoxLayout *root) {
   connect(m_rollback, &QPushButton::clicked, this, [this] {
     if (!m_busy && m_history->currentIndex() >= 0) emit rollbackRequested(m_history->currentData().toString());
   });
-  history->addWidget(m_history, 1); history->addWidget(m_rollback); history->addWidget(m_revoke); root->addLayout(history);
+  root->addLayout(paleo::ui::makeSplitActionRow(m_history, {m_rollback, m_revoke}));
 }
 QJsonObject PythonEnvironmentDialog::form() const {
   return {{"runtimeRoot", m_runtimeRoot->text()}, {"runtimeManifestSha256", m_runtimeAnchor->text()},
@@ -234,6 +231,8 @@ void PythonEnvironmentDialog::setDiagnostics(const QJsonObject &status) {
     auto *item = new QTreeWidgetItem(m_details, {section.second}); addDetails(item, values);
     item->setExpanded(true);
   }
+  const bool ready = status.value("trusted").toString() == QLatin1String("ready") || status.value("generated").toString() == QLatin1String("ready");
+  setModeBadge(ready ? tr("可执行") : tr("未启用"), ready ? NoticeKind::Success : NoticeKind::Neutral);
   showMessage(status.value("message").toString());
 }
 void PythonEnvironmentDialog::showMessage(const QString &message) { m_message->setText(message); }

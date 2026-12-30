@@ -5,8 +5,8 @@
 #include <QAction>
 #include <QButtonGroup>
 #include <QDesktopServices>
-#include <QDialog>
-#include <QDialogButtonBox>
+#include "../common/layouthelpers.h"
+#include "../paleodialog.h"
 #include <QDir>
 #include "../paleofiledialog.h"
 #include <QFileInfo>
@@ -66,14 +66,14 @@ namespace
 // ---------------------------------------------------------------------------
 namespace
 {
-  class ExportSettingsDialog : public QDialog
+  class ExportSettingsDialog : public PaleoDialog
   {
     public:
       ExportSettingsDialog( int pageCount, int currentPage0, QWidget *parent )
-        : QDialog( parent )
+        : PaleoDialog( parent )
         , m_currentPage0( currentPage0 )
       {
-        setWindowTitle( tr( "导出版面" ) );
+        setHeaderTitle( tr( "导出版面" ) );
 
         m_dpiSpin = new QSpinBox( this );
         m_dpiSpin->setRange( 72, 1200 );
@@ -98,11 +98,13 @@ namespace
           const int dpi = preset.dpi;
           connect( btn, &QPushButton::clicked, this,
                    [this, dpi] { m_dpiSpin->setValue( dpi ); } );
+          paleo::ui::compactButton( btn );
           presetRow->addWidget( btn );
         }
         presetRow->addStretch();
 
         auto *form = new QFormLayout;
+        paleo::ui::configureFormLayout( form );
         form->addRow( tr( "分辨率" ), m_dpiSpin );
         form->addRow( QString(), presetRow );
 
@@ -164,14 +166,11 @@ namespace
           syncEnds( false );
         }
 
-        auto *buttons = new QDialogButtonBox( QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this );
-        connect( buttons, &QDialogButtonBox::accepted, this, &QDialog::accept );
-        connect( buttons, &QDialogButtonBox::rejected, this, &QDialog::reject );
-
-        auto *root = new QVBoxLayout( this );
+        auto *root = contentLayout();
         root->addLayout( form );
         root->addWidget( rangeBox );
-        root->addWidget( buttons );
+        setAcceptButton( tr( "导出" ) );
+        setRejectButton( tr( "取消" ) );
       }
 
       double dpi() const { return static_cast<double>( m_dpiSpin->value() ); }

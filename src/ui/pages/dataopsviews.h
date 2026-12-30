@@ -15,8 +15,7 @@
 #include <QAction>
 #include <QComboBox>
 #include <QCursor>
-#include <QDialog>
-#include <QDialogButtonBox>
+#include "../paleodialog.h"
 #include <QFile>
 #include <QFormLayout>
 #include <QHeaderView>
@@ -572,18 +571,18 @@ inline bool restoreColumnState(const QString &viewKey, QHeaderView *header)
 }
 
 // 列配置对话框（显隐 + 顺序上下移 + 宽重置）。
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ColumnConfigDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ColumnConfigDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   ColumnConfigDialog(const QStringList &labels, const QList<bool> &visible,
                      QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("columnConfigDialog"));
-    setWindowTitle(tr("配置列"));
+    setHeaderTitle(tr("配置列"));
     setModal(true);
-    auto *lay = new QVBoxLayout(this);
+    auto *lay = contentLayout();
     auto *hint = new QLabel(tr("勾选显示列；上下移调整顺序"), this);
     lay->addWidget(hint);
     m_list = new QListWidget(this);
@@ -597,23 +596,16 @@ public:
       it->setData(Qt::UserRole, i); // 原逻辑列号
     }
     lay->addWidget(m_list, 1);
-    auto *row = new QWidget(this);
-    auto *rl = new QHBoxLayout(row);
-    rl->setContentsMargins(0, 0, 0, 0);
-    auto *up = new QPushButton(tr("上移"), row);
+    auto *up = new QPushButton(tr("上移"), this);
     up->setObjectName(QStringLiteral("columnUpButton"));
-    auto *down = new QPushButton(tr("下移"), row);
+    auto *down = new QPushButton(tr("下移"), this);
     down->setObjectName(QStringLiteral("columnDownButton"));
     connect(up, &QPushButton::clicked, this, [this] { moveRow(-1); });
     connect(down, &QPushButton::clicked, this, [this] { moveRow(+1); });
-    rl->addWidget(up);
-    rl->addWidget(down);
-    rl->addStretch(1);
-    lay->addWidget(row);
-    auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    lay->addWidget(box);
+    addFooterLeadingWidget(up);
+    addFooterLeadingWidget(down);
+    setAcceptButton(tr("确定"));
+    setRejectButton(tr("取消"));
   }
   // 返回 (逻辑列号, visible) 有序对——顺序 = 列表行序。
   QList<QPair<int, bool>> result() const

@@ -2,7 +2,7 @@
 #pragma once
 #include "domain/paleoexport.h"
 
-#include <QDialog>
+#include "ui/paleodialog.h"
 #include <QString>
 #include <QVector>
 
@@ -34,7 +34,7 @@ QVector<StratigraphyInterval> applyAssignments(const QVector<StratigraphyInterva
 } // namespace StratAssign
 
 // D3.6 指派对话框：表列 = 层名 | 系 | 统 | 组 | 段（级联下拉，词表查表）
-class PALEO_DOMAIN_UI_WELLS_EXPORT StratAssignmentDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT StratAssignmentDialog : public PaleoDialog
 {
   Q_OBJECT
 

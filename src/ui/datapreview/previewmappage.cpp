@@ -20,6 +20,7 @@
 
 #include "../decorations/paleodecorations.h"
 #include "../paleoicons.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 #include "../shortcuts/shortcutcatalog.h"
 
@@ -570,6 +571,7 @@ void PreviewMapPage::buildToolBar()
   bookmarkBtn->setPopupMode( QToolButton::InstantPopup );
   m_bookmarkMenu = new QMenu( bookmarkBtn );
   bookmarkBtn->setMenu( m_bookmarkMenu );
+  paleo::ui::compactButton( bookmarkBtn );
   extLay->addWidget( bookmarkBtn );
 
   // ---- 装饰件菜单（D1.5）----
@@ -594,6 +596,7 @@ void PreviewMapPage::buildToolBar()
   decorToggle( decorMenu, QStringLiteral( "northArrow" ), QObject::tr( "指北针" ), true );
   decorToggle( decorMenu, QStringLiteral( "grid" ), QObject::tr( "网格" ), false );
   decorBtn->setMenu( decorMenu );
+  paleo::ui::compactButton( decorBtn );
   extLay->addWidget( decorBtn );
   extLay->addStretch( 1 );
   m_decor->setScaleBarEnabled( true );
@@ -625,17 +628,14 @@ void PreviewMapPage::buildStatusBar()
 
   m_renderLabel = new QLabel( m_statusBar );
   m_renderLabel->setObjectName( QStringLiteral( "previewRenderLabel" ) );
-  PaleoTheme::applyThemedStyleSheet( m_renderLabel, [] {
-    return PaleoTheme::mutedCaptionStyleSheet() + PaleoTheme::metricStyleSheet(QStringLiteral( " font-size: {typography.label}pt;" ));
-  } );
+  m_renderLabel->setFont( PaleoTheme::bodyFont( PaleoTheme::kLabelPt ) );
+  PaleoTheme::styleMutedCaption( m_renderLabel );
   lay->addWidget( m_renderLabel );
 
   m_measureLabel = new QLabel( m_statusBar );
   m_measureLabel->setObjectName( QStringLiteral( "previewMeasureLabel" ) );
-  PaleoTheme::applyThemedStyleSheet( m_measureLabel, [] {
-    return PaleoTheme::metricStyleSheet(QStringLiteral( "color: %1; font-size: {typography.label}pt;" ))
-        .arg( PaleoTheme::tokens().text.name() );
-  } );
+  m_measureLabel->setFont( PaleoTheme::bodyFont( PaleoTheme::kLabelPt ) );
+  PaleoTheme::styleTextRole( m_measureLabel, PaleoTheme::TextRole::Normal );
   lay->addWidget( m_measureLabel );
 
   lay->addStretch( 1 );
@@ -643,17 +643,13 @@ void PreviewMapPage::buildStatusBar()
   m_scaleLabel = new QLabel( m_statusBar );
   m_scaleLabel->setObjectName( QStringLiteral( "previewScaleLabel" ) );
   m_scaleLabel->setFont( PaleoTheme::monoFont() );
-  PaleoTheme::applyThemedStyleSheet( m_scaleLabel, [] {
-    return QStringLiteral( "color: %1;" ).arg( PaleoTheme::tokens().text.name() );
-  } );
+  PaleoTheme::styleTextRole( m_scaleLabel, PaleoTheme::TextRole::Normal );
   lay->addWidget( m_scaleLabel );
 
   m_coordLabel = new QLabel( m_statusBar );
   m_coordLabel->setObjectName( QStringLiteral( "previewCoordLabel" ) );
   m_coordLabel->setFont( PaleoTheme::monoFont() );
-  PaleoTheme::applyThemedStyleSheet( m_coordLabel, [] {
-    return QStringLiteral( "color: %1;" ).arg( PaleoTheme::tokens().text.name() );
-  } );
+  PaleoTheme::styleTextRole( m_coordLabel, PaleoTheme::TextRole::Normal );
   m_coordLabel->setMinimumWidth( 180 );
   lay->addWidget( m_coordLabel );
 }

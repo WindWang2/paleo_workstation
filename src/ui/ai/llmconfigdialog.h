@@ -2,7 +2,7 @@
 #pragma once
 #include "../../ai/chat/llmclient.h"
 #include "../../workflow/llmdiagnosticcontract.h"
-#include <QDialog>
+#include "../paleodialog.h"
 
 class QCheckBox;
 class QCloseEvent;
@@ -31,7 +31,7 @@ class LlmDiagnosticsPanel;
 //   busy 期间 reject()/closeEvent() 一并拦截：Esc、标题栏关闭、Alt+F4
 //   都不得在异步写入在途时关窗——关窗即让完成回调随对话框连接作废，
 //   落成「磁盘已存、运行时未应用」的静默分叉。
-class LlmConfigDialog : public QDialog {
+class LlmConfigDialog : public PaleoDialog {
   Q_OBJECT
 public:
   explicit LlmConfigDialog(const LlmConfig &current, QWidget *parent = nullptr);

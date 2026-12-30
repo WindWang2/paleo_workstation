@@ -1,5 +1,6 @@
 // 层：视图
 #include "workbenchinspector.h"
+#include "../common/layouthelpers.h"
 
 #include "ui/paleoicons.h"
 #include "ui/paleotheme.h"
@@ -170,7 +171,7 @@ WorkbenchInspector::WorkbenchInspector(QWidget *parent) : ChromePanel(Surface::S
     if (m_bridge.trigger)
       m_bridge.trigger(m_activeTaskCommandId, {});
   });
-  taskLay->addWidget(m_runBtn);
+  taskLay->addLayout(paleo::ui::makeCompactActionRow({m_runBtn}));
   taskSplit->addWidget(taskParamBox);
   taskSplit->setStretchFactor(0, 2);
   taskSplit->setStretchFactor(1, 3);

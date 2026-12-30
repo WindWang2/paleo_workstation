@@ -1,6 +1,7 @@
 // 层：视图
 #include "previewmapstates.h"
 
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 
 #include <QDir>
@@ -43,10 +44,12 @@ QWidget *buildErrorPage( const QString &title, const QString &detail, QWidget *p
   titleLbl->setObjectName( QStringLiteral( "stateText" ) );
   titleLbl->setAlignment( Qt::AlignCenter );
   titleLbl->setWordWrap( true );
-  PaleoTheme::applyThemedStyleSheet( titleLbl, [] {
-    return QStringLiteral( "color: %1; font-weight: 600;" )
-        .arg( PaleoTheme::tokens().errorText.name() );
-  } );
+  {
+    QFont tf = titleLbl->font();
+    tf.setWeight( QFont::DemiBold );
+    titleLbl->setFont( tf );
+  }
+  PaleoTheme::styleTextRole( titleLbl, PaleoTheme::TextRole::Error );
   lay->addWidget( titleLbl );
 
   if ( !detail.isEmpty() )
@@ -64,6 +67,7 @@ QWidget *buildErrorPage( const QString &title, const QString &detail, QWidget *p
     btn->setObjectName( QStringLiteral( "retryBtn" ) );
     if ( onRetry )
       QObject::connect( btn, &QPushButton::clicked, box, [onRetry] { onRetry(); } );
+    paleo::ui::compactButton( btn );
     lay->addWidget( btn, 0, Qt::AlignHCenter );
   }
   lay->addStretch( 1 );

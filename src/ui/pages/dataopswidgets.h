@@ -23,6 +23,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 #include "dataops/dataopsfilter.h"
 #include "dataops/dataopsmodel.h"
@@ -152,7 +153,8 @@ public:
     m_clear = new QPushButton(tr("清空全部"), this);
     m_clear->setObjectName(QStringLiteral("filterClearAllButton"));
     m_clear->setFlat(true);
-    m_clear->setStyleSheet(PaleoTheme::metricStyleSheet(QStringLiteral("font-size: {typography.label}pt; padding: 0 {spacing.xs}px;")));
+    m_clear->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
+    paleo::ui::compactButton(m_clear);
     connect(m_clear, &QPushButton::clicked, this, [this] { emit clearAllRequested(); });
     lay->addWidget(m_clear);
   }
@@ -386,21 +388,22 @@ public:
     saveBtn->setObjectName(QStringLiteral("filterSavePresetButton"));
     saveBtn->setText(tr("存为预设"));
     saveBtn->setToolTip(tr("把当前过滤条件存为命名预设"));
-    saveBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    paleo::ui::compactButton(saveBtn);
     styleCompactBtn(saveBtn);
     connect(saveBtn, &QToolButton::clicked, this,
             [this] { emit savePresetRequested(); });
-    r3->addWidget(saveBtn, 1);
+    r3->addWidget(saveBtn);
 
     auto *shareBtn = new QToolButton(this);
     shareBtn->setObjectName(QStringLiteral("filterShareButton"));
     shareBtn->setText(tr("复制条件"));
     shareBtn->setToolTip(tr("过滤器 ↔ URL-like 状态串（可复制共享）"));
-    shareBtn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    paleo::ui::compactButton(shareBtn);
     styleCompactBtn(shareBtn);
     connect(shareBtn, &QToolButton::clicked, this,
             [this] { emit shareStateRequested(); });
-    r3->addWidget(shareBtn, 1);
+    r3->addWidget(shareBtn);
+    r3->addStretch(1);
 
     // 维度切换 → 值输入形态（词表下拉 / 自由输入 / 开关型无值）。
     connect(m_dim, &QComboBox::currentIndexChanged, this, [this] { refillValueEdit(); });
@@ -689,21 +692,13 @@ public:
     m_text->setAlignment(Qt::AlignCenter);
     PaleoTheme::styleMutedCaption(m_text);
     lay->addWidget(m_text);
-    auto *row = new QWidget(this);
-    auto *rl = new QHBoxLayout(row);
-    rl->setContentsMargins(0, 0, 0, 0);
-    rl->setSpacing(PaleoTheme::tokens().spacingXs);
-    m_relax = new QPushButton(tr("放宽条件"), row);
+    m_relax = new QPushButton(tr("放宽条件"), this);
     m_relax->setObjectName(QStringLiteral("filterRelaxButton"));
     connect(m_relax, &QPushButton::clicked, this, [this] { emit relaxRequested(); });
-    m_clear = new QPushButton(tr("清除全部过滤"), row);
+    m_clear = new QPushButton(tr("清除全部过滤"), this);
     m_clear->setObjectName(QStringLiteral("filterEmptyClearButton"));
     connect(m_clear, &QPushButton::clicked, this, [this] { emit clearRequested(); });
-    rl->addStretch(1);
-    rl->addWidget(m_relax);
-    rl->addWidget(m_clear);
-    rl->addStretch(1);
-    lay->addWidget(row);
+    lay->addLayout(paleo::ui::makeCompactActionRow({m_relax, m_clear}, Qt::AlignHCenter));
   }
   void setMessage(const QString &msg) { m_text->setText(msg); }
 

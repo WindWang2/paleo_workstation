@@ -2,7 +2,7 @@
 #pragma once
 #include "domain/paleoexport.h"
 
-#include <QDialog>
+#include "ui/paleodialog.h"
 #include <QFontMetrics>
 #include <QLabel>
 #include <QPainter>
@@ -103,7 +103,7 @@ private:
 // ----------------------------------------------------------------------------
 // 地质与道图例弹窗 (WellLegendDialog)
 // ----------------------------------------------------------------------------
-class PALEO_DOMAIN_UI_WELLS_EXPORT WellLegendDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellLegendDialog : public PaleoDialog
 {
   Q_OBJECT
 

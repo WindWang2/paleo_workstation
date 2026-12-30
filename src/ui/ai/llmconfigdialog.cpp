@@ -2,6 +2,7 @@
 #include "llmconfigdialog.h"
 
 #include "../../ai/chat/llmkeystore.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme_tokens.h"
 #include "llmdiagnosticspanel.h"
 
@@ -27,16 +28,15 @@
 // 结果经 onApplyResult 回流（失败停留提示，成功关窗）。
 
 LlmConfigDialog::LlmConfigDialog(const LlmConfig &current, QWidget *parent)
-  : QDialog(parent), m_current(current) {
-  setWindowTitle(tr("大模型配置"));
-  auto *root = new QVBoxLayout(this);
+  : PaleoDialog(parent), m_current(current) {
+  setHeaderTitle(tr("大模型配置"));
+  setModeBadge(current.apiKey.isEmpty() ? tr("未配置") : tr("编辑模式"),
+               current.apiKey.isEmpty() ? NoticeKind::Warning : NoticeKind::Info);
+  auto *root = contentLayout();
   const PaleoTheme::ThemeTokens &tokens = PaleoTheme::tokens();
-  root->setContentsMargins(tokens.spacingMd, tokens.spacingMd, tokens.spacingMd,
-                           tokens.spacingMd);
-  root->setSpacing(tokens.spacingSm);
 
   auto *form = new QFormLayout;
-  form->setSpacing(tokens.spacingSm);
+  paleo::ui::configureFormLayout(form);
   m_endpoint = new QLineEdit(current.endpoint.toString(), this);
   m_endpoint->setObjectName(QStringLiteral("llmConfigEndpoint"));
   m_endpoint->setPlaceholderText(tr("https://服务地址/v1"));
@@ -98,6 +98,7 @@ LlmConfigDialog::LlmConfigDialog(const LlmConfig &current, QWidget *parent)
       "系统钥匙串不可用——密钥可经环境变量 PALEO_LLM_API_KEY 提供"));
   }
 
+  root->addWidget(paleo::ui::createDivider(this));
   // H6 诊断面板（显式启动；诊断不落盘/不碰钥匙串/不调 applyConfig）。
   m_diagnostics = new LlmDiagnosticsPanel(this);
   root->addWidget(m_diagnostics);
@@ -106,26 +107,27 @@ LlmConfigDialog::LlmConfigDialog(const LlmConfig &current, QWidget *parent)
   connect(m_diagnostics, &LlmDiagnosticsPanel::modelChosen, this,
           &LlmConfigDialog::setDraftModel);
 
-  auto *folderRow = new QHBoxLayout;
   auto *openFolder = new QPushButton(tr("打开配置文件所在目录"), this);
   openFolder->setObjectName(QStringLiteral("llmConfigOpenFolder"));
+  paleo::ui::compactButton(openFolder);
   // 便利入口（打开目录，非业务动作）；目录打开失败不阻塞配置流程。
   connect(openFolder, &QPushButton::clicked, this, [this] {
     QDesktopServices::openUrl(QUrl::fromLocalFile(
       QFileInfo(LlmConfig::path()).absolutePath()));
   });
+  m_pythonEnvironment = new QPushButton(tr("Python 计算环境…"), this);
+  m_pythonEnvironment->setObjectName(QStringLiteral("llmConfigPythonEnvironment"));
+  paleo::ui::compactButton(m_pythonEnvironment);
+  connect(m_pythonEnvironment, &QPushButton::clicked, this,
+          &LlmConfigDialog::pythonEnvironmentRequested);
+  addFooterLeadingWidget(openFolder);
+  addFooterLeadingWidget(m_pythonEnvironment);
   m_note = new QLabel(this);
   m_note->setObjectName(QStringLiteral("llmConfigNote"));
   m_note->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   m_note->setWordWrap(true);
-  folderRow->addWidget(openFolder);
-  m_pythonEnvironment = new QPushButton(tr("Python 计算环境…"), this);
-  m_pythonEnvironment->setObjectName(QStringLiteral("llmConfigPythonEnvironment"));
-  connect(m_pythonEnvironment, &QPushButton::clicked, this,
-          &LlmConfigDialog::pythonEnvironmentRequested);
-  folderRow->addWidget(m_pythonEnvironment);
-  folderRow->addWidget(m_note, 1);
-  root->addLayout(folderRow);
+  m_note->hide();
+  root->addWidget(m_note);
 
   // H6-W1：已有超域值诚实提示——保留显示不裁剪，应用时可见拒绝（不无声
   // 裁剪、不抬 load 上限）。
@@ -134,12 +136,15 @@ LlmConfigDialog::LlmConfigDialog(const LlmConfig &current, QWidget *parent)
               "应用前请调整（见「应用」提示）。")
            .arg(m_maxTokens->value()));
 
+  setAcceptButton(QString());
+  setRejectButton(QString());
   m_buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
                                    this);
   connect(m_buttons, &QDialogButtonBox::accepted, this,
           &QDialog::accept);
   connect(m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  root->addWidget(m_buttons);
+  addFooterWidget(m_buttons);
+  setPreferredSize(640, 620);
 }
 
 LlmConfig LlmConfigDialog::formConfig() const {
@@ -159,6 +164,7 @@ LlmConfig LlmConfigDialog::formConfig() const {
 
 void LlmConfigDialog::note(const QString &text) {
   m_note->setText(text);
+  m_note->setVisible(!text.isEmpty());
 }
 
 void LlmConfigDialog::setBusy(bool busy) {

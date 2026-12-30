@@ -3,6 +3,7 @@
 #include "predictpage.h"
 #include "../windowsizing_internal.h"
 #include "pageshared.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme_tokens.h"
 #include "../paleoicons.h"
 
@@ -74,7 +75,7 @@ void PredictPage::setupSeismicMaskChrome(QVBoxLayout *lay)
   pub->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionFileSave.svg")));
   pub->setToolTip(tr("按当前画布分析层段（UnitSelection）将切片投票聚合并写入 DS；"
                      "需选择 Interval 范围。Slice 范围请用运行预测登记切片成果。"));
-  v->addWidget(pub);
+  v->addLayout(paleo::ui::makeCompactActionRow({pub}));
   connect(pub, &QPushButton::clicked, this, [this] {
     QVariantMap params;
     collectSeismicMaskParams(&params);

@@ -1,4 +1,6 @@
 // 层：视图
+#include "common/layouthelpers.h"
+#include "common/fitwidth.h"
 #include "paleotheme_tokens.h"
 #include "taskpanel.h"
 
@@ -203,7 +205,8 @@ void TaskPanel::updateTaskRow(QTreeWidgetItem *row, PaleoTask *task)
       hl->setAlignment(Qt::AlignCenter);
       btn = new QPushButton(tr("取消"), wrap);
       btn->setObjectName(QStringLiteral("taskCancelBtn"));
-      btn->setFixedWidth(56);
+      paleo::ui::compactButton(btn);
+      paleo::ui::fitWidthAtLeast(btn, 56);
       hl->addWidget(btn);
       list->setItemWidget(row, 4, wrap);
       connect(btn, &QPushButton::clicked, task,

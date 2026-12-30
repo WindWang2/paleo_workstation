@@ -2,6 +2,7 @@
 // token 例外：DESIGN 数据符号例外：QGIS 极值点高/低两组地质数据符号。（tools/ui-token-exceptions.json 精确计数）。
 #include "datapreviewtabs.h"
 #include "datapreviewtabs_internal.h"
+#include "../common/layouthelpers.h"
 #include <QPointer>
 
 // 共享辅助来自内部头——与 datapreviewtabs.cpp 用同一 using 引入。
@@ -161,9 +162,7 @@ QWidget *DataPreviewTabs::buildHorizonContent(
   }
   detailLayout->addWidget(caption8(tr("层位 %1").arg(sb.name.isEmpty() ? asset.displayName : sb.name), details));
   auto *grid = new QLabel(gridTxt, details);
-  PaleoTheme::applyThemedStyleSheet(grid, [] {
-    return QStringLiteral("color: %1;").arg(qssHex(PaleoTheme::tokens().text));
-  });
+  PaleoTheme::styleTextRole(grid, PaleoTheme::TextRole::Normal);
   grid->setWordWrap(true);
   detailLayout->addWidget(grid);
   if (!pendingNote.isEmpty())
@@ -190,6 +189,7 @@ QWidget *DataPreviewTabs::buildHorizonContent(
       emit showHorizonOnMapRequested(layerId);
     });
   }
+  paleo::ui::compactButton(btn);
   detailLayout->addWidget(btn, 0, Qt::AlignLeft);
 
   // ---- D2.9 版本切换：≥2 个版本才给下拉；选 RAW → 散点信息卡。

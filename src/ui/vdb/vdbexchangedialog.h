@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 
-#include <QDialog>
+#include "../paleodialog.h"
 
 class QEvent;
 class QLabel;
@@ -15,7 +15,7 @@ namespace paleo::vdb {
 
 // 独立非模态 VDB 对话框外壳：承载单个功能页（下载页 / 上传页 / 传输记录页），
 // 顶部保留统一的连接状态条、「传输记录」入口（按需显示）与「连接设置…」。
-class VdbExchangeDialog : public QDialog {
+class VdbExchangeDialog : public PaleoDialog {
   Q_OBJECT
 public:
   explicit VdbExchangeDialog(QWidget *page, const QString &title, bool showRecordsButton,

@@ -2,16 +2,16 @@
 #include "stratigraphypage.h"
 #include "stratigraphy_constants.h"
 #include "../../workflow/stratigraphyworkflow.h"
-#include <QDialog>
+#include "../common/layouthelpers.h"
+#include "../paleodialog.h"
 #include <QFormLayout>
-#include <QDialogButtonBox>
 #include <QLineEdit>
 #include <QCheckBox>
 #include "../paleoprompt.h"
 #include <QListWidget>
 void StratigraphyPage::showConventions() {
- const auto current=m_workflow->conventions();QDialog dialog(this);dialog.setWindowTitle(tr("地层对比项目约定"));
- auto *form=new QFormLayout(&dialog);
+ const auto current=m_workflow->conventions();PaleoDialog dialog(this);dialog.setHeaderTitle(tr("地层对比项目约定"));
+ auto *form=new QFormLayout;paleo::ui::configureFormLayout(form);dialog.contentLayout()->addLayout(form);
  auto *depthType=new QLineEdit(current.depthType,&dialog);depthType->setPlaceholderText(tr("未知留空；例如 MD"));
  auto *depthUnit=new QLineEdit(current.depthUnit,&dialog);depthUnit->setPlaceholderText(tr("未知留空；例如 m"));
  auto *timeUnit=new QLineEdit(current.timeUnit,&dialog);timeUnit->setPlaceholderText(tr("未知留空；例如 ms"));
@@ -19,8 +19,7 @@ void StratigraphyPage::showConventions() {
  auto *provisional=new QCheckBox(tr("允许生成临时对齐候选，仍须人工复核"),&dialog);provisional->setChecked(current.provisional);
  form->addRow(tr("已核实深度类型"),depthType);form->addRow(tr("已核实深度单位"),depthUnit);form->addRow(tr("已核实时间单位"),timeUnit);
  form->addRow(tr("依据"),evidence);form->addRow(provisional);
- auto *buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);form->addRow(buttons);
- connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+ dialog.setAcceptButton(tr("确定"));dialog.setRejectButton(tr("取消"));
  if(dialog.exec()==QDialog::Accepted)m_workflow->setConventions({depthType->text().trimmed(),depthUnit->text().trimmed(),timeUnit->text().trimmed(),evidence->text().trimmed(),provisional->isChecked()});
 }
 void StratigraphyPage::chooseResource() {

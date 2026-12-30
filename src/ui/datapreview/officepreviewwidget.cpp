@@ -2,6 +2,7 @@
 #include "officepreviewwidget.h"
 
 #include "../paleoicons.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 
 #include <QDesktopServices>
@@ -200,6 +201,7 @@ OfficePreviewWidget::OfficePreviewWidget(const QString &path,
   connect(emptyOpenBtn, &QPushButton::clicked, this, [this] {
     QDesktopServices::openUrl(QUrl::fromLocalFile(m_path));
   });
+  paleo::ui::compactButton(emptyOpenBtn);
   el->addWidget(emptyOpenBtn, 0, Qt::AlignCenter);
   m_stack->addWidget(emptyPage);
 
@@ -243,9 +245,7 @@ OfficePreviewWidget::~OfficePreviewWidget() {
 
 void OfficePreviewWidget::showMessage(const QString &text, bool error) {
   m_status->setText(text);
-  const auto &tk = PaleoTheme::tokens();
-  m_status->setStyleSheet(error ? QStringLiteral("color: %1;").arg(tk.errorText.name())
-                                : PaleoTheme::mutedCaptionStyleSheet());
+  PaleoTheme::styleTextRole(m_status, error ? PaleoTheme::TextRole::Error : PaleoTheme::TextRole::Muted);
   m_status->setVisible(!text.isEmpty());
 }
 

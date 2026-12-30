@@ -2,7 +2,7 @@
 #pragma once
 #include "domain/paleoexport.h"
 #include "../../domain/projectsetup.h"
-#include <QDialog>
+#include "../paleodialog.h"
 #include <QMap>
 class ProjectSetupWorkflow;
 class QLineEdit;
@@ -15,7 +15,7 @@ class QTableWidget;
 class QPlainTextEdit;
 class QCheckBox;
 class PaleoCrsSelector;
-class PALEO_SHELL_EXPORT ProjectSetupDialog : public QDialog
+class PALEO_SHELL_EXPORT ProjectSetupDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
@@ -26,6 +26,9 @@ public:
   ProjectSetupPreview preview() const;
   void setSourceRoot(const QString &root);
   void setExistingProject(const QString &path, const ProjectSetupSources &sources);
+protected:
+  void showEvent(QShowEvent *event) override;
+
 private:
   QWidget *projectPage();
   QWidget *pointPage();

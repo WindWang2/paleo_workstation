@@ -6,7 +6,6 @@
 
 #include <QCheckBox>
 #include <QCoreApplication>
-#include <QDialogButtonBox>
 #include <QFontMetrics>
 #include <QGridLayout>
 #include <QLabel>
@@ -543,12 +542,8 @@ void MultiWellView::relayout()
     auto *placeholder = new QLabel(tr("槽位 %1：从井选择器加入井").arg(i + 1), this);
     placeholder->setObjectName(QStringLiteral("wellSlotPlaceholder"));
     placeholder->setAlignment(Qt::AlignCenter);
-    PaleoTheme::applyThemedStyleSheet(placeholder, [] {
-      const auto &t = PaleoTheme::tokens();
-      return PaleoTheme::metricStyleSheet(QStringLiteral(
-          "color: %1; border: 1px dashed %2; border-radius: {rounded.sm}px; font-size: {typography.body}pt;"))
-          .arg(t.textDisabled.name(), t.border.name());
-    });
+    PaleoTheme::styleMutedCaption(placeholder);
+    placeholder->setFrameShape(QFrame::StyledPanel);
     lay->addWidget(placeholder, row, col);
     m_placeholders << placeholder;
   }
@@ -807,16 +802,17 @@ QString MultiWellView::deltaTableText() const
 // ----------------------------------------------------------------------------
 WellSelectionDialog::WellSelectionDialog(const QStringList &wells, const QStringList &referenceWells,
                                          const QStringList &initialSelection, QWidget *parent)
-  : QDialog(parent), m_wells(wells), m_referenceWells(referenceWells), m_selected(initialSelection)
+  : PaleoDialog(parent), m_wells(wells), m_referenceWells(referenceWells), m_selected(initialSelection)
 {
   setObjectName(QStringLiteral("wellCompositeWellSelectionDialog"));
-  setWindowTitle(tr("选择对比井"));
+  setHeaderTitle(tr("选择对比井"));
+  setSubtitle(tr("测区井（蓝）/ 参考井（琥珀）"));
+  setModeBadge(tr("批量"), NoticeKind::Info);
   setMinimumSize(paleo::ui_detail::boundedToAvailable(
       QSize(fontMetrics().averageCharWidth() * 40, fontMetrics().lineSpacing() * 20),
       paleo::ui_detail::availableSizeFor(this))); // #881：字体推导 + 屏幕夹取
 
-  auto *root = new QVBoxLayout(this);
-  root->addWidget(new QLabel(tr("测区井（蓝）/ 参考井（琥珀）"), this));
+  auto *root = contentLayout();
 
   m_list = new QListWidget(this);
   m_list->setObjectName(QStringLiteral("wellSelectionList"));
@@ -833,10 +829,8 @@ WellSelectionDialog::WellSelectionDialog(const QStringList &wells, const QString
   }
   root->addWidget(m_list, 1);
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  root->addWidget(buttons);
+  setAcceptButton(tr("确定"));
+  setRejectButton(tr("取消"));
 
   connect(m_list, &QListWidget::itemChanged, this, [this](QListWidgetItem *item) {
     if (item->checkState() == Qt::Checked)

@@ -2,6 +2,7 @@
 #include "../windowsizing_internal.h"
 #include "mappingworkbenchpage.h"
 #include "pageshared.h"
+#include "../common/layouthelpers.h"
 #include "../../workflow/mappingworkbench.h"
 #include <QFormLayout>
 #include <QLineEdit>
@@ -28,10 +29,9 @@ void MappingWorkbenchPage::buildEvidenceSection(QWidget *parent, QVBoxLayout *la
   m_evidence->setMinimumHeight(paleo::ui_detail::lineRows(m_evidence, 4)); // R6 #836：不再封顶，随 dock 增高
   layout->addWidget(new QLabel(tr("已保存的证据（选择后可修订）"), parent));
   layout->addWidget(m_evidence, 2);
-  auto *navigation = new QHBoxLayout;
-  navigation->addWidget(evidenceButton("locateEvidence", tr("定位来源"), parent));
-  navigation->addWidget(evidenceButton("removeEvidence", tr("移除证据"), parent));
-  layout->addLayout(navigation);
+  layout->addLayout(paleo::ui::makeCompactActionRow(
+      {evidenceButton("locateEvidence", tr("定位来源"), parent),
+       evidenceButton("removeEvidence", tr("移除证据"), parent)}));
   auto *advanced = new paleo::pagesinternal::CollapsibleSection(tr("更多详情与核验"), parent);
   advanced->setObjectName("evidenceAdvancedSection"); advanced->setExpanded(false);
   auto *tabs = new QTabWidget(advanced->container());
@@ -67,6 +67,7 @@ void MappingWorkbenchPage::buildEvidenceEditor(QWidget *parent, QVBoxLayout *lay
   m_evidenceText->setMinimumHeight(paleo::ui_detail::lineRows(m_evidenceText, 3));
   layout->addWidget(m_evidenceText, 1);
   auto *semantics = new QFormLayout;
+  paleo::ui::configureFormLayout(semantics, true);
   m_evidenceRole = new QComboBox(parent);
   m_evidenceRole->setObjectName("faciesEvidenceRole");
   m_evidenceRole->addItem(tr("参考（不推断支持）"), "REFERENCES");
@@ -75,7 +76,7 @@ void MappingWorkbenchPage::buildEvidenceEditor(QWidget *parent, QVBoxLayout *lay
   m_evidenceRole->addItem(tr("约束解释"), "CONSTRAINED_BY");
   semantics->addRow(tr("证据作用"), m_evidenceRole);
   layout->addLayout(semantics);
-  layout->addWidget(evidenceButton("addEvidence", tr("保存这条证据"), parent));
+  layout->addLayout(paleo::ui::makeCompactActionRow({evidenceButton("addEvidence", tr("保存这条证据"), parent)}));
 }
 
 void MappingWorkbenchPage::buildEvidenceSources(QWidget *, QTabWidget *tabs) {
@@ -124,7 +125,7 @@ void MappingWorkbenchPage::buildEvidenceSources(QWidget *, QTabWidget *tabs) {
   auto *useSource = new QPushButton(tr("将候选作为关联来源"), page);
   useSource->setObjectName("workbench.useEvidenceSource");
   useSource->setAccessibleName(useSource->text());
-  layout->addWidget(useSource);
+  layout->addLayout(paleo::ui::makeCompactActionRow({useSource}));
   useSource->setEnabled(false);
   useSource->setToolTip(tr("请选择已定位的稳定来源图元；支持或反驳的作用需人工明确选择"));
   connect(useSource, &QPushButton::clicked, this, [this] {
@@ -184,19 +185,17 @@ void MappingWorkbenchPage::buildEvidenceReview(QWidget *, QTabWidget *tabs) {
   m_verification->addItem(tr("未核验"), "Unverified"); m_verification->addItem(tr("已核验"), "Verified"); m_verification->addItem(tr("数据争议"), "Disputed");
   semantics->addRow(tr("数据核验"), m_verification);
   layout->addLayout(semantics);
-  auto *reviewButtons = new QHBoxLayout;
-  reviewButtons->addWidget(evidenceButton("updateEvidence", tr("修订关联"), page));
-  reviewButtons->addWidget(evidenceButton("verifyEvidence", tr("记录数据核验"), page));
-  layout->addWidget(evidenceButton("reviewInterpretation", tr("保存解释结论"), page));
-  layout->addLayout(reviewButtons);
+  layout->addLayout(paleo::ui::makeCompactActionRow(
+      {evidenceButton("reviewInterpretation", tr("保存解释结论"), page),
+       evidenceButton("updateEvidence", tr("修订关联"), page),
+       evidenceButton("verifyEvidence", tr("记录数据核验"), page)}));
 }
 
 void MappingWorkbenchPage::buildEvidenceHistory(QWidget *, QTabWidget *tabs) {
   auto *page = new QWidget(tabs);
   auto *layout = new QVBoxLayout(page);
   tabs->addTab(page, tr("历史"));
-  auto *navigation = new QVBoxLayout;
-  navigation->addWidget(evidenceButton("evidenceGraph", tr("查看局部证据图谱"), page));
+  auto *graphBtn = evidenceButton("evidenceGraph", tr("查看局部证据图谱"), page);
   m_evidenceBack = new QPushButton(tr("返回上一图斑"), page);
   m_evidenceBack->setObjectName("evidenceBack");
   m_evidenceBack->setAccessibleName(m_evidenceBack->text());
@@ -205,18 +204,16 @@ void MappingWorkbenchPage::buildEvidenceHistory(QWidget *, QTabWidget *tabs) {
       tr("返回反查或图谱导航之前选中的图斑（只回溯研究目标，不回溯来源高亮）"));
   connect(m_evidenceBack, &QPushButton::clicked, this,
           [this] { emit evidenceBackRequested(); });
-  navigation->addWidget(m_evidenceBack);
-  layout->addLayout(navigation);
+  layout->addLayout(paleo::ui::makeCompactActionRow({graphBtn, m_evidenceBack}));
   m_evidenceHistory = new QPlainTextEdit(page);
   m_evidenceHistory->setObjectName("faciesEvidenceHistory");
   m_evidenceHistory->setReadOnly(true);
   m_evidenceHistory->setAccessibleName(tr("解释修订历史"));
   m_evidenceHistory->setMinimumHeight(paleo::ui_detail::lineRows(m_evidenceHistory, 4));
   layout->addWidget(m_evidenceHistory, 1);
-  auto *historyNavigation = new QHBoxLayout;
-  historyNavigation->addWidget(evidenceButton("historyOlder", tr("更早历史"), page));
-  historyNavigation->addWidget(evidenceButton("historyNewer", tr("较新历史"), page));
-  layout->addLayout(historyNavigation);
+  layout->addLayout(paleo::ui::makeCompactActionRow(
+      {evidenceButton("historyOlder", tr("更早历史"), page),
+       evidenceButton("historyNewer", tr("较新历史"), page)}));
   buildSpatialEditHistory(page, layout);
   // G03/G04：计算归因 tab——冻结输入重放、上游回执与井空间关联的只读事实。
   auto *attributionPage = new QWidget(tabs);

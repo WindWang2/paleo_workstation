@@ -9,7 +9,7 @@
 
 #include <QBrush>
 #include <QComboBox>
-#include <QDialogButtonBox>
+#include "../common/layouthelpers.h"
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QDoubleValidator>
@@ -88,15 +88,16 @@ QString WellTopsEditorDialog::diffText(const WellTopsEdit::DiffSummary &d)
 
 WellTopsEditorDialog::WellTopsEditorDialog(DataCatalog *catalog, const QString &projectDir,
                                            const QString &assetId, QWidget *parent)
-  : QDialog(parent)
+  : PaleoDialog(parent)
   , m_catalog(catalog)
   , m_assetId(assetId)
   , m_workflow(WellTopsEditorWorkflow::create(catalog, projectDir)) // #973：工厂在 workflow 层
 {
   setObjectName(QStringLiteral("wellTopsEditorDialog"));
-  setWindowTitle(tr("编辑分层"));
+  setHeaderTitle(tr("编辑分层"));
+  setModeBadge(tr("编辑模式"), NoticeKind::Info);
   setModal(true);
-  paleo::ui::resizeWithinScreen(this, 880, 560);  // #854
+  setPreferredSize(880, 560);  // #854
   buildUi();
 
   if (m_catalog)
@@ -117,7 +118,7 @@ WellTopsEditorDialog::~WellTopsEditorDialog() = default;
 
 void WellTopsEditorDialog::buildUi()
 {
-  auto *root = new QVBoxLayout(this);
+  auto *root = contentLayout();
 
   // ---- 顶行：资产 · 井选择 · 校验 · 状态行 ----
   auto *topRow = new QHBoxLayout;
@@ -208,13 +209,13 @@ void WellTopsEditorDialog::buildUi()
           });
   root->addWidget(m_issueList);
 
-  // ---- 底行：合并 / 批量 / 版本 · 保存 / 关闭 ----
-  auto *bottom = new QHBoxLayout;
+  // ---- 底行：合并 / 批量 / 版本 · 关闭 / 保存 ----
   m_mergeButton = new QPushButton(tr("从文件合并…"), this);
   m_mergeButton->setObjectName(QStringLiteral("topsMergeButton"));
   m_mergeButton->setToolTip(tr("再导入同井分层文件：逐行对比取舍，不默认覆盖"));
   connect(m_mergeButton, &QPushButton::clicked, this, &WellTopsEditorDialog::onMergeFromFile);
-  bottom->addWidget(m_mergeButton);
+  paleo::ui::compactButton(m_mergeButton);
+  addFooterLeadingWidget(m_mergeButton);
 
   m_batchButton = new QToolButton(this);
   m_batchButton->setObjectName(QStringLiteral("topsBatchButton"));
@@ -232,7 +233,7 @@ void WellTopsEditorDialog::buildUi()
   connect(shiftAct, &QAction::triggered, this, &WellTopsEditorDialog::onBatchShift);
   connect(deleteAct, &QAction::triggered, this, &WellTopsEditorDialog::onBatchDelete);
   m_batchButton->setMenu(batchMenu);
-  bottom->addWidget(m_batchButton);
+  addFooterLeadingWidget(m_batchButton);
 
   m_versionButton = new QToolButton(this);
   m_versionButton->setObjectName(QStringLiteral("topsVersionButton"));
@@ -240,20 +241,15 @@ void WellTopsEditorDialog::buildUi()
   m_versionButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
   m_versionButton->setPopupMode(QToolButton::InstantPopup);
   m_versionButton->setMenu(new QMenu(m_versionButton)); // 单实例，rebuildVersionMenu 原地重填
-  bottom->addWidget(m_versionButton);
+  addFooterLeadingWidget(m_versionButton);
 
-  bottom->addStretch(1);
-
-  m_saveButton = new QPushButton(tr("保存（新版本）"), this);
+  auto *closeB = setRejectButton(tr("关闭"));
+  closeB->setObjectName(QStringLiteral("topsCloseButton"));
+  m_saveButton = setAcceptButton(tr("保存（新版本）"));
   m_saveButton->setObjectName(QStringLiteral("topsSaveButton"));
   m_saveButton->setToolTip(tr("原子提交为该资产的新 DERIVED 版本；校验错误未清零时阻断"));
+  disconnect(m_saveButton, &QPushButton::clicked, this, &QDialog::accept);
   connect(m_saveButton, &QPushButton::clicked, this, &WellTopsEditorDialog::onSave);
-  bottom->addWidget(m_saveButton);
-  auto *closeB = new QPushButton(tr("关闭"), this);
-  closeB->setObjectName(QStringLiteral("topsCloseButton"));
-  connect(closeB, &QPushButton::clicked, this, [this] { reject(); });
-  bottom->addWidget(closeB);
-  root->addLayout(bottom);
 }
 
 void WellTopsEditorDialog::reloadAll()
@@ -294,6 +290,8 @@ void WellTopsEditorDialog::reloadAll()
     m_readOnly = true;
   if (m_readOnly)
   {
+    setModeBadge(tr("只读参考"), NoticeKind::Warning);
+    setNoticeBanner(tr("catalog 只读——分层仅可查看"), NoticeKind::Warning);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_saveButton->setEnabled(false); m_saveButton->setToolTip(tr("catalog 只读——分层仅可查看"));
     m_mergeButton->setEnabled(false); m_mergeButton->setToolTip(tr("catalog 只读——分层仅可查看"));
@@ -804,26 +802,25 @@ bool WellTopsEditorDialog::commitBatch(QVector<WellTopRecord> rows, const QStrin
 
 void WellTopsEditorDialog::onBatchRename()
 {
-  QDialog dlg(this);
+  PaleoDialog dlg(this);
   dlg.setObjectName(QStringLiteral("topsBatchRenameDialog"));
-  dlg.setWindowTitle(tr("层名重命名/统一（全文件所有井）"));
-  auto *lay = new QVBoxLayout(&dlg);
+  dlg.setHeaderTitle(tr("层名重命名/统一（全文件所有井）"));
+  dlg.setModeBadge(tr("批量"), PaleoDialog::NoticeKind::Warning);
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
   auto *oldEdit = new QLineEdit(&dlg);
   oldEdit->setObjectName(QStringLiteral("topsRenameOldEdit"));
   auto *newEdit = new QLineEdit(&dlg);
   newEdit->setObjectName(QStringLiteral("topsRenameNewEdit"));
   form->addRow(tr("旧层名"), oldEdit);
   form->addRow(tr("新层名"), newEdit);
-  lay->addLayout(form);
+  dlg.contentLayout()->addLayout(form);
   auto *preview = new QLabel(&dlg);
   preview->setObjectName(QStringLiteral("topsBatchPreviewLabel"));
   PaleoTheme::styleMutedCaption(preview);
-  lay->addWidget(preview);
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
-  connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-  lay->addWidget(buttons);
+  dlg.addFooterLeadingWidget(preview);
+  dlg.setAcceptButton(tr("确定"));
+  dlg.setRejectButton(tr("取消"));
   const auto updatePreview = [&]
   {
     QVector<WellTopRecord> copy = m_allRows;
@@ -849,11 +846,12 @@ void WellTopsEditorDialog::onBatchRename()
 
 void WellTopsEditorDialog::onBatchShift()
 {
-  QDialog dlg(this);
+  PaleoDialog dlg(this);
   dlg.setObjectName(QStringLiteral("topsBatchShiftDialog"));
-  dlg.setWindowTitle(tr("按基准整体位移（全文件所有井）"));
-  auto *lay = new QVBoxLayout(&dlg);
+  dlg.setHeaderTitle(tr("按基准整体位移（全文件所有井）"));
+  dlg.setModeBadge(tr("批量"), PaleoDialog::NoticeKind::Warning);
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
   auto *spin = new QDoubleSpinBox(&dlg);
   spin->setObjectName(QStringLiteral("topsShiftSpin"));
   spin->setRange(-99999.0, 99999.0);
@@ -861,15 +859,13 @@ void WellTopsEditorDialog::onBatchShift()
   // PW-138：分层记录无深度单位，位移按文件原单位施加（不再硬标「m」误导英尺数据）。
   spin->setValue(0.0);
   form->addRow(tr("位移量（文件深度单位；深度加深则海拔降低）"), spin);
-  lay->addLayout(form);
+  dlg.contentLayout()->addLayout(form);
   auto *preview = new QLabel(&dlg);
   preview->setObjectName(QStringLiteral("topsBatchPreviewLabel"));
   PaleoTheme::styleMutedCaption(preview);
-  lay->addWidget(preview);
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
-  connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-  lay->addWidget(buttons);
+  dlg.addFooterLeadingWidget(preview);
+  dlg.setAcceptButton(tr("确定"));
+  dlg.setRejectButton(tr("取消"));
   const auto updatePreview = [&]
   {
     QVector<WellTopRecord> copy = m_allRows;
@@ -894,23 +890,22 @@ void WellTopsEditorDialog::onBatchShift()
 
 void WellTopsEditorDialog::onBatchDelete()
 {
-  QDialog dlg(this);
+  PaleoDialog dlg(this);
   dlg.setObjectName(QStringLiteral("topsBatchDeleteDialog"));
-  dlg.setWindowTitle(tr("按层删除（全文件所有井）"));
-  auto *lay = new QVBoxLayout(&dlg);
+  dlg.setHeaderTitle(tr("按层删除（全文件所有井）"));
+  dlg.setModeBadge(tr("批量"), PaleoDialog::NoticeKind::Warning);
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
   auto *nameEdit = new QLineEdit(&dlg);
   nameEdit->setObjectName(QStringLiteral("topsDeleteNameEdit"));
   form->addRow(tr("要删除的层名"), nameEdit);
-  lay->addLayout(form);
+  dlg.contentLayout()->addLayout(form);
   auto *preview = new QLabel(&dlg);
   preview->setObjectName(QStringLiteral("topsBatchPreviewLabel"));
   PaleoTheme::styleMutedCaption(preview);
-  lay->addWidget(preview);
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
-  connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-  lay->addWidget(buttons);
+  dlg.addFooterLeadingWidget(preview);
+  dlg.setAcceptButton(tr("确定"));
+  dlg.setRejectButton(tr("取消"));
   const auto updatePreview = [&]
   {
     QVector<WellTopRecord> copy = m_allRows;

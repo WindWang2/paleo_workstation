@@ -38,9 +38,7 @@ QFrame *makeGroupSeparator( QWidget *parent )
 
 void styleMutedLabel( QLabel *lab )
 {
-  PaleoTheme::applyThemedStyleSheet( lab, [] {
-    return QStringLiteral( "QLabel { color: %1; }" ).arg( PaleoTheme::tokens().textMuted.name() );
-  } );
+  PaleoTheme::styleMutedCaption( lab );
 }
 
 QString schemeDisplayName( const paleo::data::StratigraphicScheme &scheme )

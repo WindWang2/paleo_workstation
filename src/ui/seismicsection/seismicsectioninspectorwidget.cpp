@@ -3,6 +3,7 @@
 
 #include "domain/seismic/seismicsectionobject.h"
 #include "ui/notifications/paleonotify.h"
+#include "ui/common/layouthelpers.h"
 #include "ui/paleotheme.h"
 #include "ui/seismicsection/seismicsectionobjectdialogs.h"
 #include "workflow/seismicsectionobjectcontroller.h"
@@ -138,38 +139,23 @@ void SeismicSectionInspectorWidget::buildMetaSection(QWidget *parent) {
   form->addRow(tr("统计"), m_lblStats);
   lay->addLayout(form);
 
-  auto *row1 = new QHBoxLayout;
-  row1->setSpacing(PaleoTheme::tokens().spacingXs);
   m_btnSaveMeta = new QPushButton(tr("保存"), parent);
   m_btnSaveMeta->setObjectName(QStringLiteral("ssiSaveMeta"));
   m_btnLocateMap = new QPushButton(tr("定位测线"), parent);
   m_btnLocateMap->setObjectName(QStringLiteral("ssiLocateMap"));
-  row1->addWidget(m_btnSaveMeta);
-  row1->addWidget(m_btnLocateMap);
-  lay->addLayout(row1);
-
-  auto *row2 = new QHBoxLayout;
-  row2->setSpacing(PaleoTheme::tokens().spacingXs);
   m_btnProject3D = new QPushButton(tr("投影到 3D"), parent);
   m_btnProject3D->setObjectName(QStringLiteral("ssiProject3D"));
   m_btnRefreshHorizons = new QPushButton(tr("从层位刷新"), parent);
   m_btnRefreshHorizons->setObjectName(QStringLiteral("ssiRefreshHorizons"));
-  row2->addWidget(m_btnProject3D);
-  row2->addWidget(m_btnRefreshHorizons);
-  lay->addLayout(row2);
+  lay->addLayout(paleo::ui::makeCompactActionRow({m_btnSaveMeta, m_btnLocateMap, m_btnProject3D, m_btnRefreshHorizons}));
 
-  auto *row3 = new QHBoxLayout;
-  row3->setSpacing(PaleoTheme::tokens().spacingXs);
   m_btnPublishGis = new QPushButton(tr("发布 GIS 图层"), parent);
   m_btnPublishGis->setObjectName(QStringLiteral("ssiPublishGis"));
   m_btnExportGeoJson = new QPushButton(tr("导出 GeoJSON/CSV"), parent);
   m_btnExportGeoJson->setObjectName(QStringLiteral("ssiExportGeoJson"));
   m_btnExportPresentation = new QPushButton(tr("汇报出图…"), parent);
   m_btnExportPresentation->setObjectName(QStringLiteral("ssiExportPresentation"));
-  row3->addWidget(m_btnPublishGis);
-  row3->addWidget(m_btnExportGeoJson);
-  row3->addWidget(m_btnExportPresentation);
-  lay->addLayout(row3);
+  lay->addLayout(paleo::ui::makeCompactActionRow({m_btnPublishGis, m_btnExportGeoJson, m_btnExportPresentation}));
 
   connect(m_btnPublishGis, &QPushButton::clicked, this,
           &SeismicSectionInspectorWidget::publishGisLayerRequested);
@@ -208,13 +194,9 @@ void SeismicSectionInspectorWidget::buildMetaSection(QWidget *parent) {
 
 void SeismicSectionInspectorWidget::buildStrataSection(QWidget *parent) {
   auto *lay = qobject_cast<QVBoxLayout *>(layout());
-  auto *hdr = new QHBoxLayout;
-  hdr->addWidget(makeSectionHeading(tr("地层属性"), parent), 1);
   m_btnAddStratum = new QPushButton(tr("新增"), parent);
   m_btnDelStratum = new QPushButton(tr("删除"), parent);
-  hdr->addWidget(m_btnAddStratum);
-  hdr->addWidget(m_btnDelStratum);
-  lay->addLayout(hdr);
+  lay->addLayout(paleo::ui::makeSplitActionRow(makeSectionHeading(tr("地层属性"), parent), {m_btnAddStratum, m_btnDelStratum}));
 
   m_strataTable = new QTableWidget(0, 4, parent);
   m_strataTable->setObjectName(QStringLiteral("ssiStrataTable"));
@@ -266,18 +248,13 @@ void SeismicSectionInspectorWidget::buildSelectionSection(QWidget *parent) {
   m_lblMarkerStrat->setObjectName(QStringLiteral("ssiMarkerStrat"));
   m_lblMarkerStrat->setWordWrap(true);
   mForm->addRow(tr("地层格架"), m_lblMarkerStrat);
-  auto *mBtns = new QHBoxLayout;
   m_btnApplyMarker = new QPushButton(tr("应用"), m_markerBox);
   m_btnApplyMarker->setObjectName(QStringLiteral("ssiApplyMarker"));
   m_btnLocateMarker = new QPushButton(tr("定位"), m_markerBox);
   m_btnMarkEvidence = new QPushButton(tr("记为证据"), m_markerBox);
   m_btnMarkEvidence->setObjectName(QStringLiteral("ssiMarkEvidence"));
   m_btnDelMarker = new QPushButton(tr("删除"), m_markerBox);
-  mBtns->addWidget(m_btnApplyMarker);
-  mBtns->addWidget(m_btnLocateMarker);
-  mBtns->addWidget(m_btnMarkEvidence);
-  mBtns->addWidget(m_btnDelMarker);
-  mForm->addRow(mBtns);
+  mForm->addRow(paleo::ui::makeCompactActionRow({m_btnApplyMarker, m_btnLocateMarker, m_btnMarkEvidence, m_btnDelMarker}));
   m_markerBox->setVisible(false);
   lay->addWidget(m_markerBox);
 
@@ -297,12 +274,9 @@ void SeismicSectionInspectorWidget::buildSelectionSection(QWidget *parent) {
   zForm->addRow(tr("分类"), m_cboZoneCategory);
   zForm->addRow(tr("范围"), m_lblZoneRange);
   zForm->addRow(tr("备注"), m_editZoneNote);
-  auto *zBtns = new QHBoxLayout;
   m_btnApplyZone = new QPushButton(tr("应用"), m_zoneBox);
   m_btnDelZone = new QPushButton(tr("删除"), m_zoneBox);
-  zBtns->addWidget(m_btnApplyZone);
-  zBtns->addWidget(m_btnDelZone);
-  zForm->addRow(zBtns);
+  zForm->addRow(paleo::ui::makeCompactActionRow({m_btnApplyZone, m_btnDelZone}));
   m_zoneBox->setVisible(false);
   lay->addWidget(m_zoneBox);
 

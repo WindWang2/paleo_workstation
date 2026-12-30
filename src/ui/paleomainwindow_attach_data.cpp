@@ -42,8 +42,7 @@
 #include <qgslayertreelayer.h>
 #include <qgsmessagelog.h>
 
-#include <QDialog>
-#include <QDialogButtonBox>
+#include "paleodialog.h"
 #include <QFileDialog>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -623,11 +622,11 @@ void PaleoMainWindow::openReferenceSplitPicker()
       QStringLiteral("geojson"),             QStringLiteral("vector"),
       QStringLiteral("raster"),              QStringLiteral("shapefile")};
 
-  QDialog dlg(this);
+  PaleoDialog dlg(this);
   dlg.setObjectName(QStringLiteral("referenceSplitPickerDialog"));
-  dlg.setWindowTitle(tr("同屏对比与参考图层"));
-  dlg.resize(520, 480);
-  auto *lay = new QVBoxLayout(&dlg);
+  dlg.setHeaderTitle(tr("同屏对比与参考图层"));
+  dlg.setPreferredSize(520, 480);
+  auto *lay = dlg.contentLayout();
   auto *filter = new QLineEdit(&dlg);
   filter->setObjectName(QStringLiteral("refPickerFilterEdit"));
   filter->setPlaceholderText(tr("筛选视图、平面图或参考资料…"));
@@ -679,22 +678,18 @@ void PaleoMainWindow::openReferenceSplitPicker()
     }
   });
 
-  auto *btnRow = new QHBoxLayout;
   auto *newMapBtn = new QPushButton(tr("新建联动 2D 对比图"), &dlg);
   newMapBtn->setObjectName(QStringLiteral("refPickerNewMap2DBtn"));
   auto *overlayBtn = new QPushButton(tr("叠加为平面图层"), &dlg);
   overlayBtn->setObjectName(QStringLiteral("refPickerOverlayBtn"));
   overlayBtn->setEnabled(false);
-  auto *splitBtn = new QPushButton(tr("右侧同屏打开"), &dlg);
+  dlg.addFooterLeadingWidget(newMapBtn);
+  dlg.addFooterWidget(overlayBtn);
+  dlg.setRejectButton(tr("关闭"));
+  auto *splitBtn = dlg.setAcceptButton(tr("右侧同屏打开"));
   splitBtn->setObjectName(QStringLiteral("refPickerSplitRightBtn"));
   splitBtn->setEnabled(false);
-  auto *closeBtn = new QPushButton(tr("关闭"), &dlg);
-  btnRow->addWidget(newMapBtn);
-  btnRow->addStretch(1);
-  btnRow->addWidget(overlayBtn);
-  btnRow->addWidget(splitBtn);
-  btnRow->addWidget(closeBtn);
-  lay->addLayout(btnRow);
+  splitBtn->disconnect(&dlg);
 
   const auto syncButtons = [tree, overlayBtn, splitBtn] {
     QTreeWidgetItem *cur = tree->currentItem();
@@ -731,7 +726,6 @@ void PaleoMainWindow::openReferenceSplitPicker()
       openAssetSplitRight(id);
     dlg.accept();
   });
-  connect(closeBtn, &QPushButton::clicked, &dlg, &QDialog::reject);
   dlg.exec();
 }
 

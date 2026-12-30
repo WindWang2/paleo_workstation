@@ -8,7 +8,10 @@
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
-#include <QDialogButtonBox>
+#include "ui/common/layouthelpers.h"
+#include <QIcon>
+#include <QPainter>
+#include <QPixmap>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -35,8 +38,13 @@ constexpr int kIdRole = Qt::UserRole;
 void setSwatch(QToolButton *btn, const QColor &c)
 {
   btn->setProperty("swatchColor", c.name());
-  btn->setStyleSheet(QStringLiteral("background:%1; border:1px solid %2;")
-                         .arg(c.name(), PaleoTheme::tokens().border.name()));
+  QPixmap pm(24, 14);
+  pm.fill(c);
+  QPainter p(&pm);
+  p.setPen(PaleoTheme::tokens().border);
+  p.drawRect(0, 0, pm.width() - 1, pm.height() - 1);
+  btn->setIcon(QIcon(pm));
+  btn->setIconSize(pm.size());
 }
 
 // 拖动单行（start→to，QList::move 语义）后表单行的映射修正：被拖行
@@ -95,9 +103,10 @@ WellSectionWellsDialog::WellSectionWellsDialog(
     const QVector<WellSectionPanel::WellChoice> &choices,
     const QStringList &current, const QStringList &mapSelection,
     QWidget *parent)
-    : QDialog(parent)
+    : PaleoDialog(parent)
 {
-  setWindowTitle(tr("选择连井的井与顺序"));
+  setHeaderTitle(tr("选择连井的井与顺序"));
+  setModeBadge(tr("连井剖面"), NoticeKind::Info);
   setMinimumWidth(320);
   setModal(true);
 
@@ -105,7 +114,7 @@ WellSectionWellsDialog::WellSectionWellsDialog(
     if (c.hasCoordinates)
       m_coords.insert(c.id, QPointF(c.x, c.y));
 
-  auto *lay = new QVBoxLayout(this);
+  auto *lay = contentLayout();
   m_search = new QLineEdit(this);
   m_search->setObjectName(QStringLiteral("wellSectionPickSearch"));
   m_search->setPlaceholderText(tr("搜索井名"));
@@ -169,7 +178,6 @@ WellSectionWellsDialog::WellSectionWellsDialog(
   mid->addLayout(sideCol);
   lay->addLayout(mid, 1);
 
-  auto *btnRow = new QHBoxLayout;
   auto *mapBtn = new QPushButton(tr("地图选中"), this);
   mapBtn->setObjectName(QStringLiteral("wellSectionPickMapButton"));
   mapBtn->setToolTip(mapSelection.isEmpty() ? tr("地图或图层树没有选中井")
@@ -178,12 +186,9 @@ WellSectionWellsDialog::WellSectionWellsDialog(
   auto *sortBtn = new QPushButton(tr("按井位排序"), this);
   sortBtn->setObjectName(QStringLiteral("wellSectionPickSortButton"));
   sortBtn->setToolTip(tr("按井口坐标的主轴方向排列勾选井"));
-  btnRow->addWidget(mapBtn);
-  btnRow->addWidget(sortBtn);
   auto *td = new QPushButton(tr("时深对齐设置…"), this);
   td->setObjectName(QStringLiteral("wellSectionTimeDepthSettings"));
   td->setToolTip(tr("为勾选或点选的井打开时深对齐设置"));
-  btnRow->addWidget(td);
   connect(td, &QPushButton::clicked, this, [this, td] {
     auto ids = selectedIds();
     if (ids.isEmpty() && m_list->currentItem())
@@ -199,17 +204,9 @@ WellSectionWellsDialog::WellSectionWellsDialog(
     td->setToolTip(tr("为勾选或点选的井打开时深对齐设置"));
     emit timeDepthSettingsRequested(ids);
   });
-  btnRow->addStretch(1);
-  lay->addLayout(btnRow);
-
-  auto *box = new QDialogButtonBox(QDialogButtonBox::Ok |
-                                       QDialogButtonBox::Cancel,
-                                   this);
-  box->button(QDialogButtonBox::Ok)->setText(tr("确定"));
-  box->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
-  connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  lay->addWidget(box);
+  lay->addLayout(paleo::ui::makeCompactActionRow({mapBtn, sortBtn, td}, Qt::AlignLeft));
+  setAcceptButton(tr("确定"));
+  setRejectButton(tr("取消"));
 
   connect(m_search, &QLineEdit::textChanged, this, [this](const QString &s) {
     for (int i = 0; i < m_list->count(); ++i)
@@ -348,13 +345,13 @@ void WellSectionWellsDialog::moveCurrent(int delta)
 WellSectionTracksDialog::WellSectionTracksDialog(
     const wellsection::SectionTemplate &t, const QStringList &mnemonics,
     QWidget *parent)
-    : QDialog(parent), m_tpl(t), m_tracks(t.tracks), m_mnemonics(mnemonics)
+    : PaleoDialog(parent), m_tpl(t), m_tracks(t.tracks), m_mnemonics(mnemonics)
 {
-  setWindowTitle(tr("设置显示的井道与参与连井的分层"));
+  setHeaderTitle(tr("设置显示的井道与参与连井的分层"));
+  setModeBadge(tr("连井剖面"), NoticeKind::Info);
   setModal(true);
-  resize(560, 480);
-
-  auto *lay = new QVBoxLayout(this);
+  setPreferredSize(560, 480);
+  auto *lay = contentLayout();
   auto *mid = new QHBoxLayout;
 
   // 左：道列表 + 增删。
@@ -384,6 +381,7 @@ WellSectionTracksDialog::WellSectionTracksDialog(
   // 右：选中道表单 + 分层过滤节。
   auto *right = new QVBoxLayout;
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form, true);
   m_title = new QLineEdit(this);
   m_title->setObjectName(QStringLiteral("wellSectionTrackTitle"));
   m_width = new QSpinBox(this);
@@ -531,18 +529,12 @@ WellSectionTracksDialog::WellSectionTracksDialog(
   mid->addLayout(right, 1);
   lay->addLayout(mid, 1);
 
-  auto *bottom = new QHBoxLayout;
   auto *defBtn = new QPushButton(tr("恢复默认"), this);
   defBtn->setObjectName(QStringLiteral("wellSectionTrackDefaults"));
-  bottom->addWidget(defBtn);
-  bottom->addStretch(1);
-  auto *box = new QDialogButtonBox(QDialogButtonBox::Ok |
-                                       QDialogButtonBox::Cancel,
-                                   this);
-  box->button(QDialogButtonBox::Ok)->setText(tr("确定"));
-  box->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
-  bottom->addWidget(box);
-  lay->addLayout(bottom);
+  paleo::ui::compactButton(defBtn);
+  addFooterLeadingWidget(defBtn);
+  setAcceptButton(tr("确定"));
+  setRejectButton(tr("取消"));
 
   refreshList();
   m_trackList->setCurrentRow(0);
@@ -582,8 +574,7 @@ WellSectionTracksDialog::WellSectionTracksDialog(
           [this] { removeCurrent(); });
   connect(defBtn, &QPushButton::clicked, this,
           [this] { restoreDefaults(); });
-  connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
+
   connect(m_curve2On, &QCheckBox::toggled, this,
           [this](bool on) { m_curve2Row->setVisible(on); });
   connect(m_curve3On, &QCheckBox::toggled, this,

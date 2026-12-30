@@ -2,6 +2,7 @@
 // PR-2.4：自 wellsectionpanel.cpp 析出——构造函数（工具栏/菜单装配）与
 // syncToolbarState / ensureActiveIntervalVisible。方法体逐字搬迁。
 #include "wellsectionpanel.h"
+#include "ui/common/layouthelpers.h"
 
 #include "domain/mappinghorizons.h"
 #include "linkage/selectioncontext.h"
@@ -427,10 +428,7 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
 
   m_empty = new QWidget(this);
   m_empty->setObjectName(QStringLiteral("wellSectionEmpty"));
-  PaleoTheme::applyThemedStyleSheet(m_empty, [] {
-    return QStringLiteral("#wellSectionEmpty { background: %1; }")
-        .arg(PaleoTheme::tokens().surface.name());
-  });
+  m_empty->setAutoFillBackground(true);
   auto *emptyLay = new QVBoxLayout(m_empty);
   auto *emptyLabel = new QLabel(tr("选择两口以上的井，按地层建立连井剖面"),
                                 m_empty);
@@ -439,6 +437,7 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
   PaleoTheme::styleMutedCaption(emptyLabel);
   auto *pick = new QPushButton(tr("选择井"), m_empty);
   pick->setObjectName(QStringLiteral("wellSectionEmptyPickButton"));
+  paleo::ui::compactButton(pick);
   connect(pick, &QPushButton::clicked, this, [this] { openWellsDialog(); });
   emptyLay->addStretch(1);
   emptyLay->addWidget(emptyLabel, 0, Qt::AlignHCenter);

@@ -56,9 +56,17 @@ void PaleoEmptyStateLabel::recenter(const QSize &host)
 {
     // Bound after measuring: adjustSize() after resize() restores the wide
     // size hint and used to clip guidance in narrow docks.
+    ensurePolished();
+    updateGeometry();
     const int maxW = qMax(1, host.width() - 24);
-    const int w = qMin(maxW, sizeHint().width());
-    const int h = qMin(qMax(1, host.height() - 8), qMax(40, heightForWidth(w)));
+    const int w = qMin(maxW, qMax(140, sizeHint().width()));
+    const QMargins cm = contentsMargins();
+    const int innerW = qMax(1, w - cm.left() - cm.right());
+    const int textH = fontMetrics().boundingRect(QRect(0, 0, innerW, 10000),
+                                                 Qt::TextWordWrap | Qt::AlignCenter, text()).height()
+                      + cm.top() + cm.bottom() + 4;
+    const int h = qMin(qMax(1, host.height() - 8),
+                       qMax(48, qMax(qMax(heightForWidth(w), textH), sizeHint().height())));
     resize(w, h);
     move(qMax(0, (host.width() - w) / 2),
          qMax(0, (host.height() - h) / 2));

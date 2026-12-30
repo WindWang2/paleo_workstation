@@ -5,6 +5,9 @@
 
 #include <QtTest>
 #include <QDir>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
 #include <QTemporaryDir>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
@@ -370,6 +373,46 @@ private slots:
     gt.setGroupBy(AssetGroupTree::GroupBy::OrganizeState);
     gt.loadRows({vdbRow, derivedRow, localWarnRow});
     QCOMPARE(gt.topLevelItemCount(), 3);
+  }
+
+  void searchEmptyStateDoesNotClipOrOverlapClearButton()
+  {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    DataImportService svc(nullptr, nullptr);
+    svc.setProjectDir(dir.path());
+    addTestAsset(svc.catalog(), QStringLiteral("a-well"), QStringLiteral("well_log"), QStringLiteral("HZ19.las"));
+
+    DataOpsFixture fx;
+    std::unique_ptr<DataPage> page(fx.makePage(&svc));
+    auto *lp = page->findChild<DataListPanel *>();
+    QVERIFY(lp != nullptr);
+    lp->setViewMode(0);
+    page->resize(320, 720);
+    page->refreshAssetTable();
+    page->show();
+    QVERIFY(QTest::qWaitForWindowExposed(page.get()));
+    QCoreApplication::processEvents();
+
+    auto *search = lp->findChild<QLineEdit *>(QStringLiteral("assetSearchEdit"));
+    auto *tree = lp->findChild<QTreeWidget *>(QStringLiteral("dataTree"));
+    QVERIFY(search);
+    QVERIFY(tree);
+    if (tree->height() < 180)
+      tree->resize(qMax(240, tree->width()), 320);
+    search->setText(QStringLiteral("zzz_not_found_xyz"));
+    QCoreApplication::processEvents();
+
+    auto *empty = tree->findChild<QLabel *>(QStringLiteral("dataTreeEmptyLabel"));
+    auto *clearBtn = tree->findChild<QPushButton *>(QStringLiteral("dataTreeClearFilterBtn"));
+    QVERIFY(empty && !empty->isHidden());
+    QVERIFY(clearBtn && !clearBtn->isHidden());
+    QVERIFY2(empty->height() >= empty->heightForWidth(empty->width()),
+             qPrintable(QStringLiteral("empty height=%1 < heightForWidth=%2")
+                            .arg(empty->height()).arg(empty->heightForWidth(empty->width()))));
+    QVERIFY2(clearBtn->y() >= empty->y() + empty->height(),
+             qPrintable(QStringLiteral("clearBtn y=%1 overlaps empty bottom=%2")
+                            .arg(clearBtn->y()).arg(empty->y() + empty->height())));
   }
 };
 

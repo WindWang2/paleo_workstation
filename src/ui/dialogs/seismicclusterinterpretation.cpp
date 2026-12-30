@@ -3,6 +3,7 @@
 #include "../../workflow/mappingworkbench.h"
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialogButtonBox>
 #include "../common/layouthelpers.h"
 #include "../paleodialog.h"
 #include <QFormLayout>
@@ -175,14 +176,15 @@ QVariantMap SeismicClusterInterpretation::chooseManual(MappingWorkbench *workben
     const auto row = value.toMap();
     target->addItem(faciesPath(row), row.value("code"));
   }
-  dialog.setAcceptButton(tr("保存"));
-  dialog.setRejectButton(tr("取消"));
+  dialog.setAcceptButton(QString());
+  dialog.setRejectButton(QString());
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
   target->setPlaceholderText(tr("选择微相"));
   target->setCurrentIndex(-1);
-  dialog.setPrimaryEnabled(false);
+  buttons->button(QDialogButtonBox::Save)->setEnabled(false);
   bool validScope = false;
   QObject::connect(target, &QComboBox::currentIndexChanged, &dialog, [&](int index) {
-    dialog.setPrimaryEnabled(index >= 0 && validScope);
+    buttons->button(QDialogButtonBox::Save)->setEnabled(index >= 0 && validScope);
   });
   auto refresh = [&] {
     const auto row = patch->currentData().toMap();
@@ -201,7 +203,7 @@ QVariantMap SeismicClusterInterpretation::chooseManual(MappingWorkbench *workben
     qint64 count = whole->isChecked()
         ? workbench->clusterSelection(id, row.value("cluster_id").toInt(), ids, &failure) : 1;
     validScope = !row.isEmpty() && count > 0 && failure.isEmpty();
-    dialog.setPrimaryEnabled(validScope && target->currentIndex() >= 0);
+    buttons->button(QDialogButtonBox::Save)->setEnabled(validScope && target->currentIndex() >= 0);
     if (!validScope) { highlight({}); details->setText(failure); return; }
     if (count > ids.size() && !ids.isEmpty() && !ids.contains(fid)) {
       ids.last() = fid;
@@ -221,7 +223,9 @@ QVariantMap SeismicClusterInterpretation::chooseManual(MappingWorkbench *workben
   form->addRow(whole);
   form->addRow(tr("目标微相"), target);
   form->addRow(details);
-  form->addRow(buttons);
+  dialog.addFooterWidget(buttons);
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   QObject::connect(patch, &QComboBox::currentIndexChanged, &dialog, refresh);
   QObject::connect(whole, &QCheckBox::toggled, &dialog, refresh);
 
@@ -303,8 +307,6 @@ bool SeismicClusterInterpretation::previewWells(MappingWorkbench *workbench, con
   QObject::connect(workbench, &MappingWorkbench::errorOccurred, &dialog, [&](const QString &failure) {
     status->setText(failure); preview->setEnabled(true); versions->setEnabled(true); save->setEnabled(false);
   });
-  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   QObject::connect(workbench, &MappingWorkbench::catalogBound, &dialog, &QDialog::reject);
   QPointer<MappingWorkbench> guard(workbench);
   submit();

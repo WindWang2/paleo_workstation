@@ -6,6 +6,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
+#include <QDialogButtonBox>
 #include <QDir>
 #include "../paleofiledialog.h"
 #include <QFormLayout>
@@ -53,8 +54,15 @@ DataExportDialog::DataExportDialog(CatalogQuery catalog, const QStringList &asse
       "GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。"), this);
   note->setWordWrap(true); root->addWidget(note);
   m_summary = new QLabel(this); m_summary->setObjectName("dataExportSummary"); m_summary->setWordWrap(true); root->addWidget(m_summary);
-  m_save = setAcceptButton(tr("开始导出"));
-  setRejectButton(tr("取消"));
+  setAcceptButton(QString());
+  setRejectButton(QString());
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
+  buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
+  m_save = buttons->button(QDialogButtonBox::Save);
+  m_save->setText(tr("开始导出"));
+  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+  addFooterWidget(buttons);
   m_previewTimer = new QTimer(this); m_previewTimer->setSingleShot(true); m_previewTimer->setInterval(200);
   connect(m_previewTimer, &QTimer::timeout, this, [this] {
     auto preview = request(); preview.previewOnly = true;

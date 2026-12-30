@@ -51,13 +51,13 @@ ProjectMapSettingsDialog::ProjectMapSettingsDialog(const PaleoProjectFile &confi
   fields->addRow(m_registered);
   PaleoGeoreference g = configuration.georeference.value_or(PaleoGeoreference{});
   const bool native = g.kind == QLatin1String("crs");
-  setModeBadge(native ? tr("只读") : tr("设置"), native ? NoticeKind::Neutral : NoticeKind::Info);
+  setModeBadge(native ? tr("编辑") : tr("设置"), NoticeKind::Info);
   m_registered->setEnabled(!native);
   m_registered->setToolTip(native ? tr("原生投影 CRS 是现有工程的计算基准，不能在此清除；如需更换，请新建工程并重新导入。")
                                   : tr("启用后，以明确参数将局部米制网格配准到 WGS84。"));
   if (native) {
     reference->setTitle(tr("工程原生坐标系"));
-    description->setText(tr("地质数据使用已声明的原生投影坐标；地图按精确投影转换显示，不需要再拟合局部网格配准。"));
+    setSubtitle(tr("地质数据使用已声明的原生投影坐标；地图按精确投影转换显示，不需要再拟合局部网格配准。"));
     auto *source = new QLabel(g.sourceCrs, reference); source->setWordWrap(true);
     fields->addRow(tr("资料／计算坐标系"), source);
   }
@@ -210,6 +210,6 @@ void ProjectMapSettingsDialog::showError(const QString &error)
 {
   const QString msg = tr("保存失败：%1").arg(error);
   m_error->setText(msg);
-  m_error->show();
+  m_error->hide();
   setValidationMessage(msg);
 }

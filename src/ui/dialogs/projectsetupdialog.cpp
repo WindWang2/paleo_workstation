@@ -17,6 +17,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QShowEvent>
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QStandardPaths>
@@ -353,6 +354,15 @@ void ProjectSetupDialog::refreshReview()
   if (!p.notes.isEmpty()) text += tr("\n识别说明：\n") + p.notes.join('\n');
   m_review->setPlainText(text);
 }
+void ProjectSetupDialog::showEvent(QShowEvent *event)
+{
+  PaleoDialog::showEvent(event);
+  // PaleoDialog::showEvent 会把可见主按钮重新标为默认键；按当前步骤恢复 Enter 目标。
+  const int step = m_steps->currentIndex();
+  findChild<QPushButton *>(QStringLiteral("createFromDirectoryButton"))->setDefault(step == 0);
+  m_next->setDefault(step != 0);
+}
+
 void ProjectSetupDialog::showStep(int step)
 {
   QString locationError;

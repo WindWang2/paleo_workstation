@@ -26,6 +26,9 @@ public:
   ProjectSetupPreview preview() const;
   void setSourceRoot(const QString &root);
   void setExistingProject(const QString &path, const ProjectSetupSources &sources);
+protected:
+  void showEvent(QShowEvent *event) override;
+
 private:
   QWidget *projectPage();
   QWidget *pointPage();

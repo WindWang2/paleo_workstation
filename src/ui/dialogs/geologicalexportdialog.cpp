@@ -31,6 +31,7 @@ GeologicalExportDialog::GeologicalExportDialog(const PaleoGeologicalMapLayout::S
   auto *splitter = new QSplitter(this); root->addWidget(splitter, 1);
   auto *scroll = new QScrollArea(splitter); scroll->setWidgetResizable(true); scroll->setFrameShape(QFrame::NoFrame); scroll->setMinimumWidth(360);
   auto *controls = new QWidget(scroll); scroll->setWidget(controls); auto *form = new QFormLayout(controls);
+  paleo::ui::configureFormLayout(form);
   m_title = new QLineEdit(settings.title, controls); m_title->setObjectName("mapExportTitle");
   m_subtitle = new QLineEdit(settings.subtitle, controls);
   m_scale = new QDoubleSpinBox(controls); m_scale->setRange(0, 1e10); m_scale->setDecimals(0);

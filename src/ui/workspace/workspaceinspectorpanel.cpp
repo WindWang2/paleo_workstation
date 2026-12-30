@@ -1,5 +1,6 @@
 // 层：视图
 #include "ui/workspace/workspaceinspectorpanel.h"
+#include "ui/common/layouthelpers.h"
 
 #include "ui/paleoicons.h"
 #include "ui/paleotheme.h"
@@ -46,15 +47,8 @@ QLabel *makeValueLabel(QWidget *parent, bool mono = false) {
   return label;
 }
 
-QFrame *makeDivider(QWidget *parent) {
-  auto *line = new QFrame(parent);
-  line->setFrameShape(QFrame::HLine);
-  line->setFrameShadow(QFrame::Plain);
-  PaleoTheme::applyThemedStyleSheet(line, [] {
-    const auto &t = PaleoTheme::tokens();
-    return QStringLiteral("QFrame { color: %1; }").arg(t.border.name());
-  });
-  return line;
+QWidget *makeDivider(QWidget *parent) {
+  return paleo::ui::createDivider(parent);
 }
 
 } // namespace
@@ -171,18 +165,14 @@ WorkspaceInspectorPanel::WorkspaceInspectorPanel(QWidget *parent) : QWidget(pare
   moreForm->addRow(tr("同频道联动视图数"), m_channelPeersLabel);
   moreLay->addLayout(moreForm);
 
-  auto *btnRow = new QHBoxLayout;
-  btnRow->setContentsMargins(0, PaleoTheme::tokens().spacingXs, 0, 0);
-  btnRow->setSpacing(PaleoTheme::tokens().spacingXs);
-
   m_locateBtn = new QPushButton(PaleoIcons::qgisTheme(QStringLiteral("mActionZoomFullExtent.svg")),
                                 tr("定位到主地图"), m_moreBody);
   m_locateBtn->setObjectName(QStringLiteral("inspectorLocateOnMapButton"));
   m_graphBtn = new QPushButton(PaleoIcons::qgisTheme(QStringLiteral("mActionShowAllLayers.svg")),
                                tr("打开资料图谱"), m_moreBody);
   m_graphBtn->setObjectName(QStringLiteral("inspectorOpenDataGraphButton"));
-  btnRow->addWidget(m_locateBtn);
-  btnRow->addWidget(m_graphBtn);
+  auto *btnRow = paleo::ui::makeCompactActionRow({m_locateBtn, m_graphBtn});
+  btnRow->setContentsMargins(0, PaleoTheme::tokens().spacingXs, 0, 0);
   moreLay->addLayout(btnRow);
 
   m_moreBody->setVisible(false);

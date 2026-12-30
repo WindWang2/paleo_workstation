@@ -1,5 +1,6 @@
 // 层：视图
 #include "ui/workspace/map2dview.h"
+#include "ui/common/layouthelpers.h"
 
 #include "linkage/viewlinkagehub.h"
 #include "qgis/map2dviewhost.h"
@@ -341,6 +342,8 @@ QWidget *Map2DView::buildLayerDrawer(QWidget *parent) {
   connect(lockBtn, &QToolButton::clicked, this, [this] {
     if (m_host) (void)m_host->captureCurrentVisibilityAsTheme();
   });
+  paleo::ui::compactButton(followBtn);
+  paleo::ui::compactButton(lockBtn);
   footer->addWidget(followBtn);
   footer->addWidget(lockBtn);
   footer->addStretch(1);

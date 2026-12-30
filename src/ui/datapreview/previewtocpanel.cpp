@@ -117,7 +117,7 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
 
     auto *rangeRow = new QWidget( page );
     auto *rangeLay = new QHBoxLayout( rangeRow );
-    rangeLay->setContentsMargins( 0, 0, 0, 0 );
+    rangeLay->setContentsMargins( 0, 0, 0, 0 ); rangeLay->setSpacing( PaleoTheme::tokens().spacingXs );
     m_minSpin = new QDoubleSpinBox( rangeRow );
     m_minSpin->setObjectName( QStringLiteral( "tocMinSpin" ) );
     m_maxSpin = new QDoubleSpinBox( rangeRow );
@@ -125,14 +125,14 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
     for ( auto *s : { m_minSpin, m_maxSpin } )
     {
       s->setRange( -1e12, 1e12 );
-      s->setDecimals( 3 );
+      s->setDecimals( 3 ); s->setMinimumWidth( 0 ); s->setSizePolicy( QSizePolicy::Ignored, QSizePolicy::Fixed ); s->setButtonSymbols( QAbstractSpinBox::NoButtons );
       s->setEnabled( false ); s->setToolTip( QObject::tr( "切到「手动」拉伸后才能改值域" ) );
       s->setFont( PaleoTheme::monoFont() );
     }
-    rangeLay->addWidget( m_minSpin );
-    rangeLay->addWidget( new QLabel( QStringLiteral( "–" ), rangeRow ) );
-    rangeLay->addWidget( m_maxSpin );
-    form->addRow( QObject::tr( "手动值域" ), rangeRow );
+    rangeLay->addWidget( m_minSpin, 1 );
+    rangeLay->addWidget( new QLabel( QStringLiteral( "–" ), rangeRow ), 0 );
+    rangeLay->addWidget( m_maxSpin, 1 );
+    form->addRow( new QLabel( QObject::tr( "手动值域" ), page ) ); form->addRow( rangeRow );
     m_quickPanel->addWidget( page );
   }
 
@@ -168,7 +168,7 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
   // 文字与「字段」行重叠（2026-10-11 用户截图反馈）。
   m_propsLabel = new QLabel( this );
   m_propsLabel->setObjectName( QStringLiteral( "tocPropsLabel" ) );
-  m_propsLabel->setWordWrap( true );
+  m_propsLabel->setWordWrap( true ); m_propsLabel->setSizePolicy( QSizePolicy::Ignored, QSizePolicy::Preferred );
   m_propsLabel->setTextFormat( Qt::RichText );
   m_propsLabel->setAlignment( Qt::AlignTop | Qt::AlignLeft );
   m_propsLabel->setVisible( false );
@@ -839,10 +839,13 @@ void PreviewTocPanel::rebuildQuickPanel()
        (l->source().contains(QLatin1String("crs=WKT:")) || l->source().contains(QLatin1String("ENGCRS["))))
           ? QObject::tr("内存图层（%1）").arg(l->crs().userFriendlyIdentifier())
           : l->source();
+  QString wrappableSource = sourceText.toHtmlEscaped();
+  wrappableSource.replace( QLatin1Char( '/' ), QStringLiteral( "/\u200B" ) );
+  wrappableSource.replace( QLatin1Char( '\\' ), QStringLiteral( "\\\u200B" ) );
   m_propsLabel->setText( QStringLiteral( "<b>%1</b><br>%2: %3<br>%4: %5<br>%6: %7" )
                              .arg( l->name().toHtmlEscaped(), QObject::tr( "类型" ), typeText,
                                    QObject::tr( "范围" ), formatExtent( l->extent() ),
-                                   QObject::tr( "源" ), sourceText.toHtmlEscaped() ) +
+                                   QObject::tr( "源" ), wrappableSource ) +
                              ( extraText.isEmpty() ? QString() : QStringLiteral( "<br>%1" ).arg( extraText ) ) );
   m_propsLabel->setVisible( true );
   m_suppressSignals = false;

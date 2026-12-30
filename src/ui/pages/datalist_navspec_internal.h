@@ -5,6 +5,7 @@
 #include "../../catalog/datacatalog_api.h"
 #include "../../domain/horizonhierarchy.h"
 #include "../../services/wellreadiness.h"
+#include "../paleoemptystate.h"
 #include "datalistops.h"
 #include "dataops/dataopsmodel.h"
 #include <QHash>
@@ -34,19 +35,25 @@ inline void syncDataTreeEmptyState(QTreeWidget *tree, bool filtering = false,
     clearBtn->adjustSize();
     QObject::connect(clearBtn, &QPushButton::clicked, tree, [onClear] { onClear(); });
   }
+  const auto setEmptyText = [empty](const QString &msg) {
+    if (auto *card = dynamic_cast<PaleoEmptyStateLabel *>(empty)) card->setDetailText(msg);
+    else empty->setText(msg);
+  };
   if (!anyVisible && filtering) {
-    empty->setText(needle.isEmpty()
-                       ? QObject::tr("当前筛选条件下无匹配数据")
-                       : QObject::tr("未找到匹配「%1」的数据").arg(needle));
     empty->setVisible(true);
+    setEmptyText(needle.isEmpty()
+                     ? QObject::tr("当前筛选条件下无匹配数据")
+                     : QObject::tr("未找到匹配「%1」的数据").arg(needle));
     if (clearBtn) {
-      clearBtn->move(qMax(8, (tree->width() - clearBtn->width()) / 2),
-                     qMax(8, tree->height() / 2 + 24));
+      clearBtn->adjustSize();
+      const int btnY = qMin(qMax(8, tree->height() - clearBtn->height() - 8),
+                            empty->y() + empty->height() + 8);
+      clearBtn->move(qMax(8, (tree->width() - clearBtn->width()) / 2), btnY);
       clearBtn->raise();
       clearBtn->setVisible(true);
     }
   } else {
-    empty->setText(QObject::tr("暂无工区数据\n点击「导入」或拖入文件"));
+    setEmptyText(QObject::tr("暂无工区数据\n点击「导入」或拖入文件"));
     empty->setVisible(!anyVisible);
     if (clearBtn) clearBtn->setVisible(false);
   }

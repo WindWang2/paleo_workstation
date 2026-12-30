@@ -112,12 +112,14 @@ void ProjectSetupWorkflow::importAreaSources(const ProjectSetupSources &sources,
   connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, sources, preview, session, stop, project, staging, stagingLock, generation, modelSummary, modelProblems, coordinates, expected] {
     const QString error = watcher->future().isCanceled() ? QStringLiteral("工区模型导入已取消") : watcher->result();
     watcher->deleteLater();
-    if (generation != m_areaGeneration || !m_project || m_project->sessionId() != session || !m_imports) return;
-    if (stop->load() || !error.isEmpty()) { emit finished(error, false); return; }
+    if (generation != m_areaGeneration || !m_project || m_project->sessionId() != session || !m_imports) { if (stagingLock) stagingLock->unlock(); return; }
+    if (stop->load() || !error.isEmpty()) { if (stagingLock) stagingLock->unlock(); emit finished(error, false); return; }
     staging->setAutoRemove(false);
     QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     QString publicationError;
-    if (!paleo::area_model::publishPreparedModel(project, staging->path(), *expected, &publicationError)) {
+    const bool published = paleo::area_model::publishPreparedModel(project, staging->path(), *expected, &publicationError);
+    if (stagingLock) stagingLock->unlock(); // 释放 Windows 文件句柄，确保清理或回收能删除暂存目录。
+    if (!published) {
       if (!paleo::area_model::hasPendingModelPublication(project)) {
         staging->setAutoRemove(true);
         emit finished(publicationError, false);

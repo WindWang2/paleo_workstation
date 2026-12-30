@@ -29,13 +29,13 @@ void PaleoMainWindow::runNewProject(const QString &sourceRoot, bool supplement)
                                 summary + QStringLiteral("\n\n") + tr("是否立即重试完成模型发布（无需重新导入）？"),
                                 PaleoNotify::AskButtons::RetryCancel, PaleoNotify::AskDefault::Accept,
                                 PaleoNotify::AskIcon::Warning)) {
-      QString retryError;
-      if (workflow->retryPendingModelPublication(&retryError)) {
+      const auto retryResult = workflow->retryPendingModelPublication();
+      if (retryResult) {
         emit refreshMappingHorizons();
         PaleoNotify::information(this, tr("模型发布已完成"), tr("工区数据模型已成功提交，无需重启。"));
       } else {
         PaleoNotify::warning(this, tr("模型发布仍被占用"),
-                             retryError.isEmpty() ? summary : retryError);
+                             retryResult.message().isEmpty() ? summary : retryResult.message());
       }
     } else {
       PaleoNotify::warning(this, tr("工程资料导入结果"), summary);

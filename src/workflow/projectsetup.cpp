@@ -330,19 +330,19 @@ bool ProjectSetupWorkflow::hasPendingModelPublication() const
   if (!m_project || m_project->projectPath().isEmpty()) return false;
   return paleo::area_model::hasPendingModelPublication(QFileInfo(m_project->projectPath()).absolutePath());
 }
-bool ProjectSetupWorkflow::retryPendingModelPublication(QString *error)
+paleo::VoidResult ProjectSetupWorkflow::retryPendingModelPublication()
 {
-  if (!m_imports || !m_imports->importService() || !m_imports->importService()->catalog()) {
-    if (error) *error = tr("目录服务尚未就绪，无法重试模型发布");
-    return false;
-  }
+  if (!m_imports || !m_imports->importService() || !m_imports->importService()->catalog())
+    return paleo::VoidResult::error(QStringLiteral("catalog_unavailable"), tr("目录服务尚未就绪，无法重试模型发布"));
   auto *catalog = m_imports->importService()->catalog();
-  if (!paleo::area_model::recoverModelPublication(*catalog, error)) return false;
+  QString err;
+  if (!paleo::area_model::recoverModelPublication(*catalog, &err))
+    return paleo::VoidResult::error(QStringLiteral("publication_recovery_failed"), err);
   const QString project = QFileInfo(m_project->projectPath()).absolutePath();
   paleo::area_model::registerProject(project, m_imports->importService());
   AreaRules::setProjectDir(project, paleo::area_model::mappingBoundaries(project));
   emit projectHorizonsChanged();
-  return true;
+  return paleo::VoidResult::ok({});
 }
 void ProjectSetupWorkflow::importCatalogSources(const ProjectSetupSources &sources,
     const ProjectSetupPreview &preview, quint64 session)

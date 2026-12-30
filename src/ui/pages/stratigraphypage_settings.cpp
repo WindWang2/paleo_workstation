@@ -3,8 +3,8 @@
 #include "../windowsizing_internal.h"
 #include "../../workflow/stratigraphyworkflow.h"
 #include <paleo_data/interpretation.h>
-#include <QDialog>
-#include <QDialogButtonBox>
+#include "../common/layouthelpers.h"
+#include "../paleodialog.h"
 #include <QBoxLayout>
 #include <QFormLayout>
 #include <QScrollArea>
@@ -20,16 +20,16 @@
 #include <QJsonObject>
 #include <algorithm>
 namespace {
-void buttons(QDialog& d,QVBoxLayout* l) {
- auto* b=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&d);l->addWidget(b);
- QObject::connect(b,&QDialogButtonBox::accepted,&d,&QDialog::accept);QObject::connect(b,&QDialogButtonBox::rejected,&d,&QDialog::reject);
+void setupButtons(PaleoDialog& d) {
+ d.setAcceptButton(QObject::tr("确定"));
+ d.setRejectButton(QObject::tr("取消"));
 }
 }
 void StratigraphyPage::showGeometry() {
  if(!m_workflow->canEdit())return;auto settings=m_workflow->geometrySettings();
- QDialog dialog(this);dialog.setWindowTitle(tr("确认坐标与时深约定"));paleo::ui_detail::resizeWithinScreen(&dialog,QSize(700,700));auto* layout=new QVBoxLayout(&dialog);
+ PaleoDialog dialog(this);dialog.setHeaderTitle(tr("确认坐标与时深约定"));dialog.setPreferredSize(700,700);auto* layout=dialog.contentLayout();
  auto* note=new QLabel(tr("仅按资料来源填写。未知项留空会阻止相关自动转换；已声明冲突不会被覆盖。外推只使用时深端部趋势，原始 GR 与时深采样保持不变。"),&dialog);note->setWordWrap(true);layout->addWidget(note);
- auto* scroll=new QScrollArea(&dialog);scroll->setWidgetResizable(true);auto* content=new QWidget(scroll);auto* form=new QFormLayout(content);scroll->setWidget(content);layout->addWidget(scroll);
+ auto* scroll=new QScrollArea(&dialog);scroll->setWidgetResizable(true);auto* content=new QWidget(scroll);auto* form=new QFormLayout(content);paleo::ui::configureFormLayout(form);scroll->setWidget(content);layout->addWidget(scroll);
  QList<QPair<QString,QLineEdit*>> strings;QList<QPair<QString,QDoubleSpinBox*>> numbers;QList<QPair<QString,QCheckBox*>> flags;
  const QList<QPair<QString,QString>> textFields={{"coordinateSystem",tr("共同 XY 坐标系")},{"coordinateUnit",tr("XY 单位")},{"timeReference",tr("共同时间基准")},{"mdReference",tr("MD 基准")},{"verticalDepthReference",tr("垂向深度基准")},{"depthUnit",tr("深度单位")},{"logDepthType",tr("测井深度类型")},{"depthType",tr("时深表深度类型")},{"wellTimeUnit",tr("井时间单位")},{"horizonTimeUnit",tr("层位时间单位")},{"wellTimeType",tr("井时间类型 TWT／OWT")},{"horizonTimeType",tr("层位时间类型 TWT／OWT")},{"policyEvidence",tr("约定依据")}};
  for(const auto& [key,label]:textFields){auto* edit=new QLineEdit(settings[key].toString(),content);form->addRow(label,edit);strings.append({key,edit});}
@@ -37,18 +37,18 @@ void StratigraphyPage::showGeometry() {
  for(const auto& [key,label]:numericFields){auto* edit=new QDoubleSpinBox(content);edit->setRange(key.contains("Offset")?-100000:0,100000);if(key.endsWith("Sign")){edit->setRange(-1,1);edit->setSingleStep(2);}edit->setDecimals(3);edit->setValue(settings[key].toDouble());form->addRow(label,edit);numbers.append({key,edit});}
  const QList<QPair<QString,QString>> boolFields={{"resolveFromSources",tr("按来源约定自动解析")},{"allowProvisionalAlignment",tr("允许临时对齐候选（待复核）")},{"allowOneWay",tr("允许明确 OWT 转为 TWT")},{"allowIrregularSurface",tr("允许不规则层位面")},{"allowTopExtrapolation",tr("启用顶部时深趋势外推")},{"allowBottomExtrapolation",tr("启用底部时深趋势外推")}};
  for(const auto& [key,label]:boolFields){auto* edit=new QCheckBox(label,content);edit->setChecked(settings[key].toBool());form->addRow(edit);flags.append({key,edit});}
- buttons(dialog,layout);if(dialog.exec()!=QDialog::Accepted)return;
+ setupButtons(dialog);if(dialog.exec()!=QDialog::Accepted)return;
  for(const auto& [key,value]:strings)settings[key]=value->text().trimmed();for(const auto& [key,value]:numbers)settings[key]=value->value();for(const auto& [key,value]:flags)settings[key]=value->isChecked();
  m_workflow->setGeometrySettings(settings);
 }
 void StratigraphyPage::showClustering() {
  if(!m_workflow->canEdit()){noteNotEditable();return;}const auto ids=selectedWells();const int size=ids.size();if(size<2){setStatus(tr("请至少勾选两口井后进行 Web 聚类"));return;}
 
- QDialog dialog(this);dialog.setObjectName(QStringLiteral("stratigraphyClusteringDialog"));
- dialog.setWindowTitle(tr("Web 井群分组与人工修订"));
- paleo::ui_detail::resizeWithinScreen(&dialog,QSize(720,520));auto* layout=new QVBoxLayout(&dialog);
+ PaleoDialog dialog(this);dialog.setObjectName(QStringLiteral("stratigraphyClusteringDialog"));
+ dialog.setHeaderTitle(tr("Web 井群分组与人工修订"));
+ dialog.setPreferredSize(720,520);auto* layout=dialog.contentLayout();
  auto* note=new QLabel(tr("依据与灵敏度随分组保存；可修订分组，原始计算与人工修订标记同时保留。"),&dialog);note->setWordWrap(true);layout->addWidget(note);
- auto* form=new QFormLayout;layout->addLayout(form);auto* count=new QSpinBox(&dialog);count->setRange(1,std::min(8,size));count->setValue(std::min(3,size));form->addRow(tr("分组数量"),count);
+ auto* form=new QFormLayout;paleo::ui::configureFormLayout(form);layout->addLayout(form);auto* count=new QSpinBox(&dialog);count->setRange(1,std::min(8,size));count->setValue(std::min(3,size));form->addRow(tr("分组数量"),count);
  auto* method=new QComboBox(&dialog);
  method->addItem(tr("人工旋回 + GR + PACE"),static_cast<int>(paleo::stratigraphy_web::ClusterMethod::Hybrid));
  method->addItem(tr("人工旋回"),static_cast<int>(paleo::stratigraphy_web::ClusterMethod::Manual));
@@ -56,7 +56,7 @@ void StratigraphyPage::showClustering() {
  method->addItem(tr("PACE"),static_cast<int>(paleo::stratigraphy_web::ClusterMethod::Pace));
  form->addRow(tr("聚类依据"),method);
  auto* sensitivity=new QDoubleSpinBox(&dialog);sensitivity->setRange(0,100);sensitivity->setDecimals(1);sensitivity->setValue(55);form->addRow(tr("灵敏度"),sensitivity);
- auto* preview=new QPushButton(tr("预览分组"),&dialog);layout->addWidget(preview);
+ auto* preview=new QPushButton(tr("预览分组"),&dialog);layout->addLayout(paleo::ui::makeCompactActionRow({preview}));
  auto* table=new QTableWidget(0,2,&dialog);table->setObjectName(QStringLiteral("webClusteringMembers"));table->setHorizontalHeaderLabels({tr("井"),tr("分组")});table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);layout->addWidget(table,1);
  paleo::data::InterpretationClustering groups;
  const auto clearTable=[table]{
@@ -86,7 +86,7 @@ void StratigraphyPage::showClustering() {
  connect(count,&QSpinBox::valueChanged,&dialog,[&]{clearTable();groups={};});
  connect(method,&QComboBox::currentIndexChanged,&dialog,[&]{clearTable();groups={};});
  connect(sensitivity,&QDoubleSpinBox::valueChanged,&dialog,[&]{clearTable();groups={};});
- auto* accept=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);layout->addWidget(accept);connect(accept,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(accept,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+ setupButtons(dialog);
  if(dialog.exec()!=QDialog::Accepted||groups.members.empty())return;
  for(size_t i=0;i<groups.members.size();++i){const int n=qobject_cast<QComboBox*>(table->cellWidget(int(i),1))->currentData().toInt();groups.members[i].manual=n!=groups.members[i].group;groups.members[i].group=n;}m_workflow->saveClustering(groups);applyClusterColors();
 }

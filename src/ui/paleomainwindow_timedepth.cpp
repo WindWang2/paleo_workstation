@@ -13,7 +13,8 @@
 #include "services/timedepthalignment.h"
 #include <QApplication>
 #include <QComboBox>
-#include <QDialogButtonBox>
+#include "common/layouthelpers.h"
+#include "paleodialog.h"
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -159,15 +160,14 @@ void PaleoMainWindow::showInterpretationSelection(const QStringList &ids) {
   if(!error.isEmpty()){paleo::ui::PaleoNotify::statusHint(this, error,15000);return;}
   const auto epoch=document->epoch();
   const auto active=document->interpretationSelection();
-  QDialog dialog(QApplication::activeModalWidget()?QApplication::activeModalWidget():this);
-  dialog.setWindowTitle(tr("文档解释上下文"));
+  PaleoDialog dialog(QApplication::activeModalWidget()?QApplication::activeModalWidget():this);
+  dialog.setHeaderTitle(tr("文档解释上下文"));
   dialog.setObjectName("documentInterpretationDialog");
-  paleo::ui::resizeWithinScreen(&dialog,680,460);
-  auto *layout=new QVBoxLayout(&dialog);
-  layout->setSpacing(PaleoTheme::tokens().spacingSm);
+  dialog.setPreferredSize(680,460);
+  auto *layout=dialog.contentLayout();
   auto *note=new QLabel(tr("井道图、连井剖面和编图共享此方案修订。可为每口井保存所选时深关系或分层道。"),&dialog);
   note->setWordWrap(true);layout->addWidget(note);
-  auto *form=new QFormLayout;layout->addLayout(form);
+  auto *form=new QFormLayout;paleo::ui::configureFormLayout(form);layout->addLayout(form);
   auto *scheme=new QComboBox(&dialog),*volume=new QComboBox(&dialog),*well=new QComboBox(&dialog),*relation=new QComboBox(&dialog);
   scheme->setObjectName("interpretationScheme");volume->setObjectName("interpretationVolume");
   well->setObjectName("interpretationWell");relation->setObjectName("interpretationRelation");
@@ -212,21 +212,28 @@ void PaleoMainWindow::showInterpretationSelection(const QStringList &ids) {
   });
   connect(well,&QComboBox::currentIndexChanged,&dialog,fillRelations);
   fillRelations();
-  auto *buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);
-  layout->addWidget(buttons);
+  auto *saveBtn=dialog.setAcceptButton(tr("保存"));
+  saveBtn->disconnect(&dialog);
+  auto *cancelBtn=dialog.setRejectButton(tr("取消"));
+  QPushButton *resetBtn=nullptr;
   if(active.context || !active.error.isEmpty()) {
-    auto *reset=buttons->addButton(tr("使用工程默认解释"),QDialogButtonBox::ResetRole);
-    connect(reset,&QPushButton::clicked,&dialog,[&] {
+    resetBtn=new QPushButton(tr("使用工程默认解释"),&dialog);
+    dialog.addFooterLeadingWidget(resetBtn);
+    connect(resetBtn,&QPushButton::clicked,&dialog,[&] {
       QString detail;
       if(document && document->epoch()==epoch && document->clearInterpretation(&detail))dialog.accept();
       else message->setText(detail);
     });
   }
-  connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+  const auto setFooterEnabled=[saveBtn,cancelBtn,resetBtn](bool on) {
+    if(saveBtn)saveBtn->setEnabled(on);
+    if(cancelBtn)cancelBtn->setEnabled(on);
+    if(resetBtn)resetBtn->setEnabled(on);
+  };
   QString pendingId;
   connect(document,&DocumentSession::commandFinished,&dialog,[&](const SourceCommandResult &result) {
     if(pendingId.isEmpty() || pendingId!=result.operationId)return;
-    pendingId.clear();buttons->setEnabled(true);
+    pendingId.clear();setFooterEnabled(true);
     // 只要逐井时深优选已经写入模型，就必须重建：包括只切换关系、以及口径已保存
     // 但后续 Catalog/解释提交失败的 partial commit。否则旧道会继续使用旧表或旧口径。
     const bool preferenceCommitted=result.details.value("timeDepthPreferenceCommitted").toBool();
@@ -235,7 +242,7 @@ void PaleoMainWindow::showInterpretationSelection(const QStringList &ids) {
     if(preferenceCommitted)startSeismicStratigraphyRefresh();
   });
   connect(document,&DocumentSession::sessionChanged,&dialog,&QDialog::reject);
-  connect(buttons,&QDialogButtonBox::accepted,&dialog,[&] {
+  connect(saveBtn,&QPushButton::clicked,&dialog,[&] {
     if(!document || document->epoch()!=epoch)return;
     QString detail;
     auto context=active.context.value_or(InterpretationContext{});
@@ -261,7 +268,7 @@ void PaleoMainWindow::showInterpretationSelection(const QStringList &ids) {
     if(!detail.isEmpty()){message->setText(detail);return;}
     command.operationId=QUuid::createUuid().toString(QUuid::WithoutBraces);pendingId=command.operationId;
     const auto result=document->execute(command);
-    if(result.pending){buttons->setEnabled(false);message->setText(tr("正在核验所选关系与对象修订…"));}
+    if(result.pending){setFooterEnabled(false);message->setText(tr("正在核验所选关系与对象修订…"));}
     else {pendingId.clear();message->setText(result.error);}
   });
   if(dialog.exec()==QDialog::Accepted){

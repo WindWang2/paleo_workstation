@@ -32,8 +32,8 @@
 #include <qgsmessagelog.h>
 
 #include <QCoreApplication>
-#include <QDialog>
-#include <QDialogButtonBox>
+#include "common/layouthelpers.h"
+#include "paleodialog.h"
 #include <QComboBox>
 #include <QSpinBox>
 #include <QFormLayout>
@@ -64,9 +64,12 @@ namespace {
 bool askHorizonBatchExportOptions(QWidget *parent, PaleoHorizonBatchExport::Format *format,
                                   double *dpi)
 {
-  QDialog options(parent);
-  options.setWindowTitle(PaleoMainWindow::tr("按层位批量导出"));
-  auto *form = new QFormLayout(&options);
+  PaleoDialog options(parent);
+  options.setHeaderTitle(PaleoMainWindow::tr("按层位批量导出"));
+  options.setModeBadge(PaleoMainWindow::tr("批量"), PaleoDialog::NoticeKind::Info);
+  auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
+  options.contentLayout()->addLayout(form);
   auto *formatBox = new QComboBox(&options); // 下拉项过 tr()——用户可见文案，漏翻译即漏扫（同 folderconfirm.cpp:39 口径）
   formatBox->addItem(PaleoMainWindow::tr("PDF"), int(PaleoHorizonBatchExport::Format::Pdf));
   formatBox->addItem(PaleoMainWindow::tr("PNG"), int(PaleoHorizonBatchExport::Format::Png));
@@ -78,11 +81,8 @@ bool askHorizonBatchExportOptions(QWidget *parent, PaleoHorizonBatchExport::Form
   dpiBox->setValue(300);
   form->addRow(PaleoMainWindow::tr("输出格式"), formatBox);
   form->addRow(PaleoMainWindow::tr("分辨率（DPI）"), dpiBox);
-  auto *buttons =
-      new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &options);
-  form->addRow(buttons);
-  QObject::connect(buttons, &QDialogButtonBox::accepted, &options, &QDialog::accept);
-  QObject::connect(buttons, &QDialogButtonBox::rejected, &options, &QDialog::rejected);
+  options.setAcceptButton(PaleoMainWindow::tr("导出"));
+  options.setRejectButton(PaleoMainWindow::tr("取消"));
   if (options.exec() != QDialog::Accepted)
     return false;
   *format = PaleoHorizonBatchExport::Format(formatBox->currentData().toInt());

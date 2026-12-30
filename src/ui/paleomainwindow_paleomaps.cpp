@@ -413,19 +413,18 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
     ImportSourceDialog source(kind, this);
     bool pickedFromAreaModel = false;
     if (kind == QLatin1String("paleomap") && PaleoMapLibrary::hasAreaModelMaps(catalog)) {
-      if (auto *box = source.findChild<QDialogButtonBox *>()) {
-        auto *areaBtn = box->addButton(tr("从数据底座选取…"), QDialogButtonBox::ActionRole);
-        areaBtn->setObjectName(QStringLiteral("importFromAreaModelBtn"));
-        connect(areaBtn, &QPushButton::clicked, &source, [&] {
-          PaleoMapLibrary::AreaMapCandidate picked;
-          if (!pickAreaModelMapDialog(&source, catalog, &picked)) return;
-          request.files = {picked.absSourceFile};
-          request.titleOverride = picked.mapName;
-          preferredHorizon = picked.stratigraphicNames.value(0);
-          pickedFromAreaModel = true;
-          source.reject();
-        });
-      }
+      auto *areaBtn = new QPushButton(tr("从数据底座选取…"), &source);
+      areaBtn->setObjectName(QStringLiteral("importFromAreaModelBtn"));
+      source.addFooterLeadingWidget(areaBtn);
+      connect(areaBtn, &QPushButton::clicked, &source, [&] {
+        PaleoMapLibrary::AreaMapCandidate picked;
+        if (!pickAreaModelMapDialog(&source, catalog, &picked)) return;
+        request.files = {picked.absSourceFile};
+        request.titleOverride = picked.mapName;
+        preferredHorizon = picked.stratigraphicNames.value(0);
+        pickedFromAreaModel = true;
+        source.reject();
+      });
     }
     const int srcCode = source.exec();
     if (m_impl->m_projectSvc->sessionId() != session) return;

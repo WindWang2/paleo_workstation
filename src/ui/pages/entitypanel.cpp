@@ -136,16 +136,11 @@ EntityPanel::EntityPanel(QWidget *parent)
 
   const auto addRow = [](CollapsibleSection *sec, QFormLayout *fl, const QString &label, const char *valName) -> QLabel * {
     auto *lbl = new QLabel(label, sec->container());
-    PaleoTheme::applyThemedStyleSheet(lbl, [] {
-      return PaleoTheme::metricStyleSheet(QStringLiteral("color: %1; font-size: {typography.label}pt;"))
-          .arg(PaleoTheme::tokens().textMuted.name().toUpper());
-    });
+    PaleoTheme::styleMutedCaption(lbl);
     auto *val = new QLabel(QStringLiteral("—"), sec->container());
     val->setObjectName(QLatin1String(valName));
-    PaleoTheme::applyThemedStyleSheet(val, [] {
-      return PaleoTheme::metricStyleSheet(QStringLiteral("color: %1; font-size: {typography.label}pt; font-weight: 500;"))
-          .arg(PaleoTheme::tokens().text.name().toUpper());
-    });
+    val->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
+    PaleoTheme::styleTextRole(val, PaleoTheme::TextRole::Primary);
     val->setTextInteractionFlags(Qt::TextSelectableByMouse);
     // 内容永不下推面板宽度：值标签可压到 0（Ignored），长文本在面板现有
     // 宽度内换行/裁切，而不是把「数据属性」dock 撑宽。
@@ -193,10 +188,7 @@ EntityPanel::EntityPanel(QWidget *parent)
   roleSummary->setObjectName(QStringLiteral("propRoleSummary"));
   roleSummary->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
   roleSummary->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(roleSummary, [] {
-    return PaleoTheme::metricStyleSheet(QStringLiteral("color: %1; font-size: {typography.label}pt; margin-bottom: {spacing.xs}px;"))
-        .arg(PaleoTheme::tokens().textMuted.name().toUpper());
-  });
+  PaleoTheme::styleMutedCaption(roleSummary);
   rl->addWidget(roleSummary);
   auto *roleTable = new QTableWidget(0, 4, secRoles->container());
   roleTable->setObjectName(QStringLiteral("entityRoleTable"));
@@ -216,10 +208,8 @@ EntityPanel::EntityPanel(QWidget *parent)
   auto *detailsText = new QLabel(secDetails->container());
   detailsText->setObjectName(QStringLiteral("propDetailsText"));
   detailsText->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-  PaleoTheme::applyThemedStyleSheet(detailsText, [] {
-    return PaleoTheme::metricStyleSheet(QStringLiteral("color: %1; font-size: {typography.label}pt;"))
-        .arg(PaleoTheme::tokens().text.name().toUpper());
-  });
+  detailsText->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
+  PaleoTheme::styleTextRole(detailsText, PaleoTheme::TextRole::Primary);
   detailsText->setWordWrap(true);
   dl->addWidget(detailsText);
   sl->addWidget(secDetails);
@@ -308,7 +298,7 @@ void EntityPanel::buildD4Ui()
     btn->setObjectName(QLatin1String(b.name));
     btn->setText(tr(b.text));
     btn->setToolTip(tr(b.tip));
-    btn->setStyleSheet(PaleoTheme::metricStyleSheet(QStringLiteral("font-size: {typography.label}pt; padding: {spacing.xs}px {spacing.sm}px;")));
+    btn->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
     // D6.7 焦点指示强化：可聚焦 + 强焦点策略（焦点环走全局 QSS）。
     btn->setFocusPolicy(Qt::StrongFocus);
     const auto h = handlers;
@@ -420,10 +410,8 @@ void EntityPanel::buildD4Ui()
       auto *statsLabel = new QLabel(secStats->container());
       statsLabel->setObjectName(QStringLiteral("propStatsText"));
       statsLabel->setWordWrap(true);
-      PaleoTheme::applyThemedStyleSheet(statsLabel, [] {
-        return PaleoTheme::metricStyleSheet(QStringLiteral("color: %1; font-size: {typography.label}pt;"))
-            .arg(PaleoTheme::tokens().text.name().toUpper());
-      });
+      statsLabel->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
+      PaleoTheme::styleTextRole(statsLabel, PaleoTheme::TextRole::Primary);
       secStats->containerLayout()->addWidget(statsLabel);
       sl->addWidget(secStats);
     }

@@ -12,8 +12,8 @@
 
 #include <QComboBox>
 #include <QDateTime>
-#include <QDialog>
-#include <QDialogButtonBox>
+#include "../common/layouthelpers.h"
+#include "../paleodialog.h"
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QHash>
@@ -349,24 +349,24 @@ inline VersionDiff diffVersions(const CatalogVersion &a, const CatalogVersion &b
   return d;
 }
 
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT VersionDiffDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT VersionDiffDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit VersionDiffDialog(QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("versionDiffDialog"));
-    setWindowTitle(tr("版本比较"));
+    setHeaderTitle(tr("版本比较"));
+    setModeBadge(tr("只读"), NoticeKind::Neutral);
     setModal(true);
-    auto *lay = new QVBoxLayout(this);
+    auto *lay = contentLayout();
     m_text = new QPlainTextEdit(this);
     m_text->setObjectName(QStringLiteral("versionDiffText"));
     m_text->setReadOnly(true);
     lay->addWidget(m_text, 1);
-    auto *box = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    lay->addWidget(box);
+    setAcceptButton(QString());
+    setRejectButton(tr("关闭"));
   }
   void showDiff(const VersionDiff &d)
   {
@@ -545,19 +545,20 @@ private:
 // ---- D4.6 实体 CRUD ---------------------------------------------------------------
 // 新建实体对话框：类型下拉（well/auxiliary/seismic_survey/sequence_boundary）
 // + 名称（必填，重名校验由装配方做）+ 井坐标（well 类型时）。
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EntityCreateDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EntityCreateDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit EntityCreateDialog(QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("entityCreateDialog"));
-    setWindowTitle(tr("新建实体"));
+    setHeaderTitle(tr("新建实体"));
+    setModeBadge(tr("新建"), NoticeKind::Info);
     setModal(true);
-    auto *lay = new QVBoxLayout(this);
+    auto *lay = contentLayout();
     auto *form = new QFormLayout();
-    form->setSpacing(PaleoTheme::tokens().spacingSm);
+    paleo::ui::configureFormLayout(form);
     m_type = new QComboBox(this);
     m_type->setObjectName(QStringLiteral("entityTypeCombo"));
     m_type->addItem(tr("井"), QStringLiteral("well"));
@@ -584,8 +585,10 @@ public:
     m_note->setObjectName(QStringLiteral("entityCreateNote"));
     PaleoTheme::styleMutedCaption(m_note);
     lay->addWidget(m_note);
-    auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(box, &QDialogButtonBox::accepted, this, [this] {
+    auto *okBtn = setAcceptButton(tr("创建"));
+    okBtn->disconnect(this);
+    setRejectButton(tr("取消"));
+    connect(okBtn, &QPushButton::clicked, this, [this] {
       QPointF point;
       QString error;
       if (!m_coordinates->targetPoint(&point, &error))
@@ -595,8 +598,6 @@ public:
       }
       accept();
     });
-    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    lay->addWidget(box);
     connect(m_type, &QComboBox::currentIndexChanged, this, [this] {
       // 井与计划井都有井口坐标；计划井是虚拟部署实体，
       // 绝不进入单因素/编图/剖面计算输入（方向 34 隔离红线）。
@@ -635,17 +636,18 @@ private:
 };
 
 // 删除实体的资产处置选择（D4.6：删除时选择资产的处置）。
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EntityDeleteDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EntityDeleteDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit EntityDeleteDialog(int assetCount, QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("entityDeleteDialog"));
-    setWindowTitle(tr("删除实体"));
+    setHeaderTitle(tr("删除实体"));
+    setModeBadge(tr("删除"), NoticeKind::Warning);
     setModal(true);
-    auto *lay = new QVBoxLayout(this);
+    auto *lay = contentLayout();
     auto *head = new QLabel(tr("该实体关联 %1 个资产。删除实体（软删，可从可回收清单"
                                "恢复）时，资产如何处置？")
                                 .arg(assetCount), this);
@@ -656,10 +658,8 @@ public:
     m_keep->setChecked(true);
     lay->addWidget(m_keep);
     lay->addWidget(m_soft);
-    auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    lay->addWidget(box);
+    setAcceptButton(tr("删除"));
+    setRejectButton(tr("取消"));
   }
   bool assetsToRecycle() const { return m_soft->isChecked(); }
 
@@ -669,18 +669,20 @@ private:
 };
 
 // 实体内联编辑对话框（D4.1/D4.2：名称 + 坐标 + 备注；写回 override store）。
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EntityEditDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EntityEditDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit EntityEditDialog(QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("entityEditDialog"));
-    setWindowTitle(tr("编辑实体"));
+    setHeaderTitle(tr("编辑实体"));
+    setModeBadge(tr("编辑"), NoticeKind::Info);
     setModal(true);
-    auto *lay = new QVBoxLayout(this);
+    auto *lay = contentLayout();
     auto *form = new QFormLayout();
+    paleo::ui::configureFormLayout(form);
     m_name = new QLineEdit(this);
     m_name->setObjectName(QStringLiteral("entityEditName"));
     form->addRow(tr("名称:"), m_name);
@@ -701,12 +703,12 @@ public:
     m_err = new QLabel(this);
     m_err->setObjectName(QStringLiteral("entityEditError"));
     m_err->hide();
-    PaleoTheme::applyThemedStyleSheet(m_err, [] {
-      return QStringLiteral("color: %1;").arg(PaleoTheme::tokens().errorText.name().toUpper());
-    });
+    PaleoTheme::styleTextRole(m_err, PaleoTheme::TextRole::Error);
     lay->addWidget(m_err);
-    auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(box, &QDialogButtonBox::accepted, this, [this] {
+    auto *okBtn = setAcceptButton(tr("保存"));
+    okBtn->disconnect(this);
+    setRejectButton(tr("取消"));
+    connect(okBtn, &QPushButton::clicked, this, [this] {
       // D4.1 校验：非空 + 非法字符（路径段规则同 catalog isSafePathSegment 语义）。
       const QString n = m_name->text().trimmed();
       if (n.isEmpty())
@@ -731,8 +733,6 @@ public:
       }
       accept();
     });
-    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    lay->addWidget(box);
   }
   void setStorageContext(QgisProjectService *project = nullptr)
   {
@@ -796,24 +796,24 @@ private:
 // ---- D4.10 最近操作历史小窗 --------------------------------------------------------
 // 会话内（不落盘）：撤销/重做/批量/编辑操作推入，最新在前；点击历史条目
 // 不回放（审计面，不是执行面）。
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT OperationsHistoryDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT OperationsHistoryDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit OperationsHistoryDialog(QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("operationsHistoryDialog"));
-    setWindowTitle(tr("最近操作"));
+    setHeaderTitle(tr("最近操作"));
+    setModeBadge(tr("只读"), NoticeKind::Neutral);
     setModal(false);
-    paleo::ui::resizeWithinScreen(this, 420, 300);
-    auto *lay = new QVBoxLayout(this);
+    setPreferredSize(420, 300);
+    auto *lay = contentLayout();
     m_list = new QListWidget(this);
     m_list->setObjectName(QStringLiteral("operationsHistoryList"));
     lay->addWidget(m_list, 1);
-    auto *box = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    lay->addWidget(box);
+    setAcceptButton(QString());
+    setRejectButton(tr("关闭"));
   }
   void setEntries(const QStringList &entries)
   {

@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
-#include <QDialog>
+#include "../paleodialog.h"
 #include "../windowsizing_internal.h"
 #include <QLabel>
 #include <QPushButton>
@@ -53,18 +53,18 @@ inline QString versionSizeText(qint64 bytes)
   return QObject::tr("%1 MB").arg(QString::number(bytes / (1024.0 * 1024), 'f', 2));
 }
 
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT VersionTableDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT VersionTableDialog : public PaleoDialog
 {
   Q_OBJECT
   public:
     explicit VersionTableDialog(QWidget *parent = nullptr)
-      : QDialog(parent)
+      : PaleoDialog(parent)
     {
       setObjectName(QStringLiteral("versionTableDialog"));
-      setWindowTitle(tr("资产版本"));
+      setHeaderTitle(tr("资产版本"));
       setModal(true);
-      paleo::ui::resizeWithinScreen(this, 780, 520);
-      auto *lay = new QVBoxLayout(this);
+      setPreferredSize(780, 520);
+      auto *lay = contentLayout();
       m_title = new QLabel(this);
       m_title->setObjectName(QStringLiteral("versionDialogTitle"));
       lay->addWidget(m_title);
@@ -87,17 +87,10 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT VersionTableDialog : public QDialog
       // R6 #845：去掉 maxHeight(160)——它与下面的 stretch 1 冲突，拉高对话框只会留白。
       m_compareDetail->setMinimumHeight(paleo::ui_detail::lineRows(m_compareDetail, 4));
       lay->addWidget(m_compareDetail, 1);
-      auto *row = new QWidget(this);
-      auto *rl = new QHBoxLayout(row);
-      rl->setContentsMargins(0, 0, 0, 0);
-      m_rollbackBtn = new QPushButton(tr("回滚到此版本"), row);
+      m_rollbackBtn = setAcceptButton(tr("回滚到此版本"));
       m_rollbackBtn->setObjectName(QStringLiteral("versionRollbackButton"));
-      m_closeBtn = new QPushButton(tr("关闭"), row);
-      rl->addWidget(m_rollbackBtn);
-      rl->addStretch(1);
-      rl->addWidget(m_closeBtn);
-      lay->addWidget(row);
-      connect(m_closeBtn, &QPushButton::clicked, this, &QDialog::reject);
+      m_rollbackBtn->disconnect(this);
+      m_closeBtn = setRejectButton(tr("关闭"));
       connect(m_rollbackBtn, &QPushButton::clicked, this, [this] {
         const QString id = selectedVersionId();
         if (!id.isEmpty())

@@ -5,8 +5,8 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCompleter>
-#include <QDialog>
-#include <QDialogButtonBox>
+#include "../common/layouthelpers.h"
+#include "../paleodialog.h"
 #include <QFormLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -20,17 +20,15 @@ void DataListPanel::editAssociationForSelection() {
   const QPointer<DataCatalog> cat = m_ctx.cat;
   const auto sequence = cat->mutationSeq();
   const auto project = cat->catalogPath();
-  auto *dialog = new QDialog(this);
+  auto *dialog = new PaleoDialog(this);
   dialog->setObjectName("assetAssociationEditor");
-  dialog->setWindowTitle(tr("调整资料归属"));
+  dialog->setHeaderTitle(tr("调整资料归属"));
   dialog->setAttribute(Qt::WA_DeleteOnClose);
-  auto *layout = new QVBoxLayout(dialog);
-  layout->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd,
-                            PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd);
-  layout->setSpacing(PaleoTheme::tokens().spacingSm);
+  auto *layout = dialog->contentLayout();
   auto *file = new QLabel(tr("文件：%1").arg(cat->assetById(assetId).displayName), dialog);
   file->setWordWrap(true); layout->addWidget(file);
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
   auto *operation = new QComboBox(dialog); operation->setObjectName("associationOperation");
   operation->addItems({tr("添加补充资料"), tr("替换此用途的主文件"), tr("更改已有归属或用途")});
   form->addRow(tr("操作"), operation);
@@ -69,9 +67,9 @@ void DataListPanel::editAssociationForSelection() {
   layout->addWidget(hint);
   auto *error = new QLabel(dialog); error->setObjectName("associationError"); error->setWordWrap(true);
   layout->addWidget(error);
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, dialog);
-  buttons->button(QDialogButtonBox::Save)->setText(tr("保存关联"));
-  buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消")); layout->addWidget(buttons);
+  auto *saveBtn = dialog->setAcceptButton(tr("保存关联"));
+  saveBtn->disconnect(dialog);
+  dialog->setRejectButton(tr("取消"));
   const auto updateRoles = [cat, target, role, source, links] {
     if (!cat) return;
     const auto previous = role->currentData().toString();
@@ -83,7 +81,7 @@ void DataListPanel::editAssociationForSelection() {
     if (preferred.isEmpty() && row >= 0 && row < links.size()) preferred = links[row].role;
     role->setCurrentIndex(qMax(0, role->findData(preferred)));
   };
-  const auto update = [cat, target, role, operation, source, primary, hint, buttons] {
+  const auto update = [cat, target, role, operation, source, primary, hint, saveBtn] {
     const bool changeExisting = operation->currentIndex() == 2;
     source->setEnabled(changeExisting);
     source->setToolTip(changeExisting ? tr("选择要更改的那一条已有关联")
@@ -98,7 +96,7 @@ void DataListPanel::editAssociationForSelection() {
       : operation->currentIndex() == 1
         ? tr("此文件成为所选用途的主文件，原主文件保留为补充资料。原始文件和历史版本均保留。")
         : tr("只更改上方选中的一条关联，其他井、测区及用途的关联保持不变。"));
-    auto *save = buttons->button(QDialogButtonBox::Save);
+    auto *save = saveBtn;
     QString why;
     if (!cat)
       why = tr("工程目录不可用");
@@ -121,8 +119,7 @@ void DataListPanel::editAssociationForSelection() {
     target->setCurrentIndex(qMax(0, target->findData(links[row].entityId)));
     primary->setChecked(links[row].isPrimary); updateRoles(); update();
   });
-  connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
-  connect(buttons, &QDialogButtonBox::accepted, dialog,
+  connect(saveBtn, &QPushButton::clicked, dialog,
       [this, cat, sequence, project, assetId, operation, source, target, role, primary, error, dialog] {
     if (!cat || cat != m_ctx.cat || cat->catalogPath() != project) { error->setText(tr("工程已切换，请关闭此编辑器后重试")); return; }
     paleo::assetassociation::Change change{assetId, target->currentData().toString(), role->currentData().toString(),
@@ -144,5 +141,5 @@ void DataListPanel::editAssociationForSelection() {
     target->setCurrentIndex(qMax(0, target->findData(link.entityId)));
     primary->setChecked(link.isPrimary);
   }
-  updateRoles(); update(); paleo::ui::resizeWithinScreen(dialog, 560, 400); dialog->show();
+  updateRoles(); update(); dialog->setPreferredSize(560, 400); dialog->show();
 }

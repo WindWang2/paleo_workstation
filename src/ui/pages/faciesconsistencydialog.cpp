@@ -1,7 +1,6 @@
 // 层：视图
 #include "faciesconsistencydialog.h"
 #include "../paleotheme.h"
-#include <QDialogButtonBox>
 #include <QHeaderView>
 #include <QLabel>
 #include <QTabWidget>
@@ -9,14 +8,12 @@
 #include <QVBoxLayout>
 #include "ui/common/screenfit.h" // R7 #887：默认尺寸按所在屏收紧
 
-FaciesConsistencyDialog::FaciesConsistencyDialog(QWidget *parent) : QDialog(parent) {
+FaciesConsistencyDialog::FaciesConsistencyDialog(QWidget *parent) : PaleoDialog(parent) {
   setObjectName("faciesConsistencyDialog");
-  setWindowTitle(tr("地震相 × 测井相一致性报告"));
+  setHeaderTitle(tr("地震相 × 测井相一致性报告"));
+  setModeBadge(tr("只读"), NoticeKind::Neutral);
   setAttribute(Qt::WA_DeleteOnClose);
-  auto *layout = new QVBoxLayout(this);
-  const auto &t = PaleoTheme::tokens();
-  layout->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingMd);
-  layout->setSpacing(t.spacingSm);
+  auto *layout = contentLayout();
   m_summary = new QLabel(this);
   m_summary->setObjectName("consistencySummary");
   m_summary->setWordWrap(true);
@@ -45,9 +42,8 @@ FaciesConsistencyDialog::FaciesConsistencyDialog(QWidget *parent) : QDialog(pare
   m_path->setTextInteractionFlags(Qt::TextSelectableByMouse);
   PaleoTheme::styleMutedCaption(m_path);
   layout->addWidget(m_path);
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::close);
-  layout->addWidget(buttons);
+  setAcceptButton(QString());
+  setRejectButton(tr("关闭"));
   connect(m_wells, &QTableWidget::cellDoubleClicked, this, [this](int row) {
     const auto rows = m_report.value("rows").toList();
     if (row < 0 || row >= rows.size())

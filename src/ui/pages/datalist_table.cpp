@@ -220,7 +220,7 @@ void DataListPanel::renderAssetPage()
     if (!resolved.isEmpty())
     {
       auto *names = new QLabel(resolved.join(QStringLiteral("、")), browse);
-      PaleoTheme::applyThemedStyleSheet(names, [] { return QStringLiteral("color: %1;").arg(PaleoTheme::tokens().text.name().toUpper()); });
+      PaleoTheme::styleTextRole(names, PaleoTheme::TextRole::Primary);
       bl->addWidget(names);
     }
 

@@ -7,7 +7,7 @@
 #include "domain/paleoexport.h"
 
 #include <QDialog>
-#include <QDialogButtonBox>
+#include "../paleodialog.h"
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
@@ -177,18 +177,19 @@ private:
 
 // ---- D6.3 快捷键表对话框 -------------------------------------------------------
 // 数据源 = CommandRegistry（D6.2：动作/快捷键的统一登记处）。
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ShortcutsDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ShortcutsDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit ShortcutsDialog(QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("shortcutsDialog"));
-    setWindowTitle(tr("快捷键表"));
+    setHeaderTitle(tr("快捷键表"));
+    setModeBadge(tr("只读"), NoticeKind::Neutral);
     setModal(true);
-    paleo::ui::resizeWithinScreen(this, 520, 420);
-    auto *lay = new QVBoxLayout(this);
+    setPreferredSize(520, 420);
+    auto *lay = contentLayout();
     m_table = new QTableWidget(0, 3, this);
     m_table->setObjectName(QStringLiteral("shortcutsTable"));
     m_table->setHorizontalHeaderLabels({tr("操作"), tr("快捷键"), tr("分类")});
@@ -200,14 +201,10 @@ public:
     m_conflicts->setObjectName(QStringLiteral("shortcutConflictsLabel"));
     m_conflicts->setWordWrap(true);
     m_conflicts->hide();
-    PaleoTheme::applyThemedStyleSheet(m_conflicts, [] {
-      return PaleoTheme::metricStyleSheet(QStringLiteral("color: %1; padding: {spacing.xs}px;"))
-          .arg(PaleoTheme::tokens().errorText.name().toUpper());
-    });
+    PaleoTheme::styleTextRole(m_conflicts, PaleoTheme::TextRole::Error);
     lay->addWidget(m_conflicts);
-    auto *box = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    lay->addWidget(box);
+    setAcceptButton(QString());
+    setRejectButton(tr("关闭"));
   }
 
   void loadRegistry(const CommandRegistry &reg)

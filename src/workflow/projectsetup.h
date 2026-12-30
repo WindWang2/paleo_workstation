@@ -27,6 +27,8 @@ public:
   void scan(const ProjectSetupSources &sources);
   bool create(const QString &path, const ProjectSetupSources &sources, const ProjectSetupPreview &preview, QString *error);
   bool applySources(const ProjectSetupSources &sources, const ProjectSetupPreview &input, QString *error);
+  bool hasPendingModelPublication() const;
+  bool retryPendingModelPublication(QString *error);
   ProjectSetupSources currentSources() const;
   void setMapImportServices(QgisLayerService *layers, PaleoTaskService *tasks);
 signals:

@@ -498,11 +498,10 @@ void PaleoMainWindow::onProjectOpened()
 
     if (auto *list = findChild<QListWidget *>(QStringLiteral("recentProjectsList")))
     {
-      list->clear();
-      for (const QString &p : recent)
-      {
-        auto *item = new QListWidgetItem(p, list);
-        item->setData(Qt::UserRole, p);
+      const QIcon icon = (list->count() && list->item(0)->flags() != Qt::NoItemFlags) ? list->item(0)->icon() : QIcon(); list->clear();
+      for (const QString &p : recent) {
+        const QFileInfo fi(p); auto *item = new QListWidgetItem(icon, fi.completeBaseName() + QStringLiteral("\n") + fi.absolutePath(), list);
+        item->setToolTip(p); item->setData(Qt::UserRole, p);
       }
     }
   }

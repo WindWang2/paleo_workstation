@@ -96,7 +96,8 @@ ProjectSetupSources discoverProjectSources(const QString &root)
   if (matchedWells.size() > 1 || !d.entryList({"*.las", "*.dlis", "*.lis", "*.xml"}, QDir::Files).isEmpty()) s.wells = d.absolutePath();
   else if (matchedWells.size() == 1) s.wells = matchedWells.first();
   s.seismic = find({QStringLiteral("地震"), "seismic"});
-  s.horizons = find({QStringLiteral("层位"), "horizons"});
+  s.horizons = find({QStringLiteral("层位"), "horizons", "New_horizom", "New_horizon",
+                     "horizon_charisma", "horizon"});
   s.references = find({QStringLiteral("参考资料"), "references"});
   s.paleomaps = find({QStringLiteral("古地理图"), QStringLiteral("现有古地理图"), "paleomaps", "historical_facies_map"});
   return s;

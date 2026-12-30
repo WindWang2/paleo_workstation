@@ -22,8 +22,24 @@ void PaleoMainWindow::runNewProject(const QString &sourceRoot, bool supplement)
   auto *workflow = m_impl->m_projectSetupWorkflowFactory(this);
   connect(workflow, &ProjectSetupWorkflow::projectHorizonsChanged, this, &PaleoMainWindow::refreshMappingHorizons);
   connect(workflow, &ProjectSetupWorkflow::finished, this, [this, workflow](const QString &summary, bool success) {
-    if (success) PaleoNotify::information(this, tr("工程已创建"), summary);
-    else PaleoNotify::warning(this, tr("工程资料导入结果"), summary);
+    if (success) {
+      PaleoNotify::information(this, tr("工程已创建"), summary);
+    } else if (workflow->hasPendingModelPublication() &&
+               PaleoNotify::ask(this, tr("模型发布等待完成"),
+                                summary + QStringLiteral("\n\n") + tr("是否立即重试完成模型发布（无需重新导入）？"),
+                                PaleoNotify::AskButtons::RetryCancel, PaleoNotify::AskDefault::Accept,
+                                PaleoNotify::AskIcon::Warning)) {
+      QString retryError;
+      if (workflow->retryPendingModelPublication(&retryError)) {
+        emit refreshMappingHorizons();
+        PaleoNotify::information(this, tr("模型发布已完成"), tr("工区数据模型已成功提交，无需重启。"));
+      } else {
+        PaleoNotify::warning(this, tr("模型发布仍被占用"),
+                             retryError.isEmpty() ? summary : retryError);
+      }
+    } else {
+      PaleoNotify::warning(this, tr("工程资料导入结果"), summary);
+    }
     workflow->deleteLater();
   });
   // #798：保存确认提前到打开向导之前。原先在 dialog.exec() accept 之后才弹

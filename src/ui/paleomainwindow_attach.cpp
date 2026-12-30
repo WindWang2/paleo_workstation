@@ -609,7 +609,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   {
     auto *petroPanel = new paleo::petrophys::PetroPhysPanel(bottomTabs);
     petroPanel->setObjectName(QStringLiteral("petrophysPanel"));
-    bottomTabs->addTab(petroPanel, tr("测井计算"));
+    bottomTabs->setTabVisible(bottomTabs->addTab(petroPanel, tr("测井计算")), false);
     if (m_impl->m_petroPhysSvc)
     {
       connect(petroPanel, &paleo::petrophys::PetroPhysPanel::computeRequested, this,

@@ -773,7 +773,8 @@ void DataListPanel::applyFilterToTree(const QSet<QString> &visibleIds, bool filt
     const QString id = node->data(0, Qt::UserRole).toString();
     const bool selfMatch =
         needle.isEmpty() || node->text(0).contains(needle, Qt::CaseInsensitive) ||
-        node->text(1).contains(needle, Qt::CaseInsensitive);
+        node->text(1).contains(needle, Qt::CaseInsensitive) ||
+        node->toolTip(0).contains(needle, Qt::CaseInsensitive);
     if (nodeType == QLatin1String("category") || nodeType == QLatin1String("tag_group"))
     {
       bool any = false;
@@ -781,11 +782,14 @@ void DataListPanel::applyFilterToTree(const QSet<QString> &visibleIds, bool filt
         if (visit(node->child(k)))
           any = true;
       node->setHidden(!any);
+      if (filtering && any) node->setExpanded(true);
       return any;
     }
     if (!id.isEmpty() && nodeType != QLatin1String("well"))
     {
-      const bool selfOk = selfMatch && (nodeType == QLatin1String("survey_area") || visibleIds.contains(id));
+      const bool selfOk = (nodeType == QLatin1String("survey_area"))
+                              ? selfMatch
+                              : (visibleIds.contains(id) || selfMatch);
       bool childOk = false;
       for (int k = 0; k < node->childCount(); ++k) childOk |= visit(node->child(k));
       node->setHidden(!(selfOk || childOk));
@@ -793,11 +797,13 @@ void DataListPanel::applyFilterToTree(const QSet<QString> &visibleIds, bool filt
       return selfOk || childOk;
     }
     // 井节点 / 标签叶 / 其它无 id 结构节点。
-    bool any = selfMatch;
+    bool childAny = false;
     for (int k = 0; k < node->childCount(); ++k)
       if (visit(node->child(k)))
-        any = true;
+        childAny = true;
+    const bool any = selfMatch || childAny;
     node->setHidden(!any);
+    if (filtering && childAny) node->setExpanded(true);
     return any;
   };
   for (int i = 0; i < m_tree->topLevelItemCount(); ++i)
@@ -814,5 +820,8 @@ void DataListPanel::applyFilterToTree(const QSet<QString> &visibleIds, bool filt
     }
   }
   m_treeWasFiltering = filtering;
-  syncDataTreeEmptyState(m_tree);
+  syncDataTreeEmptyState(m_tree, filtering, needle, [this] {
+    if (auto *search = findChild<QLineEdit *>(QStringLiteral("assetSearchEdit")))
+      search->clear();
+  });
 }

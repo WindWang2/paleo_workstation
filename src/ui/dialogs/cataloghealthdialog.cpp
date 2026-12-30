@@ -32,6 +32,7 @@ const CategoryRow kCategoryRows[] = {
     {paleo::health::IssueKind::NoVersionAsset, QT_TRANSLATE_NOOP("CatalogHealthDialog", "无版本资产")},
     {paleo::health::IssueKind::InvalidRoleLink, QT_TRANSLATE_NOOP("CatalogHealthDialog", "角色词表违例")},
     {paleo::health::IssueKind::StaleVersion, QT_TRANSLATE_NOOP("CatalogHealthDialog", "过时版本")},
+    {paleo::health::IssueKind::OrphanStaging, QT_TRANSLATE_NOOP("CatalogHealthDialog", "孤儿暂存目录")},
 };
 constexpr int kCategoryCount = sizeof(kCategoryRows) / sizeof(kCategoryRows[0]);
 constexpr int kRecycleRow = kCategoryCount; // 列表第 kCategoryCount 行 = 回收站积压

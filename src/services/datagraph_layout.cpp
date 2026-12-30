@@ -24,17 +24,17 @@ void separateCollections(QVector<QPointF> &positions, const QVector<QPair<int, i
       for (int next : adjacent[row]) if (!visited.contains(next)) { visited.insert(next); component << next; }
     }
     components << component; bounds << bound;
-    area += (bound.width() + 72) * (bound.height() + 72);
+    area += (bound.width() + 96) * (bound.height() + 96);
   }
   if (components.size() < 2) return;
   const qreal shelfWidth = std::sqrt(area) * 1.3;
   qreal x = 0, y = 0, height = 0;
   for (int i = 0; i < components.size(); ++i) {
     const auto &bound = bounds[i];
-    if (x > 0 && x + bound.width() > shelfWidth) { y += height + 72; x = 0; height = 0; }
+    if (x > 0 && x + bound.width() > shelfWidth) { y += height + 96; x = 0; height = 0; }
     const QPointF offset = QPointF(x, y) - bound.topLeft();
     for (int row : components[i]) positions[row] += offset;
-    x += bound.width() + 72; height = qMax(height, bound.height());
+    x += bound.width() + 96; height = qMax(height, bound.height());
   }
 }
 }
@@ -54,9 +54,37 @@ void layoutKnowledgeGraph(Graph &graph, const Cancel &cancel) {
   }
   positions[anchor] = {};
   QVector<QPair<int, int>> edges;
+  QVector<int> degree(count, 0);
+  QVector<QVector<int>> adj(count);
   for (const auto &edge : graph.edges)
-    if (rows.contains(edge.source) && rows.contains(edge.target)) edges << qMakePair(rows[edge.source], rows[edge.target]);
-  for (int pass = 0; pass < 150; ++pass) {
+    if (rows.contains(edge.source) && rows.contains(edge.target)) {
+      const int a = rows[edge.source], b = rows[edge.target];
+      edges << qMakePair(a, b);
+      ++degree[a]; ++degree[b];
+      adj[a] << b; adj[b] << a;
+    }
+  // High-degree hub nodes: pre-place their neighbors in concentric rings so star hubs fan out cleanly.
+  if (compact) {
+    QSet<int> placed;
+    for (int hub = 0; hub < count; ++hub) {
+      if (degree[hub] <= 8) continue;
+      placed.insert(hub);
+      QVector<int> ring;
+      for (int nb : adj[hub]) if (!placed.contains(nb)) { ring << nb; placed.insert(nb); }
+      int idx = 0, layer = 1;
+      while (idx < ring.size()) {
+        const int capacity = std::max(8, layer * 10);
+        const int slice = std::min(capacity, static_cast<int>(ring.size()) - idx);
+        const double r = std::max(260.0 * layer, (slice * 215.0) / (2.0 * 3.141592653589793));
+        for (int k = 0; k < slice; ++k) {
+          const double a = (2.0 * 3.141592653589793 * k) / slice;
+          positions[ring[idx + k]] = positions[hub] + QPointF(std::cos(a) * r, std::sin(a) * r);
+        }
+        idx += slice; ++layer;
+      }
+    }
+  }
+  for (int pass = 0; pass < (compact ? 200 : 150); ++pass) {
     if (cancel && cancel()) return;
     movement.fill({});
     for (int i = 0; i < count; ++i)
@@ -92,7 +120,7 @@ void layoutKnowledgeGraph(Graph &graph, const Cancel &cancel) {
     for (int i = 0; i < count; ++i)
       for (int j = i + 1; j < count; ++j) {
         const auto delta = positions[j] - positions[i];
-        const double x = (compact ? 184 : 290) - std::abs(delta.x()), y = (compact ? 156 : 135) - std::abs(delta.y());
+        const double x = (compact ? 210 : 290) - std::abs(delta.x()), y = (compact ? 176 : 135) - std::abs(delta.y());
         if (x <= 0 || y <= 0) continue;
         overlap = true;
         const auto correction = x < y ? QPointF((delta.x() < 0 ? -1 : 1) * (x + 1) / 2, 0)

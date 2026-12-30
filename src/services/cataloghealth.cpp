@@ -3,6 +3,7 @@
 
 #include "../catalog/datacatalog.h"
 #include "../catalog/externalsourceverification.h"
+#include "../io/areamodelpublication.h"
 
 #include <QFileInfo>
 
@@ -148,6 +149,16 @@ HealthReport buildCatalogHealth(const HealthSnapshot &s, const QString &projectD
       i.assetId = a.id;
       report.issues.append(i);
     }
+  }
+
+  // ---- 孤儿模型暂存目录（父目录 .paleo-area-*）----
+  for (const auto &orphan : paleo::area_model::scanOrphanModelStaging(projectDir))
+  {
+    HealthIssue i = makeIssue(IssueKind::OrphanStaging,
+                              QFileInfo(orphan.path).fileName(),
+                              orphan.path);
+    i.sizeBytes = orphan.bytes;
+    report.issues.append(i);
   }
 
   report.fileScanComplete = true;

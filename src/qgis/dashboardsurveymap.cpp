@@ -177,7 +177,11 @@ namespace DashboardSurveyMap
       extent = QgsRectangle( 0, 0, 10000, 10000 );
     else if ( extent.isEmpty() )
       extent.grow( 50.0 );
-    extent.scale( 1.08 );
+    const double padX = extent.width() * 0.14;
+    const double padBottom = extent.height() * 0.10;
+    const double padTop = extent.height() * 0.24;
+    extent = QgsRectangle( extent.xMinimum() - padX, extent.yMinimum() - padBottom,
+                           extent.xMaximum() + padX, extent.yMaximum() + padTop );
     m->setProperty( "paleoHomeExtent",
                     QRectF( extent.xMinimum(), extent.yMinimum(), extent.width(), extent.height() ) );
     c->setExtent( extent );

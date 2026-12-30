@@ -154,6 +154,9 @@ namespace
     void drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
                        QPainter *p, const QWidget *w) const override
     {
+      if (pe == PE_IndicatorTabTearRight || pe == PE_IndicatorTabTearLeft)
+        return;
+
       if (pe == PE_PanelLineEdit && w)
       {
         const QWidget *parent = w->parentWidget();

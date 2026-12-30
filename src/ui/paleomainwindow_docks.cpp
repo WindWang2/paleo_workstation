@@ -141,6 +141,8 @@ QWidget *makeStartupPage()
   // 受可用高度约束并出滚动条。AdjustToContents 随 clear()/新增条目自动重算 sizeHint。
   list->setSizeAdjustPolicy(QAbstractScrollArea::AdjustToContents);
   list->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
+  list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  list->setTextElideMode(Qt::ElideMiddle);
   const QStringList recent = readRecentProjects();
   for (const QString &p : recent)
   {

@@ -14,7 +14,6 @@
 #include <QBoxLayout>
 #include <QCheckBox>
 #include <QDialog>
-#include <QDialogButtonBox>
 #include <QEvent>
 #include <QFormLayout>
 #include <QHBoxLayout>

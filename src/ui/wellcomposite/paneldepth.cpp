@@ -6,7 +6,8 @@
 #include "intervalstatistics.h"
 #include <QApplication>
 #include <QClipboard>
-#include <QDialog>
+#include "ui/common/layouthelpers.h"
+#include "ui/paleodialog.h"
 #include <QHBoxLayout>
 #include "../paleoprompt.h"
 #include <QLineEdit>
@@ -28,26 +29,24 @@ void WellCompositePanel::onIntervalSelected(double top, double bottom)
   if (!rep.isValid())
     return;
 
-  QDialog dlg(this);
+  PaleoDialog dlg(this);
   dlg.setObjectName(QStringLiteral("wellCompositeIntervalStatsDialog"));
-  dlg.setWindowTitle(tr("区间统计 [%1~%2m]").arg(QString::number(top, 'f', 1),
-                                                QString::number(bottom, 'f', 1)));
-  dlg.setMinimumSize(QSize(520, 380));
-  auto *lay = new QVBoxLayout(&dlg);
+  dlg.setHeaderTitle(tr("区间统计 [%1~%2m]").arg(QString::number(top, 'f', 1),
+                                                 QString::number(bottom, 'f', 1)));
+  dlg.setModeBadge(tr("只读参考"), PaleoDialog::NoticeKind::Neutral);
+  dlg.setPreferredSize(520, 380);
   auto *edit = new QPlainTextEdit(&dlg);
   edit->setReadOnly(true);
   edit->setFont(PaleoTheme::monoFont());
   edit->setPlainText(rep.toTsv());
-  lay->addWidget(edit, 1);
+  dlg.contentLayout()->addWidget(edit, 1);
 
-  auto *btnRow = new QWidget(&dlg);
-  auto *btnLay = new QHBoxLayout(btnRow);
-  auto *btnCopy = new QPushButton(tr("复制 TSV"), btnRow);
-  auto *btnClose = new QPushButton(tr("关闭"), btnRow);
-  btnLay->addStretch(1);
-  btnLay->addWidget(btnCopy);
-  btnLay->addWidget(btnClose);
-  lay->addWidget(btnRow);
+  auto *btnCopy = new QPushButton(tr("复制 TSV"), &dlg);
+  paleo::ui::compactButton(btnCopy);
+  dlg.addFooterWidget(btnCopy);
+  dlg.setAcceptButton(QString());
+  auto *btnClose = dlg.setRejectButton(tr("关闭"));
+  disconnect(btnClose, &QPushButton::clicked, &dlg, &QDialog::reject);
   connect(btnCopy, &QPushButton::clicked, this, [edit]() {
     QApplication::clipboard()->setText(edit->toPlainText());
     PaleoNotify::copied(edit, QObject::tr("TSV"));

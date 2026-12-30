@@ -7,7 +7,7 @@
 
 #include <QCheckBox>
 #include <QDoubleSpinBox>
-#include <QDialogButtonBox>
+#include "ui/common/layouthelpers.h"
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QVBoxLayout>
@@ -252,45 +252,34 @@ bool prepareFeetDepthTitle(const std::shared_ptr<WellTrack> &track, QString *sav
 // ----------------------------------------------------------------------------
 GotoDepthDialog::GotoDepthDialog(double minDepth, double maxDepth, double currentDepth,
                                  bool feetDisplay, QWidget *parent)
-  : QDialog(parent),
+  : PaleoDialog(parent),
     m_minDepth(minDepth),
     m_maxDepth(maxDepth),
     m_feetDisplay(feetDisplay),
     m_depth(currentDepth)
 {
   setObjectName(QStringLiteral("wellCompositeGotoDialog"));
-  setWindowTitle(tr("跳转到深度 (Ctrl+G)"));
+  setHeaderTitle(tr("跳转到深度 (Ctrl+G)"));
 
-  auto *root = new QVBoxLayout(this);
-
-  auto *row = new QHBoxLayout();
-  row->addWidget(new QLabel(tr("深度:"), this));
-
-  m_spin = new QDoubleSpinBox(this);
-  m_spin->setObjectName(QStringLiteral("gotoDepthSpin"));
   const double lo = feetDisplay ? DepthTools::metersToFeet(minDepth) : minDepth;
   const double hi = feetDisplay ? DepthTools::metersToFeet(maxDepth) : maxDepth;
+  setSubtitle(tr("井深范围 %1 ~ %2")
+                  .arg(QString::number(lo, 'f', 1), QString::number(hi, 'f', 1)));
+
+  auto *form = new QFormLayout();
+  paleo::ui::configureFormLayout(form);
+  m_spin = new QDoubleSpinBox(this);
+  m_spin->setObjectName(QStringLiteral("gotoDepthSpin"));
   m_spin->setRange(lo, hi);
   m_spin->setDecimals(1);
   m_spin->setValue(feetDisplay ? DepthTools::metersToFeet(currentDepth) : currentDepth);
   m_spin->setSuffix(feetDisplay ? QStringLiteral(" ft") : QStringLiteral(" m"));
   m_spin->setMinimumWidth(160);
-  row->addWidget(m_spin);
-  row->addStretch(1);
-  root->addLayout(row);
+  form->addRow(tr("深度:"), m_spin);
+  contentLayout()->addLayout(form);
 
-  m_lblHint = new QLabel(tr("井深范围 %1 ~ %2")
-                             .arg(QString::number(lo, 'f', 1), QString::number(hi, 'f', 1)),
-                         this);
-  PaleoTheme::applyThemedStyleSheet(m_lblHint, [] {
-    return PaleoTheme::mutedCaptionStyleSheet() + PaleoTheme::metricStyleSheet(QStringLiteral(" font-size: {typography.label}pt;"));
-  });
-  root->addWidget(m_lblHint);
-
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  root->addWidget(buttons);
+  setAcceptButton(tr("确定"));
+  setRejectButton(tr("取消"));
 }
 
 void GotoDepthDialog::accept()

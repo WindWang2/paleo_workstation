@@ -50,4 +50,8 @@ namespace DashboardSurveyMap
   // 只画井位，不画范围框（工区范围带已按用户要求撤下）。
   void update( QWidget *map, const QVector<CatalogEntity> &wells, const CatalogEntity *survey,
                const AreaRanges *ranges = nullptr );
+
+  // 主题切换联动：更新小地图画布底色及井名文字/光晕色，避免暗色主题白底。
+  void applyTheme( QWidget *map, const QColor &canvasBg, const QColor &labelFg,
+                   const QColor &haloBg );
 }

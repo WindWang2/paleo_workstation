@@ -71,7 +71,14 @@ QWizardPage *DataServiceImportWizard::settingsPage()
   m_crsUnit->addItem(QStringLiteral("m")); m_crsUnit->setPlaceholderText(tr("未设置"));
   m_crsUnit->setEnabled(false);
   m_crsUnit->setToolTip(tr("工程计算单位固定为米。选定坐标系后显示 m，不能改成其他单位。"));
-  form->addRow(tr("工程坐标系"), m_crs->widget()); form->addRow(tr("坐标单位"), m_crsUnit);
+  auto *unitHint = new QLabel(tr("工程基准固定为米，选定坐标系后自动显示"), page);
+  unitHint->setWordWrap(true);
+  auto *unitRow = new QWidget(page);
+  auto *unitLay = new QHBoxLayout(unitRow);
+  unitLay->setContentsMargins(0, 0, 0, 0);
+  unitLay->addWidget(m_crsUnit);
+  unitLay->addWidget(unitHint, 1);
+  form->addRow(tr("工程坐标系"), m_crs->widget()); form->addRow(tr("坐标单位"), unitRow);
   m_threads = new QComboBox(page); m_threads->setObjectName(QStringLiteral("dataServiceThreadsCombo"));
   m_threads->addItem(QStringLiteral("1"), 1);
   m_threads->addItem(QStringLiteral("2"), 2);

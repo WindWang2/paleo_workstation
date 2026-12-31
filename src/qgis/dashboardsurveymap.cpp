@@ -187,4 +187,32 @@ namespace DashboardSurveyMap
     c->setExtent( extent );
     c->refresh();
   }
+
+  void applyTheme( QWidget *map, const QColor &canvasBg, const QColor &labelFg,
+                   const QColor &haloBg )
+  {
+    auto *m = qobject_cast<PreviewMapCanvas *>( map );
+    if ( !m )
+      return;
+    QgsMapCanvas *c = m->canvas();
+    if ( !c )
+      return;
+    c->setCanvasColor( canvasBg );
+    if ( auto *vl = m->findChild<QgsVectorLayer *>( QString::fromLatin1( kWells ) ) )
+    {
+      if ( auto *labeling = dynamic_cast<QgsVectorLayerSimpleLabeling *>( vl->labeling() ) )
+      {
+        QgsPalLayerSettings pal = labeling->settings();
+        QgsTextFormat fmt = pal.format();
+        fmt.setColor( labelFg );
+        QgsTextBufferSettings buf = fmt.buffer();
+        buf.setColor( haloBg );
+        fmt.setBuffer( buf );
+        pal.setFormat( fmt );
+        vl->setLabeling( new QgsVectorLayerSimpleLabeling( pal ) );
+      }
+      vl->triggerRepaint();
+    }
+    c->refresh();
+  }
 }

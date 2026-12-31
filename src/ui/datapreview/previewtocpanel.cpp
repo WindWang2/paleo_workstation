@@ -116,16 +116,15 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
     form->addRow( QString(), m_invertCheck );
 
     auto *rangeRow = new QWidget( page );
+    rangeRow->setSizePolicy( QSizePolicy::Ignored, QSizePolicy::Preferred );
     auto *rangeLay = new QHBoxLayout( rangeRow );
     rangeLay->setContentsMargins( 0, 0, 0, 0 ); rangeLay->setSpacing( PaleoTheme::tokens().spacingXs );
-    m_minSpin = new QDoubleSpinBox( rangeRow );
-    m_minSpin->setObjectName( QStringLiteral( "tocMinSpin" ) );
-    m_maxSpin = new QDoubleSpinBox( rangeRow );
-    m_maxSpin->setObjectName( QStringLiteral( "tocMaxSpin" ) );
+    m_minSpin = new QDoubleSpinBox( rangeRow ); m_minSpin->setObjectName( QStringLiteral( "tocMinSpin" ) );
+    m_maxSpin = new QDoubleSpinBox( rangeRow ); m_maxSpin->setObjectName( QStringLiteral( "tocMaxSpin" ) );
     for ( auto *s : { m_minSpin, m_maxSpin } )
     {
-      s->setRange( -1e12, 1e12 );
-      s->setDecimals( 3 ); s->setMinimumWidth( 0 ); s->setSizePolicy( QSizePolicy::Ignored, QSizePolicy::Fixed ); s->setButtonSymbols( QAbstractSpinBox::NoButtons );
+      s->setRange( -1e9, 1e9 ); s->setDecimals( 3 ); s->setMinimumWidth( 0 );
+      s->setSizePolicy( QSizePolicy::Ignored, QSizePolicy::Fixed ); s->setButtonSymbols( QAbstractSpinBox::NoButtons );
       s->setEnabled( false ); s->setToolTip( QObject::tr( "切到「手动」拉伸后才能改值域" ) );
       s->setFont( PaleoTheme::monoFont() );
     }
@@ -356,6 +355,7 @@ void PreviewTocPanel::setupLayerTree( QWidget *parent, QVBoxLayout *lay ) {
   m_root = std::make_unique<QgsLayerTree>();
   m_treeView = new QgsLayerTreeView( parent );
   m_treeView->setObjectName( QStringLiteral( "previewTocList" ) );
+  m_treeView->setMinimumHeight( 140 );
   m_treeView->setContextMenuPolicy( Qt::CustomContextMenu );
   m_model = new QgsLayerTreeModel( m_root.get(), m_treeView );
   m_model->setFlag( QgsLayerTreeModel::AllowNodeReorder );

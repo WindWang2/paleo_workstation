@@ -134,6 +134,7 @@ signals:
   void templateMnemonicsChanged();
   void displayDepthRangeChanged(double top, double bottom);
   void fitRequested();
+  void loadWellsRequested();
   void linkEditModeChanged(bool on);
   void manualLinkDragged(qlonglong leftWell, double leftMd,
                          qlonglong rightWell, double rightMd);

@@ -156,7 +156,14 @@ QWidget *ProjectSetupDialog::sourcesPage()
   m_wells = new QLineEdit(page); m_seismic = new QLineEdit(page); m_horizons = new QLineEdit(page); m_references = new QLineEdit(page); m_boundary = new QLineEdit(page);
   m_wells->setObjectName(QStringLiteral("projectWellsEdit")); m_references->setObjectName(QStringLiteral("projectReferencesEdit"));
   const QList<QPair<QString, QLineEdit *>> rows{{tr("井数据文件夹"), m_wells}, {tr("地震文件夹"), m_seismic}, {tr("层位文件夹"), m_horizons}, {tr("参考资料文件夹"), m_references}};
-  for (const auto &row : rows) { row.second->setPlaceholderText(tr("可选，留空即可跳过")); form->addRow(row.first, pathRow(row.second, true)); }
+  for (const auto &row : rows) {
+    row.second->setPlaceholderText(tr("可选，留空即可跳过"));
+    form->addRow(row.first, pathRow(row.second, true));
+    connect(row.second, &QLineEdit::textChanged, this, [this](const QString &text) {
+      if (!text.trimmed().isEmpty() && m_status)
+        m_status->setText(tr("已填入资料目录，点击「下一步」执行快速识别。"));
+    });
+  }
   m_wells->setPlaceholderText(tr("可选：分井目录，或集中存放 XML／LAS 的测井资料目录"));
   m_boundary->setPlaceholderText(tr("可选；未提供时，使用地震数据生成覆盖范围"));
   m_paleomaps = new QLineEdit(page); m_paleomaps->setObjectName(QStringLiteral("projectPaleomapsEdit"));

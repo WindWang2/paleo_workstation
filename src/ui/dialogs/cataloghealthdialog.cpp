@@ -154,6 +154,20 @@ void CatalogHealthDialog::setReport(const paleo::health::HealthReport &report,
   rebuildCategoryList();
   if (m_selectedKind < 0 || m_selectedKind > kRecycleRow)
     m_selectedKind = 0;
+  // 有问题但当前分类为 0 时自动定位首个非零问题分类，避免误导。
+  auto rowCountAt = [this](int r) {
+    if (r >= 0 && r < kCategoryCount)
+      return m_report.count(kCategoryRows[r].kind);
+    return (r == kRecycleRow) ? qMax(0, m_recycleCount) : 0;
+  };
+  if (!m_report.issues.isEmpty() && rowCountAt(m_selectedKind) == 0) {
+    for (int i = 0; i < kCategoryCount; ++i) {
+      if (rowCountAt(i) > 0) {
+        m_selectedKind = i;
+        break;
+      }
+    }
+  }
   m_categories->setCurrentRow(m_selectedKind);
   fillIssueTable();
 }

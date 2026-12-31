@@ -546,14 +546,12 @@ void WorkspaceDockDocuments::cycleOpenView(int step)
         m_activeViewTracker->setActiveView(target);
       emit currentChanged(m_documents.contains(target) ? target : QString());
       emit openViewsChanged();
-      userActivateCurrent();
     }
     return;
   }
   if (!m_tabs || m_tabs->count() == 0) return;
   const int n = m_tabs->count();
   m_tabs->setCurrentIndex((m_tabs->currentIndex() + step + n) % n);
-  userActivateCurrent();
 }
 
 QVector<WorkspaceDockDocuments::OpenViewEntry> WorkspaceDockDocuments::nativeOpenViews() const

@@ -31,10 +31,14 @@ void PaleoMainWindow::registerPageShortcuts()
   // （m_visualizationTabs，桌面页签惯例）；Ctrl+1..N 切的是 ribbon 工作流页，二者不是同一对象。
   {
     const auto cyclePage = [this](int step) {
-      if (m_impl->m_workspaceDocuments) { m_impl->m_workspaceDocuments->cycleOpenView(step); return; }
-      if (!m_impl->m_visualizationTabs || m_impl->m_visualizationTabs->count() == 0) return;
-      const int n = m_impl->m_visualizationTabs->count();
-      m_impl->m_visualizationTabs->setCurrentIndex((m_impl->m_visualizationTabs->currentIndex() + step + n) % n);
+      if (m_impl->m_workspaceDocuments) {
+        m_impl->m_workspaceDocuments->cycleOpenView(step);
+      } else {
+        if (!m_impl->m_visualizationTabs || m_impl->m_visualizationTabs->count() == 0) return;
+        const int n = m_impl->m_visualizationTabs->count();
+        m_impl->m_visualizationTabs->setCurrentIndex((m_impl->m_visualizationTabs->currentIndex() + step + n) % n);
+      }
+      if (m_impl->m_workspaceDocuments) m_impl->m_workspaceDocuments->userActivateCurrent();
     };
     auto *nextSc = paleo::shortcuts::bindShortcut(QStringLiteral("main.page.next"), this);
     nextSc->setObjectName(QStringLiteral("pageShortcut.next"));

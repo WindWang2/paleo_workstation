@@ -151,6 +151,17 @@ namespace
                           const std::function<QString()> &builder)
       {
         prune();
+        // 同一控件重复注册（如胶囊反复切换 kind）时原地替换 builder：
+        // 不追加条目、不重复安装事件过滤器，避免 relay 列表与过滤器链无限增长。
+        for (Entry &e : m_entries)
+        {
+          if (e.widget == w)
+          {
+            e.builder = builder;
+            w->setStyleSheet(builder());
+            return;
+          }
+        }
         m_entries.append({w, builder});
         w->installEventFilter(this);
         w->setStyleSheet(builder());
@@ -827,6 +838,7 @@ void styleDropZoneOverlay(QWidget *overlay) {
 
 void setCapsuleKind(QLabel *label, CapsuleKind kind) {
   if (!label) return;
+  label->setProperty("capsuleKind", static_cast<int>(kind));
   applyThemedStyleSheet(label, [kind] { return capsuleStyleSheet(kind); });
 }
 

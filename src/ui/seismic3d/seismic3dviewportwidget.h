@@ -179,6 +179,8 @@ public:
         snap.faultFit = faultFit_;
         snap.initialFitDone = initialFitDone_;
         reparentSnapshot_ = snap;
+        reparentFinished_ = false;
+        reparentGlLost_ = false;
         if (!wellsForLabels_.empty())
             wellsPending_ = true;
         if (secondaryVolume_)
@@ -186,10 +188,26 @@ public:
     }
 
     void finishReparent() {
+        // 快照不在此消费：顶层窗口变化引发的 GL 上下文重建，其 initializeGL() 通常在
+        // finishReparent() 之后的首次绘制才发生；保留快照交给 initializeGL() 恢复，
+        // 若上下文未重建，则由随后的 paintGL() 清理。
+        reparentFinished_ = true;
         if (reparentSnapshot_.has_value())
             applyReparentSnapshot();
-        else
-            update();
+        update();
+    }
+
+    // initializeGL() 早于或晚于 finishReparent() 都不会让 fitToBounds() 覆盖已保存的相机。
+    void restoreReparentSnapshotOnInitialize() {
+        applyReparentSnapshot();
+        reparentGlLost_ = false;
+        if (reparentFinished_)
+            reparentSnapshot_.reset();
+    }
+
+    void settleReparentSnapshotAfterPaint() {
+        if (reparentSnapshot_.has_value() && reparentFinished_ && !reparentGlLost_)
+            reparentSnapshot_.reset();
     }
 
     [[nodiscard]] bool hasReparentSnapshot() const { return reparentSnapshot_.has_value(); }
@@ -281,7 +299,6 @@ private:
         if (!reparentSnapshot_.has_value())
             return;
         const ReparentSnapshot snap = *reparentSnapshot_;
-        reparentSnapshot_.reset();
         camera_.setExactNativeState(snap.cameraState);
         faultFit_ = snap.faultFit;
         initialFitDone_ = snap.initialFitDone;
@@ -298,6 +315,8 @@ private:
         emit cameraChanged();
     }
     std::optional<ReparentSnapshot> reparentSnapshot_;
+    bool reparentFinished_ = false;
+    bool reparentGlLost_ = false;
 
     // 当前三向切片索引（拖动换算基准；面板 setSlice 时同步喂）
     int sliceIndex_[3] = {0, 0, 0};

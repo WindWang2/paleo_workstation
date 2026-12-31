@@ -111,6 +111,7 @@ void Seismic3DViewportWidget::onContextAboutToBeDestroyed() {
         doneCurrent();
     }
     glInitialized_ = false;
+    if (reparentSnapshot_.has_value()) reparentGlLost_ = true;
     faultMeshPending_ = true;
     horizonsPending_ = !horizonItems_.empty();
     if (replayLineSlice_.valid)
@@ -168,7 +169,7 @@ void Seismic3DViewportWidget::initializeGL() {
             secondaryPending_ = false;
         }
         if (reparentSnapshot_.has_value()) {
-            applyReparentSnapshot();
+            restoreReparentSnapshotOnInitialize();
         } else if (width() > 0 && height() > 0) {
             fitToBounds();
             initialFitDone_ = true;
@@ -204,7 +205,7 @@ void Seismic3DViewportWidget::resizeGL(int w, int h) {
     // dpr=1 时 qRound(w*1.0)==w，逐像素行为不变。
     const QSize phys = physicalViewportSize(w, h, devicePixelRatioF());
     glViewport(0, 0, phys.width(), phys.height());
-    if (!initialFitDone_ && w > 0 && h > 0 && volume_ && volume_->IsLoaded()) {
+    if (!initialFitDone_ && !reparentSnapshot_.has_value() && w > 0 && h > 0 && volume_ && volume_->IsLoaded()) {
         fitToBounds();
         initialFitDone_ = true;
     }
@@ -212,7 +213,7 @@ void Seismic3DViewportWidget::resizeGL(int w, int h) {
 
 void Seismic3DViewportWidget::showEvent(QShowEvent *event) {
     QOpenGLWidget::showEvent(event);
-    if (!initialFitDone_ && width() > 0 && height() > 0 && volume_ && volume_->IsLoaded()) {
+    if (!initialFitDone_ && !reparentSnapshot_.has_value() && width() > 0 && height() > 0 && volume_ && volume_->IsLoaded()) {
         fitToBounds();
         initialFitDone_ = true;
     }
@@ -220,6 +221,7 @@ void Seismic3DViewportWidget::showEvent(QShowEvent *event) {
 
 void Seismic3DViewportWidget::paintGL() {
     agentBridge().beginPaint();
+    settleReparentSnapshotAfterPaint();
     // UI 背景跟随主题；地震振幅色标与数据几何颜色保持不变。
     const auto &t = PaleoTheme::tokens();
     glClearColor(t.surfaceAlt.redF(), t.surfaceAlt.greenF(), t.surfaceAlt.blueF(), 1.0f);

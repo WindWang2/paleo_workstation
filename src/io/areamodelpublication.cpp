@@ -154,7 +154,13 @@ bool removeDirectorySafe(const QString &root) {
             else QFile::remove(fi.absoluteFilePath());
         }
     }
-    for (int i = postOrder.size() - 1; i >= 0; --i) QDir().rmdir(postOrder[i]);
+    for (int i = postOrder.size() - 1; i >= 0; --i) {
+        const QString &dir = postOrder[i];
+        for (int attempt = 0; attempt < 5; ++attempt) {
+            if (QDir().rmdir(dir) || !QFileInfo::exists(dir)) break;
+            QThread::msleep(40);
+        }
+    }
     return !QFileInfo::exists(root);
 }
 bool advance(const QString &project,const QJsonObject &record,QString *error) {
@@ -239,13 +245,19 @@ QList<OrphanStagingInfo> scanOrphanModelStaging(const QString &project) {
                 }
             }
         }
-        QLockFile activeLock(path + QStringLiteral("/.paleo-area-active.lock"));
-        activeLock.setStaleLockTime(0);
-        if (!activeLock.tryLock(0)) continue;
-        std::string detail;
-        auto lease = paleo::data::tryAcquireModelWriteLease(directory(path).toUtf8().toStdString(), 0, detail);
-        if (!lease) { activeLock.unlock(); continue; }
-        activeLock.unlock();
+        const QString lockPath = path + QStringLiteral("/.paleo-area-active.lock");
+        if (QFileInfo::exists(lockPath)) {
+            QLockFile activeLock(lockPath);
+            activeLock.setStaleLockTime(0);
+            if (!activeLock.tryLock(0)) continue;
+            activeLock.unlock();
+        }
+        const QString modelDir = directory(path);
+        if (QFileInfo::exists(modelDir)) {
+            std::string detail;
+            auto lease = paleo::data::tryAcquireModelWriteLease(modelDir.toUtf8().toStdString(), 0, detail);
+            if (!lease) continue;
+        }
         out.append({path, directorySizeSafe(path)});
     }
     return out;

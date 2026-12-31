@@ -34,7 +34,7 @@ void PreviewMapPage::setupWorkspaceSplitters()
   m_mainSplitter->addWidget( m_sidePanel );
   m_mainSplitter->setStretchFactor( 0, 1 );
   m_mainSplitter->setStretchFactor( 1, 0 );
-  m_mainSplitter->setSizes( { 740, 260 } );
+  m_mainSplitter->setSizes( { 720, 280 } );
   m_analysisTabs = new QTabWidget( this );
   m_analysisTabs->setObjectName( QStringLiteral( "previewAnalysisTabs" ) );
   m_analysisPanel = new QWidget( m_verticalSplitter );
@@ -65,7 +65,7 @@ void PreviewMapPage::bindSideDockToggle()
       if ( m_sidePanel ) {
         m_sidePanel->setVisible( checked );
         if ( checked && m_sideTabs && m_toc )
-          m_sideTabs->setCurrentWidget( m_toc );
+          m_sideTabs->setCurrentIndex( 0 );
       }
     } );
     m_toolBar->addAction( m_layersAction );

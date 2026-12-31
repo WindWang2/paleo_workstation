@@ -316,9 +316,9 @@ protected:
 
     p.setFont(bodyFont);
     p.setPen(PaleoTheme::tokens().textMuted);
-    p.drawText(QRectF(dst.right(), barTop - labelHeight - PaleoTheme::tokens().spacingXs, rightMargin - 4, labelHeight), Qt::AlignRight, tr("波峰+"));
+    p.drawText(QRectF(dst.right(), qMax(2.0, barTop - monoHeight / 2.0 - labelHeight - 2), rightMargin - 4, labelHeight), Qt::AlignRight, tr("波峰+"));
     p.setPen(PaleoTheme::tokens().textMuted);
-    p.drawText(QRectF(dst.right(), barTop + barH + PaleoTheme::tokens().spacingXs, rightMargin - 4, labelHeight), Qt::AlignRight, tr("波谷-"));
+    p.drawText(QRectF(dst.right(), barTop + barH + monoHeight / 2.0 + 2, rightMargin - 4, labelHeight), Qt::AlignRight, tr("波谷-"));
 
     // 5. 顶部说明条
     p.setPen(PaleoTheme::tokens().textMuted);

@@ -101,6 +101,7 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
   m_reloadPreview=true;refreshPreview();
  });
  connect(m_section,&StratigraphySectionView::fitRequested,this,[this]{fitFormation();});
+connect(m_section,&StratigraphySectionView::loadWellsRequested,this,[this]{cmdPressButton(QStringLiteral("loadCorrelationWells"));});
  connect(m_section,&StratigraphySectionView::displayDepthRangeChanged,this,
    [this](double top,double bottom){
     if(!m_rangeTop||!m_rangeBottom)return;

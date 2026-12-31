@@ -60,13 +60,14 @@ void PaleoEmptyStateLabel::recenter(const QSize &host)
     updateGeometry();
     const int maxW = qMax(1, host.width() - 24);
     const int w = qMin(maxW, qMax(140, sizeHint().width()));
+    const int pad = PaleoTheme::tokens().spacingMd + 2;
     const QMargins cm = contentsMargins();
-    const int innerW = qMax(1, w - cm.left() - cm.right());
+    const int innerW = qMax(1, w - cm.left() - cm.right() - 2 * pad);
     const int textH = fontMetrics().boundingRect(QRect(0, 0, innerW, 10000),
                                                  Qt::TextWordWrap | Qt::AlignCenter, text()).height()
-                      + cm.top() + cm.bottom() + 4;
+                      + cm.top() + cm.bottom() + 2 * pad + 8;
     const int h = qMin(qMax(1, host.height() - 8),
-                       qMax(48, qMax(qMax(heightForWidth(w), textH), sizeHint().height())));
+                       qMax(56, qMax(qMax(heightForWidth(w), textH), sizeHint().height() + 8)));
     resize(w, h);
     move(qMax(0, (host.width() - w) / 2),
          qMax(0, (host.height() - h) / 2));

@@ -157,6 +157,13 @@ ProjectStatisticsPage::ProjectStatisticsPage(CatalogQuery catalog, PreviewDocSer
   m_scroll->setWidgetResizable(true);
   m_scroll->setFrameShape(QFrame::NoFrame);
   m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  PaleoTheme::applyThemedStyleSheet(m_scroll, [] {
+    const auto &t = PaleoTheme::tokens();
+    return QStringLiteral(
+               "QScrollArea#dashboardScroll, QScrollArea#dashboardScroll > QWidget,"
+               " QWidget#dashboardBody { background: %1; }")
+        .arg(t.surfaceAlt.name());
+  });
   m_scroll->viewport()->installEventFilter(this);
   outer->addWidget(m_scroll);
   auto *body = new QWidget(m_scroll);
@@ -169,9 +176,12 @@ ProjectStatisticsPage::ProjectStatisticsPage(CatalogQuery catalog, PreviewDocSer
   auto *titles = new QVBoxLayout;
   titles->setSpacing(t.spacingXs);
   auto *title = textLabel(tr("工区看板"), body);
-  auto titleFont = PaleoTheme::bodyFont(t.displayPt);
-  titleFont.setWeight(QFont::DemiBold);
-  title->setFont(titleFont);
+  PaleoTheme::applyThemedStyleSheet(title, [] {
+    const auto &t = PaleoTheme::tokens();
+    return PaleoTheme::metricStyleSheet(
+               QStringLiteral("color: %1; font-size: {typography.display}pt; font-weight: 600;"))
+        .arg(t.text.name());
+  });
   titles->addWidget(title);
   titles->addWidget(textLabel(tr("数据总览与项目进度 · 随已登记资料更新"), body, true));
   header->addLayout(titles, 1);
@@ -194,7 +204,7 @@ ProjectStatisticsPage::ProjectStatisticsPage(CatalogQuery catalog, PreviewDocSer
   coverage->setObjectName("dashboardCoverage");
   auto *coverageLayout = cardLayout(coverage);
   auto *heading = textLabel(tr("成果覆盖"), coverage);
-  PaleoTheme::styleSectionTitle(heading);
+  PaleoTheme::applyThemedStyleSheet(heading, [] { return PaleoTheme::sectionTitleStyleSheet(); });
   coverageLayout->addWidget(heading);
   coverageLayout->addWidget(textLabel(tr("各环节已登记成果的层位数 / 全部层位数"), coverage, true));
   auto *coverageRows = new QGridLayout;
@@ -216,7 +226,7 @@ ProjectStatisticsPage::ProjectStatisticsPage(CatalogQuery catalog, PreviewDocSer
   coverageLayout->addLayout(coverageRows);
   m_content->addWidget(coverage);
   auto *horizonTitle = textLabel(tr("分层位进度"), body);
-  PaleoTheme::styleSectionTitle(horizonTitle);
+  PaleoTheme::applyThemedStyleSheet(horizonTitle, [] { return PaleoTheme::sectionTitleStyleSheet(); });
   m_content->addWidget(horizonTitle);
   m_horizons = new QGridLayout;
   m_horizons->setSpacing(t.spacingSm);
@@ -371,13 +381,20 @@ void ProjectStatisticsPage::buildSurveyMapCard()
   mapCard->setObjectName("dashboardSurveyMapCard");
   auto *mapLay = cardLayout(mapCard);
   auto *mapTitle = textLabel(tr("工区地图"), mapCard);
-  PaleoTheme::styleSectionTitle(mapTitle);
+  PaleoTheme::applyThemedStyleSheet(mapTitle, [] { return PaleoTheme::sectionTitleStyleSheet(); });
   mapLay->addWidget(mapTitle);
   QFont labelFont = PaleoTheme::bodyFont(PaleoTheme::tokens().bodyPt);
   labelFont.setWeight(QFont::Medium);
   m_mapCanvas = DashboardSurveyMap::create(
       mapCard, {PaleoTheme::kColorPrimary, labelFont, double(PaleoTheme::tokens().bodyPt), tr("井位")});
   m_mapCanvas->setObjectName(QStringLiteral("dashboardSurveyMap"));
+  PaleoTheme::applyThemedStyleSheet(m_mapCanvas, [map = QPointer<QWidget>(m_mapCanvas)] {
+    if (map) {
+      const auto &t = PaleoTheme::tokens();
+      DashboardSurveyMap::applyTheme(map, t.surface, t.text, t.surface);
+    }
+    return QString();
+  });
   QWidget *canvasWidget = DashboardSurveyMap::canvasWidget(m_mapCanvas);
   canvasWidget->setObjectName(QStringLiteral("dashboardSurveyMapCanvas"));
   m_mapCanvas->setMinimumHeight(200);  // #848：原 340

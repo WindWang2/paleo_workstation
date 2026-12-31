@@ -138,8 +138,15 @@ QWidget *DataGraphPage::createGraphPanels() {
   auto *actionGrid = new QGridLayout;
   int row = 0;
   auto *topGrid = new QGridLayout; topGrid->setHorizontalSpacing(PaleoTheme::tokens().spacingXs); topGrid->setVerticalSpacing(PaleoTheme::tokens().spacingXs);
-  for (auto *button : {m_open, m_locate, m_folder}) { paleo::ui::compactButton(button); button->setEnabled(false); }
-  topGrid->addWidget(m_open, 0, 0, 1, 2); topGrid->addWidget(m_locate, 1, 0); topGrid->addWidget(m_folder, 1, 1); dl->addLayout(topGrid);
+  for (auto *button : {m_open, m_locate, m_folder}) {
+    paleo::ui::compactButton(button);
+    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    button->setEnabled(false);
+  }
+  topGrid->addWidget(m_open, 0, 0);
+  topGrid->addWidget(m_locate, 1, 0);
+  topGrid->addWidget(m_folder, 2, 0);
+  dl->addLayout(topGrid);
   for (auto *button : {m_related, m_trace, m_impact, m_map,
                        m_reference, m_wells, m_manage}) {
     paleo::ui::compactButton(button);

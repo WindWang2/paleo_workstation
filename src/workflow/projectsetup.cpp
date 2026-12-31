@@ -10,6 +10,8 @@
 #include "../io/areamodel.h"
 #include "../catalog/areawellprojection.h"
 #include "../catalog/areasourceprojection.h"
+#include "../catalog/importledger.h"
+#include <QDateTime>
 #include "../metadata/paleoprojectfile.h"
 #include "../metadata/nativereference.h"
 #include "../domain/mappinghorizons.h"
@@ -361,6 +363,45 @@ void ProjectSetupWorkflow::importCatalogSources(const ProjectSetupSources &sourc
           registerModelWells(m_imports, &registryError) && service && service->catalog() &&
           registerAreaSources(*service->catalog(), &registryError);
       const bool saved = registered && paleo::area_model::recoverModelPublication(*service->catalog(),&registryError) && m_project->writeProject();
+      if (service && service->catalog() && service->catalog()->isOpen()) {
+        paleo::imports::ImportLedger ledger;
+        ledger.load(service->catalog());
+        paleo::imports::LedgerBatch batch;
+        const QDateTime now = QDateTime::currentDateTime();
+        batch.id = QStringLiteral("area-%1").arg(now.toMSecsSinceEpoch());
+        batch.dir = !sources.root.isEmpty() ? sources.root : project;
+        batch.startedAt = now;
+        batch.finishedAt = now;
+        if (!preview.paths.isEmpty()) {
+          for (int i = 0; i < preview.paths.size(); ++i) {
+            const QString &p = preview.paths.at(i);
+            const QString prob = preview.sourceProblems.value(p);
+            paleo::imports::LedgerRow lr;
+            lr.path = p;
+            lr.type = preview.types.value(p);
+            lr.entity = preview.wellTargets.value(p);
+            lr.outcome = prob.isEmpty() ? QStringLiteral("imported") : QStringLiteral("failed");
+            lr.message = prob;
+            if (prob.isEmpty()) ++batch.imported; else ++batch.failed;
+            batch.rows.append(lr);
+          }
+        } else {
+          auto *cat = service->catalog();
+          for (const auto &asset : cat->assets()) {
+            const auto versions = cat->versionsForAsset(asset.id);
+            paleo::imports::LedgerRow lr;
+            lr.path = versions.isEmpty() ? asset.displayName : versions.first().path;
+            lr.type = asset.type;
+            lr.entity = asset.displayName;
+            lr.outcome = QStringLiteral("imported");
+            ++batch.imported;
+            batch.rows.append(lr);
+          }
+        }
+        QString ledgerErr;
+        if (!ledger.record(batch, &ledgerErr) && registryError.isEmpty())
+          registryError = ledgerErr;
+      }
       QString summary = tr("工程资料索引已根据工区数据模型更新，未重复读取原始文件。") + scanSummary;
       if (!registryError.isEmpty()) summary += '\n' + registryError;
       if (!saved) summary += '\n' + m_project->lastErrors().join('\n');

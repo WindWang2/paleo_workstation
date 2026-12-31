@@ -52,7 +52,13 @@ void fill(QTableView *view, const QStringList &headers, const QVector<QStringLis
   if (headers.size() >= 4) { view->setColumnWidth(0, 200); view->setColumnWidth(1, 160); }
 }
 QString bytes(qint64 n) {
-  return n < 0 ? StorageGovernanceDialog::tr("未知") : StorageGovernanceDialog::tr("%1 B").arg(n);
+  if (n < 0) return StorageGovernanceDialog::tr("未知");
+  if (n < 1024) return StorageGovernanceDialog::tr("%1 B").arg(n);
+  static const char *const kUnits[] = {"KiB", "MiB", "GiB", "TiB"};
+  double v = double(n) / 1024.0;
+  int idx = 0;
+  while (v >= 1024.0 && idx < 3) { v /= 1024.0; ++idx; }
+  return QStringLiteral("%1 %2").arg(QString::number(v, 'f', v >= 100.0 ? 1 : 2), QLatin1String(kUnits[idx]));
 }
 QStringList selected(QTableView *view) {
   QStringList ids;

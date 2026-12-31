@@ -10,6 +10,7 @@
 #include "../qgis/qgisprojectservice.h"
 #include <QMenu>
 #include "paleofiledialog.h"
+#include <QDebug>
 #include <QFileInfo>
 
 void PaleoMainWindow::runNewProject(const QString &sourceRoot, bool supplement)
@@ -22,8 +23,13 @@ void PaleoMainWindow::runNewProject(const QString &sourceRoot, bool supplement)
   auto *workflow = m_impl->m_projectSetupWorkflowFactory(this);
   connect(workflow, &ProjectSetupWorkflow::projectHorizonsChanged, this, &PaleoMainWindow::refreshMappingHorizons);
   connect(workflow, &ProjectSetupWorkflow::finished, this, [this, workflow](const QString &summary, bool success) {
+    const QString firstLine = summary.section(QLatin1Char('\n'), 0, 0).trimmed();
+    const QString concise = firstLine.size() > 90
+                                ? firstLine.left(89) + QStringLiteral("…")
+                                : firstLine;
     if (success) {
-      PaleoNotify::information(this, tr("工程已创建"), summary);
+      qInfo().noquote() << "[projectsetup]" << summary;
+      PaleoNotify::information(this, tr("工程已创建"), concise.isEmpty() ? summary : concise);
     } else if (workflow->hasPendingModelPublication() &&
                PaleoNotify::ask(this, tr("模型发布等待完成"),
                                 summary + QStringLiteral("\n\n") + tr("是否立即重试完成模型发布（无需重新导入）？"),

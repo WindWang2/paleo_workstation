@@ -29,6 +29,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QScrollArea>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTabWidget>
@@ -52,6 +53,12 @@ namespace
       return QStringLiteral( "—" );
     return QStringLiteral( "1:%1" ).arg( QLocale().toString( qRound64( scale ) ) ); // 无层时尺度巨大——qRound 溢出 int 即 assert
   }
+  QScrollArea *wrapInScrollArea( QWidget *content, QWidget *parent ) {
+    auto *scroll = new QScrollArea( parent );
+    scroll->setObjectName( QStringLiteral( "previewTocScrollArea" ) );
+    scroll->setWidgetResizable( true ); scroll->setFrameShape( QFrame::NoFrame );
+    scroll->setHorizontalScrollBarPolicy( Qt::ScrollBarAlwaysOff );
+    scroll->setWidget( content ); return scroll; }
 }
 
 // ------------------------------------------------------------- 鹰眼 D3.9 --
@@ -279,7 +286,7 @@ PreviewMapPage::PreviewMapPage( QWidget *parent )
   m_toc->setCanvas( m_canvas->canvas() );
   m_identify = new PreviewIdentifyPanel( m_sideTabs );
   m_profile = new PreviewProfilePanel( m_sideTabs );
-  m_sideTabs->addTab( m_toc, QObject::tr( "图层" ) );
+  m_sideTabs->addTab( wrapInScrollArea( m_toc, m_sideTabs ), QObject::tr( "图层" ) );
   m_sideTabs->addTab( m_identify, QObject::tr( "识别" ) );
   m_sideTabs->addTab( m_profile, QObject::tr( "剖面" ) );
 

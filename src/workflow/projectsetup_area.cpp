@@ -55,6 +55,10 @@ std::shared_ptr<QLockFile> lockStagingDirectory(const QString &stagingPath) {
   lock->tryLock(0);
   return lock;
 }
+void discardStagingDirectory(const std::shared_ptr<QLockFile> &lock, const std::shared_ptr<QTemporaryDir> &staging) {
+  if (lock) lock->unlock();
+  if (staging) { staging->setAutoRemove(true); staging->remove(); }
+}
 }
 
 void ProjectSetupWorkflow::importAreaSources(const ProjectSetupSources &sources,
@@ -112,8 +116,9 @@ void ProjectSetupWorkflow::importAreaSources(const ProjectSetupSources &sources,
   connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, sources, preview, session, stop, project, staging, stagingLock, generation, modelSummary, modelProblems, coordinates, expected] {
     const QString error = watcher->future().isCanceled() ? QStringLiteral("工区模型导入已取消") : watcher->result();
     watcher->deleteLater();
-    if (generation != m_areaGeneration || !m_project || m_project->sessionId() != session || !m_imports) { if (stagingLock) stagingLock->unlock(); return; }
-    if (stop->load() || !error.isEmpty()) { if (stagingLock) stagingLock->unlock(); emit finished(error, false); return; }
+    if (generation != m_areaGeneration || !m_project || m_project->sessionId() != session || !m_imports)
+      return discardStagingDirectory(stagingLock, staging);
+    if (stop->load() || !error.isEmpty()) { discardStagingDirectory(stagingLock, staging); emit finished(error, false); return; }
     staging->setAutoRemove(false);
     QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     QString publicationError;

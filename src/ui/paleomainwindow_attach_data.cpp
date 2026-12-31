@@ -370,7 +370,9 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
               });
 
       connect(preview, &DataPreviewTabs::requestShowOnMainCanvas, this, [this]() {
-        if (m_impl->m_workspaceStack)
+        if (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isNativeDockMode())
+          m_impl->m_workspaceDocuments->activateOpenView(QString(), QStringLiteral("compose"));
+        else if (m_impl->m_workspaceStack)
           m_impl->m_workspaceStack->setCurrentIndex(0);
       });
       connectPreviewContext(dataPage, preview);

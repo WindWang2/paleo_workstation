@@ -527,9 +527,9 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
 }
 
 void PaleoMainWindow::activateMappingCanvas(MappingWorkbenchPage *page) {
-  // A section or another dock document can occupy the centre while the compose page is active.
-  if (currentPage() != QLatin1String("compose") || (m_impl->m_workspaceStack && m_impl->m_workspaceStack->currentIndex() != 0))
-    showPage(QStringLiteral("compose"));
+  const auto *docs = m_impl->m_workspaceDocuments;
+  const bool offMap = (docs && docs->isNativeDockMode()) ? docs->currentSurface() != QLatin1String("compose") : (m_impl->m_workspaceStack && m_impl->m_workspaceStack->currentIndex() != 0);
+  if (currentPage() != QLatin1String("compose") || offMap) showPage(QStringLiteral("compose"));
   if (auto *tabs = findChild<QTabWidget *>("workbenchTabs.compose")) tabs->setCurrentWidget(page);
 }
 

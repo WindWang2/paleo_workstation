@@ -296,9 +296,11 @@ void OpenViewsPanel::showContextMenu(const QPoint &pos) {
   QAction *splitRight = menu.addAction(tr("向右分屏"));
   QAction *splitDown = menu.addAction(tr("向下分屏"));
   QAction *floatAct = menu.addAction(floating ? tr("停回主窗口") : tr("浮窗显示"));
-  const bool canLayout = !id.isEmpty() && m_docs->dockHost() != nullptr;
-  splitRight->setEnabled(canLayout);
-  splitDown->setEnabled(canLayout);
+  const QString viewId = !id.isEmpty() ? id : (surface.isEmpty() ? QString() : QStringLiteral("surface:") + surface);
+  const bool nativeMode = m_docs->isNativeDockMode();
+  const bool canLayout = m_docs->dockHost() != nullptr && (nativeMode ? !viewId.isEmpty() : !id.isEmpty());
+  splitRight->setEnabled(canLayout && (!nativeMode || m_docs->count() > 1));
+  splitDown->setEnabled(canLayout && (!nativeMode || m_docs->count() > 1));
   floatAct->setEnabled(canLayout);
   if (!canLayout) {
     const QString why = id.isEmpty() ? tr("固定主视图不支持分屏或浮窗操作") : tr("停靠宿主未就绪");
@@ -306,19 +308,19 @@ void OpenViewsPanel::showContextMenu(const QPoint &pos) {
     splitDown->setToolTip(why);
     floatAct->setToolTip(why);
   }
-  connect(splitRight, &QAction::triggered, this, [this, id] {
-    if (m_docs) { (void)m_docs->splitDocument(id, paleo::docking::DockSide::Right); refresh(); }
+  connect(splitRight, &QAction::triggered, this, [this, viewId] {
+    if (m_docs) { (void)m_docs->splitView(viewId, paleo::docking::DockSide::Right); refresh(); }
   });
-  connect(splitDown, &QAction::triggered, this, [this, id] {
-    if (m_docs) { (void)m_docs->splitDocument(id, paleo::docking::DockSide::Bottom); refresh(); }
+  connect(splitDown, &QAction::triggered, this, [this, viewId] {
+    if (m_docs) { (void)m_docs->splitView(viewId, paleo::docking::DockSide::Bottom); refresh(); }
   });
-  connect(floatAct, &QAction::triggered, this, [this, id, floating] {
+  connect(floatAct, &QAction::triggered, this, [this, viewId, floating] {
     if (!m_docs)
       return;
     if (floating)
-      (void)m_docs->redockDocument(id);
+      (void)m_docs->redockDocument(viewId);
     else
-      (void)m_docs->floatDocument(id);
+      (void)m_docs->floatView(viewId);
     refresh();
   });
 

@@ -814,6 +814,8 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   corrHost->addWidget(ph);
   corrHost->setCurrentWidget(ph);
   m_impl->m_workspaceStack->addWidget(corrHost);
+  if (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isNativeDockMode())
+    m_impl->m_workspaceDocuments->registerSurfaceWidget(QStringLiteral("correlation"), corrHost, tr("地层对比"), true, false);
 
   bindCommand(QStringLiteral("shell.onClassificationChanged"), [this](const QVariantMap &params) {
     const QStringList horizons = params.value(QStringLiteral("horizons")).toStringList();

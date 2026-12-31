@@ -81,14 +81,18 @@ public:
     QAction *splitRight = compMenu->addAction(tr("当前视图向右分屏"));
     splitRight->setObjectName(QStringLiteral("splitCurrentTabRightAction"));
     connect(splitRight, &QAction::triggered, this, [this] {
-      if (auto *docs = m_window->workspaceDocuments(); docs && !docs->currentDocumentId().isEmpty())
-        (void)docs->splitDocument(docs->currentDocumentId(), paleo::docking::DockSide::Right);
+      if (auto *docs = m_window->workspaceDocuments()) {
+        const QString id = docs->isNativeDockMode() ? docs->activeViewId() : docs->currentDocumentId();
+        if (!id.isEmpty()) (void)docs->splitView(id, paleo::docking::DockSide::Right);
+      }
     });
     QAction *splitDown = compMenu->addAction(tr("当前视图向下分屏"));
     splitDown->setObjectName(QStringLiteral("splitCurrentTabBottomAction"));
     connect(splitDown, &QAction::triggered, this, [this] {
-      if (auto *docs = m_window->workspaceDocuments(); docs && !docs->currentDocumentId().isEmpty())
-        (void)docs->splitDocument(docs->currentDocumentId(), paleo::docking::DockSide::Bottom);
+      if (auto *docs = m_window->workspaceDocuments()) {
+        const QString id = docs->isNativeDockMode() ? docs->activeViewId() : docs->currentDocumentId();
+        if (!id.isEmpty()) (void)docs->splitView(id, paleo::docking::DockSide::Bottom);
+      }
     });
     QAction *tearOff = compMenu->addAction(tr("移至独立窗口"));
     tearOff->setObjectName(QStringLiteral("tearOffCurrentTabAction"));
@@ -101,11 +105,12 @@ public:
     });
     connect(compMenu, &QMenu::aboutToShow, this, [this, splitRight, splitDown, tearOff, redockAll] {
       auto *docs = m_window->workspaceDocuments();
-      const bool hasDoc = docs && !docs->currentDocumentId().isEmpty();
+      const bool hasTarget = docs && (docs->isNativeDockMode() ? !docs->activeViewId().isEmpty() : !docs->currentDocumentId().isEmpty());
+      const bool canSplit = docs && (docs->isNativeDockMode() ? docs->count() > 1 : hasTarget);
       const bool anyDocked = docs && docs->hasAnyDockedDocuments();
-      splitRight->setEnabled(hasDoc);
-      splitDown->setEnabled(hasDoc);
-      tearOff->setEnabled(hasDoc);
+      splitRight->setEnabled(canSplit);
+      splitDown->setEnabled(canSplit);
+      tearOff->setEnabled(hasTarget);
       redockAll->setEnabled(anyDocked);
     });
     composite->setMenu(compMenu);
@@ -149,7 +154,7 @@ public:
     connect(m_toggle, &QToolButton::toggled, this, &WorkspaceFocus::setFocused);
     auto *shortcut = paleo::shortcuts::bindShortcut(QStringLiteral("main.workspace.focus"), window);
     connect(shortcut, &QShortcut::activated, this, [this] {
-      if (m_tabs->isVisible()) m_toggle->toggle();
+      if (m_toggle->isVisible()) m_toggle->toggle();
     });
     qApp->installEventFilter(this);
   }

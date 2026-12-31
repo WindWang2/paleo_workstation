@@ -615,15 +615,21 @@ void wireActiveViewTrackerToShell(PaleoMainWindow *win,
           // 避免大纲、检查器、状态栏与上下文工具栏残留已关闭视图的信息。
           win->syncWorkspaceContextBar();
         } else if (!view) {
-          // 仅注册 QWidget 的传统面板：没有 IPaleoView 可读，清掉上一个视图留下的外围信息。
-          if (outline)
-            outline->setActiveView(QString(), QString(), false);
-          if (inspector)
-            inspector->setActiveViewContext(QString(), QString(), viewId,
-                                            paleo::workspace::LinkageChannel::None, 0,
-                                            win->isProjectReadOnly());
-          if (status)
-            status->setActiveView(QString(), viewId, paleo::workspace::LinkageChannel::None);
+          auto *docs = win->workspaceDocuments();
+          const bool knownWorkspaceView = docs && (viewId.startsWith(QLatin1String("surface:")) || docs->isDocumentOpen(viewId));
+          if (knownWorkspaceView) {
+            win->syncWorkspaceContextBar();
+          } else {
+            // 仅注册 QWidget 的传统面板：没有 IPaleoView 可读，清掉上一个视图留下的外围信息。
+            if (outline)
+              outline->setActiveView(QString(), QString(), false);
+            if (inspector)
+              inspector->setActiveViewContext(QString(), QString(), viewId,
+                                              paleo::workspace::LinkageChannel::None, 0,
+                                              win->isProjectReadOnly());
+            if (status)
+              status->setActiveView(QString(), viewId, paleo::workspace::LinkageChannel::None);
+          }
         } else {
           const QString viewTypeId = view->viewTypeId();
           const QString title = view->title().isEmpty() ? PaleoMainWindow::tr("二维地图") : view->title();
@@ -697,8 +703,10 @@ void PaleoMainWindow::installWorkbenchShellChrome()
     detachFromDock(m_impl->m_viewOutlineHost);
     m_impl->m_workbenchShell->inspector()->setOutlineWidget(m_impl->m_viewOutlineHost);
   }
-  if (m_impl->m_layerPanel && m_impl->m_workspaceStack) {
-    QWidget *canvasPane = m_impl->m_workspaceStack->findChild<QWidget *>(QStringLiteral("canvasPane"));
+  if (m_impl->m_layerPanel) {
+    QWidget *canvasPane = m_impl->m_dockHost ? m_impl->m_dockHost->viewContent(QStringLiteral("surface:compose")) : nullptr;
+    if (!canvasPane && m_impl->m_workspaceStack)
+      canvasPane = m_impl->m_workspaceStack->findChild<QWidget *>(QStringLiteral("canvasPane"));
     installMainMapLayerDrawer(
         canvasPane, m_impl->m_canvasCtl ? m_impl->m_canvasCtl->canvasWidget() : nullptr,
         m_impl->m_layerPanel, m_impl->m_layerProps,

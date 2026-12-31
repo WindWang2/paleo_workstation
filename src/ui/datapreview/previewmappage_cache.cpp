@@ -159,3 +159,17 @@ void PreviewMapPage::discardStaleSnapshot()
     m_snapshotKey.clear();
   }
 }
+
+void PreviewMapPage::adoptStatusCaption( QLabel *caption )
+{
+  if ( !caption || !m_statusBar )
+    return;
+  auto *lay = qobject_cast<QHBoxLayout *>( m_statusBar->layout() );
+  if ( !lay )
+    return;
+  if ( QWidget *oldParent = caption->parentWidget(); oldParent && oldParent->layout() )
+    oldParent->layout()->removeWidget( caption ); // 从原纵向布局摘除，画布上方不留空行
+  caption->setParent( m_statusBar );
+  lay->insertWidget( 0, caption );
+  caption->show();
+}

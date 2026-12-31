@@ -573,6 +573,7 @@ QWidget *DataPreviewTabs::buildRawHorizonContent(
     page->setObjectName(QStringLiteral("horizonPreviewPage"));
     page->setAssetKey(assetId);
     page->setTaskService(m_doc ? m_doc->taskService() : nullptr);
+    page->adoptStatusCaption(status); // 摘要并入预览状态条，画布上方不再多占一行
     page->setRenderCacheIdentity(cacheAsset, version.id + QStringLiteral("-raw-grid"));
     page->mapCanvas()->canvas()->setObjectName(QStringLiteral("horizonMapCanvas"));
     auto *layer = raster.release();

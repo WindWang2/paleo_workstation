@@ -556,6 +556,27 @@ private slots:
     QVERIFY(host.isGroupMaximized());
     QVERIFY(host.removeView(QStringLiteral("b")));
     QVERIFY(!host.isGroupMaximized());
+    QVERIFY(host.isPanelVisible(QStringLiteral("p")));
+
+    // 最大化期间分屏 / 新增视图：其余被隐藏的视图与面板必须恢复可见。
+    QVERIFY(host.addView(QStringLiteral("b2"), QStringLiteral("B2"), new QLabel(QStringLiteral("B2"))));
+    QVERIFY(host.splitView(QStringLiteral("b2"), QStringLiteral("a"), DockSide::Right));
+    QVERIFY(host.toggleMaximizeGroup(QStringLiteral("a")));
+    QVERIFY(host.isGroupMaximized());
+    QVERIFY(!host.viewState(QStringLiteral("b2")).open);
+    QVERIFY(!host.isPanelVisible(QStringLiteral("p")));
+    QVERIFY(host.splitNewView(QStringLiteral("c2"), QStringLiteral("C2"), new QLabel(QStringLiteral("C2")),
+                              QStringLiteral("a"), DockSide::Bottom));
+    QVERIFY(!host.isGroupMaximized());
+    QVERIFY(host.viewState(QStringLiteral("b2")).open);
+    QVERIFY(host.isPanelVisible(QStringLiteral("p")));
+    QVERIFY(host.toggleMaximizeGroup(QStringLiteral("a")));
+    QVERIFY(host.isGroupMaximized());
+    QVERIFY(host.addView(QStringLiteral("d2"), QStringLiteral("D2"), new QLabel(QStringLiteral("D2"))));
+    QVERIFY(!host.isGroupMaximized());
+    QVERIFY(host.viewState(QStringLiteral("b2")).open);
+    QVERIFY(host.viewState(QStringLiteral("c2")).open);
+    QVERIFY(host.isPanelVisible(QStringLiteral("p")));
   }
 
   void dockHostCorruptXmlFallbackAndReparentHooks() {
@@ -624,6 +645,63 @@ private slots:
     std::unique_ptr<QMenu> menu(host.buildTabContextMenu(QStringLiteral("v1")));
     QVERIFY(menu != nullptr);
     QVERIFY(menu->actions().size() >= 7);
+  }
+
+  void dockHostDispatchesReparentToNestedViews() {
+    class FakeNestedView final : public QWidget, public paleo::workspace::IPaleoView {
+    public:
+      explicit FakeNestedView(QWidget *parent = nullptr) : QWidget(parent) {}
+      QString viewInstanceId() const override { return QStringLiteral("nested:1"); }
+      QString viewTypeId() const override { return QStringLiteral("nested"); }
+      QWidget *widget() const override { return const_cast<FakeNestedView *>(this); }
+      paleo::workspace::DataItemRef primaryItem() const override { return {}; }
+      QList<paleo::workspace::DataItemRef> boundItems() const override { return {}; }
+      paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &) override {
+        return paleo::VoidResult::ok({});
+      }
+      QString title() const override { return QStringLiteral("Nested"); }
+      void prepareForReparent(bool toFloating) override {
+        ++prepareCount;
+        lastBeforeFloating = toFloating;
+      }
+      void finishReparent(bool) override { ++finishCount; }
+      int prepareCount = 0;
+      int finishCount = 0;
+      bool lastBeforeFloating = false;
+    };
+
+    QMainWindow win;
+    DockHost host(&win);
+    win.setCentralWidget(&host);
+    win.resize(900, 600);
+    win.show();
+
+    // 模拟 CompositeViewTab：DockHost 的直接内容是容器，真正的视图是其子控件。
+    auto *container = new QWidget();
+    auto *lay = new QVBoxLayout(container);
+    auto *nested = new FakeNestedView(container);
+    auto *deeper = new QWidget(container);
+    auto *deepLay = new QVBoxLayout(deeper);
+    auto *nested2 = new FakeNestedView(deeper);
+    deepLay->addWidget(nested2);
+    lay->addWidget(nested);
+    lay->addWidget(deeper);
+    QVERIFY(host.addView(QStringLiteral("doc"), QStringLiteral("Doc"), container));
+    QVERIFY(host.addView(QStringLiteral("other"), QStringLiteral("Other"), new QLabel(QStringLiteral("Other"))));
+
+    QVERIFY(host.floatView(QStringLiteral("doc")));
+    QCOMPARE(nested->prepareCount, 1);
+    QCOMPARE(nested->finishCount, 1);
+    QCOMPARE(nested2->prepareCount, 1);
+    QCOMPARE(nested2->finishCount, 1);
+    QVERIFY(nested->lastBeforeFloating);
+
+    QVERIFY(host.dockViewToCenter(QStringLiteral("doc")));
+    QCOMPARE(nested->prepareCount, 2);
+    QCOMPARE(nested->finishCount, 2);
+    QCOMPARE(nested2->prepareCount, 2);
+    QCOMPARE(nested2->finishCount, 2);
+    QVERIFY(!nested->lastBeforeFloating);
   }
 
   void tabDragDropSplitsAndFloats() {

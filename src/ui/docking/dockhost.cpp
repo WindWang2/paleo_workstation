@@ -3,16 +3,15 @@
 #include "ui/docking/shellwidgetregistry.h"
 #include "ui/host/ipaleoview.h"
 #include "ui/paleotheme.h"
-
 #include <DockAreaWidget.h>
 #include <DockManager.h>
 #include <DockWidget.h>
 #include <DockWidgetTab.h>
 #include <FloatingDockContainer.h>
-
 #include <QEvent>
 #include <QGuiApplication>
 #include <QHash>
+#include <QMouseEvent>
 #include <QMenu>
 #include <QPointer>
 #include <QScreen>
@@ -22,15 +21,12 @@
 #include <QVBoxLayout>
 #include <QXmlStreamReader>
 #include <QXmlStreamWriter>
-
 #include <algorithm>
 #include <mutex>
 #include <numeric>
 #include <utility>
-
 namespace paleo::docking {
 namespace {
-
 void configureAdsFlagsOnce() {
   static std::once_flag once;
   std::call_once(once, [] {
@@ -44,44 +40,33 @@ void configureAdsFlagsOnce() {
     ads::CDockManager::setConfigFlag(ads::CDockManager::EqualSplitOnInsertion, true);
     ads::CDockManager::setConfigFlag(ads::CDockManager::FloatingContainerHasWidgetTitle, true);
     ads::CDockManager::setConfigFlag(ads::CDockManager::FloatingContainerForceNativeTitleBar, true);
-    ads::CDockManager::setConfigFlag(ads::CDockManager::OpaqueSplitterResize, true);
-    ads::CDockManager::setAutoHideConfigFlags({});
+    ads::CDockManager::setConfigFlag(ads::CDockManager::OpaqueSplitterResize, true); ads::CDockManager::setAutoHideConfigFlags({});
   });
 }
-
 ads::DockWidgetArea sideToArea(DockSide side) {
   switch (side) {
-  case DockSide::Left: return ads::LeftDockWidgetArea;
-  case DockSide::Right: return ads::RightDockWidgetArea;
-  case DockSide::Top: return ads::TopDockWidgetArea;
-  case DockSide::Bottom: return ads::BottomDockWidgetArea;
+  case DockSide::Left: return ads::LeftDockWidgetArea; case DockSide::Right: return ads::RightDockWidgetArea;
+  case DockSide::Top: return ads::TopDockWidgetArea; case DockSide::Bottom: return ads::BottomDockWidgetArea;
   case DockSide::Center: return ads::CenterDockWidgetArea;
   }
   return ads::CenterDockWidgetArea;
 }
-
 void applySideExtent(ads::CDockWidget *dock, int extent) {
-  auto *area = (dock && extent > 0) ? dock->dockAreaWidget() : nullptr;
-  if (!area) return;
-  QWidget *p = area->parentWidget();
-  while (p && !qobject_cast<QSplitter *>(p)) p = p->parentWidget();
-  auto *sp = qobject_cast<QSplitter *>(p);
-  if (!sp) return;
-  const int idx = sp->indexOf(area);
-  auto sizes = sp->sizes();
+  auto *area = (dock && extent > 0) ? dock->dockAreaWidget() : nullptr; if (!area) return;
+  QWidget *p = area->parentWidget(); while (p && !qobject_cast<QSplitter *>(p)) p = p->parentWidget();
+  auto *sp = qobject_cast<QSplitter *>(p); if (!sp) return;
+  const int idx = sp->indexOf(area); auto sizes = sp->sizes();
   if (idx < 0 || idx >= sizes.size()) return;
   const int total = std::accumulate(sizes.begin(), sizes.end(), 0);
   if (total <= extent) return;
   const int before = sizes[idx];
-  sizes[idx] = extent;
-  int biggest = -1;
+  sizes[idx] = extent; int biggest = -1;
   for (int i = 0; i < sizes.size(); ++i) {
     if (i != idx && (biggest < 0 || sizes[i] > sizes[biggest])) biggest = i;
   }
   if (biggest >= 0) sizes[biggest] = std::max(60, sizes[biggest] + before - extent);
   sp->setSizes(sizes);
 }
-
 QSplitter *findCommonSplitter(QWidget *a, QWidget *b, QWidget *stopAt) {
   if (!a || !b) return nullptr;
   for (QWidget *pa = a->parentWidget(); pa && pa != stopAt; pa = pa->parentWidget()) {
@@ -89,14 +74,12 @@ QSplitter *findCommonSplitter(QWidget *a, QWidget *b, QWidget *stopAt) {
   }
   return nullptr;
 }
-
 QWidget *directChildInSplitter(QSplitter *sp, QWidget *descendant) {
   for (QWidget *w = descendant; w && w != sp; w = w->parentWidget()) {
     if (w->parentWidget() == sp) return w;
   }
   return nullptr;
 }
-
 void clampFloatingToScreens(ads::CFloatingDockContainer *fc) {
   if (!fc) return;
   const QList<QScreen *> screens = QGuiApplication::screens();
@@ -119,7 +102,6 @@ void clampFloatingToScreens(ads::CFloatingDockContainer *fc) {
   const int y = std::clamp(fc->y(), avail.top(), std::max(avail.top(), avail.bottom() - sz.height() + 1));
   fc->move(x, y);
 }
-
 bool isValidAdsLayoutPayload(const QByteArray &state) {
   if (state.isEmpty()) return false;
   const QByteArray xml = state.startsWith("<?xml") ? state : qUncompress(state);
@@ -136,7 +118,16 @@ bool isValidAdsLayoutPayload(const QByteArray &state) {
   }
   return sawRoot && !reader.hasError();
 }
-
+QList<paleo::workspace::IPaleoView *> paleoViewsIn(QWidget *content) {
+  QList<paleo::workspace::IPaleoView *> out;
+  if (!content) return out;
+  if (auto *self = dynamic_cast<paleo::workspace::IPaleoView *>(content)) out.append(self);
+  const auto children = content->findChildren<QWidget *>();
+  for (QWidget *child : children) {
+    if (auto *pv = dynamic_cast<paleo::workspace::IPaleoView *>(child); pv && !out.contains(pv)) out.append(pv);
+  }
+  return out;
+}
 QString mapLegacyDockName(const QString &name, const QSet<QString> &knownIds) {
   if (knownIds.contains(name)) return name;
   static const QHash<QString, QString> kLegacyAliases = {
@@ -157,7 +148,6 @@ QString mapLegacyDockName(const QString &name, const QSet<QString> &knownIds) {
   }
   return knownIds.contains(target) ? target : QString();
 }
-
 QByteArray sanitizeLegacyAdsLayout(const QByteArray &state, const QSet<QString> &knownIds) {
   // ADS 默认以 qCompress 压缩保存布局（非 "<?xml" 开头）；先解压再清洗，改写后按原格式压回。
   const bool compressed = !state.startsWith("<?xml");
@@ -169,7 +159,6 @@ QByteArray sanitizeLegacyAdsLayout(const QByteArray &state, const QSet<QString> 
   QSet<QString> emittedWidgets;
   bool sawRoot = false;
   bool modified = false;
-
   while (!reader.atEnd()) {
     const auto token = reader.readNext();
     if (reader.hasError()) return state;
@@ -250,9 +239,7 @@ QByteArray sanitizeLegacyAdsLayout(const QByteArray &state, const QSet<QString> 
   if (!(sawRoot && modified)) return state;
   return compressed ? qCompress(out, 9) : out;
 }
-
 } // namespace
-
 struct DockHost::Impl {
   struct Entry {
     QString id;
@@ -263,9 +250,7 @@ struct DockHost::Impl {
     bool origClosable = true;
     bool pinned = false;
   };
-
   explicit Impl(DockHost *owner) : host(owner) {}
-
   DockHost *host = nullptr;
   ads::CDockManager *mgr = nullptr;
   QPointer<ads::CDockAreaWidget> centerArea;
@@ -276,6 +261,8 @@ struct DockHost::Impl {
   std::function<void(const QString &id, bool toFloating)> beforeReparent;
   std::function<void(const QString &id, bool isFloating)> afterReparent;
   QSet<QString> reparentGuarded;
+  QSet<QString> reparentPending;  // 交互拖拽/外部重排：before 已派发、after 尚未派发
+  QHash<QObject *, QPoint> tabPressPos;
   bool groupMaximized = false;
   QString maximizedId;
   QByteArray preMaximizeLayout;
@@ -283,37 +270,37 @@ struct DockHost::Impl {
   QStringList hiddenPanelsDuringMax;
   bool hideSingleTitleBar = false;
   bool destroying = false;
-
   void clearMaximizeState() {
     if (!groupMaximized) return;
+    const QStringList restoreViews = hiddenViewsDuringMax;
+    const QStringList restorePanels = hiddenPanelsDuringMax;
     groupMaximized = false;
     maximizedId.clear();
     preMaximizeLayout.clear();
     hiddenViewsDuringMax.clear();
     hiddenPanelsDuringMax.clear();
+    if (!destroying) {
+      for (const QString &vid : restoreViews)
+        if (const auto vit = views.constFind(vid); vit != views.cend() && vit->dock && vit->dock->isClosed()) vit->dock->toggleView(true);
+      for (const QString &pid : restorePanels)
+        if (const auto pit = panels.constFind(pid); pit != panels.cend() && pit->dock && pit->dock->isClosed()) pit->dock->toggleView(true);
+    }
     host->notifyGroupMaximizedChanged(false, {});
   }
-
   void notifyBeforeReparent(const QString &id, bool toFloating) {
     if (destroying) return;
-    if (const auto it = views.constFind(id); it != views.cend() && it->content) {
-      if (auto *pv = dynamic_cast<paleo::workspace::IPaleoView *>(it->content.data()))
-        pv->prepareForReparent(toFloating);
-    }
+    if (const auto it = views.constFind(id); it != views.cend())
+      for (auto *pv : paleoViewsIn(it->content.data())) pv->prepareForReparent(toFloating);
     if (beforeReparent) beforeReparent(id, toFloating);
     host->notifyViewAboutToReparent(id, toFloating);
   }
-
   void notifyAfterReparent(const QString &id, bool isFloating) {
     if (destroying) return;
-    if (const auto it = views.constFind(id); it != views.cend() && it->content) {
-      if (auto *pv = dynamic_cast<paleo::workspace::IPaleoView *>(it->content.data()))
-        pv->finishReparent(isFloating);
-    }
+    if (const auto it = views.constFind(id); it != views.cend())
+      for (auto *pv : paleoViewsIn(it->content.data())) pv->finishReparent(isFloating);
     if (afterReparent) afterReparent(id, isFloating);
     host->notifyViewReparented(id, isFloating);
   }
-
   void syncRegistry(ShellWidgetRegistry *reg, bool attach) {
     if (!reg) return;
     auto toggleContainer = [reg, attach](QWidget *c) {
@@ -336,7 +323,6 @@ struct DockHost::Impl {
     toggleEntries(views);
     toggleEntries(panels);
   }
-
   void applyChromeFlags() {
     for (const auto &entry : std::as_const(panels)) {
       if (auto *area = entry.dock ? entry.dock->dockAreaWidget() : nullptr) {
@@ -349,7 +335,6 @@ struct DockHost::Impl {
         area->setDockAreaFlag(ads::CDockAreaWidget::HideSingleWidgetTitleBar, hideSingleTitleBar);
     }
   }
-
   void refreshCenterArea() {
     centerArea = nullptr;
     for (auto it = views.cbegin(); it != views.cend(); ++it) {
@@ -359,11 +344,9 @@ struct DockHost::Impl {
       }
     }
   }
-
   void bindFloatingContainer(ads::CFloatingDockContainer *fc) {
     if (fc && registry) registry->registerSessionContainer(fc);
   }
-
   QString idForDock(const ads::CDockWidget *dw) const {
     if (!dw) return {};
     for (auto it = views.cbegin(); it != views.cend(); ++it) {
@@ -371,7 +354,6 @@ struct DockHost::Impl {
     }
     return {};
   }
-
   ads::CDockWidget *createDockWidget(const QString &prefix, const QString &id,
                                      const QString &title, QWidget *content,
                                      bool closable, bool floatable, bool movable, bool isPanel) {
@@ -385,7 +367,6 @@ struct DockHost::Impl {
     dw->setWidget(content, ads::CDockWidget::ForceNoScrollArea);
     return dw;
   }
-
   bool tryCloseView(const QString &id) {
     const auto it = views.constFind(id);
     if (it == views.cend() || !it->dock || it->dock->isClosed() || it->pinned) return false;
@@ -396,7 +377,6 @@ struct DockHost::Impl {
       after->dock->toggleView(false);
     return true;
   }
-
   void connectViewSignals(const QString &id, ads::CDockWidget *dw) {
     QObject::connect(dw, &ads::CDockWidget::closeRequested, host, [this, id] {
       if (!destroying) tryCloseView(id);
@@ -407,10 +387,13 @@ struct DockHost::Impl {
     QObject::connect(dw, &ads::CDockWidget::visibilityChanged, host, [this, id](bool vis) {
       if (!destroying) host->notifyViewVisibilityChanged(id, vis);
     });
+    dw->installEventFilter(host);
+    if (dw->dockAreaWidget()) dw->dockAreaWidget()->installEventFilter(host);
+    if (dw->widget()) dw->widget()->installEventFilter(host);
     QObject::connect(dw, &ads::CDockWidget::topLevelChanged, host, [this, id](bool floating) {
       if (destroying) return;
       const bool external = !reparentGuarded.contains(id);
-      if (external) notifyBeforeReparent(id, floating);
+      if (external && !reparentPending.contains(id)) notifyBeforeReparent(id, floating);
       if (floating) {
         if (const auto it = views.constFind(id); it != views.cend() && it->dock)
           bindFloatingContainer(it->dock->floatingDockContainer());
@@ -418,10 +401,12 @@ struct DockHost::Impl {
       refreshCenterArea();
       applyChromeFlags();
       if (external) notifyAfterReparent(id, floating);
+      reparentPending.remove(id);
       host->notifyViewFloatingChanged(id, floating);
     });
     if (auto *tab = dw->tabWidget()) {
       tab->setContextMenuPolicy(Qt::CustomContextMenu);
+      tab->installEventFilter(host);
       QObject::connect(tab, &QWidget::customContextMenuRequested, host,
                        [this, id, safeTab = QPointer<ads::CDockWidgetTab>(tab)](const QPoint &pos) {
                          if (destroying || !safeTab) return;
@@ -436,7 +421,6 @@ struct DockHost::Impl {
                        });
     }
   }
-
   ads::CDockWidget *registerNewView(const QString &id, const QString &title, QWidget *content,
                                     const QIcon &icon, bool closable, bool owned,
                                     bool floatable, bool movable) {
@@ -451,21 +435,17 @@ struct DockHost::Impl {
     return dw;
   }
 };
-
 DockHost::DockHost(QWidget *parent)
     : QWidget(parent), d(std::make_unique<Impl>(this)) {
   configureAdsFlagsOnce();
   setObjectName(QStringLiteral("workbenchDockHost"));
-
   auto *lay = new QVBoxLayout(this);
   lay->setContentsMargins(0, 0, 0, 0);
   lay->setSpacing(0);
-
   d->mgr = new ads::CDockManager(this);
   d->mgr->setObjectName(QStringLiteral("adsDockManager"));
   PaleoTheme::applyDockingStyleSheet(d->mgr);
   lay->addWidget(d->mgr, 1);
-
   connect(d->mgr, &ads::CDockManager::focusedDockWidgetChanged, this,
           [this](ads::CDockWidget *, ads::CDockWidget *now) {
             if (d->destroying) return;
@@ -475,7 +455,6 @@ DockHost::DockHost(QWidget *parent)
   connect(d->mgr, &ads::CDockManager::floatingWidgetCreated, this,
           [this](ads::CFloatingDockContainer *fc) { d->bindFloatingContainer(fc); });
 }
-
 DockHost::~DockHost() {
   d->destroying = true;
   if (d->registry) {
@@ -489,35 +468,27 @@ DockHost::~DockHost() {
   d->views.clear();
   d->panels.clear();
 }
-
 void DockHost::applyTheme() { PaleoTheme::applyDockingStyleSheet(d->mgr); }
-
 void DockHost::setWidgetRegistry(ShellWidgetRegistry *registry) {
   if (d->registry == registry) return;
   d->syncRegistry(d->registry.data(), false);
   d->registry = registry;
   d->syncRegistry(d->registry.data(), true);
 }
-
 ShellWidgetRegistry *DockHost::widgetRegistry() const { return d->registry.data(); }
-
 void DockHost::setSingleWidgetTitleBarHidden(bool hidden) {
   d->hideSingleTitleBar = hidden;
   d->applyChromeFlags();
 }
-
 bool DockHost::isSingleWidgetTitleBarHidden() const { return d->hideSingleTitleBar; }
-
 void DockHost::setCloseVeto(std::function<bool(const QString &id)> mayClose) {
   d->mayClose = std::move(mayClose);
 }
-
 void DockHost::setReparentHooks(std::function<void(const QString &id, bool toFloating)> beforeHook,
                                 std::function<void(const QString &id, bool isFloating)> afterHook) {
   d->beforeReparent = std::move(beforeHook);
   d->afterReparent = std::move(afterHook);
 }
-
 bool DockHost::addView(const QString &id, const QString &title, QWidget *content,
                        const QIcon &icon, bool closable, bool owned, bool floatable, bool movable) {
   if (id.isEmpty() || !content) return false;
@@ -528,7 +499,6 @@ bool DockHost::addView(const QString &id, const QString &title, QWidget *content
   d->applyChromeFlags();
   return true;
 }
-
 bool DockHost::splitView(const QString &id, const QString &referenceId, DockSide side) {
   const auto it = d->views.constFind(id);
   const auto refIt = d->views.constFind(referenceId);
@@ -541,7 +511,6 @@ bool DockHost::splitView(const QString &id, const QString &referenceId, DockSide
   d->applyChromeFlags();
   return true;
 }
-
 bool DockHost::splitNewView(const QString &id, const QString &title, QWidget *content,
                             const QString &referenceId, DockSide side, const QIcon &icon,
                             bool closable, bool owned) {
@@ -556,7 +525,6 @@ bool DockHost::splitNewView(const QString &id, const QString &title, QWidget *co
   d->applyChromeFlags();
   return true;
 }
-
 bool DockHost::setSplitRatio(const QString &firstId, const QString &secondId, double ratio) {
   const auto itA = d->views.constFind(firstId);
   const auto itB = d->views.constFind(secondId);
@@ -581,7 +549,6 @@ bool DockHost::setSplitRatio(const QString &firstId, const QString &secondId, do
   sp->setSizes(sizes);
   return true;
 }
-
 bool DockHost::setViewPinned(const QString &id, bool pinned) {
   const auto it = d->views.find(id);
   if (it == d->views.end() || !it->dock) return false;
@@ -609,12 +576,10 @@ bool DockHost::setViewPinned(const QString &id, bool pinned) {
   emit viewPinnedChanged(id, pinned);
   return true;
 }
-
 bool DockHost::isViewPinned(const QString &id) const {
   const auto it = d->views.constFind(id);
   return it != d->views.cend() && it->pinned;
 }
-
 int DockHost::closeOtherViewsInGroup(const QString &keepId) {
   const auto it = d->views.constFind(keepId);
   auto *area = (it != d->views.cend() && it->dock) ? it->dock->dockAreaWidget() : nullptr;
@@ -630,7 +595,6 @@ int DockHost::closeOtherViewsInGroup(const QString &keepId) {
   }
   return closed;
 }
-
 int DockHost::closeViewsToRightInGroup(const QString &anchorId) {
   const auto it = d->views.constFind(anchorId);
   auto *area = (it != d->views.cend() && it->dock) ? it->dock->dockAreaWidget() : nullptr;
@@ -649,7 +613,6 @@ int DockHost::closeViewsToRightInGroup(const QString &anchorId) {
   }
   return closed;
 }
-
 bool DockHost::toggleMaximizeGroup(const QString &viewId) {
   if (d->groupMaximized) {
     const QByteArray saved = d->preMaximizeLayout;
@@ -693,10 +656,8 @@ bool DockHost::toggleMaximizeGroup(const QString &viewId) {
   emit groupMaximizedChanged(true, viewId);
   return true;
 }
-
 bool DockHost::isGroupMaximized() const { return d->groupMaximized; }
 QString DockHost::maximizedViewId() const { return d->maximizedId; }
-
 QMenu *DockHost::buildTabContextMenu(const QString &id, QWidget *parent) {
   const auto it = d->views.constFind(id);
   if (it == d->views.cend() || !it->dock) return nullptr;
@@ -704,11 +665,9 @@ QMenu *DockHost::buildTabContextMenu(const QString &id, QWidget *parent) {
   const bool pinned = it->pinned;
   const bool floating = it->dock->isFloating();
   const bool closable = !pinned && it->dock->features().testFlag(ads::CDockWidget::DockWidgetClosable);
-
   menu->addAction(pinned ? tr("取消固定") : tr("锁定"), this,
                   [this, id, pinned] { setViewPinned(id, !pinned); });
   menu->addSeparator();
-
   auto *area = it->dock->dockAreaWidget();
   QString peerId;
   if (area) {
@@ -726,7 +685,6 @@ QMenu *DockHost::buildTabContextMenu(const QString &id, QWidget *parent) {
   });
   splitDownAct->setEnabled(!peerId.isEmpty());
   menu->addSeparator();
-
   auto *closeOthersAct = menu->addAction(tr("关其他"), this, [this, id] { closeOtherViewsInGroup(id); });
   closeOthersAct->setEnabled(!peerId.isEmpty());
   const QString closeRightLabel = tr("关闭") + tr("右侧");
@@ -736,7 +694,6 @@ QMenu *DockHost::buildTabContextMenu(const QString &id, QWidget *parent) {
   auto *closeAct = menu->addAction(tr("关闭标签"), this, [this, id] { d->tryCloseView(id); });
   closeAct->setEnabled(closable);
   menu->addSeparator();
-
   menu->addAction(floating ? tr("停回标签栏") : tr("移至独立窗口"), this, [this, id, floating] {
     if (floating) dockViewToCenter(id);
     else floatView(id);
@@ -745,7 +702,6 @@ QMenu *DockHost::buildTabContextMenu(const QString &id, QWidget *parent) {
                   [this, id] { toggleMaximizeGroup(id); });
   return menu;
 }
-
 bool DockHost::activateView(const QString &id) {
   const auto it = d->views.constFind(id);
   if (it == d->views.cend() || !it->dock) return false;
@@ -760,7 +716,6 @@ bool DockHost::activateView(const QString &id) {
   }
   return true;
 }
-
 bool DockHost::floatView(const QString &id, const QRect &globalGeometry) {
   const auto it = d->views.constFind(id);
   if (it == d->views.cend() || !it->dock) return false;
@@ -777,6 +732,7 @@ bool DockHost::floatView(const QString &id, const QRect &globalGeometry) {
     if (globalGeometry.isValid()) {
       fc->move(globalGeometry.topLeft());
       fc->resize(globalGeometry.size());
+      clampFloatingToScreens(fc);
     }
     fc->show();
     fc->raise();
@@ -786,7 +742,6 @@ bool DockHost::floatView(const QString &id, const QRect &globalGeometry) {
   if (!wasFloating) d->notifyAfterReparent(id, true);
   return true;
 }
-
 bool DockHost::dockViewToCenter(const QString &id) {
   const auto it = d->views.constFind(id);
   if (it == d->views.cend() || !it->dock) return false;
@@ -803,7 +758,6 @@ bool DockHost::dockViewToCenter(const QString &id) {
   if (wasFloating) d->notifyAfterReparent(id, false);
   return true;
 }
-
 bool DockHost::removeView(const QString &id, QWidget **outContent) {
   const auto it = d->views.find(id);
   if (it == d->views.end()) return false;
@@ -828,7 +782,6 @@ bool DockHost::removeView(const QString &id, QWidget **outContent) {
   else if (entry.owned && taken) taken->deleteLater();
   return true;
 }
-
 void DockHost::clearViewsWithoutDeleting() {
   d->clearMaximizeState();
   const QStringList ids = d->views.keys();
@@ -846,7 +799,6 @@ void DockHost::clearViewsWithoutDeleting() {
   }
   d->centerArea = nullptr;
 }
-
 bool DockHost::setViewTitle(const QString &id, const QString &title, const QString &toolTip) {
   const auto it = d->views.constFind(id);
   if (it == d->views.cend() || !it->dock) return false;
@@ -854,7 +806,6 @@ bool DockHost::setViewTitle(const QString &id, const QString &title, const QStri
   if (!toolTip.isEmpty()) it->dock->setToolTip(toolTip);
   return true;
 }
-
 bool DockHost::addPanel(const QString &id, const QString &title, QWidget *content,
                         DockSide side, int initialExtent) {
   if (id.isEmpty() || !content) return false;
@@ -872,7 +823,6 @@ bool DockHost::addPanel(const QString &id, const QString &title, QWidget *conten
   }
   return true;
 }
-
 bool DockHost::setPanelVisible(const QString &id, bool visible) {
   const auto it = d->panels.constFind(id);
   if (it == d->panels.cend() || !it->dock) return false;
@@ -880,21 +830,17 @@ bool DockHost::setPanelVisible(const QString &id, bool visible) {
   d->applyChromeFlags();
   return true;
 }
-
 bool DockHost::isPanelVisible(const QString &id) const {
   const auto it = d->panels.constFind(id);
   return it != d->panels.cend() && it->dock && !it->dock->isClosed();
 }
-
 bool DockHost::hasView(const QString &id) const { return d->views.contains(id); }
 QStringList DockHost::viewIds() const { return d->views.keys(); }
 QString DockHost::focusedViewId() const { return d->idForDock(d->mgr->focusedDockWidget()); }
-
 QWidget *DockHost::viewContent(const QString &id) const {
   const auto it = d->views.constFind(id);
   return it != d->views.cend() ? it->content.data() : nullptr;
 }
-
 DockViewState DockHost::viewState(const QString &id) const {
   DockViewState st;
   const auto it = d->views.constFind(id);
@@ -910,7 +856,6 @@ DockViewState DockHost::viewState(const QString &id) const {
   st.visible = st.open && st.currentInArea && dw->isVisible() && contentVisible;
   return st;
 }
-
 QString DockHost::viewIdForWidget(const QWidget *widget) const {
   if (!widget) return {};
   for (auto it = d->views.cbegin(); it != d->views.cend(); ++it) {
@@ -919,7 +864,6 @@ QString DockHost::viewIdForWidget(const QWidget *widget) const {
   }
   return {};
 }
-
 bool DockHost::ownsWidget(const QWidget *widget) const {
   if (!widget) return false;
   if (this == widget || this->isAncestorOf(widget)) return true;
@@ -934,9 +878,7 @@ bool DockHost::ownsWidget(const QWidget *widget) const {
   }
   return false;
 }
-
 QByteArray DockHost::saveLayout() const { return d->mgr->saveState(kLayoutFormatVersion); }
-
 bool DockHost::restoreLayout(const QByteArray &state) {
   if (!isValidAdsLayoutPayload(state)) return false;
   d->clearMaximizeState();
@@ -958,7 +900,6 @@ bool DockHost::restoreLayout(const QByteArray &state) {
   }
   return ok;
 }
-
 void DockHost::resetLayoutToTabs() {
   d->clearMaximizeState();
   d->centerArea = nullptr;
@@ -971,12 +912,83 @@ void DockHost::resetLayoutToTabs() {
   }
   d->applyChromeFlags();
 }
-
+bool DockHost::eventFilter(QObject *watched, QEvent *event) {
+  if (!event || d->destroying) return QWidget::eventFilter(watched, event);
+  const auto type = event->type();
+  auto viewIdOf = [this](QObject *obj) -> QString {
+    for (auto it = d->views.cbegin(); it != d->views.cend(); ++it) {
+      ads::CDockWidget *dw = it->dock.data();
+      if (!dw) continue;
+      if (dw == obj || dw->widget() == obj || dw->tabWidget() == obj || dw->dockAreaWidget() == obj) return it.key();
+    }
+    return {};
+  };
+  auto beginInteractive = [this](const QString &id, bool toFloating) {
+    if (id.isEmpty() || d->reparentGuarded.contains(id) || d->reparentPending.contains(id)) return;
+    d->reparentPending.insert(id);
+    d->notifyBeforeReparent(id, toFloating);
+  };
+  auto scheduleFinish = [this](const QString &id) {
+    if (id.isEmpty() || !d->reparentPending.contains(id)) return;
+    QTimer::singleShot(0, this, [this, id] {
+      if (d->destroying || !d->reparentPending.contains(id) || d->reparentGuarded.contains(id)) return;
+      const auto it = d->views.constFind(id);
+      const bool floating = it != d->views.cend() && it->dock && it->dock->isFloating();
+      d->reparentPending.remove(id);
+      d->notifyAfterReparent(id, floating);
+    });
+  };
+  if (type == QEvent::MouseButtonPress || type == QEvent::MouseMove) {
+    auto *tab = qobject_cast<ads::CDockWidgetTab *>(watched);
+    if (tab) {
+      if (type == QEvent::MouseButtonPress) {
+        d->tabPressPos.insert(tab, static_cast<QMouseEvent *>(event)->globalPosition().toPoint());
+      } else if (auto *me = static_cast<QMouseEvent *>(event); (me->buttons() & Qt::LeftButton) && d->tabPressPos.contains(tab)) {
+        const QPoint start = d->tabPressPos.value(tab);
+        const QPoint now = me->globalPosition().toPoint();
+        const QPoint mapped = tab->mapToParent(me->position().toPoint());
+        const bool outsideBar = tab->parentWidget() && (mapped.x() < 0 || mapped.x() > tab->parentWidget()->rect().right());
+        if (qAbs(now.y() - start.y()) >= ads::CDockManager::startDragDistance() || outsideBar) {
+          const QString id = viewIdOf(tab);
+          const auto it = d->views.constFind(id);
+          if (it != d->views.cend() && it->dock && it->dock->features().testFlag(ads::CDockWidget::DockWidgetFloatable))
+            beginInteractive(id, !it->dock->isFloating());
+        }
+      }
+    }
+  } else if (type == QEvent::MouseButtonRelease) {
+    if (auto *tab = qobject_cast<ads::CDockWidgetTab *>(watched)) {
+      d->tabPressPos.remove(tab);
+      scheduleFinish(viewIdOf(tab));
+    }
+  } else if (type == QEvent::ParentAboutToChange) {
+    if (auto *dw = qobject_cast<ads::CDockWidget *>(watched)) {
+      auto *area = dw->dockAreaWidget();
+      const bool tabShuffle = area && area->currentDockWidget() == dw && dw->parentWidget() == area;
+      const bool inactiveTabShown = dw->parentWidget() == nullptr; const bool initialInsert = dw->parentWidget() == d->mgr;
+      if (inactiveTabShown || initialInsert) return QWidget::eventFilter(watched, event);
+      if (!tabShuffle) beginInteractive(d->idForDock(dw), !dw->isFloating());
+    } else if (auto *area = qobject_cast<ads::CDockAreaWidget *>(watched)) {
+      for (ads::CDockWidget *dw : area->dockWidgets()) beginInteractive(d->idForDock(dw), !dw->isFloating());
+    } else if (auto *w = qobject_cast<QWidget *>(watched)) {
+      beginInteractive(viewIdForWidget(w), false);
+    }
+  } else if (type == QEvent::ParentChange) {
+    if (auto *dw = qobject_cast<ads::CDockWidget *>(watched)) {
+      if (auto *area = dw->dockAreaWidget()) area->installEventFilter(this);
+      scheduleFinish(d->idForDock(dw));
+    } else if (auto *area = qobject_cast<ads::CDockAreaWidget *>(watched)) {
+      for (ads::CDockWidget *dw : area->dockWidgets()) scheduleFinish(d->idForDock(dw));
+    } else if (auto *w = qobject_cast<QWidget *>(watched)) {
+      scheduleFinish(viewIdForWidget(w));
+    }
+  }
+  return QWidget::eventFilter(watched, event);
+}
 void DockHost::changeEvent(QEvent *event) {
   QWidget::changeEvent(event);
   if (event && event->type() == QEvent::ApplicationPaletteChange) applyTheme();
 }
-
 void DockHost::notifyViewCloseRequested(const QString &id) { emit viewCloseRequested(id); }
 void DockHost::notifyViewClosed(const QString &id) { emit viewClosed(id); }
 void DockHost::notifyViewVisibilityChanged(const QString &id, bool visible) { emit viewVisibilityChanged(id, visible); }
@@ -985,5 +997,4 @@ void DockHost::notifyGroupMaximizedChanged(bool maximized, const QString &viewId
 void DockHost::notifyViewAboutToReparent(const QString &id, bool toFloating) { emit viewAboutToReparent(id, toFloating); }
 void DockHost::notifyViewReparented(const QString &id, bool isFloating) { emit viewReparented(id, isFloating); }
 void DockHost::notifyTabContextMenuRequested(const QString &id, const QPoint &globalPos) { emit tabContextMenuRequested(id, globalPos); }
-
 } // namespace paleo::docking

@@ -570,6 +570,7 @@ void ProjectStatisticsPage::rebuildAssetsSection() {
     btn->setObjectName(QStringLiteral("dashboardRecentAsset_%1").arg(ra.assetId));
     btn->setIcon(dashboardIcon(DashboardIconKind::Document, 14, t.primary));
     btn->setIconSize(QSize(14, 14));
+    btn->setEnabled(bool(m_host.onOpenAsset));
     btn->setCursor(Qt::PointingHandCursor);
     btn->setToolTip(tr("点击打开该资料预览"));
     PaleoTheme::styleDashboardActionTile(btn);
@@ -586,17 +587,16 @@ void ProjectStatisticsPage::rebuildHealthSection() {
   const auto &s = m_snapshot;
   const auto &t = PaleoTheme::tokens();
 
-  const int issues = s.errorCount + s.unresolvedLinkCount + s.invalidRoleLinkCount;
-  if (s.errorCount > 0 || s.invalidRoleLinkCount > 0) {
-    m_healthBadge->setText(tr("需处理 (%1)").arg(issues));
+  if (s.errorCount > 0) {
+    m_healthBadge->setText(tr("存在错误 %1").arg(s.errorCount));
     PaleoTheme::setCapsuleKind(m_healthBadge, PaleoTheme::CapsuleKind::Error);
     if (m_healthIconBadge) m_healthIconBadge->setKindAndAccent(DashboardIconKind::ShieldError, t.error);
-  } else if (s.warningCount > 0 || s.unresolvedLinkCount > 0 || s.recoveredFromBackup) {
-    m_healthBadge->setText(tr("有提醒"));
+  } else if (!s.healthAlerts.isEmpty()) {
+    m_healthBadge->setText(tr("待关注 %1").arg(s.healthAlerts.size()));
     PaleoTheme::setCapsuleKind(m_healthBadge, PaleoTheme::CapsuleKind::Warning);
     if (m_healthIconBadge) m_healthIconBadge->setKindAndAccent(DashboardIconKind::ShieldWarn, t.warning);
   } else {
-    m_healthBadge->setText(tr("状态良好"));
+    m_healthBadge->setText(tr("状态正常"));
     PaleoTheme::setCapsuleKind(m_healthBadge, PaleoTheme::CapsuleKind::Success);
     if (m_healthIconBadge) m_healthIconBadge->setKindAndAccent(DashboardIconKind::ShieldOk, t.success);
   }
@@ -674,4 +674,18 @@ void ProjectStatisticsPage::rebuildWorkspaceSection() {
   if (auto *resetBtn = findChild<QPushButton *>(QStringLiteral("dashboardResetLayoutBtn"))) {
     resetBtn->setEnabled(bool(m_host.onResetLayout));
   }
+
+  // 同步快捷工作流按钮可用状态
+  const auto setEnabledIf = [&](const char *name, bool enabled) {
+    if (auto *btn = findChild<QPushButton *>(QString::fromLatin1(name))) btn->setEnabled(enabled);
+  };
+  setEnabledIf("dashboardQuickImport",
+               bool(m_host.onImportData) && s.project.projectOpen && !s.project.readOnly);
+  setEnabledIf("dashboardQuickMainMap",
+               bool(m_host.onOpenMainMap) && s.project.projectOpen);
+  setEnabledIf("dashboardQuickSurveyMap", s.catalogReady);
+  setEnabledIf("dashboardQuickDataGraph",
+               bool(m_host.onOpenDataGraph) && s.project.projectOpen);
+  setEnabledIf("dashboardQuickOpenProject", bool(m_host.onOpenProject));
+  setEnabledIf("dashboardQuickNewProject", bool(m_host.onNewProject));
 }

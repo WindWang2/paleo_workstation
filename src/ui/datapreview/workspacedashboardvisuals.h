@@ -97,7 +97,6 @@ protected:
 private:
   int m_completed = 0;
   int m_total = 0;
-  int m_horizonCount = 0;
 };
 
 // 单个层位的 5 环节可视化状态点阵芯片（实心绿勾 = 已有，柔和虚线圆角框 = 待补齐）。

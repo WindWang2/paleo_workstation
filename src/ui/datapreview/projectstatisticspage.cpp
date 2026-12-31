@@ -573,6 +573,16 @@ void ProjectStatisticsPage::updateButtonIcons() {
   setBtnIcon(QStringLiteral("dashboardQuickDataGraph"), DashboardIconKind::DataGraph, PaleoTheme::dashboardSeriesColor(2));
   setBtnIcon(QStringLiteral("dashboardQuickOpenProject"), DashboardIconKind::OpenProject, PaleoTheme::dashboardSeriesColor(4));
   setBtnIcon(QStringLiteral("dashboardQuickNewProject"), DashboardIconKind::NewProject, t.primary);
+
+  if (m_recentAssetsCard) {
+    const QIcon recentIcon = dashboardIcon(DashboardIconKind::Document, 14, t.primary);
+    const auto buttons = m_recentAssetsCard->findChildren<QPushButton *>();
+    for (auto *btn : buttons) {
+      if (btn->objectName().startsWith(QStringLiteral("dashboardRecentAsset_"))) {
+        btn->setIcon(recentIcon);
+      }
+    }
+  }
 }
 
 void ProjectStatisticsPage::requestAreaRanges() {

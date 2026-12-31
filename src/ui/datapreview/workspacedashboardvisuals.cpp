@@ -378,10 +378,9 @@ DashboardCompletionRingWidget::DashboardCompletionRingWidget(QWidget *parent)
 }
 
 void DashboardCompletionRingWidget::setProgress(int completedSlots, int totalSlots,
-                                                int horizonCount) {
+                                                int /*horizonCount*/) {
   m_completed = qMax(0, completedSlots);
   m_total = qMax(0, totalSlots);
-  m_horizonCount = qMax(0, horizonCount);
   update();
 }
 
@@ -639,12 +638,14 @@ void DashboardAssetChartWidget::paintEvent(QPaintEvent *) {
     const qreal barRad = track.height() * 0.5;
     p.drawRoundedRect(track, barRad, barRad);
 
-    // 彩色比例条
-    const qreal frac = static_cast<qreal>(item.count) / maxCount;
-    QRectF fill = track;
-    fill.setWidth(qMax<qreal>(10.0, barW * frac));
-    p.setBrush(c);
-    p.drawRoundedRect(fill, barRad, barRad);
+    // 彩色比例条；数量为 0 时不绘制，避免显示虚假数据
+    if (item.count > 0) {
+      const qreal frac = static_cast<qreal>(item.count) / maxCount;
+      QRectF fill = track;
+      fill.setWidth(qMax<qreal>(10.0, barW * frac));
+      p.setBrush(c);
+      p.drawRoundedRect(fill, barRad, barRad);
+    }
 
     // 右对齐等宽数量 + 占比
     p.setFont(numFont);

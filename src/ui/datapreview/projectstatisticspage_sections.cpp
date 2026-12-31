@@ -24,7 +24,7 @@ namespace {
 
 constexpr int kStageCount = 5;
 const std::array<const char *, kStageCount> kStageKeys = {
-    "well", "seismic", "single_factor", "composed", "output"};
+    "well", "seismic", "factor", "map", "output"};
 const std::array<const char *, kStageCount> kStageLabels = {
     "测井预测", "地震预测", "单因素图", "编图成果", "图件输出"};
 

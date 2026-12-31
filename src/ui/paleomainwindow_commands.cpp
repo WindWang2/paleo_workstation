@@ -24,7 +24,9 @@
 #include "ui/docking/shellwidgetregistry.h"
 #include "ui/edittools/editingtoolbar.h"
 #include "ui/paleoicons.h"
+#include "ui/workspace/compositeviewtab.h"
 #include "ui/workspace/openviewspanel.h"
+#include "ui/workspace/workspacelayoutpresets.h"
 #include "ui/workspace/viewoutlinehost.h"
 #include "ui/layers/layertreepanel.h"
 #include "ui/layers/layerpropertiesdialog.h"
@@ -61,6 +63,7 @@
 #include "paleofiledialog.h"
 #include <QFileInfo>
 #include <QMenu>
+#include <QSettings>
 #include <QPointer>
 #include <QScrollArea>
 #include <QStackedLayout>
@@ -756,6 +759,10 @@ void PaleoMainWindow::installWorkbenchShellChrome()
     PaleoTheme::styleSurfaceContainer(sb, PaleoTheme::SurfaceRole::SurfaceAlt, true);
   }
   {
+    QList<QPair<QString, QString>> wsPresets;
+    for (const auto &p : paleo::workspace::WorkspaceLayoutPresets::builtinPresets())
+      wsPresets.append({p.id, p.name});
+    m_impl->m_workbenchShell->titleBar()->setWorkspaceLayoutPresets(wsPresets);
     QList<QPair<QString, QString>> presets;
     for (const auto &p : paleo::workspace::WorkspaceSessionService::builtinPresets())
       presets.append({p.id, p.name});
@@ -814,12 +821,28 @@ void PaleoMainWindow::installWorkbenchShellChrome()
               }
             }
           });
+  connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::workspaceLayoutPresetRequested,
+          this, [this](const QString &presetId) { applyWorkspaceLayoutPreset(presetId); });
   connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::layoutPresetRequested,
           this, [this](const QString &presetId) { openCompositePreset(presetId); });
+  connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::expandCompositeRequested,
+          this, [this] { expandCurrentCompositeToNativeDock(); });
   connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::saveLayoutRequested,
           this, [this] { saveWindowState(); });
   connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::restoreLayoutRequested,
-          this, [this] { restoreWindowState(); });
+          this, [this] {
+            restoreWindowState();
+            if (m_impl->m_workspaceDocuments) {
+              QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
+              const QString path = m_impl->m_projectSvc ? m_impl->m_projectSvc->projectPath() : QString();
+              const QString projDl = (m_impl->m_projectSvc && m_impl->m_projectSvc->project())
+                  ? m_impl->m_projectSvc->project()->readEntry(QStringLiteral("paleo"), QStringLiteral("workspaceDockLayoutV2"))
+                  : QString();
+              m_impl->m_workspaceDocuments->restoreDockLayoutWithFallback(candidateDockLayouts(s, path, projDl));
+            }
+          });
+  connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::resetLayoutRequested,
+          this, [this] { resetWorkspaceLayout(); });
   connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::themeToggleRequested,
           this, [this] {
             setDarkThemeEnabled(PaleoTheme::currentTheme() != PaleoTheme::Theme::Dark);
@@ -902,4 +925,45 @@ void PaleoMainWindow::saveProjectDockLayout()
     m_impl->m_projectSvc->project()->removeEntry(QStringLiteral("paleo"), QStringLiteral("workspaceDockLayoutV2"));
   else
     m_impl->m_projectSvc->project()->writeEntry(QStringLiteral("paleo"), QStringLiteral("workspaceDockLayoutV2"), encoded);
+}
+
+namespace {
+paleo::workspace::WorkspaceLayoutPresets::ShellControls makeLayoutShellControls(
+    PaleoMainWindow *win, paleo::chrome::WorkbenchShell *shell)
+{
+  paleo::workspace::WorkspaceLayoutPresets::ShellControls ctl;
+  ctl.setSidebarVisible = [shell](bool v) { if (shell) shell->setSidebarVisible(v); };
+  ctl.setInspectorVisible = [shell](bool v) { if (shell) shell->setInspectorVisible(v); };
+  ctl.setBottomVisible = [shell](bool v) { if (shell) shell->setBottomVisible(v); };
+  ctl.ensureComposeSurface = [win] { if (win) win->showPage(QStringLiteral("compose")); };
+  ctl.ensureDataSurface = [win] { if (win) win->showPage(QStringLiteral("data")); };
+  return ctl;
+}
+} // namespace
+
+void PaleoMainWindow::applyWorkspaceLayoutPreset(const QString &presetId)
+{
+  if (!m_impl->m_workspaceDocuments) return;
+  const auto ctl = makeLayoutShellControls(this, m_impl->m_workbenchShell);
+  if (paleo::workspace::WorkspaceLayoutPresets::applyPreset(m_impl->m_workspaceDocuments, presetId, ctl))
+    syncWorkspaceContextBar();
+}
+
+void PaleoMainWindow::resetWorkspaceLayout()
+{
+  if (!m_impl->m_workspaceDocuments) return;
+  const auto ctl = makeLayoutShellControls(this, m_impl->m_workbenchShell);
+  if (paleo::workspace::WorkspaceLayoutPresets::resetDefaultLayout(m_impl->m_workspaceDocuments, ctl))
+    syncWorkspaceContextBar();
+}
+
+void PaleoMainWindow::expandCurrentCompositeToNativeDock()
+{
+  if (!m_impl->m_workspaceDocuments || !m_impl->m_workspaceDocuments->isNativeDockMode()) return;
+  const QString docId = m_impl->m_workspaceDocuments->currentDocumentId();
+  auto *comp = qobject_cast<CompositeViewTab *>(m_impl->m_workspaceDocuments->currentDocumentContent());
+  if (!comp) return;
+  const QStringList migrated = paleo::workspace::WorkspaceLayoutPresets::migrateCompositeTabToNativeDock(
+      comp, m_impl->m_workspaceDocuments, docId);
+  if (!migrated.isEmpty()) syncWorkspaceContextBar();
 }

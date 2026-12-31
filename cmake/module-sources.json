@@ -2152,6 +2152,8 @@
         "src/ui/workspace/workspacefloatingwindow.h",
         "src/ui/workspace/workspaceinspectorpanel.cpp",
         "src/ui/workspace/workspaceinspectorpanel.h",
+        "src/ui/workspace/workspacelayoutpresets.cpp",
+        "src/ui/workspace/workspacelayoutpresets.h",
         "src/ui/workspace/workspacestatusbar.cpp",
         "src/ui/workspace/workspacestatusbar.h",
         "src/ui/workspacedockdocuments.cpp",

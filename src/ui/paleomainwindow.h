@@ -205,6 +205,9 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
     void openAssetSplitRight(const QString &assetId);
     void openReferenceSplitPicker();
     void openCompositePreset(const QString &presetId);
+    void applyWorkspaceLayoutPreset(const QString &presetId);
+    void resetWorkspaceLayout();
+    void expandCurrentCompositeToNativeDock();
     void tearOffCurrentTab();
     void openWorkspaceInspector();
     PaleoUndoGroupRouter *undoRouter();

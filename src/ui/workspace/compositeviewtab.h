@@ -71,6 +71,16 @@ public:
   QWidget *paneContent(const QString &instanceId) const;
   QString paneTitle(const QString &instanceId) const;
 
+  struct ExtractedPane {
+    QString instanceId;
+    QString viewTypeId;
+    QString title;
+    paleo::workspace::LinkageChannel channel = paleo::workspace::LinkageChannel::A;
+    QWidget *content = nullptr;
+  };
+  // 剥离全部子视图控件以便迁移为原生 DockHost 一等公民分屏组（不销毁子视图控件）。
+  QList<ExtractedPane> takePanesForNativeDock();
+
 signals:
   void focusedPaneChanged(const QString &instanceId,
                           const QString &viewTypeId,

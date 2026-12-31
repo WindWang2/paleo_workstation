@@ -4,6 +4,7 @@
 #include <QDockWidget>
 #include "paleodockwidget.h"
 #include "workspacedockdocuments.h"
+#include "workspace/compositeviewtab.h"
 #include "workspacelayoutscope.h"
 
 #include "paleomainwindow.h"
@@ -94,6 +95,9 @@ public:
         if (!id.isEmpty()) (void)docs->splitView(id, paleo::docking::DockSide::Bottom);
       }
     });
+    QAction *expandComp = compMenu->addAction(tr("展开当前复合视图为自由分屏"));
+    expandComp->setObjectName(QStringLiteral("expandCompositeTabAction"));
+    connect(expandComp, &QAction::triggered, this, [this] { m_window->expandCurrentCompositeToNativeDock(); });
     QAction *tearOff = compMenu->addAction(tr("移至独立窗口"));
     tearOff->setObjectName(QStringLiteral("tearOffCurrentTabAction"));
     connect(tearOff, &QAction::triggered, this, [this] { m_window->tearOffCurrentTab(); });
@@ -103,13 +107,16 @@ public:
       if (auto *docs = m_window->workspaceDocuments())
         docs->redockAllDocuments();
     });
-    connect(compMenu, &QMenu::aboutToShow, this, [this, splitRight, splitDown, tearOff, redockAll] {
+    connect(compMenu, &QMenu::aboutToShow, this, [this, splitRight, splitDown, expandComp, tearOff, redockAll] {
       auto *docs = m_window->workspaceDocuments();
       const bool hasTarget = docs && (docs->isNativeDockMode() ? !docs->activeViewId().isEmpty() : !docs->currentDocumentId().isEmpty());
       const bool canSplit = docs && (docs->isNativeDockMode() ? docs->count() > 1 : hasTarget);
       const bool anyDocked = docs && docs->hasAnyDockedDocuments();
+      const bool hasComp = docs && docs->isNativeDockMode() &&
+                           qobject_cast<CompositeViewTab *>(docs->currentDocumentContent()) != nullptr;
       splitRight->setEnabled(canSplit);
       splitDown->setEnabled(canSplit);
+      expandComp->setEnabled(hasComp);
       tearOff->setEnabled(hasTarget);
       redockAll->setEnabled(anyDocked);
     });

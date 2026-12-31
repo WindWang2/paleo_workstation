@@ -595,12 +595,23 @@ void PaleoMainWindow::presentLayoutShell(PaleoLayoutDesignerShell *shell)
     shell->setEmbeddedMode(true);
     shell->setProperty("paleo.layoutDesignerDocId", docId);
     const QString title = shell->windowTitle().isEmpty() ? tr("图件设计器") : shell->windowTitle();
-    m_impl->m_workspaceDocuments->adoptDocument(docId, shell, title, true);
-    connect(shell, &PaleoLayoutDesignerShell::embeddedCloseRequested, this, [this, docId] {
-      if (m_impl->m_workspaceDocuments)
-        m_impl->m_workspaceDocuments->closeDocument(docId, false);
-    });
-    return;
+    const QPointer<PaleoLayoutDesignerShell> guardedShell(shell);
+    if (!m_impl->m_workspaceDocuments->adoptDocument(docId, shell, title, true))
+    {
+      if (!guardedShell) return;
+      // 接管失败时回退为独立非模态对话框，避免隐藏的壳泄漏。
+      shell->setProperty("paleo.layoutDesignerDocId", QVariant());
+      shell->setEmbeddedMode(false);
+      shell->setParent(this, Qt::Dialog);
+    }
+    else
+    {
+      connect(shell, &PaleoLayoutDesignerShell::embeddedCloseRequested, this, [this, docId] {
+        if (m_impl->m_workspaceDocuments)
+          m_impl->m_workspaceDocuments->closeDocument(docId, false);
+      });
+      return;
+    }
   }
   shell->setAttribute(Qt::WA_DeleteOnClose);
   shell->setModal(false);

@@ -16,6 +16,7 @@
 #include <QDataStream>
 #include <QIODevice>
 #include <QLabel>
+#include <QPointer>
 #include <QSettings>
 #include <QTemporaryFile>
 #include <QSignalSpy>
@@ -344,6 +345,36 @@ private slots:
     QVERIFY(dockHost->hasView(QStringLiteral("surface:compose")));
     QVERIFY(dockHost->viewState(QStringLiteral("surface:compose")).visible);
 
+    // 空宿主（模拟工程关闭后 closeAll）不写出非空布局。
+    docs.closeAll();
+    QVERIFY(dockHost->viewIds().isEmpty());
+    QVERIFY(docs.saveDockLayout().isEmpty());
+    QVERIFY(docs.activateOpenView(QString(), QStringLiteral("compose")));
+    QVERIFY(docs.activateOpenView(QString(), QStringLiteral("data")));
+    QVERIFY(docs.adoptDocument(QStringLiteral("doc:sec1"), new QLabel(QStringLiteral("S1")), QStringLiteral("剖面1"), true));
+
+    // 主画布与剖面同组、焦点在剖面：恢复不带焦点字段的 v2（PR-3 载荷）后焦点仍为剖面。
+    docs.redockAllDocuments();
+    QVERIFY(dockHost->activateView(QStringLiteral("doc:sec1")));
+    QTest::qWait(30);
+    QCOMPARE(dockHost->focusedViewId(), QStringLiteral("doc:sec1"));
+    QVERIFY(dockHost->viewState(QStringLiteral("surface:compose")).open);
+    QVERIFY(!dockHost->viewState(QStringLiteral("surface:compose")).visible); // 前提：主画布是同组非当前标签
+    const QByteArray withFocus = docs.saveDockLayout();
+    QByteArray noFocus;
+    {
+      QDataStream in(withFocus);
+      quint32 magic = 0, version = 0;
+      QByteArray ads;
+      in >> magic >> version >> ads;
+      QDataStream out(&noFocus, QIODevice::WriteOnly);
+      out << magic << version << ads;
+    }
+    QVERIFY(docs.restoreDockLayout(noFocus));
+    QTest::qWait(30);
+    QVERIFY(dockHost->viewState(QStringLiteral("surface:compose")).open);
+    QCOMPARE(dockHost->focusedViewId(), QStringLiteral("doc:sec1"));
+
     // v1 布局向原生 DockHost v2 兼容迁移（即便内嵌 ADS XML 不可用也能按 splitIds/floatingIds 迁移）。
     QByteArray v1;
     {
@@ -426,6 +457,30 @@ private slots:
     QVERIFY(dockHost->hasView(QStringLiteral("surface:compose")));
     QVERIFY(dockHost->hasView(QStringLiteral("surface:data")));
 
+    // 关闭数据面后应用「地图 + 数据对照」，数据面应被重新挂回。
+    QVERIFY(docs.closeView(QStringLiteral("surface:data"), true));
+    QVERIFY(!dockHost->hasView(QStringLiteral("surface:data")));
+    ctl.ensureDataSurface = [&] { docs.activateOpenView(QString(), QStringLiteral("data")); };
+    QVERIFY(WorkspaceLayoutPresets::applyPreset(&docs, QStringLiteral("map_data_split"), ctl));
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:data")));
+
+    // legacy 模式：预设与重置默认布局直接返回 false，不改动侧栏。
+    {
+      QWidget legacyRoot;
+      auto *lt = new QTabBar(&legacyRoot);
+      auto *ls = new QStackedWidget(&legacyRoot);
+      auto *lh = new paleo::docking::DockHost(&legacyRoot);
+      WorkspaceDockDocuments legacy(lt, ls, hostCb);
+      legacy.setDockHost(lh);
+      QVERIFY(!legacy.isNativeDockMode());
+      int sidebarCalls = 0;
+      WorkspaceLayoutPresets::ShellControls legacyCtl;
+      legacyCtl.setSidebarVisible = [&](bool) { ++sidebarCalls; };
+      QVERIFY(!WorkspaceLayoutPresets::applyPreset(&legacy, QStringLiteral("single_map"), legacyCtl));
+      QVERIFY(!WorkspaceLayoutPresets::resetDefaultLayout(&legacy, legacyCtl));
+      QCOMPARE(sidebarCalls, 0);
+    }
+
     // 3) 综合地质解释：无已开解释视图时优雅降级为地图 + 数据分屏，不报错。
     QVERIFY(WorkspaceLayoutPresets::applyPreset(&docs, QStringLiteral("geology_interpret"), ctl));
     QVERIFY(sidebarVis);
@@ -470,6 +525,16 @@ private slots:
     QVERIFY(directHost.hasView(QStringLiteral("p-map")));
     QVERIFY(directHost.hasView(QStringLiteral("p-seis")));
     QVERIFY(directHost.hasView(QStringLiteral("p-tbl")));
+    // 目标 id 已存在时再次物化：不重复创建，工厂新建的控件被释放。
+    QPointer<QLabel> dupGuard;
+    const QStringList again = WorkspaceLayoutPresets::materializeLayoutTreeToDockHost(
+        &directHost, tree, [&](const ViewLayoutNode &leaf) {
+          auto *lbl = new QLabel(leaf.viewInstanceId);
+          if (leaf.viewInstanceId == QLatin1String("p-seis")) dupGuard = lbl;
+          return NativeDockLeaf{leaf.viewInstanceId, leaf.viewInstanceId, lbl, true};
+        });
+    QVERIFY(again.isEmpty());
+    QVERIFY(dupGuard.isNull());
 
     // 2) 将已打开的 CompositeViewTab 一键展开/迁移为原生 DockHost 一等公民视图组。
     QWidget root;
@@ -507,6 +572,10 @@ private slots:
       QVERIFY(docs.isDocumentOpen(id));
       QVERIFY(dockHost->hasView(id));
     }
+    // 迁移后保留原面板视图类型。
+    QCOMPARE(docs.documentViewType(QStringLiteral("p-map")), QStringLiteral("map2d"));
+    QCOMPARE(docs.documentViewType(QStringLiteral("p-seis")), QStringLiteral("seismic_section"));
+    QCOMPARE(docs.documentViewType(QStringLiteral("p-tbl")), QStringLiteral("data_table"));
   }
 };
 

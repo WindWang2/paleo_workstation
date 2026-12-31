@@ -893,6 +893,7 @@ private slots:
     // closeAll 后常驻面仍归属 m_stack，主窗口对象树可达。
     docs.closeAll();
     QVERIFY(dockHost->viewIds().isEmpty());
+    QVERIFY(docs.saveDockLayout().isEmpty()); // 空宿主不写出非空布局，避免覆盖已保存的全局布局
     QVERIFY(!docs.isDocumentOpen(QStringLiteral("doc:v1")));
     QVERIFY(!dataGuard.isNull());
     QVERIFY(!composeGuard.isNull());

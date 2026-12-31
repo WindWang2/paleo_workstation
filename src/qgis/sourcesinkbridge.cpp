@@ -21,6 +21,7 @@ public:
 
   void setEditingService(QgisEditingService *editingSvc) override { m_editingSvc = editingSvc; }
   QgisEditingService *editingService() const override { return m_editingSvc; }
+  void setManagedEditStarter(std::function<bool(const QString &)>) override {}
 
   bool attachObject(const QString &, const QString &, const QString &, QObject *, bool) override
   {

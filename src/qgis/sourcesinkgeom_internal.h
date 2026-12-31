@@ -10,6 +10,7 @@
 #include <qgsfeatureid.h>
 #include <qgsgeometry.h>
 
+class QgsMapCanvas;
 class QgsVectorLayer;
 
 namespace SourceSink::qgis_detail
@@ -25,5 +26,13 @@ QgsAttributeMap sourceOriginAttrMap( const QgsFields &fields, const SourceOrigin
 QgsAttributeMap sinkOriginAttrMap( const QgsFields &fields, const SinkOriginProvenance &o );
 SourceOriginProvenance readSourceOriginFromFeature( const QgsFeature &f );
 SinkOriginProvenance readSinkOriginFromFeature( const QgsFeature &f );
+bool sourceGeometryAndProvenanceUnchanged( QgsVectorLayer *vl, qint64 fid, const SourceFeature &source );
+
+// 绘源拖曳期实时预览覆盖物（箭杆 + 箭头两翼 + 起点白芯锚点 + 实时方位角浮标）。
+class SourceDragPreviewItem;
+SourceDragPreviewItem *createSourceDragPreviewItem( QgsMapCanvas *canvas );
+void updateSourceDragPreviewItem( SourceDragPreviewItem *item, const QPointF &originMap,
+                                  const QPointF &targetMap, double azimuthDeg );
+void destroySourceDragPreviewItem( SourceDragPreviewItem *&item );
 
 } // namespace SourceSink::qgis_detail

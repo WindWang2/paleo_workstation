@@ -101,4 +101,66 @@ QString layerCrsProvenance( QgsMapLayer *layer )
   return QStringLiteral( "verified_from_file" );
 }
 
+bool ensureCanonicalStoreCrs( QgsMapLayer *layer )
+{
+  if ( !layer )
+    return false;
+  const QgsCoordinateReferenceSystem canonical = storeCrs();
+  if ( !canonical.isValid() )
+    return false;
+  const QgsCoordinateReferenceSystem crs = layer->crs();
+  if ( crs.isValid() && crs == canonical && crs.toWkt() == canonical.toWkt() )
+    return false;
+  if ( crs.isValid() )
+  {
+    const QString auth = crs.authid().trimmed();
+    if ( !auth.isEmpty() && !auth.startsWith( QLatin1String( "USER:" ), Qt::CaseInsensitive ) )
+      return false;
+    switch ( crs.type() )
+    {
+      case Qgis::CrsType::Geographic2d:
+      case Qgis::CrsType::Geographic3d:
+      case Qgis::CrsType::Geocentric:
+      case Qgis::CrsType::Projected:
+      case Qgis::CrsType::Compound:
+        return false;
+      default:
+        break;
+    }
+  }
+  layer->setCrs( canonical );
+  return true;
+}
+
+bool transformGeometryToStoreCrs( QgsGeometry &geom, const QgsCoordinateReferenceSystem &source,
+                                  const QgsCoordinateTransformContext &context, QString *error )
+{
+  const QgsCoordinateReferenceSystem target = storeCrs();
+  if ( !source.isValid() || !target.isValid() )
+  {
+    if ( error )
+      *error = QObject::tr( "来源坐标系无效，无法转换到本地工程网格" );
+    return false;
+  }
+  if ( sameCrs( source, target ) )
+    return true;
+  try
+  {
+    const QgsCoordinateTransform xf( source, target, context );
+    if ( !xf.isValid() || geom.transform( xf ) != Qgis::GeometryOperationResult::Success )
+    {
+      if ( error )
+        *error = QObject::tr( "无法将几何转换到本地工程网格坐标系" );
+      return false;
+    }
+  }
+  catch ( const QgsCsException &ex )
+  {
+    if ( error )
+      *error = QObject::tr( "几何坐标转换失败：%1" ).arg( ex.what() );
+    return false;
+  }
+  return true;
+}
+
 } // namespace paleo::constraintcrs

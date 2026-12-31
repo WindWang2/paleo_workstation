@@ -2,6 +2,7 @@
 #include "sourcesinknativesession.h"
 #include "sourcesinkgeom_internal.h"
 
+#include "constraintcrs.h"
 #include "qgiscanvascontroller.h"
 #include "qgiseditingservice.h"
 #include "sourcesinkfeatureeditutils.h"
@@ -195,7 +196,12 @@ struct SourceSinkNativeSession::Impl
   QPointer<QgsVectorLayer> sourcesLayer;
   QPointer<QgsVectorLayer> sinksLayer;
   QPointer<QgisCanvasController> canvasCtl;
+  void refreshLayerAndCanvas(QgsVectorLayer *vl, bool updateExtents) const {
+    if (vl) { if (updateExtents) vl->updateExtents(); vl->triggerRepaint(); }
+    if (canvasCtl) if (QgsMapCanvas *c = canvasCtl->canvasIfCreated()) c->refresh();
+  }
   QPointer<QgisEditingService> editingSvc;
+  std::function<bool(const QString &layerId)> managedEditStarter;
   bool readOnly = false;
   bool internalWrite = false;
   LayerCmdState srcCmd;
@@ -204,15 +210,11 @@ struct SourceSinkNativeSession::Impl
 
   LayerCmdState &cmdState(bool isSink) { return isSink ? snkCmd : srcCmd; }
 
-  bool ensureEditable(QgsVectorLayer *vl) const
-  {
-    if (readOnly || !vl || !vl->isValid() || vl->readOnly())
-      return false;
-    if (vl->isEditable())
-      return true;
-    if (editingSvc)
-      return editingSvc->beginEdit(vl, nullptr);
-    return vl->startEditing();
+  bool ensureEditable(QgsVectorLayer *vl) const {
+    if (readOnly || !vl || !vl->isValid() || vl->readOnly()) return false;
+    if (vl->isEditable()) return true;
+    if (managedEditStarter) return managedEditStarter(vl->id());
+    return editingSvc ? editingSvc->beginEdit(vl, nullptr) : vl->startEditing();
   }
 
   QHash<QgsFeatureId, QString> snapshotFeatureIds(QgsVectorLayer *vl) const
@@ -360,17 +362,14 @@ struct SourceSinkNativeSession::Impl
     snkCmd.reset();
   }
 
-  void closeLayerEditState(QgsVectorLayer *vl, bool preferCommit)
-  {
-    if (!vl || !vl->isEditable())
-      return;
+  void closeLayerEditState(QgsVectorLayer *vl, bool preferCommit) {
+    if (!vl || !vl->isEditable()) return;
     QScopedValueRollback<bool> guard(internalWrite, true);
-    if (preferCommit && !readOnly && vl->isModified())
-    {
-      if (vl->commitChanges(true))
-        return;
+    if (preferCommit && !readOnly && vl->isModified()) {
+      if (editingSvc ? editingSvc->commitEdit(vl, nullptr) : vl->commitChanges(true)) return;
     }
-    vl->rollBack();
+    if (editingSvc) (void)editingSvc->rollbackEdit(vl);
+    else vl->rollBack();
   }
 
   void watchLayer(SourceSinkNativeSession *owner, QgsVectorLayer *vl, bool isSink)
@@ -386,7 +385,10 @@ struct SourceSinkNativeSession::Impl
     conns.append(QObject::connect(vl, &QgsVectorLayer::editCommandEnded, owner, [owner, this, vl, isSink] { onEditCommandEnded(owner, vl, isSink); }));
     conns.append(QObject::connect(vl, &QgsVectorLayer::editCommandDestroyed, owner, [this, vl, isSink] { onEditCommandDestroyed(vl, isSink); }));
     conns.append(QObject::connect(vl, &QgsVectorLayer::beforeCommitChanges, owner, [this, vl, isSink] { ensureUniqueIdsBeforeSave(vl, isSink); }));
-    conns.append(QObject::connect(vl, &QgsVectorLayer::afterRollBack, owner, [this, isSink, notifyOnly] { cmdState(isSink).reset(); notifyOnly(); }));
+    conns.append(QObject::connect(vl, &QgsVectorLayer::afterRollBack, owner, [owner, this, isSink] {
+      cmdState(isSink).reset();
+      if (!internalWrite) owner->notifyLiveFeaturesRolledBack();
+    }));
     conns.append(QObject::connect(vl, &QgsVectorLayer::committedFeaturesAdded, owner, [notifyOnly](const QString &, const QgsFeatureList &) { notifyOnly(); }));
     conns.append(QObject::connect(vl, &QgsVectorLayer::committedGeometriesChanges, owner, [notifyOnly](const QString &, const QgsGeometryMap &) { notifyOnly(); }));
     conns.append(QObject::connect(vl, &QgsVectorLayer::committedAttributeValuesChanges, owner, [notifyOnly](const QString &, const QgsChangedAttributesMap &) { notifyOnly(); }));
@@ -422,16 +424,10 @@ struct SourceSinkNativeSession::Impl
   }
 };
 
-void SourceSinkNativeSession::notifyLiveFeaturesChanged()
-{
-  emit liveFeaturesChanged();
-}
-
-void SourceSinkNativeSession::setEditingService(QgisEditingService *editingSvc)
-{
-  if (m_impl)
-    m_impl->editingSvc = editingSvc;
-}
+void SourceSinkNativeSession::notifyLiveFeaturesChanged() { emit liveFeaturesChanged(); }
+void SourceSinkNativeSession::notifyLiveFeaturesRolledBack() { emit liveFeaturesRolledBack(); }
+void SourceSinkNativeSession::setEditingService(QgisEditingService *editingSvc) { if (m_impl) m_impl->editingSvc = editingSvc; }
+void SourceSinkNativeSession::setManagedEditStarter(std::function<bool(const QString &layerId)> starter) { if (m_impl) m_impl->managedEditStarter = std::move(starter); }
 
 QgisEditingService *SourceSinkNativeSession::editingService() const
 {
@@ -466,6 +462,8 @@ bool SourceSinkNativeSession::attach(const QString &unitId,
   if (!src || !snk)
     return false;
 
+  paleo::constraintcrs::ensureCanonicalStoreCrs(src);
+  paleo::constraintcrs::ensureCanonicalStoreCrs(snk);
   m_impl->unitId = unitId;
   m_impl->sourcesLayerId = src->id();
   m_impl->sinksLayerId = snk->id();
@@ -593,7 +591,7 @@ paleo::VoidResult SourceSinkNativeSession::addSourceFeature(const SourceFeature 
                                     QStringLiteral("写入源点编辑缓冲失败"));
   }
   vl->endEditCommand();
-  vl->triggerRepaint();
+  m_impl->refreshLayerAndCanvas(vl, true);
   return paleo::VoidResult::ok({});
 }
 
@@ -626,7 +624,7 @@ paleo::VoidResult SourceSinkNativeSession::updateSourceAzimuth(const QString &so
                                     QStringLiteral("更新 azimuthDeg 失败"));
   }
   vl->endEditCommand();
-  vl->triggerRepaint();
+  m_impl->refreshLayerAndCanvas(vl, false);
   return paleo::VoidResult::ok({});
 }
 
@@ -656,7 +654,7 @@ paleo::VoidResult SourceSinkNativeSession::updateSourceAttributes(const SourceFe
   apply("color_hex", source.colorHex);
   applyOriginChanges(vl, fid, source.origin);
   vl->endEditCommand();
-  vl->triggerRepaint();
+  m_impl->refreshLayerAndCanvas(vl, false);
   return paleo::VoidResult::ok({});
 }
 
@@ -679,7 +677,7 @@ paleo::VoidResult SourceSinkNativeSession::updateSourceProvenance(const QString 
   if (!vl->isEditable() && !vl->readOnly() && vl->dataProvider())
   {
     vl->dataProvider()->changeAttributeValues({{*fidOpt, patch}});
-    vl->triggerRepaint();
+    m_impl->refreshLayerAndCanvas(vl, false);
     return paleo::VoidResult::ok({});
   }
   if (!vl->isEditable())
@@ -688,7 +686,7 @@ paleo::VoidResult SourceSinkNativeSession::updateSourceProvenance(const QString 
     vl->dataProvider()->changeAttributeValues({{*fidOpt, patch}});
   else
     applyOriginChanges(vl, *fidOpt, origin);
-  vl->triggerRepaint();
+  m_impl->refreshLayerAndCanvas(vl, false);
   return paleo::VoidResult::ok({});
 }
 
@@ -703,6 +701,7 @@ paleo::VoidResult SourceSinkNativeSession::updateSourceGeometryAndProvenance(con
     return paleo::VoidResult::error(QStringLiteral("sourcesink.feature_not_found"),
                                     QStringLiteral("未找到源点：%1").arg(source.id));
   const qint64 fid = *fidOpt;
+  if (qgis_detail::sourceGeometryAndProvenanceUnchanged(vl, fid, source)) return paleo::VoidResult::ok({});
   QScopedValueRollback<bool> guard(m_impl->internalWrite, true);
   vl->beginEditCommand(tr("对齐源点到地震标注"));
   QgsGeometry newGeom = QgsGeometry::fromPointXY(QgsPointXY(source.point.x(), source.point.y()));
@@ -717,7 +716,7 @@ paleo::VoidResult SourceSinkNativeSession::updateSourceGeometryAndProvenance(con
     vl->changeAttributeValue(fid, nameIdx, source.name);
   applyOriginChanges(vl, fid, source.origin);
   vl->endEditCommand();
-  vl->triggerRepaint();
+  m_impl->refreshLayerAndCanvas(vl, true);
   return paleo::VoidResult::ok({});
 }
 
@@ -759,7 +758,7 @@ paleo::VoidResult SourceSinkNativeSession::addSinkFeature(const SinkFeature &sin
                                     QStringLiteral("写入汇多边形编辑缓冲失败"));
   }
   vl->endEditCommand();
-  vl->triggerRepaint();
+  m_impl->refreshLayerAndCanvas(vl, true);
   return paleo::VoidResult::ok({});
 }
 
@@ -782,13 +781,13 @@ paleo::VoidResult SourceSinkNativeSession::updateSinkProvenance(const QString &s
   if (vl->dataProvider() && *fidOpt >= 0)
   {
     vl->dataProvider()->changeAttributeValues({{*fidOpt, patch}});
-    vl->triggerRepaint();
+    m_impl->refreshLayerAndCanvas(vl, false);
     return paleo::VoidResult::ok({});
   }
   if (vl->isEditable())
   {
     vl->changeAttributeValues(*fidOpt, patch);
-    vl->triggerRepaint();
+    m_impl->refreshLayerAndCanvas(vl, false);
   }
   return paleo::VoidResult::ok({});
 }
@@ -813,7 +812,7 @@ paleo::VoidResult SourceSinkNativeSession::removeFeature(const QString &featureI
       return false;
     }
     vl->endEditCommand();
-    vl->triggerRepaint();
+    m_impl->refreshLayerAndCanvas(vl, true);
     return true;
   };
   if (tryRemove(m_impl->sourcesLayer) || tryRemove(m_impl->sinksLayer))
@@ -965,24 +964,21 @@ paleo::VoidResult SourceSinkNativeSession::flushToGpkg(bool keepEditable)
   if (!keepEditable)
     for (QgsVectorLayer *layer : {sources, sinks})
       if (layer && layer->isEditable()) layer->commitChanges(true);
-  for (QgsVectorLayer *vl : {sources, sinks}) if (vl) vl->triggerRepaint();
-  if (m_impl->canvasCtl)
-    if (QgsMapCanvas *c = m_impl->canvasCtl->canvasIfCreated())
-      c->refresh();
+  for (QgsVectorLayer *vl : {sources, sinks}) if (vl) { vl->updateExtents(); vl->triggerRepaint(); }
+  m_impl->refreshLayerAndCanvas(nullptr, false);
   return paleo::VoidResult::ok({});
 }
 bool SourceSinkNativeSession::canUndoSources() const
 { return isAttached() && m_impl->sourcesLayer->undoStack() && m_impl->sourcesLayer->undoStack()->canUndo(); }
 bool SourceSinkNativeSession::canUndoSinks() const
 { return isAttached() && m_impl->sinksLayer->undoStack() && m_impl->sinksLayer->undoStack()->canUndo(); }
-
 bool SourceSinkNativeSession::undoSources() {
   if (!canUndoSources()) return false;
-  m_impl->sourcesLayer->undoStack()->undo(); m_impl->sourcesLayer->triggerRepaint(); return true;
+  m_impl->sourcesLayer->undoStack()->undo(); m_impl->refreshLayerAndCanvas(m_impl->sourcesLayer, true); return true;
 }
 bool SourceSinkNativeSession::undoSinks() {
   if (!canUndoSinks()) return false;
-  m_impl->sinksLayer->undoStack()->undo(); m_impl->sinksLayer->triggerRepaint(); return true;
+  m_impl->sinksLayer->undoStack()->undo(); m_impl->refreshLayerAndCanvas(m_impl->sinksLayer, true); return true;
 }
 bool SourceSinkNativeSession::setActiveLayerForCapture(bool sinksLayer) {
   if (!isAttached() || !m_impl->canvasCtl) return false;

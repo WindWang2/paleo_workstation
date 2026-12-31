@@ -176,6 +176,9 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   mapHooks.onCompanionObjectDoubleClicked = [dispatchCompanion](const DataItemRef &r) { dispatchCompanion(r, true); };
   mapHooks.onLayerPropertiesRequested = [safeMapWin](const QString &id) { if (auto *p = safeMapWin ? safeMapWin->layerPropertiesDialog() : nullptr) p->openLayerProperties(id); };
   mapHooks.onAttributeTableRequested = [safeMapWin](const QString &id) { if (safeMapWin) safeMapWin->showAttributeTable(id); };
+  mapHooks.onNewSourceSinkLayerRequested = [triggerCmd](const QString &kind) {
+    if (triggerCmd) triggerCmd(QStringLiteral("compose.sourcesink.new"), QVariantMap{{QStringLiteral("kind"), kind}});
+  };
   (void)registry->registerFactory(createMap2DViewFactory(std::move(mapHooks)));
 
   registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kWellComposite));

@@ -23,7 +23,9 @@ SourceSinkWorkflow::SourceSinkWorkflow( QObject *parent )
   , m_nativeSession( createSourceSinkSession( this ) )
 {
   connect( m_nativeSession, &SourceSinkSessionBridge::liveFeaturesChanged,
-           this, &SourceSinkWorkflow::syncDocumentFromLiveSession );
+           this, [this]() { syncDocumentFromLiveSession( true ); } );
+  connect( m_nativeSession, &SourceSinkSessionBridge::liveFeaturesRolledBack,
+           this, [this]() { syncDocumentFromLiveSession( false ); } );
 }
 
 void SourceSinkWorkflow::setEditingService( QgisEditingService *editingSvc )
@@ -31,6 +33,12 @@ void SourceSinkWorkflow::setEditingService( QgisEditingService *editingSvc )
   m_editingSvc = editingSvc;
   if ( m_nativeSession )
     m_nativeSession->setEditingService( editingSvc );
+}
+
+void SourceSinkWorkflow::setManagedEditStarter( std::function<bool( const QString &layerId )> starter )
+{
+  if ( m_nativeSession )
+    m_nativeSession->setManagedEditStarter( std::move( starter ) );
 }
 
 void SourceSinkWorkflow::bindProject( DataCatalog *catalog, const QString &projectDir )
@@ -217,7 +225,7 @@ paleo::VoidResult SourceSinkWorkflow::upgradeWorkingCopyIfNeeded()
   return SourceSinkStore::writeGpkg( m_workingCopyPath, m_doc );
 }
 
-void SourceSinkWorkflow::syncDocumentFromLiveSession()
+void SourceSinkWorkflow::syncDocumentFromLiveSession( bool markDirty )
 {
   if ( isReadOnly() || !m_hasDocument || !m_nativeSession || !m_nativeSession->isAttached() )
     return;
@@ -228,7 +236,8 @@ void SourceSinkWorkflow::syncDocumentFromLiveSession()
   m_doc.sources = std::move( liveSrc );
   m_doc.sinks = std::move( liveSnk );
   (void)refreshSinkOriginStaleStates();
-  setDirty( true );
+  if ( markDirty )
+    setDirty( true );
   emit documentChanged();
 }
 

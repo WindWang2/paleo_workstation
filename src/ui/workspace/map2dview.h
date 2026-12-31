@@ -34,6 +34,7 @@ struct Map2DViewHooks {
   std::function<void(const paleo::workspace::DataItemRef &)> onCompanionObjectDoubleClicked;
   std::function<void(const QString &layerId)> onLayerPropertiesRequested;
   std::function<void(const QString &layerId)> onAttributeTableRequested;
+    std::function<void(const QString &kind)> onNewSourceSinkLayerRequested;
 };
 
 // 多实例 2D 地图视图（实现 IPaleoView，可嵌入 CompositeViewTab 分屏与主标签页）。

@@ -5,6 +5,7 @@
 #include "../../services/errorhub.h"
 
 #include <QDateTime>
+#include <QObject>
 #include <QMap>
 #include <QPointer>
 #include <QString>
@@ -116,5 +117,34 @@ PALEO_DOMAIN_UI_WORKSPACE_EXPORT QString workspaceDashboardAssetTypeLabel(const 
 
 PALEO_DOMAIN_UI_WORKSPACE_EXPORT WorkspaceDashboardSnapshot buildWorkspaceDashboardSnapshot(
     CatalogQuery catalog, const WorkspaceDashboardHostContext &host = {});
+
+// 工区看板宿主桥：主窗口在此发布完整宿主上下文，并向所有 view.dashboard
+// 工厂视图广播工程/图层/错误中心/视图/脏状态变更。桥以固定 objectName 挂在
+// 主窗口下，插件装配的 DashboardView 工厂按所属窗口查找，因而不依赖
+// 「主窗口装配」与「插件 attachWindow」的先后顺序。
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT WorkspaceDashboardHostBridge : public QObject {
+  Q_OBJECT
+public:
+  static QString bridgeObjectName();
+  // 返回 owner 直属的桥；不存在时创建并挂到 owner 下。
+  static WorkspaceDashboardHostBridge *ensureFor(QObject *owner);
+  // 沿 widget 的父链向上查找最近的桥；找不到返回 nullptr。
+  static WorkspaceDashboardHostBridge *findFor(const QWidget *widget);
+
+  explicit WorkspaceDashboardHostBridge(QObject *parent = nullptr);
+
+  void setHostContext(WorkspaceDashboardHostContext host);
+  const WorkspaceDashboardHostContext &hostContext() const { return m_host; }
+  bool hasHostContext() const { return m_hasHostContext; }
+  void notifyDataChanged();
+
+signals:
+  void hostContextChanged();
+  void dataChanged();
+
+private:
+  WorkspaceDashboardHostContext m_host;
+  bool m_hasHostContext = false;
+};
 
 } // namespace paleo::dashboard

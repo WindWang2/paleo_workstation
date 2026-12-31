@@ -3,6 +3,7 @@
 #include "../../workflow/projectareasummary.h"
 
 #include <QCoreApplication>
+#include <QWidget>
 #include <QDir>
 #include <QFileInfo>
 #include <algorithm>
@@ -225,6 +226,46 @@ WorkspaceDashboardSnapshot buildWorkspaceDashboardSnapshot(
   }
 
   return snap;
+}
+
+QString WorkspaceDashboardHostBridge::bridgeObjectName() {
+  return QStringLiteral("workspaceDashboardHostBridge");
+}
+
+WorkspaceDashboardHostBridge::WorkspaceDashboardHostBridge(QObject *parent) : QObject(parent) {
+  setObjectName(bridgeObjectName());
+}
+
+WorkspaceDashboardHostBridge *WorkspaceDashboardHostBridge::ensureFor(QObject *owner) {
+  if (!owner) return nullptr;
+  const auto children = owner->children();
+  for (QObject *child : children) {
+    if (child->objectName() == bridgeObjectName()) {
+      if (auto *bridge = qobject_cast<WorkspaceDashboardHostBridge *>(child)) return bridge;
+    }
+  }
+  return new WorkspaceDashboardHostBridge(owner);
+}
+
+WorkspaceDashboardHostBridge *WorkspaceDashboardHostBridge::findFor(const QWidget *widget) {
+  for (const QObject *node = widget; node; node = node->parent()) {
+    const auto children = node->children();
+    for (QObject *child : children) {
+      if (child->objectName() != bridgeObjectName()) continue;
+      if (auto *bridge = qobject_cast<WorkspaceDashboardHostBridge *>(child)) return bridge;
+    }
+  }
+  return nullptr;
+}
+
+void WorkspaceDashboardHostBridge::setHostContext(WorkspaceDashboardHostContext host) {
+  m_host = std::move(host);
+  m_hasHostContext = true;
+  emit hostContextChanged();
+}
+
+void WorkspaceDashboardHostBridge::notifyDataChanged() {
+  emit dataChanged();
 }
 
 } // namespace paleo::dashboard

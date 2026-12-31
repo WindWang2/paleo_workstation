@@ -4,6 +4,7 @@
 
 #include "services/workspace/viewdescriptor.h"
 #include "ui/docking/dockhost.h"
+#include "ui/paleoicons.h"
 #include "ui/paleotheme_tokens.h"
 #include "ui/workspace/dragsplitoverlay.h"
 #include "ui/workspace/workspacestatusbar.h"
@@ -234,6 +235,9 @@ CompositeViewTab::PaneFrame CompositeViewTab::createPaneFrame(const ViewLayoutNo
 
   auto *maxBtn = new QToolButton(header);
   maxBtn->setObjectName(QStringLiteral("compositePaneMax.") + leaf.viewInstanceId);
+  maxBtn->setIcon(PaleoIcons::maximize());
+  maxBtn->setIconSize(QSize(12, 12));
+  maxBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
   maxBtn->setText(QStringLiteral("⤢"));
   maxBtn->setToolTip(tr("最大化或还原此窗格"));
   maxBtn->setFixedSize(20, 20);
@@ -244,6 +248,9 @@ CompositeViewTab::PaneFrame CompositeViewTab::createPaneFrame(const ViewLayoutNo
 
   auto *closeBtn = new QToolButton(header);
   closeBtn->setObjectName(QStringLiteral("compositePaneClose.") + leaf.viewInstanceId);
+  closeBtn->setIcon(PaleoIcons::shellIcon(QStringLiteral("action/close-small"), 12, false));
+  closeBtn->setIconSize(QSize(12, 12));
+  closeBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
   closeBtn->setText(QStringLiteral("×"));
   closeBtn->setToolTip(tr("从组合中移除此窗格"));
   closeBtn->setFixedSize(20, 20);
@@ -623,8 +630,10 @@ void CompositeViewTab::syncHeaderDecorations() {
       it->titleLabel->setText(it->dirty ? QStringLiteral("● ") + it->baseTitle : it->baseTitle);
     }
     if (it->maxButton) {
+      const bool isMax = (m_maximizedPaneId == it->instanceId);
       it->maxButton->setVisible(multi);
-      it->maxButton->setText(m_maximizedPaneId == it->instanceId ? QStringLiteral("↙") : QStringLiteral("⤢"));
+      it->maxButton->setIcon(isMax ? PaleoIcons::restore() : PaleoIcons::maximize());
+      it->maxButton->setText(isMax ? QStringLiteral("↙") : QStringLiteral("⤢"));
     }
     if (it->closeButton) {
       it->closeButton->setVisible(multi);

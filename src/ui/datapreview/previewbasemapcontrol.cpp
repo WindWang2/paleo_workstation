@@ -8,6 +8,7 @@
 #include "../../qgis/onlinebasemap_canvas.h"
 #include "../../qgis/projectmapreference.h"
 #include "../paleotheme.h"
+#include "../common/layouthelpers.h"
 
 #include <QComboBox>
 #include "../paleofiledialog.h"
@@ -36,6 +37,9 @@ PreviewBasemapControl::PreviewBasemapControl(PreviewMapPage *page, QObject *proj
   m_combo = new QComboBox(this);
   m_combo->setObjectName(prefix + QStringLiteral("OnlineBasemap"));
   m_combo->setAccessibleName(tr("GIS 底图"));
+  m_combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  m_combo->setMinimumContentsLength(6);
+  m_combo->setMaximumWidth(160);
   m_combo->addItem(tr("底图：无"), ob::noneId());
   for (const auto &source : ob::sources()) {
     m_combo->addItem(tr("底图：%1").arg(source.title), source.id);
@@ -59,14 +63,20 @@ PreviewBasemapControl::PreviewBasemapControl(PreviewMapPage *page, QObject *proj
   menu->addSeparator();
   menu->addAction(tr("移除底图"), this, [this] { applyChoice(ob::noneId()); });
   m_more->setMenu(menu);
+  paleo::ui::compactButton(m_more);
   lay->addWidget(m_more);
 
   if (!m_status) {
     auto *own = new QLabel(this);
     own->setObjectName(prefix + QStringLiteral("BasemapStatus"));
-    own->setMaximumWidth(360);
+    own->setMaximumWidth(420);
     PaleoTheme::styleMutedCaption(own);
-    lay->addWidget(own);
+    if (page) {
+      page->adoptStatusCaption(own);
+      own->hide();
+    } else {
+      lay->addWidget(own);
+    }
     m_status = own;
   }
 
@@ -94,6 +104,9 @@ void PreviewBasemapControl::setStatus(const QString &text)
   if (!m_status) return;
   m_status->setText(text);
   m_status->setToolTip(text);
+  if (m_status->objectName().endsWith(QLatin1String("BasemapStatus")) &&
+      m_status->parentWidget() != this)
+    m_status->setVisible(!text.isEmpty());
 }
 
 QString PreviewBasemapControl::statusText() const

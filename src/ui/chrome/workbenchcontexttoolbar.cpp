@@ -1,6 +1,7 @@
 // 层：视图
 #include "workbenchcontexttoolbar.h"
 
+#include "ui/host/activeviewtracker.h"
 #include "ui/host/ipaleoview.h"
 #include "ui/paleoicons.h"
 #include "ui/paleotheme.h"
@@ -761,6 +762,47 @@ void WorkbenchContextToolbar::clearCachedViewTools(const QString &viewInstanceId
   if (m_viewToolsStack && m_viewToolsStack->count() == 0)
     m_viewToolsStack->setVisible(false);
   syncLeftHostSize();
+}
+
+paleo::workspace::ActiveViewTracker *WorkbenchContextToolbar::activeViewTracker() const {
+  return m_activeViewTracker.data();
+}
+
+void WorkbenchContextToolbar::bindActiveViewTracker(paleo::workspace::ActiveViewTracker *tracker) {
+  if (m_activeViewTracker == tracker) return;
+  QObject::disconnect(m_trackerActiveConn);
+  QObject::disconnect(m_trackerUnregConn);
+  m_activeViewTracker = tracker;
+  if (!m_activeViewTracker) return;
+  m_trackerActiveConn = connect(
+      m_activeViewTracker, &paleo::workspace::ActiveViewTracker::activeViewChanged, this,
+      [this](const QString &id, paleo::workspace::IPaleoView *v, const QString &) { syncFromTrackedView(id, v); });
+  m_trackerUnregConn = connect(
+      m_activeViewTracker, &paleo::workspace::ActiveViewTracker::viewUnregistered, this,
+      [this](const QString &id) { clearCachedViewTools(id); });
+  if (!m_activeViewTracker->activeViewId().isEmpty())
+    syncFromTrackedView(m_activeViewTracker->activeViewId(), m_activeViewTracker->activeView());
+}
+
+void WorkbenchContextToolbar::syncFromTrackedView(const QString &viewId, paleo::workspace::IPaleoView *activeView) {
+  m_activeViewId = viewId;
+  if (!activeView) {
+    if (viewId.isEmpty()) setActiveViewTools(QString(), nullptr);
+    return;
+  }
+  const QString vt = activeView->viewTypeId();
+  namespace VT = paleo::workspace::ViewTypeIds;
+  const bool showSpatial = vt != QLatin1String(VT::kStratigraphyCorr) && vt != QLatin1String(VT::kDashboard) &&
+                           vt != QLatin1String(VT::kDataGraph) && vt != QLatin1String(VT::kCrossplot) &&
+                           vt != QLatin1String(VT::kTable) && vt != QLatin1String(VT::kOffice) &&
+                           vt != QLatin1String(VT::kImageGeoref);
+  setLinkageChannel(activeView->linkageChannel());
+  setViewContext(m_moduleId, vt, showSpatial);
+  setActiveViewTools(vt, activeView);
+  if (const auto *s = activeView->editSession()) {
+    setEditState(s->editState() == paleo::workspace::ViewEditState::Editing,
+                 m_readOnly || s->editState() == paleo::workspace::ViewEditState::ReadOnly);
+  }
 }
 
 bool WorkbenchContextToolbar::isViewToolsVisible() const {

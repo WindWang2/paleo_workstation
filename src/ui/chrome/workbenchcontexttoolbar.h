@@ -5,6 +5,7 @@
 #include "domain/workspace/viewlinkageevent.h"
 
 #include <QHash>
+#include <QMetaObject>
 #include <QList>
 #include <QPointer>
 #include <QStringList>
@@ -18,6 +19,7 @@ class QStackedWidget;
 class QToolButton;
 
 namespace paleo::workspace {
+class ActiveViewTracker;
 class IPaleoView;
 } // namespace paleo::workspace
 
@@ -44,6 +46,9 @@ public:
   void setViewContext(const QString &moduleId, const QString &viewTypeId, bool showSpatial);
   void setActiveViewTools(const QString &viewTypeId, paleo::workspace::IPaleoView *activeView);
   void clearCachedViewTools(const QString &viewInstanceId);
+  void bindActiveViewTracker(paleo::workspace::ActiveViewTracker *tracker);
+  paleo::workspace::ActiveViewTracker *activeViewTracker() const;
+  QString activeViewId() const { return m_activeViewId; }
   void setEditState(bool editing, bool readOnly);
   void setLinkageChannel(paleo::workspace::LinkageChannel channel);
 
@@ -91,6 +96,7 @@ private:
                                     const QList<QAction *> &actions,
                                     QHBoxLayout *lay,
                                     QWidget *parent);
+  void syncFromTrackedView(const QString &viewId, paleo::workspace::IPaleoView *activeView);
   void syncEditCapsule();
   void syncChannelChrome();
   int pluginToolbarIndex(const QString &providerId) const;
@@ -147,6 +153,10 @@ private:
   QList<QAction *> m_editOnlyActions;
   WorkbenchCommandBridge m_bridge;
   QString m_moduleId = QStringLiteral("data");
+  QPointer<paleo::workspace::ActiveViewTracker> m_activeViewTracker;
+  QMetaObject::Connection m_trackerActiveConn;
+  QMetaObject::Connection m_trackerUnregConn;
+  QString m_activeViewId;
   QString m_viewTypeId;
   bool m_showSpatial = true;
   bool m_editing = false;

@@ -9,7 +9,9 @@
 #include "paleomainwindow_impl.h"
 
 #include "commandactionbinder.h"
+#include "host/activeviewtracker.h"
 #include "host/paleoshellhostadapter.h"
+#include "linkage/viewlinkagehub.h"
 #include "ui/chrome/workbenchactivitybar.h"
 #include "ui/chrome/workbenchcontexttoolbar.h"
 #include "ui/chrome/workbenchinspector.h"
@@ -32,6 +34,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include "ui/workspace/workspaceinspectorpanel.h"
+#include "ui/workspace/workspacestatusbar.h"
 #include "uienv_internal.h"
 #include "dialogs/projectmapsettingsdialog.h"
 #include "datapreview/datapreviewtabs.h"
@@ -79,7 +82,13 @@ CommandDispatcher *PaleoMainWindow::commandDispatcher()
   m_impl->m_commands->setContextProvider([this] {
     CommandContext ctx;
     ctx.documentId = m_impl->m_documentSession ? m_impl->m_documentSession->documentId() : QString();
-    ctx.activeViewId = m_impl->m_currentPage;
+    const auto *tracker =
+        (m_impl->m_workbenchShell && m_impl->m_workbenchShell->activeViewTracker())
+            ? m_impl->m_workbenchShell->activeViewTracker()
+            : findChild<paleo::workspace::ActiveViewTracker *>(
+                  QStringLiteral("paleoActiveViewTracker"), Qt::FindDirectChildrenOnly);
+    const QString trackedViewId = tracker ? tracker->activeViewId() : QString();
+    ctx.activeViewId = !trackedViewId.isEmpty() ? trackedViewId : m_impl->m_currentPage;
     ctx.horizon = m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
     ctx.callerScope = QStringLiteral("ui");
     return ctx;
@@ -87,6 +96,19 @@ CommandDispatcher *PaleoMainWindow::commandDispatcher()
   m_impl->m_commandBinder = new CommandActionBinder(m_impl->m_commands, this);
   bindProjectCommands();
   return m_impl->m_commands;
+}
+
+paleo::workspace::ActiveViewTracker *PaleoMainWindow::activeViewTracker()
+{
+  if (m_impl->m_workbenchShell && m_impl->m_workbenchShell->activeViewTracker())
+    return m_impl->m_workbenchShell->activeViewTracker();
+  if (auto *existing = findChild<paleo::workspace::ActiveViewTracker *>(
+          QStringLiteral("paleoActiveViewTracker"), Qt::FindDirectChildrenOnly)) {
+    return existing;
+  }
+  auto *tracker = new paleo::workspace::ActiveViewTracker(this);
+  tracker->setObjectName(QStringLiteral("paleoActiveViewTracker"));
+  return tracker;
 }
 
 CommandActionBinder *PaleoMainWindow::commandBinder()
@@ -569,6 +591,48 @@ void installMainMapLayerDrawer(QWidget *canvasPane, QWidget *canvas,
 
 } // namespace
 
+namespace {
+void wireActiveViewTrackerToShell(PaleoMainWindow *win,
+                                  paleo::chrome::WorkbenchShell *shell,
+                                  ViewOutlineHost *outlineHost,
+                                  WorkspaceInspectorPanel *inspectorPanel,
+                                  WorkspaceStatusBarController *statusController)
+{
+  if (!win || !shell)
+    return;
+  if (auto *existing = win->findChild<paleo::workspace::ActiveViewTracker *>(
+          QStringLiteral("paleoActiveViewTracker"), Qt::FindDirectChildrenOnly)) {
+    shell->setActiveViewTracker(existing);
+  }
+  QObject::connect(
+      shell, &paleo::chrome::WorkbenchShell::activeViewChanged, win,
+      [win, outline = QPointer<ViewOutlineHost>(outlineHost),
+       inspector = QPointer<WorkspaceInspectorPanel>(inspectorPanel),
+       status = QPointer<WorkspaceStatusBarController>(statusController)](
+          const QString &viewId, paleo::workspace::IPaleoView *view, const QString &) {
+        if (view) {
+          const QString viewTypeId = view->viewTypeId();
+          const QString title = view->title().isEmpty() ? PaleoMainWindow::tr("二维地图") : view->title();
+          const QString instId = view->viewInstanceId().isEmpty() ? viewId : view->viewInstanceId();
+          const auto ch = view->linkageChannel();
+          if (outline)
+            outline->setActiveView(viewTypeId, title, false);
+          if (inspector) {
+            const int peers =
+                (win->linkageHub() && ch != paleo::workspace::LinkageChannel::None)
+                    ? static_cast<int>(win->linkageHub()->viewsInChannel(ch).size())
+                    : 0;
+            inspector->setActiveViewContext(
+                viewTypeId, title, instId, ch, peers, win->isProjectReadOnly());
+          }
+          if (status)
+            status->setActiveView(viewTypeId, instId, ch);
+        }
+        win->refreshWorkbenchShellCommands();
+      });
+}
+} // namespace
+
 void PaleoMainWindow::installWorkbenchShellChrome()
 {
   if (m_impl->m_workbenchShell)
@@ -577,6 +641,7 @@ void PaleoMainWindow::installWorkbenchShellChrome()
   setContentsMargins(0, 0, 0, 0);
 
   m_impl->m_workbenchShell = new paleo::chrome::WorkbenchShell(this, this);
+  wireActiveViewTrackerToShell(this, m_impl->m_workbenchShell, m_impl->m_viewOutlineHost, m_impl->m_inspectorPanel, m_impl->m_statusController);
   const auto docks = findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly);
   for (QDockWidget *dock : docks) {
     if (auto *pd = qobject_cast<PaleoDockWidget *>(dock))

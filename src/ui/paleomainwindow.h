@@ -61,6 +61,7 @@ namespace paleo::fault {
 class FaultInterpretationController;
 }
 namespace paleo::workspace {
+class ActiveViewTracker;
 class ViewRegistry;
 class ViewLinkageHub;
 }
@@ -193,6 +194,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
     void refreshWorkbenchShellCommands();
     paleo::workspace::ViewRegistry *viewRegistry();
     paleo::workspace::ViewLinkageHub *linkageHub();
+    paleo::workspace::ActiveViewTracker *activeViewTracker();
     void setCompanionLayerRegistry(SpatialCompanionLayerRegistry *registry);
   void setEditingServices(QgisSnappingService *snappingSvc, QgisTopologyGuard *topologyGuard);
     void syncWorkspaceContextBar();

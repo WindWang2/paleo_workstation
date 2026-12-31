@@ -8,6 +8,8 @@
 #include "workbenchsidebar.h"
 #include "workbenchtitlebar.h"
 
+#include "ui/host/activeviewtracker.h"
+#include "ui/host/ipaleoview.h"
 #include "ui/paleotheme.h"
 
 #include <QAction>
@@ -204,9 +206,44 @@ WorkbenchShell::WorkbenchShell(QWidget *hostWindow, QWidget *parent)
               m_inspector->setCurrentTab(WorkbenchInspector::TaskTab);
             }
           });
+  setActiveViewTracker(new paleo::workspace::ActiveViewTracker(this));
 }
 
 WorkbenchShell::~WorkbenchShell() = default;
+
+paleo::workspace::ActiveViewTracker *WorkbenchShell::activeViewTracker() const {
+  return m_activeViewTracker.data();
+}
+
+void WorkbenchShell::setActiveViewTracker(paleo::workspace::ActiveViewTracker *tracker) {
+  if (m_activeViewTracker == tracker)
+    return;
+  QObject::disconnect(m_trackerActiveConn);
+  m_activeViewTracker = tracker;
+  if (m_contextToolbar)
+    m_contextToolbar->bindActiveViewTracker(tracker);
+  if (!m_activeViewTracker)
+    return;
+  const auto syncInspector = [this](paleo::workspace::IPaleoView *view) {
+    if (!m_inspector || !view)
+      return;
+    const QString title = view->title();
+    if (!title.isEmpty())
+      m_inspector->setTitleText(title);
+    m_inspector->setOutlineTabVisible(
+        view->viewTypeId() != QLatin1String(paleo::workspace::ViewTypeIds::kMap2D));
+  };
+  m_trackerActiveConn = connect(
+      m_activeViewTracker, &paleo::workspace::ActiveViewTracker::activeViewChanged, this,
+      [this, syncInspector](const QString &viewId,
+                            paleo::workspace::IPaleoView *view,
+                            const QString &previousViewId) {
+        syncInspector(view);
+        emit activeViewChanged(viewId, view, previousViewId);
+      });
+  if (paleo::workspace::IPaleoView *current = m_activeViewTracker->activeView())
+    syncInspector(current);
+}
 
 void WorkbenchShell::setCenterWidget(QWidget *widget) {
   if (m_centerWidget == widget)

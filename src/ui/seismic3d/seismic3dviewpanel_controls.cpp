@@ -5,6 +5,7 @@
 #include "seismic3dviewpanel.h"
 #include "seismic3dviewpanel_agent.h"
 #include "ui/common/fitwidth.h"
+#include "../paleoviewport.h" // PaleoToolRow：单行工具条横向滚动，最小宽 0
 
 #include "../paleotheme.h"
 #include "domain/seismic/sgysectionbuilder.h"
@@ -101,7 +102,9 @@ void Seismic3DViewPanel::buildUi() {
     qualityLabel_->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
     qualityLabel_->setVisible(false);
 
-    mainLay->addWidget(topBar_);
+    // 顶栏按钮按内容 Preferred 占位（不被挤成 0px），但单行最小宽约 700px；
+    // 包进 PaleoToolRow（横向滚动、最小宽 0），窄 dock / 2×2 分屏可自由收窄。
+    mainLay->addWidget(new PaleoToolRow(topBar_, this));
 
     // 2. Center Viewport（最大化垂直高度给三维 OpenGL 立体画布）
     viewport_ = new Seismic3DViewportWidget(this);
@@ -243,7 +246,7 @@ void Seismic3DViewPanel::buildBottomSliceBar(QVBoxLayout *mainLay) {
     bottomLay->addWidget(makeAxisLabel(tr("IL:"), tr("纵测线 (Inline) 索引")));
     inlineSlider_ = new QSlider(Qt::Horizontal, bottomBar);
     inlineSlider_->setObjectName(QStringLiteral("inlineSlider"));
-    inlineSlider_->setMinimumWidth(64);
+    inlineSlider_->setMinimumWidth(48);
     inlineSpin_ = new QSpinBox(bottomBar);
     inlineSpin_->setObjectName(QStringLiteral("inlineSpin"));
     inlineSpin_->setFont(monoFont);
@@ -257,7 +260,7 @@ void Seismic3DViewPanel::buildBottomSliceBar(QVBoxLayout *mainLay) {
     bottomLay->addWidget(makeAxisLabel(tr("XL:"), tr("横测线 (Crossline) 索引")));
     xlineSlider_ = new QSlider(Qt::Horizontal, bottomBar);
     xlineSlider_->setObjectName(QStringLiteral("xlineSlider"));
-    xlineSlider_->setMinimumWidth(64);
+    xlineSlider_->setMinimumWidth(48);
     xlineSpin_ = new QSpinBox(bottomBar);
     xlineSpin_->setObjectName(QStringLiteral("xlineSpin"));
     xlineSpin_->setFont(monoFont);
@@ -271,7 +274,7 @@ void Seismic3DViewPanel::buildBottomSliceBar(QVBoxLayout *mainLay) {
     bottomLay->addWidget(makeAxisLabel(tr("Z:"), tr("水平时间切片采样索引")));
     timeSlider_ = new QSlider(Qt::Horizontal, bottomBar);
     timeSlider_->setObjectName(QStringLiteral("timeSlider"));
-    timeSlider_->setMinimumWidth(64);
+    timeSlider_->setMinimumWidth(48);
     timeSpin_ = new QSpinBox(bottomBar);
     timeSpin_->setObjectName(QStringLiteral("timeSpin"));
     timeSpin_->setFont(monoFont);
@@ -285,7 +288,8 @@ void Seismic3DViewPanel::buildBottomSliceBar(QVBoxLayout *mainLay) {
     bottomLay->addWidget(timeSpin_);
     bottomLay->addWidget(timeMsLabel_);
 
-    mainLay->addWidget(bottomBar);
+    // 三列滑块 + 三个数值框的单行底栏同样包进 PaleoToolRow，避免硬撑窗格宽。
+    mainLay->addWidget(new PaleoToolRow(bottomBar, this));
 }
 
 void Seismic3DViewPanel::ensureMemoryHintBar() {
@@ -429,6 +433,10 @@ void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
                 recolorizeSlice(static_cast<SeismicSliceSlot>(slot));
     });
     connect(btnCmapEdit_, &QToolButton::clicked, this, [this]() {
+        // QWidgetAction 内按钮不会自动收起父 QMenu；先关闭「工具」弹出面板，
+        // 避免 Qt::Popup 抓取与模态对话框争抢焦点。
+        if (btnToolsMenu_ && btnToolsMenu_->menu())
+            btnToolsMenu_->menu()->close();
         // 控制点编辑：每行 "位置 颜色(#RRGGBB)"，0=负峰 1=正峰
         PaleoDialog dlg(this);
         dlg.setHeaderTitle(tr("自定义 colormap 控制点（位置 0..1，颜色 #RRGGBB）"));
@@ -549,6 +557,10 @@ void Seismic3DViewPanel::buildRenderControls(QHBoxLayout *lay, QWidget *bar) {
         clearLineSection();
     });
     connect(btnTfEdit_, &QToolButton::clicked, this, [this]() {
+        // QWidgetAction 内按钮不会自动收起父 QMenu；先关闭「工具」弹出面板，
+        // 避免 Qt::Popup 抓取与模态对话框争抢焦点。
+        if (btnToolsMenu_ && btnToolsMenu_->menu())
+            btnToolsMenu_->menu()->close();
         // 编辑器对话框：预设 + 曲线（变更实时生效——每拖一下只重传 256B LUT）
         if (!tf_.isValid())
             tf_ = Seismic3DTransferFunction::preset(QStringLiteral("均匀半透明"));
@@ -641,6 +653,10 @@ void Seismic3DViewPanel::buildSweepControls(QHBoxLayout *lay, QWidget *bar) {
             sweepTimer_->setInterval(1000 / std::clamp(fps, 1, 60));
     });
     connect(btnSweepExport_, &QToolButton::clicked, this, [this]() {
+        // QWidgetAction 内按钮不会自动收起父 QMenu；先关闭「工具」弹出面板，
+        // 避免 Qt::Popup 抓取与模态对话框争抢焦点。
+        if (btnToolsMenu_ && btnToolsMenu_->menu())
+            btnToolsMenu_->menu()->close();
         const QString dir = PaleoFileDialog::getExistingDirectory(
             this, tr("选择扫掠 PNG 序列导出目录"));
         if (dir.isEmpty())
@@ -694,6 +710,10 @@ void Seismic3DViewPanel::buildViewControls(QHBoxLayout *lay, QWidget *bar) {
             PaleoNotify::critical(this, tr("导出失败"), tr("保存 PNG 失败。"));
     });
     connect(btnCamSave_, &QToolButton::clicked, this, [this]() {
+        // QWidgetAction 内按钮不会自动收起父 QMenu；先关闭「工具」弹出面板，
+        // 避免 Qt::Popup 抓取与模态对话框争抢焦点。
+        if (btnToolsMenu_ && btnToolsMenu_->menu())
+            btnToolsMenu_->menu()->close();
         PaleoPrompt::TextOptions opt;
         opt.text = tr("视角 %1").arg(camBookmarks_.size() + 1);
         const auto entered = PaleoPrompt::getText(this, tr("保存视角书签"), tr("视角名："), opt);

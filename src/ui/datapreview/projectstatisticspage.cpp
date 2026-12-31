@@ -182,6 +182,9 @@ void ProjectStatisticsPage::buildHeroBar(QWidget *body) {
                              m_heroInfoWidget, true);
   m_projectMeta->setObjectName(QStringLiteral("dashboardProjectMeta"));
   m_projectMeta->setWordWrap(false);
+  // 长路径单行文本不得撑大 Hero 卡片最小宽；全文经 tooltip 可读。
+  m_projectMeta->setMinimumWidth(0);
+  m_projectMeta->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
   textCol->addWidget(m_projectMeta);
   infoOuter->addLayout(textCol, 1);
 
@@ -514,7 +517,8 @@ void ProjectStatisticsPage::updateHeroSection() {
     metaParts << tr("打开或新建工区工程后，此处将实时展示工区空间分布与分析进度");
   }
   m_projectMeta->setText(metaParts.join(QStringLiteral("  ·  ")));
-  m_projectMeta->setToolTip(p.projectPath);
+  m_projectMeta->setToolTip(p.projectPath.isEmpty() ? m_projectMeta->text()
+                                                    : m_projectMeta->text() + QLatin1Char('\n') + p.projectPath);
 
   const QString ts = m_snapshot.refreshedAt.isValid()
                          ? m_snapshot.refreshedAt.toString(QStringLiteral("HH:mm:ss"))

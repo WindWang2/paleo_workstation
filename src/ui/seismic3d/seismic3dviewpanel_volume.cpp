@@ -13,6 +13,7 @@
 #include <QSpinBox>
 #include <QToolButton>
 #include <QWidget>
+#include <QScrollArea>
 #include <QTimer>
 
 // SF-1（full-audit-20261020）：视图侧堆叠层清理入口定义在此 TU——
@@ -176,8 +177,14 @@ void Seismic3DViewPanel::setVolume(std::shared_ptr<SgyVolume> volume) {
 }
 
 void Seismic3DViewPanel::setEmbeddedToolbarVisible(bool visible) {
-    if (topBar_)
-        topBar_->setVisible(visible);
+    if (!topBar_)
+        return;
+    topBar_->setVisible(visible);
+    // topBar_ 被 PaleoToolRow 包裹（父链：viewport → QScrollArea）；宿主须同步显隐，
+    // 否则隐藏顶栏后仍留下空滚动行。isEmbeddedToolbarVisible 仍以 topBar_ 为准。
+    if (QWidget *vp = topBar_->parentWidget())
+        if (auto *host = qobject_cast<QScrollArea *>(vp->parentWidget()))
+            host->setVisible(visible);
 }
 
 bool Seismic3DViewPanel::isEmbeddedToolbarVisible() const {

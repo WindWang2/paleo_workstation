@@ -57,7 +57,7 @@ CrossplotCanvas::CrossplotCanvas(QWidget *parent) : QWidget(parent) {
   setAccessibleName(tr("散点交会图，拖动套索，Shift 拖动框选，单击定位"));
 }
 QRectF CrossplotCanvas::plotRect() const {
-  return QRectF(46, 14, std::max(1, width() - 62), std::max(1, height() - 38));
+  return QRectF(46, 14, std::max(1, width() - 62), std::max(1, height() - 52));
 }
 QPointF CrossplotCanvas::normalized(QPointF p) const {
   const auto r = plotRect();
@@ -178,7 +178,7 @@ void CrossplotCanvas::renderPlot(QPainter &p) {
   p.drawRect(r);
   p.setFont(PaleoTheme::bodyFont());
   p.setPen(t.text);
-  p.drawText(QRectF(r.left(), r.bottom() + 20, r.width(), 20), Qt::AlignCenter,
+  p.drawText(QRectF(r.left(), r.bottom() + 18, r.width(), 20), Qt::AlignCenter,
              m_frame.xTitle);
   p.save();
   p.translate(16, r.center().y());
@@ -457,9 +457,9 @@ CrossplotPanel::CrossplotPanel(QWidget *parent) : QWidget(parent) {
   auto *statusBar = new QHBoxLayout;
   statusBar->setContentsMargins(0, 0, 0, 0); statusBar->setSpacing(tok.spacingSm);
   m_stats = new QLabel(tr("选区：N=0"), this); m_stats->setFont(PaleoTheme::monoFont());
-  m_stats->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed); statusBar->addWidget(m_stats);
+  m_stats->setMinimumWidth(0); m_stats->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed); m_stats->setToolTip(m_stats->text()); statusBar->addWidget(m_stats);
   m_message = new QLabel(tr("簇编号不代表地质相；写回后可在智能编图中矢量化。"), this);
-  m_message->setMinimumWidth(0); m_message->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+  m_message->setMinimumWidth(0); m_message->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed); m_message->setToolTip(m_message->text());
   statusBar->addWidget(m_message, 1);
   display->addLayout(statusBar);
   m_classes = new QLabel(this);
@@ -658,6 +658,7 @@ void CrossplotPanel::setSelection(const Selection &s,
                        .arg(s.indices.size())
                        .arg(s.fraction * 100, 0, 'f', 2)
                        .arg(values.join(QStringLiteral("；"))));
+  m_stats->setToolTip(m_stats->text());
 }
 void CrossplotPanel::setBusy(bool busy) {
   if (busy && !m_busy)
@@ -713,6 +714,7 @@ void CrossplotPanel::setBusy(bool busy) {
 void CrossplotPanel::setProgress(int percent) { m_progress->setValue(percent); }
 void CrossplotPanel::setMessage(const QString &text) {
   m_message->setText(text);
+  m_message->setToolTip(text);
 }
 void CrossplotPanel::setClassified(bool available,
                                    const QVector<qint64> &counts) {

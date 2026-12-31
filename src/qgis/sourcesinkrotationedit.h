@@ -64,6 +64,7 @@ class PALEO_DATA_GIS_GUI_EXPORT SourceSinkRotationEditSession : public QObject
 
     // 由编辑工具调用，信号只由会话自身发出（signal-ownership）。
     void notifyAzimuthEdited( const QString &sourceId, double azimuthDeg );
+    void notifyPositionEdited( const QString &sourceId, const QPointF &canvasPoint );
     void notifyNumericAzimuthRequested( const QString &sourceId );
     void notifySelectionChanged( const QString &sourceId );
     void notifySessionEnded();
@@ -71,6 +72,7 @@ class PALEO_DATA_GIS_GUI_EXPORT SourceSinkRotationEditSession : public QObject
   signals:
     // 拖曳结束（或键盘微调结束）时发出，调用方写入 azimuthDeg 属性。
     void azimuthEdited( const QString &sourceId, double azimuthDeg );
+    void positionEdited( const QString &sourceId, const QPointF &canvasPoint );
     // 双击手柄 / 度数标签，调用方弹出度数输入。
     void numericAzimuthRequested( const QString &sourceId );
     void selectionChanged( const QString &sourceId );

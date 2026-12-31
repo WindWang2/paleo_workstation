@@ -7,6 +7,7 @@
 #include "qgislayerorganizer.h"
 #include "qgislayerservice.h"
 #include "qgisprojectservice.h"
+#include "sourcesinkfeatureeditutils.h"
 #include "sourcesinkgeom_internal.h"
 #include "sourcesinkrotationedit.h"
 #include "../domain/sourcesink/sourcesinksystem.h"
@@ -69,48 +70,8 @@ QString layerKeySinks( const QString &unitId )
   return QStringLiteral( "source_sink.%1.sinks" ).arg( unitId );
 }
 
-void applySourceArrowStyle( QgsVectorLayer *layer )
-{
-  if ( !layer )
-    return;
-  auto *arrow = new QgsSimpleMarkerSymbolLayer( Qgis::MarkerShape::Arrow );
-  arrow->setSize( 8.0 );
-  arrow->setSizeUnit( Qgis::RenderUnit::Millimeters );
-  arrow->setColor( QColor( QStringLiteral( "#D94E28" ) ) );
-  arrow->setStrokeColor( QColor( QStringLiteral( "#6E220E" ) ) );
-  arrow->setStrokeWidth( 0.45 );
-  arrow->setDataDefinedProperty( QgsSymbolLayer::Property::Angle,
-                                 QgsProperty::fromField( QStringLiteral( "azimuthDeg" ) ) );
-
-  auto *anchor = new QgsSimpleMarkerSymbolLayer( Qgis::MarkerShape::Circle );
-  anchor->setSize( 2.6 );
-  anchor->setSizeUnit( Qgis::RenderUnit::Millimeters );
-  anchor->setColor( QColor( QStringLiteral( "#FFFFFF" ) ) );
-  anchor->setStrokeColor( QColor( QStringLiteral( "#6E220E" ) ) );
-  anchor->setStrokeWidth( 0.5 );
-
-  QgsSymbolLayerList layers;
-  layers.append( arrow );
-  layers.append( anchor );
-  auto *symbol = new QgsMarkerSymbol( layers );
-  layer->setRenderer( new QgsSingleSymbolRenderer( symbol ) );
-}
-
-void applySinkPolygonStyle( QgsVectorLayer *layer )
-{
-  if ( !layer )
-    return;
-  auto *fill = new QgsSimpleFillSymbolLayer();
-  fill->setColor( QColor( 43, 124, 179, 72 ) );
-  fill->setStrokeColor( QColor( QStringLiteral( "#1B5E8A" ) ) );
-  fill->setStrokeWidth( 0.7 );
-  fill->setStrokeWidthUnit( Qgis::RenderUnit::Millimeters );
-
-  QgsSymbolLayerList layers;
-  layers.append( fill );
-  auto *symbol = new QgsFillSymbol( layers );
-  layer->setRenderer( new QgsSingleSymbolRenderer( symbol ) );
-}
+void applySourceArrowStyle( QgsVectorLayer *layer ) { applySourceArrowStyleImpl( layer ); }
+void applySinkPolygonStyle( QgsVectorLayer *layer ) { applySinkPolygonStyleImpl( layer ); }
 
 QgsAdvancedDigitizingDockWidget *resolveSourceSinkCadDock( QgsMapCanvas *canvas )
 {
@@ -197,6 +158,7 @@ class SourcePointAzimuthTool : public QgsMapToolCapture
       , m_onDone( std::move( onDone ) )
       , m_onAbort( std::move( onAbort ) )
     {
+      mToolName = QObject::tr( "绘制源" );
       setCursor( Qt::CrossCursor );
       setCurrentCaptureTechnique( Qgis::CaptureTechnique::StraightSegments );
     }
@@ -318,6 +280,7 @@ class SinkNativeCaptureTool : public QgsMapToolCapture
       , m_onError( std::move( onError ) )
       , m_onAbort( std::move( onAbort ) )
     {
+      mToolName = QObject::tr( "绘制汇" );
       setCursor( Qt::CrossCursor );
       setCurrentCaptureTechnique( Qgis::CaptureTechnique::StraightSegments );
     }
@@ -769,6 +732,7 @@ struct SourceSinkCanvasToolHost::Impl
 {
   QPointer<QgisCanvasController> canvasCtl;
   QPointer<QgisEditingService> editingSvc;
+  std::function<bool( const QString & )> managedEditStarter;
   QPointer<QgsMapTool> tool;
   SourceSinkRotationEditSession *edit = nullptr;
   QPointer<QgisCanvasController> editCanvasCtl;
@@ -792,10 +756,26 @@ void SourceSinkCanvasToolHost::setEditingService( QgisEditingService *editingSvc
   if ( !m_impl )
     return;
   m_impl->editingSvc = editingSvc;
-  if ( m_impl->edit )
+  if ( m_impl->edit && !m_impl->managedEditStarter )
     m_impl->edit->setLayerEditStarter( [svc = QPointer<QgisEditingService>( editingSvc )]( QgsVectorLayer *vl ) {
       return svc ? svc->beginEdit( vl, nullptr ) : ( vl && vl->startEditing() );
     } );
+}
+
+void SourceSinkCanvasToolHost::setManagedEditStarter( std::function<bool( const QString &layerId )> starter )
+{
+  if ( !m_impl )
+    return;
+  m_impl->managedEditStarter = std::move( starter );
+  if ( m_impl->edit )
+  {
+    auto fn = m_impl->managedEditStarter;
+    auto svc = m_impl->editingSvc;
+    m_impl->edit->setLayerEditStarter( [fn, svc]( QgsVectorLayer *vl ) {
+      if ( fn && vl && fn( vl->id() ) ) return true;
+      return svc ? svc->beginEdit( vl, nullptr ) : ( vl && vl->startEditing() );
+    } );
+  }
 }
 
 paleo::VoidResult SourceSinkCanvasToolHost::startSourceCapture( QgisCanvasController *canvasCtl,
@@ -812,6 +792,8 @@ paleo::VoidResult SourceSinkCanvasToolHost::startSourceCapture( QgisCanvasContro
   {
     paleo::constraintcrs::ensureCanonicalStoreCrs( vl );
     canvasCtl->canvas()->setCurrentLayer( vl );
+    if ( m_impl->managedEditStarter && !vl->readOnly() )
+      (void)m_impl->managedEditStarter( vl->id() );
   }
   auto *tool = new SourcePointAzimuthTool(
       canvasCtl->canvas(),
@@ -851,6 +833,8 @@ paleo::VoidResult SourceSinkCanvasToolHost::startSinkCapture( QgisCanvasControll
   {
     paleo::constraintcrs::ensureCanonicalStoreCrs( vl );
     canvasCtl->canvas()->setCurrentLayer( vl );
+    if ( m_impl->managedEditStarter && !vl->readOnly() )
+      (void)m_impl->managedEditStarter( vl->id() );
   }
   auto *tool = new SinkNativeCaptureTool(
       canvasCtl->canvas(),
@@ -899,11 +883,18 @@ paleo::VoidResult SourceSinkCanvasToolHost::startEditSession( QgisCanvasControll
   {
     m_impl->edit = new SourceSinkRotationEditSession( this );
     m_impl->edit->setLayerEditStarter(
-        [svc = m_impl->editingSvc]( QgsVectorLayer *vl ) {
+        [fn = m_impl->managedEditStarter, svc = m_impl->editingSvc]( QgsVectorLayer *vl ) {
+          if ( fn && vl && fn( vl->id() ) ) return true;
           return svc ? svc->beginEdit( vl, nullptr ) : ( vl && vl->startEditing() );
         } );
     connect( m_impl->edit, &SourceSinkRotationEditSession::azimuthEdited,
              this, &SourceSinkCanvasToolHost::editAzimuthChanged );
+    connect( m_impl->edit, &SourceSinkRotationEditSession::positionEdited,
+             this, [this]( const QString &sourceId, const QPointF &canvasPt ) {
+               const auto localRes = transformPointFromCanvas( m_impl->editCanvasCtl.data(), canvasPt );
+               if ( localRes )
+                 emit editPositionChanged( sourceId, localRes.value() );
+             } );
     connect( m_impl->edit, &SourceSinkRotationEditSession::numericAzimuthRequested,
              this, &SourceSinkCanvasToolHost::editNumericAzimuthRequested );
     connect( m_impl->edit, &SourceSinkRotationEditSession::selectionChanged,

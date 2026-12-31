@@ -12,7 +12,20 @@
 #include <qgsfeatureiterator.h>
 #include <qgsgeometry.h>
 #include <qgspointxy.h>
+#include <QColor>
+#include <QFont>
+#include <qgsfillsymbol.h>
+#include <qgsfillsymbollayer.h>
+#include <qgsmaplayer.h>
+#include <qgsmarkersymbol.h>
+#include <qgsmarkersymbollayer.h>
+#include <qgspallabeling.h>
+#include <qgsproperty.h>
+#include <qgssinglesymbolrenderer.h>
+#include <qgstextbuffersettings.h>
+#include <qgstextformat.h>
 #include <qgsvectorlayer.h>
+#include <qgsvectorlayerlabeling.h>
 
 namespace SourceSink
 {
@@ -188,6 +201,122 @@ bool restoreLayerEditSnapshot(QgsVectorLayer *layer, const LayerEditSnapshot &sn
     layer->undoStack()->endMacro();
   layer->triggerRepaint();
   return ok;
+}
+
+
+bool isSourceSinkLayerImpl(const QgsMapLayer *layer)
+{
+  if (!layer)
+    return false;
+  const QString pid = layer->customProperty(QStringLiteral("paleoLayerId")).toString();
+  return pid.startsWith(QLatin1String("source_sink.")) &&
+         (pid.endsWith(QLatin1String(".sources")) || pid.endsWith(QLatin1String(".sinks")));
+}
+
+bool isSourceLayerImpl(const QgsMapLayer *layer)
+{
+  if (!layer)
+    return false;
+  const QString pid = layer->customProperty(QStringLiteral("paleoLayerId")).toString();
+  return pid.startsWith(QLatin1String("source_sink.")) && pid.endsWith(QLatin1String(".sources"));
+}
+
+bool isSinkLayerImpl(const QgsMapLayer *layer)
+{
+  if (!layer)
+    return false;
+  const QString pid = layer->customProperty(QStringLiteral("paleoLayerId")).toString();
+  return pid.startsWith(QLatin1String("source_sink.")) && pid.endsWith(QLatin1String(".sinks"));
+}
+
+static void applyCompactFeatureLabeling(QgsVectorLayer *layer,
+                                        const QString &exprOrField,
+                                        bool isExpression,
+                                        const QColor &textColor,
+                                        bool isPoint)
+{
+  QgsPalLayerSettings pal;
+  pal.fieldName = exprOrField;
+  pal.isExpression = isExpression;
+  pal.placement = isPoint ? Qgis::LabelPlacement::AroundPoint : Qgis::LabelPlacement::Horizontal;
+  if (isPoint)
+  {
+    pal.dist = 2.5;
+    pal.distUnits = Qgis::RenderUnit::Millimeters;
+  }
+  QgsTextFormat fmt;
+  QFont f;
+  f.setPointSizeF(8.5);
+  fmt.setFont(f);
+  fmt.setSize(8.5);
+  fmt.setSizeUnit(Qgis::RenderUnit::Points);
+  fmt.setColor(textColor);
+  QgsTextBufferSettings buf;
+  buf.setEnabled(true);
+  buf.setSize(0.8);
+  buf.setSizeUnit(Qgis::RenderUnit::Millimeters);
+  buf.setColor(QColor(255, 255, 255, 220));
+  fmt.setBuffer(buf);
+  pal.setFormat(fmt);
+  layer->setLabeling(new QgsVectorLayerSimpleLabeling(pal));
+  layer->setLabelsEnabled(true);
+}
+
+void applySourceArrowStyleImpl(QgsVectorLayer *layer)
+{
+  if (!layer)
+    return;
+  auto *arrow = new QgsSimpleMarkerSymbolLayer(Qgis::MarkerShape::Arrow);
+  arrow->setSize(8.0);
+  arrow->setSizeUnit(Qgis::RenderUnit::Millimeters);
+  arrow->setColor(QColor(QStringLiteral("#D94E28")));
+  arrow->setStrokeColor(QColor(QStringLiteral("#6E220E")));
+  arrow->setStrokeWidth(0.45);
+  arrow->setDataDefinedProperty(QgsSymbolLayer::Property::Angle,
+                                QgsProperty::fromField(QStringLiteral("azimuthDeg")));
+  arrow->setDataDefinedProperty(
+      QgsSymbolLayer::Property::FillColor,
+      QgsProperty::fromExpression(QStringLiteral("coalesce(nullif(trim(\"color_hex\"), ''), '#D94E28')")));
+
+  auto *anchor = new QgsSimpleMarkerSymbolLayer(Qgis::MarkerShape::Circle);
+  anchor->setSize(2.6);
+  anchor->setSizeUnit(Qgis::RenderUnit::Millimeters);
+  anchor->setColor(QColor(QStringLiteral("#FFFFFF")));
+  anchor->setStrokeColor(QColor(QStringLiteral("#6E220E")));
+  anchor->setStrokeWidth(0.5);
+
+  QgsSymbolLayerList layers;
+  layers.append(arrow);
+  layers.append(anchor);
+  auto *symbol = new QgsMarkerSymbol(layers);
+  layer->setRenderer(new QgsSingleSymbolRenderer(symbol));
+  applyCompactFeatureLabeling(
+      layer,
+      QStringLiteral("trim(coalesce(\"name\", '')) || CASE WHEN \"azimuthDeg\" IS NOT NULL THEN ' (' || round(\"azimuthDeg\", 0) || '°)' ELSE '' END"),
+      true, QColor(QStringLiteral("#5C1D0C")), true);
+}
+
+void applySinkPolygonStyleImpl(QgsVectorLayer *layer)
+{
+  if (!layer)
+    return;
+  auto *fill = new QgsSimpleFillSymbolLayer();
+  fill->setColor(QColor(43, 124, 179, 72));
+  fill->setStrokeColor(QColor(QStringLiteral("#1B5E8A")));
+  fill->setStrokeWidth(0.7);
+  fill->setStrokeWidthUnit(Qgis::RenderUnit::Millimeters);
+  fill->setDataDefinedProperty(
+      QgsSymbolLayer::Property::FillColor,
+      QgsProperty::fromExpression(QStringLiteral("set_color_part(coalesce(nullif(trim(\"fill_hex\"), ''), '#2B7CB3'), 'alpha', 72)")));
+  fill->setDataDefinedProperty(
+      QgsSymbolLayer::Property::StrokeColor,
+      QgsProperty::fromExpression(QStringLiteral("coalesce(nullif(trim(\"stroke_hex\"), ''), '#1B5E8A')")));
+
+  QgsSymbolLayerList layers;
+  layers.append(fill);
+  auto *symbol = new QgsFillSymbol(layers);
+  layer->setRenderer(new QgsSingleSymbolRenderer(symbol));
+  applyCompactFeatureLabeling(layer, QStringLiteral("name"), false, QColor(QStringLiteral("#144666")), false);
 }
 
 } // namespace SourceSink

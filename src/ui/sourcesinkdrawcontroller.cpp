@@ -10,6 +10,9 @@
 #include "../qgis/sourcesinklayerops.h"
 
 #include <QDialog>
+#include <QGuiApplication>
+#include <QMessageBox>
+#include <QPushButton>
 #include "paleofiledialog.h"
 #include <QFileInfo>
 #include <QScopedValueRollback>
@@ -69,6 +72,13 @@ SourceSinkDrawController::SourceSinkDrawController( SourceSinkWorkflow *workflow
              if ( !res && !res.message().isEmpty() )
                emit statusMessage( res.message() );
            } );
+  connect( m_toolHost, &SourceSinkCanvasToolHost::editPositionChanged, this,
+           [this]( const QString &sourceId, const QPointF &localPt ) {
+             if ( !m_wf ) return;
+             const auto res = m_wf->updateSourcePosition( sourceId, localPt );
+             if ( !res && !res.message().isEmpty() )
+               emit statusMessage( res.message() );
+           } );
   connect( m_toolHost, &SourceSinkCanvasToolHost::editNumericAzimuthRequested, this,
            [this]( const QString &sourceId ) {
              promptEditSourceAzimuthFor( sourceId, nullptr );
@@ -123,10 +133,40 @@ void SourceSinkDrawController::bindProject( DataCatalog *catalog, const QString 
 
 void SourceSinkDrawController::setEditingService( QgisEditingService *editingSvc )
 {
-  if ( m_wf )
-    m_wf->setEditingService( editingSvc );
-  if ( m_toolHost )
-    m_toolHost->setEditingService( editingSvc );
+  if ( m_wf ) m_wf->setEditingService( editingSvc );
+  if ( m_toolHost ) m_toolHost->setEditingService( editingSvc );
+}
+
+void SourceSinkDrawController::setManagedEditStarter( std::function<bool( const QString &layerId )> starter )
+{
+  m_hasManagedToolbar = static_cast<bool>( starter );
+  if ( m_toolHost ) m_toolHost->setManagedEditStarter( std::move( starter ) );
+}
+
+void SourceSinkDrawController::setLayerSelector( std::function<void( const QString &paleoLayerId )> selector )
+{
+  m_layerSelector = std::move( selector );
+}
+
+void SourceSinkDrawController::setDirtyUnitSwitchPrompter(
+    std::function<DirtyUnitSwitchChoice( const QString &, const QString & )> prompter )
+{
+  m_dirtySwitchPrompter = std::move( prompter );
+}
+
+bool SourceSinkDrawController::createOrOpenLayersFromTree( QWidget *parent, const QString &kind )
+{
+  if ( !m_wf ) return false;
+  if ( !m_wf->hasActiveDocument() && !promptNewOrOpen( parent ) ) return false;
+  const QString unitId = m_wf->document().binding.unitId;
+  const QString targetKey = ( kind == QLatin1String( "sinks" ) )
+                                ? QStringLiteral( "source_sink.%1.sinks" ).arg( unitId )
+                                : QStringLiteral( "source_sink.%1.sources" ).arg( unitId );
+  if ( m_layerSelector ) m_layerSelector( targetKey );
+  emit statusMessage( kind == QLatin1String( "sinks" )
+                          ? tr( "已就绪汇图层：点击顶部铅笔「编辑」开关即可直接绘制汇多边形" )
+                          : tr( "已就绪源图层：点击顶部铅笔「编辑」开关即可直接绘制源箭头" ) );
+  return true;
 }
 
 paleo::Result<QStringList> SourceSinkDrawController::importSinksFromSelectedFacies( QWidget *parent )
@@ -202,22 +242,31 @@ void SourceSinkDrawController::onActiveStratigraphicUnitChanged(
       emit stratigraphicUnitChanged();
       return;
     }
-    if ( !m_wf->isDirty() )
+    bool allowSwitch = !m_wf->isDirty();
+    if ( !allowSwitch && ( m_dirtySwitchPrompter || QGuiApplication::platformName() != QLatin1String( "offscreen" ) ) )
+    {
+      const QString curTitle = m_wf->document().title, nextLabel = stratigraphicDisplayPath( unit );
+      DirtyUnitSwitchChoice choice = DirtyUnitSwitchChoice::Stay;
+      if ( m_dirtySwitchPrompter ) choice = m_dirtySwitchPrompter( curTitle, nextLabel );
+      else {
+        QMessageBox box( QMessageBox::Question, tr( "切换地层单元" ),
+                         tr( "当前源汇系统「%1」存在未保存修改，切换到「%2」前如何处理？" ).arg( curTitle, nextLabel ) );
+        auto *saveBtn = box.addButton( tr( "保存并切换" ), QMessageBox::AcceptRole );
+        auto *discardBtn = box.addButton( tr( "放弃修改并切换" ), QMessageBox::DestructiveRole );
+        box.addButton( tr( "留在当前层段" ), QMessageBox::RejectRole );
+        box.exec();
+        if ( box.clickedButton() == saveBtn ) choice = DirtyUnitSwitchChoice::SaveAndSwitch;
+        else if ( box.clickedButton() == discardBtn ) choice = DirtyUnitSwitchChoice::DiscardAndSwitch;
+      }
+      if ( choice == DirtyUnitSwitchChoice::SaveAndSwitch ) allowSwitch = commitVersion().hasValue();
+      else if ( choice == DirtyUnitSwitchChoice::DiscardAndSwitch ) { stopDrawing(); leaveEditMode(); m_wf->discardAndCloseActiveDocument(); allowSwitch = true; }
+    }
+    if ( allowSwitch )
     {
       SourceSinkStore store( m_wf->catalog(), m_wf->projectDir() );
       const QString existingId = store.assetIdForUnit( unitKey );
-      if ( !existingId.isEmpty() )
-      {
-        stopDrawing();
-        leaveEditMode();
-        (void)openAsset( existingId );
-      }
-      else if ( m_wf->hasActiveDocument() )
-      {
-        stopDrawing();
-        leaveEditMode();
-        m_wf->closeActiveDocumentIfClean();
-      }
+      if ( !existingId.isEmpty() ) { stopDrawing(); leaveEditMode(); (void)openAsset( existingId ); }
+      else if ( m_wf->hasActiveDocument() ) { stopDrawing(); leaveEditMode(); m_wf->closeActiveDocumentIfClean(); }
     }
   }
   emit stratigraphicUnitChanged();
@@ -244,13 +293,12 @@ paleo::VoidResult SourceSinkDrawController::createOrOpenForStratigraphicUnit(
     const paleo::strat::UnitSelection &unit )
 {
   if ( !m_wf )
-    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
-                                     QStringLiteral( "源汇工作流未初始化" ) );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ), QStringLiteral( "源汇工作流未初始化" ) );
   const paleo::VoidResult res = m_wf->createOrOpenForStratigraphicUnit( unit );
-  if ( res )
-  {
+  if ( res ) {
     (void)refreshOriginStaleStates();
-    (void)enterEditMode();
+    if ( m_hasManagedToolbar ) { if ( m_layerSelector ) m_layerSelector( QStringLiteral( "source_sink.%1.sources" ).arg( m_wf->document().binding.unitId ) ); }
+    else (void)enterEditMode();
   }
   return res;
 }
@@ -258,13 +306,12 @@ paleo::VoidResult SourceSinkDrawController::createOrOpenForStratigraphicUnit(
 paleo::VoidResult SourceSinkDrawController::createOrOpenForUnit( const QString &unitId )
 {
   if ( !m_wf )
-    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
-                                     QStringLiteral( "源汇工作流未初始化" ) );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ), QStringLiteral( "源汇工作流未初始化" ) );
   const paleo::VoidResult res = m_wf->createOrOpenForUnit( unitId );
-  if ( res )
-  {
+  if ( res ) {
     (void)refreshOriginStaleStates();
-    (void)enterEditMode();
+    if ( m_hasManagedToolbar ) { if ( m_layerSelector ) m_layerSelector( QStringLiteral( "source_sink.%1.sources" ).arg( m_wf->document().binding.unitId ) ); }
+    else (void)enterEditMode();
   }
   return res;
 }
@@ -272,13 +319,12 @@ paleo::VoidResult SourceSinkDrawController::createOrOpenForUnit( const QString &
 paleo::VoidResult SourceSinkDrawController::openAsset( const QString &assetId )
 {
   if ( !m_wf )
-    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ),
-                                     QStringLiteral( "源汇工作流未初始化" ) );
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_workflow" ), QStringLiteral( "源汇工作流未初始化" ) );
   const paleo::VoidResult res = m_wf->openAsset( assetId );
-  if ( res )
-  {
+  if ( res ) {
     (void)refreshOriginStaleStates();
-    (void)enterEditMode();
+    if ( m_hasManagedToolbar ) { if ( m_layerSelector ) m_layerSelector( QStringLiteral( "source_sink.%1.sources" ).arg( m_wf->document().binding.unitId ) ); }
+    else (void)enterEditMode();
   }
   return res;
 }

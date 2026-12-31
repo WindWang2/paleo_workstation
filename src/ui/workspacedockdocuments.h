@@ -101,6 +101,7 @@ public:
   QWidget *currentDocumentContent() const;
   QWidget *documentContent(const QString &name) const;
   bool closeDocument(const QString &name, bool askHost); // 关闭指定文档；askHost 时先问宿主
+  bool closeView(const QString &viewId, bool askHost);   // 关闭文档或可关闭常驻面（surface:<name>）
   void userActivateCurrent(); // 用户明确激活当前文档（快捷键等），用于大体积按需加载
   QString documentTitle(const QString &name) const;
 
@@ -158,6 +159,7 @@ private:
   void handleNativeFocusedViewChanged(const QString &id);
   void handleNativeViewCloseRequested(const QString &id);
   void handleNativeViewClosed(const QString &id);
+  void rehomeClosedSurface(QWidget *taken);
   void handleNativeTabContextMenu(const QString &id, const QPoint &globalPos);
   bool nativeAdoptDocument(const QString &name, QWidget *content, const QString &title,
                            bool owned);
@@ -196,6 +198,8 @@ private:
     QPointer<QWidget> content;
     QString title;
     QString toolTip;
+    QString defaultTitle;
+    QString defaultToolTip;
     QString pageId;
     bool closable = true;
   };

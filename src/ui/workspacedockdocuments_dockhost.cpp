@@ -562,7 +562,22 @@ bool WorkspaceDockDocuments::restoreDockLayout(const QByteArray &state)
     QByteArray adsState;
     in >> adsState;
     if (in.status() != QDataStream::Ok || adsState.isEmpty()) return false;
-    return m_dockHost->restoreLayout(adsState);
+    if (!m_dockHost->restoreLayout(adsState)) return false;
+    // 恢复后以宿主焦点为准同步原生焦点记录、ActiveViewTracker 与已打开视图列表。
+    const QString hostFocus = m_dockHost->focusedViewId();
+    if (!hostFocus.isEmpty() && m_dockHost->hasView(hostFocus)) m_nativeFocusedViewId = hostFocus;
+    else if (m_nativeFocusedViewId.isEmpty() || !m_dockHost->hasView(m_nativeFocusedViewId))
+      m_nativeFocusedViewId.clear();
+    const QString fid = effectiveNativeFocusedId();
+    m_nativeFocusedViewId = fid;
+    if (m_activeViewTracker && !fid.isEmpty() && m_activeViewTracker->contains(fid))
+      m_activeViewTracker->setActiveView(fid);
+    emit openViewsChanged();
+    return true;
+  }
+  if (version != kDockLayoutVersion) {
+    redockAllFromHost();
+    return false;
   }
   QStringList floatingIds;
   QStringList splitIds;

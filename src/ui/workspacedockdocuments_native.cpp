@@ -11,6 +11,7 @@
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QTimer>
+#include <QVariantMap>
 
 namespace {
 void showDockNative(QDockWidget *dock, bool visible)
@@ -104,10 +105,13 @@ QString WorkspaceDockDocuments::decoratedDocumentTitle(const QString &name, QStr
 QString WorkspaceDockDocuments::effectiveNativeFocusedId() const
 {
   if (!m_dockHost) return {};
-  const QString hostFocus = m_dockHost->focusedViewId();
-  if (!hostFocus.isEmpty() && m_dockHost->hasView(hostFocus)) return hostFocus;
+  // 优先采用本类记录的焦点：ActiveViewTracker 驱动的切换（鼠标按下阶段、编程式激活）
+  // 往往早于 ADS focusedDockWidget() 更新，此时宿主焦点仍指向旧视图。
+  // 所有激活入口与 focusedViewChanged 都会同步 m_nativeFocusedViewId，不会形成双向重入。
   if (!m_nativeFocusedViewId.isEmpty() && m_dockHost->hasView(m_nativeFocusedViewId))
     return m_nativeFocusedViewId;
+  const QString hostFocus = m_dockHost->focusedViewId();
+  if (!hostFocus.isEmpty() && m_dockHost->hasView(hostFocus)) return hostFocus;
   const QStringList ids = m_dockHost->viewIds();
   return ids.isEmpty() ? QString() : ids.first();
 }
@@ -122,6 +126,8 @@ bool WorkspaceDockDocuments::registerSurfaceWidget(const QString &surface, QWidg
   entry.content = widget;
   entry.title = title.isEmpty() ? surface : title;
   entry.toolTip = entry.title;
+  entry.defaultTitle = entry.title;
+  entry.defaultToolTip = entry.toolTip;
   entry.pageId = surface;
   entry.closable = closable;
   if (m_stack && m_stack->indexOf(widget) >= 0) m_stack->removeWidget(widget);
@@ -172,7 +178,7 @@ void WorkspaceDockDocuments::removeSurfaceFromDockHost(const QString &viewId)
   if (it == m_surfaces.cend() || !it->closable) return;
   QWidget *taken = nullptr;
   if (m_dockHost->hasView(viewId)) m_dockHost->removeView(viewId, &taken);
-  if (taken) { taken->setParent(nullptr); taken->hide(); }
+  rehomeClosedSurface(taken);
   unregisterFromActiveTracker(viewId);
   if (m_nativeFocusedViewId == viewId) m_nativeFocusedViewId = m_dockHost->focusedViewId();
   if (m_dockHost->viewIds().isEmpty()) {
@@ -211,14 +217,25 @@ void WorkspaceDockDocuments::handleNativeViewCloseRequested(const QString &id)
     removeSurfaceFromDockHost(id);
 }
 
+void WorkspaceDockDocuments::rehomeClosedSurface(QWidget *taken)
+{
+  if (!taken) return;
+  // 常驻面移出 DockHost 后必须回到 PaleoMainWindow 对象树（隐藏的 m_stack），
+  // 否则成为无父顶级控件：退出时泄漏 QGIS 资源，findChild("canvasPane") 也会失效。
+  if (m_stack) taken->setParent(m_stack);
+  else taken->setParent(nullptr);
+  taken->hide();
+}
+
 void WorkspaceDockDocuments::handleNativeViewClosed(const QString &id)
 {
-  if (m_documents.contains(id)) {
-    nativeCloseDocument(id, false, true);
-    return;
-  }
-  if (id.startsWith(QLatin1String("surface:")) && m_dockHost && m_dockHost->hasView(id))
-    removeSurfaceFromDockHost(id);
+  // DockHost::viewClosed 源自 ads::CDockWidget::closed，不仅用户关闭会触发，
+  // toggleMaximizeGroup / restoreLayout 通过 toggleView(false) 临时隐藏视图时同样会触发。
+  // 用户主动关闭已由 CustomCloseHandling → viewCloseRequested → handleNativeViewCloseRequested
+  // 闭环（含 mayClose 否决），因此这里绝不销毁文档或把视图移出 DockHost，只刷新列表状态。
+  if (!m_dockHost || id.isEmpty() || !m_dockHost->hasView(id)) return;
+  if (!m_documents.contains(id) && !id.startsWith(QLatin1String("surface:"))) return;
+  emit openViewsChanged();
 }
 
 void WorkspaceDockDocuments::handleNativeTabContextMenu(const QString &id, const QPoint &globalPos)
@@ -448,13 +465,34 @@ void WorkspaceDockDocuments::nativeCloseAll()
     if (m_dockHost->hasView(it->viewId)) {
       QWidget *taken = nullptr;
       m_dockHost->removeView(it->viewId, &taken);
-      if (taken) { taken->setParent(nullptr); taken->hide(); }
+      rehomeClosedSurface(taken);
     }
     unregisterFromActiveTracker(it->viewId);
+    // 重置动态标题缓存，避免切换工程后沿用上一工程的常驻面标题。
+    it->title = it->defaultTitle;
+    it->toolTip = it->defaultToolTip;
+  }
+  if (m_tabs) {
+    auto captions = m_tabs->property("workspaceDocumentCaptions").toMap();
+    for (auto it = m_surfaces.cbegin(); it != m_surfaces.cend(); ++it) captions.remove(it.key());
+    m_tabs->setProperty("workspaceDocumentCaptions", captions);
   }
   m_nativeFocusedViewId.clear();
   emit currentChanged(QString());
   emit openViewsChanged();
+}
+
+bool WorkspaceDockDocuments::closeView(const QString &viewId, bool askHost)
+{
+  if (viewId.isEmpty()) return false;
+  if (viewId.startsWith(QLatin1String("surface:"))) {
+    if (!m_nativeDockMode || !m_dockHost || !m_dockHost->hasView(viewId)) return false;
+    const auto it = m_surfaces.constFind(viewId.mid(8));
+    if (it == m_surfaces.cend() || !it->closable) return false;
+    removeSurfaceFromDockHost(viewId);
+    return !m_dockHost->hasView(viewId);
+  }
+  return closeDocument(viewId, askHost);
 }
 
 bool WorkspaceDockDocuments::nativeDetachDocument(const QString &name, QWidget **outContent,

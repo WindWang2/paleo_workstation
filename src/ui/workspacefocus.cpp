@@ -263,8 +263,18 @@ private:
       m_previousFocus = QApplication::focusWidget();
       m_window->setProperty("workspaceFocused", true);
       mask();
-      if (!QApplication::focusWidget() || !QApplication::focusWidget()->isVisible())
-        m_tabs->setFocus(Qt::ShortcutFocusReason);
+      if (!QApplication::focusWidget() || !QApplication::focusWidget()->isVisible()) {
+        auto *docs = m_window->workspaceDocuments();
+        if (docs && docs->isNativeDockMode() && docs->dockHost()) {
+          // 原生模式下旧 m_tabs 已隐藏，改为聚焦当前活跃视图内容或 DockHost。
+          const QString id = docs->activeViewId();
+          QWidget *target = id.isEmpty() ? nullptr : docs->dockHost()->viewContent(id);
+          if (!target || !target->isVisible()) target = docs->dockHost();
+          target->setFocus(Qt::ShortcutFocusReason);
+        } else if (m_tabs && m_tabs->isVisible()) {
+          m_tabs->setFocus(Qt::ShortcutFocusReason);
+        }
+      }
     } else {
       unmask();
       m_window->setProperty("workspaceFocused", false);

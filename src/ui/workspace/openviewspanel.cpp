@@ -101,6 +101,9 @@ OpenViewsPanel::OpenViewsPanel(WorkspaceDockDocuments *documents,
     for (const auto &v : snapshot) {
       if (!v.active && v.closable && !v.id.isEmpty())
         (void)m_docs->closeDocument(v.id, true);
+      else if (!v.active && v.closable && v.id.isEmpty() && !v.surface.isEmpty() &&
+               m_docs->isNativeDockMode())
+        (void)m_docs->closeView(QStringLiteral("surface:") + v.surface, true);
     }
     refresh();
   });
@@ -241,7 +244,7 @@ void OpenViewsPanel::refresh() {
   for (const auto &v : views) {
     if (v.floating)
       ++floatingCount;
-    if (!v.active && v.closable && !v.id.isEmpty())
+    if (!v.active && v.closable && (!v.id.isEmpty() || m_docs->isNativeDockMode()))
       ++closableOthers;
 
     QString label = v.title.isEmpty() ? (v.id.isEmpty() ? v.surface : v.id) : v.title;
@@ -261,7 +264,8 @@ void OpenViewsPanel::refresh() {
     auto *it = new QListWidgetItem(iconForViewType(v.viewTypeId, v.surface), display, m_list);
     it->setData(kRoleDocId, v.id);
     it->setData(kRoleSurface, v.surface);
-    it->setData(kRoleClosable, v.closable && !v.id.isEmpty());
+    // 原生模式下常驻面（surface:data / surface:correlation）以空 id 列出，按 closable 决定可否关闭。
+    it->setData(kRoleClosable, v.closable && (!v.id.isEmpty() || m_docs->isNativeDockMode()));
     it->setData(kRoleFloating, v.floating);
     it->setSizeHint(QSize(0, kRowHeight));
     it->setToolTip(badges.isEmpty() ? label : label + QLatin1Char('\n') + badges.join(QStringLiteral(" / ")));
@@ -329,8 +333,14 @@ void OpenViewsPanel::showContextMenu(const QPoint &pos) {
   closeAct->setEnabled(closable);
   if (!closable)
     closeAct->setToolTip(tr("主地图视图不可关闭"));
-  connect(closeAct, &QAction::triggered, this, [this, id] {
-    if (m_docs) { (void)m_docs->closeDocument(id, true); refresh(); }
+  connect(closeAct, &QAction::triggered, this, [this, id, viewId, nativeMode] {
+    if (!m_docs)
+      return;
+    if (nativeMode)
+      (void)m_docs->closeView(viewId, true);
+    else
+      (void)m_docs->closeDocument(id, true);
+    refresh();
   });
 
   menu.exec(m_list->mapToGlobal(pos));

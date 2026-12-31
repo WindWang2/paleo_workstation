@@ -840,13 +840,62 @@ private slots:
     QVERIFY(!docs.isDocumentOpen(QStringLiteral("doc:v2")));
     QVERIFY(!tracker.contains(QStringLiteral("doc:v2")));
 
-    // 隐藏后重开 data 常驻面不销毁原控件。
+    // 真正关闭 data 常驻面后重开：不销毁原控件，且关闭期间仍归属 m_stack。
     QPointer<QWidget> dataGuard(dataPane);
-    QVERIFY(dockHost->viewIds().contains(QStringLiteral("surface:data")));
+    QPointer<QWidget> composeGuard(composePane);
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:data")));
+    QVERIFY(!docs.closeView(QStringLiteral("surface:compose"), true)); // 主地图不可关闭
+    QVERIFY(docs.closeView(QStringLiteral("surface:data"), true));
+    QVERIFY(!dockHost->hasView(QStringLiteral("surface:data")));
+    QVERIFY(!tracker.contains(QStringLiteral("surface:data")));
+    QVERIFY(!dataGuard.isNull());
+    QCOMPARE(dataGuard->parentWidget(), static_cast<QWidget *>(stack));
+    QVERIFY(!dataGuard->isVisible());
     docs.showSurface(QStringLiteral("data"), QStringLiteral("data"),
                      QStringLiteral("数据可视化"), QStringLiteral("QGIS 视图"), true);
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:data")));
+    QCOMPARE(dockHost->viewContent(QStringLiteral("surface:data")), dataGuard.data());
     QCOMPARE(docs.currentSurface(), QStringLiteral("data"));
     QVERIFY(!dataGuard.isNull());
+
+    // 分组最大化/还原会临时 toggleView(false) 并发出 viewClosed，不得销毁文档或移除常驻面。
+    QPointer<QWidget> v1Guard(v1);
+    QVERIFY(docs.splitView(QStringLiteral("doc:v1"), DockSide::Right, QStringLiteral("surface:compose")));
+    QTest::qWait(30);
+    const int viewsBeforeMax = dockHost->viewIds().size();
+    QVERIFY(dockHost->toggleMaximizeGroup(QStringLiteral("doc:v1")));
+    QTest::qWait(30);
+    QVERIFY(docs.isDocumentOpen(QStringLiteral("doc:v1")));
+    QVERIFY(!v1Guard.isNull());
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:compose")));
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:data")));
+    QCOMPARE(dockHost->viewIds().size(), viewsBeforeMax);
+    QVERIFY(dockHost->toggleMaximizeGroup(QStringLiteral("doc:v1")));
+    QTest::qWait(30);
+    QVERIFY(docs.isDocumentOpen(QStringLiteral("doc:v1")));
+    QVERIFY(!v1Guard.isNull());
+    QVERIFY(dockHost->hasView(QStringLiteral("doc:v1")));
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:compose")));
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:data")));
+    QCOMPARE(dockHost->viewIds().size(), viewsBeforeMax);
+
+    // 布局恢复同样可能临时隐藏视图，不得销毁文档。
+    const QByteArray savedAgain = docs.saveDockLayout();
+    QVERIFY(!savedAgain.isEmpty());
+    QVERIFY(docs.restoreDockLayout(savedAgain));
+    QTest::qWait(30);
+    QVERIFY(docs.isDocumentOpen(QStringLiteral("doc:v1")));
+    QVERIFY(!v1Guard.isNull());
+    QCOMPARE(dockHost->viewIds().size(), viewsBeforeMax);
+
+    // closeAll 后常驻面仍归属 m_stack，主窗口对象树可达。
+    docs.closeAll();
+    QVERIFY(dockHost->viewIds().isEmpty());
+    QVERIFY(!docs.isDocumentOpen(QStringLiteral("doc:v1")));
+    QVERIFY(!dataGuard.isNull());
+    QVERIFY(!composeGuard.isNull());
+    QCOMPARE(dataGuard->parentWidget(), static_cast<QWidget *>(stack));
+    QCOMPARE(composeGuard->parentWidget(), static_cast<QWidget *>(stack));
   }
 
   void legacyTabStackModeRemainsCompatible() {

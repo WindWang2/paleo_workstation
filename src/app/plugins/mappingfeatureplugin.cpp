@@ -8,6 +8,7 @@
 #include "../../qgis/qgiseditingservice.h"
 #include "../../qgis/qgislayerservice.h"
 #include "../../qgis/qgistopologyguard.h"
+#include "../../qgis/sourcesinkbridge.h"
 #include "../../services/host/ipaleoappcontext.h"
 #include "../../services/workspace/viewdescriptor.h"
 #include "../../ui/docking/shellwidgetregistry.h"
@@ -237,6 +238,15 @@ void wireSourceSinkEditingAndTree(QWidget *mw, paleo::host::IPaleoShellHost &she
         return false;
       return safeCtl->startDrawSource().hasValue();
     });
+    conns.append(QObject::connect(editTb, &PaleoEditingToolbar::editingStopped, ctl,
+        [safeCtl](const QString &layerId, bool) {
+          if (!safeCtl) return;
+          auto *wf = safeCtl->workflow();
+          auto *sess = wf ? wf->nativeSession() : nullptr;
+          if (!sess || !sess->isAttached()) return;
+          if (layerId == sess->sourcesLayerId() || layerId == sess->sinksLayerId())
+            safeCtl->stopDrawing();
+        }));
   }
   if (auto *ltp = mw->findChild<LayerTreePanel *>()) {
     conns.append(QObject::connect(ltp, &LayerTreePanel::newSourceSinkLayerRequested, ctl,

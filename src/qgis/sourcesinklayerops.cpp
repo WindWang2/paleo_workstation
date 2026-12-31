@@ -155,6 +155,7 @@ class SourcePointAzimuthTool : public QgsMapToolCapture
 
     SourcePointAzimuthTool( QgsMapCanvas *canvas, DoneCb onDone, AbortCb onAbort )
       : QgsMapToolCapture( canvas, resolveSourceSinkCadDock( canvas ), QgsMapToolCapture::CapturePoint )
+      , m_canvasGuard( canvas )
       , m_onDone( std::move( onDone ) )
       , m_onAbort( std::move( onAbort ) )
     {
@@ -253,9 +254,15 @@ class SourcePointAzimuthTool : public QgsMapToolCapture
   private:
     void clearRubber()
     {
+      if ( !m_canvasGuard )
+      {
+        m_preview = nullptr;
+        return;
+      }
       qgis_detail::destroySourceDragPreviewItem( m_preview );
     }
 
+    QPointer<QgsMapCanvas> m_canvasGuard;
     DoneCb m_onDone;
     AbortCb m_onAbort;
     QPointF m_origin;

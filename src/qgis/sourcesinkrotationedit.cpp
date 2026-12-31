@@ -487,6 +487,11 @@ class SourceSinkRotationEditTool : public QgsMapTool
 
     void cancelDrag()
     {
+      m_movingPoint = false;
+      m_pendingMove = false;
+      m_pendingPan = false;
+      m_panning = false;
+      setCursor( Qt::ArrowCursor );
       if ( !m_dragging )
         return;
       m_dragging = false;

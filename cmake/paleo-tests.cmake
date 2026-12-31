@@ -1639,6 +1639,7 @@ add_paleo_test_batch(tst_s980_mui_g1_batch
     tst_petrophyspanel
     tst_wellsection_imagetrack
     tst_viewregistry
+    tst_activeviewtracker
   SOURCES
     tests/ui/tst_pythonenvironmentdialog.cpp
     tests/ui/tst_workspacecontextbar.cpp
@@ -1649,6 +1650,7 @@ add_paleo_test_batch(tst_s980_mui_g1_batch
     tests/ui/tst_petrophyspanel.cpp
     tests/ui/tst_wellsection_imagetrack.cpp
     tests/ui/tst_viewregistry.cpp
+    tests/ui/tst_activeviewtracker.cpp
 )
 
 add_paleo_test_batch(tst_s980_mworkflow_g2_batch
@@ -1823,6 +1825,7 @@ set_tests_properties(tst_tracking_input PROPERTIES LABELS "app_agentproviders" T
 set_tests_properties(tst_unit_onnx_operation PROPERTIES LABELS "workflow_unitonnx" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_vdbtransferstore PROPERTIES LABELS "services_vdb" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_viewregistry PROPERTIES LABELS "ui" TIMEOUT 300 RUN_SERIAL FALSE)
+set_tests_properties(tst_activeviewtracker PROPERTIES LABELS "ui" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_wellbore_curve_window PROPERTIES LABELS "workflow" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_wellsection_imagetrack PROPERTIES LABELS "ui_wellsection" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_workspacecontextbar PROPERTIES LABELS "ui" TIMEOUT 300 RUN_SERIAL FALSE)

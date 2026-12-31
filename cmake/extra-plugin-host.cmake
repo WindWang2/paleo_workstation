@@ -20,6 +20,8 @@ target_link_libraries(paleo_services INTERFACE paleo_services_host)
 
 add_library(paleo_ui_host INTERFACE)
 add_library(paleo_ui_host_obj OBJECT
+  src/ui/host/activeviewtracker.h
+  src/ui/host/activeviewtracker.cpp
   src/ui/host/idatapagehost.h
   src/ui/host/ipaleoshellhost.h
   src/ui/host/iprojectsaveparticipant.h

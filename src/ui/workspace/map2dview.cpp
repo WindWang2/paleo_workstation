@@ -18,6 +18,7 @@
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QStringList>
+#include <QTimer>
 #include <QToolButton>
 #include <QUuid>
 #include <QVBoxLayout>
@@ -529,6 +530,48 @@ void Map2DView::onLinkageEvent(const ViewLinkageEvent &event) {
   default:
     break;
   }
+}
+
+void Map2DView::prepareForReparent(bool toFloating) {
+  Q_UNUSED(toFloating);
+  m_reparenting = true;
+  if (!m_host)
+    return;
+  m_reparentToolId = m_host->activeToolId();
+  m_reparentCrsAuthId = m_host->crsAuthId();
+  m_reparentHasExtent = m_host->currentExtent(
+      &m_reparentMinX, &m_reparentMinY, &m_reparentMaxX, &m_reparentMaxY);
+  m_host->setUpdatesEnabled(false);
+}
+
+void Map2DView::finishReparent(bool isFloating) {
+  Q_UNUSED(isFloating);
+  m_reparenting = false;
+  if (!m_host)
+    return;
+  m_host->setUpdatesEnabled(true);
+  if (!m_reparentToolId.isEmpty()) {
+    m_host->activateTool(m_reparentToolId);
+    syncActiveToolButtons(m_reparentToolId);
+  }
+  const bool restoreExtent = m_reparentHasExtent;
+  const double minX = m_reparentMinX;
+  const double minY = m_reparentMinY;
+  const double maxX = m_reparentMaxX;
+  const double maxY = m_reparentMaxY;
+  const QString crs = m_reparentCrsAuthId;
+  m_reparentHasExtent = false;
+  m_reparentToolId.clear();
+  m_reparentCrsAuthId.clear();
+  QTimer::singleShot(0, this, [this, restoreExtent, minX, minY, maxX, maxY, crs] {
+    if (!m_host || m_reparenting)
+      return;
+    if (restoreExtent) {
+      QScopedValueRollback<bool> guard(m_applyingRemoteViewport, true);
+      m_host->setExtentRect(minX, minY, maxX, maxY, crs);
+    }
+    m_host->update();
+  });
 }
 
 QVariantMap Map2DView::saveViewState() const {

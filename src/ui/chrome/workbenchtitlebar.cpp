@@ -266,6 +266,12 @@ void WorkbenchTitleBar::setLayoutPresets(const QList<QPair<QString, QString>> &p
     populateLayoutMenu(m_layoutMenu, m_bridge);
 }
 
+void WorkbenchTitleBar::setWorkspaceLayoutPresets(const QList<QPair<QString, QString>> &presets) {
+  m_workspaceLayoutPresets = presets;
+  if (m_layoutMenu)
+    populateLayoutMenu(m_layoutMenu, m_bridge);
+}
+
 void WorkbenchTitleBar::populateLayoutMenu(QMenu *menu, const WorkbenchCommandBridge &bridge) {
   for (auto it = m_actionById.begin(); it != m_actionById.end();) {
     if (!it.value() || it.value()->parent() == menu)
@@ -277,6 +283,14 @@ void WorkbenchTitleBar::populateLayoutMenu(QMenu *menu, const WorkbenchCommandBr
                                  [menu](QAction *a) { return !a || a->parent() == menu; }),
                   m_actions.end());
   menu->clear();
+  if (!m_workspaceLayoutPresets.isEmpty()) {
+    for (const auto &p : m_workspaceLayoutPresets) {
+      QAction *a = menu->addAction(p.second);
+      a->setObjectName(QStringLiteral("workspaceLayoutPreset.") + p.first);
+      connect(a, &QAction::triggered, this, [this, id = p.first] { emit workspaceLayoutPresetRequested(id); });
+    }
+    menu->addSeparator();
+  }
   if (m_layoutPresets.isEmpty()) {
     const QList<QPair<QString, QString>> defaults = {
         {QStringLiteral("preset.well_seismic_joint"), tr("井震联合解释")},
@@ -294,10 +308,16 @@ void WorkbenchTitleBar::populateLayoutMenu(QMenu *menu, const WorkbenchCommandBr
     }
   }
   menu->addSeparator();
+  QAction *expandAct = menu->addAction(tr("展开当前复合视图为自由分屏"));
+  expandAct->setObjectName(QStringLiteral("expandCompositeToNativeDockAction"));
+  connect(expandAct, &QAction::triggered, this, &WorkbenchTitleBar::expandCompositeRequested);
   connect(menu->addAction(tr("记住当前布局")), &QAction::triggered,
           this, &WorkbenchTitleBar::saveLayoutRequested);
   connect(menu->addAction(tr("还原上次布局")), &QAction::triggered,
           this, &WorkbenchTitleBar::restoreLayoutRequested);
+  QAction *resetAct = menu->addAction(tr("重置默认布局"));
+  resetAct->setObjectName(QStringLiteral("resetWorkspaceLayoutAction"));
+  connect(resetAct, &QAction::triggered, this, &WorkbenchTitleBar::resetLayoutRequested);
   menu->addSeparator();
 
   const auto toggles = paleo::command::CommandPlacementRegistry::forShellSurface(

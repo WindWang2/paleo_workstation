@@ -736,3 +736,40 @@ bool CompositeViewTab::eventFilter(QObject *watched, QEvent *event) {
   }
   return QWidget::eventFilter(watched, event);
 }
+
+QList<CompositeViewTab::ExtractedPane> CompositeViewTab::takePanesForNativeDock() {
+  QList<ExtractedPane> out;
+  if (!m_hasLayout || m_panes.isEmpty()) {
+    return out;
+  }
+  const QStringList ids = m_layout.leafInstanceIds();
+  for (const QString &id : ids) {
+    auto it = m_panes.find(id);
+    if (it == m_panes.end() || !it->content) {
+      continue;
+    }
+    QWidget *content = it->content.data();
+    content->setParent(nullptr);
+    content->show();
+    ExtractedPane pane;
+    pane.instanceId = it->instanceId;
+    pane.viewTypeId = it->viewTypeId;
+    pane.title = it->baseTitle;
+    pane.channel = it->channel;
+    pane.content = content;
+    out.append(pane);
+    it->content = nullptr;
+  }
+  detachAllPaneContainers();
+  for (auto it = m_panes.begin(); it != m_panes.end(); ++it) {
+    if (it->container) {
+      delete it->container;
+    }
+  }
+  m_panes.clear();
+  m_focusedPaneId.clear();
+  m_maximizedPaneId.clear();
+  m_hasLayout = false;
+  emit layoutChanged();
+  return out;
+}

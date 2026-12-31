@@ -840,30 +840,50 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
 
 void PaleoMainWindow::setupWorkspaceDockHost(QWidget *hostParent, QBoxLayout *visualLayout)
 {
+  const bool legacyTabStack = qEnvironmentVariable("PALEO_LEGACY_TAB_STACK").trimmed() == QLatin1String("1");
   m_impl->m_dockHost = new paleo::docking::DockHost(hostParent);
   m_impl->m_dockHost->setWidgetRegistry(m_impl->m_widgetRegistry);
-  m_impl->m_dockHost->setSingleWidgetTitleBarHidden(true);
-  m_impl->m_dockHost->addView(QStringLiteral("surface:workspace"), tr("工作区"),
-                      m_impl->m_workspaceStack, {}, false, false, false, false);
+  m_impl->m_dockHost->setSingleWidgetTitleBarHidden(legacyTabStack);
+  if (legacyTabStack) {
+    m_impl->m_dockHost->addView(QStringLiteral("surface:workspace"), tr("工作区"),
+                                m_impl->m_workspaceStack, {}, false, false, false, false);
+  }
   visualLayout->addWidget(m_impl->m_dockHost, 1);
   if (m_impl->m_widgetRegistry)
     m_impl->m_widgetRegistry->registerWidget(QStringLiteral("workspaceDockHost"), m_impl->m_dockHost);
-  if (m_impl->m_workspaceDocuments)
+  if (!m_impl->m_workspaceDocuments) return;
+  if (!legacyTabStack) {
+    QWidget *canvasPane = m_impl->m_workspaceStack ? m_impl->m_workspaceStack->widget(0) : nullptr;
+    if (m_impl->m_workspaceStack) m_impl->m_workspaceStack->hide();
+    if (m_impl->m_visualizationTabs) m_impl->m_visualizationTabs->setVisible(false);
+    m_impl->m_workspaceDocuments->setNativeDockMode(true);
     m_impl->m_workspaceDocuments->setDockHost(m_impl->m_dockHost);
+    if (canvasPane)
+      m_impl->m_workspaceDocuments->registerSurfaceWidget(QStringLiteral("compose"), canvasPane, tr("QGIS 视图"), false, true);
+    if (m_impl->m_previewTabs)
+      m_impl->m_workspaceDocuments->registerSurfaceWidget(QStringLiteral("data"), m_impl->m_previewTabs, tr("数据可视化"), true, true);
+    m_impl->m_workspaceDocuments->setActiveViewTracker(activeViewTracker());
+    m_impl->m_workspaceDocuments->activateOpenView(QString(), QStringLiteral("compose"));
+  } else {
+    m_impl->m_workspaceDocuments->setDockHost(m_impl->m_dockHost);
+    m_impl->m_workspaceDocuments->setActiveViewTracker(activeViewTracker());
+  }
 }
 
 void PaleoMainWindow::tearOffCurrentTab()
 {
-  if (!m_impl->m_workspaceDocuments)
+  if (!m_impl->m_workspaceDocuments) return;
+  const bool native = m_impl->m_workspaceDocuments->isNativeDockMode();
+  const QString viewId = native ? m_impl->m_workspaceDocuments->activeViewId()
+                                : m_impl->m_workspaceDocuments->currentDocumentId();
+  if (viewId.isEmpty()) {
+    if (statusBar()) paleo::ui::PaleoNotify::statusHint(this, tr("当前固定视图不支持移至独立窗口"), 4000);
     return;
-  const QString docId = m_impl->m_workspaceDocuments->currentDocumentId();
-  if (docId.isEmpty()) {
-    if (statusBar())
-      paleo::ui::PaleoNotify::statusHint(this, tr("当前固定视图不支持移至独立窗口"), 4000); return; }
-  if (!m_impl->m_workspaceDocuments->floatDocument(docId)) {
-    if (statusBar())
-      paleo::ui::PaleoNotify::statusHint(this, tr("当前标签页不支持移至独立窗口"), 4000);
   }
+  const bool ok = native ? m_impl->m_workspaceDocuments->floatView(viewId)
+                         : m_impl->m_workspaceDocuments->floatDocument(viewId);
+  if (!ok && statusBar())
+    paleo::ui::PaleoNotify::statusHint(this, tr("当前标签页不支持移至独立窗口"), 4000);
 }
 
 void PaleoMainWindow::buildWorkspaceInspectorDock()

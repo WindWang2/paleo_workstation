@@ -16,6 +16,7 @@
 #include "../workflow/horizonbatchexport.h"
 #include "pages/pagepanels.h"
 #include "layoutdesignershell.h"
+#include "workspacedockdocuments.h"
 #include "edittools/editingtoolbar.h"
 #include "edittools/undogrouprouter.h"
 #include "layout/layoutundostack.h"
@@ -428,9 +429,7 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
               qobject_cast<QgsLayoutItemMap *>(layout->itemById(QStringLiteral("map"))))
         pinLayoutTheme(mapItem, QStringLiteral("compose"));
       auto *shell = newLayoutShell(layout); // #85 任务池 + #748 撤销组作用域
-      shell->setAttribute(Qt::WA_DeleteOnClose);
-      shell->setModal(false);
-      shell->show();
+      presentLayoutShell(shell);
     };
     connect(composePage, &ComposePage::layoutDesignerRequested, this,
             [this, openLayoutDesigner]() {
@@ -575,5 +574,53 @@ PaleoLayoutDesignerShell *PaleoMainWindow::newLayoutShell(QgsLayout *layout)
     undo->setReadOnly(m_impl->m_isProjectReadOnly);
     undoRouter()->registerScope(shell, undo->stack());
   }
+  return shell;
+}
+
+void PaleoMainWindow::presentLayoutShell(PaleoLayoutDesignerShell *shell)
+{
+  if (!shell) return;
+  if (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isNativeDockMode())
+  {
+    const QString rawName = shell->masterLayout() ? shell->masterLayout()->name().trimmed() : QString();
+    const QString docId = rawName.isEmpty()
+        ? QStringLiteral("layout_designer:%1").arg(reinterpret_cast<quintptr>(shell->layout()), 0, 16)
+        : QStringLiteral("layout_designer:") + rawName;
+    if (m_impl->m_workspaceDocuments->isDocumentOpen(docId))
+    {
+      shell->deleteLater();
+      m_impl->m_workspaceDocuments->openDocument(docId);
+      return;
+    }
+    shell->setEmbeddedMode(true);
+    shell->setProperty("paleo.layoutDesignerDocId", docId);
+    const QString title = shell->windowTitle().isEmpty() ? tr("图件设计器") : shell->windowTitle();
+    const QPointer<PaleoLayoutDesignerShell> guardedShell(shell);
+    if (!m_impl->m_workspaceDocuments->adoptDocument(docId, shell, title, true))
+    {
+      if (!guardedShell) return;
+      // 接管失败时回退为独立非模态对话框，避免隐藏的壳泄漏。
+      shell->setProperty("paleo.layoutDesignerDocId", QVariant());
+      shell->setEmbeddedMode(false);
+      shell->setParent(this, Qt::Dialog);
+    }
+    else
+    {
+      connect(shell, &PaleoLayoutDesignerShell::embeddedCloseRequested, this, [this, docId] {
+        if (m_impl->m_workspaceDocuments)
+          m_impl->m_workspaceDocuments->closeDocument(docId, false);
+      });
+      return;
+    }
+  }
+  shell->setAttribute(Qt::WA_DeleteOnClose);
+  shell->setModal(false);
+  shell->show();
+}
+
+PaleoLayoutDesignerShell *PaleoMainWindow::openLayoutDesigner(QgsLayout *layout)
+{
+  auto *shell = newLayoutShell(layout);
+  presentLayoutShell(shell);
   return shell;
 }

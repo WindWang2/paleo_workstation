@@ -562,9 +562,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
         return;
       }
       auto *shell = newLayoutShell(layout); // #85 任务池 + #748 撤销组作用域
-      shell->setAttribute(Qt::WA_DeleteOnClose);
-      shell->setModal(false);
-      shell->show();
+      presentLayoutShell(shell);
     });
   }
   return editTb;

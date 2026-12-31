@@ -593,3 +593,18 @@ QList<QgisProjectService::DirtyEditableLayer> QgisProjectService::dirtyEditableV
         out.append({vl->id(), vl->name().isEmpty() ? vl->id() : vl->name(), vl->customProperty("paleoLayerId").toString()});
   return out;
 }
+
+QString QgisProjectService::readProjectEntry(const QString &scope, const QString &key) const
+{
+  return m_project ? m_project->readEntry(scope, key) : QString();
+}
+
+void QgisProjectService::writeProjectEntry(const QString &scope, const QString &key, const QString &value)
+{
+  if (m_project) m_project->writeEntry(scope, key, value);
+}
+
+void QgisProjectService::removeProjectEntry(const QString &scope, const QString &key)
+{
+  if (m_project) m_project->removeEntry(scope, key);
+}

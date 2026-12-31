@@ -7,9 +7,13 @@
 #include "paleomainwindow.h"
 #include "qgis/onlinebasemap_canvas.h"
 #include "paleomainwindow_impl.h"
+#include "workspacedockdocuments.h"
+#include "workspacedockdocuments_session.h"
 
 #include "commandactionbinder.h"
+#include "host/activeviewtracker.h"
 #include "host/paleoshellhostadapter.h"
+#include "linkage/viewlinkagehub.h"
 #include "ui/chrome/workbenchactivitybar.h"
 #include "ui/chrome/workbenchcontexttoolbar.h"
 #include "ui/chrome/workbenchinspector.h"
@@ -19,7 +23,9 @@
 #include "ui/docking/shellwidgetregistry.h"
 #include "ui/edittools/editingtoolbar.h"
 #include "ui/paleoicons.h"
+#include "ui/workspace/compositeviewtab.h"
 #include "ui/workspace/openviewspanel.h"
+#include "ui/workspace/workspacelayoutpresets.h"
 #include "ui/workspace/viewoutlinehost.h"
 #include "ui/layers/layertreepanel.h"
 #include "ui/layers/layerpropertiesdialog.h"
@@ -32,6 +38,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include "ui/workspace/workspaceinspectorpanel.h"
+#include "ui/workspace/workspacestatusbar.h"
 #include "uienv_internal.h"
 #include "dialogs/projectmapsettingsdialog.h"
 #include "datapreview/datapreviewtabs.h"
@@ -55,6 +62,7 @@
 #include "paleofiledialog.h"
 #include <QFileInfo>
 #include <QMenu>
+#include <QSettings>
 #include <QPointer>
 #include <QScrollArea>
 #include <QStackedLayout>
@@ -79,7 +87,13 @@ CommandDispatcher *PaleoMainWindow::commandDispatcher()
   m_impl->m_commands->setContextProvider([this] {
     CommandContext ctx;
     ctx.documentId = m_impl->m_documentSession ? m_impl->m_documentSession->documentId() : QString();
-    ctx.activeViewId = m_impl->m_currentPage;
+    const auto *tracker =
+        (m_impl->m_workbenchShell && m_impl->m_workbenchShell->activeViewTracker())
+            ? m_impl->m_workbenchShell->activeViewTracker()
+            : findChild<paleo::workspace::ActiveViewTracker *>(
+                  QStringLiteral("paleoActiveViewTracker"), Qt::FindDirectChildrenOnly);
+    const QString trackedViewId = tracker ? tracker->activeViewId() : QString();
+    ctx.activeViewId = !trackedViewId.isEmpty() ? trackedViewId : m_impl->m_currentPage;
     ctx.horizon = m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString();
     ctx.callerScope = QStringLiteral("ui");
     return ctx;
@@ -87,6 +101,19 @@ CommandDispatcher *PaleoMainWindow::commandDispatcher()
   m_impl->m_commandBinder = new CommandActionBinder(m_impl->m_commands, this);
   bindProjectCommands();
   return m_impl->m_commands;
+}
+
+paleo::workspace::ActiveViewTracker *PaleoMainWindow::activeViewTracker()
+{
+  if (m_impl->m_workbenchShell && m_impl->m_workbenchShell->activeViewTracker())
+    return m_impl->m_workbenchShell->activeViewTracker();
+  if (auto *existing = findChild<paleo::workspace::ActiveViewTracker *>(
+          QStringLiteral("paleoActiveViewTracker"), Qt::FindDirectChildrenOnly)) {
+    return existing;
+  }
+  auto *tracker = new paleo::workspace::ActiveViewTracker(this);
+  tracker->setObjectName(QStringLiteral("paleoActiveViewTracker"));
+  return tracker;
 }
 
 CommandActionBinder *PaleoMainWindow::commandBinder()
@@ -569,6 +596,97 @@ void installMainMapLayerDrawer(QWidget *canvasPane, QWidget *canvas,
 
 } // namespace
 
+namespace {
+void wireActiveViewTrackerToShell(PaleoMainWindow *win,
+                                  paleo::chrome::WorkbenchShell *shell,
+                                  ViewOutlineHost *outlineHost,
+                                  WorkspaceInspectorPanel *inspectorPanel,
+                                  WorkspaceStatusBarController *statusController)
+{
+  if (!win || !shell)
+    return;
+  if (auto *existing = win->findChild<paleo::workspace::ActiveViewTracker *>(
+          QStringLiteral("paleoActiveViewTracker"), Qt::FindDirectChildrenOnly)) {
+    shell->setActiveViewTracker(existing);
+  }
+  QObject::connect(
+      shell, &paleo::chrome::WorkbenchShell::activeViewChanged, win,
+      [win, outline = QPointer<ViewOutlineHost>(outlineHost),
+       inspector = QPointer<WorkspaceInspectorPanel>(inspectorPanel),
+       status = QPointer<WorkspaceStatusBarController>(statusController)](
+          const QString &viewId, paleo::workspace::IPaleoView *view, const QString &) {
+        if (!view && viewId.isEmpty()) {
+          // 活跃视图被注销、销毁或显式清空：恢复到当前页的既有上下文，
+          // 避免大纲、检查器、状态栏与上下文工具栏残留已关闭视图的信息。
+          win->syncWorkspaceContextBar();
+        } else if (!view) {
+          auto *docs = win->workspaceDocuments();
+          const bool knownWorkspaceView = docs && (viewId.startsWith(QLatin1String("surface:")) || docs->isDocumentOpen(viewId));
+          if (knownWorkspaceView) {
+            win->syncWorkspaceContextBar();
+          } else {
+            // 仅注册 QWidget 的传统面板：没有 IPaleoView 可读，清掉上一个视图留下的外围信息。
+            if (outline)
+              outline->setActiveView(QString(), QString(), false);
+            if (inspector)
+              inspector->setActiveViewContext(QString(), QString(), viewId,
+                                              paleo::workspace::LinkageChannel::None, 0,
+                                              win->isProjectReadOnly());
+            if (status)
+              status->setActiveView(QString(), viewId, paleo::workspace::LinkageChannel::None);
+          }
+        } else {
+          const QString viewTypeId = view->viewTypeId();
+          const QString title = view->title().isEmpty() ? PaleoMainWindow::tr("二维地图") : view->title();
+          const QString instId = view->viewInstanceId().isEmpty() ? viewId : view->viewInstanceId();
+          const auto ch = view->linkageChannel();
+          if (outline)
+            outline->setActiveView(viewTypeId, title, false);
+          if (inspector) {
+            const int peers =
+                (win->linkageHub() && ch != paleo::workspace::LinkageChannel::None)
+                    ? static_cast<int>(win->linkageHub()->viewsInChannel(ch).size())
+                    : 0;
+            inspector->setActiveViewContext(
+                viewTypeId, title, instId, ch, peers, win->isProjectReadOnly());
+          }
+          if (status)
+            status->setActiveView(viewTypeId, instId, ch);
+        }
+        win->refreshWorkbenchShellCommands();
+      });
+}
+} // namespace
+
+namespace {
+void wireTitleBarLayoutControls(PaleoMainWindow *win,
+                                paleo::chrome::WorkbenchTitleBar *tb,
+                                std::function<void()> onRestoreDockLayout)
+{
+  if (!win || !tb) return;
+  QList<QPair<QString, QString>> wsPresets;
+  for (const auto &p : paleo::workspace::WorkspaceLayoutPresets::builtinPresets())
+    wsPresets.append({p.id, p.name});
+  tb->setWorkspaceLayoutPresets(wsPresets);
+  QList<QPair<QString, QString>> presets;
+  for (const auto &p : paleo::workspace::WorkspaceSessionService::builtinPresets())
+    presets.append({p.id, p.name});
+  tb->setLayoutPresets(presets);
+  QObject::connect(tb, &paleo::chrome::WorkbenchTitleBar::workspaceLayoutPresetRequested, win,
+                   [win](const QString &id) { win->applyWorkspaceLayoutPreset(id); });
+  QObject::connect(tb, &paleo::chrome::WorkbenchTitleBar::layoutPresetRequested, win,
+                   [win](const QString &id) { win->openCompositePreset(id); });
+  QObject::connect(tb, &paleo::chrome::WorkbenchTitleBar::expandCompositeRequested, win,
+                   [win] { win->expandCurrentCompositeToNativeDock(); });
+  QObject::connect(tb, &paleo::chrome::WorkbenchTitleBar::saveLayoutRequested, win,
+                   [win] { win->saveWindowState(); });
+  QObject::connect(tb, &paleo::chrome::WorkbenchTitleBar::restoreLayoutRequested, win,
+                   [win, cb = std::move(onRestoreDockLayout)] { win->restoreWindowState(); if (cb) cb(); });
+  QObject::connect(tb, &paleo::chrome::WorkbenchTitleBar::resetLayoutRequested, win,
+                   [win] { win->resetWorkspaceLayout(); });
+}
+} // namespace
+
 void PaleoMainWindow::installWorkbenchShellChrome()
 {
   if (m_impl->m_workbenchShell)
@@ -577,6 +695,7 @@ void PaleoMainWindow::installWorkbenchShellChrome()
   setContentsMargins(0, 0, 0, 0);
 
   m_impl->m_workbenchShell = new paleo::chrome::WorkbenchShell(this, this);
+  wireActiveViewTrackerToShell(this, m_impl->m_workbenchShell, m_impl->m_viewOutlineHost, m_impl->m_inspectorPanel, m_impl->m_statusController);
   const auto docks = findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly);
   for (QDockWidget *dock : docks) {
     if (auto *pd = qobject_cast<PaleoDockWidget *>(dock))
@@ -618,8 +737,10 @@ void PaleoMainWindow::installWorkbenchShellChrome()
     detachFromDock(m_impl->m_viewOutlineHost);
     m_impl->m_workbenchShell->inspector()->setOutlineWidget(m_impl->m_viewOutlineHost);
   }
-  if (m_impl->m_layerPanel && m_impl->m_workspaceStack) {
-    QWidget *canvasPane = m_impl->m_workspaceStack->findChild<QWidget *>(QStringLiteral("canvasPane"));
+  if (m_impl->m_layerPanel) {
+    QWidget *canvasPane = m_impl->m_dockHost ? m_impl->m_dockHost->viewContent(QStringLiteral("surface:compose")) : nullptr;
+    if (!canvasPane && m_impl->m_workspaceStack)
+      canvasPane = m_impl->m_workspaceStack->findChild<QWidget *>(QStringLiteral("canvasPane"));
     installMainMapLayerDrawer(
         canvasPane, m_impl->m_canvasCtl ? m_impl->m_canvasCtl->canvasWidget() : nullptr,
         m_impl->m_layerPanel, m_impl->m_layerProps,
@@ -665,12 +786,15 @@ void PaleoMainWindow::installWorkbenchShellChrome()
       sbl->setContentsMargins(0, 0, PaleoTheme::tokens().spacingXs, 0);
     PaleoTheme::styleSurfaceContainer(sb, PaleoTheme::SurfaceRole::SurfaceAlt, true);
   }
-  {
-    QList<QPair<QString, QString>> presets;
-    for (const auto &p : paleo::workspace::WorkspaceSessionService::builtinPresets())
-      presets.append({p.id, p.name});
-    m_impl->m_workbenchShell->titleBar()->setLayoutPresets(presets);
-  }
+  wireTitleBarLayoutControls(this, m_impl->m_workbenchShell->titleBar(), [this] {
+    if (!m_impl->m_workspaceDocuments) return;
+    QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
+    const QString path = m_impl->m_projectSvc ? m_impl->m_projectSvc->projectPath() : QString();
+    const QString projDl = m_impl->m_projectSvc
+        ? m_impl->m_projectSvc->readProjectEntry(QStringLiteral("paleo"), QStringLiteral("workspaceDockLayoutV2"))
+        : QString();
+    m_impl->m_workspaceDocuments->restoreDockLayoutWithFallback(candidateDockLayouts(s, path, projDl));
+  });
   setCentralWidget(m_impl->m_workbenchShell);
   m_impl->m_workbenchShell->attachWindowFrame();
 
@@ -724,12 +848,7 @@ void PaleoMainWindow::installWorkbenchShellChrome()
               }
             }
           });
-  connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::layoutPresetRequested,
-          this, [this](const QString &presetId) { openCompositePreset(presetId); });
-  connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::saveLayoutRequested,
-          this, [this] { saveWindowState(); });
-  connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::restoreLayoutRequested,
-          this, [this] { restoreWindowState(); });
+
   connect(m_impl->m_workbenchShell->titleBar(), &paleo::chrome::WorkbenchTitleBar::themeToggleRequested,
           this, [this] {
             setDarkThemeEnabled(PaleoTheme::currentTheme() != PaleoTheme::Theme::Dark);
@@ -799,4 +918,60 @@ void PaleoMainWindow::refreshWorkbenchShellCommands()
   }
   const auto bridge = makeWorkbenchBridge(this);
   m_impl->m_workbenchShell->rebuildCommands(bridge);
+}
+
+void PaleoMainWindow::saveProjectDockLayout()
+{
+  if (!m_impl->m_workspaceDocuments || !m_impl->m_projectSvc || m_impl->m_projectSvc->projectPath().isEmpty())
+    return;
+  const QByteArray dl = m_impl->m_workspaceDocuments->saveDockLayout();
+  const QString encoded = encodeProjectDockLayout(dl);
+  if (encoded.isEmpty())
+    m_impl->m_projectSvc->removeProjectEntry(QStringLiteral("paleo"), QStringLiteral("workspaceDockLayoutV2"));
+  else
+    m_impl->m_projectSvc->writeProjectEntry(QStringLiteral("paleo"), QStringLiteral("workspaceDockLayoutV2"), encoded);
+}
+
+namespace {
+paleo::workspace::WorkspaceLayoutPresets::ShellControls makeLayoutShellControls(
+    PaleoMainWindow *win, paleo::chrome::WorkbenchShell *shell, WorkspaceDockDocuments *docs)
+{
+  paleo::workspace::WorkspaceLayoutPresets::ShellControls ctl;
+  ctl.setSidebarVisible = [shell](bool v) { if (shell) shell->setSidebarVisible(v); };
+  ctl.setInspectorVisible = [shell](bool v) { if (shell) shell->setInspectorVisible(v); };
+  ctl.setBottomVisible = [shell](bool v) { if (shell) shell->setBottomVisible(v); };
+  ctl.ensureComposeSurface = [win] { if (win) win->showPage(QStringLiteral("compose")); };
+  // showPage("data") 不会把已关闭的 surface:data 挂回 DockHost，改走 activateOpenView。
+  ctl.ensureDataSurface = [docs] {
+    if (docs) docs->activateOpenView(QString(), QStringLiteral("data"));
+  };
+  return ctl;
+}
+} // namespace
+
+void PaleoMainWindow::applyWorkspaceLayoutPreset(const QString &presetId)
+{
+  if (!m_impl->m_workspaceDocuments) return;
+  const auto ctl = makeLayoutShellControls(this, m_impl->m_workbenchShell, m_impl->m_workspaceDocuments);
+  if (paleo::workspace::WorkspaceLayoutPresets::applyPreset(m_impl->m_workspaceDocuments, presetId, ctl))
+    syncWorkspaceContextBar();
+}
+
+void PaleoMainWindow::resetWorkspaceLayout()
+{
+  if (!m_impl->m_workspaceDocuments) return;
+  const auto ctl = makeLayoutShellControls(this, m_impl->m_workbenchShell, m_impl->m_workspaceDocuments);
+  if (paleo::workspace::WorkspaceLayoutPresets::resetDefaultLayout(m_impl->m_workspaceDocuments, ctl))
+    syncWorkspaceContextBar();
+}
+
+void PaleoMainWindow::expandCurrentCompositeToNativeDock()
+{
+  if (!m_impl->m_workspaceDocuments || !m_impl->m_workspaceDocuments->isNativeDockMode()) return;
+  const QString docId = m_impl->m_workspaceDocuments->currentDocumentId();
+  auto *comp = qobject_cast<CompositeViewTab *>(m_impl->m_workspaceDocuments->currentDocumentContent());
+  if (!comp) return;
+  const QStringList migrated = paleo::workspace::WorkspaceLayoutPresets::migrateCompositeTabToNativeDock(
+      comp, m_impl->m_workspaceDocuments, docId);
+  if (!migrated.isEmpty()) syncWorkspaceContextBar();
 }

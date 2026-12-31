@@ -13,6 +13,7 @@
 #include "docking/shellwidgetregistry.h"
 #include "notifications/errorhistorypanel.h"
 #include "notifications/notificationcenter.h"
+#include "workspacedockdocuments.h"
 #include "../services/errorhub.h"
 
 #include <QStatusBar>
@@ -89,6 +90,8 @@ void PaleoMainWindow::attachErrorHub(ErrorHub *hub)
   m_impl->m_errorHistoryPanelDock->setWidget(panel);
   addDockWidget(Qt::BottomDockWidgetArea, m_impl->m_errorHistoryPanelDock);
   m_impl->m_errorHistoryPanelDock->hide(); // 按需唤出（布局与面板菜单 / showErrorHistory）
+  if (m_impl->m_workspaceDocuments)
+    m_impl->m_workspaceDocuments->registerDockDocument(m_impl->m_errorHistoryPanelDock);
 }
 
 void PaleoMainWindow::showErrorHistory()
@@ -105,6 +108,10 @@ void PaleoMainWindow::showErrorHistory()
   }
   if (!m_impl->m_errorHistoryPanelDock)
     return;
+  if (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isNativeDockMode()) {
+    WorkspaceDockDocuments::open(this, m_impl->m_errorHistoryPanelDock);
+    return;
+  }
   m_impl->m_errorHistoryPanelDock->show();
   m_impl->m_errorHistoryPanelDock->raise();
   m_impl->m_errorHistoryPanelDock->activateWindow();

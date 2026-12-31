@@ -13,11 +13,9 @@
 
 class QLabel;
 class QMenu;
+class QSplitter;
 class QStackedWidget;
 class QTabWidget;
-class QMainWindow;
-class QDockWidget;
-class PaleoDockManager;
 class QToolBar;
 class QAction;
 class QActionGroup;
@@ -128,6 +126,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewMapPage : public QWidget
     void discardStaleSnapshot();
     void onRenderStarted();
     void buildToolBar();
+    void setupWorkspaceSplitters();
     void bindSideDockToggle();
     void setupLiveStylingTab();
     void buildStatusBar();
@@ -154,10 +153,10 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewMapPage : public QWidget
     PreviewProfilePanel *m_profile = nullptr;
     PreviewIdentifyCore *m_identifyCore = nullptr;
 
-    QMainWindow *m_dockWorkspace = nullptr;
-    PaleoDockManager *m_dockManager = nullptr;
-    QDockWidget *m_sideDock = nullptr;
-    QDockWidget *m_analysisDock = nullptr;
+    QSplitter *m_verticalSplitter = nullptr;
+    QSplitter *m_mainSplitter = nullptr;
+    QWidget *m_sidePanel = nullptr;
+    QWidget *m_analysisPanel = nullptr;
     QAction *m_layersAction = nullptr;
     QToolBar *m_toolBar = nullptr;
     QWidget *m_toolBarRow = nullptr;    // 工具条 + 扩展按钮条并排容器

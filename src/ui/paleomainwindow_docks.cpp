@@ -814,6 +814,8 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   corrHost->addWidget(ph);
   corrHost->setCurrentWidget(ph);
   m_impl->m_workspaceStack->addWidget(corrHost);
+  if (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isNativeDockMode())
+    m_impl->m_workspaceDocuments->registerSurfaceWidget(QStringLiteral("correlation"), corrHost, tr("地层对比"), true, false);
 
   bindCommand(QStringLiteral("shell.onClassificationChanged"), [this](const QVariantMap &params) {
     const QStringList horizons = params.value(QStringLiteral("horizons")).toStringList();
@@ -847,8 +849,9 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
         m_impl->m_subIntervalSelectorBar->reloadFromProject({}, {});
       if (m_impl->m_workspaceDocuments && !m_impl->m_projectSvc->projectPath().isEmpty()) {
         QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
-        saveViewSession(s, m_impl->m_projectSvc->projectPath(), m_impl->m_workspaceDocuments->saveSession(),
-                        readRecentProjects());
+        const QByteArray dl = m_impl->m_workspaceDocuments->saveDockLayout();
+        saveViewSession(s, m_impl->m_projectSvc->projectPath(), m_impl->m_workspaceDocuments->saveSession(), readRecentProjects());
+        saveViewDockLayout(s, m_impl->m_projectSvc->projectPath(), dl, readRecentProjects()); saveGlobalDockLayout(s, dl);
       }
       if (m_impl->m_workspaceDocuments)
         m_impl->m_workspaceDocuments->closeAll();
@@ -856,9 +859,7 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   }
 }
 
-namespace {
-constexpr int kWorkspaceLayoutSchemaVersion = 3; // P3: ADS docking resets legacy positions once
-} // namespace
+namespace { constexpr int kWorkspaceLayoutSchemaVersion = 3; } // P3: ADS docking resets legacy positions once
 
 void PaleoMainWindow::saveWindowState()
 {
@@ -871,9 +872,15 @@ void PaleoMainWindow::saveWindowState()
   s.setValue(QStringLiteral("windowState"), saveState());
   s.setValue(QStringLiteral("windowDockIntent"), intent);
   // lastPage 不再写入：#565 起恢复侧固定打开工区看板（读取已删，写即死写）。
-  if (m_impl->m_workspaceDocuments && m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty()) {
-    saveViewSession(s, m_impl->m_projectSvc->projectPath(), m_impl->m_workspaceDocuments->saveSession(), readRecentProjects());
-    saveViewDockLayout(s, m_impl->m_projectSvc->projectPath(), m_impl->m_workspaceDocuments->saveDockLayout(), readRecentProjects());
+  if (m_impl->m_workspaceDocuments) {
+    const QByteArray dl = m_impl->m_workspaceDocuments->saveDockLayout();
+    const bool projectOpen = m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty();
+    // 仅在工程打开且宿主非空时更新全局布局；空载荷会删除全局键，同样不得执行。
+    if (projectOpen && !dl.isEmpty()) saveGlobalDockLayout(s, dl);
+    if (projectOpen) {
+      saveViewSession(s, m_impl->m_projectSvc->projectPath(), m_impl->m_workspaceDocuments->saveSession(), readRecentProjects());
+      saveViewDockLayout(s, m_impl->m_projectSvc->projectPath(), dl, readRecentProjects());
+    }
   }
 }
 
@@ -890,8 +897,8 @@ int PaleoMainWindow::restoreViewSession(quint64 openedSession)
   const int n = m_impl->m_workspaceDocuments->restoreSession(session, {}, [this, openedSession] {
     return !m_impl->m_projectSvc || m_impl->m_projectSvc->sessionId() != openedSession || m_impl->m_projectSvc->isOpening();
   });
-  if (const QByteArray dl = loadViewDockLayout(s, path); !dl.isEmpty())
-    m_impl->m_workspaceDocuments->restoreDockLayout(dl);
+  const QString projDl = m_impl->m_projectSvc->readProjectEntry(QStringLiteral("paleo"), QStringLiteral("workspaceDockLayoutV2"));
+  m_impl->m_workspaceDocuments->restoreDockLayoutWithFallback(candidateDockLayouts(s, path, projDl));
   return n;
 }
 

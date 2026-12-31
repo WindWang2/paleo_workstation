@@ -2152,11 +2152,14 @@
         "src/ui/workspace/workspacefloatingwindow.h",
         "src/ui/workspace/workspaceinspectorpanel.cpp",
         "src/ui/workspace/workspaceinspectorpanel.h",
+        "src/ui/workspace/workspacelayoutpresets.cpp",
+        "src/ui/workspace/workspacelayoutpresets.h",
         "src/ui/workspace/workspacestatusbar.cpp",
         "src/ui/workspace/workspacestatusbar.h",
         "src/ui/workspacedockdocuments.cpp",
         "src/ui/workspacedockdocuments.h",
         "src/ui/workspacedockdocuments_dockhost.cpp",
+        "src/ui/workspacedockdocuments_native.cpp",
         "src/ui/workspacedockdocuments_session.cpp",
         "src/ui/workspacedockdocuments_session.h",
         "src/ui/workspacedocumentcaptions.h",
@@ -2332,6 +2335,8 @@
     "paleo_ui_host_obj": {
       "kind": "object",
       "sources": [
+        "src/ui/host/activeviewtracker.cpp",
+        "src/ui/host/activeviewtracker.h",
         "src/ui/host/idatapagehost.h",
         "src/ui/host/ipaleoshellhost.h",
         "src/ui/host/ipaleoview.h",

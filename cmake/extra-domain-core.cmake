@@ -126,6 +126,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/paleoemptystate.cpp
   src/ui/workspacedockdocuments.cpp
   src/ui/workspacedockdocuments_dockhost.cpp
+  src/ui/workspacedockdocuments_native.cpp
   src/ui/workspacedockdocuments_session.cpp
   src/ui/webviewpanel.cpp
   src/ui/paleodockmanager.cpp
@@ -136,6 +137,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/viewinstancebudget.cpp
   src/ui/workspace/viewoutlinehost.cpp
   src/ui/workspace/workspaceinspectorpanel.cpp
+  src/ui/workspace/workspacelayoutpresets.cpp
   src/ui/workspace/workspacestatusbar.cpp
   src/ui/workspace/dragsplitoverlay.cpp
   src/ui/workspace/compositeviewtab.cpp
@@ -169,6 +171,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/viewinstancebudget.h
   src/ui/workspace/viewoutlinehost.h
   src/ui/workspace/workspaceinspectorpanel.h
+  src/ui/workspace/workspacelayoutpresets.h
   src/ui/workspace/workspacestatusbar.h
   src/ui/workspace/dragsplitoverlay.h
   src/ui/workspace/compositeviewtab.h

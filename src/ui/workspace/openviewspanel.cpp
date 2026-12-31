@@ -80,8 +80,12 @@ OpenViewsPanel::OpenViewsPanel(WorkspaceDockDocuments *documents,
     if (!m_docs)
       return;
     for (const auto &v : m_docs->openViews()) {
-      if (v.floating && !v.id.isEmpty())
+      if (!v.floating)
+        continue;
+      if (!v.id.isEmpty())
         (void)m_docs->redockDocument(v.id);
+      else if (!v.surface.isEmpty() && m_docs->isNativeDockMode())
+        (void)m_docs->redockDocument(QStringLiteral("surface:") + v.surface);
     }
     refresh();
   });
@@ -101,6 +105,9 @@ OpenViewsPanel::OpenViewsPanel(WorkspaceDockDocuments *documents,
     for (const auto &v : snapshot) {
       if (!v.active && v.closable && !v.id.isEmpty())
         (void)m_docs->closeDocument(v.id, true);
+      else if (!v.active && v.closable && v.id.isEmpty() && !v.surface.isEmpty() &&
+               m_docs->isNativeDockMode())
+        (void)m_docs->closeView(QStringLiteral("surface:") + v.surface, true);
     }
     refresh();
   });
@@ -241,7 +248,7 @@ void OpenViewsPanel::refresh() {
   for (const auto &v : views) {
     if (v.floating)
       ++floatingCount;
-    if (!v.active && v.closable && !v.id.isEmpty())
+    if (!v.active && v.closable && (!v.id.isEmpty() || m_docs->isNativeDockMode()))
       ++closableOthers;
 
     QString label = v.title.isEmpty() ? (v.id.isEmpty() ? v.surface : v.id) : v.title;
@@ -261,7 +268,8 @@ void OpenViewsPanel::refresh() {
     auto *it = new QListWidgetItem(iconForViewType(v.viewTypeId, v.surface), display, m_list);
     it->setData(kRoleDocId, v.id);
     it->setData(kRoleSurface, v.surface);
-    it->setData(kRoleClosable, v.closable && !v.id.isEmpty());
+    // 原生模式下常驻面（surface:data / surface:correlation）以空 id 列出，按 closable 决定可否关闭。
+    it->setData(kRoleClosable, v.closable && (!v.id.isEmpty() || m_docs->isNativeDockMode()));
     it->setData(kRoleFloating, v.floating);
     it->setSizeHint(QSize(0, kRowHeight));
     it->setToolTip(badges.isEmpty() ? label : label + QLatin1Char('\n') + badges.join(QStringLiteral(" / ")));
@@ -296,9 +304,11 @@ void OpenViewsPanel::showContextMenu(const QPoint &pos) {
   QAction *splitRight = menu.addAction(tr("向右分屏"));
   QAction *splitDown = menu.addAction(tr("向下分屏"));
   QAction *floatAct = menu.addAction(floating ? tr("停回主窗口") : tr("浮窗显示"));
-  const bool canLayout = !id.isEmpty() && m_docs->dockHost() != nullptr;
-  splitRight->setEnabled(canLayout);
-  splitDown->setEnabled(canLayout);
+  const QString viewId = !id.isEmpty() ? id : (surface.isEmpty() ? QString() : QStringLiteral("surface:") + surface);
+  const bool nativeMode = m_docs->isNativeDockMode();
+  const bool canLayout = m_docs->dockHost() != nullptr && (nativeMode ? !viewId.isEmpty() : !id.isEmpty());
+  splitRight->setEnabled(canLayout && (!nativeMode || m_docs->count() > 1));
+  splitDown->setEnabled(canLayout && (!nativeMode || m_docs->count() > 1));
   floatAct->setEnabled(canLayout);
   if (!canLayout) {
     const QString why = id.isEmpty() ? tr("固定主视图不支持分屏或浮窗操作") : tr("停靠宿主未就绪");
@@ -306,19 +316,19 @@ void OpenViewsPanel::showContextMenu(const QPoint &pos) {
     splitDown->setToolTip(why);
     floatAct->setToolTip(why);
   }
-  connect(splitRight, &QAction::triggered, this, [this, id] {
-    if (m_docs) { (void)m_docs->splitDocument(id, paleo::docking::DockSide::Right); refresh(); }
+  connect(splitRight, &QAction::triggered, this, [this, viewId] {
+    if (m_docs) { (void)m_docs->splitView(viewId, paleo::docking::DockSide::Right); refresh(); }
   });
-  connect(splitDown, &QAction::triggered, this, [this, id] {
-    if (m_docs) { (void)m_docs->splitDocument(id, paleo::docking::DockSide::Bottom); refresh(); }
+  connect(splitDown, &QAction::triggered, this, [this, viewId] {
+    if (m_docs) { (void)m_docs->splitView(viewId, paleo::docking::DockSide::Bottom); refresh(); }
   });
-  connect(floatAct, &QAction::triggered, this, [this, id, floating] {
+  connect(floatAct, &QAction::triggered, this, [this, viewId, floating] {
     if (!m_docs)
       return;
     if (floating)
-      (void)m_docs->redockDocument(id);
+      (void)m_docs->redockDocument(viewId);
     else
-      (void)m_docs->floatDocument(id);
+      (void)m_docs->floatView(viewId);
     refresh();
   });
 
@@ -327,8 +337,14 @@ void OpenViewsPanel::showContextMenu(const QPoint &pos) {
   closeAct->setEnabled(closable);
   if (!closable)
     closeAct->setToolTip(tr("主地图视图不可关闭"));
-  connect(closeAct, &QAction::triggered, this, [this, id] {
-    if (m_docs) { (void)m_docs->closeDocument(id, true); refresh(); }
+  connect(closeAct, &QAction::triggered, this, [this, id, viewId, nativeMode] {
+    if (!m_docs)
+      return;
+    if (nativeMode)
+      (void)m_docs->closeView(viewId, true);
+    else
+      (void)m_docs->closeDocument(id, true);
+    refresh();
   });
 
   menu.exec(m_list->mapToGlobal(pos));

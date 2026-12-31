@@ -74,6 +74,8 @@ public:
   paleo::workspace::LinkageChannel linkageChannel() const override { return m_channel; }
   void setLinkageChannel(paleo::workspace::LinkageChannel channel) override;
   void onLinkageEvent(const paleo::workspace::ViewLinkageEvent &event) override;
+  void prepareForReparent(bool toFloating) override;
+  void finishReparent(bool isFloating) override;
   QVariantMap saveViewState() const override;
   paleo::VoidResult restoreViewState(const QVariantMap &state) override;
 
@@ -121,6 +123,14 @@ private:
   bool m_layerPanelVisible = false;
   bool m_stylePanelVisible = false;
   bool m_applyingRemoteViewport = false;
+  bool m_reparenting = false;
+  bool m_reparentHasExtent = false;
+  double m_reparentMinX = 0.0;
+  double m_reparentMinY = 0.0;
+  double m_reparentMaxX = 0.0;
+  double m_reparentMaxY = 0.0;
+  QString m_reparentCrsAuthId;
+  QString m_reparentToolId;
 };
 
 PALEO_DOMAIN_UI_WELLS_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>

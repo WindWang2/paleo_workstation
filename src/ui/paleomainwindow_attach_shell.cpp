@@ -561,7 +561,8 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
         reportLayoutCreateFailed(this, msg, true);
         return;
       }
-      openLayoutDesigner(layout); // 原生 DockHost 嵌入一等视图；legacy 模式回退独立窗
+      auto *shell = newLayoutShell(layout); // #85 任务池 + #748 撤销组作用域
+      presentLayoutShell(shell);
     });
   }
   return editTb;

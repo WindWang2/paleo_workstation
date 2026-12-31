@@ -314,6 +314,7 @@ public:
     void resetUndoFocus();
     PaleoLayoutDesignerShell *newLayoutShell(QgsLayout *layout);
     PaleoLayoutDesignerShell *openLayoutDesigner(QgsLayout *layout);
+    void presentLayoutShell(PaleoLayoutDesignerShell *shell);
     void attachMapBookSurface();
     void attachReleasePanel(PaleoProjectStore *store);
     void attachMappingPublishGate(ComposePage *composePage, MapVersionController *versions,

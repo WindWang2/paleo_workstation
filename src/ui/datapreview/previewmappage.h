@@ -126,6 +126,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewMapPage : public QWidget
     void discardStaleSnapshot();
     void onRenderStarted();
     void buildToolBar();
+    void setupWorkspaceSplitters();
     void bindSideDockToggle();
     void setupLiveStylingTab();
     void buildStatusBar();

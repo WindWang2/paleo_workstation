@@ -532,7 +532,6 @@ add_library(paleo_ui_layout_obj OBJECT)
 
 target_sources(paleo_ui_layout_obj PRIVATE
   src/ui/layoutdesignershell.cpp
-  src/ui/layoutdesignershell_embed.cpp
   src/ui/layout/layoutitempalette.cpp
   src/ui/layout/layoutitempanel.cpp
   src/ui/layout/layoutexportactions.cpp

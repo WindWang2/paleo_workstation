@@ -8,9 +8,47 @@
 #include <QEvent>
 #include <QLabel>
 #include <QSignalBlocker>
+#include <QSplitter>
+#include <QStackedWidget>
 #include <QTabWidget>
+#include <QVBoxLayout>
 #include <QTimer>
 #include <QToolBar>
+
+void PreviewMapPage::setupWorkspaceSplitters()
+{
+  m_verticalSplitter = new QSplitter( Qt::Vertical, this );
+  m_verticalSplitter->setObjectName( QStringLiteral( "previewVerticalSplitter" ) );
+  m_verticalSplitter->setChildrenCollapsible( false );
+  m_mainSplitter = new QSplitter( Qt::Horizontal, m_verticalSplitter );
+  m_mainSplitter->setObjectName( QStringLiteral( "previewMainSplitter" ) );
+  m_mainSplitter->setChildrenCollapsible( false );
+  m_mainSplitter->addWidget( m_mapStack );
+  m_sidePanel = new QWidget( m_mainSplitter );
+  m_sidePanel->setObjectName( QStringLiteral( "previewSidePanel" ) );
+  m_sidePanel->setMinimumWidth( 260 );
+  auto *sideLay = new QVBoxLayout( m_sidePanel );
+  sideLay->setContentsMargins( 0, 0, 0, 0 );
+  sideLay->setSpacing( 0 );
+  sideLay->addWidget( m_sideTabs );
+  m_mainSplitter->addWidget( m_sidePanel );
+  m_mainSplitter->setStretchFactor( 0, 1 );
+  m_mainSplitter->setStretchFactor( 1, 0 );
+  m_mainSplitter->setSizes( { 740, 260 } );
+  m_analysisTabs = new QTabWidget( this );
+  m_analysisTabs->setObjectName( QStringLiteral( "previewAnalysisTabs" ) );
+  m_analysisPanel = new QWidget( m_verticalSplitter );
+  m_analysisPanel->setObjectName( QStringLiteral( "previewAnalysisPanel" ) );
+  auto *analysisLay = new QVBoxLayout( m_analysisPanel );
+  analysisLay->setContentsMargins( 0, 0, 0, 0 );
+  analysisLay->setSpacing( 0 );
+  analysisLay->addWidget( m_analysisTabs );
+  m_verticalSplitter->addWidget( m_mainSplitter );
+  m_verticalSplitter->addWidget( m_analysisPanel );
+  m_verticalSplitter->setStretchFactor( 0, 1 );
+  m_verticalSplitter->setStretchFactor( 1, 0 );
+  m_analysisPanel->hide();
+}
 
 void PreviewMapPage::bindSideDockToggle()
 {

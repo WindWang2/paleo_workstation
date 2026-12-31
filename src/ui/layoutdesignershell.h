@@ -1,7 +1,9 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
+#include <QCloseEvent>
 #include <QDialog>
+#include <QSizePolicy>
 #include <QList>
 #include <QPointer>
 #include <QString>
@@ -9,7 +11,6 @@
 #include <qgslayoutaligner.h> // 对齐/分布方法签名（QgsLayoutAligner::Alignment/Distribution）
 
 class QAction;
-class QCloseEvent;
 class QDockWidget;
 class QMainWindow;
 class PaleoDockManager;
@@ -116,9 +117,21 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutDesignerShell : public QDialog
     ~PaleoLayoutDesignerShell() override;
 
     //! 切换为可嵌入 DockHost 的 Qt::Widget 模式（关闭改为发 embeddedCloseRequested，Esc 不隐藏）。
-    void setEmbeddedMode( bool embedded );
+    void setEmbeddedMode( bool embedded )
+    {
+      if ( m_embedded == embedded ) return;
+      m_embedded = embedded;
+      const Qt::WindowFlags base = windowFlags() & ~Qt::WindowType_Mask;
+      setWindowFlags( base | ( m_embedded ? Qt::Widget : Qt::Dialog ) );
+      if ( m_embedded ) { setModal( false ); setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Expanding ); }
+    }
     bool isEmbeddedMode() const { return m_embedded; }
-    static PaleoLayoutDesignerShell *createEmbedded( QgsLayout *layout, QWidget *parent = nullptr );
+    static PaleoLayoutDesignerShell *createEmbedded( QgsLayout *layout, QWidget *parent = nullptr )
+    {
+      auto *shell = new PaleoLayoutDesignerShell( layout, parent );
+      shell->setEmbeddedMode( true );
+      return shell;
+    }
 
     // #85：注入任务服务后导出经任务池 worker（版面快照 → 后台重建导出）。
     void setTaskService( PaleoTaskService *service );
@@ -177,11 +190,15 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutDesignerShell : public QDialog
 
   public slots:
     void showRulers( bool visible );
-    void reject() override;
+    void reject() override { if ( !m_embedded ) QDialog::reject(); }
 
   protected:
     void showEvent( QShowEvent *event ) override;
-    void closeEvent( QCloseEvent *event ) override;
+    void closeEvent( QCloseEvent *event ) override
+    {
+      if ( m_embedded ) { if ( event ) event->ignore(); emit embeddedCloseRequested(); return; }
+      QDialog::closeEvent( event );
+    }
 
   private:
     void buildChrome();

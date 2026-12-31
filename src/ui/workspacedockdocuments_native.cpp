@@ -371,6 +371,10 @@ bool WorkspaceDockDocuments::nativeOpenDocument(const QString &name)
   }
   const auto factory = m_factories.constFind(name);
   if (factory == m_factories.cend()) {
+    if (QDockWidget *dock = m_registeredDocks.value(name).data()) {
+      nativePromoteDock(dock);
+      return isDocumentOpen(name);
+    }
     if (m_host.openDocument && m_host.openDocument(name) && isDocumentOpen(name)) return true;
     emit openFailed(name);
     return false;

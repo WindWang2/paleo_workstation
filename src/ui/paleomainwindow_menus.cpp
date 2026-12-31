@@ -12,6 +12,7 @@
 #include "paleoicons.h"
 #include "paleotheme.h"
 #include "paleodockmanager.h"
+#include "workspacedockdocuments.h"
 #include "commandplacementui.h"
 #include "commandactionbinder.h"
 #include "../workflow/commanddispatcher.h"
@@ -216,6 +217,14 @@ void PaleoMainWindow::showPanelMenu(const QPoint &globalPos)
   {
     menu->setAttribute(Qt::WA_DeleteOnClose);
     menu->addSeparator();
+    if (m_impl->m_faultPanelDock && m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isNativeDockMode())
+    {
+      QAction *faultAct = menu->addAction(tr("断层解释"));
+      faultAct->setObjectName(QStringLiteral("faultPanelDockAction"));
+      connect(faultAct, &QAction::triggered, this, [this] {
+        WorkspaceDockDocuments::open(this, m_impl->m_faultPanelDock);
+      });
+    }
     if (m_impl->m_errorHistoryPanelDock || findChild<QWidget *>(QStringLiteral("errorHistoryPanel")))
     {
       QAction *history = menu->addAction(tr("错误历史"));

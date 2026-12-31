@@ -70,6 +70,7 @@ public:
   bool restoreDockLayoutWithFallback(const QList<QByteArray> &candidates);
   static void open(QWidget *window, QDockWidget *dock);
   bool openDock(QDockWidget *dock);
+  void registerDockDocument(QDockWidget *dock);
   void registerDocument(const QString &name, std::function<QWidget *()> create);
   bool openDocument(const QString &name);
   bool isDocumentOpen(const QString &name) const;
@@ -211,6 +212,7 @@ private:
   bool m_nativeDockMode = false;
   Host m_host;
   QHash<QString, Document> m_documents;
+  QHash<QString, QPointer<QDockWidget>> m_registeredDocks;
   QHash<QString, std::function<QWidget *()>> m_factories;
   std::function<void(const QString &, QMenu *)> m_tabMenuExtender;
   QPointer<QObject> m_tabDragFilter;

@@ -813,7 +813,9 @@ void PaleoMainWindow::refreshWellSectionDataTreeAndFootprints()
   QSet<QString> openSectionIds;
   for (WellSectionView *v : findChildren<WellSectionView *>())
     if (v && !v->boundSectionId().isEmpty()) openSectionIds.insert(v->boundSectionId());
-  if (m_impl->m_wellSectionDock && m_impl->m_wellSectionDock->isVisible()) openSectionIds.insert(QStringLiteral("default"));
+  if ((m_impl->m_wellSectionDock && m_impl->m_wellSectionDock->isVisible()) ||
+      (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isDocumentOpen(QStringLiteral("wellSectionDock"))))
+    openSectionIds.insert(QStringLiteral("default"));
 
   auto *hub = linkageHub();
   QSet<QString> nextPublishedIds;
@@ -979,6 +981,7 @@ void PaleoMainWindow::wireWellSectionDataTreeAndCommands(QTimer *debounce)
             [this] { m_impl->m_wellSectionMapVisible.clear(); refreshWellSectionDataTreeAndFootprints(); });
   }
   if (m_impl->m_workspaceDocuments) {
+    if (m_impl->m_wellSectionDock) m_impl->m_workspaceDocuments->registerDockDocument(m_impl->m_wellSectionDock);
     connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this, [this](const QString &) { syncWellSectionViewVisualStates(); });
     connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::documentClosed, this, [this](const QString &docId) {
       if (docId == QLatin1String("wellSectionDock") || docId.startsWith(QLatin1String("well_section:"))) {

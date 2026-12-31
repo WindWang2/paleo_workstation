@@ -253,14 +253,20 @@ bool WorkspaceDockDocuments::openDock(QDockWidget *dock)
     dock->raise();
     return false;
   }
+  if (m_nativeDockMode && m_dockHost) { nativePromoteDock(dock); return isDocumentOpen(dock->objectName()); }
   if (count() == 0) {
     dock->show();
     dock->raise();
     return true;
   }
-  if (m_nativeDockMode && m_dockHost) { nativePromoteDock(dock); return isDocumentOpen(dock->objectName()); }
   promote(dock);
   return indexOf(dock->objectName()) >= 0;
+}
+
+void WorkspaceDockDocuments::registerDockDocument(QDockWidget *dock)
+{
+  if (!dock || dock->objectName().isEmpty()) return;
+  m_registeredDocks.insert(dock->objectName(), dock);
 }
 
 void WorkspaceDockDocuments::registerDocument(const QString &name, std::function<QWidget *()> create)
@@ -276,6 +282,8 @@ bool WorkspaceDockDocuments::openDocument(const QString &name)
     return selectAndActivate(index);
   const auto factory = m_factories.constFind(name);
   if (factory == m_factories.cend()) {
+    if (QDockWidget *dock = m_registeredDocks.value(name).data())
+      return openDock(dock);
     // 没有登记工厂的标识（预览页按页键）交给宿主开；宿主也开不了才如实失败。
     if (m_host.openDocument && m_host.openDocument(name) && isDocumentOpen(name))
       return true;

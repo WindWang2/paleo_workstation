@@ -32,11 +32,14 @@ void PaleoMainWindow::attachFaults(paleo::fault::FaultInterpretationController *
         m_impl->m_faultPanel->setUndoReadOnly(m_impl->m_isProjectReadOnly);
         auto *router = undoRouter();
         router->registerScope(m_impl->m_faultPanelDock, nullptr, m_impl->m_faultPanel->undoTarget());
+        router->registerScope(m_impl->m_faultPanel, nullptr, m_impl->m_faultPanel->undoTarget());
         connect(m_impl->m_faultPanel, &paleo::fault::FaultManagerPanel::undoStateChanged,
                 router, &PaleoUndoGroupRouter::targetChanged);
-        connect(m_impl->m_faultPanelDock, &QDockWidget::visibilityChanged, router, [dock = m_impl->m_faultPanelDock, router](bool visible) {
-            if (!visible)
+        connect(m_impl->m_faultPanelDock, &QDockWidget::visibilityChanged, router, [dock = m_impl->m_faultPanelDock, panel = m_impl->m_faultPanel, router](bool visible) {
+            if (!visible) {
                 router->clearScopeFocus(dock);
+                router->clearScopeFocus(panel);
+            }
         });
         connect(m_impl->m_faultPanel, &paleo::fault::FaultManagerPanel::importWorldFaultRequested, this, [this] {
             const QString path = PaleoFileDialog::getOpenFileName(
@@ -82,5 +85,13 @@ void PaleoMainWindow::attachFaults(paleo::fault::FaultInterpretationController *
         if (m_impl->m_rightDock)
             tabifyDockWidget(m_impl->m_rightDock, m_impl->m_faultPanelDock);
         m_impl->m_faultPanelDock->hide(); // 跟其他专业 dock 同惯例：按需唤出
+        if (m_impl->m_workspaceDocuments) {
+            m_impl->m_workspaceDocuments->registerDockDocument(m_impl->m_faultPanelDock);
+            connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::documentClosed, this,
+                    [panel = m_impl->m_faultPanel, router](const QString &docId) {
+                        if (docId == QLatin1String("faultPanelDock"))
+                            router->clearScopeFocus(panel);
+                    });
+        }
     }
 }

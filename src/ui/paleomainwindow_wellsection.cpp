@@ -153,11 +153,10 @@ void wireStandaloneFenceFootprint(PaleoMainWindow *win, WellSectionFenceWidget *
   syncStandaloneFenceFootprint(win->linkageHub(), fence);
 }
 
-void wireWellSectionDockFootprintLifecycle(PaleoMainWindow *win,
-                                           PaleoDockWidget *dock,
-                                           WellSectionPanel *panel,
-                                           WellSectionMapBand *band,
-                                           const std::function<void()> &refreshDataTreeAndFootprints)
+void wireWellSectionDockFootprintLifecycle(PaleoMainWindow *win, PaleoDockWidget *dock,
+                                           WellSectionPanel *panel, WellSectionMapBand *band,
+                                           const std::function<void()> &refreshDataTreeAndFootprints,
+                                           WorkspaceDockDocuments *docs)
 {
   if (!win || !dock) return;
   const QPointer<WellSectionPanel> safePanel(panel);
@@ -176,12 +175,32 @@ void wireWellSectionDockFootprintLifecycle(PaleoMainWindow *win,
                        refreshDataTreeAndFootprints();
                    });
   QObject::connect(dock, &QObject::destroyed, win, clearDockFootprint);
+  if (!docs) return;
+  // 原生 DockHost 中原 dock 始终隐藏：活动足迹随文档打开/激活发布，随文档关闭清除。
+  const auto published = std::make_shared<bool>(false);
+  const auto syncNative = [win, docs, safePanel, safeBand, published, refreshDataTreeAndFootprints](bool activated) {
+    if (!docs->isNativeDockMode() || !docs->isDocumentOpen(QStringLiteral("wellSectionDock"))) return;
+    const bool first = !*published;
+    if (!activated && !first) return;
+    *published = true;
+    syncDockWellSectionFootprint(win->linkageHub(), safePanel.data(), safeBand.data());
+    if (first && refreshDataTreeAndFootprints) refreshDataTreeAndFootprints();
+  };
+  QObject::connect(docs, &WorkspaceDockDocuments::currentChanged, win, [syncNative](const QString &id) {
+    if (id == QLatin1String("wellSectionDock")) syncNative(true);
+  });
+  QObject::connect(docs, &WorkspaceDockDocuments::openViewsChanged, win, [syncNative] { syncNative(false); });
+  QObject::connect(docs, &WorkspaceDockDocuments::documentClosed, win,
+                   [docs, published, clearDockFootprint](const QString &id) {
+                     if (!docs->isNativeDockMode() || id != QLatin1String("wellSectionDock")) return;
+                     *published = false;
+                     clearDockFootprint();
+                   });
 }
 } // namespace
 
 #include <functional>
 #include <memory>
-
 #include <cmath>
 #include <limits>
 
@@ -235,30 +254,6 @@ WellSectionFenceWidget *createFence(DataCatalog *catalog, SelectionContext *sele
   return fence;
 }
 } // namespace
-
-void PaleoMainWindow::pushLithoSelectionsToPrediction()
-{
-  // #213：预测服务按这张表取岩性；无 workbench/服务（未接编图链）时静默跳过。
-  auto *service = m_impl->m_workbench ? m_impl->m_workbench->wellPredictionService() : nullptr;
-  if (!service)
-    return;
-  service->setLithoAssetSelections(m_impl->m_wellSectionWf ? m_impl->m_wellSectionWf->lithoAssetSelections()
-                                                   : QHash<QString, QString>{});
-}
-
-void PaleoMainWindow::clearWellSectionStores()
-{
-  if (m_impl->m_wellSectionWf) {
-    m_impl->m_wellSectionWf->setFaultSetStore(nullptr);
-    m_impl->m_wellSectionWf->setLithoAssetSelections({});
-  }
-  pushLithoSelectionsToPrediction(); // 选择表已清空：预测回落默认仲裁
-  if (m_impl->m_wellSectionFence) m_impl->m_wellSectionFence->setStore(nullptr, nullptr);
-  m_impl->m_wellSectionStore = nullptr;      // #973 第二批：非拥有，只摘指针不删库
-  m_impl->m_wellSectionFaultStore = nullptr;
-  if (m_impl->m_wellSectionPanel)
-    m_impl->m_wellSectionPanel->setFaultsAvailable(false, tr("工程内无断层解释"));
-}
 
 bool PaleoMainWindow::bindWellSectionStores(PaleoProjectStore *store, QString *boundPath)
 {
@@ -540,7 +535,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
     if (band)
       band->flashWell(id);
   });
-  wireWellSectionDockFootprintLifecycle(this, m_impl->m_wellSectionDock, panel, band, [this] { refreshWellSectionDataTreeAndFootprints(); });
+  wireWellSectionDockFootprintLifecycle(this, m_impl->m_wellSectionDock, panel, band, [this] { refreshWellSectionDataTreeAndFootprints(); }, m_impl->m_workspaceDocuments);
   // 图片锚双击（方向 79）：预览 + 深度输入 → catalog 就地更新（updateVersionExtra
   // 通道，审计进 #history）；changed() 的防抖重载链让剖面随新锚深重摆。
   connect(panel, &WellSectionPanel::imageAnchorEditRequested, this,

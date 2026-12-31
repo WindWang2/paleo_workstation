@@ -291,7 +291,7 @@ struct DockHost::Impl {
     preMaximizeLayout.clear();
     hiddenViewsDuringMax.clear();
     hiddenPanelsDuringMax.clear();
-    emit host->groupMaximizedChanged(false, {});
+    host->notifyGroupMaximizedChanged(false, {});
   }
 
   void notifyBeforeReparent(const QString &id, bool toFloating) {
@@ -301,7 +301,7 @@ struct DockHost::Impl {
         pv->prepareForReparent(toFloating);
     }
     if (beforeReparent) beforeReparent(id, toFloating);
-    emit host->viewAboutToReparent(id, toFloating);
+    host->notifyViewAboutToReparent(id, toFloating);
   }
 
   void notifyAfterReparent(const QString &id, bool isFloating) {
@@ -311,7 +311,7 @@ struct DockHost::Impl {
         pv->finishReparent(isFloating);
     }
     if (afterReparent) afterReparent(id, isFloating);
-    emit host->viewReparented(id, isFloating);
+    host->notifyViewReparented(id, isFloating);
   }
 
   void syncRegistry(ShellWidgetRegistry *reg, bool attach) {
@@ -426,7 +426,7 @@ struct DockHost::Impl {
                        [this, id, safeTab = QPointer<ads::CDockWidgetTab>(tab)](const QPoint &pos) {
                          if (destroying || !safeTab) return;
                          const QPoint globalPos = safeTab->mapToGlobal(pos);
-                         emit host->tabContextMenuRequested(id, globalPos);
+                         host->notifyTabContextMenuRequested(id, globalPos);
                          if (host->receivers(SIGNAL(tabContextMenuRequested(QString,QPoint))) == 0) {
                            if (QMenu *menu = host->buildTabContextMenu(id, host)) {
                              menu->setAttribute(Qt::WA_DeleteOnClose);
@@ -981,5 +981,9 @@ void DockHost::notifyViewCloseRequested(const QString &id) { emit viewCloseReque
 void DockHost::notifyViewClosed(const QString &id) { emit viewClosed(id); }
 void DockHost::notifyViewVisibilityChanged(const QString &id, bool visible) { emit viewVisibilityChanged(id, visible); }
 void DockHost::notifyViewFloatingChanged(const QString &id, bool floating) { emit viewFloatingChanged(id, floating); }
+void DockHost::notifyGroupMaximizedChanged(bool maximized, const QString &viewId) { emit groupMaximizedChanged(maximized, viewId); }
+void DockHost::notifyViewAboutToReparent(const QString &id, bool toFloating) { emit viewAboutToReparent(id, toFloating); }
+void DockHost::notifyViewReparented(const QString &id, bool isFloating) { emit viewReparented(id, isFloating); }
+void DockHost::notifyTabContextMenuRequested(const QString &id, const QPoint &globalPos) { emit tabContextMenuRequested(id, globalPos); }
 
 } // namespace paleo::docking

@@ -134,6 +134,10 @@ private:
   void notifyViewClosed(const QString &id);
   void notifyViewVisibilityChanged(const QString &id, bool visible);
   void notifyViewFloatingChanged(const QString &id, bool floating);
+  void notifyGroupMaximizedChanged(bool maximized, const QString &viewId);
+  void notifyViewAboutToReparent(const QString &id, bool toFloating);
+  void notifyViewReparented(const QString &id, bool isFloating);
+  void notifyTabContextMenuRequested(const QString &id, const QPoint &globalPos);
 
   struct Impl;
   std::unique_ptr<Impl> d;

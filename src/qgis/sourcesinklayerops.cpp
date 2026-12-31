@@ -31,6 +31,7 @@
 #include <qgsmapmouseevent.h>
 #include <qgsmaprenderersequentialjob.h>
 #include <qgsmapsettings.h>
+#include <qgsmapthemecollection.h>
 #include <qgsmaptool.h>
 #include <qgsmaptoolcapture.h>
 #include <qgsmarkersymbol.h>
@@ -38,7 +39,6 @@
 #include <qgspolygon.h>
 #include <qgsproject.h>
 #include <qgsproperty.h>
-#include <qgsrubberband.h>
 #include <qgssinglesymbolrenderer.h>
 #include <qgssymbollayer.h>
 #include <qgsvectorlayer.h>
@@ -110,14 +110,6 @@ void applySinkPolygonStyle( QgsVectorLayer *layer )
   layers.append( fill );
   auto *symbol = new QgsFillSymbol( layers );
   layer->setRenderer( new QgsSingleSymbolRenderer( symbol ) );
-}
-
-void assignCrsIfMissing( QgsVectorLayer *layer )
-{
-  if ( !layer )
-    return;
-  if ( !layer->crs().isValid() )
-    layer->setCrs( paleo::constraintcrs::storeCrs() );
 }
 
 QgsAdvancedDigitizingDockWidget *resolveSourceSinkCadDock( QgsMapCanvas *canvas )
@@ -245,11 +237,8 @@ class SourcePointAzimuthTool : public QgsMapToolCapture
         m_origin = QPointF( pt.x(), pt.y() );
         m_dragging = true;
         clearRubber();
-        m_rubber = new QgsRubberBand( mCanvas, Qgis::GeometryType::Line );
-        m_rubber->setColor( QColor( QStringLiteral( "#D94E28" ) ) );
-        m_rubber->setWidth( 2 );
-        m_rubber->addPoint( pt, false );
-        m_rubber->addPoint( pt, true );
+        m_preview = qgis_detail::createSourceDragPreviewItem( mCanvas );
+        qgis_detail::updateSourceDragPreviewItem( m_preview, m_origin, m_origin, 0.0 );
       }
     }
 
@@ -258,8 +247,14 @@ class SourcePointAzimuthTool : public QgsMapToolCapture
       if ( !e )
         return;
       QgsMapToolCapture::cadCanvasMoveEvent( e );
-      if ( m_dragging && m_rubber )
-        m_rubber->movePoint( 1, e->snapPoint() );
+      if ( m_dragging && m_preview )
+      {
+        const QgsPointXY cur = e->snapPoint();
+        const QPointF target( cur.x(), cur.y() );
+        const double dist = std::hypot( target.x() - m_origin.x(), target.y() - m_origin.y() );
+        const double az = dist > 1e-6 ? azimuthFromPoints( m_origin, target ) : 0.0;
+        qgis_detail::updateSourceDragPreviewItem( m_preview, m_origin, target, az );
+      }
     }
 
     void cadCanvasReleaseEvent( QgsMapMouseEvent *e ) override
@@ -296,8 +291,7 @@ class SourcePointAzimuthTool : public QgsMapToolCapture
   private:
     void clearRubber()
     {
-      delete m_rubber;
-      m_rubber = nullptr;
+      qgis_detail::destroySourceDragPreviewItem( m_preview );
     }
 
     DoneCb m_onDone;
@@ -305,14 +299,14 @@ class SourcePointAzimuthTool : public QgsMapToolCapture
     QPointF m_origin;
     SourceOriginProvenance m_capturedOrigin;
     bool m_dragging = false;
-    QgsRubberBand *m_rubber = nullptr;
+    qgis_detail::SourceDragPreviewItem *m_preview = nullptr;
 };
 
 // 汇绘制工具：基于 QgsMapToolCapture(CapturePolygon)，原生支持磁吸/追踪/退格撤销点/AvoidIntersections 与拓扑校验。
 class SinkNativeCaptureTool : public QgsMapToolCapture
 {
   public:
-    using DoneCb = std::function<void( const QVector<SinkPolygonPart> &, bool inLocalCrs )>;
+    using DoneCb = std::function<void( const QVector<SinkPolygonPart> & )>;
     using ErrorCb = std::function<void( const QString & )>;
     using AbortCb = std::function<void()>;
 
@@ -412,15 +406,24 @@ class SinkNativeCaptureTool : public QgsMapToolCapture
         return;
       }
 
-      const QVector<SinkPolygonPart> parts = qgis_detail::qgsGeometryToSinkParts( geom );
-      const QgsCoordinateReferenceSystem storeCrs = paleo::constraintcrs::storeCrs();
-      const QgsCoordinateReferenceSystem layerCrs = vl ? vl->crs()
+      // QgsMapToolCapture 已将顶点转换到目标图层 CRS（无目标图层时为画布 CRS）；
+      // 按实际源 CRS 仅执行一次到 storeCrs 的显式变换，杜绝退化 CRS 下的双重变换。
+      const QgsCoordinateReferenceSystem srcCrs = ( vl && vl->crs().isValid() )
+          ? vl->crs()
           : ( canvas() ? canvas()->mapSettings().destinationCrs() : QgsCoordinateReferenceSystem() );
-      const bool inLocal = layerCrs.isValid() && storeCrs.isValid() &&
-                           ( layerCrs == storeCrs || layerCrs.toWkt() == storeCrs.toWkt() );
+      const QgsCoordinateTransformContext ctx = proj ? proj->transformContext()
+          : ( canvas() ? canvas()->mapSettings().transformContext() : QgsCoordinateTransformContext() );
+      QString xformErr;
+      if ( !paleo::constraintcrs::transformGeometryToStoreCrs( geom, srcCrs, ctx, &xformErr ) )
+      {
+        stopCapturing();
+        if ( m_onError ) m_onError( xformErr );
+        return;
+      }
+      const QVector<SinkPolygonPart> parts = qgis_detail::qgsGeometryToSinkParts( geom );
       stopCapturing();
       if ( m_onDone )
-        m_onDone( parts, inLocal );
+        m_onDone( parts );
     }
 
   private:
@@ -640,8 +643,8 @@ paleo::Result<LoadedLayerIds> loadIntoProject( const QString &gpkgPath, const QS
     proj->addMapLayer( sourcesRaw );
   }
 
-  assignCrsIfMissing( sinksRaw );
-  assignCrsIfMissing( sourcesRaw );
+  paleo::constraintcrs::ensureCanonicalStoreCrs( sinksRaw );
+  paleo::constraintcrs::ensureCanonicalStoreCrs( sourcesRaw );
   applySinkPolygonStyle( sinksRaw );
   applySourceArrowStyle( sourcesRaw );
   stampSourceSinkLayer( sinksRaw, sinkKey, QStringLiteral( "source_sink_sinks" ), unitId, asReference );
@@ -654,10 +657,24 @@ paleo::Result<LoadedLayerIds> loadIntoProject( const QString &gpkgPath, const QS
   ids.sourcesLayerId = sourcesRaw->id();
   ids.sourcesLayerName = sourcesRaw->name();
 
-  if ( canvasCtl )
+  if ( QgsMapCanvas *c = canvasCtl ? canvasCtl->canvasIfCreated() : nullptr )
   {
-    if ( QgsMapCanvas *c = canvasCtl->canvasIfCreated() )
-      c->refresh();
+    const QString theme = c->theme();
+    auto *themes = proj->mapThemeCollection();
+    if ( !theme.isEmpty() && themes && themes->hasMapTheme( theme ) )
+    {
+      auto rec = themes->mapThemeState( theme );
+      for ( QgsMapLayer *l : { static_cast<QgsMapLayer *>( sinksRaw ), static_cast<QgsMapLayer *>( sourcesRaw ) } )
+      {
+        bool found = false;
+        for ( const auto &r : rec.layerRecords() )
+          if ( r.layer() == l ) { found = true; break; }
+        if ( l && !found )
+          rec.addLayerRecord( QgsMapThemeCollection::MapThemeLayerRecord( l ) );
+      }
+      themes->update( theme, rec );
+    }
+    c->refresh();
   }
 
   return paleo::Result<LoadedLayerIds>::ok( std::move( ids ) );
@@ -717,8 +734,8 @@ paleo::VoidResult renderGpkgPreviewPng( const QString &gpkgPath, const QString &
   if ( !sourcesLayer->isValid() || !sinksLayer->isValid() )
     return paleo::VoidResult::error( QStringLiteral( "sourcesink.render_invalid_gpkg" ),
                                      QStringLiteral( "渲染预览失败：GPKG 图层无效" ) );
-  assignCrsIfMissing( sinksLayer.get() );
-  assignCrsIfMissing( sourcesLayer.get() );
+  paleo::constraintcrs::ensureCanonicalStoreCrs( sinksLayer.get() );
+  paleo::constraintcrs::ensureCanonicalStoreCrs( sourcesLayer.get() );
   applySinkPolygonStyle( sinksLayer.get() );
   applySourceArrowStyle( sourcesLayer.get() );
 
@@ -792,7 +809,10 @@ paleo::VoidResult SourceSinkCanvasToolHost::startSourceCapture( QgisCanvasContro
   m_impl->canvasCtl = canvasCtl;
   QgsProject *proj = resolveTargetProject( canvasCtl );
   if ( QgsVectorLayer *vl = findSourceSinkLayer( proj, unitId, false ) )
+  {
+    paleo::constraintcrs::ensureCanonicalStoreCrs( vl );
     canvasCtl->canvas()->setCurrentLayer( vl );
+  }
   auto *tool = new SourcePointAzimuthTool(
       canvasCtl->canvas(),
       [this, ctl = QPointer<QgisCanvasController>( canvasCtl )]( const QPointF &pt, double az,
@@ -828,33 +848,17 @@ paleo::VoidResult SourceSinkCanvasToolHost::startSinkCapture( QgisCanvasControll
   QgsProject *proj = resolveTargetProject( canvasCtl );
   QgsVectorLayer *vl = findSourceSinkLayer( proj, unitId, true );
   if ( vl )
+  {
+    paleo::constraintcrs::ensureCanonicalStoreCrs( vl );
     canvasCtl->canvas()->setCurrentLayer( vl );
+  }
   auto *tool = new SinkNativeCaptureTool(
       canvasCtl->canvas(),
       vl,
-      [this, ctl = QPointer<QgisCanvasController>( canvasCtl )](
-          const QVector<SinkPolygonPart> &rawParts, bool inLocal ) {
-        QVector<SinkPolygonPart> outParts = rawParts;
-        if ( !inLocal )
-        {
-          outParts.clear();
-          for ( const SinkPolygonPart &p : rawParts )
-          {
-            const auto extRes = transformPolygonFromCanvas( ctl.data(), p.exterior );
-            if ( !extRes ) { emit captureError( extRes.message() ); return; }
-            SinkPolygonPart tp;
-            tp.exterior = extRes.value();
-            for ( const QPolygonF &h : p.holes )
-            {
-              const auto hRes = transformPolygonFromCanvas( ctl.data(), h );
-              if ( hRes ) tp.holes.append( hRes.value() );
-            }
-            outParts.append( std::move( tp ) );
-          }
-        }
-        emit sinkPartsCaptured( outParts );
-        if ( !outParts.isEmpty() )
-          emit sinkCaptured( outParts.first().exterior );
+      [this]( const QVector<SinkPolygonPart> &localParts ) {
+        emit sinkPartsCaptured( localParts );
+        if ( !localParts.isEmpty() )
+          emit sinkCaptured( localParts.first().exterior );
       },
       [this]( const QString &errMsg ) { emit captureError( errMsg ); },
       [this]() {

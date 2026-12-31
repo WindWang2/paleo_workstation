@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #include "sourcesinkrotationedit.h"
+#include "sourcesinkgeom_internal.h"
 
 #include "../domain/sourcesink/sourcesinksystem.h"
 
@@ -17,6 +18,7 @@
 #include <QKeyEvent>
 #include <QPainter>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -750,5 +752,124 @@ QPointF SourceSinkRotationEditSession::handlePixelPosition() const
     return QPointF( std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() );
   return m_tool->handlePixelPosition();
 }
+
+namespace qgis_detail
+{
+
+class SourceDragPreviewItem final : public QgsMapCanvasItem
+{
+  public:
+    explicit SourceDragPreviewItem( QgsMapCanvas *canvas )
+      : QgsMapCanvasItem( canvas )
+    {
+      m_font.setPointSizeF( 8.5 );
+      m_font.setBold( true );
+      setZValue( 96 );
+    }
+
+    void setDragState( const QPointF &originMap, const QPointF &targetMap, double azimuthDeg )
+    {
+      m_origin = QgsPointXY( originMap.x(), originMap.y() );
+      m_target = QgsPointXY( targetMap.x(), targetMap.y() );
+      m_text = QStringLiteral( "%1°" ).arg( normalizeAzimuthDeg( azimuthDeg ), 0, 'f', 1 );
+      updatePosition();
+    }
+
+    void updatePosition() override
+    {
+      prepareGeometryChange();
+      const QPointF p0 = toCanvasCoordinates( m_origin );
+      const QPointF p1 = toCanvasCoordinates( m_target );
+      setPos( p0 );
+      m_delta = p1 - p0;
+      const QFontMetricsF fm( m_font );
+      const QSizeF ts = fm.size( Qt::TextSingleLine, m_text );
+      const double len = std::hypot( m_delta.x(), m_delta.y() );
+      const QPointF dir = len >= 1.0 ? ( m_delta / len ) : QPointF( 0.0, -1.0 );
+      const QPointF badgeCenter = m_delta + dir * 20.0;
+      m_badgeRect = QRectF( badgeCenter.x() - ts.width() / 2.0 - 5.0,
+                            badgeCenter.y() - ts.height() / 2.0 - 2.0,
+                            ts.width() + 10.0, ts.height() + 4.0 );
+      QRectF bounds( -10.0, -10.0, 20.0, 20.0 );
+      bounds = bounds.united( QRectF( m_delta.x() - 18.0, m_delta.y() - 18.0, 36.0, 36.0 ) );
+      bounds = bounds.united( m_badgeRect );
+      m_bounds = bounds.adjusted( -4.0, -4.0, 4.0, 4.0 );
+      update();
+    }
+
+    QRectF boundingRect() const override { return m_bounds; }
+
+  protected:
+    void paint( QPainter *painter ) override
+    {
+      if ( !painter )
+        return;
+      painter->save();
+      painter->setRenderHint( QPainter::Antialiasing, true );
+      const double len = std::hypot( m_delta.x(), m_delta.y() );
+      if ( len >= 1.5 )
+      {
+        const QPointF u = m_delta / len;
+        const QPointF perp( -u.y(), u.x() );
+        const double headLen = std::clamp( len * 0.32, 9.0, 15.0 );
+        const double headHalfW = headLen * 0.48;
+        const QPointF shaftEnd = m_delta - u * ( headLen * 0.65 );
+        painter->setPen( QPen( QColor( QStringLiteral( "#6E220E" ) ), 4.2, Qt::SolidLine, Qt::RoundCap ) );
+        painter->drawLine( QPointF( 0.0, 0.0 ), shaftEnd );
+        painter->setPen( QPen( QColor( QStringLiteral( "#D94E28" ) ), 2.4, Qt::SolidLine, Qt::RoundCap ) );
+        painter->drawLine( QPointF( 0.0, 0.0 ), shaftEnd );
+        QPolygonF head;
+        head << m_delta
+             << ( m_delta - u * headLen + perp * headHalfW )
+             << ( m_delta - u * headLen - perp * headHalfW );
+        painter->setPen( QPen( QColor( QStringLiteral( "#6E220E" ) ), 1.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin ) );
+        painter->setBrush( QColor( QStringLiteral( "#D94E28" ) ) );
+        painter->drawPolygon( head );
+      }
+      // 起点白色圆心锚点（压在箭杆起点之上）
+      painter->setPen( QPen( QColor( QStringLiteral( "#6E220E" ) ), 1.8 ) );
+      painter->setBrush( QColor( QStringLiteral( "#FFFFFF" ) ) );
+      painter->drawEllipse( QPointF( 0.0, 0.0 ), 4.5, 4.5 );
+      if ( !m_text.isEmpty() && len >= 1.5 )
+      {
+        painter->setPen( QPen( QColor( QStringLiteral( "#6E220E" ) ), 1.0 ) );
+        painter->setBrush( QColor( 255, 255, 255, 238 ) );
+        painter->drawRoundedRect( m_badgeRect, 3.0, 3.0 );
+        painter->setFont( m_font );
+        painter->setPen( QColor( QStringLiteral( "#6E220E" ) ) );
+        painter->drawText( m_badgeRect, Qt::AlignCenter, m_text );
+      }
+      painter->restore();
+    }
+
+  private:
+    QgsPointXY m_origin;
+    QgsPointXY m_target;
+    QPointF m_delta;
+    QString m_text;
+    QFont m_font;
+    QRectF m_badgeRect;
+    QRectF m_bounds{ -14.0, -14.0, 28.0, 28.0 };
+};
+
+SourceDragPreviewItem *createSourceDragPreviewItem( QgsMapCanvas *canvas )
+{
+  return canvas ? new SourceDragPreviewItem( canvas ) : nullptr;
+}
+
+void updateSourceDragPreviewItem( SourceDragPreviewItem *item, const QPointF &originMap,
+                                  const QPointF &targetMap, double azimuthDeg )
+{
+  if ( item )
+    item->setDragState( originMap, targetMap, azimuthDeg );
+}
+
+void destroySourceDragPreviewItem( SourceDragPreviewItem *&item )
+{
+  delete item;
+  item = nullptr;
+}
+
+} // namespace qgis_detail
 
 } // namespace SourceSink

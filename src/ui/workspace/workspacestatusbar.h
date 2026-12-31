@@ -76,7 +76,6 @@ private:
   QList<QPointer<QWidget>> m_map2dWidgets;
   QList<QPointer<QWidget>> m_map2dExtraWidgets;
   QPointer<QWidget> m_readoutLeadingSep;
-  QWidget *m_linkageSep = nullptr;
   QLabel *m_metricsLabel = nullptr;
   QLabel *m_undoLabel = nullptr;
   LinkageChannelPill *m_channelPill = nullptr;

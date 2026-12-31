@@ -214,7 +214,6 @@ void WorkspaceStatusBarController::appendChannelPill() {
   sep->setObjectName(QStringLiteral("statusLinkageSeparator"));
   sep->setProperty("statusSeparator", true);
   sep->setFixedSize(1, 12);
-  m_linkageSep = sep;
   m_statusBar->addPermanentWidget(sep);
   m_statusBar->addPermanentWidget(m_channelPill);
   m_channelPillAppended = true;
@@ -229,6 +228,7 @@ void WorkspaceStatusBarController::registerMap2DReadoutWidgets(QWidget *coords,
       m_map2dWidgets.append(w);
     }
   }
+  syncReadoutSeparator();
 }
 
 void WorkspaceStatusBarController::registerMap2DExtraWidget(QWidget *widget) {
@@ -259,11 +259,12 @@ void WorkspaceStatusBarController::syncReadoutSeparator() {
   if (!m_readoutLeadingSep) {
     return;
   }
-  const bool isMap2D = m_activeViewTypeId.isEmpty() ||
-                       m_activeViewTypeId == QLatin1String(ViewTypeIds::kMap2D);
+  const bool hasMap2D = (m_activeViewTypeId.isEmpty() ||
+                         m_activeViewTypeId == QLatin1String(ViewTypeIds::kMap2D)) &&
+                        !m_map2dWidgets.isEmpty();
   const bool hasMetrics = m_metricsLabel && !m_metricsLabel->isHidden();
   const bool hasUndo = m_undoLabel && !m_undoLabel->isHidden();
-  m_readoutLeadingSep->setVisible(isMap2D || hasMetrics || hasUndo);
+  m_readoutLeadingSep->setVisible(hasMap2D || hasMetrics || hasUndo);
 }
 
 QString WorkspaceStatusBarController::defaultMetricsPlaceholder(const QString &viewTypeId,

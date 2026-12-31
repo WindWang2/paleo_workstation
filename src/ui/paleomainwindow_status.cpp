@@ -265,7 +265,7 @@ void PaleoMainWindow::buildStatusBar()
       openProgress->setValue(percent);
       openPercent->setText(QStringLiteral("%1%").arg(percent));
       openStatus->setText(openStatus->fontMetrics().elidedText(
-          status, Qt::ElideRight, openStatus->maximumWidth()));
+          status, Qt::ElideRight, qMax(40, openStatus->maximumWidth() - 8)));
       openStatus->setToolTip(status);
       const bool canCancel = percent < 85;
       cancelOpen->setEnabled(canCancel);

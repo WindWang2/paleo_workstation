@@ -254,7 +254,7 @@ WellSectionFenceWidget::WellSectionFenceWidget(const Params &params,
     PaleoTheme::styleMutedCaption(m_hint);
     // 顶栏右侧长提示可收缩省略，不推宽顶栏；全文经 tooltip 可读。
     m_hint->setMinimumWidth(0);
-    m_hint->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_hint->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
     barLay->addWidget(m_hint);
 
     // ---- 主体：左列表 + 中 tabs + 右预览 ----

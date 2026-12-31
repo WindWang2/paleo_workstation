@@ -192,7 +192,7 @@ QWidget *DataPreviewTabs::buildImageReferenceContent(
   // 32px 固定高顶栏内不折行，窄窗格下省略显示，全文经 tooltip 可读。
   warn->setWordWrap(false);
   warn->setMinimumWidth(0);
-  warn->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+  warn->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
   warn->setToolTip(warn->text());
   barLay->addWidget(warn);
   auto *regGuideBtn = new QPushButton(tr("去配准…"), topBar);

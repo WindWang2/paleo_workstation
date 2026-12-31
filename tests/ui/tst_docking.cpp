@@ -12,6 +12,7 @@
 #include "../../src/ui/workspace/openviewspanel.h"
 
 #include <QApplication>
+#include <QDockWidget>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMainWindow>
@@ -941,6 +942,38 @@ private slots:
     redockBtn->click();
     QTest::qWait(30);
     QVERIFY(!dockHost->viewState(QStringLiteral("surface:data")).floating);
+  }
+
+  void legacyDocksOpenHideReopenInNativeDockHost() {
+    QWidget root;
+    root.resize(960, 640);
+    auto *tabs = new QTabBar(&root);
+    auto *stack = new QStackedWidget(&root);
+    auto *dockHost = new DockHost(&root);
+    WorkspaceDockDocuments::Host hostCb;
+    hostCb.currentPage = [] { return QStringLiteral("compose"); };
+    hostCb.showPage = [](const QString &) {};
+    hostCb.showStartup = [] {};
+    WorkspaceDockDocuments docs(tabs, stack, hostCb);
+    docs.setDockHost(dockHost);
+    docs.setNativeDockMode(true);
+    auto *dock = new QDockWidget(QStringLiteral("断层解释"), &root);
+    dock->setObjectName(QStringLiteral("faultPanelDock"));
+    QPointer<QLabel> panel = new QLabel(QStringLiteral("Faults"), dock);
+    dock->setWidget(panel);
+    dock->hide();
+    docs.registerDockDocument(dock);
+    QVERIFY(docs.openDocument(QStringLiteral("faultPanelDock")));
+    QVERIFY(docs.isDocumentOpen(QStringLiteral("faultPanelDock")));
+    QVERIFY(dockHost->hasView(QStringLiteral("faultPanelDock")));
+    QVERIFY(docs.closeDocument(QStringLiteral("faultPanelDock"), false));
+    QVERIFY(!docs.isDocumentOpen(QStringLiteral("faultPanelDock")));
+    QVERIFY(panel != nullptr);
+    QCOMPARE(dock->widget(), static_cast<QWidget *>(panel.data()));
+    QVERIFY(dock->isHidden());
+    QVERIFY(docs.openDocument(QStringLiteral("faultPanelDock")));
+    QCOMPARE(docs.activeViewId(), QStringLiteral("faultPanelDock"));
+    QVERIFY(panel != nullptr);
   }
 };
 

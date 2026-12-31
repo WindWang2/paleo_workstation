@@ -52,7 +52,10 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WebViewPanel : public QWidget
     void setRecoveryAction(QAction *action);
     void prepareForReparent(bool toFloating);
     void finishReparent(bool isFloating);
-    bool isReparenting() const { return m_reparenting; }
+
+  protected:
+    bool event(QEvent *e) override;
+    bool eventFilter(QObject *watched, QEvent *e) override;
 
   signals:
     void loadFinished(bool ok);           // 透传 QWebEngineView::loadFinished
@@ -76,4 +79,6 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WebViewPanel : public QWidget
     bool m_offTheRecord = false;
     bool m_ownsProfile = false;
     bool m_reparenting = false;
+    void handleReparentEvent(QEvent *e);
+    void watchAncestors();
 };

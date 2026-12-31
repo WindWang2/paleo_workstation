@@ -4,6 +4,7 @@
 #include "paleotheme.h"
 
 #include <QCoreApplication>
+#include <QEvent>
 #include <QAction>
 #include <QDesktopServices>
 #include <QGuiApplication>
@@ -130,6 +131,7 @@ WebViewPanel::WebViewPanel(QWidget *parent)
   lay->addLayout(paleo::ui::makeCompactActionRow({m_recoveryButton, m_externalButton}, Qt::AlignHCenter));
   lay->addStretch(1);
   m_stack->addWidget(statusPage);
+  watchAncestors();
 }
 
 void WebViewPanel::setRecoveryAction(QAction *action)
@@ -360,6 +362,43 @@ void WebViewPanel::showFallback(const QString &reason)
     m_externalButton->setVisible(isAllowedUrl(m_url));
   if (m_stack)
     m_stack->setCurrentIndex(0);
+}
+
+void WebViewPanel::watchAncestors()
+{
+  // 祖先容器（如 QDockWidget 浮动/回停）换父级时本面板收不到 ParentChange，需在祖先上过滤。
+  for (QWidget *p = parentWidget(); p; p = p->parentWidget())
+    p->installEventFilter(this);
+}
+
+void WebViewPanel::handleReparentEvent(QEvent *e)
+{
+  if (!e)
+    return;
+  if (e->type() == QEvent::ParentAboutToChange)
+  {
+    if (!m_reparenting)
+      prepareForReparent(false);
+  }
+  else if (e->type() == QEvent::ParentChange)
+  {
+    if (m_reparenting)
+      finishReparent(window() != this);
+    watchAncestors();
+  }
+}
+
+bool WebViewPanel::event(QEvent *e)
+{
+  handleReparentEvent(e);
+  return QWidget::event(e);
+}
+
+bool WebViewPanel::eventFilter(QObject *watched, QEvent *e)
+{
+  if (watched != this && e && (e->type() == QEvent::ParentAboutToChange || e->type() == QEvent::ParentChange))
+    handleReparentEvent(e);
+  return QWidget::eventFilter(watched, e);
 }
 
 void WebViewPanel::prepareForReparent(bool toFloating)

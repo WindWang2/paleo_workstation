@@ -745,6 +745,12 @@ void PreviewTocPanel::rebuildList()
       m_listEmptyLabel->hide();
     if ( m_treeView && !m_treeView->currentLayer() )
       m_treeView->setCurrentLayer( m_rows.first().layer );
+    if ( m_treeView ) {
+      m_treeView->doItemsLayout();
+      QTimer::singleShot( 0, m_treeView, [tv = QPointer<QgsLayerTreeView>( m_treeView )] {
+        if ( tv ) tv->doItemsLayout();
+      } );
+    }
   }
   else
   {

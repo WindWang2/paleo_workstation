@@ -117,7 +117,7 @@
 # mappingevidencereview.cpp file 1308→1305（只下调）；mappingworkbench.cpp file 1361 净零
 #（bind 调用行由删除 purgelease/constraintstore/lasparser 三条残留 include 抵消）。
 src/ui/correlation/petrophyspanel.cpp:fn:buildUi:220
-src/ui/crossplot/crossplotpanel.cpp:fn:CrossplotPanel:239
+src/ui/crossplot/crossplotpanel.cpp:fn:CrossplotPanel:213
 src/ui/datapreview/datapreviewtabgeojson.cpp:fn:buildGeoJsonContent:405
 src/ui/datapreview/datapreviewtabhorizon.cpp:fn:buildHorizonContent:428
 src/ui/datapreview/datapreviewtabmapproduct.cpp:fn:buildMapProductContent:325

@@ -441,7 +441,7 @@ void PreviewMapPage::buildToolBar()
   m_toolBarExt->setObjectName( QStringLiteral( "previewMapToolBarExt" ) );
   PaleoTheme::applyThemedStyleSheet( m_toolBarExt, [] {
     const auto &t = PaleoTheme::tokens();
-    return QStringLiteral( "background: %1; border-bottom: 1px solid %2;" )
+    return QStringLiteral( "#previewMapToolBarExt { background: %1; border-bottom: 1px solid %2; }" )
         .arg( t.surfaceAlt.name(), t.border.name() );
   } );
   auto *extLay = new QHBoxLayout( m_toolBarExt );
@@ -607,7 +607,7 @@ void PreviewMapPage::buildStatusBar()
   m_statusBar->setObjectName( QStringLiteral( "previewMapStatusBar" ) );
   PaleoTheme::applyThemedStyleSheet( m_statusBar, [] {
     const auto &t = PaleoTheme::tokens();
-    return QStringLiteral( "background: %1; border-top: 1px solid %2;" )
+    return QStringLiteral( "#previewMapStatusBar { background: %1; border-top: 1px solid %2; }" )
         .arg( t.surfaceAlt.name(), t.border.name() );
   } );
   auto *lay = new QHBoxLayout( m_statusBar );

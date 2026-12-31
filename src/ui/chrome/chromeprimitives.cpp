@@ -47,11 +47,8 @@ QString shellIconNameForCommand(const QString &commandId) {
     return QStringLiteral("navigation/crosshair");
   if (commandId == QLatin1String("edit.cancel"))
     return QStringLiteral("action/close-small");
-  if (commandId == QLatin1String("edit.vertex") ||
-      commandId == QLatin1String("edit.mode"))
+  if (commandId == QLatin1String("edit.mode"))
     return QStringLiteral("misc/pen");
-  if (commandId == QLatin1String("edit.splitFeature"))
-    return QStringLiteral("action/crop");
   if (commandId == QLatin1String("edit.topological") ||
       commandId == QLatin1String("edit.crossLayerTopo"))
     return QStringLiteral("misc/magnet");

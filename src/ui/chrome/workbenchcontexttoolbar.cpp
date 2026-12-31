@@ -228,6 +228,9 @@ WorkbenchContextToolbar::WorkbenchContextToolbar(QWidget *parent)
   m_moreBtn->setObjectName(QStringLiteral("workbenchContextMoreButton"));
   m_moreBtn->setAutoRaise(true);
   m_moreBtn->setText(tr("更多"));
+  m_moreBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionOptions.svg")));
+  m_moreBtn->setIconSize(QSize(kIconPx, kIconPx));
+  m_moreBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   m_moreBtn->setFixedHeight(kToolBtnSize);
   m_moreBtn->setPopupMode(QToolButton::InstantPopup);
   m_moreMenu = new QMenu(m_moreBtn);
@@ -236,9 +239,9 @@ WorkbenchContextToolbar::WorkbenchContextToolbar(QWidget *parent)
   m_moreBtn->setVisible(false);
   lh->addWidget(m_moreBtn);
   lh->addStretch(1);
-
   m_leftScroll->setWidget(m_leftHost);
   h->addWidget(m_leftScroll, 1);
+  initWorkspaceControlsSlot(h);
   h->addWidget(new ChromeDivider(Qt::Vertical, this));
 
   m_editCapsule = new ChromeCapsule(this);
@@ -280,6 +283,9 @@ WorkbenchContextToolbar::WorkbenchContextToolbar(QWidget *parent)
   m_outputBtn->setObjectName(QStringLiteral("workbenchOutputButton"));
   m_outputBtn->setAutoRaise(true);
   m_outputBtn->setText(tr("输出"));
+  m_outputBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionSharingExport.svg")));
+  m_outputBtn->setIconSize(QSize(kIconPx, kIconPx));
+  m_outputBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   m_outputBtn->setAccessibleName(tr("输出与验证菜单"));
   m_outputBtn->setFixedHeight(kToolBtnSize);
   m_outputBtn->setFont(PaleoTheme::bodyFont(t.labelPt));
@@ -293,29 +299,6 @@ WorkbenchContextToolbar::WorkbenchContextToolbar(QWidget *parent)
 
   setLinkageChannel(m_channel);
   syncEditCapsule();
-}
-
-QToolButton *WorkbenchContextToolbar::addCompactMenuButton(const QString &text,
-                                                           const QString &objName,
-                                                           const QList<QAction *> &actions,
-                                                           QHBoxLayout *lay,
-                                                           QWidget *parent) {
-  if (actions.isEmpty())
-    return nullptr;
-  auto *btn = new QToolButton(parent);
-  btn->setObjectName(objName);
-  btn->setAutoRaise(true);
-  btn->setText(text);
-  btn->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
-  btn->setFixedHeight(kToolBtnSize);
-  btn->setPopupMode(QToolButton::InstantPopup);
-  auto *menu = new QMenu(btn);
-  menu->setToolTipsVisible(true);
-  for (QAction *a : actions)
-    menu->addAction(a);
-  btn->setMenu(menu);
-  lay->addWidget(btn);
-  return btn;
 }
 
 void WorkbenchContextToolbar::rebuildCommands(const WorkbenchCommandBridge &bridge) {
@@ -352,6 +335,7 @@ void WorkbenchContextToolbar::rebuildCommands(const WorkbenchCommandBridge &brid
   }
   m_moreBtn->setVisible(!m_moreMenu->isEmpty());
   buildOutputMenu(bridge);
+  applyDefaultMenuIcons();
   setViewContext(m_moduleId, m_viewTypeId, m_showSpatial);
   setEditState(m_editing, m_readOnly);
 }
@@ -464,6 +448,10 @@ void WorkbenchContextToolbar::buildSpatialToolGroup(
     btn->setObjectName(QStringLiteral("workbenchAddFeatureMenuBtn"));
     btn->setAutoRaise(true);
     btn->setText(tr("添加"));
+    btn->setToolTip(tr("添加要素与绘制方式"));
+    btn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionAdd.svg")));
+    btn->setIconSize(QSize(kIconPx, kIconPx));
+    btn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     btn->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
     btn->setFixedHeight(kToolBtnSize);
     btn->setPopupMode(QToolButton::InstantPopup);
@@ -474,12 +462,14 @@ void WorkbenchContextToolbar::buildSpatialToolGroup(
     if (!techActs.isEmpty() || shapeAct) {
       menu->addSeparator();
       auto *techMenu = menu->addMenu(tr("绘制方式"));
+      techMenu->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionDigitizeWithSegment.svg")));
       techMenu->setToolTipsVisible(true);
       for (QAction *a : techActs)
         techMenu->addAction(a);
       QMenu *shapeSub = (bridge.submenuFor ? bridge.submenuFor(QStringLiteral("edit.capture.shape")) : nullptr);
       if (shapeSub) {
         shapeSub->setTitle(tr("形状"));
+        shapeSub->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionDigitizeShape.svg")));
         techMenu->addMenu(shapeSub);
       } else if (shapeAct) {
         techMenu->addAction(shapeAct);
@@ -870,9 +860,11 @@ void WorkbenchContextToolbar::syncLeftHostSize() {
     lay->invalidate();
     lay->activate();
   }
-  const int hintW = m_leftHost->sizeHint().width();
-  const int vpW = m_leftScroll->viewport()->width();
+  syncWorkspaceControlsCompact();
+  syncEditButtonsCompact();
+  const int hintW = m_leftHost->sizeHint().width(); const int vpW = m_leftScroll->viewport()->width();
   m_leftHost->resize(qMax(hintW, vpW), kToolbarHeight - 1);
+  syncWorkspaceControlsDivider();
 }
 
 void WorkbenchContextToolbar::syncMapAuxButtonsVisibility() {
@@ -996,5 +988,4 @@ void WorkbenchContextToolbar::syncEditCapsule() {
       m_editCapsule->setToolTip(tr("当前没有可编辑的图层"));
   }
 }
-
 } // namespace paleo::chrome

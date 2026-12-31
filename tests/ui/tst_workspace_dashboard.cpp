@@ -9,6 +9,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "../../src/catalog/datacatalog.h"
 #include "../../src/services/errorhub.h"
@@ -384,5 +385,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestWorkspaceDashboard)
+PALEO_QTEST_MAIN(TestWorkspaceDashboard)
 #include "tst_workspace_dashboard.moc"

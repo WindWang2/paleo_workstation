@@ -40,9 +40,13 @@ private:
 class PALEO_DOMAIN_UI_WELLS_EXPORT WorkspaceStatusBarController final : public QObject {
   Q_OBJECT
 public:
-  explicit WorkspaceStatusBarController(QStatusBar *statusBar, QObject *parent = nullptr);
+  explicit WorkspaceStatusBarController(QStatusBar *statusBar, QObject *parent = nullptr,
+                                        bool deferChannelPill = false);
 
   void registerMap2DReadoutWidgets(QWidget *coords, QWidget *scale, QWidget *crs);
+  void registerMap2DExtraWidget(QWidget *widget);
+  void setReadoutLeadingSeparator(QWidget *separator);
+  void appendChannelPill();
   void setActiveView(const QString &viewTypeId,
                      const QString &viewInstanceId,
                      paleo::workspace::LinkageChannel channel,
@@ -65,13 +69,18 @@ signals:
 
 private:
   void setMap2DWidgetsVisible(bool visible);
+  void syncReadoutSeparator();
   QString defaultMetricsPlaceholder(const QString &viewTypeId, int active3DCount, int max3DCount) const;
 
   QPointer<QStatusBar> m_statusBar;
   QList<QPointer<QWidget>> m_map2dWidgets;
+  QList<QPointer<QWidget>> m_map2dExtraWidgets;
+  QPointer<QWidget> m_readoutLeadingSep;
+  QWidget *m_linkageSep = nullptr;
   QLabel *m_metricsLabel = nullptr;
   QLabel *m_undoLabel = nullptr;
   LinkageChannelPill *m_channelPill = nullptr;
+  bool m_channelPillAppended = false;
   QString m_activeViewTypeId;
   QString m_activeViewInstanceId;
 };

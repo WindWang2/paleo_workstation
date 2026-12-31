@@ -13,6 +13,8 @@
 #include "../../ui/docking/shellwidgetregistry.h"
 #include "../../ui/host/ipaleoshellhost.h"
 #include "../../ui/pages/datalist.h"
+#include "../../ui/edittools/editingtoolbar.h"
+#include "../../ui/layers/layertreepanel.h"
 #include "../../ui/sourcesinkdrawcontroller.h"
 #include "../../ui/sourcesinkinspectorwidget.h"
 #include "../../ui/workspace/workspaceinspectorpanel.h"
@@ -214,6 +216,39 @@ paleo::VoidResult MappingFeaturePlugin::initialize(paleo::host::IPaleoAppContext
   return paleo::VoidResult::ok({});
 }
 
+namespace {
+void wireSourceSinkEditingAndTree(QWidget *mw, paleo::host::IPaleoShellHost &shell,
+                                  SourceSink::SourceSinkDrawController *ctl,
+                                  QList<QMetaObject::Connection> &conns) {
+  if (!mw || !ctl) return;
+  const QPointer<SourceSink::SourceSinkDrawController> safeCtl(ctl);
+  const QPointer<QWidget> mwPtr(mw);
+  if (auto *editTb = mw->findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar"))) {
+    const QPointer<PaleoEditingToolbar> safeTb(editTb);
+    ctl->setManagedEditStarter([safeTb](const QString &layerId) {
+      return safeTb ? safeTb->startEditingLayerById(layerId) : false;
+    });
+    ctl->setLayerSelector([safeTb](const QString &paleoKey) {
+      if (safeTb) (void)safeTb->selectLayerByPaleoKey(paleoKey);
+    });
+    editTb->setCustomAddPointHandler([safeCtl](const QString &paleoLayerId) {
+      if (!safeCtl || !paleoLayerId.startsWith(QLatin1String("source_sink.")) ||
+          !paleoLayerId.endsWith(QLatin1String(".sources")))
+        return false;
+      return safeCtl->startDrawSource().hasValue();
+    });
+  }
+  if (auto *ltp = mw->findChild<LayerTreePanel *>()) {
+    conns.append(QObject::connect(ltp, &LayerTreePanel::newSourceSinkLayerRequested, ctl,
+        [safeCtl, mwPtr, shellPtr = &shell](const QString &kind) {
+          if (!safeCtl) return;
+          shellPtr->showPage(QStringLiteral("compose"));
+          (void)safeCtl->createOrOpenLayersFromTree(mwPtr.data(), kind);
+        }));
+  }
+}
+} // namespace
+
 paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHost &shell) {
   if (!m_app || !m_sourceSinkWf) {
     return paleo::VoidResult::error(QStringLiteral("plugin.mapping.attach"),
@@ -297,9 +332,18 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
   wireSeismicOriginLinkage(m_app, shell, m_sourceSinkCtl.data());
   m_sourceSinkInspectorReadOnlyHandle = attachSourceSinkInspector(m_app, shell, mw, m_sourceSinkCtl.data());
 
+  wireSourceSinkEditingAndTree(mw, shell, m_sourceSinkCtl.data(), m_windowConnections);
+
   shell.bindCommand(QStringLiteral("compose.sourcesink.new"),
-                    [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {
-                      if (m_sourceSinkCtl) m_sourceSinkCtl->promptNewOrOpen(mwPtr.data());
+                    [this, mwPtr, shellPtr = &shell](const paleo::command::CommandContext &, const QVariantMap &args) {
+                      if (!m_sourceSinkCtl) return;
+                      const QString kind = args.value(QStringLiteral("kind")).toString();
+                      if (!kind.isEmpty()) {
+                        shellPtr->showPage(QStringLiteral("compose"));
+                        (void)m_sourceSinkCtl->createOrOpenLayersFromTree(mwPtr.data(), kind);
+                      } else {
+                        (void)m_sourceSinkCtl->promptNewOrOpen(mwPtr.data());
+                      }
                     });
   shell.bindCommand(QStringLiteral("compose.sourcesink.drawSource"),
                     [this, mwPtr, shellPtr = &shell](const paleo::command::CommandContext &, const QVariantMap &) {

@@ -38,6 +38,7 @@ public:
   bool hasLayerPropertiesListener() const;
   void notifyLayerPropertiesRequested(const QString &layerId);
   void notifyAttributeTableRequested(const QString &layerId);
+  void notifyNewSourceSinkLayerRequested(const QString &kind);
   void notifyLiveStylingRequested();
   void zoomIn();
   void zoomOut();
@@ -98,6 +99,7 @@ signals:
   void liveStylingRequested();
   void liveStylingCloseRequested();
   void attributeTableRequested(const QString &layerId);
+  void newSourceSinkLayerRequested(const QString &kind);
   void layerListChanged();
   void mapThemeChanged(const QString &themeName);
   void availableMapThemesChanged();

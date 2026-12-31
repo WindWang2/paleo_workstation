@@ -196,6 +196,47 @@ void PaleoEditingToolbar::refreshFromProject()
                                         QStringLiteral( "crossLayerTopologicalEditing" ), 0 ) != 0 );
 }
 
+void PaleoEditingToolbar::setCustomAddPointHandler( std::function<bool( const QString &paleoLayerId )> handler )
+{
+  mCustomAddPointHandler = std::move( handler );
+}
+
+bool PaleoEditingToolbar::selectLayerByPaleoKey( const QString &paleoLayerId )
+{
+  if ( paleoLayerId.isEmpty() ) return false;
+  QgsProject *proj = mProject ? mProject.data() : QgsProject::instance();
+  if ( !proj ) return false;
+  for ( QgsMapLayer *l : proj->mapLayers() )
+  {
+    auto *vl = qobject_cast<QgsVectorLayer *>( l );
+    if ( vl && vl->customProperty( QStringLiteral( "paleoLayerId" ) ).toString() == paleoLayerId )
+    {
+      refreshFromProject();
+      setCurrentLayer( vl );
+      return true;
+    }
+  }
+  return false;
+}
+
+bool PaleoEditingToolbar::startEditingLayerById( const QString &layerId )
+{
+  if ( layerId.isEmpty() ) return false;
+  QgsProject *proj = mProject ? mProject.data() : QgsProject::instance();
+  auto *vl = proj ? qobject_cast<QgsVectorLayer *>( proj->mapLayer( layerId ) ) : nullptr;
+  if ( !vl ) return false;
+  refreshFromProject();
+  setCurrentLayer( vl );
+  if ( isManagedSession( vl ) )
+  {
+    trackManagedSession( vl );
+    mEditLayer = vl;
+    updateActionStates();
+    return true;
+  }
+  return startEditing();
+}
+
 void PaleoEditingToolbar::setLayerFilter( LayerFilter filter )
 {
   mLayerFilter = filter ? filter : []( const QgsVectorLayer * ) { return true; };
@@ -753,6 +794,12 @@ void PaleoEditingToolbar::onEditToolTriggered()
   QgsAdvancedDigitizingDockWidget *dock = cadDock();
   if ( action == mActionSelect )
     tool = MapFeaturePicker::createSelectionTool( mCanvas );
+  else if ( action == mActionAddPoint && mCustomAddPointHandler &&
+            mCustomAddPointHandler( target->customProperty( QStringLiteral( "paleoLayerId" ) ).toString() ) )
+  {
+    action->setChecked( false );
+    return;
+  }
   else if ( action == mActionAddPoint || action == mActionAddLine ||
             ( action == mActionAddPolygon && !FaciesPartitionEditor::isPartition( target ) ) )
   {

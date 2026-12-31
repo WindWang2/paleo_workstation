@@ -686,6 +686,10 @@ void Map2DView::wireHostSignals() {
     if (m_hooks.onAttributeTableRequested)
       m_hooks.onAttributeTableRequested(layerId);
   });
+  connect(m_host, &Map2DViewHost::newSourceSinkLayerRequested, this, [this](const QString &kind) {
+    if (m_hooks.onNewSourceSinkLayerRequested)
+      m_hooks.onNewSourceSinkLayerRequested(kind);
+  });
   syncActiveToolButtons(m_host->activeToolId());
   connect(m_host, &Map2DViewHost::layerListChanged, this, [this] {
     if (m_layerPanelVisible)

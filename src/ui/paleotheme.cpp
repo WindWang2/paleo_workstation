@@ -702,6 +702,22 @@ QColor cycleStrokeColor(bool selected) {
 QColor crosswellDraftColor(const QString &level) {
   return level == QLatin1String("L3") ? hx("#9B2C34") : hx("#BD4147");
 }
+QColor dashboardSeriesColor(int index)
+{
+  static const QColor kSeries[] = {
+      QColor(QStringLiteral("#1B73D0")), // 0: 测井/主蓝
+      QColor(QStringLiteral("#0D9488")), // 1: 井位/测区青绿
+      QColor(QStringLiteral("#7C3AED")), // 2: 资料资产/分层靛紫
+      QColor(QStringLiteral("#059669")), // 3: 古地理成果翠绿
+      QColor(QStringLiteral("#D97706")), // 4: 层位/工作流琥珀
+      QColor(QStringLiteral("#E11D48")), // 5: 断层玫瑰红
+      QColor(QStringLiteral("#2563EB")), // 6: 沉积相钴蓝
+      QColor(QStringLiteral("#4F46E5")), // 7: 地震体靛蓝
+  };
+  const int n = static_cast<int>(std::size(kSeries));
+  return kSeries[((index % n) + n) % n];
+}
+
 QColor crosswellManualColor() {
   return hx("#3D7E89");
 }

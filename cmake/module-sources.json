@@ -2625,6 +2625,8 @@
         "src/ui/datapreview/wellboresourcebutton.cpp",
         "src/ui/datapreview/workspacedashboardsnapshot.cpp",
         "src/ui/datapreview/workspacedashboardsnapshot.h",
+        "src/ui/datapreview/workspacedashboardvisuals.cpp",
+        "src/ui/datapreview/workspacedashboardvisuals.h",
         "src/ui/workspace/documentpreviewfactory.cpp",
         "src/ui/workspace/documentpreviewfactory.h",
         "src/ui/workspace/officedocumentview.cpp",

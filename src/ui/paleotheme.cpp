@@ -9,7 +9,10 @@
 #include <QFontDatabase>
 #include <QHeaderView>
 #include <QList>
+#include <QAbstractButton>
 #include <QLabel>
+#include <QProgressBar>
+#include <QScrollArea>
 #include <QPalette>
 #include <QPointer>
 #include <QSettings>
@@ -148,6 +151,17 @@ namespace
                           const std::function<QString()> &builder)
       {
         prune();
+        // 同一控件重复注册（如胶囊反复切换 kind）时原地替换 builder：
+        // 不追加条目、不重复安装事件过滤器，避免 relay 列表与过滤器链无限增长。
+        for (Entry &e : m_entries)
+        {
+          if (e.widget == w)
+          {
+            e.builder = builder;
+            w->setStyleSheet(builder());
+            return;
+          }
+        }
         m_entries.append({w, builder});
         w->installEventFilter(this);
         w->setStyleSheet(builder());
@@ -688,6 +702,22 @@ QColor cycleStrokeColor(bool selected) {
 QColor crosswellDraftColor(const QString &level) {
   return level == QLatin1String("L3") ? hx("#9B2C34") : hx("#BD4147");
 }
+QColor dashboardSeriesColor(int index)
+{
+  static const QColor kSeries[] = {
+      QColor(QStringLiteral("#1B73D0")), // 0: 测井/主蓝
+      QColor(QStringLiteral("#0D9488")), // 1: 井位/测区青绿
+      QColor(QStringLiteral("#7C3AED")), // 2: 资料资产/分层靛紫
+      QColor(QStringLiteral("#059669")), // 3: 古地理成果翠绿
+      QColor(QStringLiteral("#D97706")), // 4: 层位/工作流琥珀
+      QColor(QStringLiteral("#E11D48")), // 5: 断层玫瑰红
+      QColor(QStringLiteral("#2563EB")), // 6: 沉积相钴蓝
+      QColor(QStringLiteral("#4F46E5")), // 7: 地震体靛蓝
+  };
+  const int n = static_cast<int>(std::size(kSeries));
+  return kSeries[((index % n) + n) % n];
+}
+
 QColor crosswellManualColor() {
   return hx("#3D7E89");
 }
@@ -819,6 +849,104 @@ void styleDropZoneOverlay(QWidget *overlay) {
         " border-radius: {rounded.sm}px; color: %3;"
         " font-weight: 600; font-size: {typography.body}pt; }"))
         .arg(fill.name(QColor::HexArgb), t.primary.name(), t.text.name());
+  });
+}
+
+void setCapsuleKind(QLabel *label, CapsuleKind kind) {
+  if (!label) return;
+  label->setProperty("capsuleKind", static_cast<int>(kind));
+  applyThemedStyleSheet(label, [kind] { return capsuleStyleSheet(kind); });
+}
+
+void styleDashboardScrollArea(QScrollArea *scroll, QWidget *body) {
+  if (scroll) {
+    applyThemedStyleSheet(scroll, [] {
+      const auto &t = tokens();
+      return QStringLiteral(
+                 "QScrollArea#dashboardScroll, QScrollArea#dashboardScroll > QWidget,"
+                 " QWidget#dashboardBody { background: %1; border: none; }")
+          .arg(t.surfaceAlt.name());
+    });
+  }
+  if (body) styleSurfaceContainer(body, SurfaceRole::SurfaceAlt);
+}
+
+void styleDashboardHeroCard(QWidget *card, const QString &objectName) {
+  if (!card) return;
+  applyThemedStyleSheet(card, [objectName] {
+    const auto &t = tokens();
+    return metricStyleSheet(QStringLiteral(
+               "QFrame#%1 { background: %2; border: 1px solid %3; "
+               "border-top: 3px solid %4; border-radius: {rounded.md}px; }"))
+        .arg(objectName, t.surface.name(), t.border.name(), t.primary.name());
+  });
+}
+
+void styleDashboardCard(QWidget *card, bool clickable) {
+  if (!card) return;
+  card->setProperty("dashboardCard", true);
+  card->setProperty("dashboardClickable", clickable);
+  applyThemedStyleSheet(card, [clickable] {
+    const auto &t = tokens();
+    if (!clickable) {
+      return metricStyleSheet(QStringLiteral(
+                 "QFrame[dashboardCard=\"true\"] { background: %1; border: 1px solid %2; "
+                 "border-radius: {rounded.md}px; }"))
+          .arg(t.surface.name(), t.border.name());
+    }
+    return metricStyleSheet(QStringLiteral(
+               "QFrame[dashboardClickable=\"true\"] { background: %1; border: 1px solid %2; "
+               "border-radius: {rounded.md}px; }"
+               "QFrame[dashboardClickable=\"true\"]:hover { background: %3; border-color: %4; }"))
+        .arg(t.surface.name(), t.border.name(), t.surfaceAltRaised.name(), t.primary.name());
+  });
+}
+
+void styleDashboardProgressBar(QProgressBar *bar) {
+  if (!bar) return;
+  applyThemedStyleSheet(bar, [] {
+    const auto &t = tokens();
+    return metricStyleSheet(QStringLiteral(
+               "QProgressBar { border: none; background: %1; border-radius: {rounded.sm}px; }"
+               "QProgressBar::chunk { background: %2; border-radius: {rounded.sm}px; }"))
+        .arg(t.surfaceAlt.name(), t.success.name());
+  });
+}
+
+void styleDashboardTitle(QLabel *label, bool hero) {
+  if (!label) return;
+  applyThemedStyleSheet(label, [hero] {
+    const auto &t = tokens();
+    if (!hero) return sectionTitleStyleSheet();
+    return metricStyleSheet(QStringLiteral(
+               "color: %1; font-size: {typography.display}pt; font-weight: 600;"))
+        .arg(t.text.name());
+  });
+}
+
+void styleDashboardActionTile(QAbstractButton *button) {
+  if (!button) return;
+  applyThemedStyleSheet(button, [] {
+    const auto &t = tokens();
+    return metricStyleSheet(QStringLiteral(
+               "QAbstractButton { background: %1; color: %2; border: 1px solid %3; "
+               "border-radius: {rounded.sm}px; padding: {spacing.sm}px {spacing.md}px; "
+               "text-align: left; font-weight: 500; }"
+               "QAbstractButton:hover { background: %4; border-color: %5; color: %2; }"
+               "QAbstractButton:disabled { color: %6; border-color: %3; background: %7; }"))
+        .arg(t.surfaceAlt.name(), t.text.name(), t.border.name(),
+             t.surfaceAltRaised.name(), t.primary.name(), t.textMuted.name(), t.surface.name());
+  });
+}
+
+void styleDashboardEmptyCard(QWidget *card, const QString &objectName) {
+  if (!card) return;
+  applyThemedStyleSheet(card, [objectName] {
+    const auto &t = tokens();
+    return metricStyleSheet(QStringLiteral(
+               "QFrame#%1 { background: %2; border: 1px dashed %3; "
+               "border-radius: {rounded.md}px; }"))
+        .arg(objectName, t.surface.name(), t.border.name());
   });
 }
 }

@@ -13,6 +13,7 @@
 
 #include "../../catalog/catalogquery.h"  // #977：预览读路径只持查询能力
 #include "../../services/previewdoc.h"   // 数据页预览的唯一数据门面（W1）
+#include "workspacedashboardsnapshot.h"
 
 class PaleoTaskService;
 class DataCatalog;
@@ -78,6 +79,8 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataPreviewTabs : public QWidget
     // 文件菜单优先作用于正在查看的地图预览；返回是否已由当前预览处理。
     bool applyBasemapToCurrentMap(const QString &spec);
     void openProjectDashboard();
+    void setDashboardHostContext(paleo::dashboard::WorkspaceDashboardHostContext host);
+    void notifyDashboardDataChanged();
 
     // 任务服务（wave2 D1）：接上后地震标签的「索引+SHA 复验+测线解码」和
     // 测井数据行解析经执行器完成（生产任务池异步执行，任务页有进度条/ETA/取消）；
@@ -471,4 +474,5 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataPreviewTabs : public QWidget
     QHash<QString, QPointer<QWidget>> m_workspacePages; // 页键 → 工作区页（资料图谱，不归文档类所有）
     QPointer<WorkspaceDockDocuments> m_documents;
     QVariantMap m_graphContext; // 资料图谱激活时的资产/版本/实体快照
+    paleo::dashboard::WorkspaceDashboardHostContext m_dashboardHost;
 };

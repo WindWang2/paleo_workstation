@@ -635,7 +635,7 @@ target_compile_definitions(tst_datapreview PRIVATE
 # 依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。迁移后仅修正
 # ../src 与 helper fixture 相对包含层级。tst_assetpaging 原独立目标的 CMAKE_DL_LIBS
 # 链接在 runner 上原样保留。
-add_paleo_test_batch(tst_data_document_ui_batch MODULE ui LIBS paleo_io paleo_services_core paleo_services_preview paleo_store paleo_ui_common paleo_ui_data paleo_ui_preview paleo_ui_theme paleo_workflow_ops TESTS tst_assetpaging tst_datagraphpage tst_dataops_incremental tst_dataops_ui_receipts tst_datapreview_documents tst_workspacedocuments SOURCES tests/ui/tst_assetpaging.cpp tests/ui/tst_datagraphpage.cpp tests/ui/tst_dataops_incremental.cpp tests/ui/tst_dataops_ui_receipts.cpp tests/ui/tst_datapreview_documents.cpp tests/ui/tst_workspacedocuments.cpp)
+add_paleo_test_batch(tst_data_document_ui_batch MODULE ui LIBS paleo_io paleo_services_core paleo_services_preview paleo_store paleo_ui_common paleo_ui_data paleo_ui_dashboard paleo_ui_preview paleo_ui_theme paleo_workflow_ops TESTS tst_assetpaging tst_datagraphpage tst_dataops_incremental tst_dataops_ui_receipts tst_datapreview_documents tst_workspace_dashboard tst_workspacedocuments SOURCES tests/ui/tst_assetpaging.cpp tests/ui/tst_datagraphpage.cpp tests/ui/tst_dataops_incremental.cpp tests/ui/tst_dataops_ui_receipts.cpp tests/ui/tst_datapreview_documents.cpp tests/ui/tst_workspace_dashboard.cpp tests/ui/tst_workspacedocuments.cpp)
 target_link_libraries(tst_data_document_ui_batch PRIVATE ${CMAKE_DL_LIBS})
 # ---- W7 新接缝测试（docs/UI_LAYER_PLAN.md）----
 # ---- 方向 30：工区数据管线与健康管理 ----

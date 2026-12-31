@@ -52,13 +52,38 @@ void DataPreviewTabs::openProjectDashboard()
 {
   const QString key = QStringLiteral("project_dashboard");
   if (auto *existing = m_pageOfAsset.value(key)) {
+    if (auto *dash = qobject_cast<ProjectStatisticsPage *>(existing)) {
+      dash->setCatalog(m_doc ? m_doc->catalogQuery() : CatalogQuery());
+      dash->onViewActivated();
+    }
     focusPage(key, existing); return;
   }
   auto *page = new ProjectStatisticsPage(m_doc ? m_doc->catalogQuery() : CatalogQuery(), m_doc, this);
+  page->setHostContext(m_dashboardHost);
   connect(page, &ProjectStatisticsPage::surveyMapRequested, this, &DataPreviewTabs::openSurveyArea);
   m_pageOfAsset.insert(key, page);
   showPageAsDocument(key, page, tr("工区看板"), true,
                     PaleoIcons::qgisTheme(QStringLiteral("mLayoutItemChart.svg")));
+}
+
+void DataPreviewTabs::setDashboardHostContext(paleo::dashboard::WorkspaceDashboardHostContext host)
+{
+  m_dashboardHost = std::move(host);
+  if (auto *existing = m_pageOfAsset.value(QStringLiteral("project_dashboard"))) {
+    if (auto *dash = qobject_cast<ProjectStatisticsPage *>(existing)) {
+      dash->setHostContext(m_dashboardHost);
+    }
+  }
+}
+
+void DataPreviewTabs::notifyDashboardDataChanged()
+{
+  if (auto *existing = m_pageOfAsset.value(QStringLiteral("project_dashboard"))) {
+    if (auto *dash = qobject_cast<ProjectStatisticsPage *>(existing)) {
+      dash->setCatalog(m_doc ? m_doc->catalogQuery() : CatalogQuery());
+      dash->notifyDataChanged();
+    }
+  }
 }
 
 namespace {

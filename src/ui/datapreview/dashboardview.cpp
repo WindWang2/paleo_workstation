@@ -6,6 +6,7 @@
 #include "linkage/viewlinkagehub.h"
 #include "services/previewdoc.h"
 #include "ui/datapreview/projectstatisticspage.h"
+#include "ui/paleotheme.h"
 
 #include <QCoreApplication>
 #include <QHBoxLayout>
@@ -72,6 +73,10 @@ DashboardView::DashboardView(const QString &instanceId,
       m_hooks.onSurveyMapRequested();
   });
 
+  // 与数据预览中的 project_dashboard 同等级：接入完整宿主上下文并订阅变更广播。
+  bindHostBridge();
+  if (!m_hostBridge) m_page->setHostContext(m_hooks.hostContext);
+
   if (m_hooks.linkageHub) {
     m_hooks.linkageHub->registerView(m_instanceId, m_channel, ViewCapability::None, {});
   }
@@ -122,6 +127,44 @@ paleo::VoidResult DashboardView::bindPrimary(const DataItemRef &item) {
 
 QString DashboardView::title() const {
   return tr("工区看板");
+}
+
+void DashboardView::bindHostBridge() {
+  paleo::dashboard::WorkspaceDashboardHostBridge *bridge = m_hooks.hostBridge.data();
+  if (!bridge) bridge = paleo::dashboard::WorkspaceDashboardHostBridge::findFor(this);
+  if (!bridge || !m_page) return;
+  m_hostBridge = bridge;
+  connect(bridge, &paleo::dashboard::WorkspaceDashboardHostBridge::hostContextChanged, this,
+          [this] { applyBridgeHostContext(); });
+  connect(bridge, &paleo::dashboard::WorkspaceDashboardHostBridge::dataChanged, this, [this] {
+    if (!m_page) return;
+    syncCatalogFromProvider();
+    m_page->notifyDataChanged();
+  });
+  applyBridgeHostContext();
+}
+
+void DashboardView::applyBridgeHostContext() {
+  if (!m_page || !m_hostBridge) return;
+  // 桥尚未发布上下文时保留 hooks 自带的 hostContext，避免用空上下文覆盖。
+  if (m_hostBridge->hasHostContext())
+    m_page->setHostContext(m_hostBridge->hostContext());
+  else
+    m_page->setHostContext(m_hooks.hostContext);
+}
+
+void DashboardView::syncCatalogFromProvider() {
+  // 切工程时目录对象可能被替换：每次通知/激活都按提供者重新取目录。
+  if (m_page && m_hooks.catalogProvider) m_page->setCatalog(m_hooks.catalogProvider());
+}
+
+void DashboardView::onViewActivated() {
+  if (!m_page) return;
+  if (!m_hostBridge) bindHostBridge(); // 构造时尚未挂到窗口下的情况
+  if (m_hostBridge) applyBridgeHostContext();
+  syncCatalogFromProvider();
+  // 切回即最新：宿主工程状态（只读、未保存、活跃视图等）不一定都有变更通知。
+  m_page->forceRefresh();
 }
 
 void DashboardView::setLinkageChannel(LinkageChannel channel) {

@@ -43,6 +43,10 @@ public:
   void syncCommandStates(const WorkbenchCommandBridge &bridge);
 
   void setStratigraphicWidget(QWidget *widget);
+  void setWorkspaceControlsWidget(QWidget *widget);
+  QWidget *workspaceControlsHost() const { return m_workspaceControlsHost; }
+  void setFocusMode(bool focused);
+  bool isFocusMode() const { return m_focusMode; }
   void setViewContext(const QString &moduleId, const QString &viewTypeId, bool showSpatial);
   void setActiveViewTools(const QString &viewTypeId, paleo::workspace::IPaleoView *activeView);
   void clearCachedViewTools(const QString &viewInstanceId);
@@ -80,6 +84,12 @@ protected:
 
 private:
   void syncLeftHostSize();
+  void initWorkspaceControlsSlot(QHBoxLayout *rootLayout);
+  void syncWorkspaceControlsCompact();
+  void populateWorkspaceOverflowMenu();
+  void syncWorkspaceControlsDivider();
+  void applyDefaultMenuIcons();
+  void syncEditButtonsCompact();
   void syncMapAuxButtonsVisibility();
   void buildSpatialToolGroup(const QVector<paleo::command::CommandPlacement> &items,
                              const WorkbenchCommandBridge &bridge,
@@ -142,6 +152,15 @@ private:
 
   QToolButton *m_moreBtn = nullptr;
   QMenu *m_moreMenu = nullptr;
+
+  ChromeDivider *m_workspaceControlsDivider = nullptr;
+  QWidget *m_workspaceControlsHost = nullptr;
+  QHBoxLayout *m_workspaceControlsLay = nullptr;
+  QToolButton *m_workspaceOverflowBtn = nullptr;
+  QMenu *m_workspaceOverflowMenu = nullptr;
+  QPointer<QWidget> m_workspaceControlsWidget;
+  bool m_workspaceControlsCompact = false;
+  bool m_focusMode = false;
 
   ChromeCapsule *m_editCapsule = nullptr;
   QToolButton *m_channelBtn = nullptr;

@@ -46,6 +46,7 @@
 #include "pages/pageshared.h"
 #include "paleotheme.h"
 #include "subintervalselectorbar.h"
+#include "workspacefocus.h"
 #include "../workflow/commanddispatcher.h"
 #include "../workflow/documentsession.h"
 #include "../workflow/projectsetup.h"
@@ -778,6 +779,8 @@ void PaleoMainWindow::installWorkbenchShellChrome()
     m_impl->m_subIntervalSelectorBar->setAllowWrap(false);
     m_impl->m_workbenchShell->contextToolbar()->setStratigraphicWidget(m_impl->m_subIntervalSelectorBar);
   }
+  if (QWidget *controls = workspaceFocusControls(this))
+    m_impl->m_workbenchShell->contextToolbar()->setWorkspaceControlsWidget(controls);
 
   if (QStatusBar *sb = statusBar()) {
     sb->setMinimumHeight(PaleoTheme::tokens().spacingLg);

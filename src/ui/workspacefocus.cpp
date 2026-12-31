@@ -8,6 +8,7 @@
 #include "workspacelayoutscope.h"
 
 #include "paleomainwindow.h"
+#include "ui/chrome/workbenchcontexttoolbar.h"
 #include "ui/chrome/workbenchinspector.h"
 #include "ui/chrome/workbenchshell.h"
 #include "paleoicons.h"
@@ -35,6 +36,8 @@ QToolButton *button(QWidget *parent, const char *name, const QString &text)
   control->setAutoRaise(true);
   control->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   control->setIconSize(PaleoIcons::toolbarSize());
+  control->setFixedHeight(PaleoTheme::tokens().spacingLg);
+  control->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().labelPt));
   control->setFocusPolicy(Qt::TabFocus);
   return control;
 }
@@ -56,14 +59,16 @@ public:
     : QObject(window), m_window(window), m_tabs(tabs)
   {
     setObjectName(QStringLiteral("workspaceFocusController"));
-    auto *strip = new QWidget(tabs->parentWidget());
-    strip->setObjectName(QStringLiteral("workspaceDocumentStrip"));
-    auto *row = new QHBoxLayout(strip);
-    const int gap = PaleoTheme::tokens().spacingXs;
-    row->setContentsMargins(0, 0, gap, 0);
-    row->setSpacing(gap);
     tabs->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    row->addWidget(tabs, 1);
+    layout->addWidget(tabs);
+    m_controls = new QWidget(tabs->parentWidget());
+    QWidget *strip = m_controls.data();
+    strip->setObjectName(QStringLiteral("workspaceDocumentStrip"));
+    strip->setAutoFillBackground(false);
+    strip->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+    auto *row = new QHBoxLayout(strip);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(PaleoTheme::tokens().spacingXs);
     auto *composite = button(strip, "workspaceCompositeButton", tr("组合"));
     composite->setIcon(PaleoIcons::qgisTheme(QStringLiteral("grid.svg")));
     composite->setPopupMode(QToolButton::InstantPopup);
@@ -161,12 +166,16 @@ public:
     connect(m_toggle, &QToolButton::toggled, this, &WorkspaceFocus::setFocused);
     auto *shortcut = paleo::shortcuts::bindShortcut(QStringLiteral("main.workspace.focus"), window);
     connect(shortcut, &QShortcut::activated, this, [this] {
-      if (m_toggle->isVisible()) m_toggle->toggle();
+      const bool toolbarVisible = m_window && m_window->workbenchShell() &&
+                                  m_window->workbenchShell()->contextToolbar() &&
+                                  m_window->workbenchShell()->contextToolbar()->isVisible();
+      if (m_toggle->isVisible() || toolbarVisible) m_toggle->toggle();
     });
     qApp->installEventFilter(this);
   }
 
   void exit() { m_toggle->setChecked(false); }
+  QWidget *controlsWidget() const { return m_controls.data(); }
 
   bool suspendWorkspaceLayout() override
   {
@@ -312,6 +321,7 @@ private:
 
   PaleoMainWindow *m_window;
   QTabBar *m_tabs;
+  QPointer<QWidget> m_controls;
   QToolButton *m_toggle = nullptr;
   QToolButton *m_navigation = nullptr;
   QPointer<QWidget> m_previousFocus;
@@ -332,6 +342,12 @@ void installWorkspaceFocus(QMainWindow *window, QTabBar *tabs, QBoxLayout *layou
 {
   if (auto *shell = qobject_cast<PaleoMainWindow *>(window))
     new WorkspaceFocus(shell, tabs, layout);
+}
+
+QWidget *workspaceFocusControls(QMainWindow *window)
+{
+  auto *focus = controller(window);
+  return focus ? focus->controlsWidget() : nullptr;
 }
 
 void exitWorkspaceFocus(QMainWindow *window)

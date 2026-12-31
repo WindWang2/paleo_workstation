@@ -397,10 +397,13 @@ void WorkbenchShell::setStartupMode(bool startup) {
     m_bottomHost->setVisible(false);
     if (m_rightToolSplitter)
       m_rightToolSplitter->setVisible(false);
-  } else if (!m_focusMode) {
+  } else {
     m_contextToolbar->setVisible(true);
-    setSidebarVisible(true);
-    syncRightToolSplitter();
+    m_contextToolbar->setFocusMode(m_focusMode);
+    if (!m_focusMode) {
+      setSidebarVisible(true);
+      syncRightToolSplitter();
+    }
   }
 }
 
@@ -413,13 +416,15 @@ void WorkbenchShell::setFocusMode(bool focused) {
     m_inspectorWasVisible = isInspectorVisible();
     m_bottomWasVisible = isBottomVisible();
     m_activityBar->setVisible(false);
-    m_contextToolbar->setVisible(false);
+    m_contextToolbar->setVisible(!m_startupMode);
+    m_contextToolbar->setFocusMode(true);
     setSidebarVisible(false);
     m_inspector->setVisible(false);
     m_bottomHost->setVisible(false);
   } else {
     m_activityBar->setVisible(true);
     m_contextToolbar->setVisible(!m_startupMode);
+    m_contextToolbar->setFocusMode(false);
     setSidebarVisible(!m_startupMode && m_sidebarWasVisible);
     m_inspector->setVisible(!m_startupMode && m_inspectorWasVisible);
     m_bottomHost->setVisible(!m_startupMode && m_bottomWasVisible);

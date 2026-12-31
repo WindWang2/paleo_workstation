@@ -2,6 +2,7 @@
 #include "workspacedockdocuments.h"
 
 #include "ui/docking/shellwidgetregistry.h"
+#include "ui/host/activeviewtracker.h"
 
 #include <QApplication>
 #include <QDataStream>
@@ -20,6 +21,7 @@
 namespace {
 constexpr quint32 kDockLayoutMagic = 0x50444C33u; // "PDL3"
 constexpr quint32 kDockLayoutVersion = 1u;
+constexpr quint32 kNativeDockLayoutVersion = 2u;
 
 struct DropZone {
   enum class Kind { None, Left, Right, Top, Bottom, Center, Float };
@@ -187,11 +189,26 @@ void WorkspaceDockDocuments::setDockHost(paleo::docking::DockHost *host)
   });
   connect(m_dockHost, &paleo::docking::DockHost::viewCloseRequested, this,
           [this](const QString &id) {
+            if (m_nativeDockMode) {
+              handleNativeViewCloseRequested(id);
+              return;
+            }
             if (m_documents.contains(id))
               closeDocument(id, false);
           });
+  connect(m_dockHost, &paleo::docking::DockHost::viewClosed, this,
+          [this](const QString &id) {
+            if (m_nativeDockMode)
+              handleNativeViewClosed(id);
+          });
   connect(m_dockHost, &paleo::docking::DockHost::focusedViewChanged, this,
           [this](const QString &id) {
+            if (m_nativeDockMode) {
+              handleNativeFocusedViewChanged(id);
+              return;
+            }
+            if (m_activeViewTracker && m_activeViewTracker->contains(id))
+              m_activeViewTracker->setActiveView(id);
             if (!m_documents.contains(id))
               return;
             const int idx = indexOf(id);
@@ -206,7 +223,17 @@ void WorkspaceDockDocuments::setDockHost(paleo::docking::DockHost *host)
           });
   connect(m_dockHost, &paleo::docking::DockHost::viewFloatingChanged, this,
           [this](const QString &, bool) { emit openViewsChanged(); });
-  installTabDragHandler();
+  connect(m_dockHost, &paleo::docking::DockHost::tabContextMenuRequested, this,
+          [this](const QString &id, const QPoint &globalPos) {
+            if (m_nativeDockMode)
+              handleNativeTabContextMenu(id, globalPos);
+          });
+  if (m_nativeDockMode) {
+    removeTabDragHandler();
+    if (m_tabs) m_tabs->setVisible(false);
+  } else {
+    installTabDragHandler();
+  }
 }
 
 void WorkspaceDockDocuments::installTabDragHandler()
@@ -245,6 +272,8 @@ bool WorkspaceDockDocuments::floatDocument(const QString &name, const QRect &glo
 {
   if (!m_dockHost)
     return false;
+  if (m_nativeDockMode)
+    return floatView(name, globalGeometry);
   auto it = m_documents.find(name);
   if (it == m_documents.end() || !it->content)
     return false;
@@ -276,6 +305,8 @@ bool WorkspaceDockDocuments::splitDocument(const QString &name, paleo::docking::
 {
   if (!m_dockHost)
     return false;
+  if (m_nativeDockMode)
+    return splitView(name, side);
   auto it = m_documents.find(name);
   if (it == m_documents.end() || !it->content)
     return false;
@@ -314,6 +345,12 @@ bool WorkspaceDockDocuments::splitDocument(const QString &name, paleo::docking::
 
 bool WorkspaceDockDocuments::redockDocument(const QString &name)
 {
+  if (m_nativeDockMode && m_dockHost) {
+    if (!m_dockHost->hasView(name)) return false;
+    const bool ok = m_dockHost->dockViewToCenter(name);
+    if (ok) emit openViewsChanged();
+    return ok;
+  }
   auto it = m_documents.find(name);
   if (it == m_documents.end() || !it->content)
     return false;
@@ -337,12 +374,19 @@ bool WorkspaceDockDocuments::redockDocument(const QString &name)
 
 void WorkspaceDockDocuments::redockAllDocuments()
 {
+  if (m_nativeDockMode && m_dockHost) {
+    m_dockHost->resetLayoutToTabs();
+    emit openViewsChanged();
+    return;
+  }
   redockAllFromHost();
   emit openViewsChanged();
 }
 
 bool WorkspaceDockDocuments::hasAnyDockedDocuments() const
 {
+  if (m_nativeDockMode && m_dockHost)
+    return m_dockHost->viewIds().size() > 1;
   for (auto it = m_documents.cbegin(); it != m_documents.cend(); ++it) {
     if (it->inDockHost)
       return true;
@@ -476,6 +520,14 @@ QByteArray WorkspaceDockDocuments::saveDockLayout() const
 {
   if (!m_dockHost)
     return {};
+  if (m_nativeDockMode) {
+    const QByteArray adsState = m_dockHost->saveLayout();
+    if (adsState.isEmpty()) return {};
+    QByteArray payload;
+    QDataStream out(&payload, QIODevice::WriteOnly);
+    out << kDockLayoutMagic << kNativeDockLayoutVersion << adsState;
+    return payload;
+  }
   QStringList floatingIds;
   QStringList splitIds;
   for (auto it = m_documents.cbegin(); it != m_documents.cend(); ++it) {
@@ -502,12 +554,21 @@ bool WorkspaceDockDocuments::restoreDockLayout(const QByteArray &state)
   QDataStream in(state);
   quint32 magic = 0;
   quint32 version = 0;
+  in >> magic >> version;
+  if (in.status() != QDataStream::Ok || magic != kDockLayoutMagic)
+    return false;
+  if (m_nativeDockMode) {
+    if (version != kNativeDockLayoutVersion) return false;
+    QByteArray adsState;
+    in >> adsState;
+    if (in.status() != QDataStream::Ok || adsState.isEmpty()) return false;
+    return m_dockHost->restoreLayout(adsState);
+  }
   QStringList floatingIds;
   QStringList splitIds;
   QByteArray adsState;
-  in >> magic >> version >> floatingIds >> splitIds >> adsState;
-  if (in.status() != QDataStream::Ok || magic != kDockLayoutMagic ||
-      version != kDockLayoutVersion || adsState.isEmpty()) {
+  in >> floatingIds >> splitIds >> adsState;
+  if (in.status() != QDataStream::Ok || version != kDockLayoutVersion || adsState.isEmpty()) {
     redockAllFromHost();
     return false;
   }

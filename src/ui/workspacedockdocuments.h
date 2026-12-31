@@ -20,6 +20,10 @@ class QStackedWidget;
 class QTabBar;
 class QWidget;
 
+namespace paleo::workspace {
+class ActiveViewTracker;
+}
+
 class PALEO_DOMAIN_UI_WELLS_EXPORT WorkspaceDockDocuments final : public QObject
 {
   Q_OBJECT
@@ -38,6 +42,19 @@ public:
   ~WorkspaceDockDocuments() override;
   void setDockHost(paleo::docking::DockHost *host);
   paleo::docking::DockHost *dockHost() const { return m_dockHost.data(); }
+  void setNativeDockMode(bool enabled);
+  bool isNativeDockMode() const { return m_nativeDockMode; }
+  void setActiveViewTracker(paleo::workspace::ActiveViewTracker *tracker);
+  paleo::workspace::ActiveViewTracker *activeViewTracker() const;
+  bool registerSurfaceWidget(const QString &surface, QWidget *widget, const QString &title,
+                             bool closable = true, bool openNow = false);
+  void updateSurfaceCaption(const QString &surface, const QString &title,
+                            const QString &toolTip = {});
+  bool splitView(const QString &viewId, paleo::docking::DockSide side,
+                 const QString &referenceId = {});
+  bool floatView(const QString &viewId, const QRect &globalGeometry = {});
+  QString activeViewId() const;
+  void cycleOpenView(int step);
   bool floatDocument(const QString &name, const QRect &globalGeometry = {});
   bool splitDocument(const QString &name, paleo::docking::DockSide side);
   bool redockDocument(const QString &name);
@@ -130,6 +147,29 @@ private:
   void ensureWorkspaceBaseVisible(const QString &movedId);
   void showTabContextMenu(const QString &id, const QPoint &globalPos);
   void installTabDragHandler();
+  void removeTabDragHandler();
+  void registerInActiveTracker(const QString &id, QWidget *content);
+  void unregisterFromActiveTracker(const QString &id);
+  QString decoratedDocumentTitle(const QString &name, QString *outToolTip = nullptr) const;
+  QString effectiveNativeFocusedId() const;
+  bool ensureSurfaceInDockHost(const QString &surface, const QString &pageId = {},
+                               const QString &title = {});
+  void removeSurfaceFromDockHost(const QString &viewId);
+  void handleNativeFocusedViewChanged(const QString &id);
+  void handleNativeViewCloseRequested(const QString &id);
+  void handleNativeViewClosed(const QString &id);
+  void handleNativeTabContextMenu(const QString &id, const QPoint &globalPos);
+  bool nativeAdoptDocument(const QString &name, QWidget *content, const QString &title,
+                           bool owned);
+  void nativePromoteDock(QDockWidget *dock);
+  bool nativeOpenDocument(const QString &name);
+  void nativeShowSurface(const QString &surface, const QString &pageId, const QString &title,
+                         const QString &mapTitle, bool projectOpen);
+  bool nativeCloseDocument(const QString &name, bool askHost, bool restoreVisibility = true);
+  void nativeCloseAll();
+  bool nativeDetachDocument(const QString &name, QWidget **outContent, QString *outTitle);
+  QVector<OpenViewEntry> nativeOpenViews() const;
+  bool nativeActivateOpenView(const QString &id, const QString &surface);
   quint64 nextGeneration(QWidget *content);
   void clear();
   QString key(int index) const;
@@ -150,7 +190,20 @@ private:
   };
   QTabBar *m_tabs;
   QStackedWidget *m_stack;
+  struct SurfaceEntry {
+    QString surface;
+    QString viewId;
+    QPointer<QWidget> content;
+    QString title;
+    QString toolTip;
+    QString pageId;
+    bool closable = true;
+  };
   QPointer<paleo::docking::DockHost> m_dockHost;
+  QPointer<paleo::workspace::ActiveViewTracker> m_activeViewTracker;
+  QHash<QString, SurfaceEntry> m_surfaces;
+  QString m_nativeFocusedViewId;
+  bool m_nativeDockMode = false;
   Host m_host;
   QHash<QString, Document> m_documents;
   QHash<QString, std::function<QWidget *()>> m_factories;

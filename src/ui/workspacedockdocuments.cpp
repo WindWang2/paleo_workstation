@@ -93,6 +93,8 @@ void setWorkspaceDocumentCaption(QTabBar *tabs, const QString &surface,
   captions.insert(surface, caption);
   tabs->setProperty("workspaceDocumentCaptions", captions);
   refreshWorkspaceDocumentCaptions(tabs);
+  if (auto *docs = findOwningDocuments(tabs); docs && docs->isNativeDockMode())
+    docs->updateSurfaceCaption(surface, title, detail.isEmpty() ? title : title + QLatin1Char('\n') + detail);
 }
 
 WorkspaceDockDocuments::WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *stack, const Host &host)
@@ -103,7 +105,7 @@ WorkspaceDockDocuments::WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *st
   if (auto *reg = paleo::docking::ShellWidgetRegistry::forWindow(tabs))
     reg->registerObject(QStringLiteral("workspaceDockDocuments"), this);
   connect(qApp, &QApplication::focusChanged, this, [this](QWidget *, QWidget *now) {
-    auto doc = m_documents.find(key(m_tabs->currentIndex()));
+    auto doc = m_documents.find(m_nativeDockMode ? currentDocumentId() : key(m_tabs->currentIndex()));
     if (doc != m_documents.end() && now && doc->content &&
         (doc->content == now || doc->content->isAncestorOf(now)))
       doc->lastFocus = now;
@@ -186,8 +188,10 @@ WorkspaceDockDocuments::DocumentState WorkspaceDockDocuments::stateFor(const QWi
     const QWidget *content = it.value().content.data();
     if (!content || (content != widget && !content->isAncestorOf(widget)))
       continue;
-    const int index = documents->indexOf(it.key());
-    const bool open = index >= 0;
+    const int index = documents->m_nativeDockMode ? -1 : documents->indexOf(it.key());
+    const bool open = documents->m_nativeDockMode
+        ? (documents->m_dockHost && documents->m_dockHost->hasView(it.key()))
+        : (index >= 0);
     bool visible = false;
     if (open && it.value().inDockHost && documents->m_dockHost) {
       const auto st = documents->m_dockHost->viewState(it.key());
@@ -249,11 +253,12 @@ bool WorkspaceDockDocuments::openDock(QDockWidget *dock)
     dock->raise();
     return false;
   }
-  if (m_tabs->count() == 0) {
+  if (count() == 0) {
     dock->show();
     dock->raise();
     return true;
   }
+  if (m_nativeDockMode && m_dockHost) { nativePromoteDock(dock); return isDocumentOpen(dock->objectName()); }
   promote(dock);
   return indexOf(dock->objectName()) >= 0;
 }
@@ -265,6 +270,7 @@ void WorkspaceDockDocuments::registerDocument(const QString &name, std::function
 
 bool WorkspaceDockDocuments::openDocument(const QString &name)
 {
+  if (m_nativeDockMode && m_dockHost) return nativeOpenDocument(name);
   int index = indexOf(name);
   if (index >= 0)
     return selectAndActivate(index);
@@ -297,12 +303,25 @@ bool WorkspaceDockDocuments::openDocument(const QString &name)
 
 bool WorkspaceDockDocuments::isDocumentOpen(const QString &name) const
 {
-  return m_documents.contains(name) && indexOf(name) >= 0;
+  return (m_nativeDockMode && m_dockHost)
+      ? (m_documents.contains(name) && m_dockHost->hasView(name))
+      : (m_documents.contains(name) && indexOf(name) >= 0);
 }
 
 QVariantList WorkspaceDockDocuments::saveSession() const
 {
   QVariantList session;
+  if (m_nativeDockMode && m_dockHost) {
+    const QString activeId = currentDocumentId();
+    const QStringList names = documentNames();
+    QStringList selected;
+    if (!activeId.isEmpty() && names.contains(activeId)) selected.append(activeId);
+    for (const QString &id : names) if (selected.size() < 8 && !selected.contains(id)) selected.append(id);
+    for (const QString &id : names)
+      if (selected.contains(id))
+        session.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("active"), id == activeId}});
+    return session;
+  }
   const int active = m_tabs->currentIndex();
   QList<int> documentIndices;
   for (int index = 0; index < m_tabs->count(); ++index) {
@@ -365,7 +384,7 @@ int WorkspaceDockDocuments::restoreSession(const QVariantList &session,
     if (!selected.contains(index)) selected.append(index);
   std::sort(selected.begin(), selected.end());
 
-  if (m_tabs->count() == 0)
+  if (count() == 0)
     showSurface(QStringLiteral("compose"), QStringLiteral("compose"), {}, {}, true);
   int restored = 0;
   QString activeId;
@@ -381,8 +400,8 @@ int WorkspaceDockDocuments::restoreSession(const QVariantList &session,
     if (entry.active) activeId = entry.id;
   }
   if (!activeId.isEmpty()) {
-    const int index = indexOf(activeId);
-    if (index >= 0) selectAndActivate(index);
+    if (m_nativeDockMode && m_dockHost) activateOpenView(activeId);
+    else if (const int index = indexOf(activeId); index >= 0) selectAndActivate(index);
   }
   return restored;
 }
@@ -483,6 +502,7 @@ void WorkspaceDockDocuments::showSurface(const QString &surface, const QString &
                                          const QString &title, const QString &mapTitle,
                                          bool projectOpen)
 {
+  if (m_nativeDockMode && m_dockHost) { nativeShowSurface(surface, pageId, title, mapTitle, projectOpen); return; }
   int tab = -1;
   {
     const QSignalBlocker blocker(m_tabs);
@@ -621,6 +641,7 @@ void WorkspaceDockDocuments::onCurrentChanged(int index)
 
 void WorkspaceDockDocuments::closeAll()
 {
+  if (m_nativeDockMode && m_dockHost) { nativeCloseAll(); return; }
   const QSignalBlocker blocker(m_tabs);
   clear();
   setWorkspaceDocumentCaption(m_tabs, QStringLiteral("data"), {});
@@ -666,8 +687,8 @@ void WorkspaceDockDocuments::restoreDockVisibility(QWidget *window, const QVaria
 bool WorkspaceDockDocuments::adoptDocument(const QString &name, QWidget *content, const QString &title,
                                            bool owned)
 {
-  if (name.isEmpty() || !content)
-    return false;
+  if (name.isEmpty() || !content) return false;
+  if (m_nativeDockMode && m_dockHost) return nativeAdoptDocument(name, content, title, owned);
   // 撕下再停回的文档沿用撕下前的所有权标志（停回调用方固定传 owned=true）。
   const QVariant rememberedOwned = content->property("paleo.documentOwned");
   if (rememberedOwned.isValid()) {
@@ -732,9 +753,18 @@ void WorkspaceDockDocuments::refreshTabDecoration(int index)
 
 void WorkspaceDockDocuments::renameDocument(const QString &name, const QString &title)
 {
-  const int index = indexOf(name);
-  if (index < 0 || title.isEmpty())
+  if (title.isEmpty()) return;
+  if (m_nativeDockMode && m_dockHost) {
+    if (auto it = m_documents.find(name); it != m_documents.end()) {
+      it->baseTitle = title;
+      QString tip;
+      m_dockHost->setViewTitle(name, decoratedDocumentTitle(name, &tip), tip);
+      emit openViewsChanged();
+    }
     return;
+  }
+  const int index = indexOf(name);
+  if (index < 0) return;
   auto it = m_documents.find(name);
   if (it != m_documents.end()) {
     it->baseTitle = title;
@@ -752,7 +782,8 @@ void WorkspaceDockDocuments::setDocumentDirty(const QString &name, bool dirty)
   if (it == m_documents.end() || it->dirty == dirty)
     return;
   it->dirty = dirty;
-  refreshTabDecoration(indexOf(name));
+  if (m_nativeDockMode && m_dockHost) { QString tip; m_dockHost->setViewTitle(name, decoratedDocumentTitle(name, &tip), tip); }
+  else refreshTabDecoration(indexOf(name));
   emit openViewsChanged();
 }
 
@@ -767,7 +798,8 @@ void WorkspaceDockDocuments::setDocumentReadOnly(const QString &name, bool readO
   if (it == m_documents.end() || it->readOnly == readOnly)
     return;
   it->readOnly = readOnly;
-  refreshTabDecoration(indexOf(name));
+  if (m_nativeDockMode && m_dockHost) { QString tip; m_dockHost->setViewTitle(name, decoratedDocumentTitle(name, &tip), tip); }
+  else refreshTabDecoration(indexOf(name));
   emit openViewsChanged();
 }
 
@@ -792,32 +824,40 @@ QString WorkspaceDockDocuments::documentViewType(const QString &name) const
 
 QString WorkspaceDockDocuments::documentTitle(const QString &name) const
 {
+  if (m_nativeDockMode && m_dockHost) return m_documents.contains(name) ? decoratedDocumentTitle(name) : QString();
   const int index = indexOf(name);
   return index < 0 ? QString() : m_tabs->tabText(index);
 }
 
 bool WorkspaceDockDocuments::isDocumentVisible(const QString &name) const
 {
+  if (m_nativeDockMode && m_dockHost) return m_documents.contains(name) && m_dockHost->viewState(name).visible;
   const int index = indexOf(name);
   return index >= 0 && m_tabs->currentIndex() == index;
 }
 
 QString WorkspaceDockDocuments::currentSurface() const
 {
+  if (m_nativeDockMode && m_dockHost) {
+    const QString fid = effectiveNativeFocusedId();
+    return fid.startsWith(QLatin1String("surface:")) ? fid.mid(8) : QString();
+  }
   const int index = m_tabs->currentIndex();
-  if (index < 0)
-    return {};
-  return m_tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString();
+  return index < 0 ? QString() : m_tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString();
 }
 
 int WorkspaceDockDocuments::count() const
 {
-  return m_tabs->count();
+  return (m_nativeDockMode && m_dockHost) ? m_dockHost->viewIds().size() : m_tabs->count();
 }
 
 QStringList WorkspaceDockDocuments::documentNames() const
 {
   QStringList names;
+  if (m_nativeDockMode && m_dockHost) {
+    for (const QString &id : m_dockHost->viewIds()) if (m_documents.contains(id)) names << id;
+    return names;
+  }
   for (int index = 0; index < m_tabs->count(); ++index) {
     const QString name = key(index);
     if (!name.isEmpty())
@@ -828,6 +868,10 @@ QStringList WorkspaceDockDocuments::documentNames() const
 
 QString WorkspaceDockDocuments::currentDocumentId() const
 {
+  if (m_nativeDockMode && m_dockHost) {
+    const QString fid = effectiveNativeFocusedId();
+    return m_documents.contains(fid) ? fid : QString();
+  }
   const QString name = key(m_tabs->currentIndex());
   return m_documents.contains(name) ? name : QString();
 }
@@ -845,6 +889,7 @@ QWidget *WorkspaceDockDocuments::documentContent(const QString &name) const
 
 bool WorkspaceDockDocuments::closeDocument(const QString &name, bool askHost)
 {
+  if (m_nativeDockMode && m_dockHost) return nativeCloseDocument(name, askHost, true);
   int index = indexOf(name);
   if (index < 0)
     return false;
@@ -860,6 +905,7 @@ bool WorkspaceDockDocuments::closeDocument(const QString &name, bool askHost)
 
 bool WorkspaceDockDocuments::detachDocument(const QString &name, QWidget **outContent, QString *outTitle)
 {
+  if (m_nativeDockMode && m_dockHost) return nativeDetachDocument(name, outContent, outTitle);
   const int index = indexOf(name);
   if (index < 0 || !m_documents.contains(name))
     return false;
@@ -896,63 +942,6 @@ bool WorkspaceDockDocuments::detachDocument(const QString &name, QWidget **outCo
     routeCurrent(qMax(0, m_tabs->currentIndex()));
   emit openViewsChanged();
   return true;
-}
-
-QVector<WorkspaceDockDocuments::OpenViewEntry> WorkspaceDockDocuments::openViews() const
-{
-  QVector<OpenViewEntry> out;
-  if (!m_tabs)
-    return out;
-  out.reserve(m_tabs->count());
-  for (int index = 0; index < m_tabs->count(); ++index) {
-    const QVariantMap data = m_tabs->tabData(index).toMap();
-    OpenViewEntry entry;
-    entry.surface = data.value(QStringLiteral("surface")).toString();
-    entry.id = key(index);
-    entry.active = (index == m_tabs->currentIndex());
-    if (!entry.id.isEmpty()) {
-      const auto it = m_documents.constFind(entry.id);
-      if (it != m_documents.cend()) {
-        entry.title = it->baseTitle.isEmpty() ? m_tabs->tabText(index) : it->baseTitle;
-        entry.viewTypeId = it->viewTypeId;
-        entry.dirty = it->dirty;
-        entry.readOnly = it->readOnly;
-        entry.floating = it->inDockHost && m_dockHost && m_dockHost->viewState(entry.id).floating;
-        entry.closable = true;
-        entry.content = it->content.data();
-      } else {
-        entry.title = m_tabs->tabText(index);
-        entry.closable = true;
-      }
-    } else {
-      entry.title = m_tabs->tabText(index);
-      if (entry.surface == QLatin1String("compose")) {
-        entry.viewTypeId = QStringLiteral("paleo.view.map2d");
-        entry.closable = false;
-      } else if (entry.surface == QLatin1String("data")) {
-        entry.closable = true;
-      }
-    }
-    out.append(std::move(entry));
-  }
-  return out;
-}
-
-bool WorkspaceDockDocuments::activateOpenView(const QString &id, const QString &surface)
-{
-  if (!m_tabs)
-    return false;
-  if (!id.isEmpty()) {
-    const int idx = indexOf(id);
-    return idx >= 0 && selectAndActivate(idx);
-  }
-  if (!surface.isEmpty()) {
-    for (int index = 0; index < m_tabs->count(); ++index) {
-      if (m_tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString() == surface)
-        return selectAndActivate(index);
-    }
-  }
-  return false;
 }
 
 void WorkspaceDockDocuments::userActivateCurrent()

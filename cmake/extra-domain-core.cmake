@@ -126,6 +126,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/paleoemptystate.cpp
   src/ui/workspacedockdocuments.cpp
   src/ui/workspacedockdocuments_dockhost.cpp
+  src/ui/workspacedockdocuments_native.cpp
   src/ui/workspacedockdocuments_session.cpp
   src/ui/webviewpanel.cpp
   src/ui/paleodockmanager.cpp

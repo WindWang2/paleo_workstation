@@ -130,6 +130,7 @@ void clearLayout(QLayout *layout) {
     if (auto *childLay = item->layout()) {
       clearLayout(childLay);
       delete childLay;
+      continue;
     }
     if (auto *w = item->widget()) {
       w->hide();

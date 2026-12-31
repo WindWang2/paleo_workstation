@@ -20,6 +20,7 @@ ActiveViewTracker::~ActiveViewTracker() {
   for (auto it = m_entries.begin(); it != m_entries.end(); ++it) {
     QObject::disconnect(it.value().widgetDestroyedConn);
     QObject::disconnect(it.value().viewDestroyedConn);
+    QObject::disconnect(it.value().guardDestroyedConn);
   }
   m_entries.clear();
   m_widgetToId.clear();
@@ -52,7 +53,8 @@ void ActiveViewTracker::removeAppHooks() {
   m_appHooksInstalled = false;
 }
 
-bool ActiveViewTracker::registerView(const QString &id, IPaleoView *view, QWidget *widget) {
+bool ActiveViewTracker::registerView(const QString &id, IPaleoView *view, QWidget *widget,
+                                    QObject *lifetimeGuard) {
   const QString trimmedId = id.trimmed();
   if (trimmedId.isEmpty()) {
     return false;
@@ -70,6 +72,7 @@ bool ActiveViewTracker::registerView(const QString &id, IPaleoView *view, QWidge
     Entry &oldEntry = m_entries[trimmedId];
     QObject::disconnect(oldEntry.widgetDestroyedConn);
     QObject::disconnect(oldEntry.viewDestroyedConn);
+    QObject::disconnect(oldEntry.guardDestroyedConn);
     if (oldEntry.rawWidget && m_widgetToId.value(oldEntry.rawWidget) == trimmedId) {
       m_widgetToId.remove(oldEntry.rawWidget);
     }
@@ -94,6 +97,12 @@ bool ActiveViewTracker::registerView(const QString &id, IPaleoView *view, QWidge
   if (viewObj && viewObj != rootWidget) {
     entry.viewDestroyedConn =
         connect(viewObj, &QObject::destroyed, this,
+                [this, trimmedId] { handleObjectDestroyed(trimmedId); });
+  }
+  if (lifetimeGuard && lifetimeGuard != rootWidget && lifetimeGuard != viewObj) {
+    entry.lifetimeGuard = lifetimeGuard;
+    entry.guardDestroyedConn =
+        connect(lifetimeGuard, &QObject::destroyed, this,
                 [this, trimmedId] { handleObjectDestroyed(trimmedId); });
   }
 
@@ -213,11 +222,17 @@ bool ActiveViewTracker::applyActiveViewTransition(const QString &targetId) {
 
   const QString previousId = m_activeViewId;
   if (!previousId.isEmpty()) {
+    IPaleoView *prevView = nullptr;
     const auto prevIt = m_entries.constFind(previousId);
     if (prevIt != m_entries.cend()) {
-      if (IPaleoView *prevView = liveView(prevIt.value())) {
-        prevView->onViewDeactivated();
-      }
+      prevView = liveView(prevIt.value());
+    }
+    if (prevView) {
+      // 标记停用中的视图：若其 onViewDeactivated() 内注销自己，removeEntry() 不再重复停用。
+      const QString outerDeactivating = m_deactivatingViewId;
+      m_deactivatingViewId = previousId;
+      prevView->onViewDeactivated();
+      m_deactivatingViewId = outerDeactivating;
     }
   }
 
@@ -229,11 +244,27 @@ bool ActiveViewTracker::applyActiveViewTransition(const QString &targetId) {
   }
 
   m_activeViewId = targetId;
-  IPaleoView *newView = viewForId(m_activeViewId);
-  if (newView) {
+  if (IPaleoView *newView = viewForId(m_activeViewId)) {
     newView->onViewActivated();
   }
-  emit activeViewChanged(m_activeViewId, newView, previousId);
+
+  // onViewActivated() 可能注销或销毁目标视图（removeEntry 已发出空的活跃变更），
+  // 因此重新按 id 查找仍然存活的条目，绝不把回调前取得的局部指针发给监听方。
+  if (targetId.isEmpty()) {
+    if (previousId.isEmpty() || !m_activeViewId.isEmpty()) {
+      return true;
+    }
+    if (!m_entries.contains(previousId) && m_activeViewId.isEmpty()) {
+      // 旧视图在停用回调中注销了自己，removeEntry() 已经发出空的活跃变更。
+      return true;
+    }
+    emit activeViewChanged(QString(), nullptr, previousId);
+    return true;
+  }
+  if (m_activeViewId != targetId || !m_entries.contains(targetId)) {
+    return true;
+  }
+  emit activeViewChanged(targetId, viewForId(targetId), previousId);
   return true;
 }
 
@@ -293,6 +324,7 @@ bool ActiveViewTracker::removeEntry(const QString &id, bool notifyDeactivate) {
   const Entry removed = it.value();
   QObject::disconnect(removed.widgetDestroyedConn);
   QObject::disconnect(removed.viewDestroyedConn);
+  QObject::disconnect(removed.guardDestroyedConn);
   if (removed.rawWidget && m_widgetToId.value(removed.rawWidget) == id) {
     m_widgetToId.remove(removed.rawWidget);
   }
@@ -300,7 +332,7 @@ bool ActiveViewTracker::removeEntry(const QString &id, bool notifyDeactivate) {
 
   const bool wasActive = (m_activeViewId == id);
   if (wasActive) {
-    if (notifyDeactivate) {
+    if (notifyDeactivate && m_deactivatingViewId != id) {
       if (IPaleoView *prevView = liveView(removed)) {
         prevView->onViewDeactivated();
       }

@@ -787,7 +787,10 @@ void WorkbenchContextToolbar::bindActiveViewTracker(paleo::workspace::ActiveView
 void WorkbenchContextToolbar::syncFromTrackedView(const QString &viewId, paleo::workspace::IPaleoView *activeView) {
   m_activeViewId = viewId;
   if (!activeView) {
-    if (viewId.isEmpty()) setActiveViewTools(QString(), nullptr);
+    // 无活跃视图或传统 QWidget 面板：隐藏上一个视图的工具、通道与空间槽。
+    setActiveViewTools(QString(), nullptr);
+    setLinkageChannel(paleo::workspace::LinkageChannel::None);
+    setViewContext(m_moduleId, QString(), false);
     return;
   }
   const QString vt = activeView->viewTypeId();
@@ -799,6 +802,12 @@ void WorkbenchContextToolbar::syncFromTrackedView(const QString &viewId, paleo::
   setLinkageChannel(activeView->linkageChannel());
   setViewContext(m_moduleId, vt, showSpatial);
   setActiveViewTools(vt, activeView);
+  // 工具按 viewInstanceId() 缓存；以注册 id 建别名，注销时按注册 id 也能清掉该控件。
+  QWidget *tool = m_cachedViewTools.value(activeView->viewInstanceId()).data();
+  if (tool && !viewId.isEmpty() && !m_cachedViewTools.contains(viewId)) {
+    m_cachedViewTools.insert(viewId, tool);
+    connect(tool, &QObject::destroyed, this, [this, viewId] { m_cachedViewTools.remove(viewId); });
+  }
   if (const auto *s = activeView->editSession()) {
     setEditState(s->editState() == paleo::workspace::ViewEditState::Editing,
                  m_readOnly || s->editState() == paleo::workspace::ViewEditState::ReadOnly);

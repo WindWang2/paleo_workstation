@@ -219,14 +219,26 @@ void WorkbenchShell::setActiveViewTracker(paleo::workspace::ActiveViewTracker *t
   if (m_activeViewTracker == tracker)
     return;
   QObject::disconnect(m_trackerActiveConn);
+  paleo::workspace::ActiveViewTracker *previous = m_activeViewTracker.data();
   m_activeViewTracker = tracker;
+  // 壳层自建且被替换掉的 tracker 不再驱动壳层，直接销毁以卸载其应用级事件过滤器与焦点连接，
+  // 避免残留的旧 tracker 继续监听全局鼠标/焦点。外部传入的 tracker 不归壳层所有，不销毁。
+  if (previous && previous != tracker && previous->parent() == this)
+    delete previous;
   if (m_contextToolbar)
     m_contextToolbar->bindActiveViewTracker(tracker);
   if (!m_activeViewTracker)
     return;
   const auto syncInspector = [this](paleo::workspace::IPaleoView *view) {
-    if (!m_inspector || !view)
+    if (!m_inspector)
       return;
+    if (!view) {
+      // 活跃视图被清空，或激活的是仅注册 QWidget 的传统面板：恢复检查器默认标题，
+      // 不保留上一个（可能已关闭）视图的标题。
+      m_inspector->setTitleText(QString());
+      m_inspector->setOutlineTabVisible(true);
+      return;
+    }
     const QString title = view->title();
     if (!title.isEmpty())
       m_inspector->setTitleText(title);

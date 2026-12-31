@@ -9,6 +9,7 @@
 #include "../../src/ui/host/ipaleoview.h"
 
 #include <QApplication>
+#include <QLabel>
 #include <QHBoxLayout>
 #include <QLineEdit>
 #include <QMouseEvent>
@@ -16,6 +17,8 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
+
+#include <functional>
 
 using namespace paleo::workspace;
 
@@ -79,6 +82,75 @@ private:
   LinkageChannel m_channel = LinkageChannel::None;
   QWidget *m_widget = nullptr;
   QStringList *m_eventLog = nullptr;
+};
+
+
+// 非 QObject 视图：析构时若控件仍有父对象则保留控件（与 PlaceholderHostView 一致）。
+class NonQObjectHostView final : public IPaleoView {
+public:
+  NonQObjectHostView(QString instanceId, QWidget *parent)
+      : m_instanceId(std::move(instanceId)), m_widget(new QWidget(parent)) {}
+  ~NonQObjectHostView() override {
+    if (m_widget && !m_widget->parentWidget()) {
+      delete m_widget;
+    }
+  }
+
+  QString viewInstanceId() const override { return m_instanceId; }
+  QString viewTypeId() const override { return QString::fromLatin1(ViewTypeIds::kTable); }
+  QWidget *widget() const override { return m_widget; }
+  DataItemRef primaryItem() const override { return {}; }
+  QList<DataItemRef> boundItems() const override { return {}; }
+  paleo::VoidResult bindPrimary(const DataItemRef &) override { return paleo::VoidResult::ok({}); }
+  QString title() const override { return QStringLiteral("占位宿主视图"); }
+  void onViewActivated() override { ++activateCount; }
+  void onViewDeactivated() override { ++deactivateCount; }
+
+  QObject lifetimeGuard;
+  int activateCount = 0;
+  int deactivateCount = 0;
+
+private:
+  QString m_instanceId;
+  QPointer<QWidget> m_widget;
+};
+
+
+// 可在激活/停用回调中执行自定义动作（模拟回调内注销或销毁自身）的视图。
+class ReentrantStubView final : public IPaleoView {
+public:
+  ReentrantStubView(QString instanceId, QWidget *parent)
+      : m_instanceId(std::move(instanceId)), m_widget(new QWidget(parent)) {}
+
+  QString viewInstanceId() const override { return m_instanceId; }
+  QString viewTypeId() const override { return QString::fromLatin1(ViewTypeIds::kTable); }
+  QWidget *widget() const override { return m_widget; }
+  DataItemRef primaryItem() const override { return {}; }
+  QList<DataItemRef> boundItems() const override { return {}; }
+  paleo::VoidResult bindPrimary(const DataItemRef &) override { return paleo::VoidResult::ok({}); }
+  QString title() const override { return m_instanceId; }
+
+  void onViewActivated() override {
+    ++activateCount;
+    if (onActivate) {
+      onActivate();
+    }
+  }
+  void onViewDeactivated() override {
+    ++deactivateCount;
+    if (onDeactivate) {
+      onDeactivate();
+    }
+  }
+
+  std::function<void()> onActivate;
+  std::function<void()> onDeactivate;
+  int activateCount = 0;
+  int deactivateCount = 0;
+
+private:
+  QString m_instanceId;
+  QWidget *m_widget = nullptr;
 };
 
 } // namespace
@@ -271,6 +343,179 @@ private slots:
     QCOMPARE(ephemeralView->deactivateCount, 0);
 
     delete ephemeralView;
+  }
+
+
+  void testNonQObjectViewLifetimeGuard() {
+    ActiveViewTracker tracker;
+    QWidget host;
+    TrackingStubView other(QStringLiteral("other"), QString::fromLatin1(ViewTypeIds::kMap2D),
+                           QStringLiteral("地图"), LinkageChannel::A, &host);
+    QVERIFY(tracker.registerView(QStringLiteral("other"), &other));
+
+    auto *placeholder = new NonQObjectHostView(QStringLiteral("placeholder"), &host);
+    QPointer<QWidget> keptWidget = placeholder->widget();
+    QVERIFY(dynamic_cast<QObject *>(static_cast<IPaleoView *>(placeholder)) == nullptr);
+    QVERIFY(tracker.registerView(QStringLiteral("placeholder"), placeholder, placeholder->widget(),
+                                 &placeholder->lifetimeGuard));
+    QVERIFY(tracker.setActiveView(QStringLiteral("placeholder")));
+    QCOMPARE(tracker.activeView(), static_cast<IPaleoView *>(placeholder));
+
+    QSignalSpy unregSpy(&tracker, &ActiveViewTracker::viewUnregistered);
+    QSignalSpy changedSpy(&tracker, &ActiveViewTracker::activeViewChanged);
+
+    // 先销毁非 QObject 视图对象，控件仍挂在 host 下存活：guard 销毁即自动注销。
+    delete placeholder;
+    QVERIFY(!keptWidget.isNull());
+    QVERIFY(!tracker.contains(QStringLiteral("placeholder")));
+    QVERIFY(tracker.activeViewId().isEmpty());
+    QCOMPARE(tracker.activeView(), nullptr);
+    QCOMPARE(unregSpy.count(), 1);
+    QCOMPARE(changedSpy.count(), 1);
+
+    // 切换到其它视图不会回调已销毁的占位视图，遗留控件也不再映射到已注销 id。
+    QVERIFY(tracker.setActiveView(QStringLiteral("other")));
+    QCOMPARE(tracker.activeView(), static_cast<IPaleoView *>(&other));
+    QCOMPARE(tracker.viewIdForWidget(keptWidget.data()), QString());
+    QCOMPARE(other.activateCount, 1);
+  }
+
+
+  void testReentrantUnregisterDuringSwitch() {
+    ActiveViewTracker tracker;
+    QWidget host;
+    ReentrantStubView v1(QStringLiteral("v1"), &host);
+    TrackingStubView v2(QStringLiteral("v2"), QString::fromLatin1(ViewTypeIds::kOffice),
+                        QStringLiteral("文档"), LinkageChannel::B, &host);
+    QVERIFY(tracker.registerView(QStringLiteral("v1"), &v1));
+    QVERIFY(tracker.registerView(QStringLiteral("v2"), &v2));
+    QVERIFY(tracker.setActiveView(QStringLiteral("v1")));
+
+    // 1. 旧视图在 onViewDeactivated() 内注销自己：停用回调只执行一次，随后正常激活目标。
+    v1.onDeactivate = [&] { tracker.unregisterView(QStringLiteral("v1")); };
+    QSignalSpy changedSpy(&tracker, &ActiveViewTracker::activeViewChanged);
+    QVERIFY(tracker.setActiveView(QStringLiteral("v2")));
+    QCOMPARE(v1.deactivateCount, 1);
+    QCOMPARE(v2.activateCount, 1);
+    QCOMPARE(tracker.activeViewId(), QStringLiteral("v2"));
+    QVERIFY(!tracker.contains(QStringLiteral("v1")));
+    QCOMPARE(changedSpy.count(), 2);
+    QCOMPARE(changedSpy.at(0).at(0).toString(), QString());
+    QCOMPARE(changedSpy.at(1).at(0).toString(), QStringLiteral("v2"));
+    QCOMPARE(changedSpy.at(1).at(1).value<IPaleoView *>(), static_cast<IPaleoView *>(&v2));
+
+    // 2. 新视图在 onViewActivated() 内注销自己：最终发出的活跃变更必须是空视图。
+    ReentrantStubView v3(QStringLiteral("v3"), &host);
+    QVERIFY(tracker.registerView(QStringLiteral("v3"), &v3));
+    v3.onActivate = [&] { tracker.unregisterView(QStringLiteral("v3")); };
+    changedSpy.clear();
+    QVERIFY(tracker.setActiveView(QStringLiteral("v3")));
+    QCOMPARE(v3.activateCount, 1);
+    QVERIFY(tracker.activeViewId().isEmpty());
+    QVERIFY(!changedSpy.isEmpty());
+    QCOMPARE(changedSpy.last().at(0).toString(), QString());
+    QCOMPARE(changedSpy.last().at(1).value<IPaleoView *>(), nullptr);
+
+    // 3. 新视图在 onViewActivated() 内注销并销毁自己：不得把悬空指针发给监听方。
+    auto *v4 = new ReentrantStubView(QStringLiteral("v4"), &host);
+    QVERIFY(tracker.registerView(QStringLiteral("v4"), v4));
+    v4->onActivate = [&, v4] {
+      tracker.unregisterView(QStringLiteral("v4"));
+      delete v4;
+    };
+    QVERIFY(tracker.setActiveView(QStringLiteral("v2")));
+    changedSpy.clear();
+    bool sawDangling = false;
+    QObject::connect(&tracker, &ActiveViewTracker::activeViewChanged, &tracker,
+                     [&](const QString &id, IPaleoView *view, const QString &) {
+                       if (id.isEmpty() && view != nullptr) {
+                         sawDangling = true;
+                       }
+                       if (view != nullptr && view != static_cast<IPaleoView *>(&v2)) {
+                         sawDangling = true;
+                       }
+                     });
+    QVERIFY(tracker.setActiveView(QStringLiteral("v4")));
+    QVERIFY(!sawDangling);
+    QVERIFY(tracker.activeViewId().isEmpty());
+    QCOMPARE(tracker.activeView(), nullptr);
+    QVERIFY(!changedSpy.isEmpty());
+    QCOMPARE(changedSpy.last().at(1).value<IPaleoView *>(), nullptr);
+  }
+
+  void testClearedActiveViewResetsShellAndToolbar() {
+    QWidget hostWindow;
+    paleo::chrome::WorkbenchShell shell(&hostWindow);
+    auto *tracker = shell.activeViewTracker();
+    QVERIFY(tracker != nullptr);
+    auto *title = shell.inspector()->findChild<QLabel *>(QStringLiteral("workbenchInspectorTitle"));
+    QVERIFY(title != nullptr);
+
+    QWidget paneHost(&hostWindow);
+    TrackingStubView docView(QStringLiteral("view.doc.1"), QString::fromLatin1(ViewTypeIds::kOffice),
+                             QStringLiteral("钻井报告"), LinkageChannel::B, &paneHost);
+    QWidget legacyPane(&paneHost);
+    QVERIFY(tracker->registerView(QStringLiteral("view.doc.1"), &docView));
+    QVERIFY(tracker->registerView(QStringLiteral("legacy"), nullptr, &legacyPane));
+
+    QVERIFY(tracker->setActiveView(QStringLiteral("view.doc.1")));
+    QCOMPARE(title->text(), QStringLiteral("钻井报告"));
+    QVERIFY(shell.contextToolbar()->isViewToolsVisible());
+    QCOMPARE(shell.contextToolbar()->linkageChannel(), LinkageChannel::B);
+
+    // 激活仅注册 QWidget 的传统面板：隐藏上一个视图的工具并恢复检查器默认标题。
+    QVERIFY(tracker->setActiveView(QStringLiteral("legacy")));
+    QVERIFY(!shell.contextToolbar()->isViewToolsVisible());
+    QCOMPARE(shell.contextToolbar()->linkageChannel(), LinkageChannel::None);
+    QCOMPARE(title->text(), QStringLiteral("检查器"));
+
+    // 注销当前活跃视图：外围状态保持为空，不残留已关闭视图。
+    QVERIFY(tracker->setActiveView(QStringLiteral("view.doc.1")));
+    QCOMPARE(title->text(), QStringLiteral("钻井报告"));
+    QVERIFY(tracker->unregisterView(QStringLiteral("view.doc.1")));
+    QVERIFY(tracker->activeViewId().isEmpty());
+    QVERIFY(!shell.contextToolbar()->isViewToolsVisible());
+    QCOMPARE(shell.contextToolbar()->activeViewId(), QString());
+    QCOMPARE(title->text(), QStringLiteral("检查器"));
+  }
+
+  void testToolCacheClearedWhenRegistrationIdDiffers() {
+    QWidget hostWindow;
+    paleo::chrome::WorkbenchShell shell(&hostWindow);
+    auto *tracker = shell.activeViewTracker();
+    QWidget paneHost(&hostWindow);
+    // 注册 id 与 viewInstanceId() 不同。
+    TrackingStubView docView(QStringLiteral("instance.doc"), QString::fromLatin1(ViewTypeIds::kOffice),
+                             QStringLiteral("文档"), LinkageChannel::B, &paneHost);
+    QVERIFY(tracker->registerView(QStringLiteral("registered.doc"), &docView));
+    QVERIFY(tracker->setActiveView(QStringLiteral("registered.doc")));
+    QCOMPARE(docView.toolCreateCount, 1);
+    QVERIFY(shell.contextToolbar()->findChild<QToolButton *>(
+        QStringLiteral("trackerStubTool.instance.doc")) != nullptr);
+
+    QVERIFY(tracker->unregisterView(QStringLiteral("registered.doc")));
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(shell.contextToolbar()->findChild<QToolButton *>(
+        QStringLiteral("trackerStubTool.instance.doc")) == nullptr);
+  }
+
+  void testReplacingShellTrackerDestroysOwnedTracker() {
+    QWidget hostWindow;
+    paleo::chrome::WorkbenchShell shell(&hostWindow);
+    QPointer<ActiveViewTracker> owned = shell.activeViewTracker();
+    QVERIFY(!owned.isNull());
+    ActiveViewTracker external(&hostWindow);
+    shell.setActiveViewTracker(&external);
+    QVERIFY(owned.isNull());
+    QCOMPARE(shell.activeViewTracker(), &external);
+    QCOMPARE(shell.contextToolbar()->activeViewTracker(), &external);
+
+    // 外部 tracker 被替换时不销毁。
+    QPointer<ActiveViewTracker> externalPtr = &external;
+    ActiveViewTracker another(&hostWindow);
+    shell.setActiveViewTracker(&another);
+    QVERIFY(!externalPtr.isNull());
+    QCOMPARE(shell.activeViewTracker(), &another);
   }
 
   void testContextToolbarShellAndCommandContextLinkage() {

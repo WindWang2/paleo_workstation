@@ -610,7 +610,21 @@ void wireActiveViewTrackerToShell(PaleoMainWindow *win,
        inspector = QPointer<WorkspaceInspectorPanel>(inspectorPanel),
        status = QPointer<WorkspaceStatusBarController>(statusController)](
           const QString &viewId, paleo::workspace::IPaleoView *view, const QString &) {
-        if (view) {
+        if (!view && viewId.isEmpty()) {
+          // 活跃视图被注销、销毁或显式清空：恢复到当前页的既有上下文，
+          // 避免大纲、检查器、状态栏与上下文工具栏残留已关闭视图的信息。
+          win->syncWorkspaceContextBar();
+        } else if (!view) {
+          // 仅注册 QWidget 的传统面板：没有 IPaleoView 可读，清掉上一个视图留下的外围信息。
+          if (outline)
+            outline->setActiveView(QString(), QString(), false);
+          if (inspector)
+            inspector->setActiveViewContext(QString(), QString(), viewId,
+                                            paleo::workspace::LinkageChannel::None, 0,
+                                            win->isProjectReadOnly());
+          if (status)
+            status->setActiveView(QString(), viewId, paleo::workspace::LinkageChannel::None);
+        } else {
           const QString viewTypeId = view->viewTypeId();
           const QString title = view->title().isEmpty() ? PaleoMainWindow::tr("二维地图") : view->title();
           const QString instId = view->viewInstanceId().isEmpty() ? viewId : view->viewInstanceId();

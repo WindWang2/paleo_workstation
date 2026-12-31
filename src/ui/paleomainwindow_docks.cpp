@@ -873,8 +873,11 @@ void PaleoMainWindow::saveWindowState()
   s.setValue(QStringLiteral("windowDockIntent"), intent);
   // lastPage 不再写入：#565 起恢复侧固定打开工区看板（读取已删，写即死写）。
   if (m_impl->m_workspaceDocuments) {
-    const QByteArray dl = m_impl->m_workspaceDocuments->saveDockLayout(); saveGlobalDockLayout(s, dl);
-    if (m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty()) {
+    const QByteArray dl = m_impl->m_workspaceDocuments->saveDockLayout();
+    const bool projectOpen = m_impl->m_projectSvc && !m_impl->m_projectSvc->projectPath().isEmpty();
+    // 仅在工程打开且宿主非空时更新全局布局；空载荷会删除全局键，同样不得执行。
+    if (projectOpen && !dl.isEmpty()) saveGlobalDockLayout(s, dl);
+    if (projectOpen) {
       saveViewSession(s, m_impl->m_projectSvc->projectPath(), m_impl->m_workspaceDocuments->saveSession(), readRecentProjects());
       saveViewDockLayout(s, m_impl->m_projectSvc->projectPath(), dl, readRecentProjects());
     }

@@ -934,14 +934,17 @@ void PaleoMainWindow::saveProjectDockLayout()
 
 namespace {
 paleo::workspace::WorkspaceLayoutPresets::ShellControls makeLayoutShellControls(
-    PaleoMainWindow *win, paleo::chrome::WorkbenchShell *shell)
+    PaleoMainWindow *win, paleo::chrome::WorkbenchShell *shell, WorkspaceDockDocuments *docs)
 {
   paleo::workspace::WorkspaceLayoutPresets::ShellControls ctl;
   ctl.setSidebarVisible = [shell](bool v) { if (shell) shell->setSidebarVisible(v); };
   ctl.setInspectorVisible = [shell](bool v) { if (shell) shell->setInspectorVisible(v); };
   ctl.setBottomVisible = [shell](bool v) { if (shell) shell->setBottomVisible(v); };
   ctl.ensureComposeSurface = [win] { if (win) win->showPage(QStringLiteral("compose")); };
-  ctl.ensureDataSurface = [win] { if (win) win->showPage(QStringLiteral("data")); };
+  // showPage("data") 不会把已关闭的 surface:data 挂回 DockHost，改走 activateOpenView。
+  ctl.ensureDataSurface = [docs] {
+    if (docs) docs->activateOpenView(QString(), QStringLiteral("data"));
+  };
   return ctl;
 }
 } // namespace
@@ -949,7 +952,7 @@ paleo::workspace::WorkspaceLayoutPresets::ShellControls makeLayoutShellControls(
 void PaleoMainWindow::applyWorkspaceLayoutPreset(const QString &presetId)
 {
   if (!m_impl->m_workspaceDocuments) return;
-  const auto ctl = makeLayoutShellControls(this, m_impl->m_workbenchShell);
+  const auto ctl = makeLayoutShellControls(this, m_impl->m_workbenchShell, m_impl->m_workspaceDocuments);
   if (paleo::workspace::WorkspaceLayoutPresets::applyPreset(m_impl->m_workspaceDocuments, presetId, ctl))
     syncWorkspaceContextBar();
 }
@@ -957,7 +960,7 @@ void PaleoMainWindow::applyWorkspaceLayoutPreset(const QString &presetId)
 void PaleoMainWindow::resetWorkspaceLayout()
 {
   if (!m_impl->m_workspaceDocuments) return;
-  const auto ctl = makeLayoutShellControls(this, m_impl->m_workbenchShell);
+  const auto ctl = makeLayoutShellControls(this, m_impl->m_workbenchShell, m_impl->m_workspaceDocuments);
   if (paleo::workspace::WorkspaceLayoutPresets::resetDefaultLayout(m_impl->m_workspaceDocuments, ctl))
     syncWorkspaceContextBar();
 }

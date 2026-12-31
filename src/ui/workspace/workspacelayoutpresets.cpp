@@ -137,6 +137,8 @@ QString materializeNode(
       else
         host->splitNewView(built.viewId, title, built.content, anchor, s, {}, built.closable, true);
       orderedIds.append(built.viewId);
+    } else if (built.content != host->viewContent(built.viewId) && !built.content->parent()) {
+      delete built.content;  // 目标 id 已存在，工厂新建的控件未被接管，释放以免泄漏
     }
     createdByLeafId.insert(leafNode.viewInstanceId, built.viewId);
     return built.viewId;
@@ -204,7 +206,7 @@ bool WorkspaceLayoutPresets::isLayoutPresetId(const QString &presetId)
 bool WorkspaceLayoutPresets::resetDefaultLayout(WorkspaceDockDocuments *docs,
                                                 const ShellControls &shell)
 {
-  if (!docs || !docs->dockHost()) return false;
+  if (!docs || !docs->dockHost() || !docs->isNativeDockMode()) return false;  // legacy 模式不改动布局与侧栏
   auto *host = docs->dockHost();
   docs->redockAllDocuments();
   if (shell.ensureComposeSurface && !host->hasView(QStringLiteral("surface:compose")))
@@ -222,7 +224,7 @@ bool WorkspaceLayoutPresets::applyPreset(WorkspaceDockDocuments *docs,
                                          const ShellControls &shell)
 {
   const QString norm = normalizePresetId(presetId);
-  if (norm.isEmpty() || !docs || !docs->dockHost()) return false;
+  if (norm.isEmpty() || !docs || !docs->dockHost() || !docs->isNativeDockMode()) return false;
   if (norm == QLatin1String(WorkspaceLayoutPresetIds::kResetDefault))
     return resetDefaultLayout(docs, shell);
 
@@ -398,6 +400,7 @@ QStringList WorkspaceLayoutPresets::migrateCompositeTabToNativeDock(
     const QString docId = uniqueDocId(pane.instanceId);
     const QString title = pane.title.isEmpty() ? docId : pane.title;
     if (docs->adoptDocument(docId, pane.content, title, true)) {
+      if (!pane.viewTypeId.isEmpty()) docs->setDocumentViewType(docId, pane.viewTypeId);
       leafToDoc.insert(pane.instanceId, docId);
       migratedIds.append(docId);
     }

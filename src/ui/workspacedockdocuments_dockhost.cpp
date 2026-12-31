@@ -521,6 +521,8 @@ QByteArray WorkspaceDockDocuments::saveDockLayout() const
   if (!m_dockHost)
     return {};
   if (m_nativeDockMode) {
+    // 工程关闭后宿主无任何视图，ADS 仍返回合法但空的 XML；返回空载荷以免覆盖已保存布局。
+    if (m_dockHost->viewIds().isEmpty()) return {};
     const QByteArray adsState = m_dockHost->saveLayout();
     if (adsState.isEmpty()) return {};
     QByteArray payload;
@@ -565,7 +567,7 @@ bool WorkspaceDockDocuments::restoreDockLayout(const QByteArray &state)
           sit != m_surfaces.cend() && sit->content) {
         if (!m_dockHost->hasView(composeId))
           ensureSurfaceInDockHost(QStringLiteral("compose"), sit->pageId, sit->title);
-        else if (!m_dockHost->viewState(composeId).visible)
+        else if (!m_dockHost->viewState(composeId).open)  // 同组非当前标签不算缺失，避免抢走焦点
           m_dockHost->activateView(composeId);
       }
       const QString hostFocus = m_dockHost->focusedViewId();

@@ -1,10 +1,11 @@
 // 层：视图
 #include "projectstatisticspage.h"
-#include "datapreviewtabs_internal.h"
-#include "../../catalog/datacatalog.h"
-#include "../../qgis/dashboardsurveymap.h"
+#include "../../services/previewdoc.h"
+#include "workspacedashboardvisuals.h"
 #include "../decorations/paleodecorations.h"
 #include "../paleotheme.h"
+#include "../../catalog/datacatalog.h"
+#include "../../qgis/dashboardsurveymap.h"
 
 #include <QEvent>
 #include <QFrame>
@@ -12,54 +13,51 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
-#include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QShowEvent>
+#include <QSizePolicy>
 #include <QVBoxLayout>
 
-using namespace paleo::datapreview_detail;
 using namespace paleo::dashboard;
 
 namespace {
 
 QLabel *plainLabel(const QString &text, QWidget *parent, bool muted = false) {
-  auto *label = new QLabel(text, parent);
-  label->setTextFormat(Qt::PlainText);
-  label->setWordWrap(true);
-  label->setMinimumWidth(0);
-  if (muted) PaleoTheme::styleMutedCaption(label);
-  return label;
+  auto *l = new QLabel(text, parent);
+  l->setWordWrap(true);
+  if (muted) PaleoTheme::styleMutedCaption(l);
+  return l;
 }
 
-QFrame *makeCard(QWidget *parent, const QString &objectName = {}) {
-  auto *frame = new QFrame(parent);
-  if (!objectName.isEmpty()) frame->setObjectName(objectName);
-  frame->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-  PaleoTheme::styleDashboardCard(frame, false);
-  return frame;
+QFrame *makeBentoCard(QWidget *parent, const QString &objectName) {
+  auto *card = new QFrame(parent);
+  card->setObjectName(objectName);
+  PaleoTheme::styleDashboardCard(card, false);
+  return card;
 }
 
-QVBoxLayout *makeCardLayout(QWidget *frame) {
+QVBoxLayout *makeCardLayout(QWidget *card) {
   const auto &t = PaleoTheme::tokens();
-  auto *layout = new QVBoxLayout(frame);
-  layout->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingMd);
-  layout->setSpacing(t.spacingSm);
-  return layout;
+  auto *lay = new QVBoxLayout(card);
+  lay->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingMd);
+  lay->setSpacing(t.spacingSm);
+  return lay;
 }
 
-// 动态重建的子控件延迟销毁：先从布局移除、隐藏并脱离父控件，再 deleteLater()，
-// 避免在按钮点击回调栈内同步销毁自身（use-after-free），也不会被 findChild 再次命中。
-void retireWidget(QWidget *w) {
-  if (!w) return;
-  w->hide();
-  w->setParent(nullptr);
-  w->deleteLater();
-}
-
-void clearCardList(QGridLayout *grid, QVector<QWidget *> &cards) {
-  while (auto *item = grid->takeAt(0)) delete item;
-  for (QWidget *card : cards) retireWidget(card);
-  cards.clear();
+QHBoxLayout *makeCardHeader(QWidget *card, DashboardIconKind icon, const QColor &accent,
+                            const QString &title, QWidget *trailing = nullptr) {
+  const auto &t = PaleoTheme::tokens();
+  auto *row = new QHBoxLayout;
+  row->setContentsMargins(0, 0, 0, 0);
+  row->setSpacing(t.spacingSm);
+  row->addWidget(new DashboardIconBadge(icon, accent, 28, 15, card));
+  auto *lbl = plainLabel(title, card);
+  PaleoTheme::styleDashboardTitle(lbl, false);
+  row->addWidget(lbl);
+  row->addStretch();
+  if (trailing) row->addWidget(trailing);
+  return row;
 }
 
 } // namespace
@@ -68,28 +66,41 @@ ProjectStatisticsPage::ProjectStatisticsPage(CatalogQuery catalog, PreviewDocSer
                                              QWidget *parent)
     : QWidget(parent), m_catalog(catalog), m_doc(doc) {
   setObjectName(QStringLiteral("projectStatisticsPage"));
-  const auto &t = PaleoTheme::tokens();
+  m_refreshTimer.setSingleShot(true);
+  m_refreshTimer.setInterval(150);
+  connect(&m_refreshTimer, &QTimer::timeout, this, &ProjectStatisticsPage::refresh);
 
+  buildUi();
+  bindCatalogSignal();
+  refresh();
+}
+
+ProjectStatisticsPage::~ProjectStatisticsPage() {
+}
+
+void ProjectStatisticsPage::requestSurveyMap() { emit surveyMapRequested(); }
+
+void ProjectStatisticsPage::buildUi() {
+  const auto &t = PaleoTheme::tokens();
   auto *outer = new QVBoxLayout(this);
   outer->setContentsMargins(0, 0, 0, 0);
+  outer->setSpacing(0);
 
   m_scroll = new QScrollArea(this);
   m_scroll->setObjectName(QStringLiteral("dashboardScroll"));
   m_scroll->setWidgetResizable(true);
   m_scroll->setFrameShape(QFrame::NoFrame);
   m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-  m_scroll->viewport()->installEventFilter(this);
-  outer->addWidget(m_scroll);
 
   auto *body = new QWidget(m_scroll);
   body->setObjectName(QStringLiteral("dashboardBody"));
   PaleoTheme::styleDashboardScrollArea(m_scroll, body);
 
   m_content = new QVBoxLayout(body);
-  m_content->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingMd);
+  m_content->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingLg);
   m_content->setSpacing(t.spacingMd);
 
-  buildHeroCard(body);
+  buildHeroBar(body);
   buildEmptyStateCard(body);
 
   m_dashboardContentHost = new QWidget(body);
@@ -98,15 +109,15 @@ ProjectStatisticsPage::ProjectStatisticsPage(CatalogQuery catalog, PreviewDocSer
   hostLay->setContentsMargins(0, 0, 0, 0);
   hostLay->setSpacing(t.spacingMd);
 
-  // 空工区引导条（已打开工程但尚无资料时显示）
-  m_onboardingBanner = makeCard(m_dashboardContentHost, QStringLiteral("dashboardOnboardingBanner"));
+  // 空工区快速导入提示横幅
+  m_onboardingBanner = makeBentoCard(m_dashboardContentHost, QStringLiteral("dashboardOnboardingBanner"));
   auto *onbLay = new QHBoxLayout(m_onboardingBanner);
   onbLay->setContentsMargins(t.spacingMd, t.spacingSm, t.spacingMd, t.spacingSm);
   onbLay->setSpacing(t.spacingSm);
-  onbLay->addWidget(
-      plainLabel(tr("当前工区尚未登记资料，可先导入井位、测井、地震或古地理图开始工作。"),
-                 m_onboardingBanner, true),
-      1);
+  onbLay->addWidget(new DashboardIconBadge(DashboardIconKind::Import, t.primary, 32, 16, m_onboardingBanner));
+  onbLay->addWidget(plainLabel(
+      tr("当前工区尚未登记井位、测区或资料资产。先导入基础数据，看板图表与矩阵将实时亮起。"),
+      m_onboardingBanner, true), 1);
   auto *onbImport = new QPushButton(tr("导入数据"), m_onboardingBanner);
   onbImport->setObjectName(QStringLiteral("dashboardOnboardingImport"));
   PaleoTheme::markPrimaryButton(onbImport);
@@ -117,68 +128,42 @@ ProjectStatisticsPage::ProjectStatisticsPage(CatalogQuery catalog, PreviewDocSer
   m_onboardingBanner->setVisible(false);
   hostLay->addWidget(m_onboardingBanner);
 
-  // 实时 KPI 行
-  m_metrics = new QGridLayout;
-  m_metrics->setSpacing(t.spacingSm);
-  hostLay->addLayout(m_metrics);
-
-  // 响应式双栏主体（宽屏 2 栏 65/35，窄屏自动叠放 1 栏）
-  m_mainGrid = new QGridLayout;
-  m_mainGrid->setSpacing(t.spacingMd);
-
-  m_leftColumn = new QWidget(m_dashboardContentHost);
-  m_leftColumn->setObjectName(QStringLiteral("dashboardLeftColumn"));
-  m_leftLayout = new QVBoxLayout(m_leftColumn);
-  m_leftLayout->setContentsMargins(0, 0, 0, 0);
-  m_leftLayout->setSpacing(t.spacingMd);
-  buildCoverageCard(m_leftColumn);
-  buildAssetsCard(m_leftColumn);
-  m_leftLayout->addStretch();
-
-  m_rightColumn = new QWidget(m_dashboardContentHost);
-  m_rightColumn->setObjectName(QStringLiteral("dashboardRightColumn"));
-  m_rightLayout = new QVBoxLayout(m_rightColumn);
-  m_rightLayout->setContentsMargins(0, 0, 0, 0);
-  m_rightLayout->setSpacing(t.spacingMd);
-  buildHealthCard(m_rightColumn);
-  buildQuickActionsCard(m_rightColumn);
-  buildWorkspaceCard(m_rightColumn);
-  m_rightLayout->addStretch();
-
-  hostLay->addLayout(m_mainGrid);
-  hostLay->addWidget(
-      plainLabel(tr("“已有”表示目录中已登记成果，含历史版本，不代表质量验收或解释完成度。"
-                    "测区面积取有效角点并集；井位包络仅估算分布范围。"),
-                 m_dashboardContentHost, true));
+  buildBentoGrid(m_dashboardContentHost);
   m_content->addWidget(m_dashboardContentHost);
   m_content->addStretch();
+
   m_scroll->setWidget(body);
+  m_scroll->viewport()->installEventFilter(this);
+  outer->addWidget(m_scroll);
 
-  m_refreshTimer.setSingleShot(true);
-  m_refreshTimer.setInterval(150);
-  connect(&m_refreshTimer, &QTimer::timeout, this, &ProjectStatisticsPage::refresh);
-
-  bindCatalogSignal();
-  bindErrorHubSignal();
-  refresh();
+  updateButtonIcons();
 }
 
-void ProjectStatisticsPage::buildHeroCard(QWidget *body) {
+void ProjectStatisticsPage::buildHeroBar(QWidget *body) {
   const auto &t = PaleoTheme::tokens();
   m_heroCard = new QFrame(body);
   m_heroCard->setObjectName(QStringLiteral("dashboardHeroCard"));
   PaleoTheme::styleDashboardHeroCard(m_heroCard, QStringLiteral("dashboardHeroCard"));
 
   m_heroGrid = new QGridLayout(m_heroCard);
-  m_heroGrid->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingMd);
-  m_heroGrid->setSpacing(t.spacingSm);
+  m_heroGrid->setContentsMargins(t.spacingMd, t.spacingSm + 4, t.spacingMd, t.spacingSm + 4);
+  m_heroGrid->setHorizontalSpacing(t.spacingMd);
+  m_heroGrid->setVerticalSpacing(t.spacingSm);
 
   m_heroInfoWidget = new QWidget(m_heroCard);
-  auto *infoLay = new QVBoxLayout(m_heroInfoWidget);
-  infoLay->setContentsMargins(0, 0, 0, 0);
-  infoLay->setSpacing(t.spacingXs);
+  auto *infoOuter = new QHBoxLayout(m_heroInfoWidget);
+  infoOuter->setContentsMargins(0, 0, 0, 0);
+  infoOuter->setSpacing(t.spacingSm + 4);
+
+  auto *wsBadge = new DashboardIconBadge(DashboardIconKind::Workspace, t.primary, 42, 22, m_heroInfoWidget);
+  infoOuter->addWidget(wsBadge, 0, Qt::AlignTop);
+
+  auto *textCol = new QVBoxLayout;
+  textCol->setContentsMargins(0, 0, 0, 0);
+  textCol->setSpacing(t.spacingXs);
 
   auto *titleRow = new QHBoxLayout;
+  titleRow->setContentsMargins(0, 0, 0, 0);
   titleRow->setSpacing(t.spacingSm);
   m_projectTitle = plainLabel(tr("工区看板"), m_heroInfoWidget);
   m_projectTitle->setObjectName(QStringLiteral("dashboardProjectTitle"));
@@ -190,12 +175,13 @@ void ProjectStatisticsPage::buildHeroCard(QWidget *body) {
   m_statusBadge->setObjectName(QStringLiteral("dashboardStatusBadge"));
   titleRow->addWidget(m_statusBadge);
   titleRow->addStretch();
-  infoLay->addLayout(titleRow);
+  textCol->addLayout(titleRow);
 
-  m_projectMeta = plainLabel(tr("实时汇总工区工程、资料资产、健康诊断与多视图工作区状态"),
+  m_projectMeta = plainLabel(tr("实时汇总工区工程、井位空间分布、成果完备度与工作区布局"),
                              m_heroInfoWidget, true);
   m_projectMeta->setObjectName(QStringLiteral("dashboardProjectMeta"));
-  infoLay->addWidget(m_projectMeta);
+  textCol->addWidget(m_projectMeta);
+  infoOuter->addLayout(textCol, 1);
 
   m_heroActionsWidget = new QWidget(m_heroCard);
   auto *actOuter = new QVBoxLayout(m_heroActionsWidget);
@@ -203,17 +189,19 @@ void ProjectStatisticsPage::buildHeroCard(QWidget *body) {
   actOuter->setSpacing(t.spacingXs);
 
   auto *btnRow = new QHBoxLayout;
-  btnRow->setSpacing(t.spacingXs);
+  btnRow->setContentsMargins(0, 0, 0, 0);
+  btnRow->setSpacing(t.spacingXs + 2);
+
   m_refreshBtn = new QPushButton(tr("刷新"), m_heroActionsWidget);
   m_refreshBtn->setObjectName(QStringLiteral("dashboardRefreshButton"));
   m_refreshBtn->setToolTip(tr("立即从实时数据源重新统计工区看板"));
-  PaleoTheme::styleCompactBorderedButton(m_refreshBtn);
+  PaleoTheme::styleCompactBorderedButton(m_refreshBtn, false, false);
   connect(m_refreshBtn, &QPushButton::clicked, this, &ProjectStatisticsPage::forceRefresh);
   btnRow->addWidget(m_refreshBtn);
 
   m_heroImportBtn = new QPushButton(tr("导入"), m_heroActionsWidget);
   m_heroImportBtn->setObjectName(QStringLiteral("dashboardHeroImport"));
-  PaleoTheme::styleCompactBorderedButton(m_heroImportBtn);
+  PaleoTheme::styleCompactBorderedButton(m_heroImportBtn, false, false);
   connect(m_heroImportBtn, &QPushButton::clicked, this, [this] {
     if (m_host.onImportData) m_host.onImportData();
   });
@@ -222,7 +210,7 @@ void ProjectStatisticsPage::buildHeroCard(QWidget *body) {
 
   m_heroMainMapBtn = new QPushButton(tr("主地图"), m_heroActionsWidget);
   m_heroMainMapBtn->setObjectName(QStringLiteral("dashboardHeroMainMap"));
-  PaleoTheme::styleCompactBorderedButton(m_heroMainMapBtn);
+  PaleoTheme::styleCompactBorderedButton(m_heroMainMapBtn, false, false);
   connect(m_heroMainMapBtn, &QPushButton::clicked, this, [this] {
     if (m_host.onOpenMainMap) m_host.onOpenMainMap();
   });
@@ -242,30 +230,45 @@ void ProjectStatisticsPage::buildHeroCard(QWidget *body) {
   actOuter->addWidget(m_refreshTimeLabel);
 
   m_heroGrid->addWidget(m_heroInfoWidget, 0, 0);
-  m_heroGrid->addWidget(m_heroActionsWidget, 0, 1, Qt::AlignRight | Qt::AlignTop);
+  m_heroGrid->addWidget(m_heroActionsWidget, 0, 1, Qt::AlignRight | Qt::AlignVCenter);
   m_heroGrid->setColumnStretch(0, 1);
   m_content->addWidget(m_heroCard);
 }
 
 void ProjectStatisticsPage::buildEmptyStateCard(QWidget *body) {
   const auto &t = PaleoTheme::tokens();
-  m_emptyStateCard = new QFrame(body);
+  m_emptyStateWrap = new QWidget(body);
+  auto *wrapLay = new QVBoxLayout(m_emptyStateWrap);
+  wrapLay->setContentsMargins(0, t.spacingXl, 0, t.spacingXl);
+  wrapLay->setAlignment(Qt::AlignCenter);
+
+  m_emptyStateCard = new QFrame(m_emptyStateWrap);
   m_emptyStateCard->setObjectName(QStringLiteral("dashboardEmptyState"));
+  m_emptyStateCard->setMaximumWidth(560);
   PaleoTheme::styleDashboardEmptyCard(m_emptyStateCard, QStringLiteral("dashboardEmptyState"));
+
   auto *lay = new QVBoxLayout(m_emptyStateCard);
-  lay->setContentsMargins(t.spacingLg, t.spacingLg, t.spacingLg, t.spacingLg);
-  lay->setSpacing(t.spacingSm);
+  lay->setContentsMargins(t.spacingXl, t.spacingLg, t.spacingXl, t.spacingLg);
+  lay->setSpacing(t.spacingSm + 4);
+  lay->setAlignment(Qt::AlignHCenter);
+
+  lay->addWidget(new DashboardEmptyIllustrationWidget(m_emptyStateCard), 0, Qt::AlignHCenter);
 
   auto *heading = plainLabel(tr("尚未打开工区工程"), m_emptyStateCard);
-  PaleoTheme::styleDashboardTitle(heading, false);
+  heading->setAlignment(Qt::AlignCenter);
+  PaleoTheme::styleDashboardTitle(heading, true);
   lay->addWidget(heading);
 
-  lay->addWidget(plainLabel(
-      tr("打开已有 .qgz/.paleo 工区，或从数据目录新建工区，即可实时查看井位分布、资产健康、分层位进度并切换地质工作区布局。"),
-      m_emptyStateCard, true));
+  auto *desc = plainLabel(
+      tr("打开已有 .qgz/.paleo 工区或新建工区，即可实时查看井位空间分布、成果完备度环形仪、层位解释矩阵与资产构成图表。"),
+      m_emptyStateCard, true);
+  desc->setAlignment(Qt::AlignCenter);
+  lay->addWidget(desc);
 
   auto *actions = new QHBoxLayout;
   actions->setSpacing(t.spacingSm);
+  actions->addStretch();
+
   auto *openBtn = new QPushButton(tr("打开工区"), m_emptyStateCard);
   openBtn->setObjectName(QStringLiteral("dashboardEmptyOpenProject"));
   PaleoTheme::markPrimaryButton(openBtn);
@@ -276,16 +279,116 @@ void ProjectStatisticsPage::buildEmptyStateCard(QWidget *body) {
 
   auto *newBtn = new QPushButton(tr("新建工区"), m_emptyStateCard);
   newBtn->setObjectName(QStringLiteral("dashboardEmptyNewProject"));
-  PaleoTheme::styleCompactBorderedButton(newBtn);
+  PaleoTheme::styleCompactBorderedButton(newBtn, false, false);
   connect(newBtn, &QPushButton::clicked, this, [this] {
     if (m_host.onNewProject) m_host.onNewProject();
   });
   actions->addWidget(newBtn);
+
+  auto *impBtn = new QPushButton(tr("导入数据"), m_emptyStateCard);
+  impBtn->setObjectName(QStringLiteral("dashboardEmptyImportData"));
+  PaleoTheme::styleCompactBorderedButton(impBtn, false, false);
+  connect(impBtn, &QPushButton::clicked, this, [this] {
+    if (m_host.onImportData) m_host.onImportData();
+  });
+  actions->addWidget(impBtn);
   actions->addStretch();
   lay->addLayout(actions);
 
-  m_emptyStateCard->setVisible(false);
-  m_content->addWidget(m_emptyStateCard);
+  wrapLay->addWidget(m_emptyStateCard, 0, Qt::AlignHCenter);
+  m_emptyStateWrap->setVisible(false);
+  m_content->addWidget(m_emptyStateWrap);
+}
+
+void ProjectStatisticsPage::buildBentoGrid(QWidget *host) {
+  const auto &t = PaleoTheme::tokens();
+  auto *hostLay = qobject_cast<QVBoxLayout *>(host->layout());
+
+  // Row 1: 4 列图标 KPI 仪表卡
+  m_metrics = new QGridLayout;
+  m_metrics->setHorizontalSpacing(t.spacingMd);
+  m_metrics->setVerticalSpacing(t.spacingMd);
+  hostLay->addLayout(m_metrics);
+
+  // Row 2: 视觉焦点行 — 井位地图 (62%) + 成果完备度环形仪 (38%)
+  m_focusRowGrid = new QGridLayout;
+  m_focusRowGrid->setHorizontalSpacing(t.spacingMd);
+  m_focusRowGrid->setVerticalSpacing(t.spacingMd);
+  buildSurveyMapCard(host);
+  buildCompletionCard(host);
+  hostLay->addLayout(m_focusRowGrid);
+
+  // Row 3: 地质核心矩阵行 — 层位热力矩阵 (62%) + 右侧健康与布局预设 (38%)
+  m_matrixRowGrid = new QGridLayout;
+  m_matrixRowGrid->setHorizontalSpacing(t.spacingMd);
+  m_matrixRowGrid->setVerticalSpacing(t.spacingMd);
+  buildHorizonMatrixCard(host);
+
+  m_row3RightColumn = new QWidget(host);
+  auto *r3Lay = new QVBoxLayout(m_row3RightColumn);
+  r3Lay->setContentsMargins(0, 0, 0, 0);
+  r3Lay->setSpacing(t.spacingMd);
+  buildHealthCard(m_row3RightColumn);
+  buildWorkspaceCard(m_row3RightColumn);
+  r3Lay->addWidget(m_healthCard);
+  r3Lay->addWidget(m_workspaceCard, 1);
+  hostLay->addLayout(m_matrixRowGrid);
+
+  // Row 4: 均衡收底行 — 资产水平柱状图 (55%) + 右侧近期资料与快捷入口 (45%)
+  m_bottomRowGrid = new QGridLayout;
+  m_bottomRowGrid->setHorizontalSpacing(t.spacingMd);
+  m_bottomRowGrid->setVerticalSpacing(t.spacingMd);
+  buildAssetsCard(host);
+
+  m_row4RightColumn = new QWidget(host);
+  auto *r4Lay = new QVBoxLayout(m_row4RightColumn);
+  r4Lay->setContentsMargins(0, 0, 0, 0);
+  r4Lay->setSpacing(t.spacingMd);
+  buildRecentAssetsCard(m_row4RightColumn);
+  buildQuickActionsCard(m_row4RightColumn);
+  r4Lay->addWidget(m_recentAssetsCard);
+  r4Lay->addWidget(m_quickActionsCard);
+  hostLay->addLayout(m_bottomRowGrid);
+}
+
+void ProjectStatisticsPage::buildSurveyMapCard(QWidget *parent) {
+  const auto &t = PaleoTheme::tokens();
+  m_mapCard = makeBentoCard(parent, QStringLiteral("dashboardSurveyMapCard"));
+  auto *lay = makeCardLayout(m_mapCard);
+
+  m_mapWellsSummary = PaleoTheme::capsuleLabel(tr("井位 —"), PaleoTheme::CapsuleKind::Neutral, m_mapCard);
+  lay->addLayout(makeCardHeader(m_mapCard, DashboardIconKind::Map, t.primary,
+                                tr("工区井位空间速览"), m_mapWellsSummary));
+
+  m_mapCanvasSlot = new QVBoxLayout;
+  m_mapCanvasSlot->setContentsMargins(0, 0, 0, 0);
+  m_mapCanvasSlot->setSpacing(0);
+  lay->addLayout(m_mapCanvasSlot, 1);
+
+  m_mapEnvelopeLabel = plainLabel(tr("井位包络 —"), m_mapCard, true);
+  m_mapEnvelopeLabel->setObjectName(QStringLiteral("dashboardEnvelope"));
+  lay->addWidget(m_mapEnvelopeLabel);
+}
+
+void ProjectStatisticsPage::ensureSurveyMapCanvas() {
+  if (m_mapCanvas || !m_mapCanvasSlot || !m_mapCard) return;
+  QFont labelFont = PaleoTheme::bodyFont(PaleoTheme::tokens().bodyPt);
+  labelFont.setWeight(QFont::Medium);
+  auto *canvas = DashboardSurveyMap::create(
+      m_mapCard, {PaleoTheme::kColorPrimary, labelFont, double(PaleoTheme::tokens().bodyPt),
+                  tr("工区井位")});
+  canvas->setObjectName(QStringLiteral("dashboardSurveyMapCanvas"));
+  canvas->setMinimumHeight(268);
+  canvas->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+  m_mapCanvas = canvas;
+  m_decorations = PaleoDecorationManager::forCanvasWidget(canvas, canvas);
+  if (m_decorations) {
+    m_decorations->setObjectName(QStringLiteral("dashboardSurveyDecor"));
+    m_decorations->setScaleBarEnabled(true);
+    m_decorations->setNorthArrowEnabled(true);
+  }
+  m_mapCanvasSlot->addWidget(canvas, 1);
+  refreshSurveyMap();
 }
 
 void ProjectStatisticsPage::setHostContext(WorkspaceDashboardHostContext host) {
@@ -351,10 +454,11 @@ void ProjectStatisticsPage::refresh() {
   updateHeroSection();
   updateEmptyStateVisibility();
   rebuildMetricCards();
-  updateCoverageAndHorizons();
+  updateCompletionAndHorizons();
   rebuildAssetsSection();
   rebuildHealthSection();
   rebuildWorkspaceSection();
+  updateButtonIcons();
 
   m_columns = 0;
   m_horizonColumns = 0;
@@ -388,18 +492,18 @@ void ProjectStatisticsPage::updateHeroSection() {
 
   QStringList metaParts;
   if (p.projectOpen) {
-    if (!p.projectPath.isEmpty()) metaParts << p.projectPath;
-    if (!p.crsDisplay.isEmpty()) metaParts << tr("坐标系：%1").arg(p.crsDisplay);
-    if (!p.activeHorizon.isEmpty()) metaParts << tr("活跃层位：%1").arg(p.activeHorizon);
+    if (!p.crsDisplay.isEmpty()) metaParts << tr("坐标系 %1").arg(p.crsDisplay);
+    if (!p.activeHorizon.isEmpty()) metaParts << tr("活跃层位 %1").arg(p.activeHorizon);
     if (m_snapshot.views.openViewCount > 0) {
-      QString viewPart = tr("已开视图 %1").arg(m_snapshot.views.openViewCount);
+      QString viewPart = tr("视图 %1").arg(m_snapshot.views.openViewCount);
       if (!m_snapshot.views.activeViewTitle.isEmpty()) {
-        viewPart += tr("（当前：%1）").arg(m_snapshot.views.activeViewTitle);
+        viewPart += tr("（%1）").arg(m_snapshot.views.activeViewTitle);
       }
       metaParts << viewPart;
     }
+    if (!p.projectPath.isEmpty()) metaParts << p.projectPath;
   } else {
-    metaParts << tr("请打开或新建工区工程以查看实时统计、健康状态与快捷工作流");
+    metaParts << tr("打开或新建工区工程后，此处将实时展示工区空间分布与分析进度");
   }
   m_projectMeta->setText(metaParts.join(QStringLiteral("  ·  ")));
 
@@ -421,6 +525,7 @@ void ProjectStatisticsPage::updateHeroSection() {
 
 void ProjectStatisticsPage::updateEmptyStateVisibility() {
   const bool open = m_snapshot.project.projectOpen;
+  if (m_emptyStateWrap) m_emptyStateWrap->setVisible(!open);
   if (m_emptyStateCard) m_emptyStateCard->setVisible(!open);
   if (m_dashboardContentHost) m_dashboardContentHost->setVisible(open);
   if (m_onboardingBanner) {
@@ -434,9 +539,40 @@ void ProjectStatisticsPage::updateEmptyStateVisibility() {
   if (auto *newBtn = findChild<QPushButton *>(QStringLiteral("dashboardEmptyNewProject"))) {
     newBtn->setEnabled(bool(m_host.onNewProject));
   }
+  if (auto *impBtn = findChild<QPushButton *>(QStringLiteral("dashboardEmptyImportData"))) {
+    impBtn->setEnabled(bool(m_host.onImportData));
+  }
   if (auto *onbBtn = findChild<QPushButton *>(QStringLiteral("dashboardOnboardingImport"))) {
     onbBtn->setEnabled(bool(m_host.onImportData) && !m_snapshot.project.readOnly);
   }
+}
+
+void ProjectStatisticsPage::updateButtonIcons() {
+  const auto &t = PaleoTheme::tokens();
+  const auto setBtnIcon = [&](const QString &name, DashboardIconKind kind, const QColor &col) {
+    if (auto *b = findChild<QPushButton *>(name)) {
+      b->setIcon(dashboardIcon(kind, 15, col));
+      b->setIconSize(QSize(15, 15));
+    }
+  };
+  setBtnIcon(QStringLiteral("dashboardRefreshButton"), DashboardIconKind::Refresh, t.text);
+  setBtnIcon(QStringLiteral("dashboardHeroImport"), DashboardIconKind::Import, t.text);
+  setBtnIcon(QStringLiteral("dashboardHeroMainMap"), DashboardIconKind::Map, t.text);
+  setBtnIcon(QStringLiteral("dashboardOpenMap"), DashboardIconKind::PaleoMap, t.onPrimary);
+  setBtnIcon(QStringLiteral("dashboardEmptyOpenProject"), DashboardIconKind::OpenProject, t.onPrimary);
+  setBtnIcon(QStringLiteral("dashboardEmptyNewProject"), DashboardIconKind::NewProject, t.text);
+  setBtnIcon(QStringLiteral("dashboardEmptyImportData"), DashboardIconKind::Import, t.text);
+  setBtnIcon(QStringLiteral("dashboardOnboardingImport"), DashboardIconKind::Import, t.onPrimary);
+  setBtnIcon(QStringLiteral("dashboardHealthCheckBtn"), DashboardIconKind::Checklist, t.text);
+  setBtnIcon(QStringLiteral("dashboardErrorHistoryBtn"), DashboardIconKind::History, t.text);
+  setBtnIcon(QStringLiteral("dashboardResetLayoutBtn"), DashboardIconKind::Reset, t.textMuted);
+
+  setBtnIcon(QStringLiteral("dashboardQuickImport"), DashboardIconKind::Import, t.primary);
+  setBtnIcon(QStringLiteral("dashboardQuickMainMap"), DashboardIconKind::Map, PaleoTheme::dashboardSeriesColor(1));
+  setBtnIcon(QStringLiteral("dashboardQuickSurveyMap"), DashboardIconKind::PaleoMap, PaleoTheme::dashboardSeriesColor(3));
+  setBtnIcon(QStringLiteral("dashboardQuickDataGraph"), DashboardIconKind::DataGraph, PaleoTheme::dashboardSeriesColor(2));
+  setBtnIcon(QStringLiteral("dashboardQuickOpenProject"), DashboardIconKind::OpenProject, PaleoTheme::dashboardSeriesColor(4));
+  setBtnIcon(QStringLiteral("dashboardQuickNewProject"), DashboardIconKind::NewProject, t.primary);
 }
 
 void ProjectStatisticsPage::requestAreaRanges() {
@@ -505,69 +641,28 @@ void ProjectStatisticsPage::showEvent(QShowEvent *event) {
     refresh();
   }
   if (!m_mapCanvas) {
-    buildSurveyMapCard();
+    ensureSurveyMapCanvas();
   } else {
     refreshSurveyMap();
   }
 }
 
-void ProjectStatisticsPage::buildSurveyMapCard() {
-  if (m_mapCanvas || !m_leftLayout || !m_leftColumn) return;
-  auto *mapCard = makeCard(m_leftColumn, QStringLiteral("dashboardSurveyMapCard"));
-  auto *mapLay = makeCardLayout(mapCard);
-
-  auto *header = new QHBoxLayout;
-  auto *mapTitle = plainLabel(tr("工区井位速览"), mapCard);
-  PaleoTheme::styleDashboardTitle(mapTitle, false);
-  header->addWidget(mapTitle);
-  header->addStretch();
-  m_mapWellsSummary = plainLabel(QString(), mapCard, true);
-  header->addWidget(m_mapWellsSummary);
-  mapLay->addLayout(header);
-
-  QFont labelFont = PaleoTheme::bodyFont(PaleoTheme::tokens().bodyPt);
-  labelFont.setWeight(QFont::Medium);
-  auto *canvasWidget = DashboardSurveyMap::create(
-      mapCard, {PaleoTheme::kColorPrimary, labelFont, double(PaleoTheme::tokens().bodyPt),
-                tr("工区井位")});
-  m_mapCanvas = canvasWidget;
-  canvasWidget->setObjectName(QStringLiteral("dashboardSurveyMapCanvas"));
-  m_mapCanvas->setMinimumHeight(210);
-  mapLay->addWidget(m_mapCanvas);
-
-  m_decorations = PaleoDecorationManager::forCanvasWidget(canvasWidget, canvasWidget);
-  m_decorations->setObjectName(QStringLiteral("dashboardSurveyDecor"));
-  m_decorations->setScaleBarEnabled(true);
-  m_decorations->setNorthArrowEnabled(true);
-
-  auto *footer = new QHBoxLayout;
-  auto *legend = new QLabel(
-      tr("<span style=\"color:%1\">●</span>&nbsp;井位（滚轮缩放 / 拖拽漫游）")
-          .arg(qssHex(PaleoTheme::kColorPrimary)),
-      mapCard);
-  legend->setTextFormat(Qt::RichText);
-  legend->setWordWrap(true);
-  legend->setMinimumWidth(0);
-  PaleoTheme::styleMutedCaption(legend);
-  footer->addWidget(legend, 1);
-
-  m_mapEnvelopeLabel = plainLabel(QString(), mapCard, true);
-  m_mapEnvelopeLabel->setObjectName(QStringLiteral("dashboardEnvelope"));
-  footer->addWidget(m_mapEnvelopeLabel);
-  mapLay->addLayout(footer);
-
-  m_leftLayout->insertWidget(0, mapCard);
-  refreshSurveyMap();
+void ProjectStatisticsPage::changeEvent(QEvent *event) {
+  QWidget::changeEvent(event);
+  if (event->type() == QEvent::ApplicationPaletteChange ||
+      event->type() == QEvent::PaletteChange) {
+    updateButtonIcons();
+    update();
+  }
 }
 
 void ProjectStatisticsPage::arrangeCards() {
-  if (!m_scroll || !m_metrics || !m_horizons || !m_mainGrid) return;
   const int width = m_scroll->viewport()->width();
+  if (width <= 0) return;
 
-  // 头部宽窄屏自适应：窄屏将操作栏折到标题下方，避免 420px 下挤压溢出
-  const bool stackHero = width < 720;
-  if (m_heroGrid && m_heroInfoWidget && m_heroActionsWidget &&
-      (stackHero != m_heroStacked || m_heroGrid->count() == 0)) {
+  // Hero 顶栏响应式：窄屏自动折行
+  const bool stackHero = width < 820;
+  if (stackHero != m_heroStacked && m_heroGrid && m_heroInfoWidget && m_heroActionsWidget) {
     m_heroStacked = stackHero;
     m_heroGrid->removeWidget(m_heroInfoWidget);
     m_heroGrid->removeWidget(m_heroActionsWidget);
@@ -578,35 +673,41 @@ void ProjectStatisticsPage::arrangeCards() {
       m_heroGrid->setColumnStretch(1, 0);
     } else {
       m_heroGrid->addWidget(m_heroInfoWidget, 0, 0);
-      m_heroGrid->addWidget(m_heroActionsWidget, 0, 1, Qt::AlignRight | Qt::AlignTop);
+      m_heroGrid->addWidget(m_heroActionsWidget, 0, 1, Qt::AlignRight | Qt::AlignVCenter);
       m_heroGrid->setColumnStretch(0, 1);
       m_heroGrid->setColumnStretch(1, 0);
     }
   }
 
-  // 主体 2 栏（>=920px）或 1 栏（<920px）
-  const int mainCols = width >= 920 ? 2 : 1;
-  if (mainCols != m_mainColumns && m_leftColumn && m_rightColumn) {
-    m_mainColumns = mainCols;
-    m_mainGrid->removeWidget(m_leftColumn);
-    m_mainGrid->removeWidget(m_rightColumn);
-    if (mainCols == 2) {
-      m_mainGrid->addWidget(m_leftColumn, 0, 0, Qt::AlignTop);
-      m_mainGrid->addWidget(m_rightColumn, 0, 1, Qt::AlignTop);
-      m_mainGrid->setColumnStretch(0, 13);
-      m_mainGrid->setColumnStretch(1, 7);
-    } else {
-      m_mainGrid->addWidget(m_leftColumn, 0, 0, Qt::AlignTop);
-      m_mainGrid->addWidget(m_rightColumn, 1, 0, Qt::AlignTop);
-      m_mainGrid->setColumnStretch(0, 1);
-      m_mainGrid->setColumnStretch(1, 0);
-    }
+  // Bento 双栏行响应式（>=920px 2 列，<920px 1 列）
+  const int bentoCols = width >= 920 ? 2 : 1;
+  if (bentoCols != m_bentoColumns) {
+    m_bentoColumns = bentoCols;
+    const auto relayoutRow = [bentoCols](QGridLayout *grid, QWidget *left, QWidget *right,
+                                         int leftStretch, int rightStretch) {
+      if (!grid || !left || !right) return;
+      grid->removeWidget(left);
+      grid->removeWidget(right);
+      if (bentoCols == 2) {
+        grid->addWidget(left, 0, 0);
+        grid->addWidget(right, 0, 1);
+        grid->setColumnStretch(0, leftStretch);
+        grid->setColumnStretch(1, rightStretch);
+      } else {
+        grid->addWidget(left, 0, 0);
+        grid->addWidget(right, 1, 0);
+        grid->setColumnStretch(0, 1);
+        grid->setColumnStretch(1, 0);
+      }
+    };
+    relayoutRow(m_focusRowGrid, m_mapCard, m_completionCard, 62, 38);
+    relayoutRow(m_matrixRowGrid, m_horizonMatrixCard, m_row3RightColumn, 62, 38);
+    relayoutRow(m_bottomRowGrid, m_assetsCard, m_row4RightColumn, 55, 45);
   }
 
-  // KPI 与层位卡列数
+  // KPI 与层位矩阵列数（保留 >=1220 2 列 / 1040-1219 1 列契约）
   const int columns = width >= 1040 ? 4 : width >= 560 ? 2 : 1;
-  // 分层位列数另有 920/1220 阈值，必须一并比较，否则跨越阈值时停留在旧列数。
-  const int horizonCols = mainCols == 2 ? (width >= 1220 ? 2 : 1) : qMin(columns, 2);
+  const int horizonCols = bentoCols == 2 ? (width >= 1220 ? 2 : 1) : qMin(columns, 2);
   if (columns == m_columns && horizonCols == m_horizonColumns) return;
   m_columns = columns;
   m_horizonColumns = horizonCols;

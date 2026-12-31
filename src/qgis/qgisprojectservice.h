@@ -113,6 +113,9 @@ class PALEO_DATA_GIS_EXPORT QgisProjectService : public QObject
     // otherwise be indistinguishable from a legitimately empty manifest and
     // silently drop every declaration on write.
     void setDeclarationProvider(const std::function<bool(QVector<LayerDeclaration> *, QString *)> &provider);
+    QString readProjectEntry(const QString &scope, const QString &key) const;
+    void writeProjectEntry(const QString &scope, const QString &key, const QString &value);
+    void removeProjectEntry(const QString &scope, const QString &key);
 
   signals:
     // 即将替换/关闭当前工程（只在已有工程时发）：面板清工程作用域状态、

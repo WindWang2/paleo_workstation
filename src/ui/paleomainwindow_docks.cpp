@@ -894,8 +894,7 @@ int PaleoMainWindow::restoreViewSession(quint64 openedSession)
   const int n = m_impl->m_workspaceDocuments->restoreSession(session, {}, [this, openedSession] {
     return !m_impl->m_projectSvc || m_impl->m_projectSvc->sessionId() != openedSession || m_impl->m_projectSvc->isOpening();
   });
-  const QString projDl = m_impl->m_projectSvc->project()
-      ? m_impl->m_projectSvc->project()->readEntry(QStringLiteral("paleo"), QStringLiteral("workspaceDockLayoutV2")) : QString();
+  const QString projDl = m_impl->m_projectSvc->readProjectEntry(QStringLiteral("paleo"), QStringLiteral("workspaceDockLayoutV2"));
   m_impl->m_workspaceDocuments->restoreDockLayoutWithFallback(candidateDockLayouts(s, path, projDl));
   return n;
 }

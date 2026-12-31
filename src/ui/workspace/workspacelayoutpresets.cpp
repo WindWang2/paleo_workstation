@@ -40,7 +40,7 @@ bool isInterpretationView(const QString &viewId, QWidget *content)
     if (vt == QLatin1String(ViewTypeIds::kSeismicSection) ||
         vt == QLatin1String(ViewTypeIds::kSeismic3D) ||
         vt == QLatin1String(ViewTypeIds::kWellComposite) ||
-        vt == QLatin1String(ViewTypeIds::kWellCorrelation) ||
+        vt == QLatin1String(ViewTypeIds::kWellSection) ||
         vt == QLatin1String(ViewTypeIds::kStratigraphyCorr)) {
       return true;
     }
@@ -58,7 +58,7 @@ bool isDataTableView(const QString &viewId, QWidget *content)
     return false;
   if (auto *pv = dynamic_cast<IPaleoView *>(content)) {
     const QString vt = pv->viewTypeId();
-    if (vt == QLatin1String(ViewTypeIds::kDataTable)) return true;
+    if (vt == QLatin1String(ViewTypeIds::kTable)) return true;
   }
   const QString low = viewId.toLower();
   return low.contains(QLatin1String("table")) || low.contains(QLatin1String("attr")) ||
@@ -105,7 +105,7 @@ void applyLayoutTreeSplits(paleo::docking::DockHost *host,
       host->hasView(anchorA) && host->hasView(anchorB)) {
     const auto side = node.orientation == Qt::Horizontal ? paleo::docking::DockSide::Right
                                                          : paleo::docking::DockSide::Bottom;
-    host->splitView(anchorB, side, anchorA);
+    host->splitView(anchorB, anchorA, side);
   }
   if (node.first) applyLayoutTreeSplits(host, *node.first, leafToDoc);
   if (node.second) applyLayoutTreeSplits(host, *node.second, leafToDoc);

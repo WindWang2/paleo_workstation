@@ -566,7 +566,7 @@ bool WorkspaceDockDocuments::restoreDockLayout(const QByteArray &state)
         if (!m_dockHost->hasView(composeId))
           ensureSurfaceInDockHost(QStringLiteral("compose"), sit->pageId, sit->title);
         else if (!m_dockHost->viewState(composeId).visible)
-          m_dockHost->setViewVisible(composeId, true);
+          m_dockHost->activateView(composeId);
       }
       const QString hostFocus = m_dockHost->focusedViewId();
       if (!preferredFocus.isEmpty() && m_dockHost->hasView(preferredFocus)) {
@@ -615,7 +615,7 @@ bool WorkspaceDockDocuments::restoreDockLayout(const QByteArray &state)
                                    : m_dockHost->viewIds().value(0);
         for (const QString &id : std::as_const(splitIds)) {
           if (m_dockHost->hasView(id) && id != anchor)
-            m_dockHost->splitView(id, paleo::docking::DockSide::Right, anchor);
+            m_dockHost->splitView(id, anchor, paleo::docking::DockSide::Right);
         }
         for (const QString &id : std::as_const(floatingIds)) {
           if (m_dockHost->hasView(id)) m_dockHost->floatView(id);

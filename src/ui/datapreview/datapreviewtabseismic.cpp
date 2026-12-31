@@ -561,10 +561,10 @@ QWidget *DataPreviewTabs::buildSeismicContent(
     bindTranscodeTaskUi(transcodeProgress, btnCancelTranscode, task, activeTasks, boundTask);
   };
 
-  connect(btnTranscode, &QToolButton::clicked, host, [this, abs, workspace, sharedChunk, panel3d, btnTranscode, bindTranscodeTask, refreshBackendStatus]() {
+  connect(btnTranscode, &QToolButton::clicked, host, [this, host, abs, workspace, sharedChunk, panel3d, btnTranscode, bindTranscodeTask, refreshBackendStatus]() {
+    if (auto *m = qobject_cast<QMenu *>(btnTranscode->window())) m->close();
     auto *svc = (m_doc ? m_doc->seismicTaskService() : nullptr);
-    if (!svc)
-      return;
+    if (!svc) return;
     // D1.2：点击时重新探测——续跑/新建/重建三种话术
     const seismic::SeismicWorkspaceProbe wp = svc->probeWorkspace(workspace.chunkBase);
     QString questionText;
@@ -578,9 +578,9 @@ QWidget *DataPreviewTabs::buildSeismicContent(
       questionText = tr("将 %1 转码为 .sf3c 分片工作区（体积与源文件同量级）。\n"
                         "过程可取消并续跑；完成后切片与任意剖面走随机访问后端。")
                          .arg(QFileInfo(abs).fileName());
-    if (!PaleoNotify::ask(btnTranscode, tr("转码地震工作区"), questionText))
+    if (!PaleoNotify::ask(host, tr("转码地震工作区"), questionText))
       return;
-    if (!workspace.prepareOutput()) { PaleoNotify::warning(btnTranscode, tr("地震转码"), tr("无法创建工程工作区")); return; }
+    if (!workspace.prepareOutput()) { PaleoNotify::warning(host, tr("地震转码"), tr("无法创建工程工作区")); return; }
     btnTranscode->setEnabled(false);
     btnTranscode->setText(tr("转码中…（可取消）"));
     const QPointer<QToolButton> guard(btnTranscode);
@@ -623,11 +623,11 @@ QWidget *DataPreviewTabs::buildSeismicContent(
   });
 
   connect(btnPagedTranscode, &QToolButton::clicked, host,
-          [this, abs, workspace, pagedPathForButtons, btnPagedTranscode, bindTranscodeTask, refreshBackendStatus,
+          [this, host, abs, workspace, pagedPathForButtons, btnPagedTranscode, bindTranscodeTask, refreshBackendStatus,
            sharedPaged, panel3d, sharedVol]() {
+    if (auto *m = qobject_cast<QMenu *>(btnPagedTranscode->window())) m->close();
     auto *svc = (m_doc ? m_doc->seismicTaskService() : nullptr);
-    if (!svc)
-      return;
+    if (!svc) return;
     // D1.2：点击时重新探测（.partial 半成品 → 续跑话术）
     const seismic::SeismicWorkspaceProbe pp = svc->probePagedWorkspace(pagedPathForButtons);
     QString pagedQuestion;
@@ -639,9 +639,9 @@ QWidget *DataPreviewTabs::buildSeismicContent(
                          "（含瓦片渐进时间片与渐进 LOD；体积与源文件同量级）。\n"
                          "过程可取消并续跑。")
                           .arg(QFileInfo(abs).fileName());
-    if (!PaleoNotify::ask(btnPagedTranscode, tr("转码分页工作区"), pagedQuestion))
+    if (!PaleoNotify::ask(host, tr("转码分页工作区"), pagedQuestion))
       return;
-    if (!workspace.prepareOutput()) { PaleoNotify::warning(btnPagedTranscode, tr("地震转码"), tr("无法创建工程工作区")); return; }
+    if (!workspace.prepareOutput()) { PaleoNotify::warning(host, tr("地震转码"), tr("无法创建工程工作区")); return; }
     btnPagedTranscode->setEnabled(false);
     btnPagedTranscode->setText(tr("转码中…（可取消）"));
     const QPointer<QToolButton> guard(btnPagedTranscode);

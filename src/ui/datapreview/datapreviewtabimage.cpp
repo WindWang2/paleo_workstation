@@ -185,8 +185,16 @@ QWidget *DataPreviewTabs::buildImageReferenceContent(
   titleLbl->setObjectName(QStringLiteral("imageRefTitleLabel"));
   PaleoTheme::styleMutedCaption(titleLbl);
   titleLbl->setMinimumWidth(0);
+  titleLbl->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  titleLbl->setToolTip(dimText);
   barLay->addWidget(titleLbl, 1);
-  barLay->addWidget(warnLabel(tr("未配准，不加入地图"), topBar)); // §4
+  auto *warn = warnLabel(tr("未配准，不加入地图"), topBar); // §4
+  // 32px 固定高顶栏内不折行，窄窗格下省略显示，全文经 tooltip 可读。
+  warn->setWordWrap(false);
+  warn->setMinimumWidth(0);
+  warn->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+  warn->setToolTip(warn->text());
+  barLay->addWidget(warn);
   auto *regGuideBtn = new QPushButton(tr("去配准…"), topBar);
   regGuideBtn->setObjectName(QStringLiteral("goRegisterGuideBtn"));
   regGuideBtn->setToolTip(tr("把这张平面相图配准到工程测网"));

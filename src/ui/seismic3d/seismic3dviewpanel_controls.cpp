@@ -350,7 +350,7 @@ void Seismic3DViewPanel::buildDisplayBar() {
     wa->setDefaultWidget(displayBar_);
     toolsMenu->addAction(wa);
 
-    btnToolsMenu_ = createToolBtn(tr("工具 ▾"), tr("显示参数、传递函数、体渲染、斜剖面/栅栏、扫掠动画与视角书签"));
+    btnToolsMenu_ = createToolBtn(tr("工具"), tr("显示参数、传递函数、体渲染、斜剖面/栅栏、扫掠动画与视角书签"));
     btnToolsMenu_->setObjectName(QStringLiteral("btn3dToolsMenu"));
     btnToolsMenu_->setPopupMode(QToolButton::InstantPopup);
     btnToolsMenu_->setMenu(toolsMenu);

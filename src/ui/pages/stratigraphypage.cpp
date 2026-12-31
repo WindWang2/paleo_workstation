@@ -148,13 +148,29 @@ connect(m_section,&StratigraphySectionView::loadWellsRequested,this,[this]{cmdPr
   editor->setParent(bodySplit);
   editor->setMinimumWidth(190);
   bodySplit->addWidget(editor);
-  connect(toggleEditorBtn,&QToolButton::toggled,editor,&QWidget::setVisible);
+  connect(toggleEditorBtn,&QToolButton::toggled,editor,[bodySplit,editor](bool on){
+   editor->setVisible(on);
+   auto sizes=bodySplit->sizes();
+   if(on&&sizes.size()==3&&sizes[2]==0){sizes[2]=210;bodySplit->setSizes(sizes);}
+  });
  }
- connect(toggleWellsBtn,&QToolButton::toggled,wellPanel,&QWidget::setVisible);
+ connect(toggleWellsBtn,&QToolButton::toggled,wellPanel,[bodySplit,wellPanel](bool on){
+  wellPanel->setVisible(on);
+  // 若左栏曾被拖拽折叠到 0 宽，按钮重新勾选时恢复一个可用宽度。
+  auto sizes=bodySplit->sizes();
+  if(on&&sizes.size()==3&&sizes[0]==0){sizes[0]=180;bodySplit->setSizes(sizes);}
+ });
  bodySplit->setStretchFactor(0,0);
  bodySplit->setStretchFactor(1,1);
  bodySplit->setStretchFactor(2,0);
  bodySplit->setSizes({180,760,210});
+ // 拖拽 QSplitter 折叠/展开侧栏时，同步顶栏「井列表」「属性栏」按钮的勾选态。
+ connect(bodySplit,&QSplitter::splitterMoved,this,[bodySplit,toggleWellsBtn,toggleEditorBtn](int,int){
+  const auto sizes=bodySplit->sizes();
+  if(sizes.size()<3) return;
+  {const QSignalBlocker b(toggleWellsBtn);toggleWellsBtn->setChecked(sizes[0]>0&&!bodySplit->widget(0)->isHidden());}
+  {const QSignalBlocker b(toggleEditorBtn);toggleEditorBtn->setChecked(sizes[2]>0&&!bodySplit->widget(2)->isHidden());}
+ });
  body->addWidget(bodySplit,1);
  layout->addLayout(body,1);
  connect(workflow,&StratigraphyWorkflow::documentReplaced,this,[this]{m_reloadPreview=true;clearSelection();const auto view=QJsonDocument::fromJson(QByteArray::fromStdString(m_workflow->document().viewStateJson)).object();m_flatten->setCurrentIndex(std::max(0,m_flatten->findData(view["flatten"].toString())));m_scope->setCurrentIndex(std::max(0,m_scope->findData(view["segmentScope"].toString())));});

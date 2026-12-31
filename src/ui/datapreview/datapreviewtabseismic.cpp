@@ -146,7 +146,7 @@ TimeSliceSettingsPopup makeTimeSliceSettingsPopup(QWidget *timeBar)
   const auto &theme = PaleoTheme::tokens();
   out.button = new QToolButton(timeBar);
   out.button->setObjectName(QStringLiteral("btnTimeSliceSettings"));
-  out.button->setText(QObject::tr("设置 ▾"));
+  out.button->setText(QObject::tr("设置"));
   out.button->setToolTip(QObject::tr("预览分辨率、读取线程数、工作区转码与后端状态"));
   out.button->setPopupMode(QToolButton::InstantPopup);
 

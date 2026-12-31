@@ -14,6 +14,8 @@
 #include "ui/common/layouthelpers.h"
 #include <QDoubleSpinBox>
 #include <QFormLayout>
+#include <QGridLayout>
+#include <QScrollArea>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -196,8 +198,18 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
   if (m_colorHex.isEmpty()) m_colorHex = tok.error.name();
 
   auto *root = contentLayout();
-  auto *form = new QFormLayout();
-  paleo::ui::configureFormLayout(form, true);
+  setMaximumHeight(640);
+  resize(580, 520);
+  auto *scroll = new QScrollArea(this);
+  scroll->setWidgetResizable(true);
+  scroll->setFrameShape(QFrame::NoFrame);
+  auto *formHost = new QWidget(scroll);
+  auto *grid = new QGridLayout(formHost);
+  grid->setContentsMargins(0, 0, tok.spacingSm, 0);
+  grid->setHorizontalSpacing(tok.spacingMd);
+  grid->setVerticalSpacing(tok.spacingSm);
+  grid->setColumnStretch(1, 1);
+  grid->setColumnStretch(3, 1);
 
   m_editName = new QLineEdit(initial.name, this);
   m_editName->setPlaceholderText(tr("例如：F1 断层断点 / 亮点 A"));
@@ -265,6 +277,7 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
 
   m_editNote = new QPlainTextEdit(this);
   m_editNote->setPlainText(initial.note);
+  m_editNote->setFixedHeight(68);
 
   m_chkVisible = new QCheckBox(tr("在剖面与平面图同步显示该点位"), this);
   m_chkVisible->setChecked(initial.visible);
@@ -279,14 +292,18 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
     }
   });
 
-  form->addRow(tr("点位名称*"), m_editName);
-  form->addRow(tr("点位类别"), m_cboCategory);
-  form->addRow(tr("剖面位置比例 (0-1)"), m_spinTraceFrac);
-  form->addRow(tr("双程走时 TWT"), m_spinTwtMs);
-  form->addRow(tr("估算深度"), m_spinDepthM);
-  form->addRow(tr("平面坐标 X"), m_spinMapX);
-  form->addRow(tr("平面坐标 Y"), m_spinMapY);
-  form->addRow(tr("所属地层"), m_cboStratum);
+  auto addPair = [grid, formHost](int row, const QString &l1, QWidget *w1, const QString &l2, QWidget *w2) {
+    grid->addWidget(new QLabel(l1, formHost), row, 0);
+    grid->addWidget(w1, row, 1);
+    if (w2) {
+      grid->addWidget(new QLabel(l2, formHost), row, 2);
+      grid->addWidget(w2, row, 3);
+    }
+  };
+  addPair(0, tr("点位名称*"), m_editName, tr("点位类别"), m_cboCategory);
+  addPair(1, tr("剖面位置比例 (0-1)"), m_spinTraceFrac, tr("双程走时 TWT"), m_spinTwtMs);
+  addPair(2, tr("估算深度"), m_spinDepthM, tr("所属地层"), m_cboStratum);
+  addPair(3, tr("平面坐标 X"), m_spinMapX, tr("平面坐标 Y"), m_spinMapY);
 
   m_lblStratStatus = new QLabel(this);
   // 手动指定格架单元：下拉列出格架叶子单元（显示 unitPath）。
@@ -326,16 +343,14 @@ SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMar
       status = initial.strat.stale ? tr("手动 · 待复核") : tr("手动");
     m_lblStratStatus->setText(status);
   }
-  form->addRow(tr("格架绑定状态"), m_lblStratStatus);
-  form->addRow(tr("格架单元"), m_cboStratUnit);
-  form->addRow(tr("上界面"), m_editStratTop);
-  form->addRow(tr("下界面"), m_editStratBottom);
-  form->addRow(tr("相对位置 (0顶-1底)"), m_spinStratRel);
-
+  addPair(4, tr("格架绑定状态"), m_lblStratStatus, tr("格架单元"), m_cboStratUnit);
+  addPair(5, tr("上界面"), m_editStratTop, tr("下界面"), m_editStratBottom);
   paleo::ui::compactButton(m_btnColor);
-  form->addRow(tr("标注颜色"), m_btnColor);
-  form->addRow(tr("地质备注"), m_editNote);
-  root->addLayout(form);
+  addPair(6, tr("相对位置 (0顶-1底)"), m_spinStratRel, tr("标注颜色"), m_btnColor);
+  grid->addWidget(new QLabel(tr("地质备注"), formHost), 7, 0, Qt::AlignTop);
+  grid->addWidget(m_editNote, 7, 1, 1, 3);
+  scroll->setWidget(formHost);
+  root->addWidget(scroll, 1);
 
   addFooterLeadingWidget(m_chkVisible);
   setAcceptButton(tr("保存"));

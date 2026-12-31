@@ -9,6 +9,7 @@
 #include "../../src/ui/edittools/undogrouprouter.h"
 #include "../../src/ui/paleotheme.h"
 #include "../../src/ui/workspacedockdocuments.h"
+#include "../../src/ui/workspace/openviewspanel.h"
 
 #include <QApplication>
 #include <QLabel>
@@ -20,6 +21,7 @@
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QToolBar>
+#include <QToolButton>
 #include <QUndoCommand>
 #include <QUndoStack>
 #include <QVBoxLayout>
@@ -910,6 +912,34 @@ private slots:
     QCOMPARE(f.docs->currentDocumentId(), QStringLiteral("legacy:doc"));
     QVERIFY(f.docs->closeDocument(QStringLiteral("legacy:doc"), true));
     QVERIFY(!f.docs->isDocumentOpen(QStringLiteral("legacy:doc")));
+  }
+
+  void openViewsPanelRedocksFloatingSurfaceInNativeMode() {
+    QWidget root;
+    root.resize(960, 640);
+    auto *tabs = new QTabBar(&root);
+    auto *stack = new QStackedWidget(&root);
+    auto *dockHost = new DockHost(&root);
+    WorkspaceDockDocuments::Host hostCb;
+    hostCb.currentPage = [] { return QStringLiteral("compose"); };
+    hostCb.showPage = [](const QString &) {};
+    hostCb.showStartup = [] {};
+    WorkspaceDockDocuments docs(tabs, stack, hostCb);
+    docs.setDockHost(dockHost);
+    docs.setNativeDockMode(true);
+    docs.registerSurfaceWidget(QStringLiteral("compose"), new QLabel(QStringLiteral("Map")), QStringLiteral("地图"), false, true);
+    docs.registerSurfaceWidget(QStringLiteral("data"), new QLabel(QStringLiteral("Data")), QStringLiteral("数据"), true, true);
+    QVERIFY(docs.floatView(QStringLiteral("surface:data"), QRect(120, 120, 360, 260)));
+    QTest::qWait(30);
+    QVERIFY(dockHost->viewState(QStringLiteral("surface:data")).floating);
+
+    OpenViewsPanel panel(&docs, nullptr, &root);
+    auto *redockBtn = panel.findChild<QToolButton *>(QStringLiteral("openViewsRedockAllBtn"));
+    QVERIFY(redockBtn != nullptr);
+    QVERIFY(redockBtn->isEnabled());
+    redockBtn->click();
+    QTest::qWait(30);
+    QVERIFY(!dockHost->viewState(QStringLiteral("surface:data")).floating);
   }
 };
 

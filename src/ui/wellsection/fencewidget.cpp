@@ -249,6 +249,10 @@ WellSectionFenceWidget::WellSectionFenceWidget(const Params &params,
     barLay->addWidget(m_editBtn);
     barLay->addWidget(m_removeBtn);
     barLay->addStretch(1);
+    m_hint = new QLabel(bar);
+    m_hint->setObjectName(QStringLiteral("wellSectionFenceHint"));
+    PaleoTheme::styleMutedCaption(m_hint);
+    barLay->addWidget(m_hint);
 
     // ---- 主体：左列表 + 中 tabs + 右预览 ----
     m_list = new QListWidget(this);
@@ -264,10 +268,6 @@ WellSectionFenceWidget::WellSectionFenceWidget(const Params &params,
         return QStringLiteral("#wellSectionFencePreview { background: %1; }")
             .arg(PaleoTheme::tokens().surface.name());
     });
-    m_hint = new QLabel(this);
-    m_hint->setObjectName(QStringLiteral("wellSectionFenceHint"));
-    PaleoTheme::styleMutedCaption(m_hint);
-
     auto *body = new QHBoxLayout;
     body->setContentsMargins(0, 0, 0, 0);
     body->setSpacing(0);
@@ -280,7 +280,6 @@ WellSectionFenceWidget::WellSectionFenceWidget(const Params &params,
     lay->setSpacing(0);
     lay->addWidget(bar);
     lay->addLayout(body, 1);
-    lay->addWidget(m_hint);
 
     connect(autoBtn, &QToolButton::clicked, this,
             [this, autoSpin] { autoPlan(autoSpin->value()); });

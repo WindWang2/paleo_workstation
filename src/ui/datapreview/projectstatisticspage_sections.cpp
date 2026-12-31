@@ -1,6 +1,7 @@
 // 层：视图
 #include "projectstatisticspage.h"
 #include "../paleotheme.h"
+#include "ui/workspace/workspacelayoutpresets.h"
 
 #include <QFrame>
 #include <QGridLayout>
@@ -130,7 +131,11 @@ void clearLayout(QLayout *layout) {
       clearLayout(childLay);
       delete childLay;
     }
-    if (auto *w = item->widget()) delete w;
+    if (auto *w = item->widget()) {
+      w->hide();
+      w->setParent(nullptr);
+      w->deleteLater();
+    }
     delete item;
   }
 }
@@ -139,7 +144,11 @@ void clearLayout(QLayout *layout) {
 
 void ProjectStatisticsPage::rebuildMetricCards() {
   while (auto *item = m_metrics->takeAt(0)) delete item;
-  qDeleteAll(m_metricCards);
+  for (QWidget *card : m_metricCards) {
+    card->hide();
+    card->setParent(nullptr);
+    card->deleteLater();
+  }
   m_metricCards.clear();
 
   const QLocale locale;
@@ -242,7 +251,11 @@ void ProjectStatisticsPage::buildCoverageCard(QWidget *parent) {
 
 void ProjectStatisticsPage::updateCoverageAndHorizons() {
   while (auto *item = m_horizons->takeAt(0)) delete item;
-  qDeleteAll(m_horizonCards);
+  for (QWidget *card : m_horizonCards) {
+    card->hide();
+    card->setParent(nullptr);
+    card->deleteLater();
+  }
   m_horizonCards.clear();
 
   const int totalHorizons = m_snapshot.horizons.size();
@@ -497,10 +510,13 @@ void ProjectStatisticsPage::rebuildWorkspaceSection() {
   QList<QPair<QString, QString>> presets = m_host.layoutPresets;
   if (presets.isEmpty()) {
     presets = {
-        {QStringLiteral("focus_map"), tr("单图专注")},
-        {QStringLiteral("map_data"), tr("地图+数据对照")},
-        {QStringLiteral("integrated_interp"), tr("综合解释")},
-        {QStringLiteral("data_analysis"), tr("数据分析")},
+        {QString::fromLatin1(paleo::workspace::WorkspaceLayoutPresetIds::kSingleMap), tr("单图专注")},
+        {QString::fromLatin1(paleo::workspace::WorkspaceLayoutPresetIds::kMapDataSplit),
+         tr("地图+数据对照")},
+        {QString::fromLatin1(paleo::workspace::WorkspaceLayoutPresetIds::kGeologyInterpret),
+         tr("综合解释")},
+        {QString::fromLatin1(paleo::workspace::WorkspaceLayoutPresetIds::kDataAnalysis),
+         tr("数据分析")},
     };
   }
   for (int i = 0; i < presets.size(); ++i) {

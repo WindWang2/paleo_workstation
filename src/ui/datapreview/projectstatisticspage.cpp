@@ -47,9 +47,18 @@ QVBoxLayout *makeCardLayout(QWidget *frame) {
   return layout;
 }
 
+// 动态重建的子控件延迟销毁：先从布局移除、隐藏并脱离父控件，再 deleteLater()，
+// 避免在按钮点击回调栈内同步销毁自身（use-after-free），也不会被 findChild 再次命中。
+void retireWidget(QWidget *w) {
+  if (!w) return;
+  w->hide();
+  w->setParent(nullptr);
+  w->deleteLater();
+}
+
 void clearCardList(QGridLayout *grid, QVector<QWidget *> &cards) {
   while (auto *item = grid->takeAt(0)) delete item;
-  qDeleteAll(cards);
+  for (QWidget *card : cards) retireWidget(card);
   cards.clear();
 }
 
@@ -348,6 +357,7 @@ void ProjectStatisticsPage::refresh() {
   rebuildWorkspaceSection();
 
   m_columns = 0;
+  m_horizonColumns = 0;
   arrangeCards();
   refreshSurveyMap();
   emit dashboardRefreshed();
@@ -595,19 +605,21 @@ void ProjectStatisticsPage::arrangeCards() {
 
   // KPI 与层位卡列数
   const int columns = width >= 1040 ? 4 : width >= 560 ? 2 : 1;
-  if (columns == m_columns) return;
+  // 分层位列数另有 920/1220 阈值，必须一并比较，否则跨越阈值时停留在旧列数。
+  const int horizonCols = mainCols == 2 ? (width >= 1220 ? 2 : 1) : qMin(columns, 2);
+  if (columns == m_columns && horizonCols == m_horizonColumns) return;
   m_columns = columns;
+  m_horizonColumns = horizonCols;
 
   while (auto *item = m_metrics->takeAt(0)) delete item;
   while (auto *item = m_horizons->takeAt(0)) delete item;
   for (int i = 0; i < 4; ++i) {
     m_metrics->setColumnStretch(i, i < columns ? 1 : 0);
-    m_horizons->setColumnStretch(i, i < qMin(columns, 2) ? 1 : 0);
+    m_horizons->setColumnStretch(i, i < horizonCols ? 1 : 0);
   }
   for (int i = 0; i < m_metricCards.size(); ++i) {
     m_metrics->addWidget(m_metricCards[i], i / columns, i % columns);
   }
-  const int horizonCols = mainCols == 2 ? (width >= 1220 ? 2 : 1) : qMin(columns, 2);
   for (int i = 0; i < m_horizonCards.size(); ++i) {
     m_horizons->addWidget(m_horizonCards[i], i / horizonCols, i % horizonCols);
   }

@@ -12,8 +12,8 @@
 #include <memory>
 
 #include "../../catalog/catalogquery.h"  // #977：预览读路径只持查询能力
-#include "../../services/previewdoc.h"
-#include "workspacedashboardsnapshot.h"   // 数据页预览的唯一数据门面（W1）
+#include "../../services/previewdoc.h"   // 数据页预览的唯一数据门面（W1）
+#include "workspacedashboardsnapshot.h"
 
 class PaleoTaskService;
 class DataCatalog;

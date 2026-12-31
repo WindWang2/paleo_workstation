@@ -1,8 +1,10 @@
 // 层：测试壳
 #include <QApplication>
+#include <QCoreApplication>
 #include <QFrame>
 #include <QLabel>
 #include <QProgressBar>
+#include <QScrollArea>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -10,9 +12,11 @@
 
 #include "../../src/catalog/datacatalog.h"
 #include "../../src/services/errorhub.h"
+#include "../../src/ui/datapreview/dashboardview.h"
 #include "../../src/ui/datapreview/projectstatisticspage.h"
 #include "../../src/ui/datapreview/workspacedashboardsnapshot.h"
 #include "../../src/ui/paleotheme.h"
+#include "../../src/ui/workspace/workspacelayoutpresets.h"
 
 using namespace paleo::dashboard;
 
@@ -192,13 +196,22 @@ private slots:
     host.onOpenHealthCheck = [&] { ++healthCalls; };
     host.onOpenErrorHistory = [&] { ++errorCalls; };
     host.onOpenAsset = [&](const QString &id) { openedAsset = id; };
+    // 显式传入生产环境的预设列表（与主窗口 builtinPresets 同源）。
+    for (const auto &preset : paleo::workspace::WorkspaceLayoutPresets::builtinPresets()) {
+      host.layoutPresets.append({preset.id, preset.name});
+    }
 
     ProjectStatisticsPage page(&catalog);
     page.setHostContext(host);
     QSignalSpy surveySpy(&page, &ProjectStatisticsPage::surveyMapRequested);
 
-    page.findChild<QPushButton *>(QStringLiteral("dashboardPreset_map_data"))->click();
-    QCOMPARE(appliedPreset, QStringLiteral("map_data"));
+    QVERIFY(page.findChild<QPushButton *>(QStringLiteral("dashboardPreset_map_data")) == nullptr);
+    auto *presetBtn = page.findChild<QPushButton *>(
+        QStringLiteral("dashboardPreset_") +
+        QString::fromLatin1(paleo::workspace::WorkspaceLayoutPresetIds::kMapDataSplit));
+    QVERIFY(presetBtn);
+    presetBtn->click();
+    QCOMPARE(appliedPreset, QString::fromLatin1(paleo::workspace::WorkspaceLayoutPresetIds::kMapDataSplit));
 
     page.findChild<QPushButton *>(QStringLiteral("dashboardResetLayoutBtn"))->click();
     QCOMPARE(resetCalls, 1);
@@ -214,6 +227,160 @@ private slots:
 
     page.findChild<QPushButton *>(QStringLiteral("dashboardOpenMap"))->click();
     QCOMPARE(surveySpy.count(), 1);
+  }
+
+  void fallbackPresetsUseProductionIds() {
+    ProjectStatisticsPage page(CatalogQuery{});
+    WorkspaceDashboardHostContext host;
+    host.onApplyLayoutPreset = [](const QString &) {};
+    page.setHostContext(host); // 不提供 layoutPresets → 走兜底列表
+    for (const char *id : {paleo::workspace::WorkspaceLayoutPresetIds::kSingleMap,
+                           paleo::workspace::WorkspaceLayoutPresetIds::kMapDataSplit,
+                           paleo::workspace::WorkspaceLayoutPresetIds::kGeologyInterpret,
+                           paleo::workspace::WorkspaceLayoutPresetIds::kDataAnalysis}) {
+      QVERIFY2(page.findChild<QPushButton *>(QStringLiteral("dashboardPreset_") + QString::fromLatin1(id)), id);
+    }
+    QVERIFY(page.findChild<QPushButton *>(QStringLiteral("dashboardPreset_focus_map")) == nullptr);
+  }
+
+  void capsuleKindRepeatedUpdatesStayThemed() {
+    const auto original = PaleoTheme::currentTheme();
+    QLabel *capsule = PaleoTheme::capsuleLabel(QStringLiteral("状态"), PaleoTheme::CapsuleKind::Neutral, nullptr);
+    QCOMPARE(capsule->property("capsuleKind").toInt(), static_cast<int>(PaleoTheme::CapsuleKind::Neutral));
+
+    const PaleoTheme::CapsuleKind kinds[] = {PaleoTheme::CapsuleKind::Success, PaleoTheme::CapsuleKind::Warning,
+                                             PaleoTheme::CapsuleKind::Error, PaleoTheme::CapsuleKind::Neutral,
+                                             PaleoTheme::CapsuleKind::Success};
+    for (int i = 0; i < 40; ++i) {
+      const auto kind = kinds[i % 5];
+      PaleoTheme::setCapsuleKind(capsule, kind);
+      QCOMPARE(capsule->property("capsuleKind").toInt(), static_cast<int>(kind));
+      QCOMPARE(capsule->styleSheet(), PaleoTheme::capsuleStyleSheet(kind));
+    }
+
+    // 多次切换后主题切换仍按最后一次 kind 重算样式。
+    PaleoTheme::setCapsuleKind(capsule, PaleoTheme::CapsuleKind::Error);
+    const auto other = original == PaleoTheme::Theme::Light ? PaleoTheme::Theme::Dark : PaleoTheme::Theme::Light;
+    PaleoTheme::applyTheme(other);
+    QCOMPARE(capsule->styleSheet(), PaleoTheme::capsuleStyleSheet(PaleoTheme::CapsuleKind::Error, other));
+    PaleoTheme::applyTheme(original);
+    QCOMPARE(capsule->styleSheet(), PaleoTheme::capsuleStyleSheet(PaleoTheme::CapsuleKind::Error, original));
+    QCOMPARE(capsule->property("capsuleKind").toInt(), static_cast<int>(PaleoTheme::CapsuleKind::Error));
+    delete capsule;
+  }
+
+  void dashboardViewReceivesHostContextAndRefreshesOnActivation() {
+    QWidget window;
+    auto *bridge = WorkspaceDashboardHostBridge::ensureFor(&window);
+    QVERIFY(bridge);
+    QCOMPARE(WorkspaceDashboardHostBridge::ensureFor(&window), bridge);
+
+    int providerCalls = 0;
+    bool unsaved = false;
+    WorkspaceDashboardHostContext host;
+    host.projectInfoProvider = [&] {
+      ++providerCalls;
+      WorkspaceDashboardProjectInfo info;
+      info.projectOpen = true;
+      info.projectName = QStringLiteral("桥接工区");
+      info.hasUnsavedChanges = unsaved;
+      return info;
+    };
+    host.onOpenProject = [] {};
+    bridge->setHostContext(host);
+
+    DashboardView view(QStringLiteral("dashboard:test"), {}, &window);
+    QCOMPARE(view.hostBridge(), bridge);
+    auto *page = view.page();
+    QVERIFY(page);
+    auto *badge = page->findChild<QLabel *>(QStringLiteral("dashboardStatusBadge"));
+    QVERIFY(badge);
+    QCOMPARE(page->findChild<QLabel *>(QStringLiteral("dashboardProjectTitle"))->text(),
+             QStringLiteral("桥接工区"));
+    QCOMPARE(badge->text(), QStringLiteral("已保存"));
+
+    // 宿主上下文更新经桥同步到工厂视图。
+    unsaved = true;
+    bridge->setHostContext(host);
+    QCOMPARE(badge->text(), QStringLiteral("有未保存修改"));
+
+    // 变更广播触发防抖刷新。
+    QSignalSpy refreshedSpy(page, &ProjectStatisticsPage::dashboardRefreshed);
+    bridge->notifyDataChanged();
+    QVERIFY(page->isRefreshPending());
+    QTRY_VERIFY(refreshedSpy.count() >= 1);
+    QVERIFY(!page->isRefreshPending());
+
+    // 无通知的宿主状态变化：切回视图时强制刷新为最新。
+    unsaved = false;
+    const int beforeActivate = refreshedSpy.count();
+    const int callsBefore = providerCalls;
+    view.onViewActivated();
+    QVERIFY(providerCalls > callsBefore);
+    QCOMPARE(refreshedSpy.count(), beforeActivate + 1);
+    QCOMPARE(badge->text(), QStringLiteral("已保存"));
+  }
+
+  void dashboardViewWithoutBridgeKeepsHooksContext() {
+    int calls = 0;
+    DashboardViewHooks hooks;
+    hooks.hostContext.projectInfoProvider = [&] {
+      ++calls;
+      WorkspaceDashboardProjectInfo info;
+      info.projectOpen = true;
+      info.projectName = QStringLiteral("独立工区");
+      return info;
+    };
+    DashboardView view(QStringLiteral("dashboard:standalone"), hooks);
+    QVERIFY(view.hostBridge() == nullptr);
+    QVERIFY(calls > 0);
+    QCOMPARE(view.page()->findChild<QLabel *>(QStringLiteral("dashboardProjectTitle"))->text(),
+             QStringLiteral("独立工区"));
+  }
+
+  void horizonColumnsRelayoutAcross1220() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    DataCatalog catalog;
+    QVERIFY(catalog.open(dir.path()));
+    for (const char *name : {"D61", "D62", "D63"}) {
+      CatalogEntity sb;
+      sb.id = QStringLiteral("sb-") + QString::fromLatin1(name);
+      sb.entityType = QStringLiteral("sequence_boundary");
+      sb.name = QString::fromLatin1(name);
+      QVERIFY(catalog.addEntity(sb));
+    }
+    WorkspaceDashboardHostContext host;
+    host.projectInfoProvider = [] {
+      WorkspaceDashboardProjectInfo info;
+      info.projectOpen = true;
+      return info;
+    };
+    ProjectStatisticsPage page(&catalog);
+    page.setHostContext(host);
+    page.resize(1300, 900);
+    page.show();
+    QCoreApplication::processEvents();
+
+    const auto cards = page.findChildren<QFrame *>(QStringLiteral("dashboardHorizonCard"));
+    QVERIFY2(cards.size() >= 2, qPrintable(QString::number(cards.size())));
+    // 2 列时第二张卡位于第一张右侧；1 列时位于其下方。
+    const auto sideBySide = [&] { return cards[1]->geometry().left() > cards[0]->geometry().left(); };
+
+    auto *scroll = page.findChild<QScrollArea *>(QStringLiteral("dashboardScroll"));
+    QVERIFY(scroll);
+
+    page.resize(1300, 900);
+    QTRY_VERIFY(scroll->viewport()->width() >= 1220);
+    QTRY_VERIFY(sideBySide()); // 宽屏：分层位 2 列
+
+    page.resize(1120, 900);
+    QTRY_VERIFY(scroll->viewport()->width() >= 1040 && scroll->viewport()->width() < 1220);
+    QTRY_VERIFY(!sideBySide()); // 1040–1219：KPI 仍 4 列，分层位回到 1 列
+
+    page.resize(1300, 900);
+    QTRY_VERIFY(scroll->viewport()->width() >= 1220);
+    QTRY_VERIFY(sideBySide());
   }
 };
 

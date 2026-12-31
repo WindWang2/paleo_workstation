@@ -135,6 +135,7 @@ private:
   AreaPlanarRanges m_areaRanges;
   bool m_rangesFetched = false;
   int m_columns = 0;
+  int m_horizonColumns = 0;
   int m_mainColumns = 0;
   bool m_heroStacked = false;
 };

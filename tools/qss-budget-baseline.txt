@@ -14,7 +14,6 @@ src/ui/datapreview/datapreviewtabworkbook.cpp 1
 src/ui/datapreview/officepreviewwidget.cpp 1
 src/ui/datapreview/previewmappage.cpp 4
 src/ui/datapreview/previewmapstates.cpp 2
-src/ui/datapreview/projectstatisticspage.cpp 2
 src/ui/dialogs/folderconfirm.cpp 1
 src/ui/faciesmapping/faciesmappingpanel.cpp 1
 src/ui/horizonchipbar.cpp 1

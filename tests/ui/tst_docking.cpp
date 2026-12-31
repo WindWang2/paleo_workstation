@@ -4,6 +4,7 @@
 #include "../support/paleo_qtest_batch.h"
 #include "../../src/ui/docking/dockhost.h"
 #include "../../src/ui/host/ipaleoview.h"
+#include "../../src/ui/host/activeviewtracker.h"
 #include "../../src/ui/docking/shellwidgetregistry.h"
 #include "../../src/ui/edittools/undogrouprouter.h"
 #include "../../src/ui/paleotheme.h"
@@ -734,6 +735,132 @@ private slots:
     QTest::qWait(30);
     QVERIFY(!f.docs->hasAnyDockedDocuments());
     QVERIFY(!f.docs->isDocumentFloating(QStringLiteral("doc:a")));
+  }
+
+  void nativeDockModeFirstClassViewsAndTrackerSync() {
+    class TrackedNativeView final : public QWidget, public paleo::workspace::IPaleoView {
+    public:
+      explicit TrackedNativeView(QString id, QString titleText, QWidget *parent = nullptr)
+          : QWidget(parent), m_id(std::move(id)), m_title(std::move(titleText)) {}
+      QString viewInstanceId() const override { return m_id; }
+      QString viewTypeId() const override { return QStringLiteral("paleo.view.table"); }
+      QWidget *widget() const override { return const_cast<TrackedNativeView *>(this); }
+      paleo::workspace::DataItemRef primaryItem() const override { return {}; }
+      QList<paleo::workspace::DataItemRef> boundItems() const override { return {}; }
+      paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &) override {
+        return paleo::VoidResult::ok({});
+      }
+      QString title() const override { return m_title; }
+      void onViewActivated() override { ++activated; }
+      void onViewDeactivated() override { ++deactivated; }
+      int activated = 0;
+      int deactivated = 0;
+    private:
+      QString m_id;
+      QString m_title;
+    };
+
+    QMainWindow win;
+    win.resize(1200, 800);
+    ShellWidgetRegistry registry(&win, &win);
+    auto *central = new QWidget(&win);
+    auto *lay = new QVBoxLayout(central);
+    auto *tabs = new QTabBar(central);
+    auto *stack = new QStackedWidget(central);
+    auto *composePane = new QLabel(QStringLiteral("Compose"), stack);
+    auto *dataPane = new QLabel(QStringLiteral("Data"), stack);
+    stack->addWidget(composePane);
+    stack->addWidget(dataPane);
+    auto *dockHost = new DockHost(central);
+    dockHost->setWidgetRegistry(&registry);
+    dockHost->setSingleWidgetTitleBarHidden(false);
+    lay->addWidget(tabs);
+    lay->addWidget(dockHost, 1);
+    win.setCentralWidget(central);
+
+    WorkspaceDockDocuments::Host host;
+    QString page = QStringLiteral("compose");
+    host.currentPage = [&] { return page; };
+    host.showPage = [&](const QString &p) { page = p; };
+    host.showStartup = [] {};
+
+    WorkspaceDockDocuments docs(tabs, stack, host);
+    paleo::workspace::ActiveViewTracker tracker(&win);
+    docs.setNativeDockMode(true);
+    docs.setDockHost(dockHost);
+    QVERIFY(docs.registerSurfaceWidget(QStringLiteral("compose"), composePane,
+                                       QStringLiteral("QGIS 视图"), false, true));
+    QVERIFY(docs.registerSurfaceWidget(QStringLiteral("data"), dataPane,
+                                       QStringLiteral("数据可视化"), true, true));
+    docs.setActiveViewTracker(&tracker);
+    QVERIFY(docs.activateOpenView(QString(), QStringLiteral("compose")));
+    win.show();
+    QTest::qWait(30);
+
+    QVERIFY(docs.isNativeDockMode());
+    QVERIFY(!tabs->isVisible());
+    QVERIFY(!dockHost->hasView(QStringLiteral("surface:workspace")));
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:compose")));
+    QVERIFY(dockHost->hasView(QStringLiteral("surface:data")));
+    QCOMPARE(docs.currentSurface(), QStringLiteral("compose"));
+    QCOMPARE(tracker.activeViewId(), QStringLiteral("surface:compose"));
+
+    auto *v1 = new TrackedNativeView(QStringLiteral("doc:v1"), QStringLiteral("View 1"));
+    auto *v2 = new TrackedNativeView(QStringLiteral("doc:v2"), QStringLiteral("View 2"));
+    QVERIFY(docs.adoptDocument(QStringLiteral("doc:v1"), v1, QStringLiteral("View 1"), true));
+    QVERIFY(docs.adoptDocument(QStringLiteral("doc:v2"), v2, QStringLiteral("View 2"), true));
+    QVERIFY(docs.isDocumentInDockHost(QStringLiteral("doc:v1")));
+    QVERIFY(docs.isDocumentInDockHost(QStringLiteral("doc:v2")));
+    QVERIFY(tracker.contains(QStringLiteral("doc:v1")));
+    QVERIFY(tracker.contains(QStringLiteral("doc:v2")));
+    QCOMPARE(docs.openViews().size(), 4);
+
+    QVERIFY(docs.splitView(QStringLiteral("doc:v2"), DockSide::Right, QStringLiteral("doc:v1")));
+    QTest::qWait(30);
+    QVERIFY(docs.isDocumentVisible(QStringLiteral("doc:v1")));
+    QVERIFY(docs.isDocumentVisible(QStringLiteral("doc:v2")));
+
+    QSignalSpy trackerSpy(&tracker, &paleo::workspace::ActiveViewTracker::activeViewChanged);
+    QVERIFY(docs.activateOpenView(QStringLiteral("doc:v1")));
+    QCOMPARE(tracker.activeViewId(), QStringLiteral("doc:v1"));
+    QCOMPARE(docs.currentDocumentId(), QStringLiteral("doc:v1"));
+    QVERIFY(v1->activated >= 1);
+
+    // 点击/焦点切换直接经 ActiveViewTracker 驱动回 WorkspaceDockDocuments。
+    QVERIFY(tracker.setActiveView(QStringLiteral("doc:v2")));
+    QCOMPARE(docs.currentDocumentId(), QStringLiteral("doc:v2"));
+    QVERIFY(trackerSpy.count() >= 1);
+    QVERIFY(v2->activated >= 1);
+
+    const QByteArray saved = docs.saveDockLayout();
+    QVERIFY(!saved.isEmpty());
+    QVERIFY(docs.restoreDockLayout(saved));
+
+    QVERIFY(docs.closeDocument(QStringLiteral("doc:v2"), true));
+    QVERIFY(!docs.isDocumentOpen(QStringLiteral("doc:v2")));
+    QVERIFY(!tracker.contains(QStringLiteral("doc:v2")));
+
+    // 隐藏后重开 data 常驻面不销毁原控件。
+    QPointer<QWidget> dataGuard(dataPane);
+    QVERIFY(dockHost->viewIds().contains(QStringLiteral("surface:data")));
+    docs.showSurface(QStringLiteral("data"), QStringLiteral("data"),
+                     QStringLiteral("数据可视化"), QStringLiteral("QGIS 视图"), true);
+    QCOMPARE(docs.currentSurface(), QStringLiteral("data"));
+    QVERIFY(!dataGuard.isNull());
+  }
+
+  void legacyTabStackModeRemainsCompatible() {
+    WorkspaceFixture f;
+    QVERIFY(!f.docs->isNativeDockMode());
+    QVERIFY(f.dockHost->hasView(QStringLiteral("surface:workspace")));
+    f.docs->showSurface(QStringLiteral("compose"), QStringLiteral("compose"),
+                        QStringLiteral("QGIS 视图"), QStringLiteral("QGIS 视图"), true);
+    QVERIFY(f.docs->adoptDocument(QStringLiteral("legacy:doc"), new QLabel(QStringLiteral("L")),
+                                  QStringLiteral("Legacy"), true));
+    QVERIFY(!f.docs->isDocumentInDockHost(QStringLiteral("legacy:doc")));
+    QCOMPARE(f.docs->currentDocumentId(), QStringLiteral("legacy:doc"));
+    QVERIFY(f.docs->closeDocument(QStringLiteral("legacy:doc"), true));
+    QVERIFY(!f.docs->isDocumentOpen(QStringLiteral("legacy:doc")));
   }
 };
 

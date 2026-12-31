@@ -213,6 +213,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
     void restoreWindowState();
     void saveCanvasExtent();
     void restoreCanvasExtent();
+    void saveProjectDockLayout();
     int restoreViewSession(quint64 openedSession);
     void attachWorkbench(MappingWorkbench *workbench, class EvidenceInteraction *evidence = nullptr);
     bool isWorkbenchAttached() const;

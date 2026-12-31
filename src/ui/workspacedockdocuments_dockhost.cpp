@@ -525,7 +525,7 @@ QByteArray WorkspaceDockDocuments::saveDockLayout() const
     if (adsState.isEmpty()) return {};
     QByteArray payload;
     QDataStream out(&payload, QIODevice::WriteOnly);
-    out << kDockLayoutMagic << kNativeDockLayoutVersion << adsState;
+    out << kDockLayoutMagic << kNativeDockLayoutVersion << adsState << effectiveNativeFocusedId();
     return payload;
   }
   QStringList floatingIds;
@@ -558,22 +558,73 @@ bool WorkspaceDockDocuments::restoreDockLayout(const QByteArray &state)
   if (in.status() != QDataStream::Ok || magic != kDockLayoutMagic)
     return false;
   if (m_nativeDockMode) {
-    if (version != kNativeDockLayoutVersion) return false;
-    QByteArray adsState;
-    in >> adsState;
-    if (in.status() != QDataStream::Ok || adsState.isEmpty()) return false;
-    if (!m_dockHost->restoreLayout(adsState)) return false;
-    // 恢复后以宿主焦点为准同步原生焦点记录、ActiveViewTracker 与已打开视图列表。
-    const QString hostFocus = m_dockHost->focusedViewId();
-    if (!hostFocus.isEmpty() && m_dockHost->hasView(hostFocus)) m_nativeFocusedViewId = hostFocus;
-    else if (m_nativeFocusedViewId.isEmpty() || !m_dockHost->hasView(m_nativeFocusedViewId))
-      m_nativeFocusedViewId.clear();
-    const QString fid = effectiveNativeFocusedId();
-    m_nativeFocusedViewId = fid;
-    if (m_activeViewTracker && !fid.isEmpty() && m_activeViewTracker->contains(fid))
-      m_activeViewTracker->setActiveView(fid);
-    emit openViewsChanged();
-    return true;
+    auto finalizeNativeRestore = [this](const QString &preferredFocus) {
+      // 主画布保护：若已登记 surface:compose，恢复后确保主地图未丢失或被隐藏。
+      const QString composeId = QStringLiteral("surface:compose");
+      if (const auto sit = m_surfaces.constFind(QStringLiteral("compose"));
+          sit != m_surfaces.cend() && sit->content) {
+        if (!m_dockHost->hasView(composeId))
+          ensureSurfaceInDockHost(QStringLiteral("compose"), sit->pageId, sit->title);
+        else if (!m_dockHost->viewState(composeId).visible)
+          m_dockHost->setViewVisible(composeId, true);
+      }
+      const QString hostFocus = m_dockHost->focusedViewId();
+      if (!preferredFocus.isEmpty() && m_dockHost->hasView(preferredFocus)) {
+        m_dockHost->activateView(preferredFocus);
+        m_nativeFocusedViewId = preferredFocus;
+      } else if (!hostFocus.isEmpty() && m_dockHost->hasView(hostFocus)) {
+        m_nativeFocusedViewId = hostFocus;
+      } else if (m_nativeFocusedViewId.isEmpty() || !m_dockHost->hasView(m_nativeFocusedViewId)) {
+        m_nativeFocusedViewId.clear();
+      }
+      const QString fid = effectiveNativeFocusedId();
+      m_nativeFocusedViewId = fid;
+      if (m_activeViewTracker && !fid.isEmpty() && m_activeViewTracker->contains(fid))
+        m_activeViewTracker->setActiveView(fid);
+      emit openViewsChanged();
+    };
+    if (version == kNativeDockLayoutVersion) {
+      QByteArray adsState;
+      in >> adsState;
+      if (in.status() != QDataStream::Ok || adsState.isEmpty()) return false;
+      QString savedFocus;
+      if (!in.atEnd()) {
+        in >> savedFocus;
+        if (in.status() != QDataStream::Ok) savedFocus.clear();
+      }
+      if (!m_dockHost->restoreLayout(adsState)) return false;
+      finalizeNativeRestore(savedFocus);
+      return true;
+    }
+    if (version == kDockLayoutVersion) {
+      // v1 布局向原生 DockHost v2 兼容迁移：优先还原 ADS 状态，失败时按 splitIds/floatingIds 重建。
+      QStringList floatingIds;
+      QStringList splitIds;
+      QByteArray adsState;
+      in >> floatingIds >> splitIds >> adsState;
+      if (in.status() != QDataStream::Ok) return false;
+      bool restored = !adsState.isEmpty() && m_dockHost->restoreLayout(adsState);
+      if (!restored) {
+        bool anyKnown = false;
+        for (const QString &id : std::as_const(splitIds)) anyKnown |= m_dockHost->hasView(id);
+        for (const QString &id : std::as_const(floatingIds)) anyKnown |= m_dockHost->hasView(id);
+        if (!anyKnown) return false;
+        m_dockHost->resetLayoutToTabs();
+        const QString anchor = m_dockHost->hasView(QStringLiteral("surface:compose"))
+                                   ? QStringLiteral("surface:compose")
+                                   : m_dockHost->viewIds().value(0);
+        for (const QString &id : std::as_const(splitIds)) {
+          if (m_dockHost->hasView(id) && id != anchor)
+            m_dockHost->splitView(id, paleo::docking::DockSide::Right, anchor);
+        }
+        for (const QString &id : std::as_const(floatingIds)) {
+          if (m_dockHost->hasView(id)) m_dockHost->floatView(id);
+        }
+      }
+      finalizeNativeRestore({});
+      return true;
+    }
+    return false;
   }
   if (version != kDockLayoutVersion) {
     redockAllFromHost();
@@ -600,4 +651,38 @@ bool WorkspaceDockDocuments::restoreDockLayout(const QByteArray &state)
     return false;
   }
   return true;
+}
+
+bool WorkspaceDockDocuments::restoreDockLayoutWithFallback(const QList<QByteArray> &candidates)
+{
+  if (!m_dockHost) return false;
+  bool triedAny = false;
+  for (const QByteArray &state : candidates) {
+    if (state.isEmpty()) continue;
+    triedAny = true;
+    if (restoreDockLayout(state)) return true;
+  }
+  if (!triedAny) return false;
+  // 所有候选布局均版本不匹配或损坏：静默安全回退到默认标签布局，绝不丢主画布。
+  if (m_nativeDockMode) {
+    m_dockHost->resetLayoutToTabs();
+    const QString composeId = QStringLiteral("surface:compose");
+    if (const auto sit = m_surfaces.constFind(QStringLiteral("compose"));
+        sit != m_surfaces.cend() && sit->content) {
+      if (!m_dockHost->hasView(composeId))
+        ensureSurfaceInDockHost(QStringLiteral("compose"), sit->pageId, sit->title);
+      m_dockHost->activateView(composeId);
+      m_nativeFocusedViewId = composeId;
+    } else {
+      m_nativeFocusedViewId = effectiveNativeFocusedId();
+    }
+    if (m_activeViewTracker && !m_nativeFocusedViewId.isEmpty() &&
+        m_activeViewTracker->contains(m_nativeFocusedViewId)) {
+      m_activeViewTracker->setActiveView(m_nativeFocusedViewId);
+    }
+    emit openViewsChanged();
+  } else {
+    redockAllFromHost();
+  }
+  return false;
 }

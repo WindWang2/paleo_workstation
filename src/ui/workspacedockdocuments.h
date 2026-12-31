@@ -67,6 +67,7 @@ public:
   bool handleTabDropAtGlobalPos(const QString &name, const QPoint &globalPos);
   QByteArray saveDockLayout() const;
   bool restoreDockLayout(const QByteArray &state);
+  bool restoreDockLayoutWithFallback(const QList<QByteArray> &candidates);
   static void open(QWidget *window, QDockWidget *dock);
   bool openDock(QDockWidget *dock);
   void registerDocument(const QString &name, std::function<QWidget *()> create);

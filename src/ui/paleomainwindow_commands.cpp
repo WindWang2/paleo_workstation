@@ -7,6 +7,9 @@
 #include "paleomainwindow.h"
 #include "qgis/onlinebasemap_canvas.h"
 #include "paleomainwindow_impl.h"
+#include "workspacedockdocuments.h"
+#include "workspacedockdocuments_session.h"
+#include <qgsproject.h>
 
 #include "commandactionbinder.h"
 #include "host/activeviewtracker.h"
@@ -886,4 +889,17 @@ void PaleoMainWindow::refreshWorkbenchShellCommands()
   }
   const auto bridge = makeWorkbenchBridge(this);
   m_impl->m_workbenchShell->rebuildCommands(bridge);
+}
+
+void PaleoMainWindow::saveProjectDockLayout()
+{
+  if (!m_impl->m_workspaceDocuments || !m_impl->m_projectSvc || !m_impl->m_projectSvc->project() ||
+      m_impl->m_projectSvc->projectPath().isEmpty())
+    return;
+  const QByteArray dl = m_impl->m_workspaceDocuments->saveDockLayout();
+  const QString encoded = encodeProjectDockLayout(dl);
+  if (encoded.isEmpty())
+    m_impl->m_projectSvc->project()->removeEntry(QStringLiteral("paleo"), QStringLiteral("workspaceDockLayoutV2"));
+  else
+    m_impl->m_projectSvc->project()->writeEntry(QStringLiteral("paleo"), QStringLiteral("workspaceDockLayoutV2"), encoded);
 }

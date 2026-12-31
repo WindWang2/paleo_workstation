@@ -526,12 +526,14 @@
     "tst_stratigraphy_workflow"
   ],
   "ui": [
+    "tst_activeviewtracker",
     "tst_aiassistdock",
     "tst_assetpaging",
     "tst_attrpanel",
     "tst_basemap_project",
     "tst_compositeviewtab",
     "tst_coordinateinputs",
+    "tst_data_organization",
     "tst_datagraphpage",
     "tst_dataops_incremental",
     "tst_dataops_ui_receipts",

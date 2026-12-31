@@ -213,17 +213,20 @@ CompositeViewTab::PaneFrame CompositeViewTab::createPaneFrame(const ViewLayoutNo
   header->installEventFilter(this);
 
   auto *hLay = new QHBoxLayout(header);
-  const int gap = PaleoTheme::tokens().spacingXs;
-  hLay->setContentsMargins(PaleoTheme::tokens().spacingSm, 2, gap, 0);
-  hLay->setSpacing(gap);
+  const auto &t = PaleoTheme::tokens();
+  hLay->setContentsMargins(t.spacingXs + 2, 1, t.spacingXs, 1);
+  hLay->setSpacing(t.spacingXs / 2);
 
   auto *titleLabel = new QLabel(pane.baseTitle, header);
   titleLabel->setObjectName(QStringLiteral("compositePaneTitle.") + leaf.viewInstanceId);
+  titleLabel->setFont(PaleoTheme::bodyFont(t.labelPt));
+  titleLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
   titleLabel->setProperty("paleo.paneId", leaf.viewInstanceId);
   titleLabel->installEventFilter(this);
 
   auto *pill = new LinkageChannelPill(header);
   pill->setObjectName(QStringLiteral("compositePaneChannel.") + leaf.viewInstanceId);
+  pill->setMaximumHeight(20);
   pill->setChannel(leaf.linkageChannel);
   connect(pill, &LinkageChannelPill::channelSelected, this, [this, id = leaf.viewInstanceId](LinkageChannel ch) {
     setPaneChannel(id, ch);
@@ -233,6 +236,7 @@ CompositeViewTab::PaneFrame CompositeViewTab::createPaneFrame(const ViewLayoutNo
   maxBtn->setObjectName(QStringLiteral("compositePaneMax.") + leaf.viewInstanceId);
   maxBtn->setText(QStringLiteral("⤢"));
   maxBtn->setToolTip(tr("最大化或还原此窗格"));
+  maxBtn->setFixedSize(20, 20);
   maxBtn->setAutoRaise(true);
   connect(maxBtn, &QToolButton::clicked, this, [this, id = leaf.viewInstanceId] {
     toggleMaximizePane(id);
@@ -242,6 +246,7 @@ CompositeViewTab::PaneFrame CompositeViewTab::createPaneFrame(const ViewLayoutNo
   closeBtn->setObjectName(QStringLiteral("compositePaneClose.") + leaf.viewInstanceId);
   closeBtn->setText(QStringLiteral("×"));
   closeBtn->setToolTip(tr("从组合中移除此窗格"));
+  closeBtn->setFixedSize(20, 20);
   closeBtn->setAutoRaise(true);
   connect(closeBtn, &QToolButton::clicked, this, [this, id = leaf.viewInstanceId] {
     if (removePane(id)) {

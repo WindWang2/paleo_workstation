@@ -538,6 +538,7 @@
     "tst_dataops_incremental",
     "tst_dataops_ui_receipts",
     "tst_datapreview_documents",
+      "tst_workspace_dashboard",
     "tst_dataquery",
     "tst_decorations",
     "tst_docking",

@@ -52,7 +52,7 @@ public:
   void arrange() {
     if (!view) return;
     view->setGeometry(rect());
-    const int inset = 16, cardWidth = qMin(300, qMax(240, width() / 3));
+    const int inset = 10, cardWidth = qMin(248, qMax(212, width() / 4));
     if (details) {
       details->setVisible(detailsWanted && !(width() < 900 && narrowRelations));
       details->setGeometry(inset, inset, cardWidth, qMax(160, qMin(height() - 96, details->property("compactCard").toBool() ? 360 : 500)));

@@ -86,13 +86,13 @@ DataGraphPage::DataGraphPage(QWidget *parent)
   setAccessibleName(tr("资料关联与成果血缘图谱"));
   const auto &t = PaleoTheme::tokens();
   auto *layout = new QVBoxLayout(this);
-  layout->setContentsMargins(t.spacingSm, t.spacingSm, t.spacingSm,
-                             t.spacingSm);
+  layout->setContentsMargins(t.spacingXs, t.spacingXs, t.spacingXs, t.spacingXs);
+  layout->setSpacing(t.spacingXs);
   auto *bar = new QWidget(this);
   bar->setObjectName(QStringLiteral("dataGraphToolBar"));
   PaleoTheme::applyThemedStyleSheet(bar, [] { return PaleoTheme::graphSurfaceStyleSheet(); });
   auto *barLayout = new QHBoxLayout(bar);
-  barLayout->setContentsMargins(t.spacingXs, t.spacingXs, t.spacingXs, t.spacingXs);
+  barLayout->setContentsMargins(t.spacingXs, t.spacingXs / 2, t.spacingXs, t.spacingXs / 2);
   barLayout->setSpacing(t.spacingXs);
   const auto iconButton = [bar](const char *name, const char *,
                                 const QString &tip) {
@@ -136,8 +136,8 @@ DataGraphPage::DataGraphPage(QWidget *parent)
   m_search->setPlaceholderText(tr("搜索实体、文件或井名"));
   m_search->setToolTip(tr("搜索文件、路径或资料名称"));
   m_search->setClearButtonEnabled(true);
-  m_search->setMinimumWidth(180);
-  m_search->setMaximumWidth(360);
+  m_search->setMinimumWidth(160);
+  m_search->setMaximumWidth(280);
   m_search->addAction(PaleoTheme::graphIcon(QStringLiteral("dataGraphSearch")),
                       QLineEdit::LeadingPosition);
   m_back = iconButton("dataGraphBack", "mActionUndo.svg", tr("返回上一图谱"));
@@ -298,12 +298,17 @@ void DataGraphPage::setWorkflow(DataGraphWorkflow *workflow)
           [this](const QString &path, const QString &error) {
             m_status->setText(error.isEmpty() ? tr("图谱已导出：%1").arg(path)
                                               : tr("图谱导出：%1").arg(error));
+            m_status->setVisible(true);
           });
   connect(m_workflow, &DataGraphWorkflow::statusChanged, this,
           [this](const QString &s, bool busy) {
-            m_status->setText(!busy && !m_graphMessage.isEmpty()
-                                  ? s + QStringLiteral(" · ") + m_graphMessage
-                                  : s);
+            const QString msg = !busy && !m_graphMessage.isEmpty()
+                                    ? s + QStringLiteral(" · ") + m_graphMessage
+                                    : s;
+            m_status->setText(msg);
+            m_status->setVisible(busy || m_graph.nodes.isEmpty());
+            if (!busy && !msg.isEmpty() && m_summary)
+              m_summary->setToolTip(msg);
             m_busy = busy;
             m_cancel->setEnabled(busy); m_cancel->setVisible(busy);
             m_view->setEnabled(!busy);
@@ -569,8 +574,11 @@ void DataGraphPage::render(const Graph &graph) {
   m_summary->setText(tr("实体 %1　文件 %2　关系 %3").arg(graph.totalEntities).arg(graph.totalAssets).arg(graph.edges.size()));
   syncDataGraphExport(m_export, m_busy, !graph.nodes.isEmpty());
   updateGraphPanels();
-  if (!graph.message.isEmpty())
+  if (!graph.message.isEmpty()) {
     m_status->setText(graph.message);
+    m_summary->setToolTip(m_summary->toolTip() + QStringLiteral("\n") + graph.message);
+  }
+  m_status->setVisible(m_busy || graph.nodes.isEmpty());
 }
 void DataGraphPage::rebuildGraphEdges() {
   for (auto *e : m_edges)

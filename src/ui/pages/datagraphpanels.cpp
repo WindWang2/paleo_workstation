@@ -51,14 +51,14 @@ QWidget *DataGraphPage::createGraphPanels() {
   auto *relations = new QFrame(surface); m_relationsPanel = relations;
   relations->setObjectName(QStringLiteral("dataGraphRelationsPanel"));
   auto *rl = new QVBoxLayout(relations);
-  rl->setContentsMargins(t.spacingSm, t.spacingSm, t.spacingSm, t.spacingSm);
+  rl->setContentsMargins(t.spacingSm, t.spacingXs + 2, t.spacingSm, t.spacingXs + 2);
   rl->setSpacing(t.spacingXs);
   auto *dl = new QVBoxLayout(details);
-  dl->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingMd);
-  dl->setSpacing(t.spacingSm);
+  dl->setContentsMargins(t.spacingSm + 2, t.spacingSm, t.spacingSm + 2, t.spacingSm);
+  dl->setSpacing(t.spacingXs + 2);
   const auto heading = [&](QVBoxLayout *layout, QWidget *panel, const QString &text, bool close) {
-    auto *row = new QHBoxLayout; auto *label = new QLabel(text, panel);
-    auto font = label->font(); font.setBold(true); font.setPointSize(t.bodyPt + 2); label->setFont(font);
+    auto *row = new QHBoxLayout; row->setContentsMargins(0, 0, 0, 0); auto *label = new QLabel(text, panel);
+    auto font = label->font(); font.setBold(true); font.setPointSize(t.bodyPt + 1); label->setFont(font);
     row->addWidget(label, 1);
     if (close) { auto *button = new QToolButton(panel); button->setText(QString::fromUtf8("×")); button->setToolTip(tr("收起面板"));
       connect(button, &QToolButton::clicked, surface, [surface, panel] {
@@ -201,8 +201,9 @@ QWidget *DataGraphPage::createGraphPanels() {
   m_summary->setParent(surface); surface->summary = m_summary;
   auto *zoom = new QFrame(surface); zoom->setObjectName(QStringLiteral("dataGraphZoomControls"));
   auto *zoomLayout = new QHBoxLayout(zoom);
-  zoomLayout->setContentsMargins(t.spacingXs, t.spacingXs, t.spacingXs, t.spacingXs);
-  zoomLayout->setSpacing(t.spacingXs);
+  const int zoomPad = t.spacingXs / 2;
+  zoomLayout->setContentsMargins(zoomPad, zoomPad, zoomPad, zoomPad);
+  zoomLayout->setSpacing(zoomPad);
   for (const auto *name : {"dataGraphZoomOut", "dataGraphFit", "dataGraphZoomIn"})
     if (auto *button = findChild<QToolButton *>(QLatin1String(name))) { button->setParent(zoom); zoomLayout->addWidget(button); }
   surface->zoom = zoom;
@@ -215,7 +216,7 @@ QWidget *DataGraphPage::createGraphPanels() {
     QColor color = t.text; color.setAlpha(22); shadow->setColor(color); card->setGraphicsEffect(shadow);
   }
   PaleoTheme::applyThemedStyleSheet(surface, [this] {
-    m_graphLegend->setText(tr("<p><span style='color:%1'>●</span> 井集合　<span style='color:%2'>●</span> 地震测区</p><p><span style='color:%3'>●</span> 井资料　<span style='color:%4'>●</span> 表格 / 成果</p><p><span style='color:%5'>●</span> 空间资料　<span style='color:%6'>●</span> 文档 / 其他</p>")
+    m_graphLegend->setText(tr("<div style='line-height:1.35'><span style='color:%1'>●</span> 井集合　<span style='color:%2'>●</span> 地震测区<br/><span style='color:%3'>●</span> 井资料　<span style='color:%4'>●</span> 表格/成果<br/><span style='color:%5'>●</span> 空间资料　<span style='color:%6'>●</span> 文档/其他</div>")
       .arg(PaleoTheme::graphColor(0).name(), PaleoTheme::graphColor(1).name(), PaleoTheme::graphColor(2).name(),
            PaleoTheme::graphColor(3).name(), PaleoTheme::graphColor(4).name(), PaleoTheme::graphColor(5).name()));
     return PaleoTheme::graphSurfaceStyleSheet();

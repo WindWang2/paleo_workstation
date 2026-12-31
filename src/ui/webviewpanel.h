@@ -50,6 +50,9 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WebViewPanel : public QWidget
     // 复用同一个具名持久配置时，第二个视图会卡在加载。
     void setOffTheRecord(bool off);
     void setRecoveryAction(QAction *action);
+    void prepareForReparent(bool toFloating);
+    void finishReparent(bool isFloating);
+    bool isReparenting() const { return m_reparenting; }
 
   signals:
     void loadFinished(bool ok);           // 透传 QWebEngineView::loadFinished
@@ -72,4 +75,5 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WebViewPanel : public QWidget
     QString m_pageCss;
     bool m_offTheRecord = false;
     bool m_ownsProfile = false;
+    bool m_reparenting = false;
 };

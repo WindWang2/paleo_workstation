@@ -362,6 +362,32 @@ void WebViewPanel::showFallback(const QString &reason)
     m_stack->setCurrentIndex(0);
 }
 
+void WebViewPanel::prepareForReparent(bool toFloating)
+{
+  Q_UNUSED(toFloating);
+  m_reparenting = true;
+  setUpdatesEnabled(false);
+}
+
+void WebViewPanel::finishReparent(bool isFloating)
+{
+  Q_UNUSED(isFloating);
+  m_reparenting = false;
+  setUpdatesEnabled(true);
+#if PALEO_HAVE_WEBENGINE
+  if (m_engine)
+  {
+    if (m_stack && m_lastError.isEmpty() && m_url.isValid())
+      m_stack->setCurrentWidget(m_engine);
+    if (!m_pageCss.isEmpty())
+      installPageStyleSheet();
+    m_engine->update();
+    return;
+  }
+#endif
+  update();
+}
+
 void WebViewPanel::showError(const QUrl &url, const QString &reason)
 {
   m_url = isAllowedUrl(url) ? url : QUrl();

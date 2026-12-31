@@ -65,6 +65,7 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QDockWidget>
+#include <QSplitter>
 #include <QMainWindow>
 #include <QVBoxLayout>
 #include <QBuffer>
@@ -209,30 +210,31 @@ void TestPreviewMapAssets::previewDocksResizeCanvas()
   st->preview->resize(1400, 1000);
   st->preview->show();
   QTest::qWait(100);
-  auto *workspace = st->preview->findChild<QMainWindow *>("previewDockWorkspace");
-  auto *side = st->preview->findChild<QDockWidget *>("previewSideDock");
-  auto *bottom = st->preview->findChild<QDockWidget *>("previewAnalysisDock");
+  auto *mainSplit = st->preview->findChild<QSplitter *>("previewMainSplitter");
+  auto *vertSplit = st->preview->findChild<QSplitter *>("previewVerticalSplitter");
+  auto *side = st->preview->findChild<QWidget *>("previewSidePanel");
+  auto *bottom = st->preview->findChild<QWidget *>("previewAnalysisPanel");
   auto *canvas = st->preview->findChild<QgsMapCanvas *>("horizonMapCanvas");
-  QVERIFY(workspace && side && bottom && canvas);
-  workspace->resizeDocks({side}, {240}, Qt::Horizontal);
-  workspace->resizeDocks({bottom}, {160}, Qt::Vertical);
+  QVERIFY(mainSplit && vertSplit && side && bottom && canvas);
+  QVERIFY(st->preview->findChildren<QDockWidget *>().isEmpty());
+  mainSplit->setSizes({mainSplit->width() - 240, 240});
+  vertSplit->setSizes({vertSplit->height() - 160, 160});
   QTest::qWait(30);
   const QSize before = canvas->size();
   const QSize outer = st->preview->size();
-  workspace->resizeDocks({side}, {520}, Qt::Horizontal);
-  workspace->resizeDocks({bottom}, {320}, Qt::Vertical);
+  mainSplit->setSizes({mainSplit->width() - 520, 520});
+  vertSplit->setSizes({vertSplit->height() - 320, 320});
   QTest::qWait(30);
   QCOMPARE(st->preview->size(), outer);
   QVERIFY(side->width() >= 510);
   QVERIFY(bottom->height() >= 310);
   QVERIFY(canvas->width() < before.width() - 200);
   QVERIFY(canvas->height() < before.height() - 100);
-  side->setFloating(true);
   side->show();
   st->preview->openAsset(ids.las);
-  QVERIFY(side->isHidden());
+  QVERIFY(!side->isVisible());
   st->preview->openAsset(ids.d61);
-  QVERIFY(!side->isHidden());
+  QVERIFY(side->isVisible());
 }
 
 void TestPreviewMapAssets::horizonContourLayerInToc()

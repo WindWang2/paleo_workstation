@@ -2,10 +2,7 @@
 // token 例外：DESIGN 数据符号例外：预览地图固定纸面与视口位置符号（透明蓝），避免背景改变数据读图基准。（tools/ui-token-exceptions.json 精确计数）。
 #include "previewmappage.h"
 #include "../notifications/paleonotify.h"
-#include "../paleodockmanager.h"
 #include "../paleoviewport.h"
-#include <QMainWindow>
-#include <QDockWidget>
 
 #include "../../qgis/previewrendercache.h"
 #include "../../qgis/qgisnativelayerops.h"
@@ -286,31 +283,35 @@ PreviewMapPage::PreviewMapPage( QWidget *parent )
   m_sideTabs->addTab( m_identify, QObject::tr( "识别" ) );
   m_sideTabs->addTab( m_profile, QObject::tr( "剖面" ) );
 
-  m_dockWorkspace = new QMainWindow(this);
-  m_dockWorkspace->setWindowFlags(Qt::Widget);
-  m_dockWorkspace->setObjectName(QStringLiteral("previewDockWorkspace"));
-  m_dockWorkspace->setWindowTitle(tr("当前预览面板"));
-  m_dockWorkspace->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
-  m_dockWorkspace->setCentralWidget(m_mapStack);
-  m_dockManager = new PaleoDockManager(m_dockWorkspace, QStringLiteral("ui/layout/preview"));
-  m_sideDock = new QDockWidget(tr("图层 / 识别 / 剖面"), m_dockWorkspace);
-  m_sideDock->setObjectName(QStringLiteral("previewSideDock"));
-  m_sideDock->setWidget(m_sideTabs); m_sideDock->setMinimumWidth(260);
-  m_dockManager->addDock(Qt::RightDockWidgetArea, m_sideDock);
+  m_verticalSplitter = new QSplitter(Qt::Vertical, this);
+  m_verticalSplitter->setObjectName(QStringLiteral("previewVerticalSplitter"));
+  m_verticalSplitter->setChildrenCollapsible(false);
+  m_mainSplitter = new QSplitter(Qt::Horizontal, m_verticalSplitter);
+  m_mainSplitter->setObjectName(QStringLiteral("previewMainSplitter"));
+  m_mainSplitter->setChildrenCollapsible(false);
+  m_mainSplitter->addWidget(m_mapStack);
+  m_sidePanel = new QWidget(m_mainSplitter);
+  m_sidePanel->setObjectName(QStringLiteral("previewSidePanel"));
+  m_sidePanel->setMinimumWidth(260);
+  auto *sideLay = new QVBoxLayout(m_sidePanel);
+  sideLay->setContentsMargins(0, 0, 0, 0); sideLay->setSpacing(0); sideLay->addWidget(m_sideTabs);
+  m_mainSplitter->addWidget(m_sidePanel);
+  m_mainSplitter->setStretchFactor(0, 1); m_mainSplitter->setStretchFactor(1, 0);
+  m_mainSplitter->setSizes({740, 260});
   bindSideDockToggle(); setupLiveStylingTab();
   m_analysisTabs = new QTabWidget(this);
   m_analysisTabs->setObjectName(QStringLiteral("previewAnalysisTabs"));
-  m_analysisDock = new QDockWidget(tr("统计与分析"), m_dockWorkspace);
-  m_analysisDock->setObjectName(QStringLiteral("previewAnalysisDock"));
-  m_analysisDock->setWidget(m_analysisTabs);
-  m_dockManager->addDock(Qt::BottomDockWidgetArea, m_analysisDock);
-  m_analysisDock->hide();
-  m_dockWorkspace->resizeDocks({m_sideDock}, {260}, Qt::Horizontal);
-  m_dockManager->captureDefaultLayout();
+  m_analysisPanel = new QWidget(m_verticalSplitter);
+  m_analysisPanel->setObjectName(QStringLiteral("previewAnalysisPanel"));
+  auto *analysisLay = new QVBoxLayout(m_analysisPanel);
+  analysisLay->setContentsMargins(0, 0, 0, 0); analysisLay->setSpacing(0); analysisLay->addWidget(m_analysisTabs);
+  m_verticalSplitter->addWidget(m_mainSplitter); m_verticalSplitter->addWidget(m_analysisPanel);
+  m_verticalSplitter->setStretchFactor(0, 1); m_verticalSplitter->setStretchFactor(1, 0);
+  m_analysisPanel->hide();
 
   buildStatusBar();
   lay->addWidget(new PaleoToolRow(m_toolBarRow, this));
-  lay->addWidget(m_dockWorkspace, 1);
+  lay->addWidget(m_verticalSplitter, 1);
   lay->addWidget(new PaleoToolRow(m_statusBar, this));
 
   // ---- identify 核心（D7 + D6.4 空间索引缓存）----
@@ -769,9 +770,9 @@ void PreviewMapPage::addAnalysisTab( const QString &title, QWidget *w )
 {
   m_analysisTabs->addTab( w, title );
   if (m_analysisTabs->count() == 1) {
-    m_analysisDock->show();
-    m_dockWorkspace->resizeDocks({m_analysisDock}, {200}, Qt::Vertical);
-    m_dockManager->captureDefaultLayout();
+    m_analysisPanel->show();
+    const int totalH = m_verticalSplitter->height() > 260 ? m_verticalSplitter->height() : 600;
+    m_verticalSplitter->setSizes({totalH - 200, 200});
   }
 }
 
@@ -987,7 +988,7 @@ void PreviewMapPage::setupLiveStylingTab() {
       QStringLiteral("previewLiveStylingWidget"), false);
   m_sideTabs->addTab(m_liveStyling, QObject::tr("样式"));
   connect(m_toc, &PreviewTocPanel::liveStylingRequested, this, [this] {
-    if (m_sideDock) m_sideDock->show();
+    if (m_sidePanel) m_sidePanel->show();
     if (m_sideTabs && m_liveStyling) m_sideTabs->setCurrentWidget(m_liveStyling);
   });
 }

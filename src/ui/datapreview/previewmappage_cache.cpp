@@ -5,7 +5,6 @@
 #include "../../qgis/previewrendercache.h"
 
 #include <QAction>
-#include <QDockWidget>
 #include <QEvent>
 #include <QLabel>
 #include <QSignalBlocker>
@@ -15,30 +14,25 @@
 
 void PreviewMapPage::bindSideDockToggle()
 {
-  if ( !m_toolBar || !m_sideDock ) return;
+  if ( !m_toolBar || !m_sidePanel ) return;
   if ( !m_layersAction ) {
     m_layersAction = new QAction(
         PaleoIcons::qgisTheme( QStringLiteral( "mActionShowAllLayers.svg" ) ),
         QObject::tr( "图层" ), this );
     m_layersAction->setObjectName( QStringLiteral( "previewLayersAction" ) );
     m_layersAction->setCheckable( true );
-    m_layersAction->setChecked( !m_sideDock->isHidden() );
+    m_layersAction->setChecked( !m_sidePanel->isHidden() );
     m_layersAction->setToolTip( QObject::tr( "展开或折叠当前预览地图的图层列表面板" ) );
     connect( m_layersAction, &QAction::toggled, this, [this]( bool checked ) {
-      if ( m_sideDock ) {
-        m_sideDock->setVisible( checked );
+      if ( m_sidePanel ) {
+        m_sidePanel->setVisible( checked );
         if ( checked && m_sideTabs && m_toc )
           m_sideTabs->setCurrentWidget( m_toc );
       }
     } );
     m_toolBar->addAction( m_layersAction );
   }
-  connect( m_sideDock, &QDockWidget::visibilityChanged, m_layersAction, [this]( bool vis ) {
-    if ( m_layersAction ) {
-      QSignalBlocker b( m_layersAction );
-      m_layersAction->setChecked( vis );
-    }
-  } );
+  m_sidePanel->installEventFilter( this );
 }
 
 void PreviewMapPage::setupRenderCache()
@@ -79,6 +73,11 @@ void PreviewMapPage::setRenderCacheIdentity( const QString &assetId, const QStri
 
 bool PreviewMapPage::eventFilter( QObject *watched, QEvent *event )
 {
+  if ( watched == m_sidePanel && m_layersAction &&
+       ( event->type() == QEvent::Show || event->type() == QEvent::Hide ) ) {
+    QSignalBlocker b( m_layersAction );
+    m_layersAction->setChecked( event->type() == QEvent::Show );
+  }
   if ( watched == m_canvas && m_awaitingFirstSettledFrame &&
        ( event->type() == QEvent::Resize || event->type() == QEvent::Show ) ) {
     // Let the canvas finish propagating its final size to QGIS map settings.

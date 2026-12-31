@@ -13,6 +13,7 @@
 #include <QLabel>
 #include <QProgressBar>
 #include <QScrollArea>
+#include <QStatusBar>
 #include <QPalette>
 #include <QPointer>
 #include <QSettings>
@@ -947,6 +948,46 @@ void styleDashboardEmptyCard(QWidget *card, const QString &objectName) {
                "QFrame#%1 { background: %2; border: 1px dashed %3; "
                "border-radius: {rounded.md}px; }"))
         .arg(objectName, t.surface.name(), t.border.name());
+  });
+}
+
+void styleStatusBar(QStatusBar *bar) {
+  if (!bar) return;
+  bar->setFixedHeight(26);
+  bar->setContentsMargins(0, 0, 0, 0);
+  applyThemedStyleSheet(bar, [] {
+    const auto &t = tokens();
+    return metricStyleSheet(QStringLiteral(
+               "QStatusBar { background: %1; border-top: 1px solid %2; color: %3; "
+               "font-size: {typography.body}pt; font-weight: 400; "
+               "padding-left: {spacing.sm}px; padding-right: {spacing.sm}px; }"
+               "QStatusBar::item { border: none; margin: 0px; padding: 0px; }"
+               "QStatusBar QLabel { color: %4; background: transparent; border: none; "
+               "font-size: {typography.body}pt; font-weight: 400; "
+               "padding: 0px {spacing.xs}px; margin: 0px; }"
+               "QStatusBar QLabel[statusRole=\"muted\"] { color: %3; }"
+               "QStatusBar QToolButton, QStatusBar QPushButton { color: %4; background: transparent; "
+               "border: 1px solid transparent; border-radius: {rounded.sm}px; "
+               "font-size: {typography.body}pt; font-weight: 400; "
+               "padding: 0px {spacing.xs}px; margin: 0px; }"
+               "QStatusBar QToolButton:hover, QStatusBar QPushButton:hover { "
+               "background: %5; border-color: %2; }"
+               "QStatusBar QToolButton:disabled, QStatusBar QPushButton:disabled { color: %6; }"
+               "QStatusBar QToolButton[popupMode=\"1\"] { padding-right: 14px; }"
+               "QStatusBar QToolButton::menu-button { border: none; width: 12px; }"
+               "QStatusBar QToolButton[statusTone=\"muted\"] { color: %3; }"
+               "QStatusBar QToolButton[statusTone=\"warning\"] { color: %7; font-weight: 500; }"
+               "QStatusBar QToolButton[statusTone=\"warning\"]:hover { "
+               "background: %8; border-color: %9; }"
+               "QStatusBar QFrame[statusSeparator=\"true\"] { background: %2; border: none; "
+               "min-width: 1px; max-width: 1px; min-height: 12px; max-height: 12px; "
+               "margin: 0px {spacing.xs}px; }"
+               "QStatusBar QProgressBar { border: none; background: %10; border-radius: 3px; "
+               "min-height: 6px; max-height: 6px; margin: 0px {spacing.xs}px; }"
+               "QStatusBar QProgressBar::chunk { background: %11; border-radius: 3px; }"))
+        .arg(t.surface.name(), t.border.name(), t.textMuted.name(), t.text.name(),
+             t.surfaceAltRaised.name(), t.textDisabled.name(), t.warningText.name(),
+             t.warningBg.name(), t.warning.name(), t.surfaceAlt.name(), t.primary.name());
   });
 }
 }

@@ -18,6 +18,7 @@ class QPushButton;
 class QAbstractButton;
 class QProgressBar;
 class QScrollArea;
+class QStatusBar;
 class QToolButton;
 class QWidget;
 
@@ -154,6 +155,7 @@ namespace PaleoTheme
                                                   const QString &bannerObjectName,
                                                   const QString &stopObjectName);
   PALEO_UI_KIT_EXPORT void styleDropZoneOverlay(QWidget *overlay);
+  PALEO_UI_KIT_EXPORT void styleStatusBar(QStatusBar *bar);
 
   // ---- 工区看板共享样式出口（随主题切换自动重算，零散落 inline QSS）----
   PALEO_UI_KIT_EXPORT void styleDashboardScrollArea(QScrollArea *scroll, QWidget *body);

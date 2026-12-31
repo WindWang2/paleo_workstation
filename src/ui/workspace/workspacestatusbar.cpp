@@ -7,6 +7,7 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
+#include <QFrame>
 #include <QLabel>
 #include <QMenu>
 #include <QStatusBar>
@@ -65,8 +66,8 @@ QString channelStyleSheet(LinkageChannel ch, PaleoTheme::Theme theme) {
   return PaleoTheme::metricStyleSheet(
       QStringLiteral(
           "QToolButton { color: %1; background: %2; border: 1px solid %3; "
-          "border-radius: {rounded.sm}px; padding: 0 {spacing.xs}px; "
-          "font-size: {typography.label}pt; } "
+          "border-radius: {rounded.sm}px; padding: 0 {spacing.sm}px; "
+          "font-size: {typography.body}pt; font-weight: 500; } "
           "QToolButton::menu-indicator { image: none; width: 0px; }"),
       theme)
       .arg(fg.name(), bg.name(), border.name());
@@ -173,7 +174,8 @@ void LinkageChannelPill::refreshAppearance() {
   setStyleSheet(channelStyleSheet(m_channel, PaleoTheme::currentTheme()));
 }
 
-WorkspaceStatusBarController::WorkspaceStatusBarController(QStatusBar *statusBar, QObject *parent)
+WorkspaceStatusBarController::WorkspaceStatusBarController(QStatusBar *statusBar, QObject *parent,
+                                                           bool deferChannelPill)
     : QObject(parent), m_statusBar(statusBar) {
   if (!m_statusBar) {
     return;
@@ -181,11 +183,15 @@ WorkspaceStatusBarController::WorkspaceStatusBarController(QStatusBar *statusBar
   m_metricsLabel = new QLabel(m_statusBar);
   m_metricsLabel->setObjectName(QStringLiteral("statusViewMetrics"));
   m_metricsLabel->setFont(PaleoTheme::monoFont());
+  m_metricsLabel->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
+  m_metricsLabel->setFixedHeight(20);
   m_metricsLabel->setVisible(false);
 
   m_undoLabel = new QLabel(m_statusBar);
   m_undoLabel->setObjectName(QStringLiteral("statusUndoTarget"));
-  PaleoTheme::styleMutedCaption(m_undoLabel);
+  m_undoLabel->setProperty("statusRole", QStringLiteral("muted"));
+  m_undoLabel->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
+  m_undoLabel->setFixedHeight(20);
   m_undoLabel->setVisible(false);
 
   m_channelPill = new LinkageChannelPill(m_statusBar);
@@ -195,7 +201,22 @@ WorkspaceStatusBarController::WorkspaceStatusBarController(QStatusBar *statusBar
 
   m_statusBar->addPermanentWidget(m_metricsLabel);
   m_statusBar->addPermanentWidget(m_undoLabel);
+  if (!deferChannelPill) {
+    appendChannelPill();
+  }
+}
+
+void WorkspaceStatusBarController::appendChannelPill() {
+  if (!m_statusBar || !m_channelPill || m_channelPillAppended) {
+    return;
+  }
+  auto *sep = new QFrame(m_statusBar);
+  sep->setObjectName(QStringLiteral("statusLinkageSeparator"));
+  sep->setProperty("statusSeparator", true);
+  sep->setFixedSize(1, 12);
+  m_statusBar->addPermanentWidget(sep);
   m_statusBar->addPermanentWidget(m_channelPill);
+  m_channelPillAppended = true;
 }
 
 void WorkspaceStatusBarController::registerMap2DReadoutWidgets(QWidget *coords,
@@ -207,6 +228,18 @@ void WorkspaceStatusBarController::registerMap2DReadoutWidgets(QWidget *coords,
       m_map2dWidgets.append(w);
     }
   }
+  syncReadoutSeparator();
+}
+
+void WorkspaceStatusBarController::registerMap2DExtraWidget(QWidget *widget) {
+  if (widget) {
+    m_map2dExtraWidgets.append(widget);
+  }
+}
+
+void WorkspaceStatusBarController::setReadoutLeadingSeparator(QWidget *separator) {
+  m_readoutLeadingSep = separator;
+  syncReadoutSeparator();
 }
 
 void WorkspaceStatusBarController::setMap2DWidgetsVisible(bool visible) {
@@ -215,6 +248,23 @@ void WorkspaceStatusBarController::setMap2DWidgetsVisible(bool visible) {
       w->setVisible(visible);
     }
   }
+  for (const auto &w : m_map2dExtraWidgets) {
+    if (w) {
+      w->setVisible(visible);
+    }
+  }
+}
+
+void WorkspaceStatusBarController::syncReadoutSeparator() {
+  if (!m_readoutLeadingSep) {
+    return;
+  }
+  const bool hasMap2D = (m_activeViewTypeId.isEmpty() ||
+                         m_activeViewTypeId == QLatin1String(ViewTypeIds::kMap2D)) &&
+                        !m_map2dWidgets.isEmpty();
+  const bool hasMetrics = m_metricsLabel && !m_metricsLabel->isHidden();
+  const bool hasUndo = m_undoLabel && !m_undoLabel->isHidden();
+  m_readoutLeadingSep->setVisible(hasMap2D || hasMetrics || hasUndo);
 }
 
 QString WorkspaceStatusBarController::defaultMetricsPlaceholder(const QString &viewTypeId,
@@ -286,6 +336,7 @@ void WorkspaceStatusBarController::setActiveView(const QString &viewTypeId,
       m_metricsLabel->setVisible(!text.isEmpty());
     }
   }
+  syncReadoutSeparator();
 }
 
 void WorkspaceStatusBarController::updateReadout(const ViewStatusReadout &readout) {
@@ -301,6 +352,7 @@ void WorkspaceStatusBarController::updateReadout(const ViewStatusReadout &readou
   if (!text.isEmpty()) {
     m_metricsLabel->setText(text);
     m_metricsLabel->setVisible(true);
+    syncReadoutSeparator();
   }
 }
 
@@ -347,10 +399,12 @@ void WorkspaceStatusBarController::syncUndoStep(bool available, const QString &d
   }
   if (!available || description.trimmed().isEmpty()) {
     m_undoLabel->setVisible(false);
+    syncReadoutSeparator();
     return;
   }
   const QString full = tr("撤销：%1").arg(description.trimmed());
   m_undoLabel->setText(truncateText(full, 28));
   m_undoLabel->setToolTip(full);
   m_undoLabel->setVisible(true);
+  syncReadoutSeparator();
 }

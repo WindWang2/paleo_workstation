@@ -39,6 +39,9 @@ class PALEO_DATA_GIS_EXPORT QgisProjectService : public QObject
       QString paleoLayerId;  // customProperty("paleoLayerId")——草稿重试复核键，与图层 id 不同
     };
     QList<DirtyEditableLayer> dirtyEditableVectorLayers() const;
+    // 工程级脏状态（QgsProject::isDirty 的无 Qgs 符号封装）：版面/样式/图层树/
+    // 工程属性等只存 .qgz 的改动也计入，与窗口标题 [*] 同口径。
+    bool isProjectDirty() const;
     bool openProject(const QString &qgzPath);       // resolves manifest placeholders on demand
     bool openProjectAsync(const QString &input);
     // Called on the owner thread to capture a worker-only preparation closure.
@@ -132,6 +135,8 @@ class PALEO_DATA_GIS_EXPORT QgisProjectService : public QObject
     void openAborted(); // 取消接管；后台读写结束后才能释放工程锁
     void openWorkerFinished();
     void mapConfigurationChanged();
+    // 转发 QgsProject::isDirtyChanged（工程实例随服务常驻，构造时一次性接线）。
+    void projectDirtyChanged(bool dirty);
 
   private:
     void adoptBackgroundOpen(const std::shared_ptr<ProjectLoadState> &state, quint64 generation, int phase);

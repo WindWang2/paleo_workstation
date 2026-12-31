@@ -121,6 +121,7 @@ QgisProjectService::QgisProjectService( QObject *parent )
   : QObject( parent )
   , m_project( new QgsProject( this ) )
 {
+  connect(m_project, &QgsProject::isDirtyChanged, this, &QgisProjectService::projectDirtyChanged);
   connect(m_project, &QgsProject::readProject, this, [this](const QDomDocument &doc) {
     if (!hasSavedSnapping(doc)) setDefaultSnapping(m_project);
   });
@@ -592,6 +593,11 @@ QList<QgisProjectService::DirtyEditableLayer> QgisProjectService::dirtyEditableV
       if (vl->isEditable() && vl->isModified())
         out.append({vl->id(), vl->name().isEmpty() ? vl->id() : vl->name(), vl->customProperty("paleoLayerId").toString()});
   return out;
+}
+
+bool QgisProjectService::isProjectDirty() const
+{
+  return m_project && m_project->isDirty();
 }
 
 QString QgisProjectService::readProjectEntry(const QString &scope, const QString &key) const

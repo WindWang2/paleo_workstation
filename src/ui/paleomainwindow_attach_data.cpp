@@ -35,6 +35,9 @@
 #include "ui/host/viewregistry.h"
 #include "ui/workspace/workspacelayoutpresets.h"
 #include "datapreview/workspacedashboardsnapshot.h"
+#include "ui/host/ipaleoshellhost.h"
+#include "ui/host/iprojectsaveparticipant.h"
+#include "ui/host/shellhookregistry.h"
 #include "../workflow/commanddispatcher.h"
 #include "../workflow/folderimport.h"
 
@@ -796,7 +799,14 @@ void PaleoMainWindow::attachProjectDashboard(DataPage *dataPage, DataPreviewTabs
     info.projectPath = projSvc->projectPath();
     info.projectOpen = !info.projectPath.isEmpty();
     info.readOnly = self->isProjectReadOnly();
-    info.hasUnsavedChanges = !projSvc->dirtyEditableVectorLayers().isEmpty();
+    // 与关窗/切工程保存询问同口径：QgsProject 工程级脏状态 + 地层未保存解释
+    //（编辑中的矢量图层改动本身也会把 QgsProject 标脏，这里保留兜底）。
+    info.hasUnsavedChanges = projSvc->isProjectDirty() || !projSvc->dirtyEditableVectorLayers().isEmpty();
+    auto *stratSave = self->m_impl->m_shellHooks
+        ? static_cast<paleo::host::IProjectSaveParticipant *>(self->m_impl->m_shellHooks->findUiBridgeRaw(
+              QString::fromLatin1(paleo::host::UiBridgeIds::kStratigraphySaveParticipant)))
+        : nullptr;
+    if (stratSave && stratSave->hasUnsavedChanges()) info.hasUnsavedChanges = true;
     if (auto *qgsProj = projSvc->project()) {
       const QString auth = qgsProj->crs().authid();
       if (!auth.isEmpty()) info.crsDisplay = auth;
@@ -859,11 +869,17 @@ void PaleoMainWindow::attachProjectDashboard(DataPage *dataPage, DataPreviewTabs
     if (self) self->applyWorkspaceLayoutPreset(presetId);
   };
   dashHost.onResetLayout = [self] { if (self) self->resetWorkspaceLayout(); };
+  // view.dashboard 工厂视图经宿主桥获得同一份上下文与变更广播。
+  auto *dashBridge = paleo::dashboard::WorkspaceDashboardHostBridge::ensureFor(this);
+  dashBridge->setHostContext(dashHost);
   preview->setDashboardHostContext(std::move(dashHost));
 
-  const auto notifyDash = [previewPtr] {
+  QPointer<paleo::dashboard::WorkspaceDashboardHostBridge> bridgePtr(dashBridge);
+  const auto notifyDash = [previewPtr, bridgePtr] {
     if (previewPtr) previewPtr->notifyDashboardDataChanged();
+    if (bridgePtr) bridgePtr->notifyDataChanged();
   };
+  connect(m_impl->m_projectSvc, &QgisProjectService::projectDirtyChanged, preview, notifyDash);
   connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, preview, notifyDash);
   connect(m_impl->m_projectSvc, &QgisProjectService::projectClosed, preview, notifyDash);
   connect(m_impl->m_projectSvc, &QgisProjectService::projectWritten, preview, notifyDash);

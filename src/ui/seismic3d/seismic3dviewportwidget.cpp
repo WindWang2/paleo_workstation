@@ -167,7 +167,9 @@ void Seismic3DViewportWidget::initializeGL() {
             frameRenderer_.SetSecondaryVolume(this, *volume_, secondaryVolume_);
             secondaryPending_ = false;
         }
-        if (width() > 0 && height() > 0) {
+        if (reparentSnapshot_.has_value()) {
+            applyReparentSnapshot();
+        } else if (width() > 0 && height() > 0) {
             fitToBounds();
             initialFitDone_ = true;
         }

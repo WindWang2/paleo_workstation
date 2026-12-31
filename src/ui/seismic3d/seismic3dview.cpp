@@ -387,6 +387,20 @@ void Seismic3DView::publishSliceReadout() {
   emit statusReadoutChanged(m_statusReadout);
 }
 
+void Seismic3DView::prepareForReparent(bool toFloating) {
+  Q_UNUSED(toFloating);
+  if (m_panel && m_panel->viewport()) {
+    m_panel->viewport()->prepareForReparent();
+  }
+}
+
+void Seismic3DView::finishReparent(bool isFloating) {
+  Q_UNUSED(isFloating);
+  if (m_panel && m_panel->viewport()) {
+    m_panel->viewport()->finishReparent();
+  }
+}
+
 std::shared_ptr<IPaleoViewFactory> createSeismic3DViewFactory(Seismic3DViewHooks hooks) {
   return std::make_shared<Seismic3DViewFactory>(std::move(hooks));
 }

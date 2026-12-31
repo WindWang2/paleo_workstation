@@ -11,6 +11,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "seismiccameracontroller.h"
@@ -148,6 +149,51 @@ public:
     [[nodiscard]] const SeismicCameraController &camera() const { return camera_; }
     [[nodiscard]] SeismicCameraController &camera() { return camera_; }
 
+    struct ReparentSnapshot {
+        SeismicCameraController::CameraState cameraState;
+        float sliceAlpha = 1.0f;
+        bool frameVisible = true;
+        bool stackVisible = false;
+        int stackLayerCount = 16;
+        bool inlineVisible = true;
+        bool xlineVisible = true;
+        bool timeVisible = true;
+        bool wellLabelsVisible = false;
+        bool horizonsVisible = true;
+        FaultSceneFit faultFit;
+        bool initialFitDone = false;
+    };
+
+    void prepareForReparent() {
+        ReparentSnapshot snap;
+        snap.cameraState = camera_.state();
+        snap.sliceAlpha = sliceAlpha();
+        snap.frameVisible = isFrameVisible();
+        snap.stackVisible = isStackVisible();
+        snap.stackLayerCount = stackLayerCount_;
+        snap.inlineVisible = isSlotVisible(SeismicSliceSlot::Inline);
+        snap.xlineVisible = isSlotVisible(SeismicSliceSlot::Crossline);
+        snap.timeVisible = isSlotVisible(SeismicSliceSlot::Time);
+        snap.wellLabelsVisible = wellLabelsVisible_;
+        snap.horizonsVisible = areHorizonsVisible();
+        snap.faultFit = faultFit_;
+        snap.initialFitDone = initialFitDone_;
+        reparentSnapshot_ = snap;
+        if (!wellsForLabels_.empty())
+            wellsPending_ = true;
+        if (secondaryVolume_)
+            secondaryPending_ = true;
+    }
+
+    void finishReparent() {
+        if (reparentSnapshot_.has_value())
+            applyReparentSnapshot();
+        else
+            update();
+    }
+
+    [[nodiscard]] bool hasReparentSnapshot() const { return reparentSnapshot_.has_value(); }
+
 signals:
     void cameraChanged();
     void volumeLoaded();
@@ -231,6 +277,27 @@ private:
     std::vector<PendingPropertySlice> replayProperty_;
     void rememberPropertyReplay(PendingPropertySlice rec);
     void onContextAboutToBeDestroyed();
+    void applyReparentSnapshot() {
+        if (!reparentSnapshot_.has_value())
+            return;
+        const ReparentSnapshot snap = *reparentSnapshot_;
+        reparentSnapshot_.reset();
+        camera_.setExactNativeState(snap.cameraState);
+        faultFit_ = snap.faultFit;
+        initialFitDone_ = snap.initialFitDone;
+        setSliceAlpha(snap.sliceAlpha);
+        setFrameVisible(snap.frameVisible);
+        setStackLayerCount(snap.stackLayerCount);
+        setStackVisible(snap.stackVisible);
+        setSlotVisible(SeismicSliceSlot::Inline, snap.inlineVisible);
+        setSlotVisible(SeismicSliceSlot::Crossline, snap.xlineVisible);
+        setSlotVisible(SeismicSliceSlot::Time, snap.timeVisible);
+        setWellLabelsVisible(snap.wellLabelsVisible);
+        setHorizonsVisible(snap.horizonsVisible);
+        update();
+        emit cameraChanged();
+    }
+    std::optional<ReparentSnapshot> reparentSnapshot_;
 
     // 当前三向切片索引（拖动换算基准；面板 setSlice 时同步喂）
     int sliceIndex_[3] = {0, 0, 0};

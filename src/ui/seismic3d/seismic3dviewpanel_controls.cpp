@@ -16,6 +16,7 @@
 #include <QCoreApplication>
 #include "../paleodialog.h"
 #include <QMenu>
+#include <QWidgetAction>
 #include <QFormLayout>
 #include <QLineEdit>
 #include <QRegularExpression>
@@ -54,18 +55,18 @@ void Seismic3DViewPanel::buildUi() {
     mainLay->setContentsMargins(0, 0, 0, 0);
     mainLay->setSpacing(0);
 
-    // 1. Top ToolBar
+    // 1. 紧凑单行顶栏（高频视角/切片/色标/解释/截图 + 低频「工具 ▾」弹出面板）
     topBar_ = new QWidget(this);
     PaleoTheme::styleSurfaceContainer(topBar_, PaleoTheme::SurfaceRole::SurfaceAlt);
     auto *topLay = new QHBoxLayout(topBar_);
-    topLay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
+    topLay->setContentsMargins(PaleoTheme::tokens().spacingSm, 2, PaleoTheme::tokens().spacingSm, 2);
     topLay->setSpacing(PaleoTheme::tokens().spacingXs);
 
-    btnIso_ = createToolBtn(tr("等轴测"), tr("切换至等轴测视角"));
+    btnIso_ = createToolBtn(tr("等轴"), tr("切换至等轴测视角"));
     btnTop_ = createToolBtn(tr("俯视"), tr("切换至俯视 (平面) 视角"));
     btnFront_ = createToolBtn(tr("正视"), tr("切换至正视视角"));
     btnSide_ = createToolBtn(tr("侧视"), tr("切换至侧视视角"));
-    btnFit_ = createToolBtn(tr("居中复位"), tr("居中并重置相机视角"));
+    btnFit_ = createToolBtn(tr("复位"), tr("居中并重置相机视角"));
 
     topLay->addWidget(btnIso_);
     topLay->addWidget(btnTop_);
@@ -78,15 +79,14 @@ void Seismic3DViewPanel::buildUi() {
     topLay->addWidget(sep);
 
     btnFrame_ = createToolBtn(tr("包围盒"), tr("显示/隐藏工区三维包围线框"), true, true);
-    btnInline_ = createToolBtn(tr("纵测线 (IL)"), tr("显示/隐藏纵测线切片"), true, true);
-    btnCrossline_ = createToolBtn(tr("横测线 (XL)"), tr("显示/隐藏横测线切片"), true, true);
-    btnTime_ = createToolBtn(tr("时间切片 (Z)"), tr("显示/隐藏时间切片"), true, true);
+    btnInline_ = createToolBtn(tr("IL"), tr("显示/隐藏纵测线 (Inline) 切片"), true, true);
+    btnCrossline_ = createToolBtn(tr("XL"), tr("显示/隐藏横测线 (Crossline) 切片"), true, true);
+    btnTime_ = createToolBtn(tr("Z"), tr("显示/隐藏水平时间 (Time) 切片"), true, true);
 
     topLay->addWidget(btnFrame_);
     topLay->addWidget(btnInline_);
     topLay->addWidget(btnCrossline_);
     topLay->addWidget(btnTime_);
-    topLay->addStretch();
 
     qualityLabel_ = new QLabel(topBar_);
     qualityLabel_->setObjectName(QStringLiteral("seismic3DLodLabel"));
@@ -98,90 +98,18 @@ void Seismic3DViewPanel::buildUi() {
     qualityLabel_->setContentsMargins(PaleoTheme::tokens().spacingXs, 0,
                                       PaleoTheme::tokens().spacingXs, 0);
     PaleoTheme::styleTextRole(qualityLabel_, PaleoTheme::TextRole::Muted);
-    qualityLabel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    qualityLabel_->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+    qualityLabel_->setVisible(false);
 
     mainLay->addWidget(topBar_);
-    mainLay->addWidget(qualityLabel_);
 
-    // 2. Center Viewport
+    // 2. Center Viewport（最大化垂直高度给三维 OpenGL 立体画布）
     viewport_ = new Seismic3DViewportWidget(this);
     viewport_->setObjectName(QStringLiteral("seismic3DViewport"));
     mainLay->addWidget(viewport_, 1);
 
-    // 3. Bottom Sliders Bar
-    auto *bottomBar = new QWidget(this);
-    PaleoTheme::styleSurfaceContainer(bottomBar, PaleoTheme::SurfaceRole::Surface);
-    auto *bottomLay = new QGridLayout(bottomBar);
-    bottomLay->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingSm);
-    bottomLay->setHorizontalSpacing(PaleoTheme::tokens().spacingSm);
-    bottomLay->setVerticalSpacing(PaleoTheme::tokens().spacingSm);
-
-    const QFont monoFont = PaleoTheme::monoFont();
-
-    // Inline row
-    auto *lblIl = new QLabel(tr("纵测线 (IL):"), bottomBar);
-    {
-        QFont f = lblIl->font();
-        f.setWeight(QFont::Medium);
-        lblIl->setFont(f);
-    }
-    PaleoTheme::styleTextRole(lblIl, PaleoTheme::TextRole::Normal);
-    inlineSlider_ = new QSlider(Qt::Horizontal, bottomBar);
-    inlineSlider_->setObjectName(QStringLiteral("inlineSlider"));
-    inlineSpin_ = new QSpinBox(bottomBar);
-    inlineSpin_->setObjectName(QStringLiteral("inlineSpin"));
-    inlineSpin_->setFont(monoFont);
-    paleo::ui::fitWidthAtLeast(inlineSpin_, 75);
-
-    bottomLay->addWidget(lblIl, 0, 0);
-    bottomLay->addWidget(inlineSlider_, 0, 1);
-    bottomLay->addWidget(inlineSpin_, 0, 2);
-
-    // Crossline row
-    auto *lblXl = new QLabel(tr("横测线 (XL):"), bottomBar);
-    {
-        QFont f = lblXl->font();
-        f.setWeight(QFont::Medium);
-        lblXl->setFont(f);
-    }
-    PaleoTheme::styleTextRole(lblXl, PaleoTheme::TextRole::Normal);
-    xlineSlider_ = new QSlider(Qt::Horizontal, bottomBar);
-    xlineSlider_->setObjectName(QStringLiteral("xlineSlider"));
-    xlineSpin_ = new QSpinBox(bottomBar);
-    xlineSpin_->setObjectName(QStringLiteral("xlineSpin"));
-    xlineSpin_->setFont(monoFont);
-    paleo::ui::fitWidthAtLeast(xlineSpin_, 75);
-
-    bottomLay->addWidget(lblXl, 1, 0);
-    bottomLay->addWidget(xlineSlider_, 1, 1);
-    bottomLay->addWidget(xlineSpin_, 1, 2);
-
-    // Time row
-    auto *lblTime = new QLabel(tr("时间 (Z):"), bottomBar);
-    {
-        QFont f = lblTime->font();
-        f.setWeight(QFont::Medium);
-        lblTime->setFont(f);
-    }
-    PaleoTheme::styleTextRole(lblTime, PaleoTheme::TextRole::Normal);
-    timeSlider_ = new QSlider(Qt::Horizontal, bottomBar);
-    timeSlider_->setObjectName(QStringLiteral("timeSlider"));
-    timeSpin_ = new QSpinBox(bottomBar);
-    timeSpin_->setObjectName(QStringLiteral("timeSpin"));
-    timeSpin_->setFont(monoFont);
-    paleo::ui::fitWidthAtLeast(timeSpin_, 75);
-    timeMsLabel_ = new QLabel(QStringLiteral("0.0 ms"), bottomBar);
-    timeMsLabel_->setObjectName(QStringLiteral("timeMsLabel"));
-    timeMsLabel_->setFont(monoFont);
-    PaleoTheme::styleTextRole(timeMsLabel_, PaleoTheme::TextRole::Muted);
-    timeMsLabel_->setFixedWidth(timeMsLabel_->fontMetrics().horizontalAdvance(QStringLiteral("99999.9 ms")) + timeMsLabel_->fontMetrics().averageCharWidth()); // #881
-
-    bottomLay->addWidget(lblTime, 2, 0);
-    bottomLay->addWidget(timeSlider_, 2, 1);
-    bottomLay->addWidget(timeSpin_, 2, 2);
-    bottomLay->addWidget(timeMsLabel_, 2, 3);
-
-    mainLay->addWidget(bottomBar);
+    // 3. 单行三列紧凑滑块栏（IL / XL / Z 横排，把 3 行压缩为 1 行）
+    buildBottomSliceBar(mainLay);
 
     // Connections - Toolbar
     connect(btnIso_, &QToolButton::clicked, this, [this]() {
@@ -287,25 +215,165 @@ void Seismic3DViewPanel::buildUi() {
 
 // ---- D3.x 显示控制行 ----
 // #554：按控件族机械拆分（构建+接线一体，可独立调用；入栏顺序不变）。
-void Seismic3DViewPanel::buildDisplayBar() {
-    displayBar_ = new QWidget(this);
-    PaleoTheme::styleSurfaceContainer(displayBar_, PaleoTheme::SurfaceRole::Surface);
-    auto *lay = new QHBoxLayout(displayBar_);
-    lay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingXs);
-    lay->setSpacing(PaleoTheme::tokens().spacingXs);
-    buildColorControls(lay, displayBar_);      // D3.5/D3.3 色标 + 透明度/值域
-    buildRenderControls(lay, displayBar_);     // D7.1/D3.1/D7.2/D7.3 TF/体渲染/剖面/解释
-    buildSweepControls(lay, displayBar_);      // D7.4 扫掠
-    buildViewControls(lay, displayBar_);       // D3.10/D3.6/D3.7 帧率/书签/截图
+void Seismic3DViewPanel::buildBottomSliceBar(QVBoxLayout *mainLay) {
+    auto *bottomBar = new QWidget(this);
+    PaleoTheme::styleSurfaceContainer(bottomBar, PaleoTheme::SurfaceRole::Surface);
+    auto *bottomLay = new QHBoxLayout(bottomBar);
+    const auto &t = PaleoTheme::tokens();
+    bottomLay->setContentsMargins(t.spacingSm, 3, t.spacingSm, 3);
+    bottomLay->setSpacing(t.spacingXs);
+
+    const QFont monoFont = PaleoTheme::monoFont();
+    auto makeAxisLabel = [bottomBar](const QString &text, const QString &tip) {
+        auto *lbl = new QLabel(text, bottomBar);
+        QFont f = lbl->font();
+        f.setWeight(QFont::Medium);
+        lbl->setFont(f);
+        lbl->setToolTip(tip);
+        PaleoTheme::styleTextRole(lbl, PaleoTheme::TextRole::Normal);
+        return lbl;
+    };
+    auto addSep = [bottomBar, bottomLay]() {
+        auto *sep = new QFrame(bottomBar);
+        sep->setFrameShape(QFrame::VLine);
+        bottomLay->addWidget(sep);
+    };
+
+    // Inline
+    bottomLay->addWidget(makeAxisLabel(tr("IL:"), tr("纵测线 (Inline) 索引")));
+    inlineSlider_ = new QSlider(Qt::Horizontal, bottomBar);
+    inlineSlider_->setObjectName(QStringLiteral("inlineSlider"));
+    inlineSlider_->setMinimumWidth(64);
+    inlineSpin_ = new QSpinBox(bottomBar);
+    inlineSpin_->setObjectName(QStringLiteral("inlineSpin"));
+    inlineSpin_->setFont(monoFont);
+    paleo::ui::fitWidthAtLeast(inlineSpin_, 64);
+    bottomLay->addWidget(inlineSlider_, 1);
+    bottomLay->addWidget(inlineSpin_);
+
+    addSep();
+
+    // Crossline
+    bottomLay->addWidget(makeAxisLabel(tr("XL:"), tr("横测线 (Crossline) 索引")));
+    xlineSlider_ = new QSlider(Qt::Horizontal, bottomBar);
+    xlineSlider_->setObjectName(QStringLiteral("xlineSlider"));
+    xlineSlider_->setMinimumWidth(64);
+    xlineSpin_ = new QSpinBox(bottomBar);
+    xlineSpin_->setObjectName(QStringLiteral("xlineSpin"));
+    xlineSpin_->setFont(monoFont);
+    paleo::ui::fitWidthAtLeast(xlineSpin_, 64);
+    bottomLay->addWidget(xlineSlider_, 1);
+    bottomLay->addWidget(xlineSpin_);
+
+    addSep();
+
+    // Time
+    bottomLay->addWidget(makeAxisLabel(tr("Z:"), tr("水平时间切片采样索引")));
+    timeSlider_ = new QSlider(Qt::Horizontal, bottomBar);
+    timeSlider_->setObjectName(QStringLiteral("timeSlider"));
+    timeSlider_->setMinimumWidth(64);
+    timeSpin_ = new QSpinBox(bottomBar);
+    timeSpin_->setObjectName(QStringLiteral("timeSpin"));
+    timeSpin_->setFont(monoFont);
+    paleo::ui::fitWidthAtLeast(timeSpin_, 64);
+    timeMsLabel_ = new QLabel(QStringLiteral("0.0 ms"), bottomBar);
+    timeMsLabel_->setObjectName(QStringLiteral("timeMsLabel"));
+    timeMsLabel_->setFont(monoFont);
+    PaleoTheme::styleTextRole(timeMsLabel_, PaleoTheme::TextRole::Muted);
+    timeMsLabel_->setFixedWidth(timeMsLabel_->fontMetrics().horizontalAdvance(QStringLiteral("99999.9 ms")) + timeMsLabel_->fontMetrics().averageCharWidth()); // #881
+    bottomLay->addWidget(timeSlider_, 1);
+    bottomLay->addWidget(timeSpin_);
+    bottomLay->addWidget(timeMsLabel_);
+
+    mainLay->addWidget(bottomBar);
+}
+
+void Seismic3DViewPanel::ensureMemoryHintBar() {
+    if (memoryHintBar_)
+        return;
+    const auto &t = PaleoTheme::tokens();
+    memoryHintBar_ = new QWidget(this);
+    memoryHintBar_->setObjectName(QStringLiteral("seismic3DMemoryHintBar"));
+    PaleoTheme::styleSurfaceContainer(memoryHintBar_, PaleoTheme::SurfaceRole::SurfaceAlt);
+    auto *lay = new QHBoxLayout(memoryHintBar_);
+    lay->setContentsMargins(t.spacingSm, 2, t.spacingSm, 2);
+    lay->setSpacing(t.spacingXs);
+
+    memoryHintLabel_ = new QLabel(memoryHintBar_);
+    memoryHintLabel_->setFont(PaleoTheme::bodyFont(t.labelPt));
+    PaleoTheme::styleTextRole(memoryHintLabel_, PaleoTheme::TextRole::Warning);
+    memoryHintLabel_->setWordWrap(false);
+    memoryHintLabel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    lay->addWidget(memoryHintLabel_, 1);
+
+    auto *btnDismiss = createToolBtn(QStringLiteral("×"), tr("收起提示"));
+    btnDismiss->setObjectName(QStringLiteral("btnDismissMemoryHint"));
+    connect(btnDismiss, &QToolButton::clicked, memoryHintBar_, &QWidget::hide);
+    lay->addWidget(btnDismiss);
+
     if (auto *mainLay = qobject_cast<QVBoxLayout *>(layout()))
-        mainLay->insertWidget(1, displayBar_); // 顶栏与视口之间
+        mainLay->addWidget(memoryHintBar_);
+}
+
+void Seismic3DViewPanel::buildDisplayBar() {
+    auto *toolsMenu = new QMenu(this);
+    displayBar_ = new QWidget(toolsMenu);
+    PaleoTheme::styleSurfaceContainer(displayBar_, PaleoTheme::SurfaceRole::Surface);
+    auto *panelLay = new QVBoxLayout(displayBar_);
+    const auto &t = PaleoTheme::tokens();
+    panelLay->setContentsMargins(t.spacingSm, t.spacingSm, t.spacingSm, t.spacingSm);
+    panelLay->setSpacing(t.spacingXs);
+
+    auto makeRow = [panelLay, &t]() {
+        auto *row = new QHBoxLayout();
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(t.spacingXs);
+        panelLay->addLayout(row);
+        return row;
+    };
+
+    auto *colorLay = makeRow();
+    auto *renderLay = makeRow();
+    auto *sweepLay = makeRow();
+    auto *viewLay = makeRow();
+
+    buildColorControls(colorLay, displayBar_);      // D3.5/D3.3 色标 + 透明度/值域
+    buildRenderControls(renderLay, displayBar_);    // D7.1/D3.1/D7.2/D7.3 TF/体渲染/剖面/解释
+    buildSweepControls(sweepLay, displayBar_);      // D7.4 扫掠
+    buildViewControls(viewLay, displayBar_);        // D3.10/D3.6/D3.7 帧率/书签/截图
+
+    auto *wa = new QWidgetAction(toolsMenu);
+    wa->setDefaultWidget(displayBar_);
+    toolsMenu->addAction(wa);
+
+    btnToolsMenu_ = createToolBtn(tr("工具 ▾"), tr("显示参数、传递函数、体渲染、斜剖面/栅栏、扫掠动画与视角书签"));
+    btnToolsMenu_->setObjectName(QStringLiteral("btn3dToolsMenu"));
+    btnToolsMenu_->setPopupMode(QToolButton::InstantPopup);
+    btnToolsMenu_->setMenu(toolsMenu);
+
+    // 将高频色标、解释层位菜单、截图与「工具 ▾」收口至单行 topBar_
+    if (auto *topLay = qobject_cast<QHBoxLayout *>(topBar_->layout())) {
+        colorLay->removeWidget(cboColorMap_);
+        renderLay->removeWidget(btnOverlay_);
+        viewLay->removeWidget(btnShot_);
+        auto *sep = new QFrame(topBar_);
+        sep->setFrameShape(QFrame::VLine);
+        topLay->addWidget(sep);
+        cboColorMap_->setParent(topBar_);
+        cboColorMap_->setToolTip(tr("三维切片色标"));
+        topLay->addWidget(cboColorMap_);
+        btnOverlay_->setParent(topBar_);
+        topLay->addWidget(btnOverlay_);
+        btnShot_->setParent(topBar_);
+        topLay->addWidget(btnShot_);
+        topLay->addWidget(btnToolsMenu_);
+        topLay->addStretch(1);
+        topLay->addWidget(qualityLabel_);
+    }
 }
 
 // D3.5 colormap（默认引擎预烘焙 + 8 预设 + 自定义）+ D3.3 透明度/值域
 void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
-    auto *lblCmap = new QLabel(tr("色标:"), bar);
-    PaleoTheme::styleMutedCaption(lblCmap);
-    lay->addWidget(lblCmap);
     cboColorMap_ = new QComboBox(bar);
     cboColorMap_->setObjectName(QStringLiteral("cbo3dColorMap"));
     cboColorMap_->addItem(tr("默认（引擎）"));

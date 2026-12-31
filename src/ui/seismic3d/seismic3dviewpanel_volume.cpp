@@ -38,10 +38,12 @@ void Seismic3DViewportWidget::restoreCamera(const SeismicCameraController::Camer
 
 void Seismic3DViewPanel::updateQualityLabel(const QString &quality) {
     const auto vol=volume();
-    const QString text = vol&&qint64(vol->InlineCount())*vol->XlineCount()>2000000
+    const bool isPreview = vol&&qint64(vol->InlineCount())*vol->XlineCount()>2000000;
+    const QString text = isPreview
         ?tr("预览：IL/XL ≤128 道，时间面 ≤64×48；完整分辨率见二维视图")
         :(quality.isEmpty() ? QString() : QStringLiteral("LOD %1").arg(quality));
-    qualityLabel_->setText(text);
+    qualityLabel_->setText(isPreview ? tr("预览模式") : text);
+    qualityLabel_->setToolTip(text);
     qualityLabel_->setVisible(!text.isEmpty());
     emit lodChanged(text);
 }
@@ -105,10 +107,10 @@ void Seismic3DViewPanel::setVolume(std::shared_ptr<SgyVolume> volume) {
     if (!loaded) {
         // 清到无体后旧体的质量/内存告警/时间读数与分页 LOD 状态一并复位。
         updateQualityLabel(QString());
-        if (memoryHintLabel_) {
+        if (memoryHintLabel_)
             memoryHintLabel_->clear();
-            memoryHintLabel_->hide();
-        }
+        if (memoryHintBar_)
+            memoryHintBar_->hide();
         if (timeMsLabel_)
             timeMsLabel_->clear();
         pagedPath_.clear();
@@ -176,12 +178,10 @@ void Seismic3DViewPanel::setVolume(std::shared_ptr<SgyVolume> volume) {
 void Seismic3DViewPanel::setEmbeddedToolbarVisible(bool visible) {
     if (topBar_)
         topBar_->setVisible(visible);
-    if (displayBar_)
-        displayBar_->setVisible(visible);
 }
 
 bool Seismic3DViewPanel::isEmbeddedToolbarVisible() const {
-    return (topBar_ && !topBar_->isHidden()) || (displayBar_ && !displayBar_->isHidden());
+    return topBar_ && !topBar_->isHidden();
 }
 
 void Seismic3DViewPanel::triggerPresetView(SeismicCameraController::PresetView preset) {

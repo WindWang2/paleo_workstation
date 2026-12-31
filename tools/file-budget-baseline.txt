@@ -407,7 +407,6 @@ src/io/dlisparser_walk.cpp:fn:walk:301
 src/io/outsourceworkbook_read.cpp:fn:readSpreadsheetMl:252
 src/io/outsourceworkbook_read.cpp:fn:readXlsx:362
 src/ui/pages/entitypanel_refresh.cpp:fn:refresh:778
-src/ui/seismic3d/seismic3dviewpanel_controls.cpp:fn:buildUi:235
 src/ui/seismic3d/seismic3dviewpanel_controls.cpp:long:3
 src/ui/wellsection/wellsectionpanel_build.cpp:fn:WellSectionPanel:421
 src/workflow/constraintfactorjobs_geostat_methods.cpp:fn:runGeostatCokriging:236

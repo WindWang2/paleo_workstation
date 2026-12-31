@@ -80,8 +80,12 @@ OpenViewsPanel::OpenViewsPanel(WorkspaceDockDocuments *documents,
     if (!m_docs)
       return;
     for (const auto &v : m_docs->openViews()) {
-      if (v.floating && !v.id.isEmpty())
+      if (!v.floating)
+        continue;
+      if (!v.id.isEmpty())
         (void)m_docs->redockDocument(v.id);
+      else if (!v.surface.isEmpty() && m_docs->isNativeDockMode())
+        (void)m_docs->redockDocument(QStringLiteral("surface:") + v.surface);
     }
     refresh();
   });

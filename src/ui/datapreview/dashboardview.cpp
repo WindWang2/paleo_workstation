@@ -6,6 +6,7 @@
 #include "linkage/viewlinkagehub.h"
 #include "services/previewdoc.h"
 #include "ui/datapreview/projectstatisticspage.h"
+#include "ui/paleotheme.h"
 
 #include <QCoreApplication>
 #include <QHBoxLayout>
@@ -122,6 +123,10 @@ paleo::VoidResult DashboardView::bindPrimary(const DataItemRef &item) {
 
 QString DashboardView::title() const {
   return tr("工区看板");
+}
+
+void DashboardView::onViewActivated() {
+  if (m_page) m_page->onViewActivated();
 }
 
 void DashboardView::setLinkageChannel(LinkageChannel channel) {

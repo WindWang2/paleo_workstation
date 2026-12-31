@@ -2,6 +2,7 @@
 #pragma once
 
 #include "catalog/catalogquery.h"
+#include "ui/datapreview/workspacedashboardsnapshot.h"
 #include "ui/host/ipaleoview.h"
 
 #include <QPointer>
@@ -23,6 +24,7 @@ struct DashboardViewHooks {
   QPointer<PreviewDocService> docService;
   QPointer<paleo::workspace::ViewLinkageHub> linkageHub;
   std::function<void()> onSurveyMapRequested;
+  paleo::dashboard::WorkspaceDashboardHostContext hostContext;
 };
 
 // 工区看板视图（实现 IPaleoView，复用既有 ProjectStatisticsPage）。
@@ -52,6 +54,7 @@ public:
   paleo::workspace::ViewStatusReadout statusReadout() const override { return m_statusReadout; }
   paleo::workspace::LinkageChannel linkageChannel() const override { return m_channel; }
   void setLinkageChannel(paleo::workspace::LinkageChannel channel) override;
+  void onViewActivated() override;
 
 signals:
   void statusReadoutChanged(const paleo::workspace::ViewStatusReadout &readout);

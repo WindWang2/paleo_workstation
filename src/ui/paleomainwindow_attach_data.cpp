@@ -31,7 +31,10 @@
 #include "pages/pagepanels.h"
 #include "pages/dataops/dataopsimportqueue.h"
 #include "pages/datalist.h"
+#include "ui/host/activeviewtracker.h"
 #include "ui/host/viewregistry.h"
+#include "ui/workspace/workspacelayoutpresets.h"
+#include "datapreview/workspacedashboardsnapshot.h"
 #include "../workflow/commanddispatcher.h"
 #include "../workflow/folderimport.h"
 
@@ -43,6 +46,7 @@
 #include <qgsmessagelog.h>
 
 #include "paleodialog.h"
+#include <QAction>
 #include <QFileDialog>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -779,6 +783,104 @@ void PaleoMainWindow::attachProjectDashboard(DataPage *dataPage, DataPreviewTabs
   connect(dataPage, &DataPage::projectDashboardActivated, preview, &DataPreviewTabs::openProjectDashboard);
   if (!m_impl->m_projectSvc) return;
   preview->setProject(m_impl->m_projectSvc->project());
+
+  paleo::dashboard::WorkspaceDashboardHostContext dashHost;
+  QPointer<PaleoMainWindow> self(this);
+  QPointer<DataPage> dataPagePtr(dataPage);
+  QPointer<DataPreviewTabs> previewPtr(preview);
+
+  dashHost.projectInfoProvider = [self]() -> paleo::dashboard::WorkspaceDashboardProjectInfo {
+    paleo::dashboard::WorkspaceDashboardProjectInfo info;
+    if (!self || !self->m_impl || !self->m_impl->m_projectSvc) return info;
+    auto *projSvc = self->m_impl->m_projectSvc;
+    info.projectPath = projSvc->projectPath();
+    info.projectOpen = !info.projectPath.isEmpty();
+    info.readOnly = self->isProjectReadOnly();
+    info.hasUnsavedChanges = !projSvc->dirtyEditableVectorLayers().isEmpty();
+    if (auto *qgsProj = projSvc->project()) {
+      const QString auth = qgsProj->crs().authid();
+      if (!auth.isEmpty()) info.crsDisplay = auth;
+    }
+    if (auto *layerSvc = self->m_impl->m_layerSvc) {
+      const auto decls = layerSvc->declared();
+      info.declaredLayerCount = decls.size();
+      int inst = 0;
+      for (const auto &d : decls) {
+        if (layerSvc->isInstantiated(d.layerId)) ++inst;
+      }
+      info.instantiatedLayerCount = inst;
+      info.activeHorizon = layerSvc->activeHorizon();
+    }
+    return info;
+  };
+  dashHost.viewInfoProvider = [self]() -> paleo::dashboard::WorkspaceDashboardViewInfo {
+    paleo::dashboard::WorkspaceDashboardViewInfo info;
+    if (!self || !self->m_impl) return info;
+    if (auto *docs = self->m_impl->m_workspaceDocuments) {
+      const auto open = docs->openViews();
+      info.openViewCount = open.size();
+      for (const auto &entry : open) {
+        if (!entry.title.isEmpty()) info.openViewTitles << entry.title;
+        if (entry.active && info.activeViewTitle.isEmpty()) info.activeViewTitle = entry.title;
+      }
+    }
+    if (auto *tracker = self->activeViewTracker()) {
+      if (auto *v = tracker->activeView()) {
+        if (!v->title().isEmpty()) info.activeViewTitle = v->title();
+      }
+    }
+    return info;
+  };
+  dashHost.errorHub = ErrorHub::global();
+  for (const auto &preset : paleo::workspace::WorkspaceLayoutPresets::builtinPresets()) {
+    dashHost.layoutPresets.append({preset.id, preset.name});
+  }
+  dashHost.onOpenProject = [self] { if (self) self->promptOpenProject(); };
+  dashHost.onNewProject = [self] { if (self) self->promptNewProjectFromFolder(); };
+  dashHost.onImportData = [self] {
+    if (!self) return;
+    self->showPage(QStringLiteral("data"));
+    if (auto *act = self->findChild<QAction *>(QStringLiteral("ribbonImportFiles"))) {
+      act->trigger();
+    }
+  };
+  dashHost.onOpenMainMap = [self] { if (self) self->showPage(QStringLiteral("compose")); };
+  dashHost.onOpenDataGraph = [self] { if (self) self->openDataGraph({}, {}, {}); };
+  dashHost.onOpenHealthCheck = [self, dataPagePtr] {
+    if (!self || !dataPagePtr) return;
+    self->showPage(QStringLiteral("data"));
+    if (auto *list = dataPagePtr->listPanel()) list->showHealthCheck();
+  };
+  dashHost.onOpenErrorHistory = [self] { if (self) self->showErrorHistory(); };
+  dashHost.onOpenAsset = [previewPtr](const QString &assetId) {
+    if (previewPtr && !assetId.isEmpty()) previewPtr->openAsset(assetId);
+  };
+  dashHost.onApplyLayoutPreset = [self](const QString &presetId) {
+    if (self) self->applyWorkspaceLayoutPreset(presetId);
+  };
+  dashHost.onResetLayout = [self] { if (self) self->resetWorkspaceLayout(); };
+  preview->setDashboardHostContext(std::move(dashHost));
+
+  const auto notifyDash = [previewPtr] {
+    if (previewPtr) previewPtr->notifyDashboardDataChanged();
+  };
+  connect(m_impl->m_projectSvc, &QgisProjectService::projectOpened, preview, notifyDash);
+  connect(m_impl->m_projectSvc, &QgisProjectService::projectClosed, preview, notifyDash);
+  connect(m_impl->m_projectSvc, &QgisProjectService::projectWritten, preview, notifyDash);
+  connect(m_impl->m_projectSvc, &QgisProjectService::mapConfigurationChanged, preview, notifyDash);
+  connect(this, &PaleoMainWindow::projectReadOnlyChanged, preview, notifyDash);
+  if (m_impl->m_layerSvc) {
+    connect(m_impl->m_layerSvc, &QgisLayerService::layerDeclared, preview, notifyDash);
+    connect(m_impl->m_layerSvc, &QgisLayerService::layerInstantiated, preview, notifyDash);
+    connect(m_impl->m_layerSvc, &QgisLayerService::horizonReleased, preview, notifyDash);
+  }
+  if (m_impl->m_workspaceDocuments) {
+    connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::openViewsChanged, preview, notifyDash);
+    connect(m_impl->m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, preview, notifyDash);
+  }
+  if (auto *tracker = activeViewTracker()) {
+    connect(tracker, &paleo::workspace::ActiveViewTracker::activeViewChanged, preview, notifyDash);
+  }
   const auto schedule = [this, dataPage, preview] {
     const auto session = m_impl->m_projectSvc->sessionId();
     const auto page = currentPage();

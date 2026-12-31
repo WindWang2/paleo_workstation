@@ -313,6 +313,7 @@ public:
     void updateUndoProjectGate(bool readOnly);
     void resetUndoFocus();
     PaleoLayoutDesignerShell *newLayoutShell(QgsLayout *layout);
+    PaleoLayoutDesignerShell *openLayoutDesigner(QgsLayout *layout);
     void attachMapBookSurface();
     void attachReleasePanel(PaleoProjectStore *store);
     void attachMappingPublishGate(ComposePage *composePage, MapVersionController *versions,

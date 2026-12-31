@@ -2412,6 +2412,7 @@
         "src/ui/layout/mapbookpanel.cpp",
         "src/ui/layout/mapbookpanel.h",
         "src/ui/layoutdesignershell.cpp",
+        "src/ui/layoutdesignershell_embed.cpp",
         "src/ui/layoutdesignershell.h"
       ],
       "links": [

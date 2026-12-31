@@ -561,10 +561,7 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
         reportLayoutCreateFailed(this, msg, true);
         return;
       }
-      auto *shell = newLayoutShell(layout); // #85 任务池 + #748 撤销组作用域
-      shell->setAttribute(Qt::WA_DeleteOnClose);
-      shell->setModal(false);
-      shell->show();
+      openLayoutDesigner(layout); // 原生 DockHost 嵌入一等视图；legacy 模式回退独立窗
     });
   }
   return editTb;

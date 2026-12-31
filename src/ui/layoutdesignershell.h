@@ -9,6 +9,7 @@
 #include <qgslayoutaligner.h> // 对齐/分布方法签名（QgsLayoutAligner::Alignment/Distribution）
 
 class QAction;
+class QCloseEvent;
 class QDockWidget;
 class QMainWindow;
 class PaleoDockManager;
@@ -114,6 +115,11 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutDesignerShell : public QDialog
     explicit PaleoLayoutDesignerShell( QgsLayout *layout, QWidget *parent = nullptr );
     ~PaleoLayoutDesignerShell() override;
 
+    //! 切换为可嵌入 DockHost 的 Qt::Widget 模式（关闭改为发 embeddedCloseRequested，Esc 不隐藏）。
+    void setEmbeddedMode( bool embedded );
+    bool isEmbeddedMode() const { return m_embedded; }
+    static PaleoLayoutDesignerShell *createEmbedded( QgsLayout *layout, QWidget *parent = nullptr );
+
     // #85：注入任务服务后导出经任务池 worker（版面快照 → 后台重建导出）。
     void setTaskService( PaleoTaskService *service );
 
@@ -166,11 +172,16 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutDesignerShell : public QDialog
     // actions (the interface contract allows null when nothing was exported).
     QgsLayoutDesignerInterface::ExportResults *lastExportResults() const { return m_lastExportResults; }
 
+  signals:
+    void embeddedCloseRequested();
+
   public slots:
     void showRulers( bool visible );
+    void reject() override;
 
   protected:
     void showEvent( QShowEvent *event ) override;
+    void closeEvent( QCloseEvent *event ) override;
 
   private:
     void buildChrome();
@@ -247,6 +258,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutDesignerShell : public QDialog
 
     QList<QPointer<QDockWidget>> m_extraDocks;
     bool m_atlasPreviewEnabled = false;
+    bool m_embedded = false;
 
     QgsLayoutDesignerInterface::ExportResults *m_lastExportResults = nullptr;
 };

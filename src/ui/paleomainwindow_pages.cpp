@@ -327,6 +327,14 @@ void PaleoMainWindow::syncTaskStatus()
   if (!stage.isEmpty()) text += tr(" · %1").arg(status->fontMetrics().elidedText(
       stage, Qt::ElideRight, status->fontMetrics().horizontalAdvance(tr("正在处理数据 100%"))));
   status->setText(text);
+  const QString tone = details.isEmpty() ? QStringLiteral("muted") : QString();
+  if (status->property("statusTone").toString() != tone) {
+    status->setProperty("statusTone", tone);
+    if (status->style()) {
+      status->style()->unpolish(status);
+      status->style()->polish(status);
+    }
+  }
   status->setToolTip(details.isEmpty() ? tr("打开任务中心") : details.join(QLatin1Char('\n')));
   status->setAccessibleName(tr("任务中心 · %1").arg(text));
 }

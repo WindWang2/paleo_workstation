@@ -17,6 +17,7 @@
 
 #include <QApplication>
 #include <QEvent>
+#include <QFrame>
 #include <QLabel>
 #include <QLocale>
 #include <QPointer>
@@ -76,62 +77,80 @@ QString startupButtonUsage(const QWidget *button)
   return QCoreApplication::translate(
       "PaleoCommands", "选择工区目录：已有工程直接打开，否则在目录内建工程并导入");
 }
+
+QFrame *makeStatusSeparator(QWidget *parent, const QString &name)
+{
+  auto *sep = new QFrame(parent);
+  sep->setObjectName(name);
+  sep->setProperty("statusSeparator", true);
+  sep->setFixedSize(1, 12);
+  return sep;
+}
+
+QString compactCrsDisplayText(QString text)
+{
+  text.replace(QStringLiteral("工程基准: "), QStringLiteral("基准 "));
+  text.replace(QStringLiteral("显示投影: "), QStringLiteral("投影 "));
+  return text;
+}
+
+QLabel *makeStatusLabel(QWidget *parent, const QString &name, bool muted = false, bool mono = false)
+{
+  auto *label = new QLabel(parent);
+  label->setObjectName(name);
+  if (mono)
+    label->setFont(PaleoTheme::monoFont());
+  if (muted)
+    label->setProperty("statusRole", QStringLiteral("muted"));
+  label->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
+  label->setFixedHeight(20);
+  return label;
+}
 }
 
 // 状态栏族（原行序 883-1011；错误胶囊/ErrorHub 同步两段由 wireErrorHubStatus
 // 在 horizon/coords 段之后、工程打开进度段之前接入——见该函数注记）。
 void PaleoMainWindow::buildStatusBar()
 {
-  auto *tasks = new QToolButton(this);
-  tasks->setObjectName(QStringLiteral("workspaceTaskStatus"));
-  tasks->setAutoRaise(true);
-  tasks->setFocusPolicy(Qt::TabFocus);
-  connect(tasks, &QToolButton::clicked, this, &PaleoMainWindow::openTaskCenter);
-  statusBar()->addPermanentWidget(tasks);
-  syncTaskStatus();
-  // ---- status bar: active horizon ----
-  //（「数据提供器：N」常驻诊断标签已移除——provider 计数是启动期自检信息，
-  // 不属于用户态状态栏；诊断仍可从日志/QgisRuntime 读。）
-  auto *horizonLabel = new QLabel(this);
-  horizonLabel->setObjectName(QStringLiteral("statusHorizon"));
+  auto *bar = statusBar();
+  PaleoTheme::styleStatusBar(bar);
+
+  // ---- 中左区：地质上下文（层位 · 层段）----
+  auto *horizonLabel = makeStatusLabel(this, QStringLiteral("statusHorizon"));
   const auto horizonText = [](const QString &h) {
     return tr("层位：%1").arg(h.isEmpty() ? QStringLiteral("—") : h);
   };
   horizonLabel->setText(horizonText(m_impl->m_selection ? m_impl->m_selection->activeHorizon() : QString()));
   horizonLabel->setToolTip(tr("界面编辑模式的当前层位（上方层位条）。"));
-  statusBar()->addPermanentWidget(horizonLabel);
+  bar->addPermanentWidget(horizonLabel);
 
-  auto *unitLabel = new QLabel(this);
-  unitLabel->setObjectName(QStringLiteral("statusUnit"));
+  auto *unitLabel = makeStatusLabel(this, QStringLiteral("statusUnit"));
   const auto unitText = [](const paleo::strat::UnitSelection &u) {
-    return tr("分析层段：%1").arg(u.isValid() ? u.displayName : QStringLiteral("—"));
+    return tr("层段：%1").arg(u.isValid() ? u.displayName : QStringLiteral("—"));
   };
   unitLabel->setText(unitText(m_impl->m_selection ? m_impl->m_selection->activeUnit() : paleo::strat::UnitSelection{}));
   unitLabel->setToolTip(tr("显示当前分析层段。切换层段时保留地图视角和当前编辑层位。"));
-  statusBar()->addPermanentWidget(unitLabel);
+  bar->addPermanentWidget(unitLabel);
 
-  // Canvas-fed status readouts (the dedicated QGIS statusbar coordinate/scale
-  // widgets are app-only in 4.2 — plain labels fed by canvas signals instead).
+  auto *readoutSep = makeStatusSeparator(this, QStringLiteral("statusReadoutSeparator"));
+  bar->addPermanentWidget(readoutSep);
+
+  // ---- 中右区：活动视图 / 地图读数 ----
   if (m_impl->m_canvasCtl)
   {
-    auto *coordLabel = new QLabel(this);
-    coordLabel->setObjectName(QStringLiteral("statusCoords"));
-    coordLabel->setFont(PaleoTheme::monoFont()); // T32：坐标读数是数字面
-    auto *scaleLabel = new QLabel(this);
-    scaleLabel->setObjectName(QStringLiteral("statusScale"));
-    scaleLabel->setFont(PaleoTheme::monoFont()); // T32：比例尺读数是数字面
-    statusBar()->addPermanentWidget(coordLabel);
+    auto *coordLabel = makeStatusLabel(this, QStringLiteral("statusCoords"), false, true);
+    auto *scaleLabel = makeStatusLabel(this, QStringLiteral("statusScale"), false, true);
+    bar->addPermanentWidget(coordLabel);
     buildCoordinateTools(coordLabel);
-    statusBar()->addPermanentWidget(scaleLabel);
+    bar->addPermanentWidget(scaleLabel);
 
-    auto *crsLabel = new QLabel(this);
-    crsLabel->setObjectName(QStringLiteral("statusCrs"));
-    PaleoTheme::styleMutedCaption(crsLabel);
-    statusBar()->addPermanentWidget(crsLabel);
-    auto *sources = new QLabel(this);
-    sources->setObjectName(QStringLiteral("basemapAttribution"));
-    PaleoTheme::styleMutedCaption(sources);
-    statusBar()->addWidget(sources, 1);
+    auto *crsLabel = makeStatusLabel(this, QStringLiteral("statusCrs"), true);
+    bar->addPermanentWidget(crsLabel);
+
+    // 左区：底图来源归属（弹性伸缩，与 showMessage 共享左侧消息槽，避免撑挤右侧）
+    auto *sources = makeStatusLabel(this, QStringLiteral("basemapAttribution"), true);
+    sources->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    bar->addWidget(sources, 1);
 
     paleo::qgis::CanvasStatusHandlers handlers;
     handlers.coords = [coordLabel](const QString &text, double mapX, double mapY) {
@@ -143,11 +162,12 @@ void PaleoMainWindow::buildStatusBar()
       scaleLabel->setText(QStringLiteral("1:%1").arg(static_cast<qlonglong>(scale)));
     };
     handlers.crs = [crsLabel](const QString &text, const QString &tooltip) {
-      crsLabel->setText(text);
-      crsLabel->setToolTip(tooltip);
+      crsLabel->setText(compactCrsDisplayText(text));
+      crsLabel->setToolTip(tooltip.isEmpty() ? text : tooltip);
     };
     handlers.sources = [sources](const QString &attr) {
       sources->setText(attr);
+      sources->setToolTip(attr);
       sources->setVisible(!attr.isEmpty());
     };
     paleo::qgis::connectCanvasStatus(m_impl->m_canvasCtl, m_impl->m_projectSvc, this,
@@ -163,38 +183,47 @@ void PaleoMainWindow::buildStatusBar()
             });
   }
 
-  // ---- 错误历史状态栏胶囊 + ErrorHub 计数同步（方向 64 呈现域 TU）----
-  wireErrorHubStatus();
-
-  m_impl->m_statusController = new WorkspaceStatusBarController(statusBar(), this);
+  m_impl->m_statusController = new WorkspaceStatusBarController(bar, this, true);
   m_impl->m_statusController->registerMap2DReadoutWidgets(
-      statusBar()->findChild<QWidget *>(QStringLiteral("statusCoords")),
-      statusBar()->findChild<QWidget *>(QStringLiteral("statusScale")),
-      statusBar()->findChild<QWidget *>(QStringLiteral("statusCrs")));
+      bar->findChild<QWidget *>(QStringLiteral("statusCoords")),
+      bar->findChild<QWidget *>(QStringLiteral("statusScale")),
+      bar->findChild<QWidget *>(QStringLiteral("statusCrs")));
+  m_impl->m_statusController->registerMap2DExtraWidget(
+      bar->findChild<QWidget *>(QStringLiteral("statusCoordinateToolsButton")));
+  m_impl->m_statusController->setReadoutLeadingSeparator(readoutSep);
   if (auto *hub = linkageHub()) {
     connect(hub, &paleo::workspace::ViewLinkageHub::eventBroadcast,
             m_impl->m_statusController, &WorkspaceStatusBarController::updateFromLinkageEvent);
   }
 
+  // ---- 右区 1：工程打开进度组（空闲时完全隐藏不占位）----
   if (m_impl->m_projectSvc) {
-    auto *openStatus = new QLabel(this);
-    openStatus->setObjectName(QStringLiteral("projectOpenStatus"));
+    auto *openSep = makeStatusSeparator(this, QStringLiteral("projectOpenSeparator"));
+    auto *openStatus = makeStatusLabel(this, QStringLiteral("projectOpenStatus"), true);
+    openStatus->setMaximumWidth(paleo::ui_detail::charColumns(openStatus, 20));
     auto *openProgress = new QProgressBar(this);
     openProgress->setObjectName(QStringLiteral("projectOpenProgress"));
     openProgress->setRange(0, 100);
-    openProgress->setMaximumWidth(paleo::ui_detail::charColumns(openProgress, 22)); // R6 #845
+    openProgress->setTextVisible(false);
+    openProgress->setFixedSize(paleo::ui_detail::charColumns(openProgress, 12), 6);
+    auto *openPercent = makeStatusLabel(this, QStringLiteral("projectOpenPercent"), true, true);
+    openPercent->setAlignment(Qt::AlignVCenter | Qt::AlignRight);
     auto *cancelOpen = new QToolButton(this);
     cancelOpen->setObjectName(QStringLiteral("cancelProjectOpenButton"));
-    cancelOpen->setText(tr("取消打开"));
+    cancelOpen->setText(tr("取消"));
+    cancelOpen->setFixedHeight(20);
     cancelOpen->setAutoRaise(true);
+    cancelOpen->setCursor(Qt::PointingHandCursor);
     cancelOpen->setAttribute(Qt::WA_AlwaysShowToolTips);
     const QString cancelTip = tr("取消正在进行的工程打开");
     const QString cancelLateTip = tr("正在接管图层与恢复视图，此阶段不能再取消");
     cancelOpen->setToolTip(cancelTip);
-    statusBar()->addPermanentWidget(openStatus);
-    statusBar()->addPermanentWidget(openProgress);
-    statusBar()->addPermanentWidget(cancelOpen);
-    openStatus->hide(); openProgress->hide(); cancelOpen->hide();
+    bar->addPermanentWidget(openSep);
+    bar->addPermanentWidget(openStatus);
+    bar->addPermanentWidget(openProgress);
+    bar->addPermanentWidget(openPercent);
+    bar->addPermanentWidget(cancelOpen);
+    openSep->hide(); openStatus->hide(); openProgress->hide(); openPercent->hide(); cancelOpen->hide();
     auto *inputGuard = new ProjectOpenInputGuard(this);
     qApp->installEventFilter(inputGuard);
     const auto applyStartupButtons = [this](bool opening) {
@@ -213,11 +242,17 @@ void PaleoMainWindow::buildStatusBar()
     applyStartupButtons(m_impl->m_projectSvc->isOpening());
     connect(cancelOpen, &QToolButton::clicked, m_impl->m_projectSvc, &QgisProjectService::cancelOpen);
     connect(m_impl->m_projectSvc, &QgisProjectService::openActiveChanged, this,
-            [this, openStatus, openProgress, cancelOpen, inputGuard, cancelTip, applyStartupButtons](bool active) {
+            [this, openSep, openStatus, openProgress, openPercent, cancelOpen, inputGuard, cancelTip,
+             applyStartupButtons](bool active) {
       inputGuard->setActive(active);
-      openStatus->setVisible(active); openProgress->setVisible(active); cancelOpen->setVisible(active);
+      openSep->setVisible(active);
+      openStatus->setVisible(active);
+      openProgress->setVisible(active);
+      openPercent->setVisible(active);
+      cancelOpen->setVisible(active);
       if (active) {
         openProgress->setValue(0);
+        openPercent->setText(QStringLiteral("0%"));
         cancelOpen->setEnabled(true);
         cancelOpen->setToolTip(cancelTip);
         cancelOpen->setFocus(Qt::OtherFocusReason);
@@ -225,9 +260,12 @@ void PaleoMainWindow::buildStatusBar()
       applyStartupButtons(active);
     });
     connect(m_impl->m_projectSvc, &QgisProjectService::openProgress, this,
-            [openStatus, openProgress, cancelOpen, cancelTip, cancelLateTip](int percent, const QString &status) {
+            [openStatus, openProgress, openPercent, cancelOpen, cancelTip, cancelLateTip](
+                int percent, const QString &status) {
       openProgress->setValue(percent);
-      openStatus->setText(status);
+      openPercent->setText(QStringLiteral("%1%").arg(percent));
+      openStatus->setText(openStatus->fontMetrics().elidedText(
+          status, Qt::ElideRight, openStatus->maximumWidth()));
       openStatus->setToolTip(status);
       const bool canCancel = percent < 85;
       cancelOpen->setEnabled(canCancel);
@@ -238,4 +276,22 @@ void PaleoMainWindow::buildStatusBar()
           ? tr("已取消打开工程") : tr("工程打开失败"), 5000);
     });
   }
+
+  // ---- 右区 2：后台任务状态 ----
+  bar->addPermanentWidget(makeStatusSeparator(this, QStringLiteral("statusTaskSeparator")));
+  auto *tasks = new QToolButton(this);
+  tasks->setObjectName(QStringLiteral("workspaceTaskStatus"));
+  tasks->setFixedHeight(20);
+  tasks->setAutoRaise(true);
+  tasks->setCursor(Qt::PointingHandCursor);
+  tasks->setFocusPolicy(Qt::TabFocus);
+  connect(tasks, &QToolButton::clicked, this, &PaleoMainWindow::openTaskCenter);
+  bar->addPermanentWidget(tasks);
+  syncTaskStatus();
+
+  // ---- 右区 3：错误历史诊断胶囊（0 条时连同分隔线隐藏）----
+  wireErrorHubStatus();
+
+  // ---- 右区 4：视图联动频道胶囊（最右侧锚点）----
+  m_impl->m_statusController->appendChannelPill();
 }

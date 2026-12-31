@@ -9,7 +9,10 @@
 #include <QFontDatabase>
 #include <QHeaderView>
 #include <QList>
+#include <QAbstractButton>
 #include <QLabel>
+#include <QProgressBar>
+#include <QScrollArea>
 #include <QPalette>
 #include <QPointer>
 #include <QSettings>
@@ -819,6 +822,103 @@ void styleDropZoneOverlay(QWidget *overlay) {
         " border-radius: {rounded.sm}px; color: %3;"
         " font-weight: 600; font-size: {typography.body}pt; }"))
         .arg(fill.name(QColor::HexArgb), t.primary.name(), t.text.name());
+  });
+}
+
+void setCapsuleKind(QLabel *label, CapsuleKind kind) {
+  if (!label) return;
+  applyThemedStyleSheet(label, [kind] { return capsuleStyleSheet(kind); });
+}
+
+void styleDashboardScrollArea(QScrollArea *scroll, QWidget *body) {
+  if (scroll) {
+    applyThemedStyleSheet(scroll, [] {
+      const auto &t = tokens();
+      return QStringLiteral(
+                 "QScrollArea#dashboardScroll, QScrollArea#dashboardScroll > QWidget,"
+                 " QWidget#dashboardBody { background: %1; border: none; }")
+          .arg(t.surfaceAlt.name());
+    });
+  }
+  if (body) styleSurfaceContainer(body, SurfaceRole::SurfaceAlt);
+}
+
+void styleDashboardHeroCard(QWidget *card, const QString &objectName) {
+  if (!card) return;
+  applyThemedStyleSheet(card, [objectName] {
+    const auto &t = tokens();
+    return metricStyleSheet(QStringLiteral(
+               "QFrame#%1 { background: %2; border: 1px solid %3; "
+               "border-top: 3px solid %4; border-radius: {rounded.md}px; }"))
+        .arg(objectName, t.surface.name(), t.border.name(), t.primary.name());
+  });
+}
+
+void styleDashboardCard(QWidget *card, bool clickable) {
+  if (!card) return;
+  card->setProperty("dashboardCard", true);
+  card->setProperty("dashboardClickable", clickable);
+  applyThemedStyleSheet(card, [clickable] {
+    const auto &t = tokens();
+    if (!clickable) {
+      return metricStyleSheet(QStringLiteral(
+                 "QFrame[dashboardCard=\"true\"] { background: %1; border: 1px solid %2; "
+                 "border-radius: {rounded.md}px; }"))
+          .arg(t.surface.name(), t.border.name());
+    }
+    return metricStyleSheet(QStringLiteral(
+               "QFrame[dashboardClickable=\"true\"] { background: %1; border: 1px solid %2; "
+               "border-radius: {rounded.md}px; }"
+               "QFrame[dashboardClickable=\"true\"]:hover { background: %3; border-color: %4; }"))
+        .arg(t.surface.name(), t.border.name(), t.surfaceAltRaised.name(), t.primary.name());
+  });
+}
+
+void styleDashboardProgressBar(QProgressBar *bar) {
+  if (!bar) return;
+  applyThemedStyleSheet(bar, [] {
+    const auto &t = tokens();
+    return metricStyleSheet(QStringLiteral(
+               "QProgressBar { border: none; background: %1; border-radius: {rounded.sm}px; }"
+               "QProgressBar::chunk { background: %2; border-radius: {rounded.sm}px; }"))
+        .arg(t.surfaceAlt.name(), t.success.name());
+  });
+}
+
+void styleDashboardTitle(QLabel *label, bool hero) {
+  if (!label) return;
+  applyThemedStyleSheet(label, [hero] {
+    const auto &t = tokens();
+    if (!hero) return sectionTitleStyleSheet();
+    return metricStyleSheet(QStringLiteral(
+               "color: %1; font-size: {typography.display}pt; font-weight: 600;"))
+        .arg(t.text.name());
+  });
+}
+
+void styleDashboardActionTile(QAbstractButton *button) {
+  if (!button) return;
+  applyThemedStyleSheet(button, [] {
+    const auto &t = tokens();
+    return metricStyleSheet(QStringLiteral(
+               "QAbstractButton { background: %1; color: %2; border: 1px solid %3; "
+               "border-radius: {rounded.sm}px; padding: {spacing.sm}px {spacing.md}px; "
+               "text-align: left; font-weight: 500; }"
+               "QAbstractButton:hover { background: %4; border-color: %5; color: %2; }"
+               "QAbstractButton:disabled { color: %6; border-color: %3; background: %7; }"))
+        .arg(t.surfaceAlt.name(), t.text.name(), t.border.name(),
+             t.surfaceAltRaised.name(), t.primary.name(), t.textMuted.name(), t.surface.name());
+  });
+}
+
+void styleDashboardEmptyCard(QWidget *card, const QString &objectName) {
+  if (!card) return;
+  applyThemedStyleSheet(card, [objectName] {
+    const auto &t = tokens();
+    return metricStyleSheet(QStringLiteral(
+               "QFrame#%1 { background: %2; border: 1px dashed %3; "
+               "border-radius: {rounded.md}px; }"))
+        .arg(objectName, t.surface.name(), t.border.name());
   });
 }
 }

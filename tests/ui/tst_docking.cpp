@@ -3,6 +3,7 @@
 
 #include "../support/paleo_qtest_batch.h"
 #include "../../src/ui/docking/dockhost.h"
+#include "../../src/ui/host/ipaleoview.h"
 #include "../../src/ui/docking/shellwidgetregistry.h"
 #include "../../src/ui/edittools/undogrouprouter.h"
 #include "../../src/ui/paleotheme.h"
@@ -481,6 +482,148 @@ private slots:
     QCOMPARE(f.currentPage, QStringLiteral("compose"));
     QVERIFY(f.docs->isDocumentInDockHost(QStringLiteral("doc:sec")));
     QVERIFY(f.dockHost->viewState(QStringLiteral("doc:sec")).visible);
+  }
+
+  void dockHostPinAndBatchCloseRespectPinnedAndVeto() {
+    QMainWindow win;
+    DockHost host(&win);
+    win.setCentralWidget(&host);
+    win.resize(900, 600);
+    win.show();
+
+    QVERIFY(host.addView(QStringLiteral("a"), QStringLiteral("A"), new QLabel(QStringLiteral("A"))));
+    QVERIFY(host.addView(QStringLiteral("b"), QStringLiteral("B"), new QLabel(QStringLiteral("B"))));
+    QVERIFY(host.addView(QStringLiteral("c"), QStringLiteral("C"), new QLabel(QStringLiteral("C")),
+                         {}, /*closable=*/false));
+    QVERIFY(host.addView(QStringLiteral("d"), QStringLiteral("D"), new QLabel(QStringLiteral("D"))));
+
+    QSignalSpy pinSpy(&host, &DockHost::viewPinnedChanged);
+    QVERIFY(host.setViewPinned(QStringLiteral("b"), true));
+    QVERIFY(host.isViewPinned(QStringLiteral("b")));
+    QVERIFY(host.viewState(QStringLiteral("b")).pinned);
+    QCOMPARE(pinSpy.count(), 1);
+
+    bool vetoD = true;
+    host.setCloseVeto([&](const QString &id) { return !(vetoD && id == QStringLiteral("d")); });
+
+    QCOMPARE(host.closeOtherViewsInGroup(QStringLiteral("a")), 0);
+    QVERIFY(host.viewState(QStringLiteral("b")).open);
+    QVERIFY(host.viewState(QStringLiteral("c")).open);
+    QVERIFY(host.viewState(QStringLiteral("d")).open);
+
+    vetoD = false;
+    QCOMPARE(host.closeViewsToRightInGroup(QStringLiteral("a")), 1);
+    QVERIFY(!host.viewState(QStringLiteral("d")).open);
+    QVERIFY(host.viewState(QStringLiteral("b")).open);
+    QVERIFY(host.viewState(QStringLiteral("c")).open);
+
+    QVERIFY(host.setViewPinned(QStringLiteral("b"), false));
+    QVERIFY(!host.isViewPinned(QStringLiteral("b")));
+    QCOMPARE(host.closeOtherViewsInGroup(QStringLiteral("a")), 1);
+    QVERIFY(!host.viewState(QStringLiteral("b")).open);
+    QVERIFY(host.viewState(QStringLiteral("c")).open);
+  }
+
+  void dockHostMaximizeGroupAndRestore() {
+    QMainWindow win;
+    DockHost host(&win);
+    win.setCentralWidget(&host);
+    win.resize(900, 600);
+    win.show();
+
+    QVERIFY(host.addView(QStringLiteral("a"), QStringLiteral("A"), new QLabel(QStringLiteral("A"))));
+    QVERIFY(host.splitNewView(QStringLiteral("b"), QStringLiteral("B"), new QLabel(QStringLiteral("B")),
+                              QStringLiteral("a"), DockSide::Right));
+    QVERIFY(host.addPanel(QStringLiteral("p"), QStringLiteral("P"), new QLabel(QStringLiteral("P")),
+                          DockSide::Left, 180));
+
+    QSignalSpy maxSpy(&host, &DockHost::groupMaximizedChanged);
+    QVERIFY(!host.isGroupMaximized());
+    QVERIFY(host.toggleMaximizeGroup(QStringLiteral("a")));
+    QVERIFY(host.isGroupMaximized());
+    QCOMPARE(host.maximizedViewId(), QStringLiteral("a"));
+    QVERIFY(host.viewState(QStringLiteral("a")).open);
+    QVERIFY(!host.viewState(QStringLiteral("b")).open);
+    QVERIFY(!host.isPanelVisible(QStringLiteral("p")));
+    QCOMPARE(maxSpy.count(), 1);
+
+    QVERIFY(host.toggleMaximizeGroup(QStringLiteral("a")));
+    QVERIFY(!host.isGroupMaximized());
+    QVERIFY(host.viewState(QStringLiteral("b")).open);
+    QVERIFY(host.isPanelVisible(QStringLiteral("p")));
+
+    QVERIFY(host.toggleMaximizeGroup(QStringLiteral("a")));
+    QVERIFY(host.isGroupMaximized());
+    QVERIFY(host.removeView(QStringLiteral("b")));
+    QVERIFY(!host.isGroupMaximized());
+  }
+
+  void dockHostCorruptXmlFallbackAndReparentHooks() {
+    class FakeReparentView final : public QWidget, public paleo::workspace::IPaleoView {
+    public:
+      explicit FakeReparentView(QWidget *parent = nullptr) : QWidget(parent) {}
+      QString viewInstanceId() const override { return QStringLiteral("fake:1"); }
+      QString viewTypeId() const override { return QStringLiteral("fake"); }
+      QWidget *widget() const override { return const_cast<FakeReparentView *>(this); }
+      paleo::workspace::DataItemRef primaryItem() const override { return {}; }
+      QList<paleo::workspace::DataItemRef> boundItems() const override { return {}; }
+      paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &) override {
+        return paleo::VoidResult::ok({});
+      }
+      QString title() const override { return QStringLiteral("Fake"); }
+      void prepareForReparent(bool toFloating) override {
+        events.append(toFloating ? QStringLiteral("view:before:float") : QStringLiteral("view:before:dock"));
+      }
+      void finishReparent(bool isFloating) override {
+        events.append(isFloating ? QStringLiteral("view:after:float") : QStringLiteral("view:after:dock"));
+      }
+      QStringList events;
+    };
+
+    QMainWindow win;
+    DockHost host(&win);
+    win.setCentralWidget(&host);
+    win.resize(900, 600);
+    win.show();
+
+    auto *fv = new FakeReparentView();
+    QVERIFY(host.addView(QStringLiteral("v1"), QStringLiteral("V1"), fv));
+    QVERIFY(host.addView(QStringLiteral("v2"), QStringLiteral("V2"), new QLabel(QStringLiteral("V2"))));
+
+    QStringList hookLog;
+    host.setReparentHooks(
+        [&](const QString &id, bool toFloat) {
+          hookLog.append(QStringLiteral("before:%1:%2").arg(id).arg(toFloat ? 1 : 0));
+        },
+        [&](const QString &id, bool isFloat) {
+          hookLog.append(QStringLiteral("after:%1:%2").arg(id).arg(isFloat ? 1 : 0));
+        });
+    QSignalSpy beforeSpy(&host, &DockHost::viewAboutToReparent);
+    QSignalSpy afterSpy(&host, &DockHost::viewReparented);
+
+    QVERIFY(host.floatView(QStringLiteral("v1"), QRect(-99999, -99999, 320, 220)));
+    QCOMPARE(beforeSpy.count(), 1);
+    QCOMPARE(afterSpy.count(), 1);
+    QVERIFY(fv->events.contains(QStringLiteral("view:before:float")));
+    QVERIFY(fv->events.contains(QStringLiteral("view:after:float")));
+    QCOMPARE(hookLog.first(), QStringLiteral("before:v1:1"));
+    QCOMPARE(hookLog.last(), QStringLiteral("after:v1:1"));
+
+    const QByteArray validState = host.saveLayout();
+    QVERIFY(!host.restoreLayout(QByteArrayLiteral("corrupt-garbage-not-xml")));
+    QVERIFY(!host.restoreLayout(QByteArrayLiteral("<?xml version='1.0'?><QtAdvancedDockingSystem><Broken")));
+    QVERIFY(host.hasView(QStringLiteral("v1")));
+    QVERIFY(host.restoreLayout(validState));
+
+    QVERIFY(host.dockViewToCenter(QStringLiteral("v1")));
+    QCOMPARE(beforeSpy.count(), 2);
+    QCOMPARE(afterSpy.count(), 2);
+    QVERIFY(fv->events.contains(QStringLiteral("view:before:dock")));
+    QVERIFY(fv->events.contains(QStringLiteral("view:after:dock")));
+
+    std::unique_ptr<QMenu> menu(host.buildTabContextMenu(QStringLiteral("v1")));
+    QVERIFY(menu != nullptr);
+    QVERIFY(menu->actions().size() >= 7);
   }
 
   void tabDragDropSplitsAndFloats() {

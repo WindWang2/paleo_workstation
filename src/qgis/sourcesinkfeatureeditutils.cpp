@@ -319,4 +319,39 @@ void applySinkPolygonStyleImpl(QgsVectorLayer *layer)
   applyCompactFeatureLabeling(layer, QStringLiteral("name"), false, QColor(QStringLiteral("#144666")), false);
 }
 
+namespace qgis_detail
+{
+
+bool sourceGeometryAndProvenanceUnchanged( QgsVectorLayer *vl, qint64 fid, const SourceFeature &source )
+{
+  if ( !vl )
+    return false;
+  const QgsFeature cur = vl->getFeature( fid );
+  if ( !cur.isValid() || cur.geometry().isNull() )
+    return false;
+  const QgsPointXY pt = cur.geometry().asPoint();
+  if ( std::hypot( pt.x() - source.point.x(), pt.y() - source.point.y() ) > 1e-6 )
+    return false;
+  const int nameIdx = vl->fields().indexOf( QStringLiteral( "name" ) );
+  if ( nameIdx >= 0 && cur.attribute( nameIdx ).toString() != source.name )
+    return false;
+  if ( vl->fields().indexOf( QStringLiteral( "origin_kind" ) ) < 0 )
+    return true;
+  const SourceOriginProvenance curO = readSourceOriginFromFeature( cur );
+  const SourceOriginProvenance &wantO = source.origin;
+  const auto sameOptDouble = []( double a, double b ) {
+    const bool fa = std::isfinite( a );
+    const bool fb = std::isfinite( b );
+    if ( !fa && !fb ) return true;
+    return fa && fb && std::abs( a - b ) <= 1e-6;
+  };
+  return curO.kind == wantO.kind && curO.sectionId == wantO.sectionId &&
+         curO.sectionTitle == wantO.sectionTitle && curO.markerId == wantO.markerId &&
+         curO.markerLabel == wantO.markerLabel && sameOptDouble( curO.twtMs, wantO.twtMs ) &&
+         sameOptDouble( curO.depthM, wantO.depthM ) && curO.horizonName == wantO.horizonName &&
+         curO.originStale == wantO.originStale && curO.staleReason == wantO.staleReason;
+}
+
+} // namespace qgis_detail
+
 } // namespace SourceSink

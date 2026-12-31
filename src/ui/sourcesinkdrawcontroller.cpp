@@ -140,6 +140,7 @@ void SourceSinkDrawController::setEditingService( QgisEditingService *editingSvc
 void SourceSinkDrawController::setManagedEditStarter( std::function<bool( const QString &layerId )> starter )
 {
   m_hasManagedToolbar = static_cast<bool>( starter );
+  if ( m_wf ) m_wf->setManagedEditStarter( starter );
   if ( m_toolHost ) m_toolHost->setManagedEditStarter( std::move( starter ) );
 }
 

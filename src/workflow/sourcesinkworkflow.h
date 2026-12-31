@@ -69,6 +69,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
     void setCanvasController( QObject *canvasCtl ) { m_canvasCtl = canvasCtl; }
     void setLayerService( QgisLayerService *layerSvc ) { m_layerSvc = layerSvc; }
     void setEditingService( QgisEditingService *editingSvc );
+    void setManagedEditStarter( std::function<bool( const QString &layerId )> starter );
     DataCatalog *catalog() const { return m_catalog; }
     QString projectDir() const { return m_projectDir; }
 
@@ -156,7 +157,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT SourceSinkWorkflow : public QObject
     paleo::VoidResult ensureWritable() const;
     paleo::VoidResult persistWorkingCopy();
     paleo::VoidResult upgradeWorkingCopyIfNeeded();
-    void syncDocumentFromLiveSession();
+    void syncDocumentFromLiveSession( bool markDirty = true );
     void setDirty( bool dirty );
 
     DataCatalog *m_catalog = nullptr;

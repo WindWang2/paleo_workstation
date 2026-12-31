@@ -88,8 +88,9 @@ QFrame *makeBentoCard(QWidget *parent, const QString &objectName) {
 QVBoxLayout *makeCardLayout(QWidget *card) {
   const auto &t = PaleoTheme::tokens();
   auto *lay = new QVBoxLayout(card);
-  lay->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingMd);
-  lay->setSpacing(t.spacingSm);
+  const int pad = t.spacingSm + 4;
+  lay->setContentsMargins(pad, pad, pad, pad);
+  lay->setSpacing(t.spacingXs + 2);
   return lay;
 }
 
@@ -131,14 +132,14 @@ QFrame *makeKpiCard(const QString &title, const QString &value, const QString &s
   const auto &t = PaleoTheme::tokens();
   auto *card = new ClickableBentoCard(std::move(onClick), parent);
   auto *lay = new QVBoxLayout(card);
-  lay->setContentsMargins(t.spacingMd, t.spacingSm + 4, t.spacingMd, t.spacingSm + 4);
-  lay->setSpacing(t.spacingXs + 2);
+  lay->setContentsMargins(t.spacingSm + 4, t.spacingSm, t.spacingSm + 4, t.spacingSm);
+  lay->setSpacing(t.spacingXs);
 
   // 顶行：彩色图标徽章 + 标题
   auto *top = new QHBoxLayout;
   top->setContentsMargins(0, 0, 0, 0);
-  top->setSpacing(t.spacingSm);
-  top->addWidget(new DashboardIconBadge(icon, accent, 34, 17, card));
+  top->setSpacing(t.spacingXs + 2);
+  top->addWidget(new DashboardIconBadge(icon, accent, 26, 14, card));
   auto *titleLbl = plainLabel(title, card, true);
   QFont tf = PaleoTheme::bodyFont(t.bodyPt);
   tf.setWeight(QFont::Medium);
@@ -150,7 +151,7 @@ QFrame *makeKpiCard(const QString &title, const QString &value, const QString &s
   auto *valLbl = plainLabel(value, card);
   valLbl->setObjectName(valueName);
   QFont vf = PaleoTheme::monoFont(t.displayPt);
-  vf.setPointSize(t.displayPt + 5);
+  vf.setPointSize(t.displayPt + 3);
   vf.setBold(true);
   valLbl->setFont(vf);
   lay->addWidget(valLbl);

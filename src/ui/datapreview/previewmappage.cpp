@@ -418,6 +418,9 @@ void PreviewMapPage::buildToolBar()
   m_toolBar->setToolButtonStyle( Qt::ToolButtonIconOnly );
   m_toolBar->setIconSize(PaleoIcons::toolbarSize());
   m_toolBar->setMovable( false );
+  // 扩展条带 stretch 且右侧底图状态文字很长时，工具条会被压到 sizeHint 以下而把
+  // 常用工具折进「»」溢出菜单（图 2-3 实测）；Minimum 让工具条至少保持内容宽度。
+  m_toolBar->setSizePolicy( QSizePolicy::Minimum, QSizePolicy::Fixed );
   // 工具条 chrome 走 token（活体注册随主题）。hover 用 border 档（surfaceAlt
   // 底上可见）；checked = 活动地图工具惯例（primary 描边 + surfaceAltRaised
   // 底，同 PaleoTheme::ribbonStyleSheet 的 checked 范式）。#E2E8F0/#E1EFFE

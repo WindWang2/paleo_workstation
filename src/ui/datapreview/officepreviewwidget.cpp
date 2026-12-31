@@ -108,8 +108,9 @@ OfficePreviewWidget::OfficePreviewWidget(const QString &path,
   auto *toolbar = new QWidget(this);
   toolbar->setObjectName(QStringLiteral("officeToolbar"));
   toolbar->setAttribute(Qt::WA_StyledBackground, true);
+  toolbar->setFixedHeight(qMax(32, fontMetrics().height() + 12));
   auto *bl = new QHBoxLayout(toolbar);
-  bl->setContentsMargins(t.spacingSm, t.spacingXs, t.spacingSm, t.spacingXs);
+  bl->setContentsMargins(t.spacingSm, 2, t.spacingSm, 2);
   bl->setSpacing(t.spacingXs);
 
   m_kindBadge = new QLabel(QFileInfo(path).suffix().toUpper(), toolbar);
@@ -125,7 +126,8 @@ OfficePreviewWidget::OfficePreviewWidget(const QString &path,
   m_searchEdit->setObjectName(QStringLiteral("officeSearchEdit"));
   m_searchEdit->setPlaceholderText(tr("查找…"));
   m_searchEdit->setClearButtonEnabled(true);
-  m_searchEdit->setMaximumWidth(200);
+  m_searchEdit->setMaximumWidth(180);
+  m_searchEdit->setMaximumHeight(qMax(24, fontMetrics().height() + 8));
   m_searchEdit->addAction(PaleoIcons::shellIcon(QStringLiteral("navigation/search"), 14),
                           QLineEdit::LeadingPosition);
   connect(m_searchEdit, &QLineEdit::textChanged, this, &OfficePreviewWidget::applySearchFilter);

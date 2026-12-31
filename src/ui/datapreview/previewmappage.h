@@ -110,6 +110,8 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewMapPage : public QWidget
     void addToolBarAction( QAction *action );
     void addToolBarSeparator();
     void addToolBarWidget( class QWidget *widget );
+    // 分支说明文字（如层位预览的尺寸/值域摘要）并入底部状态条，不再独占画布上方一整行。
+    void adoptStatusCaption( QLabel *caption );
 
   signals:
     // 剖面线拖出（D5.1）：分支采样后 profilePanel()->addProfile(...)。

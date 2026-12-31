@@ -40,8 +40,9 @@ QFrame *makeBentoCard(QWidget *parent, const QString &objectName) {
 QVBoxLayout *makeCardLayout(QWidget *card) {
   const auto &t = PaleoTheme::tokens();
   auto *lay = new QVBoxLayout(card);
-  lay->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingMd);
-  lay->setSpacing(t.spacingSm);
+  const int pad = t.spacingSm + 4;
+  lay->setContentsMargins(pad, pad, pad, pad);
+  lay->setSpacing(t.spacingXs + 2);
   return lay;
 }
 
@@ -97,8 +98,8 @@ void ProjectStatisticsPage::buildUi() {
   PaleoTheme::styleDashboardScrollArea(m_scroll, body);
 
   m_content = new QVBoxLayout(body);
-  m_content->setContentsMargins(t.spacingMd, t.spacingMd, t.spacingMd, t.spacingLg);
-  m_content->setSpacing(t.spacingMd);
+  m_content->setContentsMargins(t.spacingSm + 4, t.spacingSm + 2, t.spacingSm + 4, t.spacingMd);
+  m_content->setSpacing(t.spacingSm + 2);
 
   buildHeroBar(body);
   buildEmptyStateCard(body);
@@ -107,7 +108,7 @@ void ProjectStatisticsPage::buildUi() {
   m_dashboardContentHost->setObjectName(QStringLiteral("dashboardContentHost"));
   auto *hostLay = new QVBoxLayout(m_dashboardContentHost);
   hostLay->setContentsMargins(0, 0, 0, 0);
-  hostLay->setSpacing(t.spacingMd);
+  hostLay->setSpacing(t.spacingSm + 2);
 
   // 空工区快速导入提示横幅
   m_onboardingBanner = makeBentoCard(m_dashboardContentHost, QStringLiteral("dashboardOnboardingBanner"));
@@ -146,17 +147,17 @@ void ProjectStatisticsPage::buildHeroBar(QWidget *body) {
   PaleoTheme::styleDashboardHeroCard(m_heroCard, QStringLiteral("dashboardHeroCard"));
 
   m_heroGrid = new QGridLayout(m_heroCard);
-  m_heroGrid->setContentsMargins(t.spacingMd, t.spacingSm + 4, t.spacingMd, t.spacingSm + 4);
-  m_heroGrid->setHorizontalSpacing(t.spacingMd);
-  m_heroGrid->setVerticalSpacing(t.spacingSm);
+  m_heroGrid->setContentsMargins(t.spacingSm + 4, t.spacingSm, t.spacingSm + 4, t.spacingSm);
+  m_heroGrid->setHorizontalSpacing(t.spacingSm + 4);
+  m_heroGrid->setVerticalSpacing(t.spacingXs);
 
   m_heroInfoWidget = new QWidget(m_heroCard);
   auto *infoOuter = new QHBoxLayout(m_heroInfoWidget);
   infoOuter->setContentsMargins(0, 0, 0, 0);
-  infoOuter->setSpacing(t.spacingSm + 4);
+  infoOuter->setSpacing(t.spacingSm + 2);
 
-  auto *wsBadge = new DashboardIconBadge(DashboardIconKind::Workspace, t.primary, 42, 22, m_heroInfoWidget);
-  infoOuter->addWidget(wsBadge, 0, Qt::AlignTop);
+  auto *wsBadge = new DashboardIconBadge(DashboardIconKind::Workspace, t.primary, 36, 19, m_heroInfoWidget);
+  infoOuter->addWidget(wsBadge, 0, Qt::AlignVCenter);
 
   auto *textCol = new QVBoxLayout;
   textCol->setContentsMargins(0, 0, 0, 0);
@@ -180,6 +181,10 @@ void ProjectStatisticsPage::buildHeroBar(QWidget *body) {
   m_projectMeta = plainLabel(tr("实时汇总工区工程、井位空间分布、成果完备度与工作区布局"),
                              m_heroInfoWidget, true);
   m_projectMeta->setObjectName(QStringLiteral("dashboardProjectMeta"));
+  m_projectMeta->setWordWrap(false);
+  // 长路径单行文本不得撑大 Hero 卡片最小宽；全文经 tooltip 可读。
+  m_projectMeta->setMinimumWidth(0);
+  m_projectMeta->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
   textCol->addWidget(m_projectMeta);
   infoOuter->addLayout(textCol, 1);
 
@@ -305,23 +310,24 @@ void ProjectStatisticsPage::buildBentoGrid(QWidget *host) {
   auto *hostLay = qobject_cast<QVBoxLayout *>(host->layout());
 
   // Row 1: 4 列图标 KPI 仪表卡
+  const int gridGap = t.spacingSm + 2;
   m_metrics = new QGridLayout;
-  m_metrics->setHorizontalSpacing(t.spacingMd);
-  m_metrics->setVerticalSpacing(t.spacingMd);
+  m_metrics->setHorizontalSpacing(gridGap);
+  m_metrics->setVerticalSpacing(gridGap);
   hostLay->addLayout(m_metrics);
 
   // Row 2: 视觉焦点行 — 井位地图 (62%) + 成果完备度环形仪 (38%)
   m_focusRowGrid = new QGridLayout;
-  m_focusRowGrid->setHorizontalSpacing(t.spacingMd);
-  m_focusRowGrid->setVerticalSpacing(t.spacingMd);
+  m_focusRowGrid->setHorizontalSpacing(gridGap);
+  m_focusRowGrid->setVerticalSpacing(gridGap);
   buildSurveyMapCard(host);
   buildCompletionCard(host);
   hostLay->addLayout(m_focusRowGrid);
 
   // Row 3: 地质核心矩阵行 — 层位热力矩阵 (62%) + 右侧健康与布局预设 (38%)
   m_matrixRowGrid = new QGridLayout;
-  m_matrixRowGrid->setHorizontalSpacing(t.spacingMd);
-  m_matrixRowGrid->setVerticalSpacing(t.spacingMd);
+  m_matrixRowGrid->setHorizontalSpacing(gridGap);
+  m_matrixRowGrid->setVerticalSpacing(gridGap);
   buildHorizonMatrixCard(host);
 
   m_row3RightColumn = new QWidget(host);
@@ -336,8 +342,8 @@ void ProjectStatisticsPage::buildBentoGrid(QWidget *host) {
 
   // Row 4: 均衡收底行 — 资产水平柱状图 (55%) + 右侧近期资料与快捷入口 (45%)
   m_bottomRowGrid = new QGridLayout;
-  m_bottomRowGrid->setHorizontalSpacing(t.spacingMd);
-  m_bottomRowGrid->setVerticalSpacing(t.spacingMd);
+  m_bottomRowGrid->setHorizontalSpacing(gridGap);
+  m_bottomRowGrid->setVerticalSpacing(gridGap);
   buildAssetsCard(host);
 
   m_row4RightColumn = new QWidget(host);
@@ -501,11 +507,18 @@ void ProjectStatisticsPage::updateHeroSection() {
       }
       metaParts << viewPart;
     }
-    if (!p.projectPath.isEmpty()) metaParts << p.projectPath;
+    if (!p.projectPath.isEmpty()) {
+      const QString compactPath = p.projectPath.size() > 44
+                                      ? QStringLiteral("…") + p.projectPath.right(43)
+                                      : p.projectPath;
+      metaParts << compactPath;
+    }
   } else {
     metaParts << tr("打开或新建工区工程后，此处将实时展示工区空间分布与分析进度");
   }
   m_projectMeta->setText(metaParts.join(QStringLiteral("  ·  ")));
+  m_projectMeta->setToolTip(p.projectPath.isEmpty() ? m_projectMeta->text()
+                                                    : m_projectMeta->text() + QLatin1Char('\n') + p.projectPath);
 
   const QString ts = m_snapshot.refreshedAt.isValid()
                          ? m_snapshot.refreshedAt.toString(QStringLiteral("HH:mm:ss"))
@@ -715,8 +728,8 @@ void ProjectStatisticsPage::arrangeCards() {
     relayoutRow(m_bottomRowGrid, m_assetsCard, m_row4RightColumn, 55, 45);
   }
 
-  // KPI 与层位矩阵列数（保留 >=1220 2 列 / 1040-1219 1 列契约）
-  const int columns = width >= 1040 ? 4 : width >= 560 ? 2 : 1;
+  // KPI 与层位矩阵列数（1920x1080 带侧栏视口约 900-1020px 亦单行 4 列；保留 >=1220 2 列 / 1040-1219 1 列契约）
+  const int columns = width >= 820 ? 4 : width >= 520 ? 2 : 1;
   const int horizonCols = bentoCols == 2 ? (width >= 1220 ? 2 : 1) : qMin(columns, 2);
   if (columns == m_columns && horizonCols == m_horizonColumns) return;
   m_columns = columns;

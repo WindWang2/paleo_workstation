@@ -219,7 +219,7 @@ void StratigraphySectionView::buildToolbar(QWidget *bar)
   });
   auto *lay = new QHBoxLayout(bar);
   const int xs = PaleoTheme::tokens().spacingXs;
-  lay->setContentsMargins(xs, xs, xs, xs);
+  lay->setContentsMargins(xs, xs / 2, xs, xs / 2);
   lay->setSpacing(xs);
 
   const auto mkBtn = [bar, lay](const char *obj, const char *icon, const QString &tip) {

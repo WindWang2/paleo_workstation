@@ -19,6 +19,7 @@ class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
 class QHBoxLayout;
+class QVBoxLayout;
 class QSlider;
 class QSpinBox;
 class QLabel;
@@ -163,7 +164,9 @@ protected:
 
 private:
     void buildUi();
-    void buildDisplayBar();          // D3.x 显示控制行
+    void buildBottomSliceBar(QVBoxLayout *mainLay); // 单行三列紧凑 IL/XL/Z 滑块栏
+    void ensureMemoryHintBar();                           // 单行可关闭告警/内存预算提示条
+    void buildDisplayBar();          // D3.x 显示控制（高频入主栏，低频收进「工具 ▾」弹出面板）
     // #554：buildDisplayBar 按控件族机械拆段——每族「构建+接线」一体、可独立
     // 调用；控件入栏顺序与拆分前逐字一致。
     void buildColorControls(QHBoxLayout *lay, QWidget *bar);  // D3.5/D3.3 色标+透明度/值域
@@ -273,6 +276,8 @@ private:
     QComboBox *cboCamBookmark_ = nullptr;      // D3.6 相机书签
     QToolButton *btnCamSave_ = nullptr;
     QToolButton *btnCamDel_ = nullptr;
+    QToolButton *btnToolsMenu_ = nullptr;      // 低频显示/体渲染/扫掠/书签弹出菜单入口
+    QWidget *memoryHintBar_ = nullptr;         // 单行可关闭提示容器
     QLabel *memoryHintLabel_ = nullptr;        // D3.8
     // goal/ui-experience-polish：行内告警通道（切片失败可见化）——与内存
     // 提示共用一条 warning 条。

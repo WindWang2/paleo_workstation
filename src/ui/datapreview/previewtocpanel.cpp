@@ -91,7 +91,7 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
     // 窄侧栏（240px 级 dock）：长标签换行到字段上方、字段占满行宽
     // （mappingworkbenchpage 表单同款策略），消除 1100×700 下的标题拥挤。
     form->setFieldGrowthPolicy( QFormLayout::AllNonFixedFieldsGrow );
-    form->setRowWrapPolicy( QFormLayout::WrapLongRows );
+    form->setRowWrapPolicy( QFormLayout::DontWrapRows ); // 标签留在字段左侧，避免短标签独占一行
 
     m_rampCombo = new QComboBox( page );
     m_rampCombo->setObjectName( QStringLiteral( "tocRampCombo" ) );
@@ -131,7 +131,7 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
     rangeLay->addWidget( m_minSpin, 1 );
     rangeLay->addWidget( new QLabel( QStringLiteral( "–" ), rangeRow ), 0 );
     rangeLay->addWidget( m_maxSpin, 1 );
-    form->addRow( new QLabel( QObject::tr( "手动值域" ), page ) ); form->addRow( rangeRow );
+    form->addRow( QObject::tr( "手动值域" ), rangeRow );
     m_quickPanel->addWidget( page );
   }
 
@@ -150,13 +150,13 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
     form->addRow( QObject::tr( "字段" ), m_fieldCombo );
 
     m_categorizedCheck = new QCheckBox( QObject::tr( "按字段分类渲染" ), page );
-    m_categorizedCheck->setObjectName( QStringLiteral( "tocCategorizedCheck" ) );
-    form->addRow( QString(), m_categorizedCheck );
-
-    m_colorBtn = new QPushButton( QObject::tr( "单色符号…" ), page );
+    m_categorizedCheck->setObjectName( QStringLiteral( "tocCategorizedCheck" ) ); m_colorBtn = new QPushButton( QObject::tr( "单色符号…" ), page );
     m_colorBtn->setObjectName( QStringLiteral( "tocColorBtn" ) );
     m_colorBtn->setProperty( "color", QColor( QStringLiteral( "#1B73D0" ) ) );
-    form->addRow( QString(), m_colorBtn );
+    auto *vectorActions = new QHBoxLayout;
+    vectorActions->setContentsMargins( 0, 0, 0, 0 ); vectorActions->setSpacing( PaleoTheme::tokens().spacingXs );
+    vectorActions->addWidget( m_categorizedCheck ); vectorActions->addWidget( m_colorBtn, 1 );
+    form->addRow( vectorActions );
     m_quickPanel->addWidget( page );
   }
 

@@ -19,13 +19,8 @@ inline QToolButton *createToolBtn(const QString &text, const QString &tooltip, b
     btn->setToolTip(tooltip);
     btn->setCheckable(checkable);
     btn->setChecked(checked);
-    // 允许横向压缩：9 个文字按钮的最小宽曾是 dock 宽度下限（688px）的来源；
-    // 用户主动收窄时文字裁切、tooltip 仍在，总比调不动强。
-    btn->setMinimumWidth(0);
-    // Ignored 保留窄 dock 的可压缩性；分配剩余宽度，避免文字按钮归零。
-    QSizePolicy sizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-    sizePolicy.setHorizontalStretch(1);
-    btn->setSizePolicy(sizePolicy);
+    // 按内容紧凑占位，避免工具栏按钮无意义拉宽或把同栏其余按钮挤成 0px 不可见。
+    btn->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     PaleoTheme::styleToolButton(btn);
     return btn;
 }

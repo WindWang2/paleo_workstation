@@ -249,6 +249,13 @@ WellSectionFenceWidget::WellSectionFenceWidget(const Params &params,
     barLay->addWidget(m_editBtn);
     barLay->addWidget(m_removeBtn);
     barLay->addStretch(1);
+    m_hint = new QLabel(bar);
+    m_hint->setObjectName(QStringLiteral("wellSectionFenceHint"));
+    PaleoTheme::styleMutedCaption(m_hint);
+    // 顶栏右侧长提示可收缩省略，不推宽顶栏；全文经 tooltip 可读。
+    m_hint->setMinimumWidth(0);
+    m_hint->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+    barLay->addWidget(m_hint);
 
     // ---- 主体：左列表 + 中 tabs + 右预览 ----
     m_list = new QListWidget(this);
@@ -264,10 +271,6 @@ WellSectionFenceWidget::WellSectionFenceWidget(const Params &params,
         return QStringLiteral("#wellSectionFencePreview { background: %1; }")
             .arg(PaleoTheme::tokens().surface.name());
     });
-    m_hint = new QLabel(this);
-    m_hint->setObjectName(QStringLiteral("wellSectionFenceHint"));
-    PaleoTheme::styleMutedCaption(m_hint);
-
     auto *body = new QHBoxLayout;
     body->setContentsMargins(0, 0, 0, 0);
     body->setSpacing(0);
@@ -280,7 +283,6 @@ WellSectionFenceWidget::WellSectionFenceWidget(const Params &params,
     lay->setSpacing(0);
     lay->addWidget(bar);
     lay->addLayout(body, 1);
-    lay->addWidget(m_hint);
 
     connect(autoBtn, &QToolButton::clicked, this,
             [this, autoSpin] { autoPlan(autoSpin->value()); });
@@ -290,6 +292,7 @@ WellSectionFenceWidget::WellSectionFenceWidget(const Params &params,
         const int index = visibleSectionIndex();
         if (index < 0) {
             m_hint->setText(tr("没有当前剖面"));
+            m_hint->setToolTip(m_hint->text());
             return;
         }
         editSectionWells(index);
@@ -298,6 +301,7 @@ WellSectionFenceWidget::WellSectionFenceWidget(const Params &params,
         const int index = visibleSectionIndex();
         if (index < 0) {
             m_hint->setText(tr("没有当前剖面"));
+            m_hint->setToolTip(m_hint->text());
             return;
         }
         removeSection(index);
@@ -352,6 +356,7 @@ void WellSectionFenceWidget::autoPlan(int targetSections)
             plan.status == wellsection::FencePlan::Status::MissingCoords
                 ? tr("井位坐标不全，无法自动布点")
                 : tr("两口以上的井才能组成栅状图"));
+        m_hint->setToolTip(m_hint->text());
         return;
     }
     QVector<QStringList> sections;
@@ -389,6 +394,7 @@ void WellSectionFenceWidget::rebuild(bool persist)
         // #973 fence 批：缺失编排工厂必须如实显示，不回退到视图内自建。
         m_tabs->setVisible(false);
         m_hint->setText(tr("连井剖面编排工厂未注入"));
+        m_hint->setToolTip(m_hint->text());
         static_cast<FencePreview *>(m_preview)->setModel(m_params.choices, m_wellIds);
         return;
     }
@@ -516,8 +522,10 @@ void WellSectionFenceWidget::rebuild(bool persist)
         saveToStore();
 
     m_tabs->setVisible(!m_wellIds.isEmpty());
-    if (m_wellIds.isEmpty())
+    if (m_wellIds.isEmpty()) {
         m_hint->setText(tr("用「自动布点」或「+」手工添加剖面"));
+        m_hint->setToolTip(m_hint->text());
+    }
     else {
         int shared = 0;
         QSet<QString> seen;
@@ -531,11 +539,13 @@ void WellSectionFenceWidget::rebuild(bool persist)
                                   .arg(m_wellIds.size())
                                   .arg(shared)
                             : tr("%1 条剖面").arg(m_wellIds.size()));
+        m_hint->setToolTip(m_hint->text());
     }
     // 读回回落标注（方向 98）：旧档缺 spacing 时的如实说明，随提示行呈现；
     // 间距一旦随真实编辑落库（saveToStore 内）即撤下。
     if (!m_storeNote.isEmpty())
         m_hint->setText(m_hint->text() + QStringLiteral(" · ") + m_storeNote);
+    m_hint->setToolTip(m_hint->text());
     static_cast<FencePreview *>(m_preview)->setModel(m_params.choices,
                                                      m_wellIds);
     // addTab 时列表还是空的，currentChanged(0) 对空列表无效，之后加行
@@ -636,6 +646,7 @@ void WellSectionFenceWidget::saveToStore()
         const int sep = cur.lastIndexOf(QStringLiteral(" · 上次落库失败"));
         m_hint->setText((sep > 0 ? cur.left(sep) : cur) + QStringLiteral(" · ") +
                         m_storeNote);
+        m_hint->setToolTip(m_hint->text());
         qWarning().noquote() << tr("栅状图剖面保存失败：%1").arg(firstErr);
         return;
     }

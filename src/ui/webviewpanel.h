@@ -1,7 +1,9 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
+#include <QPointer>
 #include <QUrl>
+#include <QVector>
 #include <QWidget>
 
 class QLabel;
@@ -79,6 +81,10 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT WebViewPanel : public QWidget
     bool m_offTheRecord = false;
     bool m_ownsProfile = false;
     bool m_reparenting = false;
-    void handleReparentEvent(QEvent *e);
+    QVector<QPointer<QObject>> m_watchedAncestors;
+    QVector<QMetaObject::Connection> m_dockConnections;
+    void handleReparentEvent(QObject *watched, QEvent *e);
+    void beginObservedReparent();
     void watchAncestors();
+    void unwatchAncestors();
 };

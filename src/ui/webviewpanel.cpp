@@ -7,6 +7,7 @@
 #include <QEvent>
 #include <QAction>
 #include <QDesktopServices>
+#include <QDockWidget>
 #include <QGuiApplication>
 #include <QDir>
 #include "paleofiledialog.h"
@@ -17,6 +18,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QStackedLayout>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #if PALEO_HAVE_WEBENGINE
@@ -168,6 +170,7 @@ bool WebViewPanel::isNavigationAllowed(const QUrl &url)
 
 WebViewPanel::~WebViewPanel()
 {
+  unwatchAncestors();
 #if PALEO_HAVE_WEBENGINE
   // 页面先于配置销毁。共享的离线配置不归本视图所有，不能在这里删。
   delete m_engine;
@@ -364,40 +367,100 @@ void WebViewPanel::showFallback(const QString &reason)
     m_stack->setCurrentIndex(0);
 }
 
-void WebViewPanel::watchAncestors()
+void WebViewPanel::unwatchAncestors()
 {
-  // 祖先容器（如 QDockWidget 浮动/回停）换父级时本面板收不到 ParentChange，需在祖先上过滤。
-  for (QWidget *p = parentWidget(); p; p = p->parentWidget())
-    p->installEventFilter(this);
+  for (const auto &ancestor : m_watchedAncestors)
+    if (ancestor)
+      ancestor->removeEventFilter(this);
+  m_watchedAncestors.clear();
+  for (const auto &connection : m_dockConnections)
+    disconnect(connection);
+  m_dockConnections.clear();
 }
 
-void WebViewPanel::handleReparentEvent(QEvent *e)
+void WebViewPanel::watchAncestors()
+{
+  unwatchAncestors();
+  // 祖先容器换父级或浮动时本面板不一定收到通知，需监听当前祖先链。
+  for (QWidget *p = parentWidget(); p; p = p->parentWidget())
+  {
+    p->installEventFilter(this);
+    m_watchedAncestors.append(p);
+    if (auto *dock = qobject_cast<QDockWidget *>(p))
+    {
+      // QDockWidget 浮动/回停只改窗口标志、不换父级，以此信号兜底。
+      m_dockConnections.append(connect(dock, &QDockWidget::topLevelChanged, this, [this](bool) {
+        beginObservedReparent();
+      }));
+    }
+  }
+}
+
+void WebViewPanel::beginObservedReparent()
+{
+  if (m_reparenting)
+    return;
+  prepareForReparent(false);
+  // 同一次迁移会触发多个通知，合并为一次，并保证成对恢复绘制。
+  QTimer::singleShot(0, this, [this] {
+    if (!m_reparenting)
+      return;
+    watchAncestors();
+    finishReparent(window() != this);
+  });
+}
+
+void WebViewPanel::handleReparentEvent(QObject *watched, QEvent *e)
 {
   if (!e)
     return;
-  if (e->type() == QEvent::ParentAboutToChange)
+  switch (e->type())
   {
-    if (!m_reparenting)
-      prepareForReparent(false);
-  }
-  else if (e->type() == QEvent::ParentChange)
-  {
-    if (m_reparenting)
-      finishReparent(window() != this);
-    watchAncestors();
+    case QEvent::ParentAboutToChange:
+    case QEvent::WindowAboutToChangeInternal:
+    case QEvent::WindowChangeInternal:
+      beginObservedReparent();
+      break;
+    case QEvent::ParentChange:
+      watchAncestors();
+      beginObservedReparent();
+      break;
+    case QEvent::WinIdChange:
+    {
+      // 原生窗口销毁发生在浮动/回停重建之前；忽略初次创建窗口。
+      auto *dock = qobject_cast<QDockWidget *>(watched);
+      if (dock && !dock->internalWinId())
+        beginObservedReparent();
+      break;
+    }
+    default:
+      break;
   }
 }
 
 bool WebViewPanel::event(QEvent *e)
 {
-  handleReparentEvent(e);
+  handleReparentEvent(this, e);
   return QWidget::event(e);
 }
 
 bool WebViewPanel::eventFilter(QObject *watched, QEvent *e)
 {
-  if (watched != this && e && (e->type() == QEvent::ParentAboutToChange || e->type() == QEvent::ParentChange))
-    handleReparentEvent(e);
+  if (watched != this && e)
+  {
+    switch (e->type())
+    {
+      case QEvent::ParentAboutToChange:
+      case QEvent::ParentChange:
+      case QEvent::WindowAboutToChangeInternal:
+      case QEvent::WindowChangeInternal:
+      case QEvent::WinIdChange:
+        handleReparentEvent(watched, e);
+        break;
+      default:
+        break;
+    }
+  }
   return QWidget::eventFilter(watched, e);
 }
 

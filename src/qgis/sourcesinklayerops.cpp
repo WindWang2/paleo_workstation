@@ -383,11 +383,11 @@ class SinkNativeCaptureTool : public QgsMapToolCapture
           : ( canvas() ? canvas()->mapSettings().destinationCrs() : QgsCoordinateReferenceSystem() );
       const QgsCoordinateTransformContext ctx = proj ? proj->transformContext()
           : ( canvas() ? canvas()->mapSettings().transformContext() : QgsCoordinateTransformContext() );
-      QString xformErr;
-      if ( !paleo::constraintcrs::transformGeometryToStoreCrs( geom, srcCrs, ctx, &xformErr ) )
+      const paleo::VoidResult xformRes = paleo::constraintcrs::transformGeometryToStoreCrs( geom, srcCrs, ctx );
+      if ( !xformRes )
       {
         stopCapturing();
-        if ( m_onError ) m_onError( xformErr );
+        if ( m_onError ) m_onError( xformRes.message() );
         return;
       }
       const QVector<SinkPolygonPart> parts = qgis_detail::qgsGeometryToSinkParts( geom );

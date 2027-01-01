@@ -32,8 +32,8 @@ public:
   explicit ProjectStatisticsPage(CatalogQuery catalog, PreviewDocService *doc = nullptr,
                                  QWidget *parent = nullptr);
   ~ProjectStatisticsPage() override;
-  void setHostContext(paleo::dashboard::WorkspaceDashboardHostContext host);
-  void setCatalog(CatalogQuery catalog);
+  void setHostContext(paleo::dashboard::WorkspaceDashboardHostContext host, bool refreshNow = true);
+  void setCatalog(CatalogQuery catalog, bool refreshNow = true);
 
   void notifyDataChanged();
   void forceRefresh();

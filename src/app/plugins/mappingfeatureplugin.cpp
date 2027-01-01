@@ -15,7 +15,6 @@
 #include "../../ui/host/ipaleoshellhost.h"
 #include "../../ui/pages/datalist.h"
 #include "../../ui/edittools/editingtoolbar.h"
-#include "../../ui/layers/layertreepanel.h"
 #include "../../ui/sourcesinkdrawcontroller.h"
 #include "../../ui/sourcesinkinspectorwidget.h"
 #include "../../ui/workspace/workspaceinspectorpanel.h"
@@ -24,6 +23,7 @@
 #include "../../workflow/sourcesinkworkflow.h"
 
 #include <QMainWindow>
+#include <QMetaMethod>
 #include <QMetaObject>
 #include <QStatusBar>
 #include <QWidget>
@@ -248,13 +248,20 @@ void wireSourceSinkEditingAndTree(QWidget *mw, paleo::host::IPaleoShellHost &she
             safeCtl->stopDrawing();
         }));
   }
-  if (auto *ltp = mw->findChild<LayerTreePanel *>()) {
-    conns.append(QObject::connect(ltp, &LayerTreePanel::newSourceSinkLayerRequested, ctl,
-        [safeCtl, mwPtr, shellPtr = &shell](const QString &kind) {
-          if (!safeCtl) return;
-          shellPtr->showPage(QStringLiteral("compose"));
-          (void)safeCtl->createOrOpenLayersFromTree(mwPtr.data(), kind);
-        }));
+  // The layer tree belongs to the host shell, which runtime plugins cannot link against.
+  for (auto *ltp : mw->findChildren<QWidget *>()) {
+    if (!ltp || !ltp->inherits("LayerTreePanel")) continue;
+    const QMetaObject *meta = ltp->metaObject();
+    const int index = meta->indexOfSignal("newSourceSinkLayerRequested(QString)");
+    if (index >= 0) {
+      conns.append(QMetaObject::connect(ltp, meta->method(index), ctl,
+          [safeCtl, mwPtr, shellPtr = &shell](const QString &kind) {
+            if (!safeCtl) return;
+            shellPtr->showPage(QStringLiteral("compose"));
+            (void)safeCtl->createOrOpenLayersFromTree(mwPtr.data(), kind);
+          }));
+    }
+    break;
   }
 }
 } // namespace

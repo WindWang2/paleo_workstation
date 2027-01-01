@@ -132,35 +132,32 @@ bool ensureCanonicalStoreCrs( QgsMapLayer *layer )
   return true;
 }
 
-bool transformGeometryToStoreCrs( QgsGeometry &geom, const QgsCoordinateReferenceSystem &source,
-                                  const QgsCoordinateTransformContext &context, QString *error )
+paleo::VoidResult transformGeometryToStoreCrs( QgsGeometry &geom, const QgsCoordinateReferenceSystem &source,
+                                               const QgsCoordinateTransformContext &context )
 {
   const QgsCoordinateReferenceSystem target = storeCrs();
   if ( !source.isValid() || !target.isValid() )
   {
-    if ( error )
-      *error = QObject::tr( "来源坐标系无效，无法转换到本地工程网格" );
-    return false;
+    return paleo::VoidResult::error( QStringLiteral( "constraintcrs.invalid_crs" ),
+                                     QObject::tr( "来源坐标系无效，无法转换到本地工程网格" ) );
   }
   if ( sameCrs( source, target ) )
-    return true;
+    return paleo::VoidResult::ok( {} );
   try
   {
     const QgsCoordinateTransform xf( source, target, context );
     if ( !xf.isValid() || geom.transform( xf ) != Qgis::GeometryOperationResult::Success )
     {
-      if ( error )
-        *error = QObject::tr( "无法将几何转换到本地工程网格坐标系" );
-      return false;
+      return paleo::VoidResult::error( QStringLiteral( "constraintcrs.transform_failed" ),
+                                       QObject::tr( "无法将几何转换到本地工程网格坐标系" ) );
     }
   }
   catch ( const QgsCsException &ex )
   {
-    if ( error )
-      *error = QObject::tr( "几何坐标转换失败：%1" ).arg( ex.what() );
-    return false;
+    return paleo::VoidResult::error( QStringLiteral( "constraintcrs.transform_exception" ),
+                                     QObject::tr( "几何坐标转换失败：%1" ).arg( ex.what() ) );
   }
-  return true;
+  return paleo::VoidResult::ok( {} );
 }
 
 } // namespace paleo::constraintcrs

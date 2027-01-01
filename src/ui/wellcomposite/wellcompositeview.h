@@ -14,6 +14,7 @@
 class SelectionContext;
 
 namespace paleo::workspace {
+class TimeDepthBridge;
 class ViewLinkageHub;
 }
 
@@ -24,6 +25,7 @@ class WellCompositePanel;
 struct WellCompositeViewHooks {
   QPointer<SelectionContext> selection;
   QPointer<paleo::workspace::ViewLinkageHub> linkageHub;
+  const paleo::workspace::TimeDepthBridge *timeDepthBridge = nullptr;
   std::function<bool()> isReadOnly;
   std::function<void(WellCompositePanel *, const paleo::workspace::DataItemRef &)> loadWellData;
   std::function<bool(const paleo::workspace::DataItemRef &, QString *wellId,
@@ -88,6 +90,7 @@ private:
   paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
   paleo::workspace::ViewStatusReadout m_statusReadout;
   bool m_readOnly = false;
+  bool m_applyingRemoteLinkage = false;
 };
 
 PALEO_DOMAIN_UI_WELLS_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>

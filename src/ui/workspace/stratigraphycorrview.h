@@ -56,6 +56,7 @@ public:
   paleo::workspace::ViewStatusReadout statusReadout() const override { return m_statusReadout; }
   paleo::workspace::LinkageChannel linkageChannel() const override { return m_channel; }
   void setLinkageChannel(paleo::workspace::LinkageChannel channel) override;
+  void onLinkageEvent(const paleo::workspace::ViewLinkageEvent &event) override;
 
 signals:
   void statusReadoutChanged(const paleo::workspace::ViewStatusReadout &readout);

@@ -965,6 +965,13 @@ void PaleoMainWindow::wireWellSectionDataTreeAndCommands(QTimer *debounce)
     if (!m_impl->m_wellSectionDataListWired) {
       m_impl->m_wellSectionDataListWired = true;
       connect(dl, &DataListPanel::wellSectionActivated, this, [this](const QString &id) { openWellSectionTab(id); });
+      connect(dl, &DataListPanel::wellSectionLocateRequested, this, [this](const QString &id) { ensureWellSectionVisibleOnMaps(id); showPage(QStringLiteral("compose")); });
+      connect(dl, &DataListPanel::wellSectionOpenModeRequested, this, [this](const QString &id, const QString &mode) {
+        if (mode == QLatin1String("fence")) { openWellSectionTab(QStringLiteral("fence")); return; }
+        openWellSectionTab(id);
+        if (mode == QLatin1String("split") && m_impl->m_workspaceDocuments)
+          (void)m_impl->m_workspaceDocuments->splitDocument(QStringLiteral("well_section:") + id.trimmed(), paleo::docking::DockSide::Right);
+      });
       connect(dl, &DataListPanel::wellSectionToggleMapVisibleRequested, this, [this](const QString &id, bool vis) {
         if (!id.isEmpty()) { m_impl->m_wellSectionMapVisible.insert(id, vis); refreshWellSectionDataTreeAndFootprints(); }
       });

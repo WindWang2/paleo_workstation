@@ -54,6 +54,8 @@ public:
   paleo::workspace::DataItemRef primaryItem() const override { return m_primaryItem; }
   QList<paleo::workspace::DataItemRef> boundItems() const override;
   paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &item) override;
+  paleo::VoidResult addOverlayItem(const paleo::workspace::DataItemRef &item) override;
+  bool removeOverlayItem(const paleo::workspace::DataItemRef &item) override;
   QString title() const override;
   // #1650：编辑即时落库，仅当保存失败时置脏——脏视图关闭前由壳层询问
   // 重试/放弃，不再固定 false/true 放行静默丢失。
@@ -78,6 +80,7 @@ private:
   QString m_instanceId;
   WellSectionViewHooks m_hooks;
   paleo::workspace::DataItemRef m_primaryItem;
+  QList<paleo::workspace::DataItemRef> m_overlayItems;
   QString m_sectionId;
   paleo::workspace::CompanionVisualState m_visualState = paleo::workspace::CompanionVisualState::Active;
   WellSectionPanel *m_panel = nullptr;

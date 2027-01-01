@@ -87,8 +87,10 @@ void addOverlayOnMapAction(QMenu *menu,
       QStringLiteral("edited_facies"),        QStringLiteral("composed_facies"),
       QStringLiteral("single_factor_raster"), QStringLiteral("contour_lines"),
       QStringLiteral("seismic_prediction"),   QStringLiteral("facies_fusion_raster"),
-      QStringLiteral("horizon"),              QStringLiteral("boundary"),
-      QStringLiteral("fault_set"),            QStringLiteral("well_head"),
+      QStringLiteral("horizon"),              QStringLiteral("horizon_grid"),
+      QStringLiteral("boundary"),             QStringLiteral("fault_set"),
+      QStringLiteral("fault"),                QStringLiteral("fault_polygons"),
+      QStringLiteral("seismic_volume"),       QStringLiteral("well_head"),
       QStringLiteral("geojson"),              QStringLiteral("vector"),
       QStringLiteral("raster"),               QStringLiteral("shapefile")};
   if (!menu || !panel || assetId.isEmpty() || !kOverlayTypes.contains(effectiveType))
@@ -124,6 +126,63 @@ void addPaleomapEditAndSplitActions(QMenu *menu,
   QObject::connect(splitRightAct, &QAction::triggered, panel, [panel, assetId] {
     panel->notifyOpenAssetSplitRightRequested(assetId);
   });
+}
+
+const char *contextMenuActionTitle(const QString &key)
+{
+  static const struct { const char *key; const char *text; } kTitles[] = {
+    {"openPreview", QT_TR_NOOP("打开预览")},
+    {"renameAsset", QT_TR_NOOP("重命名数据对象…")},
+    {"showVersions", QT_TR_NOOP("版本与回滚…")},
+    {"gridHorizon", QT_TR_NOOP("网格化…")},
+    {"editTops", QT_TR_NOOP("编辑分层…")},
+    {"editDepthAnchor", QT_TR_NOOP("编辑锚深…")},
+    {"openPreviewAll", QT_TR_NOOP("批量打开预览（前 8 项）")},
+    {"attachToEntity", QT_TR_NOOP("挂接到实体…")},
+    {"detachLink", QT_TR_NOOP("解除挂接")},
+    {"setPrimary", QT_TR_NOOP("设为主关联")},
+    {"editRole", QT_TR_NOOP("调整资料归属与用途…")},
+    {"transferLink", QT_TR_NOOP("转移到其它实体…")},
+    {"addTag", QT_TR_NOOP("打标签…")},
+    {"changeType", QT_TR_NOOP("改类型…")},
+    {"exportManifest", QT_TR_NOOP("导出清单 CSV/JSON…")},
+    {"removeSoft", QT_TR_NOOP("删除（可恢复）…")},
+    {"removeFromCatalog", QT_TR_NOOP("从目录移除（保留文件）…")},
+    {"showInFolder", QT_TR_NOOP("在文件管理器中显示")},
+    {"openExternal", QT_TR_NOOP("用系统程序打开")},
+    {"renameEntity", QT_TR_NOOP("重命名实体…")},
+    {"editCoords", QT_TR_NOOP("编辑坐标/备注…")},
+    {"deleteEntity", QT_TR_NOOP("删除实体…")},
+    {"focusEntities", QT_TR_NOOP("定位选中实体")},
+    {"selectAll", QT_TR_NOOP("全选可见项")},
+    {"invertSelection", QT_TR_NOOP("反选")},
+    {"showRecycleBin", QT_TR_NOOP("可回收清单…")},
+  };
+  for (const auto &t : kTitles)
+    if (key == QLatin1String(t.key))
+      return t.text;
+  return nullptr;
+}
+
+bool openAssetPathExternally(PreviewDocService *doc, const QSet<QString> &ids, bool folderOnly)
+{
+  if (ids.isEmpty() || !doc || !doc->catalog())
+    return false;
+  const QString id = *ids.constBegin();
+  QString abs;
+  if (!folderOnly) {
+    for (const CatalogVersion &v : doc->catalog()->versionsForAsset(id))
+      if (v.stage == QLatin1String("RAW")) {
+        abs = doc->absolutePathForVersion(v);
+        break;
+      }
+  }
+  if (abs.isEmpty())
+    abs = doc->absolutePathForVersion(doc->catalog()->currentVersion(id));
+  if (abs.isEmpty())
+    return false;
+  return QDesktopServices::openUrl(
+      QUrl::fromLocalFile(folderOnly ? QFileInfo(abs).absolutePath() : abs));
 }
 } // namespace
 
@@ -678,58 +737,25 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
     const bool writable = m_doc && m_doc->catalog() && !m_doc->catalog()->refusesWrites();
     addPaleomapEditAndSplitActions(&menu, this, singleId, effType, writable);
     addOverlayOnMapAction(&menu, this, singleId, effType);
+    appendOverlayToOpenViewsSubmenu(
+        &menu,
+        paleo::workspace::DataItemRef{
+            QString::fromLatin1(paleo::workspace::DataItemKinds::kCatalogAsset), singleId, {}, {}},
+        effType);
     auto *graph = menu.addAction(tr("查看资料关联图谱"));
     connect(graph, &QAction::triggered, this, [this, id = *mix.assetIds.constBegin()] { emit graphRequested(id); });
     auto *association = menu.addAction(tr("调整资料归属（井 / 地震）…"));
     association->setObjectName("editAssetAssociation");
     connect(association, &QAction::triggered, this, &DataListPanel::editAssociationForSelection);
     menu.addSeparator();
+  } else if (mix.assetIds.isEmpty() && mix.entityIds.size() == 1) {
+    appendSingleWellEntityContextActions(&menu, mix.entityIds.front());
   }
-  const struct
-  {
-    const char *key;
-    const char *text;
-  } kTitles[] = {
-    {"openPreview", QT_TR_NOOP("打开预览")},
-    {"renameAsset", QT_TR_NOOP("重命名数据对象…")},
-    {"showVersions", QT_TR_NOOP("版本与回滚…")},
-    {"gridHorizon", QT_TR_NOOP("网格化…")},
-    {"editTops", QT_TR_NOOP("编辑分层…")},
-    {"editDepthAnchor", QT_TR_NOOP("编辑锚深…")},
-    {"openPreviewAll", QT_TR_NOOP("批量打开预览（前 8 项）")},
-    {"attachToEntity", QT_TR_NOOP("挂接到实体…")},
-    {"detachLink", QT_TR_NOOP("解除挂接")},
-    {"setPrimary", QT_TR_NOOP("设为主关联")},
-    {"editRole", QT_TR_NOOP("调整资料归属与用途…")},
-    {"transferLink", QT_TR_NOOP("转移到其它实体…")},
-    {"addTag", QT_TR_NOOP("打标签…")},
-    {"changeType", QT_TR_NOOP("改类型…")},
-    {"exportManifest", QT_TR_NOOP("导出清单 CSV/JSON…")},
-    {"removeSoft", QT_TR_NOOP("删除（可恢复）…")},
-    {"removeFromCatalog", QT_TR_NOOP("从目录移除（保留文件）…")},
-    {"showInFolder", QT_TR_NOOP("在文件管理器中显示")},
-    {"openExternal", QT_TR_NOOP("用系统程序打开")},
-    {"renameEntity", QT_TR_NOOP("重命名实体…")},
-    {"editCoords", QT_TR_NOOP("编辑坐标/备注…")},
-    {"deleteEntity", QT_TR_NOOP("删除实体…")},
-    {"focusEntities", QT_TR_NOOP("定位选中实体")},
-    {"selectAll", QT_TR_NOOP("全选可见项")},
-    {"invertSelection", QT_TR_NOOP("反选")},
-    {"showRecycleBin", QT_TR_NOOP("可回收清单…")},
-  };
-  for (const QString &key : keys)
-  {
-    const char *text = nullptr;
-    for (const auto &t : kTitles)
-      if (key == QLatin1String(t.key))
-      {
-        text = t.text;
-        break;
-      }
-    if (!text)
-      continue;
-    QAction *act = menu.addAction(tr(text));
-    act->setData(key);
+  for (const QString &key : keys) {
+    if (const char *text = contextMenuActionTitle(key)) {
+      QAction *act = menu.addAction(tr(text));
+      act->setData(key);
+    }
   }
   QWidget *src = qobject_cast<QWidget *>(source);
   const QPoint global = src ? src->mapToGlobal(pos) : QCursor::pos();
@@ -773,33 +799,11 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
     batchRemoveSoft();
   else if (key == QLatin1String("removeFromCatalog"))
     removeFromCatalogKeepFiles();
-  else if (key == QLatin1String("showInFolder"))
-  {
-    const QSet<QString> ids = currentAssetSelection();
-    QString abs;
-    if (!ids.isEmpty() && m_doc && m_doc->catalog())
-      abs = m_doc->absolutePathForVersion(m_doc->catalog()->currentVersion(*ids.constBegin()));
-    if (abs.isEmpty() || !QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(abs).absolutePath())))
+  else if (key == QLatin1String("showInFolder")) {
+    if (!openAssetPathExternally(m_doc, currentAssetSelection(), true))
       emit statusMessage(tr("无法在文件管理器中显示该资料"));
-  }
-  else if (key == QLatin1String("openExternal"))
-  {
-    const QSet<QString> ids = currentAssetSelection();
-    QString abs;
-    if (!ids.isEmpty() && m_doc && m_doc->catalog())
-    {
-      const QString id = *ids.constBegin();
-      // 开 RAW 原件：currentVersion 可能指向 DERIVED 转换件（如 PDF）。
-      for (const CatalogVersion &v : m_doc->catalog()->versionsForAsset(id))
-        if (v.stage == QLatin1String("RAW"))
-        {
-          abs = m_doc->absolutePathForVersion(v);
-          break;
-        }
-      if (abs.isEmpty())
-        abs = m_doc->absolutePathForVersion(m_doc->catalog()->currentVersion(id));
-    }
-    if (abs.isEmpty() || !QDesktopServices::openUrl(QUrl::fromLocalFile(abs)))
+  } else if (key == QLatin1String("openExternal")) {
+    if (!openAssetPathExternally(m_doc, currentAssetSelection(), false))
       emit statusMessage(tr("没有可用系统程序打开的文件"));
   }
   else if (key == QLatin1String("renameEntity"))

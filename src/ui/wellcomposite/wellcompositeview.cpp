@@ -2,7 +2,9 @@
 #include "ui/wellcomposite/wellcompositeview.h"
 
 #include "linkage/selectioncontext.h"
+#include "linkage/timedepthbridge.h"
 #include "linkage/viewlinkagehub.h"
+#include <QScopedValueRollback>
 #include "ui/paleotheme_tokens.h"
 #include "ui/wellcomposite/editsession.h"
 #include "ui/wellcomposite/wellcompositecanvas.h"
@@ -298,11 +300,35 @@ void WellCompositeView::setLinkageChannel(LinkageChannel channel) {
 }
 
 void WellCompositeView::onLinkageEvent(const ViewLinkageEvent &event) {
-  if (event.originViewId == m_instanceId || m_channel == LinkageChannel::None)
+  if (event.originViewId == m_instanceId)
     return;
-  if (event.kind == LinkageEventKind::LocationFocus && event.hasWorldZ &&
-      std::isfinite(event.worldZ) && m_panel && m_panel->canvas()) {
-    publishDepthReadout(event.worldZ);
+  QScopedValueRollback<bool> guard(m_applyingRemoteLinkage, true);
+  if (event.kind == LinkageEventKind::StratigraphicContext) {
+    if (!event.activeHorizon.trimmed().isEmpty()) {
+      m_statusReadout.modeBadge = event.activeHorizon.trimmed();
+      emit statusReadoutChanged(m_statusReadout);
+    }
+    return;
+  }
+  if (m_channel == LinkageChannel::None || event.channel != m_channel || !m_panel || !m_panel->canvas())
+    return;
+  double targetMd = qQNaN();
+  if (event.hasMdMeters && std::isfinite(event.mdMeters)) {
+    targetMd = event.mdMeters;
+  } else if (event.hasWorldZ && std::isfinite(event.worldZ)) {
+    targetMd = event.worldZ;
+  } else if (event.hasTwtMs && std::isfinite(event.twtMs) && m_hooks.timeDepthBridge) {
+    const QString wid = event.wellId.isEmpty() ? m_panel->wellName() : event.wellId;
+    const auto conv = m_hooks.timeDepthBridge->twtMsToMd(wid, event.twtMs);
+    if (conv.ok) targetMd = conv.value;
+  }
+  if (!std::isfinite(targetMd))
+    return;
+  if (event.kind == LinkageEventKind::LocationFocus) {
+    m_panel->canvas()->setScrollDepth(targetMd, false);
+    publishDepthReadout(targetMd);
+  } else if (event.kind == LinkageEventKind::SpatialCursor && event.cursorVisible) {
+    publishDepthReadout(targetMd);
   }
 }
 
@@ -381,10 +407,48 @@ void WellCompositeView::wirePanelSignals() {
   connect(m_panel, &WellCompositePanel::faciesDataChanged, this,
           [this](const ComprehensiveWellData &) { reapplyReadOnlyToPanel(); });
   if (auto *canvas = m_panel->canvas()) {
-    connect(canvas, &WellCompositeCanvas::depthHovered, this,
-            [this](double depth) { publishDepthReadout(depth); });
-    connect(canvas, &WellCompositeCanvas::depthClicked, this,
-            [this](double depth) { publishDepthReadout(depth); });
+    connect(canvas, &WellCompositeCanvas::depthHovered, this, [this](double depth) {
+      publishDepthReadout(depth);
+      if (m_applyingRemoteLinkage || !m_hooks.linkageHub || m_channel == LinkageChannel::None ||
+          !std::isfinite(depth))
+        return;
+      ViewLinkageEvent ev;
+      ev.kind = LinkageEventKind::SpatialCursor;
+      ev.channel = m_channel;
+      ev.originViewId = m_instanceId;
+      ev.cursorVisible = true;
+      ev.wellId = m_panel->wellName();
+      ev.mdMeters = depth;
+      ev.hasMdMeters = true;
+      if (m_hooks.timeDepthBridge) (void)m_hooks.timeDepthBridge->enrichEvent(ev);
+      m_hooks.linkageHub->publishThrottled(ev, 16);
+    });
+    connect(canvas, &WellCompositeCanvas::depthClicked, this, [this](double depth) {
+      publishDepthReadout(depth);
+      if (m_applyingRemoteLinkage || !m_hooks.linkageHub || m_channel == LinkageChannel::None ||
+          !std::isfinite(depth))
+        return;
+      ViewLinkageEvent ev;
+      ev.kind = LinkageEventKind::LocationFocus;
+      ev.channel = m_channel;
+      ev.originViewId = m_instanceId;
+      ev.cursorVisible = true;
+      ev.wellId = m_panel->wellName();
+      ev.mdMeters = depth;
+      ev.hasMdMeters = true;
+      QString wellId, wellName, crsSpec;
+      QPointF pt;
+      if (m_hooks.resolveWellLocation &&
+          m_hooks.resolveWellLocation(m_primaryItem, &wellId, &wellName, &pt, &crsSpec) &&
+          std::isfinite(pt.x()) && std::isfinite(pt.y())) {
+        if (!wellId.isEmpty()) ev.wellId = wellId;
+        ev.worldX = pt.x();
+        ev.worldY = pt.y();
+        ev.crsAuthId = crsSpec;
+      }
+      if (m_hooks.timeDepthBridge) (void)m_hooks.timeDepthBridge->enrichEvent(ev);
+      m_hooks.linkageHub->publish(ev);
+    });
   }
 }
 

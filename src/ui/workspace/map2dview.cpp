@@ -88,12 +88,26 @@ public:
       m_desc.bindings.append({kAsset, t, ViewBindingRole::Primary, 10});
     }
     m_desc.bindings.append({kAsset, QStringLiteral("source_sink_system"), ViewBindingRole::Overlay, 15});
+    const QStringList overlayAssetTypes = {
+        QStringLiteral("paleogeographic_map"),  QStringLiteral("existing_paleomap"),
+        QStringLiteral("facies_polygons"),      QStringLiteral("edited_facies"),
+        QStringLiteral("composed_facies"),      QStringLiteral("single_factor_raster"),
+        QStringLiteral("contour_lines"),        QStringLiteral("seismic_prediction"),
+        QStringLiteral("facies_fusion_raster"), QStringLiteral("horizon"),
+        QStringLiteral("horizon_grid"),         QStringLiteral("boundary"),
+        QStringLiteral("fault_set"),            QStringLiteral("fault"),
+        QStringLiteral("fault_polygons"),       QStringLiteral("well_head"),
+        QStringLiteral("geojson"),              QStringLiteral("vector"),
+        QStringLiteral("raster"),               QStringLiteral("shapefile")};
+    for (const QString &t : overlayAssetTypes) {
+      m_desc.bindings.append({kAsset, t, ViewBindingRole::Overlay, 10});
+    }
     m_desc.bindings.append({kQgisLayer, {}, ViewBindingRole::Primary, 10});
     m_desc.bindings.append({kMapVersion, {}, ViewBindingRole::Primary, 10});
     m_desc.bindings.append({kAsset, QStringLiteral("well_head"), ViewBindingRole::Secondary, 5});
-    m_desc.bindings.append({kAsset, QStringLiteral("well_head"), ViewBindingRole::Overlay, 10});
     m_desc.bindings.append({kSectionObj, {}, ViewBindingRole::Overlay, 10});
     m_desc.bindings.append({kSectionObj, {}, ViewBindingRole::Secondary, 5});
+    m_desc.bindings.append({QString::fromLatin1(DataItemKinds::kModelWell), {}, ViewBindingRole::Overlay, 10});
   }
 
   const ViewTypeDescriptor &descriptor() const override { return m_desc; }
@@ -273,13 +287,34 @@ QString Map2DView::viewTypeId() const {
 }
 
 QList<DataItemRef> Map2DView::boundItems() const {
-  return m_primaryItem.isValid() ? QList<DataItemRef>{m_primaryItem} : QList<DataItemRef>{};
+  QList<DataItemRef> items;
+  if (m_primaryItem.isValid()) items.append(m_primaryItem);
+  for (const DataItemRef &ov : m_overlayItems) items.append(ov);
+  return items;
 }
 
 paleo::VoidResult Map2DView::bindPrimary(const DataItemRef &item) {
   m_primaryItem = item;
   emit titleChanged(title());
   return paleo::VoidResult::ok({});
+}
+
+paleo::VoidResult Map2DView::addOverlayItem(const DataItemRef &item) {
+  if (!item.isValid()) {
+    return paleo::VoidResult::error(QStringLiteral("view.invalid_overlay"), tr("无效的叠加对象"));
+  }
+  if (!m_overlayItems.contains(item)) {
+    m_overlayItems.append(item);
+  }
+  if (item.kind == QLatin1String(DataItemKinds::kCatalogAsset) && m_hooks.onOverlayDropped) {
+    m_hooks.onOverlayDropped({item.id}, {}, {});
+  }
+  refreshLayerList();
+  return paleo::VoidResult::ok({});
+}
+
+bool Map2DView::removeOverlayItem(const DataItemRef &item) {
+  return m_overlayItems.removeAll(item) > 0;
 }
 
 QString Map2DView::title() const {

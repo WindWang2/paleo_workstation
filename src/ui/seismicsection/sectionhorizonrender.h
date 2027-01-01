@@ -16,13 +16,13 @@ namespace seismic {
 inline void paintSectionHorizons(QPainter& painter,const QRectF& clip,const SectionHorizons& overlay,
                                  const std::function<QPointF(int,double)>& pixelAt,
                                  bool showSecondary=false,const QSet<QString>* hiddenIds=nullptr,
-                                 bool showPrimary=true){
+                                 bool showPrimary=true,bool showBands=true,double bandAlpha=0.22){
   painter.save();painter.setClipRect(clip,Qt::IntersectClip);painter.setRenderHint(QPainter::Antialiasing);
   const auto& ink=PaleoTheme::tokens(PaleoTheme::Theme::Light);
   auto font=PaleoTheme::bodyFont();font.setPointSize(PaleoTheme::tokens().labelPt);painter.setFont(font);
   QVector<QRectF> labels;
   QVector<HorizonBandLabel> bandLabels;
-  paintSectionHorizonBands(painter,clip,overlay,pixelAt,bandLabels);
+  if(showBands)paintSectionHorizonBands(painter,clip,overlay,pixelAt,bandLabels,bandAlpha);
   const auto paintCurve=[&](const SectionHorizonCurve& curve,bool secondary){
     QPainterPath path;bool connected=false,haveLabel=false;QPointF anchor;
     for(size_t col=0;col<curve.timesMs.size();++col){
@@ -67,7 +67,7 @@ inline void paintSectionHorizons(QPainter& painter,const QRectF& clip,const Sect
       if(curve.level==2&&(!hiddenIds||!hiddenIds->contains(curve.id)))paintCurve(curve,true);
     }
   }
-  paintSectionHorizonBandLabels(painter,bandLabels,labels);
+  if(showBands)paintSectionHorizonBandLabels(painter,bandLabels,labels);
   painter.restore();
 }
 }

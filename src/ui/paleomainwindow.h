@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "domain/workspace/viewlinkageevent.h"
 #include "notifications/paleonotify.h"
 #include "../domain/importrows.h"
 #include "../domain/result.h"
@@ -283,6 +284,9 @@ public:
     void wireDataImportRequests(DataPage *dataPage, DataImportService *importSvc, DataPreviewTabs *preview);
     void attachProjectDashboard(DataPage *dataPage, DataPreviewTabs *preview);
     void attachDataProjectOpen(DataPage *dataPage);
+    void attachDataListLinkage(DataPage *dataPage);
+    void registerLinkageView(paleo::workspace::ViewLinkageHub *hub, const QString &activeInstanceId,
+                             paleo::workspace::LinkageChannel defaultChannel);
     void setImportToolsEnabled(bool enabled);
     void attachDataPage(DataPage *dataPage,
                         DataImportService *importSvc, PaleoTaskService *taskSvc);

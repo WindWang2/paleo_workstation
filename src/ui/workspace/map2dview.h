@@ -67,6 +67,8 @@ public:
   paleo::workspace::DataItemRef primaryItem() const override { return m_primaryItem; }
   QList<paleo::workspace::DataItemRef> boundItems() const override;
   paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &item) override;
+  paleo::VoidResult addOverlayItem(const paleo::workspace::DataItemRef &item) override;
+  bool removeOverlayItem(const paleo::workspace::DataItemRef &item) override;
   QString title() const override;
   bool isDirty() const override { return false; }
   bool mayClose() override { return true; }
@@ -99,6 +101,7 @@ private:
   QString m_instanceId;
   Map2DViewHooks m_hooks;
   paleo::workspace::DataItemRef m_primaryItem;
+  QList<paleo::workspace::DataItemRef> m_overlayItems;
   QSplitter *m_splitter = nullptr;
   QWidget *m_layerDrawer = nullptr;
   QLabel *m_layerDrawerMode = nullptr;

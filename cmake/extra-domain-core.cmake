@@ -80,6 +80,7 @@ target_sources(paleo_ui_chrome_obj PRIVATE
   src/ui/chrome/workbenchactivitybar.cpp
   src/ui/chrome/workbenchcontexttoolbar.h
   src/ui/chrome/workbenchcontexttoolbar.cpp
+  src/ui/chrome/workbenchcontexttoolbar_aux.cpp
   src/ui/chrome/workbenchcontexttoolbar_plugins.cpp
   src/ui/chrome/workbenchsidebar.h
   src/ui/chrome/workbenchsidebar.cpp
@@ -146,6 +147,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/datatableview.cpp
   src/ui/workspace/imagerefview.cpp
   src/ui/workspace/map2dview.cpp
+  src/ui/workspace/mapcanvaslinkageadapter.cpp
 )
 
 target_sources(paleo_ui_common_obj PRIVATE
@@ -180,6 +182,7 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/datatableview.h
   src/ui/workspace/imagerefview.h
   src/ui/workspace/map2dview.h
+  src/ui/workspace/mapcanvaslinkageadapter.h
 )
 
 target_include_directories(paleo_ui_common_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)

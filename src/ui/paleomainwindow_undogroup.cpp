@@ -631,7 +631,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
       !hub->viewsInChannel(LinkageChannel::B).contains(activeInstanceId) &&
       !hub->viewsInChannel(LinkageChannel::C).contains(activeInstanceId) &&
       !hub->viewsInChannel(LinkageChannel::None).contains(activeInstanceId)) {
-    hub->registerView(activeInstanceId, defaultChannel, ViewCapability::SupportsStratigraphicContext, {});
+    registerLinkageView(hub, activeInstanceId, defaultChannel);
   }
   const LinkageChannel activeChannel = hub ? hub->viewChannel(activeInstanceId) : defaultChannel;
   const int peerCount = (hub && activeChannel != LinkageChannel::None)
@@ -648,6 +648,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
   }
   if (m_impl->m_workbenchShell) {
     m_impl->m_workbenchShell->contextToolbar()->setLinkageChannel(activeChannel);
+    m_impl->m_workbenchShell->contextToolbar()->setLinkagePeerLabels(hub ? hub->peerViewsInChannel(activeInstanceId) : QStringList{});
     m_impl->m_workbenchShell->contextToolbar()->setViewContext(m_impl->m_currentPage, viewTypeId, showStrat);
     m_impl->m_workbenchShell->contextToolbar()->setActiveViewTools(viewTypeId, activeView);
     m_impl->m_workbenchShell->inspector()->setTitleText(effectiveLabel);

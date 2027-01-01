@@ -225,7 +225,7 @@ void wireMapOverlayLinkage(
           safeOverlay->setSectionCursor(false, 0.0, 0.0, crs);
         } else if (ev.kind == paleo::workspace::LinkageEventKind::LocationFocus &&
                    std::isfinite(ev.worldX) && std::isfinite(ev.worldY)) {
-          safeOverlay->focusMapPoint(ev.worldX, ev.worldY, crs);
+          safeOverlay->highlightMapPoint(ev.worldX, ev.worldY, crs, true);
         }
       });
   QObject::connect(hub, &paleo::workspace::ViewLinkageHub::viewChannelChanged, overlay,
@@ -246,7 +246,7 @@ void wireMapOverlayLinkage(
                      ev.cursorVisible = true;
                      ev.worldX = mapX;
                      ev.worldY = mapY;
-                     safeHub->publish(ev);
+                     safeHub->publishThrottled(ev, 16);
                    });
   QObject::connect(overlay, &SeismicSectionMapOverlay::mapHoverLeft, overlay, [safeHub] {
     if (!safeHub) return;

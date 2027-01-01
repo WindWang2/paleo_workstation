@@ -5,6 +5,7 @@
 #include "sectionhorizonrender.h"
 #include <QHBoxLayout>
 #include <QTimer>
+#include <algorithm>
 
 namespace seismic {
 void SeismicSectionCanvas::setHorizonOverlays(const SectionHorizons& horizons){
@@ -12,11 +13,13 @@ void SeismicSectionCanvas::setHorizonOverlays(const SectionHorizons& horizons){
 }
 void SeismicSectionCanvas::setHorizonOverlaysVisible(bool visible){m_horizonsVisible=visible;update();}
 void SeismicSectionCanvas::setSecondaryHorizonsVisible(bool visible){m_secondaryHorizonsVisible=visible;update();}
+void SeismicSectionCanvas::setShowStrataBands(bool show){m_showStrataBands=show;update();}
+void SeismicSectionCanvas::setStrataBandAlpha(double alpha){m_strataBandAlpha=std::clamp(alpha,0.05,0.55);update();}
 void SeismicSectionCanvas::paintHorizonOverlays(QPainter& painter,const QRect& viewport){
   if(!m_horizonsVisible||!hasData()||m_orientation!=SectionOrientation::Vertical)return;
   paintSectionHorizons(painter,viewport,m_horizons,[this](int column,double time){
     return QPointF(traceToPixelX(column),timeToPixelY(time));
-  },m_secondaryHorizonsVisible);
+  },m_secondaryHorizonsVisible,nullptr,true,m_showStrataBands,m_strataBandAlpha);
 }
 void SeismicSectionDockWidget::showHorizonConnections(){
   if(m_horizonOverlayToggle && !m_horizonVisibilityChosen)

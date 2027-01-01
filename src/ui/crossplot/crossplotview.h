@@ -50,6 +50,7 @@ public:
   paleo::workspace::ViewStatusReadout statusReadout() const override { return m_statusReadout; }
   paleo::workspace::LinkageChannel linkageChannel() const override { return m_channel; }
   void setLinkageChannel(paleo::workspace::LinkageChannel channel) override;
+  void onLinkageEvent(const paleo::workspace::ViewLinkageEvent &event) override;
   QVariantMap saveViewState() const override;
   paleo::VoidResult restoreViewState(const QVariantMap &state) override;
 
@@ -62,7 +63,7 @@ private:
   CrossplotViewHooks m_hooks;
   paleo::workspace::DataItemRef m_primaryItem;
   CrossplotPanel *m_panel = nullptr;
-  paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::None;
+  paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
   paleo::workspace::ViewStatusReadout m_statusReadout;
 };
 

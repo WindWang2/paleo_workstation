@@ -867,46 +867,6 @@ void WorkbenchContextToolbar::syncLeftHostSize() {
   syncWorkspaceControlsDivider();
 }
 
-void WorkbenchContextToolbar::syncMapAuxButtonsVisibility() {
-  const QString mod = (m_moduleId == QLatin1String("constraint")) ? QStringLiteral("predict")
-                      : (m_moduleId == QLatin1String("validate")) ? QStringLiteral("compose")
-                      : m_moduleId.isEmpty()                      ? QStringLiteral("data")
-                                                                  : m_moduleId;
-  const bool isData = mod == QLatin1String("data");
-  const bool isPredict = mod == QLatin1String("predict");
-  const bool isSeismic = mod == QLatin1String("seismic");
-  const bool isCompose = mod == QLatin1String("compose");
-  const bool showEdit = !m_readOnly && m_editing && mod != QLatin1String("correlation");
-  if (m_dataStageHost) m_dataStageHost->setVisible(!showEdit && isData);
-  if (m_dataMaximizeBtn) m_dataMaximizeBtn->setVisible(!showEdit && isData);
-  if (m_predictStageHost) m_predictStageHost->setVisible(!showEdit && isPredict);
-  if (m_constraintMenuBtn) m_constraintMenuBtn->setVisible(!showEdit && isPredict);
-  if (m_seismicStageHost) m_seismicStageHost->setVisible(!showEdit && isSeismic);
-  if (m_seismicSectionBtn) m_seismicSectionBtn->setVisible(!showEdit && (isSeismic || isCompose));
-  if (m_sourceSinkMenuBtn) m_sourceSinkMenuBtn->setVisible(isCompose);
-  if (m_composeChainMenuBtn) m_composeChainMenuBtn->setVisible(!showEdit && isCompose);
-  if (m_referenceMenuBtn) m_referenceMenuBtn->setVisible(isCompose);
-  if (m_historyMenuBtn) m_historyMenuBtn->setVisible(!showEdit && isCompose);
-  if (m_mapActionDivider) m_mapActionDivider->setVisible(true);
-  if (m_mapMenuDivider)
-    m_mapMenuDivider->setVisible(!showEdit && ((isCompose && (m_composeChainMenuBtn || m_historyMenuBtn)) ||
-                                               (isPredict && m_constraintMenuBtn)));
-  if (m_attrTableBtn) m_attrTableBtn->setVisible(!showEdit);
-  if (m_editModeBtn) {
-    m_editModeBtn->setVisible(isCompose || showEdit);
-    if (!m_editModeBtn->icon().isNull()) {
-      if (showEdit) {
-        m_editModeBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
-        m_editModeBtn->setFixedSize(kToolBtnSize, kToolBtnSize);
-      } else {
-        m_editModeBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        m_editModeBtn->setMinimumWidth(0); m_editModeBtn->setMaximumWidth(QWIDGETSIZE_MAX);
-        m_editModeBtn->setFixedHeight(kToolBtnSize);
-      }
-    }
-  }
-}
-
 void WorkbenchContextToolbar::setEditState(bool editing, bool readOnly) {
   m_editing = editing;
   m_readOnly = readOnly;
@@ -931,11 +891,40 @@ void WorkbenchContextToolbar::setLinkageChannel(paleo::workspace::LinkageChannel
   syncChannelChrome();
 }
 
+void WorkbenchContextToolbar::setLinkagePeerLabels(const QStringList &peerLabels) {
+  if (m_linkagePeerLabels == peerLabels) return;
+  m_linkagePeerLabels = peerLabels;
+  syncChannelChrome();
+}
+
 void WorkbenchContextToolbar::syncChannelChrome() {
   if (m_channelMenu) {
     for (QAction *act : m_channelMenu->actions()) {
-      const auto ch = static_cast<paleo::workspace::LinkageChannel>(act->data().toInt());
-      act->setIcon(channelSwatchIcon(channelColor(ch)));
+      if (act->property("paleo.linkagePeerItem").toBool()) {
+        m_channelMenu->removeAction(act);
+        delete act;
+        continue;
+      }
+      if (!act->isSeparator()) {
+        const auto ch = static_cast<paleo::workspace::LinkageChannel>(act->data().toInt());
+        act->setIcon(channelSwatchIcon(channelColor(ch)));
+      }
+    }
+    if (m_channel != paleo::workspace::LinkageChannel::None) {
+      auto *sep = m_channelMenu->addSeparator();
+      sep->setProperty("paleo.linkagePeerItem", true);
+      auto *hdr = m_channelMenu->addAction(
+          m_linkagePeerLabels.isEmpty()
+              ? tr("同频道在线视图：暂无")
+              : tr("同频道在线视图 (%1)").arg(m_linkagePeerLabels.size()));
+      hdr->setObjectName(QStringLiteral("linkagePeerHeader"));
+      hdr->setEnabled(false);
+      hdr->setProperty("paleo.linkagePeerItem", true);
+      for (const QString &lbl : m_linkagePeerLabels) {
+        auto *p = m_channelMenu->addAction(QStringLiteral("  · ") + lbl);
+        p->setEnabled(false);
+        p->setProperty("paleo.linkagePeerItem", true);
+      }
     }
   }
   if (!m_channelBtn)
@@ -943,6 +932,16 @@ void WorkbenchContextToolbar::syncChannelChrome() {
   m_channelBtn->setText(channelLabel(m_channel));
   m_channelBtn->setAccessibleName(channelLabel(m_channel));
   m_channelBtn->setIcon(channelSwatchIcon(channelColor(m_channel)));
+  if (m_channel == paleo::workspace::LinkageChannel::None) {
+    m_channelBtn->setToolTip(tr("当前视图独立运行，不与其他视图联动"));
+  } else if (m_linkagePeerLabels.isEmpty()) {
+    m_channelBtn->setToolTip(tr("%1 · 当前频道暂无其他联动视图").arg(channelLabel(m_channel)));
+  } else {
+    m_channelBtn->setToolTip(tr("%1 · 正在与 %2 个视图联动：\n%3")
+                                 .arg(channelLabel(m_channel))
+                                 .arg(m_linkagePeerLabels.size())
+                                 .arg(m_linkagePeerLabels.join(QLatin1Char('\n'))));
+  }
   QPalette pal = m_channelBtn->palette();
   const QColor color = channelColor(m_channel);
   pal.setColor(QPalette::ButtonText, color);

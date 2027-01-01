@@ -140,7 +140,10 @@ QString WellSectionView::viewTypeId() const {
 }
 
 QList<DataItemRef> WellSectionView::boundItems() const {
-  return m_primaryItem.isValid() ? QList<DataItemRef>{m_primaryItem} : QList<DataItemRef>{};
+  QList<DataItemRef> items;
+  if (m_primaryItem.isValid()) items.append(m_primaryItem);
+  for (const DataItemRef &ov : m_overlayItems) items.append(ov);
+  return items;
 }
 
 paleo::VoidResult WellSectionView::bindPrimary(const DataItemRef &item) {
@@ -155,6 +158,34 @@ paleo::VoidResult WellSectionView::bindPrimary(const DataItemRef &item) {
   publishCompanionFootprint();
   emit titleChanged(title());
   return paleo::VoidResult::ok({});
+}
+
+paleo::VoidResult WellSectionView::addOverlayItem(const DataItemRef &item) {
+  if (!item.isValid()) {
+    return paleo::VoidResult::error(QStringLiteral("view.invalid_overlay"), tr("无效的叠加对象"));
+  }
+  if (!m_overlayItems.contains(item)) {
+    m_overlayItems.append(item);
+  }
+  if (m_panel) {
+    if (item.kind == QLatin1String(DataItemKinds::kModelWell) && !item.id.trimmed().isEmpty()) {
+      QStringList ids = m_panel->wellIds();
+      if (!ids.contains(item.id.trimmed())) {
+        ids.append(item.id.trimmed());
+        m_panel->setWellIds(ids);
+      }
+      refreshMetricsReadout();
+      publishCompanionFootprint();
+      emit titleChanged(title());
+    } else if (item.kind == QLatin1String(DataItemKinds::kCatalogAsset)) {
+      m_panel->setSeismicEnabled(true);
+    }
+  }
+  return paleo::VoidResult::ok({});
+}
+
+bool WellSectionView::removeOverlayItem(const DataItemRef &item) {
+  return m_overlayItems.removeAll(item) > 0;
 }
 
 QString WellSectionView::title() const {
@@ -244,15 +275,40 @@ void WellSectionView::setLinkageChannel(LinkageChannel channel) {
 }
 
 void WellSectionView::onLinkageEvent(const ViewLinkageEvent &event) {
-  if (!m_panel || event.originViewId == m_instanceId || m_channel == LinkageChannel::None) {
+  if (!m_panel || event.originViewId == m_instanceId) {
+    return;
+  }
+  if (event.kind == LinkageEventKind::StratigraphicContext) {
+    if (!event.activeHorizon.trimmed().isEmpty()) {
+      m_statusReadout.modeBadge = event.activeHorizon.trimmed();
+      emit statusReadoutChanged(m_statusReadout);
+    }
+    return;
+  }
+  if (m_channel == LinkageChannel::None || event.channel != m_channel) {
     return;
   }
   if (event.kind == LinkageEventKind::SelectionSync &&
       ViewLinkageHub::isWellSelectionDomain(event.selectionDomain) &&
       !event.selectedIds.isEmpty()) {
     m_panel->selectWell(event.selectedIds.first());
-  } else if (event.kind == LinkageEventKind::LocationFocus && !event.wellId.isEmpty()) {
-    m_panel->selectWell(event.wellId);
+  } else if (event.kind == LinkageEventKind::LocationFocus) {
+    if (!event.wellId.isEmpty()) m_panel->selectWell(event.wellId);
+    if (event.hasMdMeters && std::isfinite(event.mdMeters)) {
+      m_statusReadout.cursorText = tr("MD %1 m").arg(QString::number(event.mdMeters, 'f', 1));
+      emit statusReadoutChanged(m_statusReadout);
+    } else if (event.hasTwtMs && std::isfinite(event.twtMs)) {
+      m_statusReadout.cursorText = tr("TWT %1 ms").arg(QString::number(event.twtMs, 'f', 1));
+      emit statusReadoutChanged(m_statusReadout);
+    }
+  } else if (event.kind == LinkageEventKind::SpatialCursor && event.cursorVisible) {
+    if (event.hasMdMeters && std::isfinite(event.mdMeters)) {
+      m_statusReadout.cursorText = tr("MD %1 m").arg(QString::number(event.mdMeters, 'f', 1));
+      emit statusReadoutChanged(m_statusReadout);
+    } else if (event.hasTwtMs && std::isfinite(event.twtMs)) {
+      m_statusReadout.cursorText = tr("TWT %1 ms").arg(QString::number(event.twtMs, 'f', 1));
+      emit statusReadoutChanged(m_statusReadout);
+    }
   }
 }
 

@@ -415,6 +415,21 @@ void SeismicSectionMapOverlay::focusMapPoint(double mapX, double mapY, const QSt
   m_canvas->refresh();
 }
 
+void SeismicSectionMapOverlay::highlightMapPoint(double mapX, double mapY,
+                                                 const QString &crs,
+                                                 bool panOnlyIfOutside) {
+  if (!m_canvas || !std::isfinite(mapX) || !std::isfinite(mapY)) return;
+  setSectionCursor(true, mapX, mapY, crs);
+  double cx = mapX;
+  double cy = mapY;
+  if (!sectionPointToCanvas(mapX, mapY, crs, &cx, &cy)) return;
+  const QgsRectangle ext = m_canvas->extent();
+  if (!panOnlyIfOutside || ext.isEmpty() || !ext.contains(QgsPointXY(cx, cy))) {
+    m_canvas->setCenter(QgsPointXY(cx, cy));
+  }
+  m_canvas->refresh();
+}
+
 void SeismicSectionMapOverlay::focusSectionExtent(const paleo::seismicobj::SeismicSectionObject &section) {
   if (!m_canvas || !section.planar.isValid()) return;
   QgsPolylineXY pts;

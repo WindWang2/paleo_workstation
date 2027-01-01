@@ -21,6 +21,7 @@
 #include "../services/toolavailability.h"  // 导入门控取禁令理由需完整类型
 #include "../qgis/qgislayerservice.h"
 #include "../linkage/selectioncontext.h"
+#include "ui/host/ipaleoview.h"
 #include "../domain/projectclassifier.h"
 #include "../services/previewdoc.h"
 #include "../catalog/datacatalog.h"
@@ -191,6 +192,7 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
               });
       connect(dataPage->listPanel(), &DataListPanel::openAssetSplitRightRequested,
               this, &PaleoMainWindow::openAssetSplitRight);
+      attachDataListLinkage(dataPage);
     }
   }
   if (m_impl->m_layerPanel && !m_impl->m_layerPanel->property("paleo.auxLayerPanelWired").toBool()) {
@@ -502,12 +504,37 @@ void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &v
     return;
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kStratigraphyCorr)) {
+    if (DataCatalog *cat = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr; cat && m_impl->m_selection) {
+      QStringList linkedWells;
+      for (const EntityAssetLink &l : cat->linksForAsset(assetId))
+        if (!l.unresolved && !l.entityId.isEmpty()) linkedWells.append(l.entityId);
+      if (!linkedWells.isEmpty()) m_impl->m_selection->setSelection(linkedWells, QStringLiteral("tree"));
+    }
     showPage(QStringLiteral("correlation"));
     return;
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kWellSection)) {
+    if (DataCatalog *cat = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr; cat && m_impl->m_selection) {
+      QStringList linkedWells;
+      for (const EntityAssetLink &l : cat->linksForAsset(assetId))
+        if (!l.unresolved && !l.entityId.isEmpty()) linkedWells.append(l.entityId);
+      if (!linkedWells.isEmpty()) m_impl->m_selection->setSelection(linkedWells, QStringLiteral("tree"));
+    }
     if (m_impl->m_wellSectionDock)
       WorkspaceDockDocuments::open(this, m_impl->m_wellSectionDock);
+    return;
+  }
+  if (viewTypeId == QLatin1String(ViewTypeIds::kWellComposite)) {
+    if (DataCatalog *cat = m_impl->m_previewDoc ? m_impl->m_previewDoc->catalog() : nullptr; cat && m_impl->m_selection) {
+      for (const EntityAssetLink &l : cat->linksForAsset(assetId)) {
+        if (!l.unresolved && !l.entityId.isEmpty()) {
+          m_impl->m_selection->setSelection({l.entityId}, QStringLiteral("tree"));
+          break;
+        }
+      }
+    }
+    showPage(QStringLiteral("data"));
+    if (m_impl->m_previewTabs) m_impl->m_previewTabs->openAsset(assetId);
     return;
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kMap2D)) {

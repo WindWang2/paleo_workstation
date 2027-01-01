@@ -43,6 +43,7 @@ public:
 
   void setSectionCursor(bool visible, double mapX, double mapY, const QString &crs);
   void focusMapPoint(double mapX, double mapY, const QString &crs);
+  void highlightMapPoint(double mapX, double mapY, const QString &crs, bool panOnlyIfOutside = true);
   void focusSectionExtent(const paleo::seismicobj::SeismicSectionObject &section);
   bool ensureSectionVisible(const paleo::seismicobj::SeismicSectionObject &section);
 

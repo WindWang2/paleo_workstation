@@ -50,6 +50,8 @@ public:
   void publishCompanionFootprints();
   void setEmbeddedToolbarVisible(bool visible);
   bool isEmbeddedToolbarVisible() const;
+  void applyOverlayPreferences();
+  void enableStrataPresentation();
 
   // IPaleoView contract
   QString viewInstanceId() const override { return m_instanceId; }
@@ -59,6 +61,8 @@ public:
   paleo::workspace::DataItemRef primaryItem() const override;
   QList<paleo::workspace::DataItemRef> boundItems() const override;
   paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &item) override;
+  paleo::VoidResult addOverlayItem(const paleo::workspace::DataItemRef &item) override;
+  bool removeOverlayItem(const paleo::workspace::DataItemRef &item) override;
   QString title() const override;
   bool isDirty() const override;
   bool isReadOnly() const { return m_readOnly; }
@@ -86,6 +90,10 @@ signals:
 private:
   void buildToolbar();
   void wireCanvasAndController();
+  void wireExtendedLinkage();
+  QWidget *buildOverlayContextButton(QWidget *parent);
+  void syncOverlayStateToCanvas();
+  void saveOverlayPreferences() const;
   bool applySectionSnapshotEdit(const QString &label,
                                 const paleo::seismicobj::SeismicSectionObject &before,
                                 const paleo::seismicobj::SeismicSectionObject &after);
@@ -98,6 +106,7 @@ private:
 
   QString m_instanceId;
   QString m_sectionId;
+  QList<paleo::workspace::DataItemRef> m_overlayItems;
   std::function<void(SeismicSectionView *, const paleo::seismicobj::SeismicSectionObject &)> m_sectionLoader;
   QPointer<paleo::seismicobj::SeismicSectionObjectController> m_controller;
   QPointer<paleo::workspace::ViewLinkageHub> m_linkageHub;
@@ -120,6 +129,17 @@ private:
   QToolButton *m_btnRedo = nullptr;
   QToolButton *m_btnMore = nullptr;
   QDoubleSpinBox *m_spinGain = nullptr;
+  bool m_ovHorizons = true;
+  bool m_ovSecondary = false;
+  bool m_ovStrataBands = false;
+  double m_ovStrataAlpha = 0.22;
+  bool m_ovWells = true;
+  bool m_ovTops = true;
+  bool m_ovFaults = true;
+  bool m_ovMarkers = true;
+  bool m_ovZones = true;
+  bool m_ovIntersections = true;
+  double m_ovWellBufferM = 500.0;
 };
 
 struct SeismicSectionViewFactoryHooks {

@@ -87,7 +87,10 @@ StratigraphyCorrView::StratigraphyCorrView(const QString &instanceId,
 
   if (m_hooks.linkageHub) {
     m_hooks.linkageHub->registerView(
-        m_instanceId, m_channel, ViewCapability::SupportsStratigraphicContext, {});
+        m_instanceId, m_channel,
+        ViewCapability::SupportsStratigraphicContext | ViewCapability::SupportsSelectionSync |
+            ViewCapability::SupportsCursorSync,
+        [this](const ViewLinkageEvent &ev) { onLinkageEvent(ev); });
   }
   if (m_hooks.workflow) {
     connect(m_hooks.workflow, &StratigraphyWorkflow::changed, this,
@@ -129,6 +132,27 @@ void StratigraphyCorrView::setLinkageChannel(LinkageChannel channel) {
     m_hooks.linkageHub->setViewChannel(m_instanceId, channel);
   }
   publishCompanionFootprint();
+}
+
+void StratigraphyCorrView::onLinkageEvent(const ViewLinkageEvent &event) {
+  if (event.originViewId == m_instanceId) return;
+  if (event.kind == LinkageEventKind::StratigraphicContext) {
+    if (!event.activeHorizon.trimmed().isEmpty()) {
+      m_statusReadout.modeBadge = event.activeHorizon.trimmed();
+      emit statusReadoutChanged(m_statusReadout);
+    }
+    return;
+  }
+  if (m_channel == LinkageChannel::None || event.channel != m_channel) return;
+  if (event.kind == LinkageEventKind::SelectionSync &&
+      ViewLinkageHub::isWellSelectionDomain(event.selectionDomain) &&
+      !event.selectedIds.isEmpty()) {
+    m_statusReadout.primaryMetrics = tr("联动井：%1").arg(event.selectedIds.join(QStringLiteral(", ")));
+    emit statusReadoutChanged(m_statusReadout);
+  } else if (event.kind == LinkageEventKind::LocationFocus && !event.wellId.isEmpty()) {
+    m_statusReadout.cursorText = tr("聚焦井 %1").arg(event.wellId);
+    emit statusReadoutChanged(m_statusReadout);
+  }
 }
 
 void StratigraphyCorrView::setCompanionVisualState(CompanionVisualState state) {

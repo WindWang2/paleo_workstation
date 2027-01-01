@@ -121,6 +121,10 @@ public:
     bool horizonOverlaysVisible()const{return m_horizonsVisible;}
     void setSecondaryHorizonsVisible(bool visible);
     bool secondaryHorizonsVisible()const{return m_secondaryHorizonsVisible;}
+    void setShowStrataBands(bool show);
+    bool showStrataBands() const { return m_showStrataBands; }
+    void setStrataBandAlpha(double alpha);
+    double strataBandAlpha() const { return m_strataBandAlpha; }
     bool hasData() const { return m_traces > 0 && m_samples > 0; }
 
     // D2.14：空数据/无效线号的原因态（无数据时的占位文案）
@@ -480,6 +484,8 @@ private:
     SectionHorizons m_horizons;
     bool m_horizonsVisible=false;
     bool m_secondaryHorizonsVisible=false;
+    bool m_showStrataBands = true;
+    double m_strataBandAlpha = 0.22;
     void rebuildImage();
     // 把 m_slice.values 的 [x0,x0+w)×[y0+h) 区域按当前色标/增益写入
     // m_cachedImage（瓦片流与整图重建共用一条上色路径）。

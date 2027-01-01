@@ -30,6 +30,30 @@
 #include <cmath>
 #include <limits>
 
+// File scope is required by moc. Each window gets its own receiver, owned by the controller.
+class PaleoMappingLayerTreeRelay final : public QObject {
+  Q_OBJECT
+public:
+  PaleoMappingLayerTreeRelay(SourceSink::SourceSinkDrawController *ctl, QWidget *mw,
+                             paleo::host::IPaleoShellHost &shell)
+      : QObject(ctl), m_ctl(ctl), m_window(mw), m_shell(&shell) {}
+
+public slots:
+  void onLayerRequested(const QString &kind) {
+    const auto safeCtl = m_ctl;
+    const auto mwPtr = m_window;
+    auto *shellPtr = m_shell;
+    if (!safeCtl) return;
+    shellPtr->showPage(QStringLiteral("compose"));
+    (void)safeCtl->createOrOpenLayersFromTree(mwPtr.data(), kind);
+  }
+
+private:
+  QPointer<SourceSink::SourceSinkDrawController> m_ctl;
+  QPointer<QWidget> m_window;
+  paleo::host::IPaleoShellHost *m_shell;
+};
+
 namespace paleo::app::plugins {
 
 namespace {
@@ -254,12 +278,16 @@ void wireSourceSinkEditingAndTree(QWidget *mw, paleo::host::IPaleoShellHost &she
     const QMetaObject *meta = ltp->metaObject();
     const int index = meta->indexOfSignal("newSourceSinkLayerRequested(QString)");
     if (index >= 0) {
-      conns.append(QMetaObject::connect(ltp, meta->method(index), ctl,
-          [safeCtl, mwPtr, shellPtr = &shell](const QString &kind) {
-            if (!safeCtl) return;
-            shellPtr->showPage(QStringLiteral("compose"));
-            (void)safeCtl->createOrOpenLayersFromTree(mwPtr.data(), kind);
-          }));
+      auto *relay = new PaleoMappingLayerTreeRelay(ctl, mw, shell);
+      const QMetaObject &relayMeta = PaleoMappingLayerTreeRelay::staticMetaObject;
+      const auto connection = QObject::connect(
+          ltp, meta->method(index), relay,
+          relayMeta.method(relayMeta.indexOfSlot("onLayerRequested(QString)")));
+      if (connection) {
+        conns.append(connection);
+      } else {
+        delete relay;
+      }
     }
     break;
   }
@@ -513,3 +541,5 @@ void MappingFeaturePlugin::shutdown() {
 }
 
 } // namespace paleo::app::plugins
+
+#include "mappingfeatureplugin.moc"

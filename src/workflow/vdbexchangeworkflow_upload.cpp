@@ -3,6 +3,7 @@
 
 #include "../catalog/datacatalog.h"
 #include "../io/laswriter.h"
+#include "../io/vdbgeologyrecords.h"
 #include "../io/vdbwellrecords.h"
 #include "../io/welllogread.h"
 #include "../metadata/managedpath.h"
@@ -354,14 +355,11 @@ paleo::Result<QString> VdbExchangeWorkflow::previewUpload(const UploadItemInput 
     return vdbError<QString>(QStringLiteral("vdb_io_failed"),
                              text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "无法创建临时目录")),
                              QStringLiteral("previewUpload"));
-  // 测井不论原件是不是 LAS，上传的都是 LAS（不是的原件转成 LAS 2.0）；zmap+grid 用 .grid 预览。
-  const bool isZmap = source->logPath.isEmpty() && !source->assetPath.isEmpty() &&
-                      (source->typeCode == QLatin1String("VDB_305") || source->typeCode == QLatin1String("VDB_306")) &&
-                      (source->assetPath.endsWith(QLatin1String(".grid"), Qt::CaseInsensitive) ||
-                       source->assetPath.endsWith(QLatin1String(".zmap"), Qt::CaseInsensitive));
-  const QString path = directory.filePath(!source->logPath.isEmpty() ? QStringLiteral("preview.las")
-                                          : (isZmap ? QStringLiteral("preview.grid")
-                                                    : QStringLiteral("preview.json")));
+  if (source->logPath.isEmpty() && !source->assetPath.isEmpty() &&
+      paleo::io::vdbgeo::isVdbSeismicCode(source->typeCode))
+    return previewSeismicAsset(source->assetPath);
+  const QString suffix = outboundFileSuffix(*source);
+  const QString path = directory.filePath(QStringLiteral("preview") + suffix);
   const paleo::VoidResult written = writeOutbound(*source, path);
   if (!written || !QFileInfo::exists(path)) {
     if (!written)
@@ -380,7 +378,7 @@ paleo::Result<QString> VdbExchangeWorkflow::previewUpload(const UploadItemInput 
     bytes.truncate(cut > 0 ? cut : int(kPreviewBytes));
     return paleo::Result<QString>::ok(QString::fromUtf8(bytes));
   }
-  if (source->logPath.isEmpty() && !isZmap) {
+  if (suffix == QLatin1String(".json")) {
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(bytes, &parseError);
     if (parseError.error == QJsonParseError::NoError && !doc.isNull())
@@ -441,8 +439,8 @@ qint64 VdbExchangeWorkflow::upload(const QVector<UploadItemInput> &items, const 
     // 文件名带上资源号的尾段：暂存目录是固定的，同名井再次上传时不覆盖上一次的文件。
     item.stagingPath = QDir(directory).filePath(safeStem(input.wellName) + QLatin1Char('-') + input.dataset +
                                                 QLatin1Char('-') + item.resourceId.right(8) +
-                                                (log ? QLatin1Char('.') + QFileInfo(item.source->logName).suffix()
-                                                     : QStringLiteral(".json")));
+                                                (item.source ? outboundFileSuffix(*item.source)
+                                                             : QStringLiteral(".json")));
     VdbTransferRecord record;
     record.direction = VdbDirection::Upload;
     record.typeCode = item.typeCode;
@@ -677,7 +675,12 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
       UploadItem &item = job->items[index];
       const QString fileName = QFileInfo(item.stagingPath).fileName();
       context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "上传 %1")).arg(fileName), index + 1, job->items.size());
-      if (!QFileInfo::exists(item.stagingPath)) {
+      const bool directSeismic = item.source && item.source->logPath.isEmpty() &&
+                                 !item.source->assetPath.isEmpty() &&
+                                 paleo::io::vdbgeo::isVdbSeismicCode(item.source->typeCode) &&
+                                 QFileInfo::exists(item.source->assetPath);
+      const QString localFile = directSeismic ? item.source->assetPath : item.stagingPath;
+      if (!directSeismic && !QFileInfo::exists(item.stagingPath)) {
         if (!item.source) {
           fail(item.transferId, QStringLiteral("Conversion"), text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "出站文件已不在，请从上传页重新添加")));
           return;
@@ -685,17 +688,17 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
         const paleo::VoidResult written = writeOutbound(*item.source, item.stagingPath);
         if (!written) { fail(item.transferId, QStringLiteral("Conversion"), written.message()); return; }
       }
-      const qint64 bytes = QFileInfo(item.stagingPath).size();
-      const QString sha = paleo::managedpath::sha256FileHex(item.stagingPath);
+      const qint64 bytes = QFileInfo(localFile).size();
+      const QString sha = paleo::managedpath::sha256FileHex(localFile);
       { QMutexLocker lock(&job->outcomeMutex); UploadOutcome &p = job->outcomes[item.transferId];
         p.bytes = bytes; p.sha256 = sha; p.stage = VdbTransferStage::Uploading; }
       job->batch.setTransferBytes(item.transferId, 0, bytes);
       job->batch.setPhase(item.transferId, VdbBatchPhase::Transferring, {});
       publishOutcome(job, item.transferId);
       const VdbError upErr = bytes >= ordinaryUploadLimit()
-          ? uploadLargeFileWithGateway(workerGateway, item.stagingPath, fileName,
+          ? uploadLargeFileWithGateway(workerGateway, localFile, fileName,
                                        multipartChunkBytes(), item.fileId, context, &item.fileId)
-          : uploadFile(workerGateway, item.stagingPath, fileName, &item.fileId);
+          : uploadFile(workerGateway, localFile, fileName, &item.fileId);
       if (upErr.kind == VdbErrorKind::Cancelled) { wasCancelled.store(true); return; }
       if (upErr.has()) { fail(item.transferId, vdbErrorTypeName(upErr.kind), upErr.message); return; }
       { QMutexLocker lock(&job->outcomeMutex); UploadOutcome &p = job->outcomes[item.transferId];

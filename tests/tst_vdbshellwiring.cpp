@@ -45,6 +45,7 @@
 #include "../src/qgis/qgisruntime.h"
 #include "../src/services/jsonsidecar.h"
 #include "../src/services/paleotaskservice.h"
+#include "../src/services/projectdata.h"
 #include "../src/services/vdbengine.h"
 #include "../src/services/vdbsettings.h"
 #include "../src/services/vdbtransferstore.h"
@@ -53,9 +54,11 @@
 #include "../src/ui/host/paleoshellhostadapter.h"
 #include "../src/ui/pages/datapage.h"
 #include "../src/ui/workspacedockdocuments.h"
+#include "../src/ui/vdb/vdbbatchprogressdialog.h"
 #include "../src/ui/vdb/vdbconnectiondialog.h"
 #include "../src/ui/vdb/vdbdownloadpage.h"
 #include "../src/ui/vdb/vdbexchangedialog.h"
+#include "../src/ui/vdb/vdbpreviewdialog.h"
 #include "../src/ui/vdb/vdbprojectpicker.h"
 #include "../src/ui/vdb/vdbtransferspage.h"
 #include "../src/ui/vdb/vdbuploadeditdialog.h"
@@ -65,6 +68,7 @@
 #include "../src/workflow/vdbexchangeworkflow.h"
 #include "support/vdbsimulatorfixture.h"
 
+#include <QJsonArray>
 #include <QLineEdit>
 #include <QScopeGuard>
 #include <QSqlDatabase>
@@ -1606,6 +1610,547 @@ private slots:
       QVERIFY2(std::abs(lon - 115.10529) < 0.002, qPrintable(QString::number(lon)));
       QVERIFY2(std::abs(lat - 21.34330) < 0.002, qPrintable(QString::number(lat)));
     }
+    forgetSimulator();
+  }
+
+  // 全量真实外部工区数据上传验证（覆盖全部 29 个可上传 VDB 数据集编码 + 3 个规范限传拦截 +
+  // 可选 4.08 GB 真实三维地震体 195 分片流式上传 + 可选实机截图输出）。
+  // 通过环境变量注入路径，未设置 PALEO_HY_SOURCE_ROOT / PALEO_HY_FIXTURES_DIR 时跳过。
+  void realHyAllDatasetsUploadViaDataServiceAndSimulator() {
+    const QString hyRoot = qEnvironmentVariable("PALEO_HY_SOURCE_ROOT");
+    const QString fxDir = qEnvironmentVariable("PALEO_HY_FIXTURES_DIR");
+    if (hyRoot.isEmpty() || fxDir.isEmpty())
+      QSKIP("[data] Set PALEO_HY_SOURCE_ROOT and PALEO_HY_FIXTURES_DIR for full-catalog real upload validation.");
+    paleo::vdb::test::Simulator::requireAvailable();
+    if (QTest::currentTestFailed()) return;
+
+    const QString captureDir = qEnvironmentVariable("PALEO_VDB_CAPTURE_DIR");
+    const bool capture = !captureDir.isEmpty();
+    if (capture) QVERIFY(QDir().mkpath(captureDir));
+    const bool runFullSegy = qEnvironmentVariable("PALEO_HY_FULL_SEGY") == QLatin1String("1");
+    auto saveShot = [&](QWidget *w, const QString &name) {
+      if (!capture || !w) return;
+      QCoreApplication::processEvents();
+      const QPixmap pm = w->grab();
+      QVERIFY2(!pm.isNull() && pm.save(QDir(captureDir).filePath(name)), qPrintable(name));
+    };
+
+    paleo::vdb::test::Simulator simulator;
+    QVERIFY2(simulator.start({QStringLiteral("--profile"), QStringLiteral("paleo-v2-catalog"),
+                              QStringLiteral("--software"), QString::fromLatin1(kDefaultSoftware),
+                              QStringLiteral("--software-version"), QString::fromLatin1(kDefaultSoftwareVersion),
+                              QStringLiteral("--crs-parameters"), QStringLiteral("body")}),
+             qPrintable(simulator.failure()));
+    VdbConnectionSettings cfg = simulator.settings();
+    cfg.software = QString::fromLatin1(kDefaultSoftware);
+    cfg.softwareVersion = QString::fromLatin1(kDefaultSoftwareVersion);
+
+    auto *wf = workflow();
+    QVERIFY(wf);
+    QHash<QString, QString> typeIdToCode;
+    auto authed = std::make_shared<int>(0);
+    auto authErr = std::make_shared<VdbError>();
+    wf->applySettings(cfg, true, [authed, authErr, &typeIdToCode](const VdbError &e, const VdbCatalogSnapshot &snap) {
+      *authErr = e; *authed = e.has() ? 2 : 1;
+      for (const auto &ds : snap.uploadDatasets)
+        if (!ds.typeId.isEmpty() && !ds.typeCode.isEmpty()) typeIdToCode.insert(ds.typeId, ds.typeCode);
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(*authed != 0, 60000);
+    QVERIFY2(*authed == 1, qPrintable(authErr->message));
+
+    QDir dir(m_dir.filePath(QStringLiteral("hy-all-real")));
+    QVERIFY(dir.mkpath("."));
+    const QString projPath = dir.filePath(QStringLiteral("hy-all-upload.qgz"));
+    QVERIFY2(createProjectAt(projPath), qPrintable(m_ctx->projectSvc()->lastErrors().join('\n')));
+    PaleoGeoreference geo32650;
+    geo32650.kind = QStringLiteral("crs");
+    geo32650.sourceCrs = QStringLiteral("EPSG:32650");
+    geo32650.targetCrs = QStringLiteral("EPSG:4326");
+    m_ctx->projectSvc()->setGeoreference(geo32650);
+    m_ctx->importSvc()->setGeoreference(geo32650);
+    QVERIFY(m_ctx->projectSvc()->writeProject());
+
+    if (capture) {
+      openVdbConnectionDialog(wf, m_win);
+      VdbConnectionDialog *connDlg = nullptr;
+      QTRY_VERIFY((connDlg = m_win->findChild<VdbConnectionDialog *>()) != nullptr);
+      connDlg->resize(660, 480);
+      auto *verifyBtn = connDlg->findChild<QPushButton *>("vdbVerifyButton");
+      QVERIFY(verifyBtn);
+      verifyBtn->click();
+      auto *errLabel = connDlg->findChild<QLabel *>("vdbDialogError");
+      QTRY_VERIFY_WITH_TIMEOUT(errLabel && errLabel->property("vdbMessageKind").toInt() == 2, 30000);
+      saveShot(connDlg, QStringLiteral("vdb_v2_01_connection.png"));
+      if (auto *cancelBtn = connDlg->findChild<QPushButton *>("vdbCancelButton")) cancelBtn->click();
+      collectDialogs();
+    }
+
+    // 1. 原生井头、单井 XML 与时深表：导入真实外部工区井坐标、HZ19-1-1A.xml 与 Merge_TDR（只读）
+    const QString headPath = QDir(hyRoot).filePath(QStringLiteral("单井-井坐标/井坐标"));
+    const QString xml1911Path = QDir(hyRoot).filePath(QStringLiteral("单井数据/HZ19-1-1A.xml"));
+    const QString tdrPath = QDir(hyRoot).filePath(QStringLiteral("时深转换/03_整理/Merge_TDR"));
+    QVERIFY2(QFileInfo::exists(headPath), qPrintable(headPath));
+    paleo::data::ImportReport headReport;
+    QString impErr;
+    QVERIFY2(paleo::area_model::importFileWithCrs(
+                 m_ctx->importSvc()->catalog()->projectDir(), headPath, headReport, &impErr, {}, {},
+                 QStringLiteral("EPSG:32650"), QStringLiteral("m")),
+             qPrintable(impErr));
+    if (QFileInfo::exists(xml1911Path)) {
+      paleo::data::ImportReport xmlReport;
+      QString xmlErr;
+      const bool xmlOk = paleo::area_model::importFileWithCrs(
+          m_ctx->importSvc()->catalog()->projectDir(), xml1911Path, xmlReport, &xmlErr, {}, {},
+          QStringLiteral("EPSG:32650"), QStringLiteral("m"));
+      qInfo() << "HY area_model HZ19-1-1A.xml ok=" << xmlOk << "imported=" << xmlReport.imported
+              << "err=" << xmlErr;
+    }
+    if (QFileInfo::exists(tdrPath)) {
+      paleo::data::ImportReport tdrReport;
+      QString tdrErr;
+      const bool tdrOk = paleo::area_model::importFileWithCrs(
+          m_ctx->importSvc()->catalog()->projectDir(), tdrPath, tdrReport, &tdrErr, {}, {},
+          QStringLiteral("EPSG:32650"), QStringLiteral("m"));
+      qInfo() << "HY area_model Merge_TDR ok=" << tdrOk << "imported=" << tdrReport.imported
+              << "err=" << tdrErr;
+    }
+    QVERIFY2(registerAreaWells(*m_ctx->importSvc()->catalog(), &impErr), qPrintable(impErr));
+    QVERIFY2(registerAreaSources(*m_ctx->importSvc()->catalog(), &impErr), qPrintable(impErr));
+
+    auto *cat = m_ctx->importSvc()->catalog();
+    auto findWellId = [cat](const QString &name) -> QString {
+      for (const auto &e : cat->entities(QStringLiteral("well")))
+        if (e.name == name) return e.id;
+      return {};
+    };
+    const QString hz1911Id = findWellId(QStringLiteral("HZ19-1-1A"));
+    const QString hz2581Id = findWellId(QStringLiteral("HZ25-8-1"));
+    QVERIFY2(!hz1911Id.isEmpty(), "HZ19-1-1A must exist from real 井坐标");
+    QVERIFY2(!hz2581Id.isEmpty(), "HZ25-8-1 must exist from real 井坐标");
+
+    auto importNativeTable = [&](const QString &fileName, const QByteArray &bytes,
+                                 const QString &forceType, const QString &targetWellId) {
+      const QString tmpPath = dir.filePath(fileName);
+      QFile tf(tmpPath);
+      QVERIFY(tf.open(QIODevice::WriteOnly | QIODevice::Truncate));
+      QVERIFY(tf.write(bytes) == bytes.size());
+      tf.close();
+      DataImportService::ImportOptions opts;
+      opts.forceType = forceType;
+      opts.targetWellId = targetWellId;
+      QString err;
+      const QString aid = m_ctx->importSvc()->importProjectFile(tmpPath, opts, &err);
+      QVERIFY2(!aid.isEmpty(), qPrintable(fileName + QStringLiteral(": ") + err));
+    };
+
+    auto loadJsonArray = [&](const QString &fileName) -> QJsonArray {
+      QFile f(QDir(fxDir).filePath(fileName));
+      if (!f.open(QIODevice::ReadOnly)) return {};
+      return QJsonDocument::fromJson(f.readAll()).array();
+    };
+
+    // 2. 原生 VDB_3 由上方真实 HZ19-1-1A.xml 经 Data_service 写入工区模型；
+    //    此处补充 XJ24-3-B1 113 测站真实陀螺测斜（VDB_4）并挂载到 HZ19-1-1A。
+    {
+      const QJsonArray arr = loadJsonArray(QStringLiteral("vdb4_xj24_3_b1.json"));
+      QVERIFY(arr.size() >= 100);
+      QVector<paleo::io::vdbrecords::SurveyStation> stations;
+      for (const auto &v : arr) {
+        const QJsonObject o = v.toObject();
+        paleo::io::vdbrecords::SurveyStation st;
+        st.wellName = QStringLiteral("HZ19-1-1A"); // 挂到已定位真实井以走原生井斜上传链
+        st.md = o.value(QStringLiteral("MD")).toDouble();
+        st.incl = o.value(QStringLiteral("INCL")).toDouble();
+        st.azim = o.value(QStringLiteral("AZIM")).toDouble();
+        stations.append(st);
+      }
+      importNativeTable(QStringLiteral("xj24_3_b1_deviation.dat"),
+                        paleo::io::vdbrecords::surveyTable(QStringLiteral("HZ19-1-1A"), stations),
+                        QStringLiteral("well_deviation"), hz1911Id);
+    }
+
+    // 3. 原生 VDB_16 由上方真实 Merge_TDR 经 Data_service 写入工区模型；确认时间口径后可读取。
+    {
+      QString tdSemErr;
+      const bool confirmed = m_ctx->projectData()->confirmTimeDepthSemantics(
+          hz1911Id, QStringLiteral("ms"), QStringLiteral("TWT"), QStringLiteral("MSL"), false, &tdSemErr);
+      qInfo() << "HZ19-1-1A confirmTimeDepthSemantics:" << confirmed << tdSemErr;
+      const auto tops = m_ctx->projectData()->topsFor(hz1911Id);
+      const auto td = m_ctx->projectData()->tdTableFor(hz1911Id);
+      qInfo() << "HZ19-1-1A native probe: tops=" << tops.size() << "td=" << td.size()
+              << "tdErr=" << m_ctx->projectData()->lastError();
+    }
+
+    // 5. 原生 VDB_5（真实 5.06 MB LAS 2.0：HZ2581MAIN.las，只读外链）
+    {
+      const QString lasPath = QDir(hyRoot).filePath(QStringLiteral("岩心/HZ25-8-2井沉积相与储层特征描述/深圳/HZ2581MAIN.las"));
+      QVERIFY2(QFileInfo::exists(lasPath), qPrintable(lasPath));
+      DataImportService::ImportOptions opts;
+      opts.forceType = QStringLiteral("well_log");
+      opts.targetWellId = hz2581Id;
+      opts.linkExternal = true;
+      QString err;
+      const QString aid = m_ctx->importSvc()->importProjectFile(lasPath, opts, &err);
+      QVERIFY2(!aid.isEmpty(), qPrintable(err));
+    }
+
+    // 6. 全部 24 项扩展真实资产 + 3 项规范禁传资产（只读外链；禁传样本落独立临时副本避免内容哈希去重碰撞）
+    auto makeUniqueBlockedCopy = [&](const QString &srcName, const QString &dstName,
+                                     const QByteArray &tag) -> QString {
+      QFile in(QDir(fxDir).filePath(srcName));
+      if (!in.open(QIODevice::ReadOnly)) return {};
+      QByteArray bytes = in.readAll();
+      bytes.append(tag);
+      const QString dst = dir.filePath(dstName);
+      QFile out(dst);
+      if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(bytes) != bytes.size()) return {};
+      return dst;
+    };
+    const QString b308 = makeUniqueBlockedCopy(QStringLiteral("vdb2208_t72_polygon.geojson"),
+                                               QStringLiteral("blocked_308.geojson"), QByteArrayLiteral("\n "));
+    const QString b314 = makeUniqueBlockedCopy(QStringLiteral("vdb316_t72_2d_depth.json"),
+                                               QStringLiteral("blocked_314.json"), QByteArrayLiteral("\n "));
+    const QString b504 = makeUniqueBlockedCopy(QStringLiteral("vdb17_hz25_8_2.json"),
+                                               QStringLiteral("blocked_504.json"), QByteArrayLiteral("\n "));
+
+    auto registerExtAsset = [&](const QString &absPath, const QString &forceType,
+                                const QString &typeCode, const QString &displayName) -> QString {
+      if (!QFileInfo::exists(absPath)) return {};
+      DataImportService::ImportOptions opts;
+      opts.forceType = forceType;
+      opts.linkExternal = true;
+      opts.displayName = displayName;
+      QString err;
+      const QString aid = m_ctx->importSvc()->importProjectFile(absPath, opts, &err);
+      if (aid.isEmpty()) { qWarning("registerExtAsset failed for %s: %s", qPrintable(typeCode), qPrintable(err)); return {}; }
+      const auto ver = cat->currentVersion(aid);
+      const QVariantMap extra{{QStringLiteral("vdb"), QVariantMap{{QStringLiteral("typeCode"), typeCode}}}};
+      if (!cat->updateVersionExtra(ver.id, extra, &err)) {
+        qWarning("updateVersionExtra failed for %s: %s", qPrintable(typeCode), qPrintable(err));
+        return {};
+      }
+      return aid;
+    };
+
+    struct ExtSpec { const char *file; const char *type; const char *code; const char *name; };
+    const QVector<ExtSpec> extSpecs = {
+        {"vdb6_hz26_6_7.json", "vdb_table", "VDB_6", "HZ26-6-7 旋转井壁取心"},
+        {"vdb7_xj24_3_b1.json", "vdb_table", "VDB_7", "XJ24-3-B1 取心统计"},
+        {"vdb8_xj24_3_b1.json", "vdb_table", "VDB_8", "XJ24-3-B1 测井综合解释"},
+        {"vdb10_hz19_6_21d.json", "vdb_table", "VDB_10", "HZ19-6-21d 岩心描述"},
+        {"vdb11_xj24_3_b1.json", "vdb_table", "VDB_11", "XJ24-3-B1 常规岩心物性"},
+        {"vdb15_hz19_1_1a.json", "vdb_table", "VDB_15", "HZ19-1-1A 录井综合岩性"},
+        {"vdb17_hz25_8_2.json", "vdb_table", "VDB_17", "HZ25-8-2 单井沉积相"},
+        {"vdb18_cuttings.json", "vdb_table", "VDB_18", "HZ19-6-7d 岩屑描述"},
+        {"vdb2034_xj24_3_b1.json", "vdb_table", "VDB_2034", "XJ24-3-B1 压汞毛管压力"},
+        {"vdb2205_lithology.json", "vdb_table", "VDB_2205", "HZ19-1-1A 岩性"},
+        {"vdb2206_oilwater.json", "vdb_table", "VDB_2206", "XJ24-3-B1 油水解释"},
+        {"vdb2216_oilprop.json", "vdb_table", "VDB_2216", "XJ24-3-B1 原油性质"},
+        {"vdb301_t72_fault_3d_time.json", "fault", "VDB_301", "T72_Fault_Time_3D"},
+        {"vdb302_t72_fault_3d_depth.json", "fault", "VDB_302", "T72_Fault_Depth_3D"},
+        {"vdb303_t72_fault_2d_time.json", "fault", "VDB_303", "T72_Fault_Time_2D"},
+        {"vdb304_t72_fault_2d_depth.json", "fault", "VDB_304", "T72_Fault_Depth_2D"},
+        {"vdb305_t72_time.grid", "horizon", "VDB_305", "T72_Time_Grid"},
+        {"vdb306_t72_depth.grid", "horizon", "VDB_306", "T72_Depth_Grid"},
+        {"vdb313_raw_charisma", "horizon", "VDB_313", "T72_Charisma_3D"},
+        {"vdb315_t72_2d_time.json", "horizon", "VDB_315", "T72_2D_IL1260_Time"},
+        {"vdb316_t72_2d_depth.json", "horizon", "VDB_316", "T72_2D_IL1260_Depth"},
+        {"vdb2208_t72_polygon.geojson", "geojson", "VDB_2208", "T72_FaultPolygon"},
+        {"vdb2067_xj30_subvolume.sgy", "seismic", "VDB_2067", "023_XJ30_Subvolume"},
+        {"vdb2268_xj30_wavelet.json", "wavelet", "VDB_2268", "023_XJ30_StatWavelet_4ms"},
+    };
+    for (const auto &sp : extSpecs) {
+      const QString aid = registerExtAsset(QDir(fxDir).filePath(QString::fromLatin1(sp.file)),
+                                           QString::fromLatin1(sp.type),
+                                           QString::fromLatin1(sp.code), QString::fromUtf8(sp.name));
+      QVERIFY2(!aid.isEmpty(), sp.code);
+    }
+    QVERIFY2(!registerExtAsset(b308, QStringLiteral("geojson"), QStringLiteral("VDB_308"),
+                               QStringLiteral("T72_FaultPolygon_308")).isEmpty(), "VDB_308");
+    QVERIFY2(!registerExtAsset(b314, QStringLiteral("horizon"), QStringLiteral("VDB_314"),
+                               QStringLiteral("T72_Depth_3D_Blocked")).isEmpty(), "VDB_314");
+    QVERIFY2(!registerExtAsset(b504, QStringLiteral("vdb_table"), QStringLiteral("VDB_504"),
+                               QStringLiteral("HZ25-8-2_SedimentaryFacies")).isEmpty(), "VDB_504");
+
+    // 7. 重新绑定 workflow，核对禁传拦截与 29 个可上传数据集编码齐备
+    wf->setProject(m_ctx->projectData(), cat, true, QStringLiteral("EPSG:32650"), 0, &geo32650);
+    const auto listRes = wf->listUploadable();
+    QVERIFY2(listRes.hasValue(), qPrintable(listRes.message()));
+    const auto uploadable = listRes.value();
+
+    QSet<QString> blockedCodes;
+    QSet<QString> selectedCodes;
+    QVector<VdbExchangeWorkflow::Uploadable> chosen;
+    int headCount = 0;
+    const QStringList preferredHeads = {QStringLiteral("HZ19-1-1A"), QStringLiteral("HZ19-2-1"),
+                                        QStringLiteral("HZ19-3-2"), QStringLiteral("HZ19-6-1D"),
+                                        QStringLiteral("HZ19-6-9D"), QStringLiteral("HZ25-8-1")};
+    for (const auto &u : uploadable) {
+      if ((u.dataset == QLatin1String("VDB_308") || u.dataset == QLatin1String("VDB_314") ||
+           u.dataset == QLatin1String("VDB_504")) && u.wellId.startsWith(QLatin1String("asset:"))) {
+        QVERIFY2(!u.available && !u.reason.isEmpty(), qPrintable(u.dataset + QStringLiteral(" must be blocked")));
+        blockedCodes.insert(u.dataset);
+        continue;
+      }
+      if (!u.available) continue;
+      if (u.dataset == QLatin1String("VDB_1")) {
+        if (preferredHeads.contains(u.wellName) && headCount < 6) {
+          chosen.append(u); ++headCount; selectedCodes.insert(u.dataset);
+        }
+        continue;
+      }
+      if (u.dataset == QLatin1String("VDB_3") || u.dataset == QLatin1String("VDB_4") ||
+          u.dataset == QLatin1String("VDB_16")) {
+        if (u.wellId == hz1911Id && !selectedCodes.contains(u.dataset)) {
+          chosen.append(u); selectedCodes.insert(u.dataset);
+        }
+        continue;
+      }
+      if (u.dataset == QLatin1String("VDB_5")) {
+        if (u.wellId == hz2581Id && !selectedCodes.contains(u.dataset)) {
+          chosen.append(u); selectedCodes.insert(u.dataset);
+        }
+        continue;
+      }
+      if (!selectedCodes.contains(u.dataset)) {
+        chosen.append(u); selectedCodes.insert(u.dataset);
+      }
+    }
+    QCOMPARE(blockedCodes.size(), 3);
+    const QStringList expectedCodes = {
+        "VDB_1", "VDB_3", "VDB_4", "VDB_5", "VDB_6", "VDB_7", "VDB_8", "VDB_10", "VDB_11",
+        "VDB_15", "VDB_16", "VDB_17", "VDB_18", "VDB_2034", "VDB_2205", "VDB_2206", "VDB_2216",
+        "VDB_301", "VDB_302", "VDB_303", "VDB_304", "VDB_305", "VDB_306", "VDB_313", "VDB_315",
+        "VDB_316", "VDB_2208", "VDB_2067", "VDB_2268"};
+    for (const QString &code : expectedCodes) {
+      if (!selectedCodes.contains(code)) {
+        for (const auto &u : uploadable)
+          if (u.dataset == code && (u.wellId == hz1911Id || u.wellId == hz2581Id || u.wellId.startsWith(QLatin1String("asset:"))))
+            qWarning() << "MISSING CODE DETAIL:" << u.dataset << u.wellName << "available=" << u.available << "reason=" << u.reason;
+      }
+      QVERIFY2(selectedCodes.contains(code), qPrintable(QStringLiteral("missing uploadable code: ") + code));
+    }
+    QCOMPARE(selectedCodes.size(), 29);
+
+    const auto prep = wf->prepareUpload(chosen);
+    QVERIFY2(prep.items.size() == chosen.size(), qPrintable(prep.refused.join(QStringLiteral("; "))));
+
+    // 8. 打开真实上传对话框、工程选择、编辑弹窗、多文件预览、4 线程批量上传进度与传输记录
+    showUploadPage();
+    uploadDialog()->resize(1380, 840);
+    QCoreApplication::processEvents();
+    auto *page = uploadPage();
+    page->setLocalUploadable(prep);
+    if (capture) {
+      if (auto *picker = openPicker()) {
+        picker->resize(860, 640);
+        if (auto *search = picker->findChild<QLineEdit *>("vdbPickerSearch"))
+          search->setText(QStringLiteral("HZ19-1-1A"));
+        QCoreApplication::processEvents();
+        saveShot(picker, QStringLiteral("vdb_v2_20_upload_picker.png"));
+        dismissPicker(picker);
+      }
+    }
+    page->setItems(prep.items);
+    QCoreApplication::processEvents();
+
+    // 在 UI 编辑弹窗为 HZ19-1-1A 分层补填层底 MD = 4452.1
+    const int stratRow = stratificationRow();
+    QVERIFY(stratRow >= 0);
+    {
+      auto *table = page->findChild<QTableWidget *>("vdbUploadTable");
+      auto *editBtn = qobject_cast<QPushButton *>(table->cellWidget(stratRow, 10));
+      QVERIFY(editBtn);
+      editBtn->click();
+      VdbUploadEditDialog *dlg = nullptr;
+      QTRY_VERIFY((dlg = uploadDialog()->findChild<VdbUploadEditDialog *>()) != nullptr);
+      auto *md = dlg->findChild<QLineEdit *>("vdbEditBottomMd");
+      QVERIFY(md);
+      md->setText(QStringLiteral("4452.1"));
+      saveShot(dlg, QStringLiteral("vdb_v2_21_upload_edit.png"));
+      dlg->accept();
+      QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    }
+    QTRY_VERIFY(page->findChild<QPushButton *>("vdbSubmitButton")->isEnabled());
+    saveShot(uploadDialog(), QStringLiteral("vdb_v2_07_upload_ready.png"));
+
+    // 全量多文件预览（验证 34 条全部 ok）
+    const auto previews = wf->previewUploads(page->checkedItems());
+    QCOMPARE(previews.size(), prep.items.size());
+    for (const auto &pv : previews)
+      QVERIFY2(pv.ok, qPrintable(pv.name + QStringLiteral(": ") + pv.error));
+    if (capture) {
+      VdbPreviewDialog pvDlg(uploadDialog());
+      pvDlg.resize(1040, 660);
+      pvDlg.setFiles(previews);
+      pvDlg.show();
+      QCoreApplication::processEvents();
+      saveShot(&pvDlg, QStringLiteral("vdb_v2_08_upload_preview.png"));
+      pvDlg.close();
+    }
+
+    // 4 并发批量上传并抓取运行态与完成态进度框（禁止在槽内嵌套 qWait）
+    bool capturedRunning = false;
+    QVector<VdbBatchProgressSnapshot> ulSnaps;
+    const auto batchConn = connect(wf, &VdbExchangeWorkflow::uploadBatchProgress, this,
+                                   [&](const VdbBatchProgressSnapshot &snap) {
+                                     ulSnaps.append(snap);
+                                     if (capture && !capturedRunning && !snap.finished && snap.succeeded < snap.total) {
+                                       int active = 0, waiting = 0;
+                                       for (const auto &it : snap.items) {
+                                         if (it.phase == VdbBatchPhase::Transferring ||
+                                             it.phase == VdbBatchPhase::Submitting ||
+                                             it.phase == VdbBatchPhase::Converting)
+                                           ++active;
+                                         else if (it.phase == VdbBatchPhase::Waiting)
+                                           ++waiting;
+                                       }
+                                       if (active >= 2 && waiting >= 1) {
+                                         if (auto *bd = m_win->findChild<VdbBatchProgressDialog *>("vdbBatchUploadDialog")) {
+                                           if (bd->isVisible()) {
+                                             const QPixmap pm = bd->grab();
+                                             if (!pm.isNull() && pm.save(QDir(captureDir).filePath(
+                                                                     QStringLiteral("vdb_v2_09_upload_batch_running.png"))))
+                                               capturedRunning = true;
+                                           }
+                                         }
+                                       }
+                                     }
+                                   });
+    const auto batchGuard = qScopeGuard([batchConn] { QObject::disconnect(batchConn); });
+
+    QElapsedTimer batchTimer;
+    batchTimer.start();
+    auto round = std::make_shared<UploadRound>();
+    submitUpload(round);
+    const qint64 batchMs = batchTimer.elapsed();
+    QCOMPARE(round->results.size(), prep.items.size());
+    for (const auto &r : round->results)
+      QVERIFY2(r.outcome == VdbUploadOutcome::Succeeded, qPrintable(r.wellName + QStringLiteral(": ") + r.message));
+    QVERIFY(!ulSnaps.isEmpty() && ulSnaps.last().finished);
+    QCOMPARE(ulSnaps.last().concurrency, kDefaultTransferConcurrency);
+    if (capture) {
+      if (auto *bd = m_win->findChild<VdbBatchProgressDialog *>("vdbBatchUploadDialog")) {
+        saveShot(bd, QStringLiteral("vdb_v2_10_upload_batch_done.png"));
+        bd->close();
+      }
+      saveShot(uploadDialog(), QStringLiteral("vdb_v2_11_upload_done.png"));
+    }
+
+    // 9. 可选：4.08 GB 真实 023_XJ30_2000_4500_Interpolated.sgy 195 分片流式上传
+    qint64 fullSegyParts = 0;
+    qint64 fullSegyMs = 0;
+    if (runFullSegy) {
+      const QString fullSegyPath = QDir(hyRoot).filePath(QStringLiteral("bj_hxn/023_XJ30_2000_4500_Interpolated.sgy"));
+      QVERIFY2(QFileInfo::exists(fullSegyPath), qPrintable(fullSegyPath));
+      const qint64 fullSize = QFileInfo(fullSegyPath).size();
+      QCOMPARE(fullSize, 4083937216LL);
+      DataImportService::ImportOptions opts;
+      opts.forceType = QStringLiteral("seismic");
+      opts.linkExternal = true;
+      opts.displayName = QStringLiteral("023_XJ30_2000_4500_Interpolated_Full");
+      QString err;
+      const QString aid = m_ctx->importSvc()->importProjectFile(fullSegyPath, opts, &err);
+      QVERIFY2(!aid.isEmpty(), qPrintable(err));
+      const auto ver = cat->currentVersion(aid);
+      const QVariantMap extra{{QStringLiteral("vdb"), QVariantMap{{QStringLiteral("typeCode"), QStringLiteral("VDB_2067")}}}};
+      QVERIFY2(cat->updateVersionExtra(ver.id, extra, &err), qPrintable(err));
+      VdbExchangeWorkflow::Uploadable fullEntry;
+      fullEntry.wellId = QStringLiteral("asset:") + aid;
+      fullEntry.wellName = QStringLiteral("023_XJ30_2000_4500_Interpolated_Full");
+      fullEntry.dataset = QStringLiteral("VDB_2067");
+      fullEntry.displayName = fullEntry.wellName + QStringLiteral(" (VDB_2067)");
+      fullEntry.available = true;
+      const auto fullPrep = wf->prepareUpload({fullEntry});
+      QCOMPARE(fullPrep.items.size(), 1);
+      QElapsedTimer pvTimer;
+      pvTimer.start();
+      const auto pv = wf->previewUpload(fullPrep.items.first());
+      QVERIFY2(pv.hasValue(), qPrintable(pv.message()));
+      QVERIFY(pv.value().contains(QStringLiteral("dt: 4000 us")));
+      QVERIFY(pv.value().contains(QStringLiteral("samples/trace: 626")));
+      QVERIFY2(pvTimer.elapsed() < 5000, "4.08 GB SEG-Y preview must read header only");
+
+      QVector<VdbUploadResult> segyRes;
+      int segyDone = 0;
+      const auto segyConn = connect(wf, &VdbExchangeWorkflow::uploadFinished, this,
+                                    [&](qint64, const QVector<VdbUploadResult> &r) { segyRes = r; ++segyDone; });
+      const auto segyGuard = qScopeGuard([segyConn] { QObject::disconnect(segyConn); });
+      QElapsedTimer segyTimer;
+      segyTimer.start();
+      QVERIFY(wf->upload(fullPrep.items, {}, {}, true) > 0);
+      QTRY_COMPARE_WITH_TIMEOUT(segyDone, 1, 900000);
+      fullSegyMs = segyTimer.elapsed();
+      QCOMPARE(segyRes.size(), 1);
+      QVERIFY2(segyRes.first().outcome == VdbUploadOutcome::Succeeded, qPrintable(segyRes.first().message));
+
+      // 验证模拟器 SQLite 分片任务与 195 个分片
+      const QString dbName = QStringLiteral("hy-all-segy-audit");
+      {
+        auto db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), dbName);
+        db.setDatabaseName(simulator.stateDatabase());
+        db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
+        QVERIFY(db.open());
+        QSqlQuery q(db);
+        QVERIFY(q.exec(QStringLiteral(
+            "SELECT size, merged, (SELECT COUNT(*) FROM parts p WHERE p.id=t.id) "
+            "FROM tasks t ORDER BY size DESC LIMIT 1")));
+        QVERIFY(q.next());
+        QCOMPARE(q.value(0).toLongLong(), 4083937216LL);
+        QCOMPARE(q.value(1).toInt(), 1);
+        fullSegyParts = q.value(2).toLongLong();
+        QCOMPARE(fullSegyParts, 195LL);
+        db.close();
+      }
+      QSqlDatabase::removeDatabase(dbName);
+    }
+
+    if (capture && runFullSegy) {
+      if (auto *tbl = uploadRecordsTable()) {
+        if (auto *dirBox = recordsPage()->findChild<QComboBox *>("vdbRecordsDirection"))
+          dirBox->setCurrentIndex(0); // 全部
+        recordsDialog()->resize(1240, 720);
+        QCoreApplication::processEvents();
+        saveShot(recordsDialog(), QStringLiteral("vdb_v2_12_transfers.png"));
+      }
+    }
+
+    // 10. 模拟器全量审计：零失败，全部 29 个 VDB 编码 SUCCESS
+    int failedCount = 0;
+    QSet<QString> okCodes;
+    {
+      const QString dbName = QStringLiteral("hy-all-final-audit");
+      {
+        auto db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), dbName);
+        db.setDatabaseName(simulator.stateDatabase());
+        db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
+        QVERIFY(db.open());
+        QSqlQuery q(db);
+        QVERIFY(q.exec(QStringLiteral(
+            "SELECT l.type, c.state FROM logs l JOIN conversion_results c ON c.log_id=l.id "
+            "WHERE l.direction='up'")));
+        while (q.next()) {
+          const QString rawType = q.value(0).toString();
+          const QString code = typeIdToCode.value(rawType, rawType);
+          const QString st = q.value(1).toString();
+          if (st == QLatin1String("SUCCESS")) okCodes.insert(code);
+          else ++failedCount;
+        }
+        db.close();
+      }
+      QSqlDatabase::removeDatabase(dbName);
+    }
+    QCOMPARE(failedCount, 0);
+    for (const QString &code : expectedCodes)
+      QVERIFY2(okCodes.contains(code), qPrintable(QStringLiteral("missing SUCCESS in simulator: ") + code));
+    qInfo() << "HY_ALL_UPLOAD_SUMMARY"
+            << "items=" << prep.items.size()
+            << "codes=" << okCodes.size()
+            << "blocked=" << blockedCodes.size()
+            << "batchMs=" << batchMs
+            << "capturedRunning=" << capturedRunning
+            << "fullSegyParts=" << fullSegyParts
+            << "fullSegyMs=" << fullSegyMs;
     forgetSimulator();
   }
 };

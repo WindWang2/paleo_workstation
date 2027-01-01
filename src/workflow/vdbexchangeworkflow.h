@@ -252,6 +252,7 @@ public:
     QString logPath, logName; // 测井：原文件与它在平台上的文件名；logPath 空 = 不是测井原件
     bool logIsLas = false;
     QString assetPath;        // 扩展资产原件（属性表/断层/断层多边形/层位/地震体/子波）
+    std::shared_ptr<const PaleoGeoreference> georef; // 发起时拷贝的大地参考（供资产经纬度正算）
   };
 
   // 有没有在途的上传作业（含只重新轮询的）。
@@ -327,6 +328,8 @@ protected:
                                              const QString &fileName, qint64 partBytes,
                                              const QString &existingFileId,
                                              const VdbJobContext &ctx, QString *outFileId);
+  static QString outboundFileSuffix(const OutboundSource &source);
+  static paleo::Result<QString> previewSeismicAsset(const QString &path);
   static paleo::VoidResult writeOutboundAsset(const OutboundSource &source, const QString &path);
   virtual VdbError validateSubmission(VdbGateway &gateway, const QVector<VdbUploadItem> &items,
                                       const QStringList &receivers, const QString &relatedSoftwareId);

@@ -6,6 +6,7 @@
 #include "../support/paleo_qtest_batch.h"
 #include <cmath>
 #include <QAbstractButton>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QGraphicsObject>
 #include <QGraphicsView>
@@ -357,6 +358,121 @@ private slots:
                       Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
     QApplication::sendEvent(graphView->viewport(), &wheel);
     QVERIFY(graphView->transform().m11() > scale);
+  }
+  // #1753：切换「原关联」必须把资料用途重置为该条关联自身的 role；
+  // 手动切换归属对象遇到不支持当前用途的实体类型时置未选中并禁用保存。
+  void associationSourceSwitchKeepsLinkRole() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    DataImportService importer; importer.setProjectDir(dir.path());
+    PreviewDocService doc(&importer);
+    auto *cat = importer.catalog();
+    QVERIFY(cat && cat->isOpen());
+    for (const auto &pair : {qMakePair(QString("w1"), QString("A1")),
+                             qMakePair(QString("w2"), QString("A2")),
+                             qMakePair(QString("s1"), QString("地震测区甲"))}) {
+      CatalogEntity entity; entity.id = pair.first; entity.name = pair.second;
+      entity.entityType = pair.first == "s1" ? "seismic_survey" : "well";
+      QVERIFY(cat->addEntity(entity));
+    }
+    CatalogAsset file; file.id = "shared"; file.type = "auxiliary"; file.displayName = "shared.dat";
+    QVERIFY(cat->addAsset(file));
+    EntityAssetLink wellLog; wellLog.assetId = file.id; wellLog.entityId = "w1";
+    wellLog.entityType = "well"; wellLog.role = "well_log"; wellLog.isPrimary = true;
+    QVERIFY(cat->addLink(wellLog));
+    EntityAssetLink core; core.assetId = file.id; core.entityId = "w2";
+    core.entityType = "well"; core.role = "core";
+    core.isPrimary = false;
+    QVERIFY(cat->addLink(core));
+    QCOMPARE(cat->linksForAsset(file.id).size(), 2);
+
+    StorageGovernanceController listStorage;
+    DataListPanel list(nullptr, &listStorage); list.setDocService(&doc); list.refreshAssetTable();
+    list.selectAssetInViews(file.id);
+    list.editAssociationForSelection();
+    auto *editor = list.findChild<QDialog *>("assetAssociationEditor");
+    QVERIFY(editor);
+    auto *source = editor->findChild<QComboBox *>("associationSource");
+    auto *target = editor->findChild<QComboBox *>("associationTarget");
+    auto *role = editor->findChild<QComboBox *>("associationRole");
+    auto *primary = editor->findChild<QCheckBox *>("associationPrimary");
+    auto *operation = editor->findChild<QComboBox *>("associationOperation");
+    QVERIFY(source && target && role && primary && operation);
+    auto *buttons = editor->findChild<QDialogButtonBox *>();
+    QVERIFY(buttons);
+    auto *save = buttons->button(QDialogButtonBox::Save);
+    QVERIFY(save);
+    QCOMPARE(source->count(), 2);
+    QCOMPARE(source->currentData().toInt(), 0);
+    QCOMPARE(target->currentData().toString(), QString("w1"));
+    QCOMPARE(role->currentData().toString(), QString("well_log"));
+    QVERIFY(save->isEnabled());
+
+    int firstSource = -1, secondSource = -1;
+    const auto links = cat->links();
+    for (int i = 0; i < source->count(); ++i) {
+      const int row = source->itemData(i).toInt();
+      if (row < 0 || row >= links.size()) continue;
+      if (links[row].entityId == "w1") firstSource = i;
+      if (links[row].entityId == "w2") secondSource = i;
+    }
+    QVERIFY(firstSource >= 0 && secondSource >= 0);
+
+    // 直接切换「原关联」（不先改归属对象）：资料用途必须从 well_log 重置为该条关联的 core。
+    source->setCurrentIndex(secondSource);
+    QCOMPARE(target->currentData().toString(), QString("w2"));
+    QCOMPARE(role->currentData().toString(), QString("core"));
+    QVERIFY(save->isEnabled());
+    source->setCurrentIndex(firstSource);
+    QCOMPARE(target->currentData().toString(), QString("w1"));
+    QCOMPARE(role->currentData().toString(), QString("well_log"));
+    QVERIFY(save->isEnabled());
+
+    // 手动切换归属对象：新实体类型仍支持当前用途时保留；不支持时置未选中、禁保存。
+    const int w2Target = target->findData("w2");
+    const int s1Target = target->findData("s1");
+    QVERIFY(w2Target >= 0 && s1Target >= 0);
+    target->setCurrentIndex(w2Target);
+    QCOMPARE(target->currentData().toString(), QString("w2"));
+    QCOMPARE(role->currentData().toString(), QString("well_log"));
+    target->setCurrentIndex(s1Target);
+    QCOMPARE(target->currentData().toString(), QString("s1"));
+    QCOMPARE(role->currentIndex(), -1);
+    QVERIFY(!save->isEnabled());
+    QVERIFY2(save->toolTip().contains(QStringLiteral("资料用途")), qPrintable(save->toolTip()));
+
+    // 切换原关联到第二条（井 w2 · 岩心）：资料用途必须重置为 core，不能被旧值覆盖。
+    source->setCurrentIndex(secondSource);
+    QCOMPARE(target->currentData().toString(), QString("w2"));
+    QCOMPARE(role->currentData().toString(), QString("core"));
+    QVERIFY(save->isEnabled());
+
+    // 只勾选「作为此用途的主文件」后保存：落盘 role 仍是 core，另一条关联不变。
+    QVERIFY(!primary->isChecked());
+    primary->setChecked(true);
+    QVERIFY(save->isEnabled());
+    QSignalSpy associationChanged(&list, &DataListPanel::assetAssociationChanged);
+    const auto seqBefore = cat->mutationSeq();
+    save->click();
+    QCOMPARE(associationChanged.count(), 1);
+    QVERIFY(cat->mutationSeq() != seqBefore);
+    const auto saved = cat->linksForAsset(file.id);
+    QCOMPARE(saved.size(), 2);
+    bool sawWellLog = false, sawCore = false;
+    for (const auto &link : saved) {
+      if (link.entityId == "w1") {
+        sawWellLog = true;
+        QCOMPARE(link.entityType, QString("well"));
+        QCOMPARE(link.role, QString("well_log"));
+        QCOMPARE(link.isPrimary, true);
+      } else if (link.entityId == "w2") {
+        sawCore = true;
+        QCOMPARE(link.entityType, QString("well"));
+        QCOMPARE(link.role, QString("core"));
+        QCOMPARE(link.isPrimary, true);
+      }
+    }
+    QVERIFY(sawWellLog && sawCore);
   }
   void modernGraphDenseVisual() {
     QTemporaryDir dir; DataImportService importer; importer.setProjectDir(dir.path());

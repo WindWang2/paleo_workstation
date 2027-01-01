@@ -165,9 +165,6 @@
     "tst_pythonseismictrace_native",
     "tst_pythontableoutput_native"
   ],
-  "core": [
-    "${name}"
-  ],
   "data_service": [
     "tst_dataservice_coordinates",
     "tst_dataservice_correlation_inputs",

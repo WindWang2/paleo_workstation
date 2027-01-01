@@ -493,6 +493,54 @@ private slots:
       if (!std::isnan(a))
         QCOMPARE(backValues[i], a);
     }
+
+    // 同参数重复登记：直接复用旧路径，不重写文件字节，不新增版本行。
+    const QString firstVersionId = derived.id;
+    const QString pathAgain = SeismicTaskService::registerAttributeSliceAsset(
+        &catalog, seismicAsset.id, rawVersion.id, out.result, params, sineSgy_, outDir, &err);
+    QCOMPARE(pathAgain, path);
+    QCOMPARE(catalog.currentVersion(derived.assetId).id, firstVersionId);
+    {
+      QFile againFile(pathAgain);
+      QVERIFY(againFile.open(QIODevice::ReadOnly));
+      QCOMPARE(againFile.readAll(), blob);
+    }
+
+    // 参数变化：改写新文件名，旧路径文件字节与 sha256 保持不变。
+    auto params2 = params;
+    params2.windowHalfSamples = params.windowHalfSamples + 1;
+    const QString path2 = SeismicTaskService::registerAttributeSliceAsset(
+        &catalog, seismicAsset.id, rawVersion.id, out.result, params2, sineSgy_, outDir, &err);
+    QVERIFY2(!path2.isEmpty() && path2 != path, qPrintable(path2));
+    {
+      QFile oldFile(path);
+      QVERIFY(oldFile.open(QIODevice::ReadOnly));
+      QCOMPARE(oldFile.readAll(), blob);
+      paleo::sattr::SattrSectionHeader back2;
+      QVector<float> values2;
+      QVERIFY(paleo::sattr::readSattrSection(path2, &back2, &values2, &err));
+      QCOMPARE(back2.windowHalfSamples, params2.windowHalfSamples);
+    }
+    const CatalogVersion derived2 = catalog.currentVersion(derived.assetId);
+    QCOMPARE(derived2.path, path2);
+    QVERIFY(derived2.id != firstVersionId);
+    QCOMPARE(catalog.versionById(firstVersionId).sha256, derived.sha256);
+
+    // 第三次再换参数：不得回头覆盖最初的默认文件名；回到旧参数直接复用历史版本。
+    auto params3 = params;
+    params3.windowHalfSamples = params.windowHalfSamples + 2;
+    const QString path3 = SeismicTaskService::registerAttributeSliceAsset(
+        &catalog, seismicAsset.id, rawVersion.id, out.result, params3, sineSgy_, outDir, &err);
+    QVERIFY(!path3.isEmpty() && path3 != path && path3 != path2);
+    {
+      QFile oldFile(path);
+      QVERIFY(oldFile.open(QIODevice::ReadOnly));
+      QCOMPARE(oldFile.readAll(), blob);
+    }
+    const QString backToFirst = SeismicTaskService::registerAttributeSliceAsset(
+        &catalog, seismicAsset.id, rawVersion.id, out.result, params, sineSgy_, outDir, &err);
+    QCOMPARE(backToFirst, path);
+    QCOMPARE(catalog.versionsForAsset(derived.assetId).size(), 3);
   }
 };
 

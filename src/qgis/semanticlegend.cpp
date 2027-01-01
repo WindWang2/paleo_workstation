@@ -2,9 +2,11 @@
 #include "semanticlegend.h"
 
 #include <QImage>
+#include <QSet>
 
 #include <qgscategorizedsymbolrenderer.h>
 #include <qgslayertree.h>
+#include <qgslayertreelayer.h>
 #include <qgslegendsymbolitem.h>
 #include <qgsmaplayer.h>
 #include <qgsproject.h>
@@ -45,6 +47,8 @@ SemanticLegendBuilder::SemanticLegendBuilder(QgsProject *project, QObject *paren
       unwatchLayer(id);
     emit legendChanged();
   });
+  connect(m_project->layerTreeRoot(), &QgsLayerTreeNode::visibilityChanged, this,
+          [this](QgsLayerTreeNode *) { emit legendChanged(); });
   const auto projectLayers = m_project->mapLayers();
   for (auto it = projectLayers.cbegin(); it != projectLayers.cend(); ++it)
     watchLayer(it.value());
@@ -85,9 +89,15 @@ QVector<SemanticLegendSection> SemanticLegendBuilder::build() const
   if (!m_project)
     return sections;
   // 树显示序 = 图例序（含勾选层；离树/未勾选不收——图例跟画布可见性走）。
+  QSet<QString> visibleIds;
+  for (QgsLayerTreeLayer *node : m_project->layerTreeRoot()->findLayers())
+    if (node->isVisible())
+      visibleIds.insert(node->layerId());
   const QList<QgsMapLayer *> ordered = m_project->layerTreeRoot()->layerOrder();
   for (QgsMapLayer *layer : ordered)
   {
+    if (!visibleIds.contains(layer->id()))
+      continue;
     auto *vector = qobject_cast<QgsVectorLayer *>(layer);
     if (!vector || !vector->renderer())
       continue;

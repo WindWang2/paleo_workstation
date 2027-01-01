@@ -1051,6 +1051,55 @@ class TstSourceSinkQgis : public QObject
       SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
     }
 
+    void nativeSessionProvenanceUsesEditBufferWhenEditable()
+    {
+      QTemporaryDir tmp;
+      QVERIFY( tmp.isValid() );
+      QgisCanvasController canvasCtl;
+      SourceSink::SystemDocument doc;
+      doc.title = QStringLiteral( "Provenance EditBuffer Test" );
+      doc.crsWkt = DataCatalog::localGridCrsWkt();
+      doc.binding.unitId = QStringLiteral( "unit-prov-test" );
+      SourceSink::SourceFeature s1;
+      s1.id = QStringLiteral( "src-prov-1" );
+      s1.name = QStringLiteral( "S1" );
+      s1.point = QPointF( 500000.0, 3500000.0 );
+      doc.sources.append( s1 );
+      const QString gpkg = tmp.filePath( QStringLiteral( "ss_prov.gpkg" ) );
+      QVERIFY( SourceSink::SourceSinkStore::writeGpkg( gpkg, doc ).hasValue() );
+      const auto loaded = SourceSink::loadIntoProject( gpkg, doc.title, doc.binding.unitId, &canvasCtl );
+      QVERIFY2( loaded.hasValue(), qPrintable( loaded.message() ) );
+      QgsProject *proj = canvasCtl.canvas()->project() ? canvasCtl.canvas()->project() : QgsProject::instance();
+      auto *srcLayer = qobject_cast<QgsVectorLayer *>( proj->mapLayer( loaded.value().sourcesLayerId ) );
+      QVERIFY( srcLayer );
+
+      SourceSink::SourceSinkNativeSession session;
+      QVERIFY( session.attach( doc.binding.unitId, srcLayer->id(), loaded.value().sinksLayerId, &canvasCtl, false ) );
+
+      SourceSink::SourceOriginProvenance o1;
+      o1.sectionTitle = QStringLiteral( "sec-a" );
+      o1.markerLabel = QStringLiteral( "persisted" );
+      QVERIFY( session.updateSourceProvenance( s1.id, o1 ).hasValue() );
+      QVERIFY( !srcLayer->isEditable() );
+
+      QVERIFY( srcLayer->startEditing() );
+      SourceSink::SourceOriginProvenance o2 = o1;
+      o2.markerLabel = QStringLiteral( "in-buffer" );
+      QVERIFY( session.updateSourceProvenance( s1.id, o2 ).hasValue() );
+      QVector<SourceSink::SourceFeature> liveSrc, liveAfter;
+      QVector<SourceSink::SinkFeature> liveSnk;
+      QVERIFY( session.readLiveFeatures( &liveSrc, &liveSnk ) );
+      QVERIFY( liveSrc.value( 0 ).origin.markerLabel == QStringLiteral( "in-buffer" ) );
+
+      // 回滚编辑缓冲：若此前绕过 editBuffer 直写了 provider，此处会读到 "in-buffer"。
+      srcLayer->rollBack();
+      QVERIFY( session.readLiveFeatures( &liveAfter, &liveSnk ) );
+      QCOMPARE( liveAfter.value( 0 ).origin.markerLabel, QStringLiteral( "persisted" ) );
+
+      QVERIFY( session.detach( false ).hasValue() );
+      SourceSink::removeFromProject( doc.binding.unitId, &canvasCtl );
+    }
+
     void nativeSessionCommitFailureIsAtomicAndKeepsEditBuffers()
     {
       QTemporaryDir tmp;

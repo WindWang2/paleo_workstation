@@ -3,6 +3,7 @@
 #include <QCryptographicHash>
 #include <QFile>
 #include <QTemporaryDir>
+#include <limits>
 #include <paleo_data/service.h>
 
 #include "services/areawellchart.h"
@@ -137,6 +138,18 @@ void TestWellTrackSource::exactCurveReadsOnlyItsRequestedMdWindow() {
   const auto budgeted = readCurve(source, wells.front(), first.logSetId, first.curveId, window);
   QVERIFY(!budgeted.ok());
   QCOMPARE(budgeted.stats.payloadBytesRead, 0LL);
+
+  // NaN 深度端点必须被窗口校验拒绝，且不得穿透到曲线切片读取。
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  auto nanTop = window;
+  nanTop.maxReadBytes = 120000;
+  nanTop.topMd = nan;
+  QCOMPARE(readCurve(source, wells.front(), first.logSetId, first.curveId, nanTop).ok(), false);
+  auto nanBottom = nanTop;
+  nanBottom.topMd = 8189.75 * 0.3048;
+  nanBottom.bottomMd = nan;
+  QCOMPARE(readCurve(source, wells.front(), first.logSetId, first.curveId, nanBottom).ok(), false);
+  QCOMPARE(readCurve(source, wells.front(), first.logSetId, first.curveId, nanBottom).stats.payloadBytesRead, 0LL);
 }
 
 PALEO_QTEST_GUILESS_MAIN( TestWellTrackSource )

@@ -510,6 +510,17 @@ void RealizationWorkflowTests::deriveAllStatisticsAsyncWithTaskService()
   QCOMPARE( derivedSpy.count(), 1 );
   const auto stats = paleo::realization::statSurfaces( cat, setId );
   QCOMPARE( stats.size(), 4 );
+
+  // #1740：全部统计已存在时异步重复派生为幂等成功，不误报「计算失败，无产物」。
+  QSignalSpy errSpy( &wf, &RealizationWorkflow::errorOccurred );
+  PaleoTask *second = wf.deriveAllStatisticsAsync( setId, &err );
+  QVERIFY2( second, qPrintable( err ) );
+  QTRY_VERIFY_WITH_TIMEOUT( second->isFinished(), 10000 );
+  QTRY_VERIFY( !wf.isBusy() );
+  QCOMPARE( second->state(), PaleoTask::State::Succeeded );
+  QVERIFY2( errSpy.isEmpty(), "idempotent async derive emitted errorOccurred" );
+  QCOMPARE( derivedSpy.count(), 1 );
+  QCOMPARE( paleo::realization::statSurfaces( cat, setId ).size(), 4 );
 }
 
 PALEO_QTEST_MAIN( RealizationWorkflowTests )

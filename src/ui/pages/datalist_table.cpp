@@ -12,6 +12,7 @@
 #include "../../workflow/dataopscommandservice.h"
 #include "dataops/dataopsmodel.h"
 #include "dataops/dataopsselection.h"
+#include "dataops/dataopstypes.h"
 #include "dataopspanelops.h"
 #include "dataopsviews.h"
 #include "dataopswidgets.h"
@@ -37,22 +38,9 @@ using namespace paleo::pagesinternal;
 namespace {
 QString assetTypeDisplay(const QString &t)
 {
-  if (t == QLatin1String("well_log"))
-    return DataListPanel::tr("测井曲线 (well_log)");
-  if (t == QLatin1String("well_head"))
-    return DataListPanel::tr("井位/井身 (well_head)");
-  if (t == QLatin1String("tops"))
-    return DataListPanel::tr("井分层 (tops)");
-  if (t == QLatin1String("time_depth"))
-    return DataListPanel::tr("时深关系 (time_depth)");
-  if (t == QLatin1String("seismic"))
-    return DataListPanel::tr("地震数据 (seismic)");
-  if (t == QLatin1String("horizon"))
-    return DataListPanel::tr("层位解释 (horizon)");
-  if (t == QLatin1String("boundary"))
-    return DataListPanel::tr("边界/相图 (boundary)");
-  if (t == QLatin1String("auxiliary") || t == QLatin1String("reference"))
-    return DataListPanel::tr("辅助/综合图 (auxiliary)");
+  const QString labeled = paleo::dataops::assetTypeDisplayLabel(t);
+  if (!labeled.isEmpty())
+    return labeled;
   return PaleoFolderConfirm::folderTypeLabel(t);
 }
 } // namespace
@@ -232,7 +220,7 @@ void DataListPanel::renderAssetPage()
     if (!resolved.isEmpty())
     {
       auto *names = new QLabel(resolved.join(QStringLiteral("、")), browse);
-      PaleoTheme::applyThemedStyleSheet(names, [] { return QStringLiteral("color: %1;").arg(PaleoTheme::tokens().text.name().toUpper()); });
+      PaleoTheme::styleTextRole(names, PaleoTheme::TextRole::Normal);
       bl->addWidget(names);
     }
 

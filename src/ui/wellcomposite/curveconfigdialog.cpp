@@ -5,7 +5,7 @@
 #include "ui/paleoicons.h"
 #include "../paleotheme.h"
 
-#include <QDialogButtonBox>
+#include "ui/common/layouthelpers.h"
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include "../paleoprompt.h"
@@ -35,11 +35,12 @@ static QString trackTypeLabel(TrackType type)
 }
 
 CurveConfigDialog::CurveConfigDialog(WellCompositeCanvas *canvas, QWidget *parent)
-  : QDialog(parent)
+  : PaleoDialog(parent)
   , m_canvas(canvas)
 {
-  setWindowTitle(tr("测井道配置与排列管理"));
-  paleo::ui::resizeWithinScreen(this, 880, 560);  // #854
+  setHeaderTitle(tr("测井道配置与排列管理"));
+  setModeBadge(tr("单井柱状图"), NoticeKind::Info);
+  setPreferredSize(880, 560);  // #854
   setupUi();
   loadFromCanvas();
   populateTree();
@@ -48,22 +49,12 @@ CurveConfigDialog::CurveConfigDialog(WellCompositeCanvas *canvas, QWidget *paren
 
 void CurveConfigDialog::setupUi()
 {
-  auto *rootLay = new QVBoxLayout(this);
-  rootLay->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd);
-  rootLay->setSpacing(PaleoTheme::tokens().spacingMd);
+  auto *rootLay = contentLayout();
 
   // 顶部说明提示
-  m_lblInfo = new QLabel(
+  setNoticeBanner(
       tr("提示：在左侧列表中可直接调整所有井道的排列顺序（上移/下移/置顶/置底）与显示勾选；多选 2-4 根曲线可合并为同道渲染，亦支持解散多曲线道。"),
-      this);
-  PaleoTheme::applyThemedStyleSheet(m_lblInfo, [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QLabel { background: %1; color: %2; border: 1px solid %3; "
-               "border-radius: {rounded.sm}px; padding: {spacing.sm}px {spacing.md}px; font-size: {typography.body}pt; }"))
-        .arg(t.surfaceAlt.name(), t.text.name(), t.border.name());
-  });
-  rootLay->addWidget(m_lblInfo);
+      NoticeKind::Info);
 
   // 中间区域：左侧树形列表 + 右侧操作工具栏
   auto *midWidget = new QWidget(this);
@@ -81,68 +72,39 @@ void CurveConfigDialog::setupUi()
   m_tree->header()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
   m_tree->header()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
   m_tree->header()->setSectionResizeMode(5, QHeaderView::ResizeToContents);
-  // 选中态/hover 由壳级 PaleoTheme::itemViewStyleSheet 统一（primary 底 +
-  // onPrimary 字）——不再自写 ::item:selected（原 surfaceAltRaised 变体与
-  // 全局三分叉，goal/ui-experience-polish 收敛）。
-  PaleoTheme::applyThemedStyleSheet(m_tree, [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QTreeWidget { border: 1px solid %1; border-radius: {rounded.sm}px; background: %2; font-size: {typography.body}pt; }"))
-        .arg(t.border.name(), t.surface.name());
-  });
   midLay->addWidget(m_tree, 1);
 
-  // 右侧按钮栏
+  // 右侧按钮栏（外观由 SafeQlementineStyle 统一，零 inline QSS）
   auto *btnBox = new QWidget(midWidget);
   auto *btnLay = new QVBoxLayout(btnBox);
   btnLay->setContentsMargins(0, 0, 0, 0);
-  btnLay->setSpacing(PaleoTheme::tokens().spacingSm);
-
-  const auto themedBtnStyle = [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QPushButton { background: %1; border: 1px solid %2; border-radius: {rounded.sm}px; "
-               "padding: {spacing.sm}px {spacing.md}px; font-size: {typography.body}pt; color: %3; text-align: left; }"
-               "QPushButton:hover { background: %4; border-color: %5; }"
-               "QPushButton:pressed { background: %2; }"
-               "QPushButton:disabled { color: %5; background: %4; border-color: %2; }"))
-        .arg(t.surface.name(), t.border.name(), t.text.name(),
-             t.surfaceAlt.name(), t.textDisabled.name());
-  };
+  btnLay->setSpacing(PaleoTheme::tokens().spacingXs);
 
   auto *lblOrderTitle = new QLabel(tr("井道顺序管理"), btnBox);
-  PaleoTheme::applyThemedStyleSheet(lblOrderTitle, [] {
-    return PaleoTheme::mutedCaptionStyleSheet() +
-           PaleoTheme::metricStyleSheet(QStringLiteral(" font-weight: bold; font-size: {typography.label}pt; margin-top: {spacing.xs}px;"));
-  });
+  PaleoTheme::styleSectionTitle(lblOrderTitle);
   btnLay->addWidget(lblOrderTitle);
 
   m_btnMoveTop = new QPushButton(tr("置顶 ⬆"), btnBox);
-  PaleoTheme::applyThemedStyleSheet(m_btnMoveTop, themedBtnStyle);
   m_btnMoveTop->setToolTip(tr("将选中的井道移动到综合柱状图最左侧"));
   m_btnMoveTop->setProperty("hint", m_btnMoveTop->toolTip());
   btnLay->addWidget(m_btnMoveTop);
 
   m_btnMoveUp = new QPushButton(tr("井道上移 ▲"), btnBox);
-  PaleoTheme::applyThemedStyleSheet(m_btnMoveUp, themedBtnStyle);
   m_btnMoveUp->setToolTip(tr("将选中的井道向左/向上移动一个位置"));
   m_btnMoveUp->setProperty("hint", m_btnMoveUp->toolTip());
   btnLay->addWidget(m_btnMoveUp);
 
   m_btnMoveDown = new QPushButton(tr("井道下移 ▼"), btnBox);
-  PaleoTheme::applyThemedStyleSheet(m_btnMoveDown, themedBtnStyle);
   m_btnMoveDown->setToolTip(tr("将选中的井道向右/向下移动一个位置"));
   m_btnMoveDown->setProperty("hint", m_btnMoveDown->toolTip());
   btnLay->addWidget(m_btnMoveDown);
 
   m_btnMoveBottom = new QPushButton(tr("置底 ⬇"), btnBox);
-  PaleoTheme::applyThemedStyleSheet(m_btnMoveBottom, themedBtnStyle);
   m_btnMoveBottom->setToolTip(tr("将选中的井道移动到综合柱状图最右侧（如沉积相道）"));
   m_btnMoveBottom->setProperty("hint", m_btnMoveBottom->toolTip());
   btnLay->addWidget(m_btnMoveBottom);
 
   m_btnRename = new QPushButton(tr("重命名井道..."), btnBox);
-  PaleoTheme::applyThemedStyleSheet(m_btnRename, themedBtnStyle);
   m_btnRename->setToolTip(tr("修改所选井道的道头显示标题"));
   m_btnRename->setProperty("hint", m_btnRename->toolTip());
   btnLay->addWidget(m_btnRename);
@@ -150,80 +112,42 @@ void CurveConfigDialog::setupUi()
   btnLay->addSpacing(PaleoTheme::tokens().spacingSm);
 
   auto *lblCurveTitle = new QLabel(tr("曲线合并与解散"), btnBox);
-  PaleoTheme::applyThemedStyleSheet(lblCurveTitle, [] {
-    return PaleoTheme::mutedCaptionStyleSheet() +
-           PaleoTheme::metricStyleSheet(QStringLiteral(" font-weight: bold; font-size: {typography.label}pt; margin-top: {spacing.xs}px;"));
-  });
+  PaleoTheme::styleSectionTitle(lblCurveTitle);
   btnLay->addWidget(lblCurveTitle);
 
   m_btnCombine = new QPushButton(tr("合并所选曲线 (2-4根)..."), btnBox);
-  PaleoTheme::applyThemedStyleSheet(m_btnCombine, themedBtnStyle);
   m_btnCombine->setToolTip(tr("选中多根独立曲线后点击，将其合并入同一个曲线道（最多4根）"));
   m_btnCombine->setProperty("hint", m_btnCombine->toolTip());
   btnLay->addWidget(m_btnCombine);
 
   m_btnDissolve = new QPushButton(tr("解散所选道 (独立单道)"), btnBox);
-  PaleoTheme::applyThemedStyleSheet(m_btnDissolve, themedBtnStyle);
   m_btnDissolve->setToolTip(tr("将选中的多曲线道拆开，每根曲线独占一道"));
   m_btnDissolve->setProperty("hint", m_btnDissolve->toolTip());
   btnLay->addWidget(m_btnDissolve);
 
   m_btnExtract = new QPushButton(tr("拆出为独立道"), btnBox);
-  PaleoTheme::applyThemedStyleSheet(m_btnExtract, themedBtnStyle);
   m_btnExtract->setToolTip(tr("将选中的单根曲线移出当前道，成为单独井道"));
   m_btnExtract->setProperty("hint", m_btnExtract->toolTip());
   btnLay->addWidget(m_btnExtract);
-
-  btnLay->addSpacing(PaleoTheme::tokens().spacingSm);
-
-  m_btnResetDefault = new QPushButton(tr("恢复标准测井组合"), btnBox);
-  PaleoTheme::applyThemedStyleSheet(m_btnResetDefault, themedBtnStyle);
-  m_btnResetDefault->setToolTip(tr("显示三个默认测井曲线道（有 GR 时含 GR，其余按 SP、深电阻率、密度、声波、中子优先）；辅助曲线默认隐藏，可勾选恢复"));
-  m_btnResetDefault->setProperty("hint", m_btnResetDefault->toolTip());
-  btnLay->addWidget(m_btnResetDefault);
 
   btnLay->addStretch(1);
   midLay->addWidget(btnBox);
   rootLay->addWidget(midWidget, 1);
 
   // 底部标准对话框操作栏
-  auto *bottomLay = new QHBoxLayout();
-  bottomLay->setContentsMargins(0, 0, 0, 0);
-  bottomLay->setSpacing(PaleoTheme::tokens().spacingSm);
+  m_btnResetDefault = new QPushButton(tr("恢复标准测井组合"), this);
+  m_btnResetDefault->setToolTip(tr("显示三个默认测井曲线道（有 GR 时含 GR，其余按 SP、深电阻率、密度、声波、中子优先）；辅助曲线默认隐藏，可勾选恢复"));
+  m_btnResetDefault->setProperty("hint", m_btnResetDefault->toolTip());
+  paleo::ui::compactButton(m_btnResetDefault);
+  addFooterLeadingWidget(m_btnResetDefault);
 
   m_btnApply = new QPushButton(tr("应用"), this);
-  PaleoTheme::applyThemedStyleSheet(m_btnApply, [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QPushButton { background: %1; border: 1px solid %2; border-radius: {rounded.sm}px; padding: {spacing.sm}px {spacing.md}px; font-size: {typography.body}pt; color: %3; }"
-               "QPushButton:hover { background: %4; border-color: %5; }"))
-        .arg(t.surface.name(), t.border.name(), t.text.name(),
-             t.surfaceAlt.name(), t.textDisabled.name());
-  });
-  bottomLay->addWidget(m_btnApply);
+  paleo::ui::compactButton(m_btnApply);
+  addFooterWidget(m_btnApply);
 
-  bottomLay->addStretch(1);
-
-  auto *dialogButtons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  dialogButtons->button(QDialogButtonBox::Ok)->setText(tr("确定"));
-  dialogButtons->button(QDialogButtonBox::Cancel)->setText(tr("取消"));
-  // 确定 = 主按钮（primary 合法三用途之一）
-  PaleoTheme::applyThemedStyleSheet(dialogButtons->button(QDialogButtonBox::Ok), [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QPushButton { background: %1; color: %2; border: 1px solid %3; border-radius: {rounded.sm}px; padding: {spacing.sm}px {spacing.lg}px; font-size: {typography.body}pt; font-weight: bold; }"
-               "QPushButton:hover { background: %3; }"))
-        .arg(t.primary.name(), t.onPrimary.name(), t.primaryHover.name());
-  });
-  PaleoTheme::applyThemedStyleSheet(dialogButtons->button(QDialogButtonBox::Cancel), [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QPushButton { background: %1; border: 1px solid %2; border-radius: {rounded.sm}px; padding: {spacing.sm}px {spacing.md}px; font-size: {typography.body}pt; color: %3; }"
-               "QPushButton:hover { background: %4; }"))
-        .arg(t.surface.name(), t.border.name(), t.text.name(), t.surfaceAlt.name());
-  });
-  bottomLay->addWidget(dialogButtons);
-  rootLay->addLayout(bottomLay);
+  setRejectButton(tr("取消"));
+  auto *okBtn = setAcceptButton(tr("确定"));
+  disconnect(okBtn, &QPushButton::clicked, this, &QDialog::accept);
 
   // 事件信号绑定
   connect(m_tree, &QTreeWidget::itemSelectionChanged, this, &CurveConfigDialog::onTreeSelectionChanged);
@@ -239,11 +163,10 @@ void CurveConfigDialog::setupUi()
   connect(m_btnResetDefault, &QPushButton::clicked, this, &CurveConfigDialog::onResetDefault);
 
   connect(m_btnApply, &QPushButton::clicked, this, &CurveConfigDialog::applyConfiguration);
-  connect(dialogButtons, &QDialogButtonBox::accepted, this, [this]() {
+  connect(okBtn, &QPushButton::clicked, this, [this]() {
     applyConfiguration();
     accept();
   });
-  connect(dialogButtons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 }
 
 void CurveConfigDialog::loadFromCanvas()

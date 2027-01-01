@@ -285,10 +285,10 @@ Phase 4 Pilot #2：将 `paleomainwindow_vdb.cpp` 与 `app/vdbwiring.cpp` 整体�
 层位和成果版本决定重算是否可用。参考窗口的证据加载由
 `MappingReferenceController` 维护，主窗口装配停靠面和导航入口（#749）。
 
-**实测（2026-12-29）：paleomainwindow.cpp 999 行（家族 41 TU）**
+**实测（2027-01-01）：paleomainwindow.cpp 999 行（家族 42 TU）**
 本次重构移除了 `paleomainwindow_ribbon.cpp`，当前菜单相关文件为 `paleomainwindow_menus.cpp`。
 
-家族全表（`src/ui/paleomainwindow_*.cpp` 41 TU + 本体 1 行 = 表 42 行，平铺不
+家族全表（`src/ui/paleomainwindow_*.cpp` 42 TU + 本体 1 行 = 表 43 行，平铺不
 建子目录；行数为 2026-10-20 实测，#312 落点至今随各批次增长——漂移护栏按
 ±20% 容差盯本行；`_vdb.cpp` 已于 2026-12-19 Phase 4 迁入独立插件，不在此表）：
 
@@ -313,6 +313,7 @@ Phase 4 Pilot #2：将 `paleomainwindow_vdb.cpp` 与 `app/vdbwiring.cpp` 整体�
 | `_wellsectiontabs.cpp` | 240 | 独立连井剖面标签域：按 sectionId 落库、标签装配/恢复、脏标签关闭否决（#1650/#1660） |
 | `_attach_compose.cpp` | 488 | 综合编图页接线（W4 段） |
 | `_attach_data.cpp` | 462 | 数据管理页接线（W4 段） |
+| `_attach_linkage.cpp` | 171 | 数据列表联动/打开路由接线与视图联动注册（合并冲突拆分，守住文件规模预算） |
 | `_attach_mapping.cpp` | 418 | 编图流水线与版本域接线（W4 段：导出接线/版本状态机/发布门） |
 | `_workbench_wells.cpp` | 360 | 井预测面板 dock/自动保存/修订链（#473 拆分承载） |
 | `_sections.cpp` | 319 | 地震剖面窗壳接线（sectionsetup/剖面路径橡皮筋） |

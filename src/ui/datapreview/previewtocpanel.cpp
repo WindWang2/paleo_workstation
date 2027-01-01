@@ -9,6 +9,7 @@
 #include "../notifications/paleonotify.h"
 #include "../paleoemptystate.h"
 #include "../paleoicons.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 
 #include <QAction>
@@ -90,7 +91,7 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
     // 窄侧栏（240px 级 dock）：长标签换行到字段上方、字段占满行宽
     // （mappingworkbenchpage 表单同款策略），消除 1100×700 下的标题拥挤。
     form->setFieldGrowthPolicy( QFormLayout::AllNonFixedFieldsGrow );
-    form->setRowWrapPolicy( QFormLayout::WrapLongRows );
+    form->setRowWrapPolicy( QFormLayout::DontWrapRows ); // 标签留在字段左侧，避免短标签独占一行
 
     m_rampCombo = new QComboBox( page );
     m_rampCombo->setObjectName( QStringLiteral( "tocRampCombo" ) );
@@ -115,22 +116,21 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
     form->addRow( QString(), m_invertCheck );
 
     auto *rangeRow = new QWidget( page );
+    rangeRow->setSizePolicy( QSizePolicy::Ignored, QSizePolicy::Preferred );
     auto *rangeLay = new QHBoxLayout( rangeRow );
-    rangeLay->setContentsMargins( 0, 0, 0, 0 );
-    m_minSpin = new QDoubleSpinBox( rangeRow );
-    m_minSpin->setObjectName( QStringLiteral( "tocMinSpin" ) );
-    m_maxSpin = new QDoubleSpinBox( rangeRow );
-    m_maxSpin->setObjectName( QStringLiteral( "tocMaxSpin" ) );
+    rangeLay->setContentsMargins( 0, 0, 0, 0 ); rangeLay->setSpacing( PaleoTheme::tokens().spacingXs );
+    m_minSpin = new QDoubleSpinBox( rangeRow ); m_minSpin->setObjectName( QStringLiteral( "tocMinSpin" ) );
+    m_maxSpin = new QDoubleSpinBox( rangeRow ); m_maxSpin->setObjectName( QStringLiteral( "tocMaxSpin" ) );
     for ( auto *s : { m_minSpin, m_maxSpin } )
     {
-      s->setRange( -1e12, 1e12 );
-      s->setDecimals( 3 );
+      s->setRange( -1e9, 1e9 ); s->setDecimals( 3 ); s->setMinimumWidth( 0 );
+      s->setSizePolicy( QSizePolicy::Ignored, QSizePolicy::Fixed ); s->setButtonSymbols( QAbstractSpinBox::NoButtons );
       s->setEnabled( false ); s->setToolTip( QObject::tr( "切到「手动」拉伸后才能改值域" ) );
       s->setFont( PaleoTheme::monoFont() );
     }
-    rangeLay->addWidget( m_minSpin );
-    rangeLay->addWidget( new QLabel( QStringLiteral( "–" ), rangeRow ) );
-    rangeLay->addWidget( m_maxSpin );
+    rangeLay->addWidget( m_minSpin, 1 );
+    rangeLay->addWidget( new QLabel( QStringLiteral( "–" ), rangeRow ), 0 );
+    rangeLay->addWidget( m_maxSpin, 1 );
     form->addRow( QObject::tr( "手动值域" ), rangeRow );
     m_quickPanel->addWidget( page );
   }
@@ -150,13 +150,13 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
     form->addRow( QObject::tr( "字段" ), m_fieldCombo );
 
     m_categorizedCheck = new QCheckBox( QObject::tr( "按字段分类渲染" ), page );
-    m_categorizedCheck->setObjectName( QStringLiteral( "tocCategorizedCheck" ) );
-    form->addRow( QString(), m_categorizedCheck );
-
-    m_colorBtn = new QPushButton( QObject::tr( "单色符号…" ), page );
+    m_categorizedCheck->setObjectName( QStringLiteral( "tocCategorizedCheck" ) ); m_colorBtn = new QPushButton( QObject::tr( "单色符号…" ), page );
     m_colorBtn->setObjectName( QStringLiteral( "tocColorBtn" ) );
     m_colorBtn->setProperty( "color", QColor( QStringLiteral( "#1B73D0" ) ) );
-    form->addRow( QString(), m_colorBtn );
+    auto *vectorActions = new QHBoxLayout;
+    vectorActions->setContentsMargins( 0, 0, 0, 0 ); vectorActions->setSpacing( PaleoTheme::tokens().spacingXs );
+    vectorActions->addWidget( m_categorizedCheck ); vectorActions->addWidget( m_colorBtn, 1 );
+    form->addRow( vectorActions );
     m_quickPanel->addWidget( page );
   }
 
@@ -167,7 +167,7 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
   // 文字与「字段」行重叠（2026-10-11 用户截图反馈）。
   m_propsLabel = new QLabel( this );
   m_propsLabel->setObjectName( QStringLiteral( "tocPropsLabel" ) );
-  m_propsLabel->setWordWrap( true );
+  m_propsLabel->setWordWrap( true ); m_propsLabel->setSizePolicy( QSizePolicy::Ignored, QSizePolicy::Preferred );
   m_propsLabel->setTextFormat( Qt::RichText );
   m_propsLabel->setAlignment( Qt::AlignTop | Qt::AlignLeft );
   m_propsLabel->setVisible( false );
@@ -202,33 +202,23 @@ PreviewTocPanel::PreviewTocPanel( QWidget *parent )
   }
 
   // ---- 底部动作行 ----
-  {
-    auto *row = new QWidget( this );
-    auto *rowLay = new QHBoxLayout( row );
-    rowLay->setContentsMargins( 0, 0, 0, 0 );
-    rowLay->setSpacing(PaleoTheme::tokens().spacingSm);
-
-    m_attrTableBtn = new QPushButton( QObject::tr( "属性表" ), row );
-    m_attrTableBtn->setObjectName( QStringLiteral( "tocAttrTableBtn" ) );
-    m_attrTableBtn->setEnabled( false );
-    m_attrTableBtn->setToolTip( QObject::tr( "未选中矢量图层，不能打开属性表" ) );
-    connect( m_attrTableBtn, &QPushButton::clicked, this, [this] {
-      if ( auto *vl = qobject_cast<QgsVectorLayer *>( currentLayer() ) )
-        emit attributeTableRequested( vl ); // D7.3
-    } );
-    rowLay->addWidget( m_attrTableBtn );
-
-    m_removeBtn = new QPushButton( QObject::tr( "移除图层" ), row );
-    m_removeBtn->setObjectName( QStringLiteral( "tocRemoveBtn" ) );
-    m_removeBtn->setEnabled( false );
-    m_removeBtn->setToolTip( QObject::tr( "仅从预览移除，不动数据目录" ) );
-    connect( m_removeBtn, &QPushButton::clicked, this, [this] {
-      if ( QgsMapLayer *l = currentLayer() )
-        emit layerRemoveRequested( l ); // D4.6
-    } );
-    rowLay->addWidget( m_removeBtn );
-    lay->addWidget( row );
-  }
+  m_attrTableBtn = new QPushButton( QObject::tr( "属性表" ), this );
+  m_attrTableBtn->setObjectName( QStringLiteral( "tocAttrTableBtn" ) );
+  m_attrTableBtn->setEnabled( false );
+  m_attrTableBtn->setToolTip( QObject::tr( "未选中矢量图层，不能打开属性表" ) );
+  connect( m_attrTableBtn, &QPushButton::clicked, this, [this] {
+    if ( auto *vl = qobject_cast<QgsVectorLayer *>( currentLayer() ) )
+      emit attributeTableRequested( vl ); // D7.3
+  } );
+  m_removeBtn = new QPushButton( QObject::tr( "移除图层" ), this );
+  m_removeBtn->setObjectName( QStringLiteral( "tocRemoveBtn" ) );
+  m_removeBtn->setEnabled( false );
+  m_removeBtn->setToolTip( QObject::tr( "仅从预览移除，不动数据目录" ) );
+  connect( m_removeBtn, &QPushButton::clicked, this, [this] {
+    if ( QgsMapLayer *l = currentLayer() )
+      emit layerRemoveRequested( l ); // D4.6
+  } );
+  lay->addLayout( paleo::ui::makeCompactActionRow( { m_attrTableBtn, m_removeBtn }, Qt::AlignLeft, false ) );
 
   // ---- 图例（D2.4）----
   m_legendBox = new QWidget( this );
@@ -365,6 +355,7 @@ void PreviewTocPanel::setupLayerTree( QWidget *parent, QVBoxLayout *lay ) {
   m_root = std::make_unique<QgsLayerTree>();
   m_treeView = new QgsLayerTreeView( parent );
   m_treeView->setObjectName( QStringLiteral( "previewTocList" ) );
+  m_treeView->setMinimumHeight( 140 );
   m_treeView->setContextMenuPolicy( Qt::CustomContextMenu );
   m_model = new QgsLayerTreeModel( m_root.get(), m_treeView );
   m_model->setFlag( QgsLayerTreeModel::AllowNodeReorder );
@@ -754,6 +745,12 @@ void PreviewTocPanel::rebuildList()
       m_listEmptyLabel->hide();
     if ( m_treeView && !m_treeView->currentLayer() )
       m_treeView->setCurrentLayer( m_rows.first().layer );
+    if ( m_treeView ) {
+      m_treeView->doItemsLayout();
+      QTimer::singleShot( 0, m_treeView, [tv = QPointer<QgsLayerTreeView>( m_treeView )] {
+        if ( tv ) tv->doItemsLayout();
+      } );
+    }
   }
   else
   {
@@ -843,10 +840,18 @@ void PreviewTocPanel::rebuildQuickPanel()
   {
     typeText = QObject::tr( "矢量（%1 要素）" ).arg( vl->featureCount() );
   }
+  const QString sourceText =
+      (l->providerType() == QLatin1String("memory") &&
+       (l->source().contains(QLatin1String("crs=WKT:")) || l->source().contains(QLatin1String("ENGCRS["))))
+          ? QObject::tr("内存图层（%1）").arg(l->crs().userFriendlyIdentifier())
+          : l->source();
+  QString wrappableSource = sourceText.toHtmlEscaped();
+  wrappableSource.replace( QLatin1Char( '/' ), QStringLiteral( "/\u200B" ) );
+  wrappableSource.replace( QLatin1Char( '\\' ), QStringLiteral( "\\\u200B" ) );
   m_propsLabel->setText( QStringLiteral( "<b>%1</b><br>%2: %3<br>%4: %5<br>%6: %7" )
                              .arg( l->name().toHtmlEscaped(), QObject::tr( "类型" ), typeText,
                                    QObject::tr( "范围" ), formatExtent( l->extent() ),
-                                   QObject::tr( "源" ), l->source().toHtmlEscaped() ) +
+                                   QObject::tr( "源" ), wrappableSource ) +
                              ( extraText.isEmpty() ? QString() : QStringLiteral( "<br>%1" ).arg( extraText ) ) );
   m_propsLabel->setVisible( true );
   m_suppressSignals = false;

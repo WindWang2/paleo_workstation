@@ -12,6 +12,7 @@
 #include "../../services/wellreadiness.h"
 #include "datanavtree.h"
 #include "dataops/dataopsmodel.h"
+#include "dataops/dataopstypes.h"
 #include "dataopsviews.h"
 
 #include <algorithm>
@@ -111,17 +112,8 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildNavTreeSpec() const
     }
     return false;
   };
-  const auto linkedToWell = [cat](const QString &assetId) {
-    for (const EntityAssetLink &l : cat->linksForAsset(assetId))
-    {
-      if (!l.unresolved && !l.entityId.isEmpty() &&
-          cat->entityById(l.entityId).entityType == QLatin1String("well"))
-        return true;
-    }
-    return false;
-  };
 
-  // 工区模型已有井或地震时，这两支只读数据基座。空模型仍走下面的目录树。
+  // 工区模型已有井或地震时，这两支优先读数据基座并叠加目录补充资产。
   if (!appendAreaModelWellSeismic(tops)) {
   // 1. 井 (Wells)——显示名走实体改写表（D4.1），排序按 D2.5 记忆键
   //（收集/排序与就绪档位拆至 navspec 头——file_budget 只缩不涨）。
@@ -154,203 +146,21 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildNavTreeSpec() const
       wellItem.monoDetail = true; // 坐标列走 mono 数字面（DESIGN.md）
     }
     applyWellReadinessBadge(wellItem, readiness.value(w.id));
-
-    // 获取该井所有关联资产并按角色序排（catalogRoles() 单源——well_log →
-    // tops → time_depth → well_head → …）；词表外角色恒尾序、收进「未分组」桶。
-    const QVector<EntityAssetLink> wLinks = cat->linksForEntity(w.id);
-    QVector<EntityAssetLink> sortedLinks = wLinks;
-    std::stable_sort(sortedLinks.begin(), sortedLinks.end(),
-                     [](const EntityAssetLink &a, const EntityAssetLink &b) {
-                       const int ra = catalogRoleOrder(a.role);
-                       const int rb = catalogRoleOrder(b.role);
-                       if (ra != rb)
-                         return ra < rb;
-                       if (a.ordinal != b.ordinal)
-                         return a.ordinal < b.ordinal;
-                       return false;
-                     });
-
-    QVector<EntityAssetLink> coreLinks; // core 角色链接——收尾建分组分支用
-    QVector<EntityAssetLink> ungroupedLinks; // 词表外角色——「未分组」可见桶（不静默藏匿）
-    for (const EntityAssetLink &l : sortedLinks)
-    {
-      const CatalogAsset a = cat->assetById(l.assetId);
-      if (a.id.isEmpty())
-        continue;
-      // 岩心照片（core 角色）是高频多实例数据——不平铺进井节点，收进
-      // 末尾的「岩心照片 (N)」分组分支（L3），照片叶在第四级。
-      if (l.role == QLatin1String("core"))
-      {
-        coreLinks.append(l);
-        continue;
-      }
-      // 词表外角色（工程自定义 role 等）：不与词表角色混排，也不静默藏匿——
-      // 收进末尾「未分组」可见桶（叶三元组与平铺叶同构，激活/拖放语义不变）。
-      if (!catalogRoleInfo(l.role))
-      {
-        ungroupedLinks.append(l);
-        continue;
-      }
-      NavNodeSpec sub;
-      sub.id = a.id;
-      sub.eid = w.id;
-      sub.type = l.role;
-
-      describeWellAssetNode(sub, a, l);
-      wellItem.children.append(sub);
-    }
-
-    // 「岩心照片 (N)」分组分支（L3，无 id 的 category 节点；双击跳井附件
-    // 管理面板——方向 79）。照片叶（L4）保留 assetId/wellId/core 角色三元
-    // ——激活、拖放、过滤语义与原平铺叶完全一致。
-    if (!coreLinks.isEmpty())
-    {
-      NavNodeSpec branch;
-      branch.type = QStringLiteral("category");
-      branch.sub = QStringLiteral("well_attachments");
-      branch.icon = QStringLiteral("mIconRaster.svg");
-      int added = 0;
-      for (const EntityAssetLink &l : coreLinks)
-      {
-        const CatalogAsset a = cat->assetById(l.assetId);
-        if (a.id.isEmpty())
-          continue;
-        NavNodeSpec leaf;
-        leaf.id = a.id;
-        leaf.eid = w.id;
-        leaf.type = l.role;
-        leaf.text0 = a.displayName;
-        leaf.text1 = tr("岩心照片");
-        leaf.icon = QStringLiteral("mIconRaster.svg");
-        if (l.unresolved)
-        {
-          leaf.warning = true;
-          leaf.text1 = tr("未决关联");
-        }
-        branch.children.append(leaf);
-        ++added;
-      }
-      if (added > 0)
-      {
-        branch.text0 = tr("岩心照片 (%1)").arg(added);
-        wellItem.children.append(branch);
-      }
-    }
-
-    // 「未分组 (N)」分支（方向 92）：词表外角色可见落桶——排序上不与词表
-    // 角色混排，也不静默藏匿；角色名如实展示（词表外不臆造翻译）。
-    if (!ungroupedLinks.isEmpty())
-    {
-      NavNodeSpec branch;
-      branch.text0 = tr("未分组 (%1)").arg(ungroupedLinks.size());
-      branch.text1 = tr("词表外角色（工程自定义）");
-      branch.type = QStringLiteral("category");
-      branch.sub = QStringLiteral("ungrouped");
-      branch.icon = QStringLiteral("mActionFolder.svg");
-      for (const EntityAssetLink &l : ungroupedLinks)
-      {
-        const CatalogAsset a = cat->assetById(l.assetId);
-        if (a.id.isEmpty())
-          continue;
-        NavNodeSpec leaf;
-        leaf.id = a.id;
-        leaf.eid = w.id;
-        leaf.type = l.role;
-        leaf.text0 = a.displayName;
-        leaf.text1 = l.role;
-        leaf.icon = QStringLiteral("mActionOpenTable.svg");
-        if (l.unresolved)
-        {
-          leaf.warning = true;
-          leaf.text1 = tr("未决关联");
-        }
-        branch.children.append(leaf);
-      }
-      wellItem.children.append(branch);
-    }
+    appendWellLinkedAssetsNav(wellItem, cat, w.id);
     wellRoot.children.append(wellItem);
   }
 
-  // 1b. 测井组内子分支：多井综合柱状图 + 未关联曲线（挂井曲线在井节点下）。
-  QList<CatalogAsset> logAssets;
-  QList<CatalogAsset> compositeAssets;
-  for (const CatalogAsset &a : cat->assets())
-  {
-    if (!assetVisible(a))
-      continue;
-    if (a.type == QLatin1String("well_log") || a.displayName.endsWith(QLatin1String(".las"), Qt::CaseInsensitive))
-    {
-      if (!linkedToWell(a.id))
-        logAssets.append(a);
-    }
-    else if ((a.displayName.contains(QStringLiteral("柱状图")) ||
-              (a.displayName.endsWith(QLatin1String(".xml"), Qt::CaseInsensitive) && a.displayName.contains(QStringLiteral("综合")))) &&
-             !linkedToAuxEntity(a.id))
-    {
-      compositeAssets.append(a);
-    }
-  }
-
-  std::sort(logAssets.begin(), logAssets.end(), [](const CatalogAsset &a, const CatalogAsset &b) {
-    return naturalNameSort(a.displayName, b.displayName);
-  });
-  std::sort(compositeAssets.begin(), compositeAssets.end(), [](const CatalogAsset &a, const CatalogAsset &b) {
-    return naturalNameSort(a.displayName, b.displayName);
-  });
-
-  if (!compositeAssets.isEmpty())
-  {
-    NavNodeSpec compBranch;
-    compBranch.text0 = tr("综合柱状图 (%1)").arg(compositeAssets.size());
-    compBranch.text1 = tr("多井道地质综合柱状图 (ResFormStar 规范)");
-    compBranch.type = QStringLiteral("category");
-    compBranch.icon = QStringLiteral("mIconLineLayer.svg");
-    compBranch.expanded = true;
-
-    for (const CatalogAsset &a : compositeAssets)
-    {
-      NavNodeSpec it;
-      it.text0 = a.displayName;
-      it.text1 = tr("多井道地质综合柱状图"); // 道数/曲线数未解析，不臆造
-      it.id = a.id;
-      it.type = QStringLiteral("composite_log");
-      it.icon = QStringLiteral("mIconLineLayer.svg");
-      compBranch.children.append(it);
-    }
-    wellRoot.children.append(compBranch);
-  }
-
-  if (!logAssets.isEmpty())
-  {
-    NavNodeSpec curveBranch;
-    curveBranch.text0 = tr("未关联曲线 (%1)").arg(logAssets.size());
-    curveBranch.text1 = tr("无已决井链接的 LAS（拖到井节点挂接）");
-    curveBranch.type = QStringLiteral("category");
-    curveBranch.icon = QStringLiteral("mIconLineLayer.svg");
-    curveBranch.expanded = true;
-
-    for (const CatalogAsset &a : logAssets)
-    {
-      NavNodeSpec it;
-      it.text0 = a.displayName;
-      it.text1 = tr("测井曲线 (GR/AC/DEN/电阻率等)");
-      it.id = a.id;
-      it.type = QStringLiteral("well_log");
-      it.icon = QStringLiteral("mIconLineLayer.svg");
-      curveBranch.children.append(it);
-    }
-    wellRoot.children.append(curveBranch);
-  }
+  // 1b. 测井组内子分支：综合柱状图 / 未关联曲线 / 未关联井筒资料。
+  appendWellUnlinkedCatalogBranches(wellRoot, cat);
   appendWellSectionsNavBranch(wellRoot); tops.append(wellRoot);
 
   // 3. 地震 (Seismic)
   QList<CatalogAsset> seisAssets;
   for (const CatalogAsset &a : cat->assets())
-    if (assetVisible(a) && a.type == QLatin1String("seismic"))
+    if (assetVisible(a) && effectiveAssetType(a) == QLatin1String("seismic"))
       seisAssets.append(a);
   NavNodeSpec seismicRoot;
-  seismicRoot.text0 = tr("地震 (%1)").arg(seisAssets.size());
-  seismicRoot.text1 = tr("三维地震体 / 层位解释");
+  seismicRoot.text1 = tr("三维地震体 / 层位 / 断层 / 网格 / 子波");
   seismicRoot.type = QStringLiteral("category");
   seismicRoot.icon = QStringLiteral("mIconPolygonLayer.svg");
   seismicRoot.expanded = false;
@@ -400,11 +210,13 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildNavTreeSpec() const
   // 地震解释层位归入地震分类，资产仍保持 horizon 类型与层序界面关联。
   QList<CatalogAsset> horAssets;
   for (const CatalogAsset &a : cat->assets())
-    if (assetVisible(a) && a.type == QLatin1String("horizon"))
+    if (assetVisible(a) && effectiveAssetType(a) == QLatin1String("horizon"))
       horAssets.append(a);
   std::sort(horAssets.begin(), horAssets.end(), [](const CatalogAsset &a, const CatalogAsset &b) {
     return naturalNameSort(a.displayName, b.displayName);
   });
+  const int extraSeis = appendSeismicSupplementBranches(seismicRoot, cat);
+  seismicRoot.text0 = tr("地震 (%1)").arg(int(seisAssets.size() + horAssets.size() + extraSeis + m_seismicSections.size()));
   {
     // E.4/E.5：层位分组分支拆去 datalist_navspec_internal.h（函数体规模 +
     // 巨型文件双闸）——口径不变。
@@ -417,22 +229,23 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildNavTreeSpec() const
   //     副本。过程快照（input_snapshot/constraint_*）是追溯机器，不进用户面。
   //     双击走通用资产预览（assetActivated），tif 出栅格页、gpkg 出矢量页。
   {
-    const auto isMapProduct = [](const CatalogAsset &a, const CatalogVersion &v) {
-      return a.type == QLatin1String("seismic_prediction") ||
-             a.type == QLatin1String("wells_prediction") ||
-             a.type == QLatin1String("composed_facies") ||
-             a.type == QLatin1String("facies_polygons") ||
-             a.type == QLatin1String("edited_facies") ||
-             a.type == QLatin1String("single_factor_raster") ||
-             a.type == QLatin1String("contour_lines") ||
-             a.type == QLatin1String("single_factor_cartographic_work") ||
-             a.type == QLatin1String("single_factor_cartographic_contour") ||
-             a.type == QLatin1String("facies_fusion_raster") ||
+    const auto isMapProduct = [this](const CatalogAsset &a, const CatalogVersion &v) {
+      const QString t = effectiveAssetType(a);
+      return t == QLatin1String("seismic_prediction") ||
+             t == QLatin1String("wells_prediction") ||
+             t == QLatin1String("composed_facies") ||
+             t == QLatin1String("facies_polygons") ||
+             t == QLatin1String("edited_facies") ||
+             t == QLatin1String("single_factor_raster") ||
+             t == QLatin1String("contour_lines") ||
+             t == QLatin1String("single_factor_cartographic_work") ||
+             t == QLatin1String("single_factor_cartographic_contour") ||
+             t == QLatin1String("facies_fusion_raster") ||
              v.extra.value(QStringLiteral("mapping_product")).toBool();
     };
     QList<QPair<CatalogAsset, CatalogVersion>> products;
     for (const CatalogAsset &a : cat->assets())
-      if (assetVisible(a) && a.type != "paleogeographic_map")
+      if (assetVisible(a) && effectiveAssetType(a) != QLatin1String("paleogeographic_map"))
       {
         const auto v = cat->currentVersion(a.id);
         if (isMapProduct(a, v))
@@ -462,9 +275,9 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildNavTreeSpec() const
       QStringList desc;
       if (!horizon.isEmpty())
         desc << horizon;
-      desc << (a.type == QLatin1String("wells_prediction") ? tr("测井相预测")
-                : raster                              ? tr("相栅格")
-                                                      : tr("相矢量"));
+      desc << (effectiveAssetType(a) == QLatin1String("wells_prediction") ? tr("测井相预测")
+                : raster                                                      ? tr("相栅格")
+                                                                              : tr("相矢量"));
       if (mock)
         desc << tr("Mock");
       item.text1 = desc.join(QStringLiteral(" · "));
@@ -495,9 +308,10 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildNavTreeSpec() const
       continue;
     }
 
-    if (a.type == QLatin1String("boundary") || a.type == QLatin1String("auxiliary") ||
-        a.type == QLatin1String("document") || a.type == QLatin1String("reference") ||
-        a.displayName.endsWith(QLatin1String(".geojson"), Qt::CaseInsensitive))
+    const QString effType = effectiveAssetType(a);
+    if (effType == QLatin1String("boundary") || effType == QLatin1String("auxiliary") ||
+        effType == QLatin1String("document") || effType == QLatin1String("reference") ||
+        (a.displayName.endsWith(QLatin1String(".geojson"), Qt::CaseInsensitive) && !paleo::dataops::isSeismicFaultType(effType)))
       auxAssets.append(a);
   }
   std::sort(auxAssets.begin(), auxAssets.end(), [](const CatalogAsset &a, const CatalogAsset &b) {
@@ -615,6 +429,9 @@ QVector<DataListPanel::NavNodeSpec> DataListPanel::buildNavTreeSpec() const
       tops.append(setRoot);
     }
   }
+
+  // 兜底完整性分支：所有非软删、非内部快照且未被上方分类收录的可见资产。
+  appendUncategorizedNavBranch(tops, cat);
 
   // 7. 标签分组（D2.4 组织面 + D3.5 拖放目标）：每个标签一个叶节点，
   //    拖资产到标签节点 = 打标签；点击标签 = 过滤。
@@ -902,7 +719,8 @@ void DataListPanel::openGroupConfig()
   using namespace paleo::dataops;
   if (!m_groupTree)
     return;
-  QStringList dims = {tr("按类型"), tr("按实体"), tr("按标签"), tr("按版本")};
+  QStringList dims = {tr("按类型"), tr("按实体"), tr("按标签"), tr("按版本"),
+                      tr("按来源"), tr("按整理状态")};
   PaleoPrompt::ItemOptions opt;
   opt.current = m_groupMode;
   const auto picked = PaleoPrompt::getItem(this, tr("分组维度"), tr("按什么分组:"), dims, opt);
@@ -955,7 +773,8 @@ void DataListPanel::applyFilterToTree(const QSet<QString> &visibleIds, bool filt
     const QString id = node->data(0, Qt::UserRole).toString();
     const bool selfMatch =
         needle.isEmpty() || node->text(0).contains(needle, Qt::CaseInsensitive) ||
-        node->text(1).contains(needle, Qt::CaseInsensitive);
+        node->text(1).contains(needle, Qt::CaseInsensitive) ||
+        node->toolTip(0).contains(needle, Qt::CaseInsensitive);
     if (nodeType == QLatin1String("category") || nodeType == QLatin1String("tag_group"))
     {
       bool any = false;
@@ -963,11 +782,14 @@ void DataListPanel::applyFilterToTree(const QSet<QString> &visibleIds, bool filt
         if (visit(node->child(k)))
           any = true;
       node->setHidden(!any);
+      if (filtering && any) node->setExpanded(true);
       return any;
     }
     if (!id.isEmpty() && nodeType != QLatin1String("well"))
     {
-      const bool selfOk = selfMatch && (nodeType == QLatin1String("survey_area") || visibleIds.contains(id));
+      const bool selfOk = (nodeType == QLatin1String("survey_area"))
+                              ? selfMatch
+                              : (visibleIds.contains(id) || selfMatch);
       bool childOk = false;
       for (int k = 0; k < node->childCount(); ++k) childOk |= visit(node->child(k));
       node->setHidden(!(selfOk || childOk));
@@ -975,11 +797,13 @@ void DataListPanel::applyFilterToTree(const QSet<QString> &visibleIds, bool filt
       return selfOk || childOk;
     }
     // 井节点 / 标签叶 / 其它无 id 结构节点。
-    bool any = selfMatch;
+    bool childAny = false;
     for (int k = 0; k < node->childCount(); ++k)
       if (visit(node->child(k)))
-        any = true;
+        childAny = true;
+    const bool any = selfMatch || childAny;
     node->setHidden(!any);
+    if (filtering && childAny) node->setExpanded(true);
     return any;
   };
   for (int i = 0; i < m_tree->topLevelItemCount(); ++i)
@@ -996,5 +820,8 @@ void DataListPanel::applyFilterToTree(const QSet<QString> &visibleIds, bool filt
     }
   }
   m_treeWasFiltering = filtering;
-  syncDataTreeEmptyState(m_tree);
+  syncDataTreeEmptyState(m_tree, filtering, needle, [this] {
+    if (auto *search = findChild<QLineEdit *>(QStringLiteral("assetSearchEdit")))
+      search->clear();
+  });
 }

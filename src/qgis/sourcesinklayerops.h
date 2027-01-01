@@ -12,6 +12,7 @@
 #include <QVector>
 #include <QPair>
 #include <QString>
+#include <functional>
 
 class QgisCanvasController;
 class QgisEditingService;
@@ -65,6 +66,7 @@ class PALEO_DATA_GIS_GUI_EXPORT SourceSinkCanvasToolHost : public QObject
     ~SourceSinkCanvasToolHost() override;
 
     void setEditingService( QgisEditingService *editingSvc );
+    void setManagedEditStarter( std::function<bool( const QString &layerId )> starter );
 
     paleo::VoidResult startSourceCapture( QgisCanvasController *canvasCtl,
                                           const QString &unitId = QString() );
@@ -95,6 +97,7 @@ class PALEO_DATA_GIS_GUI_EXPORT SourceSinkCanvasToolHost : public QObject
     void captureAborted();
     void captureError( const QString &message );
     void editAzimuthChanged( const QString &sourceId, double azimuthDeg );
+    void editPositionChanged( const QString &sourceId, const QPointF &localPoint );
     void editNumericAzimuthRequested( const QString &sourceId );
     void editSelectionChanged( const QString &sourceId );
     void editSessionEnded();

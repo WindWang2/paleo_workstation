@@ -8,7 +8,7 @@
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
-#include <QDialogButtonBox>
+#include "ui/common/layouthelpers.h"
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -59,10 +59,11 @@ QColor TrackConfigDialog::paletteColor(int paletteIdx, int curveIdx)
 
 TrackConfigDialog::TrackConfigDialog(const TrackSpec &spec, const QVector<CurveData> &curvePool,
                                      QWidget *parent)
-  : QDialog(parent), m_initial(spec), m_result(spec), m_curvePool(curvePool)
+  : PaleoDialog(parent), m_initial(spec), m_result(spec), m_curvePool(curvePool)
 {
   setObjectName(QStringLiteral("wellCompositeTrackConfigDialog"));
-  setWindowTitle(tr("道配置"));
+  setHeaderTitle(tr("道配置"));
+  setModeBadge(tr("编辑模式"), NoticeKind::Info);
   // #881：最小尺寸按字体推导并夹到可用屏幕内（同 #844 口径）。
   setMinimumSize(paleo::ui_detail::boundedToAvailable(
       QSize(fontMetrics().averageCharWidth() * 56, fontMetrics().lineSpacing() * 22),
@@ -72,10 +73,10 @@ TrackConfigDialog::TrackConfigDialog(const TrackSpec &spec, const QVector<CurveD
 
 void TrackConfigDialog::buildUi()
 {
-  auto *root = new QVBoxLayout(this);
+  auto *root = contentLayout();
 
   auto *form = new QFormLayout();
-  form->setLabelAlignment(Qt::AlignRight);
+  paleo::ui::configureFormLayout(form);
 
   m_typeCombo = new QComboBox(this);
   const QStringList creatable = TrackRegistry::instance().userCreatableTypeIds();
@@ -165,10 +166,8 @@ void TrackConfigDialog::buildUi()
 
   populateCurveTable();
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  root->addWidget(buttons);
+  setAcceptButton(tr("保存"));
+  setRejectButton(tr("取消"));
 }
 
 void TrackConfigDialog::populateCurveTable()

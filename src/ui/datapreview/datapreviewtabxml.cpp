@@ -6,9 +6,9 @@
 #include "../../workflow/welltracksourcesession.h"
 #include "../notifications/paleonotify.h"
 #include "../wellcomposite/wellcompositepanel.h"
+#include "../common/layouthelpers.h"
+#include "../paleodialog.h"
 #include "../paleoviewport.h"
-#include <QDialog>
-#include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QSet>
 #include <QStackedWidget>
@@ -40,29 +40,22 @@ void chooseDocumentCurve(WellComposite::WellCompositePanel *chart,
   if (!session->canEdit())
     return;
 
-  auto *dialog = new QDialog(chart);
+  auto *dialog = new PaleoDialog(chart);
   dialog->setAttribute(Qt::WA_DeleteOnClose);
-  dialog->setWindowTitle(DataPreviewTabs::tr("添加曲线道"));
+  dialog->setHeaderTitle(DataPreviewTabs::tr("添加曲线道"));
   dialog->setObjectName(QStringLiteral("wellSourceCurveDialog"));
-  auto *layout = new QVBoxLayout(dialog);
+  dialog->setNoticeBanner(DataPreviewTabs::tr("正在读取工区模型的测井曲线目录…"), PaleoDialog::NoticeKind::Info);
   auto *fields = new QFormLayout;
-  fields->setSpacing(PaleoTheme::tokens().spacingSm);
+  paleo::ui::configureFormLayout(fields);
   auto *files = new QComboBox(dialog);
   auto *curves = new QComboBox(dialog);
   files->setObjectName(QStringLiteral("wellSourceFile"));
   curves->setObjectName(QStringLiteral("wellSourceCurve"));
   fields->addRow(DataPreviewTabs::tr("来源文件"), files);
   fields->addRow(DataPreviewTabs::tr("曲线"), curves);
-  layout->addLayout(fields);
-  auto *status = new QLabel(DataPreviewTabs::tr("正在读取工区模型的测井曲线目录…"), dialog);
-  status->setTextFormat(Qt::PlainText);
-  status->setWordWrap(true);
-  layout->addWidget(status);
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dialog);
-  auto *add = buttons->button(QDialogButtonBox::Ok);
-  add->setText(DataPreviewTabs::tr("添加曲线道"));
-  add->setEnabled(false);
-  layout->addWidget(buttons);
+  dialog->contentLayout()->addLayout(fields);
+  auto *add = dialog->setAcceptButton(DataPreviewTabs::tr("添加曲线道"));
+  dialog->setPrimaryEnabled(false);
 
   const auto choices = std::make_shared<QVector<CurveChoice>>();
   const auto fillCurves = [choices, files, curves] {
@@ -79,9 +72,9 @@ void chooseDocumentCurve(WellComposite::WellCompositePanel *chart,
   };
   QObject::connect(files, &QComboBox::currentIndexChanged, dialog, fillCurves);
   QObject::connect(curves, &QComboBox::currentIndexChanged, dialog,
-                   [add](int index) { add->setEnabled(index >= 0); });
+                   [dialog](int index) { dialog->setPrimaryEnabled(index >= 0); });
   QObject::connect(session, &paleo::welltrack::WellTrackSourceSession::choicesReady, dialog,
-                   [choices, files, status](const QVector<CurveChoice> &result, const QString &error) {
+                   [choices, files, dialog](const QVector<CurveChoice> &result, const QString &error) {
     *choices = error.isEmpty() ? result : QVector<CurveChoice>{};
     files->clear();
     QSet<qlonglong> sources;
@@ -93,12 +86,17 @@ void chooseDocumentCurve(WellComposite::WellCompositePanel *chart,
                      choice.sourceId);
       files->setItemData(files->count() - 1, choice.filePath, Qt::ToolTipRole);
     }
-    status->setText(!error.isEmpty() ? error : choices->isEmpty()
-        ? DataPreviewTabs::tr("此井没有登记在工区模型中的可用 LAS 曲线。")
-        : QString());
+    if (!error.isEmpty())
+      dialog->setNoticeBanner(error, PaleoDialog::NoticeKind::Error);
+    else if (choices->isEmpty())
+      dialog->setNoticeBanner(DataPreviewTabs::tr("此井没有登记在工区模型中的可用 LAS 曲线。"),
+                              PaleoDialog::NoticeKind::Neutral);
+    else
+      dialog->setNoticeBanner(QString());
   });
   const QPointer<paleo::welltrack::WellTrackSourceSession> owner(session);
-  QObject::connect(buttons, &QDialogButtonBox::accepted, dialog, [dialog, owner, curves, choices] {
+  add->disconnect(dialog);
+  QObject::connect(add, &QPushButton::clicked, dialog, [dialog, owner, curves, choices] {
     if (!owner || curves->currentIndex() < 0)
       return;
     const auto index = curves->currentData().toLongLong();
@@ -109,7 +107,6 @@ void chooseDocumentCurve(WellComposite::WellCompositePanel *chart,
     if (owner)
       owner->addCurve(choice);
   });
-  QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
   QObject::connect(session, &QObject::destroyed, dialog, &QDialog::reject);
   dialog->open();
   session->requestChoices();

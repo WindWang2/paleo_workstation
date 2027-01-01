@@ -14,7 +14,6 @@
 #include <QBoxLayout>
 #include <QCheckBox>
 #include <QDialog>
-#include <QDialogButtonBox>
 #include <QEvent>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -80,17 +79,16 @@ namespace WellComposite
 {
 void WellCompositePanel::setupUi()
 {
+  const auto &tok = PaleoTheme::tokens();
   auto *rootLay = new QVBoxLayout(this);
-  rootLay->setContentsMargins(0, 0, 0, 0);
-  rootLay->setSpacing(PaleoTheme::tokens().spacingXs);
-
-  // 置顶工具栏
+  rootLay->setContentsMargins(0, 0, 0, 0); rootLay->setSpacing(0);
+  // 置顶工具栏（紧凑单行，把主高度让给曲线道画布）
   m_topBar = new QWidget(this); auto *topBar = m_topBar;
   topBar->setObjectName(QStringLiteral("wellCompositeTopBar"));
   PaleoTheme::styleSurfaceContainer(topBar, PaleoTheme::SurfaceRole::Surface);
   auto *topLay = new QHBoxLayout(topBar);
-  topLay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm);
-  topLay->setSpacing(PaleoTheme::tokens().spacingSm);
+  topLay->setContentsMargins(tok.spacingSm, tok.spacingXs / 2, tok.spacingSm, tok.spacingXs / 2);
+  topLay->setSpacing(tok.spacingXs);
 
   // 井名 Badge（样式由 setWellName 统一收口，此处仅占位）
   m_lblWellName = new QLabel(topBar);
@@ -105,7 +103,8 @@ void WellCompositePanel::setupUi()
   m_scaleCombo = new QComboBox(topBar);
   m_scaleCombo->setObjectName(QStringLiteral("scaleCombo"));
   m_scaleCombo->setAccessibleName(tr("比例尺"));
-  m_scaleCombo->setEditable(true);
+  m_scaleCombo->setEditable(true); m_scaleCombo->setMinimumContentsLength(6);
+  m_scaleCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   m_scaleCombo->addItems({QStringLiteral("1:200"), QStringLiteral("1:500"),
                           QStringLiteral("1:1000"), QStringLiteral("1:2000"), tr("自适应")});
   m_scaleCombo->setCurrentText(QStringLiteral("1:500"));

@@ -10,6 +10,8 @@
 #include "../io/areamodel.h"
 #include "../catalog/areawellprojection.h"
 #include "../catalog/areasourceprojection.h"
+#include "../catalog/importledger.h"
+#include <QDateTime>
 #include "../metadata/paleoprojectfile.h"
 #include "../metadata/nativereference.h"
 #include "../domain/mappinghorizons.h"
@@ -325,6 +327,25 @@ bool ProjectSetupWorkflow::applySources(const ProjectSetupSources &sources, cons
   });
   return true;
 }
+bool ProjectSetupWorkflow::hasPendingModelPublication() const
+{
+  if (!m_project || m_project->projectPath().isEmpty()) return false;
+  return paleo::area_model::hasPendingModelPublication(QFileInfo(m_project->projectPath()).absolutePath());
+}
+paleo::VoidResult ProjectSetupWorkflow::retryPendingModelPublication()
+{
+  if (!m_imports || !m_imports->importService() || !m_imports->importService()->catalog())
+    return paleo::VoidResult::error(QStringLiteral("catalog_unavailable"), tr("目录服务尚未就绪，无法重试模型发布"));
+  auto *catalog = m_imports->importService()->catalog();
+  QString err;
+  if (!paleo::area_model::recoverModelPublication(*catalog, &err))
+    return paleo::VoidResult::error(QStringLiteral("publication_recovery_failed"), err);
+  const QString project = QFileInfo(m_project->projectPath()).absolutePath();
+  paleo::area_model::registerProject(project, m_imports->importService());
+  AreaRules::setProjectDir(project, paleo::area_model::mappingBoundaries(project));
+  emit projectHorizonsChanged();
+  return paleo::VoidResult::ok({});
+}
 void ProjectSetupWorkflow::importCatalogSources(const ProjectSetupSources &sources,
     const ProjectSetupPreview &preview, quint64 session)
 {
@@ -342,6 +363,45 @@ void ProjectSetupWorkflow::importCatalogSources(const ProjectSetupSources &sourc
           registerModelWells(m_imports, &registryError) && service && service->catalog() &&
           registerAreaSources(*service->catalog(), &registryError);
       const bool saved = registered && paleo::area_model::recoverModelPublication(*service->catalog(),&registryError) && m_project->writeProject();
+      if (service && service->catalog() && service->catalog()->isOpen()) {
+        paleo::imports::ImportLedger ledger;
+        ledger.load(service->catalog());
+        paleo::imports::LedgerBatch batch;
+        const QDateTime now = QDateTime::currentDateTime();
+        batch.id = QStringLiteral("area-%1").arg(now.toMSecsSinceEpoch());
+        batch.dir = !sources.root.isEmpty() ? sources.root : project;
+        batch.startedAt = now;
+        batch.finishedAt = now;
+        if (!preview.paths.isEmpty()) {
+          for (int i = 0; i < preview.paths.size(); ++i) {
+            const QString &p = preview.paths.at(i);
+            const QString prob = preview.sourceProblems.value(p);
+            paleo::imports::LedgerRow lr;
+            lr.path = p;
+            lr.type = preview.types.value(p);
+            lr.entity = preview.wellTargets.value(p);
+            lr.outcome = prob.isEmpty() ? QStringLiteral("imported") : QStringLiteral("failed");
+            lr.message = prob;
+            if (prob.isEmpty()) ++batch.imported; else ++batch.failed;
+            batch.rows.append(lr);
+          }
+        } else {
+          auto *cat = service->catalog();
+          for (const auto &asset : cat->assets()) {
+            const auto versions = cat->versionsForAsset(asset.id);
+            paleo::imports::LedgerRow lr;
+            lr.path = versions.isEmpty() ? asset.displayName : versions.first().path;
+            lr.type = asset.type;
+            lr.entity = asset.displayName;
+            lr.outcome = QStringLiteral("imported");
+            ++batch.imported;
+            batch.rows.append(lr);
+          }
+        }
+        QString ledgerErr;
+        if (!ledger.record(batch, &ledgerErr) && registryError.isEmpty())
+          registryError = ledgerErr;
+      }
       QString summary = tr("工程资料索引已根据工区数据模型更新，未重复读取原始文件。") + scanSummary;
       if (!registryError.isEmpty()) summary += '\n' + registryError;
       if (!saved) summary += '\n' + m_project->lastErrors().join('\n');

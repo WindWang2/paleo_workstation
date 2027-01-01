@@ -13,8 +13,10 @@
 #include "docking/shellwidgetregistry.h"
 #include "notifications/errorhistorypanel.h"
 #include "notifications/notificationcenter.h"
+#include "workspacedockdocuments.h"
 #include "../services/errorhub.h"
 
+#include <QFrame>
 #include <QStatusBar>
 #include <QTabWidget>
 #include <QToolButton>
@@ -27,14 +29,23 @@
 // 行为影响（记 ledger/PR body）。
 void PaleoMainWindow::wireErrorHubStatus()
 {
-  // 错误历史状态栏胶囊按钮
+  auto *errorSep = new QFrame(this);
+  errorSep->setObjectName(QStringLiteral("statusErrorSeparator"));
+  errorSep->setProperty("statusSeparator", true);
+  errorSep->setFixedSize(1, 12);
+  errorSep->setVisible(false);
+  statusBar()->addPermanentWidget(errorSep);
+
+  // 错误历史状态栏诊断入口（统一单色矢量警告图标 + 语义色）
   m_impl->m_statusErrorBtn = new QToolButton(this);
   m_impl->m_statusErrorBtn->setObjectName(QStringLiteral("statusErrorHistoryButton"));
-  // R6 #860：QGIS 主题图标缺失时（打包/路径差异）回退到内置警告图标，避免只剩一个孤立数字。
-  QIcon errorIcon = PaleoIcons::qgisTheme(QStringLiteral("mActionHistory.svg"));
-  if (errorIcon.isNull() || errorIcon.pixmap(16, 16).isNull())
+  QIcon errorIcon = PaleoIcons::shellIcon(QStringLiteral("misc/warning"), 14);
+  if (errorIcon.isNull() || errorIcon.pixmap(14, 14).isNull())
     errorIcon = style()->standardIcon(QStyle::SP_MessageBoxWarning);
   m_impl->m_statusErrorBtn->setIcon(errorIcon);
+  m_impl->m_statusErrorBtn->setIconSize(QSize(14, 14));
+  m_impl->m_statusErrorBtn->setFixedHeight(20);
+  m_impl->m_statusErrorBtn->setProperty("statusTone", QStringLiteral("warning"));
   m_impl->m_statusErrorBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   m_impl->m_statusErrorBtn->setAutoRaise(true);
   m_impl->m_statusErrorBtn->setCursor(Qt::PointingHandCursor);
@@ -45,13 +56,15 @@ void PaleoMainWindow::wireErrorHubStatus()
   // 方向76：徽标与错误历史同源，订阅全局 ErrorHub。未装配时 global()
   // 为空，徽标保持隐藏。计数是环形历史条数。
   if (ErrorHub *hub = ErrorHub::global()) {
-    const auto syncErrorStatus = [this, hub] {
+    const auto syncErrorStatus = [this, hub, errorSep] {
       if (!m_impl->m_statusErrorBtn)
         return;
       const int count = hub->size();
       if (count <= 0) {
+        errorSep->setVisible(false);
         m_impl->m_statusErrorBtn->setVisible(false);
       } else {
+        errorSep->setVisible(true);
         m_impl->m_statusErrorBtn->setVisible(true);
         // R6 #860：带文字说明，不再只显示无标识的数字。
         m_impl->m_statusErrorBtn->setText(tr("%1 条错误/警告").arg(count));
@@ -89,6 +102,8 @@ void PaleoMainWindow::attachErrorHub(ErrorHub *hub)
   m_impl->m_errorHistoryPanelDock->setWidget(panel);
   addDockWidget(Qt::BottomDockWidgetArea, m_impl->m_errorHistoryPanelDock);
   m_impl->m_errorHistoryPanelDock->hide(); // 按需唤出（布局与面板菜单 / showErrorHistory）
+  if (m_impl->m_workspaceDocuments)
+    m_impl->m_workspaceDocuments->registerDockDocument(m_impl->m_errorHistoryPanelDock);
 }
 
 void PaleoMainWindow::showErrorHistory()
@@ -105,6 +120,10 @@ void PaleoMainWindow::showErrorHistory()
   }
   if (!m_impl->m_errorHistoryPanelDock)
     return;
+  if (m_impl->m_workspaceDocuments && m_impl->m_workspaceDocuments->isNativeDockMode()) {
+    WorkspaceDockDocuments::open(this, m_impl->m_errorHistoryPanelDock);
+    return;
+  }
   m_impl->m_errorHistoryPanelDock->show();
   m_impl->m_errorHistoryPanelDock->raise();
   m_impl->m_errorHistoryPanelDock->activateWindow();

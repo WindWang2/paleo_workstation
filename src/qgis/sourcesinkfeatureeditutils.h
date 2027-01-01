@@ -10,6 +10,7 @@
 #include <qgsfields.h>
 
 class QgsGeometry;
+class QgsMapLayer;
 class QgsVectorLayer;
 
 namespace SourceSink
@@ -31,5 +32,11 @@ LayerEditSnapshot captureLayerEditSnapshot(QgsVectorLayer *layer);
 
 // 整体回滚当前 edit buffer，再按提交前快照重建：缺失字段先补回，要素属性按字段名对齐。
 bool restoreLayerEditSnapshot(QgsVectorLayer *layer, const LayerEditSnapshot &snapshot);
+
+bool isSourceSinkLayerImpl(const QgsMapLayer *layer);
+bool isSourceLayerImpl(const QgsMapLayer *layer);
+bool isSinkLayerImpl(const QgsMapLayer *layer);
+void applySourceArrowStyleImpl(QgsVectorLayer *layer);
+void applySinkPolygonStyleImpl(QgsVectorLayer *layer);
 
 } // namespace SourceSink

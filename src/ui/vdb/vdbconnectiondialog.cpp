@@ -1,5 +1,6 @@
 // 层：视图
 #include "vdbconnectiondialog.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 #include "vdberrortext.h"
 #include "vdbwidgets.h"
@@ -23,36 +24,27 @@
 
 namespace {
 void messageStyle(QLabel *label) {
-  PaleoTheme::applyThemedStyleSheet(label, [label] {
-    const auto &tokens = PaleoTheme::tokens();
-    const QColor color = label->property("vdbMessageKind").toInt() == 2 ? tokens.successText : tokens.errorText;
-    return PaleoTheme::metricStyleSheet(QStringLiteral("QLabel { color: %1; }"))
-        .arg(color.name().toUpper());
-  });
+  PaleoTheme::styleTextRole(
+      label, label->property("vdbMessageKind").toInt() == 2
+                 ? PaleoTheme::TextRole::Success
+                 : PaleoTheme::TextRole::Error);
 }
 }
 
 VdbConnectionDialog::VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings &settings, QWidget *parent)
-    : QDialog(parent) {
+    : PaleoDialog(parent) {
   setObjectName(QStringLiteral("vdbConnectionDialog"));
-  setWindowTitle(tr("VDB 数据交换连接"));
+  setHeaderTitle(tr("VDB 数据交换连接"));
+  setSubtitle(tr("平台地址和本机代理只用于当前工作站；凭据由数智 CEC 管理，不保存在这里。"
+                 "默认软件标识：%1（%2 %3）。")
+                  .arg(QString::fromUtf8(paleo::vdb::kDefaultSoftwareDisplayName),
+                       QString::fromLatin1(paleo::vdb::kDefaultSoftware),
+                       QString::fromLatin1(paleo::vdb::kDefaultSoftwareVersion)));
+  setModeBadge(tr("未测试"), NoticeKind::Neutral);
   setProperty("vdbMaxDownloadBytes", settings.maxDownloadBytes);
-  paleo::ui::resizeWithinScreen(this, 620, 460);
-  auto *layout = new QVBoxLayout(this);
+  setPreferredSize(620, 460);
+  auto *layout = contentLayout();
   const auto &tokens = PaleoTheme::tokens();
-  layout->setContentsMargins(tokens.spacingMd, tokens.spacingMd, tokens.spacingMd, tokens.spacingMd);
-  layout->setSpacing(tokens.spacingSm);
-
-  auto *hint = new QLabel(
-      tr("平台地址和本机代理只用于当前工作站；凭据由数智 CEC 管理，不保存在这里。"
-         "默认软件标识：%1（%2 %3）。")
-          .arg(QString::fromUtf8(paleo::vdb::kDefaultSoftwareDisplayName),
-               QString::fromLatin1(paleo::vdb::kDefaultSoftware),
-               QString::fromLatin1(paleo::vdb::kDefaultSoftwareVersion)),
-      this);
-  hint->setWordWrap(true);
-  PaleoTheme::styleMutedCaption(hint);
-  layout->addWidget(hint);
 
   m_environment = new QComboBox(this);
   m_environment->setObjectName(QStringLiteral("vdbEnvironment"));
@@ -80,7 +72,7 @@ VdbConnectionDialog::VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings
   }
 
   auto *form = new QFormLayout;
-  form->setSpacing(tokens.spacingSm);
+  paleo::ui::configureFormLayout(form);
   form->addRow(tr("环境"), m_environment);
   const auto line = [this, form](const QString &label, const char *name, const QString &value) {
     auto *edit = new QLineEdit(value, this);
@@ -139,30 +131,22 @@ VdbConnectionDialog::VdbConnectionDialog(const paleo::vdb::VdbConnectionSettings
   m_error->setWordWrap(true);
   layout->addWidget(m_error);
 
-  auto *buttons = new QHBoxLayout;
-  buttons->setSpacing(tokens.spacingSm);
   m_verify = new QPushButton(tr("验证"), this);
   m_verify->setObjectName(QStringLiteral("vdbVerifyButton"));
   m_verify->setAutoDefault(false);
   m_verify->setDefault(false);
-  m_save = new QPushButton(tr("保存"), this);
-  m_save->setObjectName(QStringLiteral("vdbSaveButton"));
-  paleo::vdb::vdbMarkPrimaryButton(m_save);
-  auto *cancel = new QPushButton(tr("取消"), this);
+  paleo::ui::compactButton(m_verify);
+  addFooterWidget(m_verify);
+  auto *cancel = setRejectButton(tr("取消"));
   cancel->setObjectName(QStringLiteral("vdbCancelButton"));
-  cancel->setAutoDefault(false);
-  cancel->setDefault(false);
-  buttons->addStretch(1);
-  buttons->addWidget(m_verify);
-  buttons->addWidget(m_save);
-  buttons->addWidget(cancel);
-  layout->addLayout(buttons);
+  m_save = setAcceptButton(tr("保存"));
+  m_save->setObjectName(QStringLiteral("vdbSaveButton"));
+  disconnect(m_save, &QPushButton::clicked, this, &QDialog::accept);
 
   connect(m_environment, &QComboBox::currentIndexChanged, this, &VdbConnectionDialog::applyPreset);
   connect(m_baseUrl, &QLineEdit::textChanged, this, &VdbConnectionDialog::syncTlsFieldsState);
   connect(m_verify, &QPushButton::clicked, this, [this] { emit applyRequested(false); });
   connect(m_save, &QPushButton::clicked, this, [this] { emit applyRequested(true); });
-  connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
   const auto clearMessage = [this] {
     m_error->clear();
     m_error->setProperty("vdbMessageKind", 0);
@@ -286,12 +270,14 @@ void VdbConnectionDialog::showError(const QString &error) {
   m_error->setText(error);
   m_error->setProperty("vdbMessageKind", 1);
   messageStyle(m_error);
+  setModeBadge(tr("错误"), NoticeKind::Error);
 }
 
 void VdbConnectionDialog::showVerified(const QString &summary) {
   m_error->setText(summary);
   m_error->setProperty("vdbMessageKind", 2);
   messageStyle(m_error);
+  setModeBadge(tr("已连接"), NoticeKind::Success);
 }
 
 void VdbConnectionDialog::reject() {

@@ -13,11 +13,9 @@
 
 class QLabel;
 class QMenu;
+class QSplitter;
 class QStackedWidget;
 class QTabWidget;
-class QMainWindow;
-class QDockWidget;
-class PaleoDockManager;
 class QToolBar;
 class QAction;
 class QActionGroup;
@@ -112,6 +110,8 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewMapPage : public QWidget
     void addToolBarAction( QAction *action );
     void addToolBarSeparator();
     void addToolBarWidget( class QWidget *widget );
+    // 分支说明文字（如层位预览的尺寸/值域摘要）并入底部状态条，不再独占画布上方一整行。
+    void adoptStatusCaption( QLabel *caption );
 
   signals:
     // 剖面线拖出（D5.1）：分支采样后 profilePanel()->addProfile(...)。
@@ -128,6 +128,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewMapPage : public QWidget
     void discardStaleSnapshot();
     void onRenderStarted();
     void buildToolBar();
+    void setupWorkspaceSplitters();
     void bindSideDockToggle();
     void setupLiveStylingTab();
     void buildStatusBar();
@@ -154,10 +155,10 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewMapPage : public QWidget
     PreviewProfilePanel *m_profile = nullptr;
     PreviewIdentifyCore *m_identifyCore = nullptr;
 
-    QMainWindow *m_dockWorkspace = nullptr;
-    PaleoDockManager *m_dockManager = nullptr;
-    QDockWidget *m_sideDock = nullptr;
-    QDockWidget *m_analysisDock = nullptr;
+    QSplitter *m_verticalSplitter = nullptr;
+    QSplitter *m_mainSplitter = nullptr;
+    QWidget *m_sidePanel = nullptr;
+    QWidget *m_analysisPanel = nullptr;
     QAction *m_layersAction = nullptr;
     QToolBar *m_toolBar = nullptr;
     QWidget *m_toolBarRow = nullptr;    // 工具条 + 扩展按钮条并排容器

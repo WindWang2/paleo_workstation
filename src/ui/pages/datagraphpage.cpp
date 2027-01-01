@@ -14,6 +14,7 @@
 #include <QDir>
 #include "../paleofiledialog.h"
 #include <QFileInfo>
+#include <QSettings>
 #include <QGraphicsObject>
 #include <QGraphicsScene>
 #include <QGraphicsSceneMouseEvent>
@@ -73,6 +74,10 @@ void syncDataGraphExport(QToolButton *button, bool busy, bool hasNodes)
   button->setToolTip(tip);
   button->setAccessibleName(tip);
 }
+void rememberDataGraphMode(QComboBox *combo) {
+  QSettings s;
+  s.setValue(QStringLiteral("datagraph/lastMode"), combo->currentData().toInt());
+}
 } // namespace
 
 DataGraphPage::DataGraphPage(QWidget *parent)
@@ -81,13 +86,13 @@ DataGraphPage::DataGraphPage(QWidget *parent)
   setAccessibleName(tr("资料关联与成果血缘图谱"));
   const auto &t = PaleoTheme::tokens();
   auto *layout = new QVBoxLayout(this);
-  layout->setContentsMargins(t.spacingSm, t.spacingSm, t.spacingSm,
-                             t.spacingSm);
+  layout->setContentsMargins(t.spacingXs, t.spacingXs, t.spacingXs, t.spacingXs);
+  layout->setSpacing(t.spacingXs);
   auto *bar = new QWidget(this);
   bar->setObjectName(QStringLiteral("dataGraphToolBar"));
   PaleoTheme::applyThemedStyleSheet(bar, [] { return PaleoTheme::graphSurfaceStyleSheet(); });
   auto *barLayout = new QHBoxLayout(bar);
-  barLayout->setContentsMargins(t.spacingXs, t.spacingXs, t.spacingXs, t.spacingXs);
+  barLayout->setContentsMargins(t.spacingXs, t.spacingXs / 2, t.spacingXs, t.spacingXs / 2);
   barLayout->setSpacing(t.spacingXs);
   const auto iconButton = [bar](const char *name, const char *,
                                 const QString &tip) {
@@ -131,8 +136,8 @@ DataGraphPage::DataGraphPage(QWidget *parent)
   m_search->setPlaceholderText(tr("搜索实体、文件或井名"));
   m_search->setToolTip(tr("搜索文件、路径或资料名称"));
   m_search->setClearButtonEnabled(true);
-  m_search->setMinimumWidth(180);
-  m_search->setMaximumWidth(360);
+  m_search->setMinimumWidth(160);
+  m_search->setMaximumWidth(280);
   m_search->addAction(PaleoTheme::graphIcon(QStringLiteral("dataGraphSearch")),
                       QLineEdit::LeadingPosition);
   m_back = iconButton("dataGraphBack", "mActionUndo.svg", tr("返回上一图谱"));
@@ -224,8 +229,7 @@ DataGraphPage::DataGraphPage(QWidget *parent)
   if (!m_workflow)
     m_status->setText(tr("资料图谱编排未注入"));
   for (auto *combo : {m_mode, m_category, m_stage})
-    connect(combo, &QComboBox::currentIndexChanged, this,
-            [this] { request(); });
+    connect(combo, &QComboBox::currentIndexChanged, this, [this, combo] { if (combo == m_mode) rememberDataGraphMode(m_mode); request(); });
   connect(m_search, &QLineEdit::textChanged, this, [this] { request(); });
   connect(m_depth, &QSpinBox::valueChanged, this, [this] { request(); });
   connect(m_history, &QToolButton::toggled, this, [this] { request(); });
@@ -294,12 +298,17 @@ void DataGraphPage::setWorkflow(DataGraphWorkflow *workflow)
           [this](const QString &path, const QString &error) {
             m_status->setText(error.isEmpty() ? tr("图谱已导出：%1").arg(path)
                                               : tr("图谱导出：%1").arg(error));
+            m_status->setVisible(true);
           });
   connect(m_workflow, &DataGraphWorkflow::statusChanged, this,
           [this](const QString &s, bool busy) {
-            m_status->setText(!busy && !m_graphMessage.isEmpty()
-                                  ? s + QStringLiteral(" · ") + m_graphMessage
-                                  : s);
+            const QString msg = !busy && !m_graphMessage.isEmpty()
+                                    ? s + QStringLiteral(" · ") + m_graphMessage
+                                    : s;
+            m_status->setText(msg);
+            m_status->setVisible(busy || m_graph.nodes.isEmpty());
+            if (!busy && !msg.isEmpty() && m_summary)
+              m_summary->setToolTip(msg);
             m_busy = busy;
             m_cancel->setEnabled(busy); m_cancel->setVisible(busy);
             m_view->setEnabled(!busy);
@@ -392,16 +401,27 @@ void DataGraphPage::openRelations(const QString &asset, const QString &version,
 void DataGraphPage::openFocused(const QString &asset, const QString &version,
                                 const QString &entity, Mode mode) {
   m_selected = {};
+  const bool bareReopen = asset.isEmpty() && version.isEmpty() && entity.isEmpty();
   m_focus = !version.isEmpty()  ? versionKey(version)
             : !asset.isEmpty()  ? assetKey(asset)
             : !entity.isEmpty() ? entityKey(entity)
                                 : m_focus;
+  Mode effectiveMode = mode;
+  if (bareReopen) {
+    QSettings s;
+    const int saved = s.value(QStringLiteral("datagraph/lastMode"), int(Mode::Knowledge)).toInt();
+    effectiveMode = (saved >= int(Mode::Knowledge) && saved <= int(Mode::Impact))
+                        ? Mode(saved)
+                        : Mode::Knowledge;
+    if (m_focus.isEmpty() && (effectiveMode == Mode::Relations || effectiveMode == Mode::Lineage || effectiveMode == Mode::Impact))
+      effectiveMode = Mode::Knowledge;
+  }
   QSignalBlocker a(m_category), b(m_stage), c(m_search), d(m_mode);
   m_category->setCurrentIndex(0);
   m_stage->setCurrentIndex(0);
   m_search->clear();
-  m_mode->setCurrentIndex(
-      m_focus.isEmpty() ? 0 : qMax(0, m_mode->findData(int(mode))));
+  const int targetIdx = m_mode->findData(int(effectiveMode));
+  m_mode->setCurrentIndex(targetIdx >= 0 ? targetIdx : 0);
   // 一次入口只发一次查询：返回栈只记录用户真正到过的图谱状态。
   request();
 }
@@ -554,8 +574,11 @@ void DataGraphPage::render(const Graph &graph) {
   m_summary->setText(tr("实体 %1　文件 %2　关系 %3").arg(graph.totalEntities).arg(graph.totalAssets).arg(graph.edges.size()));
   syncDataGraphExport(m_export, m_busy, !graph.nodes.isEmpty());
   updateGraphPanels();
-  if (!graph.message.isEmpty())
+  if (!graph.message.isEmpty()) {
     m_status->setText(graph.message);
+    m_summary->setToolTip(m_summary->toolTip() + QStringLiteral("\n") + graph.message);
+  }
+  m_status->setVisible(m_busy || graph.nodes.isEmpty());
 }
 void DataGraphPage::rebuildGraphEdges() {
   for (auto *e : m_edges)

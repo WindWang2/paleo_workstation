@@ -257,16 +257,25 @@ void PaleoTask::applyProgress(qint64 done, qint64 total)
   m_bytesTotal = total;
 
   const qint64 now = m_clock.elapsed();
-  m_etaSamples.emplace_back(now, done);
+  if (!m_etaSamples.empty() && done < m_etaSamples.back().second) {
+    m_etaSamples.clear();
+    m_rateBytesPerSec = 0.0;
+  }
+  if (m_etaSamples.empty() || done != m_etaSamples.back().second) {
+    m_etaSamples.emplace_back(now, done);
+  }
   while (m_etaSamples.size() > 2 &&
-         now - m_etaSamples.front().first > kEtaWindowMs)
+         now - m_etaSamples.front().first > 60000)
     m_etaSamples.pop_front();
   if (m_etaSamples.size() >= 2)
   {
     const auto &front = m_etaSamples.front();
     const double secs = (now - front.first) / 1000.0;
-    m_rateBytesPerSec =
-        secs > 0.0 ? (done - front.second) / secs : m_rateBytesPerSec;
+    const qint64 delta = done - front.second;
+    if (secs > 0.0 && delta > 0)
+      m_rateBytesPerSec = delta / secs;
+  } else if (done > 0 && now > 1000) {
+    m_rateBytesPerSec = done / (now / 1000.0);
   }
   emit changed();
 }

@@ -16,6 +16,8 @@ namespace PaleoTheme
 {
   // Geological horizon symbols, stable across sections and UI themes (DESIGN.md).
   PALEO_UI_KIT_EXPORT QColor sectionHorizonColor(const QString &name);
+  // 工区看板图表/图标徽章 8 色数据可视化调色板（唯一 token 出口）。
+  PALEO_UI_KIT_EXPORT QColor dashboardSeriesColor(int index);
   // Stratigraphy cycle polarity symbols, aligned with Web WorkspaceCycleGlyph (DESIGN.md).
   PALEO_UI_KIT_EXPORT QColor cyclePolarityColor(int direction);
   PALEO_UI_KIT_EXPORT QColor cycleStrokeColor(bool selected);

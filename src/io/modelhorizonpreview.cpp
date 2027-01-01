@@ -21,12 +21,14 @@ paleo::area_model::Read readModelHorizonPreview(const QString &source, BinnedHor
   if(matches.size()!=1)return fail(QStringLiteral("层位来源必须对应唯一模型层位"));
   const auto &entry=matches.front();
   if(entry.count>2000000)return fail(QStringLiteral("层位预览超过 200 万点预算"));
-  std::vector<paleo::data::SeismicHorizonPoint> points;
+  constexpr int kChunkSize=100000;
   double timeScale=1.;
-  for(long long offset=0;offset<entry.count;offset+=100000){
+  double xmin=std::numeric_limits<double>::max(),xmax=-xmin,ymin=xmin,ymax=-xmin;
+  // Pass 1: stream chunks to compute planar bounds without retaining all points in RAM.
+  for(long long offset=0;offset<entry.count;offset+=kChunkSize){
     if(cancelled&&cancelled())return fail(QStringLiteral("已取消"));
     paleo::data::SeismicHorizon horizon;
-    if(!service.readHorizon(entry.id,offset,100000,horizon,detail))return fail(QString::fromUtf8(detail));
+    if(!service.readHorizon(entry.id,offset,kChunkSize,horizon,detail))return fail(QString::fromUtf8(detail));
     if(offset==0){
       grid.coordinateSystem=QString::fromUtf8(horizon.coordinateSystem);
       if(grid.coordinateSystem.isEmpty()){
@@ -35,16 +37,15 @@ paleo::area_model::Read readModelHorizonPreview(const QString &source, BinnedHor
         grid.coordinateSystem=QString::fromUtf8(coordinates.coordinateSystem);
       }
       if(grid.coordinateSystem.isEmpty())return fail(QStringLiteral("层位缺少平面坐标系"));
-      if((horizon.timeUnit!="ms"&&horizon.timeUnit!="s")||
-         (horizon.timeType!="TWT"&&horizon.timeType!="OWT"))
+      const std::string timeUnit=horizon.timeUnit.empty()?std::string("ms"):horizon.timeUnit;
+      const std::string timeType=horizon.timeType.empty()?std::string("TWT"):horizon.timeType;
+      if((timeUnit!="ms"&&timeUnit!="s")||(timeType!="TWT"&&timeType!="OWT"))
         return fail(QStringLiteral("层位时间单位或单/双程类型不受支持"));
-      timeScale=(horizon.timeUnit=="s"?1000.:1.)*(horizon.timeType=="OWT"?2.:1.);
+      timeScale=(timeUnit=="s"?1000.:1.)*(timeType=="OWT"?2.:1.);
     }
-    points.insert(points.end(),horizon.points.begin(),horizon.points.end());
-  }
-  double xmin=std::numeric_limits<double>::max(),xmax=-xmin,ymin=xmin,ymax=-xmin;
-  for(const auto &p:points)if(std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.zTime)){
-    xmin=std::min(xmin,p.x);xmax=std::max(xmax,p.x);ymin=std::min(ymin,p.y);ymax=std::max(ymax,p.y);
+    for(const auto &p:horizon.points)if(std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.zTime)){
+      xmin=std::min(xmin,p.x);xmax=std::max(xmax,p.x);ymin=std::min(ymin,p.y);ymax=std::max(ymax,p.y);
+    }
   }
   if(xmin>xmax||ymin>ymax)return fail(QStringLiteral("层位没有有效平面位置和时间值"));
   const double span=std::max({xmax-xmin,ymax-ymin,1.});
@@ -53,11 +54,17 @@ paleo::area_model::Read readModelHorizonPreview(const QString &source, BinnedHor
   grid.rows=std::max(1,int(std::ceil((ymax-ymin)/grid.dy))+1);
   const int n=grid.rows*grid.cols;QVector<double> sums(n,0.);QVector<int> counts(n,0);
   grid.z.fill(-9999.f,n);grid.zMin=std::numeric_limits<double>::max();grid.zMax=-grid.zMin;
-  for(const auto &p:points){
-    if(!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(p.zTime)){++grid.rejected;continue;}
-    const int col=std::clamp(int(std::lround((p.x-xmin)/grid.dx)),0,grid.cols-1);
-    const int row=std::clamp(int(std::lround((ymax-p.y)/grid.dy)),0,grid.rows-1),i=row*grid.cols+col;
-    sums[i]+=p.zTime*timeScale;if(counts[i]++)++grid.collisions;
+  // Pass 2: stream chunks directly into the binned grid accumulator.
+  for(long long offset=0;offset<entry.count;offset+=kChunkSize){
+    if(cancelled&&cancelled())return fail(QStringLiteral("已取消"));
+    paleo::data::SeismicHorizon horizon;
+    if(!service.readHorizon(entry.id,offset,kChunkSize,horizon,detail))return fail(QString::fromUtf8(detail));
+    for(const auto &p:horizon.points){
+      if(!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(p.zTime)){++grid.rejected;continue;}
+      const int col=std::clamp(int(std::lround((p.x-xmin)/grid.dx)),0,grid.cols-1);
+      const int row=std::clamp(int(std::lround((ymax-p.y)/grid.dy)),0,grid.rows-1),i=row*grid.cols+col;
+      sums[i]+=p.zTime*timeScale;if(counts[i]++)++grid.collisions;
+    }
   }
   for(int i=0;i<n;++i)if(counts[i]){
     grid.z[i]=float(sums[i]/counts[i]);++grid.filledCells;

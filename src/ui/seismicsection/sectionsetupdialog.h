@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
-#include <QDialog>
+#include "ui/paleodialog.h"
 #include <QStringList>
 #include <QVariantList>
 class QListWidget;
@@ -10,7 +10,7 @@ class QDoubleSpinBox;
 class QLabel;
 class QTableWidget;
 class QLineEdit;
-class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionSetupDialog : public QDialog {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionSetupDialog : public PaleoDialog {
   Q_OBJECT
 public:
   explicit SectionSetupDialog(QWidget *parent = nullptr);

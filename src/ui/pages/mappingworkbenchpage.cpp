@@ -14,6 +14,7 @@
 #include "wellreadinesspanel.h"
 #include "../../qgis/collapsiblegroup.h"
 #include "pageshared.h"
+#include "../common/layouthelpers.h"
 #include "ui/paleotheme.h"
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -127,9 +128,8 @@ MappingWorkbenchPage::MappingWorkbenchPage(const QString &mode,
     layout->addWidget(m_inputs, 1);
     connect(m_kind, &QComboBox::currentIndexChanged, this,
             [this] { refreshInputs(); });
-    auto *all = new QPushButton(body);
-    all->setObjectName("workbenchSelectInputs");
-    layout->addWidget(all);
+    auto *all = new QPushButton(body); all->setObjectName("workbenchSelectInputs");
+    layout->addLayout(paleo::ui::makeCompactActionRow({all}));
     connect(all, &QPushButton::clicked, this, [this] {
       const bool clear = !checkedInputs().isEmpty() &&
           (m_kind->currentData() != "wells" ||

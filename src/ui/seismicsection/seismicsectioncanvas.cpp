@@ -7,6 +7,7 @@
 #include "domain/seismic/sectionaxis.h"
 #include "ui/seismicsection/seismicsectioncanvas_internal.h"
 #include "ui/paleoicons.h"
+#include "ui/common/layouthelpers.h"
 #include "ui/paleotheme.h"
 
 #include <QHBoxLayout>
@@ -55,6 +56,7 @@ void SeismicSectionCanvas::initCornerAnnotationBar() {
         btn->setText(text);
         btn->setToolTip(tip);
         btn->setCheckable(true);
+        paleo::ui::compactButton(btn);
         btn->setAutoRaise(false);
         PaleoTheme::styleCompactBorderedButton(btn, false, false);
         lay->addWidget(btn);

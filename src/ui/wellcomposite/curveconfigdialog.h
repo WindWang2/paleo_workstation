@@ -2,7 +2,7 @@
 #pragma once
 #include "domain/paleoexport.h"
 
-#include <QDialog>
+#include "ui/paleodialog.h"
 #include <QTreeWidget>
 #include <QPushButton>
 #include <QLabel>
@@ -39,7 +39,7 @@ using TrackConfigItem = WellTrackConfigItem;
 // 5. 支持单个曲线从多曲线道拆出为独立道；
 // 6. 支持井道重命名与显示隐藏；
 // 7. 支持一键恢复标准地质组合（岩性/三孔隙/电阻率，辅助默认隐藏）。
-class PALEO_DOMAIN_UI_WELLS_EXPORT CurveConfigDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT CurveConfigDialog : public PaleoDialog
 {
   Q_OBJECT
 

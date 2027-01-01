@@ -7,7 +7,6 @@
 
 #include <QBrush>
 #include <QComboBox>
-#include <QDialogButtonBox>
 #include <QHeaderView>
 #include <QLabel>
 #include <QPushButton>
@@ -32,15 +31,16 @@ QString WellTopsMergeDialog::valueText(const WellTopRecord &r)
 
 WellTopsMergeDialog::WellTopsMergeDialog(const QVector<WellTopsEdit::MergeRow> &rows,
                                          QWidget *parent)
-  : QDialog(parent)
+  : PaleoDialog(parent)
   , m_rows(rows)
 {
   setObjectName(QStringLiteral("wellTopsMergeDialog"));
-  setWindowTitle(tr("合并再导入分层"));
+  setHeaderTitle(tr("合并再导入分层"));
+  setModeBadge(tr("批量"), NoticeKind::Warning);
   setModal(true);
-  paleo::ui::resizeWithinScreen(this, 900, 480);  // #854
+  setPreferredSize(900, 480);  // #854
 
-  auto *root = new QVBoxLayout(this);
+  auto *root = contentLayout();
   auto *intro = new QLabel(
       tr("同层名任一字段不同 = 冲突（默认保留旧值）；仅新文件有的层位默认新增。"
          "逐行取舍后确认——结果先进入编辑表，保存才落库。"),
@@ -131,14 +131,10 @@ WellTopsMergeDialog::WellTopsMergeDialog(const QVector<WellTopsEdit::MergeRow> &
   m_summary = new QLabel(this);
   m_summary->setObjectName(QStringLiteral("topsMergeSummary"));
   PaleoTheme::styleMutedCaption(m_summary);
-  root->addWidget(m_summary);
+  addFooterLeadingWidget(m_summary);
 
-  auto *buttons =
-      new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-  buttons->button(QDialogButtonBox::Ok)->setText(tr("并入编辑表"));
-  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  root->addWidget(buttons);
+  setAcceptButton(tr("并入编辑表"));
+  setRejectButton(tr("取消"));
 
   rebuildSummary();
 }

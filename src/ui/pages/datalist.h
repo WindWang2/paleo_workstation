@@ -103,6 +103,15 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
       bool active = false;
     };
     void setOpenViewsProvider(std::function<QVector<OpenViewTarget>()> provider);
+    // #989 信号所有权：壳层路由请求经所有者 notify 入口转发，外部不伪发信号。
+    void notifySeismicSectionLocateRequested(const QString &sectionId)
+    { emit seismicSectionLocateRequested(sectionId); }
+    void notifySeismicSectionToggleMapVisibleRequested(const QString &sectionId, bool visible)
+    { emit seismicSectionToggleMapVisibleRequested(sectionId, visible); }
+    void notifyModelWellChartRequested(qlonglong modelWellId, const QString &wellName)
+    { emit modelWellChartRequested(modelWellId, wellName); }
+    void notifySeismicLineActivated(const QString &assetId, const QString &mode)
+    { emit seismicLineActivated(assetId, mode); }
     QMenu *buildContextMenuForTreeItem(QTreeWidgetItem *item, QWidget *parent = nullptr);
     struct WellSectionNavEntry
     {
@@ -434,6 +443,12 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
   private:
     void appendSeismicSectionsNavBranch(NavNodeSpec &seismicRoot) const;
     void appendWellSectionsNavBranch(NavNodeSpec &wellRoot) const;
+    QString effectiveAssetType(const CatalogAsset &asset) const;
+    void appendWellLinkedAssetsNav(NavNodeSpec &wellItem, DataCatalog *cat,
+                                   const QString &wellEntityId) const;
+    void appendWellUnlinkedCatalogBranches(NavNodeSpec &wellRoot, DataCatalog *cat) const;
+    int appendSeismicSupplementBranches(NavNodeSpec &seismicRoot, DataCatalog *cat) const;
+    void appendUncategorizedNavBranch(QVector<NavNodeSpec> &tops, DataCatalog *cat) const;
     void wireSeismicSectionTree();
     void updateDataTreeColumns(int viewportWidth);
     void applyDataTreeIndentation(int px, bool persist = true);

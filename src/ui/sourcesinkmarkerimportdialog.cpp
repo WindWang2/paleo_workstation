@@ -1,11 +1,11 @@
 // 层：视图
 #include "sourcesinkmarkerimportdialog.h"
 
+#include "common/layouthelpers.h"
 #include "paleotheme.h"
 
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -39,19 +39,17 @@ SourceSinkMarkerImportDialog::SourceSinkMarkerImportDialog(
     const QSet<QString> &alreadyLinkedKeys,
     const QString &activeUnitId,
     QWidget *parent )
-  : QDialog( parent )
+  : PaleoDialog( parent )
   , m_candidates( candidates )
   , m_alreadyLinkedKeys( alreadyLinkedKeys )
   , m_activeUnitId( activeUnitId.trimmed() )
 {
   setObjectName( QStringLiteral( "sourceSinkMarkerImportDialog" ) );
-  setWindowTitle( tr( "从地震标注点批量引入源" ) );
-  resize( 820, 480 );
+  setHeaderTitle( tr( "从地震标注点批量引入源" ) );
+  setModeBadge( tr( "批量" ), NoticeKind::Info );
 
   const auto &tok = PaleoTheme::tokens();
-  auto *root = new QVBoxLayout( this );
-  root->setContentsMargins( tok.spacingMd, tok.spacingMd, tok.spacingMd, tok.spacingMd );
-  root->setSpacing( tok.spacingSm );
+  auto *root = contentLayout();
 
   auto *filterBar = new QHBoxLayout();
   filterBar->setSpacing( tok.spacingSm );
@@ -96,16 +94,15 @@ SourceSinkMarkerImportDialog::SourceSinkMarkerImportDialog(
   m_tree->header()->setSectionResizeMode( 6, QHeaderView::ResizeToContents );
   root->addWidget( m_tree, 1 );
 
-  auto *actionBar = new QHBoxLayout();
-  actionBar->setSpacing( tok.spacingSm );
   m_selectAllBtn = new QPushButton( tr( "全选可见" ), this );
   m_selectAllBtn->setObjectName( QStringLiteral( "ssImportSelectAllBtn" ) );
+  paleo::ui::compactButton( m_selectAllBtn );
   m_clearAllBtn = new QPushButton( tr( "取消全选" ), this );
   m_clearAllBtn->setObjectName( QStringLiteral( "ssImportClearAllBtn" ) );
-  actionBar->addWidget( m_selectAllBtn );
-  actionBar->addWidget( m_clearAllBtn );
-  actionBar->addSpacing( tok.spacingMd );
-  actionBar->addWidget( new QLabel( tr( "默认方位角：" ), this ) );
+  paleo::ui::compactButton( m_clearAllBtn );
+  addFooterLeadingWidget( m_selectAllBtn );
+  addFooterLeadingWidget( m_clearAllBtn );
+  addFooterLeadingWidget( new QLabel( tr( "默认方位角：" ), this ) );
 
   m_azimuthSpin = new QDoubleSpinBox( this );
   m_azimuthSpin->setObjectName( QStringLiteral( "ssImportAzimuthSpin" ) );
@@ -114,14 +111,11 @@ SourceSinkMarkerImportDialog::SourceSinkMarkerImportDialog(
   m_azimuthSpin->setSingleStep( 5.0 );
   m_azimuthSpin->setSuffix( QStringLiteral( "°" ) );
   m_azimuthSpin->setValue( 0.0 );
-  actionBar->addWidget( m_azimuthSpin );
-  actionBar->addStretch( 1 );
+  addFooterLeadingWidget( m_azimuthSpin );
 
-  m_buttons = new QDialogButtonBox( QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this );
-  m_buttons->button( QDialogButtonBox::Ok )->setText( tr( "引入所选源点" ) );
-  m_buttons->button( QDialogButtonBox::Cancel )->setText( tr( "取消" ) );
-  actionBar->addWidget( m_buttons );
-  root->addLayout( actionBar );
+  setAcceptButton( tr( "引入所选源点" ) );
+  setRejectButton( tr( "取消" ) );
+  setPreferredSize( 820, 520 );
 
   populateSections();
   populateRows();
@@ -138,8 +132,6 @@ SourceSinkMarkerImportDialog::SourceSinkMarkerImportDialog(
            this, &SourceSinkMarkerImportDialog::updateButtonState );
   connect( m_selectAllBtn, &QPushButton::clicked, this, [this]() { setAllVisibleChecked( true ); } );
   connect( m_clearAllBtn, &QPushButton::clicked, this, [this]() { setAllVisibleChecked( false ); } );
-  connect( m_buttons, &QDialogButtonBox::accepted, this, &QDialog::accept );
-  connect( m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject );
 }
 
 void SourceSinkMarkerImportDialog::populateSections()
@@ -289,17 +281,15 @@ double SourceSinkMarkerImportDialog::defaultAzimuthDeg() const
 
 void SourceSinkMarkerImportDialog::updateButtonState()
 {
-  if ( !m_buttons )
-    return;
   int checkedCount = 0;
   for ( int i = 0; i < m_tree->topLevelItemCount(); ++i )
   {
     if ( m_tree->topLevelItem( i )->checkState( 0 ) == Qt::Checked )
       ++checkedCount;
   }
-  if ( QPushButton *ok = m_buttons->button( QDialogButtonBox::Ok ) )
+  setPrimaryEnabled( checkedCount > 0 );
+  if ( QPushButton *ok = acceptButton() )
   {
-    ok->setEnabled( checkedCount > 0 );
     ok->setText( checkedCount > 0 ? tr( "引入所选源点 (%1)" ).arg( checkedCount )
                                   : tr( "引入所选源点" ) );
   }

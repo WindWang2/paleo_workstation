@@ -13,23 +13,18 @@
 
 namespace paleo::vdb {
 
-VdbPreviewDialog::VdbPreviewDialog(QWidget *parent) : QDialog(parent) {
-  setWindowTitle(tr("本地文件预览"));
-  resize(780, 500);
+VdbPreviewDialog::VdbPreviewDialog(QWidget *parent) : PaleoDialog(parent) {
+  setHeaderTitle(tr("本地文件预览"));
+  setModeBadge(tr("只读参考"), NoticeKind::Neutral);
+  setPreferredSize(780, 500);
 
-  auto *root = new QVBoxLayout(this);
-  root->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd,
-                           PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd);
-  root->setSpacing(PaleoTheme::tokens().spacingSm);
+  auto *root = contentLayout();
 
   m_banner = new QLabel(this);
   m_banner->setObjectName(QStringLiteral("vdbPreviewFailureBanner"));
   m_banner->setWordWrap(true);
   m_banner->setVisible(false);
-  PaleoTheme::applyThemedStyleSheet(m_banner, [] {
-    const auto &t = PaleoTheme::tokens();
-    return QStringLiteral("QLabel { color: %1; font-weight: 600; }").arg(t.error.name().toUpper());
-  });
+  PaleoTheme::styleTextRole(m_banner, PaleoTheme::TextRole::Error);
   root->addWidget(m_banner);
 
   m_title = new QLabel(this);
@@ -50,14 +45,9 @@ VdbPreviewDialog::VdbPreviewDialog(QWidget *parent) : QDialog(parent) {
   splitter->setStretchFactor(1, 3);
   root->addWidget(splitter, 1);
 
-  auto *buttons = new QHBoxLayout;
-  buttons->setContentsMargins(0, 0, 0, 0);
-  auto *close = new QPushButton(tr("关闭"), this);
-  close->setAutoDefault(false);
-  close->setDefault(false);
-  buttons->addStretch(1);
-  buttons->addWidget(close);
-  root->addLayout(buttons);
+  setAcceptButton(QString());
+  auto *close = setRejectButton(tr("关闭"));
+  disconnect(close, &QPushButton::clicked, this, &QDialog::reject);
 
   connect(m_fileList, &QListWidget::currentRowChanged, this, &VdbPreviewDialog::showFileAt);
   connect(close, &QPushButton::clicked, this, &QDialog::accept);

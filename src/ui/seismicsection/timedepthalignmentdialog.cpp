@@ -1,9 +1,8 @@
 // 层：视图
 #include "timedepthalignmentdialog.h"
+#include "ui/common/layouthelpers.h"
 #include "ui/paleotheme_tokens.h"
-#include "ui/common/screenfit.h"
 #include <QComboBox>
-#include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -12,12 +11,17 @@
 #include <QStringList>
 #include <QVBoxLayout>
 
-TimeDepthAlignmentDialog::TimeDepthAlignmentDialog(const QVariantMap &options,QWidget *parent):QDialog(parent){
-  setObjectName("timeDepthAlignmentDialog");setWindowTitle(tr("时深来源与地震时间基准"));
-  paleo::ui::resizeWithinScreen(this,720,540);m_writable=options.value("writable").toBool();
-  auto *layout=new QVBoxLayout(this);layout->setSpacing(PaleoTheme::tokens().spacingSm);
-  auto *note=new QLabel(tr("按来源保存，影响同一导出中的全部井。保留原始点值；取反仅用于读取换算。地震体共用所填时间零点，采样间隔和振幅不变。"),this);
-  note->setWordWrap(true);layout->addWidget(note);
+TimeDepthAlignmentDialog::TimeDepthAlignmentDialog(const QVariantMap &options,QWidget *parent):PaleoDialog(parent){
+  setObjectName("timeDepthAlignmentDialog");
+  setHeaderTitle(tr("时深来源与地震时间基准"));
+  setSubtitle(tr("按来源保存，影响同一导出中的全部井。保留原始点值；取反仅用于读取换算。地震体共用所填时间零点，采样间隔和振幅不变。"));
+  setPreferredSize(720,540);
+  m_writable=options.value("writable").toBool();
+  setModeBadge(m_writable ? tr("编辑模式") : tr("工程只读"),
+               m_writable ? NoticeKind::Info : NoticeKind::Warning);
+  if (!m_writable)
+    setNoticeBanner(tr("工程为只读，不能保存"), NoticeKind::Warning);
+  auto *layout=contentLayout();
   m_sources=new QListWidget(this);m_sources->setObjectName("timeDepthSources");layout->addWidget(m_sources,1);
   const auto sources=options.value("sources").toList();
   for(const auto &value:sources){const auto row=value.toMap();
@@ -26,7 +30,7 @@ TimeDepthAlignmentDialog::TimeDepthAlignmentDialog(const QVariantMap &options,QW
       .arg(row.value("minTime").toDouble()).arg(row.value("maxTime").toDouble()).arg(row.value("negative").toInt()),m_sources);
     item->setData(Qt::UserRole,row.value("id"));item->setToolTip(row.value("path").toString());item->setCheckState(Qt::Checked);
   }
-  auto *form=new QFormLayout;layout->addLayout(form);
+  auto *form=new QFormLayout;paleo::ui::configureFormLayout(form);layout->addLayout(form);
   m_unit=new QComboBox(this);m_unit->setObjectName("timeDepthUnit");m_unit->addItem(tr("选择时间单位"));m_unit->addItem("ms","ms");m_unit->addItem("s","s");form->addRow(tr("时深时间单位"),m_unit);
   m_type=new QComboBox(this);m_type->setObjectName("timeDepthType");m_type->addItem(tr("选择单／双程"));m_type->addItem(tr("双程 TWT"),"TWT");m_type->addItem(tr("单程 OWT"),"OWT");form->addRow(tr("时深时间类型"),m_type);
   m_sign=new QComboBox(this);m_sign->setObjectName("timeDepthSign");m_sign->addItem(tr("选择时间正方向"));m_sign->addItem(tr("原值已向下为正"),false);m_sign->addItem(tr("原值取反，转为向下为正"),true);form->addRow(tr("时深符号换算"),m_sign);
@@ -42,16 +46,19 @@ TimeDepthAlignmentDialog::TimeDepthAlignmentDialog(const QVariantMap &options,QW
     if(common("reference"))m_reference->setText(row.value("reference").toString());
     if(!row.value("reference").toString().isEmpty()&&common("negate"))m_sign->setCurrentIndex(row.value("negate").toBool()?2:1);
   }
-  m_message=new QLabel(this);m_message->setWordWrap(true);m_message->setObjectName("timeDepthMessage");layout->addWidget(m_message);
+  m_message=new QLabel(this);m_message->setWordWrap(true);m_message->setObjectName("timeDepthMessage");m_message->hide();
   if(sources.isEmpty())setMessage(tr("所选井没有数据服务时深来源"));else if(!m_writable)setMessage(tr("工程为只读，不能保存"));
-  auto *buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,this);layout->addWidget(buttons);
   if(options.value("interpretationAvailable").toBool()) {
-    auto *interpretation=buttons->addButton(tr("选择解释上下文…"),QDialogButtonBox::ActionRole);
+    auto *interpretation=new QPushButton(tr("选择解释上下文…"),this);
+    paleo::ui::compactButton(interpretation);
+    addFooterLeadingWidget(interpretation);
     connect(interpretation,&QPushButton::clicked,this,&TimeDepthAlignmentDialog::interpretationRequested);
   }
-  m_save=buttons->button(QDialogButtonBox::Save);m_save->setObjectName("saveTimeDepthSemantics");m_save->setText(tr("保存来源与时间基准"));
-  buttons->button(QDialogButtonBox::Cancel)->setText(tr("取消"));connect(buttons,&QDialogButtonBox::rejected,this,&QDialog::reject);
-  connect(buttons,&QDialogButtonBox::accepted,this,[this]{
+  m_save=setAcceptButton(tr("保存来源与时间基准"));
+  m_save->setObjectName("saveTimeDepthSemantics");
+  setRejectButton(tr("取消"));
+  disconnect(m_save,&QPushButton::clicked,this,&QDialog::accept);
+  connect(m_save,&QPushButton::clicked,this,[this]{
     QVariantList ids;for(int i=0;i<m_sources->count();++i)if(m_sources->item(i)->checkState()==Qt::Checked)ids<<m_sources->item(i)->data(Qt::UserRole);
     emit saveRequested({{"sources",ids},{"unit",m_unit->currentData()},{"type",m_type->currentData()},
       {"reference",m_reference->text().trimmed()},{"negate",m_sign->currentData()},{"volume",m_volume->currentData()}});
@@ -60,7 +67,7 @@ TimeDepthAlignmentDialog::TimeDepthAlignmentDialog(const QVariantMap &options,QW
   connect(m_reference,&QLineEdit::textChanged,this,&TimeDepthAlignmentDialog::updateSave);
   connect(m_sources,&QListWidget::itemChanged,this,&TimeDepthAlignmentDialog::updateSave);updateSave();
 }
-void TimeDepthAlignmentDialog::setMessage(const QString &message){m_message->setText(message);}
+void TimeDepthAlignmentDialog::setMessage(const QString &message){m_message->setText(message);setValidationMessage(message);}
 void TimeDepthAlignmentDialog::updateSave(){
   bool checked=false;for(int i=0;i<m_sources->count();++i)checked|=m_sources->item(i)->checkState()==Qt::Checked;
   QStringList missing;

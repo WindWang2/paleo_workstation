@@ -215,11 +215,23 @@ private slots:
     QCOMPARE(win.width(), 1440);
     QCOMPARE(win.height(), 900);
 
+    auto *ctxBar = win.workbenchShell()->contextToolbar();
     auto *focusBtn = win.findChild<QToolButton *>(QStringLiteral("workspaceFocusButton"));
-    QVERIFY(focusBtn != nullptr);
+    auto *overflowBtn = ctxBar->findChild<QToolButton *>(QStringLiteral("workbenchWorkspaceOverflowButton"));
+    QVERIFY(ctxBar != nullptr && focusBtn != nullptr && overflowBtn != nullptr);
+    QVERIFY(ctxBar->isAncestorOf(focusBtn));
+    QVERIFY(ctxBar->findChild<QWidget *>(QStringLiteral("workspaceDocumentStrip")) != nullptr);
+    QVERIFY(!overflowBtn->isVisible());
+    auto *leftHost = ctxBar->findChild<QWidget *>(QStringLiteral("workbenchContextLeftHost"));
+    QVERIFY(leftHost != nullptr && leftHost->isVisible());
     focusBtn->click();
     QTRY_VERIFY(win.workbenchShell()->isFocusMode());
     QTest::qWait(80);
+    QVERIFY(ctxBar->isVisible());
+    QVERIFY(ctxBar->isFocusMode());
+    QVERIFY(focusBtn->isVisible());
+    QVERIFY(!overflowBtn->isVisible());
+    QVERIFY(!leftHost->isVisible());
     const double focusRatio = canvasRatio();
     qInfo() << "P4 Workbench focus canvas ratio:" << focusRatio
             << "vp:" << canvas.canvas()->viewport()->size();
@@ -228,7 +240,37 @@ private slots:
 
     focusBtn->click();
     QTRY_VERIFY(!win.workbenchShell()->isFocusMode());
+    QVERIFY(!ctxBar->isFocusMode());
+    QVERIFY(leftHost->isVisible());
     QVERIFY(win.workbenchShell()->isSidebarVisible());
+
+    ctxBar->setEditState(true, false);
+    QCoreApplication::processEvents();
+    auto *ctxScroll = ctxBar->findChild<QScrollArea *>(QStringLiteral("workbenchContextScroll"));
+    QVERIFY(ctxScroll != nullptr);
+    QVERIFY2(leftHost->width() <= ctxScroll->viewport()->width(),
+             qPrintable(QStringLiteral("edit overflow %1 > %2")
+                            .arg(leftHost->width())
+                            .arg(ctxScroll->viewport()->width())));
+    for (const char *name : {
+             "workbenchOutputButton",
+             "workbenchAddFeatureMenuBtn",
+             "workbenchVertexMenuBtn",
+             "workbenchMoveMenuBtn",
+             "workbenchDeleteMenuBtn",
+             "workbenchSplitMenuBtn",
+             "workbenchMergeMenuBtn",
+             "workbenchGeometryMenuBtn",
+             "workbenchClipboardMenuBtn",
+             "workbenchFaciesMenuBtn",
+         }) {
+      auto *b = ctxBar->findChild<QToolButton *>(QLatin1String(name));
+      QVERIFY2(b != nullptr, name);
+      QVERIFY2(!b->icon().isNull(), name);
+    }
+    ctxBar->setEditState(false, false);
+    QCoreApplication::processEvents();
+    QVERIFY(!overflowBtn->isVisible());
   }
 
   void activityBarCtrl1To5SidebarAndInspectorInteraction() {

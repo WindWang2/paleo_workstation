@@ -6,8 +6,8 @@
 
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDialog>
-#include <QDialogButtonBox>
+#include "../common/layouthelpers.h"
+#include "../paleodialog.h"
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QHeaderView>
@@ -62,11 +62,12 @@ QString formatCrosswellSummary(const QJsonObject &payload) {
 } // namespace
 
 void StratigraphyPage::showWebCrosswell(const QJsonObject &payload) {
-  QDialog dialog(this);
+  PaleoDialog dialog(this);
   dialog.setObjectName(QStringLiteral("stratigraphyWebCrosswellDialog"));
-  dialog.setWindowTitle(tr("多井连井结果与路由冲突"));
-  paleo::ui_detail::resizeWithinScreen(&dialog, QSize(980, 660));
-  auto *layout = new QVBoxLayout(&dialog);
+  dialog.setHeaderTitle(tr("多井连井结果与路由冲突"));
+  dialog.setModeBadge(tr("只读"), PaleoDialog::NoticeKind::Neutral);
+  dialog.setPreferredSize(980, 660);
+  auto *layout = dialog.contentLayout();
   const auto matches = payload.value("matches").toArray();
   const auto conflicts = payload.value("conflicts").toArray();
 
@@ -151,9 +152,8 @@ void StratigraphyPage::showWebCrosswell(const QJsonObject &payload) {
     layout->addWidget(empty);
   }
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
-  layout->addWidget(buttons);
-  connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::accept);
+  dialog.setAcceptButton(QString());
+  dialog.setRejectButton(tr("关闭"));
   dialog.exec();
 }
 
@@ -169,13 +169,14 @@ void StratigraphyPage::showCrosswellDialog() {
     return;
   }
 
-  QDialog dialog(this);
+  PaleoDialog dialog(this);
   dialog.setObjectName(QStringLiteral("stratigraphyCrosswellDialog"));
-  dialog.setWindowTitle(tr("④ 多井连井"));
-  paleo::ui_detail::resizeWithinScreen(&dialog, QSize(820, 560));
-  auto *layout = new QVBoxLayout(&dialog);
+  dialog.setHeaderTitle(tr("④ 多井连井"));
+  dialog.setPreferredSize(820, 560);
+  auto *layout = dialog.contentLayout();
 
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
   layout->addLayout(form);
 
   auto *scopeCombo = new QComboBox(&dialog);
@@ -262,19 +263,16 @@ void StratigraphyPage::showCrosswellDialog() {
   table->setEditTriggers(QAbstractItemView::NoEditTriggers);
   layout->addWidget(table, 1);
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-  if (auto *okBtn = buttons->button(QDialogButtonBox::Ok))
-    okBtn->setText(tr("开始连井"));
-  auto *lastBtn = buttons->addButton(tr("查看上次连井报告…"), QDialogButtonBox::ActionRole);
+  auto *okBtn = dialog.setAcceptButton(tr("开始连井"));
+  dialog.setRejectButton(tr("取消"));
+  auto *lastBtn = new QPushButton(tr("查看上次连井报告…"), &dialog);
   const auto lastResult = m_workflow->webResult();
   const bool hasReport = lastResult.value("kind").toString() == QStringLiteral("crosswell");
   lastBtn->setEnabled(hasReport);
   lastBtn->setToolTip(hasReport ? tr("打开最近一次多井连井的匹配与冲突报告")
                                 : tr("还没有连井报告，完成一次多井连井后再查看"));
   connect(lastBtn, &QPushButton::clicked, &dialog, [this, lastResult] { showWebCrosswell(lastResult); });
-  layout->addWidget(buttons);
-  connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  dialog.addFooterLeadingWidget(lastBtn);
 
   const auto readRequest = [&]() {
     StratigraphyCrosswellRequest req;
@@ -313,7 +311,7 @@ void StratigraphyPage::showCrosswellDialog() {
       table->setItem(i, 3, new QTableWidgetItem(coordGr));
       table->setItem(i, 4, new QTableWidgetItem(r.note));
     }
-    if (auto *okBtn = buttons->button(QDialogButtonBox::Ok))
+    if (okBtn)
       okBtn->setEnabled(pre.readyWellCount >= 2 && pre.pairCount >= 1);
   };
 
@@ -346,13 +344,14 @@ void StratigraphyPage::showSequenceDialog() {
     return;
   }
 
-  QDialog dialog(this);
+  PaleoDialog dialog(this);
   dialog.setObjectName(QStringLiteral("stratigraphySequenceDialog"));
-  dialog.setWindowTitle(tr("③ 框架内层序"));
-  paleo::ui_detail::resizeWithinScreen(&dialog, QSize(760, 520));
-  auto *layout = new QVBoxLayout(&dialog);
+  dialog.setHeaderTitle(tr("③ 框架内层序"));
+  dialog.setPreferredSize(760, 520);
+  auto *layout = dialog.contentLayout();
 
   auto *form = new QFormLayout;
+  paleo::ui::configureFormLayout(form);
   layout->addLayout(form);
 
   auto *methodCombo = new QComboBox(&dialog);
@@ -412,12 +411,8 @@ void StratigraphyPage::showSequenceDialog() {
   table->setEditTriggers(QAbstractItemView::NoEditTriggers);
   layout->addWidget(table, 1);
 
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-  if (auto *okBtn = buttons->button(QDialogButtonBox::Ok))
-    okBtn->setText(tr("开始划分"));
-  layout->addWidget(buttons);
-  connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-  connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  auto *okBtn = dialog.setAcceptButton(tr("开始划分"));
+  dialog.setRejectButton(tr("取消"));
 
   const auto readRequest = [&]() {
     StratigraphySequenceRequest req;
@@ -462,7 +457,7 @@ void StratigraphyPage::showSequenceDialog() {
       table->setItem(i, 2, new QTableWidgetItem(QString::number(r.existingCycles)));
       table->setItem(i, 3, new QTableWidgetItem(r.note));
     }
-    if (auto *okBtn = buttons->button(QDialogButtonBox::Ok))
+    if (okBtn)
       okBtn->setEnabled(pre.readyWellCount > 0);
   };
 

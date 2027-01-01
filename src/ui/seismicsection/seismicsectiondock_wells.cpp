@@ -13,8 +13,7 @@
 #include "ui/paleotheme_tokens.h"
 
 #include <QCheckBox>
-#include <QDialog>
-#include <QDialogButtonBox>
+#include "ui/paleodialog.h"
 #include "../notifications/paleonotify.h"
 #include <QPainter>
 #include <QRegularExpression>
@@ -208,21 +207,18 @@ void SeismicSectionDockWidget::showArbitraryLineEditor() {
         PaleoNotify::information(this, tr("任意线编辑器"), tr("请先加载地震体。"));
         return;
     }
-    QDialog dlg(this);
-    dlg.setWindowTitle(tr("任意线编辑器（每行一个节点：inline xline）"));
-    dlg.setMinimumSize(420, 320);
-    auto *lay = new QVBoxLayout(&dlg);
+    PaleoDialog dlg(this);
+    dlg.setHeaderTitle(tr("任意线编辑器（每行一个节点：inline xline）"));
+    dlg.setPreferredSize(420, 320);
     auto *edit = new QTextEdit(&dlg);
     edit->setFont(PaleoTheme::monoFont(PaleoTheme::tokens().bodyPt));
     edit->setPlaceholderText(tr("1000 2000\n1002 2005\n1005 2012"));
-    lay->addWidget(edit, 1);
+    dlg.contentLayout()->addWidget(edit, 1);
     auto *chkWells = new QCheckBox(tr("投影候选井（井震综合）"), &dlg);
     chkWells->setChecked(!m_candidateWells.empty());
-    lay->addWidget(chkWells);
-    auto *btnBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
-    connect(btnBox, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-    connect(btnBox, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-    lay->addWidget(btnBox);
+    dlg.addFooterLeadingWidget(chkWells);
+    dlg.setAcceptButton(tr("应用"));
+    dlg.setRejectButton(tr("取消"));
     if (dlg.exec() != QDialog::Accepted)
         return;
 
@@ -338,27 +334,19 @@ void SeismicSectionDockWidget::showWellSideTrace() {
             // review memory#1：不在 finished 槽里栈上 exec()——嵌套事件循环期间 dock
             // 被析构会先 delete 子对话框、栈展开再析构一次（double free）。改为堆上
             // 窗口模态 + open()，关闭即 deleteLater；dock 先亡时随父对象一并析构。
-            auto *dlg = new QDialog(guard);
+            auto *dlg = new PaleoDialog(guard);
             dlg->setAttribute(Qt::WA_DeleteOnClose);
-            dlg->setWindowTitle(guard->tr("井旁道 · %1（IL %2 / XL %3）")
+            dlg->setHeaderTitle(guard->tr("井旁道 · %1（IL %2 / XL %3）")
                                     .arg(well.wellName).arg(il).arg(xl));
+            dlg->setModeBadge(guard->tr("只读参考"), PaleoDialog::NoticeKind::Neutral);
             dlg->setMinimumSize(240, 300);
-            {
-                // #849：首选 340x600，但不超过当前屏幕可用区 90%。
-                QSize want(340, 600);
-                if (QScreen *scr = guard->screen())
-                    want = want.boundedTo(scr->availableGeometry().size() * 0.9);
-                dlg->resize(want);
-            }
-            auto *lay = new QVBoxLayout(dlg);
+            dlg->setPreferredSize(340, 600);
             auto *trace = new WellSideTraceWidget(&well, col, *image,
                                                   guard->m_canvas->sampleIntervalMs(),
                                                   guard->m_timeOriginMs, dlg);
-            lay->addWidget(trace, 1);
-            auto *btnClose = new QToolButton(dlg);
-            btnClose->setText(guard->tr("关闭"));
-            connect(btnClose, &QToolButton::clicked, dlg, &QDialog::close);
-            lay->addWidget(btnClose, 0, Qt::AlignRight);
+            dlg->contentLayout()->addWidget(trace, 1);
+            dlg->setAcceptButton(QString());
+            dlg->setRejectButton(guard->tr("关闭"));
             dlg->open();
         });
     // startSliceExtraction 的缓存命中/索引未完成路径已同步执行回调

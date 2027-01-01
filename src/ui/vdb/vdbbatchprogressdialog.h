@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 
-#include <QDialog>
+#include "../paleodialog.h"
 #include <QElapsedTimer>
 
 #include "../../workflow/vdbbatchprogress.h"
@@ -17,7 +17,7 @@ namespace paleo::vdb {
 // 批量上传/下载进度对话框（对齐 GeoScope 5.1.0 交互与 DESIGN.md token）。
 // 非模态显示；关闭窗口不中断后台传输，取消按钮仅在运行态触发 cancelRequested(jobId)，
 // 结束后按钮切换为「确定」用于关闭窗口。
-class VdbBatchProgressDialog : public QDialog {
+class VdbBatchProgressDialog : public PaleoDialog {
   Q_OBJECT
 public:
   explicit VdbBatchProgressDialog(VdbDirection direction, QWidget *parent = nullptr);

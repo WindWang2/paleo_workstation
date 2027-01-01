@@ -13,8 +13,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QComboBox>
-#include <QDialog>
-#include <QDialogButtonBox>
+#include "../paleodialog.h"
 #include <QElapsedTimer>
 #include <QFileDialog>
 #include <QFormLayout>
@@ -42,37 +41,32 @@ namespace paleo::dataops
 {
 
 // ---- D8.5 导入摘要报告 ---------------------------------------------------------
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportReportDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportReportDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit ImportReportDialog(const QString &report, QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("importReportDialog"));
-    setWindowTitle(tr("导入摘要"));
+    setHeaderTitle(tr("导入摘要"));
+    setModeBadge(tr("只读"), NoticeKind::Neutral);
     setModal(true);
-    paleo::ui::resizeWithinScreen(this, 520, 320);
-    auto *lay = new QVBoxLayout(this);
+    setPreferredSize(520, 320);
+    auto *lay = contentLayout();
     auto *text = new QPlainTextEdit(report, this);
     text->setObjectName(QStringLiteral("importReportText"));
     text->setReadOnly(true);
     lay->addWidget(text, 1);
-    auto *row = new QWidget(this);
-    auto *rl = new QHBoxLayout(row);
-    rl->setContentsMargins(0, 0, 0, 0);
-    auto *copy = new QPushButton(tr("复制"), row);
+    auto *copy = new QPushButton(tr("复制"), this);
     copy->setObjectName(QStringLiteral("importReportCopy"));
     connect(copy, &QPushButton::clicked, this, [this, text] {
       QGuiApplication::clipboard()->setText(text->toPlainText());
       PaleoNotify::copied(this, tr("导入报告"));
     });
-    auto *box = new QDialogButtonBox(QDialogButtonBox::Close, row);
-    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    rl->addWidget(copy);
-    rl->addStretch(1);
-    rl->addWidget(box);
-    lay->addWidget(row);
+    addFooterLeadingWidget(copy);
+    setAcceptButton(QString());
+    setRejectButton(tr("关闭"));
   }
 };
 
@@ -422,37 +416,31 @@ private:
 };
 
 // ---- D8.3 导入预设对话框 --------------------------------------------------------
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportPresetDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportPresetDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit ImportPresetDialog(QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("importPresetDialog"));
-    setWindowTitle(tr("导入预设"));
+    setHeaderTitle(tr("导入预设"));
     setModal(true);
-    paleo::ui::resizeWithinScreen(this, 520, 380);
-    auto *lay = new QVBoxLayout(this);
+    setPreferredSize(520, 380);
+    auto *lay = contentLayout();
     m_list = new QTreeWidget(this);
     m_list->setObjectName(QStringLiteral("importPresetList"));
     m_list->setHeaderLabels({tr("预设"), tr("目录数"), tr("类型映射")});
     m_list->setRootIsDecorated(false);
     lay->addWidget(m_list, 1);
-    auto *row = new QWidget(this);
-    auto *rl = new QHBoxLayout(row);
-    rl->setContentsMargins(0, 0, 0, 0);
-    auto *save = new QPushButton(tr("把当前设置存为预设"), row);
+    auto *save = new QPushButton(tr("把当前设置存为预设"), this);
     save->setObjectName(QStringLiteral("importPresetSave"));
-    auto *del = new QPushButton(tr("删除选中预设"), row);
+    auto *del = new QPushButton(tr("删除选中预设"), this);
     del->setObjectName(QStringLiteral("importPresetDelete"));
-    auto *close = new QPushButton(tr("关闭"), row);
-    rl->addWidget(save);
-    rl->addWidget(del);
-    rl->addStretch(1);
-    rl->addWidget(close);
-    lay->addWidget(row);
-    connect(close, &QPushButton::clicked, this, &QDialog::reject);
+    addFooterLeadingWidget(save);
+    addFooterLeadingWidget(del);
+    setAcceptButton(QString());
+    setRejectButton(tr("关闭"));
     connect(save, &QPushButton::clicked, this, [this] { emit saveRequested(); });
     connect(del, &QPushButton::clicked, this, [this] {
       QTreeWidgetItem *it = m_list->currentItem();
@@ -485,18 +473,19 @@ private:
 
 // ---- D8.4 重复检测处置对话框 ----------------------------------------------------
 // 命中列表 + 逐条处置（跳过/重命名/覆盖→派生版）+ 「全部按此处置」。
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DuplicateDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DuplicateDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit DuplicateDialog(QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("duplicateDialog"));
-    setWindowTitle(tr("重复文件检测"));
+    setHeaderTitle(tr("重复文件检测"));
+    setModeBadge(tr("批量"), NoticeKind::Warning);
     setModal(true);
-    paleo::ui::resizeWithinScreen(this, 560, 360);
-    auto *lay = new QVBoxLayout(this);
+    setPreferredSize(560, 360);
+    auto *lay = contentLayout();
     auto *hint = new QLabel(tr("以下文件与库内资产重复（SHA-256 或同名）。"
                                "逐条选择处置方式："), this);
     hint->setWordWrap(true);
@@ -510,21 +499,14 @@ public:
     m_table->setColumnWidth(0, 210);
     m_table->setColumnWidth(1, 110);
     lay->addWidget(m_table, 1);
-    auto *row = new QWidget(this);
-    auto *rl = new QHBoxLayout(row);
-    rl->setContentsMargins(0, 0, 0, 0);
-    auto *allSkip = new QPushButton(tr("全部跳过"), row);
-    auto *allRename = new QPushButton(tr("全部重命名"), row);
-    auto *allDerive = new QPushButton(tr("全部作新版本"), row);
-    rl->addWidget(allSkip);
-    rl->addWidget(allRename);
-    rl->addWidget(allDerive);
-    rl->addStretch(1);
-    lay->addWidget(row);
-    auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    lay->addWidget(box);
+    auto *allSkip = new QPushButton(tr("全部跳过"), this);
+    auto *allRename = new QPushButton(tr("全部重命名"), this);
+    auto *allDerive = new QPushButton(tr("全部作新版本"), this);
+    addFooterLeadingWidget(allSkip);
+    addFooterLeadingWidget(allRename);
+    addFooterLeadingWidget(allDerive);
+    setAcceptButton(tr("确定"));
+    setRejectButton(tr("取消"));
     const auto applyAll = [this](DuplicateResolution r) {
       for (int i = 0; i < m_table->rowCount(); ++i)
         setRowResolution(i, r);
@@ -586,17 +568,17 @@ private:
 };
 
 // ---- D8.6 大目录预估 + 分批确认 -------------------------------------------------
-class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportEstimateDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportEstimateDialog : public PaleoDialog
 {
   Q_OBJECT
 public:
   explicit ImportEstimateDialog(QWidget *parent = nullptr)
-    : QDialog(parent)
+    : PaleoDialog(parent)
   {
     setObjectName(QStringLiteral("importEstimateDialog"));
-    setWindowTitle(tr("导入预估"));
+    setHeaderTitle(tr("导入预估"));
     setModal(true);
-    auto *lay = new QVBoxLayout(this);
+    auto *lay = contentLayout();
     m_text = new QLabel(this);
     m_text->setWordWrap(true);
     lay->addWidget(m_text);
@@ -605,10 +587,8 @@ public:
     m_all->setChecked(true);
     lay->addWidget(m_all);
     lay->addWidget(m_batch);
-    auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    lay->addWidget(box);
+    setAcceptButton(tr("导入"));
+    setRejectButton(tr("取消"));
   }
   void setEstimate(const ImportEstimate &est)
   {

@@ -59,6 +59,9 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
 
     using LayerFilter = std::function<bool( const QgsVectorLayer * )>;
     void setLayerFilter( LayerFilter filter );
+    void setCustomAddPointHandler( std::function<bool( const QString &paleoLayerId )> handler );
+    bool selectLayerByPaleoKey( const QString &paleoLayerId );
+    bool startEditingLayerById( const QString &layerId );
     LayerFilter layerFilter() const { return mLayerFilter; }
 
     void setMutationGuard( LayerFilter guard ) { mMutationGuard = std::move( guard ); }
@@ -230,6 +233,7 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
     QPointer<QgsMapCanvas> mCanvas;
     QList<QPointer<QgsVectorLayer>> mLayers;
     LayerFilter mLayerFilter;
+    std::function<bool( const QString &paleoLayerId )> mCustomAddPointHandler;
     LayerFilter mMutationGuard;
     QgisEditingService *mEditingService = nullptr;
     QPointer<QgisSnappingService> mSnappingService;

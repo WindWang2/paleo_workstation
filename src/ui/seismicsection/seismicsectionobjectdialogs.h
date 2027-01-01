@@ -7,7 +7,7 @@
 
 #include "domain/seismic/seismicsectionobject.h"
 
-#include <QDialog>
+#include "ui/paleodialog.h"
 
 class QCheckBox;
 class QComboBox;
@@ -21,7 +21,7 @@ class QSpinBox;
 namespace paleo::seismicobj {
 
 // 地层属性编辑对话框
-class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionStratumEditDialog : public QDialog {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionStratumEditDialog : public PaleoDialog {
   Q_OBJECT
 public:
   explicit SectionStratumEditDialog(const SectionStratumAttribute &initial = {},
@@ -47,7 +47,7 @@ private:
 };
 
 // 特殊点位标注编辑对话框
-class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionPointMarkerEditDialog : public QDialog {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionPointMarkerEditDialog : public PaleoDialog {
   Q_OBJECT
 public:
   explicit SectionPointMarkerEditDialog(const SectionPointMarker &initial = {},
@@ -87,7 +87,7 @@ private:
 };
 
 // 剖面对象元信息与平面测线编辑对话框
-class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionPlanarEditDialog : public QDialog {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionPlanarEditDialog : public PaleoDialog {
   Q_OBJECT
 public:
   explicit SectionPlanarEditDialog(const SeismicSectionObject &initial = {},
@@ -107,7 +107,7 @@ private:
 };
 
 // 平面画线完成后的一步快速新建确认框
-class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionQuickCreateDialog : public QDialog {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionQuickCreateDialog : public PaleoDialog {
   Q_OBJECT
 public:
   explicit SectionQuickCreateDialog(const SeismicSectionObject &seed,

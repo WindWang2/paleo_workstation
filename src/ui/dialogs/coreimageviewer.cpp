@@ -3,11 +3,10 @@
 #include "../common/fittedimageview.h"
 #include "../../domain/wellcompositemodel.h"
 #include "../../services/imagelod.h"
+#include "../paleodialog.h"
 #include "../paleotheme.h"
 #include "../paleoviewport.h"
 #include <QCoreApplication>
-#include <QDialog>
-#include <QDialogButtonBox>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -21,20 +20,18 @@
 namespace {
 QString tr(const char *text) { return QCoreApplication::translate("CoreImageViewer", text); }
 
-class PhotoDialog final : public QDialog {
+class PhotoDialog final : public PaleoDialog {
 public:
   PhotoDialog(const WellComposite::ImageDepthItem &item, const QString &wellName, QWidget *parent)
-      : QDialog(parent) {
+      : PaleoDialog(parent) {
     setObjectName(QStringLiteral("coreImageViewer"));
+    setModal(false);
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowFlag(Qt::WindowMaximizeButtonHint);
     const QString name = item.caption.isEmpty() ? QFileInfo(item.imagePath).fileName() : item.caption;
-    setWindowTitle(::tr("岩心照片 — %1").arg(wellName.isEmpty() ? name : wellName + " · " + name));
-    paleo::ui::resizeWithinScreen(this, 900, 700);
-    auto *layout = new QVBoxLayout(this);
-    const int margin = PaleoTheme::tokens().spacingMd;
-    layout->setContentsMargins(margin, margin, margin, margin);
-    layout->setSpacing(PaleoTheme::tokens().spacingSm);
+    setHeaderTitle(::tr("岩心照片 — %1").arg(wellName.isEmpty() ? name : wellName + " · " + name));
+    setModeBadge(::tr("只读"), NoticeKind::Neutral);
+    auto *layout = contentLayout();
     auto *depth = new QLabel(item.bottomDepth > item.topDepth
         ? ::tr("测深：%1–%2 m").arg(item.topDepth, 0, 'f', 2).arg(item.bottomDepth, 0, 'f', 2)
         : ::tr("锚深：%1 m").arg(item.topDepth, 0, 'f', 2), this);
@@ -54,9 +51,11 @@ public:
     PaleoTheme::styleMutedCaption(hint);
     hint->setWordWrap(true);
     layout->addWidget(hint);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::close);
-    layout->addWidget(buttons);
+    setAcceptButton(QString());
+    auto *closeBtn = setRejectButton(::tr("关闭"));
+    closeBtn->disconnect(this);
+    connect(closeBtn, &QPushButton::clicked, this, &QDialog::close);
+    setPreferredSize(900, 700);
     if (!item.pixmap.isNull()) m_view->setPhoto(item.pixmap);
     loadOriginal(item);
   }

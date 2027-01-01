@@ -4,6 +4,7 @@
 
 #include "services/workspace/viewdescriptor.h"
 #include "ui/docking/dockhost.h"
+#include "ui/paleoicons.h"
 #include "ui/paleotheme_tokens.h"
 #include "ui/workspace/dragsplitoverlay.h"
 #include "ui/workspace/workspacestatusbar.h"
@@ -213,17 +214,20 @@ CompositeViewTab::PaneFrame CompositeViewTab::createPaneFrame(const ViewLayoutNo
   header->installEventFilter(this);
 
   auto *hLay = new QHBoxLayout(header);
-  const int gap = PaleoTheme::tokens().spacingXs;
-  hLay->setContentsMargins(PaleoTheme::tokens().spacingSm, 2, gap, 0);
-  hLay->setSpacing(gap);
+  const auto &t = PaleoTheme::tokens();
+  hLay->setContentsMargins(t.spacingXs + 2, 1, t.spacingXs, 1);
+  hLay->setSpacing(t.spacingXs / 2);
 
   auto *titleLabel = new QLabel(pane.baseTitle, header);
   titleLabel->setObjectName(QStringLiteral("compositePaneTitle.") + leaf.viewInstanceId);
+  titleLabel->setFont(PaleoTheme::bodyFont(t.labelPt));
+  titleLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
   titleLabel->setProperty("paleo.paneId", leaf.viewInstanceId);
   titleLabel->installEventFilter(this);
 
   auto *pill = new LinkageChannelPill(header);
   pill->setObjectName(QStringLiteral("compositePaneChannel.") + leaf.viewInstanceId);
+  pill->setMaximumHeight(20);
   pill->setChannel(leaf.linkageChannel);
   connect(pill, &LinkageChannelPill::channelSelected, this, [this, id = leaf.viewInstanceId](LinkageChannel ch) {
     setPaneChannel(id, ch);
@@ -231,8 +235,12 @@ CompositeViewTab::PaneFrame CompositeViewTab::createPaneFrame(const ViewLayoutNo
 
   auto *maxBtn = new QToolButton(header);
   maxBtn->setObjectName(QStringLiteral("compositePaneMax.") + leaf.viewInstanceId);
+  maxBtn->setIcon(PaleoIcons::maximize());
+  maxBtn->setIconSize(QSize(12, 12));
+  maxBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
   maxBtn->setText(QStringLiteral("⤢"));
   maxBtn->setToolTip(tr("最大化或还原此窗格"));
+  maxBtn->setFixedSize(20, 20);
   maxBtn->setAutoRaise(true);
   connect(maxBtn, &QToolButton::clicked, this, [this, id = leaf.viewInstanceId] {
     toggleMaximizePane(id);
@@ -240,8 +248,12 @@ CompositeViewTab::PaneFrame CompositeViewTab::createPaneFrame(const ViewLayoutNo
 
   auto *closeBtn = new QToolButton(header);
   closeBtn->setObjectName(QStringLiteral("compositePaneClose.") + leaf.viewInstanceId);
+  closeBtn->setIcon(PaleoIcons::shellIcon(QStringLiteral("action/close-small"), 12, false));
+  closeBtn->setIconSize(QSize(12, 12));
+  closeBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
   closeBtn->setText(QStringLiteral("×"));
   closeBtn->setToolTip(tr("从组合中移除此窗格"));
+  closeBtn->setFixedSize(20, 20);
   closeBtn->setAutoRaise(true);
   connect(closeBtn, &QToolButton::clicked, this, [this, id = leaf.viewInstanceId] {
     if (removePane(id)) {
@@ -618,8 +630,10 @@ void CompositeViewTab::syncHeaderDecorations() {
       it->titleLabel->setText(it->dirty ? QStringLiteral("● ") + it->baseTitle : it->baseTitle);
     }
     if (it->maxButton) {
+      const bool isMax = (m_maximizedPaneId == it->instanceId);
       it->maxButton->setVisible(multi);
-      it->maxButton->setText(m_maximizedPaneId == it->instanceId ? QStringLiteral("↙") : QStringLiteral("⤢"));
+      it->maxButton->setIcon(isMax ? PaleoIcons::restore() : PaleoIcons::maximize());
+      it->maxButton->setText(isMax ? QStringLiteral("↙") : QStringLiteral("⤢"));
     }
     if (it->closeButton) {
       it->closeButton->setVisible(multi);
@@ -735,4 +749,41 @@ bool CompositeViewTab::eventFilter(QObject *watched, QEvent *event) {
     }
   }
   return QWidget::eventFilter(watched, event);
+}
+
+QList<CompositeViewTab::ExtractedPane> CompositeViewTab::takePanesForNativeDock() {
+  QList<ExtractedPane> out;
+  if (!m_hasLayout || m_panes.isEmpty()) {
+    return out;
+  }
+  const QStringList ids = m_layout.leafInstanceIds();
+  for (const QString &id : ids) {
+    auto it = m_panes.find(id);
+    if (it == m_panes.end() || !it->content) {
+      continue;
+    }
+    QWidget *content = it->content.data();
+    content->setParent(nullptr);
+    content->show();
+    ExtractedPane pane;
+    pane.instanceId = it->instanceId;
+    pane.viewTypeId = it->viewTypeId;
+    pane.title = it->baseTitle;
+    pane.channel = it->channel;
+    pane.content = content;
+    out.append(pane);
+    it->content = nullptr;
+  }
+  detachAllPaneContainers();
+  for (auto it = m_panes.begin(); it != m_panes.end(); ++it) {
+    if (it->container) {
+      delete it->container;
+    }
+  }
+  m_panes.clear();
+  m_focusedPaneId.clear();
+  m_maximizedPaneId.clear();
+  m_hasLayout = false;
+  emit layoutChanged();
+  return out;
 }

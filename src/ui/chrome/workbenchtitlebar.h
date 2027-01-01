@@ -28,6 +28,7 @@ public:
   void setProjectTitle(const QString &projectName, bool modified, bool readOnly);
   void setActiveModule(const QString &moduleId);
   void setLayoutPresets(const QList<QPair<QString, QString>> &presets);
+  void setWorkspaceLayoutPresets(const QList<QPair<QString, QString>> &presets);
   void embedLocatorWidget(QWidget *locator);
   void setOnlineBasemapMenu(QMenu *menu);
   void setSystemButtonsVisible(bool visible);
@@ -47,8 +48,11 @@ signals:
   void tasksRequested();
   void agentRequested();
   void layoutPresetRequested(const QString &presetId);
+  void workspaceLayoutPresetRequested(const QString &presetId);
+  void expandCompositeRequested();
   void saveLayoutRequested();
   void restoreLayoutRequested();
+  void resetLayoutRequested();
   void themeToggleRequested();
   void searchRequested();
   void minimizeRequested();
@@ -79,6 +83,7 @@ private:
   QList<QAction *> m_actions;
   QHash<QString, QAction *> m_actionById;
   QList<QPair<QString, QString>> m_layoutPresets;
+  QList<QPair<QString, QString>> m_workspaceLayoutPresets;
   WorkbenchCommandBridge m_bridge;
 };
 

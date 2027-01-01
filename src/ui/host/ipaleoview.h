@@ -90,6 +90,8 @@ public:
   // Lifecycle and session persistence.
   virtual void onViewActivated() {}
   virtual void onViewDeactivated() {}
+  virtual void prepareForReparent(bool toFloating) { Q_UNUSED(toFloating); }
+  virtual void finishReparent(bool isFloating) { Q_UNUSED(isFloating); }
   virtual QVariantMap saveViewState() const { return {}; }
   virtual paleo::VoidResult restoreViewState(const QVariantMap &) {
     return paleo::VoidResult::ok({});

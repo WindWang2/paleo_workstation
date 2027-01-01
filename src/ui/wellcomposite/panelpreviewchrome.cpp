@@ -91,13 +91,26 @@ void WellCompositePanel::setDocumentCurveWindow(const QString &id, const CurveDa
   }
 }
 void WellCompositePanel::setupPreviewFooter(QBoxLayout *root) {
-  auto *footer=new QWidget(this);footer->setObjectName(QStringLiteral("wellPreviewFooter"));
-  auto *row=new QHBoxLayout(footer);row->setContentsMargins(0,0,0,0);row->setSpacing(PaleoTheme::tokens().spacingXs);
-  m_legendWidget->setCompactPreview();row->addWidget(m_legendWidget,1);
-  m_faciesStatus->setWordWrap(false);m_faciesStatus->setMinimumWidth(0);
-  m_faciesStatus->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
-  if(property("comparisonPreview").toBool())m_faciesStatus->hide();else row->addWidget(m_faciesStatus,1);
-  auto *hidden=new QToolButton(footer);hidden->setText(tr("隐藏道"));hidden->setObjectName(QStringLiteral("previewHiddenTracks"));
+  const auto &t = PaleoTheme::tokens();
+  auto *footer = new QWidget(this);
+  footer->setObjectName(QStringLiteral("wellPreviewFooter"));
+  footer->setMaximumHeight(qMax(30, fontMetrics().height() + 2 * t.spacingXs));
+  auto *row = new QHBoxLayout(footer);
+  row->setContentsMargins(t.spacingXs, 0, t.spacingXs, 0);
+  row->setSpacing(t.spacingXs);
+  m_legendWidget->setCompactPreview();
+  row->addWidget(m_legendWidget, 1);
+  m_faciesStatus->setWordWrap(false);
+  m_faciesStatus->setMinimumWidth(0);
+  m_faciesStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  if (property("comparisonPreview").toBool())
+    m_faciesStatus->hide();
+  else
+    row->addWidget(m_faciesStatus, 1);
+  auto *hidden = new QToolButton(footer);
+  hidden->setText(tr("隐藏道"));
+  hidden->setAutoRaise(true);
+  hidden->setObjectName(QStringLiteral("previewHiddenTracks"));
   auto *menu=new QMenu(hidden);
   auto *action=new QWidgetAction(menu);action->setDefaultWidget(m_hiddenBar);menu->addAction(action);
   auto *empty=menu->addAction(tr("当前没有隐藏道"));

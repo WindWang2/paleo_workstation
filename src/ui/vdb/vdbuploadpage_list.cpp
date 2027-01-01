@@ -123,10 +123,7 @@ QWidget *VdbUploadPage::buildList() {
   m_blocker->setObjectName(QStringLiteral("vdbUploadBlocker"));
   m_blocker->setWordWrap(true);
   m_blocker->setVisible(false);
-  PaleoTheme::applyThemedStyleSheet(m_blocker, [] {
-    const auto &t = PaleoTheme::tokens();
-    return QStringLiteral("QLabel { color: %1; }").arg(t.error.name().toUpper());
-  });
+  PaleoTheme::styleTextRole(m_blocker, PaleoTheme::TextRole::Error);
   layout->addWidget(m_blocker);
 
   m_progress = new QProgressBar(box);

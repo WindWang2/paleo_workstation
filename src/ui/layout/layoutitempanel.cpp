@@ -1,6 +1,7 @@
 // 层：视图
 #include "ui/paleotheme_tokens.h"
 #include "layoutitempanel.h"
+#include "../common/layouthelpers.h"
 
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -166,6 +167,7 @@ PaleoLayoutItemPanel::PaleoLayoutItemPanel( QWidget *parent )
     btn->setObjectName( QString::fromLatin1( p.objectName ) );
     const int preset = p.preset;
     connect( btn, &QPushButton::clicked, this, [this, preset] { applyScalebarPreset( preset ); } );
+    paleo::ui::compactButton( btn );
     presetRow->addWidget( btn );
     m_presetButtons[preset] = btn;
   }
@@ -176,8 +178,6 @@ PaleoLayoutItemPanel::PaleoLayoutItemPanel( QWidget *parent )
 
   // 地图内容绑定（方向 25 M3）：快照（锁定当前层集）/ 实时（跟随图层树主题）。
   auto *bindingCaption = new QLabel( tr( "地图内容" ), business );
-  auto *bindingRow = new QHBoxLayout();
-  bindingRow->setSpacing(PaleoTheme::tokens().spacingXs); // DESIGN spacing.xs
   m_mapSnapshotButton = new QPushButton( tr( "锁定快照" ), business );
   m_mapSnapshotButton->setObjectName( QStringLiteral( "mapSnapshotButton" ) );
   connect( m_mapSnapshotButton, &QPushButton::clicked, this,
@@ -186,12 +186,8 @@ PaleoLayoutItemPanel::PaleoLayoutItemPanel( QWidget *parent )
   m_mapLiveButton->setObjectName( QStringLiteral( "mapLiveButton" ) );
   connect( m_mapLiveButton, &QPushButton::clicked, this,
            [this] { applyMapContentBinding( false ); } );
-  bindingRow->addWidget( m_mapSnapshotButton );
-  bindingRow->addWidget( m_mapLiveButton );
-  bindingRow->addStretch( 1 );
-
-  grid->addWidget( bindingCaption, 3, 0, 1, 3 );
-  grid->addLayout( bindingRow, 4, 0, 1, 3 );
+  grid->addLayout( paleo::ui::makeSplitActionRow( bindingCaption, { m_mapSnapshotButton, m_mapLiveButton } ),
+                   3, 0, 1, 3 );
 
   root->addWidget( business );
 

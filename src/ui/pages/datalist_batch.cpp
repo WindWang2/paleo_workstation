@@ -17,6 +17,7 @@
 #include "../../catalog/datacatalog.h"
 #include "../../workflow/dataopscommandservice.h"
 #include "dataops/dataopsexport.h"
+#include "dataops/dataopstypes.h"
 #include "dataopspanelops.h"
 #include "dataops/dataopsselection.h"
 #include "dataopsviews.h"
@@ -232,15 +233,12 @@ void DataListPanel::batchChangeType()
   const QSet<QString> ids = currentAssetSelection();
   if (ids.isEmpty() || !m_ctx.valid())
     return;
-  // 类型词表 = 库内类型 ∪ 分类器常用类型。
+  // 类型词表 = 库内类型 ∪ 标准规范类型词表（不含关联角色 "tops"）。
   QStringList vocab;
   for (const AssetRowInfo &r : m_rows)
     if (!vocab.contains(r.effectiveType) && !r.effectiveType.isEmpty())
       vocab << r.effectiveType;
-  vocab << QStringLiteral("well_log") << QStringLiteral("well_head")
-        << QStringLiteral("tops") << QStringLiteral("time_depth")
-        << QStringLiteral("seismic") << QStringLiteral("horizon")
-        << QStringLiteral("boundary") << QStringLiteral("auxiliary");
+  vocab << paleo::dataops::standardChangeTypeVocabulary();
   vocab.removeDuplicates();
   vocab.sort();
   QStringList names;
@@ -291,6 +289,7 @@ void DataListPanel::batchChangeType()
     m_virtualView->updateRows(updatedRows);
     m_tableDirty = true; // 类型列文案按新行快照重灌（samePage 不挡脏标记）
     applyListFilter();
+    refreshAssetTree(); // 同步重分类导航树（树不可见时自动标脏）
     emit entityRefreshRequested();
   }
   else

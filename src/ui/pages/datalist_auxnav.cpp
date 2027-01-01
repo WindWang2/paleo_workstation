@@ -1,8 +1,8 @@
 // 层：视图
 // 辅助资料导航分支（参考相图/参考资料）——从 datalist_tree.cpp 的
-// buildNavTreeSpec 析出（file_budget/ui_size 只缩不涨纪律：#566 净增后
-// 回收，构建逻辑零变更）。
+// buildNavTreeSpec 析出（file_budget/ui_size 只缩不涨纪律）。
 #include "datalist_navspec_internal.h"
+#include "dataops/dataopstypes.h"
 #include "../../catalog/datacatalog_types.h"
 
 DataListPanel::NavNodeSpec DataListPanel::buildAuxiliaryNavSpec(const QList<CatalogAsset> &auxAssets) const
@@ -18,20 +18,20 @@ DataListPanel::NavNodeSpec DataListPanel::buildAuxiliaryNavSpec(const QList<Cata
   auxRoot.expanded = !auxAssets.isEmpty();
 
   NavNodeSpec faciesBranch;
-  faciesBranch.text0 = tr("参考相图");
   faciesBranch.type = QStringLiteral("category");
   faciesBranch.icon = QStringLiteral("mIconPolygonLayer.svg");
   faciesBranch.expanded = true;
 
   NavNodeSpec docBranch;
-  docBranch.text0 = tr("参考资料");
   docBranch.type = QStringLiteral("category");
   docBranch.icon = QStringLiteral("mActionFolder.svg");
   docBranch.expanded = true;
 
   for (const CatalogAsset &a : auxAssets)
   {
-    const bool isGeo = a.displayName.endsWith(QLatin1String(".geojson"), Qt::CaseInsensitive) || a.type == QLatin1String("boundary");
+    const QString effType = effectiveAssetType(a);
+    const bool isGeo = a.displayName.endsWith(QLatin1String(".geojson"), Qt::CaseInsensitive) ||
+                       effType == QLatin1String("boundary");
     NavNodeSpec it;
     it.text0 = a.displayName;
     it.id = a.id;
@@ -48,13 +48,21 @@ DataListPanel::NavNodeSpec DataListPanel::buildAuxiliaryNavSpec(const QList<Cata
     else if (a.displayName.endsWith(QLatin1String(".xml"), Qt::CaseInsensitive))
       it.text1 = tr("XML 数据表");
     else
-      it.text1 = a.type;
+      it.text1 = paleo::dataops::assetTypeShortLabel(effType);
     if (isGeo)
       faciesBranch.children.append(it);
     else
       docBranch.children.append(it);
   }
-  auxRoot.children.append(faciesBranch);
-  auxRoot.children.append(docBranch);
+  if (!faciesBranch.children.isEmpty())
+  {
+    faciesBranch.text0 = tr("参考相图 (%1)").arg(faciesBranch.children.size());
+    auxRoot.children.append(faciesBranch);
+  }
+  if (!docBranch.children.isEmpty())
+  {
+    docBranch.text0 = tr("参考资料 (%1)").arg(docBranch.children.size());
+    auxRoot.children.append(docBranch);
+  }
   return auxRoot;
 }

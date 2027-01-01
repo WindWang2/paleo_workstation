@@ -13,6 +13,10 @@
 #include "wellsection/wellsectionpanel.h"
 #include "wellsection/wellsectionview.h"
 #include "workflow/wellsectionworkflow.h"
+#include "../workflow/mappingworkbench.h"
+#include "domain/faultset.h"
+#include "metadata/faultsetstore.h"
+#include "wellsection/fencewidget.h"
 #include "../services/previewdoc.h"
 #include "../qgis/qgisuiutils.h"
 
@@ -49,6 +53,30 @@ fromStoreOverrides(const QVector<metadata::WellSectionLinkOverride> &in) {
   return out;
 }
 } // namespace
+
+void PaleoMainWindow::pushLithoSelectionsToPrediction()
+{
+  // #213：预测服务按这张表取岩性；无 workbench/服务（未接编图链）时静默跳过。
+  auto *service = m_impl->m_workbench ? m_impl->m_workbench->wellPredictionService() : nullptr;
+  if (!service)
+    return;
+  service->setLithoAssetSelections(m_impl->m_wellSectionWf ? m_impl->m_wellSectionWf->lithoAssetSelections()
+                                                   : QHash<QString, QString>{});
+}
+
+void PaleoMainWindow::clearWellSectionStores()
+{
+  if (m_impl->m_wellSectionWf) {
+    m_impl->m_wellSectionWf->setFaultSetStore(nullptr);
+    m_impl->m_wellSectionWf->setLithoAssetSelections({});
+  }
+  pushLithoSelectionsToPrediction(); // 选择表已清空：预测回落默认仲裁
+  if (m_impl->m_wellSectionFence) m_impl->m_wellSectionFence->setStore(nullptr, nullptr);
+  m_impl->m_wellSectionStore = nullptr;      // #973 第二批：非拥有，只摘指针不删库
+  m_impl->m_wellSectionFaultStore = nullptr;
+  if (m_impl->m_wellSectionPanel)
+    m_impl->m_wellSectionPanel->setFaultsAvailable(false, tr("工程内无断层解释"));
+}
 
 void PaleoMainWindow::wireWellSectionDocumentHost(WorkspaceDockDocuments::Host &host)
 {

@@ -528,7 +528,7 @@ bool readAreaWellChart(paleo::data::DataService &service, qlonglong well,
     for (auto &curve:windows) {
       float min=std::numeric_limits<float>::infinity(), max=-min;
       for (float d:curve.depths) depth(d);
-      for (float v:curve.values) if(std::isfinite(v)){min=qMin(min,v);max=qMax(max,v);}
+      for (float v:curve.values) if(std::isfinite(v)&&v>-900.0f){min=qMin(min,v);max=qMax(max,v);}
       if(std::isfinite(min)){curve.minScale=min;curve.maxScale=max>min?max:min+1;}
       next.continuousCurves.append(std::move(curve));
     }
@@ -566,7 +566,8 @@ bool readAreaWellChart(paleo::data::DataService &service, qlonglong well,
         const double d=logs.samplingAxis.depthValues[i]*scale;
         if(!std::isfinite(d))continue;
         value.depths.append(float(d)); value.values.append(float(curve.sampleValues.at(i))); depth(d);
-        if(std::isfinite(value.values.last())){min=qMin(min,value.values.last());max=qMax(max,value.values.last());}
+        const float sample=value.values.last();
+        if(std::isfinite(sample)&&sample>-900.0f){min=qMin(min,sample);max=qMax(max,sample);}
       }
       if(std::isfinite(min)){value.minScale=min;value.maxScale=max>min?max:min+1;}
       if(text(logs.logSetName).contains(QStringLiteral("离散"))){value.mode=WellComposite::CurveDisplayMode::Discrete;next.discreteCurves.append(value);}

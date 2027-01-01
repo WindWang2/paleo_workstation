@@ -202,6 +202,8 @@ bool addSourceSinkAssetOverlay(QgsProject *project, QgsMapCanvas *canvas,
   QgsMapLayer *oldSrc = resolveLayer(project, srcKey);
   if (oldSnk && oldSrc)
   {
+    paleo::constraintcrs::ensureCanonicalStoreCrs(oldSnk);
+    paleo::constraintcrs::ensureCanonicalStoreCrs(oldSrc);
     finalizeOverlayPlacement(project, nullptr, oldSnk, markLocked);
     finalizeOverlayPlacement(project, canvas, oldSrc, markLocked);
     return true;
@@ -220,8 +222,7 @@ bool addSourceSinkAssetOverlay(QgsProject *project, QgsMapCanvas *canvas,
         *error = QObject::tr("无法读取源汇 GeoPackage 图层：%1").arg(gpkgPath);
       return false;
     }
-    if (!sinks->crs().isValid())
-      sinks->setCrs(paleo::constraintcrs::storeCrs());
+    paleo::constraintcrs::ensureCanonicalStoreCrs(sinks.get());
     applySinkPolygonStyle(sinks.get());
     sinks->setCustomProperty(kPropPaleoId, sinkKey);
   }
@@ -236,8 +237,7 @@ bool addSourceSinkAssetOverlay(QgsProject *project, QgsMapCanvas *canvas,
         *error = QObject::tr("无法读取源汇 GeoPackage 图层：%1").arg(gpkgPath);
       return false;
     }
-    if (!sources->crs().isValid())
-      sources->setCrs(paleo::constraintcrs::storeCrs());
+    paleo::constraintcrs::ensureCanonicalStoreCrs(sources.get());
     applySourceArrowStyle(sources.get());
     sources->setCustomProperty(kPropPaleoId, srcKey);
   }

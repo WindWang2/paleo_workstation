@@ -1,5 +1,6 @@
 // 层：视图
 #include "stratigraphypage.h"
+#include "../paleotheme_tokens.h"
 #include "stratigraphy_constants.h"
 #include "../notifications/paleonotify.h"
 #include "../shortcuts/shortcutcatalog.h"
@@ -117,8 +118,13 @@ bool StratigraphyPage::linkEditModeActive() const {
 }
 
 void StratigraphyPage::buildEditor(QBoxLayout* layout) {
+ const auto& t=PaleoTheme::tokens();
  auto* editor=new QWidget(this);editor->setObjectName(QStringLiteral("stratigraphyEditor"));
- auto* form=new QFormLayout(editor);m_name=new QLineEdit(editor);m_name->setObjectName(QStringLiteral("boundaryName"));
+ auto* form=new QFormLayout(editor);
+ form->setContentsMargins(t.spacingXs,t.spacingXs,t.spacingXs,t.spacingXs);
+ form->setHorizontalSpacing(t.spacingXs);
+ form->setVerticalSpacing(t.spacingXs);
+ m_name=new QLineEdit(editor);m_name->setObjectName(QStringLiteral("boundaryName"));
  m_depth=new QDoubleSpinBox(editor);m_depth->setObjectName(QStringLiteral("boundaryMd"));m_depth->setRange(-100000,100000);m_depth->setDecimals(3);m_depth->setSuffix(tr(" m"));
  m_lock=new QCheckBox(tr("人工保护"),editor);m_lock->setObjectName(QStringLiteral("protectBoundary"));
  m_level=new QComboBox(editor);m_level->setObjectName(QStringLiteral("cycleLevel"));m_level->addItem(tr("三级旋回"),3);m_level->addItem(tr("四级旋回"),4);
@@ -129,18 +135,34 @@ void StratigraphyPage::buildEditor(QBoxLayout* layout) {
  for(const char* role:paleo::stratigraphy_ui::kRegionalBoundaries)
   boundaryRole->addItem(tr("区域界面 %1").arg(QLatin1String(role)),QLatin1String(role));
  form->addRow(tr("新增界线类型"),boundaryRole);
- const auto button=[this,editor,form](const QString& text,const char* name,const auto& fn){auto* b=new QPushButton(text,editor);b->setObjectName(QLatin1String(name));form->addRow(b);connect(b,&QPushButton::clicked,this,fn);return b;};
- button(tr("应用界线属性"),"applyBoundary",[this]{if(!m_selectedCycle&&!m_selectedObject.isEmpty())m_workflow->editBoundary(m_selectedWell,m_selectedObject,m_depth->value(),m_name->text(),m_lock->isChecked());});
- button(tr("新增界线"),"addBoundary",[this,boundaryRole]{m_workflow->addBoundary(m_selectedWell,m_depth->value(),m_name->text(),boundaryRole->currentData().toString());});
- button(tr("确认／采用候选"),"confirmBoundary",[this]{if(!m_selectedCycle&&!m_selectedObject.isEmpty())m_workflow->confirmBoundary(m_selectedWell,m_selectedObject);});
- button(tr("删除界线并合并相邻旋回"),"removeBoundary",[this]{
+ const auto mkBtn=[this,editor](const QString& text,const char* name,const QString& tip,const auto& fn){
+  auto* b=new QPushButton(text,editor);
+  b->setObjectName(QLatin1String(name));
+  if(!tip.isEmpty())
+   b->setToolTip(tip);
+  connect(b,&QPushButton::clicked,this,fn);
+  return b;
+ };
+ const auto addPair=[form,&t](QPushButton* a,QPushButton* b){
+  auto* r=new QHBoxLayout;r->setContentsMargins(0,0,0,0);r->setSpacing(t.spacingXs);
+  r->addWidget(a,1);r->addWidget(b,1);form->addRow(r);
+ };
+ auto* applyBnd=mkBtn(tr("应用界线"),"applyBoundary",tr("应用当前界线名称、深度与保护状态"),[this]{if(!m_selectedCycle&&!m_selectedObject.isEmpty())m_workflow->editBoundary(m_selectedWell,m_selectedObject,m_depth->value(),m_name->text(),m_lock->isChecked());});
+ auto* addBnd=mkBtn(tr("新增界线"),"addBoundary",tr("按当前 MD 与类型新增界线"),[this,boundaryRole]{
+  m_workflow->addBoundary(m_selectedWell,m_depth->value(),m_name->text(),boundaryRole->currentData().toString());
+ });
+ addPair(applyBnd,addBnd);
+ auto* confirmBnd=mkBtn(tr("采用候选"),"confirmBoundary",tr("确认／采用候选界线"),[this]{if(!m_selectedCycle&&!m_selectedObject.isEmpty())m_workflow->confirmBoundary(m_selectedWell,m_selectedObject);});
+ auto* removeBnd=mkBtn(tr("删除合并"),"removeBoundary",tr("删除界线并合并相邻旋回"),[this]{
   if(m_selectedCycle||m_selectedObject.isEmpty())return;
   // #868：破坏性确认走统一出口，默认键=否（回车不误删）。
   if(PaleoNotify::ask(this,tr("合并相邻旋回"),tr("删除此内部界面并合并相邻两个四级旋回？其他旋回和三级边界保持不变。"),PaleoNotify::AskButtons::YesNo,PaleoNotify::AskDefault::Reject,PaleoNotify::AskIcon::Warning))m_workflow->removeBoundary(m_selectedWell,m_selectedObject);
  });
+ addPair(confirmBnd,removeBnd);
  form->addRow(tr("旋回级别"),m_level);form->addRow(tr("旋回方向"),m_direction);
- button(tr("应用旋回属性"),"applyCycle",[this]{if(m_selectedCycle)m_workflow->editCycle(m_selectedWell,m_selectedObject,m_name->text(),m_level->currentData().toInt(),m_direction->currentData().toInt());});
- button(tr("编辑三级组合…"),"editHierarchy",[this]{showHierarchy();});
+ auto* applyCyc=mkBtn(tr("应用旋回"),"applyCycle",tr("应用旋回级别与方向属性"),[this]{if(m_selectedCycle)m_workflow->editCycle(m_selectedWell,m_selectedObject,m_name->text(),m_level->currentData().toInt(),m_direction->currentData().toInt());});
+ auto* editHier=mkBtn(tr("三级组合…"),"editHierarchy",tr("编辑三级旋回组合关系"),[this]{showHierarchy();});
+ addPair(applyCyc,editHier);
  m_source=new QLabel(editor);m_source->setObjectName(QStringLiteral("selectionSource"));m_source->setWordWrap(true);m_source->setTextFormat(Qt::PlainText);m_source->setTextInteractionFlags(Qt::TextSelectableByMouse);form->addRow(m_source);
  const auto syncEditor=[this,editor]{
   const bool on=m_workflow->canEdit();

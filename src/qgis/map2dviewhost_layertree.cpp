@@ -139,7 +139,7 @@ public:
     // 筛选行（对齐 LayerTreePanel / QGIS 图层树工具行）
     auto *filterBar = new QWidget(this);
     auto *fl = new QHBoxLayout(filterBar);
-    fl->setContentsMargins(6, 4, 6, 4);
+    fl->setContentsMargins(8, 4, 8, 4);
     fl->setSpacing(4);
     m_filterEdit = new QLineEdit(filterBar);
     m_filterEdit->setObjectName(QStringLiteral("map2dLayerFilterEdit"));
@@ -217,8 +217,8 @@ private:
   QWidget *buildToolbar(QWidget *parent) {
     auto *bar = new QWidget(parent);
     auto *hl = new QHBoxLayout(bar);
-    hl->setContentsMargins(6, 2, 6, 4);
-    hl->setSpacing(2);
+    hl->setContentsMargins(8, 4, 8, 4);
+    hl->setSpacing(4);
     auto *acts = m_view->defaultActions();
 
     auto mkBtn = [bar](const QString &obj, QAction *act) {
@@ -229,6 +229,25 @@ private:
       b->setToolButtonStyle(Qt::ToolButtonIconOnly);
       return b;
     };
+
+    auto *newS2sBtn = new QToolButton(bar);
+    newS2sBtn->setObjectName(QStringLiteral("map2dNewSourceSinkLayerBtn"));
+    newS2sBtn->setIcon(QgsApplication::getThemeIcon(QStringLiteral("/mActionNewGeoPackageLayer.svg")));
+    newS2sBtn->setToolTip(tr("新建源/汇图层（按当前地层单元）"));
+    newS2sBtn->setAutoRaise(true);
+    newS2sBtn->setPopupMode(QToolButton::InstantPopup);
+    auto *newS2sMenu = new QMenu(newS2sBtn);
+    connect(newS2sMenu->addAction(tr("新建源汇图层（源 + 汇）")), &QAction::triggered, this, [this] {
+      if (m_host) m_host->notifyNewSourceSinkLayerRequested(QStringLiteral("all"));
+    });
+    connect(newS2sMenu->addAction(tr("新建源图层")), &QAction::triggered, this, [this] {
+      if (m_host) m_host->notifyNewSourceSinkLayerRequested(QStringLiteral("sources"));
+    });
+    connect(newS2sMenu->addAction(tr("新建汇图层")), &QAction::triggered, this, [this] {
+      if (m_host) m_host->notifyNewSourceSinkLayerRequested(QStringLiteral("sinks"));
+    });
+    newS2sBtn->setMenu(newS2sMenu);
+    hl->addWidget(newS2sBtn);
 
     m_addGroupAct = acts->actionAddGroup(this);
     m_addGroupAct->setText(tr("添加组"));
@@ -276,7 +295,7 @@ private:
   QWidget *buildOpacityBar(QWidget *parent) {
     auto *bar = new QWidget(parent);
     auto *vl = new QHBoxLayout(bar);
-    vl->setContentsMargins(6, 4, 6, 4);
+    vl->setContentsMargins(8, 4, 8, 4);
     vl->setSpacing(4);
     auto *lbl = new QLabel(tr("不透明"), bar);
     vl->addWidget(lbl);
@@ -469,6 +488,18 @@ private:
           moveCurrentNode(m_view, 0);
       });
       menu.addSeparator();
+      auto *s2sSub = menu.addMenu(
+          QgsApplication::getThemeIcon(QStringLiteral("/mActionNewGeoPackageLayer.svg")),
+          tr("新建源汇图层"));
+      connect(s2sSub->addAction(tr("新建源汇图层（源 + 汇）")), &QAction::triggered, this, [this] {
+        if (m_host) m_host->notifyNewSourceSinkLayerRequested(QStringLiteral("all"));
+      });
+      connect(s2sSub->addAction(tr("新建源图层")), &QAction::triggered, this, [this] {
+        if (m_host) m_host->notifyNewSourceSinkLayerRequested(QStringLiteral("sources"));
+      });
+      connect(s2sSub->addAction(tr("新建汇图层")), &QAction::triggered, this, [this] {
+        if (m_host) m_host->notifyNewSourceSinkLayerRequested(QStringLiteral("sinks"));
+      });
       menu.addAction(m_addGroupAct);
       menu.addAction(acts->actionRenameGroupOrLayer(&menu));
       menu.addAction(m_removeAct);
@@ -540,6 +571,10 @@ void Map2DViewHost::notifyLayerPropertiesRequested(const QString &layerId) {
 
 void Map2DViewHost::notifyAttributeTableRequested(const QString &layerId) {
   emit attributeTableRequested(layerId);
+}
+
+void Map2DViewHost::notifyNewSourceSinkLayerRequested(const QString &kind) {
+  emit newSourceSinkLayerRequested(kind);
 }
 
 void Map2DViewHost::notifyLiveStylingRequested() {

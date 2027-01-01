@@ -8,6 +8,7 @@
 
 #include <QObject>
 #include <QString>
+#include <functional>
 #include <QVector>
 
 class QgisCanvasController;
@@ -29,6 +30,7 @@ public:
 
   void setEditingService(QgisEditingService *editingSvc) override;
   QgisEditingService *editingService() const override;
+  void setManagedEditStarter(std::function<bool(const QString &layerId)> starter) override;
 
   bool attach(const QString &unitId,
               const QString &sourcesLayerId,
@@ -74,6 +76,7 @@ public:
 
 private:
   void notifyLiveFeaturesChanged();
+  void notifyLiveFeaturesRolledBack();
   struct Impl;
   Impl *m_impl = nullptr;
 };

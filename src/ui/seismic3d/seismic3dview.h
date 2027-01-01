@@ -61,6 +61,8 @@ public:
   paleo::workspace::LinkageChannel linkageChannel() const override { return m_channel; }
   void setLinkageChannel(paleo::workspace::LinkageChannel channel) override;
   void onLinkageEvent(const paleo::workspace::ViewLinkageEvent &event) override;
+  void prepareForReparent(bool toFloating) override;
+  void finishReparent(bool isFloating) override;
   QVariantMap saveViewState() const override;
   paleo::VoidResult restoreViewState(const QVariantMap &state) override;
 

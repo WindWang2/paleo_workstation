@@ -2,6 +2,7 @@
 #pragma once
 #include "domain/paleoexport.h"
 
+#include "ui/paleodialog.h"
 #include <QWidget>
 
 #include <QList>
@@ -167,7 +168,7 @@ private:
 };
 
 // D5.5 井选择对话框：复选列表（测区井 + 参考井分区标注琥珀/蓝语义 D7.10）
-class PALEO_DOMAIN_UI_WELLS_EXPORT WellSelectionDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellSelectionDialog : public PaleoDialog
 {
   Q_OBJECT
 

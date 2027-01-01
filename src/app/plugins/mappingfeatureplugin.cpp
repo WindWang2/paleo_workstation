@@ -8,11 +8,13 @@
 #include "../../qgis/qgiseditingservice.h"
 #include "../../qgis/qgislayerservice.h"
 #include "../../qgis/qgistopologyguard.h"
+#include "../../qgis/sourcesinkbridge.h"
 #include "../../services/host/ipaleoappcontext.h"
 #include "../../services/workspace/viewdescriptor.h"
 #include "../../ui/docking/shellwidgetregistry.h"
 #include "../../ui/host/ipaleoshellhost.h"
 #include "../../ui/pages/datalist.h"
+#include "../../ui/edittools/editingtoolbar.h"
 #include "../../ui/sourcesinkdrawcontroller.h"
 #include "../../ui/sourcesinkinspectorwidget.h"
 #include "../../ui/workspace/workspaceinspectorpanel.h"
@@ -21,11 +23,36 @@
 #include "../../workflow/sourcesinkworkflow.h"
 
 #include <QMainWindow>
+#include <QMetaMethod>
 #include <QMetaObject>
 #include <QStatusBar>
 #include <QWidget>
 #include <cmath>
 #include <limits>
+
+// File scope is required by moc. Each window gets its own receiver, owned by the controller.
+class PaleoMappingLayerTreeRelay final : public QObject {
+  Q_OBJECT
+public:
+  PaleoMappingLayerTreeRelay(SourceSink::SourceSinkDrawController *ctl, QWidget *mw,
+                             paleo::host::IPaleoShellHost &shell)
+      : QObject(ctl), m_ctl(ctl), m_window(mw), m_shell(&shell) {}
+
+public slots:
+  void onLayerRequested(const QString &kind) {
+    const auto safeCtl = m_ctl;
+    const auto mwPtr = m_window;
+    auto *shellPtr = m_shell;
+    if (!safeCtl) return;
+    shellPtr->showPage(QStringLiteral("compose"));
+    (void)safeCtl->createOrOpenLayersFromTree(mwPtr.data(), kind);
+  }
+
+private:
+  QPointer<SourceSink::SourceSinkDrawController> m_ctl;
+  QPointer<QWidget> m_window;
+  paleo::host::IPaleoShellHost *m_shell;
+};
 
 namespace paleo::app::plugins {
 
@@ -214,6 +241,59 @@ paleo::VoidResult MappingFeaturePlugin::initialize(paleo::host::IPaleoAppContext
   return paleo::VoidResult::ok({});
 }
 
+namespace {
+void wireSourceSinkEditingAndTree(QWidget *mw, paleo::host::IPaleoShellHost &shell,
+                                  SourceSink::SourceSinkDrawController *ctl,
+                                  QList<QMetaObject::Connection> &conns) {
+  if (!mw || !ctl) return;
+  const QPointer<SourceSink::SourceSinkDrawController> safeCtl(ctl);
+  const QPointer<QWidget> mwPtr(mw);
+  if (auto *editTb = mw->findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar"))) {
+    const QPointer<PaleoEditingToolbar> safeTb(editTb);
+    ctl->setManagedEditStarter([safeTb](const QString &layerId) {
+      return safeTb ? safeTb->startEditingLayerById(layerId) : false;
+    });
+    ctl->setLayerSelector([safeTb](const QString &paleoKey) {
+      if (safeTb) (void)safeTb->selectLayerByPaleoKey(paleoKey);
+    });
+    editTb->setCustomAddPointHandler([safeCtl](const QString &paleoLayerId) {
+      if (!safeCtl || !paleoLayerId.startsWith(QLatin1String("source_sink.")) ||
+          !paleoLayerId.endsWith(QLatin1String(".sources")))
+        return false;
+      return safeCtl->startDrawSource().hasValue();
+    });
+    conns.append(QObject::connect(editTb, &PaleoEditingToolbar::editingStopped, ctl,
+        [safeCtl](const QString &layerId, bool) {
+          if (!safeCtl) return;
+          auto *wf = safeCtl->workflow();
+          auto *sess = wf ? wf->nativeSession() : nullptr;
+          if (!sess || !sess->isAttached()) return;
+          if (layerId == sess->sourcesLayerId() || layerId == sess->sinksLayerId())
+            safeCtl->stopDrawing();
+        }));
+  }
+  // The layer tree belongs to the host shell, which runtime plugins cannot link against.
+  for (auto *ltp : mw->findChildren<QWidget *>()) {
+    if (!ltp || !ltp->inherits("LayerTreePanel")) continue;
+    const QMetaObject *meta = ltp->metaObject();
+    const int index = meta->indexOfSignal("newSourceSinkLayerRequested(QString)");
+    if (index >= 0) {
+      auto *relay = new PaleoMappingLayerTreeRelay(ctl, mw, shell);
+      const QMetaObject &relayMeta = PaleoMappingLayerTreeRelay::staticMetaObject;
+      const auto connection = QObject::connect(
+          ltp, meta->method(index), relay,
+          relayMeta.method(relayMeta.indexOfSlot("onLayerRequested(QString)")));
+      if (connection) {
+        conns.append(connection);
+      } else {
+        delete relay;
+      }
+    }
+    break;
+  }
+}
+} // namespace
+
 paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHost &shell) {
   if (!m_app || !m_sourceSinkWf) {
     return paleo::VoidResult::error(QStringLiteral("plugin.mapping.attach"),
@@ -297,9 +377,18 @@ paleo::VoidResult MappingFeaturePlugin::attachWindow(paleo::host::IPaleoShellHos
   wireSeismicOriginLinkage(m_app, shell, m_sourceSinkCtl.data());
   m_sourceSinkInspectorReadOnlyHandle = attachSourceSinkInspector(m_app, shell, mw, m_sourceSinkCtl.data());
 
+  wireSourceSinkEditingAndTree(mw, shell, m_sourceSinkCtl.data(), m_windowConnections);
+
   shell.bindCommand(QStringLiteral("compose.sourcesink.new"),
-                    [this, mwPtr](const paleo::command::CommandContext &, const QVariantMap &) {
-                      if (m_sourceSinkCtl) m_sourceSinkCtl->promptNewOrOpen(mwPtr.data());
+                    [this, mwPtr, shellPtr = &shell](const paleo::command::CommandContext &, const QVariantMap &args) {
+                      if (!m_sourceSinkCtl) return;
+                      const QString kind = args.value(QStringLiteral("kind")).toString();
+                      if (!kind.isEmpty()) {
+                        shellPtr->showPage(QStringLiteral("compose"));
+                        (void)m_sourceSinkCtl->createOrOpenLayersFromTree(mwPtr.data(), kind);
+                      } else {
+                        (void)m_sourceSinkCtl->promptNewOrOpen(mwPtr.data());
+                      }
                     });
   shell.bindCommand(QStringLiteral("compose.sourcesink.drawSource"),
                     [this, mwPtr, shellPtr = &shell](const paleo::command::CommandContext &, const QVariantMap &) {
@@ -452,3 +541,5 @@ void MappingFeaturePlugin::shutdown() {
 }
 
 } // namespace paleo::app::plugins
+
+#include "mappingfeatureplugin.moc"

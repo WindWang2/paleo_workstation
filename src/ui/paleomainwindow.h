@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "domain/workspace/viewlinkageevent.h"
 #include "notifications/paleonotify.h"
 #include "../domain/importrows.h"
 #include "../domain/result.h"
@@ -61,6 +62,7 @@ namespace paleo::fault {
 class FaultInterpretationController;
 }
 namespace paleo::workspace {
+class ActiveViewTracker;
 class ViewRegistry;
 class ViewLinkageHub;
 }
@@ -193,6 +195,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
     void refreshWorkbenchShellCommands();
     paleo::workspace::ViewRegistry *viewRegistry();
     paleo::workspace::ViewLinkageHub *linkageHub();
+    paleo::workspace::ActiveViewTracker *activeViewTracker();
     void setCompanionLayerRegistry(SpatialCompanionLayerRegistry *registry);
   void setEditingServices(QgisSnappingService *snappingSvc, QgisTopologyGuard *topologyGuard);
     void syncWorkspaceContextBar();
@@ -203,6 +206,9 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
     void openAssetSplitRight(const QString &assetId);
     void openReferenceSplitPicker();
     void openCompositePreset(const QString &presetId);
+    void applyWorkspaceLayoutPreset(const QString &presetId);
+    void resetWorkspaceLayout();
+    void expandCurrentCompositeToNativeDock();
     void tearOffCurrentTab();
     void openWorkspaceInspector();
     PaleoUndoGroupRouter *undoRouter();
@@ -211,6 +217,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public QMainWindow
     void restoreWindowState();
     void saveCanvasExtent();
     void restoreCanvasExtent();
+    void saveProjectDockLayout();
     int restoreViewSession(quint64 openedSession);
     void attachWorkbench(MappingWorkbench *workbench, class EvidenceInteraction *evidence = nullptr);
     bool isWorkbenchAttached() const;
@@ -277,6 +284,9 @@ public:
     void wireDataImportRequests(DataPage *dataPage, DataImportService *importSvc, DataPreviewTabs *preview);
     void attachProjectDashboard(DataPage *dataPage, DataPreviewTabs *preview);
     void attachDataProjectOpen(DataPage *dataPage);
+    void attachDataListLinkage(DataPage *dataPage);
+    void registerLinkageView(paleo::workspace::ViewLinkageHub *hub, const QString &activeInstanceId,
+                             paleo::workspace::LinkageChannel defaultChannel);
     void setImportToolsEnabled(bool enabled);
     void attachDataPage(DataPage *dataPage,
                         DataImportService *importSvc, PaleoTaskService *taskSvc);
@@ -307,6 +317,8 @@ public:
     void updateUndoProjectGate(bool readOnly);
     void resetUndoFocus();
     PaleoLayoutDesignerShell *newLayoutShell(QgsLayout *layout);
+    PaleoLayoutDesignerShell *openLayoutDesigner(QgsLayout *layout);
+    void presentLayoutShell(PaleoLayoutDesignerShell *shell);
     void attachMapBookSurface();
     void attachReleasePanel(PaleoProjectStore *store);
     void attachMappingPublishGate(ComposePage *composePage, MapVersionController *versions,

@@ -2,6 +2,7 @@
 #include "wellsitingpanel.h"
 #include "../windowsizing_internal.h"
 #include "pageshared.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 #include "../../workflow/wellsitingworkflow.h"
 #include "qgis/coordinateeditor.h"
@@ -123,18 +124,11 @@ WellSitingPanel::WellSitingPanel( WellSitingWorkflow *wf, QWidget *parent )
   lay->addWidget( note );
 
   // ---- 候选点位段 ----
-  lay->addWidget( caption( tr( "候选点位" ), this ) );
-  auto *genRow = new QWidget( this );
-  auto *genLay = new QHBoxLayout( genRow );
-  genLay->setContentsMargins( 0, 0, 0, 0 );
-  auto *gen = new QPushButton( tr( "生成候选" ), genRow );
+  auto *gen = new QPushButton( tr( "生成候选" ), this );
   gen->setObjectName( QStringLiteral( "sitingGenButton" ) );
-  genLay->addWidget( gen );
-  auto *clearGen = new QPushButton( tr( "清除候选" ), genRow );
+  auto *clearGen = new QPushButton( tr( "清除候选" ), this );
   clearGen->setObjectName( QStringLiteral( "sitingClearGenButton" ) );
-  genLay->addWidget( clearGen );
-  genLay->addStretch( 1 );
-  lay->addWidget( genRow );
+  lay->addLayout( paleo::ui::makeSplitActionRow( caption( tr( "候选点位" ), this ), { gen, clearGen } ) );
   connect( gen, &QPushButton::clicked, this, &WellSitingPanel::generateCandidates );
   connect( clearGen, &QPushButton::clicked, this, [this] {
     if ( m_wf )
@@ -168,21 +162,15 @@ WellSitingPanel::WellSitingPanel( WellSitingWorkflow *wf, QWidget *parent )
   plannedTable->horizontalHeader()->setStretchLastSection( true );
   lay->addWidget( plannedTable );
 
-  auto *plannedOps = new QWidget( this );
-  auto *opsLay = new QHBoxLayout( plannedOps );
-  opsLay->setContentsMargins( 0, 0, 0, 0 );
-  auto *rename = new QPushButton( tr( "重命名" ), plannedOps );
+  auto *rename = new QPushButton( tr( "重命名" ), this );
   rename->setObjectName( QStringLiteral( "sitingRenameButton" ) );
   rename->setEnabled( false ); // §35 禁用带原因
   rename->setToolTip( tr( "先在计划井表选中一行" ) );
-  opsLay->addWidget( rename );
-  auto *remove = new QPushButton( tr( "删除" ), plannedOps );
+  auto *remove = new QPushButton( tr( "删除" ), this );
   remove->setObjectName( QStringLiteral( "sitingRemoveButton" ) );
   remove->setEnabled( false );
   remove->setToolTip( tr( "先在计划井表选中一行" ) );
-  opsLay->addWidget( remove );
-  opsLay->addStretch( 1 );
-  lay->addWidget( plannedOps );
+  lay->addLayout( paleo::ui::makeCompactActionRow( { rename, remove } ) );
   connect( rename, &QPushButton::clicked, this, &WellSitingPanel::renameSelectedPlanned );
   connect( remove, &QPushButton::clicked, this, &WellSitingPanel::removeSelectedPlanned );
   const auto armPlannedOps = [plannedTable, rename, remove]() {
@@ -200,7 +188,7 @@ WellSitingPanel::WellSitingPanel( WellSitingWorkflow *wf, QWidget *parent )
       remove->setToolTip( tr( "先在计划井表选中一行" ) );
     }
   };
-  connect( plannedTable, &QTableWidget::itemSelectionChanged, plannedOps, armPlannedOps );
+  connect( plannedTable, &QTableWidget::itemSelectionChanged, rename, armPlannedOps );
 
   // ---- 方案评估段 ----
   buildEvaluationSection( lay );

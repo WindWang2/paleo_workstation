@@ -1,7 +1,10 @@
 // 层：视图
 #pragma once
 #include "domain/paleoexport.h"
+#include <QAction>
+#include <QCloseEvent>
 #include <QDialog>
+#include <QSizePolicy>
 #include <QList>
 #include <QPointer>
 #include <QString>
@@ -114,6 +117,48 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutDesignerShell : public QDialog
     explicit PaleoLayoutDesignerShell( QgsLayout *layout, QWidget *parent = nullptr );
     ~PaleoLayoutDesignerShell() override;
 
+    //! 切换为可嵌入 DockHost 的 Qt::Widget 模式（关闭改为发 embeddedCloseRequested，Esc 不隐藏）。
+    void setEmbeddedMode( bool embedded )
+    {
+      if ( m_embedded == embedded ) return;
+      m_embedded = embedded;
+      const Qt::WindowFlags base = windowFlags() & ~Qt::WindowType_Mask;
+      setWindowFlags( base | ( m_embedded ? Qt::Widget : Qt::Dialog ) );
+      if ( m_embedded ) { setModal( false ); setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Expanding ); }
+      if ( m_embedded )
+      {
+        for ( QAction *action : findChildren<QAction *>() )
+        {
+          const Qt::ShortcutContext previous = action->shortcutContext();
+          if ( previous != Qt::WindowShortcut && previous != Qt::ApplicationShortcut ) continue;
+          action->setShortcutContext( Qt::WidgetWithChildrenShortcut );
+          m_embeddedShortcutActions.append( action );
+          // 撤销/重做等动作原先只挂在工具栏或菜单上；挂到壳上，嵌入后焦点在设计器任意子控件内仍可用。
+          if ( !action->shortcuts().isEmpty() && !action->associatedObjects().isEmpty() && !actions().contains( action ) )
+          {
+            addAction( action );
+            m_embeddedAttachedActions.append( action );
+          }
+        }
+      }
+      else
+      {
+        for ( const auto &action : m_embeddedShortcutActions )
+          if ( action ) action->setShortcutContext( Qt::WindowShortcut );
+        for ( const auto &action : m_embeddedAttachedActions )
+          if ( action ) removeAction( action.data() );
+        m_embeddedShortcutActions.clear();
+        m_embeddedAttachedActions.clear();
+      }
+    }
+    bool isEmbeddedMode() const { return m_embedded; }
+    static PaleoLayoutDesignerShell *createEmbedded( QgsLayout *layout, QWidget *parent = nullptr )
+    {
+      auto *shell = new PaleoLayoutDesignerShell( layout, parent );
+      shell->setEmbeddedMode( true );
+      return shell;
+    }
+
     // #85：注入任务服务后导出经任务池 worker（版面快照 → 后台重建导出）。
     void setTaskService( PaleoTaskService *service );
 
@@ -166,11 +211,20 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutDesignerShell : public QDialog
     // actions (the interface contract allows null when nothing was exported).
     QgsLayoutDesignerInterface::ExportResults *lastExportResults() const { return m_lastExportResults; }
 
+  signals:
+    void embeddedCloseRequested();
+
   public slots:
     void showRulers( bool visible );
+    void reject() override { if ( !m_embedded ) QDialog::reject(); }
 
   protected:
     void showEvent( QShowEvent *event ) override;
+    void closeEvent( QCloseEvent *event ) override
+    {
+      if ( m_embedded ) { if ( event ) event->ignore(); emit embeddedCloseRequested(); return; }
+      QDialog::closeEvent( event );
+    }
 
   private:
     void buildChrome();
@@ -247,6 +301,9 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutDesignerShell : public QDialog
 
     QList<QPointer<QDockWidget>> m_extraDocks;
     bool m_atlasPreviewEnabled = false;
+    bool m_embedded = false;
+    QList<QPointer<QAction>> m_embeddedShortcutActions;
+    QList<QPointer<QAction>> m_embeddedAttachedActions;
 
     QgsLayoutDesignerInterface::ExportResults *m_lastExportResults = nullptr;
 };

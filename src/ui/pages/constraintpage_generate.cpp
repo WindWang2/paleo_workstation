@@ -7,6 +7,7 @@
 #include "constraintpage_internal.h"
 
 #include "pageshared.h"
+#include "../common/layouthelpers.h"
 #include "../../linkage/selectioncontext.h"
 
 #include "../../domain/singlefactorstrategy.h" // 方向67：strategy_id 血缘（生成 handler 查策略包）
@@ -54,6 +55,7 @@ void ConstraintPage::buildGenerateSection( QWidget *content, QVBoxLayout *lay )
   guidanceRow->addWidget(guidance, 1);
   auto *locate = new QPushButton(tr("去准备"), content);
   locate->setObjectName(QStringLiteral("factorNextStepButton"));
+  paleo::ui::compactButton(locate);
   guidanceRow->addWidget(locate);
   lay->addLayout(guidanceRow);
   connect(locate, &QPushButton::clicked, this, [this, locate] {
@@ -71,8 +73,6 @@ void ConstraintPage::buildGenerateSection( QWidget *content, QVBoxLayout *lay )
         target->setFocus(Qt::OtherFocusReason);
     });
   });
-  auto *actions = new QHBoxLayout;
-  actions->setSpacing(PaleoTheme::tokens().spacingXs);
   // 本页主操作（DESIGN.md primary 三用途之一）：生成单因素图突出；
   // 其余动作保持常规面并按组分隔。
   // 反馈 #19：一键默认路径「提取并生成」= 提取井点 → 生成单因素图，逐步按钮保留。
@@ -80,25 +80,23 @@ void ConstraintPage::buildGenerateSection( QWidget *content, QVBoxLayout *lay )
   oneClick->setObjectName(QStringLiteral("factorOneClickButton"));
   oneClick->setEnabled(false);
   oneClick->setAccessibleName(tr("按推荐或当前参数生成等值图"));
-  markPrimaryButton(oneClick); actions->addWidget(oneClick, 1);
+  markPrimaryButton(oneClick);
   connect(oneClick, &QPushButton::clicked, this, &ConstraintPage::startOneClick);
   auto *generate = new QPushButton(tr("生成等值图"), this);
   generate->setObjectName( QStringLiteral( "generateFactorButton" ) );
   generate->setEnabled( false ); // 先勾选一个单因素（updateFactorActionStates 管 tooltip）
   markPrimaryButton( generate );
-  actions->addWidget( generate, 1 ); generate->hide();
+  generate->hide();
   auto *cancel = new QPushButton( tr( "取消" ), content );
   cancel->setObjectName( QStringLiteral( "factorCancelButton" ) );
   cancel->setEnabled( false );
   cancel->setToolTip( tr( "当前没有正在运行的单因素任务" ) );
-  actions->addWidget( cancel );
   cancel->hide();
   connect( cancel, &QPushButton::clicked, this, &ConstraintPage::runCancelRequested );
   auto *tasks = new QPushButton(tr("任务中心"), content);
   tasks->setObjectName(QStringLiteral("factorTaskCenterButton"));
   tasks->setToolTip(tr("查看计算进度、任务日志与失败原因"));
-  actions->addWidget(tasks);
-  lay->addLayout(actions);
+  lay->addLayout(paleo::ui::makeCompactActionRow({oneClick, generate, cancel, tasks}));
   connect(tasks, &QPushButton::clicked, this, &ConstraintPage::taskCenterRequested);
   auto *progress = new QProgressBar(content);
   progress->setObjectName(QStringLiteral("factorProgressBar"));
@@ -718,7 +716,9 @@ void ConstraintPage::buildFactorResultsSection(QWidget *content, QVBoxLayout *la
   results->setEditTriggers(QAbstractItemView::NoEditTriggers);
   results->setVisible(false);
   lay->addWidget(results);
-  auto *actions = new QVBoxLayout;
+  auto *actions = new QHBoxLayout;
+  actions->setContentsMargins(0, 0, 0, 0);
+  actions->setSpacing(PaleoTheme::tokens().spacingXs);
   for (const auto &entry :
        QVector<QPair<QString, QString>>{{QStringLiteral("show"), tr("显示成果")},
                                         {QStringLiteral("graph"), tr("追溯数据来源")},
@@ -727,6 +727,7 @@ void ConstraintPage::buildFactorResultsSection(QWidget *content, QVBoxLayout *la
     button->setObjectName(QStringLiteral("factorResult_") + entry.first);
     button->setEnabled(false);
     button->setToolTip(tr("先选择一个已保存且文件可用的成果版本"));
+    paleo::ui::compactButton(button);
     actions->addWidget(button);
     connect(button, &QPushButton::clicked, this, [this, results, action = entry.first] {
       const auto *item = results->item(results->currentRow(), 0);
@@ -747,6 +748,7 @@ void ConstraintPage::buildFactorResultsSection(QWidget *content, QVBoxLayout *la
                   : tr("显示所选成果版本"));
             });
   }
+  actions->addStretch(1);
   lay->addLayout(actions);
   connect(results, &QTableWidget::cellDoubleClicked, this, [this, results](int row, int) {
     const auto data = results->item(row, 0)->data(Qt::UserRole).toMap();

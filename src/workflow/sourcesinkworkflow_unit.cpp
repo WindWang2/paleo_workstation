@@ -20,7 +20,7 @@ paleo::VoidResult SourceSinkWorkflow::createOrOpenForStratigraphicUnit(
   if ( !bindRes )
     return paleo::VoidResult::error( bindRes.code(), bindRes.message() );
 
-  const FrameworkBinding binding = bindRes.value();
+  const FrameworkBinding &binding = bindRes.value();
   const QString unitKey = binding.unitId;
   SourceSinkStore store( m_catalog, m_projectDir );
   const QString existingId = store.assetIdForUnit( unitKey );
@@ -88,6 +88,13 @@ void SourceSinkWorkflow::closeActiveDocumentIfClean()
 {
   if ( !m_hasDocument || m_dirty )
     return;
+  discardAndCloseActiveDocument();
+}
+
+void SourceSinkWorkflow::discardAndCloseActiveDocument()
+{
+  if ( !m_hasDocument )
+    return;
   if ( m_nativeSession && m_nativeSession->isAttached() )
     (void)m_nativeSession->detach( false );
   m_hasDocument = false;
@@ -96,6 +103,44 @@ void SourceSinkWorkflow::closeActiveDocumentIfClean()
   m_doc = SystemDocument();
   setDirty( false );
   emit documentChanged();
+}
+
+paleo::VoidResult SourceSinkWorkflow::updateSourcePosition( const QString &sourceId,
+                                                            const QPointF &localPoint )
+{
+  const paleo::VoidResult wr = ensureWritable();
+  if ( !wr )
+    return wr;
+  if ( !m_hasDocument )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.no_document" ),
+                                     QStringLiteral( "没有已打开的源汇系统" ) );
+  if ( !std::isfinite( localPoint.x() ) || !std::isfinite( localPoint.y() ) )
+    return paleo::VoidResult::error( QStringLiteral( "sourcesink.invalid_point" ),
+                                     QStringLiteral( "源点坐标无效" ) );
+  for ( auto &s : m_doc.sources )
+  {
+    if ( s.id == sourceId )
+    {
+      s.point = localPoint;
+      if ( m_nativeSession && m_nativeSession->isAttached() )
+      {
+        const paleo::VoidResult r = m_nativeSession->updateSourceGeometryAndProvenance( s );
+        if ( !r )
+          return r;
+      }
+      else
+      {
+        const paleo::VoidResult pr = persistWorkingCopy();
+        if ( !pr )
+          return pr;
+      }
+      setDirty( true );
+      emit documentChanged();
+      return paleo::VoidResult::ok( {} );
+    }
+  }
+  return paleo::VoidResult::error( QStringLiteral( "sourcesink.source_not_found" ),
+                                   QStringLiteral( "未找到指定源点" ) );
 }
 
 paleo::VoidResult SourceSinkWorkflow::checkFaciesSinkUnitCompatibility(

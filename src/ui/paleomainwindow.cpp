@@ -498,11 +498,10 @@ void PaleoMainWindow::onProjectOpened()
 
     if (auto *list = findChild<QListWidget *>(QStringLiteral("recentProjectsList")))
     {
-      list->clear();
-      for (const QString &p : recent)
-      {
-        auto *item = new QListWidgetItem(p, list);
-        item->setData(Qt::UserRole, p);
+      const QIcon icon = (list->count() && list->item(0)->flags() != Qt::NoItemFlags) ? list->item(0)->icon() : QIcon(); list->clear();
+      for (const QString &p : recent) {
+        const QFileInfo fi(p); auto *item = new QListWidgetItem(icon, fi.completeBaseName() + QStringLiteral("\n") + fi.absolutePath(), list);
+        item->setToolTip(p); item->setData(Qt::UserRole, p);
       }
     }
   }
@@ -954,7 +953,7 @@ bool PaleoMainWindow::saveProjectThroughStore(PaleoProjectStore *store, QString 
       return fail(saveRes.message().isEmpty() ? tr("地层解释修订未能保存，工程保持打开；请查看地层对比中的错误提示。") : saveRes.message());
   }
   auto writeQgz = [this] {
-    saveCanvasExtent(); // display state travels inside the .qgz
+    saveCanvasExtent(); saveProjectDockLayout(); // display & dock layout v2 travel inside .qgz
     const bool ok = m_impl->m_projectSvc->writeProject();
     return PaleoProjectStore::WriteResult{
         ok, ok ? QString() : m_impl->m_projectSvc->lastErrors().join(QLatin1Char(';'))};

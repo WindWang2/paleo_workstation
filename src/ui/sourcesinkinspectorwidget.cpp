@@ -3,6 +3,7 @@
 
 #include "../qgis/qgistopologyguard.h"
 #include "../qgis/sourcesinknativesession.h"
+#include "common/layouthelpers.h"
 #include "paleotheme.h"
 #include "sourcesinkdrawcontroller.h"
 
@@ -89,18 +90,15 @@ void SourceSinkInspectorWidget::buildUi()
   m_unitLabel = new QLabel( this );
   m_unitLabel->setObjectName( QStringLiteral( "ssInspectorUnitLabel" ) );
   m_unitLabel->setWordWrap( true );
-  PaleoTheme::applyThemedStyleSheet( m_unitLabel, [] {
-    return QStringLiteral( "QLabel { color: %1; }" ).arg( PaleoTheme::tokens().textMuted.name() );
-  } );
+  PaleoTheme::styleMutedCaption( m_unitLabel );
   root->addWidget( m_unitLabel );
 
   m_bindCurrentUnitBtn = new QPushButton( tr( "新建/切换到当前地层源汇" ), this );
   m_bindCurrentUnitBtn->setObjectName( QStringLiteral( "ssInspectorBindCurrentUnitBtn" ) );
+  paleo::ui::compactButton( m_bindCurrentUnitBtn );
   m_bindCurrentUnitBtn->hide();
-  root->addWidget( m_bindCurrentUnitBtn );
+  root->addWidget( m_bindCurrentUnitBtn, 0, Qt::AlignLeft );
 
-  auto *quickRow = new QHBoxLayout();
-  quickRow->setSpacing( tok.spacingXs );
   m_drawSourceBtn = new QPushButton( tr( "绘制源" ), this );
   m_drawSourceBtn->setObjectName( QStringLiteral( "ssInspectorDrawSourceBtn" ) );
   m_drawSinkBtn = new QPushButton( tr( "绘制汇" ), this );
@@ -109,11 +107,8 @@ void SourceSinkInspectorWidget::buildUi()
   m_importSeismicBtn->setObjectName( QStringLiteral( "ssInspectorImportSeismicBtn" ) );
   m_importFaciesBtn = new QPushButton( tr( "从古地理图取汇" ), this );
   m_importFaciesBtn->setObjectName( QStringLiteral( "ssInspectorImportFaciesBtn" ) );
-  quickRow->addWidget( m_drawSourceBtn );
-  quickRow->addWidget( m_drawSinkBtn );
-  quickRow->addWidget( m_importSeismicBtn );
-  root->addLayout( quickRow );
-  root->addWidget( m_importFaciesBtn );
+  root->addLayout( paleo::ui::makeCompactActionRow( { m_drawSourceBtn, m_drawSinkBtn } ) );
+  root->addLayout( paleo::ui::makeCompactActionRow( { m_importSeismicBtn, m_importFaciesBtn } ) );
 
   // ---- 2. 源列表 + 内联方位编辑 + 溯源卡片 ----
   m_sourcesTree = new QTreeWidget( this );
@@ -127,8 +122,6 @@ void SourceSinkInspectorWidget::buildUi()
   m_sourcesTree->header()->setSectionResizeMode( 2, QHeaderView::ResizeToContents );
   root->addWidget( m_sourcesTree );
 
-  auto *azRow = new QHBoxLayout();
-  azRow->setSpacing( tok.spacingXs );
   m_azimuthSpin = new QDoubleSpinBox( this );
   m_azimuthSpin->setObjectName( QStringLiteral( "ssInspectorAzimuthSpin" ) );
   m_azimuthSpin->setRange( 0.0, 359.9 );
@@ -140,10 +133,7 @@ void SourceSinkInspectorWidget::buildUi()
   m_applyAzimuthBtn->setObjectName( QStringLiteral( "ssInspectorApplyAzimuthBtn" ) );
   m_deleteSourceBtn = new QPushButton( tr( "删除源" ), this );
   m_deleteSourceBtn->setObjectName( QStringLiteral( "ssInspectorDeleteSourceBtn" ) );
-  azRow->addWidget( m_azimuthSpin, 1 );
-  azRow->addWidget( m_applyAzimuthBtn );
-  azRow->addWidget( m_deleteSourceBtn );
-  root->addLayout( azRow );
+  root->addLayout( paleo::ui::makeSplitActionRow( m_azimuthSpin, { m_applyAzimuthBtn, m_deleteSourceBtn } ) );
 
   m_provenanceCard = new QWidget( this );
   m_provenanceCard->setObjectName( QStringLiteral( "ssInspectorProvenanceCard" ) );
@@ -163,17 +153,13 @@ void SourceSinkInspectorWidget::buildUi()
   m_provenanceStatusLabel = new QLabel( m_provenanceCard );
   m_provenanceStatusLabel->setObjectName( QStringLiteral( "ssInspectorProvenanceStatus" ) );
   m_provenanceStatusLabel->setWordWrap( true );
-  auto *provBtnRow = new QHBoxLayout();
-  provBtnRow->setSpacing( tok.spacingXs );
   m_jumpOriginBtn = new QPushButton( tr( "跳转剖面定位" ), m_provenanceCard );
   m_jumpOriginBtn->setObjectName( QStringLiteral( "ssInspectorJumpOriginBtn" ) );
   m_realignOriginBtn = new QPushButton( tr( "一键重新对齐" ), m_provenanceCard );
   m_realignOriginBtn->setObjectName( QStringLiteral( "ssInspectorRealignOriginBtn" ) );
-  provBtnRow->addWidget( m_jumpOriginBtn );
-  provBtnRow->addWidget( m_realignOriginBtn );
   provLay->addWidget( m_provenanceDetailLabel );
   provLay->addWidget( m_provenanceStatusLabel );
-  provLay->addLayout( provBtnRow );
+  provLay->addLayout( paleo::ui::makeCompactActionRow( { m_jumpOriginBtn, m_realignOriginBtn } ) );
   m_provenanceCard->hide();
   root->addWidget( m_provenanceCard );
 
@@ -195,15 +181,11 @@ void SourceSinkInspectorWidget::buildUi()
   m_sinkDetailLabel->hide();
   root->addWidget( m_sinkDetailLabel );
 
-  auto *sinkRow = new QHBoxLayout();
-  sinkRow->setSpacing( tok.spacingXs );
   m_deleteSinkBtn = new QPushButton( tr( "删除汇" ), this );
   m_deleteSinkBtn->setObjectName( QStringLiteral( "ssInspectorDeleteSinkBtn" ) );
   m_topoCheckBtn = new QPushButton( tr( "检查汇拓扑" ), this );
   m_topoCheckBtn->setObjectName( QStringLiteral( "ssInspectorTopoCheckBtn" ) );
-  sinkRow->addWidget( m_deleteSinkBtn );
-  sinkRow->addWidget( m_topoCheckBtn );
-  root->addLayout( sinkRow );
+  root->addLayout( paleo::ui::makeCompactActionRow( { m_deleteSinkBtn, m_topoCheckBtn } ) );
 
   m_topoSummaryLabel = new QLabel( this );
   m_topoSummaryLabel->setObjectName( QStringLiteral( "ssInspectorTopoSummary" ) );
@@ -519,23 +501,17 @@ void SourceSinkInspectorWidget::updateSourceDetailPanel()
   if ( deleted )
   {
     m_provenanceStatusLabel->setText( tr( "状态：上游地震标注已删除（保留当前坐标）" ) );
-    PaleoTheme::applyThemedStyleSheet( m_provenanceStatusLabel, [] {
-      return QStringLiteral( "QLabel { color: %1; }" ).arg( PaleoTheme::tokens().errorText.name() );
-    } );
+    PaleoTheme::styleTextRole( m_provenanceStatusLabel, PaleoTheme::TextRole::Error );
   }
   else if ( o.originStale )
   {
     m_provenanceStatusLabel->setText( tr( "状态：上游地震标注已移动，可一键重新对齐" ) );
-    PaleoTheme::applyThemedStyleSheet( m_provenanceStatusLabel, [] {
-      return QStringLiteral( "QLabel { color: %1; }" ).arg( PaleoTheme::tokens().warningText.name() );
-    } );
+    PaleoTheme::styleTextRole( m_provenanceStatusLabel, PaleoTheme::TextRole::Warning );
   }
   else
   {
     m_provenanceStatusLabel->setText( tr( "状态：已与上游地震标注坐标一致" ) );
-    PaleoTheme::applyThemedStyleSheet( m_provenanceStatusLabel, [] {
-      return QStringLiteral( "QLabel { color: %1; }" ).arg( PaleoTheme::tokens().successText.name() );
-    } );
+    PaleoTheme::styleTextRole( m_provenanceStatusLabel, PaleoTheme::TextRole::Success );
   }
   const bool writable = !m_readOnly && !( m_controller && m_controller->isReadOnly() );
   m_jumpOriginBtn->setEnabled( !deleted );

@@ -269,7 +269,8 @@ CompiledQuery CompiledQuery::compile(const DataQuery &q)
       case FilterDim::Role:
       case FilterDim::Entity:
       case FilterDim::Tag:
-        break; // Type/Role/Entity/Tag 原值 CI；Status 在 match 折回阶段码
+      case FilterDim::Source:
+        break; // Type/Role/Entity/Tag 原值 CI；Status/Source 在 match 折回规范码
       case FilterDim::Regex:
         if (!c.value.isEmpty())
         {
@@ -383,6 +384,9 @@ bool CompiledQuery::matchCondition(const CompiledCondition &c,
     case FilterDim::Warned:
       hit = row.unresolved;
       break;
+    case FilterDim::Source:
+      hit = assetRowSourceCode(row) == canonicalFilterSource(c.src.value);
+      break;
   }
   return c.src.negate ? !hit : hit;
 }
@@ -457,6 +461,7 @@ bool filterDimFromKey(const QString &key, FilterDim *out)
       {"entity", FilterDim::Entity},      {"tag", FilterDim::Tag},
       {"re", FilterDim::Regex},           {"unlinked", FilterDim::Unlinked},
       {"unknownType", FilterDim::UnknownType}, {"warned", FilterDim::Warned},
+      {"source", FilterDim::Source},
   };
   for (const auto &m : kDims)
     if (key == QLatin1String(m.k))

@@ -6,6 +6,7 @@
 #include "sectionhorizonbands.h"
 #include <QPainter>
 #include <QPainterPath>
+#include <QSet>
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -14,7 +15,8 @@ namespace seismic {
 // Pure drawing: time/column conversion comes from the owning view's existing axes.
 inline void paintSectionHorizons(QPainter& painter,const QRectF& clip,const SectionHorizons& overlay,
                                  const std::function<QPointF(int,double)>& pixelAt,
-                                 bool showSecondary=false,bool showBands=true,double bandAlpha=0.22){
+                                 bool showSecondary=false,const QSet<QString>* hiddenIds=nullptr,
+                                 bool showPrimary=true,bool showBands=true,double bandAlpha=0.22){
   painter.save();painter.setClipRect(clip,Qt::IntersectClip);painter.setRenderHint(QPainter::Antialiasing);
   const auto& ink=PaleoTheme::tokens(PaleoTheme::Theme::Light);
   auto font=PaleoTheme::bodyFont();font.setPointSize(PaleoTheme::tokens().labelPt);painter.setFont(font);
@@ -55,9 +57,15 @@ inline void paintSectionHorizons(QPainter& painter,const QRectF& clip,const Sect
     painter.drawText(badge,Qt::AlignCenter,text);
   };
   // 先绘制一级层位并优先占用标注位，避免二级细虚线标签遮挡一级主界线。
-  for(const auto& curve:overlay.curves){if(curve.level!=2)paintCurve(curve,false);}
+  if(showPrimary){
+    for(const auto& curve:overlay.curves){
+      if(curve.level!=2&&(!hiddenIds||!hiddenIds->contains(curve.id)))paintCurve(curve,false);
+    }
+  }
   if(showSecondary){
-    for(const auto& curve:overlay.curves){if(curve.level==2)paintCurve(curve,true);}
+    for(const auto& curve:overlay.curves){
+      if(curve.level==2&&(!hiddenIds||!hiddenIds->contains(curve.id)))paintCurve(curve,true);
+    }
   }
   if(showBands)paintSectionHorizonBandLabels(painter,bandLabels,labels);
   painter.restore();

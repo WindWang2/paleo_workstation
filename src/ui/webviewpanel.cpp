@@ -1,10 +1,13 @@
 // 层：视图
 #include "webviewpanel.h"
+#include "common/layouthelpers.h"
 #include "paleotheme.h"
 
 #include <QCoreApplication>
+#include <QEvent>
 #include <QAction>
 #include <QDesktopServices>
+#include <QDockWidget>
 #include <QGuiApplication>
 #include <QDir>
 #include "paleofiledialog.h"
@@ -15,6 +18,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QStackedLayout>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #if PALEO_HAVE_WEBENGINE
@@ -78,9 +82,9 @@ void handleDownloadRequest(QWebEngineDownloadRequest *download)
 // DESIGN.md tokens: status/fallback text uses text-muted #5D6E80.
 // 状态文字次级色（DESIGN.md text-muted）——从 PaleoTheme 现取（随主题翻转），
 // 活体注册：切主题自动重算。
-static void applyMutedStyle(QWidget *w)
+static void applyMutedStyle(QLabel *w)
 {
-  PaleoTheme::applyThemedStyleSheet(w, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  PaleoTheme::styleMutedCaption(w);
 }
 
 WebViewPanel::WebViewPanel(QWidget *parent)
@@ -119,7 +123,6 @@ WebViewPanel::WebViewPanel(QWidget *parent)
   m_recoveryButton = new QPushButton(statusPage);
   m_recoveryButton->setObjectName(QStringLiteral("webRecoveryButton"));
   m_recoveryButton->hide();
-  lay->addWidget(m_recoveryButton, 0, Qt::AlignHCenter);
   m_externalButton = new QPushButton(tr("用系统浏览器打开"), statusPage);
   m_externalButton->setObjectName(QStringLiteral("webExternalButton"));
   m_externalButton->setVisible(false);
@@ -127,9 +130,10 @@ WebViewPanel::WebViewPanel(QWidget *parent)
     if (isAllowedUrl(m_url)) // 外部打开前用同一份白名单再校验一次（#82）
       QDesktopServices::openUrl(m_url);
   });
-  lay->addWidget(m_externalButton, 0, Qt::AlignHCenter);
+  lay->addLayout(paleo::ui::makeCompactActionRow({m_recoveryButton, m_externalButton}, Qt::AlignHCenter));
   lay->addStretch(1);
   m_stack->addWidget(statusPage);
+  watchAncestors();
 }
 
 void WebViewPanel::setRecoveryAction(QAction *action)
@@ -166,6 +170,7 @@ bool WebViewPanel::isNavigationAllowed(const QUrl &url)
 
 WebViewPanel::~WebViewPanel()
 {
+  unwatchAncestors();
 #if PALEO_HAVE_WEBENGINE
   // 页面先于配置销毁。共享的离线配置不归本视图所有，不能在这里删。
   delete m_engine;
@@ -360,6 +365,129 @@ void WebViewPanel::showFallback(const QString &reason)
     m_externalButton->setVisible(isAllowedUrl(m_url));
   if (m_stack)
     m_stack->setCurrentIndex(0);
+}
+
+void WebViewPanel::unwatchAncestors()
+{
+  for (const auto &ancestor : m_watchedAncestors)
+    if (ancestor)
+      ancestor->removeEventFilter(this);
+  m_watchedAncestors.clear();
+  for (const auto &connection : m_dockConnections)
+    disconnect(connection);
+  m_dockConnections.clear();
+}
+
+void WebViewPanel::watchAncestors()
+{
+  unwatchAncestors();
+  // 祖先容器换父级或浮动时本面板不一定收到通知，需监听当前祖先链。
+  for (QWidget *p = parentWidget(); p; p = p->parentWidget())
+  {
+    p->installEventFilter(this);
+    m_watchedAncestors.append(p);
+    if (auto *dock = qobject_cast<QDockWidget *>(p))
+    {
+      // QDockWidget 浮动/回停只改窗口标志、不换父级，以此信号兜底。
+      m_dockConnections.append(connect(dock, &QDockWidget::topLevelChanged, this, [this](bool) {
+        beginObservedReparent();
+      }));
+    }
+  }
+}
+
+void WebViewPanel::beginObservedReparent()
+{
+  if (m_reparenting)
+    return;
+  prepareForReparent(false);
+  // 同一次迁移会触发多个通知，合并为一次，并保证成对恢复绘制。
+  QTimer::singleShot(0, this, [this] {
+    if (!m_reparenting)
+      return;
+    watchAncestors();
+    finishReparent(window() != this);
+  });
+}
+
+void WebViewPanel::handleReparentEvent(QObject *watched, QEvent *e)
+{
+  if (!e)
+    return;
+  switch (e->type())
+  {
+    case QEvent::ParentAboutToChange:
+    case QEvent::WindowAboutToChangeInternal:
+    case QEvent::WindowChangeInternal:
+      beginObservedReparent();
+      break;
+    case QEvent::ParentChange:
+      watchAncestors();
+      beginObservedReparent();
+      break;
+    case QEvent::WinIdChange:
+    {
+      // 原生窗口销毁发生在浮动/回停重建之前；忽略初次创建窗口。
+      auto *dock = qobject_cast<QDockWidget *>(watched);
+      if (dock && !dock->internalWinId())
+        beginObservedReparent();
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+bool WebViewPanel::event(QEvent *e)
+{
+  handleReparentEvent(this, e);
+  return QWidget::event(e);
+}
+
+bool WebViewPanel::eventFilter(QObject *watched, QEvent *e)
+{
+  if (watched != this && e)
+  {
+    switch (e->type())
+    {
+      case QEvent::ParentAboutToChange:
+      case QEvent::ParentChange:
+      case QEvent::WindowAboutToChangeInternal:
+      case QEvent::WindowChangeInternal:
+      case QEvent::WinIdChange:
+        handleReparentEvent(watched, e);
+        break;
+      default:
+        break;
+    }
+  }
+  return QWidget::eventFilter(watched, e);
+}
+
+void WebViewPanel::prepareForReparent(bool toFloating)
+{
+  Q_UNUSED(toFloating);
+  m_reparenting = true;
+  setUpdatesEnabled(false);
+}
+
+void WebViewPanel::finishReparent(bool isFloating)
+{
+  Q_UNUSED(isFloating);
+  m_reparenting = false;
+  setUpdatesEnabled(true);
+#if PALEO_HAVE_WEBENGINE
+  if (m_engine)
+  {
+    if (m_stack && m_lastError.isEmpty() && m_url.isValid())
+      m_stack->setCurrentWidget(m_engine);
+    if (!m_pageCss.isEmpty())
+      installPageStyleSheet();
+    m_engine->update();
+    return;
+  }
+#endif
+  update();
 }
 
 void WebViewPanel::showError(const QUrl &url, const QString &reason)

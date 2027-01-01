@@ -31,16 +31,43 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
  :QWidget(parent),m_workflow(workflow) {
  setObjectName(QStringLiteral("stratigraphyPage"));
  auto* layout=new QVBoxLayout(this);const auto& t=PaleoTheme::tokens();
- layout->setContentsMargins(t.spacingSm,t.spacingSm,t.spacingSm,t.spacingSm);layout->setSpacing(t.spacingSm);
+ layout->setContentsMargins(t.spacingXs,t.spacingXs,t.spacingXs,t.spacingXs);
+ layout->setSpacing(t.spacingXs);
  buildActions(layout);buildAdvanced(layout);
+ auto* statusRow=new QHBoxLayout;
+ statusRow->setContentsMargins(0,0,0,0);
+ statusRow->setSpacing(t.spacingXs);
  m_status=new QLabel(tr("加载井道图，计算区域界面并划分旋回；单击井道拾取深度，选中界线可拖动或编辑。"),this);
- m_status->setObjectName(QStringLiteral("stratigraphyStatus"));m_status->setWordWrap(true);m_status->setMinimumWidth(0);m_status->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+ m_status->setObjectName(QStringLiteral("stratigraphyStatus"));m_status->setWordWrap(false);m_status->setMinimumWidth(0);m_status->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
  m_status->setToolTip(m_status->text());
- m_status->setTextFormat(Qt::PlainText);m_status->setTextInteractionFlags(Qt::TextSelectableByMouse);layout->addWidget(m_status);
+ m_status->setTextFormat(Qt::PlainText);
+ m_status->setTextInteractionFlags(Qt::TextSelectableByMouse);
+ statusRow->addWidget(m_status,1);
+ auto* toggleWellsBtn=new QToolButton(this);
+ toggleWellsBtn->setObjectName(QStringLiteral("stratigraphyToggleWells"));
+ toggleWellsBtn->setText(tr("井列表"));
+ toggleWellsBtn->setCheckable(true);
+ toggleWellsBtn->setChecked(true);
+ toggleWellsBtn->setAutoRaise(true);
+ auto* toggleEditorBtn=new QToolButton(this);
+ toggleEditorBtn->setObjectName(QStringLiteral("stratigraphyToggleEditor"));
+ toggleEditorBtn->setText(tr("属性栏"));
+ toggleEditorBtn->setCheckable(true);
+ toggleEditorBtn->setChecked(true);
+ toggleEditorBtn->setAutoRaise(true);
+ statusRow->addWidget(toggleWellsBtn);
+ statusRow->addWidget(toggleEditorBtn);
+ layout->addLayout(statusRow);
+ auto* bodySplit=new QSplitter(Qt::Horizontal,this);
+ bodySplit->setObjectName(QStringLiteral("stratigraphyBodySplit"));
+ bodySplit->setChildrenCollapsible(true);
  auto* body=new QHBoxLayout;
+ body->setContentsMargins(0,0,0,0);
+ body->setSpacing(0);
  // 井列表面板：选择辅助行（全选/反选/按聚类分组选）+ 列表本体——聚类着色后
  // 按组选井加载是主流程（Web：同色的井才可以连）。
- auto* wellPanel=new QWidget(this);
+ auto* wellPanel=new QWidget(bodySplit);
+ wellPanel->setMinimumWidth(140);
  auto* wellLayout=new QVBoxLayout(wellPanel);
  wellLayout->setContentsMargins(0,0,0,0);
  wellLayout->setSpacing(t.spacingXs);
@@ -56,7 +83,7 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
  m_wells=new QListWidget(wellPanel);
  m_wells->setObjectName(QStringLiteral("stratigraphyWells"));m_wells->setAccessibleName(tr("参与对比的井"));
  wellLayout->addWidget(m_wells,1);
- body->addWidget(wellPanel,1);
+ bodySplit->addWidget(wellPanel);
  const auto setAllChecked=[this](Qt::CheckState state){for(int i=0;i<m_wells->count();++i)m_wells->item(i)->setCheckState(state);};
  connect(allBtn,&QToolButton::clicked,this,[setAllChecked](){setAllChecked(Qt::Checked);});
  connect(invBtn,&QToolButton::clicked,this,[this](){for(int i=0;i<m_wells->count();++i){auto* it=m_wells->item(i);it->setCheckState(it->checkState()==Qt::Checked?Qt::Unchecked:Qt::Checked);}});
@@ -101,6 +128,7 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
   m_reloadPreview=true;refreshPreview();
  });
  connect(m_section,&StratigraphySectionView::fitRequested,this,[this]{fitFormation();});
+connect(m_section,&StratigraphySectionView::loadWellsRequested,this,[this]{cmdPressButton(QStringLiteral("loadCorrelationWells"));});
  connect(m_section,&StratigraphySectionView::displayDepthRangeChanged,this,
    [this](double top,double bottom){
     if(!m_rangeTop||!m_rangeBottom)return;
@@ -113,7 +141,38 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
  m_results->setHorizontalHeaderLabels({tr("井"),tr("界面／旋回"),tr("级别"),tr("顶深 MD（m）"),tr("底深 MD（m）"),tr("来源／方向"),tr("状态"),tr("置信度")});
  m_results->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);m_results->horizontalHeader()->setStretchLastSection(true);
  m_results->setEditTriggers(QAbstractItemView::NoEditTriggers);splitter->addWidget(m_results);m_results->hide();splitter->setStretchFactor(0,3);splitter->setStretchFactor(1,1);
- body->addWidget(splitter,5);buildEditor(body);layout->addLayout(body,1);
+ bodySplit->addWidget(splitter);
+ buildEditor(body);
+ if(auto* editor=findChild<QWidget*>(QStringLiteral("stratigraphyEditor"))){
+  body->removeWidget(editor);
+  editor->setParent(bodySplit);
+  editor->setMinimumWidth(190);
+  bodySplit->addWidget(editor);
+  connect(toggleEditorBtn,&QToolButton::toggled,editor,[bodySplit,editor](bool on){
+   editor->setVisible(on);
+   auto sizes=bodySplit->sizes();
+   if(on&&sizes.size()==3&&sizes[2]==0){sizes[2]=210;bodySplit->setSizes(sizes);}
+  });
+ }
+ connect(toggleWellsBtn,&QToolButton::toggled,wellPanel,[bodySplit,wellPanel](bool on){
+  wellPanel->setVisible(on);
+  // 若左栏曾被拖拽折叠到 0 宽，按钮重新勾选时恢复一个可用宽度。
+  auto sizes=bodySplit->sizes();
+  if(on&&sizes.size()==3&&sizes[0]==0){sizes[0]=180;bodySplit->setSizes(sizes);}
+ });
+ bodySplit->setStretchFactor(0,0);
+ bodySplit->setStretchFactor(1,1);
+ bodySplit->setStretchFactor(2,0);
+ bodySplit->setSizes({180,760,210});
+ // 拖拽 QSplitter 折叠/展开侧栏时，同步顶栏「井列表」「属性栏」按钮的勾选态。
+ connect(bodySplit,&QSplitter::splitterMoved,this,[bodySplit,toggleWellsBtn,toggleEditorBtn](int,int){
+  const auto sizes=bodySplit->sizes();
+  if(sizes.size()<3) return;
+  {const QSignalBlocker b(toggleWellsBtn);toggleWellsBtn->setChecked(sizes[0]>0&&!bodySplit->widget(0)->isHidden());}
+  {const QSignalBlocker b(toggleEditorBtn);toggleEditorBtn->setChecked(sizes[2]>0&&!bodySplit->widget(2)->isHidden());}
+ });
+ body->addWidget(bodySplit,1);
+ layout->addLayout(body,1);
  connect(workflow,&StratigraphyWorkflow::documentReplaced,this,[this]{m_reloadPreview=true;clearSelection();const auto view=QJsonDocument::fromJson(QByteArray::fromStdString(m_workflow->document().viewStateJson)).object();m_flatten->setCurrentIndex(std::max(0,m_flatten->findData(view["flatten"].toString())));m_scope->setCurrentIndex(std::max(0,m_scope->findData(view["segmentScope"].toString())));});
  connect(workflow,&StratigraphyWorkflow::changed,this,&StratigraphyPage::refresh);
  connect(workflow,&StratigraphyWorkflow::statusChanged,this,&StratigraphyPage::setStatus);

@@ -22,7 +22,6 @@
 #include "workspace/datatableview.h"
 #include "workspace/imagerefview.h"
 #include "workspace/map2dview.h"
-#include "workspace/mapcanvaslinkageadapter.h"
 #include "layers/layerpropertiesdialog.h"
 #include "workspace/officedocumentview.h"
 #include "workspace/workspaceviewloaders.h"
@@ -177,6 +176,9 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   mapHooks.onCompanionObjectDoubleClicked = [dispatchCompanion](const DataItemRef &r) { dispatchCompanion(r, true); };
   mapHooks.onLayerPropertiesRequested = [safeMapWin](const QString &id) { if (auto *p = safeMapWin ? safeMapWin->layerPropertiesDialog() : nullptr) p->openLayerProperties(id); };
   mapHooks.onAttributeTableRequested = [safeMapWin](const QString &id) { if (safeMapWin) safeMapWin->showAttributeTable(id); };
+  mapHooks.onNewSourceSinkLayerRequested = [triggerCmd](const QString &kind) {
+    if (triggerCmd) triggerCmd(QStringLiteral("compose.sourcesink.new"), QVariantMap{{QStringLiteral("kind"), kind}});
+  };
   (void)registry->registerFactory(createMap2DViewFactory(std::move(mapHooks)));
 
   registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kWellComposite));
@@ -629,25 +631,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
       !hub->viewsInChannel(LinkageChannel::B).contains(activeInstanceId) &&
       !hub->viewsInChannel(LinkageChannel::C).contains(activeInstanceId) &&
       !hub->viewsInChannel(LinkageChannel::None).contains(activeInstanceId)) {
-    if (activeInstanceId == QLatin1String("surface.compose")) {
-      MapCanvasLinkageAdapter::Hooks mapHooks;
-      mapHooks.onSelectWells = [this](const QStringList &wellIds) {
-        if (m_impl && m_impl->m_selection && !wellIds.isEmpty())
-          m_impl->m_selection->setSelection(wellIds, QStringLiteral("linkage"));
-      };
-      mapHooks.onActiveHorizonChanged = [this](const QString &horizon) {
-        if (m_impl && m_impl->m_selection && !horizon.isEmpty())
-          m_impl->m_selection->setActiveHorizon(horizon);
-      };
-      mapHooks.onHighlightPoint = [this](double x, double y, const QString &crs, bool) {
-        for (Map2DView *mv : findChildren<Map2DView *>()) {
-          if (mv && mv->isVisible()) (void)mv->ensureExtentVisible(x - 100.0, y - 100.0, x + 100.0, y + 100.0, crs);
-        }
-      };
-      new MapCanvasLinkageAdapter(hub, activeInstanceId, defaultChannel, std::move(mapHooks), this);
-    } else {
-      hub->registerView(activeInstanceId, defaultChannel, ViewCapability::SupportsStratigraphicContext, {});
-    }
+    registerLinkageView(hub, activeInstanceId, defaultChannel);
   }
   const LinkageChannel activeChannel = hub ? hub->viewChannel(activeInstanceId) : defaultChannel;
   const int peerCount = (hub && activeChannel != LinkageChannel::None)
@@ -664,8 +648,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
   }
   if (m_impl->m_workbenchShell) {
     m_impl->m_workbenchShell->contextToolbar()->setLinkageChannel(activeChannel);
-    m_impl->m_workbenchShell->contextToolbar()->setLinkagePeerLabels(
-        hub ? hub->peerViewsInChannel(activeInstanceId) : QStringList{});
+    m_impl->m_workbenchShell->contextToolbar()->setLinkagePeerLabels(hub ? hub->peerViewsInChannel(activeInstanceId) : QStringList{});
     m_impl->m_workbenchShell->contextToolbar()->setViewContext(m_impl->m_currentPage, viewTypeId, showStrat);
     m_impl->m_workbenchShell->contextToolbar()->setActiveViewTools(viewTypeId, activeView);
     m_impl->m_workbenchShell->inspector()->setTitleText(effectiveLabel);
@@ -861,30 +844,50 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
 
 void PaleoMainWindow::setupWorkspaceDockHost(QWidget *hostParent, QBoxLayout *visualLayout)
 {
+  const bool legacyTabStack = qEnvironmentVariable("PALEO_LEGACY_TAB_STACK").trimmed() == QLatin1String("1");
   m_impl->m_dockHost = new paleo::docking::DockHost(hostParent);
   m_impl->m_dockHost->setWidgetRegistry(m_impl->m_widgetRegistry);
-  m_impl->m_dockHost->setSingleWidgetTitleBarHidden(true);
-  m_impl->m_dockHost->addView(QStringLiteral("surface:workspace"), tr("工作区"),
-                      m_impl->m_workspaceStack, {}, false, false, false, false);
+  m_impl->m_dockHost->setSingleWidgetTitleBarHidden(legacyTabStack);
+  if (legacyTabStack) {
+    m_impl->m_dockHost->addView(QStringLiteral("surface:workspace"), tr("工作区"),
+                                m_impl->m_workspaceStack, {}, false, false, false, false);
+  }
   visualLayout->addWidget(m_impl->m_dockHost, 1);
   if (m_impl->m_widgetRegistry)
     m_impl->m_widgetRegistry->registerWidget(QStringLiteral("workspaceDockHost"), m_impl->m_dockHost);
-  if (m_impl->m_workspaceDocuments)
+  if (!m_impl->m_workspaceDocuments) return;
+  if (!legacyTabStack) {
+    QWidget *canvasPane = m_impl->m_workspaceStack ? m_impl->m_workspaceStack->widget(0) : nullptr;
+    if (m_impl->m_workspaceStack) m_impl->m_workspaceStack->hide();
+    if (m_impl->m_visualizationTabs) m_impl->m_visualizationTabs->setVisible(false);
+    m_impl->m_workspaceDocuments->setNativeDockMode(true);
     m_impl->m_workspaceDocuments->setDockHost(m_impl->m_dockHost);
+    if (canvasPane)
+      m_impl->m_workspaceDocuments->registerSurfaceWidget(QStringLiteral("compose"), canvasPane, tr("QGIS 视图"), false, true);
+    if (m_impl->m_previewTabs)
+      m_impl->m_workspaceDocuments->registerSurfaceWidget(QStringLiteral("data"), m_impl->m_previewTabs, tr("数据可视化"), true, true);
+    m_impl->m_workspaceDocuments->setActiveViewTracker(activeViewTracker());
+    m_impl->m_workspaceDocuments->activateOpenView(QString(), QStringLiteral("compose"));
+  } else {
+    m_impl->m_workspaceDocuments->setDockHost(m_impl->m_dockHost);
+    m_impl->m_workspaceDocuments->setActiveViewTracker(activeViewTracker());
+  }
 }
 
 void PaleoMainWindow::tearOffCurrentTab()
 {
-  if (!m_impl->m_workspaceDocuments)
+  if (!m_impl->m_workspaceDocuments) return;
+  const bool native = m_impl->m_workspaceDocuments->isNativeDockMode();
+  const QString viewId = native ? m_impl->m_workspaceDocuments->activeViewId()
+                                : m_impl->m_workspaceDocuments->currentDocumentId();
+  if (viewId.isEmpty()) {
+    if (statusBar()) paleo::ui::PaleoNotify::statusHint(this, tr("当前固定视图不支持移至独立窗口"), 4000);
     return;
-  const QString docId = m_impl->m_workspaceDocuments->currentDocumentId();
-  if (docId.isEmpty()) {
-    if (statusBar())
-      paleo::ui::PaleoNotify::statusHint(this, tr("当前固定视图不支持移至独立窗口"), 4000); return; }
-  if (!m_impl->m_workspaceDocuments->floatDocument(docId)) {
-    if (statusBar())
-      paleo::ui::PaleoNotify::statusHint(this, tr("当前标签页不支持移至独立窗口"), 4000);
   }
+  const bool ok = native ? m_impl->m_workspaceDocuments->floatView(viewId)
+                         : m_impl->m_workspaceDocuments->floatDocument(viewId);
+  if (!ok && statusBar())
+    paleo::ui::PaleoNotify::statusHint(this, tr("当前标签页不支持移至独立窗口"), 4000);
 }
 
 void PaleoMainWindow::buildWorkspaceInspectorDock()

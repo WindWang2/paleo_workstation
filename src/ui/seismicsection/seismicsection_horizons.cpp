@@ -19,7 +19,7 @@ void SeismicSectionCanvas::paintHorizonOverlays(QPainter& painter,const QRect& v
   if(!m_horizonsVisible||!hasData()||m_orientation!=SectionOrientation::Vertical)return;
   paintSectionHorizons(painter,viewport,m_horizons,[this](int column,double time){
     return QPointF(traceToPixelX(column),timeToPixelY(time));
-  },m_secondaryHorizonsVisible,m_showStrataBands,m_strataBandAlpha);
+  },m_secondaryHorizonsVisible,nullptr,true,m_showStrataBands,m_strataBandAlpha);
 }
 void SeismicSectionDockWidget::showHorizonConnections(){
   if(m_horizonOverlayToggle && !m_horizonVisibilityChosen)

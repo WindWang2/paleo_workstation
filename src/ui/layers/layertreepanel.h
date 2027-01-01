@@ -64,6 +64,7 @@ class PALEO_SHELL_EXPORT LayerTreePanel : public QWidget
 
   signals:
     void addLayerRequested();
+    void newSourceSinkLayerRequested(const QString &kind);
     void liveStylingRequested();
     void pinCompanionLayerRequested(const QString &layerId);
     void snapParticipationChanged(const QString &layerId, bool enabled);

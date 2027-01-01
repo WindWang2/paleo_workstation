@@ -84,6 +84,9 @@ paleo::VoidResult DataPreviewFeaturePlugin::attachWindow(paleo::host::IPaleoShel
     };
     dashHooks.docService = docSvc;
     dashHooks.linkageHub = shell.linkageHub();
+    // 宿主桥由主窗口 attachProjectDashboard 发布（或此处先创建、稍后填充）；
+    // 工厂创建的 DashboardView 也可沿父链自行找到它。
+    dashHooks.hostBridge = paleo::dashboard::WorkspaceDashboardHostBridge::ensureFor(mw);
     QPointer<QWidget> mwPtr(mw);
     dashHooks.onSurveyMapRequested = [mwPtr] {
       if (!mwPtr) return;

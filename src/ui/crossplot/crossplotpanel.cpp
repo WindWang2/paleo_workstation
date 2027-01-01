@@ -35,9 +35,36 @@ QSplitter *makeControlsSplitter(QWidget *controls, QWidget *display, QWidget *pa
   splitter->setObjectName(QStringLiteral("crossplotSplitter"));
   splitter->addWidget(controls);
   splitter->addWidget(display);
+  splitter->setStretchFactor(0, 0);
   splitter->setStretchFactor(1, 1);
-  splitter->setSizes({320, 680});
+  splitter->setSizes({276, 724});
   return splitter;
+}
+void addActionPair(QVBoxLayout *form, QWidget *left, QWidget *right,
+                   int leftStretch = 1, int rightStretch = 1) {
+  auto *row = new QHBoxLayout;
+  row->setContentsMargins(0, 0, 0, 0);
+  row->setSpacing(PaleoTheme::tokens().spacingXs);
+  row->addWidget(left, leftStretch);
+  row->addWidget(right, rightStretch);
+  form->addLayout(row);
+}
+void makeCompactCombo(QComboBox *cb, int minChars = 4) {
+  cb->setMinimumContentsLength(minChars);
+  cb->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  cb->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+}
+void makeCompactSpin(QAbstractSpinBox *sb) {
+  sb->setMinimumWidth(0);
+  sb->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+}
+QSpinBox *makeIntSpin(QWidget *parent, const QString &name, int lo, int hi,
+                      int val, const QString &prefix) {
+  auto *sb = new QSpinBox(parent);
+  if (!name.isEmpty()) sb->setObjectName(name);
+  sb->setRange(lo, hi); sb->setValue(val); sb->setPrefix(prefix);
+  makeCompactSpin(sb);
+  return sb;
 }
 } // namespace
 CrossplotCanvas::CrossplotCanvas(QWidget *parent) : QWidget(parent) {
@@ -48,7 +75,7 @@ CrossplotCanvas::CrossplotCanvas(QWidget *parent) : QWidget(parent) {
   setAccessibleName(tr("散点交会图，拖动套索，Shift 拖动框选，单击定位"));
 }
 QRectF CrossplotCanvas::plotRect() const {
-  return QRectF(56, 24, std::max(1, width() - 80), std::max(1, height() - 64));
+  return QRectF(46, 14, std::max(1, width() - 62), std::max(1, height() - 52));
 }
 QPointF CrossplotCanvas::normalized(QPointF p) const {
   const auto r = plotRect();
@@ -169,7 +196,7 @@ void CrossplotCanvas::renderPlot(QPainter &p) {
   p.drawRect(r);
   p.setFont(PaleoTheme::bodyFont());
   p.setPen(t.text);
-  p.drawText(QRectF(r.left(), r.bottom() + 20, r.width(), 20), Qt::AlignCenter,
+  p.drawText(QRectF(r.left(), r.bottom() + 18, r.width(), 20), Qt::AlignCenter,
              m_frame.xTitle);
   p.save();
   p.translate(16, r.center().y());
@@ -286,33 +313,34 @@ void CrossplotCanvas::mouseReleaseEvent(QMouseEvent *e) {
 CrossplotPanel::CrossplotPanel(QWidget *parent) : QWidget(parent) {
   setObjectName(QStringLiteral("crossplotPanel"));
   setFont(PaleoTheme::bodyFont());
+  const auto &tok = PaleoTheme::tokens();
   auto *outer = new QHBoxLayout(this);
-  outer->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm);
-  outer->setSpacing(PaleoTheme::tokens().spacingSm);
+  outer->setContentsMargins(tok.spacingXs, tok.spacingXs, tok.spacingXs, tok.spacingXs);
+  outer->setSpacing(tok.spacingXs);
   auto *controls = new QWidget(this);
+  controls->setMinimumWidth(0);
   auto *form = new QVBoxLayout(controls);
-  form->setContentsMargins(0, 0, 0, 0);
-  form->setSpacing(PaleoTheme::tokens().spacingSm);
+  form->setContentsMargins(0, 0, tok.spacingXs, 0);
+  form->setSpacing(tok.spacingXs);
   m_sources = new QListWidget(controls);
   m_sources->setObjectName(QStringLiteral("crossplotSources"));
   m_sources->setSelectionMode(QAbstractItemView::ExtendedSelection);
   m_sources->setAccessibleName(tr("交会数据通道"));
-  m_sources->setMinimumHeight(80);
+  m_sources->setMinimumHeight(64); m_sources->setMaximumHeight(136);
   form->addWidget(m_sources);
   m_load = new QPushButton(tr("读取选中通道"), controls);
   m_load->setObjectName(QStringLiteral("crossplotLoad"));
   form->addWidget(m_load);
   auto *axesRow = new QFormLayout;
-  axesRow->setSpacing(PaleoTheme::tokens().spacingSm);
+  axesRow->setContentsMargins(0, 0, 0, 0);
+  axesRow->setSpacing(tok.spacingXs);
   m_x = new QComboBox(controls);
   m_y = new QComboBox(controls);
   m_z = new QComboBox(controls);
   for (auto pair : {qMakePair(m_x, "crossplotX"), qMakePair(m_y, "crossplotY"),
                     qMakePair(m_z, "crossplotZ")}) {
     pair.first->setObjectName(QString::fromLatin1(pair.second));
-    pair.first->setMinimumContentsLength(4);
-    pair.first->setSizeAdjustPolicy(
-        QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    makeCompactCombo(pair.first, 4);
   }
   axesRow->addRow(tr("X 轴"), m_x);
   axesRow->addRow(tr("Y 轴"), m_y);
@@ -330,11 +358,14 @@ CrossplotPanel::CrossplotPanel(QWidget *parent) : QWidget(parent) {
   m_pitch->setValue(20);
   m_yaw->setPrefix(tr("方位 "));
   m_pitch->setPrefix(tr("俯仰 "));
+  makeCompactSpin(m_yaw);
+  makeCompactSpin(m_pitch);
   rotation->addWidget(m_yaw);
   rotation->addWidget(m_pitch);
   form->addLayout(rotation);
   m_method = new QComboBox(controls);
   m_method->setObjectName(QStringLiteral("crossplotMethod"));
+  makeCompactCombo(m_method, 6);
   // 项序 = Classifier 枚举序（domain 契约：KMeans/Gmm/Hull/Box/Som/Lda/Qda/Knn，
   // 只许追加）——Classifier(currentIndex()) 的索引耦合靠测试护栏保持。
   m_method->addItems({tr("k-means++"), tr("高斯混合（对角 EM）"),
@@ -343,14 +374,8 @@ CrossplotPanel::CrossplotPanel(QWidget *parent) : QWidget(parent) {
                       tr("QDA 二次判别"), tr("kNN 近邻")});
   form->addWidget(m_method);
   auto *params = new QHBoxLayout;
-  m_k = new QSpinBox(controls);
-  m_k->setObjectName(QStringLiteral("crossplotK"));
-  m_k->setRange(1, 255);
-  m_k->setValue(8);
-  m_k->setPrefix(tr("类别数 "));
-  m_class = new QSpinBox(controls);
-  m_class->setRange(0, 254);
-  m_class->setPrefix(tr("手选类别 "));
+  m_k = makeIntSpin(controls, QStringLiteral("crossplotK"), 1, 255, 8, tr("类别数 "));
+  m_class = makeIntSpin(controls, {}, 0, 254, 0, tr("手选类别 "));
   params->addWidget(m_k);
   params->addWidget(m_class);
   form->addLayout(params);
@@ -358,61 +383,38 @@ CrossplotPanel::CrossplotPanel(QWidget *parent) : QWidget(parent) {
   // 掩膜阈值全方法可见（伴生低置信掩膜件用，无监督分支同样落盘）。
   auto *methodParams = new QHBoxLayout;
   methodParams->setSpacing(PaleoTheme::tokens().spacingSm);
-  m_somWidth = new QSpinBox(controls);
-  m_somWidth->setObjectName(QStringLiteral("crossplotSomWidth"));
-  m_somWidth->setRange(2, 16);
-  m_somWidth->setValue(4);
-  m_somWidth->setPrefix(tr("SOM 宽 "));
-  m_somHeight = new QSpinBox(controls);
-  m_somHeight->setObjectName(QStringLiteral("crossplotSomHeight"));
-  m_somHeight->setRange(2, 16);
-  m_somHeight->setValue(4);
-  m_somHeight->setPrefix(tr("SOM 高 "));
-  m_knnK = new QSpinBox(controls);
-  m_knnK->setObjectName(QStringLiteral("crossplotKnnK"));
-  m_knnK->setRange(1, 50);
-  m_knnK->setValue(5);
-  m_knnK->setPrefix(tr("近邻 k "));
+  m_somWidth = makeIntSpin(controls, QStringLiteral("crossplotSomWidth"), 2, 16, 4, tr("SOM 宽 "));
+  m_somHeight = makeIntSpin(controls, QStringLiteral("crossplotSomHeight"), 2, 16, 4, tr("SOM 高 "));
+  m_knnK = makeIntSpin(controls, QStringLiteral("crossplotKnnK"), 1, 50, 5, tr("近邻 k "));
   // 推理用模型训练时记录的近邻数（classifyWith 不读 o.knnNeighbors），改此项
   // 只影响下次训练——提示如实说明，避免「改了就行」的误期。
   m_knnK->setToolTip(tr("修改后需重新训练方生效（推理使用模型内记录的近邻数）"));
-  m_cvFolds = new QSpinBox(controls);
-  m_cvFolds->setObjectName(QStringLiteral("crossplotCvFolds"));
-  m_cvFolds->setRange(2, 10);
-  m_cvFolds->setValue(5);
-  m_cvFolds->setPrefix(tr("CV 折数 "));
-  m_maskThreshold = new QSpinBox(controls);
-  m_maskThreshold->setObjectName(QStringLiteral("crossplotMaskThreshold"));
-  m_maskThreshold->setRange(5, 95);
+  m_cvFolds = makeIntSpin(controls, QStringLiteral("crossplotCvFolds"), 2, 10, 5, tr("CV 折数 "));
+  m_maskThreshold = makeIntSpin(controls, QStringLiteral("crossplotMaskThreshold"), 5, 95, 50, tr("掩膜阈值 "));
   m_maskThreshold->setSingleStep(5);
-  m_maskThreshold->setValue(50);
-  m_maskThreshold->setPrefix(tr("掩膜阈值 "));
   m_maskThreshold->setSuffix(tr(" %"));
-  for (auto *w : QList<QWidget *>{m_somWidth, m_somHeight, m_knnK, m_cvFolds,
-                                 m_maskThreshold})
+  for (auto *w : QList<QWidget *>{m_somWidth, m_somHeight, m_knnK, m_cvFolds})
     methodParams->addWidget(w);
   form->addLayout(methodParams);
+  form->addWidget(m_maskThreshold);
   m_standardize = new QCheckBox(tr("各通道标准化（均值 / 标准差）"), controls);
   m_standardize->setChecked(true);
   form->addWidget(m_standardize);
   // 标注区：套索选区 → 自由词类名 → workflow 训练集（视图只发信号）。
-  auto *annotate = new QHBoxLayout;
-  annotate->setSpacing(PaleoTheme::tokens().spacingSm);
   m_className = new QComboBox(controls);
   m_className->setObjectName(QStringLiteral("crossplotClassName"));
   m_className->setEditable(true);
   m_className->setPlaceholderText(tr("类名（如：砂岩）"));
   m_className->setAccessibleName(tr("标注类名"));
+  makeCompactCombo(m_className, 4);
+  form->addWidget(m_className);
   m_assign = new QPushButton(tr("标注选区"), controls);
   m_assign->setObjectName(QStringLiteral("crossplotAssignLabel"));
   m_assign->setToolTip(tr("把当前套索选区标注为指定类名（重复标注覆盖）"));
   m_clearTraining = new QPushButton(tr("清除标注"), controls);
   m_clearTraining->setObjectName(QStringLiteral("crossplotClearTraining"));
   m_clearTraining->setToolTip(tr("清空全部标注与已训练模型"));
-  annotate->addWidget(m_className);
-  annotate->addWidget(m_assign);
-  annotate->addWidget(m_clearTraining);
-  form->addLayout(annotate);
+  addActionPair(form, m_assign, m_clearTraining);
   m_trainingSummary = new QLabel(QString(), controls);
   m_trainingSummary->setObjectName(QStringLiteral("crossplotTrainingSummary"));
   m_trainingSummary->setWordWrap(true);
@@ -420,16 +422,14 @@ CrossplotPanel::CrossplotPanel(QWidget *parent) : QWidget(parent) {
   form->addWidget(m_trainingSummary);
   m_train = new QPushButton(tr("训练分类器"), controls);
   m_train->setObjectName(QStringLiteral("crossplotTrain"));
-  form->addWidget(m_train);
   m_run = new QPushButton(tr("运行分类"), controls);
   m_run->setObjectName(QStringLiteral("crossplotRun"));
   m_write = new QPushButton(tr("写回工程 / 编图"), controls);
   m_write->setObjectName(QStringLiteral("crossplotWrite"));
   m_cancel = new QPushButton(tr("取消"), controls);
   m_cancel->setObjectName(QStringLiteral("crossplotCancel"));
-  form->addWidget(m_run);
-  form->addWidget(m_write);
-  form->addWidget(m_cancel);
+  addActionPair(form, m_train, m_run);
+  addActionPair(form, m_write, m_cancel, 3, 2);
   m_progress = new QProgressBar(controls);
   m_progress->setRange(0, 100);
   form->addWidget(m_progress);
@@ -437,34 +437,35 @@ CrossplotPanel::CrossplotPanel(QWidget *parent) : QWidget(parent) {
   auto *scroll = new QScrollArea(this);
   scroll->setWidget(controls);
   scroll->setWidgetResizable(true);
+  scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   scroll->setFrameShape(QFrame::NoFrame);
   auto *displayHost = new QWidget(this);
   auto *display = new QVBoxLayout(displayHost);
   display->setContentsMargins(0, 0, 0, 0);
+  display->setSpacing(tok.spacingXs);
   outer->addWidget(makeControlsSplitter(scroll, displayHost, this));
   m_canvas = new CrossplotCanvas(this);
   display->addWidget(m_canvas, 1);
-  m_stats = new QLabel(tr("选区：N=0"), this);
-  m_stats->setFont(PaleoTheme::monoFont());
-  m_stats->setWordWrap(true);
-  m_stats->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-  display->addWidget(m_stats);
+  auto *statusBar = new QHBoxLayout;
+  statusBar->setContentsMargins(0, 0, 0, 0); statusBar->setSpacing(tok.spacingSm);
+  m_stats = new QLabel(tr("选区：N=0"), this); m_stats->setFont(PaleoTheme::monoFont());
+  m_stats->setMinimumWidth(0); m_stats->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed); m_stats->setToolTip(m_stats->text()); statusBar->addWidget(m_stats);
+  m_message = new QLabel(tr("簇编号不代表地质相；写回后可在智能编图中矢量化。"), this);
+  m_message->setMinimumWidth(0); m_message->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed); m_message->setToolTip(m_message->text());
+  statusBar->addWidget(m_message, 1);
+  display->addLayout(statusBar);
   m_classes = new QLabel(this);
   m_classes->setWordWrap(true);
   m_classes->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  m_classes->hide();
   display->addWidget(m_classes);
-  // 训练质量区（只读 rich text）：CV 混淆矩阵 + 每类查准/查全 + warnings。
   m_quality = new QLabel(this);
   m_quality->setObjectName(QStringLiteral("crossplotQuality"));
   m_quality->setWordWrap(true);
   m_quality->setTextFormat(Qt::RichText);
   m_quality->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  m_quality->hide();
   display->addWidget(m_quality);
-  m_message =
-      new QLabel(tr("簇编号不代表地质相；写回后可在智能编图中矢量化。"), this);
-  m_message->setWordWrap(true);
-  m_message->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-  display->addWidget(m_message);
   connect(m_load, &QPushButton::clicked, this, [this] {
     QStringList ids;
     for (auto *item : m_sources->selectedItems())
@@ -631,6 +632,7 @@ void CrossplotPanel::setDimensions(const QStringList &names) {
   // 口径文案由 controller setTrainingSummary 单一出处下发）。
   m_trainingSummary->clear();
   m_quality->clear();
+  m_quality->hide();
   m_modelTrained = false;
   setBusy(m_busy);
 }
@@ -648,6 +650,7 @@ void CrossplotPanel::setSelection(const Selection &s,
                        .arg(s.indices.size())
                        .arg(s.fraction * 100, 0, 'f', 2)
                        .arg(values.join(QStringLiteral("；"))));
+  m_stats->setToolTip(m_stats->text());
 }
 void CrossplotPanel::setBusy(bool busy) {
   if (busy && !m_busy)
@@ -703,6 +706,7 @@ void CrossplotPanel::setBusy(bool busy) {
 void CrossplotPanel::setProgress(int percent) { m_progress->setValue(percent); }
 void CrossplotPanel::setMessage(const QString &text) {
   m_message->setText(text);
+  m_message->setToolTip(text);
 }
 void CrossplotPanel::setClassified(bool available,
                                    const QVector<qint64> &counts) {
@@ -717,6 +721,7 @@ void CrossplotPanel::setClassified(bool available,
   }
   m_classes->setTextFormat(Qt::RichText);
   m_classes->setText(items.join(QStringLiteral(" · ")));
+  m_classes->setVisible(!items.isEmpty());
   setBusy(m_busy);
 }
 void CrossplotPanel::setTrainingState(bool enabled, const QString &reason) {
@@ -738,6 +743,7 @@ void CrossplotPanel::setTrainingQuality(const QVariantMap &report) {
   const auto recall = report.value("recall").toList();
   if (names.isEmpty()) {
     m_quality->clear();
+    m_quality->hide();
     return;
   }
   const int c = names.size();
@@ -783,5 +789,6 @@ void CrossplotPanel::setTrainingQuality(const QVariantMap &report) {
                      escaped.join(QStringLiteral("<br/>")));
   }
   m_quality->setText(html);
+  m_quality->show();
 }
 } // namespace paleo::crossplot

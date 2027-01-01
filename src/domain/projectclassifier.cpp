@@ -139,10 +139,23 @@ ProjectClassification classifyProjectImport(const QString &path, const QByteArra
     // 判不出 → 参考（§3）
   }
   const auto byPath = classifyProjectPath(path);
-  if ((ext == QLatin1String("dat") || ext == QLatin1String("csv") ||
+  if ((ext.isEmpty() || ext == QLatin1String("dat") || ext == QLatin1String("csv") ||
        ext == QLatin1String("txt") || ext == QLatin1String("tsv")) &&
       (byPath.type == QLatin1String("tabular") || byPath.type == QLatin1String("unknown")))
   {
+    QByteArray headBytes = content.left(4096);
+    if (headBytes.startsWith("\xEF\xBB\xBF"))
+      headBytes.remove(0, 3);
+    static const QRegularExpression asciiHorizonHeader(
+        QStringLiteral(R"(^\s*INLINE\s*:\s*[+-]?[0-9]+\s+XLINE\s*:)"),
+        QRegularExpression::CaseInsensitiveOption);
+    for (const QByteArray &rawLine : headBytes.split('\n')) {
+      const QString line = QString::fromUtf8(rawLine).trimmed();
+      if (line.isEmpty()) continue;
+      if (asciiHorizonHeader.match(line).hasMatch())
+        return {QStringLiteral("horizon"), ext.isEmpty() ? QStringLiteral("dat") : ext, QStringLiteral("input")};
+      break;
+    }
     const QString header = QString::fromUtf8(content.left(65536)).toUpper();
     const auto has = [&header](const QString &column) {
       return header.contains(QRegularExpression(QStringLiteral("\\b%1\\b").arg(column)));
@@ -236,7 +249,9 @@ QString suggestedProjectImportType(const QString &path, const QString &detected,
   // Never turn a recognized well table, log or seismic volume into another
   // type merely because it was picked through a different category's entry.
   if (!QStringList{"unknown", "tabular", "outsource_workbook", "geojson"}.contains(type)) return type;
-  if (isClassifierType(hint) && projectImportExtensions(hint).contains(QFileInfo(path).suffix().toLower())) return hint;
+  if (isClassifierType(hint) &&
+      (projectImportExtensions(hint).contains(QFileInfo(path).suffix().toLower()) ||
+       (hint == QLatin1String("horizon") && QFileInfo(path).suffix().isEmpty()))) return hint;
   return type;
 }
 

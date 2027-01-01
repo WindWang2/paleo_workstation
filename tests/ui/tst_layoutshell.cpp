@@ -1,5 +1,8 @@
 #include "../support/paleo_qtest_qgis_main.h"
+#include <QSignalSpy>
+#include <QVBoxLayout>
 #include <QtTest>
+#include <QAction>
 #include <QDockWidget>
 #include <QMenu>
 #include <QToolBar>
@@ -188,6 +191,69 @@ class TestLayoutShell : public QObject
       shell.show();
       iface->close();
       QTest::qWait( 10 );
+    }
+
+    void embeddedModeForDockHost()
+    {
+      QgsProject project;
+      QgsPrintLayout layout( &project );
+      QWidget host;
+      auto *lay = new QVBoxLayout( &host );
+      auto *shell = PaleoLayoutDesignerShell::createEmbedded( &layout, &host );
+      QVERIFY( shell->isEmbeddedMode() );
+      QCOMPARE( shell->windowFlags() & Qt::WindowType_Mask, Qt::Widget );
+      const QStringList shortcutNames{ QStringLiteral( "layoutDeleteSelectedAction" ),
+                                       QStringLiteral( "mActionUndo" ),
+                                       QStringLiteral( "mActionRedo" ) };
+      for ( const QString &name : shortcutNames )
+      {
+        QAction *action = shell->findChild<QAction *>( name );
+        QVERIFY2( action != nullptr, qPrintable( name ) );
+        QCOMPARE( action->shortcutContext(), Qt::WidgetWithChildrenShortcut );
+        QVERIFY( shell->actions().contains( action ) );
+      }
+      QVERIFY( !shell->isModal() );
+      lay->addWidget( shell );
+      host.resize( 1024, 720 );
+      host.show();
+      QTest::qWait( 20 );
+      QVERIFY( shell->isVisible() );
+      shell->reject(); // 嵌入模式下 Esc 不隐藏
+      QVERIFY( shell->isVisible() );
+      QSignalSpy closeSpy( shell, &PaleoLayoutDesignerShell::embeddedCloseRequested );
+      shell->designerInterface()->close();
+      QCOMPARE( closeSpy.count(), 1 );
+      QVERIFY( shell->isVisible() );
+      shell->setEmbeddedMode( false );
+      QVERIFY( !shell->isEmbeddedMode() );
+      for ( const QString &name : shortcutNames )
+      {
+        QAction *action = shell->findChild<QAction *>( name );
+        QVERIFY2( action != nullptr, qPrintable( name ) );
+        QCOMPARE( action->shortcutContext(), Qt::WindowShortcut );
+      }
+      QVERIFY( shell->actions().contains(
+          shell->findChild<QAction *>( QStringLiteral( "layoutDeleteSelectedAction" ) ) ) );
+      QVERIFY( !shell->actions().contains(
+          shell->findChild<QAction *>( QStringLiteral( "mActionUndo" ) ) ) );
+      QVERIFY( !shell->actions().contains(
+          shell->findChild<QAction *>( QStringLiteral( "mActionRedo" ) ) ) );
+
+      shell->setEmbeddedMode( true );
+      for ( const QString &name : shortcutNames )
+      {
+        QAction *action = shell->findChild<QAction *>( name );
+        QVERIFY2( action != nullptr, qPrintable( name ) );
+        QCOMPARE( action->shortcutContext(), Qt::WidgetWithChildrenShortcut );
+        QCOMPARE( shell->actions().count( action ), 1 );
+      }
+      shell->setEmbeddedMode( false );
+      for ( const QString &name : shortcutNames )
+      {
+        QAction *action = shell->findChild<QAction *>( name );
+        QVERIFY2( action != nullptr, qPrintable( name ) );
+        QCOMPARE( action->shortcutContext(), Qt::WindowShortcut );
+      }
     }
 };
 

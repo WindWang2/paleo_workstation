@@ -1,5 +1,6 @@
 // 层：视图
 #include "vdbuploadeditdialog.h"
+#include "../common/layouthelpers.h"
 #include "../paleotheme.h"
 #include "vdbdatasettree.h"
 #include "vdbwidgets.h"
@@ -31,16 +32,13 @@ QString comboValue(const QComboBox *combo) {
 
 } // namespace
 
-VdbUploadEditDialog::VdbUploadEditDialog(QWidget *parent) : QDialog(parent) {
-  resize(480, 420);
+VdbUploadEditDialog::VdbUploadEditDialog(QWidget *parent) : PaleoDialog(parent) {
+  setPreferredSize(480, 420);
 
-  auto *root = new QVBoxLayout(this);
-  root->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd,
-                           PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd);
-  root->setSpacing(PaleoTheme::tokens().spacingSm);
+  auto *root = contentLayout();
 
   auto *form = new QFormLayout;
-  form->setSpacing(PaleoTheme::tokens().spacingSm);
+  paleo::ui::configureFormLayout(form);
 
   m_displayName = new QLineEdit(this);
   m_displayName->setObjectName(QStringLiteral("vdbEditDisplayName"));
@@ -53,11 +51,7 @@ VdbUploadEditDialog::VdbUploadEditDialog(QWidget *parent) : QDialog(parent) {
   auto *objSearchBtn = new QPushButton(tr("搜索"), this);
   objSearchBtn->setAutoDefault(false);
   objSearchBtn->setDefault(false);
-  auto *objRow = new QHBoxLayout;
-  objRow->setContentsMargins(0, 0, 0, 0);
-  objRow->setSpacing(PaleoTheme::tokens().spacingXs);
-  objRow->addWidget(m_objectName, 1);
-  objRow->addWidget(objSearchBtn);
+  auto *objRow = paleo::ui::makeInlineFieldRow(m_objectName, objSearchBtn);
 
   m_workArea = new QComboBox(this);
   m_workArea->setObjectName(QStringLiteral("vdbEditWorkArea"));
@@ -65,11 +59,7 @@ VdbUploadEditDialog::VdbUploadEditDialog(QWidget *parent) : QDialog(parent) {
   auto *waSearchBtn = new QPushButton(tr("搜索"), this);
   waSearchBtn->setAutoDefault(false);
   waSearchBtn->setDefault(false);
-  auto *waRow = new QHBoxLayout;
-  waRow->setContentsMargins(0, 0, 0, 0);
-  waRow->setSpacing(PaleoTheme::tokens().spacingXs);
-  waRow->addWidget(m_workArea, 1);
-  waRow->addWidget(waSearchBtn);
+  auto *waRow = paleo::ui::makeInlineFieldRow(m_workArea, waSearchBtn);
 
   m_description = new QPlainTextEdit(this);
   m_description->setObjectName(QStringLiteral("vdbEditDescription"));
@@ -85,7 +75,7 @@ VdbUploadEditDialog::VdbUploadEditDialog(QWidget *parent) : QDialog(parent) {
 
   m_strataGroup = new QGroupBox(tr("井分层参数"), this);
   auto *strataForm = new QFormLayout(m_strataGroup);
-  strataForm->setSpacing(PaleoTheme::tokens().spacingXs);
+  paleo::ui::configureFormLayout(strataForm, true);
   m_wellbore = new QLineEdit(m_strataGroup);
   m_wellbore->setObjectName(QStringLiteral("vdbEditWellbore"));
   m_bottomMd = new QLineEdit(m_strataGroup);
@@ -110,19 +100,9 @@ VdbUploadEditDialog::VdbUploadEditDialog(QWidget *parent) : QDialog(parent) {
 
   root->addStretch(1);
 
-  auto *buttons = new QHBoxLayout;
-  buttons->setContentsMargins(0, 0, 0, 0);
-  buttons->setSpacing(PaleoTheme::tokens().spacingSm);
-  auto *cancel = new QPushButton(tr("取消"), this);
-  cancel->setAutoDefault(false);
-  cancel->setDefault(false);
-  auto *ok = new QPushButton(tr("确定"), this);
+  setRejectButton(tr("取消"));
+  auto *ok = setAcceptButton(tr("确定"));
   ok->setObjectName(QStringLiteral("vdbEditOkButton"));
-  vdbMarkPrimaryButton(ok);
-  buttons->addStretch(1);
-  buttons->addWidget(cancel);
-  buttons->addWidget(ok);
-  root->addLayout(buttons);
 
   connect(objSearchBtn, &QPushButton::clicked, this, [this] {
     emit objectSearchRequested(comboValue(m_objectType), m_objectName->currentText().trimmed());
@@ -130,15 +110,14 @@ VdbUploadEditDialog::VdbUploadEditDialog(QWidget *parent) : QDialog(parent) {
   connect(waSearchBtn, &QPushButton::clicked, this, [this] {
     emit workAreaSearchRequested(m_workArea->currentText().trimmed());
   });
-  connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
-  connect(ok, &QPushButton::clicked, this, &QDialog::accept);
 }
 
 void VdbUploadEditDialog::setSingleItem(const VdbExchangeWorkflow::UploadItemInput &item,
                                         const QStringList &authorizedBots, const QVector<VdbChoice> &objects,
                                         const QVector<VdbChoice> &workAreas) {
   m_batch = false;
-  setWindowTitle(tr("编辑数据信息"));
+  setHeaderTitle(tr("编辑数据信息"));
+  setModeBadge(tr("编辑模式"), NoticeKind::Info);
   if (auto *form = findChild<QFormLayout *>(QStringLiteral("vdbEditForm")))
     form->setRowVisible(m_displayName, true);
   else
@@ -174,7 +153,8 @@ void VdbUploadEditDialog::setBatchItems(const QVector<VdbExchangeWorkflow::Uploa
                                         const QStringList &authorizedBots, const QVector<VdbChoice> &objects,
                                         const QVector<VdbChoice> &workAreas) {
   m_batch = true;
-  setWindowTitle(tr("批量编辑 (%1 条)").arg(items.size()));
+  setHeaderTitle(tr("批量编辑 (%1 条)").arg(items.size()));
+  setModeBadge(tr("批量"), NoticeKind::Warning);
   if (auto *form = findChild<QFormLayout *>(QStringLiteral("vdbEditForm")))
     form->setRowVisible(m_displayName, false);
   else

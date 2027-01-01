@@ -13,8 +13,8 @@
 #include <QComboBox>
 #include <QSignalBlocker>
 #include <QCheckBox>
-#include <QDialog>
-#include <QDialogButtonBox>
+#include "ui/common/layouthelpers.h"
+#include "ui/paleodialog.h"
 #include <QFormLayout>
 #include <QLineEdit>
 #include <functional>
@@ -58,12 +58,13 @@ void WellCompositePanel::setupFaciesChrome(QWidget *topBar, QBoxLayout *topLay,
       tr("<b>测井相地层道范围</b><p>可按地震层位或实测地质分层道（组、段）截取测井相预测输入。</p>"));
   m_faciesStratTrack->addItem(tr("跟随分析层段 / 全部地层组"), QVariantMap{});
   topLay->addWidget(m_faciesStratTrack);
+  (void)themedBtnStyle;
   const auto faciesButton = [&](const QString &name, const QString &text) {
     auto *button = new QToolButton(topBar);
     button->setObjectName(name);
     button->setText(text);
     button->setAccessibleName(text);
-    PaleoTheme::applyThemedStyleSheet(button, themedBtnStyle);
+    PaleoTheme::styleToolButton(button);
     topLay->addWidget(button);
     return button;
   };
@@ -134,12 +135,10 @@ void WellCompositePanel::setupFaciesChrome(QWidget *topBar, QBoxLayout *topLay,
     if (!m_faciesWorkflow)
       return;
     const auto config = m_faciesWorkflow->config();
-    QDialog dialog(this);
-    dialog.setWindowTitle(tr("测井相预测服务"));
-    auto *form = new QFormLayout(&dialog);
-    form->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd,
-                             PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd);
-    form->setSpacing(PaleoTheme::tokens().spacingSm);
+    PaleoDialog dialog(this);
+    dialog.setHeaderTitle(tr("测井相预测服务"));
+    auto *form = new QFormLayout();
+    paleo::ui::configureFormLayout(form);
     QLineEdit url(config.baseUrl.toString()), key(QString::fromUtf8(config.apiKey));
     url.setPlaceholderText(tr("https://服务地址"));
     key.setEchoMode(QLineEdit::Password);
@@ -147,11 +146,10 @@ void WellCompositePanel::setupFaciesChrome(QWidget *topBar, QBoxLayout *topLay,
     insecure.setChecked(config.allowInsecureHttp);
     form->addRow(tr("服务地址"), &url);
     form->addRow(tr("API 密钥"), &key);
-    form->addRow(QString(), &insecure);
-    QDialogButtonBox buttons(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
-    form->addRow(&buttons);
-    connect(&buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    connect(&buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    dialog.contentLayout()->addLayout(form);
+    dialog.addFooterLeadingWidget(&insecure);
+    dialog.setAcceptButton(tr("保存"));
+    dialog.setRejectButton(tr("取消"));
     if (dialog.exec() == QDialog::Accepted)
       emit faciesConfigurationRequested(url.text().trimmed(), key.text().trimmed(), insecure.isChecked());
   });

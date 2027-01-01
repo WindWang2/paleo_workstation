@@ -1,5 +1,6 @@
 // 层：视图
 #include "ui/workspace/map2dview.h"
+#include "ui/common/layouthelpers.h"
 
 #include "linkage/viewlinkagehub.h"
 #include "qgis/map2dviewhost.h"
@@ -17,6 +18,7 @@
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QStringList>
+#include <QTimer>
 #include <QToolButton>
 #include <QUuid>
 #include <QVBoxLayout>
@@ -259,7 +261,7 @@ QWidget *Map2DView::buildMiniToolbar(QWidget *parent) {
   connect(m_styleBtn, &QToolButton::toggled, this, &Map2DView::setStylePanelVisible);
 
   for (auto it = m_miniToolBtns.cbegin(); it != m_miniToolBtns.cend(); ++it) {
-    const QString toolId = it.key();
+    const QString &toolId = it.key();
     connect(it.value(), &QToolButton::clicked, this, [this, toolId] {
       if (m_host)
         m_host->activateTool(toolId);
@@ -376,6 +378,8 @@ QWidget *Map2DView::buildLayerDrawer(QWidget *parent) {
   connect(lockBtn, &QToolButton::clicked, this, [this] {
     if (m_host) (void)m_host->captureCurrentVisibilityAsTheme();
   });
+  paleo::ui::compactButton(followBtn);
+  paleo::ui::compactButton(lockBtn);
   footer->addWidget(followBtn);
   footer->addWidget(lockBtn);
   footer->addStretch(1);
@@ -502,7 +506,7 @@ QWidget *Map2DView::createContextToolWidget(QWidget *parent) {
   row->addWidget(syncBtn);
 
   for (auto it = m_ctxToolBtns.cbegin(); it != m_ctxToolBtns.cend(); ++it) {
-    const QString toolId = it.key();
+    const QString &toolId = it.key();
     connect(it.value(), &QToolButton::clicked, this, [this, toolId] {
       if (m_host)
         m_host->activateTool(toolId);
@@ -561,6 +565,48 @@ void Map2DView::onLinkageEvent(const ViewLinkageEvent &event) {
   default:
     break;
   }
+}
+
+void Map2DView::prepareForReparent(bool toFloating) {
+  Q_UNUSED(toFloating);
+  m_reparenting = true;
+  if (!m_host)
+    return;
+  m_reparentToolId = m_host->activeToolId();
+  m_reparentCrsAuthId = m_host->crsAuthId();
+  m_reparentHasExtent = m_host->currentExtent(
+      &m_reparentMinX, &m_reparentMinY, &m_reparentMaxX, &m_reparentMaxY);
+  m_host->setUpdatesEnabled(false);
+}
+
+void Map2DView::finishReparent(bool isFloating) {
+  Q_UNUSED(isFloating);
+  m_reparenting = false;
+  if (!m_host)
+    return;
+  m_host->setUpdatesEnabled(true);
+  if (!m_reparentToolId.isEmpty()) {
+    m_host->activateTool(m_reparentToolId);
+    syncActiveToolButtons(m_reparentToolId);
+  }
+  const bool restoreExtent = m_reparentHasExtent;
+  const double minX = m_reparentMinX;
+  const double minY = m_reparentMinY;
+  const double maxX = m_reparentMaxX;
+  const double maxY = m_reparentMaxY;
+  const QString crs = m_reparentCrsAuthId;
+  m_reparentHasExtent = false;
+  m_reparentToolId.clear();
+  m_reparentCrsAuthId.clear();
+  QTimer::singleShot(0, this, [this, restoreExtent, minX, minY, maxX, maxY, crs] {
+    if (!m_host || m_reparenting)
+      return;
+    if (restoreExtent) {
+      QScopedValueRollback<bool> guard(m_applyingRemoteViewport, true);
+      m_host->setExtentRect(minX, minY, maxX, maxY, crs);
+    }
+    m_host->update();
+  });
 }
 
 QVariantMap Map2DView::saveViewState() const {
@@ -674,6 +720,10 @@ void Map2DView::wireHostSignals() {
   connect(m_host, &Map2DViewHost::attributeTableRequested, this, [this](const QString &layerId) {
     if (m_hooks.onAttributeTableRequested)
       m_hooks.onAttributeTableRequested(layerId);
+  });
+  connect(m_host, &Map2DViewHost::newSourceSinkLayerRequested, this, [this](const QString &kind) {
+    if (m_hooks.onNewSourceSinkLayerRequested)
+      m_hooks.onNewSourceSinkLayerRequested(kind);
   });
   syncActiveToolButtons(m_host->activeToolId());
   connect(m_host, &Map2DViewHost::layerListChanged, this, [this] {

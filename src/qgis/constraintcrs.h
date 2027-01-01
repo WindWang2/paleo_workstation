@@ -6,6 +6,7 @@
 
 #include <QString>
 
+class QgsGeometry;
 class QgsMapLayer;
 
 // 约束库 CRS 契约（P1-C）。ConstraintStore 的 GPKG 层 "constraints" 建库时
@@ -40,5 +41,16 @@ StoreCrsAssignment assignStoreCrsIfMissing( QgsMapLayer *layer );
 // 约束图层 CRS 溯源：文件带 SRS（verified_from_file）还是运行时按工程上下文
 // 假定（assumed_from_context）。无 CRS 返回 "none"。
 QString layerCrsProvenance( QgsMapLayer *layer );
+
+// 工程局部网格 CRS 规范化恢复（源汇 / 工程局部 GPKG）：
+// GDAL 3.10 往返无 EPSG 编号的 ENGCRS 时会退化为自定义 SRS/LOCAL_CS（isValid()==true
+// 但与规范 storeCrs() 不等），导致配准画布（如 EPSG:32650 → EPSG:3857）命中不了
+// 显式坐标操作而静默跳过渲染。对缺失或非地理/非投影的工程局部 CRS 强制归一为
+// storeCrs()；对已有标准地理/投影 CRS 的外部参考层原样保留。返回是否做了重写。
+bool ensureCanonicalStoreCrs( QgsMapLayer *layer );
+
+// 将几何从给定源 CRS 单次显式转换到 storeCrs()（已是 storeCrs 时原样返回 true）。
+bool transformGeometryToStoreCrs( QgsGeometry &geom, const QgsCoordinateReferenceSystem &source,
+                                  const QgsCoordinateTransformContext &context, QString *error = nullptr );
 
 } // namespace paleo::constraintcrs

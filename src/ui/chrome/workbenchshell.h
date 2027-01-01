@@ -3,12 +3,18 @@
 
 #include "chromeprimitives.h"
 
+#include <QMetaObject>
 #include <QPointer>
 #include <QSet>
 #include <QString>
 
 class QSplitter;
 class QVBoxLayout;
+
+namespace paleo::workspace {
+class ActiveViewTracker;
+class IPaleoView;
+} // namespace paleo::workspace
 
 namespace paleo::chrome {
 
@@ -36,6 +42,8 @@ public:
   WorkbenchSidebar *sidebar() const { return m_sidebar; }
   WorkbenchInspector *inspector() const { return m_inspector; }
   WindowFrameBridge *frameBridge() const { return m_frameBridge; }
+  paleo::workspace::ActiveViewTracker *activeViewTracker() const;
+  void setActiveViewTracker(paleo::workspace::ActiveViewTracker *tracker);
 
   void setCenterWidget(QWidget *widget);
   void setBottomWidget(QWidget *widget);
@@ -62,6 +70,9 @@ signals:
   void moduleSelected(const QString &moduleId);
   void taskRouteRequested(const QString &commandId, const QString &title);
   void tasksCenterRequested();
+  void activeViewChanged(const QString &viewId,
+                         paleo::workspace::IPaleoView *view,
+                         const QString &previousViewId);
 
 protected:
   bool eventFilter(QObject *watched, QEvent *event) override;
@@ -70,6 +81,8 @@ private:
   void syncRightToolSplitter();
 
   QPointer<QWidget> m_hostWindow;
+  QPointer<paleo::workspace::ActiveViewTracker> m_activeViewTracker;
+  QMetaObject::Connection m_trackerActiveConn;
   WindowFrameBridge *m_frameBridge = nullptr;
   WorkbenchTitleBar *m_titleBar = nullptr;
   WorkbenchContextToolbar *m_contextToolbar = nullptr;

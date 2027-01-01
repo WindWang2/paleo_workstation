@@ -216,7 +216,7 @@ add_paleo_test(tst_authenticatedartifactreader LIBS paleo_services_artifactreade
   MODULE services_artifactreader
 )
 add_paleo_test(tst_capability_recovery LIBS paleo_workflow paleo_services paleo_store MODULE workflow)
-add_paleo_test(tst_linkage LIBS paleo_linkage MODULE linkage)
+add_paleo_test(tst_linkage LIBS paleo_linkage Qt6::Widgets MODULE linkage)
 add_paleo_test(tst_faciescoverage LIBS paleo_algorithms paleo_qgis_core_deps Qt6::Widgets
   SOURCES tests/algorithms/tst_faciescoverage.cpp
   MODULE algorithms
@@ -462,7 +462,7 @@ add_paleo_test(tst_singlefactor_parity_completion LIBS paleo_algorithms MODULE a
 add_paleo_test(tst_sourcesink_model LIBS paleo_domain MODULE domain)
 add_paleo_test(tst_sourcesink_store LIBS paleo_store paleo_domain MODULE store)
 add_paleo_test(tst_sourcesink_qgis LIBS paleo_qgis_map paleo_qgis_gui paleo_store paleo_domain MODULE qgis)
-add_paleo_test(tst_spatialcompanionregistry LIBS paleo_linkage paleo_qgis_map paleo_store paleo_domain MODULE qgis)
+add_paleo_test(tst_spatialcompanionregistry LIBS paleo_linkage paleo_qgis_map paleo_qgis_gui paleo_store paleo_domain Qt6::Widgets MODULE qgis)
 add_paleo_test(tst_snapping_topology_tools LIBS paleo_ui_edittools paleo_qgis_edit paleo_qgis_editing paleo_qgis_map paleo_ui_common paleo_ui_theme paleo_store paleo_domain MODULE ui)
 add_paleo_test(tst_sourcesink_workflow LIBS paleo_workflow_mapping paleo_qgis_map paleo_store paleo_domain MODULE workflow)
 add_paleo_test(tst_sourcesink_ui LIBS paleo_ui_mapping paleo_ui_data paleo_workflow_mapping paleo_services_core paleo_qgis_map paleo_store paleo_domain MODULE ui)  # 源汇系统 P3/P4/P5 绘制控制器/Ribbon命令/数据列表「源汇系统」  # 源汇系统 P3/P6 工作流/发布/导出/只读门闩  # 源汇系统 P2 QGIS 图层/箭头符号/CRS/渲染  # 源汇系统 P1 受管 GPKG 读写/工程往返/矢量导出  # 源汇系统 P0 模型/方位属性/格架绑定/WKT/JSON
@@ -486,14 +486,15 @@ set_tests_properties(tst_panels PROPERTIES RUN_SERIAL TRUE)
 # tests/helpers/dataopsfixture.h）。RUN_SERIAL 同 tst_panels（d2 计时断言）。
 add_paleo_test(tst_panels_dataops LIBS paleo_domain paleo_io paleo_qgis_map paleo_services_preview paleo_store paleo_ui_data paleo_ui_shell paleo_ui_theme paleo_workflow_mapping paleo_workflow_ops paleo_workflow_project MODULE domain)                     # 伞式（dataops 族，逐字搬运）
 set_tests_properties(tst_panels_dataops PROPERTIES RUN_SERIAL TRUE)
+add_paleo_test(tst_data_organization LIBS paleo_domain paleo_io paleo_qgis_map paleo_services_preview paleo_store paleo_ui_data paleo_ui_shell paleo_ui_theme paleo_workflow_ops paleo_workflow_project Paleo::paleo_data_service MODULE ui)
 # tst_mappingpages 无条件引用 PaleoOnnxService（源含 onnxpredictionservice.h），
 # 仅在 PALEO_HAVE_ORT 时注册——无 ORT 构建 paleo_ai_onnx 目标不存在。
 if(PALEO_HAVE_ORT)
   add_paleo_test(tst_mappingpages LIBS paleo_ai_onnx paleo_domain paleo_linkage paleo_qgis_map paleo_services_capability paleo_store paleo_ui_data paleo_ui_mapping paleo_ui_theme paleo_workflow_mapping MODULE ai_onnx)
 endif()
 add_paleo_test(tst_wellattributes LIBS paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_mapping paleo_workflow_ops MODULE qgis_map)
-add_paleo_test(tst_project_wellinputs LIBS paleo_domain paleo_io paleo_io_parse paleo_qgis_map paleo_services_projectdata paleo_services_well paleo_store paleo_workflow_mapping paleo_workflow_seismic MODULE domain)
-add_paleo_test(tst_factorworkflow LIBS paleo_workflow MODULE workflow) # m2(B)：单因素生成链真实栈（tst_workflows 模式）
+add_paleo_test(tst_project_wellinputs LIBS paleo_domain paleo_io paleo_io_parse paleo_qgis_map paleo_services_projectdata paleo_services_well paleo_store paleo_workflow_mapping paleo_workflow_seismic Qt6::Widgets MODULE domain)
+add_paleo_test(tst_factorworkflow LIBS paleo_workflow Qt6::Widgets MODULE workflow) # m2(B)：单因素生成链真实栈（tst_workflows 模式）
 add_paleo_test(tst_composeworkflow LIBS paleo_app paleo_linkage paleo_qgis_map paleo_store paleo_ui_edittools paleo_ui_shell paleo_workflow_mapping MODULE app) # m2(C)：相属性回写 edit buffer + 壳自动编辑态（tst_ui 模式；伞式兼容样本）
 add_paleo_test(tst_startupdatabases LIBS paleo_app paleo_qgis_map paleo_store paleo_ui_shell paleo_ui_wellsection MODULE app) # 空用户 CRS 库迁移及连井剖面工程绑定生命周期（直接用 AppContext：closure 即需 paleo_app，伞式=真实最小）
 add_paleo_test(tst_perf LIBS paleo_qgis paleo_services paleo_algorithms Qt6::Concurrent MODULE qgis)
@@ -634,7 +635,7 @@ target_compile_definitions(tst_datapreview PRIVATE
 # 依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。迁移后仅修正
 # ../src 与 helper fixture 相对包含层级。tst_assetpaging 原独立目标的 CMAKE_DL_LIBS
 # 链接在 runner 上原样保留。
-add_paleo_test_batch(tst_data_document_ui_batch MODULE ui LIBS paleo_io paleo_services_core paleo_services_preview paleo_store paleo_ui_common paleo_ui_data paleo_ui_preview paleo_ui_theme paleo_workflow_ops TESTS tst_assetpaging tst_datagraphpage tst_dataops_incremental tst_dataops_ui_receipts tst_datapreview_documents tst_workspacedocuments SOURCES tests/ui/tst_assetpaging.cpp tests/ui/tst_datagraphpage.cpp tests/ui/tst_dataops_incremental.cpp tests/ui/tst_dataops_ui_receipts.cpp tests/ui/tst_datapreview_documents.cpp tests/ui/tst_workspacedocuments.cpp)
+add_paleo_test_batch(tst_data_document_ui_batch MODULE ui LIBS paleo_io paleo_services_core paleo_services_preview paleo_store paleo_ui_common paleo_ui_data paleo_ui_dashboard paleo_ui_preview paleo_ui_theme paleo_workflow_ops TESTS tst_assetpaging tst_datagraphpage tst_dataops_incremental tst_dataops_ui_receipts tst_datapreview_documents tst_workspace_dashboard tst_workspacedocuments SOURCES tests/ui/tst_assetpaging.cpp tests/ui/tst_datagraphpage.cpp tests/ui/tst_dataops_incremental.cpp tests/ui/tst_dataops_ui_receipts.cpp tests/ui/tst_datapreview_documents.cpp tests/ui/tst_workspace_dashboard.cpp tests/ui/tst_workspacedocuments.cpp)
 target_link_libraries(tst_data_document_ui_batch PRIVATE ${CMAKE_DL_LIBS})
 # ---- W7 新接缝测试（docs/UI_LAYER_PLAN.md）----
 # ---- 方向 30：工区数据管线与健康管理 ----
@@ -661,13 +662,13 @@ if(PALEO_HAVE_ORT)
   add_paleo_test(tst_onnxsessions LIBS paleo_ai paleo_onnx_fixture MODULE ai)
   add_paleo_test(tst_tileinference LIBS paleo_ai paleo_services paleo_onnx_fixture MODULE ai)
   add_paleo_test(tst_modelregistry LIBS paleo_ai_onnx paleo_onnx_fixture MODULE ai_onnx)
-  add_paleo_test(tst_aiassistworkflow LIBS paleo_workflow paleo_onnx_fixture
+  add_paleo_test(tst_aiassistworkflow LIBS paleo_workflow paleo_onnx_fixture Qt6::Widgets
   SOURCES tests/workflow/tst_aiassistworkflow.cpp
   MODULE workflow
 )
   add_paleo_test(tst_remotepredictrouter LIBS paleo_ai paleo_onnx_fixture MODULE ai)
   add_paleo_test(tst_aiassist_perf LIBS paleo_ai paleo_sbm paleo_onnx_fixture MODULE ai)
-  add_paleo_test(tst_onnxworkflow LIBS paleo_workflow paleo_onnx_fixture MODULE workflow)
+  add_paleo_test(tst_onnxworkflow LIBS paleo_workflow paleo_onnx_fixture Qt6::Widgets MODULE workflow)
   target_compile_definitions(tst_onnxworkflow PRIVATE
     PROJECT_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
   add_paleo_test(tst_predict_challenger_r2 LIBS paleo_ai paleo_services paleo_workflow paleo_onnx_fixture MODULE ai)
@@ -1011,7 +1012,7 @@ add_paleo_test_batch(tst_qgis_grp_batch
 
 add_paleo_test_batch(tst_workflowstore_grp_batch
   MODULE workflow
-  LIBS paleo_workflow paleo_ai paleo_store
+  LIBS paleo_workflow paleo_ai paleo_store Qt6::Widgets
   TESTS
     tst_k2_well_display_contract
     tst_l2_seismic_display_contract
@@ -1056,7 +1057,7 @@ add_paleo_test_batch(tst_qgis_mapfamily_batch
 
 add_paleo_test_batch(tst_ioservices_grp_batch
   MODULE io
-  LIBS paleo_io paleo_services paleo_workflow
+  LIBS paleo_io paleo_services paleo_workflow paleo_workflow_stratigraphy
   TESTS
     tst_areamodel
     tst_datagraph
@@ -1228,7 +1229,7 @@ add_paleo_test_batch(tst_layout_grp_batch
 
 add_paleo_test_batch(tst_wfcore_grp_batch
   MODULE workflow
-  LIBS paleo_workflow
+  LIBS paleo_workflow Qt6::Widgets Qt6::Svg
   TESTS
     tst_depthconversion
     tst_horizonbatchexport
@@ -1297,7 +1298,7 @@ set_tests_properties(tst_previewmap_perf PROPERTIES RUN_SERIAL TRUE)
 
 add_paleo_test_batch(tst_wfqgsapp_grp_batch
   MODULE workflow
-  LIBS paleo_workflow
+  LIBS paleo_workflow paleo_qgis_gui Qt6::Widgets
   TESTS
     tst_capability_round2
     tst_constraintstore
@@ -1481,14 +1482,14 @@ add_paleo_test_batch(tst_domobj_grp_batch
 
 # tst_versions 保留独立 target：publicationCrashAfterRename 用例经 applicationFilePath
 # 自调二进制重入（崩溃恢复模拟），批次形态下重入参数面不兼容——按批次纪律移出（#980）。
-add_paleo_test(tst_versions LIBS paleo_workflow MODULE workflow)
+add_paleo_test(tst_versions LIBS paleo_workflow Qt6::Widgets MODULE workflow)
 
 # #980 qexec-bare 族第二波：17 个统一形态（含变量名/换行/静态调用格式变体）干净件
 # 入 4 个 runner，PALEO_QTEST_QGSAPP_MAIN 承载。ctest 逻辑名/逐项进程/沙箱/label 不变。
 
 add_paleo_test_batch(tst_wfqgsapp2_grp_batch
   MODULE workflow
-  LIBS paleo_workflow
+  LIBS paleo_workflow Qt6::Widgets
   TESTS
     tst_singlefactor_fieldcontours
     tst_singlefactor_structural
@@ -1526,7 +1527,7 @@ target_sources(tst_qgisapp2_grp_batch PRIVATE tests/support/paleo_qtest_qgsapp_s
 
 add_paleo_test_batch(tst_planout_grp_batch
   MODULE workflow
-  LIBS paleo_workflow paleo_services paleo_store paleo_algorithms
+  LIBS paleo_workflow paleo_services paleo_store paleo_algorithms Qt6::Widgets
   TESTS
     tst_capability_recovery_native
     tst_h3_plan_outputs
@@ -1638,6 +1639,7 @@ add_paleo_test_batch(tst_s980_mui_g1_batch
     tst_petrophyspanel
     tst_wellsection_imagetrack
     tst_viewregistry
+    tst_activeviewtracker
   SOURCES
     tests/ui/tst_pythonenvironmentdialog.cpp
     tests/ui/tst_workspacecontextbar.cpp
@@ -1648,6 +1650,7 @@ add_paleo_test_batch(tst_s980_mui_g1_batch
     tests/ui/tst_petrophyspanel.cpp
     tests/ui/tst_wellsection_imagetrack.cpp
     tests/ui/tst_viewregistry.cpp
+    tests/ui/tst_activeviewtracker.cpp
 )
 
 add_paleo_test_batch(tst_s980_mworkflow_g2_batch
@@ -1822,6 +1825,7 @@ set_tests_properties(tst_tracking_input PROPERTIES LABELS "app_agentproviders" T
 set_tests_properties(tst_unit_onnx_operation PROPERTIES LABELS "workflow_unitonnx" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_vdbtransferstore PROPERTIES LABELS "services_vdb" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_viewregistry PROPERTIES LABELS "ui" TIMEOUT 300 RUN_SERIAL FALSE)
+set_tests_properties(tst_activeviewtracker PROPERTIES LABELS "ui" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_wellbore_curve_window PROPERTIES LABELS "workflow" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_wellsection_imagetrack PROPERTIES LABELS "ui_wellsection" TIMEOUT 300 RUN_SERIAL FALSE)
 set_tests_properties(tst_workspacecontextbar PROPERTIES LABELS "ui" TIMEOUT 300 RUN_SERIAL FALSE)
